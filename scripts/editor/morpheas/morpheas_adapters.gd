@@ -23,7 +23,7 @@ extends RefCounted
 
 const EMPIRES := ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades", "pirates", ""]
 const CATEGORIES := ["Ships", "Stations", "Interiors", "Monsters", "Towns", "Roads", "Building", "Planets", "Underwater", "Flora", "Fauna",
-	"Characters", "Rocks", "Minerals", "Space", "Effects", "Items", "Textures", "Custom"]
+	"Characters", "Weapons", "Rocks", "Minerals", "Space", "Effects", "Items", "Textures", "Custom"]
 
 
 ## Every adapter: the game's generators, then your own assets (`registry`: data/assets.json - or a mod's).
@@ -73,6 +73,7 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 			"empires": [], "params": [["kind", "iron", ["iron", "titanium", "platinum"]], ["size", 20.0, 2.0, 80.0]], "build": _rock},
 	]
 	out.append_array(_character_entries())   # (the characters, made by the game's code: a skin each)
+	out.append_array(_weapon_entries())   # (their weapons and carried pieces: an asset each, on its own skeleton)
 	out.append_array(MorpheasAdaptersWorld.list())   # (the rest of the game's looks: interiors, planets, underwater... - its own file)
 	out.append_array(MorpheasAdaptersTex.list())   # (the procedural textures: their own file)
 	for a in CustomAssets.list(registry):
@@ -708,7 +709,8 @@ static func _character_entries() -> Array:
 
 ## A character made from its skin's code as edited (`s`), dressed as the game dresses it (CosmosModels.apply: its
 ## parts merged into one physically based surface, as CosmosNpc and the walker do), on its skeleton, with its clips
-## (the preview plays them: MorpheasAnim - their loops set as the game sets them, Stage3D).
+## (the preview plays them: MorpheasAnim - their loops set as the game sets them, Stage3D). Its body alone: its
+## weapons and carried pieces are entries of their own (Weapons), put on in the game.
 static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
 	var made: Dictionary = load(CHARACTER_BUILD).build(id, s)
 	if made.is_empty() or made.get("scene") == null:
@@ -720,8 +722,7 @@ static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
 	facts["stand_m"] = float(facts.get("stand_m", 1.89))
 	CosmosModels.forget(id)   # (merged anew from this build - its colours and parts as the code now has them)
 	Stage3D._infos[id] = facts
-	var mats: Dictionary = facts.get("materials", {})
-	var hide: Array = ["MIN_Bow", "MIN_Axe"] if mats.keys().any(func(k): return str(k).begins_with("MIN_")) else []   # (the Minoan body's other weapons: as the game's rifle-carriers)
+	var hide: Array = (facts.get("gear", []) as Array).map(func(g): return "gear:" + str(g))   # (its weapons: assets of their own - Weapons)
 	CosmosModels.apply(model, id, [], hide)
 	var body: MeshInstance3D = model.find_child("Body", true, false)
 	if body:
@@ -732,6 +733,111 @@ static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
 	return {"node": model, "size": float(facts.get("stand_m", 1.89)) * 0.7,
 		"note": "%d bones, %d clips, %d triangles" % [sk.get_bone_count() if sk else 0, clips, int(facts.get("triangles", 0))],
 		"anim": {"kind": "clips", "model_id": id}}
+
+
+## The characters' weapons and carried pieces (build.gd GEAR - each made by a maker of its own, weapons/<name>.gd):
+## an entry each, by maker (the Minoan rifle once - its wearers' colours a knob).
+const WEAPON_LABELS := {"rifle": "Laser rifle (the automaton's)", "pirate_rifle": "Pirate's heavy rifle", "minotaur_labrys": "The Minotaur's labrys",
+	"minoan_rifle": "Minoan laser rifle", "minoan_bow": "Minoan laser bow", "minoan_quiver": "Minoan quiver", "minoan_axe": "Minoan labrys"}
+
+
+## The weapons made in the pose they're held in, shown ready (at rest) at a clip's time: maker -> [clip, s].
+const WEAPON_READY := {"minoan_bow": ["draw", 0.0]}
+
+
+static func _weapon_entries() -> Array:
+	var out: Array = []
+	var B = load(CHARACTER_BUILD)
+	var makers := {}   # maker -> [gear ids]
+	for g: String in B.GEAR:
+		var mk := str(B.GEAR[g][0])
+		if not makers.has(mk):
+			makers[mk] = []
+		makers[mk].append(g)
+	var names: Array = makers.keys()
+	names.sort()
+	for mk: String in names:
+		var gs: Array = makers[mk]
+		var wearers: Array = gs.map(func(g): return str(B.GEAR[g][1]))
+		var params: Array = [["wearer", wearers[0], wearers]] if gs.size() > 1 else []
+		out.append({"id": "weapon_" + mk, "label": str(WEAPON_LABELS.get(mk, mk.capitalize())), "category": "Weapons",
+			"source": "res://scripts/world/models/android/weapons/%s.gd" % mk,
+			"about": "A weapon of its own, made by the game's code (its maker: the kit's parts in its wearer's colours) on its own skeleton - its root \"grip\" where it's held and a bone for each moving piece - with its own clips. The game puts it on its wearer at run time, on a socket bone (CosmosModels.gear_parts). Change its code and it's made anew.",
+			"empires": [], "params": params, "build": _weapon.bind(gs)})
+	return out
+
+
+## A weapon made from its maker's code as edited (`s`) - the gear of `gs` its wearer knob picks (the first) - on its
+## own skeleton, in its own materials, with its clips (the preview plays them).
+static func _weapon(s: GDScript, c: Dictionary, gs: Array) -> Dictionary:
+	var B = load(CHARACTER_BUILD)
+	var gid := str(gs[0])
+	var w := str(c.get("params", {}).get("wearer", ""))
+	for g in gs:
+		if str(B.GEAR[g][1]) == w:
+			gid = str(g)
+	var made: Dictionary = B.build_gear(gid, s)
+	if made.is_empty() or made.get("scene") == null:
+		return {"error": "%s couldn't be made from its code" % gid}
+	var model: Node3D = (made["scene"] as PackedScene).instantiate()
+	var facts: Dictionary = made.get("info", {})
+	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
+	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
+	var clips := Array(ap.get_animation_list()).filter(func(x): return str(x) != "RESET").size() if ap else 0
+	var out := {"node": model, "size": 1.2,
+		"note": "%s: %d bones (%s), %d clips, %d triangles - on its wearer's \"%s\" bone" % [gid, sk.get_bone_count() if sk else 0,
+			", ".join(facts.get("bones", [])), clips, int(facts.get("triangles", 0)), str(facts.get("socket", ""))]}
+	var rig := model.get_node_or_null("Rig") as Node3D
+	if rig:
+		lay_down(rig)
+	if ap:
+		add_rest_clip(ap, sk, WEAPON_READY.get(str(B.GEAR[gid][0]), []))
+		out["anim"] = {"kind": "clips", "first": "rest"}
+	return out
+
+
+## A weapon laid down in the preview as it's carried - its barrel / haft forward, its top up - and off the floor: its
+## own axes are the hand's (the barrel along Y), which would stand it on end. `rig` holds its skeleton and meshes.
+static func lay_down(rig: Node3D) -> void:
+	var low := 0.0
+	for mi in rig.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh:
+			low = minf(low, (mi as MeshInstance3D).mesh.get_aabb().position.z)
+	rig.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0, 0.15 - low, 0)) * rig.transform
+
+
+## A preview's "rest" clip on `ap` (Morpheas opens a weapon on it: every bone of `sk` keyed at its rest - or where
+## clip `from` [name, time s] has it, a weapon made in its held pose (the bow drawn) shown ready - so picking it after
+## another clip puts the pieces back); its library a copy, the scene's own untouched.
+static func add_rest_clip(ap: AnimationPlayer, sk: Skeleton3D, from: Array = []) -> void:
+	var src: Animation = ap.get_animation(str(from[0])) if from.size() == 2 and ap.has_animation(str(from[0])) else null
+	var a := Animation.new()
+	a.length = 1.0
+	a.loop_mode = Animation.LOOP_LINEAR
+	var path := str(ap.get_node(ap.root_node).get_path_to(sk))
+	for i in sk.get_bone_count():
+		var r := sk.get_bone_rest(i)
+		var pos := r.origin
+		var rot := r.basis.get_rotation_quaternion()
+		if src:
+			var tp0 := src.find_track(NodePath("%s:%s" % [path, sk.get_bone_name(i)]), Animation.TYPE_POSITION_3D)
+			var tr0 := src.find_track(NodePath("%s:%s" % [path, sk.get_bone_name(i)]), Animation.TYPE_ROTATION_3D)
+			if tp0 >= 0:
+				pos = src.position_track_interpolate(tp0, float(from[1]))
+			if tr0 >= 0:
+				rot = src.rotation_track_interpolate(tr0, float(from[1]))
+		var tp := a.add_track(Animation.TYPE_POSITION_3D)
+		a.track_set_path(tp, "%s:%s" % [path, sk.get_bone_name(i)])
+		a.position_track_insert_key(tp, 0.0, pos)
+		var tr := a.add_track(Animation.TYPE_ROTATION_3D)
+		a.track_set_path(tr, "%s:%s" % [path, sk.get_bone_name(i)])
+		a.rotation_track_insert_key(tr, 0.0, rot)
+	var lib: AnimationLibrary = ap.get_animation_library("").duplicate() if ap.has_animation_library("") else AnimationLibrary.new()
+	if ap.has_animation_library(""):
+		ap.remove_animation_library("")
+	lib.add_animation("rest", a)
+	ap.add_animation_library("", lib)
+
 
 
 static func _rock(s: GDScript, c: Dictionary) -> Dictionary:

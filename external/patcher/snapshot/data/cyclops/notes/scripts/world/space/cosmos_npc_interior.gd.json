@@ -1,14 +1,14 @@
 {
  "file": {
-  "role": "The walkable insides of any ship that isn't yours: made when you come near one in a port, fitted into its hull, with a boarding bay, hold, quarters and bridge. CosmosNpcShip creates it as a child; Cosmos uses it as a deck for the walker (`floor_y`, `ceiling_y`, `confine`, `cam_hit`), and local pilots sit in its seats. The rooms and mesh are TraderInteriorLook's.",
-  "principles": "- Fitted, not authored: the hull is sliced every `SLICE` metres and each slice's room is as wide and high as the hull allows, so every design gets rooms.\n- Built on a worker; only the meshes, lights and door leaves are added on the main thread.\n- Lives in the ship's own space (a child, unmoved), so the walker's maths is local to the ship wherever it flies.",
-  "change": "- Room sizes, door sizes and furniture are TraderInteriorLook's (Morpheas's trader interior entry); the constants here only mirror them.\n- The walker API names are shared with CosmosShipInterior and CosmosHangar - keep them.\n- Board a ship in a port to see it, or use tools/ship_sheet.gd; tests/test_ships.gd checks every hull gets rooms."
+  "role": "The walkable insides of any ship that isn't yours: made when you come near one in a port, fitted into its hull - the boarding bay and the lower deck (the cargo hold and the engine room), then as many decks over it as the ship's size and height allow (the crew quarters with a mess, a workshop on four-deck ships, the bridge on top), a stair up to each and one lift through them all. CosmosNpcShip creates it as a child; Cosmos uses it as a deck for the walker (`floor_y`, `ceiling_y`, `confine`, `cam_hit` - each at the level of the point asked about); it ticks the ship's NPC crew (ship_crew.gd), and local pilots sit in its seats. The rooms and mesh are TraderInteriorLook's.",
+  "principles": "- Fitted, not authored: the hull is sliced every `SLICE` metres and each slice's room is as wide and high as the hull allows, so every design gets rooms - and every deck its own slices.\n- Built on a worker; only the meshes, lights, door leaves and the lift's parts are added on the main thread.\n- Lives in the ship's own space (a child, unmoved), so the walker's maths is local to the ship wherever it flies.\n- Live code: the decks, the lift's state and the crew's posts are metas, the lift's platform and gates children found by name; a PLAN signature from older code makes it rebuild itself.",
+  "change": "- Room sizes, door sizes, decks and furniture are TraderInteriorLook's (Morpheas's trader interior entry); the constants here only mirror them.\n- The walker API names are shared with CosmosShipInterior and CosmosHangar - keep them; the level API (deck_count, deck_y, level_of, stair_to, lift_go) is what the crew and CosmosNpc.deck_path use.\n- Board a ship in a port to see it, or use tools/ship_sheet.gd; tests/test_ships.gd checks every hull gets its decks, lift and crew."
  },
  "blocks": {
   "const SLICE": {
-   "hash": "d0dbbe72d1a0",
-   "role": "Measures borrowed from TraderInteriorLook: slice length, the inner doorways' half width and height, the widest a room may be, and head room.",
-   "change": "Change them in TraderInteriorLook so the mesh and the walking limits stay the same."
+   "hash": "81f2063f0ad6",
+   "role": "Measures borrowed from TraderInteriorLook (slice length, the inner doorways' half width and height, the widest a room may be, head room) and the crew's script (ShipCrew, preloaded - it has no class name).",
+   "change": "Change the measures in TraderInteriorLook so the mesh and the walking limits stay the same. The crew is loaded by path: keep its file where it is or update the path."
   },
   "var ship": {
    "hash": "806145cff57e",
@@ -23,11 +23,11 @@
    "change": "The ship must provide `ramp_info` and `_hull_box`. The edit key format must stay as it is, or Live Editor edits are lost."
   },
   "func args_of": {
-   "hash": "057edc121a00",
-   "role": "Gathers the inputs the look needs from a ship: the fuselage's triangles, their frame, the hull box and the doorway's sill, z, width and height.",
-   "how": "Reads the hull mesh's \"shell\" meta and the ship's `ramp_info`.",
-   "why": "Morpheas calls it too, so the editor and the game fit rooms from exactly the same inputs.",
-   "change": "Keep the array order in step with TraderInteriorLook.make."
+   "hash": "76d07a0883d3",
+   "role": "Gathers what TraderInteriorLook needs from a ship: its hull's triangles and box, its doorway, where its cargo hatch is and its windows.",
+   "how": "Reads `ramp_info` for the sill, door z, half width and height, the hull mesh's `shell` meta, `_hull_box`, and the hatch and the windows (\"ports\") from ShipRig.layout (empty when the design has none).",
+   "why": "Static so Morpheas's preview and the tests can build the same insides from a ship without a live interior.",
+   "change": "The array's order is TraderInteriorLook.make's arguments - change both together."
   },
   "func hull_of": {
    "hash": "a73a5f779d72",
@@ -51,11 +51,11 @@
    "change": "Add any new background task here."
   },
   "func _process": {
-   "hash": "6fdaeb494311",
-   "role": "Collects the finished build, lights the rooms only while you're aboard, and runs the inner door.",
-   "how": "When the job is done calls `_finish`; four times a second toggles the room lights by whether the walker's deck is this interior.",
-   "why": "Lights cost even unseen; switching them off from outside keeps ports cheap.",
-   "change": "The 0.25 s check is paced by time; keep heavy work out of the per-frame part."
+   "hash": "7676d2856302",
+   "role": "Collects the finished build, rebuilds insides made by older code, moves the lift, ticks the crew, lights the rooms only while you're aboard, and runs the inner door.",
+   "how": "When the job is done calls `_finish`. If its `plan` meta differs from TraderInteriorLook.PLAN and nobody is aboard or crewing it, `_remake`s. Then `_lift_process`, ShipCrew.tick (crew made near, let go far), and four times a second toggles the room lights by whether the walker's deck is this interior.",
+   "why": "Lights cost even unseen; switching them off from outside keeps ports cheap. The plan check lets new code reach ships already in the world without a restart.",
+   "change": "The 0.25 s check is paced by time; keep heavy work out of the per-frame part. Bump PLAN in TraderInteriorLook when the layout changes so built ships remake themselves."
   },
   "func _lock_step": {
    "hash": "69d52f5a9934",
@@ -65,11 +65,11 @@
    "change": "Speed is the 1.6 rate; the leaves' travel is `DOOR_HW`."
   },
   "func _finish": {
-   "hash": "b6bc80a9a782",
-   "role": "Turns the worker's result into the interior: copies the layout, adds the rooms' mesh, a light per room, the inner door's leaves and the hull doorway box.",
-   "how": "Sets the layout fields by name, re-applies Live Editor furniture, uses the empire's \"inside\" material, and joins the camera-solid group.",
-   "why": "Main-thread work in one short step once the build is ready.",
-   "change": "The second door leaf is turned, not mirrored, so its faces stay outward. The `door` box is what CosmosNpcShip cuts from the hull's solid while the ramp is down."
+   "hash": "8c0a1d53aff2",
+   "role": "Puts the worker's result into the scene: the room mesh, the rooms' lamps on every deck, a lamp at each of the lift's landings, the lift, the inner door's leaves and the doorway box.",
+   "how": "Marks it built with the current PLAN; stores the decks, the upper deck (`up`) and the crew posts as metas and the lower deck's slices, walls, rooms and furniture as members; adds the Rooms mesh; lamps down every room of every deck - spaced by LAMP_PITCH, wider on the longest ships (LAMPS_MAX), bluish on the bridge - and one before the lift's gate on each deck it serves; `_lift_build` when there are decks, two mirrored-by-rotation leaves at the lock, and the door AABB from the stern tunnel out past the ramp. Joins `cam_solid`.",
+   "why": "Nodes can only be added on the main thread; everything heavy was done on the worker. A single lamp in a 50 m hold left most of it dark.",
+   "change": "Lights start hidden (`_process` shows them aboard). New per-deck data belongs in the `decks` meta, not new members (live reload)."
   },
   "func _slice": {
    "hash": "15f9b2280677",
@@ -114,39 +114,198 @@
    "change": "Depends on the ship's private `_ramp_k`; keep it in step with CosmosNpcShip."
   },
   "func floor_y": {
-   "hash": "406e549d2929",
-   "role": "The floor height under a point: the deck, or the sloping ramp.",
-   "how": "On the ramp, interpolates from the sill down to the foot along z.",
-   "why": "Part of the shared deck interface the walker uses.",
-   "change": "`ramp_lift` puts feet on the ramp's top face rather than its centre line."
+   "hash": "b247d8176d1c",
+   "role": "The floor's height under a point: on the ramp, on the lift, on a stair, or on the deck its height puts it on.",
+   "how": "The ramp slopes from the sill to its foot; with no decks it's the sill; else the lift platform's height if it stands on it, the stair's slope if on one, otherwise `deck_y(level_of(l))`.",
+   "why": "One floor function for every level lets the walker climb stairs and ride the lift with no physics.",
+   "change": "Order matters: the lift and the stairs are checked before the deck so they win where they overlap a floor's hole."
   },
   "func ceiling_y": {
-   "hash": "8e26d84c9f11",
-   "role": "The ceiling above a point, for the camera.",
-   "how": "On the ramp or with no rooms, a fixed 3.2 m above the floor; else the slice's ceiling.",
-   "why": "The camera never clips through the roof.",
-   "change": "Same interface as the other decks."
+   "hash": "fb8f0a1e478e",
+   "role": "The ceiling over a point on its own deck - higher in a stairwell or the lift's shaft.",
+   "how": "On the ramp or with no rooms, 3.2 m over the floor; one deck: the slice's ceiling; in the shaft: the top deck's ceiling; over a stair: the ceiling of the deck it climbs to; else its level's ceiling.",
+   "why": "The walker's head and jumps must clear the slab only where there is one - the wells are open.",
+   "change": "Keep it in step with `confine` and `cam_hit`: a well open here must be open in the slabs there."
   },
   "func confine": {
-   "hash": "411ace563cae",
-   "role": "Keeps a point within the rooms (and on the ramp), m in from walls and furniture.",
-   "how": "Stops you at a shut door, keeps you on the ramp's width, then clamps to the bow, the aft wall beside the door, the partitions outside their doorways, the hull's width and finally out of furniture boxes.",
-   "why": "Walls without physics: cheap and exact for one walker in a narrow hull.",
+   "hash": "2495cc5171c0",
+   "role": "Keeps a point within the rooms (and on the ramp), m in from walls and furniture - on the lift, a stair or the deck it's on.",
+   "how": "With decks: on the lift keeps you on it, on a stair keeps you on it, on an upper deck `_confine_up`. Otherwise the lower deck: stops you at a shut door, keeps you on the ramp's width, then clamps to the bow, the aft wall, the partitions outside their doorways, the hull's width, out of the blocks, the space under the first stair and the lift's shaft while the platform's elsewhere (pushed away from the hull's side).",
+   "why": "Walls without physics: cheap and exact for one walker in a narrow hull - and the camera's limits aboard (cw_frame reads through it).",
    "change": "Order matters - the last width clamp keeps a push off a crate from going through the hull."
   },
   "func cam_hit": {
-   "hash": "cfee020897e0",
-   "role": "Stops the camera's ray at the partition walls while you're aboard, outside their doorways.",
-   "how": "Intersects the ray with each partition plane and the aft wall, counting a hit only outside the doorway's width and height.",
-   "why": "Inside a narrow ship a third-person camera would otherwise see through walls.",
-   "change": "Does nothing when you're not aboard or are seated looking from outside."
+   "hash": "64c42fa19387",
+   "role": "Stops the camera's ray at walls and slabs while you're aboard, so it never sees through a deck.",
+   "how": "Intersects the ray with the lower deck's partitions and aft wall (outside doorways, below the first slab), each upper deck's partitions and closed ends within its height, and each deck's floor slab except over its stairwell and the lift's shaft; returns the nearest hit less 0.25 m.",
+   "why": "Inside a tall narrow ship a third-person camera would otherwise see through walls and floors.",
+   "change": "Does nothing when you're not aboard or are seated looking from outside. The SLAB thickness is TraderInteriorLook's."
   },
   "func room_at": {
-   "hash": "d41304cb60b9",
-   "role": "The name of the room a point is in, for the HUD's 'Aboard ...' line.",
-   "how": "Returns the ramp, the room whose z range holds it, or the corridor.",
-   "why": "Gives the player a sense of place aboard.",
-   "change": "Room names come from TraderInteriorLook."
+   "hash": "ab9fc9bd657d",
+   "role": "Names where a point is: the ramp, the lift, the stair, a room on its deck, or the corridor.",
+   "how": "Checks the ramp, the lift, a stair, then the rooms of the deck at its level (or \"deck N\"), then the lower deck's rooms.",
+   "why": "For the HUD's location, the crew's lines and tests.",
+   "change": "Room names come from TraderInteriorLook, lowercased here."
+  },
+  "func _up": {
+   "role": "The first deck over the lower one (its layout), or empty for a one-deck ship.",
+   "how": "Reads the `up` meta set by `_finish`.",
+   "why": "A meta, not a member, so the code could add it to live interiors (live reload).",
+   "change": "Older callers use it as \"has decks\"; new code should use `_decks`.",
+   "hash": "91225afe972b"
+  },
+  "func _decks": {
+   "role": "Every deck over the lower one, bottom first.",
+   "how": "The `decks` meta; insides made before many decks existed only have `up`, so that one is returned alone.",
+   "why": "Keeps two-deck ships built by older code walkable until they remake.",
+   "change": "Each entry is TraderInteriorLook's deck dictionary (y, z0, z1, hws, ceils, walls, rooms, blocks, stair, lift).",
+   "hash": "c0b81d29f1ef"
+  },
+  "func deck_count": {
+   "role": "How many decks the ship has, the lower one included.",
+   "how": "The decks over it plus one.",
+   "why": "The crew and tests size their rounds by it.",
+   "change": "Level 0 is always the lower deck (the hold and the engine room).",
+   "hash": "c253631585bf"
+  },
+  "func deck_y": {
+   "role": "The floor height of deck `k` (0 the lower).",
+   "how": "The sill for 0, else that deck's `y`, clamped to the top deck.",
+   "why": "The level API everyone walks by: the crew, deck_path, the lift.",
+   "change": "Out-of-range levels clamp rather than fail.",
+   "hash": "4caeda19b527"
+  },
+  "func level_of": {
+   "role": "Which deck a point is on, by its height.",
+   "how": "Counts the decks whose midpoint between floors (plus 0.2 m) the point is above.",
+   "why": "A walker on a stair or the lift is between floors; the midpoint picks the nearer one fairly.",
+   "change": "The 0.2 m bias keeps someone standing on a floor from counting as the deck over it.",
+   "hash": "c1e6595dc9bb"
+  },
+  "func _deck_ceil": {
+   "role": "The ceiling height of deck `k` at a point along the ship.",
+   "how": "The lower deck uses its own slices (`_ceil_at`); an upper deck looks up its `ceils` by the slice under z, clamped to its ends.",
+   "why": "Each deck's headroom follows the hull's curve separately.",
+   "change": "Slices are SLICE long from the deck's own z0.",
+   "hash": "a5969e8bcf09"
+  },
+  "func _deck_hw": {
+   "role": "Deck `k`'s half width at z, the narrower of the slices `m` either side.",
+   "how": "The lower deck uses `_hw_at`; upper decks read their `hws` at z-m and z+m and take the smaller.",
+   "why": "Taking the narrower slice keeps a body of radius m from poking through the hull where it narrows.",
+   "change": "Same slicing as `_deck_ceil`.",
+   "hash": "96d25c03c27f"
+  },
+  "func _up_ceil": {
+   "role": "The first upper deck's ceiling at z.",
+   "how": "`_deck_ceil(1, z)`.",
+   "why": "Kept for callers written for two-deck ships.",
+   "change": "Use `_deck_ceil` with a level in new code.",
+   "hash": "4b6a4c274539"
+  },
+  "func _up_hw": {
+   "role": "The first upper deck's half width at z.",
+   "how": "`_deck_hw(1, z, m)`.",
+   "why": "Kept for callers written for two-deck ships.",
+   "change": "Use `_deck_hw` with a level in new code.",
+   "hash": "ccfd261a323b"
+  },
+  "func stair_to": {
+   "role": "The stair climbing to deck `k` from the one under it, or empty.",
+   "how": "That deck's `stair` entry ([x from, x to, z top, z foot, y foot, y top]).",
+   "why": "deck_path and the crew walk a stair at a time, deck by deck.",
+   "change": "The stair's array form is ShipInteriorLook's; keep both in step.",
+   "hash": "ced6268b353d"
+  },
+  "func stair_w": {
+   "role": "The first stair (up from the lower deck), or empty on a one-deck ship.",
+   "how": "`stair_to(1)`.",
+   "why": "The walker's API name shared with CosmosShipInterior.",
+   "change": "Keep the name; it's called from outside.",
+   "hash": "d4a970295fe3"
+  },
+  "func _stair_at": {
+   "role": "The stair a point stands on, if any.",
+   "how": "Checks each deck's stair with ShipInteriorLook.on_stair and a 0.6 m pad.",
+   "why": "The pad catches you as you step on from a landing, so the floor follows the slope at once.",
+   "change": "Stairs mustn't overlap in plan, or the first found wins.",
+   "hash": "5d56e33bf2df"
+  },
+  "func lift_w": {
+   "role": "The lift's shape: its footprint, lowest and highest stop, open side and every deck's height - empty without decks.",
+   "how": "Read from the first upper deck's `lift` entry.",
+   "why": "One lift runs through all the decks, so it's stored once.",
+   "change": "Its array form is ShipInteriorLook's lift functions'.",
+   "hash": "7fc5d659fa89"
+  },
+  "func lift_y": {
+   "role": "Where the lift's platform stands now.",
+   "how": "The `lift_y` meta, the sill when unset.",
+   "why": "Its state in metas so it survives hot reloads.",
+   "change": "Only ShipInteriorLook.lift_step should move it.",
+   "hash": "04d43d4939ac"
+  },
+  "func lift_go": {
+   "role": "Sends the lift to deck `k` - used by the interact key and by crewmen calling it.",
+   "how": "Sets the `lift_call` meta to that deck's height (clamped); lift_step answers it.",
+   "why": "A call, not a jump: the platform travels at its own pace.",
+   "change": "Does nothing on a ship without a lift.",
+   "hash": "d1cedd18523b"
+  },
+  "func _aboard_now": {
+   "role": "Whether you (the walker) are walking these insides.",
+   "how": "The ship's Cosmos's walker, valid, with this interior as its deck.",
+   "why": "The lift, lights and remake all depend on it.",
+   "change": "Seated in the passenger seat still counts as aboard.",
+   "hash": "cbfe110faefa"
+  },
+  "func _lift_build": {
+   "role": "Makes the lift's platform and a gate at each deck's opening, or puts existing ones back in place.",
+   "how": "Starts the lift at the sill if it has no state, then finds or creates `LiftPlatform` and `LiftGate<k>` by name (ShipInteriorLook's meshes, the empire's inside material) and positions them.",
+   "why": "Children made when missing rather than members, so it heals itself after a hot reload.",
+   "change": "Keep the node names - `_lift_process` finds them by name.",
+   "hash": "e54cf2eeb955"
+  },
+  "func _lift_process": {
+   "role": "Each frame, moves the lift and its gates.",
+   "how": "Hands the walker's local position (if aboard) to ShipInteriorLook.lift_step, sets the platform there, and eases each gate open (down into its slot) while the platform stands at its deck, shut otherwise.",
+   "why": "The gates keep you from stepping into an empty shaft.",
+   "change": "The lift's timing is lift_step's (3 s a storey); the gates' 2.5/s here.",
+   "hash": "ae9ae2858e12"
+  },
+  "func _crewed": {
+   "role": "Whether someone of its own is aboard - its pilot, a passenger - so it mustn't be rebuilt now.",
+   "how": "Any child that isn't a mesh, a light, or the Crew node.",
+   "why": "Remaking would free people mid-walk; the crew is let go with the rest anyway.",
+   "change": "New kinds of child parts (not people) must be excluded here, or old insides never remake.",
+   "hash": "dc3c00414958"
+  },
+  "func _remake": {
+   "role": "Drops everything inside and builds it again - for insides made by older code.",
+   "how": "Waits any job, frees the children, clears lights, leaves and the deck and lift metas, resets the members, stamps the current PLAN and calls `setup` again.",
+   "why": "Live code: a ship already in the world gets the new layout without a restart.",
+   "change": "Clear any new meta the build sets here too, or stale state carries over.",
+   "hash": "2d1e2083ce87"
+  },
+  "func _confine_up": {
+   "role": "Keeps a point within deck `k`'s rooms, `m` in from walls and things (the cabins' walls among them).",
+   "how": "Clamps to the deck's ends, its partitions outside doorways, its width; pushes out of its blocks (furniture, cabin walls), its stairwell's railing (in only at the top), the underside of the stair to the next deck and the lift's shaft while the platform isn't there - out its open side or its ends, never towards the hull's wall it stands by; then the width again.",
+   "why": "Walls without physics; pushing out of the shaft towards the hull would only be clamped back into it.",
+   "change": "Keep the well and shaft rules in step with `ceiling_y` and `cam_hit`.",
+   "hash": "77a3f4fac0ef"
+  },
+  "const LAMP_PITCH": {
+   "role": "How its rooms are lit: a lamp every `LAMP_PITCH` m down each room, at most about `LAMPS_MAX` along all its rooms (the longest ships' lamps further apart).",
+   "change": "More lamps, brighter rooms, more lights to draw while you're aboard (none cast shadows). Bump TraderInteriorLook.PLAN so ships already built light themselves anew.",
+   "hash": "bef9917e5f4b"
+  },
+  "func _lamp": {
+   "role": "One lamp of its rooms: an OmniLight3D at `at`, reaching `reach`, hidden until you're aboard.",
+   "how": "Makes the light (attenuation 0.9, the given energy and colour, no shadows, not visible), adds it as a child and to `_lights` - `_process` shows them while you're aboard.",
+   "why": "One place for the rooms' and the lift landings' lamps alike; shadowless so as many as a long ship needs stay cheap.",
+   "change": "Called from `_finish` only (its lights are made once with the rooms).",
+   "hash": "9e3d12349363"
   }
  }
 }

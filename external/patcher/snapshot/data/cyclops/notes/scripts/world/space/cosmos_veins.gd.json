@@ -100,9 +100,9 @@
    "change": "Linear in all known vein segments; fine for dozens of veins, but cache bounds if `NEAR` grows a lot."
   },
   "func dig": {
-   "hash": "9806f8a937b1",
+   "hash": "4ebf969e611c",
    "role": "A carve's yield: moves ore from the vein it cuts into to your pack and records what's left.",
-   "how": "Takes up to `PER_CARVE` units limited by pack room, updates the vein and the saved fraction left in CosmosGame.extra. Returns 0 for no vein, -1 for a full pack.",
+   "how": "Takes up to `PER_CARVE` units limited by pack room, updates the vein and the saved fraction left in CosmosGame.extra. Returns 0 for no vein, -1 for a full pack. A scanned vein's hologram is made again (dimmer by what's left) and its scan mark relabelled (_relabel).",
    "why": "The saved fraction (not units) survives changes to how big veins are.",
    "change": "Called by CosmosDeposits' digger; keep the 0 / -1 / units meaning. The hologram's colour isn't rebuilt here, so a scanned vein doesn't visibly dim until scanned again."
   },
@@ -114,16 +114,16 @@
    "change": "Item names come from Items."
   },
   "func reveal": {
-   "hash": "a6d4e696e897",
+   "hash": "9ebb6d888979",
    "role": "The scanner's pulse: shows the veins within `SEEN` as a hologram for a minute and returns marks for those with ore left.",
-   "how": "Marks them in `ghosted` (mined-out ones too, grey), sets the timer, builds the hologram, re-sends the shader data and returns [point, \"name (units) - depth\"] for each.",
+   "how": "Marks them in `ghosted` (mined-out ones too, grey), sets the timer, builds the hologram, re-sends the shader data and returns [point, its label (_label: \"name (units) - depth\")] for each.",
    "why": "Veins are underground and invisible; the scan tells you where and how deep to dig.",
    "change": "Called from CosmosSandbox's scan. Time and range are `GHOST_TIME` and `SEEN`."
   },
   "func _show_holo": {
-   "hash": "8f0136c92319",
+   "hash": "b8af4b748174",
    "role": "Builds the hologram of the scanned veins and puts it on their world.",
-   "how": "One mesh of every ghosted vein, coloured by its mineral and faded by what's left (grey if empty), with the two shared materials; copies the planet's dug cuts into them so dug parts show grey.",
+   "how": "One mesh of every ghosted vein, coloured by its mineral and faded by what's left (grey if empty), with the two shared materials; copies the planet's dug cuts into them so dug parts show grey. Made again mid-fade (a carve), it keeps the fade's strength.",
    "why": "Shows each vein's 3D shape through the ground at a glance.",
    "change": "No shadows, one mesh. Colours come from CosmosDeposits.LOOK."
   },
@@ -147,6 +147,20 @@
    "how": "Sorts veins (scanned first, then nearest), flattens each one's chains with a radius -1 break, and packs bounds, colours, looks, spans and points into fixed-size arrays up to `SENT` / `SENT_PTS`.",
    "why": "Shaders take fixed arrays; the bound sphere lets the shader skip veins far from a pixel cheaply.",
    "change": "Array sizes and layouts must match the terrain shader. It counts `shown` but no longer sends it (`ghost_n` is 0 since the hologram took over)."
+  },
+  "func _relabel": {
+   "role": "Keeps a scanned vein's mark on the HUD in step with what's left of it.",
+   "how": "Finds the sandbox's scan mark at the vein's first point and gives it _label's text.",
+   "why": "Mining a vein, its count on the mark should fall as the ore comes out.",
+   "change": "The marks' shape: CosmosSandbox.scan_marks ([point, planet, label, kind, until]).",
+   "hash": "2d85380c0c6a"
+  },
+  "func _label": {
+   "role": "A vein's mark text: its name, units left and depth - or mined out.",
+   "how": "The depth is the ground's height over the vein's first point.",
+   "why": "One place for reveal and _relabel to word it the same.",
+   "change": "Change the wording here; the tests look for \"(units)\".",
+   "hash": "97ad3063a105"
   }
  }
 }

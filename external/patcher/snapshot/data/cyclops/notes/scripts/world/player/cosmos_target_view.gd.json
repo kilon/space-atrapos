@@ -23,10 +23,10 @@
    "change": "The viewport size must match `W` x `VIEW_H`. Keep updates disabled by default - `_process` asks for each frame."
   },
   "func _tgt": {
-   "hash": "3017ad90efcb",
+   "hash": "d22b205a1b67",
    "role": "Gives the target the window should show, or null when it shouldn't show.",
-   "how": "Reads `cosmos.target`, and hides the window when the HUD is off, docked, in a cave or aboard, or when you're on or landed on the targeted planet.",
-   "why": "A window of the place you're standing on would be useless and cost a render.",
+   "how": "Reads `cosmos.target`, and hides the window when the HUD is off, docked, in a cave or aboard, on foot with the target farther than FOOT_REACH, or when you're on or landed on the targeted planet.",
+   "why": "A window of the place you're standing on would be useless and cost a render; on foot a station or a moon far up in the sky (the target you flew with) only gets in the way.",
    "change": "Add a new hiding rule here; the target itself is chosen by Cosmos."
   },
   "func _process": {
@@ -37,30 +37,30 @@
    "change": "Runs after the camera moves (process_priority 20 set by Cosmos). Turning the viewport's updates off when hidden matters - otherwise it keeps rendering."
   },
   "func _place": {
-   "hash": "59c15b9512ae",
-   "role": "Puts the window under the HUD's gauge, leaving room for the guns' line.",
-   "how": "Reads the 2D HUD's gauge rect (a fallback rect if missing) and sits 66 px under it.",
-   "why": "The gauge moves with the screen size; following it keeps the HUD tidy.",
-   "change": "Change the offsets here if the gauge or guns' line change size."
+   "hash": "6e9e9a05d53f",
+   "role": "Puts the window on the right of the screen, under the tutorial's card - out of the way of the navigation list on the left.",
+   "how": "Its viewport's width less the window's (W) and a margin; its top at 250 px or 23.5% of the height, whichever is lower.",
+   "why": "The navigation list and the gauge fill the left side; the right is free below the tutorial's card.",
+   "change": "Move it with the two numbers here; the window's size is W and the card's rows (card)."
   },
   "func _size_of": {
-   "hash": "22017b53c8a0",
+   "hash": "82cc83bfa800",
    "role": "Gives how big a target is, in metres from its middle, so the camera can frame it.",
    "how": "One rule per kind: radius, reach, length or site radius, with a margin; 50 m otherwise.",
    "why": "With `FILL` and `FOV` it decides the camera's distance.",
    "change": "Each new target kind needs a line, or it's framed as 50 m."
   },
   "func _aim": {
-   "hash": "261343b0d9d3",
+   "hash": "18e85f1aa90a",
    "role": "Places the camera round the target, from the side its star lights.",
-   "how": "Stands back far enough to fit the size; stars are seen from above the planets' plane, towns from above, gates through their ring, planets and lairs from the sunny side swaying, ships orbited in their own frame with the sun behind the camera. Near and far follow the distance.",
+   "how": "Stands back far enough to fit the size; stars are seen from above the planets' plane, towns from above, planets and lairs from the sunny side swaying, ships, stations and the rest orbited in their own frame with the sun behind the camera. Near and far follow the distance.",
    "why": "A lit, framed view reads at a glance; a planet shows part day, part night.",
    "change": "Keep `up` away from the view direction (the 0.98 guard), or `look_at` fails. Near/far must bracket the target or it's clipped."
   },
   "func card": {
-   "hash": "ecc1a123bddf",
+   "hash": "25d4a9c060c3",
    "role": "Works out what the card says of the target: title, distance (and time at your speed), colour, bars and rows.",
-   "how": "Branches by kind: ships (shields, hull, class, flag, stance, speed, weapons, and for the economy's traders their name, captain and route), creatures, your ship, planets (type, radius, orbit, year, moons, surface, air, towns), stars, stations (trade, pads), gates, towns, lairs, rocks (their own kind - a ring's odd rock - and ore).",
+   "how": "Branches by kind: ships (shields, hull, class, flag, stance, speed, weapons, and for the economy's traders their name, captain and route), creatures, your ship, planets (type, radius, orbit, year, moons, surface, air, towns), stars, stations (trade, pads), towns, lairs, rocks (their own kind and ore).",
    "why": "Called ten times a second, not every frame - it reads many records.",
    "change": "Rows are [label, value] - keep labels short to fit the 92 px column. The planet's year repeats `Cosmos.orbit_period`'s formula; use that function so they can't drift apart."
   },
@@ -84,6 +84,11 @@
    "how": "An outline pass under the coloured text.",
    "why": "Readable over a bright planet or star behind the HUD.",
    "change": "Uses the theme's default font (Atrapos Sans)."
+  },
+  "const FOOT_REACH": {
+   "role": "How far (m) a target may be for its window to show while you're on foot.",
+   "change": "Raise it to keep far targets' windows on foot; the check is in _tgt.",
+   "hash": "f64d12fd83d5"
   }
  }
 }

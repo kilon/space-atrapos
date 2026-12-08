@@ -17,7 +17,7 @@ extends RefCounted
 ##   CosmosModels.apply(model_root, "pirate")
 ##   CosmosModels.apply(model_root, "player", [main, accent, glow])
 ## Modular: `hide` leaves out the parts whose material starts with one of
-## its prefixes - the Minoan android carries its rifle, bow or labrys
+## its prefixes - the Minoan android carries its rifle, bow or labrys (gear of their own, merged on)
 ##   CosmosModels.apply(root, "minoan", [], ["MIN_Bow", "MIN_Axe"])
 ## - and "gear:<id>" leaves out that gear (the automaton's rifle, another weapon in its hands: EquipRig), "bone:<name>"
 ## whatever rides on that bone (the pirate's own gun, "bone:gun": a kit's weapon in its stead).
@@ -53,7 +53,7 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 	var extra := _bound_parts(root, mi)
 	var gear: Array = []
 	if not _meshes.has(id + ("|" + ",".join(hide) if not hide.is_empty() else "")):
-		gear = gear_parts(id, hide)   # (its gear - art/<gear>_3d/, assets of their own: merged with it, one draw)
+		gear = gear_parts(id, hide, mi.get_node_or_null(mi.skeleton) as Skeleton3D)   # (its gear - assets of their own: merged with it, one draw)
 		extra.append_array(gear)
 	if not extra.is_empty():
 		# (parts added in the mesh editor and skinned to its skeleton: drawn as the Body, merged into it)
@@ -89,12 +89,14 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 		mi.set_surface_override_material(i, mat)
 
 
-## `id`'s gear (its facts' "gear": each made by the game's code with its character - the automaton's rifle, the
-## Minotaur's labrys), assets of their own put on at run time - change a gear and the character stays.
-## Their meshes as MeshInstance3Ds outside any tree (free them once merged): skinned ones bound to the character's
-## bones by name (the gear's skin names them - build.gd makes them so); a rigid one (no skin) on its model.json's
-## "socket" bone, its mesh in that bone's space.
-static func gear_parts(id: String, hide: Array = []) -> Array:
+## `id`'s gear (its facts' "gear": the weapons and carried pieces it has - each an asset of its own on its own skeleton,
+## made by the game's code: the automaton's rifle, the Minoan's rifle, bow, quiver and labrys, the Minotaur's labrys),
+## put on at run time - change a gear and the character stays.
+## Their meshes as MeshInstance3Ds outside any tree (free them once merged), bound to `sk` (the character's skeleton):
+## a gear on its own skeleton (its facts' "socket") placed on its socket bone at rest - its root on the socket, each
+## other bone on the wearer's bone of the same name where it has one (the automaton's rifle folding with its clips),
+## else riding the socket; an older gear made on the character's own skeleton bound by its bones' names.
+static func gear_parts(id: String, hide: Array = [], sk: Skeleton3D = null) -> Array:
 	var out: Array = []
 	for g in Stage3D.info(id).get("gear", []):
 		if hide.has("gear:" + str(g)):
@@ -102,75 +104,96 @@ static func gear_parts(id: String, hide: Array = []) -> Array:
 		var ps := Stage3D.gear_scene(str(g))
 		if ps == null:
 			continue
+		var socket := str(Stage3D.info(str(g)).get("socket", ""))
 		var r := ps.instantiate()
 		for n in r.find_children("*", "MeshInstance3D", true, false):
 			var p := n as MeshInstance3D
-			if p.mesh == null:
+			if p.mesh == null or p.skin == null:
 				continue
 			var c := MeshInstance3D.new()
 			c.set_meta("gear", str(g))
-			if p.skin != null:
+			if socket == "":
 				c.mesh = p.mesh
 				c.skin = p.skin
+			elif sk != null and sk.find_bone(socket) >= 0:
+				var on := on_socket(p.mesh, p.skin, sk, socket, str(Stage3D.info(str(g)).get("root", "")))
+				c.mesh = on[0]
+				c.skin = on[1]
 			else:
-				var socket := str(Stage3D.info(str(g)).get("socket", ""))
-				if socket == "":
-					c.free()
-					continue
-				var xf: Transform3D = p.transform
-				var q := p.get_parent() as Node3D
-				while q != null and q != r:   # (its place in its own scene)
-					xf = q.transform * xf
-					q = q.get_parent() as Node3D
-				c.mesh = _rigid(p.mesh, xf)
-				c.skin = Skin.new()
-				c.skin.add_named_bind(socket, Transform3D.IDENTITY)
+				c.free()
+				continue
 			out.append(c)
 		r.free()
 	return out
 
 
-## `model` (character `id`'s, unmerged - its own materials: the menus' model view, the stage) with its gear on: each a
-## MeshInstance3D on its skeleton, in the gear's own materials (apply() merges them instead, in play). `hide`: as
-## apply()'s ("gear:<id>" - that one left off).
-static func wear(model: Node, id: String, hide: Array = []) -> void:
-	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
-	if sk == null:
-		return
-	for g: MeshInstance3D in gear_parts(id, hide):
-		g.name = "Gear"
-		sk.add_child(g)
-		g.skeleton = NodePath("..")
-		var mats := Stage3D.materials(str(g.get_meta("gear", id)), g.mesh)
-		for i in mats.size():
-			g.set_surface_override_material(i, mats[i])
-
-
-## A rigid mesh (placed by `xf`) on one bone: every vertex its first bind's, wholly.
-static func _rigid(src: Mesh, xf: Transform3D) -> ArrayMesh:
+## A gear's mesh (`mesh`, skinned by `skin` to its own skeleton - its root `root` at the origin) on skeleton `sk`'s bone
+## `socket`: [the mesh moved to where the socket is at rest, a Skin naming `sk`'s bones - the root's and every bone the
+## skeleton hasn't on the socket, the others on their namesakes - each bind the inverse of that bone's rest].
+static func on_socket(mesh: Mesh, skin: Skin, sk: Skeleton3D, socket: String, root := "") -> Array:
+	var at := _global_rest(sk, sk.find_bone(socket))
 	var out := ArrayMesh.new()
-	for i in src.get_surface_count():
-		var a := src.surface_get_arrays(i)
+	for i in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(i)
 		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		for k in vs.size():
-			vs[k] = xf * vs[k]
+			vs[k] = at * vs[k]
 		a[Mesh.ARRAY_VERTEX] = vs
 		if a[Mesh.ARRAY_NORMAL] != null:
 			var ns: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 			for k in ns.size():
-				ns[k] = (xf.basis * ns[k]).normalized()
+				ns[k] = (at.basis * ns[k]).normalized()
 			a[Mesh.ARRAY_NORMAL] = ns
 		a[Mesh.ARRAY_TANGENT] = null
-		var bs := PackedInt32Array()
-		bs.resize(vs.size() * 4)
-		var ws := PackedFloat32Array()
-		ws.resize(vs.size() * 4)
-		for k in vs.size():
-			ws[k * 4] = 1.0
-		a[Mesh.ARRAY_BONES] = bs
-		a[Mesh.ARRAY_WEIGHTS] = ws
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		out.surface_set_material(i, src.surface_get_material(i))
+		out.surface_set_name(i, mesh.surface_get_name(i))
+		out.surface_set_material(i, mesh.surface_get_material(i))
+	var s := Skin.new()
+	for k in skin.get_bind_count():
+		var nm := str(skin.get_bind_name(k))
+		var b := sk.find_bone(nm) if nm != root else -1
+		if b < 0:
+			nm = socket
+			b = sk.find_bone(socket)
+		s.add_named_bind(nm, _global_rest(sk, b).affine_inverse())
+	return [out, s]
+
+
+## Bone `b`'s rest in its skeleton's space (its parents' rests down to it - read off the tree too).
+static func _global_rest(sk: Skeleton3D, b: int) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	while b >= 0:
+		t = sk.get_bone_rest(b) * t
+		b = sk.get_bone_parent(b)
+	return t
+
+
+## `model` (character `id`'s, unmerged - its own materials: the menus' model view, the stage) with its gear on: each a
+## MeshInstance3D on its skeleton, in the gear's own materials (apply() merges them instead, in play). `hide`: as
+## apply()'s ("gear:<id>" - that one left off; a prefix - a gear all of whose materials start with it left off).
+static func wear(model: Node, id: String, hide: Array = []) -> void:
+	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
+	if sk == null:
+		return
+	for g: MeshInstance3D in gear_parts(id, hide, sk):
+		var gid := str(g.get_meta("gear", id))
+		var names: Array = (Stage3D.info(gid).get("materials", {}) as Dictionary).keys()
+		if not names.is_empty() and names.all(func(nm): return hide.any(func(h): return str(nm).begins_with(str(h)))):
+			g.free()   # (a weapon hidden by its materials' prefix: the Minoan's other two)
+			continue
+		g.name = "Gear"
+		sk.add_child(g)
+		g.skeleton = NodePath("..")
+		var mats := Stage3D.materials(gid, g.mesh)
+		for i in mats.size():
+			g.set_surface_override_material(i, mats[i])
+
+
+## The materials of the gear character `id` wears (their names: MIN_RifleBody...).
+static func gear_materials(id: String) -> Array:
+	var out: Array = []
+	for g in Stage3D.info(id).get("gear", []):
+		out.append_array((Stage3D.info(str(g)).get("materials", {}) as Dictionary).keys())
 	return out
 
 
@@ -265,7 +288,7 @@ static func _grain(m: ShaderMaterial) -> void:
 
 
 static func merged(id: String, src: Mesh, hide: Array = [], off := {}) -> ArrayMesh:
-	hide = hides_in(src, hide)   # (only what it has: a model with no such parts shares its plain merge)
+	hide = hides_in(src, hide, id)   # (only what it has: a model with no such parts shares its plain merge)
 	var key := id + ("|" + ",".join(hide) if not hide.is_empty() else "")
 	if _meshes.has(key):
 		return _meshes[key]
@@ -274,14 +297,19 @@ static func merged(id: String, src: Mesh, hide: Array = [], off := {}) -> ArrayM
 	return out
 
 
-## Of prefixes `hide`, those some surface of `src` is named by (its material) - what hiding them changes.
-static func hides_in(src: Mesh, hide: Array) -> Array:
+## Of prefixes `hide`, those some surface of `src` is named by (its material) - or, `id` given, some material of the
+## gear `id` wears (merged on with it: the Minoan's weapons) - what hiding them changes.
+static func hides_in(src: Mesh, hide: Array, id := "") -> Array:
 	if hide.is_empty() or src == null:
 		return []
 	var out: Array = []
+	var worn: Array = gear_materials(id) if id != "" else []
 	for h in hide:
 		if str(h).begins_with("gear:") or str(h).begins_with("bone:"):
 			out.append(h)   # (a gear or a bone's parts left out: kept - it's a variant of its own)
+			continue
+		if worn.any(func(nm): return str(nm).begins_with(str(h))):
+			out.append(h)
 			continue
 		for i in src.get_surface_count():
 			var mt := src.surface_get_material(i)
@@ -302,7 +330,7 @@ static func premerge(ps: PackedScene, id: String, hide: Array = []) -> ArrayMesh
 	var out: ArrayMesh = null
 	if body and body.mesh:
 		var extra := _bound_parts(root, body)
-		var gear := gear_parts(id, hide)
+		var gear := gear_parts(id, hide, body.get_node_or_null(body.skeleton) as Skeleton3D)
 		extra.append_array(gear)
 		out = _merge(id, _with_parts(body, extra) if not extra.is_empty() else body.mesh, hide, _off_bones(body, hide))
 		for g: MeshInstance3D in gear:
@@ -325,7 +353,7 @@ static func keep(id: String, m: ArrayMesh, hide: Array = []) -> void:
 static func warm_variants(tree: SceneTree, id: String, ps: PackedScene, hides: Array) -> void:
 	if ps == null:
 		return
-	var names: Array = (Stage3D.info(id).get("materials", {}) as Dictionary).keys()   # (its surfaces' materials; read here: _merge reads it too)
+	var names: Array = (Stage3D.info(id).get("materials", {}) as Dictionary).keys() + gear_materials(id)   # (its surfaces' materials and its gear's; read here: _merge reads it too)
 	var want: Array = []
 	for h: Array in hides:
 		var hh: Array = h.filter(func(x): return names.any(func(nm): return str(nm).begins_with(str(x))))

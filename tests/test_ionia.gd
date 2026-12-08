@@ -10,7 +10,8 @@ func test_ionian_space() -> void:
 	var own := Galaxy.SYSTEMS.keys().filter(func(id): return Galaxy.owner_of(id) == "ionia")
 	check_eq(own.size(), Galaxy.EMPIRE_SIZE["ionia"], "Ionian systems")
 	for id in own:
-		check(not Galaxy.neighbors(id).is_empty(), id + " has gates")
+		check(not Galaxy.neighbors(id).is_empty(), id + " has lanes")
+		check(not Galaxy.plan_jumps(Galaxy.HOME, id, Shipyard.STARTER_JUMP + 7.5).is_empty(), "a chain of jumps from home to " + id)
 		check(not Galaxy.find_route(Galaxy.HOME, id).is_empty(), "route from home to " + id)
 		check(Galaxy.system(id)["stations"].size() >= 2, id + " has stations")
 	check(Galaxy.MAJOR.has("ionia"), "Ionia is a major power")
@@ -20,12 +21,13 @@ func test_ionian_space() -> void:
 func test_ionian_fleet_and_stations() -> void:
 	var ships := EnemyTypes.all_ids().filter(func(id): return EnemyTypes.get_type(id).get("empire_style", "") == "ionia" and not EnemyTypes.get_type(id).get("capital", false))
 	check_eq(ships.size(), 12, "Ionian ship classes")
+	var view: GDScript = load("res://scripts/ui/asset_view.gd")
 	for id in ships:
-		check(ProcArt.has_sprite("ship_" + id), "traced art for " + id)
-	# (and its capital ships, drawn with one of its own hulls)
+		check(view.ModelSource.ship_spec(id)[0] == "ionia", "shown in 3D as an Ionian design: " + id)
+	# (and its capital ships, a big Ionian design)
 	for cls in ShipDesigns.CAPITAL_CLASSES:
 		var cap: String = "cap_ionia_" + cls
-		check(EnemyTypes.has_type(cap) and ProcArt.has_sprite("ship_" + str(EnemyTypes.get_type(cap)["art"])), "an Ionian %s, with art" % cls)
+		check(EnemyTypes.has_type(cap) and view.ModelSource.ship_spec(cap).slice(0, 2) == ["ionia", "trader"], "an Ionian %s, a big Ionian hull" % cls)
 	for i in 10:
 		check(EnemyTypes.get_type(ShipDesigns.warship("ionia")).get("empire_style", "") in ["ionia", ""], "Ionian warship pick")
 	for role in ["trader", "miner", "explorer"]:

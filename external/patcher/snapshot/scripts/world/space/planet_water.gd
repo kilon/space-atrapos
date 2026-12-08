@@ -37,6 +37,15 @@ const FREEBOARD := 0.6         # m: a river's water under its banks
 const LIP := 0.5               # m: a lake's lip (and a river's banks) over its water
 const FORD := 0.9             # m: water this shallow a road fords
 const RAPID_SPEED := 2.2       # m/s: faster than this, rapids (white water, the walker carried off)
+const CUT_BANK := 2.5          # m past a cut's edge: the land its water stays under (past the ground dug for it)
+const CUT_FREEBOARD := 0.3     # m: a cut's water at least this under that land
+const VERSION := 3             # (3: the cuts' water kept under their banks - stepping down where the land falls; 2: the Minoan cities' cuts, the forks - deltas and braided islands -, the network's links: river_traffic.gd)
+const WIDEN_KM := 0.3          # a river's width grown by this a km it has run (its gathered water widens it too)
+const WIDEST := 18.0           # m: the widest half width
+const FORK_MIN_HW := 4.0       # m: a river this wide (half) at least forks - a delta by its mouth, an island where it's calm
+const DELTAS_MAX := 4
+const BRAIDS_MAX := 6
+const CUT_STEPS := 700         # cells a city's cut follows the land down at most
 const OFF_I := [-1, 0, 1, -1, 1, -1, 0, 1]   # (a cell's 8 neighbours)
 const OFF_J := [-1, -1, -1, 0, 0, 1, 1, 1]
 
@@ -51,7 +60,10 @@ var dep := PackedFloat32Array()
 var spd := PackedFloat32Array()
 var along := PackedFloat32Array()   # (m from the river's spring: the shader's flow coordinate)
 var rid := PackedInt32Array()
-## Each river: {first, count, length, into ("sea", "lake", "river"), from_lake (its index or -1), rapids (m of them), drop (m)}.
+## Each river: {first, count, length, into ("sea", "lake", "river"), from_lake (its index or -1), rapids (m of them), drop (m),
+## kind ("river"; "cut" - a Minoan city's, from its canals' outlet: `town` its flat's index; "delta" - a fork to the sea
+## by its river's mouth; "braid" - a fork round an island, back into its river), join (the point it runs into - a river's,
+## or -1), from (the point it forks off - a delta's, a braid's - or -1)}: the network's links (river_traffic.gd routes on them).
 var rivers: Array = []
 ## Each lake: {dir (its middle), level, depth (its deepest), cells, area (m2), reach (m from
 ## its middle to past its shore), bmax}. Its shape its basin's grid cells': each cell
@@ -398,11 +410,22 @@ static func make(shape: PlanetShape, stop: Array = [false]) -> PlanetWater:
 		var ri := w._trace(shape, line, accs, P, kept, mean)
 		if ri >= 0:
 			kept[pi] = ri
+	if stop[0]:
+		return w
+	# The forks: deltas by the big rivers' mouths, islands where they run calm.
+	w._hash_build()
+	w._forks(shape)
+	# The Minoan cities' cuts: from each one's canal outlet down the land to the nearest river (or a lake, the sea).
+	w._hash_build()
+	w._cuts(shape, dirs, recv, raw, lake_of, N, mean)
 	w._hash_build()
 	if stop[0]:
 		return w
+	var mouths: Array = SeaPorts.mouth_sites(shape, w) if w.rivers.any(func(r): return r["kind"] == "cut") else []   # (the cities' river harbours' sites - SeaPorts.dry keeps them)
 	w.stats = {"rivers": w.rivers.size(), "lakes": w.lakes.size(), "points": w.pts.size(), "grid": N, "ms": (Time.get_ticks_usec() - t0) / 1000.0,
-		"length_m": 0.0, "longest_m": 0.0, "rapids_m": 0.0, "fastest": 0.0}
+		"length_m": 0.0, "longest_m": 0.0, "rapids_m": 0.0, "fastest": 0.0, "v": VERSION,
+		"cuts": w.rivers.filter(func(r): return r["kind"] == "cut").size(), "deltas": w.rivers.filter(func(r): return r["kind"] == "delta").size(),
+		"braids": w.rivers.filter(func(r): return r["kind"] == "braid").size(), "mouths": mouths}
 	for r in w.rivers:
 		w.stats["length_m"] += float(r["length"])
 		w.stats["longest_m"] = maxf(w.stats["longest_m"], float(r["length"]))
@@ -448,6 +471,7 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 	var L := cum[cum.size() - 1]
 	if L < STEP * 4.0:
 		return -1
+	var straight := float(P.get("straight", 0.0))
 	var n := maxi(4, int(L / STEP))
 	var out := PackedVector3Array()
 	var oa := PackedFloat32Array()
@@ -461,40 +485,61 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 		var fw := (line[j + 1] - line[j]).normalized()
 		var u := p.normalized()
 		var side := fw.cross(u).normalized()
-		var taper := smoothstep(0.0, 60.0, at) * smoothstep(0.0, 60.0, L - at)
+		var taper := smoothstep(0.0, 60.0, at) * smoothstep(0.0, 60.0, L - at) * smoothstep(straight, straight + 40.0, at)   # (a cut's straight run out of its town: straight)
 		p += side * mean.get_noise_3dv(p) * CELL * 0.55 * taper
 		out.append(p.normalized() * R)
 		oa.append(lerpf(accs[j], accs[j + 1], t))
 	# The ground along it; the water stepping down from the spring (the lowest yet).
 	var g := PackedFloat32Array()
 	for p in out:
-		g.append(shape.height(p / R))
+		g.append(_dry(shape, p / R))
 	var start := g[0] - FREEBOARD
+	if P.has("start"):
+		start = float(P["start"])
 	var from_lake := int(P["from_lake"])
 	if from_lake >= 0:
 		start = float(lakes[from_lake]["level"])
 	var floor_lv := 0.0
+	var join_i := -1
 	match str(P["into"]):
 		"lake":
 			floor_lv = float(lakes[int(P["into_lake"])]["level"])
 		"river":
-			var pr: Dictionary = rivers[int(kept[int(P["parent"])])]
-			var e: Vector3 = (P["end"] as Vector3) * R
-			var bi := int(pr["first"])
-			var bd := INF
-			for q in range(int(pr["first"]), int(pr["first"]) + int(pr["count"])):
-				var dd := pts[q].distance_squared_to(e)
-				if dd < bd:
-					bd = dd
-					bi = q
-			floor_lv = lvl[bi]
+			var bi := int(P.get("join_pt", -1))
+			if bi < 0:
+				var pr: Dictionary = rivers[int(kept[int(P["parent"])])]
+				var e: Vector3 = (P["end"] as Vector3) * R
+				bi = int(pr["first"])
+				var bd := INF
+				for q in range(int(pr["first"]), int(pr["first"]) + int(pr["count"])):
+					var dd := pts[q].distance_squared_to(e)
+					if dd < bd:
+						bd = dd
+						bi = q
+			floor_lv = minf(lvl[bi], start)
 			out[out.size() - 1] = pts[bi]
+			join_i = bi
+	if P.has("start"):
+		floor_lv = minf(floor_lv, start)   # (a cut: never over its town's canal)
+	# (a cut: the land at its banks - either side past its dug edge, not the bed dug for it - its water under them
+	# all the way, its straight run too: where the land falls away past its town it steps down with it - a weir -
+	# rather than hanging over it)
+	var bank := PackedFloat32Array()
+	if P.has("start"):
+		var reach := float(P.get("w", 3.4)) + CUT_BANK
+		for i in out.size():
+			var fw := (out[mini(i + 1, out.size() - 1)] - out[maxi(i - 1, 0)]).normalized()
+			var side := fw.cross(out[i].normalized()).normalized()
+			bank.append(minf(_dry(shape, (out[i] + side * reach).normalized()), _dry(shape, (out[i] - side * reach).normalized())) - CUT_FREEBOARD)
+		floor_lv = minf(floor_lv, bank[bank.size() - 1])
 	var s_ := PackedFloat32Array()
 	s_.resize(out.size())
 	var cur := start
 	for i in out.size():
-		if from_lake < 0 or i > 2:
+		if (from_lake < 0 or i > 2) and i * L / n > straight:
 			cur = minf(cur, g[i] - FREEBOARD)
+		if not bank.is_empty():
+			cur = minf(cur, bank[i])
 		s_[i] = maxf(cur, floor_lv)
 	# (smoothed a little - no steps a point wide - and still never rising)
 	var sm := s_.duplicate()
@@ -510,6 +555,13 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 		sm[i] = maxf(minf(sm[i], sm[i - 1]), floor_lv)
 	if from_lake >= 0:
 		sm[0] = start
+	if straight > 0.0:   # (a cut: level with its town's canal along its straight run - where its banks hold it)
+		for i in out.size():
+			if i * L / n <= straight:
+				sm[i] = start
+	if not bank.is_empty():   # (and never over its banks: the smoothing doesn't lift it back over a fall)
+		for i in out.size():
+			sm[i] = maxf(minf(sm[i], s_[i]), floor_lv)
 	# Its width, depth (shallow riffles now and then: fords), current (by the water's fall).
 	var ri := rivers.size()
 	var first := pts.size()
@@ -517,18 +569,20 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 	var riff := FastNoiseLite.new()
 	riff.seed = ri * 31 + 7
 	riff.frequency = 1.0 / 140.0
+	var w_run := 0.0
 	for i in out.size():
 		var a := oa[i]
-		var w := clampf(1.3 + 0.3 * sqrt(a), 2.2, 15.0)
-		var d := clampf(0.45 + 0.05 * sqrt(a), 0.65, 2.8)
+		# (wider downstream: by the water it gathers, and on with the way it's come - never narrower than above)
+		w_run = maxf(w_run, clampf(1.3 + 0.3 * sqrt(a), 2.2, 15.0) * minf(1.0 + WIDEN_KM * i * L / n / 1000.0, 1.8))
+		var w := minf(w_run, WIDEST) if not P.has("w") else float(P["w"])
+		var d := clampf(0.45 + 0.05 * sqrt(a), 0.65, 2.8) if not P.has("d") else float(P["d"])
 		var i0 := maxi(i - 3, 0)
 		var i1 := mini(i + 3, out.size() - 1)
 		var slope := (sm[i0] - sm[i1]) / maxf((i1 - i0) * L / n, 1.0)
 		var v := clampf(0.3 + 21.0 * slope, 0.25, 4.6)
 		var rk := smoothstep(RAPID_SPEED - 0.4, RAPID_SPEED + 0.6, v)
-		w *= lerpf(1.0, 0.8, rk)
 		d *= lerpf(1.0, 0.8, rk)
-		var rf := smoothstep(0.35, 0.6, riff.get_noise_1d(i * L / n)) * (1.0 - rk)
+		var rf := smoothstep(0.35, 0.6, riff.get_noise_1d(i * L / n)) * (1.0 - rk) * (0.0 if P.has("d") else 1.0)
 		d = lerpf(d, minf(d * 0.45, FORD - 0.2), rf)   # (a riffle: a ford, wadeable - the roads cross there)
 		if v > RAPID_SPEED:
 			rapid_m += L / n
@@ -540,8 +594,299 @@ func _trace(shape: PlanetShape, line: PackedVector3Array, accs: PackedFloat32Arr
 		along.append(i * L / n)
 		rid.append(ri)
 	rivers.append({"first": first, "count": out.size(), "length": L, "into": str(P["into"]), "from_lake": from_lake,
-		"rapids": rapid_m, "drop": sm[0] - sm[sm.size() - 1], "parent": int(kept[int(P["parent"])]) if int(P["parent"]) >= 0 else -1})
+		"rapids": rapid_m, "drop": sm[0] - sm[sm.size() - 1], "parent": int(kept[int(P["parent"])]) if int(P["parent"]) >= 0 else (rid[join_i] if join_i >= 0 else -1),
+		"kind": str(P.get("kind", "river")), "town": int(P.get("town", -1)), "join": join_i, "from": -1, "into_lake": int(P.get("into_lake", -1))})
 	return ri
+
+
+# --- The forks and the cities' cuts (make's last steps) ----------------------------------------
+
+## The land at `d` without the water's beds (made again over water already there: the old beds not looked at).
+static func _dry(shape, d: Vector3) -> float:
+	return shape.height(d) if shape.water == null or not shape.has_method("height_dry") else shape.height_dry(d)
+
+
+## Is unit direction `d` in (or by) a town's level ground?
+static func _in_town(shape, d: Vector3, margin := 30.0) -> bool:
+	for t in shape._fdir.size():
+		if d.dot(shape._fdir[t]) > cos(acos(clampf(shape._fout[t], -1.0, 1.0)) + margin / shape.radius):
+			return true
+	return false
+
+
+## Is planet-local `p` within `reach` m (more than its own half width) of a river other than `ri` (a hash look)?
+func _crowded(p: Vector3, ri: int, reach: float) -> bool:
+	var nr := _near(p / radius, p)
+	for q in range(0, nr.size(), 2):
+		var i := int(nr[q])
+		if rid[i] != ri and sqrt(nr[q + 1]) < hw[i] + reach:
+			return true
+	return false
+
+
+## The forks: the biggest rivers (FORK_MIN_HW wide by their mouths) split - a delta, its second way out to the
+## sea from a little above its mouth, over low ground; an island where it runs calm, a second channel round it
+## and back. Each a river of its own ("delta" / "braid": `from` the point it leaves, `join` the one it rejoins).
+func _forks(shape) -> void:
+	var nd := 0
+	var nb := 0
+	var n0 := rivers.size()
+	for ri in n0:
+		var rv: Dictionary = rivers[ri]
+		if str(rv["kind"]) != "river" or int(rv["parent"]) >= 0:
+			continue
+		var f := int(rv["first"])
+		var last := f + int(rv["count"]) - 1
+		if hw[last] < FORK_MIN_HW:
+			continue
+		if nd < DELTAS_MAX and str(rv["into"]) == "sea" and int(rv["count"]) > 40 and _delta(shape, ri, f, last):
+			nd += 1
+		if nb < BRAIDS_MAX and int(rv["count"]) > 70 and _braid(shape, ri, f, last):
+			nb += 1
+
+
+func _delta(shape, ri: int, f: int, last: int) -> bool:
+	var R := radius
+	var sea_i := last
+	for i in range(f, last + 1):
+		if lvl[i] < 0.3 and _dry(shape, pts[i] / R) < 0.0:
+			sea_i = i
+			break
+	var sides: Array = [1.0, -1.0] if (ri * 7 + 3) % 2 == 0 else [-1.0, 1.0]
+	for back: int in [20, 26, 32, 40]:
+		var i0 := sea_i - back
+		if i0 < f + 4 or lvl[i0] < 0.6 or hw[i0] < FORK_MIN_HW * 0.8:
+			continue
+		for sg: float in sides:
+			var path := _delta_path(shape, ri, i0, sg)
+			if not path.is_empty():
+				_branch(ri, i0, -1, path, "delta")
+				return true
+	return false
+
+
+## A delta's way from point `i0` of river `ri`: off to side `sg` at ~40 degrees, bending back down the river's way,
+## over ground no higher than its water (a few metres), clear of the other rivers and the towns - into the sea.
+func _delta_path(shape, ri: int, i0: int, sg: float) -> PackedVector3Array:
+	var R := radius
+	var p := pts[i0]
+	var u := p.normalized()
+	var fw := pts[i0 + 1] - pts[i0 - 1]
+	fw = (fw - u * fw.dot(u)).normalized()
+	var dir := (fw * cos(0.7) + fw.cross(u).normalized() * sg * sin(0.7)).normalized()
+	var out := PackedVector3Array([p])
+	var run := 0.0
+	var wet := -1
+	while run < 640.0:
+		dir = (dir + fw * 0.05).normalized()
+		p = (p + dir * STEP).normalized() * R
+		u = p.normalized()
+		dir = (dir - u * dir.dot(u)).normalized()
+		run += STEP
+		out.append(p)
+		var h: float = _dry(shape, u)
+		if h > lvl[i0] + 3.0 or _in_town(shape, u):
+			return PackedVector3Array()
+		if run > 30.0 and _crowded(p, ri, 14.0):
+			return PackedVector3Array()
+		if run > 30.0:   # (clear of its own river: an island between)
+			var nr := _near(u, p)
+			for q in range(0, nr.size(), 2):
+				var i := int(nr[q])
+				if rid[i] == ri and sqrt(nr[q + 1]) < hw[i] + hw[i0] * 0.6 + 6.0:
+					return PackedVector3Array()
+		if h < -0.6:
+			wet += 1
+			if wet >= 3:
+				return out
+	return PackedVector3Array()
+
+
+func _braid(shape, ri: int, f: int, last: int) -> bool:
+	var span := 26
+	for k: float in [0.4, 0.55, 0.7, 0.25, 0.85]:
+		var i0 := f + int((last - f) * k)
+		var i1 := i0 + span
+		if i0 < f + 6 or i1 > last - 6:
+			continue
+		var calm := true
+		for j in range(i0, i1 + 1):
+			if hw[j] < FORK_MIN_HW * 0.85 or spd[j] > 1.6 or lvl[j] < 0.8 or lake_at(pts[j] / radius) >= 0:
+				calm = false
+				break
+		if not calm:
+			continue
+		for sg: float in [1.0, -1.0]:
+			var path := _braid_path(shape, ri, i0, i1, sg)
+			if not path.is_empty():
+				_branch(ri, i0, i1, path, "braid")
+				return true
+	return false
+
+
+## An island's second channel: from point `i0` of river `ri` out to side `sg` (the island ~2.6 widths across) and
+## back in at `i1` - over ground not far over its water, clear of the other rivers and the towns.
+func _braid_path(shape, ri: int, i0: int, i1: int, sg: float) -> PackedVector3Array:
+	var R := radius
+	var off := hw[i0] * 2.6 + 10.0
+	var out := PackedVector3Array()
+	for j in range(i0, i1 + 1):
+		var t := float(j - i0) / (i1 - i0)
+		var p := pts[j]
+		var u := p.normalized()
+		var fw := pts[mini(j + 1, i1)] - pts[maxi(j - 1, i0)]
+		fw = (fw - u * fw.dot(u)).normalized()
+		var q := (p + fw.cross(u).normalized() * sg * off * pow(sin(PI * t), 0.6)).normalized() * R
+		if t > 0.0 and t < 1.0:
+			var qu := q.normalized()
+			if _dry(shape, qu) > lvl[j] + 7.0 or _in_town(shape, qu) or _crowded(q, ri, 14.0):
+				return PackedVector3Array()
+		out.append(q)
+	return out
+
+
+## Fork `path` (planet-local, its first point river `ri`'s point `i0`, its last `i1`'s - or the sea: -1) added as a
+## river of `kind`: its water stepping down from the river's at `i0` to the river's at `i1` (or the sea's), half
+## its width, a little shallower and slower.
+func _branch(ri: int, i0: int, i1: int, path: PackedVector3Array, kind: String) -> void:
+	var first := pts.size()
+	var bri := rivers.size()
+	var cum := PackedFloat32Array([0.0])
+	for j in range(1, path.size()):
+		cum.append(cum[j - 1] + path[j].distance_to(path[j - 1]))
+	var L := cum[cum.size() - 1]
+	var lv1 := lvl[i1] if i1 >= 0 else 0.0
+	var hw1 := hw[i1] * 0.5 if i1 >= 0 else hw[i0] * 0.62
+	for j in path.size():
+		var t := cum[j] / maxf(L, 1.0)
+		pts.append(path[j])
+		lvl.append(lerpf(lvl[i0], lv1, t))
+		hw.append(lerpf(hw[i0] * 0.5, hw1, t))
+		dep.append(dep[i0] * 0.75)
+		spd.append(maxf(spd[i0] * 0.8, 0.3))
+		along.append(cum[j])
+		rid.append(bri)
+	rivers.append({"first": first, "count": path.size(), "length": L, "into": "river" if i1 >= 0 else "sea", "from_lake": -1,
+		"rapids": 0.0, "drop": lvl[i0] - lv1, "parent": ri, "kind": kind, "town": -1, "join": i1, "from": i0, "into_lake": -1})
+
+
+const CUT_REACH := 1400.0       # m: a city's cut dug over to a river this near (else down the land to whatever it meets)
+
+
+## The river a city's cut can be dug over to from `b` (planet-local, its straight run's end; `lv` its water): the
+## nearest point of a river wide enough for the boats (its water under the cut's) where the way there runs over
+## land no more than 14 m over the cut's water, out of the sea, the lakes, the towns and clear of the other rivers -
+## or -1.
+func _cut_target(shape, b: Vector3, lv: float) -> int:
+	var R := radius
+	var cand: Array = []
+	for i in pts.size():
+		if str(rivers[rid[i]]["kind"]) != "river" or hw[i] < 2.6 or lvl[i] < 0.4 or lvl[i] > lv:
+			continue
+		var dd := pts[i].distance_to(b)
+		if dd < CUT_REACH:
+			cand.append([dd, i])
+	cand.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+	var tried := {}
+	for c: Array in cand:
+		var i := int(c[1])
+		if tried.has(rid[i]) or tried.size() >= 10:
+			continue
+		tried[rid[i]] = true
+		var e := pts[i]
+		var L := b.distance_to(e)
+		var ok := true
+		var n := maxi(2, int(L / 12.0))
+		for q in range(1, n):
+			var p := b.slerp(e, float(q) / n).normalized() * R
+			var u := p.normalized()
+			var h: float = _dry(shape, u)
+			if h > lv + 14.0 or h < 0.2 or lake_at(u) >= 0 or (q * L / n > 40.0 and _in_town(shape, u, 10.0)):
+				ok = false
+				break
+			if L - q * L / n > 30.0 and _crowded(p, rid[i], 6.0):
+				ok = false
+				break
+		if ok:
+			return i
+	return -1
+
+
+## The Minoan cities' cuts: from each town whose flat has a `mouth` (TownPlaces.ground: its canals' outlet), straight
+## out past its level ground at its canal's water, then down the land (the flood's way: every cell drains to the sea)
+## to the first river it meets (joined there), a lake or the sea - its width and depth the canal's, the boats' way
+## (river_traffic.gd).
+func _cuts(shape, dirs: PackedVector3Array, recv: PackedInt32Array, raw: PackedFloat32Array, lake_of: PackedInt32Array, N: int, mean: FastNoiseLite) -> void:
+	var R := radius
+	for t in shape._fdug.size():
+		var g: Variant = shape._fdug[t]
+		if g == null or (g as Array).size() < 7 or (g[6] as Array).is_empty():
+			continue
+		if _stop[0]:
+			return
+		var m: Array = g[6]
+		var u: Vector3 = shape._fdir[t]
+		var Rh: float = shape._fh[t]
+		var X: Vector3 = g[0]
+		var Z: Vector3 = g[1]
+		var a := (u * Rh + X * (m[0] as Vector2).x + Z * (m[0] as Vector2).y).normalized() * R
+		var b := (u * Rh + X * (m[1] as Vector2).x + Z * (m[1] as Vector2).y).normalized() * R
+		var line := PackedVector3Array()
+		var ns := maxi(2, int(a.distance_to(b) / STEP))
+		for k in ns + 1:
+			line.append(a.lerp(b, float(k) / ns).normalized() * R)
+		var away := (b - a).normalized()
+		var into := ""
+		var join := -1
+		var into_lake := -1
+		var k := _cell_of((b + away * CELL * 0.8).normalized(), N)
+		var tgt := _cut_target(shape, b, float(m[2]))
+		if tgt >= 0:   # (over to the nearest river it can be dug to: the boats' way up it)
+			var e := pts[tgt]
+			var nn := maxi(2, int(b.distance_to(e) / (STEP * 2.0)))
+			for q in range(1, nn + 1):
+				line.append(b.slerp(e, float(q) / nn).normalized() * R)
+			into = "river"
+			join = tgt
+			k = -2
+		for st in (CUT_STEPS if k != -2 else 0):
+			if k < 0 or raw[k] < 0.0:
+				into = "sea"
+				if k >= 0:
+					line.append(dirs[k] * R)
+				break
+			if lake_of[k] >= 0:
+				into = "lake"
+				into_lake = lake_of[k]
+				line.append(dirs[k] * R)
+				break
+			var cp := dirs[k] * R
+			var nr := _near(dirs[k], cp)
+			var best := -1
+			var bd := INF
+			for q in range(0, nr.size(), 2):
+				var i := int(nr[q])
+				if str(rivers[rid[i]]["kind"]) == "cut":
+					continue
+				var dd := sqrt(nr[q + 1])
+				if dd < hw[i] + CELL * 0.6 and dd < bd:
+					bd = dd
+					best = i
+			if best >= 0:
+				into = "river"
+				join = best
+				line.append(pts[best])
+				break
+			line.append(cp)
+			k = recv[k]
+		if into == "":
+			continue
+		var accs := PackedFloat32Array()
+		accs.resize(line.size())
+		accs.fill(1.0)
+		var P := {"into": into, "join_pt": join, "into_lake": into_lake, "parent": -1, "from_lake": -1, "end": line[line.size() - 1] / R,
+			"start": float(m[2]), "straight": a.distance_to(b), "w": float(m[3]), "d": float(m[4]), "kind": "cut", "town": t}
+		_trace(shape, line, accs, P, {}, mean)
 
 
 func _lakes_pack(dirs: PackedVector3Array, lake_of: PackedInt32Array, nb: PackedInt32Array, csize: float) -> void:
@@ -666,6 +1011,7 @@ func lake_mask(d: Vector3, li: int) -> float:
 ## The points' hash: each point in every cell within its reach (water, banks) - looked
 ## round it on a grid finer than the cells (whichever faces that's on).
 func _hash_build() -> void:
+	_hash = {}
 	_hm = maxi(8, int(2.0 * radius / HCELL))
 	_reach.resize(pts.size())
 	var tmp := {}

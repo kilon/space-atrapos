@@ -119,7 +119,7 @@
    "change": "Keep it short - it is one console line."
   },
   "const KINDS": {
-   "hash": "239bd4e343d2",
+   "hash": "3286897dd7a1",
    "role": "The memory map's kinds of asset: key prefix, name and colour; the first matching prefix wins, the empty prefix last catches the rest.",
    "change": "Order matters (`image:` before `monster_`, etc.); keep the catch-all last."
   },

@@ -150,14 +150,7 @@ func _build() -> void:
 			lr.position = co_orbit(system_id, "lair:" + str(sg["id"]), lp0, LAIR_CLEAR, Galaxy.time, planet_places(system_id, Galaxy.time)) - origin
 			_orbit_body(lr, "lair:" + str(sg["id"]), lp0, LAIR_CLEAR, 6000.0)
 			lairs.append(lr)
-	var gd: Dictionary = sys.get("gates", {})
-	for to in gd:
-		var g := CosmosGate.new()
-		g.setup(str(to), noise)
-		world.add_child(g)
-		g.position = _map3(gd[to], hash(str(to)))
-		g.look_at(Vector3.ZERO, Vector3.UP)
-		gates.append(g)
+	make_exits()
 	var i := 0
 	for f in sys.get("fields", []):
 		var rocks := CosmosRocks.new()
@@ -267,7 +260,8 @@ func _build() -> void:
 	_update_lod(true)
 	if _may_capture():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.flash("%s - %s" % [system_title(), "arrived through the gate" if arrive_from != "" else ("your game, continued" if CosmosGame.from_save else "a new game")])
+	hud.flash("%s - %s" % [system_title(), "out of the jump from %s" % Galaxy.system(arrive_from).get("name", arrive_from) if arrive_from != "" else ("your game, continued" if CosmosGame.from_save else "a new game")])
+	_hyperdrive().arrived()   # (the jump's tunnel breaking into this star's light)
 	if arrive_from != "" and not dry_run and DisplayServer.get_name() != "headless":
 		# (the arrival's autosave: a moment on - not in the frame the game's HUD is made)
 		get_tree().create_timer(0.4).timeout.connect(func():
@@ -420,7 +414,7 @@ const LOD_SLOW_HZ := 8.0
 const NOISE_SIZE := NoiseLook.NOISE_SIZE
 const ORBIT_SLOWDOWN := 4.0   # (the galaxy map's orbits: periods as the old game had them)
 const SKY := preload("res://shaders/world/sky.gdshader")
-## The system you came from (arriving through its gate), "" at a start.
+## The system you came from (arriving out of a hyperdrive jump), "" at a start.
 static var arrive_from := ""
 var system_id := ""
 var world: Node3D
@@ -431,7 +425,7 @@ var light: DirectionalLight3D
 var star: CosmosStar
 var planets: Array = []         # CosmosPlanet
 var stations: Array = []        # CosmosStation
-var gates: Array = []           # CosmosGate
+var gates: Array = []           # (unused: the jump gates are gone - kept till a publish, live reload)
 var fields: Array = []          # CosmosRocks
 var mining: CosmosMining        # the mining beam and its rock
 var deposits: CosmosDeposits    # the minerals on the ground round you, on foot (and your mining beam)
@@ -673,8 +667,6 @@ var _mirror: CosmosMapMirror
 ## The event log's reach: what happens further from you than this (m) - a ship landing at a far town's field, a
 ## caravan's fight down the road - isn't news; what you do is, wherever you are.
 const NEWS_REACH := 2000.0
-## The 2D HUD's gauge on what you are: the ship, or you on foot.
-const AUTOMATON_OUTLINE := "res://art/player/player_idle_s.png"
 ## The free mouse ("free_mouse": a right click; again: captured again - a right
 ## click, not a drag: held and dragged the right button still turns the camera):
 ## the cursor shown and the mouse yours - a click ("pointer") selects what's under
@@ -818,6 +810,68 @@ static func _level(f: Vector3, u: Vector3) -> Basis:
 	if g.length() < 0.01:
 		g = u.cross(Vector3.RIGHT if absf(u.x) < 0.9 else Vector3.FORWARD)
 	return Basis.looking_at(g.normalized(), u)
+
+
+# --- The system's exits and your hyperdrive ------------------------------------------
+
+## The system's exits (Galaxy: a system's "exits" - where ships bound along a lane
+## jump out, and in): unseen markers in the world (under "Exits", meta "jump_to"
+## the system each leads to) - the traders fly to them and jump with a flash of their
+## own (the Hyperdrive's npc_flash). Made again if missing (a live reload).
+func make_exits() -> Node3D:
+	var box := world.get_node_or_null("Exits") as Node3D
+	if box:
+		return box
+	box = Node3D.new()
+	box.name = "Exits"
+	world.add_child(box)
+	box.position = -origin
+	var ex: Dictionary = Galaxy.system(system_id).get("exits", {})
+	for to in ex:
+		var m := Node3D.new()
+		m.name = str(to)
+		m.set_meta("jump_to", str(to))
+		box.add_child(m)
+		m.position = _map3(ex[to], hash(str(to)))
+	return box
+
+
+## The exit toward system `sys` (a marker node), or null - `make`: one made toward
+## any star that has none (no lane there - a hired ride's), on the system's edge in
+## its direction across the galaxy.
+func exit_to(sys: String, make := false) -> Node3D:
+	if world == null or sys == "" or not Galaxy.SYSTEMS.has(sys):
+		return null
+	var box := make_exits()
+	var m := box.get_node_or_null(NodePath(sys)) as Node3D
+	if m == null and make and sys != system_id:
+		var g: Vector3 = (Galaxy.SYSTEMS[sys]["pos3"] as Vector3) - (Galaxy.SYSTEMS[system_id]["pos3"] as Vector3)
+		var edge := Galaxy.EXIT_RADIUS
+		for e in Galaxy.system(system_id).get("exits", {}).values():
+			edge = maxf(edge, (e as Vector2).length())
+		m = Node3D.new()
+		m.name = sys
+		m.set_meta("jump_to", sys)
+		box.add_child(m)
+		m.position = _map3(Vector2(g.x, g.z).normalized() * edge, hash(sys))
+	return m
+
+
+## Whether `n` is one of the system's exits (a ship flying there jumps out).
+static func is_exit(n: Variant) -> bool:
+	return n is Node3D and is_instance_valid(n) and (n as Node3D).has_meta("jump_to")
+
+
+## Your hyperdrive (scripts/world/space/hyperdrive.gd - the jump to another star:
+## its charge, the tunnel, the arrival): a child node of its own, made if missing.
+func _hyperdrive() -> Node:
+	var h := get_node_or_null("Hyperdrive")
+	if h == null:
+		h = (load("res://scripts/world/space/hyperdrive.gd") as GDScript).new()
+		h.name = "Hyperdrive"
+		h.set("cosmos", self)
+		add_child(h)
+	return h
 
 
 # --- Declared here, defined further down the chain (called above their own file) ---

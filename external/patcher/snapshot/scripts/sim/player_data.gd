@@ -250,7 +250,8 @@ func get_save_data() -> Dictionary:
 		"discovered": discovered.keys(), "lost": lost, "carried": carried,
 		"toolbar": toolbar, "toolbar_foot": toolbar_foot, "layout_hold": layout_hold, "layout_carried": layout_carried, "loadout": loadout,
 		"fuel": fuel, "stamina": stamina, "skills": skills, "upgrades": upgrades, "industry": industry,
-		"recipes": get_meta("recipes") if has_meta("recipes") else {"made": {}}}   # (the recipes made - recipes.gd: a meta, so a running game takes it live)
+		"recipes": get_meta("recipes") if has_meta("recipes") else {"made": {}},   # (the recipes made - recipes.gd: a meta, so a running game takes it live)
+		"fishing": get_meta("fishing") if has_meta("fishing") else {"log": {}, "xp": 0}}   # (the fishing log and experience - fish.gd: a meta too)
 
 
 func load_save_data(data: Dictionary) -> void:
@@ -259,6 +260,7 @@ func load_save_data(data: Dictionary) -> void:
 	stamina = Stamina.of(data)
 	skills = Skills.clean(data.get("skills"))
 	set_meta("recipes", load("res://scripts/sim/recipes.gd").clean(data.get("recipes")))   # (an older save: none made)
+	set_meta("fishing", load("res://scripts/sim/fish.gd").clean(data.get("fishing")))   # (an older save: nothing caught yet)
 	# (an older save's "condition" - the parts' faults of the repair system that's gone - isn't read)
 	industry = {}
 	var ind = data.get("industry", {})

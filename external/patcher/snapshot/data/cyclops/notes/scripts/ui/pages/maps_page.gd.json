@@ -16,11 +16,11 @@
    "change": "`_subs` has one slot per entry of `SUBS`; grow it with them."
   },
   "func _ready": {
-   "hash": "ff8b1db6ed10",
+   "hash": "9ea26fdde6df",
    "role": "Builds the tab bar with an icon, key and tip for each map.",
    "how": "Makes the bar with `UI.tab_bar`, then dresses each button through EditorIcons.",
    "why": "The maps themselves are not made here - they're heavy, made on demand.",
-   "change": "Tip texts and keys are in the `info` list and the key array; keep them in tab order."
+   "change": "Tip texts and keys are in the `info` list and the key array; keep them in tab order and in step with what each map does (the galaxy's: your hyperdrive's reach and routes of jumps)."
   },
   "func sub": {
    "hash": "404e6c4e409e",
@@ -30,23 +30,23 @@
    "change": "A map needing more context gets it here, guarded like `world`."
   },
   "func show_sub": {
-   "hash": "98eea6c9fa85",
+   "hash": "811bfa010bab",
    "role": "Shows one sub-map and hides the others, centred on you.",
-   "how": "Selects the tab, makes the map if needed, refreshes it and scales its fonts, then calls its `focus_you` if it has one.",
+   "how": "Selects the tab, makes the map if needed, refreshes it and scales its fonts, then calls its `focus_you` if it has one. The planet map asked for off a world (Cosmos.planet_map_ok false) shows the solar map instead; the planet tab's greyed state is set first.",
    "why": "Always centring on you means M shows where you are, not where you last looked.",
    "change": "`keep_pick` keeps the planet picked on the solar map; pass `refresh_it = false` when the data hasn't changed."
   },
   "func show_planet": {
-   "hash": "b39ebd564d27",
+   "hash": "40bf250b2cb7",
    "role": "Opens the planet map on a world picked on the solar map.",
-   "how": "Sets the planet page's `picked`, then shows it keeping that pick.",
+   "how": "Sets the planet page's `picked`, then shows it keeping that pick. Off a world: the solar map instead.",
    "why": "Lets the solar map hand a planet to the globe.",
    "change": "Expects the PLANET script to be a PlanetMapPage."
   },
   "func refresh": {
-   "hash": "348ad0fa4ba7",
+   "hash": "3570ec048646",
    "role": "Refreshes the map now showing.",
-   "how": "Calls its `refresh` if it has been made.",
+   "how": "Calls its `refresh` if it has been made. The planet tab's state set again first.",
    "why": "ShipMenu refreshes every page the same way.",
    "change": "Hidden maps refresh when they are next shown."
   },
@@ -56,6 +56,20 @@
    "how": "Checks for the method and calls it.",
    "why": "A key toggles trade routes on whichever map supports them.",
    "change": "Give a map a `toggle_trade` to join in."
+  },
+  "func _on_station": {
+   "role": "Whether you're off a world (in space, on a station) - the planet map off.",
+   "how": "Asks the Cosmos's planet_map_ok (false when no Cosmos: the 2D menus' own maps unaffected).",
+   "why": "One rule for M, the tab and the solar map's button.",
+   "change": "The rule itself: Cosmos.planet_map_ok.",
+   "hash": "e0795ad772ca"
+  },
+  "func _planet_allowed": {
+   "role": "Greys the Planet tab off a world, with a tooltip saying why.",
+   "how": "Sets the tab button's disabled and tooltip from _on_station.",
+   "why": "A tab that does nothing should look it.",
+   "change": "Called by show_sub and refresh.",
+   "hash": "c3ef1d28e4cd"
   }
  }
 }

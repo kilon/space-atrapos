@@ -176,7 +176,6 @@ const KINDS := [
 	["station_", "Stations", Color(0.3, 0.95, 0.75)],
 	["sky_", "Skies", Color(0.45, 0.6, 1.0)],
 	["fx_", "Effects", Color(1.0, 0.45, 0.3)],
-	["gate_", "Jump gates", Color(0.55, 0.95, 1.0)],
 	["npc_", "Citizens", Color(0.8, 0.95, 0.5)],
 	["", "Other", Color(0.75, 0.75, 0.75)],
 ]

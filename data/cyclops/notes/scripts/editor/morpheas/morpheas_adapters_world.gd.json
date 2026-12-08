@@ -1,22 +1,22 @@
 {
  "file": {
-  "role": "Morpheas's entries for the game's world looks: interiors, planets and their ground, seas, lakes and dug ground, sea life, roads and landing fields, town lamps, the building kit, the star, gates, empire looks, animals, effects, weather, loot and minerals. `MorpheasAdapters.all` appends `list()`; each entry's `build` runs the look's code on a worker and hands back plain surfaces for the preview.",
+  "role": "Morpheas's entries for the game's world looks: interiors, planets and their ground, seas, lakes and dug ground, sea life, roads and landing fields, town lamps, the building kit, the star, empire looks, animals, effects, weather, loot and minerals. `MorpheasAdapters.all` appends `list()`; each entry's `build` runs the look's code on a worker and hands back plain surfaces for the preview.",
   "principles": "- Same contract as MorpheasAdapters: `build(script, ctx)` runs on a worker with the compiled copy of `source`, returning {surfaces, node, size, note} (or {error}).\n- The preview calls the look's own entry point - the same one the game calls - so what you see is what the game makes.\n- Where a look needs the game round it, it gets a small stand-in: a flat or hilly PlanetShape, a planet record, a ship made off the tree.\n- Materials the main thread must make are passed as Callables; nodes made on the worker are freed there (`_drop`) unless handed on.",
   "change": "- A new entry: add a dictionary to `list()` (id, label, category from MorpheasAdapters.CATEGORIES, source, about, empires, params, build) and write its `_build` function below.\n- Params are [key, default, lo, hi] / [key, default, [options]] / [key, bool]; read them with defaults from `c[\"params\"]`.\n- Keep builds worker-safe: no scene tree, no nodes in the tree; free what you don't return.\n- Check it in Talos > Morpheas on the entry; tests/test_morpheas.gd builds every adapter."
  },
  "blocks": {
   "func list": {
-   "hash": "405dc14a3268",
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, gates, the empires' looks, animals, effects (particles, weather, twisters, solar storms), loot and minerals.",
-   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station (they are stations; a megaship's hull is made at once when built in parts). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes. Arms and armour (equipment_look.gd) among the Items: the piece and its wearer as parameters.",
-   "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
-   "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it. Arachne's frame choices must stay within ArachneLook.GAIT."
+   "hash": "527f0b110934",
+   "role": "Morpheas's catalogue of the world's looks: the long list (_list), then the armour an entry a piece (_armour_entries) and the arms on foot an entry a weapon (_arm_entries).",
+   "how": "Concatenates the three lists.",
+   "why": "Each piece its own asset: the arms and armour were one entry with a picker; now one entry each.",
+   "change": "Add a look's entry in _list; armour and weapons in their tables (ARMOUR, ARMS)."
   },
   "func harvest": {
    "hash": "d5d09d67d5d8",
    "role": "Turns a node tree a look built (off the tree) into the preview's plain surfaces.",
    "how": "For every visible MeshInstance3D, each surface with its material (override, surface override, or mesh's) and its transform relative to the root; simple meshes are passed whole, others as arrays with their custom formats.",
-   "why": "Looks that build nodes (star, gate, creature) can then go through the same surface pipeline as array-built ones.",
+   "why": "Looks that build nodes (star, creature) can then go through the same surface pipeline as array-built ones.",
    "change": "Also used by morpheas_view.gd and recipes.gd; only triangle surfaces are kept."
   },
   "var _KEEP": {
@@ -205,18 +205,18 @@
    "change": "Marked `locked`/`see_through` so it isn't picked."
   },
   "func _ship_interior": {
-   "hash": "cbdfd1cb7d70",
-   "role": "Builds your ship's insides from the shared values: the rooms' shell, each thing in them a part of its own, the door let down, the ramp, the hull round them in its parts as a ghost, the lamps.",
-   "how": "Builds via the look with the values, split (its layout follows MinoanShip.fit); each piece cut away above the lowest ceiling (one wholly above it dropped), the shell tagged `hull`, every other piece `fittings#<name>` with a joint from `_set_in`; door and ramp from the layout; MinoanShip with the same values in parts (its body alone) as ghosts; lit like CosmosShipInterior.",
+   "hash": "e74820d973e3",
+   "role": "Builds your ship's insides from the shared values: both decks' rooms, each thing in them a part of its own, the door let down, the ramp, the hull round them in its parts as a ghost, the lamps.",
+   "how": "Builds via the look with the values, split (its layout follows MinoanShip.fit); with the cutaway on, each piece cut away above the upper deck's lowest ceiling (one wholly above it dropped), so both decks show - the lower through the stairwell and the lift's shaft; the shell tagged `hull`, every other piece `fittings#<name>` with a joint from `_set_in`; door and ramp from the layout; MinoanShip with the same values in parts as ghosts; lit like CosmosShipInterior (each deck's rooms, the reactor, the bay).",
    "why": "One set of values for the ship and its insides: the rooms match the hull as it's shaped. The insides' things share the ship's part kinds (its PARTS - PROPS_FROM), as fittings.",
-   "change": "The pieces are the same triangles as the rooms: the default build is unchanged. A new thing in the look is a new part here with no change."
+   "change": "The pieces are the same triangles as the rooms: the default build is unchanged. A new thing in the look is a new part here with no change. The cut reads ShipInteriorLook.UPPER (the upper deck's rooms)."
   },
   "func _trader_interior": {
-   "hash": "b553b5030a5b",
-   "role": "Builds an empire ship's insides fitted to its hull, from the shared values.",
-   "how": "Builds the hull's design (EmpireHulls.design) in parts with the values, fits the rooms to its skin with the look (the insides' own values too), adds the hull's parts as ghosts (as it flies) and a lamp per room.",
-   "why": "Rooms are fitted to the real hull as the properties shape it; tagged with the hull's part, they follow its shape and warp too.",
-   "change": "Errors if a hull is too small for rooms."
+   "hash": "b8ef49e90e50",
+   "role": "Builds an empire ship's insides fitted to its hull, from the shared values - every deck, its rooms named in the note.",
+   "how": "Builds the hull's design in parts with the values, fits the decks and rooms with the look (the cargo hatch and the windows passed too), cuts the mesh 2.3 m over the top deck's floor so the decks under show, adds the hull's parts as ghosts, a lamp per room deck by deck, and a note listing decks and rooms.",
+   "why": "Rooms are fitted to the real hull as the properties shape it.",
+   "change": "Errors if a hull is too small for rooms. The args' order is CosmosNpcInterior.args_of's."
   },
   "func _dungeon": {
    "hash": "825ec4d0a9d0",
@@ -327,13 +327,6 @@
    "how": "Builds the look's node for the star kind's radius and colour with its properties' values, harvests it, tags each surface with its part (`_tag_parts`) and returns the look's joints.",
    "why": "Same as the game's star at the defaults; its body and glows are parts to pick and shape.",
    "change": "Kinds come from Galaxy.STARS."
-  },
-  "func _gate": {
-   "hash": "42c9592f21c4",
-   "role": "Builds a jump gate in its owner's colour, in its parts.",
-   "how": "Builds the look's node with its properties' values, harvests it, tags each surface with its part and takes the joints the look left in the root's meta.",
-   "why": "Same as the game's gate at the defaults; its ring, band, field and pods are parts to pick and shape.",
-   "change": "Framing uses the look's `RADIUS`."
   },
   "func _empire_kit": {
    "hash": "6e0eccdcf521",
@@ -453,11 +446,72 @@
    "change": "Keep `PLANET_TYPES` in step with Planets.TYPES and `SEA_LIFE` with UnderwaterLook's kinds (each name matches by prefix in `_sea_life`). Any MultiMesh with custom data built here goes through MMC (`prep`, then `buffer` or `white`)."
   },
   "func _equipment": {
-   "role": "Morpheas's adapter for the arms and armour: a piece's parts laid out where the automaton wears them.",
-   "how": "Builds the look with the item and wearer, places each part by REST (its bone's rest place on the automaton), the solid ones in the character material and a shield's field in its own with full charge.",
+   "role": "Morpheas's adapter for a piece of armour: its parts laid out where the automaton wears them.",
+   "how": "Builds the look with the bound item and the wearer knob, places each part by REST (its bone's rest place on the automaton), the solid ones in the character material and a shield's field in its own with full charge.",
    "why": "The pieces are made in their bone's space; laid out on a standing figure they read as worn.",
    "change": "REST in the look for the layout; the field's instance values here.",
-   "hash": "a603dacf461f"
+   "hash": "a7f6570526f0"
+  },
+  "const ARMOUR": {
+   "role": "The armour on foot (EquipmentLook) and the arms on foot (WeaponLook) with their entries' names, and the wearers armour can be sized to.",
+   "change": "A new piece in EquipmentLook or WeaponLook: add it here to get its entry. An entry's id ('armour_<kind>', 'arm_<kind>') is kept by saved recipes.",
+   "hash": "13c3e926ae33"
+  },
+  "func _armour_entries": {
+   "role": "An Items entry for each piece of armour: each helmet, each pair of arm guards, each energy shield.",
+   "how": "One entry per ARMOUR kind, source equipment_look.gd, a 'wearer' knob, its build `_equipment` bound to the kind.",
+   "why": "Each piece its own asset - no entry showing several pieces through a picker.",
+   "change": "WEARERS lists the fits offered.",
+   "hash": "0c7174f87120"
+  },
+  "func _arm_entries": {
+   "role": "A Weapons entry for each weapon on foot (WeaponLook): the pistols, the marksman rifle, the labryses, the spears.",
+   "how": "One entry per ARMS kind, source weapon_look.gd, its build `_arm` bound to the kind.",
+   "why": "Every weapon an asset of its own, on its own skeleton, with its clips.",
+   "change": "Ids are 'arm_<kind>'.",
+   "hash": "3e46204b9db3"
+  },
+  "func _list": {
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors (ports, ships' insides, dungeons and caves), planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the building kit, stars, gas giants' air, the stations' cargo loader, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, the empires' looks, animals and the fishing catches (fish - each species, its size), effects (particles, weather, twisters, solar storms), loot and minerals.",
+   "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station (they are stations; a megaship's hull is made at once when built in parts). Arachne's entry takes her scuttle frame (0-3), her size, the light behind her and her eyes. Also \"kraken\" (Fauna: the giant squid, curl and writhe) and \"wreck\" (Ships: a sunk sea ship broken with its loot and chests - kind, rich, age).",
+   "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
+   "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it. Arachne's frame choices must stay within ArachneLook.GAIT. Each look keeps its own file (kraken_look.gd, wreck_look.gd); an entry here only names it and its parameters.",
+   "hash": "ca5ef63221dd"
+  },
+  "func _arm": {
+   "role": "Morpheas's adapter for a weapon on foot (WeaponLook): the weapon on its own skeleton, laid down, opened at rest, its clips to pick.",
+   "how": "Builds the look; orders its bones (build.gd gear_order: the root 'grip' first), joins its pieces into one mesh, each vertex wholly on its piece's bone (CUSTOM1 its rest place, pbr_vc's), makes the skeleton and skin (build.gd gear_skeleton / gear_skin), draws it in EquipRig's material, lays it down (MorpheasAdapters.lay_down), bakes its clips from the look's pose() into an AnimationPlayer (build.gd gear_player) and adds the 'rest' clip it opens on (add_rest_clip).",
+   "why": "Shows the weapon as an asset of its own - its bones drawn by the Bones switch, its slide, coil, stock or magazine moving - the same pieces EquipRig puts in a hand on 'gun'; lying as it's carried, not stood on its barrel.",
+   "change": "The bones and clips are the look's (BONES, CLIPS, pose); the vertex format must stay pbr_vc's.",
+   "hash": "88ef8377529c"
+  },
+  "func _loader": {
+   "role": "Builds the \"Cargo loader\" entry: the station port's lift truck from loader_look.gd, its forks at the height asked, a crate on them.",
+   "how": "Calls the look's build, then sets its three meshes as parts: the body where it is, the mast's inner stage raised by the look's stage_y for the lift asked, the forks at forks_at plus that lift; a shared crate (EmpireKit.crate_mesh) on the forks at crate_at if \"crate\" is on. The note counts the triangles of the three meshes (indexed or not).",
+   "why": "The game moves the stage and the forks as separate nodes (hangar_loader.gd); showing them as separate parts at a chosen lift lets you check how they slide and where a crate sits before it's seen in a port.",
+   "change": "A new moving piece in the look: return its mesh and anchor from build and add a surface here. The lift slider's range should follow the look's LIFT_MAX.",
+   "hash": "6b6037cbfb32"
+  },
+  "func _fish": {
+   "role": "Builds a fishing catch for Morpheas's preview (entry \"fish\").",
+   "how": "Takes the species and its size from the params, asks fish_look.gd's build for that species at that length, and makes a mesh of the arrays with its material.",
+   "why": "The game's catch reveal and Morpheas call the same look, so what you edit is what you catch.",
+   "change": "Species choices come from fish.gd's ids; a new species needs a LOOKS row in fish_look.gd.",
+   "hash": "55ee0b491826"
+  },
+  "func _kraken": {
+   "role": "Morpheas's Fauna > Giant squid: the squid as the game raises it under ships.",
+   "how": "KrakenLook.build(seed) -> node_of: the body and ten limbs; the params curl and writhe set on every arm's instance uniforms.",
+   "why": "The look is the same code the game calls (sea_kraken.gd), so what you shape here is what rises at sea.",
+   "change": "Tunables are consts at the top of kraken_look.gd; the bending is in kraken.gdshader.",
+   "hash": "d4cf3c15e78a"
+  },
+  "func _wreck": {
+   "role": "Morpheas's Ships > Wrecks: a sunk sea ship broken on the floor, its loot spread round, its chests.",
+   "how": "WreckLook.build(seed, {kind, rich, age}) -> the broken hull, the loot meshes placed by its layout (pieces and chests) on a flat stand-in floor.",
+   "why": "The game's wrecks (sea_wrecks.gd) build from the same function on a worker.",
+   "change": "How a hull breaks and how far the loot spreads: wreck_look.gd's consts and _broken / layout.",
+   "hash": "f4d1e01422eb"
   }
  }
 }

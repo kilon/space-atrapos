@@ -13,9 +13,9 @@
    "change": "Emitted after the game is unpaused; listeners can resume play safely."
   },
   "const GOLD": {
-   "hash": "fa19858bc21f",
-   "role": "The look: the gold of the frame and speaker's name, the portrait for each speaker, the text width and portrait size.",
-   "change": "A speaker's portrait is matched by exact name, as written in the dialogue lines. `TEXT_WIDTH` is also the box's width minus margins (the panel is 1200 px)."
+   "hash": "416f1ec6c9f4",
+   "role": "The look: the gold of the frame and speaker's name, each speaker's character (shown in 3D beside their lines), the text width and portrait size.",
+   "change": "A speaker's character is matched by exact name, as written in the dialogue lines; the value is a Characters art id (\"kilon\"). `TEXT_WIDTH` is also the box's width minus margins (the panel is 1200 px)."
   },
   "var _lines": {
    "hash": "977f31731c42",
@@ -43,13 +43,6 @@
    "why": "A conversation opened while steering would leave the cursor hidden; forcing it visible prevents that.",
    "change": "Calling it again while a conversation is open sets `_paused_by_me` false, so the game then stays paused after it ends; finish the first one before playing another."
   },
-  "func portrait_for": {
-   "hash": "2711513a30c5",
-   "role": "The portrait texture of a speaker, or null.",
-   "how": "Looks up `PORTRAITS` and loads the image if it exists.",
-   "why": "Missing art never breaks a conversation; the portrait box just hides.",
-   "change": "Static, so other UI can show the same portraits."
-  },
   "func is_open": {
    "hash": "f6396e75fc46",
    "role": "Whether a conversation is showing.",
@@ -65,9 +58,9 @@
    "change": "Anything that should happen between lines belongs in `_show_line`."
   },
   "func _show_line": {
-   "hash": "ffec63aaaf11",
-   "role": "Shows the current line: name, text, portrait, counter, and speaks it.",
-   "how": "Plays its recording through `Voice.speak`, narrows the text when a portrait shows, and turns the Continue button into Close on the last line.",
+   "hash": "49fe3e097d37",
+   "role": "Shows the current line: name, text, the speaker's 3D portrait, counter, and speaks it.",
+   "how": "Plays its recording through `Voice.speak`, shows the speaker's character (`_bust_of`) when PORTRAITS has one and narrows the text for it, and turns the Continue button into Close on the last line.",
    "why": "The button's icon tells the player the next click ends the talk.",
    "change": "Recordings are matched by text and speaker; editing a line's text needs `tools/voice_lines.py` re-run."
   },
@@ -112,6 +105,20 @@
    "how": "For each 4-unit step, a polyline hook plus a base line.",
    "why": "Redrawn whenever the box resizes, so it always fills the width.",
    "change": "The hook's points are in units of `u`; keep them within 4u wide and 2u high."
+  },
+  "func abort": {
+   "role": "Closes the dialogue at once (Esc in a talk - Cosmos.talk_quit).",
+   "how": "Hides it, stops the voice, unpauses if it paused the game, and forgets what was to follow its last line.",
+   "why": "Leaving a talk mustn't run the next step of it.",
+   "change": "Use _finish when what follows should still run.",
+   "hash": "9a3c2675a7f1"
+  },
+  "func _bust_of": {
+   "role": "Shows a speaker's character beside their lines: their head and shoulders in 3D.",
+   "how": "Finds the portrait place's child \"Bust\" (an AssetView, made the first time) and has it show the character, framed as a bust.",
+   "why": "The speakers are the game's 3D characters - the old painted portrait is gone; a child found by name (no new member) keeps the dialogue live-reloadable.",
+   "change": "Framing is AssetView's (\"bust\"); a speaker without a character gets no portrait (PORTRAITS).",
+   "hash": "5a5cffbfe83a"
   }
  }
 }

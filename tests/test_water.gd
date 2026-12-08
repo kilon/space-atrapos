@@ -141,6 +141,8 @@ func test_nothing_grows_in_them_and_towns_keep_off() -> void:
 		var td: Vector3 = t["dir"]
 		var r := float(t.get("r", 150.0))
 		for i in w.pts.size():
+			if str(w.rivers[w.rid[i]].get("kind", "river")) == "cut":
+				continue   # (a Minoan city's canals' outlet: dug out of it on purpose - test_rivers)
 			if (w.pts[i] / sh.radius).dot(td) > cos(r / sh.radius):
 				near += 1
 		for L in w.lakes:

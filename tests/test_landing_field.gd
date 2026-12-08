@@ -2,7 +2,7 @@ extends TestCase
 ## The towns' landing pads (CosmosLandingField): a city's pads, the ships that come
 ## down on them and lift off on their schedule, their pilots down the ramp into the
 ## town and back, a ride asked of one (stations, systems, their prices, the fee
-## taken) flown end to end - to a station, through a gate - and a save mid-stay.
+## taken) flown end to end - to a station, by hyperdrive to another star - and a save mid-stay.
 
 var _old_system := ""
 var LF: GDScript
@@ -324,7 +324,7 @@ func _pilot_ashore(c: Cosmos, mid := 30.0) -> Array:
 	return [t, r, x, sl, key]
 
 
-## Asked for a ride: the system's stations and the systems through its gates, each its
+## Asked for a ride: the system's stations and the stars its hyperdrive reaches, each its
 ## price (the jumps dearer), the fee taken; flown to a station end to end.
 func test_ride_from_a_pad_to_a_station() -> void:
 	var c := await _cosmos()
@@ -341,14 +341,14 @@ func test_ride_from_a_pad_to_a_station() -> void:
 	var st_n := offers.filter(func(o): return o[2]["kind"] == "station").size()
 	var sys := offers.filter(func(o): return o[2]["kind"] == "system")
 	check_eq(st_n, mini(c.stations.size(), 6), "every station of the system offered")
-	check(sys.size() >= 1, "and systems through the gates (%d)" % sys.size())
+	check(sys.size() >= 1, "and the stars its hyperdrive reaches (%d)" % sys.size())
 	var most := 0
 	for o in offers:
 		if o[2]["kind"] != "system":
 			most = maxi(most, int(o[1]))
 	for o in sys:
 		check(int(o[1]) > most, "a jump dearer than any ride in the system (%s: %d dr)" % [o[0], o[1]])
-		check(Galaxy.systems.has(str(o[2]["sys"])) and c._gate_to(str(o[2]["via"])) != null, "through one of this system's gates")
+		check(Galaxy.systems.has(str(o[2]["sys"])) and Galaxy.ly(c.system_id, str(o[2]["via"])) <= CosmosSandbox.RIDE_REACH, "its first jump within a shuttle's reach")
 	CosmosGame.data.add_credits(2000)
 	var cr0: int = CosmosGame.data.credits
 	var o: Array = offers.filter(func(o): return o[2]["kind"] == "station")[0]
@@ -396,7 +396,7 @@ func test_ride_from_a_pad_to_a_station() -> void:
 	await _frames(2)
 
 
-## A ride through a gate: flown to it, through it - the next system, on foot at its station; your ship left where it was.
+## A ride to another star: flown out clear of the worlds, its hyperdrive's jump - the next system, on foot at its station; your ship left where it was.
 func test_ride_from_a_pad_to_another_system() -> void:
 	var c := await _cosmos()
 	c.dry_run = true
@@ -427,17 +427,18 @@ func test_ride_from_a_pad_to_another_system() -> void:
 	w.velocity = Vector3.ZERO
 	w.set_deck(inn)
 	var dt := 1.0 / 30.0
-	var gate: Node3D = s.hire["to"]["gate"]
+	var exit: Node3D = s.hire["to"]["exit"]
+	check(Cosmos.is_exit(exit), "it flies out to jump")
 	var nearest := INF
 	for k in 20000:
 		s._process(dt)
 		x._process(dt)
-		if is_instance_valid(gate):
-			nearest = minf(nearest, s.global_position.distance_to(gate.global_position))
+		if is_instance_valid(exit):
+			nearest = minf(nearest, s.global_position.distance_to(exit.global_position))
 		if c.jumped_to != "":
 			break
-	check_eq(c.jumped_to, str(o[2]["sys"]), "through the gate to %s" % o[0])
-	check(nearest < 300.0, "flown to the gate (%.0f m)" % nearest)
+	check_eq(c.jumped_to, str(o[2]["sys"]), "its jump to %s" % o[0])
+	check(nearest < 300.0, "flown out to where it jumps (%.0f m)" % nearest)
 	check(CosmosGame.extra.has("foot_at"), "to be set down on foot at its station")
 	check(CosmosGame.extra.has("ship_at") and str(CosmosGame.extra["ship_at"]["system"]) == "atrapos", "your ship left behind here")
 	CosmosGame.extra.erase("foot_at")
@@ -661,8 +662,9 @@ func test_trespass_warned_escorted_then_fined() -> void:
 	(r2["slot"] as Dictionary)["empire"] = emp
 	var inn2: CosmosNpcInterior = s2.make_interior()
 	t0 = Time.get_ticks_msec()
-	while not inn2.built and Time.get_ticks_msec() - t0 < patience(10000):
-		await tree.process_frame
+	while not inn2.built and Time.get_ticks_msec() - t0 < patience(10000):   # (its insides made on a worker - waited for here, no frame let
+		OS.delay_msec(5)                                                      # through: the field's own round would see the world turned by the time skipped above)
+		inn2._process(0.0)
 	w.global_position = inn2.to_global(Vector3(0, inn2.sill, inn2.z_aft - 2.5))
 	w.set_deck(inn2)
 	(r2["slot"] as Dictionary)["leave"] = Galaxy.time + 0.5

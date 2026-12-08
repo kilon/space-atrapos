@@ -5,7 +5,7 @@ extends RefCounted
 ## (nothing here touches the scene tree).
 
 const EXTS := ["glb", "gltf", "obj", "tres", "res"]
-const SKIP := ["res://.godot", "res://external", "res://addons", "res://builds", "res://export", "res://.git", "res://art/overrides", "res://art/characters", "res://tests/fixtures"]
+const SKIP := ["res://.godot", "res://external", "res://addons", "res://builds", "res://export", "res://.git", "res://art/overrides", "res://art/characters", "res://tests"]   # (the tests: their own files)
 const PRIMITIVES := ["box", "cylinder", "cone", "sphere", "plane", "torus"]
 
 

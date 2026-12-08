@@ -295,6 +295,11 @@ func _clear_of_planets(p: Vector3, gap: float) -> Vector3:
 	return p
 
 
+## Out of a hyperdrive jump: this many star radii out from the star's surface
+## (its heat reaches HEAT_FROM).
+const ARRIVE_STAR := HEAT_FROM + 2.5
+
+
 func _place_ship() -> void:
 	if _place_ship_left():
 		return
@@ -313,11 +318,13 @@ func _place_ship() -> void:
 			ship.look_at(face, Vector3.UP)
 		_shift_origin(true)
 		return
-	for g: CosmosGate in gates:
-		if g.to == arrive_from:
-			var inward := -g.position.normalized()
-			at = g.position + inward * 1400.0
-			face = at + inward
+	if arrive_from != "" and Galaxy.SYSTEMS.has(arrive_from) and star:
+		# (out of a hyperdrive jump: on the side of the star you came from, clear of
+		# its heat and of the worlds, facing its light - ARRIVE_STAR its radii out)
+		var g: Vector3 = (Galaxy.SYSTEMS[arrive_from]["pos3"] as Vector3) - (Galaxy.SYSTEMS[system_id]["pos3"] as Vector3)
+		var dir := Vector3(g.x, g.y * 0.25, g.z).normalized() if g.length() > 0.1 else Vector3.BACK
+		at = _clear_of_planets(star.position + dir * (star.radius * (1.0 + ARRIVE_STAR) + 6000.0), 3000.0)
+		face = star.position + dir.cross(Vector3.UP).normalized() * star.radius * 0.6   # (the star a little off the middle)
 	if face == Vector3.ZERO and not stations.is_empty():
 		var s: CosmosStation = stations[0]
 		# (beside it, the star to one side: the station lit, not a silhouette)

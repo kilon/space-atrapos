@@ -657,9 +657,9 @@ func test_modelling_is_part_of_morpheas() -> void:
 	check(ed != null and ed.host == m and ed.view != null, "ECurves made inside Morpheas")
 	check(m.panels.panels["assets"]["body"] == ed._left_panel, "its browser is the Assets panel")
 	var all: Array = m.model.entries()
-	check(ed._tab_btns.has("code") and ed._tab_btns.has("models") and m.model.gen_list.item_count == all.size(), "two tabs: Static and Generated (%d entries)" % m.model.gen_list.item_count)
-	check((ed._tab_btns["code"] as Button).text == "" and (ed._tab_btns["models"] as Button).text == "" and (ed._tab_btns["code"] as Button).icon != null and (ed._tab_btns["models"] as Button).icon != null, "both icons")
-	check(str((ed._tab_btns["models"] as Button).tooltip_text).contains("Static") and str((ed._tab_btns["code"] as Button).tooltip_text).contains("Generated"), "named Static and Generated")
+	check(ed._tab_btns.has("code") and not ed._tab_btns.has("models") and m.model.gen_list.item_count == all.size(), "no Static tab: Generated (%d entries)" % m.model.gen_list.item_count)
+	check((ed._tab_btns["code"] as Button).get_index() == 0 and ed.left_tab == "code" and not ed._models_box.visible, "Generated first, and the one open")
+	check((ed._tab_btns["code"] as Button).text == "" and (ed._tab_btns["code"] as Button).icon != null and str((ed._tab_btns["code"] as Button).tooltip_text).contains("Generated"), "its icon, named Generated")
 	# Each type or size its own entry; insides under their assets; nothing that isn't made by code.
 	var labels: Array = all.map(func(e): return str(e["label"]))
 	check("Minoan ships - Fighter" in labels and "Spartan ships - Hauler" in labels and "Sea People ships - Fighter" in labels and "Independent ships - Trader" in labels and not "Minoan ships - Small" in labels, "a ship entry each empire and class, named by its empire")
@@ -1200,6 +1200,43 @@ func test_character_clips_listed_and_played() -> void:
 	m.free()
 
 
+## Every weapon an asset of its own (2026-12-07, the user: "weapons existing as separate assets with their own skeletons
+## and bones", "each piece is a separate asset"): a Weapons entry each - the characters' (made by their makers,
+## weapons/*.gd) and the arms on foot (WeaponLook) - built on its own skeleton (its root "grip", a bone a moving piece),
+## its clips played; the armour an entry a piece; no entry bundling several (no "Arms and armour").
+func test_weapons_their_own_entries() -> void:
+	var all := MorpheasAdapters.all()
+	var weapons: Array = all.filter(func(a): return str(a["category"]) == "Weapons")
+	var ids: Array = weapons.map(func(a): return str(a["id"]))
+	for id in ["weapon_rifle", "weapon_minoan_rifle", "weapon_minoan_bow", "weapon_minoan_quiver", "weapon_minoan_axe", "weapon_minotaur_labrys",
+			"weapon_pirate_rifle", "arm_bolt_pistol", "arm_marksman_rifle", "arm_labrys", "arm_dory_spear"]:
+		check(id in ids, "%s: a Weapons entry" % id)
+	check(MorpheasAdapters.find(all, "equipment").is_empty(), "no entry bundling the arms and the armour")
+	check(not MorpheasAdapters.find(all, "armour_crested_helmet").is_empty() and not MorpheasAdapters.find(all, "armour_buckler_field").is_empty(), "the armour: an entry a piece")
+	check(str(MorpheasAdapters.find(all, "weapon_minoan_bow")["source"]).ends_with("weapons/minoan_bow.gd"), "the bow's entry: its own maker's code")
+	for id in ["weapon_minoan_rifle", "armour_crested_helmet"]:
+		check(MorpheasModel.type_knob(MorpheasAdapters.find(all, id)).is_empty(), "%s: one entry, its wearer a knob" % id)
+	for id in ["weapon_minoan_bow", "weapon_rifle", "arm_marksman_rifle", "arm_labrys"]:
+		var a := MorpheasAdapters.find(all, id)
+		if a.is_empty():
+			continue
+		var r: Dictionary = (a["build"] as Callable).call(load(str(a["source"])), {"seed": 1, "emp": "", "params": MorpheasAdapters.defaults(a)})
+		var node: Node = r.get("node")
+		check(node != null, "%s built" % id)
+		if node == null:
+			continue
+		var sk := node.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+		check(sk != null and sk.get_bone_count() >= 2 and sk.get_bone_name(0) in ["grip", "mount"], "%s: its own skeleton, its root first (%s)" % [id, sk.get_bone_name(0) if sk else "-"])
+		check(not node.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s: its mesh" % id)
+		if id != "arm_labrys":
+			var ap := node.get_node_or_null("AnimationPlayer") as AnimationPlayer
+			check(ap != null and ap.get_animation_list().size() >= 1 and r.get("anim", {}).get("kind", "") == "clips", "%s: its clips" % id)
+			check(ap != null and ap.has_animation("rest") and r.get("anim", {}).get("first", "") == "rest", "%s: opens at rest, not mid-clip" % id)
+		var up := (node.get_node("Rig") as Node3D).transform.basis.y
+		check(absf(up.y) < 0.1, "%s: laid down, not stood on its barrel (its Y %s)" % [id, up])
+		node.free()
+
+
 # --- Materials, shaders and textures ---------------------------------------------------------
 
 const EMPIRE_SHADER := "res://shaders/world/empire.gdshader"
@@ -1388,8 +1425,8 @@ func test_material_value_written_back() -> void:
 	# The pure helpers.
 	check(str(MorpheasShader.rewrite_uniform_default("uniform vec3 tint : source_color = vec3(1.0, 0.5, 0.2); // x", "tint", Color(0.1, 0.2, 0.3))[1]) == "uniform vec3 tint : source_color = vec3(0.1, 0.2, 0.3); // x", "a vec3 default from a colour")
 	check(str(MorpheasShader.rewrite_uniform_default("uniform float k;", "k", 2.0)[1]) == "uniform float k = 2.0;", "a default added")
-	var rw: Variant = MorpheasShader.rewrite_code_param("\tm.set_shader_parameter(\"tex\", preload(\"res://a.png\"))", "shader", "tex", load("res://data/sprites/ship_player.png"))
-	check(rw is Array and str(rw[1]).contains("preload(\"res://data/sprites/ship_player.png\")"), "a preload's path rewritten (%s)" % str(rw))
+	var rw: Variant = MorpheasShader.rewrite_code_param("\tm.set_shader_parameter(\"tex\", preload(\"res://a.png\"))", "shader", "tex", load("res://icon.png"))
+	check(rw is Array and str(rw[1]).contains("preload(\"res://icon.png\")"), "a preload's path rewritten (%s)" % str(rw))
 	m.free()
 
 
@@ -1449,9 +1486,9 @@ func test_texture_swapped_on_a_material() -> void:
 	if glass_node:
 		var game_glass: Material = glass_node.material_override
 		m.inspect.select(glass_node, 0)
-		m.mats.swap("std", "albedo_texture", "file", "res://data/sprites/ship_player.png")
+		m.mats.swap("std", "albedo_texture", "file", "res://icon.png")
 		var now: BaseMaterial3D = glass_node.material_override
-		check(now != game_glass and now.has_meta("morpheas_copy") and now.albedo_texture != null and now.albedo_texture.resource_path == "res://data/sprites/ship_player.png", "the file on the preview's copy")
+		check(now != game_glass and now.has_meta("morpheas_copy") and now.albedo_texture != null and now.albedo_texture.resource_path == "res://icon.png", "the file on the preview's copy")
 		check((game_glass as BaseMaterial3D).albedo_texture == null, "the game's material as it was")
 		var row: TreeItem = null
 		for it in m.inspect.props.get_root().get_children():
@@ -1469,7 +1506,7 @@ func test_texture_swapped_on_a_material() -> void:
 	check(hm.has_meta("morpheas_copy") and hm.get_shader_parameter("noise_tex") is ImageTexture3D and hm.get_shader_parameter("noise_tex") != Cosmos.noise_ready(), "the procedural texture on the copy (%s)" % str(hm.get_shader_parameter("noise_tex")))
 	# A 2D picture can't go in a 3D sampler.
 	var before: Variant = hm.get_shader_parameter("noise_tex")
-	m.mats.swap("shader", "noise_tex", "file", "res://data/sprites/ship_player.png")
+	m.mats.swap("shader", "noise_tex", "file", "res://icon.png")
 	check(hm.get_shader_parameter("noise_tex") == before, "a 2D picture refused for a 3D sampler")
 	# A material's texture opened in 2D.
 	m.inspect.texture_view.emit(before, "noise_tex", EMPIRE_SHADER)

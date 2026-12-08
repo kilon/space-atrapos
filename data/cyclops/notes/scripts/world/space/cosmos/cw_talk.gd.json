@@ -13,11 +13,11 @@
    "change": "Nothing in the game calls it now (no grep hit): wire it to his NPC's interaction, or remove it with `_talk_choices` / `_quest_choice`."
   },
   "func _talk_ui": {
-   "hash": "3eb306a1480b",
+   "hash": "63ca09558b2c",
    "role": "Makes the dialogue box and choice panel the first time, and readies them for a conversation.",
-   "how": "Builds a CanvasLayer (layer 6, always processing) with the Dialogue node and a themed panel holding a VBox; each call takes the walker's control away and hides the panel.",
+   "how": "Builds a CanvasLayer (layer 6, always processing) with the Dialogue node and a themed panel; its choices' list (_talk_box) and the talk's keys (_talk_keys) made if missing; each call takes the walker's control away.",
    "why": "Built once and reused, so talking costs no node churn.",
-   "change": "Panel size and place are the offsets; style comes from NeonTheme. Every caller expects `_talk_menu.get_child(0)` to be the VBox."
+   "change": "Style comes from NeonTheme; the panel's size and place are _talk_fit's. Callers get the choices' VBox from `_talk_box()` and show it with `_talk_show()`."
   },
   "func talk_port": {
    "hash": "df3eda4261cc",
@@ -41,9 +41,9 @@
    "change": "Add lines in `PORT_LINES`; a missing role gives an empty line."
   },
   "func _port_choices": {
-   "hash": "aa93a5f979ac",
+   "hash": "f2999b5bd935",
    "role": "Offers what you can ask a crew member: who they are, news, work, packages and bounties, farewell.",
-   "how": "Builds buttons; \"Who are you?\" plays their life story from People if they have one; the sandbox adds its own choices by role. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "how": "Builds buttons; \"Who are you?\" plays their life story from People if they have one; the sandbox adds its own choices by role. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and shows the panel (_talk_show) and focuses the first button.",
    "why": "Each answer plays and comes back here, so the conversation loops until farewell.",
    "change": "New topics: another `add.call` line. Guards don't offer work."
   },
@@ -55,7 +55,7 @@
    "change": "How many items: the range's `- 3`."
   },
   "func _port_work": {
-   "hash": "dbae59944d92",
+   "hash": "42d06e372a03",
    "role": "Offers one of the station's missions.",
    "how": "Refuses if you owe its empire a fine; picks a mission by the talker's index, checks you're trusted enough, then offers Accept / Not now.",
    "why": "Each crew member offers a different mission, steadily, so asking around pays.",
@@ -69,7 +69,7 @@
    "change": "Wording here; the jobs are Missions.crisis_offers."
   },
   "func _hail_choices": {
-   "hash": "1bc447635c07",
+   "hash": "58e1c33ff505",
    "role": "Offers up to three crisis jobs, and Not now.",
    "how": "Takes the station's crisis offers not already accepted. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
    "why": "The pause stops the world while you read; the buttons keep working because they process always.",
@@ -90,7 +90,7 @@
    "change": "Format with People's helpers."
   },
   "func _person_choices": {
-   "hash": "464286b7fc66",
+   "hash": "c855e1b611d4",
    "role": "Offers a townsperson's topics: who they are, news, farewell.",
    "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
    "why": "The pause stops the world while you read; the buttons keep working because they process always.",
@@ -104,14 +104,14 @@
    "change": "Use it, not `_talk_end`, for port talk."
   },
   "func _talk_choices": {
-   "hash": "8f3d78c24a61",
+   "hash": "76bd2379fb08",
    "role": "Kilon Alios's topics, and the main quest: offered, its current thread, or done.",
    "how": "Topics come from QuestData.GIVER; the quest button depends on the quest's stage. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
    "why": "Keeps his talk data-driven, so it's written in QuestData, not code.",
    "change": "Reached only through `talk_kilon`, which nothing calls."
   },
   "func _quest_choice": {
-   "hash": "d9a56eb2a1c8",
+   "hash": "4306864694ef",
    "role": "Accept or decline the main quest.",
    "how": "Accepting sets the quest to stage 0, flashes its title and plays the acceptance plus the first stage's dialogue.",
    "why": "The quest's state lives in CosmosGame.quest, which the save keeps.",
@@ -125,9 +125,9 @@
    "change": "Choices are [text, Callable]; each callable must end with another `converse` or nothing (which ends the talk)."
   },
   "func _offer": {
-   "hash": "076f38a50027",
+   "hash": "2ffc90814216",
    "role": "Shows `converse`'s choices, or ends the talk if there are none.",
-   "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse, shows the panel (_talk_show: fitted and centred) and focuses the first button.",
    "why": "The pause stops the world while you read; the buttons keep working because they process always.",
    "change": "The other menu builders in this file do the same by hand; this is the one to reuse."
   },
@@ -139,9 +139,9 @@
    "change": "CosmosHud works out the same thing itself for the grab hand (cosmos_hud.gd); keep the two in step."
   },
   "func interact": {
-   "hash": "d73d9f8f2685",
+   "hash": "4ab7119f1d47",
    "role": "The left click on foot: does what's in reach, or returns false so the click fires.",
-   "how": "Boards at the seat, else uses the terminal.",
+   "how": "Boards at the seat, else uses the terminal. A terminal's action is its index (a number): only a String is compared with \"board\" (a number compared with a word is an error in GDScript - the station's terminals failed on it).",
    "why": "Called from cosmos.gd's input handler.",
    "change": "A new action kind needs a branch here and in `interaction`."
   },
@@ -153,9 +153,9 @@
    "change": "Event names must match CosmosTutor's."
   },
   "func _talk_end": {
-   "hash": "c2ae5a49dab2",
+   "hash": "67091add986f",
    "role": "Ends any conversation: hides the panel, unpauses, gives the walker back control.",
-   "how": "Three lines.",
+   "how": "Hides the choices, unpauses, gives the walker back control; then captures the mouse again when it may (the window focused, no free mouse, no Esc menu or other line still showing) - no click needed to steer again.",
    "why": "Every talk path must reach it, or the game stays paused.",
    "change": "Anything a conversation takes away must be restored here."
   },
@@ -174,10 +174,10 @@
    "change": "The bounty is the 4000."
   },
   "func _towns_tick": {
-   "hash": "356430895dc3",
+   "hash": "b6cda306e420",
    "role": "Builds the towns of a planet as you near it, frees them as you leave, and peoples the close ones.",
    "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; a town built before its civic buildings (town_civic.gd's stale: no or an old \"civic_v\") is let go and so rebuilt in place; built towns get people.",
-   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask - asked for on a thread till then, never compiled in a frame). The civic check is what brings a change to the towns' plan into a running game: no new game needed.",
+   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps, doors (town_doors.gd, loaded by path), the service buildings' signposts (town_signs.gd) and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask - asked for on a thread till then, never compiled in a frame). The civic check is what brings a change to the towns' plan into a running game: no new game needed.",
    "change": "Called from cw_frame.gd. Townsfolk whose town is gone are freed at the end."
   },
   "func _town_people": {
@@ -214,6 +214,46 @@
    "how": "Tests the point against each built town's square site, up to 40 m high.",
    "why": "The walker, weather and the ship's landing spot ask it.",
    "change": "Only built towns count; use `town_keep_out` for site-level checks."
+  },
+  "func _talk_box": {
+   "role": "The talk's choices' list: a VBox of buttons in a ScrollContainer (\"TalkScroll\") inside the talk panel.",
+   "how": "Made when missing; an older panel's plain VBox (made before the scroll existed) is moved into the scroll, so a running game heals itself. follow_focus keeps the key-picked choice in view.",
+   "why": "Every choice builder fills the same VBox; the scroll lets a long list (a pilot's many destinations) never run out of the window.",
+   "change": "The VBox's spacing is set here; the panel's size is _talk_fit's.",
+   "hash": "6a8c69746ae5"
+  },
+  "func _talk_show": {
+   "role": "Shows the talk's choices: the panel, its keys, then fitted to them.",
+   "how": "Makes sure the list and keys exist, shows the panel, and fits it on the next frame (_talk_fit deferred - the new buttons sized by then).",
+   "why": "Every choice menu ends here, so they all fit and centre the same way.",
+   "change": "Call this rather than `_talk_menu.show()`.",
+   "hash": "1a9415351841"
+  },
+  "func _talk_keys": {
+   "role": "Makes the talk's keys node (talk_keys.gd: WASD / arrows through the choices, Esc out) if it's missing.",
+   "how": "Loaded by path (no class name), given the panel, the Cosmos and the dialogue, added to the talk's layer.",
+   "why": "Made when missing, a hot reload reaches a game already running.",
+   "change": "The keys themselves: scripts/ui/talk_keys.gd.",
+   "hash": "eac11bf443d0"
+  },
+  "func talk_quit": {
+   "role": "Esc in a talk: out of it at once.",
+   "how": "Aborts the dialogue (no callback runs), then ends the talk the way its farewell would - a station's person turned back (_port_end) or the plain _talk_end.",
+   "why": "Leaving a conversation shouldn't take clicking through its lines and choices.",
+   "change": "Anything a talk holds that a farewell undoes must be undone here too.",
+   "hash": "876e8f49b4aa"
+  },
+  "const TALK_MARGIN": {
+   "role": "How far (px) the talk's choices stay inside the window on every side.",
+   "change": "Larger: more empty space round the panel; a list taller than the room left scrolls.",
+   "hash": "b1346586d627"
+  },
+  "func _talk_fit": {
+   "role": "Sizes the talk's panel to its choices and centres it in the window.",
+   "how": "Measures the list's minimum size, takes the width (at least 520 px) and height up to the window less TALK_MARGIN each side and the panel's padding, sets that as the scroll's size, then anchors the panel to the centre and offsets it by half its size.",
+   "why": "The old fixed box at the bottom cut long lists off - choices out of reach (a pilot's list hid its farewell).",
+   "change": "The panel's padding is a guess (pad); keep it above the stylebox's margins.",
+   "hash": "5433cd1fb551"
   }
  }
 }

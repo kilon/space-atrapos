@@ -1,13 +1,14 @@
 class_name Cosmos
 extends "res://scripts/world/space/cosmos/cw_traffic.gd"
 ## The 3D game (stage 1 of turning the whole game 3D: space). A star system
-## of the galaxy (Galaxy's - the 2D game's systems, planets, stations and
-## gates, at PlanetShape.PX_TO_M metres a map unit) built in 3D: its star,
+## of the galaxy (Galaxy's - the 2D game's systems, planets and stations,
+## at PlanetShape.PX_TO_M metres a map unit) built in 3D: its star,
 ## planets and moons of real procedural ground (CosmosPlanet: seen from
 ## orbit and flown down to, the same terrain), gas giants and their rings,
-## stations, gates, asteroid fields, a sky of stars and nebulae - and your
+## stations, asteroid fields, a sky of stars and nebulae - and your
 ## ship, flown from a third-person camera (CosmosShip, CosmosCam, CosmosHud).
-## Fly through a gate: the next system is built the same way.
+## Jump to another star on the hyperdrive (Hyperdrive - Shift + J): the next system
+## is built the same way, under the jump's tunnel.
 ##
 ## Floating origin: the ship is kept near the world's origin (everything is
 ## moved back by its offset when it strays SHIFT_AT away) - float precision
@@ -116,7 +117,7 @@ func _build_game_hud() -> void:
 	hud2d.bind(_proxy, CosmosGame.data)
 	hud2d.toolbar.slot_pressed.connect(_use_slot)
 	hud2d.hint.visible = false   # (the 2D game's click-to-fly hints: not here - the tutorial's icon instead)
-	hud2d.gauge.shape_source = func(): return ProcArt.get_tex("ship_player")
+	hud2d.gauge.shape_source = func(): return _proxy.sprite.texture   # (your 3D hull from above - AssetView.icon)
 	if hud2d.mining_panel:
 		hud2d.mining_panel.process_mode = Node.PROCESS_MODE_DISABLED   # (no mining in the 3D game yet)
 		hud2d.mining_panel.visible = false
@@ -138,7 +139,22 @@ func within_news(p: Vector3) -> bool:
 
 ## The map, as M opens it: the planet's map on (or near) a world, else the solar map.
 func open_map_here() -> void:
-	open_map(0 if walker != null or planet_below(ship.global_position, 3000.0) != null else 1)
+	open_map(0 if planet_map_ok() else 1)
+
+
+## The planet map is for a world you're on: on foot on one, or your ship landed on or low over one (within 3 km) - in
+## space or on a station it's off (MapsPage greys its tab).
+func planet_map_ok() -> bool:
+	if on_station():
+		return false
+	if walker != null:
+		return walker.get("planet") != null or planet_below(walker.global_position, 3000.0) != null
+	return ship != null and planet_below(ship.global_position, 3000.0) != null
+
+
+## On a station - docked, or on foot in its port / hangar (on no world): no planet map there (MapsPage).
+func on_station() -> bool:
+	return docked or hangar != null or (walker != null and walker.get("planet") == null and (ship == null or walker.get("deck") != ship.get("interior")))
 
 
 ## An icon button at the HUD's bottom right (`r`: its offsets from that corner), its key written over it.
@@ -212,7 +228,7 @@ func _gauge_on_walker(on: bool) -> void:
 	var g: HealthGauge = hud2d.gauge
 	if on:
 		g.which = "automaton"
-		var outline: Texture2D = load(AUTOMATON_OUTLINE) if ResourceLoader.exists(AUTOMATON_OUTLINE) else null
+		var outline: Texture2D = load("res://scripts/ui/asset_view.gd").icon("character", "player", 256, "front")   # (its 3D model face on, drawn once)
 		g.shape_source = func(): return outline   # (the automaton's outline, as the 2D game's surface gauge)
 		g.silhouette = outline
 		g.hull_name = "HEALTH"
@@ -222,8 +238,8 @@ func _gauge_on_walker(on: bool) -> void:
 		g.fuel_name = "Stamina"
 	else:
 		g.which = "ship"
-		g.shape_source = func(): return ProcArt.get_tex("ship_player")
-		g.silhouette = ProcArt.get_tex("ship_player")
+		g.shape_source = func(): return _proxy.sprite.texture   # (your 3D hull from above - AssetView.icon)
+		g.silhouette = _proxy.sprite.texture
 		g.hull_name = "HULL"
 		g.shield_name = "SHIELDS"
 		g.read = func(): return [ship.hull, ship.max_hull, ship.shield, ship.max_shield]
@@ -285,6 +301,8 @@ func _input(event: InputEvent) -> void:
 ## the mouse freed, or captured again. True if it was that button.
 func _toggle_click(event: InputEventMouseButton) -> bool:
 	if event.pressed and Keybinds.pressed(event, "free_mouse"):
+		if not free_mouse and walker and builds and builds.tool_out():
+			return false   # (the builder in hand: a right click isn't a call to free the mouse - it stays yours)
 		_toggle_held = true
 		_toggle_moved = 0.0
 		return true

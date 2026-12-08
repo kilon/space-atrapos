@@ -1,7 +1,7 @@
 class_name EmpireShips
 ## The empires' own ship classes (Minoan, pirate, Athenian, Spartan, Ionian):
-## name, role, price and palette. Their sprites are cut out of the reference
-## sheets (data/sprites/ship_traced_<key>.png, tools/extract_sprites.py).
+## name, role, price and palette. Shown in 3D (AssetView: their empire's
+## designs - EmpireHulls); their old sprites went on 2026-12-07.
 
 const MINOA := {
 	"minoa_labrys": {"name": "Labrys-class Fighter", "empire": "minoa", "role": "fighter", "price": 5200, "len": 380, "width": 300, "style": "tiles", "palette": {"main": Color(0.91, 0.84, 0.69), "accent": Color(0.66, 0.16, 0.11), "teal": Color(0.12, 0.47, 0.49), "gold": Color(0.87, 0.64, 0.2), "navy": Color(0.14, 0.18, 0.35), "purple": Color(0.5, 0.22, 0.66), "coral": Color(0.93, 0.5, 0.4), "dark": Color(0.22, 0.2, 0.18), "glass": Color(0.12, 0.32, 0.34), "trim": Color(0.85, 0.6, 0.2), "glow": Color(1.0, 0.6, 0.2)}},

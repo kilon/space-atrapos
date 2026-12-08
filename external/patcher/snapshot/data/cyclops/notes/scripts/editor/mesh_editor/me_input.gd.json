@@ -169,11 +169,11 @@
    "change": "Parts not in the tree use their local box; fine for loading."
   },
   "func _view_input": {
-   "hash": "c7f71e2f5577",
+   "hash": "1924e079292b",
    "role": "The 3D view's mouse handler: clicks select, drags orbit, pan, move the selection or draw a box, the wheel zooms, the right button opens the menu or flies.",
-   "how": "First offers the event to the host, `mesh_ops`, the double-click and `curve_tools`; whatever's left is a small state machine on `_drag` (orbit / pan / box / fly) with presses remembered in `_press` / `_rpress` until the mouse moves 5 px.",
+   "how": "First offers the event to the host, `mesh_ops`, the double-click and `curve_tools`; whatever's left is a small state machine on `_drag` (orbit / pan / box / fly) with presses remembered in `_press` / `_rpress` until the mouse moves 5 px. A middle press is remembered (the meta mid_press): released within 4 px, it was a click - frame_all, the zoom and pan reset.",
    "why": "One ordered entry point keeps tools from fighting over a click; the 5 px threshold separates clicks from drags.",
-   "change": "Keep the handler order. New drag kinds: add a `_drag` value and handle it in both motion and release. Zoom and pan speeds are the 1.12 / 1.15 factors here."
+   "change": "Keep the handler order. New drag kinds: add a `_drag` value and handle it in both motion and release. Zoom and pan speeds are the 1.12 / 1.15 factors here. New state goes in metas (live reload: no new members)."
   },
   "var _press_move": {
    "hash": "1a1973c82170",

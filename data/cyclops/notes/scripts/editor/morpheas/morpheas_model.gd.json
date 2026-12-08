@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const MeshEditorScript": {
-   "hash": "a8dec57c062e",
-   "role": "Morpheas-wide constants: the ECurves script, the browser's icons per category, the conversion size limit, and the meta names that mark base, part and layer.",
+   "hash": "65d2d9090114",
+   "role": "Morpheas-wide constants: the ECurves script, the browser's icons per category (Weapons among them), the conversion size limit, and the meta names that mark base, part and layer.",
    "change": "A new generator category needs an icon in `CAT_ICONS` (else Morpheas's own shows). `CONVERT_MAX_TRIS` guards against conversions that take minutes; the meta names are stored in saved models - don't rename them."
   },
   "signal base_changed": {
@@ -61,9 +61,9 @@
    "change": "Sizes are 28 px buttons, 64 px fields - keep text at 14 px or more (the font rule)."
   },
   "const NOT_TYPES": {
-   "hash": "01941ac61e63",
-   "role": "Rules for the Generated tab: which knobs aren't a type (`NOT_TYPES`) and the values of a type knob not listed (`NOT_ENTRIES`).",
-   "change": "A knob that only poses or shows an asset (not another one) goes in NOT_TYPES; a value that's a stand-in for others in NOT_ENTRIES."
+   "hash": "fb27f8aba9e5",
+   "role": "Rules for the Generated tab: which knobs aren't a type (`NOT_TYPES` - posing, framing, or who wears a piece) and the values of a type knob not listed (`NOT_ENTRIES` - the ship's Morpheas-scale sizes, and the 'all' lineups of sea life and building pieces, so each piece is an entry of its own).",
+   "change": "A knob that only poses, shows or dresses an asset (not another one) goes in NOT_TYPES; a value that's a stand-in for others, or a lineup of several pieces, in NOT_ENTRIES."
   },
   "func whose": {
    "hash": "a69b00aed4fe",
@@ -115,11 +115,11 @@
    "change": "Node names (`FindGenerator`, `EmpireTabs`, `GeneratorList`) are found by tests and Morpheas - keep them."
   },
   "func _static_tab": {
-   "hash": "d9d7b15323e8",
-   "role": "Renames ECurves' models tab as Morpheas's Static tab (assets not made by code).",
-   "how": "Rewrites its tooltip (every .glb, .gltf, .obj and mesh resource) and the filter's placeholder.",
-   "why": "Morpheas calls code-made assets Generated and the rest Static; the characters, made by code now, are in Generated.",
-   "change": "Only words; the tab itself is ECurves'."
+   "hash": "7eaf0ae769c1",
+   "role": "Takes ECurves' models tab away in Morpheas: no Static tab, Generated first and the one open.",
+   "how": "Erases the \"models\" button from `_tab_btns` and frees it, moves the Generated (\"code\") button to the front, hides the models box and opens Generated if the remembered tab was the models' or is gone.",
+   "why": "Since 2026-12-07 every asset is made by code - there are no static assets, so the files list has nothing to show.",
+   "change": "ECurves keeps its models tab when it runs on its own (the tests' editor); only Morpheas removes it. A new host tab goes through add_left_tab."
   },
   "func list_view": {
    "hash": "259115cf3cf4",
@@ -157,9 +157,9 @@
    "change": "Uses EditorIcons.fill_drop's item format [id, text, disabled, tip]."
   },
   "func set_stage": {
-   "hash": "192fcd2c5b25",
+   "hash": "f315ea6cc9bd",
    "role": "Switches the focus between the generator (\"code\") and modelling (\"model\").",
-   "how": "Routes ECurves' notes to Morpheas's note or the hidden one, picks the Tools tab, closes the code and dock panels for modelling and reopens only those it closed.",
+   "how": "Routes ECurves' notes to Morpheas's note or the hidden one, picks the Tools tab, closes the code and dock panels for modelling and reopens only those it closed; then the view's Inside / Outside button is brought up to date (inside_button).",
    "why": "One screen serves two jobs; tidying panels gives modelling room without losing your layout.",
    "change": "Panels to fold go in the `[\"code\", \"dock\"]` list. Always switch through here so `_folded` stays right."
   },
@@ -417,6 +417,20 @@
    "why": "One button for every conversion - Morpheas never converts by itself (opening or dropping a model keeps its meshes as mesh objects), so this is the only way in, whatever the part came from.",
    "change": "A new kind of convertible part: sort it here into one of the two routes (or a third). Returns false when nothing was converted - tests read it.",
    "hash": "af924d693f09"
+  },
+  "func inside_target": {
+   "role": "Where the viewport's Inside / Outside button goes from what's shown now.",
+   "how": "An asset in INSIDES: its insides' generator, its type knob's value handed on through the knob INSIDES names (a ship's class to the trader interior's hull) and the ceiling on; an insides generator: its owner, the value handed back to the owner's type knob. The empire kept. {} when neither.",
+   "why": "The Generated list already pairs assets with their insides (INSIDES); the button walks the same pairs so the two never disagree.",
+   "change": "A new asset with insides: add it to INSIDES and the button follows. Returns {id, set, emp, inside}.",
+   "hash": "c4768120631d"
+  },
+  "func inside_button": {
+   "role": "The viewport's button to an asset's insides or back out (top middle of the view).",
+   "how": "Made the first time it's needed - a child of the view named InsideOutside (found by name: hot reload safe) - kept centred as the view or it resizes; shown only while the generator's scene is open and inside_target has somewhere to go; its icon, label and tooltip say Inside or Outside. Pressed: Morpheas selects the target (select).",
+   "why": "Going between a ship and its rooms took finding the other entry in the list; one click keeps the type and empire.",
+   "change": "Called from set_stage. Its place: top middle, 8 px down - move it there if it ever covers the view's own overlays.",
+   "hash": "13d762582adf"
   }
  }
 }

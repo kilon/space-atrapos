@@ -14,15 +14,17 @@ extends RefCounted
 ##     stay ground: the streets pass over on them), a footbridge over each stretch.
 ## The plan is plain data, the same for a town's kind, empire and seed (cached,
 ## thread-safe: the town's worker and the planet's ground both read it):
-##   TownPlaces.plan(kind, emp, seed)   # {squares, parks, canals, taken, water, haunts, civic}
+##   TownPlaces.plan(kind, emp, seed, river)   # {squares, parks, canals, vaults, taken, water, haunts, civic}
 ##     taken  - the lots given over (Rect2s, town-local x, z): no houses there (CosmosTown's
 ##              builder lays the houses out as before - their dice thrown the same - and
 ##              leaves them off: the rest of the town as it was)
-##     water  - the canals' water (Rect2s): the ground dug out under them
+##     water  - the canals' water (Rect2s): the ground dug out under them (and under `vaults`: TownCanal's crossings over it)
+##     (river: its world has rivers - a Minoan city's canals open out to them: TownCanal's outlet)
 ##     haunts - where its people stop: [stand at, look at, sit (1) or not (0), seat]
 ##     civic  - its civic buildings (town_civic.gd - CIVIC): the mayor's hall, the guardhouse with its jail, the
 ##              market hall - their lots, their cells, where their people stand
-##   TownPlaces.ground(site, radius)    # the canals' dug ground, for the planet (PlanetShape.set_flats)
+##   TownPlaces.ground(site, radius)    # the canals' dug ground, for the planet (PlanetShape.set_flats) - and a city's outlet's,
+##                                      # the river's cut out of it (dug where the world has rivers)
 ## Their trees are the town's own (TownPlaces.tree: drawn in its mesh, the empire's kinds -
 ## a cold world's conifers).
 ## Their looks' tunables (Morpheas: the town's parts "plazas", "parks", "canals") are
@@ -30,9 +32,9 @@ extends RefCounted
 
 const LOT := 15.0               # m: a lot (CosmosTown's LAYOUT lot_size, lot_gap - the plan's are the game's)
 const LOT_GAP := 2.0
-const WATER_Y := -0.75          # m: a canal's water, under the quays
-const BED_Y := -1.55            # its bed (you wade)
-const DIG := 3.0                # m: the ground dug out under a canal (deeper than its bed: the far ground's coarse patches stay under it)
+const WATER_Y := -2.5           # m: a canal's water, under the quays (deep enough under them for a river boat - and you standing on its deck - to pass under the crossings' vaults)
+const BED_Y := -3.5             # its bed (you wade: a metre of water)
+const DIG := 4.8                # m: the ground dug out under a canal (deeper than its bed: the far ground's coarse patches stay under it)
 const DIG_GROW := 1.6           # m: ...and this far out under its quays (the ground's finest quads are 1.4 m)
 const QUAY_Y := 0.075           # the streets' paving
 
@@ -339,14 +341,14 @@ static func _taken(c: Dictionary, role: String, toward: Vector2, used: Array) ->
 
 
 ## The town's places: see the header. The same for a kind, an empire and a seed.
-static func plan(kind: String, emp: String, seed: int) -> Dictionary:
-	var key := "%s|%s|%d|c%d" % [kind, emp, seed, CIVIC.VERSION]   # (its civic buildings' version: a plan made before them not kept)
+static func plan(kind: String, emp: String, seed: int, river := false) -> Dictionary:
+	var key := "%s|%s|%d|c%d|%s" % [kind, emp, seed, CIVIC.VERSION, river]   # (its civic buildings' version: a plan made before them not kept)
 	_lock.lock()
 	if _cache.has(key):
 		var got: Dictionary = _cache[key]
 		_lock.unlock()
 		return got
-	var P := _plan(kind, emp, seed)
+	var P := _plan(kind, emp, seed, river)
 	if _cache.size() > 96:
 		_cache.clear()
 	_cache[key] = P
@@ -354,8 +356,8 @@ static func plan(kind: String, emp: String, seed: int) -> Dictionary:
 	return P
 
 
-static func _plan(kind: String, emp: String, seed: int) -> Dictionary:
-	var P := {"squares": [], "parks": [], "canals": [], "taken": [], "water": [], "haunts": [], "civic": []}
+static func _plan(kind: String, emp: String, seed: int, river := false) -> Dictionary:
+	var P := {"squares": [], "parks": [], "canals": [], "vaults": [], "taken": [], "water": [], "haunts": [], "civic": []}
 	if emp in ["pirates", "dungeon", "cave"]:
 		return P
 	var cands := _candidates(kind, emp)
@@ -402,7 +404,8 @@ static func _plan(kind: String, emp: String, seed: int) -> Dictionary:
 	# their own, after the places (those where they were).
 	P["civic"] = CIVIC.plan(kind, seed, P, cands, used)
 	P["taken"] = used
-	P["canals"] = TownCanal.plan(kind, emp, seed, P)
+	P["canals"] = TownCanal.plan(kind, emp, seed, river)
+	P["vaults"] = TownCanal.vaults(P["canals"])
 	for c: Dictionary in P["canals"]:
 		P["water"].append(c["water"])
 	# Each place laid out (plain data: where its lawns, its trees, its seats are - the builder draws them, its
@@ -426,17 +429,45 @@ static func _plan(kind: String, emp: String, seed: int) -> Dictionary:
 ## A town's canals for its planet's ground (a PlanetShape.set_flats entry's sixth item): its frame's x and z
 ## (planet-local unit axes), where the ground is dug out under its canals (`dug`: x0, z0, x1, z1 each, town-local
 ## m - their water DIG_GROW out: the ground's coarse quads stay under the walls), `depth` m down - or null (none).
+## A Minoan city's also (dug only on a world with rivers - PlanetShape): `out` (its canals as they are there, the
+## outlet with them: x0, z0, x1, z1 each, `depth` down), `cut` (the river's cut on from the outlet's end, past the
+## town's level ground: x0, z0, x1, z1, its bed's height over the radius) and `mouth` ([its start, its straight run's
+## end (town-local x z), its water's height over the radius, its half width, its depth]: PlanetWater's cut from there).
 ## Only the canals' plan is needed (cheap: no lots looked at).
 static func ground(site: Dictionary, radius: float) -> Variant:
-	var cs := TownCanal.plan(str(site["kind"]), str(site.get("empire", "")), int(site["seed"]))
+	var kind := str(site["kind"])
+	var emp := str(site.get("empire", ""))
+	var cs := TownCanal.plan(kind, emp, int(site["seed"]))
 	if cs.is_empty():
 		return null
 	var xf := CosmosTown.frame(site, radius)
+	var g := {"x": xf.basis.x.normalized(), "z": xf.basis.z.normalized(), "dug": _dug(cs), "depth": DIG}
+	var oz := TownCanal.out_z(kind, emp)
+	if not is_nan(oz):
+		g["out"] = _dug(TownCanal.plan(kind, emp, int(site["seed"]), true))
+		var Rh := radius + float(site["h"])
+		var lvl0 := sqrt(Rh * Rh + TownCanal.OUT_END * TownCanal.OUT_END + oz * oz) - radius + WATER_Y   # (the canal's water at the outlet's end, on the town's plane)
+		var hw := TownCanal.CITY_HW
+		g["cut"] = PackedFloat32Array([-TownCanal.OUT_CUT - 12.0, oz - hw - 1.2, -TownCanal.OUT_END + 2.0, oz + hw + 1.2, lvl0 - TownCanal.CUT_DEPTH])
+		g["mouth"] = [Vector2(-TownCanal.OUT_END, oz), Vector2(-TownCanal.OUT_CUT, oz), lvl0, hw, TownCanal.CUT_DEPTH]
+	return g
+
+
+## Canals `cs`' dug ground (their water and their vaults', DIG_GROW out): x0, z0, x1, z1 each.
+static func _dug(cs: Array) -> PackedFloat32Array:
 	var dug := PackedFloat32Array()
+	var rs: Array = []
 	for c: Dictionary in cs:
-		var q := (c["water"] as Rect2).grow(DIG_GROW)
+		rs.append(c["water"])
+	for v: Dictionary in TownCanal.vaults(cs):
+		for w: Rect2 in v["water"]:
+			var q := w.intersection(v["r"])
+			if q.size.x > 0.01 and q.size.y > 0.01:
+				rs.append(q)
+	for r: Rect2 in rs:
+		var q := r.grow(DIG_GROW)
 		dug.append_array([q.position.x, q.position.y, q.end.x, q.end.y])
-	return {"x": xf.basis.x.normalized(), "z": xf.basis.z.normalized(), "dug": dug, "depth": DIG}
+	return dug
 
 
 ## `r` less `holes` (Rect2s): the rects left - a grid over their edges, its free cells joined in runs.

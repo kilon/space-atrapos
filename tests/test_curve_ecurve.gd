@@ -28,12 +28,12 @@ func test_ecurve_objects() -> void:
 	var n0: int = ed.parts().size()
 	pl.item_activated.emit(0)
 	check(ed.parts().size() == n0 + 1, "double-click: added")
-	check(ed._can_drop_shape(Vector2.ZERO, {"ecurve_prim": "sphere"}) and ed._can_drop_shape(Vector2.ZERO, {"ecurve_model": "res://models/test_curve_modeling.glb"}), "the view takes a dragged primitive or object")
+	check(ed._can_drop_shape(Vector2.ZERO, {"ecurve_prim": "sphere"}) and ed._can_drop_shape(Vector2.ZERO, {"ecurve_model": "res://tests/models/curve_modeling.glb"}), "the view takes a dragged primitive or object")
 	ed.fill_variant_browser("res://tests/fixtures/art/pirate_3d/pirate.glb")
 	var vb: ItemList = ed.get_meta("variant_browser")
 	check(vb.item_count >= 1 and vb.get_item_text(0).contains("original"), "the variants: the original first")
 	# an ECurve object dropped in: added in a collection of its own
-	var g: Node3D = ed.add_model_into("res://models/test_curve_modeling.glb", Vector3(2, 0, 0), true)
+	var g: Node3D = ed.add_model_into("res://tests/models/curve_modeling.glb", Vector3(2, 0, 0), true)
 	check(g != null and ct.is_group(g) and g.get_child_count() >= 1, "dropped in: a collection of its solids")
 	check(g.position.distance_to(Vector3(2, 0, 0)) < 1e-4, "where it was dropped")
 	# no mesh editing: Tab does nothing, the menu has no edit mode
@@ -57,7 +57,7 @@ func test_drop_marker_shows_where() -> void:
 	ed.view.frame(box.global_transform * box.get_aabb())
 	await tree.process_frame
 	var at: Vector2 = ed.view.project(box.global_transform * box.get_aabb().get_center())
-	var data := {"ecurve_model": "res://models/test_curve_modeling.glb"}
+	var data := {"ecurve_model": "res://tests/models/curve_modeling.glb"}
 	check(ed._can_drop_shape(at, data), "the view takes it")
 	var mk: Node3D = ed.get_meta("drop_marker")
 	var ring: MeshInstance3D = mk.get_node("Ring")

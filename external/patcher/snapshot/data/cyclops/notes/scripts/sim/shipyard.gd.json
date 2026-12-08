@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const RATINGS": {
-   "hash": "805fd1fffb5c",
-   "role": "All the class and module tables: ratings and their multipliers, the `MODULES` catalogue, hardpoint and utility gear lists, fuel (tank sizes, jump and flight costs, pump units), hold sizes, slots per class, base stats per class, grade scaling, empire tastes and the price range.",
-   "change": "Hold sizes are inventory slots between Inventory.PLAYER_SLOTS and SHIP_SLOTS. Several entries are not read by the 3D game at present: `HARDPOINT_GEAR`, `FUEL_FLIGHT`, `FUEL_PER_SHIELD`, `FUEL_PER_HULL`, and `CLASS_SLOTS`' first and fourth numbers (hardpoints come from Hardpoints.LAYOUT)."
+   "hash": "237c8eeca6c2",
+   "role": "All the class and module tables: ratings and their multipliers, the `MODULES` catalogue, hardpoint and utility gear lists, fuel (tank sizes, the jump cost `FUEL_JUMP` every `JUMP_FUEL_LY` light-years, flight cost, pump units), the hyperdrive's reach by class (`CLASS_JUMP`, `STARTER_JUMP`), hold sizes, slots per class, base stats per class, grade scaling, empire tastes and the price range.",
+   "change": "Hold sizes are inventory slots between Inventory.PLAYER_SLOTS and SHIP_SLOTS. `CLASS_JUMP` is light-years a jump - raise a class's to let it reach further stars in one hop (Galaxy.plan_jumps routes within it). Several entries are not read by the 3D game at present: `HARDPOINT_GEAR`, `FUEL_FLIGHT`, `FUEL_PER_SHIELD`, `FUEL_PER_HULL`, and `CLASS_SLOTS`' first and fourth numbers (hardpoints come from Hardpoints.LAYOUT)."
   },
   "var _value_range": {
    "hash": "da54a1e4125c",
@@ -69,7 +69,21 @@
    "role": "Your ship's tank size: its class's, plus Fuel Tank modules and upgrades.",
    "how": "Class tank from `CLASS_FUEL` (the Atrapos: `STARTER_FUEL`) plus `module_effect` and Upgrades.",
    "why": "Bigger ships and tanks mean more jumps between refuels.",
-   "change": "A jump costs `FUEL_JUMP`."
+   "change": "What a jump burns is `jump_fuel`'s business (by distance), not this."
+  },
+  "func jump_range": {
+   "role": "How far your hyperdrive reaches in one jump, in light-years.",
+   "how": "Your first ship (or no ship data at all - a test, the title): `STARTER_JUMP`; otherwise its hull class's `CLASS_JUMP` (EnemyTypes gives the class), plus the engines' \"Hyperdrive range\" upgrade.",
+   "why": "The range decides which stars you can reach in one hop and how many hops a route takes, so a courier or explorer opens the map faster than a warship.",
+   "change": "A module that adds range would go in here as `module_effect(data, \"jump_range\")`, like `fuel_capacity` does.",
+   "hash": "7fa234a1c895"
+  },
+  "func jump_fuel": {
+   "role": "The fuel one jump of so many light-years burns.",
+   "how": "`FUEL_JUMP` per `JUMP_FUEL_LY` light-years (at least one light-year's worth), less the engines' fuel efficiency (capped at 60%), rounded to a tenth.",
+   "why": "Longer jumps cost more, so the tank as well as the range limits how far you go before refuelling.",
+   "change": "Change `JUMP_FUEL_LY` to make every jump cheaper or dearer; the cap keeps efficiency upgrades from making jumps free.",
+   "hash": "248b72436132"
   },
   "func fuel_unit_price": {
    "hash": "496154af8d5c",

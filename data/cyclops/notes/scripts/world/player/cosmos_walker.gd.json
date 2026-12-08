@@ -165,11 +165,11 @@
    "hash": "8ccc77b074fa"
   },
   "func _process": {
-   "hash": "314917210f1b",
+   "hash": "389de90dc590",
    "role": "The walker's whole frame: the model watch, input, health, rifle, water, climbing, slopes, jets, gravity, ground contact, facing and the clip.",
-   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts - with the debug hover (meta `jet_top`) W / S fly along the camera's look, up and down too; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates. It also watches the loadout for a change of equipment (_equip_watch); health and shield regenerate to max_hp() at the loadout's pace; a melee weapon strikes (_strike_start / _strike_step) instead of firing, and a gun's pace follows its interval.",
-   "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement). The model watch runs before any early return so it works even while seated or down.",
-   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground. Keep the `jet_top` hover (the user's debug hover mode, external/live_scripts). The melee pace and blow: _strike_step."
+   "how": "First `_model_watch`; then builds a wanted flat velocity from input times the current top speed, plus the river's current and a storm's wind; each mode (slide, climb, jump, jet, dive, weightless) adjusts flat and vertical parts - with the debug hover (meta `jet_top`) W / S fly along the camera's look, up and down too; moves, snaps to the floor or deck, lets Cosmos push it out of solids, faces, then animates. On a deck the snap also holds you down while you were on the ground and the floor drops away a little (down a stair, on a lift going down). It also watches the loadout for a change of equipment (_equip_watch); health and shield regenerate to max_hp() at the loadout's pace; a melee weapon strikes (_strike_start / _strike_step) instead of firing, and a gun's pace follows its interval. A jump key still held from when control came back (Space closing a talk or a menu - meta `jump_spent`, set while control is off) is no jump till it's let go.",
+   "why": "One ordered pass avoids modes fighting; the order matters (seated and escorted return early, ground after movement). The model watch runs before any early return so it works even while seated or down. Without the deck's hold-down you'd fall in small hops down a stair or float off a descending lift.",
+   "change": "Add a mode by deciding where in the order it overrides `flat` / `vert`. Delta is capped at 0.05 s so a hitch never tunnels you through the ground. Keep the `jet_top` hover (the user's debug hover mode, external/live_scripts). The melee pace and blow: _strike_step. The deck's hold-down reaches 0.35 m: a step or a lift's fall in one frame beyond that and you drop instead. A meta `pose_clip` (set by cosmos_fishing.gd: cast, wait, reel) plays that clip instead of the hands' while you stand still on the ground (_pose_play)."
   },
   "var carrying": {
    "hash": "a33ed16aabeb",
@@ -548,6 +548,13 @@
    "why": "Blows paced by the weapon: an axe slower and harder, a spear quick.",
    "change": "BLOW_AT; the stance after.",
    "hash": "71b312a01dc8"
+  },
+  "func _pose_play": {
+   "role": "Plays a clip asked for from outside (meta `pose_clip` - the fishing's cast, wait and reel) on the model.",
+   "how": "Switches the AnimationPlayer to it with a short blend, at normal speed, only when it isn't already playing.",
+   "why": "Another system can pose the walker without a member variable on it (live reload) and without knowing its animation code.",
+   "change": "The clip must exist in the model's library (moves.gd); clear the meta to give the walker its own clips back.",
+   "hash": "9bf021c84acf"
   }
  }
 }

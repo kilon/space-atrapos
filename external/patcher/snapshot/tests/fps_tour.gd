@@ -1091,8 +1091,8 @@ func _loading() -> void:
 	for i in 30:
 		await process_frame
 	old_id = _scene.get_instance_id()
-	var dest3: String = _scene.gates[0].to
-	await _watch("loading: a jump through a 3D gate", func(): _scene.jump(dest3),
+	var dest3: String = str(load("res://scripts/sim/galaxy.gd").stars_within(_scene.system_id, 30.0)[0][0])
+	await _watch("loading: a hyperdrive jump", func(): _scene.jump(dest3),
 		func(): return current_scene != null and current_scene.get_instance_id() != old_id and current_scene.name == "Cosmos" and current_scene.build_settled(), 30.0)
 	_scene = current_scene
 

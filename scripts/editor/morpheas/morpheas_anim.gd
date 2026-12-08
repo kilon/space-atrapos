@@ -91,7 +91,9 @@ func bind(a: Dictionary, root: Node3D, id: String) -> void:
 				Stage3D.use_clips(_ap, cid)
 				Stage3D.loop_clips(_ap, cid)
 			var names: Array = Array(_ap.get_animation_list()).filter(func(n): return str(n) != "RESET")
-			var first := "idle" if names.has("idle") else (str(names[0]) if not names.is_empty() else "")
+			var first := str(a.get("first", ""))   # (the clip it opens on: a weapon's "rest" - else idle, else the first)
+			if not names.has(first):
+				first = "idle" if names.has("idle") else (str(names[0]) if not names.is_empty() else "")
 			defs = [["clip", first, names]]
 	if not same:
 		t = 0.0

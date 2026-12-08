@@ -27,9 +27,9 @@
    "change": "Changing the seed formula or rules moves every camp in every saved game. Up to 400 tries keeps it from looping forever on a world of water."
   },
   "func _life": {
-   "hash": "0047010ec106",
+   "hash": "179764a900b1",
    "role": "Twice a second: notes a safe spot, keeps the life around you - frees what's far, spawns animals up to the planet's cap, builds camps near you and turns out their guards.",
-   "how": "First `_safe_note` (the trail you're set down on when downed). Frees creatures and NPCs off this planet or beyond `LIFE_GONE`, runs caves and dungeons first (the surface waits while you're below), then spawns a herd or one animal at a random spot 70-170 m away, out of the sea and towns, then handles camps by distance.",
+   "how": "First `_safe_note` (the trail you're set down on when downed). Frees creatures and NPCs off this planet or beyond `LIFE_GONE`, runs caves and dungeons first (the surface waits while you're below), then spawns a herd or one animal at a random spot 70-170 m away, out of the sea and towns (a mushroom mammoth not on a mountain or by a town or harbour - CosmosCreature._shunned: freed unborn), then handles camps by distance.",
    "why": "Spawning only near you keeps node counts and frame time low on worlds that are thousands of kilometres round. The safe note rides this tick so it costs nothing per frame.",
    "change": "Called from cw_frame.gd every 0.5 s. Caps per planet type are in `LIFE_CAP`; predators are made rarer by re-rolling to the first species. Guards come one a tick to avoid a hitch."
   },
@@ -144,8 +144,8 @@
    "change": "The thresholds are in cw_base.gd. Height window is -1 to GEAR + 6 m above the pad."
   },
   "func _docking": {
-   "hash": "64e947f2b47f",
-   "role": "Every frame: runs the docking state machine - computer approach, settling, the lift down with the shutters closing, then for undocking the shutters opening, the lift up and lift-off.",
+   "hash": "065beb66b868",
+   "role": "Every frame: makes sure the port's cargo loader is there while you're docked (_port_loader), then runs the docking state machine - computer approach, settling, the lift down with the shutters closing, then for undocking the shutters opening, the lift up and lift-off.",
    "how": "A match on `_dock.phase` with eased timers: 0 flies the stored path a segment at a time (8 s to the gate, 6 s inside, 5 s down - or one 8 s leg to an open pad), 1 waits for landing, 2 lowers the pad and ship by `LIFT_DEPTH` and closes the hatch, 4-5 reverse it, 6 frees the pad once you're clear.",
    "why": "Paths are kept relative to the station, so the floating origin can shift mid-sequence without a jump.",
    "change": "Times are `LIFT_TIME` and `HATCH_TIME`. Phase 3 doesn't exist; add phases with distinct numbers and always end with `_dock = {}`."
@@ -186,18 +186,18 @@
    "change": "Called at phase 4 of `_docking`."
   },
   "func terminal_here": {
-   "hash": "5e5f9ffa3491",
+   "hash": "ca0ce53a90f5",
    "role": "Says what the E key would do where you stand: [prompt, id], or [] for nothing.",
-   "how": "Checks in order: your ship's terminals, dungeon chests, a trader's passenger seat, the sea's prompts (harbourmaster, a sea ship's benches - nothing else aboard one), cave chests, loot, packages, your builds, the towns' service people, their civic people (town_civic.gd's prompt: mayor, guards, prisoners, traders) and residents, then the hangar's seats, terminals and staff.",
+   "how": "Checks in order: a ship's crew and lift (ShipCrew.prompt - a word with a crewman, the lift to another deck), your ship's terminals, dungeon chests, a trader's passenger seat, fishing (cosmos_fishing.gd's prompt - with a rod, facing water: cast, strike, reel, keep), the sea's prompts (harbourmaster, a sea ship's benches - nothing else aboard one), cave chests, loot, packages, your builds, the towns' service people, their civic people (town_civic.gd's prompt) and residents, then the hangar's seats, terminals and staff. After fishing and before the harbour: a wreck's loot or chest within reach under the sea (Sea/Kraken/Wrecks prompt - sea_wrecks.gd).",
    "why": "One function decides the prompt the HUD shows and the action, so they can never disagree; the order is the priority.",
-   "change": "Add a new interaction where its priority belongs and give it a unique id prefix; then handle that id in `use_terminal`."
+   "change": "Add a new interaction where its priority belongs and give it a unique id prefix; then handle that id in `use_terminal`. ShipCrew and the fishing node are loaded by path (no class name). The wreck prompt is looked up by node path (no class name: live code); keep it before the sea's own prompts so a diver at a wreck gets the loot."
   },
   "func use_terminal": {
-   "hash": "d9399bf00da3",
-   "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, takes loot, uses the sea's services.",
-   "how": "Matches the id's prefix (`sea:` ids go to CosmosSea.use, `civic:` to town_civic.gd's talk); service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain.",
+   "hash": "a88602a610e9",
+   "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, rides a lift, takes loot, uses the sea's services.",
+   "how": "Matches the id's prefix (`crew:` and `lift:` ids go to ShipCrew.use, `fish:` to cosmos_fishing.gd's use, `sea:` to CosmosSea.use, `civic:` to town_civic.gd's talk); service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain. \"wreck:<id>:p|c:<i>\" is handed to the wrecks' use() (a piece of loot or a chest taken, saved).",
    "why": "Keeps ids as plain strings so the HUD prompt and the action are tied by data.",
-   "change": "New ids need a branch before the final `open_service`. Station tab numbers are the station menu's own."
+   "change": "New ids need a branch before the final `open_service`. Station tab numbers are the station menu's own. The wrecks own their ids: change the format in sea_wrecks.gd and here together."
   },
   "func _menus": {
    "hash": "6fd3797f3165",
@@ -271,10 +271,17 @@
   },
   "func walker_strike": {
    "role": "A melee blow of yours lands: everything in reach and in the weapon's arc in front is hurt.",
-   "how": "Goes over the people and creatures near: within the weapon's reach (and the target's own size), inside half its arc of your facing; each is hurt with the blow's damage and marked as your target; a thud if anything was hit. Returns how many.",
+   "how": "Goes over the people and creatures near: within the weapon's reach (and the target's own size), inside half its arc of your facing; each is hurt with the blow's damage and marked as your target; a thud if anything was hit. Returns how many. The blow also reaches the \"bolt_foe\" group (the giant squid, the wrecks' sharks).",
    "why": "A labrys sweeps wide and can hit two; a spear reaches far but narrow.",
-   "change": "The reach's slack for big targets; the sounds.",
-   "hash": "bd05b5b340a9"
+   "change": "The reach's slack for big targets; the sounds. New foes for your blade: the \"bolt_foe\" group, not a new list here.",
+   "hash": "c6dd2db96890"
+  },
+  "func _port_loader": {
+   "role": "Docked, the port's cargo loader made if it's missing - the lift truck that carries crates between its stack and your ship's cargo door as the hold fills and empties.",
+   "how": "Once you're docked and the port (CosmosHangar) has finished building, and it has no child named \"Loader\", it calls the static `of` of scripts/world/station/hangar_loader.gd (loaded by path), which makes the node, names it and hands it this Cosmos.",
+   "why": "Called every frame from _docking, it heals itself: a game hot-reloaded while docked, or a port rebuilt, gets its loader without docking again. The loader frees itself once you're not docked, so nothing here has to take it away.",
+   "change": "Where the loader lives and when it's made: change the conditions here; what it does is all in hangar_loader.gd. Keep it a child named \"Loader\" - tests and the loader's own `of` find it by that name.",
+   "hash": "abcbeb04df82"
   }
  }
 }

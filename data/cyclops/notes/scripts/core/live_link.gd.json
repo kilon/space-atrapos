@@ -11,8 +11,8 @@
    "change": "Change it together with tools/live.py's default; `--live=PORT` overrides it for one run."
   },
   "var watch_dirs": {
-   "hash": "3d478c159b34",
-   "role": "The folders the file watcher scans: every folder under scripts/ and shaders/, plus data/ and data/sprites (not their subfolders).",
+   "hash": "82c705591906",
+   "role": "The folders the file watcher scans: every folder under scripts/ and shaders/, plus data/ (not its subfolders).",
    "change": "Built once at start by `_tree_of`, so a folder created later isn't watched until a restart. Add a root here to hot reload files elsewhere."
   },
   "const SHEETS_DIR": {

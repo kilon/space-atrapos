@@ -266,6 +266,8 @@ func _ready() -> void:
 			var own_gun: bool = str((get_meta("kit", {}) as Dictionary).get("weapon", "")) == ""
 			dress(model, id, str(town.site["empire"]), ("" if not own_gun else (weapon if weapon != "" else "rifle")))   # (a kit's weapon in place of its own)
 			_tl = town.to_local(global_position) if is_inside_tree() else Vector3.ZERO
+		elif has_meta("crew_of"):   # (a ship's crew - ShipCrew: its empire's dress, unarmed)
+			dress(model, id, str(get_meta("crew_of")), "")
 		else:
 			CosmosModels.apply(model, id, [], ["bone:gun"] if has_meta("kit") and id == "pirate" else [])   # (two draws: its parts merged, colours in the vertices; a kit's gun in place of its own)
 		_equip(model, id)
@@ -592,16 +594,25 @@ func _citizen(delta: float) -> void:
 				_stuck_at = _tl
 	var before := _tl
 	var over := not town.wet.is_empty() and town.is_wet(_tl)   # (over a canal: on its bridge - its height kept, so the deck's a floor, not a wall)
-	if over:
+	var up_on := over or y_was > 0.2   # (...and up on a deck past the water - a bridge's ramp over its quays: still on it, not pushed off its side as a wall)
+	if up_on:
 		_tl.y = maxf(y_was, 0.0)
-	_tl += move * speed * delta
+	var want := move * speed * delta
+	_tl += want
 	if not _sit:   # (sat: on the bench - not pushed off it)
-		_tl += town.push(_tl, 0.4)
+		var pu := town.push(_tl, 0.4)
+		_tl += pu
+		if pu.length() > 0.0001 and want.length() > 0.0001:   # (glancing off a wall - a parapet's corner: on along it at a walk, not inching sideways on the spot)
+			var n := Vector3(pu.x, 0.0, pu.z).normalized()
+			var along := want - n * want.dot(n)
+			if along.length() > 0.0001 and along.length() < want.length() * 0.7:
+				_tl += along.normalized() * want.length() - along
+				_tl += town.push(_tl, 0.4)
 	var r: float = town.site["r"]
 	_tl.x = clampf(_tl.x, -r, r)
 	_tl.z = clampf(_tl.z, -r, r)
 	var wet := over or (not town.wet.is_empty() and town.is_wet(_tl))
-	_tl.y = town.floor_top(Vector3(_tl.x, maxf(y_was, 0.0) if wet else 0.0, _tl.z))   # (on what he stands on: the paving, a pad's deck, a building's floor - not sunk in it)
+	_tl.y = town.floor_top(Vector3(_tl.x, maxf(y_was, 0.0) if (wet or up_on) else 0.0, _tl.z))   # (on what he stands on: the paving, a pad's deck, a building's floor - not sunk in it)
 	if wet and (_tl.y < -0.2 or _tl.y > maxf(y_was, 0.0) + 0.4):   # (a canal's edge: not into the water, nor up onto a bridge's parapet - back, and another way: over a bridge)
 		_tl = Vector3(before.x, 0.0, before.z)
 		_tl.y = town.floor_top(Vector3(_tl.x, maxf(y_was, 0.0), _tl.z))
@@ -800,6 +811,8 @@ func _aboard(inn: CosmosNpcInterior) -> void:
 		pass   # (to the trespasser from the door: _on_deck)
 	elif inn.pilot_pos == Vector3.INF:
 		_path.append(Vector3(0, 0, inn.z_fore + 1.2))
+	elif not inn.stair_w().is_empty():   # (two decks: up the stair to the bridge)
+		_path.append_array(deck_path(inn, Vector3(0, inn.sill, inn.z_aft - 0.6), beside_seat(inn)))
 	else:
 		var sz := inn.pilot_pos.z
 		var sx := -clampf(inn._hw_at(sz) - 1.15, 0.68, 0.95)   # (clear of its arms, and of the consoles along the walls)
@@ -844,14 +857,38 @@ func _deck_walk(inn: CosmosNpcInterior, speed: float, clip: String, delta: float
 	return true
 
 
-## A way along a ship's deck (its insides' space) from `a` to `b`: across to its
-## middle (its doorways all on it), along it, round the pilot's seat by its left
-## side where either end is forward of it, to `b`.
+## A way along a ship's decks (its insides' space) from `a` to `b`: on one deck - across to its
+## middle (its doorways all on it), along it, round the pilot's seat by its left side where either
+## end is forward of it, to `b`; from one deck to the other - to the foot (or the top) of its stair,
+## up (down) it, on from there.
 static func deck_path(inn: CosmosNpcInterior, a: Vector3, b: Vector3) -> Array:
+	var la := inn.level_of(a)
+	var lb := inn.level_of(b)
+	if la == lb or inn.stair_w().is_empty():
+		return _deck_path(inn, a, b)
+	var out: Array = []
+	var at := a
+	var k := la
+	while k != lb:   # (a stair at a time: to its foot (its top), up (down) it)
+		var st: Array = inn.stair_to(k + 1 if lb > k else k)
+		var xs := (float(st[0]) + float(st[1])) * 0.5
+		var low := Vector3(xs, float(st[4]), float(st[3]) + 0.7)
+		var high := Vector3(xs, float(st[5]), float(st[2]) - 0.7)
+		var from := low if lb > k else high
+		var to := high if lb > k else low
+		out.append_array(_deck_path(inn, at, from))
+		out.append(to)
+		at = to
+		k += 1 if lb > k else -1
+	out.append_array(_deck_path(inn, at, b))
+	return out
+
+
+static func _deck_path(inn: CosmosNpcInterior, a: Vector3, b: Vector3) -> Array:
 	if inn.pilot_pos == Vector3.INF:
 		return [Vector3(0, 0, a.z), Vector3(0, 0, b.z), Vector3(b.x, 0, b.z)]
 	var front := inn.pilot_pos.z + 0.75
-	var sx := -clampf(inn._hw_at(inn.pilot_pos.z) - 1.15, 0.68, 0.95)
+	var sx := beside_seat(inn).x
 	var b_fore := b.z < front
 	var out: Array = []
 	if a.z < front - 0.2:   # (forward of the seat's back: on its left)
@@ -871,7 +908,7 @@ static func deck_path(inn: CosmosNpcInterior, a: Vector3, b: Vector3) -> Array:
 ## Beside the pilot's seat (its left side: where he steps into it from), its space.
 static func beside_seat(inn: CosmosNpcInterior) -> Vector3:
 	var sz := inn.pilot_pos.z
-	return Vector3(-clampf(inn._hw_at(sz) - 1.15, 0.68, 0.95), inn.sill, sz)
+	return Vector3(-clampf(inn._deck_hw(inn.level_of(inn.pilot_pos), sz) - 1.15, 0.68, 0.95), inn.pilot_pos.y, sz)
 
 
 # --- A trespasser aboard (CosmosLandingField) -------------------------------------------
@@ -950,7 +987,7 @@ func hold_point() -> Vector3:
 ## A warden's way out of the ship with you (its space): along its deck to its door,
 ## down its ramp, a few steps out past its foot onto the pad.
 func _out_path(inn: CosmosNpcInterior) -> Array:
-	var p := deck_path(inn, _dl, Vector3(0, 0, inn.z_aft - 0.6))
+	var p := deck_path(inn, _dl, Vector3(0, inn.sill, inn.z_aft - 0.6))
 	var e := _ramp_ends(ride)
 	p.append_array([Vector3(0, 0, inn.z_aft + 0.3), Vector3(0, 0, (e[2] as Vector3).z), Vector3(0, 0, (e[2] as Vector3).z + 3.2)])
 	return p
@@ -1554,6 +1591,7 @@ func _route(a: Vector3, b: Vector3) -> Array:
 			cells[k].append(i)
 		_spot_graphs[gk] = {"cells": cells, "n": sp.size()}
 	var cells: Dictionary = _spot_graphs[gk]["cells"]
+	var wet: bool = not town.wet.is_empty()
 	var near := func(p: Vector3) -> int:
 		var best := -1
 		var bd := INF
@@ -1606,6 +1644,11 @@ func _route(a: Vector3, b: Vector3) -> Array:
 					if hop > HOP or (hop > 9.0 and not _on_street(sp[cur], sp[nb]) and not _clear(sp[cur], sp[nb])):
 						continue
 					var ng: float = g[cur] + hop
+					if wet:   # (a hop over a canal's water: its cost the way over it - by its bridge - so the way crosses once, where it's cheapest, never zigzagging quay to quay)
+						var wy := town.route(sp[cur], sp[nb])
+						if not wy.is_empty():
+							ng = g[cur] + Vector2(sp[cur].x - wy[0].x, sp[cur].z - wy[0].z).length() + (wy[0] as Vector3).distance_to(wy[1]) \
+								+ Vector2(sp[nb].x - wy[1].x, sp[nb].z - wy[1].z).length()
 					if not g.has(nb) or ng < float(g[nb]):
 						g[nb] = ng
 						from[nb] = cur

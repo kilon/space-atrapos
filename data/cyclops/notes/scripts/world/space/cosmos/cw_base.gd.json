@@ -48,11 +48,11 @@
    "change": "Tests and tools may wait on it; keep it a single-frame wait. The line printed is where the slow step ended (its `await _stage()`)."
   },
   "func _build": {
-   "hash": "d8c3e03335a8",
+   "hash": "d2e39bbc2591",
    "role": "Builds the whole star system and the player's view, a piece a frame, under the loading veil.",
-   "how": "Waits for the title's background loads, starts your hull, rooms and the flying empires' hulls on workers, then adds the environment, star, planets (their town sites worked out on a worker first), stations, lairs, gates, rock fields, the mining beam and the rings' ice (CosmosRingFields - its sectors made later, as you come near), ship, camera, HUDs and the helper systems (sandbox, caravans, sea, builds, veins, gas giants, weather, underwater, tutorial), awaiting `_stage` between pieces. A station marked `floating` becomes a CosmosGasBase placed in its gas giant and kept in `_floating` instead of on an orbit. Last it reveals the HUD piece by piece, sets `built`, and after a gate jump starts the arrival autosave 0.4 s on, in the background (`CosmosGame.save(self, true)`). After the stations, the system's megaship fleet is made (mega_fleet.gd `build_staged()`, a piece a stage - only if its scripts are in: CosmosWarm.in_or_ask(MEGA); else cw_talk makes it once they are): the empire's flying city, a station that sails, added to `stations` like the rest.",
-   "why": "Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame. Floating bases ride inside their giant's frame, so they can't use the free co-orbit the other stations use. The arrival autosave written at once was a 174 ms frame.",
-   "change": "Add new parts in order with an `await _stage()` after anything heavy; register moving things with `_orbit_body` (or, for something hanging in a world, a pair in `_floating`). Run `fps_test.py loading` after (ATRAPOS_WARM_LOG shows the slow steps)."
+   "how": "Waits for the title's background loads, starts your hull, rooms and the flying empires' hulls on workers, then adds the environment, star, planets (their town sites worked out on a worker first), stations, the megaship fleet, lairs, the exits (`make_exits`), rock fields, the mining beam and the rings' ice, ship, camera, HUDs and the helper systems (sandbox, caravans, sea, builds, veins, gas giants, weather, underwater, tutorial, target view), awaiting `_stage` between pieces. A `floating` station becomes a CosmosGasBase in its gas giant (`_floating`). Last it reveals the HUD piece by piece, sets `built`, tells the hyperdrive it has `arrived` (the tunnel breaks into this star's light), and after a jump starts the arrival autosave 0.4 s on.",
+   "why": "Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame. Floating bases ride inside their giant's frame, so they can't use the free co-orbit. The arrival autosave written at once was a 174 ms frame.",
+   "change": "Add new parts in order with an `await _stage()` after anything heavy; register moving things with `_orbit_body` (or `_floating`). Run `fps_test.py loading` after (only on \"optimise\")."
   },
   "func start_noise": {
    "hash": "10974177760e",
@@ -131,7 +131,7 @@
   },
   "var arrive_from": {
    "hash": "e1aa74511f95",
-   "role": "The scene's core state: the system you came from, the system here, the world root, the ship, camera, HUD, light, star, planets, stations, gates, rock fields, mining, deposits, target, noise, the `built` flag and the floating `origin`.",
+   "role": "The scene's core state: the system you came from, the system here, the world root, the ship, camera, HUD, light, star, planets, stations, `gates` (unused since the gates went - kept till a publish), rock fields, mining, deposits, target, noise, the `built` flag and the floating `origin`.",
    "change": "`origin` is the system frame minus world: any position saved or compared across shifts must add it."
   },
   "const AMBIENT_OUT": {
@@ -295,8 +295,8 @@
    "change": "Menus are made on first use; check for null before touching one."
   },
   "const NEWS_REACH": {
-   "hash": "d5cae9895612",
-   "role": "How far away events still reach the event log, and the outline image for the on-foot gauge.",
+   "hash": "e4636e0a2ed1",
+   "role": "How far away events still reach the event log.",
    "change": "Your own actions are always news, whatever this is."
   },
   "var free_mouse": {
@@ -407,7 +407,7 @@
   },
   "func _place_ship": {
    "hash": "578955f7b338",
-   "role": "Puts your ship where it should start: from the save, a gate, or the default.",
+   "role": "Puts your ship where it should start: from the save, out of a hyperdrive jump, or the default.",
    "how": "Declared `@abstract` here; the body is in cw_orbits.gd.",
    "why": "Lets earlier files in the chain call it while its body lives with the code it belongs to.",
    "change": "Change the body in cw_orbits.gd; if the signature changes, change it here too."
@@ -498,7 +498,7 @@
   },
   "func _resume_on_foot": {
    "hash": "aca47cde36b9",
-   "role": "Puts you back on foot or aboard a trader as the save or gate left you.",
+   "role": "Puts you back on foot or aboard a trader as the save or the last jump left you.",
    "how": "Declared `@abstract` here; the body is in cw_ship.gd.",
    "why": "Lets earlier files in the chain call it while its body lives with the code it belongs to.",
    "change": "Change the body in cw_ship.gd; if the signature changes, change it here too."
@@ -689,6 +689,34 @@
    "hash": "7b2aa18c3f32",
    "role": "When the last build step's frame began, and whether a step over 25 ms is printed (the env var ATRAPOS_WARM_LOG set).",
    "change": "Only for finding slow loading steps; the 25 ms is half the frame bar's 50 ms hitch."
+  },
+  "func make_exits": {
+   "role": "The system's exits as scene points: an unseen Node3D per lane neighbour (named after it, meta \"jump_to\"), under one \"Exits\" node.",
+   "how": "Made once if missing: the box placed at `-origin` (so it moves with the floating origin), each exit at the system record's position mapped to 3D (`_map3`).",
+   "why": "Traders fly to and from these and NPC rides jump at them; nothing is drawn - the drive's flash is all you see.",
+   "change": "Self-healing: any caller can call it. New exits mid-session come from `exit_to(..., true)`.",
+   "hash": "c5c2dcc3faf4"
+  },
+  "func exit_to": {
+   "role": "The exit toward system `sys`, or null - with `make`, one made toward any star.",
+   "how": "Finds the child of `make_exits` by name; if missing and `make`, adds one on the bearing of the star in the galaxy, as far out as the system's farthest exit.",
+   "why": "Rides can jump to stars that are not lane neighbours; making the exit on demand gives them somewhere to fly.",
+   "change": "Exits made here aren't in the system's record - they last until the scene changes.",
+   "hash": "b124f4a86c3e"
+  },
+  "func is_exit": {
+   "role": "Whether a node is an exit (a live Node3D with \"jump_to\").",
+   "how": "Checks type, validity and the meta.",
+   "why": "Traders' destinations can be stations, planets or exits; one test for all callers.",
+   "change": "Static - usable on any Variant, freed nodes included.",
+   "hash": "035b038f1385"
+  },
+  "func _hyperdrive": {
+   "role": "The hyperdrive node (child \"Hyperdrive\"), made if missing.",
+   "how": "Finds it by name, else loads scripts/world/space/hyperdrive.gd by path, sets its `cosmos` and adds it.",
+   "why": "No member variable and no class name, so it arrives by hot reload in a running game.",
+   "change": "Call it rather than caching it; the script's own code holds its state.",
+   "hash": "0d3aaea9b7b0"
   }
  }
 }

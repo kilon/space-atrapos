@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const MAX_LEVEL": {
-   "hash": "83d276b042ab",
+   "hash": "0e6c13b21365",
    "role": "The upgrade rules: `MAX_LEVEL` levels a stat, prices growing by `PRICE_GROWTH` a level, the `STATS` table (body > part > rows of key, name, per level, base price, display format), and the critical-hit base `CRIT_BASE` / `CRIT_MULT`.",
-   "change": "A row's `fmt` must be one `words` knows (\"%\", \"-%\", \"s\", \"lvl\", \"slot\", or anything else for a plain number). Raising `MAX_LEVEL` also moves the `jet_pack` \"flies to space\" level."
+   "change": "A row's `fmt` must be one `words` knows (\"%\", \"-%\", \"s\", \"ly\", \"lvl\", \"slot\", or anything else for a plain number). Raising `MAX_LEVEL` also moves the `jet_pack` \"flies to space\" level. The engines' `jump_range` row feeds Shipyard.jump_range."
   },
   "func list": {
    "hash": "ae9645d95735",
@@ -60,9 +60,9 @@
    "change": "No caller in the game's scripts at present; check before relying on it."
   },
   "func words": {
-   "hash": "385f2e860250",
-   "role": "Formats a stat's value for the menus: \"+6%\", \"-0.6 s\", \"level 3\", \"+1 slot\".",
-   "how": "Matches the row's `fmt`; \"slot\" divides by Shipyard.RACK_UNITS_PER_SLOT.",
+   "hash": "991b355d259d",
+   "role": "Formats a stat's value for the menus: \"+6%\", \"-0.6 s\", \"+1.5 ly\", \"level 3\", \"+1 slot\".",
+   "how": "Matches the row's `fmt`; \"ly\" shows light-years to a tenth; \"slot\" divides by Shipyard.RACK_UNITS_PER_SLOT.",
    "why": "Keeps every upgrade's wording consistent in the workshop and kit pages.",
    "change": "A new display format needs a case here and rows using it in `STATS`."
   },

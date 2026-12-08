@@ -4,8 +4,10 @@ extends RefCounted
 ## horn, a great scalloped frill as wide as the shoulders, painted with spirals and radial petals, its edge studded; a
 ## broad chest of layered plates round a glowing core, lit seams; big round pauldrons with spiral roundels; a meander
 ## belt, a short patterned apron front and back; heavy thighs with painted bosses, greaves, three-toed clawed feet.
-## Armed three ways - a laser rifle, a laser bow (a quiver on its back) and a labrys - each weapon on its own materials
-## (MIN_Rifle*, MIN_Bow*, MIN_Axe*): the game shows one of them (CosmosModels.apply's `hide`), so the three are one model.
+## Armed three ways - a laser rifle, a laser bow (a quiver on its back) and a labrys - each a weapon of its own (gear
+## "minoan_rifle", "minoan_bow", "minoan_quiver", "minoan_axe": weapons/*.gd, in this palette's MIN_Rifle*, MIN_Bow*,
+## MIN_Axe* materials), merged onto it at run time: the game shows one of them (CosmosModels.apply's `hide` by those
+## prefixes). The other empires' androids carry the rifle in their own colours ("guard_rifle", "athenian_rifle"...).
 ##
 ## The body is shared: the palace guard and the other empires' androids (guard.gd, athenian.gd, spartan.gd,
 ## mycenaean.gd, ionian.gd, cycladic.gd) `extends` this script - their own palettes (materials()), marks (style()) and
@@ -38,7 +40,6 @@ var EXTRA_BONES := {
 }
 var GUN_FOLD := {}
 var POD := {}
-var GEAR := {}
 
 const CAPE_CLEAR := 0.07       # (m: how far behind a leg the cape keeps - the leg's half-thickness, less the cape's own offset back)
 const CAPE_BAND := [1.545, 1.42]   # (z at rest: the cape's top band, on the chest above the first, on its bone below the second -
@@ -128,6 +129,7 @@ func materials(kit = null) -> void:
 		"axe_r": k.mat_toon("MIN_AxeRed", "#a8241c", {"shade": 0.66}),
 		"axe_g": k.mat_glow("MIN_AxeGlow", "#5ef0ff", 2.0),
 		"axe_h": k.mat_toon("MIN_AxeHaft", "#7a1d18", {"shade": 0.66, "hi": 0.05}),
+		"axe_t": k.mat_toon("MIN_AxeGold", "#e9b84a", {"shade": 0.66, "hi": 0.15}),   # (its own gold: shown with the labrys alone)
 		"ink": k.mat_outline(),
 	}, true)
 	paints()
@@ -1332,83 +1334,8 @@ func _band_cape(made: Array, w: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------- the weapons
-
-## A point of a weapon: `fwd` along the muzzle from the grip g, `up`, `side` (the Python's at()).
-static func _gat(g: Vector3, fwd: float, up: float, side := 0.0) -> Vector3:
-	return Vector3(g.x + side, g.y - fwd, g.z + up)
-
-
-## The laser rifle. On the gun bone: its head = the grip, its Y = the muzzle (world -Y at rest), Z = top.
-func rifle() -> void:
-	k.bone("gun")
-	var g := Vector3(0, -0.4, 1.2)
-	k.box("RGrip", Vector3(0.036, 0.048, 0.10), _gat(g, -0.012, -0.02), {"mat": "rifle_d", "r": k.rot(-14), "bevel": 0.008, "outline": 0})
-	k.box("RReceiver", Vector3(0.068, 0.36, 0.10), _gat(g, 0.07, 0.072), {"mat": "rifle", "bevel": 0.014, "outline": 0})
-	k.box("RTrim", Vector3(0.072, 0.30, 0.018), _gat(g, 0.07, 0.125), {"mat": "rifle_t", "bevel": 0.004, "outline": 0})
-	k.box("RSight", Vector3(0.02, 0.07, 0.022), _gat(g, 0.16, 0.144), {"mat": "rifle_d", "bevel": 0.004, "outline": 0})
-	k.box("RStock", Vector3(0.05, 0.22, 0.08), _gat(g, -0.21, 0.058), {"mat": "rifle", "taper": [1.0, 0.8], "bevel": 0.014, "outline": 0})
-	k.box("RButt", Vector3(0.056, 0.03, 0.11), _gat(g, -0.325, 0.05), {"mat": "rifle_d", "bevel": 0.008, "outline": 0})
-	k.box("RFore", Vector3(0.064, 0.26, 0.08), _gat(g, 0.36, 0.07), {"mat": "rifle_d", "bevel": 0.012, "outline": 0})
-	for kk in 3:
-		k.box("RCell", Vector3(0.07, 0.04, 0.05), _gat(g, 0.29 + kk * 0.07, 0.07), {"mat": "rifle_g", "bevel": 0.006, "outline": 0})
-	k.tube("RBarrel", _gat(g, 0.48, 0.08), _gat(g, 0.74, 0.08), 0.026, {"mat": "rifle", "seg": 12, "outline": 0})
-	for kk in 2:
-		k.tube("RRing", _gat(g, 0.55 + kk * 0.08, 0.08), _gat(g, 0.57 + kk * 0.08, 0.08), 0.032, {"mat": "rifle_t", "seg": 12, "outline": 0})
-	k.tube("RMuzzle", _gat(g, 0.72, 0.08), _gat(g, 0.80, 0.08), 0.036, {"mat": "rifle_d", "seg": 12, "outline": 0})
-	k.tube("RMuzzleGlow", _gat(g, 0.795, 0.08), _gat(g, 0.806, 0.08), 0.02, {"mat": "rifle_g", "seg": 10, "outline": 0})
-	k.box("RMag", Vector3(0.045, 0.08, 0.11), _gat(g, 0.10, -0.025), {"mat": "rifle_d", "r": k.rot(8), "bevel": 0.008, "outline": 0})
-
-
-## The laser bow: gold limbs curving back from the grip (upright, at the left hand), a string of light drawn back to the
-## right hand, an arrow of light.
-func bow() -> void:
-	k.bone("gun")
-	var g := Vector3(0, -0.4, 1.2)
-	var grip_y := 0.26
-	k.box("BGrip", Vector3(0.04, 0.05, 0.12), _gat(g, grip_y, 0.0), {"mat": "bow_q", "bevel": 0.01, "outline": 0})
-	for s in [1.0, -1.0]:
-		var pts: Array = [_gat(g, grip_y, 0.05 * s)]
-		for kk in range(1, 7):
-			var t := kk / 6.0
-			pts.append(_gat(g, grip_y - 0.05 * t * t - 0.02 * sin(t * PI), (0.05 + 0.5 * t) * s))
-		var rad: Array = []
-		for kk in 7:
-			rad.append([0.016 - 0.0016 * kk, 0.02 - 0.002 * kk])
-		sweep("BLimb", pts, rad, {"mat": "bow", "seg": 8, "tip": false})
-		k.ball("BTip", pts[pts.size() - 1], 0.02, "bow", {"seg": 8, "outline": 0})
-		k.tube("BString", pts[pts.size() - 1], _gat(g, -0.075, 0.0), 0.004, {"mat": "bow_g", "seg": 6, "outline": 0})
-	k.tube("BArrow", _gat(g, -0.075, 0.0), _gat(g, grip_y + 0.12, 0.0), 0.006, {"mat": "bow_g", "seg": 6, "outline": 0})
-	k.tube("BArrowHead", _gat(g, grip_y + 0.12, 0.0), _gat(g, grip_y + 0.18, 0.0), 0.016, 0.001, {"mat": "bow_g", "seg": 6, "outline": 0})
-	# the quiver on the back (the bow's material: shown with it)
-	k.bone("chest")
-	k.tube("BQuiver", Vector3(-0.1, 0.2, 1.22), Vector3(0.12, 0.23, 1.62), 0.05, {"mat": "bow_q", "seg": 12, "outline": 0})
-	k.tube("BQuiverRim", Vector3(0.11, 0.23, 1.6), Vector3(0.125, 0.23, 1.63), 0.056, {"mat": "bow", "seg": 12, "outline": 0})
-	for kk in 4:
-		k.tube("BQuiverArrow", Vector3(0.10 + kk * 0.012 - 0.02, 0.23, 1.6), Vector3(0.15 + kk * 0.012 - 0.02, 0.24, 1.72), 0.007,
-			{"mat": "bow_g", "seg": 5, "outline": 0})
-
-
-## The labrys: a long red haft, the double blade at its end (two crescents, gold-rimmed, a red spiral painted on each
-## face), its edges of light.
-func axe() -> void:
-	k.bone("gun")
-	var g := Vector3(0, -0.4, 1.2)
-	k.tube("AHaft", _gat(g, -0.2, 0.0), _gat(g, 0.82, 0.0), 0.022, {"mat": "axe_h", "seg": 10, "outline": 0})
-	k.tube("AButt", _gat(g, -0.24, 0.0), _gat(g, -0.2, 0.0), 0.03, {"mat": "bow", "seg": 10, "outline": 0})
-	k.tube("ACollar", _gat(g, 0.66, 0.0), _gat(g, 0.74, 0.0), 0.034, {"mat": "bow", "seg": 10, "outline": 0})
-	for s in [1.0, -1.0]:
-		var blade := [[0.0, 0.03], [0.06, 0.06], [0.15, 0.2], [0.17, 0.26], [0.08, 0.27], [-0.08, 0.27], [-0.17, 0.26], [-0.15, 0.2], [-0.06, 0.06]]
-		var pts: Array = []
-		var rim: Array = []
-		for p in blade:
-			pts.append([p[0], p[1] * s])
-			rim.append([p[0] * 1.06, p[1] * s * 1.04])
-		slab("ABladeRim", rim, _gat(g, 0.70, 0.0), Vector3(1, 0, 0), Vector3(0, -1, 0), {"thick": 0.012, "mat": "bow", "bevel": 0.0})
-		slab("ABlade", pts, _gat(g, 0.70, 0.0), Vector3(1, 0, 0), Vector3(0, -1, 0), {"thick": 0.02, "mat": "axe", "bevel": 0.005})
-		k.tube("AEdge", _gat(g, 0.53, 0.26 * s), _gat(g, 0.87, 0.26 * s), 0.008, {"mat": "axe_g", "seg": 6, "outline": 0})
-		for side in [1.0, -1.0]:
-			m_spiral(flat(_gat(g, 0.70, 0.165 * s, 0.01 * side), Vector3(side, 0, 0)), 0.055, "axe_r", {"hand": side, "lift": 0.003,
-				"name": "ASpiral", "walls": false})
+# Each a weapon of its own (weapons/minoan_rifle.gd, minoan_bow.gd, minoan_quiver.gd, minoan_axe.gd - made with this
+# skin's palette and makers: slab, sweep, m_spiral, flat), put on at run time.
 
 
 # ---------------------------------------------------------------- the build
@@ -1450,6 +1377,3 @@ func make() -> void:
 	head()
 	k.mirror(arms)
 	cape()
-	rifle()
-	bow()
-	axe()

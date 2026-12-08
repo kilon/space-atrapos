@@ -4,13 +4,13 @@ extends Control
 ## Esc opens the Esc menu on top (it never closes the dialogue).
 ## Pauses the game while open, and works on top of other paused panels
 ## (it only unpauses if it was the one that paused).
-## Speakers with a picture in PORTRAITS are shown beside their lines.
+## Speakers with a character in PORTRAITS are shown beside their lines: their head and shoulders in 3D (AssetView).
 
 signal finished
 
 const GOLD := Color(1.0, 0.82, 0.38)
-## Speaker -> portrait (shown left of the text while they speak).
-const PORTRAITS := {"Kilon Alios": "res://art/kilon/kilon_portrait.png"}
+## Speaker -> their character (Characters' art id: shown left of the text, in 3D, while they speak).
+const PORTRAITS := {"Kilon Alios": "kilon"}
 const TEXT_WIDTH := 1100.0
 const PORTRAIT_SIZE := 150.0
 
@@ -155,10 +155,16 @@ func play(lines: Array, on_done := Callable(), as_preview := false) -> void:
 	_show_line()
 
 
-## The portrait of a speaker (null if they have none).
-static func portrait_for(speaker: String) -> Texture2D:
-	var path: String = PORTRAITS.get(speaker, "")
-	return load(path) if path != "" and ResourceLoader.exists(path) else null
+## A speaker's character's head and shoulders in 3D (AssetView: a child "Bust" of the portrait's place, made when
+## one's first needed) - their model as the game makes it.
+func _bust_of(art: String) -> void:
+	var v: Control = _portrait.get_node_or_null("Bust")
+	if v == null:
+		v = load("res://scripts/ui/asset_view.gd").new()
+		v.name = "Bust"
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_portrait.add_child(v)
+	v.call("show_character", art, "bust")
 
 
 func is_open() -> bool:
@@ -178,10 +184,12 @@ func _show_line() -> void:
 	_speaker.text = line[0]
 	_text.text = line[1]
 	Voice.speak(line[1], line[0])   # (its recording, in the speaker's voice)
-	var pic := portrait_for(line[0])
-	_portrait.texture = pic
-	_portrait_box.visible = pic != null
-	_text.custom_minimum_size.x = TEXT_WIDTH - (PORTRAIT_SIZE + 30.0 if pic else 0.0)
+	var art: String = PORTRAITS.get(line[0], "")
+	_portrait.texture = null
+	_portrait_box.visible = art != ""
+	if art != "":
+		_bust_of(art)
+	_text.custom_minimum_size.x = TEXT_WIDTH - (PORTRAIT_SIZE + 30.0 if art != "" else 0.0)
 	_counter.text = "%d / %d" % [_index + 1, _lines.size()]
 	var last := _index >= _lines.size() - 1
 	_next.icon = EditorIcons.get_icon("close" if last else "next")
@@ -200,6 +208,16 @@ func _finish() -> void:
 	finished.emit()
 	if cb.is_valid():
 		cb.call()
+
+
+## Closed at once (Esc in a talk - Cosmos.talk_quit): hidden, its voice stopped, what was to follow its last line
+## never called.
+func abort() -> void:
+	hide()
+	Voice.stop()
+	if _paused_by_me:
+		get_tree().paused = false
+	_on_done = Callable()
 
 
 func _on_click(event: InputEvent) -> void:

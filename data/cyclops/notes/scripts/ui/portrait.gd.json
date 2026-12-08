@@ -16,9 +16,9 @@
    "change": "Set them through `setup`, which reseeds and picks; writing them directly skips the picks."
   },
   "const MINOAN": {
-   "hash": "ec74f9983fd5",
-   "role": "The Minoan faces: the traced portrait kinds (`MINOAN`), which ones are women, and the name pools for each.",
-   "change": "A new traced Minoan face needs a ProcArt picture `npc_minoan_<kind>_portrait`, an entry here and a name in `species_name`."
+   "hash": "bf9629af131a",
+   "role": "The Minoans: their kinds (`MINOAN`), each kind's 3D character (`MINOAN_ART`: the guard, the android), which kinds are women, and the name pools for each.",
+   "change": "A new Minoan kind needs an entry here, its character in `MINOAN_ART` (a Characters art id) and a name in `species_name`."
   },
   "var _minoan_tex": {
    "hash": "057de63aa19b",
@@ -31,10 +31,10 @@
    "change": "Picked by the seed like the others; adding names reshuffles which android gets which."
   },
   "func setup": {
-   "hash": "75593581ff17",
+   "hash": "45141ecfa062",
    "role": "Decides who this is: species, name and look, from the seed and empire (or the given species and name).",
-   "how": "Seeds the generator with the seed's hash; Minoans (when the traced art exists) pick a traced face and a name from the matching pool, others a dinosaur species and a first name.",
-   "why": "Same seed, same person: callers pass a stable seed such as the station name plus a role.",
+   "how": "Seeds the generator with the seed's hash; Minoans pick a kind and a name from the matching pool and are shown as their 3D character (meta \"art3d\", the child view `_bust`); others a dinosaur species and a first name (and any 3D view let go).",
+   "why": "Same seed, same person: callers pass a stable seed such as the station name plus a role. A meta, not a member, says it's 3D - the portrait is alive in the menus (live reload).",
    "change": "Returns self so callers can chain it. Keep the pick order, or every existing character changes face."
   },
   "func _ready": {
@@ -106,24 +106,17 @@
    "why": "Painting costs milliseconds; drawing six textures costs almost nothing. Headless runs have no images, so the bake is marked failed and portraits stay painted live.",
    "change": "Static and awaiting, so it outlives the portrait that asked. The phase replays the draw's random numbers: keep it in step with `_draw` and `_head`."
   },
-  "func _portrait_texture": {
-   "hash": "3c6c2d40573d",
-   "role": "The traced picture of a Minoan face, from ProcArt.",
-   "how": "Finds the ProcArt autoload and asks for `npc_minoan_<kind>_portrait`.",
-   "why": "Static so `setup` can test whether the art exists before choosing the Minoan path.",
-   "change": "If the picture's name changes in ProcArt, change it here."
-  },
   "func species_name": {
-   "hash": "656862d249e4",
+   "hash": "f2fb1643a6ba",
    "role": "What this person is, in words, for the line beside the portrait.",
-   "how": "Minoan kinds by name; dinosaurs by a fixed table (some use their family's name).",
+   "how": "Minoan kinds by name (when shown in 3D - meta \"art3d\"); dinosaurs by a fixed table (some use their family's name).",
    "why": "Comms and the station menu show it next to the person's name.",
    "change": "Every entry of `SPECIES` must be in the table, or this errors."
   },
   "func _draw": {
-   "hash": "f0553df9f168",
-   "role": "Draws the portrait: the baked textures if ready, else paints it live; bake copies paint only their layer.",
-   "how": "Scales the 200 x 240 design to fit, then either draws back, the bobbing head frame and front, or paints the backdrop and body, the neck and head with accessory, and the scanlines and frame.",
+   "hash": "5f91dad3768e",
+   "role": "Draws the portrait: a Minoan's backdrop (their 3D bust is a child), else the baked textures if ready, else paints it live; bake copies paint only their layer.",
+   "how": "Minoans go to `_draw_minoan`. Others: scales the 200 x 240 design to fit, then either draws back, the bobbing head frame and front, or paints the backdrop and body, the neck and head with accessory, and the scanlines and frame.",
    "why": "One function serves both the normal portrait and the baking copies, so baked and live look identical.",
    "change": "Keep the random draws (skin, eye, then the head's phase) in this order. Live-only touches (the moving scanline) go under `live`, not into the baked layers."
   },
@@ -156,11 +149,18 @@
    "change": "Ionia, the Cyclades and Independents fall to the Sea Peoples' feather crown; give them their own case if that is wrong."
   },
   "func _draw_minoan": {
-   "hash": "fc16b2e44e5e",
-   "role": "Draws a Minoan: the traced head picture on a comms backdrop in Minoan colours.",
-   "how": "Dark backdrop with rings and lines, the picture fitted to the bottom and bobbing, a moving scanline and a frame.",
-   "why": "Minoans have traced portraits from the reference sheets, so they are shown rather than painted.",
-   "change": "Not baked: it's only a texture and a few lines already."
+   "hash": "fccaaa1bbfb2",
+   "role": "Draws a Minoan's comms backdrop in Minoan colours behind their 3D bust (the child \"Bust\"), with a moving scanline and a frame.",
+   "how": "Dark backdrop with rings and lines, a scanline moving down, the frame round the edge.",
+   "why": "The person is a 3D view over it (AssetView); this is only the screen they're on.",
+   "change": "Not baked: a few shapes only. The bust is drawn over it, inset 2 px so the frame shows."
+  },
+  "func _bust": {
+   "role": "The 3D view of a Minoan's head and shoulders: made, shown or let go by the meta \"art3d\".",
+   "how": "No meta: the child \"Bust\" freed (renamed first so a new one can take the name). Else the child made if missing (an AssetView inside the frame) and told to show the character as a bust.",
+   "why": "The Minoans are the game's 3D people (Characters); their old traced pictures are gone.",
+   "change": "Framing is AssetView's \"bust\"; the inset (2 px) keeps the frame drawn by `_draw_minoan` visible.",
+   "hash": "dcbc50534b83"
   }
  }
 }

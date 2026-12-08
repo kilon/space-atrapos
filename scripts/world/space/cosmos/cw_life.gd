@@ -91,6 +91,9 @@ func _life() -> void:
 			var c := CosmosCreature.new()
 			c.cosmos = self
 			c.setup(k, pl, _life_rng.randi())
+			if c.has_method("_shuns") and c._shuns() and c._shunned(d * pl.radius):
+				c.free()   # (a mushroom mammoth: none on a mountain, none by a town or a harbour)
+				continue
 			world.add_child(c)
 			c.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
 			creatures.append(c)
@@ -241,7 +244,7 @@ func walker_strike(w: CosmosWalker) -> int:
 	var u := w.up()
 	var f: Vector3 = w._aim_flat if w._aim_flat.length() > 0.5 else w.facing
 	var n := 0
-	for list in [creatures, npcs]:
+	for list in [creatures, npcs, get_tree().get_nodes_in_group("bolt_foe")]:   # (and the giant squid, the wrecks' sharks)
 		for x in list:
 			if not is_instance_valid(x) or x.get("dead") or x == w:
 				continue
@@ -493,6 +496,7 @@ func _pad_watch() -> void:
 
 
 func _docking(delta: float) -> void:
+	_port_loader()
 	_pad_watch()
 	if _dock.is_empty():
 		return
@@ -555,6 +559,13 @@ func _docking(delta: float) -> void:
 			if ship.state == "fly" and (t > 6.0 or ship.global_position.distance_to(st.pad_transform(dock_pad).origin) > 150.0):
 				_release_pad()
 				_dock = {}
+
+
+## Docked: the port's cargo loader (scripts/world/station/hangar_loader.gd - made if missing; it frees itself once
+## you're not docked): crates to and from your ship's cargo door as the hold fills and empties.
+func _port_loader() -> void:
+	if docked and hangar and is_instance_valid(hangar) and hangar.built and hangar.get_node_or_null("Loader") == null:
+		(load("res://scripts/world/station/hangar_loader.gd") as GDScript).call("of", hangar, self)
 
 
 ## The port under the pad's platform (CosmosHangar: its hall, its rooms, its
@@ -652,6 +663,9 @@ func _leave_hangar() -> void:
 func terminal_here() -> Array:
 	if walker == null:
 		return []
+	var cp: Array = load("res://scripts/world/life/ship_crew.gd").prompt(self)   # (aboard a ship: a word with its crew; its lift to another deck)
+	if not cp.is_empty():
+		return cp
 	if walker.deck == ship.interior:
 		var t := ship.interior.terminal_near(ship.interior.to_local(walker.global_position))
 		if t.is_empty():
@@ -665,9 +679,16 @@ func terminal_here() -> Array:
 			return ["Get up from the seat", "npc_stand"]
 		if inn.ok and inn.seat_pos != Vector3.INF and inn.seat.get("who") == null:
 			var l := inn.to_local(walker.global_position)
-			if Vector2(l.x - inn.seat_pos.x, l.z - inn.seat_pos.z).length() < 1.4:
+			if Vector2(l.x - inn.seat_pos.x, l.z - inn.seat_pos.z).length() < 1.4 and absf(l.y - inn.seat_pos.y) < 1.2:   # (on its deck: two decks, the bridge the upper)
 				return ["Sit in the passenger seat", "npc_sit"]
 		return []
+	var fp: Array = load("res://scripts/world/life/cosmos_fishing.gd").of(self).prompt()   # (a rod in hand at the water: a cast, a bite, the fight)
+	if not fp.is_empty():
+		return fp
+	var wk: Node = get_node_or_null("Sea/Kraken/Wrecks")   # (a wreck's loot and chests under the sea - sea_wrecks.gd)
+	var wp: Array = wk.prompt() if wk else []
+	if not wp.is_empty():
+		return wp
 	var sp: Array = CosmosSea.of(self).prompt() if CosmosSea.of(self) else []   # (the harbourmaster, a ship's benches)
 	if not sp.is_empty():
 		return sp
@@ -719,6 +740,8 @@ func use_terminal(t: Array) -> void:
 		open_computer(int(id.trim_prefix("computer:")))
 	elif id.begins_with("device:"):
 		open_device(id.trim_prefix("device:"))
+	elif id.begins_with("crew:") or id.begins_with("lift:"):
+		load("res://scripts/world/life/ship_crew.gd").use(self, id)
 	elif id.begins_with("svc:"):
 		var x := instance_from_id(int(id.trim_prefix("svc:")))
 		if is_instance_valid(x):
@@ -741,6 +764,10 @@ func use_terminal(t: Array) -> void:
 		passenger_view(false)
 	elif id.begins_with("sea:") and CosmosSea.of(self):
 		CosmosSea.of(self).use(id)
+	elif id.begins_with("wreck:") and get_node_or_null("Sea/Kraken/Wrecks"):
+		get_node("Sea/Kraken/Wrecks").use(id)
+	elif id.begins_with("fish:"):
+		load("res://scripts/world/life/cosmos_fishing.gd").of(self).use(id)
 	elif id.begins_with("civic:"):
 		var x := instance_from_id(int(id.trim_prefix("civic:")))
 		if is_instance_valid(x):

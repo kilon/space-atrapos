@@ -265,6 +265,7 @@ func _ground_states(delta: float) -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_gear_step(delta)
+	_cargo_step(delta)
 	if hull > 0.0 and hull < max_hull:
 		hull = minf(max_hull, hull + float(get_meta("hull_regen", HULL_REGEN)) * delta)   # (slowly, always: in flight, landed, docked)
 	if state != "fly":
@@ -512,7 +513,7 @@ func _body() -> void:
 	var body := _add(ms["full"], EmpireKit.mat("hull"))
 	body.name = "Body"
 	LodDriver.bind(body)   # (its levels' slide measured from its box: LodMorph)
-	var gm := _add(ms["glass"], EmpireKit.glass())
+	var gm := _add(ms["glass"], EmpireKit.canopy())
 	gm.name = "Windows"
 	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ShipRig.attach(_hull, body, ms)   # (its legs: swung out of their bays when it lands)
@@ -583,6 +584,37 @@ func _gear_step(delta: float) -> void:
 		ShipRig.pose(_hull, _gear_k, 0.0)
 	if _gear_k > 0.0:
 		ShipRig.turn(_hull, delta)   # (landed: its radar turning)
+
+
+# --- The cargo hatch (CargoHatch: its leaf, its state in metas) ------------------------------------------
+
+## Its lay's hatch ({z0, z1, y0, y1, x} - the hull's, MinoanShip/ShipKit; its constants' till the hull's in).
+func _hatch() -> Dictionary:
+	var h: Dictionary = ShipRig.layout(_hull).get("hatch", {}) if _hull else {}
+	if h.is_empty():
+		var zc := MinoanShip.CARGO
+		h = {"z0": zc - ShipKit.HATCH_W * 0.5, "z1": zc + ShipKit.HATCH_W * 0.5, "y0": CosmosShipInterior.FLOOR, "y1": CosmosShipInterior.FLOOR + ShipKit.HATCH_H, "x": MinoanShip.flank_x(zc)}
+	return h
+
+
+## Its cargo hatch's points (ship space): {at, out, w, h, lip, inside} - CargoHatch.door_of.
+func cargo_door() -> Dictionary:
+	return load("res://scripts/world/models/cargo_hatch.gd").door_of(_hatch(), float(ShipInteriorLook.ROOMS[ShipInteriorLook.LOWER[0]][1]))
+
+
+## Its cargo hatch opened (its leaf down level: a lip) or shut.
+func set_cargo_open(open: bool) -> void:
+	set_meta("cargo_to", 1.0 if open else 0.0)
+
+
+## How open its cargo hatch is (0 shut .. 1 open).
+func cargo_open_k() -> float:
+	return float(get_meta("cargo_k", 0.0))
+
+
+func _cargo_step(delta: float) -> void:
+	if _hull and _stand_in == null:
+		load("res://scripts/world/models/cargo_hatch.gd").step(self, _hull, _hatch(), "", delta)
 
 
 ## The doorway through the tail (ship space) while the door's open - its hull's solid

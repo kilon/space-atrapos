@@ -22,6 +22,8 @@ extends RefCounted
 
 const RING := 28                # points round a smooth fuselage
 const RAMP_SLOPE := 0.44        # rad: a boarding ramp's slope at most
+const HATCH_W := 2.6            # m: a cargo hatch's doorway along the ship (CargoHatch: its leaf)
+const HATCH_H := 2.2            # and its height over the hold's floor
 
 
 ## A fuselage's skin, asked where it is. Stations: {z, hw, top, bot, mid, et, eb} (m).
@@ -236,6 +238,33 @@ static func stations(secs: Array, S: float, step := 0.07, cuts := []) -> Array:
 static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> Hull:
 	secs = _shaped(d, secs)
 	zone_of = _painted(d, _cockpit(d, zone_of, int(opts.get("ring", RING))))
+	# (a cargo hatch - the Design's meta "hatch" [z from, z to, y from, y to] (m), or "hatch_at" (how far from its nose
+	# to its stern, its sill the stern door's): a hole in its starboard flank there, its leaf CargoHatch's; d.lay["hatch"])
+	var hatch: Array = d.get_meta("hatch", []) if opts.has("door") else []   # (its main body's: the one with the stern's doorway)
+	if hatch.is_empty() and d.has_meta("hatch_at") and opts.has("door"):
+		var dr: Array = opts["door"]
+		var zc := lerpf(float(secs[0][0]), float(secs[secs.size() - 1][0]), float(d.get_meta("hatch_at"))) * d.S
+		hatch = [zc - HATCH_W * 0.5, zc + HATCH_W * 0.5, float(dr[2]), float(dr[2]) + minf(HATCH_H, float(dr[1]))]
+	if not hatch.is_empty():
+		var painted := zone_of
+		zone_of = func(z: float, t: float, y: float) -> int:
+			if t > 0.08 and t < 0.42 and z * d.S > float(hatch[0]) and z * d.S < float(hatch[1]) and y > float(hatch[2]) and y < float(hatch[3]):
+				return -1
+			return int(painted.call(z, t, y))
+		opts = opts.duplicate()
+		opts["cuts"] = (opts.get("cuts", []) as Array) + [float(hatch[0]) / d.S, float(hatch[1]) / d.S]
+	# (windows down both flanks - a lounge's view out: the Design's meta "ports" [[z from, z to, y from, y to]...] (m), or
+	# "ports_at" (true: a band where a trader's first deck over the works has its lounge, TraderInteriorLook - forward of
+	# its stair and lift); glass there, framed, its faces cut to the band; d.lay["ports"])
+	var ports := _ports(d, secs, opts)
+	if not ports.is_empty():
+		opts = opts.duplicate()
+		var pc: Array = opts.get("cuts", [])
+		for pt: Array in ports:
+			pc = pc + [float(pt[0]) / d.S, float(pt[1]) / d.S]
+			for zm: float in _mullions(pt):
+				pc = pc + [(zm - PORT_MULLION) / d.S, (zm + PORT_MULLION) / d.S]
+		opts["cuts"] = pc
 	var h := Hull.new()
 	h.n = int(opts.get("ring", RING))
 	h.st = stations(secs, d.S, float(opts.get("step", 0.07)), opts.get("cuts", []))
@@ -261,6 +290,26 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 				v = -v
 			nr.append(v)
 		norms.append(nr)
+	if not hatch.is_empty():   # (the hatch's outer face: the flank's x at its middle's height there)
+		var hz := (float(hatch[0]) + float(hatch[1])) * 0.5
+		var hy := (float(hatch[2]) + float(hatch[3])) * 0.5
+		var best: Dictionary = h.st[0]
+		for st: Dictionary in h.st:
+			if absf(float(st["z"]) - hz) < absf(float(best["z"]) - hz):
+				best = st
+		var xo := 0.0
+		var dy := INF
+		for k in 41:
+			var p := Hull.at(best, 0.08 + k * 0.34 / 40.0)
+			if absf(p.y - hy) < dy:
+				dy = absf(p.y - hy)
+				xo = p.x
+		d.lay["hatch"] = {"z0": float(hatch[0]), "z1": float(hatch[1]), "y0": float(hatch[2]), "y1": float(hatch[3]), "x": xo}
+	if not ports.is_empty():   # (each window's outer face: the flank's x at its middle)
+		var lp: Array = []
+		for pt: Array in ports:
+			lp.append({"z0": float(pt[0]), "z1": float(pt[1]), "y0": float(pt[2]), "y1": float(pt[3]), "x": _flank_at(h, (float(pt[0]) + float(pt[1])) * 0.5, (float(pt[2]) + float(pt[3])) * 0.5)})
+		d.lay["ports"] = lp
 	for i in rings.size() - 1:
 		var zm: float = (float(h.st[i]["z"]) + float(h.st[i + 1]["z"])) * 0.5
 		var inner := Vector3(0, (float(h.st[i]["mid"]) + float(h.st[i + 1]["mid"])) * 0.5, zm)
@@ -271,6 +320,8 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 			var c: Vector3 = rings[i + 1][j1]
 			var e: Vector3 = rings[i + 1][j]
 			d.shell.append_array(PackedVector3Array([a, b, c, a, c, e]))
+			if not ports.is_empty() and _port_face(d, ports, zm, (j + 0.5) / n, [a, b, c, e], [norms[i][j], norms[i][j1], norms[i + 1][j1], norms[i + 1][j]], zone_of, flat, inner):
+				continue
 			var zone: int = zone_of.call(zm / d.S, (j + 0.5) / n, (a.y + b.y + c.y + e.y) * 0.25)
 			if zone == -1:
 				continue
@@ -282,8 +333,9 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 	# The nose's tip closed; the stern's transom, its doorway.
 	var s0: Dictionary = h.st[0]
 	var tip := Vector3(0, s0["mid"], s0["z"])
-	for j in n:
-		d.core.tri(tip, rings[0][j], rings[0][(j + 1) % n], maxi(int(zone_of.call(float(s0["z"]) / d.S, (j + 0.5) / n, float(s0["mid"]))), 0), tip + Vector3(0, 0, 1))
+	for j in n:   # (glass where the paint says so: a glazed nose's tip glazed too - the view ahead)
+		var tz0 := int(zone_of.call(float(s0["z"]) / d.S, (j + 0.5) / n, float(s0["mid"])))
+		(d.glass if tz0 == -2 else d.core).tri(tip, rings[0][j], rings[0][(j + 1) % n], maxi(tz0, 0), tip + Vector3(0, 0, 1))
 		d.shell.append_array(PackedVector3Array([tip, rings[0][j], rings[0][(j + 1) % n]]))
 	var last: PackedVector3Array = rings[rings.size() - 1]
 	var sl: Dictionary = h.st[h.st.size() - 1]
@@ -1114,6 +1166,123 @@ static func _arr(m: EmpireKit.Mesher) -> Array:
 	return m.arrays()
 
 
+const PORT_FRAME := 0.09      # m: the frame round a flank's window (ports) - over and under its glass
+const PORT_MULLION := 0.05    # m: half the width of the posts between its panes
+const PORT_PANE := 1.6        # m: a pane's length at most (posts between)
+const PORT_DECK := 2.6        # m: a trader's first deck over its works (TraderInteriorLook.DECK) - its lounge's windows on it
+const PORT_LEN := 4.0         # m: those windows' length along the ship
+const PORT_AFT := 13.6        # m forward of the stern their aft end (forward of the boarding bay, the stair and the lift)
+
+
+## The flanks' windows of `d` (fuselage's "ports"): [[z from, z to, y from, y to]...] (m) - its meta "ports", or with
+## "ports_at" a band on the first deck over a trader's works, forward of its stair and lift (TraderInteriorLook's
+## lounge); none without a stern doorway (its main body's only).
+static func _ports(d: Design, secs: Array, opts: Dictionary) -> Array:
+	if not opts.has("door"):
+		return []
+	if d.has_meta("ports"):
+		return d.get_meta("ports")
+	if not d.has_meta("ports_at"):
+		return []
+	var dr: Array = opts["door"]
+	var z1 := float(secs[secs.size() - 1][0]) * d.S - PORT_AFT
+	var z0 := z1 - PORT_LEN
+	if z0 < float(secs[0][0]) * d.S + 10.0:
+		return []   # (too short a ship: no lounge over its works)
+	var y := float(dr[2]) + PORT_DECK
+	return [[z0, z1, y + 1.0, y + 2.1]]
+
+
+## The posts between a window's panes (z's along it).
+static func _mullions(pt: Array) -> Array:
+	var z0 := float(pt[0])
+	var z1 := float(pt[1])
+	var n := maxi(1, ceili((z1 - z0) / PORT_PANE))
+	var out: Array = []
+	for k in range(1, n):
+		out.append(lerpf(z0, z1, float(k) / n))
+	return out
+
+
+## The flank's x at `z`, height `y` (the starboard's: its station nearest, round it the point nearest that height).
+static func _flank_at(h: Hull, z: float, y: float) -> float:
+	var best: Dictionary = h.st[0]
+	for st: Dictionary in h.st:
+		if absf(float(st["z"]) - z) < absf(float(best["z"]) - z):
+			best = st
+	var xo := 0.0
+	var dy := INF
+	for k in 81:
+		var p := Hull.at(best, 0.05 + k * 0.4 / 80.0)
+		if absf(p.y - y) < dy:
+			dy = absf(p.y - y)
+			xo = p.x
+	return xo
+
+
+## A flank's face (`q` its corners a, b, c, e - a, b round the ring at one station, e, c at the next; `nq` their normals)
+## through a window (`ports`): cut across at the window's edges and its frame's into strips - the glass between (posts
+## across it at its mullions), the frame's steel either side, the paint beyond. False: not a window's face (drawn as ever).
+static func _port_face(d: Design, ports: Array, zm: float, t: float, q: Array, nq: Array, zone_of: Callable, flat: bool, inner: Vector3) -> bool:
+	if absf(t - 0.25) > 0.17 and absf(t - 0.75) > 0.17:
+		return false
+	var a: Vector3 = q[0]
+	var b: Vector3 = q[1]
+	var c: Vector3 = q[2]
+	var e: Vector3 = q[3]
+	var lo := minf(minf(a.y, b.y), minf(c.y, e.y))
+	var hi := maxf(maxf(a.y, b.y), maxf(c.y, e.y))
+	var pt: Array = []
+	for p: Array in ports:
+		if zm > float(p[0]) and zm < float(p[1]) and hi > float(p[2]) - PORT_FRAME and lo < float(p[3]) + PORT_FRAME:
+			pt = p
+			break
+	if pt.is_empty() or absf(b.y - a.y) < 1e-4 or absf(c.y - e.y) < 1e-4:
+		return false
+	var y0 := float(pt[2])
+	var y1 := float(pt[3])
+	var post := false
+	for zk: float in _mullions(pt):
+		post = post or absf(zm - zk) < PORT_MULLION
+	# (the cuts round the ring, each edge's own share at each level - a straight line across at that height)
+	var cuts: Array = [[0.0, 0.0]]
+	for yl: float in [y0 - PORT_FRAME, y0, y1, y1 + PORT_FRAME]:
+		var sa := (yl - a.y) / (b.y - a.y)
+		var se := (yl - e.y) / (c.y - e.y)
+		if sa > 0.0 and sa < 1.0 and se > 0.0 and se < 1.0:
+			cuts.append([sa, se])
+	cuts.append([1.0, 1.0])
+	cuts.sort_custom(func(u, v): return float(u[0]) < float(v[0]))
+	for k in cuts.size() - 1:
+		var s0: Array = cuts[k]
+		var s1: Array = cuts[k + 1]
+		var a2 := a.lerp(b, float(s0[0]))
+		var b2 := a.lerp(b, float(s1[0]))
+		var c2 := e.lerp(c, float(s1[1]))
+		var e2 := e.lerp(c, float(s0[1]))
+		var ym := (a2.y + b2.y + c2.y + e2.y) * 0.25
+		var zone: int
+		if ym > y0 and ym < y1:
+			zone = EmpireKit.STEEL if post else -2
+		elif ym > y0 - PORT_FRAME and ym < y1 + PORT_FRAME:
+			zone = EmpireKit.STEEL
+		else:
+			zone = int(zone_of.call(zm / d.S, t, ym))
+		if zone == -1:
+			continue
+		var m: EmpireKit.Mesher = d.glass if zone == -2 else d.core
+		if flat and zone != -2:
+			m.quad(a2, b2, c2, e2, zone, inner)
+		else:
+			var na: Vector3 = nq[0]
+			var nb: Vector3 = nq[1]
+			var nc: Vector3 = nq[2]
+			var ne: Vector3 = nq[3]
+			m.quad_n(a2, b2, c2, e2, na.lerp(nb, float(s0[0])).normalized(), na.lerp(nb, float(s1[0])).normalized(),
+				ne.lerp(nc, float(s1[1])).normalized(), ne.lerp(nc, float(s0[1])).normalized(), maxi(zone, 0))
+	return true
+
+
 ## The design as the game takes it: {"full" - the whole ship as it flies (one mesh: its body, its parts at
 ## rest), "core" - its body without what moves, "glass", "parts" - [{name, arrays, at, parent, moves}],
 ## "solid" - its triangles as it stands landed (legs and ramp apart: the callers'), "box" - their bounds,
@@ -1144,6 +1313,8 @@ static func finish(d: Design) -> Dictionary:
 	if glass.is_empty():
 		glass = joined([])
 	var solid: PackedVector3Array = joined(landed)[Mesh.ARRAY_VERTEX]
+	if d.lay.has("hatch"):   # (its cargo hatch's hole closed in the solid: shut as it mostly is - else the outside floods in through it)
+		solid.append_array(_seal_box(d.lay["hatch"]))
 	var box := AABB()   # (as it stands landed, its wings folded: what's walked round)
 	if not solid.is_empty():
 		box = AABB(solid[0], Vector3.ZERO)
@@ -1151,6 +1322,20 @@ static func finish(d: Design) -> Dictionary:
 			box = box.expand(p3)
 	return {"full": full, "core": joined([core]), "glass": glass, "parts": parts, "solid": solid, "shell": d.shell, "lay": d.lay, "S": d.S, "box": box,
 		"split": split, "joints": d.joints}
+
+
+## A cargo hatch's hole (its lay "hatch" {z0, z1, y0, y1, x}) stopped up for the hull's solid (CosmosHullGrid): a box's
+## triangles over it, a little out past its rim all round and in through the curve of the skin about it.
+static func _seal_box(hc: Dictionary) -> PackedVector3Array:
+	var lo := Vector3(float(hc["x"]) - 1.2, float(hc["y0"]) - 0.3, float(hc["z0"]) - 0.3)
+	var hi := Vector3(float(hc["x"]) + 0.12, float(hc["y1"]) + 0.3, float(hc["z1"]) + 0.3)
+	var c: Array = []
+	for i in 8:
+		c.append(Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z))
+	var out := PackedVector3Array()
+	for f in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+		out.append_array([c[f[0]], c[f[1]], c[f[2]], c[f[0]], c[f[2]], c[f[3]]])
+	return out
 
 
 # --- The build's properties (EmpireHulls.PROPS) on what every design shares --------------------------

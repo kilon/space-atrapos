@@ -68,8 +68,8 @@ const SKY_WHALES := [
 ## The categories: [{title, hint, entries: [entry...]}].
 static func categories(tree: SceneTree) -> Array:
 	var cats := []
-	cats.append({"title": "Your Ship", "hint": "", "entries": [{"id": "own", "title": "Atrapos-class Light Fighter", "kind": "texture",
-		"texture": tree.root.get_node("ProcArt").get_tex("ship_player"),
+	cats.append({"title": "Your Ship", "hint": "", "entries": [{"id": "own", "title": "Atrapos-class Light Fighter", "kind": "ship",
+		"ship": "player",
 		"text": "Your ship: a fast, agile light fighter with twin pulse cannons and a regenerating shield.\n\n" +
 			"[b]Hull[/b] 100   [b]Shields[/b] 100   [b]Speed[/b] 420\n\n" +
 			"Hardpoints accept a Plasma Cannon and Missile Launcher; systems slots take an Afterburner and Shield Booster. " +
@@ -134,6 +134,7 @@ static func categories(tree: SceneTree) -> Array:
 	for e: Array in SEA:
 		sea.append({"id": "sea:" + str(e[0]), "title": e[1], "kind": "lore", "unlocked": true, "text": e[2]})
 	cats.append({"title": "The Sea", "hint": "", "entries": sea})
+	cats.append(load("res://scripts/sim/fish.gd").encyclopedia(tree))   # (the fishing log: what you've caught, the biggest of each)
 	var space := []
 	for c in CELESTIAL:
 		var key := ("planet:" + str(c[3])) if c.size() > 3 else "nebula"
@@ -176,7 +177,7 @@ static func _add(list: Array, entry: Dictionary) -> void:
 static func _ship_entry(id: String, allegiance: String) -> Dictionary:
 	var t := EnemyTypes.get_type(id)
 	var shots := "single shots" if t["shots"] == 1 else "%d-shot spreads" % t["shots"]
-	return {"title": t["name"], "kind": "texture", "texture": EnemyTypes.texture(id),
+	return {"title": t["name"], "kind": "ship", "ship": id,
 		"text": "%s\n\n[i]%s[/i]\n\n[b]Hull[/b] %d   [b]Shields[/b] %d   [b]Speed[/b] %d\n[b]Damage[/b] %d per shot, %s every %.1f s\n[b]Engagement range[/b] %d   [b]Fights at[/b] ~%d" % [
 			t["desc"], allegiance, t["hull"], t["shields"], t["speed"], t["damage"], shots, t["fire_interval"], t["aggro"], t["distance"]]}
 
@@ -198,6 +199,12 @@ class Preview extends Control:
 			add_child(pl)
 		elif e["kind"] == "asteroid":
 			pass   # (the old 2D rock picture: the 3D game's rocks come with the encyclopedia's rework)
+		elif e["kind"] == "ship":
+			# (the ship in 3D, turning: its hull as the game builds it - AssetView)
+			var v: SubViewportContainer = load("res://scripts/ui/asset_view.gd").new()
+			v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+			add_child(v)
+			v.show_ship(str(e.get("ship", "player")))
 		queue_redraw()
 
 	func _draw() -> void:

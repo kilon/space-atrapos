@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const EXTS": {
-   "hash": "24f0e5a0db40",
-   "role": "The file rules: `EXTS` the model formats listed, `SKIP` the folders never scanned (engine cache, external, builds, the user's overrides, the characters' build cache art/characters, the tests' fixtures), `PRIMITIVES` the shapes offered for a new part.",
+   "hash": "3acda41ec373",
+   "role": "The file rules: `EXTS` the model formats listed, `SKIP` the folders never scanned (engine cache, external, builds, the user's overrides, the characters' build cache art/characters, all of tests/ - its fixtures and its own model files), `PRIMITIVES` the shapes offered for a new part.",
    "change": "`PRIMITIVES` must name shapes `primitive` can build; `primitive` also knows \"prism\", which isn't offered here. Add a folder to `SKIP` when it holds generated or test files nobody should open as a model."
   },
   "func scan": {

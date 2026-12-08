@@ -52,12 +52,17 @@ func _ready() -> void:
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+const FOOT_REACH := 3000.0   # (m: on foot, a target farther than this gets no window)
+
+
 func _tgt() -> Node3D:
 	var raw: Variant = cosmos.target if cosmos else null
 	if raw == null or not is_instance_valid(raw):
 		return null
 	if not cosmos.hud.visible or cosmos.docked or cosmos.dungeon != null or (cosmos.walker and cosmos.walker.get("deck") != null):
 		return null   # (in a hangar, a cave, aboard: no window)
+	if cosmos.walker and (cosmos.walker as Node3D).global_position.distance_to((raw as Node3D).global_position) > FOOT_REACH:
+		return null   # (on foot: a station or a world far off in the sky isn't what you're after - no window till you fly)
 	if raw is CosmosPlanet:
 		var w: Node = cosmos.walker
 		if w and w.get("planet") == raw:
@@ -96,11 +101,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Under the gauge (the 2D HUD's, top left), the guns' line above it.
+## On the right (out of the navigation list's way, top left), under the tutorial's card (top right).
 func _place() -> void:
-	var g: Control = cosmos.hud2d.gauge if cosmos.get("hud2d") and cosmos.hud2d.gauge else null
-	var gr := g.get_global_rect() if g else Rect2(80, 60, 180, 180)
-	position = Vector2(maxf(16.0, gr.position.x - 40.0), gr.end.y + 66.0)
+	var vr := get_viewport_rect() if is_inside_tree() else Rect2(0, 0, 1920, 1080)
+	position = Vector2(vr.size.x - W - 24.0, maxf(250.0, vr.size.y * 0.235))
 
 
 ## How big it is (m, from its middle): the camera stands back to fit it.
@@ -111,8 +115,6 @@ func _size_of(t: Node3D) -> float:
 		return t.radius * 1.15
 	if t is CosmosStation:
 		return t.reach * 0.55
-	if t is CosmosGate:
-		return CosmosGate.RADIUS * 1.2
 	if t is CosmosMonster:
 		return t.length * 0.45
 	if t is CosmosNpcShip:
@@ -147,8 +149,6 @@ func _aim(t: Node3D) -> void:
 		if side.length() < 0.01:
 			side = up.cross(Vector3.RIGHT)
 		dir = (up + side.normalized() * 0.9).normalized().rotated(up, _spin)
-	elif t is CosmosGate:
-		dir = t.global_basis.orthonormalized() * Vector3(sin(_spin) * 0.6, 0.25, 1.0).normalized()   # (through its ring, a little aside)
 	elif t is CosmosPlanet or t is CosmosLair:
 		dir = sun.rotated(Vector3.UP, 0.75 + sin(_spin) * 0.35)
 		dir = (dir + Vector3.UP * 0.25).normalized()
@@ -265,12 +265,6 @@ func card(t: Node3D) -> Dictionary:
 			if p.get("owner") == null or not is_instance_valid(p.get("owner")):
 				free += 1
 		rows.append(["Pads", "%d of %d free" % [free, t.pads.size()]])
-	elif t is CosmosGate:
-		var sys: Dictionary = Galaxy.system(t.to)
-		rows.append(["Leads to", "%s system" % str(sys.get("name", t.to))])
-		rows.append(["Rule", Galaxy.empire_name(str(sys.get("owner", "")))])
-		rows.append(["Star", str(Galaxy.STARS.get(str(sys.get("star", "yellow")), {}).get("name", ""))])
-		rows.append(["Ring", "%s across" % CosmosHud._dist(CosmosGate.RADIUS * 2.0)])
 	elif t is CosmosTown:
 		rows.append(["Kind", "City" if str(t.site["kind"]) == "city" else "Village"])
 		if is_instance_valid(t.planet):

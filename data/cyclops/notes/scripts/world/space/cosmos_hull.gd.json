@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SIZE": {
-   "hash": "f4b2f08d8706",
-   "role": "Ship sizes by kind (1 = 11 m half length), which kinds borrow another's design (`DESIGN`), and shuttle sizes per empire (`SHUTTLE`, for slimmer designs that need room inside).",
-   "change": "A size change makes a new cached design (sizes are part of EmpireHulls' key); interiors and doors scale with it."
+   "hash": "66b870bff50d",
+   "role": "Ship sizes by kind (1 = 11 m half length), which kinds borrow another's design (`DESIGN`: a shuttle wears its trader's, smaller), and per-empire shuttle sizes (`SHUTTLE`, empty now). Shuttles are 2.0 so every empire's has room for two decks inside - the bridge and quarters over the engine room and the hold (TraderInteriorLook); traders 2.6, freighters 4.0 (four decks).",
+   "change": "A size change makes a new cached design (sizes are part of EmpireHulls' key) and changes how many decks TraderInteriorLook fits (up to 2 under 50 m, 3 under 75 m, else 4) and so the crew aboard; doors, the cargo hatch and the interiors scale with it. tests/test_ships.gd test_decks_by_their_size checks the decks each kind gets."
   },
   "func size_of": {
    "hash": "0a37779ac102",

@@ -1,0 +1,253 @@
+{
+ "file": {
+  "role": "A ship's crew: the people who work aboard a ship - a helmsman, an engineer, a sensor officer and, on bigger ships, a signaller, mechanics, a quartermaster, deckhands - each in his empire's dress, at a station of his own (the bridge's consoles, the reactor, the workshop's benches, the hold, the mess), moving on to another now and then: along the decks, up and down the stairs, or by the lift. A \"Crew\" node, a child of a ship's insides (CosmosNpcInterior for the NPC ships, CosmosShipInterior for yours), made when you come near and let go when you're far. It also answers the E key aboard (cw_life): a word with a crewman, or the lift to another deck.",
+  "principles": "- Live code: no class name (loaded by path - SELF), a node of its own found by name and made when missing; nothing added to the insides' own variables (the lift's state is their metas).\n- Cheap and paced: made only within NEAR of you, freed past FAR; its people made one every MAKE_EVERY seconds (no hitch); all their rounds paced by time, not frames.\n- The stations come from the insides (TraderInteriorLook's posts meta, ShipInteriorLook.CREW_POSTS): the crew knows no layout of its own beyond your bridge's dais.\n- One station, one man: `_busy` keeps two from sharing a seat.\n- No physics: they walk the deck's floor (`floor_y`) along paths of points, and ride the lift by calling it the same way you do (the \"lift_call\" meta).",
+  "change": "- How many: COUNT (by decks) and YOURS / HOME (the stations they own, in order); how long at work: STAY; their pace: SPEED; how often they take the lift: the 0.45 in `_route`.\n- Their titles and lines: TITLES / LINES (a line per station kind).\n- New stations: add posts in the insides' look (a kind, a place, a facing, a clip); a new kind needs a title and lines here.\n- tests/test_ships.gd (test_your_crew_stations, test_a_crew_aboard_then_let_go) checks them; board a freighter in game to watch."
+ },
+ "blocks": {
+  "const SELF": {
+   "hash": "f63d45d052a3",
+   "role": "The crew's tunables: its own path, how near you must be for it to be made and how far to be let go, walking speed, how long a man stays at a station, how many by decks, the stations yours and the NPC ships' crews own, the pause between men made, how long one waits for the lift, the watches (`SHIFT` s of game time each, `AT_EASE` of the off watch in the lounge before bed), and each station kind's title and lines (the barman's, the sleepers').",
+   "change": "Distances are past the ship's own reach. COUNT is indexed by deck count (TraderInteriorLook.CREW mirrors it - the cabins' bunks). Add a TITLES and LINES entry for any new station kind."
+  },
+  "var inn": {
+   "hash": "143d14046f56",
+   "role": "One crew's state: the insides it belongs to, its empire, its members (each a dictionary: the model, his own station kind, his current station, his route's legs and where he is on them, the lift ride's stage, a timer, a wait), the stations, which station each man holds, how many are still to be made and when the next is, and its own random numbers.",
+   "change": "This node is made fresh (when you come near), so new members are safe here; the insides it hangs on must not get new variables."
+  },
+  "func tick": {
+   "hash": "56dd7934d320",
+   "role": "Each frame, called from a ship's insides: makes its crew when you're near or aboard (and the insides are built and have stations), lets it go when you're far, and otherwise moves it along.",
+   "how": "Finds the \"Crew\" child; if none and you're within NEAR, makes one from its own script and sets it up; if there is one and you're past FAR, frees it; else calls its `step`.",
+   "why": "A static entry point so the insides need only one line and no member variable; made and freed by distance, crews cost nothing on ships you're nowhere near.",
+   "change": "The gap between NEAR and FAR keeps a crew from flickering in and out at one distance."
+  },
+  "func _far_from": {
+   "hash": "264b24671723",
+   "role": "How far you are from a ship's insides, past its own size: 0 when you're aboard.",
+   "how": "Aboard if the walker's deck is these insides; else the distance from the game's focus (you on foot or your ship) in the insides' space, less 30 m.",
+   "why": "Measured from what you are now (walking or flying), so a crew is there before you can see in.",
+   "change": "The 30 m allowance is roughly a ship's half length; big ships may want more."
+  },
+  "func _cosmos": {
+   "hash": "d066e1abea20",
+   "role": "The game (Cosmos) a ship's insides belong to.",
+   "how": "Through the insides' `ship` (an NPC ship's) or its parent (yours), then that ship's `cosmos`.",
+   "why": "The two kinds of insides hang off their ships differently.",
+   "change": "Null when the ship isn't in a game (Morpheas, some tests) - callers treat that as far."
+  },
+  "func _in": {
+   "hash": "ec6111d27001",
+   "role": "Tells whether a ship's insides are made (their worker build done and good).",
+   "how": "Their `built`, and their `ok` when they have one (NPC insides).",
+   "why": "No crew can stand in rooms that aren't there yet.",
+   "change": "Follows the insides' own flags."
+  },
+  "func _posts_of": {
+   "hash": "bf2103e108e7",
+   "role": "A ship's stations: [kind, where, facing, clip] in the insides' space.",
+   "how": "An NPC ship's insides keep theirs in a \"posts\" meta (TraderInteriorLook._post); yours are ShipInteriorLook.CREW_POSTS.",
+   "why": "Stations belong to each ship's layout, made with its rooms.",
+   "change": "Add stations in those looks, not here."
+  },
+  "func setup": {
+   "hash": "264bc15974c8",
+   "role": "Starts a crew for a ship's insides: its empire, its stations, who is aboard and each one's bunk and watch.",
+   "how": "Seeds its random numbers; on your ship the three of YOURS; on an NPC ship COUNT[decks] men by HOME; a barman besides where there's a bar post. Bunks (\"bed\" posts) handed out in turn; each man's watch his index mod 3, so the three watches are staggered. The men are only listed - `_make_one` makes them.",
+   "why": "Staggered watches mean two thirds of the crew are on duty at any time - the ship never unmanned; a man without a bunk (the smallest ships) stays on duty.",
+   "change": "Called once, right after the node is added (`tick`)."
+  },
+  "func _make_one": {
+   "hash": "144edf0f169d",
+   "role": "Makes the next crewman: his model in the empire's dress, where his watch puts him (his station, the lounge, his bunk).",
+   "how": "A CosmosNpc with the empire's people model, role \"crew\", his title as label, metas for his empire, own station and mode; loops the console, stool and sleep clips; takes the post `_post_for` gives, puts him at it, a random first stay.",
+   "why": "One a time (MAKE_EVERY apart) so making several characters never hitches a frame.",
+   "change": "If no post fits he isn't made."
+  },
+  "func _exit_tree": {
+   "hash": "b9b7e97fd1df",
+   "role": "When the crew is let go, cancels a lift call one of them left behind.",
+   "how": "For any man mid-ride, removes the insides' \"lift_call\" meta.",
+   "why": "Otherwise the lift would go on to a deck no one is waiting at once you come back.",
+   "change": "Clears any pending call, including yours - harmless, as you'd ask again."
+  },
+  "func step": {
+   "hash": "7a4451c11588",
+   "role": "The crew's frame: the next man made when it's time; each one between walks checked against the clock (his watch turned: off he goes), working his stay at a station (sparks if mending), or walking his way.",
+   "how": "Delta capped at 0.1; counts down to `_make_one`; for a man with no route: `_mode` changed -> `_turn`; else his stay counts down, and on duty `_next`; with a route, `_go`.",
+   "why": "All paced by time, so the crew moves the same at any frame rate; resting and sleeping men stay put till their watch turns.",
+   "change": "Called by `tick` each frame while you're near."
+  },
+  "func _next": {
+   "hash": "01343efc7979",
+   "role": "Sends a man on duty to another station after his stay: his own half the time, else a mending, the stores or his own - the barman stays behind his bar.",
+   "how": "New stay time; picks a kind, a free station of it; if one (and not where he is), takes it, puts out his sparks and routes him there (`_legs_to`).",
+   "why": "Some wandering makes a crew look alive; mostly back to his own keeps each one's job clear.",
+   "change": "The kinds he wanders to are the list here."
+  },
+  "func _take": {
+   "hash": "d8dcb2584ea6",
+   "role": "Gives a man a station, freeing the one he held.",
+   "how": "Removes his old station from `_busy` (if it's still his), marks the new one his.",
+   "why": "Never two at one station.",
+   "change": "Keep every change of a man's station through here."
+  },
+  "func _free_post": {
+   "hash": "3146c4d0b9cf",
+   "role": "A free station of a kind: the first, or one at random; -1 if none.",
+   "how": "Collects the stations of that kind not in `_busy`.",
+   "why": "`first` gives a man his own seat when he's made; random spreads them out later.",
+   "change": "Kinds are the strings the looks' posts carry."
+  },
+  "func _at_post": {
+   "hash": "e603efa2826f",
+   "role": "Puts a man at his station: in place, facing its way, at its work (sat, at a console).",
+   "how": "Sets his transform from the station's place and facing and plays its clip (idle if his model lacks it).",
+   "why": "Arrival snaps him exactly to the seat or console after the walk's approximate path.",
+   "change": "Clips come from the station's 4th entry (\"sit\", \"console\")."
+  },
+  "func _route": {
+   "hash": "f8a746994b7c",
+   "role": "A man's way from one point to another in the insides: a walk - or, between decks, now and then by the lift: walk to its gate, ride, walk on.",
+   "how": "Compares the two points' decks; if different and the ship has a lift (45% of the time) builds three legs through the lift's gates; else one walk leg by `_path`.",
+   "why": "Mixing stairs and lift shows both working and spreads people round the ship.",
+   "change": "The 0.45 is how often they choose the lift."
+  },
+  "func _gate": {
+   "hash": "29dd9de6b66f",
+   "role": "The point just in front of the lift's gate on a deck.",
+   "how": "The lift's opening (ShipInteriorLook.lift_door) moved 0.9 m out on its open side, at the deck's height.",
+   "why": "Where a man waits for the lift and steps off it.",
+   "change": "The 0.9 m keeps him clear of the gate as it drops."
+  },
+  "func _level": {
+   "hash": "ec3dade4ebe1",
+   "role": "Which deck a point is on.",
+   "how": "The insides' `level_of` (NPC ships, many decks) or `deck_at` (yours).",
+   "why": "The two kinds of insides name it differently.",
+   "change": "Follows the insides."
+  },
+  "func _path": {
+   "hash": "c39d2135e8d8",
+   "role": "The walk between two points: on an NPC ship by CosmosNpc.deck_path (a stair at a time); on yours down the middle, round the throne's dais, and up or down the stair.",
+   "how": "Yours: on one deck `_aisle`; between decks an aisle to the stair's foot or top, the other end, then an aisle on.",
+   "why": "Your ship's layout is fixed and simple enough for a hand-made path; the NPC ships' vary, so they use the shared deck path.",
+   "change": "If your ship's stair or rooms move, check these paths still clear the blocks (ShipInteriorLook.BLOCKS)."
+  },
+  "const DAIS_Z": {
+   "hash": "e7487695c0ba",
+   "role": "On your bridge, forward of this z the captain's throne stands on its dais in the middle: paths go round it.",
+   "change": "Follow ShipInteriorLook's SEAT and DAIS if the bridge changes."
+  },
+  "func _aisle": {
+   "hash": "5fcb7c04e93c",
+   "role": "A walk along one deck of your ship: out to the middle, along it, out to the target - round the dais on the bridge.",
+   "how": "Points via x 0 at each end's z; ends forward of DAIS_Z go along DAIS_Z first.",
+   "why": "The ship's middle is its clear walkway; side to side across rooms would cross furniture.",
+   "change": "Only for your ship; NPC ships use deck_path."
+  },
+  "func _go": {
+   "hash": "2c8f3c81139a",
+   "role": "Moves a man along his route: walks a walk leg, rides a lift leg; at the end, puts him at his station.",
+   "how": "Runs the current leg (`_walk` or `_ride`); when done, on to the next leg (the ride stage reset); none left - `_at_post`.",
+   "why": "Routes as a list of legs keep walking and riding in one simple loop.",
+   "change": "A new leg kind needs a branch here."
+  },
+  "func _walk": {
+   "hash": "e121ccb266ee",
+   "role": "One step of a man along a list of points; false once he's there.",
+   "how": "Drops points he's reached, steps toward the next at SPEED, stands him on the deck's floor (or a given height - the lift's), faces him along the step, plays the walk.",
+   "why": "The deck's `floor_y` puts him on stairs and ramps without any physics.",
+   "change": "Pops the points as he goes: pass a copy if it's needed again."
+  },
+  "func _ride": {
+   "hash": "b0eec31ec3b2",
+   "role": "A lift leg: wait at its gate and call it, step on, ride to the other deck, step off through its gate - or give up and take the stairs after LIFT_GIVE_UP.",
+   "how": "Stages in the man's \"sub\": \"\" waits (calls the lift when it's standing still elsewhere); \"on\" walks onto the platform, then calls it to the target deck; \"ride\" holds him at the platform's height until it arrives; \"off\" walks to the gate. Giving up replaces his route with a stair walk to the post's way in, through it (beside a bunk, not onto it).",
+   "why": "The lift is the same one you ride, so crew and you share it fairly.",
+   "change": "On giving up the leg index is set to -1 so `_go`'s step lands on the new first leg."
+  },
+  "var _spark_mesh": {
+   "hash": "baa558214888",
+   "role": "The sparks' shared mesh, made once.",
+   "change": "Static: every crew on every ship uses the same one."
+  },
+  "func _sparks_mesh": {
+   "hash": "ccf3a7acc075",
+   "role": "Makes the mending sparks' mesh: a spray of bright slivers round a bright point.",
+   "how": "Nine thin lamp-lit boxes in random outward directions (a fixed seed) and a small cube, through EmpireKit's Mesher.",
+   "why": "A fixed shape turned and scaled at random each burst looks lively at no cost.",
+   "change": "A new material would need warming in CosmosWarm; this uses the inside material's lamp tone."
+  },
+  "func _spark": {
+   "hash": "8ae1fe83bdad",
+   "role": "Sparks at a mending man's hands (at the engine room's or a repair station): bursts and gaps, with a flickering warm light.",
+   "how": "Makes a \"Sparks\" node on him if missing (the spray mesh and an omni light); a timer in its meta flips it on (short bursts, 55%) or off (longer gaps), turning and scaling the spray and setting the light's energy each burst.",
+   "why": "A welder's rhythm reads as work; made on the man, it goes with him.",
+   "change": "Which station kinds spark is the list at its top; the light's range and colour are here."
+  },
+  "func _spark_off": {
+   "hash": "0401696a48d8",
+   "role": "Puts a man's sparks out when he leaves his station.",
+   "how": "Hides his \"Sparks\" node.",
+   "why": "Kept, not freed: ready if he mends again.",
+   "change": "Called by `_next`."
+  },
+  "func prompt": {
+   "hash": "f4b97ff1e021",
+   "role": "The E key's offer aboard a ship with a crew: a word with a crewman within reach, or, standing still on the lift's platform at a deck, the lift up or down a deck.",
+   "how": "Only when you're on an insides deck; a crewman within 2.2 m gives \"Talk to the <title>\"; else on the still lift, the next deck the way it last went (reversing at the ends), named by `deck_name`. Returns [label, id] or [].",
+   "why": "cw_life asks it among its other E offers; the ids (\"crew:<id>\", \"lift:<deck>\") are handed back to `use`.",
+   "change": "The reach is 2.2 m; the lift's direction follows its \"lift_dir\" meta."
+  },
+  "func deck_name": {
+   "hash": "11225f4a0769",
+   "role": "A deck's name for the lift's prompt: its rooms.",
+   "how": "Deck 0 is the hold and the engine room; on an NPC ship from its \"decks\" meta's rooms; on yours the bridge and the quarters.",
+   "why": "\"Lift up to the bridge\" tells you where you're going.",
+   "change": "Follows the insides' deck lists."
+  },
+  "func use": {
+   "hash": "70ddaf495192",
+   "role": "Does what `prompt` offered: sends the lift to a deck, or has the crewman say a line.",
+   "how": "\"lift:<k>\" sets the insides' \"lift_call\"; \"crew:<id>\" picks a line for his station kind - a sleeper's mumble asleep, an off-watch line at ease (but the barman's own) - \"Captain.\" first on your own ship, shown by the game's `converse`.",
+   "why": "What a man says follows what he's doing.",
+   "change": "Lines are LINES."
+  },
+  "func _mode": {
+   "role": "What a man should be doing by the game's clock: \"duty\", \"rest\" (off, at ease in the lounge) or \"sleep\" (off, in his bunk).",
+   "how": "Galaxy.time / SHIFT plus his watch: two watches of every three on duty; the third the first AT_EASE of it at rest, then asleep. No bunk: always on duty.",
+   "why": "Paced by game time, not frames or real time - the crew's day runs with the galaxy's (and stops when it's paused).",
+   "change": "SHIFT and AT_EASE; the watch is set in `setup`.",
+   "hash": "874b3f13421b"
+  },
+  "func _post_for": {
+   "role": "The post a man goes to for his mode: his own station (or another of its kind, or the stores) on duty; a free seat in the lounge at ease (none: his bunk); his bunk asleep. -1 none.",
+   "how": "`_free_post` by kind.",
+   "why": "One place decides it for both making him and turning his watch.",
+   "change": "A new mode needs a branch here.",
+   "hash": "ae4a8e85a6d7"
+  },
+  "func _turn": {
+   "role": "His watch turned: his mode updated and him on his way to where it puts him.",
+   "how": "Sets the mode and its meta (CosmosNpc's talk reads it), a new stay, then routes him (`_legs_to`) to `_post_for`'s post and takes it.",
+   "why": "Called from `step` when the clock moves him on - only between walks, so a man never turns mid-way.",
+   "change": "Sparks off first (a mender leaving).",
+   "hash": "e0bef7eb69d1"
+  },
+  "func _via": {
+   "role": "A post's way in: the points from the deck's middle to it ([] none).",
+   "how": "The post's fifth entry.",
+   "why": "A bunk is reached through its cabin's door; the barman goes round the end of his counter.",
+   "change": "TraderInteriorLook._post / ShipInteriorLook.CREW_POSTS give it.",
+   "hash": "61d70d64abc3"
+  },
+  "func _legs_to": {
+   "role": "The legs from where a man is to post `p`: back out of his post's way in, along the decks (`_route`) to the new one's way in, through it.",
+   "how": "His current post's `via` reversed first; then `_route` to the new post's first via point (or straight to it); then the rest of its via and the post itself - except a bunk, where he stops beside it and `_at_post` lays him on it.",
+   "why": "Walls between cabins: walking straight would go through them.",
+   "change": "Lying down is `_at_post`'s pose (the sleep clip).",
+   "hash": "5a0f75cf9a9e"
+  }
+ }
+}

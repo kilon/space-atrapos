@@ -215,11 +215,11 @@
    "change": "With no pose callables it costs almost nothing."
   },
   "func warm": {
-   "hash": "60098c609877",
-   "role": "Makes every character (with its gear), builds its materials and draws it once unseen, and merges its armed variants, on the loading screen.",
-   "how": "For each of Characters.ids(), counted in `Characters.progress` (the title's bar): its bake read by _read_baked (the engine's threaded loader, a frame at a time); none for the code as it is - a worker task makes it (Characters.ensure) while frames go on; then its gear read the same way and its scene cached; then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants.",
-   "why": "Making a character takes up to seconds, and shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game.",
-   "change": "Awaited at start-up. A new character in Characters.IDS is picked up automatically; keep its work off the main thread, and never load a resource inside a worker task of ours here (see _read_baked). `c` is typed (Dictionary): live reload compiles this file on the side, where Stage3D is an Object."
+   "hash": "c3e906a648e2",
+   "role": "Makes every character and its gear (its weapons and carried pieces, assets of their own), builds its materials and draws it once unseen, and merges its armed variants, on the loading screen.",
+   "how": "For each of Characters.ids(), counted in `Characters.progress` (the title's bar): its bake read by _read_baked (the engine's threaded loader, a frame at a time); none for the code as it is - a worker task makes it (Characters.ensure, which makes its gear after it) while frames go on; then each gear read the same way - made on a worker task if it has no bake - and its scene cached; then it claims a cell, draws four frames, releases; then CosmosModels.warm_variants merges its weapon variants.",
+   "why": "Making a character takes up to seconds, and shader compiling and merging cost long frames; doing it under the veil means characters never hitch the game. A gear is made apart from its character, so it can be missing from a bake on its own: it's made on a worker then too, never on the main thread.",
+   "change": "Awaited at start-up. A new character in Characters.IDS or gear in build.gd GEAR is picked up automatically; keep its work off the main thread, and never load a resource inside a worker task of ours here (see _read_baked). `c` is typed (Dictionary): live reload compiles this file on the side, where Stage3D is an Object."
   },
   "const LOOKS": {
    "role": "`surface_look`'s rules in order: [words found in a material's name, metal, roughness], from dark glass and cloth through gold, bone, leather and enamel to brushed alloy and rubber.",

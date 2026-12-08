@@ -13,8 +13,8 @@
    "change": "No caller in the game's scripts at present; keep the glyph near 0.58 of the radius so it fits inside the inner ring."
   },
   "func glyph": {
-   "hash": "4d10001eb05d",
-   "role": "The drawing for each kind of map thing: sky (star, planet, moon, gas giant, station, gate, asteroid), signals and lairs, ships (trader, pirate, yours, monsters), you, and the ground's places (village, city, temple, cave, dungeon, camp, mountain, ore, vein, creature, package, harbour, quest, warning).",
+   "hash": "e88f3bf486ab",
+   "role": "The drawing for each kind of map thing: sky (star, planet, moon, gas giant, station, asteroid), signals and lairs, ships (trader, pirate, yours, monsters), you, and the ground's places (village, city, temple, cave, dungeon, camp, mountain, ore, vein, creature, package, harbour, quest, warning).",
    "how": "Local lambdas map unit coordinates to the canvas (`P`, `pts`) and draw: `line` (a polyline with round ends, or closed with a rounded corner), `fill` and `shape` (polygons, their edge smoothed with a thin line when opaque), `disc`, `ring` and `bang` (an exclamation mark). Each kind is a few of these; unknown kinds draw a dot.",
    "why": "Unit-box coordinates let one drawing serve markers of every size; lines, not textures, stay sharp at any size.",
    "change": "Keep drawings within -1..1; line width is WEIGHT x size with a 1.5 px floor (`k` scales it per line). The edge-smoothing line is skipped on see-through colours, where it would show as a darker rim."
@@ -36,7 +36,7 @@
   "const KINDS": {
    "role": "Every kind `glyph` draws (anything else is a dot), the line weight as a share of the size, and the marker colours: steel blue for places (named CYAN from before; NeonTheme.INFO), orange for you and what's active, red for danger.",
    "change": "test_icons checks every compass mark is in KINDS, so add a new kind here with its drawing. Maps use the colours by name; keep CYAN matching NeonTheme.INFO.",
-   "hash": "889dc25d591a"
+   "hash": "efa10c5da047"
   }
  }
 }

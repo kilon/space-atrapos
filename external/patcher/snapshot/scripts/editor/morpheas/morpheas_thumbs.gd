@@ -22,7 +22,7 @@ func setup(morpheas: Node) -> void:
 func attach(list: ItemList, key_of: Callable) -> void:
 	var th: Node = MeshThumbs.new()
 	th.name = "Turntables" + str(list.name)
-	th.set_meta("size", 160)   # (as the Static tab's: sharp on a big screen)
+	th.set_meta("size", 160)   # (sharp on a big screen)
 	th.set_meta("fill", 1.45)  # (framed closer: a long ship's length fills it, turning)
 	th.gate = func(): return m._task < 0 and is_instance_valid(list) and list.is_visible_in_tree()
 	m.add_child(th)

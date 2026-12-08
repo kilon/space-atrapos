@@ -328,6 +328,7 @@ func step(delta: float, firing: bool) -> bool:
 		got[mineral] = int(got.get(mineral, 0)) + 1
 	_shape_of(focus)
 	_save(focus)
+	_relabel(focus)   # (its scan mark's count: what's left now)
 	if int(focus["units"]) <= 0:
 		cosmos.hud.flash("%s deposit mined out - %d %s" % [_name(mineral), int(focus["max"]), _name(mineral)])
 		(focus["node"] as Node).queue_free()
@@ -458,6 +459,22 @@ func _save(dep: Dictionary) -> void:
 	mine[dep["key"]] = snappedf(float(dep["units"]) / maxf(1.0, float(dep["max"])), 0.001)
 	all[_pid()] = mine
 	CosmosGame.extra["dug"] = all
+
+
+## Deposit `dep`'s scan mark (CosmosSandbox.scan_marks - at its middle): its count what's left now; mined out, gone.
+func _relabel(dep: Dictionary) -> void:
+	var sb: Variant = cosmos.get("sandbox") if cosmos else null
+	if sb == null or not (sb.get("scan_marks") is Array):
+		return
+	var at: Vector3 = dep["at"]
+	var marks: Array = sb.scan_marks
+	for i in range(marks.size() - 1, -1, -1):
+		var m: Array = marks[i]
+		if m.size() > 2 and m[0] is Vector3 and (m[0] as Vector3).is_equal_approx(at):
+			if int(dep["units"]) <= 0:
+				marks.remove_at(i)
+			else:
+				m[2] = "%s (%d)" % [Items.info(str(dep["mineral"])).get("name", dep["mineral"]), int(dep["units"])]
 
 
 static func _name(mineral: String) -> String:

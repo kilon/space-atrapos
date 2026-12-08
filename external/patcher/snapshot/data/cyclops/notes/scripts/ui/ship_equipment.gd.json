@@ -11,9 +11,9 @@
    "change": "Keys must match Shipyard.AREAS; a new area needs an entry here or `ship_doll` fails on it."
   },
   "func ship_doll": {
-   "hash": "4c3273f7ceb2",
+   "hash": "e5fa47c80e3b",
    "role": "Makes the equipment doll for the player's ship.",
-   "how": "For each Shipyard area it makes a slot per fitted module or item (with tooltip and input), fills up to the area's capacity with free slots that accept matching gear from the hold, and adds the group at its place. The wings area is the hardpoints, built by `_hardpoint_slots`.",
+   "how": "Its picture is the ship's (the proxy's sprite - your 3D hull drawn from above, AssetView.icon), else that icon made here. For each Shipyard area it makes a slot per fitted module or item (with tooltip and input), fills up to the area's capacity with free slots that accept matching gear from the hold, and adds the group at its place. The wings area is the hardpoints, built by `_hardpoint_slots`.",
    "why": "Free slots carry `accepts` and `on_drop` closures, so the doll itself needs no knowledge of the rules.",
    "change": "Tooltip text and slot sizes are here; what fits where is Shipyard.area_of and Gear.side."
   },

@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "Makes the Blender characters (the automaton, pirate, androids, citizens) cheap to draw: each model's many material surfaces are merged once into one skinned PBR surface drawn by shaders/pbr_vc.gdshader. Everyone who shows a character calls `apply`; Stage3D loads the models and can premerge them on a worker; the mesh editor calls `forget` after saving one.",
+  "role": "Makes the game's characters (the automaton, the pirate, the androids, the citizens - made by the game's code) cheap to draw: each model's many material surfaces - and the weapons and pieces it carries, assets of their own put on at run time - are merged once into one skinned PBR surface drawn by shaders/pbr_vc.gdshader. Everyone who shows a character calls `apply`; Stage3D loads the models and can premerge them on a worker; the mesh editor calls `forget` after saving one.",
   "principles": "- One surface, one draw per character: each part's colour goes in COLOR, its metal / roughness / glow / recolour slot in CUSTOM0.\n- Clean, as new: nothing baked into the vertices but the look - no dirt, wear or darkening; the light and shadows are the scene's.\n- The rest pose in CUSTOM1 keeps the surfaces' fine relief (brushed metal's grain, rubber, cloth) fixed to the parts as they animate.\n- Merged meshes and materials are cached per run and shared; recolours are materials, not new meshes.\n- Skinning is kept as it is: same bones, same weights; LodKit gives the merged mesh its levels of detail on a worker.",
   "change": "- Material looks come from Stage3D.surface_look and the model's model.json table; change those, not this.\n- Recolour slots are found by material name prefix (AUT_Armor / AUT_Red / AUT_Glow): keep those names stable in Blender.\n- A change to the vertex layout must match pbr_vc.gdshader.\n- After editing a model's materials, call `forget(id)` so it merges again."
  },
@@ -28,11 +28,11 @@
    "change": "Each distinct recolour list makes one material; keep the set of colours small (empire palettes) so this stays small."
   },
   "func apply": {
-   "hash": "09e59f1af106",
-   "role": "Dresses a character's model: replaces its Body mesh with the merged one and gives it the shared or recoloured material.",
-   "how": "Finds the Body; unless the merge is cached, takes its gear (gear_parts - the rifle and holster, files of their own) along with any extra parts skinned to its skeleton (hiding those), folds them in and frees the gear's loose meshes; gets the merged mesh, turns its shadow on, picks or makes the material for the recolour list (converted to linear, with the shared noise if it exists yet), hands the noise on if it has just become ready, and sets the material on every surface. A 'gear:<id>' in hide leaves that gear off (the automaton's rifle when another weapon is in its hands). The bones a 'bone:<name>' hide leaves out found on its Body (_off_bones) and handed to the merge.",
-   "why": "One call turns a dozen-surface import - and the gear it wears - into a one-draw, recolourable character. The shadow puts the character on the ground instead of floating over it.",
-   "change": "`recolor` is [main, accent, glow]; `hide` lists material-name prefixes to leave out (the Minoan android's weapons) - not gear ids. Must run on the main thread."
+   "hash": "502e2cac7810",
+   "role": "Dresses a character's model: replaces its Body mesh with the merged one - its gear merged in - and gives it the shared or recoloured material.",
+   "how": "Finds the Body; unless the merge is cached, takes its gear (gear_parts on the Body's skeleton - the weapons and carried pieces, each an asset of its own placed on its socket bone) along with any extra parts skinned to its skeleton (hiding those), folds them in and frees the gear's loose meshes; gets the merged mesh, turns its shadow on, picks or makes the material for the recolour list (converted to linear, with the shared noise if it exists yet), hands the noise on if it has just become ready, and sets the material on every surface. A 'gear:<id>' in hide leaves that gear off (the automaton's rifle when another weapon is in its hands); a material prefix ('MIN_Bow') leaves out the surfaces it names, the gear's too (the Minoan's other weapons). The bones a 'bone:<name>' hide leaves out found on its Body (_off_bones) and handed to the merge.",
+   "why": "One call turns a dozen-surface model - and the weapons it carries - into a one-draw, recolourable character. The shadow puts the character on the ground instead of floating over it.",
+   "change": "`recolor` is [main, accent, glow]; `hide` lists material-name prefixes, 'gear:<id>' and 'bone:<name>' entries. Must run on the main thread."
   },
   "func _bound_parts": {
    "hash": "f38e5f1a4e54",
@@ -56,18 +56,18 @@
    "change": "Called on every `apply`, so materials made early catch up."
   },
   "func merged": {
-   "hash": "7e32647cc058",
-   "role": "A character's merged mesh, made once per id and the parts it hides.",
-   "how": "Keeps only the hidden prefixes the mesh actually has (`hides_in`), looks up the cache key, else calls `_merge` and stores it. `off`: the bone indices whose triangles are left out ('bone:<name>' entries - _off_bones).",
-   "why": "Every pirate in a crowd shares one mesh; a model with no such parts (no weapons to hide) shares its plain merge instead of merging an identical copy in play.",
-   "change": "The key must cover anything that changes the result (here: the hidden prefixes it has)."
+   "hash": "e40c8b5605f4",
+   "role": "The merged mesh for a character and a hide list, from the cache or made now.",
+   "how": "Keeps only the hide entries that change anything (hides_in - the body's surfaces and its gear's materials), keys the cache by the id and those, and merges on a miss.",
+   "why": "Different hide lists that leave the same parts share one mesh; a variant hiding a weapon is found again whether or not the gear has been folded into `src`.",
+   "change": "Keys must match what keep() and warm_variants make."
   },
   "func premerge": {
-   "hash": "eba0df306360",
-   "role": "(Worker) Makes a character's merged mesh from its scene without caching it - plain, or with parts hidden.",
-   "how": "Instantiates the scene, merges Body plus bound parts and its gear (gear_parts, freed after) with `hide`, frees the scene. Its hide passes the 'gear:' entries on. Its 'bone:' hides resolved on the scene's Body as apply does.",
-   "why": "Stage3D warms models off the main thread; `keep` stores the result on the main thread.",
-   "change": "Stage3D.info(id) - and its gear's - must be read on the main thread first; don't touch the caches from here (Stage3D.gear_scene reads a gear not yet loaded without remembering it)."
+   "hash": "58c5ea54b4d9",
+   "role": "(worker) A character's merged mesh made from its scene, nothing remembered.",
+   "how": "Instances the scene, takes its Body, its bound parts and its gear (gear_parts on its skeleton), folds them together and merges them; frees the gear meshes and the instance.",
+   "why": "Stage3D.warm merges the characters ahead on a worker so no frame pays for it; keep() stores the result.",
+   "change": "Read Stage3D.info(id) and its gear's on the main thread first."
   },
   "func keep": {
    "hash": "886e11fc3e04",
@@ -84,18 +84,18 @@
    "change": "It assumes four bone weights a vertex (no 8-weight flag is passed). Slot numbers 1-3 must match pbr_vc's recolour code. The format flags must name every CUSTOM channel given (CUSTOM0 RGBA, CUSTOM1 RGB). A gear's colours lose to the character's for a material name both have."
   },
   "func hides_in": {
-   "role": "Of a list of part-name prefixes to hide, those some surface of a mesh is named by.",
-   "how": "For each prefix, checks the mesh's surfaces' material names. Keeps the 'gear:' entries (they aren't material prefixes). 'bone:' entries kept as they are too (a variant of their own).",
-   "why": "Hiding a part a model doesn't have changes nothing - the variant would be a second merge of the same mesh (a 20 ms frame the first time a citizen appeared).",
-   "change": "Match on the material's resource name, as `_merge` does.",
-   "hash": "4cb7839619f6"
+   "role": "Of a hide list, the entries that change a model: what it actually has to hide.",
+   "how": "Keeps 'gear:' and 'bone:' entries as they are; keeps a prefix if a material of the character's gear starts with it (`id` given) or some surface of `src` is named by it.",
+   "why": "A model without such parts shares its plain merge. The gear check keeps the key the same once the merge is cached (then `src` is the Body alone, without the gear's surfaces).",
+   "change": "Pass the character's id: without it a weapon prefix is dropped when the gear isn't in `src`.",
+   "hash": "fe4fecde6e01"
   },
   "func warm_variants": {
-   "role": "(Loading) A character's variants with parts hidden - each weapon shown, or none - merged on a worker before play.",
-   "how": "Reads the model's material names from Stage3D.info, keeps the hide lists that hide something it has and aren't made yet, premerges them on a worker (awaited a frame at a time), keeps them.",
-   "why": "Town people are dressed with weapons hidden: their first appearance merged the variant on the main thread - several in one frame were an 87 ms stutter on arriving in a city.",
-   "change": "Called by Stage3D.warm with CosmosNpc's weapon lists; add any other hide list people are dressed with.",
-   "hash": "f6f9b6daeffd"
+   "role": "Merges a character's variants with parts hidden (its people's weapons) on a worker, as apply would in play.",
+   "how": "Of the hide lists, keeps those whose prefixes name a material of the character or of its gear (gear_materials), skips variants already merged, merges the rest on one worker task (awaited a frame at a time) and keeps them.",
+   "why": "The first armed android in a town was a 20 ms frame; now its variants are merged while loading.",
+   "change": "Keys must match merged()'s. Awaitable; main thread caller.",
+   "hash": "080cbc652afa"
   },
   "func _grain": {
    "role": "Gives one material the shared noise texture and turns it on.",
@@ -105,25 +105,18 @@
    "hash": "8f9580b24b9d"
   },
   "func gear_parts": {
-   "role": "A character's gear - assets of their own (the automaton's rifle and holster, art/<gear>_3d/) - as loose meshes ready to merge onto it.",
-   "how": "For each id in its model.json \"gear\": instances the gear's scene (Stage3D.gear_scene), and for every mesh in it makes a MeshInstance3D outside any tree tagged with the gear's id: a skinned one keeps its mesh and skin (binds by bone name - the character's bones); a rigid one is moved into its scene place and put wholly on its model.json \"socket\" bone (_rigid, one named bind). Frees the instance. Skips the gear hidden by a 'gear:<id>' entry.",
-   "why": "The rifle and holster used to be parts of the automaton's own mesh; as files of their own either can be replaced - a new glb, or a variant in Morpheas - without touching the character, and still merge into its one draw.",
-   "change": "The caller frees what it gets. A skinned gear must name bones the character has; a rigid one needs \"socket\" in its model.json. Safe on a worker.",
-   "hash": "0a9144383459"
+   "role": "A character's gear - its weapons and carried pieces, each an asset of its own on its own skeleton (the automaton's rifle, the Minoan's rifle, bow, quiver and labrys, the Minotaur's labrys) - as loose meshes ready to merge onto it.",
+   "how": "For each id in its facts' \"gear\": instances the gear's scene (Stage3D.gear_scene) and, for every skinned mesh in it, makes a MeshInstance3D outside any tree tagged with the gear's id. A gear with a \"socket\" (made on its own skeleton) is placed on that bone of `sk` by on_socket - its mesh moved to where the socket is at rest, its binds renamed to the wearer's bones; an older gear made on the character's own skeleton keeps its mesh and skin. Skips a gear hidden by 'gear:<id>' and one whose socket the skeleton lacks. Frees the instance.",
+   "why": "A weapon is its own asset - its own skeleton, its own clips, its own entry in Morpheas - and can be replaced without touching the character; at run time it still merges into the character's one draw, riding the socket bone (the hand's \"gun\").",
+   "change": "The caller frees what it gets. Pass the character's skeleton (`sk`): without it a socketed gear is left out. Safe on a worker.",
+   "hash": "ec43d2c72849"
   },
   "func wear": {
-   "role": "Puts a character's gear on an unmerged model - the menus' model view and Stage3D's stage.",
-   "how": "Adds each gear mesh (gear_parts) under the model's Skeleton3D, pointing at it, with the gear's own materials (Stage3D.materials by its tag). Takes hide too ('gear:<id>' entries).",
-   "why": "Those views draw the model with its imported materials rather than the merge; without this they'd show the automaton without its rifle and holster.",
-   "change": "The model needs a Skeleton3D. In play use apply() - it merges the gear into one draw.",
-   "hash": "cc0f2aee0f24"
-  },
-  "func _rigid": {
-   "role": "A static mesh made skinned to one bone: a rigid gear on its socket.",
-   "how": "Copies each surface with its vertices and normals moved by `xf`, tangents dropped, every vertex's first bone 0 at weight 1.",
-   "why": "The merge only takes skinned parts; this lets any plain model (a new rifle made anywhere) be gear.",
-   "change": "Bind 0 must be the socket bone (gear_parts makes it so). Four weights a vertex.",
-   "hash": "1348ccc0783d"
+   "role": "Puts a character's gear on its unmerged model (the menus' model view, the stage), in the gear's own materials.",
+   "how": "Gets the gear's meshes on the model's skeleton (gear_parts), drops one whose materials all start with a hidden prefix (the Minoan's other two weapons), adds each as a 'Gear' MeshInstance3D under the skeleton and gives its surfaces the gear's materials (Stage3D.materials).",
+   "why": "The stage draws characters in their own materials, unmerged; the gear has to be put on there too.",
+   "change": "`hide` as apply's. Main thread (adds nodes).",
+   "hash": "555f4461fb44"
   },
   "func _off_bones": {
    "role": "The mesh's bone indices that hide's 'bone:<name>' entries leave out.",
@@ -131,6 +124,27 @@
    "why": "A model's part on one bone made of many materials (the pirate's gun: leather, gold, glow) can't be hidden by material; by bone it can.",
    "change": "-",
    "hash": "1036d80e7e56"
+  },
+  "func on_socket": {
+   "role": "Puts a gear's mesh, skinned to its own skeleton, onto a character's skeleton at a socket bone.",
+   "how": "Moves every vertex (and normal) by the socket's rest in the character's skeleton (_global_rest) - the gear's space is the socket's, its root at the origin - so the mesh sits where the gear is held at rest. Makes a Skin with a bind for each of the gear's: the root's and any bone the character hasn't on the socket, the others on the character's bone of the same name; each bind the inverse of that bone's rest, as the Body's own skin binds it.",
+   "why": "The binds match the Body's, so _with_parts can fold the gear into the Body's merge by bone name; pieces named like the wearer's bones (the automaton's gun.stock, gun.mag...) follow them - its holster clips fold the rifle - while a piece the wearer has no bone for rides the socket.",
+   "change": "Index order of the binds is kept (the mesh's bone indices point at them). A gear's non-root bones should be named '<socket>.<piece>' so they never land on an unrelated bone of the wearer.",
+   "hash": "3f9f528749ec"
+  },
+  "func _global_rest": {
+   "role": "A bone's rest in its skeleton's space, read off the tree.",
+   "how": "Multiplies the bone's rest by each parent's, up to the root.",
+   "why": "get_bone_global_rest needs a skeleton that has updated; premerge and the warm-up work on models outside the tree, on workers.",
+   "change": "Pure: safe anywhere.",
+   "hash": "1801ca8c10e8"
+  },
+  "func gear_materials": {
+   "role": "The material names of the gear a character wears.",
+   "how": "Reads each gear's facts (Stage3D.info) and gathers its materials table's keys.",
+   "why": "The Minoan's weapons are hidden by material prefix but live in their own assets: hides_in and warm_variants need to know the prefixes apply to the gear.",
+   "change": "Reads Stage3D's facts: on a worker, read them on the main thread first.",
+   "hash": "362461750d33"
   }
  }
 }

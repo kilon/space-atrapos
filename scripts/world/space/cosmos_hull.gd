@@ -6,11 +6,12 @@ extends RefCounted
 ## positions (for their glows).
 ##   var nozzles := CosmosHull.build(node, rng, "trader", "athens")
 
-const SIZE := {"fighter": 1.2, "pirate": 1.25, "patrol": 1.5, "shuttle": 1.6, "trader": 2.6, "freighter": 4.0, "hauler": 9.0}
-## (a "shuttle" - a town's landing field's traffic, CosmosLandingField - wears its trader's design, smaller: room
-## inside for a pilot and a passenger - a little bigger for the slimmer designs, so there's still room)
+const SIZE := {"fighter": 1.2, "pirate": 1.25, "patrol": 1.5, "shuttle": 2.0, "trader": 2.6, "freighter": 4.0, "hauler": 9.0}
+## (a "shuttle" - a town's landing field's traffic, CosmosLandingField - wears its trader's design, smaller: tall
+## enough inside for two decks - the bridge and the quarters over the engine room and the hold, TraderInteriorLook -
+## in every empire's design; SHUTTLE: an empire's own size, where its design needs more)
 const DESIGN := {"shuttle": "trader"}
-const SHUTTLE := {"athens": 1.8, "cyclades": 2.0}
+const SHUTTLE := {}
 
 
 ## A ship's size (its half length / 11 m) of `kind` and `empire`.

@@ -137,11 +137,23 @@ func test_saved_and_merged_in_the_game() -> void:
 	var a1: Array = TPose.bake(m, TPose.matrices(body, sk, g2))
 	var v0: PackedVector3Array = a0[0][1][Mesh.ARRAY_VERTEX]
 	var v1: PackedVector3Array = a1[0][1][Mesh.ARRAY_VERTEX]
+	# (the merge is the body, the parts bound in the editor, then its gear - the pirate's rifle, an asset of its
+	# own merged on last: the box's vertices are just before the gear's)
+	var gear_n := 0
+	for gp: MeshInstance3D in CosmosModels.gear_parts("pirate", [], sk):
+		for i in gp.mesh.get_surface_count():
+			gear_n += gp.mesh.surface_get_array_len(i)
+		gp.free()
+	var box_at := merged_n - gear_n - (merged_n - plain_n)
 	var moved := 0
-	for i in range(plain_n, merged_n):
+	for i in range(box_at, merged_n - gear_n):
 		if v0[i].distance_to(v1[i]) > 0.01:
 			moved += 1
 	check_eq(moved, merged_n - plain_n, "with the head turned, every box vertex moves")
+	# (the merged box is the box: its vertices where the saved part's are, bound)
+	var bv: PackedVector3Array = (others[0] as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var mv: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(bv.size() > 0 and mv[box_at].is_equal_approx(bv[0]), "the box's vertices found where they were merged")
 	CosmosModels._meshes.erase("pirate")
 	n.queue_free()
 	plain.queue_free()

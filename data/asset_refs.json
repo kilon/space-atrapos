@@ -75,9 +75,6 @@
 	"gas_base": {
 		"": ["external/images/gas_giant_platform_tile_set.png", "external/images/gas_giant_platform_tile_set_2.png"]
 	},
-	"gate": {
-		"": ["external/images/stargate_1.png"]
-	},
 	"fauna": {
 		"": ["external/images/forest_creatures.png", "external/images/forest_creatures_2.png", "external/images/forest_creatures_3.png", "external/images/ice_creatures.png", "external/images/volcanic_creatures.png"]
 	},

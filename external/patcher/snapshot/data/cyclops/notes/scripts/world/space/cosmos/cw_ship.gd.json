@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "Cosmos 5/10: where your ship is when it isn't with you, and getting it back - left at a station when you ride a trader through a gate, recalled to a port (B), lifted off and called down on a planet, or flown to you mid-air. It also resumes a save on foot, and keeps the walker out of solid things outdoors (`walker_bumps`).",
+  "role": "Cosmos 5/10: where your ship is when it isn't with you, and getting it back - left at a station when you ride a trader through its jump, recalled to a port (B), lifted off and called down on a planet, or flown to you mid-air. It also resumes a save on foot, and keeps the walker out of solid things outdoors (`walker_bumps`).",
   "principles": "- Your ship's whereabouts live in the save's `CosmosGame.extra` (\"ship_at\", \"riding\", \"foot_at\", \"on_planet\"), so they survive scene changes.\n- Travel is a timer, not a simulation: recalls count down `_recall`, calls run `_call` as scripted moves in planet-local space.\n- Nothing waits in one frame: resuming aboard a trader or in a port awaits frames until the ship or hangar is built.",
   "change": "- Recall times: the ETA numbers in `_recall_ship`; call flight: `CALL_TIME`, `CALL_ALT`, `PICK_ALT` (cw_base.gd).\n- A new \"where the ship is\" key in `extra` needs reading in `_place_ship_left` and clearing when the ship is back.\n- Test with tests/test_cosmos.gd (it uses `dry_run` to skip scene changes)."
  },
@@ -41,23 +41,23 @@
    "change": "Retry waits are the 3 s and 5 s. The pad must belong to this hangar's platform."
   },
   "func _ride_through": {
-   "hash": "9daa8bf720da",
-   "role": "You're aboard a trader that reaches its gate: you go on to the next system with it, your ship left behind.",
-   "how": "Records the ship's place, marks you riding that trader, finishes the trader's leg in Galaxy and loads the next system.",
-   "why": "\"riding\" lets `_resume_on_foot` put you back aboard the same trader there.",
+   "hash": "ee4fff2be73c",
+   "role": "You're aboard a trader that jumps at its exit: you go on to the next system with it, your ship left behind.",
+   "how": "Reads the system from the exit's \"jump_to\" meta, records the ship's place, marks you riding that trader, finishes the trader's leg in Galaxy, wraps you in the hyperdrive's tunnel and loads the next system.",
+   "why": "\"riding\" lets `_resume_on_foot` put you back aboard the same trader there; the tunnel makes it feel like the jump it is.",
    "change": "Called by cw_traffic.gd. `_jumping` guards against firing twice; `dry_run` stops before the scene change for tests."
   },
   "func ride_jump": {
-   "hash": "72b6a54f0eb1",
-   "role": "A hired ride (a pad pilot, a town pilot) takes you to system `to`: you arrive on foot at its first station's port.",
-   "how": "Leaves the ship behind, sets \"foot_at\" with no station (meaning the first one), and loads the system.",
+   "hash": "773e128304b8",
+   "role": "A hired ride (a pad pilot, a town pilot) jumps to system `to`: you arrive on foot at its first station's port.",
+   "how": "Leaves the ship behind, sets \"foot_at\" with no station (meaning the first one), wraps you in the hyperdrive's tunnel and loads the system.",
    "why": "You don't fly the jump, so you arrive standing in a port.",
-   "change": "Called by CosmosNpcShip. `note_event(\"ride_done\")` feeds the tutorial."
+   "change": "Called by CosmosNpcShip at its exit. `note_event(\"ride_done\")` feeds the tutorial."
   },
   "func _resume_on_foot": {
-   "hash": "1121f55671f4",
+   "hash": "f5fe67599599",
    "role": "After a system loads: puts you on foot where the save or the last jump says - on a world, aboard a trader, or in a port.",
-   "how": "\"start\" / \"on_planet\" set you down on a planet; \"riding\" waits up to 15 s for the trader to fly in, builds its interior and puts you in its hold; otherwise you land in a station port's hangar once built.",
+   "how": "\"start\" / \"on_planet\" set you down on a planet; \"riding\" waits up to 15 s for the trader to fly in, builds its interior and puts you in its hold (its destination flashed - \"its next port\" if it's bound for an exit); otherwise you land in a station port's hangar once built.",
    "why": "Everything is awaited frame by frame, so the load never freezes.",
    "change": "Called from cw_base.gd. `_resuming` tells the rest of Cosmos not to interfere."
   },

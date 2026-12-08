@@ -12,6 +12,8 @@ uniform vec4 deep : source_color = vec4(0.05, 0.1, 0.35, 1.0);
 uniform vec4 ice : source_color = vec4(0.85, 0.92, 1.0, 1.0);
 uniform vec4 lava : source_color = vec4(1.0, 0.4, 0.05, 1.0);
 uniform vec4 lava_hot : source_color = vec4(1.0, 0.9, 0.4, 1.0);
+uniform vec4 dry_cuts[128];                      // the carves dug in dry land (CosmosVoxels._dry_cuts): planet-local middle, radius -
+uniform int dry_n = 0;                           // the water not drawn inside them (a pit below its level: its earth, not the sea's face)
 
 varying vec3 v_obj;
 
@@ -21,6 +23,12 @@ void vertex() {
 
 void fragment() {
 	vec3 up = normalize(v_obj);
+	for (int i = 0; i < dry_n; i++) {
+		vec3 dc = v_obj - dry_cuts[i].xyz;
+		if (dot(dc, dc) < dry_cuts[i].w * dry_cuts[i].w) {
+			discard;
+		}
+	}
 	float dist = length(VERTEX);
 	float near = 1.0 - smoothstep(200.0, 2500.0, dist);
 	float big = texture(noise_tex, up * 3.0).r;

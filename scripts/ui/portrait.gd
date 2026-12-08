@@ -23,14 +23,16 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 
 
-## Minoans are shown with their traced head portraits (external/images/minoan_npc_*,
-## the sheets' head-details pictures): species -> name pool.
+## Minoans are shown as the game's 3D people (Characters, made by its code): their head and shoulders in a 3D view
+## of their own (AssetView - a child "Bust", made when one's needed), breathing in their idle: species -> name pool.
 const MINOAN := ["gunner", "archer", "android"]
+## Each Minoan species' character (Characters' art id): the guard with his rifle, the android (the archer too).
+const MINOAN_ART := {"gunner": "guard", "archer": "minoan", "android": "minoan"}
 const MINOAN_FEMALE := ["archer"]
 const MINOAN_NAMES := ["Minos", "Glaukos", "Deukalion", "Katreus", "Idomeneus", "Rhadamanthys", "Sarpedon", "Androgeos"]
 const MINOAN_FEMALE_NAMES := ["Ariadne", "Phaedra", "Pasiphae", "Europa", "Britomartis", "Akakallis", "Diktynna", "Krete"]
 
-var _minoan_tex: Texture2D
+var _minoan_tex: Texture2D   # (unused: the old head pictures' - kept till a publish, live reload; meta "art3d" now)
 
 
 ## Configure: who this is (seed), their empire, optional species / name.
@@ -42,17 +44,20 @@ func setup(seed_: String, emp: String, sp := "", name_ := "") -> Portrait:
 	empire = emp if emp != "" else "athens"
 	_rng.seed = hash(seed_)
 	_minoan_tex = null
-	if empire == "minoa" and _portrait_texture("gunner") != null:
+	remove_meta("art3d")
+	if empire == "minoa":
 		if sp.begins_with("android"):
 			sp = "android"   # (the rifle, bow and labrys androids share one face)
 		species = sp if sp in MINOAN else MINOAN[_rng.randi() % MINOAN.size()]
 		var pool: Array = MINOAN_FEMALE_NAMES if species in MINOAN_FEMALE else (ANDROID_NAMES if species == "android" else MINOAN_NAMES)
 		person_name = name_ if name_ != "" else pool[_rng.randi() % pool.size()]
-		_minoan_tex = _portrait_texture(species)
+		set_meta("art3d", MINOAN_ART[species])
+		_bust()
 		if custom_minimum_size == Vector2.ZERO:
 			custom_minimum_size = Vector2(200, 240)
 		queue_redraw()
 		return self
+	_bust()   # (none: its 3D view gone)
 	species = sp if sp in SPECIES else SPECIES[_rng.randi() % SPECIES.size()]
 	person_name = name_ if name_ != "" else FIRST[_rng.randi() % FIRST.size()]
 	if custom_minimum_size == Vector2.ZERO:
@@ -166,15 +171,24 @@ static func _bake(tree: SceneTree, key: String, seed_: String, emp: String, sp: 
 	_bakes[key] = {"back": tex[0], "heads": tex.slice(1, 5), "front": tex[5], "phase": rng.randf()}
 
 
-## The traced head portrait of a Minoan species (baked at start-up).
-static func _portrait_texture(sp: String) -> Texture2D:
-	var tree := Engine.get_main_loop() as SceneTree
-	var art: Node = tree.root.get_node_or_null("ProcArt") if tree else null
-	return art.get_tex("npc_minoan_%s_portrait" % sp) if art else null
+## The 3D view of a Minoan's head and shoulders (AssetView, the child "Bust"): made, shown or let go by meta "art3d".
+func _bust() -> void:
+	var v: Control = get_node_or_null("Bust")
+	if not has_meta("art3d"):
+		if v:
+			v.queue_free()
+			v.name = "BustGone"
+		return
+	if v == null:
+		v = load("res://scripts/ui/asset_view.gd").new()
+		v.name = "Bust"
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)   # (inside the frame)
+		add_child(v)
+	v.call("show_character", str(get_meta("art3d")), "bust")
 
 
 func species_name() -> String:
-	if _minoan_tex:
+	if has_meta("art3d"):
 		return {"gunner": "Minoan guard", "archer": "Minoan archer", "android": "Minoan android"}.get(species, "Minoan " + species.capitalize())
 	return {"tyrannosaur": "Tyrannosaur", "raptor": "Raptor", "triceratops": "Ceratopsian", "parasaurolophus": "Hadrosaur",
 		"pachycephalosaur": "Pachycephalosaur", "spinosaur": "Spinosaur", "ankylosaur": "Ankylosaur",
@@ -182,7 +196,7 @@ func species_name() -> String:
 
 
 func _draw() -> void:
-	if _minoan_tex:
+	if has_meta("art3d"):
 		_draw_minoan()
 		return
 	var k := minf(size.x / 200.0, size.y / 240.0)
@@ -421,8 +435,7 @@ func _accessory(rng: RandomNumberGenerator, ec: Color) -> void:
 			draw_line(Vector2(top.x - 42, top.y + 8), Vector2(top.x + 42, top.y + 8), Color(0.6, 0.2, 0.1), 5.0)
 
 
-## Minoan contact: the traced head portrait on a comms backdrop in the
-## Minoan colours, breathing gently.
+## Minoan contact: the comms backdrop in the Minoan colours behind their 3D bust (the child "Bust"), and its frame.
 func _draw_minoan() -> void:
 	var ec: Color = Galaxy.empire_color(empire)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.05))
@@ -431,11 +444,6 @@ func _draw_minoan() -> void:
 		draw_circle(c, size.x * (0.62 - i * 0.05), Color(ec.darkened(0.5), 0.12))
 	for i in int(size.y / 14.0):
 		draw_line(Vector2(0, i * 14), Vector2(size.x, i * 14), Color(ec, 0.05), 1.0)
-	var ts := _minoan_tex.get_size()
-	var k := minf(size.x * 1.02 / ts.x, size.y * 1.0 / ts.y)
-	var bob := sin(_t * 1.4) * 1.5
-	var dst := ts * k
-	draw_texture_rect(_minoan_tex, Rect2(Vector2((size.x - dst.x) / 2.0, size.y - dst.y + 2.0 + bob), dst), false)
 	# Comms scan line and frame.
 	var sy := fmod(_t * 40.0, size.y)
 	draw_line(Vector2(0, sy), Vector2(size.x, sy), Color(ec, 0.12), 2.0)

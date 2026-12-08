@@ -31,7 +31,7 @@ func _ready() -> void:
 	add_to_group("player")   # (the missions look for "the player" to measure distances)
 	sprite = Sprite2D.new()
 	sprite.visible = false
-	sprite.texture = ProcArt.get_tex("ship_player")
+	sprite.texture = load("res://scripts/ui/asset_view.gd").icon("ship", "player", 256, "top")   # (your 3D hull seen from above, nose up: the HUD gauge's outline, the equipment screen's picture)
 	add_child(sprite)
 
 

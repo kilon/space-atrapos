@@ -738,8 +738,8 @@ func _sync_tree_selection() -> void:
 
 ## The left panel shows "models" (the files), "shapes" (the shape library) or "materials" (the material library).
 func set_left_tab(t: String) -> void:
-	if not _tab_btns.has(t):
-		t = "models"   # (a host's tab remembered, opened on its own)
+	if not _tab_btns.has(t):   # (a host's tab remembered, opened on its own - or the models', in a host without them)
+		t = "models" if _tab_btns.has("models") else ("code" if _tab_btns.has("code") else "shapes")
 	left_tab = t
 	for k in _tab_btns:
 		(_tab_btns[k] as Button).set_pressed_no_signal(k == t)

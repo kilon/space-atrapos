@@ -45,11 +45,9 @@ const PLACES := {
 }
 
 
-## The automaton's picture (you on foot, facing the camera).
+## The automaton's picture (you on foot, facing the camera): its 3D model drawn once, face on (AssetView.icon).
 static func picture() -> Texture2D:
-	var path := AssetCatalog.first_file(["res://art/player/player_idle_s.png", "res://art/player/player_aim_s.png",
-		"res://art/player/player_walk_s_0.png"])
-	return load(path) if path != "" else null
+	return load("res://scripts/ui/asset_view.gd").icon("character", "player", 384, "front")
 
 
 func setup(loadout: Dictionary, inventory: Dictionary, slots: int, source: String, changed: Callable) -> void:

@@ -195,15 +195,45 @@ func test_a_cut_on_a_character_is_quick() -> void:
 	ed.select_part(ed.parts()[0])
 	ed.enter_edit(true)
 	var em = ed.em
-	# two spots a few triangles apart, seen along the surface's normal there
-	var ta: int = em.tri_count() / 2
-	var tb: int = ta
-	for i in 6:
-		var e: int = em.tri_edges[tb * 3]
-		tb = em.edge_tris[e * 2] if em.edge_tris[e * 2] != tb else em.edge_tris[e * 2 + 1]
+	# two spots a few triangles apart (six steps over the surface, never back), seen along the surface's normal
+	# there - from where each is in sight (the first face the ray meets is the spot's own: not under a coat's flap)
 	var mid := func(t: int) -> Vector3:
 		return (em.points[em.tris[t * 3]] + em.points[em.tris[t * 3 + 1]] + em.points[em.tris[t * 3 + 2]]) / 3.0
-	var n: Vector3 = (em.points[em.tris[ta * 3 + 1]] - em.points[em.tris[ta * 3]]).cross(em.points[em.tris[ta * 3 + 2]] - em.points[em.tris[ta * 3]]).normalized()
+	var normal := func(t: int) -> Vector3:
+		return (em.points[em.tris[t * 3 + 1]] - em.points[em.tris[t * 3]]).cross(em.points[em.tris[t * 3 + 2]] - em.points[em.tris[t * 3]]).normalized()
+	ed._tm_ready()
+	var seen := func(t: int, d: Vector3) -> bool:
+		var hit: Dictionary = ed._em_tm.intersect_ray(mid.call(t) - d * maxf(1.0, em.aabb().size.length() * 2.0), d)   # (as knife_add_local casts)
+		return not hit.is_empty() and int(hit["face_index"]) == t
+	var ta := -1
+	var tb := -1
+	var n := Vector3.ZERO
+	var start: int = em.tri_count() / 2
+	for c in 400:
+		var t: int = (start + c * 37) % em.tri_count()
+		var d: Vector3 = normal.call(t)   # (its winding: the normal into the body - a ray along it from outside)
+		if d == Vector3.ZERO or not seen.call(t, d):
+			continue
+		var walk := [t]
+		for i in 6:
+			var nxt := -1
+			for k in 3:
+				var e: int = em.tri_edges[walk[-1] * 3 + k]
+				var o: int = em.edge_tris[e * 2] if em.edge_tris[e * 2] != walk[-1] else em.edge_tris[e * 2 + 1]
+				if o >= 0 and not o in walk:
+					nxt = o
+					break
+			if nxt < 0:
+				break
+			walk.append(nxt)
+		if walk.size() == 7 and seen.call(walk[-1], d):
+			ta = t
+			tb = walk[-1]
+			n = -d
+			break
+	if not check(ta >= 0, "two spots in sight, six triangles apart"):
+		await _done(ed)
+		return
 	var t0: int = em.tri_count()
 	ed.begin_knife()
 	check(ed.knife_add_local(mid.call(ta), -n, false) and ed.knife_add_local(mid.call(tb), -n, false), "two points on the body")

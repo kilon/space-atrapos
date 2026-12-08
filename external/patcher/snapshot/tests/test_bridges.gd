@@ -268,9 +268,10 @@ func test_walked_across_and_crossed_by_caravans() -> void:
 		var pr := CosmosRoads.deck_probe(pl, lp)
 		if not pr.is_empty() and s > cum[i0] + 3.0 and s < cum[i1] - 3.0:
 			worst = maxf(worst, absf(lp.length() - R - float(pr[3])))
-			if pl.shape.height(lp.normalized()) < wl - 0.5:
+			var wl_here := BR.water_at(pl.shape, lp.normalized())   # (the water under you: a bridge may span two levels - a fork, a cut stepping down to its river; its `wl` the highest)
+			if wl_here > -INF and pl.shape.height(lp.normalized()) < wl_here - 0.5:
 				over_water += 1
-				lowest_over_water = minf(lowest_over_water, lp.length() - R - wl)
+				lowest_over_water = minf(lowest_over_water, lp.length() - R - wl_here)
 		swam = swam or w.swimming
 		far = maxf(far, s)
 		if s > cum[i1] + 5.0:

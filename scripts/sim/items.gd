@@ -247,12 +247,20 @@ static func info(id: String) -> Dictionary:
 		return Skills.info(id)
 	if Inventory.is_tool_id(id):
 		return {"name": Inventory.TOOLS[id]["name"], "kind": "tool", "value": 0, "desc": Inventory.TOOLS[id]["desc"]}
+	if _fish().is_item(id):   # (a catch "fish:<species>", the fishing rod - scripts/sim/fish.gd)
+		return _fish().info(id)
 	return {}
+
+
+## The catches and the rod (scripts/sim/fish.gd: no class name - loaded by path).
+static func _fish() -> GDScript:
+	return load("res://scripts/sim/fish.gd")
 
 
 ## Whether `id` is a known item (the catalogue's or a piece of gear).
 static func exists(id: String) -> bool:
-	return ITEMS.has(id) or not Gear.parse(id).is_empty() or not Hardpoints.parse(id).is_empty() or Mining.valid(id) or NavReports.valid(id) or Skills.valid(id)
+	return ITEMS.has(id) or not Gear.parse(id).is_empty() or not Hardpoints.parse(id).is_empty() or Mining.valid(id) or NavReports.valid(id) or Skills.valid(id) \
+		or _fish().is_item(id)
 
 
 static func display_name(id: String) -> String:
@@ -270,6 +278,8 @@ static func display_name(id: String) -> String:
 		return str(Skills.info(id).get("name", id))
 	if Inventory.is_tool_id(id):
 		return str(Inventory.TOOLS[id]["name"])
+	if _fish().is_item(id):
+		return str(_fish().info(id)["name"])
 	if ITEMS.has(id):
 		return ITEMS[id]["name"]
 	if EQUIPMENT.has(id):
@@ -495,6 +505,9 @@ static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> 
 		return
 	if Inventory.is_tool_id(id):
 		_tool_icon(ci, id, rect, dim)
+		return
+	if _fish().is_item(id):
+		_fish().draw_icon(ci, id, rect, dim)
 		return
 	var c := rect.get_center()
 	var s := minf(rect.size.x, rect.size.y) / 2.0

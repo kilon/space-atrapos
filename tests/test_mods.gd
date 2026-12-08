@@ -55,7 +55,7 @@ func test_mods_list_order_and_zip() -> void:
 func test_a_mod_changes_the_game() -> void:
 	var id := Mods.create("Test Mod Live")
 	var root := Mods.files_dir(id)
-	for d in ["data", "scripts/mod_test", "data/sprites", "mods/" + id]:
+	for d in ["data", "scripts/mod_test", "mods/" + id]:
 		DirAccess.make_dir_recursive_absolute(root + d)
 	var w := func(rel: String, text: String):
 		var f := FileAccess.open(root + rel, FileAccess.WRITE)
@@ -64,12 +64,8 @@ func test_a_mod_changes_the_game() -> void:
 	w.call("data/themes.json.merge", "{\"modded_by_test\": {\"x\": 7}}")
 	w.call("scripts/mod_test/thing.gd", "extends RefCounted\nfunc hi() -> int:\n\treturn 42\n")
 	w.call("mods/%s/main.gd" % id, "extends Node\nfunc _ready() -> void:\n\tprint(\"MODMAIN ran\")\n")
-	var pic := ""
-	for f in DirAccess.get_files_at("res://data/sprites"):
-		if f.ends_with(".png"):
-			pic = f
-			break
-	Image.create(7, 5, false, Image.FORMAT_RGBA8).save_png(root + "data/sprites/" + pic)
+	var pic := "icon.png"   # (a picture of the game's: the project's icon)
+	Image.create(7, 5, false, Image.FORMAT_RGBA8).save_png(root + pic)
 	var m := Mods.info(id)
 	m["main"] = "res://mods/%s/main.gd" % id
 	Mods.save_info(m)
@@ -83,7 +79,7 @@ func _initialize() -> void:
 	var t = JSON.parse_string(FileAccess.get_file_as_string("res://data/themes.json"))
 	print("MODJSON ", t.get("modded_by_test", {}).get("x", -1), " ", t.size() > 1)
 	print("MODSCRIPT ", load("res://scripts/mod_test/thing.gd").new().hi())
-	var tex = load("res://data/sprites/%s")
+	var tex = load("res://%s")
 	print("MODPIC ", tex.get_width(), "x", tex.get_height())
 	print("MODACTIVE ", root.get_node("Mods").active.size())
 	quit()

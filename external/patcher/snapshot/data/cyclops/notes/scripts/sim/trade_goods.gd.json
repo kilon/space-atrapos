@@ -6,7 +6,7 @@
  },
  "blocks": {
   "const GOODS": {
-   "hash": "89579a21e93d",
+   "hash": "f1cc85b75fe2",
    "role": "The goods themselves (`GOODS`: name, kind \"cargo\", value, category, description and icon shape and colours), the market's tabs in order (`CATEGORIES`), and which economies' stations make (`MAKES`) and use (`USES`) each good.",
    "change": "Edit tools/trade_goods.py, not this file. Values are base prices in drachmas; Galaxy scales them by supply. Stamina treats the first category (food and drink) as edible, so keep food first."
   },

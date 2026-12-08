@@ -54,8 +54,8 @@ static func has_model(id: String) -> bool:
 	return Characters.has(id)
 
 
-## A character's gear, not a character (the automaton's rifle, the Minotaur's labrys - CosmosModels puts them on the
-## characters that wear them).
+## A character's gear, not a character (the weapons and carried pieces: the automaton's rifle, the Minoan's rifle, bow,
+## quiver and labrys, the Minotaur's labrys - each an asset of its own; CosmosModels puts them on the characters that wear them).
 static func is_gear(id: String) -> bool:
 	return Characters.is_gear(id)
 
@@ -601,8 +601,12 @@ static func warm(tree: SceneTree) -> void:
 				while not WorkerThreadPool.is_task_completed(tk):
 					await tree.process_frame
 				WorkerThreadPool.wait_for_task_completion(tk)
-			for g in info(id).get("gear", []):   # (its gear: made with it)
-				await _read_baked(tree, str(g))
+			for g in info(id).get("gear", []):   # (its gear: assets of their own - read from the bake, else made on a worker)
+				if not await _read_baked(tree, str(g)):
+					var gk := WorkerThreadPool.add_task(func(): Characters.ensure(str(g)), false, "Stage3D: making " + str(g))
+					while not WorkerThreadPool.is_task_completed(gk):
+						await tree.process_frame
+					WorkerThreadPool.wait_for_task_completion(gk)
 				_scene(str(g))
 			_scene(id)
 		Characters.progress.x += 1

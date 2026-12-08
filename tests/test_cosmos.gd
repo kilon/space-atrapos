@@ -2,7 +2,7 @@ extends TestCase
 ## The 3D game, stage 1 (Cosmos): a star system built in 3D from the galaxy's
 ## data, planets of procedural ground refined as you come closer (the same
 ## ground from orbit to the surface), the ship's flight, the cruise drive,
-## collisions, the gates.
+## collisions, the hyperdrive's jumps to other stars.
 
 var _old_system := ""
 
@@ -40,7 +40,9 @@ func test_system_built_from_the_galaxy() -> void:
 	var sys: Dictionary = Galaxy.system("atrapos")
 	check_eq(c.planets.size(), Cosmos.planet_records("atrapos").size(), "every planet and moon of the home system")
 	check_eq(c.stations.filter(func(x): return not x.has_meta("mega")).size(), sys["stations"].size(), "every station")
-	check_eq(c.gates.size(), sys["gates"].size(), "a gate for each jump lane")
+	check(c.gates.is_empty(), "no jump gates")
+	check_eq(c.make_exits().get_child_count(), sys["exits"].size(), "an exit marker for each lane (unseen)")
+	check(c.make_exits().get_children().all(func(m): return m is Node3D and (m as Node3D).get_child_count() == 0 and not m is VisualInstance3D), "nothing to see at an exit")
 	check(c.star != null and c.star.radius > 1000.0, "the star")
 	var gas := 0
 	for p: CosmosPlanet in c.planets:
@@ -183,23 +185,76 @@ func test_floating_origin() -> void:
 	await _frames(2)
 
 
-func test_gate_jumps() -> void:
+## The hyperdrive: no star - no jump; a star beyond range or no fuel - refused, in
+## words; a star in range: the charge (the countdown, the ship coming round onto the
+## star), the fuel burnt, the jump; the key again while charging: called off.
+func test_hyperdrive_jumps() -> void:
 	var c := await _cosmos()
 	c.dry_run = true
-	var g: CosmosGate = c.gates[0]
-	# Beside the ring: crossing its plane outside it is no jump.
-	c.ship.global_position = g.global_position + g.global_basis.z * 100.0 + g.global_basis.x * (CosmosGate.RADIUS + 200.0)
-	c._check_gates()
-	c.ship.global_position -= g.global_basis.z * 200.0
-	c._check_gates()
-	check_eq(c.jumped_to, "", "past the ring's edge: no jump")
-	# Through the ring.
-	c.ship.global_position = g.global_position + g.global_basis.z * 100.0
-	c._check_gates()
-	c.ship.global_position = g.global_position - g.global_basis.z * 100.0
-	c._check_gates()
-	check_eq(c.jumped_to, g.to, "through the ring: a jump to the system it leads to")
-	check(Galaxy.systems.has(g.to), "a system of the galaxy")
+	var hd: Node = c._hyperdrive()
+	check(hd != null and c.get_node_or_null("Hyperdrive") == hd, "the hyperdrive: a node of its own")
+	# Out in open space, clear of the worlds.
+	c.ship.global_position = c.star.global_position + Vector3(0, c.star.radius * 4.0 + 30000.0, 0)
+	c.ship.velocity = Vector3.ZERO
+	Galaxy.set_jump_target("")
+	check(not hd.engage(), "no star targeted: no jump")
+	var reach: float = Galaxy.player_reach()
+	var near: String = Galaxy.stars_within("atrapos", reach)[0][0]
+	var far := ""
+	for id in Galaxy.SYSTEMS:
+		if Galaxy.ly("atrapos", id) > reach:
+			far = id
+			break
+	check(hd.refuse(far).contains("beyond"), "beyond its range: refused (%s)" % hd.refuse(far))
+	var data: Node = CosmosGame.data
+	var fuel0: float = data.fuel_level()
+	data.fuel = 0.5
+	check(hd.refuse(near).contains("fuel"), "no fuel: refused (%s)" % hd.refuse(near))
+	data.fuel = fuel0
+	check_eq(hd.refuse(near), "", "a star in range, the fuel for it: ready")
+	# Called off.
+	Galaxy.set_jump_target(near)
+	check(hd.engage(), "the charge begins")
+	check_eq(hd.state, "charge", "charging")
+	check(c.hud.get_node_or_null("JumpCharge") != null, "the countdown on the HUD")
+	hd.cancel("off")
+	check_eq(hd.state, "", "called off")
+	# The jump.
+	var f0: float = data.fuel_level()
+	var want: Vector3 = hd.heading(near)
+	check(hd.engage(near), "again")
+	for k in 120:
+		hd._process(0.1)
+		if hd.state != "charge":
+			break
+	check_eq(hd.state, "", "the charge done")
+	check_lt((-c.ship.global_basis.z).angle_to(want), 0.26, "the ship came round onto the star")
+	check_lt(absf((f0 - data.fuel_level()) - Galaxy.jump_fuel(Galaxy.ly("atrapos", near))), 0.01, "the jump's fuel burnt (%.1f)" % (f0 - data.fuel_level()))
+	var tj := Time.get_ticks_msec()   # (the jump a 0.14 s flash after the charge: waited for in time, not frames)
+	while c.jumped_to == "" and Time.get_ticks_msec() - tj < patience(2000):
+		await tree.process_frame
+	check_eq(c.jumped_to, near, "jumped to the star")
+	data.fuel = fuel0
+	Galaxy.set_jump_target("")
+	c.queue_free()
+	await _frames(2)
+
+
+## Out of a jump: the ship clear of the new star (beyond its heat), facing its light,
+## on the side it came from; the tunnel (if one runs) told it's there.
+func test_hyperdrive_arrival() -> void:
+	Cosmos.arrive_from = "klotho"
+	var c := await _cosmos()
+	var s: Node3D = c.ship
+	var d: float = s.global_position.distance_to(c.star.global_position) - c.star.radius
+	check(d > c.star.radius * Cosmos.HEAT_FROM, "clear of the star's heat (%.0f m from its surface)" % d)
+	check_lt(d, c.star.radius * 12.0, "near enough to see it (%.0f m)" % d)
+	check_lt((-s.global_basis.z).angle_to(c.star.global_position - s.global_position), 0.5, "facing its light")
+	var came: Vector3 = (Galaxy.SYSTEMS["klotho"]["pos3"] as Vector3) - (Galaxy.SYSTEMS["atrapos"]["pos3"] as Vector3)
+	check((s.global_position - c.star.global_position).dot(Vector3(came.x, 0, came.z)) > 0.0, "on the side it came from")
+	for pl in c.planets:
+		check(pl.global_position.distance_to(s.global_position) > pl.atmo_radius, "clear of %s" % c.label_of(pl))
+	Cosmos.arrive_from = ""
 	c.queue_free()
 	await _frames(2)
 
@@ -576,6 +631,58 @@ func test_animals_keep_out_of_towns() -> void:
 				if c.town_keep_out(pl, pl.to_local(a.global_position), 0.0) == Vector3.ZERO:
 					break
 			check(c.town_keep_out(pl, pl.to_local(a.global_position), 0.0) == Vector3.ZERO, "a %s put in the town walks out of it" % a.kind["name"])
+	c.queue_free()
+
+
+## The mushroom mammoth keeps to the lowlands: its goals never on a mountain or by a town or harbour; one set down in
+## a town walks away, out past the sites' wide margin.
+func test_mammoths_shun_mountains_and_towns() -> void:
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var pl: CosmosPlanet = w.planet
+	var k := CosmosFauna.species("mykelephas", RandomNumberGenerator.new())
+	var a := CosmosCreature.new()
+	a.cosmos = c
+	a.setup(k, pl, 5)
+	c.world.add_child(a)
+	check(a._shuns(), "a mushroom mammoth keeps off them")
+	var town: Dictionary = pl.towns[0] if not pl.towns.is_empty() else {}
+	if not town.is_empty():
+		var mid: Vector3 = (town["dir"] as Vector3) * (pl.radius + float(town["h"]))
+		check(a._shunned(mid), "a town's site shunned")
+		# A mountain: the highest of a ring of tries round the town.
+		var hi := Vector3.ZERO
+		var hh := -INF
+		for i in 400:
+			var d := Vector3(sin(i * 1.3) * cos(i * 0.7), sin(i * 0.7), cos(i * 1.3) * cos(i * 0.7)).normalized()
+			var h := pl.shape.height(d)
+			if h > hh:
+				hh = h
+				hi = d
+		if hh > pl.shape.amp * CosmosCreature.SHUN_RISE:
+			check(a._shunned(hi * pl.radius), "a mountain's top shunned (%.0f m)" % hh)
+		a.global_position = pl.to_global(mid)
+		var c0 := a._shun_cost(mid)
+		var off := 0
+		for i in 40:
+			a._new_goal()
+			if a._shun_cost(a._goal) < c0:
+				off += 1
+		check(off >= 30, "its goals lead out of the town (%d of 40)" % off)
+		var log := []
+		for i in 30 * 900:
+			a._process(1.0 / 30.0)
+			if i % 900 == 0:
+				log.append("%.0f" % a._shun_cost(pl.to_local(a.global_position)))
+			if not a._shunned(pl.to_local(a.global_position)):
+				break
+		check(not a._shunned(pl.to_local(a.global_position)), "set down in a town: it walks out to the lowlands (%s)" % [log])
+	# Born round you: never on shunned ground.
+	for i in 30:
+		c._life()
+	for x: CosmosCreature in c.creatures:
+		if is_instance_valid(x) and x._shuns():
+			check(not x._shunned(pl.to_local(x.global_position)), "a mammoth not born on a mountain or by a town")
 	c.queue_free()
 
 
@@ -1008,9 +1115,21 @@ func test_towns_palaces_and_people() -> void:
 	# Its ground level: the town's plane under its buildings, nothing growing there.
 	var xf := CosmosTown.frame(s, pl.radius)
 	var worst := 0.0
-	for p in [Vector3(60, 0, 0), Vector3(-70, 0, 40), Vector3(0, 0, -80), Vector3(120, 0, 20)]:
+	var dug: Variant = TownPlaces.ground(s, pl.radius)   # (its canals' dug ground - and an outlet's, on a world with rivers: not the plane)
+	var rects: Array = []
+	if dug != null:
+		for key in ["dug", "out"]:
+			var r: PackedFloat32Array = (dug as Dictionary).get(key, PackedFloat32Array())
+			for j in range(0, r.size(), 4):
+				rects.append(Rect2(r[j], r[j + 1], r[j + 2] - r[j], r[j + 3] - r[j + 1]).grow(1.0))
+	var looked := 0
+	for p in [Vector3(60, 0, 0), Vector3(-70, 0, 40), Vector3(0, 0, -80), Vector3(120, 0, 20), Vector3(-30, 0, -110), Vector3(90, 0, -60)]:
+		if rects.any(func(r: Rect2) -> bool: return r.has_point(Vector2(p.x, p.z))):
+			continue
+		looked += 1
 		var g: Vector3 = xf * p
 		worst = maxf(worst, absf(pl.radius + pl.shape.height(g.normalized()) - g.length()))
+	check(looked >= 3, "the town's plane looked at off its canals (%d places)" % looked)
 	check(worst < 0.3, "the ground levelled to the town's plane (worst %.2f m)" % worst)
 	check(pl.shape.cleared((xf * Vector3(30, 0, 30)).normalized()), "no boulders or plants in it")
 	# Built as you come near.
@@ -1476,7 +1595,7 @@ func test_on_foot_ramp_gauge_map_trees_and_calling_the_ship() -> void:
 	# On foot the gauge is the automaton's.
 	await _frames(2)
 	var g: HealthGauge = c.hud2d.gauge
-	check(g.which == "automaton" and g.silhouette != ProcArt.get_tex("ship_player"), "the gauge shows the automaton on foot")
+	check(g.which == "automaton" and g.silhouette != c._proxy.sprite.texture, "the gauge shows the automaton on foot")
 	# The Automaton's map: the planet's, on foot.
 	c.open_computer(1)   # (the MAP tab)
 	await _frames(2)
@@ -2128,6 +2247,112 @@ func test_digging_the_ground() -> void:
 	await _frames(2)
 
 
+## A pit dug 20 m down on the sea world's dry land, below the sea's level: no hole onto the sky or the water. Its
+## cut sent only once its dug ground is drawn; its walls and floor meshed all the way down (no chunk hidden by
+## distance); the sea not drawn inside it; its chunks kept however far you go.
+func test_deep_pit_never_shows_the_sky() -> void:
+	var c := await _cosmos()
+	c.dry_run = true
+	var w := _on_foot(c)
+	var pl := w.planet
+	var t0 := Time.get_ticks_msec()
+	while (c.deposits == null or pl.deepest() < pl.max_level) and Time.get_ticks_msec() - t0 < patience(15000):
+		await tree.process_frame
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var home := pl.to_local(w.global_position).normalized()
+	var d := Vector3.ZERO
+	for i in 20000:   # (dry land a little over the sea, near you: the pit goes far below the water's level)
+		var q := (home + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 0.03).normalized()
+		var h := pl.shape.height(q)
+		if h > 1.0 and h < 6.0 and not pl.shape.cleared(q) and pl.shape.water_level(q) < h - 0.5:
+			d = q
+			break
+	check(d != Vector3.ZERO, "dry land just over the sea")
+	if d == Vector3.ZERO:
+		c.queue_free()
+		await _frames(2)
+		return
+	var g := d * (pl.radius + pl.shape.height(d))
+	c.cam.set_process(false)
+	c.cam.global_position = pl.to_global(g + d * 12.0)
+	c.cam.look_at(pl.to_global(g), pl.dir_world(d.cross(Vector3.UP).normalized()))
+	var top := g + d * 1.2
+	pl.shape.dig(d, 2.0, pl.shape.height(d) + 1.2)
+	pl.redig(top, 2.0)
+	check(pl._cuts.all(func(cc): return (cc[1] as Vector3).distance_to(top) > 0.01), "its cut held back while its dug ground is built (the old ground drawn meanwhile, not the sky)")
+	for k in range(1, 25):   # (bored down, a carve each few frames - the digger's pace)
+		var p := g + d * (1.2 - k * 0.8)
+		pl.shape.dig(d, 2.0, p.length() - pl.radius)
+		pl.redig(p, 2.0)
+		await _frames(3)
+	t0 = Time.get_ticks_msec()
+	while (pl.voxels.building() or not pl._cuts_wait.is_empty()) and Time.get_ticks_msec() - t0 < patience(30000):
+		await tree.process_frame
+	await _frames(3)
+	check(pl._cuts.any(func(cc): return (cc[1] as Vector3).distance_to(top) < 0.01), "once drawn, the cut's sent (the heightfield undrawn in the pit's mouth)")
+	# Its walls and floor: a point of each, down the pit, has the dug ground's mesh at it.
+	var t1 := d.cross(Vector3.UP).normalized()
+	var bare := []
+	var hidden := 0
+	for k in range(2, 20, 2):   # (below its rim: the ground's face round it is the heightfield's)
+		for a in 4:
+			var dir := t1.rotated(d, a * TAU / 4.0)
+			var ax := g - d * float(k)
+			var t := 0.0
+			while t < 5.0 and pl.shape.density(ax + dir * t) > 0.0:
+				t += 0.05
+			var wall := ax + dir * t
+			if not _dug_mesh_at(pl, wall):
+				bare.append("%d m down" % k)
+	var fl := g - d * 18.0
+	while pl.shape.density(fl) > 0.0 and fl.distance_to(g) < 30.0:
+		fl -= d * 0.05
+	if not _dug_mesh_at(pl, fl):
+		bare.append("the floor")
+	for k in pl.voxels.chunks:
+		var mi = pl.voxels.chunks[k].get("mi")
+		if mi != null and (mi as GeometryInstance3D).visibility_range_end > 0.0:
+			hidden += 1
+	check(bare.is_empty(), "its walls and floor meshed all the way down (bare: %s)" % str(bare))
+	check_eq(hidden, 0, "no dug chunk hidden by distance (its floor seen from over it)")
+	# The sea: not drawn inside it.
+	var sea: ShaderMaterial = pl._sea_mi.material_override
+	check(int(sea.get_shader_parameter("dry_n")) > 0, "the sea told the carves in dry land (%d)" % int(sea.get_shader_parameter("dry_n")))
+	# Far off (the shader still cuts it): its chunks kept, its floor's with them.
+	var n0: int = pl.voxels.chunks.size()
+	pl.voxels.update(g + d * 300.0 + t1 * 400.0)
+	check_eq(pl.voxels.chunks.size(), n0, "500 m off: every chunk of the pit kept (no hole when you look back)")
+	c.queue_free()
+	await _frames(2)
+
+
+## Whether the dug ground's drawn mesh has a vertex within 0.8 m of planet-local `p`.
+func _dug_mesh_at(pl: CosmosPlanet, p: Vector3) -> bool:
+	for k in [Vector3i((p / CosmosVoxels.CHUNK).floor())] + _round_keys(p):
+		var ch = pl.voxels.chunks.get(k)
+		if ch == null or ch.get("mi") == null:
+			continue
+		var mi: MeshInstance3D = ch["mi"]
+		if not mi.visible:
+			continue
+		var vs: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var lp := p - mi.position
+		for v in vs:
+			if v.distance_squared_to(lp) < 0.64:
+				return true
+	return false
+
+
+func _round_keys(p: Vector3) -> Array:
+	var out := []
+	for x in [-0.8, 0.8]:
+		for y in [-0.8, 0.8]:
+			for z in [-0.8, 0.8]:
+				out.append(Vector3i(((p + Vector3(x, y, z)) / CosmosVoxels.CHUNK).floor()))
+	return out
+
+
 ## Dug ground and dug veins kept: saved to a file's JSON, loaded, the system built again
 ## (as after leaving the world, or loading the game) - the same carves, the vein as dug.
 func test_excavations_kept_through_save_and_return() -> void:
@@ -2336,10 +2561,11 @@ func test_jump_and_jet_pack() -> void:
 	for k in 150:
 		w._process(1.0 / 30.0)
 	check(w.on_ground and w.jet_fuel > CosmosWalker.JET[0][0] * 0.9, "down, the charge back")
-	# Aboard your ship (the hold, its ceiling 4.2 m over the deck): the jets lift you to the ceiling, not through it; down again.
+	# Aboard your ship (the lounge on its upper deck, its ceiling 3 m over the deck): the jets lift you to the ceiling, not through it; down again.
 	var inn: CosmosShipInterior = c.ship.interior
 	var outside := w.global_position
-	w.global_position = inn.to_global(Vector3(0, CosmosShipInterior.FLOOR, 10.0))
+	var deck_y := ShipInteriorLook.UP
+	w.global_position = inn.to_global(Vector3(0, deck_y, 10.0))
 	w.set_deck(inn)
 	w.velocity = Vector3.ZERO
 	for k in 10:
@@ -2349,14 +2575,14 @@ func test_jump_and_jet_pack() -> void:
 	w.drive = {"jump": true}
 	for k in 90:
 		w._process(1.0 / 30.0)
-		hi = maxf(hi, inn.to_local(w.global_position).y - CosmosShipInterior.FLOOR)
+		hi = maxf(hi, inn.to_local(w.global_position).y - deck_y)
 		clips[w._clip] = true
 	w.drive = {}
-	var roof := float(inn.ceiling_y(Vector3(0, 0, 10.0))) - CosmosShipInterior.FLOOR - 1.9
-	check(clips.has("jet") and hi > 1.9 and hi <= roof + 0.01, "aboard: the jets lift you, up to its ceiling (%.2f m of %.2f)" % [hi, roof])
+	var roof := float(inn.ceiling_y(Vector3(0, deck_y, 10.0))) - deck_y - 1.9
+	check(clips.has("jet") and hi > roof - 0.05 and hi > 0.9 and hi <= roof + 0.01, "aboard: the jets lift you, up to its ceiling (%.2f m of %.2f)" % [hi, roof])
 	for k in 90:
 		w._process(1.0 / 30.0)
-	check(w.on_ground and w.deck == inn and absf(inn.to_local(w.global_position).y - CosmosShipInterior.FLOOR) < 0.05, "down on its deck again")
+	check(w.on_ground and w.deck == inn and absf(inn.to_local(w.global_position).y - deck_y) < 0.05, "down on its deck again")
 	w.set_deck(null)
 	w.global_position = outside
 	for k in 30:
@@ -2462,6 +2688,8 @@ func test_station_law_and_siege() -> void:
 	var owner := Galaxy.station_owner(sid)
 	var foe := "sparta" if owner != "sparta" else "athens"
 	Galaxy._set_relation(foe, owner, -80.0)
+	c.ship.global_position = st.global_position + st.global_basis.y * (st.reach + 20000.0)   # (you well away: its warships on the station, not you)
+	c.ship.velocity = Vector3.ZERO
 	var f: Dictionary = Fleets._new_fleet(foe, "invade", c.system_id, 6, [])
 	check(Fleets.besieged(sid), "besieged")
 	var hp0 := Galaxy.station_health(sid)
@@ -2619,7 +2847,7 @@ func test_interiors_inside_their_shells() -> void:
 			var bot: float = float(s[3]) + 0.3
 			var ch: float = float(s[4])
 			var ok := true
-			for y in [CosmosShipInterior.FLOOR - 0.2, float(r[4]) + 0.2]:
+			for y in [(ShipInteriorLook.UP if int(r[5]) == 1 else CosmosShipInterior.FLOOR) - 0.2, float(r[4]) + 0.2]:   # (its deck's floor - two decks - to its ceiling)
 				var ax: float = float(r[1])
 				if ax > hw or y > top or y < bot or ax - (hw - ch) + y - (top - ch) > ch or ax - (hw - ch) + (bot + ch) - y > ch:
 					ok = false
@@ -2629,7 +2857,7 @@ func test_interiors_inside_their_shells() -> void:
 
 ## The traders are the economy's: each ship here its record (its route, its
 ## people), parked down a lift while docked; off on its next run it flies its
-## leg - through the gate, its record on in the next system.
+## leg - out at the system's exit (its hyperdrive's jump), its record on in the next system.
 func test_traders_are_the_economys() -> void:
 	var c := await _cosmos()
 	c.dry_run = true
@@ -2669,11 +2897,11 @@ func test_traders_are_the_economys() -> void:
 	check(People.where(People.person(crew[0])) == "ship:" + str(r["id"]), "its people aboard")
 	var end := c.leg_end(str(r["id"]))
 	check(end != null and s.dest == end, "it flies its leg (to %s)" % (end.name if end else "?"))
-	if end is CosmosGate:
+	if Cosmos.is_exit(end):
 		var next_sys := str(r["legs"][1]["system"])
 		s.global_position = end.global_position + Vector3(0, 0, 200)
 		s._process(1.0 / 30.0)
-		check(not c._flown.has(r["id"]) and str(r["system"]) == next_sys and not r["live"], "through the gate: its record on in %s" % next_sys)
+		check(not c._flown.has(r["id"]) and str(r["system"]) == next_sys and not r["live"], "jumped out at its exit: its record on in %s" % next_sys)
 	c.queue_free()
 	await _frames(2)
 
@@ -2784,11 +3012,11 @@ func test_trader_interiors_fit_their_hulls() -> void:
 				s._ramp_k = 0.0
 				check(inn.confine(Vector3(0, inn.sill, inn.foot.z), 0.45).z < inn.z_aft, "%s: its ramp up, the door shut behind you" % tag)
 				s._ramp_k = 1.0
-				check(is_equal_approx(inn.floor_y(Vector3(0, 0, inn.foot.z)), inn.foot.y + inn.ramp_lift) and inn.ramp_lift < 0.4 and is_equal_approx(inn.floor_y(Vector3(0, 0, inn.z_aft - 1.0)), inn.sill), "%s: the ramp from the deck up to its floor" % tag)
+				check(is_equal_approx(inn.floor_y(Vector3(0, 0, inn.foot.z)), inn.foot.y + inn.ramp_lift) and inn.ramp_lift < 0.4 and is_equal_approx(inn.floor_y(Vector3(0, inn.sill, inn.z_aft - 1.0)), inn.sill), "%s: the ramp from the deck up to its floor" % tag)
 			s.free()
 
 
-## Your ship left where you left it (riding a trader on through a gate): in another
+## Your ship left where you left it (riding a trader on its jump to another star): in another
 ## system it isn't here at all; a save in a port keeps where it is and where you are;
 ## recalled, it comes - from the other system, a while - down this port's lift.
 func test_ship_left_behind_and_recalled() -> void:
@@ -2975,6 +3203,8 @@ func test_veins_scanned_and_dug() -> void:
 	check(got and int(hm.get_shader_parameter("cut_n")) > n0, "dug: the hologram knows the carve (its dug part gone from it)")
 	check(CosmosGame.data.count(str(v["mineral"])) > before and int(v["units"]) < left, "into the pack, out of the vein")
 	check(float(CosmosGame.extra["veins"][c.veins._pid()][v["key"]]) < 1.0, "what's left of it is in the save")
+	var mark: Array = c.sandbox.scan_marks.filter(func(m): return (m[0] as Vector3).is_equal_approx(v["pts"][0]))
+	check(mark.is_empty() or str(mark[0][2]).contains("(%d)" % int(v["units"])), "its scan mark's count what's left now (%s)" % [mark])
 	var sent: PackedVector4Array = tm.get_shader_parameter("vein_col")
 	var at := -1
 	for i in int(tm.get_shader_parameter("vein_n")):
@@ -3209,7 +3439,7 @@ func test_hired_ride_pilot_boards_and_flies() -> void:
 		c.queue_free()
 		return
 	# Its ramp solid from the ground: its sides where it's high, a step up where it's low.
-	var top := inn.floor_y(Vector3(0, 0, inn.z_aft)) - inn.foot.y
+	var top := inn.floor_y(Vector3(0, inn.sill, inn.z_aft)) - inn.foot.y
 	var hi := Vector3(0.3, inn.foot.y, lerpf(inn.foot.z, inn.z_aft, 1.5 / top))   # (where it's 1.5 m over the ground: too high a step, too low to walk under)
 	check(absf(inn.floor_y(hi) - inn.foot.y - 1.5) < 0.2, "the ramp 1.5 m up there (%.2f m)" % (inn.floor_y(hi) - inn.foot.y))
 	w.global_position = inn.to_global(hi)

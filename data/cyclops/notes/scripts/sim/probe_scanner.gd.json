@@ -93,9 +93,9 @@
    "change": "Moves are in map units per second; scale `PROBE_SPEED` with the map."
   },
   "func signatures": {
-   "hash": "08abe28a7d5f",
+   "hash": "1ccf6f2728f8",
    "role": "Everything there is to find in this system.",
-   "how": "Unfinished Galaxy signals as anomalies, live ships from the `enemies` / `neutrals` groups as hostile or neutral, planets, the star, stations, gates and nav beacons from their groups.",
+   "how": "Unfinished Galaxy signals as anomalies, live ships from the `enemies` / `neutrals` groups as hostile or neutral, planets, the star, stations and nav beacons from their groups.",
    "why": "One list in one format, so the strength maths treats every kind alike.",
    "change": "These are the 2D game's groups and fields (`display_name`, `station_id`...); the 3D world names them differently."
   },

@@ -1,8 +1,9 @@
 extends RefCounted
 ## The game's characters - the automaton you walk as, the pirates, Kilon Alios, each empire's android, the skeletons,
-## the demon, the Minotaur - and their gear (the rifle, the labrys): every one made by the game's own code
-## (scripts/world/models/android/: the kit's parts, the skeleton, the pose solver and the moves, one skin a character -
-## build.gd puts them together), never a model file. Stage3D asks here for a character's scene and its facts (what
+## the demon, the Minotaur - and their gear (the rifles, the bow and its quiver, the labryses: each an asset of its own,
+## on its own skeleton, made by a maker of its own - weapons/*.gd - and put on at run time): every one made by the
+## game's own code (scripts/world/models/android/: the kit's parts, the skeleton, the pose solver and the moves, one
+## skin a character - build.gd puts them together), never a model file. Stage3D asks here for a character's scene and its facts (what
 ## model.json used to hold: its clips, marks, points, materials).
 ##
 ## Built on a worker (half a second to ten seconds - the coats' drape is the slow part), each kept in memory and on
@@ -20,10 +21,14 @@ const BUILD := SRC + "build.gd"
 const CACHE := "user://cache/characters/"
 const BAKED := "res://art/characters/"
 const CURRENT := "current.txt"   # (in BAKED: the signature the bake was made for - an exported game's)
-## The characters (art ids - the automaton is "player") and the gear - each gear made with its character.
+## The characters (art ids - the automaton is "player") and the gear (build.gd GEAR: gear -> who carries it - its
+## palette's) - made apart, a character's gear made after it when it's made.
 const IDS := ["player", "pirate", "kilon", "minoan", "guard", "athenian", "spartan", "mycenaean", "ionian", "cycladic",
 	"skeleton", "demon", "minotaur"]
-const GEAR_OF := {"rifle": "player", "minotaur_labrys": "minotaur"}
+const GEAR_OF := {"rifle": "player", "pirate_rifle": "pirate", "minotaur_labrys": "minotaur",
+	"minoan_rifle": "minoan", "minoan_bow": "minoan", "minoan_quiver": "minoan", "minoan_axe": "minoan",
+	"guard_rifle": "guard", "athenian_rifle": "athenian", "spartan_rifle": "spartan", "mycenaean_rifle": "mycenaean",
+	"ionian_rifle": "ionian", "cycladic_rifle": "cycladic", "fishing_rod": "player"}
 
 ## Stage3D.warm's count: (made, of) - the title's TitleWork shows it while they're being made.
 static var progress := Vector2i.ZERO
@@ -75,7 +80,7 @@ static func ensure(id: String) -> Dictionary:
 		return got
 	got = _from_cache(id)
 	if got.is_empty():
-		_make(GEAR_OF.get(id, id))
+		_make(id)
 		_lock.lock()
 		got = _built.get(id, {})
 		_lock.unlock()
@@ -107,16 +112,18 @@ static func forget() -> void:
 
 # --- making --------------------------------------------------------------------------------------------------------
 
-## Builds `owner` (and its gear), keeps them and writes them to the cache.
-static func _make(owner: String) -> void:
-	var made: Dictionary = load(BUILD).build(owner)
+## Builds `id` (a character, then its gear not made yet - or a gear alone), keeps it and writes it to the cache.
+static func _make(id: String) -> void:
+	var made: Dictionary = load(BUILD).build(id)
 	if made.is_empty() or made.get("scene") == null:
-		push_error("Characters: %s couldn't be made" % owner)
+		push_error("Characters: %s couldn't be made" % id)
 		return
-	_keep(owner, made["scene"], made.get("info", {}))
-	var gear: Dictionary = made.get("gear", {})
-	for g in gear:
-		_keep(str(g), gear[g]["scene"], gear[g].get("info", {}))
+	_keep(id, made["scene"], made.get("info", {}))
+	for g in GEAR_OF:
+		if GEAR_OF[g] == id and not ready(g) and cached(g) == "":
+			var gm: Dictionary = load(BUILD).build(g)
+			if not gm.is_empty() and gm.get("scene") != null:
+				_keep(g, gm["scene"], gm.get("info", {}))
 
 
 static func _keep(id: String, ps: PackedScene, facts: Dictionary) -> void:
@@ -216,7 +223,7 @@ static func signature() -> String:
 
 static func _sources() -> Array:
 	var out: Array = []
-	for sub in ["", "skins/"]:
+	for sub in ["", "skins/", "weapons/"]:
 		var dir: String = SRC + sub
 		var real := ProjectSettings.globalize_path(dir)   # (the folder on disk: with a mod mounted over res://, res://'s
 		if not DirAccess.dir_exists_absolute(real):      # listings are the mod's pack alone)

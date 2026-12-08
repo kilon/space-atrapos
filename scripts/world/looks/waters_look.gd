@@ -212,6 +212,7 @@ static func make(shape: PlanetShape, stop: Array = [false], P: Dictionary = {}) 
 		var first := int(rv["first"])
 		var n := int(rv["count"])
 		var run: Array = []
+		var lo := first - (1 if int(rv.get("from", -1)) >= 0 else 0)   # (a fork's branch faded in where it leaves its river, like a join)
 		var min_run := int(P.get("river_min_run", 3))
 		for i in range(first, first + n):
 			var d := w.pts[i] / R
@@ -220,10 +221,10 @@ static func make(shape: PlanetShape, stop: Array = [false], P: Dictionary = {}) 
 				run.append(i)
 			elif not run.is_empty():
 				if run.size() >= min_run:
-					out.append(["river", _ribbon(w, run, first, first + n - 1, P), w.pts[run[run.size() / 2]], [run[0], run[run.size() - 1]]])
+					out.append(["river", _ribbon(w, run, lo, first + n - 1, P), w.pts[run[run.size() / 2]], [run[0], run[run.size() - 1]]])
 				run = []
 		if run.size() >= min_run:
-			out.append(["river", _ribbon(w, run, first, first + n - 1, P), w.pts[run[run.size() / 2]], [run[0], run[run.size() - 1]]])
+			out.append(["river", _ribbon(w, run, lo, first + n - 1, P), w.pts[run[run.size() / 2]], [run[0], run[run.size() - 1]]])
 	for li in w.lakes.size():
 		if stop[0]:
 			return []

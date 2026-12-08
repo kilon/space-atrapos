@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "A planet's carved ground as voxels: where you dig, and the planet's cave systems. The heightfield can't show pits, tunnels or overhangs, so this node meshes the ground round each dig in CHUNK cubes, and the caves' walls in cells of their own (CELL, PlanetCaves) - fine ones for passages, coarse ones for great caverns - with their dripstone and crystals, plus each system's lakes, skylights and glow while you're near. CosmosPlanet makes it, calls `update` on its LOD visits and waits on `ready_at` before hiding the old ground at a dig; the meshers are VoxelsLook and CaveLook (editable in Morpheas).",
+  "role": "A planet's carved ground as voxels: where you dig, and the planet's cave systems. The heightfield can't show pits, tunnels or overhangs, so this node meshes the ground round each dig in CHUNK cubes, and the caves' walls in cells of their own (CELL, PlanetCaves) - fine ones for passages, coarse ones for great caverns - with their dripstone and crystals, plus each system's lakes, skylights and glow while you're near. CosmosPlanet makes it, calls `update` on its LOD visits and waits on `ready_at` before hiding the old ground at a dig; the meshers are VoxelsLook and CaveLook (editable in Morpheas). It never leaves a hole onto the sky: a carve's cut is sent only once its chunks are drawn with it in (`_hold_cuts`, `_gate_cuts`), new meshes go in with their new neighbours (`_round_built`), the chunks of cut carves and their shafts are kept however far you go, and the water isn't drawn inside carves in dry land (`_dry_cuts`).",
   "principles": "- Two grids, both fixed to the planet and keyed by Vector3i: dug-ground chunks (`chunks`) and cave cells (`cells`), each with its own queue, busy count and reach.\n- Every chunk and cell is meshed on a worker, a few at a time, nearest the camera first; the main thread only turns finished arrays into nodes.\n- Dug ground is drawn with the planet's terrain material; cave rock with CaveLook's materials by the cave's kind, made once a world (`_mats_of`) and told the planet's transform each frame (`_pre_draw`).\n- Coarse cave cells mesh a voxel past the sides that touch a fine cell, so the two overlap and no gap shows between their steps.",
   "change": "- Sizes and resolution are VoxelsLook's (`CHUNK`, `VOXEL`, `N`, `RIM`) and PlanetCaves's (`CELL`); change them there.\n- Reach: `NEAR` / `KEEP` for digs, `CAVE_NEAR` / `CAVE_NEAR_BIG` / `CAVE_KEEP` for cave cells, the `*_SEEN` draw ranges, `PROPS_NEAR` for lakes and lights.\n- Run `fps_test.py 3d` after changing `AT_ONCE`, `CAVE_AT_ONCE`, sizes or reaches; test_cosmos waits on `building`."
  },
@@ -30,32 +30,32 @@
    "hash": "72f67356015a"
   },
   "func carve": {
-   "hash": "983ea3a380fb",
-   "role": "A new carve: every dug-ground chunk it touches is (re)built, and so is every cave cell it touches.",
-   "how": "Works out the chunk range covering the carve plus a metre and wants each again; does the same over the cave cells, marking existing clean ones dirty and queuing them.",
-   "why": "Chunks and cells already drawn must be remeshed to show the new hole - digging into a cave wall changes the cell's rock.",
-   "change": "Called by CosmosPlanet.redig. Cave cells not built yet aren't created here: `_caves_update` makes them when you're near, and they'll see the carve then."
+   "hash": "65c936c6f373",
+   "role": "A new carve: every dug-ground chunk it touches is (re)built, and so is every cave cell it touches; the carve's stamp counted up.",
+   "how": "Bumps the `stamp` meta (one per carve), works out the chunk range covering the carve plus a metre and wants each again; does the same over the cave cells, marking existing clean ones dirty and queuing them.",
+   "why": "Chunks and cells already drawn must be remeshed to show the new hole. The stamp lets `_hold_cuts` tell a mesh built before this carve from one built after it (each build records the stamp it began at).",
+   "change": "Called by CosmosPlanet.redig, just before it queues the carve's cut in `_cuts_wait`. Keep the stamp bump first: a build started after it must see a stamp at least the carve's."
   },
   "func _want": {
-   "hash": "8c52b78516d9",
-   "role": "Asks for a chunk: new ones are created and queued; with `again`, existing clean ones are marked dirty and queued.",
-   "how": "A dictionary entry plus a queue append, never twice for the same pending chunk.",
-   "why": "Guards against queuing a chunk many times when several carves touch it.",
-   "change": "A chunk mid-build that gets dirty is re-queued when its build finishes (`_process`)."
+   "hash": "0412fbdd89c7",
+   "role": "Wants a chunk: made (queued) if it's new, queued again if `again` and it's clean.",
+   "how": "A new chunk's entry starts dirty, never built (`built` false) and never drawn (`drawn` -1); an existing clean one is marked dirty and queued.",
+   "why": "`built` and `drawn` let new meshes wait for new neighbours (`_round_built`) and cuts wait for their ground (`drawn_at`).",
+   "change": "Keep new entries' `built` false and `drawn` -1: entries without the keys (made by older code before a hot reload) count as built and drawn when idle."
   },
   "func update": {
-   "hash": "a66d48dd29ea",
-   "role": "On the planet's LOD visits: wants chunks for digs near you, drops far ones, then does the same for the caves.",
-   "how": "Skips unless you've moved 25 m; asks PlanetShape for carves within `NEAR`; frees idle chunks beyond `KEEP`; then `_caves_update`.",
-   "why": "Keeps memory and node count bounded as you walk across a dug world or through a cave system.",
-   "change": "Chunks with a running task are never dropped here (the task must be waited for first)."
+   "hash": "3289572ed124",
+   "role": "On the planet's LOD visits: the shader's carves gated (`_gate_cuts`), chunks wanted for digs near you and for every carve the shader cuts (and the shafts under them), far ones dropped, then the caves.",
+   "how": "Gates the cut list first (every call); once after a hot reload clears the old draw range on chunks; then skips unless you've moved 25 m; wants chunks for carves within `NEAR`; builds the guard set (`_guard_carves` -> `_guarded`, which also wants them); frees idle chunks beyond `KEEP` unless guarded; then `_caves_update`.",
+   "why": "A carve the terrain shader leaves undrawn must have its dug ground there however far you are - else the sky shows through the hole (the shader cuts out to 600 m, the chunks used to go at 320).",
+   "change": "Chunks with a running task are never dropped here. The guard set comes from CosmosPlanet's `_cuts` and `_cuts_wait` - change their layout and change `_guard_carves`."
   },
   "func ready_at": {
-   "hash": "d4361e66aaf5",
-   "role": "Whether every chunk round a carve is built, so the planet can stop drawing the old ground there.",
-   "how": "Checks each chunk in range has no running task and isn't dirty.",
-   "why": "Without it the sky would show through the hole until the new ground arrives.",
-   "change": "CosmosPlanet.cuts_settle also gives up after 2 s, so a slow chunk can't hold it forever."
+   "hash": "9f236dec662a",
+   "role": "Whether the chunks round a carve are all built and drawn: none waiting, building or holding a new mesh.",
+   "how": "Walks the chunk keys covering the carve plus a metre; any present chunk with a task, dirty, or `held` means not yet.",
+   "why": "CosmosPlanet.cuts_settle sends a carve's cut only once its dug ground is drawn - not before, or the heightfield would vanish over a hole the voxels haven't filled.",
+   "change": "Absent chunks count as ready (nothing there to draw). `_hold_cuts` decides the rest by stamps."
   },
   "func carve_chunks": {
    "hash": "878c33307964",
@@ -65,18 +65,18 @@
    "change": "Called by `update`."
   },
   "func _process": {
-   "hash": "b3330a802f89",
-   "role": "Each frame: takes in finished dug-ground chunks, starts new builds, then runs the caves' half (`_caves_process`).",
-   "how": "A finished result is [dug ground, cave-mouth rock, deep]: the rock goes in a node with the cave's rock material (`_mesh_node`), the ground in a MeshInstance3D with the planet's terrain material (deep ones get a short draw range; `patch_info` tells the shader its centre). Dirty ones are re-queued, the planet settles its cuts, then the nearest queued chunks start on workers (VoxelsLook.mesh_all with `only` 1 - the caves' own walls are the cells' job), dropping those no dig reaches.",
-   "why": "Meshing on workers and only adding nodes here keeps each frame light; splitting a chunk's cave rock from its ground lets each have its own material.",
-   "change": "Capture plain values for the worker lambda (`shape`, `o`, `pk`), never the node. Sorting the queue each frame is fine while it's short."
+   "hash": "04019fd31000",
+   "role": "Each frame: finished dug-ground chunks held, then put in once their new neighbours are built; the cuts released (`_hold_cuts`, cuts_settle), the water told (`_dry_cuts`); new builds started; then the caves' half.",
+   "how": "A finished result is marked `built` and held ([arrays, its build's stamp, when]); a second pass puts in each held one whose neighbours are all built (`_round_built`) or held over 3 s (`_put`). Dirty ones are re-queued. Then the nearest queued chunks start on workers - never-built ones first (a quarter of their distance) - each recording the stamp it began at (`go`); VoxelsLook.mesh_all with `only` 1; those no dig reaches dropped.",
+   "why": "Meshing on workers and only adding nodes here keeps each frame light; holding new meshes until their neighbours exist means a hole never opens onto nothing; the stamps tell the cuts when their ground is drawn.",
+   "change": "Capture plain values for the worker lambda (`shape`, `o`, `pk`), never the node. Keep `_hold_cuts` before `planet.cuts_settle()`."
   },
   "func building": {
-   "hash": "f22395441705",
-   "role": "Whether chunks or cave cells are still being made (tests wait on it).",
-   "how": "Either busy count, or either queue non-empty.",
-   "why": "Tests need to know when dug ground and the caves round you are complete.",
-   "change": "Keep it true while anything is queued in either grid."
+   "hash": "d6da831dd52a",
+   "role": "Whether chunks or cave cells are still being made (tests wait on it) - held meshes not in yet count.",
+   "how": "Either busy count, either queue non-empty, or any chunk holding a mesh.",
+   "why": "Tests need to know when dug ground and the caves round you are complete and drawn.",
+   "change": "Keep it true while anything is queued, building or held."
   },
   "func mesh_chunk": {
    "hash": "1dc722968b9e",
@@ -194,6 +194,72 @@
    "why": "Finding hundreds of spots on the rock means many cave-field look-ups - too much for a frame. The job lives in a meta on the props node, not a member variable, so this reloads into a running game (live code); props freed meanwhile hand the task to Jobs.",
    "change": "Called each LOD visit while the props exist; keep it cheap when there's nothing to do. Anything that frees the props must adopt the \"worms\" task (`_caves_update`, `_exit_tree`, labyrinth_regrow.gd).",
    "hash": "90775fce09ca"
+  },
+  "func drawn_at": {
+   "role": "Whether every chunk round a carve is drawn from a build begun at stamp `s` or later - the carve's dug ground is in.",
+   "how": "For each chunk key covering the carve plus a metre: a present chunk's `drawn` stamp (missing key: 0 when idle, else -1) must be at least `s`.",
+   "why": "Unlike `ready_at`, a chunk dirtied again by a later carve still counts if its drawn mesh already has this carve - so cuts go in while you keep digging.",
+   "change": "`s` 0 asks only 'drawn at all' (`_gate_cuts`). Absent chunks pass: be sure the carve's chunks were wanted first.",
+   "hash": "40e86b1d71e7"
+  },
+  "const WAIT_MOST": {
+   "role": "How long a carve's cut is held back for its dug ground before the 2 s fallback in CosmosPlanet.cuts_settle may send it anyway.",
+   "change": "Longer: the old ground stays longer over a slow-building dig; shorter: a hole may open onto the sky while chunks are still building.",
+   "hash": "6d2f6553d7d9"
+  },
+  "func _hold_cuts": {
+   "role": "Each frame before CosmosPlanet.cuts_settle: the waiting carves released once their dug ground is drawn, kept waiting otherwise (up to WAIT_MOST).",
+   "how": "Gives each new wait entry ([middle, r, msec]) the current stamp and the time first seen; if `drawn_at` holds, sets its time far back so cuts_settle's timeout sends it now; else refreshes its time so the 2 s fallback doesn't fire - until WAIT_MOST has passed.",
+   "why": "CosmosPlanet (which can't hot-reload) only knew a 2 s fallback: digging steadily kept chunks dirty, the fallback sent cuts before their ground was in, and the sky showed through. This works through its wait list without changing it.",
+   "change": "Wait entries may carry 5 values (ours) or 3 (fresh): only the first three are CosmosPlanet's. Keep this before `planet.cuts_settle()`.",
+   "hash": "fd66f8c26e09"
+  },
+  "func _gate_cuts": {
+   "role": "When CosmosPlanet makes its cut list again (you've moved, a game loaded): carves whose dug ground isn't drawn - theirs or the shaft's round them - taken out and put to wait.",
+   "how": "Runs when `planet._cuts` is a new array (meta `cuts_seen`): wants the guard set's chunks and lists those not drawn; for each cut wants its chunks and keeps it only if `drawn_at(..., 0)` holds and no undrawn guarded chunk is within GUARD_DEEP + a chunk; the rest go to `_cuts_wait`; sends the shorter list (`_send_cuts`) the same frame, before it's drawn.",
+   "why": "Coming back to a dig (or loading a save) the cuts were sent at once while the chunks were still being made: a hole onto the sky for a moment, or onto nothing down a pit's shaft.",
+   "change": "It must run in the same frame as CosmosPlanet.update_lod's recompute (it's called from `update`, right after) so the full list is never drawn.",
+   "hash": "a0e03a29c563"
+  },
+  "func _guard_carves": {
+   "role": "The carves whose dug ground must stay however far you go: those the shader cuts or will, and every carve near them.",
+   "how": "Groups the cut and waiting carves by DIG_CELL cell, and for each cell asks PlanetShape.digs_near within a cell plus GUARD_DEEP; unique carves as [middle, r].",
+   "why": "A pit's mouth is cut, but its shaft and floor are other carves: without their chunks you'd see through the pit's bottom from afar.",
+   "change": "Cost is one digs_near per cell of cuts - cheap at LOD-visit rates; don't call it every frame.",
+   "hash": "ba899ebd3db4"
+  },
+  "const GUARD_DEEP": {
+   "role": "How far round a cut carve the other carves' chunks are kept with it (a pit's shaft: DIG_MOST under the ground, and more).",
+   "change": "Raise it if the digger can bore deeper than DIG_MOST.",
+   "hash": "cb8dfd8275bb"
+  },
+  "func _guarded": {
+   "role": "The chunk keys round a list of carves - each wanted (made if missing), and all returned as a set to keep.",
+   "how": "For each [middle, r]: carve_chunks, then the key box covering it plus a metre into a dictionary.",
+   "why": "`update` drops far chunks except these; `_gate_cuts` checks these are drawn.",
+   "change": "Wanting here means a returning player gets the chunks rebuilt before the cuts go in.",
+   "hash": "f64052044b30"
+  },
+  "func _round_built": {
+   "role": "Whether every chunk round `k` (the 26 neighbours) has been built at least once - none still to come in new.",
+   "how": "Any present neighbour with `built` false means no; entries without the key count as built.",
+   "why": "Digging down past a chunk's floor, the chunk above was remeshed without its floor before the new one below existed: a few frames of a hole into nothing (the sky). New meshes now wait for new neighbours and go in together.",
+   "change": "`_process` puts a held mesh in anyway after 3 s, so a neighbour that never builds can't block it.",
+   "hash": "2582d0709069"
+  },
+  "func _dry_cuts": {
+   "role": "The water (sea, lakes, rivers) told the carves dug in dry land, so it isn't drawn inside them: a pit below the water's level shows its earth.",
+   "how": "When the cut list changes (a cheap signature), keeps the cuts whose middle's ground stands over the water there (PlanetShape.water_level on a water world, else 0 - memoised by middle), packs them like the terrain's cuts, and sets `dry_cuts` / `dry_n` on the sea's sphere and CosmosWaters' near, lake and river materials (water.gdshader / water_surface.gdshader discard inside them).",
+   "why": "The sea is a sphere at its level: under dry land the ground hides it, but in a pit dug below that level its face was drawn over the pit - the 'water instead of ground'.",
+   "change": "Worlds without a sea skip it. A carve dug into a lake or the sea bed is wet and keeps its water. The shaders' arrays hold 128.",
+   "hash": "058cea13e1eb"
+  },
+  "func _put": {
+   "role": "Puts a chunk's held mesh in: the old nodes out, the new ground (and any cave-mouth rock) in, its `drawn` stamp set.",
+   "how": "Frees the old nodes, records the build's stamp as `drawn`, adds the cave rock with the cave's material (`_mesh_node`) and the ground as a MeshInstance3D with the planet's terrain material and `patch_info` (its centre, w 0: never cut).",
+   "why": "Dug chunks have no draw range: a pit's floor deep under the ground was hidden past 60 m and the sky showed through the pit from over it.",
+   "change": "Keep `drawn` set here (not at build end): the cuts must wait for what's on screen.",
+   "hash": "76f8c0a6c61a"
   }
  }
 }

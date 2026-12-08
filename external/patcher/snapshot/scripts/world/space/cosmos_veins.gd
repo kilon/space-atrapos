@@ -209,12 +209,36 @@ func dig(c: Vector3, r: float) -> int:
 	data.add_item(str(v["mineral"]), n)
 	if ghosted.has(v["key"]):
 		_send(_sent_at)   # (what's left of it: its ghost the dimmer)
+		if is_instance_valid(_holo):   # (its hologram and its mark: what's left now - the hologram made again, its mark's count)
+			_holo.queue_free()
+			_holo = null
+			_show_holo()
+		_relabel(v)
 	var all: Dictionary = CosmosGame.extra.get("veins", {})
 	var mine: Dictionary = all.get(_pid(), {})
 	mine[v["key"]] = snappedf(float(v["units"]) / maxf(1.0, float(v["max"])), 0.001)
 	all[_pid()] = mine
 	CosmosGame.extra["veins"] = all
 	return n
+
+
+## Vein `v`'s scan mark (CosmosSandbox.scan_marks - its first point's): its label as reveal gives it, with what's
+## left now - mined out: "mined out".
+func _relabel(v: Dictionary) -> void:
+	var sb: Variant = cosmos.get("sandbox") if cosmos else null
+	if sb == null or not (sb.get("scan_marks") is Array):
+		return
+	var top: Vector3 = (v["pts"] as Array)[0]
+	for m: Array in sb.scan_marks:
+		if m.size() > 2 and m[0] is Vector3 and (m[0] as Vector3).is_equal_approx(top):
+			m[2] = _label(v, top)
+
+
+func _label(v: Dictionary, top: Vector3) -> String:
+	var down := planet.radius + planet.shape.height(top.normalized()) - top.length() if planet else 0.0
+	if int(v["units"]) <= 0:
+		return "%s - mined out" % name_of(v)
+	return "%s (%d) - %d m down" % [name_of(v), int(v["units"]), roundi(down)]
 
 
 static func name_of(v: Dictionary) -> String:
@@ -239,8 +263,7 @@ func reveal(me: Vector3) -> Array:
 		if int(v["units"]) <= 0:
 			continue
 		var top: Vector3 = pts[0]
-		var down := planet.radius + planet.shape.height(top.normalized()) - top.length()
-		out.append([top, "%s (%d) - %d m down" % [name_of(v), int(v["units"]), roundi(down)]])
+		out.append([top, _label(v, top)])
 	if not ghosted.is_empty():
 		ghost_until = Time.get_ticks_msec() / 1000.0 + GHOST_TIME
 		ghost_k = 1.0
@@ -272,7 +295,7 @@ func _show_holo() -> void:
 	_holo.set_surface_override_material(0, mats[0])
 	_holo.set_surface_override_material(1, mats[1])
 	for m: ShaderMaterial in mats:
-		m.set_shader_parameter("k", 1.0)
+		m.set_shader_parameter("k", ghost_k if ghost_k > 0.0 else 1.0)   # (made again mid-fade: as faded)
 		if planet.material and planet.material.get_shader_parameter("cut_n") != null:   # (what's been dug already: grey in it - and as you dig, CosmosPlanet._send_cuts)
 			m.set_shader_parameter("cuts", planet.material.get_shader_parameter("cuts"))
 			m.set_shader_parameter("cut_n", planet.material.get_shader_parameter("cut_n"))

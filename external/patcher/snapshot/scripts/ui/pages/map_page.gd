@@ -1,6 +1,6 @@
 extends VBoxContainer
 ## The Automaton's MAP > SOLAR SYSTEM: the solar map - the system you're in, in 3D (Map3DView):
-## its star, planets and moons on their orbits, stations, jump gates,
+## its star, planets and moons on their orbits, stations,
 ## asteroid fields, bio-signatures, the ships your sensors see and you, over
 ## the system's plane (a polar grid, 10 km a ring). Drag to turn it, right /
 ## middle drag to pan, the wheel zooms; click something for its details
@@ -14,7 +14,7 @@ extends VBoxContainer
 ## hidden until you get near (a system charted from its beacon: all of it).
 ## The star, you and your target always show; ships only within sensor range.
 ## TRADE (the button, or T): the best trade runs from this system's stations -
-## to another station here, or to the gate toward one up to two jumps away.
+## to another station here, or out toward a star with one up to two jumps away.
 ## Works in the 3D game (the Cosmos scene: live positions) and anywhere else
 ## from the galaxy's data (the orbits worked out as Cosmos does).
 
@@ -42,11 +42,11 @@ func _ready() -> void:
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(title)
 	top.add_child(_legend(MapIcons.ORANGE, "You / course"))
-	top.add_child(_legend(MapIcons.CYAN, "Station / gate"))
+	top.add_child(_legend(MapIcons.CYAN, "Station"))
 	top.add_child(_legend(MapIcons.RED, "Hostile"))
 	top.add_child(_legend(Color(0.5, 1.0, 0.75), "Neutral"))
 	top.add_child(_legend(Color(0.85, 0.65, 0.4), "Asteroids"))
-	_trade_btn = EditorIcons.dress(UI.button("TRADE", toggle_trade, 14), "buy", EditorIcons.tip("Trade routes", "T", "Green arrows for the best trade runs from this system's stations: to another station here, or out through a gate to a station up to two jumps away.\nEach shows the good to carry and the profit a unit."))
+	_trade_btn = EditorIcons.dress(UI.button("TRADE", toggle_trade, 14), "buy", EditorIcons.tip("Trade routes", "T", "Green arrows for the best trade runs from this system's stations: to another station here, or out toward a star with a station up to two jumps away.\nEach shows the good to carry and the profit a unit."))
 	_trade_btn.toggle_mode = true
 	_trade_btn.focus_mode = FOCUS_NONE
 	top.add_child(_trade_btn)
@@ -197,7 +197,8 @@ func _update_info() -> void:
 		_course.disabled = c == null or not is_instance_valid(o.get("node")) or o["kind"] in ["you", "marker"] or is_target
 		_course.text = "On course" if is_target else "Set course"
 		_look.disabled = false
-		_globe.disabled = o["kind"] != "planet" or not is_instance_valid(o.get("node"))
+		_globe.disabled = o["kind"] != "planet" or not is_instance_valid(o.get("node")) \
+				or (world != null and is_instance_valid(world) and world.has_method("planet_map_ok") and not world.planet_map_ok())   # (in space, on a station: no planet map)
 	var sig := str(_view.order)
 	if sig != _list_sig:
 		_list_sig = sig
@@ -385,12 +386,6 @@ class SolarView extends Map3DView:
 			var e := str(s.record.get("empire", Galaxy.owner_of(Galaxy.current_system)))
 			_put("station:" + sid, {"kind": "station", "name": str(s.record.get("name", "Station")), "pos": pos, "node": s, "rec": s.record,
 				"empire": e, "color": _station_col(e)})
-		for g in c.gates:
-			var pos: Vector3 = (g.global_position + o) / KM
-			if not (_seen_at(pos) or Galaxy.has_been(g.to) or g == tgt):
-				continue
-			_put("gate:" + str(g.to), {"kind": "gate", "name": "Gate to %s" % Galaxy.system(g.to).get("name", g.to), "pos": pos, "node": g,
-				"to": str(g.to), "color": MapIcons.CYAN})
 		for i in c.fields.size():
 			var f: Node3D = c.fields[i]
 			if f.has_meta("ring"):   # (a ring's ice: the ring itself is on the map)
@@ -455,11 +450,6 @@ class SolarView extends Map3DView:
 				continue
 			var e := str(st.get("empire", sys["owner"]))
 			_put("station:" + str(stid), {"kind": "station", "name": str(st["name"]), "pos": pos, "rec": st, "empire": e, "color": _station_col(e)})
-		var gd: Dictionary = sys.get("gates", {})
-		for to in gd:
-			var pos := _map3(gd[to], hash(str(to))) / KM
-			if _seen_at(pos) or Galaxy.has_been(str(to)):
-				_put("gate:" + str(to), {"kind": "gate", "name": "Gate to %s" % Galaxy.system(to).get("name", to), "pos": pos, "to": str(to), "color": MapIcons.CYAN})
 		var i := 0
 		for f in sys.get("fields", []):
 			var pos: Vector3 = places.get("field:%d" % i, _map3(f, i * 31)) / KM
@@ -559,12 +549,10 @@ class SolarView extends Map3DView:
 					pts.append(sun + _orbit_at(o["rec"], TAU * i / 160.0) / KM)
 				L.poly(pts, Color(o["color"], 0.6), 1.8, true)   # (in the world's own colour: told apart from the grid's rings)
 			_orbits.mesh = L.mesh()
-		# The plane and its fog (the system's reach: past the furthest gate).
+		# The plane and its fog (the system's reach: past its furthest world).
 		var reach := 120.0
 		for k in objs:
 			reach = maxf(reach, Vector2(objs[k]["pos"].x, objs[k]["pos"].z).length() * 1.12)
-		for g in Galaxy.system(Galaxy.current_system).get("gates", {}).values():
-			reach = maxf(reach, (g as Vector2).length() * PlanetShape.PX_TO_M / KM * 1.12)
 		_plane.scale = Vector3(reach, 1.0, reach)
 		var pmat := _plane.material_override as ShaderMaterial
 		pmat.set_shader_parameter("extent", reach)
@@ -626,7 +614,7 @@ class SolarView extends Map3DView:
 			var o: Dictionary = objs[k]
 			var col: Color = o["color"]
 			match o["kind"]:
-				"station", "gate":
+				"station":
 					MapKit.set_ring(_rings, i, o["pos"], 25.0, Color(col, 0.95), MapKit.RING, 2.0)
 				"field":
 					MapKit.set_ring(_rings, i, o["pos"], 20.0, Color(col, 0.8), MapKit.RING, 1.6)
@@ -842,11 +830,6 @@ class SolarView extends Map3DView:
 				"station":
 					MapIcons.glyph(self, p, 7.5, col.lightened(0.25), "station")
 					tag(p + Vector2(0, -18), str(o["name"]).to_upper(), small, col.lightened(0.3), taken, font)
-				"gate":
-					MapIcons.glyph(self, p, 7.5, col.lightened(0.25), "gate")
-					var on_route: bool = Galaxy.route.size() >= 2 and Galaxy.route[1] == o["to"]
-					tag(p + Vector2(0, 26), ("GATE › %s" % Galaxy.system(o["to"]).get("name", "?")).to_upper(), small,
-						MapIcons.ORANGE if on_route else NeonTheme.HEAD, taken, font)
 				"field":
 					MapIcons.glyph(self, p, 6.0, col.lightened(0.25), "asteroid")
 					if hi:
@@ -886,7 +869,7 @@ class SolarView extends Map3DView:
 			return 4
 		if k == "you":
 			return 3
-		return {"star": 2, "station": 2, "gate": 2, "planet": 1}.get(objs[k]["kind"], 0)
+		return {"star": 2, "station": 2, "planet": 1}.get(objs[k]["kind"], 0)
 
 	## A world's radius on the screen (px), at least `least`.
 	func _screen_r(k: String, least: float) -> float:
@@ -920,7 +903,7 @@ class SolarView extends Map3DView:
 			var a := TAU * i / 4.0 + PI / 4.0
 			draw_arc(p, r, a - 0.35, a + 0.35, 6, col, 2.0, true)
 
-	## The trade runs: station to station, or station to the gate on the way.
+	## The trade runs: station to station, or from a station out toward the star it sells at.
 	func _draw_trade(fs: int) -> void:
 		if routes.is_empty():
 			return
@@ -939,8 +922,9 @@ class SolarView extends Map3DView:
 			if r["to_sys"] == Galaxy.current_system:
 				b = at_screen("station:" + str(r["to"]))
 			else:
-				var path := Galaxy.find_route(Galaxy.current_system, r["to_sys"])
-				b = at_screen("gate:" + str(path[1])) if path.size() >= 2 else null
+				var g: Vector3 = (Galaxy.SYSTEMS[r["to_sys"]]["pos3"] as Vector3) - (Galaxy.SYSTEMS[Galaxy.current_system]["pos3"] as Vector3)
+				var aw: Vector3 = (objs["station:" + str(r["from"])]["pos"] as Vector3) + Vector3(g.x, 0.0, g.z).normalized() * 60.0
+				b = project(aw)   # (out toward that star: no way through the system to draw)
 				tag_t += " › " + TradeRoutes.system_name(r["to_sys"]).to_upper()
 			if b == null:
 				continue
@@ -1006,15 +990,6 @@ class SolarView extends Map3DView:
 				lines.append(["Your standing", Galaxy.standing(e)])
 				lines.append(["Condition", "%d%%" % int(Galaxy.station_health(sid))])
 				lines.append(["Market", "known (docked)" if Galaxy.visited.has(sid) else ("shared with you" if Galaxy.shares_market(sid) else "not yet known - dock to see it")])
-			"gate":
-				var to := str(o["to"])
-				var owner := Galaxy.owner_of(to)
-				t += "[color=#%s]Jump gate[/color]\n" % col
-				lines.append(["Leads to", "%s ([color=#%s]%s[/color])" % [Galaxy.system(to).get("name", to), Galaxy.empire_color(owner).to_html(false), Galaxy.empire_name(owner)]])
-				lines.append(["Been there", "yes" if Galaxy.has_been(to) else "no - uncharted"])
-				var i := Galaxy.route.find(to)
-				if i == 1:
-					lines.append(["Route", "[color=#ffb060]the next gate of your route (%d jumps to %s)[/color]" % [Galaxy.route.size() - 1, Galaxy.system(Galaxy.route[-1]).get("name", "?")]])
 			"field":
 				t += "[color=#%s]Asteroid field[/color]\n" % col
 				if str(o.get("ore", "")) != "":

@@ -246,7 +246,7 @@ var site := {}                 # {dir, h, r, kind, seed, yaw, empire, name}
 var planet: CosmosPlanet
 var spots: Array = []          # open ground (town-local): where people walk
 var port := Vector3.ZERO       # the landing field's middle (town-local)
-var doors: Array = []          # [threshold, out] (town-local): its buildings' doorways
+var doors: Array = []          # [threshold, out, size] (town-local): its buildings' doorways (their doors: TownDoors)
 var lamps: Array = []          # [flame, kind, light's place, ground] (town-local): its lamps (TownLamps)
 var streets: Array = []        # its streets (TownStreets.pieces)
 var haunts: Array = []         # [stand at, look at, sit 1 / 0, seat] (town-local): where its people stop (its squares, parks, canals)
@@ -503,13 +503,14 @@ func want(on: bool) -> void:
 		var empire: String = site["empire"]
 		var cold := planet != null and planet.shape != null and planet.shape.sea == 2   # (an ice world's: frozen water, frosted lawns, conifers)
 		var hot := planet != null and planet.shape != null and planet.shape.sea == 3    # (a lava world's: no plant lives there - no trees, flowers or lawns)
+		var river := planet != null and planet.shape != null and planet.shape.sea == 1 and planet.shape.kind == "rocky"   # (a world with rivers: a Minoan city's canals open out to them - TownCanal)
 		_stop = [false]
 		var stop := _stop
 		var out := {}   # (the worker's: into this, not into the town - it may be gone first: _exit_tree lets the job go)
 		_out = out
 		_task = Jobs.add(func():
 			if not stop[0]:
-				out.merge(_make(kind, seed, empire, stop, cold, hot)), false, "town")
+				out.merge(_make(kind, seed, empire, stop, cold, hot, river)), false, "town")
 	elif not on and built:
 		for ch in get_children():
 			if not ch is OmniLight3D:
@@ -695,13 +696,13 @@ func is_built() -> bool:
 # --- The layout and its mesh (on a worker) --------------------------------------------
 
 ## Everything built: {mesh, solids, grid, spots, port}.
-static func _make(kind: String, seed: int, empire: String, stop: Array = [false], cold := false, hot := false) -> Dictionary:
+static func _make(kind: String, seed: int, empire: String, stop: Array = [false], cold := false, hot := false, river := false) -> Dictionary:
 	var b := Builder.new()
 	b.hot = hot
 	b.rng.seed = seed
 	b.taper = float((LOOKS.get(empire, LOOKS[""]) as Array)[12])
 	b.emp = empire
-	b.places_plan(kind, seed, cold)   # (its squares', parks' and canals' lots and channels)
+	b.places_plan(kind, seed, cold, river)   # (its squares', parks' and canals' lots and channels)
 	var lay := layout(kind)
 	var half: float = lay["half"]
 	if kind == "city":
@@ -712,6 +713,9 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 	b.storehouse(lay["store"])
 	if lay.has("logistics"):
 		b.logistics(lay["logistics"])
+		for o: Array in CosmosSandbox.OFFICES:   # (the ore buyer's and the local pilot's houses, on the field's corners)
+			b.taken.append(Rect2(o[1], (o[2] as Vector2) - (o[1] as Vector2)).grow(1.0))
+			b.block(o[1], o[2], 1, 0.0, 1, false, false, "office", float(o[3]))
 	b.streets(kind)
 	if stop[0]:
 		return {}
@@ -808,7 +812,7 @@ class Builder:
 	var solids: Array = []
 	var spots: Array = []
 	var taken: Array = []        # Rect2s (ground taken)
-	var doors: Array = []        # [threshold (town-local), out] - each building's way in
+	var doors: Array = []        # [threshold (town-local), out, size] - each building's way in (size: its door's, x its own)
 	var morph := false           # (a town's blocks: levels of detail that morph - LodMorph)
 	var props := {}              # (Morpheas: the asset's properties' values - AssetProps.values; {} the game's: every default)
 	var split := false           # (Morpheas: its faces kept apart by part - use, parts)
@@ -1397,6 +1401,7 @@ class Builder:
 						var e2: Vector3 = at.call(cut, k + 0.5, y) if along_x else at.call(k + 0.5, cut, y)
 						pc.call("doorway" if k == W / 2 else "wall", e2, 3 if along_x else 0, "partition%d_%d" % [cut, st], Vector3.UP)
 		var own := props
+		var door_k := float(pk("door_size", 1.0)) if _bp != "" and not props.is_empty() else 1.0   # (its doorway's size: its door's - TownDoors)
 		if _bp != "" and not props.is_empty():   # (the building's pieces as its properties shape them: the kit's keys)
 			var ws := float(pk("window_size", 1.0))
 			var dz := float(pk("door_size", 1.0))
@@ -1425,7 +1430,7 @@ class Builder:
 			BuildKit.merge(self, lb, int(pt[4]), pt[0])   # (no block of its own: the walls either side, merged, cover it)
 		if door >= 0:
 			var dp: Vector3 = [at.call(0, dcell + 0.5, base), at.call(nx, dcell + 0.5, base), at.call(dcell + 0.5, 0, base), at.call(dcell + 0.5, nz, base)][door]
-			doors.append([dp, [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][door]])
+			doors.append([dp, [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][door], door_k])
 		# Outside the walls (their faces half a wall out from the cells' edges): the parapet, the beams' ends, the crown.
 		var o := Vector2(BuildKit.WALL_T * 0.5, BuildKit.WALL_T * 0.5)
 		if bid != "":
@@ -1865,12 +1870,14 @@ class Builder:
 
 	## Its places (TownPlaces.plan) for this town: the lots they take (blocks leaves its houses off them), its canals'
 	## channels (the paving cut round them). Before streets / blocks.
-	func places_plan(kind: String, seed: int, is_cold := false) -> void:
-		plan = TownPlaces.plan(kind, emp, seed)
+	func places_plan(kind: String, seed: int, is_cold := false, river := false) -> void:
+		plan = TownPlaces.plan(kind, emp, seed, river)
 		cold = is_cold
 		holes = []
 		for c: Dictionary in plan["canals"]:
 			holes.append(c["outer"])
+		for v: Dictionary in plan.get("vaults", []):   # (a crossing over the water: its deck the street there - TownCanal.build_vault)
+			holes.append(v["r"])
 
 	## Its squares, parks and canals built (after its houses: the dice the layout threw kept).
 	func places(kind: String) -> void:
@@ -1883,6 +1890,8 @@ class Builder:
 			TownPark.build(self, pk, kind, emp, cold)
 		for c: Dictionary in plan["canals"]:
 			place_lamps.append_array(TownCanal.build(self, c, kind, emp, cold))
+		for v: Dictionary in plan.get("vaults", []):
+			TownCanal.build_vault(self, v, emp, cold)
 		for cv: Dictionary in plan.get("civic", []):   # (its mayor's hall, guardhouse and market hall - town_civic.gd)
 			TownPlaces.CIVIC.build(self, cv, kind, emp)
 		# (no one sent to stand in a canal: its streets' spots onto the quays)

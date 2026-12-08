@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const CELL": {
-   "hash": "23a3da7ea95c",
-   "role": "The tunables: the grid's and the river points' spacing (`CELL`, `STEP`, `HCELL`), how big a catchment makes a river or a basin a lake, how many of each, the banks' shape, the ford and rapids thresholds, and the 8 neighbour offsets.",
-   "change": "Lower `A_MIN_M2` for more, smaller rivers; `RAPID_SPEED` and `FORD` are shared with WatersLook and CosmosRoads, so the white water and the road crossings move with them. A smaller `CELL` costs build time with the square."
+   "hash": "26a254ea2692",
+   "role": "The tunables: the grid's and the river points' spacing (`CELL`, `STEP`, `HCELL`), how big a catchment makes a river or a basin a lake, how many of each, the banks' shape, the ford and rapids thresholds, how far past a cut's edge its banks are read and how far under them its water stays (`CUT_BANK`, `CUT_FREEBOARD`), the water's VERSION (3: the cuts kept under their banks), the widening (`WIDEN_KM`, `WIDEST`), the forks' limits (`FORK_MIN_HW`, `DELTAS_MAX`, `BRAIDS_MAX`) and the cuts' search (`CUT_STEPS`), and the 8 neighbour offsets.",
+   "change": "Lower `A_MIN_M2` for more, smaller rivers; `RAPID_SPEED` and `FORD` are shared with WatersLook and CosmosRoads, so the white water and the road crossings move with them. A smaller `CELL` costs build time with the square. `CUT_BANK` must reach past the ground dug for a cut (TownPlaces' cut rectangle: its half width + 1.2 m), or the dug trench is read as its banks. Bump VERSION when what make() produces changes: a running game's older water is made again (river_boats.gd)."
   },
   "var radius": {
    "hash": "95c89b26ab01",
@@ -44,11 +44,11 @@
    "change": "`_spread` fills cells with the same maths (`_qcoord`); change one, change both, or lookups miss."
   },
   "func make": {
-   "hash": "34d404d1cb24",
-   "role": "Works out a sea world's lakes and rivers from its ground (on a worker, at the planet's setup, its towns known).",
-   "how": "Samples heights on a cube grid (raised round towns), links each cell's 8 neighbours across face edges, floods from the coast lowest-first so every basin fills to its brim, sends each cell's water down its steepest way and sums the catchments. Basins deep enough become lakes; cells draining enough become rivers, traced from each mouth upstream, biggest branch first.",
-   "why": "A priority flood guarantees every cell drains to the sea, so rivers always run downhill and end somewhere sensible. Doing it once on a coarse grid keeps it to a fraction of a second.",
-   "change": "Only rocky worlds with `sea == 1` get water. Long loops check `stop[0]`; keep that in any new loop. `stats` is what tests and CosmosPlanet read to know it finished."
+   "hash": "47e39700ed9b",
+   "role": "Works out a sea world's lakes and rivers from its ground (on a worker, at the planet's setup, its towns known), with the big rivers' forks, the Minoan cities' cuts and the sites of harbours by the mouths.",
+   "how": "Samples heights on a cube grid (raised round towns), links each cell's 8 neighbours across face edges, floods from the coast lowest-first so every basin fills to its brim, sends each cell's water down its steepest way and sums the catchments. Basins deep enough become lakes; cells draining enough become rivers, traced from each mouth upstream, biggest branch first. Then (each after a hash rebuild) the forks (`_forks`: deltas and islands' channels), the cities' cuts (`_cuts`) and, when there are cuts, the river harbours' sites (SeaPorts.mouth_sites) into `stats`.",
+   "why": "A priority flood guarantees every cell drains to the sea, so rivers always run downhill and end somewhere sensible. Doing it once on a coarse grid keeps it to about a second. The forks and cuts come after the rivers so they can be checked against them.",
+   "change": "Only rocky worlds with `sea == 1` get water. Long loops check `stop[0]`; keep that in any new loop. `stats` is what tests and CosmosPlanet read to know it finished; its `v` is VERSION."
   },
   "func _cell_of": {
    "hash": "aa68324d2268",
@@ -58,10 +58,10 @@
    "change": "Must invert `make`'s `face_dir` sampling exactly, or edge cells get wrong neighbours and water pools there."
   },
   "func _trace": {
-   "hash": "ec72fbfc0826",
+   "hash": "6a62938760e0",
    "role": "Turns one river's cell path into the river itself: a smooth, meandering line of points every `STEP` m, with its water level, width, depth and current.",
-   "how": "Chaikin-smooths the path, resamples it, wobbles it sideways with noise (not at its ends), then sets the water from the spring down - never rising, never below where it ends (sea, lake or parent river). Width and depth grow with the catchment; speed comes from the slope; noisy riffles make shallow fords.",
-   "why": "The grid path is blocky; smoothing and meander make it look like a river. Water that never rises keeps the surface mesh flowing downhill.",
+   "how": "Chaikin-smooths the path, resamples it, wobbles it sideways with noise (not at its ends, nor on a cut: `straight`), then sets the water from the spring down - never rising, never below where it ends (sea, lake or parent river). A cut also reads the land at its banks (`CUT_BANK` past its edge, either side, without the beds) and keeps its water `CUT_FREEBOARD` under them all the way, its straight run too: held level with its town's canal only where the banks hold it, stepping down with the land where it falls away - and the smoothing never lifts it back over. Width grows with the catchment and with the way it has run (WIDEN_KM), never narrowing downstream; depth with the catchment; speed from the slope; noisy riffles make shallow fords. A cut's width and depth are given (`w`, `d`).",
+   "why": "The grid path is blocky; smoothing and meander make it look like a river. Water that never rises keeps the surface mesh flowing downhill; a width that only grows reads as a river gathering water to its mouth. A cut held at its town's level over land that falls away hung in the air, its edges open - its banks are what keep it in the ground.",
    "change": "Width and depth curves are the `clampf(... sqrt(a))` lines; speed is `0.3 + 21 * slope`. A tributary needs its parent traced first - `make` sorts by size for that."
   },
   "func _lakes_pack": {
@@ -100,10 +100,10 @@
    "change": "WatersLook relies on 0.5 being the shore."
   },
   "func _hash_build": {
-   "hash": "3cf89e2a7fd0",
+   "hash": "6b7a1dd5f8d7",
    "role": "Hashes every river point into the cells it can affect (its water and banks), so queries find nearby points fast.",
-   "how": "Works out each point's reach (half width, widest bank, a step) and spreads it with `_spread`.",
-   "why": "`carve` runs for every ground vertex; without the hash it would check thousands of points each time.",
+   "how": "Starts a fresh hash, works out each point's reach (half width, widest bank, a step) and spreads it with `_spread`.",
+   "why": "`carve` runs for every ground vertex; without the hash it would check thousands of points each time. Started afresh, it can be rebuilt after the forks and cuts are added.",
    "change": "If the banks get wider than `BANK_MAX`, the reach here must grow too or the carve will be cut off at cell edges."
   },
   "func _spread": {
@@ -236,6 +236,88 @@
    "how": "A plain scan of every point.",
    "why": "Called a few times a second at most, so a scan is cheap enough and needs no hash.",
    "change": "Its doc comment says pairs, but it returns one index. If called per frame or per vertex, switch it to `_near`."
+  },
+  "func _dry": {
+   "role": "The ground under the water being made: the shape's height without any water's carving.",
+   "how": "`height_dry` when the shape already has water (a remake), else `height`.",
+   "why": "A world whose water is made again live still has its old water in the shape: its carving must not count.",
+   "change": "Use it, not `shape.height`, for every ground read inside make.",
+   "hash": "4da64565e813"
+  },
+  "func _in_town": {
+   "role": "Whether a direction is on or near a town's level ground (`pad` m past its blend edge).",
+   "how": "Checks the shape's flats' directions against their outer cosines widened by `pad`.",
+   "why": "The forks and the cuts' way over to a river keep off the towns.",
+   "change": "A few flats only: a straight loop is enough.",
+   "hash": "4dc717177cb1"
+  },
+  "func _crowded": {
+   "role": "Whether a point is within `reach` m of another river's water (any but `ri`).",
+   "how": "Looks up the hash's nearby points and their half widths.",
+   "why": "A fork or a cut mustn't run into a third river on its way.",
+   "change": "Needs the hash built (`_hash_build`) with the rivers it should see.",
+   "hash": "b866382f0c20"
+  },
+  "func _forks": {
+   "role": "The big rivers' forks: a delta near the mouth, an island's second channel where it runs calm.",
+   "how": "For each main river FORK_MIN_HW wide by its mouth: a delta (`_delta`) if it runs to the sea and is long enough, up to DELTAS_MAX; an island (`_braid`) if it's longer still, up to BRAIDS_MAX.",
+   "why": "A river splitting and rejoining, or fanning to the sea, makes big rivers read as rivers; the counts keep the build quick and the forks rare.",
+   "change": "Raise the counts or lower FORK_MIN_HW for more forks. Each fork is a river of its own (`_branch`).",
+   "hash": "639314d2b2e3"
+  },
+  "func _delta": {
+   "role": "Tries a delta on river `ri`: a second way out to the sea from a little above its mouth.",
+   "how": "Finds where it reaches the sea, then from 20 to 40 points above that tries each side (`_delta_path`); the first way found becomes a branch.",
+   "why": "Starting a few hundred metres up gives a branch long enough to show and an island between.",
+   "change": "The tries' distances are the `back` list.",
+   "hash": "ea9887efe530"
+  },
+  "func _delta_path": {
+   "role": "A delta branch's way: off to one side at ~40 degrees, bending back down the river's way, into the sea.",
+   "how": "Steps STEP m at a time, turning slowly toward the river's way; fails over ground more than 3 m above its water, in a town, near another river or too near its own; done after three steps in the sea.",
+   "why": "Low ground only, so the branch's bed can be dug without a canyon; clear of its own river, so an island stands between.",
+   "change": "640 m is the longest it tries.",
+   "hash": "c52b0467299f"
+  },
+  "func _braid": {
+   "role": "Tries an island on river `ri`: a second channel round it and back.",
+   "how": "Looks at spans of 26 points at a few places along it, keeping one whose water is wide, calm, well above the sea and out of lakes; tries each side (`_braid_path`); the first becomes a branch.",
+   "why": "Islands belong on calm, wide stretches - not in rapids or lakes.",
+   "change": "`span` is the island's length in points.",
+   "hash": "c8eead0bc0ec"
+  },
+  "func _braid_path": {
+   "role": "An island's channel: from point `i0` out to one side and back in at `i1`.",
+   "how": "Offsets each point of the span sideways by about 2.6 widths, following a sine bulge; fails over ground more than 7 m above the water, in a town or near another river.",
+   "why": "The bulge gives the island its lens shape; the checks keep the dug channel sensible.",
+   "change": "The offset is `hw * 2.6 + 10`.",
+   "hash": "d3c19934b582"
+  },
+  "func _branch": {
+   "role": "Adds a fork's way as a river of its own (\"delta\" or \"braid\").",
+   "how": "Appends its points with water stepping from the river's level at `i0` to `i1`'s (or the sea's), half the river's width, a little shallower and slower; records `from`, `join` and its parent.",
+   "why": "As rivers, the forks are carved, drawn and sailed like any other; `from` and `join` link them into the boats' network (river_traffic.gd).",
+   "change": "Rebuild the hash after adding branches (make does).",
+   "hash": "d44d0c296db6"
+  },
+  "const CUT_REACH": {
+   "role": "How far a city's cut is dug over to a river.",
+   "change": "Larger reaches more rivers (and digs longer, straighter trenches over the land).",
+   "hash": "e36ab546f0c4"
+  },
+  "func _cut_target": {
+   "role": "The river point a city's cut can be dug over to from its straight run's end, or -1.",
+   "how": "Collects river points wide enough for boats, below the cut's water and within CUT_REACH, nearest first; for up to ten rivers checks the straight way: over land no more than 14 m above the water, not in the sea, a lake or a town, clear of the other rivers.",
+   "why": "A cut to a river puts the city on the river network, so its boats can sail to other cities; the checks keep the trench shallow and the water joining from above.",
+   "change": "14 m is the deepest trench allowed.",
+   "hash": "9fa828dd753f"
+  },
+  "func _cuts": {
+   "role": "The Minoan cities' cuts: their canals' outlet carried on as a river.",
+   "how": "For each town flat with a `mouth`: a straight line out past its level ground, then over to the nearest river it can reach (`_cut_target`), else down the flood's way to the first river, lake or sea; traced as a river of kind \"cut\" at the canal's level, width and depth.",
+   "why": "The boats need a way from the canals to the rivers; the flood's way always reaches water.",
+   "change": "CUT_STEPS bounds the walk. Cuts are left out of the town-keep-off checks (they belong to their town).",
+   "hash": "4e05d910d4fa"
   }
  }
 }

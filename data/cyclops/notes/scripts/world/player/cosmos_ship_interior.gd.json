@@ -1,14 +1,14 @@
 {
  "file": {
-  "role": "The inside of your own ship: the bridge with the captain's seat and terminals, the quarters, the loading bay with your cargo as crates, the boarding bay's inner door, and the stern door that swings down into a ramp. CosmosShip makes it as its child; CosmosWalker walks it as a deck (`floor_y`, `ceiling_y`, `confine`). Its look and layout come from ShipInteriorLook (edited in Morpheas); this file adds what moves and how you walk.",
-  "principles": "- The rooms' static mesh is one surface, built once on a worker (from the title via CosmosWarm) and shared.\n- Moving parts (door, ramp plank, rams, inner door leaves, crates, hologram) are separate nodes posed each frame from `door_t` / `ramp_t`.\n- Walking is pure geometry in ship space: rectangles of rooms (and the ramp when down), blocks and the inner doorway - no physics.\n- Lamps and labels are on only while you're aboard.",
-  "change": "- Layout numbers (rooms, ramp, seat, terminals, lock) live in ShipInteriorLook; change them there and both the mesh and the walking follow.\n- Door and ramp timing: `DOOR_TIME`, `RAMP_TIME`. Cargo layout: `stack_cargo`.\n- tests/test_cosmos.gd and tests/test_hull_grid.gd check the deck; walk it in game (board your ship) to see."
+  "role": "The inside of your own ship: two decks - the upper with the bridge (the captain's seat, the crew's seats, the star map), the quarters and the lounge; the lower with the hold (your cargo as crates, the cargo hatch's passage), the engine room and the boarding bay at the stern door that swings down into a ramp - joined by a stair and a lift. CosmosShip makes it as its child; CosmosWalker walks it as a deck (`floor_y`, `ceiling_y`, `confine`). Its look and layout come from ShipInteriorLook (edited in Morpheas); this file adds what moves (the door, the ramp, the lift), how you walk it, and your crew (ship_crew.gd, ticked from here).",
+  "principles": "- The rooms' static mesh is one surface, built once on a worker (from the title via CosmosWarm) and shared.\n- Moving parts (door, ramp plank, rams, inner door leaves, crates, hologram, the lift's platform and gates) are separate nodes posed each frame.\n- Walking is pure geometry in ship space: rectangles of rooms per deck (and the ramp when down), blocks, the inner doorway, the stair as a slope, the lift's platform - no physics. The deck you're on is read from your height (`deck_at`).\n- Live code: new state in metas (the lift's), new nodes found by name and made if missing; the build follows a plan signature (`plan_sig`) and remakes itself when the layout changes (`_heal`).\n- Lamps and labels are on only while you're aboard.",
+  "change": "- Layout numbers (rooms and their decks, stair, lift, ramp, seat, terminals, lock, blocks, crew posts) live in ShipInteriorLook; change them there and the mesh, the walking and the running game follow (the plan signature notices).\n- Door and ramp timing: `DOOR_TIME`, `RAMP_TIME`; the lift's speed: ShipInteriorLook.LIFT_TIME. Cargo layout: `stack_cargo`.\n- tests/test_cosmos.gd, tests/test_ships.gd and tests/test_hull_grid.gd check the decks; walk it in game (board your ship) to see."
  },
  "blocks": {
   "const FLOOR": {
-   "hash": "49fdf5c4db2a",
-   "role": "The interior's layout and timings: deck and ceiling heights, the rooms, the ramp, the door, the captain's seat, the terminals, the hologram and the inner door - all taken from ShipInteriorLook - plus how long the door swings and the ramp slides.",
-   "change": "Change layout in ShipInteriorLook (one source for mesh and walking). `DOOR_TIME` / `RAMP_TIME` set the door's speed."
+   "hash": "a6634aed8440",
+   "role": "The interior's layout and timings: the lower deck's floor (FLOOR) and the upper's (UP), the ceiling, the rooms (each with its deck), the ramp, the door, the captain's seat, the terminals, the hologram, the inner door, the stair and the lift - all taken from ShipInteriorLook - plus how long the door swings and the ramp slides, and the crew's script (CREW, loaded by path: no class name).",
+   "change": "Change layout in ShipInteriorLook (one source for mesh and walking; `plan_sig` picks it up live). `DOOR_TIME` / `RAMP_TIME` set the door's speed."
   },
   "var ramp_down": {
    "hash": "d182d29354ea",
@@ -56,18 +56,18 @@
    "change": "Keep the name if you rename the node elsewhere."
   },
   "func build": {
-   "hash": "4cc0f4441455",
-   "role": "Makes the interior: the rooms' mesh, terminal labels, the star-map hologram, the stern door and ramp, the inner door, the rams, cargo crates and lamps.",
-   "how": "One ArrayMesh from the worker's arrays with the shared inside material; moving parts as separate meshes; crates as two MultiMeshes; lamps and labels off until aboard. Applies cargo and light state that arrived early.",
-   "why": "Static parts in one surface keep draws low; only moving parts are nodes of their own.",
-   "change": "Called by CosmosShip once `dress_ready`. The `_accent` argument is unused. New 3D materials should be added to CosmosWarm."
+   "hash": "9a8db5c793ab",
+   "role": "Makes the interior: the rooms' mesh, terminal labels, the star-map hologram, the stern door and ramp, the inner door, the rams, cargo crates, the lamps and the lift (platform and gates).",
+   "how": "One ArrayMesh from the worker's arrays with the shared inside material; moving parts as separate meshes; crates as two MultiMeshes; a lamp per entry of ShipInteriorLook.LIGHTS, off until aboard; `_lift_build` for the lift; stores the plan signature in the \"plan\" meta. Applies cargo and light state that arrived early.",
+   "why": "Static parts in one surface keep draws low; only moving parts are nodes of their own. The stored plan lets `_heal` see when newer code changed the layout.",
+   "change": "Called by CosmosShip once `dress_ready`, and by `_heal` to remake it. The `_accent` argument is unused. New 3D materials should be added to CosmosWarm; new parts that must reach a running game go through `_lift_build`-style \"made if missing\" helpers."
   },
   "func set_lit": {
-   "hash": "9281645d54cf",
-   "role": "Turns the interior's lamps and labels on while you're aboard, off otherwise.",
-   "how": "Toggles visibility of each light and label.",
-   "why": "Lamps cost frame rate; from outside nothing inside needs lighting, and labels shouldn't show through windows.",
-   "change": "Called when you go aboard or leave (Cosmos)."
+   "hash": "77d1d97538af",
+   "role": "Turns the interior's lamps on while you're aboard or at the controls (the bridge lit behind its glass), off otherwise; the terminals' names only while you walk it.",
+   "how": "Toggles visibility of each light and, with `labels`, each label; the labels' state is a meta (live code).",
+   "why": "Lamps cost frame rate, so they're off with nobody aboard; seated, the bridge's lamps light the cockpit you look out of; labels shouldn't float in the cockpit view or show through windows.",
+   "change": "Called every frame by Cosmos (cw_frame): `set_lit(walking it or at the controls, walking it)`."
   },
   "func dress": {
    "hash": "33c8dd13f3f3",
@@ -98,11 +98,11 @@
    "change": "Nothing calls it any more; safe to remove."
   },
   "func _process": {
-   "hash": "687aedbddbe6",
-   "role": "Animates the door and ramp, turns the hologram, opens the inner door, and poses the parts.",
-   "how": "Opening: the door swings first, then the ramp slides; closing in reverse. `ramp_down` only when fully out.",
-   "why": "Sequencing keeps the ramp from sliding out of a shut door.",
-   "change": "Timing is `DOOR_TIME` and `RAMP_TIME`."
+   "hash": "91c11db3c7c5",
+   "role": "Each frame: remakes the rooms if the layout's code changed, moves the lift, ticks your crew, animates the door and ramp, turns the hologram, opens the inner door, and poses the parts.",
+   "how": "`_heal`, `_lift_process`, then ShipCrew's `tick` (\"minoa\" dress). Opening: the door swings first, then the ramp slides; closing in reverse. `ramp_down` only when fully out.",
+   "why": "Sequencing keeps the ramp from sliding out of a shut door; the crew and the lift are time-paced so they don't depend on the frame rate.",
+   "change": "Timing is `DOOR_TIME` and `RAMP_TIME`; the crew's empire is the string passed to `tick`."
   },
   "func _lock_step": {
    "hash": "baf17bacbfed",
@@ -133,18 +133,18 @@
    "change": "Follows `RAMP` and `ramp_end_y`."
   },
   "func stack_cargo": {
-   "hash": "30bf7fe8e024",
-   "role": "Shows your cargo as crates in the bay: one crate per few units, up to 32, two high along both walls.",
-   "how": "Lays out transforms and fills two MultiMeshes (plain and red); waits for `build` if needed.",
+   "hash": "c8dde9fe14b8",
+   "role": "Shows your cargo as crates in the hold: one crate per few units, up to 32, two high along both walls of the hold's fore half.",
+   "how": "Lays out transforms at four z rows (clear of the stair, the lift and the cargo hatch's way in) and fills two MultiMeshes (plain and red); waits for `build` if needed.",
    "why": "Instances of two shared meshes: no mesh is made when cargo changes.",
-   "change": "Crate count (units/4, max 32) and positions are here; keep them clear of the walk blocks."
+   "change": "Crate count (units/4, max 32) and the row positions are here; keep them clear of the walk blocks, the stair, the lift and the hatch's passage."
   },
   "func _rects": {
-   "hash": "9c49b2f9d396",
-   "role": "The walkable floor as rectangles: each room, and the ramp when down.",
-   "how": "Room widths and z ranges from `ROOMS`; the ramp from `RAMP` to its foot.",
-   "why": "`confine` keeps the walker inside them.",
-   "change": "Follows the layout."
+   "hash": "8cbe4763dc30",
+   "role": "The walkable floor of one deck as rectangles: each of its rooms, the lounge's window bays (upper deck), and (the lower deck) the ramp when down.",
+   "how": "Room widths and z ranges from `ROOMS` filtered by their deck; ShipInteriorLook.nooks for the bays (overlapping the lounge's rect); the ramp from `RAMP` to its foot.",
+   "why": "`confine` keeps the walker inside them - out to the glass in the bays.",
+   "change": "Follows the layout; a room's deck is its 6th entry."
   },
   "func on_ramp": {
    "hash": "ab34dd346d05",
@@ -154,38 +154,38 @@
    "change": "Follows `RAMP`."
   },
   "func floor_y": {
-   "hash": "fc3340d166e9",
-   "role": "The floor's height under a point: the deck, or the ramp's slope.",
-   "how": "Linear from the deck to `ramp_end_y` along the ramp.",
-   "why": "CosmosWalker stands on it.",
-   "change": "Part of the deck interface CosmosWalker calls."
+   "hash": "94405b9fc60a",
+   "role": "The floor's height under a point: the ramp's slope, the lift's platform, the stair's slope, or its deck's floor.",
+   "how": "In that order: linear along the ramp to `ramp_end_y`; the platform's height if on it; ShipInteriorLook.stair_y on the stair; else UP or FLOOR by `deck_at`.",
+   "why": "CosmosWalker stands on it; the lift and the stair are what carry you between the decks.",
+   "change": "Part of the deck interface CosmosWalker calls; keep the order (the lift and the stair sit inside rooms' footprints)."
   },
   "func ceiling_y": {
-   "hash": "3348f7f8cacf",
+   "hash": "99539b9f9200",
    "role": "The ceiling's height over a point.",
-   "how": "Each room's own height; 3.2 m over the ramp; `CEIL` otherwise.",
-   "why": "The walker's camera must not clip the ceiling.",
-   "change": "Part of the deck interface."
+   "how": "3.2 m over the ramp; the lounge's ceiling over the stairwell and the lift's shaft; each room's own height on its deck; in a window bay its head (`NOOK_H` over the deck); else CEIL upstairs, LOW below.",
+   "why": "The walker's camera must not clip the ceiling, yet must see up the well and the shaft.",
+   "change": "Part of the deck interface - a new walkable area needs its height here."
   },
   "func confine": {
-   "hash": "52869cec74a1",
-   "role": "Keeps a point inside the rooms (and on the ramp), a margin in from walls, through the inner doorway only and round the bay's lockers and bench.",
-   "how": "Clamps to the nearest room rectangle (no wall where rooms join, or at the stern while open), then pushes out of the doorway's wall and any block.",
-   "why": "The interior has no physics; this is its collision.",
-   "change": "Furniture to walk round goes in ShipInteriorLook.BLOCKS."
+   "hash": "dd6d201a602d",
+   "role": "Keeps a point on the deck it's on: inside that deck's rooms and bays (and the ramp), a margin in from walls, through the doorways only - the inner door's, the cabins' - round the blocks, out of the stairwell and the space under the stair, out of the lift's shaft unless its platform stands at that deck - and held on the lift or the stair while on them.",
+   "how": "On the lift or the stair: ShipInteriorLook's keep_on_lift / keep_on_stair. Else clamps to the nearest rectangle of `deck_at`'s deck, then pushes out of the doorway's wall, the deck's blocks and the cabins' walls (ShipInteriorLook.BLOCKS + cabin_walls), the stair's well or underside and the closed shaft.",
+   "why": "The interior has no physics; this is its collision - the camera's too (cw_frame reads the open air through it), so the cabin walls stop it as they stop you.",
+   "change": "Furniture to walk round goes in ShipInteriorLook.BLOCKS with its deck; walls in cabin_walls."
   },
   "func terminal_near": {
-   "hash": "81bf114a3733",
+   "hash": "6fa4a7524c11",
    "role": "The terminal within reach of a point, or [].",
-   "how": "Within 1.6 m (flat distance) of a terminal in `TERMINALS`.",
-   "why": "Opens the Automaton page or device for it.",
-   "change": "Terminal entries are `[label, tab or device, position]` in ShipInteriorLook."
+   "how": "Within 1.6 m (flat distance) of a terminal in `TERMINALS` and within 1.2 m of its deck's height.",
+   "why": "Opens the Automaton page or device for it; the height check keeps a terminal on the other deck out of reach.",
+   "change": "Terminal entries are `[label, tab or device, position]` in ShipInteriorLook; the position's y is its deck over the lower one."
   },
   "func at_seat": {
-   "hash": "9e0389e511c5",
+   "hash": "58a381dfc478",
    "role": "Tells whether a point is at the captain's seat.",
-   "how": "Within 1.8 m of `SEAT`.",
-   "why": "Where you can take the controls.",
+   "how": "Within 1.8 m of `SEAT` flat, and near its deck's height.",
+   "why": "Where you can take the controls - only from the bridge's deck, not from the hold below it.",
    "change": "`SEAT` lives in ShipInteriorLook."
   },
   "func ramp_foot": {
@@ -194,6 +194,69 @@
    "how": "Ship-space point at the foot.",
    "why": "Used to place you when you walk out.",
    "change": "Follows `foot_z`."
+  },
+  "func stair_w": {
+   "hash": "09434afbf596",
+   "role": "The stair in the form the walking helpers take: its x span, its top and foot z, and the two decks' floor heights.",
+   "how": "STAIR's four numbers plus FLOOR and UP.",
+   "why": "ShipInteriorLook.on_stair / stair_y / keep_on_stair are shared with the NPC ships' insides, which pass their own stairs in the same form.",
+   "change": "Move the stair in ShipInteriorLook.STAIR."
+  },
+  "func lift_w": {
+   "hash": "04630c65cd16",
+   "role": "The lift in the form the walking helpers take: its shaft's footprint, the two decks' floor heights and its open side.",
+   "how": "LIFT's footprint plus FLOOR, UP and LIFT's side.",
+   "why": "ShipInteriorLook's lift helpers (on_lift, lift_step, keep_on_lift) serve every ship; this is yours in their shape.",
+   "change": "Move the lift in ShipInteriorLook.LIFT; a deck list as an 8th entry would let it serve more decks."
+  },
+  "func lift_y": {
+   "hash": "bf18b8036a77",
+   "role": "The lift platform's height now.",
+   "how": "Reads the \"lift_y\" meta (the lower deck when never moved).",
+   "why": "The lift's state lives in metas so a running game takes new code without new member variables.",
+   "change": "Written by ShipInteriorLook.lift_step."
+  },
+  "func deck_at": {
+   "hash": "3ed0fe3ad4e0",
+   "role": "Which deck a ship-space point is on: 1 the upper, 0 the lower.",
+   "how": "Compares its height with a line a little over midway between the two floors (on the stair: the deck it's nearer).",
+   "why": "Rooms, ceilings and walls are per deck; the walker's height is the simplest tell.",
+   "change": "The 0.6 m offset decides where on the stair you count as upstairs."
+  },
+  "func _lift_build": {
+   "hash": "94c22b5bcca4",
+   "role": "Makes the lift's platform and its gate on each deck, if missing, and places them.",
+   "how": "Finds \"LiftPlatform\" and \"LiftGate0/1\" by name, else makes them from ShipInteriorLook.lift_platform / lift_gate; the platform at `lift_y`, each gate at its deck across the shaft's open side.",
+   "why": "Found by name and made when missing: a ship built before the lift existed gets it from new code without a restart.",
+   "change": "The meshes are ShipInteriorLook's; the gates' count follows the two decks."
+  },
+  "func _lift_process": {
+   "hash": "c1a47e6800de",
+   "role": "Each frame: moves the lift along and slides each gate down into its slot while the platform stands at its deck.",
+   "how": "Finds you (the walker on this deck) in ship space, asks ShipInteriorLook.lift_step for the platform's height (its state in this node's metas), places the platform, eases each gate's \"open\" meta and lowers it by it.",
+   "why": "Stand on it and it carries you; come to its gate and it comes to you; the gates keep you from stepping into an empty shaft.",
+   "change": "The ride's rules and speed are in lift_step / LIFT_TIME; the gates' speed is the 2.5 here."
+  },
+  "func plan_sig": {
+   "hash": "f520391f4edb",
+   "role": "A signature of the layout the build follows: the rooms, stair, lift, terminals, hologram, lamps, blocks, the cabins and the lounge's windows.",
+   "how": "The md5 of those constants as text - ShipInteriorLook.RECESS, CABINS and MinoanShip.LOUNGE_PORTS among them.",
+   "why": "Changed by new code, it tells a running ship to remake itself (`_heal`) - live code, no new game needed.",
+   "change": "Add any new layout constant that the build or the walking depends on, or edits to it won't reach a running game."
+  },
+  "func _heal": {
+   "hash": "6243381efc47",
+   "role": "Remakes the interior when it was built from an older layout: the rooms' mesh made anew on a worker, then every part made again - you're kept where you stand.",
+   "how": "Compares the \"plan\" meta with `plan_sig`; the first ship to notice drops the shared arrays and starts a new build (an Engine meta records the plan being built); when ready, frees the children, clears the part lists, calls `build`, restores the lights and labels, and re-stacks the cargo from the game's cargo units.",
+   "why": "The live-code rule: a layout change must reach the running game without a restart; the mesh is built off the main thread so it doesn't hitch.",
+   "change": "New part lists added to the build must be cleared here too."
+  },
+  "func _accent_of": {
+   "hash": "deccaef0a138",
+   "role": "The ship's accent colour, for remaking the interior.",
+   "how": "Reads the parent ship's `_accent`, white if it has none.",
+   "why": "`build` takes it (though it doesn't use it now); `_heal` has no other copy.",
+   "change": "Harmless to drop if `build` loses its argument."
   }
  }
 }

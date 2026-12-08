@@ -1,7 +1,7 @@
 class_name CosmosMapMirror
 extends Node2D
 ## The 3D system as the 2D game's maps and missions see it: unseen 2D
-## stand-ins for the star, planets, stations, gates and the ships round you,
+## stand-ins for the star, planets, stations and the ships round you,
 ## in their groups (the Automaton's map pages, missions, discovery), at their places in map units (3D / PX_TO_M, the
 ## system's plane) - kept up a few times a second.
 ## And what the maps know: your sensors sweep the system's fog of war round
@@ -9,8 +9,8 @@ extends Node2D
 ## and on a planet you see its ground round you as you walk or fly low
 ## (Galaxy.reveal_planet - the planet map's fog; the towns you walk into
 ## marked visited: their plans on the map),
-## and on arriving along a planned route (Galaxy.route) your course is set to
-## the gate toward its next system (the galaxy map's course planner).
+## and on arriving along a planned route (Galaxy.route) your hyperdrive is set
+## on its next star (the galaxy map's route planner - the jump key takes you on).
 
 const HZ := 8.0
 
@@ -18,7 +18,7 @@ var cosmos: Node
 var _dots := {}                  # 3D node -> its stand-in
 var _t := 0.0
 var _swept_at := Vector2(INF, INF)   # (where the sensors last swept: map units)
-var _aimed := false              # (the route's next gate targeted once, on arrival)
+var _aimed := false              # (the route's next star set as the drive's target once, on arrival)
 
 
 class Dot extends Node2D:
@@ -71,8 +71,6 @@ func _process(delta: float) -> void:
 		d.accent = Galaxy.empire_color(str(s.record.get("empire", "")))
 		d.station_name = str(s.record.get("name", ""))
 		d.station_id = str(s.record.get("id", ""))
-	for g in cosmos.gates:
-		_put(g, "gates", seen).accent = Galaxy.empire_color(Galaxy.owner_of(g.to))
 	for x in cosmos.npc_ships:
 		if is_instance_valid(x) and not x.dead:
 			var d := _put(x, "enemies" if x.kind == "pirate" or x.hostile else "neutrals", seen)
@@ -164,16 +162,13 @@ func _sweep_planet() -> void:
 			Galaxy.visit_town(pid, str(s["name"]))
 
 
-## Arrived on a route: your course set to the gate toward its next system
-## (once - unless you'd already picked a target of your own).
+## Arrived on a route: your hyperdrive set on its next star (once - unless you'd
+## already picked a star of your own).
 func _aim_route() -> void:
 	if _aimed:
 		return
 	_aimed = true
 	var r: Array = Galaxy.route
-	if r.size() < 2 or r[0] != Galaxy.current_system or cosmos.get("target") != null:
+	if r.size() < 2 or r[0] != Galaxy.current_system or Galaxy.jump_target() != "":
 		return
-	for g in cosmos.gates:
-		if is_instance_valid(g) and str(g.to) == r[1]:
-			cosmos.target = g
-			return
+	Galaxy.set_jump_target(str(r[1]))

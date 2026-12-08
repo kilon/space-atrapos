@@ -8,9 +8,9 @@ extends RefCounted
 ## gold with spirals on its front, a gold pectoral on a chain, bronze arm bands and bracers (spiral roundels), bronze
 ## greaves with gold knee bosses, cloven hooves.
 ##
-## Its labrys - the great double axe, bronze bits with gold spirals on a wrapped haft - is GEAR (art id
-## "minotaur_labrys", an asset of its own: CosmosModels puts it on at run time): on a bone of its own ("labrys") held in
-## the right fist.
+## Its labrys - the great double axe, bronze bits with gold spirals on a wrapped haft - is a weapon of its own (gear
+## "minotaur_labrys": weapons/minotaur_labrys.gd; CosmosModels puts it on at run time): held on a bone of the
+## Minotaur's ("labrys", in the right fist), its socket.
 ##
 ## Over it all, armour of the palace's forges: Minoan in its lines, made like a machine - a polished bronze cuirass
 ## over the chest (a red lacquered panel on the belly, a blue-lit keel down its middle, a red-lit line under the pecs,
@@ -37,15 +37,14 @@ const S := Vector3(0.235, 0.0, 1.50)   # kit.SHOULDER
 const EZ := 1.50 - 0.30                # the elbow (1.20): S.z - kit.UPPER
 const WZ := 1.50 - 0.30 - 0.27         # the wrist (0.93): EZ - kit.FORE
 
-# The labrys: its own bone in the right fist (follows the hand: no solver) - its parts all on it, so the export makes
-# it a gear of its own (GEAR). The grip (the fist's middle at rest), the haft's way (forward and up), the bits' way.
+# The labrys's socket: a bone in the right fist (follows the hand: no solver) - the weapon (weapons/minotaur_labrys.gd)
+# is put on it at run time. The grip (the fist's middle at rest), the haft's way (forward and up), the bits' way.
 var GRIP := Vector3(-0.25, -0.01, 0.855)
 var HAFT := Vector3(0.0, -cos(deg_to_rad(20)), sin(deg_to_rad(20)))
 var BITS := Vector3(0.0, sin(deg_to_rad(20)), cos(deg_to_rad(20)))
 var EXTRA_BONES := {
 	"labrys": ["hand.R", GRIP, Vector3(0, -1, 0), Vector3(0, 0, 1), 0.3],
 }
-const GEAR := {"minotaur_labrys": ["labrys"]}
 
 const SKULL := [[0.07, 0.075, 1.83, 1.665, 2.4], [0.03, 0.112, 1.895, 1.645, 2.8], [-0.03, 0.118, 1.905, 1.645, 3.0],
 	[-0.09, 0.104, 1.882, 1.648, 2.8], [-0.15, 0.084, 1.842, 1.648, 2.6], [-0.2, 0.078, 1.8, 1.645, 2.4],
@@ -398,36 +397,7 @@ func arms(sx: float, sf: String) -> void:
 		k.tube("Finger", Vector3(x, y, WZ - 0.11), Vector3(x - 0.004 * sx, y - 0.006, WZ - 0.148), 0.013, 0.011, {"mat": "hide2", "seg": 8, "outline": 0})
 
 
-# ---------------------------------------------------------------- the labrys (gear)
-
-## The great double axe, on its own bone in the right fist: a wrapped haft (gold bands, a gold pommel), a gold socket,
-## two crescent bronze bits with gold spirals on both faces.
-func labrys() -> void:
-	k.bone("labrys")
-	var g := GRIP
-	var a := HAFT
-	var b := BITS
-	var side := Vector3(1, 0, 0)
-	k.tube("AxeHaft", g - a * 0.22, g + a * 0.86, 0.017, 0.016, {"mat": "axe_haft", "seg": 10, "outline": 0})
-	for tr in [[-0.15, 0.021], [0.1, 0.021], [0.55, 0.02]]:
-		var t: float = tr[0]
-		k.tube("AxeBand", g + a * (t - 0.012), g + a * (t + 0.012), tr[1], {"mat": "axe_gold", "seg": 10, "outline": 0})
-	k.ball("AxePommel", g - a * 0.235, 0.027, "axe_gold", {"seg": 12, "outline": 0})
-	k.ball("AxeFinial", g + a * 0.875, 0.022, "axe_gold", {"seg": 10, "outline": 0})
-	var h := g + a * 0.72
-	mn.lathe("AxeSocket", h - a * 0.08, a, [[0.026, 0.0], [0.03, 0.01], [0.027, 0.08], [0.03, 0.15], [0.026, 0.16]], ["axe_gold"], {"seg": 14})
-	var bit := [[0.02, -0.045], [0.08, -0.05], [0.15, -0.09], [0.2, -0.142], [0.232, -0.105], [0.248, -0.055], [0.253, 0.0], [0.248, 0.055],
-		[0.232, 0.105], [0.2, 0.142], [0.15, 0.09], [0.08, 0.05], [0.02, 0.045]]
-	for s in [1.0, -1.0]:
-		var pts: Array = []
-		for uv in bit:
-			pts.append([uv[0] * s, uv[1]])
-		if s < 0:
-			pts.reverse()
-		mn.slab("AxeBit", pts, h, side, {"uhint": b, "vhint": a, "thick": 0.016, "mat": "axe", "bevel": 0.006})
-		for f in [1.0, -1.0]:
-			var at: Vector3 = h + b * (0.165 * s) + side * (0.008 * f)
-			mn.m_spiral(mn.flat(at, side * f, a), 0.05, "axe_gold", {"hand": s * f, "lift": 0.0025})
+# ---------------------------------------------------------------- the labrys: a weapon of its own (weapons/minotaur_labrys.gd)
 
 
 func build(kit = null) -> void:
@@ -437,4 +407,3 @@ func build(kit = null) -> void:
 	body()
 	head()
 	k.mirror(arms)
-	labrys()

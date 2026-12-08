@@ -41,11 +41,13 @@ const MOUTH := 170.0            # m past the pier heads: where the sea routes st
 const APART := 700.0            # m between two harbours at least
 
 static var _cache := {}         # world key -> its harbours
+static var _towns_last: Array = []   # (the towns of() was last asked about: dry's river harbours named after them)
 
 
 ## A world's harbours (found once a session): `towns` its town sites.
 static func of(shape: PlanetShape, rec: Dictionary, towns: Array) -> Array:
 	var key := "%s:%d:%d" % [str(rec.get("id", rec.get("name", ""))), int(rec.get("seed", 0)), towns.size()]
+	_towns_last = towns
 	if not _cache.has(key):
 		_cache[key] = sites(shape, towns)
 	return _cache[key]
@@ -81,10 +83,16 @@ static func sites(shape: PlanetShape, towns: Array) -> Array:
 
 
 ## (Once a world's lakes and rivers are known - CosmosPlanet) The harbours whose yards no river or lake
-## runs through above the sea's level (levelled, its ground would sink under them): those kept.
+## runs through above the sea's level (levelled, its ground would sink under them): those kept - and a river
+## harbour by each mouth its Minoan cities' boats come down to with none near (mouths).
 static func dry(shape: PlanetShape, ports: Array) -> Array:
 	if shape == null or shape.water == null:
 		return ports
+	var kept := _dry(shape, ports)
+	return kept + mouths(shape, kept, _towns_last)
+
+
+static func _dry(shape: PlanetShape, ports: Array) -> Array:
 	var R := shape.radius
 	return ports.filter(func(p: Dictionary) -> bool:
 		for qx in range(-4, 5):   # (out past the levelling's blend: a river's bank there sunk too)
@@ -93,6 +101,110 @@ static func dry(shape: PlanetShape, ports: Array) -> Array:
 				if shape.water.level(d, 1.6) > 0.5:
 					return false
 		return true)
+
+
+const MOUTH_PORTS := 3          # river harbours a world at most
+const MOUTH_NEAR := 900.0       # m: a harbour this near a river's mouth is its (river_traffic.gd's)
+const RIVER_TRAFFIC := "res://scripts/world/sea/river_traffic.gd"
+
+
+## The river harbours (river_traffic.gd's boats' ends) for a world's harbours `ports`: where a Minoan city's way
+## down its cut and the rivers reaches the sea and no harbour is within MOUTH_NEAR of the mouth - the site found by
+## it (mouth_sites: made with the water, on its worker), a jetty or a harbour on the shore by the mouth, its yard
+## off the river: the city's own (its town), its goods shipped from there.
+static func mouths(shape: PlanetShape, ports: Array, towns: Array) -> Array:
+	var out: Array = []
+	var w := shape.water
+	if w == null or towns.is_empty():
+		return out
+	var R := shape.radius
+	var taken: Array = ports.duplicate()
+	for s0: Dictionary in w.stats.get("mouths", []):
+		var md: Vector3 = s0["at"]
+		var t := int(s0["town"])
+		if t >= towns.size() or taken.any(func(p): return (p["dir"] as Vector3).dot(md) > cos(MOUTH_NEAR / R)):
+			continue
+		var site := s0.duplicate()
+		site.erase("at")
+		var town: Dictionary = towns[t]
+		site["off"] = (site["dir"] as Vector3).angle_to(town["dir"]) * R - float(town["r"])
+		site["empire"] = str(town.get("empire", ""))
+		site["seed"] = int(town.get("seed", 0)) * 11 + 5
+		site["name"] = "%s river %s" % [str(town.get("name", "")), "harbour" if site["kind"] == "harbour" else "jetty"]
+		out.append(site)
+		taken.append(site)
+		if out.size() >= MOUTH_PORTS:
+			break
+	return out
+
+
+## (Worker - PlanetWater.make's last step) For each Minoan city's cut whose way down reaches the sea: a harbour's
+## site by the mouth (the nearest good shore within ~420 m, its yard clear of the water and the towns) -
+## [{dir, x, z, kind, run, town, river (the mouth's point), at (the mouth)}].
+static func mouth_sites(shape, w) -> Array:
+	var out: Array = []
+	var RT: GDScript = load(RIVER_TRAFFIC)
+	var G: Array = []
+	for ri in w.rivers.size():
+		var rv: Dictionary = w.rivers[ri]
+		if str(rv.get("kind", "")) != "cut" or int(rv.get("town", -1)) < 0:
+			continue
+		if G.is_empty():
+			G = RT.graph(w)
+		var m: int = RT.sea_mouth(w, G, ri)
+		if m < 0 or out.any(func(o): return int(o["river"]) == m):
+			continue
+		var site := _mouth_site(shape, w, m, out)
+		if site.is_empty():
+			continue
+		site["town"] = int(rv["town"])
+		site["river"] = m
+		site["at"] = w.pts[m].normalized()
+		out.append(site)
+	return out
+
+
+static func _mouth_site(shape, w, m: int, taken: Array) -> Dictionary:
+	var R: float = shape.radius
+	var md: Vector3 = w.pts[m].normalized()
+	var a := md.cross(Vector3.UP if absf(md.y) < 0.9 else Vector3.RIGHT).normalized()
+	var RT: GDScript = load(RIVER_TRAFFIC)
+	for ring in range(3, 11):
+		var r := ring * 42.0
+		var ring_sites: Array = []
+		for k in 32:
+			var q := (md * R + a.rotated(md, k * TAU / 32.0) * r).normalized()
+			var h: float = shape.raw_height(q)
+			if absf(h) > 1.0:
+				continue
+			if taken.any(func(p): return (p["dir"] as Vector3).dot(q) > cos(APART * 0.6 / R)):
+				continue
+			var near_town := false
+			for ti in shape._fdir.size():
+				if (shape._fdir[ti] as Vector3).dot(q) > cos(acos(clampf(shape._fout[ti], -1.0, 1.0)) + (18.0 + YARD_R) / R):
+					near_town = true
+			if near_town:
+				continue
+			var site := _judge(shape, q, "harbour")
+			if site.is_empty():
+				continue
+			var clear := true   # (its yard off the river - out past the levelling's blend - and the cut)
+			for qx in range(-4, 5):
+				for qz in range(-4, 5):
+					if clear and w.level(to_world(site, R, Vector3(qx * 20.0, 0, YARD_Z + qz * 20.0)).normalized(), 1.6) > 0.5:
+						clear = false
+			if not clear:
+				continue
+			site["_d"] = (site["dir"] as Vector3).angle_to(md) * R
+			ring_sites.append(site)
+		# (the nearest whose quay a barge can reach from the mouth over the water - RiverTraffic's way)
+		ring_sites.sort_custom(func(x, y): return float(x["_d"]) < float(y["_d"]))
+		for site: Dictionary in ring_sites:
+			var off := to_world(site, R, Vector3(0, -QUAY_H, FRONT_Z + 40.0)).normalized()
+			if not RT.call("_sea_way", shape, md, off, w).is_empty():
+				site.erase("_d")
+				return site
+	return {}
 
 
 ## Their levelled yards: PlanetShape.flats entries (round: one height over the sea).

@@ -379,16 +379,25 @@ func _walk_in(emp: String) -> void:
 		_walk(c, w, foot, 200, 0.3)
 		var seat := inn.to_global(inn.pilot_pos)
 		var was_aboard := false
-		for k in 900:
+		var path: Array = []   # (aboard: its crew's way to the seat - CosmosNpc.deck_path: up the stair on two decks)
+		for k in 1500:
 			if w.deck == inn:
+				if not was_aboard:
+					path = CosmosNpc.deck_path(inn, inn.to_local(w.global_position), CosmosNpc.beside_seat(inn))
 				was_aboard = true
 			var d := seat - w.global_position
 			d -= w.up() * d.dot(w.up())
-			if d.length() < 1.1:
+			if d.length() < 1.1 and absf(inn.to_local(w.global_position).y - inn.pilot_pos.y) < 0.5:
 				break
 			# (down the middle of it: through its doorways, to the seat)
 			var lw := inn.to_local(w.global_position)
+			while not path.is_empty() and Vector2(lw.x - path[0].x, lw.z - path[0].z).length() < 0.4:
+				path.pop_front()
 			var aim := inn.to_global(Vector3(0, lw.y, lw.z - 2.0)) if absf(lw.x) > 0.25 or lw.z > inn.pilot_pos.z + 3.0 else seat
+			if not path.is_empty():
+				aim = inn.to_global(Vector3(path[0].x, lw.y, path[0].z))
+			elif was_aboard:
+				aim = seat
 			var dd := aim - w.global_position
 			dd -= w.up() * dd.dot(w.up())
 			w.heading = dd.normalized()
@@ -401,11 +410,14 @@ func _walk_in(emp: String) -> void:
 		check(reach < 1.6, "%s: forward to the pilot's seat (%.2f m from it)" % [tag, reach])
 		# Back out: aft through its rooms, down the ramp, onto the ground.
 		var out := _ground_at(w, inn.to_global(inn.foot + Vector3(0, 0, 4.0)))
-		for k in 900:
+		path = CosmosNpc.deck_path(inn, inn.to_local(w.global_position), Vector3(0, inn.sill, inn.z_aft - 0.6))
+		for k in 1500:
 			if w.deck == null:
 				break
 			var lw := inn.to_local(w.global_position)
-			var aim := inn.to_global(Vector3(0, lw.y, lw.z + 2.0))
+			while not path.is_empty() and Vector2(lw.x - path[0].x, lw.z - path[0].z).length() < 0.4:
+				path.pop_front()
+			var aim := inn.to_global(Vector3(0, lw.y, lw.z + 2.0)) if path.is_empty() else inn.to_global(Vector3(path[0].x, lw.y, path[0].z))
 			var dd := aim - w.global_position
 			dd -= w.up() * dd.dot(w.up())
 			w.heading = dd.normalized()

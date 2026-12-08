@@ -86,9 +86,9 @@
    "change": "Wording only."
   },
   "func _detail": {
-   "hash": "bed123663c50",
+   "hash": "52b4557609d1",
    "role": "The right half: the selected good's prices, the quantity and Buy/Sell, and the best stations to sell it within two jumps.",
-   "how": "Works out the most you can buy (stock, hold room, credits), builds the quantity row and the buttons, then lists TradeRoutes.best_sellers with profit and a plot-route button.",
+   "how": "Works out the most you can buy (stock, hold room, credits), builds the quantity row and the buttons, then lists TradeRoutes.best_sellers with profit and a plot-route button (its tip: a route jump by jump within your hyperdrive's range).",
    "why": "Everything for one decision in one place: how many, at what price, and where to take it.",
    "change": "Reads `TradeRoutes.table()[sid][c]` - the good must be one this station trades, or it fails."
   },
@@ -128,11 +128,11 @@
    "change": "Trade rules are in Galaxy."
   },
   "func _plot": {
-   "hash": "0121b68d875f",
-   "role": "Plots a route to another system for selling there.",
-   "how": "Sets Galaxy.route from the current system and logs it.",
-   "why": "The HUD then points the way after undocking.",
-   "change": "Same route the galaxy map would plot."
+   "hash": "1b2284653417",
+   "role": "Plots a route of hyperdrive jumps to another system for selling there.",
+   "how": "Galaxy.plan_jumps from the current system within Galaxy.player_reach; sets Galaxy.route and aims the drive at the route's first star (Galaxy.set_jump_target). Out of reach: clears both and logs a warning; else logs the jumps and the first star.",
+   "why": "Setting the drive on the first hop means you can jump as soon as you're clear of the station.",
+   "change": "Same planner the galaxy map uses; a route is [here, hop, ..., destination], so fewer than two entries means unreachable."
   },
   "func handle_key": {
    "hash": "0862788e2b3b",

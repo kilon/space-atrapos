@@ -44,10 +44,10 @@
    "change": "`seg` and `rings` trade detail for vertices; check frame rate on a sea world after raising them."
   },
   "func make": {
-   "hash": "8fbb5732e722",
+   "hash": "268180ebeefd",
    "role": "(Worker) Every river stretch and lake surface of a world: [kind, arrays, middle, which] each - which: a stretch's first and last point, a lake's index.",
-   "how": "Walks each river's points, splitting it into wet runs (not inside a lake, not dry at the shore) of river_min_run points or more (3), each a ribbon; then makes each lake's sheet. Checks `stop` between pieces.",
-   "why": "Building on a worker keeps landing smooth; `stop` lets the worker quit fast if you leave. `which` lets Morpheas join each stretch to what it runs into.",
+   "how": "Walks each river's points, splitting it into wet runs (not inside a lake, not dry at the shore) of river_min_run points or more (3), each a ribbon; a fork's branch (a delta's or an island's channel: `from` set) is faded in at its start like a join, the others only where they run into something. Then makes each lake's sheet. Checks `stop` between pieces.",
+   "why": "Building on a worker keeps landing smooth; `stop` lets the worker quit fast if you leave. `which` lets Morpheas join each stretch to what it runs into. A branch's start lies inside its river's ribbon: faded in, the two don't show a seam.",
    "change": "The middle point lets CosmosWaters place and stream each piece by distance."
   },
   "func _ribbon": {

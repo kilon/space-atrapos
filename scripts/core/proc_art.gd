@@ -1,12 +1,10 @@
 extends Node
-## Autoload "ProcArt": the game's sprite textures. All art is raster: PNGs
-## cut out of the reference sheets in external/images/ by tools/extract_sprites.py
-## (data/sprites/<key>.png). Godot imports them; at start-up they're loaded on
-## background threads while the loading screen shows its progress, then the
-## Minoan building textures are assembled from the tile pieces.
-##
-## Keys: "ship_<class id>", "ship_player", "station_<design>", "npc_...",
-## "tile_...", "fx_...".
+## Autoload "ProcArt": the game's background loading at the title - the scenes (load_scenes), the characters
+## (Stage3D.warm) - and its sprite loader (data/sprites/<key>.png: loaded on background threads, kept in the
+## memory pool). Since 2026-12-07 there are no sprites: the ships and the people are drawn from their 3D models
+## (scripts/ui/asset_view.gd - a 3D view, or a model drawn once into a texture), so the loader finds nothing to load
+## and the title waits only for the scenes and the characters. (A picture dropped in data/sprites - a mod's - still
+## loads: get_tex / sprite.)
 
 signal baked
 ## Emitted when art was reloaded.
@@ -104,6 +102,8 @@ func _exit_tree() -> void:
 ## Every sprite loaded at start-up: [key, path, label].
 func bake_jobs() -> Array:
 	var out := []
+	if not DirAccess.dir_exists_absolute(SPRITES):
+		return out   # (none: the ships and people are 3D - AssetView)
 	# (ResourceLoader's listing: in an exported game the folder holds the
 	# imported pictures, not the PNGs - DirAccess found next to none there)
 	for f in ResourceLoader.list_directory(SPRITES):
@@ -114,15 +114,7 @@ func bake_jobs() -> Array:
 
 
 static func _label(key: String) -> String:
-	if key.begins_with("ship_"):
-		return "Ships: " + key.trim_prefix("ship_").trim_prefix("traced_").replace("_", " ").capitalize()
-	if key.begins_with("station_"):
-		return "Stations: " + key.trim_prefix("station_").replace("_", " ").capitalize()
-	if key.begins_with("monster_"):
-		return "Creatures: " + key.trim_prefix("monster_").replace("_", " ")
-	if key.begins_with("npc_"):
-		return "Citizens: " + key.trim_prefix("npc_minoan_").replace("_", " ")
-	return "Buildings: " + key.trim_prefix("tile_").replace("_", " ")
+	return "Pictures: " + key.replace("_", " ")
 
 
 ## Sprites being loaded at once (IN_FLIGHT), and the main thread's time a frame for taking
@@ -135,8 +127,8 @@ var _queue: Array = []       # keys still to load, in order
 var _urgent: Array = []      # keys asked for (get_tex) before they're in: first
 var _flight := {}            # key -> path, loading now
 var _ph := {}                # key -> the placeholder handed out for it (ImageTexture), real picture to come
-var _sizes := {}             # key -> Vector2i (data/sprites/sizes.json: tools/sprite_sizes.py)
-var _meta := {}              # key -> sizes.json's row (size, colours, opaque box: PlaceholderArt)
+var _sizes := {}             # (unused since the sprites went, 2026-12-07 - kept till a publish: live reload)
+var _meta := {}              # (unused, as _sizes)
 ## Every placeholder drawn (the real pictures load only after: _load_all).
 var placeholders_done := false
 
@@ -229,16 +221,6 @@ func _process(_delta: float) -> void:
 
 func _load_all() -> void:
 	_loading = true
-	var f := FileAccess.get_file_as_string(SPRITES + "sizes.json")
-	var d = JSON.parse_string(f) if f != "" else null
-	var need := 0
-	if d is Dictionary:
-		for k in d:
-			_sizes[k] = Vector2i(int(d[k][0]), int(d[k][1]))
-			_meta[k] = d[k]
-			need += _sizes[k].x * _sizes[k].y * 4
-	# The memory pool's room: twice what's usually loaded (every sprite).
-	AssetPool.set_need(need)
 	var jobs := bake_jobs()
 	var labels := {}
 	for j in jobs:
@@ -247,25 +229,7 @@ func _load_all() -> void:
 			_queue.append(j[0])
 	_labels = labels
 	_total = maxf(1.0, jobs.size())
-	# First every sprite's procedural placeholder (PlaceholderArt: a simple shape
-	# in its colours - microseconds each, a few ms a frame), all of them; only
-	# then the real pictures, each replacing its placeholder in place.
-	if DisplayServer.get_name() != "headless":
-		var t0 := Time.get_ticks_msec()
-		var slice := Time.get_ticks_usec()
-		var made := 0
-		for j in jobs:
-			if not _tex.has(j[0]) and _meta.has(j[0]):
-				_placeholder(j[0])
-				made += 1
-			if Time.get_ticks_usec() - slice > PH_BUDGET_US:
-				stage = "procedural placeholders: " + str(j[2])
-				progress_changed.emit(progress, stage)
-				await get_tree().process_frame
-				slice = Time.get_ticks_usec()
-		AssetPool.add("placeholders", made * PlaceholderArt.RES * PlaceholderArt.RES * 4, Callable(), Callable(), true,
-			"Procedural placeholders (%d)" % made)
-		AssetPool.note("%d procedural placeholders drawn in %d ms - now the real pictures" % [made, Time.get_ticks_msec() - t0])
+	AssetPool.set_need(0)   # (no sprites to keep room for: the pool unbounded - nothing unloaded)
 	placeholders_done = true
 	set_process(true)
 	while not _queue.is_empty() or not _urgent.is_empty() or not _flight.is_empty():
@@ -351,33 +315,12 @@ func counts() -> Vector2i:
 	return Vector2i(int(_total) - (_queue.size() + _urgent.size() + _flight.size()), int(_total))
 
 
-## A sprite to draw. One not loaded yet comes as a placeholder of its size
-## (a soft, faint shape) and is loaded next; its picture replaces the
-## placeholder in place when it's in (the same texture: whatever holds it shows
-## the real thing from then on) - the game never waits for a picture.
+## A sprite to draw (none in yet: loaded now - get_tex).
 func sprite(key: String) -> Texture2D:
 	if _tex.has(key):
-		if _ph.has(key):
-			if not key in _urgent and not _flight.has(key):
-				_urgent.append(key)
-		else:
-			AssetPool.touch(key)
+		AssetPool.touch(key)
 		return _tex[key]
-	if DisplayServer.get_name() == "headless" or not _meta.has(key) or not ResourceLoader.exists(path_of(key)):
-		return get_tex(key)
-	var ph := _placeholder(key)
-	_urgent.append(key)
-	return ph
-
-
-## A sprite's procedural placeholder (PlaceholderArt), standing in for it at its size.
-const PH_BUDGET_US := 4000
-func _placeholder(key: String) -> ImageTexture:
-	var ph := ImageTexture.create_from_image(PlaceholderArt.make(key, _meta[key]))
-	ph.set_size_override(_sizes[key])
-	_ph[key] = ph
-	_tex[key] = ph
-	return ph
+	return get_tex(key)
 
 
 ## Is its real picture in (not a placeholder)?
@@ -389,24 +332,7 @@ func is_in(key: String) -> bool:
 ## images (the ground's tiles, the buildings' walls and floors) is redone when
 ## this moves on and its pictures are in (TerrainTiles / MinoanTiles.refresh).
 var real_serial := 0
-var _ph_img := {}            # key -> its placeholder Image at the picture's full size
-
-
-## A sprite as an Image, never waited for: the real one if it's in, else a
-## procedural placeholder at the picture's exact size (PlaceholderArt - the
-## same layout once the real one replaces it), the real one asked for first.
-## Headless (tests, tools): always the real one. -> [Image, is_placeholder].
-func image_now(key: String) -> Array:
-	if is_in(key) or DisplayServer.get_name() == "headless" or not _meta.has(key):
-		return [get_image(key), false]
-	if not _ph_img.has(key):
-		var img := PlaceholderArt.make(key, _meta[key])
-		var size: Vector2i = _sizes[key]
-		img.resize(maxi(1, size.x), maxi(1, size.y), Image.INTERPOLATE_NEAREST)
-		_ph_img[key] = img
-	if not key in _urgent and not _flight.has(key):
-		_urgent.append(key)
-	return [_ph_img[key], true]
+var _ph_img := {}            # (unused since the placeholders went - kept till a publish: live reload)
 
 
 ## The real picture in: a placeholder handed out for it takes it on (its RID stays).
@@ -466,18 +392,6 @@ func get_image(key: String) -> Image:
 func _image_held(key: String) -> bool:
 	var i: RefCounted = _images.get(key)
 	return i != null and i.get_reference_count() > 2
-
-
-## A ship class's sprite (bosses fly a traced hull).
-func ship_texture(id: String) -> Texture2D:
-	var t := EnemyTypes.get_type(id)
-	if t.has("art") and EnemyTypes.has_type(id):
-		return sprite("ship_" + str(t["art"]))
-	return sprite("ship_" + id)
-
-
-func station_texture(design: String) -> Texture2D:
-	return sprite("station_" + design)
 
 
 ## Pixel position of a sprite's anchor (its centre).

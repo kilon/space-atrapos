@@ -35,23 +35,23 @@
    "change": "Prices show in drachmas; keep wording short - tooltips are small."
   },
   "func info": {
-   "hash": "4a9247cad4eb",
+   "hash": "a88265bc947d",
    "role": "An item's data for any id: catalogue items and every generated family.",
-   "how": "Checks the catalogue, then gear, hardpoint weapons, fragments, nav reports, skills and tools in turn.",
+   "how": "Checks the catalogue, then gear, hardpoint weapons, fragments, nav reports, skills, tools and the fishing ids (a catch \"fish:<species>\" and the rod - fish.gd, through `_fish`) in turn.",
    "why": "Callers never need to know which system an id belongs to.",
    "change": "A new id family adds a branch here; return `{}` for unknown ids, as callers test for empty."
   },
   "func exists": {
-   "hash": "fe9ad4280788",
+   "hash": "58706c22f41e",
    "role": "Whether an id names a real item.",
-   "how": "Tests the catalogue and each family's parser or validator.",
+   "how": "Tests the catalogue and each family's parser or validator, and the fishing ids (fish.gd is_item).",
    "why": "Used to reject stale or mistyped ids, such as from old saves or data files.",
    "change": "Keep its families in step with `info`. Tools are not included here."
   },
   "func display_name": {
-   "hash": "bbb8701dc6d8",
+   "hash": "aef30ec9f871",
    "role": "An item's name for display, for any id (drachmas for credits).",
-   "how": "Asks each family in turn, then the catalogue and equipment, falling back to the id.",
+   "how": "Asks each family in turn (the fishing catches and rod among them - their Greek names), then the catalogue and equipment, falling back to the id.",
    "why": "Names appear in logs, markets and menus; one function keeps them consistent.",
    "change": "Same families as `info`; a new one goes in all of them."
   },
@@ -96,9 +96,9 @@
    "change": "A new tool in Inventory.TOOLS needs a case here. Icons draw in a rect centred on `c` with half-size `s`, using `a` for the dimmed look; keep that convention."
   },
   "func draw_icon": {
-   "hash": "0796e7e3bbe3",
+   "hash": "8f16cd9253fc",
    "role": "Draws any item's icon in a rect on any canvas item.",
-   "how": "Passes generated families to their own drawers, then draws catalogue items case by case from simple shapes.",
+   "how": "Passes generated families (fishing catches and the rod to fish.gd's drawer) to their own drawers, then draws catalogue items case by case from simple shapes.",
    "why": "Everything is code-drawn, so icons need no art files and follow the theme.",
    "change": "Each new catalogue item needs a `match` case. Icons draw in a rect centred on `c` with half-size `s`, using `a` for the dimmed look; keep that convention."
   },
@@ -141,6 +141,13 @@
    "how": "Polygons for the barrel, stock, grip, magazine, body and sight on a unit layout, tilted slightly and scaled by `s` round `c`; the body and barrel in the metal colour, the rest darker; a dot of the hot colour at the muzzle.",
    "why": "One rifle shape for both tools and gear (Gear.draw_icon calls it), so they read as the same weapon.",
    "change": "Points are in units of `s` from the centre; keep them within about +-1 so the rifle fits its rect."
+  },
+  "func _fish": {
+   "role": "The fishing data script (scripts/sim/fish.gd), for the item functions' fishing branch.",
+   "how": "Loads it by path; load() caches it, so this is cheap.",
+   "why": "fish.gd has no class name (live reload: new scripts are loaded by path), so Items reaches it here, in one place.",
+   "change": "Every fishing branch here calls this; the script's path is the only thing to keep right.",
+   "hash": "8dfe17606b50"
   }
  }
 }

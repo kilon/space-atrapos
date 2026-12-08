@@ -497,7 +497,7 @@ func _page_fuel() -> void:
 	var f: float = data.fuel_level()
 	var m: float = data.fuel_max()
 	var unit := Shipyard.fuel_unit_price(station.station_id)
-	_content.add_child(UI.label("Tank  %d / %d   ·   a jump through a gate burns %d, flying a trickle   ·   here %.1f dr a unit" % [
+	_content.add_child(UI.label("Tank  %d / %d   ·   a hyperdrive jump burns %d every 20 ly, flying a trickle   ·   here %.1f dr a unit" % [
 		floori(f), roundi(m), Shipyard.FUEL_JUMP, unit], 17, UI.TEXT_DIM))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -1044,9 +1044,9 @@ func _page_designer() -> void:
 	var left := VBoxContainer.new()
 	row.add_child(left)
 	_preview = DesignPreview.new()
-	_preview.texture = ship.sprite.texture
 	_preview.custom_minimum_size = Vector2(360, 380)
 	left.add_child(_preview)
+	_preview.show_ship("player")   # (the 3D game's hull is yours whatever its class - MinoanShip)
 	left.add_child(UI.label("Live preview  ·  %s" % Shipyard.stats(data.ship_class)["name"], 13, UI.TEXT_DIM))
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -1149,26 +1149,25 @@ func _apply_design() -> void:
 	refresh()
 
 
-## Live preview: your ship's sprite with the paint job, turning slowly.
+## Live preview: your ship in 3D (AssetView - its hull as the game builds it), turning slowly, the paint job
+## (this control's material - ShipParts.material) laid over its picture.
 class DesignPreview extends Control:
-	var texture: Texture2D
-	var _t := 0.0
+	var texture: Texture2D   # (unused: the old sprite's - kept till a publish, live reload)
 
-	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
-
-	func _draw() -> void:
-		if texture == null:
-			return
-		var ts := texture.get_size()
-		var k := minf(size.x * 0.9 / ts.x, size.y * 0.9 / ts.y)
-		draw_set_transform(size / 2.0, sin(_t * 0.6) * 0.08, Vector2(k, k))
-		draw_texture(texture, -ts / 2.0)
-		draw_set_transform(Vector2.ZERO)
+	func show_ship(id: String) -> void:
+		var v: SubViewportContainer = get_node_or_null("View")
+		if v == null:
+			v = load("res://scripts/ui/asset_view.gd").new()
+			v.name = "View"
+			v.use_parent_material = true   # (drawn through the paint job's shader)
+			v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			add_child(v)
+		v.show_ship(id)
 
 
 # --- Shipyard ------------------------------------------------------------------------
+
+const AssetView := preload("res://scripts/ui/asset_view.gd")   # (a ship in 3D: the showcase, the cards' pictures)
 
 ## The shipyard's classes (a tab each), smallest first.
 const SHIP_CLASSES := ["interceptor", "fighter", "courier", "explorer", "gunship", "freighter", "frigate", "cruiser", "battleship", "dreadnought"]
@@ -1204,6 +1203,12 @@ func _page_shipyard() -> void:
 		return
 	var ids: Array = by_class[classes[_yard_tab]]
 	ids.sort_custom(func(a, b): return Shipyard.stats(a)["price"] < Shipyard.stats(b)["price"])
+	# The ship picked (a card clicked - at first yours, else the cheapest): in 3D, turning, as the game builds it.
+	var pick := str(get_meta("yard_pick", ""))
+	if not pick in ids:
+		pick = str(data.ship_class) if data.ship_class in ids else str(ids[0])
+	set_meta("yard_cards", {})
+	_content.add_child(_yard_showcase())
 	# A class's ships as cards, three to a row, cheapest first.
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -1223,11 +1228,17 @@ func _page_shipyard() -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		panel.add_child(row)
 		var pic := TextureRect.new()
-		pic.texture = ProcArt.sprite("ship_player") if id == "player" else EnemyTypes.texture(id)
+		pic.texture = AssetView.icon("ship", id, 168)   # (its 3D model drawn once - AssetView)
 		pic.custom_minimum_size = Vector2(84, 84)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(pic)
+		get_meta("yard_cards")[id] = panel
+		panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		panel.gui_input.connect(func(ev: InputEvent):   # (clicked: shown above, in 3D)
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				_yard_pick(id))
 		var info := VBoxContainer.new()
 		info.add_theme_constant_override("separation", 1)
 		info.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -1264,6 +1275,75 @@ func _page_shipyard() -> void:
 		info.add_child(low)
 		row.add_child(info)
 		grid.add_child(panel)
+	_yard_pick(pick)
+
+
+## The shipyard's showcase: the ship picked in 3D (AssetView - its hull as the game builds it, turning slowly) and
+## what it is beside it. Its parts kept in metas (the menu's alive while you shop: no new members - live reload).
+func _yard_showcase() -> Control:
+	var panel := UI.light_panel(PanelContainer.new())
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	panel.add_child(row)
+	var view: SubViewportContainer = AssetView.new()
+	view.custom_minimum_size = Vector2(640, 300)
+	view.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(view)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 4)
+	info.custom_minimum_size.x = 440
+	row.add_child(info)
+	set_meta("yard_view", view)
+	set_meta("yard_info", info)
+	return panel
+
+
+## A ship picked in the shipyard: shown in the showcase, its card lit.
+func _yard_pick(id: String) -> void:
+	set_meta("yard_pick", id)
+	var view = get_meta("yard_view", null)
+	var info = get_meta("yard_info", null)
+	if not is_instance_valid(view) or not is_instance_valid(info):
+		return
+	view.show_ship(id)
+	for c in (info as Node).get_children():
+		c.queue_free()
+	var st := Shipyard.stats(id)
+	var t := EnemyTypes.get_type(id) if id != "player" else {}
+	var cls: String = "fighter" if id == "player" else str(t.get("class", "fighter"))
+	var owner := Galaxy.HOME_EMPIRE if id == "player" else ShipDesigns.owner_of(id)
+	var whose: String = Galaxy.EMPIRES[owner]["name"] if Galaxy.EMPIRES.has(owner) else ("the Sea Peoples" if owner == "pirates" else "independent yards")
+	info.add_child(UI.label(str(st["name"]) + ("  (yours)" if id == data.ship_class and CosmosGame.has_ship() else ""), 22, UI.GOLD))
+	info.add_child(UI.label("%s  ·  built by %s" % [cls.capitalize(), whose], 14, UI.TEXT_DIM))
+	var desc := str(t.get("desc", "Your own design: a fast, agile light fighter with room for a crew of one and a hold behind the bridge."))
+	info.add_child(UI.note(desc, 14, 440))
+	var fuel := roundi(Shipyard.CLASS_FUEL.get(cls, Shipyard.STARTER_FUEL)) if id != "player" else roundi(Shipyard.STARTER_FUEL)
+	for line in ["Hull %d  ·  Shields %d  ·  Speed %d" % [st["hull"], st["shields"], st["speed"]],
+			"Hold %d slots  ·  Fuel %d" % [st["cargo"], fuel],
+			"Hardpoints %s  ·  Modules %d + %d" % [Hardpoints.summary(Hardpoints.layout(id)), st["internal"], st["utility"]],
+			"Price %s dr" % UI.money(st["price"])]:
+		info.add_child(UI.label(line, 15))
+	var cards: Dictionary = get_meta("yard_cards", {})
+	for k in cards:
+		var p = cards[k]
+		if is_instance_valid(p):
+			if str(k) == id:
+				(p as Control).add_theme_stylebox_override("panel", _yard_lit())
+			else:
+				(p as Control).remove_theme_stylebox_override("panel")
+				UI.light_panel(p)
+
+
+## The picked card's frame: the light panel's, its border lit.
+func _yard_lit() -> StyleBox:
+	if not has_meta("yard_lit"):
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(NeonTheme.BG_LIGHT, 0.95)
+		sb.border_color = Color(NeonTheme.CYAN, 0.95)
+		sb.set_border_width_all(2)
+		sb.set_content_margin_all(6)
+		set_meta("yard_lit", sb)
+	return get_meta("yard_lit")
 
 
 func _buy_ship(id: String, cost: int) -> void:

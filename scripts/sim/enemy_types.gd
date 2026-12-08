@@ -155,12 +155,3 @@ static func get_type(id: String) -> Dictionary:
 
 static func all_ids() -> Array:
 	return types().keys()
-
-
-## The ship's picture (vector art baked by ProcArt).
-static func texture(id: String) -> Texture2D:
-	var tree := Engine.get_main_loop() as SceneTree
-	var art: Node = tree.root.get_node_or_null("ProcArt") if tree else null
-	if art == null:
-		return null
-	return art.ship_texture(id if has_type(id) else FALLBACK)

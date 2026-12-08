@@ -38,6 +38,8 @@ uniform vec3 near_t1 = vec3(1.0, 0.0, 0.0);
 uniform vec3 near_t2 = vec3(0.0, 0.0, 1.0);
 uniform float near_r = 0.0;                      // its reach (the far sphere leaves it inside that: 0 none)
 uniform float obj_scale = 1.0;                   // (the far sphere: a unit sphere - its radius)
+uniform vec4 dry_cuts[128];                      // the carves dug in dry land (CosmosVoxels._dry_cuts): planet-local middle, radius -
+uniform int dry_n = 0;                           // the water not drawn inside them (a pit below its level: its earth, not the sea's face)
 
 varying vec3 v_obj;      // planet-local
 varying vec2 v_uv;       // (a river: m down it, across it -1 .. 1)
@@ -96,6 +98,12 @@ vec4 view_at(vec2 uv, mat4 inv_proj) {
 void fragment() {
 	vec3 up = normalize(v_obj);
 	float dist = length(VERTEX);
+	for (int i = 0; i < dry_n; i++) {
+		vec3 dc = v_obj - dry_cuts[i].xyz;
+		if (dot(dc, dc) < dry_cuts[i].w * dry_cuts[i].w) {
+			discard;
+		}
+	}
 	if (body == 0 && near_r > 0.0 && length(v_obj - near_c) < near_r * 0.9) {
 		discard;   // (the near grid's)
 	}

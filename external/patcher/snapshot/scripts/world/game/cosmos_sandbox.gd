@@ -50,10 +50,16 @@ func _process(delta: float) -> void:
 # --- Who's who by the field ------------------------------------------------------------
 
 ## A city's people beside its landing field: [role, spot from the field's middle (CosmosTown.port)] -
-## the ore buyer and the local pilot out by the field, the courier's office the clerk behind
-## the logistics house's counter (CosmosTown.LOGISTICS).
+## the ore buyer and the local pilot each just inside their own house's door (OFFICES), the courier's
+## office the clerk behind the logistics house's counter (CosmosTown.LOGISTICS).
 static func spots() -> Array:
-	return [["vendor", Vector3(-30.0, 0.0, -7.0)], ["courier", Vector3(-46.0, 0.0, 13.0)], ["pilot", Vector3(-12.0, 0.0, 22.0)]]
+	return [["vendor", Vector3(-28.0, 0.0, -24.0)], ["courier", Vector3(-46.0, 0.0, 13.0)], ["pilot", Vector3(-28.0, 0.0, 24.0)]]
+
+
+## The ore buyer's and the local pilot's houses on the field's corners by the town (town-local, a city's - CosmosTown
+## builds them): [role, min corner (x, z), max corner, where along its side the door is (0..1)] - one storey,
+## two cells square, the door on the field's side (+x), their keeper standing just in from it (spots).
+const OFFICES := [["vendor", Vector2(89.5, -30.0), Vector2(97.5, -22.0), 1.0], ["pilot", Vector2(89.5, 22.0), Vector2(97.5, 30.0), 0.0]]
 
 
 func prompt_for(x: Node) -> Array:
@@ -224,7 +230,7 @@ func courier_talk(x: Node) -> Array:
 		choices.append(_bye(x))
 		if choices.size() > 1 and str(choices[0][0]).begins_with("Hand over"):
 			return [[[_who(x), "From %s, for our house - signed for on the spot." % str(p.get("from", "?"))]], choices]
-		var how := "the local pilot by the field flies there - for a fee" if dest["kind"] == "station" or dest.get("planet", "") != here_pl else "the main road runs there"
+		var how := "the local pilot by the field flies there - for a fee" if dest["kind"] == "station" or dest.get("planet", "") != here_pl else "the main road runs there, or the local pilot by the field flies you - for a fee"
 		return [[[_who(x), "Yours is for %s - %s." % [dest["label"], how]]], choices]
 	for j in jobs_from(x.town):
 		var job: Dictionary = j
@@ -363,22 +369,29 @@ func _pilot(x: Node) -> void:
 		var fee: int = o[1]
 		choices.append(["Fly me to %s - %d dr" % [o[0], fee], func(): _hire(x, d, fee)])
 	choices.append(_bye(x))
-	cosmos.converse([[_who(x), "Need a ride off-world? I fly to the other worlds' towns, the stations - and through the gates. Pay up front."]], choices)
+	cosmos.converse([[_who(x), "Need a ride? I fly to this world's other cities, the other worlds' towns, the stations - and by hyperdrive to the stars near. Pay up front."]], choices)
 
 
 ## Where a pilot of town `t` flies you, and for how much: [[label, fee, destination]] -
 ## your package's place first, a city on each other world, the system's stations,
-## the systems through its gates and one gate on (RIDE_JUMPS).
+## the stars its hyperdrive reaches in a jump or two (RIDE_JUMPS of RIDE_REACH light-years).
 const RIDE_JUMPS := 2
-const JUMP_FEE := 150            # dr a jump (and a run to the gate: JUMP_BASE)
+const RIDE_REACH := 26.0         # ly a jump (a shuttle's hyperdrive)
+const JUMP_FEE := 150            # dr a jump (and a run out to jump: JUMP_BASE)
 const JUMP_BASE := 60
 
 
 func ride_offers(t: Node) -> Array:
 	var dests: Array = []
 	var p := package()
-	if not p.is_empty() and str(p["dest"].get("kind", "")) in ["town", "station"] and str(p["dest"].get("planet", "")) != str(t.planet.rec.get("name", "")):
-		dests.append(p["dest"])   # (one for a city on this world: along its roads)
+	var here_pl := str(t.planet.rec.get("name", ""))
+	var here := str(t.site.get("name", ""))
+	if not p.is_empty() and str(p["dest"].get("kind", "")) in ["town", "station"] \
+			and not (str(p["dest"].get("town", "")) == here and str(p["dest"].get("planet", "")) == here_pl):
+		dests.append(p["dest"])   # (your package's place, wherever it is - on this world too: always offered)
+	for s in t.planet.towns:   # (the other cities of this world: a hop over the roads)
+		if str(s.get("kind", "")) == "city" and str(s["name"]) != here:
+			dests.append({"kind": "town", "planet": here_pl, "town": str(s["name"]), "label": "%s on %s" % [s["name"], here_pl]})
 	for pl: CosmosPlanet in cosmos.planets:
 		if pl == t.planet or pl.towns.is_empty():
 			continue
@@ -392,8 +405,8 @@ func ride_offers(t: Node) -> Array:
 	var out: Array = []
 	for d in dests:
 		var key := str(d["label"])
-		if seen.has(key) or out.size() >= 6:
-			continue
+		if seen.has(key) or (d["kind"] == "station" and out.filter(func(o): return o[2]["kind"] == "station").size() >= 6):
+			continue   # (the stations: six at most - the towns all)
 		seen[key] = true
 		var node := _dest_node(d)
 		if node == null:
@@ -404,8 +417,9 @@ func ride_offers(t: Node) -> Array:
 	return out
 
 
-## The systems a ride reaches from here: through this system's gates, and one gate on
-## (each with a station to set you down at) - [{kind "system", sys, via (the first gate's), jumps, label, fee}].
+## The systems a ride reaches from here: the stars its hyperdrive reaches in a jump, or
+## two (each with a station to set you down at) - [{kind "system", sys, via (the first
+## jump's star), jumps, label, fee}], the nearest few.
 func systems_near() -> Array:
 	var here := str(cosmos.system_id)
 	var out: Array = []
@@ -414,16 +428,13 @@ func systems_near() -> Array:
 	for jumps in range(1, RIDE_JUMPS + 1):
 		var next: Array = []
 		for e in ring:
-			var gates: Dictionary = Galaxy.system(str(e[0])).get("gates", {})
-			for to in gates:
-				var sid := str(to)
+			for nb in Galaxy.stars_within(str(e[0]), RIDE_REACH):
+				var sid := str(nb[0])
 				if seen.has(sid) or not Galaxy.systems.has(sid):
 					continue
 				seen[sid] = true
 				var via: String = sid if jumps == 1 else str(e[1])
 				next.append([sid, via])
-				if jumps == 1 and cosmos._gate_to(sid) == null:
-					continue
 				if (Galaxy.system(sid).get("stations", []) as Array).is_empty():
 					continue   # (nowhere to set you down)
 				out.append({"kind": "system", "sys": sid, "via": via, "jumps": jumps, "fee": JUMP_BASE + JUMP_FEE * jumps,
@@ -437,7 +448,7 @@ func _dest_node(d: Dictionary) -> Node3D:
 	if d["kind"] == "station":
 		return cosmos._station_by_id(str(d["id"]))
 	if d["kind"] == "system":
-		return cosmos._gate_to(str(d["via"]))
+		return cosmos.exit_to(str(d["via"]), true)   # (where it jumps out: toward the first star)
 	for pl: CosmosPlanet in cosmos.planets:
 		if str(pl.rec.get("name", "")) == str(d["planet"]):
 			return pl
@@ -451,7 +462,7 @@ func ride_to(d: Dictionary) -> Dictionary:
 		return {"station": st} if st else {}
 	if d["kind"] == "system":
 		var g := _dest_node(d)
-		return {"gate": g, "sys": str(d["sys"])} if g else {}
+		return {"exit": g, "sys": str(d["sys"])} if g else {}
 	var dpl: CosmosPlanet = _dest_node(d)
 	if dpl:
 		for s in dpl.towns:
@@ -508,7 +519,7 @@ func _captain(x: Node) -> void:
 		var fee: int = o[1]
 		choices.append(["Fly me to %s - %d dr" % [o[0], fee], func(): hire_captain(x, d, fee)])
 	choices.append(bye)
-	cosmos.converse([[who, "%s - that's my shuttle on pad %d. A ride? This system's stations, the other worlds - and through the gates. Pay up front." % [who, int(x.get_meta("pad", 1))]]], choices)
+	cosmos.converse([[who, "%s - that's my shuttle on pad %d. A ride? This system's stations, the other worlds - and by hyperdrive to the stars near. Pay up front." % [who, int(x.get_meta("pad", 1))]]], choices)
 
 
 ## Pilot `x` hired: the fee taken, his ship yours to `d` - he walks back to it, you after him.

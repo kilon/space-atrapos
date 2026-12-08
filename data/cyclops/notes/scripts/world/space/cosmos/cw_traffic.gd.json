@@ -41,10 +41,10 @@
    "change": "The record keeps its state; the economy (Galaxy) moves it on."
   },
   "func _sync_traders": {
-   "hash": "9294f9f79d28",
+   "hash": "be856eabdc89",
    "role": "Flies, as ships, every economy trader that is in this system and not yet flown.",
-   "how": "Forgets ships that were freed; for each trader here whose hull is ready, makes a CosmosNpcShip tied to its record, parks it on a free station pad if docked, or puts it along its leg at its recorded fraction; stops after 2 ms and resumes shortly after.",
-   "why": "Traders are records in Galaxy until you're near; making them visible on demand keeps the economy and the scene the same traders.",
+   "how": "Forgets ships that were freed; for each trader here whose hull is ready, makes a CosmosNpcShip tied to its record, parks it on a free station pad if docked, or puts it along its leg at its recorded fraction - with the hyperdrive's `npc_flash` if it has just come out of its jump at an exit; stops after 2 ms and resumes shortly after.",
+   "why": "Traders are records in Galaxy until you're near; making them visible on demand keeps the economy and the scene the same traders. The flash only once the system is built, so arrivals seen during loading don't flash.",
    "change": "A trader not placed (no pad, no leg) is skipped and tried again next pass. `live` marks records the scene owns - Galaxy must not move those itself."
   },
   "func _station_by_id": {
@@ -54,33 +54,26 @@
    "why": "Trader records name stations by id.",
    "change": "Returns null if the station isn't in this system."
   },
-  "func _gate_to": {
-   "hash": "bf1a6d7db26a",
-   "role": "Finds the jump gate leading to a given system.",
-   "how": "A loop over `gates` comparing `to`.",
-   "why": "Trader legs name systems; ships fly to gates.",
-   "change": "Returns null when no gate leads there."
-  },
   "func leg_nodes": {
-   "hash": "5abe81569dda",
-   "role": "The two ends of a trader's current leg here: where it came in (gate or station) and where it's going.",
-   "how": "Start: the gate from its previous system, else its station; end: `leg_end`.",
+   "hash": "f775d2a10479",
+   "role": "The two ends of a trader's current leg here: where it came in (the exit from its previous system, or its station) and where it's going.",
+   "how": "Start: `exit_to(from_sys)` if it came from another system, else its station; end: `leg_end`.",
    "why": "Used both to place a trader along its leg and to measure how far it had got when you leave.",
    "change": "Returns [] when either end is missing - callers then skip the trader."
   },
   "func leg_end": {
-   "hash": "aca8aebf7126",
-   "role": "Where a trader's leg in this system ends: the gate to its next system, or its destination station.",
-   "how": "Looks at the record's remaining legs.",
+   "hash": "99ffb6f160e1",
+   "role": "Where a trader's leg in this system ends: the exit toward its next system, or its destination station.",
+   "how": "Looks at the record's remaining legs: `exit_to` the next leg's system, else the station by id.",
    "why": "CosmosNpcShip asks it for its next destination after leaving a pad.",
    "change": "Legs come from Galaxy's route planning; keep their `system` keys."
   },
   "func trader_jumped": {
-   "hash": "561c688e484a",
-   "role": "A trader gone through a gate: on in the economy, its next leg begun.",
-   "how": "If you're aboard, you go through with it (`_ride_through`); otherwise forgets the ship and calls `Galaxy.leg_done`.",
-   "why": "The economy continues the journey off-screen.",
-   "change": "Called by CosmosNpcShip at the gate."
+   "hash": "72e5a900a34f",
+   "role": "A trader at its exit jumps out: on in the economy, its next leg begun.",
+   "how": "If you're aboard, you go with it (`_ride_through`); otherwise the hyperdrive's `npc_flash` where it was, the ship forgotten and freed, and `Galaxy.leg_done` on its record.",
+   "why": "The economy continues the journey off-screen; the flash shows it left by its drive rather than vanishing.",
+   "change": "Called by CosmosNpcShip within 260 m of its exit."
   },
   "func _release_traders": {
    "hash": "5a9db7e58ab0",

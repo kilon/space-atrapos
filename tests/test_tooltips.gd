@@ -282,7 +282,7 @@ func _deeper(id: String, t: Node, out: Dictionary) -> void:
 			t.mat_tools.pick("preset:Gold")
 			await _frames()
 			scan(m, out)
-			t.set_left_tab("models")
+			t.set_left_tab("code")
 			t.enter_edit(true)
 			await _frames()
 			scan(m, out)
@@ -297,7 +297,7 @@ func _deeper(id: String, t: Node, out: Dictionary) -> void:
 			t.set_left_tab("code")   # (the generators' tab)
 			await _frames()
 			scan(m, out)
-			t.set_left_tab("models")
+			t.set_left_tab("code")
 			t.dirty = false
 			m.focus("code")
 		"anim":

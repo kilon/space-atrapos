@@ -34,7 +34,7 @@ extends RefCounted
 const MeshEditorScript := preload("res://scripts/editor/mesh_editor.gd")
 ## Generators' categories' icons in the browser (the rest: Morpheas's own).
 const CAT_ICONS := {"Ships": "ships", "Stations": "stations", "Monsters": "enemy", "Towns": "buildings", "Roads": "terrain",
-	"Flora": "terrain", "Fauna": "zoo", "Characters": "characters", "Rocks": "asteroid", "Interiors": "building", "Planets": "planets",
+	"Flora": "terrain", "Fauna": "zoo", "Characters": "characters", "Weapons": "enemy", "Rocks": "asteroid", "Interiors": "building", "Planets": "planets",
 	"Underwater": "planets", "Building": "wall", "Space": "suns", "Effects": "effects", "Items": "ui_cargo", "Minerals": "asteroid",
 	"Textures": "paint", "Custom": "morpheas"}
 ## The most triangles the base parts made editable solids in one go may have (more: refused - each solid's
@@ -148,10 +148,12 @@ func take_toolbar(row: Container) -> void:
 # --- The browser: the Generated tab ------------------------------------------------------------
 
 ## A generator's knob that picks what it makes - its type or its size: one entry a value in the Generated
-## tab. The first knob with a list of choices, but not one that only poses or frames what's made.
-const NOT_TYPES := ["pose", "view", "look", "cutaway"]
-## (Ship sizes in Morpheas's own scale - small / big - not entries: the classes at their true size are.)
-const NOT_ENTRIES := {"ship": ["small", "big"]}
+## tab. The first knob with a list of choices, but not one that only poses or frames what's made - or who
+## wears it (a piece of armour or a weapon is one entry, its wearer a knob).
+const NOT_TYPES := ["pose", "view", "look", "cutaway", "wearer"]
+## (Ship sizes in Morpheas's own scale - small / big - not entries: the classes at their true size are; nor a
+## lineup of every piece - "all" - each piece is an entry of its own.)
+const NOT_ENTRIES := {"ship": ["small", "big"], "sea_life": ["all"], "build_kit": ["all"]}
 ## Whether type `v` of generator `id` is an entry of the Generated tab: not in NOT_ENTRIES, and - the plants' levels
 ## of detail - a plant with a chain of levels (the grasses and flowers fade out instead: nothing to show).
 static func _entry(id: String, v: Variant) -> bool:
@@ -216,6 +218,66 @@ func current_name() -> String:
 		v = m.params.get(str(k[0]))
 	var emp: Variant = m.emp if not (a.get("empires", []) as Array).is_empty() else null
 	return asset_name(host, emp, v, inside)
+
+
+## Where the viewport's Inside / Outside button goes from what it shows now: an asset with insides - its insides
+## (its type or size handed on: a Minoan fighter's own rooms); an inside - the asset it's the inside of (the same type
+## back) - {id, set, emp, inside: going in}; {} when it has neither.
+func inside_target() -> Dictionary:
+	var a: Dictionary = m.adapter
+	var id := str(a.get("id", ""))
+	if id == "":
+		return {}
+	if INSIDES.has(id):
+		var ins: Array = INSIDES[id]
+		var k := type_knob(a)
+		var v: Variant = m.params.get(str(k[0])) if not k.is_empty() else null
+		if MorpheasAdapters.find(m.adapters, str(ins[0])).is_empty():
+			return {}
+		return {"id": str(ins[0]), "set": _inside_set(str(ins[0]), {} if str(ins[1]) == "" or v == null else {str(ins[1]): v}), "emp": m.emp, "inside": true}
+	for owner in INSIDES:
+		if str(INSIDES[owner][0]) == id:
+			var oa := MorpheasAdapters.find(m.adapters, str(owner))
+			if oa.is_empty():
+				return {}
+			var set := {}
+			var k := type_knob(oa)
+			var via := str(INSIDES[owner][1])
+			if via != "" and not k.is_empty() and m.params.has(via):
+				set[str(k[0])] = m.params[via]
+			return {"id": str(owner), "set": set, "emp": m.emp, "inside": false}
+	return {}
+
+
+## The viewport's button to the asset's insides, or out of them to the asset (top middle of the view; made when
+## missing - a child of the view found by its name, InsideOutside): shown only when there's somewhere to go.
+func inside_button() -> void:
+	var v: Control = m.get("view")
+	if v == null:
+		return
+	var b := v.get_node_or_null("InsideOutside") as Button
+	var to := {} if not scene_is_gen() else inside_target()
+	if b == null:
+		if to.is_empty():
+			return
+		b = m._btn("Inside", "building", "", "", func():
+			var t := inside_target()
+			if not t.is_empty():
+				m.select(str(t["id"]), t["set"], t["emp"]), "Inside")
+		b.name = "InsideOutside"
+		v.add_child(b)
+		var place := func():
+			if is_instance_valid(b):
+				b.position = Vector2(roundf((v.size.x - b.size.x) * 0.5), 8)
+		v.resized.connect(place)
+		b.resized.connect(place)
+	b.visible = not to.is_empty()
+	if to.is_empty():
+		return
+	var going_in := bool(to["inside"])
+	EditorIcons.dress(b, "building" if going_in else "exit", EditorIcons.tip("Go inside" if going_in else "Go outside", "",
+		"Opens this asset's insides (its rooms, its port), the same type and empire." if going_in else "Back out to the asset these are the insides of, the same type and empire."), "Inside" if going_in else "Outside")
+	b.position = Vector2(roundf((v.size.x - b.size.x) * 0.5), 8)
 
 
 ## An entry's knobs, an interior's with its ceiling on (no cutaway: you're put inside it).
@@ -310,24 +372,30 @@ func build_gen_tab() -> void:
 	list_view(str(ed.list_view))
 
 
-## The models' tab of the browser as Morpheas shows it: Static - the assets not made by code.
+## No Static tab in Morpheas (since 2026-12-07 every asset is made by code - no model files): the browser's models tab
+## taken away, Generated first and the one opened.
 func _static_tab() -> void:
 	var tb: Button = ed._tab_btns.get("models")
-	if tb == null or not is_instance_valid(tb):
-		return
-	tb.tooltip_text = EditorIcons.tip("Static", "", "The assets not made by code: models - every .glb, .gltf, .obj and mesh resource in the game (and your mod), and yours.\nDouble-click one to open it; hover one: its picture, big.")
-	if ed._filter:
-		ed._filter.placeholder_text = "Find a static asset..."
+	if tb and is_instance_valid(tb):
+		ed._tab_btns.erase("models")
+		tb.get_parent().remove_child(tb)
+		tb.queue_free()
+	var gb: Button = ed._tab_btns.get("code")
+	if gb and is_instance_valid(gb):
+		gb.get_parent().move_child(gb, 0)
+	ed._models_box.visible = false
+	if ed.left_tab == "models" or not ed._tab_btns.has(ed.left_tab):
+		ed.set_left_tab("code")
 
 
-## The Generated list as the Static list is: "icons" (big icons, the name under) or "details".
+## The Generated list: "icons" (big icons, the name under) or "details".
 func list_view(v: String) -> void:
 	if gen_list == null:
 		return
 	if v == "icons":
 		gen_list.icon_mode = ItemList.ICON_MODE_TOP
 		gen_list.max_columns = 0
-		gen_list.fixed_icon_size = Vector2i(72, 72)   # (its turntable, as big as the Static tab's)
+		gen_list.fixed_icon_size = Vector2i(72, 72)   # (its turntable, big)
 		gen_list.fixed_column_width = 128
 		gen_list.same_column_width = true
 		gen_list.max_text_lines = 3   # (the generator's name and the type or size under it: wrapped, not cut)
@@ -464,6 +532,7 @@ func set_stage(s: String) -> void:
 		ed._say("%s - ECurves." % (ed.path.get_file() if ed.path != "" else "A new model"))
 	else:
 		m._say("")
+	inside_button()   # (the view's Inside / Outside: where the asset has insides, or is one)
 
 
 ## The generator's controls shown while the scene is its (its seed, empire, knobs, bones); "Add the

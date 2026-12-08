@@ -136,6 +136,14 @@ func _world(pl: CosmosPlanet) -> Dictionary:
 func _process(delta: float) -> void:
 	if cosmos == null or not cosmos.get("built"):
 		return
+	if get_node_or_null("Rivers") == null:   # (the river boats: a child of its own - river_boats.gd)
+		var rv: Node = load("res://scripts/world/sea/river_boats.gd").new()
+		rv.name = "Rivers"
+		add_child(rv)
+	if get_node_or_null("Kraken") == null:   # (the giant squid, the wrecks it leaves: a child of its own - sea_kraken.gd)
+		var kr: Node = load("res://scripts/world/life/sea_kraken.gd").new()
+		kr.name = "Kraken"
+		add_child(kr)
 	var f: Node3D = cosmos.focus()
 	if f == null:
 		return
@@ -182,7 +190,7 @@ func _process(delta: float) -> void:
 		var fp := f.global_position
 		for id in W["ships"]:
 			var s: SeaShip = W["ships"][id]
-			if is_instance_valid(s):
+			if is_instance_valid(s) and not s.has_meta("kraken"):   # (one the giant squid holds: posed by it - sea_kraken.gd)
 				# (past FAR_POSE_M: posed POSE_FAR_HZ times a second - each pose five wave heights; near, every frame)
 				s.pose_acc += delta
 				if s.pose_acc < 1.0 / POSE_FAR_HZ and s.global_position.distance_squared_to(fp) > FAR_POSE_M * FAR_POSE_M:
@@ -224,6 +232,11 @@ func _ships(pl: CosmosPlanet, W: Dictionary, fl: Vector3, near: bool, t: float) 
 		var ln: Dictionary = e[0]
 		var is_boat: bool = e[1]
 		var id := str(ln["id"])
+		if CosmosGame.extra.has("sea_sunk") and load("res://scripts/world/life/sea_kraken.gd").sunk(_key(pl), id, t):   # (sunk by the giant squid: gone till her replacement sails)
+			if ships.has(id) and ships[id] != aboard:
+				(ships[id] as Node).queue_free()
+				ships.erase(id)
+			continue
 		var st := SeaTraffic.boat_state(ln, t) if is_boat else SeaTraffic.state(ln, t)
 		var d := fl.distance_to((st["dir"] as Vector3) * pl.radius)
 		var s: SeaShip = ships.get(id)
@@ -682,6 +695,11 @@ func prompt() -> Array:
 	var w: CosmosWalker = cosmos.get("walker")
 	if w == null:
 		return []
+	var rv := get_node_or_null("Rivers")   # (aboard a river barge: river_boats.gd)
+	if rv and rv.has_method("prompt"):
+		var r: Array = rv.prompt()
+		if not r.is_empty():
+			return r
 	var s := _aboard()
 	if s:
 		if not w.seat.is_empty():
@@ -707,6 +725,11 @@ func prompt() -> Array:
 func use(id: String) -> void:
 	var w: CosmosWalker = cosmos.get("walker")
 	if w == null:
+		return
+	if id.begins_with("sea:river:"):   # (a river barge's: river_boats.gd)
+		var rv := get_node_or_null("Rivers")
+		if rv:
+			rv.use(id.trim_prefix("sea:"))
 		return
 	if id == "sea:stand":
 		w.stand_up()

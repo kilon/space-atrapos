@@ -8,9 +8,10 @@ extends RefCounted
 ## Without the rifle: idle, guard (the fighting stance), walk, run, the martial arts - jab, cross, hook, uppercut,
 ## elbow, knee, front (kick), side (kick), round (house kick), spin (back kick), sweep, flykick, palm - leap (a flip
 ## through the air), cast_bolt / cast_sky / cast_dome / cast_summon (spells), hit, block, ko, climb, climb_side,
-## slide, sit (a 0.46 m chair), stool (a 0.80 m bar stool), carry / carry_idle (a crate in both hands), put_down /
+## slide, sit (a 0.46 m chair), stool (a 0.80 m bar stool), sleep (on his back on a bed: its root on the mattress, his
+## feet forward of it, his head behind), carry / carry_idle (a crate in both hands), put_down /
 ## pick_up (PUT_RELEASE, PICK_GRIP), console, yield / yield_idle and the labrys's moves (the Minotaur's alone),
-## swim / swim_idle, dive / dive_idle. With it: gun_idle, gun_walk, gun_run, raise, fire (draw / holster: the
+## swim / swim_idle, dive / dive_idle, fish_cast / fish_wait / fish_reel (a fishing rod in the right hand). With it: gun_idle, gun_walk, gun_run, raise, fire (draw / holster: the
 ## automaton's hip compartment). "marks": the frame a strike lands ("hit"), a spell lets go ("cast"), the feet leave /
 ## touch the ground ("off", "land"), the hands let go of the crate / take it ("release", "grip"); "box": the crate's
 ## middle each frame (left, forward, up). Positions are (to its left, forward, up) in metres.
@@ -801,6 +802,50 @@ func pick_up() -> Array:
 	return [_fit(poses, cs), box]
 
 
+# ------------------------------------------------------------------ fishing (the automaton's: the rod in its right hand)
+
+## Holding the rod out over the water: the right hand forward at the chest's height, the left on the reel below it.
+func _rod_hold() -> Dictionary:
+	return P(STAND, {"pelvis": Vector3(0.0, -0.02, -0.02), "lean": 3.0, "hpitch": 8.0, "pyaw": -6.0,
+			"footL": ["w", Vector3(0.15, 0.08, 0)], "footR": ["w", Vector3(-0.16, -0.08, 0)], "fyawR": 22.0,
+			"handR": ["w", Vector3(-0.17, 0.4, 1.06)], "elbowR": Vector3(-1.0, -0.4, -0.5), "gripR": 1.0, "wristR": -12.0,
+			"handL": ["w", Vector3(-0.02, 0.33, 0.93)], "elbowL": Vector3(1.0, -0.3, -0.6), "gripL": 0.7, "wristL": -20.0})
+
+
+## The cast: the rod swung back over the right shoulder, then forward - the line let go at "cast" (frame 13) - and
+## back to the hold.
+func fish_cast() -> Array:
+	var hold := _rod_hold()
+	var back := P(hold, {"pelvis": Vector3(0.0, -0.06, -0.02), "lean": -6.0, "pyaw": -18.0, "twist": -14.0, "hpitch": -4.0,
+			"handR": ["w", Vector3(-0.22, -0.06, 1.58)], "elbowR": Vector3(-1.0, -0.2, 0.2), "wristR": 30.0,
+			"handL": ["w", Vector3(-0.06, 0.06, 1.36)], "elbowL": Vector3(1.0, -0.4, -0.2)})
+	var snap := P(hold, {"pelvis": Vector3(0.0, 0.06, -0.03), "lean": 11.0, "pyaw": 4.0, "twist": 8.0, "hpitch": 10.0,
+			"handR": ["w", Vector3(-0.15, 0.58, 1.3)], "wristR": -30.0,
+			"handL": ["w", Vector3(-0.03, 0.47, 1.14)]})
+	return K([[0, hold], [8, back, "o"], [10, back], [13, snap, "i"], [17, snap], [26, hold, "o"]])
+
+
+## Waiting for a bite: the hold, breathing.
+func fish_wait(n := 48) -> Array:
+	return breathe(_rod_hold(), n, {"amp": 0.006, "arms": 0.004})
+
+
+## Reeling in: the rod raised and leaning back against the pull, the left hand turning the reel's handle round.
+func fish_reel(n := 20) -> Array:
+	var base := P(_rod_hold(), {"lean": -5.0, "pelvis": Vector3(0.0, -0.05, -0.03), "hpitch": 4.0,
+			"handR": ["w", Vector3(-0.17, 0.34, 1.16)]})
+	var out := []
+	for i in n:
+		var a := TAU * i / n
+		var p := full(base)
+		p["handL"] = ["w", Vector3(0.02, 0.33 + 0.05 * cos(a), 0.97 + 0.05 * sin(a))]
+		p["wristL"] = -20.0 + 18.0 * sin(a)
+		var q: Vector3 = p["handR"][1]
+		p["handR"] = ["w", Vector3(q.x, q.y + 0.01 * sin(a * 2.0), q.z + 0.012 * sin(a * 2.0 + 0.5))]
+		out.append(p)
+	return out
+
+
 # ------------------------------------------------------------------ at a console
 
 static func _on(i: int, spans: Array) -> float:
@@ -928,6 +973,30 @@ func ko(guard = null) -> Array:
 			"elbowR": Vector3(-1, -0.2, 0), "gripL": 0.3, "gripR": 0.3, "gun": null})
 	var settle := P(flat, {"pelvis": Vector3(0.0, -0.80, -0.80), "footL": ["p", Vector3(0.14, 0.08, -0.84)]})
 	return K([[0, guard], [4, reel, "snap"], [8, fall_, "i"], [12, flat, "i"], [14, settle, "o"], [17, flat], [20, flat]])
+
+
+## Asleep on his back (a bed's, a bunk's - the ships' crews': ShipCrew), laid out flat - his pelvis over the root (on
+## the mattress), his legs out straight forward of it, his head back on the pillow behind - his hands folded on his
+## belly, breathing slow and deep. A loop of `n` frames.
+func sleep(n := 96) -> Array:
+	var lie := P(STAND, {"pelvis": Vector3(0.0, 0.0, -0.84), "pyaw": 0.0, "ppitch": -90.0, "lean": 0.0, "twist": 0.0,
+			"hfree": 1.0, "hyaw": 0.0, "hpitch": 12.0, "htilt": 0.0,
+			"footL": ["p", Vector3(0.12, 0.03, -0.86)], "footR": ["p", Vector3(-0.12, 0.03, -0.86)], "fpitchL": 62.0, "fpitchR": 58.0,
+			"fyawL": 14.0, "fyawR": 16.0, "kneeL": Vector3(0.15, 1.0, 0.0), "kneeR": Vector3(-0.15, 1.0, 0.0),
+			"handL": ["c", Vector3(0.09, 0.19, -0.44)], "elbowL": Vector3(1.0, -0.45, 0.0), "wristL": 10.0, "gripL": 0.3,
+			"handR": ["c", Vector3(-0.07, 0.2, -0.38)], "elbowR": Vector3(-1.0, -0.45, 0.0), "wristR": 10.0, "gripR": 0.3})
+	var out := []
+	for i in n:
+		var s := sin(TAU * i / n)
+		var p := full(lie)
+		p["lean"] = 1.6 * s   # (his chest rising and falling)
+		p["hpitch"] = 12.0 - 1.2 * s
+		var hl: Vector3 = p["handL"][1]
+		var hr: Vector3 = p["handR"][1]
+		p["handL"] = ["c", Vector3(hl.x, hl.y + 0.008 * s, hl.z)]
+		p["handR"] = ["c", Vector3(hr.x, hr.y + 0.008 * s, hr.z)]
+		out.append(p)
+	return out
 
 
 func yield_() -> Array:
@@ -1534,6 +1603,7 @@ func clips(skin := "automaton") -> Dictionary:
 		"put_down": {"poses": pd[0], "box": pd[1], "marks": {"release": PUT_RELEASE}},
 		"pick_up": {"poses": pu[0], "box": pu[1], "marks": {"grip": PICK_GRIP}},
 		"console": {"poses": console(120), "loop": true},
+		"sleep": {"poses": sleep(), "loop": true},
 	}
 	if skin == "automaton":
 		c.merge({
@@ -1559,6 +1629,9 @@ func clips(skin := "automaton") -> Dictionary:
 			"cast_sky": {"poses": cast_sky(), "marks": {"cast": 12}},
 			"cast_dome": {"poses": cast_dome(), "marks": {"cast": 11}},
 			"cast_summon": {"poses": cast_summon(), "marks": {"cast": 12}},
+			"fish_cast": {"poses": fish_cast(), "marks": {"cast": 13}},
+			"fish_wait": {"poses": fish_wait(), "loop": true},
+			"fish_reel": {"poses": fish_reel(), "loop": true},
 		}, true)
 	elif skin == "pirate":
 		c.merge({

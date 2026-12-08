@@ -25,6 +25,7 @@ extends RefCounted
 
 const SMALL := 13.0            # the half length (m) Morpheas shows a small design at - a big one
 const BIG := 40.0
+const HATCH_AT := 0.45         # a big ship's cargo hatch: this far from its nose to its stern (its hold's - TraderInteriorLook)
 const VARIANTS := 2
 const BIG_KINDS := ["trader", "freighter", "hauler"]
 
@@ -77,7 +78,7 @@ const PARTS := [
 		["Canopy", [
 			["cockpit_type", 0, ["the design's own", "long", "wide", "bubble", "armoured"], "The cockpit's glass: its shape, or none (armoured)."],
 			["canopy_ribs", 3, 2, 8, "The ribs across the canopy's glass."],
-			["canopy_frame", 1.0, 0.3, 3.0, "How heavy the canopy's frame is (x its own)."],
+			["canopy_frame", 1.0, 0.3, 3.0, "How heavy the canopy's frame is (x its own: thin - the view between)."],
 			["rib_depth", 0.04, 0.0, 0.2, "How far the canopy's ribs stand off the glass (m)."],
 			["spine_rib", 1.0, 0.0, 3.0, "The rib along the canopy's middle (x its own; 0 none)."],
 			["side_rails", 1.0, 0.0, 3.0, "The rails along the canopy's sides (x their own; 0 none)."],
@@ -88,13 +89,13 @@ const PARTS := [
 			["seat_recline", 0.0, -0.3, 0.6, "The seats' backs leaning further back (rad)."],
 			["seat_height", 0.0, -0.2, 0.3, "The seats raised or lowered (m)."],
 			["headrest_size", 1.0, 0.0, 2.0, "The headrests (x their own; 0 none)."],
-			["seat_position", 0.62, 0.3, 0.9, "Where the seats stand under the canopy (its front 0 .. its back 1)."],
+			["seat_position", 0.52, 0.3, 0.9, "Where the seats stand under the canopy (its front 0 .. its back 1): forward, the glass all round."],
 		]],
 		["Console", [
 			["console_size", 1.0, 0.4, 1.6, "The console before the seats (x its own)."],
 			["console_tilt", -0.5, -1.2, 0.2, "How far the console leans back (rad)."],
-			["console_position", 0.24, 0.05, 0.5, "Where the console stands (the canopy's front 0 .. its back 1)."],
-			["tub_depth", 1.3, 0.8, 2.0, "How deep the cockpit's floor is under the glass (m)."],
+			["console_position", 0.2, 0.05, 0.5, "Where the console stands (the canopy's front 0 .. its back 1)."],
+			["tub_depth", 1.45, 0.8, 2.0, "How deep the cockpit's floor is under the glass's top (m; deeper where the glass reaches lower)."],
 			["cockpit_lamp", 1.0, 0.0, 4.0, "The lamp over the console (x its own; 0 none)."],
 		]],
 	]],
@@ -464,7 +465,7 @@ static func place(root: Node3D, empire: String, kind: String, reach: float, seed
 		var gl := MeshInstance3D.new()
 		gl.name = "Glass"
 		gl.mesh = e["glass"]
-		gl.material_override = EmpireKit.glass()
+		gl.material_override = EmpireKit.canopy()
 		gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(gl)
 	for x in e["extra"]:   # (the parts a generator layer added - Recipes)
@@ -507,6 +508,9 @@ static func design(emp: String, big: bool, v: int, reach: float, props := {}, sp
 	d.emp = emp
 	d.big = big
 	d.v = v
+	if big:
+		d.set_meta("hatch_at", HATCH_AT)   # (a cargo hatch in its starboard flank, into its hold - ShipKit.fuselage, CargoHatch)
+		d.set_meta("ports_at", true)   # (windows down its flanks where its lounge is - ShipKit.fuselage, TraderInteriorLook)
 	match emp:
 		"athens": _athens(d)
 		"sparta": _sparta(d)
@@ -600,46 +604,106 @@ static func _paint(n: int, top: int, upper: int, side: int, lower: int, keel: in
 		return keel
 
 
+## A canopy [z from, z to (unit space), ring steps half wide] made panoramic: on over the nose nearly to its tip,
+## wrapped down the flanks to their middle (a quarter of the way round from the top each side, a little more) -
+## the glass all round the pilot, the view ahead and down past the nose.
+static func _pano(can: Array, n: int) -> Array:
+	var z0 := float(can[0])
+	var z1 := float(can[1])
+	var l := z1 - z0
+	return [maxf(z0 - l * 0.6, -0.985), z1 + l * 0.08, maxi(int(can[2]), roundi(n * 0.27))]
+
+
 ## The canopy's frame and the cockpit under its glass (glass by the paint scheme: z0..z1 in unit space,
-## `k` ring steps half wide): ribs round it and along it; a dark tub, the pilots' seats, a lit console.
+## `k` ring steps half wide): thin ribs round it and along it; a well under it as deep as the glass reaches (its
+## floor, a bulkhead fore and aft), the pilots' seats forward, a low console before them with glowing screens
+## (under their sightline). The pilot's eyes: the layout's "pilot" (ship space).
 static func _canopy(d: ShipKit.Design, h: ShipKit.Hull, z0: float, z1: float, k: int, seats := 1) -> void:
 	var was := d.use("cockpit")
 	d.joint("hull", "cockpit", Vector3(0, h.top((z0 + z1) * 0.5 * d.S), (z0 + z1) * 0.5 * d.S), Vector3.UP, Vector3.FORWARD)
 	var a := z0 * d.S
 	var b := z1 * d.S
 	var tw := float(k) / h.n
-	var w := clampf(d.S * 0.006, 0.07, 0.16) * float(d.p("canopy_frame"))
+	var w := clampf(d.S * 0.0035, 0.045, 0.1) * float(d.p("canopy_frame"))
 	var ribs := int(d.p("canopy_ribs", 3))
 	if int(d.p("seats", 0)) > 0:
 		seats = int(d.p("seats", 0))
 	var rd := float(d.p("rib_depth", 0.04))
-	for z in range(ribs).map(func(i: int) -> float: return lerpf(a, b, float(i) / (ribs - 1))):
+	# (the frame out of the view ahead: the first rib at the glass's front edge, the rest - and the spine - over and
+	# behind the pilot's head; the rails along the glass's lower edges)
+	var sz := lerpf(a, b, float(d.p("seat_position", 0.52)))
+	var ra := lerpf(sz, b, 0.25)
+	for i in ribs:
+		var z := a if i == 0 else lerpf(ra, b, float(i - 1) / maxi(ribs - 2, 1))
 		ShipKit.band(d, h, z - w * 0.5, z + w * 0.5, EmpireKit.STEEL, rd, 0.0, tw + 0.004)
 	if float(d.p("side_rails")) > 0.0:
 		ShipKit.strip(d, h, tw, a, b, w * float(d.p("side_rails")), EmpireKit.STEEL, 3, 1.0, rd)
 	if float(d.p("spine_rib")) > 0.0:
-		ShipKit.strip(d, h, 0.0, a, b, w * 0.8 * float(d.p("spine_rib")), EmpireKit.STEEL, 3, 1.0, rd, false)
-	# The tub: its floor well under the glass, seats facing the nose, the console before them.
+		ShipKit.strip(d, h, 0.0, ra, b, w * 0.8 * float(d.p("spine_rib")), EmpireKit.STEEL, 3, 1.0, rd, false)
+	# The well: its floor under the glass (down to where the glass's edge is - nothing empty seen through it),
+	# never through the keel.
 	var zm := (a + b) * 0.5
-	var floor := h.top(zm) - float(d.p("tub_depth", 1.3))
+	var edge := h.pt(zm, tw).y
+	var floor := clampf(minf(h.top(zm) - float(d.p("tub_depth", 1.45)), edge - 0.12), h.bot(zm) + 0.35, h.top(zm) - 0.9)
 	var hw := h.hw_at(zm, floor + 0.5) - 0.12
 	var m := d.core
-	m.boxat(Vector3(hw * 2.0, 0.08, (b - a) * 0.96), Vector3(0, floor, zm), EmpireKit.IRON)
+	var nf := maxi(4, int((b - a) / 0.5))   # (the floor in steps along: as narrow as the hull towards the nose)
+	for i in nf:
+		var fa := lerpf(a, b, float(i) / nf)
+		var fb := lerpf(a, b, float(i + 1) / nf)
+		var ya := maxf(floor, h.bot(fa) + 0.08)
+		var yb := maxf(floor, h.bot(fb) + 0.08)
+		var xa := h.hw_at(fa, ya) - 0.05
+		var xb := h.hw_at(fb, yb) - 0.05
+		m.quad(Vector3(-xa, ya, fa), Vector3(xa, ya, fa), Vector3(xb, yb, fb), Vector3(-xb, yb, fb), EmpireKit.IRON, Vector3(0, floor - 1.0, (fa + fb) * 0.5))
+	for zb: float in [a + (b - a) * 0.02, b - (b - a) * 0.02]:   # (the bulkheads fore and aft: the section above the floor)
+		var c := Vector3(0, (floor + h.top(zb)) * 0.5, zb)
+		var ring: Array = [Vector3(-h.hw_at(zb, floor), floor, zb)]
+		for i in 25:
+			var p := h.pt(zb, 0.75 + 0.5 * i / 24.0 if i < 12 else 0.5 * (i - 12) / 24.0)
+			if i == 12:
+				p = h.pt(zb, 0.0)
+			if p.y > floor:
+				ring.append(Vector3(p.x * 0.97, minf(p.y, h.top(zb)) - 0.02, zb))
+		ring.append(Vector3(h.hw_at(zb, floor), floor, zb))
+		for i in ring.size() - 1:
+			m.tri(c, ring[i], ring[i + 1], EmpireKit.IRON, c + Vector3(0, 0, 1.0 if zb > zm else -1.0))
 	var xs := [0.0] if seats <= 1 or hw < 1.1 else [-hw * 0.45, hw * 0.45]
 	var ss := float(d.p("seat_size"))
+	# (the seats raised on a plinth to put the pilot's eyes up under the glass: the view over the nose)
+	var lift := maxf(h.top(sz) - 0.3 * ss - (floor + 1.3 * ss), 0.0) + float(d.p("seat_height", 0.0))
 	for x: float in xs:
-		var at := Vector3(x, floor + float(d.p("seat_height", 0.0)), lerpf(a, b, float(d.p("seat_position", 0.62))))
+		var at := Vector3(x, floor + lift, sz)
+		if lift > 0.02:
+			m.boxat(Vector3(0.62, lift, 0.7) * Vector3(ss, 1.0, ss), Vector3(x, floor + lift * 0.5, sz), EmpireKit.STEEL)
 		m.boxat(Vector3(0.56, 0.3, 0.6) * ss, at + Vector3(0, 0.3, 0) * ss, EmpireKit.STEEL)
 		m.boxat(Vector3(0.5, 0.12, 0.54) * ss, at + Vector3(0, 0.5, 0) * ss, EmpireKit.LEATHER)
 		m.box(Vector3(0.52, 0.86, 0.14) * ss, Transform3D(Basis(Vector3.RIGHT, 0.14 + float(d.p("seat_recline", 0.0))), at + Vector3(0, 0.92, 0.3) * ss), EmpireKit.LEATHER)
 		if float(d.p("headrest_size")) > 0.0:
 			m.boxat(Vector3(0.36, 0.2, 0.16) * ss * float(d.p("headrest_size")), at + Vector3(0, 1.4, 0.36) * ss, EmpireKit.CLOTH)
+	var eye := Vector3(xs[0], floor + lift + 1.3 * ss, sz + 0.08 * ss)
+	d.lay["pilot"] = eye
+	# The console: a low desk close before the seats (its top well under the pilot's sightline - the view over it),
+	# lying back to them, a row of small displays sunk into it in bezels, the outer ones turned in; a lit lip.
 	var cs := float(d.p("console_size"))
-	var cp := float(d.p("console_position", 0.24))
-	m.box(Vector3(hw * 1.7, 0.5, 0.5) * cs, Transform3D(Basis(Vector3.RIGHT, float(d.p("console_tilt", -0.5))), Vector3(0, floor + 0.62, lerpf(a, b, cp))), EmpireKit.IRON)
-	m.panel(Vector3(0, floor + 0.8, lerpf(a, b, cp) + 0.2), Vector3(hw * 0.7, 0, 0) * cs, Vector3(0, -0.16, 0.12) * cs, EmpireKit.SCREEN, Vector3(0, 0.7, 0.7))
+	var cz := sz - (0.75 + 0.5 * float(d.p("console_position", 0.2))) * ss
+	var ct := eye.y - 0.62 * ss   # (its top: ~35 degrees under the eyes)
+	var cw := minf(hw * 1.5, h.hw_at(cz, ct) * 1.7)
+	var tilt := Basis(Vector3.RIGHT, float(d.p("console_tilt", -0.5)) * 0.6)
+	m.boxat(Vector3(cw, ct - floor - 0.04, 0.32) * Vector3(1, 1, cs), Vector3(0, (ct + floor) * 0.5 - 0.02, cz), EmpireKit.STEEL)
+	m.box(Vector3(cw + 0.04, 0.05, 0.42) * Vector3(1, 1, cs), Transform3D(tilt, Vector3(0, ct, cz + 0.02)), EmpireKit.IRON)
+	var nd := 5
+	for kx: int in nd:
+		var f := float(kx) / (nd - 1) * 2.0 - 1.0
+		var sb := Basis(Vector3.UP, -0.3 * f) * tilt
+		var at := Vector3(cw * 0.4 * f, ct + 0.03, cz + 0.02 + 0.04 * absf(f))
+		var sw := cw * 0.07 * cs
+		m.panel(at, sb * Vector3(sw, 0, 0), sb * Vector3(0, 0, 0.09 * cs), EmpireKit.SCREEN, sb * Vector3.UP)
+		for bx in [-1.0, 1.0]:   # (its bezel: the display sunk between)
+			m.box(Vector3(0.025, 0.05, 0.2 * cs), Transform3D(sb, at + sb * Vector3(bx * (sw + 0.02), 0.0, 0.0)), EmpireKit.IRON)
+	m.boxat(Vector3(cw * 0.94, 0.025, 0.03), Vector3(0, ct - 0.05, cz + 0.17 * cs), EmpireKit.LAMP)
 	if float(d.p("cockpit_lamp")) > 0.0:
-		ShipKit.lamp(m, Vector3(0, floor + 0.5, lerpf(a, b, cp + 0.06) + 0.4), 0.04 * float(d.p("cockpit_lamp")))
+		ShipKit.lamp(m, Vector3(0, ct - 0.12, cz + 0.17 * cs), 0.04 * float(d.p("cockpit_lamp")))
 	d.use(was)
 
 
@@ -1048,9 +1112,10 @@ static func _athens(d: ShipKit.Design) -> void:
 	if d.big:
 		var secs := _big(1.0, 1.0, 3.4, 3.0)
 		var door := _door(d, secs)
+		var can := _pano([-0.9, -0.76, 4], ShipKit.RING)
 		var h := ShipKit.fuselage(d, secs, _paint(ShipKit.RING, EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.IRON,
-			[[-0.74, -0.7, EmpireKit.GOLD], [0.56, 0.6, EmpireKit.GOLD], [-0.9, -0.74, EmpireKit.ACCENT, 0.2]], [-0.9, -0.76, 4]), {"door": door, "cuts": [-0.9, -0.76, -0.74, -0.7, 0.56, 0.6]})
-		_canopy(d, h, -0.9, -0.76, 4, 2)
+			[[-0.74, -0.7, EmpireKit.GOLD], [0.56, 0.6, EmpireKit.GOLD], [-0.9, -0.74, EmpireKit.ACCENT, 0.2]], can), {"door": door, "cuts": [can[0], can[1], -0.74, -0.7, 0.56, 0.6]})
+		_canopy(d, h, can[0], can[1], can[2], 2)
 		_plating(d, h, "0", -0.66 * S, 0.5 * S, 0.21, 0.31, clampi(int(S / 3.4), 5, 16), 1, func(i: int, _r: int) -> int: return EmpireKit.MAIN if i % 3 != 1 else -1, 0.08)
 		_plating(d, h, "1", -0.66 * S, 0.5 * S, 0.34, 0.44, clampi(int(S / 4.2), 4, 14), 1, func(i: int, _r: int) -> int: return EmpireKit.ACCENT if i % 4 == 0 else EmpireKit.MAIN, 0.07)
 		# A temple amidships: its colonnade down both sides, the entablature and its frieze, a navy roof (each a part:
@@ -1105,9 +1170,10 @@ static func _athens(d: ShipKit.Design) -> void:
 	else:
 		var secs := _small(1.0, 1.0, 3.2, 3.0)
 		var door := _door(d, secs)
+		var can := _pano([-0.74, -0.42, 3], ShipKit.RING)
 		var h := ShipKit.fuselage(d, secs, _paint(ShipKit.RING, EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.IRON,
-			[[-0.36, -0.32, EmpireKit.GOLD], [0.5, 0.54, EmpireKit.GOLD]], [-0.74, -0.42, 3]), {"door": door, "cuts": [-0.74, -0.42, -0.36, -0.32, 0.5, 0.54]})
-		_canopy(d, h, -0.74, -0.42, 3)
+			[[-0.36, -0.32, EmpireKit.GOLD], [0.5, 0.54, EmpireKit.GOLD]], can), {"door": door, "cuts": [can[0], can[1], -0.36, -0.32, 0.5, 0.54]})
+		_canopy(d, h, can[0], can[1], can[2])
 		_plating(d, h, "0", -0.3 * S, 0.48 * S, 0.2, 0.31, 5, 1, func(i: int, _r: int) -> int: return EmpireKit.MAIN if i != 2 else -1, 0.05)
 		_plating(d, h, "1", -0.6 * S, 0.5 * S, 0.34, 0.44, 6, 1, func(i: int, _r: int) -> int: return EmpireKit.ACCENT if i % 3 == 0 else EmpireKit.MAIN, 0.045)
 		var y := 0.0
@@ -1148,11 +1214,11 @@ static func _sparta(d: ShipKit.Design) -> void:
 	var S := d.S
 	var secs := _big(0.92, 0.95, 6.0, 5.0) if d.big else _small(0.95, 1.0, 6.0, 5.0)
 	var door := _door(d, secs)
-	var can := [-0.9, -0.76, 2] if d.big else [-0.72, -0.44, 2]
+	var can := _pano([-0.9, -0.76, 2] if d.big else [-0.72, -0.44, 2], 16)
 	# Armour in alternate plates of cream and crimson over an iron frame; faceted.
 	var paint := func(z: float, t: float, _y: float) -> int:
 		var f := _tf(t)
-		if z > float(can[0]) and z < float(can[1]) and f < 2.0 / 16.0:
+		if z > float(can[0]) and z < float(can[1]) and f < float(can[2]) / 16.0:
 			return -2
 		var seg := int(floor((z + 1.0) * 5.0))
 		if f > 0.44:
@@ -1163,7 +1229,7 @@ static func _sparta(d: ShipKit.Design) -> void:
 			return EmpireKit.IRON if seg % 2 == 0 else EmpireKit.ACCENT
 		return EmpireKit.MAIN if seg % 2 == 0 else EmpireKit.IRON
 	var h := ShipKit.fuselage(d, secs, paint, {"door": door, "ring": 16, "flat": true, "cuts": [can[0], can[1]]})
-	_canopy(d, h, can[0], can[1], 2, 2 if d.big else 1)
+	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)
 	_plating(d, h, "0", -0.62 * S, 0.56 * S, 0.2, 0.3, clampi(int(S / 2.4), 5, 18), 1, func(i: int, _r: int) -> int: return [EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.IRON][i % 3] if i % 5 != 3 else -1, clampf(S * 0.006, 0.07, 0.2))
 	_plating(d, h, "1", -0.5 * S, 0.5 * S, 0.33, 0.42, clampi(int(S / 3.0), 4, 14), 1, func(i: int, _r: int) -> int: return EmpireKit.IRON if i % 2 == 0 else EmpireKit.MAIN, clampf(S * 0.005, 0.06, 0.16))
 	# The shield on its back: eight-sided, the lambda on it (an emblem of its own).
@@ -1224,7 +1290,7 @@ static func _minoa(d: ShipKit.Design) -> void:
 	var S := d.S
 	var secs := _big(1.0, 1.0, 3.0, 2.8) if d.big else _small(1.0, 1.0, 3.0, 2.8)
 	var door := _door(d, secs)
-	var can := [-0.9, -0.76, 4] if d.big else [-0.72, -0.42, 3]
+	var can := _pano([-0.9, -0.76, 4] if d.big else [-0.72, -0.42, 3], ShipKit.RING)
 	var h := ShipKit.fuselage(d, secs, _paint(ShipKit.RING, EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.ACCENT2, EmpireKit.IRON,
 		[[0.46, 0.52, EmpireKit.ACCENT], [-0.38, -0.34, EmpireKit.GOLD]], can), {"door": door, "cuts": [can[0], can[1], 0.46, 0.52, -0.38, -0.34]})
 	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)
@@ -1282,13 +1348,13 @@ static func _mycenae(d: ShipKit.Design) -> void:
 	var m := d.core
 	var secs := _big(1.1, 1.08, 9.0, 8.0) if d.big else _small(1.12, 1.06, 9.0, 8.0)
 	var door := _door(d, secs)
-	var can := [-0.9, -0.78, 2] if d.big else [-0.74, -0.5, 2]
+	var can := _pano([-0.9, -0.78, 2] if d.big else [-0.74, -0.5, 2], 16)
 	var bands: Array = []
 	for z in ([-0.56, -0.12, 0.4] if not d.big else [-0.64, -0.3, 0.06, 0.42]):
 		bands.append([z - 0.02, z + 0.02, EmpireKit.GOLD, 0.5])
 	var h := ShipKit.fuselage(d, secs, _paint(16, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.IRON, bands, can),
 		{"door": door, "ring": 16, "flat": true, "cuts": [can[0], can[1]] + bands.map(func(b): return b[0]) + bands.map(func(b): return b[1])})
-	_canopy(d, h, can[0], can[1], 2, 2 if d.big else 1)
+	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)
 	for bi in bands.size():   # (the gold bands stand proud of the stone - each a part of its own)
 		var b: Array = bands[bi]
 		_part(d, "plating#band%d" % bi, h.pt(float(b[0]) * S, 0.0), Vector3.UP, Vector3.FORWARD)
@@ -1365,7 +1431,7 @@ static func _ionia(d: ShipKit.Design) -> void:
 	var m := d.core
 	var secs := _big(0.95, 1.0, 2.8, 2.8) if d.big else _small(0.96, 1.0, 2.8, 2.8)
 	var door := _door(d, secs)
-	var can := [-0.9, -0.76, 4] if d.big else [-0.74, -0.42, 3]
+	var can := _pano([-0.9, -0.76, 4] if d.big else [-0.74, -0.42, 3], ShipKit.RING)
 	var h := ShipKit.fuselage(d, secs, _paint(ShipKit.RING, EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.IRON,
 		[[-0.38, -0.34, EmpireKit.GOLD], [0.54, 0.58, EmpireKit.GOLD]], can), {"door": door, "cuts": [can[0], can[1], -0.38, -0.34, 0.54, 0.58]})
 	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)
@@ -1428,16 +1494,16 @@ static func _cyclades(d: ShipKit.Design) -> void:
 		[0.8, 0.098 * k, 0.12 * k, -0.104 * k, 0.01, 3.0, 3.0]]
 	secs = _outlined(d.big, secs)
 	var door := _door(d, secs)
-	var can := [-0.64, -0.36, 3]
+	var can := _pano([-0.64, -0.36, 3], 32)
 	var paint := func(z: float, t: float, _y: float) -> int:
 		var f := _tf(t)
-		if z > float(can[0]) and z < float(can[1]) and f < 3.0 / 32.0:
+		if z > float(can[0]) and z < float(can[1]) and f < float(can[2]) / 32.0:
 			return -2
 		if f > 0.4 and z > -0.3 and z < 0.4:
 			return EmpireKit.ACCENT   # (the belly)
 		return EmpireKit.MAIN
 	var h := ShipKit.fuselage(d, secs, paint, {"door": door, "ring": 32, "cuts": [can[0], can[1]]})
-	_canopy(d, h, can[0], can[1], 3, 2 if d.big else 1)
+	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)
 	# A blue line along each flank, a terracotta one over it (each flank's line a part of its own).
 	ShipKit.strip(d, h, 0.255, -0.72 * S, 0.66 * S, clampf(S * 0.012, 0.12, 0.5), EmpireKit.ACCENT, 14, 1.0, 0.025, true, 0.0, 0.0, _sided(d, h, "plating#line0", -0.03 * S, 0.255))
 	ShipKit.strip(d, h, 0.215, -0.7 * S, 0.64 * S, clampf(S * 0.007, 0.08, 0.3), EmpireKit.ACCENT2, 14, 1.0, 0.025, true, 0.0, 0.0, _sided(d, h, "plating#line1", -0.03 * S, 0.215))
@@ -1474,10 +1540,10 @@ static func _pirates(d: ShipKit.Design) -> void:
 	var m := d.core
 	var secs := _big(1.0, 0.96, 5.0, 4.0) if d.big else _small(1.0, 1.0, 5.0, 4.0)
 	var door := _door(d, secs)
-	var can := [-0.9, -0.78, 2] if d.big else [-0.72, -0.48, 2]
+	var can := _pano([-0.9, -0.78, 2] if d.big else [-0.72, -0.48, 2], 14)
 	var paint := func(z: float, t: float, _y: float) -> int:
 		var f := _tf(t)
-		if z > float(can[0]) and z < float(can[1]) and f < 2.0 / 14.0:
+		if z > float(can[0]) and z < float(can[1]) and f < float(can[2]) / 14.0:
 			return -2
 		var seg := int(floor((z + 1.0) * 4.0))
 		if f > 0.43:
@@ -1486,7 +1552,7 @@ static func _pirates(d: ShipKit.Design) -> void:
 			return EmpireKit.ACCENT if seg in [2, 5] else EmpireKit.MAIN
 		return EmpireKit.MAIN if (seg + int(f * 14.0)) % 3 else EmpireKit.IRON
 	var h := ShipKit.fuselage(d, secs, paint, {"door": door, "ring": 14, "flat": true, "cuts": [can[0], can[1]]})
-	_canopy(d, h, can[0], can[1], 2, 1)
+	_canopy(d, h, can[0], can[1], can[2], 1)
 	# Patched armour: plates bolted on anyhow, some missing.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11 + d.v
@@ -1551,7 +1617,7 @@ static func _plain(d: ShipKit.Design) -> void:
 	var S := d.S
 	var secs := _big(1.0, 1.0, 4.5, 4.0) if d.big else _small(1.0, 1.0, 4.5, 4.0)
 	var door := _door(d, secs)
-	var can := [-0.9, -0.76, 4] if d.big else [-0.72, -0.44, 3]
+	var can := _pano([-0.9, -0.76, 4] if d.big else [-0.72, -0.44, 3], ShipKit.RING)
 	var h := ShipKit.fuselage(d, secs, _paint(ShipKit.RING, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.IRON, EmpireKit.IRON,
 		[[-0.34, -0.26, EmpireKit.ACCENT, 0.5], [0.5, 0.54, EmpireKit.ACCENT]], can), {"door": door, "cuts": [can[0], can[1], -0.34, -0.26, 0.5, 0.54]})
 	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)

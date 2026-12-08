@@ -4,7 +4,13 @@ extends VBoxContainer
 ## listed per asset in data/asset_refs.json: entry id -> {group: [files]}, a group "" (always), an empire (shown in that
 ## empire's look) or "<knob>=<value>" (shown while that knob has that value); a folder stands for all its pictures.
 ## Thumbnails here (read and shrunk on a worker); a click shows the picture over the viewport, beside the model -
-## drag it to move it, the wheel to size it, double-click for the whole viewport, Esc or X to close.
+## drag it to move it (it snaps to the viewport's corners and its sides' middles, the frame lit while it does), its handles (the squares at its edges and corners) to size it; the wheel zooms the picture inside
+## its frame (about the pointer; the frame stays), the middle button dragged pans it, a middle click puts it back whole;
+## Crop (the frame icon)
+## to make the handles crop the picture instead (kept per picture: user://morpheas_ref_crops.json; Uncrop shows it all
+## again), Opacity (the slider) to see the model through it, Behind to put it behind the model (a picture in the 3D
+## view, past the model, following the panel - the model drawn over it), double-click for the whole viewport, Esc or X
+## to close.
 ## Add picture: one from anywhere (copied into external/images when it's outside the game's folder), kept for the asset
 ## (in the empire's group when it has looks, else for all); Remove: the picked one off the list (the file isn't touched).
 ## No class name (loaded by path: a hot reload over a running Morpheas); Morpheas makes it if missing.
@@ -12,6 +18,14 @@ extends VBoxContainer
 const FILE := "res://data/asset_refs.json"
 const THUMB := 160          # (a thumbnail's longest side, px)
 const EXTS := ["png", "jpg", "jpeg", "webp"]
+const CROPS := "user://morpheas_ref_crops.json"   # (each picture's crop: absolute path -> [x, y, w, h], 0..1 of the picture)
+const MAX_ZOOM := 16.0     # (the wheel's zoom inside the frame: 1 = the whole (cropped) picture)
+const SNAP := 18.0         # (moved or sized within this of a place it snaps to: it snaps - px)
+const SNAP_GAP := 8.0      # (the places: the viewport's corners and its sides' middles, this far in)
+const HANDLE := 10.0        # (a handle's square, px; grabbed within HANDLE of it)
+const MIN_CROP := 16.0      # (the smallest crop, picture px)
+## The handles' directions (x, y: -1 the left / top edge, 1 the right / bottom, 0 the middle): corners, then edges.
+const DIRS := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]
 
 static var _thumbs := {}    # absolute path -> [mtime, Texture2D]
 
@@ -83,9 +97,10 @@ func _process(dt: float) -> void:
 			_thumbs[t[2]] = [FileAccess.get_modified_time(t[2]), tex]
 			_fill_grid()
 		elif _overlay and is_instance_valid(_overlay) and _overlay.get_meta("file", "") == t[2]:
-			var tr := _overlay.find_child("Pic", true, false) as TextureRect
-			tr.texture = tex
+			_overlay.set_meta("full", tex)
+			_show_cropped()
 	_tasks = left
+	_follow_behind()
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -233,6 +248,9 @@ func show_picture(p: String) -> void:
 	var host: Control = m.get("view")
 	if host == null:
 		return
+	if _overlay and is_instance_valid(_overlay) and _overlay.find_child("TitleBar", true, false) == null:
+		_overlay.queue_free()   # (made by an older version of this script: made again)
+		_overlay = null
 	if _overlay == null or not is_instance_valid(_overlay):
 		_overlay = _make_overlay()
 		host.add_child(_overlay)
@@ -240,13 +258,15 @@ func show_picture(p: String) -> void:
 		_overlay.position = Vector2(host.size.x - _overlay.size.x - 12, 48)
 	_overlay.visible = true
 	_overlay.set_meta("file", p)
+	_reset_view(false)
 	(_overlay.find_child("Title", true, false) as Label).text = p.get_file()
 	var tr := _overlay.find_child("Pic", true, false) as TextureRect
 	var c: Array = _thumbs.get(p, [])
-	tr.texture = c[1] if not c.is_empty() else null   # (the thumbnail till the whole picture's read)
+	_overlay.set_meta("full", c[1] if not c.is_empty() else null)   # (the thumbnail till the whole picture's read)
+	_show_cropped()
 	if tr.texture and not _overlay.has_meta("was"):   # (the panel the picture's shape: its width kept)
 		var aspect := float(tr.texture.get_width()) / maxf(1.0, tr.texture.get_height())
-		_overlay.size = Vector2(_overlay.size.x, _overlay.size.x / aspect + 34)
+		_overlay.size = Vector2(_overlay.size.x, _overlay.size.x / aspect + 68)
 	_read(p, "full")
 
 
@@ -254,6 +274,8 @@ func close_overlay() -> void:
 	if _overlay and is_instance_valid(_overlay):
 		_overlay.visible = false
 		(_overlay.find_child("Pic", true, false) as TextureRect).texture = null   # (its memory let go)
+		_overlay.remove_meta("full")
+	_behind_quad(false)
 	_sel = -1
 	_fill_grid()
 
@@ -271,13 +293,51 @@ func _make_overlay() -> PanelContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	pc.add_child(v)
-	var bar := HBoxContainer.new()
-	var title := UI.label("", 14, NeonTheme.HEAD)
+	var tb := PanelContainer.new()   # (the title bar: the picture's file name, and its close button)
+	tb.name = "TitleBar"
+	var tsb := StyleBoxFlat.new()
+	tsb.bg_color = Color(NeonTheme.HEAD, 0.22)
+	tsb.border_color = NeonTheme.HEAD
+	tsb.border_width_bottom = 1
+	tsb.content_margin_left = 8
+	tsb.content_margin_right = 2
+	tsb.content_margin_top = 1
+	tsb.content_margin_bottom = 1
+	tb.add_theme_stylebox_override("panel", tsb)
+	tb.mouse_filter = Control.MOUSE_FILTER_IGNORE   # (dragged by it like the rest of the panel)
+	var trow := HBoxContainer.new()
+	tb.add_child(trow)
+	var title := UI.label("", 16, NeonTheme.HEAD)
 	title.name = "Title"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
-	bar.add_child(title)
-	bar.add_child(m._btn("Close the picture", "delete", "Esc", "Closes the reference picture (it stays in the list).", close_overlay))
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	trow.add_child(title)
+	trow.add_child(m._btn("Close the picture", "delete", "Esc", "Closes the reference picture (it stays in the list).", close_overlay))
+	v.add_child(tb)
+	var bar := HBoxContainer.new()
+	var crop: Button = m._btn("Crop", "rect", "", "Crop: the handles crop the picture instead of sizing it (kept for this picture).\nOff: they size the panel.", func(): _set_crop_mode(not bool(_overlay.get_meta("crop_mode", false))))
+	crop.name = "CropToggle"
+	crop.toggle_mode = true
+	bar.add_child(crop)
+	bar.add_child(m._btn("Uncrop", "m_revert", "", "The whole picture again (its crop forgotten).", func(): _set_crop(Rect2(0, 0, 1, 1))))
+	var op := HSlider.new()
+	op.name = "Opacity"
+	op.min_value = 0.1
+	op.max_value = 1.0
+	op.step = 0.05
+	op.value = 1.0
+	op.custom_minimum_size = Vector2(90, 0)
+	op.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	op.focus_mode = Control.FOCUS_NONE
+	op.tooltip_text = EditorIcons.tip("Opacity", "", "How solid the picture is: lower it to see the model through it.")
+	op.value_changed.connect(func(v): _overlay.set_meta("alpha", v); _apply_look())
+	bar.add_child(op)
+	var bh: Button = m._btn("Behind the model", "eye", "", "On: the picture behind the model (the model drawn over it - the handles stay on top).\nOff: over the model.", func(): _overlay.set_meta("behind", not bool(_overlay.get_meta("behind", false))); _apply_look(), "Behind")
+	bh.name = "BehindToggle"
+	bh.toggle_mode = true
+	bar.add_child(bh)
 	v.add_child(bar)
 	var tr := TextureRect.new()
 	tr.name = "Pic"
@@ -286,7 +346,14 @@ func _make_overlay() -> PanelContainer:
 	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tr)
-	pc.tooltip_text = EditorIcons.tip("Reference picture", "", "Drag: moves it. Wheel: bigger or smaller. Double-click: the whole viewport, or back.")
+	var hl := Control.new()   # (the handles, drawn over the picture - TextureRect isn't a container: placed by hand)
+	hl.name = "Handles"
+	hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hl.draw.connect(_draw_handles.bind(hl))
+	tr.add_child(hl)
+	pc.resized.connect(hl.queue_redraw)
+	pc.tooltip_text = EditorIcons.tip("Reference picture", "", "Drag: moves it. The handles at its edges and corners: size it (Crop on: crop the picture).\nWheel: zooms the picture inside its frame. Middle drag: pans it; middle click: the whole picture again.\nDouble-click: the whole viewport, or back.")
 	pc.gui_input.connect(_overlay_input)
 	return pc
 
@@ -295,6 +362,19 @@ func _overlay_input(e: InputEvent) -> void:
 	var host: Control = _overlay.get_parent()
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and not mb.double_click and _handle_at(mb.position) >= 0:
+			_overlay.set_meta("grab", _handle_at(mb.position))   # (a handle: sizing or cropping till released)
+			_overlay.set_meta("free", Rect2(_overlay.position, _overlay.size))
+			_overlay.accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and _overlay.has_meta("grab"):
+			_overlay.remove_meta("grab")
+			_snapped(false)
+			if bool(_overlay.get_meta("crop_mode", false)):
+				_save_crop()
+			_drag = false
+			_overlay.accept_event()
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.double_click:
 				if _overlay.has_meta("was"):
@@ -307,16 +387,411 @@ func _overlay_input(e: InputEvent) -> void:
 					_overlay.position = Vector2(8, 8)
 					_overlay.size = host.size - Vector2(16, 16)
 			_drag = mb.pressed
+			_overlay.set_meta("free", Rect2(_overlay.position, _overlay.size))   # (where the pointer has it, unsnapped)
+			if not _drag:
+				_snapped(false)
 		elif mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			var f := 1.1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1
-			var at := mb.position   # (sized about the pointer)
-			var ns := (_overlay.size * f).clamp(Vector2(160, 120), host.size)
-			_overlay.position += at - at * (ns / _overlay.size)
-			_overlay.size = ns
+			_zoom_at(mb.position, 1.15 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15)
+		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
+			if mb.pressed:   # (a drag pans; a click without moving puts the picture back whole)
+				_overlay.set_meta("pan", 0.0)
+			elif _overlay.has_meta("pan"):
+				if float(_overlay.get_meta("pan")) < 4.0:
+					_reset_view()
+				_overlay.remove_meta("pan")
 		_overlay.accept_event()
-	elif e is InputEventMouseMotion and _drag:
-		_overlay.position = (_overlay.position + (e as InputEventMouseMotion).relative).clamp(Vector2(-_overlay.size.x + 60, 0), host.size - Vector2(60, 30))
+	elif e is InputEventMouseMotion and _overlay.has_meta("pan"):
+		var rel := (e as InputEventMouseMotion).relative
+		_overlay.set_meta("pan", float(_overlay.get_meta("pan")) + rel.length())
+		_pan_by(rel)
 		_overlay.accept_event()
+	elif e is InputEventMouseMotion and _overlay.has_meta("grab"):
+		_pull(int(_overlay.get_meta("grab")), (e as InputEventMouseMotion).relative)
+		_overlay.accept_event()
+	elif e is InputEventMouseMotion:
+		var h := _handle_at((e as InputEventMouseMotion).position)
+		_overlay.mouse_default_cursor_shape = _cursor(h) if h >= 0 else (Control.CURSOR_MOVE if _drag else Control.CURSOR_ARROW)
+	if e is InputEventMouseMotion and _drag and not _overlay.has_meta("grab"):
+		var free: Rect2 = _overlay.get_meta("free", Rect2(_overlay.position, _overlay.size))
+		free.position += (e as InputEventMouseMotion).relative
+		_overlay.set_meta("free", free)
+		_overlay.position = _snap_move(free).clamp(Vector2(-_overlay.size.x + 60, 0), host.size - Vector2(60, 30))
+		_overlay.accept_event()
+
+
+# --- snapping to the viewport: its four corners and its four sides' middles ----------------------
+
+## The places snapped to: the viewport (the panel's parent) less SNAP_GAP each side.
+func _snap_area() -> Rect2:
+	var host: Control = _overlay.get_parent()
+	return Rect2(Vector2(SNAP_GAP, SNAP_GAP), host.size - Vector2(SNAP_GAP, SNAP_GAP) * 2.0)
+
+
+## The panel moved to `free` (where the pointer has it): its corner or side's middle within SNAP of the viewport's
+## matching one (top-left to top-left, the top's middle to the top's middle...) put on it - the nearest.
+func _snap_move(free: Rect2) -> Vector2:
+	var a := _snap_area()
+	var best := SNAP
+	var off := Vector2.ZERO
+	for d: Vector2 in DIRS:
+		var p := free.get_center() + d * free.size * 0.5
+		var t := a.get_center() + d * a.size * 0.5
+		if p.distance_to(t) < best:
+			best = p.distance_to(t)
+			off = t - p
+	_snapped(off != Vector2.ZERO or best < SNAP)
+	return free.position + off
+
+
+## A sized panel `r` (pulled by a handle the way `d`): each side it moves within SNAP of the viewport's side put on
+## it - a corner handle near a corner of the viewport lands on that corner.
+func _snap_sides(r: Rect2, d: Vector2) -> Rect2:
+	var a := _snap_area()
+	var hit := false
+	if d.x < 0 and absf(r.position.x - a.position.x) < SNAP:
+		r = Rect2(a.position.x, r.position.y, r.end.x - a.position.x, r.size.y)
+		hit = true
+	elif d.x > 0 and absf(r.end.x - a.end.x) < SNAP:
+		r.size.x = a.end.x - r.position.x
+		hit = true
+	if d.y < 0 and absf(r.position.y - a.position.y) < SNAP:
+		r = Rect2(r.position.x, a.position.y, r.size.x, r.end.y - a.position.y)
+		hit = true
+	elif d.y > 0 and absf(r.end.y - a.end.y) < SNAP:
+		r.size.y = a.end.y - r.position.y
+		hit = true
+	_snapped(hit)
+	return r
+
+
+## Snapped or not: shown by the frame's colour.
+func _snapped(on: bool) -> void:
+	var sb := _overlay.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb:
+		sb.border_color = NeonTheme.INFO if on else NeonTheme.HEAD
+		sb.set_border_width_all(2 if on else 1)
+	_overlay.set_meta("snapped", on)
+
+
+# --- handles: sizing the panel, cropping the picture ----------------------------------------
+
+## The rect the handles sit on, in the panel's coordinates: the panel's own, or (cropping) the picture as drawn.
+func _handle_rect() -> Rect2:
+	if not bool(_overlay.get_meta("crop_mode", false)):
+		return Rect2(Vector2.ZERO, _overlay.size)
+	return _drawn_rect()
+
+
+## The picture as drawn in its TextureRect (kept to its shape, centred), in the panel's coordinates.
+func _drawn_rect() -> Rect2:
+	var tr := _overlay.find_child("Pic", true, false) as TextureRect
+	var at := tr.get_global_rect().position - _overlay.get_global_rect().position
+	if tr.texture == null:
+		return Rect2(at, tr.size)
+	var ts := Vector2(tr.texture.get_width(), tr.texture.get_height()).max(Vector2.ONE)
+	var k := minf(tr.size.x / ts.x, tr.size.y / ts.y)
+	return Rect2(at + (tr.size - ts * k) * 0.5, ts * k)
+
+
+static func _handle_pos(r: Rect2, d: Vector2) -> Vector2:
+	return r.position + r.size * (d * 0.5 + Vector2(0.5, 0.5))
+
+
+## The handle under `p` (the panel's coordinates), -1: none.
+func _handle_at(p: Vector2) -> int:
+	var r := _handle_rect()
+	for i in DIRS.size():
+		if _handle_pos(r, DIRS[i]).distance_to(p) <= HANDLE:
+			return i
+	return -1
+
+
+func _cursor(h: int) -> Control.CursorShape:
+	var d: Vector2 = DIRS[h]
+	if d.x == 0:
+		return Control.CURSOR_VSIZE
+	if d.y == 0:
+		return Control.CURSOR_HSIZE
+	return Control.CURSOR_FDIAGSIZE if d.x == d.y else Control.CURSOR_BDIAGSIZE
+
+
+## Handle `h` pulled by `rel` (screen px): the panel sized, or (cropping) the crop's edge moved.
+func _pull(h: int, rel: Vector2) -> void:
+	var d: Vector2 = DIRS[h]
+	if not bool(_overlay.get_meta("crop_mode", false)):
+		var r: Rect2 = _overlay.get_meta("free", Rect2(_overlay.position, _overlay.size))   # (unsnapped: the pointer's)
+		var minsz := Vector2(160, 120)
+		if d.x < 0:
+			var w := maxf(minsz.x, r.size.x - rel.x)
+			r.position.x += r.size.x - w
+			r.size.x = w
+		elif d.x > 0:
+			r.size.x = maxf(minsz.x, r.size.x + rel.x)
+		if d.y < 0:
+			var hh := maxf(minsz.y, r.size.y - rel.y)
+			r.position.y += r.size.y - hh
+			r.size.y = hh
+		elif d.y > 0:
+			r.size.y = maxf(minsz.y, r.size.y + rel.y)
+		_overlay.set_meta("free", r)
+		r = _snap_sides(r, d)
+		_overlay.position = r.position
+		_overlay.size = r.size
+		return
+	var full: Texture2D = _overlay.get_meta("full", null)
+	var dr := _drawn_rect()
+	if full == null or dr.size.x < 1.0:
+		return
+	var fs := Vector2(full.get_width(), full.get_height())
+	var c := _crop_of(str(_overlay.get_meta("file", "")))
+	var px := Rect2(c.position * fs, c.size * fs)   # (the crop in the picture's pixels)
+	var t := rel * (px.size.x / dr.size.x)          # (screen px -> picture px at the scale it's drawn)
+	var lo := px.position
+	var hi := px.end
+	if d.x < 0:
+		lo.x = clampf(lo.x + t.x, 0.0, hi.x - MIN_CROP)
+	elif d.x > 0:
+		hi.x = clampf(hi.x + t.x, lo.x + MIN_CROP, fs.x)
+	if d.y < 0:
+		lo.y = clampf(lo.y + t.y, 0.0, hi.y - MIN_CROP)
+	elif d.y > 0:
+		hi.y = clampf(hi.y + t.y, lo.y + MIN_CROP, fs.y)
+	_set_crop(Rect2(lo / fs, (hi - lo) / fs), false)
+
+
+func _draw_handles(hl: Control) -> void:
+	if _overlay == null or not is_instance_valid(_overlay) or not _overlay.visible:
+		return
+	var crop := bool(_overlay.get_meta("crop_mode", false))
+	var off := hl.get_global_rect().position - _overlay.get_global_rect().position   # (handles' rect -> this control)
+	var r := _handle_rect()
+	var col: Color = NeonTheme.INFO if crop else NeonTheme.HEAD
+	if crop:
+		hl.draw_rect(Rect2(r.position - off, r.size), col, false, 1.0)
+	for d: Vector2 in DIRS:
+		var c := _handle_pos(r, d) - off
+		var sq := Rect2(c - Vector2(HANDLE, HANDLE) * 0.5, Vector2(HANDLE, HANDLE))
+		hl.draw_rect(sq, Color(0.03, 0.03, 0.05, 0.9), true)
+		hl.draw_rect(sq, col, false, 1.5)
+
+
+func _set_crop_mode(on: bool) -> void:
+	_overlay.set_meta("crop_mode", on)
+	if on:
+		_reset_view(false)   # (the handles crop the whole frame: no zoom meanwhile)
+	var b := _overlay.find_child("CropToggle", true, false) as Button
+	if b:
+		b.set_pressed_no_signal(on)
+	_show_cropped()
+
+
+## The open picture's crop (0..1 of it): its kept one, else the whole picture.
+func _crop_of(path: String) -> Rect2:
+	var all: Dictionary = _overlay.get_meta("crops") if _overlay.has_meta("crops") else _read_crops()
+	var a: Array = all.get(path, [])
+	return Rect2(a[0], a[1], a[2], a[3]) if a.size() == 4 else Rect2(0, 0, 1, 1)
+
+
+func _set_crop(c: Rect2, save := true) -> void:
+	var path := str(_overlay.get_meta("file", ""))
+	var all: Dictionary = _overlay.get_meta("crops") if _overlay.has_meta("crops") else _read_crops()
+	if c.is_equal_approx(Rect2(0, 0, 1, 1)):
+		all.erase(path)
+	else:
+		all[path] = [c.position.x, c.position.y, c.size.x, c.size.y]
+	_overlay.set_meta("crops", all)
+	_show_cropped()
+	if save:
+		_save_crop()
+
+
+func _read_crops() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(CROPS)) if FileAccess.file_exists(CROPS) else {}
+	d = d if d is Dictionary else {}
+	_overlay.set_meta("crops", d)
+	return d
+
+
+func _save_crop() -> void:
+	var f := FileAccess.open(CROPS, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(_overlay.get_meta("crops", {})))
+
+
+## The picture shown as its crop has it (an AtlasTexture of the read picture - or, cropping, the whole of it with the
+## crop framed, so the handles can pull the crop out again).
+func _show_cropped() -> void:
+	var tr := _overlay.find_child("Pic", true, false) as TextureRect
+	var full: Texture2D = _overlay.get_meta("full", null)
+	var hl := tr.find_child("Handles", false, false) as Control
+	if full == null:
+		tr.texture = null
+	else:
+		var c := _shown_region()
+		if c.is_equal_approx(Rect2(0, 0, 1, 1)):
+			tr.texture = full
+		else:
+			var at := AtlasTexture.new()
+			at.atlas = full
+			var fs := Vector2(full.get_width(), full.get_height())
+			at.region = Rect2(c.position * fs, c.size * fs)
+			tr.texture = at
+	if hl:
+		hl.queue_redraw()
+	_apply_look()
+
+
+# --- zoom and pan inside the frame ------------------------------------------------------------
+
+## The part of the crop the frame shows (0..1 of the crop): the view's zoom "vz" and centre "vc" (metas).
+func _view_sub() -> Rect2:
+	var z := clampf(float(_overlay.get_meta("vz", 1.0)), 1.0, MAX_ZOOM)
+	var sz := Vector2.ONE / z
+	var c: Vector2 = _overlay.get_meta("vc", Vector2(0.5, 0.5))
+	return Rect2((c - sz * 0.5).clamp(Vector2.ZERO, Vector2.ONE - sz), sz)
+
+
+## What of the whole picture is drawn (0..1 of it): the crop, zoomed and panned (cropping: the crop alone).
+func _shown_region() -> Rect2:
+	var c := _crop_of(str(_overlay.get_meta("file", "")))
+	if bool(_overlay.get_meta("crop_mode", false)):
+		return c
+	var v := _view_sub()
+	return Rect2(c.position + v.position * c.size, v.size * c.size)
+
+
+## Zoom by `f` about `at` (the panel's coordinates): the point of the picture under it stays there; the frame unchanged.
+func _zoom_at(at: Vector2, f: float) -> void:
+	if bool(_overlay.get_meta("crop_mode", false)):
+		return
+	var dr := _drawn_rect()
+	var u := ((at - dr.position) / dr.size.max(Vector2.ONE)).clamp(Vector2.ZERO, Vector2.ONE)
+	var v := _view_sub()
+	var p := v.position + u * v.size   # (the point under the pointer, 0..1 of the crop)
+	var z := clampf(float(_overlay.get_meta("vz", 1.0)) * f, 1.0, MAX_ZOOM)
+	var sz := Vector2.ONE / z
+	_overlay.set_meta("vz", z)
+	_overlay.set_meta("vc", p - u * sz + sz * 0.5)
+	_settle_view()
+
+
+## Pan by a mouse move `rel` (px): the picture follows the pointer.
+func _pan_by(rel: Vector2) -> void:
+	if bool(_overlay.get_meta("crop_mode", false)):
+		return
+	var dr := _drawn_rect()
+	var v := _view_sub()
+	_overlay.set_meta("vc", v.get_center() - rel / dr.size.max(Vector2.ONE) * v.size)
+	_settle_view()
+
+
+## The whole (cropped) picture again: no zoom, no pan.
+func _reset_view(show := true) -> void:
+	_overlay.remove_meta("vz")
+	_overlay.remove_meta("vc")
+	if show:
+		_show_cropped()
+
+
+## The centre kept where the frame stays on the picture, then shown.
+func _settle_view() -> void:
+	var v := _view_sub()
+	_overlay.set_meta("vc", v.get_center())
+	_show_cropped()
+
+
+# --- opacity, in front of or behind the model ------------------------------------------------
+
+## The picture's opacity and place (in front: the panel's picture faded; behind: the panel's picture hidden, its
+## frame and handles kept, the picture drawn in the 3D view instead - _follow_behind).
+func _apply_look() -> void:
+	if _overlay == null or not is_instance_valid(_overlay):
+		return
+	var a := float(_overlay.get_meta("alpha", 1.0))
+	var behind := bool(_overlay.get_meta("behind", false))
+	var tr := _overlay.find_child("Pic", true, false) as TextureRect
+	tr.self_modulate.a = 0.0 if behind else a
+	var sb := _overlay.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb:
+		sb.bg_color.a = 0.0 if behind else 0.85 * a
+	var b := _overlay.find_child("BehindToggle", true, false) as Button
+	if b:
+		b.set_pressed_no_signal(behind)
+	_behind_quad(behind and _overlay.visible)
+	_follow_behind()
+
+
+## The 3D picture behind the model (made when missing, in the view's SubViewport): shown or hidden.
+func _behind_quad(on: bool) -> MeshInstance3D:
+	var v: Control = m.get("view") if m else null
+	var vp: SubViewport = v.get("vp") if v else null
+	if vp == null:
+		return null
+	var q := vp.get_node_or_null("ReferenceBehind") as MeshInstance3D
+	if q == null:
+		if not on:
+			return null
+		q = MeshInstance3D.new()
+		q.name = "ReferenceBehind"
+		q.mesh = QuadMesh.new()
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mt := StandardMaterial3D.new()
+		mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mt.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		q.material_override = mt
+		vp.add_child(q)
+	q.visible = on
+	# (the floor, opaque and wide, would cover the picture's lower part: hidden while it's behind, as it was after)
+	var ev: Control = v.get("ev")
+	var g: MeshInstance3D = ev.get("ground_mi") if ev else null
+	if g and is_instance_valid(g):
+		if on and not q.has_meta("ground_was"):
+			q.set_meta("ground_was", g.visible)
+			g.visible = false
+		elif not on and q.has_meta("ground_was"):
+			g.visible = bool(q.get_meta("ground_was"))
+			q.remove_meta("ground_was")
+	return q
+
+
+## (Each frame, behind) The 3D picture laid where the panel shows it: a camera-facing quad past the model, its corners
+## on the panel's picture as the camera sees them, cropped by its UVs, faded by its colour.
+func _follow_behind() -> void:
+	if _overlay == null or not is_instance_valid(_overlay) or not _overlay.visible or not bool(_overlay.get_meta("behind", false)):
+		return
+	var v: Control = m.get("view")
+	var cam: Camera3D = v.get("cam") if v else null
+	var q := _behind_quad(true)
+	var full: Texture2D = _overlay.get_meta("full", null)
+	if cam == null or q == null or full == null or not cam.is_inside_tree():
+		return
+	var svc := q.get_parent().get_parent() as Control   # (the SubViewportContainer: screen -> the viewport's pixels)
+	if svc == null:
+		return
+	var k := Vector2((q.get_parent() as SubViewport).size) / svc.size.max(Vector2.ONE)
+	var dr := _drawn_rect()
+	var g := Rect2(_overlay.get_global_rect().position + dr.position - svc.get_global_rect().position, dr.size)
+	var r := Rect2(g.position * k, g.size * k)
+	var focus := Vector3.ZERO
+	var root: Node3D = v.get("root")
+	if root and root.is_inside_tree():
+		focus = root.global_position
+	var dist := cam.global_position.distance_to(focus) + float(v.get("radius")) * 1.5   # (past the model)
+	dist = minf(dist, cam.far * 0.95)
+	var c := cam.project_position(r.get_center(), dist)
+	var w := cam.project_position(Vector2(r.position.x, r.get_center().y), dist).distance_to(cam.project_position(Vector2(r.end.x, r.get_center().y), dist))
+	var h := cam.project_position(Vector2(r.get_center().x, r.position.y), dist).distance_to(cam.project_position(Vector2(r.get_center().x, r.end.y), dist))
+	var b := cam.global_basis.orthonormalized()
+	q.global_transform = Transform3D(Basis(b.x * w, b.y * h, b.z), c)
+	var mt := q.material_override as StandardMaterial3D
+	var crop := _shown_region()
+	mt.albedo_texture = full
+	mt.uv1_scale = Vector3(crop.size.x, crop.size.y, 1.0)
+	mt.uv1_offset = Vector3(crop.position.x, crop.position.y, 0.0)
+	mt.albedo_color = Color(1, 1, 1, float(_overlay.get_meta("alpha", 1.0)))
 
 
 # --- adding and removing ---------------------------------------------------------------

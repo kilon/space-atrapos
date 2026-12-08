@@ -92,11 +92,11 @@
    "change": "If a town's layout ever depends on more than its seed, put it in the edit key too."
   },
   "func want": {
-   "hash": "5ee79c174cf4",
+   "hash": "333325b62211",
    "role": "Builds the town when you come near, and drops its meshes when you leave.",
-   "how": "On: notes whether its planet is an ice world (`sea` 2 - frozen water, frosted lawns, conifers) or a lava world (`sea` 3 - no plants: no trees, flowers or lawns), starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
-   "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first. The cold and hot flags are read here, on the main thread, so the worker needn't touch the planet.",
-   "change": "Cosmos calls it with hysteresis (near / 1.4x). Keep the worker free of node access."
+   "how": "On: notes whether its planet is an ice world (`sea` 2 - frozen water, frosted lawns, conifers), a lava world (`sea` 3 - no plants) or a rocky world with rivers (`sea` 1 - a Minoan city's canals get their outlet), starts `_make` on a worker writing into a local dictionary, with a shared stop flag. Off: frees children (not lights) and clears solids and lamps.",
+   "why": "Only nearby towns hold meshes and solids; the worker writes into `out`, never into the town, because the town may be freed first. The cold, hot and river flags are read here, on the main thread, so the worker needn't touch the planet.",
+   "change": "Cosmos calls it with hysteresis (near / 1.4x). Keep the worker free of node access. The river flag must match what PlanetShape's flats were given (TownPlaces.ground digs the outlet on rocky sea worlds) or the outlet's water would stand over undug ground."
   },
   "func title": {
    "hash": "4f23819eb40d",
@@ -153,9 +153,9 @@
    "change": "Must stay true only once `poll` has set `built` - it overrides CosmosSolids' own check."
   },
   "func _make": {
-   "hash": "6895a17ed23e",
+   "hash": "57076066726d",
    "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets, its places (squares, parks, canals and its civic buildings) and their haunts, water and ways.",
-   "how": "A seeded `Builder` (told if its world is a lava world: `hot`) first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels), then lays out the palace (cities), shrine, storehouse, logistics, streets and houses, then builds the squares, parks, canals and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v).",
+   "how": "A seeded `Builder` (told if its world is a lava world: `hot`) first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels - with their outlet when `river`), then lays out the palace (cities), shrine, storehouse, logistics (and a city's ore buyer's and local pilot's houses - CosmosSandbox.OFFICES), streets and houses, then builds the squares, parks, canals, their vaulted crossings and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v).",
    "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early. The places are built after the houses so the houses' dice fall as before.",
    "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind. `places` keeps the RNG state, so changes inside it don't move the houses."
   },
@@ -305,9 +305,9 @@
    "change": "Change the curve in the point loop."
   },
   "Builder.func block": {
-   "hash": "c7b5f366cd11",
+   "hash": "fe1f6af695a3",
    "role": "Builds a walk-in building from BuildKit's pieces: floors, walls with a doorway and windows, inner rooms, stairs, roof, parapet, crown and furniture. Returns its roof height.",
-   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown. Its building's properties (`pk`: windows, door shift, parapet, roof paint, furnishing) shape it; the kit's pieces get the building's window, door, cornice, base and wall-paint values in place of the town's, so its walls - inside and out - change together. Empty: the furniture is built and taken out again, so the dice fall the same. Split, the block is the building's part (or a room of it): its upper floors, its roof (the parapet and crown on it), its stairs, each window, door and arch, each side's plain walls a storey, its partitions, its corner posts and each piece of furniture are parts of their own on it; emptied, their parts go with them. In a rich town (Minoa) each wall piece is repainted (`_repaint`, the block's colour from `_wall_hue`) and dressed (`_dress_piece`: glass or bars in the windows, frescoes on the walls); the parapet becomes a frieze of beam ends under a pale coping; and `_dress_block` adds what stands by the door and on the roof.",
+   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown. Its building's properties (`pk`: windows, door shift, parapet, roof paint, furnishing) shape it; the kit's pieces get the building's window, door, cornice, base and wall-paint values in place of the town's, so its walls - inside and out - change together. Empty: the furniture is built and taken out again, so the dice fall the same. Split, the block is the building's part (or a room of it): its upper floors, its roof (the parapet and crown on it), its stairs, each window, door and arch, each side's plain walls a storey, its partitions, its corner posts and each piece of furniture are parts of their own on it; emptied, their parts go with them. In a rich town (Minoa) each wall piece is repainted (`_repaint`, the block's colour from `_wall_hue`) and dressed (`_dress_piece`: glass or bars in the windows, frescoes on the walls); the parapet becomes a frieze of beam ends under a pale coping; and `_dress_block` adds what stands by the door and on the roof. Its doorway goes into `doors` as [threshold, out, size] - the size its door's (door_size), for the leaf TownDoors hangs in it.",
    "why": "Town buildings are made of the same pieces you build with, so they can be entered and edited consistently.",
    "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop. Every property's default leaves the build exactly as the game makes it (the game passes none). The dressing draws its dice through `dress` / `dressed`, so it never changes the layout."
   },
@@ -665,18 +665,18 @@
    "hash": "80814e3233c5"
   },
   "Builder.func places_plan": {
-   "role": "Takes the town's places plan (TownPlaces.plan) before anything is built, and notes the canals' channels and whether it's cold.",
-   "how": "Stores the plan, the cold flag, and each canal's outer rectangle in `holes`.",
-   "why": "Streets and blocks need to know up front which lots are given over and where the paving must stop.",
-   "change": "Call it before `streets` and `blocks`.",
-   "hash": "eedfeee3e71f"
+   "role": "Takes the town's places plan (TownPlaces.plan) before anything is built, and notes the canals' channels, their vaults and whether it's cold.",
+   "how": "Stores the plan, the cold flag, and each canal's outer rectangle and each vault's crossing rectangle in `holes` (the paving stops there).",
+   "why": "Streets and blocks need to know up front which lots are given over and where the paving must stop - a vault's deck is its own piece over the water.",
+   "change": "Call it before `streets` and `blocks`. `river` must be the same as the planet's flats were made with.",
+   "hash": "cae07f8f8855"
   },
   "Builder.func places": {
-   "role": "Builds the town's squares, parks, canals and civic buildings (the mayor's hall, the guardhouse with its jail, the market hall), and moves any walk spot that fell in a canal onto its quay.",
-   "how": "Saves the RNG state; TownSquare, TownPark, TownCanal and town_civic.gd (TownPlaces.CIVIC) build each one into this builder (squares and canals hand back their lamps into `place_lamps`); spots inside a canal are pushed out to the quay, alternating sides; then the RNG state is put back.",
+   "role": "Builds the town's squares, parks, canals with their vaulted crossings, and civic buildings (the mayor's hall, the guardhouse with its jail, the market hall), and moves any walk spot that fell in a canal onto its quay.",
+   "how": "Saves the RNG state; TownSquare, TownPark, TownCanal (build, then build_vault for each crossing - the street carried over the water on a deck the boats pass under) and town_civic.gd (TownPlaces.CIVIC) build each one into this builder; spots inside a canal are pushed out to the quay, alternating sides; then the RNG state is put back.",
    "why": "Restoring the dice means adding or changing a place never moves anything built after it; no citizen is ever sent to stand in the water.",
    "change": "Runs after `blocks`. The places' looks are in TownSquare / TownPark / TownCanal / town_civic.gd and their property rows.",
-   "hash": "a15554220776"
+   "hash": "c7e70c9c0080"
   },
   "Builder.func canal_ways": {
    "role": "All the ways over the town's canals (bridges and the crossings at their ends), as [a, b] pairs.",

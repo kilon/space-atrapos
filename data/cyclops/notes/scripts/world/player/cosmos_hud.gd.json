@@ -56,11 +56,11 @@
    "change": "Called from many game files (`cosmos.hud.flash(...)`); keep the signature."
   },
   "func _process": {
-   "hash": "f972e5ce1292",
-   "role": "Counts down the hit flash and the note, and asks for a redraw at the HUD's rate.",
-   "how": "UI.redraw_due paces redraws (about 60 Hz) rather than every frame.",
-   "why": "The HUD's drawing is script-heavy; pacing it keeps high frame rates cheap.",
-   "change": "Timers here are in seconds; anything animated in `_draw` should use time, not frame count."
+   "hash": "a29f49e67487",
+   "role": "Counts down the hit flash and the note, asks for a redraw at the HUD's rate, and makes sure the flight minimap and the navigation list exist.",
+   "how": "UI.redraw_due paces redraws (about 60 Hz) rather than every frame. Every 20 frames (at different offsets) the minimap's static ensure() is called under the 2D HUD, and the nav list (nav_list.gd, loaded by path) is added as the \"NavList\" child if missing.",
+   "why": "The HUD's drawing is script-heavy; pacing it keeps high frame rates cheap. Made here, not in a one-time build, they reach a game already running (live reload).",
+   "change": "Timers here are in seconds; anything animated in `_draw` should use time, not frame count. The minimap's code is flight_minimap.gd, the list's nav_list.gd."
   },
   "func _draw": {
    "hash": "780419e2c832",
@@ -85,17 +85,17 @@
    "change": "Set by `_draw_all` when `compass_heading` is valid; `_draw` shows the layer to match."
   },
   "func _draw_all": {
-   "hash": "4af50e7f2a51",
+   "hash": "25a4f7f8bb08",
    "role": "The HUD's main drawing pass: markers, the pad, compass, weather, a gas giant's depth panel, then either the on-foot view or the flight view (streaks, gravity well, lead mark, sights, readout, mining, prompt, note).",
-   "how": "Loops the bodies Cosmos lists, skips unmarked or off-screen ones (the target gets an edge arrow), hides those behind the ground, and draws a diamond, name and distance for the rest. Inside a gas giant it lets CosmosGas draw its own panel (`cosmos.gas.draw_hud`).",
+   "how": "Loops the bodies Cosmos lists, skips unmarked or off-screen ones (the target gets an edge arrow), hides those behind the ground, and draws a diamond, name and distance for the rest. Inside a gas giant it lets CosmosGas draw its own panel (`cosmos.gas.draw_hud`). On foot the bodies' markers are drawn only while a scan's marks are up (CosmosSandbox.scan_marks) - none through a station's walls or a town's houses otherwise.",
    "why": "Off-screen bodies are skipped before the costly ground test, which keeps marker drawing cheap with many bodies. The gas giant draws its own readout so the HUD needn't know its physics.",
-   "change": "A new flight element: add a `_draw_*` call in the flight branch. Time the compass and sights with `draw_usec` (tests check it)."
+   "change": "A new flight element: add a `_draw_*` call in the flight branch; lines near the bottom middle go above `_low_top` (the minimap). Time the compass and sights with `draw_usec` (tests check it)."
   },
   "func _draw_readout": {
-   "hash": "1e362a1a12d0",
+   "hash": "8349bac35a7a",
    "role": "The ship's text readout beside its gauge: the drive's mode, throttle bar, latitude and longitude near a world, heat, and the guns and missiles.",
-   "how": "Places itself relative to the 2D HUD's gauge rect (or a fallback), with signed throttle (reverse in the warning colour).",
-   "why": "Heading, speed and altitude are on the sights; this panel shows the rest.",
+   "how": "Places itself relative to the 2D HUD's gauge rect (or a fallback), with signed throttle (reverse in the warning colour); the lines under the throttle bar run down one after another (position, heat, then the guns and missiles).",
+   "why": "Heading, speed and altitude are on the sights; this panel shows the rest. The guns' line sits in the column under the throttle because the space under the gauge belongs to the nav list.",
    "change": "Positions are pixel offsets from the gauge; if the gauge moves, this follows."
   },
   "func _draw_jet": {
@@ -132,9 +132,9 @@
    "change": "Thresholds must match Cosmos's touchdown rules (`PAD_SPEED`, `PAD_ALIGN`, the 0.85 level, 6 m). Change them there and here together."
   },
   "func _draw_prompt": {
-   "hash": "60f209f9b0c9",
-   "role": "One line above the toolbar saying what you can do now: undock, take off, set down, ask for a pad, land.",
-   "how": "Checks the ship's and Cosmos's state in priority order and shows the action with its current key.",
+   "hash": "2217d7a012ab",
+   "role": "One line above the minimap (the toolbar on foot) saying what you can do now: undock, take off, set down, ask for a pad, land.",
+   "how": "Checks the ship's and Cosmos's state in priority order and shows the action with its current key, at the lower of its usual height and just over `_low_top`.",
    "why": "Keys come from Keybinds, so the prompt stays right when rebound.",
    "change": "Add a state in the right priority; some keys ('L / Space') are still literal text."
   },
@@ -521,16 +521,16 @@
    "change": "Made on first use."
   },
   "func compass_marks": {
-   "hash": "b2b8a5d9a44c",
+   "hash": "91c5d4d7cdbd",
    "role": "Everything known around you on the compass bar: bodies, harbours near you, the scanner's finds on foot, and the package's destination.",
-   "how": "Bearings in the compass frame, colour by hostility, kind for the icon (harbours from CosmosSea.marks as \"port\"); each entry then gets its atlas cell, drawn colour and name, up to `COMPASS_MARKS`.",
+   "how": "Bearings in the compass frame, colour by hostility, kind for the icon (harbours from CosmosSea.marks as \"port\"); each entry then gets its atlas cell, drawn colour and name, up to `COMPASS_MARKS`. The wrecks you have seen or heard of (Sea/Kraken/Wrecks marks()) show as a ship mark in gold.",
    "why": "Lets you navigate by heading without looking at the map.",
-   "change": "New kinds need an icon in CompassIcons (and MapIcons.glyph) and a case in `_kind_of`, the scan match, or a loop like the harbours'."
+   "change": "New kinds need an icon in CompassIcons (and MapIcons.glyph) and a case in `_kind_of`, the scan match, or a loop like the harbours'. The wrecks' marks come from sea_wrecks.gd marks(): [position, name]."
   },
   "func _kind_of": {
-   "hash": "c3f7b2775902",
+   "hash": "be588095c076",
    "role": "The icon kind for a body.",
-   "how": "By class, then planet type or hostility.",
+   "how": "By class, then planet type or hostility; \"rock\" otherwise.",
    "why": "Each kind its own icon.",
    "change": "Names must exist in CompassIcons."
   },
@@ -552,6 +552,13 @@
    "how": "Each at its bearing on the arch, the target ringed with its distance (or an arrow past the end).",
    "why": "Marks cached; only positions change per frame.",
    "change": "Icons from the atlas: `draw_texture_rect_region`."
+  },
+  "func _low_top": {
+   "role": "How high the bottom middle of the screen is taken: the flight minimap's top when it shows, else about the toolbar's.",
+   "how": "Finds the minimap under the 2D HUD by its name and reads its rectangle on screen.",
+   "why": "The prompt and the gravity-well line sit over whatever holds that spot, so they never cover the minimap.",
+   "change": "Something new at the bottom middle: put lines above this, not at a fixed height.",
+   "hash": "070f5aa790cb"
   }
  }
 }

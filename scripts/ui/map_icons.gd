@@ -10,12 +10,12 @@ class_name MapIcons
 ## In cyan (places), orange (you, your ship, what's active) or red (danger).
 
 ## Every kind glyph() draws (anything else: a dot).
-const KINDS := ["star", "planet", "moon", "gas", "ringed", "station", "gate", "asteroid", "rock", "signal", "lair", "trader", "pirate",
+const KINDS := ["star", "planet", "moon", "gas", "ringed", "station", "asteroid", "rock", "signal", "lair", "trader", "pirate",
 	"monster", "ship", "you", "village", "city", "temple", "cave", "dungeon", "camp", "mountain", "ore", "vein", "creature", "package",
 	"port", "quest", "warning"]
 const WEIGHT := 0.19   # the line's width, a share of the size
 
-## (Stations, planets, gates: the GUI's second colour, steel blue - NeonTheme.INFO. The name is older.)
+## (Stations, planets: the GUI's second colour, steel blue - NeonTheme.INFO. The name is older.)
 const CYAN := Color(0.42, 0.7, 1.0)
 const ORANGE := Color(1.0, 0.55, 0.15)
 const RED := Color(1.0, 0.25, 0.2)
@@ -109,12 +109,6 @@ static func glyph(ci: CanvasItem, at: Vector2, s: float, col: Color, kind: Strin
 			line.call([[0.0, -0.92], [0.0, 0.92]], false, 1.15)
 			_ellipse(ci, at, Vector2(s * 0.94, s * 0.36), col, w)
 			disc.call(0.0, 0.0, 0.27)
-		"gate":     # a jump gate: a heavy ring, four pylons, the way through
-			ring.call(0.0, 0.0, 0.66, 1.5)
-			disc.call(0.0, 0.0, 0.2)
-			for k in 4:
-				var d := Vector2.from_angle(PI * 0.25 + k * PI * 0.5)
-				ci.draw_line(at + d * s * 0.74, at + d * s * 1.02, col, w * 1.3, true)
 		"asteroid", "rock":   # a lump of rock
 			fill.call([[-0.82, -0.12], [-0.42, -0.72], [0.28, -0.78], [0.86, -0.22], [0.7, 0.5], [0.1, 0.82], [-0.6, 0.56]])
 		"signal":   # radio waves from a point

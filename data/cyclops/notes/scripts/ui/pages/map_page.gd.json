@@ -11,9 +11,9 @@
    "change": "`world` is how the page finds the 3D game; `data` and `ship` are passed to every map page and unused here. `_list_sig` avoids rewriting the list's text when nothing changed - keep it if you change the list."
   },
   "func _ready": {
-   "hash": "b6fa8263f631",
+   "hash": "1559b74ad933",
    "role": "Builds the page: the title bar with the legend and buttons (TRADE, whole system, find your ship), the 3D view, the SELECTED panel with its buttons (set course, look at it, planet map, clear course), and the KNOWN list.",
-   "how": "Plain containers from the UI helpers; buttons dressed with EditorIcons and tips naming their keys; the view's `selected` signal and the list's links (select, then fly to it) call back to update the panel.",
+   "how": "Plain containers from the UI helpers; the legend's cyan is stations; buttons dressed with EditorIcons and tips naming their keys (TRADE's: runs to a station here, or out toward a star with one up to two jumps away); the view's `selected` signal and the list's links (select, then fly to it) call back to update the panel.",
    "why": "Everything the map needs is made once here; the view does its own drawing after.",
    "change": "Text sizes stay at 14 px or more (NeonTheme rules). New buttons should set `focus_mode = FOCUS_NONE`, or keyboard input meant for the map goes to them; their enabled state is set in `_update_info`."
   },
@@ -81,9 +81,9 @@
    "change": "Also refreshes the view so the course line goes."
   },
   "func _update_info": {
-   "hash": "e39cd4ff0ce9",
+   "hash": "41601f167dff",
    "role": "Fills the SELECTED panel and the KNOWN list, and enables the buttons that apply.",
-   "how": "Writes the view's `describe` of the selection (only if changed), sets the buttons' states, and rebuilds the list only when `order` changed.",
+   "how": "Writes the view's `describe` of the selection (only if changed), sets the buttons' states, and rebuilds the list only when `order` changed. Its Planet map button is off in space or on a station too (Cosmos.planet_map_ok).",
    "why": "Called four times a second; skipping unchanged text avoids relayouts that would cost frames.",
    "change": "The list's links are object keys; `_list.meta_clicked` selects by them."
   },
@@ -158,16 +158,16 @@
    "change": "Keys are \"kind:id\"; the list and selection rely on them staying stable between gatherings."
   },
   "SolarView.func _gather_live": {
-   "hash": "ca36707f19be",
-   "role": "Gathers what's known from the live 3D game: you (on foot or ship), the star, worlds, stations, gates, fields, signal lairs, ships and monsters.",
+   "hash": "ed954b835d58",
+   "role": "Gathers what's known from the live 3D game: you (on foot or ship), the star, worlds, stations, fields, signal lairs, ships and monsters.",
    "how": "Reads Cosmos's node lists, positions in km (with the floating origin added back), keeping each if seen, known, or your target; ships and monsters only within sensor range. A ring's ice sectors (fields with the \"ring\" meta) are left out: the ring is its giant's.",
    "why": "Positions come from the nodes so the map matches the world exactly.",
    "change": "Each entry needs `kind`, `name`, `pos`, `color` and `node`. A lair with its monster still alive is skipped (the monster shows instead)."
   },
   "SolarView.func _gather_data": {
-   "hash": "80df7141ee87",
+   "hash": "466e34074c83",
    "role": "Gathers what's known from the galaxy's records, away from the 3D game (Talos, tests).",
-   "how": "Uses Cosmos's own `planet_records` and `system_places` at `Galaxy.time` for positions, PlanetGen for looks (cached in `_looks`), and puts you at the first station.",
+   "how": "Uses Cosmos's own `planet_records` and `system_places` at `Galaxy.time` for positions, PlanetGen for looks (cached in `_looks`), the system's stations and fields from its record, and puts you at the first station.",
    "why": "Reusing Cosmos's orbit code means the map shows the same places the game would.",
    "change": "It loads cosmos.gd by path at run time rather than through the class name. Keep its keys (\"planet:<id>\", \"station:<id>\"...) in step with `_gather_live`'s."
   },
@@ -182,7 +182,7 @@
    "hash": "ba60258cc37f",
    "role": "A 2D galaxy position lifted into 3D metres, with a steady random height.",
    "how": "Scales to metres and adds a seeded height in ±2.5 km.",
-   "why": "Gives stations, gates and fields the same height every time, off the plane.",
+   "why": "Gives stations and fields the same height every time, off the plane.",
    "change": "The fallback when `system_places` has no entry; must match how Cosmos places them."
   },
   "SolarView.func orbit_pos": {
@@ -211,12 +211,12 @@
    "role": "A station's colour: cyan for the system owner's, else its empire's colour.",
    "how": "Compares the empire to the system's owner.",
    "why": "Foreign stations stand out.",
-   "change": "The legend says cyan is \"Station / gate\"; keep them consistent."
+   "change": "The legend says cyan is \"Station\"; keep them consistent."
   },
   "SolarView.func _sync_3d": {
-   "hash": "25b68ddf94ab",
+   "hash": "99aa12a8d46c",
    "role": "Matches the 3D parts to what was gathered: spheres for star and worlds, rock clouds for fields, the orbit lines, the star's glow and the plane's size and fog.",
-   "how": "Creates parts for new objects, frees those gone, rebuilds the orbit mesh only when the set of worlds changes, and sizes the plane past the furthest object or gate.",
+   "how": "Creates parts for new objects, frees those gone, rebuilds the orbit mesh only when the set of worlds changes, and sizes the plane a little past the furthest object it holds.",
    "why": "Making meshes only when something new appears keeps `rebuild` cheap.",
    "change": "`ring_step` switches 10 to 50 km past a 400 km reach; the overlay's scale text reads the same threshold - change both."
   },
@@ -235,8 +235,8 @@
    "change": "Runs every frame while the map shows; keep it to positions and transforms."
   },
   "SolarView.func _set_rings": {
-   "hash": "408c05feeebb",
-   "role": "A coloured ring round each marker - stations, gates, fields, lairs (pulsing), survey points, worlds and you.",
+   "hash": "23f3392fdf29",
+   "role": "A coloured ring round each marker - stations, fields, lairs (pulsing), survey points, worlds and you.",
    "how": "One MultiMesh instance per object, grown in steps of 32; records each object's ring index.",
    "why": "The GPU draws the rings, so the script-drawn overlay only adds glyphs and names.",
    "change": "A new kind needs a case here, or it gets no ring (`continue`)."
@@ -340,15 +340,15 @@
    "change": "Multi-select would use the ignored `_add`."
   },
   "SolarView.func draw_overlay": {
-   "hash": "7b099fe56ee1",
-   "role": "Draws the 2D layer over the 3D picture: glyphs and names (star, planets and moons, stations, gates, asteroid fields, lairs, survey markers), ship and monster arrows, your marker, course and selection brackets, trade runs and the scale line.",
-   "how": "Sorts visible objects by `_rank` so the selection, target and you claim label space first; `tag` skips labels that would overlap. Moons are named only when selected, hovered or close; a gate on your route is named in orange; the scale line gives the grid's ring size and how wide the view is.",
+   "hash": "ef6a24b38ee8",
+   "role": "Draws the 2D layer over the 3D picture: glyphs and names (star, planets and moons, stations, asteroid fields, lairs, survey markers), ship and monster arrows, your marker, course and selection brackets, trade runs and the scale line.",
+   "how": "Sorts visible objects by `_rank` so the selection, target and you claim label space first; `tag` skips labels that would overlap. Moons are named only when selected, hovered or close; the scale line gives the grid's ring size and how wide the view is.",
    "why": "Script drawing is the costly part, so Map3DView calls it only when the view moves or a few times a second.",
    "change": "A new kind needs a `match` case (and a glyph in MapIcons). Fonts come from Settings and never go below `Settings.MIN_FONT`."
   },
   "SolarView.func _rank": {
-   "hash": "73ae35a765b2",
-   "role": "Who gets label space first: selection, target, you, then star, stations, gates, worlds.",
+   "hash": "e1776ec9e13f",
+   "role": "Who gets label space first: selection, target, you, then star and stations, worlds.",
    "how": "A small priority number per object.",
    "why": "Crowded systems hide lower-ranked names, never the ones you care about.",
    "change": "Raise a kind's number to favour its labels."
@@ -382,15 +382,15 @@
    "change": "Radius and colour are the caller's."
   },
   "SolarView.func _draw_trade": {
-   "hash": "d40afb17bd60",
-   "role": "Draws the trade runs as flowing arrows: station to station, or station to the gate on the way out.",
-   "how": "Projects both ends, offsets overlapping runs, and hands drawing and labels to TradeRoutes, brightness by profit.",
-   "why": "Runs from stations you don't know (off screen) are skipped, so the fog isn't leaked.",
+   "hash": "3d4d33fb7ee5",
+   "role": "Draws the trade runs as flowing arrows: station to station, or from a station out toward the star it sells at.",
+   "how": "Projects both ends - a run to another system ends a short way from its station in that star's direction (the galaxy's 3D positions, flattened onto the plane), its label naming the system - offsets overlapping runs, and hands drawing and labels to TradeRoutes, brightness by profit.",
+   "why": "There's no way out of a system to point at any more - you jump from anywhere - so the arrow shows the direction instead. Runs from stations you don't know (off screen) are skipped, so the fog isn't leaked.",
    "change": "The look of a run lives in TradeRoutes.draw_run / draw_tag."
   },
   "SolarView.func describe": {
-   "hash": "5c2fb32262b8",
-   "role": "The SELECTED panel's text for an object, by kind: star, world, station, gate, field, signal, survey point, ship or you.",
+   "hash": "aa37fcf13a87",
+   "role": "The SELECTED panel's text for an object, by kind: star, world, station, field, signal, survey point, ship or you.",
    "how": "Builds a title, a coloured subtitle and \"label: value\" lines from Galaxy and the node, then distance and height for all but you.",
    "why": "Everything the player decides a course by is gathered in one place.",
    "change": "Add a line to `lines` in the right case. Ship values are read with `get` so any node kind works."

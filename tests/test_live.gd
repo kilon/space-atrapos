@@ -34,9 +34,9 @@ func test_what_needs_a_restart() -> void:
 ## what looked for it found nothing); a changed one is imported and reloaded.
 func test_pictures() -> void:
 	var l: Node = load("res://scripts/core/live_link.gd").new()
-	l._new_files["res://data/sprites/brand_new.png"] = true
-	check(l._needs_restart(["res://data/sprites/brand_new.png"]).begins_with("a new picture"), "a new picture: restart")
-	check_eq(l._needs_restart(["res://data/sprites/ship_player.png"]), "", "a changed one: no restart (imported and reloaded)")
+	l._new_files["res://data/brand_new.png"] = true
+	check(l._needs_restart(["res://data/brand_new.png"]).begins_with("a new picture"), "a new picture: restart")
+	check_eq(l._needs_restart(["res://icon.png"]), "", "a changed one: no restart (imported and reloaded)")
 	l.free()
 
 

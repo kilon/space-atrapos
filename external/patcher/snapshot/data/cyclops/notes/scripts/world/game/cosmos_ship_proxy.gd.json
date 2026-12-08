@@ -18,10 +18,10 @@
    "change": "Most are placeholders; if the 3D game takes one over, forward it to CosmosShip like `hull` rather than setting it here."
   },
   "func _ready": {
-   "hash": "6c7bdec728d7",
-   "role": "Joins the \"player\" group and makes the hidden sprite the 2D code expects.",
-   "how": "Adds a never-shown Sprite2D with the player ship's texture.",
-   "why": "Missions find \"the player\" by the group; menus read `ship.sprite`.",
+   "hash": "8aa326deeeca",
+   "role": "Joins the \"player\" group and makes the hidden sprite the 2D-made menus expect.",
+   "how": "Adds a never-shown Sprite2D whose texture is your 3D hull drawn once from above, nose up (AssetView.icon - filled in a few frames later).",
+   "why": "Missions find \"the player\" by the group; the HUD gauge's outline and the equipment doll read `ship.sprite` - now a picture of the 3D model, not an old sprite.",
    "change": "Keep the group name; missions depend on it."
   },
   "func _process": {

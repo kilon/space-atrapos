@@ -215,7 +215,7 @@ func test_shape_curves_deform() -> void:
 	var base := _ship()
 	check((base.get("cages", {}) as Dictionary).has("hull") and (base["cages"] as Dictionary).has("wings#L"), "each part a cage")
 	var c: Dictionary = base["cages"]["hull"]
-	var i := 1 * AssetParts.SIDES + 2   # (a point of its second ring, up the side)
+	var i := 2 * AssetParts.SIDES + 2   # (a point of its third ring, up the side - clear of the cockpit's wide glass)
 	var p0 := AssetParts.cage_points(c, PackedFloat32Array())
 	var off := AssetParts.cage_drag(c, PackedFloat32Array(), i, Vector3(0, 1.5, 0))
 	var p1 := AssetParts.cage_points(c, off)

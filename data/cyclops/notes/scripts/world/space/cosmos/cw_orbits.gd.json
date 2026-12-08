@@ -76,11 +76,11 @@
    "change": "`gap` is extra metres past the air."
   },
   "func _place_ship": {
-   "hash": "8beae5c3b4f6",
+   "hash": "b5ea2a6b648f",
    "role": "Puts your ship where it should be when a system loads.",
-   "how": "A ship left aboard something is handled by `_place_ship_left`; a save made in a gas giant's air goes back there, as deep (`CosmosGas.place_saved`); from a save, at its saved map position (cleared of planets), facing the first station; through a gate, 1.4 km inside it facing in; else beside the first station, lit by the star.",
-   "why": "Arriving somewhere sensible and well-lit - never inside a world or facing nothing.",
-   "change": "Saved positions are 2D map units x `PlanetShape.PX_TO_M`; always end with `_shift_origin(true)` so the floating origin follows. The `look` line just repeats `face`."
+   "how": "A ship left aboard something is handled by `_place_ship_left`; a save made in a gas giant's air goes back there, as deep (`CosmosGas.place_saved`); from a save, at its saved map position (cleared of planets), facing the first station; out of a hyperdrive jump, on the side of the star you came from (the galaxy's direction, flattened), `ARRIVE_STAR` radii out and cleared of worlds, facing the star a little off centre; else beside the first station, lit by the star.",
+   "why": "Arriving somewhere sensible and well-lit - never inside a world, in the star's heat or facing nothing; the new star ahead is the jump's arrival.",
+   "change": "Saved positions are 2D map units x `PlanetShape.PX_TO_M`; always end with `_shift_origin(true)` so the floating origin follows."
   },
   "func warp_to": {
    "hash": "6ef312fd5914",
@@ -102,6 +102,11 @@
    "why": "Basis(Vector3.UP, a) rounds a to a 32-bit float: a world's growing turn a centimetre off on its ground each step - the ground jittering under you.",
    "change": "Kept in step with CosmosPlanet.turn_y (this one reaches a running game: the planet script cannot reload).",
    "hash": "4edc6256631c"
+  },
+  "const ARRIVE_STAR": {
+   "role": "How many star radii beyond the star's surface you come out of a hyperdrive jump (plus 6 km): past `HEAT_FROM`, where its heat burns shields.",
+   "change": "Lower it and arrivals land in the heat; higher and the star looks small on arrival.",
+   "hash": "f6aacfe6d469"
   }
  }
 }

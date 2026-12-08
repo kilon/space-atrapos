@@ -336,7 +336,7 @@ func add_left_tab(id: String, icon: String, title: String, help: String, content
 		(extra[id] as Node).queue_free()
 	if _tab_btns.has(id) and is_instance_valid(_tab_btns[id]):
 		(_tab_btns[id] as Node).queue_free()
-	var mh := (_tab_btns["models"] as Control).get_parent()
+	var mh := _left_panel.find_child("LeftTabs", true, false) as Control
 	var tb := _left_tab_button(id, icon, title, help, title)
 	mh.add_child(tb)
 	mh.move_child(tb, at)
@@ -1094,7 +1094,6 @@ const MODEL_CATS := [["all", "All", "Every model."],
 	["stations", "Stations", "Space stations."],
 	["interiors", "Interiors", "Walk-in insides: the stations' ports, your ship's rooms, the traders', their furniture."],
 	["buildings", "Buildings", "Towns' buildings."],
-	["space", "Space", "Things of space: the jump gates."],
 	["plants", "Plants", "The plants: every species' trees, shrubs, grasses and flowers."],
 	["props", "Props", "Everything else - weapons, parts, things."],
 	["yours", "Yours", "The models you've made (res://models/ and your mod's)."]]
@@ -1116,8 +1115,6 @@ func model_category(res_path: String) -> String:
 		return "stations"
 	if d.contains("building") or d.contains("town") or d.contains("house") or d.contains("/build/"):
 		return "buildings"
-	if d.contains("/gate"):
-		return "space"
 	if d.contains("/flora/"):
 		return "plants"
 	if d.begins_with("res://models/") or d.begins_with("user://"):

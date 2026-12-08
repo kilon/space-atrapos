@@ -121,11 +121,11 @@
    "change": "Points are planet-local."
   },
   "func _new_goal": {
-   "hash": "38c84ede2626",
-   "role": "Picks a new wandering goal 8-30 m away (outside any town), and wander or idle for a few seconds.",
-   "how": "A random direction across the ground turned into a planet-local point; a goal in a town is pushed out past its edge.",
-   "why": "Planet-local goals stay fixed to the ground as the planet turns.",
-   "change": "Also resets the state - callers use it to end fleeing and hunting."
+   "role": "Picks a new wandering goal (outside any town), and wander or idle for a few seconds.",
+   "how": "A random direction across the ground turned into a planet-local point 8-30 m off; for a mushroom mammoth, SHUN_TRIES directions round it 15-45 m off, the first on fine ground taken, else the one with the least `_shun_cost` (down off the heights, out of the margins). A goal in a town is then pushed out past its edge.",
+   "why": "Planet-local goals stay fixed to the ground as the planet turns; the graded choice walks a mammoth out of shunned ground.",
+   "change": "Also resets the state - callers use it to end fleeing and hunting.",
+   "hash": "826932c60bfe"
   },
   "func hurt": {
    "hash": "ef88d4e3dce4",
@@ -157,9 +157,9 @@
    "change": "Set and cleared in `_process`."
   },
   "func _process": {
-   "hash": "7e4ee3ff38a2",
-   "role": "Each frame: rebuilds a drakaina whose look changed while it lived, attaches finished meshes (its model's, or the kit's when CreatureLook says they're ready), plays death, then behaviour (wander, flee, hunt and bite), keeps out of towns, moves over the ground, flies or floats, faces its way and animates.",
-   "how": "`_dragon_due` first (a cheap check, serpents only) - then `_restyle`. States steer a wanted direction and speed; velocity eases towards it; the position is put on the ground (or a bridge), turned back at the sea, raised by its flying height, pushed out of buildings; then the right motion function runs.",
+   "hash": "e9ac26427283",
+   "role": "Each frame: rebuilds a drakaina whose look changed while it lived, attaches finished meshes (its model's, or the kit's when CreatureLook says they're ready), plays death, then behaviour (wander, flee, hunt and bite), keeps out of towns (a mammoth also looks ahead once a second and turns aside from mountains, towns and harbours), moves over the ground, flies or floats, faces its way and animates.",
+   "how": "`_dragon_due` first (a cheap check, serpents only) - then `_restyle`. States steer (wandering mammoths look SHUN_AHEAD m along their way every SHUN_LOOK s - the timer in meta \"shun_t\" - and pick a new goal if it's shunned) a wanted direction and speed; velocity eases towards it; the position is put on the ground (or a bridge), turned back at the sea, raised by its flying height, pushed out of buildings; then the right motion function runs.",
    "why": "Everything about a creature in one pass, no physics, so hundreds stay cheap; the restyle check runs before the planet check so Morpheas's preview heals too.",
    "change": "Keep heavy work out of it. Order matters: behaviour, then ground, then facing, then animation."
   },
@@ -211,6 +211,32 @@
    "why": "The live-coding rule: a change to the look reaches the running game without a restart or a new world.",
    "change": "Only what CreatureLook.dress returns needs taking over; health, position and behaviour are kept.",
    "hash": "e2c38c3fbdcd"
+  },
+  "const SHUN_FLAT": {
+   "role": "The mushroom mammoth's keep-off tunables: how far past a town's or harbour's levelled ground it keeps, how high or steep ground counts as a mountain's, how many goals it tries and how often and how far ahead it looks along its way.",
+   "change": "Raise SHUN_FLAT to keep the herds further from towns; lower SHUN_RISE or SHUN_SLOPE to keep them on flatter, lower ground.",
+   "hash": "b5464fdc0a87"
+  },
+  "func _shuns": {
+   "role": "Whether this creature keeps off mountains, towns and harbours - the mushroom mammoth alone.",
+   "how": "Its kind's model is \"mammoth\".",
+   "why": "The giant herds look wrong climbing peaks or walking through streets; smaller animals keep only the towns' own margin.",
+   "change": "Widen the test (a flag in the species' extras) to give other big beasts the same habit.",
+   "hash": "9b5aa6056241"
+  },
+  "func _shunned": {
+   "role": "Whether a planet-local point is ground the mammoth keeps off.",
+   "how": "Any cost from `_shun_cost`.",
+   "why": "A yes/no for the spawn check and the look ahead.",
+   "change": "Tune the cost, not this.",
+   "hash": "24c76b31f57b"
+  },
+  "func _shun_cost": {
+   "role": "How deep a planet-local point is in ground the mammoth keeps off: 0 on fine lowland.",
+   "how": "Adds the metres over the mountain height (SHUN_RISE x the planet's relief), the steepness past SHUN_SLOPE over SHUN_RUN m on two axes, and the metres inside each levelled site's reach (PlanetShape.flats - towns and harbours - plus SHUN_FLAT).",
+   "why": "A graded cost, not a yes/no, lets a mammoth already on a slope or by a town pick the try least in it and so walk out step by step.",
+   "change": "A few height() calls a look - only at goal picks and once a second while walking; keep it off the per-frame path.",
+   "hash": "4e7f5ac17639"
   }
  }
 }

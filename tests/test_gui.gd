@@ -44,13 +44,15 @@ func test_helm_buttons_and_tabs() -> void:
 
 func test_minoan_portraits() -> void:
 	for sp in ["gunner", "archer", "android"]:
-		check(ProcArt.has_sprite("npc_minoan_%s_portrait" % sp), "traced portrait for " + sp)
+		check(not ResourceLoader.exists("res://data/sprites/npc_minoan_%s_portrait.png" % sp), "no old head picture for " + sp)
 		var p := Portrait.new().setup("t-" + sp, "minoa", sp)
-		check(p._minoan_tex != null, "Minoan contact uses the traced portrait: " + sp)
+		var bust: Node = p.get_node_or_null("Bust")
+		check(p.get_meta("art3d", "") == Portrait.MINOAN_ART[sp] and bust != null and bust.get("kind") == "character" and bust.get("id") == Portrait.MINOAN_ART[sp],
+			"a Minoan contact is their 3D character, head and shoulders: " + sp)
 		check(p.person_name != "", "Minoan name")
 		p.free()
 	var o := Portrait.new().setup("someone", "athens")
-	check(o._minoan_tex == null, "other empires keep their own portraits")
+	check(not o.has_meta("art3d") and o.get_node_or_null("Bust") == null, "other empires keep their own portraits")
 	o.free()
 	var f := Portrait.new().setup("x", "minoa", "archer")
 	check(f.person_name in Portrait.MINOAN_FEMALE_NAMES, "the archer gets a female name")

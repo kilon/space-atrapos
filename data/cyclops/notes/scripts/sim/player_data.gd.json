@@ -169,17 +169,17 @@
   },
   "func get_save_data": {
    "role": "Everything to save, as a dictionary.",
-   "how": "Each field, with sets as key lists; the recipes made (meta \"recipes\", recipes.gd) as \"recipes\".",
+   "how": "Each field, with sets as key lists; the recipes made (meta \"recipes\", recipes.gd) as \"recipes\"; the fishing log and its xp (meta \"fishing\", fish.gd) as \"fishing\".",
    "why": "CosmosGame.snapshot puts it in the save file.",
    "change": "Add every new field here and in load_save_data; state added while games run lives in metas.",
-   "hash": "9d1859e470c8"
+   "hash": "8e7e7c9aa97e"
   },
   "func load_save_data": {
    "role": "Restores you from a save, migrating old ones on the way.",
-   "how": "Reads each field with a default and cleans it: retired items, unknown recipes, upgrades, modules and loadout slots are dropped; an old pack merges into items; old weapon kinds are fitted to hardpoints; old saves get a trade-in value; the recipes made (recipes.gd clean - none in an older save); discoveries are refilled.",
+   "how": "Reads each field with a default and cleans it: retired items, unknown recipes, upgrades, modules and loadout slots are dropped; an old pack merges into items; old weapon kinds are fitted to hardpoints; old saves get a trade-in value; the recipes made (recipes.gd clean - none in an older save); the fishing log (fish.gd clean - an empty log in an older save, unknown species dropped); discoveries are refilled.",
    "why": "Saves from earlier versions must keep loading.",
    "change": "Keep the cleaning: an unknown id that survives will crash the code that looks it up. JSON numbers load as floats - cast them.",
-   "hash": "dcb5de2d046e"
+   "hash": "fd72f0ac6aa1"
   },
   "func _retired": {
    "hash": "452e5091d483",

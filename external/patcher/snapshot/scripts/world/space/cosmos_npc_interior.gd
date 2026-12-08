@@ -5,14 +5,19 @@ extends Node3D
 ## slice's room as wide and as high as the hull leaves there (a little in from
 ## its skin), from the door at the top of its stern ramp forward as far as
 ## there's room to stand. The boarding bay at the door (an airlock: lockers, a
-## bench, an inner door that slides open before you and shuts behind), the cargo
-## hold (crates along its sides), the crew's quarters (bunks), the bridge at the
-## front (consoles, the pilot's seat) - TraderInteriorLook. The doorway's the
+## bench, an inner door that slides open before you and shuts behind); two decks
+## where the hull's tall enough - the engine room and the cargo hold under, the
+## crew's quarters (bunks) and the bridge at the front (consoles, the pilot's seat)
+## over, a stair and a lift between them (meta "up": the upper deck's layout; its
+## lift's platform and gates children of their own, LiftPlatform / LiftGate0-1);
+## else one, its rooms in a row - TraderInteriorLook. The doorway's the
 ## hull's own (its door lets down as the ramp: ShipKit, ShipRig). A deck for the walker as
-## CosmosShipInterior's and CosmosHangar's are: floor_y, ceiling_y, confine.
+## CosmosShipInterior's and CosmosHangar's are: floor_y, ceiling_y, confine - at the
+## level of the point asked about (its y).
 ## In the ship's own space (a child of it, unmoved).
 
 const SLICE := TraderInteriorLook.SLICE
+const CREW := preload("res://scripts/world/life/ship_crew.gd")
 const DOOR_HW := TraderInteriorLook.DOOR_HW
 const DOOR_H := TraderInteriorLook.DOOR_H
 const MAX_HW := TraderInteriorLook.MAX_HW
@@ -71,10 +76,11 @@ func setup(s: Node3D, e: String) -> void:
 
 
 ## The look's inputs from a ship (its hull mesh `hull`, its doorway - CosmosNpcShip.ramp_info): [its
-## fuselage's triangles, their frame in the ship's, its box, the sill, the door's z, its half width, its height].
+## fuselage's triangles, their frame in the ship's, its box, the sill, the door's z, its half width, its height, its
+## cargo hatch, its windows].
 static func args_of(s: Node3D, hull: MeshInstance3D) -> Array:
 	var info: Dictionary = s.call("ramp_info")
-	return [hull.mesh.get_meta("shell"), Transform3D.IDENTITY, s.call("_hull_box"), float(info["sill"]), float(info["z"]), float(info["hw"]), float(info["h"])]
+	return [hull.mesh.get_meta("shell"), Transform3D.IDENTITY, s.call("_hull_box"), float(info["sill"]), float(info["z"]), float(info["hw"]), float(info["h"]), ShipRig.layout(s).get("hatch", {}), ShipRig.layout(s).get("ports", [])]
 
 
 ## The ship's hull mesh the rooms are fitted into (the one carrying its triangles).
@@ -103,6 +109,11 @@ func _process(delta: float) -> void:
 		Jobs.wait(_task)
 		_task = -1
 		_finish()
+	if built and str(get_meta("plan", "")) != TraderInteriorLook.PLAN and not _aboard_now() and not _crewed():
+		_remake()   # (made by older code: made again, while no one's aboard - live code)
+		return
+	_lift_process(delta)
+	CREW.tick(self, emp, delta)   # (its crew: made as you come near, let go as you leave)
 	_light_t -= delta
 	if _light_t <= 0.0 and not _lights.is_empty():   # (its lamps lit only with you aboard - from outside, their strips glow through the door)
 		_light_t = 0.25
@@ -112,6 +123,24 @@ func _process(delta: float) -> void:
 		for o: OmniLight3D in _lights:
 			o.visible = aboard
 	_lock_step(delta)
+
+
+const LAMP_PITCH := 7.0   # m: a lamp down each room every this far (its rooms' lamps - CosmosNpcInterior._finish)
+const LAMPS_MAX := 26.0   # (at most about this many along a ship's rooms - the longest's further apart)
+
+
+## A lamp of its rooms' (lit only with you aboard - _process): at `at`, reaching `reach` m; no shadows.
+func _lamp(at: Vector3, reach: float, energy: float, col: Color) -> void:
+	var o := OmniLight3D.new()
+	o.position = at
+	o.omni_range = reach
+	o.omni_attenuation = 0.9
+	o.light_energy = energy
+	o.light_color = col
+	o.shadow_enabled = false
+	o.visible = false
+	add_child(o)
+	_lights.append(o)
 
 
 ## The inner door: its leaves slide apart as someone comes up to it (you; its own people while the ramp's
@@ -137,9 +166,13 @@ func _lock_step(delta: float) -> void:
 
 func _finish() -> void:
 	built = true
+	set_meta("plan", TraderInteriorLook.PLAN)
 	if _out.is_empty():
 		return
 	ok = true
+	set_meta("up", _out.get("up", {}))
+	set_meta("decks", _out.get("decks", []))
+	set_meta("posts", _out.get("posts", []))   # (its crew's stations: TraderInteriorLook._post - ShipCrew)
 	for k in ["z_fore", "z0", "hws", "ceils", "walls", "rooms", "blocks"]:
 		set(k, _out[k])
 	SolidsEdit.installed(self)   # (its furniture as edited in the Live Editor, if it was)
@@ -152,18 +185,32 @@ func _finish() -> void:
 	mi.material_override = EmpireKit.mat("inside", emp)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	for r in rooms:
-		var o := OmniLight3D.new()
-		var zm := (float(r[1]) + float(r[2])) * 0.5
-		o.position = Vector3(0, _ceil_at(zm) - 0.35, zm)
-		o.omni_range = maxf(float(r[2]) - float(r[1]), 6.0)
-		o.omni_attenuation = 0.9
-		o.light_energy = 1.3
-		o.light_color = Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0)
-		o.shadow_enabled = false
-		o.visible = false
-		add_child(o)
-		_lights.append(o)
+	var up := _up()
+	var lit: Array = rooms.map(func(r): return [r, 0])
+	for k in _decks().size():
+		lit.append_array((_decks()[k]["rooms"] as Array).map(func(r): return [r, k + 1]))
+	var total := 0.0
+	for e: Array in lit:
+		total += float(e[0][2]) - float(e[0][1])
+	var pitch := maxf(LAMP_PITCH, total / LAMPS_MAX)   # (a lamp every so many metres down each room - fewer, further apart, on the longest ships)
+	for e: Array in lit:
+		var r: Array = e[0]
+		var n := maxi(1, roundi((float(r[2]) - float(r[1])) / pitch))
+		var step := (float(r[2]) - float(r[1])) / n
+		for j in n:
+			var zm := float(r[1]) + (j + 0.5) * step
+			_lamp(Vector3(0, _deck_ceil(int(e[1]), zm) - 0.35, zm), maxf(step * 1.15, 6.0), 1.15, Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0))
+	var lf: Array = up.get("lift", [])
+	if not lf.is_empty():   # (the lift's landings: a lamp before its gate on every deck)
+		var lv := ShipInteriorLook.lift_levels(lf)
+		var zl := (float(lf[2]) + float(lf[3])) * 0.5
+		var xl := float(lf[0]) - 1.0 if float(lf[6]) < 0.0 else float(lf[1]) + 1.0
+		for k in lv.size():
+			_lamp(Vector3(xl, _deck_ceil(k, zl) - 0.3, zl), 4.5, 0.9, Color(1.0, 0.9, 0.75))
+
+
+	if not up.is_empty():
+		_lift_build()
 	# The inner door's leaves.
 	lock_z = float(_out.get("lock", INF))
 	if lock_z < INF and _out.get("leaf") != null:
@@ -220,19 +267,257 @@ func ramp_open() -> bool:
 func floor_y(l: Vector3) -> float:
 	if on_ramp(l):
 		return lerpf(sill, foot.y + ramp_lift, clampf((l.z - z_aft) / maxf(foot.z - z_aft, 0.1), 0.0, 1.0))   # (its top face, not its middle)
-	return sill
+	if _decks().is_empty():
+		return sill
+	if ShipInteriorLook.on_lift(lift_w(), l, lift_y()):
+		return lift_y()
+	var st := _stair_at(l)
+	if not st.is_empty():
+		return ShipInteriorLook.stair_y(st, l.z)
+	return deck_y(level_of(l))
 
 
 func ceiling_y(l: Vector3) -> float:
 	if on_ramp(l) or not ok:
 		return floor_y(l) + 3.2
-	return _ceil_at(l.z)
+	var ds := _decks()
+	if ds.is_empty():
+		return _ceil_at(l.z)
+	if ShipInteriorLook.in_shaft(lift_w(), l):
+		return _deck_ceil(ds.size(), l.z)
+	var k := level_of(l)
+	for j in ds.size():   # (in a stairwell: up to the ceiling of the deck it climbs to)
+		if ShipInteriorLook.over_stair(ds[j]["stair"], l) and j + 1 >= k:
+			return _deck_ceil(j + 1, l.z)
+	return _deck_ceil(k, l.z)
 
 
-## `l` kept within its rooms (and on the ramp), `m` in from their walls and things.
+# --- Its decks (meta "decks": TraderInteriorLook._decks' - over the lower one; "up" the first) -------------------
+
+func _up() -> Dictionary:
+	return get_meta("up", {})
+
+
+func _decks() -> Array:
+	var ds: Array = get_meta("decks", [])
+	if ds.is_empty() and not _up().is_empty():
+		return [_up()]
+	return ds
+
+
+## How many decks it has (the lower one counted).
+func deck_count() -> int:
+	return _decks().size() + 1
+
+
+## Deck `k`'s floor (0 the lower, the door's).
+func deck_y(k: int) -> float:
+	return sill if k <= 0 else float(_decks()[mini(k, _decks().size()) - 1]["y"])
+
+
+## Which deck `l` is on: 0 the lower (the door's), up from there (by its height - on a stair, the nearer).
+func level_of(l: Vector3) -> int:
+	var k := 0
+	for j in _decks().size():
+		if l.y > (deck_y(j) + deck_y(j + 1)) * 0.5 + 0.2:
+			k = j + 1
+	return k
+
+
+## Deck `k`'s ceiling at `z` (the lower deck's: its slices').
+func _deck_ceil(k: int, z: float) -> float:
+	if k <= 0:
+		return _ceil_at(z)
+	var d: Dictionary = _decks()[mini(k, _decks().size()) - 1]
+	var c: Array = d["ceils"]
+	return float(c[clampi(int(floor((z - float(d["z0"])) / SLICE)), 0, c.size() - 1)])
+
+
+## Deck `k`'s width (half) at `z`, `m` either side of it.
+func _deck_hw(k: int, z: float, m := 0.0) -> float:
+	if k <= 0:
+		return _hw_at(z, m)
+	var d: Dictionary = _decks()[mini(k, _decks().size()) - 1]
+	var h: Array = d["hws"]
+	var z0u := float(d["z0"])
+	return minf(float(h[clampi(int(floor((z - m - z0u) / SLICE)), 0, h.size() - 1)]), float(h[clampi(int(floor((z + m - z0u) / SLICE)), 0, h.size() - 1)]))
+
+
+func _up_ceil(z: float) -> float:
+	return _deck_ceil(1, z)
+
+
+func _up_hw(z: float, m := 0.0) -> float:
+	return _deck_hw(1, z, m)
+
+
+## The stair up to deck `k` from the one under it (the walker's form: [x from, x to, z top, z foot, y foot, y top]) -
+## [] none.
+func stair_to(k: int) -> Array:
+	var ds := _decks()
+	return ds[k - 1]["stair"] if k >= 1 and k <= ds.size() else []
+
+
+## Its first stair (up from the lower deck) - [] one deck.
+func stair_w() -> Array:
+	return stair_to(1)
+
+
+## The stair `l` is on - [] none.
+func _stair_at(l: Vector3) -> Array:
+	for d: Dictionary in _decks():
+		if ShipInteriorLook.on_stair(d["stair"], l, 0.6):
+			return d["stair"]
+	return []
+
+
+## Its lift ([x from, x to, z from, z to, y lowest, y highest, its open side, every deck's y]) - [] one deck.
+func lift_w() -> Array:
+	return _up().get("lift", [])
+
+
+## Its lift's platform's height.
+func lift_y() -> float:
+	return float(get_meta("lift_y", sill))
+
+
+## Its lift sent to deck `k` (the interact key's, a crewman's).
+func lift_go(k: int) -> void:
+	if not lift_w().is_empty():
+		set_meta("lift_call", deck_y(clampi(k, 0, _decks().size())))
+
+
+## You aboard (walking its decks)?
+func _aboard_now() -> bool:
+	var c: Node = ship.get("cosmos") if ship else null
+	var w: Node = c.get("walker") if c else null
+	return w != null and is_instance_valid(w) and w.get("deck") == self
+
+
+## Its lift's platform and the gates at its openings, a deck each (children of their own, made if missing).
+func _lift_build() -> void:
+	var lf := lift_w()
+	var w := float(lf[1]) - float(lf[0])
+	var dd := float(lf[3]) - float(lf[2])
+	if not has_meta("lift_y"):
+		set_meta("lift_y", sill)
+		set_meta("lift_to", sill)
+	var plat := get_node_or_null("LiftPlatform") as MeshInstance3D
+	if plat == null:
+		plat = MeshInstance3D.new()
+		plat.name = "LiftPlatform"
+		plat.mesh = ShipInteriorLook.lift_platform(w, dd, float(lf[6]))
+		plat.material_override = EmpireKit.mat("inside", emp)
+		plat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(plat)
+	plat.position = Vector3((float(lf[0]) + float(lf[1])) * 0.5, lift_y(), (float(lf[2]) + float(lf[3])) * 0.5)
+	var lv := ShipInteriorLook.lift_levels(lf)
+	for k in lv.size():
+		var g := get_node_or_null("LiftGate%d" % k) as MeshInstance3D
+		if g == null:
+			g = MeshInstance3D.new()
+			g.name = "LiftGate%d" % k
+			g.mesh = ShipInteriorLook.lift_gate(dd - 0.1, 1.05)
+			g.material_override = EmpireKit.mat("inside", emp)
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(g)
+		var ox := float(lf[0]) if float(lf[6]) < 0.0 else float(lf[1])
+		g.position = Vector3(ox + float(lf[6]) * 0.02, float(lv[k]), (float(lf[2]) + float(lf[3])) * 0.5)
+
+
+## (Each frame) Its lift moved along (ShipInteriorLook.lift_step: you on it, you at its gate, a deck asked for) - its
+## platform where it is, each gate down in its slot while the platform stands at its deck.
+func _lift_process(delta: float) -> void:
+	var plat := get_node_or_null("LiftPlatform") as Node3D
+	if plat == null or _up().is_empty():
+		return
+	var wl := Vector3.INF
+	if _aboard_now():
+		wl = to_local((ship.get("cosmos").get("walker") as Node3D).global_position)
+	var lf := lift_w()
+	var py := ShipInteriorLook.lift_step(self, lf, wl, delta)
+	plat.position.y = py
+	var lv := ShipInteriorLook.lift_levels(lf)
+	for k in lv.size():
+		var g := get_node_or_null("LiftGate%d" % k) as Node3D
+		if g == null:
+			continue
+		var y := float(lv[k])
+		var gk := move_toward(float(g.get_meta("open", 0.0)), 1.0 if ShipInteriorLook.lift_at(py, y) else 0.0, delta * 2.5)
+		g.set_meta("open", gk)
+		g.position.y = y - 1.08 * smoothstep(0.0, 1.0, gk)
+
+
+## Someone of its own aboard (its pilot in his seat, its crew walking it - children of it)?
+func _crewed() -> bool:
+	for ch in get_children():
+		if not (ch is MeshInstance3D or ch is OmniLight3D) and ch.name != "Crew":   # (its crew: let go with the rest)
+			return true
+	return false
+
+
+## Made by older code (TraderInteriorLook.PLAN another): everything in it dropped and made again on a worker.
+func _remake() -> void:
+	if _task >= 0:
+		Jobs.wait(_task)
+		_task = -1
+	for ch in get_children():
+		remove_child(ch)
+		ch.queue_free()
+	_lights.clear()
+	_leaves.clear()
+	for k in ["up", "decks", "lift_y", "lift_to", "lift_from", "lift_t", "lift_wait", "lift_rode", "lift_dir", "lift_call"]:
+		if has_meta(k):
+			remove_meta(k)
+	built = false
+	ok = false
+	lock_z = INF
+	_lock_k = 0.0
+	seat_pos = Vector3.INF
+	pilot_pos = Vector3.INF
+	set_meta("plan", TraderInteriorLook.PLAN)
+	setup(ship, emp)
+
+
+## Deck `k` (over the lower one): `p` within its rooms, `m` in from their walls and things - its stairwell's railing,
+## the next stair's underside, the lift's gate while its platform's not there.
+func _confine_up(p: Vector3, m: float, k := 1) -> Vector3:
+	var d: Dictionary = _decks()[k - 1]
+	var st: Array = d["stair"]
+	var lf := lift_w()
+	p.z = clampf(p.z, float(d["z0"]) + m, float(d["z1"]) - m)
+	for wz: float in d["walls"]:
+		if absf(p.z - wz) < m + 0.1 and absf(p.x) > DOOR_HW - m:
+			p.z = wz + (m + 0.1) * (1.0 if p.z > wz else -1.0)
+	var hw := _deck_hw(k, p.z, m)
+	p.x = clampf(p.x, -hw + m, hw - m)
+	for b in d["blocks"]:
+		p = ShipInteriorLook.push_out_of(b, p, m)
+	p = ShipInteriorLook.push_out_of([float(st[0]) - 9.0, float(st[2]) + m + 0.05, float(st[1]), float(st[3]) + 1.0], p, m)   # (the well: in only at its top)
+	var nx := stair_to(k + 1)
+	if not nx.is_empty():   # (under the stair up to the next deck: on it at its foot only)
+		p = ShipInteriorLook.push_out_of([float(nx[0]) - 9.0, float(nx[2]), float(nx[1]), float(nx[3]) - m - 0.05], p, m)
+	if not ShipInteriorLook.lift_at(lift_y(), float(d["y"])):
+		p = ShipInteriorLook.push_out_of([lf[0], lf[2], float(lf[1]) + 9.0, lf[3]], p, m)   # (out its open side or its ends - never out past the hull's wall it stands by)
+	p.x = clampf(p.x, -hw + m, hw - m)
+	return p
+
+
+## `l` kept within its rooms (and on the ramp), `m` in from their walls and things - on its deck (its y), on a stair,
+## on the lift.
 func confine(l: Vector3, m: float) -> Vector3:
 	if not ok:
 		return l
+	var up := _up()
+	if not up.is_empty() and not on_ramp(l):
+		if ShipInteriorLook.on_lift(lift_w(), l, lift_y()):
+			return ShipInteriorLook.keep_on_lift(lift_w(), l, m, lift_y())
+		var st := _stair_at(l)
+		if not st.is_empty():
+			return ShipInteriorLook.keep_on_stair(st, l, m)
+		var k := level_of(l)
+		if k >= 1:
+			return _confine_up(l, m, k)
 	var p := l
 	if not ramp_open():
 		p.z = minf(p.z, z_aft - m)   # (its ramp up: the door shut behind you)
@@ -258,6 +543,12 @@ func confine(l: Vector3, m: float) -> Vector3:
 				[p.z - zz0, Vector3(p.x, p.y, zz0)], [zz1 - p.z, Vector3(p.x, p.y, zz1)]]
 			opts.sort_custom(func(a, c): return a[0] < c[0])
 			p = opts[0][1]
+	if not up.is_empty():   # (the space under the stair - on it at its foot only; the lift's shaft while its platform's not here)
+		var st: Array = up["stair"]
+		var lf: Array = lift_w()
+		p = ShipInteriorLook.push_out_of([float(st[0]) - 9.0, float(st[2]), float(st[1]), float(st[3]) - m - 0.05], p, m)
+		if not ShipInteriorLook.lift_at(lift_y(), sill):
+			p = ShipInteriorLook.push_out_of([lf[0], lf[2], float(lf[1]) + 9.0, lf[3]], p, m)   # (out its open side or its ends - never out past the hull's wall it stands by)
 	p.x = clampf(p.x, -hw + m, hw - m)   # (never out through a wall, pushed off a thing)
 	return p
 
@@ -274,6 +565,8 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 	if absf(ld.z) < 1e-5:
 		return INF
 	var best := INF
+	var ds := _decks()
+	var mid := deck_y(1) - TraderInteriorLook.SLAB * 0.5 if not ds.is_empty() else INF   # (decks over it: the floor between)
 	var across: Array = walls.duplicate()
 	across.append(z_aft)
 	for wz: float in across:
@@ -281,10 +574,35 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 		if t <= 0.0 or t > limit:
 			continue
 		var p := lo + ld * t
+		if p.y > mid and p.z > float(ds[0]["z0"]) and p.z < float(ds[0]["z1"]):
+			continue   # (over the floor between the decks: not this deck's wall)
 		var aft := is_equal_approx(wz, z_aft)
 		var dhw := ramp_hw if aft else DOOR_HW
 		if absf(p.x) > dhw - 0.15 or p.y > sill + (door_h if aft else DOOR_H) - 0.15:
 			best = minf(best, t)
+	for k in ds.size():
+		var d: Dictionary = ds[k]
+		var y := float(d["y"])
+		var lo_y := y - TraderInteriorLook.SLAB * 0.5
+		var hi_y := deck_y(k + 2) - TraderInteriorLook.SLAB * 0.5 if k + 1 < ds.size() else INF
+		var ends: Array = (d["walls"] as Array).duplicate()
+		ends.append_array([float(d["z0"]), float(d["z1"])])
+		for wz: float in ends:   # (each deck's partitions - its ends closed)
+			var t := (wz - lo.z) / ld.z
+			if t <= 0.0 or t > limit:
+				continue
+			var p := lo + ld * t
+			if p.y < lo_y or p.y > hi_y:
+				continue
+			var shut := is_equal_approx(wz, float(d["z0"])) or is_equal_approx(wz, float(d["z1"]))
+			if shut or absf(p.x) > DOOR_HW - 0.15 or p.y > y + DOOR_H - 0.15:
+				best = minf(best, t)
+		if absf(ld.y) > 1e-5:   # (its floor - but for its stairwell and the lift's shaft)
+			var t := (lo_y - lo.y) / ld.y
+			if t > 0.0 and t < limit:
+				var p := lo + ld * t
+				if p.z > float(d["z0"]) and p.z < float(d["z1"]) and not ShipInteriorLook.over_stair(d["stair"], p) and not ShipInteriorLook.in_shaft(lift_w(), p):
+					best = minf(best, t)
 	return maxf(best - 0.25, 0.2) if best < INF else INF
 
 
@@ -292,6 +610,18 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 func room_at(l: Vector3) -> String:
 	if on_ramp(l):
 		return "the ramp"
+	if not _decks().is_empty():
+		if ShipInteriorLook.on_lift(lift_w(), l, lift_y()):
+			return "the lift"
+		var st := _stair_at(l)
+		if not st.is_empty() and ShipInteriorLook.on_stair(st, l):
+			return "the stair"
+		var k := level_of(l)
+		if k >= 1:
+			for r in _decks()[k - 1]["rooms"]:
+				if l.z >= float(r[1]) and l.z <= float(r[2]):
+					return str(r[0]).to_lower()
+			return "deck %d" % (k + 1)
 	for r in rooms:
 		if l.z >= float(r[1]) and l.z <= float(r[2]):
 			return str(r[0]).to_lower()

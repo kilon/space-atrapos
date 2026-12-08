@@ -11,7 +11,12 @@ extends Node3D
 ## meet at the carves' rims. Drawn with the planet's own terrain material.
 ## Chunks built on workers (a few at once), again when a carve touches them;
 ## kept within KEEP of you (CosmosPlanet.update_lod: update), made for the
-## carves within NEAR.
+## carves within NEAR - and for every carve the shader cuts, however far (kept
+## while it's cut). Never a hole onto the sky: a carve's cut sent only once its
+## chunks are drawn with it in (_hold_cuts, _gate_cuts); a chunk's new mesh put in
+## only once the new chunks round it are built (_round_built: the one under a pit
+## in before its floor goes); none hidden by distance. The sea's water isn't
+## drawn inside carves in dry land (_dry_cuts): a pit below its level is earth.
 ## The caves (PlanetShape.cav - PlanetCaves): their walls in cells of their own (CELL m - PlanetCaves.CELL), only
 ## those their walls cross: a passage's at 0.5 m voxels, a great cavern's alone at 1 m (its walls far apart: coarse
 ## enough, a fraction of the cost - meshed a voxel past where it meets a fine one, no gap between their steps);
@@ -25,7 +30,7 @@ const N := VoxelsLook.N          # voxels a chunk side
 const NEAR := 220.0             # m: the carves round you whose chunks are made
 const KEEP := 320.0
 const AT_ONCE := 3              # chunks building at once
-const DEEP_SEEN := 60.0        # m: a chunk deep under the ground (a cave's) drawn within this
+const DEEP_SEEN := 60.0        # m: (a cave's mouth's rock in a dug chunk: drawn within twice this)
 const RIM := VoxelsLook.RIM
 
 const CELL := PlanetCaves.CELL   # m: the caves' cells
@@ -89,7 +94,10 @@ func _pre_draw() -> void:
 
 
 ## A carve at `local`, `r` wide: every chunk it touches meshed again (a cave's cells too).
+## (Each carve a new stamp: a chunk's build remembers the stamp it began at - "go" - and a mesh drawn of one at or
+## past a carve's stamp has it in: its cut sent then - _hold_cuts.)
 func carve(local: Vector3, r: float) -> void:
+	set_meta("stamp", int(get_meta("stamp", 0)) + 1)
 	var lo := ((local - Vector3.ONE * (r + 1.0)) / CHUNK).floor()
 	var hi := ((local + Vector3.ONE * (r + 1.0)) / CHUNK).floor()
 	for x in range(int(lo.x), int(hi.x) + 1):
@@ -109,7 +117,7 @@ func carve(local: Vector3, r: float) -> void:
 
 func _want(key: Vector3i, again: bool) -> void:
 	if not chunks.has(key):
-		chunks[key] = {"mi": null, "task": -1, "dirty": true}
+		chunks[key] = {"mi": null, "task": -1, "dirty": true, "built": false, "drawn": -1}
 		_queue.append(key)
 	elif again:
 		if not chunks[key]["dirty"]:
@@ -120,14 +128,21 @@ func _want(key: Vector3i, again: bool) -> void:
 ## A few times a second (the planet's LOD visit): the chunks round you - made
 ## for the carves near, dropped far off.
 func update(cam_local: Vector3) -> void:
+	_gate_cuts()
+	if not has_meta("seen_all"):   # (live code: chunks made when the deep ones were drawn only from near - drawn from anywhere now)
+		set_meta("seen_all", true)
+		for k in chunks:
+			if chunks[k].get("mi") != null:
+				(chunks[k]["mi"] as GeometryInstance3D).visibility_range_end = 0.0
 	if cam_local.distance_to(_at) < 25.0:
 		return
 	_at = cam_local
 	for c in planet.shape.cuts_near(cam_local, NEAR, 100000):
 		carve_chunks(c[1], float(c[2]))
+	var guard := _guarded(_guard_carves())   # (every carve the terrain shader leaves undrawn - and those under it: its dug ground there, however far)
 	for k in chunks.keys():
 		var ch: Dictionary = chunks[k]
-		if ((Vector3(k) + Vector3(0.5, 0.5, 0.5)) * CHUNK).distance_to(cam_local) > KEEP and int(ch["task"]) == -1:
+		if ((Vector3(k) + Vector3(0.5, 0.5, 0.5)) * CHUNK).distance_to(cam_local) > KEEP and int(ch["task"]) == -1 and not guard.has(k):
 			_free_chunk(ch)
 			chunks.erase(k)
 			_queue.erase(k)
@@ -143,9 +158,170 @@ func ready_at(local: Vector3, r: float) -> bool:
 		for y in range(int(lo.y), int(hi.y) + 1):
 			for z in range(int(lo.z), int(hi.z) + 1):
 				var ch = chunks.get(Vector3i(x, y, z))
-				if ch != null and (int(ch["task"]) != -1 or bool(ch["dirty"])):
+				if ch != null and (int(ch["task"]) != -1 or bool(ch["dirty"]) or ch.has("held")):
 					return false
 	return true
+
+
+## The chunks round a carve at `local`, `r` wide, each drawn from a build begun at stamp `s` or later (none
+## missing: those not there have nothing to draw) - the carve's dug ground is in, its cut can be sent.
+func drawn_at(local: Vector3, r: float, s: int) -> bool:
+	var lo := ((local - Vector3.ONE * (r + 1.0)) / CHUNK).floor()
+	var hi := ((local + Vector3.ONE * (r + 1.0)) / CHUNK).floor()
+	for x in range(int(lo.x), int(hi.x) + 1):
+		for y in range(int(lo.y), int(hi.y) + 1):
+			for z in range(int(lo.z), int(hi.z) + 1):
+				var ch = chunks.get(Vector3i(x, y, z))
+				if ch != null and int(ch.get("drawn", 0 if int(ch["task"]) == -1 and not ch["dirty"] else -1)) < s:
+					return false
+	return true
+
+
+const WAIT_MOST := 15000   # ms: a carve's cut held back at most this long for its dug ground (then sent - CosmosPlanet.cuts_settle)
+
+
+## (Each frame, before CosmosPlanet.cuts_settle) The carves waiting for their dug ground: each sent (the heightfield
+## undrawn there) once the chunks round it are drawn with it in - not while they aren't (its 2 s fallback only after
+## WAIT_MOST): the old ground drawn till then, never the sky through a hole the voxels haven't filled yet.
+## (A wait's entry: [middle, r, msec] - ours: + its stamp, when first seen.)
+func _hold_cuts() -> void:
+	var wait: Array = planet._cuts_wait
+	if wait.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var st := int(get_meta("stamp", 0))
+	for w: Array in wait:
+		if w.size() < 5:
+			w.resize(3)
+			w.append(st)
+			w.append(now)
+		if drawn_at(w[0], float(w[1]), int(w[3])):
+			w[2] = now - 100000   # (in: sent now)
+		elif now - int(w[4]) < WAIT_MOST:
+			w[2] = now
+
+
+## (The LOD visit) The shader's carves made again (CosmosPlanet.update_lod - you've moved, the game's begun): those
+## whose dug ground isn't drawn yet - theirs, or the shaft's under them - held back (_hold_cuts), their chunks
+## wanted; the rest sent.
+func _gate_cuts() -> void:
+	var cl: Array = planet._cuts
+	if has_meta("cuts_seen") and is_same(get_meta("cuts_seen"), cl):
+		return
+	var keep: Array = []
+	var now := Time.get_ticks_msec()
+	var undrawn: Array = []   # (the chunks of the carves round them - a pit's shaft - not drawn yet: those cuts wait too)
+	var guard := _guarded(_guard_carves())
+	for k in guard:
+		var ch = chunks.get(k)
+		if ch != null and int(ch.get("drawn", 0 if int(ch["task"]) == -1 and not ch["dirty"] else -1)) < 0:
+			undrawn.append((Vector3(k) + Vector3.ONE * 0.5) * CHUNK)
+	for c in cl:
+		carve_chunks(c[1], float(c[2]))
+		var ok := drawn_at(c[1], float(c[2]), 0)
+		for q: Vector3 in undrawn:
+			if ok and q.distance_to(c[1]) < GUARD_DEEP + CHUNK:
+				ok = false
+		if ok:
+			keep.append(c)
+		else:
+			planet._cuts_wait.append([c[1], float(c[2]), now, 0, now])
+	if keep.size() < cl.size():
+		planet._cuts = keep
+		planet._send_cuts()
+	set_meta("cuts_seen", planet._cuts)
+
+
+## The carves whose dug ground must be there however far you go: those the shader leaves undrawn (or soon will) and
+## every carve near them (a pit's whole shaft under its mouth - its floor seen down it from afar) - [middle, r] each.
+func _guard_carves() -> Array:
+	var out: Array = []
+	var cells := {}
+	for l: Array in [planet._cuts, planet._cuts_wait]:
+		for c: Array in l:
+			var p: Vector3 = c[1] if c[0] is float else c[0]   # (_cuts: [distance, middle, r]; waits: [middle, r, ...])
+			cells[Vector3i((p / PlanetShape.DIG_CELL).floor())] = p
+	var seen := {}
+	for key in cells:
+		var pk := planet.shape.digs_near(cells[key], PlanetShape.DIG_CELL + GUARD_DEEP)
+		for i in range(0, pk.size(), 6):
+			var m := Vector3(pk[i], pk[i + 1], pk[i + 2]) * (planet.radius + pk[i + 4])
+			if not seen.has(m):
+				seen[m] = true
+				out.append([m, pk[i + 3]])
+	return out
+
+
+const GUARD_DEEP := 40.0   # m round a cut carve: the carves whose chunks are kept with it (DIG_MOST under the ground, and more)
+
+
+## The chunks round carves `l` ([middle, r] each) - wanted, and kept however far you go.
+func _guarded(l: Array) -> Dictionary:
+	var out := {}
+	for c: Array in l:
+		var p: Vector3 = c[0]
+		var r: float = float(c[1])
+		carve_chunks(p, r)
+		var lo := ((p - Vector3.ONE * (r + 1.0)) / CHUNK).floor()
+		var hi := ((p + Vector3.ONE * (r + 1.0)) / CHUNK).floor()
+		for x in range(int(lo.x), int(hi.x) + 1):
+			for y in range(int(lo.y), int(hi.y) + 1):
+				for z in range(int(lo.z), int(hi.z) + 1):
+					out[Vector3i(x, y, z)] = true
+	return out
+
+
+## A chunk's neighbours (the 26 round it) all built at least once - none still to come in new: its own new mesh
+## can go in (a carve deeper than it: the one below built before this one's floor goes - no hole into nothing).
+func _round_built(k: Vector3i) -> bool:
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				var nc = chunks.get(k + Vector3i(x, y, z))
+				if nc != null and not bool(nc.get("built", true)):
+					return false
+	return true
+
+
+## The sea's (a lake's, a river's) water not drawn inside the carves dug in dry land (a pit below the water's level:
+## its walls and floor of earth, not the sea's face over them) - the water's shaders told those carves, as the
+## terrain's are (`dry_cuts`).
+func _dry_cuts() -> void:
+	var sh := planet.shape
+	if sh.sea <= 0:
+		return
+	var cl: Array = planet._cuts
+	var sig := float(cl.size())
+	for c in cl:
+		sig += (c[1] as Vector3).x * 0.001 + float(c[2])
+	if has_meta("dry_sig") and float(get_meta("dry_sig")) == sig:
+		return
+	set_meta("dry_sig", sig)
+	var memo: Dictionary = get_meta("dry_memo") if has_meta("dry_memo") else {}
+	var v := PackedVector4Array()
+	for c in cl:
+		var m: Vector3 = c[1]
+		if not memo.has(m):
+			var d := m.normalized()
+			var lvl := sh.water_level(d) if sh.sea == 1 else 0.0
+			memo[m] = sh.height(d) > lvl + 0.05
+		if memo[m]:
+			v.append(Vector4(m.x, m.y, m.z, float(c[2]) + PlanetShape.CRUMBLE + 0.05))
+	set_meta("dry_memo", memo)
+	var n := v.size()
+	v.resize(128)
+	var mats: Array = []
+	var sea: MeshInstance3D = planet._sea_mi
+	if sea != null and sea.material_override is ShaderMaterial:
+		mats.append(sea.material_override)
+	var wt = planet.get("waters")
+	if wt != null and is_instance_valid(wt):
+		for m in [wt.near_mat, wt.lake_mat, wt.river_mat]:
+			if m != null and not mats.has(m):
+				mats.append(m)
+	for m: ShaderMaterial in mats:
+		m.set_shader_parameter("dry_cuts", v)
+		m.set_shader_parameter("dry_n", n)
 
 
 func carve_chunks(local: Vector3, r: float) -> void:
@@ -167,34 +343,27 @@ func _process(_delta: float) -> void:
 		ch["task"] = -1
 		_busy -= 1
 		var got: Array = ch["out"][0] if not (ch["out"] as Array).is_empty() else [[], [], false]
-		var arr: Array = got[0]
 		ch.erase("out")
-		_free_chunk(ch)
-		if not (got[1] as Array).is_empty():   # (a cave's mouth's rock: the caves' material, beside the dug ground)
-			ch["mi2"] = _mesh_node(got[1], _mats_of(_kind_at(Vector3(k) * CHUNK))[0], Vector3(k) * CHUNK, DEEP_SEEN * 2.0)
-		if not arr.is_empty():
-			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-			var mi := MeshInstance3D.new()
-			mi.mesh = m
-			mi.material_override = planet.material
-			mi.position = Vector3(k) * CHUNK
-			var mid := mi.position + Vector3.ONE * CHUNK * 0.5
-			if planet.radius + planet.shape.height(mid.normalized()) - mid.length() > CHUNK * 1.5:
-				mi.visibility_range_end = DEEP_SEEN   # (all of it under the ground - a cave's: drawn only from near)
-			add_child(mi)
-			if not CosmosPlanet.COMPAT:
-				mi.set_instance_shader_parameter("patch_info", Vector4(mi.position.x, mi.position.y, mi.position.z, 0.0))   # (its centre; the dug ground says so in its UVs)
-			ch["mi"] = mi
+		ch["built"] = true
+		ch["held"] = [got, int(ch.get("go", 0)), Time.get_ticks_msec()]   # (put in once its neighbours are built - below)
 		if ch["dirty"]:
 			_queue.append(k)
+	for k in chunks.keys():   # (the new meshes in: each once no chunk round it is still to come - they go in together)
+		var ch: Dictionary = chunks[k]
+		if ch.has("held") and (_round_built(k) or Time.get_ticks_msec() - int(ch["held"][2]) > 3000):
+			_put(k, ch)
+	_hold_cuts()
 	planet.cuts_settle()
+	_dry_cuts()
 	_caves_process(_delta)
 	if _queue.is_empty() or _busy >= AT_ONCE:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var here: Vector3 = planet.to_local(cam.global_position) if cam else _at
-	_queue.sort_custom(func(a, b): return (Vector3(a) * CHUNK).distance_squared_to(here) < (Vector3(b) * CHUNK).distance_squared_to(here))
+	var first := func(k: Vector3i) -> float:   # (nearest first - those never built before the rest: the meshes round them wait for them)
+		var c = chunks.get(k)
+		return (Vector3(k) * CHUNK).distance_squared_to(here) * (0.25 if c != null and not bool(c.get("built", true)) else 1.0)
+	_queue.sort_custom(func(a, b): return first.call(a) < first.call(b))
 	while not _queue.is_empty() and _busy < AT_ONCE:
 		var k: Vector3i = _queue.pop_front()
 		if not chunks.has(k):
@@ -203,6 +372,7 @@ func _process(_delta: float) -> void:
 		if int(ch["task"]) != -1:
 			continue   # (still building: it goes again when done - dirty)
 		ch["dirty"] = false
+		ch["go"] = int(get_meta("stamp", 0))
 		var o := Vector3(k) * CHUNK
 		var pk := planet.shape.digs_near(o + Vector3.ONE * CHUNK * 0.5, CHUNK + 1.0)
 		if pk.is_empty():
@@ -216,9 +386,39 @@ func _process(_delta: float) -> void:
 		_busy += 1
 
 
+## Chunk `k`'s held mesh (ch.held: [its arrays, the stamp its build began at, when done]) put in, the old one out.
+## Drawn from anywhere (no distance it's hidden past: a deep pit's floor seen from over it - not the sky through it).
+func _put(k: Vector3i, ch: Dictionary) -> void:
+	var h: Array = ch["held"]
+	ch.erase("held")
+	var got: Array = h[0]
+	var arr: Array = got[0]
+	_free_chunk(ch)
+	ch["drawn"] = int(h[1])
+	if not (got[1] as Array).is_empty():   # (a cave's mouth's rock: the caves' material, beside the dug ground)
+		ch["mi2"] = _mesh_node(got[1], _mats_of(_kind_at(Vector3(k) * CHUNK))[0], Vector3(k) * CHUNK, DEEP_SEEN * 2.0)
+	if arr.is_empty():
+		return
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = planet.material
+	mi.position = Vector3(k) * CHUNK
+	add_child(mi)
+	if not CosmosPlanet.COMPAT:
+		mi.set_instance_shader_parameter("patch_info", Vector4(mi.position.x, mi.position.y, mi.position.z, 0.0))   # (its centre; the dug ground says so in its UVs)
+	ch["mi"] = mi
+
+
 ## Chunks being made (tests: wait for them) - the caves' cells too.
 func building() -> bool:
-	return _busy > 0 or not _queue.is_empty() or _cbusy > 0 or not _cq.is_empty()
+	if _busy > 0 or not _queue.is_empty() or _cbusy > 0 or not _cq.is_empty():
+		return true
+	for k in chunks:
+		if chunks[k].has("held"):
+			return true
+	return false
 
 
 ## (Worker) A chunk's mesh arrays (VoxelsLook's), [] if nothing of it's drawn.

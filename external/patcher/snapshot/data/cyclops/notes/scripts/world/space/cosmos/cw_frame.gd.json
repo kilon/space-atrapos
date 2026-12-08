@@ -6,9 +6,9 @@
  },
  "blocks": {
   "func _process": {
-   "hash": "ecff4d85df32",
+   "hash": "1226e471fe10",
    "role": "The world's heartbeat: each frame it moves the origin, lights the scene for where you are, refines the ground and runs the world's slower ticks.",
-   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, in the Labyrinth, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - `AMBIENT_MAZE` in a maze dungeon, `AMBIENT_UNDER` in other ones and caves; dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s. Between the steps `_tt` marks the time for the timed tour. In a megaship's city decks (a walker deck with meta \"city\") the sky's shells stay on, so its windows show the sky and clouds outside.",
+   "how": "Works out where you are (on foot, inside your ship, in a port's hall, under ground, in the Labyrinth, inside a gas giant) and sets the sun's direction, strength, colour and shadows and the ambient light to suit - `AMBIENT_MAZE` in a maze dungeon, `AMBIENT_UNDER` in other ones and caves; dimmed by the weather's cloud cover and storms, tinted and darkened by a gas giant's air (`gas.sun_k`, `sun_tint`, `ambient`); then the LOD, the per-frame checks, and timed ticks: life every 0.5 s, traffic every 1 s. Between the steps `_tt` marks the time for the timed tour. In a megaship's city decks (a walker deck with meta \"city\") the sky's shells stay on, so its windows show the sky and clouds outside. Your ship's insides are lit while you walk them or sit at the controls (the bridge seen through its glass, the cockpit view), their terminals' names only while you walk them.",
    "why": "Everything that changes with your place in the world is decided in one spot, so lighting never disagrees between systems; the timers keep heavy ticks out of most frames; the step marks show which of them costs.",
    "change": "Add new per-frame work at the end, paced by a timer when it can wait, with a `_tt` mark after it. Lighting constants are in cw_base; a new kind of place with its own light blends in here like `in_gas`. Check `fps_test.py 3d` after any addition (on \"optimise\")."
   },
@@ -47,30 +47,23 @@
    "why": "Far from zero, 32-bit floats jitter; keeping you near the origin keeps geometry and motion steady.",
    "change": "Anything new that keeps a world-space Vector3 outside the `world` node's children must be shifted here too, or it will jump."
   },
-  "func _check_gates": {
-   "hash": "76fa7e8b220f",
-   "role": "Notices when the ship flies through a jump gate's ring and starts the jump.",
-   "how": "For each gate near the ship it records which side of the ring's plane the ship is on; a side change inside the ring's radius triggers `jump`.",
-   "why": "Side-crossing rather than distance means skimming past or hovering near a gate never jumps you.",
-   "change": "The 300 m and `CosmosGate.RADIUS` factors set the trigger zone; `CosmosGate.crossing` defines the plane."
-  },
   "func jump": {
-   "hash": "83f3ae786388",
-   "role": "Takes you through a gate to another system.",
-   "how": "Marks the jump, sets `Galaxy.current_system`, frees the mouse and reloads the scene under the LoadVeil; with `dry_run` it only records the destination.",
-   "why": "The new system is built the same way as any start, a piece a frame under the veil, so there is no freeze.",
-   "change": "Anything that must carry over a jump goes through Galaxy or `arrive_from`. Tests use `dry_run`; fps_tour calls it directly."
+   "hash": "bc74a5bddef2",
+   "role": "Loads system `to` at the end of a hyperdrive jump (the hyperdrive calls it once its charge is done).",
+   "how": "Marks the jump, sets `arrive_from`, counts it, sets `Galaxy.current_system`, frees the mouse and reloads the scene under the LoadVeil; with `dry_run` it only records the destination.",
+   "why": "The new system is built the same way as any start, a piece a frame under the veil (and the tunnel), so there is no freeze; `arrive_from` places you by the star you came from.",
+   "change": "Anything that must carry over a jump goes through Galaxy or `arrive_from`. Range and fuel are checked before (the hyperdrive's `refuse`), not here. Tests use `dry_run`; fps_tour calls it directly."
   },
   "func clearance": {
-   "hash": "57f60372682d",
-   "role": "How far the ship is from the nearest thing the Hyperion drive must slow for (star, planets, stations, gates).",
+   "hash": "4cc128ecc20c",
+   "role": "How far the ship is from the nearest thing the Hyperion drive must slow for (star, planets, stations).",
    "how": "Takes the minimum surface distance over all bodies, using the real ground height near a planet; with `ahead` given, only bodies in the cone ahead count and planets get an extra margin.",
    "why": "CosmosShip caps its cruise speed by it, so the drive slows before anything rather than flying into it.",
    "change": "The star's 1.3 radii and the planet margin (`HYPER_ARRIVE - CRUISE_DROP`) must agree with `surface_distance` and the ship's drop-out logic."
   },
   "func steer": {
-   "hash": "521ef5bc289d",
-   "role": "The Hyperion drive's autopilot assist: bends the course round bodies in the way to the target.",
+   "hash": "c1715bbf979f",
+   "role": "The Hyperion drive's autopilot assist: bends the course round stations and planets in the way to the target.",
    "how": "For every body ahead whose zone the straight line would pass through, adds a sideways push, stronger the closer the miss and the nearer the body.",
    "why": "Flying straight at a target behind a planet would otherwise drop out at the planet every time.",
    "change": "The zone sizes (+900 m, `HYPER_ARRIVE` + 800 m) and the factor 2 set how wide and how early it swerves. Called from CosmosShip's cruise."
@@ -83,9 +76,9 @@
    "change": "The 600 m and 2.5 radii + 2000 m are the knobs; widen them if the drive clips bodies, narrow if it slows needlessly."
   },
   "func surface_distance": {
-   "hash": "85da6f8641eb",
+   "hash": "59bbc977ed12",
    "role": "Metres from a point to a body's surface, by body kind.",
-   "how": "Planet: centre distance minus radius and the ground there; star: minus 1.3 radii; station: minus its reach; gate: minus its radius.",
+   "how": "Planet: centre distance minus radius and the ground there; star: minus 1.3 radii; station: minus its reach; anything else: to its centre.",
    "why": "The ship uses it to tell how far is left to its target; it must measure the same way as `clearance`.",
    "change": "A new kind of body needs a branch here and in `clearance`, `radius_of` and `label_of`."
   },
@@ -139,32 +132,32 @@
    "change": "Pure maths, used by `camera_clear`; returns INF for no hit, which callers rely on."
   },
   "func keep_above_ground": {
-   "hash": "4e9aa89c870c",
-   "role": "Keeps the camera above the ground - or, aboard a ship, between its floors and ceilings.",
-   "how": "Inside a ship's rooms it clamps the camera under the lowest ceiling between you and it (and out of a trader's hull at the doorway); docked, inside the hangar; on a planet, above ground (or out of tunnel walls, or down with you when diving). Gas giants are skipped - no ground to keep above.",
-   "why": "Paired with `camera_clear`, it enforces that the camera never clips into the world.",
-   "change": "Room heights come from the deck's `floor_y`/`ceiling_y`; changing an interior's shape needs those to stay right. Called by CosmosCam every frame."
+   "hash": "ab739b0f84a7",
+   "role": "Keeps the camera above the ground (in the open, on a world, in a hangar) - aboard a ship the camera goes through `aboard_cam` instead.",
+   "how": "Walking a previewed model it leaves the camera alone (that model's walls keep it in); otherwise it hands over to `keep_over_ground`.",
+   "why": "Kept as the outside camera's one entry point; the rooms of a ship are a different problem (decks, stairs, a door) and have their own code.",
+   "change": "Called by CosmosCam every frame on foot outside a ship and for the ship's own camera; what counts as ground is in `keep_over_ground`."
   },
   "func bodies": {
-   "hash": "83c52d29942d",
-   "role": "The list of things the HUD marks and you can target: star, planets, stations, gates, nearby ships, lairs, monsters, sky whales, the mined rock, towns.",
+   "hash": "439ade6db067",
+   "role": "The list of things the HUD marks and you can target: star, planets, stations, your ship when you're on foot, nearby ships, lairs, monsters, sky whales, the mined rock, towns.",
    "how": "Gathers them, keeping ships within 20 km and monsters within 30 km of you; the sky whales are those of the gas giant you're in (`gas.whales`).",
-   "why": "The HUD markers, radar and `pick_target` all read this one list, so they always agree.",
+   "why": "The HUD markers, radar and `pick_target` all read this one list, so they always agree. Exits are unseen points and stay out of it.",
    "change": "A new targetable thing goes here, with a case in `label_of` and `radius_of`."
   },
   "func label_of": {
-   "hash": "a392af033c92",
+   "hash": "d916b40dec8e",
    "role": "The name shown for any body.",
-   "how": "Picks the name by type: planet and station records, gate destinations, the system for the star, labels and titles for the rest (monsters and sky whales their `label`).",
+   "how": "Picks the name by type: planet and station records, the system for the star, \"Your ship\", labels and titles for the rest (monsters and sky whales their `label`); the node's name otherwise.",
    "why": "HUD markers and messages need one consistent name for each thing.",
    "change": "Add a branch for each new kind of body in `bodies`."
   },
   "func radius_of": {
-   "hash": "77bd8901775b",
+   "hash": "ffc7b82692af",
    "role": "How big a body is, so distances are shown to its surface, not its centre.",
    "how": "Returns the radius by type (a station half its reach; ships, monsters and sky whales their reach; rocks their meta).",
    "why": "The HUD, target view and NPC ships' approach distances subtract it.",
-   "change": "Add a branch for each new kind of body; 0 means distances to its centre."
+   "change": "Add a branch for each new kind of body; 0 means distances to its centre (exits, for one)."
   },
   "func system_title": {
    "hash": "a593dfec35d5",
@@ -210,6 +203,53 @@
    "role": "Metres the camera is kept from a dungeon's walls, floor and ceiling (CosmosDungeon.cam_keep).",
    "change": "Must stay above the near plane's corner reach (~0.4 m) or walls clip; much larger and the camera can't fit in a 5 m passage beside you.",
    "hash": "4151cff7e8a7"
+  },
+  "func keep_over_ground": {
+   "role": "Moves a point up to `m` metres over whatever ground is under it: the hangar's floor when docked, else a world's ground.",
+   "how": "Docked: the hangar's `inside`. Else for each nearby solid world: dug ground pushes the point out of a tunnel's walls (left alone in a dungeon), otherwise it's raised to the ground's height plus `m` (the sea floor while diving). Gas giants are skipped.",
+   "why": "Split out of keep_above_ground so the camera aboard a ship can use the ground part alone once it's out past the door.",
+   "change": "Add a new kind of ground here (a new floor to stand the camera over). Callers: keep_above_ground and aboard_cam.",
+   "hash": "aa0ee811cf17"
+  },
+  "const ABOARD_KEEP": {
+   "role": "The camera's clearances aboard a ship: how far it stays from the rooms' walls, floors and ceilings, the spacing of its looks along its line, and how far in from a stair's sides its well counts as open.",
+   "change": "ABOARD_STEP must stay under the thinnest wall plus twice ABOARD_KEEP, or a look can step over a wall; a bigger ABOARD_KEEP keeps the near plane further from walls but draws the camera in more often in corridors.",
+   "hash": "280fa13f1d14"
+  },
+  "func aboard_deck": {
+   "role": "The ship's insides you're walking - your own ship's or a trader's - or null.",
+   "how": "Reads the walker's deck and accepts it only if it's your ship's interior or a CosmosNpcInterior.",
+   "why": "One question both the camera and aboard_reach ask, so they agree on when the aboard camera is in charge (not in a hangar, a megaship's city or a previewed model).",
+   "change": "A new kind of walkable ship interior joins here - it needs confine, floor_y, ceiling_y, lift_w, lift_y and a stair.",
+   "hash": "f7c6cb7d2cda"
+  },
+  "func aboard_cam": {
+   "role": "Where the camera sits aboard a ship: on the line from your head to where it wants to be, as far along it as the rooms allow.",
+   "how": "Takes the reach from `aboard_reach` and places the camera that far along the line; if that is out past the ship's door, it's also kept over the ground (`keep_over_ground`).",
+   "why": "Moving along the line to you - never sideways - is what keeps it from snapping or jittering in corridors; CosmosCam does the easing out afterwards.",
+   "change": "Called by CosmosCam._follow_walker each frame while you're aboard. The door's z is the trader's `z_aft` or your ship's `ShipInteriorLook.RAMP[1]`.",
+   "hash": "8bd1d1089b79"
+  },
+  "func aboard_reach": {
+   "role": "How far from your head the camera may go towards where it wants to be before it would leave the open air of the ship's rooms.",
+   "how": "Reads the ship once (`_aboard_plan`), then walks the line in ABOARD_STEP steps asking `_aboard_open` at each; at the first closed spot it halves the last step four times to find the edge. If your head itself isn't open it returns 0.",
+   "why": "Every spot is judged at its own deck's height, not yours - so on a stair the camera is in the stairwell it climbs through, never on the wrong deck's floor or above the wrong ceiling; and no wall, floor, door lintel or hull is crossed.",
+   "change": "About 25 looks a frame; each one is a confine and a ceiling query. Finer steps cost more and change little.",
+   "hash": "50d772a7fb5a"
+  },
+  "func _aboard_plan": {
+   "role": "What aboard_reach needs to know about the ship, gathered once a frame: its decks' floors, its stairs, its lift, its door, and its hull's solid grid.",
+   "how": "For a trader it asks deck_count, deck_y and stair_to; for your own ship it uses ShipInteriorLook's FLOOR, UP and stair. The door is open if the ramp is down (`ramp_open` / `ramp_down`); the hull grid is the ship's 'hull_grid' meta if it's been made yet.",
+   "why": "Asking once per frame rather than once per step keeps the walk along the line cheap.",
+   "change": "If your ship gains a third deck, give its interior deck_count/deck_y/stair_to and treat it like a trader here.",
+   "hash": "cf35aab11a69"
+  },
+  "func _aboard_open": {
+   "role": "Whether a point (deck space) is open air the camera may sit in, ABOARD_KEEP clear of everything.",
+   "how": "Beyond the door: only if the door is open and the point is clear of the hull's grid. Over a stair: from just above its treads up to the ceiling of the deck it climbs to. In the lift's shaft: above the platform and under the top. Otherwise it finds the deck whose floor is under the point, asks `confine` at that deck's height whether it lies in the rooms (confine leaves it where it is), and checks it is between that floor and that room's ceiling.",
+   "why": "It asks the walker's own questions (confine, ceiling_y), so a cabin wall, a bench or a new room the walker can't pass also stops the camera, without this code knowing the layout.",
+   "change": "Furniture counts as solid up to the ceiling (confine can't tell heights) - the camera is drawn in a little near tall things. A new kind of open space (a second shaft, a ladder well) needs its own clause like the stair's.",
+   "hash": "84880d4e0cf1"
   }
  }
 }

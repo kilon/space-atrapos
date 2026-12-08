@@ -371,7 +371,7 @@ func _npc_bumps(w: CosmosWalker) -> void:
 		var hw := inn.ramp_hw + CosmosWalker.BODY_R
 		if absf(l.x) >= hw or l.z < inn.z_aft - 0.5 or l.z > inn.foot.z + 0.3:
 			continue
-		var f := inn.floor_y(Vector3(0, 0, clampf(l.z, inn.z_aft, inn.foot.z)))
+		var f := inn.floor_y(Vector3(0, inn.sill, clampf(l.z, inn.z_aft, inn.foot.z)))
 		if l.y > f - 0.7 or l.y + 1.9 < f - 1.0:
 			continue   # (on it, about to step on - or well under its high end)
 		l.x = hw * (1.0 if l.x >= 0.0 else -1.0)   # (out to its nearer side)
@@ -565,11 +565,11 @@ func ship_note() -> String:
 			return "In port - the ramp's down, aft: off it into the port"
 		if not s.hire.is_empty():   # (a hired ride: where you paid to go)
 			var to: Dictionary = s.hire["to"]
-			if to.has("gate"):
-				return "Bound for the gate - on to %s" % Galaxy.system(str(to["sys"])).get("name", "?")
+			if to.has("exit") or to.has("gate"):
+				return "Bound out to jump - on to %s" % Galaxy.system(str(to["sys"])).get("name", "?")
 			return "Bound for %s" % (label_of(to["station"]) if to.has("station") else str((to["pl"] as CosmosPlanet).rec.get("name", "")))
 		var d: Node3D = s.dest
-		return "Bound for %s" % (label_of(d) if d and not d is CosmosGate else ("the gate to %s" % Galaxy.system((d as CosmosGate).to).get("name", "?") if d is CosmosGate else "its next port"))
+		return "Bound for %s" % (label_of(d) if d and not is_exit(d) else ("the %s system" % Galaxy.system(str(d.get_meta("jump_to"))).get("name", "?") if is_exit(d) else "its next port"))
 	if walker and walker.deck == null and ship_elsewhere:   # (on a world's ground, your ship not here - or none yet)
 		return "You have no ship yet - a station's shipyard sells them" if not CosmosGame.has_ship() else "Your ship: %s" % ship_where()
 	if walker == null or walker.deck != hangar or hangar == null or ship_in_port(hangar):

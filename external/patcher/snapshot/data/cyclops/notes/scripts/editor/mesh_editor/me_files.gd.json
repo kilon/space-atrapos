@@ -248,11 +248,11 @@
    "change": "The active part is always the last in `sel_parts`; keep that rule."
   },
   "func set_left_tab": {
-   "hash": "11da603618ca",
+   "hash": "be5a61925664",
    "role": "Switches the left panel between models, shapes, materials and a host's tabs, and remembers it.",
    "how": "Shows the right box, the view buttons where they apply, hides the variant browser on host tabs, and saves to `LAYOUT`.",
    "why": "One panel serves several libraries without crowding the screen.",
-   "change": "Hosts add tabs through the `extra_tabs` meta; an unknown tab falls back to models."
+   "change": "Hosts add tabs through the `extra_tabs` meta; an unknown tab falls back to models - or, in a host that took the models tab away (Morpheas), to its Generated tab, else the primitives."
   },
   "func boolean": {
    "hash": "b25c0201b58e",

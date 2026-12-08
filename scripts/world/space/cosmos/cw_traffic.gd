@@ -168,6 +168,8 @@ func _sync_traders() -> void:
 			s.global_position = a.lerp(b, clampf(float(r.get("t", 0.0)), 0.02, 0.98)) + Vector3(0, 120.0, 0)
 			s.dest = ends[1]
 			s.look_at(b, Vector3.UP)
+			if is_exit(ends[0]) and float(r.get("t", 0.0)) < 0.03 and built:
+				_hyperdrive().npc_flash(s.global_position, -s.global_basis.z, s.reach)   # (just out of its jump)
 		r["live"] = true
 		_flown[id] = s
 		npc_ships.append(s)
@@ -180,42 +182,36 @@ func _station_by_id(sid: String) -> CosmosStation:
 	return null
 
 
-func _gate_to(sys: String) -> CosmosGate:
-	for g: CosmosGate in gates:
-		if g.to == sys:
-			return g
-	return null
-
-
 ## Where a trader's current leg in this system runs: [from, to] - a station or
-## the gate it came in by, its destination or the gate it leaves by. [] if unknown.
+## the exit it jumped in at, its destination or the exit it jumps out from. [] if unknown.
 func leg_nodes(r: Dictionary) -> Array:
 	var legs: Array = r.get("legs", [])
 	if legs.is_empty():
 		return []
-	var start: Node3D = _gate_to(str(r.get("from_sys", ""))) if str(r.get("from_sys", "")) != "" and str(r.get("from_sys", "")) != system_id else null
+	var start: Node3D = exit_to(str(r.get("from_sys", ""))) if str(r.get("from_sys", "")) != "" and str(r.get("from_sys", "")) != system_id else null
 	if start == null:
 		start = _station_by_id(str(r.get("station", "")))
 	var end := leg_end(str(r["id"]))
 	return [start, end] if start and end else []
 
 
-## Where a trader's leg in this system ends: the gate on to its next system, or its destination station.
+## Where a trader's leg in this system ends: the exit on to its next system, or its destination station.
 func leg_end(id: String) -> Node3D:
 	var r: Dictionary = Galaxy.traders.get(id, {})
 	var legs: Array = r.get("legs", [])
 	if legs.is_empty():
 		return null
 	if legs.size() > 1:
-		return _gate_to(str(legs[1]["system"]))
+		return exit_to(str(legs[1]["system"]))
 	return _station_by_id(str(r.get("dest", "")))
 
 
-## A trader through a gate: on in the economy - the next system's leg its own.
+## A trader at its exit, its hyperdrive's flash: on in the economy - the next system's leg its own.
 func trader_jumped(s: CosmosNpcShip) -> void:
 	if riding() == s:
 		_ride_through(s)   # (you're aboard: on with it)
 		return
+	_hyperdrive().npc_flash(s.global_position, -s.global_basis.z, s.reach)
 	npc_ships.erase(s)
 	_flown.erase(s.rec_id)
 	var r: Dictionary = Galaxy.traders.get(s.rec_id, {})

@@ -4,7 +4,9 @@ extends RefCounted
 ## a merchantman (broad and deep, one great square sail, its hold's goods stacked on deck,
 ## a cabin aft, the goose-neck sternpost), a ferry (a galley: long and low, a bronze ram at
 ## its waterline, a bank of oars a side, an awning over its passengers' benches, the fan of
-## the stern ornament) and a fishing boat (small, a lug of sail, its nets and baskets).
+## the stern ornament), a fishing boat (small, a lug of sail, its nets and baskets) and a
+## river barge (river_boats.gd: low enough for the canals' vaults - no mast, four oars a side,
+## its jars and bales of the city's goods on deck, a helmsman's bench aft).
 ## The hull lofted through sections (a round bilge below the waterline, the topsides
 ## flaring a little to the sheer, rising to the stem and the stern), smooth-skinned; pitch
 ## black under the water with the empire's glowing keel line (their ships' drive), its
@@ -26,6 +28,8 @@ const KINDS := {
 		"mast_z": -3.5, "mast_h": 11.0, "sail_w": 10.0, "sail_h": 6.5, "gang_z": 2.2, "oars": 12},
 	"fisher": {"len": 9.0, "beam": 3.0, "draft": 0.75, "deck": 0.7, "rail": 0.55, "rise_bow": 0.7, "rise_stern": 0.45, "full": 0.5,
 		"mast_z": -1.2, "mast_h": 6.0, "sail_w": 4.2, "sail_h": 3.6, "gang_z": 0.6, "oars": 0},
+	"barge": {"len": 10.5, "beam": 2.6, "draft": 0.45, "deck": 0.3, "rail": 0.28, "rise_bow": 0.3, "rise_stern": 0.25, "full": 0.42,
+		"mast_z": 0.0, "mast_h": 0.0, "sail_w": 0.0, "sail_h": 0.0, "gang_z": 0.0, "oars": 4},
 }
 const SECTIONS := 28             # along the hull
 const ROUND := 9                 # round the bilge (a side), keel to the waterline
@@ -53,10 +57,11 @@ static func make(kind: String, empire: String, seed: int) -> Dictionary:
 	var lamps := EmpireKit.Mesher.new()
 	var deck := _hull(m, K, kind)
 	_stem_and_stern(m, K, kind, empire)
-	_rig(m, K, kind)
 	var sail := EmpireKit.Mesher.new()
 	var furled := EmpireKit.Mesher.new()
-	_sail(sail, furled, K, kind)
+	if float(K["mast_h"]) > 0.0:   # (a barge: none - under the canals' vaults)
+		_rig(m, K, kind)
+		_sail(sail, furled, K, kind)
 	_fittings(m, lamps, K, kind, deck, rng)
 	var oars: Array = []
 	if int(K["oars"]) > 0:
@@ -375,7 +380,11 @@ static func _fittings(m: EmpireKit.Mesher, lamps: EmpireKit.Mesher, K: Dictionar
 	lamps.tone = EmpireKit.LAMP_OWN
 	var lz := [z1 - 0.3, float(K["mast_z"]), z0 + 0.2]
 	var ly := [sheer(K, 0.97) + 0.5, dy + float(K["mast_h"]) - 1.4, sheer(K, 0.05) + 0.2]
+	if kind == "barge":   # (low: on its gunwales fore and aft)
+		ly = [sheer(K, 0.93) - 0.05, 0.0, sheer(K, 0.08) - 0.1]
 	for k in 3:
+		if kind == "barge" and k == 1:
+			continue
 		var at := Vector3(0, float(ly[k]), float(lz[k]) + (0.0 if k != 1 else -0.35))
 		m.cyl(at + Vector3(0, -0.05, 0), at + Vector3(0, 0.42, 0), 0.16, 0.12, EmpireKit.GOLD, 8)
 		lamps.box(Vector3(0.2, 0.3, 0.2), Transform3D(Basis.IDENTITY, at + Vector3(0, 0.2, 0)), EmpireKit.LAMP)
@@ -455,8 +464,31 @@ static func _fittings(m: EmpireKit.Mesher, lamps: EmpireKit.Mesher, K: Dictionar
 				m.cyl(at, at + Vector3(0, 0.45, 0), 0.26, 0.32, EmpireKit.WOOD, 10)
 			m.box(Vector3(deck_half(deck, 2.6) * 2.0, 0.08, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, dy + 0.4, 2.6)), EmpireKit.WOOD)
 			crew.append_array([Vector3(0, dy, 3.0), Vector3(0.3, dy, -2.2)])
+		"barge":
+			# The city's goods amidships: jars racked between the rowers' thwarts, bales and crates; the helmsman's bench aft.
+			for zz: float in [-2.6, -0.9, 0.8, 2.5]:
+				var hw := deck_half(deck, zz) - 0.05
+				m.box(Vector3(hw * 2.0, 0.07, 0.3), Transform3D(Basis.IDENTITY, Vector3(0, dy + 0.36, zz)), EmpireKit.WOOD)
+			for row in 2:
+				for col in 3:
+					var at := Vector3((col - 1.0) * 0.55, dy, -1.75 + row * 0.55)
+					if absf(at.x) < deck_half(deck, at.z) - 0.4:
+						_amphora(m, at, 0.72)
+			for k in 4:
+				var at := Vector3(-0.55 + (k % 2) * 1.1, dy, 1.4 + (k / 2) * 0.75)
+				if absf(at.x) < deck_half(deck, at.z) - 0.5:
+					if k % 3 == 0:
+						EmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.7), false, rng.randf_range(-0.2, 0.2))
+					else:
+						m.cyl(at + Vector3(0, 0.3, -0.35), at + Vector3(0, 0.3, 0.35), 0.32, 0.32, EmpireKit.LEATHER, 9)   # (a bale)
+					cargo.append(at + Vector3(0, 0.6, 0))
+			m.box(Vector3(deck_half(deck, z1 - 1.2) * 1.6, 0.3, 0.45), Transform3D(Basis.IDENTITY, Vector3(0, dy + 0.15, z1 - 1.2)), EmpireKit.WOOD)
+			crew.append_array([Vector3(0, dy, z1 - 0.9), Vector3(0, dy, z0 + 1.2)])
+			# (its passengers' seats: on the fore thwart, either side, and the aft one - facing the bow)
+			for at: Vector3 in [Vector3(-(deck_half(deck, -2.6) - 0.45), dy, -2.6), Vector3(deck_half(deck, -2.6) - 0.45, dy, -2.6), Vector3(0.0, dy, 2.5)]:
+				seats.append([at, Vector3(0, 0, -1)])
 	# The boarding steps up to the rail each side (a gangway laid over it to the pier: SeaShip).
-	if kind != "fisher":
+	if kind != "fisher" and kind != "barge":
 		var hw := deck_half(deck, gz)
 		var rail := float(K["rail"])
 		for side: float in [-1.0, 1.0]:

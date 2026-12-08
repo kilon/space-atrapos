@@ -65,9 +65,9 @@
    "change": "Ids must be unique; `set_left_tab` uses them."
   },
   "func add_left_tab": {
-   "hash": "8c5f863aa674",
+   "hash": "0f6da8deef5d",
    "role": "Lets the host add its own tab to the left browser (Morpheas's \"Generated\" list).",
-   "how": "Removes an old tab of the same id, adds a button at position `at`, and puts the content under the tabs, shown while picked.",
+   "how": "Removes an old tab of the same id, adds a button at position `at` in the tab row (found by its name, LeftTabs - the models button may be gone), and puts the content under the tabs, shown while picked.",
    "why": "Replacing by id keeps live rebuilds from piling up duplicate tabs.",
    "change": "Called from morpheas_model.gd. Content must be a Control the host owns."
   },
@@ -219,14 +219,14 @@
    "change": "Raise the cap if hovering many models re-reads them."
   },
   "const MODEL_CATS": {
-   "hash": "f2069e285189",
+   "hash": "8ed0230c12c6",
    "role": "The models browser's categories: id, label and description.",
    "change": "A new category: add a row here and a rule in `model_category`."
   },
   "func model_category": {
-   "hash": "6fbff6a6daf8",
+   "hash": "199a31bf21e6",
    "role": "Which category a model belongs in.",
-   "how": "Checks its path and name in order: creatures, characters, interiors, ships, stations, buildings, space, plants, yours, else props.",
+   "how": "Checks its path and name in order: creatures, characters, interiors, ships, stations, buildings, plants, yours, else props.",
    "why": "The order resolves overlaps (a ship's interior counts as an interior).",
    "change": "Rules are path words: new art folders may need a rule. A creature named outright (the demon, the skeleton, the Minotaur - characters by their files) goes in the first list."
   },

@@ -600,7 +600,7 @@ func frame_all() -> void:
 ## The view's mouse: left click selects (a part; in edit mode its points / edges / faces), left drag
 ## in empty space turns the view round, left drag starting on the model in edit mode (or Shift+drag
 ## anywhere) draws a selection box; right click: the menu (menu()), right drag pans; middle drag
-## turns (Shift: pans); the wheel zooms (while moving with proportional editing: its radius).
+## turns (Shift: pans), a middle click frames the whole model (the zoom and pan reset); the wheel zooms (while moving with proportional editing: its radius).
 func _view_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and (e as InputEventMouseButton).double_click:
 		view.accept_event()   # (a double-click in the view is the view's: never on to its panel - Morpheas's maximises it)
@@ -682,6 +682,13 @@ func _view_input(e: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_MIDDLE or (mb.button_index == MOUSE_BUTTON_LEFT and mb.alt_pressed and xf.is_empty()):
 		_drag = ("pan" if mb.shift_pressed else "orbit") if mb.pressed else ""
 		_pan_depth = 0.0   # (worked out on the first move)
+		if mb.button_index == MOUSE_BUTTON_MIDDLE:   # (a middle click, not a drag: the view's zoom and pan reset - Frame all)
+			if mb.pressed:
+				set_meta("mid_press", mb.position)
+			elif has_meta("mid_press"):
+				if (get_meta("mid_press") as Vector2).distance_to(mb.position) < 4.0:
+					frame_all()
+				remove_meta("mid_press")
 		return
 	if not knife.is_empty():
 		# (the knife: a left click places a point, a right click stops)

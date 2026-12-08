@@ -26,11 +26,11 @@
    "change": "Fill the flat arrays only through `set_flats`. A new per-site field needs a packed array here, filled in `set_flats` and read in `height`."
   },
   "func set_flats": {
-   "hash": "a43f25641496",
+   "hash": "ac9bfd75e626",
    "role": "Levels the ground for towns and harbours: each site's direction, its flat part, its blend edge, height, no-plants radius, and an optional sixth item.",
-   "how": "Clears and refills the packed arrays from the list. The sixth item is either a dictionary of the town's canals (its x and z axes, dug rectangles, depth - TownPlaces.ground) or `true` for a harbour, which is levelled as a round shell at one height instead of a flat plane. Then builds `_fgrid`: for each flat, the cells of the directions' cube within its reach (the chord of its wider of blend edge and clear radius, plus half a cell's diagonal) get its index.",
-   "why": "Packed arrays and the grid keep `height` fast: it looked at every town and harbour per sample, and it's the hottest function, called by every terrain worker. The whole set is rebuilt each call so the list stays consistent; it should run before ground patches are built so every patch sees the same levelling.",
-   "change": "CosmosPlanet calls it for the towns, then again with the harbours added once they are known. Patches built between the two calls won't have the harbour levelling. A packed array is a value: put it back in the grid after appending."
+   "how": "Clears and refills the packed arrays from the list. The sixth item is either a dictionary of the town's canals (its x and z axes, dug rectangles, depth, and for a Minoan city on a river world its outlet's dug rectangles, the cut's rectangle out past the level ground and its mouth - TownPlaces.ground) or `true` for a harbour, which is levelled as a round shell at one height instead of a flat plane. Then builds `_fgrid`: for each flat, the cells of the directions' cube within its reach (the chord of its wider of blend edge and clear radius, plus half a cell's diagonal) get its index.",
+   "why": "Packed arrays and the grid keep `height` fast: it's the hottest function, called by every terrain worker. The whole set is rebuilt each call so the list stays consistent; it should run before ground patches are built so every patch sees the same levelling.",
+   "change": "CosmosPlanet calls it for the towns, then again with the harbours added once they are known (_sea_dry - river_boats.gd calls that too when a world's water is made again). Patches built between the two calls won't have the harbour levelling. A packed array is a value: put it back in the grid after appending."
   },
   "var _cont": {
    "hash": "89dde788f106",
@@ -136,10 +136,10 @@
   },
   "func height": {
    "role": "The ground's height at a direction: the land with lakes, rivers, the Labyrinth's cliff (unless `cliff` is false), town and harbour sites applied.",
-   "how": "`raw_height`, then the water's carving, then the higher of that and `_bluff_of` when there's a cliff and `cliff` is true, then each site from `_flats_at` blended in: towns as a flat plane through their middle, harbours as a round shell level with the sea. Inside a town's flat part, a point in one of its canal rectangles is lowered by the canal depth.",
-   "why": "The single source for terrain meshes, collisions and placement; carves and caves are separate (`density`). `cliff` false gives the ground as the Labyrinth's site search sees it - the same whether the site's made yet or not. Only the sites whose grid cell holds them are checked, not all of them.",
-   "change": "Called hundreds of times a frame on many threads: keep it allocation-free. Canal rectangles are checked one by one: keep their number small. A site that reaches further must widen its reach in `set_flats`. Overrides (the Morpheas stand-in shapes) must take the `cliff` flag too.",
-   "hash": "18a85f4b7dee"
+   "how": "`_ground` with the world's water (its carving in).",
+   "why": "The single source for terrain meshes, collisions and placement; carves and caves are separate (`density`). Its signature is the one the Morpheas stand-in shapes override, so the water-less variant is a function of its own (`height_dry`).",
+   "change": "Called hundreds of times a frame on many threads: keep it allocation-free. Overrides (the Morpheas stand-in shapes) must take the `cliff` flag too.",
+   "hash": "2453799cf3e0"
   },
   "const DIG_CELL": {
    "hash": "0307b192921a",
@@ -416,6 +416,20 @@
    "role": "The rock over the cavern's crown, its dome's height as a share of what the mountain holds, the Labyrinth's making's generation (LAB_GEN: 4 since its mouth's ramp - a running world grows it again, labyrinth_regrow.gd), the old site's mouth radius, and the cliff's and cavern's records (bluff, lab_cave - with its clip \"cut\").",
    "change": "Raise LAB_GEN with any change to the Labyrinth's site. `LAB_COVER` less and the dome shows through the mountain.",
    "hash": "5413b328a90b"
+  },
+  "func height_dry": {
+   "role": "The ground's height without the rivers' and lakes' carving: the land, the cliff, the towns' flats with their dug canals and cuts.",
+   "how": "`_ground` with no water.",
+   "why": "PlanetWater reads the ground it's making its rivers over through this once the world already has water (a world's water made again live): its own carving must not be in it, or each remake would dig deeper.",
+   "change": "Keep it the same as `height` but for the water.",
+   "hash": "e3f6f472557f"
+  },
+  "func _ground": {
+   "role": "The ground at a direction, with the given water's carving (or none): raw height, the water, the cliff, then the town and harbour sites.",
+   "how": "`raw_height`, then `wt`'s carving, then the higher of that and `_bluff_of` when there's a cliff and `cliff` is true, then each site from `_flats_at` blended in: towns as a flat plane through their middle, harbours as a round shell level with the sea. Inside a town's flat part, a point in one of its canal rectangles is lowered by the canal depth; on a world with rivers (sea 1) a Minoan city's outlet rectangles are dug down to its water and the cut's rectangle, out past the level ground, down to its bed - and inside that rectangle the water's carving applied again, after the town's blend.",
+   "why": "One body for both heights. The outlet and the cut are dug only where rivers exist, so on other worlds the canals stay a closed ring with no trench out of town; the cut's rectangle reaches past the blend, so the river PlanetWater lays from there starts in a dug channel at the canals' level. The blend out of a town's level ground runs over the water's carving; where a cut steps down past the town, its bed would be left under the blend - carved again inside the cut's rectangle, the bed follows the water.",
+   "change": "Allocation-free. Canal and outlet rectangles are checked one by one: keep their number small. A site that reaches further must widen its reach in `set_flats` (the cut's 250 m sits inside the town's clear radius).",
+   "hash": "6c97c1714117"
   }
  }
 }

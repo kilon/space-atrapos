@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const RING": {
-   "hash": "682dd399c0f4",
-   "role": "`RING` is how many points go round a smooth fuselage; `RAMP_SLOPE` the steepest a boarding ramp may be (radians, about 25 degrees).",
-   "change": "More `RING` points mean rounder hulls and more triangles on every ship; EmpireHulls' paint functions are given `RING` too. `RAMP_SLOPE` is checked by tests/test_ships.gd - lower it and ramps grow a sliding extension sooner."
+   "hash": "519ea7d02b94",
+   "role": "`RING` is how many points go round a smooth fuselage; `RAMP_SLOPE` the steepest a boarding ramp may be (radians, about 25 degrees); `HATCH_W` / `HATCH_H` the cargo hatch's doorway (2.6 m along the ship, 2.2 m high over the hold's floor) when a design asks for one by `hatch_at`.",
+   "change": "More `RING` points mean rounder hulls and more triangles on every ship; EmpireHulls' paint functions are given `RING` too. `RAMP_SLOPE` is checked by tests/test_ships.gd - lower it and ramps grow a sliding extension sooner. The hatch's size also sizes its leaf (CargoHatch) and the passage the insides cut through the hold's wall, so a change reaches both by itself; the station's loader's crates must still fit through."
   },
   "class Hull": {
    "hash": "23669121dce3",
@@ -130,11 +130,11 @@
    "change": "`step` sets how dense the stations are (fraction of `S`, at most 10 per gap). Add a cut for any paint edge that must be crisp along the ship."
   },
   "func fuselage": {
-   "hash": "d2a7d1236731",
-   "role": "Makes the ship's main body: the lofted skin, painted by zone, the nose closed and the stern's transom with its doorway.",
-   "how": "First lets the properties reshape the sections (`_shaped`) and the paint (`_cockpit`, then `_painted`). Then rings of `RING` points at every station, smooth normals, and a quad per cell whose zone comes from `zone_of` (-1 a hole, -2 glass). Also records the bare skin in `d.shell`. The transom is fanned around a rectangle where the door goes.",
-   "why": "The one piece every design starts from; the returned `Hull` is what everything else stands on, so reshaping the sections here moves every plate, band and engine set on the skin with it.",
-   "change": "Paint schemes are the caller's `zone_of`, not here (the property-driven overrides are in `_cockpit` and `_painted`). The \"door\" option must match the `ramp` call's width, height and sill, or the door won't fit its opening."
+   "hash": "cc71900c994a",
+   "role": "Makes the ship's main body: the lofted skin, painted by zone, the nose closed and the stern's transom with its doorway - and, on a body with a doorway whose design asks for them, the cargo hatch's hole in the starboard flank (lay \"hatch\") and the lounge's windows down both flanks (lay \"ports\").",
+   "how": "Reshapes the sections and paint by the properties; the hatch from the design's meta \"hatch\" / \"hatch_at\" (holes in the paint, its z ends added to the cuts). The windows from `_ports` (the meta \"ports\" or \"ports_at\"): their z ends and mullions added to the cuts; a flank face crossing one is split by `_port_face` into strips (glass, frame, skin). Rings of `RING` points, smooth normals, a quad per cell by `zone_of` (-1 a hole, -2 glass). Writes d.lay[\"hatch\"] and d.lay[\"ports\"] ({z0, z1, y0, y1, x}). Records the bare skin in `d.shell`.",
+   "why": "The one piece every design starts from. The hull's rings are coarse (a flank face can be metres tall), so a window's exact sill and head come from splitting the faces, not from the paint.",
+   "change": "Paint schemes are the caller's `zone_of`. Move a hatch or the windows by the design's meta, not here; the shell keeps the skin whole, so the rooms fitted inside still see the flank there."
   },
   "func frame": {
    "hash": "62810bbb9fa9",
@@ -375,11 +375,11 @@
    "change": "Callers check for empty arrays; keep that contract."
   },
   "func finish": {
-   "hash": "beb7582458f9",
-   "role": "Turns a finished Design into what the game takes: the flying mesh, the body, glass, parts, landed solid, its bounds, the shell, the layout - and, when split, each part's own arrays and the joints.",
-   "how": "When split, stores the current mesher and turns each part's mesher into arrays (`split`), the body being all of them joined. Poses the moving parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid.",
-   "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around. The split arrays and joints are what Morpheas's parts are made from.",
-   "change": "EmpireHulls, MinoanShip and Morpheas read these keys - rename none without them. Runs on workers: data only."
+   "hash": "84c1c10a5c00",
+   "role": "Turns a finished Design into what the game takes: the flying mesh, the body, glass, parts, landed solid (its cargo hatch's hole stopped up), its bounds, the shell, the layout - and, when split, each part's own arrays and the joints.",
+   "how": "When split, stores the current mesher and turns each part's mesher into arrays (`split`), the body being all of them joined. Poses the moving parts at rest and with gear down; bakes visible parts into the flying mesh, and everything but legs into the landed solid. A design with a cargo hatch (lay \"hatch\") gets `_seal_box`'s triangles added to the solid.",
+   "why": "A flying ship is one mesh (cheap); a landed one is body plus posed parts. The solid and box are what you walk on and around - and CosmosHullGrid floods the outside in from the grid's edges, so a hole in the solid would let the outside into the whole hull (it'd be a thin shell, walked into). The split arrays and joints are what Morpheas's parts are made from.",
+   "change": "EmpireHulls, MinoanShip and Morpheas read these keys - rename none without them. Any new hole in the skin needs its seal in the solid too (as the hatch's; the stern doorway's is MinoanShip.seal / the callers' door box). Runs on workers: data only."
   },
   "Design.func use": {
    "hash": "aa839f44b781",
@@ -429,6 +429,46 @@
    "why": "One list for the horns', fins' and plating's colour choices.",
    "change": "A new colour: add it at the end and to the choices' names in EmpireHulls.PARTS.",
    "hash": "38274c772469"
+  },
+  "func _seal_box": {
+   "role": "The triangles of a box over a cargo hatch's hole, for the landed solid only: the hatch shut, as far as walking round the hull goes.",
+   "how": "From the lay's hatch {z0, z1, y0, y1, x}: a box 0.3 m past the hole's rim all round, from 0.12 m outside the flank's face to 1.2 m in (through the skin's curve above and below the hole); its six faces as two triangles each.",
+   "why": "CosmosHullGrid marks the cells the solid's triangles pass through and floods the outside in: a box that overlaps the skin all round the hole closes it, whatever the flank's curve. The visible hull keeps its hole (the leaf - CargoHatch - fills it).",
+   "change": "Grow the margins if a bigger hatch or a sharper curve leaves a gap (test_hull_grid's own-ship and walker tests fail - the hull hollow). It's never drawn.",
+   "hash": "198f15841282"
+  },
+  "const PORT_FRAME": {
+   "role": "The flank windows' frame (over and under the glass), their mullions' half width, a pane's longest, and where an empire ship's lounge windows go: `PORT_DECK` over the door's sill (TraderInteriorLook's first deck), `PORT_LEN` long, ending `PORT_AFT` forward of the stern.",
+   "change": "PORT_DECK must be TraderInteriorLook.DECK; PORT_AFT keeps the windows forward of the stair and lift aft.",
+   "hash": "fd93e7c801eb"
+  },
+  "func _ports": {
+   "role": "A body's windows: [[z0, z1, y0, y1]...] in metres - the design's own (meta \"ports\", MinoanShip's) or, with \"ports_at\", one pair down the flanks a storey over the door's sill; [] none.",
+   "how": "Only for the body with the door; \"ports_at\" ends PORT_AFT forward of the stern, PORT_LEN long, 1.0..2.1 m over the upper deck - none on a ship too short for a lounge over its works.",
+   "why": "The insides' lounge is put where these are (TraderInteriorLook.lounge_from).",
+   "change": "Change with PORT_* and the lounge.",
+   "hash": "84c82f0dc9cf"
+  },
+  "func _mullions": {
+   "role": "A window's posts: the z's of the mullions between panes at most PORT_PANE long.",
+   "how": "Evenly spaced across its length.",
+   "why": "Big unbroken panes look wrong at this scale; the posts also become stations (cuts), so the faces split there.",
+   "change": "PORT_PANE.",
+   "hash": "d45aec6f7b97"
+  },
+  "func _flank_at": {
+   "role": "The hull's flank x at a z and height y (starboard; mirrored for port).",
+   "how": "Interpolates the stations' sections round to that height.",
+   "why": "The insides' window bays and the layout's \"ports\" x need where the skin is.",
+   "change": "Used by ShipInteriorLook.window_cut too.",
+   "hash": "103ce25f0416"
+  },
+  "func _port_face": {
+   "role": "Splits one flank face that a window crosses into horizontal strips: skin under, frame, glass (steel at mullions), frame, skin over. False: not a flank face, or no window there.",
+   "how": "Only faces at the flanks (t 0.08..0.42 / 0.58..0.92) overlapping a window; cuts its two side edges at the window's y's (lerped params), each strip a quad into d.glass (glass) or d.core with lerped normals; the rest takes `zone_of`.",
+   "why": "Exact sills and heads on coarse rings - the glass mesh is solid in the hull grid like the bridge's.",
+   "change": "Frame size PORT_FRAME; the glass's material is the canopy's.",
+   "hash": "28b274802596"
   }
  }
 }

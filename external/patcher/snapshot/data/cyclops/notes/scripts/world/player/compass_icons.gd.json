@@ -1,12 +1,12 @@
 {
  "file": {
-  "role": "The compass bar's little icons (CosmosHud): one white mark per kind of thing it shows - in space the star, worlds, moons, gas giants, stations, gates, traders, pirates, monsters, lairs, your ship; on foot villages, cities, caves, dungeons, pirate camps, ore, veins, creatures, the package, harbours.",
+  "role": "The compass bar's little icons (CosmosHud): one white mark per kind of thing it shows - in space the star, worlds, moons, gas giants, stations, traders, pirates, monsters, lairs, your ship; on foot villages, cities, caves, dungeons, pirate camps, ore, veins, creatures, the package, harbours.",
   "principles": "- The drawings are the maps' own (MapIcons.glyph), so a kind looks the same on the compass and the maps.\n- Drawn once into one small atlas (a SubViewport updated once) at PX pixels a point, so the marks stay sharp on a 4K screen; each mark is then a single region draw, CELL points wide.\n- White art, tinted at draw time (orange, hostile red, ore gold), so one atlas serves every colour.\n- Unknown kinds fall back to the last icon (a rock).",
   "change": "- A new kind: append it to `KINDS` (before \"rock\", which must stay last) and give it a drawing in MapIcons.glyph.\n- See it on the HUD's compass in a game."
  },
  "blocks": {
   "const CELL": {
-   "hash": "576d0d552203",
+   "hash": "9858392f44e5",
    "role": "Atlas layout: the cell size in points, the kinds in atlas order, the columns, and PX - the pixels painted per point.",
    "change": "The atlas order is the index CosmosHud uses; adding a kind is fine, but keep \"rock\" last as `index`'s fallback. Raise PX for sharper marks (the atlas grows with its square)."
   },

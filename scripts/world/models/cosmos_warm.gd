@@ -55,7 +55,7 @@ var _total := 0
 var _now := ""
 const NAMES := {"_premerge": "people's meshes", "_sky": "the sky", "_terrain": "ground", "_caves": "caves", "_water": "seas",
 	"_atmosphere": "air", "_clouds": "clouds", "_weather": "weather", "_storms": "storms", "_gas": "gas giants", "_ring": "rings",
-	"_star": "stars", "_glow": "glows", "_gate": "gates", "_engine": "engines", "_fx": "effects", "_fx_smoke": "smoke",
+	"_star": "stars", "_glow": "glows", "_jump": "the hyperdrive", "_engine": "engines", "_fx": "effects", "_fx_smoke": "smoke",
 	"_fx_debris": "debris", "_rocks": "rocks", "_deposit": "deposits", "_minoan": "Minoan ships", "_flora": "plants",
 	"_creature": "creatures", "_veins": "ore veins", "_underwater": "under the sea", "_hulls": "hulls",
 	"_premerged": "people's meshes", "_walker": "you", "_pirate": "pirates", "_citizen": "townspeople", "_town": "towns",
@@ -183,7 +183,7 @@ func _ready() -> void:
 		return
 	_queue.append(_premerge)   # (the people's merged meshes made on a worker meanwhile - _walker's merge was 0.8 s of the title)
 	_queue.append(_sky)
-	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _gate, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
+	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _jump, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 	_total = _queue.size()
 
@@ -602,8 +602,11 @@ func _spells() -> void:
 	dome.set_instance_shader_parameter("fade", 1.0)
 
 
-func _gate() -> void:
-	_put(QuadMesh.new(), _shader("res://shaders/world/gate.gdshader"), Vector3(-1, -1, 0))
+## The hyperdrive's: its tunnel (HyperTunnel - drawn in a world of its own, its shader
+## made here) and a trader's jump flash (an instance uniform each).
+func _jump() -> void:
+	_put(QuadMesh.new(), _shader("res://shaders/world/hyper_tunnel.gdshader"), Vector3(-1, -1, 0))
+	_put(QuadMesh.new(), _shader("res://shaders/world/jump_flash.gdshader"), Vector3(1, -1, 0)).set_instance_shader_parameter("k", 0.5)
 
 
 func _engine() -> void:
@@ -673,6 +676,7 @@ func _minoan() -> void:
 	_morph_put(mesh, EmpireKit.cut_mat(EmpireKit.mat("hull")), Vector3(-0.3, 0.1, 0.3))
 	_morph_put(mesh, EmpireKit.mat("station"), Vector3(0, 0.1, -0.5))
 	_put(mesh, EmpireKit.glass(), Vector3(-0.6, -0.4, 0))
+	_put(mesh, EmpireKit.canopy(), Vector3(-0.3, -0.4, 0.3))   # (the ships' canopies: clear coat, rim)
 	_put(BoxMesh.new(), EmpireKit.zone_mat(EmpireKit.STEEL), Vector3(0.6, -0.4, 0))
 	_put(SphereMesh.new(), EmpireKit.holo(), Vector3(0, 0, 0.5))
 	for mat in [EmpireKit.zone_mat(EmpireKit.IRON, "station"), CosmosStation._mat(Color(1, 0.6, 0.25), 0.0, 0.5, Color(1, 0.6, 0.25) * 3.0), EmpireKit.mat("inside")]:
@@ -801,6 +805,10 @@ func _hulls() -> void:
 	glow.set_instance_shader_parameter("flash", 1.0)
 	var acid := _put(QuadMesh.new(), ArachneLook.acid_material(null), Vector3(0.6, -0.5, -0.1))
 	acid.set_instance_shader_parameter("amount", 1.0)
+	# A station port's cargo loader (its meshes made now - shared - in the hulls' material) and the crates it carries.
+	var ld: Dictionary = (load("res://scripts/world/station/hangar_loader.gd") as GDScript).call("look_of", "")
+	_put(ld["body"], EmpireKit.mat("hull", "minoa"), Vector3(0.0, 0.0, -1.5))
+	_put(EmpireKit.crate_mesh(false), EmpireKit.mat("hull", "minoa"), Vector3(0.6, 0.0, -1.5))
 
 
 ## The people the warm-up draws (_walker, _pirate, _citizen): their merged meshes made on a worker
@@ -1053,6 +1061,28 @@ func _roads() -> void:
 ## The loot of the dead (CosmosLoot: the pouch).
 func _loot() -> void:
 	_put(CosmosLoot.mesh(), CosmosLoot.material(), Vector3(0.8, -0.6, 0))
+	var FL: GDScript = load("res://scripts/world/looks/fish_look.gd")   # (a catch's model and the float: the fish material; the fishing line's)
+	_put(FL.float_mesh(), FL.material(), Vector3(0.6, -0.6, 0))
+	var lm := ImmediateMesh.new()
+	lm.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	lm.surface_add_vertex(Vector3.ZERO)
+	lm.surface_add_vertex(Vector3(0.1, 0.1, 0))
+	lm.surface_end()
+	_put(lm, FL.line_material(), Vector3(0.5, -0.6, 0))
+	var KL: GDScript = load("res://scripts/world/looks/kraken_look.gd")   # (the giant squid: its body and its bending arms - one shader)
+	var i := 0
+	for part: String in ["body", "arm", "tentacle"]:
+		_put(BoxMesh.new(), KL.material(part), Vector3(0.3 + i * 0.15, -0.6, 0), true)
+		i += 1
+	var mm := MultiMesh.new()   # (a wreck's loot: the fish material, instanced)
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = FL.float_mesh()
+	mm.instance_count = 1
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = FL.material()
+	mmi.position = Vector3(0.75, -0.45, 0)
+	_dest.add_child(mmi)
 
 
 ## Morpheas's preview (Talos): its studio's ground, a picked part's light, the paused

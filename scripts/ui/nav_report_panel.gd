@@ -47,16 +47,13 @@ func _ready() -> void:
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 28)
 	v.add_child(cols)
-	# Stations and gates.
+	# Stations.
 	var c1 := _column(cols)
 	_section(c1, "STATIONS", report.get("stations", []).size())
 	for s in report.get("stations", []):
 		_row(c1, "%s  -  %s" % [s[0], s[1]], NeonTheme.TEXT)
 	if report.get("stations", []).is_empty():
 		_row(c1, "none", UI.TEXT_DIM)
-	_section(c1, "JUMP GATES", report.get("gates", []).size())
-	for g in report.get("gates", []):
-		_row(c1, "to %s" % g, NeonTheme.TEXT)
 	# Planets and moons.
 	var c2 := _column(cols)
 	_section(c2, "PLANETS AND MOONS", report.get("bodies", []).size())

@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The catalogue of every non-player ship type: ShipDesigns' traced classes (hostile, neutral, empires') plus the main-quest bosses and the signal-site monsters defined here. Galaxy, Missions, Shipyard, ProcArt, the encyclopedia, the station menu and CosmosMonster look types up here.",
+  "role": "The catalogue of every non-player ship type: ShipDesigns' traced classes (hostile, neutral, empires') plus the main-quest bosses and the signal-site monsters defined here. Galaxy, Missions, Shipyard, the encyclopedia, the station menu, AssetView (which hull shows a class) and CosmosMonster look types up here.",
   "principles": "- One dictionary per type with shared keys (hull, shields, speed, damage...), so combat code never cares where a type came from.\n- Unique types (bosses, monsters) are never spawned at random: `ids` filters them out.\n- Unknown ids (old saves) fall back to `FALLBACK` instead of failing.",
   "change": "- A new monster: an entry in `MONSTERS` with `unique`, `monster`, its `look` and stats; CosmosMonster builds the body.\n- Ordinary ships come from ShipDesigns, not here.\n- `types` is cached in `_all`: after editing these tables live, clear `_all` to see the change."
  },
@@ -56,13 +56,6 @@
    "how": "The keys of `types`.",
    "why": "Used by tests to check every type.",
    "change": "Includes bosses and monsters; use `ids` for spawnable ones."
-  },
-  "func texture": {
-   "hash": "1feb01966938",
-   "role": "A type's picture for menus and the encyclopedia.",
-   "how": "Finds the ProcArt autoload through the scene tree and asks for the ship's texture (fallback id if unknown).",
-   "why": "A static class can't hold a node reference, so it looks ProcArt up each call; returns null when it isn't loaded (headless tools).",
-   "change": "Callers must accept null."
   }
  }
 }

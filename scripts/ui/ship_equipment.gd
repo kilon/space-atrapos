@@ -20,7 +20,7 @@ const SHIP_PLACES := {
 ## free slot.
 static func ship_doll(data: Node, ship: Node2D, on_module: Callable, on_fit: Callable) -> EquipDoll:
 	var d := EquipDoll.new()
-	var tex: Texture2D = ship.sprite.texture if ship and ship.get("sprite") and ship.sprite is Sprite2D else ProcArt.get_tex("ship_player")
+	var tex: Texture2D = ship.sprite.texture if ship and ship.get("sprite") and ship.sprite is Sprite2D else load("res://scripts/ui/asset_view.gd").icon("ship", "player", 256, "top")   # (your 3D hull from above)
 	d.picture = tex
 	for area in Shipyard.AREAS:
 		var slots := []

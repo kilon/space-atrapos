@@ -146,6 +146,8 @@ func step(a: Vector3, b: Vector3) -> bool:
 		targets.append(cosmos.ship)
 	elif cosmos.walker:
 		targets.append(cosmos.walker)
+	if side == "player":   # (what else your shots can hit - group "bolt_foe": the giant squid, the wrecks' sharks)
+		targets.append_array(cosmos.get_tree().get_nodes_in_group("bolt_foe"))
 	var seg := b - a
 	var L := seg.length()
 	var dir := seg / maxf(L, 0.0001)

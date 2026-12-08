@@ -1,7 +1,7 @@
 {
  "file": {
   "role": "The sandbox's ways of earning on foot: the ore buyer, the courier's office (packages), the local pilot and the landing pads' pilots (rides), the scanner (Z) and raider bounties. A child node of Cosmos; Cosmos's talk, life and traffic files call into it, and the HUD draws its `scan_marks`.",
-  "principles": "- Every deal is a conversation: a function builds `[lines, choices]` and hands them to `cosmos.converse`; choices are labels with lambdas that do the deal.\n- State that must survive a save lives in `CosmosGame.extra` (\"package\", \"bounties\", \"deliveries\"); the node itself only holds what is on screen (the set-down box, the hired ride, scan marks).\n- A fine owed to a town's empire (CosmosLaw) closes every service in its towns; only the courier's office takes the payment.\n- Places are worked out from the live scene (planets, towns, stations, gates), so offers always match what exists.",
+  "principles": "- Every deal is a conversation: a function builds `[lines, choices]` and hands them to `cosmos.converse`; choices are labels with lambdas that do the deal.\n- State that must survive a save lives in `CosmosGame.extra` (\"package\", \"bounties\", \"deliveries\"); the node itself only holds what is on screen (the set-down box, the hired ride, scan marks).\n- A fine owed to a town's empire (CosmosLaw) closes every service in its towns; only the courier's office takes the payment.\n- Places are worked out from the live scene (planets, towns, stations, exits), so offers always match what exists.",
   "change": "- Prices: `VENDOR_PAY`, `_fee`, `JUMP_FEE`/`JUMP_BASE` and the reward formula in `jobs_from`; the tutorial's first-ship cost assumes about 30 deliveries' pay.\n- A new service: a role in `ROLES`, a spot in `spots`, a branch in `talk`; CosmosTown places the people at `spots`.\n- Tests: tests/test_landing_field.gd (courier, rides, pads), tests/test_cosmos.gd (scan, bounties), tests/test_fines.gd (refusals)."
  },
  "blocks": {
@@ -23,9 +23,9 @@
    "change": "Keep it cheap - it runs every frame. If marks ever get different lifetimes, filter them every frame instead of testing only the first."
   },
   "func spots": {
-   "hash": "30d05ce62b1b",
+   "hash": "ed01dc6a3999",
    "role": "Where the service people stand round a city's landing field, relative to the field's middle.",
-   "how": "A fixed list of `[role, offset]`; the courier's spot is the clerk behind the logistics house's counter.",
+   "how": "A fixed list of `[role, offset]`: the ore buyer and the local pilot just inside their own houses' doors (OFFICES), the courier the clerk behind the logistics house's counter.",
    "why": "CosmosTown, the town lamps, the planet map and Cosmos's talk code all place or find the people from this one list.",
    "change": "Moving the courier must match CosmosTown.LOGISTICS's counter. Keep the spots clear of the field's pads and buildings."
   },
@@ -121,9 +121,9 @@
    "change": "The reward formula is tuned so about 30 jobs buy a first ship; change it with the tutorial's numbers in mind."
   },
   "func courier_talk": {
-   "hash": "ab7df1b6c583",
+   "hash": "066dab2a013d",
    "role": "The courier's office conversation: deliver, give back, or take a package.",
-   "how": "With a package for this house it asks you to hand it over (if carried); with one for elsewhere it says how to get there or lets you return it; without one it lists `jobs_from`. Returns `[lines, choices]`.",
+   "how": "With a package for this house it asks you to hand it over (if carried); with one for elsewhere it says how to get there (the road or the local pilot on this world; the pilot elsewhere) or lets you return it; without one it lists `jobs_from`. Returns `[lines, choices]`.",
    "why": "Returning data rather than talking directly lets tests read the conversation.",
    "change": "Keep the return shape; `_courier` and the tests rely on it. The racks' stock is changed through CosmosLandingField.parcel_in."
   },
@@ -205,42 +205,42 @@
    "change": "Keep it under `JUMP_BASE + JUMP_FEE` so a jump always costs more."
   },
   "func _pilot": {
-   "hash": "1f22bd33ea39",
-   "role": "The local pilot's conversation: a ride for a fee.",
+   "hash": "9b14b424b1a7",
+   "role": "The local pilot's conversation: a ride for a fee - to this world's other cities, the other worlds' towns, the stations, or by hyperdrive to the stars near.",
    "how": "If you already hired him he says to board; otherwise lists `ride_offers` as choices that call `_hire`.",
    "why": "Rides are how you travel before you own a ship.",
    "change": "Offers come from `ride_offers`; change destinations there."
   },
   "const RIDE_JUMPS": {
-   "hash": "0daa109a8977",
-   "role": "How far rides reach beyond the system: up to two gate jumps, and their price per jump plus a base.",
-   "change": "Raising `RIDE_JUMPS` widens `systems_near`'s search; the list is still cut to four systems."
+   "hash": "5ee964304619",
+   "role": "How far rides reach beyond the system: up to two hyperdrive jumps of `RIDE_REACH` light-years each (a shuttle's drive), and their price per jump plus a base for the run out.",
+   "change": "Raising `RIDE_JUMPS` or `RIDE_REACH` widens `systems_near`'s search; the list is still cut to four systems."
   },
   "func ride_offers": {
-   "hash": "f71b211a651c",
+   "hash": "3d6edf416bec",
    "role": "Where a pilot of a town will fly you and for how much: `[[label, fee, destination]]`.",
-   "how": "Your package's place first (if on another world), a city on each other world, the system's stations (up to six), then systems through the gates from `systems_near`. Destinations whose node isn't found are dropped.",
-   "why": "Putting the package first makes the courier loop smooth.",
+   "how": "Your package's place first (wherever it is - on this world too), this world's other cities, a city on each other world, the system's stations (six at most), then systems a hyperdrive jump or two away from `systems_near`. Destinations whose node isn't found are dropped.",
+   "why": "A package's place always offered makes the courier loop smooth: whatever the courier gives you, the pilot can take you there.",
    "change": "Destinations are dicts with `kind` town/station/system; `ride_to` and `_dest_node` must handle any new kind."
   },
   "func systems_near": {
-   "hash": "ac78956f8a53",
-   "role": "The systems a ride can reach through gates, one or two jumps away.",
-   "how": "A breadth-first walk over the gate graph, remembering the first gate of each route (`via`); skips systems with no station to land at and first-ring systems whose gate isn't in the scene.",
-   "why": "The ride flies to `via`'s gate, so every offer must start with a gate the ship can actually reach.",
+   "hash": "94f62f5edf61",
+   "role": "The systems a ride can reach by hyperdrive, one or two jumps away.",
+   "how": "A breadth-first walk over stars within `RIDE_REACH` (Galaxy.stars_within), remembering the first star of each route (`via`); skips systems with no station to set you down at. Fee: `JUMP_BASE` + `JUMP_FEE` a jump.",
+   "why": "The ride flies out toward `via` and jumps there; the rest of the way is taken in the next system.",
    "change": "Sorted by jumps and cut to four; change the slice to offer more."
   },
   "func _dest_node": {
-   "hash": "c213fc117a2d",
-   "role": "The scene node a destination points at: a station, the first gate, or a planet.",
-   "how": "Looks it up by id, gate target or planet name.",
+   "hash": "a6b4d4f486d2",
+   "role": "The scene node a destination points at: a station, the exit toward the first star, or a planet.",
+   "how": "Looks it up by id, `cosmos.exit_to(via, true)` (made if this system has no lane that way), or planet name.",
    "why": "Used for distances (fees) and to check the place exists.",
-   "change": "Uses Cosmos's private `_station_by_id` and `_gate_to`; renaming those breaks this."
+   "change": "Uses Cosmos's private `_station_by_id`; renaming it breaks this."
   },
   "func ride_to": {
-   "hash": "72c9fa57b12b",
+   "hash": "65393ae1733f",
    "role": "Turns a destination into what a hired ship needs to fly there (CosmosNpcShip.hire_ride's `to`).",
-   "how": "A station node, a gate plus the target system, or a planet with the town's field transform; `{}` if it isn't there.",
+   "how": "A station node, an exit plus the target system (`{exit, sys}`), or a planet with the town's field transform; `{}` if it isn't there.",
    "why": "Separates offers (labels and fees) from flight orders.",
    "change": "A new destination kind needs a branch here that CosmosNpcShip understands."
   },
@@ -252,8 +252,8 @@
    "change": "If `ride_to` fails it refunds silently; give the player a line there if that case shows up. CosmosNpc's pilot walk (to the ship, up its ramp) reads the `pilot` and `town` set here."
   },
   "func _captain": {
-   "hash": "77149f1f77a1",
-   "role": "A landing pad's ship pilot's conversation: a ride in his own shuttle.",
+   "hash": "b6173441f0d8",
+   "role": "A landing pad's ship pilot's conversation: a ride in his own shuttle - this system's stations, the other worlds, or by hyperdrive to the stars near.",
    "how": "Answers if already hired, if his ship is due off, or if it's a courier skiff (no passengers); otherwise lists `ride_offers` that call `hire_captain`.",
    "why": "Pad traffic gives rides from any town with pads, not only from the local pilot.",
    "change": "The pad's details come from the pilot's metas set by CosmosLandingField."
@@ -285,6 +285,11 @@
    "how": "Bumps the count and total and writes them back to the save's extras.",
    "why": "Called by Cosmos's traffic code; paid out at a harbour office.",
    "change": "The amount is decided by the caller; this only records it."
+  },
+  "const OFFICES": {
+   "role": "The ore buyer's and the local pilot's houses on the landing field's town-side corners: role, footprint corners (town-local), where the door is along the field side.",
+   "change": "Move one: move its keeper's spot too (spots) - just inside its door; CosmosTown builds them, TownSigns signs them.",
+   "hash": "78ba4096950a"
   }
  }
 }

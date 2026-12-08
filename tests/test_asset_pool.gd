@@ -55,12 +55,7 @@ func test_unloads_least_used_only_when_full() -> void:
 	_swap_out()
 
 
-func test_sprites_are_in_the_pool() -> void:
-	ProcArt.get_tex("ship_player")
-	check(AssetPool.has("ship_player"), "a loaded sprite is in the pool")
-	var art := int(AssetPool._need_parts.get("art", 0))   # (every sprite unpacked: data/sprites/sizes.json)
-	check(art > 0 and AssetPool.budget >= 2 * art, "room for twice every sprite (%s)" % AssetPool.mb(AssetPool.budget))
-	check(AssetPool.used > 0 and AssetPool.used <= AssetPool.budget, "its total counted: " + AssetPool.summary())
-	var p := AssetPool.priority("ship_player")
-	ProcArt.sprite("ship_player")
-	check(AssetPool.priority("ship_player") > p, "drawing a sprite raises its priority")
+## The ships and the people are drawn from their 3D models (AssetView): no sprites left to load at the title.
+func test_no_sprites_to_load() -> void:
+	check(ProcArt.bake_jobs().is_empty(), "no sprites to load (%d)" % ProcArt.bake_jobs().size())
+	check(ProcArt.get_tex("ship_player") == null and not AssetPool.has("ship_player"), "the old ship picture is gone")

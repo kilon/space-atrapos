@@ -160,7 +160,8 @@ space (Z up, faces -Y) with one conversion to Godot's in build.gd; Python keywor
   `_character`), built from the code as typed; its tutorial teaches it. Gear is separate (replaceable): a skin's GEAR
   ({id: bone prefixes}) is made with it and merged on at run time (CosmosModels.gear_parts / wear); never build weapons or
   carried things into a body. tests/test_characters.gd checks them all.
-- external/blender/ (the old Python, and other Blender work of the user's) is reference only - nothing runs it.
+- external/ holds only what's the game's (2026-12-07 clean-up): the old Blender work, the raw doc shots, the old reference sprites and
+  realtime_plan.md were moved out to ~/space-atrapos-archive/external-2026-12-07/ (not synced; nothing ran them).
   ECurves' character features (variants, bind to bone) remain for a mod's own rigged files (MeshIO.is_character:
   <...>/art/<id>_3d/<file>).
 In scripts run with `-s` (fps_tour.gd, tools/ship_sheet.gd) load class_name scripts at run time

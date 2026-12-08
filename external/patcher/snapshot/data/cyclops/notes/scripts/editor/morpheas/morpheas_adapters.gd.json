@@ -6,16 +6,16 @@
  },
  "blocks": {
   "const EMPIRES": {
-   "hash": "8769ea06c5c1",
-   "role": "The empire looks an adapter can come in (\"\" the plain independents), and the categories Morpheas groups adapters by.",
-   "change": "A new empire: add its id here once EmpireKit and its generators know it. A new category is just a new name an adapter uses, listed here for ordering."
+   "hash": "39fd7a7559c3",
+   "role": "The empire looks an adapter can come in (\"\" the plain independents), and the categories Morpheas groups adapters by (Weapons among them).",
+   "change": "A new empire: add its id here once EmpireKit and its generators know it. A new category is just a new name an adapter uses, listed here for ordering (and an icon in MorpheasModel.CAT_ICONS)."
   },
   "func all": {
-   "hash": "fa2669c45fdf",
-   "role": "Every adapter: the game's generators here, then one entry per character, the world's and the textures' lists, then your own assets from `registry`.",
-   "how": "A literal list of entries, each with id, label, category, source, about, empires, params and a build Callable, plus the appended lists (`_character_entries`, MorpheasAdaptersWorld, MorpheasAdaptersTex, CustomAssets).",
+   "hash": "9f289d707025",
+   "role": "Every adapter: the game's generators here, then one entry per character and one per weapon or carried piece, the world's and the textures' lists, then your own assets from `registry`.",
+   "how": "A literal list of entries, each with id, label, category, source, about, empires, params and a build Callable, plus the appended lists (`_character_entries`, `_weapon_entries`, MorpheasAdaptersWorld, MorpheasAdaptersTex, CustomAssets).",
    "why": "One place Morpheas, recipes and tests look generators up.",
-   "change": "Option lists that come from the game (`CosmosMonster.KINDS`, `CosmosFauna.SPECIES`) update themselves, and so does the characters' list (Stage3D.characters). Morpheas calls it through `reload_adapters`."
+   "change": "Option lists that come from the game (`CosmosMonster.KINDS`, `CosmosFauna.SPECIES`) update themselves, and so do the characters' and the weapons' lists (Stage3D.characters, build.gd GEAR). Morpheas calls it through `reload_adapters`."
   },
   "func custom": {
    "hash": "83e69f93a591",
@@ -182,10 +182,10 @@
    "change": "A linear search; fine for a few calls a build."
   },
   "func _character": {
-   "hash": "81777271101e",
-   "role": "A character made from its skin's code as edited, dressed as the game dresses it, on its skeleton, with its clips.",
-   "how": "Runs build.gd's `build(id, s)` with the edited skin, instances the scene it returns, puts its facts (fps, stand height, materials) in Stage3D's `_infos` and has CosmosModels forget its old merge, then `CosmosModels.apply` (hiding the Minoan body's spare weapons); reports bones, clips and triangles.",
-   "why": "You preview the code you're editing - parts, colours and moves - exactly as the game would draw it once saved.",
+   "hash": "4ff6a2fb13e4",
+   "role": "A character made from its skin's code as edited, dressed as the game dresses it, on its skeleton, with its clips - its body alone.",
+   "how": "Runs build.gd's `build(id, s)` with the edited skin, instances the scene it returns, puts its facts (fps, stand height, materials) in Stage3D's `_infos` and has CosmosModels forget its old merge, then `CosmosModels.apply` with every gear it carries left off ('gear:<id>'); reports bones, clips and triangles.",
+   "why": "You preview the code you're editing - parts, colours and moves - exactly as the game would draw it once saved. Its weapons are assets of their own (Weapons): one asset an entry, never several in one.",
    "change": "Clips are played by MorpheasAnim (kind \"clips\"). A build that fails returns an error the preview shows, not a crash."
   },
   "func _rock": {
@@ -288,6 +288,39 @@
    "how": "Asks Stage3D for the characters and build.gd for each one's skin name (`skin_name` - a skin's file can be named apart from its id: the player's is automaton.gd), and binds `_character` to the id as the entry's build.",
    "why": "The characters are made by GDScript now: you edit a skin's code like any other look and see it made anew, instead of one read-only entry for Blender models.",
    "change": "A new character shows once Stage3D.characters() lists it and Morpheas reloads its adapters (`reload_adapters`). The entry's `about` is its description in the list."
+  },
+  "const WEAPON_LABELS": {
+   "role": "The Weapons entries' names, by maker (weapons/<name>.gd), and WEAPON_READY: the makers built in the pose they're held in (the bow drawn) - the clip and time that are their ready pose, which the preview opens on.",
+   "change": "A new maker in build.gd GEAR gets an entry by itself; name it here (else its file name, capitalised). A maker built drawn, folded or cocked: its ready pose in WEAPON_READY.",
+   "hash": "e2f7b167b466"
+  },
+  "func _weapon_entries": {
+   "role": "A Generated entry for every weapon and carried piece of the characters: one per maker (weapons/<name>.gd) in the Weapons category.",
+   "how": "Groups build.gd GEAR's gear ids by maker; each maker an entry whose source is its file, with a 'wearer' knob when several wearers carry it (the Minoan rifle in each empire's colours), its build `_weapon` bound to those gear ids.",
+   "why": "The user's rule: each piece its own asset, a weapon with its own skeleton and bones - not shown only inside its character.",
+   "change": "Entry ids are 'weapon_<maker>': saved recipes keep them - don't rename a maker lightly.",
+   "hash": "9f54fb381c27"
+  },
+  "func _weapon": {
+   "role": "A weapon made from its maker's code as edited, on its own skeleton, with its clips - opened at rest.",
+   "how": "Picks the gear id the 'wearer' knob names (else the first), runs build.gd's `build_gear(gid, s)`, instances the scene and reports its bones, clips, triangles and the wearer's socket bone; lays it down (lay_down), adds a 'rest' clip (add_rest_clip - from WEAPON_READY if its maker has one) and opens on it (anim kind \"clips\", first \"rest\"), its own clips in the drop-down.",
+   "why": "Edit a weapon - its parts, its bones' pivots, its clips - and see it exactly as the game puts it on, without its character: ready, not caught mid-clip.",
+   "change": "The gear's materials are its own (the build's physically based ones). A build that fails returns an error the preview shows.",
+   "hash": "b85f78bc0688"
+  },
+  "func lay_down": {
+   "role": "Lays a weapon down in the preview as it's carried: barrel or haft forward, its top up, off the floor.",
+   "how": "Finds the lowest point of its meshes along its own Z (its top), turns the rig -90 degrees about X (its Y, the barrel, to -Z; its Z up) and lifts it 0.15 m above that point.",
+   "why": "A weapon's own axes are the hand's - the barrel along Y - so shown as built it stands on end, its stock or butt under the floor.",
+   "change": "Only the preview's rig is turned: the game's gear and EquipRig's parts keep the hand's axes.",
+   "hash": "d51cfbcce1b1"
+  },
+  "func add_rest_clip": {
+   "role": "Adds a 'rest' clip to a weapon's preview player: every bone at its rest, or where another clip has it at a time.",
+   "how": "Keys each bone of the skeleton once (position and rotation) at its rest - or, given [clip, time], at that clip's interpolated place - in a looping 1 s clip, added to a copy of the player's library.",
+   "why": "The preview opens on it (the weapon ready: unfolded, undrawn), and picking it after another clip puts every piece back - an empty clip would leave them where the last one did.",
+   "change": "The scene's own library is never changed (a copy). Called after the player's in the model (its root node resolves the skeleton's path).",
+   "hash": "d73939aa39ad"
   }
  }
 }

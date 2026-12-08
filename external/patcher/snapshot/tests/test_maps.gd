@@ -83,15 +83,16 @@ func test_lanes_connect_everything() -> void:
 		longest = maxf(longest, (Galaxy.SYSTEMS[l[0]]["pos3"] as Vector3).distance_to(Galaxy.SYSTEMS[l[1]]["pos3"]))
 		check(l[0] != l[1], "a lane joins two systems")
 	check(longest < 420.0, "lanes join near systems (longest %.0f)" % longest)
-	# Gates in every system, none on top of another.
+	# An exit for every lane (where ships bound along it jump out - nothing stands there), none on top of another.
 	for id in Galaxy.SYSTEMS:
-		var gates: Dictionary = Galaxy.system(id)["gates"]
-		check_eq(gates.size(), Galaxy.neighbors(id).size(), "a gate for every lane: " + id)
-		var dirs: Array = gates.values()
+		var exits: Dictionary = Galaxy.system(id)["exits"]
+		check(not Galaxy.system(id).has("gates"), "no gates: " + id)
+		check_eq(exits.size(), Galaxy.neighbors(id).size(), "an exit for every lane: " + id)
+		var dirs: Array = exits.values()
 		for i in dirs.size():
-			check((dirs[i] as Vector2).length() > 1000.0, "a gate on the system's edge: " + id)
+			check((dirs[i] as Vector2).length() > 1000.0, "an exit on the system's edge: " + id)
 			for j in range(i + 1, dirs.size()):
-				check((dirs[i] as Vector2).distance_to(dirs[j]) > 800.0, "gates apart in " + id)
+				check((dirs[i] as Vector2).distance_to(dirs[j]) > 800.0, "exits apart in " + id)
 
 
 func test_bake_is_current_and_fast() -> void:
@@ -105,27 +106,59 @@ func test_bake_is_current_and_fast() -> void:
 	check_lt((Time.get_ticks_usec() - t) / 1000.0, 30.0, "reading the bake (ms)")
 
 
-func test_fog_of_war_and_routes() -> void:
+## The whole galaxy known from the start (every star on the map), what's in a system
+## unscanned till you've been there; the hyperdrive's route planner: jumps within range.
+func test_whole_galaxy_and_routes() -> void:
 	check(Galaxy.has_been(Galaxy.HOME), "Knossos counts as visited")
 	check_eq(Galaxy.been.size(), 1, "only Knossos at the start")
-	var n: String = Galaxy.neighbors(Galaxy.HOME)[0]
-	check(Galaxy.is_known(n), "a neighbour known (its gate names it)")
+	check(Galaxy.SYSTEMS.keys().all(func(id): return Galaxy.is_known(id)), "every star known to the map")
+	check(Galaxy.is_scanned(Galaxy.HOME), "Knossos scanned")
+	check_eq(Galaxy.SYSTEMS.keys().filter(func(id): return Galaxy.is_scanned(id)).size(), 1, "the rest unscanned")
+	# Light-years and the stars in reach.
+	var reach := Shipyard.STARTER_JUMP
+	check_eq(Galaxy.player_reach(), reach, "your first ship's jump range (no ship data: the starter's)")
+	var near: Array = Galaxy.stars_within(Galaxy.HOME, reach)
+	check(near.size() >= 2, "stars within your first ship's range (%d)" % near.size())
+	check(near.all(func(e): return float(e[1]) <= reach), "all within it")
+	for i in near.size() - 1:
+		check(float(near[i][1]) <= float(near[i + 1][1]), "nearest first")
+	check_lt(absf(Galaxy.ly(Galaxy.HOME, near[0][0]) - (Galaxy.SYSTEMS[Galaxy.HOME]["pos3"] as Vector3).distance_to(Galaxy.SYSTEMS[near[0][0]]["pos3"]) * 0.1), 0.001, "a light-year: a tenth of a map unit")
+	# The route planner: every jump within range; the fewest jumps.
 	var far := ""
+	var far_d := 0.0
 	for id in Galaxy.SYSTEMS:
-		if not Galaxy.is_known(id):
+		if Galaxy.ly(Galaxy.HOME, id) > far_d:
+			far_d = Galaxy.ly(Galaxy.HOME, id)
 			far = id
-			break
-	check(far != "", "systems beyond: unknown")
-	check(Galaxy.find_known_route(Galaxy.HOME, far).is_empty(), "no route through systems you haven't been in")
-	check_eq(Galaxy.find_known_route(Galaxy.HOME, n).size(), 2, "a route to the uncharted system next door")
-	# Arriving: been there, the route moves on.
-	var path := Galaxy.find_route(Galaxy.HOME, far)
+	var full := reach + 5.0 * 1.5   # (the engines' upgrades at the top: every star reachable)
+	var path := Galaxy.plan_jumps(Galaxy.HOME, far, full)
+	check(path.size() >= 3, "a chain of jumps to the far side (%d)" % path.size())
+	check_eq(path[0], Galaxy.HOME, "from here")
+	check_eq(path[-1], far, "to there")
+	for i in path.size() - 1:
+		check(Galaxy.ly(path[i], path[i + 1]) <= full + 0.001, "each jump within range: %s > %s" % [path[i], path[i + 1]])
+	check_lt(float(path.size() - 1), far_d / 10.0, "no wandering (%d jumps over %.0f ly)" % [path.size() - 1, far_d])
+	check(Galaxy.plan_jumps(Galaxy.HOME, far, 5.0).is_empty(), "too short a range: no way there")
+	check_eq(Galaxy.plan_jumps(Galaxy.HOME, near[0][0], reach).size(), 2, "a star in range: one jump")
+	var ids: Array = Galaxy.SYSTEMS.keys()
+	var reached := ids.filter(func(id): return not Galaxy.plan_jumps(Galaxy.HOME, id, full).is_empty()).size()
+	check_eq(reached, 120, "every star reachable with the engines upgraded")
+	var t := Time.get_ticks_usec()
+	Galaxy.plan_jumps(Galaxy.HOME, far, full)
+	check_lt((Time.get_ticks_usec() - t) / 1000.0, 60.0, "planning a route across the galaxy (ms)")
+	# Arriving: been there, the route moves on, the drive set on its next star.
 	Galaxy.route = path
 	Galaxy.current_system = path[1]
 	check(Galaxy.has_been(path[1]), "arriving marks it visited")
+	check(Galaxy.is_scanned(path[1]), "and scanned")
 	check_eq(Galaxy.route[0], path[1], "the route moves on from here")
+	check_eq(Galaxy.jump_target(), str(path[2]), "the hyperdrive set on the route's next star")
 	Galaxy.current_system = path[-1]
 	check(Galaxy.route.is_empty(), "the route done at its end")
+	check_eq(Galaxy.jump_target(), "", "nothing to jump to at the end")
+	# Fuel: by distance, less the engines' efficiency.
+	check_eq(Shipyard.jump_fuel(null, Shipyard.JUMP_FUEL_LY), Shipyard.FUEL_JUMP, "FUEL_JUMP every JUMP_FUEL_LY")
+	check(Shipyard.jump_fuel(null, 30.0) > Shipyard.jump_fuel(null, 12.0), "a longer jump burns more")
 	# Saved and loaded.
 	var d: Dictionary = Galaxy.get_save_data()
 	Galaxy.load_save_data(JSON.parse_string(JSON.stringify(d)))
@@ -147,18 +180,34 @@ func test_galaxy_map_page() -> void:
 		await tree.process_frame
 	var v: Node = page._view
 	check(v.marks.has(Galaxy.HOME), "home on the map")
-	for id in v.marks:
-		check(Galaxy.is_known(id), "only what you know shows: " + id)
-	check_eq(v.shown.size(), Galaxy.been.size(), "the systems shown: the ones visited")
-	var n: String = Galaxy.neighbors(Galaxy.HOME)[0]
-	check(v.stubs.has(n), "a stub to the uncharted neighbour")
-	page.select(n)
+	check_eq(v.marks.size(), 120, "every star on the map from the start")
+	check(v.stubs.is_empty(), "no stubs: no lanes shown")
+	var far := ""
+	for id in Galaxy.SYSTEMS:
+		if Galaxy.ly(Galaxy.HOME, id) > Galaxy.player_reach() and not Galaxy.plan_jumps(Galaxy.HOME, id, Galaxy.player_reach()).is_empty():
+			far = id
+			break
+	check(far != "", "a star beyond one jump, reachable by a chain")
+	page.select(far)
+	page._update_info()
+	check(page._info.text.contains("Unscanned"), "its contents unknown")
+	check(not page._info.text.contains("Worlds"), "no worlds told of it")
 	page._plot_route()
-	check_eq(Galaxy.route, [Galaxy.HOME, n], "route plotted")
+	check(Galaxy.route.size() >= 3, "a route of jumps plotted (%d)" % Galaxy.route.size())
+	check_eq(Galaxy.route[-1], far, "to it")
+	check_eq(Galaxy.jump_target(), str(Galaxy.route[1]), "the drive set on its first star")
+	var legs: RichTextLabel = page._legs()
+	check(legs != null and legs.text.contains("fuel") and legs.text.contains("ly"), "the legs listed with their light-years and fuel")
+	check_eq(legs.text.count("›"), Galaxy.route.size() - 1, "a line a leg")
 	check(page._plot.text == "Clear route", "the button clears it now")
 	page._plot_route()
 	check(Galaxy.route.is_empty(), "route cleared")
-	page.add_to_route(n)
+	var near: String = Galaxy.stars_within(Galaxy.HOME, Galaxy.player_reach())[0][0]
+	page.select(near)
+	check_eq(Galaxy.jump_target(), near, "a star in range picked: the drive's target")
+	check(page._jump_btn() != null, "a JUMP button")
+	check_eq(page._jump_to(), near, "JUMP goes to it")
+	page.add_to_route(near)
 	check_eq(Galaxy.route.size(), 2, "a waypoint added")
 	# The camera: zoom, turn, fit.
 	var d0: float = v._dist_t
@@ -168,6 +217,7 @@ func test_galaxy_map_page() -> void:
 	check(v.dist >= v.min_dist and v.dist <= v.max_dist, "fit within the zoom's range")
 	page.queue_free()
 	Galaxy.route = []
+	Galaxy.set_jump_target("")
 
 
 func test_solar_map_page() -> void:
@@ -184,7 +234,7 @@ func test_solar_map_page() -> void:
 	var planets: Array = v.objs.keys().filter(func(k): return v.objs[k]["kind"] == "planet")
 	check_eq(planets.size(), Galaxy.HOME_ORBITS.size(), "every world of Knossos (swept)")
 	check_eq(v.objs.keys().filter(func(k): return v.objs[k]["kind"] == "station").size(), Galaxy.system(Galaxy.HOME)["stations"].size(), "its stations")
-	check_eq(v.objs.keys().filter(func(k): return v.objs[k]["kind"] == "gate").size(), Galaxy.neighbors(Galaxy.HOME).size(), "its gates")
+	check(v.objs.keys().all(func(k): return v.objs[k]["kind"] != "gate"), "no gates")
 	v.select(planets[0])
 	page._update_info()
 	check(page._info.text.contains(str(v.objs[planets[0]]["name"]).to_upper()), "the panel names it")
@@ -193,7 +243,7 @@ func test_solar_map_page() -> void:
 	Galaxy.current_system = Galaxy.neighbors(Galaxy.HOME)[0]
 	page.refresh()
 	check(v.objs.has("star"), "the star always shows")
-	check(v.objs.keys().all(func(k): return v.objs[k]["kind"] in ["star", "you", "gate"]), "the rest hidden in the fog")
+	check(v.objs.keys().all(func(k): return v.objs[k]["kind"] in ["star", "you"]), "the rest hidden in the fog")
 	page.queue_free()
 
 

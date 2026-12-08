@@ -198,11 +198,11 @@
    "change": "Keep the spend before the raise; a failed spend must change nothing."
   },
   "func _page_fuel": {
-   "hash": "0f6aec1fc215",
+   "hash": "b99e5d248cd8",
    "role": "Refuelling: buy fuel at this station's price, or pump fuel cargo from the hold.",
-   "how": "Works out what the tank needs and what you can afford, and offers both buttons.",
+   "how": "Shows the tank, what a hyperdrive jump burns (`FUEL_JUMP` every 20 light-years) and the price a unit; works out what the tank needs and what you can afford, and offers both buttons.",
    "why": "Fuel limits jumps; this is the main place to refill.",
-   "change": "Prices and units come from Shipyard (`fuel_unit_price`, `FUEL_UNITS_PER_CARGO`)."
+   "change": "Prices and units come from Shipyard (`fuel_unit_price`, `FUEL_UNITS_PER_CARGO`). The \"20 ly\" in the label is written out: change it with Shipyard.JUMP_FUEL_LY."
   },
   "func _refuel": {
    "hash": "bca894fd5c87",
@@ -391,9 +391,9 @@
    "change": "`_design_keep` stops a refresh after picking a skin from resetting the edits."
   },
   "func _page_designer": {
-   "hash": "34faebd84107",
-   "role": "The paint shop: sliders, a tint colour and ready-made skins, with a live preview and the cost.",
-   "how": "Starts from the ship's look (unless keeping edits), builds sliders and a colour picker that update `_design`, and skin buttons; factory paint and Apply in the footer.",
+   "hash": "c0d242b82b46",
+   "role": "The paint shop: sliders, a tint colour and ready-made skins, with a live 3D preview of your ship and the cost.",
+   "how": "Starts from the ship's look (unless keeping edits), shows your hull in the preview (DesignPreview.show_ship), builds sliders and a colour picker that update `_design` (the preview's material: the paint laid over its picture), and skin buttons; factory paint and Apply in the footer.",
    "why": "You see a paint job before paying for it.",
    "change": "Ranges sit in the slider list; looks, skins and cost rules in ShipParts."
   },
@@ -412,30 +412,11 @@
    "change": "Keep the copy-first order. The cost and what a skin owns come from ShipParts.cost; `data.ship_look` is what the save keeps."
   },
   "class DesignPreview": {
-   "hash": "ea535a59d95e",
-   "role": "The paint shop's preview: the ship's picture with the paint, gently turning.",
-   "how": "A Control drawing a texture with the design material.",
-   "why": "A simple, cheap preview in the menu.",
-   "change": "It still shows the old 2D sprite (`ship.sprite`), not the 3D hull."
-  },
-  "DesignPreview.func _process": {
-   "hash": "2bbbf8711f8b",
-   "role": "Advances the preview's sway each frame.",
-   "how": "Adds time and asks for a redraw.",
-   "why": "Keeps the preview alive.",
-   "change": "Runs only while the page shows."
-  },
-  "DesignPreview.func _draw": {
-   "hash": "97a6e18a08f5",
-   "role": "Draws the ship picture, scaled to fit and swaying.",
-   "how": "Sets a transform with a small sine rotation and draws the texture.",
-   "why": "The paint is in the node's material.",
-   "change": "Change the sway in the `sin(_t * 0.6) * 0.08` term."
-  },
-  "const SHIP_CLASSES": {
-   "hash": "75c25d38660b",
-   "role": "The shipyard's classes in order, smallest first, and their tab names.",
-   "change": "A new class needs both entries; the class comes from EnemyTypes."
+   "hash": "b48cb17fa9bd",
+   "role": "The paint shop's preview: your ship in 3D, turning, the paint job over it.",
+   "how": "A Control holding an AssetView (the child \"View\", drawn through this control's material - use_parent_material) - the material is ShipParts.material, the paint shader, applied to the rendered picture.",
+   "why": "The 3D game's ships are 3D: the old sprite went; a canvas shader over the 3D view keeps the paint preview without touching the hull's own material.",
+   "change": "`texture` is unused (kept for live reload till a publish)."
   },
   "var _yard_tab": {
    "hash": "fc160a3eeaac",
@@ -443,11 +424,11 @@
    "change": "Reset by being out of range."
   },
   "func _page_shipyard": {
-   "hash": "b894908456f6",
-   "role": "The shipyard: this empire's ships by class, with stats against yours and the price after trade-in.",
-   "how": "Groups Shipyard.for_sale by class, makes class tabs, then a card per ship with deltas and a buy button.",
-   "why": "Comparisons make choosing a ship a decision, not guesswork.",
-   "change": "Ships for sale and prices come from Shipyard and EnemyTypes."
+   "hash": "1a24555087be",
+   "role": "The shipyard: this empire's ships by class - the one picked in 3D above (the showcase), cards below with stats against yours and the price after trade-in.",
+   "how": "Groups Shipyard.for_sale by class, makes class tabs, picks the ship to show (meta \"yard_pick\" if it's in this class, else yours, else the cheapest), adds the showcase, then a card per ship (its 3D model drawn once as its picture - AssetView.icon; a click shows it above) with deltas and a buy button, and lights the pick.",
+   "why": "Comparisons make choosing a ship a decision; seeing its hull in 3D shows what you buy.",
+   "change": "Ships for sale and prices come from Shipyard and EnemyTypes; their 3D hulls from AssetView.ModelSource.ship_spec. State lives in metas (yard_pick, yard_view, yard_info, yard_cards): the menu is alive while you shop."
   },
   "func _buy_ship": {
    "hash": "004f83aabd42",
@@ -553,6 +534,39 @@
    "how": "An HBox with an ItemSlot and labels.",
    "why": "A shared helper; no page calls it now.",
    "change": "Safe to use for a new page, or to remove."
+  },
+  "DesignPreview.func show_ship": {
+   "role": "Shows a ship class in the preview.",
+   "how": "Makes the child \"View\" (an AssetView, full size, drawn through the parent's material) if it's missing, then has it show the ship.",
+   "why": "A child found by name: the preview stays live-reloadable.",
+   "change": "The id is a Shipyard class (\"player\": your hull - the one the 3D game flies).",
+   "hash": "70bebf4d2461"
+  },
+  "const AssetView": {
+   "role": "The shipyard's: AssetView (the 3D view of a ship, and its icons), the classes in order, smallest first, and their tab names.",
+   "change": "A new class needs both entries; the class comes from EnemyTypes. AssetView is loaded by path (no class name).",
+   "hash": "f5a208dec8ed"
+  },
+  "func _yard_showcase": {
+   "role": "The shipyard's showcase panel: a 3D view of the ship picked and a column for what it is.",
+   "how": "A light panel with an AssetView (expanding) and a VBox beside it; both kept in metas for `_yard_pick`.",
+   "why": "Metas, not members: the menu object lives through a hot reload.",
+   "change": "Its size: the view's minimum (640 x 300) and the column's width (440).",
+   "hash": "958c406c5db6"
+  },
+  "func _yard_pick": {
+   "role": "A ship picked in the shipyard: shown in the showcase, its card lit.",
+   "how": "Stores the pick, has the view show the ship, refills the column (name, class and builder, description, stats, price), and gives the picked card the lit frame (the others the light panel).",
+   "why": "Clicking a card updates in place - no page rebuild, the view keeps turning.",
+   "change": "Text sizes 14+ (Settings.MIN_FONT). The builder is ShipDesigns.owner_of (an adopted design: its adopter).",
+   "hash": "71c33440588d"
+  },
+  "func _yard_lit": {
+   "role": "The picked card's frame: the light panel with its border lit.",
+   "how": "A StyleBoxFlat made once, kept in a meta.",
+   "why": "Shared by every card that's picked; a meta keeps it live-reloadable.",
+   "change": "Colours from NeonTheme.",
+   "hash": "55120befaccd"
   }
  }
 }

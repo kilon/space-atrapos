@@ -1,0 +1,180 @@
+{
+ "file": {
+  "role": "The flight HUD's minimap: a tilted disc of your ship's own plane (its wings') at the bottom middle, your ship in the middle with ahead up the disc, what you know or see round you on stems to their heights above or below you, enemies always on it, the range easing between near space and the whole system. It takes the toolbar's place in flight; on foot the toolbar comes back.",
+  "principles": "Made by code and found by name under the 2D HUD (no class_name: live reload). Respects the fog: only known or seen worlds and stations, ships only in sensor range. Paced by time: gathered four times a second, drawn at 30 Hz.",
+  "change": "The look is the consts at the top (size, tilt, stem cap, ranges) and _draw; what's on it is _gather; the range's choice is _auto."
+ },
+ "blocks": {
+  "const NAME": {
+   "hash": "bf2c91b4e66e",
+   "role": "The node's name, its size and the disc's shape, the stems' most (HMAX) and easing (HEIGHT_FULL), the ranges and the pacing.",
+   "change": "Change RX and TILT together with W and H so the disc fits the box; LEVELS and LEVEL_NAMES go in step; longer or shorter stems: HMAX and HEIGHT_FULL (HK is unused)."
+  },
+  "var cosmos": {
+   "hash": "9256f4ef310c",
+   "role": "The game it reads, the range picked (mode) and shown, the contacts, the orbits' points, the timers, the heading and the glyph atlas.",
+   "change": "New state on a live minimap: a meta, not a new var (live reload)."
+  },
+  "func ensure": {
+   "hash": "5d7406e6c55e",
+   "role": "Finds the minimap under the 2D HUD by its name, or makes it - CosmosHud calls this every 20 frames.",
+   "how": "get_node_or_null by NAME; else the script loaded by path and its new node added.",
+   "why": "No class_name and no one-time build: a running game gets the minimap on a reload.",
+   "change": "Keep it static and cheap: it's called often."
+  },
+  "func flying": {
+   "hash": "590f0c58cd16",
+   "role": "Whether you're flying your ship: at its controls, not docked, not in a dungeon, the ship here.",
+   "how": "Reads the cosmos's walker, docked, dungeon and ship_elsewhere.",
+   "why": "One rule for when the minimap shows and the toolbar hides.",
+   "change": "Another state where it shouldn't show: add it here."
+  },
+  "func _ready": {
+   "hash": "24c9a529d664",
+   "role": "Anchors the box to the bottom middle, takes the mouse (clicks change the range), starts hidden.",
+   "how": "Anchors at the bottom centre, offsets from W and H.",
+   "why": "The toolbar's spot, so the event log and icons keep their places.",
+   "change": "Move it by the offsets; keep it off the left (the nav panel's side)."
+  },
+  "func _tip": {
+   "hash": "bcb12104e503",
+   "role": "The hover tooltip: the range now and how to change it.",
+   "how": "Text from LEVEL_NAMES and mode.",
+   "why": "No helper text on screen - a tooltip is allowed.",
+   "change": "Keep it short."
+  },
+  "func _process": {
+   "hash": "91f9cb7a65d0",
+   "role": "Looks at whether to show, gathers the contacts, eases the range and asks for a redraw.",
+   "how": "Each by time: SHOW_MS, GATHER_MS, UI.redraw_due at 30 Hz; the range eased on a log scale.",
+   "why": "Nothing heavy every frame; a log ease moves evenly between 5 km and the system.",
+   "change": "Change the ease's speed in the exp(-delta * 5)."
+  },
+  "func _sync_shown": {
+   "hash": "0a015ce61ae0",
+   "role": "Shows the minimap in flight and hides the toolbar - and the other way on foot; tells the toolbar its keys are still the ship's.",
+   "how": "Sets visible on both and the toolbar's flight_keys meta; leaves the toolbar alone while the game-over box shows.",
+   "why": "The toolbar hidden would lose its 1-9 keys; the meta keeps them working for the ship.",
+   "change": "Anything else that should hide with it: here."
+  },
+  "func _range_of": {
+   "hash": "4c1d21001172",
+   "role": "The metres at the rim for a level: a fixed one or the system's reach.",
+   "how": "LEVELS by index, past them _sys_range.",
+   "why": "The system's size changes with what's known and where you are.",
+   "change": "Add a level in LEVELS."
+  },
+  "func _gui_input": {
+   "hash": "867e303dd3a0",
+   "role": "A click or the wheel over the minimap changes the range.",
+   "how": "Left / wheel up a step on, right / wheel down a step back, through cycle().",
+   "why": "With the mouse free you can pick a range without a key of its own.",
+   "change": "Another input: map it to cycle()."
+  },
+  "func cycle": {
+   "hash": "f6d414449401",
+   "role": "Steps the range picked: Auto, each level, the system, round again.",
+   "how": "posmod over the levels plus Auto and the system; a picked one sets level at once.",
+   "why": "One control for all the choices.",
+   "change": "The tests call cycle(4) for the system."
+  },
+  "func _seen": {
+   "hash": "ec7cc209d5be",
+   "role": "Whether a place is out of the fog: the system charted, or its fog explored there.",
+   "how": "Galaxy.explored_at on the place in map units (system frame / PX_TO_M), as the solar map does.",
+   "why": "The same fog as the maps, so the minimap never shows more.",
+   "change": "Keep it the solar map's rule."
+  },
+  "func _kind_of": {
+   "hash": "65cc394f11a0",
+   "role": "Which compass glyph a thing gets.",
+   "how": "By its class: star, planet / moon / gas, station, pirate or trader, monster, lair, else a rock (asteroid fields).",
+   "why": "The same marks as the compass bar and the maps.",
+   "change": "A new kind: add it to CompassIcons.KINDS first."
+  },
+  "func _hostile": {
+   "hash": "47d45f895790",
+   "role": "Whether a thing is hostile: monsters, hostile ships, pirates, invaders.",
+   "how": "Reads the NPC ship's hostile flag and kind.",
+   "why": "Red on the minimap means danger, as on the compass.",
+   "change": "A new hostile kind: add it here."
+  },
+  "func _colour": {
+   "hash": "bcac4c94f245",
+   "role": "Each contact's colour: hostile red, the star gold, stations blue, fields dim, friendly ships blue, neutral ones dim.",
+   "how": "By kind and stance; friendly is a patrol or a pilot you hired.",
+   "why": "Stance read at a glance.",
+   "change": "Colours from NeonTheme so a palette change follows."
+  },
+  "func _gather": {
+   "hash": "21ceb02d423b",
+   "role": "What's on it, four times a second: the star, the known worlds and stations, seen fields and signals, the ships and monsters in sensor range (enemies - hostile ships, monsters - kept at the rim when out of the range shown), the target; then the orbits and the range.",
+   "how": "Each list of the cosmos filtered by the fog, appended with its glyph cell, colour, whether it may sit at the rim, its name and size; the system's reach from the furthest known world.",
+   "why": "Gathering at 4 Hz keeps the 30 Hz drawing cheap; positions are read fresh when drawn.",
+   "change": "A new kind of contact: add a loop here with its fog rule. The loops over fields, lairs, ships and monsters are untyped: one freed between two looks is skipped by is_instance_valid, where a typed loop variable would already have failed."
+  },
+  "func _auto": {
+   "hash": "99dc26ec1360",
+   "role": "Auto's range: the system on the Hyperion drive; else the smallest level holding the target (or what's nearest you) and the nearest enemies within the widest near level.",
+   "how": "The target's or the nearest contact's distance, raised to the furthest enemy's within 80 km, then a 1.3 margin; grows at once, shrinks only with 20% to spare.",
+   "why": "No flicker at a level's edge; an enemy about you is on the disc, not only an arrow at its rim.",
+   "change": "Tune the margins here."
+  },
+  "func _gather_orbits": {
+   "hash": "1f7ec8885d71",
+   "role": "The known worlds' orbits round the star (not moons'), worked out once for the set known.",
+   "how": "Cosmos.orbit_point at ORBIT_STEPS angles, star-relative, cached by a key of the system and the worlds' ids.",
+   "why": "The orbit's shape never changes: no work per frame.",
+   "change": "More points: ORBIT_STEPS."
+  },
+  "func project": {
+   "hash": "37a7aa004576",
+   "role": "A world place on the minimap: its foot on the disc, its glyph's place up or down its stem, how far out it is as a share of the range.",
+   "how": "Relative to the ship, onto your ship's own axes - its right, its nose (up the disc), its top (the stem) - scaled to the rim and squashed by TILT; the height through stem().",
+   "why": "In your ship's frame a stem says where to pitch to bring it ahead: up or down from your wings.",
+   "change": "Stems longer or shorter: stem()'s HMAX and HEIGHT_FULL."
+  },
+  "func _centre": {
+   "hash": "677516b6067d",
+   "role": "The disc's middle in the box.",
+   "how": "Low in the box, room above for the stems.",
+   "why": "Stems go up from the disc, so the disc sits low.",
+   "change": "Move the disc with it."
+  },
+  "func contacts": {
+   "hash": "a606553eb7b3",
+   "role": "For the tests: each contact's name, kind, glyph point and whether it's on the disc.",
+   "how": "project() on each node.",
+   "why": "The tests check what's placed without reading pixels.",
+   "change": "Keep the order of the fields."
+  },
+  "func _draw": {
+   "hash": "29c1e70084a2",
+   "role": "Draws the disc, the orbits, the contacts on their stems, the target's ring, your arrow and the range and system's name.",
+   "how": "The disc drawn as circles under a squashed transform; glyphs from the CompassIcons atlas on stems - solid up for what's above you, dashed down for what's below, a ring where each stands on the disc; out-of-range star, target and enemies at the rim with an arrow.",
+   "why": "Circles under a transform give true ellipses cheaply; one atlas makes each glyph one draw.",
+   "change": "Change the look here and the consts; text never under 14 px (Settings.fs)."
+  },
+  "func _text": {
+   "hash": "c7a7197e340a",
+   "role": "A line of text with a dark outline.",
+   "how": "draw_string_outline then draw_string.",
+   "why": "Readable over any sky.",
+   "change": "Sizes through Settings.fs, never under 14 px."
+  },
+  "func _draw_orbits": {
+   "hash": "22dbc670cdbc",
+   "role": "The known worlds' orbits as faint ellipses at the system's scale.",
+   "how": "Fades in past 80 km; each point projected inline onto your ship's right and nose (as project(), flat - no stems), segments both inside the rim put in one reused buffer, drawn as one draw_multiline.",
+   "why": "Hundreds of points a drawing without allocating per point.",
+   "change": "Fade and alpha at the top."
+  },
+  "func stem": {
+   "role": "A height above or below your wings as a stem's length in pixels.",
+   "how": "The height as a share of HEIGHT_FULL x the range shown, capped at 1, its square root times HMAX, signed.",
+   "why": "The square root lifts small heights so they read, while the biggest stay within the box.",
+   "change": "HMAX for the longest stem; HEIGHT_FULL for the height that reaches it.",
+   "hash": "ed3cba5d7a38"
+  }
+ }
+}

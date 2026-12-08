@@ -324,6 +324,13 @@
    "why": "The board keeps the shared material (a callable in Morpheas) unless its paint changed - the default board then prints as it always did.",
    "change": "A new non-paint category in PROPS needs skipping here too.",
    "hash": "12606525d752"
+  },
+  "func canopy": {
+   "role": "The ships' canopies' and bridges' glass material.",
+   "how": "One shared ShaderMaterial on shaders/world/canopy.gdshader: a tint, more opaque and a faint cool glow at grazing angles (fresnel), a sheen on the glass's top, a clear coat; back faces culled.",
+   "why": "Plain transparent glass vanished against black space - the glazed nose read as a hole; this reads as glass from outside and is invisible from inside, so the cockpit's view stays clear.",
+   "change": "Its colours and strengths are the shader's uniforms; CosmosWarm draws it at the title.",
+   "hash": "cb5fea04bbfe"
   }
  }
 }

@@ -77,10 +77,10 @@
    "change": "Accepts every event so clicks don't reach the game behind."
   },
   "func _unhandled_input": {
-   "hash": "cbfa81916799",
-   "role": "Uses a slot when its number key (or pad button) is pressed, unless a menu took the key.",
-   "how": "Asks Keybinds which slot the event maps to.",
-   "why": "Running in unhandled input means menus get first say over number keys.",
+   "hash": "23777ad377e2",
+   "role": "Uses a slot when its number key (or pad button) is pressed, unless a menu took the key - also in flight, where the bar is hidden behind the minimap but its keys stay the ship's.",
+   "how": "Takes keys when shown, or when the minimap set the `flight_keys` meta and the HUD layer is shown; works out on foot or not afresh, then asks Keybinds which slot the event maps to.",
+   "why": "Running in unhandled input means menus get first say over number keys. A hidden bar isn't looked at, so its `foot` may be old: worked out again so flying never picks the automaton's tools.",
    "change": "Bindings live in Keybinds (slot_1..9)."
   },
   "func press": {

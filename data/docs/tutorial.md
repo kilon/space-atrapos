@@ -21,7 +21,7 @@ The mouse is a [b]virtual stick[/b]: the further from the middle (the sights' in
 • [b]W / S[/b] set the throttle - it stays where you leave it; [b]X[/b] stops.
 • [b]A / D[/b] roll; [b]Shift[/b] boosts.
 • [b]R / F[/b] fire the thrusters up and down, [b]Q / E[/b] sideways - for landing on pads.
-• The [b]wheel[/b] moves the camera in and out; hold the [b]right button[/b] to look round.
+• The [b]wheel[/b] moves the camera in and out - all the way in, and you're in first person: the pilot's seat flying, your own eyes on foot; hold the [b]right button[/b] to look round.
 
 The [b]compass bar[/b] at the top gives your heading; in the [b]sights[/b], VEL on the left is your speed and ALT on the right your height over the nearest world. Beside your health gauge, the [b]readout[/b]: the drive, the throttle - and near a planet your latitude and longitude.
 
@@ -31,6 +31,16 @@ The [b]compass bar[/b] at the top gives your heading; in the [b]sights[/b], VEL 
 • Target something first ([b]T[/b]): the drive turns you to it - leave the mouse alone - engages once you're lined up, steers round what's in the way, and drops you out about 1.5 km from it.
 • [b]Gravity wells[/b] slow it: near a planet, moon or the star the drive can't go as fast (the readout names the well).
 • Flying too close to anything, or being shot, drops you out. Any planet of a system is seconds to a minute away.
+
+## t-hyperdrive | The hyperdrive: to other stars
+The hyperdrive jumps to another star - any within your ship's jump range (your first ship: 26 light-years).
+
+1. Pick a star: in the [b]navigation list[/b] on the left while you fly - [b][lb][/b] and [b][rb][/b] step through it, or click a line with the mouse free - or on the galaxy map ([b]G[/b]). Stars marked IN RANGE are one jump away.
+2. [b]Shift + J[/b] jumps: five seconds of charge while the ship turns onto the star, then the tunnel - and you're out by the new star.
+3. Further than one jump: [b]Plot route[/b] on the galaxy map plans a chain of jumps; after each one the drive is set on the next star - [b]Shift + J[/b] again.
+
+• Each jump burns fuel by its length (10 every 20 light-years) - refuel at a station's Workshop.
+• It won't jump on foot, docked, or deep in a world's air - climb clear first.
 
 ## t-landing | Landing and walking
 Planets are whole worlds of real ground - what you see from orbit is what you land on.
@@ -111,5 +121,5 @@ Press [b]Esc[/b] for the menu.
 
 • [b]Save[/b] stores the galaxy, your ship, drachmas, cargo, equipment, tech, missions and where you are.
 • [b]Load[/b] restores a save (also from the title screen); [b]Continue[/b] on the title screen loads the latest.
-• The game also saves by itself when you dock and when you come through a gate.
+• The game also saves by itself when you dock and when you come out of a hyperdrive jump.
 • [b]Exit to desktop[/b] closes the game.

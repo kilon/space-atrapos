@@ -10,8 +10,8 @@ extends RefCounted
 ##
 ## The Python imports automaton as A (a module, not a base): so here the automaton is an instance, `A`, whose frame
 ## (legs / body / arms) and makers (skin / drape / cable / arc / dec / _scale) are called as A.x - and the pirate's own
-## data stands alone, as the Python's module globals did (no GUN_FOLD, POD or GEAR of the automaton's: build.py's
-## getattr(pirate, ...) found none - the rifle is part of the body).
+## data stands alone, as the Python's module globals did (no GUN_FOLD or POD of the automaton's). Its heavy rifle is a
+## weapon of its own (gear "pirate_rifle": weapons/pirate_rifle.gd), put on its "gun" bone at run time.
 
 const Automaton := preload("res://scripts/world/models/android/skins/automaton.gd")
 const Bones := preload("res://scripts/world/models/android/bones.gd")
@@ -24,7 +24,6 @@ var GUN_HAND_R := Vector3(0.0, -0.075, -0.03)
 var GUN_HAND_L := Vector3(0.0, 0.27, -0.03)
 var GUN_FOLD := {}
 var POD := {}
-var GEAR := {}
 
 # The coat's tails: each a chain of four bones (bones.chain: coat.B, coat.B.2, coat.B.3, coat.B.4), the cloth skinned
 # smoothly along it - it bends where it meets a leg, a seat, the floor (tail_solver, rig.drape_chain).
@@ -369,31 +368,7 @@ static func _at(fwd: float, up: float, side := 0.0) -> Vector3:
 	return Vector3(_G.x + side, _G.y - fwd, _G.z + up)
 
 
-## A heavy rifle: a fat barrel in its housing, two glowing cells along it, a flared muzzle, leather on the grip and stock.
-func rifle() -> void:
-	k.bone("gun")
-	k.box("Grip", Vector3(0.036, 0.048, 0.10), _at(-0.012, -0.02), {"mat": "leather", "r": k.rot(-14), "bevel": 0.008})
-	k.box("Guard", Vector3(0.016, 0.085, 0.012), _at(0.035, -0.022), {"mat": "gun_o", "bevel": 0.0})
-	k.box("Receiver", Vector3(0.07, 0.34, 0.105), _at(0.06, 0.075), {"mat": "gun", "bevel": 0.012})
-	k.box("ReceiverTrim", Vector3(0.074, 0.30, 0.018), _at(0.06, 0.128), {"mat": "gun_o", "bevel": 0.004, "outline": 0.003})
-	k.box("ReceiverPlate", Vector3(0.076, 0.12, 0.05), _at(0.02, 0.07), {"mat": "armor2", "bevel": 0.006})
-	k.box("Stock", Vector3(0.052, 0.21, 0.09), _at(-0.205, 0.06), {"mat": "leather", "taper": [1.0, 0.72], "bevel": 0.012})
-	k.box("StockPlate", Vector3(0.056, 0.03, 0.115), _at(-0.315, 0.05), {"mat": "gun_o", "bevel": 0.006})
-	k.tube("Housing", _at(0.22, 0.075), _at(0.56, 0.075), 0.05, 0.046, {"mat": "gun", "seg": 14})
-	for side in [1.0, -1.0]:
-		k.tube("Cell", _at(0.27, 0.075, 0.05 * side), _at(0.50, 0.075, 0.05 * side), 0.023, {"mat": "glow", "seg": 10, "outline": 0})
-		for f in [0.265, 0.385, 0.505]:
-			k.tube("CellBand", _at(f - 0.012, 0.075, 0.05 * side), _at(f + 0.012, 0.075, 0.05 * side), 0.027, {"mat": "gun_o", "seg": 10})
-	k.tube("ForeBand", _at(0.545, 0.075), _at(0.575, 0.075), 0.055, {"mat": "gun_o", "seg": 14})
-	k.box("ForeGrip", Vector3(0.042, 0.11, 0.05), _at(0.27, 0.0), {"mat": "leather", "bevel": 0.008})
-	k.tube("Barrel", _at(0.55, 0.075), _at(0.74, 0.075), 0.03, {"mat": "gun", "seg": 12})
-	k.tube("Muzzle", _at(0.70, 0.075), _at(0.80, 0.075), 0.036, 0.05, {"mat": "gun", "seg": 14})
-	k.tube("MuzzleRim", _at(0.785, 0.075), _at(0.805, 0.075), 0.053, {"mat": "gun_o", "seg": 14})
-	k.tube("MuzzleGlow", _at(0.80, 0.075), _at(0.81, 0.075), 0.026, {"mat": "glow", "seg": 10, "outline": 0})
-	k.box("Mag", Vector3(0.045, 0.08, 0.11), _at(0.10, -0.025), {"mat": "gun", "r": k.rot(8), "bevel": 0.008})
-	k.tube("Scope", _at(0.0, 0.158), _at(0.17, 0.158), 0.022, {"mat": "gun", "seg": 10})
-	k.tube("ScopeFront", _at(0.15, 0.158), _at(0.2, 0.158), 0.028, {"mat": "gun_o", "seg": 10})
-	k.tube("ScopeLens", _at(0.196, 0.158), _at(0.204, 0.158), 0.02, {"mat": "eye", "seg": 8, "outline": 0})
+## Its heavy rifle is a weapon of its own: weapons/pirate_rifle.gd (it uses _at, above).
 
 
 func build(kit = null) -> void:
@@ -409,4 +384,3 @@ func build(kit = null) -> void:
 	tricorn()
 	k.mirror(A.arms)
 	coat()
-	rifle()

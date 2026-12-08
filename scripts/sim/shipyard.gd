@@ -55,13 +55,21 @@ const MODULES := {
 const HARDPOINT_GEAR := ["laser", "plasma_cannon", "missile_launcher", "electro", "bouncer", "beam"]
 const UTILITY_GEAR := ["afterburner", "shield_booster", "star_energizer", "salvage_rig", "cloak", "projection_array", "probe_scanner", "refinery", "fabricator"]
 
-## The fuel tank by hull class (Fuel Tanks add to it): a gate jump costs
-## FUEL_JUMP, flying a trickle (FUEL_FLIGHT a second under way).
+## The fuel tank by hull class (Fuel Tanks add to it): a hyperdrive jump costs
+## FUEL_JUMP every JUMP_FUEL_LY light-years (jump_fuel), flying a trickle
+## (FUEL_FLIGHT a second under way).
 const CLASS_FUEL := {"interceptor": 60.0, "fighter": 80.0, "gunship": 90.0, "courier": 130.0,
 	"explorer": 170.0, "frigate": 140.0, "freighter": 120.0, "cruiser": 180.0, "battleship": 220.0, "dreadnought": 260.0}
 const STARTER_FUEL := 100.0
 const FUEL_JUMP := 10.0
 const FUEL_FLIGHT := 0.05
+## The hyperdrive's reach (light-years a jump) by hull class - the engines'
+## "Hyperdrive range" upgrade adds to it (jump_range). Couriers and explorers
+## reach furthest, warships least; your first ship STARTER_JUMP.
+const CLASS_JUMP := {"interceptor": 22.0, "fighter": 24.0, "gunship": 23.0, "courier": 30.0,
+	"explorer": 34.0, "frigate": 27.0, "freighter": 26.0, "cruiser": 28.0, "battleship": 25.0, "dreadnought": 24.0}
+const STARTER_JUMP := 26.0
+const JUMP_FUEL_LY := 20.0
 ## Your ship's shields recharging and its hull mending themselves burn fuel:
 ## this much a point (a full 100-point shield: 2 fuel; 100 hull: 5). Out of
 ## fuel, neither comes back on its own (Ship._regen_fuel).
@@ -233,6 +241,25 @@ static func fuel_capacity(data: Node) -> float:
 	if cls != "" and cls != "player":
 		base = float(CLASS_FUEL.get(EnemyTypes.get_type(cls).get("class", "fighter"), 80.0))
 	return base + module_effect(data, "fuel_capacity") + Upgrades.mod(data.get("upgrades"), "ship", "fuel_capacity")
+
+
+## The hyperdrive's jump range (light-years): its hull class's, and the engines'
+## upgrades. (No ship data - a test, the title: your first ship's.)
+static func jump_range(data: Node) -> float:
+	if data == null:
+		return STARTER_JUMP
+	var cls: String = data.ship_class
+	var base := STARTER_JUMP
+	if cls != "" and cls != "player":
+		base = float(CLASS_JUMP.get(EnemyTypes.get_type(cls).get("class", "fighter"), 24.0))
+	return base + Upgrades.mod(data.get("upgrades"), "ship", "jump_range")
+
+
+## The fuel a jump of `light_years` burns: FUEL_JUMP every JUMP_FUEL_LY, less the
+## engines' fuel efficiency.
+static func jump_fuel(data: Node, light_years: float) -> float:
+	var eff := clampf(Upgrades.mod(data.get("upgrades"), "ship", "fuel_efficiency"), 0.0, 0.6) if data else 0.0
+	return snappedf(FUEL_JUMP * maxf(light_years, 1.0) / JUMP_FUEL_LY * (1.0 - eff), 0.1)
 
 
 ## A tank unit's price at a station (its fuel price, a tenth of a cargo unit).

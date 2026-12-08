@@ -270,6 +270,46 @@ func up() -> Vector3:
 	return (global_position - planet.global_position).normalized()
 
 
+## The mushroom mammoth keeps to the lowlands: none of the mountains', none near the towns' or the harbours' levelled
+## sites (PlanetShape.flats - their buildings, their fields, their quays).
+const SHUN_FLAT := 140.0    # (m past a site's levelled ground it keeps)
+const SHUN_RISE := 1.1      # (x the planet's relief, PlanetShape.amp: ground higher - a mountain's)
+const SHUN_SLOPE := 0.4     # (rise a metre, over SHUN_RUN m: steeper - a mountainside)
+const SHUN_RUN := 12.0
+const SHUN_TRIES := 8       # (goals tried round it)
+const SHUN_LOOK := 1.0      # (s: its way ahead looked at this often)
+const SHUN_AHEAD := 18.0    # (m ahead looked at)
+
+
+func _shuns() -> bool:
+	return str(kind.get("model", "")) == "mammoth"
+
+
+## Ground planet-local `local` a mushroom mammoth keeps off: a mountain's (high or steep) or by a town or harbour.
+func _shunned(local: Vector3) -> bool:
+	return _shun_cost(local) > 0.0
+
+
+## How far into ground it keeps off planet-local `local` is (m-ish; 0: fine ground): the metres over a mountain's
+## height, the steepness past a mountainside's, the metres inside a town's or harbour's margin (the deepest counts).
+func _shun_cost(local: Vector3) -> float:
+	if planet == null or planet.shape == null:
+		return 0.0
+	var sh: PlanetShape = planet.shape
+	var d := local.normalized()
+	var h := sh.height(d)
+	var cost := maxf(0.0, h - sh.amp * SHUN_RISE)
+	var t1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	var step := SHUN_RUN / sh.radius
+	for t: Vector3 in [t1, d.cross(t1)]:
+		cost += maxf(0.0, absf(sh.height((d + t * step).normalized()) - h) - SHUN_SLOPE * SHUN_RUN)
+	for f: Array in sh.flats:
+		var reach := acos(clampf(float(f[2]), -1.0, 1.0)) + SHUN_FLAT / sh.radius
+		var ang := acos(clampf(d.dot(f[0]), -1.0, 1.0))
+		cost += maxf(0.0, reach - ang) * sh.radius
+	return cost
+
+
 ## How far out of a town's edge it keeps (m): more for the big ones.
 func _town_margin() -> float:
 	return 25.0 + float(kind.get("size", 1.0)) * float(kind.get("scale", 1.0)) * 1.5 if kind else 25.0
@@ -286,6 +326,20 @@ func _new_goal() -> void:
 	var u := up() if planet and is_inside_tree() else Vector3.UP
 	var t := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, _rng.randf() * TAU)
 	_goal = planet.to_local(global_position) + planet.dir_local(t) * _rng.randf_range(8.0, 30.0) if planet and is_inside_tree() else Vector3.ZERO   # (planet-local: fixed to the ground as the world turns)
+	if _shuns() and planet and is_inside_tree():   # (a mushroom mammoth: its goal on low, gentle ground, far from the towns
+		var here := planet.to_local(global_position)   # and the harbours - else the try least in them: down off the heights, out of the margins)
+		var best := _goal
+		var best_c := INF
+		for i in SHUN_TRIES:
+			var tt := t.rotated(u, TAU * float(i) / float(SHUN_TRIES))
+			var g := here + planet.dir_local(tt) * _rng.randf_range(15.0, 45.0)
+			var gc := _shun_cost(g)
+			if gc < best_c:
+				best_c = gc
+				best = g
+			if gc <= 0.0:
+				break
+		_goal = best
 	var out := _town_out(_goal)
 	if out != Vector3.ZERO:   # (a goal in a town: out past its edge instead)
 		_goal += out * (40.0 + _town_margin())
@@ -409,6 +463,13 @@ func _process(delta: float) -> void:
 				else:
 					want = g.normalized()
 					speed = float(kind["walk"])
+					if _shuns():   # (a mushroom mammoth: its way ahead looked at now and then - a mountain or a town there, turned aside)
+						var lt := float(get_meta("shun_t", 0.0)) - delta
+						if lt <= 0.0:
+							lt = SHUN_LOOK
+							if _shunned(me + planet.dir_local(want) * SHUN_AHEAD):
+								_new_goal()
+						set_meta("shun_t", lt)
 			if pd < sight:
 				state = "hunt" if kind["temper"] == "predator" else "flee"
 				_t = 6.0

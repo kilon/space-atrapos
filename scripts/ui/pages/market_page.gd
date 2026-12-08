@@ -300,7 +300,7 @@ func _detail() -> Control:
 		row.add_child(UI.label(("%+d" % profit) if stock >= 1 else "", 14, GREEN if profit > 0 else RED))
 		if s["to_sys"] != sys:
 			var plot := EditorIcons.dress(UI.button("", _plot.bind(s["to_sys"]), 12), "next",
-				EditorIcons.tip("Plot route to %s" % TradeRoutes.system_name(s["to_sys"]), "", "Sets your route through the jump gates; the HUD points the way once you undock."))
+				EditorIcons.tip("Plot route to %s" % TradeRoutes.system_name(s["to_sys"]), "", "Plots your route there, jump by jump within your hyperdrive's range; the drive is set on its first star."))
 			plot.focus_mode = FOCUS_NONE
 			row.add_child(plot)
 		v.add_child(row)
@@ -354,8 +354,13 @@ func _sell() -> void:
 
 
 func _plot(sys_id: String) -> void:
-	Galaxy.route = Galaxy.find_route(Galaxy.current_system, sys_id)
-	GameLog.post("Route plotted to %s: %d jump%s." % [TradeRoutes.system_name(sys_id), Galaxy.route.size() - 1, "" if Galaxy.route.size() == 2 else "s"], "mission")
+	var r := Galaxy.plan_jumps(Galaxy.current_system, sys_id, Galaxy.player_reach())
+	Galaxy.route = r if r.size() >= 2 else []
+	Galaxy.set_jump_target(str(r[1]) if r.size() >= 2 else "")
+	if r.size() < 2:
+		GameLog.post("%s is beyond your hyperdrive's reach: no chain of jumps gets there." % TradeRoutes.system_name(sys_id), "danger")
+		return
+	GameLog.post("Route plotted to %s: %d jump%s - the drive set on %s." % [TradeRoutes.system_name(sys_id), r.size() - 1, "" if r.size() == 2 else "s", TradeRoutes.system_name(str(r[1]))], "mission")
 
 
 ## Keys (the station menu passes them on while this page shows): W/S or the

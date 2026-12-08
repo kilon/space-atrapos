@@ -1,6 +1,6 @@
 class_name CompassIcons
 ## The compass bar's icons (CosmosHud): one for each kind of thing it marks - in space the star, a
-## world, a moon, a gas giant, a station, a jump gate, a trader, a pirate, a monster, a lair, your
+## world, a moon, a gas giant, a station, a trader, a pirate, a monster, a lair, your
 ## ship; on foot a village, a city, a cave, a dungeon, a pirate camp, ore, a vein, a creature, the
 ## package's destination. The maps' own marks (MapIcons.glyph - one drawing a kind, wherever it shows)
 ## in white (tinted when drawn: the theme's orange, hostile red, ore gold), each in a square of one
@@ -9,7 +9,7 @@ class_name CompassIcons
 ## the atlas, in pixels; it's drawn CELL points wide).
 
 const CELL := 20
-const KINDS := ["star", "planet", "moon", "gas", "station", "gate", "trader", "pirate", "monster", "lair",
+const KINDS := ["star", "planet", "moon", "gas", "station", "trader", "pirate", "monster", "lair",
 	"ship", "village", "city", "cave", "dungeon", "camp", "ore", "vein", "creature", "package", "port", "rock"]
 const COLS := 7
 const PX := 2   # pixels painted per point (a 4K screen's two)

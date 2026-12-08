@@ -1,6 +1,6 @@
 extends TestCase
-## A character's gear - assets of their own (made with their character by the game's code: the automaton's rifle), put
-## on at run time: not in the character's own model, listed in its facts, never taken for a character, and merged onto it in
+## A character's gear - assets of their own (made by the game's code, each by a maker of its own on its own skeleton:
+## the automaton's rifle, the Minoan's rifle, bow, quiver and labrys), put on at run time on a socket bone: not in the character's own model, listed in its facts, never taken for a character, and merged onto it in
 ## play (one draw) skinned to its bones - the rifle on "gun" and its folding pieces. No box on its hip (2026-12-06).
 
 
@@ -73,6 +73,34 @@ func test_the_minotaur_carries_its_labrys() -> void:
 	check(_on_bone(body.mesh, body.skin, sk, lb), "the labrys merged in, on its bone")
 	root.free()
 	CosmosModels.forget("minotaur")
+
+
+## The Minoan android: its rifle, bow, quiver and labrys weapons of their own - none in its own mesh - merged on in play,
+## one shown (the others hidden by their materials' prefixes, as CosmosNpc arms it): the rifle on its "gun" bone.
+func test_the_minoan_wears_one_weapon() -> void:
+	if not Stage3D.has_model("minoan"):
+		return
+	var gear: Array = Stage3D.info("minoan").get("gear", [])
+	for g in ["minoan_rifle", "minoan_bow", "minoan_quiver", "minoan_axe"]:
+		check(gear.has(g) and Stage3D.is_gear(g), "%s: the Minoan's gear, an asset of its own" % g)
+	var root: Node = Stage3D._scene("minoan").instantiate()
+	var body: MeshInstance3D = root.find_child("Body", true, false)
+	var sk := body.get_node(body.skeleton) as Skeleton3D
+	var gun := sk.find_bone("gun")
+	check(not _on_bone(body.mesh, body.skin, sk, gun), "its own mesh has nothing in its hands")
+	root.free()
+	CosmosModels.forget("minoan")
+	var meshes: Array = []
+	for hide in [["MIN_Bow", "MIN_Axe"], ["MIN_Rifle", "MIN_Bow"], ["MIN_Bow", "MIN_Axe"]]:
+		var r: Node = Stage3D._scene("minoan").instantiate()
+		var b: MeshInstance3D = r.find_child("Body", true, false)
+		CosmosModels.apply(r, "minoan", [], hide)
+		check(_on_bone(b.mesh, b.skin, b.get_node(b.skeleton) as Skeleton3D, gun), "hiding %s: its weapon merged in, on the gun's bone" % [hide])
+		meshes.append(b.mesh)
+		r.free()
+	check(meshes[0] != meshes[1], "the rifle and the labrys: two merges")
+	check(meshes[0] == meshes[2], "the rifle-carrier's merge kept and shared")
+	CosmosModels.forget("minoan")
 
 
 ## Some vertex of `m` held by bone `b` (through `skin`'s binds).

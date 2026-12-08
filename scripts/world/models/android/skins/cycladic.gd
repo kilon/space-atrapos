@@ -122,4 +122,3 @@ func make() -> void:
 	body()
 	head()
 	k.mirror(arms)
-	rifle()

@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The Galaxy autoload: the simulation that runs behind the 3D game - 120 star systems linked by gates, their planets and stations, each station's market, 200 abstract traders, pirates, the empires' diplomacy, wars and border control, your reputation, and the fog of war. The 3D world (Cosmos) reads it to build the system you are in and flies its traders as real ships; menus and maps read it for prices and politics.",
+  "role": "The Galaxy autoload: the simulation that runs behind the 3D game - 120 star systems crossed by hyperdrive (lanes, unseen, for the traders and fleets), their planets and stations, each station's market, 200 abstract traders, pirates, the empires' diplomacy, wars and border control, your reputation, and the fog of war. The 3D world (Cosmos) reads it to build the system you are in and flies its traders as real ships; menus and maps read it for prices and politics.",
   "principles": "- Data, no visuals: systems, stations and traders are plain dictionaries, saved whole by `get_save_data` / `load_save_data`.\n- Deterministic: the map is grown from fixed seeds and baked to data/galaxy.json; each system's contents come from `hash(id)`, so saves and quests can name ids.\n- Never freeze: new games, economy ticks and trader updates are sliced across frames (`*_async`, `_eco_queue`, `TRADER_SLICES`).\n- Ids are forever: old system ids, station ids from a counter, random draws kept in order so old saves still line up.",
   "change": "- Balance knobs are the consts at the top (RATE, ECONOMIES, REP_*, PLAYER_IMPACT) and the trader planner's premiums.\n- Changing BASE_SYSTEMS, names or growth rules makes the bake stale: re-run tools/bake_galaxy.gd (tests/test_maps.gd checks it).\n- Never reorder random draws in generation (`_generate_system`, `_old_planet_draws`): it moves every station and planet in existing saves.\n- New saved state: add it to both `get_save_data` and `load_save_data` with a default, and reset it in `_new_game_begin`. Tests: test_war, test_trade_goods, test_maps."
  },
@@ -13,7 +13,7 @@
    "change": "Keep the argument lists stable if you connect to them; emitting is cheap, so new listeners cost nothing here."
   },
   "const HOME": {
-   "hash": "4b63d3f703ff",
+   "hash": "de948af93fdf",
    "role": "The rules of the simulation in numbers: the home system and empire, the economy tick and rate, trader speed and planning premiums, war demand, trader population, your cargo hold, the reputation tiers and their effects on prices and bounties, your market footprint, bounty sizes, the empires (names, colours, descriptions), the major powers, and the 14 base trade goods.",
    "change": "These are the main balancing knobs; `RATE` and `TICK` scale the whole economy. Empire ids are used everywhere (saves, EmpireKit.LOOKS, People) - add an empire, don't rename one. A tier's name is a key of `REP_PRICES` and `REP_BOUNTY`."
   },
@@ -51,7 +51,7 @@
   },
   "var _grown": {
    "hash": "d546a0680c7f",
-   "role": "The grown galaxy, worked out once at script load: `SYSTEMS` (id -> name, pos, pos3, owner, star, pirates), `LINKS` (the gate lanes) and `FIRST_LINKS` (how many came from the old flat map).",
+   "role": "The grown galaxy, worked out once at script load: `SYSTEMS` (id -> name, pos, pos3, owner, star, pirates), `LINKS` (the lanes traders and fleets keep to - unseen; you jump to any star in range) and `FIRST_LINKS` (how many came from the old flat map).",
    "change": "Static and read-only after load; the runtime state is the instance's `systems`. Growing rules change through the consts and a re-bake."
   },
   "func layout_key": {
@@ -107,7 +107,7 @@
    "hash": "6ae60db0ec52",
    "role": "The second round: grows the galaxy through the whole volume up to `GALAXY_SIZE`.",
    "how": "Each empire in turn tries 48 spots outward from its systems, scored for room, keeping inside VOLUME, `min_gap` from others and lanes clear (`_lane_clear`); adds the system, its lane and one or two more lanes to near neighbours. The gap shrinks if hemmed in.",
-   "why": "Extra lanes make loops so routes have choices; the six-gate limit keeps each system's gates placeable.",
+   "why": "Extra lanes make loops so routes have choices; the six-lane limit keeps each system's exits apart.",
    "change": "Tune sizes in EMPIRE_SIZE/PIRATE_DENS, the gap and the scores; it's 0.5 s of work, so re-bake after."
   },
   "func _rand_dir": {
@@ -121,7 +121,7 @@
    "hash": "6a0714fd9fdc",
    "role": "Whether a new lane keeps clear of every other system (40 units) and lane (24 units).",
    "how": "Tests the segment against every system point and every other lane segment, ignoring those that share its ends.",
-   "why": "Lanes passing through stars or other lanes would make an unreadable map and gates in odd places.",
+   "why": "Lanes passing through stars or other lanes would make an unreadable map and exits in odd places.",
    "change": "The two distances are the knobs; the id arguments are unused."
   },
   "func neighbors_in": {
@@ -139,9 +139,9 @@
    "change": "Only used by the first round; changing it changes the old map."
   },
   "const HOME_STATIONS": {
-   "hash": "9ae660427ba2",
-   "role": "The hand-made home system (Knossos): its four stations, its planets' orbits (`HOME_ORBITS`, read by Cosmos to place them) and the gates' distance from the star.",
-   "change": "Station order fixes their ids (atrapos:0..3), which saves and quests use. Planet ids in HOME_ORBITS must match PlanetData."
+   "hash": "1448677b8c3c",
+   "role": "The hand-made home system (Knossos): its four stations, its planets' orbits (`HOME_ORBITS`, read by Cosmos to place them) and `EXIT_RADIUS`, how far out every system's exits stand - the unseen points where traders leaving along a lane jump out and those coming in arrive.",
+   "change": "Station order fixes their ids (atrapos:0..3), which saves and quests use. Planet ids in HOME_ORBITS must match PlanetData. `_generate_planets` pushes exits further out past the last planet, so EXIT_RADIUS is only the least."
   },
   "var time": {
    "hash": "1c13c2480bba",
@@ -254,28 +254,16 @@
    "change": "A new counter used during generation must be reset here."
   },
   "func _generate_one": {
-   "hash": "6f56dbcac936",
-   "role": "Builds one system's runtime record: owner, state, control, gates, planets, stations and asteroid fields.",
-   "how": "Seeds a generator from the id, places a gate toward each neighbour at `GATE_RADIUS`, then adds the home stations for Knossos or calls `_generate_system`.",
-   "why": "Seeding from the id means a system's contents don't depend on other systems.",
+   "hash": "d2b48f9a1558",
+   "role": "Builds one system's runtime record: owner, state, control, exits, planets, stations and asteroid fields.",
+   "how": "Seeds a generator from the id, puts an exit toward each lane neighbour at `EXIT_RADIUS` (bearing from `exit_angles`), then adds the home stations for Knossos or calls `_generate_system`.",
+   "why": "Seeding from the id means a system's contents don't depend on other systems. Exits are only points - nothing stands there - so traders' legs have somewhere to start and end.",
    "change": "New per-system fields need a default here and in `load_save_data` for old saves."
-  },
-  "const GATE_GAP": {
-   "hash": "f7b5648a2d17",
-   "role": "The smallest angle (radians) between two gates of one system.",
-   "change": "Raising it spreads gates more but turns more of them away from their true direction."
   },
   "var _gate_angles": {
    "hash": "3191ef0edb0a",
-   "role": "Cache of each system's gate bearings.",
+   "role": "Cache of each system's exit bearings (`exit_angles`; the old name kept).",
    "change": "Static; computed once per system from SYSTEMS and LINKS."
-  },
-  "func gate_angles": {
-   "hash": "4fcdbfa1392c",
-   "role": "The bearing of each of a system's gates, toward its neighbour as seen from above.",
-   "how": "In LINKS order, takes the direction to each neighbour and nudges it alternately left and right until it is `GATE_GAP` from the gates already placed.",
-   "why": "Processing old lanes first keeps old gates where they always were; the nudging stops gates overlapping when neighbours lie in a line or straight above.",
-   "change": "Changing the order or gap moves gates in every system."
   },
   "func _generate_guests_all": {
    "hash": "1624796ef7dc",
@@ -379,10 +367,10 @@
    "change": "Filled by `_generate_planets`; `planet_record` reads it."
   },
   "func _generate_planets": {
-   "hash": "17cbe721ffeb",
-   "role": "Generates a system's planets and moons: type by distance from the star, size, moons, orbit, name and surface seed; then pushes the gates beyond them.",
-   "how": "Its own random stream; orbits are spaced by each planet's reach (its size and moons) plus a gap; ids are `<system>_p<i>` and `m<k>` for moons.",
-   "why": "Its own stream kept stations where they were when planets were made landable. Gates outside the last orbit never sit inside a planet's system.",
+   "hash": "7865f6174e42",
+   "role": "Generates a system's planets and moons: type by distance from the star, size, moons, orbit, name and surface seed; then pushes the exits beyond them.",
+   "how": "Its own random stream; orbits are spaced by each planet's reach (its size and moons) plus a gap; ids are `<system>_p<i>` and `m<k>` for moons. Each exit keeps its bearing and moves out to the larger of `EXIT_RADIUS` and the outermost reach + 2000.",
+   "why": "Its own stream kept stations where they were when planets were made landable. Exits outside the last orbit mean traders never jump out from inside a world.",
    "change": "Ids are saved (fog, towns, structures): never change the id scheme. Draw order changes every planet."
   },
   "func _planet_type": {
@@ -422,7 +410,7 @@
   },
   "func neighbors": {
    "hash": "d46e47ee3828",
-   "role": "The systems linked to a system by gates.",
+   "role": "The systems linked to a system by lanes (where its exits lead).",
    "how": "Builds a neighbour table from LINKS once, then returns a copy.",
    "why": "Route searches ask thousands of times; the copy protects the table from callers.",
    "change": "LINKS is static; if lanes could change in play, the cache would need clearing."
@@ -734,10 +722,10 @@
   },
   "func find_route": {
    "hash": "d036f9583936",
-   "role": "The shortest gate route between two systems, optionally avoiding an empire's enemies and pirates.",
+   "role": "The shortest lane route between two systems, optionally avoiding an empire's enemies and pirates.",
    "how": "Breadth-first search over `neighbors`.",
    "why": "Traders and NPC fleets plan with it; avoiding enemies keeps them out of war zones.",
-   "change": "The destination itself is never skipped. Uses the full map, not your knowledge."
+   "change": "The destination itself is never skipped. Uses the full map, not your knowledge. Your own routes are jump chains (`plan_jumps`), not lanes."
   },
   "func has_been": {
    "hash": "a50cc7d02255",
@@ -747,24 +735,17 @@
    "change": "Set via `current_system`."
   },
   "func is_known": {
-   "hash": "c6c5a4a7e851",
-   "role": "Whether a system shows on the galaxy map (been, or next to one you've been to).",
-   "how": "Checks `been` and its neighbours.",
-   "why": "Gates name their destinations, so neighbours appear as uncharted stubs.",
-   "change": "Map visibility rules live here."
-  },
-  "func find_known_route": {
-   "hash": "908477ac16ee",
-   "role": "The shortest route through systems you've been in (the map's course planner).",
-   "how": "Breadth-first, not passing through unvisited systems; the end may be unvisited.",
-   "why": "You can only plot along lanes you know.",
-   "change": "`follow_route` falls back to `find_route` when this fails."
+   "hash": "a6f02e340949",
+   "role": "Whether a system shows on the galaxy map: every star does, from the start.",
+   "how": "True for any id in SYSTEMS.",
+   "why": "The hyperdrive can jump to any star in range, so all of them must be pickable; what's inside a system stays hidden until `is_scanned`.",
+   "change": "Kept as a function so callers (the galaxy page) don't change if visibility rules return. Use `is_scanned` for what's known of a system's contents."
   },
   "func follow_route": {
-   "hash": "260ad0d32b65",
-   "role": "Moves your planned route on when you arrive in a system.",
-   "how": "Trims the route to start here, or re-plans to its end if you strayed; clears it when done.",
-   "why": "The HUD's route guidance stays right however you travel.",
+   "hash": "4f28b8513a97",
+   "role": "Moves your planned route on when you arrive in a system, and sets the drive on its next star.",
+   "how": "If the route doesn't start here: trims it to start here if it passes through, else re-plans to its end with `plan_jumps` at your reach; clears it under two systems; then `set_jump_target` to route[1] (or none).",
+   "why": "After each arrival the next jump is one key press away, and straying off the route never leaves stale guidance.",
    "change": "Called from the `current_system` setter."
   },
   "func station_by_name": {
@@ -885,9 +866,9 @@
   },
   "func leg_done": {
    "hash": "834f82eb4c37",
-   "role": "A trader finished its current leg (abstractly, or its ship reached the gate or station).",
+   "role": "A trader finished its current leg (abstractly, or its ship reached its exit or station).",
    "how": "Pops the leg; if none left it arrives, otherwise it has jumped into the next system, emitting `trader_appeared` if that is yours.",
-   "why": "`from_sys` remembers which gate it entered by, so its ship appears there.",
+   "why": "`from_sys` remembers which exit it came in at, so its ship appears there.",
    "change": "Called by the world (cw_traffic, cw_ship) and `_advance_traders`."
   },
   "func _arrive": {
@@ -898,10 +879,10 @@
    "change": "People.mark tells People its crew moved."
   },
   "func _depart": {
-   "hash": "2534bb6afeb6",
-   "role": "A trader leaves: buys a cargo by its plan and sets its legs through the gates.",
-   "how": "Plans with `_plan_trade`, buys up to its capacity (and 40% of stock), routes avoiding enemies, and builds legs station -> gate -> ... -> station.",
-   "why": "Legs in system coordinates let the world fly a live trader along the same path.",
+   "hash": "1b53153e130e",
+   "role": "A trader leaves: buys a cargo by its plan and sets its legs through the systems' exits.",
+   "how": "Plans with `_plan_trade`, buys up to its capacity (and 40% of stock), routes along lanes avoiding enemies (`find_route`), and builds legs station -> exit -> ... -> exit -> station: it jumps out at one system's exit toward the next and arrives at that system's exit back toward it.",
+   "why": "Legs in system coordinates let the world fly a live trader along the same path; exits are unseen points, so a trader appears and vanishes there in a jump flash.",
    "change": "A trader whose station is gone is dropped here (old saves). Emits `trader_appeared` if it departs in your system."
   },
   "func _plan_trade": {
@@ -1167,6 +1148,93 @@
    "how": "Returns the system's own `planets` when it has them; for the home system builds them from HOME_ORBITS and Planets.PLANETS, mapping each template to a planet type (the giants to gas_giant); otherwise an empty list.",
    "why": "The home system's planets are hand-placed and not stored on its record; the floating bases need every system's giants, the home's included.",
    "change": "Keep it matching Cosmos.planet_records, or a base would hang on a giant the 3D world places differently."
+  },
+  "const EXIT_GAP": {
+   "role": "The smallest angle (radians) between two exits of one system.",
+   "change": "Raising it spreads exits more but turns more of them away from their true direction; it moves where traders leave in every system.",
+   "hash": "1af78ad0e16a"
+  },
+  "func exit_angles": {
+   "role": "The bearing of each of a system's exits on its plane, toward its lane neighbour as seen from above.",
+   "how": "In LINKS order, takes the direction to each neighbour (a hashed angle if it's straight above) and nudges it alternately left and right until it is `EXIT_GAP` from those already placed; the result is cached in `_gate_angles` (its old name kept).",
+   "why": "Processing old lanes first keeps old exits where they always were; the nudging stops two exits sharing a spot when neighbours lie in a line or straight above.",
+   "change": "Changing the order or gap moves exits in every system. Static and cached: the cache never needs clearing since LINKS is fixed.",
+   "hash": "8ff6b540f8ac"
+  },
+  "func is_scanned": {
+   "role": "Whether a system's contents (worlds, stations, state) are known to you.",
+   "how": "Been there, or its beacon charted.",
+   "why": "The galaxy map shows every star but only describes scanned ones; unscanned stars are drawn dimmer.",
+   "change": "Charting from a probe or a beacon goes through `charted`; a new way of learning a system adds to one of the two.",
+   "hash": "9c98be983dfc"
+  },
+  "const LY": {
+   "role": "Light-years per galaxy-map unit: `pos3` distances times this.",
+   "change": "Changing it rescales every distance in light-years - jump ranges (Shipyard.CLASS_JUMP, STARTER_JUMP, the upgrade's +1.5), fuel per jump and RIDE_REACH would all need retuning to match.",
+   "hash": "42720f105b81"
+  },
+  "func ly": {
+   "role": "Light-years between two systems.",
+   "how": "Straight-line distance between their `pos3` times `LY`; INF if either id is unknown.",
+   "why": "The hyperdrive works in true 3D distance, not lane hops: one function so the map, the nav list, the planner and fuel all agree.",
+   "change": "Static - usable before the Galaxy autoload's data is set up. Returning INF keeps unknown ids out of any range check.",
+   "hash": "6e10445d48f3"
+  },
+  "func stars_within": {
+   "role": "The stars within a reach of a system, nearest first, as [[id, ly]...].",
+   "how": "Measures every other system with `ly`, keeps those within `reach`, sorts by distance and cuts to `limit` (0: all).",
+   "why": "The galaxy map's range sphere, the nav list's nearby stars and rides' reachable systems all use it.",
+   "change": "A brute-force pass over 120 systems - fine on a click or a few times a second, not every frame per ship.",
+   "hash": "e72c964701dc"
+  },
+  "func nearest_stars": {
+   "role": "The `n` stars nearest a system, in range or not.",
+   "how": "`stars_within` with an infinite reach and a limit.",
+   "why": "The nav list shows nearby stars even when they're out of range, marked so.",
+   "change": "Same cost as `stars_within`.",
+   "hash": "16319f8a95f1"
+  },
+  "func plan_jumps": {
+   "role": "The route planner: a chain of hyperdrive jumps from a to b, each at most `reach` light-years - the fewest jumps, then the shortest way.",
+   "how": "Dijkstra over every system with a cost of (jumps, light-years) compared jumps first; each step relaxes every system within reach of the current one; walks `prev` back from b. [a] if a == b, [] if b can't be reached.",
+   "why": "Fewest jumps first matches how a player thinks of a trip (each jump a charge and a load), with distance - and so fuel - as the tie-break.",
+   "change": "O(n^2) over 120 systems: cheap on a click, don't call it per frame. Ranges come from the caller (player_reach, RIDE_REACH), so one planner serves both.",
+   "hash": "23ed999310e9"
+  },
+  "func player_reach": {
+   "role": "Your ship's jump range now, in light-years.",
+   "how": "Shipyard.jump_range on your ship's data (its class, the engines' jump_range upgrade).",
+   "why": "One call for the map, the planner and the nav list, so they never disagree.",
+   "change": "Range rules belong in Shipyard.jump_range; this only finds the data.",
+   "hash": "59aa16cd5474"
+  },
+  "func jump_fuel": {
+   "role": "The fuel a jump of a given distance burns in your ship.",
+   "how": "Shipyard.jump_fuel on your ship's data (by distance, less fuel efficiency).",
+   "why": "The map's route legs and the hyperdrive's checks show the same figure.",
+   "change": "Fuel rules belong in Shipyard.jump_fuel.",
+   "hash": "617b269fae94"
+  },
+  "func _player_data": {
+   "role": "Your ship's data node (CosmosGame.data), or null.",
+   "how": "Loads cosmos_game.gd by path and reads its static `data`, checking it's a live Node.",
+   "why": "The simulation doesn't depend on the 3D game's scripts at compile time; with null, Shipyard falls back to a starter ship's figures.",
+   "change": "Keep the path in step if cosmos_game.gd moves.",
+   "hash": "441a71fb6f47"
+  },
+  "func jump_target": {
+   "role": "The star your hyperdrive is set on, \"\" if none.",
+   "how": "Reads the \"jump_target\" meta, valid only if it's a known system and not the one you're in.",
+   "why": "A meta, not a member variable, so it arrived by hot reload in a running game; checking here clears a target once you've arrived.",
+   "change": "Set it through `set_jump_target`. Not saved - the route's next star is set again on arrival (`follow_route`).",
+   "hash": "ebf11d28cb6f"
+  },
+  "func set_jump_target": {
+   "role": "Sets the star the hyperdrive jumps to (the galaxy map, the nav list, the route).",
+   "how": "Stores the id in the \"jump_target\" meta, or \"\" if it isn't a system or is the one you're in.",
+   "why": "The jump key (Shift + J) and the map's Jump button read it, so picking a star anywhere sets the drive.",
+   "change": "No range check here - the hyperdrive's `refuse` says why it can't go.",
+   "hash": "f664e46a8a7e"
   }
  }
 }

@@ -2,11 +2,11 @@ class_name NavReports
 extends RefCounted
 ## Navigation reports: scanning a system's navigation beacon (NavBeacon,
 ## Main.scan_beacon) makes a report of the system as it is - its stations,
-## planets and moons, jump gates, the ships about (hostile, friendly and
+## planets and moons, the ships about (hostile, friendly and
 ## neutral, by empire and by trade), monsters, asteroids, wrecks and signals -
 ## shown at once (NavReportPanel) and put in your hold as an item,
 ## "navrep:<system id>". Stations in OTHER systems buy reports: the further
-## (jumps between the systems) the more they pay; worthless in its own system.
+## (lanes between the systems) the more they pay; worthless in its own system.
 ## One report a visit: a beacon gives another only after you've left the system
 ## and come back (Galaxy.jumps). Reports are kept with the galaxy (Galaxy.reports).
 
@@ -79,7 +79,7 @@ static func price(sys: String, at: String) -> int:
 ## The report of the system you're in, made from what's in it now (Main's scene).
 static func make(tree: SceneTree, sys: String) -> Dictionary:
 	var r := {"sys": sys, "name": name_of(sys), "owner": Galaxy.empire_name(Galaxy.owner_of(sys)),
-		"stations": [], "bodies": [], "gates": [], "hostile": {}, "friendly": {}, "roles": {},
+		"stations": [], "bodies": [], "hostile": {}, "friendly": {}, "roles": {},
 		"monsters": [], "rocks": 0, "wrecks": 0, "signals": 0, "made": Time.get_datetime_string_from_system(false, true)}
 	for st in tree.get_nodes_in_group("stations"):
 		r["stations"].append([str(st.get("station_name")), Galaxy.empire_name(str(st.get("empire")))])
@@ -90,8 +90,6 @@ static func make(tree: SceneTree, sys: String) -> Dictionary:
 		var spec = b.get("spec")
 		r["bodies"].append([str(b.title), str(spec.get("name", "")) if spec is Dictionary else "", bool(b.get("landable")),
 			str(parent.title) if parent != null and is_instance_valid(parent) else ""])
-	for g in tree.get_nodes_in_group("gates"):
-		r["gates"].append(str(g.get("target_name")) if str(g.get("target_name")) != "" else name_of(str(g.get("target"))))
 	var main := tree.current_scene
 	for holder in ["enemies", "neutrals"]:
 		var box = main.get(holder) if main else null
@@ -123,10 +121,10 @@ static func total(d: Dictionary) -> int:
 	return n
 
 
-## "3 stations, 7 planets and moons, 2 gates; 4 hostile ships, 12 others; 40 asteroids".
+## "3 stations, 7 planets and moons; 4 hostile ships, 12 others; 40 asteroids".
 static func summary(r: Dictionary) -> String:
-	return "%d stations, %d planets and moons, %d gates; %d hostile ships, %d others%s; %d asteroids" % [
-		r["stations"].size(), r["bodies"].size(), r["gates"].size(), total(r["hostile"]), total(r["friendly"]),
+	return "%d stations, %d planets and moons; %d hostile ships, %d others%s; %d asteroids" % [
+		r["stations"].size(), r["bodies"].size(), total(r["hostile"]), total(r["friendly"]),
 		(", %d monsters" % r["monsters"].size()) if not r["monsters"].is_empty() else "", int(r["rocks"])]
 
 

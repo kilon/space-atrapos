@@ -2,7 +2,9 @@ extends Node
 ## Autoload "Galaxy": the sandbox simulation that runs behind the game.
 ##
 ## - 120 star systems spread through a 3D galaxy (SYSTEMS: "pos3", and "pos"
-##   its view from above), linked by jump gates, owned by six star empires that
+##   its view from above), crossed by hyperdrive (a jump to any star within a
+##   ship's range - plan_jumps; LINKS: the lanes the traders and fleets keep to,
+##   unseen), owned by six star empires that
 ##   rebuilt the Greek civilisations in space (Athenian League, Spartan
 ##   Hegemony, Minoan Thalassocracy, Mycenaean Kingdoms, Ionian League,
 ##   Cycladic Isles) or by the Sea Peoples.
@@ -32,7 +34,6 @@ const TICK := 6.0                 # economy tick, seconds (its changes scaled by
 ## a station uses is shipped in, so hauling - not the rates - sets the prices.
 const RATE := 0.1
 const TRADER_SPEED := 150.0       # abstract travel speed, px/s
-const GATE_JUMP_TIME := 6.0
 ## Trader planning: how much a shortage at the destination is worth, per unit
 ## (times the good's value, plus a flat part) on top of the trade margin.
 const NEED_PREMIUM := 2.0
@@ -474,7 +475,7 @@ static func _grow_3d(systems: Dictionary, links: Array, used: Dictionary, serial
 			for t in 48:
 				var parent: String = own[rng.randi() % own.size()]
 				if neighbors_in(links, parent).size() >= 6:
-					continue   # (a system has room for six gates)
+					continue   # (a system has room for six lanes)
 				var pp: Vector3 = systems[parent]["pos3"]
 				var out := pp - centre
 				out = out.normalized() if out.length() > 1.0 else Vector3.RIGHT
@@ -585,11 +586,14 @@ const HOME_STATIONS := [
 ## units), phase, size, the planet it circles ("" the star)].
 const HOME_ORBITS := [["akrotiri", 4300.0, 5.6, 520.0, ""], ["thalassa", 6400.0, 0.864, 760.0, ""], ["selene", 720.0, 1.0, 230.0, "thalassa"],
 	["krystallos", 8400.0, 3.7, 560.0, ""], ["kronos", 9900.0, 5.2, 1500.0, ""]]
-const GATE_RADIUS := 11000.0
+## How far out (map units) a system's exits stand: where ships leaving along a
+## lane jump out, and those coming in arrive (exit_angles).
+const EXIT_RADIUS := 11000.0
 
 var time := 0.0                    # galaxy clock (planet orbits use it)
-## The star systems you've been in (the galaxy map's fog of war: only these
-## show, and the lanes out of them). Knossos always.
+## The star systems you've been in (the galaxy map shows every star; what's in
+## a system - its worlds, stations, state - only once you've been there or
+## charted it). Knossos always.
 var been := {HOME: true}
 ## The system you're in. Arriving marks it been to, and moves the planned
 ## route on (follow_route).
@@ -598,7 +602,7 @@ var current_system := HOME:
 		current_system = v
 		been[v] = true
 		follow_route(v)
-var systems := {}                  # id -> runtime system data (owner, planets, stations, gates, fields)
+var systems := {}                  # id -> runtime system data (owner, planets, stations, exits, fields)
 var stations := {}                 # station id -> {id, system, name, economy, pos, stock{}, last{}}
 var rocks := {}                    # system id -> its asteroids as last left (depleted ones are gone for good)
 var traders := {}                  # id -> trader record
@@ -892,10 +896,11 @@ func _generate_one(id) -> void:
 	rng.seed = hash(id)
 	var sys := {"id": id, "name": d["name"], "owner": d["owner"], "star": d["star"], "pirates": d["pirates"], "state": "none",
 		"control": 60.0, "undermine": {},
-		"planets": [], "stations": [], "gates": {}, "fields": []}
-	# Gates: on the system's edge, in the direction of the neighbour on the map.
+		"planets": [], "stations": [], "exits": {}, "fields": []}
+	# Exits: on the system's edge, toward each lane's neighbour on the map (where
+	# ships bound along it jump out - nothing stands there).
 	for n in neighbors(id):
-		sys["gates"][n] = Vector2.from_angle(gate_angles(id)[n]) * GATE_RADIUS
+		sys["exits"][n] = Vector2.from_angle(exit_angles(id)[n]) * EXIT_RADIUS
 	if id == HOME:
 		for i in HOME_STATIONS.size():
 			_add_station(sys, HOME_STATIONS[i]["name"], HOME_STATIONS[i]["pos"], HOME_STATIONS[i]["economy"])
@@ -904,15 +909,15 @@ func _generate_one(id) -> void:
 	systems[id] = sys
 
 
-## The bearing (radians, on the system's plane) of each of a system's gates:
+## The bearing (radians, on the system's plane) of each of a system's exits:
 ## toward its neighbour as seen from above (the 3D galaxy flattened onto the
-## system's plane). A neighbour straight above or below - or one whose gate
-## would stand within GATE_GAP of another's - is turned aside (the later
-## lane's gate: the older lanes' gates stay where they were).
-const GATE_GAP := 0.4
-static var _gate_angles := {}
+## system's plane). A neighbour straight above or below - or one whose exit
+## would stand within EXIT_GAP of another's - is turned aside (the later
+## lane's: the older lanes' exits stay where they were).
+const EXIT_GAP := 0.4
+static var _gate_angles := {}   # (the exits' bearings, worked out once - its old name kept)
 
-static func gate_angles(id: String) -> Dictionary:
+static func exit_angles(id: String) -> Dictionary:
 	if _gate_angles.has(id):
 		return _gate_angles[id]
 	var out := {}
@@ -926,9 +931,9 @@ static func gate_angles(id: String) -> Dictionary:
 		var d: Vector2 = SYSTEMS[n]["pos"] - here
 		var a := d.angle() if d.length() > 1.0 else float(hash(n) % 628) / 100.0
 		var k := 0
-		while k < 16 and placed.any(func(b): return absf(angle_difference(a, b)) < GATE_GAP):
+		while k < 16 and placed.any(func(b): return absf(angle_difference(a, b)) < EXIT_GAP):
 			k += 1
-			a += GATE_GAP * k * (1.0 if k % 2 == 1 else -1.0)   # (+0.4, -0.4 back past it, +0.8...)
+			a += EXIT_GAP * k * (1.0 if k % 2 == 1 else -1.0)   # (+0.4, -0.4 back past it, +0.8...)
 		placed.append(a)
 		out[n] = a
 	_gate_angles[id] = out
@@ -1111,7 +1116,7 @@ func _planet_name(owner: String) -> String:
 ## three). Each is a world you can land on: its type's surface with its own
 ## seed and name. Moons are named after their planet (Gournia I, II...).
 ## Orbits are spaced by what each planet takes up (its size and its moons'
-## orbits); the gates sit beyond the last one.
+## orbits); the exits sit beyond the last one.
 const MAX_PLANETS := 12
 const MOON_ODDS := {"ocean": 0.35, "ice": 0.3, "volcanic": 0.15, "gas_giant": 0.85}
 const ROMAN := ["I", "II", "III"]
@@ -1154,10 +1159,10 @@ func _generate_planets(sys: Dictionary) -> void:
 				"seed": _unique_seed(rng.randi() % 100000), "moon_of": id}
 			sys["planets"].append(moon)
 			planets[mid] = moon
-	# The gates: beyond the outermost planet (and its moons).
-	var edge := maxf(GATE_RADIUS, r + prev_reach + 2000.0)
-	for g in sys["gates"]:
-		sys["gates"][g] = (sys["gates"][g] as Vector2).normalized() * edge
+	# The exits: beyond the outermost planet (and its moons).
+	var edge := maxf(EXIT_RADIUS, r + prev_reach + 2000.0)
+	for g in sys["exits"]:
+		sys["exits"][g] = (sys["exits"][g] as Vector2).normalized() * edge
 
 
 ## A planet's type by how far out it is (zone 0: nearest the star, 1: furthest).
@@ -1647,7 +1652,7 @@ func _empire_at_war(e: String) -> bool:
 	return false
 
 
-## Shortest gate route from a to b (system ids, including both), avoiding
+## Shortest lane route from a to b (the traders' and fleets' way) (system ids, including both), avoiding
 ## systems of empires at war with `empire` (if given). [] if none.
 func find_route(a: String, b: String, empire := "") -> Array:
 	if a == b:
@@ -1676,57 +1681,136 @@ func has_been(id: String) -> bool:
 	return been.has(id)
 
 
-## Known to the galaxy map: been there, or next to a system you've been in
-## (its gate's sign names it - shown as an uncharted stub).
+## Known to the galaxy map: every star is (the whole galaxy shows from the
+## start) - what's in a system stays unknown till you've been or charted it.
 func is_known(id: String) -> bool:
-	if been.has(id):
-		return true
-	for n in neighbors(id):
-		if been.has(n):
-			return true
-	return false
+	return SYSTEMS.has(id)
 
 
-## The shortest gate route from a to b through systems you've been in (the
-## galaxy map's course planner: the lanes you know) - b itself may be one
-## you haven't, beside them. [] if none.
-func find_known_route(a: String, b: String) -> Array:
+## What's in a system known (its worlds, stations, state): been there, or its
+## beacon charted.
+func is_scanned(id: String) -> bool:
+	return been.has(id) or charted.has(id)
+
+
+# --- The hyperdrive: jumps between the stars ----------------------------------------
+
+## A light-year in map units' terms: the galaxy map's distances (pos3) times this.
+const LY := 0.1
+
+
+## Light-years between two systems.
+static func ly(a: String, b: String) -> float:
+	if not SYSTEMS.has(a) or not SYSTEMS.has(b):
+		return INF
+	return (SYSTEMS[a]["pos3"] as Vector3).distance_to(SYSTEMS[b]["pos3"]) * LY
+
+
+## The stars within `reach` light-years of `id` (not itself), nearest first:
+## [[id, ly]...] - `limit` of them at most (0: all).
+static func stars_within(id: String, reach: float, limit := 0) -> Array:
+	var out: Array = []
+	for k in SYSTEMS:
+		if k == id:
+			continue
+		var d := ly(id, k)
+		if d <= reach:
+			out.append([k, d])
+	out.sort_custom(func(x, y): return x[1] < y[1])
+	return out.slice(0, limit) if limit > 0 else out
+
+
+## The nearest stars to `id`, in range or not: [[id, ly]...], `n` of them.
+static func nearest_stars(id: String, n: int) -> Array:
+	return stars_within(id, INF, n)
+
+
+## The route planner: the fewest jumps from a to b, each at most `reach`
+## light-years (of ways with as few, the shortest) - [a, ..., b], [] if the drive
+## can't get there.
+static func plan_jumps(a: String, b: String, reach: float) -> Array:
+	if not SYSTEMS.has(a) or not SYSTEMS.has(b):
+		return []
 	if a == b:
 		return [a]
+	var cost := {a: Vector2(0, 0)}   # (jumps, light-years)
 	var prev := {a: ""}
-	var queue := [a]
-	while not queue.is_empty():
-		var cur: String = queue.pop_front()
-		if cur != a and not been.has(cur):
-			continue   # (an uncharted system: the way goes no further through it)
-		for n in neighbors(cur):
-			if prev.has(n):
+	var done := {}
+	var ids: Array = SYSTEMS.keys()
+	while true:
+		var cur := ""
+		var best := Vector2(INF, INF)
+		for k in cost:
+			if done.has(k):
 				continue
-			prev[n] = cur
-			if n == b:
-				var path := [b]
-				while path[0] != a:
-					path.push_front(prev[path[0]])
-				return path
-			queue.append(n)
-	return []
+			var c: Vector2 = cost[k]
+			if c.x < best.x or (c.x == best.x and c.y < best.y):
+				best = c
+				cur = k
+		if cur == "":
+			return []
+		if cur == b:
+			break
+		done[cur] = true
+		for k in ids:
+			if done.has(k) or k == cur:
+				continue
+			var d := ly(cur, k)
+			if d > reach:
+				continue
+			var nc := Vector2(best.x + 1.0, best.y + d)
+			var oc: Vector2 = cost.get(k, Vector2(INF, INF))
+			if nc.x < oc.x or (nc.x == oc.x and nc.y < oc.y):
+				cost[k] = nc
+				prev[k] = cur
+	var path := [b]
+	while path[0] != a:
+		path.push_front(prev[path[0]])
+	return path
+
+
+## Your ship's jump range now (light-years: its hull's, the engines' upgrades).
+func player_reach() -> float:
+	return Shipyard.jump_range(_player_data())
+
+
+## The fuel a jump of `light_years` burns in your ship.
+func jump_fuel(light_years: float) -> float:
+	return Shipyard.jump_fuel(_player_data(), light_years)
+
+
+## Your ship's data (CosmosGame.data - looked up at run time: the simulation doesn't
+## depend on the 3D game's scripts), or null.
+static func _player_data() -> Node:
+	var cg := load("res://scripts/world/game/cosmos_game.gd") as GDScript
+	var d: Variant = cg.get("data") if cg else null
+	return d if d is Node and is_instance_valid(d) else null
+
+
+## The star your hyperdrive is set on ("" none): picked on the galaxy map or the
+## HUD's navigation list, or the next of your route on arriving.
+func jump_target() -> String:
+	var t := str(get_meta("jump_target", ""))
+	return t if SYSTEMS.has(t) and t != current_system else ""
+
+
+func set_jump_target(id: String) -> void:
+	set_meta("jump_target", id if SYSTEMS.has(id) and id != current_system else "")
 
 
 ## Arrived in `id`: the route moves on - from here if it ran through here,
-## re-planned to its end if you strayed (through what you know, else any way),
-## done when you're at its end.
+## re-planned to its end if you strayed (within your drive's range), done when
+## you're at its end; the next star of it becomes the drive's target.
 func follow_route(id: String) -> void:
-	if route.is_empty() or route[0] == id:
-		return
-	var i := route.find(id)
-	if i >= 0:
-		route = route.slice(i)
-	else:
-		var to: String = route[-1]
-		var r := find_known_route(id, to)
-		route = r if not r.is_empty() else find_route(id, to)
-	if route.size() < 2:
-		route = []
+	if not route.is_empty() and route[0] != id:
+		var i := route.find(id)
+		if i >= 0:
+			route = route.slice(i)
+		else:
+			route = plan_jumps(id, route[-1], player_reach())
+		if route.size() < 2:
+			route = []
+	set_jump_target(route[1] if route.size() >= 2 else "")
 
 
 func station_by_name(system_id: String, label: String) -> Dictionary:
@@ -2018,12 +2102,12 @@ func leg_done(id: String) -> void:
 	if r.is_empty() or r["legs"].is_empty():
 		return
 	var leg: Dictionary = r["legs"].pop_front()
-	r["from_sys"] = leg["system"]   # (the system it came from: the gate it comes in by)
+	r["from_sys"] = leg["system"]   # (the system it came from: the exit it comes in by)
 	r["t"] = 0.0
 	if r["legs"].is_empty():
 		_arrive(r)
 		return
-	# Jumped through a gate: now in the next system.
+	# Jumped out (its hyperdrive, at the system's exit): now in the next system.
 	r["system"] = r["legs"][0]["system"]
 	if r["system"] == current_system and not r["live"]:
 		trader_appeared.emit(r)
@@ -2067,7 +2151,8 @@ func _depart(r: Dictionary) -> void:
 			from["stock"][item] -= qty
 			r["credits"] -= roundi(bp * qty)
 			r["cargo"][item] = r["cargo"].get(item, 0) + qty
-	# Legs: station -> gate -> ... -> gate -> station.
+	# Legs: station -> exit -> ... -> exit -> station (jumping out at one system's
+	# exit along the lane, in at the next's).
 	var path := find_route(from["system"], dest["system"], r["empire"])
 	if path.is_empty():
 		path = [from["system"]]
@@ -2078,12 +2163,12 @@ func _depart(r: Dictionary) -> void:
 		var sys_id: String = path[i]
 		var to: Vector2
 		if i < path.size() - 1:
-			to = systems[sys_id]["gates"][path[i + 1]]
+			to = systems[sys_id]["exits"][path[i + 1]]
 		else:
 			to = dest["pos"]
 		legs.append({"system": sys_id, "from": [pos.x, pos.y], "to": [to.x, to.y]})
 		if i < path.size() - 1:
-			pos = systems[path[i + 1]]["gates"][sys_id]
+			pos = systems[path[i + 1]]["exits"][sys_id]
 	r["legs"] = legs
 	r["dest"] = dest["id"]
 	r["state"] = "travel"

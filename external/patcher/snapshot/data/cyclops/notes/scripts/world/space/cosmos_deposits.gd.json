@@ -93,9 +93,9 @@
    "change": "Called by cw_ship.gd with the walker each frame."
   },
   "func step": {
-   "hash": "2a033ddff990",
+   "hash": "182a81d4e960",
    "role": "The mining beam each frame on foot: true while it mines (the rifle holds fire).",
-   "how": "Cools or recovers heat, finds the deposit under the sights within reach, hands over to `_dig` if none and the digger's out, then heats by hardness, cuts units into the pack, shrinks and saves the deposit, and removes it when empty.",
+   "how": "Cools or recovers heat, finds the deposit under the sights within reach, hands over to `_dig` if none and the digger's out, then heats by hardness, cuts units into the pack, shrinks and saves the deposit, relabels its scan mark (_relabel), and removes it when empty.",
    "why": "Heat paced by hardness makes harder minerals slower; returning true when overheated on a deposit stops the rifle shooting it.",
    "change": "Called by CosmosWalker; `RATE`, `HEAT`, `COOL` set the pace. The pack check is CosmosGame.data.room_for."
   },
@@ -171,6 +171,13 @@
    "how": "Sets `active`, clears heat glow on other deposits, then stretches the cylinder between hand and hit with a flicker in width and sizes the flare.",
    "why": "One cylinder scaled along its axis - no new meshes per frame.",
    "change": "Hand offset is in the walker's frame (`up`, `facing`); adjust there."
+  },
+  "func _relabel": {
+   "role": "Keeps a deposit's scan mark in step with what's left of it.",
+   "how": "Finds the sandbox's scan mark at the deposit's middle: its count rewritten; mined out, the mark removed.",
+   "why": "The marks were written once at the scan; mining, they'd show the old counts.",
+   "change": "The label's wording matches CosmosSandbox.scan's for deposits - change both together.",
+   "hash": "84815248b428"
   }
  }
 }

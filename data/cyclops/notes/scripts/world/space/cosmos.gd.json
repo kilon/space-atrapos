@@ -13,9 +13,9 @@
    "change": "Add branches for new actions with the right context guard. Order matters: build keys come last so they don't shadow others."
   },
   "func _build_game_hud": {
-   "hash": "0398af2b2c45",
+   "hash": "327e24b542eb",
    "role": "Builds the HUD: the 2D-made hud scene bound to proxies for the 3D game, plus the bottom-right icons for inventory, map and guide.",
-   "how": "Adds the ship proxy and map mirror, instantiates hud.tscn, binds toolbar slots to `_use_slot`, hides the click-to-fly hint and the mining panel, then places three icon buttons with their keys.",
+   "how": "Adds the ship proxy and map mirror, instantiates hud.tscn, binds toolbar slots to `_use_slot`, gives the gauge your hull's outline (the proxy's sprite: the 3D model from above), hides the click-to-fly hint and the mining panel, then places three icon buttons with their keys.",
    "why": "Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for.",
    "change": "Called once by cw_base. Add icons to the `icons` list (name, icon, label, key, tip, action); spacing is 56 px."
   },
@@ -27,9 +27,9 @@
    "change": "Change the reach in cw_base's `NEWS_REACH`."
   },
   "func open_map_here": {
-   "hash": "a0717935d771",
-   "role": "Opens the map that fits where you are: the planet's map on or near a world, else the system map.",
-   "how": "Planet map if on foot or within 3 km of a planet below, otherwise the solar map.",
+   "hash": "3394d70b9288",
+   "role": "M: the map for where you are - the planet map on a world, the solar map in space or on a station.",
+   "how": "The planet map (0) when planet_map_ok, else the solar map (1).",
    "why": "M should show what's useful without a second key.",
    "change": "The 3000 m threshold decides when you count as near a world."
   },
@@ -69,9 +69,9 @@
    "change": "Real effects (drinking, switching weapons) would go here, read from Items."
   },
   "func _gauge_on_walker": {
-   "hash": "c10c897c6d10",
+   "hash": "abf9d28c6a65",
    "role": "Switches the HUD's health gauge between your ship and your automaton on foot.",
-   "how": "Sets the gauge's outline, labels and callables reading hull/shield/fuel from the ship or health/shield/stamina from the walker, then refreshes. Health shown against the walker's max_hp() (its armour's extra counted).",
+   "how": "Sets the gauge's outline (the automaton's 3D model face on, or your hull from above - each drawn once by AssetView.icon), labels and callables reading hull/shield/fuel from the ship or health/shield/stamina from the walker, then refreshes. Health shown against the walker's max_hp() (its armour's extra counted).",
    "why": "One gauge serves both modes; the callables keep it live without polling code here.",
    "change": "Called when you get in or out (cw_ship, cw_foot). Keep the read arrays as [value, max, value, max]."
   },
@@ -111,10 +111,10 @@
    "change": "`DRAG_PX` lives in cw_base."
   },
   "func _toggle_click": {
-   "hash": "5b750a76c760",
-   "role": "Handles the free-mouse button: a right click without dragging toggles the mode.",
+   "hash": "05a79f8281fd",
+   "role": "Handles the free-mouse button: a right click without dragging toggles the mode - except with the builder in hand on foot, where a right click never frees the mouse (it can still catch a freed one back).",
    "how": "Notes the press; on release, toggles if it moved less than `DRAG_PX`. Returns true when it handled the event.",
-   "why": "A right drag can still be used for looking around without toggling.",
+   "why": "A right drag can still be used for looking around without toggling. Building, a right click is a reflex (to take back, to turn), and losing the mouse mid-build was a playtest's complaint.",
    "change": "Bound to the `free_mouse` action."
   },
   "func _free_click": {
@@ -144,6 +144,20 @@
    "how": "Calls `_release_traders` (cw_traffic) and frees a captured mouse.",
    "why": "Traders keep their progress for the next visit; the menus after must have a visible pointer.",
    "change": "Any other state handed back to the simulation on leaving goes here."
+  },
+  "func on_station": {
+   "role": "Whether you're on a station: docked, in its hangar, or on foot on no world and not aboard your own ship.",
+   "how": "docked, a hangar, or the walker with no planet off your ship's interior.",
+   "why": "On a station there's no world under you to map.",
+   "change": "Used by planet_map_ok.",
+   "hash": "2809ca6eed95"
+  },
+  "func planet_map_ok": {
+   "role": "Whether the planet map may open: you're on a world.",
+   "how": "Not on a station; on foot on a planet (or within 3 km over one), or your ship within 3 km of a planet's ground.",
+   "why": "In space or on a station there's no world under you (the user's call: the planet map off there).",
+   "change": "MapsPage and the solar map's globe button ask it; widen or narrow the 3 km here.",
+   "hash": "d6ed89b0c44a"
   }
  }
 }

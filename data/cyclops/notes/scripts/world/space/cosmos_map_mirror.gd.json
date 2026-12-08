@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "Lets the 3D system be read by systems written for the 2D game: invisible 2D stand-ins (Dots) for the star, planets, stations, gates and ships, in the groups and map units that missions, discovery, nav reports, the probe scanner and the map pages look for. It also sweeps the fog of war round you (space and planet maps), marks towns visited and aims your course along a planned route. A child of Cosmos.",
+  "role": "Lets the 3D system be read by systems written for the 2D game: invisible 2D stand-ins (Dots) for the star, planets, stations and ships, in the groups and map units that missions, discovery, nav reports, the probe scanner and the map pages look for. It also sweeps the fog of war round you (space and planet maps), marks towns visited and sets the hyperdrive on the next star of a planned route. A child of Cosmos.",
   "principles": "- Mirror, don't own: it reads Cosmos's lists eight times a second and keeps one Dot per 3D node.\n- Map units are metres / PlanetShape.PX_TO_M on the system's plane (x, z), floating origin added back.\n- Sweeps only when you've moved a fair way, so the fog maps are touched rarely.",
   "change": "- A new thing the 2D-era code should see: `_put` it in `_process` with the group those systems use, and give Dot the fields they read.\n- Fog reach: Galaxy.SENSOR_RANGE (space), `SIGHT_FOOT` / `SIGHT_FLY` / `FLY_REACH` (planets).\n- Check with the map pages and a mission that needs a station or a target."
  },
@@ -51,9 +51,9 @@
    "change": "Leave hidden; the maps draw from the data themselves."
   },
   "func _process": {
-   "hash": "48d8c5a62072",
+   "hash": "86af34f17de3",
    "role": "Eight times a second, once the scene is built: sweeps, aims the route, then updates every Dot and frees those whose 3D thing is gone.",
-   "how": "Puts the star, planets (with look, radius in map units, landable, id, name, orbit), stations (empire colour, name, id), gates (owner colour) and live NPC ships (enemies or neutrals, hostile, targeted).",
+   "how": "Puts the star, planets (with look, radius in map units, landable, id, name, orbit), stations (empire colour, name, id) and live NPC ships (enemies or neutrals, hostile, targeted).",
    "why": "Paced by time so it costs the same at any frame rate.",
    "change": "Group names are what other scripts search for (missions, discovery, nav_reports, probe_scanner); don't rename them."
   },
@@ -89,11 +89,11 @@
    "change": "Visiting needs a small reach (on foot or very low), so flying over doesn't count as entering a town."
   },
   "func _aim_route": {
-   "hash": "e1e98ef58766",
-   "role": "On arrival along a planned route, targets the gate to the route's next system - once.",
-   "how": "If the route starts here and you have no target, sets Cosmos's target to the matching gate.",
-   "why": "Saves you finding the next gate by hand, without overriding a target you chose.",
-   "change": "Runs once per scene (`_aimed`); Galaxy.route comes from the galaxy map's planner."
+   "hash": "0aa6dcf644ff",
+   "role": "On arrival along a planned route, sets the hyperdrive on the route's next star - once.",
+   "how": "If the route starts here and no jump target is set, Galaxy.set_jump_target(route[1]).",
+   "why": "Saves picking the next star by hand after each jump, without overriding a star you picked yourself.",
+   "change": "Runs once per scene (`_aimed`); Galaxy.route comes from the galaxy map's planner (plan_jumps), which also sets the first target."
   }
  }
 }

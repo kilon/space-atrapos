@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 	var ld := (focus().global_position - star.global_position).normalized()
 	var inside_ship: bool = walker != null and walker.deck == ship.interior
 	var hall := docked or in_port()   # (in a port's hall - docked, coming down its lift, aboard a trader there: its own lights, always)
-	ship.interior.set_lit(inside_ship)
+	ship.interior.set_lit(inside_ship or walker == null, inside_ship)   # (at the controls too: the bridge lit behind its glass - no terminals' names)
 	if inside_ship:
 		ld = (-ship.global_basis.y + ship.global_basis.x * 0.2).normalized()   # (inside the ship: its ceiling's lights)
 	elif hall and hangar:
@@ -131,10 +131,10 @@ func _process(delta: float) -> void:
 	if target != null and not is_instance_valid(target):
 		target = null
 	_star_heat(delta)
-	_check_gates()
+	_hyperdrive()   # (your hyperdrive: its node made if missing - it runs itself)
 	_ramp_crossing()
 	_npc_boarding()
-	_tt("heat, gates, ramp, boarding")
+	_tt("heat, ramp, boarding")
 	_recalling(delta)
 	_docking(delta)
 	_ship_calling(delta)
@@ -234,23 +234,8 @@ func _shift_origin(force := false) -> void:
 		ship._land_to.origin -= off
 
 
-func _check_gates() -> void:
-	if _jumping:
-		return
-	for g: CosmosGate in gates:
-		var c := g.crossing(ship.global_position)
-		var near := absf(c.x) < 300.0 and c.y < CosmosGate.RADIUS * 1.5
-		var side := signf(c.x)
-		if near and _gate_side.has(g) and _gate_side[g] != side and c.y < CosmosGate.RADIUS:
-			jump(g.to)
-			return
-		if near:
-			_gate_side[g] = side
-		else:
-			_gate_side.erase(g)
-
-
-## Through the gate: the next system (built the same way, under the veil).
+## The hyperdrive's jump done (Hyperdrive, under its tunnel): the next system,
+## built the same way, the tunnel over it till it's there.
 func jump(to: String) -> void:
 	if _jumping or not Galaxy.systems.has(to):
 		return
@@ -259,6 +244,7 @@ func jump(to: String) -> void:
 	if dry_run:
 		return
 	arrive_from = system_id
+	Galaxy.jumps += 1
 	Galaxy.current_system = to
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	LoadVeil.change_to(SCENE, "Jumping to %s" % Galaxy.system(to).get("name", to))
@@ -287,9 +273,6 @@ func clearance(p: Vector3, skip: Node3D = null, ahead := Vector3.ZERO) -> float:
 	for s: CosmosStation in stations:
 		if s != skip and _ahead(p, s.global_position, s.reach, ahead):
 			best = minf(best, s.global_position.distance_to(p) - s.reach)
-	for g: CosmosGate in gates:
-		if g != skip and _ahead(p, g.global_position, CosmosGate.RADIUS, ahead):
-			best = minf(best, g.global_position.distance_to(p) - CosmosGate.RADIUS)
 	return best
 
 
@@ -301,8 +284,6 @@ func steer(p: Vector3, dir: Vector3, skip: Node3D) -> Vector3:
 	var obstacles: Array = []
 	for s in stations:
 		obstacles.append([s.global_position, (s as CosmosStation).reach + 900.0])
-	for g in gates:
-		obstacles.append([g.global_position, CosmosGate.RADIUS + 900.0])
 	for pl: CosmosPlanet in planets:
 		obstacles.append([pl.global_position, pl.radius + CosmosShip.HYPER_ARRIVE + 800.0, pl])
 	for o in obstacles:
@@ -341,8 +322,6 @@ func surface_distance(b: Node3D, p: Vector3) -> float:
 		return d - (b as CosmosStar).radius * 1.3
 	if b is CosmosStation:
 		return d - (b as CosmosStation).reach
-	if b is CosmosGate:
-		return d - CosmosGate.RADIUS
 	return d
 
 
@@ -610,32 +589,17 @@ static func _seg_box(mi: MeshInstance3D, o: Vector3, dir: Vector3, limit: float)
 	return t0 if t0 > 0.0 else INF
 
 
-## `p` moved up to `m` metres over the ground if it's lower (the camera).
+## `p` moved up to `m` metres over the ground if it's lower (the camera; aboard a ship it's kept in its rooms instead -
+## aboard_cam).
 func keep_above_ground(p: Vector3, m: float) -> Vector3:
 	if walker and is_instance_valid(walker.deck) and walker.deck is PreviewDeck:
 		return p   # (walking a previewed model, high over the world: its walls keep the camera in - cam_hit)
-	var on_ramp := false   # (on a ramp: the camera behind you is outside - out past its foot as often as not - kept as outside, not in the rooms)
-	if walker and is_instance_valid(walker.deck) and (walker.deck == ship.interior or walker.deck is CosmosNpcInterior):
-		on_ramp = bool(walker.deck.on_ramp(walker.deck.to_local(walker.global_position))) or bool(walker.deck.on_ramp(walker.deck.to_local(p)))   # (you or it: through the doorway, the camera still out over the ramp behind you - kept out of the hull by its solid, camera_clear)
-	if walker and is_instance_valid(walker.deck) and (walker.deck == ship.interior or walker.deck is CosmosNpcInterior) and cam and cam.walker != null and not on_ramp:
-		var d: Node3D = walker.deck
-		var l := d.to_local(p)
-		var c: Vector3 = d.confine(l, 0.25)
-		var top := float(d.ceiling_y(c))
-		var wl: Vector3 = d.to_local(walker.global_position)
-		for k in range(1, 8):   # (the lowest ceiling between you and it: never up over a low one's top - the hull seen through from inside)
-			var q: Vector3 = wl.lerp(c, k / 8.0)
-			top = minf(top, float(d.ceiling_y(q)))
-		c.y = clampf(l.y, float(d.floor_y(c)) + 0.3, maxf(top - 0.2, float(d.floor_y(c)) + 0.5))
-		if d is CosmosNpcInterior and c.z > (d as CosmosNpcInterior).z_aft - 0.3 and (d as CosmosNpcInterior).ship.has_meta("hull_grid"):
-			# (behind you on its ramp, under its hull: down in its doorway - never up in the hull over it)
-			var s: Node3D = (d as CosmosNpcInterior).ship
-			var g: CosmosHullGrid = s.get_meta("hull_grid")
-			var door: AABB = s.door_box()
-			var lo := float(d.floor_y(c)) + 0.3
-			while c.y > lo and g.dist(c, door) < 0.2:
-				c.y -= 0.1
-		return d.to_global(c)
+	return keep_over_ground(p, m)
+
+
+## `p` moved up to `m` metres over the ground under it - a world's, the hangar's deck - if it's lower (the camera; aboard
+## a ship, out past its door: aboard_reach's).
+func keep_over_ground(p: Vector3, m: float) -> Vector3:
 	if docked and hangar:
 		return hangar.to_global(hangar.inside(hangar.to_local(p), maxf(m, 0.8)))
 	for pl: CosmosPlanet in planets:
@@ -654,11 +618,118 @@ func keep_above_ground(p: Vector3, m: float) -> Vector3:
 	return p
 
 
+# --- The camera aboard a ship: in its rooms ----------------------------------------------------------------------------
+
+const ABOARD_KEEP := 0.3   # m the camera's kept clear of a ship's walls, floors and ceilings aboard (its near plane's corners)
+const ABOARD_STEP := 0.2   # m between the looks along its line (under the thinnest wall's width with ABOARD_KEEP either side)
+const STAIR_KEEP := 0.15   # m in from a stair's sides: its well open over its treads (a wall along one side, often)
+
+
+## The ship's insides you're walking - your own (CosmosShipInterior), a trader's (CosmosNpcInterior) - or null.
+func aboard_deck() -> Node3D:
+	if walker == null or not is_instance_valid(walker.deck):
+		return null
+	var d: Node3D = walker.deck
+	return d if d == ship.interior or d is CosmosNpcInterior else null
+
+
+## The camera's place aboard (CosmosCam._follow_walker): on the line from `pivot` (by your head) to `want`, drawn in to
+## where the rooms end (aboard_reach) - never sideways, never through a wall; out past the door, over the ground too.
+## (The camera eases back out by itself once there's room again: no jumps passing a doorway, a stair's well.)
+func aboard_cam(pivot: Vector3, want: Vector3) -> Vector3:
+	var L := pivot.distance_to(want)
+	var pos := pivot + (want - pivot) / maxf(L, 0.001) * aboard_reach(pivot, want)
+	var d := aboard_deck()
+	if d and (d.to_local(pos).z > (d as CosmosNpcInterior).z_aft if d is CosmosNpcInterior else d.to_local(pos).z > float(ShipInteriorLook.RAMP[1])):
+		pos = keep_over_ground(pos, 0.6)   # (out past its door: over the ground)
+	return pos
+
+
+## How far the camera may sit from `pivot` (by your head) towards `want` (where it would be) aboard the ship you walk:
+## along that line - never sideways - up to the first place that isn't open air of its rooms (ABOARD_KEEP clear of their
+## walls, floors and ceilings), its stairwells or its lift's shaft; out past its open door, up to its hull's solid.
+## Each room read at its own deck's height - not yours: on a stair the camera's in the space the stair climbs through.
+func aboard_reach(pivot: Vector3, want: Vector3) -> float:
+	var d := aboard_deck()
+	var L := pivot.distance_to(want)
+	if d == null or L < 0.01:
+		return L
+	var plan := _aboard_plan(d)
+	var a: Vector3 = d.to_local(pivot)
+	var dir: Vector3 = (d.to_local(want) - a) / L
+	if not _aboard_open(d, plan, a):
+		return 0.0   # (your head itself in a tight spot: the camera at it)
+	var s := ABOARD_STEP
+	while s < L + ABOARD_STEP:
+		var t := minf(s, L)
+		if not _aboard_open(d, plan, a + dir * t):
+			var lo := t - ABOARD_STEP
+			var hi := t
+			for k in 4:   # (the edge to 1.25 cm)
+				var mid := (lo + hi) * 0.5
+				if _aboard_open(d, plan, a + dir * mid):
+					lo = mid
+				else:
+					hi = mid
+			return maxf(lo, 0.0)
+		s += ABOARD_STEP
+	return L
+
+
+## What aboard_reach reads of deck `d` once a frame: its decks' floors, its stairs, its lift, its door and its hull.
+func _aboard_plan(d: Node3D) -> Dictionary:
+	var floors: Array = []
+	var stairs: Array = []
+	if d is CosmosNpcInterior:
+		var inn := d as CosmosNpcInterior
+		for k in inn.deck_count():
+			floors.append(inn.deck_y(k))
+			if k >= 1 and not inn.stair_to(k).is_empty():
+				stairs.append(inn.stair_to(k))
+	else:
+		floors = [ShipInteriorLook.FLOOR, ShipInteriorLook.UP]
+		stairs = [d.stair_w()]
+	var s: Node3D = (d as CosmosNpcInterior).ship if d is CosmosNpcInterior else ship
+	return {"floors": floors, "stairs": stairs, "lift": d.lift_w(), "lift_y": float(d.lift_y()), "ship": s,
+		"hinge": (d as CosmosNpcInterior).z_aft if d is CosmosNpcInterior else float(ShipInteriorLook.RAMP[1]),
+		"open": (d as CosmosNpcInterior).ramp_open() if d is CosmosNpcInterior else bool(d.ramp_down),
+		"grid": s.get_meta("hull_grid") if s.has_meta("hull_grid") else null, "door": s.door_box()}
+
+
+## Deck-space `p` open air the camera may be in (ABOARD_KEEP clear of everything): a deck's room, a stairwell over its
+## treads, the lift's shaft over its platform - or out past the open door and clear of the hull.
+func _aboard_open(d: Node3D, plan: Dictionary, p: Vector3) -> bool:
+	var m := ABOARD_KEEP
+	if p.z > float(plan["hinge"]):
+		if not bool(plan["open"]):
+			return false   # (its door shut: its inside's end)
+		var g: CosmosHullGrid = plan["grid"]
+		var s: Node3D = plan["ship"]
+		return g == null or not g.hits(s.to_local(d.to_global(p)), m, plan["door"])
+	for st: Array in plan["stairs"]:   # (over a stair: from its treads up to the ceiling over the deck it climbs to)
+		if ShipInteriorLook.over_stair(st, p) and p.x > float(st[0]) + STAIR_KEEP and p.x < float(st[1]) - STAIR_KEEP \
+				and p.y > ShipInteriorLook.stair_y(st, p.z) + 0.1 and p.y < float(d.ceiling_y(Vector3(p.x, float(st[5]) + 0.7, p.z))) - m:
+			return true
+	var lf: Array = plan["lift"]
+	if not lf.is_empty() and ShipInteriorLook.in_shaft(lf, p) and p.y > float(plan["lift_y"]) + m and p.y < float(d.ceiling_y(p)) - m:
+		return true
+	var floors: Array = plan["floors"]
+	for k in range(floors.size() - 1, -1, -1):   # (the deck whose floor's under it)
+		var y := float(floors[k])
+		if p.y < y:
+			continue
+		if p.y < y + m:
+			return false
+		var q := Vector3(p.x, y + 0.7, p.z)   # (its rooms read at that deck: clear of a stair's treads)
+		var c: Vector3 = d.confine(q, m)
+		return absf(c.x - q.x) + absf(c.z - q.z) < 0.01 and p.y < float(d.ceiling_y(q)) - m
+	return false
+
+
 func bodies() -> Array:
 	var out: Array = [star]
 	out.append_array(planets)
 	out.append_array(stations)
-	out.append_array(gates)
 	if walker and ship.visible:
 		out.append(ship)
 	for x in npc_ships:
@@ -688,8 +759,6 @@ func label_of(b: Node3D) -> String:
 		return str(b.rec.get("name", "?"))
 	if b is CosmosStation:
 		return str(b.record.get("name", "Station"))
-	if b is CosmosGate:
-		return "Gate to %s" % Galaxy.system(b.to).get("name", b.to)
 	if b is CosmosStar:
 		return str(Galaxy.system(system_id).get("name", "Star"))
 	if b is CosmosShip:
@@ -710,8 +779,6 @@ func radius_of(b: Node3D) -> float:
 		return b.radius
 	if b is CosmosStar:
 		return b.radius
-	if b is CosmosGate:
-		return 0.0
 	if b is CosmosStation:
 		return b.reach * 0.5
 	if b is CosmosNpcShip or b is CosmosMonster or b is CosmosSkyWhale:

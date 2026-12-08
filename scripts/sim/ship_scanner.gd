@@ -138,7 +138,7 @@ static func signal_range(tree: SceneTree) -> float:
 	var sys: String = Galaxy.current_system
 	if sys != _range_sys or _range <= 0.0:
 		var far := 0.0
-		for g in ["gates", "stations", "planet_bodies"]:
+		for g in ["stations", "planet_bodies"]:
 			for n in tree.get_nodes_in_group(g):
 				if n.global_position.distance_to(Vector2(240000.0, 240000.0)) > 7000.0 * 2.0:
 					far = maxf(far, n.global_position.length())

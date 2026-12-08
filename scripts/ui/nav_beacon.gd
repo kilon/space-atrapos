@@ -2,7 +2,7 @@ class_name NavBeacon
 extends Node2D
 ## The navigation beacon by every system's star: scan it (right-click) and it charts the
 ## system for good (Galaxy.chart_system) - the fog gone from its maps, every
-## star, planet, moon, station and jump gate shown. Its picture (half a
+## star, planet, moon and station shown. Its picture (half a
 ## station's size) turning slowly, amber-labelled until it's scanned. Once
 ## it has charted the system (a pulse of light sweeps out over it), it comes
 ## alive, green: a glow, a pulsating ring (ticks and brackets turning round

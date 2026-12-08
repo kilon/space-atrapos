@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The on-screen navigation report: a panel showing a system's stations, gates, planets and moons, traffic and other contents from a NavReports dictionary, with what your hold copy would sell for. Its opener was the 2D game's beacon scan (Main.chart_with_beacon); nothing in the 3D game calls `open` today.",
+  "role": "The on-screen navigation report: a panel showing a system's stations, planets and moons, traffic and other contents from a NavReports dictionary, with what your hold copy would sell for. Its opener was the 2D game's beacon scan (Main.chart_with_beacon); nothing in the 3D game calls `open` today.",
   "principles": "- Pure display: it reads a report dictionary made by NavReports and never changes game state.\n- One at a time: opening a report closes any other.\n- Built once in `_ready` from the report; the game keeps running behind it.",
   "change": "- New report fields: add them in NavReports first, then a section here (`_section` + `_row`).\n- The price lines repeat NavReports' formula (BASE + PER_JUMP x jumps + PER_STATION x stations); keep them in step.\n- To use it in 3D, call `NavReportPanel.open(parent, report, given)` from the beacon scan."
  },
@@ -18,11 +18,11 @@
    "change": "No caller in the 3D game yet; the beacon scan would call it."
   },
   "func _ready": {
-   "hash": "7c86c21df2e9",
-   "role": "Builds the whole panel: title and owner, then three columns (stations and gates; planets and moons; ships, monsters and the rest), and a footer about the copy's price.",
+   "hash": "d350920d34eb",
+   "role": "Builds the whole panel: title and owner, then three columns (stations; planets and moons; ships, monsters and the rest), and a footer about the copy's price.",
    "how": "Reads the report's keys with defaults, colours hostile, friendly and landable lines, scales fonts, and centres itself a frame later once its size is known.",
    "why": "Deferred centring because the panel's size is only known after layout.",
-   "change": "Report keys used: name, owner, made, stations, gates, bodies, hostile, friendly, roles, monsters, rocks, wrecks, signals, sys. Rename none without NavReports."
+   "change": "Report keys used: name, owner, made, stations, bodies, hostile, friendly, roles, monsters, rocks, wrecks, signals, sys. Rename none without NavReports."
   },
   "func _column": {
    "hash": "193878ee2d49",

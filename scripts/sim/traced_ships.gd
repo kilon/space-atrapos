@@ -1,9 +1,9 @@
 class_name TracedShips
 ## The ship classes drawn on the player's reference sheets: the twelve
-## independents here plus the empires' own (EmpireShips). Their sprites are
-## the PNGs cut out of the sheets (data/sprites/ship_traced_<key>.png, made by
-## tools/extract_sprites.py); this is their data: name, role (Shipyard
-## class), price and palette.
+## independents here plus the empires' own (EmpireShips): their data - name,
+## role (Shipyard class), price and palette. Shown in 3D (AssetView: the
+## hull its empire's ships are built with - EmpireHulls); their old sprites
+## went on 2026-12-07.
 
 
 ## id -> {name, role (Shipyard class), len, width, price, palette}

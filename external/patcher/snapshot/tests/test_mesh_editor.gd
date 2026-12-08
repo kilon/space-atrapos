@@ -47,7 +47,7 @@ func test_builds_headless() -> void:
 		if ed._scan_task < 0:
 			break
 		await tree.process_frame
-	check(not ed._all_files.is_empty() and not Array(ed._all_files).any(func(f): return str(f).begins_with("res://tests/") or str(f).begins_with("res://art/characters/")), "the models are listed (not the tests' files, not the characters the code makes)")
+	check(not Array(ed._all_files).any(func(f): return str(f).begins_with("res://tests/") or str(f).begins_with("res://art/characters/")), "no tests' files or characters the code makes among the models (no static assets in the game: every asset is made by code)")
 	await _done(ed)
 	# embedded (the Mod Editor): no rail
 	var e2: Control = ECurvesAt.open(tree, true)
@@ -432,6 +432,14 @@ func test_tpose_and_weapons() -> void:
 	var ed := await _editor()
 	check(ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb"), "the pirate opens")
 	var body: MeshInstance3D = ed.parts()[0]
+	# (the game's characters carry no weapons in their bodies - their gear is put on at run time; a mod's own
+	# rigged file may: the pirate armed so, its rifle merged into its body on the "gun" bone as the game merges it)
+	check(ed.TPose.weapon_surfaces(body).is_empty(), "the pirate's own body has no weapons (its rifle is gear)")
+	var gear: Array = CosmosModels.gear_parts("pirate", [], body.get_node(body.skeleton) as Skeleton3D)
+	check(not gear.is_empty(), "the pirate's rifle, an asset of its own")
+	body.mesh = CosmosModels._with_parts(body, gear)
+	for g: MeshInstance3D in gear:
+		g.free()
 	var before: PackedVector3Array = body.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	ed.toggle_tpose()
 	for i in patience(600):   # (a wait: longer under load)

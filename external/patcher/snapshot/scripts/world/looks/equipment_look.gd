@@ -10,13 +10,15 @@ extends RefCounted
 ##   energy shields on "fore.L": an emitter on the outside of the forearm and its field - a shallow lens of light
 ##     ("field": drawn by equip_field.gdshader) - buckler_field (small), aegis_field (as big as an aspis);
 ##   weapons on "gun" (the bone the clips hold a rifle by: Y the barrel / haft, Z its top, the grip at the
-##     origin): bolt_pistol, plasma_pistol, marksman_rifle; labrys, storm_labrys (the double axe: its haft along
-##     Y, its two crescent blades either side, along Z); dory_spear, lightning_spear.
+##     origin): bolt_pistol, plasma_pistol, marksman_rifle; labrys, storm_labrys; dory_spear, lightning_spear -
+##     each an asset of its own, made by weapon_look.gd (its own skeleton, its moving pieces, its clips): build()
+##     hands them on.
 ## Physically based (pbr_vc's vertex format - CharacterModels' own): COLOR the albedo (linear), CUSTOM0 metal,
 ## roughness, glow, recolour slot (1 main, 2 accent, 3 glow - the people's colours). No textures.
 ## build(seed, params) - params: item (a gear kind), fit (FIT's entry for the model wearing it) - returns
 ## {parts: [{bone, arrays, field}], span: [haft's lowest, highest] (a weapon's, along Y), muzzle (a gun's)}.
-## Edited live in Morpheas: the "Equipment" entry (its item, its wearer).
+## Edited live in Morpheas: an entry each - Items > each helmet, pair of arm guards and shield (its wearer); the weapons
+## under Weapons (weapon_look.gd).
 
 # --- Materials: [albedo (sRGB), metal, roughness, glow, recolour slot] ---
 const BRONZE := [Color(0.9, 0.66, 0.38), 0.8, 0.36, 0.0, 0]
@@ -55,12 +57,9 @@ const FORE_LEN := 0.27          # m: the forearm bone (elbow to wrist)
 const SEGS := 28                # round a helmet
 const ARM_SEGS := 18            # round an arm guard
 const CLEAR := 1.07             # a helmet's shell this much over the head it's sized to
-## The labrys's blades (m, along the haft from the grip / out from it): their middle, half their height at the
-## horns, how far out the horns reach, how far the edge bulges past them.
-const BLADE_MID := 0.66
-const BLADE_HALF := 0.21
-const BLADE_OUT := 0.26
-const BLADE_BULGE := 0.07
+## The weapons: each an asset of its own (weapon_look.gd - its own skeleton and clips), worn here on "gun".
+const WEAPON := "res://scripts/world/looks/weapon_look.gd"
+const WEAPON_ITEMS := ["bolt_pistol", "plasma_pistol", "marksman_rifle", "labrys", "storm_labrys", "dory_spear", "lightning_spear"]
 
 ## The bones' rest places on the automaton (model space: Morpheas's preview lays the pieces where they're worn).
 const REST := {
@@ -84,12 +83,9 @@ static func build(seed: int = 0, params: Dictionary = {}) -> Dictionary:
 				_vambrace(out, item, fit, side)
 		"buckler_field", "aegis_field":
 			_shield(out, item, fit)
-		"bolt_pistol", "plasma_pistol", "marksman_rifle":
-			_gun(out, item)
-		"labrys", "storm_labrys":
-			_labrys(out, item)
-		"dory_spear", "lightning_spear":
-			_spear(out, item)
+		_:
+			if WEAPON_ITEMS.has(item):   # (a weapon: its own asset, on its own skeleton - here as EquipRig wears it, on "gun")
+				return load(WEAPON).build(seed, params)
 	return out
 
 
@@ -250,137 +246,7 @@ static func _shield(out: Dictionary, item: String, fit: Dictionary) -> void:
 	out["parts"].append({"bone": "fore.L", "arrays": fa, "field": true})
 
 
-# --- Guns (on the gun bone: Y the barrel, Z its top, the grip at the origin) ------------------------------------
-
-static func _gun(out: Dictionary, item: String) -> void:
-	var m := Mesher.new()
-	var grip_b := Basis(Vector3(1, 0, 0), deg_to_rad(-16.0))
-	if item != "marksman_rifle":
-		m.box(Transform3D(grip_b, Vector3(0, -0.018, -0.02)), Vector3(0.028, 0.034, 0.11), POLYMER)   # the grip
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.028, 0.022)), Vector3(0.008, 0.05, 0.006), GUNMETAL)   # the trigger guard
-	if item == "bolt_pistol":
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.06, 0.062)), Vector3(0.032, 0.22, 0.05), GUNMETAL)
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.07, 0.092)), Vector3(0.022, 0.18, 0.012), STEEL)
-		for sx in [-1.0, 1.0]:
-			m.box(Transform3D(Basis.IDENTITY, Vector3(sx * 0.0165, 0.07, 0.066)), Vector3(0.002, 0.13, 0.008), GLOW_ORANGE)
-		m.lathe([Vector2(0.0, 0.0), Vector2(0.013, 0.0), Vector2(0.013, 0.04), Vector2(0.008, 0.045), Vector2(0.0, 0.045)], 14,
-			Transform3D(Basis.IDENTITY, Vector3(0, 0.17, 0.068)), STEEL)
-		out["muzzle"] = Vector3(0, 0.22, 0.068)
-		out["span"] = [-0.04, 0.22]
-	elif item == "plasma_pistol":
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0.05)), Vector3(0.034, 0.12, 0.04), GUNMETAL)
-		m.lathe([Vector2(0.0, -0.04), Vector2(0.03, -0.04), Vector2(0.036, 0.0), Vector2(0.036, 0.1), Vector2(0.028, 0.12),
-			Vector2(0.014, 0.18), Vector2(0.0, 0.185)], 18, Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 0.08)), BRONZE_DARK)
-		for y in [0.02, 0.05, 0.08]:
-			m.tube_loop(18, func(u: float) -> Vector3:
-				var a := u * TAU
-				return Vector3(cos(a) * 0.038, y, 0.08 + sin(a) * 0.038), 0.005, GLOW_ORANGE)
-		out["muzzle"] = Vector3(0, 0.19, 0.08)
-		out["span"] = [-0.06, 0.19]
-	else:
-		# The marksman rifle: stock, grip, receiver, a long barrel with its brake, the scope, the magazine.
-		m.box(Transform3D(grip_b, Vector3(0, -0.02, -0.025)), Vector3(0.03, 0.036, 0.1), POLYMER)
-		m.box(Transform3D(Basis(Vector3(1, 0, 0), deg_to_rad(4.0)), Vector3(0, -0.24, 0.035)), Vector3(0.036, 0.3, 0.07), POLYMER)
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.39, 0.03)), Vector3(0.04, 0.02, 0.1), LEATHER)
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 0.06)), Vector3(0.04, 0.34, 0.06), GUNMETAL)
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.16, 0.012)), Vector3(0.026, 0.07, 0.06), STEEL)   # the magazine
-		m.lathe([Vector2(0.0, 0.0), Vector2(0.013, 0.0), Vector2(0.011, 0.68), Vector2(0.0, 0.68)], 12,
-			Transform3D(Basis.IDENTITY, Vector3(0, 0.27, 0.065)), STEEL)
-		m.lathe([Vector2(0.0, 0.0), Vector2(0.019, 0.0), Vector2(0.019, 0.07), Vector2(0.0, 0.07)], 12,
-			Transform3D(Basis.IDENTITY, Vector3(0, 0.95, 0.065)), GUNMETAL)
-		m.lathe([Vector2(0.0, -0.02), Vector2(0.026, -0.02), Vector2(0.022, 0.02), Vector2(0.022, 0.26), Vector2(0.027, 0.3), Vector2(0.0, 0.3)], 16,
-			Transform3D(Basis.IDENTITY, Vector3(0, 0.0, 0.135)), GUNMETAL)
-		m.lathe([Vector2(0.0, 0.0), Vector2(0.02, 0.0), Vector2(0.0, 0.004)], 14, Transform3D(Basis.IDENTITY, Vector3(0, 0.282, 0.135)), GLOW_GREEN)
-		m.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.12, 0.1)), Vector3(0.012, 0.03, 0.025), GUNMETAL)
-		for sx in [-1.0, 1.0]:
-			m.box(Transform3D(Basis.IDENTITY, Vector3(sx * 0.0205, 0.12, 0.06)), Vector3(0.002, 0.18, 0.008), GLOW_GREEN)
-		out["muzzle"] = Vector3(0, 1.03, 0.065)
-		out["span"] = [-0.4, 1.02]
-	out["parts"].append({"bone": "gun", "arrays": m.arrays(), "field": false})
-
-
-# --- The double axe ----------------------------------------------------------------------------------------
-
-## Quadratic Bezier point.
-static func _bez(a: Vector2, c: Vector2, b: Vector2, t: float) -> Vector2:
-	return a.lerp(c, t).lerp(c.lerp(b, t), t)
-
-
-static func _labrys(out: Dictionary, item: String) -> void:
-	var m := Mesher.new()
-	var storm := item == "storm_labrys"
-	var haft: Array = BLUE_STEEL if storm else ASH_WOOD
-	m.lathe([Vector2(0.0, -0.36), Vector2(0.024, -0.36), Vector2(0.026, -0.33), Vector2(0.017, -0.31), Vector2(0.017, 0.8),
-		Vector2(0.012, 0.84), Vector2(0.0, 0.85)], 12, Transform3D.IDENTITY, haft)
-	m.lathe([Vector2(0.0, -0.1), Vector2(0.021, -0.1), Vector2(0.021, 0.12), Vector2(0.0, 0.12)], 12, Transform3D.IDENTITY, LEATHER)
-	m.lathe([Vector2(0.0, 0.55), Vector2(0.032, 0.55), Vector2(0.034, 0.58), Vector2(0.03, 0.72), Vector2(0.034, 0.75), Vector2(0.0, 0.76)], 14,
-		Transform3D.IDENTITY, GOLD if storm else BRONZE_DARK)
-	# The two crescent blades, either side of the socket (along Z), thin at their edges.
-	var blade: Array = BLUE_STEEL if storm else BRONZE
-	for sz in [-1.0, 1.0]:
-		# (y along the haft, z out from it): from the socket a concave sweep up to the upper horn, the edge's wide
-		# arc round to the lower horn, a concave sweep back to the socket - the butterfly crescent.
-		var poly := PackedVector2Array()
-		var n := 10
-		var root_top := Vector2(BLADE_MID + 0.055, 0.03)
-		var root_bot := Vector2(BLADE_MID - 0.055, 0.03)
-		var horn_top := Vector2(BLADE_MID + BLADE_HALF, BLADE_OUT)
-		var horn_bot := Vector2(BLADE_MID - BLADE_HALF, BLADE_OUT)
-		for i in n + 1:   # socket -> upper horn (concave: a quadratic curve hugging the haft first)
-			var t := float(i) / n
-			poly.append(_bez(root_top, Vector2(BLADE_MID + 0.07, BLADE_OUT * 0.7), horn_top, t))
-		for i in range(1, n):   # the edge, bulging out
-			var a := lerpf(0.5, -0.5, float(i) / n) * PI * 0.9
-			poly.append(Vector2(BLADE_MID + sin(a) * BLADE_HALF * 1.02, BLADE_OUT + cos(a) * BLADE_BULGE - BLADE_BULGE * cos(0.45 * PI)))
-		for i in n + 1:   # lower horn -> socket
-			var t := float(i) / n
-			poly.append(_bez(horn_bot, Vector2(BLADE_MID - 0.07, BLADE_OUT * 0.7), root_bot, t))
-		for k in poly.size():
-			poly[k] = Vector2(poly[k].x, poly[k].y * sz)
-		m.blade(poly, func(p: Vector2) -> float: return lerpf(0.018, 0.003, clampf((absf(p.y) - 0.03) / (BLADE_OUT + BLADE_BULGE * 0.5), 0.0, 1.0)), blade)
-		if storm:   # (lightning in its edge: a glowing inlay along the arc, both faces)
-			var pts := []
-			for i in 13:
-				var a := lerpf(0.42, -0.42, i / 12.0) * PI
-				pts.append(Vector2(BLADE_MID + sin(a) * BLADE_HALF * 0.9, (BLADE_OUT * 0.92 + cos(a) * BLADE_BULGE * 0.8 - BLADE_BULGE * 0.8 * cos(0.42 * PI)) * sz))
-			for sx in [-1.0, 1.0]:
-				m.tube_path(pts.map(func(p: Vector2) -> Vector3: return Vector3(sx * 0.0072, p.x, p.y)), 0.004, GLOW_STORM)
-	out["span"] = [-0.36, 0.85]
-	out["parts"].append({"bone": "gun", "arrays": m.arrays(), "field": false})
-
-
-# --- The spear ----------------------------------------------------------------------------------------------
-
-static func _spear(out: Dictionary, item: String) -> void:
-	var m := Mesher.new()
-	var lightning := item == "lightning_spear"
-	m.lathe([Vector2(0.0, -0.75), Vector2(0.016, -0.75), Vector2(0.016, 1.0), Vector2(0.0, 1.0)], 10, Transform3D.IDENTITY,
-		GUNMETAL if lightning else ASH_WOOD)
-	m.lathe([Vector2(0.0, -0.12), Vector2(0.02, -0.12), Vector2(0.02, 0.14), Vector2(0.0, 0.14)], 10, Transform3D.IDENTITY, LEATHER)
-	m.lathe([Vector2(0.0, -0.96), Vector2(0.006, -0.96), Vector2(0.02, -0.78), Vector2(0.02, -0.73), Vector2(0.0, -0.73)], 10,
-		Transform3D.IDENTITY, GOLD if lightning else BRONZE_DARK)   # the butt spike
-	m.lathe([Vector2(0.0, 0.96), Vector2(0.021, 0.96), Vector2(0.019, 1.08), Vector2(0.012, 1.11), Vector2(0.0, 1.11)], 10,
-		Transform3D.IDENTITY, GOLD if lightning else BRONZE_DARK)   # the socket
-	# The leaf-shaped head (in the YZ plane, its midrib thick, its edges thin).
-	var poly := PackedVector2Array()
-	var n := 14
-	for i in n + 1:
-		var t := float(i) / n
-		poly.append(Vector2(lerpf(1.07, 1.46, t), 0.055 * sin(pow(t, 0.7) * PI) * (1.0 - t * 0.25)))
-	for i in range(n, -1, -1):
-		var t := float(i) / n
-		poly.append(Vector2(lerpf(1.07, 1.46, t), -0.055 * sin(pow(t, 0.7) * PI) * (1.0 - t * 0.25)))
-	m.blade(poly, func(p: Vector2) -> float: return lerpf(0.02, 0.003, clampf(absf(p.y) / 0.05, 0.0, 1.0)), BLUE_STEEL if lightning else BRONZE)
-	if lightning:
-		for sx in [-1.0, 1.0]:
-			m.tube_path([Vector3(sx * 0.0105, 1.1, 0.0), Vector3(sx * 0.0105, 1.38, 0.0)], 0.004, GLOW_STORM)
-		for y in [0.75, 0.83, 0.91]:
-			m.tube_loop(12, func(u: float) -> Vector3:
-				var a := u * TAU
-				return Vector3(cos(a) * 0.02, y, sin(a) * 0.02), 0.004, GLOW_STORM)
-	out["span"] = [-0.96, 1.46]
-	out["parts"].append({"bone": "gun", "arrays": m.arrays(), "field": false})
-
+# --- Weapons: assets of their own (weapon_look.gd) ----------------------------------------------------------
 
 # --- The mesher ----------------------------------------------------------------------------------------------
 

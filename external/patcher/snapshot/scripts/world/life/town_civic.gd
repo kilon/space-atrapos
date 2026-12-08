@@ -21,7 +21,7 @@ extends RefCounted
 ## and the town's people read the same.
 ## Live: a town built before these were (no "civic_v" meta - or an older VERSION) is rebuilt in place by Cosmos.
 
-const VERSION := 2   # (2: towns on lava worlds rebuilt without their plants)
+const VERSION := 4   # (2: towns on lava worlds rebuilt without their plants; 3: a city's ore buyer's and local pilot's houses; 4: Minoa's wider canals, their vaults and outlet to the rivers)
 const C := 4.0                 # m: the building kit's cell (BuildKit.CELL)
 const ROLES := ["hall", "guard", "market"]
 ## Each one's size in cells: [along its front least, most; deep least, most], and its porch (m before its front wall).
@@ -585,7 +585,7 @@ static func talk(cosmos: Node, x: Node) -> void:
 			for e: Dictionary in of(t):
 				if str(e["role"]) == "market":
 					line = _goods_of(e, int(key.get_slice(":", 1)))
-			cosmos.converse([[me, line]], [])
+			cosmos.converse([[me, line]], load("res://scripts/sim/fish.gd").trader_choices(cosmos, func(words: String): cosmos.converse([[me, words]], [])))   # (a fishing rod for sale, your catch bought)
 
 
 ## The captain's word on who's in his cells (the town's prisoners as they stand).

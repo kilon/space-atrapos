@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sound effects for space: the ships (yours and the others), their weapons,
-hits and explosions, the stations and jump gates - synthesised from scratch
+hits and explosions, the stations and the hyperdrive - synthesised from scratch
 (numpy), with the building blocks of tools/sfx_pirate.py.
 
   python3 tools/sfx_space.py   -> sounds/space/*.ogg (takes <name>_<n>.ogg)
@@ -46,7 +46,7 @@ Loops (seamless; played continuously, faded by the game):
   engine_loop       your engine: a low hum and soft rumble (louder / higher with thrust)
   mining_loop       the mining beam: a buzzing, crackling laser
   station_hum       a station: a deep machinery hum with a slow throb and distant clanks
-  gate_hum          a jump gate: an eerie chord shimmering in and out
+  hyperdrive_hum    the hyperdrive charging: an eerie chord shimmering in and out
 """
 import os
 import sys
@@ -412,7 +412,7 @@ def station_hum(rng):
     return make_loop(fn, 8.0, rng), -12.0
 
 
-def gate_hum(rng):
+def hyperdrive_hum(rng):
     def fn(t, rng):
         x = np.zeros_like(t)
         for f, ph in ((110, 0), (164.8, 1.3), (220.5, 2.1), (329.6, 0.7), (440.9, 2.9)):
@@ -433,8 +433,8 @@ SOUNDS = [("laser", laser, 4), ("plasma", plasma, 3), ("missile", missile, 3), (
           ("dock", dock, 1), ("undock", undock, 1), ("jump", jump, 2), ("land", lambda r: atmosphere(r, False), 1),
           ("take_off", lambda r: atmosphere(r, True), 1), ("select", select, 2),
           ("engine_loop", engine_loop, 1), ("mining_loop", mining_loop, 1), ("station_hum", station_hum, 1),
-          ("gate_hum", gate_hum, 1)]
-LOOPS = {"engine_loop", "mining_loop", "station_hum", "gate_hum"}
+          ("hyperdrive_hum", hyperdrive_hum, 1)]
+LOOPS = {"engine_loop", "mining_loop", "station_hum", "hyperdrive_hum"}
 
 
 def main():

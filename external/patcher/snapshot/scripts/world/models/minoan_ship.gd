@@ -1,6 +1,6 @@
 class_name MinoanShip
 extends RefCounted
-## Your ship, a Minoan armoured hauler (~58 m), built with the ships' kit (ShipKit): a long smooth hull
+## Your ship, a Minoan armoured hauler (~58 m long, two decks inside), built with the ships' kit (ShipKit): a long smooth hull
 ## under raised armour plates (cream, worn, red bands), the bridge's windows wrapped over its nose, a raised
 ## spine with its masts and a radar, four engine nacelles at the back (two a side, stacked) on pylons, the
 ## triskelion on its flanks, lamps and lit windows in rows along it, running lights, cargo pods under the
@@ -12,11 +12,13 @@ extends RefCounted
 
 ## The hull's envelope: [z, half width, top, bottom, chamfer] (ship space, metres, -z the nose) - the rooms
 ## inside are laid out within it (CosmosShipInterior; the skin rounds its corners a little outside it).
-const HULL := [[-28.0, 1.8, 0.2, -1.2, 0.6], [-25.5, 4.8, 2.0, -2.4, 1.4], [-21.0, 6.8, 3.9, -3.0, 1.9],
-	[-12.0, 7.4, 4.5, -3.1, 1.6], [4.0, 7.6, 4.6, -3.2, 1.6], [16.0, 7.2, 4.4, -3.0, 1.6], [22.4, 6.2, 3.8, -2.8, 1.6]]
-const SPINE := [[-15.0, 1.0, 4.9, 3.8, 0.4], [-11.0, 3.2, 6.4, 3.8, 1.0], [9.0, 3.4, 6.6, 3.8, 1.0], [14.5, 2.4, 5.8, 3.8, 0.8]]
+## Two decks inside (ShipInteriorLook): the engine room and the hold on the lower, level with the tail's doorway's sill;
+## the bridge, the quarters and the lounge a storey (ShipInteriorLook.DECK) over it - the hull a storey taller for them.
+const HULL := [[-28.0, 1.8, 1.2, -1.2, 0.6], [-25.5, 4.8, 4.0, -2.4, 1.4], [-21.0, 6.8, 6.4, -3.0, 1.9],
+	[-12.0, 7.4, 7.1, -3.1, 1.6], [4.0, 7.6, 7.2, -3.2, 1.6], [16.0, 7.2, 7.0, -3.0, 1.6], [22.4, 6.2, 6.4, -2.8, 1.6]]
+const SPINE := [[-15.0, 1.0, 7.5, 6.4, 0.4], [-11.0, 3.2, 9.0, 6.4, 1.0], [9.0, 3.4, 9.2, 6.4, 1.0], [14.5, 2.4, 8.4, 6.4, 0.8]]
 ## The nacelles' middles (x, y): two a side.
-const NACELLES := [Vector2(-10.1, -0.4), Vector2(10.1, -0.4), Vector2(-9.7, 5.0), Vector2(9.7, 5.0)]
+const NACELLES := [Vector2(-10.1, -0.4), Vector2(10.1, -0.4), Vector2(-9.7, 5.6), Vector2(9.7, 5.6)]
 const NACELLE_R := 2.5
 const NOZZLE_Z := 29.2
 const LENGTH := 58.0                     # (nose to nozzles)
@@ -27,6 +29,10 @@ const LEGS := [[0.0, -18.0], [-5.5, 13.0], [5.5, 13.0]]
 static var _entry := {}
 ## The tail's door (x half width, y from, y to) - the inside's aft room.
 const DOOR := [3.4, -1.4, 2.0]
+const CARGO := -7.0               # the cargo hatch's middle (z) in the starboard flank, into the hold (its sill the hold's floor)
+## The lounge's windows down both flanks (ShipKit's "ports"): [z from, z to (as drawn), y from, y to over the upper deck's
+## floor] - glass in the hull there, the lounge's view out (ShipInteriorLook cuts its walls to them).
+const LOUNGE_PORTS := [9.8, 13.6, 0.8, 2.5]
 ## The masts on the spine: [z, length, radius, flash]; the cargo pods under the belly: [z, length, width].
 const MASTS := [[-3.0, 4.2, 0.12, 0.2], [-1.2, 2.8, 0.1, 0.0], [0.8, 2.0, 0.09, 0.0]]
 const PODS := [[-15.0, 9.0, 6.4], [-2.0, 10.0, 7.6], [11.0, 9.0, 6.8]]
@@ -100,16 +106,16 @@ const PARTS := [
 	["cockpit", "Bridge windows", "Ship cockpits", [
 		["Glass", [
 			["cockpit_type", 0, ["the design's own", "long", "wide", "bubble", "armoured"], "The bridge's glass: its shape, or none (armoured)."],
-			["window_reach", 1.0, 0.5, 1.6, "How far back over the nose the windows reach (x their own)."],
-			["window_wrap", 5, 2, 9, "How far round the nose the windows wrap (steps round the hull, either side of its top)."],
+			["window_reach", 1.0, 0.5, 1.4, "How far back over the nose the windows reach (x their own): the bridge's open, glazed front with them."],
+			["window_wrap", 7, 2, 12, "How far round the nose the windows wrap (steps round the hull, either side of its top): 7 - down to the flanks' middle (the upper deck's bridge: its sill); 9 - below it (the view down and out to the sides)."],
 			["brow", 0.0, 0.0, 1.5, "A steel brow over the windows' back edge (m long; 0 none)."],
 		]],
 		["Frame", [
-			["rib_count", 4, 0, 8, "The ribs across the windows."],
+			["rib_count", 3, 0, 8, "The ribs across the windows."],
 			["band_width", 1.0, 0.3, 3.0, "How wide the ribs across the windows are (x their own)."],
 			["rib_depth", 0.07, 0.0, 0.3, "How far the ribs stand off the glass (m)."],
 			["rib_zone", 0, ["steel", "gold", "iron", "red"], "The window frame's metal or paint."],
-			["frame_strips", 3, 0, 7, "The ribs along the windows, nose to back."],
+			["frame_strips", 1, 0, 7, "The ribs along the windows, nose to back, either side - from the glass's lower edge up (1: along its edge only, the view clear)."],
 			["strip_width", 1.0, 0.3, 3.0, "How wide the ribs along the windows (and the rows of lamps along the hull) are (x their own)."],
 			["strip_depth", 0.07, 0.0, 0.3, "How far the ribs along the windows stand off the glass (m)."],
 		]],
@@ -117,8 +123,8 @@ const PARTS := [
 			["bridge_window_pitch", 2.0, 0.8, 4.0, "How far apart the bridge's lit side windows are (m)."],
 			["bridge_window_length", 1.4, 0.4, 3.0, "How long each of the bridge's side windows is (m)."],
 			["bridge_window_height", 0.5, 0.2, 1.2, "How tall each of the bridge's side windows is (m)."],
-			["bridge_window_level", 2.1, 0.0, 3.0, "How high on the flanks the bridge's side windows are (m)."],
-			["bridge_window_aft", -12.6, -16.0, -6.0, "Where the bridge's side windows end, aft (m along the ship)."],
+			["bridge_window_level", 4.6, 2.0, 6.0, "How high on the flanks the bridge's side windows are (m)."],
+			["bridge_window_aft", -9.4, -14.0, -6.0, "Where the bridge's side windows end, aft (m along the ship)."],
 		]],
 	], ["frame", "glass", "windows"]],
 	["spine", "Spine", "Ship spines", [
@@ -285,11 +291,11 @@ static func build(props := {}, split := false) -> Dictionary:
 	var n := ShipKit.RING
 	var nl := float(d.p("nose_length"))
 	var tl := float(d.p("tail_length"))
-	var ge := -21.0 if float(d.p("window_reach")) == 1.0 else -28.0 + 7.0 * float(d.p("window_reach"))   # (where the glass ends)
+	var ge := glass_end(d.props)   # (where the glass ends: back over the bridge - its panorama)
 	var wrap := float(d.p("window_wrap")) / n
 	var fb := _span(-12.4, -10.6, float(d.p("fore_band")))
 	var ab := _span(15.0, 16.8, float(d.p("aft_band")))
-	var gl := _span(-20.9, -20.3, float(d.p("gold_line")))
+	var gl := _span(ge + 0.15, ge + 0.75, float(d.p("gold_line")))   # (just behind the glass)
 	var np := int(d.p("nose_paint"))
 	var kp := float(d.p("keel_paint"))
 	var paint := func(z: float, t: float, _y: float) -> int:
@@ -311,6 +317,9 @@ static func build(props := {}, split := false) -> Dictionary:
 	var cuts: Array = []
 	for c in [ge, gl[0], gl[1], fb[0], fb[1], ab[0], ab[1]]:
 		cuts.append(_z(d, c) / S)
+	var hz := _z(d, CARGO)   # (the cargo hatch: a hole in the starboard flank - its leaf CargoHatch's)
+	d.set_meta("hatch", [hz - ShipKit.HATCH_W * 0.5, hz + ShipKit.HATCH_W * 0.5, float(door[1]), float(door[1]) + ShipKit.HATCH_H])
+	d.set_meta("ports", [lounge_ports(d.props)])
 	var h := ShipKit.fuselage(d, f["base"], paint, {"door": [door[0], float(door[2]) - float(door[1]), door[1]], "step": 0.06, "cuts": cuts})
 	# (the windows' frames: ribs round the nose and along it; the bridge's lit windows down its flanks)
 	_cockpit(d, h, ge, wrap, ids)
@@ -512,6 +521,14 @@ static func _lin(secs: Array, zu: float, col: int) -> float:
 
 
 ## `z` (m, as drawn) along the ship as its nose and tail stretch it.
+## The hull's starboard flank's x at `z` (its sections' half width there - the game's shape: HULL).
+static func flank_x(z: float) -> float:
+	for k in HULL.size() - 1:
+		if z >= float(HULL[k][0]) and z <= float(HULL[k + 1][0]):
+			return lerpf(float(HULL[k][1]), float(HULL[k + 1][1]), (z - float(HULL[k][0])) / (float(HULL[k + 1][0]) - float(HULL[k][0])))
+	return float(HULL[0][1]) if z < float(HULL[0][0]) else float(HULL[HULL.size() - 1][1])
+
+
 static func _z(d: ShipKit.Design, z: float) -> float:
 	return z * float(d.p("nose_length" if z < 0.0 else "tail_length"))
 
@@ -545,8 +562,29 @@ static func _into(d: ShipKit.Design, id: String, alias: Dictionary, draw: Callab
 			alias[key] = id
 
 
-## The bridge's windows' frames - ribs round the nose and along it - and a brow (the frame, on the glass); its lit
-## windows down its flanks (a row a side).
+## The lounge's windows as the properties shape the hull: [z from, z to, y from, y to] (m) - over the upper deck's floor
+## (the doorway's sill a storey down), along the ship as its tail stretches.
+static func lounge_ports(props := {}) -> Array:
+	var f := fit(props)
+	var up := float(f["door"][1]) + ShipInteriorLook.DECK
+	var k := float(f["z"][1])
+	return [float(LOUNGE_PORTS[0]) * k, float(LOUNGE_PORTS[1]) * k, up + float(LOUNGE_PORTS[2]), up + float(LOUNGE_PORTS[3])]
+
+
+## Where the bridge's glass ends, aft (m, as drawn): from the nose's tip back over the bridge's front - the pilot's
+## seat under it, the panorama all round (ShipInteriorLook opens the bridge's ceiling to it). `props`: the values.
+static func glass_end(props := {}) -> float:
+	return minf(-28.0 + 12.0 * float(props.get("window_reach", 1.0)), -11.5)
+
+
+## How far round from the top the glass reaches either side (a share of the ring: window_wrap's steps) - the
+## insides' dash and sills follow its lower edge.
+static func glass_wrap(props := {}) -> float:
+	return float(props.get("window_wrap", 7)) / ShipKit.RING
+
+
+## The bridge's windows' frames - thin ribs round the nose and along it - and a brow (the frame, on the glass); its lit
+## windows down its flanks (a row a side), aft of the glass.
 static func _cockpit(d: ShipKit.Design, h: ShipKit.Hull, ge: float, tw: float, ids: Array) -> void:
 	var at := Vector3(0, h.top(_z(d, ge)), _z(d, ge))
 	ids.append_array(["cockpit#glass", "cockpit#frame"])   # (the glass: the windows' own surface - Morpheas's)
@@ -554,26 +592,23 @@ static func _cockpit(d: ShipKit.Design, h: ShipKit.Hull, ge: float, tw: float, i
 	d.joint("cockpit#glass", "cockpit#frame", at, Vector3.FORWARD, Vector3.UP)
 	d.use("cockpit#frame")
 	var zone: int = [EmpireKit.STEEL, EmpireKit.GOLD, EmpireKit.IRON, EmpireKit.ACCENT][int(d.p("rib_zone"))]
-	var ribs: Array = [-27.6, -25.5, -23.2, -21.0]
+	var ribs: Array = []
 	var rc := int(d.p("rib_count"))
-	if rc != 4 or ge != -21.0:
-		ribs = []
-		for i in rc:
-			ribs.append(lerpf(-27.6, ge, float(i) / maxi(rc - 1, 1)))
+	for i in rc:   # (over and beside the pilot, from the glass's end forward to over the bridge's front - none ahead)
+		ribs.append(lerpf(ge, maxf(-27.6, ge - 4.5), float(i) / maxi(rc - 1, 1)))
+	var bw := 0.06 * float(d.p("band_width"))   # (thin: the view between them)
 	for z: float in ribs:
-		ShipKit.band(d, h, _z(d, z) - 0.09, _z(d, z) + 0.09, zone, float(d.p("rib_depth")), 0.0, tw + 0.004)
+		ShipKit.band(d, h, _z(d, z) - bw, _z(d, z) + bw, zone, float(d.p("rib_depth")), 0.0, tw + 0.004)
 	var ns := int(d.p("frame_strips"))
-	var ts: Array = [0.0, tw * 0.5, tw]
-	if ns != 3:
-		ts = []
-		for i in ns:
-			ts.append(tw * i / maxi(ns - 1, 1))
+	var ts: Array = []   # (from the glass's lower edge up, never down the middle - the view ahead clear)
+	for i in ns:
+		ts.append(tw * (ns - i) / ns)
 	for t: float in ts:
-		ShipKit.strip(d, h, t, _z(d, -27.9), _z(d, ge), 0.18, zone, 5, 1.0, float(d.p("strip_depth")), t > 0.0)
+		ShipKit.strip(d, h, t, _z(d, -27.9), _z(d, ge), 0.11 * float(d.p("strip_width")), zone, 5, 1.0, float(d.p("strip_depth")), t > 0.0)
 	if float(d.p("brow")) > 0.0:
 		ShipKit.band(d, h, _z(d, ge) - float(d.p("brow")), _z(d, ge), EmpireKit.STEEL, 0.1, 0.0, tw + 0.01)
 	d.use("cockpit#windows")   # (a row a side: _pieces)
-	ShipKit.windows(d, h, float(d.p("bridge_window_level")), _z(d, -18.8), _z(d, float(d.p("bridge_window_aft"))), float(d.p("bridge_window_pitch")),
+	ShipKit.windows(d, h, float(d.p("bridge_window_level")), _z(d, ge + 0.9), _z(d, maxf(float(d.p("bridge_window_aft")), ge + 2.5)), float(d.p("bridge_window_pitch")),
 		float(d.p("bridge_window_length")), float(d.p("bridge_window_height")))
 
 
@@ -591,6 +626,8 @@ static func _plates(d: ShipKit.Design, h: ShipKit.Hull) -> void:
 		var zc := lerpf(z0, z1, (i + 0.5) / n)
 		if side and absf(zc - ez) < clear and r == 0:
 			return -1   # (the roundel's place)
+		if side and zc > float(LOUNGE_PORTS[0]) - 0.8 and zc < float(LOUNGE_PORTS[1]) + 0.8:
+			return -1   # (the lounge's windows)
 		if rng.randf() < bare:
 			return -1   # (the bare hull showing)
 		return EmpireKit.ACCENT if rng.randf() < red else EmpireKit.MAIN
@@ -629,7 +666,7 @@ static func _spine(d: ShipKit.Design, f: Dictionary, ids: Array) -> ShipKit.Hull
 		var top := _scl(float(s[2]), float(s[3]), float(d.p("spine_height")))
 		sp.append([z / S, w / S, (top + dy) / S, (float(s[3]) + dy) / S, (float(s[3]) + dy + 0.5) / S, float(d.p("spine_squareness")), float(d.p("spine_rounding"))])
 	var mid := _sz(d, -0.25)
-	d.joint("hull", "spine#body", Vector3(0, 3.8 + grown(f, mid).y, mid), Vector3.UP, Vector3.FORWARD)
+	d.joint("hull", "spine#body", Vector3(0, float(SPINE[0][3]) + grown(f, mid).y, mid), Vector3.UP, Vector3.FORWARD)
 	var trim := float(d.p("spine_trim"))
 	var band := _span(-4.0, 3.0, float(d.p("spine_band")))
 	var b0 := _sz(d, band[0]) / S
@@ -646,7 +683,7 @@ static func _spine(d: ShipKit.Design, f: Dictionary, ids: Array) -> ShipKit.Hull
 	d.props = keep
 	var ws := float(d.p("spine_window_size"))
 	d.use("spine#windows")   # (its windows and its lamps: a row a side - _pieces)
-	ShipKit.windows(d, hs, 5.2 + float(d.p("spine_window_level")) + grown(f, mid).y, _sz(d, -9.0), _sz(d, 8.0), float(d.p("spine_windows")), 1.2 * ws, 0.45 * ws)
+	ShipKit.windows(d, hs, 7.8 + float(d.p("spine_window_level")) + grown(f, mid).y, _sz(d, -9.0), _sz(d, 8.0), float(d.p("spine_windows")), 1.2 * ws, 0.45 * ws)
 	if int(d.p("running_lights")) == 0 and int(d.p("spine_lamps")) > 0:
 		d.use("spine#lamps")
 		ShipKit.strip(d, hs, 0.3, _sz(d, -10.0), _sz(d, 8.0), 0.12 * float(d.p("spine_lamp_size")), EmpireKit.LAMP, int(d.p("spine_lamps")), 0.6, 0.03)
@@ -727,8 +764,8 @@ static func _fittings(d: ShipKit.Design, h: ShipKit.Hull, f: Dictionary, lit: bo
 			ShipKit.strip(d, h, side[1], _z(d, -22.0), _z(d, 20.0), 0.14, EmpireKit.LAMP, ln, 0.55, 0.05, false)
 	var qs := float(d.p("quarter_window_size"))
 	for side in [["R", 0], ["L", 1]]:
-		on.call("fittings#windows_" + str(side[0]), _z(d, -3.2), h.t_at(_z(d, -3.2), 0.9) if side[1] == 0 else 1.0 - h.t_at(_z(d, -3.2), 0.9))
-		_windows(d, h, 0.9, _z(d, -8.0), _z(d, 1.6), float(d.p("quarter_window_pitch")), 1.1 * qs, 0.45 * qs, side[1])
+		on.call("fittings#windows_" + str(side[0]), _z(d, -3.2), h.t_at(_z(d, -3.2), 3.3) if side[1] == 0 else 1.0 - h.t_at(_z(d, -3.2), 3.3))
+		_windows(d, h, 3.3, _z(d, -8.0), _z(d, 1.6), float(d.p("quarter_window_pitch")), 1.1 * qs, 0.45 * qs, side[1])
 	var k := 0
 	for v in [[-9.0, 0.31, 2.4, 1.0], [12.0, 0.2, 2.6, 0.9]]:
 		for t: float in [v[1], 1.0 - v[1]]:
@@ -856,7 +893,7 @@ static func _engines(d: ShipKit.Design, h: ShipKit.Hull, lit: bool, alias: Dicti
 		var ey := nc.y + float(d.p("engine_lift")) * S
 		var ez := _z(d, 18.5) + float(d.p("engine_shift")) * S
 		var er := r * sz
-		var fy := clampf(ey, -2.0, 3.4)
+		var fy := clampf(ey, -2.0, 6.0)
 		var from := Vector3(sx * (h.hw_at(ez, fy) - 0.4), fy, ez)
 		var id := "engines#%d" % i
 		var pid := "engines#pylon%d" % i
@@ -908,7 +945,7 @@ static func meshes() -> Dictionary:
 			var mesh := ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a[key])
 			mesh.set_meta("verts", a["solid"])        # (its shape, landed: CosmosHullGrid's solid)
-			mesh.set_meta("solid_id", "ship:yours")
+			mesh.set_meta("solid_id", "ship:yours:decks")   # (the two-deck hull: its own solid - not one made from the old one)
 			mesh.set_meta("seal", seal())             # (the tail's doorway closed - open only while its ramp's down)
 			e[key] = mesh
 		LodKit.later(e["full"], [a["full"]], 0, true)   # (its levels of detail, morphing - LodKit, LodMorph)

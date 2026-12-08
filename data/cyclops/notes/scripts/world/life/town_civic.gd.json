@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const VERSION": {
-   "hash": "afdc5a90dcb1",
+   "hash": "18414e039f97",
    "role": "The civic buildings' version and their measures: kit cell, sizes per role, ceiling and floor heights, the jail's cell and corridor depths, the mayor's and prisoners' dress, the prisoners' crimes and pleas, the traders' goods.",
-   "change": "Bump VERSION after any change to the plan or the geometry - or to what any town builds (2: lava worlds' towns without plants): towns built with another value rebuild in place. SIZE rows: [front min, front max, deep min, deep max, porch m]."
+   "change": "Bump VERSION after any change to the plan or the geometry - or to what any town builds: towns built with another value rebuild in place (2: lava worlds' towns without plants; 3: the field's offices; 4: Minoa's wider canals, their vaults and outlet). SIZE rows: [front min, front max, deep min, deep max, porch m]."
   },
   "func plan": {
    "hash": "2a75b54e7a5d",
@@ -179,9 +179,9 @@
    "change": "Prompt words here."
   },
   "func talk": {
-   "hash": "507aa3464e88",
+   "hash": "4c4b9c8858d6",
    "role": "The conversation with a civic person.",
-   "how": "Mayor: refuses while you owe the empire a fine, else greets, with who he is and the town's news; captain: the fine payment choices (CosmosLaw.pay_choices) and the prisoners; guard: a word; prisoner: his plea; trader: his stall's goods.",
+   "how": "Mayor: refuses while you owe the empire a fine, else greets, with who he is and the town's news; captain: the fine payment choices (CosmosLaw.pay_choices) and the prisoners; guard: a word; prisoner: his plea; trader: his stall's goods, with fish.gd's trader_choices - a fishing rod to buy, your catch to sell.",
    "why": "Gives each post its own voice and ties the guardhouse to the empire's fines.",
    "change": "New lines or choices here."
   },

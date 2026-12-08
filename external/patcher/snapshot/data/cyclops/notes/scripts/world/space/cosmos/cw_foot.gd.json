@@ -139,11 +139,11 @@
    "change": "The 0.6 m and 0.2 m/s margins balance easy boarding against flicker."
   },
   "func _npc_bumps": {
-   "hash": "d6fdb30a387e",
+   "hash": "f08871ebc93f",
    "role": "Makes other ships' landing legs and ramp sides solid when you are off them.",
-   "how": "Pushes you out of each leg's foot sideways, and out to the nearer side of a ramp where it stands higher than a step.",
+   "how": "Pushes you out of each leg's foot sideways, and out to the nearer side of a ramp where it stands higher than a step (its height read from the lower deck's floor - the sill - along the ramp).",
    "why": "The hull grid ignores legs and the ramp (they move), so these are handled as simple shapes.",
-   "change": "Checked every frame for nearby ships only; keep it cheap."
+   "change": "Checked every frame for nearby ships only; keep it cheap. The ramp's height must be asked at sill level: the interior's floor_y is level-aware."
   },
   "func _hulls_near": {
    "hash": "98c45165efe9",
@@ -237,9 +237,9 @@
    "change": "Keep in step with how docking stores `dock_pad`."
   },
   "func ship_note": {
-   "hash": "0ad80c544c1a",
+   "hash": "f7408e97cd2c",
    "role": "The second line of the on-foot panel, about the ship you ride or your own ship's whereabouts.",
-   "how": "Riding: its destination or that the ramp is down; on a world without your ship: where it is; in a port: coming down, being recalled, or how to recall it.",
+   "how": "Riding: that the ramp is down, a hired ride's destination (\"Bound out to jump\" for another system), or a trader's next station or system (from its exit's \"jump_to\"); on a world without your ship: where it is; in a port: coming down, being recalled, or how to recall it.",
    "why": "Tells you at a glance how to get back to your ship.",
    "change": "The HUD shows it as is; keep it one short line."
   },

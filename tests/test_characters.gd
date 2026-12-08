@@ -41,7 +41,13 @@ func test_contract_names() -> void:
 	for m in ["AUT_Armor", "AUT_Red", "AUT_Glow"]:   # (the recolour slots)
 		check((p["materials"] as Dictionary).has(m), "the automaton's %s" % m)
 	var mn: Dictionary = Characters.info("minoan")
-	check((mn["materials"] as Dictionary).keys().any(func(k): return str(k).begins_with("MIN_Rifle")) and (mn["materials"] as Dictionary).keys().any(func(k): return str(k).begins_with("MIN_Bow")), "the Minoan android's weapons (hidden by their prefixes)")
+	check(not (mn["materials"] as Dictionary).keys().any(func(k): return str(k).begins_with("MIN_Rifle") or str(k).begins_with("MIN_Bow") or str(k).begins_with("MIN_Axe")), "the Minoan android's body: no weapon in it")
+	var worn: Array = []
+	for g in mn.get("gear", []):
+		worn.append_array((Characters.info(str(g))["materials"] as Dictionary).keys())
+	for pre in ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]:   # (the game hides the other two by these prefixes)
+		check(worn.any(func(k): return str(k).begins_with(pre)), "the Minoan android's gear in %s*" % pre)
+	check(not ((Characters.info("minoan_axe")["materials"] as Dictionary).keys().any(func(k): return str(k).begins_with("MIN_Bow"))), "its labrys in its own materials (not hidden with the bow)")
 	var r: Node = Characters.scene("player").instantiate()
 	var inked := false
 	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
@@ -62,6 +68,36 @@ func test_gear() -> void:
 			check(not r.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s: its meshes" % g)
 			r.free()
 	check(Stage3D.is_gear("rifle") and not Stage3D.is_gear("player"), "Stage3D asks Characters what's gear")
+	var B = load("res://scripts/world/models/android/build.gd")
+	check(B.GEAR.keys().all(func(g): return Characters.GEAR_OF.get(g, "") == str(B.GEAR[g][1])) and B.GEAR.size() == Characters.GEAR_OF.size(), "build.gd's GEAR and Characters.GEAR_OF agree")
+
+
+## Every weapon an asset of its own (2026-12-07): on its own skeleton - its root ("grip", where it's held) first, a
+## bone for each moving piece - its mesh in its own space, its clips; its facts name the wearer's socket bone; each
+## character lists its gear, and none of it is in the character's own mesh.
+func test_gear_on_its_own_skeleton() -> void:
+	for g in Characters.GEAR_OF:
+		var info: Dictionary = Characters.info(g)
+		var ps := Characters.scene(g)
+		if ps == null:
+			check(false, "%s made" % g)
+			continue
+		var r: Node = ps.instantiate()
+		var sk := r.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+		check(sk != null and sk.get_bone_name(0) == str(info.get("root", "")) and sk.get_bone_count() == (info.get("bones", []) as Array).size(), "%s: its own skeleton (%s)" % [g, info.get("bones", [])])
+		check(sk != null and sk.get_bone_count() < 20 and sk.find_bone("pelvis") < 0, "%s: not a character's skeleton" % g)
+		var wearer := str(Characters.GEAR_OF[g])
+		check((Characters.info(wearer).get("gear", []) as Array).has(g) or (Characters.info(wearer).get("held", []) as Array).has(g), "%s listed in %s's facts" % [g, wearer])
+		var wsk: Node = Characters.scene(wearer).instantiate()
+		var ws := wsk.find_child("Skeleton3D", true, false) as Skeleton3D
+		check(ws != null and ws.find_bone(str(info.get("socket", ""))) >= 0, "%s: %s has its socket bone (%s)" % [g, wearer, info.get("socket", "")])
+		wsk.free()
+		var ap := r.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		for c in info.get("clips", {}):
+			check(ap != null and ap.has_animation(str(c)), "%s: its clip %s" % [g, c])
+		r.free()
+	check((Characters.info("minoan_bow").get("bones", []) as Array).has("gun.string") and Characters.info("minoan_bow").get("clips", {}).has("draw"), "the bow: its string a bone, its draw a clip")
+	check((Characters.info("rifle").get("bones", []) as Array).has("gun.stock") and Characters.info("rifle").get("clips", {}).has("fold"), "the automaton's rifle: its folding pieces, its fold")
 
 
 func test_no_model_files_and_the_signature() -> void:

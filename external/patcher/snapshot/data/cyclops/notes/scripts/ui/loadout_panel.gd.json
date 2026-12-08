@@ -31,11 +31,11 @@
    "change": "Values are 0..1 of the doll and of the picture; the third value stacks the group vertically. Every Gear.LOADOUT slot needs an entry or `refresh` fails."
   },
   "func picture": {
-   "hash": "18a611a9af85",
-   "role": "The automaton's 2D picture, the fallback when the 3D model isn't available.",
-   "how": "First existing file of three player sprites, loaded.",
-   "why": "The doll needs something to draw even without the model.",
-   "change": "Paths are the old 2D sprites in art/player/; keep one of them."
+   "hash": "d22ff39dff1b",
+   "role": "The automaton's flat picture, the fallback when the 3D view isn't there.",
+   "how": "Its 3D model drawn once face on into a texture (AssetView.icon - \"front\"), handed out at once and filled in when drawn.",
+   "why": "The doll needs something to draw even without the live model, and the old 2D sprites are gone: the picture comes from the same model.",
+   "change": "Size and framing are the icon's arguments; AssetView keeps it for the run."
   },
   "func setup": {
    "hash": "b5923979df0c",

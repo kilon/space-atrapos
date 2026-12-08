@@ -1,35 +1,35 @@
 {
  "file": {
-  "role": "The look of your own ship's insides: bridge with throne and consoles, quarters, loading bay, the boarding bay at the tail, and the stern door and ramp, in the Minoan \"inside\" material. CosmosShipInterior builds and walks it (its layout consts are copied from here); Morpheas edits it as \"Your ship's insides\". Its `_chair` and `_console` are reused by TraderInteriorLook.",
-  "principles": "- Hand-laid, not fitted: `ROOMS` and the other consts are the layout, and the same numbers are the walker's deck.\n- One Mesher, one mesh for all the rooms; the moving parts (door, ramp plank, door leaves) are separate small meshes.\n- Plain data: `build` runs on any thread.",
-  "change": "- Move or resize rooms in `ROOMS`; CosmosShipInterior, CosmosShip and the foot code (cw_foot.gd) read `ROOMS`, `RAMP` and the floor, and the hull (MinoanShip) must still enclose them.\n- Anything you can't walk through in the boarding bay belongs in `BLOCKS`; terminals in `TERMINALS` become usable consoles.\n- Edit live in Morpheas; walk it in the game to check doorways and the ramp."
+  "role": "The look of your own ship's insides, on two decks: up top the bridge (open to the hull's glass), the quarters (with the crew's lockers) and the lounge (galley, table, couch); below, level with the tail's door, the hold (racks, crane, the cargo hatch's passage), the engine room (the reactor, its pipes, the coolant tank, the Fabricator and Refinery) and the boarding bay with the stern door and ramp - a stair and a lift between the decks - in the Minoan \"inside\" material. CosmosShipInterior builds, walks and lights it (its layout consts come from here); Morpheas edits it as \"Your ship's insides\". It is also the toolbox the NPC ships' insides share: the stair, railing, slab, lift and hatch-passage makers and the walker's stair and lift helpers (TraderInteriorLook, CosmosNpcInterior, ShipCrew), plus `_chair` and `_console`.",
+  "principles": "- Hand-laid, not fitted: `ROOMS`, `STAIR`, `LIFT` and the other consts are the layout, and the same numbers are the walker's decks.\n- One Mesher, one mesh for all the rooms (the stair, the lift's shaft and the hatch's passage too); the moving parts (door, ramp plank, inner door leaves, lift platform and gates) are separate small meshes.\n- Plain data: `build` runs on any thread. The lift runs on metas of the node that owns it (`lift_step`) - no member variables, so it reloads live.\n- The deck helpers take arrays in \"the walker's form\" so your ship and every NPC ship of any number of decks share one walking and lift logic.",
+  "change": "- Move or resize rooms in `ROOMS` (each with its deck); CosmosShipInterior, CosmosShip and the foot code (cw_foot.gd) read `ROOMS`, `FLOOR`, `UP`, `STAIR`, `LIFT`, `RAMP`, and the hull (MinoanShip) must still enclose them - its plan signature (CosmosShipInterior.plan_sig) rebuilds the insides live when these change.\n- Anything you can't walk through belongs in `BLOCKS` (with its deck); terminals in `TERMINALS` become usable consoles; crew stations in `CREW_POSTS`.\n- Edit live in Morpheas; walk it in the game to check doorways, the stair, the lift and the ramp. tests/test_ships.gd and test_cosmos.gd check it."
  },
  "blocks": {
   "func build": {
-   "hash": "0c9750c3b5f9",
-   "role": "Everything Morpheas shows of the insides: the rooms' arrays, the door, the ramp's plank, the inner door's leaf, the layout they were made for - and, split, the rooms in their pieces.",
-   "how": "Lays the rooms out from the values (`layout`), dresses them, sizes the door and ramp to the aft room; with \"split\" it starts the layout's marks first and cuts the rooms' arrays where they say (`_pieces`).",
+   "hash": "b859ca000e57",
+   "role": "Everything Morpheas shows of the insides: the rooms' arrays (both decks, the stair, the lift's shaft, the cargo hatch's passage), the door, the ramp's plank, the inner door's leaf, the layout they were made for - and, split, the rooms in their pieces.",
+   "how": "Lays the rooms out from the values (`layout`), dresses them, sizes the door and ramp to the aft room (the boarding bay, the last room); with \"split\" it starts the layout's marks first and cuts the rooms' arrays where they say (`_pieces`).",
    "why": "The same layout drives every piece, so the door fits its doorway however the hull is shaped; the pieces are the very same triangles as the rooms.",
-   "change": "The game builds its pieces itself (CosmosShipInterior) from the constants and never asks for the split."
+   "change": "The game builds its pieces itself (CosmosShipInterior: the lift's platform and gates too) from the constants and never asks for the split. Keep the boarding bay the last room."
   },
   "func dress": {
-   "hash": "00f68d5b8916",
-   "role": "The rooms' mesh arrays for a layout (none: the game's).",
-   "how": "Builds the shell, bridge, quarters, hold and boarding bay into one mesher.",
+   "hash": "0959f180f4d5",
+   "role": "The rooms' mesh arrays for a layout (none: the game's): both decks and everything in them.",
+   "how": "Builds the shell (floors, walls, the stair, the lift's shaft), the bridge, the quarters, the lounge, the hold, the engine room and the boarding bay into one mesher.",
    "why": "One mesh in the inside material is cheap to draw.",
-   "change": "The game calls it with no layout; keep that the constants' layout."
+   "change": "The game calls it with no layout; keep that the constants' layout. A new room: its own function, called here."
   },
   "func _shell": {
-   "hash": "c20debf3c5a1",
-   "role": "Floors, ceilings, walls, ribs, the wall band, deck and ceiling lamps, end walls with their openings, the nose's lower deck and its two consoles (pieces of their own) and the tail's door frame.",
-   "how": "Walks the laid-out rooms; rib spacing and sizes, the band and lamps from the properties; nose pieces through `place`; the consoles marked, then back to the shell.",
-   "why": "The shell follows the rooms exactly, so it always closes round them.",
-   "change": "Sizes are the originals times their property, so defaults stay exact."
+   "hash": "7f4c5727911d",
+   "role": "Both decks' structure: floors and ceilings (the slab between the decks with the stairwell and the lift's shaft cut through), walls (the hold's starboard wall with the cargo hatch's doorway; the lounge's both walls opened for its window bays), ribs, the wall band, deck and ceiling lamps, end walls with their openings, the bridge's front under the hull's glass, the dash, the stair and the railing round its well, the lift's shaft, the window bays, and the tail's door frame.",
+   "how": "Walks each deck's rooms (`UPPER`, then `LOWER`), each on its own floor (`_floor_of`). Floors and ceilings are `slab`s with the holes. Each side's wall, band, ribs and lit strip go through `_cut_box` with that side's cut: the hatch's (`hatch_cut`, starboard, the hold) or the lounge's bay opening (`window_cut`, both sides); where the well or shaft stands against a wall the lit strip gaps (`_gap_z`). In the bridge the stretch under the glass gets walls only `SILL` high, `_sill`'s slope, no ceiling. End walls close each deck's ends. Then the stair, its railing, the lift's shaft and `window_nook` on each side, each marked as a piece; the door frame's lamps and hazard sill.",
+   "why": "Holes, doorways and gaps are made by drawing boxes around them, not by booleans - cheap, on any thread, one mesh. The bays are walk-in so the view out is wide: the lounge's wall stands 2.4 m in from the hull's skin, and a window seen down that depth would be a tunnel.",
+   "change": "`SILL` is the bridge's walls' height; the glass's edge is MinoanShip's window_wrap; the lounge's windows are MinoanShip.LOUNGE_PORTS. A new hole through the decks: add it to `holes` (and to the walker's). Keep the marks' order - the pieces are the triangles between them."
   },
   "func _chair": {
-   "hash": "d0a89b2d7296",
-   "role": "A Minoan seat facing -z: pedestal, leather, bolsters, armrest screens, optionally the roundel crest.",
-   "how": "Boxes scaled by `k` round `at`, with the back tilted.",
+   "hash": "5dfd5bbadae8",
+   "role": "A Minoan seat facing -z: pedestal, leather, bolsters, small armrest screens, optionally the roundel crest.",
+   "how": "Boxes scaled by `k` round `at`, with the back tilted; the armrests' screens small and tilted to the seat.",
    "why": "Used for the throne, the crew seats and, via TraderInteriorLook, the pilots of other ships.",
    "change": "It faces -z only; turning it would need a basis argument."
   },
@@ -55,32 +55,25 @@
    "change": "Pass positions through `place` and multiply sizes by their property, so the defaults stay exact."
   },
   "func _bridge": {
-   "hash": "fbb1ebf5a2c7",
-   "role": "The bridge: the dais and the throne, the console bank and its screens, the crew's seats, banners, plants, the star map's pedestal, the fabricator, the medallion and the runner - each marked as a piece of its own.",
-   "how": "Places each through `place` (the room as shaped); counts (screens, seats) and sizes from the properties, the default lists otherwise.",
-   "why": "The bridge's things follow the nose as the hull stretches and widens.",
-   "change": "Keep the drawing order (the game's triangles) and mark any new thing."
+   "hash": "2d65b430d97c",
+   "role": "The bridge, on the upper deck: the pilot's two-step dais and throne forward under the glass, the helm console and its screens (low, under the sightline), the crew's seats (the helm's and sensors' crew stations), banners, plants, the star map's pedestal, the upper deck's other terminals, the medallion and the runner - each marked as a piece of its own.",
+   "how": "Places each through `place` (the room as shaped) at `UP`-based heights; the dais `DAIS` high in two steps (a wide lit one, the throne's drum on it); the console's top tilts to the seats, its screens lying on it; counts (screens, seats) and sizes from the properties, the default lists otherwise. Terminals are drawn here only if they're on the upper deck (y over half a storey) and forward of the quarters.",
+   "why": "The bridge's things follow the nose as the hull stretches and widens; the raised seat gives the view over the nose and down past the sills.",
+   "change": "Move the seat with `SEAT`, `DAIS` and `PILOT_EYE` together (the camera's cockpit view, getting up and boarding all read them); the crew seats at x ±2.6 are `CREW_POSTS`' helm and sensors - move both together. Keep the drawing order (the game's triangles) and mark any new thing."
   },
   "func _quarters": {
-   "hash": "715a8d17e7d1",
-   "role": "The quarters: the arch, the bed and its bedside lamp, the shelves, the couch, the table, plants, the rug, a banner - each marked as a piece of its own.",
-   "how": "Places each through `place`; sizes and counts from the properties.",
-   "why": "The furniture follows the room as the hull is shaped.",
-   "change": "Keep the drawing order and mark any new thing."
-  },
-  "func _bay": {
-   "hash": "23b0f1700719",
-   "role": "The hold: its terminals, the crane and the crate on its hook (pieces of their own), the hazard stripes (the shell's), the banners.",
-   "how": "Places each through `place`; the crane's position and the stripes' width from the properties.",
-   "why": "The hold's things follow the room as the hull is shaped.",
-   "change": "Mark any new thing; the stripes go back to the shell."
+   "hash": "eda4350308ae",
+   "role": "The quarters on the upper deck: the corridor down the middle between the cabins (`CABINS`) - their walls with doorways, lintels, steel frames and lit plates, the posts at the corridor's ends and the arch from the bridge - then the captain's cabin (`_captain`), each crewman's (`_crew_cabin`) and a plant. No bed or sofa stands in the corridor.",
+   "how": "Per cabin, its corridor wall in two pieces either side of its door (`_gap_z`), a lintel over the door and a steel frame round it; the cross walls at the cabins' ends deduplicated and sunk 6 cm into the side walls; everything placed through `place` at `UP`-based heights and marked as its own piece.",
+   "why": "Each crewman sleeps in his own cabin off a clear corridor (ShipCrew sends him there after his watch); the captain's - yours - is the largest. Sinking the walls into one another keeps any two faces out of one plane (no z-fighting).",
+   "change": "The cabin rectangles are `CABINS`; the walker's walls come from `cabin_walls` - change both together. Keep the drawing order and mark any new thing."
   },
   "func _lock": {
-   "hash": "51914692ff48",
-   "role": "The boarding bay: the bulkhead with its doorway, the warning lights, the door's controls, the suit lockers and each helmet over them, the bench, two packs and the handrail - each marked as a piece of its own.",
-   "how": "The bulkhead from the lock's width and height; lockers along the left wall at their pitch (the lockers one piece, each helmet its own), the bench along the right.",
-   "why": "The inner door's leaves (CosmosShipInterior) slide in the doorway this leaves.",
-   "change": "Lockers and helmets alternate in the loop: mark both each time round."
+   "hash": "eb86e4383b61",
+   "role": "The boarding bay, on the lower deck at the tail: the bulkhead with its doorway, the warning lights, the door's controls, the suit lockers and each helmet over them, the bench, two packs and the handrail - each marked as a piece of its own.",
+   "how": "The bulkhead from the lock's width and height on the lower deck's floor; lockers along the left wall at their pitch (the lockers one piece, each helmet its own), the bench along the right; with the constant layout the lockers and bench fill `BLOCKS`' first two boxes, else boxes worked out from the room.",
+   "why": "The inner door's leaves (CosmosShipInterior) slide in the doorway this leaves; the bay is the airlock between the ramp and the engine room.",
+   "change": "Lockers and helmets alternate in the loop: mark both each time round. The lockers and bench are `BLOCKS` [0] and [1] - keep them in step."
   },
   "func _leaf_mesh": {
    "hash": "3089fc6d1ea9",
@@ -104,30 +97,30 @@
    "change": "Its length comes from `_ext_len`."
   },
   "func _ext_len": {
-   "hash": "793082a38ef8",
+   "hash": "7ddd7a03939e",
    "role": "The ramp's second section's length.",
-   "how": "The ramp's length less the door's (the opening's height), plus an overlap; from a layout or the constants.",
+   "how": "The ramp's length less the door's (the boarding bay's opening height over the lower deck's floor), plus an overlap; from a layout or the constants.",
    "why": "The door and plank together make the whole ramp.",
-   "change": "Pass positions through `place` and multiply sizes by their property, so the defaults stay exact."
+   "change": "The boarding bay is the last room - keep it so, or read it by name."
   },
   "const PROPS_FROM": {
-   "role": "The insides' layout as the game walks it (floor, ceiling, rooms, ramp, seat, terminals, the boarding bay's door and blocks), the ship whose properties they share (`PROPS_FROM`) and their own properties (`PROPS`: layout, shell, each room's furnishing).",
-   "change": "CosmosShipInterior reads the layout constants directly - change them together with it. Each property's default must leave the insides as the game makes them; their keys must not clash with MinoanShip's.",
-   "hash": "252813be5f2b"
+   "role": "The insides' layout as the game walks it: the two decks (`FLOOR` the lower, level with the tail door's sill; `DECK` a storey; `SLAB` the floor between; `UP` the upper's floor, `LOW` the lower's ceiling), the rooms with their deck (`ROOMS`, `UPPER` / `LOWER` their indices fore to aft), the stair and the lift between the decks, the ramp, the pilot's throne and eyes, the bridge's sill, the terminals, what stands in the rooms (`BLOCKS`, each with its deck), the cabins off the quarters' corridor (`CABINS`: the captain's - yours - to port, the crew's four to starboard; `HALL` the corridor's half width, the cabin walls' thickness and doors), the lounge's tables, stools and window bays (`TABLES`, `BAR_STOOLS`, `NOOK_H` / `NOOK_X` / `NOOK_BENCH`), the crew's posts (`CREW_POSTS`: helm, sensors, engine, repair, hold, the bar, rest seats, bunks - a fifth entry the way in), the lamps (`LIGHTS`); the ship whose properties they share (`PROPS_FROM`) and their own (`PROPS`).",
+   "change": "CosmosShipInterior reads the layout constants directly - change them together with it (its plan signature picks the change up live: add a new constant to `plan_sig`). Keep `UP` = `FLOOR` + `DECK`. `CREW_POSTS` stand clear of `BLOCKS` and on a floor, except sat or lying ones (sit / stool / sleep) on their furniture; a bunk's post is on the mattress (`BED_TOP` over the deck) with a way in through its cabin's door. A `CABINS` entry is [kind, x0, z0, x1, z1, door from, door to]; its furniture's `BLOCKS` must stay inside it. Each property's default must leave the insides as the game makes them.",
+   "hash": "b6d6c39b7265"
   },
   "func layout": {
-   "role": "Where the rooms are in the hull as the ship's properties and the insides' own shape it.",
-   "how": "Asks MinoanShip.fit for the shaped hull and doorway, moves the walls between rooms (the stretch, then each room's own length), widens and heightens each room by how much the hull grew round it, and makes the boarding bay the doorway's size.",
-   "why": "The inside matches the outside: the hull grown for headroom or beam makes the rooms bigger, and the deck sits at the doorway's sill.",
-   "change": "`same` is what keeps the game's layout bit-exact; clamps keep every room at least 4 m long.",
-   "hash": "8aa46e005981"
+   "role": "Where the rooms are in the hull as the ship's properties and the insides' own shape it - for both decks - with the stair, the lift, the boarding bay's door and the ramp.",
+   "how": "Asks MinoanShip.fit for the shaped hull and doorway; the lower deck's floor is the door's sill and the upper `DECK` above it. The upper deck's walls (`walls_up`: bridge, quarters, lounge) and the lower's (`walls_lo`: hold, engine room, boarding bay) move with the stretch and each room's length property, with minimum lengths; each room widens with the hull round it; upper rooms' ceilings rise with the hull (at least 2.1 m), the lower's sit under the slab; the boarding bay takes the doorway's size. When anything differs from the constants (`same` false) the stair is put against the lounge's port wall (its top a metre into the lounge, its foot in the hold) and the lift's shaft against its starboard wall. Notes where the hull's glass ends (`glass_z`), how far round it wraps (`wrap`) and the hull's sections (`hull`).",
+   "why": "The inside matches the outside: the hull grown for headroom or beam makes the rooms bigger, and the decks sit at the doorway's sill and a storey above. `same` keeps the game's layout exactly the constants (the walker's numbers).",
+   "change": "`same` is what keeps the game's layout bit-exact - any new value that moves things must clear it. Clamps keep the bridge and quarters at least 4 m, the lounge 7 m, the hold 6 m, the engine room 4 m, the boarding bay at least 2.4 m short of the tail.",
+   "hash": "d38e49c60e1b"
   },
   "func place": {
-   "role": "Moves a point placed for the constant layout to where it belongs in the layout given.",
-   "how": "Finds its room, maps its z between the moved walls, pushes it out sideways as its room widened (more near the walls), and lifts it with the deck - or with the ceiling when `up`.",
+   "role": "Moves a point placed for the constant layout to where it belongs in the layout given - on its own deck.",
+   "how": "Tells the deck by height (at or above the upper slab's middle: the upper), finds its room among that deck's walls, maps its z between the moved walls (beyond the ends by the stretch), pushes it out sideways as its room widened (more near the walls), and lifts it with the decks - or with the ceiling when `up`.",
    "why": "The furniture keeps its hand-placed positions and follows the rooms without being redrawn by hand.",
-   "change": "Things hung from the ceiling (the crane, its rails) pass `up`.",
-   "hash": "47ac3e7f61f6"
+   "change": "Pass the point's real height (UP-based for the upper deck, FLOOR-based for the lower) or it lands on the wrong deck. Things hung from the ceiling (the arch) pass `up`.",
+   "hash": "5ead2897ca60"
   },
   "func _wider": {
    "role": "How much wider each side a room is than the constant layout.",
@@ -156,6 +149,312 @@
    "why": "Slicing in order keeps every triangle exactly as drawn.",
    "change": "Non-indexed arrays only (the Mesher's).",
    "hash": "a1944c9f3a86"
+  },
+  "func _sill": {
+   "role": "One side of the glazed bridge's sill: from its wall's top out and down to the glass's lower edge, and the bulkhead where the glass ends.",
+   "how": "A Hull from the layout's sections; along z0 .. z1 in 0.6 m steps a steel quad from the wall's top (x `hw`) to the hull's point at `wrap` round (a little in, never over the wall's height); at z1 a fan of iron triangles from the room's ceiling corner round the sill's end, up the hull's section to its top and back down to the ceiling.",
+   "why": "With the glass below the flanks' middle, anything between the rooms and the skin would show through it, in or out; the slope and bulkhead close that space.",
+   "change": "Its zones (STEEL slope, IRON bulkhead); the bulkhead's step count (13) for a smoother edge.",
+   "hash": "74abba6d5d93"
+  },
+  "func stair_y": {
+   "role": "The height of a stair's walked slope at a point along it - how high the walker stands while climbing.",
+   "how": "Takes how far `z` is from the stair's foot toward its top (0..1, clamped) and interpolates between the foot's and the top's heights.",
+   "why": "The stair is walked as a smooth ramp, not step by step: simple, no stumbling on treads, and the same rule for your ship and the NPC ships (CosmosShipInterior, CosmosNpcInterior).",
+   "change": "The stair array is the walker's form [x from, x to, z top, z foot, y foot, y top]; a stair climbing aft (top behind its foot) would need the direction flipped here and in `stairs`.",
+   "hash": "d4556069de4f"
+  },
+  "func on_stair": {
+   "role": "Whether a point is on a stair: within its sides (plus `pad`), along its run, and near its slope's height.",
+   "how": "Rejects points outside its x and z box, then checks the height is within 0.65 m of `stair_y` there.",
+   "why": "The height check tells someone on the stair from someone on the deck above (over the well) or below (under it) at the same x, z.",
+   "change": "The 0.65 m tolerance must be bigger than a frame's climb and smaller than the gap to the decks around it.",
+   "hash": "7e2b98da3bd8"
+  },
+  "func over_stair": {
+   "role": "Whether a point is over the stair's footprint at all - in the upper floor's well, or in the space under the stair below.",
+   "how": "A plain x/z box test against the stair's sides and its run.",
+   "why": "The walkers use it to keep you from stepping into the well from the upper deck and to keep the lower deck out from under the stair.",
+   "change": "Use `on_stair` when the height matters; this one ignores it.",
+   "hash": "7c5bb775f87c"
+  },
+  "func keep_on_stair": {
+   "role": "Keeps someone on the stair between its sides, `m` in from them.",
+   "how": "Clamps x between the sides less the margin (never so much it leaves no room to walk); y and z are left alone.",
+   "why": "Stops the walker sliding off the stair's open side into the well or through its wall while climbing.",
+   "change": "The margin is the walker's radius; the 0.05 m minimum keeps a narrow stair walkable.",
+   "hash": "f3ac706e8aee"
+  },
+  "func push_out_of": {
+   "role": "Pushes a point out of a box on the floor ([x0, z0, x1, z1], grown by `m`) by the shortest way, if it's inside.",
+   "how": "Measures the distance to each of the four sides and moves the point onto the nearest one; points already outside come back unchanged.",
+   "why": "The furniture and machines in `BLOCKS` (and the NPC ships' blocks) are walked round: shortest-way push-out slides you along them rather than stopping you dead.",
+   "change": "Boxes only - round things are boxed. Callers pick which boxes apply by deck.",
+   "hash": "59df5873343c"
+  },
+  "func stair_of": {
+   "role": "The stair of a layout in the walker's form: its x sides and z ends plus the lower and upper decks' floor heights.",
+   "how": "Appends the layout's \"floor\" and \"up\" to its \"stair\" entry.",
+   "why": "The layout keeps the stair in plan only; the walker and the mesh need its heights too, and the decks move with the hull.",
+   "change": "Keep the form [x from, x to, z top, z foot, y foot, y top] - `stairs`, `stair_y` and TraderInteriorLook's decks all use it.",
+   "hash": "8dd78133888f"
+  },
+  "func stairs": {
+   "role": "Draws a stair from one deck to the next: steel treads with hazard edges and risers, a stringer each side, handrails (on posts along the open side, on the wall side a lit strip), and the space under it closed off.",
+   "how": "Divides the run and the rise into `n` steps and boxes each tread and riser; the stringers are long boxes tilted to the slope; the open side's rail and four posts follow `stair_y`; under it a triangular panel along the open side and a wall across at its top.",
+   "why": "One maker for your ship and every NPC ship's stairs (TraderInteriorLook), drawn into the rooms' mesh - no extra nodes. Closing the space under it hides what's behind from the lower deck.",
+   "change": "`open` picks the side the railing and panel go on (-1 the low x). More treads only change the look: the walk is the slope (`stair_y`).",
+   "hash": "676cf05c34a8"
+  },
+  "func railing": {
+   "role": "Draws a railing along a line on a deck: posts about every metre, a top and a mid rail, a kick plate, a lit strip under the top rail.",
+   "how": "Spaces posts evenly from `a` to `b`, draws the rails as cylinders between the ends, and the kick plate and lamp as boxes turned to the line's heading.",
+   "why": "Guards the stairwells on every ship (yours, the traders'); one maker keeps them alike.",
+   "change": "It draws only - the walker's barrier is the well itself (`over_stair`). `h` is its height (railing_height).",
+   "hash": "18d9d9e7361d"
+  },
+  "func slab": {
+   "role": "Draws a slab of deck - a floor or a ceiling - with holes cut through it for stairwells and lift shafts.",
+   "how": "Cuts the slab's length at every hole's ends, then in each stretch draws the pieces of floor between the holes crossing it, left to right.",
+   "why": "Boxes with gaps rather than a boolean cut: cheap, robust, and it works for any number of decks and holes (TraderInteriorLook uses it too).",
+   "change": "Holes are [x from, x to, z from, z to]; ones outside the slab are ignored. `y` is the slab's top, `t` its thickness.",
+   "hash": "82cf88aad5f5"
+  },
+  "func _gap_z": {
+   "role": "Draws a box running along the ship but leaves out a stretch of it (z from `za` to `zb`).",
+   "how": "Draws the whole box if the stretch misses it, else the parts before and after it.",
+   "why": "The deck's lit edge strips stop where the stairwell or lift shaft stands against the wall.",
+   "change": "Tiny leftover pieces (under 5 cm) are skipped.",
+   "hash": "c84674ada935"
+  },
+  "func hatch_cut": {
+   "role": "The cargo hatch's doorway in your ship's layout: its z span, from the hold's floor up its height, the hold's starboard wall's x and the hull's flank's x.",
+   "how": "Places MinoanShip.CARGO through `place` (so it follows a stretched hull), spans ShipKit.HATCH_W along it and HATCH_H up from the lower deck's floor, and reads the flank's x from MinoanShip.flank_x.",
+   "why": "The hole in the hull, the leaf (CargoHatch) and the passage through the hold's wall all come from the same numbers, so they line up.",
+   "change": "Its form [z0, z1, y0, y1, wall x, flank x] is what `hatch_passage` and `_cut_box` take; TraderInteriorLook makes its own in the same form.",
+   "hash": "ca5a3a74d5f1"
+  },
+  "func _cut_box": {
+   "role": "Draws a wall-like box with a doorway (`cut`) cut through it: the pieces fore and aft of it, and above and below it.",
+   "how": "If the doorway misses the box it draws the box whole; else up to four boxes round the opening.",
+   "why": "The hold's starboard wall, its band, ribs and lit strip all need the cargo hatch's opening without a mesh boolean.",
+   "change": "An empty `cut` draws the plain box, so it can stand in for `boxat` wherever a wall might have the hatch.",
+   "hash": "5da4e77987aa"
+  },
+  "func hatch_passage": {
+   "role": "Draws the cargo hatch's passage from the hold's wall out through the hull: its floor and ceiling, two jambs, hazard strips at each end, a lamp overhead, its controls in the hold beside it and a red warning light over it.",
+   "how": "Boxes between the wall's x (less 0.2) and the flank's x (plus 0.05), the hatch's z span and height; the panel's screen faces into the hold; the warning light uses the red lamp tone. Its floor, lintel and jambs start RECESS in from the wall's face and stand RECESS into the opening (over the wall's cut edges, never in their planes); its control box and screen stand out from the wall, into the hold.",
+   "why": "From inside the hold the hatch must read as a real door through a thick hull, not a hole in a thin wall; the same maker serves the NPC ships' holds (TraderInteriorLook). Faces sharing a plane flicker against each other - the lining kept just off the wall's.",
+   "change": "Takes `hatch_cut`'s form; reset `m.tone` after any tinted lamp as it does.",
+   "hash": "fc78d117ba0e"
+  },
+  "func _gap_x": {
+   "role": "Draws a box running across the ship but leaves gaps where the holes (stairwell, lift shaft) cross it.",
+   "how": "Collects the holes overlapping the box's z, sorts them across x and draws the pieces between them.",
+   "why": "The lower deck's ceiling ribs mustn't run across the stairwell or the shaft.",
+   "change": "Holes are [x from, x to, z from, z to], 5 cm of clearance added each side.",
+   "hash": "45ba0edc5e89"
+  },
+  "func lift_of": {
+   "role": "The lift of a layout in the walker's form: its shaft's footprint and open side, with the lower and upper decks' floor heights.",
+   "how": "Puts the layout's \"floor\" and \"up\" between the footprint and the side.",
+   "why": "The layout keeps the shaft in plan; the walker, the platform and the shaft's mesh need its decks.",
+   "change": "Form: [x from, x to, z from, z to, y lowest, y highest, side, (levels)] - an NPC ship's lift adds an 8th entry, its decks' floors (`lift_levels`).",
+   "hash": "56505c13d1f9"
+  },
+  "func in_shaft": {
+   "role": "Whether a point is within the lift's shaft footprint (plus `pad` all round).",
+   "how": "A plain x/z box test.",
+   "why": "Used to keep people out of an empty shaft and to tell when someone is at or in the lift (walkers, ShipCrew).",
+   "change": "Ignores height - use `on_lift` for standing on the platform.",
+   "hash": "53b3b408e45d"
+  },
+  "func on_lift": {
+   "role": "Whether someone is standing on the lift's platform: in the shaft and within 0.7 m of its height.",
+   "how": "`in_shaft` and a height check against the platform's `py`.",
+   "why": "The lift moves you only when you're on it, and carries you with it (the walker sets your height to it).",
+   "change": "0.7 m must be under a storey's height, or someone on the deck above would count.",
+   "hash": "c4813b62cd19"
+  },
+  "func lift_at": {
+   "role": "Whether the platform stands at a given deck's floor (within 3 cm) - its gate there open.",
+   "how": "Compares the platform's height with the deck's.",
+   "why": "Gates open, the shaft lets you out and the crew step on only when it's level with their deck.",
+   "change": "Keep the tolerance tiny: `lift_step` ends a ride exactly at the deck's height.",
+   "hash": "cd25d2593603"
+  },
+  "func lift_levels": {
+   "role": "The decks a lift serves (their floors' heights, lowest first).",
+   "how": "The lift's 8th entry when it has one (an NPC ship with several decks), else its lowest and highest (your ship's two).",
+   "why": "One lift logic for two decks or four.",
+   "change": "Keep the levels sorted lowest first: `lift_step` steps through them in order.",
+   "hash": "cd8d2c3ac799"
+  },
+  "func lift_at_deck": {
+   "role": "Whether the platform stands at any of the lift's decks.",
+   "how": "`lift_at` against each of `lift_levels`.",
+   "why": "Between decks the shaft is closed on every side; at a deck its open side lets you off (`keep_on_lift`).",
+   "change": "-",
+   "hash": "a5ed57f10dd1"
+  },
+  "func lift_nearest": {
+   "role": "Which of the lift's decks is nearest a height (its index).",
+   "how": "Picks the level with the smallest distance to `y`.",
+   "why": "To know where the platform stands now and which way the next deck is (`lift_step`), and the deck a crewman is on (ShipCrew).",
+   "change": "-",
+   "hash": "5d63ad6094d8"
+  },
+  "func keep_on_lift": {
+   "role": "Keeps someone on the platform inside the shaft, `m` in from its walls - letting them out through its open side only while it stands at a deck.",
+   "how": "Clamps x and z to the shaft less the margin; at a deck the open side's limit is dropped (to -INF or INF, by `side`).",
+   "why": "Nobody steps off a moving platform into the shaft or through its cage; at a deck you just walk off.",
+   "change": "The margin is the walker's radius, capped so a narrow shaft stays walkable.",
+   "hash": "d5314e349a5c"
+  },
+  "func lift_door": {
+   "role": "Where the lift's opening is on a deck (x, z): the middle of its open face.",
+   "how": "The open side's x (by `side`) and the shaft's middle z.",
+   "why": "Where you come up to call it (`lift_step`: within 2 m of it) and where the crew wait for it (ShipCrew).",
+   "change": "If a lift ever opens on its z faces, this and `keep_on_lift` must learn that side.",
+   "hash": "e336b3a58347"
+  },
+  "func lift_step": {
+   "role": "Runs the lift each frame: stand still on the platform and it carries you to the next deck the way it last went (reversing at the ends); come up to its gate on a deck where it isn't and it comes to you; a call (the E key, a crewman's \"lift_call\") sends it to a deck. Returns the platform's height.",
+   "how": "All state is metas on `node` (lift_y, lift_to, lift_from, lift_t, lift_dir, lift_wait, lift_rode, lift_call). At rest: a call is taken first; else if you're on it, after 0.8 s still it picks the next level in `lift_dir` (flipped at the ends) - once per boarding (`lift_rode`, cleared when you step off); else if you're within 2 m of its door on another deck it goes there. Moving: eases (smoothstep) from `lift_from` to `lift_to` over `LIFT_TIME` per storey (at least 0.3 of it).",
+   "why": "No new member variables on live nodes (the live-reload rule) and the same function for your ship (CosmosShipInterior) and every NPC ship (CosmosNpcInterior). Time-paced, so rides take the same time at any frame rate. One ride per boarding stops it bouncing you back and forth.",
+   "change": "`wl` is Vector3.INF when you're not aboard (crew calls still work). To change ride time, change `LIFT_TIME`; the waits (0.8 s, 2 m) are the feel of calling it. Keep the metas' names - ShipCrew and the walkers read them.",
+   "hash": "346bf4c75f13"
+  },
+  "func lift_platform": {
+   "role": "Makes the lift's platform mesh: a steel deck, hazard edges, lit rims underneath, a rail round its three closed sides and a small panel on its back rail.",
+   "how": "An EmpireKit.Mesher with its top at y 0 and its footprint `w` by `d`; the rail goes on the sides away from the open one (`side`).",
+   "why": "A separate small mesh so the walker can move it up and down the shaft by its position alone.",
+   "change": "Keep its top at 0 - the walker places it at the platform's height. The owner makes it once (CosmosShipInterior, CosmosNpcInterior).",
+   "hash": "cd0316fa92fe"
+  },
+  "func lift_gate": {
+   "role": "Makes the gate across the lift's open side on a deck: steel bars in a frame, a hazard band, a lit top.",
+   "how": "An EmpireKit.Mesher, its foot at 0 and its middle at z 0; bars spaced about 16 cm.",
+   "why": "One per deck, a separate mesh: the walker sinks it into its slot while the platform stands at that deck and raises it otherwise.",
+   "change": "Its height must stop people walking into the empty shaft visually; the real barrier is `in_shaft` in the walker.",
+   "hash": "11a653fa864a"
+  },
+  "func lift_shaft": {
+   "role": "Draws the lift's shaft into the rooms' mesh: corner posts, mesh walls with bars on its three closed sides, and on every deck a header with its lamp over the opening, a hazard sill, the call panel (screen, green lamp) and the gate's slot.",
+   "how": "From the walker's form: posts and walls from the lowest floor up to `top`; a bar course at each deck's waist and under each floor above the lowest; the per-deck fittings at every `lift_levels` height. The floors and ceilings are cut round it by `slab`. Each call panel's screen sits 1.5 cm proud of its box (no flicker).",
+   "why": "Static parts go into the one rooms' mesh (cheap); only the platform and gates move. Drawing it per level makes it work for two decks or four (TraderInteriorLook).",
+   "change": "`top` is the highest ceiling the shaft reaches; reset `m.tone` after the green lamp as it does.",
+   "hash": "5cf5ed200b47"
+  },
+  "func _floor_of": {
+   "role": "The floor height of a room's deck in a layout.",
+   "how": "The layout's \"up\" for a deck-1 room, its \"floor\" otherwise.",
+   "why": "Rooms carry their deck as their 6th entry; the shell draws each on its own floor.",
+   "change": "-",
+   "hash": "17cdba3be6ce"
+  },
+  "func _lounge": {
+   "role": "The lounge, the upper deck aft over the engine room: the bar along the starboard wall forward (its counter with a lit rail, the back counter with its tap, three shelves of bottles behind the barman's place, stools before it), tables down the middle with a chair either side, a sofa along the aft wall, plants, the bull's banner over the sofa, a rug. Its window bays are `window_nook`'s (from `_shell`).",
+   "how": "Each thing placed through `place` at `UP`-based heights and marked as its own piece; the bar's length from `table_length`, the stools at `BAR_STOOLS`, the tables at `TABLES`, the sofa's length from `couch_length`.",
+   "why": "Somewhere for the crew off watch (ShipCrew's rest posts: the chairs, the stools, the bays' benches) and a barman behind his bar - kept clear of the stairwell (port) and the lift (starboard).",
+   "change": "Each thing here has a `BLOCKS` entry the walkers go round and the seats are `CREW_POSTS` - move them together.",
+   "hash": "a9242cbc38f9"
+  },
+  "func _hold": {
+   "role": "The hold, the lower deck forward: the Inventory's terminal, racks of stores along both walls (none by the stair or before the cargo hatch), the cargo hatch's passage, the crane on its rails under the ceiling, hazard stripes across the floor, the bull's banners on its fore wall. Your cargo's crates are stacked by CosmosShipInterior.stack_cargo.",
+   "how": "Racks: steel frames with three shelves of boxes and drums in a fixed pattern, spaced about 2.2 m, ending before the stair's top (port) and the Inventory terminal (starboard), skipping any bay that would block the hatch. The passage is `hatch_passage` on `hatch_cut`. The crane's bridge stands at crane_position (placed). Each piece marked.",
+   "why": "The hold is where cargo comes in through the hatch and goes up by the lift; keeping the hatch's wall and the way to the stair clear lets the loader and you walk through.",
+   "change": "Racks only along the walls; the hold's floor is where the crates go. Moving `MinoanShip.CARGO` moves the passage and the gap in the racks by itself.",
+   "hash": "717aece723b9"
+  },
+  "func _engine": {
+   "role": "The engine room, the lower deck aft under the lounge: the drive's reactor along its port side (a drum in its cradles, domed bolted caps, glowing blue rings and a window on its core), pipes up into the ceiling and out through the hull to the nacelles, pipes along the ceiling, the coolant tank with its glowing band and gauges, the Fabricator's and Refinery's terminals, hazard lines round the reactor and a grating down the way through.",
+   "how": "Terminals on the lower deck aft of the hold drawn with `_console`; the reactor between two placed points, its size `reactor_size`, its glowing parts in the blue lamp tone; pipes scaled by the `pipes` property (0: none); the tank placed against the starboard wall. Each piece marked.",
+   "why": "Gives the ship's power a place you can see and the engineer (ShipCrew's engine and repair posts) something to tend; the blue light comes from `LIGHTS`' engine room lamp.",
+   "change": "The reactor and tank are `BLOCKS` entries the walkers go round, and `CREW_POSTS` stand beside them - move them together. Reset `m.tone` after tinted lamps.",
+   "hash": "f1c4bbb88fdf"
+  },
+  "const RECESS": {
+   "role": "How far the cargo hatch's passage lining is set in from the hold wall's face and into its opening (m).",
+   "change": "Keep it a centimetre or two: zero puts the lining's faces in the wall's planes and they flicker (z-fighting); the ship's insides are rebuilt when it changes (CosmosShipInterior.plan_sig includes it).",
+   "hash": "ce116a42611f"
+  },
+  "func cabin_walls": {
+   "role": "The cabins' walls as the walker's blocks: the corridor's walls but for the doorways, the walls across at each cabin's ends, and the sides of the lounge's window bays - [x0, z0, x1, z1, deck].",
+   "how": "From `CABINS`: the corridor-side x of each, its two wall pieces either side of the door, the end walls out to the hull's wall; from `nooks`, each bay's two side walls. All `CABIN_WALL` thick.",
+   "why": "CosmosShipInterior.confine pushes you (and the camera, which is read through confine) out of them, so you walk through the doors only and the camera never looks through a cabin wall.",
+   "change": "Follows `CABINS` and `nooks`; the mesh is `_quarters` / `window_nook` - keep them in step.",
+   "hash": "406b1d9c5f63"
+  },
+  "func _captain": {
+   "role": "(A mesh) The captain's cabin - yours, the largest aboard: an office (desk, chair, shelves of books), a galley (counter, a two-ring stove glowing red, a basin, cupboards over it, a cold store), a table with two chairs, the widest bed (`bed_size`) with nightstands and their lamps, a wardrobe, a rug and a banner.",
+   "how": "Each piece placed with `place` at `UP`-based heights inside the port cabin of `CABINS`, marked for Morpheas; the stove's rings use the red lamp tone (`m.tone`), reset after.",
+   "why": "The captain's cabin is the ship's best room: everything a captain lives with in one place.",
+   "change": "Its pieces' `BLOCKS` entries must move with them; keep them inside its `CABINS` rectangle.",
+   "hash": "712ee891bdeb"
+  },
+  "func _crew_cabin": {
+   "role": "(A mesh) One crewman's cabin `c`: a bunk along the hull (headboard forward, pillow, blanket), a reading lamp and a shelf over it, a locker by the corridor's wall, a mat.",
+   "how": "The bunk at `CABIN_BUNK_X`, 12 cm aft of the cabin's fore wall; the locker 0.4 m in from the corridor's wall at its fore end, out of the door's way.",
+   "why": "ShipCrew's bed posts lie on these bunks (BED_TOP over the deck) - a crewman off his watch sleeps here.",
+   "change": "The bunk's place is also the `CREW_POSTS` bed post and a `BLOCKS` entry - move all three together.",
+   "hash": "cf3967ab8bac"
+  },
+  "func _round_table": {
+   "role": "(A mesh) A round table on one leg, standing at `at`, its top `r` in radius.",
+   "how": "Cylinders: a foot, the leg, the top and a leather inlay 1.5 cm over it.",
+   "why": "Shared by the lounge and TraderInteriorLook's lounges.",
+   "change": "Its top is 0.75 m up - the chairs' height suits it.",
+   "hash": "83e52f4e7f69"
+  },
+  "func _side_chair": {
+   "role": "(A mesh) A plain chair at `at` facing `f`, its seat 0.46 m up - the sit clip's.",
+   "how": "Boxes in a basis looking along `f`: four legs, the seat, its cushion, the back with a band.",
+   "why": "The crew sit on it (rest posts at its position), so its seat height is the clip's.",
+   "change": "Change the seat height only with the sit clip (moves.gd).",
+   "hash": "b4a42c57bc96"
+  },
+  "func _stool": {
+   "role": "(A mesh) A bar stool at `at`, its seat 0.8 m up - the stool clip's.",
+   "how": "Cylinders: a foot, the post, a foot ring, the leather seat.",
+   "why": "Crew off watch perch at the bar (rest posts with the stool clip).",
+   "change": "Its seat height is the stool clip's - change both together.",
+   "hash": "aad1a420f3e6"
+  },
+  "func _sofa": {
+   "role": "(A mesh) A sofa `l` long along z at `at`, facing `sx` (-1 port, 1 starboard), its seat 0.46 m up.",
+   "how": "Boxes: a steel base, the leather seat, the back and arms in cloth, cushions against the back.",
+   "why": "Shared by the NPC ships' lounges (TraderInteriorLook) - their sofas under the windows.",
+   "change": "Its seat height is the sit clip's.",
+   "hash": "33664ea87585"
+  },
+  "func window_cut": {
+   "role": "The lounge's window bays as the layout has them: [z from, z to, y from, y to, x of the lounge's wall, x of the hull's skin, the glass's y from, y to] - the opening through the wall from the deck up `NOOK_H`.",
+   "how": "From MinoanShip.lounge_ports (stretched with the tail); the skin's x is the narrowest over the bay - measured on the hull's own stations (ShipKit._flank_at) when the layout carries the hull's sections, else MinoanShip.flank_x.",
+   "why": "The hull tapers aft, so the bay is sized by its narrowest point: all of it inside the skin.",
+   "change": "Change the windows in MinoanShip.LOUNGE_PORTS; the walls' cut and the nook both read this.",
+   "hash": "1e4b1230b4c0"
+  },
+  "func nooks": {
+   "role": "The window bays as the walker's floor: [x0, z0, x1, z1] each - from 0.6 m inside the lounge out to the lining under the glass (`NOOK_X`).",
+   "how": "The lounge's half width and LOUNGE_PORTS' z range, mirrored for the port side.",
+   "why": "CosmosShipInterior._rects adds them to the upper deck so you can walk up to the glass; overlapping the lounge's rect means no seam between them.",
+   "change": "Keep `NOOK_X` inside the hull's skin at its narrowest (window_cut's x) less the lining.",
+   "hash": "149d64e18414"
+  },
+  "func window_nook": {
+   "role": "(A mesh) A walk-in window bay off one side of the lounge: its floor, head and sides, the lining under and over the glass, a lit sill and a lit strip overhead, a bench facing the glass.",
+   "how": "Boxes between the wall's inner face and a hair inside the skin; its head and sides set `RECESS` into the wall's opening so no face lies in the wall's planes; the bench `NOOK_BENCH` out from the wall, its seat 0.46 m up (the sit clip's).",
+   "why": "A deep bay you step into gives a wide view out through the hull's glass, where a window at the end of a 2.4 m tunnel would show little.",
+   "change": "The bench's rest posts and `BLOCKS` entries move with `NOOK_BENCH`; the sides are in `cabin_walls`.",
+   "hash": "5c0198f606ab"
+  },
+  "func window_bay": {
+   "role": "(A mesh) A shallow window bay through a room's side wall out to the hull's glass: a steel sill out into the room, the head with a lit strip, the jambs.",
+   "how": "Boxes inset `RECESS` from the wall's opening and face; out past the glass a hair so its frame shows from outside.",
+   "why": "The NPC ships' lounges (TraderInteriorLook) have their walls close to the skin - a lined opening is all they need.",
+   "change": "Its cut is [z0, z1, y0, y1, wall x, skin x] - TraderInteriorLook.lounge_window's form.",
+   "hash": "67075c5a7c2d"
   }
  }
 }

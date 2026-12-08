@@ -13,6 +13,87 @@ func talk_kilon() -> void:
 	_dialogue.play(QuestData.GIVER.get("greeting", []), _talk_choices)
 
 
+## The talk's choices' list (made if missing - an older menu's plain list moved into it: live code): a scroll round a
+## column of buttons, inside the menu's panel.
+func _talk_box() -> VBoxContainer:
+	var sc := _talk_menu.get_node_or_null("TalkScroll") as ScrollContainer
+	if sc == null:
+		sc = ScrollContainer.new()
+		sc.name = "TalkScroll"
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.follow_focus = true   # (the choice picked with the keys kept in view)
+		var old: Node = _talk_menu.get_child(0) if _talk_menu.get_child_count() > 0 else null
+		_talk_menu.add_child(sc)
+		if old is VBoxContainer:
+			_talk_menu.remove_child(old)
+			sc.add_child(old)
+		else:
+			sc.add_child(VBoxContainer.new())
+		(sc.get_child(0) as VBoxContainer).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		(sc.get_child(0) as VBoxContainer).add_theme_constant_override("separation", 8)
+	return sc.get_child(0) as VBoxContainer
+
+
+## The choices shown: the panel sized to them and centred in the window, a margin all round (more than fit: it
+## scrolls); W / S (A / D) step through them, Space / Enter picks one, Esc says farewell (talk_keys.gd).
+func _talk_show() -> void:
+	_talk_box()
+	_talk_menu.show()
+	_talk_keys()
+	_talk_fit.call_deferred()
+
+
+## The talk's keys (made if missing - after a hot reload too): talk_keys.gd.
+func _talk_keys() -> void:
+	if _talk_layer.get_node_or_null("TalkKeys") == null:
+		var k: Node = load("res://scripts/ui/talk_keys.gd").new()
+		k.name = "TalkKeys"
+		k.set("menu", _talk_menu)
+		k.set("cosmos", self)
+		k.set("dialogue", _dialogue)
+		_talk_layer.add_child(k)
+
+
+## Esc in a talk: out of it at once - its line and its choices gone, you back on your feet (a station's person turned
+## back to their work).
+func talk_quit() -> void:
+	if _dialogue:
+		_dialogue.abort()
+	if _talker >= 0:
+		_port_end()
+	else:
+		_talk_end()
+
+
+const TALK_MARGIN := 64.0   # (px: the talk's choices kept this far inside the window)
+
+
+func _talk_fit() -> void:
+	if not is_instance_valid(_talk_menu) or not _talk_menu.visible:
+		return
+	var box := _talk_box()
+	var sc := box.get_parent() as ScrollContainer
+	var vs := get_viewport().get_visible_rect().size
+	var need := box.get_combined_minimum_size()
+	var pad := Vector2(40, 40)   # (the panel's own border and padding)
+	var w := clampf(maxf(need.x, 520.0), 0.0, vs.x - TALK_MARGIN * 2.0 - pad.x)
+	var h := minf(need.y, vs.y - TALK_MARGIN * 2.0 - pad.y)
+	sc.custom_minimum_size = Vector2(w, h)
+	_talk_menu.set_anchors_preset(Control.PRESET_CENTER)
+	_talk_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_talk_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_talk_menu.offset_left = 0.0
+	_talk_menu.offset_right = 0.0
+	_talk_menu.offset_top = 0.0
+	_talk_menu.offset_bottom = 0.0
+	_talk_menu.reset_size()
+	var sz := _talk_menu.size
+	_talk_menu.offset_left = -sz.x * 0.5
+	_talk_menu.offset_right = sz.x * 0.5
+	_talk_menu.offset_top = -sz.y * 0.5
+	_talk_menu.offset_bottom = sz.y * 0.5
+
+
 func _talk_ui() -> void:
 	if _talk_layer == null:
 		_talk_layer = CanvasLayer.new()
@@ -29,7 +110,8 @@ func _talk_ui() -> void:
 		_talk_menu.offset_top = -420
 		_talk_menu.offset_bottom = -160
 		_talk_layer.add_child(_talk_menu)
-		_talk_menu.add_child(VBoxContainer.new())
+	_talk_box()
+	_talk_keys()
 	if walker:
 		walker.control = false
 		walker.drive = {}
@@ -63,7 +145,7 @@ func _port_choices() -> void:
 		return
 	var p: Dictionary = hangar.people[_talker]
 	var role := str(p["role"])
-	var box: VBoxContainer = _talk_menu.get_child(0)
+	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
 		c.queue_free()
 	var add := func(text: String, then: Callable):
@@ -88,7 +170,7 @@ func _port_choices() -> void:
 	add.call("Farewell", func(): _dialogue.play([[who, "Fair winds, captain."]], _port_end))
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_talk_menu.show()
+	_talk_show()
 	(box.get_child(0) as Button).grab_focus.call_deferred()
 
 
@@ -122,7 +204,7 @@ func _port_work() -> void:
 		_dialogue.play([[who, "I'd have work, but not for someone the %s doesn't trust yet. %s" % [Galaxy.empire_name(str(m.get("empire", ""))), CosmosGame.missions.required_text(m)]]], _port_choices)
 		return
 	_dialogue.play([[who, "%s - %s Pays %s." % [m["title"], m.get("desc", ""), CosmosGame.missions.reward_text(m)]]], func():
-		var box: VBoxContainer = _talk_menu.get_child(0)
+		var box: VBoxContainer = _talk_box()
 		for c in box.get_children():
 			c.queue_free()
 		for pick in [["Accept", true], ["Not now", false]]:
@@ -141,7 +223,7 @@ func _port_work() -> void:
 					_dialogue.play([[who, "Suit yourself."]], _port_choices))
 			box.add_child(b)
 		get_tree().paused = true
-		_talk_menu.show()
+		_talk_show()
 		(box.get_child(0) as Button).grab_focus.call_deferred())
 
 
@@ -163,7 +245,7 @@ func _hail_choices() -> void:
 	var who := "%s command" % label_of(st)
 	var rec_st: Dictionary = Galaxy.stations.get(str(st.record.get("id", "")), st.record)
 	var jobs: Array = CosmosGame.missions.crisis_offers(rec_st, str(st.record.get("empire", ""))).filter(func(m): return not CosmosGame.missions.active.has(m))
-	var box: VBoxContainer = _talk_menu.get_child(0)
+	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
 		c.queue_free()
 	for m in jobs.slice(0, 3):
@@ -188,7 +270,7 @@ func _hail_choices() -> void:
 	box.add_child(no)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_talk_menu.show()
+	_talk_show()
 	(box.get_child(0) as Button).grab_focus.call_deferred()
 
 
@@ -207,7 +289,7 @@ func _person_title() -> String:
 
 
 func _person_choices() -> void:
-	var box: VBoxContainer = _talk_menu.get_child(0)
+	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
 		c.queue_free()
 	var who := _person_title()
@@ -224,7 +306,7 @@ func _person_choices() -> void:
 		box.add_child(b)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_talk_menu.show()
+	_talk_show()
 	(box.get_child(0) as Button).grab_focus.call_deferred()
 
 
@@ -238,7 +320,7 @@ func _port_end() -> void:
 func _talk_choices() -> void:
 	var G: Dictionary = QuestData.GIVER
 	var q: CosmosQuest = CosmosGame.quest
-	var box: VBoxContainer = _talk_menu.get_child(0)
+	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
 		c.queue_free()
 	var add := func(text: String, then: Callable):
@@ -262,13 +344,13 @@ func _talk_choices() -> void:
 	add.call("Farewell", func(): _dialogue.play(G.get("farewell", []), _talk_end))
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_talk_menu.show()
+	_talk_show()
 	(box.get_child(0) as Button).grab_focus.call_deferred()
 
 
 func _quest_choice() -> void:
 	var G: Dictionary = QuestData.GIVER
-	var box: VBoxContainer = _talk_menu.get_child(0)
+	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
 		c.queue_free()
 	for pick in [["Accept", true], ["Not now", false]]:
@@ -287,7 +369,7 @@ func _quest_choice() -> void:
 				_dialogue.play(G.get("declined", []), _talk_choices))
 		box.add_child(b)
 	get_tree().paused = true
-	_talk_menu.show()
+	_talk_show()
 
 
 ## A conversation: `lines` ([[who, text]...]) said, then `choices` ([[text, Callable]...])
@@ -301,7 +383,7 @@ func _offer(choices: Array) -> void:
 	if choices.is_empty():
 		_talk_end()
 		return
-	var box: VBoxContainer = _talk_menu.get_child(0)
+	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
 		c.queue_free()
 	for ch in choices:
@@ -315,7 +397,7 @@ func _offer(choices: Array) -> void:
 		box.add_child(b)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_talk_menu.show()
+	_talk_show()
 	(box.get_child(0) as Button).grab_focus.call_deferred()
 
 
@@ -337,7 +419,7 @@ func interact() -> bool:
 	var t := interaction()
 	if t.is_empty():
 		return false
-	if t[1] == "board":
+	if t[1] is String and t[1] == "board":   # (a terminal's is its index - a number: never compared with a word)
 		board()
 	else:
 		use_terminal(t)
@@ -355,6 +437,8 @@ func _talk_end() -> void:
 	get_tree().paused = false
 	if walker:
 		walker.control = true
+	if _may_capture() and not (pause_menu and pause_menu.visible) and not (_dialogue and _dialogue.visible):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # (the talk over: the mouse yours to steer with again, no click needed)
 
 
 # --- Space monsters --------------------------------------------------------------------
@@ -405,6 +489,8 @@ func monster_died(m: CosmosMonster) -> void:
 func _towns_tick() -> void:
 	var f := focus().global_position
 	TownLamps.of(self)   # (their lamps' light by night: made the first time - after a hot reload too)
+	load("res://scripts/world/life/town_doors.gd").of(self)   # (their doorways' doors, swinging: the same)
+	load("res://scripts/world/life/town_signs.gd").of(self)   # (the signposts by their service buildings: the same)
 	if CosmosWarm.in_or_ask(CosmosWarm.MEGA):   # (the megaship's fleet: made the first time - after a hot reload too - once its scripts are in)
 		load("res://scripts/world/space/mega_fleet.gd").of(self)
 	CosmosLandingField.of(self)   # (their landing pads and the ships on them: made the first time - after a hot reload too)

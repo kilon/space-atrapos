@@ -529,6 +529,13 @@ func _process(delta: float) -> void:
 			mv = joy
 		running = Input.is_action_pressed("boost") or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
 		jump = Input.is_action_pressed("up") or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
+		if has_meta("jump_spent"):   # (Space still down from closing a talk or a menu: not a jump - till it's let go)
+			if jump:
+				jump = false
+			else:
+				remove_meta("jump_spent")
+	if not control and drive.is_empty():
+		set_meta("jump_spent", true)   # (meta, not a variable: live code)
 	if _hands != "":   # (setting a package down or picking it up: standing still for it)
 		mv = Vector2.ZERO
 		jump = false
@@ -702,7 +709,7 @@ func _process(delta: float) -> void:
 		var fy: float = deck.floor_y(hl)
 		if cosmos:
 			fy = maxf(fy, cosmos.hull_deck_floor(deck, hl))   # (in a port: a ship's back, stood on)
-		if hl.y < fy or (hl.y <= fy + 0.02 and velocity.dot(u) <= 0.0):   # (not while rising: a jump's first frames at a high frame rate are within the 2 cm)
+		if hl.y < fy or (hl.y <= fy + 0.02 and velocity.dot(u) <= 0.0) or (was_ground and hl.y < fy + 0.35 and velocity.dot(u) <= 0.0):   # (not while rising: a jump's first frames at a high frame rate are within the 2 cm; down a stair, a lift going down: kept on it)
 			hl.y = fy
 			if velocity.dot(u) < 0.0:
 				velocity -= u * velocity.dot(u)
@@ -768,7 +775,9 @@ func _process(delta: float) -> void:
 	var speed := go.length()
 	var gun := "gun_" if (gun_state in ["carry", "aiming", "holstering"] if arms else _gun_t > 0.0) else ""
 	_thrust_step(delta, go)
-	if _hands_step(delta):
+	if has_meta("pose_clip") and on_ground and speed < 0.6 and _anim and _anim.has_animation(str(get_meta("pose_clip"))):
+		_pose_play(str(get_meta("pose_clip")))   # (a clip someone else asks for while you stand: fishing's - cosmos_fishing.gd)
+	elif _hands_step(delta):
 		pass   # (setting a package down or picking one up)
 	elif (diving or swimming) and deck == null:
 		var stroke := speed > 0.3 or (diving and absf(velocity.dot(u)) > 0.5)
@@ -955,6 +964,15 @@ func _play(kind: String, rate := 1.0) -> void:
 		return
 	_anim.speed_scale = clampf(rate, 0.5, 1.6) if kind.ends_with("walk") or kind.ends_with("run") or kind == "carry" or kind == "swim" or kind == "dive" \
 		else (Stage3D.IDLE_RATE if clip.ends_with("idle") else 1.0)   # (standing: the idle's breathing at a quarter speed - the user's call)
+
+
+## Clip `clip` played as it is (not one of CLIPS' kinds - the meta "pose_clip"'s: fishing's cast, wait and reel),
+## cross-faded in, at its own speed.
+func _pose_play(clip: String) -> void:
+	if clip != _clip:
+		_anim.play(clip, 0.25)
+		_clip = clip
+	_anim.speed_scale = 1.0
 
 
 ## The jet thrusters' level: their upgrade (the automaton's Leg Servos), as much as they work.

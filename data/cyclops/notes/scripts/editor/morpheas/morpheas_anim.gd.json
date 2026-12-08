@@ -18,9 +18,9 @@
    "change": "`owner_id` decides what survives a rebuild; `_live` stops stepping between a build's clear and its showing."
   },
   "func bind": {
-   "hash": "a6c5e4cd1f60",
+   "hash": "e4ebf678359e",
    "role": "Attaches the player to a freshly shown build.",
-   "how": "Reads the build's \"anim\" (kind, inputs, actions), collects every shader material and its uniforms, detects a `clock` motion, sets up an AnimationPlayer for clips (manual stepping, the character's custom clips), keeps time and inputs if it's the same asset, then poses and fills the bar.",
+   "how": "Reads the build's \"anim\" (kind, inputs, actions), collects every shader material and its uniforms, detects a `clock` motion, sets up an AnimationPlayer for clips (manual stepping, the character's custom clips; the clip it opens on the build's \"first\" - a weapon's 'rest' - else idle, else the first), keeps time and inputs if it's the same asset, then poses and fills the bar.",
    "why": "Called once per build; everything it drives is fresh, but the player's own state carries over.",
    "change": "Called by Morpheas after showing a build. Inputs whose saved value is no longer an option fall back to the default."
   },

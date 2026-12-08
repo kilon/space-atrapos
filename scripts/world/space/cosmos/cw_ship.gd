@@ -138,11 +138,11 @@ func _recalling(delta: float) -> void:
 	hud.flash("Your ship's here - down the lift onto pad %d" % int(pd.get("id", 0)), 4.0)
 
 
-## Aboard a trader through its gate: the next system, you still aboard it - your ship left behind.
+## Aboard a trader as it jumps out at its exit: the next system, you still aboard it - your ship left behind.
 func _ride_through(s: CosmosNpcShip) -> void:
 	if _jumping:
 		return   # (once: on its way already)
-	var to: String = (s.dest as CosmosGate).to if s.dest is CosmosGate else ""
+	var to: String = str((s.dest as Node3D).get_meta("jump_to")) if is_exit(s.dest) else ""
 	if to == "" or not Galaxy.systems.has(to):
 		return
 	_leave_ship_behind()
@@ -159,10 +159,11 @@ func _ride_through(s: CosmosNpcShip) -> void:
 	arrive_from = ""   # (your ship doesn't come through: you do, aboard)
 	Galaxy.current_system = to
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	LoadVeil.change_to(SCENE, "Through the gate to %s - aboard the %s" % [Galaxy.system(to).get("name", to), r.get("name", "trader")])
+	_hyperdrive().tunnel(to)   # (its jump's tunnel round you: over the scene change, till there)
+	LoadVeil.change_to(SCENE, "Jumping to %s - aboard the %s" % [Galaxy.system(to).get("name", to), r.get("name", "trader")])
 
 
-## Aboard a hired ride (a landing pad's pilot's, a town's local pilot's) through its gate
+## Aboard a hired ride (a landing pad's pilot's, a town's local pilot's) on its hyperdrive
 ## to system `to` (a jump or two on): there on foot in its first station's port - the
 ## pilot's set you down; your ship left behind.
 func ride_jump(s: CosmosNpcShip, to: String) -> void:
@@ -179,7 +180,8 @@ func ride_jump(s: CosmosNpcShip, to: String) -> void:
 	arrive_from = ""   # (your ship doesn't come through: you do, aboard)
 	Galaxy.current_system = to
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	LoadVeil.change_to(SCENE, "Through the gate to %s - %s sets you down at its station" % [Galaxy.system(to).get("name", to), str(s.label)])
+	_hyperdrive().tunnel(to)
+	LoadVeil.change_to(SCENE, "Jumping to %s - %s sets you down at its station" % [Galaxy.system(to).get("name", to), str(s.label)])
 
 
 func _resume_on_foot() -> void:
@@ -217,7 +219,7 @@ func _resume_on_foot() -> void:
 				var hold: Array = inn.rooms[inn.rooms.size() - 1]
 				_make_walker(inn, inn.to_global(Vector3(0, inn.sill, float(hold[1]) + 2.0)), -s.global_basis.z)
 				var r: Dictionary = Galaxy.traders.get(rid, {})
-				hud.flash("Aboard the %s - bound for %s" % [r.get("name", "trader"), label_of(s.dest) if s.dest and not s.dest is CosmosGate else "its next port"], 4.0)
+				hud.flash("Aboard the %s - bound for %s" % [r.get("name", "trader"), label_of(s.dest) if s.dest and not is_exit(s.dest) else "its next port"], 4.0)
 				_resuming = false
 				return
 		foot = {"station": str(stations[0].record.get("id", "")) if not stations.is_empty() else "", "platform": 0}   # (its ship not to be found: set down in a port here)

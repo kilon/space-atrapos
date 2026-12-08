@@ -712,6 +712,18 @@ static func glass() -> StandardMaterial3D:
 	return m
 
 
+## The ships' canopies and bridges' glass (shaders/world/canopy.gdshader): tinted, a fresnel rim glowing faintly at
+## grazing angles and a sheen on its top - it reads as glass against black space from outside; seen from inside (its
+## back faces) nothing at all - the view clear.
+static func canopy() -> ShaderMaterial:
+	if _mats.has("canopy"):
+		return _mats["canopy"]
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/world/canopy.gdshader")
+	_mats["canopy"] = m
+	return m
+
+
 ## A soft additive glow (a hologram).
 static func holo() -> StandardMaterial3D:
 	if _mats.has("holo"):

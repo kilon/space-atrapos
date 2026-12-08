@@ -2,9 +2,12 @@ class_name CosmosCam
 extends Camera3D
 ## The third-person camera of the 3D game (Cosmos): behind and above the
 ## ship, turning after it a moment late (you see the ship bank and pitch),
-## widening its view with speed. The wheel pulls it in and out; holding the
-## right button looks round the ship with the mouse (let go: it swings back).
-## It never dips under the ground.
+## widening its view with speed. The wheel pulls it in and out (gliding there); one notch in past the
+## nearest and you're in the pilot's seat - first person from the cockpit, the view turning with the ship
+## (the right button looks round, let go: ahead again); a notch out, behind it again. On foot the same:
+## in past the nearest, through your own eyes (the head hidden, the arms and the rifle still there).
+## Holding the right button looks round the ship with the mouse (let go: it swings back).
+## It never dips under the ground. (Its newer state in metas - live code: "fp_ship", "fp_foot", "zoom_s"...)
 
 const OFFSET := Vector3(0.0, 13.0, 54.0)   # (the ship's ~49 m long)
 const LOOK_AHEAD := 70.0
@@ -14,6 +17,11 @@ const LOOK_UP := 1.85
 
 const ZOOM_HOME := 1.35        # (the wheel's zoom to start with - and after a middle click)
 const FOOT_ZOOM_HOME := 1.0
+const ZOOM_MIN := 0.45         # (the nearest behind the ship; a notch in past it: the cockpit)
+const FOOT_ZOOM_MIN := 0.4     # (the nearest over your shoulder; a notch in past it: your own eyes)
+const FP_FOV := 78.0           # (the cockpit's view: wide - the canopy's panorama)
+const FOOT_FP_FOV := 74.0
+const EASE_OUT := 2.5          # m/s at the least: the camera on foot easing back out after it was drawn in (in: at once)
 
 var target: Node3D
 var zoom := ZOOM_HOME
@@ -46,19 +54,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pitch = clampf(_pitch + event.relative.y * 0.003, -1.35, 1.25)   # (up to ~77 degrees up: the sky)
 		elif event is InputEventMouseButton and event.pressed:
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-				foot_zoom = maxf(0.4, foot_zoom / 1.12)
+				if foot_zoom <= FOOT_ZOOM_MIN + 0.001:
+					set_first_person(true, true)   # (in past the nearest: through your own eyes)
+				foot_zoom = maxf(FOOT_ZOOM_MIN, foot_zoom / 1.12)
 			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				foot_zoom = minf(5.0, foot_zoom * 1.12)
+				if first_person(true):
+					set_first_person(false, true)   # (out of your eyes: over your shoulder, at the nearest)
+				else:
+					foot_zoom = minf(5.0, foot_zoom * 1.12)
 			elif event.button_index == MOUSE_BUTTON_MIDDLE and not _builder_out():
 				foot_zoom = FOOT_ZOOM_HOME   # (the middle button: the wheel's zoom back to its start)
+				set_first_person(false, true)
 		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom = maxf(0.45, zoom / 1.12)
+			if zoom <= ZOOM_MIN + 0.001 and has_cockpit():
+				set_first_person(true, false)   # (in past the nearest: the pilot's seat)
+			zoom = maxf(ZOOM_MIN, zoom / 1.12)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = minf(zoom_max, zoom * 1.12)
+			if first_person(false):
+				set_first_person(false, false)   # (out of the cockpit: behind the ship, at the nearest)
+			else:
+				zoom = minf(zoom_max, zoom * 1.12)
 		elif event.button_index == MOUSE_BUTTON_MIDDLE:
 			zoom = float(get_meta("zoom_home", ZOOM_HOME))   # (the middle button: the wheel's zoom back to its start - the stick centred too, CosmosShip)
+			set_first_person(false, false)
 	elif event is InputEventMouseMotion and free_look and (cosmos.mouse_steers() if cosmos else Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
 		_look += event.relative * 0.004
 		_look.y = clampf(_look.y, -1.3, 1.3)
@@ -76,6 +96,19 @@ func _builder_out() -> bool:
 func _process(delta: float) -> void:
 	follow(minf(delta, 0.05))
 	_shaken(minf(delta, 0.05))
+	_hull_watch(delta)
+
+
+## (Once a second) Your ship's hull and rooms made anew if the code shaping them changed (hull_watch.gd - live code).
+func _hull_watch(delta: float) -> void:
+	var t := float(get_meta("hull_t", 0.0)) - delta
+	set_meta("hull_t", t)
+	if t > 0.0:
+		return
+	set_meta("hull_t", 1.0)
+	var s: Node = cosmos.get("ship") if cosmos else null
+	if s:
+		load("res://scripts/world/player/hull_watch.gd").step(s, self)
 
 
 ## A jolt - a slam on the ground near you, thunder on the hull: the view shaken a moment, `amount` 0..1 (fading out
@@ -96,26 +129,145 @@ func _shaken(delta: float) -> void:
 	rotate_object_local(Vector3.UP, sin(t * 39.0 + 1.3) * k * 0.7)
 
 
+# --- First person: the cockpit (flying), your own eyes (on foot) ---------------------------------
+
+## First person now: `foot` - on foot (through your eyes), else flying (from the pilot's seat).
+func first_person(foot := false) -> bool:
+	return bool(get_meta("fp_foot" if foot else "fp_ship", false))
+
+
+## In (or out of) first person; out: back behind at the nearest zoom.
+func set_first_person(on: bool, foot := false) -> void:
+	set_meta("fp_foot" if foot else "fp_ship", on)
+	if not on and foot:
+		_show_head(true)
+
+
+## Seated in the cockpit, looking out (not on foot).
+func in_cockpit() -> bool:
+	return walker == null and first_person(false) and has_cockpit()
+
+
+## The ship it follows has a pilot's seat to look out from (yours: CosmosShip - not a trader you ride in).
+func has_cockpit() -> bool:
+	return target != null and is_instance_valid(target) and target is CosmosShip
+
+
+## The pilot's eyes, in the ship's own space (its insides' layout: ShipInteriorLook).
+func cockpit_eye() -> Vector3:
+	return ShipInteriorLook.PILOT_EYE
+
+
+func _follow_cockpit(delta: float) -> void:
+	near = 0.05
+	_q = target.global_basis.get_rotation_quaternion()   # (turning with it: no lag in the seat)
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.0))
+	var b := Basis(_q) * Basis(Vector3.UP, -_look.x * 1.4) * Basis(Vector3.RIGHT, -_look.y)
+	global_transform = Transform3D(b, target.global_transform * cockpit_eye())
+	var spd: float = target.speed() if target.has_method("speed") else 0.0
+	var want := FP_FOV + clampf(spd / 400.0, 0.0, 1.0) * 4.0 + clampf(log(maxf(spd, 1.0)) / log(40000.0), 0.0, 1.0) * 6.0
+	_fov = lerpf(_fov, want, 1.0 - exp(-delta * 3.0))
+	fov = _fov
+
+
+## The walker's skeleton (found once, again after it's remade).
+func _walker_skel() -> Skeleton3D:
+	var sk = get_meta("fp_skel") if has_meta("fp_skel") else null
+	if sk == null or not is_instance_valid(sk) or walker == null or not walker.is_ancestor_of(sk):
+		sk = walker.find_child("Skeleton3D", true, false) if walker else null
+		set_meta("fp_skel", sk)
+	return sk
+
+
+## The walker's head shrunk away (first person: never in the view) - or back.
+func _show_head(on: bool) -> void:
+	if on and get_node_or_null("FPGun"):
+		load("res://scripts/world/player/fp_gun.gd").off(self)   # (out of your eyes: the weapon's copy gone)
+	var got = get_meta("fp_skel") if has_meta("fp_skel") else null
+	if got == null or not is_instance_valid(got) or not got is Skeleton3D:
+		return
+	var sk: Skeleton3D = got
+	var hb := sk.find_bone("head")
+	if hb >= 0:
+		sk.set_bone_pose_scale(hb, Vector3.ONE if on else Vector3.ONE * 0.001)
+
+
+## Through the walker's eyes: at its head (smoothed - no bobbing), along the heading and the pitch; its body
+## turned with the view (the rifle where you look), its head hidden.
+func _follow_eyes(delta: float, u: Vector3, h: Vector3, look: Vector3) -> void:
+	near = 0.05
+	var sk := _walker_skel()
+	var off := u * 1.62
+	if sk:
+		var hb := sk.find_bone("head")
+		if hb >= 0:
+			var neck := sk.global_transform * sk.get_bone_global_pose(hb).origin
+			off = neck - walker.global_position + u * 0.1
+			sk.set_bone_pose_scale(hb, Vector3.ONE * 0.001)
+	var was: Vector3 = get_meta("fp_off", off)
+	off = was.lerp(off, 1.0 - exp(-delta * 10.0))
+	set_meta("fp_off", off)
+	var busy: bool = walker.get("climbing") or walker.get("sliding") or not (walker.get("seat") as Dictionary).is_empty() or walker.get("escort") != null
+	if not busy:
+		walker.facing = h
+		walker.global_basis = Basis.looking_at(h, u)
+	var pos: Vector3 = walker.global_position + off + h * 0.14
+	global_position = pos
+	look_at(pos + look * 10.0, u if absf(look.dot(u)) < 0.98 else h)
+	load("res://scripts/world/player/fp_gun.gd").step(self, walker, asin(clampf(look.dot(u), -1.0, 1.0)), delta)   # (the weapon in your hands, in view)
+	_fov = lerpf(_fov, FOOT_FP_FOV, 1.0 - exp(-delta * 3.0))
+	fov = _fov
+	_q = global_basis.get_rotation_quaternion()
+
+
+## A soft fill light in the cockpit while you sit in it (the dash and the frames read as metal, not black) - a
+## child of its own, made when missing.
+func _fill(on: bool) -> void:
+	var l := get_node_or_null("CockpitFill") as OmniLight3D
+	if l == null:
+		if not on:
+			return
+		l = OmniLight3D.new()
+		l.name = "CockpitFill"
+		l.omni_range = 7.0
+		l.light_energy = 0.55
+		l.light_specular = 0.35
+		l.light_color = Color(1.0, 0.86, 0.7)
+		l.shadow_enabled = false
+		add_child(l)
+	l.visible = on
+	if on:
+		l.global_position = target.global_transform * (cockpit_eye() + Vector3(0, 0.5, -1.6))
+
+
 func follow(delta: float) -> void:
+	_fill(walker == null and in_cockpit())
 	if walker:
 		_follow_walker(delta)
 		return
 	if target == null:
 		return
+	if in_cockpit():
+		_follow_cockpit(delta)
+		return
+	near = 0.25
 	var tq := target.global_basis.get_rotation_quaternion()
 	_q = _q.slerp(tq, 1.0 - exp(-delta * 7.0)).normalized()
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not free_look:
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.0))
 	var b := Basis(_q) * Basis(Vector3.UP, -_look.x) * Basis(Vector3.RIGHT, -_look.y)
 	var at := target.global_position
-	var pos := at + b * (OFFSET * zoom)
+	var zs := lerpf(float(get_meta("zoom_s", zoom)), zoom, 1.0 - exp(-delta * 9.0))   # (the wheel's steps glided through)
+	set_meta("zoom_s", zs)
+	var pos := at + b * (OFFSET * zs)
 	if cosmos:
 		pos = cosmos.keep_above_ground(pos, 2.0)
-		pos = cosmos.camera_clear(at + b * Vector3(0, OFFSET.y * zoom * 0.5, 0), pos, target)
+		pos = cosmos.camera_clear(at + b * Vector3(0, OFFSET.y * zs * 0.5, 0), pos, target)
 	global_position = pos
 	var ahead := at + (Basis(_q) * Vector3.FORWARD) * LOOK_AHEAD * (1.0 if _look.length() < 0.05 else 0.0)
 	if ahead.distance_to(pos) > 0.01:
-		look_at(ahead + b * Vector3(0, OFFSET.y * zoom * LOOK_UP, 0), b * Vector3.UP)
+		look_at(ahead + b * Vector3(0, OFFSET.y * zs * LOOK_UP, 0), b * Vector3.UP)
 	var spd: float = target.speed() if target.has_method("speed") else 0.0
 	var want := 70.0 + clampf(spd / 400.0, 0.0, 1.0) * 6.0 + clampf(log(maxf(spd, 1.0)) / log(40000.0), 0.0, 1.0) * 10.0
 	_fov = lerpf(_fov, want, 1.0 - exp(-delta * 3.0))
@@ -131,10 +283,29 @@ func _follow_walker(delta: float) -> void:
 	# Where it looks comes from the pitch itself (the sky too, when the ground
 	# holds the camera up behind you); it sits back along that line, over the shoulder.
 	var look := (h * cos(_pitch) - u * sin(_pitch)).normalized()
-	var pos := pivot - look * 4.6 * foot_zoom + right * 0.55 * minf(foot_zoom, 1.5)
-	if cosmos:
+	if first_person(true):
+		_follow_eyes(delta, u, h, look)
+		return
+	if has_meta("fp_off"):
+		remove_meta("fp_off")
+		_show_head(true)
+	near = 0.25
+	var fz := lerpf(float(get_meta("foot_zoom_s", foot_zoom)), foot_zoom, 1.0 - exp(-delta * 9.0))   # (the wheel's steps glided through)
+	set_meta("foot_zoom_s", fz)
+	var pos := pivot - look * 4.6 * fz + right * 0.55 * minf(fz, 1.5)
+	var far := pos.distance_to(pivot)
+	if cosmos and cosmos.has_method("aboard_cam") and cosmos.aboard_deck() != null:
+		pos = cosmos.aboard_cam(pivot, pos)   # (aboard a ship: in its rooms - drawn in along the line to you, never sideways)
+	elif cosmos:
 		pos = cosmos.keep_above_ground(pos, 0.6)
 		pos = cosmos.camera_clear(pivot, pos)
+	# Drawn in at once (never through a wall, the hull, the ground); back out at ease once there's room again - no jump
+	# as a doorway, a stair's well, a trunk passes, or stepping off a ramp (its state: the meta "foot_r", live code).
+	var r := pos.distance_to(pivot)
+	var eased := minf(r, float(get_meta("foot_r", r)) + delta * maxf(EASE_OUT, far * 0.6))
+	set_meta("foot_r", eased)
+	if r > 0.001 and eased < r:
+		pos = pivot + (pos - pivot) * (eased / r)
 	global_position = pos
 	look_at(pos + look * 10.0 + right * 0.05, u if absf(look.dot(u)) < 0.98 else h)
 	_fov = lerpf(_fov, 68.0, 1.0 - exp(-delta * 3.0))
@@ -144,6 +315,8 @@ func _follow_walker(delta: float) -> void:
 
 ## Back to the ship: its view from behind, from where the camera is now.
 func to_ship() -> void:
+	_show_head(true)
+	remove_meta("fp_off")
 	walker = null
 	if target:
 		_q = target.global_basis.get_rotation_quaternion()

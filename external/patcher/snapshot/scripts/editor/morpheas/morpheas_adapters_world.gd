@@ -3,7 +3,7 @@ extends RefCounted
 ## Morpheas's adapters for the rest of the game's looks (MorpheasAdapters.all appends
 ## list()): the walk-in interiors, the planets (their ground, seas, clouds, air, rings,
 ## lakes and rivers, dug ground), the underwater life, the roads and landing fields,
-## the deposits and veins, the weather, the star, the gates, the loot, the building
+## the deposits and veins, the weather, the star, the loot, the building
 ## kit, the empires' look board, the creatures' kit. The same contract as
 ## MorpheasAdapters' (its header): build(script, ctx) on a worker with the compiled copy
 ## of `source`, returning {surfaces, node, size, note}.
@@ -19,6 +19,37 @@ const DIGS := ["pit", "trench", "tunnel"]
 
 
 static func list() -> Array:
+	return _list() + _armour_entries() + _arm_entries()
+
+
+## The armour on foot (EquipmentLook): an entry a piece - each helmet, each pair of arm guards, each energy shield.
+const ARMOUR := {"bronze_helmet": "Bronze helmet", "crested_helmet": "Crested helmet", "visor_helmet": "Visor helmet",
+	"bronze_vambraces": "Bronze vambraces", "plated_vambraces": "Plated vambraces", "buckler_field": "Buckler field", "aegis_field": "Aegis field"}
+const WEARERS := ["player", "minoan", "guard", "spartan", "athenian", "mycenaean", "ionian", "cycladic", "pirate"]
+## The arms on foot (WeaponLook): an entry a weapon.
+const ARMS := {"bolt_pistol": "Bolt pistol", "plasma_pistol": "Plasma pistol", "marksman_rifle": "Marksman rifle", "labrys": "Labrys",
+	"storm_labrys": "Storm labrys", "dory_spear": "Dory spear", "lightning_spear": "Lightning spear"}
+
+
+static func _armour_entries() -> Array:
+	var out: Array = []
+	for item: String in ARMOUR:
+		out.append({"id": "armour_" + item, "label": str(ARMOUR[item]), "category": "Items", "source": "res://scripts/world/looks/equipment_look.gd",
+			"about": "A piece of armour (EquipmentLook): made on the bone it's worn on, sized to its wearer, laid out where the automaton wears it.",
+			"empires": [], "params": [["wearer", "player", WEARERS]], "build": _equipment.bind(item)})
+	return out
+
+
+static func _arm_entries() -> Array:
+	var out: Array = []
+	for item: String in ARMS:
+		out.append({"id": "arm_" + item, "label": str(ARMS[item]), "category": "Weapons", "source": "res://scripts/world/looks/weapon_look.gd",
+			"about": "A weapon of its own (WeaponLook): on its own skeleton - its root \"grip\" where it's held, a bone for each moving piece - with its own clips. The game puts it in its wearer's hand at run time, on the \"gun\" bone (EquipRig).",
+			"empires": [], "params": [], "build": _arm.bind(item)})
+	return out
+
+
+static func _list() -> Array:
 	var emps := MorpheasAdapters.EMPIRES
 	return [
 		# --- Interiors ---
@@ -82,6 +113,9 @@ static func list() -> Array:
 		{"id": "gas_sky", "label": "Gas giant's air", "category": "Planets", "source": "res://scripts/world/looks/gas_sky_look.gd",
 			"about": "A gas giant's air as you see it inside (GasSkyLook): the haze over the tops, the broken deck, the clear layer and its towers of cloud, the cloud sea, the deep - a small giant's ball of it, in its bands' colours.",
 			"empires": [], "params": [["radius", 600.0, 200.0, 2000.0]], "build": _gas_sky},
+		{"id": "loader", "label": "Cargo loader", "category": "Stations", "source": "res://scripts/world/looks/loader_look.gd",
+			"about": "A station port's cargo loader (LoaderLook - its file has no class name): the lift truck that carries your cargo between its stack and your ship's cargo door - its body, the mast's inner stage and the forks (each a part that moves), a crate on its forks.",
+			"empires": emps, "params": [["lift", 1.2, 0.18, 4.4], ["crate", true]], "build": _loader},
 		{"id": "gas_base", "label": "Floating bases", "category": "Stations", "source": "res://scripts/world/space/cosmos_gas_base.gd",
 			"about": "A gas giant's floating base (CosmosGasBase): the city deck and its refinery, the keel and intake scoops, the landing platforms, the lifter pods (gasbags or ducted lifters) on their bridges - in each empire's look.",
 			"empires": emps, "params": [], "build": MorpheasAdapters._station},
@@ -100,9 +134,15 @@ static func list() -> Array:
 		{"id": "sky_whale", "label": "Sky whales", "category": "Fauna", "source": "res://scripts/world/looks/sky_whale_look.gd",
 			"about": "A sky whale of the gas giants (SkyWhaleLook): the body, its wings and flukes, the dorsal fins or sail, the glowing tentacles - one mesh swaying and lit in its shader.",
 			"empires": [], "params": [["species", "Cloud leviathan", ["Cloud leviathan", "Lantern whale", "Veil drifter"]], ["length", 240.0, 100.0, 400.0]], "build": _sky_whale},
-		{"id": "gate", "label": "Jump gates", "category": "Space", "source": "res://scripts/world/looks/gate_look.gd",
-			"about": "A jump gate (GateLook): the ring, its lit band in its owner's colour, its field, its pods.",
-			"empires": emps, "params": [], "build": _gate},
+		{"id": "fish", "label": "Fish, sharks and shellfish", "category": "Fauna", "source": "res://scripts/world/looks/fish_look.gd",
+			"about": "What bites on a fishing line (FishLook, Fish's species): the fish, sharks, morays, octopuses, squid, crabs and lobsters of the Greek waters - each true to the real animal, at its real size - as the catch's reveal shows it.",
+			"empires": [], "params": [["species", "tsipoura", load("res://scripts/sim/fish.gd").SPECIES.keys()], ["size", 0.5, 0.0, 1.0]], "build": _fish},
+		{"id": "kraken", "label": "Giant squid", "category": "Fauna", "source": "res://scripts/world/looks/kraken_look.gd",
+			"about": "The giant squid that rises under the sea worlds' ships (KrakenLook, sea_kraken.gd): its mantle and fins, the head and its great eyes, eight arms and two tentacles bent in kraken.gdshader - curl them round a hull.",
+			"empires": [], "params": [["curl", 0.6, 0.0, 3.2], ["writhe", 1.0, 0.0, 2.0]], "build": _kraken},
+		{"id": "wreck", "label": "Shipwreck", "category": "Ships", "source": "res://scripts/world/looks/wreck_look.gd",
+			"about": "A sea ship broken on the sea floor (WreckLook, sea_wrecks.gd): its bow and stern halves, the fallen mast, the loot strewn round it - amphorae, crates, copper ingots, coins - and its treasure chests.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["merchant", "ferry", "fisher"]], ["rich", false], ["age", 0.5, 0.0, 1.0]], "build": _wreck},
 		{"id": "empire_kit", "label": "Empire looks", "category": "Ships", "source": "res://scripts/world/models/empire_kit.gd",
 			"about": "An empire's look (EmpireKit, empire.gdshader): every zone's panel - paint, metals, lamps, screen, leather, cloth - its frieze, roundel, banner, a loft and crates.",
 			"empires": emps, "params": [["kind", "hull", ["hull", "station", "inside"]]], "build": _empire_kit},
@@ -127,11 +167,6 @@ static func list() -> Array:
 		{"id": "loot", "label": "Loot pouch", "category": "Items", "source": "res://scripts/world/looks/loot_look.gd",
 			"about": "The pouch the dead drop (LootLook): a lathed leather sack tied with cord, a bronze clasp that glints.",
 			"empires": [], "params": [], "build": _loot},
-		{"id": "equipment", "label": "Arms and armour", "category": "Items", "source": "res://scripts/world/looks/equipment_look.gd",
-			"about": "Weapons, helmets, vambraces and energy shields (EquipmentLook): each piece made on the bone it's worn on, laid out where the automaton wears it.",
-			"empires": [], "params": [["item", "crested_helmet", ["bronze_helmet", "crested_helmet", "visor_helmet", "bronze_vambraces", "plated_vambraces",
-				"buckler_field", "aegis_field", "bolt_pistol", "plasma_pistol", "marksman_rifle", "labrys", "storm_labrys", "dory_spear", "lightning_spear"]],
-				["wearer", "player", ["player", "minoan", "guard", "spartan", "athenian", "mycenaean", "ionian", "cycladic", "pirate"]]], "build": _equipment},
 		# --- Minerals ---
 		{"id": "deposits", "label": "Mineral deposits", "category": "Minerals", "source": "res://scripts/world/looks/deposits_look.gd",
 			"about": "The outcrops on a world's ground (DepositsLook): a crystal cluster or an ore boulder, in its mineral's tint, metal and glow.",
@@ -389,8 +424,10 @@ static func _loot(s: GDScript, c: Dictionary) -> Dictionary:
 		"size": 0.35, "joints": [["sack", "clasp", d["joint"], d["out"], Vector3.UP]]}
 
 
-static func _equipment(s: GDScript, c: Dictionary) -> Dictionary:
-	var d: Dictionary = s.call("build", int(c["seed"]), AssetProps.values(s, c["params"]))
+static func _equipment(s: GDScript, c: Dictionary, item: String) -> Dictionary:
+	var pv: Dictionary = AssetProps.values(s, c["params"])
+	pv["item"] = item
+	var d: Dictionary = s.call("build", int(c["seed"]), pv)
 	var rest: Dictionary = s.get("REST")
 	var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
 	var sf: Array = []
@@ -403,6 +440,77 @@ static func _equipment(s: GDScript, c: Dictionary) -> Dictionary:
 			"xform": rest.get(str(p["bone"]), Transform3D()), "instance": {"charge": 1.0, "flash": 0.0} if field else {}})
 		i += 1
 	return {"surfaces": sf, "size": 1.6}
+
+
+## A weapon (WeaponLook, as edited: `s`) on its own skeleton: its pieces skinned to their bones (in its own space, the
+## grip at the origin), drawn as the game draws it (EquipRig's material), its clips played (MorpheasAnim).
+static func _arm(s: GDScript, c: Dictionary, item: String) -> Dictionary:
+	var d: Dictionary = s.call("build", int(c["seed"]), {"item": item})
+	var B = load("res://scripts/world/models/android/build.gd")
+	var root_name := str(s.get("ROOT"))
+	var bones: Dictionary = d.get("bones", {})
+	var order: PackedStringArray = B.gear_order(root_name, bones)
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var cs := PackedColorArray()
+	var c0 := PackedFloat32Array()
+	var c1 := PackedFloat32Array()
+	var bs := PackedInt32Array()
+	var ws := PackedFloat32Array()
+	var ix := PackedInt32Array()
+	for p: Dictionary in d["parts"]:
+		var a: Array = p["arrays"]
+		var bi := maxi(order.find(str(p.get("piece", root_name))), 0)
+		var base := vs.size()
+		var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		vs.append_array(pv)
+		ns.append_array(a[Mesh.ARRAY_NORMAL])
+		cs.append_array(a[Mesh.ARRAY_COLOR])
+		c0.append_array(a[Mesh.ARRAY_CUSTOM0])
+		for v in pv:
+			c1.append_array([v.x, v.y, v.z])
+			bs.append_array([bi, 0, 0, 0])
+			ws.append_array([1.0, 0.0, 0.0, 0.0])
+		for k: int in a[Mesh.ARRAY_INDEX]:
+			ix.append(base + k)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_NORMAL] = ns
+	arr[Mesh.ARRAY_COLOR] = cs
+	arr[Mesh.ARRAY_CUSTOM0] = c0
+	arr[Mesh.ARRAY_CUSTOM1] = c1
+	arr[Mesh.ARRAY_BONES] = bs
+	arr[Mesh.ARRAY_WEIGHTS] = ws
+	arr[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
+		Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	var model := Node3D.new()
+	model.name = item.capitalize()
+	var rig := Node3D.new()
+	rig.name = "Rig"
+	model.add_child(rig)
+	var sk: Skeleton3D = B.gear_skeleton(order, bones)
+	rig.add_child(sk)
+	var mi := MeshInstance3D.new()
+	mi.name = item.capitalize().replace(" ", "")
+	mi.mesh = mesh
+	sk.add_child(mi)
+	mi.skeleton = NodePath("..")
+	mi.skin = B.gear_skin(order, bones)
+	mi.material_override = load("res://scripts/world/models/equip_rig.gd").call("material")
+	mi.extra_cull_margin = 1.0
+	MorpheasAdapters.lay_down(rig)
+	var clips: Dictionary = (s.get("CLIPS") as Dictionary).get(item, {})
+	var out := {"node": model, "size": maxf(0.5, float(d["span"][1]) - float(d["span"][0])) * 0.8,
+		"note": "%d bones (%s), %d clips, %d triangles - in the hand on its wearer's \"gun\" bone" % [order.size(), ", ".join(order), clips.size(), ix.size() / 3]}
+	if not clips.is_empty():
+		var ap: AnimationPlayer = B.gear_player(order, bones, clips, func(cl: String, t: float) -> Dictionary: return s.call("pose", item, cl, t))
+		model.add_child(ap)
+		MorpheasAdapters.add_rest_clip(ap, sk)
+		out["anim"] = {"kind": "clips", "first": "rest"}
+	return out
 
 
 # --- Minerals ----------------------------------------------------------------------------
@@ -668,12 +776,10 @@ static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var hinge := Transform3D(Basis.IDENTITY, Vector3(0, floor_y, float(ramp[1])))
 	var down := Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3.ZERO)   # (the door let down, the ramp out on it)
 	var cut := -INF
-	if bool(c["params"].get("cutaway", true)):
-		var low := 2.0
-		if not bool(lay["same"]):
-			low = INF
-			for r: Array in lay["rooms"]:
-				low = minf(low, float(r[4]))
+	if bool(c["params"].get("cutaway", true)):   # (under the upper deck's lowest ceiling: both decks seen into - the lower through its stairwell and the lift's shaft)
+		var low := INF
+		for i: int in ShipInteriorLook.UPPER:
+			low = minf(low, float(lay["rooms"][i][4]))
 		cut = low - 0.1
 	# (the rooms - their floors, walls and ribs - the door and its ramp go with the hull they're in: its shape and warp shape
 	# them too; each thing in them a part of its own, set on them - fittings#throne, fittings#bed...)
@@ -695,9 +801,9 @@ static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	for g: Dictionary in MorpheasAdapters.design_parts(s, hull, "hull:minoa", false):
 		g.merge({"material": _ghost, "name": str(g["name"]) + " (ghost)", "locked": true, "see_through": true, "in_game": "hull:minoa"}, true)
 		sf.append(g)
-	var lights: Array = []   # (its lamps - CosmosShipInterior's: the bridge, the quarters, the bay - and the boarding bay's)
-	for l in [[Vector3(0, 1.9, -14.5), 10.0, 0.7], [Vector3(0, 1.6, -3.5), 7.0, 0.5], [Vector3(0, 2.3, 10.0), 11.0, 0.6], [Vector3(0, 1.6, 20.2), 5.0, 0.5]]:
-		lights.append([s.call("place", lay, l[0], true), l[1], l[2], Color(1.0, 0.78, 0.55)])
+	var lights: Array = []   # (its lamps - CosmosShipInterior's: each deck's rooms, the reactor's blue, the boarding bay's)
+	for l: Array in ShipInteriorLook.LIGHTS:
+		lights.append([s.call("place", lay, l[0], true), l[1], l[2], l[3]])
 	return {"surfaces": sf, "size": 24.0, "lights": lights, "eye": [Vector3(0, floor_y + 1.65, float(ramp[1]) - 1.0), Vector3(0, -0.05, -1)],   # (in the boarding bay, looking forward into the hold)
 		"joints": (hull["joints"] as Array) + joints, "note": "%d rooms" % (lay["rooms"] as Array).size()}
 
@@ -735,22 +841,26 @@ static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var door: Dictionary = (dz["lay"] as Dictionary).get("door", {})
 	if door.is_empty():
 		return {"error": "no hull to fit rooms in"}
-	var args := [dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"])]
+	var args := [dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"]), (dz["lay"] as Dictionary).get("hatch", {}), (dz["lay"] as Dictionary).get("ports", [])]
 	var out: Dictionary = s.call("build", int(c["seed"]), {"args": args, "props": vals})
 	if out.is_empty():
 		return {"error": "this hull's too slight for any room"}
-	var cut := float(args[3]) + 2.3 if bool(c["params"].get("cutaway", true)) else -INF
+	var ds: Array = out.get("decks", [])   # (its decks over the lower one: cut over the top one - the ones under seen through its stairwells)
+	var cut := (float(ds.back()["y"]) if not ds.is_empty() else float(args[3])) + 2.3 if bool(c["params"].get("cutaway", true)) else -INF
 	# (the rooms go with the hull they're in - its shape and warp shape them too; the hull round them in its parts,
 	# see-through, as it flies - not picked by a click: you're working on the insides)
 	var sf: Array = [{"arrays": _cut_mesh(out["mesh"], cut), "material": "inside:" + emp, "name": "Rooms", "part": "hull"}]
 	for g: Dictionary in MorpheasAdapters.design_parts(s, dz, "hull:" + emp, true):
 		g.merge({"material": _ghost, "name": str(g["name"]) + " (ghost)", "locked": true, "see_through": true, "in_game": "hull:" + emp}, true)
 		sf.append(g)
+	var lit: Array = (out["rooms"] as Array).map(func(r): return [r, float(args[3])])   # (a lamp a room, deck by deck, as CosmosNpcInterior lights them)
+	for d: Dictionary in ds:
+		lit.append_array((d["rooms"] as Array).map(func(r): return [r, float(d["y"])]))
 	return {"surfaces": sf, "joints": dz["joints"],
 		"size": reach * 0.9, "eye": [Vector3(0, float(args[3]) + 1.65, float(args[4]) - 0.8), Vector3(0, -0.05, -1)],   # (in its boarding bay, looking forward)
-		"lights": (out["rooms"] as Array).map(func(r): return [Vector3(0, float(args[3]) + 2.3, (float(r[1]) + float(r[2])) * 0.5), maxf(float(r[2]) - float(r[1]), 6.0), 1.3,
-			Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0)]),   # (a lamp a room, as CosmosNpcInterior lights them)
-		"note": "%d rooms: %s" % [(out["rooms"] as Array).size(), ", ".join((out["rooms"] as Array).map(func(r): return str(r[0])))]}
+		"lights": lit.map(func(e): return [Vector3(0, float(e[1]) + 2.0, (float(e[0][1]) + float(e[0][2])) * 0.5), maxf(float(e[0][2]) - float(e[0][1]), 6.0), 1.3,
+			Color(1.0, 0.86, 0.68) if e[0][0] != "Bridge" else Color(0.85, 0.92, 1.0)]),
+		"note": "%d decks, %d rooms: %s" % [ds.size() + 1, lit.size(), ", ".join(lit.map(func(e): return str(e[0][0])))]}
 
 
 static func _dungeon(s: GDScript, c: Dictionary) -> Dictionary:
@@ -1263,6 +1373,23 @@ static func _harbour(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": head * 0.8, "note": "%s: %d triangles, %d cranes (lit, as by night)" % [kind, int(d["tris"]), i]}
 
 
+static func _loader(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp})
+	var h := clampf(float(c["params"].get("lift", 1.2)), 0.0, float(d["lift_max"]))
+	var forks: Vector3 = (d["forks_at"] as Vector3) + Vector3(0, h, 0)
+	var sf: Array = [{"mesh": d["body"], "material": "hull:" + emp, "name": "Body"},
+		{"mesh": d["mast"], "material": "hull:" + emp, "name": "Mast", "xform": Transform3D(Basis(), (d["mast_at"] as Vector3) + Vector3(0, float(s.call("stage_y", h)), 0))},
+		{"mesh": d["forks"], "material": "hull:" + emp, "name": "Forks", "xform": Transform3D(Basis(), forks)}]
+	if bool(c["params"].get("crate", true)):
+		sf.append({"mesh": EmpireKit.crate_mesh(false), "material": "hull:" + emp, "name": "Crate (its load)", "xform": Transform3D(Basis(), forks + Vector3(0, 0, float(d["crate_at"])))})
+	var tris := 0
+	for k in ["body", "mast", "forks"]:
+		var a: Array = (d[k] as ArrayMesh).surface_get_arrays(0)
+		tris += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if a[Mesh.ARRAY_INDEX] != null else (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return {"surfaces": sf, "size": 4.0, "note": "%d triangles; the forks %.1f m up (at most %.1f)" % [tris, h, float(d["lift_max"])]}
+
+
 static func _sea_ship(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var kind := str(c["params"].get("kind", "merchant"))
@@ -1439,14 +1566,54 @@ static func _sky_whale(s: GDScript, c: Dictionary) -> Dictionary:
 		"size": L * 0.7, "note": "%s, %d m - %d tentacles, %d triangles, built in %.0f ms" % [str(GasGiants.SPECIES[sp][0]), int(L), int(made["arms"]), int(made["tris"]), float(made["build_ms"])]}
 
 
-static func _gate(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"])
-	var accent: Color = Galaxy.empire_color(emp) if emp != "" else Color(0.6, 0.8, 1.0)
-	var root: Node3D = s.call("build", int(c["seed"]), {"accent": accent, "noise": Cosmos.noise_ready(), "props": AssetProps.values(s, c["params"])})
-	var sf := _tag_parts(root, harvest(root))
-	var joints: Array = root.get_meta("joints", [])
-	_drop(root)
-	return {"surfaces": sf, "size": float(s.get_script_constant_map().get("RADIUS", 320.0)) * 1.2, "joints": joints}
+## A catch as the game builds it (FishLook.build): the species, its size between its smallest and its biggest.
+static func _fish(s: GDScript, c: Dictionary) -> Dictionary:
+	var F: Dictionary = load("res://scripts/sim/fish.gd").SPECIES
+	var sp := str(c["params"].get("species", "tsipoura"))
+	if not F.has(sp):
+		sp = "tsipoura"
+	var L := lerpf(float(F[sp]["len"][0]), float(F[sp]["len"][1]), float(c["params"].get("size", 0.5)))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"species": sp, "length": L})
+	return {"surfaces": [{"arrays": d["arrays"], "material": s.call("material"), "name": "Body", "part": "body"}],
+		"size": maxf(L, 0.2) * 0.8, "note": "%s (%s) - %.2f m, %d triangles, built in %.0f ms" % [str(F[sp]["name"]), str(F[sp]["en"]), L,
+			int(d["made"]["tris"]), float(d["made"]["build_ms"])]}
+
+
+## The giant squid as the game raises it (KrakenLook.build): its body, and each arm where it leaves the head, curled.
+static func _kraken(s: GDScript, c: Dictionary) -> Dictionary:
+	var d: Dictionary = s.call("build", int(c["seed"]), {})
+	var curl := float(c["params"].get("curl", 0.6))
+	var sf: Array = [{"arrays": d["body"], "material": s.call("material", "body"), "name": "Body", "part": "body"}]
+	var roots: Array = d["roots"]
+	for i in roots.size():
+		var r: Array = roots[i]
+		sf.append({"arrays": d["tentacle"] if r[3] else d["arm"], "material": s.call("material", "tentacle" if r[3] else "arm"),
+			"xform": Transform3D(s.call("limb_basis", r[1], r[2]), r[0]), "name": ("Tentacle %d" % (i - 7)) if r[3] else "Arm %d" % (i + 1), "part": "arms",
+			"instance": {"curl": curl, "writhe": float(c["params"].get("writhe", 1.0)), "phase": i * 1.37, "reach": 1.0, "flash": 0.0}})
+	return {"surfaces": sf, "size": 9.0, "note": "Giant squid - %d triangles, built in %.0f ms" % [int(d["made"]["tris"]), float(d["made"]["build_ms"])]}
+
+
+## A shipwreck as it lies on the sea floor (WreckLook.build): the broken hull, each loot piece and chest where it lies.
+static func _wreck(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var d: Dictionary = s.call("build", int(c["seed"]), {"kind": str(c["params"].get("kind", "merchant")), "empire": emp,
+		"rich": bool(c["params"].get("rich", false)), "age": float(c["params"].get("age", 0.5))})
+	var FL: GDScript = load("res://scripts/world/looks/fish_look.gd")
+	var sf: Array = [{"arrays": d["hull"], "material": "hull:" + emp, "name": "Hull", "part": "hull"}]
+	var lay: Dictionary = d["layout"]
+	for i in (lay["pieces"] as Array).size():
+		var pc: Dictionary = lay["pieces"][i]
+		var lying := absf(float(pc["tilt"])) > 1.0 and str(pc["k"]) == "amphora"
+		var xf := Transform3D(Basis(Vector3.UP, float(pc["yaw"])) * Basis(Vector3.RIGHT, float(pc["tilt"])), Vector3(float(pc["x"]), 0.17 if lying else 0.0, float(pc["z"])))
+		sf.append({"arrays": d["loot"][pc["k"]], "material": FL.material(), "xform": xf, "name": "%s %d" % [str(pc["k"]).capitalize(), i + 1], "part": "loot"})
+	for i in (lay["chests"] as Array).size():
+		var ch: Dictionary = lay["chests"][i]
+		var xf := Transform3D(Basis(Vector3.UP, float(ch["yaw"])), Vector3(float(ch["x"]), 0, float(ch["z"])))
+		sf.append({"arrays": d["chest"]["body"], "material": FL.material(), "xform": xf, "name": "Chest %d" % (i + 1), "part": "chests"})
+		sf.append({"arrays": d["chest"]["lid"], "material": FL.material(), "xform": xf * Transform3D(Basis(Vector3.RIGHT, -1.9 if i == 0 else 0.0), Vector3(0, 0.54, -0.3)), "name": "Chest %d lid" % (i + 1), "part": "chests"})
+	var m: Dictionary = d["made"]
+	return {"surfaces": sf, "size": 30.0, "note": "Wreck of a %s - %d triangles, %d pieces of loot, %d chests, built in %.0f ms" % [str(c["params"].get("kind", "merchant")),
+		int(m["tris"]), int(m["pieces"]), int(m["chests"]), float(m["build_ms"])]}
 
 
 ## The hangar's ghost of a station mesh's material: the plain ghost, or (a material of one colour - the pads' decks, the

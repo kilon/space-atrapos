@@ -9,6 +9,7 @@ extends Node3D
 ## doesn't. At none it blows up (CosmosBoom).
 
 const TURN := 1.1               # rad/s
+const TURN_ACC := 0.9           # rad/s a second: how fast its turn builds and dies away
 const LASER_EVERY := 0.55
 const LASER_DAMAGE := 9.0
 
@@ -207,6 +208,7 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	if dead or cosmos == null:
 		return
+	_cargo_step(delta)
 	_since_hit += delta
 	if _since_hit > 4.0:
 		shield = minf(max_shield, shield + 10.0 * delta)
@@ -228,7 +230,8 @@ func _process(delta: float) -> void:
 	var player: Node3D = cosmos.ship
 	var want := -global_basis.z
 	var spd := speed_max * 0.6
-	if hostile and kind != "trader" and player and cosmos.walker == null and player.state == "fly":
+	if hostile and kind != "trader" and player and cosmos.walker == null and player.state == "fly" \
+			and (kind != "invader" or global_position.distance_to(player.global_position) < 3000.0):   # (an invader keeps to its siege: you only when you come near)
 		var to: Vector3 = player.global_position - global_position
 		var d := to.length()
 		# Attack runs: in at you firing, break away close (never stuck on you), come round again.
@@ -273,12 +276,12 @@ func _process(delta: float) -> void:
 			b.set_meta("st", st)
 			b.set_meta("aim", aim)
 			b.life = global_position.distance_to(p) / CosmosBolt.SPACE_SPEED + 0.5
-	elif kind == "trader" and dest is CosmosGate and not hostile:
+	elif kind == "trader" and dest is Node3D and is_instance_valid(dest) and dest.has_meta("jump_to") and not hostile:
 		var to := dest.global_position - global_position
 		want = to.normalized()
 		spd = clampf(to.length() * 0.4, speed_max, 30000.0)
 		if to.length() < 260.0:
-			cosmos.trader_jumped(self)   # (through the gate: on its way in the next system)
+			cosmos.trader_jumped(self)   # (at its exit: its hyperdrive's flash - on its way in the next system)
 			return
 	elif kind == "trader" and dest:
 		var to := dest.global_position - global_position
@@ -512,9 +515,15 @@ func _turn_and_fly(want: Vector3, spd: float, delta: float) -> void:
 		if axis.length() < 0.001:
 			axis = global_basis.y
 		axis = axis.normalized()
-		var step := minf(ang, TURN * delta)
+		# (its turn eased: the rate grows into a turn and dies away as the nose comes round - TURN_ACC, and slower the
+		# nearer it's lined up - never a snap from still to full turn; meta, not a variable: live code)
+		var w := move_toward(float(get_meta("turn_w", 0.0)), minf(TURN * 0.75, ang * 1.4), TURN_ACC * delta)
+		set_meta("turn_w", w)
+		var step := minf(ang, w * delta)
 		lean = clampf(axis.dot(global_basis.y) * step / maxf(delta, 0.001) / TURN, -1.0, 1.0) * 0.6   # (its yaw rate: up to ~35 degrees of bank)
 		global_basis = (Basis(axis, step) * global_basis).orthonormalized()
+	else:
+		set_meta("turn_w", 0.0)
 	_lean(lean, delta)
 	var before := velocity.length()
 	velocity = velocity.move_toward(-global_basis.z * spd, maxf(spd, 80.0) * 1.2 * delta)
@@ -590,6 +599,40 @@ func _gear_show() -> void:
 
 
 ## Its insides, walkable (made on a worker the first time you come near it in port).
+# --- Its cargo hatch (a big ship's: CargoHatch - its leaf a child of its hull's holder, its state in metas) -----------
+
+## Its cargo hatch's points (ship space): {at, out, w, h, lip, inside} - {} none (a small ship).
+func cargo_door() -> Dictionary:
+	var h: Dictionary = ShipRig.layout(self).get("hatch", {})
+	if h.is_empty():
+		return {}
+	var hx := float(h["x"]) - 1.4
+	if interior and interior.ok:
+		hx = interior._hw_at((float(h["z0"]) + float(h["z1"])) * 0.5) + 0.12
+	return load("res://scripts/world/models/cargo_hatch.gd").door_of(h, hx)
+
+
+func set_cargo_open(open: bool) -> void:
+	set_meta("cargo_to", 1.0 if open else 0.0)
+
+
+func cargo_open_k() -> float:
+	return float(get_meta("cargo_k", 0.0))
+
+
+func _cargo_step(delta: float) -> void:
+	var h: Dictionary = ShipRig.layout(self).get("hatch", {})
+	if h.is_empty():
+		return
+	var holder: Node3D = _hold if _hold else self
+	var fresh := holder.get_node_or_null("CargoHatch") == null
+	load("res://scripts/world/models/cargo_hatch.gd").step(self, holder, h, faction, delta)
+	if fresh:
+		var leaf := holder.get_node_or_null("CargoHatch") as GeometryInstance3D
+		if leaf:
+			leaf.visibility_range_end = 900.0   # (its hole in the hull too small to see past this)
+
+
 func make_interior() -> CosmosNpcInterior:
 	if interior == null and _ramp != null:
 		interior = CosmosNpcInterior.new()
@@ -661,7 +704,10 @@ func _hire_fly(delta: float) -> void:
 			var k := smoothstep(0.0, 1.0, minf(t / 12.0, 1.0))
 			var rest := _rest_xf(pl, field)
 			var from := rest.origin + rest.basis.y * HIRE_ALT + rest.basis.z * 600.0
-			global_transform = Transform3D(rest.basis, from.lerp(rest.origin, k))
+			var bs := rest.basis
+			if st == "descend":   # (in from its flight: turned to the field's way gently, not at once)
+				bs = global_basis.orthonormalized().slerp(rest.basis.orthonormalized(), maxf(1.0 - exp(-delta * HIRE_TURN * 1.5), pow(k, 4.0)))
+			global_transform = Transform3D(bs, from.lerp(rest.origin, k))
 			_gear_step(1.0 if k > 0.7 else 0.0, 0.0, delta)
 			_engines_glow(0.6)
 			if k >= 1.0:
@@ -706,7 +752,7 @@ func _hire_fly(delta: float) -> void:
 			var a: Vector3 = fu.slerp(dir, k) if st == "out" else dir.slerp(fu, k)
 			var r: float = here.radius + lerpf(HIRE_ALT, HIRE_ARC, 1.0 - absf(k * 2.0 - 1.0)) if st == "out" else here.radius + lerpf(HIRE_ARC, HIRE_ALT, k)
 			var p := here.global_position + a.normalized() * r
-			_face(p - global_position, a)
+			_face(p - global_position, a, delta)
 			global_position = p
 			_engines_glow(0.6)
 			if k >= 1.0:
@@ -723,15 +769,17 @@ func _hire_fly(delta: float) -> void:
 			var k := smoothstep(0.0, 1.0, minf(t / dur, 1.0))
 			var a: Vector3 = pl.global_position + (hire["from"] as Vector3)
 			var p := a.lerp(_hire_aim(), k)
-			_face(p - global_position, global_basis.y)
+			_face(p - global_position, global_basis.y, delta)
 			global_position = p
 			_engines_glow(0.8)
 			if k >= 1.0:
-				if to.has("gate"):   # (another system: through the gate - you aboard, with it; else gone)
+				if to.has("exit") or to.has("gate"):   # (another system: its hyperdrive's jump - you aboard, with it; else gone in its flash)
 					hire["state"] = "jumped"
 					if cosmos and cosmos.riding() == self:
 						cosmos.ride_jump(self, str(to["sys"]))
 					else:
+						if cosmos:
+							cosmos._hyperdrive().npc_flash(global_position, -global_basis.z, reach)
 						cosmos.npc_ships.erase(self)
 						queue_free()
 				elif to.has("station"):   # (a station: its pads and its port, as any trader's)
@@ -784,8 +832,8 @@ func hire_pilot() -> Variant:
 func _hire_aim() -> Vector3:
 	var to: Dictionary = hire["to"]
 	var from := _hire_from()
-	if to.has("gate"):   # (through its ring)
-		var g: Node3D = to["gate"]
+	if to.has("exit") or to.has("gate"):   # (where it jumps out)
+		var g: Node3D = to.get("exit", to.get("gate"))
 		return g.global_position if is_instance_valid(g) else from
 	if to.has("station"):
 		var st: Node3D = to["station"]
@@ -802,11 +850,14 @@ func _hire_from() -> Vector3:
 	return pl.global_position
 
 
-func _face(go: Vector3, up_: Vector3) -> void:
+const HIRE_TURN := 0.9   # (1/s: how fast a hired ride turns to its course - eased, the same at any frame rate)
+
+
+func _face(go: Vector3, up_: Vector3, delta := 1.0 / 60.0) -> void:
 	if go.length() < 0.01:
 		return
 	var f := go.normalized()
 	var u := (up_ - f * up_.dot(f)).normalized()
 	if u.length() < 0.5:
 		u = global_basis.y
-	global_basis = global_basis.slerp(Basis.looking_at(f, u), 0.15).orthonormalized()
+	global_basis = global_basis.slerp(Basis.looking_at(f, u), 1.0 - exp(-delta * HIRE_TURN)).orthonormalized()

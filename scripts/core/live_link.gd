@@ -39,7 +39,7 @@ extends Node
 ## speed, hot reload on / off.
 
 const PORT := 6070
-var watch_dirs := _tree_of(["res://scripts", "res://shaders"]) + ["res://data", "res://data/sprites"]
+var watch_dirs := _tree_of(["res://scripts", "res://shaders"]) + ["res://data"]   # (data/sprites gone - 2026-12-07: the ships and people are 3D)
 ## (The 2D game's tile sheets were cut into data/sprites here when they changed - gone with its sprites;
 ## these stay for the live session, unused, till a publish.)
 const SHEETS_DIR := "res://external/images"

@@ -1,14 +1,16 @@
 class_name CosmosShipInterior
 extends Node3D
-## The inside of your ship (the 3D game), in the Minoan way (EmpireKit's look):
-## the bridge in the nose - the captain's throne on its lit dais (E takes the
-## controls), two crew seats at the consoles under the windows, the bull's
-## banners, a hologram of the stars; through an arch the quarters (a bed, a
-## couch, shelves, a rug); then the loading bay - your cargo in the stores'
-## crates, a crane over them, lamps along the deck - and the tail's door, its
-## ramp let down when landed (the way in and out). The ship's terminals (the
-## Automaton's pages) on the bridge and in the bay. A deck for
-## CosmosWalker: floor_y / ceiling_y / confine in the ship's own space.
+## The inside of your ship (the 3D game), in the Minoan way (EmpireKit's look) - two decks
+## (ShipInteriorLook). The upper: the bridge in the nose - the captain's throne on its lit
+## dais (E takes the controls), two crew seats at the consoles under the windows, the bull's
+## banners, a hologram of the stars; through an arch the quarters (a corridor between the
+## cabins - yours, the captain's, and the crew's); the lounge (its windows, its bar). The lower, level with the tail's door: the hold - your cargo in the
+## stores' crates - the engine room (the reactor, the Fabricator and the Refinery), the
+## boarding bay and the tail's door, its ramp let down when landed (the way in and out).
+## Between them a stair, and a lift whose platform rides its shaft (step on: it takes you
+## to the other deck; come up to its gate: it comes to you). A deck for CosmosWalker:
+## floor_y / ceiling_y / confine in the ship's own space, by the walker's height - which
+## deck you're on (deck_at), on the stair (a slope), on the lift's platform (its height).
 
 const FLOOR := ShipInteriorLook.FLOOR     # (its layout: ShipInteriorLook's - its look, edited in Morpheas)
 const CEIL := ShipInteriorLook.CEIL
@@ -21,6 +23,10 @@ const SEAT := ShipInteriorLook.SEAT
 const TERMINALS := ShipInteriorLook.TERMINALS
 const HOLO := ShipInteriorLook.HOLO
 const LOCK := ShipInteriorLook.LOCK      # (the boarding bay's inner door: z, half width, height)
+const UP := ShipInteriorLook.UP          # (the upper deck's floor; FLOOR the lower's)
+const STAIR := ShipInteriorLook.STAIR
+const LIFT := ShipInteriorLook.LIFT
+const CREW := preload("res://scripts/world/life/ship_crew.gd")
 
 var ramp_down := false                   # (open and out: walkable)
 var want_open := false
@@ -91,6 +97,7 @@ func build(_accent: Color) -> void:
 	for t in TERMINALS:
 		var at: Vector3 = t[2] + Vector3(0, FLOOR, 0)
 		var l := Label3D.new()
+		l.name = "TerminalLabel"
 		l.text = t[0]
 		l.font_size = 48
 		l.pixel_size = 0.006
@@ -168,17 +175,19 @@ func build(_accent: Color) -> void:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 		_crates.append(mmi)
-	# Warm lamps (on while you're aboard - CosmosShip.set_aboard): the bridge, the quarters, the bay.
-	for l in [[Vector3(0, 1.9, -14.5), 10.0, 0.7], [Vector3(0, 1.6, -3.5), 7.0, 0.5], [Vector3(0, 2.3, 10.0), 11.0, 0.6]]:
+	# Warm lamps (on while you're aboard - CosmosShip.set_aboard): a room each (the engine room's the reactor's blue).
+	for l in ShipInteriorLook.LIGHTS:
 		var o := OmniLight3D.new()
 		o.position = l[0]
 		o.omni_range = l[1]
 		o.light_energy = l[2]
-		o.light_color = Color(1.0, 0.78, 0.55)
+		o.light_color = l[3]
 		o.shadow_enabled = false
 		o.visible = false
 		add_child(o)
 		_lights.append(o)
+	_lift_build()
+	set_meta("plan", plan_sig())
 	set_ramp(false)
 	if _cargo_wait >= 0:
 		stack_cargo(_cargo_wait)
@@ -188,15 +197,18 @@ func build(_accent: Color) -> void:
 		set_lit(true)
 
 
-## Its lamps on (you're aboard) or off (nothing in here to see from outside).
-func set_lit(on: bool) -> void:
-	if on == _lit:
+## Its lamps on (you're aboard - walking it, or at the controls: the bridge lit through its glass) or off (nothing
+## in here to see from outside); the terminals' names only to someone walking it (`labels`).
+func set_lit(on: bool, labels := true) -> void:
+	var lab := on and labels
+	if on == _lit and bool(get_meta("labels", false)) == lab:
 		return
 	_lit = on
+	set_meta("labels", lab)
 	for o: OmniLight3D in _lights:
 		o.visible = on
 	for l: Label3D in _labels:
-		l.visible = on
+		l.visible = lab
 
 
 static func dress() -> Array:
@@ -216,6 +228,9 @@ static func _console(m: EmpireKit.Mesher, at: Vector3, side: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_heal()
+	_lift_process(delta)
+	CREW.tick(self, "minoa", delta)   # (your crew: aboard while you're near or in it)
 	if want_open:
 		if door_t < 1.0:
 			door_t = minf(1.0, door_t + delta / DOOR_TIME)
@@ -316,7 +331,7 @@ func stack_cargo(units: int) -> void:
 		var side := -1.0 if j % 2 == 0 else 1.0
 		var slot := j / 2
 		var x := side * (3.85 - (slot % 2) * 1.35)
-		var z := 3.4 + (slot / 2) * 1.5 + (0.6 if slot % 2 else 0.0)
+		var z: float = [-11.0, -9.6, -4.8, -3.4][slot / 2]   # (the hold's fore half, clear of the stair and the lift - and of the way in from the cargo hatch)
 		xfs[1 if (i * 7) % 5 == 0 else 0].append(Transform3D(Basis(Vector3.UP, sin(i * 1.7) * 0.08), Vector3(x, FLOOR + row * 0.9, z)))
 	for k in 2:
 		var mm: MultiMesh = _crates[k].multimesh
@@ -327,12 +342,34 @@ func stack_cargo(units: int) -> void:
 
 # --- The walker's deck --------------------------------------------------------
 
-func _rects() -> Array:
+## The stair and the lift in the walker's form (ShipInteriorLook.on_stair / on_lift).
+static func stair_w() -> Array:
+	return [STAIR[0], STAIR[1], STAIR[2], STAIR[3], FLOOR, UP]
+
+
+static func lift_w() -> Array:
+	return [LIFT[0], LIFT[1], LIFT[2], LIFT[3], FLOOR, UP, LIFT[4]]
+
+
+## The lift's platform's height now.
+func lift_y() -> float:
+	return float(get_meta("lift_y", FLOOR))
+
+
+## The deck at ship-space `l` by its height: 1 the upper, 0 the lower (on the stair: the one it's nearer).
+func deck_at(l: Vector3) -> int:
+	return 1 if l.y > (FLOOR + UP) * 0.5 + 0.6 else 0
+
+
+func _rects(deck := 0) -> Array:
 	var out: Array = []
 	for r in ROOMS:
-		out.append([-float(r[1]), float(r[2]), float(r[1]), float(r[3])])
-	if ramp_down:
+		if int(r[5]) == deck:
+			out.append([-float(r[1]), float(r[2]), float(r[1]), float(r[3])])
+	if ramp_down and deck == 0:
 		out.append([-float(RAMP[0]), float(RAMP[1]), float(RAMP[0]), foot_z()])
+	if deck == 1:
+		out.append_array(ShipInteriorLook.nooks())   # (the lounge's window bays: out to the glass)
 	return out
 
 
@@ -341,67 +378,199 @@ func on_ramp(l: Vector3) -> bool:
 	return ramp_down and absf(l.x) <= RAMP[0] + 0.01 and l.z > RAMP[1]   # (past its foot: its foot's height - you step off level)
 
 
-## The floor's height at ship-space `l` (the ramp slopes down to the ground).
+## The floor's height at ship-space `l` (the ramp slopes down to the ground; the stair up between the decks; the lift's
+## platform where it is now; else the deck you're on).
 func floor_y(l: Vector3) -> float:
 	if on_ramp(l):
 		var k := clampf((l.z - RAMP[1]) / (foot_z() - RAMP[1]), 0.0, 1.0)
 		return lerpf(FLOOR, ramp_end_y, k)
-	return FLOOR
+	var py := lift_y()
+	if ShipInteriorLook.on_lift(lift_w(), l, py):
+		return py
+	var st := stair_w()
+	if ShipInteriorLook.on_stair(st, l, 0.6):
+		return ShipInteriorLook.stair_y(st, l.z)
+	return UP if deck_at(l) == 1 else FLOOR
 
 
 func ceiling_y(l: Vector3) -> float:
 	if on_ramp(l):
 		return floor_y(l) + 3.2
+	if ShipInteriorLook.in_shaft(lift_w(), l) or ShipInteriorLook.over_stair(stair_w(), l):
+		return float(ROOMS[2][4])   # (the stairwell, the shaft: open up to the lounge's ceiling)
+	var d := deck_at(l)
 	for r in ROOMS:
-		if l.z >= float(r[2]) - 0.01 and l.z <= float(r[3]) + 0.01 and absf(l.x) <= float(r[1]) + 0.01:
+		if int(r[5]) == d and l.z >= float(r[2]) - 0.01 and l.z <= float(r[3]) + 0.01 and absf(l.x) <= float(r[1]) + 0.01:
 			return float(r[4])
-	return CEIL
+	if d == 1:
+		for n: Array in ShipInteriorLook.nooks():
+			if l.x >= float(n[0]) - 0.01 and l.x <= float(n[2]) + 0.01 and l.z >= float(n[1]) - 0.01 and l.z <= float(n[3]) + 0.01:
+				return UP + ShipInteriorLook.NOOK_H
+	return CEIL if d == 1 else ShipInteriorLook.LOW
 
 
-## `l` kept within the rooms (and the ramp), `m` in from their walls.
+## `l` kept within the rooms of its deck (and the ramp), `m` in from their walls; on the stair, on its treads; on the
+## lift's platform, on it (off it through its gate while it stands at a deck).
 func confine(l: Vector3, m: float) -> Vector3:
+	var lf := lift_w()
+	var py := lift_y()
+	if ShipInteriorLook.on_lift(lf, l, py):
+		return ShipInteriorLook.keep_on_lift(lf, l, m, py)
+	var st := stair_w()
+	if ShipInteriorLook.on_stair(st, l, 0.6):
+		return ShipInteriorLook.keep_on_stair(st, l, m)
+	var d := deck_at(l)
 	var best := l
 	var bd := INF
-	var first := float(ROOMS[0][2])
-	var last := float(ROOMS[ROOMS.size() - 1][3])
-	for r in _rects():
+	var rects := _rects(d)
+	var first := INF
+	var last := -INF
+	for r in ROOMS:
+		if int(r[5]) == d:
+			first = minf(first, float(r[2]))
+			last = maxf(last, float(r[3]))
+	for r in rects:
 		# (margins off the side walls and the outer ends - not where rooms join)
 		var x := clampf(l.x, r[0] + m, r[2] - m)
 		# (the tail's end: a wall only while the door's shut - open, the ramp goes on from it)
-		var z := clampf(l.z, r[1] + (m if is_equal_approx(r[1], first) else 0.0), r[3] - (m if is_equal_approx(r[3], last) and not ramp_down else 0.0))
-		var d := Vector2(x - l.x, z - l.z).length()
-		if d < bd:
-			bd = d
+		var z := clampf(l.z, r[1] + (m if is_equal_approx(r[1], first) else 0.0), r[3] - (m if is_equal_approx(r[3], last) and not (d == 0 and ramp_down) else 0.0))
+		var dd := Vector2(x - l.x, z - l.z).length()
+		if dd < bd:
+			bd = dd
 			best = Vector3(x, l.y, z)
-	# The boarding bay: through its inner doorway only; round its lockers and its bench.
-	var lz: float = LOCK[0]
-	if absf(best.z - lz) < m + 0.1 and absf(best.x) > float(LOCK[1]) - m:
-		best.z = lz + (m + 0.1) * (1.0 if l.z > lz else -1.0)
-	for b: Array in ShipInteriorLook.BLOCKS:
-		var x0: float = b[0] - m
-		var z0: float = b[1] - m
-		var x1: float = b[2] + m
-		var z1: float = b[3] + m
-		if best.x > x0 and best.x < x1 and best.z > z0 and best.z < z1:
-			var opts := [[best.x - x0, Vector3(x0, best.y, best.z)], [x1 - best.x, Vector3(x1, best.y, best.z)],
-				[best.z - z0, Vector3(best.x, best.y, z0)], [z1 - best.z, Vector3(best.x, best.y, z1)]]
-			opts.sort_custom(func(a, c): return a[0] < c[0])
-			best = opts[0][1]
+	if d == 0:
+		# The boarding bay: through its inner doorway only; round its lockers and its bench.
+		var lz: float = LOCK[0]
+		if absf(best.z - lz) < m + 0.1 and absf(best.x) > float(LOCK[1]) - m:
+			best.z = lz + (m + 0.1) * (1.0 if l.z > lz else -1.0)
+	for b: Array in ShipInteriorLook.BLOCKS + ShipInteriorLook.cabin_walls():   # (its things; the cabins' walls - through their doorways only)
+		if int(b[4]) == d:
+			best = ShipInteriorLook.push_out_of(b, best, m)
+	# The stair: its well in the upper deck's floor (a railing round it - in from its top end only), the space under it
+	# in the lower's (in from its foot only); the lift's shaft - closed but where its platform stands at your deck.
+	var mm := m + 0.05
+	if d == 1:
+		best = ShipInteriorLook.push_out_of([st[0], float(st[2]) + mm, st[1], st[3]], best, m)
+	else:
+		best = ShipInteriorLook.push_out_of([st[0], st[2], st[1], float(st[3]) - mm], best, m)
+	if not ShipInteriorLook.lift_at(py, UP if d == 1 else FLOOR):
+		best = ShipInteriorLook.push_out_of([lf[0], lf[2], lf[1], lf[3]], best, m)
 	return best
 
 
-## The terminal within reach of ship-space `l`: [label, Automaton tab or device, position] or [].
+## The terminal within reach of ship-space `l` (on its deck): [label, Automaton tab or device, position] or [].
 func terminal_near(l: Vector3) -> Array:
 	for t in TERMINALS:
-		if Vector2(l.x - t[2].x, l.z - t[2].z).length() < 1.6:
+		if Vector2(l.x - t[2].x, l.z - t[2].z).length() < 1.6 and absf(l.y - (FLOOR + float(t[2].y))) < 1.2:
 			return t
 	return []
 
 
 func at_seat(l: Vector3) -> bool:
-	return Vector2(l.x - SEAT.x, l.z - SEAT.z).length() < 1.8
+	return Vector2(l.x - SEAT.x, l.z - SEAT.z).length() < 1.8 and absf(l.y - SEAT.y) < 1.4
 
 
 ## The end of the lowered ramp (ship space): stepping off it, you're outside.
 func ramp_foot() -> Vector3:
 	return Vector3(0, ramp_end_y, foot_z())
+
+
+# --- The lift (its platform, its gates: nodes of their own; its state in metas) and new code taken in -------------
+
+## Its platform and its gates (made if missing - a ship built before the lift was gets them).
+func _lift_build() -> void:
+	var lf := lift_w()
+	var w := float(lf[1]) - float(lf[0])
+	var dd := float(lf[3]) - float(lf[2])
+	var plat := get_node_or_null("LiftPlatform") as MeshInstance3D
+	if plat == null:
+		plat = MeshInstance3D.new()
+		plat.name = "LiftPlatform"
+		plat.mesh = ShipInteriorLook.lift_platform(w, dd, float(lf[6]))
+		plat.material_override = EmpireKit.mat("inside")
+		plat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(plat)
+	plat.position = Vector3((float(lf[0]) + float(lf[1])) * 0.5, lift_y(), (float(lf[2]) + float(lf[3])) * 0.5)
+	for k in 2:
+		var g := get_node_or_null("LiftGate%d" % k) as MeshInstance3D
+		if g == null:
+			g = MeshInstance3D.new()
+			g.name = "LiftGate%d" % k
+			g.mesh = ShipInteriorLook.lift_gate(dd - 0.1, 1.05)
+			g.material_override = EmpireKit.mat("inside")
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(g)
+		var ox := float(lf[0]) if float(lf[6]) < 0.0 else float(lf[1])
+		g.position = Vector3(ox + float(lf[6]) * 0.02, float(lf[4 + k]), (float(lf[2]) + float(lf[3])) * 0.5)
+
+
+## (Each frame) The lift moved along (ShipInteriorLook.lift_step: you on it, you at its gate), its platform where it is,
+## each gate down into its slot while the platform stands at its deck.
+func _lift_process(delta: float) -> void:
+	var plat := get_node_or_null("LiftPlatform") as Node3D
+	if plat == null:
+		return
+	var wl := Vector3.INF
+	var sh := get_parent()
+	var c: Node = sh.get("cosmos") if sh else null
+	var w: Node3D = c.get("walker") if c else null
+	if w != null and is_instance_valid(w) and w.get("deck") == self:
+		wl = to_local(w.global_position)
+	var lf := lift_w()
+	var py := ShipInteriorLook.lift_step(self, lf, wl, delta)
+	plat.position.y = py
+	for k in 2:
+		var g := get_node_or_null("LiftGate%d" % k) as Node3D
+		if g == null:
+			continue
+		var y := float(lf[4 + k])
+		var open := ShipInteriorLook.lift_at(py, y)
+		var gk := move_toward(float(g.get_meta("open", 0.0)), 1.0 if open else 0.0, delta * 2.5)
+		g.set_meta("open", gk)
+		g.position.y = y - 1.08 * smoothstep(0.0, 1.0, gk)
+
+
+## What its build follows (the layout's constants): changed by new code - it's made again (live code).
+static func plan_sig() -> String:
+	return str([ROOMS, STAIR, LIFT, TERMINALS, HOLO, ShipInteriorLook.LIGHTS, ShipInteriorLook.BLOCKS, ShipInteriorLook.RECESS, ShipInteriorLook.CABINS, MinoanShip.LOUNGE_PORTS]).md5_text()   # (RECESS: the mesh's own fixes - its version)
+
+
+## Built by older code (its plan another): the rooms' mesh made anew on a worker, then everything in it made again -
+## you're kept where you stand.
+func _heal() -> void:
+	if not built:
+		return
+	var plan := plan_sig()
+	if str(get_meta("plan", "")) == plan:
+		return
+	if str(Engine.get_meta("ship_rooms_plan", "")) != plan:
+		if _task >= 0:
+			Jobs.wait(_task)
+			_task = -1
+		_arrays = []
+		Engine.set_meta("ship_rooms_plan", plan)
+		start_dress(true)
+	if not dress_ready():
+		return
+	for ch in get_children():
+		remove_child(ch)
+		ch.queue_free()
+	_labels = []
+	_lights = []
+	_leaves = []
+	_struts = []
+	_crates = []
+	var lit := _lit
+	_lit = false
+	build(_accent_of())
+	if lit:
+		set_lit(true, bool(get_meta("labels", true)))
+	var sh := get_parent()
+	var c: Node = sh.get("cosmos") if sh else null
+	if c and c.has_method("_cargo_units"):
+		stack_cargo(int(c.call("_cargo_units")))
+
+
+func _accent_of() -> Color:
+	var sh := get_parent()
+	return sh.get("_accent") if sh and sh.get("_accent") is Color else Color.WHITE

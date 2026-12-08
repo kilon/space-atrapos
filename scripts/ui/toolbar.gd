@@ -99,14 +99,18 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## 1-9 (Keybinds' slot_1..9): that slot pressed - unless a menu took the key.
+## 1-9 (Keybinds' slot_1..9): that slot pressed - unless a menu took the key. In flight the bar's
+## hidden (the minimap in its place: "flight_keys") but its keys are still the ship's.
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or data == null or not (event is InputEventKey or event is InputEventJoypadButton):
+	var keys_on: bool = is_visible_in_tree() or (get_meta("flight_keys", false) and get_parent() is CanvasLayer and get_parent().visible)
+	if not keys_on or data == null or not (event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if not event.is_pressed() or event.is_echo():
 		return
 	var i: int = Keybinds.slot_pressed(event)
 	if i >= 0:
+		var cos := _cosmos()
+		foot = cos != null and cos.get("walker") != null   # (as now: a hidden bar isn't looked at - in flight the ship's, never the automaton's tools)
 		press(i)
 		get_viewport().set_input_as_handled()
 

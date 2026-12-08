@@ -6,16 +6,16 @@
  },
  "blocks": {
   "const BRONZE": {
-   "hash": "4ee087c8b56f",
-   "role": "The materials (albedo, metal, roughness, glow, recolour slot), the wearers' fits (head centre and radii, forearm centre and radius), the sizes and the blades' shape, and the bones' rest places for Morpheas's layout.",
-   "change": "Retune a material or a fit here; FIT's key is the model id (EquipRig.wearer_of)."
+   "hash": "112c18b99bc2",
+   "role": "The materials (albedo, metal, roughness, glow, recolour slot - WeaponLook uses them too), the wearers' fits (head centre and radii, forearm centre and radius), the sizes, the weapons handed on to WeaponLook (WEAPON, WEAPON_ITEMS), and the bones' rest places for Morpheas's layout.",
+   "change": "Retune a material or a fit here; FIT's key is the model id (EquipRig.wearer_of). A new weapon goes in weapon_look.gd and WEAPON_ITEMS."
   },
   "func build": {
-   "hash": "9bf2c928edf3",
-   "role": "Makes one piece's parts for a wearer.",
-   "how": "Picks the fit (given, or the wearer's, or the default) and calls the piece's maker by its kind; returns the parts (bone, arrays, field), a weapon's span along its haft and a gun's muzzle.",
-   "why": "One entry point for the game (EquipRig) and Morpheas.",
-   "change": "Add a kind's case here."
+   "hash": "6ba1120c7787",
+   "role": "Makes one piece's parts for a wearer - a weapon's by WeaponLook.",
+   "how": "Picks the fit (given, or the wearer's, or the default) and calls the piece's maker by its kind; a weapon (WEAPON_ITEMS) is handed on to weapon_look.gd's build, loaded by path. Returns the parts (bone, arrays, field), a weapon's span along its haft and a gun's muzzle.",
+   "why": "One entry point for the game (EquipRig) and Morpheas; the weapons are assets of their own (their skeletons and clips) but EquipRig still asks here for everything a character wears.",
+   "change": "Add an armour kind's case here; a weapon's in weapon_look.gd."
   },
   "func has_look": {
    "hash": "5a555ecbe7ef",
@@ -51,34 +51,6 @@
    "how": "The emitter a disc of rims and a glowing ring on the forearm's outside; the field a shallow lens grid with UVs across it, marked 'field' (its own material).",
    "why": "The field drawn apart so it can glow, shimmer and fade with its charge.",
    "change": "The lens's size and sag: rad and sag."
-  },
-  "func _gun": {
-   "hash": "964986bf5acc",
-   "role": "The pistols and the marksman's rifle, on the gun bone.",
-   "how": "Boxes, lathes and tubes along Y (the barrel), the grip at the origin; glowing strips by the type of shot; the span and the muzzle given back.",
-   "why": "The same bone and frame the clips hold the automaton's rifle by: held, aimed and fired with no new clips.",
-   "change": "The muzzle when the barrel changes."
-  },
-  "func _bez": {
-   "hash": "038c0cc81534",
-   "role": "A point on a quadratic curve.",
-   "how": "The quadratic Bezier of a, c, b at t.",
-   "why": "The labrys's crescent edges.",
-   "change": "-"
-  },
-  "func _labrys": {
-   "hash": "d74e26eef157",
-   "role": "The double axe: a haft and two crescent blades either side.",
-   "how": "The haft a tube; each blade a polygon (a butterfly crescent from _bez curves) made into a thick blade, a storm one with glowing veins.",
-   "why": "Its blades across the haft read as the Minoan labrys from every side.",
-   "change": "BLADE_MID / HALF / OUT / BULGE at the top."
-  },
-  "func _spear": {
-   "hash": "29f4e3f3afb2",
-   "role": "The dory and the lightning spear: an ash haft, a bronze or steel head, a butt spike.",
-   "how": "Tubes for the haft and its bindings, a lathed socket, a leaf blade, the lightning one's glowing coil.",
-   "why": "Long enough to out-reach an axe, short enough to sling on the back.",
-   "change": "The haft's length: its two ends (and the span)."
   },
   "class Mesher": {
    "hash": "76b59297fca5",

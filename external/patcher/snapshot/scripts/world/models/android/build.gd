@@ -3,13 +3,22 @@ extends RefCounted
 ## skinned to the rig's bones, the clips (moves.gd) solved and baked (rig.gd), and the facts model.json held - as the
 ## node tree the old .glb imported as: root Node3D <id> > "Rig" > "Skeleton3D" > "Body" (+ "Detail") MeshInstance3Ds,
 ## and "AnimationPlayer" (its clips in the default library, tracks "Rig/Skeleton3D:<bone>" position / rotation
-## (/ scale)). Its gear (the rifle, the labrys) as scenes of their own: the same skeleton, its mesh, no clips.
+## (/ scale)).
+## Its gear - every weapon and carried piece (GEAR: the rifles, the bow, the quiver, the labryses) - is an asset of its
+## own, made apart from the character by a maker of its own (weapons/<name>.gd) with its wearer's palette and makers:
+## root Node3D <gear id> > "Rig" > "Skeleton3D" (its OWN bones: the root - "grip", where it's held - and its moving
+## pieces: a magazine, a stock, a bow's limbs and string, an axe's head) > its mesh, in the weapon's space (the root at
+## the origin: x its side, y the muzzle / haft, z its top), and "AnimationPlayer" with its own clips (fold, reload,
+## draw). The game puts it on a character at run time on a socket bone (its facts' "socket": "gun" in the hands, "chest"
+## on the back, the Minotaur's "labrys") - CosmosModels.gear_parts: the root on the socket, a piece on the wearer's bone
+## of the same name if it has one (the automaton's folding rifle), else riding the socket.
 ##
 ##   const Build := preload("res://scripts/world/models/android/build.gd")
-##   Build.build(id, skin_script = null) -> {"scene": PackedScene, "info": Dictionary, "gear": {gear_id: {"scene", "info"}}}
-##       id: an art id ("player" - the automaton - "pirate", "minoan"...; a gear id builds its owner and gives the
-##       gear's; skin_script: its skin's code to use instead of the file's - Morpheas's copy as edited). Safe on a
-##       worker thread: nodes made off the tree, packed at the end.
+##   Build.build(id, skin_script = null, maker = null) -> {"scene": PackedScene, "info": Dictionary}
+##       id: an art id ("player" - the automaton - "pirate", "minoan"...) or a gear id ("rifle", "minoan_bow"...);
+##       skin_script: its skin's code to use instead of the file's - Morpheas's copy as edited; maker: a gear's
+##       maker (weapons/<name>.gd) as edited. Safe on a worker thread: nodes made off the tree, packed at the end.
+##   Build.gear_of(id) -> the gear a character carries.
 ##   Build.motion(skin_name, skin, rig = null) -> {"rig", "clips", "frames", "anims", "facts"} - the clips alone.
 ## No class_name.
 
@@ -20,13 +29,55 @@ const SRC := "res://scripts/world/models/android/"
 
 ## The art id -> its skin (build.py's {"automaton": "player"} the other way); every other id is its skin's name.
 const SKIN_OF := {"player": "automaton"}
-const GEAR_OWNER := {"rifle": "player", "minotaur_labrys": "minotaur"}
+## Every gear: [its maker (weapons/<name>.gd), the art id it's made for - whose skin's palette and makers it's made
+## with, and who carries it]. (Characters.GEAR_OF: the same, gear -> wearer.)
+const GEAR := {
+	"rifle": ["rifle", "player"],
+	"pirate_rifle": ["pirate_rifle", "pirate"],
+	"minotaur_labrys": ["minotaur_labrys", "minotaur"],
+	"minoan_rifle": ["minoan_rifle", "minoan"], "minoan_bow": ["minoan_bow", "minoan"],
+	"minoan_quiver": ["minoan_quiver", "minoan"], "minoan_axe": ["minoan_axe", "minoan"],
+	"guard_rifle": ["minoan_rifle", "guard"], "athenian_rifle": ["minoan_rifle", "athenian"],
+	"spartan_rifle": ["minoan_rifle", "spartan"], "mycenaean_rifle": ["minoan_rifle", "mycenaean"],
+	"ionian_rifle": ["minoan_rifle", "ionian"], "cycladic_rifle": ["minoan_rifle", "cycladic"],
+	"fishing_rod": ["fishing_rod", "player", "held"],
+}
 const ELEVATION := 22.0
 const MUZZLE := Vector3(0.0, 0.785, 0.08)     # (the rifle's muzzle, the gun bone's axes)
 
 
 static func skin_name(id: String) -> String:
 	return SKIN_OF.get(id, id)
+
+
+## The gear character `id` carries (GEAR's for it - not what it only holds now and then: held_of), sorted.
+static func gear_of(id: String) -> Array:
+	var out: Array = []
+	for g in GEAR:
+		if str(GEAR[g][1]) == id and not _held(g):
+			out.append(g)
+	out.sort()
+	return out
+
+
+## The gear made for character `id` that's only in its hands now and then (GEAR's third word "held": the fishing
+## rod) - never merged onto it; the game puts it in the hand while it's used (cosmos_fishing.gd).
+static func held_of(id: String) -> Array:
+	var out: Array = []
+	for g in GEAR:
+		if str(GEAR[g][1]) == id and _held(g):
+			out.append(g)
+	out.sort()
+	return out
+
+
+static func _held(g: String) -> bool:
+	return (GEAR[g] as Array).size() > 2 and str(GEAR[g][2]) == "held"
+
+
+## A gear's maker (weapons/<name>.gd).
+static func weapon_script(gid: String) -> GDScript:
+	return load(SRC + "weapons/%s.gd" % GEAR[gid][0]) if GEAR.has(gid) else null
 
 
 static func load_skin(name: String) -> Object:
@@ -38,9 +89,9 @@ static func load_skin(name: String) -> Object:
 
 # ---------------------------------------------------------------- the whole character
 
-static func build(id: String, skin_script: GDScript = null) -> Dictionary:
-	if GEAR_OWNER.has(id):
-		return (build(GEAR_OWNER[id]).get("gear", {}) as Dictionary).get(id, {})
+static func build(id: String, skin_script: GDScript = null, maker: GDScript = null) -> Dictionary:
+	if GEAR.has(id):
+		return build_gear(id, maker, skin_script)
 	var sname := skin_name(id)
 	var skin: Object = skin_script.new() if skin_script != null else load_skin(sname)   # (Morpheas: its code as edited)
 	if skin == null:
@@ -79,8 +130,7 @@ static func build(id: String, skin_script: GDScript = null) -> Dictionary:
 	times["fit"] = r.fit_stats.duplicate()
 	# The meshes (build.py export(): the body, the detail layer, the gear - each its own).
 	var t2 := Time.get_ticks_usec()
-	var gear_def: Dictionary = Rig._sv(skin, "GEAR", {})
-	var meshes: Dictionary = k.export_meshes(made, gear_def)
+	var meshes: Dictionary = k.export_meshes(made)   # (its gear: assets of their own - build_gear)
 	var bone_index := {}
 	for i in r.ORDER.size():
 		bone_index[r.ORDER[i]] = i
@@ -120,47 +170,186 @@ static func build(id: String, skin_script: GDScript = null) -> Dictionary:
 	var ps := PackedScene.new()
 	ps.pack(root)
 	root.free()
-	# The gear: each a scene of its own - the character's skeleton, its mesh, no clips.
-	var gear_out := {}
-	var regions := {}
-	for p in made:
-		regions[p.name] = true
-	var gids: Array = (meshes.get("gear", {}) as Dictionary).keys()
-	gids.sort()
-	if not gids.is_empty():
-		info["gear"] = gids
-	for g in gids:
-		var gm = meshes["gear"][g]
-		var cap: String = g.substr(0, 1).to_upper() + g.substr(1).to_lower()
-		var node_name := cap + "_001" if regions.has(cap) else cap
-		var groot := Node3D.new()
-		groot.name = g
-		var grig := Node3D.new()
-		grig.name = "Rig"
-		groot.add_child(grig)
-		var gsk := skeleton(r)
-		grig.add_child(gsk)
-		gsk.add_child(mesh_node(node_name, g + "_" + node_name, gm, bone_index, skin_of(r), mats, k.MATS))
-		_own(groot, groot)
-		var gps := PackedScene.new()
-		gps.pack(groot)
-		groot.free()
-		var gused := {}
-		for m in gm.mats:
-			gused[m] = true
-		if ink != "":
-			gused[ink] = true
-		var gu: Array = gused.keys()
-		gu.sort()
-		var gb: Array = gm.groups.keys()
-		gb.erase("ink")
-		gb.sort()
-		gear_out[g] = {"scene": gps, "info": {"kind": "gear", "for": [id], "bones": gb, "materials": k.material_table(gu),
-				"triangles": triangles(gm), "fps": Bones.FPS, "clips": {}}}
+	var gl := gear_of(id)
+	if not gl.is_empty():
+		info["gear"] = gl
+	var hl := held_of(id)
+	if not hl.is_empty():
+		info["held"] = hl
 	times["meshes"] = Time.get_ticks_usec() - t2
 	times["all"] = Time.get_ticks_usec() - t0
 	info["build_us"] = times
-	return {"scene": ps, "info": info, "gear": gear_out}
+	return {"scene": ps, "info": info}
+
+
+# ---------------------------------------------------------------- a gear (a weapon, a quiver): an asset of its own
+
+## Gear `gid` made by its maker (`maker`: as edited, else weapons/<name>.gd) with its wearer's palette and makers
+## (`skin_script`: as edited, else the wearer's skin) - on its own skeleton (the maker's ROOT and bones()), in its own
+## space (the wearer's SOCKET bone's at rest: its root at the origin), with its own clips (CLIPS, pose()).
+## {"scene", "info": {kind "gear", for, socket, root, bones, materials, triangles, fps, clips, weapon}}.
+static func build_gear(gid: String, maker: GDScript = null, skin_script: GDScript = null) -> Dictionary:
+	if not GEAR.has(gid):
+		return {}
+	var W: GDScript = maker if maker != null else weapon_script(gid)
+	var wearer: String = GEAR[gid][1]
+	var skin: Object = skin_script.new() if skin_script != null else load_skin(skin_name(wearer))
+	if W == null or skin == null:
+		push_error("build_gear: %s can't be made" % gid)
+		return {}
+	var t0 := Time.get_ticks_usec()
+	var r = Rig.for_skin(skin)
+	var k = load(SRC + "kit.gd").new()
+	k.clear()
+	k.REST = r.REST
+	k.PARENT = r.PARENT
+	var ex := {}
+	for n in r.EXTRA:
+		ex[n] = Bones.as_array(r.EXTRA[n])
+	k.EXTRA = ex
+	k.GUN_FOLD = r.GUN_FOLD
+	k.POD = r.POD
+	skin.materials(k)
+	var socket: String = W.SOCKET
+	var root_name: String = W.ROOT
+	W.make(skin, k)
+	k.bake_decals()
+	k.rig_parts()
+	# Its parts joined, each on its bone (the socket's parts on the root).
+	var pm = k.poly()
+	for name in k.OBJECTS.keys():
+		var ob = k.OBJECTS[name]
+		if not ob.rigged or ob.bone == null:
+			continue
+		var me = ob.world()
+		if me == ob.mesh:
+			me = me.copy()
+		var b := str(ob.bone)
+		me.set_group(root_name if b == socket else b, 1.0)
+		pm.append(me)
+	# Into its own space: the socket bone's (its rest - Blender's axes and the bone's are the same frame in Godot: the
+	# mesh turned back by what surfaces() turns it).
+	pm.transform((r.REST[socket] as Transform3D).affine_inverse())
+	if W.get_script_method_list().any(func(d): return d["name"] == "weights"):
+		W.weights(pm)
+	pm.transform(Transform3D(Bones.TO_GODOT.inverse(), Vector3.ZERO))
+	var bones: Dictionary = W.bones(skin, r)
+	var order := gear_order(root_name, bones)
+	var bone_index := {}
+	for i in order.size():
+		bone_index[order[i]] = i
+	var mats := {}
+	var root := Node3D.new()
+	root.name = gid
+	var rig_node := Node3D.new()
+	rig_node.name = "Rig"
+	root.add_child(rig_node)
+	var sk := gear_skeleton(order, bones)
+	rig_node.add_child(sk)
+	var node_name: String = "".join(Array(gid.split("_")).map(func(w): return str(w).capitalize()))
+	sk.add_child(mesh_node(node_name, gid + "_" + node_name, pm, bone_index, gear_skin(order, bones), mats, k.MATS))
+	var clips: Dictionary = W.CLIPS
+	var facts := {}
+	if not clips.is_empty():
+		root.add_child(gear_player(order, bones, clips, func(c: String, t: float) -> Dictionary: return W.pose(c, t, skin, r)))
+		for c in clips:
+			facts[c] = {"n": int(round(float(clips[c][0]) * Bones.FPS)) + 1, "loop": bool(clips[c][1]), "gun": false, "marks": {}, "air": [], "points": {}}
+	_own(root, root)
+	var ps := PackedScene.new()
+	ps.pack(root)
+	root.free()
+	var used: Array = pm.mats.duplicate()
+	used.sort()
+	var info := {"kind": "gear", "for": [wearer], "socket": socket, "root": root_name, "bones": order, "weapon": str(GEAR[gid][0]),
+			"materials": k.material_table(used), "triangles": triangles(pm), "fps": Bones.FPS, "clips": facts,
+			"build_us": {"all": Time.get_ticks_usec() - t0}}
+	return {"scene": ps, "info": info}
+
+
+## A gear's bones in order (its root first, each after its parent): `bones` {name: [parent, pivot]}.
+static func gear_order(root_name: String, bones: Dictionary) -> PackedStringArray:
+	var order := PackedStringArray([root_name])
+	var left: Array = bones.keys()
+	while not left.is_empty():
+		var moved := false
+		for n in left.duplicate():
+			if str(bones[n][0]) in order:
+				order.append(str(n))
+				left.erase(n)
+				moved = true
+		if not moved:   # (a parent it hasn't: on the root)
+			for n in left:
+				order.append(str(n))
+			break
+	return order
+
+
+## A bone's place in the gear's space (its pivot; the root's the origin).
+static func _pivot(bones: Dictionary, name: String) -> Vector3:
+	return bones[name][1] if bones.has(name) else Vector3.ZERO
+
+
+## The gear's Skeleton3D: every bone at its pivot, the gear's own axes (each rest against its parent), posed at rest.
+static func gear_skeleton(order: PackedStringArray, bones: Dictionary) -> Skeleton3D:
+	var sk := Skeleton3D.new()
+	sk.name = "Skeleton3D"
+	for n in order:
+		sk.add_bone(n)
+	for i in order.size():
+		var n := order[i]
+		var at := _pivot(bones, n)
+		if i > 0:
+			var par: String = str(bones[n][0]) if order.has(str(bones[n][0])) else order[0]
+			sk.set_bone_parent(i, order.find(par))
+			at -= _pivot(bones, par)
+		var t := Transform3D(Basis.IDENTITY, at)
+		sk.set_bone_rest(i, t)
+		sk.set_bone_pose_position(i, at)
+		sk.set_bone_pose_rotation(i, Quaternion.IDENTITY)
+	return sk
+
+
+## Its Skin: a bind a bone, by name - the inverse of its rest in the gear's space.
+static func gear_skin(order: PackedStringArray, bones: Dictionary) -> Skin:
+	var s := Skin.new()
+	for n in order:
+		s.add_named_bind(n, Transform3D(Basis.IDENTITY, -_pivot(bones, n)))
+	return s
+
+
+## Its clips (`clips` {name: [length s, loops]}), keyed at 30 fps from `pose` (Callable(clip, t) -> {bone: its place
+## against its parent}): a position and a rotation track for every bone a clip moves, on "Rig/Skeleton3D:<bone>".
+static func gear_player(order: PackedStringArray, bones: Dictionary, clips: Dictionary, pose: Callable) -> AnimationPlayer:
+	var anims := {}
+	for c in clips:
+		var length := float(clips[c][0])
+		var n := int(round(length * Bones.FPS)) + 1
+		var frames: Array = []
+		var moved := {}
+		for i in n:
+			var p: Dictionary = pose.call(str(c), length * float(i) / float(maxi(n - 1, 1)))
+			frames.append(p)
+			for b in p:
+				moved[b] = true
+		var a := Animation.new()
+		a.length = length
+		a.loop_mode = Animation.LOOP_LINEAR if bool(clips[c][1]) else Animation.LOOP_NONE
+		for b in order:
+			if not moved.has(b):
+				continue
+			var par: String = str(bones[b][0]) if bones.has(b) else ""
+			var rest := Transform3D(Basis.IDENTITY, _pivot(bones, b) - (_pivot(bones, par) if par != "" else Vector3.ZERO))
+			var tp := a.add_track(Animation.TYPE_POSITION_3D)
+			a.track_set_path(tp, "Rig/Skeleton3D:" + b)
+			var tr := a.add_track(Animation.TYPE_ROTATION_3D)
+			a.track_set_path(tr, "Rig/Skeleton3D:" + b)
+			for i in n:
+				var t := length * float(i) / float(maxi(n - 1, 1))
+				var xf: Transform3D = (frames[i] as Dictionary).get(b, rest)
+				a.position_track_insert_key(tp, t, xf.origin)
+				a.rotation_track_insert_key(tr, t, xf.basis.get_rotation_quaternion())
+		anims[str(c)] = a
+	return animation_player(anims)
 
 
 ## A merged part as rig.gd tries things out on it (its rest shape, armature space).

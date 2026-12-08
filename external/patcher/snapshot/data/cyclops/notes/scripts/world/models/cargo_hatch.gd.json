@@ -1,0 +1,59 @@
+{
+ "file": {
+  "role": "A ship's cargo hatch: the door in its starboard flank into the hold, separate from the stern ramp. It works out the hatch's points (for the station's loader and for walking in), makes its leaf's mesh, and swings the leaf open (out and down, level - a lip for crates) or shut each frame. Your ship (CosmosShip) and the NPC ships (CosmosNpcShip) both use it, loaded by path.",
+  "principles": "- No class name: loaded by path, so it hot-reloads into a running game.\n- The hole in the hull is ShipKit.fuselage's (the design's lay \"hatch\": z0, z1, y0, y1, x) and the passage through the hold's wall is the insides' (ShipInteriorLook.hatch_passage); this file only reads that lay, so the hull, the insides and the leaf always agree.\n- Nothing new on the live ships: the leaf is a child node found by name (\"CargoHatch\", made if missing), its state the ship's metas (\"cargo_to\" the goal, \"cargo_k\" where it is).\n- Leaves are shared meshes, one per size; time-paced, not frame-paced.",
+  "change": "- To move or resize the hatch, change the hull design's lay \"hatch\" (MinoanShip, EmpireHulls), not this file.\n- Open or shut it through the ships' set_cargo_open (it sets \"cargo_to\"); read cargo_open_k for how far it is.\n- tests/test_ships.gd checks the door and the loader's walk in."
+ },
+ "blocks": {
+  "const OPEN_TIME": {
+   "hash": "7b7409ab06ca",
+   "role": "How long the hatch takes to swing from shut to open (2.4 s) and how thick its leaf is.",
+   "change": "Raise `OPEN_TIME` for a slower door; the station's loader waits on cargo_open_k, so it adapts. `LEAF_T` also sets the lip's height above the sill in `door_of` - keep them together."
+  },
+  "var _meshes": {
+   "hash": "d5d013a5794e",
+   "role": "The leaves' meshes, one per size (\"w/h\"), shared by every ship with that hatch.",
+   "change": "Leave it to `leaf_mesh`; empty it to see a changed leaf design on ships made afterwards (live leaves keep their mesh until rebuilt)."
+  },
+  "func door_of": {
+   "hash": "68da42cd1b2d",
+   "role": "The hatch's points in ship space: where its sill meets the hull, which way is out, its width and height, the lip (the open leaf's outer edge) and a spot just inside on the hold's floor.",
+   "how": "Takes the middle of the lay's z0..z1 at the sill's height y0 on the hull's face x, points out along +x (starboard), and puts the lip one leaf's height out from the sill (the leaf lies flat when open) and `inside` a metre in from the hold's wall `hold_x`. An empty lay gives an empty dictionary.",
+   "why": "The loader in the station and the walker need the same points the leaf swings to; computing them from the lay alone keeps them right for every hull without building anything.",
+   "change": "If the leaf opens a different way (e.g. upward), change `lip` and `out` here with `step`'s rotation. Callers check for an empty result - ships without a hatch."
+  },
+  "func leaf_mesh": {
+   "hash": "d76509359575",
+   "role": "Builds (once per size) the hatch's leaf: a plate in an iron frame, a coloured band outside, treads across its inside, hazard stripes along its edges and three hinge knuckles at its sill.",
+   "how": "An EmpireKit.Mesher draws boxes and cylinders with its colour slots (MAIN, IRON, ACCENT, STEEL, HAZARD) with the hinge line at the origin, the leaf rising +y and its outer face at x 0; the treads are spaced every 0.3 m. The result is cached under its size.",
+   "why": "With the hinge at the origin, swinging it open is a single rotation about z. Colour slots let the empire's hull material paint it like the rest of the ship. One shared mesh per size keeps the draw cheap.",
+   "change": "Keep the hinge at the origin and the outer face at x 0, or `step`'s rotation and `door_of`'s lip go wrong. Add detail with more `boxat` / `cyl` calls in the slots; the cache key is the size, so restart the cache (`_meshes`) to see edits."
+  },
+  "func step": {
+   "hash": "e00ecea57736",
+   "role": "Each frame: makes the ship's leaf if it's missing, places it at the hatch, moves it toward open or shut as the ship's \"cargo_to\" meta asks - and its floodlight with it.",
+   "how": "Finds \"CargoHatch\" under `holder` (else makes it, a little larger than the hole so it covers the edges, painted with the empire's hull material), sets its position at the sill, moves \"cargo_k\" toward \"cargo_to\" by delta / OPEN_TIME and rotates the leaf a quarter turn outward about its sill, eased with smoothstep; then `_lamp` with the same openness.",
+   "why": "Made-if-missing and state in metas obey the live-reload rule (no new member variables on live ships); repositioning every frame follows a rebuilt hull. Time-paced so it opens in the same time at any frame rate.",
+   "change": "Call it every frame from the ship's process with the same `holder` (the node the hull mesh hangs from). To change the swing, change the rotation and keep `door_of` in step."
+  },
+  "func _lamp": {
+   "role": "The cargo door's floodlight: a hooded lamp on the hull over the doorway, lighting the lip, the deck below and the loader at work while the hatch is open.",
+   "how": "Finds \"CargoLamp\" under `holder` (else makes it: the hood's mesh and a SpotLight3D \"Flood\" - warm, 14 m, 58 degrees, no shadows, faded out past 120 m - aimed down and out); places it 0.45 m over the hatch's top, turned so its -z faces off the starboard flank; the light shown once the hatch starts opening, its energy rising with the first third of its swing.",
+   "why": "A port's hall is dim at the ship's flank, under its hull; the loader's work should be seen. Shadowless and faded with distance: cheap, and never one of the few shadowed lights.",
+   "change": "Its aim is the Flood's x rotation; its brightness `light_energy` (4 open). Keep it shadowless (the frame-rate habits: shadows only near).",
+   "hash": "69411b8056e2"
+  },
+  "var _hood": {
+   "role": "The floodlight's hood mesh, made once and shared by every ship.",
+   "change": "Cleared only by a restart or a script reload; `_hood_mesh` remakes it when empty.",
+   "hash": "7bae7a601599"
+  },
+  "func _hood_mesh": {
+   "role": "(A mesh) The floodlight's hood: a bracket on the hull, a steel housing, its lit face under it.",
+   "how": "EmpireKit.Mesher boxes - the bracket (IRON), the housing (STEEL), the lit face (LAMP, white tone) - committed once into the shared `_hood`.",
+   "why": "Zones of the hull's own material: painted like the ship, no new material to compile (CosmosWarm already draws the hull's).",
+   "change": "Its -z is outward from the hull, +y up; keep the lit face under the housing where the Flood light shines from.",
+   "hash": "91a847897848"
+  }
+ }
+}

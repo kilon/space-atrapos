@@ -1,7 +1,7 @@
 class_name CosmosHud
 extends Control
 ## The 3D game's flight display (Cosmos): markers on the planets, moons, the
-## star, stations and gates (name and distance; the target boxed, an arrow at
+## star and stations (name and distance; the target boxed, an arrow at
 ## the edge when it's off screen), the stick reticle, and a panel - speed,
 ## throttle, the drive's state, the altitude over a planet, the target. H
 ## shows the controls. Redrawn at 60 Hz (UI.redraw_due).
@@ -79,6 +79,19 @@ func _process(delta: float) -> void:
 			note = ""
 	if UI.redraw_due(self):
 		queue_redraw()
+	if Engine.get_process_frames() % 20 == 0 and cosmos and cosmos.get("hud2d"):   # (the minimap: made when missing)
+		load("res://scripts/world/player/flight_minimap.gd").ensure(cosmos.hud2d, cosmos)
+	if Engine.get_process_frames() % 20 == 10 and cosmos and not has_node("NavList"):   # (the navigation list, left: made when missing)
+		var nl: Control = load("res://scripts/world/player/nav_list.gd").new()
+		nl.name = "NavList"
+		nl.set("cosmos", cosmos)
+		add_child(nl)
+
+
+## How high the bottom middle is taken (the minimap's top, in flight; else the toolbar's): the lines over it go above.
+func _low_top(vs: Vector2) -> float:
+	var m: Control = cosmos.hud2d.get_node_or_null("FlightMinimap") if cosmos and cosmos.get("hud2d") else null
+	return m.get_global_rect().position.y if m and m.visible else vs.y - 110.0
 
 
 func _draw() -> void:
@@ -116,7 +129,9 @@ func _draw_all() -> void:
 	# Markers.
 	var raw: Variant = cosmos.target
 	var tgt: Node3D = raw if is_instance_valid(raw) else null
-	for b: Node3D in cosmos.bodies():
+	var sb: Variant = cosmos.get("sandbox")
+	var quiet: bool = cosmos.walker != null and not (sb != null and sb.get("scan_marks") is Array and not (sb.scan_marks as Array).is_empty())
+	for b: Node3D in ([] if quiet else cosmos.bodies()):   # (on foot: the bodies' marks only while a scan's are up - none through walls)
 		if not _marked(b, tgt):
 			continue
 		var p := b.global_position
@@ -165,7 +180,7 @@ func _draw_all() -> void:
 		if ship.well[1] != null and float(ship.well[0]) < 0.9:
 			var g := "Gravity well: %s - %d%% speed" % [cosmos.label_of(ship.well[1]), roundi(float(ship.well[0]) * 100.0)]
 			var gw := _font.get_string_size(g, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			_text(Vector2(c.x - gw * 0.5, vs.y - 190.0), g, 18, WARN)
+			_text(Vector2(c.x - gw * 0.5, minf(vs.y - 190.0, _low_top(vs) - 52.0)), g, 18, WARN)
 	# A targeted ship: where to aim to hit it (the lead), and its shields and hull.
 	if (tgt is CosmosNpcShip or tgt is CosmosMonster) and is_instance_valid(tgt):
 		var lead: Vector3 = cosmos.ship_aim()
@@ -237,7 +252,7 @@ func _draw_readout(tgt: Node3D) -> void:
 	for n in kinds:
 		parts.append("%s%s" % [n, (" x%d" % kinds[n]) if kinds[n] > 1 else ""])
 	var missiles: int = CosmosGame.data.count("missile") if CosmosGame.data else 0
-	_text(Vector2(gr.position.x - 40, gr.end.y + 52), ", ".join(parts) + ("   Missiles: %d" % missiles if missiles > 0 or ship.guns.any(func(gg): return gg["ammo"] != "") else ""), 16, ACCENT)
+	_text(Vector2(x, line), ", ".join(parts) + ("   Missiles: %d" % missiles if missiles > 0 or ship.guns.any(func(gg): return gg["ammo"] != "") else ""), 16, ACCENT)
 	# (the target: its own window under this - CosmosTargetView)
 
 
@@ -542,7 +557,7 @@ func _draw_prompt(vs: Vector2, c: Vector2) -> void:
 	if hint == "":
 		return
 	var hw := _font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	_text(Vector2(c.x - hw * 0.5, vs.y - 150.0), hint, 22, ACCENT if hint.contains(": ") and not hint.begins_with("Landing") else WARN)
+	_text(Vector2(c.x - hw * 0.5, minf(vs.y - 150.0, _low_top(vs) - 14.0)), hint, 22, ACCENT if hint.contains(": ") and not hint.begins_with("Landing") else WARN)
 
 
 ## On foot: the planet, the way back to the ship, the controls.
@@ -1504,7 +1519,7 @@ var _icons: Texture2D           # (CompassIcons' atlas, made with the HUD)
 
 
 ## What's known round you, on the compass bar at its bearing, each its own icon (CompassIcons): the
-## markers' things - the star, worlds, moons, gas giants, stations, gates, traders, pirates, monsters,
+## markers' things - the star, worlds, moons, gas giants, stations, traders, pirates, monsters,
 ## lairs, your ship from outside it, towns - and on foot the scanner's finds (ore and veins gold,
 ## caves, dungeons, camps, creatures) and the package's destination; hostile in red, the target
 ## ringed, its distance under the bar - past the bar's end, an arrow there.
@@ -1564,6 +1579,12 @@ func compass_marks() -> Array:
 		if brg >= 0.0 and out.size() < COMPASS_MARKS:
 			out.append([brg, "port", ACCENT, false, at.distance_to(m[0])])
 			names.append(str(m[1]))
+	var wk: Node = cosmos.get_node_or_null("Sea/Kraken/Wrecks")   # (the wrecks you know of - sea_wrecks.gd)
+	for m: Array in (wk.marks() if wk else []):
+		var brg := bearing(fr, (m[0] as Vector3) - at)
+		if brg >= 0.0 and out.size() < COMPASS_MARKS:
+			out.append([brg, "ship", ORE_GOLD, false, at.distance_to(m[0])])
+			names.append(str(m[1]))
 	var dest: Variant = package_dest()
 	if dest != null and out.size() < COMPASS_MARKS:
 		var brg := bearing(fr, (dest as Vector3) - at)
@@ -1588,8 +1609,6 @@ func _kind_of(b: Node3D) -> String:
 		return "moon" if str(b.rec.get("moon_of", "")) != "" else "planet"
 	if b is CosmosStation:
 		return "station"
-	if b is CosmosGate:
-		return "gate"
 	if b is CosmosShip:
 		return "ship"
 	if b is CosmosNpcShip:

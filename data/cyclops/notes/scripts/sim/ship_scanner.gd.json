@@ -63,9 +63,9 @@
    "change": "Reset `_range_sys` to force a recount."
   },
   "func signal_range": {
-   "hash": "bf195d39755c",
+   "hash": "a2bf79855d31",
    "role": "How far signals can be seen: a third of the current system across.",
-   "how": "Finds the farthest gate, station or planet from the origin (after an odd filter against a fixed point 240000,240000) and takes two thirds of it; caches per system unless nothing was found.",
+   "how": "Finds the farthest station or planet from the origin (after an odd filter against a fixed point 240000,240000) and takes two thirds of it; caches per system unless nothing was found.",
    "why": "Bigger systems get bigger ranges; not caching an empty result avoids remembering a system before it's built.",
    "change": "Unused in scripts/ now; the 240000 test looks like a leftover from an older map origin."
   },

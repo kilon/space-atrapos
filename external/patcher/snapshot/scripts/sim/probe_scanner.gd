@@ -139,8 +139,6 @@ func signatures() -> Array:
 		out.append({"id": "star", "kind": "body", "name": star.star_name + " (star)", "pos": star.global_position, "node": star})
 	for st in tree.get_nodes_in_group("stations"):
 		out.append({"id": "station:%s" % st.station_id, "kind": "structure", "name": st.station_name, "pos": st.global_position, "node": st})
-	for g in tree.get_nodes_in_group("gates"):
-		out.append({"id": "gate:%s" % g.target, "kind": "structure", "name": "Gate to " + g.target_name, "pos": g.global_position, "node": g})
 	for nb in tree.get_nodes_in_group("nav_beacons"):
 		out.append({"id": "nav", "kind": "structure", "name": "Navigation beacon", "pos": nb.global_position, "node": nb})
 	return out

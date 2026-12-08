@@ -44,11 +44,11 @@
    "change": "Effect looks live in data/effects.json; the colour logic duplicates `_ready`'s, change both."
   },
   "func step": {
-   "hash": "144048b7728c",
+   "hash": "8b76cfb6e684",
    "role": "Decides what, if anything, the segment a->b hits this frame, and deals the damage.",
-   "how": "Builds the target list by `side`; tests monsters, sky whales (in a gas giant), station parts (CosmosLaw) and invaders specially; then checks each target as a sphere (its `reach`) against the segment, stopping at a landed hull in front, then builds, dungeon walls, dug or solid ground and bridge decks. Before the damage, a fleet escort's bolt (meta \"fleet\") marks its target fleet_hit; yours mark it player_hit - who earns the bounty.",
+   "how": "Builds the target list by `side`; tests monsters, sky whales (in a gas giant), station parts (CosmosLaw) and invaders specially; then checks each target as a sphere (its `reach`) against the segment, stopping at a landed hull in front, then builds, dungeon walls, dug or solid ground and bridge decks. Before the damage, a fleet escort's bolt (meta \"fleet\") marks its target fleet_hit; yours mark it player_hit - who earns the bounty. Your shots also take in every node of the group \"bolt_foe\" - the giant squid's hit points (sea_kraken.gd) and the wrecks' sharks (sea_wrecks.gd): each gives a position, a reach, dead, hurt() and up() like any target.",
    "why": "One function holds the game's targeting rules, so who can hurt whom and what blocks shots stay consistent.",
-   "change": "Order matters: earlier checks win. Station fire resets `hostile` so it never turns NPCs on you; keep that when adding sides."
+   "change": "Order matters: earlier checks win. Station fire resets `hostile` so it never turns NPCs on you; keep that when adding sides. A new kind of foe only you can shoot: put it in the \"bolt_foe\" group with those members - no edit here."
   }
  }
 }

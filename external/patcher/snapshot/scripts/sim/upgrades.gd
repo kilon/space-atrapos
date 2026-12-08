@@ -23,7 +23,7 @@ const STATS := {
 		"shields": [["max_shields", "Shield strength", 12.0, 900, "+"], ["regen_delay", "Shield recharge delay", -0.3, 800, "s"],
 			["resist_energy", "Energy resistance", 0.03, 800, "%"], ["resist_beam", "Beam resistance", 0.03, 800, "%"]],
 		"thrusters": [["handling_mult", "Handling", 0.05, 800, "%"], ["evasion", "Evasion", 0.02, 1000, "%"]],
-		"engines": [["speed_mult", "Top speed", 0.04, 1000, "%"], ["fuel_efficiency", "Fuel efficiency", 0.06, 700, "%"]],
+		"engines": [["speed_mult", "Top speed", 0.04, 1000, "%"], ["fuel_efficiency", "Fuel efficiency", 0.06, 700, "%"], ["jump_range", "Hyperdrive range", 1.5, 1100, "ly"]],
 		"fuel": [["fuel_capacity", "Fuel tank", 15.0, 600, "+"], ["cargo", "Hold space", 4.0, 900, "slot"]],
 		"plating": [["max_hull", "Hull strength", 15.0, 900, "+"], ["hull_taken_mult", "Armour", -0.03, 1000, "-%"],
 			["resist_kinetic", "Kinetic resistance", 0.03, 800, "%"], ["resist_explosive", "Explosive resistance", 0.03, 800, "%"],
@@ -123,6 +123,7 @@ static func words(st: Dictionary, v: float) -> String:
 		"%": return "%+d%%" % roundi(v * 100.0)
 		"-%": return "%d%%" % roundi(v * 100.0)
 		"s": return "%+.1f s" % v
+		"ly": return "%+.1f ly" % v
 		"+/s": return "%+.2f /s" % v
 		"lvl": return "level %d%s" % [roundi(v), " - flies to space" if roundi(v) >= MAX_LEVEL else ""]
 		"slot": return "%+d slot%s" % [roundi(v / Shipyard.RACK_UNITS_PER_SLOT), "" if roundi(v / Shipyard.RACK_UNITS_PER_SLOT) == 1 else "s"]

@@ -78,6 +78,9 @@ func test_the_rest_of_the_town_as_it_was() -> void:
 	b.shrine(lay["shrine"])
 	b.storehouse(lay["store"])
 	b.logistics(lay["logistics"])
+	for o: Array in CosmosSandbox.OFFICES:   # (the ore buyer's and the local pilot's houses - as CosmosTown._make)
+		b.taken.append(Rect2(o[1], (o[2] as Vector2) - (o[1] as Vector2)).grow(1.0))
+		b.block(o[1], o[2], 1, 0.0, 1, false, false, "office", float(o[3]))
 	b.streets("city")
 	b.blocks("city")   # (no places planned: every lot a house or a garden, as before)
 	var taken: Array = with["places"]["taken"]
@@ -106,8 +109,9 @@ func test_budgets() -> void:
 ## Minoa's cities: canals, a bridge over each; every doorway reached on foot without going through the water - as
 ## many as when the water's paved over (none cut off by the canals).
 func test_minoan_canals_and_every_block_reached() -> void:
-	for seed in [2, 6]:
-		var m := CosmosTown._make("city", seed, "minoa")
+	for sr: Array in [[2, false], [6, true], [6, false]]:   # (6 with rivers too: its outlet out west)
+		var seed: int = sr[0]
+		var m := CosmosTown._make("city", seed, "minoa", [false], false, false, sr[1])
 		var P: Dictionary = m["places"]
 		check((P["canals"] as Array).size() >= 4, "seed %d: canals (%d)" % [seed, (P["canals"] as Array).size()])
 		for c: Dictionary in P["canals"]:
@@ -134,7 +138,7 @@ func test_minoan_canals_and_every_block_reached() -> void:
 		check(reached > doors * 0.8, "seed %d: most doorways reached at all (%d of %d)" % [seed, reached, doors])
 		# Both quays of every canal, and the top of its bridge.
 		for c: Dictionary in P["canals"]:
-			var mid := (float(c["a0"]) + float(c["a1"])) * 0.5
+			var mid := (maxf(float(c["a0"]), -float(CosmosTown.layout("city")["half"])) + float(c["a1"])) * 0.5   # (an outlet's: its part in the town)
 			var off: float = float(c["hw"]) + TownCanal.WALL + 0.9
 			for sd: float in [-1.0, 1.0]:
 				check(_near(dry, TownCanal.at(c, mid + 2.0, float(c["c"]) + sd * off)), "seed %d: a canal's quay reached" % seed)

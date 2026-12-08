@@ -24,6 +24,7 @@ const KERB := 1.5               # m: a street's edge to its block's lots
 const EDGE := 2.0               # m: the square's edge to the lots
 const MIN_PIECE := 8.0          # m: shorter stubs left out
 const FIELD_Z := 44.0           # (the +x side's middle: the landing field - no gate there)
+const RING_MINOA := 11.0        # m: a Minoan city's ring of streets (its canals 6.8 m of water down them; the others' 7)
 
 static var _cache := {}
 
@@ -36,8 +37,9 @@ static func lines(kind: String, emp: String) -> Dictionary:
 			return {"x": [[0.0, 5.0]], "z": [[0.0, 6.0]]}
 		return {"x": [[-30.0, w], [0.0, 5.0], [30.0, w]], "z": [[0.0, 6.0], [26.0, w]]}
 	var m := 5.0 if emp == "cyclades" else 7.0   # (the ring round the palace, the avenues)
-	var xs: Array = [[-42.0, m], [0.0, m], [42.0, m]]
-	var zs: Array = [[-36.0, m], [0.0, m], [36.0, m]]
+	var ring := RING_MINOA if emp == "minoa" else m   # (Minoa's ring wider: its canals down it - TownCanal)
+	var xs: Array = [[-42.0, ring], [0.0, m], [42.0, ring]]
+	var zs: Array = [[-36.0, ring], [0.0, m], [36.0, ring]]
 	match emp:
 		"athens", "ionia":
 			xs.append_array([[-63.0, 5.0], [-21.0, 5.0], [21.0, 5.0], [63.0, 5.0]])
@@ -165,6 +167,8 @@ static func gates(kind: String, emp: String) -> Array:
 			var o := Vector3(sd, 0, 0) if ax == 0 else Vector3(0, 0, sd)
 			if ax == 0 and sd > 0.0 and absf(c.y) < FIELD_Z:
 				continue   # (the field's side)
+			if ax == 0 and sd < 0.0 and kind == "city" and emp == "minoa" and absf(c.y - ring_z) < 0.1:
+				continue   # (a Minoan city's canal outlet's way out - TownCanal)
 			# (in: to the ring round the palace (a village: the middle crossing) - an avenue on
 			# to the palace's gate - or to whatever stands at the street's end first)
 			var ring := ring_x if ax == 0 else ring_z

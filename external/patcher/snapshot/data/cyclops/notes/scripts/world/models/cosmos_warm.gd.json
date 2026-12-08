@@ -18,9 +18,9 @@
    "change": "Cosmos's build passes the list (cw_base); add a draw's name there if it's seen in the first seconds on the web."
   },
   "func _ready": {
-   "hash": "7c8d69017cb6",
+   "hash": "583c07820909",
    "role": "Starts the warm-up: asks for the background loads, starts shared meshes on workers, builds the off-screen viewports and queues the draws.",
-   "how": "Marks itself `current`; begins the threaded loads (on the desktop the later ones too), the noise texture, the creatures' shared meshes (dragonfly, aeromanta, fox, mammoth), your ship's hull and rooms (desktop only), the unit spheres; builds a 96 px viewport with a camera and the game's light types, and at once the ship-mask viewport (48 px, transparent, the same world); fills `_queue` (the spells' looks among the draws: `_spells`) (only `_text` on the web, only `draw_only` for `draw_in`), starting with `_premerge` so the people's meshes are merged on a worker while the rest is drawn, and `_premerged` just before the people are drawn; records `_total` for the work bar.",
+   "how": "Marks itself `current`; begins the threaded loads (on the desktop the later ones too), the noise texture, the creatures' shared meshes (dragonfly, aeromanta, fox, mammoth), your ship's hull and rooms (desktop only), the unit spheres; builds a 96 px viewport with a camera and the game's light types, and at once the ship-mask viewport (48 px, transparent, the same world); fills `_queue` (the spells' looks `_spells`, the hyperdrive's `_jump` among the draws) (only `_text` on the web, only `draw_only` for `draw_in`), starting with `_premerge` so the people's meshes are merged on a worker while the rest is drawn, and `_premerged` just before the people are drawn; records `_total` for the work bar.",
    "why": "Everything slow that a first game needs starts here, in the background, while you look at the title. The mask viewport made first means each thing's pipelines for it are made as that thing is first drawn; made last, they were all made in one 0.1 s frame. In a browser the loads share few threads, so the ship's meshes wait for the game.",
    "change": "New draws go in the list at the end (and in ON_WORKER if heavy, and a name in NAMES); new background builds (`start()` calls) go with the others. Headless runs free it at once."
   },
@@ -190,13 +190,6 @@
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
-  "func _gate": {
-   "hash": "9d2204b198ad",
-   "role": "Warms the jump gate's shader.",
-   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
-   "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
-   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
-  },
   "func _engine": {
    "hash": "d693c5b42ef8",
    "role": "Warms the engines' flame shader, glowing and not.",
@@ -240,8 +233,8 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _minoan": {
-   "hash": "484850fa4b50",
-   "role": "Warms the empires' look (EmpireKit): hull, cut hull, interior, station, glass, zone materials, hologram, in plain and morphing layouts and as MultiMeshes.",
+   "hash": "59381a0f4da1",
+   "role": "Warms the empires' look (EmpireKit): hull, cut hull, interior, station, glass, the canopies' glass, zone materials, hologram, in plain and morphing layouts and as MultiMeshes.",
    "how": "Builds a small Mesher mesh (box, roundel, frieze) and draws it with each EmpireKit material, then morphing versions and MultiMesh shutters and crates. All into `_dest`, on a worker.",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.",
    "change": "A new EmpireKit material or variant (e.g. a new `mat` kind) must be drawn here too, in every layout the game uses it in."
@@ -268,9 +261,9 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _hulls": {
-   "hash": "a5c465a2ab03",
-   "role": "Warms the stations' and ships' plain materials, the space monster's sway shader in the morphing layout, a sky whale's shader, a gas giant's inside air, its lightning, and Arachne's three shaders: her mesh (web, body, eyes), the lit cloud behind her and her acid spit.",
-   "how": "Boxes and a torus with CosmosStation materials (metal, glowing); the monster's warm mesh with its shader via `_morph_put`; a ball made by SkyWhaleLook's mesher (its vertex format) with its material; a sphere with GasSkyLook's material. A strike bolt from GasLightningLook (its ribbon vertex format) with its material. A scrap made by ArachneLook's Mesher - an eye and a thread, its vertex format - with her material, shadow and eyes full on; a quad with the glow material, its flash on; and a quad with the acid material, its amount on.",
+   "hash": "060446d83989",
+   "role": "Warms the stations' and ships' plain materials, the space monster's sway shader in the morphing layout, a sky whale's shader, a gas giant's inside air, its lightning, and Arachne's three shaders: her mesh (web, body, eyes), the lit cloud behind her and her acid spit. Also the station ports' cargo loader and the crate it carries, in the hulls' material.",
+   "how": "Boxes and a torus with CosmosStation materials (metal, glowing); the monster's warm mesh with its shader via `_morph_put`; a ball made by SkyWhaleLook's mesher (its vertex format) with its material; a sphere with GasSkyLook's material. A strike bolt from GasLightningLook (its ribbon vertex format) with its material. A scrap made by ArachneLook's Mesher - an eye and a thread, its vertex format - with her material, shadow and eyes full on; a quad with the glow material, its flash on; and a quad with the acid material, its amount on. Last, the loader's look is built (hangar_loader.gd's look_of - its shared meshes kept from now) and its body and a crate are drawn with the hull material.",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view - Arachne appears in a flash of lightning and her spit comes in the middle of a fight, the worst moments to hitch. Her instance parameters are set full so the eye, glow and acid branches are drawn as they will be.",
    "change": "Keep it in step with the game's own material and mesh layout for each thing: if the game changes either, change this too, or the first sight hitches again. A new Arachne shader or material goes here beside the others."
   },
@@ -338,11 +331,11 @@
    "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
   },
   "func _loot": {
-   "hash": "c68b78964af3",
-   "role": "Warms the loot pouch's mesh and material.",
-   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "hash": "0ea23277a50f",
+   "role": "Warms the loot pouch's mesh and material, and the fishing float and line (fish_look.gd's float mesh and its line material).",
+   "how": "Puts each in the off-screen viewport with `_put` (the line as an ImmediateMesh strip), so the next frame renders it once. Also the giant squid's three materials (kraken_look.gd: body rigid, arms and tentacles bent in the shader) and a MultiMesh with the fish material (a wreck's loot field).",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
-   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again. A new material of the squid or the wrecks: draw it here once so its shader compiles at the title."
   },
   "func _morpheas": {
    "hash": "19f7ddadeae9",
@@ -451,9 +444,9 @@
    "hash": "287651a8bb3f"
   },
   "const NAMES": {
+   "hash": "1b6becc1ce79",
    "role": "Plain names of the draws (their method names) for the title's work bar: \"Preparing 3D: clouds\".",
-   "change": "A new draw gets a line here; one without falls back to its method name without the underscore.",
-   "hash": "a6417018ede5"
+   "change": "A new draw gets a line here; one without falls back to its method name without the underscore."
   },
   "func progress": {
    "role": "How far the draws are, for TitleWork: {done, total, now}.",
@@ -487,6 +480,13 @@
    "why": "Their shaders compiled at the title, not in the frame of the first cast.",
    "change": "A new spell material goes here.",
    "hash": "586ed07c46d6"
+  },
+  "func _jump": {
+   "role": "Draws the hyperdrive's shaders once at the title: the tunnel and a trader's jump flash.",
+   "how": "Two quads in the warm-up viewport, one with hyper_tunnel.gdshader, one with jump_flash.gdshader and its instance uniform `k` set.",
+   "why": "Their shaders compile here rather than in the frame of your first jump or the first trader's flash.",
+   "change": "Keep the shader paths in step with hyperdrive.gd / hyper_tunnel.gd; a new uniform used per instance should be set here too.",
+   "hash": "fb9839225723"
   }
  }
 }

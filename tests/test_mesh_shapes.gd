@@ -190,8 +190,8 @@ func test_browser() -> void:
 			break
 		await tree.process_frame
 	check_eq(ed.parts().size(), n0 + 2, "the drop adds it")
-	ed.set_left_tab("models")
-	check(ed._models_box.visible and not br.visible, "back to the models")
+	ed.set_left_tab("models")   # (no Static tab in Morpheas: Generated instead)
+	check(ed.left_tab == "code" and not ed._models_box.visible and not br.visible, "back to the generated assets (no Static tab)")
 	await _done(ed)
 
 

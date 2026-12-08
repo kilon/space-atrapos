@@ -3,7 +3,7 @@
  "id": "0.33",
  "title": "Arachne and the Labyrinth",
  "date": "2026-12-06",
- "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050). Then megaships, and the Labyrinth's mouth mended (patch 0051). Then the web's trees mended, and the 2D game's art put away (patch 0052). Then back on your feet nearby, and the Minotaur's hall mended (patch 0053). Then windows and Linux only: no web version (patch 0054). Then arms, spells and civic halls (patch 0055). Then the characters in code (patch 0056).",
+ "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050). Then megaships, and the Labyrinth's mouth mended (patch 0051). Then the web's trees mended, and the 2D game's art put away (patch 0052). Then back on your feet nearby, and the Minotaur's hall mended (patch 0053). Then windows and Linux only: no web version (patch 0054). Then arms, spells and civic halls (patch 0055). Then the characters in code (patch 0056). Then ships to live in, rivers to sail (patch 0057).",
  "patches": [
   "0049",
   "0050",
@@ -12,7 +12,8 @@
   "0053",
   "0054",
   "0055",
-  "0056"
+  "0056",
+  "0057"
  ],
  "steps": [
   {
@@ -802,6 +803,103 @@
      ],
      "stroke": "pink",
      "label": "lava worlds; Developer Notes",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "patch": "0057",
+   "title": "Patch 0057 - Ships to live in, rivers to sail",
+   "text": "Ships are built in decks with cabins, a lounge, a bar and a crew keeping watches; a hyperdrive jumps by light-years across 120 stars in place of the stargates; Minoan canals open onto rivers that widen and fork, sailed by barges; fishing brings 53 Greek species, and the seas hold giant squid and wrecks; the flight HUD gains a minimap with heights and a cockpit view; and every menu shows its ships and people in 3D.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SHIPS TO LIVE IN, RIVERS TO SAIL",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "decks, cabins, a bar",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "the hyperdrive",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "canals onto rivers",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "fishing: 53 species",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "pink",
+     "label": "squid and wrecks",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "minimap + cockpit",
      "size": 18,
      "delay": 1.1
     }
