@@ -212,7 +212,7 @@ func reset_crt() -> void:
 
 func _ready() -> void:
 	if bot_arg() and DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+		_bot_window()
 	reset_crt()
 	load_settings()
 	apply()
@@ -515,6 +515,19 @@ static func muted_arg() -> bool:
 ## mouse in it - the user works on undisturbed.
 static func bot_arg() -> bool:
 	return "--bot" in OS.get_cmdline_user_args()
+
+
+## A window of Claude's (`--bot`): a normal window - framed, in the taskbar - that never takes your focus. It's made
+## minimized (its user folder's bot_override.cfg - project.godot's config/project_settings_override - sets the window
+## mode before the window exists: the window manager focuses a window that appears normally), then shown again behind
+## your windows a few frames on. (Not WINDOW_FLAG_NO_FOCUS: on X11 that makes it a frameless utility window, out of the
+## taskbar.)
+func _bot_window() -> void:
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_MINIMIZED:
+		return
+	for k in 3:
+		await get_tree().process_frame
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 ## Where this run's window goes (the rule, since 2026-12-04: Claude's windows at the upper-left, your

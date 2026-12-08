@@ -92,6 +92,19 @@ goes to the lower-left by itself (their resolution setting, kept on screen) - pl
 `godot --path . -- --playtest --mute --live` (theirs). No window of mine without `--bot`: check the command before every
 windowed run, and spell the form out in every brief to an agent that may open one.
 
+**One window of mine, kept open** (since 2026-12-08, the user: "i would prefer if you kept it at one window and reload
+things because usually every time you open a window it take away my mouse focus"): `python3 tools/bot_window.py` opens
+it once (upper-left, muted, LiveLink port 6072, its own user data ~/.cache/space-atrapos-bot) - then every check goes
+through it: `LIVE_PORT=6072 python3 tools/live.py reload|eval|run|shot|state`. No window opened and closed per check;
+`bot_window.py restart` only for what can't hot-reload. Tests run headless (no window). Windowed tools that must be
+their own process (fps_test - only on optimise / publish; the Linux export's shader baker; ship_sheet) run with
+XDG_DATA_HOME from `bot_window.py env` (fps_test does it itself): its bot_override.cfg - read through project.godot's
+config/project_settings_override before the window exists - makes the window minimized, and Settings._bot_window shows it
+again a few frames on, behind the user's windows: a regular framed window, in the taskbar to click, that never takes the
+focus (XFCE focuses a window that appears normally; NOT WINDOW_FLAG_NO_FOCUS - on X11 that's a frameless utility window
+out of the taskbar - the user: "dont make a borderless window, keep it a regular window behind my vs code window unless i
+click on it, also i want it available in my windows bar").
+
 ## Live coding: every feature reloads into the running game - never a restart (a rule - always)
 
 Since 2026-12-06 (the user: "make a rule for living coding that everything should be able to reloading during execution
@@ -200,6 +213,22 @@ steps and git commit and git push, git releases are also moved to the publish ga
 and "publish game" start with "optimise"** (the whole suite + the frame-rate pass; test_patcher and the Cyclops notes
 check included), its fixes going into what's published - "publish game" alone publishes them as a change first (else
 they'd be missing from the build).
+**Every publish is timed and reported** (since 2026-12-08, the user: "any time you do any publish to time it and give a
+detailed report how much time it took and what took what amount of time"): `python3 tools/publish_timer.py start
+"<command>"` first, `phase "<name>"` at each step (tests, frame rate, patch, exports, itch, GitHub - and any fix or
+investigation as its own phase), `note` for what slowed it, `end` last - then the report: the table it prints (each
+phase's time and share, unaccounted gaps explained) and what to cut next time. Runs kept in
+external/patcher/publish_times.jsonl (`report 5`: the last five).
+**Fast publishes** (the user, 2026-12-08: the 0058 publish took 1 h 46 min - "insanely long"): the target is "publish"
+in about 20 minutes (suite ~12, frame rate ~5, patch < 1, builds + itch + GitHub ~4). So:
+- the whole suite once: `python3 tools/test.py --if-changed` (skipped when it already passed on this very tree); after a
+  fix only `python3 tools/test.py --failed` plus the touched files' tests - never a second whole run; a hung process is
+  killed after 5 minutes and named (never a 15-minute wait);
+- fps_test once, its full log kept in ~/space-atrapos-builds/fps/p<patch>.log (never piped through head/tail); a miss is
+  re-run once alone (`fps_test.py <filter>`); whether it was there before is read from the last publish's log - no
+  worktree of the old release; a miss already in the last release is reported, not fixed inside the publish;
+- a real bug found: fix it, but tell the user at once that it holds the publish up;
+- no agents for patch writing (patch.py draft / publish); the itch driver checked first (its browser often gone: restart it).
 - **"publish change"** - only the patch, **a few minutes at most** (the user, 2026-12-08: "publish change should not take
   more than a few minutes ... make sure it remains fast in the future"): `python3 tools/patch.py draft <id> <name> "<title>"`
   (the entry drafted from pending.md in well under a second - read it, rewrite its summary into one good paragraph, fix any

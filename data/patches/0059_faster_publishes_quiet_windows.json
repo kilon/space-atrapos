@@ -1,0 +1,434 @@
+{
+ "id": "0059",
+ "title": "Faster publishes, quiet windows",
+ "date": "2026-12-08",
+ "summary": "Publishing gets much faster and Claude's test windows stop getting in your way. A hung test process is now killed after 5 minutes and named, instead of stalling the whole run for 15; the suite can run only the last failures, or skip a run on code it already passed; and every publish is timed phase by phase, with a report of where the time went. Claude's game window no longer steals your keyboard and mouse focus: it opens minimized and comes back as a regular framed window behind yours, in the taskbar for when you want it, and Claude keeps just one open, hot-reloading changes into it.",
+ "steps": [
+  {
+   "title": "Faster, timed publishes",
+   "text": "The 0058 publish took 1 h 46 min, mostly lost to hung test processes: the runner waited 15 minutes, then gave up on the whole run, twice. Now a process hung for 5 minutes is killed, the test it stopped in named, and the run goes on; --failed reruns only the last failures, --if-changed skips a whole run on code that already passed, and tools/publish_timer.py times every publish phase by phase.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "FASTER, TIMED PUBLISHES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "test.py",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "publish_timer.py",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "CLAUDE.md",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Claude's windows never take your focus; one of them, kept open",
+   "text": "A window opened by Claude's tools took your focus as it appeared. Now its own user folder holds an override (read through project.godot before the window exists) that makes it minimized; a few frames on it's shown again behind your windows - a regular framed window, in the taskbar. And Claude keeps one window open (tools/bot_window.py, LiveLink port 6072), hot-reloading changes into it instead of opening one per check.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "CLAUDE'S WINDOWS NEVER TAKE YOUR FOCUS; ONE OF TH...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "bot_window.py",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "fps_test.py",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "settings.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "CLAUDE.md",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "8 files changed: CLAUDE.md, settings.gd.json, project.godot, settings.gd, bot_window.py, fps_test.py, publish_timer.py, test.py.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "CLAUDE.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "settings.gd.json",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "project.godot",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "settings.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "bot_window.py",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "fps_test.py",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "Changed: Faster, timed publishes; Claude's windows never take your focus; one of them, kept open.",
+    "hunks": [
+     {
+      "diff": "@@ -91,6 +91,19 @@ ## Windows: mine upper-left, the user's playtests lower-left\n `godot --path . --position 0,30 --resolution 1600x900 [-s <script>] -- --bot --mute <args>` (mine) and\n `godot --path . -- --playtest --mute --live` (theirs). No window of mine without `--bot`: check the command before every\n windowed run, and spell the form out in every brief to an agent that may open one.\n+\n+**One window of mine, kept open** (since 2026-12-08, the user: \"i would prefer if you kept it at one window and reload\n+things because usually every time you open a window it take away my mouse focus\"): `python3 tools/bot_window.py` opens\n+it once (upper-left, muted, LiveLink port 6072, its own user data ~/.cache/space-atrapos-bot) - then every check goes\n+through it: `LIVE_PORT=6072 python3 tools/live.py reload|eval|run|shot|state`. No window opened and closed per check;\n+`bot_window.py restart` only for what can't hot-reload. Tests run headless (no window). Windowed tools that must be\n+their own process (fps_test - only on optimise / publish; the Linux export's shader baker; ship_sheet) run with\n+XDG_DATA_HOME from `bot_window.py env` (fps_test does it itself): its bot_override.cfg - read through project.godot's\n+config/project_settings_override before the window exists - makes the window minimized, and Settings._bot_window shows it\n+again a few frames on, behind the user's windows: a regular framed window, in the taskbar to click, that never takes the\n+focus (XFCE focuses a window that appears normally; NOT WINDOW_FLAG_NO_FOCUS - on X11 that's a frameless utility window\n+out of the taskbar - the user: \"dont make a borderless window, keep it a regular window behind my vs code window unless i\n+click on it, also i want it available in my windows bar\").\n \n ## Live coding: every feature reloads into the running game - never a restart (a rule - always)\n ",
+      "added": 13,
+      "removed": 0,
+      "title": "## Windows: mine upper-left, the user's playtests lower-left",
+      "note": "+13 -0 lines."
+     },
+     {
+      "diff": "@@ -200,6 +213,22 @@ ## Commands: publish change, publish game, publish, new vers\n and \"publish game\" start with \"optimise\"** (the whole suite + the frame-rate pass; test_patcher and the Cyclops notes\n check included), its fixes going into what's published - \"publish game\" alone publishes them as a change first (else\n they'd be missing from the build).\n+**Every publish is timed and reported** (since 2026-12-08, the user: \"any time you do any publish to time it and give a\n+detailed report how much time it took and what took what amount of time\"): `python3 tools/publish_timer.py start\n+\"<command>\"` first, `phase \"<name>\"` at each step (tests, frame rate, patch, exports, itch, GitHub - and any fix or\n+investigation as its own phase), `note` for what slowed it, `end` last - then the report: the table it prints (each\n+phase's time and share, unaccounted gaps explained) and what to cut next time. Runs kept in\n+external/patcher/publish_times.jsonl (`report 5`: the last five).\n+**Fast publishes** (the user, 2026-12-08: the 0058 publish took 1 h 46 min - \"insanely long\"): the target is \"publish\"\n+in about 20 minutes (suite ~12, frame rate ~5, patch < 1, builds + itch + GitHub ~4). So:\n+- the whole suite once: `python3 tools/test.py --if-changed` (skipped when it already passed on this very tree); after a\n+  fix only `python3 tools/test.py --failed` plus the touched files' tests - never a second whole run; a hung process is\n+  killed after 5 minutes and named (never a 15-minute wait);\n+- fps_test once, its full log kept in ~/space-atrapos-builds/fps/p<patch>.log (never piped through head/tail); a miss is\n+  re-run once alone (`fps_test.py <filter>`); whether it was there before is read from the last publish's log - no\n+  worktree of the old release; a miss already in the last release is reported, not fixed inside the publish;\n+- a real bug found: fix it, but tell the user at once that it holds the publish up;\n+- no agents for patch writing (patch.py draft / publish); the itch driver checked first (its browser often gone: restart it).\n - **\"publish change\"** - only the patch, **a few minutes at most** (the user, 2026-12-08: \"publish change should not take\n   more than a few minutes ... make sure it remains fast in the future\"): `python3 tools/patch.py draft <id> <name> \"<title>\"`\n   (the entry drafted from pending.md in well under a second - read it, rewrite its summary into one good paragraph, fix any",
+      "added": 16,
+      "removed": 0,
+      "title": "## Commands: publish change, publish game, publish, new vers",
+      "note": "+16 -0 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 0
+   },
+   {
+    "path": "data/cyclops/notes/scripts/core/settings.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/core/settings.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -206,11 +206,11 @@ \n    \"change\": \"Switches are not reset here - `reset_to_defaults` does those.\"\n   },\n   \"func _ready\": {\n-   \"hash\": \"812964591aaf\",\n+   \"hash\": \"f2d7268c4355\",\n    \"role\": \"Starts the settings at launch: loads and applies them, installs the theme, and adds the CRT filter and FPS counter.\",\n-   \"how\": \"Unfocusable window for `--bot`, CRT defaults, load, apply display and volumes, merge NeonTheme into the default theme, watch added nodes for text, add the overlays deferred.\",\n+   \"how\": \"A --bot window behind the user's (_bot_window), CRT defaults, load, apply display and volumes, merge NeonTheme into the default theme, watch added nodes for text, add the overlays deferred.\",\n    \"why\": \"Merging into the default theme reaches CanvasLayers and popups that a root theme doesn't.\",\n-   \"change\": \"It's an early autoload: other autoloads may not be ready - keep work here light.\"\n+   \"change\": \"It's an early autoload: other autoloads may not be ready - keep work here light. A --bot window (Claude's) is shown behind the user's windows by _bot_window - never WINDOW_FLAG_NO_FOCUS (frameless, out of the taskbar on X11).\"\n   },\n   \"var _text_added\": {\n    \"hash\": \"40f5785b39f6\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 206,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -441,6 +441,13 @@ \n    \"why\": \"In a browser the renderer's draw calls cost the page's one thread; Fast took the test machine from 52 to 59 FPS at 1080p.\",\n    \"change\": \"Every place that falls back to a default detail calls this, not `DETAIL_DEFAULT` - the setter, the reset and the load.\",\n    \"hash\": \"4374c5611179\"\n+  },\n+  \"func _bot_window\": {\n+   \"role\": \"A window of Claude's (--bot): made minimized, shown again as a normal window behind the user's windows.\",\n+   \"how\": \"bot_override.cfg (project.godot's config/project_settings_override, only in Claude's scratch user folders) creates the window minimized; three frames on it's set back to windowed.\",\n+   \"why\": \"The window manager focuses a window that appears normally (taking the user's mouse and keys); the no-focus flag made a frameless utility window missing from the taskbar.\",\n+   \"change\": \"Keep it a regular window: framed, in the taskbar, behind - the user's call (2026-12-08).\",\n+   \"hash\": \"958ba8912d26\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 441,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 3
+   },
+   {
+    "path": "project.godot",
+    "kind": "modified",
+    "explanation": "Changed: Claude's windows never take your focus; one of them, kept open.",
+    "hunks": [
+     {
+      "diff": "@@ -14,6 +14,7 @@ \n run/main_scene=\"res://scenes/ui/main_menu.tscn\"\n config/features=PackedStringArray(\"4.7\", \"Forward Plus\")\n config/icon=\"res://icon.png\"\n+config/project_settings_override=\"user://bot_override.cfg\"\n \n [audio]\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "Lines 14,7",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/settings.gd",
+    "kind": "modified",
+    "explanation": "Changed: Claude's windows never take your focus; one of them, kept open.",
+    "hunks": [
+     {
+      "diff": "@@ -212,7 +212,7 @@ func reset_crt\n \n func _ready() -> void:\n \tif bot_arg() and DisplayServer.get_name() != \"headless\":\n-\t\tDisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)\n+\t\t_bot_window()\n \treset_crt()\n \tload_settings()\n \tapply()",
+      "added": 1,
+      "removed": 1,
+      "title": "func reset_crt",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -517,6 +517,19 @@ static func bot_arg\n \treturn \"--bot\" in OS.get_cmdline_user_args()\n \n \n+## A window of Claude's (`--bot`): a normal window - framed, in the taskbar - that never takes your focus. It's made\n+## minimized (its user folder's bot_override.cfg - project.godot's config/project_settings_override - sets the window\n+## mode before the window exists: the window manager focuses a window that appears normally), then shown again behind\n+## your windows a few frames on. (Not WINDOW_FLAG_NO_FOCUS: on X11 that makes it a frameless utility window, out of the\n+## taskbar.)\n+func _bot_window() -> void:\n+\tif DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_MINIMIZED:\n+\t\treturn\n+\tfor k in 3:\n+\t\tawait get_tree().process_frame\n+\tDisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)\n+\n+\n ## Where this run's window goes (the rule, since 2026-12-04: Claude's windows at the upper-left, your\n ## playtests at the lower-left - the rest of the screen left to what you're working on):\n ## `--window-at=X,Y` there; else `--bot` (Claude's tools) the upper-left, `--playtest` (a playtest opened",
+      "added": 13,
+      "removed": 0,
+      "title": "static func bot_arg",
+      "note": "+13 -0 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 1
+   },
+   {
+    "path": "tools/bot_window.py",
+    "kind": "new",
+    "explanation": "New: Claude's windows never take your focus; one of them, kept open.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,74 @@ \n+#!/usr/bin/env python3\n+\"\"\"Claude's ONE game window (the rule since 2026-12-08: one window of mine, kept open, changes hot-reloaded into it -\n+never a window opened and closed per check; every new window used to take the user's focus).\n+\n+    python3 tools/bot_window.py            # open it if it isn't running (upper-left, muted, no focus, LiveLink port 6072)\n+    python3 tools/bot_window.py env        # the XDG_DATA_HOME of my windows (its bot_override.cfg written): for a\n+                                           #   windowed tool run that can't be the one window (exports, ship_sheet)\n+    python3 tools/bot_window.py restart    # closed and opened again (only when a change can't hot-reload)\n+\n+Then drive it with LiveLink on its port: `LIVE_PORT=6072 python3 tools/live.py state|eval|run|shot|reload ...`\n+(the user's playtest stays on 6070). Its user data is a scratch folder of its own (~/.cache/space-atrapos-bot), with\n+bot_override.cfg: project.godot's config/project_settings_override reads it before the window is made, so the window\n+never takes the focus (display/window/size/no_focus) - the user's own user data has no such file.\n+\"\"\"\n+import os, socket, subprocess, sys, time\n+\n+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n+DATA = os.path.expanduser(\"~/.cache/space-atrapos-bot\")\n+APP = os.path.join(DATA, \"godot\", \"app_userdata\", \"Space Atrapos\")\n+PORT = 6072\n+OVERRIDE = \"[display]\\n\\nwindow/size/mode=1\\n\"\n+\n+\n+def prepare():\n+    os.makedirs(APP, exist_ok=True)\n+    with open(os.path.join(APP, \"bot_override.cfg\"), \"w\") as fh:\n+        fh.write(OVERRIDE)\n+    cfg = os.path.join(APP, \"settings.cfg\")\n+    if not os.path.exists(cfg):   # (muted for good)\n+        with open(cfg, \"w\") as fh:\n+            fh.write(\"[audio]\\n\\nmaster=0.0\\n\")\n+    return DATA\n+\n+\n+def running():\n+    try:\n+        socket.create_connection((\"127.0.0.1\", PORT), timeout=1).close()\n+        return True\n+    except OSError:\n+        return False\n+\n+\n+def start():\n+    prepare()\n+    if running():\n+        print(\"my window is open (LiveLink %d)\" % PORT)\n+        return\n+    log = open(os.path.join(DATA, \"window.log\"), \"a\")\n+    subprocess.Popen([\"godot\", \"--path\", ROOT, \"--position\", \"0,30\", \"--resolution\", \"1600x900\", \"--\",\n+                      \"--bot\", \"--mute\", \"--live=%d\" % PORT], env=dict(os.environ, XDG_DATA_HOME=DATA),\n+                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)\n+    for _ in range(120):\n+        if running():\n+            print(\"my window opened (LiveLink %d): LIVE_PORT=%d python3 tools/live.py ...\" % (PORT, PORT))\n+            return\n+        time.sleep(0.5)\n+    sys.exit(\"it didn't come up in 60 s - see %s\" % os.path.join(DATA, \"window.log\"))\n+\n+\n+if __name__ == \"__main__\":\n+    a = sys.argv[1:]\n+    if a and a[0] == \"env\":\n+        print(prepare())\n+    elif a and a[0] == \"restart\":\n+        if running():\n+            subprocess.run([sys.executable, os.path.join(ROOT, \"tools\", \"live.py\"), \"eval\", \"get_tree().quit()\"],\n+                           env=dict(os.environ, LIVE_PORT=str(PORT)), capture_output=True)\n+            for _ in range(40):\n+                if not running():\n+                    break\n+                time.sleep(0.25)\n+        start()\n+    else:\n+        start()",
+      "added": 74,
+      "removed": 0,
+      "title": "Lines 1,74",
+      "note": "+74 -0 lines."
+     }
+    ],
+    "added": 74,
+    "removed": 0
+   },
+   {
+    "path": "tools/fps_test.py",
+    "kind": "modified",
+    "explanation": "Changed: Claude's windows never take your focus; one of them, kept open.",
+    "hunks": [
+     {
+      "diff": "@@ -47,6 +47,9 @@ \n BASE = os.path.join(WORK, \"base\")\n DATA = os.path.join(WORK, \"fps\")\n APP = os.path.join(\"godot\", \"app_userdata\", \"Space Atrapos\")\n+# Read before the window is made (project.godot's config/project_settings_override = user://bot_override.cfg): a window\n+# of mine that never takes the focus - Settings' own NO_FOCUS comes too late, the window manager has focused it by then.\n+BOT_OVERRIDE = \"[display]\\n\\nwindow/size/mode=1\\n\"\n \n \n PROFILE_PORT = 6017",
+      "added": 3,
+      "removed": 0,
+      "title": "Lines 47,9",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -104,6 +107,8 @@ # of mine that never takes the focus - Settings' own NO_FOCU\n         if not cold and os.path.isdir(os.path.join(SHADERS, c)):\n             shutil.copytree(os.path.join(SHADERS, c), os.path.join(DATA, APP, c), symlinks=True)\n     print(\"Shaders: \" + (\"cold (a first launch)\" if cold else \"kept from the last run (--cold for a first launch)\"))\n+    with open(os.path.join(DATA, APP, \"bot_override.cfg\"), \"w\") as fh:   # (its window never takes the focus - from its first frame)\n+        fh.write(BOT_OVERRIDE)\n     env = dict(os.environ, XDG_DATA_HOME=DATA)\n     cmd = [\"godot\"] + extra + [\"--path\", ROOT, \"--resolution\", res, \"--position\", \"0,30\", \"-s\", \"tests/fps_tour.gd\", \"--\", \"--mute\", \"--bot\", \"--window-at=0,30\"] + args   # (bot runs: upper-left, muted)\n     prof = None",
+      "added": 2,
+      "removed": 0,
+      "title": "# of mine that never takes the focus - Settings' own NO_FOCU",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tools/publish_timer.py",
+    "kind": "new",
+    "explanation": "New: Faster, timed publishes.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,100 @@ \n+#!/usr/bin/env python3\n+\"\"\"Times a publish (\"publish change\", \"publish game\", \"publish\", \"optimise\") phase by phase, for the report the user\n+gets at the end of every one (CLAUDE.md \"Commands\": the timing rule).\n+\n+    python3 tools/publish_timer.py start \"publish\"          # the clock starts (a new run)\n+    python3 tools/publish_timer.py phase \"tests: whole suite\" # the phase before ends, this one starts\n+    python3 tools/publish_timer.py note \"1 flaky test retried\" # a remark on the current phase\n+    python3 tools/publish_timer.py end                       # the last phase ends; the report is printed\n+    python3 tools/publish_timer.py report [N]                # the run's report again (or the last N runs' totals)\n+\n+Every run is kept in external/patcher/publish_times.jsonl (one line a run: its command, start, phases with their\n+seconds and notes) - to compare one publish with the ones before it. Time between phases that no phase claimed shows\n+as \"(unaccounted)\": waiting, thinking, mistakes - say what it was.\n+\"\"\"\n+import json, os, sys, time\n+\n+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n+CUR = os.path.join(ROOT, \"external\", \"patcher\", \"publish_timer_current.json\")\n+LOG = os.path.join(ROOT, \"external\", \"patcher\", \"publish_times.jsonl\")\n+\n+\n+def hms(s):\n+    s = int(round(s))\n+    return \"%dh %02dm %02ds\" % (s // 3600, s % 3600 // 60, s % 60) if s >= 3600 else \"%dm %02ds\" % (s // 60, s % 60)\n+\n+\n+def load():\n+    if not os.path.exists(CUR):\n+        sys.exit(\"no publish being timed - start one: publish_timer.py start <command>\")\n+    return json.load(open(CUR))\n+\n+\n+def save(run):\n+    json.dump(run, open(CUR, \"w\"), indent=1)\n+\n+\n+def close_phase(run, now):\n+    if run[\"phases\"] and run[\"phases\"][-1].get(\"end\") is None:\n+        run[\"phases\"][-1][\"end\"] = now\n+\n+\n+def report(run):\n+    t0, t1 = run[\"start\"], run.get(\"end\") or time.time()\n+    total = t1 - t0\n+    print(\"%s - %s to %s: %s\" % (run[\"command\"], time.strftime(\"%H:%M:%S\", time.localtime(t0)),\n+                                 time.strftime(\"%H:%M:%S\", time.localtime(t1)), hms(total)))\n+    claimed = 0.0\n+    prev = t0\n+    for p in run[\"phases\"]:\n+        if p[\"start\"] - prev > 5:\n+            print(\"  %-44s %10s  %4.1f%%\" % (\"(unaccounted)\", hms(p[\"start\"] - prev), 100 * (p[\"start\"] - prev) / max(total, 1)))\n+        d = (p.get(\"end\") or t1) - p[\"start\"]\n+        claimed += d\n+        print(\"  %-44s %10s  %4.1f%%%s\" % (p[\"name\"], hms(d), 100 * d / max(total, 1),\n+                                          \"\".join(\"\\n      - \" + n for n in p.get(\"notes\", []))))\n+        prev = p.get(\"end\") or t1\n+    if t1 - prev > 5:\n+        print(\"  %-44s %10s  %4.1f%%\" % (\"(unaccounted)\", hms(t1 - prev), 100 * (t1 - prev) / max(total, 1)))\n+    print(\"  %-44s %10s\" % (\"total\", hms(total)))\n+\n+\n+def main():\n+    a = sys.argv[1:]\n+    if not a:\n+        print(__doc__)\n+        sys.exit(1)\n+    now = time.time()\n+    if a[0] == \"start\":\n+        save({\"command\": \" \".join(a[1:]) or \"publish\", \"start\": now, \"phases\": []})\n+        print(\"timing %s from %s\" % (\" \".join(a[1:]) or \"publish\", time.strftime(\"%H:%M:%S\")))\n+    elif a[0] == \"phase\":\n+        run = load()\n+        close_phase(run, now)\n+        run[\"phases\"].append({\"name\": \" \".join(a[1:]), \"start\": now, \"end\": None, \"notes\": []})\n+        save(run)\n+        print(\"%s  %s (at %s)\" % (time.strftime(\"%H:%M:%S\"), \" \".join(a[1:]), hms(now - run[\"start\"])))\n+    elif a[0] == \"note\":\n+        run = load()\n+        if run[\"phases\"]:\n+            run[\"phases\"][-1].setdefault(\"notes\", []).append(\" \".join(a[1:]))\n+        save(run)\n+    elif a[0] == \"end\":\n+        run = load()\n+        close_phase(run, now)\n+        run[\"end\"] = now\n+        with open(LOG, \"a\") as fh:\n+            fh.write(json.dumps(run) + \"\\n\")\n+        os.remove(CUR)\n+        report(run)\n+    elif a[0] == \"report\":\n+        if len(a) > 1 and os.path.exists(LOG):\n+            for l in open(LOG).readlines()[-int(a[1]):]:\n+                r = json.loads(l)\n+                print(\"%s  %-16s %s\" % (time.strftime(\"%Y-%m-%d %H:%M\", time.localtime(r[\"start\"])), r[\"command\"], hms(r[\"end\"] - r[\"start\"])))\n+        else:\n+            report(load() if os.path.exists(CUR) else json.loads(open(LOG).readlines()[-1]))\n+\n+\n+if __name__ == \"__main__\":\n+    main()",
+      "added": 100,
+      "removed": 0,
+      "title": "Lines 1,100",
+      "note": "+100 -0 lines."
+     }
+    ],
+    "added": 100,
+    "removed": 0
+   },
+   {
+    "path": "tools/test.py",
+    "kind": "modified",
+    "explanation": "Changed: Faster, timed publishes; Claude's windows never take your focus; one of them, kept open.",
+    "hunks": [
+     {
+      "diff": "@@ -9,10 +9,16 @@ \n     python3 tools/test.py test_surface       # files whose name contains this\n     python3 tools/test.py test_surface cliff # ... and tests whose name contains this\n     python3 tools/test.py -j 8               # at most 8 processes (default: cores / 2, max 16)\n+    python3 tools/test.py --failed           # only the last run's failures (after a fix: never the whole suite again)\n+    python3 tools/test.py --if-changed       # the whole suite, unless it already passed on this very tree\n+\n+A process running past HANG_S (5 min) is hung: killed, its tests failed with what it printed, the run goes on.\n+The slowest processes are listed at the end.\n \n Prints each failing test with its messages, then the totals and the wall time.\n Exit code 1 if anything failed.\n \"\"\"\n+import json\n import os\n import re\n import shutil",
+      "added": 6,
+      "removed": 0,
+      "title": "Lines 9,16",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -25,6 +31,9 @@ \n WORK = os.path.expanduser(\"~/.cache/space-atrapos-tests\")\n BASE = os.path.join(WORK, \"base\")\n APP = os.path.join(\"godot\", \"app_userdata\", \"Space Atrapos\")\n+HANG_S = 300   # a process past this is hung (a deadlock): killed, its tests failed with where it stopped - the run goes on\n+GREEN = os.path.join(WORK, \"green.json\")       # the tree a whole run last passed on (--if-changed skips a run on it)\n+LAST_FAILED = os.path.join(WORK, \"last_failed.json\")   # the last run's failures (--failed runs only those)\n GROUP = {\"test_surface\": 2, \"test_play\": 2, \"test_paths\": 1}   # tests per process for the slow files (default 4)\n \n ",
+      "added": 3,
+      "removed": 0,
+      "title": "Lines 31,9",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -67,14 +76,34 @@ # The headless \n         i = args.index(\"-j\")\n         jobs_n = int(args[i + 1])\n         del args[i:i + 2]\n+    only_failed = \"--failed\" in args   # (just the last run's failures: after a fix, never the whole suite again)\n+    if only_failed:\n+        args.remove(\"--failed\")\n+    if_changed = \"--if-changed\" in args   # (a whole run, unless the tree is the one it last passed on)\n+    if if_changed:\n+        args.remove(\"--if-changed\")\n     file_filter = args[0] if args else \"\"\n     name_filter = args[1] if len(args) > 1 else \"\"\n+    whole = not file_filter and not name_filter and not only_failed\n+    tree = tree_id() if whole else \"\"\n+    if if_changed and whole and os.path.exists(GREEN) and json.load(open(GREEN)).get(\"tree\") == tree:\n+        print(\"the whole suite passed on this tree already (%s) - not run again\" % json.load(open(GREEN)).get(\"when\"))\n+        sys.exit(0)\n+    want = None\n+    if only_failed:\n+        want = {}\n+        for f in (json.load(open(LAST_FAILED)) if os.path.exists(LAST_FAILED) else []):\n+            st, _, n = f.partition(\".\")\n+            want.setdefault(st, set()).add(n)\n     jobs = []\n     for f in sorted(os.listdir(os.path.join(ROOT, \"tests\"))):\n         if not (f.startswith(\"test_\") and f.endswith(\".gd\")) or f == \"test_case.gd\" or file_filter not in f:\n             continue\n         stem = f[:-3]\n-        names = [n for n in tests_in(os.path.join(ROOT, \"tests\", f)) if name_filter in n]\n+        if want is not None and stem not in want:\n+            continue\n+        names = [n for n in tests_in(os.path.join(ROOT, \"tests\", f)) if name_filter in n\n+                 and (want is None or \"\" in want[stem] or n in want[stem])]\n         g = GROUP.get(stem, 4)\n         for k in range(0, len(names), g):\n             jobs.append((stem, names[k:k + g]))",
+      "added": 21,
+      "removed": 1,
+      "title": "# The headless",
+      "note": "+21 -1 lines."
+     },
+     {
+      "diff": "@@ -96,8 +125,15 @@ # The headless \n         shutil.rmtree(home, ignore_errors=True)\n         shutil.copytree(BASE, home)\n         env = dict(os.environ, XDG_DATA_HOME=home, TESTS_PARALLEL=\"1\")   # (TestCase.patience: longer waits)\n-        p = subprocess.run([\"godot\", \"--headless\", \"--path\", ROOT, \"-s\", \"tests/run_tests.gd\", \"--\", stem, \",\".join(names)],\n-                           env=env, capture_output=True, text=True, timeout=900)\n+        t1 = time.time()\n+        try:\n+            p = subprocess.run([\"godot\", \"--headless\", \"--path\", ROOT, \"-s\", \"tests/run_tests.gd\", \"--\", stem, \",\".join(names)],\n+                               env=env, capture_output=True, text=True, timeout=HANG_S)\n+            out = p.stdout + p.stderr\n+        except subprocess.TimeoutExpired as e:   # (hung: killed - what it printed says where it stopped)\n+            dec = lambda b: b.decode(errors=\"replace\") if isinstance(b, bytes) else (b or \"\")\n+            out = dec(e.stdout) + dec(e.stderr) + \"\\nHUNG: killed after %d s (a deadlock? the last test started above)\\n\" % HANG_S\n+        times.append((time.time() - t1, stem, len(names)))\n         # Keep what it cached for the next runs (tile images): files the base\n         # lacks or has older, each copied beside it and renamed into place - a\n         # job copying the base meanwhile sees the old file or the new, never half.",
+      "added": 9,
+      "removed": 2,
+      "title": "# The headless",
+      "note": "+9 -2 lines."
+     },
+     {
+      "diff": "@@ -113,9 +149,9 @@ # The headless \n                 shutil.copy2(src, tmp)\n                 os.replace(tmp, dst)\n         shutil.rmtree(home, ignore_errors=True)\n-        return stem, names, p.stdout + p.stderr\n+        return stem, names, out\n \n-    passed, failed, retry = 0, [], []\n+    passed, failed, retry, times, failed_names = 0, [], [], [], []\n     with ThreadPoolExecutor(jobs_n) as ex:\n         for stem, names, out in ex.map(run, enumerate(jobs)):\n             ok = len(re.findall(r\"^  ok    \", out, re.M))",
+      "added": 2,
+      "removed": 2,
+      "title": "# The headless",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -126,10 +162,18 @@ # The headless \n                     retry.append((stem, name, msgs))\n                     continue\n                 failed.append(\"%s.%s\" % (stem, name))\n+                failed_names.append(\"%s.%s\" % (stem, name))\n                 print(\"FAIL %s.%s\\n%s\" % (stem, name, msgs.rstrip()))\n+            if \"\\nHUNG: killed\" in out and ok + len(fails) >= len(names):   # (hung after its tests: freeing, quitting)\n+                failed.append(\"%s (hung after its tests)\" % stem)\n+                failed_names.extend(\"%s.%s\" % (stem, n) for n in names)\n+                print(\"HUNG %s %s after its tests\\n%s\" % (stem, \",\".join(names), out[-1500:]))\n             if ok + len(fails) < len(names):   # (crashed, or didn't load)\n                 missing = len(names) - ok - len(fails)\n                 failed.append(\"%s (%d tests didn't run)\" % (stem, missing))\n+                for n in names:   # (--failed reruns them)\n+                    if not re.search(r\"^  (ok   |FAIL )\\s*%s\\b\" % re.escape(n), out, re.M):\n+                        failed_names.append(\"%s.%s\" % (stem, n))\n                 print(\"ERROR %s %s: %d tests didn't run\\n%s\" % (stem, \",\".join(names), missing, out[-1500:]))\n     # A failure that's the headless renderer's own race (its RID tables aren't thread-safe;\n     # the game builds meshes on workers - the real renderer's are): run once more, alone.",
+      "added": 8,
+      "removed": 0,
+      "title": "# The headless",
+      "note": "+8 -0 lines."
+     },
+     {
+      "diff": "@@ -141,12 +185,33 @@ # The headless \n                     print(\"(retried %s.%s: the headless renderer's RID race - passed)\" % (stem, name))\n                 else:\n                     failed.append(\"%s.%s\" % (stem, name))\n+                    failed_names.append(\"%s.%s\" % (stem, name))\n                     m = re.search(r\"^  FAIL  \\w+.*\\n((?:          .*\\n)*)\", out, re.M)\n                     print(\"FAIL %s.%s (retried)\\n%s\" % (stem, name, (m.group(1) if m else out[-1500:]).rstrip()))\n     print(\"\\n%d passed, %d failed  (%.1f s, %d processes, %d at a time)\" % (passed, len(failed), time.time() - t0, len(jobs), jobs_n))\n     for f in failed:\n         print(\"  failed: \" + f)\n+    times.sort(reverse=True)\n+    print(\"slowest processes: \" + \", \".join(\"%s x%d %.0f s\" % (st, n, t) for t, st, n in times[:6]))\n+    if not only_failed or not failed_names:\n+        json.dump(failed_names, open(LAST_FAILED, \"w\"))\n+    if whole and not failed:\n+        json.dump({\"tree\": tree, \"when\": time.strftime(\"%Y-%m-%d %H:%M\")}, open(GREEN, \"w\"))\n     sys.exit(1 if failed else 0)\n+\n+\n+def tree_id():\n+    \"\"\"The working tree's identity: HEAD plus a hash of every change on it (tracked and new files).\"\"\"\n+    import hashlib\n+    h = hashlib.md5()\n+    for c in ([\"git\", \"rev-parse\", \"HEAD\"], [\"git\", \"diff\", \"HEAD\"], [\"git\", \"ls-files\", \"--others\", \"--exclude-standard\"]):\n+        h.update(subprocess.run(c, cwd=ROOT, capture_output=True).stdout)\n+    for f in subprocess.run([\"git\", \"ls-files\", \"--others\", \"--exclude-standard\"], cwd=ROOT, capture_output=True, text=True).stdout.split():\n+        try:\n+            h.update(open(os.path.join(ROOT, f), \"rb\").read())\n+        except OSError:\n+            pass\n+    return h.hexdigest()\n \n \n if __name__ == \"__main__\":",
+      "added": 21,
+      "removed": 0,
+      "title": "# The headless",
+      "note": "+21 -0 lines."
+     }
+    ],
+    "added": 70,
+    "removed": 5
+   }
+  ]
+ }
+}

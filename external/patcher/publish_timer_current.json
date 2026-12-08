@@ -1,0 +1,24 @@
+{
+ "command": "publish change",
+ "start": 1796722868.025637,
+ "phases": [
+  {
+   "name": "status + draft",
+   "start": 1796722868.04546,
+   "end": 1796722877.519783,
+   "notes": []
+  },
+  {
+   "name": "polish summary",
+   "start": 1796722877.519783,
+   "end": 1796722877.5598512,
+   "notes": []
+  },
+  {
+   "name": "patch.py publish (review, baseline, commit, push)",
+   "start": 1796722877.5598512,
+   "end": null,
+   "notes": []
+  }
+ ]
+}

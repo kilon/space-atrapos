@@ -14,6 +14,7 @@ config/name="Space Atrapos"
 run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"
+config/project_settings_override="user://bot_override.cfg"
 
 [audio]
 

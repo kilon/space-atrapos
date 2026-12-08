@@ -9,10 +9,16 @@ and settings are never touched - no backup / restore needed.
     python3 tools/test.py test_surface       # files whose name contains this
     python3 tools/test.py test_surface cliff # ... and tests whose name contains this
     python3 tools/test.py -j 8               # at most 8 processes (default: cores / 2, max 16)
+    python3 tools/test.py --failed           # only the last run's failures (after a fix: never the whole suite again)
+    python3 tools/test.py --if-changed       # the whole suite, unless it already passed on this very tree
+
+A process running past HANG_S (5 min) is hung: killed, its tests failed with what it printed, the run goes on.
+The slowest processes are listed at the end.
 
 Prints each failing test with its messages, then the totals and the wall time.
 Exit code 1 if anything failed.
 """
+import json
 import os
 import re
 import shutil
@@ -25,6 +31,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.expanduser("~/.cache/space-atrapos-tests")
 BASE = os.path.join(WORK, "base")
 APP = os.path.join("godot", "app_userdata", "Space Atrapos")
+HANG_S = 300   # a process past this is hung (a deadlock): killed, its tests failed with where it stopped - the run goes on
+GREEN = os.path.join(WORK, "green.json")       # the tree a whole run last passed on (--if-changed skips a run on it)
+LAST_FAILED = os.path.join(WORK, "last_failed.json")   # the last run's failures (--failed runs only those)
 GROUP = {"test_surface": 2, "test_play": 2, "test_paths": 1}   # tests per process for the slow files (default 4)
 
 
@@ -67,14 +76,34 @@ def main():
         i = args.index("-j")
         jobs_n = int(args[i + 1])
         del args[i:i + 2]
+    only_failed = "--failed" in args   # (just the last run's failures: after a fix, never the whole suite again)
+    if only_failed:
+        args.remove("--failed")
+    if_changed = "--if-changed" in args   # (a whole run, unless the tree is the one it last passed on)
+    if if_changed:
+        args.remove("--if-changed")
     file_filter = args[0] if args else ""
     name_filter = args[1] if len(args) > 1 else ""
+    whole = not file_filter and not name_filter and not only_failed
+    tree = tree_id() if whole else ""
+    if if_changed and whole and os.path.exists(GREEN) and json.load(open(GREEN)).get("tree") == tree:
+        print("the whole suite passed on this tree already (%s) - not run again" % json.load(open(GREEN)).get("when"))
+        sys.exit(0)
+    want = None
+    if only_failed:
+        want = {}
+        for f in (json.load(open(LAST_FAILED)) if os.path.exists(LAST_FAILED) else []):
+            st, _, n = f.partition(".")
+            want.setdefault(st, set()).add(n)
     jobs = []
     for f in sorted(os.listdir(os.path.join(ROOT, "tests"))):
         if not (f.startswith("test_") and f.endswith(".gd")) or f == "test_case.gd" or file_filter not in f:
             continue
         stem = f[:-3]
-        names = [n for n in tests_in(os.path.join(ROOT, "tests", f)) if name_filter in n]
+        if want is not None and stem not in want:
+            continue
+        names = [n for n in tests_in(os.path.join(ROOT, "tests", f)) if name_filter in n
+                 and (want is None or "" in want[stem] or n in want[stem])]
         g = GROUP.get(stem, 4)
         for k in range(0, len(names), g):
             jobs.append((stem, names[k:k + g]))
@@ -96,8 +125,15 @@ def main():
         shutil.rmtree(home, ignore_errors=True)
         shutil.copytree(BASE, home)
         env = dict(os.environ, XDG_DATA_HOME=home, TESTS_PARALLEL="1")   # (TestCase.patience: longer waits)
-        p = subprocess.run(["godot", "--headless", "--path", ROOT, "-s", "tests/run_tests.gd", "--", stem, ",".join(names)],
-                           env=env, capture_output=True, text=True, timeout=900)
+        t1 = time.time()
+        try:
+            p = subprocess.run(["godot", "--headless", "--path", ROOT, "-s", "tests/run_tests.gd", "--", stem, ",".join(names)],
+                               env=env, capture_output=True, text=True, timeout=HANG_S)
+            out = p.stdout + p.stderr
+        except subprocess.TimeoutExpired as e:   # (hung: killed - what it printed says where it stopped)
+            dec = lambda b: b.decode(errors="replace") if isinstance(b, bytes) else (b or "")
+            out = dec(e.stdout) + dec(e.stderr) + "\nHUNG: killed after %d s (a deadlock? the last test started above)\n" % HANG_S
+        times.append((time.time() - t1, stem, len(names)))
         # Keep what it cached for the next runs (tile images): files the base
         # lacks or has older, each copied beside it and renamed into place - a
         # job copying the base meanwhile sees the old file or the new, never half.
@@ -113,9 +149,9 @@ def main():
                 shutil.copy2(src, tmp)
                 os.replace(tmp, dst)
         shutil.rmtree(home, ignore_errors=True)
-        return stem, names, p.stdout + p.stderr
+        return stem, names, out
 
-    passed, failed, retry = 0, [], []
+    passed, failed, retry, times, failed_names = 0, [], [], [], []
     with ThreadPoolExecutor(jobs_n) as ex:
         for stem, names, out in ex.map(run, enumerate(jobs)):
             ok = len(re.findall(r"^  ok    ", out, re.M))
@@ -126,10 +162,18 @@ def main():
                     retry.append((stem, name, msgs))
                     continue
                 failed.append("%s.%s" % (stem, name))
+                failed_names.append("%s.%s" % (stem, name))
                 print("FAIL %s.%s\n%s" % (stem, name, msgs.rstrip()))
+            if "\nHUNG: killed" in out and ok + len(fails) >= len(names):   # (hung after its tests: freeing, quitting)
+                failed.append("%s (hung after its tests)" % stem)
+                failed_names.extend("%s.%s" % (stem, n) for n in names)
+                print("HUNG %s %s after its tests\n%s" % (stem, ",".join(names), out[-1500:]))
             if ok + len(fails) < len(names):   # (crashed, or didn't load)
                 missing = len(names) - ok - len(fails)
                 failed.append("%s (%d tests didn't run)" % (stem, missing))
+                for n in names:   # (--failed reruns them)
+                    if not re.search(r"^  (ok   |FAIL )\s*%s\b" % re.escape(n), out, re.M):
+                        failed_names.append("%s.%s" % (stem, n))
                 print("ERROR %s %s: %d tests didn't run\n%s" % (stem, ",".join(names), missing, out[-1500:]))
     # A failure that's the headless renderer's own race (its RID tables aren't thread-safe;
     # the game builds meshes on workers - the real renderer's are): run once more, alone.
@@ -141,12 +185,33 @@ def main():
                     print("(retried %s.%s: the headless renderer's RID race - passed)" % (stem, name))
                 else:
                     failed.append("%s.%s" % (stem, name))
+                    failed_names.append("%s.%s" % (stem, name))
                     m = re.search(r"^  FAIL  \w+.*\n((?:          .*\n)*)", out, re.M)
                     print("FAIL %s.%s (retried)\n%s" % (stem, name, (m.group(1) if m else out[-1500:]).rstrip()))
     print("\n%d passed, %d failed  (%.1f s, %d processes, %d at a time)" % (passed, len(failed), time.time() - t0, len(jobs), jobs_n))
     for f in failed:
         print("  failed: " + f)
+    times.sort(reverse=True)
+    print("slowest processes: " + ", ".join("%s x%d %.0f s" % (st, n, t) for t, st, n in times[:6]))
+    if not only_failed or not failed_names:
+        json.dump(failed_names, open(LAST_FAILED, "w"))
+    if whole and not failed:
+        json.dump({"tree": tree, "when": time.strftime("%Y-%m-%d %H:%M")}, open(GREEN, "w"))
     sys.exit(1 if failed else 0)
+
+
+def tree_id():
+    """The working tree's identity: HEAD plus a hash of every change on it (tracked and new files)."""
+    import hashlib
+    h = hashlib.md5()
+    for c in (["git", "rev-parse", "HEAD"], ["git", "diff", "HEAD"], ["git", "ls-files", "--others", "--exclude-standard"]):
+        h.update(subprocess.run(c, cwd=ROOT, capture_output=True).stdout)
+    for f in subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True).stdout.split():
+        try:
+            h.update(open(os.path.join(ROOT, f), "rb").read())
+        except OSError:
+            pass
+    return h.hexdigest()
 
 
 if __name__ == "__main__":

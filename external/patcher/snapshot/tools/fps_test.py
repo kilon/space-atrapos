@@ -47,6 +47,9 @@ CACHES = ("shader_cache", "vulkan")
 BASE = os.path.join(WORK, "base")
 DATA = os.path.join(WORK, "fps")
 APP = os.path.join("godot", "app_userdata", "Space Atrapos")
+# Read before the window is made (project.godot's config/project_settings_override = user://bot_override.cfg): a window
+# of mine that never takes the focus - Settings' own NO_FOCUS comes too late, the window manager has focused it by then.
+BOT_OVERRIDE = "[display]\n\nwindow/size/mode=1\n"
 
 
 PROFILE_PORT = 6017
@@ -104,6 +107,8 @@ def main():
         if not cold and os.path.isdir(os.path.join(SHADERS, c)):
             shutil.copytree(os.path.join(SHADERS, c), os.path.join(DATA, APP, c), symlinks=True)
     print("Shaders: " + ("cold (a first launch)" if cold else "kept from the last run (--cold for a first launch)"))
+    with open(os.path.join(DATA, APP, "bot_override.cfg"), "w") as fh:   # (its window never takes the focus - from its first frame)
+        fh.write(BOT_OVERRIDE)
     env = dict(os.environ, XDG_DATA_HOME=DATA)
     cmd = ["godot"] + extra + ["--path", ROOT, "--resolution", res, "--position", "0,30", "-s", "tests/fps_tour.gd", "--", "--mute", "--bot", "--window-at=0,30"] + args   # (bot runs: upper-left, muted)
     prof = None

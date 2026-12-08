@@ -206,11 +206,11 @@
    "change": "Switches are not reset here - `reset_to_defaults` does those."
   },
   "func _ready": {
-   "hash": "812964591aaf",
+   "hash": "f2d7268c4355",
    "role": "Starts the settings at launch: loads and applies them, installs the theme, and adds the CRT filter and FPS counter.",
-   "how": "Unfocusable window for `--bot`, CRT defaults, load, apply display and volumes, merge NeonTheme into the default theme, watch added nodes for text, add the overlays deferred.",
+   "how": "A --bot window behind the user's (_bot_window), CRT defaults, load, apply display and volumes, merge NeonTheme into the default theme, watch added nodes for text, add the overlays deferred.",
    "why": "Merging into the default theme reaches CanvasLayers and popups that a root theme doesn't.",
-   "change": "It's an early autoload: other autoloads may not be ready - keep work here light."
+   "change": "It's an early autoload: other autoloads may not be ready - keep work here light. A --bot window (Claude's) is shown behind the user's windows by _bot_window - never WINDOW_FLAG_NO_FOCUS (frameless, out of the taskbar on X11)."
   },
   "var _text_added": {
    "hash": "40f5785b39f6",
@@ -441,6 +441,13 @@
    "why": "In a browser the renderer's draw calls cost the page's one thread; Fast took the test machine from 52 to 59 FPS at 1080p.",
    "change": "Every place that falls back to a default detail calls this, not `DETAIL_DEFAULT` - the setter, the reset and the load.",
    "hash": "4374c5611179"
+  },
+  "func _bot_window": {
+   "role": "A window of Claude's (--bot): made minimized, shown again as a normal window behind the user's windows.",
+   "how": "bot_override.cfg (project.godot's config/project_settings_override, only in Claude's scratch user folders) creates the window minimized; three frames on it's set back to windowed.",
+   "why": "The window manager focuses a window that appears normally (taking the user's mouse and keys); the no-focus flag made a frameless utility window missing from the taskbar.",
+   "change": "Keep it a regular window: framed, in the taskbar, behind - the user's call (2026-12-08).",
+   "hash": "958ba8912d26"
   }
  }
 }
