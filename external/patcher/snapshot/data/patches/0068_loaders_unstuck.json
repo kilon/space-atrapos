@@ -1,0 +1,233 @@
+{
+ "id": "0068",
+ "title": "Loaders that give up a ship gone",
+ "date": "2026-12-09",
+ "summary": "The spaceports' hover loaders no longer get stuck when the ship they're working leaves early or another ship takes its pad. Before, the crew kept going for a hatch that wasn't there - one stood waiting its turn for over ten minutes, another crept in under the next ship with a container. Now the crew notice their ship is gone and give up their trips: a container meant for it goes back into a place in the warehouse rack, an empty-handed loader lets its reserved place go and drives home, and the turn at the hatch is freed - at the cities' spaceports and the stations alike.",
+ "steps": [
+  {
+   "title": "Loaders give up a ship that's gone",
+   "text": "When the freighter a crew is working leaves or is replaced, its loaders put back what they carry, free their rack places and go home - none left driving under a ship to a hatch that isn't there.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "LOADERS NO LONGER STUCK UNDER A SHIP",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "hover_loader.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_town_spaceport.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "750 s",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "3 files changed: hover_loader.gd.json, hover_loader.gd, test_town_spaceport.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "hover_loader.gd.json",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "hover_loader.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "test_town_spaceport.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "3 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "3 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/cyclops/notes/scripts/world/station/hover_loader.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/station/hover_loader.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -86,11 +86,11 @@ \n    \"change\": \"Your station crew's life is tied to Cosmos.docked and Cosmos.hangar; an NPC crew's to its pad (CosmosHangar._npc_loaders); a spaceport's to your ship on its field (town_spaceport.gd _loaders_step).\"\n   },\n   \"func _serve_npc\": {\n-   \"hash\": \"ffaa40ac4073\",\n-   \"role\": \"A trader on its pad (a station port's, or a city spaceport's field): its manifest read once, trips given out, its stay held while they work.\",\n-   \"how\": \"Once down (CosmosStation.ship_down - its lift, or a palace's floor; or a city's pad: the ship's meta \\\"field_down\\\" - CosmosLandingField.fly) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.\",\n-   \"why\": \"Only what fits is fetched: no container loaded into a full hold.\",\n-   \"change\": \"The caps come from the arm (stocked, free_slots).\"\n+   \"hash\": \"2222833ffe8a\",\n+   \"role\": \"A trader on its pad (a station port's, or a city spaceport's field): its manifest read once, trips given out, its stay held while they work - and its crew's trips given up when it's gone.\",\n+   \"how\": \"First, if the ship it was serving is gone (freed, another on its pad, or no longer down) the turn at the hatch is freed and every crew-mate abandons its trip (_abandon). Then once down (CosmosStation.ship_down - its lift, or a palace's floor; or a city's pad: the ship's meta \\\"field_down\\\" - CosmosLandingField.fly) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.\",\n+   \"why\": \"Only what fits is fetched: no container loaded into a full hold. A freighter can leave before its loaders are done (its stay's limit) or be replaced on its pad: without giving up, a loader drove on to a hatch that wasn't there and stood under the next ship for good.\",\n+   \"change\": \"The caps come from the arm (stocked, free_slots). The 'gone' test compares the meta \\\"served\\\" with the lead's meta \\\"ship\\\".\"\n   },\n   \"func _total\": {\n    \"hash\": \"eda7565edffa\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 86,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -460,6 +460,13 @@ \n    \"why\": \"A town on a sphere is tilted; comparing world heights there sends the loader's checks wrong (a container never seen as given).\",\n    \"change\": \"Any new height comparison of the crew goes through this.\",\n    \"hash\": \"493fe421b7c5\"\n+  },\n+  \"func _abandon\": {\n+   \"role\": \"Gives up this loader's trips to a ship that's gone.\",\n+   \"how\": \"Clears its queue; idle, or already bringing a container off a ship into the rack: left alone. Empty-handed: its reserved rack place let go (warehouse let_go), done - home. Carrying a container meant for the ship: an empty rack place taken for it and its trip turned into an 'out' one from to_rack, so it sets it back on the beams.\",\n+   \"why\": \"The rack's places are reserved per trip (take_slot): a trip given up must release or refill its place, or the rack's count drifts and a column stays busy.\",\n+   \"change\": \"Ship-side phases are the list in its first line; a new phase at the ship belongs there. Called on every crew-mate by the lead's _serve_npc.\",\n+   \"hash\": \"af3f1640b6de\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 460,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 12,
+    "removed": 5
+   },
+   {
+    "path": "scripts/world/station/hover_loader.gd",
+    "kind": "modified",
+    "explanation": "Changed: Loaders no longer stuck under a ship.",
+    "hunks": [
+     {
+      "diff": "@@ -258,6 +258,13 @@ func _serve_npc\n func _serve_npc(delta: float) -> void:\n \tvar s := _ship()\n \tvar down: bool = s != null and (CosmosStation.ship_down(s) or bool(s.get_meta(\"field_down\", false)))   # (down its lift - or set down on a hall's floor: no lift; or on a city's pad - port_traffic.gd)\n+\tif has_meta(\"served\"):   # (the ship it was serving gone - lifted off, let go, another on its pad: its trips given up)\n+\t\tvar sv: Variant = get_meta(\"served\")\n+\t\tif sv == null or not is_instance_valid(sv) or sv != s or not down:\n+\t\t\tremove_meta(\"served\")\n+\t\t\tset_meta(\"door_by\", 0)\n+\t\t\tfor h in crew():\n+\t\t\t\th.call(\"_abandon\")\n \tif down and (not has_meta(\"served\") or get_meta(\"served\") != s) and _hold_known(s, delta):\n \t\tset_meta(\"served\", s)\n \t\tvar plan: Dictionary = s.get_meta(\"cargo_plan\") if s.has_meta(\"cargo_plan\") else {}",
+      "added": 7,
+      "removed": 0,
+      "title": "func _serve_npc",
+      "note": "+7 -0 lines."
+     },
+     {
+      "diff": "@@ -286,6 +293,26 @@ func _serve_npc\n \tif down and any:\n \t\ts.set_meta(\"loading\", true)\n \tstep(delta)\n+\n+\n+## Its trips to a ship that's gone given up: carrying a container - back to a place in the rack with it (an empty one\n+## taken for it); empty-handed - its place in the rack let go, home.\n+func _abandon() -> void:\n+\t_queue.clear()\n+\tif _trip == \"\" or (_trip == \"out\" and _carry and not _phase in [\"to_door\", \"line_up\", \"in_to_pick\", \"hand\", \"back_out\", \"lower\"]):\n+\t\treturn   # (idle - or bringing one off a ship into the rack already: on it goes)\n+\tvar wh := _wh()\n+\tif not _carry:\n+\t\tif wh:\n+\t\t\twh.call(\"let_go\", _slot)\n+\t\t_done()\n+\t\treturn\n+\tif _trip == \"in\" and wh:   # (its container off the rack already: a place to put it back)\n+\t\t_slot = int(wh.call(\"take_slot\", false))\n+\t_trip = \"out\"\n+\t_phase = \"to_rack\"\n+\t_route = []\n+\t_speed = minf(_speed, CREEP)\n \n \n ## Whether its ship's hold is known (its slots told - \"hold_slots\": its insides built, on a worker - asked for here; or",
+      "added": 20,
+      "removed": 0,
+      "title": "func _serve_npc",
+      "note": "+20 -0 lines."
+     }
+    ],
+    "added": 27,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_town_spaceport.gd",
+    "kind": "modified",
+    "explanation": "Changed: Loaders no longer stuck under a ship.",
+    "hunks": [
+     {
+      "diff": "@@ -484,3 +484,118 @@ func test_freighters_on_the_schedule\n \tLF.test_busy = -1.0\n \tc.queue_free()\n \tawait tree.process_frame\n+\n+\n+\n+## A freighter gone mid-work (lifted off, let go, another ship on its pad): its crew give up their trips - what they\n+## carry back into the rack, their places let go - and go home; none left driving to a hatch that isn't there.\n+func test_crew_give_up_a_ship_gone() -> void:\n+\tvar c := await _cosmos()\n+\tvar e := _city(c)\n+\tif not check(not e.is_empty(), \"a city\"):\n+\t\tc.queue_free()\n+\t\treturn\n+\tvar t: CosmosTown = await _at_field(c, e[0], e[1])\n+\tvar p := await _port(c, t)\n+\tvar pl: CosmosPlanet = c.planets[e[0]]\n+\tvar PT := load(\"res://scripts/world/life/port_traffic.gd\") as GDScript\n+\tvar id := str(PT.call(\"port_of\", t))   # (its world catalogued now if it isn't yet)\n+\tif not check(p != null and id != \"\", \"the spaceport built, the city's port known\"):\n+\t\tc.queue_free()\n+\t\treturn\n+\tcheck_eq(str((load(PORT) as GDScript).call(\"market_of\", t)), id, \"the foreman's market: the city's port\")\n+\tvar lf = LF.of(c)\n+\tLF.test_busy = 0.0   # (none of the town's own rounds: the freighters alone)\n+\tfor k in (lf.live as Dictionary).keys():\n+\t\tlf._drop(k)\n+\tfor tid in Galaxy.traders.keys():   # (the port's own traffic out of the way)\n+\t\tvar x: Dictionary = Galaxy.traders[tid]\n+\t\tif str(x.get(\"station\", \"\")) == id or str(x.get(\"dest\", \"\")) == id:\n+\t\t\tGalaxy.CityPorts.left(x, id)\n+\t\t\tGalaxy.traders.erase(tid)\n+\tGalaxy.CityPorts.index_dirty()\n+\t# A freighter lands in the economy: two containers of grain.\n+\tvar r: Dictionary = Galaxy._spawn_trader(id)\n+\tr[\"cargo\"] = {\"grain\": Galaxy.CityPorts.UNITS * 2}\n+\tr[\"dest\"] = id\n+\tr[\"capacity\"] = 60\n+\tr[\"credits\"] = 100000\n+\tGalaxy._arrive(r)\n+\tr[\"wait\"] = 600.0   # (its stay long enough for the test)\n+\tvar pad := int(r[\"cp_pad\"])\n+\tcheck(pad >= 1, \"on a pad of the economy's (%d)\" % pad)\n+\tvar rec: Dictionary = {}\n+\tfor i in patience(900):\n+\t\tlf.tick()\n+\t\tfor k in lf.live:\n+\t\t\tif str((lf.live[k][\"slot\"] as Dictionary).get(\"trader\", \"\")) == str(r[\"id\"]):\n+\t\t\t\trec = lf.live[k]\n+\t\tif not rec.is_empty():\n+\t\t\tbreak\n+\t\tawait tree.process_frame\n+\tif not check(not rec.is_empty(), \"flown on the field\"):\n+\t\tLF.test_busy = -1.0\n+\t\tc.queue_free()\n+\t\treturn\n+\tvar ship: CosmosNpcShip = rec[\"ship\"]\n+\tcheck_eq(int(rec[\"pad\"][\"id\"]), pad, \"on the pad the economy gave it\")\n+\tcheck_eq(str(rec[\"state\"]), \"down\", \"down on it (it landed in the economy)\")\n+\tcheck(str(ship.label).contains(\"freighter\") and str(ship.label).contains(str(r[\"name\"])), \"its name: %s\" % ship.label)\n+\tcheck_eq(int(ship.get_meta(\"hold_count\", 0)), 2, \"its two containers in its hold\")\n+\tcheck(float(rec[\"slot\"][\"leave\"]) > Galaxy.time + 300.0, \"its stay its trader's\")\n+\t# The port's loaders: a crew for it, out of the warehouse.\n+\tlf.fly(ship, 0.1)\n+\tcheck(bool(ship.get_meta(\"field_down\", false)), \"down for its loaders\")\n+\tp._freight_step(true)\n+\tvar ld := p.get_node_or_null(\"Loader_pad%d\" % pad) as Node3D\n+\tif not check(ld != null and ld.has_meta(\"field\") and ld.get_meta(\"ship\") == ship, \"a crew of the port's loaders for it\"):\n+\t\tLF.test_busy = -1.0\n+\t\tc.queue_free()\n+\t\treturn\n+\tvar plan: Dictionary = ship.get_meta(\"cargo_plan\", {})\n+\tcheck(int((plan.get(\"unload\", {}) as Dictionary).get(\"grain\", 0)) == Galaxy.CityPorts.UNITS * 2, \"its manifest: two containers off (%s)\" % str(plan))\n+\tawait tree.process_frame\n+\tship.make_interior()   # (its hold's slots: its insides made on a worker - as its loaders ask in the game)\n+\tfor i in patience(900):\n+\t\tif ship.has_meta(\"hold_slots\"):\n+\t\t\tbreak\n+\t\tawait tree.process_frame\n+\tcheck(not (ship.get_meta(\"hold_slots\", []) as Array).is_empty(), \"its hold's places (%d)\" % (ship.get_meta(\"hold_slots\", []) as Array).size())\n+\tvar cr: Array = ld.call(\"crew\")\n+\tcheck_eq(cr.size(), int(PT.get(\"CREW_N\")), \"its crew\")\n+\tvar wh := p.get_node(\"Warehouse\") as Node3D\n+\tfor h in cr:\n+\t\th.process_mode = Node.PROCESS_MODE_DISABLED\n+\tship.process_mode = Node.PROCESS_MODE_DISABLED   # (stepped here: its cargo hatch, its stay)\n+\twh.process_mode = Node.PROCESS_MODE_DISABLED\n+\tp.process_mode = Node.PROCESS_MODE_DISABLED\n+\tc.walker.global_position = t.to_global(Vector3(60.0, 0.5, -20.0))   # (out of the loaders' way: they stop for you)\n+\tvar moved := false\n+\tfor k in int(40.0 / DT):   # (under way: out of the warehouse, a container or two on their decks)\n+\t\tld.call(\"_serve_npc\", DT)\n+\t\tfor h in cr:\n+\t\t\tif h != ld:\n+\t\t\t\th.call(\"step\", DT)\n+\t\twh.call(\"_process\", DT)\n+\t\tship._process(DT)\n+\t\tif cr.any(func(h): return str(h.get(\"_phase\")) in [\"to_door\", \"line_up\", \"in_to_pick\", \"hand\"]):\n+\t\t\tmoved = true\n+\t\t\tbreak\n+\tcheck(moved, \"the crew under way to the ship\")\n+\tld.set_meta(\"ship\", null)   # (its ship gone)\n+\tship.queue_free()\n+\tfor k in int(400.0 / DT):\n+\t\tld.call(\"_serve_npc\", DT)\n+\t\tfor h in cr:\n+\t\t\tif h != ld:\n+\t\t\t\th.call(\"step\", DT)\n+\t\twh.call(\"_process\", DT)\n+\t\tif cr.all(func(h): return not h.call(\"busy\")):\n+\t\t\tbreak\n+\tfor h in cr:\n+\t\tcheck(not h.call(\"busy\") and str(h.get(\"_trip\")) == \"\", \"%s home, its trips given up (%s %s)\" % [h.name, h.get(\"_trip\"), h.get(\"_phase\")])\n+\t\tcheck(not bool(h.get(\"_carry\")), \"%s carries nothing (put back in the rack)\" % h.name)\n+\tvar held := (wh.get(\"rack\") as Array).filter(func(v): return int(v) >= 2).size()\n+\tcheck_eq(held, 0, \"no place in the rack left held for a trip\")\n+\tLF.test_busy = -1.0\n+\tc.queue_free()",
+      "added": 115,
+      "removed": 0,
+      "title": "func test_freighters_on_the_schedule",
+      "note": "+115 -0 lines."
+     }
+    ],
+    "added": 115,
+    "removed": 0
+   }
+  ]
+ }
+}

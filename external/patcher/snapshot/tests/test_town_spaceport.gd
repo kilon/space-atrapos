@@ -484,3 +484,118 @@ func test_freighters_on_the_schedule() -> void:
 	LF.test_busy = -1.0
 	c.queue_free()
 	await tree.process_frame
+
+
+
+## A freighter gone mid-work (lifted off, let go, another ship on its pad): its crew give up their trips - what they
+## carry back into the rack, their places let go - and go home; none left driving to a hatch that isn't there.
+func test_crew_give_up_a_ship_gone() -> void:
+	var c := await _cosmos()
+	var e := _city(c)
+	if not check(not e.is_empty(), "a city"):
+		c.queue_free()
+		return
+	var t: CosmosTown = await _at_field(c, e[0], e[1])
+	var p := await _port(c, t)
+	var pl: CosmosPlanet = c.planets[e[0]]
+	var PT := load("res://scripts/world/life/port_traffic.gd") as GDScript
+	var id := str(PT.call("port_of", t))   # (its world catalogued now if it isn't yet)
+	if not check(p != null and id != "", "the spaceport built, the city's port known"):
+		c.queue_free()
+		return
+	check_eq(str((load(PORT) as GDScript).call("market_of", t)), id, "the foreman's market: the city's port")
+	var lf = LF.of(c)
+	LF.test_busy = 0.0   # (none of the town's own rounds: the freighters alone)
+	for k in (lf.live as Dictionary).keys():
+		lf._drop(k)
+	for tid in Galaxy.traders.keys():   # (the port's own traffic out of the way)
+		var x: Dictionary = Galaxy.traders[tid]
+		if str(x.get("station", "")) == id or str(x.get("dest", "")) == id:
+			Galaxy.CityPorts.left(x, id)
+			Galaxy.traders.erase(tid)
+	Galaxy.CityPorts.index_dirty()
+	# A freighter lands in the economy: two containers of grain.
+	var r: Dictionary = Galaxy._spawn_trader(id)
+	r["cargo"] = {"grain": Galaxy.CityPorts.UNITS * 2}
+	r["dest"] = id
+	r["capacity"] = 60
+	r["credits"] = 100000
+	Galaxy._arrive(r)
+	r["wait"] = 600.0   # (its stay long enough for the test)
+	var pad := int(r["cp_pad"])
+	check(pad >= 1, "on a pad of the economy's (%d)" % pad)
+	var rec: Dictionary = {}
+	for i in patience(900):
+		lf.tick()
+		for k in lf.live:
+			if str((lf.live[k]["slot"] as Dictionary).get("trader", "")) == str(r["id"]):
+				rec = lf.live[k]
+		if not rec.is_empty():
+			break
+		await tree.process_frame
+	if not check(not rec.is_empty(), "flown on the field"):
+		LF.test_busy = -1.0
+		c.queue_free()
+		return
+	var ship: CosmosNpcShip = rec["ship"]
+	check_eq(int(rec["pad"]["id"]), pad, "on the pad the economy gave it")
+	check_eq(str(rec["state"]), "down", "down on it (it landed in the economy)")
+	check(str(ship.label).contains("freighter") and str(ship.label).contains(str(r["name"])), "its name: %s" % ship.label)
+	check_eq(int(ship.get_meta("hold_count", 0)), 2, "its two containers in its hold")
+	check(float(rec["slot"]["leave"]) > Galaxy.time + 300.0, "its stay its trader's")
+	# The port's loaders: a crew for it, out of the warehouse.
+	lf.fly(ship, 0.1)
+	check(bool(ship.get_meta("field_down", false)), "down for its loaders")
+	p._freight_step(true)
+	var ld := p.get_node_or_null("Loader_pad%d" % pad) as Node3D
+	if not check(ld != null and ld.has_meta("field") and ld.get_meta("ship") == ship, "a crew of the port's loaders for it"):
+		LF.test_busy = -1.0
+		c.queue_free()
+		return
+	var plan: Dictionary = ship.get_meta("cargo_plan", {})
+	check(int((plan.get("unload", {}) as Dictionary).get("grain", 0)) == Galaxy.CityPorts.UNITS * 2, "its manifest: two containers off (%s)" % str(plan))
+	await tree.process_frame
+	ship.make_interior()   # (its hold's slots: its insides made on a worker - as its loaders ask in the game)
+	for i in patience(900):
+		if ship.has_meta("hold_slots"):
+			break
+		await tree.process_frame
+	check(not (ship.get_meta("hold_slots", []) as Array).is_empty(), "its hold's places (%d)" % (ship.get_meta("hold_slots", []) as Array).size())
+	var cr: Array = ld.call("crew")
+	check_eq(cr.size(), int(PT.get("CREW_N")), "its crew")
+	var wh := p.get_node("Warehouse") as Node3D
+	for h in cr:
+		h.process_mode = Node.PROCESS_MODE_DISABLED
+	ship.process_mode = Node.PROCESS_MODE_DISABLED   # (stepped here: its cargo hatch, its stay)
+	wh.process_mode = Node.PROCESS_MODE_DISABLED
+	p.process_mode = Node.PROCESS_MODE_DISABLED
+	c.walker.global_position = t.to_global(Vector3(60.0, 0.5, -20.0))   # (out of the loaders' way: they stop for you)
+	var moved := false
+	for k in int(40.0 / DT):   # (under way: out of the warehouse, a container or two on their decks)
+		ld.call("_serve_npc", DT)
+		for h in cr:
+			if h != ld:
+				h.call("step", DT)
+		wh.call("_process", DT)
+		ship._process(DT)
+		if cr.any(func(h): return str(h.get("_phase")) in ["to_door", "line_up", "in_to_pick", "hand"]):
+			moved = true
+			break
+	check(moved, "the crew under way to the ship")
+	ld.set_meta("ship", null)   # (its ship gone)
+	ship.queue_free()
+	for k in int(400.0 / DT):
+		ld.call("_serve_npc", DT)
+		for h in cr:
+			if h != ld:
+				h.call("step", DT)
+		wh.call("_process", DT)
+		if cr.all(func(h): return not h.call("busy")):
+			break
+	for h in cr:
+		check(not h.call("busy") and str(h.get("_trip")) == "", "%s home, its trips given up (%s %s)" % [h.name, h.get("_trip"), h.get("_phase")])
+		check(not bool(h.get("_carry")), "%s carries nothing (put back in the rack)" % h.name)
+	var held := (wh.get("rack") as Array).filter(func(v): return int(v) >= 2).size()
+	check_eq(held, 0, "no place in the rack left held for a trip")
+	LF.test_busy = -1.0
+	c.queue_free()

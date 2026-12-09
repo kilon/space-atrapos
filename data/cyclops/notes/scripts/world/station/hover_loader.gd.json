@@ -86,11 +86,11 @@
    "change": "Your station crew's life is tied to Cosmos.docked and Cosmos.hangar; an NPC crew's to its pad (CosmosHangar._npc_loaders); a spaceport's to your ship on its field (town_spaceport.gd _loaders_step)."
   },
   "func _serve_npc": {
-   "hash": "ffaa40ac4073",
-   "role": "A trader on its pad (a station port's, or a city spaceport's field): its manifest read once, trips given out, its stay held while they work.",
-   "how": "Once down (CosmosStation.ship_down - its lift, or a palace's floor; or a city's pad: the ship's meta \"field_down\" - CosmosLandingField.fly) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.",
-   "why": "Only what fits is fetched: no container loaded into a full hold.",
-   "change": "The caps come from the arm (stocked, free_slots)."
+   "hash": "2222833ffe8a",
+   "role": "A trader on its pad (a station port's, or a city spaceport's field): its manifest read once, trips given out, its stay held while they work - and its crew's trips given up when it's gone.",
+   "how": "First, if the ship it was serving is gone (freed, another on its pad, or no longer down) the turn at the hatch is freed and every crew-mate abandons its trip (_abandon). Then once down (CosmosStation.ship_down - its lift, or a palace's floor; or a city's pad: the ship's meta \"field_down\" - CosmosLandingField.fly) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.",
+   "why": "Only what fits is fetched: no container loaded into a full hold. A freighter can leave before its loaders are done (its stay's limit) or be replaced on its pad: without giving up, a loader drove on to a hatch that wasn't there and stood under the next ship for good.",
+   "change": "The caps come from the arm (stocked, free_slots). The 'gone' test compares the meta \"served\" with the lead's meta \"ship\"."
   },
   "func _total": {
    "hash": "eda7565edffa",
@@ -460,6 +460,13 @@
    "why": "A town on a sphere is tilted; comparing world heights there sends the loader's checks wrong (a container never seen as given).",
    "change": "Any new height comparison of the crew goes through this.",
    "hash": "493fe421b7c5"
+  },
+  "func _abandon": {
+   "role": "Gives up this loader's trips to a ship that's gone.",
+   "how": "Clears its queue; idle, or already bringing a container off a ship into the rack: left alone. Empty-handed: its reserved rack place let go (warehouse let_go), done - home. Carrying a container meant for the ship: an empty rack place taken for it and its trip turned into an 'out' one from to_rack, so it sets it back on the beams.",
+   "why": "The rack's places are reserved per trip (take_slot): a trip given up must release or refill its place, or the rack's count drifts and a column stays busy.",
+   "change": "Ship-side phases are the list in its first line; a new phase at the ship belongs there. Called on every crew-mate by the lead's _serve_npc.",
+   "hash": "af3f1640b6de"
   }
  }
 }

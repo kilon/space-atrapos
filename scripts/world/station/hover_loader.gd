@@ -258,6 +258,13 @@ func _process(delta: float) -> void:
 func _serve_npc(delta: float) -> void:
 	var s := _ship()
 	var down: bool = s != null and (CosmosStation.ship_down(s) or bool(s.get_meta("field_down", false)))   # (down its lift - or set down on a hall's floor: no lift; or on a city's pad - port_traffic.gd)
+	if has_meta("served"):   # (the ship it was serving gone - lifted off, let go, another on its pad: its trips given up)
+		var sv: Variant = get_meta("served")
+		if sv == null or not is_instance_valid(sv) or sv != s or not down:
+			remove_meta("served")
+			set_meta("door_by", 0)
+			for h in crew():
+				h.call("_abandon")
 	if down and (not has_meta("served") or get_meta("served") != s) and _hold_known(s, delta):
 		set_meta("served", s)
 		var plan: Dictionary = s.get_meta("cargo_plan") if s.has_meta("cargo_plan") else {}
@@ -286,6 +293,26 @@ func _serve_npc(delta: float) -> void:
 	if down and any:
 		s.set_meta("loading", true)
 	step(delta)
+
+
+## Its trips to a ship that's gone given up: carrying a container - back to a place in the rack with it (an empty one
+## taken for it); empty-handed - its place in the rack let go, home.
+func _abandon() -> void:
+	_queue.clear()
+	if _trip == "" or (_trip == "out" and _carry and not _phase in ["to_door", "line_up", "in_to_pick", "hand", "back_out", "lower"]):
+		return   # (idle - or bringing one off a ship into the rack already: on it goes)
+	var wh := _wh()
+	if not _carry:
+		if wh:
+			wh.call("let_go", _slot)
+		_done()
+		return
+	if _trip == "in" and wh:   # (its container off the rack already: a place to put it back)
+		_slot = int(wh.call("take_slot", false))
+	_trip = "out"
+	_phase = "to_rack"
+	_route = []
+	_speed = minf(_speed, CREEP)
 
 
 ## Whether its ship's hold is known (its slots told - "hold_slots": its insides built, on a worker - asked for here; or
