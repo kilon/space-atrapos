@@ -1,6 +1,6 @@
 extends Node3D
 ## A farm vehicle at work (town_farms.gd's plan, farm_site.gd makes it near you; no class name - loaded by path): a
-## hover tiller, harvester or sprayer (farm_hover_look.gd - shared meshes a kind and empire, the barges' glow) riding
+## hover tiller, harvester, sprayer or loader (farm_hover_look.gd - shared meshes a kind and empire, the barges' glow) riding
 ## over its city's fields on its pads - where its round has it (a function of the galaxy's clock: parked by its
 ## farmhouse, out along the field's track to the gateway, pass after pass up and down the rows, home again), its
 ## height and tilt the ground's under it, its heading eased round its turns. Its farmer at the helm while it's out
@@ -11,7 +11,7 @@ extends Node3D
 ##   FV.at(r, t)                     # where it is `t` s into its round: {p: Vector2, fwd: Vector2, phase}
 
 const VC := preload("res://scripts/world/life/vessel_crew.gd")
-const PARK := 70.0             # s parked by its farmhouse a round
+const PARK := 20.0             # s parked by its farmhouse a round (out at work the most of the day)
 const TRANSIT := 5.5           # m/s to and from its field
 const WORK := 3.0              # m/s along the rows
 const PASSES := 6              # passes a round
@@ -49,6 +49,27 @@ func driver(on: bool) -> void:
 	var c := VC.of(self)
 	if c:
 		c.set_meta("on", on)
+
+
+## (A hover loader's) Its container on its bed (`on`: loaded; `style` its paint's variant - container_look.gd, the
+## spaceport's own containers) - or its bed bare. A child "Cargo" of its own, made the first time.
+func cargo(on: bool, style := 0) -> void:
+	var c := get_node_or_null("Cargo") as MeshInstance3D
+	if c == null:
+		if not on:
+			return
+		var BX := load("res://scripts/world/looks/container_look.gd") as GDScript
+		var bed: Dictionary = (get_meta("deck", {}) as Dictionary).get("bed", {"y": 1.2, "z": -0.9})
+		c = MeshInstance3D.new()
+		c.name = "Cargo"
+		c.material_override = BX.call("material")
+		c.position = Vector3(0, float(bed["y"]), float(bed["z"]))
+		c.visibility_range_end = 1200.0
+		add_child(c)
+	if on and int(c.get_meta("style", -1)) != style:
+		c.set_meta("style", style)
+		c.mesh = (load("res://scripts/world/looks/container_look.gd") as GDScript).call("mesh_of", style)
+	c.visible = on
 
 
 ## Its body's box (its own frame): the camera's and your obstacle.

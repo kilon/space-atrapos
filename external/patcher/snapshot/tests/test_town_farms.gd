@@ -2,7 +2,8 @@ extends TestCase
 ## The cities' farmland (town_farms.gd, farm_site.gd; farmland_look.gd, farm_hover_look.gd): every city has its fields
 ## round it - outside its streets, on dry ground, off its roads, each on the world's ground - its farmhouses and the
 ## farm market (walked into through their doors, the keeper reached at his counter), its farmers and their hover
-## vehicles (the hover barges' family), working their fields' rows and parked by their houses; the market's prices.
+## vehicles (the hover barges' family), working their fields' rows and parked by their houses; the market's prices; the
+## farmland on the city's map (planet_map_page.gd: bake_farms).
 
 const TF := preload("res://scripts/world/life/town_farms.gd")
 const FS := preload("res://scripts/world/life/farm_site.gd")
@@ -10,6 +11,11 @@ const FL := preload("res://scripts/world/looks/farmland_look.gd")
 const FHL := preload("res://scripts/world/looks/farm_hover_look.gd")
 const BARGE := preload("res://scripts/world/looks/hover_barge_look.gd")
 const FV := preload("res://scripts/world/life/farm_vehicle.gd")
+const FF := preload("res://scripts/world/life/farm_freight.gd")
+const FWL := preload("res://scripts/world/looks/farm_warehouse_look.gd")
+const SPL := preload("res://scripts/world/looks/spaceport_look.gd")
+const WHL := preload("res://scripts/world/looks/warehouse_look.gd")
+const BOXL := preload("res://scripts/world/looks/container_look.gd")
 const EMPIRES := ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]
 
 static var _home := {}
@@ -276,3 +282,263 @@ func _near(seen: Dictionary, p: Vector3) -> bool:
 			if seen.has(c + Vector2i(i, j)):
 				return true
 	return false
+
+
+func test_farmland_on_the_city_map() -> void:
+	var H := _amnissos()
+	var city: Dictionary = {}
+	for t: Dictionary in H["towns"]:
+		if str(t["kind"]) == "city":
+			city = t
+			break
+	check(not city.is_empty(), "a city on the home world")
+	var P: Dictionary = TF.plan(H["sh"], city, H["towns"], H["roads"], false)
+	var hands := (P["folk"] as Array).filter(func(x): return x["who"] == "hand").size()
+	var vf := {}
+	for v: Dictionary in P["vehicles"]:
+		vf[int(v["field"])] = true
+	check((P["vehicles"] as Array).size() >= 10 and hands >= 15, "busy farms: %d vehicles, %d hands, %d steads" % [(P["vehicles"] as Array).size(), hands, (P["steads"] as Array).size()])
+	check_eq(vf.size(), (P["vehicles"] as Array).size(), "each vehicle its own field")
+	var img: Image = PlanetMapPage.bake_farms(H["sh"], city, H["towns"], H["roads"], false)
+	var f := float(img.get_meta("reach"))
+	check(f > float(city["r"]) + TF.RING0 + TF.RINGS * TF.RING_D, "the picture takes in every ring (%.0f m)" % f)
+	var steads: Array = img.get_meta("steads")
+	check_eq(steads.size(), (P["steads"] as Array).size(), "its farmhouses and market marked")
+	check(steads.any(func(st): return st[0] == "market"), "the farm market among them")
+	var hit := 0
+	for fd: Dictionary in P["fields"]:   # (each field's middle drawn)
+		var a := (float(fd["a0"]) + float(fd["a1"])) * 0.5
+		var q := Vector2(cos(a), sin(a)) * (float(fd["r0"]) + float(fd["r1"])) * 0.5
+		var px := Vector2i(((q + Vector2(f, f)) * PlanetMapPage.FARM_PPM).floor())
+		if img.get_pixelv(px).a > 0.5:
+			hit += 1
+	check(hit == (P["fields"] as Array).size() and hit > 5, "every field drawn (%d of %d)" % [hit, (P["fields"] as Array).size()])
+	var vr := PlanetMapPage.view_rect(city)
+	check(vr.has_point(Vector2(-f + 1.0, f - 1.0)) and vr.encloses(PlanetMapPage.plan_rect("city")), "the city's map takes in its farmland")
+
+
+
+# --- The freight: the farm warehouses, the city's warehouse, the loaders' runs ------------------------------------------
+
+## A stead's footprint (its terrace, its yard) as town-local points, every 2 m.
+func _foot_pts(st: Dictionary) -> Array:
+	var fr := FWL.foot(str(st["kind"]))
+	var out: Array = []
+	var x := fr.position.x
+	while x <= fr.end.x:
+		var z := fr.position.y
+		while z <= fr.end.y:
+			out.append(FF.local_pt(float(st["a"]), Vector2(float(st["x"]), float(st["z"])), Vector2(x, z)))
+			z += 2.0
+		x += 2.0
+	return out
+
+
+## Is town-local `p` inside field `fd` (`m` m in from its edges)?
+func _in_field(fd: Dictionary, p: Vector2, m := 0.0) -> bool:
+	var r := p.length()
+	var da := wrapf(atan2(p.y, p.x) - float(fd["a0"]), 0.0, TAU)
+	return r > float(fd["r0"]) + m and r < float(fd["r1"]) - m and da * r > m and da < float(fd["a1"]) - float(fd["a0"]) and (float(fd["a1"]) - float(fd["a0"]) - da) * r > m
+
+
+## Every city's freight where there's room for it (the home world's city always): two farm warehouses and the city's
+## warehouse - off the fields, off the roads, on dry ground, the city's warehouse past its reach and short of its rings;
+## the runs (a farm warehouse's to the city's, the city's to the spaceport) and their loaders.
+func test_farm_warehouses_placed() -> void:
+	var w := _amnissos()
+	var all: Array = [[w["sh"], w["towns"], w["roads"]]]
+	for x in _worlds(5):
+		all.append([x[0], x[1], []])
+	var cities := 0
+	var with := 0
+	for e in all:
+		var sh: PlanetShape = e[0]
+		for site: Dictionary in e[1]:
+			if str(site["kind"]) != "city":
+				continue
+			cities += 1
+			var P := TF.plan(sh, site, e[1], e[2], sh.sea == 2)
+			var tag := "%s (%s)" % [str(site["name"]), str(site.get("empire", ""))]
+			var kinds: Array = (P["steads"] as Array).map(func(st): return str(st["kind"]))
+			if e == all[0]:
+				check(kinds.has("depot"), "%s (the home world's): a city warehouse" % tag)
+			if not kinds.has("depot"):
+				continue
+			with += 1
+			check_eq(kinds.count("warehouse"), TF.WAREHOUSES, "%s: its farm warehouses" % tag)
+			var xf := CosmosTown.frame(site, sh.radius)
+			var inv := xf.affine_inverse()
+			var road: Array = []
+			for pts: PackedVector3Array in e[2]:
+				for d in pts:
+					var l := inv * (d * sh.radius)
+					if Vector2(l.x, l.z).length() < 900.0:
+						road.append(Vector2(l.x, l.z))
+			for st: Dictionary in P["steads"]:
+				if not str(st["kind"]) in ["warehouse", "depot"]:
+					continue
+				var on_field := 0
+				var on_road := 0
+				var wet := 0
+				for p: Vector2 in _foot_pts(st):
+					for fd: Dictionary in P["fields"]:
+						if _in_field(fd, p, FL.WALL_IN):
+							on_field += 1
+					for q: Vector2 in road:
+						if q.distance_to(p) < 6.0:
+							on_road += 1
+					if not FF._dry(sh, xf, p):
+						wet += 1
+				check_eq(on_field, 0, "%s: its %s off the fields" % [tag, st["kind"]])
+				check_eq(on_road, 0, "%s: its %s off the roads" % [tag, st["kind"]])
+				check_eq(wet, 0, "%s: its %s on dry ground" % [tag, st["kind"]])
+				if str(st["kind"]) == "depot":
+					check(float(st["r"]) > float(site["r"]) + 25.0 and float(st["r"]) < float(site["r"]) + TF.RING0 - 20.0, "%s: the city warehouse past its reach, short of its rings (%.0f m)" % [tag, float(st["r"])])
+			var runs: Array = (P["routes"] as Array).map(func(r): return str(r["kind"]))
+			check_eq(runs.count("farm"), TF.WAREHOUSES, "%s: a run from each farm warehouse" % tag)
+			check_eq(runs.count("port"), 1, "%s: the run to the spaceport" % tag)
+			check_eq((P["loaders"] as Array).size(), TF.WAREHOUSES * FF.FARM_EACH + FF.PORT_EACH, "%s: its loaders" % tag)
+	check(cities >= 3 and with >= 2, "cities with their freight: %d of %d" % [with, cities])
+
+
+## The runs: each loader from its bay (loaded there) to the other end's (set down there) and back empty - its container on
+## its bed one way only; the farm runs' ways off the fields (the tracks between the rings, the lane) and clear of the
+## farm buildings; the port run in through the spaceport warehouse's doorway, clear of the spaceport's walls, masts,
+## pads and the houses by the field.
+func test_loader_runs() -> void:
+	var w := _amnissos()
+	var site: Dictionary = (w["towns"] as Array).filter(func(s): return str(s["kind"]) == "city")[0]
+	var P := TF.plan(w["sh"], site, w["towns"], w["roads"], false)
+	var steads: Array = P["steads"]
+	check(not (P["routes"] as Array).is_empty(), "the home city's runs")
+	for rt: Dictionary in P["routes"]:
+		var lp: Dictionary = rt["loop"]
+		var line: Array = rt["line"]
+		var tag := "the %s run (from %s)" % [rt["kind"], steads[int(rt["from"])]["kind"]]
+		var per := float(lp["period"])
+		check(per > 60.0 and per < 900.0, "%s: a round of %.0f s (%.0f m)" % [tag, per, float(lp["len"])])
+		# (its stops: at the first bay, loading; at the other end, setting down)
+		var st0: Dictionary = FF.at(lp, 1.0)
+		check(str(st0["phase"]) == "load" and (st0["p"] as Vector2).distance_to(line[0]) < FF.LANE + 0.3, "%s: loading at its bay" % tag)
+		var tu := float(lp["arrive"][int(lp["n_out"])]) + 1.0
+		var st1: Dictionary = FF.at(lp, tu)
+		check(str(st1["phase"]) == "unload" and (st1["p"] as Vector2).distance_to(line[line.size() - 1]) < FF.LANE + 0.3, "%s: setting down at its end" % tag)
+		# (loaded one way only: on once, off once a round)
+		var ons := 0
+		var offs := 0
+		var was := bool(FF.at(lp, 0.0)["loaded"])
+		var t := 0.5
+		var gap := 0.0
+		var last: Vector2 = FF.at(lp, 0.0)["p"]
+		while t <= per:
+			var st: Dictionary = FF.at(lp, t)
+			var ld := bool(st["loaded"])
+			if ld and not was:
+				ons += 1
+			if was and not ld:
+				offs += 1
+			was = ld
+			gap = maxf(gap, (st["p"] as Vector2).distance_to(last))
+			last = st["p"]
+			t += 0.5
+		check(ons == 1 and offs == 1, "%s: its container on at the bay, off at the end (%d on, %d off)" % [tag, ons, offs])
+		check(gap < FF.FAST * 0.5 + 0.2, "%s: no jumps along it (%.2f m in half a second at the most)" % [tag, gap])
+		# (its ways: sampled every metre round the loop)
+		var on_field := 0
+		var in_bldg := 0
+		var s := 0.0
+		while s < float(lp["len"]):
+			var p := FF.along(lp, s)
+			s += 1.0
+			for fd: Dictionary in P["fields"]:
+				if _in_field(fd, p, FL.WALL_IN + 0.5):
+					on_field += 1
+			for b: Dictionary in steads:
+				var c := Vector2(float(b["x"]), float(b["z"]))
+				var a := float(b["a"])
+				var bx := Vector2(-cos(a), -sin(a))
+				var l := Vector2((p - c).dot(bx), (p - c).dot(Vector2(-bx.y, bx.x)))
+				var fr: Rect2 = FWL.foot(str(b["kind"])) if str(b["kind"]) in ["warehouse", "depot"] else Rect2(-7.5, -5.5, 19.5, 11.0)
+				if fr.grow(-0.3).has_point(l):
+					in_bldg += 1
+		check_eq(on_field, 0, "%s: never over a field" % tag)
+		check_eq(in_bldg, 0, "%s: never through a farm building" % tag)
+		if str(rt["kind"]) == "port":
+			_port_run_clear(site, lp, line, tag)
+
+
+func _port_run_clear(site: Dictionary, lp: Dictionary, line: Array, tag: String) -> void:
+	var W: Array = SPL.WAREHOUSE
+	var wxf := Transform3D(Basis(W[1], Vector3.UP, W[2]), W[0])
+	var end: Vector2 = line[line.size() - 1]
+	var el := wxf.affine_inverse() * Vector3(end.x, 0, end.y)
+	check(absf(el.x) < WHL.LEN * 0.5 - 4.0 and absf(el.z) < WHL.DEEP * 0.5 - 2.0, "%s: setting down inside the spaceport's warehouse" % tag)
+	var blocks: Array = []
+	for seed in [3, 7, 11, 19]:
+		var s := site.duplicate()
+		s["seed"] = seed
+		for pd: Dictionary in CosmosLandingField.pads_of(s):
+			var c: Vector3 = pd["at"]
+			var sz: Vector2 = pd["size"]
+			blocks.append(Rect2(c.x - sz.x * 0.5, c.z - sz.y * 0.5, sz.x, sz.y))
+	for a: AABB in (SPL.build(0, {"site": site})["solids"] as Array):
+		if a.position.y < 3.0 and a.end.y > 0.3:
+			blocks.append(Rect2(a.position.x, a.position.z, a.size.x, a.size.z))
+	for r: Array in WHL.walls():
+		var p0: Vector3 = wxf * Vector3(r[0], 0, r[1])
+		var p1: Vector3 = wxf * Vector3(r[2], 0, r[3])
+		blocks.append(Rect2(minf(p0.x, p1.x), minf(p0.z, p1.z), absf(p0.x - p1.x), absf(p0.z - p1.z)))
+	for o: Array in CosmosSandbox.OFFICES:
+		blocks.append(Rect2(o[1], (o[2] as Vector2) - (o[1] as Vector2)))
+	for k in 4:   # (the field's corner lights)
+		blocks.append(Rect2(123.0 + 32.0 * (1 if k % 2 else -1) - 0.4, 32.0 * (1 if k < 2 else -1) - 0.4, 0.8, 0.8))
+	var half := 1.4   # (a loader's half beam)
+	var hits := 0
+	var s := 0.0
+	while s < float(lp["len"]):
+		var p := FF.along(lp, s)
+		s += 0.5
+		for b: Rect2 in blocks:
+			if b.grow(half).has_point(p):
+				hits += 1
+				break
+	check_eq(hits, 0, "%s: clear of the spaceport's walls, masts, pads and the houses by the field" % tag)
+	var door := FF.port_door()
+	var through := false
+	s = 0.0
+	while s < float(lp["len"]):
+		var p := FF.along(lp, s)
+		s += 0.5
+		var l := wxf.affine_inverse() * Vector3(p.x, 0, p.y)
+		if absf(l.z + WHL.DEEP * 0.5) < 0.6 and absf(l.x) < WHL.DOOR_W * 0.5 - half:
+			through = true
+	check(through and door.distance_to(end) < WHL.DEEP, "%s: in through the warehouse's doorway" % tag)
+
+
+## The warehouses' look: walked into from the loading bay through the door; the containers in the yard the spaceport's,
+## clear of the bays; the loader a flatbed whose bed takes a container.
+func test_warehouse_and_loader_looks() -> void:
+	for emp in ["minoa", "athens", "sparta"]:
+		for kind in ["warehouse", "depot"]:
+			var d: Dictionary = FWL.warehouse(emp, 5, 1.4, kind)
+			var tag := "%s %s" % [emp, kind]
+			var b: Node3D = FB_new()
+			b._solids = d["solids"]
+			b._grid = CosmosSolids.grid_of(d["solids"])
+			b.ground = -INF
+			check(not (d["doors"] as Array).is_empty(), "%s: a door" % tag)
+			var seen := _walk(b, d["posts"]["door"])
+			check(_near(seen, d["posts"]["inside"]), "%s: from its yard through its door into its hall" % tag)
+			check((d["stack"] as Array).size() >= 4, "%s: containers in its yard (%d)" % [tag, (d["stack"] as Array).size()])
+			var fr: Rect2 = d["foot"]
+			for xf: Transform3D in d["stack"]:
+				check(fr.has_point(Vector2(xf.origin.x, xf.origin.z)), "%s: its containers on its terrace" % tag)
+			for k in d["bays"]:
+				var bay: Vector2 = d["bays"][k]
+				check(bay.y < fr.position.y - FF.LANE - 2.0, "%s: its %s bay off the yard's edge (room to swing round)" % [tag, k])
+			b.free()
+	var L: Dictionary = FHL.build(2, {"kind": "loader", "empire": "minoa"})
+	var dk: Dictionary = L["deck"]
+	check(dk.has("bed"), "the loader's bed")
+	check(float(dk["beam"]) >= BOXL.SIZE.x and float(dk["len"]) > BOXL.SIZE.z + 3.0, "a container fits on its bed")
+	check(float(dk["bed"]["y"]) >= float(dk["y"]), "its container on its deck")

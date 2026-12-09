@@ -14,6 +14,9 @@ extends Node
 ##   across stations and systems, moving goods and evening out prices.
 ##   Traders in the player's system are flown as real ships by the game;
 ##   elsewhere they're simulated abstractly.
+## - Every city's spaceport is a market too (CityPorts, scripts/sim/city_ports.gd: its farms' produce out, the
+##   town's needs in): the traders carry goods as containers between them and the stations - market(id) takes
+##   either kind of id.
 ## - Pirates hijack traders and steal their cargo.
 ## - Empires drift between peace and war; at war they raid and capture
 ##   border systems. The player has a reputation with each empire.
@@ -100,6 +103,8 @@ const EMPIRES := {
 		"desc": "Raider clans from beyond the charted lanes - like the Sea Peoples who once toppled the Bronze Age. They hijack freighters and sell the loot in their dens."},
 }
 const MAJOR := ["athens", "sparta", "minoa", "mycenae", "ionia", "cyclades"]
+## The cities' spaceports' markets (no class name: loaded by path; their state in this node's meta "cp").
+const CityPorts := preload("res://scripts/sim/city_ports.gd")
 
 ## Trade goods (Items.ITEMS ids) and their base prices.
 const BASE_COMMODITIES := ["food", "water", "medicine", "machinery", "electronics", "fuel", "luxury_goods", "weapons",
@@ -134,13 +139,15 @@ const ECONOMIES := {
 		"consume": {"fuel": 1.5, "food": 0.9, "machinery": 0.5, "medicine": 0.6, "weapons": 0.3}},
 	"haven": {"name": "Pirate haven", "produce": {"luxury_goods": 0.4},
 		"consume": {"food": 1.0, "weapons": 0.8, "fuel": 1.0, "medicine": 0.6}},
+	# (a city's spaceport - no station has it: its goods and rates are its own, CityPorts)
+	"city": {"name": "City spaceport", "produce": {}, "consume": {}},
 }
 
 ## Production chains: a station's output needs these inputs in stock;
 ## starved stations slow down (so traders keep the chains running).
 const INPUTS := {"mining": ["food", "water"], "industrial": ["iron_ore", "titanium_ore"],
 	"agricultural": ["machinery"], "hi_tech": ["platinum_ore", "energy_cell"], "refinery": ["iron_ore", "water"],
-	"trade_hub": [], "military": ["fuel", "food"], "haven": ["food"]}
+	"trade_hub": [], "military": ["fuel", "food"], "haven": ["food"], "city": ["tools"]}
 
 ## System states (they come and go, with news): they change output, demand
 ## and danger. produce = output multiplier, demand = item -> consumption
@@ -794,6 +801,7 @@ func _new_game_begin(map_only: bool, stock := true, plan := true, gen := true) -
 	traders = {}
 	stations = {}
 	systems = {}
+	CityPorts.reset()   # (the cities' ports: catalogued again, a few worlds a frame - CityPorts.process)
 	rocks = {}
 	_next_id = 1
 	destroyed_stations = []
@@ -1337,7 +1345,7 @@ func pirate_level(id: String) -> float:
 
 ## Demand label for the market (supply side): "high", "medium", "low".
 func supply_level(station_id: String, item: String) -> String:
-	var v: float = stations.get(station_id, {}).get("stock", {}).get(item, 0.0)
+	var v: float = market(station_id).get("stock", {}).get(item, 0.0)
 	var k := 10.0 if item == "alien_alloy" else 100.0
 	if v > k * 1.6:
 		return "high supply"
@@ -1516,13 +1524,15 @@ func knows_station(station_id: String) -> bool:
 ## A station's pads: a Minoan palace's hall's (not a floating base's) or an ordinary port's.
 func pads_at(station_id: String) -> int:
 	var st: Dictionary = stations.get(station_id, {})
+	if st.is_empty() and CityPorts.is_port(market(station_id)):
+		return int(market(station_id).get("pads", 3))   # (a city's field's: CosmosLandingField.pads_of)
 	if st.is_empty() or bool(st.get("floating", false)) or station_owner(station_id) != "minoa":
 		return PORT_PADS
 	return PALACE_PADS
 
 
 func station_owner(station_id: String) -> String:
-	var st: Dictionary = stations.get(station_id, {})
+	var st: Dictionary = market(station_id)
 	if st.is_empty():
 		return HOME_EMPIRE
 	return st.get("empire", owner_of(st["system"]))
@@ -1547,6 +1557,39 @@ static func presence_label(p: String) -> String:
 	return {"independent": "independent", "outpost": "allied outpost", "forward": "forward base"}.get(p, "")
 
 
+## A market by its id: a station's record, or a city's spaceport's (CityPorts) - {} if neither.
+func market(id: String) -> Dictionary:
+	var st: Variant = stations.get(id)
+	if st != null:
+		return st
+	if has_meta("cp"):
+		return ((get_meta("cp") as Dictionary)["ports"] as Dictionary).get(id, {})
+	return {}
+
+
+func has_market(id: String) -> bool:
+	return stations.has(id) or not market(id).is_empty()
+
+
+func is_city_port(id: String) -> bool:
+	return not stations.has(id) and not market(id).is_empty()
+
+
+## Whether market `m` uses good `c` (a station's economy, a city's own needs).
+func uses_at(m: Dictionary, c: String) -> bool:
+	return (m.get("consume", {}) as Dictionary).has(c) if CityPorts.is_port(m) else uses(str(m.get("economy", "")), c)
+
+
+## Whether market `m` makes good `c` (a station's economy, a city's farms).
+func makes_at(m: Dictionary, c: String) -> bool:
+	return (m.get("produce", {}) as Dictionary).has(c) if CityPorts.is_port(m) else makes(str(m.get("economy", "")), c)
+
+
+## Where market `m` is now (map units): a station's place, a city's on its world.
+func market_pos(m: Dictionary) -> Vector2:
+	return CityPorts.pos_of(m) if CityPorts.is_port(m) else m["pos"]
+
+
 ## Every station's prices as of its last economy tick (or your last trade
 ## there): station id -> {item -> [buy, sell, stock]}. Kept up as the stations
 ## tick (spread over frames), so reading every price of the galaxy - the
@@ -1560,7 +1603,7 @@ var sell_n := {}
 
 
 func cache_prices(station_id: String) -> void:
-	var st: Dictionary = stations.get(station_id, {})
+	var st: Dictionary = market(station_id)
 	if st.is_empty():
 		return
 	# (price()'s sum for every good the station deals in, with what's the same
@@ -1618,7 +1661,7 @@ func average_sell(item: String) -> float:
 
 ## Price of a commodity at a station (fluid: follows stock).
 func price(station_id: String, item: String) -> float:
-	var st: Dictionary = stations.get(station_id, {})
+	var st: Dictionary = market(station_id)
 	var base: float = Items.ITEMS.get(item, {}).get("value", 10)
 	if st.is_empty():
 		return base
@@ -1656,7 +1699,7 @@ func bounty_bonus(e: String) -> float:
 
 ## Price trend since the last economy tick: -1, 0, 1.
 func trend(station_id: String, item: String) -> int:
-	var st: Dictionary = stations.get(station_id, {})
+	var st: Dictionary = market(station_id)
 	if st.is_empty():
 		return 0
 	var now := price(station_id, item)
@@ -1920,6 +1963,7 @@ func _process(delta: float) -> void:
 			cache_prices(sid)
 		n += 1
 	_eco_acc = minf(_eco_acc, float(ECO_PER_FRAME))   # (no backlog building up while the queue is empty)
+	CityPorts.process(delta)   # (the cities' ports: their catalogue, a few worlds a frame; their ticks, a few a frame)
 	_advance_traders(delta)
 	_diplo -= delta
 	if _diplo <= 0.0:
@@ -2024,9 +2068,9 @@ func _spawn_trader(at_station := "") -> Dictionary:
 			if station_owner(sid) != "pirates":
 				options.append(sid)
 		at_station = _by_pads(options)
-	if not stations.has(at_station):
+	if not has_market(at_station):
 		return {}   # (no port to have one at - a galaxy still being made, or none but pirates')
-	var st: Dictionary = stations[at_station]
+	var st: Dictionary = market(at_station)
 	var pick := _rng.randf()
 	var role_name := "trader"
 	for t in TRADER_TYPES:
@@ -2065,6 +2109,12 @@ func _trader_ports() -> Array:
 		total += p
 		ids.append(sid)
 		cum.append(total)
+	for sid in CityPorts.open_ids():   # (the cities' spaceports: by their fields' pads)
+		if station_owner(str(sid)) == "pirates":
+			continue
+		total += pads_at(str(sid))
+		ids.append(sid)
+		cum.append(total)
 	return [ids, cum]
 
 
@@ -2081,13 +2131,13 @@ func _trader_port(ports: Array) -> String:
 func _by_pads(ids: Array) -> String:
 	var total := 0
 	for sid in ids:
-		if stations.has(str(sid)) and station_owner(str(sid)) != "pirates":
+		if has_market(str(sid)) and station_owner(str(sid)) != "pirates":
 			total += pads_at(str(sid))
 	if total == 0:
 		return ""   # (none to have: anywhere - _spawn_trader's own pick)
 	var pick := _rng.randi() % total
 	for sid in ids:
-		if not stations.has(str(sid)) or station_owner(str(sid)) == "pirates":
+		if not has_market(str(sid)) or station_owner(str(sid)) == "pirates":
 			continue
 		pick -= pads_at(str(sid))
 		if pick < 0:
@@ -2138,7 +2188,7 @@ func _advance_traders(_delta: float) -> void:
 			_arrive(r)
 			continue
 		var leg: Dictionary = r["legs"][0]
-		var length := maxf(Vector2(leg["from"][0], leg["from"][1]).distance_to(Vector2(leg["to"][0], leg["to"][1])), 1.0)
+		var length := maxf(Vector2(leg["from"][0], leg["from"][1]).distance_to(Vector2(leg["to"][0], leg["to"][1])) + float(leg.get("pad", 0.0)), 1.0)   # (pad: a city's climb or descent)
 		r["t"] += delta * TRADER_SPEED / length
 		# Pirates prey on ships in transit.
 		var p: float = pirate_level(leg["system"]) * 0.0011
@@ -2189,10 +2239,11 @@ func leg_done(id: String) -> void:
 func _arrive(r: Dictionary) -> void:
 	People.mark()   # (its people now at the station)
 	r["state"] = "docked"
+	var came := str(r["station"])
 	r["station"] = r["dest"] if r["dest"] != "" else r["station"]
-	r["system"] = stations[r["station"]]["system"]
+	var st: Dictionary = market(str(r["station"]))
+	r["system"] = st["system"]
 	r["live"] = false
-	var st: Dictionary = stations[r["station"]]
 	# Sell everything aboard (what was sold: this visit's unloading - the port's loaders carry it off a live ship).
 	r["unload"] = (r["cargo"] as Dictionary).duplicate()
 	r["load"] = {}
@@ -2203,11 +2254,14 @@ func _arrive(r: Dictionary) -> void:
 		st["stock"][c] = st["stock"].get(c, 0.0) + n
 	r["cargo"].clear()
 	r["credits"] = maxi(r["credits"], 300)   # empires keep their merchants afloat
+	if CityPorts.is_port(st):
+		CityPorts.arrived(r, st, came)   # (a city's field: its pad, its next load bought now, its stay by its containers)
+		return
 	r["wait"] = _rng.randf_range(5.0, 15.0) if pads_at(str(r["station"])) <= PORT_PADS else _rng.randf_range(PALACE_WAIT.x, PALACE_WAIT.y)
 
 
 func _depart(r: Dictionary) -> void:
-	if not stations.has(r["station"]):
+	if not has_market(str(r["station"])):
 		# (its station was destroyed - in a save made before the traders were
 		# moved on: it would fail here every frame and hold up every other
 		# trader's departure) - lost with it.
@@ -2216,10 +2270,12 @@ func _depart(r: Dictionary) -> void:
 			if traders[id] == r:
 				traders.erase(id)
 		return
-	var from: Dictionary = stations[r["station"]]
-	var plan: Dictionary = r["planned"] if r.has("planned") and stations.has(str(r["planned"].get("dest", ""))) else _buy_load(r, from)
+	var from: Dictionary = market(str(r["station"]))
+	var plan: Dictionary = r["planned"] if r.has("planned") and has_market(str(r["planned"].get("dest", ""))) else _buy_load(r, from)
 	r.erase("planned")
-	var dest: Dictionary = stations[str(plan["dest"])]
+	var dest: Dictionary = market(str(plan["dest"]))
+	if CityPorts.is_port(from):
+		CityPorts.left(r, str(from["id"]))
 	# Legs: station -> exit -> ... -> exit -> station (jumping out at one system's
 	# exit along the lane, in at the next's).
 	var path := find_route(from["system"], dest["system"], r["empire"])
@@ -2227,17 +2283,23 @@ func _depart(r: Dictionary) -> void:
 		path = [from["system"]]
 		dest = from if systems[from["system"]]["stations"].size() < 2 else stations[systems[from["system"]]["stations"].pick_random()]
 	var legs := []
-	var pos: Vector2 = from["pos"]
+	var pos: Vector2 = market_pos(from)
 	for i in path.size():
 		var sys_id: String = path[i]
 		var to: Vector2
 		if i < path.size() - 1:
 			to = systems[sys_id]["exits"][path[i + 1]]
 		else:
-			to = dest["pos"]
+			to = market_pos(dest)
 		legs.append({"system": sys_id, "from": [pos.x, pos.y], "to": [to.x, to.y]})
 		if i < path.size() - 1:
 			pos = systems[path[i + 1]]["exits"][sys_id]
+	# (a city's field: the climb out of its world's air, the descent into another's - CityPorts.LIFT_S each, as way)
+	if CityPorts.is_port(from):
+		legs[0]["pad"] = float(legs[0].get("pad", 0.0)) + CityPorts.LIFT_S * TRADER_SPEED
+	if CityPorts.is_port(dest):
+		legs[-1]["pad"] = float(legs[-1].get("pad", 0.0)) + CityPorts.LIFT_S * TRADER_SPEED
+		CityPorts.index_dirty()   # (due there now: the port's schedule)
 	r["legs"] = legs
 	r["dest"] = dest["id"]
 	r["state"] = "travel"
@@ -2258,6 +2320,8 @@ func _buy_load(r: Dictionary, from: Dictionary) -> Dictionary:
 	if item != "":
 		var bp := price(from["id"], item) * 1.08
 		var qty := mini(int(r["capacity"]), mini(int(from["stock"][item] * 0.4), int(r["credits"] / bp)))
+		if qty >= CityPorts.UNITS and (CityPorts.is_port(from) or CityPorts.is_port(plan["dest"])):
+			qty -= qty % CityPorts.UNITS   # (to or from a city's field: whole containers - its loaders carry no loose crates)
 		if qty > 0:
 			from["stock"][item] -= qty
 			r["credits"] -= roundi(bp * qty)
@@ -2271,10 +2335,10 @@ func _buy_load(r: Dictionary, from: Dictionary) -> Dictionary:
 ## arriving), "load": {good: units}} - what the loaders carry off and on. Once a visit.
 func plan_load(id: String) -> Dictionary:
 	var r: Dictionary = traders.get(id, {})
-	if r.is_empty() or r["state"] != "docked" or not stations.has(str(r["station"])):
+	if r.is_empty() or r["state"] != "docked" or not has_market(str(r["station"])):
 		return {}
 	if not r.has("planned"):
-		r["planned"] = _buy_load(r, stations[r["station"]])
+		r["planned"] = _buy_load(r, market(str(r["station"])))
 	return {"unload": r.get("unload", {}), "load": r.get("load", {})}
 
 
@@ -2305,45 +2369,59 @@ func _plan_trade(r: Dictionary, from: Dictionary) -> Dictionary:
 	if from_row.is_empty():
 		cache_prices(from["id"])
 		from_row = price_cache.get(from["id"], {})
-	var goods := []   # [good, its buy cost here, how much there is]
+	var goods := {}   # good -> [its buy cost here, how much there is]
 	for c in from["stock"]:
 		var st: float = from["stock"][c]
 		if st < 12.0 or (miner and not c.ends_with("_ore")) or not from_row.has(c):
 			continue
-		goods.append([c, from_row[c][3] * 1.08, st])
+		goods[c] = [from_row[c][3] * 1.08, st]
 	var cap: float = r["capacity"]
+	var from_city := CityPorts.is_port(from)
 	for sys in reach:
-		for sid in systems[sys]["stations"]:
-			if sid == from["id"] or not stations.has(sid):
+		for sid in systems[sys]["stations"] + CityPorts.ports_in(sys):   # (the stations and the cities' spaceports)
+			if sid == from["id"]:
 				continue
-			var d: Dictionary = stations[sid]
+			var d: Dictionary = market(sid)
+			if d.is_empty() or d.get("closed", false):
+				continue
 			var row: Dictionary = price_cache.get(sid, {})
 			if row.is_empty():
 				cache_prices(sid)
 				row = price_cache.get(sid, {})
 			var dstock: Dictionary = d["stock"]
-			var econ: String = d["economy"]
+			var to_city := CityPorts.is_port(d)
 			var travel: float = (from["pos"].distance_to(d["pos"]) if sys == from["system"] else 14000.0 + d["pos"].length()) / TRADER_SPEED + 30.0
-			for g in goods:
-				var c: String = g[0]
-				if not row.has(c):
+			if from_city:
+				travel += CityPorts.LIFT_S   # (up out of its world's air)
+			if to_city:
+				travel += CityPorts.LIFT_S   # (down to the city's field)
+			# (what's the same for every good there, once: a palace's great market draws them, the cities' guilds
+			# charter haulers - CityPorts.DRAW)
+			var k := sqrt(float(pads_at(str(sid))) / PORT_PADS) / travel * (CityPorts.DRAW if from_city or to_city else 1.0)
+			var econ := str(d["economy"])
+			var dcons: Dictionary = d["consume"] if to_city else {}
+			# (the goods both deal in: walked from the shorter list - a city's ~30, a station's ~60)
+			for c in (row if row.size() < goods.size() else goods):
+				var g: Variant = goods.get(c)
+				if g == null or not row.has(c):
 					continue
-				var profit: float = row[c][3] * 0.92 - g[1]
+				var profit: float = row[c][3] * 0.92 - g[0]
 				if profit <= 0.0:
 					continue
 				# Supply contracts: empires pay haulers to keep their stations
 				# stocked, so a good the destination uses and is short of
 				# counts for more than its margin alone (cheap food matters).
-				if uses(econ, c):
+				if (dcons.has(c) if to_city else uses(econ, c)):
 					var short := clampf(1.0 - dstock[c] / 60.0, 0.0, 1.0)
 					profit += NEED_PREMIUM * short * float(Items.ITEMS[c]["value"]) + NEED_FLAT * short
-				var score := profit * minf(cap, g[2] * 0.4) / travel
+				var score: float = profit * minf(cap, g[1] * 0.4) * k
 				score *= _rng.randf_range(0.8, 1.2)   # some variety
-				score *= sqrt(float(pads_at(str(sid))) / PORT_PADS)   # (a palace's great market draws them)
 				if score > best["score"]:
 					best = {"item": c, "dest": d, "score": score}
 	if best["item"] == "":
 		var options: Array = systems[from["system"]]["stations"]
+		if options.is_empty():
+			return best   # (no station left in its system: stays - a city's, its stations burnt)
 		var pick := _by_pads(options)
 		best["dest"] = stations[pick if pick != "" else str(options[_rng.randi() % options.size()])]
 	return best
@@ -2584,7 +2662,7 @@ func _post(text: String, kind: String) -> void:
 # --- Player trading -------------------------------------------------------------------------
 
 func player_buy(station_id: String, item: String, qty: int, data: Node) -> int:
-	var st: Dictionary = stations.get(station_id, {})
+	var st: Dictionary = market(station_id)
 	if st.is_empty():
 		return 0
 	qty = mini(qty, int(st["stock"].get(item, 0.0)))
@@ -2606,7 +2684,7 @@ func player_buy(station_id: String, item: String, qty: int, data: Node) -> int:
 
 
 func player_sell(station_id: String, item: String, qty: int, data: Node) -> int:
-	var st: Dictionary = stations.get(station_id, {})
+	var st: Dictionary = market(station_id)
 	if st.is_empty():
 		return 0
 	var earned := 0
@@ -2777,7 +2855,7 @@ func get_save_data() -> Dictionary:
 		"destroyed": destroyed_stations, "visited": visited.keys(), "seen": seen.keys(), "been": been.keys(),
 		"health": stations.keys().filter(func(k): return float(stations[k].get("health", 100.0)) < 100.0).map(func(k): return [k, stations[k]["health"]]),
 		"fleets": Fleets.get_save_data(), "people": People.get_save_data(),
-		"station_owners": stations.keys().map(func(k): return [k, station_owner(k)]), "rocks": rocks, "explored": _explored_data(), "planet_explored": _planet_explored_data(), "towns_visited": towns_visited.keys(), "planets_known": planets_known.keys(), "charted": charted.keys(), "reports": reports, "jumps": jumps, "report_issued": report_issued, "signals": signals, "control": systems.keys().map(func(k): return [k, systems[k]["control"]])}
+		"station_owners": stations.keys().map(func(k): return [k, station_owner(k)]), "city_ports": CityPorts.save_data(), "rocks": rocks, "explored": _explored_data(), "planet_explored": _planet_explored_data(), "towns_visited": towns_visited.keys(), "planets_known": planets_known.keys(), "charted": charted.keys(), "reports": reports, "jumps": jumps, "report_issued": report_issued, "signals": signals, "control": systems.keys().map(func(k): return [k, systems[k]["control"]])}
 
 
 func load_save_data(d: Dictionary) -> void:
@@ -2787,6 +2865,7 @@ func load_save_data(d: Dictionary) -> void:
 		return
 	time = d.get("time", 0.0)
 	current_system = d.get("system", HOME)
+	CityPorts.load_data(d.get("city_ports", {}))   # (the cities' ports as they were - an older save: made by the catalogue)
 	# Stations set up since the start (outposts, forward bases), in order.
 	for a in d.get("added_stations", []):
 		var st := _add_guest(systems[a["system"]], a["empire"], float(a["ang"]), float(a["dist"]), a["econ"], true) if systems.has(a["system"]) else {}
@@ -2866,7 +2945,7 @@ func load_save_data(d: Dictionary) -> void:
 	for id in traders.keys():
 		var r: Dictionary = traders[id]
 		for k in ["station", "dest"]:
-			if str(r.get(k, "")) != "" and not stations.has(str(r[k])):
+			if str(r.get(k, "")) != "" and not has_market(str(r[k])):
 				_rehome_traders(str(r[k]), str(r.get("system", "")))
 	for sid in d.get("visited", []):
 		visited[sid] = true
@@ -2888,6 +2967,8 @@ func load_save_data(d: Dictionary) -> void:
 	for sid in stations:
 		_stock_goods(stations[sid])   # (saves from before the 126 goods: added)
 		cache_prices(sid)   # (the loaded stocks' prices)
+	for id in CityPorts.ports():
+		cache_prices(str(id))   # (the cities' ports' too)
 	for pair in d.get("control", []):
 		if systems.has(pair[0]):
 			systems[pair[0]]["control"] = float(pair[1])

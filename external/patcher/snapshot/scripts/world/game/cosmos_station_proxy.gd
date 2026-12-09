@@ -21,7 +21,7 @@ func setup(st: CosmosStation) -> void:
 
 ## A station by its record alone (no CosmosStation of it near: a city spaceport's cargo office - its market's).
 func setup_id(sid: String) -> void:
-	var rec: Dictionary = Galaxy.stations.get(sid, {})
+	var rec: Dictionary = Galaxy.market(sid)
 	station_id = sid
 	station_name = str(rec.get("name", "Station"))
 	empire = Galaxy.station_owner(sid) if not rec.is_empty() else ""

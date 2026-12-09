@@ -27,6 +27,8 @@ const EXAG := 3.0                # (the relief raised: a real world's is a few %
 const N := 72                    # quads a side of each of the cube's six faces
 const PLAN_PPM := 3.0            # a town plan's pixels a metre
 const KEEP := 6                  # globes (and plans) kept made
+const FARMS := "res://scripts/world/life/town_farms.gd"   # (a city's farmland: its plan)
+const FARM_PPM := 1.25           # a city's farmland picture's pixels a metre
 const PLAN_FROM := 3.0           # the plan starts showing at its fit zoom / this (and is all there at its fit)
 const ANIM_S := 0.7              # (a click on a town: the dive onto it, s)
 const TOWN_COL := Color(1.0, 0.82, 0.5)
@@ -285,14 +287,18 @@ func _process(delta: float) -> void:
 			WorkerThreadPool.wait_for_task_completion(_plan_tasks[k][0])
 			var img: Image = _plan_tasks[k][1]["img"]
 			_plans[k] = ImageTexture.create_from_image(img)
+			for m in img.get_meta_list():   # (a farmland picture's reach and buildings)
+				_plans[k].set_meta(m, img.get_meta(m))
 			_plan_tasks.erase(k)
-			while _plans.size() > KEEP:
+			while _plans.size() > KEEP * 2:
 				_plans.erase(_plans.keys()[0])
 			_plan.queue_redraw()
 	# (twice a second: where you are, a planet you've landed on since)
 	_follow_t += delta
 	if _follow_t > 0.5:
 		_follow_t = 0.0
+		if _plan and _plan.visible and _plan.key != "" and _plan.o is Dictionary and _plan.o.has("site"):
+			_want_farms(_plan.key, _plan.o["site"])
 		var t := target()
 		if not t.is_empty() and str(t["id"]) != id:
 			refresh()
@@ -718,6 +724,7 @@ func prepare_plan(key: String) -> void:
 		var emp := str(s["empire"])
 		var ways := town_ways((_t["towns"] as Array).find(s))
 		_plan_tasks[k] = [WorkerThreadPool.add_task(func(): out["img"] = bake_plan(kind, seed, emp, ways), false, "town plan"), out]
+	_want_farms(k, s)
 	if _plan.key != k:
 		_plan.show_town(o, k, _t)
 
@@ -905,7 +912,7 @@ func plan_blend() -> float:
 
 ## Where the middle of a town's plan is (a unit direction, planet-local).
 static func plan_centre_dir(s: Dictionary, radius: float) -> Vector3:
-	var c := plan_rect(str(s["kind"])).get_center()
+	var c := view_rect(s).get_center()
 	return (CosmosTown.frame(s, radius) * Vector3(c.x, 0.0, c.y)).normalized()
 
 
@@ -975,6 +982,128 @@ static func plan_rect(kind: String) -> Rect2:
 
 static func plan_texture(k: String) -> Texture2D:
 	return _plans.get(k)
+
+
+## What a town's plan shows (town-local x, z metres): plan_rect - and a city's farmland round it (town_farms.gd's
+## rings, out to farm_reach).
+static func view_rect(s: Dictionary) -> Rect2:
+	var r := plan_rect(str(s["kind"]))
+	if str(s["kind"]) == "city":
+		var f := farm_reach(s)
+		r = r.merge(Rect2(-f, -f, f * 2.0, f * 2.0))
+	return r
+
+
+## How far a city's farmland reaches from its middle (m).
+static func farm_reach(s: Dictionary) -> float:
+	var TF: GDScript = load(FARMS)
+	return float(s.get("r", 175.0)) + TF.RING0 + TF.RINGS * (TF.RING_D + TF.RING_GAP) + 12.0
+
+
+## The farmland of the city `s` (key `k`) drawn on a worker - once its world's roads are known (its fields keep off
+## them: the same plan the game makes, town_farms.gd).
+func _want_farms(k: String, s: Dictionary) -> void:
+	if str(s.get("kind", "")) != "city" or _t.is_empty():
+		return
+	var fk := k + "|farms"
+	if _plans.has(fk) or _plan_tasks.has(fk):
+		return
+	var towns: Array = _t["towns"]
+	var rk := CosmosRoads.key_of(_t["rec"])
+	if towns.size() > 1 and not CosmosRoads.has_roads(rk):
+		return   # (asked again twice a second, till they are)
+	var pts: Array = []
+	for rd in CosmosRoads.cached(rk):
+		pts.append(rd.get("pts", PackedVector3Array()))
+	var sh: PlanetShape = _t["shape"]
+	var site := s.duplicate()
+	var tw := towns.duplicate()
+	var out := {}
+	_plan_tasks[fk] = [WorkerThreadPool.add_task(func(): out["img"] = bake_farms(sh, site, tw, pts, sh.sea == 2), false, "farmland plan"), out]
+
+
+## A city's farmland from above (a worker's): its fields in their rings - each its crop's colour and rows, walled -
+## its farmhouses and the farm market on their terraces; FARM_PPM pixels a metre, centred on the city's middle,
+## farm_reach across each way. Its meta: "reach" (m), "steads" [[kind, Vector2 town-local]...].
+static func bake_farms(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, cold: bool) -> Image:
+	var TF: GDScript = load(FARMS)
+	var P: Dictionary = TF.plan(sh, s, towns, roads, cold)
+	var f := farm_reach(s)
+	var n := int(f * 2.0 * FARM_PPM)
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var wall := Color(0.46, 0.42, 0.36)
+	for fd: Dictionary in P["fields"]:
+		var a0 := float(fd["a0"])
+		var span := float(fd["a1"]) - a0
+		var r0 := float(fd["r0"])
+		var r1 := float(fd["r1"])
+		var crop := str(fd["crop"])
+		var ripe := float(fd.get("ripe", 0.8))
+		var box := Rect2(Vector2(cos(a0), sin(a0)) * r0, Vector2.ZERO)
+		for m in 9:
+			var a := a0 + span * m / 8.0
+			box = box.expand(Vector2(cos(a), sin(a)) * r0).expand(Vector2(cos(a), sin(a)) * r1)
+		var p0 := Vector2i(((box.position + Vector2(f, f)) * FARM_PPM).floor()).clamp(Vector2i.ZERO, Vector2i(n - 1, n - 1))
+		var p1 := Vector2i(((box.end + Vector2(f, f)) * FARM_PPM).ceil()).clamp(Vector2i.ZERO, Vector2i(n - 1, n - 1))
+		for y in range(p0.y, p1.y + 1):
+			for x in range(p0.x, p1.x + 1):
+				var q := Vector2(x + 0.5, y + 0.5) / FARM_PPM - Vector2(f, f)
+				var r := q.length()
+				if r < r0 or r > r1:
+					continue
+				var da := wrapf(atan2(q.y, q.x) - a0, 0.0, TAU)
+				if da > span:
+					continue
+				var u := da * r   # (m along the ring)
+				var edge := minf(minf(r - r0, r1 - r), minf(u, (span - da) * r))
+				img.set_pixel(x, y, wall if edge < 1.1 else _crop_px(crop, ripe, r, u))
+	var steads: Array = []
+	for st: Dictionary in P["steads"]:
+		var c := Vector2(float(st["x"]), float(st["z"]))
+		var ax := -c.normalized()   # (its door - its +x - towards the city)
+		var az := Vector2(-ax.y, ax.x)
+		var market: bool = st["kind"] == "market"
+		var roof := Color(0.86, 0.76, 0.58) if market else Color(0.74, 0.64, 0.5)
+		for y in range(int((c.y - 14.0 + f) * FARM_PPM), int((c.y + 14.0 + f) * FARM_PPM)):
+			for x in range(int((c.x - 14.0 + f) * FARM_PPM), int((c.x + 14.0 + f) * FARM_PPM)):
+				if x < 0 or y < 0 or x >= n or y >= n:
+					continue
+				var q := Vector2(x + 0.5, y + 0.5) / FARM_PPM - Vector2(f, f) - c
+				var bx := q.dot(ax)
+				var bz := q.dot(az)
+				if bx < -7.5 or bx > 11.5 or absf(bz) > 5.5:
+					continue
+				var inb := bx > -6.0 and bx < 6.0 and absf(bz) < 4.0
+				var rim := inb and (bx < -5.3 or bx > 5.3 or absf(bz) > 3.3)
+				img.set_pixel(x, y, Color(0.05, 0.04, 0.03) if rim else (roof if inb else Color(0.4, 0.37, 0.33)))
+		steads.append([str(st["kind"]), c])
+	img.generate_mipmaps()
+	img.set_meta("reach", f)
+	img.set_meta("steads", steads)
+	return img
+
+
+## A field's pixel: crop `crop` (`ripe` of the way grown) at `r` m from the city's middle, `u` m along its ring -
+## rows along the ring for the sown ones, the trees in their grid for olives.
+static func _crop_px(crop: String, ripe: float, r: float, u: float) -> Color:
+	var soil := Color(0.36, 0.28, 0.2)
+	var row := fposmod(r, 3.0) < 1.6
+	match crop:
+		"wheat":
+			return Color(0.42, 0.52, 0.22).lerp(Color(0.8, 0.66, 0.3), ripe).darkened(0.0 if row else 0.12)
+		"barley":
+			return Color(0.48, 0.56, 0.3).lerp(Color(0.85, 0.78, 0.5), ripe).darkened(0.0 if row else 0.1)
+		"vines":
+			return Color(0.24, 0.4, 0.16) if fposmod(r, 2.6) < 1.1 else soil
+		"greens":
+			return Color(0.3, 0.55, 0.2) if row else soil.lightened(0.05)
+		"olives":
+			var tree := Vector2(fposmod(r, 7.0) - 3.5, fposmod(u, 7.0) - 3.5).length() < 2.4
+			return Color(0.42, 0.5, 0.36) if tree else Color(0.5, 0.44, 0.32)
+		"stubble":
+			return Color(0.72, 0.64, 0.44) if row else Color(0.62, 0.54, 0.36)
+	return soil.lightened(0.06) if row else soil   # (fallow: ploughed)
 
 
 # --- The globe --------------------------------------------------------------------------
@@ -1214,7 +1343,7 @@ class GlobeView extends Map3DView:
 	func _town_dir(k: String) -> Array:
 		if not _town_dirs.has(k):
 			var s: Dictionary = all[k]["site"]
-			var r := PlanetMapPage.plan_rect(str(s["kind"]))
+			var r := PlanetMapPage.view_rect(s)
 			_town_dirs[k] = [PlanetMapPage.plan_centre_dir(s, _sh.radius), (r.size.length() * 0.5 + 200.0) / _sh.radius]
 		return _town_dirs[k]
 
@@ -1593,7 +1722,7 @@ class TownPlan extends Control:
 		var n2 := Vector2(n.x, n.z)
 		_north = -PI * 0.5 - n2.angle() if n2.length() > 0.01 else 0.0
 		_rot = _north
-		_rect = PlanetMapPage.plan_rect(str(s["kind"]))
+		_rect = PlanetMapPage.view_rect(s)
 		_centre = _rect.get_center()
 		_ppm = fit_ppm()
 		_ppm_t = _ppm
@@ -1674,10 +1803,15 @@ class TownPlan extends Control:
 			if full:
 				draw_string(font, size * 0.5 - Vector2(90, 0), "Drawing the town's plan...", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, NeonTheme.HEAD)
 			return
-		draw_set_transform(to_screen(_rect.position), _rot, Vector2.ONE * _ppm / PlanetMapPage.PLAN_PPM)
+		var s: Dictionary = o["site"]
+		var farms := PlanetMapPage.plan_texture(key + "|farms")   # (a city's farmland, under it)
+		if farms:
+			var fr := float(farms.get_meta("reach", 0.0))
+			draw_set_transform(to_screen(Vector2(-fr, -fr)), _rot, Vector2.ONE * _ppm / PlanetMapPage.FARM_PPM)
+			draw_texture(farms, Vector2.ZERO, Color(1, 1, 1, a))
+		draw_set_transform(to_screen(PlanetMapPage.plan_rect(str(s["kind"])).position), _rot, Vector2.ONE * _ppm / PlanetMapPage.PLAN_PPM)
 		draw_texture(tex, Vector2.ZERO, Color(1, 1, 1, a))
 		draw_set_transform(Vector2.ZERO)
-		var s: Dictionary = o["site"]
 		# The places, named (they come in after the buildings).
 		var taken: Array = []
 		var la := 1.0 if full else smoothstep(0.3, 0.8, a)
@@ -1692,6 +1826,12 @@ class TownPlan extends Control:
 				else:
 					draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), col, false, 2.0)
 				_label(at + Vector2(9, 5), str(p[1]), fs, col, taken, font)
+			if farms:   # (the farm market and the farmhouses)
+				var hc := Color(NeonTheme.HEAD, la)
+				for st: Array in farms.get_meta("steads", []):
+					var at := to_screen(st[1])
+					draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), hc, false, 2.0)
+					_label(at + Vector2(9, 5), {"market": "Farm market", "warehouse": "Farm warehouse", "depot": "City warehouse"}.get(st[0], "Farmhouse"), fs, hc, taken, font)
 		# You, and your ship (the globe's marks give way to these).
 		var ya := 1.0 if full else smoothstep(0.35, 0.85, a)
 		var c: Node = page.cosmos()

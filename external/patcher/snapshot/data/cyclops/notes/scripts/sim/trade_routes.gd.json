@@ -44,18 +44,18 @@
    "change": "The averaging lives in Galaxy; this only rounds it and supplies the fallback."
   },
   "func supply_bars": {
-   "hash": "71c305254d9a",
-   "role": "How much of a good a station has to sell, as 0-3 bars for the market screen.",
-   "how": "Compares stock with fixed steps of a reference amount (100 units; 10 for alien alloy): under the selling minimum is 0 bars, under 35% one, under 160% two, else three.",
+   "hash": "26268c6f05eb",
+   "role": "How much of a good a market (a station or a city's spaceport) has to sell, as 0-3 bars for the market screen.",
+   "how": "Galaxy.market's stock against fixed steps of a reference amount (100 units; 10 for alien alloy): under the selling minimum is 0 bars, under 35% one, under 160% two, else three.",
    "why": "Bars read faster than numbers and hide the exact stock.",
    "change": "Tune the 0.35 and 1.6 steps or the reference `k`; keep the 0-bar test in step with `MIN_STOCK` so 'none' matches what can be bought."
   },
   "func demand_bars": {
-   "hash": "5f35e317c91f",
-   "role": "How much a station wants a good, as 0-3 bars: 0 for goods its economy doesn't use.",
-   "how": "Only goods Galaxy.uses says the station's economy consumes count; the shorter its stock against 120% of the reference amount, the more bars (1 to 3).",
+   "hash": "d54ed1d3bf92",
+   "role": "How much a market wants a good, as 0-3 bars: 0 for goods it doesn't use.",
+   "how": "Only goods Galaxy.uses_at says the market consumes count (a station's economy, a city's own needs); the shorter its stock against 120% of the reference amount, the more bars (1 to 3).",
    "why": "Tells the player where a cargo will be welcome, matching how the economy actually consumes goods.",
-   "change": "Which goods an economy uses is Galaxy's; the shortage curve is the `k * 1.2` and the `* 2.0` here."
+   "change": "Which goods a market uses is Galaxy's (uses_at); the shortage curve is the `k * 1.2` and the `* 2.0` here."
   },
   "func open_to_player": {
    "hash": "d319aae0f6c0",
@@ -77,9 +77,9 @@
    "change": "Returns the cached dictionary itself - callers must not modify it."
   },
   "func routes_from": {
-   "hash": "ee3c6e390187",
-   "role": "The best trade routes starting at given stations (the system map's routes).",
-   "how": "For each known, open start station and each good it has in stock, finds the known, open station within reach paying the most; keeps those with enough profit, sorted best first.",
+   "hash": "1540473ea11c",
+   "role": "The best trade routes starting at given markets (the system map's routes).",
+   "how": "For each known, open start market and each good it has in stock, finds the known, open market within reach (markets_in: stations and cities' spaceports) paying the most; keeps those with enough profit, sorted best first.",
    "why": "A short, honest list of what to haul from here, using only what the player has discovered.",
    "change": "`other_systems` drops same-system routes. The returned keys (item, from, to, buy, sell, profit, jumps, stock...) are read by map_page - add, don't rename."
   },
@@ -91,9 +91,9 @@
    "change": "Includes unknown and hostile stations - `routes_from` filters those."
   },
   "func best_sellers": {
-   "hash": "a7d824ebecbb",
+   "hash": "fefc8e0e5e53",
    "role": "Where a good sells best near a system (the market's 'sell it at' hint).",
-   "how": "Lists every known, open station within reach that deals in the good with its sell price, sorted highest first.",
+   "how": "Lists every known, open market (markets_in: stations and cities' spaceports) within reach that deals in the good with its sell price, sorted highest first.",
    "why": "Lets you decide what to buy by seeing where it would go.",
    "change": "`except` excludes the station you're at; `limit` sets how many hints the market shows."
   },
@@ -136,23 +136,23 @@
    "change": "New working state for a new stage goes in this dictionary."
   },
   "func _job_step": {
-   "hash": "f9f2b15359eb",
+   "hash": "49c673ec19bd",
    "role": "Runs the galaxy route search for a time budget, picking up where it left off.",
-   "how": "Five stages, one system or station per loop: each system's best sale price per good; the goods worth buying in each system; for each such system the best price within reach elsewhere; each station against that, keeping the best run per pair of systems; then `_job_finish`.",
+   "how": "Five stages, one system or market per loop: each system's best sale price per good (its stations and cities' ports - markets_in); the goods worth buying in each system; for each such system the best price within reach elsewhere; each market against that, keeping the best run per pair of systems; then `_job_finish`. Markets are read through Galaxy.market / has_market (a station's or a city's port).",
    "why": "Comparing systems first instead of every station against every station cuts the work enough that it fits in ~1 ms slices.",
    "change": "Each stage must advance `i` and switch `stage` when done, or the search never ends. Keep the filters (known, open, stock) the same as `routes_from`."
   },
   "func _job_finish": {
-   "hash": "85f64bfc6ebd",
+   "hash": "35a4c247bd0b",
    "role": "Turns the search's best run per system pair into the sorted route list and caches it.",
-   "how": "Sorts pairs by profit, keeps the top `limit`, builds route dictionaries like `routes_from`'s, stamps the key and time, and clears the job.",
+   "how": "Sorts pairs by profit, keeps the top `limit`, builds route dictionaries like `routes_from`'s (the start's system from Galaxy.market), stamps the key and time, and clears the job.",
    "why": "Gets its own frame (stage 4) so the sort never adds to a busy step.",
    "change": "Keep the route dictionary's keys identical to `routes_from`'s - the same drawing code reads both."
   },
   "func station_name": {
-   "hash": "c42f9ee62e11",
-   "role": "A station's display name, or \"?\".",
-   "how": "Looks it up in Galaxy.stations.",
+   "hash": "127bfb268c14",
+   "role": "A market's display name (a station, a city's spaceport), or \"?\".",
+   "how": "Looks it up through Galaxy.market.",
    "why": "The pages label routes by name and must not crash on a removed station.",
    "change": "Shared by the market and map pages."
   },
@@ -202,6 +202,13 @@
    "how": "The good's display name in capitals and its profit a unit.",
    "why": "Both maps tag runs the same way.",
    "change": "Change the wording here for both maps."
+  },
+  "func markets_in": {
+   "role": "A system's markets: its stations and its cities' spaceports open for trade.",
+   "how": "The system's station ids, then Galaxy.CityPorts.ports_in(system) less any closed (a world the pirates hold).",
+   "why": "Routes and price hints reach the cities' ports the traders already serve, with one list the searches walk.",
+   "change": "A new kind of market joins here; everything that walks a system's markets for the player uses it.",
+   "hash": "e0eda34a6186"
   }
  }
 }

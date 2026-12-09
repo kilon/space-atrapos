@@ -11,7 +11,11 @@ extends RefCounted
 ##               with pointed dividers, the reel across it on two arms), the cab forward of the grain tank, the
 ##               unloading auger folded along its port side;
 ##   sprayer   - a hover sprayer: its tank a drum lying amidships, the booms out either side high over the rows
-##               (nozzles every half metre, a faint mist under each), the helm forward under its canopy.
+##               (nozzles every half metre, a faint mist under each), the helm forward under its canopy;
+##   loader    - a hover loader (the farms' freight - town_farms.gd's runs between the farm warehouses, the city's
+##               warehouse and the spaceport): a flatbed, its bed forward with the clamps at its corners that lock on a
+##               container's castings (the spaceport's container - container_look.gd, carried as a node of its own:
+##               farm_vehicle.gd cargo()), a headboard behind it, the helm astern under its canopy.
 ## Vehicle-local: x to starboard, y up (0 the ground under it), -z the bow. Plain data: a worker builds it.
 ## No class name (the live-code rule): load("res://scripts/world/looks/farm_hover_look.gd").
 ## Edited live in Morpheas (Talos): this file is the "Farm vehicles" entry's source.
@@ -30,7 +34,12 @@ const KINDS := {
 	"sprayer": {"len": 6.8, "beam": 2.2, "hover": 0.7, "hull_h": 0.5, "bow": 0.28,
 		"pads": [[-0.62, -0.3], [0.62, -0.3], [-0.68, 0.26], [0.68, 0.26]], "pad_r": 0.25,
 		"pods": [0.98, 0.95, 0.24, 0.46, 0.19], "helm": -0.2, "title": "hover sprayer"},
+	"loader": {"len": 7.4, "beam": 2.7, "hover": 0.6, "hull_h": 0.5, "bow": 0.2,
+		"pads": [[-0.64, -0.32], [0.64, -0.32], [-0.68, 0.02], [0.68, 0.02], [-0.68, 0.3], [0.68, 0.3]], "pad_r": 0.27,
+		"pods": [1.2, 0.92, 0.3, 0.46, 0.22], "helm": 0.36, "title": "hover loader"},
 }
+const BOX := preload("res://scripts/world/looks/container_look.gd")
+const BED_Z := -0.95           # m: a loader's bed's middle (its container's - its length along the loader)
 const RAIL := 0.95             # m: the helm's rail over the deck
 const CANOPY := 2.15           # m: the canopy's roof over the deck
 const BOOM := 3.4              # m: a sprayer's boom out from its side
@@ -51,6 +60,7 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	match kind:
 		"harvester": _harvester(m, K, deck, rng)
 		"sprayer": _sprayer(m, K, deck, rng)
+		"loader": _loader(m, K, deck)
 		_: _tiller(m, K, deck, rng)
 	_helm(m, K, deck)
 	_pads_and_pods(m, K)
@@ -301,6 +311,40 @@ static func _sprayer(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, _rng:
 			k += 1
 		m.boxat(Vector3(0.12, 0.12, 0.12), b, EmpireKit.HAZARD)
 	deck["booms"] = {"y": by - 0.22, "z": mz, "x0": 0.9, "x1": 0.6 + BOOM}
+
+
+## The loader's: its bed (a frame of steel rails on the deck a container stands on, its length along the loader), a clamp
+## at each corner (its jaw up where a container's corner casting sits), the hazard bands on the bed's ends, a headboard
+## between the bed and the helm (a ladder of bars, the accent's top rail), a coil of strap on it. deck["bed"]: {y (a
+## container's bottom), z (its middle)}.
+static func _loader(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary) -> void:
+	var dy := float(deck["y"])
+	var csz: Vector3 = BOX.SIZE
+	var hz := csz.z * 0.5
+	var hx := csz.x * 0.5
+	var by := dy + 0.12
+	for sx: float in [-1.0, 1.0]:   # (its two long rails, its cross members)
+		m.boxat(Vector3(0.18, 0.12, csz.z + 0.3), Vector3(sx * (hx - 0.12), dy + 0.06, BED_Z), EmpireKit.STEEL)
+	for f: float in [-1.0, -0.33, 0.33, 1.0]:
+		m.boxat(Vector3(csz.x - 0.1, 0.1, 0.16), Vector3(0, dy + 0.05, BED_Z + f * (hz - 0.08)), EmpireKit.IRON)
+	for sz: float in [-1.0, 1.0]:   # (the clamps at its corners, the hazard band along each end)
+		m.boxat(Vector3(csz.x + 0.06, 0.04, 0.14), Vector3(0, dy + 0.12, BED_Z + sz * (hz + 0.1)), EmpireKit.HAZARD)
+		for sx: float in [-1.0, 1.0]:
+			var c := Vector3(sx * (hx - 0.1), by, BED_Z + sz * (hz - 0.1))
+			m.boxat(Vector3(0.3, 0.16, 0.3), c + Vector3(0, -0.02, 0), EmpireKit.IRON)
+			m.boxat(Vector3(0.12, 0.14, 0.12), c + Vector3(0, 0.12, 0), EmpireKit.ACCENT)
+	# The headboard: two posts, bars across, the accent's top rail - the container's end kept off the helm.
+	var zh := BED_Z + hz + 0.4
+	var top := by + 2.0
+	for sx: float in [-1.0, 1.0]:
+		m.boxat(Vector3(0.12, top - dy, 0.12), Vector3(sx * (hx + 0.02), (dy + top) * 0.5, zh), EmpireKit.STEEL)
+	var yb := dy + 0.4
+	while yb < top - 0.2:
+		m.boxat(Vector3(csz.x + 0.04, 0.07, 0.06), Vector3(0, yb, zh), EmpireKit.STEEL)
+		yb += 0.42
+	m.boxat(Vector3(csz.x + 0.16, 0.12, 0.14), Vector3(0, top, zh), EmpireKit.ACCENT)
+	m.cyl(Vector3(-0.5, top - 0.35, zh + 0.12), Vector3(-0.5, top - 0.15, zh + 0.12), 0.16, 0.16, EmpireKit.IRON, 10)
+	deck["bed"] = {"y": by, "z": BED_Z}
 
 
 ## The hover pads (a housing under the hull each, its face lit down) and the thruster pods at its stern quarters (a

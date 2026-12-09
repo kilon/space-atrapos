@@ -30,9 +30,9 @@
    "change": "Keep the name and signature: Keybinds looks it up with `has_method`."
   },
   "func open": {
-   "hash": "826fc331bec4",
+   "hash": "749e6c1f0e1e",
    "role": "Opens the menu docked at a station: sets the title, dockmaster, header line and safe zone.",
-   "how": "Builds the widgets on first use, makes the ship invulnerable and recharges shields, fills the subtitle from Galaxy (economy, owner, standing, condition) and shows page 0.",
+   "how": "Builds the widgets on first use, makes the ship invulnerable and recharges shields, fills the subtitle from Galaxy's market record (a station's or a city's spaceport's: economy, owner, standing, condition) and shows page 0.",
    "why": "Every visit starts from the station's current state; the safe zone protects you while the game runs behind the menu.",
    "change": "Cosmos calls `show_tab` right after with the terminal's page. Anything that needs the station on every page belongs here or in `refresh`."
   },
@@ -153,9 +153,9 @@
    "change": "Tier names must match Galaxy.standing's."
   },
   "func _page_market": {
-   "hash": "4e54ba53c6ea",
+   "hash": "fd524b7585fd",
    "role": "The market page: the station's economy and state in a header, the trading grid below.",
-   "how": "Adds a header (economy, system state, short production) and a MarketPage, which does the trading.",
+   "how": "Adds a header (the market's economy - a city's spaceport's too, Galaxy.market - system state, short production) and a MarketPage, which does the trading.",
    "why": "Keeps the trading logic in its own page (scripts/ui/pages/market_page.gd).",
    "change": "Change trading in MarketPage; only the header lives here."
   },
@@ -459,23 +459,23 @@
    "change": "Prices come from `_sell_value`."
   },
   "func _here_system": {
-   "hash": "2d977c87d01a",
+   "hash": "310a2fdf5eff",
    "role": "Gives this station's system.",
-   "how": "Reads the station record, else the current system.",
+   "how": "Reads the market's record (Galaxy.market: a station or a city's port), else the current system.",
    "why": "Navigation reports are priced by distance from here.",
    "change": "Used by the sell page."
   },
   "func _sell_value": {
-   "hash": "b7e16b3ceb09",
+   "hash": "5d0d67fcac59",
    "role": "Gives what this station pays for one unit.",
-   "how": "Reports by jumps, commodities by Galaxy's live market, the rest by item value.",
+   "how": "Reports by jumps, commodities by Galaxy's live market (any market id - a city's port too), the rest by item value.",
    "why": "One rule for every sell button.",
    "change": "Price rules live in NavReports and Galaxy."
   },
   "func _sell_item": {
-   "hash": "943ec00272c7",
+   "hash": "9fe4b519f4e7",
    "role": "Sells some of an item.",
-   "how": "Commodities through Galaxy.player_sell (which moves the market); others remove items and add credits.",
+   "how": "Commodities through Galaxy.player_sell (which moves the market - a station's or a city's port's); others remove items and add credits.",
    "why": "Trading must change the station's supply.",
    "change": "Keep commodities going through Galaxy."
   },

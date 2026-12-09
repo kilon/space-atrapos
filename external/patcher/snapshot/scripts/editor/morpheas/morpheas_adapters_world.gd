@@ -112,11 +112,14 @@ static func _list() -> Array:
 			"about": "The sea's hover vessels (hover_ship_look.gd - no class name): a hover skiff (the fishing boats), a hover freighter (its containers, the bridge tower aft) and a hover ferry (its saloon, the upper deck on its roof, the bridge) - riding over the waves on their glowing pads, thruster pods astern, rails with the gangway's gap and boarding steps, the helm console.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["fisher", "merchant", "ferry"]], ["glow", true]], "build": _hover_ship},
 		{"id": "farm_vehicles", "label": "Farm vehicles", "category": "Ships", "source": "res://scripts/world/looks/farm_hover_look.gd",
-			"about": "The farms' hover vehicles (farm_hover_look.gd - no class name): the hover barges' family on the land - a tiller (its tines astern), a harvester (its header and reel, the grain tank) and a sprayer (its drum, the booms high over the rows) - riding on their glowing pads, the helm under a canopy.",
-			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "tiller", ["tiller", "harvester", "sprayer"]], ["glow", true]], "build": _farm_vehicle},
+			"about": "The farms' hover vehicles (farm_hover_look.gd - no class name): the hover barges' family on the land - a tiller (its tines astern), a harvester (its header and reel, the grain tank), a sprayer (its drum, the booms high over the rows) and a loader (a flatbed for the farms' freight: a container's clamps on its bed, a headboard) - riding on their glowing pads, the helm under a canopy.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "tiller", ["tiller", "harvester", "sprayer", "loader"]], ["glow", true]], "build": _farm_vehicle},
 		{"id": "farmland", "label": "Farmland", "category": "Towns", "source": "res://scripts/world/looks/farmland_look.gd",
 			"about": "A city's farmland (farmland_look.gd - no class name): a field of each crop between its dry-stone walls (wheat, barley, vines, olives, greens, fallow, stubble), a farmhouse, the farm market, an olive tree.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["part", "field", ["field", "farmhouse", "market", "olive"]], ["crop", "wheat", ["wheat", "barley", "vines", "olives", "greens", "fallow", "stubble"]]], "build": _farmland},
+		{"id": "farm_warehouses", "label": "Farm warehouses", "category": "Towns", "source": "res://scripts/world/looks/farm_warehouse_look.gd",
+			"about": "The farms' warehouses (farm_warehouse_look.gd - no class name): a farm warehouse out among the fields and the city's warehouse at its edge - barns of the city's building kit on their terraces, a louvred lantern along the roof, the loading bay's door and arches under an awning onto a container yard, the harvest stacked there in the spaceport's containers; the hover loaders stop off the yard's edge.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "warehouse", ["warehouse", "depot"]]], "build": _farm_warehouse},
 		# --- Building ---
 		{"id": "build_kit", "label": "Building pieces", "category": "Building", "source": "res://scripts/world/build/build_kit.gd",
 			"about": "The building kit's pieces (BuildKit.emit) - foundations, floors, walls, doors, windows, roofs, stairs - in a style and a tier; or all of them.",
@@ -1589,6 +1592,19 @@ static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 	for t: Transform3D in d.get("trees", []):
 		sf.append({"arrays": tree, "material": mat, "xform": t, "name": "Olive tree"})
 	return {"surfaces": sf, "size": 40.0 if part == "field" else 3.0, "note": "%s: %d olive trees" % [part if part != "field" else str(c["params"].get("crop", "wheat")), (d.get("trees", []) as Array).size()]}
+
+static func _farm_warehouse(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var kind := str(c["params"].get("kind", "warehouse"))
+	var b: Dictionary = (s.call("build", int(c["seed"]), {"empire": emp, "kind": kind}) as Dictionary)["building"]
+	var BX := load("res://scripts/world/looks/container_look.gd") as GDScript
+	var sf: Array = [{"arrays": b["arrays"], "material": func(): return CosmosTown.material(emp), "name": "Warehouse" if kind == "warehouse" else "City warehouse"}]
+	var stack: Array = b.get("stack", [])
+	for i in stack.size():
+		sf.append({"arrays": BX.call("arrays_of", int(b["styles"][i])), "material": func(): return BX.call("material"), "xform": stack[i], "name": "Container"})
+	return {"surfaces": sf, "size": 16.0 if kind == "warehouse" else 22.0,
+		"note": "%s: %d solid blocks, %d doors, %d containers in its yard" % [kind, (b["solids"] as Array).size(), (b["doors"] as Array).size(), stack.size()]}
+
 
 static func _build_kit(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"

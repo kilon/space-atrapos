@@ -23,16 +23,16 @@
    "change": "When no good of the category is stocked it falls back to the first commodity, which may not be stocked either (see `_detail`)."
   },
   "func _goods": {
-   "hash": "e026d62ea51f",
+   "hash": "fb9d2273333b",
    "role": "The goods of the shown category that this station trades.",
-   "how": "Filters the category's list by the station's stock keys.",
+   "how": "Filters the category's list by the market's stock keys (Galaxy.market: a station or a city's port).",
    "why": "Rows, key navigation and the selection all use the same list.",
    "change": "Categories come from TradeRoutes.CATEGORIES."
   },
   "func _table": {
-   "hash": "d762d333236c",
+   "hash": "44077e1a0413",
    "role": "The left half: category tabs, the header and a row per good.",
-   "how": "Tabs (with counts of goods here) switch `category` and refresh; then a header and one `_row` each, or a note when nothing is traded.",
+   "how": "Tabs (with counts of goods here) switch `category` and refresh; then a header and one `_row` each, or a note when nothing is traded - the market's record from Galaxy.market (a city's port too).",
    "why": "Tabs keep the table short enough to fit on screen.",
    "change": "Tabs come from the station menu's `_sub_tabs` so all its pages look alike."
   },
@@ -72,25 +72,25 @@
    "change": "`count` < 0 hides the number (demand)."
   },
   "func _short_tag": {
-   "hash": "5f4fda5211c8",
-   "role": "\"MADE HERE\" beside goods the station's economy produces.",
-   "how": "Asks Galaxy.makes.",
+   "hash": "e0bdded513ee",
+   "role": "\"MADE HERE\" beside goods the market makes (a station's economy, a city's farms).",
+   "how": "Asks Galaxy.makes_at.",
    "why": "The core trading hint: buy where it's made.",
    "change": "Pairs with `_tag`'s longer text."
   },
   "func _tag": {
-   "hash": "c4a6862cecbf",
+   "hash": "ec8b0c413a81",
    "role": "The row tooltip's line on whether the good is made, used or neither here.",
-   "how": "Galaxy.makes / Galaxy.uses on the station's economy.",
+   "how": "Galaxy.makes_at / uses_at on the market (a station's economy, a city's farms and needs).",
    "why": "Explains the price without a manual.",
    "change": "Wording only."
   },
   "func _detail": {
-   "hash": "52b4557609d1",
+   "hash": "29a42110bee8",
    "role": "The right half: the selected good's prices, the quantity and Buy/Sell, and the best stations to sell it within two jumps.",
    "how": "Works out the most you can buy (stock, hold room, credits), builds the quantity row and the buttons, then lists TradeRoutes.best_sellers with profit and a plot-route button (its tip: a route jump by jump within your hyperdrive's range).",
    "why": "Everything for one decision in one place: how many, at what price, and where to take it.",
-   "change": "Reads `TradeRoutes.table()[sid][c]` - the good must be one this station trades, or it fails."
+   "change": "Reads `TradeRoutes.table()[sid][c]` - the good must be one this market trades, or it fails. Its system from Galaxy.market (a city's port too)."
   },
   "func _small": {
    "hash": "de00238bf03f",

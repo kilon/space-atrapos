@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "The Galaxy autoload: the simulation that runs behind the 3D game - 120 star systems crossed by hyperdrive (lanes, unseen, for the traders and fleets), their planets and stations, each station's market, 200 abstract traders, pirates, the empires' diplomacy, wars and border control, your reputation, and the fog of war. The 3D world (Cosmos) reads it to build the system you are in and flies its traders as real ships; menus and maps read it for prices and politics.",
+  "role": "The Galaxy autoload: the simulation that runs behind the 3D game - 120 star systems crossed by hyperdrive (lanes, unseen, for the traders and fleets), their planets and stations, each station's market, 200 abstract traders, pirates, the empires' diplomacy, wars and border control, your reputation, and the fog of war. The 3D world (Cosmos) reads it to build the system you are in and flies its traders as real ships; menus and maps read it for prices and politics. Every city's spaceport is a market beside the stations (CityPorts, city_ports.gd: its farms' produce out, the town's needs in) - market(id) takes either kind of id.",
   "principles": "- Data, no visuals: systems, stations and traders are plain dictionaries, saved whole by `get_save_data` / `load_save_data`.\n- Deterministic: the map is grown from fixed seeds and baked to data/galaxy.json; each system's contents come from `hash(id)`, so saves and quests can name ids.\n- Never freeze: new games, economy ticks and trader updates are sliced across frames (`*_async`, `_eco_queue`, `TRADER_SLICES`).\n- Ids are forever: old system ids, station ids from a counter, random draws kept in order so old saves still line up.",
   "change": "- Balance knobs are the consts at the top (RATE, ECONOMIES, REP_*, PLAYER_IMPACT) and the trader planner's premiums.\n- Changing BASE_SYSTEMS, names or growth rules makes the bake stale: re-run tools/bake_galaxy.gd (tests/test_maps.gd checks it).\n- Never reorder random draws in generation (`_generate_system`, `_old_planet_draws`): it moves every station and planet in existing saves.\n- New saved state: add it to both `get_save_data` and `load_save_data` with a default, and reset it in `_new_game_begin`. Tests: test_war, test_trade_goods, test_maps."
  },
@@ -13,8 +13,8 @@
    "change": "Keep the argument lists stable if you connect to them; emitting is cheap, so new listeners cost nothing here."
   },
   "const HOME": {
-   "hash": "da5a46be10ea",
-   "role": "The rules of the simulation in numbers: the home system and empire, the economy tick and rate, trader speed and planning premiums, war demand, the trader population (TRADER_TARGET, the burst a pass spawns), the pads a port offers (PORT_PADS, PALACE_PADS) and a palace's wait, your cargo hold, the reputation tiers, your market footprint, bounty sizes, the empires, the major powers, and the 14 base trade goods.",
+   "hash": "a46aeedff4d7",
+   "role": "The rules of the simulation in numbers: the home system and empire, the economy tick and rate, trader speed and planning premiums, war demand, the trader population (TRADER_TARGET, the burst a pass spawns), the pads a port offers (PORT_PADS, PALACE_PADS) and a palace's wait, your cargo hold, the reputation tiers, your market footprint, bounty sizes, the empires, the major powers, and the 14 base trade goods, and CityPorts - the cities' spaceports' markets (city_ports.gd, loaded by path: their state in this node's meta \"cp\").",
    "change": "These are the main balancing knobs; `RATE` and `TICK` scale the whole economy. TRADER_TARGET with PALACE_WAIT sets how busy a palace's hall is (2400 / 500-1300 s: ~20 ships docked, up to ~34 of 48). Empire ids are used everywhere - add, don't rename. A tier's name is a key of `REP_PRICES` and `REP_BOUNTY`."
   },
   "var COMMODITIES": {
@@ -33,9 +33,9 @@
    "change": "Filled at a new game and on load; don't edit by hand. `makes` and `uses` read it."
   },
   "const ECONOMIES": {
-   "hash": "b386c52610a4",
-   "role": "The station economies (what each makes and uses of the base goods), the inputs each needs to produce, the system states (boom, famine, raids... and how they change output, demand and pirates), and the star types (StarGen template, colour, size).",
-   "change": "Rates are balanced so every good is made at least as fast as used; re-check the supply side when you change one. A new economy needs an INPUTS entry; a new star type changes `layout_key` (re-bake the galaxy)."
+   "hash": "d26327a48b31",
+   "role": "The station economies (what each makes and uses of the base goods) - and \"city\", the cities' spaceports' (empty: each port's goods and rates are its own, CityPorts) - the inputs each needs to produce (a city's farms: tools), the system states (boom, famine, raids... and how they change output, demand and pirates), and the star types (StarGen template, colour, size).",
+   "change": "Rates are balanced so every good is made at least as fast as used; re-check the supply side when you change one. A new economy needs an INPUTS entry; a new star type changes `layout_key` (re-bake the galaxy). No station has the \"city\" economy; it's there so pages reading ECONOMIES[market.economy] show a city's port."
   },
   "func star_spec": {
    "hash": "1cfb1a9315f6",
@@ -200,9 +200,9 @@
    "change": "Keep it equivalent to `new_game_async`; tests use it for a known start."
   },
   "func _new_game_begin": {
-   "hash": "626a2f7328ff",
+   "hash": "1e35105715d8",
    "role": "Resets everything to a new game's start and (optionally) generates the map, goods, stocks and traders.",
-   "how": "Clears every piece of state, seeds the generator, sets the starting reputation and the empires' relations, then calls `_generate`, `_plan_goods`, `_stock_goods` and `_spawn_trader` (at _trader_port's picks) as asked.",
+   "how": "Clears every piece of state (the cities' ports too - CityPorts.reset: catalogued again a few worlds a frame), seeds the generator, sets the starting reputation and the empires' relations, then calls `_generate`, `_plan_goods`, `_stock_goods` and `_spawn_trader` (at _trader_port's picks) as asked.",
    "why": "One place to reset means a new game never inherits the last one's state.",
    "change": "Every new state variable must be reset here. Starting relations are the story's politics - change with care."
   },
@@ -484,9 +484,9 @@
    "change": "The Pirate Raids state adds to it in STATES."
   },
   "func supply_level": {
-   "hash": "8d9d7333a3df",
-   "role": "A market label for how much of a good a station has.",
-   "how": "Compares stock with 1.6 and 0.35 times the normal level (100, or 10 for alien alloy).",
+   "hash": "e039047a9a47",
+   "role": "A market label for how much of a good a market (a station or a city's port) has.",
+   "how": "Compares the market's stock (Galaxy.market) with 1.6 and 0.35 times the normal level (100, or 10 for alien alloy).",
    "why": "Gives the player a quick read of supply.",
    "change": "The normal levels match `price`'s; change them together."
   },
@@ -625,9 +625,9 @@
    "change": "Used by maps."
   },
   "func station_owner": {
-   "hash": "91247d497841",
-   "role": "Who runs a station (an outpost's empire, not always the system's owner).",
-   "how": "The station's `empire`, falling back to the system's owner.",
+   "hash": "972876a74d0d",
+   "role": "Who runs a market: a station's own empire (an outpost's, not always the system's owner), a city's port's - its world's owner.",
+   "how": "The market's `empire` (Galaxy.market: a station or a city's port), falling back to the system's owner.",
    "why": "Prices, reputation and hostility follow the station's own empire.",
    "change": "Use this, not `owner_of`, for anything about a station."
   },
@@ -651,8 +651,8 @@
    "change": "Kept up by `cache_prices` and `_uncache`; never edit by hand or the averages drift."
   },
   "func cache_prices": {
-   "hash": "c89e12fcfa7b",
-   "role": "Works out and stores every price at a station, and keeps the galactic averages up to date.",
+   "hash": "3c4016984acb",
+   "role": "Works out and stores every price at a market (a station or a city's port), and keeps the galactic averages up to date.",
    "how": "The same sum as `price` for each good, with the per-station parts worked out once; the averages move by the difference from the old row, and goods dropped are taken out.",
    "why": "It runs for every station every tick; reading prices elsewhere is then free, and averages no longer cost 12 ms a second.",
    "change": "Keep the formula identical to `price`'s. Row index 3 is the raw price `_note_prices` uses."
@@ -672,8 +672,8 @@
    "change": "0 when nobody deals in it."
   },
   "func price": {
-   "hash": "099728e45aa4",
-   "role": "A good's price at a station right now, before buy/sell margins.",
+   "hash": "5af03e435911",
+   "role": "A good's price at a market (a station or a city's port) right now, before buy/sell margins.",
    "how": "Base value times a factor from stock (0.4..2.4), your recent trades' impact, a war premium on war goods, and the system state's demand.",
    "why": "Prices follow supply, so hauling where goods are short pays.",
    "change": "Keep it identical to `cache_prices`; the stock normal levels are shared with `supply_level`."
@@ -707,8 +707,8 @@
    "change": "Values in REP_BOUNTY."
   },
   "func trend": {
-   "hash": "984f26cfe771",
-   "role": "Whether a good's price is rising, falling or flat at a station.",
+   "hash": "28fd1a8b18cd",
+   "role": "Whether a good's price is rising, falling or flat at a market (a station or a city's port).",
    "how": "Compares now with the station's `last` price, with a 1% dead band.",
    "why": "The market shows arrows to guide trading.",
    "change": "`last` is set by `_note_prices` each tick."
@@ -784,9 +784,9 @@
    "change": "Never overwrites existing stock, so it is safe to call again."
   },
   "func _process": {
-   "hash": "501175664ac3",
+   "hash": "0fb3a5ab8384",
    "role": "The simulation's heartbeat: the clock, economy ticks, traders, diplomacy, states, the control cycle and trader spawns.",
-   "how": "Every TICK queues all stations and works through them evenly over the tick (at most ECO_PER_FRAME a frame, by time); traders advance in slices; the slower systems run on randomised timers; under TRADER_TARGET, up to SPAWN_BURST traders a pass - every other one at a station of the system you're in.",
+   "how": "Every TICK queues all stations and works through them evenly over the tick (at most ECO_PER_FRAME a frame, by time); traders advance in slices; the slower systems run on randomised timers; under TRADER_TARGET, up to SPAWN_BURST traders a pass - every other one at a station of the system you're in. The cities' ports have their own (CityPorts.process: their catalogue a few worlds a frame, their ticks at most a few a frame, by time).",
    "why": "Running every station at once was a 2-3 ms frame every few seconds; spreading by time keeps every frame light.",
    "change": "Does nothing until `active`. New periodic work should get its own timer and be paced, never run all at once."
   },
@@ -827,8 +827,8 @@
    "change": "Returns {} for an unknown station."
   },
   "func _spawn_trader": {
-   "hash": "569180de1346",
-   "role": "Creates an abstract trader record at a station (picked by its pads if none given).",
+   "hash": "ac950a1b78f5",
+   "role": "Creates an abstract trader record at a market (a station or a city's field; picked by its pads among the stations if none given).",
    "how": "Picks a port by pads when none is given (_by_pads; returns {} when there's none to have), a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait (at a palace, up to PALACE_WAIT's longest).",
    "why": "Traders fly their empire's own designs, so the 3D ships match their owner; picking by pads fills the palaces' halls.",
    "change": "New trader fields need defaults in `load_save_data` for old saves. Many at once: pass the port (_trader_port) - the fallback scan is over every station."
@@ -844,9 +844,9 @@
    "change": "Internal to `_advance_traders`; stale ids are pruned there."
   },
   "func _advance_traders": {
-   "hash": "15435da7155e",
+   "hash": "6088e606c792",
    "role": "Moves the traders not flown by the game along their routes, a slice a frame.",
-   "how": "Round robin over trader ids; each moves by the galaxy time since its own last turn (capped at 10 s); docked ones count down and at most one departs a frame; travellers advance along their leg, risk hijack, and finish legs.",
+   "how": "Round robin over trader ids; each moves by the galaxy time since its own last turn (capped at 10 s); docked ones count down and at most one departs a frame; travellers advance along their leg, risk hijack, and finish legs. A leg's length adds its \"pad\" - a city's climb or descent (CityPorts.LIFT_S) as way.",
    "why": "Doing all 200 every frame was the costliest script in a frame; per-trader time keeps movement correct however the slices fall.",
    "change": "Live traders (flown in your system) are skipped - the world reports their arrivals."
   },
@@ -872,25 +872,25 @@
    "change": "Called by the world (cw_traffic, cw_ship) and `_advance_traders`."
   },
   "func _arrive": {
-   "hash": "29dea03ca498",
-   "role": "A trader docks: sells everything aboard and waits a while.",
-   "how": "Moves it to its destination station, records what it carried as the visit's \"unload\" (and clears \"load\" and any old plan), adds its cargo to the stock, pays it, keeps at least 300 credits, sets a wait - a palace's PALACE_WAIT.",
+   "hash": "61440a24354d",
+   "role": "A trader docks: sells everything aboard and waits a while - at a city's field, takes a pad and buys its next load at once.",
+   "how": "Moves it to its destination market (Galaxy.market: a station or a city's port), records what it carried as the visit's \"unload\" (and clears \"load\" and any old plan), adds its cargo to the stock, pays it, keeps at least 300 credits, sets a wait - a palace's PALACE_WAIT; a city's port: CityPorts.arrived (its pad, its stay by the containers its loaders carry; its next load bought a frame or so later - plan_pending).",
    "why": "This is how goods actually move between stations; the credit floor stops traders going broke; the long wait at palaces keeps their halls full.",
-   "change": "People.mark tells People its crew moved. \"unload\" is what a port's loaders carry off a live ship - keep it the units actually sold."
+   "change": "People.mark tells People its crew moved. \"unload\" is what a port's loaders carry off a live ship - keep it the units actually sold. A city's port's schedule (CityPorts.schedule) reads cp_pad, cp_at, cp_from."
   },
   "func _depart": {
-   "hash": "4866c462be11",
+   "hash": "3416e0839e1d",
    "role": "A trader leaves: flies its plan - bought already while it was down its lift (plan_load), or bought now - and sets its legs through the systems' exits.",
-   "how": "Uses the visit's \"planned\" {dest, item} if plan_load made one, else _buy_load (plan with `_plan_trade`, buy up to its capacity and 40% of stock); routes along lanes avoiding enemies (`find_route`), and builds legs station -> exit -> ... -> exit -> station: it jumps out at one system's exit toward the next and arrives at that system's exit back toward it.",
+   "how": "Uses the visit's \"planned\" {dest, item} if plan_load made one, else _buy_load (plan with `_plan_trade`, buy up to its capacity and 40% of stock); routes along lanes avoiding enemies (`find_route`), and builds legs station -> exit -> ... -> exit -> station: it jumps out at one system's exit toward the next and arrives at that system's exit back toward it. Its markets may be cities' ports: their places now (market_pos), a city's climb and descent added to the first and last legs as way (\"pad\": CityPorts.LIFT_S); its pad at a city freed (CityPorts.left).",
    "why": "Legs in system coordinates let the world fly a live trader along the same path; exits are unseen points, so a trader appears and vanishes there in a jump flash.",
    "change": "A trader whose station is gone is dropped here (old saves). Emits `trader_appeared` if it departs in your system."
   },
   "func _plan_trade": {
-   "hash": "e24b73598b14",
-   "role": "Picks a trader's best run from its station: which good to buy and where to sell it.",
-   "how": "Reads cached prices; for each good here and each station in this and neighbouring friendly systems, scores profit (plus a premium where the destination needs it) times quantity over travel time, times sqrt(pads / 8), with some randomness. Explorers wander; miners only carry ore; no run found: a station by its pads.",
+   "hash": "c5c43e22c703",
+   "role": "Picks a trader's best run from its market: which good to buy and where to sell it (a station or a city's spaceport).",
+   "how": "Reads cached prices; for each good here and each market in this and neighbouring friendly systems (their stations and cities' ports - CityPorts.ports_in, the closed skipped), scores profit (plus a premium where the destination needs it - a city's own needs, a station's economy) times quantity over travel time (a city's climb or descent LIFT_S each way), times sqrt(pads / 8) and CityPorts.DRAW on a run to or from a city's field, with some randomness. What's the same for every good at a destination is worked out once, and the goods both deal in are walked from the shorter list (a city's ~30, a station's ~60). Explorers wander; miners only carry ore; no run found: a station by its pads (none left in its system: it stays).",
    "why": "Using the price cache made this cheap; the need premium keeps staples flowing; the pads' weight sends more ships to the palaces.",
-   "change": "Balance with NEED_PREMIUM, NEED_FLAT and the travel estimate. Only one departure runs per frame - keep it that way."
+   "change": "Balance with NEED_PREMIUM, NEED_FLAT, CityPorts.DRAW and the travel estimate. Only one departure runs per frame - keep it that way (~1.4 ms with the cities' ports; a city's arrivals plan one a frame too - CityPorts.plan_pending)."
   },
   "func _hijack_abstract": {
    "hash": "a8f9e53a7e24",
@@ -996,15 +996,15 @@
    "change": "The save keeps the newest 30."
   },
   "func player_buy": {
-   "hash": "9d6a98225c2c",
-   "role": "You buy goods at a station.",
+   "hash": "8ae2f24adf55",
+   "role": "You buy goods at a market (a station or a city's port).",
    "how": "Limited by stock and hold room; each unit is priced afresh and pushes the price up; reputation rises with spending; prices recached.",
    "why": "Per-unit pricing means a big buy costs more, as the market reacts.",
    "change": "Called by the market page; `data` is PlayerData."
   },
   "func player_sell": {
-   "hash": "dcb00774a4f8",
-   "role": "You sell goods at a station.",
+   "hash": "0012d6278129",
+   "role": "You sell goods at a market (a station or a city's port).",
    "how": "Each unit priced afresh, pushes the price down and adds stock; credits and reputation added; prices recached.",
    "why": "Flooding a market pays less.",
    "change": "Keep symmetric with `player_buy`."
@@ -1122,16 +1122,16 @@
    "change": "EPOCH is SignalSites'; the 12 cap is here."
   },
   "func get_save_data": {
-   "hash": "3f8604e4c753",
+   "hash": "23b93909ea30",
    "role": "The galaxy's state for the save file.",
-   "how": "Only what differs from a fresh galaxy: stocks, impacts, owners, states, traders, relations, reputation, news, added and destroyed stations, health, fogs, knowledge, signals, control, plus Fleets and People. Each trader is a shallow copy with its wait rounded.",
+   "how": "Only what differs from a fresh galaxy: stocks, impacts, owners, states, traders, relations, reputation, news, added and destroyed stations, health, fogs, knowledge, signals, control, plus Fleets and People. Each trader is a shallow copy with its wait rounded. The cities' ports: CityPorts.save_data (their stocks and places, the worlds catalogued).",
    "why": "Generation is deterministic, so the save stores deltas; trader waits are rounded so they survive JSON exactly. The traders are copied shallowly, not deep-copied all at once - the background save copies the rest a few milliseconds a frame.",
    "change": "Every new piece of state goes here and in `load_save_data`. The result shares inner containers with the live galaxy: a caller that keeps it must copy it (SaveGame does)."
   },
   "func load_save_data": {
-   "hash": "9a05f568ae94",
+   "hash": "338f570c127b",
    "role": "Restores the galaxy from a save.",
-   "how": "Makes a fresh galaxy with `new_game`, then overlays the save: added stations in order, relations, fogs, stocks, owners, traders (old roles and types mapped), destroyed stations removed and traders rehomed, knowledge; then re-plans goods and recaches prices.",
+   "how": "Makes a fresh galaxy with `new_game`, then overlays the save: added stations in order, relations, fogs, stocks, owners, traders (old roles and types mapped), destroyed stations removed and traders rehomed, knowledge; then re-plans goods and recaches prices. The cities' ports back first (CityPorts.load_data - an older save: none, the catalogue makes them), so a trader bound for one isn't rehomed; their prices cached with the stations'.",
    "why": "Rebuilding then overlaying means old saves gain new content (goods, fields) with defaults.",
    "change": "Read every key with `.get` and a default so old saves load. Order matters: added stations before stocks, destroyed after."
   },
@@ -1238,38 +1238,38 @@
   },
   "func _buy_load": {
    "role": "Buys a trader's next load at a station and says where it's going.",
-   "how": "Plans with `_plan_trade`; buys its goods - as much as its capacity, 40% of the stock and its credits allow - into its cargo, and records it as the visit's \"load\". Returns {dest (a station id), item}.",
+   "how": "Plans with `_plan_trade`; buys its goods - as much as its capacity, 40% of the stock and its credits allow, in whole containers (CityPorts.UNITS) to or from a city's field - into its cargo, and records it as the visit's \"load\". Returns {dest (a market id), item}.",
    "why": "One purchase used by both paths: an abstract trader's departure, and a live one's early plan_load.",
    "change": "The 1.08 mark-up over the price is what a trader pays; \"load\" is what a port's loaders carry aboard a live ship.",
-   "hash": "9525c69a16eb"
+   "hash": "e016fe457958"
   },
   "func plan_load": {
    "role": "A live trader's visit manifest: what it unloads and what it loads in this port.",
-   "how": "Once a visit (the \"planned\" key): buys its next load now with _buy_load and keeps the plan for _depart. Returns {unload, load} - goods to units.",
+   "how": "Once a visit (the \"planned\" key): buys its next load now with _buy_load (at a station or a city's port) and keeps the plan for _depart. Returns {unload, load} - goods to units.",
    "why": "The purchase used to happen at take-off, after the loaders would need to have carried it aboard; buying it as the ship comes down gives them the goods to carry.",
    "change": "Called by the port's loaders (hangar_loader.gd) once the ship is down its lift; _arrive clears the plan for the next visit.",
-   "hash": "4d2e8e211094"
+   "hash": "f41b0794571a"
   },
   "func pads_at": {
-   "role": "How many pads a station offers: a Minoan palace's hall 48, any other port 8.",
-   "how": "The station's empire and whether it floats (a gas giant's base is no palace).",
+   "role": "How many pads a market offers: a Minoan palace's hall 48, any other station's port 8, a city's field its own (CosmosLandingField.pads_of: 3-6).",
+   "how": "A city's port: its record's pads. A station: its empire and whether it floats (a gas giant's base is no palace).",
    "why": "Traders are drawn to stations by their pads, so the palaces' halls fill and small ports aren't swamped.",
-   "change": "Keep PALACE_PADS in step with the look's LINE.",
-   "hash": "e17decf73d84"
+   "change": "Keep PALACE_PADS in step with the look's LINE; a city's pads come with its port (CityPorts' catalogue).",
+   "hash": "091f0b8f7bf0"
   },
   "func _by_pads": {
-   "role": "A station from `ids`, picked with odds by its pads.",
+   "role": "A market from `ids` (stations, or cities' ports), picked with odds by its pads.",
    "how": "Sums pads_at over them and draws one; \"\" when the list is empty.",
    "why": "A palace with 48 pads should see six times the ships of an 8-pad port.",
    "change": "Used by trader spawns and the fallback destination of `_plan_trade`.",
-   "hash": "04d94a424890"
+   "hash": "2d05a71afe8d"
   },
   "func _trader_ports": {
-   "role": "The ports a new trader may start at, with the running total of their pads: what _trader_port picks from.",
-   "how": "Goes over the stations in order, skips the pirates' and any without pads, and appends each id and the sum of pads so far.",
+   "role": "The ports a new trader may start at, with the running total of their pads: what _trader_port picks from - the stations and the cities' fields.",
+   "how": "Goes over the stations in order, skips the pirates' and any without pads, then the cities' open ports (CityPorts.open_ids, by their fields' pads), appending each id and the sum of pads so far.",
    "why": "Worked out once for a new game's 2400 traders instead of each scanning all 537 stations twice (~14 ms a trader).",
    "change": "It's a snapshot: make it again after stations are added or change hands.",
-   "hash": "ad45fa2e370e"
+   "hash": "ffd3c6499bd7"
   },
   "func _trader_port": {
    "role": "One port from _trader_ports, each as likely as its pads, or \"\" when there are none.",
@@ -1284,6 +1284,48 @@
    "why": "Under a loading screen there's nothing to play yet: the warm-up gets done before you are, not in your first minutes.",
    "change": "Keep the in-play share small - it runs while you play after a jump or when the screen's time ran out.",
    "hash": "f853d456d952"
+  },
+  "func market": {
+   "role": "A market by its id: a station's record, or a city's spaceport's (CityPorts) - {} if neither.",
+   "how": "The stations first; else the cities' ports in this node's meta \"cp\" (when it's there).",
+   "why": "Everything that trades (prices, traders, the market page) takes either kind of id - the cities' ports live beside the stations, not among them (the 3D game builds a station for every entry of `stations`).",
+   "change": "Read-only for callers: the records are the live state. A new kind of market joins here.",
+   "hash": "c9658a180f29"
+  },
+  "func has_market": {
+   "role": "Whether an id is a market (a station or a city's port).",
+   "how": "`stations` first, then `market`.",
+   "why": "The checks that used `stations.has` for anything a trader may go to.",
+   "change": "Pair with `market`.",
+   "hash": "fa4ca5ac079e"
+  },
+  "func is_city_port": {
+   "role": "Whether an id is a city's spaceport (not a station).",
+   "how": "Not in `stations`, and `market` finds it.",
+   "why": "Traders, the tests and the pages treat a city's field apart in a few places (its lift time, its pads, its loaders).",
+   "change": "CityPorts.is_port does the same for a record.",
+   "hash": "3b50cf77dc33"
+  },
+  "func uses_at": {
+   "role": "Whether a market uses a good: a station's economy, a city's own needs.",
+   "how": "A city's port: its `consume` rates; a station: `uses` on its economy.",
+   "why": "The need premium (_plan_trade) and the demand bars must see a city's needs.",
+   "change": "Prefer this to `uses(economy, ...)` wherever the market may be a city's.",
+   "hash": "bd0af02f73ab"
+  },
+  "func makes_at": {
+   "role": "Whether a market makes a good: a station's economy, a city's farms.",
+   "how": "A city's port: its `produce`; a station: `makes` on its economy.",
+   "why": "The market page's MADE HERE.",
+   "change": "Pair with `uses_at`.",
+   "hash": "74365c4afec4"
+  },
+  "func market_pos": {
+   "role": "Where a market is now on its system's map (map units).",
+   "how": "A station's fixed `pos`; a city's: its world's place on its orbit now and its city's side (CityPorts.pos_of).",
+   "why": "A trader's legs start and end where the market is at its departure - worlds move.",
+   "change": "Used by `_depart`; _plan_trade reads `pos` (a city's kept up by its ticks).",
+   "hash": "a467a1719d4d"
   }
  }
 }

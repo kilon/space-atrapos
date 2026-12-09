@@ -25,11 +25,11 @@
    "change": "Refreshes only on `setup`."
   },
   "func setup_id": {
-   "role": "Points the proxy at a station by its id alone.",
-   "how": "Reads the station's record from Galaxy: name, owner empire, its colour, health.",
-   "why": "A city spaceport's cargo office opens the market of a station not flown to (no CosmosStation node to read).",
+   "role": "Points the proxy at a market by its id alone (a station's, or a city's spaceport's).",
+   "how": "Reads the record through Galaxy.market: name, owner empire, its colour, health.",
+   "why": "A city spaceport's cargo office opens a market with no CosmosStation node to read - its own port's (CityPorts) or a station's.",
    "change": "Whatever setup() reads from a node must be read from the record here too.",
-   "hash": "32e2387bb63e"
+   "hash": "abb4d662508a"
   }
  }
 }

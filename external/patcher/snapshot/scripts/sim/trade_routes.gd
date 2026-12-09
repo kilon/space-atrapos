@@ -53,7 +53,7 @@ static func average(item: String) -> int:
 
 ## Supply at a station, 0..3 bars (0: none to sell).
 static func supply_bars(sid: String, item: String) -> int:
-	var stock: float = Galaxy.stations.get(sid, {}).get("stock", {}).get(item, 0.0)
+	var stock: float = Galaxy.market(sid).get("stock", {}).get(item, 0.0)
 	var k := 10.0 if item == "alien_alloy" else 100.0
 	if stock < MIN_STOCK * k / 100.0:
 		return 0
@@ -65,8 +65,8 @@ static func supply_bars(sid: String, item: String) -> int:
 ## Demand at a station, 0..3 bars: only goods the station uses (its economy
 ## consumes them), more bars the shorter of them it is.
 static func demand_bars(sid: String, item: String) -> int:
-	var st: Dictionary = Galaxy.stations.get(sid, {})
-	if st.is_empty() or not Galaxy.uses(st["economy"], item):
+	var st: Dictionary = Galaxy.market(sid)
+	if st.is_empty() or not Galaxy.uses_at(st, item):
 		return 0
 	var k := 10.0 if item == "alien_alloy" else 100.0
 	var short := clampf(1.0 - float(st["stock"].get(item, 0.0)) / (k * 1.2), 0.0, 1.0)
@@ -116,7 +116,7 @@ static func routes_from(from_sids: Array, max_jumps := 2, item := "", limit := 1
 	for a in from_sids:
 		if not t.has(a):
 			continue
-		var asys: String = Galaxy.stations[a]["system"]
+		var asys: String = Galaxy.market(a)["system"]
 		if not open_to_player(a) or not Galaxy.knows_market(a):
 			continue
 		if not reaches.has(asys):
@@ -132,7 +132,7 @@ static func routes_from(from_sids: Array, max_jumps := 2, item := "", limit := 1
 			for bsys in r:
 				if other_systems and bsys == asys:
 					continue
-				for b in Galaxy.system(bsys).get("stations", []):
+				for b in markets_in(bsys):
 					if b == a or not t.has(b) or not t[b].has(c) or not open_to_player(b) or not Galaxy.knows_station(b):
 						continue
 					var profit: int = t[b][c][1] - here[0]
@@ -143,6 +143,15 @@ static func routes_from(from_sids: Array, max_jumps := 2, item := "", limit := 1
 				out.append(best)
 	out.sort_custom(func(x, y): return x["profit"] > y["profit"])
 	return out.slice(0, limit)
+
+
+## A system's markets: its stations and its cities' spaceports (Galaxy.CityPorts - those open for trade).
+static func markets_in(sys_id: String) -> Array:
+	var out: Array = Galaxy.system(sys_id).get("stations", []).duplicate()
+	for id in Galaxy.CityPorts.ports_in(sys_id):
+		if not bool(Galaxy.market(str(id)).get("closed", false)):
+			out.append(id)
+	return out
 
 
 ## Every station in these systems.
@@ -160,7 +169,7 @@ static func best_sellers(item: String, sys_id: String, max_jumps := 2, except :=
 	var out := []
 	var r := reach(sys_id, max_jumps)
 	for s in r:
-		for b in Galaxy.system(s).get("stations", []):
+		for b in markets_in(s):
 			if b != except and t.has(b) and t[b].has(item) and open_to_player(b) and Galaxy.knows_station(b):
 				out.append({"to": b, "to_sys": s, "sell": t[b][item][1], "jumps": r[s]})
 	out.sort_custom(func(x, y): return x["sell"] > y["sell"])
@@ -238,7 +247,7 @@ static func _job_step(budget: int) -> void:
 				var y: String = j["systems"][j["i"]]
 				j["i"] += 1
 				var row := {}
-				for b in Galaxy.system(y).get("stations", []):
+				for b in markets_in(y):
 					if not t.has(b) or not open_to_player(b) or not Galaxy.knows_station(b):
 						continue
 					var tb: Dictionary = t[b]
@@ -257,9 +266,9 @@ static func _job_step(budget: int) -> void:
 					continue
 				var a: String = j["sids"][j["i"]]
 				j["i"] += 1
-				if not Galaxy.stations.has(a) or not open_to_player(a) or not Galaxy.knows_market(a):
+				if not Galaxy.has_market(a) or not open_to_player(a) or not Galaxy.knows_market(a):
 					continue
-				var set: Dictionary = j["buyable"].get_or_add(Galaxy.stations[a]["system"], {})
+				var set: Dictionary = j["buyable"].get_or_add(Galaxy.market(a)["system"], {})
 				var ta: Dictionary = t[a]
 				for c in ta:
 					if (item == "" or c == item) and ta[c][2] >= (MIN_STOCK / 10.0 if c == "alien_alloy" else MIN_STOCK):
@@ -288,9 +297,9 @@ static func _job_step(budget: int) -> void:
 					return   # (the sort and the result: a frame of their own)
 				var a: String = j["sids"][j["i"]]
 				j["i"] += 1
-				if not Galaxy.stations.has(a):
+				if not Galaxy.has_market(a):
 					continue
-				var asys: String = Galaxy.stations[a]["system"]
+				var asys: String = Galaxy.market(a)["system"]
 				var row: Dictionary = j["best_by"].get(asys, {})
 				if row.is_empty() or not open_to_player(a) or not Galaxy.knows_market(a):
 					continue
@@ -324,7 +333,7 @@ static func _job_finish() -> void:
 		var a: String = p[1]
 		var c: String = p[2]
 		var best: Array = p[3]
-		out.append({"item": c, "from": a, "to": best[1], "from_sys": Galaxy.stations[a]["system"], "to_sys": best[2],
+		out.append({"item": c, "from": a, "to": best[1], "from_sys": Galaxy.market(a)["system"], "to_sys": best[2],
 			"buy": t[a][c][0], "sell": best[0], "profit": p[0], "jumps": best[3], "stock": int(t[a][c][2])})
 	_routes_key = j["key"]
 	_routes_at = Time.get_ticks_msec()
@@ -333,7 +342,7 @@ static func _job_finish() -> void:
 
 
 static func station_name(sid: String) -> String:
-	return Galaxy.stations.get(sid, {}).get("name", "?")
+	return Galaxy.market(sid).get("name", "?")
 
 
 static func system_name(sys_id: String) -> String:

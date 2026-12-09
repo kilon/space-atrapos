@@ -52,7 +52,7 @@ func open(st: Node2D) -> void:
 	_title.text = st.station_name.to_upper()
 	_dockmaster.setup(st.station_name + "-dockmaster", st.empire)
 	_dockmaster.tooltip_text = "%s, dockmaster" % _dockmaster.person_name
-	var rec: Dictionary = Galaxy.stations.get(st.station_id, {})
+	var rec: Dictionary = Galaxy.market(st.station_id)
 	if not rec.is_empty():
 		var pres := Galaxy.presence_label(Galaxy.station_presence(st.station_id))
 		var hp := Galaxy.station_health(st.station_id)
@@ -364,10 +364,10 @@ static func _tier_color(tier: String) -> Color:
 
 func _page_market() -> void:
 	var sid: String = station.station_id
-	if not Galaxy.stations.has(sid):
+	if not Galaxy.has_market(sid):
 		_content.add_child(UI.label("This station has no market.", 16, UI.TEXT_DIM))
 		return
-	var rec: Dictionary = Galaxy.stations[sid]
+	var rec: Dictionary = Galaxy.market(sid)
 	var econ: Dictionary = Galaxy.ECONOMIES[rec["economy"]]
 	var head := HBoxContainer.new()
 	head.add_child(UI.section("COMMODITIES MARKET  ·  %s" % econ["name"].to_upper()))
@@ -1460,7 +1460,7 @@ func _page_sell() -> void:
 
 ## This station's system.
 func _here_system() -> String:
-	return str(Galaxy.stations.get(station.station_id, {}).get("system", Galaxy.current_system))
+	return str(Galaxy.market(station.station_id).get("system", Galaxy.current_system))
 
 
 ## What this station pays for one unit (live market price for trade goods; a
@@ -1468,13 +1468,13 @@ func _here_system() -> String:
 func _sell_value(id: String) -> int:
 	if NavReports.is_report(id):
 		return NavReports.price(NavReports.system_of(id), _here_system())
-	if Galaxy.stations.has(station.station_id) and id in Galaxy.COMMODITIES:
+	if Galaxy.has_market(station.station_id) and id in Galaxy.COMMODITIES:
 		return Galaxy.sell_price(station.station_id, id)
 	return Items.info(id)["value"]
 
 
 func _sell_item(id: String, n: int) -> void:
-	if Galaxy.stations.has(station.station_id) and id in Galaxy.COMMODITIES:
+	if Galaxy.has_market(station.station_id) and id in Galaxy.COMMODITIES:
 		var earned := Galaxy.player_sell(station.station_id, id, n, data)
 		if earned > 0:
 			GameLog.post("Sold %d %s for %d dr" % [n, Items.display_name(id), earned], "loot")

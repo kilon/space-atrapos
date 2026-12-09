@@ -7,7 +7,10 @@ extends Node3D
 ## boulders on its fields (PlanetShape.set_bare - the ground round you redone without them). Within LIFE_NEAR of you
 ## its life: the hover vehicles at their rounds (farm_vehicle.gd - their farmers at the helm), its folk on foot
 ## (farm_folk.gd - the farmers between their parked vehicles and their doors, the hands along the rows, the keeper
-## behind the market's counter), all of it a function of the galaxy's clock: let go and made again, it's where it was.
+## behind the market's counter), the hover loaders on the freight's runs (farm_freight.gd: from the farm warehouses to
+## the city's warehouse, from there to the spaceport's container warehouse - its doors called open, the container they
+## bring set down in its rack), all of it a function of the galaxy's clock: let go and made again, it's where it was.
+## (Its loaders: children of its child "Freight" - found by name, nothing added to this live node's members.)
 
 const TF := preload("res://scripts/world/life/town_farms.gd")
 const FL := preload("res://scripts/world/looks/farmland_look.gd")
@@ -15,6 +18,10 @@ const FHL := preload("res://scripts/world/looks/farm_hover_look.gd")
 const FV := preload("res://scripts/world/life/farm_vehicle.gd")
 const FOLK := preload("res://scripts/world/life/farm_folk.gd")
 const FB := preload("res://scripts/world/life/farm_building.gd")
+const FWL := preload("res://scripts/world/looks/farm_warehouse_look.gd")
+const FF := preload("res://scripts/world/life/farm_freight.gd")
+const BOX := preload("res://scripts/world/looks/container_look.gd")
+const DOOR_CALL := 34.0         # m from the spaceport warehouse's doorway: a loader calls its doors open
 const LIFE_NEAR := 900.0        # m from the city's middle: its vehicles and folk out
 const LIFE_FAR := 1150.0
 const PEOPLE_NEAR := 320.0      # m from the camera: a person's model made
@@ -73,7 +80,15 @@ func buildings() -> Array:
 
 
 func vehicles() -> Array:
-	return _v.filter(func(v): return v != null and is_instance_valid(v))
+	return _v.filter(func(v): return v != null and is_instance_valid(v)) + loaders()
+
+
+## Its freight's hover loaders now made (children of its "Freight" node; each its meta "li": its plan's).
+func loaders() -> Array:
+	var fr := get_node_or_null("Freight")
+	if fr == null:
+		return []
+	return fr.get_children().filter(func(v): return is_instance_valid(v) and not v.is_queued_for_deletion())
 
 
 func folk() -> Array:
@@ -145,7 +160,11 @@ static func make(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, col
 	var bl: Array = []
 	for st: Dictionary in P["steads"]:
 		var fr := stead_frame(sh, xf, st)
-		var b: Dictionary = FL.market(emp, int(st["seed"]), float(fr["drop"])) if st["kind"] == "market" else FL.farmhouse(emp, int(st["seed"]), float(fr["drop"]))
+		var b: Dictionary
+		match str(st["kind"]):
+			"market": b = FL.market(emp, int(st["seed"]), float(fr["drop"]))
+			"warehouse", "depot": b = FWL.warehouse(emp, int(st["seed"]), float(fr["drop"]), str(st["kind"]))
+			_: b = FL.farmhouse(emp, int(st["seed"]), float(fr["drop"]))
 		b["xf"] = fr["xf"]
 		b["kind"] = st["kind"]
 		bl.append(b)
@@ -163,8 +182,14 @@ static func stead_frame(sh: PlanetShape, xf: Transform3D, st: Dictionary) -> Dic
 	var bz := Vector2(-bx.y, bx.x)
 	var lo := INF
 	var hi := -INF
-	for u: float in [-7.5, -3.0, 2.0, 6.0, 10.0]:
-		for v: float in [-5.5, 0.0, 5.5]:
+	var us: Array = [-7.5, -3.0, 2.0, 6.0, 10.0]
+	var vs: Array = [-5.5, 0.0, 5.5]
+	if str(st.get("kind", "")) in ["warehouse", "depot"]:   # (a warehouse's terrace and its yard)
+		var fr := FWL.foot(str(st["kind"]))
+		us = [fr.position.x, lerpf(fr.position.x, fr.end.x, 0.25), lerpf(fr.position.x, fr.end.x, 0.5), lerpf(fr.position.x, fr.end.x, 0.75), fr.end.x]
+		vs = [fr.position.y, lerpf(fr.position.y, fr.end.y, 0.33), lerpf(fr.position.y, fr.end.y, 0.67), fr.end.y]
+	for u: float in us:
+		for v: float in vs:
 			var p := c + bx * u + bz * v
 			var h := sh.height((xf * Vector3(p.x, 0.0, p.y)).normalized())
 			lo = minf(lo, h)
@@ -251,10 +276,12 @@ func _put_one() -> void:
 		"building":
 			var d: Dictionary = q[2]
 			var b: Node3D = FB.new()
-			b.name = "%s%d" % ["Market" if d["kind"] == "market" else "Farmhouse", int(q[1])]
+			b.name = "%s%d" % [{"market": "Market", "warehouse": "Warehouse", "depot": "CityWarehouse"}.get(str(d["kind"]), "Farmhouse"), int(q[1])]
 			add_child(b)
 			b.transform = d["xf"]
 			b.setup(d, str(site.get("empire", "")), str(d["kind"]))
+			if d.has("stack"):   # (the containers in its yard: the spaceport's own, their one paint)
+				BOX.draw(b, "Stack", d["stack"], d["styles"])
 			_b.append(b)
 		"bare":
 			_bare()
@@ -281,7 +308,17 @@ func _bare() -> void:
 			r += 20.0
 	for st: Dictionary in plan["steads"]:
 		dirs.append((transform * Vector3(float(st["x"]), 0.0, float(st["z"]))).normalized())
-		coss.append(cos(24.0 / R))
+		coss.append(cos({"warehouse": 30.0, "depot": 36.0}.get(str(st["kind"]), 24.0) / R))
+	for rt: Dictionary in plan.get("routes", []):   # (the loaders' ways: no bushes or boulders on them)
+		var line: Array = rt["line"]
+		for i in line.size() - 1:
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var n := maxi(1, ceili(a.distance_to(b) / 12.0))
+			for k in n:
+				var p := a.lerp(b, float(k) / n)
+				dirs.append((transform * Vector3(p.x, 0.0, p.y)).normalized())
+				coss.append(cos(8.0 / R))
 	planet.shape.set_bare("farm:%d" % index, dirs, coss)
 	var f: Node3D = cosmos.focus() if cosmos and cosmos.has_method("focus") else null
 	if f and global_position.distance_to(f.global_position) < 2500.0 and planet.has_method("_rebuild_near"):
@@ -292,6 +329,10 @@ func _bare() -> void:
 
 func _life(d: float) -> void:
 	if d > LIFE_FAR:
+		var fr := get_node_or_null("Freight")
+		if fr:
+			fr.queue_free()
+			fr.name = "Freight_old"
 		for v in vehicles():
 			v.queue_free()
 		_v.fill(null)
@@ -315,6 +356,8 @@ func _life(d: float) -> void:
 			_v[i] = v
 			_pose_vehicle(i, true)
 			return
+	if _make_loader(emp):   # (one a tick)
+		return
 	if _f.size() < (plan["folk"] as Array).size():
 		var fp: Dictionary = plan["folk"][_f.size()]
 		var x: Node3D = FOLK.new()
@@ -361,6 +404,13 @@ func _animate(dt: float, focus: Vector3) -> void:
 		v.set_meta("skip", k % every)
 		if k % every == 0 or every == 1:
 			_pose_vehicle(i, false)
+	for v: Node3D in loaders():
+		var cd: float = v.global_position.distance_to(cp)
+		var k := int(v.get_meta("skip", 0)) + 1
+		var every := 1 if cd < 350.0 else (4 if cd < 900.0 else 12)
+		v.set_meta("skip", k % every)
+		if k % every == 0 or every == 1:
+			_pose_loader(v, false)
 	var openers: Array = [focus]
 	for fi in _f.size():
 		var x: Node3D = _f[fi]
@@ -393,8 +443,14 @@ func _pose_vehicle(i: int, snap: bool) -> void:
 	var v: Node3D = _v[i]
 	var rn := _round_now(i)
 	var st: Dictionary = FV.at(rn["round"], float(rn["t"]))
-	var p: Vector2 = st["p"]
-	var f2: Vector2 = st["fwd"]
+	_set_pose(v, st["p"], st["fwd"], snap, i)
+	v.set_meta("phase", st["phase"])
+	v.driver(str(st["phase"]) != "park")
+
+
+## Vehicle `v` on the ground at town-local `p`, heading `f2`: its height over the highest of the ground under it, tilted
+## with it (eased there unless `snap`), a slow bob (`i` its phase).
+func _set_pose(v: Node3D, p: Vector2, f2: Vector2, snap: bool, i: int) -> void:
 	var deck: Dictionary = v.get_meta("deck", {})
 	var L := float(deck.get("len", 6.0)) * 0.4
 	var B := float(deck.get("beam", 2.4)) * 0.4
@@ -423,8 +479,94 @@ func _pose_vehicle(i: int, snap: bool) -> void:
 	else:
 		v.transform = v.transform.interpolate_with(want, 0.5)
 	v.set_meta("posed", true)
+
+
+# --- The freight: its loaders on their runs ----------------------------------------------------------------------------
+
+## The next of its plan's loaders not yet made, made (true) - false when all are (or their meshes aren't ready).
+func _make_loader(emp: String) -> bool:
+	var lds: Array = plan.get("loaders", [])
+	if lds.is_empty():
+		return false
+	var fr := get_node_or_null("Freight")
+	if fr == null:
+		fr = Node3D.new()
+		fr.name = "Freight"
+		add_child(fr)
+	for li in lds.size():
+		if fr.get_node_or_null("Loader%d" % li) != null:
+			continue
+		var m := vmesh("loader", emp)
+		if m.is_empty():
+			return true
+		var v: Node3D = FV.new()
+		v.name = "Loader%d" % li
+		v.set_meta("li", li)
+		fr.add_child(v)
+		v.setup(m, emp, int(lds[li]["seed"]))
+		_pose_loader(v, true)
+		return true
+	return false
+
+
+## Loader `v` where its run has it now: on the ground, its container on its bed while it's loaded, its driver at the
+## helm; on the port run, the spaceport warehouse's doors called open as it comes and the container it brings set down
+## in its rack.
+func _pose_loader(v: Node3D, snap: bool) -> void:
+	var li := int(v.get_meta("li", 0))
+	var lds: Array = plan.get("loaders", [])
+	if li >= lds.size():
+		return
+	var ld: Dictionary = lds[li]
+	var rt: Dictionary = plan["routes"][int(ld["route"])]
+	var lp: Dictionary = rt["loop"]
+	var per := float(lp["period"])
+	var t := Galaxy.time + per * float(ld["k"]) / float(maxi(int(ld["n"]), 1)) + float(int(ld["route"]) * 37)
+	var st: Dictionary = FF.at(lp, t)
+	_set_pose(v, st["p"], st["fwd"], snap, 50 + li)
+	var cyc := floori(t / per)
+	var style := posmod(int(ld["seed"]) + cyc, BOX.STYLES)
+	v.cargo(bool(st["loaded"]), style)
 	v.set_meta("phase", st["phase"])
-	v.driver(str(st["phase"]) != "park")
+	v.driver(true)
+	if str(rt["kind"]) == "port":
+		_port_handover(v, st, cyc, style)
+
+
+## (The port run) Its doors called open as loader `v` comes near (or goes); the container it sets down (`st` its place
+## now, `cyc` its round) put in the warehouse's rack - once a round.
+func _port_handover(v: Node3D, st: Dictionary, cyc: int, style: int) -> void:
+	var wh := _port_warehouse()
+	if wh == null:
+		return
+	if (st["p"] as Vector2).distance_to(FF.port_door()) < DOOR_CALL and wh.has_method("want_open"):
+		wh.call("want_open")
+	if str(st["phase"]) == "unload" and not bool(st["loaded"]) and int(v.get_meta("handed", -1)) != cyc and wh.has_method("take_slot"):
+		v.set_meta("handed", cyc)
+		var k: int = wh.call("take_slot", false)
+		wh.call("set_slot", k, true)
+		wh.call("set_style", k, style)
+
+
+## Its city's spaceport's container warehouse (warehouse.gd), if its town is in - or null.
+func _port_warehouse() -> Node3D:
+	var have: Variant = get_meta("port_wh") if has_meta("port_wh") else null
+	if have is Node3D and is_instance_valid(have) and not (have as Node).is_queued_for_deletion():
+		return have
+	var c := cosmos
+	var towns: Variant = c.get("_towns") if c != null and is_instance_valid(c) else null
+	if not (towns is Dictionary):
+		return null
+	for t in (towns as Dictionary).get(planet, []):
+		if t == null or not is_instance_valid(t):
+			continue
+		var s: Dictionary = t.get("site")
+		if int(s.get("seed", 0)) == int(site.get("seed", 0)) and str(s.get("name", "")) == str(site.get("name", "")):
+			var wh := t.get_node_or_null("Spaceport/Warehouse") as Node3D
+			if wh != null:
+				set_meta("port_wh", wh)
+			return wh
+	return null
 
 
 ## Folk `fi` (its plan's) where it is now: a farmer off his parked vehicle (to his door, at it, back) - or aboard (out

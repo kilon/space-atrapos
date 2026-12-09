@@ -46,7 +46,7 @@ func setup(m: Node) -> void:
 
 ## The goods of the category shown that this station deals in.
 func _goods() -> Array:
-	var stock: Dictionary = Galaxy.stations[sid]["stock"]
+	var stock: Dictionary = Galaxy.market(sid)["stock"]
 	return TradeRoutes.CATEGORIES[category][1].filter(func(c): return stock.has(c))
 
 
@@ -55,7 +55,7 @@ func _table() -> Control:
 	col.size_flags_horizontal = SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 0)
 	# A tab per category, with how many of its goods this station deals in.
-	var stock: Dictionary = Galaxy.stations[sid]["stock"]
+	var stock: Dictionary = Galaxy.market(sid)["stock"]
 	var names := TradeRoutes.CATEGORIES.map(func(cat): return "%s %d" % [cat[0], cat[1].filter(func(c): return stock.has(c)).size()])
 	var tabs: Container = menu._sub_tabs(names, category, func(i):
 		category = i
@@ -65,7 +65,7 @@ func _table() -> Control:
 	gap.custom_minimum_size.y = 4
 	col.add_child(gap)
 	col.add_child(_header())
-	var rec: Dictionary = Galaxy.stations[sid]
+	var rec: Dictionary = Galaxy.market(sid)
 	var goods := _goods()
 	for c in goods:
 		col.add_child(_row(c, rec))
@@ -191,13 +191,13 @@ func _bars(n: int, w: float, count: int, ink: Color, dim: Color) -> Control:
 
 
 func _short_tag(c: String, rec: Dictionary) -> String:
-	return "MADE HERE  " if Galaxy.makes(rec["economy"], c) else ""
+	return "MADE HERE  " if Galaxy.makes_at(rec, c) else ""
 
 
 func _tag(c: String, rec: Dictionary) -> String:
-	if Galaxy.makes(rec["economy"], c):
+	if Galaxy.makes_at(rec, c):
 		return "Made here: cheap to buy."
-	if Galaxy.uses(rec["economy"], c):
+	if Galaxy.uses_at(rec, c):
 		return "Used here: the station pays more the shorter it is."
 	return "Neither made nor used here."
 
@@ -284,7 +284,7 @@ func _detail() -> Control:
 
 	# Where it sells best (trade routes for this good from here).
 	v.add_child(UI.section("BEST PRICES WITHIN 2 JUMPS"))
-	var sys: String = Galaxy.stations[sid]["system"]
+	var sys: String = Galaxy.market(sid)["system"]
 	var any := false
 	for s in TradeRoutes.best_sellers(c, sys, 2, sid, 4):
 		any = true

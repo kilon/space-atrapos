@@ -10,7 +10,10 @@ extends Node
 ## sprayer) that its farmer drives out to his fields, works up and down the rows and parks by his house again; his
 ## field hand on foot among the vines and olives; and by the road out of the city the farm market (its keeper
 ## behind his counter buys and sells the farms' produce - the game's own goods: grain, oil, wine, lentils, honey,
-## cheese, figs, wool, at the farm gate's prices).
+## cheese, figs, wool, at the farm gate's prices); its two farm warehouses out among the fields and the city's
+## warehouse at its edge (farm_warehouse_look.gd), hover loaders carrying the harvest in containers from the farms to
+## the city's warehouse and on to the spaceport's container warehouse, where its loaders take them out to the ships
+## (farm_freight.gd: the runs, their loops a function of the galaxy's clock).
 ## One city's farmland a node of its own (farm_site.gd, a child of its planet in the city's frame), made within NEAR
 ## of you, let go past FAR - its plan and meshes on a worker. Talked to (Cosmos.terminal_here: prompt / use), walked
 ## on (Cosmos.town_floor: floor_at; walker_bumps: push_walker).
@@ -19,7 +22,8 @@ extends Node
 
 const SELF := "res://scripts/world/life/town_farms.gd"
 const SITE := "res://scripts/world/life/farm_site.gd"
-const VERSION := 2              # (its plan's: a farm built from an older one is made again - live)
+const FF := preload("res://scripts/world/life/farm_freight.gd")
+const VERSION := 4              # (its plan's: a farm built from an older one is made again - live; 3: busier; 4: freight)
 const NEAR := 2600.0            # m from the city: its farmland made (seen from the air)
 const FAR := 3200.0             # ...let go past this
 ## The rings: the first starts RING0 m past the city's reach (its site's r: its streets, its levelled ground blended
@@ -32,13 +36,17 @@ const RINGS := 5                # (the inner first: a coast's city reaches furth
 const ARC := 70.0
 const SECTOR_GAP := 5.0
 const MAX_FIELDS := 40
-const HOUSES := 3               # farmhouses a city
+const HOUSES := 8               # farmhouses a city (busy: 16 vehicles out, 24 hands in the fields)
+const VEHICLES_EACH := 2        # hover vehicles a farmhouse (each its farmer, each its own field)
+const HANDS_EACH := 3           # field hands a farmhouse (on foot, each in a field of its own where it can)
 const SLOPE := 14.0             # m: the most a field's ground rises across it
 const STEAD_SLOPE := 4.5        # m: ...a farmhouse's (its terrace takes it up)
 const ROAD_CLEAR := 9.0         # m: fields kept this far off a road
 const MIN_ARC := 26.0           # m: the least of a plot along its ring a road leaves a field
 const STEAD_APART := 70.0       # m: the least between two of a city's farm buildings
 const PARK_OUT := 14.0          # m: a vehicle parked beside its farmhouse
+const WAREHOUSES := 2           # farm warehouses a city (their harvest carried to the city's warehouse - farm_freight.gd)
+const LANE_RINGS := 2           # the farm lane out from the city's warehouse crosses this many rings (to the next's track)
 ## Each crop's share of the fields, by world: warm (the sea worlds) and cold (the ice worlds); each empire leans
 ## its own way (EMPIRE_CROPS: more of these).
 const WARM := {"wheat": 3.0, "barley": 2.0, "olives": 2.5, "vines": 2.5, "greens": 1.5, "fallow": 1.0, "stubble": 1.0}
@@ -88,8 +96,9 @@ func _process(delta: float) -> void:
 	var f := fnode.global_position
 	var t := float(get_meta("t", 0.0)) - delta
 	if t <= 0.0:
-		set_meta("t", 0.5)
+		t = 0.5
 		_sites(c, f)
+	set_meta("t", t)
 	for s in _live():
 		s.tick(delta, f)
 
@@ -105,6 +114,11 @@ func _live() -> Array:
 
 func _sites(c: Node, f: Vector3) -> void:
 	var live := _live()
+	for s in live.duplicate():   # (made from an older plan - or a stray of one, made again under another name: gone)
+		if int(s.get_meta("v", 0)) != VERSION or not str(s.name).begins_with("Farms_"):
+			s.name = str(s.name) + "_old"
+			s.queue_free()
+			live.erase(s)
 	for pl in (c.get("planets") if c.get("planets") != null else []):
 		if not is_instance_valid(pl) or pl.towns.is_empty() or pl.shape == null:
 			continue
@@ -122,6 +136,7 @@ func _sites(c: Node, f: Vector3) -> void:
 			var nm := "Farms_%d" % i
 			var node: Node = pl.get_node_or_null(nm)
 			if node != null and int(node.get_meta("v", 0)) != VERSION:   # (an older plan's: made again)
+				node.name = nm + "_old"   # (its name free for the new one)
 				node.queue_free()
 				live.erase(node)
 				node = null
@@ -155,7 +170,7 @@ func floor_at(pl: Node, local: Vector3) -> float:
 		for b in s.buildings():
 			var g: Vector3 = pl.to_global(local)
 			var bl: Vector3 = b.to_local(g)
-			if absf(bl.x) > 16.0 or absf(bl.z) > 12.0 or absf(bl.y) > 20.0:
+			if absf(bl.x) > 30.0 or absf(bl.z) > 30.0 or absf(bl.y) > 20.0:
 				continue
 			var top: float = b.floor_top(bl)
 			if top > -INF:
@@ -173,7 +188,7 @@ func push_walker(w: Node3D) -> void:
 			continue
 		for b in s.buildings():
 			var bl: Vector3 = b.to_local(w.global_position)
-			if absf(bl.x) > 16.0 or absf(bl.z) > 12.0 or absf(bl.y) > 20.0:
+			if absf(bl.x) > 30.0 or absf(bl.z) > 30.0 or absf(bl.y) > 20.0:
 				continue
 			var p: Vector3 = b.push(bl, CosmosWalker.BODY_R)
 			if p != Vector3.ZERO:
@@ -376,7 +391,8 @@ static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictiona
 
 ## City `site`'s farmland on the world `shape` (its other towns `towns`, its roads [{pts}...] - unit dirs - kept off,
 ## a `cold` world's crops): {v, fields [{a0, a1, r0, r1, crop, ripe, seed, ring}], steads [{kind, a, r, x, z, seed}],
-## vehicles [{kind, stead, field, park, out, width, seed}], folk [{who, stead, field, seed}], goods [ids]} - its
+## vehicles [{kind, stead, field, park, out, width, seed}], folk [{who, stead, field, seed}], goods [ids], routes [{kind
+## "farm" / "port", from, to (steads), line, loop}], loaders [{route, k, n, seed}]} - its
 ## sectors (a0..a1 radians round the city's middle, r0..r1 m out from it, in the city's frame: CosmosTown.frame).
 static func plan(shape: PlanetShape, site: Dictionary, towns: Array, roads: Array, cold: bool) -> Dictionary:
 	var R := shape.radius
@@ -403,6 +419,12 @@ static func plan(shape: PlanetShape, site: Dictionary, towns: Array, roads: Arra
 			continue
 		var l := inv * ((o["dir"] as Vector3) * R)
 		others.append([Vector2(l.x, l.z), float(o["r"]) * 1.42 + 40.0])
+	# The city's warehouse (the farms' freight gathered for the spaceport - FF) and the farm lane out from it through the
+	# inner rings: the fields keep off the lane as off a road.
+	var depot := FF.depot_pick(shape, xf, rt, road, others)
+	var cut: Array = road
+	if not depot.is_empty():
+		cut = road + FF.lane_polar(depot, rt + RING0 + LANE_RINGS * (RING_D + RING_GAP) - RING_GAP * 0.5)
 	var cands: Array = []
 	for ring in RINGS:
 		var r0 := rt + RING0 + ring * (RING_D + RING_GAP)
@@ -415,7 +437,7 @@ static func plan(shape: PlanetShape, site: Dictionary, towns: Array, roads: Arra
 		for k in n:
 			var c := {"ring": ring, "k": k * 2, "a0": off + k * da + gap, "a1": off + (k + 1) * da - gap, "r0": r0, "r1": r1, "seed": rng.randi()}
 			var parts: Array = [c]
-			if _ground(shape, xf, c, others, road).is_empty():   # (else its halves - smaller fields on a hillside)
+			if _ground(shape, xf, c, others, cut).is_empty():   # (else its halves - smaller fields on a hillside)
 				var am := (float(c["a0"]) + float(c["a1"])) * 0.5
 				var h0 := c.duplicate()
 				h0["a1"] = am - gap
@@ -425,7 +447,7 @@ static func plan(shape: PlanetShape, site: Dictionary, towns: Array, roads: Arra
 				h1["seed"] = int(c["seed"]) + 1
 				parts = [h0, h1]
 			for p: Dictionary in parts:
-				var g := _ground(shape, xf, p, others, road)
+				var g := _ground(shape, xf, p, others, cut)
 				if g.is_empty():
 					continue
 				p["rise"] = g["rise"]
@@ -456,6 +478,30 @@ static func plan(shape: PlanetShape, site: Dictionary, towns: Array, roads: Arra
 			continue
 		h["kind"] = "house"
 		steads.append(h)
+	# The city's warehouse, and the farm warehouses on the rings the lane reaches, either side of it, spread round.
+	var di := -1
+	if not depot.is_empty():
+		depot.merge({"kind": "depot", "ring": -1, "k": -1, "seed": hash([int(site.get("seed", 0)), "depot"])})
+		di = steads.size()
+		steads.append(depot)
+		var al := atan2(float(depot["z"]), float(depot["x"]))
+		for i in WAREHOUSES:
+			var toward := wrapf(al + (0.95 if i % 2 == 0 else -0.95), -PI, PI)
+			var w := {}
+			for ring in [1, 2, 0]:
+				if ring > LANE_RINGS:
+					continue
+				for tries in 6:   # (its yard and its bay on dry ground too - else the next best)
+					w = _stead_pick(shape, xf, cands.filter(func(c): return int(c["ring"]) == ring and (float(c["a1"]) - float(c["a0"])) * float(c["r0"]) > 58.0), toward, used, steads)
+					if w.is_empty() or FF.foot_dry(shape, xf, w, "warehouse"):
+						break
+					w = {}
+				if not w.is_empty():
+					break
+			if w.is_empty():
+				continue
+			w["kind"] = "warehouse"
+			steads.append(w)
 	var fields: Array = []
 	var crops := (COLD if cold else WARM).duplicate()
 	for k in EMPIRE_CROPS.get(str(site.get("empire", "")), {}):
@@ -469,35 +515,54 @@ static func plan(shape: PlanetShape, site: Dictionary, towns: Array, roads: Arra
 		c["crop"] = _weighted(crops, fr)
 		c["ripe"] = fr.randf_range(0.45, 1.0)
 		fields.append(c)
-	# Each farmhouse's vehicle (its kind in turn), the field it works (its crops' - nearest the house), where it's
-	# parked (beside the house, facing the way out to its field); its farmer, a field hand; the market's keeper.
+	# Each farmhouse's vehicles (VEHICLES_EACH, their kinds in turn), the field each works (its crops' - nearest the
+	# house, one a vehicle while there are enough), where each is parked (either side of the house, facing the way out
+	# to its field); a farmer each; its field hands (HANDS_EACH, spread over the fields near); the market's keeper.
 	var vehicles: Array = []
 	var folk: Array = []
 	var hn := 0
+	var worked := {}   # (fields a vehicle works: each its own while there are enough)
+	var tended := {}   # (fields a hand is in)
 	for si in steads.size():
 		var s: Dictionary = steads[si]
 		if s["kind"] == "market":
 			folk.append({"who": "keeper", "stead": si, "seed": int(s["seed"]) + 1})
 			continue
-		var kind: String = VEHICLES[hn % VEHICLES.size()]
-		hn += 1
-		var fi := _nearest_field(fields, s, WORKS[kind])
-		if fi < 0:
-			fi = _nearest_field(fields, s, [])
-		if fi < 0:
-			continue
+		if s["kind"] != "house":
+			continue   # (the warehouses: their loaders' drivers aboard - farm_freight.gd)
 		var a := float(s["a"])
 		var hc := Vector2(cos(a), sin(a)) * float(s["r"])
 		var tng := Vector2(-sin(a), cos(a))
-		var fd: Dictionary = fields[fi]
-		var fa := (float(fd["a0"]) + float(fd["a1"])) * 0.5
-		var gate := Vector2(cos(fa), sin(fa)) * (float(fd["r0"]) - 2.0)
-		var side := 1.0 if tng.dot(gate - hc) >= 0.0 else -1.0
-		var park := hc + tng * side * PARK_OUT
-		vehicles.append({"kind": kind, "stead": si, "field": fi, "park": park, "out": (gate - park).normalized(), "width": WIDTH[kind], "seed": int(s["seed"]) * 7 + 3})
-		folk.append({"who": "farmer", "stead": si, "vehicle": vehicles.size() - 1, "seed": int(s["seed"]) + 2})
-		var hf := _nearest_field(fields, s, ["vines", "olives", "greens"])
-		folk.append({"who": "hand", "stead": si, "field": hf if hf >= 0 else fi, "seed": int(s["seed"]) + 3})
+		for vk in VEHICLES_EACH:
+			var kind: String = VEHICLES[hn % VEHICLES.size()]
+			hn += 1
+			var fi := _nearest_field(fields, s, WORKS[kind], worked)
+			if fi < 0:
+				fi = _nearest_field(fields, s, [], worked)
+			if fi < 0:
+				fi = _nearest_field(fields, s, [])
+			if fi < 0:
+				continue
+			worked[fi] = true
+			var fd: Dictionary = fields[fi]
+			var fa := (float(fd["a0"]) + float(fd["a1"])) * 0.5
+			var gate := Vector2(cos(fa), sin(fa)) * (float(fd["r0"]) - 2.0)
+			var side := 1.0 if tng.dot(gate - hc) >= 0.0 else -1.0
+			if vk % 2 == 1:
+				side = -side   # (the second on the house's other side)
+			var park := hc + tng * side * PARK_OUT
+			vehicles.append({"kind": kind, "stead": si, "field": fi, "park": park, "out": (gate - park).normalized(), "width": WIDTH[kind], "seed": int(s["seed"]) * 7 + 3 + vk * 101})
+			folk.append({"who": "farmer", "stead": si, "vehicle": vehicles.size() - 1, "seed": int(s["seed"]) + 2 + vk * 37})
+		for hk in HANDS_EACH:
+			var hf := _nearest_field(fields, s, ["vines", "olives", "greens"], tended)
+			if hf < 0:
+				hf = _nearest_field(fields, s, [], tended)
+			if hf < 0:
+				hf = _nearest_field(fields, s, [])
+			if hf < 0:
+				continue
+			tended[hf] = true
+			folk.append({"who": "hand", "stead": si, "field": hf, "seed": int(s["seed"]) + 3 + hk * 53})
 	var goods: Array = []
 	for f: Dictionary in fields:
 		for g in CROP_GOODS.get(str(f["crop"]), []):
@@ -506,7 +571,25 @@ static func plan(shape: PlanetShape, site: Dictionary, towns: Array, roads: Arra
 	for g in (COLD_GOODS if cold else WARM_GOODS):
 		if not g in goods:
 			goods.append(g)
-	return {"v": VERSION, "fields": fields, "steads": steads, "vehicles": vehicles, "folk": folk, "goods": goods, "cold": cold}
+	# The freight's runs (a farm warehouse's to the city's warehouse, the city's to the spaceport) and their loaders.
+	var routes: Array = []
+	var loaders: Array = []
+	if di >= 0:
+		for si in steads.size():
+			var s: Dictionary = steads[si]
+			if s["kind"] != "warehouse":
+				continue
+			var rt_w := rt + RING0 + int(s["ring"]) * (RING_D + RING_GAP) - RING_GAP * 0.5
+			var line := FF.farm_line(shape, xf, s, steads[di], rt_w)
+			routes.append({"kind": "farm", "from": si, "to": di, "line": line, "loop": FF.loop(line)})
+		var pl := FF.port_line(steads[di], rt)
+		routes.append({"kind": "port", "from": di, "to": -1, "line": pl, "loop": FF.loop(pl)})
+		for ri in routes.size():
+			var n: int = FF.PORT_EACH if routes[ri]["kind"] == "port" else FF.FARM_EACH
+			for j in n:
+				loaders.append({"route": ri, "k": j, "n": n, "seed": hash([int(site.get("seed", 0)), "loader", ri, j])})
+	return {"v": VERSION, "fields": fields, "steads": steads, "vehicles": vehicles, "folk": folk, "goods": goods, "cold": cold,
+		"routes": routes, "loaders": loaders}
 
 
 ## Plot `c`'s ground (sampled over it): {rise} if fields go there - dry land (no sea, lake, river, town, harbour),
@@ -610,13 +693,13 @@ static func _stead_pick(shape: PlanetShape, xf: Transform3D, pool: Array, toward
 
 
 ## The field (its index in `fields`) of one of `crops` ([]: any) nearest stead `s` - -1 none.
-static func _nearest_field(fields: Array, s: Dictionary, crops: Array) -> int:
+static func _nearest_field(fields: Array, s: Dictionary, crops: Array, taken: Dictionary = {}) -> int:
 	var at := Vector2(float(s["x"]), float(s["z"]))
 	var bi := -1
 	var bd := INF
 	for i in fields.size():
 		var f: Dictionary = fields[i]
-		if not crops.is_empty() and not str(f["crop"]) in crops:
+		if taken.has(i) or (not crops.is_empty() and not str(f["crop"]) in crops):
 			continue
 		var fa := (float(f["a0"]) + float(f["a1"])) * 0.5
 		var d := (Vector2(cos(fa), sin(fa)) * (float(f["r0"]) + float(f["r1"])) * 0.5).distance_to(at)
