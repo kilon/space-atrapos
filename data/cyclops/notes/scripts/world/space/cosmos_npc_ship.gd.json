@@ -286,11 +286,11 @@
    "change": "Written by cargo_hatch.gd's `step`."
   },
   "func _cargo_step": {
-   "hash": "8f70642e12d2",
+   "hash": "20af9d7c3044",
    "role": "(Each frame) Steps the cargo hatch's leaves of this ship.",
-   "how": "Reads the hatch from the ship's layout; if there is one, calls cargo_hatch.gd's step with the holder, the faction and the delta.",
-   "why": "The hatch is one thing moved by one script, far off or near.",
-   "change": "A change to how it moves is cargo_hatch.gd's."
+   "how": "Returns at once while the hatch is settled and its next look (the \"cargo_chk\" meta CargoHatch.idle sets) isn't due; else reads the hatch from the ship's layout and, if there is one, calls cargo_hatch.gd's step with the holder, the faction and the delta.",
+   "why": "The hatch is one thing moved by one script, far off or near. The early return skips even the layout lookup for a port's many settled ships.",
+   "change": "A change to how it moves is cargo_hatch.gd's; keep the early test in step with CargoHatch.idle's metas."
   },
   "const SIM_REF": {
    "role": "The scale from a design's numbers to 3D (the Atrapos's 100 hull, 100 shields, 420 speed stand for CosmosShip's MAX_HULL, MAX_SHIELD, MAX_SPEED), the share of hull and shields NPCs get, the Minoans' Atrapos id, and what each kind of ship flies (`FLIES`: classes drawn one at a time, or a civil role).",

@@ -63,9 +63,9 @@ static func movers(inn: Node3D) -> Array:
 	var out: Array = []
 	var s: Node = inn.get("ship") if inn.get("ship") != null else inn.get_parent()
 	var c: Node = s.get("cosmos") if s != null else null
-	var w: Node3D = c.get("walker") as Node3D if c != null else null
+	var w = c.get("walker") if c != null else null   # (untyped: freed in a jump - no cast of a freed object)
 	if w != null and is_instance_valid(w) and w.get("deck") == inn:
-		out.append(inn.to_local(w.global_position))
+		out.append(inn.to_local((w as Node3D).global_position))
 	var crew := inn.get_node_or_null("Crew")
 	if crew != null:
 		for x in crew.get_children():

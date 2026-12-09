@@ -130,11 +130,11 @@
    "change": "None."
   },
   "func of": {
-   "hash": "b2e23c244800",
+   "hash": "fa03676871bb",
    "role": "Town t's civic entries, from its plan (cached).",
-   "how": "Town t's civic entries, from its plan (cached).",
-   "why": "The people and the talk read the plan, not the built meshes.",
-   "change": "None."
+   "how": "Reads the town's site and whether its planet is a river world (a rocky world with sea 1), and asks TownPlaces.plan with that flag, returning its civic list.",
+   "why": "The people and the talk read the plan, not the built meshes. The river flag must match the one the town was built with, or the plan cache misses and replans it - 19 ms each call.",
+   "change": "If TownPlaces.plan gains another argument the town is built with, pass it here too."
   },
   "func stale": {
    "hash": "c8e6db58c970",

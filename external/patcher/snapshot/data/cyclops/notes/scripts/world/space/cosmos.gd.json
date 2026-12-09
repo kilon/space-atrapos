@@ -13,11 +13,11 @@
    "change": "Add branches for new actions with the right context guard. Order matters: build keys come last so they don't shadow others."
   },
   "func _build_game_hud": {
-   "hash": "327e24b542eb",
-   "role": "Builds the HUD: the 2D-made hud scene bound to proxies for the 3D game, plus the bottom-right icons for inventory, map and guide.",
-   "how": "Adds the ship proxy and map mirror, instantiates hud.tscn, binds toolbar slots to `_use_slot`, gives the gauge your hull's outline (the proxy's sprite: the 3D model from above), hides the click-to-fly hint and the mining panel, then places three icon buttons with their keys.",
-   "why": "Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for.",
-   "change": "Called once by cw_base. Add icons to the `icons` list (name, icon, label, key, tip, action); spacing is 56 px."
+   "hash": "32ccd93ffd8d",
+   "role": "Builds the HUD: the 2D-made hud scene bound to proxies for the 3D game, plus the bottom-right icons for inventory, map and guide. A coroutine, over several loading steps.",
+   "how": "Adds the ship proxy and map mirror; then, a `_stage` apart, instantiates hud.tscn, adds it, binds it (toolbar slots to `_use_slot`, the gauge your hull's outline from the proxy's sprite, the click-to-fly hint and mining panel hidden), and places three icon buttons with their keys.",
+   "why": "Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for. Made, added and bound in one frame was 35 ms.",
+   "change": "Called once by cw_base, which awaits it. `hud2d` is set only once the HUD is made, so nothing may read it before the build gets past this. Add icons to the `icons` list (name, icon, label, key, tip, action); spacing is 56 px."
   },
   "func within_news": {
    "hash": "8fb7efb5e69a",

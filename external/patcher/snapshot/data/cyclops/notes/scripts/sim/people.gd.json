@@ -16,11 +16,11 @@
    "change": "Only `persons`, `_next`, `_fleet_size`, `populated` and `_start_n` are saved; anything else must be rebuildable (as `_refile` rebuilds `_by`)."
   },
   "func reset": {
-   "hash": "88c16b214fd8",
+   "hash": "7a1bab940153",
    "role": "Empties everyone, ready to populate or load.",
-   "how": "Clears every store and reseeds the RNG with 7.",
-   "why": "A fixed seed makes a new game's people the same each time for the same galaxy.",
-   "change": "A new store must be cleared here."
+   "how": "Swaps every store for a fresh one, hands the old people, times and groups to a worker job that only lets go of them, drops the docked-trader and empire-station indexes, and reseeds the RNG with 7.",
+   "why": "A fixed seed makes a new game's people the same each time for the same galaxy; freeing thousands of people on the main thread was 30 ms in a frame.",
+   "change": "A new store must be cleared here, and a new cached index (a meta) removed. The worker only clears its array - anything else still holding the old dictionaries keeps them whole."
   },
   "func populate": {
    "hash": "57c15d60464d",
@@ -184,11 +184,11 @@
    "change": "Loops over all traders; fine at their numbers."
   },
   "func _process": {
-   "hash": "f7b68596e814",
-   "role": "Lives going on: every 5 s ships and fleets are synced, and each frame a share of people is looked at.",
-   "how": "A cursor walks a snapshot of ids; the share is sized so everyone is visited every `LIFE_TICK` s (at most 40 a frame), each given the time since their last look.",
-   "why": "Flat per-frame cost; chances scaled by elapsed time mean the speed of life doesn't depend on the frame rate.",
-   "change": "Raise the 40 cap only if lives fall behind. Runs only while populated and the galaxy is active."
+   "hash": "29fe9b588b5f",
+   "role": "Lives going on: every 5 s ships are crewed and fleets synced, and each frame a share of people is looked at.",
+   "how": "When the 5 s timer runs out, `_sync_traders_some` crews up to 12 ships a frame (rechecking every 0.05 s until all are seen); once done it flags `fleets_next`, and the next frame does `_sync_fleets` alone. Meanwhile a cursor walks a snapshot of ids, sized so everyone is visited every `LIFE_TICK` s (at most 40 a frame), each given the time since their last look.",
+   "why": "Flat per-frame cost: crewing every ship and syncing the fleets in one frame was 18 ms on a new game's first sync. Chances scaled by elapsed time mean the speed of life doesn't depend on the frame rate.",
+   "change": "Raise the 40 cap only if lives fall behind. Runs only while populated and the galaxy is active. Keep the fleet sync a frame apart from the trader sync."
   },
   "func _live": {
    "hash": "4dc4e51c0aea",
@@ -205,11 +205,11 @@
    "change": "Minor powers' wars don't count."
   },
   "func _find_work": {
-   "hash": "01f8f773e053",
+   "hash": "5781df9a03b5",
    "role": "A job for someone who has none.",
-   "how": "Town people take a trade; station people fill a staff vacancy, else a berth on a docked ship with room, else, at war, maybe the navy.",
-   "why": "Grown children and the shipless find a place, keeping stations staffed.",
-   "change": "Vacancies come from `STAFF`."
+   "how": "Town people take a trade; station people fill a staff vacancy, else a berth on a ship docked there with room (from `_docked_at`, rechecked against the live trader), else, at war, maybe the navy.",
+   "why": "Grown children and the shipless find a place, keeping stations staffed. The docked index replaces a walk over every trader per jobless person.",
+   "change": "Vacancies come from `STAFF`. The index can be up to half a second old, so keep the live state and station checks on each trader."
   },
   "func _enlist": {
    "hash": "a65b57de4195",
@@ -245,11 +245,11 @@
    "change": "Not saved: after a load the first sync just records them."
   },
   "func _sync_traders": {
-   "hash": "472ae20cd0b4",
-   "role": "Keeps crews in step with Galaxy's traders: new or captainless ships crewed, people of ships gone put ashore.",
-   "how": "Crews any ship without a living captain, then moves the crew of every vanished ship to no job.",
-   "why": "Galaxy adds and removes traders on its own; this keeps nobody aboard a ship that no longer exists.",
-   "change": "Runs every 5 s from `_process`."
+   "hash": "63d0ff0a2287",
+   "role": "Keeps crews in step with Galaxy's traders all at once: new or captainless ships crewed, people of ships gone put ashore.",
+   "how": "Crews any ship without a living captain, then `_ships_gone`.",
+   "why": "The one-go form, for when a full sync is needed at once; the running game uses `_sync_traders_some` a share a frame.",
+   "change": "Keep its crewing test the same as `_sync_traders_some`'s."
   },
   "func _sync_fleets": {
    "hash": "05a81f0ad35a",
@@ -259,11 +259,11 @@
    "change": "The prune is counted in 5 s steps (`_prune_t -= 5.0`), matching `_process`'s sync interval; change both together."
   },
   "func _home_station": {
-   "hash": "2c536f8fde5f",
+   "hash": "484772155ba3",
    "role": "A random station of an empire (or any station) as a new sailor's home.",
-   "how": "Filters stations by owner.",
-   "why": "Sailors need a home to return to.",
-   "change": "Assumes at least one station exists."
+   "how": "Picks from a per-empire list of stations kept in the meta `own_st`, rebuilt when over a second old.",
+   "why": "Sailors need a home to return to; filtering every station by owner per call was 1 ms, many times in a sync.",
+   "change": "Assumes at least one station exists. A station changing hands shows up within a second; `reset` drops the list."
   },
   "func story": {
    "hash": "1e75c5259f9c",
@@ -285,6 +285,27 @@
    "how": "Takes the records, makes sure the list fields are arrays, and rebuilds the index.",
    "why": "JSON loses types, and `_by` isn't saved.",
    "change": "Default new fields here for old saves."
+  },
+  "func _docked_at": {
+   "role": "The traders docked at a station, from an index rebuilt at most twice a second.",
+   "how": "When the meta `docked_idx` is missing or over 500 ms old (`docked_t`), groups every docked trader by station; returns that station's list (empty if none).",
+   "why": "Each jobless person used to look over every trader - 40 of them a frame was 25 ms once a new game's people were out of work.",
+   "change": "Stored in metas so it hot-reloads; `reset` drops it. Callers must recheck each trader, since it may have left within the half second.",
+   "hash": "8df46b448a6a"
+  },
+  "func _sync_traders_some": {
+   "role": "A frame's share of the trader sync: ships without a living captain crewed, at most 12 per call; true when all have been looked at.",
+   "how": "Walks Galaxy.traders' keys from the cursor in the meta `sync_i`, crewing each captainless ship; stops after 12 crewed and saves the cursor (false). At the end resets the cursor, runs `_ships_gone` and returns true.",
+   "why": "Crewing every new ship in one frame was a spike on a new game's first sync; spread over frames the cost stays flat.",
+   "change": "The key list is taken anew each call, so a trader added or removed mid-walk shifts the cursor a little - harmless, the next pass catches it. Keep its crewing test the same as `_sync_traders`'.",
+   "hash": "34edd51fcb13"
+  },
+  "func _ships_gone": {
+   "role": "Puts ashore the people of ships that vanished since the last look, and remembers the ships there are now.",
+   "how": "Every known trader no longer in Galaxy.traders has its crew logged, moved to no job and given no ship; then `_known_traders` is rebuilt from the current traders.",
+   "why": "Galaxy adds and removes traders on its own; this keeps nobody aboard a ship that no longer exists.",
+   "change": "Called at the end of both trader syncs; anything else a lost ship should do to its people goes here.",
+   "hash": "946b94a0a874"
   }
  }
 }

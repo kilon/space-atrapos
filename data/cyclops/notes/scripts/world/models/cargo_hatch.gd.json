@@ -30,11 +30,11 @@
    "change": "Change the boxes for another look; keep the hinge at the origin."
   },
   "func step": {
-   "hash": "2fcc1038911d",
-   "role": "Each frame: moves the hatch toward where it is going, makes the doors if needed and poses them, and drives the floodlight.",
-   "how": "Drops the old single \"CargoHatch\" node if a ship still has one, moves \"cargo_k\" toward \"cargo_to\" by delta over OPEN_TIME, then calls _parts, _pose and _lamp.",
-   "why": "Time-paced so it takes the same seconds at any frame rate; the old leaf removed so a running game changes over without a restart.",
-   "change": "The work is in the three calls. Change the speed with OPEN_TIME."
+   "hash": "35e73c815397",
+   "role": "Each frame: moves the hatch toward where it is going, makes the doors if needed and poses them, and drives the floodlight - or does nothing when the hatch is settled and was looked at recently.",
+   "how": "Returns early when `idle` says so; otherwise drops the old single \"CargoHatch\" node if a ship still has one, moves \"cargo_k\" toward \"cargo_to\" by delta over OPEN_TIME, then calls _parts, _pose and _lamp.",
+   "why": "Time-paced so it takes the same seconds at any frame rate; the old leaf removed so a running game changes over without a restart; the idle check keeps a port full of shut hatches nearly free.",
+   "change": "The work is in the three calls. Change the speed with OPEN_TIME. A change to a hatch's parts while it's settled shows within half a second."
   },
   "func _lamp": {
    "role": "The floodlight over the hatch: a hood and a spot light that lights the doorway and the stair while it is open.",
@@ -194,6 +194,13 @@
    "why": "Separate, so the rails can lie down in the stringers and rise as the stair is let down.",
    "change": "Change the post spacing or height here; the rise is in _pose.",
    "hash": "9e5428fd51b9"
+  },
+  "func idle": {
+   "role": "Whether a settled hatch can skip this frame: true while it's neither moving nor due its twice-a-second look.",
+   "how": "Moving (cargo_k not at cargo_to): clears the \"cargo_chk\" time and returns false. Settled: true until that time, then sets the next one 400-600 ms ahead (spread by the ship's instance id) and returns false once.",
+   "why": "Each ship's signature and pose were 0.02 ms a frame, a port's twenty ships 0.4 ms, for doors that weren't moving. The spread keeps the ships from all looking in the same frame.",
+   "change": "State is in the ship's metas, so it hot-reloads. Anything that must react the same frame while settled should set cargo_chk to 0.",
+   "hash": "6949858c839a"
   }
  }
 }

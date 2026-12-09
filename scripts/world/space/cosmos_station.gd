@@ -1114,7 +1114,10 @@ const PALACE_LOOK := "res://scripts/world/looks/minoan_palace_station_look.gd"
 ## "palace_plan": _palace_kit, once it's finished). The meta "palace": the look's VERSION it was built by.
 func _palace(rng: RandomNumberGenerator) -> Array:
 	var L := load(PALACE_LOOK) as GDScript
-	var P = L.call("plan", rng.randi(), {})
+	var seed := rng.randi()
+	var pre: Dictionary = Engine.get_meta("palace_plans", {})   # (made ahead on a worker - plans_ahead: 7 ms of its step)
+	var P = pre[seed] if pre.has(seed) else L.call("plan", seed, {})
+	pre.erase(seed)
 	set_meta("palace", int(L.get("VERSION")))
 	set_meta("palace_plan", {"columns": P.columns, "lamps": P.lamps, "guns": P.guns, "lights": P.lights})
 	for p in P.parts:
@@ -1139,6 +1142,39 @@ func _palace(rng: RandomNumberGenerator) -> Array:
 	reach = P.reach
 	set_meta("cam_reach", P.reach * 2.5)
 	return [0.0, 0.0]
+
+
+## (A system's build) The palaces' plans of station records `sts` made on a worker ahead of their setups: [the job's
+## id, its results by seed] - plans_in once it's done (_palace takes them: Engine meta "palace_plans").
+static func plans_ahead(sts: Array) -> Array:
+	var seeds: Array = []
+	for st: Dictionary in sts:
+		var props: Dictionary = st.get("props", {})
+		if str(st.get("empire", "")) != "minoa" or int(props.get("palace", 1)) == 0:
+			continue
+		var id := str(st.get("id", str(st.get("name", "Station")).replace(" ", "_")))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(id)
+		if int(props.get("layout", 0)) != 0:
+			rng.seed = hash([id, int(props["layout"])])
+		seeds.append(rng.randi())   # (the first draw: _palace's)
+	var out := {}
+	if seeds.is_empty():
+		return [-1, out]
+	var L := load(PALACE_LOOK) as GDScript   # (loaded here, on the main thread)
+	var job := func() -> void:
+		for sd: int in seeds:
+			out[sd] = L.call("plan", sd, {})
+	return [Jobs.add(job, false, "palace plans"), out]
+
+
+## (The main thread, plans_ahead's job done) Its plans ready for the setups.
+static func plans_in(ahead: Array) -> void:
+	if int(ahead[0]) >= 0:
+		Jobs.wait(int(ahead[0]))   # (done: collected)
+	var pre: Dictionary = Engine.get_meta("palace_plans", {})
+	pre.merge(ahead[1], true)
+	Engine.set_meta("palace_plans", pre)
 
 
 ## The palace's colonnades (one column mesh, a MultiMesh), its lamps (a MultiMesh a colour) and its hall's lights -
@@ -2547,8 +2583,20 @@ static func _mat(c: Color, metal: float, rough: float, glow := Color.BLACK) -> S
 
 
 static func _box(s: Vector3) -> BoxMesh:
+	var main := OS.get_thread_caller_id() == OS.get_main_thread_id()
+	if main:   # (one box a size, shared - a palace's 48 pads were 200 boxes made and sent to the GPU in its setup's frame)
+		var cache: Dictionary = Engine.get_meta("station_boxes", {})
+		var got: BoxMesh = cache.get(s)
+		if got != null:
+			return got
 	var b := BoxMesh.new()
 	b.size = s
+	if main:
+		var cache: Dictionary = Engine.get_meta("station_boxes", {})
+		if cache.size() > 2000:
+			cache.clear()
+		cache[s] = b
+		Engine.set_meta("station_boxes", cache)
 	return b
 
 

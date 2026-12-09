@@ -100,6 +100,8 @@ static func stair_pose(hatch: Dictionary, st: Dictionary, k: float, floor_y: flo
 static func step(ship: Node3D, holder: Node3D, hatch: Dictionary, emp: String, delta: float) -> void:
 	if hatch.is_empty() or holder == null:
 		return
+	if idle(ship):
+		return
 	var old := holder.get_node_or_null("CargoHatch")   # (the single drop-down leaf it had: gone - two leaves now)
 	if old:
 		holder.remove_child(old)
@@ -110,6 +112,20 @@ static func step(ship: Node3D, holder: Node3D, hatch: Dictionary, emp: String, d
 	var doors := _parts(ship, holder, hatch, emp)
 	_pose(ship, doors, hatch, k)
 	_lamp(holder, hatch, emp, k)
+
+
+## Settled (open or shut, not moving): its parts looked over twice a second, not each frame - a ship's sig (its
+## hatch's dictionary as text) and pose were 0.02 ms each a frame, a port's twenty ships 0.4 ms. Moving: every frame.
+static func idle(ship: Node3D) -> bool:
+	var to := float(ship.get_meta("cargo_to", 0.0))
+	if not is_equal_approx(to, float(ship.get_meta("cargo_k", 0.0))):
+		ship.set_meta("cargo_chk", 0)
+		return false
+	var now := Time.get_ticks_msec()
+	if now < int(ship.get_meta("cargo_chk", 0)):
+		return true
+	ship.set_meta("cargo_chk", now + 400 + ship.get_instance_id() % 200)
+	return false
 
 
 ## Its parts' node ("CargoDoors" under `holder`): made if missing, made again when the hatch (or its floor) changes.

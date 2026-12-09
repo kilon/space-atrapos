@@ -48,11 +48,11 @@
    "change": "Tests and tools may wait on it; keep it a single-frame wait. The line printed is where the slow step ended (its `await _stage()`)."
   },
   "func _build": {
-   "hash": "d2e39bbc2591",
+   "hash": "1427bdb9e98e",
    "role": "Builds the whole star system and the player's view, a piece a frame, under the loading veil.",
-   "how": "Waits for the title's background loads, starts your hull, rooms and the flying empires' hulls on workers, then adds the environment, star, planets (their town sites worked out on a worker first), stations, the megaship fleet, lairs, the exits (`make_exits`), rock fields, the mining beam and the rings' ice, ship, camera, HUDs and the helper systems (sandbox, caravans, sea, builds, veins, gas giants, weather, underwater, tutorial, target view), awaiting `_stage` between pieces. A `floating` station becomes a CosmosGasBase in its gas giant (`_floating`). Last it reveals the HUD piece by piece, sets `built`, tells the hyperdrive it has `arrived` (the tunnel breaks into this star's light), and after a jump starts the arrival autosave 0.4 s on.",
-   "why": "Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame. Floating bases ride inside their giant's frame, so they can't use the free co-orbit. The arrival autosave written at once was a 174 ms frame.",
-   "change": "Add new parts in order with an `await _stage()` after anything heavy; register moving things with `_orbit_body` (or `_floating`). Run `fps_test.py loading` after (only on \"optimise\")."
+   "how": "Waits for the title's background loads (and the game's scripts), starts your hull, rooms and the flying empires' hulls on workers, then adds the environment and star; the palaces' plans start on a worker (CosmosStation.plans_ahead) while the planets are set up (their town sites worked out on a worker first), and are taken (plans_in) before the stations. Then the megaship fleet, lairs, exits (`make_exits`), rock fields, the mining beam and the rings' ice; the ship (its rooms in a step of their own: the `ship_rooms_later` meta, then `parts_in`), camera, the helper systems, the pause menu and the game HUD (awaited, over several steps). A `floating` station becomes a CosmosGasBase in its gas giant (`_floating`). Last it reveals the HUD piece by piece, sets `built`, tells the hyperdrive it has `arrived`, and after a jump starts the arrival autosave 0.4 s on.",
+   "why": "Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame. The palace plans and the ship's rooms were 45 ms frames each when made inline. Floating bases ride inside their giant's frame, so they can't use the free co-orbit. The arrival autosave written at once was a 174 ms frame.",
+   "change": "Add new parts in order with an `await _stage()` after anything heavy; work that can run on a worker starts early and is waited for with Jobs.done a frame at a time. Register moving things with `_orbit_body` (or `_floating`). Run `fps_test.py loading` after (only on \"optimise\")."
   },
   "func start_noise": {
    "hash": "10974177760e",

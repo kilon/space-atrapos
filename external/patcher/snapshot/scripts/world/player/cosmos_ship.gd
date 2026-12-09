@@ -480,7 +480,7 @@ func _build() -> void:
 	# The walkable inside (CosmosShipInterior); its landing legs are the hull's own parts (ShipRig).
 	interior = CosmosShipInterior.new()
 	add_child(interior)
-	if CosmosShipInterior.dress_ready():
+	if CosmosShipInterior.dress_ready() and not (cosmos != null and cosmos.has_meta("ship_rooms_later")):   # (a game's build: its own step - parts_in)
 		interior.build(_accent)
 	set_legs(false)
 	_gear_k = 0.0

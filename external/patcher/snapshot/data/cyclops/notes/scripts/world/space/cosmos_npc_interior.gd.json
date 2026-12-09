@@ -17,10 +17,10 @@
   },
   "func setup": {
    "role": "Starts a ship's insides: its hull and doorway read, its rooms made on a worker.",
-   "how": "Notes the ship and empire, an edit key for the Live Editor, the hull mesh carrying its shell, the ramp info; queues TraderInteriorLook.make (soon for your own ship - CosmosShip - else low priority).",
-   "why": "Interiors are made only when wanted, never in a frame.",
-   "change": "args_of lists what the look reads.",
-   "hash": "16dcc1b1acc4"
+   "how": "Notes the ship and empire, an edit key for the Live Editor, the hull mesh carrying its shell, the ramp info; makes an empty dictionary `_out` and queues the static `_job` (CosmosNpcInterior._job bound to it and the args) to fill it - soon for your own ship (CosmosShip), else low priority.",
+   "why": "Interiors are made only when wanted, never in a frame. The job writes only into the captured dictionary, never into this node, so it can outlive the interior safely.",
+   "change": "args_of lists what the look reads. Keep the job static and free of references to the node, and bind it through the class name (CosmosNpcInterior._job), not get_script(): a subclass's script (YourHullInterior) doesn't find the inherited static, and the job did nothing.",
+   "hash": "178da06efbc3"
   },
   "func args_of": {
    "hash": "76d07a0883d3",
@@ -44,11 +44,11 @@
    "change": "Must stay thread-safe; edit the look, not this."
   },
   "func _exit_tree": {
-   "hash": "62acc1b50535",
-   "role": "Waits for the build job if the ship leaves before it finished.",
-   "how": "Jobs.wait on the task.",
-   "why": "Worker tasks must always be waited for, or they write into a freed node.",
-   "change": "Add any new background task here."
+   "hash": "e026e581e619",
+   "role": "Lets go of the build job if the ship leaves before it finished.",
+   "how": "Jobs.drop on the task: collected once done, not waited for.",
+   "why": "The job only fills its own dictionary, so it's safe to leave it running; waiting for it here was a 360 ms frame on a jump.",
+   "change": "A new background task that touches the node itself must still be waited for; one like `_job`, writing only into its own data, can be dropped."
   },
   "func _process": {
    "hash": "d713c4fea28d",
@@ -327,6 +327,13 @@
    "how": "From the count and the styles kept (ContainerLook.hold_styles) it makes a key; if that's what's drawn, nothing. Else it draws via ContainerLook.draw (HoldContainers0..2, a MultiMesh per style) and keeps the blocks they take in the hold.",
    "why": "One draw a style, and only when the count or the styles change.",
    "change": "The container's look is ContainerLook's; the layout is the slot list."
+  },
+  "func _job": {
+   "role": "The worker's side of the build: the rooms made and merged into the dictionary it was given.",
+   "how": "Calls `_make(args)` and merges its result into `out`.",
+   "why": "Static and writing only into its own dictionary, so a ship freed mid-build (a jump) leaves nothing for it to touch - it can be dropped rather than waited for.",
+   "change": "Only data in and out: no nodes, no scene tree. The main thread sees the result once `out` is filled and the task is done.",
+   "hash": "e83ec03731a5"
   }
  }
 }

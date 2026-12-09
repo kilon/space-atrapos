@@ -597,9 +597,9 @@ func _lift_process(delta: float) -> void:
 	var wl := Vector3.INF
 	var sh := get_parent()
 	var c: Node = sh.get("cosmos") if sh else null
-	var w: Node3D = c.get("walker") if c else null
-	if w != null and is_instance_valid(w) and w.get("deck") == self:
-		wl = to_local(w.global_position)
+	var wv = c.get("walker") if c else null   # (untyped: a walker freed in a jump is not a Node3D to assign)
+	if wv != null and is_instance_valid(wv) and wv.get("deck") == self:
+		wl = to_local((wv as Node3D).global_position)
 	var lf := lift_w()
 	var py := ShipInteriorLook.lift_step(self, lf, wl, delta)
 	plat.position.y = py
@@ -615,7 +615,18 @@ func _lift_process(delta: float) -> void:
 
 
 ## What its build follows (the layout's constants): changed by new code - it's made again (live code).
+## Read each frame (_heal) but made at most once a second (a big md5 - 0.4 ms a frame): new code still noticed within it.
 static func plan_sig() -> String:
+	var now := Time.get_ticks_msec()
+	if Engine.has_meta("ship_plan_sig") and now - int(Engine.get_meta("ship_plan_sig_t", 0)) < 1000:
+		return str(Engine.get_meta("ship_plan_sig"))
+	var s := _plan_sig_now()
+	Engine.set_meta("ship_plan_sig", s)
+	Engine.set_meta("ship_plan_sig_t", now)
+	return s
+
+
+static func _plan_sig_now() -> String:
 	return str([ROOMS, STAIR, LIFT, TERMINALS, HOLO, ShipInteriorLook.LIGHTS, ShipInteriorLook.BLOCKS, ShipInteriorLook.RECESS, ShipInteriorLook.CABINS, MinoanShip.LOUNGE_PORTS, ShipInteriorLook.hold_plan(), ShipInteriorLook.CONTAINER]).md5_text()   # (RECESS: the mesh's own fixes - its version)
 
 

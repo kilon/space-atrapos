@@ -260,6 +260,13 @@
    "why": "A ResourceLoader.load inside a worker task of ours held the game's exit: quitting while it ran, the engine waited for the task and the task for the main thread, so the game never closed (the mods test's quick start-and-quit hung). The engine's own threaded loader is safe at exit.",
    "change": "Use it for anything else warm reads from disk. Pass CACHE_MODE_IGNORE so a re-bake isn't hidden by a cached copy.",
    "hash": "08d3be0e5284"
+  },
+  "func smooth_steps": {
+   "role": "The same mending as `smooth_clips`, cut into pieces: a callable per clip, then one that puts in the clip files.",
+   "how": "If the model was already mended (or is being), only the `use_clips` call; else marks it in `_smoothed` and returns, for each clip not keyed by hand, a call that runs `smooth_animation` and `ease_steps` (60 degree limit on loops, 100 otherwise), then `use_clips`.",
+   "why": "CosmosWarm runs the pieces one a frame at the title: a model's whole mending in one go was a 47 ms frame.",
+   "change": "Keep its per-clip work the same as `smooth_clips`'. The model counts as mended as soon as the steps are made, so the caller must run them all.",
+   "hash": "47ef0e4f611d"
   }
  }
 }

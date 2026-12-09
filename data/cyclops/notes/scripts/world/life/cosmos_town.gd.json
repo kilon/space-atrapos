@@ -736,10 +736,10 @@
   },
   "func _canal_mend": {
    "role": "A town built before its vaults' decks were solid gets them in its solids now (till it's made again).",
-   "how": "Once a build (the \"canal_mended\" meta): each deck's solid (TownCanal.deck_solid) added where it isn't already, into the grid's cells it covers.",
-   "why": "Without them the street over a vault was no floor - you fell through it into the canal.",
-   "change": "Cheap and once; drop it with the old towns' support.",
-   "hash": "d653da812d20"
+   "how": "Once a build (the \"canal_mended\" meta): each deck's solid (TownCanal.deck_solid) is checked against only the solids filed in its centre's grid cell, and added where it isn't already, into the grid's cells it covers.",
+   "why": "Without them the street over a vault was no floor - you fell through it into the canal. Comparing with every solid of a city was 16 ms; the grid cell holds any duplicate.",
+   "change": "Cheap and once; drop it with the old towns' support. Relies on solids being filed in the grid with the same 1 m margin.",
+   "hash": "058ddb0099e5"
   }
  }
 }

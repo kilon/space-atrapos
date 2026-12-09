@@ -111,9 +111,13 @@ func _build_game_hud() -> void:
 	_mirror = CosmosMapMirror.new()
 	_mirror.cosmos = self
 	add_child(_mirror)
-	hud2d = load("res://scenes/ui/hud.tscn").instantiate()
-	hud2d.process_mode = Node.PROCESS_MODE_PAUSABLE
+	await _stage()   # (the HUD made, put in, bound: a loading step each - all at once a 35 ms frame)
+	var h2: Node = load("res://scenes/ui/hud.tscn").instantiate()
+	h2.process_mode = Node.PROCESS_MODE_PAUSABLE
+	await _stage()
+	hud2d = h2
 	add_child(hud2d)
+	await _stage()   # (its own _ready a step, its binding the next)
 	hud2d.bind(_proxy, CosmosGame.data)
 	hud2d.toolbar.slot_pressed.connect(_use_slot)
 	hud2d.hint.visible = false   # (the 2D game's click-to-fly hints: not here - the tutorial's icon instead)
@@ -121,6 +125,7 @@ func _build_game_hud() -> void:
 	if hud2d.mining_panel:
 		hud2d.mining_panel.process_mode = Node.PROCESS_MODE_DISABLED   # (no mining in the 3D game yet)
 		hud2d.mining_panel.visible = false
+	await _stage()
 	# Bottom right, icons (each its key over it): the Automaton's inventory, the map (as M), the tutorial (its book in the Archive).
 	var icons := [["InventoryButton", "ui_cargo", "Inventory", "Tab", "Your inventory, your toolbar and your automaton's equipment.", func(): open_computer(0)],
 		["MapButton", "planets", "Map", "M", "The map: the world you're on or near, as a globe - else the system you're in.", open_map_here],

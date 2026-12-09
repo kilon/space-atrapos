@@ -179,15 +179,41 @@ func save_in_background(state: Dictionary, slot: int) -> void:
 	# was a frame of 30-40 ms), then written on a worker.
 	var copy := {}
 	var parts: Array = []   # [into, key, value]: a big dictionary's entries split out, three levels down
-	_split(state, copy, parts, 0)
 	var path := slot_path(slot)
-	while not parts.is_empty():
-		var t0 := Time.get_ticks_usec()
-		while not parts.is_empty() and Time.get_ticks_usec() - t0 < 4000:
-			var p: Array = parts.pop_front()
+	# (split a few milliseconds a frame too - all at once it was 100+ ms after a jump; walked by an index, not
+	# pop_front: that shifted thousands of entries each time)
+	var stack: Array = [[state, copy, 0]]
+	var t0 := Time.get_ticks_usec()
+	while not stack.is_empty():
+		var e: Array = stack.pop_back()
+		var src = e[0]   # (a Dictionary, or a long Array: its entries a part each)
+		for k in (range((src as Array).size()) if src is Array else (src as Dictionary).keys()):   # (keys copied: frames pass mid-way)
+			if (src is Array and int(k) >= (src as Array).size()) or (src is Dictionary and not (src as Dictionary).has(k)):
+				continue
+			var v = src[k]
+			if v is Dictionary and (v as Dictionary).size() > 8 and int(e[2]) < 6:
+				var sub := {}
+				e[1][k] = sub
+				stack.append([v, sub, int(e[2]) + 1])
+			elif v is Array and (v as Array).size() > 32 and int(e[2]) < 6:   # (the people, the traders: one copy of a
+				var sub2 := []                                                  # long list was 70 ms after a jump)
+				sub2.resize((v as Array).size())
+				e[1][k] = sub2
+				stack.append([v, sub2, int(e[2]) + 1])
+			else:
+				parts.append([e[1], k, v])
+			if Time.get_ticks_usec() - t0 > 4000:
+				await get_tree().process_frame
+				t0 = Time.get_ticks_usec()
+	var i := 0
+	while i < parts.size():
+		t0 = Time.get_ticks_usec()
+		while i < parts.size() and Time.get_ticks_usec() - t0 < 4000:
+			var p: Array = parts[i]
 			var v = p[2]
 			p[0][p[1]] = v.duplicate(true) if (v is Dictionary or v is Array) else v
-		if not parts.is_empty():
+			i += 1
+		if i < parts.size():
 			await get_tree().process_frame
 	data["state"] = copy
 	_reap()

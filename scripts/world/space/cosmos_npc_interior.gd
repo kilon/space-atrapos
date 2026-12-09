@@ -74,7 +74,13 @@ func setup(s: Node3D, e: String) -> void:
 	sill = args[3]
 	z_aft = args[4]
 	ramp_hw = args[5]
-	_task = Jobs.add(func(): _out = _make(args), s is CosmosShip, "trader interior")   # (your own ship's: soon)
+	var out := {}
+	_out = out   # (the job writes only into this - never into the interior, which may be gone: let go, not waited for)
+	_task = Jobs.add(CosmosNpcInterior._job.bind(out, args), s is CosmosShip, "trader interior")   # (your own ship's: soon)
+
+
+static func _job(out: Dictionary, args: Array) -> void:
+	out.merge(_make(args), true)
 
 
 ## The look's inputs from a ship (its hull mesh `hull`, its doorway - CosmosNpcShip.ramp_info): [its
@@ -100,7 +106,7 @@ static func _make(args: Array) -> Dictionary:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		Jobs.wait(_task)
+		Jobs.drop(_task)   # (leaving - a jump, a ship gone: not waited for, collected once done - a wait here was a 360 ms frame)
 		_task = -1
 
 

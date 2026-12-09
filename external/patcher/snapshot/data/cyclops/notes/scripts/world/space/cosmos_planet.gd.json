@@ -40,10 +40,10 @@
    "change": "Their flats level the ground and water keeps off them, so they must be set before the first patch or the water task starts."
   },
   "func setup": {
-   "hash": "04edc38a3181",
+   "hash": "df7e063ce2f4",
    "role": "Makes the planet from its galaxy record: shape, saved digs, its look and every layer around it, and starts the background builds.",
-   "how": "Gas giants get a banded ball, maybe rings, and air, then stop. Rocky worlds get the terrain material, towns (and any harbours worked out ahead, stored with SeaPorts) and the towns' flats, then the water - from the cache (and the harbours levelled by `_sea_dry`) or a worker task - the caves task once water is ready, flora designed on a worker, six root patches (built once water is in), sea, clouds, weather and atmosphere.",
-   "why": "The order matters: towns before water and ground (both avoid them), water before the harbours (a river through a yard drops it) and before the ground (rivers carve it), the saved digs before any patch.",
+   "how": "Gas giants get a banded ball, maybe rings, and air, then stop. Rocky worlds get the terrain material, towns (and any harbours worked out ahead, stored with SeaPorts) and the towns' flats (kept in the meta `town_flats` and a copy set on the shape), then the water - from the cache (and the harbours levelled by `_sea_dry`) or a worker task - the caves task once water is ready, flora designed on a worker, six root patches (built once water is in), sea, clouds, weather and atmosphere.",
+   "why": "The order matters: towns before water and ground (both avoid them), water before the harbours (a river through a yard drops it) and before the ground (rivers carve it), the saved digs before any patch. The towns' flats are kept so `_sea_dry` needn't work them out again.",
    "change": "Called once by Cosmos per world. A new layer goes here as an `_add_*` call; a new worker task needs its wait in `_exit_tree` and its poll in `still_working`. Anything that levels ground must be in `set_flats` before the first `_start`."
   },
   "var _sites_ahead": {
@@ -721,10 +721,10 @@
   },
   "func _sea_dry": {
    "role": "Settles a sea world's harbours once its lakes and rivers are known, and levels their yards.",
-   "how": "Takes the harbours for the towns (SeaPorts.of), drops those whose yard a river or lake runs through (SeaPorts.dry), stores the kept ones on the record, and resets the flats as towns plus harbours.",
-   "why": "A harbour can't be judged before the water exists, and its yard must be levelled before any ground patch is built, or the patches would miss it.",
-   "change": "Only for rocky worlds with a water sea. Called from `setup` (cached water) and `_water_in`, both before the root patches start.",
-   "hash": "6a46c9d3ef83"
+   "how": "Takes the harbours for the towns (SeaPorts.of), drops those whose yard a river or lake runs through (SeaPorts.dry), stores the kept ones on the record, and resets the flats as the towns' (the `town_flats` meta from setup, else made anew) plus the harbours'.",
+   "why": "A harbour can't be judged before the water exists, and its yard must be levelled before any ground patch is built, or the patches would miss it. Reusing the towns' flats saves 8 ms (their canals' ground).",
+   "change": "Only for rocky worlds with a water sea. Called from `setup` (cached water) and `_water_in`, both before the root patches start. If the towns change after setup, drop the `town_flats` meta.",
+   "hash": "74a2ea1503b4"
   },
   "func storms_tick": {
    "role": "Sends the great storms to the cloud layers: the cyclone's spiral and the dark cloud over a twister.",

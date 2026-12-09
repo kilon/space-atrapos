@@ -22,6 +22,78 @@ const PRELOAD := ["res://scenes/world/cosmos.tscn", "res://scripts/sim/player_da
 ## The megaships' scripts (loaded by path - no class names; ~40 ms each to compile): loaded on a thread at the title
 ## (with LATER), and the game makes its megaship once they're in (mega_fleet.gd) - never compiled in a frame of play.
 const MEGA := ["res://scripts/sim/megaships.gd", "res://scripts/world/space/mega_fleet.gd", "res://scripts/world/space/megaship.gd", "res://scripts/world/space/mega_city.gd"]
+## The game's other scripts loaded by path (no class names: each compiled at its first load() - a sea's boats, a kraken,
+## a palace's look were 40-170 ms frames in play): loaded on a thread at the title, one at a time, once the warm-up's own
+## builds are in (_game_scripts: many compiled at once while the creatures' meshes were made on workers emptied them).
+const GAME_SCRIPTS := [
+	"res://scripts/core/esc_catcher.gd",
+	"res://scripts/sim/fish.gd",
+	"res://scripts/sim/recipes.gd",
+	"res://scripts/ui/aether_gauge.gd",
+	"res://scripts/ui/dialogue.gd",
+	"res://scripts/ui/edge_shine.gd",
+	"res://scripts/ui/pages/galaxy_page.gd",
+	"res://scripts/ui/pages/industry_page.gd",
+	"res://scripts/ui/pages/inventory_page.gd",
+	"res://scripts/ui/pages/labyrinth_plan.gd",
+	"res://scripts/ui/pages/map_page.gd",
+	"res://scripts/ui/pages/maps_page.gd",
+	"res://scripts/ui/pages/quest_page.gd",
+	"res://scripts/ui/pages/recipes_page.gd",
+	"res://scripts/ui/pages/skill_book_page.gd",
+	"res://scripts/ui/ship_menu.gd",
+	"res://scripts/ui/talk_keys.gd",
+	"res://scripts/ui/tip_view.gd",
+	"res://scripts/world/life/cosmos_fishing.gd",
+	"res://scripts/world/life/labyrinth_walk.gd",
+	"res://scripts/world/life/minotaur_fight.gd",
+	"res://scripts/world/life/road_bridges.gd",
+	"res://scripts/world/life/sea_kraken.gd",
+	"res://scripts/world/life/sea_wrecks.gd",
+	"res://scripts/world/life/ship_crew.gd",
+	"res://scripts/world/life/town_civic.gd",
+	"res://scripts/world/life/town_doors.gd",
+	"res://scripts/world/life/town_signs.gd",
+	"res://scripts/world/life/vessel_crew.gd",
+	"res://scripts/world/looks/cargo_arm_look.gd",
+	"res://scripts/world/looks/container_look.gd",
+	"res://scripts/world/looks/equipment_look.gd",
+	"res://scripts/world/looks/fish_look.gd",
+	"res://scripts/world/looks/glowworm_look.gd",
+	"res://scripts/world/looks/hover_barge_look.gd",
+	"res://scripts/world/looks/hover_ship_look.gd",
+	"res://scripts/world/looks/kraken_look.gd",
+	"res://scripts/world/looks/loader_look.gd",
+	"res://scripts/world/looks/minoan_palace_station_look.gd",
+	"res://scripts/world/looks/spell_look.gd",
+	"res://scripts/world/looks/warehouse_look.gd",
+	"res://scripts/world/looks/weapon_look.gd",
+	"res://scripts/world/looks/wreck_look.gd",
+	"res://scripts/world/models/cargo_hatch.gd",
+	"res://scripts/world/models/equip_node.gd",
+	"res://scripts/world/models/equip_rig.gd",
+	"res://scripts/world/models/mm_compat.gd",
+	"res://scripts/world/player/flight_minimap.gd",
+	"res://scripts/world/player/fp_gun.gd",
+	"res://scripts/world/player/hull_watch.gd",
+	"res://scripts/world/player/nav_list.gd",
+	"res://scripts/world/player/quick_pause.gd",
+	"res://scripts/world/player/spell_caster.gd",
+	"res://scripts/world/player/your_hull_interior.gd",
+	"res://scripts/world/sea/barge_meshes.gd",
+	"res://scripts/world/sea/river_barge.gd",
+	"res://scripts/world/sea/river_boats.gd",
+	"res://scripts/world/sea/river_traffic.gd",
+	"res://scripts/world/sea/vessel_space.gd",
+	"res://scripts/world/space/cabin_doors.gd",
+	"res://scripts/world/space/hyperdrive.gd",
+	"res://scripts/world/space/hyper_tunnel.gd",
+	"res://scripts/world/space/labyrinth_regrow.gd",
+	"res://scripts/world/station/box_carriers.gd",
+	"res://scripts/world/station/cargo_arm.gd",
+	"res://scripts/world/station/hangar_loader.gd",
+	"res://scripts/world/station/hover_loader.gd",
+	"res://scripts/world/station/warehouse.gd"]
 const LATER := ["res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"] + MEGA
 static var _later_asked := false
 static var done := false
@@ -209,6 +281,12 @@ func _process(_delta: float) -> void:
 			if is_instance_valid(n):
 				n.free()
 		return
+	var pq: Array = get_meta("post_q", [])
+	if not pq.is_empty():
+		var pf: Callable = pq.pop_front()
+		if pf.is_valid():
+			pf.call()
+		return
 	if _job >= 0:   # (one on a worker: its holder put in when it's done)
 		if not WorkerThreadPool.is_task_completed(_job):
 			return
@@ -221,8 +299,9 @@ func _process(_delta: float) -> void:
 		var t0 := Time.get_ticks_usec()
 		_vp.add_child(held)
 		var t1 := Time.get_ticks_usec()
-		for f: Callable in _post:
-			f.call()
+		var pq2: Array = get_meta("post_q", [])   # (what it left for the main thread: one a frame below - a town's people's clips mended
+		pq2.append_array(_post)                   # all at once were a 47 ms frame at the title)
+		set_meta("post_q", pq2)
 		_post.clear()
 		if _log:
 			print("CosmosWarm %s put in: %.1f ms, then %.1f ms" % [_job_name, (t1 - t0) / 1000.0, (Time.get_ticks_usec() - t1) / 1000.0])
@@ -234,6 +313,7 @@ func _process(_delta: float) -> void:
 	if _winding:
 		if _merge_task >= 0 and not WorkerThreadPool.is_task_completed(_merge_task):
 			return
+		Engine.set_meta("warm_built", true)
 		_reveal.clear()
 		_text_left = 0
 		_ending = _vp.find_children("*", "GeometryInstance3D", true, false) if is_instance_valid(_vp) else []
@@ -241,6 +321,7 @@ func _process(_delta: float) -> void:
 	if _text_left > 0 and is_instance_valid(_text_c):
 		_text_c.queue_redraw()
 	if _queue.is_empty() and _reveal.is_empty() and _text_left <= 0:
+		Engine.set_meta("warm_built", true)   # (its builds on workers all taken: the game's scripts may load now - _game_scripts)
 		_wait -= 1
 		if _wait <= 0 and _preloads_in():
 			for n in _vp.find_children("*", "GeometryInstance3D", true, false):
@@ -351,6 +432,7 @@ static func in_or_ask(paths: Array) -> bool:
 ## in (the title, and the game a few times a second - CosmosWarm's node goes with the title).
 ## True when all are in.
 static func tick_loads() -> bool:
+	_game_scripts()
 	var first := true
 	for path in _first():
 		if not _take(path):
@@ -360,10 +442,34 @@ static func tick_loads() -> bool:
 	if not _later_asked:
 		_later_asked = true
 		_ask(_later())
+	if Engine.has_meta("warm_later_in"):
+		return true
 	var all := true
+	var t0 := Time.get_ticks_usec()
 	for path in _later():
+		if Time.get_ticks_usec() - t0 > 2000:   # (a few taken a frame: each one done may finish on the main thread)
+			return false
 		if not _take(path):
 			all = false
+	if all:
+		Engine.set_meta("warm_later_in", true)   # (all in: not looked over again each frame)
+	return all
+
+
+## GAME_SCRIPTS loaded on threads - asked for only once the warm-up's builds on workers are all taken (Engine meta
+## "warm_built"): many scripts compiled while the creatures' meshes were made emptied them. True when all are in.
+static func _game_scripts() -> bool:
+	if OS.has_feature("web") or not Engine.has_meta("warm_built") or Engine.has_meta("warm_gs_in"):
+		return true
+	if not Engine.has_meta("warm_gs_asked"):
+		Engine.set_meta("warm_gs_asked", true)
+		_ask(GAME_SCRIPTS)
+	var all := true
+	for path: String in GAME_SCRIPTS:
+		if not _take(path):
+			all = false
+	if all:
+		Engine.set_meta("warm_gs_in", true)
 	return all
 
 
@@ -383,6 +489,8 @@ static func _take(path: String) -> bool:
 ## of one still loading stops the frame till it's done - in a browser, a second or more.
 static func loads_done() -> bool:
 	tick_loads()
+	if not _game_scripts():   # (the game's scripts too, once asked for: under the veil, not compiled in a frame of play)
+		return false
 	for path in _first():
 		if not _take(path):
 			return false
@@ -594,7 +702,15 @@ func _glow() -> void:
 ## The spells' looks (spell_caster.gd: spell_look.gd) - a lightning arc's ribbon, the Aegis Dome - as they're drawn,
 ## their per-instance fade set.
 func _spells() -> void:
-	var look: GDScript = load("res://scripts/world/looks/spell_look.gd")
+	var lp := "res://scripts/world/looks/spell_look.gd"
+	var ls := ResourceLoader.load_threaded_get_status(lp)
+	if (ls == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (ls == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(lp))) \
+			and int(get_meta("spells_tries", 0)) < 900:   # (its script compiled on a thread first - a load() here waited 100+ ms for it)
+		set_meta("spells_tries", int(get_meta("spells_tries", 0)) + 1)
+		_ask([lp])
+		_queue.append(_spells)
+		return
+	var look: GDScript = load(lp)
 	var rng := RandomNumberGenerator.new()
 	var arc := _put(look.arc_mesh(Vector3(-1, 0, 0), Vector3(1, 0.2, 0), Vector3(0, 0, 6), rng), look.arc_mat(look.ARC_TINT), Vector3(0, 0.5, 0))
 	arc.set_instance_shader_parameter("fade", 1.0)
@@ -875,7 +991,7 @@ func _walker() -> void:
 	_dest.add_child(model)
 	CosmosModels.apply(model, "player")   # (the merged mesh made now, its shaders compiled)
 	load("res://scripts/world/models/equip_rig.gd").warm(model)   # (its equipment: a helmet, a shield's field - and every piece's look on a worker)
-	_on_main(Stage3D.smooth_clips.bind(model.find_child("AnimationPlayer", true, false), "player"))
+	for f: Callable in Stage3D.smooth_steps(model.find_child("AnimationPlayer", true, false), "player"): _on_main(f)
 	# (its landing dust, its jet's heat haze; a port's glass, seen from both sides)
 	_put(CosmosWalker.puff_mesh(), CosmosWalker.shimmer_mat(), Vector3(0.3, 0.2, 0.4))
 	_put(QuadMesh.new(), CosmosHangar._glass_mat(), Vector3(0.0, -0.2, 0.4))
@@ -934,7 +1050,7 @@ func _pirate() -> void:
 	model.position = Vector3(0.6, -1, 0)
 	_dest.add_child(model)
 	CosmosModels.apply(model, "pirate")   # (the merged mesh made now, its shaders compiled)
-	_on_main(Stage3D.smooth_clips.bind(model.find_child("AnimationPlayer", true, false), "pirate"))   # (its clips' glitches mended now, not when one first appears)
+	for f: Callable in Stage3D.smooth_steps(model.find_child("AnimationPlayer", true, false), "pirate"): _on_main(f)   # (its clips' glitches mended now, not when one first appears)
 
 
 func _citizen() -> void:
@@ -952,7 +1068,7 @@ func _citizen() -> void:
 			m2.position = Vector3(-1.0, -1.0, 0)
 			_dest.add_child(m2)
 			CosmosModels.apply(m2, v[0], [], v[1])
-			_on_main(Stage3D.smooth_clips.bind(m2.find_child("AnimationPlayer", true, false), v[0]))
+			for f: Callable in Stage3D.smooth_steps(m2.find_child("AnimationPlayer", true, false), v[0]): _on_main(f)
 
 
 func _town() -> void:

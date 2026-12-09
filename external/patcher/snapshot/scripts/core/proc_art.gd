@@ -79,6 +79,36 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # (loading on while the game's paused: menus, the veil)
 	EditorIcons.warm()   # (every GUI icon painted ahead, on worker threads)
 	_load_all()
+	_boot_shaders()
+
+
+## The 3D world's big shaders compiled while the game starts (under its splash), not in a frame of play: each one's
+## first material was its whole compile - 15 to 110 ms (the towns' buildings) - and on a worker it held the main
+## thread as long. Kept for the run (a shader's compiled form lives while it's used).
+const BOOT_SHADERS := ["building", "creature", "aeromanta", "leaf_flora", "road", "rock", "empire", "monster", "mammoth",
+	"terrain", "underwater_life", "fox", "flora", "water_surface", "dragonfly", "cave", "dragonfly_wing", "cave_water",
+	"sky_whale", "kraken", "canopy", "deposit", "water"]
+
+
+func _boot_shaders() -> void:
+	if DisplayServer.get_name() == "headless" or Settings.on_web() or Engine.has_meta("boot_shaders"):
+		return
+	var keep: Array = []
+	var paths: Array = []
+	for n: String in BOOT_SHADERS:
+		paths.append("res://shaders/world/%s.gdshader" % n)
+	for f: String in DirAccess.get_files_at("res://shaders/world"):   # (then every other world shader: the air under water, the
+		f = f.trim_suffix(".remap")                                     # giants' insides, the shield... - each a hitch at the title)
+		if f.ends_with(".gdshader") and not "res://shaders/world/" + f in paths:
+			paths.append("res://shaders/world/" + f)
+	paths += ["res://shaders/pbr_vc.gdshader", "res://shaders/outline.gdshader", "res://shaders/outline_mark.gdshader"]
+	for path: String in paths:
+		if ResourceLoader.exists(path):
+			var m := ShaderMaterial.new()
+			m.shader = load(path)
+			keep.append(m)
+	keep.append(EmpireKit.cut_mat(EmpireKit.mat("hull", "minoa")))   # (the hulls' cutaway shader: the empire's, its own code)
+	Engine.set_meta("boot_shaders", keep)
 
 
 ## Quitting: the memory pool emptied while what it points at still exists

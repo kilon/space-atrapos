@@ -23,11 +23,11 @@
    "change": "The gap between NEAR and FAR keeps a crew from flickering in and out at one distance."
   },
   "func _far_from": {
-   "hash": "264b24671723",
+   "hash": "5754f05e19c4",
    "role": "How far you are from a ship's insides, past its own size: 0 when you're aboard.",
    "how": "Aboard if the walker's deck is these insides; else the distance from the game's focus (you on foot or your ship) in the insides' space, less 30 m.",
-   "why": "Measured from what you are now (walking or flying), so a crew is there before you can see in.",
-   "change": "The 30 m allowance is roughly a ship's half length; big ships may want more."
+   "why": "Measured from what you are now (walking or flying), so a crew is there before you can see in. The walker is held untyped because a jump frees it - a typed variable errored on the freed instance.",
+   "change": "The 30 m allowance is roughly a ship's half length; big ships may want more. Keep the walker untyped and checked with is_instance_valid."
   },
   "func _cosmos": {
    "hash": "d066e1abea20",

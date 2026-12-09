@@ -450,7 +450,9 @@ static func of(t: Node) -> Array:
 	if not is_instance_valid(t) or not t.get("site") is Dictionary:
 		return []
 	var s: Dictionary = t.site
-	return TownPlaces.plan(str(s["kind"]), str(s.get("empire", "")), int(s["seed"])).get("civic", [])
+	var pl = t.get("planet")   # (the plan the town was built from - a river world's its own: else a cache miss, 19 ms of planning
+	var river: bool = pl != null and is_instance_valid(pl) and pl.shape != null and pl.shape.sea == 1 and pl.shape.kind == "rocky"   # each call)
+	return TownPlaces.plan(str(s["kind"]), str(s.get("empire", "")), int(s["seed"]), river).get("civic", [])
 
 
 ## Is town `t` built as an older plan had it (before its civic buildings, or an older VERSION of them)? Cosmos then

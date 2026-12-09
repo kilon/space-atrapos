@@ -48,11 +48,11 @@
    "change": "Skips freed or missing nodes, so a half-removed ship is safe."
   },
   "func turn": {
-   "hash": "38f36bbd98b0",
+   "hash": "f9197c94d991",
    "role": "Animates what turns on its own, like a radar, while the ship's parts are out.",
-   "how": "Advances the rig's time and reapplies the frames, only if posed and something spins.",
-   "why": "Callers run it every frame; the early return keeps it free for ships without spinners.",
-   "change": "Spinning parts are those with a \"spin\" move in ShipKit."
+   "how": "Advances the rig's time; if the camera is over 300 m off, sums the frames' time in the rig's \"acc\" and poses only once it reaches 0.1 s; otherwise reapplies the frames every call. Only if posed and something spins.",
+   "why": "Callers run it every frame; the early return keeps it free for ships without spinners, and far ships posed ten times a second - a port's radars were 150 part poses a frame - look the same from that far.",
+   "change": "Spinning parts are those with a \"spin\" move in ShipKit. The 300 m and 0.1 s are the trade-off between smoothness and cost; the time keeps running so far spinners don't lag."
   },
   "func out": {
    "hash": "2e37f5536cad",

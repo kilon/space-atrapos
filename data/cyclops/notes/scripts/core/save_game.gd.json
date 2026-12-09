@@ -103,11 +103,11 @@
    "change": "For saves the player doesn't wait on, use `save_in_background`. Keep the wrapper keys in step with `_read_head` and `read_save`."
   },
   "func save_in_background": {
-   "hash": "52b6016c8d05",
-   "role": "Writes a save off the frame (the autosaves): the state copied a part at a time, then the JSON written on a worker. A coroutine - callers don't await it.",
-   "how": "Builds the wrapper (version, time, summary), splits the state with `_split`, then copies parts (deep duplicates) for up to 4 ms a frame, waiting a frame between. With the copy whole, `_reap` and a pool task writes `<file>.part` and renames it over the real file.",
-   "why": "A deep duplicate of the whole galaxy at once was a 30-40 ms frame, and the JSON ~13 ms. The copy stops the game changing data mid-write; the rename means a crash never leaves a half-written save.",
-   "change": "Anything added to the wrapper in `save_game` must be added here too. Parts are copied over several frames, so the save mixes a few frames of state - fine for an autosave. Don't touch nodes in the task - it runs off the main thread."
+   "hash": "cb69fbfa8e21",
+   "role": "Writes a save off the frame (the autosaves): the state split and copied a part at a time, then the JSON written on a worker. A coroutine - callers don't await it.",
+   "how": "Builds the wrapper (version, time, summary), then walks the state with a stack: dictionaries over 8 entries and arrays over 32 are split into empty shells (up to six levels down), everything else becomes a part; the walk yields after 4 ms. Then the parts are deep-copied, indexed not popped, 4 ms a frame. With the copy whole, `_reap` and a pool task writes `<file>.part` and renames it over the real file.",
+   "why": "A deep duplicate of the whole galaxy at once was a 30-40 ms frame, and even splitting it in one go was 100+ ms after a jump; one long list (the people, the traders) was 70 ms. Keys are listed up front and rechecked because the game changes the state between frames; the rename means a crash never leaves a half-written save.",
+   "change": "Anything added to the wrapper in `save_game` must be added here too. Parts are copied over several frames, so the save mixes a few frames of state - fine for an autosave. Don't use pop_front on the big lists (it shifts every entry), and don't touch nodes in the task - it runs off the main thread."
   },
   "func summarize": {
    "hash": "f1f50fb8cade",

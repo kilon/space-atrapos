@@ -196,10 +196,10 @@
   },
   "func _build": {
    "role": "Builds the ship as the design you own has it: the Atrapos's hand-made hull and rooms, or another design's (`_build_fitted`).",
-   "how": "Notes the hull spec and its plan signature in metas (hull_spec, hull_plan); for the Atrapos adds the MinoanShip hull if its worker's done (else a 52 m box), a glow and plume per nacelle (`_nozzles`) and CosmosShipInterior.",
-   "why": "The game never waits for the hull: a stand-in shows for a moment; the plan meta lets `_hull_heal` notice a different design later.",
-   "change": "The Atrapos's nozzles come from MinoanShip.NACELLES; another design's path is `_build_fitted`.",
-   "hash": "e667e919f25a"
+   "how": "Notes the hull spec and its plan signature in metas (hull_spec, hull_plan); for the Atrapos adds the MinoanShip hull if its worker's done (else a 52 m box), a glow and plume per nacelle (`_nozzles`) and CosmosShipInterior - its rooms built now unless the Cosmos has the `ship_rooms_later` meta (a game's build, which puts them in a step later through `parts_in`).",
+   "why": "The game never waits for the hull: a stand-in shows for a moment; the plan meta lets `_hull_heal` notice a different design later. Hull and rooms in one frame of the game's build was 45 ms, so the build splits them.",
+   "change": "The Atrapos's nozzles come from MinoanShip.NACELLES; another design's path is `_build_fitted`. Anything that skips the rooms here must make sure `parts_in` runs later.",
+   "hash": "77b5b7cf1011"
   },
   "var _accent": {
    "hash": "25c923556733",

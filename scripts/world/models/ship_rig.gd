@@ -87,6 +87,12 @@ static func turn(holder: Node3D, delta: float) -> void:
 	if not bool(rig["on"]) or not bool(rig["spins"]):
 		return
 	rig["time"] = float(rig["time"]) + delta
+	var cam := holder.get_viewport().get_camera_3d() if holder.is_inside_tree() else null
+	if cam != null and cam.global_position.distance_squared_to(holder.global_position) > 300.0 * 300.0:
+		rig["acc"] = float(rig.get("acc", 0.0)) + delta   # (far off: posed ten times a second, not each frame - a port's
+		if float(rig["acc"]) < 0.1:                         # ships' radars were 150 part poses a frame)
+			return
+	rig["acc"] = 0.0
 	_apply(rig)
 
 

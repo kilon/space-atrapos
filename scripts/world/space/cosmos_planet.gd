@@ -203,7 +203,8 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 	_sites_ahead.erase(sk + "|sea")
 	if ports != null:
 		SeaPorts.store(rec, towns, ports)
-	shape.set_flats(CosmosTown.flats_of(towns, radius))   # (its harbours' yards levelled once its rivers are made round the towns alone: _sea_dry)
+	set_meta("town_flats", CosmosTown.flats_of(towns, radius))
+	shape.set_flats((get_meta("town_flats") as Array).duplicate())   # (its harbours' yards levelled once its rivers are made round the towns alone: _sea_dry)
 	# (a sea world's lakes and rivers: PlanetWater, made on a worker - its towns known: kept off them - the
 	# ground built once they're in, then its caves: _water_in)
 	water_ready = not (shape.kind == "rocky" and shape.sea == 1)
@@ -424,7 +425,8 @@ func _sea_dry() -> void:
 		return
 	var kept := SeaPorts.dry(shape, SeaPorts.of(shape, rec, towns))
 	SeaPorts.store(rec, towns, kept)
-	shape.set_flats(CosmosTown.flats_of(towns, radius) + SeaPorts.flats_of(kept, radius))
+	var tf: Array = get_meta("town_flats") if has_meta("town_flats") else CosmosTown.flats_of(towns, radius)   # (the towns' own: made in setup - their canals' ground, 8 ms again here)
+	shape.set_flats(tf + SeaPorts.flats_of(kept, radius))
 
 
 ## (Main) Its lakes and rivers in: the ground built from now on with them, its caves made.

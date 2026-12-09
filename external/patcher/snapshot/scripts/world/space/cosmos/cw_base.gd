@@ -103,6 +103,11 @@ func _build() -> void:
 	world.add_child(star)
 	await _stage()
 	var recs := planet_records(system_id)
+	var st_recs: Array = []
+	for sid in Galaxy.system(system_id).get("stations", []):
+		if Galaxy.stations.has(sid):
+			st_recs.append(Galaxy.stations[sid])
+	var palaces := CosmosStation.plans_ahead(st_recs)   # (the palaces' plans on a worker while the worlds are set up)
 	var ahead := CosmosPlanet.sites_ahead(recs)   # (their towns' sites on a worker: not a world's 45 ms in its setup's frame)
 	while not Jobs.done(ahead[0]):
 		await _stage()
@@ -120,6 +125,9 @@ func _build() -> void:
 		p.set_sun((star.global_position - p.global_position).normalized())
 		planets.append(p)
 		await _stage()
+	while not Jobs.done(palaces[0]):
+		await _stage()
+	CosmosStation.plans_in(palaces)
 	var sys: Dictionary = Galaxy.system(system_id)
 	for sid in sys.get("stations", []):
 		var st: Dictionary = Galaxy.stations.get(sid, {})
@@ -178,13 +186,17 @@ func _build() -> void:
 			await _stage()   # (the desktop: a moment - its hull and rooms in before it's shown, no mesh swapped in during play)
 	ship = CosmosShip.new()   # (a browser: not waited for - its hull a stand-in, its rooms empty, till their workers are done: parts_in)
 	ship.cosmos = self
+	set_meta("ship_rooms_later", true)   # (its rooms put in a step of their own, below: with the hull, a 45 ms frame)
 	world.add_child(ship)
+	remove_meta("ship_rooms_later")
 	ship.apply_upgrades()
 	ship.hull = float(CosmosGame.extra.get("hull", ship.max_hull))
 	ship.shield = float(CosmosGame.extra.get("shield", ship.max_shield))
 	ship.apply_upgrades()
 	_place_ship()
 	ship.set_process(false)   # (it flies once everything's built: the last pieces come a frame each)
+	await _stage()
+	ship.parts_in()   # (its rooms, now)
 	await _stage()
 	cam = CosmosCam.new()
 	if not CosmosPlanet.COMPAT:   # (the sun's rays through the clouds and the trees: a compute pass after the transparent things - not in the browser's renderer)
@@ -239,7 +251,7 @@ func _build() -> void:
 	await _stage()
 	_build_pause_menu()
 	await _stage()
-	_build_game_hud()
+	await _build_game_hud()
 	if OS.has_feature("web"):
 		await _stage()
 		_make_computer()   # (a browser: the Automaton's screen made now - and its inventory page shown once, under the loading screen: its first opening in play was a long frame)

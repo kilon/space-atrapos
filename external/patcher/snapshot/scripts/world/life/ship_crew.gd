@@ -79,7 +79,7 @@ static func _far_from(n: Node3D) -> float:
 	var c := _cosmos(n)
 	if c == null:
 		return INF
-	var w: Node = c.get("walker")
+	var w = c.get("walker")   # (untyped: freed in a jump)
 	if w != null and is_instance_valid(w) and w.get("deck") == n:
 		return 0.0
 	var f: Node3D = c.call("focus") if c.has_method("focus") else null

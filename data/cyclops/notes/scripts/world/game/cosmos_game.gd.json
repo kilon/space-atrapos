@@ -58,11 +58,11 @@
    "change": "Called from Cosmos's base at build; keep it cheap when a game exists."
   },
   "func snapshot": {
-   "hash": "54c5be65452c",
+   "hash": "b4b9105d8f07",
    "role": "The game as a save dictionary, brought up to date from the running scene.",
-   "how": "Copies the loaded state, refreshes the simulation sections, writes your position in map units, and notes where you are on foot (on a planet, in a port without your ship, your ship docked elsewhere), then hull, shields, a gas giant's air if you're in one (CosmosGas.save_into), and `extra` as `cosmos3d`.",
-   "why": "Positions on a planet are saved planet-local because the world turns while you're away.",
-   "change": "A new place you can be needs its own note in `extra` here and a reader in Cosmos; erase stale notes first, as the code does."
+   "how": "Copies the loaded state's other sections (not player, missions, quest, galaxy or cosmos3d - those are rebuilt), refreshes the simulation sections, writes your position in map units, and notes where you are on foot (on a planet, in a port without your ship, your ship docked elsewhere), then hull, shields, a gas giant's air if you're in one (CosmosGas.save_into), and `extra` as `cosmos3d`.",
+   "why": "Positions on a planet are saved planet-local because the world turns while you're away. Deep-copying the whole old state, galaxy and all, only to replace most of it was 100+ ms.",
+   "change": "A new place you can be needs its own note in `extra` here and a reader in Cosmos; erase stale notes first, as the code does. A new section rebuilt here belongs in the skipped list. The galaxy part shares containers with the live game - the background save copies it."
   },
   "func save": {
    "hash": "abd9ec81de55",

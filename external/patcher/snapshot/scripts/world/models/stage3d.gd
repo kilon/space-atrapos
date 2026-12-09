@@ -109,6 +109,25 @@ static func loop_clips(anim: AnimationPlayer, id: String, extra: Array = []) -> 
 static var _smoothed := {}
 
 
+## The same in pieces - a call a clip, then the clips' files (the title's warm-up runs one a frame: the whole of a
+## model's mending was a 47 ms frame). None when it's done (or under way).
+static func smooth_steps(anim: AnimationPlayer, id: String) -> Array:
+	if anim == null or _smoothed.has(id):
+		return [use_clips.bind(anim, id)] if anim else []
+	_smoothed[id] = true
+	var out: Array = []
+	var clips: Dictionary = info(id).get("clips", {})
+	var own := custom_clips(id)
+	for name in anim.get_animation_list():
+		if own.has(name):
+			continue
+		var a := anim.get_animation(name)
+		var over := deg_to_rad(60.0 if bool(clips.get(name, {}).get("loop", false)) else 100.0)
+		out.append(func(): smooth_animation(a); ease_steps(a, over))
+	out.append(use_clips.bind(anim, id))
+	return out
+
+
 static func smooth_clips(anim: AnimationPlayer, id: String) -> int:
 	if anim == null:
 		return 0

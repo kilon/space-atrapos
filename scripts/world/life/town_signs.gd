@@ -38,6 +38,16 @@ static func of(c: Node) -> Node:
 func _process(dt: float) -> void:
 	if cosmos == null or not is_instance_valid(cosmos):
 		return
+	var todo: Array = get_meta("todo", [])   # (a town's signs put up two a frame: all at once was a 19 ms frame)
+	if not todo.is_empty():
+		for i in 2:
+			if todo.is_empty():
+				break
+			var it: Array = todo.pop_front()
+			var hd: Node3D = it[0]
+			if is_instance_valid(hd):
+				hd.add_child(_sign(str(it[1]), it[2], it[3], str(it[4])))
+		return
 	_t -= dt
 	if _t > 0.0:
 		return
@@ -66,7 +76,7 @@ func _process(dt: float) -> void:
 			if holder:
 				holder.name = "SignsOld"
 				holder.queue_free()
-			put_up(t)
+			_put_up_staged(t)
 			made = true
 
 
@@ -80,6 +90,19 @@ static func put_up(t: Node3D) -> Node3D:
 		holder.add_child(_sign(str(s[0]), s[1], s[2], emp))
 	t.add_child(holder)
 	return holder
+
+
+## (Each frame) Town `t`'s signs: its holder now, the signs two a frame (meta "todo").
+func _put_up_staged(t: Node3D) -> void:
+	var holder := Node3D.new()
+	holder.name = "Signs"
+	holder.set_meta("v", VERSION)
+	var emp := str(t.site.get("empire", ""))
+	t.add_child(holder)
+	var todo: Array = get_meta("todo", [])
+	for s: Array in signs_of(t):
+		todo.append([holder, s[0], s[1], s[2], emp])
+	set_meta("todo", todo)
 
 
 ## Where town `t`'s signs stand: [[name, at (town-local, on the ground), out (the way its board faces)]].

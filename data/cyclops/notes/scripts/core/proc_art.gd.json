@@ -56,11 +56,11 @@
    "change": "Entries are dropped by AssetPool through `_unload`; never cache a texture from here assuming it stays in `_tex`."
   },
   "func _ready": {
-   "hash": "8850965ef9a2",
-   "role": "Starts the background loading at game start.",
-   "how": "Keeps processing while paused, warms the editor icons on workers and starts `_load_all`.",
-   "why": "ProcArt is an early autoload, so loading begins before the title is even drawn.",
-   "change": "Anything that must load before the title belongs in `_load_all`'s chain, not blocking here."
+   "hash": "d4d68113e5c3",
+   "role": "Starts the background loading at game start, and compiles the world's shaders.",
+   "how": "Keeps processing while paused, warms the editor icons on workers, starts `_load_all`, then `_boot_shaders`.",
+   "why": "ProcArt is an early autoload, so loading begins before the title is even drawn, and the shader compiles land under the game's splash rather than in a frame of play.",
+   "change": "Anything that must load before the title belongs in `_load_all`'s chain, not blocking here; keep `_boot_shaders` last so the loading starts first."
   },
   "func _exit_tree": {
    "hash": "e20a42930827",
@@ -255,6 +255,18 @@
    "how": "Forgets everything in the pool and the caches, reruns `_load_all`, then emits `art_changed`.",
    "why": "Dev mode's way to see new art without restarting.",
    "change": "Ignored while loading. Holders of old textures keep them until they ask again."
+  },
+  "const BOOT_SHADERS": {
+   "role": "The 3D world's big shaders, by file name under shaders/world/, compiled first at boot - the ones whose first material cost 15 to 110 ms in play.",
+   "change": "Order is only priority: `_boot_shaders` adds every other world shader after these anyway. Add a name here when a new shader shows up as a hitch, so it compiles early.",
+   "hash": "3035d06d1ed6"
+  },
+  "func _boot_shaders": {
+   "role": "Compiles every world shader (and the characters' PBR and outline shaders, plus the hulls' cutaway) once at startup, and keeps them alive for the run.",
+   "how": "Builds a path list - BOOT_SHADERS first, then every other .gdshader in shaders/world (the .remap suffix trimmed for exports), then the three character shaders - makes a ShaderMaterial for each existing one and keeps them all, with EmpireKit's cutaway material, in the Engine meta `boot_shaders`.",
+   "why": "A shader's first material was its whole compile, and even on a worker it held the main thread that long; done under the splash nobody sees it. Keeping the materials keeps the compiled forms around.",
+   "change": "Skipped headless, on the web and when the meta already exists (a hot reload). A shader outside shaders/world must be added to the explicit list; anything that compiles its own variant (like the cutaway) needs its own line.",
+   "hash": "312725103aa3"
   }
  }
 }

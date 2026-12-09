@@ -104,7 +104,11 @@ static func ensure() -> void:
 
 ## The game as a save: the loaded state, brought up to date.
 static func snapshot(c: Node) -> Dictionary:
-	var st := state.duplicate(true)
+	var st := {}
+	for k in state:   # (the last state's other parts copied - not the whole of it, galaxy and all, only to be replaced: 100+ ms)
+		if not k in ["player", "missions", "quest", "galaxy", "cosmos3d"]:
+			var v = state[k]
+			st[k] = v.duplicate(true) if (v is Dictionary or v is Array) else v
 	st["player"] = data.get_save_data()
 	st["missions"] = missions.get_save_data()
 	st["quest"] = quest.get_save_data()

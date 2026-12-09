@@ -730,6 +730,9 @@ func cargo_open_k() -> float:
 
 
 func _cargo_step(delta: float) -> void:
+	if has_meta("cargo_chk") and Time.get_ticks_msec() < int(get_meta("cargo_chk")) \
+			and is_equal_approx(float(get_meta("cargo_to", 0.0)), float(get_meta("cargo_k", 0.0))):
+		return   # (settled: CargoHatch.idle - not even its layout looked up)
 	var h: Dictionary = ShipRig.layout(self).get("hatch", {})
 	if h.is_empty():
 		return

@@ -63,6 +63,7 @@ var _alive_n := 3000
 
 
 func reset() -> void:
+	var old := [persons, _at, _by, _ids]
 	persons = {}
 	_next = 1
 	_ids = []
@@ -70,6 +71,10 @@ func reset() -> void:
 	_at = {}
 	_fleet_size = {}
 	_by = {}
+	if not (old[0] as Dictionary).is_empty() and not Settings.on_web():   # (thousands of people let go on a worker: 30 ms freed in a frame)
+		Jobs.drop(Jobs.add(func(): old.clear(), false, "people freed"))   # (only let go: anyone else holding them keeps them whole)
+	remove_meta("docked_idx")
+	remove_meta("own_st")
 	_known_traders = {}
 	populated = false
 	_rng.seed = 7
@@ -315,10 +320,16 @@ func _process(delta: float) -> void:
 	if not populated or not Galaxy.active:
 		return
 	_sync_t -= delta
+	if has_meta("fleets_next"):   # (the fleets a frame after the traders: both at once, a new game's first, was 18 ms)
+		remove_meta("fleets_next")
+		_sync_fleets()
+		return
 	if _sync_t <= 0.0:
 		_sync_t = 5.0
-		_sync_traders()
-		_sync_fleets()
+		if not _sync_traders_some():
+			_sync_t = 0.05   # (more ships to crew: the rest in a moment)
+			return
+		set_meta("fleets_next", true)
 	if _cursor >= _ids.size():
 		_ids = persons.keys()
 		_cursor = 0
@@ -412,14 +423,32 @@ func _find_work(p: Dictionary) -> void:
 			_move(p, str(s[0]), sid)
 			_log(p, "Took work as a %s at %s" % [JOB_NAMES[s[0]], Galaxy.stations[sid]["name"]])
 			return
-	for tid in Galaxy.traders:
-		var r: Dictionary = Galaxy.traders[tid]
-		if r["state"] == "docked" and str(r["station"]) == sid and (_by.get("crew:" + str(tid), {}) as Dictionary).size() <= CREW_MAX:
+	for tid in _docked_at(sid):
+		var r: Dictionary = Galaxy.traders.get(tid, {})
+		if not r.is_empty() and r["state"] == "docked" and str(r["station"]) == sid and (_by.get("crew:" + str(tid), {}) as Dictionary).size() <= CREW_MAX:
 			_move(p, "crew", str(tid))
 			_log(p, "Signed on to the %s" % r["name"])
 			return
 	if _at_war(str(p["emp"])) and _rng.randf() < 0.3:
 		_enlist(p)
+
+
+## The traders docked at a station (Galaxy.traders' order) - an index made at most twice a second, not every trader
+## looked over for each jobless one (40 of them a frame: 25 ms a frame once a new game's people were out of work).
+func _docked_at(sid: String) -> Array:
+	var now := Time.get_ticks_msec()
+	if not has_meta("docked_idx") or now - int(get_meta("docked_t", 0)) > 500:
+		var idx := {}
+		for tid in Galaxy.traders:
+			var r: Dictionary = Galaxy.traders[tid]
+			if r["state"] == "docked":
+				var s := str(r["station"])
+				if not idx.has(s):
+					idx[s] = []
+				(idx[s] as Array).append(tid)
+		set_meta("docked_idx", idx)
+		set_meta("docked_t", now)
+	return (get_meta("docked_idx") as Dictionary).get(sid, [])
 
 
 func _enlist(p: Dictionary) -> void:
@@ -490,12 +519,36 @@ var _known_traders := {}
 var _prune_t := 60.0
 
 
+## (A frame's share) The ships looked over from where the last share stopped - at most 12 crewed - then the rest of
+## _sync_traders' work once all are: true when done.
+func _sync_traders_some() -> bool:
+	var keys: Array = Galaxy.traders.keys()
+	var i := int(get_meta("sync_i", 0))
+	var n := 0
+	while i < keys.size() and n < 12:
+		var r: Dictionary = Galaxy.traders.get(keys[i], {})
+		i += 1
+		if not r.is_empty() and (str(r.get("captain", "")) == "" or not persons.has(str(r.get("captain", ""))) or not persons[str(r["captain"])]["alive"]):
+			crew_trader(str(keys[i - 1]))
+			n += 1
+	if i < keys.size():
+		set_meta("sync_i", i)
+		return false
+	set_meta("sync_i", 0)
+	_ships_gone()
+	return true
+
+
 func _sync_traders() -> void:
 	for tid in Galaxy.traders:
 		var r: Dictionary = Galaxy.traders[tid]
 		if str(r.get("captain", "")) == "" or not persons.has(str(r.get("captain", ""))) or not persons[str(r["captain"])]["alive"]:
 			crew_trader(str(tid))
-	# (ships gone since the last look: their people ashore, between jobs)
+	_ships_gone()
+
+
+## (Ships gone since the last look) Their people ashore, between jobs.
+func _ships_gone() -> void:
 	for tid in _known_traders:
 		if Galaxy.traders.has(tid):
 			continue
@@ -556,7 +609,17 @@ func _sync_fleets() -> void:
 
 
 func _home_station(e: String) -> String:
-	var own: Array = Galaxy.stations.keys().filter(func(s): return Galaxy.station_owner(s) == e)
+	var now := Time.get_ticks_msec()
+	if not has_meta("own_st") or now - int(get_meta("own_st_t", 0)) > 1000:   # (each empire's stations: listed once for all of a sync's sailors - was 1 ms a call)
+		var by := {}
+		for s in Galaxy.stations.keys():
+			var o := str(Galaxy.station_owner(s))
+			if not by.has(o):
+				by[o] = []
+			(by[o] as Array).append(s)
+		set_meta("own_st", by)
+		set_meta("own_st_t", now)
+	var own: Array = (get_meta("own_st") as Dictionary).get(e, [])
 	return str(own[_rng.randi() % own.size()]) if not own.is_empty() else str(Galaxy.stations.keys()[0])
 
 

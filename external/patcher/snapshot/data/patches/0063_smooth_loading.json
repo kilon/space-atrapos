@@ -1,0 +1,1289 @@
+{
+ "id": "0063",
+ "title": "Smooth frames, quick loading",
+ "date": "2026-12-09",
+ "summary": "Every 3D scene now runs over the frame-rate bar: by a station 298 FPS (was 170), low over the sea 140 (was 91), a fight at a pirate camp 126 (was 113). Ships, people and saves do their regular work paced by time instead of every frame. The title screen is smooth (848 FPS, 4 small hitches instead of 22, worst frame 46 ms instead of 102), because every world shader is compiled while the game starts. Loading a game and jumping between systems have far fewer long frames: palace plans are made on workers, town signs go up two a frame, background saves split long lists across frames, and the HUD's icons are read back from the GPU without waiting. Fixed along the way: the creatures' meshes could come out empty at the title, your fitted hulls lost their insides, and a jump left errors from freed references in the ship's lift, crew and doors.",
+ "steps": [
+  {
+   "title": "Optimise: every scene smooth, the title without hitches",
+   "text": "Asked: \"fully optimise the game, no compromise\". The whole suite, then the frame-rate tour (fps_test.py) against the bar (120 FPS average, 95% of frames within 16.7 ms, no frame over 50 ms, no loading frame over 33 ms), every miss fixed.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "OPTIMISE: EVERY SCENE SMOOTH, THE TITLE WITHOUT H...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "fps_test.py",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cosmos_ship_interior.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "cargo_hatch.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_npc_ship.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "120 FPS",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "95%",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "44 files changed: proc_art.gd.json, save_game.gd.json, galaxy.gd.json, people.gd.json, cosmos_game.gd.json, cosmos_town.gd.json, ship_crew.gd.json, town_civic.gd.json, cargo_hatch.gd.json, cosmos_warm.gd.json, ship_rig.gd.json, stage3d.gd.json, cosmos_ship.gd.json, cosmos_ship_interior.gd.json, cosmos.gd.json, cw_base.gd.json, cosmos_npc_interior.gd.json, cosmos_npc_ship.gd.json, cosmos_plane....",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "proc_art.gd.json",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "save_game.gd.json",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "galaxy.gd.json",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "people.gd.json",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "cosmos_game.gd.json",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "cosmos_town.gd.json",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "44 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "44 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/cyclops/notes/scripts/core/proc_art.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/core/proc_art.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -56,11 +56,11 @@ \n    \"change\": \"Entries are dropped by AssetPool through `_unload`; never cache a texture from here assuming it stays in `_tex`.\"\n   },\n   \"func _ready\": {\n-   \"hash\": \"8850965ef9a2\",\n-   \"role\": \"Starts the background loading at game start.\",\n-   \"how\": \"Keeps processing while paused, warms the editor icons on workers and starts `_load_all`.\",\n-   \"why\": \"ProcArt is an early autoload, so loading begins before the title is even drawn.\",\n-   \"change\": \"Anything that must load before the title belongs in `_load_all`'s chain, not blocking here.\"\n+   \"hash\": \"d4d68113e5c3\",\n+   \"role\": \"Starts the background loading at game start, and compiles the world's shaders.\",\n+   \"how\": \"Keeps processing while paused, warms the editor icons on workers, starts `_load_all`, then `_boot_shaders`.\",\n+   \"why\": \"ProcArt is an early autoload, so loading begins before the title is even drawn, and the shader compiles land under the game's splash rather than in a frame of play.\",\n+   \"change\": \"Anything that must load before the title belongs in `_load_all`'s chain, not blocking here; keep `_boot_shaders` last so the loading starts first.\"\n   },\n   \"func _exit_tree\": {\n    \"hash\": \"e20a42930827\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 56,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -255,6 +255,18 @@ \n    \"how\": \"Forgets everything in the pool and the caches, reruns `_load_all`, then emits `art_changed`.\",\n    \"why\": \"Dev mode's way to see new art without restarting.\",\n    \"change\": \"Ignored while loading. Holders of old textures keep them until they ask again.\"\n+  },\n+  \"const BOOT_SHADERS\": {\n+   \"role\": \"The 3D world's big shaders, by file name under shaders/world/, compiled first at boot - the ones whose first material cost 15 to 110 ms in play.\",\n+   \"change\": \"Order is only priority: `_boot_shaders` adds every other world shader after these anyway. Add a name here when a new shader shows up as a hitch, so it compiles early.\",\n+   \"hash\": \"3035d06d1ed6\"\n+  },\n+  \"func _boot_shaders\": {\n+   \"role\": \"Compiles every world shader (and the characters' PBR and outline shaders, plus the hulls' cutaway) once at startup, and keeps them alive for the run.\",\n+   \"how\": \"Builds a path list - BOOT_SHADERS first, then every other .gdshader in shaders/world (the .remap suffix trimmed for exports), then the three character shaders - makes a ShaderMaterial for each existing one and keeps them all, with EmpireKit's cutaway material, in the Engine meta `boot_shaders`.\",\n+   \"why\": \"A shader's first material was its whole compile, and even on a worker it held the main thread that long; done under the splash nobody sees it. Keeping the materials keeps the compiled forms around.\",\n+   \"change\": \"Skipped headless, on the web and when the meta already exists (a hot reload). A shader outside shaders/world must be added to the explicit list; anything that compiles its own variant (like the cutaway) needs its own line.\",\n+   \"hash\": \"312725103aa3\"\n   }\n  }\n }",
+      "added": 12,
+      "removed": 0,
+      "title": "Lines 255,18",
+      "note": "+12 -0 lines."
+     }
+    ],
+    "added": 17,
+    "removed": 5
+   },
+   {
+    "path": "data/cyclops/notes/scripts/core/save_game.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/core/save_game.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -103,11 +103,11 @@ \n    \"change\": \"For saves the player doesn't wait on, use `save_in_background`. Keep the wrapper keys in step with `_read_head` and `read_save`.\"\n   },\n   \"func save_in_background\": {\n-   \"hash\": \"52b6016c8d05\",\n-   \"role\": \"Writes a save off the frame (the autosaves): the state copied a part at a time, then the JSON written on a worker. A coroutine - callers don't await it.\",\n-   \"how\": \"Builds the wrapper (version, time, summary), splits the state with `_split`, then copies parts (deep duplicates) for up to 4 ms a frame, waiting a frame between. With the copy whole, `_reap` and a pool task writes `<file>.part` and renames it over the real file.\",\n-   \"why\": \"A deep duplicate of the whole galaxy at once was a 30-40 ms frame, and the JSON ~13 ms. The copy stops the game changing data mid-write; the rename means a crash never leaves a half-written save.\",\n-   \"change\": \"Anything added to the wrapper in `save_game` must be added here too. Parts are copied over several frames, so the save mixes a few frames of state - fine for an autosave. Don't touch nodes in the task - it runs off the main thread.\"\n+   \"hash\": \"cb69fbfa8e21\",\n+   \"role\": \"Writes a save off the frame (the autosaves): the state split and copied a part at a time, then the JSON written on a worker. A coroutine - callers don't await it.\",\n+   \"how\": \"Builds the wrapper (version, time, summary), then walks the state with a stack: dictionaries over 8 entries and arrays over 32 are split into empty shells (up to six levels down), everything else becomes a part; the walk yields after 4 ms. Then the parts are deep-copied, indexed not popped, 4 ms a frame. With the copy whole, `_reap` and a pool task writes `<file>.part` and renames it over the real file.\",\n+   \"why\": \"A deep duplicate of the whole galaxy at once was a 30-40 ms frame, and even splitting it in one go was 100+ ms after a jump; one long list (the people, the traders) was 70 ms. Keys are listed up front and rechecked because the game changes the state between frames; the rename means a crash never leaves a half-written save.\",\n+   \"change\": \"Anything added to the wrapper in `save_game` must be added here too. Parts are copied over several frames, so the save mixes a few frames of state - fine for an autosave. Don't use pop_front on the big lists (it shifts every entry), and don't touch nodes in the task - it runs off the main thread.\"\n   },\n   \"func summarize\": {\n    \"hash\": \"f1f50fb8cade\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 103,11",
+      "note": "+5 -5 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 5
+   },
+   {
+    "path": "data/cyclops/notes/scripts/sim/galaxy.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/sim/galaxy.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -1122,11 +1122,11 @@ \n    \"change\": \"EPOCH is SignalSites'; the 12 cap is here.\"\n   },\n   \"func get_save_data\": {\n-   \"hash\": \"e093fc696eef\",\n+   \"hash\": \"3f8604e4c753\",\n    \"role\": \"The galaxy's state for the save file.\",\n-   \"how\": \"Only what differs from a fresh galaxy: stocks, impacts, owners, states, traders, relations, reputation, news, added and destroyed stations, health, fogs, knowledge, signals, control, plus Fleets and People.\",\n-   \"why\": \"Generation is deterministic, so the save stores deltas; trader waits are rounded so they survive JSON exactly.\",\n-   \"change\": \"Every new piece of state goes here and in `load_save_data`.\"\n+   \"how\": \"Only what differs from a fresh galaxy: stocks, impacts, owners, states, traders, relations, reputation, news, added and destroyed stations, health, fogs, knowledge, signals, control, plus Fleets and People. Each trader is a shallow copy with its wait rounded.\",\n+   \"why\": \"Generation is deterministic, so the save stores deltas; trader waits are rounded so they survive JSON exactly. The traders are copied shallowly, not deep-copied all at once - the background save copies the rest a few milliseconds a frame.\",\n+   \"change\": \"Every new piece of state goes here and in `load_save_data`. The result shares inner containers with the live galaxy: a caller that keeps it must copy it (SaveGame does).\"\n   },\n   \"func load_save_data\": {\n    \"hash\": \"9a05f568ae94\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 1122,11",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/sim/people.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/sim/people.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -16,11 +16,11 @@ \n    \"change\": \"Only `persons`, `_next`, `_fleet_size`, `populated` and `_start_n` are saved; anything else must be rebuildable (as `_refile` rebuilds `_by`).\"\n   },\n   \"func reset\": {\n-   \"hash\": \"88c16b214fd8\",\n+   \"hash\": \"7a1bab940153\",\n    \"role\": \"Empties everyone, ready to populate or load.\",\n-   \"how\": \"Clears every store and reseeds the RNG with 7.\",\n-   \"why\": \"A fixed seed makes a new game's people the same each time for the same galaxy.\",\n-   \"change\": \"A new store must be cleared here.\"\n+   \"how\": \"Swaps every store for a fresh one, hands the old people, times and groups to a worker job that only lets go of them, drops the docked-trader and empire-station indexes, and reseeds the RNG with 7.\",\n+   \"why\": \"A fixed seed makes a new game's people the same each time for the same galaxy; freeing thousands of people on the main thread was 30 ms in a frame.\",\n+   \"change\": \"A new store must be cleared here, and a new cached index (a meta) removed. The worker only clears its array - anything else still holding the old dictionaries keeps them whole.\"\n   },\n   \"func populate\": {\n    \"hash\": \"57c15d60464d\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 16,11",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -184,11 +184,11 @@ \n    \"change\": \"Loops over all traders; fine at their numbers.\"\n   },\n   \"func _process\": {\n-   \"hash\": \"f7b68596e814\",\n-   \"role\": \"Lives going on: every 5 s ships and fleets are synced, and each frame a share of people is looked at.\",\n-   \"how\": \"A cursor walks a snapshot of ids; the share is sized so everyone is visited every `LIFE_TICK` s (at most 40 a frame), each given the time since their last look.\",\n-   \"why\": \"Flat per-frame cost; chances scaled by elapsed time mean the speed of life doesn't depend on the frame rate.\",\n-   \"change\": \"Raise the 40 cap only if lives fall behind. Runs only while populated and the galaxy is active.\"\n+   \"hash\": \"29fe9b588b5f\",\n+   \"role\": \"Lives going on: every 5 s ships are crewed and fleets synced, and each frame a share of people is looked at.\",\n+   \"how\": \"When the 5 s timer runs out, `_sync_traders_some` crews up to 12 ships a frame (rechecking every 0.05 s until all are seen); once done it flags `fleets_next`, and the next frame does `_sync_fleets` alone. Meanwhile a cursor walks a snapshot of ids, sized so everyone is visited every `LIFE_TICK` s (at most 40 a frame), each given the time since their last look.\",\n+   \"why\": \"Flat per-frame cost: crewing every ship and syncing the fleets in one frame was 18 ms on a new game's first sync. Chances scaled by elapsed time mean the speed of life doesn't depend on the frame rate.\",\n+   \"change\": \"Raise the 40 cap only if lives fall behind. Runs only while populated and the galaxy is active. Keep the fleet sync a frame apart from the trader sync.\"\n   },\n   \"func _live\": {\n    \"hash\": \"4dc4e51c0aea\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 184,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -205,11 +205,11 @@ \n    \"change\": \"Minor powers' wars don't count.\"\n   },\n   \"func _find_work\": {\n-   \"hash\": \"01f8f773e053\",\n+   \"hash\": \"5781df9a03b5\",\n    \"role\": \"A job for someone who has none.\",\n-   \"how\": \"Town people take a trade; station people fill a staff vacancy, else a berth on a docked ship with room, else, at war, maybe the navy.\",\n-   \"why\": \"Grown children and the shipless find a place, keeping stations staffed.\",\n-   \"change\": \"Vacancies come from `STAFF`.\"\n+   \"how\": \"Town people take a trade; station people fill a staff vacancy, else a berth on a ship docked there with room (from `_docked_at`, rechecked against the live trader), else, at war, maybe the navy.\",\n+   \"why\": \"Grown children and the shipless find a place, keeping stations staffed. The docked index replaces a walk over every trader per jobless person.\",\n+   \"change\": \"Vacancies come from `STAFF`. The index can be up to half a second old, so keep the live state and station checks on each trader.\"\n   },\n   \"func _enlist\": {\n    \"hash\": \"a65b57de4195\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 205,11",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -245,11 +245,11 @@ \n    \"change\": \"Not saved: after a load the first sync just records them.\"\n   },\n   \"func _sync_traders\": {\n-   \"hash\": \"472ae20cd0b4\",\n-   \"role\": \"Keeps crews in step with Galaxy's traders: new or captainless ships crewed, people of ships gone put ashore.\",\n-   \"how\": \"Crews any ship without a living captain, then moves the crew of every vanished ship to no job.\",\n-   \"why\": \"Galaxy adds and removes traders on its own; this keeps nobody aboard a ship that no longer exists.\",\n-   \"change\": \"Runs every 5 s from `_process`.\"\n+   \"hash\": \"63d0ff0a2287\",\n+   \"role\": \"Keeps crews in step with Galaxy's traders all at once: new or captainless ships crewed, people of ships gone put ashore.\",\n+   \"how\": \"Crews any ship without a living captain, then `_ships_gone`.\",\n+   \"why\": \"The one-go form, for when a full sync is needed at once; the running game uses `_sync_traders_some` a share a frame.\",\n+   \"change\": \"Keep its crewing test the same as `_sync_traders_some`'s.\"\n   },\n   \"func _sync_fleets\": {\n    \"hash\": \"05a81f0ad35a\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 245,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -259,11 +259,11 @@ \n    \"change\": \"The prune is counted in 5 s steps (`_prune_t -= 5.0`), matching `_process`'s sync interval; change both together.\"\n   },\n   \"func _home_station\": {\n-   \"hash\": \"2c536f8fde5f\",\n+   \"hash\": \"484772155ba3\",\n    \"role\": \"A random station of an empire (or any station) as a new sailor's home.\",\n-   \"how\": \"Filters stations by owner.\",\n-   \"why\": \"Sailors need a home to return to.\",\n-   \"change\": \"Assumes at least one station exists.\"\n+   \"how\": \"Picks from a per-empire list of stations kept in the meta `own_st`, rebuilt when over a second old.\",\n+   \"why\": \"Sailors need a home to return to; filtering every station by owner per call was 1 ms, many times in a sync.\",\n+   \"change\": \"Assumes at least one station exists. A station changing hands shows up within a second; `reset` drops the list.\"\n   },\n   \"func story\": {\n    \"hash\": \"1e75c5259f9c\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 259,11",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -285,6 +285,27 @@ \n    \"how\": \"Takes the records, makes sure the list fields are arrays, and rebuilds the index.\",\n    \"why\": \"JSON loses types, and `_by` isn't saved.\",\n    \"change\": \"Default new fields here for old saves.\"\n+  },\n+  \"func _docked_at\": {\n+   \"role\": \"The traders docked at a station, from an index rebuilt at most twice a second.\",\n+   \"how\": \"When the meta `docked_idx` is missing or over 500 ms old (`docked_t`), groups every docked trader by station; returns that station's list (empty if none).\",\n+   \"why\": \"Each jobless person used to look over every trader - 40 of them a frame was 25 ms once a new game's people were out of work.\",\n+   \"change\": \"Stored in metas so it hot-reloads; `reset` drops it. Callers must recheck each trader, since it may have left within the half second.\",\n+   \"hash\": \"8df46b448a6a\"\n+  },\n+  \"func _sync_traders_some\": {\n+   \"role\": \"A frame's share of the trader sync: ships without a living captain crewed, at most 12 per call; true when all have been looked at.\",\n+   \"how\": \"Walks Galaxy.traders' keys from the cursor in the meta `sync_i`, crewing each captainless ship; stops after 12 crewed and saves the cursor (false). At the end resets the cursor, runs `_ships_gone` and returns true.\",\n+   \"why\": \"Crewing every new ship in one frame was a spike on a new game's first sync; spread over frames the cost stays flat.\",\n+   \"change\": \"The key list is taken anew each call, so a trader added or removed mid-walk shifts the cursor a little - harmless, the next pass catches it. Keep its crewing test the same as `_sync_traders`'.\",\n+   \"hash\": \"34edd51fcb13\"\n+  },\n+  \"func _ships_gone\": {\n+   \"role\": \"Puts ashore the people of ships that vanished since the last look, and remembers the ships there are now.\",\n+   \"how\": \"Every known trader no longer in Galaxy.traders has its crew logged, moved to no job and given no ship; then `_known_traders` is rebuilt from the current traders.\",\n+   \"why\": \"Galaxy adds and removes traders on its own; this keeps nobody aboard a ship that no longer exists.\",\n+   \"change\": \"Called at the end of both trader syncs; anything else a lost ship should do to its people goes here.\",\n+   \"hash\": \"946b94a0a874\"\n   }\n  }\n }",
+      "added": 21,
+      "removed": 0,
+      "title": "Lines 285,27",
+      "note": "+21 -0 lines."
+     }
+    ],
+    "added": 43,
+    "removed": 22
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/game/cosmos_game.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/game/cosmos_game.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -58,11 +58,11 @@ \n    \"change\": \"Called from Cosmos's base at build; keep it cheap when a game exists.\"\n   },\n   \"func snapshot\": {\n-   \"hash\": \"54c5be65452c\",\n+   \"hash\": \"b4b9105d8f07\",\n    \"role\": \"The game as a save dictionary, brought up to date from the running scene.\",\n-   \"how\": \"Copies the loaded state, refreshes the simulation sections, writes your position in map units, and notes where you are on foot (on a planet, in a port without your ship, your ship docked elsewhere), then hull, shields, a gas giant's air if you're in one (CosmosGas.save_into), and `extra` as `cosmos3d`.\",\n-   \"why\": \"Positions on a planet are saved planet-local because the world turns while you're away.\",\n-   \"change\": \"A new place you can be needs its own note in `extra` here and a reader in Cosmos; erase stale notes first, as the code does.\"\n+   \"how\": \"Copies the loaded state's other sections (not player, missions, quest, galaxy or cosmos3d - those are rebuilt), refreshes the simulation sections, writes your position in map units, and notes where you are on foot (on a planet, in a port without your ship, your ship docked elsewhere), then hull, shields, a gas giant's air if you're in one (CosmosGas.save_into), and `extra` as `cosmos3d`.\",\n+   \"why\": \"Positions on a planet are saved planet-local because the world turns while you're away. Deep-copying the whole old state, galaxy and all, only to replace most of it was 100+ ms.\",\n+   \"change\": \"A new place you can be needs its own note in `extra` here and a reader in Cosmos; erase stale notes first, as the code does. A new section rebuilt here belongs in the skipped list. The galaxy part shares containers with the live game - the background save copies it.\"\n   },\n   \"func save\": {\n    \"hash\": \"abd9ec81de55\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 58,11",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/life/cosmos_town.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/life/cosmos_town.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -736,10 +736,10 @@ \n   },\n   \"func _canal_mend\": {\n    \"role\": \"A town built before its vaults' decks were solid gets them in its solids now (till it's made again).\",\n-   \"how\": \"Once a build (the \\\"canal_mended\\\" meta): each deck's solid (TownCanal.deck_solid) added where it isn't already, into the grid's cells it covers.\",\n-   \"why\": \"Without them the street over a vault was no floor - you fell through it into the canal.\",\n-   \"change\": \"Cheap and once; drop it with the old towns' support.\",\n-   \"hash\": \"d653da812d20\"\n+   \"how\": \"Once a build (the \\\"canal_mended\\\" meta): each deck's solid (TownCanal.deck_solid) is checked against only the solids filed in its centre's grid cell, and added where it isn't already, into the grid's cells it covers.\",\n+   \"why\": \"Without them the street over a vault was no floor - you fell through it into the canal. Comparing with every solid of a city was 16 ms; the grid cell holds any duplicate.\",\n+   \"change\": \"Cheap and once; drop it with the old towns' support. Relies on solids being filed in the grid with the same 1 m margin.\",\n+   \"hash\": \"058ddb0099e5\"\n   }\n  }\n }",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 736,10",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/life/ship_crew.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/life/ship_crew.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -23,11 +23,11 @@ \n    \"change\": \"The gap between NEAR and FAR keeps a crew from flickering in and out at one distance.\"\n   },\n   \"func _far_from\": {\n-   \"hash\": \"264b24671723\",\n+   \"hash\": \"5754f05e19c4\",\n    \"role\": \"How far you are from a ship's insides, past its own size: 0 when you're aboard.\",\n    \"how\": \"Aboard if the walker's deck is these insides; else the distance from the game's focus (you on foot or your ship) in the insides' space, less 30 m.\",\n-   \"why\": \"Measured from what you are now (walking or flying), so a crew is there before you can see in.\",\n-   \"change\": \"The 30 m allowance is roughly a ship's half length; big ships may want more.\"\n+   \"why\": \"Measured from what you are now (walking or flying), so a crew is there before you can see in. The walker is held untyped because a jump frees it - a typed variable errored on the freed instance.\",\n+   \"change\": \"The 30 m allowance is roughly a ship's half length; big ships may want more. Keep the walker untyped and checked with is_instance_valid.\"\n   },\n   \"func _cosmos\": {\n    \"hash\": \"d066e1abea20\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 23,11",
+      "note": "+3 -3 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 3
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/life/town_civic.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/life/town_civic.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -130,11 +130,11 @@ \n    \"change\": \"None.\"\n   },\n   \"func of\": {\n-   \"hash\": \"b2e23c244800\",\n+   \"hash\": \"fa03676871bb\",\n    \"role\": \"Town t's civic entries, from its plan (cached).\",\n-   \"how\": \"Town t's civic entries, from its plan (cached).\",\n-   \"why\": \"The people and the talk read the plan, not the built meshes.\",\n-   \"change\": \"None.\"\n+   \"how\": \"Reads the town's site and whether its planet is a river world (a rocky world with sea 1), and asks TownPlaces.plan with that flag, returning its civic list.\",\n+   \"why\": \"The people and the talk read the plan, not the built meshes. The river flag must match the one the town was built with, or the plan cache misses and replans it - 19 ms each call.\",\n+   \"change\": \"If TownPlaces.plan gains another argument the town is built with, pass it here too.\"\n   },\n   \"func stale\": {\n    \"hash\": \"c8e6db58c970\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 130,11",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/models/cargo_hatch.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/models/cargo_hatch.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -30,11 +30,11 @@ \n    \"change\": \"Change the boxes for another look; keep the hinge at the origin.\"\n   },\n   \"func step\": {\n-   \"hash\": \"2fcc1038911d\",\n-   \"role\": \"Each frame: moves the hatch toward where it is going, makes the doors if needed and poses them, and drives the floodlight.\",\n-   \"how\": \"Drops the old single \\\"CargoHatch\\\" node if a ship still has one, moves \\\"cargo_k\\\" toward \\\"cargo_to\\\" by delta over OPEN_TIME, then calls _parts, _pose and _lamp.\",\n-   \"why\": \"Time-paced so it takes the same seconds at any frame rate; the old leaf removed so a running game changes over without a restart.\",\n-   \"change\": \"The work is in the three calls. Change the speed with OPEN_TIME.\"\n+   \"hash\": \"35e73c815397\",\n+   \"role\": \"Each frame: moves the hatch toward where it is going, makes the doors if needed and poses them, and drives the floodlight - or does nothing when the hatch is settled and was looked at recently.\",\n+   \"how\": \"Returns early when `idle` says so; otherwise drops the old single \\\"CargoHatch\\\" node if a ship still has one, moves \\\"cargo_k\\\" toward \\\"cargo_to\\\" by delta over OPEN_TIME, then calls _parts, _pose and _lamp.\",\n+   \"why\": \"Time-paced so it takes the same seconds at any frame rate; the old leaf removed so a running game changes over without a restart; the idle check keeps a port full of shut hatches nearly free.\",\n+   \"change\": \"The work is in the three calls. Change the speed with OPEN_TIME. A change to a hatch's parts while it's settled shows within half a second.\"\n   },\n   \"func _lamp\": {\n    \"role\": \"The floodlight over the hatch: a hood and a spot light that lights the doorway and the stair while it is open.\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 30,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -194,6 +194,13 @@ \n    \"why\": \"Separate, so the rails can lie down in the stringers and rise as the stair is let down.\",\n    \"change\": \"Change the post spacing or height here; the rise is in _pose.\",\n    \"hash\": \"9e5428fd51b9\"\n+  },\n+  \"func idle\": {\n+   \"role\": \"Whether a settled hatch can skip this frame: true while it's neither moving nor due its twice-a-second look.\",\n+   \"how\": \"Moving (cargo_k not at cargo_to): clears the \\\"cargo_chk\\\" time and returns false. Settled: true until that time, then sets the next one 400-600 ms ahead (spread by the ship's instance id) and returns false once.\",\n+   \"why\": \"Each ship's signature and pose were 0.02 ms a frame, a port's twenty ships 0.4 ms, for doors that weren't moving. The spread keeps the ships from all looking in the same frame.\",\n+   \"change\": \"State is in the ship's metas, so it hot-reloads. Anything that must react the same frame while settled should set cargo_chk to 0.\",\n+   \"hash\": \"6949858c839a\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 194,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 12,
+    "removed": 5
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/models/cosmos_warm.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/models/cosmos_warm.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -25,11 +25,11 @@ \n    \"change\": \"New draws go in the list at the end (and in ON_WORKER if heavy, and a name in NAMES); new background builds (`start()` calls) go with the others. Headless runs free it at once.\"\n   },\n   \"func _process\": {\n-   \"hash\": \"6f061c359ff3\",\n-   \"role\": \"Runs the queued draws (heavy ones on a worker), shows what they added a few at a time, then tidies up and frees the drawn things a few a frame before freeing itself - or, wound down, ends early the same way.\",\n-   \"how\": \"Takes finished loads. Once ending, frees `FREE_PER_FRAME` of `_ending` a frame, then itself. A worker draw running: when done, puts its holder in the viewport, runs `_post`, hides the new geometry into `_reveal`. Redraws `_text`'s control while sizes are left. With all drawn and loads in, keeps every drawn material and the `keep`-marked labels in a hidden node and starts ending. Else waits for the noise texture, shows `REVEAL_PER_FRAME` of `_reveal`, or pops the next draw (noting it in `_now` for the work bar): an ON_WORKER one (desktop) starts a pool task into a new holder; others run now and their new geometry is hidden into `_reveal`. Wound down (wind_down): waits for a worker draw still running without blocking, drops what's left to show, and starts ending.\",\n-   \"why\": \"A draw that adds several things would compile all their pipelines in one frame; hiding them and showing a couple a frame spreads those compiles. Building the heavy draws on a worker takes their tens of milliseconds off the title's frames, and freeing a few a frame avoids a 0.1 s frame at the end. Keeping the materials keeps their compiled shaders alive for the run.\",\n-   \"change\": \"Don't free materials or nodes drawn here early; anything whose own material must persist should be marked with the `keep` meta. A draw that sets visibility itself should know it will be hidden and re-shown. `_log` prints each draw's time, and for a worker draw how long putting its holder in and its `_post` took.\"\n+   \"hash\": \"fdc94c865f84\",\n+   \"role\": \"Runs the queued draws (heavy ones on a worker), runs their main-thread leftovers one a frame, shows what they added a few at a time, then tidies up and frees the drawn things a few a frame before freeing itself - or, wound down, ends early the same way.\",\n+   \"how\": \"Takes finished loads. Once ending, frees `FREE_PER_FRAME` of `_ending` a frame, then itself. Else runs one call from the `post_q` meta if any. A worker draw running: when done, puts its holder in the viewport, moves its `_post` calls onto `post_q`, hides the new geometry into `_reveal`. With the queue drawn (or wound down), sets the Engine meta `warm_built` so the game's scripts may load. With all drawn and loads in, keeps every drawn material and the `keep`-marked labels in a hidden node and starts ending. Else waits for the noise texture, shows `REVEAL_PER_FRAME` of `_reveal`, or pops the next draw: an ON_WORKER one (desktop) starts a pool task into a new holder; others run now and their new geometry is hidden into `_reveal`.\",\n+   \"why\": \"A draw that adds several things would compile all their pipelines in one frame; hiding them and showing a couple a frame spreads those compiles. Building the heavy draws on a worker takes their tens of milliseconds off the title's frames; their posted calls one a frame, because a town's people's clips mended all at once were a 47 ms frame. Freeing a few a frame avoids a 0.1 s frame at the end; keeping the materials keeps their compiled shaders alive.\",\n+   \"change\": \"Don't free materials or nodes drawn here early; anything whose own material must persist should be marked with the `keep` meta. `post_q` is a meta so it hot-reloads; keep each posted call small. `_log` prints each draw's time, and for a worker draw how long putting its holder in took.\"\n   },\n   \"func _preloads\": {\n    \"hash\": \"655c5c6563cc\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 25,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -72,11 +72,11 @@ \n    \"change\": \"Only `_ready` and `tick_loads` should call it.\"\n   },\n   \"func tick_loads\": {\n-   \"hash\": \"f5dc3f927af0\",\n-   \"role\": \"Collects finished background loads and starts the later set once the first is in; true when all are in.\",\n-   \"how\": \"Takes each first path; once all are in, asks for the later set (once) and takes those.\",\n-   \"why\": \"The title and the game both call it (the game every half second via cw_frame), so loads land even after the title's node is gone.\",\n-   \"change\": \"Keep it cheap: it's polled. The order (first, then later) is the point.\"\n+   \"hash\": \"f889ff6e674f\",\n+   \"role\": \"Collects finished background loads - the game's scripts, the first set, then the later set once the first is in; true when the first and later sets are all in.\",\n+   \"how\": \"Ticks `_game_scripts`, takes each first path; once all are in, asks for the later set (once) and takes those for at most 2 ms a call, marking the Engine meta `warm_later_in` once they're all in so they aren't looked over again.\",\n+   \"why\": \"The title and the game both call it (the game every half second via cw_frame), so loads land even after the title's node is gone. Taking a finished load can finish it on the main thread, so only a few a frame.\",\n+   \"change\": \"Keep it cheap: it's polled. The order (first, then later) is the point. The 2 ms budget and the `warm_later_in` meta keep it off the frame time.\"\n   },\n   \"func _take\": {\n    \"hash\": \"9c0d1e63b7dd\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 72,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -86,11 +86,11 @@ \n    \"change\": \"A failed load counts as done (it's not waited for) - check the log if a model is missing.\"\n   },\n   \"func loads_done\": {\n-   \"hash\": \"793e382a6be3\",\n-   \"role\": \"Whether the first set of loads is in - what Cosmos's build waits for.\",\n-   \"how\": \"Ticks the loads and checks each first path.\",\n-   \"why\": \"A `load()` of something still loading blocks the frame until it finishes - a second or more in a browser - so the build waits a frame at a time instead.\",\n-   \"change\": \"Called from cw_base's build loop; adding to the first set lengthens that wait.\"\n+   \"hash\": \"ca8848a6fd85\",\n+   \"role\": \"Whether the first set of loads and the game's scripts are in - what Cosmos's build waits for.\",\n+   \"how\": \"Ticks the loads, waits for `_game_scripts` (once they've been asked for), then checks each first path.\",\n+   \"why\": \"A `load()` of something still loading blocks the frame until it finishes - a second or more in a browser - so the build waits a frame at a time instead; the game's scripts compile under the veil rather than in a frame of play.\",\n+   \"change\": \"Called from cw_base's build loop; adding to the first set or GAME_SCRIPTS lengthens that wait.\"\n   },\n   \"func _preloads_in\": {\n    \"hash\": \"ab6f24f0affe\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 86,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -268,10 +268,10 @@ \n    \"change\": \"Keep it in step with the game's own material and mesh layout for each thing: if the game changes either, change this too, or the first sight hitches again. A new Arachne shader or material goes here beside the others.\"\n   },\n   \"func _walker\": {\n-   \"hash\": \"c28d43186d1e\",\n+   \"hash\": \"7e7b37344c0d\",\n    \"role\": \"Warms you on foot: the automaton's merged, skinned model, its dust, jet flames, shield, the port glass, and the editor overlays' materials.\",\n-   \"how\": \"Instances the player model into `_dest`, merges it with `CosmosModels.apply`, has its clips smoothed on the main thread (`_on_main`), then puts each effect and overlay material. Dresses the walker's model with a helmet and a buckler so their material and the field's shader compile at the title, and starts every equipment look building on a worker (EquipRig.warm).\",\n-   \"why\": \"Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame. Smoothing clips edits animations shared with models in the tree, so it waits for the main thread.\",\n+   \"how\": \"Instances the player model into `_dest`, merges it with `CosmosModels.apply`, has its clips mended a clip at a time on the main thread (Stage3D.smooth_steps through `_on_main`), then puts each effect and overlay material. Dresses the walker's model with a helmet and a buckler so their material and the field's shader compile at the title, and starts every equipment look building on a worker (EquipRig.warm).\",\n+   \"why\": \"Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame. Mending clips edits animations shared with models in the tree, so it waits for the main thread, one clip a frame.\",\n    \"change\": \"Skipped if the model isn't built. New effects on the walker go here.\"\n   },\n   \"func _creature\": {",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 268,10",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -282,17 +282,17 @@ \n    \"change\": \"Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again.\"\n   },\n   \"func _pirate\": {\n-   \"hash\": \"144b2f7b8dae\",\n+   \"hash\": \"a4df67077b3c\",\n    \"role\": \"Warms the pirate's merged model and clips.\",\n-   \"how\": \"Instances it into `_dest`, merges via `CosmosModels.apply`, and has its clips smoothed on the main thread (`_on_main`).\",\n+   \"how\": \"Instances it into `_dest`, merges via `CosmosModels.apply`, and has its clips mended one a frame on the main thread (Stage3D.smooth_steps through `_on_main`).\",\n    \"why\": \"Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.\",\n    \"change\": \"Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again.\"\n   },\n   \"func _citizen\": {\n-   \"hash\": \"f7069b441ce2\",\n+   \"hash\": \"868ed618a5de\",\n    \"role\": \"Warms townspeople: a recoloured automaton, the Minoan android with each weapon set, the guard, Kilon Alios, the skeleton, the demon and the Minotaur (its labrys gear merged on).\",\n-   \"how\": \"Instances each into `_dest` with `CosmosModels.apply` (recolour, hidden weapon parts) and has its clips smoothed on the main thread (`_on_main`).\",\n-   \"why\": \"Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame.\",\n+   \"how\": \"Instances each into `_dest` with `CosmosModels.apply` (recolour, hidden weapon parts) and has its clips mended one a frame on the main thread (Stage3D.smooth_steps through `_on_main`).\",\n+   \"why\": \"Drawing once compiles its shader and pipelines now, at the title, rather than the first time it comes into view. Built on a worker (ON_WORKER) into a holder, so its making costs the title no frame; all their clips mended at once was a 47 ms frame.\",\n    \"change\": \"Each recolour or hidden-part combination makes its own material; add new combinations people wear.\"\n   },\n   \"func _town\": {",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 282,17",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -470,16 +470,16 @@ \n    \"hash\": \"50759b498ba6\"\n   },\n   \"const MMC\": {\n-   \"hash\": \"3b179abeb7a0\",\n-   \"role\": \"MMC (mm_compat.gd, loaded by path): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer, as the game's do. Then what's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` - the scene, scripts and HUD a new game needs first (the game waits for them); `LATER` - the menus, loaded after; with them MEGA: the megaships' scripts (loaded by path), loaded on a thread with LATER. The characters aren't here: they're made by code, not loaded (Stage3D.warm).\",\n-   \"change\": \"Add a path to the list matching when it's first needed. Raising `PER_FRAME` finishes sooner but lengthens title frames.\"\n+   \"hash\": \"13a4cd7fedef\",\n+   \"role\": \"MMC (mm_compat.gd, loaded by path): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer, as the game's do. Then what's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` - the scene, scripts and HUD a new game needs first (the game waits for them); `MEGA` - the megaships' scripts, loaded on a thread with `LATER` (the menus, after the first set); `GAME_SCRIPTS` - the game's other by-path scripts (looks, pages, sea and station pieces), loaded on threads only once the warm-up's own worker builds are in. The characters aren't here: they're made by code, not loaded (Stage3D.warm).\",\n+   \"change\": \"Add a path to the list matching when it's first needed; a new script loaded by path in play belongs in GAME_SCRIPTS, or its first load() compiles it in a frame (40-170 ms). Raising `PER_FRAME` finishes sooner but lengthens title frames.\"\n   },\n   \"func _spells\": {\n    \"role\": \"Draws the spells' looks once: a lightning arc's ribbon and the Aegis Dome (spell_look.gd).\",\n-   \"how\": \"_put each with its material, per-instance fade set.\",\n-   \"why\": \"Their shaders compiled at the title, not in the frame of the first cast.\",\n-   \"change\": \"A new spell material goes here.\",\n-   \"hash\": \"586ed07c46d6\"\n+   \"how\": \"While spell_look.gd is still loading on a thread (or not yet asked for and not cached), asks for it and puts itself back on the queue - up to 900 tries; then loads it and _puts each look with its material, per-instance fade set.\",\n+   \"why\": \"Their shaders compiled at the title, not in the frame of the first cast; a load() of the script while it compiled on a thread waited 100+ ms.\",\n+   \"change\": \"A new spell material goes here. The try count is a meta; after 900 tries it loads anyway rather than never drawing.\",\n+   \"hash\": \"1536fc744fdf\"\n   },\n   \"func _jump\": {\n    \"role\": \"Draws the hyperdrive's shaders once at the title: the tunnel and a trader's jump flash.\",",
+      "added": 7,
+      "removed": 7,
+      "title": "Lines 470,16",
+      "note": "+7 -7 lines."
+     },
+     {
+      "diff": "@@ -487,6 +487,13 @@ \n    \"why\": \"Their shaders compile here rather than in the frame of your first jump or the first trader's flash.\",\n    \"change\": \"Keep the shader paths in step with hyperdrive.gd / hyper_tunnel.gd; a new uniform used per instance should be set here too.\",\n    \"hash\": \"fb9839225723\"\n+  },\n+  \"func _game_scripts\": {\n+   \"role\": \"Loads GAME_SCRIPTS on threads once the warm-up's worker builds are done; true when they're all in (or not wanted).\",\n+   \"how\": \"Nothing on the web, before the Engine meta `warm_built` or after `warm_gs_in`. Asks for all of them once (`warm_gs_asked`), then takes each; when all are in sets `warm_gs_in`.\",\n+   \"why\": \"Each of these scripts compiled at its first load() in play - 40-170 ms frames. Asked for while the creatures' meshes were still being built on workers, the compiles starved those builds, so they wait for `warm_built`.\",\n+   \"change\": \"State is in Engine metas, so it survives the title's node and hot reloads. `loads_done` waits on it under the veil; a script that fails to load should still count as taken, or the veil waits.\",\n+   \"hash\": \"a90cb0108c49\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 487,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 37,
+    "removed": 30
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/models/ship_rig.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/models/ship_rig.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -48,11 +48,11 @@ \n    \"change\": \"Skips freed or missing nodes, so a half-removed ship is safe.\"\n   },\n   \"func turn\": {\n-   \"hash\": \"38f36bbd98b0\",\n+   \"hash\": \"f9197c94d991\",\n    \"role\": \"Animates what turns on its own, like a radar, while the ship's parts are out.\",\n-   \"how\": \"Advances the rig's time and reapplies the frames, only if posed and something spins.\",\n-   \"why\": \"Callers run it every frame; the early return keeps it free for ships without spinners.\",\n-   \"change\": \"Spinning parts are those with a \\\"spin\\\" move in ShipKit.\"\n+   \"how\": \"Advances the rig's time; if the camera is over 300 m off, sums the frames' time in the rig's \\\"acc\\\" and poses only once it reaches 0.1 s; otherwise reapplies the frames every call. Only if posed and something spins.\",\n+   \"why\": \"Callers run it every frame; the early return keeps it free for ships without spinners, and far ships posed ten times a second - a port's radars were 150 part poses a frame - look the same from that far.\",\n+   \"change\": \"Spinning parts are those with a \\\"spin\\\" move in ShipKit. The 300 m and 0.1 s are the trade-off between smoothness and cost; the time keeps running so far spinners don't lag.\"\n   },\n   \"func out\": {\n    \"hash\": \"2e37f5536cad\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 48,11",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/models/stage3d.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/models/stage3d.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -260,6 +260,13 @@ \n    \"why\": \"A ResourceLoader.load inside a worker task of ours held the game's exit: quitting while it ran, the engine waited for the task and the task for the main thread, so the game never closed (the mods test's quick start-and-quit hung). The engine's own threaded loader is safe at exit.\",\n    \"change\": \"Use it for anything else warm reads from disk. Pass CACHE_MODE_IGNORE so a re-bake isn't hidden by a cached copy.\",\n    \"hash\": \"08d3be0e5284\"\n+  },\n+  \"func smooth_steps\": {\n+   \"role\": \"The same mending as `smooth_clips`, cut into pieces: a callable per clip, then one that puts in the clip files.\",\n+   \"how\": \"If the model was already mended (or is being), only the `use_clips` call; else marks it in `_smoothed` and returns, for each clip not keyed by hand, a call that runs `smooth_animation` and `ease_steps` (60 degree limit on loops, 100 otherwise), then `use_clips`.\",\n+   \"why\": \"CosmosWarm runs the pieces one a frame at the title: a model's whole mending in one go was a 47 ms frame.\",\n+   \"change\": \"Keep its per-clip work the same as `smooth_clips`'. The model counts as mended as soon as the steps are made, so the caller must run them all.\",\n+   \"hash\": \"47ef0e4f611d\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 260,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 0
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/player/cosmos_ship.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/player/cosmos_ship.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -196,10 +196,10 @@ \n   },\n   \"func _build\": {\n    \"role\": \"Builds the ship as the design you own has it: the Atrapos's hand-made hull and rooms, or another design's (`_build_fitted`).\",\n-   \"how\": \"Notes the hull spec and its plan signature in metas (hull_spec, hull_plan); for the Atrapos adds the MinoanShip hull if its worker's done (else a 52 m box), a glow and plume per nacelle (`_nozzles`) and CosmosShipInterior.\",\n-   \"why\": \"The game never waits for the hull: a stand-in shows for a moment; the plan meta lets `_hull_heal` notice a different design later.\",\n-   \"change\": \"The Atrapos's nozzles come from MinoanShip.NACELLES; another design's path is `_build_fitted`.\",\n-   \"hash\": \"e667e919f25a\"\n+   \"how\": \"Notes the hull spec and its plan signature in metas (hull_spec, hull_plan); for the Atrapos adds the MinoanShip hull if its worker's done (else a 52 m box), a glow and plume per nacelle (`_nozzles`) and CosmosShipInterior - its rooms built now unless the Cosmos has the `ship_rooms_later` meta (a game's build, which puts them in a step later through `parts_in`).\",\n+   \"why\": \"The game never waits for the hull: a stand-in shows for a moment; the plan meta lets `_hull_heal` notice a different design later. Hull and rooms in one frame of the game's build was 45 ms, so the build splits them.\",\n+   \"change\": \"The Atrapos's nozzles come from MinoanShip.NACELLES; another design's path is `_build_fitted`. Anything that skips the rooms here must make sure `parts_in` runs later.\",\n+   \"hash\": \"77b5b7cf1011\"\n   },\n   \"var _accent\": {\n    \"hash\": \"25c923556733\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 196,10",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/player/cosmos_ship_interior.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/player/cosmos_ship_interior.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -231,18 +231,18 @@ \n    \"change\": \"The meshes are ShipInteriorLook's; the gates' count follows the two decks.\"\n   },\n   \"func _lift_process\": {\n-   \"hash\": \"c1a47e6800de\",\n+   \"hash\": \"db54e5f25ff2\",\n    \"role\": \"Each frame: moves the lift along and slides each gate down into its slot while the platform stands at its deck.\",\n-   \"how\": \"Finds you (the walker on this deck) in ship space, asks ShipInteriorLook.lift_step for the platform's height (its state in this node's metas), places the platform, eases each gate's \\\"open\\\" meta and lowers it by it.\",\n-   \"why\": \"Stand on it and it carries you; come to its gate and it comes to you; the gates keep you from stepping into an empty shaft.\",\n+   \"how\": \"Finds you (the walker on this deck, held untyped and checked valid) in ship space, asks ShipInteriorLook.lift_step for the platform's height (its state in this node's metas), places the platform, eases each gate's \\\"open\\\" meta and lowers it by it.\",\n+   \"why\": \"Stand on it and it carries you; come to its gate and it comes to you; the gates keep you from stepping into an empty shaft. The walker is untyped because one freed in a jump can't be assigned to a typed variable.\",\n    \"change\": \"The ride's rules and speed are in lift_step / LIFT_TIME; the gates' speed is the 2.5 here.\"\n   },\n   \"func plan_sig\": {\n-   \"hash\": \"8ba6327626ad\",\n-   \"role\": \"A signature of the layout the build follows: the rooms, stair, lift, terminals, hologram, lamps, blocks, the cabins, the lounge's windows and the hold's plan.\",\n-   \"how\": \"The md5 of those constants as text - ShipInteriorLook.RECESS, CABINS, MinoanShip.LOUNGE_PORTS, hold_plan() and CONTAINER among them.\",\n-   \"why\": \"Changed by new code, it tells a running ship to remake itself (`_heal`) - live code, no new game needed.\",\n-   \"change\": \"Add any new layout constant that the build or the walking depends on, or edits to it won't reach a running game.\"\n+   \"hash\": \"ea9f69e974f2\",\n+   \"role\": \"A signature of the layout the build follows, cached for a second.\",\n+   \"how\": \"Returns the Engine meta `ship_plan_sig` if it was made under a second ago; else makes it anew with `_plan_sig_now` and notes the time.\",\n+   \"why\": \"`_heal` reads it every frame and the md5 was 0.4 ms a frame; new code is still noticed within a second.\",\n+   \"change\": \"The constants it covers are in `_plan_sig_now`. The cache is an Engine meta, so it's shared by every ship interior and survives hot reloads.\"\n   },\n   \"func _heal\": {\n    \"hash\": \"6243381efc47\",",
+      "added": 8,
+      "removed": 8,
+      "title": "Lines 231,18",
+      "note": "+8 -8 lines."
+     },
+     {
+      "diff": "@@ -292,6 +292,13 @@ \n    \"why\": \"One look for containers in every hold.\",\n    \"change\": \"Another place a container may stand is another transform.\",\n    \"hash\": \"d3422a01bd96\"\n+  },\n+  \"func _plan_sig_now\": {\n+   \"role\": \"The layout signature itself: the rooms, stair, lift, terminals, hologram, lamps, blocks, the cabins, the lounge's windows and the hold's plan.\",\n+   \"how\": \"The md5 of those constants as text - ShipInteriorLook.RECESS, CABINS, MinoanShip.LOUNGE_PORTS, hold_plan() and CONTAINER among them.\",\n+   \"why\": \"Changed by new code, it tells a running ship to remake itself (`_heal`) - live code, no new game needed.\",\n+   \"change\": \"Add any new layout constant that the build or the walking depends on, or edits to it won't reach a running game.\",\n+   \"hash\": \"6d4cde823ad8\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 292,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 15,
+    "removed": 8
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -13,11 +13,11 @@ \n    \"change\": \"Add branches for new actions with the right context guard. Order matters: build keys come last so they don't shadow others.\"\n   },\n   \"func _build_game_hud\": {\n-   \"hash\": \"327e24b542eb\",\n-   \"role\": \"Builds the HUD: the 2D-made hud scene bound to proxies for the 3D game, plus the bottom-right icons for inventory, map and guide.\",\n-   \"how\": \"Adds the ship proxy and map mirror, instantiates hud.tscn, binds toolbar slots to `_use_slot`, gives the gauge your hull's outline (the proxy's sprite: the 3D model from above), hides the click-to-fly hint and the mining panel, then places three icon buttons with their keys.\",\n-   \"why\": \"Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for.\",\n-   \"change\": \"Called once by cw_base. Add icons to the `icons` list (name, icon, label, key, tip, action); spacing is 56 px.\"\n+   \"hash\": \"32ccd93ffd8d\",\n+   \"role\": \"Builds the HUD: the 2D-made hud scene bound to proxies for the 3D game, plus the bottom-right icons for inventory, map and guide. A coroutine, over several loading steps.\",\n+   \"how\": \"Adds the ship proxy and map mirror; then, a `_stage` apart, instantiates hud.tscn, adds it, binds it (toolbar slots to `_use_slot`, the gauge your hull's outline from the proxy's sprite, the click-to-fly hint and mining panel hidden), and places three icon buttons with their keys.\",\n+   \"why\": \"Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for. Made, added and bound in one frame was 35 ms.\",\n+   \"change\": \"Called once by cw_base, which awaits it. `hud2d` is set only once the HUD is made, so nothing may read it before the build gets past this. Add icons to the `icons` list (name, icon, label, key, tip, action); spacing is 56 px.\"\n   },\n   \"func within_news\": {\n    \"hash\": \"8fb7efb5e69a\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 13,11",
+      "note": "+5 -5 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 5
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos/cw_base.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos/cw_base.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -48,11 +48,11 @@ \n    \"change\": \"Tests and tools may wait on it; keep it a single-frame wait. The line printed is where the slow step ended (its `await _stage()`).\"\n   },\n   \"func _build\": {\n-   \"hash\": \"d2e39bbc2591\",\n+   \"hash\": \"1427bdb9e98e\",\n    \"role\": \"Builds the whole star system and the player's view, a piece a frame, under the loading veil.\",\n-   \"how\": \"Waits for the title's background loads, starts your hull, rooms and the flying empires' hulls on workers, then adds the environment, star, planets (their town sites worked out on a worker first), stations, the megaship fleet, lairs, the exits (`make_exits`), rock fields, the mining beam and the rings' ice, ship, camera, HUDs and the helper systems (sandbox, caravans, sea, builds, veins, gas giants, weather, underwater, tutorial, target view), awaiting `_stage` between pieces. A `floating` station becomes a CosmosGasBase in its gas giant (`_floating`). Last it reveals the HUD piece by piece, sets `built`, tells the hyperdrive it has `arrived` (the tunnel breaks into this star's light), and after a jump starts the arrival autosave 0.4 s on.\",\n-   \"why\": \"Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame. Floating bases ride inside their giant's frame, so they can't use the free co-orbit. The arrival autosave written at once was a 174 ms frame.\",\n-   \"change\": \"Add new parts in order with an `await _stage()` after anything heavy; register moving things with `_orbit_body` (or `_floating`). Run `fps_test.py loading` after (only on \\\"optimise\\\").\"\n+   \"how\": \"Waits for the title's background loads (and the game's scripts), starts your hull, rooms and the flying empires' hulls on workers, then adds the environment and star; the palaces' plans start on a worker (CosmosStation.plans_ahead) while the planets are set up (their town sites worked out on a worker first), and are taken (plans_in) before the stations. Then the megaship fleet, lairs, exits (`make_exits`), rock fields, the mining beam and the rings' ice; the ship (its rooms in a step of their own: the `ship_rooms_later` meta, then `parts_in`), camera, the helper systems, the pause menu and the game HUD (awaited, over several steps). A `floating` station becomes a CosmosGasBase in its gas giant (`_floating`). Last it reveals the HUD piece by piece, sets `built`, tells the hyperdrive it has `arrived`, and after a jump starts the arrival autosave 0.4 s on.\",\n+   \"why\": \"Doing it all in one frame would freeze the game for seconds; each step's first draw and compile gets its own frame. The palace plans and the ship's rooms were 45 ms frames each when made inline. Floating bases ride inside their giant's frame, so they can't use the free co-orbit. The arrival autosave written at once was a 174 ms frame.\",\n+   \"change\": \"Add new parts in order with an `await _stage()` after anything heavy; work that can run on a worker starts early and is waited for with Jobs.done a frame at a time. Register moving things with `_orbit_body` (or `_floating`). Run `fps_test.py loading` after (only on \\\"optimise\\\").\"\n   },\n   \"func start_noise\": {\n    \"hash\": \"10974177760e\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 48,11",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos_npc_interior.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos_npc_interior.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -17,10 +17,10 @@ \n   },\n   \"func setup\": {\n    \"role\": \"Starts a ship's insides: its hull and doorway read, its rooms made on a worker.\",\n-   \"how\": \"Notes the ship and empire, an edit key for the Live Editor, the hull mesh carrying its shell, the ramp info; queues TraderInteriorLook.make (soon for your own ship - CosmosShip - else low priority).\",\n-   \"why\": \"Interiors are made only when wanted, never in a frame.\",\n-   \"change\": \"args_of lists what the look reads.\",\n-   \"hash\": \"16dcc1b1acc4\"\n+   \"how\": \"Notes the ship and empire, an edit key for the Live Editor, the hull mesh carrying its shell, the ramp info; makes an empty dictionary `_out` and queues the static `_job` (CosmosNpcInterior._job bound to it and the args) to fill it - soon for your own ship (CosmosShip), else low priority.\",\n+   \"why\": \"Interiors are made only when wanted, never in a frame. The job writes only into the captured dictionary, never into this node, so it can outlive the interior safely.\",\n+   \"change\": \"args_of lists what the look reads. Keep the job static and free of references to the node, and bind it through the class name (CosmosNpcInterior._job), not get_script(): a subclass's script (YourHullInterior) doesn't find the inherited static, and the job did nothing.\",\n+   \"hash\": \"178da06efbc3\"\n   },\n   \"func args_of\": {\n    \"hash\": \"76d07a0883d3\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 17,10",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -44,11 +44,11 @@ \n    \"change\": \"Must stay thread-safe; edit the look, not this.\"\n   },\n   \"func _exit_tree\": {\n-   \"hash\": \"62acc1b50535\",\n-   \"role\": \"Waits for the build job if the ship leaves before it finished.\",\n-   \"how\": \"Jobs.wait on the task.\",\n-   \"why\": \"Worker tasks must always be waited for, or they write into a freed node.\",\n-   \"change\": \"Add any new background task here.\"\n+   \"hash\": \"e026e581e619\",\n+   \"role\": \"Lets go of the build job if the ship leaves before it finished.\",\n+   \"how\": \"Jobs.drop on the task: collected once done, not waited for.\",\n+   \"why\": \"The job only fills its own dictionary, so it's safe to leave it running; waiting for it here was a 360 ms frame on a jump.\",\n+   \"change\": \"A new background task that touches the node itself must still be waited for; one like `_job`, writing only into its own data, can be dropped.\"\n   },\n   \"func _process\": {\n    \"hash\": \"d713c4fea28d\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 44,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -327,6 +327,13 @@ \n    \"how\": \"From the count and the styles kept (ContainerLook.hold_styles) it makes a key; if that's what's drawn, nothing. Else it draws via ContainerLook.draw (HoldContainers0..2, a MultiMesh per style) and keeps the blocks they take in the hold.\",\n    \"why\": \"One draw a style, and only when the count or the styles change.\",\n    \"change\": \"The container's look is ContainerLook's; the layout is the slot list.\"\n+  },\n+  \"func _job\": {\n+   \"role\": \"The worker's side of the build: the rooms made and merged into the dictionary it was given.\",\n+   \"how\": \"Calls `_make(args)` and merges its result into `out`.\",\n+   \"why\": \"Static and writing only into its own dictionary, so a ship freed mid-build (a jump) leaves nothing for it to touch - it can be dropped rather than waited for.\",\n+   \"change\": \"Only data in and out: no nodes, no scene tree. The main thread sees the result once `out` is filled and the task is done.\",\n+   \"hash\": \"e83ec03731a5\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 327,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 16,
+    "removed": 9
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos_npc_ship.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos_npc_ship.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -286,11 +286,11 @@ \n    \"change\": \"Written by cargo_hatch.gd's `step`.\"\n   },\n   \"func _cargo_step\": {\n-   \"hash\": \"8f70642e12d2\",\n+   \"hash\": \"20af9d7c3044\",\n    \"role\": \"(Each frame) Steps the cargo hatch's leaves of this ship.\",\n-   \"how\": \"Reads the hatch from the ship's layout; if there is one, calls cargo_hatch.gd's step with the holder, the faction and the delta.\",\n-   \"why\": \"The hatch is one thing moved by one script, far off or near.\",\n-   \"change\": \"A change to how it moves is cargo_hatch.gd's.\"\n+   \"how\": \"Returns at once while the hatch is settled and its next look (the \\\"cargo_chk\\\" meta CargoHatch.idle sets) isn't due; else reads the hatch from the ship's layout and, if there is one, calls cargo_hatch.gd's step with the holder, the faction and the delta.\",\n+   \"why\": \"The hatch is one thing moved by one script, far off or near. The early return skips even the layout lookup for a port's many settled ships.\",\n+   \"change\": \"A change to how it moves is cargo_hatch.gd's; keep the early test in step with CargoHatch.idle's metas.\"\n   },\n   \"const SIM_REF\": {\n    \"role\": \"The scale from a design's numbers to 3D (the Atrapos's 100 hull, 100 shields, 420 speed stand for CosmosShip's MAX_HULL, MAX_SHIELD, MAX_SPEED), the share of hull and shields NPCs get, the Minoans' Atrapos id, and what each kind of ship flies (`FLIES`: classes drawn one at a time, or a civil role).\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 286,11",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos_planet.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos_planet.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -40,10 +40,10 @@ \n    \"change\": \"Their flats level the ground and water keeps off them, so they must be set before the first patch or the water task starts.\"\n   },\n   \"func setup\": {\n-   \"hash\": \"04edc38a3181\",\n+   \"hash\": \"df7e063ce2f4\",\n    \"role\": \"Makes the planet from its galaxy record: shape, saved digs, its look and every layer around it, and starts the background builds.\",\n-   \"how\": \"Gas giants get a banded ball, maybe rings, and air, then stop. Rocky worlds get the terrain material, towns (and any harbours worked out ahead, stored with SeaPorts) and the towns' flats, then the water - from the cache (and the harbours levelled by `_sea_dry`) or a worker task - the caves task once water is ready, flora designed on a worker, six root patches (built once water is in), sea, clouds, weather and atmosphere.\",\n-   \"why\": \"The order matters: towns before water and ground (both avoid them), water before the harbours (a river through a yard drops it) and before the ground (rivers carve it), the saved digs before any patch.\",\n+   \"how\": \"Gas giants get a banded ball, maybe rings, and air, then stop. Rocky worlds get the terrain material, towns (and any harbours worked out ahead, stored with SeaPorts) and the towns' flats (kept in the meta `town_flats` and a copy set on the shape), then the water - from the cache (and the harbours levelled by `_sea_dry`) or a worker task - the caves task once water is ready, flora designed on a worker, six root patches (built once water is in), sea, clouds, weather and atmosphere.\",\n+   \"why\": \"The order matters: towns before water and ground (both avoid them), water before the harbours (a river through a yard drops it) and before the ground (rivers carve it), the saved digs before any patch. The towns' flats are kept so `_sea_dry` needn't work them out again.\",\n    \"change\": \"Called once by Cosmos per world. A new layer goes here as an `_add_*` call; a new worker task needs its wait in `_exit_tree` and its poll in `still_working`. Anything that levels ground must be in `set_flats` before the first `_start`.\"\n   },\n   \"var _sites_ahead\": {",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 40,10",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -721,10 +721,10 @@ \n   },\n   \"func _sea_dry\": {\n    \"role\": \"Settles a sea world's harbours once its lakes and rivers are known, and levels their yards.\",\n-   \"how\": \"Takes the harbours for the towns (SeaPorts.of), drops those whose yard a river or lake runs through (SeaPorts.dry), stores the kept ones on the record, and resets the flats as towns plus harbours.\",\n-   \"why\": \"A harbour can't be judged before the water exists, and its yard must be levelled before any ground patch is built, or the patches would miss it.\",\n-   \"change\": \"Only for rocky worlds with a water sea. Called from `setup` (cached water) and `_water_in`, both before the root patches start.\",\n-   \"hash\": \"6a46c9d3ef83\"\n+   \"how\": \"Takes the harbours for the towns (SeaPorts.of), drops those whose yard a river or lake runs through (SeaPorts.dry), stores the kept ones on the record, and resets the flats as the towns' (the `town_flats` meta from setup, else made anew) plus the harbours'.\",\n+   \"why\": \"A harbour can't be judged before the water exists, and its yard must be levelled before any ground patch is built, or the patches would miss it. Reusing the towns' flats saves 8 ms (their canals' ground).\",\n+   \"change\": \"Only for rocky worlds with a water sea. Called from `setup` (cached water) and `_water_in`, both before the root patches start. If the towns change after setup, drop the `town_flats` meta.\",\n+   \"hash\": \"74a2ea1503b4\"\n   },\n   \"func storms_tick\": {\n    \"role\": \"Sends the great storms to the cloud layers: the cyclone's spiral and the dark cloud over a twister.\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 721,10",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 7
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos_station.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos_station.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -448,11 +448,11 @@ \n    \"change\": \"New kinds of materials belong in CosmosWarm too.\"\n   },\n   \"func _box\": {\n-   \"hash\": \"69d212810af5\",\n-   \"role\": \"A box mesh of a size.\",\n-   \"how\": \"A BoxMesh.\",\n-   \"why\": \"Shared helper (gates and camps use it too).\",\n-   \"change\": \"None needed.\"\n+   \"hash\": \"e16a42fe7c53\",\n+   \"role\": \"A box mesh of a size - one shared per size on the main thread.\",\n+   \"how\": \"On the main thread, looks the size up in the Engine meta `station_boxes` and returns the cached BoxMesh, else makes one and caches it (the cache cleared past 2000 sizes). On a worker, always a new BoxMesh.\",\n+   \"why\": \"A palace's 48 pads were 200 boxes made and sent to the GPU in its setup's frame; shared meshes cost nothing more. Workers don't touch the cache, as a Dictionary isn't safe to write from several threads.\",\n+   \"change\": \"Callers must not change the returned mesh (it's shared). Gates and camps use it too.\"\n   },\n   \"func _cyl\": {\n    \"hash\": \"b20f289500e2\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 448,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -658,10 +658,10 @@ \n   },\n   \"func _palace\": {\n    \"role\": \"A Minoan station as its palace: the look's plan turned into this station's parts, ornament, platforms (bays with ports) and pads on the hall's floor.\",\n-   \"how\": \"Loads the look, plans it from the layout's RNG, keeps VERSION and the columns / lamps / guns / lights in metas; every part a `_piece` (not solid: named \\\"drawn\\\"), the dress ops appended under the hub tag; each platform added, each pad made by `_pad` (no shutters, `shut` false) with its gate / inside / gate_out / clear and lift 0; reach and cam_reach from the plan.\",\n-   \"why\": \"The palace reuses everything a station has - solids, the bake, the ports' CosmosHangar at each bay, free_pad - so docking, walking, loaders and staff work unchanged; only the shape and the way in differ.\",\n-   \"change\": \"Pad keys are a contract with cw_life's request_dock and CosmosNpcShip._pad_fly (gate, inside, gate_out, clear, lift). Props \\\"palace\\\" 0 keeps the old ring.\",\n-   \"hash\": \"79f3833bf646\"\n+   \"how\": \"Loads the look and draws the plan's seed from the layout's RNG; takes the plan made ahead (Engine meta `palace_plans`, removing it) or plans it now; keeps VERSION and the columns / lamps / guns / lights in metas; every part a `_piece` (not solid: named \\\"drawn\\\"), the dress ops appended under the hub tag; each platform added, each pad made by `_pad` (no shutters, `shut` false) with its gate / inside / gate_out / clear and lift 0; reach and cam_reach from the plan.\",\n+   \"why\": \"The palace reuses everything a station has - solids, the bake, the ports' CosmosHangar at each bay, free_pad - so docking, walking, loaders and staff work unchanged; only the shape and the way in differ. A plan made ahead on a worker saves 7 ms of its setup's step.\",\n+   \"change\": \"Pad keys are a contract with cw_life's request_dock and CosmosNpcShip._pad_fly (gate, inside, gate_out, clear, lift). Props \\\"palace\\\" 0 keeps the old ring. The seed must stay the RNG's first draw, or plans_ahead's seeds won't match.\",\n+   \"hash\": \"235c633d7704\"\n   },\n   \"func _palace_kit\": {\n    \"role\": \"A palace's repeated things as instances: its columns (one MultiMesh) and its lamps (a MultiMesh a colour), plus the hall's lights.\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 658,10",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -723,6 +723,20 @@ \n    \"role\": \"How near the camera a palace hall's pads (decks, markings, rims) and their numbers are drawn.\",\n    \"change\": \"Raise them if pads pop in seen from far out of the hall's mouth; lower them to draw less. The hall is about 2.7 km deep.\",\n    \"hash\": \"7b0b738ae18a\"\n+  },\n+  \"func plans_ahead\": {\n+   \"role\": \"(A system's build) Starts the palaces' plans for these station records on a worker: [the job's id, its results by seed].\",\n+   \"how\": \"For each Minoan station that is a palace, seeds an RNG as setup does (its id, or id and layout) and takes its first draw as the plan's seed; loads the look on the main thread and queues one job planning every seed into the result dictionary. No palaces: [-1, {}].\",\n+   \"why\": \"Each palace's plan was 7 ms of its station's setup step; worked out while the planets are set up, it costs the loading no frame.\",\n+   \"change\": \"The seeding must match `setup`'s RNG and `_palace`'s first draw exactly, or the plan is made again inline. The look's plan must be safe off the main thread (data only).\",\n+   \"hash\": \"12089e7990e9\"\n+  },\n+  \"func plans_in\": {\n+   \"role\": \"(The main thread, the job done) Puts plans_ahead's plans where `_palace` finds them.\",\n+   \"how\": \"Collects the finished job, then merges its plans by seed into the Engine meta `palace_plans`.\",\n+   \"why\": \"An Engine meta outlives the build and survives hot reloads; `_palace` removes each plan as it uses it.\",\n+   \"change\": \"Call it only once Jobs.done says the job is finished (cw_base waits a frame at a time), or the wait here blocks the frame.\",\n+   \"hash\": \"76b991e54ca7\"\n   }\n  }\n }",
+      "added": 14,
+      "removed": 0,
+      "title": "Lines 723,20",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 23,
+    "removed": 9
+   },
+   {
+    "path": "scripts/core/proc_art.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -79,6 +79,36 @@ func _ready\n \tprocess_mode = Node.PROCESS_MODE_ALWAYS   # (loading on while the game's paused: menus, the veil)\n \tEditorIcons.warm()   # (every GUI icon painted ahead, on worker threads)\n \t_load_all()\n+\t_boot_shaders()\n+\n+\n+## The 3D world's big shaders compiled while the game starts (under its splash), not in a frame of play: each one's\n+## first material was its whole compile - 15 to 110 ms (the towns' buildings) - and on a worker it held the main\n+## thread as long. Kept for the run (a shader's compiled form lives while it's used).\n+const BOOT_SHADERS := [\"building\", \"creature\", \"aeromanta\", \"leaf_flora\", \"road\", \"rock\", \"empire\", \"monster\", \"mammoth\",\n+\t\"terrain\", \"underwater_life\", \"fox\", \"flora\", \"water_surface\", \"dragonfly\", \"cave\", \"dragonfly_wing\", \"cave_water\",\n+\t\"sky_whale\", \"kraken\", \"canopy\", \"deposit\", \"water\"]\n+\n+\n+func _boot_shaders() -> void:\n+\tif DisplayServer.get_name() == \"headless\" or Settings.on_web() or Engine.has_meta(\"boot_shaders\"):\n+\t\treturn\n+\tvar keep: Array = []\n+\tvar paths: Array = []\n+\tfor n: String in BOOT_SHADERS:\n+\t\tpaths.append(\"res://shaders/world/%s.gdshader\" % n)\n+\tfor f: String in DirAccess.get_files_at(\"res://shaders/world\"):   # (then every other world shader: the air under water, the\n+\t\tf = f.trim_suffix(\".remap\")                                     # giants' insides, the shield... - each a hitch at the title)\n+\t\tif f.ends_with(\".gdshader\") and not \"res://shaders/world/\" + f in paths:\n+\t\t\tpaths.append(\"res://shaders/world/\" + f)\n+\tpaths += [\"res://shaders/pbr_vc.gdshader\", \"res://shaders/outline.gdshader\", \"res://shaders/outline_mark.gdshader\"]\n+\tfor path: String in paths:\n+\t\tif ResourceLoader.exists(path):\n+\t\t\tvar m := ShaderMaterial.new()\n+\t\t\tm.shader = load(path)\n+\t\t\tkeep.append(m)\n+\tkeep.append(EmpireKit.cut_mat(EmpireKit.mat(\"hull\", \"minoa\")))   # (the hulls' cutaway shader: the empire's, its own code)\n+\tEngine.set_meta(\"boot_shaders\", keep)\n \n \n ## Quitting: the memory pool emptied while what it points at still exists",
+      "added": 30,
+      "removed": 0,
+      "title": "func _ready",
+      "note": "+30 -0 lines."
+     }
+    ],
+    "added": 30,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/save_game.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -179,15 +179,41 @@ func save_in_background\n \t# was a frame of 30-40 ms), then written on a worker.\n \tvar copy := {}\n \tvar parts: Array = []   # [into, key, value]: a big dictionary's entries split out, three levels down\n-\t_split(state, copy, parts, 0)\n \tvar path := slot_path(slot)\n-\twhile not parts.is_empty():\n-\t\tvar t0 := Time.get_ticks_usec()\n-\t\twhile not parts.is_empty() and Time.get_ticks_usec() - t0 < 4000:\n-\t\t\tvar p: Array = parts.pop_front()\n+\t# (split a few milliseconds a frame too - all at once it was 100+ ms after a jump; walked by an index, not\n+\t# pop_front: that shifted thousands of entries each time)\n+\tvar stack: Array = [[state, copy, 0]]\n+\tvar t0 := Time.get_ticks_usec()\n+\twhile not stack.is_empty():\n+\t\tvar e: Array = stack.pop_back()\n+\t\tvar src = e[0]   # (a Dictionary, or a long Array: its entries a part each)\n+\t\tfor k in (range((src as Array).size()) if src is Array else (src as Dictionary).keys()):   # (keys copied: frames pass mid-way)\n+\t\t\tif (src is Array and int(k) >= (src as Array).size()) or (src is Dictionary and not (src as Dictionary).has(k)):\n+\t\t\t\tcontinue\n+\t\t\tvar v = src[k]\n+\t\t\tif v is Dictionary and (v as Dictionary).size() > 8 and int(e[2]) < 6:\n+\t\t\t\tvar sub := {}\n+\t\t\t\te[1][k] = sub\n+\t\t\t\tstack.append([v, sub, int(e[2]) + 1])\n+\t\t\telif v is Array and (v as Array).size() > 32 and int(e[2]) < 6:   # (the people, the traders: one copy of a\n+\t\t\t\tvar sub2 := []                                                  # long list was 70 ms after a jump)\n+\t\t\t\tsub2.resize((v as Array).size())\n+\t\t\t\te[1][k] = sub2\n+\t\t\t\tstack.append([v, sub2, int(e[2]) + 1])\n+\t\t\telse:\n+\t\t\t\tparts.append([e[1], k, v])\n+\t\t\tif Time.get_ticks_usec() - t0 > 4000:\n+\t\t\t\tawait get_tree().process_frame\n+\t\t\t\tt0 = Time.get_ticks_usec()\n+\tvar i := 0\n+\twhile i < parts.size():\n+\t\tt0 = Time.get_ticks_usec()\n+\t\twhile i < parts.size() and Time.get_ticks_usec() - t0 < 4000:\n+\t\t\tvar p: Array = parts[i]\n \t\t\tvar v = p[2]\n \t\t\tp[0][p[1]] = v.duplicate(true) if (v is Dictionary or v is Array) else v\n-\t\tif not parts.is_empty():\n+\t\t\ti += 1\n+\t\tif i < parts.size():\n \t\t\tawait get_tree().process_frame\n \tdata[\"state\"] = copy\n \t_reap()",
+      "added": 32,
+      "removed": 6,
+      "title": "func save_in_background",
+      "note": "+32 -6 lines."
+     }
+    ],
+    "added": 32,
+    "removed": 6
+   },
+   {
+    "path": "scripts/sim/galaxy.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -2725,10 +2725,12 @@ func get_save_data\n \t\tstates[id] = systems[id][\"state\"]\n \t# The traders' countdowns to the millisecond: one just under zero (waiting\n \t# its turn to leave - one a frame) came back from the JSON a hair off.\n-\tvar tr := traders.duplicate(true)\n-\tfor id in tr:\n-\t\tif tr[id].has(\"wait\"):\n-\t\t\ttr[id][\"wait\"] = snappedf(float(tr[id][\"wait\"]), 0.001)\n+\tvar tr := {}   # (each trader's own fields as they are now - not a deep copy of all of them in a frame: the save copies on)\n+\tfor id in traders:\n+\t\tvar r: Dictionary = (traders[id] as Dictionary).duplicate()\n+\t\tif r.has(\"wait\"):\n+\t\t\tr[\"wait\"] = snappedf(float(r[\"wait\"]), 0.001)\n+\t\ttr[id] = r\n \treturn {\"time\": time, \"system\": current_system, \"relations\": relations, \"reputation\": reputation,\n \t\t\"stocks\": st, \"impact\": impact, \"owners\": owners, \"states\": states, \"traders\": tr, \"news\": news.slice(0, 30),\n \t\t\"next_id\": _next_id, \"route\": route, \"added_stations\": added_stations,",
+      "added": 6,
+      "removed": 4,
+      "title": "func get_save_data",
+      "note": "+6 -4 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 4
+   },
+   {
+    "path": "scripts/sim/people.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -63,6 +63,7 @@ ## sailors, a home \n \n \n func reset() -> void:\n+\tvar old := [persons, _at, _by, _ids]\n \tpersons = {}\n \t_next = 1\n \t_ids = []",
+      "added": 1,
+      "removed": 0,
+      "title": "## sailors, a home",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -70,6 +71,10 @@ func reset\n \t_at = {}\n \t_fleet_size = {}\n \t_by = {}\n+\tif not (old[0] as Dictionary).is_empty() and not Settings.on_web():   # (thousands of people let go on a worker: 30 ms freed in a frame)\n+\t\tJobs.drop(Jobs.add(func(): old.clear(), false, \"people freed\"))   # (only let go: anyone else holding them keeps them whole)\n+\tremove_meta(\"docked_idx\")\n+\tremove_meta(\"own_st\")\n \t_known_traders = {}\n \tpopulated = false\n \t_rng.seed = 7",
+      "added": 4,
+      "removed": 0,
+      "title": "func reset",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -315,10 +320,16 @@ func _process\n \tif not populated or not Galaxy.active:\n \t\treturn\n \t_sync_t -= delta\n+\tif has_meta(\"fleets_next\"):   # (the fleets a frame after the traders: both at once, a new game's first, was 18 ms)\n+\t\tremove_meta(\"fleets_next\")\n+\t\t_sync_fleets()\n+\t\treturn\n \tif _sync_t <= 0.0:\n \t\t_sync_t = 5.0\n-\t\t_sync_traders()\n-\t\t_sync_fleets()\n+\t\tif not _sync_traders_some():\n+\t\t\t_sync_t = 0.05   # (more ships to crew: the rest in a moment)\n+\t\t\treturn\n+\t\tset_meta(\"fleets_next\", true)\n \tif _cursor >= _ids.size():\n \t\t_ids = persons.keys()\n \t\t_cursor = 0",
+      "added": 8,
+      "removed": 2,
+      "title": "func _process",
+      "note": "+8 -2 lines."
+     },
+     {
+      "diff": "@@ -412,14 +423,32 @@ func _find_work\n \t\t\t_move(p, str(s[0]), sid)\n \t\t\t_log(p, \"Took work as a %s at %s\" % [JOB_NAMES[s[0]], Galaxy.stations[sid][\"name\"]])\n \t\t\treturn\n-\tfor tid in Galaxy.traders:\n-\t\tvar r: Dictionary = Galaxy.traders[tid]\n-\t\tif r[\"state\"] == \"docked\" and str(r[\"station\"]) == sid and (_by.get(\"crew:\" + str(tid), {}) as Dictionary).size() <= CREW_MAX:\n+\tfor tid in _docked_at(sid):\n+\t\tvar r: Dictionary = Galaxy.traders.get(tid, {})\n+\t\tif not r.is_empty() and r[\"state\"] == \"docked\" and str(r[\"station\"]) == sid and (_by.get(\"crew:\" + str(tid), {}) as Dictionary).size() <= CREW_MAX:\n \t\t\t_move(p, \"crew\", str(tid))\n \t\t\t_log(p, \"Signed on to the %s\" % r[\"name\"])\n \t\t\treturn\n \tif _at_war(str(p[\"emp\"])) and _rng.randf() < 0.3:\n \t\t_enlist(p)\n+\n+\n+## The traders docked at a station (Galaxy.traders' order) - an index made at most twice a second, not every trader\n+## looked over for each jobless one (40 of them a frame: 25 ms a frame once a new game's people were out of work).\n+func _docked_at(sid: String) -> Array:\n+\tvar now := Time.get_ticks_msec()\n+\tif not has_meta(\"docked_idx\") or now - int(get_meta(\"docked_t\", 0)) > 500:\n+\t\tvar idx := {}\n+\t\tfor tid in Galaxy.traders:\n+\t\t\tvar r: Dictionary = Galaxy.traders[tid]\n+\t\t\tif r[\"state\"] == \"docked\":\n+\t\t\t\tvar s := str(r[\"station\"])\n+\t\t\t\tif not idx.has(s):\n+\t\t\t\t\tidx[s] = []\n+\t\t\t\t(idx[s] as Array).append(tid)\n+\t\tset_meta(\"docked_idx\", idx)\n+\t\tset_meta(\"docked_t\", now)\n+\treturn (get_meta(\"docked_idx\") as Dictionary).get(sid, [])\n \n \n func _enlist(p: Dictionary) -> void:",
+      "added": 21,
+      "removed": 3,
+      "title": "func _find_work",
+      "note": "+21 -3 lines."
+     },
+     {
+      "diff": "@@ -490,12 +519,36 @@ ## \n var _prune_t := 60.0\n \n \n+## (A frame's share) The ships looked over from where the last share stopped - at most 12 crewed - then the rest of\n+## _sync_traders' work once all are: true when done.\n+func _sync_traders_some() -> bool:\n+\tvar keys: Array = Galaxy.traders.keys()\n+\tvar i := int(get_meta(\"sync_i\", 0))\n+\tvar n := 0\n+\twhile i < keys.size() and n < 12:\n+\t\tvar r: Dictionary = Galaxy.traders.get(keys[i], {})\n+\t\ti += 1\n+\t\tif not r.is_empty() and (str(r.get(\"captain\", \"\")) == \"\" or not persons.has(str(r.get(\"captain\", \"\"))) or not persons[str(r[\"captain\"])][\"alive\"]):\n+\t\t\tcrew_trader(str(keys[i - 1]))\n+\t\t\tn += 1\n+\tif i < keys.size():\n+\t\tset_meta(\"sync_i\", i)\n+\t\treturn false\n+\tset_meta(\"sync_i\", 0)\n+\t_ships_gone()\n+\treturn true\n+\n+\n func _sync_traders() -> void:\n \tfor tid in Galaxy.traders:\n \t\tvar r: Dictionary = Galaxy.traders[tid]\n \t\tif str(r.get(\"captain\", \"\")) == \"\" or not persons.has(str(r.get(\"captain\", \"\"))) or not persons[str(r[\"captain\"])][\"alive\"]:\n \t\t\tcrew_trader(str(tid))\n-\t# (ships gone since the last look: their people ashore, between jobs)\n+\t_ships_gone()\n+\n+\n+## (Ships gone since the last look) Their people ashore, between jobs.\n+func _ships_gone() -> void:\n \tfor tid in _known_traders:\n \t\tif Galaxy.traders.has(tid):\n \t\t\tcontinue",
+      "added": 25,
+      "removed": 1,
+      "title": "##",
+      "note": "+25 -1 lines."
+     },
+     {
+      "diff": "@@ -556,7 +609,17 @@ func _sync_fleets\n \n \n func _home_station(e: String) -> String:\n-\tvar own: Array = Galaxy.stations.keys().filter(func(s): return Galaxy.station_owner(s) == e)\n+\tvar now := Time.get_ticks_msec()\n+\tif not has_meta(\"own_st\") or now - int(get_meta(\"own_st_t\", 0)) > 1000:   # (each empire's stations: listed once for all of a sync's sailors - was 1 ms a call)\n+\t\tvar by := {}\n+\t\tfor s in Galaxy.stations.keys():\n+\t\t\tvar o := str(Galaxy.station_owner(s))\n+\t\t\tif not by.has(o):\n+\t\t\t\tby[o] = []\n+\t\t\t(by[o] as Array).append(s)\n+\t\tset_meta(\"own_st\", by)\n+\t\tset_meta(\"own_st_t\", now)\n+\tvar own: Array = (get_meta(\"own_st\") as Dictionary).get(e, [])\n \treturn str(own[_rng.randi() % own.size()]) if not own.is_empty() else str(Galaxy.stations.keys()[0])\n \n ",
+      "added": 11,
+      "removed": 1,
+      "title": "func _sync_fleets",
+      "note": "+11 -1 lines."
+     }
+    ],
+    "added": 70,
+    "removed": 7
+   },
+   {
+    "path": "scripts/ui/asset_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -316,7 +316,10 @@ static func _pump\n \t\tif not is_instance_valid(studio):\n \t\t\t_pumping = false\n \t\t\treturn\n-\t\tvar img := studio.get_texture().get_image()\n+\t\tvar img := await _read_back(studio, tree)   # (not get_image(): it waited on the GPU - a 20-80 ms frame after a load)\n+\t\tif not is_instance_valid(studio):\n+\t\t\t_pumping = false\n+\t\t\treturn\n \t\tmodel.queue_free()\n \t\tif img != null and not img.is_empty():\n \t\t\timg.generate_mipmaps()",
+      "added": 4,
+      "removed": 1,
+      "title": "static func _pump",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -326,6 +329,28 @@ static func _pump\n \t\t_queue.pop_front()\n \t\tawait tree.process_frame\n \t_pumping = false\n+\n+\n+## (A coroutine) Viewport `vp`'s picture read back from the GPU without waiting on it (the device's async read, a frame or\n+## two later) - get_image() where that isn't to be had (another renderer, another format).\n+static func _read_back(vp: SubViewport, tree: SceneTree) -> Image:\n+\tvar rd := RenderingServer.get_rendering_device()\n+\tvar rid := RenderingServer.texture_get_rd_texture(vp.get_texture().get_rid()) if rd else RID()\n+\tif rd == null or not rid.is_valid():\n+\t\treturn vp.get_texture().get_image()\n+\tvar fmt := rd.texture_get_format(rid)\n+\tif fmt == null or not fmt.format in [RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB]:\n+\t\treturn vp.get_texture().get_image()\n+\tvar got: Array = []\n+\tif rd.texture_get_data_async(rid, 0, func(data: PackedByteArray): got.append(data)) != OK:\n+\t\treturn vp.get_texture().get_image()\n+\tfor i in 120:\n+\t\tif not got.is_empty() or not is_instance_valid(vp):\n+\t\t\tbreak\n+\t\tawait tree.process_frame\n+\tif got.is_empty() or (got[0] as PackedByteArray).size() != int(fmt.width) * int(fmt.height) * 4:\n+\t\treturn vp.get_texture().get_image() if is_instance_valid(vp) else null\n+\treturn Image.create_from_data(int(fmt.width), int(fmt.height), false, Image.FORMAT_RGBA8, got[0])\n \n \n # --- Where the models come from -------------------------------------------------------------------------------------",
+      "added": 22,
+      "removed": 0,
+      "title": "static func _pump",
+      "note": "+22 -0 lines."
+     }
+    ],
+    "added": 26,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/game/cosmos_game.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -104,7 +104,11 @@ static func ensure\n \n ## The game as a save: the loaded state, brought up to date.\n static func snapshot(c: Node) -> Dictionary:\n-\tvar st := state.duplicate(true)\n+\tvar st := {}\n+\tfor k in state:   # (the last state's other parts copied - not the whole of it, galaxy and all, only to be replaced: 100+ ms)\n+\t\tif not k in [\"player\", \"missions\", \"quest\", \"galaxy\", \"cosmos3d\"]:\n+\t\t\tvar v = state[k]\n+\t\t\tst[k] = v.duplicate(true) if (v is Dictionary or v is Array) else v\n \tst[\"player\"] = data.get_save_data()\n \tst[\"missions\"] = missions.get_save_data()\n \tst[\"quest\"] = quest.get_save_data()",
+      "added": 5,
+      "removed": 1,
+      "title": "static func ensure",
+      "note": "+5 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/cosmos_town.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -810,7 +810,14 @@ func _canal_mend\n \tset_meta(\"canal_mended\", true)\n \tfor r: Rect2 in canal_floors()[\"decks\"]:\n \t\tvar box := TownCanal.deck_solid(r)\n-\t\tif _solids.any(func(s): return s is AABB and (s as AABB).is_equal_approx(box)):\n+\t\tvar c := box.get_center()   # (only the solids filed in its middle's cell looked at - not all a city's thousands: 16 ms)\n+\t\tvar dup := false\n+\t\tfor j in (_grid.get(Vector2i(floori(c.x / GRID), floori(c.z / GRID)), PackedInt32Array()) as PackedInt32Array):\n+\t\t\tvar s = _solids[j]\n+\t\t\tif s is AABB and (s as AABB).is_equal_approx(box):\n+\t\t\t\tdup = true\n+\t\t\t\tbreak\n+\t\tif dup:\n \t\t\tcontinue\n \t\t_solids.append(box)\n \t\tvar i := _solids.size() - 1",
+      "added": 8,
+      "removed": 1,
+      "title": "func _canal_mend",
+      "note": "+8 -1 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/ship_crew.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -79,7 +79,7 @@ static func _far_from\n \tvar c := _cosmos(n)\n \tif c == null:\n \t\treturn INF\n-\tvar w: Node = c.get(\"walker\")\n+\tvar w = c.get(\"walker\")   # (untyped: freed in a jump)\n \tif w != null and is_instance_valid(w) and w.get(\"deck\") == n:\n \t\treturn 0.0\n \tvar f: Node3D = c.call(\"focus\") if c.has_method(\"focus\") else null",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _far_from",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/town_civic.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -450,7 +450,9 @@ static func of\n \tif not is_instance_valid(t) or not t.get(\"site\") is Dictionary:\n \t\treturn []\n \tvar s: Dictionary = t.site\n-\treturn TownPlaces.plan(str(s[\"kind\"]), str(s.get(\"empire\", \"\")), int(s[\"seed\"])).get(\"civic\", [])\n+\tvar pl = t.get(\"planet\")   # (the plan the town was built from - a river world's its own: else a cache miss, 19 ms of planning\n+\tvar river: bool = pl != null and is_instance_valid(pl) and pl.shape != null and pl.shape.sea == 1 and pl.shape.kind == \"rocky\"   # each call)\n+\treturn TownPlaces.plan(str(s[\"kind\"]), str(s.get(\"empire\", \"\")), int(s[\"seed\"]), river).get(\"civic\", [])\n \n \n ## Is town `t` built as an older plan had it (before its civic buildings, or an older VERSION of them)? Cosmos then",
+      "added": 3,
+      "removed": 1,
+      "title": "static func of",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/town_signs.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -38,6 +38,16 @@ func _process\n func _process(dt: float) -> void:\n \tif cosmos == null or not is_instance_valid(cosmos):\n \t\treturn\n+\tvar todo: Array = get_meta(\"todo\", [])   # (a town's signs put up two a frame: all at once was a 19 ms frame)\n+\tif not todo.is_empty():\n+\t\tfor i in 2:\n+\t\t\tif todo.is_empty():\n+\t\t\t\tbreak\n+\t\t\tvar it: Array = todo.pop_front()\n+\t\t\tvar hd: Node3D = it[0]\n+\t\t\tif is_instance_valid(hd):\n+\t\t\t\thd.add_child(_sign(str(it[1]), it[2], it[3], str(it[4])))\n+\t\treturn\n \t_t -= dt\n \tif _t > 0.0:\n \t\treturn",
+      "added": 10,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+10 -0 lines."
+     },
+     {
+      "diff": "@@ -66,7 +76,7 @@ func _process\n \t\t\tif holder:\n \t\t\t\tholder.name = \"SignsOld\"\n \t\t\t\tholder.queue_free()\n-\t\t\tput_up(t)\n+\t\t\t_put_up_staged(t)\n \t\t\tmade = true\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -80,6 +90,19 @@ static func put_up\n \t\tholder.add_child(_sign(str(s[0]), s[1], s[2], emp))\n \tt.add_child(holder)\n \treturn holder\n+\n+\n+## (Each frame) Town `t`'s signs: its holder now, the signs two a frame (meta \"todo\").\n+func _put_up_staged(t: Node3D) -> void:\n+\tvar holder := Node3D.new()\n+\tholder.name = \"Signs\"\n+\tholder.set_meta(\"v\", VERSION)\n+\tvar emp := str(t.site.get(\"empire\", \"\"))\n+\tt.add_child(holder)\n+\tvar todo: Array = get_meta(\"todo\", [])\n+\tfor s: Array in signs_of(t):\n+\t\ttodo.append([holder, s[0], s[1], s[2], emp])\n+\tset_meta(\"todo\", todo)\n \n \n ## Where town `t`'s signs stand: [[name, at (town-local, on the ground), out (the way its board faces)]].",
+      "added": 13,
+      "removed": 0,
+      "title": "static func put_up",
+      "note": "+13 -0 lines."
+     }
+    ],
+    "added": 24,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/models/cargo_hatch.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -100,6 +100,8 @@ static func step\n static func step(ship: Node3D, holder: Node3D, hatch: Dictionary, emp: String, delta: float) -> void:\n \tif hatch.is_empty() or holder == null:\n \t\treturn\n+\tif idle(ship):\n+\t\treturn\n \tvar old := holder.get_node_or_null(\"CargoHatch\")   # (the single drop-down leaf it had: gone - two leaves now)\n \tif old:\n \t\tholder.remove_child(old)",
+      "added": 2,
+      "removed": 0,
+      "title": "static func step",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -110,6 +112,20 @@ static func step\n \tvar doors := _parts(ship, holder, hatch, emp)\n \t_pose(ship, doors, hatch, k)\n \t_lamp(holder, hatch, emp, k)\n+\n+\n+## Settled (open or shut, not moving): its parts looked over twice a second, not each frame - a ship's sig (its\n+## hatch's dictionary as text) and pose were 0.02 ms each a frame, a port's twenty ships 0.4 ms. Moving: every frame.\n+static func idle(ship: Node3D) -> bool:\n+\tvar to := float(ship.get_meta(\"cargo_to\", 0.0))\n+\tif not is_equal_approx(to, float(ship.get_meta(\"cargo_k\", 0.0))):\n+\t\tship.set_meta(\"cargo_chk\", 0)\n+\t\treturn false\n+\tvar now := Time.get_ticks_msec()\n+\tif now < int(ship.get_meta(\"cargo_chk\", 0)):\n+\t\treturn true\n+\tship.set_meta(\"cargo_chk\", now + 400 + ship.get_instance_id() % 200)\n+\treturn false\n \n \n ## Its parts' node (\"CargoDoors\" under `holder`): made if missing, made again when the hatch (or its floor) changes.",
+      "added": 14,
+      "removed": 0,
+      "title": "static func step",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 16,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/models/cosmos_warm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -22,6 +22,78 @@ ## The megaships' scripts \n ## The megaships' scripts (loaded by path - no class names; ~40 ms each to compile): loaded on a thread at the title\n ## (with LATER), and the game makes its megaship once they're in (mega_fleet.gd) - never compiled in a frame of play.\n const MEGA := [\"res://scripts/sim/megaships.gd\", \"res://scripts/world/space/mega_fleet.gd\", \"res://scripts/world/space/megaship.gd\", \"res://scripts/world/space/mega_city.gd\"]\n+## The game's other scripts loaded by path (no class names: each compiled at its first load() - a sea's boats, a kraken,\n+## a palace's look were 40-170 ms frames in play): loaded on a thread at the title, one at a time, once the warm-up's own\n+## builds are in (_game_scripts: many compiled at once while the creatures' meshes were made on workers emptied them).\n+const GAME_SCRIPTS := [\n+\t\"res://scripts/core/esc_catcher.gd\",\n+\t\"res://scripts/sim/fish.gd\",\n+\t\"res://scripts/sim/recipes.gd\",\n+\t\"res://scripts/ui/aether_gauge.gd\",\n+\t\"res://scripts/ui/dialogue.gd\",\n+\t\"res://scripts/ui/edge_shine.gd\",\n+\t\"res://scripts/ui/pages/galaxy_page.gd\",\n+\t\"res://scripts/ui/pages/industry_page.gd\",\n+\t\"res://scripts/ui/pages/inventory_page.gd\",\n+\t\"res://scripts/ui/pages/labyrinth_plan.gd\",\n+\t\"res://scripts/ui/pages/map_page.gd\",\n+\t\"res://scripts/ui/pages/maps_page.gd\",\n+\t\"res://scripts/ui/pages/quest_page.gd\",\n+\t\"res://scripts/ui/pages/recipes_page.gd\",\n+\t\"res://scripts/ui/pages/skill_book_page.gd\",\n+\t\"res://scripts/ui/ship_menu.gd\",\n+\t\"res://scripts/ui/talk_keys.gd\",\n+\t\"res://scripts/ui/tip_view.gd\",\n+\t\"res://scripts/world/life/cosmos_fishing.gd\",\n+\t\"res://scripts/world/life/labyrinth_walk.gd\",\n+\t\"res://scripts/world/life/minotaur_fight.gd\",\n+\t\"res://scripts/world/life/road_bridges.gd\",\n+\t\"res://scripts/world/life/sea_kraken.gd\",\n+\t\"res://scripts/world/life/sea_wrecks.gd\",\n+\t\"res://scripts/world/life/ship_crew.gd\",\n+\t\"res://scripts/world/life/town_civic.gd\",\n+\t\"res://scripts/world/life/town_doors.gd\",\n+\t\"res://scripts/world/life/town_signs.gd\",\n+\t\"res://scripts/world/life/vessel_crew.gd\",\n+\t\"res://scripts/world/looks/cargo_arm_look.gd\",\n+\t\"res://scripts/world/looks/container_look.gd\",\n+\t\"res://scripts/world/looks/equipment_look.gd\",\n+\t\"res://scripts/world/looks/fish_look.gd\",\n+\t\"res://scripts/world/looks/glowworm_look.gd\",\n+\t\"res://scripts/world/looks/hover_barge_look.gd\",\n+\t\"res://scripts/world/looks/hover_ship_look.gd\",\n+\t\"res://scripts/world/looks/kraken_look.gd\",\n+\t\"res://scripts/world/looks/loader_look.gd\",\n+\t\"res://scripts/world/looks/minoan_palace_station_look.gd\",\n+\t\"res://scripts/world/looks/spell_look.gd\",\n+\t\"res://scripts/world/looks/warehouse_look.gd\",\n+\t\"res://scripts/world/looks/weapon_look.gd\",\n+\t\"res://scripts/world/looks/wreck_look.gd\",\n+\t\"res://scripts/world/models/cargo_hatch.gd\",\n+\t\"res://scripts/world/models/equip_node.gd\",\n+\t\"res://scripts/world/models/equip_rig.gd\",\n+\t\"res://scripts/world/models/mm_compat.gd\",\n+\t\"res://scripts/world/player/flight_minimap.gd\",\n+\t\"res://scripts/world/player/fp_gun.gd\",\n+\t\"res://scripts/world/player/hull_watch.gd\",\n+\t\"res://scripts/world/player/nav_list.gd\",\n+\t\"res://scripts/world/player/quick_pause.gd\",\n+\t\"res://scripts/world/player/spell_caster.gd\",\n+\t\"res://scripts/world/player/your_hull_interior.gd\",\n+\t\"res://scripts/world/sea/barge_meshes.gd\",\n+\t\"res://scripts/world/sea/river_barge.gd\",\n+\t\"res://scripts/world/sea/river_boats.gd\",\n+\t\"res://scripts/world/sea/river_traffic.gd\",\n+\t\"res://scripts/world/sea/vessel_space.gd\",\n+\t\"res://scripts/world/space/cabin_doors.gd\",\n+\t\"res://scripts/world/space/hyperdrive.gd\",\n+\t\"res://scripts/world/space/hyper_tunnel.gd\",\n+\t\"res://scripts/world/space/labyrinth_regrow.gd\",\n+\t\"res://scripts/world/station/box_carriers.gd\",\n+\t\"res://scripts/world/station/cargo_arm.gd\",\n+\t\"res://scripts/world/station/hangar_loader.gd\",\n+\t\"res://scripts/world/station/hover_loader.gd\",\n+\t\"res://scripts/world/station/warehouse.gd\"]\n const LATER := [\"res://scenes/ui/ship_menu.tscn\", \"res://scenes/ui/station_menu.tscn\"] + MEGA\n static var _later_asked := false\n static var done := false",
+      "added": 72,
+      "removed": 0,
+      "title": "## The megaships' scripts",
+      "note": "+72 -0 lines."
+     },
+     {
+      "diff": "@@ -209,6 +281,12 @@ func _process\n \t\t\tif is_instance_valid(n):\n \t\t\t\tn.free()\n \t\treturn\n+\tvar pq: Array = get_meta(\"post_q\", [])\n+\tif not pq.is_empty():\n+\t\tvar pf: Callable = pq.pop_front()\n+\t\tif pf.is_valid():\n+\t\t\tpf.call()\n+\t\treturn\n \tif _job >= 0:   # (one on a worker: its holder put in when it's done)\n \t\tif not WorkerThreadPool.is_task_completed(_job):\n \t\t\treturn",
+      "added": 6,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -221,8 +299,9 @@ func _process\n \t\tvar t0 := Time.get_ticks_usec()\n \t\t_vp.add_child(held)\n \t\tvar t1 := Time.get_ticks_usec()\n-\t\tfor f: Callable in _post:\n-\t\t\tf.call()\n+\t\tvar pq2: Array = get_meta(\"post_q\", [])   # (what it left for the main thread: one a frame below - a town's people's clips mended\n+\t\tpq2.append_array(_post)                   # all at once were a 47 ms frame at the title)\n+\t\tset_meta(\"post_q\", pq2)\n \t\t_post.clear()\n \t\tif _log:\n \t\t\tprint(\"CosmosWarm %s put in: %.1f ms, then %.1f ms\" % [_job_name, (t1 - t0) / 1000.0, (Time.get_ticks_usec() - t1) / 1000.0])",
+      "added": 3,
+      "removed": 2,
+      "title": "func _process",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -234,6 +313,7 @@ func _process\n \tif _winding:\n \t\tif _merge_task >= 0 and not WorkerThreadPool.is_task_completed(_merge_task):\n \t\t\treturn\n+\t\tEngine.set_meta(\"warm_built\", true)\n \t\t_reveal.clear()\n \t\t_text_left = 0\n \t\t_ending = _vp.find_children(\"*\", \"GeometryInstance3D\", true, false) if is_instance_valid(_vp) else []",
+      "added": 1,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -241,6 +321,7 @@ func _process\n \tif _text_left > 0 and is_instance_valid(_text_c):\n \t\t_text_c.queue_redraw()\n \tif _queue.is_empty() and _reveal.is_empty() and _text_left <= 0:\n+\t\tEngine.set_meta(\"warm_built\", true)   # (its builds on workers all taken: the game's scripts may load now - _game_scripts)\n \t\t_wait -= 1\n \t\tif _wait <= 0 and _preloads_in():\n \t\t\tfor n in _vp.find_children(\"*\", \"GeometryInstance3D\", true, false):",
+      "added": 1,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -351,6 +432,7 @@ ## in \n ## in (the title, and the game a few times a second - CosmosWarm's node goes with the title).\n ## True when all are in.\n static func tick_loads() -> bool:\n+\t_game_scripts()\n \tvar first := true\n \tfor path in _first():\n \t\tif not _take(path):",
+      "added": 1,
+      "removed": 0,
+      "title": "## in",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -360,10 +442,34 @@ static func tick_loads\n \tif not _later_asked:\n \t\t_later_asked = true\n \t\t_ask(_later())\n+\tif Engine.has_meta(\"warm_later_in\"):\n+\t\treturn true\n \tvar all := true\n+\tvar t0 := Time.get_ticks_usec()\n \tfor path in _later():\n+\t\tif Time.get_ticks_usec() - t0 > 2000:   # (a few taken a frame: each one done may finish on the main thread)\n+\t\t\treturn false\n \t\tif not _take(path):\n \t\t\tall = false\n+\tif all:\n+\t\tEngine.set_meta(\"warm_later_in\", true)   # (all in: not looked over again each frame)\n+\treturn all\n+\n+\n+## GAME_SCRIPTS loaded on threads - asked for only once the warm-up's builds on workers are all taken (Engine meta\n+## \"warm_built\"): many scripts compiled while the creatures' meshes were made emptied them. True when all are in.\n+static func _game_scripts() -> bool:\n+\tif OS.has_feature(\"web\") or not Engine.has_meta(\"warm_built\") or Engine.has_meta(\"warm_gs_in\"):\n+\t\treturn true\n+\tif not Engine.has_meta(\"warm_gs_asked\"):\n+\t\tEngine.set_meta(\"warm_gs_asked\", true)\n+\t\t_ask(GAME_SCRIPTS)\n+\tvar all := true\n+\tfor path: String in GAME_SCRIPTS:\n+\t\tif not _take(path):\n+\t\t\tall = false\n+\tif all:\n+\t\tEngine.set_meta(\"warm_gs_in\", true)\n \treturn all\n \n ",
+      "added": 24,
+      "removed": 0,
+      "title": "static func tick_loads",
+      "note": "+24 -0 lines."
+     },
+     {
+      "diff": "@@ -383,6 +489,8 @@ ## of one still loading stops the frame till it's done - in \n ## of one still loading stops the frame till it's done - in a browser, a second or more.\n static func loads_done() -> bool:\n \ttick_loads()\n+\tif not _game_scripts():   # (the game's scripts too, once asked for: under the veil, not compiled in a frame of play)\n+\t\treturn false\n \tfor path in _first():\n \t\tif not _take(path):\n \t\t\treturn false",
+      "added": 2,
+      "removed": 0,
+      "title": "## of one still loading stops the frame till it's done - in",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -594,7 +702,15 @@ ## The spells' looks \n ## The spells' looks (spell_caster.gd: spell_look.gd) - a lightning arc's ribbon, the Aegis Dome - as they're drawn,\n ## their per-instance fade set.\n func _spells() -> void:\n-\tvar look: GDScript = load(\"res://scripts/world/looks/spell_look.gd\")\n+\tvar lp := \"res://scripts/world/looks/spell_look.gd\"\n+\tvar ls := ResourceLoader.load_threaded_get_status(lp)\n+\tif (ls == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (ls == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(lp))) \\\n+\t\t\tand int(get_meta(\"spells_tries\", 0)) < 900:   # (its script compiled on a thread first - a load() here waited 100+ ms for it)\n+\t\tset_meta(\"spells_tries\", int(get_meta(\"spells_tries\", 0)) + 1)\n+\t\t_ask([lp])\n+\t\t_queue.append(_spells)\n+\t\treturn\n+\tvar look: GDScript = load(lp)\n \tvar rng := RandomNumberGenerator.new()\n \tvar arc := _put(look.arc_mesh(Vector3(-1, 0, 0), Vector3(1, 0.2, 0), Vector3(0, 0, 6), rng), look.arc_mat(look.ARC_TINT), Vector3(0, 0.5, 0))\n \tarc.set_instance_shader_parameter(\"fade\", 1.0)",
+      "added": 9,
+      "removed": 1,
+      "title": "## The spells' looks",
+      "note": "+9 -1 lines."
+     },
+     {
+      "diff": "@@ -875,7 +991,7 @@ func _walker\n \t_dest.add_child(model)\n \tCosmosModels.apply(model, \"player\")   # (the merged mesh made now, its shaders compiled)\n \tload(\"res://scripts/world/models/equip_rig.gd\").warm(model)   # (its equipment: a helmet, a shield's field - and every piece's look on a worker)\n-\t_on_main(Stage3D.smooth_clips.bind(model.find_child(\"AnimationPlayer\", true, false), \"player\"))\n+\tfor f: Callable in Stage3D.smooth_steps(model.find_child(\"AnimationPlayer\", true, false), \"player\"): _on_main(f)\n \t# (its landing dust, its jet's heat haze; a port's glass, seen from both sides)\n \t_put(CosmosWalker.puff_mesh(), CosmosWalker.shimmer_mat(), Vector3(0.3, 0.2, 0.4))\n \t_put(QuadMesh.new(), CosmosHangar._glass_mat(), Vector3(0.0, -0.2, 0.4))",
+      "added": 1,
+      "removed": 1,
+      "title": "func _walker",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -934,7 +1050,7 @@ func _pirate\n \tmodel.position = Vector3(0.6, -1, 0)\n \t_dest.add_child(model)\n \tCosmosModels.apply(model, \"pirate\")   # (the merged mesh made now, its shaders compiled)\n-\t_on_main(Stage3D.smooth_clips.bind(model.find_child(\"AnimationPlayer\", true, false), \"pirate\"))   # (its clips' glitches mended now, not when one first appears)\n+\tfor f: Callable in Stage3D.smooth_steps(model.find_child(\"AnimationPlayer\", true, false), \"pirate\"): _on_main(f)   # (its clips' glitches mended now, not when one first appears)\n \n \n func _citizen() -> void:",
+      "added": 1,
+      "removed": 1,
+      "title": "func _pirate",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -952,7 +1068,7 @@ func _citizen\n \t\t\tm2.position = Vector3(-1.0, -1.0, 0)\n \t\t\t_dest.add_child(m2)\n \t\t\tCosmosModels.apply(m2, v[0], [], v[1])\n-\t\t\t_on_main(Stage3D.smooth_clips.bind(m2.find_child(\"AnimationPlayer\", true, false), v[0]))\n+\t\t\tfor f: Callable in Stage3D.smooth_steps(m2.find_child(\"AnimationPlayer\", true, false), v[0]): _on_main(f)\n \n \n func _town() -> void:",
+      "added": 1,
+      "removed": 1,
+      "title": "func _citizen",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 122,
+    "removed": 6
+   },
+   {
+    "path": "scripts/world/models/ship_rig.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -87,6 +87,12 @@ static func turn\n \tif not bool(rig[\"on\"]) or not bool(rig[\"spins\"]):\n \t\treturn\n \trig[\"time\"] = float(rig[\"time\"]) + delta\n+\tvar cam := holder.get_viewport().get_camera_3d() if holder.is_inside_tree() else null\n+\tif cam != null and cam.global_position.distance_squared_to(holder.global_position) > 300.0 * 300.0:\n+\t\trig[\"acc\"] = float(rig.get(\"acc\", 0.0)) + delta   # (far off: posed ten times a second, not each frame - a port's\n+\t\tif float(rig[\"acc\"]) < 0.1:                         # ships' radars were 150 part poses a frame)\n+\t\t\treturn\n+\trig[\"acc\"] = 0.0\n \t_apply(rig)\n \n ",
+      "added": 6,
+      "removed": 0,
+      "title": "static func turn",
+      "note": "+6 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/models/stage3d.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -107,6 +107,25 @@ ## fast moves - a punch, a kick, going on the way they went \n ## fast moves - a punch, a kick, going on the way they went - are left as they are.\n ## Returns the frames mended.\n static var _smoothed := {}\n+\n+\n+## The same in pieces - a call a clip, then the clips' files (the title's warm-up runs one a frame: the whole of a\n+## model's mending was a 47 ms frame). None when it's done (or under way).\n+static func smooth_steps(anim: AnimationPlayer, id: String) -> Array:\n+\tif anim == null or _smoothed.has(id):\n+\t\treturn [use_clips.bind(anim, id)] if anim else []\n+\t_smoothed[id] = true\n+\tvar out: Array = []\n+\tvar clips: Dictionary = info(id).get(\"clips\", {})\n+\tvar own := custom_clips(id)\n+\tfor name in anim.get_animation_list():\n+\t\tif own.has(name):\n+\t\t\tcontinue\n+\t\tvar a := anim.get_animation(name)\n+\t\tvar over := deg_to_rad(60.0 if bool(clips.get(name, {}).get(\"loop\", false)) else 100.0)\n+\t\tout.append(func(): smooth_animation(a); ease_steps(a, over))\n+\tout.append(use_clips.bind(anim, id))\n+\treturn out\n \n \n static func smooth_clips(anim: AnimationPlayer, id: String) -> int:",
+      "added": 19,
+      "removed": 0,
+      "title": "## fast moves - a punch, a kick, going on the way they went",
+      "note": "+19 -0 lines."
+     }
+    ],
+    "added": 19,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/player/cosmos_ship.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -480,7 +480,7 @@ func _build\n \t# The walkable inside (CosmosShipInterior); its landing legs are the hull's own parts (ShipRig).\n \tinterior = CosmosShipInterior.new()\n \tadd_child(interior)\n-\tif CosmosShipInterior.dress_ready():\n+\tif CosmosShipInterior.dress_ready() and not (cosmos != null and cosmos.has_meta(\"ship_rooms_later\")):   # (a game's build: its own step - parts_in)\n \t\tinterior.build(_accent)\n \tset_legs(false)\n \t_gear_k = 0.0",
+      "added": 1,
+      "removed": 1,
+      "title": "func _build",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/player/cosmos_ship_interior.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -597,9 +597,9 @@ func _lift_process\n \tvar wl := Vector3.INF\n \tvar sh := get_parent()\n \tvar c: Node = sh.get(\"cosmos\") if sh else null\n-\tvar w: Node3D = c.get(\"walker\") if c else null\n-\tif w != null and is_instance_valid(w) and w.get(\"deck\") == self:\n-\t\twl = to_local(w.global_position)\n+\tvar wv = c.get(\"walker\") if c else null   # (untyped: a walker freed in a jump is not a Node3D to assign)\n+\tif wv != null and is_instance_valid(wv) and wv.get(\"deck\") == self:\n+\t\twl = to_local((wv as Node3D).global_position)\n \tvar lf := lift_w()\n \tvar py := ShipInteriorLook.lift_step(self, lf, wl, delta)\n \tplat.position.y = py",
+      "added": 3,
+      "removed": 3,
+      "title": "func _lift_process",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -615,7 +615,18 @@ func _lift_process\n \n \n ## What its build follows (the layout's constants): changed by new code - it's made again (live code).\n+## Read each frame (_heal) but made at most once a second (a big md5 - 0.4 ms a frame): new code still noticed within it.\n static func plan_sig() -> String:\n+\tvar now := Time.get_ticks_msec()\n+\tif Engine.has_meta(\"ship_plan_sig\") and now - int(Engine.get_meta(\"ship_plan_sig_t\", 0)) < 1000:\n+\t\treturn str(Engine.get_meta(\"ship_plan_sig\"))\n+\tvar s := _plan_sig_now()\n+\tEngine.set_meta(\"ship_plan_sig\", s)\n+\tEngine.set_meta(\"ship_plan_sig_t\", now)\n+\treturn s\n+\n+\n+static func _plan_sig_now() -> String:\n \treturn str([ROOMS, STAIR, LIFT, TERMINALS, HOLO, ShipInteriorLook.LIGHTS, ShipInteriorLook.BLOCKS, ShipInteriorLook.RECESS, ShipInteriorLook.CABINS, MinoanShip.LOUNGE_PORTS, ShipInteriorLook.hold_plan(), ShipInteriorLook.CONTAINER]).md5_text()   # (RECESS: the mesh's own fixes - its version)\n \n ",
+      "added": 11,
+      "removed": 0,
+      "title": "func _lift_process",
+      "note": "+11 -0 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/space/cabin_doors.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -63,9 +63,9 @@ static func movers\n \tvar out: Array = []\n \tvar s: Node = inn.get(\"ship\") if inn.get(\"ship\") != null else inn.get_parent()\n \tvar c: Node = s.get(\"cosmos\") if s != null else null\n-\tvar w: Node3D = c.get(\"walker\") as Node3D if c != null else null\n+\tvar w = c.get(\"walker\") if c != null else null   # (untyped: freed in a jump - no cast of a freed object)\n \tif w != null and is_instance_valid(w) and w.get(\"deck\") == inn:\n-\t\tout.append(inn.to_local(w.global_position))\n+\t\tout.append(inn.to_local((w as Node3D).global_position))\n \tvar crew := inn.get_node_or_null(\"Crew\")\n \tif crew != null:\n \t\tfor x in crew.get_children():",
+      "added": 2,
+      "removed": 2,
+      "title": "static func movers",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -111,9 +111,13 @@ func _build_game_hud\n \t_mirror = CosmosMapMirror.new()\n \t_mirror.cosmos = self\n \tadd_child(_mirror)\n-\thud2d = load(\"res://scenes/ui/hud.tscn\").instantiate()\n-\thud2d.process_mode = Node.PROCESS_MODE_PAUSABLE\n+\tawait _stage()   # (the HUD made, put in, bound: a loading step each - all at once a 35 ms frame)\n+\tvar h2: Node = load(\"res://scenes/ui/hud.tscn\").instantiate()\n+\th2.process_mode = Node.PROCESS_MODE_PAUSABLE\n+\tawait _stage()\n+\thud2d = h2\n \tadd_child(hud2d)\n+\tawait _stage()   # (its own _ready a step, its binding the next)\n \thud2d.bind(_proxy, CosmosGame.data)\n \thud2d.toolbar.slot_pressed.connect(_use_slot)\n \thud2d.hint.visible = false   # (the 2D game's click-to-fly hints: not here - the tutorial's icon instead)",
+      "added": 6,
+      "removed": 2,
+      "title": "func _build_game_hud",
+      "note": "+6 -2 lines."
+     },
+     {
+      "diff": "@@ -121,6 +125,7 @@ func _build_game_hud\n \tif hud2d.mining_panel:\n \t\thud2d.mining_panel.process_mode = Node.PROCESS_MODE_DISABLED   # (no mining in the 3D game yet)\n \t\thud2d.mining_panel.visible = false\n+\tawait _stage()\n \t# Bottom right, icons (each its key over it): the Automaton's inventory, the map (as M), the tutorial (its book in the Archive).\n \tvar icons := [[\"InventoryButton\", \"ui_cargo\", \"Inventory\", \"Tab\", \"Your inventory, your toolbar and your automaton's equipment.\", func(): open_computer(0)],\n \t\t[\"MapButton\", \"planets\", \"Map\", \"M\", \"The map: the world you're on or near, as a globe - else the system you're in.\", open_map_here],",
+      "added": 1,
+      "removed": 0,
+      "title": "func _build_game_hud",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_base.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -103,6 +103,11 @@ func _build\n \tworld.add_child(star)\n \tawait _stage()\n \tvar recs := planet_records(system_id)\n+\tvar st_recs: Array = []\n+\tfor sid in Galaxy.system(system_id).get(\"stations\", []):\n+\t\tif Galaxy.stations.has(sid):\n+\t\t\tst_recs.append(Galaxy.stations[sid])\n+\tvar palaces := CosmosStation.plans_ahead(st_recs)   # (the palaces' plans on a worker while the worlds are set up)\n \tvar ahead := CosmosPlanet.sites_ahead(recs)   # (their towns' sites on a worker: not a world's 45 ms in its setup's frame)\n \twhile not Jobs.done(ahead[0]):\n \t\tawait _stage()",
+      "added": 5,
+      "removed": 0,
+      "title": "func _build",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -120,6 +125,9 @@ func _build\n \t\tp.set_sun((star.global_position - p.global_position).normalized())\n \t\tplanets.append(p)\n \t\tawait _stage()\n+\twhile not Jobs.done(palaces[0]):\n+\t\tawait _stage()\n+\tCosmosStation.plans_in(palaces)\n \tvar sys: Dictionary = Galaxy.system(system_id)\n \tfor sid in sys.get(\"stations\", []):\n \t\tvar st: Dictionary = Galaxy.stations.get(sid, {})",
+      "added": 3,
+      "removed": 0,
+      "title": "func _build",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -178,13 +186,17 @@ func _build\n \t\t\tawait _stage()   # (the desktop: a moment - its hull and rooms in before it's shown, no mesh swapped in during play)\n \tship = CosmosShip.new()   # (a browser: not waited for - its hull a stand-in, its rooms empty, till their workers are done: parts_in)\n \tship.cosmos = self\n+\tset_meta(\"ship_rooms_later\", true)   # (its rooms put in a step of their own, below: with the hull, a 45 ms frame)\n \tworld.add_child(ship)\n+\tremove_meta(\"ship_rooms_later\")\n \tship.apply_upgrades()\n \tship.hull = float(CosmosGame.extra.get(\"hull\", ship.max_hull))\n \tship.shield = float(CosmosGame.extra.get(\"shield\", ship.max_shield))\n \tship.apply_upgrades()\n \t_place_ship()\n \tship.set_process(false)   # (it flies once everything's built: the last pieces come a frame each)\n+\tawait _stage()\n+\tship.parts_in()   # (its rooms, now)\n \tawait _stage()\n \tcam = CosmosCam.new()\n \tif not CosmosPlanet.COMPAT:   # (the sun's rays through the clouds and the trees: a compute pass after the transparent things - not in the browser's renderer)",
+      "added": 4,
+      "removed": 0,
+      "title": "func _build",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -239,7 +251,7 @@ func _build\n \tawait _stage()\n \t_build_pause_menu()\n \tawait _stage()\n-\t_build_game_hud()\n+\tawait _build_game_hud()\n \tif OS.has_feature(\"web\"):\n \t\tawait _stage()\n \t\t_make_computer()   # (a browser: the Automaton's screen made now - and its inventory page shown once, under the loading screen: its first opening in play was a long frame)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _build",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 13,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/space/cosmos_npc_interior.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -74,7 +74,13 @@ func setup\n \tsill = args[3]\n \tz_aft = args[4]\n \tramp_hw = args[5]\n-\t_task = Jobs.add(func(): _out = _make(args), s is CosmosShip, \"trader interior\")   # (your own ship's: soon)\n+\tvar out := {}\n+\t_out = out   # (the job writes only into this - never into the interior, which may be gone: let go, not waited for)\n+\t_task = Jobs.add(CosmosNpcInterior._job.bind(out, args), s is CosmosShip, \"trader interior\")   # (your own ship's: soon)\n+\n+\n+static func _job(out: Dictionary, args: Array) -> void:\n+\tout.merge(_make(args), true)\n \n \n ## The look's inputs from a ship (its hull mesh `hull`, its doorway - CosmosNpcShip.ramp_info): [its",
+      "added": 7,
+      "removed": 1,
+      "title": "func setup",
+      "note": "+7 -1 lines."
+     },
+     {
+      "diff": "@@ -100,7 +106,7 @@ static func _make\n \n func _exit_tree() -> void:\n \tif _task >= 0:\n-\t\tJobs.wait(_task)\n+\t\tJobs.drop(_task)   # (leaving - a jump, a ship gone: not waited for, collected once done - a wait here was a 360 ms frame)\n \t\t_task = -1\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _make",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos_npc_ship.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -730,6 +730,9 @@ func cargo_open_k\n \n \n func _cargo_step(delta: float) -> void:\n+\tif has_meta(\"cargo_chk\") and Time.get_ticks_msec() < int(get_meta(\"cargo_chk\")) \\\n+\t\t\tand is_equal_approx(float(get_meta(\"cargo_to\", 0.0)), float(get_meta(\"cargo_k\", 0.0))):\n+\t\treturn   # (settled: CargoHatch.idle - not even its layout looked up)\n \tvar h: Dictionary = ShipRig.layout(self).get(\"hatch\", {})\n \tif h.is_empty():\n \t\treturn",
+      "added": 3,
+      "removed": 0,
+      "title": "func cargo_open_k",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/space/cosmos_planet.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -203,7 +203,8 @@ func setup\n \t_sites_ahead.erase(sk + \"|sea\")\n \tif ports != null:\n \t\tSeaPorts.store(rec, towns, ports)\n-\tshape.set_flats(CosmosTown.flats_of(towns, radius))   # (its harbours' yards levelled once its rivers are made round the towns alone: _sea_dry)\n+\tset_meta(\"town_flats\", CosmosTown.flats_of(towns, radius))\n+\tshape.set_flats((get_meta(\"town_flats\") as Array).duplicate())   # (its harbours' yards levelled once its rivers are made round the towns alone: _sea_dry)\n \t# (a sea world's lakes and rivers: PlanetWater, made on a worker - its towns known: kept off them - the\n \t# ground built once they're in, then its caves: _water_in)\n \twater_ready = not (shape.kind == \"rocky\" and shape.sea == 1)",
+      "added": 2,
+      "removed": 1,
+      "title": "func setup",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -424,7 +425,8 @@ func _sea_dry\n \t\treturn\n \tvar kept := SeaPorts.dry(shape, SeaPorts.of(shape, rec, towns))\n \tSeaPorts.store(rec, towns, kept)\n-\tshape.set_flats(CosmosTown.flats_of(towns, radius) + SeaPorts.flats_of(kept, radius))\n+\tvar tf: Array = get_meta(\"town_flats\") if has_meta(\"town_flats\") else CosmosTown.flats_of(towns, radius)   # (the towns' own: made in setup - their canals' ground, 8 ms again here)\n+\tshape.set_flats(tf + SeaPorts.flats_of(kept, radius))\n \n \n ## (Main) Its lakes and rivers in: the ground built from now on with them, its caves made.",
+      "added": 2,
+      "removed": 1,
+      "title": "func _sea_dry",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos_station.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -1114,7 +1114,10 @@ ## \"palace_plan\": _palace_kit, once it's finished). The meta\n ## \"palace_plan\": _palace_kit, once it's finished). The meta \"palace\": the look's VERSION it was built by.\n func _palace(rng: RandomNumberGenerator) -> Array:\n \tvar L := load(PALACE_LOOK) as GDScript\n-\tvar P = L.call(\"plan\", rng.randi(), {})\n+\tvar seed := rng.randi()\n+\tvar pre: Dictionary = Engine.get_meta(\"palace_plans\", {})   # (made ahead on a worker - plans_ahead: 7 ms of its step)\n+\tvar P = pre[seed] if pre.has(seed) else L.call(\"plan\", seed, {})\n+\tpre.erase(seed)\n \tset_meta(\"palace\", int(L.get(\"VERSION\")))\n \tset_meta(\"palace_plan\", {\"columns\": P.columns, \"lamps\": P.lamps, \"guns\": P.guns, \"lights\": P.lights})\n \tfor p in P.parts:",
+      "added": 4,
+      "removed": 1,
+      "title": "## \"palace_plan\": _palace_kit, once it's finished). The meta",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -1139,6 +1142,39 @@ func _palace\n \treach = P.reach\n \tset_meta(\"cam_reach\", P.reach * 2.5)\n \treturn [0.0, 0.0]\n+\n+\n+## (A system's build) The palaces' plans of station records `sts` made on a worker ahead of their setups: [the job's\n+## id, its results by seed] - plans_in once it's done (_palace takes them: Engine meta \"palace_plans\").\n+static func plans_ahead(sts: Array) -> Array:\n+\tvar seeds: Array = []\n+\tfor st: Dictionary in sts:\n+\t\tvar props: Dictionary = st.get(\"props\", {})\n+\t\tif str(st.get(\"empire\", \"\")) != \"minoa\" or int(props.get(\"palace\", 1)) == 0:\n+\t\t\tcontinue\n+\t\tvar id := str(st.get(\"id\", str(st.get(\"name\", \"Station\")).replace(\" \", \"_\")))\n+\t\tvar rng := RandomNumberGenerator.new()\n+\t\trng.seed = hash(id)\n+\t\tif int(props.get(\"layout\", 0)) != 0:\n+\t\t\trng.seed = hash([id, int(props[\"layout\"])])\n+\t\tseeds.append(rng.randi())   # (the first draw: _palace's)\n+\tvar out := {}\n+\tif seeds.is_empty():\n+\t\treturn [-1, out]\n+\tvar L := load(PALACE_LOOK) as GDScript   # (loaded here, on the main thread)\n+\tvar job := func() -> void:\n+\t\tfor sd: int in seeds:\n+\t\t\tout[sd] = L.call(\"plan\", sd, {})\n+\treturn [Jobs.add(job, false, \"palace plans\"), out]\n+\n+\n+## (The main thread, plans_ahead's job done) Its plans ready for the setups.\n+static func plans_in(ahead: Array) -> void:\n+\tif int(ahead[0]) >= 0:\n+\t\tJobs.wait(int(ahead[0]))   # (done: collected)\n+\tvar pre: Dictionary = Engine.get_meta(\"palace_plans\", {})\n+\tpre.merge(ahead[1], true)\n+\tEngine.set_meta(\"palace_plans\", pre)\n \n \n ## The palace's colonnades (one column mesh, a MultiMesh), its lamps (a MultiMesh a colour) and its hall's lights -",
+      "added": 33,
+      "removed": 0,
+      "title": "func _palace",
+      "note": "+33 -0 lines."
+     },
+     {
+      "diff": "@@ -2547,8 +2583,20 @@ static func _mat\n \n \n static func _box(s: Vector3) -> BoxMesh:\n+\tvar main := OS.get_thread_caller_id() == OS.get_main_thread_id()\n+\tif main:   # (one box a size, shared - a palace's 48 pads were 200 boxes made and sent to the GPU in its setup's frame)\n+\t\tvar cache: Dictionary = Engine.get_meta(\"station_boxes\", {})\n+\t\tvar got: BoxMesh = cache.get(s)\n+\t\tif got != null:\n+\t\t\treturn got\n \tvar b := BoxMesh.new()\n \tb.size = s\n+\tif main:\n+\t\tvar cache: Dictionary = Engine.get_meta(\"station_boxes\", {})\n+\t\tif cache.size() > 2000:\n+\t\t\tcache.clear()\n+\t\tcache[s] = b\n+\t\tEngine.set_meta(\"station_boxes\", cache)\n \treturn b\n \n ",
+      "added": 12,
+      "removed": 0,
+      "title": "static func _mat",
+      "note": "+12 -0 lines."
+     }
+    ],
+    "added": 49,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/space/mega_fleet.gd",
+    "kind": "modified",
+    "explanation": "Changed: Optimise: every scene smooth, the title without hitches.",
+    "hunks": [
+     {
+      "diff": "@@ -102,7 +102,10 @@ func _process\n \tdelta = minf(delta, 0.1)\n \tif cosmos == null or not cosmos.built or get_tree().paused:\n \t\treturn\n-\tensure()\n+\ts[\"ens_t\"] = float(s.get(\"ens_t\", 0.0)) - delta\n+\tif float(s[\"ens_t\"]) <= 0.0:   # (twice a second, not each frame: its record looked up - the system's planets listed)\n+\t\ts[\"ens_t\"] = 0.5\n+\t\tensure()\n \tvar m := mega()\n \tif m == null:\n \t\treturn",
+      "added": 4,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   }
+  ]
+ }
+}

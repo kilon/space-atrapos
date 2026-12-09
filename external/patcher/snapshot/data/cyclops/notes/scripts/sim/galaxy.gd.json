@@ -1122,11 +1122,11 @@
    "change": "EPOCH is SignalSites'; the 12 cap is here."
   },
   "func get_save_data": {
-   "hash": "e093fc696eef",
+   "hash": "3f8604e4c753",
    "role": "The galaxy's state for the save file.",
-   "how": "Only what differs from a fresh galaxy: stocks, impacts, owners, states, traders, relations, reputation, news, added and destroyed stations, health, fogs, knowledge, signals, control, plus Fleets and People.",
-   "why": "Generation is deterministic, so the save stores deltas; trader waits are rounded so they survive JSON exactly.",
-   "change": "Every new piece of state goes here and in `load_save_data`."
+   "how": "Only what differs from a fresh galaxy: stocks, impacts, owners, states, traders, relations, reputation, news, added and destroyed stations, health, fogs, knowledge, signals, control, plus Fleets and People. Each trader is a shallow copy with its wait rounded.",
+   "why": "Generation is deterministic, so the save stores deltas; trader waits are rounded so they survive JSON exactly. The traders are copied shallowly, not deep-copied all at once - the background save copies the rest a few milliseconds a frame.",
+   "change": "Every new piece of state goes here and in `load_save_data`. The result shares inner containers with the live galaxy: a caller that keeps it must copy it (SaveGame does)."
   },
   "func load_save_data": {
    "hash": "9a05f568ae94",

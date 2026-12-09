@@ -102,7 +102,10 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	if cosmos == null or not cosmos.built or get_tree().paused:
 		return
-	ensure()
+	s["ens_t"] = float(s.get("ens_t", 0.0)) - delta
+	if float(s["ens_t"]) <= 0.0:   # (twice a second, not each frame: its record looked up - the system's planets listed)
+		s["ens_t"] = 0.5
+		ensure()
 	var m := mega()
 	if m == null:
 		return

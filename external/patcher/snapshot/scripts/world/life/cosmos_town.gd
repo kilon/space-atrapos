@@ -810,7 +810,14 @@ func _canal_mend() -> void:
 	set_meta("canal_mended", true)
 	for r: Rect2 in canal_floors()["decks"]:
 		var box := TownCanal.deck_solid(r)
-		if _solids.any(func(s): return s is AABB and (s as AABB).is_equal_approx(box)):
+		var c := box.get_center()   # (only the solids filed in its middle's cell looked at - not all a city's thousands: 16 ms)
+		var dup := false
+		for j in (_grid.get(Vector2i(floori(c.x / GRID), floori(c.z / GRID)), PackedInt32Array()) as PackedInt32Array):
+			var s = _solids[j]
+			if s is AABB and (s as AABB).is_equal_approx(box):
+				dup = true
+				break
+		if dup:
 			continue
 		_solids.append(box)
 		var i := _solids.size() - 1

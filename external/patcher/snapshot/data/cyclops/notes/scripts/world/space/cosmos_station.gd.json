@@ -448,11 +448,11 @@
    "change": "New kinds of materials belong in CosmosWarm too."
   },
   "func _box": {
-   "hash": "69d212810af5",
-   "role": "A box mesh of a size.",
-   "how": "A BoxMesh.",
-   "why": "Shared helper (gates and camps use it too).",
-   "change": "None needed."
+   "hash": "e16a42fe7c53",
+   "role": "A box mesh of a size - one shared per size on the main thread.",
+   "how": "On the main thread, looks the size up in the Engine meta `station_boxes` and returns the cached BoxMesh, else makes one and caches it (the cache cleared past 2000 sizes). On a worker, always a new BoxMesh.",
+   "why": "A palace's 48 pads were 200 boxes made and sent to the GPU in its setup's frame; shared meshes cost nothing more. Workers don't touch the cache, as a Dictionary isn't safe to write from several threads.",
+   "change": "Callers must not change the returned mesh (it's shared). Gates and camps use it too."
   },
   "func _cyl": {
    "hash": "b20f289500e2",
@@ -658,10 +658,10 @@
   },
   "func _palace": {
    "role": "A Minoan station as its palace: the look's plan turned into this station's parts, ornament, platforms (bays with ports) and pads on the hall's floor.",
-   "how": "Loads the look, plans it from the layout's RNG, keeps VERSION and the columns / lamps / guns / lights in metas; every part a `_piece` (not solid: named \"drawn\"), the dress ops appended under the hub tag; each platform added, each pad made by `_pad` (no shutters, `shut` false) with its gate / inside / gate_out / clear and lift 0; reach and cam_reach from the plan.",
-   "why": "The palace reuses everything a station has - solids, the bake, the ports' CosmosHangar at each bay, free_pad - so docking, walking, loaders and staff work unchanged; only the shape and the way in differ.",
-   "change": "Pad keys are a contract with cw_life's request_dock and CosmosNpcShip._pad_fly (gate, inside, gate_out, clear, lift). Props \"palace\" 0 keeps the old ring.",
-   "hash": "79f3833bf646"
+   "how": "Loads the look and draws the plan's seed from the layout's RNG; takes the plan made ahead (Engine meta `palace_plans`, removing it) or plans it now; keeps VERSION and the columns / lamps / guns / lights in metas; every part a `_piece` (not solid: named \"drawn\"), the dress ops appended under the hub tag; each platform added, each pad made by `_pad` (no shutters, `shut` false) with its gate / inside / gate_out / clear and lift 0; reach and cam_reach from the plan.",
+   "why": "The palace reuses everything a station has - solids, the bake, the ports' CosmosHangar at each bay, free_pad - so docking, walking, loaders and staff work unchanged; only the shape and the way in differ. A plan made ahead on a worker saves 7 ms of its setup's step.",
+   "change": "Pad keys are a contract with cw_life's request_dock and CosmosNpcShip._pad_fly (gate, inside, gate_out, clear, lift). Props \"palace\" 0 keeps the old ring. The seed must stay the RNG's first draw, or plans_ahead's seeds won't match.",
+   "hash": "235c633d7704"
   },
   "func _palace_kit": {
    "role": "A palace's repeated things as instances: its columns (one MultiMesh) and its lamps (a MultiMesh a colour), plus the hall's lights.",
@@ -723,6 +723,20 @@
    "role": "How near the camera a palace hall's pads (decks, markings, rims) and their numbers are drawn.",
    "change": "Raise them if pads pop in seen from far out of the hall's mouth; lower them to draw less. The hall is about 2.7 km deep.",
    "hash": "7b0b738ae18a"
+  },
+  "func plans_ahead": {
+   "role": "(A system's build) Starts the palaces' plans for these station records on a worker: [the job's id, its results by seed].",
+   "how": "For each Minoan station that is a palace, seeds an RNG as setup does (its id, or id and layout) and takes its first draw as the plan's seed; loads the look on the main thread and queues one job planning every seed into the result dictionary. No palaces: [-1, {}].",
+   "why": "Each palace's plan was 7 ms of its station's setup step; worked out while the planets are set up, it costs the loading no frame.",
+   "change": "The seeding must match `setup`'s RNG and `_palace`'s first draw exactly, or the plan is made again inline. The look's plan must be safe off the main thread (data only).",
+   "hash": "12089e7990e9"
+  },
+  "func plans_in": {
+   "role": "(The main thread, the job done) Puts plans_ahead's plans where `_palace` finds them.",
+   "how": "Collects the finished job, then merges its plans by seed into the Engine meta `palace_plans`.",
+   "why": "An Engine meta outlives the build and survives hot reloads; `_palace` removes each plan as it uses it.",
+   "change": "Call it only once Jobs.done says the job is finished (cw_base waits a frame at a time), or the wait here blocks the frame.",
+   "hash": "76b991e54ca7"
   }
  }
 }

@@ -231,18 +231,18 @@
    "change": "The meshes are ShipInteriorLook's; the gates' count follows the two decks."
   },
   "func _lift_process": {
-   "hash": "c1a47e6800de",
+   "hash": "db54e5f25ff2",
    "role": "Each frame: moves the lift along and slides each gate down into its slot while the platform stands at its deck.",
-   "how": "Finds you (the walker on this deck) in ship space, asks ShipInteriorLook.lift_step for the platform's height (its state in this node's metas), places the platform, eases each gate's \"open\" meta and lowers it by it.",
-   "why": "Stand on it and it carries you; come to its gate and it comes to you; the gates keep you from stepping into an empty shaft.",
+   "how": "Finds you (the walker on this deck, held untyped and checked valid) in ship space, asks ShipInteriorLook.lift_step for the platform's height (its state in this node's metas), places the platform, eases each gate's \"open\" meta and lowers it by it.",
+   "why": "Stand on it and it carries you; come to its gate and it comes to you; the gates keep you from stepping into an empty shaft. The walker is untyped because one freed in a jump can't be assigned to a typed variable.",
    "change": "The ride's rules and speed are in lift_step / LIFT_TIME; the gates' speed is the 2.5 here."
   },
   "func plan_sig": {
-   "hash": "8ba6327626ad",
-   "role": "A signature of the layout the build follows: the rooms, stair, lift, terminals, hologram, lamps, blocks, the cabins, the lounge's windows and the hold's plan.",
-   "how": "The md5 of those constants as text - ShipInteriorLook.RECESS, CABINS, MinoanShip.LOUNGE_PORTS, hold_plan() and CONTAINER among them.",
-   "why": "Changed by new code, it tells a running ship to remake itself (`_heal`) - live code, no new game needed.",
-   "change": "Add any new layout constant that the build or the walking depends on, or edits to it won't reach a running game."
+   "hash": "ea9f69e974f2",
+   "role": "A signature of the layout the build follows, cached for a second.",
+   "how": "Returns the Engine meta `ship_plan_sig` if it was made under a second ago; else makes it anew with `_plan_sig_now` and notes the time.",
+   "why": "`_heal` reads it every frame and the md5 was 0.4 ms a frame; new code is still noticed within a second.",
+   "change": "The constants it covers are in `_plan_sig_now`. The cache is an Engine meta, so it's shared by every ship interior and survives hot reloads."
   },
   "func _heal": {
    "hash": "6243381efc47",
@@ -292,6 +292,13 @@
    "why": "One look for containers in every hold.",
    "change": "Another place a container may stand is another transform.",
    "hash": "d3422a01bd96"
+  },
+  "func _plan_sig_now": {
+   "role": "The layout signature itself: the rooms, stair, lift, terminals, hologram, lamps, blocks, the cabins, the lounge's windows and the hold's plan.",
+   "how": "The md5 of those constants as text - ShipInteriorLook.RECESS, CABINS, MinoanShip.LOUNGE_PORTS, hold_plan() and CONTAINER among them.",
+   "why": "Changed by new code, it tells a running ship to remake itself (`_heal`) - live code, no new game needed.",
+   "change": "Add any new layout constant that the build or the walking depends on, or edits to it won't reach a running game.",
+   "hash": "6d4cde823ad8"
   }
  }
 }

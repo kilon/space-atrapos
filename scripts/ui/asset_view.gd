@@ -316,7 +316,10 @@ static func _pump() -> void:
 		if not is_instance_valid(studio):
 			_pumping = false
 			return
-		var img := studio.get_texture().get_image()
+		var img := await _read_back(studio, tree)   # (not get_image(): it waited on the GPU - a 20-80 ms frame after a load)
+		if not is_instance_valid(studio):
+			_pumping = false
+			return
 		model.queue_free()
 		if img != null and not img.is_empty():
 			img.generate_mipmaps()
@@ -326,6 +329,28 @@ static func _pump() -> void:
 		_queue.pop_front()
 		await tree.process_frame
 	_pumping = false
+
+
+## (A coroutine) Viewport `vp`'s picture read back from the GPU without waiting on it (the device's async read, a frame or
+## two later) - get_image() where that isn't to be had (another renderer, another format).
+static func _read_back(vp: SubViewport, tree: SceneTree) -> Image:
+	var rd := RenderingServer.get_rendering_device()
+	var rid := RenderingServer.texture_get_rd_texture(vp.get_texture().get_rid()) if rd else RID()
+	if rd == null or not rid.is_valid():
+		return vp.get_texture().get_image()
+	var fmt := rd.texture_get_format(rid)
+	if fmt == null or not fmt.format in [RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB]:
+		return vp.get_texture().get_image()
+	var got: Array = []
+	if rd.texture_get_data_async(rid, 0, func(data: PackedByteArray): got.append(data)) != OK:
+		return vp.get_texture().get_image()
+	for i in 120:
+		if not got.is_empty() or not is_instance_valid(vp):
+			break
+		await tree.process_frame
+	if got.is_empty() or (got[0] as PackedByteArray).size() != int(fmt.width) * int(fmt.height) * 4:
+		return vp.get_texture().get_image() if is_instance_valid(vp) else null
+	return Image.create_from_data(int(fmt.width), int(fmt.height), false, Image.FORMAT_RGBA8, got[0])
 
 
 # --- Where the models come from -------------------------------------------------------------------------------------

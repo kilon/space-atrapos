@@ -2725,10 +2725,12 @@ func get_save_data() -> Dictionary:
 		states[id] = systems[id]["state"]
 	# The traders' countdowns to the millisecond: one just under zero (waiting
 	# its turn to leave - one a frame) came back from the JSON a hair off.
-	var tr := traders.duplicate(true)
-	for id in tr:
-		if tr[id].has("wait"):
-			tr[id]["wait"] = snappedf(float(tr[id]["wait"]), 0.001)
+	var tr := {}   # (each trader's own fields as they are now - not a deep copy of all of them in a frame: the save copies on)
+	for id in traders:
+		var r: Dictionary = (traders[id] as Dictionary).duplicate()
+		if r.has("wait"):
+			r["wait"] = snappedf(float(r["wait"]), 0.001)
+		tr[id] = r
 	return {"time": time, "system": current_system, "relations": relations, "reputation": reputation,
 		"stocks": st, "impact": impact, "owners": owners, "states": states, "traders": tr, "news": news.slice(0, 30),
 		"next_id": _next_id, "route": route, "added_stations": added_stations,
