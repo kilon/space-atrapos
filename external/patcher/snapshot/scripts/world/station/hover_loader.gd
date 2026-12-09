@@ -249,14 +249,15 @@ func _process(delta: float) -> void:
 	step(delta)
 
 
-## An NPC trader's crew (its lead a child "Loader_pad<id>" of the port - CosmosHangar._npc_loaders - its ship the meta
-## "ship"): once its ship is down its lift in the hall, its manifest (Galaxy.plan_load - kept on the ship as its meta
+## An NPC trader's crew (its lead a child "Loader_pad<id>" of the port - CosmosHangar._npc_loaders, or a city
+## spaceport's: town_spaceport.gd, its meta "field" too - its ship the meta "ship"): once its ship is down its lift in
+## the hall (or on its pad: the ship's meta "field_down"), its manifest (Galaxy.plan_load - kept on the ship as its meta
 ## "cargo_plan" for the hands who carry the boxes): its sold goods off (trips out) and its next load on (trips in), a
 ## trip a container. While they work the ship stays (its meta "loading", set each frame - CosmosNpcShip waits to lift
 ## off, clearing it). Then home to the warehouse, till the next ship down on its pad.
 func _serve_npc(delta: float) -> void:
 	var s := _ship()
-	var down: bool = s != null and CosmosStation.ship_down(s)   # (down its lift - or set down on a hall's floor: no lift)
+	var down: bool = s != null and (CosmosStation.ship_down(s) or bool(s.get_meta("field_down", false)))   # (down its lift - or set down on a hall's floor: no lift; or on a city's pad - port_traffic.gd)
 	if down and (not has_meta("served") or get_meta("served") != s) and _hold_known(s, delta):
 		set_meta("served", s)
 		var plan: Dictionary = s.get_meta("cargo_plan") if s.has_meta("cargo_plan") else {}

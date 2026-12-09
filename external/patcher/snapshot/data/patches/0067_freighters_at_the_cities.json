@@ -1,0 +1,713 @@
+{
+ "id": "0067",
+ "title": "Freighters at the cities",
+ "date": "2026-12-09",
+ "summary": "The economy's freighters now come down to the cities. Every city spaceport's big pads follow the trade simulation's schedule: a freighter of its empire comes down out of the sky to the pad the economy gave it, the spaceport's hover loaders - two to a ship - carry its containers off into the container warehouse and take its next load (the farms' produce the farm freight brought in) out to its hold, and it lifts off once they're done. Traders flown in space bound for a city no longer vanish: they fly round the world to their city and are handed down onto their pad. The town's own shuttles and couriers fit in between the freighters, the spaceport's foreman opens the city port's market, and the farm market prices its goods from its city port's, so the farm gate and the spaceport trade at one economy's prices.",
+ "steps": [
+  {
+   "title": "Freighters on the cities' pads",
+   "text": "A freighter comes down to the pad the economy gave it, two hover loaders a ship unload its containers into the warehouse and load the farms' produce, and it lifts off when they're done; traders flown in space fly down to their city.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FREIGHTERS AT THE CITIES' SPACEPORTS: THE ECO...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "port_traffic.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "town_spaceport.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "hover_loader.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "city_ports.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "34 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "300 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "15 files changed: cosmos_landing_field.gd.json, cw_traffic.gd.json, cosmos_npc_ship.gd.json, hover_loader.gd.json, city_ports.gd, cosmos_landing_field.gd, port_traffic.gd, town_farms.gd, town_spaceport.gd, cw_traffic.gd, cosmos_npc_ship.gd, hover_loader.gd, test_city_ports.gd, test_town_farms.gd, test_town_spaceport.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_landing_field.gd.json",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cw_traffic.gd.json",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "cosmos_npc_ship.gd.json",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "hover_loader.gd.json",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "city_ports.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "cosmos_landing_field.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "15 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "15 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/cyclops/notes/scripts/world/life/cosmos_landing_field.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/life/cosmos_landing_field.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -6,8 +6,8 @@ \n  },\n  \"blocks\": {\n   \"const CLASS\": {\n-   \"hash\": \"de88adabbc6f\",\n-   \"role\": \"The script's own path, and the tuning of the whole system: distances that bring ships in and out (`NEAR`, `GONE`, `ASHORE`), the tick rate, the round's timings, pad sizes, a village's tower offset, each empire's people name for log lines, and the paths of a city's spaceport (its node script and its look).\",\n+   \"hash\": \"7edd59569586\",\n+   \"role\": \"The script's own path, and the tuning of the whole system: distances that bring ships in and out (`NEAR`, `GONE`, `ASHORE`), the tick rate, the round's timings, pad sizes, a village's tower offset, each empire's people name for log lines, and the paths of a city's spaceport (its node script and its look) and of port_traffic.gd (the economy's freighters on a city's pads).\",\n    \"change\": \"`GONE` must stay larger than `NEAR` or ships pop in and out at the edge. Changing `CYCLE` or `STAY` moves every pad's schedule (harmless: nothing but hires is saved). `DECK`, `ROW_W` and `SMALL` are read by LandingFieldLook too. `TOWER` is a village's only: a city's tower is the spaceport look's.\"\n   },\n   \"var cosmos\": {",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 6,8",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -86,11 +86,11 @@ \n    \"hash\": \"70757d4e7037\"\n   },\n   \"func tick\": {\n-   \"role\": \"Decides which pads near you have a ship in the world: adds ships whose round is on, drops those of towns gone far, and keeps the saved hires tidy.\",\n-   \"how\": \"For each town within `GONE`: live ships are watched (`_watch`); for pads within `NEAR` with a busy round in progress it launches a ship once its design's hull is ready, unless your ship is on the pad. Unseen keys are dropped.\",\n-   \"why\": \"This is the switch between numbers and real ships, so only a handful of pads cost anything at once. Waiting on CosmosHull.ready_design avoids a build hitch.\",\n-   \"change\": \"A blocked pad marks the round taken so the ship never appears there this round. The `pads_taken` clean-up keeps the save small; keep live keys in it.\",\n-   \"hash\": \"0a2075c9f73a\"\n+   \"role\": \"Decides which pads near you have a ship in the world: adds ships whose round is on, drops those of towns gone far, and keeps the saved hires tidy. A city's pads follow its port's schedule first (the economy's freighters), the town's own rounds between them.\",\n+   \"how\": \"For each town within `GONE` it asks port_traffic.gd for the city port's ships (plan_of: the first on each pad, and each by trader). Live ships are followed (PT.follow: a freighter's stay its trader's; a local round on a pad a freighter's due at called off) and watched (`_watch`). For pads within `NEAR`: the pad's freighter's round (PT.slot_of) if it's on now and not flown elsewhere, else the clock's round - skipped if it would still be on the pad when the freighter comes (PT.clashes). A busy round in progress is launched once its design's hull is ready, unless your ship is on the pad. Unseen keys are dropped.\",\n+   \"why\": \"This is the switch between numbers and real ships, so only a handful of pads cost anything at once. Waiting on CosmosHull.ready_design avoids a build hitch. The economy's ships are the field's real traffic; the clock's rounds keep a field busy between them (a port sees few freighters).\",\n+   \"change\": \"A blocked pad marks the round taken so the ship never appears there this round (a freighter's round code is negative: PT.code_of). The `pads_taken` clean-up keeps the save small; keep live keys in it. Freighter rules belong in port_traffic.gd, not here.\",\n+   \"hash\": \"d30c8ab0b933\"\n   },\n   \"func _towns\": {\n    \"hash\": \"8c910a9af6d9\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 86,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -115,10 +115,10 @@ \n   },\n   \"func _launch\": {\n    \"role\": \"Brings a pad's ship into the world, at the point its round has reached: in the sky, down, or lifting.\",\n-   \"how\": \"Makes a CosmosNpcShip as a trader of the round's empire flying the round's design, labels it, tags it with the pad key and sets `traffic` to this node so the ship hands its motion to `fly`. If already landed it starts with legs and ramp down.\",\n+   \"how\": \"Makes a CosmosNpcShip as a trader of the round's empire flying the round's design, labels it, tags it with the pad key and sets `traffic` to this node so the ship hands its motion to `fly`. A freighter's round (its slot has \\\"trader\\\") is dressed by port_traffic.gd's launched (its name, its hold's containers). If already landed it starts with legs and ramp down.\",\n    \"why\": \"Starting mid-round means coming close to a town shows ships already parked, not all arriving at once.\",\n    \"change\": \"New fields in `live` records go in the `r` dictionary here. `ashore` after 12 s down puts the pilot straight into town.\",\n-   \"hash\": \"eb84288d1d5a\"\n+   \"hash\": \"b30ee98ed0f3\"\n   },\n   \"func _drop\": {\n    \"hash\": \"862f390b291f\",",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 115,10",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -163,10 +163,10 @@ \n    \"change\": \"The colonnade point is tied to the palace layout in CosmosTown; move it if the palace moves.\"\n   },\n   \"func _ready_to_lift\": {\n-   \"hash\": \"ef7b1ed9f6a7\",\n+   \"hash\": \"882e72933f4a\",\n    \"role\": \"Decides whether a called-back ship may lift off.\",\n-   \"how\": \"Not while you or a warden are aboard. Yes once the pilot is seated or gone. If the pilot or ship is in your sight it waits; out of sight for about a second it goes.\",\n-   \"why\": \"No ship leaves without its pilot when you can see it, yet out of sight nothing waits on a long walk.\",\n+   \"how\": \"Not while you or a warden are aboard, nor while the spaceport's loaders are still at its hold (port_traffic.gd's loading - their meta, held at most LOAD_HOLD s past its stay). Yes once the pilot is seated or gone. If the pilot or ship is in your sight it waits; out of sight for about a second it goes.\",\n+   \"why\": \"No ship leaves without its pilot when you can see it, nor with a container half across; yet out of sight nothing waits on a long walk.\",\n    \"change\": \"The one-second unseen timer counts ticks as 1/60 s; keep it if you change `SIM_HZ`, or base it on real time.\"\n   },\n   \"func _seen\": {",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 163,10",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -262,9 +262,9 @@ \n    \"change\": \"Pallet place is `CosmosTown.PALLET`; raise the 27 and the loops together for bigger stacks.\"\n   },\n   \"func fly\": {\n-   \"hash\": \"f44ad936d89f\",\n+   \"hash\": \"5eb4c93c9c9f\",\n    \"role\": \"Moves a pad's ship each frame through its round: the approach from the sky, sitting on the pad, and the lift-off.\",\n-   \"how\": \"\\\"in\\\": a curved path (quadratic Bezier from far over the town to above the pad), then a smooth descent onto the rest pose. \\\"down\\\"/\\\"call\\\": held on the pad, ramp down. \\\"up\\\": climbs straight up, then away and climbing faster; frees itself after `LIFT`.\",\n+   \"how\": \"\\\"in\\\": a curved path (quadratic Bezier from far over the town to above the pad), then a smooth descent onto the rest pose. \\\"down\\\"/\\\"call\\\": held on the pad, ramp down - its meta \\\"field_down\\\" set (the spaceport's loaders serve it: hover_loader's _serve_npc). \\\"up\\\": the meta cleared; climbs straight up, then away and climbing faster; frees itself after `LIFT`.\",\n    \"why\": \"Called from CosmosNpcShip._process so the ship moves smoothly while the schedule ticks only four times a second.\",\n    \"change\": \"Tune the path with the 1500/2600/520 m points and the lift's curve numbers. A ship whose record vanished frees itself, so never leave stale `traffic`.\"\n   },",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 262,9",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 14
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos/cw_traffic.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos/cw_traffic.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -62,11 +62,11 @@ \n    \"change\": \"Returns [] when either end is missing - callers then skip the trader.\"\n   },\n   \"func leg_end\": {\n-   \"hash\": \"99ffb6f160e1\",\n-   \"role\": \"Where a trader's leg in this system ends: the exit toward its next system, or its destination station.\",\n-   \"how\": \"Looks at the record's remaining legs: `exit_to` the next leg's system, else the station by id.\",\n-   \"why\": \"CosmosNpcShip asks it for its next destination after leaving a pad.\",\n-   \"change\": \"Legs come from Galaxy's route planning; keep their `system` keys.\"\n+   \"hash\": \"c5d353f8ad23\",\n+   \"role\": \"Where a trader's leg in this system ends: the exit toward its next system, its destination station - or, bound for a city's spaceport, that city's world.\",\n+   \"how\": \"Looks at the record's remaining legs: `exit_to` the next leg's system, else the station by id; no station of that id but a city port (Galaxy.is_city_port): its world here (port_traffic.gd's planet_of).\",\n+   \"why\": \"CosmosNpcShip asks it for its next destination after leaving a pad; a city-bound ship then flies to that world and is handed to its field (port_traffic.gd's steer) - not let go a few seconds after lift-off.\",\n+   \"change\": \"Legs come from Galaxy's route planning; keep their `system` keys. A null end means the ship's arrived (trader_arrived).\"\n   },\n   \"func trader_jumped\": {\n    \"hash\": \"72e5a900a34f\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 62,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -145,10 +145,10 @@ \n   },\n   \"func _near_enough\": {\n    \"role\": \"Is a trader of this system near enough you to fly.\",\n-   \"how\": \"Docked: its station within FLY_NEAR (plus its reach) and a pad free there for its hull. Travelling: its place along its leg within FLY_NEAR * 1.5.\",\n-   \"why\": \"Only ships you could see are made; a docked one with no pad free would have nowhere to stand.\",\n+   \"how\": \"Docked: its station within FLY_NEAR (plus its reach) and a pad free there for its hull. Travelling: its place along its leg within FLY_NEAR * 1.5 - not one bound for a city whose place is already within its world's radius + 5 km (down in its air: the field's to fly).\",\n+   \"why\": \"Only ships you could see are made; a docked one with no pad free would have nowhere to stand; a city-bound one past its handing-over is the landing field's (else it would be made inside the world).\",\n    \"change\": \"The hull's reach comes from ShipDesigns; 1.7 is the NPC's pad ask (as in _pad_fly).\",\n-   \"hash\": \"6c4e5d4e0b71\"\n+   \"hash\": \"20d20328c18c\"\n   }\n  }\n }",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 145,10",
+      "note": "+3 -3 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 8
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/cosmos_npc_ship.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/cosmos_npc_ship.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -63,9 +63,9 @@ \n    \"change\": \"Called by bolts and monsters. Bounties and loot belong in Cosmos.ship_destroyed, not here.\"\n   },\n   \"func _process\": {\n-   \"hash\": \"3ee7b7edfbb8\",\n+   \"hash\": \"598b0a3a5396\",\n    \"role\": \"The ship's brain each frame: swings its cargo hatch, regenerates shields and mends its hull slowly, then flies by its role - hire, landing field, pad docking, attacking you, besieging, leaving by an exit, trading, or patrolling.\",\n-   \"how\": \"`_cargo_step` first; shields back after 4 s unhit; the hull mends at CosmosShip.HULL_REGEN while it's whole. Hands off to `_hire_fly`, `traffic.fly` or `_pad_fly` when those are active. Otherwise pirates make attack runs (close in, fire when the nose is on you with lead, break off under 220 m, come round), invaders circle and shoot the station (one hostile to you comes for you only within 3 km - else it keeps to its siege), a trader bound for an exit (a node with \\\"jump_to\\\") flies at it and within 260 m calls `cosmos.trader_jumped` (its hyperdrive's flash, on to the next system), other traders head for stations or planets (cruising fast when far), patrols circle home.\",\n+   \"how\": \"`_cargo_step` first; shields back after 4 s unhit; the hull mends at CosmosShip.HULL_REGEN while it's whole. Hands off to `_hire_fly`, `traffic.fly` or `_pad_fly` when those are active. Otherwise pirates make attack runs (close in, fire when the nose is on you with lead, break off under 220 m, come round), invaders circle and shoot the station (one hostile to you comes for you only within 3 km - else it keeps to its siege), a trader bound for an exit (a node with \\\"jump_to\\\") flies at it and within 260 m calls `cosmos.trader_jumped` (its hyperdrive's flash, on to the next system), an economy trader bound for a city's field (its dest that world) is steered by port_traffic.gd (round the world to over the city, handed to the field there), other traders head for stations or planets (cruising fast when far), patrols circle home.\",\n    \"why\": \"Breaking off keeps pirates from sticking to you; fast cruise over 6 km makes system-wide trade travel take seconds. A fired-on trader heading for an exit still runs (the exit branch skips hostile ones). An invader that went for you from anywhere in the system left its siege the moment you flew - the station never under fire while you were about.\",\n    \"change\": \"Tune distances and speed factors in place. Keep `delta` clamped (0.05): long frames would teleport ships. `cosmos.bump_npc` keeps them out of solid things; call it for new movement too.\"\n   },",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 63,9",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/station/hover_loader.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/station/hover_loader.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -86,9 +86,9 @@ \n    \"change\": \"Your station crew's life is tied to Cosmos.docked and Cosmos.hangar; an NPC crew's to its pad (CosmosHangar._npc_loaders); a spaceport's to your ship on its field (town_spaceport.gd _loaders_step).\"\n   },\n   \"func _serve_npc\": {\n-   \"hash\": \"7824ad664e76\",\n-   \"role\": \"A trader on its pad: its manifest read once, trips given out, its stay held while they work.\",\n-   \"how\": \"Once down (CosmosStation.ship_down - its lift, or a palace's floor) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.\",\n+   \"hash\": \"ffaa40ac4073\",\n+   \"role\": \"A trader on its pad (a station port's, or a city spaceport's field): its manifest read once, trips given out, its stay held while they work.\",\n+   \"how\": \"Once down (CosmosStation.ship_down - its lift, or a palace's floor; or a city's pad: the ship's meta \\\"field_down\\\" - CosmosLandingField.fly) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.\",\n    \"why\": \"Only what fits is fetched: no container loaded into a full hold.\",\n    \"change\": \"The caps come from the arm (stocked, free_slots).\"\n   },",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 86,9",
+      "note": "+3 -3 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 3
+   },
+   {
+    "path": "scripts/sim/city_ports.gd",
+    "kind": "modified",
+    "explanation": "Changed: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -17,7 +17,8 @@ ##   so a cold world's city buys the warm worlds' wine and o\n ##   so a cold world's city buys the warm worlds' wine and oil and a warm world's the cold worlds' wool.\n ## - Ticked every TICK s (paced by time, spread evenly: PER_FRAME ports a frame at most).\n ## - The traders (Galaxy's) carry goods to and from them as containers (UNITS a container - container_look.gd's): the\n-##   ports are in the traders' pool (weighted by their pads - CosmosLandingField.pads_of) and in every run's plan\n+##   ports are in the traders' pool (weighted by their pads - CosmosLandingField.pads_of's big ones: a freighter's - the\n+##   small ones a courier's, too short for a hold's ship) and in every run's plan\n ##   (Galaxy._plan_trade: by profit per second of travel; DRAW - the guilds' charters - on runs to or from a city). A run's time grows with the way: another city of the same\n ##   world (a hop: LIFT_S up and LIFT_S down) < another world of the system (the flight between them too) < another\n ##   system (its lanes and jumps). Goods are conserved: what a trader loads leaves the port's stock, what it unloads",
+      "added": 2,
+      "removed": 1,
+      "title": "##   so a cold world's city buys the warm worlds' wine and o",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -35,14 +36,17 @@ ##   CP.schedule\n ##   CP.schedule(id: String, horizon := 900.0) -> Array             the ships at its pads and due there, each:\n ##       {trader (Galaxy.traders id), name, empire, design (ShipDesigns id), role,\n ##        state: \"docked\" | \"due\",\n-##        pad: 1..pads (CosmosLandingField.pads_of's ids) - 0: none free, holding over the field,\n+##        pad: 1..pads (CosmosLandingField.pads_of's ids - its big pads, first) - 0: none free, holding over the field,\n ##        eta: s till it lands (0 docked), leave: s till it lifts off (docked: its wait left; due: eta + its turn),\n ##        from: the market it comes from (\"due\"), to: where it goes next (\"docked\": its planned run's port),\n ##        unload: {good: containers}, load: {good: containers} (containers: ceil(units / UNITS)),\n ##        unload_units: {good: units}, load_units: {good: units}, containers_in: n, containers_out: n}\n-##       Docked first (by pad), then due (by eta). A docked ship's trade is done in the economy as it lands: sold on\n-##       arriving (Galaxy._arrive - its \"unload\"), its next load bought a frame or so later (plan_pending, one a frame:\n-##       \"load\" is {} till then) - the loaders show it over its stay: TURN_BASE + TURN_PER_CONTAINER a container.\n+##       Docked first (by pad), then due (by eta). A due ship lands on the pad it's given here (its \"cp_due_pad\" - or\n+##       the 3D side's \"cp_pad_want\", the pad its ship came down on), if that's free as it lands (arrived).\n+##       A docked ship's trade is done in the economy as it lands: sold on arriving (Galaxy._arrive - its \"unload\"), its\n+##       next load bought a frame or so later (plan_pending, one a frame: \"load\" is {} till then) - the loaders show it\n+##       over its stay: TURN_BASE + TURN_PER_CONTAINER a container.\n+##   CP.plan_now(trader id) -> {unload, load}                      a landed trader's next load bought now (the loaders')\n ##   CP.know_sites(rec: Dictionary, sites: Array, cold: bool) -> void  a world's sites the 3D side has worked out\n ##       (CosmosPlanet): its ports made at once if missing (else they come with the catalogue).\n ##   CP.containers(units: int) -> int                              ceil(units / UNITS)",
+      "added": 7,
+      "removed": 4,
+      "title": "##   CP.schedule",
+      "note": "+7 -4 lines."
+     },
+     {
+      "diff": "@@ -65,7 +69,8 @@ ## dear goods would take nearly every hold.\n const OWNER_CHECK := 15.0       # s between looks for worlds that changed hands\n const LIFT_S := 25.0            # s down to a city's field or up from it (its atmosphere, its approach)\n const CAP := 320.0              # units of a good its stores hold at most (a station's)\n-const PLAN_V := 2               # (its rates' rule: changed, every port's worked out again - live)\n+const PLAN_V := 3               # (its rates' rule: changed, every port's worked out again - live)\n+const BIG_PADS := 3             # a city's big pads at the most (CosmosLandingField.pads_of: the first three - its rows 0-1)\n ## A new port's stores as they'd stand: what it has more of than it uses SURPLUS units, what it's short of SHORT (each\n ## x 0.7-1.3) - its trade under way from the start.\n const START_SURPLUS := 230.0",
+      "added": 2,
+      "removed": 1,
+      "title": "## dear goods would take nearly every hold.",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -186,6 +191,7 @@ static func process\n \t\tfor id in S[\"ports\"]:\n \t\t\tvar p: Dictionary = S[\"ports\"][id]\n \t\t\tp[\"produce\"] = produce_of(str(p[\"empire\"]), bool(p[\"cold\"]), int(p[\"seed\"]), T)\n+\t\t\tp[\"pads\"] = clampi(int(p.get(\"pads\", 1)), 1, BIG_PADS)   # (its big pads: a freighter's)\n \t\t_replan(S)\n \tvar P: Dictionary = S[\"ports\"]\n \tS[\"tick\"] = float(S[\"tick\"]) - delta",
+      "added": 1,
+      "removed": 0,
+      "title": "static func process",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -435,7 +441,7 @@ static func _cities\n \t\tif str(s.get(\"kind\", \"\")) != \"city\":\n \t\t\tcontinue\n \t\tout.append({\"index\": i, \"name\": str(s.get(\"name\", \"\")), \"seed\": int(s.get(\"seed\", 0)), \"dir\": s.get(\"dir\", Vector3.FORWARD),\n-\t\t\t\"pads\": maxi(1, CosmosLandingField.pads_of(s).size())})\n+\t\t\t\"pads\": maxi(1, CosmosLandingField.pads_of(s).filter(func(q): return bool(q[\"big\"])).size())})\n \treturn out\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _cities",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -530,7 +536,9 @@ static func arrived\n \tvar tid := str(r.get(\"id\", \"\"))\n \tr[\"cp_at\"] = Galaxy.time\n \tr[\"cp_from\"] = came\n-\tr[\"cp_pad\"] = _free_pad(id, int(p.get(\"pads\", 1)), tid)\n+\tr[\"cp_pad\"] = _free_pad(id, int(p.get(\"pads\", 1)), tid, int(r.get(\"cp_pad_want\", r.get(\"cp_due_pad\", 0))))\n+\tr.erase(\"cp_pad_want\")\n+\tr.erase(\"cp_due_pad\")\n \t(state()[\"docked\"] as Dictionary).get_or_add(id, {})[tid] = true\n \tr[\"wait\"] = TURN_BASE + TURN_PER_CONTAINER * _count(_boxes(r.get(\"unload\", {})))\n \tr[\"cp_plan\"] = true",
+      "added": 3,
+      "removed": 1,
+      "title": "static func arrived",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -555,6 +563,19 @@ static func plan_pending\n \t\tn -= 1\n \n \n+## Trader `tid` landed at a city's field: its next load bought now if it isn't yet (plan_pending's, for the one the 3D\n+## side's loaders serve) - {unload: {good: units}, load: {good: units}} ({} not docked at a port).\n+static func plan_now(tid: String) -> Dictionary:\n+\tvar r: Dictionary = Galaxy.traders.get(tid, {})\n+\tif r.is_empty() or r.get(\"state\", \"\") != \"docked\" or port(str(r.get(\"station\", \"\"))).is_empty():\n+\t\treturn {}\n+\tif r.get(\"cp_plan\", false) and not r.has(\"planned\"):\n+\t\tr.erase(\"cp_plan\")\n+\t\tr[\"planned\"] = Galaxy._buy_load(r, port(str(r[\"station\"])))\n+\t\tr[\"wait\"] = float(r[\"wait\"]) + TURN_PER_CONTAINER * _count(_boxes(r.get(\"load\", {})))\n+\treturn Galaxy.plan_load(tid)\n+\n+\n ## The traders' index to be made again (one set off for a port, one landed).\n static func index_dirty() -> void:\n \tstate()[\"index_t\"] = -1.0",
+      "added": 13,
+      "removed": 0,
+      "title": "static func plan_pending",
+      "note": "+13 -0 lines."
+     },
+     {
+      "diff": "@@ -567,7 +588,7 @@ static func left\n \tr.erase(\"cp_pad\")\n \n \n-static func _free_pad(id: String, pads: int, except := \"\") -> int:\n+static func _free_pad(id: String, pads: int, except := \"\", want := 0) -> int:\n \tvar taken := {}\n \tvar d: Dictionary = (state()[\"docked\"] as Dictionary).get(id, {})\n \tfor tid in d.keys():",
+      "added": 1,
+      "removed": 1,
+      "title": "static func left",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -576,6 +597,8 @@ static func _free_pad\n \t\t\td.erase(tid)   # (gone, or moved on unseen)\n \t\telif str(tid) != except:\n \t\t\ttaken[int(r.get(\"cp_pad\", 0))] = true\n+\tif want >= 1 and want <= pads and not taken.has(want):\n+\t\treturn want   # (the pad it was due on - the 3D side's ship came down on it)\n \tfor k in range(1, pads + 1):\n \t\tif not taken.has(k):\n \t\t\treturn k",
+      "added": 2,
+      "removed": 0,
+      "title": "static func _free_pad",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -680,10 +703,14 @@ static func schedule\n \t\tfor k in range(1, pads + 1):\n \t\t\tif float(free_at[k]) < float(free_at[best]):\n \t\t\t\tbest = k\n+\t\tvar want := int(r.get(\"cp_pad_want\", 0))   # (the pad the 3D side's ship is coming down on)\n+\t\tif want >= 1 and want <= pads:\n+\t\t\tbest = want\n \t\tvar land := maxf(e, float(free_at[best]))\n \t\tvar cargo: Dictionary = r.get(\"cargo\", {})\n \t\tvar turn: float = TURN_BASE + TURN_PER_CONTAINER * _count(_boxes(cargo)) * 2   # (its containers off, as many on)\n \t\tfree_at[best] = land + turn\n+\t\tr[\"cp_due_pad\"] = best   # (the pad it lands on - arrived takes it, free)\n \t\tvar s := _ship(r, \"due\", best, e, land + turn, str(r.get(\"station\", \"\")), \"\", cargo, {})\n \t\ts[\"holding\"] = land > e + 0.01\n \t\tout.append(s)",
+      "added": 4,
+      "removed": 0,
+      "title": "static func schedule",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -757,7 +784,7 @@ static func load_data\n \t\t\t\"seed\": int(e.get(\"seed\", 0)), \"cold\": bool(e.get(\"cold\", false)), \"orbit\": float(e.get(\"orbit\", 3000.0)),\n \t\t\t\"phase\": float(e.get(\"phase\", 0.0)), \"moon_of\": \"\", \"off\": Vector2(float(off[0]), float(off[1])),\n \t\t\t\"city\": str(e.get(\"city\", \"\")), \"name\": \"%s Spaceport\" % str(e.get(\"city\", \"\")), \"empire\": str(e.get(\"empire\", \"\")),\n-\t\t\t\"pads\": int(e.get(\"pads\", 3)), \"closed\": bool(e.get(\"closed\", false)), \"stock\": {}, \"last\": {}, \"impact\": {},\n+\t\t\t\"pads\": clampi(int(e.get(\"pads\", 3)), 1, BIG_PADS), \"closed\": bool(e.get(\"closed\", false)), \"stock\": {}, \"last\": {}, \"impact\": {},\n \t\t\t\"consume\": {}, \"efficiency\": 1.0, \"health\": 100.0}\n \t\tfor c in e.get(\"stock\", {}):\n \t\t\tp[\"stock\"][str(c)] = float(e[\"stock\"][c])",
+      "added": 1,
+      "removed": 1,
+      "title": "static func load_data",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 37,
+    "removed": 10
+   },
+   {
+    "path": "scripts/world/life/cosmos_landing_field.gd",
+    "kind": "modified",
+    "explanation": "Changed: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -48,6 +48,7 @@ ##   CosmosLandingField.of\n const EMPS := [\"minoa\", \"athens\", \"sparta\", \"mycenae\", \"ionia\", \"cyclades\"]\n const SPACEPORT := \"res://scripts/world/life/town_spaceport.gd\"\n const SPACEPORT_LOOK := \"res://scripts/world/looks/spaceport_look.gd\"\n+const PORT_TRAFFIC := \"res://scripts/world/life/port_traffic.gd\"   # (the economy's freighters on a city's pads)\n \n var cosmos: Node\n var live := {}                  # pad key -> {ship, pilot, slot, town, pad, state, t, near}",
+      "added": 1,
+      "removed": 0,
+      "title": "##   CosmosLandingField.of",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -226,15 +227,26 @@ func tick\n \t\tif d > GONE:\n \t\t\tcontinue\n \t\tvar emp := str(town.site.get(\"empire\", \"\"))\n+\t\tvar PT := load(PORT_TRAFFIC) as GDScript\n+\t\tvar cp: Dictionary = PT.call(\"plan_of\", town)   # (a city's port: the economy's freighters on its pads, due at them)\n \t\tfor p in pads_of(town.site):\n \t\t\tvar key := key_of(town.planet, town.site, p)\n \t\t\tseen[key] = true\n+\t\t\tvar e: Dictionary = (cp.get(\"pad\", {}) as Dictionary).get(int(p[\"id\"]), {})\n \t\t\tif live.has(key):\n+\t\t\t\tif not cp.is_empty():\n+\t\t\t\t\tPT.call(\"follow\", town, key, live[key], cp, e, now)\n \t\t\t\t_watch(key, d)\n \t\t\t\tcontinue\n \t\t\tif d > NEAR:\n \t\t\t\tcontinue\n-\t\t\tvar s := slot_at(key, p, now, emp)\n+\t\t\tvar s: Dictionary = {}\n+\t\t\tif not e.is_empty() and not PT.call(\"flying\", self, str(e[\"trader\"])):\n+\t\t\t\ts = PT.call(\"slot_of\", town, key, p, e, now, str(cp[\"port\"]))\n+\t\t\tif s.is_empty() or not s[\"busy\"] or now < float(s[\"arrive\"]) or now >= float(s[\"gone\"]):\n+\t\t\t\ts = slot_at(key, p, now, emp)   # (the town's own rounds between - none that'd be on it when a freighter comes)\n+\t\t\t\tif PT.call(\"clashes\", e, s, now):\n+\t\t\t\t\tcontinue\n \t\t\tif not s[\"busy\"] or now < float(s[\"arrive\"]) or now >= float(s[\"gone\"]):\n \t\t\t\tcontinue\n \t\t\tif not (CosmosHull.ready_design(str(s[\"design\"])) if s.has(\"design\") else CosmosHull.ready(str(s[\"hull\"]), str(s[\"empire\"]))):",
+      "added": 12,
+      "removed": 1,
+      "title": "func tick",
+      "note": "+12 -1 lines."
+     },
+     {
+      "diff": "@@ -298,6 +310,8 @@ func _launch\n \tsh._make_gear()\n \tvar r := {\"ship\": sh, \"pilot\": null, \"slot\": s, \"town\": t, \"pad\": p, \"state\": \"in\", \"t\": 0.0, \"near\": false}\n \tlive[key] = r\n+\tif s.has(\"trader\"):\n+\t\t(load(PORT_TRAFFIC) as GDScript).call(\"launched\", r)   # (a freighter: its name, its hold's containers)\n \tif now >= float(s[\"leave\"]):\n \t\tr[\"state\"] = \"up\"   # (its pilot back aboard already: lifting off)\n \t\tr[\"t\"] = now - float(s[\"leave\"])",
+      "added": 2,
+      "removed": 0,
+      "title": "func _launch",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -448,6 +462,8 @@ func _ready_to_lift\n \t\treturn false   # (you aboard, walking round it: it waits till you're down its ramp)\n \tif r.has(\"warden\") and is_instance_valid(r[\"warden\"]) and r[\"warden\"].get(\"ride\") == s:\n \t\treturn false   # (a warden still aboard, on his way out)\n+\tif (load(PORT_TRAFFIC) as GDScript).call(\"loading\", r, s):\n+\t\treturn false   # (the spaceport's loaders still at its hold)\n \tvar x = r[\"pilot\"]\n \tif not is_instance_valid(x):\n \t\treturn true",
+      "added": 2,
+      "removed": 0,
+      "title": "func _ready_to_lift",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -755,6 +771,8 @@ func fly\n \t\t\t\t_note(r, \"lands at\")\n \t\t\"down\", \"call\":   # (on the pad, its ramp down: its pilot off into the town, back)\n \t\t\tr[\"t\"] = float(r[\"t\"]) + delta\n+\t\t\tif not s.has_meta(\"field_down\"):\n+\t\t\t\ts.set_meta(\"field_down\", true)   # (the spaceport's loaders serve it - port_traffic.gd)\n \t\t\ts.global_transform = rest\n \t\t\ts._gear_step(1.0, 1.0 if float(r[\"t\"]) > 1.5 or r[\"state\"] == \"call\" else 0.0, delta)\n \t\t\ts._engines_glow(0.0)",
+      "added": 2,
+      "removed": 0,
+      "title": "func fly",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -766,6 +784,8 @@ func fly\n \t\t\t\tr[\"t\"] = 0.0\n \t\t\"up\":   # (its ramp up, its legs in once it's off the deck; straight up, then away, climbing)\n \t\t\tr[\"t\"] = float(r[\"t\"]) + delta\n+\t\t\tif s.has_meta(\"field_down\"):\n+\t\t\t\ts.remove_meta(\"field_down\")\n \t\t\tvar tt: float = r[\"t\"]\n \t\t\ts._gear_step(1.0 if tt < 4.0 else 0.0, 0.0, delta)\n \t\t\tvar h := 0.0",
+      "added": 2,
+      "removed": 0,
+      "title": "func fly",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 21,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/port_traffic.gd",
+    "kind": "new",
+    "explanation": "New: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,336 @@ \n+extends RefCounted\n+## The economy's freighters at a city's spaceport in the 3D game (static; no class name - the live-code rule:\n+## load(\"res://scripts/world/life/port_traffic.gd\")). The economy (Galaxy.CityPorts - city_ports.gd) says which of its\n+## traders are down on a city's pads and which are due, on which pad, when; this is the 3D side of it:\n+##   - The field's pads (CosmosLandingField.tick): a pad a freighter is down on or due at flies that ship - its round\n+##     (slot_of: CosmosLandingField.slot's fields) from its schedule entry, a function of the galaxy's clock: down since\n+##     it landed (its trader's \"cp_at\"), off when its stay's done (the schedule's \"leave\"); due, it comes down from the\n+##     sky APPROACH s before its eta, onto the pad the schedule gave it. The other rounds (the town's own shuttles and\n+##     couriers) fill the pads between: a round that would still be on a pad when a freighter's due there isn't flown\n+##     (clashes), one already down is called off early (follow) - the freighter, held up, comes down once it's gone.\n+##     Its design: its trader's own if that's a trader's hull (the smallest with a hold of containers - a little longer\n+##     than a big pad), else its empire's of that size; on a small pad (a port from before they were a freighter's) a\n+##     courier's.\n+##   - Its cargo (town_spaceport.gd's freight crews): the port's hover loaders carry its containers off into the\n+##     warehouse and its next load out to it - the ship's metas \"cargo_plan\" ({unload, load}: units - the schedule's,\n+##     at most MAX_OFF / MAX_ON containers carried in the open: the rest counted in the economy) and \"hold_count\" (the\n+##     containers it comes down with); it waits for them before it lifts off (its meta \"loading\").\n+##   - A trader flown live in space (Cosmos._flown) bound for a city's field: its leg's end is that world\n+##     (Cosmos.leg_end); steer flies it there - round the world, never through it - to the point over the city its\n+##     approach to its pad starts from, and hands it to the field there (hand_over: its economy's leg left with APPROACH\n+##     s to go, the field's ship flown from that very point).\n+\n+const APPROACH := 34.0          # (CosmosLandingField.APPROACH)\n+const LIFT := 26.0              # (CosmosLandingField.LIFT)\n+const HORIZON := 900.0          # s ahead the field looks at the schedule\n+const HAND_AT := 400.0          # m from its way in a flown trader's handed to the field\n+const CLEAR := 5000.0           # m over a world's ground a flown trader keeps going round it\n+const MAX_OFF := 6              # containers its loaders carry off a ship at the most\n+const MAX_ON := 6               # ...and onto it\n+const MAX_CREWS := 3            # freighters' crews at a spaceport at once (the warehouse's ten parking places: yours 3)\n+const CREW_N := 2               # loaders a freighter's crew\n+const LOAD_HOLD := 300.0        # s past its stay a ship waits for its loaders at the most\n+\n+\n+# --- The field's pads (CosmosLandingField.tick) ------------------------------------------------------------------------\n+\n+## City `t`'s port: its market id (\"\" - not a city, or its port not known yet).\n+static func port_of(t: Node) -> String:\n+\tif t == null or not is_instance_valid(t) or str(t.get(\"site\").get(\"kind\", \"\")) != \"city\":\n+\t\treturn \"\"\n+\tvar pl = t.get(\"planet\")\n+\tif pl == null or not is_instance_valid(pl):\n+\t\treturn \"\"\n+\tvar pid := str(pl.rec.get(\"id\", \"\"))\n+\tvar id := str(Galaxy.CityPorts.port_id(pid, str(t.get(\"site\").get(\"name\", \"\"))))\n+\tif id == \"\" and pl.get(\"towns\") is Array and pl.get(\"shape\") != null:\n+\t\tGalaxy.CityPorts.know_sites(pl.rec, pl.get(\"towns\"), int(pl.get(\"shape\").get(\"sea\")) == 2)   # (its world not catalogued yet: now)\n+\t\tid = str(Galaxy.CityPorts.port_id(pid, str(t.get(\"site\").get(\"name\", \"\"))))\n+\treturn id\n+\n+\n+## Town `t`'s freighters now: {port, pad: {pad id: the first on it (docked, else the next due)}, by: {trader: entry}} -\n+## {} none (not a city, no port).\n+static func plan_of(t: Node) -> Dictionary:\n+\tvar id := port_of(t)\n+\tif id == \"\":\n+\t\treturn {}\n+\tvar out := {\"port\": id, \"pad\": {}, \"by\": {}}\n+\tfor e: Dictionary in Galaxy.CityPorts.schedule(id, HORIZON):\n+\t\tout[\"by\"][str(e[\"trader\"])] = e\n+\t\tvar k := int(e[\"pad\"])\n+\t\tif k > 0 and not (out[\"pad\"] as Dictionary).has(k):\n+\t\t\tout[\"pad\"][k] = e\n+\treturn out\n+\n+\n+## A freighter's round code (CosmosLandingField.slot's \"c\": the hires' \"pads_taken\" - never a clock round's).\n+static func code_of(tid: String) -> int:\n+\treturn -1000 - absi(hash(tid)) % 100000000\n+\n+\n+## The round freighter `e` (a schedule entry of port `port`) makes on pad `p` (key `key`) of town `t` at `now` - as\n+## CosmosLandingField.slot's (busy, c, arrive, land, leave, gone, kind, hull, empire, seed, pilot, design) and its own\n+## (trader, port, ship_name). Held up over the field (a round on its pad called off for it - the town's meta\n+## \"cp_wait\"): from the sky from now.\n+static func slot_of(t: Node, key: String, p: Dictionary, e: Dictionary, now: float, port: String) -> Dictionary:\n+\tvar tid := str(e[\"trader\"])\n+\tvar r: Dictionary = Galaxy.traders.get(tid, {})\n+\tvar rng := RandomNumberGenerator.new()\n+\trng.seed = hash(tid)\n+\tvar town_emp := str(t.get(\"site\").get(\"empire\", \"\"))\n+\tvar emp := str(e.get(\"empire\", \"\"))\n+\tif not emp in CosmosLandingField.EMPS:\n+\t\temp = town_emp if town_emp in CosmosLandingField.EMPS else \"minoa\"\n+\tvar land := now + float(e[\"eta\"])\n+\tif str(e[\"state\"]) == \"docked\":\n+\t\tland = minf(float(r.get(\"cp_at\", now - 60.0)), now)\n+\tvar leave := maxf(now + float(e[\"leave\"]), land + 20.0)\n+\tvar arrive := land - APPROACH\n+\tvar waits: Dictionary = t.get_meta(\"cp_wait\", {})\n+\tif str(waits.get(key, \"\")) == tid and arrive < now:\n+\t\tarrive = now   # (held over the field while its pad was cleared: down from now)\n+\t\tland = now + APPROACH\n+\t\tleave = maxf(leave, land + 30.0)\n+\tvar given: String = People.GIVEN[rng.randi() % People.GIVEN.size()]\n+\tvar family: String = People.FAMILY[rng.randi() % People.FAMILY.size()]\n+\tvar c := code_of(tid)\n+\tvar taken: Dictionary = CosmosGame.extra.get(\"pads_taken\", {})\n+\tvar out := {\"busy\": int(taken.get(key, -999)) != c, \"c\": c, \"arrive\": arrive, \"land\": land, \"leave\": leave,\n+\t\t\"gone\": leave + LIFT, \"kind\": \"freighter\", \"hull\": \"trader\" if bool(p[\"big\"]) else \"fighter\", \"empire\": emp,\n+\t\t\"seed\": rng.randi(), \"pilot\": \"%s %s\" % [given, family], \"trader\": tid, \"port\": port, \"ship_name\": str(e.get(\"name\", \"\"))}\n+\tvar own := str(e.get(\"design\", \"\"))\n+\tif bool(p[\"big\"]) and ShipDesigns.types().has(own) and str(ShipDesigns.hull_of(own)[\"kind\"]) == \"trader\" and not bool(ShipDesigns.hull_of(own)[\"minoan\"]):\n+\t\tout[\"design\"] = own   # (its own ship: a trader's hull, a hold of containers)\n+\telse:\n+\t\tCosmosLandingField._fly_design(out, rng)   # (its empire's of that size: a hold's freighter or hauler is far longer than a pad)\n+\treturn out\n+\n+\n+## Would round `s` (one of the town's own) still be on its pad when freighter `e` comes down on it?\n+static func clashes(e: Dictionary, s: Dictionary, now: float) -> bool:\n+\tif e.is_empty():\n+\t\treturn false\n+\treturn now + float(e[\"eta\"]) < float(s[\"gone\"]) + 10.0\n+\n+\n+## Is trader `tid` flown on one of the field's pads already (another pad than the schedule's now)?\n+static func flying(lf: Node, tid: String) -> bool:\n+\tfor k in lf.get(\"live\"):\n+\t\tif str(((lf.get(\"live\")[k] as Dictionary).get(\"slot\", {}) as Dictionary).get(\"trader\", \"\")) == tid:\n+\t\t\treturn true\n+\treturn false\n+\n+\n+## (Each tick) Pad `key`'s ship `r` (CosmosLandingField.live's), its pad's freighter `e` ({} none): a freighter's stay\n+## as its trader's (on longer while the economy has it docked; off once it's left - or gone); one of the town's own,\n+## down on a pad a freighter's due at, called off (and the freighter held over the field till it's off).\n+static func follow(t: Node, key: String, r: Dictionary, cp: Dictionary, e: Dictionary, now: float) -> void:\n+\tvar sl: Dictionary = r[\"slot\"]\n+\tif not sl.has(\"trader\"):\n+\t\tif not e.is_empty() and str(r[\"state\"]) == \"down\" and clashes(e, sl, now):\n+\t\t\tsl[\"leave\"] = minf(float(sl[\"leave\"]), now)\n+\t\t\tvar w: Dictionary = t.get_meta(\"cp_wait\", {})\n+\t\t\tw[key] = str(e[\"trader\"])\n+\t\t\tt.set_meta(\"cp_wait\", w)\n+\t\treturn\n+\tvar w: Dictionary = t.get_meta(\"cp_wait\", {})\n+\tif w.has(key):\n+\t\tw.erase(key)\n+\tvar me: Dictionary = (cp.get(\"by\", {}) as Dictionary).get(str(sl[\"trader\"]), {})\n+\tif str(r[\"state\"]) != \"down\":\n+\t\treturn\n+\tif me.is_empty():\n+\t\tsl[\"leave\"] = minf(float(sl[\"leave\"]), now)   # (its trader's gone from the field - lifted off in the economy, or lost)\n+\telif str(me[\"state\"]) == \"docked\":\n+\t\tsl[\"leave\"] = now + maxf(float(me[\"leave\"]), 0.0)\n+\tsl[\"gone\"] = float(sl[\"leave\"]) + LIFT\n+\n+\n+## A freighter's ship just put on the field (CosmosLandingField._launch): its name and calling, its hold's containers.\n+static func launched(r: Dictionary) -> void:\n+\tvar sl: Dictionary = r[\"slot\"]\n+\tvar sh: Node3D = r[\"ship\"]\n+\tif not sl.has(\"trader\") or sh == null:\n+\t\treturn\n+\tvar short := str(Galaxy.EMPIRES.get(str(sl[\"empire\"]), {}).get(\"short\", \"Independent\"))\n+\tvar nm := str(sl.get(\"ship_name\", \"\"))\n+\tsh.set(\"label\", \"%s freighter%s - %s\" % [short, (\" \" + nm) if nm != \"\" else \"\", sl[\"pilot\"]])\n+\tsh.set_meta(\"cp_trader\", str(sl[\"trader\"]))\n+\tvar e: Dictionary = {}\n+\tfor x: Dictionary in Galaxy.CityPorts.schedule(str(sl[\"port\"]), HORIZON):\n+\t\tif str(x[\"trader\"]) == str(sl[\"trader\"]):\n+\t\t\te = x\n+\tsh.set_meta(\"hold_count\", mini(int(e.get(\"containers_in\", 0)), MAX_OFF))\n+\n+\n+## (Each frame, a pad's ship down on it) Its loaders still at work (their meta \"loading\", set each frame they are):\n+## it waits - LOAD_HOLD s past its stay at the most.\n+static func loading(r: Dictionary, s: Node) -> bool:\n+\tif bool(s.get_meta(\"loading\", false)):\n+\t\ts.set_meta(\"loading\", false)\n+\t\tr[\"loading_t\"] = Galaxy.time\n+\treturn Galaxy.time - float(r.get(\"loading_t\", -INF)) < 0.6 and Galaxy.time < float((r[\"slot\"] as Dictionary)[\"leave\"]) + LOAD_HOLD\n+\n+\n+# --- Its loaders (town_spaceport.gd) -----------------------------------------------------------------------------------\n+\n+## The freighters down on town `t`'s pads its loaders serve now: {pad id: ship} (MAX_CREWS at most, the lowest pads) -\n+## each with its \"cargo_plan\" (its trader's, docked: what it sold carried off, its next load on - capped).\n+static func crews_wanted(c: Node, t: Node) -> Dictionary:\n+\tvar lf: Node = c.get_node_or_null(\"LandingField\") if c != null and is_instance_valid(c) else null\n+\tif lf == null:\n+\t\treturn {}\n+\tvar live: Dictionary = lf.get(\"live\")\n+\tvar pads: Array = []\n+\tfor key in live:\n+\t\tvar r: Dictionary = live[key]\n+\t\tif r.get(\"town\") != t or not (r.get(\"slot\", {}) as Dictionary).has(\"trader\") or not str(r.get(\"state\", \"\")) in [\"down\", \"call\"]:\n+\t\t\tcontinue\n+\t\tvar s = r.get(\"ship\")\n+\t\tif s == null or not is_instance_valid(s) or not bool((s as Node).get_meta(\"field_down\", false)):\n+\t\t\tcontinue\n+\t\tif not (s as Node).has_meta(\"cargo_plan\"):\n+\t\t\tvar plan := plan_for(str(r[\"slot\"][\"trader\"]))\n+\t\t\tif plan.is_empty():\n+\t\t\t\tcontinue   # (its trader not docked in the economy yet - or gone)\n+\t\t\t(s as Node).set_meta(\"cargo_plan\", plan)\n+\t\tpads.append([int(r[\"pad\"][\"id\"]), s])\n+\tpads.sort_custom(func(a, b): return int(a[0]) < int(b[0]))\n+\tvar out := {}\n+\tfor p in pads.slice(0, MAX_CREWS):\n+\t\tout[int(p[0])] = p[1]\n+\treturn out\n+\n+\n+## Trader `tid`'s manifest for the loaders: {unload: {good: units}, load: {good: units}} - its containers' worth, at\n+## most MAX_OFF / MAX_ON containers each way (the economy has the rest); {} not docked at a city's field.\n+static func plan_for(tid: String) -> Dictionary:\n+\tvar plan: Dictionary = Galaxy.CityPorts.plan_now(tid)\n+\tif plan.is_empty():\n+\t\treturn {}\n+\treturn {\"unload\": cap(plan.get(\"unload\", {}), MAX_OFF), \"load\": cap(plan.get(\"load\", {}), MAX_ON)}\n+\n+\n+## Goods `m` ({good: units}) in whole containers (CityPorts.UNITS each), `most` containers at the most.\n+static func cap(m: Dictionary, most: int) -> Dictionary:\n+\tvar out := {}\n+\tvar n := 0\n+\tvar keys := m.keys()\n+\tkeys.sort()\n+\tfor g in keys:\n+\t\tvar k := mini(Galaxy.CityPorts.containers(int(m[g])), most - n)\n+\t\tif k <= 0:\n+\t\t\tcontinue\n+\t\tout[g] = k * int(Galaxy.CityPorts.UNITS)\n+\t\tn += k\n+\treturn out\n+\n+\n+# --- A flown trader bound for a city's field (CosmosNpcShip, its dest the city's world) --------------------------------\n+\n+## The city's site on world `pl` for port `p` (by its name; else its index).\n+static func site_of(pl: Node, p: Dictionary) -> Dictionary:\n+\tvar towns: Array = pl.get(\"towns\")\n+\tfor s: Dictionary in towns:\n+\t\tif str(s.get(\"kind\", \"\")) == \"city\" and str(s.get(\"name\", \"\")) == str(p.get(\"city\", \"\")):\n+\t\t\treturn s\n+\tvar i := int(p.get(\"index\", -1))\n+\treturn towns[i] if i >= 0 and i < towns.size() and str(towns[i].get(\"kind\", \"\")) == \"city\" else {}\n+\n+\n+## The world of this system port `id` is on (a CosmosPlanet of Cosmos `c`) - null if none here.\n+static func planet_of(c: Node, id: String) -> Node3D:\n+\tvar p: Dictionary = Galaxy.CityPorts.port(id)\n+\tif p.is_empty() or str(p.get(\"system\", \"\")) != str(c.get(\"system_id\")):\n+\t\treturn null\n+\tfor pl in c.get(\"planets\"):\n+\t\tif is_instance_valid(pl) and str(pl.rec.get(\"id\", \"\")) == str(p[\"planet\"]):\n+\t\t\treturn pl\n+\treturn null\n+\n+\n+## Where a ship's way down to pad `pad` of city `site` on `pl` starts (the world's frame): CosmosLandingField.fly's\n+## \"in\" - 1500 m over its pad, 2600 m out past the town's far side.\n+static func way_in(pl: Node3D, site: Dictionary, pad: int) -> Vector3:\n+\tvar pads: Array = CosmosLandingField.pads_of(site)\n+\tvar txf: Transform3D = pl.global_transform * CosmosTown.frame(site, float(pl.get(\"radius\")))\n+\tif pads.is_empty():\n+\t\treturn txf * Vector3(0, 1500.0, 0)\n+\tvar p: Dictionary = pads[clampi(pad - 1, 0, pads.size() - 1)]\n+\tvar deck := txf * CosmosLandingField.pad_frame(p)\n+\treturn deck.origin + deck.basis.y.normalized() * 1500.0 + txf.basis.x.normalized() * 2600.0\n+\n+\n+## (CosmosNpcShip, each frame) Trader ship `s` (the economy's, flown) bound for a city's field on its dest's world: on\n+## to its way in - round the world, CLEAR m over its ground, never through it - and there handed to the field. False:\n+## not one of those (its own flight goes on).\n+static func steer(s: Node3D, delta: float) -> bool:\n+\tvar c: Node = s.get(\"cosmos\")\n+\tvar pl := s.get(\"dest\") as Node3D\n+\tvar tid := str(s.get(\"rec_id\"))\n+\tvar r: Dictionary = Galaxy.traders.get(tid, {})\n+\tif c == null or pl == null or r.is_empty() or (r.get(\"legs\", []) as Array).size() > 1:\n+\t\treturn false\n+\tvar p: Dictionary = Galaxy.CityPorts.port(str(r.get(\"dest\", \"\")))\n+\tif p.is_empty() or str(p.get(\"planet\", \"\")) != str(pl.get(\"rec\").get(\"id\", \"\")):\n+\t\treturn false\n+\tvar site := site_of(pl, p)\n+\tif site.is_empty():\n+\t\treturn false\n+\tvar pad := int(s.get_meta(\"cp_pad\", 0))\n+\tif pad <= 0:\n+\t\tpad = 1\n+\t\tfor e: Dictionary in Galaxy.CityPorts.schedule(str(p[\"id\"]), 100000.0):\n+\t\t\tif str(e[\"trader\"]) == tid and int(e[\"pad\"]) > 0:\n+\t\t\t\tpad = int(e[\"pad\"])\n+\t\ts.set_meta(\"cp_pad\", pad)\n+\t\tr[\"cp_pad_want\"] = pad   # (the schedule keeps it there: the field's ship comes down on it)\n+\tvar to := way_in(pl, site, pad)\n+\tvar at := s.global_position\n+\tvar ctr := pl.global_position\n+\tvar rad := float(pl.get(\"radius\"))\n+\tvar goal := to\n+\tif _through(at, to, ctr, rad + 600.0):   # (the world between: over its ground first, round toward the city)\n+\t\tvar a := (at - ctr).normalized()\n+\t\tvar b := (to - ctr).normalized()\n+\t\tvar mid := a + b\n+\t\tmid = mid.normalized() if mid.length() > 0.2 else a.cross(b).cross(a).normalized()\n+\t\tgoal = ctr + (a.slerp(mid, 0.5) if a.dot(b) < 0.0 else mid) * (rad + CLEAR)\n+\tif at.distance_to(to) < HAND_AT:\n+\t\thand_over(c, s, pad)\n+\t\treturn true\n+\tvar go := goal - at\n+\tvar spd := clampf(go.length() * 0.4, float(s.get(\"speed_max\")), 30000.0)\n+\ts.call(\"_turn_and_fly\", go.normalized(), spd, delta)\n+\tc.call(\"bump_npc\", s)\n+\treturn true\n+\n+\n+## Does the way from `a` to `b` pass within `r` of `c`?\n+static func _through(a: Vector3, b: Vector3, c: Vector3, r: float) -> bool:\n+\tvar ab := b - a\n+\tvar k := clampf((c - a).dot(ab) / maxf(ab.length_squared(), 1.0), 0.0, 1.0)\n+\treturn (a + ab * k).distance_to(c) < r\n+\n+\n+## Flown trader `s` at its way in: back to the economy's reckoning with APPROACH s of its leg to go (its pad the one it\n+## came for: \"cp_pad_want\"), its ship let go - the field's flies it down from here (asked now: no frame without it).\n+static func hand_over(c: Node, s: Node3D, pad: int) -> void:\n+\tvar tid := str(s.get(\"rec_id\"))\n+\tvar r: Dictionary = Galaxy.traders.get(tid, {})\n+\tif not r.is_empty():\n+\t\tr[\"live\"] = false\n+\t\tr[\"cp_pad_want\"] = pad\n+\t\tvar legs: Array = r.get(\"legs\", [])\n+\t\tif not legs.is_empty():\n+\t\t\tvar leg: Dictionary = legs[0]\n+\t\t\tvar length := maxf(Vector2(leg[\"from\"][0], leg[\"from\"][1]).distance_to(Vector2(leg[\"to\"][0], leg[\"to\"][1])) + float(leg.get(\"pad\", 0.0)), 1.0)\n+\t\t\tr[\"t\"] = clampf(1.0 - APPROACH * Galaxy.TRADER_SPEED / length, 0.0, 0.999)   # (its flight was its own: the economy's t stood still)\n+\t\tGalaxy.CityPorts.index_dirty()\n+\t(c.get(\"npc_ships\") as Array).erase(s)\n+\t(c.get(\"_flown\") as Dictionary).erase(tid)\n+\ts.queue_free()\n+\tvar lf: Node = c.get_node_or_null(\"LandingField\")\n+\tif lf != null and lf.has_method(\"tick\"):\n+\t\tlf.call(\"tick\")",
+      "added": 336,
+      "removed": 0,
+      "title": "Lines 1,336",
+      "note": "+336 -0 lines."
+     }
+    ],
+    "added": 336,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/town_farms.gd",
+    "kind": "modified",
+    "explanation": "Changed: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -64,6 +64,11 @@ ## yours to buy at the farm gate, theirs to pay you; how man\n const COLD_GOODS := [\"honey\", \"cheese\", \"wool\"]\n const BUY_K := 0.8              # (you pay: x its value - the stations ask about 1.08 x theirs)\n const SELL_K := 0.6             # (they pay you)\n+## ...or, its city's spaceport known (CityPorts - the economy's market of the city: its prices follow its stock), of\n+## that port's price: a little under what its port asks you (1.08 x), over what the port pays (0.92 x) - nothing to be\n+## made carrying it from the gate to the port; what they pay you, well under it.\n+const PORT_BUY_K := 0.98\n+const PORT_SELL_K := 0.62\n const STOCK := 60               # units of each in store\n const REFILL := 20.0            # s of the galaxy's clock for each unit made up\n const LOT := 10                 # units bought at a time",
+      "added": 5,
+      "removed": 0,
+      "title": "## yours to buy at the farm gate, theirs to pay you; how man",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -268,7 +273,7 @@ static func talk\n \t\t\t\tc.converse([[me, no]], [bye])\n \t\t\t\treturn\n \t\t\tc.converse([[me, \"The farm market of %s. Everything the fields round the city give, straight from the threshing floor and the press - and I buy what you bring, if it's good.\" % town]],\n-\t\t\t\tmarket_choices(c, me, site, plan))\n+\t\t\t\tmarket_choices(c, me, site, plan, port_of(site_node)))\n \t\t\treturn\n \t\t\"farmer\":\n \t\t\tvar kind := str(x.get_meta(\"vehicle\", \"tiller\"))",
+      "added": 1,
+      "removed": 1,
+      "title": "static func talk",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -303,10 +308,22 @@ static func goods_of\n \treturn plan.get(\"goods\", [\"grain\", \"olive_oil\", \"wine\", \"honey\", \"cheese\"])\n \n \n-## A good's price at the farm gate: what you pay (`buy`) - or what they pay you.\n-static func price(id: String, buy: bool) -> int:\n+## A good's price at the farm gate: what you pay (`buy`) - or what they pay you; of its city's port's price (`port`:\n+## its CityPorts id - the market's own), else of the good's value.\n+static func price(id: String, buy: bool, port := \"\") -> int:\n+\tif port != \"\" and Galaxy.has_market(port):\n+\t\treturn maxi(1, roundi(Galaxy.price(port, id) * (PORT_BUY_K if buy else PORT_SELL_K)))\n \tvar v := float(Items.info(id).get(\"value\", 10))\n \treturn maxi(1, roundi(v * (BUY_K if buy else SELL_K)))\n+\n+\n+## The city port (CityPorts id) of farm site node `n`'s city - \"\" not known.\n+static func port_of(n: Node) -> String:\n+\tvar pl = n.get(\"planet\") if n != null else null\n+\tvar site = n.get(\"site\") if n != null else null\n+\tif pl == null or not is_instance_valid(pl) or not (site is Dictionary):\n+\t\treturn \"\"\n+\treturn str(Galaxy.CityPorts.port_id(str(pl.rec.get(\"id\", \"\")), str(site.get(\"name\", \"\"))))\n \n \n ## How many of `id` market `key` has in store now (STOCK, less what you've bought, made up over the galaxy's clock).",
+      "added": 14,
+      "removed": 2,
+      "title": "static func goods_of",
+      "note": "+14 -2 lines."
+     },
+     {
+      "diff": "@@ -328,14 +345,15 @@ static func _take\n \tCosmosGame.extra[\"farm_market\"] = all\n \n \n-## The market's choices (its keeper's: what you buy - a lot of each in store - what you sell, its prices).\n-static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictionary) -> Array:\n+## The market's choices (its keeper's: what you buy - a lot of each in store - what you sell, its prices: its city's\n+## port's, `port`).\n+static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictionary, port := \"\") -> Array:\n \tvar data: Object = CosmosGame.data\n \tvar key := \"%s:%s\" % [str(site.get(\"name\", \"\")), str(int(site.get(\"seed\", 0)))]\n \tvar goods := goods_of(plan)\n \tvar bye := [\"Farewell\", func(): c.converse([[me, \"Come back at the next harvest.\"]], [])]\n \tvar again := func(words: String) -> void:\n-\t\tc.converse([[me, words]], market_choices(c, me, site, plan))\n+\t\tc.converse([[me, words]], market_choices(c, me, site, plan, port))\n \tvar out: Array = []\n \tif data == null:\n \t\treturn [bye]",
+      "added": 4,
+      "removed": 3,
+      "title": "static func _take",
+      "note": "+4 -3 lines."
+     },
+     {
+      "diff": "@@ -345,7 +363,7 @@ static func market_choices\n \t\t\tvar n := mini(LOT, stock(key, id))\n \t\t\tif n <= 0:\n \t\t\t\tcontinue\n-\t\t\tvar p := price(id, true)\n+\t\t\tvar p := price(id, true, port)\n \t\t\tch.append([\"%d %s - %d dr (%d dr each)\" % [n, str(Items.info(id).get(\"name\", id)), p * n, p], func():\n \t\t\t\tvar room: int = data.room_for(id) if data.has_method(\"room_for\") else n\n \t\t\t\tvar k := mini(n, room)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func market_choices",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -359,14 +377,14 @@ static func market_choices\n \t\t\t\t_take(key, id, k)\n \t\t\t\tGameLog.post(\"Bought %d %s at the farm market for %d dr\" % [k, str(Items.info(id).get(\"name\", id)), p * k], \"loot\")\n \t\t\t\tagain.call(\"%d %s, weighed and loaded. Anything else?\" % [k, str(Items.info(id).get(\"name\", id))])])\n-\t\tch.append([\"Not now\", func(): c.converse([[me, \"As you like.\"]], market_choices(c, me, site, plan))])\n+\t\tch.append([\"Not now\", func(): c.converse([[me, \"As you like.\"]], market_choices(c, me, site, plan, port))])\n \t\tc.converse([[me, \"Fresh from the fields - what will it be?\"]], ch)])\n \tvar total := 0\n \tvar units := 0\n \tfor id: String in goods:\n \t\tvar n: int = data.count(id)\n \t\tif n > 0:\n-\t\t\ttotal += price(id, false) * n\n+\t\t\ttotal += price(id, false, port) * n\n \t\t\tunits += n\n \tif units > 0:\n \t\tout.append([\"Sell your produce (%d units: %d dr)\" % [units, total], func():",
+      "added": 2,
+      "removed": 2,
+      "title": "static func market_choices",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -374,14 +392,14 @@ static func market_choices\n \t\t\tfor id: String in goods:\n \t\t\t\tvar n: int = data.count(id)\n \t\t\t\tif n > 0 and data.remove_item(id, n):\n-\t\t\t\t\tsold += price(id, false) * n\n+\t\t\t\t\tsold += price(id, false, port) * n\n \t\t\tdata.add_credits(sold)\n \t\t\tGameLog.post(\"Sold produce at the farm market for %d dr\" % sold, \"loot\")\n \t\t\tagain.call(\"%d drachmas - counted out. Good stuff, that.\" % sold)])\n \tout.append([\"Your prices?\", func():\n \t\tvar list: Array = []\n \t\tfor id: String in goods:\n-\t\t\tlist.append(\"%s %d / %d\" % [str(Items.info(id).get(\"name\", id)), price(id, true), price(id, false)])\n+\t\t\tlist.append(\"%s %d / %d\" % [str(Items.info(id).get(\"name\", id)), price(id, true, port), price(id, false, port)])\n \t\tagain.call(\"Per unit, mine to sell / mine to pay: \" + \", \".join(list) + \".\")])\n \tout.append(bye)\n \treturn out",
+      "added": 2,
+      "removed": 2,
+      "title": "static func market_choices",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 11
+   },
+   {
+    "path": "scripts/world/life/town_spaceport.gd",
+    "kind": "modified",
+    "explanation": "Changed: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -17,6 +17,9 @@ ##     market \n ##     market (the station menu's) of the station of this system its trade goes through (market_of), your ship on the\n ##     field - what you buy carried to it in containers by the hover loaders (hover_loader.gd, their lead's meta \"field\":\n ##     out of the warehouse, round your ship to its cargo arm - as in a station's port; what you sell carried back).\n+##   The economy's freighters on its pads (CityPorts' schedule - CosmosLandingField flies them, port_traffic.gd): a crew\n+##     of its loaders each (\"Loader_pad<id>\": its containers off into the warehouse, its next load - the farms' produce\n+##     the farm freight brought in - out to its hold); the ship waits for them before it lifts off.\n ## Live: built by an older look (its VERSION) it makes itself again (the meta \"plan\"). No class name (the live-code\n ## rule): load(\"res://scripts/world/life/town_spaceport.gd\"); its state beyond the members below in `st` (a dictionary).\n ",
+      "added": 3,
+      "removed": 0,
+      "title": "##     market",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -25,6 +28,7 @@ ## rule): load\n const WAREHOUSE := \"res://scripts/world/station/warehouse.gd\"\n const WH_LOOK := \"res://scripts/world/looks/warehouse_look.gd\"\n const HOVER := \"res://scripts/world/station/hover_loader.gd\"\n+const PORT_TRAFFIC := \"res://scripts/world/life/port_traffic.gd\"   # (the economy's freighters on its pads)\n const POOL_SHADER := \"res://shaders/world/lamp_pool.gdshader\"\n const TICK := 0.25             # s between its looks round (its build, solids, lights, people, loaders)\n const NEAR := 280.0            # m from its middle: its people at their posts within this",
+      "added": 1,
+      "removed": 0,
+      "title": "## rule): load",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -565,8 +569,8 @@ static func use\n \t\t\tc.converse([[me, str(lines[absi(hash(me)) % lines.size()])]], [])\n \n \n-## The foreman's cargo: the market of the station this city trades through (market_of) - your ship on the field, the\n-## loaders carrying what you buy to it; not on it, he tells you so.\n+## The foreman's cargo: the city's port's market (market_of) - your ship on the field, the loaders carrying what you buy\n+## to it; not on it, he tells you so.\n static func _cargo(c: Node, x: Node, t: Node) -> void:\n \tvar me := str(x.label)\n \tvar port := t.get_node_or_null(\"Spaceport\")",
+      "added": 2,
+      "removed": 2,
+      "title": "static func use",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -580,8 +584,13 @@ static func _cargo\n \tc.call(\"open_service\", 1, sid)\n \n \n-## The station of this system a city's trade goes through: one of its own empire's, else any - \"\" none.\n+## A city's market: its spaceport's (CityPorts - the economy's city port: its stock, its prices, the freighters'\n+## trade); its port not known yet, the station of this system its trade goes through (its own empire's, else any) -\n+## \"\" none.\n static func market_of(t: Node) -> String:\n+\tvar cp := str((load(PORT_TRAFFIC) as GDScript).call(\"port_of\", t))\n+\tif cp != \"\" and Galaxy.has_market(cp):\n+\t\treturn cp\n \tvar sys: Dictionary = Galaxy.system(Galaxy.current_system) if Galaxy.systems.has(Galaxy.current_system) else {}\n \tvar ids: Array = sys.get(\"stations\", [])\n \tvar e := str(t.site.get(\"empire\", \"\"))",
+      "added": 6,
+      "removed": 1,
+      "title": "static func _cargo",
+      "note": "+6 -1 lines."
+     },
+     {
+      "diff": "@@ -648,3 +657,45 @@ func _loaders_step\n \t\tif ld.has_method(\"_shut\"):\n \t\t\tld.call(\"_shut\")\n \t\tld.queue_free()\n+\tvar f: Node3D = cosmos.call(\"focus\") if cosmos and is_instance_valid(cosmos) and cosmos.has_method(\"focus\") else null\n+\t_freight_step(f != null and is_instance_valid(f) and town.to_local(f.global_position).distance_to(MIDDLE) < FAR)\n+\n+\n+## The freighters down on its pads (port_traffic.gd's crews_wanted - each with its cargo plan): a crew of its loaders\n+## each, \"Loader_pad<id>\" (hover_loader.gd's NPC crew: its metas \"pad\", \"ship\" and \"field\" - PT.CREW_N of them), out of\n+## the warehouse to it and back; a crew whose pad has none goes once it's home in its parking place (never in your\n+## sight); you far (`near` false), all go.\n+func _freight_step(near: bool) -> void:\n+\tvar PT := load(PORT_TRAFFIC) as GDScript\n+\tvar want: Dictionary = PT.call(\"crews_wanted\", cosmos, town) if near else {}\n+\tfor pad in want:\n+\t\tvar nm := \"Loader_pad%d\" % int(pad)\n+\t\tvar ld := get_node_or_null(nm)\n+\t\tif ld == null or ld.is_queued_for_deletion():\n+\t\t\tld = (load(HOVER) as GDScript).new()\n+\t\t\tld.name = nm\n+\t\t\tld.set(\"cosmos\", cosmos)\n+\t\t\tld.set_meta(\"crew_n\", int(PT.get(\"CREW_N\")))\n+\t\t\tld.set_meta(\"pad\", int(pad))\n+\t\t\tld.set_meta(\"field\", true)\n+\t\t\tld.set_meta(\"ship\", want[pad])\n+\t\t\tadd_child(ld)\n+\t\telif ld.get_meta(\"ship\", null) != want[pad]:\n+\t\t\tld.set_meta(\"ship\", want[pad])\n+\tvar wh := get_node_or_null(\"Warehouse\")\n+\tfor ld in get_children():\n+\t\tif not str(ld.name).begins_with(\"Loader_pad\") or str(ld.name).contains(\"_h\") or ld.is_queued_for_deletion():\n+\t\t\tcontinue\n+\t\tif want.has(int(ld.get_meta(\"pad\", 0))):\n+\t\t\tcontinue\n+\t\tvar crew: Array = ld.call(\"crew\")\n+\t\tvar home := near and wh != null\n+\t\tfor h in crew:\n+\t\t\tif home and (bool(h.call(\"busy\")) or (h as Node3D).position.distance_to(wh.call(\"park_at\", int(h.get(\"_park\")))) > 0.6):\n+\t\t\t\thome = false\n+\t\tif near and not home:\n+\t\t\tcontinue\n+\t\tfor h in crew:\n+\t\t\tif h != ld:\n+\t\t\t\th.queue_free()\n+\t\tld.queue_free()",
+      "added": 42,
+      "removed": 0,
+      "title": "func _loaders_step",
+      "note": "+42 -0 lines."
+     }
+    ],
+    "added": 54,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_traffic.gd",
+    "kind": "modified",
+    "explanation": "Changed: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -275,7 +275,10 @@ func _near_enough\n \t\treturn false\n \tvar a: Vector3 = (ends[0] as Node3D).global_position\n \tvar b: Vector3 = (ends[1] as Node3D).global_position\n-\treturn a.lerp(b, clampf(float(r.get(\"t\", 0.0)), 0.0, 1.0)).distance_to(f) < FLY_NEAR * 1.5\n+\tvar at := a.lerp(b, clampf(float(r.get(\"t\", 0.0)), 0.0, 1.0))\n+\tif ends[1] is CosmosPlanet and at.distance_to(b) < (ends[1] as CosmosPlanet).radius + 5000.0:\n+\t\treturn false   # (bound for a city's field, already down in its world's air: the field's to fly - port_traffic.gd)\n+\treturn at.distance_to(f) < FLY_NEAR * 1.5\n \n \n func _station_by_id(sid: String) -> CosmosStation:",
+      "added": 4,
+      "removed": 1,
+      "title": "func _near_enough",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -298,7 +301,8 @@ func leg_nodes\n \treturn [start, end] if start and end else []\n \n \n-## Where a trader's leg in this system ends: the exit on to its next system, or its destination station.\n+## Where a trader's leg in this system ends: the exit on to its next system, or its destination station - or, bound for\n+## a city's spaceport (Galaxy.CityPorts), that city's world (its ship flown down to it: port_traffic.gd's steer).\n func leg_end(id: String) -> Node3D:\n \tvar r: Dictionary = Galaxy.traders.get(id, {})\n \tvar legs: Array = r.get(\"legs\", [])",
+      "added": 2,
+      "removed": 1,
+      "title": "func leg_nodes",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -306,7 +310,10 @@ func leg_end\n \t\treturn null\n \tif legs.size() > 1:\n \t\treturn exit_to(str(legs[1][\"system\"]))\n-\treturn _station_by_id(str(r.get(\"dest\", \"\")))\n+\tvar st := _station_by_id(str(r.get(\"dest\", \"\")))\n+\tif st == null and Galaxy.is_city_port(str(r.get(\"dest\", \"\"))):\n+\t\treturn (load(\"res://scripts/world/life/port_traffic.gd\") as GDScript).call(\"planet_of\", self, str(r.get(\"dest\", \"\")))\n+\treturn st\n \n \n ## A trader at its exit, its hyperdrive's flash: on in the economy - the next system's leg its own.",
+      "added": 4,
+      "removed": 1,
+      "title": "func leg_end",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/space/cosmos_npc_ship.gd",
+    "kind": "modified",
+    "explanation": "Changed: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -402,6 +402,9 @@ func _process\n \t\telif dest is CosmosPlanet and cosmos.riding() == self and to.length() - (dest as CosmosPlanet).radius < HIRE_ARC + 600.0:\n \t\t\tcosmos.ride_lands(self)   # (a world, you aboard: down on its town's field to let you off - never gone with you)\n \t\t\treturn\n+\t\telif dest is CosmosPlanet and rec_id != \"\" and cosmos.riding() != self \\\n+\t\t\t\tand (load(\"res://scripts/world/life/port_traffic.gd\") as GDScript).call(\"steer\", self, delta):\n+\t\t\treturn   # (bound for a city's field on it: over the city, then the field's to fly down - port_traffic.gd)\n \t\telif d > 6000.0:\n \t\t\tspd = clampf(d * 0.4, speed_max, 30000.0)   # (its own Hyperion drive)\n \t\telif d < 200.0 and rec_id == \"\":",
+      "added": 3,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/station/hover_loader.gd",
+    "kind": "modified",
+    "explanation": "Changed: The freighters at the cities' spaceports: the economy's trade flown in 3D.",
+    "hunks": [
+     {
+      "diff": "@@ -249,14 +249,15 @@ func _process\n \tstep(delta)\n \n \n-## An NPC trader's crew (its lead a child \"Loader_pad<id>\" of the port - CosmosHangar._npc_loaders - its ship the meta\n-## \"ship\"): once its ship is down its lift in the hall, its manifest (Galaxy.plan_load - kept on the ship as its meta\n+## An NPC trader's crew (its lead a child \"Loader_pad<id>\" of the port - CosmosHangar._npc_loaders, or a city\n+## spaceport's: town_spaceport.gd, its meta \"field\" too - its ship the meta \"ship\"): once its ship is down its lift in\n+## the hall (or on its pad: the ship's meta \"field_down\"), its manifest (Galaxy.plan_load - kept on the ship as its meta\n ## \"cargo_plan\" for the hands who carry the boxes): its sold goods off (trips out) and its next load on (trips in), a\n ## trip a container. While they work the ship stays (its meta \"loading\", set each frame - CosmosNpcShip waits to lift\n ## off, clearing it). Then home to the warehouse, till the next ship down on its pad.\n func _serve_npc(delta: float) -> void:\n \tvar s := _ship()\n-\tvar down: bool = s != null and CosmosStation.ship_down(s)   # (down its lift - or set down on a hall's floor: no lift)\n+\tvar down: bool = s != null and (CosmosStation.ship_down(s) or bool(s.get_meta(\"field_down\", false)))   # (down its lift - or set down on a hall's floor: no lift; or on a city's pad - port_traffic.gd)\n \tif down and (not has_meta(\"served\") or get_meta(\"served\") != s) and _hold_known(s, delta):\n \t\tset_meta(\"served\", s)\n \t\tvar plan: Dictionary = s.get_meta(\"cargo_plan\") if s.has_meta(\"cargo_plan\") else {}",
+      "added": 4,
+      "removed": 3,
+      "title": "func _process",
+      "note": "+4 -3 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 3
+   },
+   {
+    "path": "tests/test_city_ports.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -247,3 +247,57 @@ func test_save_round_trip\n \tCP.build_now()\n \tcheck_eq(CP.ports().size(), n, \"made by the catalogue\")\n \tGalaxy.active = false\n+\n+\n+## The 3D side and the economy agree on the pads: a due ship lands on the pad the schedule gave it (or the one its ship\n+## in the 3D game came down on: \"cp_pad_want\") if that's free; a landed one's next load bought at once for its loaders\n+## (plan_now).\n+func test_pads_agree_with_the_3d_side() -> void:\n+\tvar id := \"\"\n+\tfor pid in CP.ports():\n+\t\tif int(CP.port(pid)[\"pads\"]) >= 3:\n+\t\t\tid = str(pid)\n+\t\t\tbreak\n+\tif not check(id != \"\", \"a port of three pads or more\"):\n+\t\treturn\n+\t# One docked on pad 1; another due: the schedule gives it pad 2 - it lands there.\n+\tvar a := _trader(id)\n+\ta[\"cargo\"] = {\"grain\": CP.UNITS * 2}\n+\ta[\"dest\"] = id\n+\tGalaxy._arrive(a)\n+\tcheck_eq(int(a[\"cp_pad\"]), 1, \"the first down: pad 1\")\n+\tvar b := _trader(id)\n+\tb[\"cargo\"] = {\"wine\": CP.UNITS}\n+\tGalaxy._depart(b)\n+\tb[\"dest\"] = id\n+\tb[\"state\"] = \"travel\"\n+\tCP.index_dirty()\n+\tvar due: Array = CP.schedule(id, 1e9).filter(func(s): return s[\"trader\"] == str(b[\"id\"]))\n+\tif check(due.size() == 1 and due[0][\"state\"] == \"due\", \"the second due\"):\n+\t\tcheck_eq(int(due[0][\"pad\"]), 2, \"its pad: the next free\")\n+\t\tcheck_eq(int(b.get(\"cp_due_pad\", 0)), 2, \"kept on it\")\n+\t# Its 3D ship comes down on pad 3 instead: the schedule and its landing follow it.\n+\tb[\"cp_pad_want\"] = 3\n+\tCP.index_dirty()\n+\tdue = CP.schedule(id, 1e9).filter(func(s): return s[\"trader\"] == str(b[\"id\"]))\n+\tcheck(due.size() == 1 and int(due[0][\"pad\"]) == 3, \"the schedule: the pad its ship's coming down on\")\n+\tb[\"legs\"] = []\n+\tGalaxy._arrive(b)\n+\tcheck_eq(int(b[\"cp_pad\"]), 3, \"landed on it\")\n+\tcheck(not b.has(\"cp_pad_want\") and not b.has(\"cp_due_pad\"), \"its wish let go\")\n+\t# A wish for a pad that's taken: the lowest free one.\n+\tvar c := _trader(id)\n+\tc[\"dest\"] = id\n+\tc[\"cp_pad_want\"] = 1\n+\tGalaxy._arrive(c)\n+\tcheck_eq(int(c[\"cp_pad\"]), 2, \"pad 1 taken: pad 2\")\n+\t# Its loaders' manifest: its next load bought now (not a frame later).\n+\tcheck(a.get(\"cp_plan\", false) or a.has(\"planned\"), \"a's load to be planned\")\n+\tvar w0 := float(a[\"wait\"])\n+\tvar plan := CP.plan_now(str(a[\"id\"]))\n+\tcheck(not plan.is_empty() and a.has(\"planned\") and (plan[\"unload\"] as Dictionary).has(\"grain\"), \"its manifest: what it sold, its next load\")\n+\tcheck(float(a[\"wait\"]) >= w0, \"its stay by the containers it loads\")\n+\tcheck(CP.plan_now(\"nobody\").is_empty(), \"no trader: none\")\n+\tfor r in [a, b, c]:\n+\t\tCP.left(r, id)\n+\t\tGalaxy.traders.erase(str(r[\"id\"]))",
+      "added": 54,
+      "removed": 0,
+      "title": "func test_save_round_trip",
+      "note": "+54 -0 lines."
+     }
+    ],
+    "added": 54,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_town_farms.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -230,6 +230,21 @@ func test_market_and_houses_walked_into\n \t\tvar v := float(Items.info(id).get(\"value\", 10))\n \t\tcheck(TF.price(id, true) < v * 1.08, \"%s: cheaper at the farm gate than a station asks\" % id)\n \t\tcheck(TF.price(id, false) < TF.price(id, true), \"%s: it pays less than it asks\" % id)\n+\t# Its city's port known: of the port's prices (the economy's) - under what the port asks, over what it pays (nothing\n+\t# to be made carrying it from the gate to the port), and it pays you well under it.\n+\tvar CPS := load(\"res://scripts/sim/city_ports.gd\")\n+\tvar port := \"\"\n+\tfor pid in CPS.ports():\n+\t\tport = str(pid)\n+\t\tbreak\n+\tif port == \"\" and not Galaxy.stations.is_empty():\n+\t\tport = str(Galaxy.stations.keys()[0])   # (no city ports catalogued here: any market's prices, by the same rule)\n+\tif check(port != \"\" and Galaxy.has_market(port), \"a market to price by\"):\n+\t\tfor id in [\"grain\", \"wine\", \"cheese\"]:\n+\t\t\tvar gate := TF.price(id, true, port)\n+\t\t\tcheck(gate <= Galaxy.buy_price(port, id) and gate >= Galaxy.sell_price(port, id) - 1, \"%s: the gate's %d between the port's %d and %d\" % [id, gate, Galaxy.sell_price(port, id), Galaxy.buy_price(port, id)])\n+\t\t\tcheck(TF.price(id, false, port) < Galaxy.sell_price(port, id), \"%s: it pays you less than the port\" % id)\n+\t\tcheck_eq(TF.price(\"grain\", true, \"no market\"), TF.price(\"grain\", true), \"no port: of its value\")\n \tvar old: Variant = CosmosGame.extra.get(\"farm_market\")\n \tvar t0 := Galaxy.time\n \tcheck_eq(TF.stock(\"test:1\", \"grain\"), TF.STOCK, \"a full store\")",
+      "added": 15,
+      "removed": 0,
+      "title": "func test_market_and_houses_walked_into",
+      "note": "+15 -0 lines."
+     }
+    ],
+    "added": 15,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_town_spaceport.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -317,3 +317,170 @@ func test_containers_carried_to_your_landed_ship\n \tCosmosGame.data.remove_item(str(Galaxy.COMMODITIES[0]), per * n)\n \tc.queue_free()\n \tawait tree.process_frame\n+\n+\n+## The economy's freighters at the city's field (CityPorts' schedule - port_traffic.gd): one landed there in the economy\n+## flown down on the pad the economy gave it, its name and its hold's containers; the port's loaders out to it - its\n+## containers carried off into the warehouse, its next load out to it - and it waits for them; the foreman's market the\n+## city's port; a trader flown in space bound for the field handed to the field over the city, on the pad it came for.\n+func test_freighters_on_the_schedule() -> void:\n+\tvar c := await _cosmos()\n+\tvar e := _city(c)\n+\tif not check(not e.is_empty(), \"a city\"):\n+\t\tc.queue_free()\n+\t\treturn\n+\tvar t: CosmosTown = await _at_field(c, e[0], e[1])\n+\tvar p := await _port(c, t)\n+\tvar pl: CosmosPlanet = c.planets[e[0]]\n+\tvar PT := load(\"res://scripts/world/life/port_traffic.gd\") as GDScript\n+\tvar id := str(PT.call(\"port_of\", t))   # (its world catalogued now if it isn't yet)\n+\tif not check(p != null and id != \"\", \"the spaceport built, the city's port known\"):\n+\t\tc.queue_free()\n+\t\treturn\n+\tcheck_eq(str((load(PORT) as GDScript).call(\"market_of\", t)), id, \"the foreman's market: the city's port\")\n+\tvar lf = LF.of(c)\n+\tLF.test_busy = 0.0   # (none of the town's own rounds: the freighters alone)\n+\tfor k in (lf.live as Dictionary).keys():\n+\t\tlf._drop(k)\n+\tfor tid in Galaxy.traders.keys():   # (the port's own traffic out of the way)\n+\t\tvar x: Dictionary = Galaxy.traders[tid]\n+\t\tif str(x.get(\"station\", \"\")) == id or str(x.get(\"dest\", \"\")) == id:\n+\t\t\tGalaxy.CityPorts.left(x, id)\n+\t\t\tGalaxy.traders.erase(tid)\n+\tGalaxy.CityPorts.index_dirty()\n+\t# A freighter lands in the economy: two containers of grain.\n+\tvar r: Dictionary = Galaxy._spawn_trader(id)\n+\tr[\"cargo\"] = {\"grain\": Galaxy.CityPorts.UNITS * 2}\n+\tr[\"dest\"] = id\n+\tr[\"capacity\"] = 60\n+\tr[\"credits\"] = 100000\n+\tGalaxy._arrive(r)\n+\tr[\"wait\"] = 600.0   # (its stay long enough for the test)\n+\tvar pad := int(r[\"cp_pad\"])\n+\tcheck(pad >= 1, \"on a pad of the economy's (%d)\" % pad)\n+\tvar rec: Dictionary = {}\n+\tfor i in patience(900):\n+\t\tlf.tick()\n+\t\tfor k in lf.live:\n+\t\t\tif str((lf.live[k][\"slot\"] as Dictionary).get(\"trader\", \"\")) == str(r[\"id\"]):\n+\t\t\t\trec = lf.live[k]\n+\t\tif not rec.is_empty():\n+\t\t\tbreak\n+\t\tawait tree.process_frame\n+\tif not check(not rec.is_empty(), \"flown on the field\"):\n+\t\tLF.test_busy = -1.0\n+\t\tc.queue_free()\n+\t\treturn\n+\tvar ship: CosmosNpcShip = rec[\"ship\"]\n+\tcheck_eq(int(rec[\"pad\"][\"id\"]), pad, \"on the pad the economy gave it\")\n+\tcheck_eq(str(rec[\"state\"]), \"down\", \"down on it (it landed in the economy)\")\n+\tcheck(str(ship.label).contains(\"freighter\") and str(ship.label).contains(str(r[\"name\"])), \"its name: %s\" % ship.label)\n+\tcheck_eq(int(ship.get_meta(\"hold_count\", 0)), 2, \"its two containers in its hold\")\n+\tcheck(float(rec[\"slot\"][\"leave\"]) > Galaxy.time + 300.0, \"its stay its trader's\")\n+\t# The port's loaders: a crew for it, out of the warehouse.\n+\tlf.fly(ship, 0.1)\n+\tcheck(bool(ship.get_meta(\"field_down\", false)), \"down for its loaders\")\n+\tp._freight_step(true)\n+\tvar ld := p.get_node_or_null(\"Loader_pad%d\" % pad) as Node3D\n+\tif not check(ld != null and ld.has_meta(\"field\") and ld.get_meta(\"ship\") == ship, \"a crew of the port's loaders for it\"):\n+\t\tLF.test_busy = -1.0\n+\t\tc.queue_free()\n+\t\treturn\n+\tvar plan: Dictionary = ship.get_meta(\"cargo_plan\", {})\n+\tcheck(int((plan.get(\"unload\", {}) as Dictionary).get(\"grain\", 0)) == Galaxy.CityPorts.UNITS * 2, \"its manifest: two containers off (%s)\" % str(plan))\n+\tawait tree.process_frame\n+\tship.make_interior()   # (its hold's slots: its insides made on a worker - as its loaders ask in the game)\n+\tfor i in patience(900):\n+\t\tif ship.has_meta(\"hold_slots\"):\n+\t\t\tbreak\n+\t\tawait tree.process_frame\n+\tcheck(not (ship.get_meta(\"hold_slots\", []) as Array).is_empty(), \"its hold's places (%d)\" % (ship.get_meta(\"hold_slots\", []) as Array).size())\n+\tvar cr: Array = ld.call(\"crew\")\n+\tcheck_eq(cr.size(), int(PT.get(\"CREW_N\")), \"its crew\")\n+\tvar wh := p.get_node(\"Warehouse\") as Node3D\n+\tfor h in cr:\n+\t\th.process_mode = Node.PROCESS_MODE_DISABLED\n+\tship.process_mode = Node.PROCESS_MODE_DISABLED   # (stepped here: its cargo hatch, its stay)\n+\twh.process_mode = Node.PROCESS_MODE_DISABLED\n+\tp.process_mode = Node.PROCESS_MODE_DISABLED\n+\tc.walker.global_position = t.to_global(Vector3(60.0, 0.5, -20.0))   # (out of the loaders' way: they stop for you)\n+\tvar handed := 0\n+\tvar last := {}\n+\tvar waited := false\n+\tvar arm: Node = null\n+\tfor k in int(500.0 / DT):\n+\t\tld.call(\"_serve_npc\", DT)\n+\t\tfor h in cr:\n+\t\t\tif h != ld:\n+\t\t\t\th.call(\"step\", DT)\n+\t\t\tvar ph := str(h.get(\"_phase\"))\n+\t\t\tif ph != str(last.get(h, \"\")) and str(last.get(h, \"\")) == \"hand\":\n+\t\t\t\thanded += 1\n+\t\t\tlast[h] = ph\n+\t\twh.call(\"_process\", DT)\n+\t\tship._process(DT)\n+\t\tif arm == null:\n+\t\t\tarm = load(\"res://scripts/world/station/cargo_arm.gd\").of(ship)\n+\t\tif arm:\n+\t\t\tarm.process_mode = Node.PROCESS_MODE_DISABLED\n+\t\t\tarm.call(\"step\", DT)\n+\t\tif bool(PT.call(\"loading\", rec, ship)):\n+\t\t\twaited = true\n+\t\tif k % 15 == 0:\n+\t\t\tawait tree.process_frame   # (its insides made on a worker)\n+\t\tif ld.has_meta(\"served\") and cr.all(func(h): return not h.call(\"busy\")) and (arm == null or not bool(arm.call(\"busy\"))):\n+\t\t\tbreak\n+\tcheck(handed >= 2, \"its containers carried across (%d)\" % handed)\n+\tcheck(waited, \"it waited for its loaders\")\n+\tif arm:\n+\t\tcheck(int(arm.call(\"stocked\")) == int(PT.call(\"cap\", plan.get(\"load\", {}), 99).values().reduce(func(a, b): return a + b, 0)) / Galaxy.CityPorts.UNITS, \"its hold: its next load (%d)\" % int(arm.call(\"stocked\")))\n+\t# Its trader leaves in the economy: off its pad; the crew home and let go.\n+\tship.process_mode = Node.PROCESS_MODE_INHERIT\n+\tGalaxy.CityPorts.left(r, id)\n+\tGalaxy.traders.erase(str(r[\"id\"]))\n+\tGalaxy.CityPorts.index_dirty()\n+\tlf.tick()\n+\tcheck(float(rec[\"slot\"][\"leave\"]) <= Galaxy.time + 0.01, \"gone in the economy: it lifts off\")\n+\t# A trader flown in space, bound for the city's field: its leg ends at the city's world - handed to the field there.\n+\tvar r2: Dictionary = Galaxy._spawn_trader(id)\n+\tvar m := Galaxy.market(id)\n+\tvar to: Vector2 = Galaxy.market_pos(m)\n+\tr2[\"state\"] = \"travel\"\n+\tr2[\"dest\"] = id\n+\tr2[\"live\"] = true\n+\tr2[\"legs\"] = [{\"system\": str(m[\"system\"]), \"from\": [to.x + 3000.0, to.y], \"to\": [to.x, to.y], \"pad\": Galaxy.CityPorts.LIFT_S * Galaxy.TRADER_SPEED}]\n+\tr2[\"t\"] = 0.4\n+\tGalaxy.CityPorts.index_dirty()\n+\tcheck(c.leg_end(str(r2[\"id\"])) == pl, \"its leg's end: the city's world\")\n+\tvar s2 := CosmosNpcShip.new()\n+\ts2.rec_id = str(r2[\"id\"])\n+\ts2.cosmos = c\n+\ts2.process_mode = Node.PROCESS_MODE_DISABLED\n+\tc.world.add_child(s2)\n+\tc.npc_ships.append(s2)\n+\tc._flown[str(r2[\"id\"])] = s2\n+\ts2.dest = pl\n+\tvar pad2: int = pad % (LF.pads_of(e[1]) as Array).size() + 1   # (another pad: the first freighter's still lifting off its own)\n+\ts2.set_meta(\"cp_pad\", pad2)\n+\tvar at: Vector3 = PT.call(\"way_in\", pl, e[1], pad2)\n+\ts2.global_position = at + Vector3(0, 100.0, 0)\n+\tcheck(bool(PT.call(\"steer\", s2, DT)), \"steered by the port's traffic\")\n+\tcheck(s2.is_queued_for_deletion() and not c._flown.has(str(r2[\"id\"])) and not bool(r2[\"live\"]), \"over the city: handed to the field\")\n+\tcheck(absf(Galaxy.CityPorts.eta(r2) - float(PT.get(\"APPROACH\"))) < 1.0, \"its leg's last %.0f s left to the field\" % Galaxy.CityPorts.eta(r2))\n+\tvar rec2: Dictionary = {}\n+\tfor i in patience(600):\n+\t\tlf.tick()\n+\t\tfor k in lf.live:\n+\t\t\tif str((lf.live[k][\"slot\"] as Dictionary).get(\"trader\", \"\")) == str(r2[\"id\"]):\n+\t\t\t\trec2 = lf.live[k]\n+\t\tif not rec2.is_empty():\n+\t\t\tbreak\n+\t\tawait tree.process_frame\n+\tif check(not rec2.is_empty(), \"the field flies it down\"):\n+\t\tcheck_eq(int(rec2[\"pad\"][\"id\"]), pad2, \"to the pad it came for\")\n+\t\tcheck_eq(str(rec2[\"state\"]), \"in\", \"from the sky\")\n+\t\tcheck((rec2[\"ship\"] as Node3D).global_position.distance_to(at) < 400.0, \"from where it was handed over (%.0f m)\" % (rec2[\"ship\"] as Node3D).global_position.distance_to(at))\n+\tGalaxy.traders.erase(str(r2[\"id\"]))\n+\tLF.test_busy = -1.0\n+\tc.queue_free()\n+\tawait tree.process_frame",
+      "added": 167,
+      "removed": 0,
+      "title": "func test_containers_carried_to_your_landed_ship",
+      "note": "+167 -0 lines."
+     }
+    ],
+    "added": 167,
+    "removed": 0
+   }
+  ]
+ }
+}

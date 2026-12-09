@@ -402,6 +402,9 @@ func _process(delta: float) -> void:
 		elif dest is CosmosPlanet and cosmos.riding() == self and to.length() - (dest as CosmosPlanet).radius < HIRE_ARC + 600.0:
 			cosmos.ride_lands(self)   # (a world, you aboard: down on its town's field to let you off - never gone with you)
 			return
+		elif dest is CosmosPlanet and rec_id != "" and cosmos.riding() != self \
+				and (load("res://scripts/world/life/port_traffic.gd") as GDScript).call("steer", self, delta):
+			return   # (bound for a city's field on it: over the city, then the field's to fly down - port_traffic.gd)
 		elif d > 6000.0:
 			spd = clampf(d * 0.4, speed_max, 30000.0)   # (its own Hyperion drive)
 		elif d < 200.0 and rec_id == "":

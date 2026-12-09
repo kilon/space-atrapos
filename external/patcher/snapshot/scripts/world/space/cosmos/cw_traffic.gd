@@ -275,7 +275,10 @@ func _near_enough(r: Dictionary) -> bool:
 		return false
 	var a: Vector3 = (ends[0] as Node3D).global_position
 	var b: Vector3 = (ends[1] as Node3D).global_position
-	return a.lerp(b, clampf(float(r.get("t", 0.0)), 0.0, 1.0)).distance_to(f) < FLY_NEAR * 1.5
+	var at := a.lerp(b, clampf(float(r.get("t", 0.0)), 0.0, 1.0))
+	if ends[1] is CosmosPlanet and at.distance_to(b) < (ends[1] as CosmosPlanet).radius + 5000.0:
+		return false   # (bound for a city's field, already down in its world's air: the field's to fly - port_traffic.gd)
+	return at.distance_to(f) < FLY_NEAR * 1.5
 
 
 func _station_by_id(sid: String) -> CosmosStation:
@@ -298,7 +301,8 @@ func leg_nodes(r: Dictionary) -> Array:
 	return [start, end] if start and end else []
 
 
-## Where a trader's leg in this system ends: the exit on to its next system, or its destination station.
+## Where a trader's leg in this system ends: the exit on to its next system, or its destination station - or, bound for
+## a city's spaceport (Galaxy.CityPorts), that city's world (its ship flown down to it: port_traffic.gd's steer).
 func leg_end(id: String) -> Node3D:
 	var r: Dictionary = Galaxy.traders.get(id, {})
 	var legs: Array = r.get("legs", [])
@@ -306,7 +310,10 @@ func leg_end(id: String) -> Node3D:
 		return null
 	if legs.size() > 1:
 		return exit_to(str(legs[1]["system"]))
-	return _station_by_id(str(r.get("dest", "")))
+	var st := _station_by_id(str(r.get("dest", "")))
+	if st == null and Galaxy.is_city_port(str(r.get("dest", ""))):
+		return (load("res://scripts/world/life/port_traffic.gd") as GDScript).call("planet_of", self, str(r.get("dest", "")))
+	return st
 
 
 ## A trader at its exit, its hyperdrive's flash: on in the economy - the next system's leg its own.

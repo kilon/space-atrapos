@@ -230,6 +230,21 @@ func test_market_and_houses_walked_into() -> void:
 		var v := float(Items.info(id).get("value", 10))
 		check(TF.price(id, true) < v * 1.08, "%s: cheaper at the farm gate than a station asks" % id)
 		check(TF.price(id, false) < TF.price(id, true), "%s: it pays less than it asks" % id)
+	# Its city's port known: of the port's prices (the economy's) - under what the port asks, over what it pays (nothing
+	# to be made carrying it from the gate to the port), and it pays you well under it.
+	var CPS := load("res://scripts/sim/city_ports.gd")
+	var port := ""
+	for pid in CPS.ports():
+		port = str(pid)
+		break
+	if port == "" and not Galaxy.stations.is_empty():
+		port = str(Galaxy.stations.keys()[0])   # (no city ports catalogued here: any market's prices, by the same rule)
+	if check(port != "" and Galaxy.has_market(port), "a market to price by"):
+		for id in ["grain", "wine", "cheese"]:
+			var gate := TF.price(id, true, port)
+			check(gate <= Galaxy.buy_price(port, id) and gate >= Galaxy.sell_price(port, id) - 1, "%s: the gate's %d between the port's %d and %d" % [id, gate, Galaxy.sell_price(port, id), Galaxy.buy_price(port, id)])
+			check(TF.price(id, false, port) < Galaxy.sell_price(port, id), "%s: it pays you less than the port" % id)
+		check_eq(TF.price("grain", true, "no market"), TF.price("grain", true), "no port: of its value")
 	var old: Variant = CosmosGame.extra.get("farm_market")
 	var t0 := Galaxy.time
 	check_eq(TF.stock("test:1", "grain"), TF.STOCK, "a full store")

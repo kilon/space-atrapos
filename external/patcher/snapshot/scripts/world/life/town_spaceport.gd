@@ -17,6 +17,9 @@ extends Node3D
 ##     market (the station menu's) of the station of this system its trade goes through (market_of), your ship on the
 ##     field - what you buy carried to it in containers by the hover loaders (hover_loader.gd, their lead's meta "field":
 ##     out of the warehouse, round your ship to its cargo arm - as in a station's port; what you sell carried back).
+##   The economy's freighters on its pads (CityPorts' schedule - CosmosLandingField flies them, port_traffic.gd): a crew
+##     of its loaders each ("Loader_pad<id>": its containers off into the warehouse, its next load - the farms' produce
+##     the farm freight brought in - out to its hold); the ship waits for them before it lifts off.
 ## Live: built by an older look (its VERSION) it makes itself again (the meta "plan"). No class name (the live-code
 ## rule): load("res://scripts/world/life/town_spaceport.gd"); its state beyond the members below in `st` (a dictionary).
 
@@ -25,6 +28,7 @@ const LOOK := "res://scripts/world/looks/spaceport_look.gd"
 const WAREHOUSE := "res://scripts/world/station/warehouse.gd"
 const WH_LOOK := "res://scripts/world/looks/warehouse_look.gd"
 const HOVER := "res://scripts/world/station/hover_loader.gd"
+const PORT_TRAFFIC := "res://scripts/world/life/port_traffic.gd"   # (the economy's freighters on its pads)
 const POOL_SHADER := "res://shaders/world/lamp_pool.gdshader"
 const TICK := 0.25             # s between its looks round (its build, solids, lights, people, loaders)
 const NEAR := 280.0            # m from its middle: its people at their posts within this
@@ -565,8 +569,8 @@ static func use(c: Node, id: String) -> void:
 			c.converse([[me, str(lines[absi(hash(me)) % lines.size()])]], [])
 
 
-## The foreman's cargo: the market of the station this city trades through (market_of) - your ship on the field, the
-## loaders carrying what you buy to it; not on it, he tells you so.
+## The foreman's cargo: the city's port's market (market_of) - your ship on the field, the loaders carrying what you buy
+## to it; not on it, he tells you so.
 static func _cargo(c: Node, x: Node, t: Node) -> void:
 	var me := str(x.label)
 	var port := t.get_node_or_null("Spaceport")
@@ -580,8 +584,13 @@ static func _cargo(c: Node, x: Node, t: Node) -> void:
 	c.call("open_service", 1, sid)
 
 
-## The station of this system a city's trade goes through: one of its own empire's, else any - "" none.
+## A city's market: its spaceport's (CityPorts - the economy's city port: its stock, its prices, the freighters'
+## trade); its port not known yet, the station of this system its trade goes through (its own empire's, else any) -
+## "" none.
 static func market_of(t: Node) -> String:
+	var cp := str((load(PORT_TRAFFIC) as GDScript).call("port_of", t))
+	if cp != "" and Galaxy.has_market(cp):
+		return cp
 	var sys: Dictionary = Galaxy.system(Galaxy.current_system) if Galaxy.systems.has(Galaxy.current_system) else {}
 	var ids: Array = sys.get("stations", [])
 	var e := str(t.site.get("empire", ""))
@@ -647,4 +656,46 @@ func _loaders_step() -> void:
 				h.queue_free()
 		if ld.has_method("_shut"):
 			ld.call("_shut")
+		ld.queue_free()
+	var f: Node3D = cosmos.call("focus") if cosmos and is_instance_valid(cosmos) and cosmos.has_method("focus") else null
+	_freight_step(f != null and is_instance_valid(f) and town.to_local(f.global_position).distance_to(MIDDLE) < FAR)
+
+
+## The freighters down on its pads (port_traffic.gd's crews_wanted - each with its cargo plan): a crew of its loaders
+## each, "Loader_pad<id>" (hover_loader.gd's NPC crew: its metas "pad", "ship" and "field" - PT.CREW_N of them), out of
+## the warehouse to it and back; a crew whose pad has none goes once it's home in its parking place (never in your
+## sight); you far (`near` false), all go.
+func _freight_step(near: bool) -> void:
+	var PT := load(PORT_TRAFFIC) as GDScript
+	var want: Dictionary = PT.call("crews_wanted", cosmos, town) if near else {}
+	for pad in want:
+		var nm := "Loader_pad%d" % int(pad)
+		var ld := get_node_or_null(nm)
+		if ld == null or ld.is_queued_for_deletion():
+			ld = (load(HOVER) as GDScript).new()
+			ld.name = nm
+			ld.set("cosmos", cosmos)
+			ld.set_meta("crew_n", int(PT.get("CREW_N")))
+			ld.set_meta("pad", int(pad))
+			ld.set_meta("field", true)
+			ld.set_meta("ship", want[pad])
+			add_child(ld)
+		elif ld.get_meta("ship", null) != want[pad]:
+			ld.set_meta("ship", want[pad])
+	var wh := get_node_or_null("Warehouse")
+	for ld in get_children():
+		if not str(ld.name).begins_with("Loader_pad") or str(ld.name).contains("_h") or ld.is_queued_for_deletion():
+			continue
+		if want.has(int(ld.get_meta("pad", 0))):
+			continue
+		var crew: Array = ld.call("crew")
+		var home := near and wh != null
+		for h in crew:
+			if home and (bool(h.call("busy")) or (h as Node3D).position.distance_to(wh.call("park_at", int(h.get("_park")))) > 0.6):
+				home = false
+		if near and not home:
+			continue
+		for h in crew:
+			if h != ld:
+				h.queue_free()
 		ld.queue_free()

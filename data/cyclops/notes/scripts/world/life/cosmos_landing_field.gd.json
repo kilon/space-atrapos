@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const CLASS": {
-   "hash": "de88adabbc6f",
-   "role": "The script's own path, and the tuning of the whole system: distances that bring ships in and out (`NEAR`, `GONE`, `ASHORE`), the tick rate, the round's timings, pad sizes, a village's tower offset, each empire's people name for log lines, and the paths of a city's spaceport (its node script and its look).",
+   "hash": "7edd59569586",
+   "role": "The script's own path, and the tuning of the whole system: distances that bring ships in and out (`NEAR`, `GONE`, `ASHORE`), the tick rate, the round's timings, pad sizes, a village's tower offset, each empire's people name for log lines, and the paths of a city's spaceport (its node script and its look) and of port_traffic.gd (the economy's freighters on a city's pads).",
    "change": "`GONE` must stay larger than `NEAR` or ships pop in and out at the edge. Changing `CYCLE` or `STAY` moves every pad's schedule (harmless: nothing but hires is saved). `DECK`, `ROW_W` and `SMALL` are read by LandingFieldLook too. `TOWER` is a village's only: a city's tower is the spaceport look's."
   },
   "var cosmos": {
@@ -86,11 +86,11 @@
    "hash": "70757d4e7037"
   },
   "func tick": {
-   "role": "Decides which pads near you have a ship in the world: adds ships whose round is on, drops those of towns gone far, and keeps the saved hires tidy.",
-   "how": "For each town within `GONE`: live ships are watched (`_watch`); for pads within `NEAR` with a busy round in progress it launches a ship once its design's hull is ready, unless your ship is on the pad. Unseen keys are dropped.",
-   "why": "This is the switch between numbers and real ships, so only a handful of pads cost anything at once. Waiting on CosmosHull.ready_design avoids a build hitch.",
-   "change": "A blocked pad marks the round taken so the ship never appears there this round. The `pads_taken` clean-up keeps the save small; keep live keys in it.",
-   "hash": "0a2075c9f73a"
+   "role": "Decides which pads near you have a ship in the world: adds ships whose round is on, drops those of towns gone far, and keeps the saved hires tidy. A city's pads follow its port's schedule first (the economy's freighters), the town's own rounds between them.",
+   "how": "For each town within `GONE` it asks port_traffic.gd for the city port's ships (plan_of: the first on each pad, and each by trader). Live ships are followed (PT.follow: a freighter's stay its trader's; a local round on a pad a freighter's due at called off) and watched (`_watch`). For pads within `NEAR`: the pad's freighter's round (PT.slot_of) if it's on now and not flown elsewhere, else the clock's round - skipped if it would still be on the pad when the freighter comes (PT.clashes). A busy round in progress is launched once its design's hull is ready, unless your ship is on the pad. Unseen keys are dropped.",
+   "why": "This is the switch between numbers and real ships, so only a handful of pads cost anything at once. Waiting on CosmosHull.ready_design avoids a build hitch. The economy's ships are the field's real traffic; the clock's rounds keep a field busy between them (a port sees few freighters).",
+   "change": "A blocked pad marks the round taken so the ship never appears there this round (a freighter's round code is negative: PT.code_of). The `pads_taken` clean-up keeps the save small; keep live keys in it. Freighter rules belong in port_traffic.gd, not here.",
+   "hash": "d30c8ab0b933"
   },
   "func _towns": {
    "hash": "8c910a9af6d9",
@@ -115,10 +115,10 @@
   },
   "func _launch": {
    "role": "Brings a pad's ship into the world, at the point its round has reached: in the sky, down, or lifting.",
-   "how": "Makes a CosmosNpcShip as a trader of the round's empire flying the round's design, labels it, tags it with the pad key and sets `traffic` to this node so the ship hands its motion to `fly`. If already landed it starts with legs and ramp down.",
+   "how": "Makes a CosmosNpcShip as a trader of the round's empire flying the round's design, labels it, tags it with the pad key and sets `traffic` to this node so the ship hands its motion to `fly`. A freighter's round (its slot has \"trader\") is dressed by port_traffic.gd's launched (its name, its hold's containers). If already landed it starts with legs and ramp down.",
    "why": "Starting mid-round means coming close to a town shows ships already parked, not all arriving at once.",
    "change": "New fields in `live` records go in the `r` dictionary here. `ashore` after 12 s down puts the pilot straight into town.",
-   "hash": "eb84288d1d5a"
+   "hash": "b30ee98ed0f3"
   },
   "func _drop": {
    "hash": "862f390b291f",
@@ -163,10 +163,10 @@
    "change": "The colonnade point is tied to the palace layout in CosmosTown; move it if the palace moves."
   },
   "func _ready_to_lift": {
-   "hash": "ef7b1ed9f6a7",
+   "hash": "882e72933f4a",
    "role": "Decides whether a called-back ship may lift off.",
-   "how": "Not while you or a warden are aboard. Yes once the pilot is seated or gone. If the pilot or ship is in your sight it waits; out of sight for about a second it goes.",
-   "why": "No ship leaves without its pilot when you can see it, yet out of sight nothing waits on a long walk.",
+   "how": "Not while you or a warden are aboard, nor while the spaceport's loaders are still at its hold (port_traffic.gd's loading - their meta, held at most LOAD_HOLD s past its stay). Yes once the pilot is seated or gone. If the pilot or ship is in your sight it waits; out of sight for about a second it goes.",
+   "why": "No ship leaves without its pilot when you can see it, nor with a container half across; yet out of sight nothing waits on a long walk.",
    "change": "The one-second unseen timer counts ticks as 1/60 s; keep it if you change `SIM_HZ`, or base it on real time."
   },
   "func _seen": {
@@ -262,9 +262,9 @@
    "change": "Pallet place is `CosmosTown.PALLET`; raise the 27 and the loops together for bigger stacks."
   },
   "func fly": {
-   "hash": "f44ad936d89f",
+   "hash": "5eb4c93c9c9f",
    "role": "Moves a pad's ship each frame through its round: the approach from the sky, sitting on the pad, and the lift-off.",
-   "how": "\"in\": a curved path (quadratic Bezier from far over the town to above the pad), then a smooth descent onto the rest pose. \"down\"/\"call\": held on the pad, ramp down. \"up\": climbs straight up, then away and climbing faster; frees itself after `LIFT`.",
+   "how": "\"in\": a curved path (quadratic Bezier from far over the town to above the pad), then a smooth descent onto the rest pose. \"down\"/\"call\": held on the pad, ramp down - its meta \"field_down\" set (the spaceport's loaders serve it: hover_loader's _serve_npc). \"up\": the meta cleared; climbs straight up, then away and climbing faster; frees itself after `LIFT`.",
    "why": "Called from CosmosNpcShip._process so the ship moves smoothly while the schedule ticks only four times a second.",
    "change": "Tune the path with the 1500/2600/520 m points and the lift's curve numbers. A ship whose record vanished frees itself, so never leave stale `traffic`."
   },

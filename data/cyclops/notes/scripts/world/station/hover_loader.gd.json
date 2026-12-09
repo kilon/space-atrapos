@@ -86,9 +86,9 @@
    "change": "Your station crew's life is tied to Cosmos.docked and Cosmos.hangar; an NPC crew's to its pad (CosmosHangar._npc_loaders); a spaceport's to your ship on its field (town_spaceport.gd _loaders_step)."
   },
   "func _serve_npc": {
-   "hash": "7824ad664e76",
-   "role": "A trader on its pad: its manifest read once, trips given out, its stay held while they work.",
-   "how": "Once down (CosmosStation.ship_down - its lift, or a palace's floor) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.",
+   "hash": "ffaa40ac4073",
+   "role": "A trader on its pad (a station port's, or a city spaceport's field): its manifest read once, trips given out, its stay held while they work.",
+   "how": "Once down (CosmosStation.ship_down - its lift, or a palace's floor; or a city's pad: the ship's meta \"field_down\" - CosmosLandingField.fly) and its hold known (_hold_known), the plan's unload and load split into containers; out no more than its hold has, in no more than the room then; trips given; up again - queues cleared.",
    "why": "Only what fits is fetched: no container loaded into a full hold.",
    "change": "The caps come from the arm (stocked, free_slots)."
   },

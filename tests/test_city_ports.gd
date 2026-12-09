@@ -247,3 +247,57 @@ func test_save_round_trip() -> void:
 	CP.build_now()
 	check_eq(CP.ports().size(), n, "made by the catalogue")
 	Galaxy.active = false
+
+
+## The 3D side and the economy agree on the pads: a due ship lands on the pad the schedule gave it (or the one its ship
+## in the 3D game came down on: "cp_pad_want") if that's free; a landed one's next load bought at once for its loaders
+## (plan_now).
+func test_pads_agree_with_the_3d_side() -> void:
+	var id := ""
+	for pid in CP.ports():
+		if int(CP.port(pid)["pads"]) >= 3:
+			id = str(pid)
+			break
+	if not check(id != "", "a port of three pads or more"):
+		return
+	# One docked on pad 1; another due: the schedule gives it pad 2 - it lands there.
+	var a := _trader(id)
+	a["cargo"] = {"grain": CP.UNITS * 2}
+	a["dest"] = id
+	Galaxy._arrive(a)
+	check_eq(int(a["cp_pad"]), 1, "the first down: pad 1")
+	var b := _trader(id)
+	b["cargo"] = {"wine": CP.UNITS}
+	Galaxy._depart(b)
+	b["dest"] = id
+	b["state"] = "travel"
+	CP.index_dirty()
+	var due: Array = CP.schedule(id, 1e9).filter(func(s): return s["trader"] == str(b["id"]))
+	if check(due.size() == 1 and due[0]["state"] == "due", "the second due"):
+		check_eq(int(due[0]["pad"]), 2, "its pad: the next free")
+		check_eq(int(b.get("cp_due_pad", 0)), 2, "kept on it")
+	# Its 3D ship comes down on pad 3 instead: the schedule and its landing follow it.
+	b["cp_pad_want"] = 3
+	CP.index_dirty()
+	due = CP.schedule(id, 1e9).filter(func(s): return s["trader"] == str(b["id"]))
+	check(due.size() == 1 and int(due[0]["pad"]) == 3, "the schedule: the pad its ship's coming down on")
+	b["legs"] = []
+	Galaxy._arrive(b)
+	check_eq(int(b["cp_pad"]), 3, "landed on it")
+	check(not b.has("cp_pad_want") and not b.has("cp_due_pad"), "its wish let go")
+	# A wish for a pad that's taken: the lowest free one.
+	var c := _trader(id)
+	c["dest"] = id
+	c["cp_pad_want"] = 1
+	Galaxy._arrive(c)
+	check_eq(int(c["cp_pad"]), 2, "pad 1 taken: pad 2")
+	# Its loaders' manifest: its next load bought now (not a frame later).
+	check(a.get("cp_plan", false) or a.has("planned"), "a's load to be planned")
+	var w0 := float(a["wait"])
+	var plan := CP.plan_now(str(a["id"]))
+	check(not plan.is_empty() and a.has("planned") and (plan["unload"] as Dictionary).has("grain"), "its manifest: what it sold, its next load")
+	check(float(a["wait"]) >= w0, "its stay by the containers it loads")
+	check(CP.plan_now("nobody").is_empty(), "no trader: none")
+	for r in [a, b, c]:
+		CP.left(r, id)
+		Galaxy.traders.erase(str(r["id"]))

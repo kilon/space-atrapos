@@ -17,7 +17,8 @@ extends RefCounted
 ##   so a cold world's city buys the warm worlds' wine and oil and a warm world's the cold worlds' wool.
 ## - Ticked every TICK s (paced by time, spread evenly: PER_FRAME ports a frame at most).
 ## - The traders (Galaxy's) carry goods to and from them as containers (UNITS a container - container_look.gd's): the
-##   ports are in the traders' pool (weighted by their pads - CosmosLandingField.pads_of) and in every run's plan
+##   ports are in the traders' pool (weighted by their pads - CosmosLandingField.pads_of's big ones: a freighter's - the
+##   small ones a courier's, too short for a hold's ship) and in every run's plan
 ##   (Galaxy._plan_trade: by profit per second of travel; DRAW - the guilds' charters - on runs to or from a city). A run's time grows with the way: another city of the same
 ##   world (a hop: LIFT_S up and LIFT_S down) < another world of the system (the flight between them too) < another
 ##   system (its lanes and jumps). Goods are conserved: what a trader loads leaves the port's stock, what it unloads
@@ -35,14 +36,17 @@ extends RefCounted
 ##   CP.schedule(id: String, horizon := 900.0) -> Array             the ships at its pads and due there, each:
 ##       {trader (Galaxy.traders id), name, empire, design (ShipDesigns id), role,
 ##        state: "docked" | "due",
-##        pad: 1..pads (CosmosLandingField.pads_of's ids) - 0: none free, holding over the field,
+##        pad: 1..pads (CosmosLandingField.pads_of's ids - its big pads, first) - 0: none free, holding over the field,
 ##        eta: s till it lands (0 docked), leave: s till it lifts off (docked: its wait left; due: eta + its turn),
 ##        from: the market it comes from ("due"), to: where it goes next ("docked": its planned run's port),
 ##        unload: {good: containers}, load: {good: containers} (containers: ceil(units / UNITS)),
 ##        unload_units: {good: units}, load_units: {good: units}, containers_in: n, containers_out: n}
-##       Docked first (by pad), then due (by eta). A docked ship's trade is done in the economy as it lands: sold on
-##       arriving (Galaxy._arrive - its "unload"), its next load bought a frame or so later (plan_pending, one a frame:
-##       "load" is {} till then) - the loaders show it over its stay: TURN_BASE + TURN_PER_CONTAINER a container.
+##       Docked first (by pad), then due (by eta). A due ship lands on the pad it's given here (its "cp_due_pad" - or
+##       the 3D side's "cp_pad_want", the pad its ship came down on), if that's free as it lands (arrived).
+##       A docked ship's trade is done in the economy as it lands: sold on arriving (Galaxy._arrive - its "unload"), its
+##       next load bought a frame or so later (plan_pending, one a frame: "load" is {} till then) - the loaders show it
+##       over its stay: TURN_BASE + TURN_PER_CONTAINER a container.
+##   CP.plan_now(trader id) -> {unload, load}                      a landed trader's next load bought now (the loaders')
 ##   CP.know_sites(rec: Dictionary, sites: Array, cold: bool) -> void  a world's sites the 3D side has worked out
 ##       (CosmosPlanet): its ports made at once if missing (else they come with the catalogue).
 ##   CP.containers(units: int) -> int                              ceil(units / UNITS)
@@ -65,7 +69,8 @@ const BATCH := 12               # worlds a catalogue job (their sites on a worke
 const OWNER_CHECK := 15.0       # s between looks for worlds that changed hands
 const LIFT_S := 25.0            # s down to a city's field or up from it (its atmosphere, its approach)
 const CAP := 320.0              # units of a good its stores hold at most (a station's)
-const PLAN_V := 2               # (its rates' rule: changed, every port's worked out again - live)
+const PLAN_V := 3               # (its rates' rule: changed, every port's worked out again - live)
+const BIG_PADS := 3             # a city's big pads at the most (CosmosLandingField.pads_of: the first three - its rows 0-1)
 ## A new port's stores as they'd stand: what it has more of than it uses SURPLUS units, what it's short of SHORT (each
 ## x 0.7-1.3) - its trade under way from the start.
 const START_SURPLUS := 230.0
@@ -186,6 +191,7 @@ static func process(delta: float) -> void:
 		for id in S["ports"]:
 			var p: Dictionary = S["ports"][id]
 			p["produce"] = produce_of(str(p["empire"]), bool(p["cold"]), int(p["seed"]), T)
+			p["pads"] = clampi(int(p.get("pads", 1)), 1, BIG_PADS)   # (its big pads: a freighter's)
 		_replan(S)
 	var P: Dictionary = S["ports"]
 	S["tick"] = float(S["tick"]) - delta
@@ -435,7 +441,7 @@ static func _cities(sites: Array) -> Array:
 		if str(s.get("kind", "")) != "city":
 			continue
 		out.append({"index": i, "name": str(s.get("name", "")), "seed": int(s.get("seed", 0)), "dir": s.get("dir", Vector3.FORWARD),
-			"pads": maxi(1, CosmosLandingField.pads_of(s).size())})
+			"pads": maxi(1, CosmosLandingField.pads_of(s).filter(func(q): return bool(q["big"])).size())})
 	return out
 
 
@@ -530,7 +536,9 @@ static func arrived(r: Dictionary, p: Dictionary, came := "") -> void:
 	var tid := str(r.get("id", ""))
 	r["cp_at"] = Galaxy.time
 	r["cp_from"] = came
-	r["cp_pad"] = _free_pad(id, int(p.get("pads", 1)), tid)
+	r["cp_pad"] = _free_pad(id, int(p.get("pads", 1)), tid, int(r.get("cp_pad_want", r.get("cp_due_pad", 0))))
+	r.erase("cp_pad_want")
+	r.erase("cp_due_pad")
 	(state()["docked"] as Dictionary).get_or_add(id, {})[tid] = true
 	r["wait"] = TURN_BASE + TURN_PER_CONTAINER * _count(_boxes(r.get("unload", {})))
 	r["cp_plan"] = true
@@ -555,6 +563,19 @@ static func plan_pending(n := 1) -> void:
 		n -= 1
 
 
+## Trader `tid` landed at a city's field: its next load bought now if it isn't yet (plan_pending's, for the one the 3D
+## side's loaders serve) - {unload: {good: units}, load: {good: units}} ({} not docked at a port).
+static func plan_now(tid: String) -> Dictionary:
+	var r: Dictionary = Galaxy.traders.get(tid, {})
+	if r.is_empty() or r.get("state", "") != "docked" or port(str(r.get("station", ""))).is_empty():
+		return {}
+	if r.get("cp_plan", false) and not r.has("planned"):
+		r.erase("cp_plan")
+		r["planned"] = Galaxy._buy_load(r, port(str(r["station"])))
+		r["wait"] = float(r["wait"]) + TURN_PER_CONTAINER * _count(_boxes(r.get("load", {})))
+	return Galaxy.plan_load(tid)
+
+
 ## The traders' index to be made again (one set off for a port, one landed).
 static func index_dirty() -> void:
 	state()["index_t"] = -1.0
@@ -567,7 +588,7 @@ static func left(r: Dictionary, id: String) -> void:
 	r.erase("cp_pad")
 
 
-static func _free_pad(id: String, pads: int, except := "") -> int:
+static func _free_pad(id: String, pads: int, except := "", want := 0) -> int:
 	var taken := {}
 	var d: Dictionary = (state()["docked"] as Dictionary).get(id, {})
 	for tid in d.keys():
@@ -576,6 +597,8 @@ static func _free_pad(id: String, pads: int, except := "") -> int:
 			d.erase(tid)   # (gone, or moved on unseen)
 		elif str(tid) != except:
 			taken[int(r.get("cp_pad", 0))] = true
+	if want >= 1 and want <= pads and not taken.has(want):
+		return want   # (the pad it was due on - the 3D side's ship came down on it)
 	for k in range(1, pads + 1):
 		if not taken.has(k):
 			return k
@@ -680,10 +703,14 @@ static func schedule(id: String, horizon := 900.0) -> Array:
 		for k in range(1, pads + 1):
 			if float(free_at[k]) < float(free_at[best]):
 				best = k
+		var want := int(r.get("cp_pad_want", 0))   # (the pad the 3D side's ship is coming down on)
+		if want >= 1 and want <= pads:
+			best = want
 		var land := maxf(e, float(free_at[best]))
 		var cargo: Dictionary = r.get("cargo", {})
 		var turn: float = TURN_BASE + TURN_PER_CONTAINER * _count(_boxes(cargo)) * 2   # (its containers off, as many on)
 		free_at[best] = land + turn
+		r["cp_due_pad"] = best   # (the pad it lands on - arrived takes it, free)
 		var s := _ship(r, "due", best, e, land + turn, str(r.get("station", "")), "", cargo, {})
 		s["holding"] = land > e + 0.01
 		out.append(s)
@@ -757,7 +784,7 @@ static func load_data(d: Dictionary) -> void:
 			"seed": int(e.get("seed", 0)), "cold": bool(e.get("cold", false)), "orbit": float(e.get("orbit", 3000.0)),
 			"phase": float(e.get("phase", 0.0)), "moon_of": "", "off": Vector2(float(off[0]), float(off[1])),
 			"city": str(e.get("city", "")), "name": "%s Spaceport" % str(e.get("city", "")), "empire": str(e.get("empire", "")),
-			"pads": int(e.get("pads", 3)), "closed": bool(e.get("closed", false)), "stock": {}, "last": {}, "impact": {},
+			"pads": clampi(int(e.get("pads", 3)), 1, BIG_PADS), "closed": bool(e.get("closed", false)), "stock": {}, "last": {}, "impact": {},
 			"consume": {}, "efficiency": 1.0, "health": 100.0}
 		for c in e.get("stock", {}):
 			p["stock"][str(c)] = float(e["stock"][c])

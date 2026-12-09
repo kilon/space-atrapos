@@ -48,6 +48,7 @@ const PEOPLE := {"minoa": "Minoans", "athens": "Athenians", "sparta": "Spartans"
 const EMPS := ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]
 const SPACEPORT := "res://scripts/world/life/town_spaceport.gd"
 const SPACEPORT_LOOK := "res://scripts/world/looks/spaceport_look.gd"
+const PORT_TRAFFIC := "res://scripts/world/life/port_traffic.gd"   # (the economy's freighters on a city's pads)
 
 var cosmos: Node
 var live := {}                  # pad key -> {ship, pilot, slot, town, pad, state, t, near}
@@ -226,15 +227,26 @@ func tick() -> void:
 		if d > GONE:
 			continue
 		var emp := str(town.site.get("empire", ""))
+		var PT := load(PORT_TRAFFIC) as GDScript
+		var cp: Dictionary = PT.call("plan_of", town)   # (a city's port: the economy's freighters on its pads, due at them)
 		for p in pads_of(town.site):
 			var key := key_of(town.planet, town.site, p)
 			seen[key] = true
+			var e: Dictionary = (cp.get("pad", {}) as Dictionary).get(int(p["id"]), {})
 			if live.has(key):
+				if not cp.is_empty():
+					PT.call("follow", town, key, live[key], cp, e, now)
 				_watch(key, d)
 				continue
 			if d > NEAR:
 				continue
-			var s := slot_at(key, p, now, emp)
+			var s: Dictionary = {}
+			if not e.is_empty() and not PT.call("flying", self, str(e["trader"])):
+				s = PT.call("slot_of", town, key, p, e, now, str(cp["port"]))
+			if s.is_empty() or not s["busy"] or now < float(s["arrive"]) or now >= float(s["gone"]):
+				s = slot_at(key, p, now, emp)   # (the town's own rounds between - none that'd be on it when a freighter comes)
+				if PT.call("clashes", e, s, now):
+					continue
 			if not s["busy"] or now < float(s["arrive"]) or now >= float(s["gone"]):
 				continue
 			if not (CosmosHull.ready_design(str(s["design"])) if s.has("design") else CosmosHull.ready(str(s["hull"]), str(s["empire"]))):
@@ -298,6 +310,8 @@ func _launch(key: String, t: CosmosTown, p: Dictionary, s: Dictionary, now: floa
 	sh._make_gear()
 	var r := {"ship": sh, "pilot": null, "slot": s, "town": t, "pad": p, "state": "in", "t": 0.0, "near": false}
 	live[key] = r
+	if s.has("trader"):
+		(load(PORT_TRAFFIC) as GDScript).call("launched", r)   # (a freighter: its name, its hold's containers)
 	if now >= float(s["leave"]):
 		r["state"] = "up"   # (its pilot back aboard already: lifting off)
 		r["t"] = now - float(s["leave"])
@@ -448,6 +462,8 @@ func _ready_to_lift(r: Dictionary, s: CosmosNpcShip) -> bool:
 		return false   # (you aboard, walking round it: it waits till you're down its ramp)
 	if r.has("warden") and is_instance_valid(r["warden"]) and r["warden"].get("ride") == s:
 		return false   # (a warden still aboard, on his way out)
+	if (load(PORT_TRAFFIC) as GDScript).call("loading", r, s):
+		return false   # (the spaceport's loaders still at its hold)
 	var x = r["pilot"]
 	if not is_instance_valid(x):
 		return true
@@ -755,6 +771,8 @@ func fly(s: CosmosNpcShip, delta: float) -> void:
 				_note(r, "lands at")
 		"down", "call":   # (on the pad, its ramp down: its pilot off into the town, back)
 			r["t"] = float(r["t"]) + delta
+			if not s.has_meta("field_down"):
+				s.set_meta("field_down", true)   # (the spaceport's loaders serve it - port_traffic.gd)
 			s.global_transform = rest
 			s._gear_step(1.0, 1.0 if float(r["t"]) > 1.5 or r["state"] == "call" else 0.0, delta)
 			s._engines_glow(0.0)
@@ -766,6 +784,8 @@ func fly(s: CosmosNpcShip, delta: float) -> void:
 				r["t"] = 0.0
 		"up":   # (its ramp up, its legs in once it's off the deck; straight up, then away, climbing)
 			r["t"] = float(r["t"]) + delta
+			if s.has_meta("field_down"):
+				s.remove_meta("field_down")
 			var tt: float = r["t"]
 			s._gear_step(1.0 if tt < 4.0 else 0.0, 0.0, delta)
 			var h := 0.0

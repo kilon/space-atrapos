@@ -62,11 +62,11 @@
    "change": "Returns [] when either end is missing - callers then skip the trader."
   },
   "func leg_end": {
-   "hash": "99ffb6f160e1",
-   "role": "Where a trader's leg in this system ends: the exit toward its next system, or its destination station.",
-   "how": "Looks at the record's remaining legs: `exit_to` the next leg's system, else the station by id.",
-   "why": "CosmosNpcShip asks it for its next destination after leaving a pad.",
-   "change": "Legs come from Galaxy's route planning; keep their `system` keys."
+   "hash": "c5d353f8ad23",
+   "role": "Where a trader's leg in this system ends: the exit toward its next system, its destination station - or, bound for a city's spaceport, that city's world.",
+   "how": "Looks at the record's remaining legs: `exit_to` the next leg's system, else the station by id; no station of that id but a city port (Galaxy.is_city_port): its world here (port_traffic.gd's planet_of).",
+   "why": "CosmosNpcShip asks it for its next destination after leaving a pad; a city-bound ship then flies to that world and is handed to its field (port_traffic.gd's steer) - not let go a few seconds after lift-off.",
+   "change": "Legs come from Galaxy's route planning; keep their `system` keys. A null end means the ship's arrived (trader_arrived)."
   },
   "func trader_jumped": {
    "hash": "72e5a900a34f",
@@ -145,10 +145,10 @@
   },
   "func _near_enough": {
    "role": "Is a trader of this system near enough you to fly.",
-   "how": "Docked: its station within FLY_NEAR (plus its reach) and a pad free there for its hull. Travelling: its place along its leg within FLY_NEAR * 1.5.",
-   "why": "Only ships you could see are made; a docked one with no pad free would have nowhere to stand.",
+   "how": "Docked: its station within FLY_NEAR (plus its reach) and a pad free there for its hull. Travelling: its place along its leg within FLY_NEAR * 1.5 - not one bound for a city whose place is already within its world's radius + 5 km (down in its air: the field's to fly).",
+   "why": "Only ships you could see are made; a docked one with no pad free would have nowhere to stand; a city-bound one past its handing-over is the landing field's (else it would be made inside the world).",
    "change": "The hull's reach comes from ShipDesigns; 1.7 is the NPC's pad ask (as in _pad_fly).",
-   "hash": "6c4e5d4e0b71"
+   "hash": "20d20328c18c"
   }
  }
 }

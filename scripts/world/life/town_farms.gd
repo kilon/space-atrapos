@@ -64,6 +64,11 @@ const WARM_GOODS := ["honey", "cheese", "figs"]
 const COLD_GOODS := ["honey", "cheese", "wool"]
 const BUY_K := 0.8              # (you pay: x its value - the stations ask about 1.08 x theirs)
 const SELL_K := 0.6             # (they pay you)
+## ...or, its city's spaceport known (CityPorts - the economy's market of the city: its prices follow its stock), of
+## that port's price: a little under what its port asks you (1.08 x), over what the port pays (0.92 x) - nothing to be
+## made carrying it from the gate to the port; what they pay you, well under it.
+const PORT_BUY_K := 0.98
+const PORT_SELL_K := 0.62
 const STOCK := 60               # units of each in store
 const REFILL := 20.0            # s of the galaxy's clock for each unit made up
 const LOT := 10                 # units bought at a time
@@ -268,7 +273,7 @@ static func talk(c: Node, x: Node) -> void:
 				c.converse([[me, no]], [bye])
 				return
 			c.converse([[me, "The farm market of %s. Everything the fields round the city give, straight from the threshing floor and the press - and I buy what you bring, if it's good." % town]],
-				market_choices(c, me, site, plan))
+				market_choices(c, me, site, plan, port_of(site_node)))
 			return
 		"farmer":
 			var kind := str(x.get_meta("vehicle", "tiller"))
@@ -303,10 +308,22 @@ static func goods_of(plan: Dictionary) -> Array:
 	return plan.get("goods", ["grain", "olive_oil", "wine", "honey", "cheese"])
 
 
-## A good's price at the farm gate: what you pay (`buy`) - or what they pay you.
-static func price(id: String, buy: bool) -> int:
+## A good's price at the farm gate: what you pay (`buy`) - or what they pay you; of its city's port's price (`port`:
+## its CityPorts id - the market's own), else of the good's value.
+static func price(id: String, buy: bool, port := "") -> int:
+	if port != "" and Galaxy.has_market(port):
+		return maxi(1, roundi(Galaxy.price(port, id) * (PORT_BUY_K if buy else PORT_SELL_K)))
 	var v := float(Items.info(id).get("value", 10))
 	return maxi(1, roundi(v * (BUY_K if buy else SELL_K)))
+
+
+## The city port (CityPorts id) of farm site node `n`'s city - "" not known.
+static func port_of(n: Node) -> String:
+	var pl = n.get("planet") if n != null else null
+	var site = n.get("site") if n != null else null
+	if pl == null or not is_instance_valid(pl) or not (site is Dictionary):
+		return ""
+	return str(Galaxy.CityPorts.port_id(str(pl.rec.get("id", "")), str(site.get("name", ""))))
 
 
 ## How many of `id` market `key` has in store now (STOCK, less what you've bought, made up over the galaxy's clock).
@@ -328,14 +345,15 @@ static func _take(key: String, id: String, n: int) -> void:
 	CosmosGame.extra["farm_market"] = all
 
 
-## The market's choices (its keeper's: what you buy - a lot of each in store - what you sell, its prices).
-static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictionary) -> Array:
+## The market's choices (its keeper's: what you buy - a lot of each in store - what you sell, its prices: its city's
+## port's, `port`).
+static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictionary, port := "") -> Array:
 	var data: Object = CosmosGame.data
 	var key := "%s:%s" % [str(site.get("name", "")), str(int(site.get("seed", 0)))]
 	var goods := goods_of(plan)
 	var bye := ["Farewell", func(): c.converse([[me, "Come back at the next harvest."]], [])]
 	var again := func(words: String) -> void:
-		c.converse([[me, words]], market_choices(c, me, site, plan))
+		c.converse([[me, words]], market_choices(c, me, site, plan, port))
 	var out: Array = []
 	if data == null:
 		return [bye]
@@ -345,7 +363,7 @@ static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictiona
 			var n := mini(LOT, stock(key, id))
 			if n <= 0:
 				continue
-			var p := price(id, true)
+			var p := price(id, true, port)
 			ch.append(["%d %s - %d dr (%d dr each)" % [n, str(Items.info(id).get("name", id)), p * n, p], func():
 				var room: int = data.room_for(id) if data.has_method("room_for") else n
 				var k := mini(n, room)
@@ -359,14 +377,14 @@ static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictiona
 				_take(key, id, k)
 				GameLog.post("Bought %d %s at the farm market for %d dr" % [k, str(Items.info(id).get("name", id)), p * k], "loot")
 				again.call("%d %s, weighed and loaded. Anything else?" % [k, str(Items.info(id).get("name", id))])])
-		ch.append(["Not now", func(): c.converse([[me, "As you like."]], market_choices(c, me, site, plan))])
+		ch.append(["Not now", func(): c.converse([[me, "As you like."]], market_choices(c, me, site, plan, port))])
 		c.converse([[me, "Fresh from the fields - what will it be?"]], ch)])
 	var total := 0
 	var units := 0
 	for id: String in goods:
 		var n: int = data.count(id)
 		if n > 0:
-			total += price(id, false) * n
+			total += price(id, false, port) * n
 			units += n
 	if units > 0:
 		out.append(["Sell your produce (%d units: %d dr)" % [units, total], func():
@@ -374,14 +392,14 @@ static func market_choices(c: Node, me: String, site: Dictionary, plan: Dictiona
 			for id: String in goods:
 				var n: int = data.count(id)
 				if n > 0 and data.remove_item(id, n):
-					sold += price(id, false) * n
+					sold += price(id, false, port) * n
 			data.add_credits(sold)
 			GameLog.post("Sold produce at the farm market for %d dr" % sold, "loot")
 			again.call("%d drachmas - counted out. Good stuff, that." % sold)])
 	out.append(["Your prices?", func():
 		var list: Array = []
 		for id: String in goods:
-			list.append("%s %d / %d" % [str(Items.info(id).get("name", id)), price(id, true), price(id, false)])
+			list.append("%s %d / %d" % [str(Items.info(id).get("name", id)), price(id, true, port), price(id, false, port)])
 		again.call("Per unit, mine to sell / mine to pay: " + ", ".join(list) + ".")])
 	out.append(bye)
 	return out
