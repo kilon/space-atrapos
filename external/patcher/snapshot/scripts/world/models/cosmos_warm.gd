@@ -456,21 +456,32 @@ static func tick_loads() -> bool:
 	return all
 
 
-## GAME_SCRIPTS loaded on threads - asked for only once the warm-up's builds on workers are all taken (Engine meta
-## "warm_built"): many scripts compiled while the creatures' meshes were made emptied them. True when all are in.
+## GAME_SCRIPTS loaded - once the warm-up's builds on workers are all taken (Engine meta "warm_built": many scripts
+## compiled while the creatures' meshes were made emptied them) - on the MAIN thread, a few a call (GS_BUDGET_US):
+## loaded on loader threads, many at once beside the title's other loads, they crashed the game now and then at the
+## title (a text resource parsed corrupt - "Error when trying to parse Variant" - then a native crash). True when all are in.
 static func _game_scripts() -> bool:
 	if OS.has_feature("web") or not Engine.has_meta("warm_built") or Engine.has_meta("warm_gs_in"):
 		return true
-	if not Engine.has_meta("warm_gs_asked"):
-		Engine.set_meta("warm_gs_asked", true)
-		_ask(GAME_SCRIPTS)
-	var all := true
-	for path: String in GAME_SCRIPTS:
-		if not _take(path):
-			all = false
-	if all:
+	var i := int(Engine.get_meta("warm_gs_i", 0))
+	var t0 := Time.get_ticks_usec()
+	while i < GAME_SCRIPTS.size() and Time.get_ticks_usec() - t0 < GS_BUDGET_US:
+		var path: String = GAME_SCRIPTS[i]
+		i += 1
+		if _pre.has(path) or not ResourceLoader.exists(path):
+			continue
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			i -= 1   # (asked for on a thread before - an older run of this code: waited for, not loaded twice at once)
+			break
+		_pre[path] = load(path)
+	Engine.set_meta("warm_gs_i", i)
+	if i >= GAME_SCRIPTS.size():
 		Engine.set_meta("warm_gs_in", true)
-	return all
+		return true
+	return false
+
+
+const GS_BUDGET_US := 4000   # (GAME_SCRIPTS: a frame's share of their loading)
 
 
 ## (One path) Loaded (now kept in _pre) - or not being loaded at all.

@@ -489,11 +489,16 @@
    "hash": "fb9839225723"
   },
   "func _game_scripts": {
-   "role": "Loads GAME_SCRIPTS on threads once the warm-up's worker builds are done; true when they're all in (or not wanted).",
-   "how": "Nothing on the web, before the Engine meta `warm_built` or after `warm_gs_in`. Asks for all of them once (`warm_gs_asked`), then takes each; when all are in sets `warm_gs_in`.",
-   "why": "Each of these scripts compiled at its first load() in play - 40-170 ms frames. Asked for while the creatures' meshes were still being built on workers, the compiles starved those builds, so they wait for `warm_built`.",
-   "change": "State is in Engine metas, so it survives the title's node and hot reloads. `loads_done` waits on it under the veil; a script that fails to load should still count as taken, or the veil waits.",
-   "hash": "a90cb0108c49"
+   "role": "Loads the game's scripts (GAME_SCRIPTS) ahead of play, once the warm-up's worker builds are taken; true when all are in.",
+   "how": "On the main thread, from where it left off (Engine meta warm_gs_i), load()s scripts until GS_BUDGET_US is spent this call; one still loading on a thread from older code is waited for, not loaded twice; marks warm_gs_in when done.",
+   "why": "Compiled under the title and the loading screen, not in a frame of play. Not on loader threads: dozens of scripts parsed there beside the title's other loads crashed the game now and then (a text resource parsed corrupt, then a native crash).",
+   "change": "Raise GS_BUDGET_US for a faster warm-up at the cost of longer title frames. Don't move it back to load_threaded_request.",
+   "hash": "5653bb1eeda7"
+  },
+  "const GS_BUDGET_US": {
+   "role": "The share of a frame (microseconds) _game_scripts spends loading the game's scripts.",
+   "change": "One big script can still take longer than this alone - it's checked between scripts.",
+   "hash": "289613f0263b"
   }
  }
 }

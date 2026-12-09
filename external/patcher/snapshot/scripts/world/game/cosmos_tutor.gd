@@ -155,6 +155,14 @@ func on_event(e: String) -> void:
 				complete("build")
 
 
+## A move key held (or the stick pushed).
+static func _moving() -> bool:
+	for a in ["forward", "back", "left", "right", "strafe_left"]:
+		if Input.is_action_pressed(a):
+			return true
+	return Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)).length() > 0.3
+
+
 ## Polled twice a second: what's seen rather than told - walking, the jet thrusters,
 ## ore in your pack, the drive, a ship got some other way.
 func _process(delta: float) -> void:
@@ -166,7 +174,7 @@ func _process(delta: float) -> void:
 	if w:   # (every frame: the way walked - not a jump of the world's origin - and a moment's jet)
 		if _start != Vector3.INF:
 			var step := w.global_position.distance_to(_start)
-			if step < 5.0:
+			if step < 5.0 and _moving():   # (your walking only: not the drop to the ground nor the ground settling under you as the world builds - those "found your feet" before a key was pressed)
 				_walked += step
 		_start = w.global_position
 		if w.get("jetting"):

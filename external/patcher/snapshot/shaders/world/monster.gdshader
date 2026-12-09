@@ -15,10 +15,14 @@ shader_type spatial;
 // body, darker along its back; lights of its own along its flanks; the glow
 // gathers before an attack (charge); a flash when hit.
 render_mode cull_back;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 #include "res://shaders/world/lod_morph.gdshaderinc"
 
 uniform float speed = 1.0;
-uniform float clock = -1.0;   // (its own time when >= 0 - Morpheas's preview pauses and slows it; the game: TIME)
+uniform float clock = -1.0;   // (its own time when >= 0 - Morpheas's preview pauses and slows it; the game: game_time)
 uniform float wave = 1.0;
 uniform float charge = 0.0;
 uniform float flash = 0.0;
@@ -60,7 +64,7 @@ void vertex() {
 	int gm = int(CUSTOM0.w + 0.5);
 	int g = gm % 8;
 	v_mat = gm / 8;
-	float t = (clock < 0.0 ? TIME : clock) * speed;
+	float t = (clock < 0.0 ? game_time : clock) * speed;
 	float s = sin(t * 1.3 - ph);
 	if (g == 1) {
 		VERTEX.x += s * amp;
@@ -102,7 +106,7 @@ void fragment() {
 	vec3 p = v_obj * scale;              // (a 400 m beast's metres)
 	vec3 n = normalize(v_n);
 	float px = length(fwidth(p));        // (metres a pixel)
-	float t = clock < 0.0 ? TIME : clock;
+	float t = clock < 0.0 ? game_time : clock;
 	float under = smoothstep(0.15, 0.9, -n.y);
 	float top = smoothstep(0.45, 0.95, n.y);
 	float big = vnoise(p * 0.035);

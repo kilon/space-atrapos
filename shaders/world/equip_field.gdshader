@@ -4,6 +4,10 @@ shader_type spatial;
 // rim, light running across it - flaring where a hit lands on it (`flash`), gone when it gives out (`charge` 0),
 // back as it recharges. UV: the lens's own coordinates (-1..1 across it). Instance uniforms set by EquipNode.
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 instance uniform float charge = 1.0;     // 0 given out .. 1 full
 instance uniform float flash = 0.0;      // 1 at a hit .. 0
@@ -25,8 +29,8 @@ void fragment() {
 	float r = length(uv);
 	float rim = smoothstep(0.78, 0.98, r) * (1.0 - smoothstep(0.98, 1.02, r));
 	float edge = 1.0 - smoothstep(0.0, 0.06, hex_edge(uv * 5.5));
-	float run = 0.5 + 0.5 * sin(uv.x * 7.0 + uv.y * 4.0 - TIME * 3.1);    // (light running across it)
-	float ripple = 0.5 + 0.5 * sin(r * 22.0 - TIME * 5.0);
+	float run = 0.5 + 0.5 * sin(uv.x * 7.0 + uv.y * 4.0 - game_time * 3.1);    // (light running across it)
+	float ripple = 0.5 + 0.5 * sin(r * 22.0 - game_time * 5.0);
 	float c = clamp(charge, 0.0, 1.0);
 	float f = clamp(flash, 0.0, 1.0);
 	float fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);

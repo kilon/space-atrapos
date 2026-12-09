@@ -2,6 +2,10 @@
 // sun's glint, darker out of the shallows), an ice sheet or a lava sea.
 shader_type spatial;
 render_mode cull_back;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform int kind = 1;                    // 1 water, 2 ice, 3 lava
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
@@ -33,8 +37,8 @@ void fragment() {
 	float near = 1.0 - smoothstep(200.0, 2500.0, dist);
 	float big = texture(noise_tex, up * 3.0).r;
 	if (kind == 1) {
-		vec3 p = v_obj / 37.0 + vec3(TIME * 0.05, 0.0, TIME * 0.03);
-		vec3 q = v_obj / 11.0 - vec3(0.0, TIME * 0.07, TIME * 0.04);
+		vec3 p = v_obj / 37.0 + vec3(game_time * 0.05, 0.0, game_time * 0.03);
+		vec3 q = v_obj / 11.0 - vec3(0.0, game_time * 0.07, game_time * 0.04);
 		vec3 w = vec3(texture(noise_tex, p).r, texture(noise_tex, p + 0.31).r, texture(noise_tex, q).r) - 0.5;
 		vec3 wn = normalize(up + w * 0.25 * near);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * wn));   // (wn its own sphere's: the world turns)
@@ -48,7 +52,7 @@ void fragment() {
 		ROUGHNESS = 0.35;
 		SPECULAR = 0.4;
 	} else {
-		vec3 p = v_obj / 90.0 + vec3(0.0, TIME * 0.02, 0.0);
+		vec3 p = v_obj / 90.0 + vec3(0.0, game_time * 0.02, 0.0);
 		float n = texture(noise_tex, p).r * 0.6 + texture(noise_tex, v_obj / 17.0).r * 0.4;
 		float crust = smoothstep(0.45, 0.62, n);
 		ALBEDO = mix(lava.rgb * 0.4, vec3(0.07, 0.05, 0.04), crust);

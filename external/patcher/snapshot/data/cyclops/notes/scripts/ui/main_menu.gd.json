@@ -16,11 +16,11 @@
    "change": "`overlay` is set by whoever instantiates the menu (Cosmos) before it enters the tree. The slider dictionaries hold [slider, value label, reset button]: `_sync_settings_ui` relies on that order."
   },
   "func _ready": {
-   "hash": "60118768d3aa",
+   "hash": "5e21a1c8fbbe",
    "role": "Sets the menu up for its mode: wires the scene's buttons, adds the code-made ones (Talos, Archive, Patch Notes, Mods, Continue), styles everything, and on the title starts the background warm-ups and adds the corner widgets.",
-   "how": "Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, adds TitleWork (lower left: the background loads) and TitleProgress (right: the version and the to-do bars), and builds settings at once.",
+   "how": "Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, adds TitleWork (lower left: the background loads) and TitleProgress (right: the version and the to-do bars), and builds settings at once. The first title of a run also gets the launch loading screen (scripts/ui/boot_veil.gd - Engine meta \"booted\"): the in-game pictures and tips over the title, one bar of TitleWork's jobs, till they're done.",
    "why": "The title is the one moment nothing else is drawing, so first-use costs (shaders, scene loads) are paid there rather than as hitches in play - and the work bars show that it's happening. The Esc menu is instanced with every scene, so building its settings lazily keeps jumps and landings quick.",
-   "change": "Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title. The corner widgets are title-only; `_process` hides TitleProgress under the menu's own pages."
+   "change": "Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title. The corner widgets are title-only; `_process` hides TitleProgress under the menu's own pages. The boot screen reads _work (TitleWork): keep its jobs() as the one list of the title's background work."
   },
   "var _lazy": {
    "hash": "59e2c3ae7238",
@@ -117,9 +117,9 @@
    "change": "New-game set-up belongs in `_on_space3d` or CosmosGame, not here."
   },
   "func _on_space3d": {
-   "hash": "59c5726930db",
+   "hash": "59cd3ee47acc",
    "role": "Goes into the 3D game under the loading veil: a new galaxy charted, or the latest save continued.",
-   "how": "Calls `LoadVeil.change_to` with the Cosmos scene and a job: for a new game `Galaxy.new_game_async` (a little a frame), then `CosmosGame.begin` and `start_on_foot`.",
+   "how": "Calls `LoadVeil.change_to` with the Cosmos scene, a job and `shown` (the loading screen up till the world's built): for a new game `Galaxy.new_game_async` (a little a frame), then `CosmosGame.begin` and `start_on_foot`.",
    "why": "Making the galaxy in pieces under the veil keeps the window responsive and shows progress.",
    "change": "The menu's Continue uses `SaveGame.load_slot(-1)`, so the `continue_save` path is not called from here. A new game's start (on foot, on Amnissos) is in CosmosGame."
   },

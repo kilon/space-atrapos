@@ -3,6 +3,10 @@
 // turning; lit by its star.
 shader_type spatial;
 render_mode unshaded, cull_back;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
@@ -30,7 +34,7 @@ float nz(vec3 p) {
 
 void fragment() {
 	vec3 b0 = normalize(v_obj);
-	float a = TIME * 0.006;
+	float a = game_time * 0.006;
 	vec3 g = vec3(cos(a) * b0.x - sin(a) * b0.z, b0.y, sin(a) * b0.x + cos(a) * b0.z);
 	vec3 tq = g * vec3(1.2, 3.6, 1.2) + vec3(seed * 0.01);
 	float w1 = nz(tq);

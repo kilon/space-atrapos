@@ -8,6 +8,10 @@
 // own light). Depth buffer only (underwater.gdshaderinc).
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blend_mul, fog_disabled, shadows_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 #include "res://shaders/world/underwater.gdshaderinc"
 
@@ -36,7 +40,7 @@ void fragment() {
 			vec3 nw = mat3(INV_VIEW_MATRIX) * nview;
 			float facing = clamp(dot(nw, normalize(p)) * 1.2 - 0.1, 0.0, 1.0);
 			vec3 q = p + light_dir * (z_end / max(dot(light_dir, up), 0.3));   // (along the light, up to the surface)
-			float c = uw_caustic(uw_plane(q), TIME, dist) * facing * exp(-z_end * 0.045) * (1.0 - smoothstep(25.0, 70.0, dist)) * uw_sun();
+			float c = uw_caustic(uw_plane(q), game_time, dist) * facing * exp(-z_end * 0.045) * (1.0 - smoothstep(25.0, 70.0, dist)) * uw_sun();
 			k *= 1.0 + c * 1.6;
 		}
 	}

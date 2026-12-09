@@ -16,6 +16,10 @@
 // under its belly, small ones on its head - their relief a normal worked out from their height, in the shader.
 shader_type spatial;
 render_mode diffuse_lambert_wrap;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform vec4 c1 : source_color = vec4(0.5, 0.4, 0.3, 1.0);
 uniform vec4 c2 : source_color = vec4(0.8, 0.7, 0.5, 1.0);
@@ -57,7 +61,7 @@ void vertex() {
 	ru = CUSTOM0.xyz;
 	rn = NORMAL;
 	if (slither > 0.0) {
-		VERTEX.x += sin(ru.z * 5.0 - TIME * 2.6) * slither * smoothstep(-1.2, 0.2, ru.z);
+		VERTEX.x += sin(ru.z * 5.0 - game_time * 2.6) * slither * smoothstep(-1.2, 0.2, ru.z);
 	}
 	if (dragon > 0.5) {
 		// Its jaw: opened about the hinge.
@@ -544,7 +548,7 @@ void fragment() {
 		base = mix(capc, gill, COLOR.r);
 		if (kind == 8) {
 			base = mix(vec3(0.75, 0.8, 0.8), cc, COLOR.a);
-			emit += cc * (1.0 + glow) * (0.25 + 0.9 * COLOR.a) * (0.85 + 0.15 * sin(TIME * 1.7 + ru.z * 9.0));
+			emit += cc * (1.0 + glow) * (0.25 + 0.9 * COLOR.a) * (0.85 + 0.15 * sin(game_time * 1.7 + ru.z * 9.0));
 		}
 		rough = 0.5;
 		spec = 0.4;
@@ -600,7 +604,7 @@ void fragment() {
 		amt = 0.01 * mid;
 		rough = 0.9;
 		spec = 0.2;
-		emit += c2.rgb * (1.0 + glow) * hot * (0.8 + 0.2 * sin(TIME * 3.1 + ru.z * 7.0));
+		emit += c2.rgb * (1.0 + glow) * hot * (0.8 + 0.2 * sin(game_time * 3.1 + ru.z * 7.0));
 	} else {                        // a pack: wicker (a: its cloth, dyed)
 		float weave = sin(UV.x * TAU * 22.0) * sin(UV.y * 70.0);
 		vec3 wick = vec3(0.5, 0.36, 0.2) * (0.7 + 0.3 * weave);
@@ -644,5 +648,5 @@ void fragment() {
 	}
 	// Its glow: its second colour lit where it's marked - a fire world's hotter (paler) at each fissure's middle.
 	vec3 lit = mix(c2.rgb, c2.rgb * mix(vec3(0.85, 0.3, 0.1), vec3(1.25, 0.8, 0.4), smoothstep(0.4, 1.0, glowk)), molten);
-	EMISSION = emit + vec3(1.0, 0.25, 0.15) * flash + lit * glow * (1.0 + 0.4 * molten) * glowk * coatk * (0.7 + 0.3 * sin(TIME * 2.0 + n1 * 6.0));
+	EMISSION = emit + vec3(1.0, 0.25, 0.15) * flash + lit * glow * (1.0 + 0.4 * molten) * glowk * coatk * (0.7 + 0.3 * sin(game_time * 2.0 + n1 * 6.0));
 }

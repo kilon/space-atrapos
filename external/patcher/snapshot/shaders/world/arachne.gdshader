@@ -6,6 +6,10 @@
 // a glare).
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_always, shadows_disabled, fog_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 uniform float min_px = 0.0016;      // a thread never thinner than this x its distance (a pixel or so at 1080p)
@@ -47,7 +51,7 @@ void fragment() {
 	vec3 lit = COLOR.rgb * (key * 0.4 + fill + 0.015) * key_col + key_col * (rim * (0.1 + gloss * 0.18) * thin + spec * 0.45);
 	vec3 col = lit * shadow;
 	col = mix(mist * shadow, col, mix(0.35, 1.0, fogk));
-	float wisp = texture(noise_tex, v_world * 0.004 + vec3(0.0, TIME * 0.01, 0.0)).r;   // (cloud drifting in front)
+	float wisp = texture(noise_tex, v_world * 0.004 + vec3(0.0, game_time * 0.01, 0.0)).r;   // (cloud drifting in front)
 	float a = shadow * mix(0.6, 1.0, fogk) * mix(0.9, 1.0, smoothstep(0.3, 0.7, wisp));
 	if (UV.y > 0.5) {
 		float r = length(UV2);

@@ -9,6 +9,10 @@
 // more toward the sun for the clouds' shade.
 shader_type spatial;
 render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, blend_premul_alpha, fog_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
@@ -101,7 +105,7 @@ void fragment() {
 	float t_out = -b + sq;
 	float t1 = min(min(t_out, scene_d), t0 + reach);
 	if (t1 <= t0) discard;
-	float tm = (clock < 0.0 ? TIME : clock);
+	float tm = (clock < 0.0 ? game_time : clock);
 	vec3 drift = vec3(tm * 0.0011, 0.0, tm * 0.0007);
 	float jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float n = float(steps);

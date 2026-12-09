@@ -1,3 +1,7 @@
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 // The plants' shader (flora.gdshader, leaf_flora.gdshader - with LEAF_CARDS: its leaf cards cut into leaves).
 // A planet's plants (CosmosFlora, scattered by CosmosPlanet): vertex colours,
 // a glow where a species glows (UV.x: crystals, some fungi), swaying in the
@@ -272,11 +276,11 @@ void vertex() {
 		VERTEX *= 1.0 - smoothstep(far * 0.72, far, dist);
 	}
 	float k = UV.x > 0.9 ? 0.0 : wind * 0.04 * pow(max(UV.y, 0.0), 1.3) * min(shrink, 1.0);
-	VERTEX.x += sin(TIME * 1.7 + ph) * k;
-	VERTEX.z += cos(TIME * 1.3 + ph * 1.7) * k * 0.7;
+	VERTEX.x += sin(game_time * 1.7 + ph) * k;
+	VERTEX.z += cos(game_time * 1.3 + ph * 1.7) * k * 0.7;
 	if (UV2.x > 0.5 && UV.x < 0.9) {
 		float f = wind * 0.012 * min(UV.y, 3.0) * min(shrink, 1.0);
-		VERTEX += vec3(sin(TIME * 5.3 + rest.y * 3.1 + ph), sin(TIME * 4.1 + rest.x * 2.7), cos(TIME * 6.1 + rest.z * 3.3 + ph)) * f;
+		VERTEX += vec3(sin(game_time * 5.3 + rest.y * 3.1 + ph), sin(game_time * 4.1 + rest.x * 2.7), cos(game_time * 6.1 + rest.z * 3.3 + ph)) * f;
 	}
 	v_leaf = min(UV2.x, 1.0);
 	float o2 = hash3(normalize(MODEL_MATRIX[2].xyz) * 5.1);

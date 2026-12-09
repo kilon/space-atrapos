@@ -10,6 +10,10 @@
 // digger's cut into one (the voxels' ground, `voxel`) its walls are solid ore.
 shader_type spatial;
 render_mode cull_back, specular_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 // Where a vertex is on its planet (v_local) and whether carves are near it (v_cut: not drawn inside
 // them - CosmosVoxels draws the ground there). The carved ground's own chunks say so in UV.y (1).
@@ -162,7 +166,7 @@ vec4 vein_ghost(vec3 p, vec3 up) {
 	float rim = smoothstep(0.7, 0.92, bh) * (1.0 - smoothstep(0.98, 1.12, bh));
 	float halo = (1.0 - smoothstep(1.0, 2.6, bh)) * 0.18;
 	float streak = 0.75 + 0.5 * nz(bq / 2.2 + p / 5.0);
-	float run = 0.5 + 0.5 * sin(TIME * 1.6 - dot(bq, vec3(0.37, 0.29, 0.41)));   // (a slow pulse along it)
+	float run = 0.5 + 0.5 * sin(game_time * 1.6 - dot(bq, vec3(0.37, 0.29, 0.41)));   // (a slow pulse along it)
 	float a = body * (0.42 + 0.18 * run) * streak + rim * 0.75 + halo;
 	a *= mix(1.0, 0.35, clamp((bdep - 2.5) / 8.5, 0.0, 1.0));   // (the deeper, the fainter)
 	float mined = 0.0;

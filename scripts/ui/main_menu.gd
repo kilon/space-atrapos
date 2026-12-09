@@ -140,6 +140,12 @@ func _ready() -> void:
 		# The corners: what's at work in the background (lower left), the version and the work to do (right).
 		_work = TitleWork.new()
 		add_child(_work)
+		if not Engine.has_meta("booted"):   # (the game's start: a loading screen over the title till its background work's done)
+			Engine.set_meta("booted", true)
+			var bv: CanvasLayer = load("res://scripts/ui/boot_veil.gd").new()
+			bv.name = "BootVeil"
+			bv.work = _work
+			add_child(bv)
 		_progress = TitleProgress.new()
 		add_child(_progress)
 
@@ -318,12 +324,12 @@ func _on_start() -> void:
 func _on_space3d(continue_save := false) -> void:
 	Cosmos.arrive_from = ""
 	if continue_save:
-		LoadVeil.change_to(Cosmos.SCENE, "Continue", func(_progress): CosmosGame.begin(true), "Loading your save")
+		LoadVeil.change_to(Cosmos.SCENE, "Continue", func(_progress): CosmosGame.begin(true), "Loading your save", true)
 	else:
 		LoadVeil.change_to(Cosmos.SCENE, "New game", func(progress):
 			await Galaxy.new_game_async(progress, true)
 			CosmosGame.begin(false)
-			CosmosGame.start_on_foot(), "Charting the galaxy")   # (a new game: on foot on Amnissos, no ship yet)
+			CosmosGame.start_on_foot(), "Charting the galaxy", true)   # (a new game: on foot on Amnissos, no ship yet)
 
 
 func _on_save() -> void:

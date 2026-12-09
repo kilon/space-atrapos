@@ -92,16 +92,14 @@ static func cached(arrays: Array, stop: Array = []) -> Dictionary:
 		return have
 	var path := CACHE_DIR.path_join(key + ".bin")
 	if FileAccess.file_exists(path):
-		var f := FileAccess.open(path, FileAccess.READ)
-		if f != null:
-			var v = f.get_var()
-			f.close()
-			if v is Dictionary and int((v as Dictionary).get("v", -1)) == CACHE_FORMAT:
-				var d: Dictionary = v
-				d.erase("v")
-				_remember(key, d)
-				hits += 1
-				return d
+		var v: Variant = _read(path)
+		if v is Dictionary and int((v as Dictionary).get("v", -1)) == CACHE_FORMAT:
+			var d: Dictionary = v
+			d.erase("v")
+			_remember(key, d)
+			hits += 1
+			return d
+		DirAccess.remove_absolute(path)   # (not whole, or not ours: made again below)
 	var r := chain(arrays, stop)
 	if not stop.is_empty() and stop[0]:
 		return r
@@ -112,14 +110,65 @@ static func cached(arrays: Array, stop: Array = []) -> Dictionary:
 	_remember(key, keep)
 	made += 1
 	DirAccess.make_dir_recursive_absolute(CACHE_DIR)
-	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
-	if f != null:
-		var out := keep.duplicate()
-		out["v"] = CACHE_FORMAT
-		f.store_var(out)
-		f.close()
-		DirAccess.rename_absolute(path + ".tmp", path)   # (whole or not at all: another run never reads half a file)
+	var out := keep.duplicate()
+	out["v"] = CACHE_FORMAT
+	_write(path, out)
 	return keep
+
+
+const MAGIC := "LODC"
+
+
+## A cache file: MAGIC, the payload's length and md5, the payload (var_to_bytes) - written to a temp file of this
+## thread's own, then renamed into place: whole or not at all. (Two workers making the same mesh once wrote one shared
+## temp file at the same time - their bytes mixed, a broken file kept, and reading it crashed the game at every start.)
+static func _write(path: String, value: Variant) -> void:
+	var bytes := var_to_bytes(value)
+	var tmp := "%s.%d.tmp" % [path, OS.get_thread_caller_id()]
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_buffer(MAGIC.to_ascii_buffer())
+	f.store_32(bytes.size())
+	f.store_buffer(_md5(bytes))
+	f.store_buffer(bytes)
+	f.close()
+	DirAccess.rename_absolute(tmp, path)
+
+
+## A cache file's value - or null when it isn't whole and right (its length and checksum checked before it's decoded:
+## a broken file is never handed to the decoder).
+static func _read(path: String) -> Variant:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return null
+	var n := f.get_length()
+	if n < 24:
+		return null
+	if f.get_buffer(4).get_string_from_ascii() != MAGIC:   # (a file from before the checksums: its length checked, then read)
+		f.seek(0)
+		if n < 8 or f.get_32() != n - 4:
+			return null
+		f.seek(0)
+		var old: Variant = f.get_var()
+		f.close()
+		return old
+	var size := f.get_32()
+	if size != n - 24:
+		return null
+	var sum := f.get_buffer(16)
+	var bytes := f.get_buffer(size)
+	f.close()
+	if bytes.size() != size or _md5(bytes) != sum:
+		return null
+	return bytes_to_var(bytes)
+
+
+static func _md5(b: PackedByteArray) -> PackedByteArray:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(b)
+	return h.finish()
 
 
 ## A mesh's key in the cache: its arrays' bytes and the simplifier's settings, hashed.

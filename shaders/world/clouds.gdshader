@@ -11,6 +11,10 @@
 // Over a twister (twister_uniforms): a dark, lowering patch of cloud.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);   // (towards the star in its own frame - CosmosPlanet.spin_sun)
 uniform float cover = 0.5;
@@ -55,7 +59,7 @@ void vertex() {
 
 void fragment() {
 	vec3 up = normalize(v_obj);
-	float a = TIME * 0.004 * speed;
+	float a = game_time * 0.004 * speed;
 	vec3 q = vec3(cos(a) * up.x - sin(a) * up.z, up.y, sin(a) * up.x + cos(a) * up.z);
 	vec3 p = q * scale * stretch + vec3(seed * 0.013);
 	float n = texture(noise_tex, p).r * 0.62 + texture(noise_tex, p * 3.1 + 0.4).r * 0.28 + texture(noise_tex, p * 9.0).r * 0.1;

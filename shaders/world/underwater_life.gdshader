@@ -12,6 +12,10 @@
 // the four rings at its heart, beads of light running down its tentacles. Detail fades with distance.
 shader_type spatial;
 render_mode cull_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform int kind = 0;            // 0 fish school, 1 ray, 2 eel, 3 jellyfish
 uniform float pace = 1.0;        // the swimming's tempo (fleeing: faster)
@@ -78,7 +82,7 @@ void vertex() {
 	v_pos = VERTEX;
 	v_n = NORMAL;
 	v_pulse = 0.0;
-	float t = TIME * pace;
+	float t = game_time * pace;
 	if (kind == 0) {
 		vec4 cd = INSTANCE_CUSTOM;
 		float ph = cd.a * 6.2831;
@@ -87,11 +91,11 @@ void vertex() {
 		// (unit fish: nose at -z 0.5, tail at +z 0.5 - the wave grows to the tail)
 		float tail = clamp(v.z + 0.55, 0.0, 1.2);
 		v.x += sin(v.z * 7.0 - t * 11.0 + ph) * 0.06 * tail * tail;
-		float a = sin(TIME * 0.7 + ph * 3.0) * 0.28 + sin(TIME * 1.9 + ph) * 0.08;
+		float a = sin(game_time * 0.7 + ph * 3.0) * 0.28 + sin(game_time * 1.9 + ph) * 0.08;
 		VERTEX = yaw(v * s, a);
 		NORMAL = yaw(NORMAL, a);
 		vec3 slot = (cd.rgb * 2.0 - 1.0) * spread * vec3(1.0, 0.45, 1.6);
-		slot += vec3(sin(TIME * 0.31 + ph * 5.0), sin(TIME * 0.23 + ph * 3.0) * 0.5, sin(TIME * 0.27 + ph * 7.0)) * spread * 0.22;
+		slot += vec3(sin(game_time * 0.31 + ph * 5.0), sin(game_time * 0.23 + ph * 3.0) * 0.5, sin(game_time * 0.27 + ph * 7.0)) * spread * 0.22;
 		VERTEX += slot;
 	} else if (kind == 1) {
 		// (a ray: wings span x, -1..1; their beat a wave travelling out to the tips)
@@ -115,12 +119,12 @@ void vertex() {
 			v.y += 0.03 * pulse;
 		} else {
 			float hang = max(-v.y, 0.0);
-			v.x += sin(TIME * 1.3 + ph + hang * 2.2) * 0.12 * hang;
-			v.z += cos(TIME * 1.1 + ph * 1.7 + hang * 1.9) * 0.1 * hang;
+			v.x += sin(game_time * 1.3 + ph + hang * 2.2) * 0.12 * hang;
+			v.z += cos(game_time * 1.1 + ph * 1.7 + hang * 1.9) * 0.1 * hang;
 			v.y += 0.05 * sin(t * 1.9 + ph - hang * 1.5) * hang;
 		}
 		float s = size * (0.75 + 0.5 * fract(cd.a * 7.3));
-		VERTEX = v * s + (cd.rgb * 2.0 - 1.0) * spread + vec3(0.0, sin(TIME * 0.35 + ph) * 0.6, 0.0);
+		VERTEX = v * s + (cd.rgb * 2.0 - 1.0) * spread + vec3(0.0, sin(game_time * 0.35 + ph) * 0.6, 0.0);
 	}
 }
 
@@ -151,7 +155,7 @@ void fragment() {
 			lit = (lit + 0.45 * canal + 1.5 * heart + 0.5 * edge) * (0.85 + 0.25 * v_pulse);
 		} else {
 			float hang = max(-v_pos.y, 0.0);
-			float bead = smoothstep(0.6, 1.0, sin(hang * 14.0 - TIME * 2.2));
+			float bead = smoothstep(0.6, 1.0, sin(hang * 14.0 - game_time * 2.2));
 			lit = (0.35 + 0.8 * rim * rim + 0.9 * bead) * (1.0 - 0.22 * hang);
 		}
 		base = COLOR.rgb * 0.22;

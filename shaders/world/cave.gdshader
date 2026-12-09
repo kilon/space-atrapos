@@ -6,6 +6,10 @@
 // shadow maps don't reach that far). Glow-worms on a limestone roof.
 shader_type spatial;
 render_mode cull_back;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform mat4 planet_inv;
 uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -95,7 +99,7 @@ void fragment() {
 		// (the shared noise sits near its middle much of the time: its ridges drawn very thin, in a few patches only)
 		float web = pow(1.0 - abs(nz(p / 2.9 + 0.2) * 2.0 - 1.0), 70.0) + pow(1.0 - abs(nz(p / 0.83 + 0.6) * 2.0 - 1.0), 90.0) * 0.5;
 		float where = smoothstep(0.58, 0.7, nz(p / 19.0 + 0.71));
-		float pulse = 0.75 + 0.25 * sin(TIME * 0.7 + n_big * 30.0);
+		float pulse = 0.75 + 0.25 * sin(game_time * 0.7 + n_big * 30.0);
 		glow += crack_col.rgb * web * where * cracks * 3.0 * pulse;
 		col *= 1.0 - 0.5 * where * cracks;
 	}
@@ -111,7 +115,7 @@ void fragment() {
 		vec3 h = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);
 		float d = length(fract(p * 1.6) - (0.2 + 0.6 * h));
 		float patch_k = smoothstep(0.56, 0.7, nz(p / 23.0 + 0.9));
-		float twinkle = 0.7 + 0.3 * sin(TIME * (0.6 + h.x) + h.y * 40.0);
+		float twinkle = 0.7 + 0.3 * sin(game_time * (0.6 + h.x) + h.y * 40.0);
 		glow += vec3(0.25, 0.9, 1.0) * (1.0 - smoothstep(0.03, 0.075, d)) * patch_k * worms * 2.2 * twinkle;
 	}
 	if (drip > 0.0) {   // (calcite: smooth, glistening, faint growth rings; the tips paler, still growing)

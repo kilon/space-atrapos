@@ -363,7 +363,7 @@ func load_slot(slot := -1) -> bool:
 	LoadVeil.change_to(GAME_SCENE, {QUICK: "Loading quicksave", AUTO: "Loading autosave", TALOS: "Back to the game", LIVE: "Back to the game - updated"}.get(slot, "Loading slot %d" % slot),
 		func(_progress):
 			CosmosGame.begin_state(pending)
-			pending = {}, "Loading your save")
+			pending = {}, "Loading your save", true)
 	return true
 
 

@@ -5,6 +5,10 @@
 // blade, 0 a coral's stone) - each plant in its own rhythm (its place).
 shader_type spatial;
 render_mode cull_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform vec3 current = vec3(1.0, 0.0, 0.0);   // world: the flow's way and strength
 uniform float swell = 1.0;
@@ -22,8 +26,8 @@ void vertex() {
 		vec3 cur = (transpose(m) * current) / s2;   // (the current in the plant's own space)
 		cur.y = 0.0;
 		float amp = flex * h * pow(f, 1.5) * 0.16;
-		vec3 sway = cur * (0.7 + 0.3 * sin(TIME * 0.45 + ph + f * 2.0))
-			+ vec3(sin(TIME * 0.8 + ph + f * 2.6), 0.0, cos(TIME * 0.63 + ph * 1.3 + f * 2.1)) * 0.45 * swell;
+		vec3 sway = cur * (0.7 + 0.3 * sin(game_time * 0.45 + ph + f * 2.0))
+			+ vec3(sin(game_time * 0.8 + ph + f * 2.6), 0.0, cos(game_time * 0.63 + ph * 1.3 + f * 2.1)) * 0.45 * swell;
 		VERTEX += sway * amp;
 		VERTEX.y -= dot(sway, sway) * amp * amp * 0.35 / max(h, 0.2);   // (a bent stalk is a little lower)
 	}

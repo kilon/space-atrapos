@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const TIMEOUT": {
-   "hash": "438a685ec21f",
-   "role": "Timing: the safety time-out (much longer in a browser), the fade-out length, and the share of the bar given to building space.",
-   "change": "Raise `WEB_TIMEOUT` if web builds close the veil early; `TIMEOUT` only matters if a scene never reports ready."
+   "hash": "16d67f381fbe",
+   "role": "Timing: the safety time-out (much longer in a browser), the fade-out length, the share of the bar given to building space, and how long a shown screen waits on after the world's built (EXTRA_WAIT).",
+   "change": "Raise `WEB_TIMEOUT` if web builds close the veil early; `TIMEOUT` only matters if a scene never reports ready. EXTRA_WAIT caps _more_to_load: lower it if starts feel long."
   },
   "var _bar": {
    "hash": "a97b74f62178",
@@ -16,11 +16,11 @@
    "change": "`_from` matters when loading from inside a game: only a new scene counts as the target. Keep `watch` - tests use it."
   },
   "func change_to": {
-   "hash": "3b1ae913b5d2",
+   "hash": "758180df385f",
    "role": "The entry point: put up the veil and change to a scene under it, optionally running a preparation first (a new game's galaxy).",
-   "how": "Adds a LoadVeil to the root, builds it, stores the prepare callable and stage text, and defers `_go`.",
-   "why": "Deferring lets the caller finish its frame and the veil exist before the long work begins.",
-   "change": "`prepare` must be awaitable and take a progress callable (share 0..1)."
+   "how": "Adds a LoadVeil to the root, builds it, stores the prepare callable and stage text, and defers `_go`. With `shown` (a game started from the title: New game, Continue, a save loaded) the screen is made visible on desktop too, stops clicks, and gets a Backdrop (scripts/ui/load_backdrop.gd: the stars, the system's nebulae, the world you're bound for - _place); metas mark it shown (and a new game).",
+   "why": "Deferring lets the caller finish its frame and the veil exist before the long work begins. Shown at a game's start: the user wanted a loading screen there - the world building in view looked like nothing happening; a jump keeps the game in view as it's built.",
+   "change": "`prepare` must be awaitable and take a progress callable (share 0..1). `shown` is the last argument: pass it for starts from the title."
   },
   "var _prepare": {
    "hash": "73a00986a30e",
@@ -42,11 +42,11 @@
    "change": "Anything that must happen before the scene changes belongs in the caller's `prepare`, not here."
   },
   "func _process": {
-   "hash": "b173d19e95ff",
+   "hash": "561042afb856",
    "role": "Follows the load: moves the bar and decides when the game is ready.",
-   "how": "Once the current (or watched) scene is new and saveable, it reads surface progress or space settledness and SaveGame.travelling; three ready frames, or the time-out, close it.",
+   "how": "Once the current (or watched) scene is new and saveable, it reads surface progress or space settledness and SaveGame.travelling (a shown veil's bar creeping towards the end meanwhile - the space build has no count - its stage \"Building the world\"; then up to EXTRA_WAIT s more for _more_to_load). After a save's preparation it places the backdrop again (where the save left you). Three ready frames, or the time-out (never while a preparation is running: counted from its end), close it.",
    "why": "Waiting a few frames after ready lets the first picture draw before the veil goes.",
-   "change": "The checks use duck typing (`has_method`, `get`): rename `build_settled`, `world_settled`, `is_built` or `build_progress` and the veil only closes on time-out."
+   "change": "The checks use duck typing (`has_method`, `get`): rename `build_settled`, `world_settled`, `is_built` or `build_progress` and the veil only closes on time-out. Never let the time-out free the veil mid-preparation: _go is a coroutine on it, and the scene change dies with it."
   },
   "func _close": {
    "hash": "d0c5741a3493",
@@ -54,6 +54,20 @@
    "how": "Marks closing and tweens the root's alpha to 0 over `FADE`, then `queue_free`.",
    "why": "`_closing` stops `_process` re-triggering during the fade.",
    "change": "Tests wait for the node to go; keep the free at the end."
+  },
+  "func _place": {
+   "role": "Where the backdrop shows you bound for: [system, planet id].",
+   "how": "A new game: the home system and Amnissos (thalassa). Else the save's on_planet (CosmosGame.extra - its name matched to a Planets id) in Galaxy.current_system, or the system alone.",
+   "why": "The loading screen shows the world you'll be on; a save's whereabouts are known only once it's read, so _process asks again then.",
+   "change": "A new start world: change the new-game pair here with CosmosGame.start_on_foot.",
+   "hash": "58807501130e"
+  },
+  "func _more_to_load": {
+   "role": "What a shown loading screen still waits for once the world's built - its stage words, or \"\".",
+   "how": "The economy's warm-up (Galaxy meta \"warming\"), background builds (Jobs.busy), CosmosWarm's draws left.",
+   "why": "Loading what play would otherwise load in its first minutes, while the screen is up anyway; _process caps the wait at EXTRA_WAIT.",
+   "change": "Another kind of work to finish first: a check and its words here (first match wins).",
+   "hash": "99e9c26e3a5d"
   }
  }
 }

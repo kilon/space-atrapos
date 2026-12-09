@@ -1,4 +1,8 @@
 shader_type spatial;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 // The loot left by the dead (CosmosLoot): a leather pouch tied with cord, its
 // bronze clasp. Colours in the vertices (rgb), their look in alpha: 1 leather,
 // 0.5 cord, 0 the bronze clasp - which catches the light now and then (a glint:
@@ -34,7 +38,7 @@ void fragment() {
 		ALBEDO = c;
 		METALLIC = 0.9;
 		ROUGHNESS = 0.32;
-		float pulse = pow(max(sin(TIME * 1.7 + v_obj.x * 3.0) , 0.0), 24.0);
+		float pulse = pow(max(sin(game_time * 1.7 + v_obj.x * 3.0) , 0.0), 24.0);
 		EMISSION = vec3(1.0, 0.72, 0.35) * pulse * 2.5 * glint;
 	}
 }

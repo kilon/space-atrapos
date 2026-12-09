@@ -72,10 +72,10 @@
    "change": "Fire events with `cosmos.note_event(\"name\")` where they happen; add a case here for new ones. Counters live in the save."
   },
   "func _process": {
-   "hash": "9d00964edd61",
+   "hash": "0a85f63b06e1",
    "role": "Watches for steps it can see for itself: walking 20 m, using the jets, the map open, 5 ore in your pack, the cruise drive, owning a ship.",
-   "how": "Every frame adds up real walking (ignoring jumps over 5 m, like origin shifts) and notes jetting; twice a second checks the rest and redraws.",
-   "why": "Polling at 0.5 s keeps it cheap; the 5 m guard stops the floating origin's jumps counting as walking.",
+   "how": "Every frame adds up real walking - only while a move key is held (_moving), ignoring jumps over 5 m like origin shifts - and notes jetting; twice a second checks the rest and redraws.",
+   "why": "Polling at 0.5 s keeps it cheap; the 5 m guard stops the floating origin's jumps counting as walking, and _moving the drop to the ground and the ground settling as the world builds (they had done the first step before a key was pressed).",
    "change": "Add a polled check below the timer. Hides the panel when inactive."
   },
   "func _check_end": {
@@ -105,6 +105,13 @@
    "how": "Hidden when inactive, hidden by F2, or all done; adds live progress toward the Atrapos's price (Shipyard.stats of Shipyard.STARTER) and the raider kills; sums earned and total rewards.",
    "why": "Live counters show how close you are without opening a menu.",
    "change": "The price shown follows the shipyard; the step text's \"about 13,800 dr\" is written by hand."
+  },
+  "func _moving": {
+   "role": "Whether you're walking yourself: a move key held or the stick pushed.",
+   "how": "Checks the forward, back, left, right and strafe-left actions, then the left stick's length against 0.3.",
+   "why": "The walk step counts only your own steps - everything else that moves you (falling, the ground built under you, a lift) doesn't teach walking.",
+   "change": "A new way to move on foot (another binding, touch) - add its action here.",
+   "hash": "d50400fc1605"
   }
  }
 }

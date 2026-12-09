@@ -4,6 +4,10 @@
 // the underwater pass (render priority), faded out near and far.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled, shadows_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform float box = 14.0;
 uniform vec3 drift = vec3(0.035, 0.0, 0.025);    // world m/s (the current: carried along, not falling - no snowfall)
@@ -14,7 +18,7 @@ varying float v_fade;
 
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;   // (rgb: its place in the box, a: its size)
-	vec3 wp = cd.rgb * box + drift * TIME + sin(TIME * vec3(0.31, 0.27, 0.23) + cd.rgb * 40.0) * 0.18;   // (each its own slow wander)
+	vec3 wp = cd.rgb * box + drift * game_time + sin(game_time * vec3(0.31, 0.27, 0.23) + cd.rgb * 40.0) * 0.18;   // (each its own slow wander)
 	vec3 cam = INV_VIEW_MATRIX[3].xyz;
 	wp = cam + mod(wp - cam, vec3(box)) - vec3(box * 0.5);
 	vec3 vp = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;

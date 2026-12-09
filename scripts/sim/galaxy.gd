@@ -693,8 +693,9 @@ func new_game_async(progress := Callable(), warm_later := false) -> void:
 	price_cache = {}
 	sell_sum = {}
 	sell_n = {}
+	var ports := _trader_ports()   # (once for all of them: each trader scanning every station twice was 14 ms - a new game's 2400 took 35 s)
 	for i in TRADER_TARGET:
-		_spawn_trader()
+		_spawn_trader(_trader_port(ports))
 		if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
@@ -730,22 +731,31 @@ func new_game_async(progress := Callable(), warm_later := false) -> void:
 const WARM_BUDGET_US := 1500   # (a frame's share while the game is played)
 
 func _warm_up_economy() -> void:
+	set_meta("warming", true)   # (the loading screen waits for it - LoadVeil)
 	var ids := stations.keys()
 	var t0 := Time.get_ticks_usec()
 	for i in 60:
 		for sid in ids:
 			if not stations.has(sid):
+				set_meta("warming", false)
 				return   # (another game started meanwhile)
 			_economy_tick_station(sid, false)
-			if Time.get_ticks_usec() - t0 > WARM_BUDGET_US:
+			if Time.get_ticks_usec() - t0 > _warm_budget():
 				await get_tree().process_frame
 				t0 = Time.get_ticks_usec()
 	for sid in ids:
 		if stations.has(sid):
 			_note_prices(sid)
-		if Time.get_ticks_usec() - t0 > WARM_BUDGET_US:
+		if Time.get_ticks_usec() - t0 > _warm_budget():
 			await get_tree().process_frame
 			t0 = Time.get_ticks_usec()
+	set_meta("warming", false)
+
+
+## The warm-up's share of a frame: more under a loading screen (nothing to play yet - it's done before you are).
+func _warm_budget() -> int:
+	var v := get_tree().root.get_node_or_null("LoadVeil")
+	return WARM_BUDGET_US * 6 if v != null and v.has_meta("shown") else WARM_BUDGET_US
 
 
 func new_game(announce := true, map_only := false) -> void:
@@ -823,8 +833,9 @@ func _new_game_begin(map_only: bool, stock := true, plan := true, gen := true) -
 	sell_sum = {}
 	sell_n = {}
 	if not map_only:
+		var ports := _trader_ports()
 		for i in TRADER_TARGET:
-			_spawn_trader()
+			_spawn_trader(_trader_port(ports))
 
 
 func _new_game_end(announce: bool, map_only: bool) -> void:
@@ -2013,6 +2024,8 @@ func _spawn_trader(at_station := "") -> Dictionary:
 			if station_owner(sid) != "pirates":
 				options.append(sid)
 		at_station = _by_pads(options)
+	if not stations.has(at_station):
+		return {}   # (no port to have one at - a galaxy still being made, or none but pirates')
 	var st: Dictionary = stations[at_station]
 	var pick := _rng.randf()
 	var role_name := "trader"
@@ -2035,6 +2048,33 @@ func _spawn_trader(at_station := "") -> Dictionary:
 		"legs": [], "t": 0.0, "live": false, "dest": ""}
 	traders[id] = rec
 	return rec
+
+
+## The ports a new trader may start at, for _trader_port: [ids, running total of their pads] - every station but the
+## pirates', in the stations' order (the same picks _by_pads makes over them all, its sums worked out once).
+func _trader_ports() -> Array:
+	var ids: Array = []
+	var cum := PackedInt32Array()
+	var total := 0
+	for sid in stations:
+		if station_owner(sid) == "pirates":
+			continue
+		var p := pads_at(sid)
+		if p <= 0:
+			continue
+		total += p
+		ids.append(sid)
+		cum.append(total)
+	return [ids, cum]
+
+
+## One of _trader_ports' ports, each as likely as its pads ("" when there are none).
+func _trader_port(ports: Array) -> String:
+	var cum: PackedInt32Array = ports[1]
+	if cum.is_empty():
+		return ""
+	var i := cum.bsearch(_rng.randi() % cum[-1], false)   # (the first whose running total passes the pick)
+	return str(ports[0][i])
 
 
 ## One of the stations `ids`, each as likely as its pads (a palace's hall six times an ordinary port).

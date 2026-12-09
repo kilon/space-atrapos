@@ -4,6 +4,10 @@
 // band of interference rolling down the picture. Added light, growing with the storm.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blend_add, fog_disabled, skip_vertex_transform;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform float k = 1.0;              // (how hard it's hitting you)
 uniform bool screen = true;         // (over the whole view; off: where its quad stands)
@@ -29,7 +33,7 @@ void vertex() {
 }
 
 void fragment() {
-	float fr = floor(TIME * rate);
+	float fr = floor(game_time * rate);
 	vec2 px = floor(FRAGCOORD.xy / size);
 	float g = h(px + vec2(fr * 17.0, fr * 3.0));
 	float a = max(g - 0.55, 0.0) * 0.16 * grain;
@@ -43,7 +47,7 @@ void fragment() {
 		vec2 d = vec2(cos(ang), sin(ang));
 		a += smoothstep(0.035, 0.0, abs(dot(lp, vec2(-d.y, d.x)))) * step(abs(dot(lp, d)), track_len) * 0.8;
 	}
-	float by = abs(fract(SCREEN_UV.y - TIME * 0.11) - 0.5);
+	float by = abs(fract(SCREEN_UV.y - game_time * 0.11) - 0.5);
 	a += smoothstep(0.05, 0.0, by) * 0.07 * bands * (0.4 + g);
 	ALBEDO = tint.rgb * a * k;
 	ALPHA = 1.0;

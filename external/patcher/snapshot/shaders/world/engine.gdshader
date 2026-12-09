@@ -3,6 +3,10 @@
 // (instance parameter `level`).
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_add, fog_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 instance uniform float level = 0.5;
 uniform bool glow = true;
@@ -22,7 +26,7 @@ void fragment() {
 	} else {
 		float along = UV.y;                       // 0 at the wide end (the nozzle)
 		float across = abs(UV.x * 2.0 - 1.0);
-		a = (1.0 - along) * (1.0 - along) * 0.6 * (0.5 + 0.5 * sin(UV.x * TAU * 3.0 + TIME * 40.0) * 0.2);
+		a = (1.0 - along) * (1.0 - along) * 0.6 * (0.5 + 0.5 * sin(UV.x * TAU * 3.0 + game_time * 40.0) * 0.2);
 	}
 	ALBEDO = mix(tint.rgb, vec3(1.0), a * 0.5) * a * clamp(level, 0.0, 2.5);
 }

@@ -5,6 +5,10 @@
 // the stream itself racing out from the star across the black sky.
 shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_never, blend_add, fog_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 uniform float k = 1.0;              // (the storm's strength here)
@@ -42,11 +46,11 @@ void fragment() {
 	float hz = exp(-max(el, 0.0) / glow_height) * smoothstep(-0.3, 0.0, el);
 	float aa = atan(dot(fv, cross(up_dir, fs)), az);
 	vec2 ring = vec2(cos(aa), sin(aa)) * curtain_scale;
-	float cn = texture(noise_tex, vec3(ring, TIME * 0.021 * curtain_speed)).r;
-	float cn2 = texture(noise_tex, vec3(ring * 3.3, el * 0.9 - TIME * 0.045 * curtain_speed)).r;
+	float cn = texture(noise_tex, vec3(ring, game_time * 0.021 * curtain_speed)).r;
+	float cn2 = texture(noise_tex, vec3(ring * 3.3, el * 0.9 - game_time * 0.045 * curtain_speed)).r;
 	float curtain = pow(cn, 2.2) * 2.2 * (0.45 + cn2) * smoothstep(0.0, 0.06, el) * exp(-el / curtain_height);
 	vec3 col = mix(col_low.rgb, col_high.rgb, smoothstep(0.0, curtain_height, el));
-	float fl = 1.0 - flicker * (0.5 + 0.5 * sin(TIME * 6.3 + cn * 23.0));
+	float fl = 1.0 - flicker * (0.5 + 0.5 * sin(game_time * 6.3 + cn * 23.0));
 	vec3 c = col * (hz * glow_k * 0.5 + curtain * curtain_k * 0.42) * sunward * fl;
 	float sd = dot(v, sun_dir);
 	c += (vec3(1.0, 0.86, 0.7) * pow(max(sd, 0.0), 28.0) * 0.45 + col_low.rgb * pow(max(sd, 0.0), 5.0) * 0.1) * corona_k;
@@ -56,7 +60,7 @@ void fragment() {
 	vec3 ax2 = cross(sun_dir, ax1);
 	float lanes = atan(dot(v, ax2), dot(v, ax1)) / 6.28318 * streak_count;
 	float lr = fract(sin(floor(lanes) * 91.7) * 43758.5453);
-	float along = fract(s * (1.6 + lr * 1.4) - TIME * streak_speed * (0.3 + 0.6 * lr) + lr * 13.0);
+	float along = fract(s * (1.6 + lr * 1.4) - game_time * streak_speed * (0.3 + 0.6 * lr) + lr * 13.0);
 	float fleck = smoothstep(streak_len, 0.0, along) * step(0.6, fract(lr * 7.31)) * smoothstep(0.42, 0.08, abs(fract(lanes) - 0.5));
 	c += col_streak.rgb * fleck * streak_k * 0.5 * smoothstep(0.06, 0.45, s) * (1.0 - smoothstep(1.5, 2.7, s)) * smoothstep(-0.05, 0.08, el);
 	ALBEDO = c * k;

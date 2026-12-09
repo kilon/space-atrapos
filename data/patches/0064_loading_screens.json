@@ -1,0 +1,2245 @@
+{
+ "id": "0064",
+ "title": "Loading screens and a world that pauses",
+ "date": "2026-12-09",
+ "summary": "Starting the game and starting a game now both open on a loading screen: pictures taken inside the game - Mochlos's fields, Akrotiri's lava seas, Kamares's crystal plains, Ida's snowfields - cut every 12 seconds, each with its place, a line about its world and a tip on how to play, over one bar that merges all the title's background work; the first picture is of the world you're bound for, and everything play needs is loaded before the screen lifts. Pausing now freezes the world too - clouds, lights, trees and every shader's motion run on a game clock that stops with the game. Start Game works again (traders are placed in a moment instead of half a minute), the tutorial begins at its first step, ships have their paint back, and crashes at the title and while towns level their ground are fixed.",
+ "steps": [
+  {
+   "title": "The ships' paint back",
+   "text": "Asked: \"why spaceships have lost their textures\". Patch 0063's start-up shader compile (ProcArt._boot_shaders) made the hulls' cut-away material from EmpireKit.mat(\"hull\", \"minoa\") - the shared, cached hull material - before the game's noise texture existed: that cached material had no noise, and every Minoan hull drew flat grey, without its panels, paint and marks.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE SHIPS' PAINT BACK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "proc_art.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "Towns' level ground, safe while it changes",
+   "text": "PlanetShape.set_flats emptied its lists and grid and refilled them in place while the ground's workers read them (a harbour's flats added after the rivers): a half-built grid read out of bounds. Now it builds everything in locals and swaps them in at the end (the lists first, the grid last - flats only grow, so a reader on the old grid still finds its indices); _flats_at reads the grid once and checks its size.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "TOWNS' LEVEL GROUND, SAFE WHILE IT CHANGES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "planet_shape.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "A pause stops the world",
+   "text": "Every 3D world shader animated by TIME, the engine's clock, which runs on through a pause. A world clock now: the global shader parameter game_time (project.godot [shader_globals]), advanced by a pausable node (scripts/core/game_clock.gd, \"GameClock\" under Settings; wraps at an hour like TIME) - it stands still under the Esc menu, a talk, the Automaton.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A PAUSE STOPS THE WORLD",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "game_clock.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "settings.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "Start Game starts again",
+   "text": "A new game's 2400 traders each scanned all 537 stations twice to pick a port by its pads (~14 ms a trader): the galaxy took 35 s to make, with no loading screen on desktop (the game shows as it's built) - and the veil's 30 s time-out freed it mid-preparation, ending the coroutine that would have opened the game: nothing happened at all.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "START GAME STARTS AGAIN",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "galaxy.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "load_veil.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "14 ms",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "35 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "30 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "35 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "A loading screen; the tutorial from step one",
+   "text": "LoadVeil.change_to takes shown: starting a game from the title (New game, Continue, a save loaded) shows the loading screen - the title, the bar, the stage (\"Charting the galaxy\", \"Building the world\") - over everything, clicks stopped, till the world is built; the bar creeps on through the world's build. Jumps between systems keep showing the game as it's built.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A LOADING SCREEN WHEN A GAME STARTS; THE TUTORIAL...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "load_veil.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "main_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "save_game.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_tutor.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "20 m",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  },
+  {
+   "title": "The world you're bound for, loaded first",
+   "text": "The loading screen (a game started from the title) has a background of its own (scripts/ui/load_backdrop.gd): a field of stars, the system's own nebulae and galaxies (NebulaGen.for_system), and the world you're bound for - big, turning slowly, drifting, lit from the upper left (PlanetGen.make: the maps' planet shader, one quad - cheap while the world builds behind it) - with its name and a line about it in the cor...",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE LOADING SCREEN: THE WORLD YOU'RE BOUND FOR, A...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "load_backdrop.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "load_veil.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "galaxy.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "20 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "9 ms",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "20 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The loading screen: a slideshow of the galaxy's worlds",
+   "text": "The loading screen's background (scripts/ui/load_backdrop.gd) is a slideshow: every 6 s (by the clock - a slow loading frame never holds it back) the next world fades in over 1.2 s - where you're bound first, then the other named worlds (with their lines), made-up worlds of the galaxy's systems between - each over its own system's nebulae, on alternate sides, drifting, its name in the corner away from it.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE LOADING SCREEN: A SLIDESHOW OF THE GALAXY'S W...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "load_backdrop.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "6 s",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "1.2 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "2.5 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "4%",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "6 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "No more crashes at the title",
+   "text": "The crash came now and then in the title's first ~20 s, while it loaded the game behind it. Since patch 0063 the game's 68 scripts were loaded on loader threads there, many at once beside the title's other loads - Godot's threaded loader can parse a text resource corrupt that way and crash.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "NO MORE CRASHES AT THE TITLE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_warm.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "lod_morph.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "20 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "4 ms",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "In-game pictures, tips, a screen at start",
+   "text": "The loading screens' background (scripts/ui/load_backdrop.gd) is now pictures taken inside the game - ten, in assets/loading/ (1600x900 JPG, imported lossy: ~80 KB each in the game): Mochlos's landing field, the meadows by it and the city from the air twice, Akrotiri's fire hills and lava seas, Kamares's crystal plains and coral spires, Ida's snowfields and dark forests - taken in my window at each world's day sid...",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "LOADING SCREENS OF PICTURES FROM THE GAME, TIPS...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "load_backdrop.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "boot_veil.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "main_menu.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "12 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "12 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "2 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "assets/loading/akrotiri.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/akrotiri_air.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/ida.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/ida_air.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/kamares.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/kamares_2.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/mochlos_1.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/mochlos_air.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/mochlos_air2.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "assets/loading/mochlos_field.jpg",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [],
+    "added": 0,
+    "removed": 0
+   },
+   {
+    "path": "data/cyclops/notes/scripts/core/load_veil.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/core/load_veil.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -6,9 +6,9 @@ \n  },\n  \"blocks\": {\n   \"const TIMEOUT\": {\n-   \"hash\": \"438a685ec21f\",\n-   \"role\": \"Timing: the safety time-out (much longer in a browser), the fade-out length, and the share of the bar given to building space.\",\n-   \"change\": \"Raise `WEB_TIMEOUT` if web builds close the veil early; `TIMEOUT` only matters if a scene never reports ready.\"\n+   \"hash\": \"16d67f381fbe\",\n+   \"role\": \"Timing: the safety time-out (much longer in a browser), the fade-out length, the share of the bar given to building space, and how long a shown screen waits on after the world's built (EXTRA_WAIT).\",\n+   \"change\": \"Raise `WEB_TIMEOUT` if web builds close the veil early; `TIMEOUT` only matters if a scene never reports ready. EXTRA_WAIT caps _more_to_load: lower it if starts feel long.\"\n   },\n   \"var _bar\": {\n    \"hash\": \"a97b74f62178\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 6,9",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -16,11 +16,11 @@ \n    \"change\": \"`_from` matters when loading from inside a game: only a new scene counts as the target. Keep `watch` - tests use it.\"\n   },\n   \"func change_to\": {\n-   \"hash\": \"3b1ae913b5d2\",\n+   \"hash\": \"758180df385f\",\n    \"role\": \"The entry point: put up the veil and change to a scene under it, optionally running a preparation first (a new game's galaxy).\",\n-   \"how\": \"Adds a LoadVeil to the root, builds it, stores the prepare callable and stage text, and defers `_go`.\",\n-   \"why\": \"Deferring lets the caller finish its frame and the veil exist before the long work begins.\",\n-   \"change\": \"`prepare` must be awaitable and take a progress callable (share 0..1).\"\n+   \"how\": \"Adds a LoadVeil to the root, builds it, stores the prepare callable and stage text, and defers `_go`. With `shown` (a game started from the title: New game, Continue, a save loaded) the screen is made visible on desktop too, stops clicks, and gets a Backdrop (scripts/ui/load_backdrop.gd: the stars, the system's nebulae, the world you're bound for - _place); metas mark it shown (and a new game).\",\n+   \"why\": \"Deferring lets the caller finish its frame and the veil exist before the long work begins. Shown at a game's start: the user wanted a loading screen there - the world building in view looked like nothing happening; a jump keeps the game in view as it's built.\",\n+   \"change\": \"`prepare` must be awaitable and take a progress callable (share 0..1). `shown` is the last argument: pass it for starts from the title.\"\n   },\n   \"var _prepare\": {\n    \"hash\": \"73a00986a30e\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 16,11",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -42,11 +42,11 @@ \n    \"change\": \"Anything that must happen before the scene changes belongs in the caller's `prepare`, not here.\"\n   },\n   \"func _process\": {\n-   \"hash\": \"b173d19e95ff\",\n+   \"hash\": \"561042afb856\",\n    \"role\": \"Follows the load: moves the bar and decides when the game is ready.\",\n-   \"how\": \"Once the current (or watched) scene is new and saveable, it reads surface progress or space settledness and SaveGame.travelling; three ready frames, or the time-out, close it.\",\n+   \"how\": \"Once the current (or watched) scene is new and saveable, it reads surface progress or space settledness and SaveGame.travelling (a shown veil's bar creeping towards the end meanwhile - the space build has no count - its stage \\\"Building the world\\\"; then up to EXTRA_WAIT s more for _more_to_load). After a save's preparation it places the backdrop again (where the save left you). Three ready frames, or the time-out (never while a preparation is running: counted from its end), close it.\",\n    \"why\": \"Waiting a few frames after ready lets the first picture draw before the veil goes.\",\n-   \"change\": \"The checks use duck typing (`has_method`, `get`): rename `build_settled`, `world_settled`, `is_built` or `build_progress` and the veil only closes on time-out.\"\n+   \"change\": \"The checks use duck typing (`has_method`, `get`): rename `build_settled`, `world_settled`, `is_built` or `build_progress` and the veil only closes on time-out. Never let the time-out free the veil mid-preparation: _go is a coroutine on it, and the scene change dies with it.\"\n   },\n   \"func _close\": {\n    \"hash\": \"d0c5741a3493\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 42,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -54,6 +54,20 @@ \n    \"how\": \"Marks closing and tweens the root's alpha to 0 over `FADE`, then `queue_free`.\",\n    \"why\": \"`_closing` stops `_process` re-triggering during the fade.\",\n    \"change\": \"Tests wait for the node to go; keep the free at the end.\"\n+  },\n+  \"func _place\": {\n+   \"role\": \"Where the backdrop shows you bound for: [system, planet id].\",\n+   \"how\": \"A new game: the home system and Amnissos (thalassa). Else the save's on_planet (CosmosGame.extra - its name matched to a Planets id) in Galaxy.current_system, or the system alone.\",\n+   \"why\": \"The loading screen shows the world you'll be on; a save's whereabouts are known only once it's read, so _process asks again then.\",\n+   \"change\": \"A new start world: change the new-game pair here with CosmosGame.start_on_foot.\",\n+   \"hash\": \"58807501130e\"\n+  },\n+  \"func _more_to_load\": {\n+   \"role\": \"What a shown loading screen still waits for once the world's built - its stage words, or \\\"\\\".\",\n+   \"how\": \"The economy's warm-up (Galaxy meta \\\"warming\\\"), background builds (Jobs.busy), CosmosWarm's draws left.\",\n+   \"why\": \"Loading what play would otherwise load in its first minutes, while the screen is up anyway; _process caps the wait at EXTRA_WAIT.\",\n+   \"change\": \"Another kind of work to finish first: a check and its words here (first match wins).\",\n+   \"hash\": \"99e9c26e3a5d\"\n   }\n  }\n }",
+      "added": 14,
+      "removed": 0,
+      "title": "Lines 54,20",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 24,
+    "removed": 10
+   },
+   {
+    "path": "data/cyclops/notes/scripts/core/save_game.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/core/save_game.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -192,9 +192,9 @@ \n    \"change\": \"Loading rules live in `load_slot`.\"\n   },\n   \"func load_slot\": {\n-   \"hash\": \"f4d0db72a73a\",\n+   \"hash\": \"2b043b1d2ac3\",\n    \"role\": \"Loads a slot into the game, under the loading veil.\",\n-   \"how\": \"Queues the save, clears travel state and asks LoadVeil to change to `GAME_SCENE`, applying `pending` through CosmosGame.begin_state once the scene is up.\",\n+   \"how\": \"Queues the save, clears travel state and asks LoadVeil to change to `GAME_SCENE` with its loading screen shown, applying `pending` through CosmosGame.begin_state once the scene is up.\",\n    \"why\": \"The veil hides the piece-a-frame build so loading never freezes; a second call while it's up is ignored.\",\n    \"change\": \"The per-slot loading titles are in the dictionary here; add one for any new special slot.\"\n   },",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 192,9",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "data/cyclops/notes/scripts/core/settings.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/core/settings.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -206,10 +206,10 @@ \n    \"change\": \"Switches are not reset here - `reset_to_defaults` does those.\"\n   },\n   \"func _ready\": {\n-   \"hash\": \"f2d7268c4355\",\n-   \"role\": \"Starts the settings at launch: loads and applies them, installs the theme, and adds the CRT filter and FPS counter.\",\n-   \"how\": \"A --bot window behind the user's (_bot_window), CRT defaults, load, apply display and volumes, merge NeonTheme into the default theme, watch added nodes for text, add the overlays deferred.\",\n-   \"why\": \"Merging into the default theme reaches CanvasLayers and popups that a root theme doesn't.\",\n+   \"hash\": \"9c97c6555645\",\n+   \"role\": \"Starts the settings at launch: makes the world's clock, loads and applies the settings, installs the theme, and adds the CRT filter and FPS counter.\",\n+   \"how\": \"The GameClock child first (game_clock.gd: the shaders' game_time), a --bot window behind the user's (_bot_window), CRT defaults, load, apply display and volumes, merge NeonTheme into the default theme, watch added nodes for text, add the overlays deferred.\",\n+   \"why\": \"Merging into the default theme reaches CanvasLayers and popups that a root theme doesn't. The clock lives here because Settings is up before any scene draws a world shader.\",\n    \"change\": \"It's an early autoload: other autoloads may not be ready - keep work here light. A --bot window (Claude's) is shown behind the user's windows by _bot_window - never WINDOW_FLAG_NO_FOCUS (frameless, out of the taskbar on X11).\"\n   },\n   \"var _text_added\": {",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 206,10",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/sim/galaxy.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/sim/galaxy.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -174,11 +174,11 @@ \n    \"change\": \"Higher loads faster but risks frame spikes on the loading veil (fps_test.py loading).\"\n   },\n   \"func new_game_async\": {\n-   \"hash\": \"8d1a79fd305f\",\n+   \"hash\": \"c6cbe7a0eee1\",\n    \"role\": \"Makes a new galaxy across frames, from the title's New game, so the loading screen never freezes.\",\n-   \"how\": \"Resets state, generates systems, plans goods, stocks stations and spawns traders, yielding a frame whenever `ASYNC_BUDGET_US` is spent; then either starts the game and warms the economy in the background (`warm_later`), or runs 60 economy rounds first with `progress`. Ends by populating People.\",\n+   \"how\": \"Resets state, generates systems, plans goods, stocks stations and spawns traders (their ports worked out once - _trader_ports - and each one's a binary search, _trader_port), yielding a frame whenever `ASYNC_BUDGET_US` is spent; then either starts the game and warms the economy in the background (`warm_later`), or runs 60 economy rounds first with `progress`. Ends by populating People.\",\n    \"why\": \"The warm-up alone was about 12 s; spreading it and running it during play removes the wait.\",\n-   \"change\": \"Keep `active` false until everything exists. New setup steps go in with the same time-budget pattern; the sync path is `new_game`.\"\n+   \"change\": \"Keep `active` false until everything exists. New setup steps go in with the same time-budget pattern; the sync path is `new_game`. Keep per-item work small: the loading veil is invisible on desktop, so a slow step looks like a dead Start button (2400 traders each scanning every station took 35 s).\"\n   },\n   \"const WARM_BUDGET_US\": {\n    \"hash\": \"a60dbe6f56d0\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 174,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -186,11 +186,11 @@ \n    \"change\": \"Lower is smoother but warms up slower; must stay well under a frame (16.7 ms).\"\n   },\n   \"func _warm_up_economy\": {\n-   \"hash\": \"8e09de0d5618\",\n-   \"role\": \"Runs a new game's 60 rounds of trade a little each frame while it is being played, then notes the prices.\",\n-   \"how\": \"Ticks every station in turn, yielding when the budget is spent; stops if a station vanished (another game started).\",\n-   \"why\": \"Gives lived-in stocks and prices without a loading wait.\",\n-   \"change\": \"Not awaited; anything it touches must survive a new game starting halfway.\"\n+   \"hash\": \"2ec960b01f73\",\n+   \"role\": \"Runs a new game's 60 rounds of trade a little each frame - mostly under the loading screen now - then notes the prices.\",\n+   \"how\": \"Marks Galaxy meta \\\"warming\\\" (the loading screen waits for it), ticks every station in turn, yielding when _warm_budget is spent; stops if a station vanished (another game started); clears the meta at the end.\",\n+   \"why\": \"Gives lived-in stocks and prices without a frozen wait: under a shown loading screen it takes a bigger share of each frame and is done before you play.\",\n+   \"change\": \"Not awaited; anything it touches must survive a new game starting halfway. Clear \\\"warming\\\" on every way out.\"\n   },\n   \"func new_game\": {\n    \"hash\": \"7e314d182040\",",
+      "added": 5,
+      "removed": 5,
+      "title": "Lines 186,11",
+      "note": "+5 -5 lines."
+     },
+     {
+      "diff": "@@ -200,9 +200,9 @@ \n    \"change\": \"Keep it equivalent to `new_game_async`; tests use it for a known start.\"\n   },\n   \"func _new_game_begin\": {\n-   \"hash\": \"426ffe47da36\",\n+   \"hash\": \"626a2f7328ff\",\n    \"role\": \"Resets everything to a new game's start and (optionally) generates the map, goods, stocks and traders.\",\n-   \"how\": \"Clears every piece of state, seeds the generator, sets the starting reputation and the empires' relations, then calls `_generate`, `_plan_goods`, `_stock_goods` and `_spawn_trader` as asked.\",\n+   \"how\": \"Clears every piece of state, seeds the generator, sets the starting reputation and the empires' relations, then calls `_generate`, `_plan_goods`, `_stock_goods` and `_spawn_trader` (at _trader_port's picks) as asked.\",\n    \"why\": \"One place to reset means a new game never inherits the last one's state.\",\n    \"change\": \"Every new state variable must be reset here. Starting relations are the story's politics - change with care.\"\n   },",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 200,9",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -827,11 +827,11 @@ \n    \"change\": \"Returns {} for an unknown station.\"\n   },\n   \"func _spawn_trader\": {\n-   \"hash\": \"628153b82bfc\",\n+   \"hash\": \"569180de1346\",\n    \"role\": \"Creates an abstract trader record at a station (picked by its pads if none given).\",\n-   \"how\": \"Picks a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait (at a palace, up to PALACE_WAIT's longest).\",\n+   \"how\": \"Picks a port by pads when none is given (_by_pads; returns {} when there's none to have), a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait (at a palace, up to PALACE_WAIT's longest).\",\n    \"why\": \"Traders fly their empire's own designs, so the 3D ships match their owner; picking by pads fills the palaces' halls.\",\n-   \"change\": \"New trader fields need defaults in `load_save_data` for old saves.\"\n+   \"change\": \"New trader fields need defaults in `load_save_data` for old saves. Many at once: pass the port (_trader_port) - the fallback scan is over every station.\"\n   },\n   \"const TRADER_SLICES\": {\n    \"hash\": \"7e4bc5a147c8\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 827,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -1263,6 +1263,27 @@ \n    \"why\": \"A palace with 48 pads should see six times the ships of an 8-pad port.\",\n    \"change\": \"Used by trader spawns and the fallback destination of `_plan_trade`.\",\n    \"hash\": \"04d94a424890\"\n+  },\n+  \"func _trader_ports\": {\n+   \"role\": \"The ports a new trader may start at, with the running total of their pads: what _trader_port picks from.\",\n+   \"how\": \"Goes over the stations in order, skips the pirates' and any without pads, and appends each id and the sum of pads so far.\",\n+   \"why\": \"Worked out once for a new game's 2400 traders instead of each scanning all 537 stations twice (~14 ms a trader).\",\n+   \"change\": \"It's a snapshot: make it again after stations are added or change hands.\",\n+   \"hash\": \"ad45fa2e370e\"\n+  },\n+  \"func _trader_port\": {\n+   \"role\": \"One port from _trader_ports, each as likely as its pads, or \\\"\\\" when there are none.\",\n+   \"how\": \"A random number under the pads' total, then a binary search (bsearch, after equal values) for the first running total above it.\",\n+   \"why\": \"The same picks _by_pads makes - the same random draw over the same order - in a logarithmic search instead of two full scans.\",\n+   \"change\": \"Keep the draw (`_rng.randi() % total`) as it is: the galaxy's seed reproduces its traders.\",\n+   \"hash\": \"92002ae870fe\"\n+  },\n+  \"func _warm_budget\": {\n+   \"role\": \"The economy warm-up's share of a frame.\",\n+   \"how\": \"WARM_BUDGET_US, six times that while a shown loading screen is up (LoadVeil with the meta \\\"shown\\\").\",\n+   \"why\": \"Under a loading screen there's nothing to play yet: the warm-up gets done before you are, not in your first minutes.\",\n+   \"change\": \"Keep the in-play share small - it runs while you play after a jump or when the screen's time ran out.\",\n+   \"hash\": \"f853d456d952\"\n   }\n  }\n }",
+      "added": 21,
+      "removed": 0,
+      "title": "Lines 1263,27",
+      "note": "+21 -0 lines."
+     }
+    ],
+    "added": 34,
+    "removed": 13
+   },
+   {
+    "path": "data/cyclops/notes/scripts/ui/main_menu.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/ui/main_menu.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -16,11 +16,11 @@ \n    \"change\": \"`overlay` is set by whoever instantiates the menu (Cosmos) before it enters the tree. The slider dictionaries hold [slider, value label, reset button]: `_sync_settings_ui` relies on that order.\"\n   },\n   \"func _ready\": {\n-   \"hash\": \"60118768d3aa\",\n+   \"hash\": \"5e21a1c8fbbe\",\n    \"role\": \"Sets the menu up for its mode: wires the scene's buttons, adds the code-made ones (Talos, Archive, Patch Notes, Mods, Continue), styles everything, and on the title starts the background warm-ups and adds the corner widgets.\",\n-   \"how\": \"Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, adds TitleWork (lower left: the background loads) and TitleProgress (right: the version and the to-do bars), and builds settings at once.\",\n+   \"how\": \"Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, adds TitleWork (lower left: the background loads) and TitleProgress (right: the version and the to-do bars), and builds settings at once. The first title of a run also gets the launch loading screen (scripts/ui/boot_veil.gd - Engine meta \\\"booted\\\"): the in-game pictures and tips over the title, one bar of TitleWork's jobs, till they're done.\",\n    \"why\": \"The title is the one moment nothing else is drawing, so first-use costs (shaders, scene loads) are paid there rather than as hitches in play - and the work bars show that it's happening. The Esc menu is instanced with every scene, so building its settings lazily keeps jumps and landings quick.\",\n-   \"change\": \"Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title. The corner widgets are title-only; `_process` hides TitleProgress under the menu's own pages.\"\n+   \"change\": \"Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title. The corner widgets are title-only; `_process` hides TitleProgress under the menu's own pages. The boot screen reads _work (TitleWork): keep its jobs() as the one list of the title's background work.\"\n   },\n   \"var _lazy\": {\n    \"hash\": \"59e2c3ae7238\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 16,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -117,9 +117,9 @@ \n    \"change\": \"New-game set-up belongs in `_on_space3d` or CosmosGame, not here.\"\n   },\n   \"func _on_space3d\": {\n-   \"hash\": \"59c5726930db\",\n+   \"hash\": \"59cd3ee47acc\",\n    \"role\": \"Goes into the 3D game under the loading veil: a new galaxy charted, or the latest save continued.\",\n-   \"how\": \"Calls `LoadVeil.change_to` with the Cosmos scene and a job: for a new game `Galaxy.new_game_async` (a little a frame), then `CosmosGame.begin` and `start_on_foot`.\",\n+   \"how\": \"Calls `LoadVeil.change_to` with the Cosmos scene, a job and `shown` (the loading screen up till the world's built): for a new game `Galaxy.new_game_async` (a little a frame), then `CosmosGame.begin` and `start_on_foot`.\",\n    \"why\": \"Making the galaxy in pieces under the veil keeps the window responsive and shows progress.\",\n    \"change\": \"The menu's Continue uses `SaveGame.load_slot(-1)`, so the `continue_save` path is not called from here. A new game's start (on foot, on Amnissos) is in CosmosGame.\"\n   },",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 117,9",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 5
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/game/cosmos_tutor.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/game/cosmos_tutor.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -72,10 +72,10 @@ \n    \"change\": \"Fire events with `cosmos.note_event(\\\"name\\\")` where they happen; add a case here for new ones. Counters live in the save.\"\n   },\n   \"func _process\": {\n-   \"hash\": \"9d00964edd61\",\n+   \"hash\": \"0a85f63b06e1\",\n    \"role\": \"Watches for steps it can see for itself: walking 20 m, using the jets, the map open, 5 ore in your pack, the cruise drive, owning a ship.\",\n-   \"how\": \"Every frame adds up real walking (ignoring jumps over 5 m, like origin shifts) and notes jetting; twice a second checks the rest and redraws.\",\n-   \"why\": \"Polling at 0.5 s keeps it cheap; the 5 m guard stops the floating origin's jumps counting as walking.\",\n+   \"how\": \"Every frame adds up real walking - only while a move key is held (_moving), ignoring jumps over 5 m like origin shifts - and notes jetting; twice a second checks the rest and redraws.\",\n+   \"why\": \"Polling at 0.5 s keeps it cheap; the 5 m guard stops the floating origin's jumps counting as walking, and _moving the drop to the ground and the ground settling as the world builds (they had done the first step before a key was pressed).\",\n    \"change\": \"Add a polled check below the timer. Hides the panel when inactive.\"\n   },\n   \"func _check_end\": {",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 72,10",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -105,6 +105,13 @@ \n    \"how\": \"Hidden when inactive, hidden by F2, or all done; adds live progress toward the Atrapos's price (Shipyard.stats of Shipyard.STARTER) and the raider kills; sums earned and total rewards.\",\n    \"why\": \"Live counters show how close you are without opening a menu.\",\n    \"change\": \"The price shown follows the shipyard; the step text's \\\"about 13,800 dr\\\" is written by hand.\"\n+  },\n+  \"func _moving\": {\n+   \"role\": \"Whether you're walking yourself: a move key held or the stick pushed.\",\n+   \"how\": \"Checks the forward, back, left, right and strafe-left actions, then the left stick's length against 0.3.\",\n+   \"why\": \"The walk step counts only your own steps - everything else that moves you (falling, the ground built under you, a lift) doesn't teach walking.\",\n+   \"change\": \"A new way to move on foot (another binding, touch) - add its action here.\",\n+   \"hash\": \"d50400fc1605\"\n   }\n  }\n }",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 105,13",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 3
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/models/cosmos_warm.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/models/cosmos_warm.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -489,11 +489,16 @@ \n    \"hash\": \"fb9839225723\"\n   },\n   \"func _game_scripts\": {\n-   \"role\": \"Loads GAME_SCRIPTS on threads once the warm-up's worker builds are done; true when they're all in (or not wanted).\",\n-   \"how\": \"Nothing on the web, before the Engine meta `warm_built` or after `warm_gs_in`. Asks for all of them once (`warm_gs_asked`), then takes each; when all are in sets `warm_gs_in`.\",\n-   \"why\": \"Each of these scripts compiled at its first load() in play - 40-170 ms frames. Asked for while the creatures' meshes were still being built on workers, the compiles starved those builds, so they wait for `warm_built`.\",\n-   \"change\": \"State is in Engine metas, so it survives the title's node and hot reloads. `loads_done` waits on it under the veil; a script that fails to load should still count as taken, or the veil waits.\",\n-   \"hash\": \"a90cb0108c49\"\n+   \"role\": \"Loads the game's scripts (GAME_SCRIPTS) ahead of play, once the warm-up's worker builds are taken; true when all are in.\",\n+   \"how\": \"On the main thread, from where it left off (Engine meta warm_gs_i), load()s scripts until GS_BUDGET_US is spent this call; one still loading on a thread from older code is waited for, not loaded twice; marks warm_gs_in when done.\",\n+   \"why\": \"Compiled under the title and the loading screen, not in a frame of play. Not on loader threads: dozens of scripts parsed there beside the title's other loads crashed the game now and then (a text resource parsed corrupt, then a native crash).\",\n+   \"change\": \"Raise GS_BUDGET_US for a faster warm-up at the cost of longer title frames. Don't move it back to load_threaded_request.\",\n+   \"hash\": \"5653bb1eeda7\"\n+  },\n+  \"const GS_BUDGET_US\": {\n+   \"role\": \"The share of a frame (microseconds) _game_scripts spends loading the game's scripts.\",\n+   \"change\": \"One big script can still take longer than this alone - it's checked between scripts.\",\n+   \"hash\": \"289613f0263b\"\n   }\n  }\n }",
+      "added": 10,
+      "removed": 5,
+      "title": "Lines 489,16",
+      "note": "+10 -5 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 5
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/models/lod_morph.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/models/lod_morph.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -28,11 +28,11 @@ \n    \"change\": \"Many workers read and write it at once - touch `_mem` only under `_mem_lock`. The counters aren't locked; they're for display only.\"\n   },\n   \"func cached\": {\n-   \"hash\": \"69c3bd55909d\",\n+   \"hash\": \"454b709a91b4\",\n    \"role\": \"Gives a mesh's chain, making it only the first time that mesh is ever seen (even across runs).\",\n-   \"how\": \"Looks in memory, then in a file named by `cache_key`; otherwise runs `chain`, remembers the parts the game needs, and writes the file via a .tmp rename.\",\n-   \"why\": \"Simplifying a station takes seconds; caching makes later loads instant. The rename means another run never reads half a file.\",\n-   \"change\": \"Called by LodKit on workers. A new field the game needs from a chain must be added to the `keep` list, or it's lost on cache hits.\"\n+   \"how\": \"Looks in memory (under _mem_lock), then on disk (_read: a checked file - a broken or foreign one deleted), else makes the chain, keeps the parts worth keeping in memory and writes them (_write).\",\n+   \"why\": \"Simplifying a big mesh is slow: done once per distinct mesh ever. Files are checked before decoding: a broken one must never reach the decoder (it can crash the engine).\",\n+   \"change\": \"Change CACHE_FORMAT when the chain's make-up changes (it's in the key: old files are then never opened).\"\n   },\n   \"func cache_key\": {\n    \"hash\": \"42121d2bdc03\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 28,11",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -166,6 +166,32 @@ \n    \"how\": \"Spreads level errors to rise in even ratios, follows each original corner to where it ended up per level, and encodes offsets and band edges just inside each level's error into half floats.\",\n    \"why\": \"Even error steps stop boxy models' levels switching in clumps; the band edges (x1.003, x0.997) make vertices fully joined exactly as the engine switches.\",\n    \"change\": \"Layout changes here need the shader include and `CACHE_FORMAT` changed too. `slide`, `dies`, `weld` are for tests only (not cached).\"\n+  },\n+  \"const MAGIC\": {\n+   \"role\": \"The first four bytes of a checked cache file (_write / _read).\",\n+   \"change\": \"Files without it are read the old way (their length checked) - keep that till the old ones are gone.\",\n+   \"hash\": \"b0be53248042\"\n+  },\n+  \"func _write\": {\n+   \"role\": \"Writes a cache file whole or not at all.\",\n+   \"how\": \"var_to_bytes, then MAGIC, the length, the md5 and the bytes into a temp file of this thread's own (its caller id in the name), renamed into place.\",\n+   \"why\": \"Workers making the same mesh at once used to share one temp file; a checksum lets _read refuse anything not whole.\",\n+   \"change\": \"Keep the header layout in step with _read (24 bytes: 4 magic, 4 length, 16 md5).\",\n+   \"hash\": \"68b792606079\"\n+  },\n+  \"func _read\": {\n+   \"role\": \"A cache file's value, or null when it isn't whole and right.\",\n+   \"how\": \"Checks MAGIC, the length against the file's, then the md5 of the payload before bytes_to_var; a file from before (no MAGIC) is read with get_var only if its stored length matches.\",\n+   \"why\": \"The decoder trusts its input: corrupt bytes can crash the engine, so nothing unchecked is decoded.\",\n+   \"change\": \"Callers delete a file it refuses and make it again.\",\n+   \"hash\": \"0f4df8fbaa46\"\n+  },\n+  \"func _md5\": {\n+   \"role\": \"The md5 of some bytes (the cache files' checksum).\",\n+   \"how\": \"HashingContext, MD5.\",\n+   \"why\": \"Fast enough for a worker and catches any torn or mixed write.\",\n+   \"change\": \"Changing it invalidates every checked file - they'd be made again.\",\n+   \"hash\": \"680c68a59588\"\n   }\n  }\n }",
+      "added": 26,
+      "removed": 0,
+      "title": "Lines 166,32",
+      "note": "+26 -0 lines."
+     }
+    ],
+    "added": 30,
+    "removed": 4
+   },
+   {
+    "path": "data/cyclops/notes/scripts/world/space/planet_shape.gd.json",
+    "kind": "modified",
+    "explanation": "Cyclops's notes for scripts/world/space/planet_shape.gd, rewritten for its changed code.",
+    "hunks": [
+     {
+      "diff": "@@ -26,11 +26,11 @@ \n    \"change\": \"Fill the flat arrays only through `set_flats`. A new per-site field needs a packed array here, filled in `set_flats` and read in `height`.\"\n   },\n   \"func set_flats\": {\n-   \"hash\": \"ac9bfd75e626\",\n+   \"hash\": \"c56e10937afa\",\n    \"role\": \"Levels the ground for towns and harbours: each site's direction, its flat part, its blend edge, height, no-plants radius, and an optional sixth item.\",\n-   \"how\": \"Clears and refills the packed arrays from the list. The sixth item is either a dictionary of the town's canals (its x and z axes, dug rectangles, depth, and for a Minoan city on a river world its outlet's dug rectangles, the cut's rectangle out past the level ground and its mouth - TownPlaces.ground) or `true` for a harbour, which is levelled as a round shell at one height instead of a flat plane. Then builds `_fgrid`: for each flat, the cells of the directions' cube within its reach (the chord of its wider of blend edge and clear radius, plus half a cell's diagonal) get its index.\",\n-   \"why\": \"Packed arrays and the grid keep `height` fast: it's the hottest function, called by every terrain worker. The whole set is rebuilt each call so the list stays consistent; it should run before ground patches are built so every patch sees the same levelling.\",\n-   \"change\": \"CosmosPlanet calls it for the towns, then again with the harbours added once they are known (_sea_dry - river_boats.gd calls that too when a world's water is made again). Patches built between the two calls won't have the harbour levelling. A packed array is a value: put it back in the grid after appending.\"\n+   \"how\": \"Fills local packed arrays from the list. The sixth item is either a dictionary of the town's canals (its x and z axes, dug rectangles, depth, and for a Minoan city on a river world its outlet's dug rectangles, the cut's rectangle out past the level ground and its mouth - TownPlaces.ground) or `true` for a harbour, which is levelled as a round shell at one height instead of a flat plane. Then builds a local grid: for each flat, the cells of the directions' cube within its reach (the chord of its wider of blend edge and clear radius, plus half a cell's diagonal) get its index. Last it swaps them all in: the lists first, the grid last.\",\n+   \"why\": \"Packed arrays and the grid keep `height` fast: it's the hottest function, called by every terrain worker. Those workers read while a second call (the harbours) runs: building in locals and swapping at the end means a reader never sees an emptied or half-filled grid. Flats only grow (towns, then towns + harbours), so a reader still on the old grid finds its indices in the new lists. Every list it replaces is kept (meta \\\"flats_kept\\\"), never freed: a worker copying an array just as it's swapped took up a freed one - a native crash.\",\n+   \"change\": \"CosmosPlanet calls it for the towns, then again with the harbours added once they are known (_sea_dry - river_boats.gd calls that too when a world's water is made again). Patches built between the two calls won't have the harbour levelling. Keep the new list a superset of the old one in the same order, and never clear or refill the members in place. A packed array is a value: put it back in the grid after appending. Never drop flats_kept's arrays while workers may still read (it's a few small arrays a planet).\"\n   },\n   \"var _cont\": {\n    \"hash\": \"89dde788f106\",",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 26,11",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -262,11 +262,11 @@ \n    \"change\": \"Add new shapes of bare ground as more entries in set_bare, not here.\"\n   },\n   \"func cleared\": {\n-   \"hash\": \"ac00fab2c52c\",\n+   \"hash\": \"9ecc63e275f7\",\n    \"role\": \"Whether a direction is in a town or water: no plants or boulders.\",\n    \"how\": \"The clear radii of the sites from `_flats_at`, then lakes and rivers.\",\n    \"why\": \"Trees through houses or in rivers look wrong; the grid keeps it from checking every site per scatter point.\",\n-   \"change\": \"Worker-safe.\"\n+   \"change\": \"Worker-safe. The flats' lists read once into locals and indices bounds-checked: set_flats may swap them meanwhile, on another thread.\"\n   },\n   \"var water\": {\n    \"hash\": \"c7071ffd1813\",",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 262,11",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -361,11 +361,11 @@ \n    \"change\": \"Built only by `set_flats`; empty when there are no flats. Read from many threads, never written after.\"\n   },\n   \"func _flats_at\": {\n-   \"hash\": \"cc4e05bc3dee\",\n+   \"hash\": \"131fb89fb2aa\",\n    \"role\": \"The flats that can reach a direction: its grid cell's list, or null.\",\n-   \"how\": \"Maps the direction's x, y, z from -1..1 to a cell index, clamped, and returns that cell.\",\n+   \"how\": \"Takes the grid once into a local (set_flats may swap it on another thread), returns null unless it's the full FGRID^3, then maps the direction's x, y, z from -1..1 to a cell index, clamped, and returns that cell.\",\n    \"why\": \"One lookup instead of a dot product per town and harbour, for every height sample.\",\n-   \"change\": \"Worker-safe (reads only). Callers must handle null.\"\n+   \"change\": \"Worker-safe (reads only, one read of the grid). Callers must handle null.\"\n   },\n   \"func _make_labyrinth\": {\n    \"role\": \"Places the Labyrinth: finds a mountain on this world steep and high enough, walks down to its foot and builds the site there.\",",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 361,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -428,8 +428,8 @@ \n    \"role\": \"The ground at a direction, with the given water's carving (or none): raw height, the water, the cliff, then the town and harbour sites.\",\n    \"how\": \"`raw_height`, then `wt`'s carving, then the higher of that and `_bluff_of` when there's a cliff and `cliff` is true, then each site from `_flats_at` blended in: towns as a flat plane through their middle, harbours as a round shell level with the sea. Inside a town's flat part, a point in one of its canal rectangles is lowered by the canal depth; on a world with rivers (sea 1) a Minoan city's outlet rectangles are dug down to its water and the cut's rectangle, out past the level ground, down to its bed - and inside that rectangle the water's carving applied again, after the town's blend.\",\n    \"why\": \"One body for both heights. The outlet and the cut are dug only where rivers exist, so on other worlds the canals stay a closed ring with no trench out of town; the cut's rectangle reaches past the blend, so the river PlanetWater lays from there starts in a dug channel at the canals' level. The blend out of a town's level ground runs over the water's carving; where a cut steps down past the town, its bed would be left under the blend - carved again inside the cut's rectangle, the bed follows the water.\",\n-   \"change\": \"Allocation-free. Canal and outlet rectangles are checked one by one: keep their number small. A site that reaches further must widen its reach in `set_flats` (the cut's 250 m sits inside the town's clear radius).\",\n-   \"hash\": \"6c97c1714117\"\n+   \"change\": \"Allocation-free. Canal and outlet rectangles are checked one by one: keep their number small. A site that reaches further must widen its reach in `set_flats` (the cut's 250 m sits inside the town's clear radius). Read the flats' lists into locals once a call and bounds-check each index: set_flats swaps them on the main thread while terrain and road workers call this (an old grid's index can pass a list made shorter).\",\n+   \"hash\": \"77efa81f0a19\"\n   }\n  }\n }",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 428,8",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 11,
+    "removed": 11
+   },
+   {
+    "path": "project.godot",
+    "kind": "modified",
+    "explanation": "Changed: A pause stops the world.",
+    "hunks": [
+     {
+      "diff": "@@ -62,6 +62,10 @@ \n \n [shader_globals]\n \n+game_time={\n+\"type\": \"float\",\n+\"value\": 0.0\n+}\n lod_g={\n \"type\": \"float\",\n \"value\": 0.0",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 62,10",
+      "note": "+4 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/game_clock.gd",
+    "kind": "new",
+    "explanation": "New: A pause stops the world.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,28 @@ \n+extends Node\n+## The world's clock for the shaders (global shader parameter `game_time`, project.godot's [shader_globals]): the\n+## seconds the game has run, standing still while the tree is paused - the Esc menu, a talk, the Automaton. Every\n+## 3D world shader animates by it (clouds, water, trees in the wind, lights, engines, creatures) instead of TIME, the\n+## engine's clock, which runs on through a pause. Wraps at an hour like TIME. Settings makes it (a child, \"GameClock\").\n+\n+var t := 0.0\n+\n+\n+func _ready() -> void:\n+\tprocess_mode = Node.PROCESS_MODE_PAUSABLE\n+\t# (made at start from project.godot; a game started before it existed gets it here, once)\n+\tif not ProjectSettings.has_setting(\"shader_globals/game_time\") and not Engine.has_meta(\"game_time_added\"):\n+\t\tEngine.set_meta(\"game_time_added\", true)\n+\t\tRenderingServer.global_shader_parameter_add(\"game_time\", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)\n+\n+\n+func _process(delta: float) -> void:\n+\tt = fmod(t + delta, 3600.0)\n+\tRenderingServer.global_shader_parameter_set(\"game_time\", t)\n+\n+\n+## Makes it under `host` when missing (Settings at start; a live reload calls it too).\n+static func ensure(host: Node) -> void:\n+\tif host.get_node_or_null(\"GameClock\") == null:\n+\t\tvar n: Node = load(\"res://scripts/core/game_clock.gd\").new()\n+\t\tn.name = \"GameClock\"\n+\t\thost.add_child(n)",
+      "added": 28,
+      "removed": 0,
+      "title": "Lines 1,28",
+      "note": "+28 -0 lines."
+     }
+    ],
+    "added": 28,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/load_veil.gd",
+    "kind": "modified",
+    "explanation": "Changed: Start Game starts again; A loading screen when a game starts; the tutorial from its first step; The loading screen: the world you're bound for, and play's loading done first.",
+    "hunks": [
+     {
+      "diff": "@@ -19,6 +19,8 @@ ## \n const FADE := 0.3\n ## Of the bar: the space scene; the rest, a planet's surface if there's one.\n const SPACE_SHARE := 0.3\n+## (Shown) the most it waits, once the world's built, for what would otherwise load in play.\n+const EXTRA_WAIT := 20.0\n \n var _bar: ProgressBar\n var _stage: Label",
+      "added": 2,
+      "removed": 0,
+      "title": "##",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -39,12 +41,26 @@ ## work done first, under the veil, across frames \n ## work done first, under the veil, across frames (a coroutine taking a\n ## progress Callable(share) - a new game's galaxy: Galaxy.new_game_async),\n ## with its own `stage` line.\n-static func change_to(path: String, title := \"Loading\", prepare := Callable(), stage := \"\") -> LoadVeil:\n+## `shown`: a loading screen over it all till the game is ready (starting a game from the title - a new one, Continue, a\n+## save loaded); else (a jump) the game shows as it's built.\n+static func change_to(path: String, title := \"Loading\", prepare := Callable(), stage := \"\", shown := false) -> LoadVeil:\n \tvar tree := Engine.get_main_loop() as SceneTree\n \tvar v := LoadVeil.new()\n \tv.name = \"LoadVeil\"\n \ttree.root.add_child(v)\n \tv._build(title)\n+\tif shown:\n+\t\tv.set_meta(\"shown\", true)\n+\t\tv._root.visible = true\n+\t\tv._root.mouse_filter = Control.MOUSE_FILTER_STOP   # (no clicks through to the title while it loads)\n+\t\tvar bd: Control = load(\"res://scripts/ui/load_backdrop.gd\").new()   # (the sky and the world you're bound for, behind the words)\n+\t\tbd.name = \"Backdrop\"\n+\t\tv._root.add_child(bd)\n+\t\tv._root.move_child(bd, 1)\n+\t\tif title == \"New game\":\n+\t\t\tv.set_meta(\"new_game\", true)\n+\t\tvar at := v._place(title == \"New game\")\n+\t\tbd.set_place(at[0], at[1])\n \tv._prepare = prepare\n \tif stage != \"\":\n \t\tv._stage.text = stage",
+      "added": 15,
+      "removed": 1,
+      "title": "## work done first, under the veil, across frames",
+      "note": "+15 -1 lines."
+     },
+     {
+      "diff": "@@ -144,14 +160,58 @@ func _process\n \t\t\tdone = s.get(\"is_built\") == true and not SaveGame.travelling and (not s.has_method(\"world_settled\") or s.world_settled())\n \t\telse:\n \t\t\ttarget = SPACE_SHARE\n+\t\t\tif has_meta(\"shown\"):   # (the world's own build has no count: the bar creeps on towards the end meanwhile)\n+\t\t\t\ttarget = SPACE_SHARE + (1.0 - SPACE_SHARE) * 0.95 * (1.0 - exp(-_t / 6.0))\n+\t\t\t\t_stage.text = \"Building the world\"\n \t\t\tdone = not SaveGame.travelling and (not s.has_method(\"build_settled\") or s.build_settled())\n+\t\t\tif done and has_meta(\"shown\"):   # (and what would load in play loaded now - up to EXTRA_WAIT s more)\n+\t\t\t\tif not has_meta(\"built_at\"):\n+\t\t\t\t\tset_meta(\"built_at\", _t)\n+\t\t\t\tvar more := _more_to_load()\n+\t\t\t\tif more != \"\" and _t - float(get_meta(\"built_at\")) < EXTRA_WAIT:\n+\t\t\t\t\tdone = false\n+\t\t\t\t\t_stage.text = more\n+\t\t\t\t\ttarget = maxf(target, 0.9)\n \t_shown = move_toward(_shown, target, delta * 2.0)\n \tif done:\n \t\t_ready_frames += 1\n \t\t_shown = 1.0\n \t_bar.value = _shown\n-\tif _ready_frames >= 3 or (_t > (WEB_TIMEOUT if OS.has_feature(\"web\") else TIMEOUT) and not _art_wait):   # (a few frames for the first picture)\n+\tif has_meta(\"shown\") and _prep_share >= 1.0 and not has_meta(\"placed\"):   # (the save read: where it left you)\n+\t\tset_meta(\"placed\", true)\n+\t\tvar bd := _root.get_node_or_null(\"Backdrop\")\n+\t\tif bd != null and not has_meta(\"new_game\"):\n+\t\t\tvar at := _place(false)\n+\t\t\tbd.set_place(at[0], at[1])\n+\tvar preparing := _prep_share >= 0.0 and _prep_share < 1.0   # (never timed out mid-preparation: freeing the veil then ended its _go - the game never came; the time-out counts from its end)\n+\tif _ready_frames >= 3 or (_t > (WEB_TIMEOUT if OS.has_feature(\"web\") else TIMEOUT) and not _art_wait and not preparing):   # (a few frames for the first picture)\n \t\t_close()\n+\n+\n+## [system, planet id] the backdrop shows: a new game's Amnissos; else where the save left you (its planet - once it's\n+## read - or its system).\n+func _place(new_game: bool) -> Array:\n+\tif new_game:\n+\t\treturn [Galaxy.HOME, \"thalassa\"]\n+\tvar on: Dictionary = CosmosGame.extra.get(\"on_planet\", {})\n+\tvar nm := str(on.get(\"planet\", \"\")) if on is Dictionary else \"\"\n+\tfor id in Planets.PLANETS:\n+\t\tif nm != \"\" and str(Planets.PLANETS[id].get(\"name\", \"\")) == nm:\n+\t\t\treturn [Galaxy.current_system, id]\n+\treturn [Galaxy.current_system, \"\"]\n+\n+\n+## Shown (a game's start): what's left to make before you play - the economy's warm-up, the background builds (towns,\n+## stations, ships: Jobs), the warm-up's draws (CosmosWarm). Waited for up to EXTRA_WAIT s after the world's built.\n+func _more_to_load() -> String:\n+\tif Galaxy.get_meta(\"warming\", false):\n+\t\treturn \"Opening the markets\"\n+\tif Jobs.busy():\n+\t\treturn \"Raising the city\"\n+\tvar w := get_tree().root.get_node_or_null(\"CosmosWarm\")\n+\tif w != null and w.has_method(\"progress\") and int(w.progress().get(\"total\", 0)) > 0:\n+\t\treturn \"Readying the sights\"\n+\treturn \"\"\n \n \n func _close() -> void:",
+      "added": 45,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+45 -1 lines."
+     }
+    ],
+    "added": 62,
+    "removed": 2
+   },
+   {
+    "path": "scripts/core/proc_art.gd",
+    "kind": "modified",
+    "explanation": "Changed: The ships' paint back.",
+    "hunks": [
+     {
+      "diff": "@@ -107,7 +107,8 @@ func _boot_shaders\n \t\t\tvar m := ShaderMaterial.new()\n \t\t\tm.shader = load(path)\n \t\t\tkeep.append(m)\n-\tkeep.append(EmpireKit.cut_mat(EmpireKit.mat(\"hull\", \"minoa\")))   # (the hulls' cutaway shader: the empire's, its own code)\n+\tkeep.append(EmpireKit.cut_mat(EmpireKit.make_mat(\"hull\", \"minoa\")))   # (the hulls' cutaway shader compiled: a material of its own -\n+\t# never mat()'s shared one, cached here before the noise exists: every Minoan hull drawn grey, without its paint)\n \tEngine.set_meta(\"boot_shaders\", keep)\n \n ",
+      "added": 2,
+      "removed": 1,
+      "title": "func _boot_shaders",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/core/save_game.gd",
+    "kind": "modified",
+    "explanation": "Changed: A loading screen when a game starts; the tutorial from its first step.",
+    "hunks": [
+     {
+      "diff": "@@ -363,7 +363,7 @@ func load_slot\n \tLoadVeil.change_to(GAME_SCENE, {QUICK: \"Loading quicksave\", AUTO: \"Loading autosave\", TALOS: \"Back to the game\", LIVE: \"Back to the game - updated\"}.get(slot, \"Loading slot %d\" % slot),\n \t\tfunc(_progress):\n \t\t\tCosmosGame.begin_state(pending)\n-\t\t\tpending = {}, \"Loading your save\")\n+\t\t\tpending = {}, \"Loading your save\", true)\n \treturn true\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func load_slot",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/core/settings.gd",
+    "kind": "modified",
+    "explanation": "Changed: A pause stops the world.",
+    "hunks": [
+     {
+      "diff": "@@ -211,6 +211,7 @@ func reset_crt\n \n \n func _ready() -> void:\n+\tload(\"res://scripts/core/game_clock.gd\").ensure(self)   # (the shaders' game_time: stops with a pause)\n \tif bot_arg() and DisplayServer.get_name() != \"headless\":\n \t\t_bot_window()\n \treset_crt()",
+      "added": 1,
+      "removed": 0,
+      "title": "func reset_crt",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/sim/galaxy.gd",
+    "kind": "modified",
+    "explanation": "Changed: Start Game starts again; The loading screen: the world you're bound for, and play's loading done first.",
+    "hunks": [
+     {
+      "diff": "@@ -693,8 +693,9 @@ func new_game_async\n \tprice_cache = {}\n \tsell_sum = {}\n \tsell_n = {}\n+\tvar ports := _trader_ports()   # (once for all of them: each trader scanning every station twice was 14 ms - a new game's 2400 took 35 s)\n \tfor i in TRADER_TARGET:\n-\t\t_spawn_trader()\n+\t\t_spawn_trader(_trader_port(ports))\n \t\tif Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:\n \t\t\tawait get_tree().process_frame\n \t\t\tt0 = Time.get_ticks_usec()",
+      "added": 2,
+      "removed": 1,
+      "title": "func new_game_async",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -730,22 +731,31 @@ ## A new game's economy warmed up a little a frame while it'\n const WARM_BUDGET_US := 1500   # (a frame's share while the game is played)\n \n func _warm_up_economy() -> void:\n+\tset_meta(\"warming\", true)   # (the loading screen waits for it - LoadVeil)\n \tvar ids := stations.keys()\n \tvar t0 := Time.get_ticks_usec()\n \tfor i in 60:\n \t\tfor sid in ids:\n \t\t\tif not stations.has(sid):\n+\t\t\t\tset_meta(\"warming\", false)\n \t\t\t\treturn   # (another game started meanwhile)\n \t\t\t_economy_tick_station(sid, false)\n-\t\t\tif Time.get_ticks_usec() - t0 > WARM_BUDGET_US:\n+\t\t\tif Time.get_ticks_usec() - t0 > _warm_budget():\n \t\t\t\tawait get_tree().process_frame\n \t\t\t\tt0 = Time.get_ticks_usec()\n \tfor sid in ids:\n \t\tif stations.has(sid):\n \t\t\t_note_prices(sid)\n-\t\tif Time.get_ticks_usec() - t0 > WARM_BUDGET_US:\n+\t\tif Time.get_ticks_usec() - t0 > _warm_budget():\n \t\t\tawait get_tree().process_frame\n \t\t\tt0 = Time.get_ticks_usec()\n+\tset_meta(\"warming\", false)\n+\n+\n+## The warm-up's share of a frame: more under a loading screen (nothing to play yet - it's done before you are).\n+func _warm_budget() -> int:\n+\tvar v := get_tree().root.get_node_or_null(\"LoadVeil\")\n+\treturn WARM_BUDGET_US * 6 if v != null and v.has_meta(\"shown\") else WARM_BUDGET_US\n \n \n func new_game(announce := true, map_only := false) -> void:",
+      "added": 11,
+      "removed": 2,
+      "title": "## A new game's economy warmed up a little a frame while it'",
+      "note": "+11 -2 lines."
+     },
+     {
+      "diff": "@@ -823,8 +833,9 @@ func _new_game_begin\n \tsell_sum = {}\n \tsell_n = {}\n \tif not map_only:\n+\t\tvar ports := _trader_ports()\n \t\tfor i in TRADER_TARGET:\n-\t\t\t_spawn_trader()\n+\t\t\t_spawn_trader(_trader_port(ports))\n \n \n func _new_game_end(announce: bool, map_only: bool) -> void:",
+      "added": 2,
+      "removed": 1,
+      "title": "func _new_game_begin",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -2013,6 +2024,8 @@ func _spawn_trader\n \t\t\tif station_owner(sid) != \"pirates\":\n \t\t\t\toptions.append(sid)\n \t\tat_station = _by_pads(options)\n+\tif not stations.has(at_station):\n+\t\treturn {}   # (no port to have one at - a galaxy still being made, or none but pirates')\n \tvar st: Dictionary = stations[at_station]\n \tvar pick := _rng.randf()\n \tvar role_name := \"trader\"",
+      "added": 2,
+      "removed": 0,
+      "title": "func _spawn_trader",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -2035,6 +2048,33 @@ func _spawn_trader\n \t\t\"legs\": [], \"t\": 0.0, \"live\": false, \"dest\": \"\"}\n \ttraders[id] = rec\n \treturn rec\n+\n+\n+## The ports a new trader may start at, for _trader_port: [ids, running total of their pads] - every station but the\n+## pirates', in the stations' order (the same picks _by_pads makes over them all, its sums worked out once).\n+func _trader_ports() -> Array:\n+\tvar ids: Array = []\n+\tvar cum := PackedInt32Array()\n+\tvar total := 0\n+\tfor sid in stations:\n+\t\tif station_owner(sid) == \"pirates\":\n+\t\t\tcontinue\n+\t\tvar p := pads_at(sid)\n+\t\tif p <= 0:\n+\t\t\tcontinue\n+\t\ttotal += p\n+\t\tids.append(sid)\n+\t\tcum.append(total)\n+\treturn [ids, cum]\n+\n+\n+## One of _trader_ports' ports, each as likely as its pads (\"\" when there are none).\n+func _trader_port(ports: Array) -> String:\n+\tvar cum: PackedInt32Array = ports[1]\n+\tif cum.is_empty():\n+\t\treturn \"\"\n+\tvar i := cum.bsearch(_rng.randi() % cum[-1], false)   # (the first whose running total passes the pick)\n+\treturn str(ports[0][i])\n \n \n ## One of the stations `ids`, each as likely as its pads (a palace's hall six times an ordinary port).",
+      "added": 27,
+      "removed": 0,
+      "title": "func _spawn_trader",
+      "note": "+27 -0 lines."
+     }
+    ],
+    "added": 44,
+    "removed": 4
+   },
+   {
+    "path": "scripts/ui/boot_veil.gd",
+    "kind": "new",
+    "explanation": "New: Loading screens of pictures from the game, tips, and one at the start.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,115 @@ \n+extends CanvasLayer\n+## The loading screen when the game starts (over the title, its first showing of a run - main_menu): the in-game\n+## pictures and tips (load_backdrop.gd) behind one bar - every bar of the title's background work merged (TitleWork.jobs:\n+## the pictures, the game's scenes, the characters made, the models and scripts, the 3D drawn once for its shaders, Talos),\n+## each kind an equal share, a kind done counting whole; the bar never goes back. The line under it: what's at work now.\n+## It lifts once nothing's at work for a moment (or after MAX_WAIT): the title then has it all in - a game starts sooner.\n+## Keys and clicks stop here meanwhile.\n+\n+const MAX_WAIT := 180.0   # s at the most\n+const QUIET := 1.0        # s with nothing at work before it lifts\n+const MIN_SHOW := 2.0     # s at the least (no flash)\n+\n+var work: Node            # the title's TitleWork (its jobs())\n+var _seen := {}           # job key -> its last fraction done\n+var _shown := 0.0\n+var _t := 0.0\n+var _quiet := 0.0\n+var _bar: ProgressBar\n+var _stage: Label\n+var _root: Control\n+var _closing := false\n+\n+\n+func _ready() -> void:\n+\tlayer = 127\n+\tprocess_mode = Node.PROCESS_MODE_ALWAYS\n+\t_root = Control.new()\n+\t_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)\n+\t_root.mouse_filter = Control.MOUSE_FILTER_STOP\n+\tadd_child(_root)\n+\tvar bg := ColorRect.new()\n+\tbg.color = Color(NeonTheme.BG, 1.0)\n+\tbg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)\n+\tbg.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t_root.add_child(bg)\n+\tvar bd: Control = load(\"res://scripts/ui/load_backdrop.gd\").new()\n+\tbd.name = \"Backdrop\"\n+\t_root.add_child(bd)\n+\tvar box := VBoxContainer.new()\n+\tbox.set_anchors_and_offsets_preset(Control.PRESET_CENTER)\n+\tbox.alignment = BoxContainer.ALIGNMENT_CENTER\n+\tbox.grow_horizontal = Control.GROW_DIRECTION_BOTH\n+\tbox.grow_vertical = Control.GROW_DIRECTION_BOTH\n+\tbox.add_theme_constant_override(\"separation\", 18)\n+\tbox.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t_root.add_child(box)\n+\tvar head := Label.new()\n+\thead.text = \"SPACE ATRAPOS\"\n+\thead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n+\thead.add_theme_font_size_override(\"font_size\", 40)\n+\thead.add_theme_color_override(\"font_color\", NeonTheme.CYAN)\n+\tbox.add_child(head)\n+\t_bar = ProgressBar.new()\n+\t_bar.custom_minimum_size = Vector2(620, 22)\n+\t_bar.max_value = 1.0\n+\t_bar.step = 0.0\n+\t_bar.show_percentage = false\n+\t_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER\n+\tvar back := NeonBox.new()\n+\tback.bg_color = Color(NeonTheme.BG, 0.9)\n+\tback.border_color = NeonTheme.HEAD\n+\tvar fill := NeonBox.new()\n+\tfill.bg_color = NeonTheme.CYAN\n+\tfill.border_color = NeonTheme.PINK\n+\tfill.light = 0.5\n+\t_bar.add_theme_stylebox_override(\"background\", back)\n+\t_bar.add_theme_stylebox_override(\"fill\", fill)\n+\tbox.add_child(_bar)\n+\t_stage = Label.new()\n+\t_stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n+\t_stage.add_theme_font_size_override(\"font_size\", 22)\n+\t_stage.add_theme_color_override(\"font_color\", Color(NeonTheme.HEAD, 0.85))\n+\t_stage.text = \"Starting\"\n+\tbox.add_child(_stage)\n+\n+\n+func _input(event: InputEvent) -> void:\n+\tif not _closing and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton):\n+\t\tget_viewport().set_input_as_handled()   # (the title waits under it)\n+\n+\n+func _process(delta: float) -> void:\n+\tif _closing:\n+\t\treturn\n+\t_t += delta\n+\tvar jobs: Array = work.jobs() if work != null and is_instance_valid(work) and work.has_method(\"jobs\") else []\n+\tvar now := {}\n+\tfor j: Array in jobs:\n+\t\tvar total := float(j[3])\n+\t\tnow[j[0]] = clampf(float(j[2]) / total, 0.0, 1.0) if total > 0.0 else 0.0\n+\tfor k in _seen.keys():\n+\t\tif not now.has(k):\n+\t\t\t_seen[k] = 1.0   # (done)\n+\tfor k in now:\n+\t\t_seen[k] = maxf(float(_seen.get(k, 0.0)), float(now[k]))\n+\tvar share := 0.0\n+\tfor k in _seen:\n+\t\tshare += float(_seen[k])\n+\tvar target := share / float(_seen.size()) if not _seen.is_empty() else 0.0\n+\tif jobs.is_empty():\n+\t\t_quiet += delta\n+\t\ttarget = maxf(target, minf(1.0, _quiet / QUIET))\n+\t\t_stage.text = \"Ready\"\n+\telse:\n+\t\t_quiet = 0.0\n+\t\tvar j: Array = jobs[0]\n+\t\t_stage.text = \"%s  \u00b7  %d / %d\" % [j[1], int(j[2]), int(j[3])] if int(j[3]) > 0 and str(j[0]) != \"talos\" else str(j[1])\n+\t_shown = maxf(_shown, move_toward(_shown, target, delta * 1.5))\n+\t_bar.value = _shown\n+\tif (_quiet >= QUIET and _t >= MIN_SHOW) or _t >= MAX_WAIT:\n+\t\t_closing = true\n+\t\t_bar.value = 1.0\n+\t\tvar tw := create_tween()\n+\t\ttw.tween_property(_root, \"modulate:a\", 0.0, 0.3)\n+\t\ttw.tween_callback(queue_free)",
+      "added": 115,
+      "removed": 0,
+      "title": "Lines 1,115",
+      "note": "+115 -0 lines."
+     }
+    ],
+    "added": 115,
+    "removed": 0
+   },
+   {
+    "path": "scripts/ui/load_backdrop.gd",
+    "kind": "new",
+    "explanation": "New: The loading screen: the world you're bound for, and play's loading done first; The loading screen: a slideshow of the galaxy's worlds; Loading screens of pictures from the game, tips, and one at the start.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,173 @@ \n+extends Control\n+## The loading screens' background (LoadVeil when a game starts from the title; the boot screen when the game itself\n+## starts - scripts/ui/boot_veil.gd): pictures taken inside the game (assets/loading/: SHOTS - the worlds and their towns,\n+## on foot and from the air) cut from one to the next every SLIDE (12) seconds (real time: a slow loading frame never holds it\n+## back), no fades; the place and a line about its world in the upper left; along the bottom a tip on how to play - a\n+## different one each picture (the tutorial's own steps - CosmosTutor.STEPS - and EXTRA_TIPS). The first picture is of\n+## where you're bound (set_place) when there's one of it. Each next picture is loaded on a loader thread meanwhile.\n+\n+const SLIDE := 12.0   # s each (a picture and its tip)\n+\n+## [file under assets/loading/, the place, its world's id (Planets)]\n+const SHOTS := [\n+\t[\"mochlos_field.jpg\", \"Mochlos's landing field\", \"thalassa\"],\n+\t[\"mochlos_air.jpg\", \"Over Mochlos\", \"thalassa\"],\n+\t[\"akrotiri.jpg\", \"The fire hills of Akrotiri\", \"akrotiri\"],\n+\t[\"kamares.jpg\", \"The crystal plains of Kamares\", \"selene\"],\n+\t[\"mochlos_1.jpg\", \"The meadows by Mochlos\", \"thalassa\"],\n+\t[\"ida.jpg\", \"The snowfields of Ida\", \"krystallos\"],\n+\t[\"akrotiri_air.jpg\", \"Over Akrotiri's lava seas\", \"akrotiri\"],\n+\t[\"mochlos_air2.jpg\", \"Mochlos from the hills\", \"thalassa\"],\n+\t[\"kamares_2.jpg\", \"Kamares's coral spires\", \"selene\"],\n+\t[\"ida_air.jpg\", \"Over Ida's dark forests\", \"krystallos\"],\n+]\n+const DIR := \"res://assets/loading/\"\n+\n+## Tips beyond the tutorial's steps.\n+const EXTRA_TIPS := [\n+\t\"F1 opens the guide: every control, every system of the game.\",\n+\t\"Tab opens the Automaton - your map, cargo, gear and missions.\",\n+\t\"Esc opens the menu: save, load, settings - the game pauses meanwhile.\",\n+\t\"L hides the event log; it keeps what happened, with the time.\",\n+\t\"F2 hides the tutorial's panel - or shows it again.\",\n+\t\"Every ship can be boarded: walk up its ramp at the stern.\",\n+]\n+\n+var _i := 0                 # the picture showing (in _order)\n+var _order: Array = []      # SHOTS' indices, in the order shown\n+var _tips: Array = []\n+var _tip_i := 0\n+var _shown_at := 0\n+var _next_path := \"\"        # the picture being loaded for the next cut\n+var _pic: TextureRect\n+var _label: Label\n+var _desc: Label\n+var _tip: Label\n+\n+\n+func _ready() -> void:\n+\tmouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tset_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)\n+\t_pic = TextureRect.new()\n+\t_pic.name = \"Picture\"\n+\t_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t_pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)\n+\t_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE\n+\t_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED\n+\tadd_child(_pic)\n+\tvar shade := ColorRect.new()   # (a little darker: the words read over any picture)\n+\tshade.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tshade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)\n+\tshade.color = Color(NeonTheme.BG, 0.25)\n+\tadd_child(shade)\n+\tadd_child(_plate(\"Plate\"))\n+\tadd_child(_plate(\"InfoPlate\"))\n+\tadd_child(_plate(\"TipPlate\"))\n+\t_label = Label.new()\n+\t_label.add_theme_font_size_override(\"font_size\", 28)\n+\t_label.add_theme_color_override(\"font_color\", Color(NeonTheme.CYAN, 0.95))\n+\tadd_child(_label)\n+\t_desc = Label.new()\n+\t_desc.add_theme_font_size_override(\"font_size\", 18)\n+\t_desc.add_theme_color_override(\"font_color\", Color(NeonTheme.HEAD, 0.9))\n+\t_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\n+\t_desc.custom_minimum_size = Vector2(520, 0)\n+\tadd_child(_desc)\n+\t_tip = Label.new()\n+\t_tip.add_theme_font_size_override(\"font_size\", 20)\n+\t_tip.add_theme_color_override(\"font_color\", Color(NeonTheme.HEAD, 0.95))\n+\t_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\n+\t_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\n+\tadd_child(_tip)\n+\tfor st in CosmosTutor.STEPS:\n+\t\t_tips.append(\"%s: %s\" % [st[1], st[2]])\n+\t_tips.append_array(EXTRA_TIPS)\n+\t_tips.shuffle()\n+\t_order = range(SHOTS.size())\n+\t_order.shuffle()\n+\tresized.connect(_layout)\n+\t_cut(0)\n+\n+\n+func _plate(nm: String) -> Panel:\n+\tvar plate := Panel.new()\n+\tplate.name = nm\n+\tplate.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tvar sb := StyleBoxFlat.new()\n+\tsb.bg_color = Color(NeonTheme.BG, 0.72)\n+\tsb.set_corner_radius_all(12)\n+\tplate.add_theme_stylebox_override(\"panel\", sb)\n+\treturn plate\n+\n+\n+## Where you're bound: a picture of that world first, if there's one. (The system isn't pictured.)\n+func set_place(_system_id: String, planet_id: String) -> void:\n+\tfor k in _order.size():\n+\t\tif str(SHOTS[_order[k]][2]) == planet_id:\n+\t\t\tvar at: int = _order[k]\n+\t\t\t_order.remove_at(k)\n+\t\t\t_order.insert(_i, at)\n+\t\t\t_cut(_i)\n+\t\t\treturn\n+\n+\n+## Shows picture `k` of the order now - its place, its world's line, the next tip - and asks for the one after.\n+func _cut(k: int) -> void:\n+\t_i = k % _order.size()\n+\tvar shot: Array = SHOTS[_order[_i]]\n+\tvar path: String = DIR + str(shot[0])\n+\tvar tex: Texture2D = null\n+\tif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:\n+\t\ttex = ResourceLoader.load_threaded_get(path)\n+\telif ResourceLoader.exists(path):\n+\t\ttex = load(path)   # (the first, or one not in yet: small - 80 KB)\n+\t_pic.texture = tex\n+\tvar rec: Dictionary = Planets.get_planet(str(shot[2]))\n+\t_label.text = str(shot[1]).to_upper()\n+\t_desc.text = \"%s - %s\" % [str(rec.get(\"name\", \"\")), str(rec.get(\"desc\", \"\"))] if not rec.is_empty() else \"\"\n+\t_tip.text = \"TIP  \u00b7  \" + str(_tips[_tip_i % _tips.size()])\n+\t_tip_i += 1\n+\t_shown_at = Time.get_ticks_msec()\n+\t_next_path = DIR + str(SHOTS[_order[(_i + 1) % _order.size()]][0])\n+\tif ResourceLoader.exists(_next_path) and not ResourceLoader.has_cached(_next_path) \\\n+\t\t\tand ResourceLoader.load_threaded_get_status(_next_path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:\n+\t\tResourceLoader.load_threaded_request(_next_path)\n+\t_layout()\n+\n+\n+func _layout() -> void:\n+\tvar s := size if size != Vector2.ZERO else get_viewport_rect().size\n+\tvar plate := get_node_or_null(\"Plate\")\n+\tif plate:   # (behind the loading screen's own words - its title, bar and stage - in the middle)\n+\t\tplate.size = Vector2(760, 200)\n+\t\tplate.position = s * 0.5 - plate.size * 0.5\n+\tif _label == null:\n+\t\treturn\n+\tvar tw := minf(s.x - 160.0, 1100.0)\n+\t_tip.custom_minimum_size = Vector2(tw, 0)\n+\t_tip.size = Vector2(tw, 0)   # (its width first: a wrapped label's height follows from it)\n+\tvar th := float(maxi(_tip.get_line_count(), 1) * _tip.get_line_height()) + 4.0\n+\t_tip.size = Vector2(tw, th)\n+\t_tip.position = Vector2((s.x - tw) * 0.5, s.y - 40.0 - th)\n+\tvar tp := get_node(\"TipPlate\") as Panel\n+\ttp.position = _tip.position - Vector2(18, 12)\n+\ttp.size = Vector2(tw + 36, th + 24)\n+\t_label.position = Vector2(48, 48)\n+\t_desc.position = Vector2(48, 88)\n+\t_desc.reset_size()\n+\tvar ip := get_node(\"InfoPlate\") as Panel\n+\tip.position = Vector2(32, 36)\n+\tip.size = Vector2(maxf(560.0, _label.get_combined_minimum_size().x + 32.0), 64.0 + _desc.get_combined_minimum_size().y)\n+\n+\n+func _process(_delta: float) -> void:\n+\tif Time.get_ticks_msec() - _shown_at < int(SLIDE * 1000.0):\n+\t\treturn\n+\tif ResourceLoader.load_threaded_get_status(_next_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:\n+\t\treturn   # (the next picture not in yet: a moment more on this one, never a frame stopped for it)\n+\t_cut(_i + 1)\n+\n+\n+func _exit_tree() -> void:\n+\tif _next_path != \"\" and ResourceLoader.load_threaded_get_status(_next_path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:\n+\t\tResourceLoader.load_threaded_get(_next_path)   # (a loader thread's request always collected)",
+      "added": 173,
+      "removed": 0,
+      "title": "Lines 1,173",
+      "note": "+173 -0 lines."
+     }
+    ],
+    "added": 173,
+    "removed": 0
+   },
+   {
+    "path": "scripts/ui/main_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: A loading screen when a game starts; the tutorial from its first step; Loading screens of pictures from the game, tips, and one at the start.",
+    "hunks": [
+     {
+      "diff": "@@ -140,6 +140,12 @@ func _ready\n \t\t# The corners: what's at work in the background (lower left), the version and the work to do (right).\n \t\t_work = TitleWork.new()\n \t\tadd_child(_work)\n+\t\tif not Engine.has_meta(\"booted\"):   # (the game's start: a loading screen over the title till its background work's done)\n+\t\t\tEngine.set_meta(\"booted\", true)\n+\t\t\tvar bv: CanvasLayer = load(\"res://scripts/ui/boot_veil.gd\").new()\n+\t\t\tbv.name = \"BootVeil\"\n+\t\t\tbv.work = _work\n+\t\t\tadd_child(bv)\n \t\t_progress = TitleProgress.new()\n \t\tadd_child(_progress)\n ",
+      "added": 6,
+      "removed": 0,
+      "title": "func _ready",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -318,12 +324,12 @@ func _on_space3d\n func _on_space3d(continue_save := false) -> void:\n \tCosmos.arrive_from = \"\"\n \tif continue_save:\n-\t\tLoadVeil.change_to(Cosmos.SCENE, \"Continue\", func(_progress): CosmosGame.begin(true), \"Loading your save\")\n+\t\tLoadVeil.change_to(Cosmos.SCENE, \"Continue\", func(_progress): CosmosGame.begin(true), \"Loading your save\", true)\n \telse:\n \t\tLoadVeil.change_to(Cosmos.SCENE, \"New game\", func(progress):\n \t\t\tawait Galaxy.new_game_async(progress, true)\n \t\t\tCosmosGame.begin(false)\n-\t\t\tCosmosGame.start_on_foot(), \"Charting the galaxy\")   # (a new game: on foot on Amnissos, no ship yet)\n+\t\t\tCosmosGame.start_on_foot(), \"Charting the galaxy\", true)   # (a new game: on foot on Amnissos, no ship yet)\n \n \n func _on_save() -> void:",
+      "added": 2,
+      "removed": 2,
+      "title": "func _on_space3d",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/game/cosmos_tutor.gd",
+    "kind": "modified",
+    "explanation": "Changed: A loading screen when a game starts; the tutorial from its first step.",
+    "hunks": [
+     {
+      "diff": "@@ -155,6 +155,14 @@ func on_event\n \t\t\t\tcomplete(\"build\")\n \n \n+## A move key held (or the stick pushed).\n+static func _moving() -> bool:\n+\tfor a in [\"forward\", \"back\", \"left\", \"right\", \"strafe_left\"]:\n+\t\tif Input.is_action_pressed(a):\n+\t\t\treturn true\n+\treturn Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)).length() > 0.3\n+\n+\n ## Polled twice a second: what's seen rather than told - walking, the jet thrusters,\n ## ore in your pack, the drive, a ship got some other way.\n func _process(delta: float) -> void:",
+      "added": 8,
+      "removed": 0,
+      "title": "func on_event",
+      "note": "+8 -0 lines."
+     },
+     {
+      "diff": "@@ -166,7 +174,7 @@ func _process\n \tif w:   # (every frame: the way walked - not a jump of the world's origin - and a moment's jet)\n \t\tif _start != Vector3.INF:\n \t\t\tvar step := w.global_position.distance_to(_start)\n-\t\t\tif step < 5.0:\n+\t\t\tif step < 5.0 and _moving():   # (your walking only: not the drop to the ground nor the ground settling under you as the world builds - those \"found your feet\" before a key was pressed)\n \t\t\t\t_walked += step\n \t\t_start = w.global_position\n \t\tif w.get(\"jetting\"):",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/models/cosmos_warm.gd",
+    "kind": "modified",
+    "explanation": "Changed: No more crashes at the title.",
+    "hunks": [
+     {
+      "diff": "@@ -456,21 +456,32 @@ static func tick_loads\n \treturn all\n \n \n-## GAME_SCRIPTS loaded on threads - asked for only once the warm-up's builds on workers are all taken (Engine meta\n-## \"warm_built\"): many scripts compiled while the creatures' meshes were made emptied them. True when all are in.\n+## GAME_SCRIPTS loaded - once the warm-up's builds on workers are all taken (Engine meta \"warm_built\": many scripts\n+## compiled while the creatures' meshes were made emptied them) - on the MAIN thread, a few a call (GS_BUDGET_US):\n+## loaded on loader threads, many at once beside the title's other loads, they crashed the game now and then at the\n+## title (a text resource parsed corrupt - \"Error when trying to parse Variant\" - then a native crash). True when all are in.\n static func _game_scripts() -> bool:\n \tif OS.has_feature(\"web\") or not Engine.has_meta(\"warm_built\") or Engine.has_meta(\"warm_gs_in\"):\n \t\treturn true\n-\tif not Engine.has_meta(\"warm_gs_asked\"):\n-\t\tEngine.set_meta(\"warm_gs_asked\", true)\n-\t\t_ask(GAME_SCRIPTS)\n-\tvar all := true\n-\tfor path: String in GAME_SCRIPTS:\n-\t\tif not _take(path):\n-\t\t\tall = false\n-\tif all:\n+\tvar i := int(Engine.get_meta(\"warm_gs_i\", 0))\n+\tvar t0 := Time.get_ticks_usec()\n+\twhile i < GAME_SCRIPTS.size() and Time.get_ticks_usec() - t0 < GS_BUDGET_US:\n+\t\tvar path: String = GAME_SCRIPTS[i]\n+\t\ti += 1\n+\t\tif _pre.has(path) or not ResourceLoader.exists(path):\n+\t\t\tcontinue\n+\t\tif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:\n+\t\t\ti -= 1   # (asked for on a thread before - an older run of this code: waited for, not loaded twice at once)\n+\t\t\tbreak\n+\t\t_pre[path] = load(path)\n+\tEngine.set_meta(\"warm_gs_i\", i)\n+\tif i >= GAME_SCRIPTS.size():\n \t\tEngine.set_meta(\"warm_gs_in\", true)\n-\treturn all\n+\t\treturn true\n+\treturn false\n+\n+\n+const GS_BUDGET_US := 4000   # (GAME_SCRIPTS: a frame's share of their loading)\n \n \n ## (One path) Loaded (now kept in _pre) - or not being loaded at all.",
+      "added": 22,
+      "removed": 11,
+      "title": "static func tick_loads",
+      "note": "+22 -11 lines."
+     }
+    ],
+    "added": 22,
+    "removed": 11
+   },
+   {
+    "path": "scripts/world/models/lod_morph.gd",
+    "kind": "modified",
+    "explanation": "Changed: No more crashes at the title.",
+    "hunks": [
+     {
+      "diff": "@@ -92,16 +92,14 @@ static func cached\n \t\treturn have\n \tvar path := CACHE_DIR.path_join(key + \".bin\")\n \tif FileAccess.file_exists(path):\n-\t\tvar f := FileAccess.open(path, FileAccess.READ)\n-\t\tif f != null:\n-\t\t\tvar v = f.get_var()\n-\t\t\tf.close()\n-\t\t\tif v is Dictionary and int((v as Dictionary).get(\"v\", -1)) == CACHE_FORMAT:\n-\t\t\t\tvar d: Dictionary = v\n-\t\t\t\td.erase(\"v\")\n-\t\t\t\t_remember(key, d)\n-\t\t\t\thits += 1\n-\t\t\t\treturn d\n+\t\tvar v: Variant = _read(path)\n+\t\tif v is Dictionary and int((v as Dictionary).get(\"v\", -1)) == CACHE_FORMAT:\n+\t\t\tvar d: Dictionary = v\n+\t\t\td.erase(\"v\")\n+\t\t\t_remember(key, d)\n+\t\t\thits += 1\n+\t\t\treturn d\n+\t\tDirAccess.remove_absolute(path)   # (not whole, or not ours: made again below)\n \tvar r := chain(arrays, stop)\n \tif not stop.is_empty() and stop[0]:\n \t\treturn r",
+      "added": 8,
+      "removed": 10,
+      "title": "static func cached",
+      "note": "+8 -10 lines."
+     },
+     {
+      "diff": "@@ -112,14 +110,65 @@ static func cached\n \t_remember(key, keep)\n \tmade += 1\n \tDirAccess.make_dir_recursive_absolute(CACHE_DIR)\n-\tvar f := FileAccess.open(path + \".tmp\", FileAccess.WRITE)\n-\tif f != null:\n-\t\tvar out := keep.duplicate()\n-\t\tout[\"v\"] = CACHE_FORMAT\n-\t\tf.store_var(out)\n+\tvar out := keep.duplicate()\n+\tout[\"v\"] = CACHE_FORMAT\n+\t_write(path, out)\n+\treturn keep\n+\n+\n+const MAGIC := \"LODC\"\n+\n+\n+## A cache file: MAGIC, the payload's length and md5, the payload (var_to_bytes) - written to a temp file of this\n+## thread's own, then renamed into place: whole or not at all. (Two workers making the same mesh once wrote one shared\n+## temp file at the same time - their bytes mixed, a broken file kept, and reading it crashed the game at every start.)\n+static func _write(path: String, value: Variant) -> void:\n+\tvar bytes := var_to_bytes(value)\n+\tvar tmp := \"%s.%d.tmp\" % [path, OS.get_thread_caller_id()]\n+\tvar f := FileAccess.open(tmp, FileAccess.WRITE)\n+\tif f == null:\n+\t\treturn\n+\tf.store_buffer(MAGIC.to_ascii_buffer())\n+\tf.store_32(bytes.size())\n+\tf.store_buffer(_md5(bytes))\n+\tf.store_buffer(bytes)\n+\tf.close()\n+\tDirAccess.rename_absolute(tmp, path)\n+\n+\n+## A cache file's value - or null when it isn't whole and right (its length and checksum checked before it's decoded:\n+## a broken file is never handed to the decoder).\n+static func _read(path: String) -> Variant:\n+\tvar f := FileAccess.open(path, FileAccess.READ)\n+\tif f == null:\n+\t\treturn null\n+\tvar n := f.get_length()\n+\tif n < 24:\n+\t\treturn null\n+\tif f.get_buffer(4).get_string_from_ascii() != MAGIC:   # (a file from before the checksums: its length checked, then read)\n+\t\tf.seek(0)\n+\t\tif n < 8 or f.get_32() != n - 4:\n+\t\t\treturn null\n+\t\tf.seek(0)\n+\t\tvar old: Variant = f.get_var()\n \t\tf.close()\n-\t\tDirAccess.rename_absolute(path + \".tmp\", path)   # (whole or not at all: another run never reads half a file)\n-\treturn keep\n+\t\treturn old\n+\tvar size := f.get_32()\n+\tif size != n - 24:\n+\t\treturn null\n+\tvar sum := f.get_buffer(16)\n+\tvar bytes := f.get_buffer(size)\n+\tf.close()\n+\tif bytes.size() != size or _md5(bytes) != sum:\n+\t\treturn null\n+\treturn bytes_to_var(bytes)\n+\n+\n+static func _md5(b: PackedByteArray) -> PackedByteArray:\n+\tvar h := HashingContext.new()\n+\th.start(HashingContext.HASH_MD5)\n+\th.update(b)\n+\treturn h.finish()\n \n \n ## A mesh's key in the cache: its arrays' bytes and the simplifier's settings, hashed.",
+      "added": 58,
+      "removed": 7,
+      "title": "static func cached",
+      "note": "+58 -7 lines."
+     }
+    ],
+    "added": 66,
+    "removed": 17
+   },
+   {
+    "path": "scripts/world/space/planet_shape.gd",
+    "kind": "modified",
+    "explanation": "Changed: Towns' level ground, safe while it changes.",
+    "hunks": [
+     {
+      "diff": "@@ -139,44 +139,59 @@ ## runs hundreds of times a frame.\n \n ## [unit dir, cos in, cos out, height, cos clear, (a sixth: its canals' dug ground - TownPlaces.ground - or true: level round the world, a harbour's quay)] per town.\n func set_flats(list: Array) -> void:\n+\t# (built in locals and put in place at the end: workers read these while a planet's flats change - a grid half\n+\t# filled, or emptied, read out of bounds)\n+\tvar fdir := PackedVector3Array()\n+\tvar fin := PackedFloat32Array()\n+\tvar fout := PackedFloat32Array()\n+\tvar fh := PackedFloat32Array()\n+\tvar fclear := PackedFloat32Array()\n+\tvar fdug: Array = []\n+\tvar fround := PackedByteArray()\n+\tfor f in list:\n+\t\tfdir.append(f[0])\n+\t\tfin.append(float(f[1]))\n+\t\tfout.append(float(f[2]))\n+\t\tfh.append(radius + float(f[3]))\n+\t\tfclear.append(float(f[4]))\n+\t\tvar g: Variant = f[5] if f.size() > 5 else null\n+\t\tfdug.append([g[\"x\"], g[\"z\"], g[\"dug\"], float(g[\"depth\"]), g.get(\"out\", PackedFloat32Array()), g.get(\"cut\", PackedFloat32Array()), g.get(\"mouth\", [])] if g is Dictionary else null)\n+\t\tfround.append(1 if g is bool and g else 0)\n+\tvar grid: Array = []\n+\tif not fdir.is_empty():\n+\t\t# (a grid of the directions' cube: each cell the flats that can reach it - height() checks those, not every town and harbour)\n+\t\tgrid.resize(FGRID * FGRID * FGRID)\n+\t\tvar cell := 2.0 / FGRID\n+\t\tfor i in fdir.size():\n+\t\t\tvar reach := 2.0 * sin(acos(clampf(minf(fout[i], fclear[i]), -1.0, 1.0)) * 0.5) + cell * 0.87\n+\t\t\tvar c0: Vector3 = fdir[i]\n+\t\t\tvar lo := Vector3i(((c0 - Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))\n+\t\t\tvar hi := Vector3i(((c0 + Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))\n+\t\t\tfor x in range(lo.x, hi.x + 1):\n+\t\t\t\tfor y in range(lo.y, hi.y + 1):\n+\t\t\t\t\tfor z in range(lo.z, hi.z + 1):\n+\t\t\t\t\t\tvar mid := Vector3(x + 0.5, y + 0.5, z + 0.5) * cell - Vector3.ONE\n+\t\t\t\t\t\tif mid.distance_to(c0) > reach:\n+\t\t\t\t\t\t\tcontinue\n+\t\t\t\t\t\tvar k := (x * FGRID + y) * FGRID + z\n+\t\t\t\t\t\tvar l: PackedInt32Array = grid[k] if grid[k] != null else PackedInt32Array()\n+\t\t\t\t\t\tl.append(i)\n+\t\t\t\t\t\tgrid[k] = l   # (a packed array is a value: put back)\n+\t# (the lists first, the grid last: flats only grow on a world - towns, then their harbours after - so a reader on the\n+\t# old grid still finds its indices in the new lists. The old ones are kept, never freed: a worker copying one as it's\n+\t# replaced would take up a freed array - a crash)\n+\tvar kept: Array = get_meta(\"flats_kept\", [])\n+\tkept.append([flats, _fdir, _fin, _fout, _fh, _fclear, _fdug, _fround, _fgrid])\n+\tset_meta(\"flats_kept\", kept)\n \tflats = list\n-\t_fdir.clear()\n-\t_fin.clear()\n-\t_fout.clear()\n-\t_fh.clear()\n-\t_fclear.clear()\n-\t_fdug = []\n-\t_fround.clear()\n-\tfor f in list:\n-\t\t_fdir.append(f[0])\n-\t\t_fin.append(float(f[1]))\n-\t\t_fout.append(float(f[2]))\n-\t\t_fh.append(radius + float(f[3]))\n-\t\t_fclear.append(float(f[4]))\n-\t\tvar g: Variant = f[5] if f.size() > 5 else null\n-\t\t_fdug.append([g[\"x\"], g[\"z\"], g[\"dug\"], float(g[\"depth\"]), g.get(\"out\", PackedFloat32Array()), g.get(\"cut\", PackedFloat32Array()), g.get(\"mouth\", [])] if g is Dictionary else null)\n-\t\t_fround.append(1 if g is bool and g else 0)\n-\t_fgrid = []\n-\tif _fdir.is_empty():\n-\t\treturn\n-\t# (a grid of the directions' cube: each cell the flats that can reach it - height() checks those, not every town and harbour)\n-\t_fgrid.resize(FGRID * FGRID * FGRID)\n-\tvar cell := 2.0 / FGRID\n-\tfor i in _fdir.size():\n-\t\tvar reach := 2.0 * sin(acos(clampf(minf(_fout[i], _fclear[i]), -1.0, 1.0)) * 0.5) + cell * 0.87\n-\t\tvar c0: Vector3 = _fdir[i]\n-\t\tvar lo := Vector3i(((c0 - Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))\n-\t\tvar hi := Vector3i(((c0 + Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))\n-\t\tfor x in range(lo.x, hi.x + 1):\n-\t\t\tfor y in range(lo.y, hi.y + 1):\n-\t\t\t\tfor z in range(lo.z, hi.z + 1):\n-\t\t\t\t\tvar mid := Vector3(x + 0.5, y + 0.5, z + 0.5) * cell - Vector3.ONE\n-\t\t\t\t\tif mid.distance_to(c0) > reach:\n-\t\t\t\t\t\tcontinue\n-\t\t\t\t\tvar k := (x * FGRID + y) * FGRID + z\n-\t\t\t\t\tvar l: PackedInt32Array = _fgrid[k] if _fgrid[k] != null else PackedInt32Array()\n-\t\t\t\t\tl.append(i)\n-\t\t\t\t\t_fgrid[k] = l   # (a packed array is a value: put back)\n+\t_fdir = fdir\n+\t_fin = fin\n+\t_fout = fout\n+\t_fh = fh\n+\t_fclear = fclear\n+\t_fdug = fdug\n+\t_fround = fround\n+\t_fgrid = grid\n \n \n const FGRID := 24",
+      "added": 52,
+      "removed": 37,
+      "title": "## runs hundreds of times a frame.",
+      "note": "+52 -37 lines."
+     },
+     {
+      "diff": "@@ -185,12 +200,13 @@ func set_flats\n \n ## The flats that can reach direction `d` (indices, in order) - or null: none.\n func _flats_at(d: Vector3) -> Variant:\n-\tif _fgrid.is_empty():\n+\tvar grid := _fgrid   # (one read: set_flats may swap it meanwhile, on another thread)\n+\tif grid.size() != FGRID * FGRID * FGRID:\n \t\treturn null\n \tvar x := clampi(int((d.x + 1.0) * 0.5 * FGRID), 0, FGRID - 1)\n \tvar y := clampi(int((d.y + 1.0) * 0.5 * FGRID), 0, FGRID - 1)\n \tvar z := clampi(int((d.z + 1.0) * 0.5 * FGRID), 0, FGRID - 1)\n-\treturn _fgrid[(x * FGRID + y) * FGRID + z]\n+\treturn grid[(x * FGRID + y) * FGRID + z]\n \n \n var _cont := FastNoiseLite.new()",
+      "added": 3,
+      "removed": 2,
+      "title": "func set_flats",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -917,16 +933,24 @@ func _ground\n \tvar near: Variant = _flats_at(d)\n \tif near == null:\n \t\treturn h\n+\tvar fdir := _fdir   # (each list read once: set_flats may swap them meanwhile, on the main thread)\n+\tvar fout := _fout\n+\tvar fin := _fin\n+\tvar fh := _fh\n+\tvar fround := _fround\n+\tvar fdug := _fdug\n \tfor i: int in near:\n-\t\tvar c := d.dot(_fdir[i])\n-\t\tif c > _fout[i]:   # (the town's plane, through its middle, flat - not round; a harbour's: round, level with its sea)\n-\t\t\th = lerpf(h, (_fh[i] if _fround[i] == 1 else _fh[i] / c) - radius, smoothstep(_fout[i], _fin[i], c))\n-\t\t\tif _fdug[i] != null:   # (its canals: the ground dug out under them)\n-\t\t\t\tvar g: Array = _fdug[i]\n-\t\t\t\tvar k := _fh[i] / c\n+\t\tif i >= fdir.size() or i >= fout.size() or i >= fh.size() or i >= fdug.size() or i >= fround.size() or i >= fin.size():\n+\t\t\tcontinue   # (an old grid's index past fewer flats: a world's harbours made again)\n+\t\tvar c := d.dot(fdir[i])\n+\t\tif c > fout[i]:   # (the town's plane, through its middle, flat - not round; a harbour's: round, level with its sea)\n+\t\t\th = lerpf(h, (fh[i] if fround[i] == 1 else fh[i] / c) - radius, smoothstep(fout[i], fin[i], c))\n+\t\t\tif fdug[i] != null:   # (its canals: the ground dug out under them)\n+\t\t\t\tvar g: Array = fdug[i]\n+\t\t\t\tvar k := fh[i] / c\n \t\t\t\tvar lx := d.dot(g[0]) * k\n \t\t\t\tvar lz := d.dot(g[1]) * k\n-\t\t\t\tif c > _fin[i]:\n+\t\t\t\tif c > fin[i]:\n \t\t\t\t\tvar r: PackedFloat32Array = g[2]\n \t\t\t\t\tfor j in range(0, r.size(), 4):\n \t\t\t\t\t\tif lx > r[j] and lz > r[j + 1] and lx < r[j + 2] and lz < r[j + 3]:",
+      "added": 15,
+      "removed": 7,
+      "title": "func _ground",
+      "note": "+15 -7 lines."
+     },
+     {
+      "diff": "@@ -934,10 +958,10 @@ func _ground\n \t\t\t\t\t\t\tbreak\n \t\t\t\tif sea == 1 and g.size() > 5:   # (a world with rivers: a Minoan city's outlet - TownCanal - and the river's cut on from it)\n \t\t\t\t\tvar o: PackedFloat32Array = g[4]\n-\t\t\t\t\tif c > _fin[i]:\n+\t\t\t\t\tif c > fin[i]:\n \t\t\t\t\t\tfor j in range(0, o.size(), 4):\n \t\t\t\t\t\t\tif lx > o[j] and lz > o[j + 1] and lx < o[j + 2] and lz < o[j + 3]:\n-\t\t\t\t\t\t\t\th = minf(h, _fh[i] / c - radius - float(g[3]))\n+\t\t\t\t\t\t\t\th = minf(h, fh[i] / c - radius - float(g[3]))\n \t\t\t\t\t\t\t\tbreak\n \t\t\t\t\tvar q: PackedFloat32Array = g[5]\n \t\t\t\t\tif q.size() == 5 and lx > q[0] and lz > q[1] and lx < q[2] and lz < q[3]:",
+      "added": 2,
+      "removed": 2,
+      "title": "func _ground",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -1225,8 +1249,10 @@ func cleared\n func cleared(d: Vector3) -> bool:\n \tvar near: Variant = _flats_at(d)\n \tif near != null:\n+\t\tvar fdir := _fdir\n+\t\tvar fclear := _fclear\n \t\tfor i: int in near:\n-\t\t\tif d.dot(_fdir[i]) > _fclear[i]:\n+\t\t\tif i < fdir.size() and i < fclear.size() and d.dot(fdir[i]) > fclear[i]:\n \t\t\t\treturn true\n \tvar wt := water\n \treturn wt != null and wt.covered(d)   # (and its lakes and rivers, their very edges)",
+      "added": 3,
+      "removed": 1,
+      "title": "func cleared",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 75,
+    "removed": 49
+   },
+   {
+    "path": "shaders/world/arachne.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -6,6 +6,10 @@ \n // a glare).\n shader_type spatial;\n render_mode unshaded, blend_mix, cull_disabled, depth_draw_always, shadows_disabled, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler3D noise_tex : filter_linear, repeat_enable;\n uniform float min_px = 0.0016;      // a thread never thinner than this x its distance (a pixel or so at 1080p)",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 6,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -47,7 +51,7 @@ \n \tvec3 lit = COLOR.rgb * (key * 0.4 + fill + 0.015) * key_col + key_col * (rim * (0.1 + gloss * 0.18) * thin + spec * 0.45);\n \tvec3 col = lit * shadow;\n \tcol = mix(mist * shadow, col, mix(0.35, 1.0, fogk));\n-\tfloat wisp = texture(noise_tex, v_world * 0.004 + vec3(0.0, TIME * 0.01, 0.0)).r;   // (cloud drifting in front)\n+\tfloat wisp = texture(noise_tex, v_world * 0.004 + vec3(0.0, game_time * 0.01, 0.0)).r;   // (cloud drifting in front)\n \tfloat a = shadow * mix(0.6, 1.0, fogk) * mix(0.9, 1.0, smoothstep(0.3, 0.7, wisp));\n \tif (UV.y > 0.5) {\n \t\tfloat r = length(UV2);",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 51,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/arachne_acid.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // thins it away. Its size is the node's scale.\n shader_type spatial;\n render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler3D noise_tex : filter_linear, repeat_enable;\n uniform vec3 col : source_color = vec3(0.55, 1.0, 0.12);",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -18,8 +22,8 @@ \n void fragment() {\n \tvec2 q = UV * 2.0 - 1.0;\n \tfloat r = length(q);\n-\tfloat n = texture(noise_tex, vec3(UV * 1.7 + swirl, TIME * 0.18 + swirl)).r * 0.6\n-\t\t+ texture(noise_tex, vec3(UV * 4.3 - swirl, TIME * 0.31)).r * 0.4;\n+\tfloat n = texture(noise_tex, vec3(UV * 1.7 + swirl, game_time * 0.18 + swirl)).r * 0.6\n+\t\t+ texture(noise_tex, vec3(UV * 4.3 - swirl, game_time * 0.31)).r * 0.4;\n \tfloat body = smoothstep(0.3, 0.62, n + (1.0 - r) * 0.55 - 0.25) * (1.0 - smoothstep(0.55, 1.0, r));\n \tfloat core = smoothstep(0.55, 0.85, n) * (1.0 - smoothstep(0.0, 0.7, r));\n \tALBEDO = col * energy * (0.35 + 0.9 * n + 0.8 * core);",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 22,8",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/arachne_glow.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // edges and by the mist with the distance. Its shadow (arachne.gdshader) is drawn over it.\n shader_type spatial;\n render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler3D noise_tex : filter_linear, repeat_enable;\n uniform vec3 col : source_color = vec3(0.62, 0.7, 1.0);",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -21,7 +25,7 @@ \n \tvec2 q = (UV - centre) * 2.0;\n \tfloat r = length(q);\n \tfloat fall = exp(-r * r * 6.0) + 0.35 * exp(-r * 2.2);   // (bright round the stroke; the rest of the web lit dimmer)\n-\tfloat n = texture(noise_tex, vec3(UV * 2.3, TIME * 0.02)).r * 0.65 + texture(noise_tex, vec3(UV * 5.7 + 0.37, TIME * 0.03)).r * 0.35;\n+\tfloat n = texture(noise_tex, vec3(UV * 2.3, game_time * 0.02)).r * 0.65 + texture(noise_tex, vec3(UV * 5.7 + 0.37, game_time * 0.03)).r * 0.35;\n \tfloat c = smoothstep(0.35, 0.75, n);\n \tvec2 e = abs(UV * 2.0 - 1.0);\n \tfloat edge = 1.0 - smoothstep(0.7, 1.0, max(e.x, e.y));",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 25,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/building.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -20,6 +20,10 @@ \n // over a half: a cold world's frosted gravel); pictures 8 an awning's cloth in the empire's colours, 9 a pebble\n // floor's roundel in them.\n render_mode cull_back;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n #include \"res://shaders/world/lod_morph.gdshaderinc\"\n #include \"res://shaders/world/relief.gdshaderinc\"\n ",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 20,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -53,9 +57,9 @@ \n \t\tfloat h = COLOR.b;\n \t\tfloat ph = VERTEX.x * 1.7 + VERTEX.z * 2.3;\n \t\tfloat sway = up * up * h * 0.16 * lamp_lit;\n-\t\tVERTEX.x += sin(TIME * 5.3 + ph + up * 2.0) * sway;\n-\t\tVERTEX.z += cos(TIME * 4.1 + ph * 1.3 + up * 1.6) * sway;\n-\t\tVERTEX.y += up * h * (0.1 * sin(TIME * 9.0 + ph * 2.0) * lamp_lit - (1.0 - lamp_lit));\n+\t\tVERTEX.x += sin(game_time * 5.3 + ph + up * 2.0) * sway;\n+\t\tVERTEX.z += cos(game_time * 4.1 + ph * 1.3 + up * 1.6) * sway;\n+\t\tVERTEX.y += up * h * (0.1 * sin(game_time * 9.0 + ph * 2.0) * lamp_lit - (1.0 - lamp_lit));\n \t\tNORMAL = normalize(mix(vec3(0.0, 1.0, 0.0), NORMAL, lamp_lit));\n \t}\n \tv_obj = VERTEX;",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 57,9",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -600,7 +604,7 @@ \n \t\trough = 0.7;\n \t} else if (raw == 22) {\n \t\t// Still water in a basin: dark and clear, the sky in it, faint ripples drifting (a cold world's: ice).\n-\t\tfloat rip = texture(noise_tex, vec3(v_obj.xz * 0.55, TIME * 0.07)).r;\n+\t\tfloat rip = texture(noise_tex, vec3(v_obj.xz * 0.55, game_time * 0.07)).r;\n \t\tif (COLOR.g > 0.5) {\n \t\t\tc = vec3(0.5, 0.63, 0.7) * (0.75 + 0.4 * n);\n \t\t\trough = 0.22 + 0.3 * n;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 604,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -769,7 +773,7 @@ \n \t\trough = mix(rough, 1.0, 0.15 * float(wear));\n \t}\n \tif (raw == 12 || raw == 14) {   // (a flame: lit from within, flickering with the noise as it drifts; a town's by night)\n-\t\tfloat fl = texture(noise_tex, v_obj * 2.0 + vec3(0.0, -TIME * 1.3, 0.0)).r;\n+\t\tfloat fl = texture(noise_tex, v_obj * 2.0 + vec3(0.0, -game_time * 1.3, 0.0)).r;\n \t\tfloat lit = raw == 14 ? lamp_lit : 1.0;\n \t\tc = mix(vec3(0.035, 0.028, 0.02), vec3(0.02), lit);   // (out: dark oil)\n \t\tglow = glow_color * (2.2 + 2.4 * fl) * lit;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 773,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 5
+   },
+   {
+    "path": "shaders/world/cave.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -6,6 +6,10 @@ \n // shadow maps don't reach that far). Glow-worms on a limestone roof.\n shader_type spatial;\n render_mode cull_back;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform mat4 planet_inv;\n uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 6,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -95,7 +99,7 @@ \n \t\t// (the shared noise sits near its middle much of the time: its ridges drawn very thin, in a few patches only)\n \t\tfloat web = pow(1.0 - abs(nz(p / 2.9 + 0.2) * 2.0 - 1.0), 70.0) + pow(1.0 - abs(nz(p / 0.83 + 0.6) * 2.0 - 1.0), 90.0) * 0.5;\n \t\tfloat where = smoothstep(0.58, 0.7, nz(p / 19.0 + 0.71));\n-\t\tfloat pulse = 0.75 + 0.25 * sin(TIME * 0.7 + n_big * 30.0);\n+\t\tfloat pulse = 0.75 + 0.25 * sin(game_time * 0.7 + n_big * 30.0);\n \t\tglow += crack_col.rgb * web * where * cracks * 3.0 * pulse;\n \t\tcol *= 1.0 - 0.5 * where * cracks;\n \t}",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 99,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -111,7 +115,7 @@ \n \t\tvec3 h = fract(sin(vec3(dot(cell, vec3(127.1, 311.7, 74.7)), dot(cell, vec3(269.5, 183.3, 246.1)), dot(cell, vec3(113.5, 271.9, 124.6)))) * 43758.5453);\n \t\tfloat d = length(fract(p * 1.6) - (0.2 + 0.6 * h));\n \t\tfloat patch_k = smoothstep(0.56, 0.7, nz(p / 23.0 + 0.9));\n-\t\tfloat twinkle = 0.7 + 0.3 * sin(TIME * (0.6 + h.x) + h.y * 40.0);\n+\t\tfloat twinkle = 0.7 + 0.3 * sin(game_time * (0.6 + h.x) + h.y * 40.0);\n \t\tglow += vec3(0.25, 0.9, 1.0) * (1.0 - smoothstep(0.03, 0.075, d)) * patch_k * worms * 2.2 * twinkle;\n \t}\n \tif (drip > 0.0) {   // (calcite: smooth, glistening, faint growth rings; the tips paler, still growing)",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 115,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/cave_water.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -2,6 +2,10 @@ \n // (mode 0); lava's slow crust, glowing through its cracks (1); ice, clear and cold (2). Its edge under the rock (the bowl).\n shader_type spatial;\n render_mode cull_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform int mode = 0;\n uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 2,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -19,11 +23,11 @@ \n void fragment() {\n \tvec2 q = v_p.xz;\n \tif (mode == 1) {\n-\t\tfloat crust = nz(vec3(q * 0.09, TIME * 0.004));\n-\t\tfloat web = pow(1.0 - abs(nz(vec3(q * 0.23, 0.3 + TIME * 0.006)) * 2.0 - 1.0), 9.0);\n+\t\tfloat crust = nz(vec3(q * 0.09, game_time * 0.004));\n+\t\tfloat web = pow(1.0 - abs(nz(vec3(q * 0.23, 0.3 + game_time * 0.006)) * 2.0 - 1.0), 9.0);\n \t\tALBEDO = vec3(0.05, 0.04, 0.04) * (0.6 + crust);\n \t\tROUGHNESS = 0.85;\n-\t\tEMISSION = vec3(1.0, 0.33, 0.06) * (web * 2.6 + 0.15 * smoothstep(0.55, 0.8, crust)) * (0.8 + 0.2 * sin(TIME * 0.6 + crust * 12.0));\n+\t\tEMISSION = vec3(1.0, 0.33, 0.06) * (web * 2.6 + 0.15 * smoothstep(0.55, 0.8, crust)) * (0.8 + 0.2 * sin(game_time * 0.6 + crust * 12.0));\n \t} else if (mode == 2) {\n \t\tfloat cr = pow(1.0 - abs(nz(vec3(q * 0.17, 0.7)) * 2.0 - 1.0), 12.0);\n \t\tALBEDO = mix(vec3(0.05, 0.16, 0.24), vec3(0.75, 0.88, 0.95), cr * 0.7 + 0.1);",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 23,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -33,10 +37,10 @@ \n \t\t// (drops falling into it: rings spreading from points that come and go)\n \t\tvec2 cell = floor(q * 0.5);\n \t\tvec2 h = fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);\n-\t\tfloat t = fract(TIME * 0.21 + h.x);\n+\t\tfloat t = fract(game_time * 0.21 + h.x);\n \t\tfloat d = length(fract(q * 0.5) - (0.25 + 0.5 * h)) * 2.0;\n \t\tfloat ring = sin((d - t * 1.6) * 40.0) * exp(-d * 3.0) * (1.0 - t) * step(d, t * 1.6 + 0.05);\n-\t\tvec3 n = normalize(vec3(ring * 0.25 + (nz(vec3(q * 0.4, TIME * 0.03)) - 0.5) * 0.06, 1.0, (nz(vec3(q * 0.4 + 7.0, TIME * 0.03)) - 0.5) * 0.06));\n+\t\tvec3 n = normalize(vec3(ring * 0.25 + (nz(vec3(q * 0.4, game_time * 0.03)) - 0.5) * 0.06, 1.0, (nz(vec3(q * 0.4 + 7.0, game_time * 0.03)) - 0.5) * 0.06));\n \t\tNORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);\n \t\tALBEDO = vec3(0.012, 0.02, 0.022);\n \t\tROUGHNESS = 0.03;",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 37,10",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 5
+   },
+   {
+    "path": "shaders/world/clouds.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -11,6 +11,10 @@ \n // Over a twister (twister_uniforms): a dark, lowering patch of cloud.\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);   // (towards the star in its own frame - CosmosPlanet.spin_sun)\n uniform float cover = 0.5;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 11,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -55,7 +59,7 @@ \n \n void fragment() {\n \tvec3 up = normalize(v_obj);\n-\tfloat a = TIME * 0.004 * speed;\n+\tfloat a = game_time * 0.004 * speed;\n \tvec3 q = vec3(cos(a) * up.x - sin(a) * up.z, up.y, sin(a) * up.x + cos(a) * up.z);\n \tvec3 p = q * scale * stretch + vec3(seed * 0.013);\n \tfloat n = texture(noise_tex, p).r * 0.62 + texture(noise_tex, p * 3.1 + 0.4).r * 0.28 + texture(noise_tex, p * 9.0).r * 0.1;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 59,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/creature.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -16,6 +16,10 @@ \n // under its belly, small ones on its head - their relief a normal worked out from their height, in the shader.\n shader_type spatial;\n render_mode diffuse_lambert_wrap;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform vec4 c1 : source_color = vec4(0.5, 0.4, 0.3, 1.0);\n uniform vec4 c2 : source_color = vec4(0.8, 0.7, 0.5, 1.0);",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 16,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -57,7 +61,7 @@ \n \tru = CUSTOM0.xyz;\n \trn = NORMAL;\n \tif (slither > 0.0) {\n-\t\tVERTEX.x += sin(ru.z * 5.0 - TIME * 2.6) * slither * smoothstep(-1.2, 0.2, ru.z);\n+\t\tVERTEX.x += sin(ru.z * 5.0 - game_time * 2.6) * slither * smoothstep(-1.2, 0.2, ru.z);\n \t}\n \tif (dragon > 0.5) {\n \t\t// Its jaw: opened about the hinge.",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 61,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -544,7 +548,7 @@ \n \t\tbase = mix(capc, gill, COLOR.r);\n \t\tif (kind == 8) {\n \t\t\tbase = mix(vec3(0.75, 0.8, 0.8), cc, COLOR.a);\n-\t\t\temit += cc * (1.0 + glow) * (0.25 + 0.9 * COLOR.a) * (0.85 + 0.15 * sin(TIME * 1.7 + ru.z * 9.0));\n+\t\t\temit += cc * (1.0 + glow) * (0.25 + 0.9 * COLOR.a) * (0.85 + 0.15 * sin(game_time * 1.7 + ru.z * 9.0));\n \t\t}\n \t\trough = 0.5;\n \t\tspec = 0.4;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 548,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -600,7 +604,7 @@ \n \t\tamt = 0.01 * mid;\n \t\trough = 0.9;\n \t\tspec = 0.2;\n-\t\temit += c2.rgb * (1.0 + glow) * hot * (0.8 + 0.2 * sin(TIME * 3.1 + ru.z * 7.0));\n+\t\temit += c2.rgb * (1.0 + glow) * hot * (0.8 + 0.2 * sin(game_time * 3.1 + ru.z * 7.0));\n \t} else {                        // a pack: wicker (a: its cloth, dyed)\n \t\tfloat weave = sin(UV.x * TAU * 22.0) * sin(UV.y * 70.0);\n \t\tvec3 wick = vec3(0.5, 0.36, 0.2) * (0.7 + 0.3 * weave);",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 604,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -644,5 +648,5 @@ \n \t}\n \t// Its glow: its second colour lit where it's marked - a fire world's hotter (paler) at each fissure's middle.\n \tvec3 lit = mix(c2.rgb, c2.rgb * mix(vec3(0.85, 0.3, 0.1), vec3(1.25, 0.8, 0.4), smoothstep(0.4, 1.0, glowk)), molten);\n-\tEMISSION = emit + vec3(1.0, 0.25, 0.15) * flash + lit * glow * (1.0 + 0.4 * molten) * glowk * coatk * (0.7 + 0.3 * sin(TIME * 2.0 + n1 * 6.0));\n+\tEMISSION = emit + vec3(1.0, 0.25, 0.15) * flash + lit * glow * (1.0 + 0.4 * molten) * glowk * coatk * (0.7 + 0.3 * sin(game_time * 2.0 + n1 * 6.0));\n }",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 648,5",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 4
+   },
+   {
+    "path": "shaders/world/empire.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -20,6 +20,10 @@ \n // `zone_override` >= 0: every face that zone (other builders' meshes, no colours).\n shader_type spatial;\n render_mode cull_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n #include \"res://shaders/world/lod_morph.gdshaderinc\"\n \n uniform sampler3D noise_tex : filter_linear, repeat_enable;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 20,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -64,7 +68,7 @@ \n \tlod_morph(VERTEX, NORMAL, CUSTOM2, CUSTOM3, lod_select(MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX));   // (its level of detail sliding into the next: LodMorph)\n \tif (sway > 0.0 && abs((zone_override >= 0.0 ? zone_override : COLOR.r * 16.0) - 7.0) < 0.5) {\n \t\tfloat w = UV.y * UV.y;\n-\t\tVERTEX += NORMAL * sin(TIME * 0.9 + VERTEX.x * 0.031 + VERTEX.z * 0.027 + UV.x * 1.3) * w * sway;\n+\t\tVERTEX += NORMAL * sin(game_time * 0.9 + VERTEX.x * 0.031 + VERTEX.z * 0.027 + UV.x * 1.3) * w * sway;\n \t}\n }\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 68,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -335,7 +339,7 @@ \n \t\t}\n \t\tfloat lit = 1.0;\n \t\tif (flash > 0.004) {\n-\t\t\tfloat beat = fract(TIME * 0.65 + flash * 3.7);\n+\t\t\tfloat beat = fract(game_time * 0.65 + flash * 3.7);\n \t\t\tlit = 0.06 + 2.2 * (smoothstep(0.0, 0.02, beat) * (1.0 - smoothstep(0.07, 0.12, beat)));\n \t\t}\n \t\tcol = lamp;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 339,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -346,7 +350,7 @@ \n \t\tfloat rr = length(q);\n \t\tfloat rings = smoothstep(0.04, 0.0, abs(fract(rr * 4.0) - 0.5) - 0.44);\n \t\tfloat grid = smoothstep(0.03, 0.0, min(abs(fract(UV.x * 8.0) - 0.5), abs(fract(UV.y * 5.0) - 0.5)) - 0.46);\n-\t\tfloat sweep = pow(max(0.0, cos(atan(q.y, q.x) - TIME * 1.3)), 24.0) * step(rr, 1.0);\n+\t\tfloat sweep = pow(max(0.0, cos(atan(q.y, q.x) - game_time * 1.3)), 24.0) * step(rr, 1.0);\n \t\tcol = vec3(0.02, 0.04, 0.06);\n \t\temit = screen * (0.25 + 0.9 * max(rings * step(rr, 1.0), grid * 0.5) + sweep) * glow;\n \t\trough = 0.08;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 350,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "shaders/world/engine.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // (instance parameter `level`).\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_draw_never, blend_add, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n instance uniform float level = 0.5;\n uniform bool glow = true;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -22,7 +26,7 @@ \n \t} else {\n \t\tfloat along = UV.y;                       // 0 at the wide end (the nozzle)\n \t\tfloat across = abs(UV.x * 2.0 - 1.0);\n-\t\ta = (1.0 - along) * (1.0 - along) * 0.6 * (0.5 + 0.5 * sin(UV.x * TAU * 3.0 + TIME * 40.0) * 0.2);\n+\t\ta = (1.0 - along) * (1.0 - along) * 0.6 * (0.5 + 0.5 * sin(UV.x * TAU * 3.0 + game_time * 40.0) * 0.2);\n \t}\n \tALBEDO = mix(tint.rgb, vec3(1.0), a * 0.5) * a * clamp(level, 0.0, 2.5);\n }",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 26,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/equip_field.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -4,6 +4,10 @@ \n // rim, light running across it - flaring where a hit lands on it (`flash`), gone when it gives out (`charge` 0),\n // back as it recharges. UV: the lens's own coordinates (-1..1 across it). Instance uniforms set by EquipNode.\n render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n instance uniform float charge = 1.0;     // 0 given out .. 1 full\n instance uniform float flash = 0.0;      // 1 at a hit .. 0",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 4,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -25,8 +29,8 @@ \n \tfloat r = length(uv);\n \tfloat rim = smoothstep(0.78, 0.98, r) * (1.0 - smoothstep(0.98, 1.02, r));\n \tfloat edge = 1.0 - smoothstep(0.0, 0.06, hex_edge(uv * 5.5));\n-\tfloat run = 0.5 + 0.5 * sin(uv.x * 7.0 + uv.y * 4.0 - TIME * 3.1);    // (light running across it)\n-\tfloat ripple = 0.5 + 0.5 * sin(r * 22.0 - TIME * 5.0);\n+\tfloat run = 0.5 + 0.5 * sin(uv.x * 7.0 + uv.y * 4.0 - game_time * 3.1);    // (light running across it)\n+\tfloat ripple = 0.5 + 0.5 * sin(r * 22.0 - game_time * 5.0);\n \tfloat c = clamp(charge, 0.0, 1.0);\n \tfloat f = clamp(flash, 0.0, 1.0);\n \tfloat fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 29,8",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/flora.gdshaderinc",
+    "kind": "modified",
+    "explanation": "Changed: A pause stops the world.",
+    "hunks": [
+     {
+      "diff": "@@ -1,3 +1,7 @@ \n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n // The plants' shader (flora.gdshader, leaf_flora.gdshader - with LEAF_CARDS: its leaf cards cut into leaves).\n // A planet's plants (CosmosFlora, scattered by CosmosPlanet): vertex colours,\n // a glow where a species glows (UV.x: crystals, some fungi), swaying in the",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 1,7",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -272,11 +276,11 @@ \n \t\tVERTEX *= 1.0 - smoothstep(far * 0.72, far, dist);\n \t}\n \tfloat k = UV.x > 0.9 ? 0.0 : wind * 0.04 * pow(max(UV.y, 0.0), 1.3) * min(shrink, 1.0);\n-\tVERTEX.x += sin(TIME * 1.7 + ph) * k;\n-\tVERTEX.z += cos(TIME * 1.3 + ph * 1.7) * k * 0.7;\n+\tVERTEX.x += sin(game_time * 1.7 + ph) * k;\n+\tVERTEX.z += cos(game_time * 1.3 + ph * 1.7) * k * 0.7;\n \tif (UV2.x > 0.5 && UV.x < 0.9) {\n \t\tfloat f = wind * 0.012 * min(UV.y, 3.0) * min(shrink, 1.0);\n-\t\tVERTEX += vec3(sin(TIME * 5.3 + rest.y * 3.1 + ph), sin(TIME * 4.1 + rest.x * 2.7), cos(TIME * 6.1 + rest.z * 3.3 + ph)) * f;\n+\t\tVERTEX += vec3(sin(game_time * 5.3 + rest.y * 3.1 + ph), sin(game_time * 4.1 + rest.x * 2.7), cos(game_time * 6.1 + rest.z * 3.3 + ph)) * f;\n \t}\n \tv_leaf = min(UV2.x, 1.0);\n \tfloat o2 = hash3(normalize(MODEL_MATRIX[2].xyz) * 5.1);",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 276,11",
+      "note": "+3 -3 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "shaders/world/gas_giant.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // turning; lit by its star.\n shader_type spatial;\n render_mode unshaded, cull_back;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);\n uniform sampler3D noise_tex : filter_linear, repeat_enable;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -30,7 +34,7 @@ \n \n void fragment() {\n \tvec3 b0 = normalize(v_obj);\n-\tfloat a = TIME * 0.006;\n+\tfloat a = game_time * 0.006;\n \tvec3 g = vec3(cos(a) * b0.x - sin(a) * b0.z, b0.y, sin(a) * b0.x + cos(a) * b0.z);\n \tvec3 tq = g * vec3(1.2, 3.6, 1.2) + vec3(seed * 0.01);\n \tfloat w1 = nz(tq);",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 34,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/gas_inside.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -9,6 +9,10 @@ \n // more toward the sun for the clouds' shade.\n shader_type spatial;\n render_mode unshaded, cull_front, depth_test_disabled, depth_draw_never, blend_premul_alpha, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;\n uniform sampler3D noise_tex : filter_linear, repeat_enable;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 9,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -101,7 +105,7 @@ \n \tfloat t_out = -b + sq;\n \tfloat t1 = min(min(t_out, scene_d), t0 + reach);\n \tif (t1 <= t0) discard;\n-\tfloat tm = (clock < 0.0 ? TIME : clock);\n+\tfloat tm = (clock < 0.0 ? game_time : clock);\n \tvec3 drift = vec3(tm * 0.0011, 0.0, tm * 0.0007);\n \tfloat jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));\n \tfloat n = float(steps);",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 105,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/kraken.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -7,6 +7,10 @@ \n // COLOR: the albedo (sRGB - made linear here); the skin's chromatophores a flicker of darker red over it, wet\n // and glossy.\n render_mode cull_back;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform bool rigid = false;\n uniform float arm_len = 1.0;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 7,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -34,7 +38,7 @@ \n \n // The bend's angle at s (0 .. 1 along it).\n float ang(float s) {\n-\treturn curl * s + sin(TIME * 1.6 + phase + s * 6.0) * 0.45 * writhe * s;\n+\treturn curl * s + sin(game_time * 1.6 + phase + s * 6.0) * 0.45 * writhe * s;\n }\n \n void vertex() {",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 38,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -51,7 +55,7 @@ \n \t\tfloat a = ang(s);\n \t\tfloat ca = cos(a);\n \t\tfloat sa = sin(a);\n-\t\tfloat side = sin(TIME * 1.1 + phase * 1.7 + s * 4.0) * 0.12 * writhe * s * s * arm_len;\n+\t\tfloat side = sin(game_time * 1.1 + phase * 1.7 + s * 4.0) * 0.12 * writhe * s * s * arm_len;\n \t\tVERTEX = vec3(VERTEX.x + side, p.x + VERTEX.z * -sa, p.y + VERTEX.z * ca);\n \t\tNORMAL = vec3(NORMAL.x, NORMAL.y * ca - NORMAL.z * sa, NORMAL.y * sa + NORMAL.z * ca);\n \t}",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 55,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -60,7 +64,7 @@ \n void fragment() {\n \tvec3 c = COLOR.rgb;\n \tc = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));   // (sRGB to linear)\n-\tfloat chroma = vnoise(v_obj * 2.6 + vec3(0.0, TIME * 0.35, 0.0)) * 0.6 + vnoise(v_obj * 7.0) * 0.4;\n+\tfloat chroma = vnoise(v_obj * 2.6 + vec3(0.0, game_time * 0.35, 0.0)) * 0.6 + vnoise(v_obj * 7.0) * 0.4;\n \tc *= mix(0.62, 1.08, chroma);\n \tALBEDO = mix(c, vec3(0.85, 0.7, 0.68), flash * 0.5);\n \tROUGHNESS = 0.26 + chroma * 0.12;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 64,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "shaders/world/light_shaft.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // with the day (CosmosVoxels).\n shader_type spatial;\n render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform float strength = 1.0;\n uniform vec4 tint : source_color = vec4(1.0, 0.93, 0.78, 1.0);",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -18,8 +22,8 @@ \n \tfloat t = UV.y;\n \tfloat facing = abs(dot(normalize(NORMAL), VIEW));\n \tfloat soft = pow(facing, 1.6);   // (its middle seen through the most of it: the beam's body, not its rim)\n-\tfloat dust = texture(noise_tex, v_p * 0.08 + vec3(0.0, TIME * 0.01, 0.0)).r;\n-\tfloat motes = smoothstep(0.82, 0.95, texture(noise_tex, v_p * 0.9 + vec3(TIME * 0.02, TIME * 0.05, 0.0)).r);\n+\tfloat dust = texture(noise_tex, v_p * 0.08 + vec3(0.0, game_time * 0.01, 0.0)).r;\n+\tfloat motes = smoothstep(0.82, 0.95, texture(noise_tex, v_p * 0.9 + vec3(game_time * 0.02, game_time * 0.05, 0.0)).r);\n \tfloat fade = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.55, 1.0, t));\n \tALBEDO = tint.rgb * (0.06 * soft * (0.6 + 0.8 * dust) + motes * 0.12) * fade * strength;\n }",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 22,8",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/loot.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,4 +1,8 @@ \n shader_type spatial;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n // The loot left by the dead (CosmosLoot): a leather pouch tied with cord, its\n // bronze clasp. Colours in the vertices (rgb), their look in alpha: 1 leather,\n // 0.5 cord, 0 the bronze clasp - which catches the light now and then (a glint:",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 1,8",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -34,7 +38,7 @@ \n \t\tALBEDO = c;\n \t\tMETALLIC = 0.9;\n \t\tROUGHNESS = 0.32;\n-\t\tfloat pulse = pow(max(sin(TIME * 1.7 + v_obj.x * 3.0) , 0.0), 24.0);\n+\t\tfloat pulse = pow(max(sin(game_time * 1.7 + v_obj.x * 3.0) , 0.0), 24.0);\n \t\tEMISSION = vec3(1.0, 0.72, 0.35) * pulse * 2.5 * glint;\n \t}\n }",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 38,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/monster.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -15,10 +15,14 @@ \n // body, darker along its back; lights of its own along its flanks; the glow\n // gathers before an attack (charge); a flash when hit.\n render_mode cull_back;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n #include \"res://shaders/world/lod_morph.gdshaderinc\"\n \n uniform float speed = 1.0;\n-uniform float clock = -1.0;   // (its own time when >= 0 - Morpheas's preview pauses and slows it; the game: TIME)\n+uniform float clock = -1.0;   // (its own time when >= 0 - Morpheas's preview pauses and slows it; the game: game_time)\n uniform float wave = 1.0;\n uniform float charge = 0.0;\n uniform float flash = 0.0;",
+      "added": 5,
+      "removed": 1,
+      "title": "Lines 15,14",
+      "note": "+5 -1 lines."
+     },
+     {
+      "diff": "@@ -60,7 +64,7 @@ \n \tint gm = int(CUSTOM0.w + 0.5);\n \tint g = gm % 8;\n \tv_mat = gm / 8;\n-\tfloat t = (clock < 0.0 ? TIME : clock) * speed;\n+\tfloat t = (clock < 0.0 ? game_time : clock) * speed;\n \tfloat s = sin(t * 1.3 - ph);\n \tif (g == 1) {\n \t\tVERTEX.x += s * amp;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 64,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -102,7 +106,7 @@ \n \tvec3 p = v_obj * scale;              // (a 400 m beast's metres)\n \tvec3 n = normalize(v_n);\n \tfloat px = length(fwidth(p));        // (metres a pixel)\n-\tfloat t = clock < 0.0 ? TIME : clock;\n+\tfloat t = clock < 0.0 ? game_time : clock;\n \tfloat under = smoothstep(0.15, 0.9, -n.y);\n \tfloat top = smoothstep(0.45, 0.95, n.y);\n \tfloat big = vnoise(p * 0.035);",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 106,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "shaders/world/shimmer.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // strongest in its middle, nothing at its edges.\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled, shadows_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;\n uniform sampler3D noise_tex : filter_linear, repeat_enable;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -17,8 +21,8 @@ \n void fragment() {\n \tvec2 c = UV * 2.0 - 1.0;\n \tfloat fall = smoothstep(1.0, 0.2, length(c));\n-\tvec2 n = vec2(texture(noise_tex, vec3(UV * 0.6, TIME * 0.35)).r,\n-\t\ttexture(noise_tex, vec3(UV * 0.8 + 0.37, TIME * 0.45 + 0.5)).r) - 0.5;\n+\tvec2 n = vec2(texture(noise_tex, vec3(UV * 0.6, game_time * 0.35)).r,\n+\t\ttexture(noise_tex, vec3(UV * 0.8 + 0.37, game_time * 0.45 + 0.5)).r) - 0.5;\n \tvec2 off = n * strength * fall * level;\n \tALBEDO = textureLod(screen_tex, SCREEN_UV + off, 0.0).rgb;\n \tALPHA = fall * level;",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 21,8",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/sky_whale.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -6,9 +6,13 @@ \n // The lights are brighter in the dark (`dark`: the deep, the night) and when it sings (`sing`).\n shader_type spatial;\n render_mode cull_back;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform float speed = 1.0;\n-uniform float clock = -1.0;      // (its own time when >= 0: Morpheas's preview; the game: TIME)\n+uniform float clock = -1.0;      // (its own time when >= 0: Morpheas's preview; the game: game_time)\n uniform float wave = 1.0;        // how hard it swims (fleeing: more)\n uniform float dark = 0.0;        // 0 by day .. 1 in the dark\n uniform float sing = 0.0;        // 0 .. 1: singing, its lights swelling",
+      "added": 5,
+      "removed": 1,
+      "title": "Lines 6,13",
+      "note": "+5 -1 lines."
+     },
+     {
+      "diff": "@@ -40,7 +44,7 @@ \n \tfloat ph = CUSTOM0.x;\n \tfloat amp = CUSTOM0.y * wave;\n \tint g = int(CUSTOM0.w + 0.5);\n-\tfloat t = ((clock < 0.0 ? TIME : clock) + beat) * speed;\n+\tfloat t = ((clock < 0.0 ? game_time : clock) + beat) * speed;\n \tif (g == 1) {\n \t\tVERTEX.y += sin(t * 0.8 - ph) * amp;\n \t} else if (g == 2) {",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 44,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -54,7 +58,7 @@ \n }\n \n void fragment() {\n-\tfloat t = ((clock < 0.0 ? TIME : clock) + beat) * speed;\n+\tfloat t = ((clock < 0.0 ? game_time : clock) + beat) * speed;\n \tfloat n = vnoise(v_obj * 28.0) * 0.5 + vnoise(v_obj * 110.0) * 0.3 + vnoise(v_obj * 420.0) * 0.2;\n \tALBEDO = COLOR.rgb * (0.7 + 0.6 * n);\n \tROUGHNESS = 0.5 - 0.15 * n;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 58,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "shaders/world/solar_sky.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -5,6 +5,10 @@ \n // the stream itself racing out from the star across the black sky.\n shader_type spatial;\n render_mode unshaded, cull_front, depth_draw_never, blend_add, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler3D noise_tex : filter_linear, repeat_enable;\n uniform float k = 1.0;              // (the storm's strength here)",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 5,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -42,11 +46,11 @@ \n \tfloat hz = exp(-max(el, 0.0) / glow_height) * smoothstep(-0.3, 0.0, el);\n \tfloat aa = atan(dot(fv, cross(up_dir, fs)), az);\n \tvec2 ring = vec2(cos(aa), sin(aa)) * curtain_scale;\n-\tfloat cn = texture(noise_tex, vec3(ring, TIME * 0.021 * curtain_speed)).r;\n-\tfloat cn2 = texture(noise_tex, vec3(ring * 3.3, el * 0.9 - TIME * 0.045 * curtain_speed)).r;\n+\tfloat cn = texture(noise_tex, vec3(ring, game_time * 0.021 * curtain_speed)).r;\n+\tfloat cn2 = texture(noise_tex, vec3(ring * 3.3, el * 0.9 - game_time * 0.045 * curtain_speed)).r;\n \tfloat curtain = pow(cn, 2.2) * 2.2 * (0.45 + cn2) * smoothstep(0.0, 0.06, el) * exp(-el / curtain_height);\n \tvec3 col = mix(col_low.rgb, col_high.rgb, smoothstep(0.0, curtain_height, el));\n-\tfloat fl = 1.0 - flicker * (0.5 + 0.5 * sin(TIME * 6.3 + cn * 23.0));\n+\tfloat fl = 1.0 - flicker * (0.5 + 0.5 * sin(game_time * 6.3 + cn * 23.0));\n \tvec3 c = col * (hz * glow_k * 0.5 + curtain * curtain_k * 0.42) * sunward * fl;\n \tfloat sd = dot(v, sun_dir);\n \tc += (vec3(1.0, 0.86, 0.7) * pow(max(sd, 0.0), 28.0) * 0.45 + col_low.rgb * pow(max(sd, 0.0), 5.0) * 0.1) * corona_k;",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 46,11",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -56,7 +60,7 @@ \n \tvec3 ax2 = cross(sun_dir, ax1);\n \tfloat lanes = atan(dot(v, ax2), dot(v, ax1)) / 6.28318 * streak_count;\n \tfloat lr = fract(sin(floor(lanes) * 91.7) * 43758.5453);\n-\tfloat along = fract(s * (1.6 + lr * 1.4) - TIME * streak_speed * (0.3 + 0.6 * lr) + lr * 13.0);\n+\tfloat along = fract(s * (1.6 + lr * 1.4) - game_time * streak_speed * (0.3 + 0.6 * lr) + lr * 13.0);\n \tfloat fleck = smoothstep(streak_len, 0.0, along) * step(0.6, fract(lr * 7.31)) * smoothstep(0.42, 0.08, abs(fract(lanes) - 0.5));\n \tc += col_streak.rgb * fleck * streak_k * 0.5 * smoothstep(0.06, 0.45, s) * (1.0 - smoothstep(1.5, 2.7, s)) * smoothstep(-0.05, 0.08, el);\n \tALBEDO = c * k;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 60,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 4
+   },
+   {
+    "path": "shaders/world/solar_static.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -4,6 +4,10 @@ \n // band of interference rolling down the picture. Added light, growing with the storm.\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blend_add, fog_disabled, skip_vertex_transform;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform float k = 1.0;              // (how hard it's hitting you)\n uniform bool screen = true;         // (over the whole view; off: where its quad stands)",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 4,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -29,7 +33,7 @@ \n }\n \n void fragment() {\n-\tfloat fr = floor(TIME * rate);\n+\tfloat fr = floor(game_time * rate);\n \tvec2 px = floor(FRAGCOORD.xy / size);\n \tfloat g = h(px + vec2(fr * 17.0, fr * 3.0));\n \tfloat a = max(g - 0.55, 0.0) * 0.16 * grain;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 33,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -43,7 +47,7 @@ \n \t\tvec2 d = vec2(cos(ang), sin(ang));\n \t\ta += smoothstep(0.035, 0.0, abs(dot(lp, vec2(-d.y, d.x)))) * step(abs(dot(lp, d)), track_len) * 0.8;\n \t}\n-\tfloat by = abs(fract(SCREEN_UV.y - TIME * 0.11) - 0.5);\n+\tfloat by = abs(fract(SCREEN_UV.y - game_time * 0.11) - 0.5);\n \ta += smoothstep(0.05, 0.0, by) * 0.07 * bands * (0.4 + g);\n \tALBEDO = tint.rgb * a * k;\n \tALPHA = 1.0;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 47,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/spell_arc.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // (the flash dying) and `flicker` (the arc's stutter).\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_draw_never, blend_add, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform vec4 tint : source_color = vec4(0.55, 0.72, 1.0, 1.0);\n uniform float intensity = 3.0;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -14,7 +18,7 @@ \n \tfloat x = abs(UV.y * 2.0 - 1.0);\n \tfloat core = smoothstep(core_width, 0.0, x);\n \tfloat halo = exp(-x * x * 5.0) * 0.6 + exp(-x * 14.0) * 0.4;\n-\tfloat wobble = 1.0 - flicker * (0.5 + 0.5 * sin(TIME * 90.0 + UV.x * 23.0));\n+\tfloat wobble = 1.0 - flicker * (0.5 + 0.5 * sin(game_time * 90.0 + UV.x * 23.0));\n \tvec3 hot = mix(tint.rgb, vec3(1.0), 0.8);\n \tALBEDO = (tint.rgb * halo + hot * core * 1.4) * intensity * fade * wobble;\n }",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 18,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/spell_dome.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,10 @@ \n // `hit` (a blow soaked just now).\n shader_type spatial;\n render_mode unshaded, cull_back, depth_draw_never, blend_add, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform vec4 tint : source_color = vec4(0.5, 0.78, 1.0, 1.0);\n uniform float intensity = 1.0;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 3,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -31,10 +35,10 @@ \n \tfloat f = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));\n \tfloat rim = pow(f, 3.5);\n \tvec3 n = normalize(local_pos);\n-\tvec2 uv = vec2(atan(n.z, n.x) + TIME * 0.15, n.y * 1.6);\n+\tvec2 uv = vec2(atan(n.z, n.x) + game_time * 0.15, n.y * 1.6);\n \tfloat lattice = hex_edge(uv);\n \tfloat ground = smoothstep(0.0, 0.25, n.y + 0.05);\n-\tfloat pulse = 0.85 + 0.15 * sin(TIME * 3.0 + n.y * 9.0);\n+\tfloat pulse = 0.85 + 0.15 * sin(game_time * 3.0 + n.y * 9.0);\n \tfloat glow = rim * 0.9 + lattice * (0.05 + rim * 0.3) + 0.012 + hit * (0.08 + rim * 0.5);\n \tALBEDO = tint.rgb * glow * intensity * fade * pulse * ground;\n }",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 35,10",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/star.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -2,6 +2,10 @@ \n // two scales, drifting), hot in the middle and darker at the limb.\n shader_type spatial;\n render_mode unshaded, cull_back, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler3D noise_tex : filter_linear, repeat_enable;\n uniform vec4 c_dark : source_color = vec4(0.6, 0.2, 0.02, 1.0);",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 2,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -17,7 +21,7 @@ \n \n void fragment() {\n \tvec3 d = normalize(v_obj);\n-\tfloat t = TIME * 0.02;\n+\tfloat t = game_time * 0.02;\n \tfloat n = texture(noise_tex, d * 2.0 + vec3(t, 0.0, -t)).r * 0.6 + texture(noise_tex, d * 7.0 - vec3(0.0, t * 2.0, 0.0)).r * 0.4;\n \tfloat mu = clamp(dot(NORMAL, VIEW), 0.0, 1.0);\n \tvec3 col = mix(c_dark.rgb, c_mid.rgb, smoothstep(0.25, 0.6, n));",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 21,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/terrain.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -10,6 +10,10 @@ \n // digger's cut into one (the voxels' ground, `voxel`) its walls are solid ore.\n shader_type spatial;\n render_mode cull_back, specular_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n // Where a vertex is on its planet (v_local) and whether carves are near it (v_cut: not drawn inside\n // them - CosmosVoxels draws the ground there). The carved ground's own chunks say so in UV.y (1).",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 10,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -162,7 +166,7 @@ \n \tfloat rim = smoothstep(0.7, 0.92, bh) * (1.0 - smoothstep(0.98, 1.12, bh));\n \tfloat halo = (1.0 - smoothstep(1.0, 2.6, bh)) * 0.18;\n \tfloat streak = 0.75 + 0.5 * nz(bq / 2.2 + p / 5.0);\n-\tfloat run = 0.5 + 0.5 * sin(TIME * 1.6 - dot(bq, vec3(0.37, 0.29, 0.41)));   // (a slow pulse along it)\n+\tfloat run = 0.5 + 0.5 * sin(game_time * 1.6 - dot(bq, vec3(0.37, 0.29, 0.41)));   // (a slow pulse along it)\n \tfloat a = body * (0.42 + 0.18 * run) * streak + rim * 0.75 + halo;\n \ta *= mix(1.0, 0.35, clamp((bdep - 2.5) / 8.5, 0.0, 1.0));   // (the deeper, the fainter)\n \tfloat mined = 0.0;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 166,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/twister.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -8,6 +8,10 @@ \n // with distance. A fire whirl glows from inside.\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform sampler3D noise_tex : filter_linear, repeat_enable;\n uniform float k = 1.0;              // (its strength: 0 a rope .. 1 full grown)",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 8,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -55,12 +59,12 @@ \n \t\trad *= mix(0.45, 1.0, smoothstep(0.0, 0.7, k));\n \t}\n \tfloat len = h * sy / max(sx, 0.001);   // (its height here in funnel radii)\n-\tvec3 np = vec3(cos(ang + spin * TIME * 0.5), len * 0.16 - TIME * 0.04, sin(ang + spin * TIME * 0.5));\n+\tvec3 np = vec3(cos(ang + spin * game_time * 0.5), len * 0.16 - game_time * 0.04, sin(ang + spin * game_time * 0.5));\n \tfloat nz = textureLod(noise_tex, np * 0.55 + vec3(seed), 0.0).r - 0.5;\n \trad *= 1.0 + nz * rough * (shell > 0.5 ? 1.7 : 1.0);\n \tfloat sway = mix(2.4, 1.0, smoothstep(0.0, 0.9, k));   // (weaker: more sinuous)\n \tfloat w = h * (1.0 - 0.6 * h) * 2.2;\n-\tvec2 c = vec2(sin(h * bends + TIME * 0.31 + seed * 6.0), cos(h * bends * 0.8 + TIME * 0.23 + seed * 9.0)) * bend * sway * w + lean * h;\n+\tvec2 c = vec2(sin(h * bends + game_time * 0.31 + seed * 6.0), cos(h * bends * 0.8 + game_time * 0.23 + seed * 9.0)) * bend * sway * w + lean * h;\n \tif (shell > 1.5) {\n \t\tc *= 0.0;\n \t}",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 59,12",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -77,7 +81,7 @@ \n void fragment() {\n \tfloat f = abs(dot(normalize(NORMAL), normalize(VIEW)));   // (1: its skin facing you; 0: its outline)\n \t// (its streaks: the noise stretched along it, going round - faster low down, where it's narrow)\n-\tfloat a2 = v_ang + spin * TIME * turn * (0.9 + 1.6 * (1.0 - v_h));\n+\tfloat a2 = v_ang + spin * game_time * turn * (0.9 + 1.6 * (1.0 - v_h));\n \tvec3 sp = vec3(cos(a2), v_len * 0.05, sin(a2));\n \tfloat n1 = texture(noise_tex, sp * vec3(0.9, 1.0, 0.9) + vec3(seed * 1.3)).r;\n \tfloat n2 = texture(noise_tex, sp * vec3(2.6, 3.2, 2.6) + vec3(0.37 + seed)).r;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 81,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "shaders/world/twister_debris.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -5,6 +5,10 @@ \n // between frames and all of them fly from the first one.\n // COLOR: its colour and how solid; CUSTOM.x: its turn (the billboard's), .y: 0 a soft puff of dust .. 1 a hard bit.\n shader_type particles;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform float height = 350.0;       // (m: the funnel's, ground to cloud)\n uniform float r0 = 16.0;            // (m: the funnel's radius at the ground)",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 5,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -42,7 +46,7 @@ \n \tfloat e = rnd(id + 113.1);\n \tbool is_dust = a < dust_share;\n \tfloat rate = (is_dust ? mix(0.1, 0.22, b) : mix(0.07, 0.19, b)) * pace;\n-\tfloat ph = fract(c + TIME * rate);   // (its life: 0 born at the ground .. 1 gone)\n+\tfloat ph = fract(c + game_time * rate);   // (its life: 0 born at the ground .. 1 gone)\n \tfloat grow = mix(0.5, 1.0, smoothstep(0.0, 0.7, k));\n \tfloat hgt;\n \tfloat rad;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 46,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -62,13 +66,13 @@ \n \t\trad = r0 * grow * wide * mix(0.9, debris_reach, d * d) * (1.0 + 0.6 * smoothstep(0.6, 1.0, ph));   // (thrown out at the end)\n \t\tom = 1.5 * r0 / max(rad, 1.0) * mix(0.6, 1.4, e);\n \t\tsize = mix(0.25, 1.1, e * e) * debris_size;\n-\t\tfloat fl = 1.0 - flicker * (0.5 + 0.5 * sin(TIME * (6.0 + 9.0 * e) + id));\n+\t\tfloat fl = 1.0 - flicker * (0.5 + 0.5 * sin(game_time * (6.0 + 9.0 * e) + id));\n \t\tcol = vec4(mix(debris.rgb, body.rgb, 0.2) * fl, debris.a * smoothstep(0.0, 0.08, ph) * (1.0 - smoothstep(0.85, 1.0, ph)));\n \t}\n-\tfloat ang = d * 6.28318 + e * 40.0 + spin * TIME * om * 2.2 * pace;\n-\tfloat bob = sin(TIME * (1.1 + e) + id) * r0 * 0.12;\n+\tfloat ang = d * 6.28318 + e * 40.0 + spin * game_time * om * 2.2 * pace;\n+\tfloat bob = sin(game_time * (1.1 + e) + id) * r0 * 0.12;\n \tvec3 pos = vec3(cos(ang) * rad, max(hgt + bob, 0.05), sin(ang) * rad);\n \tTRANSFORM = mat4(vec4(size, 0.0, 0.0, 0.0), vec4(0.0, size, 0.0, 0.0), vec4(0.0, 0.0, size, 0.0), vec4(pos, 1.0));\n \tCOLOR = vec4(col.rgb, col.a * smoothstep(0.02, 0.2, k));\n-\tCUSTOM = vec4(e * 6.28318 + TIME * (is_dust ? 0.15 : 2.5 * (e - 0.5)), is_dust ? 0.0 : 1.0, ph, 0.0);\n+\tCUSTOM = vec4(e * 6.28318 + game_time * (is_dust ? 0.15 : 2.5 * (e - 0.5)), is_dust ? 0.0 : 1.0, ph, 0.0);\n }",
+      "added": 4,
+      "removed": 4,
+      "title": "Lines 66,13",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 5
+   },
+   {
+    "path": "shaders/world/underwater.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -8,6 +8,10 @@ \n // own light). Depth buffer only (underwater.gdshaderinc).\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blend_mul, fog_disabled, shadows_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n #include \"res://shaders/world/underwater.gdshaderinc\"\n ",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 8,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -36,7 +40,7 @@ \n \t\t\tvec3 nw = mat3(INV_VIEW_MATRIX) * nview;\n \t\t\tfloat facing = clamp(dot(nw, normalize(p)) * 1.2 - 0.1, 0.0, 1.0);\n \t\t\tvec3 q = p + light_dir * (z_end / max(dot(light_dir, up), 0.3));   // (along the light, up to the surface)\n-\t\t\tfloat c = uw_caustic(uw_plane(q), TIME, dist) * facing * exp(-z_end * 0.045) * (1.0 - smoothstep(25.0, 70.0, dist)) * uw_sun();\n+\t\t\tfloat c = uw_caustic(uw_plane(q), game_time, dist) * facing * exp(-z_end * 0.045) * (1.0 - smoothstep(25.0, 70.0, dist)) * uw_sun();\n \t\t\tk *= 1.0 + c * 1.6;\n \t\t}\n \t}",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 40,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/underwater_flora.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -5,6 +5,10 @@ \n // blade, 0 a coral's stone) - each plant in its own rhythm (its place).\n shader_type spatial;\n render_mode cull_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform vec3 current = vec3(1.0, 0.0, 0.0);   // world: the flow's way and strength\n uniform float swell = 1.0;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 5,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -22,8 +26,8 @@ \n \t\tvec3 cur = (transpose(m) * current) / s2;   // (the current in the plant's own space)\n \t\tcur.y = 0.0;\n \t\tfloat amp = flex * h * pow(f, 1.5) * 0.16;\n-\t\tvec3 sway = cur * (0.7 + 0.3 * sin(TIME * 0.45 + ph + f * 2.0))\n-\t\t\t+ vec3(sin(TIME * 0.8 + ph + f * 2.6), 0.0, cos(TIME * 0.63 + ph * 1.3 + f * 2.1)) * 0.45 * swell;\n+\t\tvec3 sway = cur * (0.7 + 0.3 * sin(game_time * 0.45 + ph + f * 2.0))\n+\t\t\t+ vec3(sin(game_time * 0.8 + ph + f * 2.6), 0.0, cos(game_time * 0.63 + ph * 1.3 + f * 2.1)) * 0.45 * swell;\n \t\tVERTEX += sway * amp;\n \t\tVERTEX.y -= dot(sway, sway) * amp * amp * 0.35 / max(h, 0.2);   // (a bent stalk is a little lower)\n \t}",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 26,8",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "shaders/world/underwater_glow.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -7,6 +7,10 @@ \n // internal reflection) - the surface rippling.\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blend_add, fog_disabled, shadows_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n #include \"res://shaders/world/underwater.gdshaderinc\"\n #if CURRENT_RENDERER != RENDERER_COMPATIBILITY",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 7,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -35,8 +39,8 @@ \n \t\tvec3 hs = eye_rel + rd * t_s;\n \t\tvec3 n = normalize(hs);\n \t\tvec2 sp = uw_plane(hs);\n-\t\tvec2 rip = vec2(texture(noise_tex, vec3(sp * 0.09, TIME * 0.05)).r, texture(noise_tex, vec3(sp * 0.09 + 0.5, TIME * 0.05 + 0.3)).r) - 0.5;\n-\t\trip += (vec2(texture(noise_tex, vec3(sp * 0.37, TIME * 0.11 + 0.6)).r, texture(noise_tex, vec3(sp * 0.37 + 0.27, TIME * 0.11 + 0.9)).r) - 0.5) * 0.5;   // (and its small ripples)\n+\t\tvec2 rip = vec2(texture(noise_tex, vec3(sp * 0.09, game_time * 0.05)).r, texture(noise_tex, vec3(sp * 0.09 + 0.5, game_time * 0.05 + 0.3)).r) - 0.5;\n+\t\trip += (vec2(texture(noise_tex, vec3(sp * 0.37, game_time * 0.11 + 0.6)).r, texture(noise_tex, vec3(sp * 0.37 + 0.27, game_time * 0.11 + 0.9)).r) - 0.5) * 0.5;   // (and its small ripples)\n \t\tvec3 wn = normalize(n + (axis_u * rip.x + axis_v * rip.y) * 0.16);\n \t\tfloat cosi = dot(rd, wn);\n \t\tfloat win = smoothstep(0.64, 0.70, cosi);",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 39,8",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -72,8 +76,8 @@ \n \t\tfloat zs = max(eye_depth - up_k * s, 0.0);\n \t\tvec3 ps = eye_rel + rd * s + light_dir * (zs / lu);\n \t\tvec2 pp = uw_plane(ps);\n-\t\tfloat k = smoothstep(0.52, 0.8, texture(noise_tex, vec3(pp * 0.055, TIME * 0.012)).r);\n-\t\tk *= 0.55 + 0.9 * smoothstep(0.45, 0.75, texture(noise_tex, vec3(pp * 0.16 + 0.3, TIME * 0.02)).r);   // (finer beams within)\n+\t\tfloat k = smoothstep(0.52, 0.8, texture(noise_tex, vec3(pp * 0.055, game_time * 0.012)).r);\n+\t\tk *= 0.55 + 0.9 * smoothstep(0.45, 0.75, texture(noise_tex, vec3(pp * 0.16 + 0.3, game_time * 0.02)).r);   // (finer beams within)\n \t\tacc += k * exp(-extinct.g * s - absorb.g * zs * 1.3);\n \t}\n \tfloat phase = 0.25 + 2.2 * pow(max(dot(rd, light_dir), 0.0), 5.0);",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 76,8",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 4
+   },
+   {
+    "path": "shaders/world/underwater_life.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -12,6 +12,10 @@ \n // the four rings at its heart, beads of light running down its tentacles. Detail fades with distance.\n shader_type spatial;\n render_mode cull_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform int kind = 0;            // 0 fish school, 1 ray, 2 eel, 3 jellyfish\n uniform float pace = 1.0;        // the swimming's tempo (fleeing: faster)",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 12,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -78,7 +82,7 @@ \n \tv_pos = VERTEX;\n \tv_n = NORMAL;\n \tv_pulse = 0.0;\n-\tfloat t = TIME * pace;\n+\tfloat t = game_time * pace;\n \tif (kind == 0) {\n \t\tvec4 cd = INSTANCE_CUSTOM;\n \t\tfloat ph = cd.a * 6.2831;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 82,7",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -87,11 +91,11 @@ \n \t\t// (unit fish: nose at -z 0.5, tail at +z 0.5 - the wave grows to the tail)\n \t\tfloat tail = clamp(v.z + 0.55, 0.0, 1.2);\n \t\tv.x += sin(v.z * 7.0 - t * 11.0 + ph) * 0.06 * tail * tail;\n-\t\tfloat a = sin(TIME * 0.7 + ph * 3.0) * 0.28 + sin(TIME * 1.9 + ph) * 0.08;\n+\t\tfloat a = sin(game_time * 0.7 + ph * 3.0) * 0.28 + sin(game_time * 1.9 + ph) * 0.08;\n \t\tVERTEX = yaw(v * s, a);\n \t\tNORMAL = yaw(NORMAL, a);\n \t\tvec3 slot = (cd.rgb * 2.0 - 1.0) * spread * vec3(1.0, 0.45, 1.6);\n-\t\tslot += vec3(sin(TIME * 0.31 + ph * 5.0), sin(TIME * 0.23 + ph * 3.0) * 0.5, sin(TIME * 0.27 + ph * 7.0)) * spread * 0.22;\n+\t\tslot += vec3(sin(game_time * 0.31 + ph * 5.0), sin(game_time * 0.23 + ph * 3.0) * 0.5, sin(game_time * 0.27 + ph * 7.0)) * spread * 0.22;\n \t\tVERTEX += slot;\n \t} else if (kind == 1) {\n \t\t// (a ray: wings span x, -1..1; their beat a wave travelling out to the tips)",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 91,11",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -115,12 +119,12 @@ \n \t\t\tv.y += 0.03 * pulse;\n \t\t} else {\n \t\t\tfloat hang = max(-v.y, 0.0);\n-\t\t\tv.x += sin(TIME * 1.3 + ph + hang * 2.2) * 0.12 * hang;\n-\t\t\tv.z += cos(TIME * 1.1 + ph * 1.7 + hang * 1.9) * 0.1 * hang;\n+\t\t\tv.x += sin(game_time * 1.3 + ph + hang * 2.2) * 0.12 * hang;\n+\t\t\tv.z += cos(game_time * 1.1 + ph * 1.7 + hang * 1.9) * 0.1 * hang;\n \t\t\tv.y += 0.05 * sin(t * 1.9 + ph - hang * 1.5) * hang;\n \t\t}\n \t\tfloat s = size * (0.75 + 0.5 * fract(cd.a * 7.3));\n-\t\tVERTEX = v * s + (cd.rgb * 2.0 - 1.0) * spread + vec3(0.0, sin(TIME * 0.35 + ph) * 0.6, 0.0);\n+\t\tVERTEX = v * s + (cd.rgb * 2.0 - 1.0) * spread + vec3(0.0, sin(game_time * 0.35 + ph) * 0.6, 0.0);\n \t}\n }\n ",
+      "added": 3,
+      "removed": 3,
+      "title": "Lines 119,12",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -151,7 +155,7 @@ \n \t\t\tlit = (lit + 0.45 * canal + 1.5 * heart + 0.5 * edge) * (0.85 + 0.25 * v_pulse);\n \t\t} else {\n \t\t\tfloat hang = max(-v_pos.y, 0.0);\n-\t\t\tfloat bead = smoothstep(0.6, 1.0, sin(hang * 14.0 - TIME * 2.2));\n+\t\t\tfloat bead = smoothstep(0.6, 1.0, sin(hang * 14.0 - game_time * 2.2));\n \t\t\tlit = (0.35 + 0.8 * rim * rim + 0.9 * bead) * (1.0 - 0.22 * hang);\n \t\t}\n \t\tbase = COLOR.rgb * 0.22;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 155,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 11,
+    "removed": 7
+   },
+   {
+    "path": "shaders/world/underwater_snow.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -4,6 +4,10 @@ \n // the underwater pass (render priority), faded out near and far.\n shader_type spatial;\n render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, fog_disabled, shadows_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform float box = 14.0;\n uniform vec3 drift = vec3(0.035, 0.0, 0.025);    // world m/s (the current: carried along, not falling - no snowfall)",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 4,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -14,7 +18,7 @@ \n \n void vertex() {\n \tvec4 cd = INSTANCE_CUSTOM;   // (rgb: its place in the box, a: its size)\n-\tvec3 wp = cd.rgb * box + drift * TIME + sin(TIME * vec3(0.31, 0.27, 0.23) + cd.rgb * 40.0) * 0.18;   // (each its own slow wander)\n+\tvec3 wp = cd.rgb * box + drift * game_time + sin(game_time * vec3(0.31, 0.27, 0.23) + cd.rgb * 40.0) * 0.18;   // (each its own slow wander)\n \tvec3 cam = INV_VIEW_MATRIX[3].xyz;\n \twp = cam + mod(wp - cam, vec3(box)) - vec3(box * 0.5);\n \tvec3 vp = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 18,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/vein_holo.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -8,6 +8,10 @@ \n // `wire` 1: the cage's lines (the line surface), 0: the skin.\n shader_type spatial;\n render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n stencil_mode read, compare_not_equal, 1;\n \n uniform float k = 1.0;",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 8,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -31,7 +35,7 @@ \n \tfloat scene = -v.z / v.w;   // (how far what's drawn there is)\n \tfloat me = -VERTEX.z;\n \tbool behind = scene < me - 0.05;   // (under the ground: a little dimmer)\n-\tfloat band = fract(length(lpos) * 0.35 - TIME * 0.6);\n+\tfloat band = fract(length(lpos) * 0.35 - game_time * 0.6);\n \tfloat pulse = smoothstep(0.0, 0.08, band) * (1.0 - smoothstep(0.08, 0.3, band));\n \tfloat left = mix(0.45, 1.0, COLOR.a);\n \tvec3 c = mix(COLOR.rgb, vec3(1.0, 0.5, 0.12), 0.55);   // (its ore's colour, toward the HUD's orange: a hologram, even of a pale ore)",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 35,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "shaders/world/water.gdshader",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -2,6 +2,10 @@ \n // sun's glint, darker out of the shallows), an ice sheet or a lava sea.\n shader_type spatial;\n render_mode cull_back;\n+#ifndef GAME_TIME_DECL\n+#define GAME_TIME_DECL\n+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)\n+#endif\n \n uniform int kind = 1;                    // 1 water, 2 ice, 3 lava\n uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);",
+      "added": 4,
+      "removed": 0,
+      "title": "Lines 2,10",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -33,8 +37,8 @@ \n \tfloat near = 1.0 - smoothstep(200.0, 2500.0, dist);\n \tfloat big = texture(noise_tex, up * 3.0).r;\n \tif (kind == 1) {\n-\t\tvec3 p = v_obj / 37.0 + vec3(TIME * 0.05, 0.0, TIME * 0.03);\n-\t\tvec3 q = v_obj / 11.0 - vec3(0.0, TIME * 0.07, TIME * 0.04);\n+\t\tvec3 p = v_obj / 37.0 + vec3(game_time * 0.05, 0.0, game_time * 0.03);\n+\t\tvec3 q = v_obj / 11.0 - vec3(0.0, game_time * 0.07, game_time * 0.04);\n \t\tvec3 w = vec3(texture(noise_tex, p).r, texture(noise_tex, p + 0.31).r, texture(noise_tex, q).r) - 0.5;\n \t\tvec3 wn = normalize(up + w * 0.25 * near);\n \t\tNORMAL = normalize(mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * wn));   // (wn its own sphere's: the world turns)",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 37,8",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -48,7 +52,7 @@ \n \t\tROUGHNESS = 0.35;\n \t\tSPECULAR = 0.4;\n \t} else {\n-\t\tvec3 p = v_obj / 90.0 + vec3(0.0, TIME * 0.02, 0.0);\n+\t\tvec3 p = v_obj / 90.0 + vec3(0.0, game_time * 0.02, 0.0);\n \t\tfloat n = texture(noise_tex, p).r * 0.6 + texture(noise_tex, v_obj / 17.0).r * 0.4;\n \t\tfloat crust = smoothstep(0.45, 0.62, n);\n \t\tALBEDO = mix(lava.rgb * 0.4, vec3(0.07, 0.05, 0.04), crust);",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 52,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   }
+  ]
+ }
+}

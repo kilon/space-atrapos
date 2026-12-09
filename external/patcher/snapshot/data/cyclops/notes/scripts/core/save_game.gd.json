@@ -192,9 +192,9 @@
    "change": "Loading rules live in `load_slot`."
   },
   "func load_slot": {
-   "hash": "f4d0db72a73a",
+   "hash": "2b043b1d2ac3",
    "role": "Loads a slot into the game, under the loading veil.",
-   "how": "Queues the save, clears travel state and asks LoadVeil to change to `GAME_SCENE`, applying `pending` through CosmosGame.begin_state once the scene is up.",
+   "how": "Queues the save, clears travel state and asks LoadVeil to change to `GAME_SCENE` with its loading screen shown, applying `pending` through CosmosGame.begin_state once the scene is up.",
    "why": "The veil hides the piece-a-frame build so loading never freezes; a second call while it's up is ignored.",
    "change": "The per-slot loading titles are in the dictionary here; add one for any new special slot."
   },

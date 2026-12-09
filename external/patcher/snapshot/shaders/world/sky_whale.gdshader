@@ -6,9 +6,13 @@
 // The lights are brighter in the dark (`dark`: the deep, the night) and when it sings (`sing`).
 shader_type spatial;
 render_mode cull_back;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform float speed = 1.0;
-uniform float clock = -1.0;      // (its own time when >= 0: Morpheas's preview; the game: TIME)
+uniform float clock = -1.0;      // (its own time when >= 0: Morpheas's preview; the game: game_time)
 uniform float wave = 1.0;        // how hard it swims (fleeing: more)
 uniform float dark = 0.0;        // 0 by day .. 1 in the dark
 uniform float sing = 0.0;        // 0 .. 1: singing, its lights swelling
@@ -40,7 +44,7 @@ void vertex() {
 	float ph = CUSTOM0.x;
 	float amp = CUSTOM0.y * wave;
 	int g = int(CUSTOM0.w + 0.5);
-	float t = ((clock < 0.0 ? TIME : clock) + beat) * speed;
+	float t = ((clock < 0.0 ? game_time : clock) + beat) * speed;
 	if (g == 1) {
 		VERTEX.y += sin(t * 0.8 - ph) * amp;
 	} else if (g == 2) {
@@ -54,7 +58,7 @@ void vertex() {
 }
 
 void fragment() {
-	float t = ((clock < 0.0 ? TIME : clock) + beat) * speed;
+	float t = ((clock < 0.0 ? game_time : clock) + beat) * speed;
 	float n = vnoise(v_obj * 28.0) * 0.5 + vnoise(v_obj * 110.0) * 0.3 + vnoise(v_obj * 420.0) * 0.2;
 	ALBEDO = COLOR.rgb * (0.7 + 0.6 * n);
 	ROUGHNESS = 0.5 - 0.15 * n;

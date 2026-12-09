@@ -19,6 +19,8 @@ const WEB_TIMEOUT := 240.0
 const FADE := 0.3
 ## Of the bar: the space scene; the rest, a planet's surface if there's one.
 const SPACE_SHARE := 0.3
+## (Shown) the most it waits, once the world's built, for what would otherwise load in play.
+const EXTRA_WAIT := 20.0
 
 var _bar: ProgressBar
 var _stage: Label
@@ -39,12 +41,26 @@ var _changed := false
 ## work done first, under the veil, across frames (a coroutine taking a
 ## progress Callable(share) - a new game's galaxy: Galaxy.new_game_async),
 ## with its own `stage` line.
-static func change_to(path: String, title := "Loading", prepare := Callable(), stage := "") -> LoadVeil:
+## `shown`: a loading screen over it all till the game is ready (starting a game from the title - a new one, Continue, a
+## save loaded); else (a jump) the game shows as it's built.
+static func change_to(path: String, title := "Loading", prepare := Callable(), stage := "", shown := false) -> LoadVeil:
 	var tree := Engine.get_main_loop() as SceneTree
 	var v := LoadVeil.new()
 	v.name = "LoadVeil"
 	tree.root.add_child(v)
 	v._build(title)
+	if shown:
+		v.set_meta("shown", true)
+		v._root.visible = true
+		v._root.mouse_filter = Control.MOUSE_FILTER_STOP   # (no clicks through to the title while it loads)
+		var bd: Control = load("res://scripts/ui/load_backdrop.gd").new()   # (the sky and the world you're bound for, behind the words)
+		bd.name = "Backdrop"
+		v._root.add_child(bd)
+		v._root.move_child(bd, 1)
+		if title == "New game":
+			v.set_meta("new_game", true)
+		var at := v._place(title == "New game")
+		bd.set_place(at[0], at[1])
 	v._prepare = prepare
 	if stage != "":
 		v._stage.text = stage
@@ -144,14 +160,58 @@ func _process(delta: float) -> void:
 			done = s.get("is_built") == true and not SaveGame.travelling and (not s.has_method("world_settled") or s.world_settled())
 		else:
 			target = SPACE_SHARE
+			if has_meta("shown"):   # (the world's own build has no count: the bar creeps on towards the end meanwhile)
+				target = SPACE_SHARE + (1.0 - SPACE_SHARE) * 0.95 * (1.0 - exp(-_t / 6.0))
+				_stage.text = "Building the world"
 			done = not SaveGame.travelling and (not s.has_method("build_settled") or s.build_settled())
+			if done and has_meta("shown"):   # (and what would load in play loaded now - up to EXTRA_WAIT s more)
+				if not has_meta("built_at"):
+					set_meta("built_at", _t)
+				var more := _more_to_load()
+				if more != "" and _t - float(get_meta("built_at")) < EXTRA_WAIT:
+					done = false
+					_stage.text = more
+					target = maxf(target, 0.9)
 	_shown = move_toward(_shown, target, delta * 2.0)
 	if done:
 		_ready_frames += 1
 		_shown = 1.0
 	_bar.value = _shown
-	if _ready_frames >= 3 or (_t > (WEB_TIMEOUT if OS.has_feature("web") else TIMEOUT) and not _art_wait):   # (a few frames for the first picture)
+	if has_meta("shown") and _prep_share >= 1.0 and not has_meta("placed"):   # (the save read: where it left you)
+		set_meta("placed", true)
+		var bd := _root.get_node_or_null("Backdrop")
+		if bd != null and not has_meta("new_game"):
+			var at := _place(false)
+			bd.set_place(at[0], at[1])
+	var preparing := _prep_share >= 0.0 and _prep_share < 1.0   # (never timed out mid-preparation: freeing the veil then ended its _go - the game never came; the time-out counts from its end)
+	if _ready_frames >= 3 or (_t > (WEB_TIMEOUT if OS.has_feature("web") else TIMEOUT) and not _art_wait and not preparing):   # (a few frames for the first picture)
 		_close()
+
+
+## [system, planet id] the backdrop shows: a new game's Amnissos; else where the save left you (its planet - once it's
+## read - or its system).
+func _place(new_game: bool) -> Array:
+	if new_game:
+		return [Galaxy.HOME, "thalassa"]
+	var on: Dictionary = CosmosGame.extra.get("on_planet", {})
+	var nm := str(on.get("planet", "")) if on is Dictionary else ""
+	for id in Planets.PLANETS:
+		if nm != "" and str(Planets.PLANETS[id].get("name", "")) == nm:
+			return [Galaxy.current_system, id]
+	return [Galaxy.current_system, ""]
+
+
+## Shown (a game's start): what's left to make before you play - the economy's warm-up, the background builds (towns,
+## stations, ships: Jobs), the warm-up's draws (CosmosWarm). Waited for up to EXTRA_WAIT s after the world's built.
+func _more_to_load() -> String:
+	if Galaxy.get_meta("warming", false):
+		return "Opening the markets"
+	if Jobs.busy():
+		return "Raising the city"
+	var w := get_tree().root.get_node_or_null("CosmosWarm")
+	if w != null and w.has_method("progress") and int(w.progress().get("total", 0)) > 0:
+		return "Readying the sights"
+	return ""
 
 
 func _close() -> void:

@@ -20,6 +20,10 @@ shader_type spatial;
 // over a half: a cold world's frosted gravel); pictures 8 an awning's cloth in the empire's colours, 9 a pebble
 // floor's roundel in them.
 render_mode cull_back;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 #include "res://shaders/world/lod_morph.gdshaderinc"
 #include "res://shaders/world/relief.gdshaderinc"
 
@@ -53,9 +57,9 @@ void vertex() {
 		float h = COLOR.b;
 		float ph = VERTEX.x * 1.7 + VERTEX.z * 2.3;
 		float sway = up * up * h * 0.16 * lamp_lit;
-		VERTEX.x += sin(TIME * 5.3 + ph + up * 2.0) * sway;
-		VERTEX.z += cos(TIME * 4.1 + ph * 1.3 + up * 1.6) * sway;
-		VERTEX.y += up * h * (0.1 * sin(TIME * 9.0 + ph * 2.0) * lamp_lit - (1.0 - lamp_lit));
+		VERTEX.x += sin(game_time * 5.3 + ph + up * 2.0) * sway;
+		VERTEX.z += cos(game_time * 4.1 + ph * 1.3 + up * 1.6) * sway;
+		VERTEX.y += up * h * (0.1 * sin(game_time * 9.0 + ph * 2.0) * lamp_lit - (1.0 - lamp_lit));
 		NORMAL = normalize(mix(vec3(0.0, 1.0, 0.0), NORMAL, lamp_lit));
 	}
 	v_obj = VERTEX;
@@ -600,7 +604,7 @@ void fragment() {
 		rough = 0.7;
 	} else if (raw == 22) {
 		// Still water in a basin: dark and clear, the sky in it, faint ripples drifting (a cold world's: ice).
-		float rip = texture(noise_tex, vec3(v_obj.xz * 0.55, TIME * 0.07)).r;
+		float rip = texture(noise_tex, vec3(v_obj.xz * 0.55, game_time * 0.07)).r;
 		if (COLOR.g > 0.5) {
 			c = vec3(0.5, 0.63, 0.7) * (0.75 + 0.4 * n);
 			rough = 0.22 + 0.3 * n;
@@ -769,7 +773,7 @@ void fragment() {
 		rough = mix(rough, 1.0, 0.15 * float(wear));
 	}
 	if (raw == 12 || raw == 14) {   // (a flame: lit from within, flickering with the noise as it drifts; a town's by night)
-		float fl = texture(noise_tex, v_obj * 2.0 + vec3(0.0, -TIME * 1.3, 0.0)).r;
+		float fl = texture(noise_tex, v_obj * 2.0 + vec3(0.0, -game_time * 1.3, 0.0)).r;
 		float lit = raw == 14 ? lamp_lit : 1.0;
 		c = mix(vec3(0.035, 0.028, 0.02), vec3(0.02), lit);   // (out: dark oil)
 		glow = glow_color * (2.2 + 2.4 * fl) * lit;

@@ -7,6 +7,10 @@ shader_type spatial;
 // COLOR: the albedo (sRGB - made linear here); the skin's chromatophores a flicker of darker red over it, wet
 // and glossy.
 render_mode cull_back;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform bool rigid = false;
 uniform float arm_len = 1.0;
@@ -34,7 +38,7 @@ float vnoise(vec3 p) {
 
 // The bend's angle at s (0 .. 1 along it).
 float ang(float s) {
-	return curl * s + sin(TIME * 1.6 + phase + s * 6.0) * 0.45 * writhe * s;
+	return curl * s + sin(game_time * 1.6 + phase + s * 6.0) * 0.45 * writhe * s;
 }
 
 void vertex() {
@@ -51,7 +55,7 @@ void vertex() {
 		float a = ang(s);
 		float ca = cos(a);
 		float sa = sin(a);
-		float side = sin(TIME * 1.1 + phase * 1.7 + s * 4.0) * 0.12 * writhe * s * s * arm_len;
+		float side = sin(game_time * 1.1 + phase * 1.7 + s * 4.0) * 0.12 * writhe * s * s * arm_len;
 		VERTEX = vec3(VERTEX.x + side, p.x + VERTEX.z * -sa, p.y + VERTEX.z * ca);
 		NORMAL = vec3(NORMAL.x, NORMAL.y * ca - NORMAL.z * sa, NORMAL.y * sa + NORMAL.z * ca);
 	}
@@ -60,7 +64,7 @@ void vertex() {
 void fragment() {
 	vec3 c = COLOR.rgb;
 	c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));   // (sRGB to linear)
-	float chroma = vnoise(v_obj * 2.6 + vec3(0.0, TIME * 0.35, 0.0)) * 0.6 + vnoise(v_obj * 7.0) * 0.4;
+	float chroma = vnoise(v_obj * 2.6 + vec3(0.0, game_time * 0.35, 0.0)) * 0.6 + vnoise(v_obj * 7.0) * 0.4;
 	c *= mix(0.62, 1.08, chroma);
 	ALBEDO = mix(c, vec3(0.85, 0.7, 0.68), flash * 0.5);
 	ROUGHNESS = 0.26 + chroma * 0.12;

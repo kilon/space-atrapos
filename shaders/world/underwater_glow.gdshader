@@ -7,6 +7,10 @@
 // internal reflection) - the surface rippling.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, blend_add, fog_disabled, shadows_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 #include "res://shaders/world/underwater.gdshaderinc"
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -35,8 +39,8 @@ void fragment() {
 		vec3 hs = eye_rel + rd * t_s;
 		vec3 n = normalize(hs);
 		vec2 sp = uw_plane(hs);
-		vec2 rip = vec2(texture(noise_tex, vec3(sp * 0.09, TIME * 0.05)).r, texture(noise_tex, vec3(sp * 0.09 + 0.5, TIME * 0.05 + 0.3)).r) - 0.5;
-		rip += (vec2(texture(noise_tex, vec3(sp * 0.37, TIME * 0.11 + 0.6)).r, texture(noise_tex, vec3(sp * 0.37 + 0.27, TIME * 0.11 + 0.9)).r) - 0.5) * 0.5;   // (and its small ripples)
+		vec2 rip = vec2(texture(noise_tex, vec3(sp * 0.09, game_time * 0.05)).r, texture(noise_tex, vec3(sp * 0.09 + 0.5, game_time * 0.05 + 0.3)).r) - 0.5;
+		rip += (vec2(texture(noise_tex, vec3(sp * 0.37, game_time * 0.11 + 0.6)).r, texture(noise_tex, vec3(sp * 0.37 + 0.27, game_time * 0.11 + 0.9)).r) - 0.5) * 0.5;   // (and its small ripples)
 		vec3 wn = normalize(n + (axis_u * rip.x + axis_v * rip.y) * 0.16);
 		float cosi = dot(rd, wn);
 		float win = smoothstep(0.64, 0.70, cosi);
@@ -72,8 +76,8 @@ void fragment() {
 		float zs = max(eye_depth - up_k * s, 0.0);
 		vec3 ps = eye_rel + rd * s + light_dir * (zs / lu);
 		vec2 pp = uw_plane(ps);
-		float k = smoothstep(0.52, 0.8, texture(noise_tex, vec3(pp * 0.055, TIME * 0.012)).r);
-		k *= 0.55 + 0.9 * smoothstep(0.45, 0.75, texture(noise_tex, vec3(pp * 0.16 + 0.3, TIME * 0.02)).r);   // (finer beams within)
+		float k = smoothstep(0.52, 0.8, texture(noise_tex, vec3(pp * 0.055, game_time * 0.012)).r);
+		k *= 0.55 + 0.9 * smoothstep(0.45, 0.75, texture(noise_tex, vec3(pp * 0.16 + 0.3, game_time * 0.02)).r);   // (finer beams within)
 		acc += k * exp(-extinct.g * s - absorb.g * zs * 1.3);
 	}
 	float phase = 0.25 + 2.2 * pow(max(dot(rd, light_dir), 0.0), 5.0);

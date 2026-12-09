@@ -211,6 +211,7 @@ func reset_crt() -> void:
 
 
 func _ready() -> void:
+	load("res://scripts/core/game_clock.gd").ensure(self)   # (the shaders' game_time: stops with a pause)
 	if bot_arg() and DisplayServer.get_name() != "headless":
 		_bot_window()
 	reset_crt()

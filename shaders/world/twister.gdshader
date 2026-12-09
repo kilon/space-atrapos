@@ -8,6 +8,10 @@
 // with distance. A fire whirl glows from inside.
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 uniform float k = 1.0;              // (its strength: 0 a rope .. 1 full grown)
@@ -55,12 +59,12 @@ void vertex() {
 		rad *= mix(0.45, 1.0, smoothstep(0.0, 0.7, k));
 	}
 	float len = h * sy / max(sx, 0.001);   // (its height here in funnel radii)
-	vec3 np = vec3(cos(ang + spin * TIME * 0.5), len * 0.16 - TIME * 0.04, sin(ang + spin * TIME * 0.5));
+	vec3 np = vec3(cos(ang + spin * game_time * 0.5), len * 0.16 - game_time * 0.04, sin(ang + spin * game_time * 0.5));
 	float nz = textureLod(noise_tex, np * 0.55 + vec3(seed), 0.0).r - 0.5;
 	rad *= 1.0 + nz * rough * (shell > 0.5 ? 1.7 : 1.0);
 	float sway = mix(2.4, 1.0, smoothstep(0.0, 0.9, k));   // (weaker: more sinuous)
 	float w = h * (1.0 - 0.6 * h) * 2.2;
-	vec2 c = vec2(sin(h * bends + TIME * 0.31 + seed * 6.0), cos(h * bends * 0.8 + TIME * 0.23 + seed * 9.0)) * bend * sway * w + lean * h;
+	vec2 c = vec2(sin(h * bends + game_time * 0.31 + seed * 6.0), cos(h * bends * 0.8 + game_time * 0.23 + seed * 9.0)) * bend * sway * w + lean * h;
 	if (shell > 1.5) {
 		c *= 0.0;
 	}
@@ -77,7 +81,7 @@ void vertex() {
 void fragment() {
 	float f = abs(dot(normalize(NORMAL), normalize(VIEW)));   // (1: its skin facing you; 0: its outline)
 	// (its streaks: the noise stretched along it, going round - faster low down, where it's narrow)
-	float a2 = v_ang + spin * TIME * turn * (0.9 + 1.6 * (1.0 - v_h));
+	float a2 = v_ang + spin * game_time * turn * (0.9 + 1.6 * (1.0 - v_h));
 	vec3 sp = vec3(cos(a2), v_len * 0.05, sin(a2));
 	float n1 = texture(noise_tex, sp * vec3(0.9, 1.0, 0.9) + vec3(seed * 1.3)).r;
 	float n2 = texture(noise_tex, sp * vec3(2.6, 3.2, 2.6) + vec3(0.37 + seed)).r;

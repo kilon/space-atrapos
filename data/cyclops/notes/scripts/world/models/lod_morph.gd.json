@@ -28,11 +28,11 @@
    "change": "Many workers read and write it at once - touch `_mem` only under `_mem_lock`. The counters aren't locked; they're for display only."
   },
   "func cached": {
-   "hash": "69c3bd55909d",
+   "hash": "454b709a91b4",
    "role": "Gives a mesh's chain, making it only the first time that mesh is ever seen (even across runs).",
-   "how": "Looks in memory, then in a file named by `cache_key`; otherwise runs `chain`, remembers the parts the game needs, and writes the file via a .tmp rename.",
-   "why": "Simplifying a station takes seconds; caching makes later loads instant. The rename means another run never reads half a file.",
-   "change": "Called by LodKit on workers. A new field the game needs from a chain must be added to the `keep` list, or it's lost on cache hits."
+   "how": "Looks in memory (under _mem_lock), then on disk (_read: a checked file - a broken or foreign one deleted), else makes the chain, keeps the parts worth keeping in memory and writes them (_write).",
+   "why": "Simplifying a big mesh is slow: done once per distinct mesh ever. Files are checked before decoding: a broken one must never reach the decoder (it can crash the engine).",
+   "change": "Change CACHE_FORMAT when the chain's make-up changes (it's in the key: old files are then never opened)."
   },
   "func cache_key": {
    "hash": "42121d2bdc03",
@@ -166,6 +166,32 @@
    "how": "Spreads level errors to rise in even ratios, follows each original corner to where it ended up per level, and encodes offsets and band edges just inside each level's error into half floats.",
    "why": "Even error steps stop boxy models' levels switching in clumps; the band edges (x1.003, x0.997) make vertices fully joined exactly as the engine switches.",
    "change": "Layout changes here need the shader include and `CACHE_FORMAT` changed too. `slide`, `dies`, `weld` are for tests only (not cached)."
+  },
+  "const MAGIC": {
+   "role": "The first four bytes of a checked cache file (_write / _read).",
+   "change": "Files without it are read the old way (their length checked) - keep that till the old ones are gone.",
+   "hash": "b0be53248042"
+  },
+  "func _write": {
+   "role": "Writes a cache file whole or not at all.",
+   "how": "var_to_bytes, then MAGIC, the length, the md5 and the bytes into a temp file of this thread's own (its caller id in the name), renamed into place.",
+   "why": "Workers making the same mesh at once used to share one temp file; a checksum lets _read refuse anything not whole.",
+   "change": "Keep the header layout in step with _read (24 bytes: 4 magic, 4 length, 16 md5).",
+   "hash": "68b792606079"
+  },
+  "func _read": {
+   "role": "A cache file's value, or null when it isn't whole and right.",
+   "how": "Checks MAGIC, the length against the file's, then the md5 of the payload before bytes_to_var; a file from before (no MAGIC) is read with get_var only if its stored length matches.",
+   "why": "The decoder trusts its input: corrupt bytes can crash the engine, so nothing unchecked is decoded.",
+   "change": "Callers delete a file it refuses and make it again.",
+   "hash": "0f4df8fbaa46"
+  },
+  "func _md5": {
+   "role": "The md5 of some bytes (the cache files' checksum).",
+   "how": "HashingContext, MD5.",
+   "why": "Fast enough for a worker and catches any torn or mixed write.",
+   "change": "Changing it invalidates every checked file - they'd be made again.",
+   "hash": "680c68a59588"
   }
  }
 }

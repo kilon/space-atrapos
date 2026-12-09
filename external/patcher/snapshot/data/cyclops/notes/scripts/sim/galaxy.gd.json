@@ -174,11 +174,11 @@
    "change": "Higher loads faster but risks frame spikes on the loading veil (fps_test.py loading)."
   },
   "func new_game_async": {
-   "hash": "8d1a79fd305f",
+   "hash": "c6cbe7a0eee1",
    "role": "Makes a new galaxy across frames, from the title's New game, so the loading screen never freezes.",
-   "how": "Resets state, generates systems, plans goods, stocks stations and spawns traders, yielding a frame whenever `ASYNC_BUDGET_US` is spent; then either starts the game and warms the economy in the background (`warm_later`), or runs 60 economy rounds first with `progress`. Ends by populating People.",
+   "how": "Resets state, generates systems, plans goods, stocks stations and spawns traders (their ports worked out once - _trader_ports - and each one's a binary search, _trader_port), yielding a frame whenever `ASYNC_BUDGET_US` is spent; then either starts the game and warms the economy in the background (`warm_later`), or runs 60 economy rounds first with `progress`. Ends by populating People.",
    "why": "The warm-up alone was about 12 s; spreading it and running it during play removes the wait.",
-   "change": "Keep `active` false until everything exists. New setup steps go in with the same time-budget pattern; the sync path is `new_game`."
+   "change": "Keep `active` false until everything exists. New setup steps go in with the same time-budget pattern; the sync path is `new_game`. Keep per-item work small: the loading veil is invisible on desktop, so a slow step looks like a dead Start button (2400 traders each scanning every station took 35 s)."
   },
   "const WARM_BUDGET_US": {
    "hash": "a60dbe6f56d0",
@@ -186,11 +186,11 @@
    "change": "Lower is smoother but warms up slower; must stay well under a frame (16.7 ms)."
   },
   "func _warm_up_economy": {
-   "hash": "8e09de0d5618",
-   "role": "Runs a new game's 60 rounds of trade a little each frame while it is being played, then notes the prices.",
-   "how": "Ticks every station in turn, yielding when the budget is spent; stops if a station vanished (another game started).",
-   "why": "Gives lived-in stocks and prices without a loading wait.",
-   "change": "Not awaited; anything it touches must survive a new game starting halfway."
+   "hash": "2ec960b01f73",
+   "role": "Runs a new game's 60 rounds of trade a little each frame - mostly under the loading screen now - then notes the prices.",
+   "how": "Marks Galaxy meta \"warming\" (the loading screen waits for it), ticks every station in turn, yielding when _warm_budget is spent; stops if a station vanished (another game started); clears the meta at the end.",
+   "why": "Gives lived-in stocks and prices without a frozen wait: under a shown loading screen it takes a bigger share of each frame and is done before you play.",
+   "change": "Not awaited; anything it touches must survive a new game starting halfway. Clear \"warming\" on every way out."
   },
   "func new_game": {
    "hash": "7e314d182040",
@@ -200,9 +200,9 @@
    "change": "Keep it equivalent to `new_game_async`; tests use it for a known start."
   },
   "func _new_game_begin": {
-   "hash": "426ffe47da36",
+   "hash": "626a2f7328ff",
    "role": "Resets everything to a new game's start and (optionally) generates the map, goods, stocks and traders.",
-   "how": "Clears every piece of state, seeds the generator, sets the starting reputation and the empires' relations, then calls `_generate`, `_plan_goods`, `_stock_goods` and `_spawn_trader` as asked.",
+   "how": "Clears every piece of state, seeds the generator, sets the starting reputation and the empires' relations, then calls `_generate`, `_plan_goods`, `_stock_goods` and `_spawn_trader` (at _trader_port's picks) as asked.",
    "why": "One place to reset means a new game never inherits the last one's state.",
    "change": "Every new state variable must be reset here. Starting relations are the story's politics - change with care."
   },
@@ -827,11 +827,11 @@
    "change": "Returns {} for an unknown station."
   },
   "func _spawn_trader": {
-   "hash": "628153b82bfc",
+   "hash": "569180de1346",
    "role": "Creates an abstract trader record at a station (picked by its pads if none given).",
-   "how": "Picks a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait (at a palace, up to PALACE_WAIT's longest).",
+   "how": "Picks a port by pads when none is given (_by_pads; returns {} when there's none to have), a role by odds, the station owner's ship design, a name, credits and capacity, and docks it with a random wait (at a palace, up to PALACE_WAIT's longest).",
    "why": "Traders fly their empire's own designs, so the 3D ships match their owner; picking by pads fills the palaces' halls.",
-   "change": "New trader fields need defaults in `load_save_data` for old saves."
+   "change": "New trader fields need defaults in `load_save_data` for old saves. Many at once: pass the port (_trader_port) - the fallback scan is over every station."
   },
   "const TRADER_SLICES": {
    "hash": "7e4bc5a147c8",
@@ -1263,6 +1263,27 @@
    "why": "A palace with 48 pads should see six times the ships of an 8-pad port.",
    "change": "Used by trader spawns and the fallback destination of `_plan_trade`.",
    "hash": "04d94a424890"
+  },
+  "func _trader_ports": {
+   "role": "The ports a new trader may start at, with the running total of their pads: what _trader_port picks from.",
+   "how": "Goes over the stations in order, skips the pirates' and any without pads, and appends each id and the sum of pads so far.",
+   "why": "Worked out once for a new game's 2400 traders instead of each scanning all 537 stations twice (~14 ms a trader).",
+   "change": "It's a snapshot: make it again after stations are added or change hands.",
+   "hash": "ad45fa2e370e"
+  },
+  "func _trader_port": {
+   "role": "One port from _trader_ports, each as likely as its pads, or \"\" when there are none.",
+   "how": "A random number under the pads' total, then a binary search (bsearch, after equal values) for the first running total above it.",
+   "why": "The same picks _by_pads makes - the same random draw over the same order - in a logarithmic search instead of two full scans.",
+   "change": "Keep the draw (`_rng.randi() % total`) as it is: the galaxy's seed reproduces its traders.",
+   "hash": "92002ae870fe"
+  },
+  "func _warm_budget": {
+   "role": "The economy warm-up's share of a frame.",
+   "how": "WARM_BUDGET_US, six times that while a shown loading screen is up (LoadVeil with the meta \"shown\").",
+   "why": "Under a loading screen there's nothing to play yet: the warm-up gets done before you are, not in your first minutes.",
+   "change": "Keep the in-play share small - it runs while you play after a jump or when the screen's time ran out.",
+   "hash": "f853d456d952"
   }
  }
 }

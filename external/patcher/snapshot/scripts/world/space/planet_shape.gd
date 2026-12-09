@@ -139,44 +139,59 @@ var _fround := PackedByteArray()    # 1: level round the world, at one height ov
 
 ## [unit dir, cos in, cos out, height, cos clear, (a sixth: its canals' dug ground - TownPlaces.ground - or true: level round the world, a harbour's quay)] per town.
 func set_flats(list: Array) -> void:
-	flats = list
-	_fdir.clear()
-	_fin.clear()
-	_fout.clear()
-	_fh.clear()
-	_fclear.clear()
-	_fdug = []
-	_fround.clear()
+	# (built in locals and put in place at the end: workers read these while a planet's flats change - a grid half
+	# filled, or emptied, read out of bounds)
+	var fdir := PackedVector3Array()
+	var fin := PackedFloat32Array()
+	var fout := PackedFloat32Array()
+	var fh := PackedFloat32Array()
+	var fclear := PackedFloat32Array()
+	var fdug: Array = []
+	var fround := PackedByteArray()
 	for f in list:
-		_fdir.append(f[0])
-		_fin.append(float(f[1]))
-		_fout.append(float(f[2]))
-		_fh.append(radius + float(f[3]))
-		_fclear.append(float(f[4]))
+		fdir.append(f[0])
+		fin.append(float(f[1]))
+		fout.append(float(f[2]))
+		fh.append(radius + float(f[3]))
+		fclear.append(float(f[4]))
 		var g: Variant = f[5] if f.size() > 5 else null
-		_fdug.append([g["x"], g["z"], g["dug"], float(g["depth"]), g.get("out", PackedFloat32Array()), g.get("cut", PackedFloat32Array()), g.get("mouth", [])] if g is Dictionary else null)
-		_fround.append(1 if g is bool and g else 0)
-	_fgrid = []
-	if _fdir.is_empty():
-		return
-	# (a grid of the directions' cube: each cell the flats that can reach it - height() checks those, not every town and harbour)
-	_fgrid.resize(FGRID * FGRID * FGRID)
-	var cell := 2.0 / FGRID
-	for i in _fdir.size():
-		var reach := 2.0 * sin(acos(clampf(minf(_fout[i], _fclear[i]), -1.0, 1.0)) * 0.5) + cell * 0.87
-		var c0: Vector3 = _fdir[i]
-		var lo := Vector3i(((c0 - Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))
-		var hi := Vector3i(((c0 + Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))
-		for x in range(lo.x, hi.x + 1):
-			for y in range(lo.y, hi.y + 1):
-				for z in range(lo.z, hi.z + 1):
-					var mid := Vector3(x + 0.5, y + 0.5, z + 0.5) * cell - Vector3.ONE
-					if mid.distance_to(c0) > reach:
-						continue
-					var k := (x * FGRID + y) * FGRID + z
-					var l: PackedInt32Array = _fgrid[k] if _fgrid[k] != null else PackedInt32Array()
-					l.append(i)
-					_fgrid[k] = l   # (a packed array is a value: put back)
+		fdug.append([g["x"], g["z"], g["dug"], float(g["depth"]), g.get("out", PackedFloat32Array()), g.get("cut", PackedFloat32Array()), g.get("mouth", [])] if g is Dictionary else null)
+		fround.append(1 if g is bool and g else 0)
+	var grid: Array = []
+	if not fdir.is_empty():
+		# (a grid of the directions' cube: each cell the flats that can reach it - height() checks those, not every town and harbour)
+		grid.resize(FGRID * FGRID * FGRID)
+		var cell := 2.0 / FGRID
+		for i in fdir.size():
+			var reach := 2.0 * sin(acos(clampf(minf(fout[i], fclear[i]), -1.0, 1.0)) * 0.5) + cell * 0.87
+			var c0: Vector3 = fdir[i]
+			var lo := Vector3i(((c0 - Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))
+			var hi := Vector3i(((c0 + Vector3.ONE * reach + Vector3.ONE) / cell).floor()).clamp(Vector3i.ZERO, Vector3i.ONE * (FGRID - 1))
+			for x in range(lo.x, hi.x + 1):
+				for y in range(lo.y, hi.y + 1):
+					for z in range(lo.z, hi.z + 1):
+						var mid := Vector3(x + 0.5, y + 0.5, z + 0.5) * cell - Vector3.ONE
+						if mid.distance_to(c0) > reach:
+							continue
+						var k := (x * FGRID + y) * FGRID + z
+						var l: PackedInt32Array = grid[k] if grid[k] != null else PackedInt32Array()
+						l.append(i)
+						grid[k] = l   # (a packed array is a value: put back)
+	# (the lists first, the grid last: flats only grow on a world - towns, then their harbours after - so a reader on the
+	# old grid still finds its indices in the new lists. The old ones are kept, never freed: a worker copying one as it's
+	# replaced would take up a freed array - a crash)
+	var kept: Array = get_meta("flats_kept", [])
+	kept.append([flats, _fdir, _fin, _fout, _fh, _fclear, _fdug, _fround, _fgrid])
+	set_meta("flats_kept", kept)
+	flats = list
+	_fdir = fdir
+	_fin = fin
+	_fout = fout
+	_fh = fh
+	_fclear = fclear
+	_fdug = fdug
+	_fround = fround
+	_fgrid = grid
 
 
 const FGRID := 24
@@ -185,12 +200,13 @@ var _fgrid: Array = []              # per cell of the unit cube (FGRID^3): Packe
 
 ## The flats that can reach direction `d` (indices, in order) - or null: none.
 func _flats_at(d: Vector3) -> Variant:
-	if _fgrid.is_empty():
+	var grid := _fgrid   # (one read: set_flats may swap it meanwhile, on another thread)
+	if grid.size() != FGRID * FGRID * FGRID:
 		return null
 	var x := clampi(int((d.x + 1.0) * 0.5 * FGRID), 0, FGRID - 1)
 	var y := clampi(int((d.y + 1.0) * 0.5 * FGRID), 0, FGRID - 1)
 	var z := clampi(int((d.z + 1.0) * 0.5 * FGRID), 0, FGRID - 1)
-	return _fgrid[(x * FGRID + y) * FGRID + z]
+	return grid[(x * FGRID + y) * FGRID + z]
 
 
 var _cont := FastNoiseLite.new()
@@ -917,16 +933,24 @@ func _ground(d: Vector3, cliff: bool, wt: PlanetWater) -> float:
 	var near: Variant = _flats_at(d)
 	if near == null:
 		return h
+	var fdir := _fdir   # (each list read once: set_flats may swap them meanwhile, on the main thread)
+	var fout := _fout
+	var fin := _fin
+	var fh := _fh
+	var fround := _fround
+	var fdug := _fdug
 	for i: int in near:
-		var c := d.dot(_fdir[i])
-		if c > _fout[i]:   # (the town's plane, through its middle, flat - not round; a harbour's: round, level with its sea)
-			h = lerpf(h, (_fh[i] if _fround[i] == 1 else _fh[i] / c) - radius, smoothstep(_fout[i], _fin[i], c))
-			if _fdug[i] != null:   # (its canals: the ground dug out under them)
-				var g: Array = _fdug[i]
-				var k := _fh[i] / c
+		if i >= fdir.size() or i >= fout.size() or i >= fh.size() or i >= fdug.size() or i >= fround.size() or i >= fin.size():
+			continue   # (an old grid's index past fewer flats: a world's harbours made again)
+		var c := d.dot(fdir[i])
+		if c > fout[i]:   # (the town's plane, through its middle, flat - not round; a harbour's: round, level with its sea)
+			h = lerpf(h, (fh[i] if fround[i] == 1 else fh[i] / c) - radius, smoothstep(fout[i], fin[i], c))
+			if fdug[i] != null:   # (its canals: the ground dug out under them)
+				var g: Array = fdug[i]
+				var k := fh[i] / c
 				var lx := d.dot(g[0]) * k
 				var lz := d.dot(g[1]) * k
-				if c > _fin[i]:
+				if c > fin[i]:
 					var r: PackedFloat32Array = g[2]
 					for j in range(0, r.size(), 4):
 						if lx > r[j] and lz > r[j + 1] and lx < r[j + 2] and lz < r[j + 3]:
@@ -934,10 +958,10 @@ func _ground(d: Vector3, cliff: bool, wt: PlanetWater) -> float:
 							break
 				if sea == 1 and g.size() > 5:   # (a world with rivers: a Minoan city's outlet - TownCanal - and the river's cut on from it)
 					var o: PackedFloat32Array = g[4]
-					if c > _fin[i]:
+					if c > fin[i]:
 						for j in range(0, o.size(), 4):
 							if lx > o[j] and lz > o[j + 1] and lx < o[j + 2] and lz < o[j + 3]:
-								h = minf(h, _fh[i] / c - radius - float(g[3]))
+								h = minf(h, fh[i] / c - radius - float(g[3]))
 								break
 					var q: PackedFloat32Array = g[5]
 					if q.size() == 5 and lx > q[0] and lz > q[1] and lx < q[2] and lz < q[3]:
@@ -1225,8 +1249,10 @@ func bare(d: Vector3) -> bool:
 func cleared(d: Vector3) -> bool:
 	var near: Variant = _flats_at(d)
 	if near != null:
+		var fdir := _fdir
+		var fclear := _fclear
 		for i: int in near:
-			if d.dot(_fdir[i]) > _fclear[i]:
+			if i < fdir.size() and i < fclear.size() and d.dot(fdir[i]) > fclear[i]:
 				return true
 	var wt := water
 	return wt != null and wt.covered(d)   # (and its lakes and rivers, their very edges)

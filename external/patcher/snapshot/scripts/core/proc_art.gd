@@ -107,7 +107,8 @@ func _boot_shaders() -> void:
 			var m := ShaderMaterial.new()
 			m.shader = load(path)
 			keep.append(m)
-	keep.append(EmpireKit.cut_mat(EmpireKit.mat("hull", "minoa")))   # (the hulls' cutaway shader: the empire's, its own code)
+	keep.append(EmpireKit.cut_mat(EmpireKit.make_mat("hull", "minoa")))   # (the hulls' cutaway shader compiled: a material of its own -
+	# never mat()'s shared one, cached here before the noise exists: every Minoan hull drawn grey, without its paint)
 	Engine.set_meta("boot_shaders", keep)
 
 

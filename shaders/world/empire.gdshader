@@ -20,6 +20,10 @@
 // `zone_override` >= 0: every face that zone (other builders' meshes, no colours).
 shader_type spatial;
 render_mode cull_disabled;
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
 #include "res://shaders/world/lod_morph.gdshaderinc"
 
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
@@ -64,7 +68,7 @@ void vertex() {
 	lod_morph(VERTEX, NORMAL, CUSTOM2, CUSTOM3, lod_select(MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX));   // (its level of detail sliding into the next: LodMorph)
 	if (sway > 0.0 && abs((zone_override >= 0.0 ? zone_override : COLOR.r * 16.0) - 7.0) < 0.5) {
 		float w = UV.y * UV.y;
-		VERTEX += NORMAL * sin(TIME * 0.9 + VERTEX.x * 0.031 + VERTEX.z * 0.027 + UV.x * 1.3) * w * sway;
+		VERTEX += NORMAL * sin(game_time * 0.9 + VERTEX.x * 0.031 + VERTEX.z * 0.027 + UV.x * 1.3) * w * sway;
 	}
 }
 
@@ -335,7 +339,7 @@ void fragment() {
 		}
 		float lit = 1.0;
 		if (flash > 0.004) {
-			float beat = fract(TIME * 0.65 + flash * 3.7);
+			float beat = fract(game_time * 0.65 + flash * 3.7);
 			lit = 0.06 + 2.2 * (smoothstep(0.0, 0.02, beat) * (1.0 - smoothstep(0.07, 0.12, beat)));
 		}
 		col = lamp;
@@ -346,7 +350,7 @@ void fragment() {
 		float rr = length(q);
 		float rings = smoothstep(0.04, 0.0, abs(fract(rr * 4.0) - 0.5) - 0.44);
 		float grid = smoothstep(0.03, 0.0, min(abs(fract(UV.x * 8.0) - 0.5), abs(fract(UV.y * 5.0) - 0.5)) - 0.46);
-		float sweep = pow(max(0.0, cos(atan(q.y, q.x) - TIME * 1.3)), 24.0) * step(rr, 1.0);
+		float sweep = pow(max(0.0, cos(atan(q.y, q.x) - game_time * 1.3)), 24.0) * step(rr, 1.0);
 		col = vec3(0.02, 0.04, 0.06);
 		emit = screen * (0.25 + 0.9 * max(rings * step(rr, 1.0), grid * 0.5) + sweep) * glow;
 		rough = 0.08;
