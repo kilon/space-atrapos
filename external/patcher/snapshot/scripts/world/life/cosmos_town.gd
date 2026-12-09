@@ -4,10 +4,13 @@ extends CosmosSolids
 ## a city round a palace, or a village - in the empire's looks (its palette:
 ## BuildingLook's themes - Minoan ochre walls and red columns, Athenian white
 ## and blue, Spartan bronze...). Assembled from modular pieces by its seed:
-##   the palace - wings of 1-3 storeys round a central court (stepped
-##     masses, fresco bands, cornices, windows, horns of consecration on the
-##     roofs), a colonnade of Aegean columns (wider at the top, dark
-##     capitals), a gateway, an altar, a grand staircase up onto the roofs;
+##   the palace - the city's government, one massive building round a
+##     central court (town_palace.gd): the throne room (the king on his
+##     throne), the assembly (its tiers of benches, the rostrum), the baths
+##     (pools sunk in their floors) and their rooms, in ranges of 2-3 storeys
+##     (fresco bands, cornices, windows, horns of consecration on the roofs),
+##     a colonnade of Aegean columns (wider at the top, dark capitals),
+##     gateways, an altar, a grand staircase up onto the roofs;
 ##   houses - flat-roofed blocks of 1-3 storeys on lots along lanes, doors,
 ##     windows, parapets, now and then horns, a roof pergola;
 ##   a shrine (three rooms, the middle one tallest, columns in front), a
@@ -41,6 +44,8 @@ const CHUNK := 48.0            # m: a mesh a block this size
 const FLOOR := 0.15             # m: a building's floor over the ground
 const STOREY := FLOOR + BuildKit.WALL_H   # (a storey's top: the kit's)
 const SHADER := preload("res://shaders/world/building.gdshader")
+const HouseRooms := preload("res://scripts/world/life/house_rooms.gd")   # (a house's rooms, furnished; its people's posts)
+const PALACE := preload("res://scripts/world/life/town_palace.gd")   # (a city's palace: its throne room, assembly and baths; its people's posts)
 ## Slots (the vertices' red channel): the palette's parts.
 enum { WALL, STONE, PALE, RED, BLACK, FRESCO, TRIM, DARK, HORNS, WOOD, JAR, ROOF }
 ## Past the palette (12 the kit's flames, 13 and 14 the lamps' - TownLamps): what the rich towns (Minoa's) are dressed
@@ -112,9 +117,9 @@ const TOWN_NAMES := {
 ## through it - and its lamps, TownLamps' parts). Read through the builder (Builder.pv / pk); none - the game's.
 const LAYOUT := ["Layout", [
 	["garden_share", 0.14, 0.0, 1.0, "How many of the lots are gardens instead of houses (of them)."],
-	["lot_size", 15.0, 9.0, 30.0, "How big the lots between the streets are (m): bigger lots, fewer and bigger houses."],
+	["lot_size", 24.0, 9.0, 36.0, "How big the lots between the streets are (m): bigger lots, fewer and bigger houses."],
 	["lot_gap", 2.0, 0.5, 6.0, "The lanes between the lots (m)."],
-	["house_least", 6.0, 4.0, 12.0, "The smallest a house is across (m)."],
+	["house_least", 12.0, 4.0, 24.0, "The smallest a house is across (m)."],
 ]]
 const PROPS := [LAYOUT, TownLamps.STREETS, TownLamps.GATES, TownLamps.FIELD]
 const _PAINT := BuildKit._PAINT_SLOTS   # (a "paint" type's slots: 0 the design's own)
@@ -639,6 +644,7 @@ func poll() -> bool:
 	set_meta("civic_v", int(_out.get("civic_v", 0)))   # (built with its civic buildings - town_civic.gd: Cosmos rebuilds a town built before them)
 	set_meta("canal_v", int(_out.get("canal_v", 0)))   # (its canals as built - TownCanal.FLOOR_V: an older town's made again in place, `remake`)
 	set_meta("canal_bed", float(_out.get("canal_bed", -3.5)))
+	set_meta("homes", _out.get("homes", []))   # (its houses' rooms and their people's posts - town_homes.gd)
 	remove_meta("canal_mended")
 	_out = {}
 	if not _blocks.is_empty():
@@ -868,7 +874,7 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 		b.logistics(lay["logistics"])
 		for o: Array in CosmosSandbox.OFFICES:   # (the ore buyer's and the local pilot's houses, on the field's corners)
 			b.taken.append(Rect2(o[1], (o[2] as Vector2) - (o[1] as Vector2)).grow(1.0))
-			b.block(o[1], o[2], 1, 0.0, 1, false, false, "office", float(o[3]))
+			b.block(o[1], o[2], 1, 0.0, 1, false, false, "office_%s" % o[0], float(o[3]))   # (the ore buyer's furnished: his desk - _furnish)
 	b.streets(kind)
 	if stop[0]:
 		return {}
@@ -896,8 +902,8 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 		return {}
 	var plan := CosmosSolids.merge_boxes(b.solids.slice(0, n0))   # (the kit's walls, piece by piece, made long blocks: fewer to look through)
 	b.solids = plan + b.solids.slice(n0)   # (and the lamps' posts, each its own)
-	return {"meshes": b.meshes_by(CHUNK), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors,
-		"lamps": lmp["lamps"], "pools": lmp["pools"], "streets": TownStreets.pieces(kind, empire), "plan": plan,
+	return {"meshes": b.meshes_by(CHUNK), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors, "homes": b.homes,
+		"lamps": lmp["lamps"], "pools": lmp["pools"], "windows_lit": lmp.get("windows_lit", 0), "streets": TownStreets.pieces(kind, empire), "plan": plan,
 		"haunts": b.plan.get("haunts", []), "wet": b.plan.get("water", []), "ways": b.canal_ways(), "places": b.plan,
 		"civic_v": TownPlaces.CIVIC.VERSION, "canal_v": TownCanal.FLOOR_V, "canal_bed": TownPlaces.BED_Y}
 
@@ -926,6 +932,8 @@ static func places(kind: String) -> Array:
 	out.append(["shrine", "Shrine", lay["shrine"]])
 	out.append(["store", "Storehouse", lay["store"]])
 	out.append(["field", "Landing field", lay["port"]])
+	if kind == "city":   # (its temple - town_temple.gd)
+		out.append(["temple", "Temple", TownPlaces.CIVIC.TEMPLE.middle()])
 	if kind == "city":   # (the logistics house named where its clerk stands: the courier's office)
 		var names := {"vendor": "Ore buyer", "courier": "Logistics - courier's office", "pilot": "Local pilot"}
 		for sp in CosmosSandbox.spots():
@@ -938,6 +946,8 @@ static func places(kind: String) -> Array:
 const LOGISTICS := Vector3(75, 0, 19)
 const PALLET := Vector3(80.1, 0, 25.1)     # (the pallet's middle: the parcels stacked on it - CosmosLandingField)
 const DROP := Vector3(82.0, 0, 25.0)       # (where a courier stands to set one down on it)
+## The ore buyer's chair behind his desk (Builder._ore_desk): its seat's middle, x from his house's door wall.
+const ORE_SEAT_X := -5.2
 
 
 ## Where a courier sets a parcel down in town `kind` (town-local): a city's logistics
@@ -964,6 +974,7 @@ class Builder:
 	var idx := PackedInt32Array()
 	var solids: Array = []
 	var spots: Array = []
+	var homes: Array = []        # (its houses' rooms and posts - HouseRooms.furnish's, each with its middle, rect, number)
 	var taken: Array = []        # Rect2s (ground taken)
 	var doors: Array = []        # [threshold (town-local), out, size] - each building's way in (size: its door's, x its own)
 	var morph := false           # (a town's blocks: levels of detail that morph - LodMorph)
@@ -1484,8 +1495,8 @@ class Builder:
 			rp = paint(_bp + "roof_paint", ROOF)
 		var dlen := nz if door < 2 else nx
 		var dcell := clampi(roundi(door_at * (dlen - 1)), 0, dlen - 1)
-		if storeys > 1 and dcell == 0 and dlen > 1 and door in [0, 2]:
-			dcell = 1   # (not into the stairs' side)
+		if storeys > 1 and dcell == 0 and dlen > 1 and (door in [0, 2] or (door == 1 and nx == 1) or (door == 3 and nz == 1)):
+			dcell = 1   # (never into the stairwell's cell - whichever wall the door's in: room to walk in past the stairs)
 		var bid := ""   # (split: the block's part - the building's own, or a room of it - its pieces parts on it)
 		if split and _bid != "":
 			if _bid_free:
@@ -1502,6 +1513,9 @@ class Builder:
 		var pc := func(t: String, p: Vector3, r: int, nm: String, out: Vector3) -> void:
 			pcs.append({"t": t, "p": [p.x, p.y, p.z], "r": r, "m": 1, "s": emp, "c": 0})
 			names.append([nm, p, out])
+		var hp := {}   # (a house: its rooms - a hall, a living room, a kitchen, bathrooms, bedrooms, a study: HouseRooms)
+		if kind == "house" and nx * nz >= 4:
+			hp = HouseRooms.plan(nx, nz, storeys, door, dcell, rng)
 		var o3 := BuildKit.WALL_T * 0.5   # (the slabs out to the walls' outer faces: no slit round it between its storeys)
 		for st in storeys + 1:   # (its floors and its roof: the kit's slabs, one a storey - the stairwell's cell left open)
 			var y := base + st * BuildKit.WALL_H
@@ -1524,7 +1538,9 @@ class Builder:
 		for st in storeys:
 			var y := base + st * BuildKit.WALL_H
 			if st < storeys - 1:
-				pc.call("stairs", at.call(0.5, 0.5, y), stair_r, "stairs%d" % (st + 1), Vector3.UP)
+				pc.call("stairs_spiral", at.call(0.5, 0.5, y), 0, "stairs%d" % (st + 1), Vector3.UP)   # (a spiral staircase in its corner cell: its foot and head on cell 1,0's side - HouseRooms)
+			if not hp.is_empty():
+				HouseRooms.walls(hp, st, at, y, pc)   # (its rooms' partitions, their doorways)
 			for side in 4:
 				var n := nz if side < 2 else nx
 				for k in n:
@@ -1570,6 +1586,8 @@ class Builder:
 			var res := BuildKit.emit(self, q, false, false)
 			for so in res["solids"]:
 				solids.append(so)
+			if str(q["t"]) == "window":
+				TownLamps.window(self, names[qi][1], names[qi][2], float(props.get("window_width", 1.0)), base)   # (lamplight behind some by night)
 			if rich and str(q["t"]) != "stairs":
 				_repaint(v0, float(q["p"][1]), hue, str(q["t"]) != "wall")
 				_dress_piece(str(q["t"]), names[qi][1], names[qi][2], base, kind)
@@ -1598,7 +1616,14 @@ class Builder:
 		if kind in ["wing", "throne"]:
 			_beam_ends(mn - o, mx + o, top - BuildKit.SLAB - 0.62)
 		var n0 := [verts.size(), idx.size(), solids.size(), _marks.size(), joints.size()]
-		_furnish(mn, mx, base, storeys, kind)
+		if hp.is_empty():
+			_furnish(mn, mx, base, storeys, kind)
+		else:   # (its rooms furnished - and where its people sleep, eat, rest, wash and work: town_homes.gd)
+			var hr: Dictionary = HouseRooms.furnish(self, hp, mn, base)
+			hr["mid"] = Vector3((mn.x + mx.x) * 0.5, base, (mn.y + mx.y) * 0.5)
+			hr["rect"] = Rect2(mn, mx - mn)
+			hr["n"] = homes.size()
+			homes.append(hr)
 		if int(pk("furnish", 0)) == 1:   # (empty: what it put in taken out again - the dice thrown the same)
 			verts.resize(n0[0]); norms.resize(n0[0]); cols.resize(n0[0]); idx.resize(n0[1])
 			solids.resize(n0[2]); _marks.resize(n0[3]); joints.resize(n0[4])
@@ -1914,6 +1939,8 @@ class Builder:
 				_sacred(Vector3(c.x, y0 + 1.0, c.y))
 			"logistics":
 				_warehouse(mn, mx, y0)
+			"office_vendor":
+				_ore_desk(mn, mx, y0)
 
 	## Steps from `at` along `dir` (unit x or z), `n` of them, rising `rise`
 	## each, `w` wide - each a block you walk up onto.
@@ -1926,28 +1953,25 @@ class Builder:
 			var mx := Vector3(maxf(p.x, q.x), at.y + (i + 1) * rise, maxf(p.z, q.z)) + side
 			box(mn, mx, STONE)
 
-	## The palace: wings round a court 36 x 24, a colonnade, a gateway, stairs.
+	## The palace: one massive building round a court 36 x 24 - its throne room, assembly and baths (town_palace.gd) -,
+	## a colonnade, gateways, stairs.
 	func palace(c: Vector3) -> void:
 		var cx := 18.0
 		var cz := 12.0
 		taken.append(Rect2(c.x - cx - 18, c.z - cz - 18, (cx + 18) * 2, (cz + 18) * 2))
 		box(Vector3(c.x - cx, -0.3, c.z - cz), Vector3(c.x + cx, 0.08, c.z + cz), PALE, false)   # (the court's gypsum)
 		_bid_free = false   # (split: the court the palace itself, its wings rooms on it)
-		# West wing: three storeys, stepped; the colonnade before it.
+		# The palace's halls (town_palace.gd): west the throne room, east the assembly, north the baths - and their rooms.
 		# (blocks that would touch stand 0.6 m apart: their cornices meet, never overlap)
-		var west := [[Vector2(-cx - 16, -cz - 14), Vector2(-cx, -4.3), 3, "throne", 0.85], [Vector2(-cx - 16, -3.7), Vector2(-cx, cz + 14), 2, "wing", 0.3]]
-		for wg in west:
-			block(wg[0] + Vector2(c.x, c.z), wg[1] + Vector2(c.x, c.z), wg[2], 0.0, 1, true, true, wg[3], wg[4])
 		var pb := _bid
+		PALACE.build(self, c)
+		# The colonnade before the west range (the throne room's door).
 		for i in 6:
 			sub(pb, "column%d" % (i + 1), Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0))
 			column(Vector3(c.x - cx + 2.6, 0.08, c.z - cz + 2.0 + i * 4.0), STOREY, 0.32, emp == "minoa")
 		sub(pb, "colonnade", Vector3(c.x - cx + 1.8, STOREY, c.z))
 		box(Vector3(c.x - cx, STOREY, c.z - cz), Vector3(c.x - cx + 3.6, STOREY + 0.45, c.z + cz), TRIM, false)
-		# East wing: two storeys; north and south wings, a gap for the way in.
-		block(Vector2(c.x + cx, c.z - cz - 14), Vector2(c.x + cx + 14, c.z + cz + 14), 2, 0.0, 0, true, true, "wing")
-		block(Vector2(c.x - cx + 0.6, c.z - cz - 14), Vector2(c.x - 4, c.z - cz), 2, 0.0, 3, true, true, "wing")
-		block(Vector2(c.x + 4, c.z - cz - 14), Vector2(c.x + cx - 0.6, c.z - cz), 2, 0.0, 3, true, true, "wing")
+		# The south wings, a gap for the way in.
 		var s_top := block(Vector2(c.x - cx + 0.6, c.z + cz), Vector2(c.x - 5, c.z + cz + 14), 1, 0.0, 2, true, false, "wing", 0.2)
 		block(Vector2(c.x + 5, c.z + cz), Vector2(c.x + cx - 0.6, c.z + cz + 14), 1, 0.0, 2, true, false, "wing")
 		# The gateways (north and south): columns and a lintel.
@@ -2047,6 +2071,8 @@ class Builder:
 			TownCanal.build_vault(self, v, emp, cold)
 		for cv: Dictionary in plan.get("civic", []):   # (its mayor's hall, guardhouse and market hall - town_civic.gd)
 			TownPlaces.CIVIC.build(self, cv, kind, emp)
+		for tp: Dictionary in plan.get("temple", []):   # (a city's temple, its god's statue - town_temple.gd)
+			TownPlaces.CIVIC.TEMPLE.build(self, tp, kind, emp)
 		# (no one sent to stand in a canal: its streets' spots onto the quays)
 		for i in spots.size():
 			var p: Vector3 = spots[i]
@@ -2103,7 +2129,7 @@ class Builder:
 		for cell in TownStreets.cells(kind, emp):
 			var r: Rect2 = cell["r"]
 			var sides: Array = cell["sides"]
-			var ls := float(pv("lot_size", 15.0))
+			var ls := float(pv("lot_size", 24.0))   # (since 2026-12-09 big lots: big houses - TownPlaces.LOT the same)
 			var lg := float(pv("lot_gap", 2.0))
 			var nx := mini(maxi(1, ceili((r.size.x + lg) / ls)), floori((r.size.x + lg) / 8.5))
 			var nz := mini(maxi(1, ceili((r.size.y + lg) / ls)), floori((r.size.y + lg) / 8.5))
@@ -2136,7 +2162,7 @@ class Builder:
 						to.emp = emp
 						to.props = props
 						to.taper = taper
-					if rng.randf() < 1.0 - float(pv("garden_share", 0.14)):
+					if rng.randf() < 1.0 - float(pv("garden_share", 0.14)) and minf(lot.size.x, lot.size.y) >= 11.5 and maxf(lot.size.x, lot.size.y) >= 15.0:   # (a lot too small for a house's spacious rooms - 3 x 4 cells at the least: a garden)
 						to.begin("houses", Vector3(lot.get_center().x, 0, lot.get_center().y))
 						to._bp = "house_"
 						to._house(lot, door)
@@ -2148,9 +2174,9 @@ class Builder:
 	func _house(r: Rect2, door := -1) -> void:
 		if door < 0:
 			door = rng.randi() % 4
-		var least := float(pv("house_least", 6.0))
-		var w := minf(r.size.x, rng.randf_range(least, r.size.x) * float(pk("width", 1.0)))
-		var d := minf(r.size.y, rng.randf_range(least, r.size.y) * float(pk("depth", 1.0)))
+		var least := float(pv("house_least", 12.0))   # (a house fills most of its lot: three cells across and more - spacious rooms inside)
+		var w := minf(r.size.x, rng.randf_range(maxf(least, r.size.x * 0.75), r.size.x) * float(pk("width", 1.0)))
+		var d := minf(r.size.y, rng.randf_range(maxf(least, r.size.y * 0.75), r.size.y) * float(pk("depth", 1.0)))
 		var mn := r.position + Vector2(rng.randf() * (r.size.x - w), rng.randf() * (r.size.y - d))
 		match door:   # (its front on the lot's street side)
 			0: mn.x = r.position.x
@@ -2158,7 +2184,7 @@ class Builder:
 			2: mn.y = r.position.y
 			3: mn.y = r.end.y - d
 		var mx := mn + Vector2(w, d)
-		var st := 1 if rng.randf() < 0.45 else (2 if rng.randf() < 0.8 else 3)
+		var st := 1 if (rng.randf() < 0.3 and floori((w + 1.0) / BuildKit.CELL) * floori((d + 1.0) / BuildKit.CELL) >= 16) else 2   # (two storeys - the bedrooms upstairs; one only for a big house: room for them all on one floor)
 		if int(pk("storeys", 0)) > 0:
 			st = int(pk("storeys", 0))
 		var top := block(mn, mx, st, 0.0, door)
@@ -2565,6 +2591,35 @@ class Builder:
 				_crate(a, Vector3(0.75, 0.68, 0.8), false)
 		sub(_blk, "crate5", Vector3(mx.x - 2.1, y0, mn.y + 23.2))
 		_crate(Vector3(mx.x - 2.1, y0, mn.y + 23.2), Vector3(0.8, 0.7, 0.75), true)
+
+	## The ore buyer's house (CosmosSandbox.OFFICES - its door on +x, in its +z cell): his desk across the room before the
+	## door (a ledger, bronze scales and a few lumps of ore on it, panelled on the side you stand), his chair behind it -
+	## he sits there facing the door (CosmosSandbox.spots: ORE_SEAT, the seat's middle; the sit clip as on a bench).
+	func _ore_desk(mn: Vector2, mx: Vector2, y0: float) -> void:
+		var dz := mx.y - BuildKit.CELL * 0.5   # (the door's cell's middle)
+		var x0 := mx.x - 4.2
+		var x1 := mx.x - 3.4
+		sub(_blk, "desk", Vector3((x0 + x1) * 0.5, y0, dz))
+		for sd: float in [-1.0, 1.0]:   # (its two ends - stone)
+			box(Vector3(x0, y0, dz + sd * 1.1 - 0.08), Vector3(x1, y0 + 0.72, dz + sd * 1.1 + 0.08), STONE, false)
+		box(Vector3(x1 - 0.06, y0 + 0.12, dz - 1.02), Vector3(x1, y0 + 0.72, dz + 1.02), WOOD, false)   # (its front panel, your side)
+		box(Vector3(x0 - 0.05, y0 + 0.72, dz - 1.25), Vector3(x1 + 0.05, y0 + 0.8, dz + 1.25), WOOD, false)   # (its top)
+		solids.append(AABB(Vector3(x0, y0, dz - 1.25), Vector3(x1 - x0, 0.8, 2.5)))
+		var t := y0 + 0.8
+		sub(_blk, "ledger", Vector3(x0 + 0.4, t, dz + 0.55))
+		box(Vector3(x0 + 0.2, t, dz + 0.3), Vector3(x0 + 0.6, t + 0.05, dz + 0.8), PALE, false)   # (the ledger)
+		sub(_blk, "scales", Vector3(x0 + 0.4, t, dz - 0.6))
+		box(Vector3(x0 + 0.33, t, dz - 0.67), Vector3(x0 + 0.47, t + 0.4, dz - 0.53), TRIM, false)   # (the scales' post, beam, pans)
+		box(Vector3(x0 + 0.3, t + 0.4, dz - 1.0), Vector3(x0 + 0.5, t + 0.44, dz - 0.2), TRIM, false)
+		for pz in [-0.95, -0.25]:
+			box(Vector3(x0 + 0.27, t + 0.2, dz + pz - 0.13), Vector3(x0 + 0.53, t + 0.23, dz + pz + 0.13), TRIM, false)
+		for k in 3:   # (ore samples by the scales - dark rock)
+			var a := Vector3(x0 + 0.55 + (k % 2) * 0.14, t, dz - 0.05 + k * 0.13)
+			box(a - Vector3(0.06, 0, 0.05), a + Vector3(0.06, 0.09 + k * 0.02, 0.05), BLACK, false)
+		var c := Vector3(mx.x + ORE_SEAT_X, y0, dz)   # (the chair: its seat's middle)
+		sub(_blk, "chair", c)
+		box(c + Vector3(-0.23, 0.0, -0.23), c + Vector3(0.23, 0.47, 0.23), WOOD, false)   # (its seat, as high as a bench's)
+		box(c + Vector3(-0.3, 0.47, -0.25), c + Vector3(-0.22, 1.1, 0.25), WOOD, false)   # (its back)
 
 	## A crate: its boards (wood), a dark band round its middle, its lid. Foot's middle at `at`.
 	func _crate(at: Vector3, sz: Vector3, solid: bool) -> void:

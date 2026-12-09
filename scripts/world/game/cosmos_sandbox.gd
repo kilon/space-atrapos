@@ -50,16 +50,17 @@ func _process(delta: float) -> void:
 # --- Who's who by the field ------------------------------------------------------------
 
 ## A city's people beside its landing field: [role, spot from the field's middle (CosmosTown.port)] -
-## the ore buyer and the local pilot each just inside their own house's door (OFFICES), the courier's
-## office the clerk behind the logistics house's counter (CosmosTown.LOGISTICS).
+## the ore buyer sat at his desk in his own house (OFFICES; on his chair - CosmosTown.ORE_SEAT_X - facing the door), the
+## local pilot just inside his own house's door, the courier's office the clerk behind the logistics house's counter
+## (CosmosTown.LOGISTICS).
 static func spots() -> Array:
-	return [["vendor", Vector3(-28.0, 0.0, -24.0)], ["courier", Vector3(-46.0, 0.0, 13.0)], ["pilot", Vector3(-28.0, 0.0, 24.0)]]
+	return [["vendor", Vector3(-26.58, 0.0, -20.0)], ["courier", Vector3(-46.0, 0.0, 13.0)], ["pilot", Vector3(-24.0, 0.0, 20.0)]]
 
 
 ## The ore buyer's and the local pilot's houses on the field's corners by the town (town-local, a city's - CosmosTown
 ## builds them): [role, min corner (x, z), max corner, where along its side the door is (0..1)] - one storey,
-## two cells square, the door on the field's side (+x), their keeper standing just in from it (spots).
-const OFFICES := [["vendor", Vector2(89.5, -30.0), Vector2(97.5, -22.0), 1.0], ["pilot", Vector2(89.5, 22.0), Vector2(97.5, 30.0), 0.0]]
+## three cells square (12 m; clear of the field's corner lamps), the door on the field's side (+x), their keeper standing just in from it (spots).
+const OFFICES := [["vendor", Vector2(89.5, -30.0), Vector2(101.5, -18.0), 1.0], ["pilot", Vector2(89.5, 18.0), Vector2(101.5, 30.0), 0.0]]
 
 
 func prompt_for(x: Node) -> Array:

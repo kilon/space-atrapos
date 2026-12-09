@@ -6,8 +6,8 @@
  },
  "blocks": {
   "const WALL_T": {
-   "hash": "d665c6f650b2",
-   "role": "The town's measurements: wall thickness and doors (from BuildKit, the kit you build with), the solids' grid cell, the mesh block size (`CHUNK`), floor height, a storey's height, and the building shader.",
+   "hash": "290e870651a1",
+   "role": "The town's measurements: wall thickness and doors (from BuildKit, the kit you build with), the solids' grid cell, the mesh block size (`CHUNK`), floor height, a storey's height, the building shader - and the scripts the builder asks: a house's rooms (HouseRooms) and a city's palace (PALACE: town_palace.gd - its throne room, assembly and baths).",
    "change": "Wall and door sizes belong to BuildKit - change them there so towns and your own buildings agree. A bigger `CHUNK` means fewer, larger meshes (less culling); smaller means more draw calls."
   },
   "enum {": {
@@ -16,9 +16,9 @@
    "change": "Order must match `LOOKS` entries and building.gdshader's arrays; slots 12-13 (lamp flame, lamp metal) are added in `material`. Add a slot at the end, everywhere at once."
   },
   "const LOOKS": {
-   "hash": "f37e6556601a",
-   "role": "Each empire's palette (and the dungeon's and cave's): twelve colours in slot order, then the column taper (> 1 wider at the top, the Aegean way); also each slot's roughness (`ROUGH`), the fresco band pattern (`BANDS`) and town names. Then the town's properties (PROPS: LAYOUT and TownLamps' placing rows) and parts (PARTS: the ground - square, landing field, streets -, houses, gardens, the shrine, the storehouse, the town places - squares, parks, canals, their rows TownPlaces' -, and TownLamps' posts, braziers, flames and wall lamps).",
-   "change": "Retint an empire by editing its row - every town and BuildKit piece follows, since colours are shader parameters. Keep 13 entries a row. Names are picked by seed, so editing a list renames existing towns. A new property: a row with a default that leaves the town as it is; read with the builder's `pv` (the town's) or `pk` (a building's, prefixed)."
+   "hash": "4cb20ea708c9",
+   "role": "Each empire's palette (and the dungeon's and cave's): twelve colours in slot order, then the column taper (> 1 wider at the top, the Aegean way); also each slot's roughness (`ROUGH`), the fresco band pattern (`BANDS`) and town names. Then the town's properties (PROPS: LAYOUT - garden share, lot size (24 m), lane width, a house's least size (12 m) - and TownLamps' placing rows) and parts (PARTS: the ground - square, landing field, streets -, houses, gardens, the shrine, the storehouse, the town places, and TownLamps' posts, braziers, flames and wall lamps).",
+   "change": "Retint an empire by editing its row - every town and BuildKit piece follows, since colours are shader parameters. Keep 13 entries a row. Names are picked by seed, so editing a list renames existing towns. LAYOUT's defaults must match the literals in Builder.blocks / _house (and TownPlaces.LOT). A new property: a row with a default that leaves the town as it is; read with the builder's `pv` (the town's) or `pk` (a building's, prefixed)."
   },
   "var site": {
    "hash": "c2c750a98ae7",
@@ -106,11 +106,11 @@
    "change": "Change the wording here."
   },
   "func poll": {
-   "hash": "6a4b64fe6cfb",
+   "hash": "c8bdf0f137f7",
    "role": "Puts the finished build into the scene, a mesh block a frame - and, once built, carries on a making again in place.",
-   "how": "Built: steps a making again (`_remake_step`), or starts one when its canals are an older TownCanal.FLOOR_V's and its world's ground is dug for them. Else, when the worker is done it takes the meshes, solids, spots, doors, lamps, streets, haunts, water and canal ways, applies Live Editor edits, marks which civic buildings and canals it was built with (the \"civic_v\", \"canal_v\", \"canal_bed\" metas), then adds one block per call until none remain.",
-   "why": "Each mesh is a GPU upload; doing all at once made a long frame (worst in a browser).",
-   "change": "Called every frame by Cosmos until it returns true (and while it's made again: the \"remake\" meta). Anything new from `_make` must be copied out here and in `_remake_step` - into a meta when it's new state (the town is alive: no new member variables)."
+   "how": "Built: steps a making again (`_remake_step`), or starts one when its canals are an older TownCanal.FLOOR_V's and its world's ground is dug for them. Else, when the worker is done it takes the meshes, solids, spots, doors, lamps, streets, haunts, water and canal ways, applies Live Editor edits, records in metas which civic buildings and canals it was built with (\"civic_v\", \"canal_v\", \"canal_bed\") and its houses' rooms and posts (\"homes\" - for town_homes.gd), then adds one block per call until none remain.",
+   "why": "Each mesh is a GPU upload; doing all at once made a long frame. Metas, not members: the town is alive while its script reloads.",
+   "change": "Called every frame by Cosmos until it returns true (and while it's made again: the \"remake\" meta). Anything new from `_make` must be copied out here and in `_remake_step` - into a meta when it's new state (no new member variables)."
   },
   "var _blocks": {
    "hash": "245a1d1acfd4",
@@ -153,11 +153,11 @@
    "change": "Must stay true only once `poll` has set `built` - it overrides CosmosSolids' own check."
   },
   "func _make": {
-   "hash": "6ae8447b84ae",
-   "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, lamps, streets, its places (squares, parks, canals and its civic buildings) and their haunts, water and ways.",
-   "how": "A seeded `Builder` (told if its world is a lava world: `hot`) first takes its places' plan (`places_plan`: the lots squares, parks and the civic buildings take, the canals' channels - with their outlet when `river`), then lays out the palace (cities), shrine, storehouse, logistics (and a city's ore buyer's and local pilot's houses - CosmosSandbox.OFFICES), streets and houses, then builds the squares, parks, canals, their vaulted crossings and civic buildings (`places`), then the paving (cut round the canals) and landing field; then lamps, and merges the wall boxes into long blocks. Its result carries the civic buildings' version (civic_v) and its canals' (canal_v: TownCanal.FLOOR_V; canal_bed: TownPlaces.BED_Y).",
+   "hash": "bb735e1db430",
+   "role": "Builds a whole town on a worker: meshes in blocks, solids, the grid, spots, doors, its houses' rooms (homes), lamps and lit windows, streets, its places (squares, parks, canals, civic buildings, a city's temple) and their haunts, water and ways.",
+   "how": "A seeded `Builder` (told if its world is a lava world: `hot`) first takes its places' plan (`places_plan`), then lays out the palace (cities), shrine, storehouse, logistics and a city's ore buyer's and local pilot's houses (CosmosSandbox.OFFICES - each a block of kind \"office_<role>\": the ore buyer's furnished with his desk), streets and houses, then the places (`places`), the paving (cut round the canals) and landing field with its corner lights; then lamps (TownLamps.place - which also lights a share of the windows), and merges the wall boxes into long blocks. Its result carries `homes` (each house's rooms and posts), `windows_lit`, the civic buildings' version (civic_v) and its canals' (canal_v, canal_bed).",
    "why": "All the heavy work, off the main thread; checks `stop` between stages so leaving a town ends it early. The places are built after the houses so the houses' dice fall as before.",
-   "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind. `places` keeps the RNG state, so changes inside it don't move the houses."
+   "change": "Add new pieces in the right order - the RNG order is the layout, so an early insert reshuffles every town of that kind. `places` keeps the RNG state, so changes inside it don't move the houses. Something new in the result: copy it out in `poll` (a meta)."
   },
   "func layout": {
    "hash": "d7a23fe50434",
@@ -167,16 +167,16 @@
    "change": "Moving one: check TownStreets' blocks don't overlap it and the map labels still fit."
   },
   "func places": {
-   "hash": "0d5c3e74c81e",
+   "hash": "4acdab7f5ce8",
    "role": "A town's points of interest for its map.",
-   "how": "Palace, shrine, storehouse and field from `layout`; in a city also the logistics house's spots from CosmosSandbox.",
+   "how": "Palace, shrine, storehouse and field from `layout`; in a city also its temple (town_temple.gd's middle - the same ground in every city) and the logistics house's spots from CosmosSandbox.",
    "why": "The planet map labels these.",
-   "change": "Add a place here and in `layout`."
+   "change": "Add a place here and in `layout` (the temple: town_temple.gd)."
   },
   "const LOGISTICS": {
-   "hash": "9dd451892b20",
-   "role": "The city's logistics house: its middle, the pallet where couriers stack parcels, and where a courier stands to set one down (town-local).",
-   "change": "Must match `_warehouse`'s pallet box and CosmosLandingField; move all three together."
+   "hash": "1363da0ff504",
+   "role": "The city's logistics house (its middle), the pallet where couriers stack parcels, where a courier stands to set one down (town-local) - and the ore buyer's chair: its seat's x from his house's door wall (ORE_SEAT_X).",
+   "change": "LOGISTICS / PALLET / DROP must match `_warehouse`'s pallet box and CosmosLandingField; move all three together. ORE_SEAT_X is used by `_ore_desk` to place the chair and by CosmosSandbox.spots for where the ore buyer sits - change both together."
   },
   "func drop_of": {
    "hash": "ee1813f2ccf4",
@@ -193,10 +193,10 @@
    "change": "Expensive (a full build) - call on a worker, as the map does."
   },
   "class Builder": {
-   "hash": "119a5a19f381",
+   "hash": "359cf6564f18",
    "role": "The town's mesh and solid maker: boxes, columns, lathes, roofs, whole buildings and its places, also used by BuildKit and the dungeons.",
-   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground and doors. It also holds the town places' plan, the canals' channels to pave round (`holes`), the places' own lamps for TownLamps (`place_lamps`), whether it's an ice world (`cold`) and whether a lava world (`hot`: no plant geometry - `quad` and `quad_n` drop leaf and bloom faces and turn lawn to bare earth). For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size; split, it also tracks the building, block and kit piece being built. `_dice` and `_odice` let ornaments throw dice of their own without disturbing the layout's.",
-   "why": "One builder means towns, their places, your buildings and dungeons share the building shader and collision.",
+   "how": "Collects vertices, normals, colours (slot, variation, base height) and indices, plus solids, walk spots, taken ground, doors and its houses' rooms and posts (`homes`: HouseRooms.furnish's result per house, with its middle, rect and number). It also holds the town places' plan, the canals' channels to pave round (`holes`), the places' own lamps for TownLamps (`place_lamps`), whether it's an ice world (`cold`) and whether a lava world (`hot`: no plant geometry). For Morpheas it carries the properties' values (`props`), whether parts are kept apart (`split`, `use`, `parts`), the joints, each kind's count, the building being built's prefix (`_bp`) and its jars' size; split, it also tracks the building, block and kit piece being built. `_dice` and `_odice` let ornaments throw dice of their own without disturbing the layout's.",
+   "why": "One builder means towns, their places, your buildings and dungeons share the building shader and collision. A builder lives for one build only, so it can gain members (unlike the town node).",
    "change": "Every piece must write colour as (slot/255, random, height) - the shader depends on it. The game leaves props empty and split off: every default, one mesh."
   },
   "Builder.func mesh": {
@@ -305,11 +305,11 @@
    "change": "Change the curve in the point loop."
   },
   "Builder.func block": {
-   "hash": "fe1f6af695a3",
-   "role": "Builds a walk-in building from BuildKit's pieces: floors, walls with a doorway and windows, inner rooms, stairs, roof, parapet, crown and furniture. Returns its roof height.",
-   "how": "Snaps the footprint to whole kit cells against the door's side, lays slabs (leaving the stairwell open), emits wall/doorway/window/arch pieces and stairs through BuildKit, adds corner posts, then the parapet, beam ends, furniture and crown. Its building's properties (`pk`: windows, door shift, parapet, roof paint, furnishing) shape it; the kit's pieces get the building's window, door, cornice, base and wall-paint values in place of the town's, so its walls - inside and out - change together. Empty: the furniture is built and taken out again, so the dice fall the same. Split, the block is the building's part (or a room of it): its upper floors, its roof (the parapet and crown on it), its stairs, each window, door and arch, each side's plain walls a storey, its partitions, its corner posts and each piece of furniture are parts of their own on it; emptied, their parts go with them. In a rich town (Minoa) each wall piece is repainted (`_repaint`, the block's colour from `_wall_hue`) and dressed (`_dress_piece`: glass or bars in the windows, frescoes on the walls); the parapet becomes a frieze of beam ends under a pale coping; and `_dress_block` adds what stands by the door and on the roof. Its doorway goes into `doors` as [threshold, out, size] - the size its door's (door_size), for the leaf TownDoors hangs in it.",
-   "why": "Town buildings are made of the same pieces you build with, so they can be entered and edited consistently.",
-   "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop. Every property's default leaves the build exactly as the game makes it (the game passes none). The dressing draws its dice through `dress` / `dressed`, so it never changes the layout."
+   "hash": "0ccce238b893",
+   "role": "Builds a walk-in building from BuildKit's pieces: floors, walls with a doorway and windows, inner rooms (a house's: HouseRooms), a spiral staircase, roof, parapet, crown and furniture. Returns its roof height.",
+   "how": "Snaps the footprint to whole kit cells against the door's side and keeps the door out of the stairwell's corner cell on whichever wall it is. A house of 4 cells or more gets a room plan (HouseRooms.plan: hall, living room, kitchen, study, bathrooms, bedrooms). Lays slabs (the stairwell cell 0,0 left open), and each storey but the top a `stairs_spiral` in that corner cell; the house's partitions (HouseRooms.walls) or, with `rooms`, partitions every two cells; walls with doorway, arches and windows. Emits the pieces through BuildKit, noting each window for TownLamps' lit windows; adds corner posts, the parapet, beam ends, crown. Furnishing: a planned house through HouseRooms.furnish - its rooms and posts appended to `homes` with its middle, rect and number - else `_furnish` by kind. Its building's properties (`pk`) shape it; empty (`furnish` 1), the furniture is built and taken out again so the dice fall the same. Split, the block and its pieces are parts of their own. In a rich town (Minoa) each piece is repainted and dressed, the parapet becomes a frieze, and `_dress_block` adds what stands by the door and on the roof. Its doorway goes into `doors` as [threshold, out, size].",
+   "why": "Town buildings are made of the same pieces you build with, so they can be entered and edited consistently. Houses with real rooms and a compact spiral stair give their households places to sleep, cook and work, and room to walk in past the stairs.",
+   "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. The stairs are always in cell 0,0, foot and head on cell 1,0's side - HouseRooms' plan assumes it. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop. Every property's default leaves the build exactly as the game makes it. Bump TownPlaces.CIVIC.VERSION for built towns to rebuild."
   },
   "Builder.func _beam_ends": {
    "hash": "b9eeee75d724",
@@ -326,11 +326,11 @@
    "change": "Not solid; `o` is how far it stands out."
   },
   "Builder.func _furnish": {
-   "hash": "d9b62d393368",
-   "role": "Puts furniture in a building by kind.",
-   "how": "Houses: hearth, bench, jar, a bed upstairs; wings: bench and jars; throne room: throne, benches, painted griffins; shrine: altar; logistics: the warehouse fit-out. Split, each piece (the hearth, a bench, each jar, the bed, the altar) is a part of its own on the block. The throne room's throne, its benches and frescoes, and the shrine's offering are parts of their own too.",
+   "hash": "63e44ec8e607",
+   "role": "Puts furniture in a building by kind (a house with a room plan is furnished by HouseRooms instead - block).",
+   "how": "Small houses: hearth, bench, jar, a bed upstairs; wings: bench and jars; throne room: throne, benches, painted griffins; shrine: altar; logistics: the warehouse fit-out (`_warehouse`); the ore buyer's office (\"office_vendor\"): his desk and chair (`_ore_desk`). Split, each piece is a part of its own on the block.",
    "why": "Makes interiors worth walking into; solid furniture can be bumped.",
-   "change": "Positions are offsets from the walls (`T`); keep them clear of the doorway cell."
+   "change": "Positions are offsets from the walls (`T`); keep them clear of the doorway cell. A new furnished kind: its own case here and the kind passed to `block`."
   },
   "Builder.func stairs": {
    "hash": "69e2922e1b8a",
@@ -340,11 +340,11 @@
    "change": "Keep `rise` within what the walker can step (about 0.4 m)."
   },
   "Builder.func palace": {
-   "hash": "0a4055b00ed7",
-   "role": "Builds a city's palace: wings round a court, a colonnade, gateways, a grand staircase, an altar.",
-   "how": "Reserves its ground, paves the court, places west wings (throne room), east, north and south wings, columns and lintels, stairs to the south wing's roof, the altar and walk spots. Split, the court is the palace's part; each wing is a room on it (its pieces as a house's), and each colonnade column, the colonnade's beam, each gateway column, the gateway's lintel, the grand staircase, the altar and its horns are parts of their own. Minoa's is then dressed by `_dress_palace`; its columns are the gilt kind.",
-   "why": "The city's centrepiece and its HUD name.",
-   "change": "Numbers are metres from the palace centre; `taken` keeps houses off it."
+   "hash": "edbf86cd04d6",
+   "role": "Builds a city's palace: one massive building round a court - its halls (town_palace.gd: the throne room, the assembly, the baths and their rooms), a colonnade, gateways, the south wings, a grand staircase, an altar.",
+   "how": "Reserves its ground, paves the court, has PALACE.build lay out the west range (the throne room between two anterooms), the east range (the assembly between the archive and the council chamber) and the two baths north (each on a podium, a pool sunk in it); then the colonnade before the throne room's door, the south wings, columns and lintels of the gateways, stairs to the south wing's roof, the altar and walk spots. Split, the court is the palace's part; the halls, each south wing, each colonnade column, the colonnade's beam, each gateway column, the gateway's lintel, the grand staircase, the altar and its horns are parts of their own. Minoa's is then dressed by `_dress_palace`; its columns are the gilt kind.",
+   "why": "The city's centrepiece, its government (the king, the assembly) and its HUD name.",
+   "change": "Numbers are metres from the palace centre; `taken` keeps houses off it (TownPlaces.built and TownStreets.keep_out the same ground - the halls stay inside 69 x 53 m). The halls themselves: town_palace.gd."
   },
   "Builder.func streets": {
    "hash": "6503950a42e9",
@@ -354,17 +354,17 @@
    "change": "Street layout itself is TownStreets'. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func blocks": {
-   "hash": "12e1a4372cb9",
+   "hash": "45a38c729ec4",
    "role": "Fills each street block with house lots, doors onto a street.",
-   "how": "Divides each block into lots about 15 m, skips taken ground, picks a door on a street side, and builds a house (86%) or a garden. A lot the places took (a square, a park) is still laid out - the same dice thrown - but into a throwaway builder, so nothing of it is kept. The lot size, lane width and gardens' share are the layout properties; split, each house and garden starts a part of its own (`begin`) and a house is built with the \"house_\" properties.",
-   "why": "Streets lined with houses whose doors face them; building the taken lots off to the side keeps every other house exactly where it was before the places existed.",
-   "change": "Lot size and the house chance are the knobs; changing them moves every house in every town. Every property's default leaves the build exactly as the game makes it (the game passes none)."
+   "how": "Divides each block into lots about `lot_size` (24 m) apart by `lot_gap` lanes, skips taken ground, picks a door on a street side, and builds a house - if the dice allow (garden_share) and the lot is big enough for its rooms (at least 11.5 x 15 m) - or a garden. A lot the places took (a square, a park, a civic building) is still laid out - the same dice thrown - into a throwaway builder, so nothing of it is kept. Split, each house and garden starts a part of its own (`begin`) and a house is built with the \"house_\" properties.",
+   "why": "Streets lined with houses whose doors face them; big lots give big houses with spacious rooms. Building the taken lots off to the side keeps every other house exactly where it was before the places existed.",
+   "change": "Lot size, the size test and the house chance are the knobs; changing them moves every house in every town (TownPlaces.LOT must match the lot size). Every property's default leaves the build exactly as the game makes it."
   },
   "Builder.func _house": {
-   "hash": "8f412feb9c07",
-   "role": "A house on a lot: 1-3 storeys, sometimes an upper room or roof pergola.",
-   "how": "Random size within the lot, front set to the door side, `block`, then an extra storey or pergola by chance. Its width, depth, storeys, upper storey and pergola can be set by the house properties - the dice still thrown as before. Split, its pergola is a part of its own. Minoa's pergola gets a flowering vine over it.",
-   "why": "Variety along streets from one routine.",
+   "hash": "d776bdc2f0f7",
+   "role": "A house on a lot: two storeys (one for a big house), sometimes an upper room or roof pergola.",
+   "how": "Width and depth random between the larger of `house_least` (12 m) and 3/4 of the lot, and the lot; front set to the door side. One storey only by chance (30%) for a house of 16 cells or more - room for all its bedrooms on one floor - else two (bedrooms upstairs). Then `block`, and an extra storey or pergola by chance. Width, depth, storeys, upper storey and pergola can be set by the house properties - the dice still thrown as before. Split, its pergola is a part of its own. Minoa's pergola gets a flowering vine over it.",
+   "why": "Houses fill most of their lots so their rooms are spacious (three cells across and more); variety along streets from one routine.",
    "change": "Storey odds are in the `st` line. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "Builder.func _garden": {
@@ -672,11 +672,11 @@
    "hash": "cae07f8f8855"
   },
   "Builder.func places": {
-   "role": "Builds the town's squares, parks, canals with their vaulted crossings, and civic buildings (the mayor's hall, the guardhouse with its jail, the market hall), and moves any walk spot that fell in a canal onto its quay.",
-   "how": "Saves the RNG state; TownSquare, TownPark, TownCanal (build, then build_vault for each crossing - the street carried over the water on a deck the boats pass under) and town_civic.gd (TownPlaces.CIVIC) build each one into this builder; spots inside a canal are pushed out to the quay, alternating sides; then the RNG state is put back.",
+   "role": "Builds the town's squares, parks, canals with their vaulted crossings, civic buildings (the mayor's hall, the guardhouse with its jail, the market hall) and a city's temple, and moves any walk spot that fell in a canal onto its quay.",
+   "how": "Saves the RNG state; TownSquare, TownPark, TownCanal (build, then build_vault for each crossing - the street carried over the water on a deck the boats pass under), town_civic.gd (TownPlaces.CIVIC) and town_temple.gd (CIVIC.TEMPLE - the plan's \"temple\") build each one into this builder; spots inside a canal are pushed out to the quay, alternating sides; then the RNG state is put back.",
    "why": "Restoring the dice means adding or changing a place never moves anything built after it; no citizen is ever sent to stand in the water.",
-   "change": "Runs after `blocks`. The places' looks are in TownSquare / TownPark / TownCanal / town_civic.gd and their property rows.",
-   "hash": "c7e70c9c0080"
+   "change": "Runs after `blocks`. The places' looks are in TownSquare / TownPark / TownCanal / town_civic.gd / town_temple.gd (its god: temple_statue_look.gd) and their property rows.",
+   "hash": "a5cf18619b1e"
   },
   "Builder.func canal_ways": {
    "role": "All the ways over the town's canals (bridges and the crossings at their ends), as [a, b] pairs.",
@@ -740,6 +740,13 @@
    "why": "Without them the street over a vault was no floor - you fell through it into the canal. Comparing with every solid of a city was 16 ms; the grid cell holds any duplicate.",
    "change": "Cheap and once; drop it with the old towns' support. Relies on solids being filed in the grid with the same 1 m margin.",
    "hash": "058ddb0099e5"
+  },
+  "Builder.func _ore_desk": {
+   "role": "Furnishes the ore buyer's office (CosmosSandbox.OFFICES, door on +x in its +z cell): a desk across the room before the door, with a ledger, bronze scales and ore samples, and his chair behind it.",
+   "how": "In the door cell's middle (z) and about 4 m in from the door wall: two stone ends, a wooden front panel on the visitor's side and a wooden top (one solid box for the whole desk); a pale ledger, the scales' post, beam and pans (TRIM), three dark ore lumps; the chair (seat 0.47 m high, as a bench's, and a back) at ORE_SEAT_X from the door wall. Split, the desk, ledger, scales and chair are parts on the block.",
+   "why": "The ore buyer sits at his desk facing the door (CosmosNpc citizen_of sets him sat; the sit clip as on a bench), so selling ore happens at a counter you walk up to rather than in an empty room.",
+   "change": "The chair's x is ORE_SEAT_X - his spot in CosmosSandbox.spots follows it; keep the seat height a bench's for the sit clip, and the chair itself non-solid. Bump TownPlaces.CIVIC.VERSION to rebuild built towns.",
+   "hash": "7e14669097c5"
   }
  }
 }

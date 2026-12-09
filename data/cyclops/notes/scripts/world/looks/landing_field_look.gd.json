@@ -13,9 +13,9 @@
    "change": "`site` is a CosmosTown.sites record (kind, seed, radius, empire). Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func make": {
-   "hash": "7ab2a806bee3",
+   "hash": "5cc1af070609",
    "role": "(Worker) The whole field: deck arrays, lamp arrays and solids, in town space.",
-   "how": "For each pad from CosmosLandingField.pads_of: the painted slab and iron kerb, hazard and accent strips just above the deck, the roundel, a chevron at the nose end, lamp strips along the edges and lamp housings at the corners, and the pad's box; then the tower if the town has one. With values it reads them throughout (spread, markings, lights...); split, each pad, beacon and the tower draws into a mesher of its own (\"pads#<id>\", \"beacons#n\", \"tower\") and the beacons are joined to their pads at their feet. Split, each pad's markings (the hazard band, the accent lines, the roundel, the chevrons) and its edge lights are parts of their own on the pad (`sub`).",
+   "how": "For each pad from CosmosLandingField.pads_of: the painted slab and iron kerb, hazard and accent strips just above the deck, the roundel, a chevron at the nose end, lamp strips along the edges and lamp housings at the corners, and the pad's box; then the tower if the town has one and isn't a city (a city's tower is its spaceport's - spaceport_look.gd). With values it reads them throughout (spread, markings, lights...); split, each pad, beacon and the tower draws into a mesher of its own (\"pads#<id>\", \"beacons#n\", \"tower\") and the beacons are joined to their pads at their feet. Split, each pad's markings (the hazard band, the accent lines, the roundel, the chevrons) and its edge lights are parts of their own on the pad (`sub`).",
    "why": "One pass gives everything the field needs, without nodes, so it can be built off the main thread.",
    "change": "Markings float a few millimetres over `DECK` to avoid z-fighting; keep those offsets when you add more. Instances and joints only when split: unsplit, one mesher as before. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },

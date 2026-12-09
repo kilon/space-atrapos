@@ -174,18 +174,18 @@
    "change": "The bounty is the 4000."
   },
   "func _towns_tick": {
-   "hash": "87aabbce07ec",
+   "hash": "b67230d7e39f",
    "role": "Builds the towns of a planet as you near it, frees them as you leave, makes older ones again, and peoples the close ones.",
    "how": "Within the planet's radius + 2x `TOWN_NEAR` each town gets a CosmosTown node on the planet; each wants its mesh built (on a worker) within `TOWN_NEAR` and lets it go past 1.4x; a town built before its civic buildings (town_civic.gd's stale: no or an old \"civic_v\") is let go and so rebuilt; one whose canals are an older TownCanal.FLOOR_V's (\"canal_v\") is made again in place (CosmosTown.remake - its old floors kept till the new are in) once its world's ground is dug for them (`_dug_ready`); built towns get people.",
-   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps, doors (town_doors.gd, loaded by path), the service buildings' signposts (town_signs.gd) and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask). The civic and canal checks are what bring a change to the towns' plan into a running game: no new game needed - the canals' without letting anyone standing in them fall.",
+   "why": "Parenting to the planet means towns ride its orbit and spin for free. Lamps, doors (town_doors.gd, loaded by path), the service buildings' signposts (town_signs.gd), the cities' farmland round them (town_farms.gd - its fields, farmhouses, market, farmers and their hover vehicles) and landing fields are made here too, so a hot reload restores them. The megaship fleet (mega_fleet.gd, loaded by path) is made here the same way, once its scripts are loaded (CosmosWarm.in_or_ask). The civic and canal checks are what bring a change to the towns' plan into a running game: no new game needed - the canals' without letting anyone standing in them fall.",
    "change": "Called from cw_frame.gd (which polls a town being made again every frame). Townsfolk whose town is gone are freed at the end."
   },
   "func _town_people": {
-   "hash": "c1960d855d9f",
-   "role": "A town's people: the field's workers (ore buyer, courier, pilot), its civic people (mayor, guards, prisoners, traders) and its residents, within 400 m, gone past 600.",
-   "how": "Adds the first missing field role at its spot and stops there for this tick; then one missing civic person at their post (town_civic.gd's people_tick) and stops; else one resident per tick, up to 9 in a city or 5 in a town (the civic people not counted), picked from People's residents not already out.",
-   "why": "One person a tick spreads the cost of making and dressing people over frames - the three field workers and a resident in one frame were a long stutter arriving in a city.",
-   "change": "Ranges are 400/600, counts 9/5. Field roles come from CosmosSandbox.ROLES and `spots`; the civic posts from the town's plan (TownPlaces.plan's \"civic\")."
+   "hash": "fcc2efce3456",
+   "role": "A town's people: its households at home (town_homes.gd), the field's workers (ore buyer, courier, pilot), its civic people (the king's court, mayor, guards, prisoners, traders, priests) and its residents in the streets, within 400 m, gone past 600.",
+   "how": "First lets town_homes.gd tick the town's households (indoors, in their houses). Then adds the first missing field role at its spot and stops for this tick; then (every other tick) one missing civic person at their post (town_civic.gd's people_tick) and stops; else one resident per tick, up to 9 in a city or 5 in a village (the field's, the pilots ashore and the civic people not counted), picked from People's residents not already out and not at home (the town's \"home_pids\" meta).",
+   "why": "One person a tick spreads the cost of making and dressing people over frames. Leaving out those at home stops the same person being both indoors and on the street.",
+   "change": "Ranges are 400/600, counts 9/5. Field roles come from CosmosSandbox.ROLES and `spots`; the civic posts from the town's plan (TownPlaces.plan's \"civic\") and its temple; the households from town_homes.gd."
   },
   "func _indoor_light": {
    "hash": "aaad196e6b12",
@@ -195,9 +195,9 @@
    "change": "Colour is set where it's made; energy and range per place in the `maze` lines. Called each frame from cw_frame.gd."
   },
   "func town_floor": {
-   "hash": "b95261b6ea43",
-   "role": "The highest walkable floor under a point: town steps, roofs, quays and canal beds, your builds, dungeon floors.",
-   "how": "For every built town whose square holds the point it asks the town (CosmosTown.walk_floor: what's built under the feet - over the paving, or down in a canal its bed and its steps, under the crossings' vaults too; -INF where the world's own levelled ground is the floor), then your builds and live dungeons; the highest, as a height above the planet's radius, or -INF.",
+   "hash": "6a70708340f4",
+   "role": "The highest walkable floor under a point: town steps, roofs, quays and canal beds, your builds, the farmland's farmhouses and markets, dungeon floors.",
+   "how": "For every built town whose square holds the point it asks the town (CosmosTown.walk_floor: what's built under the feet - over the paving, or down in a canal its bed and its steps, under the crossings' vaults too; -INF where the world's own levelled ground is the floor), then your builds, the farmland's buildings (the \"Farmland\" node's floor_at - town_farms.gd: their terraces, steps and floors) and live dungeons; the highest, as a height above the planet's radius, or -INF.",
    "why": "The walker's ground (cosmos_walker.gd floor_at) is the higher of this and the terrain's; the ground is dug out deep under the canals, so their beds must come from the town - all the way down (the gate used to stop 3 m under the paving, over the deepened canals' beds: you fell through to the dug ground).",
    "change": "Called often: keep the town box test first. What counts as a floor is CosmosTown.walk_floor's to say - change it there, not here."
   },

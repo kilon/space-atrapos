@@ -186,16 +186,16 @@
    "hash": "bc34c9499476"
   },
   "func terminal_here": {
-   "role": "What E does where you stand: a crewman, a terminal aboard your ship, a chest, a trader's seat, fishing, a wreck, a harbour, a cave chest, loot.",
-   "how": "In order of what's nearest at hand; aboard your own ship (either interior) its terminal_near - an Automaton tab or a device.",
+   "role": "What E does where you stand: a crewman, a terminal aboard your ship, a chest, a trader's seat, fishing, a wreck, a harbour, a cave chest, loot, a package, your builds, a city's service people, its spaceport's people, its civic people, someone at home, a resident, the farm folk, a station's seats and terminals.",
+   "how": "In order of what's nearest at hand; aboard your own ship (either interior) its terminal_near - an Automaton tab or a device. The town's own systems answer through their prompt() (town_spaceport.gd, town_homes.gd, town_farms.gd) or by meta (civic).",
    "why": "One prompt at a time, the most specific first.",
-   "change": "Add a new interaction in its place in the order.",
-   "hash": "4f7d96446ebb"
+   "change": "Add a new interaction in its place in the order; a town system of its own gets a static prompt(cosmos) loaded by path (live-reloadable).",
+   "hash": "e84f31819856"
   },
   "func use_terminal": {
-   "hash": "a88602a610e9",
-   "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, rides a lift, takes loot, uses the sea's services.",
-   "how": "Matches the id's prefix (`crew:` and `lift:` ids go to ShipCrew.use, `fish:` to cosmos_fishing.gd's use, `sea:` to CosmosSea.use, `civic:` to town_civic.gd's talk); service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain. \"wreck:<id>:p|c:<i>\" is handed to the wrecks' use() (a piece of loot or a chest taken, saved).",
+   "hash": "327b55fcd597",
+   "role": "Does what a terminal id from `terminal_here` means: opens a menu, sits, stands, talks, rides a lift, takes loot, uses the sea's, a home's, a farm's or a spaceport's services.",
+   "how": "Matches the id's prefix (`crew:` and `lift:` ids go to ShipCrew.use, `fish:` to cosmos_fishing.gd's use, `sea:` to CosmosSea.use, `civic:` to town_civic.gd's talk, `home:` / `farm:` / `spaceport:` to their town scripts' use); service ids (numbers) open the station menu, except when a fine is owed, when only the harbour office (8) and tab 6 remain. \"wreck:<id>:p|c:<i>\" is handed to the wrecks' use() (a piece of loot or a chest taken, saved).",
    "why": "Keeps ids as plain strings so the HUD prompt and the action are tied by data.",
    "change": "New ids need a branch before the final `open_service`. Station tab numbers are the station menu's own. The wrecks own their ids: change the format in sea_wrecks.gd and here together."
   },
@@ -256,11 +256,11 @@
    "change": "Connect new menus' `visibility_changed` to it with `bind`."
   },
   "func open_service": {
-   "hash": "5a4f2a3b38b1",
-   "role": "Opens the station menu at a service tab (market, shipyard, missions...).",
-   "how": "Made once with a station proxy and the game's data, missions and quest; on close it applies upgrades, checks a first ship bought and gives back control. Each opening points the proxy at the current port.",
-   "why": "The station menu was made for the 2D game; the proxy lets it read a 3D station as it read a 2D one.",
-   "change": "Tab 1 is the default. If the menu needs more of the station, add it to CosmosStationProxy."
+   "hash": "1d0172e88438",
+   "role": "Opens the station menu at a service tab (market, shipyard, missions...) - of the port you're in, or of a station named by id.",
+   "how": "Made once with a station proxy and the game's data, missions and quest; on close it applies upgrades, checks a first ship bought and gives back control. Each opening points the proxy at the current port, or with `sid` at that station's record (setup_id).",
+   "why": "The station menu was made for the 2D game; the proxy lets it read a 3D station as it read a 2D one. A city spaceport's cargo office trades as its empire's station there (town_spaceport.gd), with no CosmosStation near.",
+   "change": "Tab 1 is the default. If the menu needs more of the station, add it to CosmosStationProxy (both setup and setup_id)."
   },
   "func _kill_xp": {
    "role": "Your kill's experience for the automaton (Skills.xp_for_kill of its health).",

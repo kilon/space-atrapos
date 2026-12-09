@@ -8,9 +8,11 @@ extends Node
 ##     (EmpireKit: its paint, the hazard band, the roundel with its emblem, a
 ##     chevron at its nose end), lamps round its edges lit by night (the town
 ##     shader's lamp slot, as the streets' lamps), and a control tower at the
-##     field's far end with its beacon. One mesh (and one of lamps) a town,
-##     built on a worker when its town is; their solids added to the town's
-##     (walked on, the camera's obstacles).
+##     field's far end with its beacon (a village's; a city's field is a spaceport -
+##     town_spaceport.gd: its terminal, its big tower, floodlights, the container
+##     warehouse where the first pad on that side would be). One mesh (and one of
+##     lamps) a town, built on a worker when its town is; their solids added to
+##     the town's (walked on, the camera's obstacles) - again if the town's are made anew.
 ##   The traffic - each pad's rounds (CYCLE s): in most a ship comes down on it
 ##     (a shuttle - local traders and the pilots' own - or a courier's skiff,
 ##     the empire's EmpireHulls designs), sits a few minutes and lifts off. Its
@@ -44,6 +46,8 @@ const SMALL := 24.0
 const TOWER := Vector3(40.0, 0.0, 0.0)   # (from the field's middle: its far end)
 const PEOPLE := {"minoa": "Minoans", "athens": "Athenians", "sparta": "Spartans", "mycenae": "Mycenaeans", "ionia": "Ionians", "cyclades": "Islanders"}
 const EMPS := ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]
+const SPACEPORT := "res://scripts/world/life/town_spaceport.gd"
+const SPACEPORT_LOOK := "res://scripts/world/looks/spaceport_look.gd"
 
 var cosmos: Node
 var live := {}                  # pad key -> {ship, pilot, slot, town, pad, state, t, near}
@@ -78,7 +82,10 @@ static func pads_of(site: Dictionary) -> Array:
 	var out: Array = []
 	var seed := int(site.get("seed", 0))
 	var want := (3 + absi(seed) % 4) if kind == "city" else (absi(seed / 7) % 2)
-	for spec in [[0, -1.0], [0, 1.0], [1, -1.0], [1, 1.0], [2, -1.0], [2, 1.0]]:
+	var specs: Array = [[0, -1.0], [0, 1.0], [1, -1.0], [1, 1.0], [2, -1.0], [2, 1.0]]
+	if kind == "city":
+		specs.remove_at(0)   # (a city's first place that side its spaceport's container warehouse - town_spaceport.gd)
+	for spec in specs:
 		if out.size() >= want:
 			break
 		var row: int = spec[0]
@@ -94,8 +101,11 @@ static func pads_of(site: Dictionary) -> Array:
 	return out
 
 
-## The control tower's place (town-local), or null if it's off the level ground.
+## The control tower's place (town-local), or null if it's off the level ground - a city's its spaceport's
+## (spaceport_look.gd's TOWER: its lobby's middle; LandingFieldLook makes a village's).
 static func tower_of(site: Dictionary) -> Variant:
+	if str(site.get("kind", "")) == "city":
+		return (load(SPACEPORT_LOOK) as GDScript).get("TOWER")
 	var lay := CosmosTown.layout(str(site.get("kind", "village")))
 	var at: Vector3 = (lay["port"] as Vector3) + TOWER
 	if at.length() + 4.5 > float(site.get("r", 130.0)):
@@ -838,8 +848,16 @@ func _meshes() -> void:
 			_jobs.erase(town)
 			continue
 		_parcels(town)
+		if town.has_node("LandingField") and int(town.get_node("LandingField").get_meta("pads_v", 1)) != pads_v():
+			town.want(false)   # (its pads laid out by an older pads_of: the town made again - Cosmos wants it back next tick)
+			_jobs.erase(town)
+			continue
 		if town.has_node("LandingField"):
 			var lf := town.get_node("LandingField")
+			if lf.get_meta("solids_of", null) != null and not is_same(lf.get_meta("solids_of"), town.get("_solids")):
+				add_solids(town, lf.get_meta("solids", []))   # (the town's solids made anew: its pads' in again)
+				lf.set_meta("solids_of", town.get("_solids"))
+			(load(SPACEPORT) as GDScript).call("ensure", town, cosmos)   # (a city's spaceport: its terminal, tower, floodlights, warehouse)
 			var lit := maxf(town.lit, 0.0)
 			if absf(float(lf.get_meta("lit", -1.0)) - lit) > 0.004:
 				lf.set_meta("lit", lit)
@@ -904,8 +922,11 @@ static func _put_in(town: CosmosTown, out: Dictionary) -> void:
 	lamps.set_instance_shader_parameter("lamp_lit", lit)
 	lf.set_meta("lit", lit)
 	lf.add_child(lamps)
+	lf.set_meta("pads_v", pads_v())
+	lf.set_meta("solids", out["solids"])
 	town.add_child(lf)
 	add_solids(town, out["solids"])
+	lf.set_meta("solids_of", town.get("_solids"))
 
 
 ## Blocks added to a built town's solids (and its grid's cells).
@@ -920,6 +941,11 @@ static func add_solids(town: CosmosTown, solids: Array) -> void:
 				var cell: PackedInt32Array = town._grid.get(k, PackedInt32Array())
 				cell.append(i)
 				town._grid[k] = cell
+
+
+## The pads' layout's version (pads_of): a field built by an older one has its town made again (_meshes).
+static func pads_v() -> int:
+	return 2
 
 
 ## A town's pads, made (a worker): LandingFieldLook's (edited in Morpheas) - {deck, lamps, solids}.

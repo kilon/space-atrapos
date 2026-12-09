@@ -96,6 +96,9 @@ static func _list() -> Array:
 		{"id": "town_lamps", "label": "Town lamps", "category": "Towns", "source": "res://scripts/world/life/town_lamps.gd",
 			"about": "A town's street lamps (TownLamps.place) - each empire's lamp posts, lit by night.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "city", ["city", "village"]]], "build": _lamps},
+		{"id": "temple_statue", "label": "Temple statues", "category": "Towns", "source": "res://scripts/world/looks/temple_statue_look.gd",
+			"about": "The god in a city's temple (TempleStatueLook - no class name; town_temple.gd keeps the temple): each empire's own - the Great Goddess, Athena, Apollo of Amyklai, Hera enthroned, Artemis of Ephesos, Apollo of Delos - on its base.",
+			"empires": ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"], "params": [["height", 7.0, 6.0, 12.0]], "build": _temple_statue},
 		{"id": "harbour", "label": "Harbours", "category": "Towns", "source": "res://scripts/world/looks/harbour_look.gd",
 			"about": "A coastal town's harbour (HarbourLook): the quay, the piers out to deep water, bollards, steps, warehouses, the harbourmaster's office, cargo stacks, the lighthouse, the cranes - or a village's jetty.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["kind", "harbour", ["harbour", "jetty"]], ["run", 20.0, 0.0, 84.0]], "build": _harbour},
@@ -108,6 +111,12 @@ static func _list() -> Array:
 		{"id": "hover_ships", "label": "Hover ships", "category": "Ships", "source": "res://scripts/world/looks/hover_ship_look.gd",
 			"about": "The sea's hover vessels (hover_ship_look.gd - no class name): a hover skiff (the fishing boats), a hover freighter (its containers, the bridge tower aft) and a hover ferry (its saloon, the upper deck on its roof, the bridge) - riding over the waves on their glowing pads, thruster pods astern, rails with the gangway's gap and boarding steps, the helm console.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["fisher", "merchant", "ferry"]], ["glow", true]], "build": _hover_ship},
+		{"id": "farm_vehicles", "label": "Farm vehicles", "category": "Ships", "source": "res://scripts/world/looks/farm_hover_look.gd",
+			"about": "The farms' hover vehicles (farm_hover_look.gd - no class name): the hover barges' family on the land - a tiller (its tines astern), a harvester (its header and reel, the grain tank) and a sprayer (its drum, the booms high over the rows) - riding on their glowing pads, the helm under a canopy.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "tiller", ["tiller", "harvester", "sprayer"]], ["glow", true]], "build": _farm_vehicle},
+		{"id": "farmland", "label": "Farmland", "category": "Towns", "source": "res://scripts/world/looks/farmland_look.gd",
+			"about": "A city's farmland (farmland_look.gd - no class name): a field of each crop between its dry-stone walls (wheat, barley, vines, olives, greens, fallow, stubble), a farmhouse, the farm market, an olive tree.",
+			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != ""), "params": [["part", "field", ["field", "farmhouse", "market", "olive"]], ["crop", "wheat", ["wheat", "barley", "vines", "olives", "greens", "fallow", "stubble"]]], "build": _farmland},
 		# --- Building ---
 		{"id": "build_kit", "label": "Building pieces", "category": "Building", "source": "res://scripts/world/build/build_kit.gd",
 			"about": "The building kit's pieces (BuildKit.emit) - foundations, floors, walls, doors, windows, roofs, stairs - in a style and a tier; or all of them.",
@@ -1351,6 +1360,15 @@ static func _landing(s: GDScript, c: Dictionary) -> Dictionary:
 		"note": "%d pads%s" % [CosmosLandingField.pads_of(site).size(), ", a control tower" if CosmosLandingField.tower_of(site) != null else ""]}
 
 
+## A temple's god on its base (temple_statue_look.gd: draw into a town builder - the town's material, its slots).
+static func _temple_statue(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "height": float(c["params"].get("height", 7.0))})
+	var m: ArrayMesh = d["mesh"]
+	return {"surfaces": [{"mesh": m, "material": func(): return CosmosTown.material(emp), "name": "Statue"}], "size": m.get_aabb().size.length() * 0.6,
+		"note": "%d triangles; %.1f m over its base" % [int(d["tris"]), m.get_aabb().end.y - float(s.get("PLINTH"))]}
+
+
 static func _lamps(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"])
 	var kind := str(c["params"].get("kind", "city"))
@@ -1542,7 +1560,35 @@ static func _hover_ship(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": float(dk["len"]) * 0.6, "note": "%s: %.1f m x %.1f m, hovering %.2f m, its deck %.2f m over the water; %d crew places, %d seats; %d triangles" % [str(dk["title"]), float(dk["len"]), float(dk["beam"]), float(dk["hover"]), float(dk["y"]), (dk["crew"] as Array).size(), (dk["seats"] as Array).size(), tris]}
 
 
-# --- Building ---------------------------------------------------------------------------
+static func _farm_vehicle(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var kind := str(c["params"].get("kind", "tiller"))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "kind": kind})
+	var sf: Array = [{"arrays": d["hull"], "material": "hull:" + emp, "name": "Hull"}]
+	if bool(c["params"].get("glow", true)):
+		sf.append({"arrays": d["glow"], "material": func(): return (load("res://scripts/world/sea/barge_meshes.gd") as GDScript).call("glow_mat"), "name": "Glow"})
+	var dk: Dictionary = d["deck"]
+	var tris := (d["hull"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return {"surfaces": sf, "size": float(dk["len"]) * 0.6, "note": "%s: %.1f m x %.1f m, hovering %.2f m over the ground, its deck %.2f m; %d triangles" % [str(dk["title"]), float(dk["len"]), float(dk["beam"]), float(dk["hover"]), float(dk["y"]), tris]}
+
+
+static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
+	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
+	var part := str(c["params"].get("part", "field"))
+	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "part": part, "crop": str(c["params"].get("crop", "wheat"))})
+	if d.has("building"):
+		var b: Dictionary = d["building"]
+		return {"surfaces": [{"arrays": b["arrays"], "material": func(): return CosmosTown.material(emp), "name": part.capitalize()}], "size": 9.0,
+			"note": "%s: %d solid blocks, %d doors" % [part, (b["solids"] as Array).size(), (b["doors"] as Array).size()]}
+	var mat := func(): return (s.call("material") as Material)
+	var sf: Array = [{"arrays": d["far"], "material": mat, "name": "Field" if part == "field" else "Olive tree"}]
+	var nr: Array = d.get("near", [])
+	if nr.size() == Mesh.ARRAY_MAX and not (nr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+		sf.append({"arrays": nr, "material": mat, "name": "Walls and rows"})
+	var tree: Array = s.call("olive_tree")
+	for t: Transform3D in d.get("trees", []):
+		sf.append({"arrays": tree, "material": mat, "xform": t, "name": "Olive tree"})
+	return {"surfaces": sf, "size": 40.0 if part == "field" else 3.0, "note": "%s: %d olive trees" % [part if part != "field" else str(c["params"].get("crop", "wheat")), (d.get("trees", []) as Array).size()]}
 
 static func _build_kit(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"

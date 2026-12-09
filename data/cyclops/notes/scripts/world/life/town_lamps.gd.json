@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const BRONZE": {
-   "hash": "7a48a9619b0a",
-   "role": "The lamps' tunables: the building shader's slots for lamp metal and flames, the real-light pool's size, reach, energy, colour and fade distances, the street spacing, the re-pick interval, and each empire's lamp metal (colour, roughness).",
-   "change": "`BRONZE`/`FLAME` must match CosmosTown's building shader slots. More `POOL` lights look richer but cost every frame - re-run `fps_test.py`. `METAL` is read by CosmosTown when it makes the town's material."
+   "hash": "14594afd5b55",
+   "role": "The lamps' tunables: the building shader's slots for lamp metal and flames, the real-light pool's size (12), reach (14.5 m), energy and colour, the distances it fades over, the street spacing (13 m), the re-pick interval, the ground glows' strength and what of it stays near the camera (POOL_GLOW, POOL_NEAR), and each empire's lamp metal (colour, roughness).",
+   "change": "`BRONZE`/`FLAME` must match CosmosTown's building shader slots. More `POOL` lights look richer but cost every frame - re-run `fps_test.py` on optimise. `POOL_NEAR` above 0 keeps a glow under lamps past the pool, so no lamp near you is dark. `METAL` is read by CosmosTown when it makes the town's material."
   },
   "enum {": {
    "hash": "0ecc9e17447d",
@@ -16,9 +16,9 @@
    "change": "A new kind: add it here and a radius to `GLOW_R` in the same position."
   },
   "const GLOW_R": {
-   "hash": "18745ad4120d",
-   "role": "Each lamp kind's ground glow radius (m), indexed by the enum above; and the wall thickness used to set sconces just off a wall. Then the lamps' properties: where they stand (STREETS, GATES, FIELD) and each kind's look (POST_LOOK + HORNED = POSTS, BRAZIERS, HANGING, FLAMES, SCONCES), and PARTS - the asset's parts; a town shares these rows (CosmosTown.PROPS / PARTS).",
-   "change": "Keep `GLOW_R` the same length and order as the enum. `WALL_T` should match the town's wall thickness, or sconces float or sink. A new property: a row with a default that changes nothing, read through the builder's `pv` where the lamp is drawn."
+   "hash": "76d0396e3587",
+   "role": "Each lamp kind's ground glow radius (m), indexed by the enum above; the lit windows' tunables (the shader's slot WINDOW_LIT, the share of windows with a lamp behind them in a city and a village, the street spill's size and strength); the wall thickness used to set sconces just off a wall. Then the lamps' properties: where they stand (STREETS, GATES, FIELD) and each kind's look (POST_LOOK + HORNED = POSTS, BRAZIERS, HANGING, FLAMES, SCONCES), and PARTS - the asset's parts; a town shares these rows (CosmosTown.PROPS / PARTS).",
+   "change": "Keep `GLOW_R` the same length and order as the enum. `WINDOW_LIT` must match building.gdshader's slot 25 (fragment and vertex). `WALL_T` should match the town's wall thickness, or sconces float or sink. A new property: a row with a default that changes nothing, read through the builder's `pv` where the lamp is drawn."
   },
   "var _pool_mat": {
    "hash": "63b15ce0548e",
@@ -40,11 +40,11 @@
    "change": "Shift the `smoothstep` edges to light lamps earlier or later. `test_night` overrides it in tests."
   },
   "func pool_material": {
-   "hash": "37d9070f18cd",
+   "hash": "a3e6c7fa11e8",
    "role": "The ground glows' shared material.",
-   "how": "Made once from lamp_pool.gdshader with the light colour and fade distances (slightly inside `NEAR_FAR`).",
-   "why": "Shared by every town and road, and warmed at the title by CosmosWarm so it never compiles mid-game.",
-   "change": "Change the fade distances together with `NEAR_FAR` so glows and real lights overlap rather than leaving a gap."
+   "how": "Made once from lamp_pool.gdshader; its parameters (the light colour, the fade distances slightly inside `NEAR_FAR`, the strength and what's kept near) set on every call.",
+   "why": "Shared by every town and road, and warmed at the title by CosmosWarm so it never compiles mid-game. Set each call so a live reload's new values reach the material already in use.",
+   "change": "Change the fade distances together with `NEAR_FAR` so glows and real lights overlap rather than leaving a gap; the strength is `POOL_GLOW`."
   },
   "func _process": {
    "hash": "a2652198ad61",
@@ -68,11 +68,11 @@
    "change": "Per-kind brightness lives here (the `SCONCE` 0.75)."
   },
   "func _new_light": {
-   "hash": "43bf333f1e0f",
+   "hash": "b4dcc403be8c",
    "role": "Makes one pooled lamp light.",
-   "how": "An OmniLight3D in the flame colour, `RANGE` reach, no shadows, low specular, starting off.",
-   "why": "No shadows keeps eight lights cheap enough for the frame-rate bar.",
-   "change": "Turning shadows on here would cost heavily; measure with `fps_test.py` if you try."
+   "how": "An OmniLight3D in the flame colour, `RANGE` reach, a soft falloff (attenuation 0.9 - the street between lamps lit too), no shadows, low specular, starting off.",
+   "why": "No shadows keeps twelve lights cheap enough for the frame-rate bar.",
+   "change": "Turning shadows on here would cost heavily; measure with `fps_test.py` (on optimise) if you try."
   },
   "func _shut_in": {
    "hash": "9789a11f1753",
@@ -96,10 +96,10 @@
    "change": "Test helper."
   },
   "func place": {
-   "hash": "ecd2bca802e8",
-   "role": "Places a town's lamps into its builder: the squares' and canals' own (already gathered in `b.place_lamps`), posts along streets, by gates and round the landing field, braziers and hanging lamps at the palace and shrine, sconces by doors. Returns the lamps list and the ground glows' arrays.",
-   "how": "Uses the town's layout and TownStreets; a `_Placer` rejects spots on solids, doorways, sandbox spots and the approaches to canal bridges. Street posts alternate sides (both on main streets) and skip any spot on a street's paving, so a crossing street never gets a post in its middle. Gate posts stand wide of the wider of the street and the main road. Each lamp entry is [flame, kind, light position, ground spot]. Reads its placing properties through `b.pv`; with none (the game) each is its default.",
-   "why": "Runs on the town's worker after its buildings, squares and canals, so lamps fit around what's built and cost the main thread nothing.",
+   "hash": "23f912120096",
+   "role": "Places a town's lamps into its builder: the squares' and canals' own (already gathered in `b.place_lamps`), posts along streets, by gates and round a village's landing field, braziers and hanging lamps at the palace and shrine, sconces by doors - and lamplight in a share of its windows (_windows). Returns the lamps list, the ground glows' arrays (the windows' spills with them) and how many windows are lit.",
+   "how": "Uses the town's layout and TownStreets; a `_Placer` rejects spots on solids, doorways, sandbox spots and the approaches to canal bridges. Street posts every `STEP` m alternate sides (both on main streets) and skip any spot on a street's paving. Gate posts stand wide of the wider of the street and the main road. A city's field gets no posts (its spaceport's floodlight masts light it - town_spaceport.gd). Most doors get a wall lamp (sconce_share 0.9), public buildings' both sides - a great doorway (size 2 or more: the temple's) none. Each lamp entry is [flame, kind, light position, ground spot]. Reads its placing properties through `b.pv`; with none (the game) each is its default.",
+   "why": "Runs on the town's worker after its buildings, squares and canals, so lamps fit around what's built and cost the main thread nothing. Posts round a city's spaceport would stand in front of its terminal and warehouse. Lamps every 13 m and lit doors and windows keep the streets readable by night without more real lights.",
    "change": "Positions are town-local metres; spacing is `STEP`. Changes in CosmosTown's layout (palace size, shrine, port) need the hard-coded offsets here updated. Lamps a square or canal brings are added where those are built, into `b.place_lamps`. Every property's default leaves the build as the game makes it."
   },
   "func _try_post": {
@@ -229,11 +229,11 @@
    "change": "Edit the empire's branch; keep the solid box covering it. Every property's default leaves the build exactly as the game makes it (the game passes none)."
   },
   "func _pools": {
-   "hash": "2948830dbb73",
-   "role": "The mesh arrays of the soft light discs on the ground under every lamp.",
-   "how": "A quad per lamp at its ground spot, sized by `GLOW_R`, with UVs -1..1 for the shader's falloff.",
-   "why": "Far lamps light the ground for the cost of one draw instead of a light each.",
-   "change": "Disc size per kind is `GLOW_R`; the falloff and fade are in lamp_pool.gdshader."
+   "hash": "08b803b5d8a0",
+   "role": "The mesh arrays of the soft light discs on the ground under every lamp, and under the lit ground-floor windows (`spills`).",
+   "how": "A quad per disc at its ground spot (a lamp's sized by `GLOW_R`), UVs -1..1 for the shader's falloff, a vertex colour each: r its strength, g how much it fades near the camera - a lamp's (1, 1), a window's spill (SPILL, 0: it has no real light to take over).",
+   "why": "Far lamps light the ground for the cost of one draw instead of a light each. Road bridges call it with their lamps alone.",
+   "change": "Disc size per kind is `GLOW_R`; the falloff and fade are in lamp_pool.gdshader (which reads the colour - a mesh without colours is white: a lamp's)."
   },
   "func _begin": {
    "role": "Starts a lamp as a part of its own (split builds): a new instance of `kind` (\"posts#3\").",
@@ -269,6 +269,20 @@
    "why": "A lamp's post, its arm, its bowl or lantern and its horns are separate objects to pick and shape.",
    "change": "Not split it does nothing; `_end` restores the part the lamp began in.",
    "hash": "5ff46f2bd7c8"
+  },
+  "func window": {
+   "role": "Notes a window as CosmosTown's builder puts it: its wall's middle, outside direction, size and the building's foot - for _windows.",
+   "how": "Appends to a list kept in the builder's meta `lamp_windows`.",
+   "why": "A meta, not a new member on the builder: the town script reloads live, and the builder only lives for one build.",
+   "change": "Called from CosmosTown's Builder where its kit pieces are emitted (t == \"window\"); add fields at the end of the entry.",
+   "hash": "0811195881d7"
+  },
+  "func _windows": {
+   "role": "Lamplight behind a share of the noted windows (WINDOW_SHARE: 62% of a city's, half a village's): a warm pane each, and their ground floors' glow on the street.",
+   "how": "The same windows each build (a hash of the window's place picks them). A quad just inside the wall's inner face, a little larger than the opening, facing out, in the building shader's slot WINDOW_LIT (COLOR.g how bright its lamp burns): the shader makes it glow by `lamp_lit` and, by day, folds it to a point in vertex() so the room is seen through the window. A ground floor's window adds a spill disc 1.2 m out from the wall. Returns [how many lit, the spills].",
+   "why": "Lit windows make a town look lived in at night and light its fronts for the cost of two triangles each - baked into the town's one mesh on its worker, no lights. One-sided: from inside the room it isn't drawn.",
+   "change": "The pane's colour and brightness are in building.gdshader (raw == 25). A window piece whose opening moves (BuildKit) needs the centre here (1.0 + 0.5 x size over the storey's foot) and the size (0.7 / 0.5 x size) moved with it.",
+   "hash": "93c80d765e59"
   }
  }
 }

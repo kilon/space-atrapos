@@ -18,7 +18,7 @@ shader_type spatial;
 // The towns' places (TownPlaces - squares, parks, canals): 22 still water in a basin (a fountain's, a pond's -
 // COLOR.g over a half: ice), 23 packed earth and gravel (COLOR.g: dark soil .. pale sand), 24 a lawn (COLOR.g
 // over a half: a cold world's frosted gravel); pictures 8 an awning's cloth in the empire's colours, 9 a pebble
-// floor's roundel in them.
+// floor's roundel in them. 25 a lit window (TownLamps: lamplight behind it, by night - COLOR.g how bright).
 render_mode cull_back;
 #ifndef GAME_TIME_DECL
 #define GAME_TIME_DECL
@@ -65,6 +65,9 @@ void vertex() {
 	v_obj = VERTEX;
 	v_n = NORMAL;
 	lod_morph(VERTEX, NORMAL, CUSTOM2, CUSTOM3, lod_select(MODEL_MATRIX, MAIN_CAM_INV_VIEW_MATRIX));   // (its level of detail sliding into the next: LodMorph)
+	if (int(COLOR.r * 255.0 + 0.5) == 25 && lamp_lit < 0.02) {
+		VERTEX = vec3(0.0);   // (a lit window's lamplight by day: folded to a point, not drawn - the room seen through it)
+	}
 }
 
 vec2 hash22(vec2 p) {
@@ -780,6 +783,16 @@ void fragment() {
 		rough = mix(0.25, 1.0, lit);
 		metal = 0.0;
 		bk = 0.0;
+	}
+	if (raw == 25) {   // (a lit window: lamplight within a room, warm and wavering - by night; by day folded away, vertex())
+		float fl = texture(noise_tex, vec3(v_obj.xz * 0.4, game_time * 0.11)).r;
+		c = vec3(0.03, 0.022, 0.015);
+		glow = vec3(1.0, 0.46, 0.16) * (0.4 + 0.35 * COLOR.g) * (0.8 + 0.4 * fl) * lamp_lit;   // (not white: a room by oil light)
+		rough = 1.0;
+		metal = 0.0;
+		spec = 0.0;
+		bk = 0.0;
+		hs = vec2(0.0);
 	}
 	if (bk > 0.0) {
 		NORMAL = relief(NORMAL, VERTEX, bh, bk);

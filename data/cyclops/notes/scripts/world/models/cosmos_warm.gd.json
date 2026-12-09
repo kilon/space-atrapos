@@ -324,11 +324,11 @@
    "change": "A new HUD font size must be in `CosmosHud.SIZES`; new canvas shaders go here. The ship-mask viewport itself is made in `_ready`."
   },
   "func _roads": {
-   "hash": "7eb20d30fa3d",
-   "role": "Warms the roads' ribbon shader.",
-   "how": "Puts it in the off-screen viewport with `_put` (or as the game builds it), so the next frame renders it once.",
+   "hash": "0089e142c11d",
+   "role": "Warms the roads' ribbon shader and the cities' farmland's (farm.gdshader) - plain and instanced.",
+   "how": "Puts the roads' warm mesh in the off-screen viewport with `_put`; then the farmland's material (farmland_look.gd's material(), loaded by path) on an olive tree drawn plain and once in a one-instance MultiMeshInstance3D - the two ways the farms draw it (the fields' meshes, the olive groves' MultiMeshes) - so the next frame renders each once.",
    "why": "Drawing once compiles its shader and pipelines now, at the title, rather than mid-flight the first time it comes into view.",
-   "change": "Keep it in step with the game's own material and mesh layout for this thing: if the game changes either, change this too, or the first sight hitches again."
+   "change": "Keep it in step with the game's own material and mesh layout for these things (CosmosRoads, farm_site.gd's pieces): if the game changes either, change this too, or the first sight hitches again."
   },
   "func _loot": {
    "hash": "0ea23277a50f",
@@ -470,7 +470,7 @@
    "hash": "50759b498ba6"
   },
   "const MMC": {
-   "hash": "13a4cd7fedef",
+   "hash": "7bcc65262c02",
    "role": "MMC (mm_compat.gd, loaded by path): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer, as the game's do. Then what's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` - the scene, scripts and HUD a new game needs first (the game waits for them); `MEGA` - the megaships' scripts, loaded on a thread with `LATER` (the menus, after the first set); `GAME_SCRIPTS` - the game's other by-path scripts (looks, pages, sea and station pieces), loaded on threads only once the warm-up's own worker builds are in. The characters aren't here: they're made by code, not loaded (Stage3D.warm).",
    "change": "Add a path to the list matching when it's first needed; a new script loaded by path in play belongs in GAME_SCRIPTS, or its first load() compiles it in a frame (40-170 ms). Raising `PER_FRAME` finishes sooner but lengthens title frames."
   },

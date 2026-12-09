@@ -38,7 +38,7 @@ func test_nothing_on_the_keep_outs() -> void:
 			var H: float = CosmosTown.layout(kind)["half"]
 			var keep := TownStreets.keep_out(kind)
 			var bad := 0
-			var places: Array = (P["taken"] as Array).duplicate()
+			var places: Array = (P["taken"] as Array).filter(func(r: Rect2): return not (P.get("temple", []) as Array).any(func(e): return e["r"] == r))   # (a city's temple: its own keep-out - test_town_temple)
 			for c: Dictionary in P["canals"]:
 				places.append(c["outer"])
 			for r: Rect2 in places:
@@ -80,7 +80,7 @@ func test_the_rest_of_the_town_as_it_was() -> void:
 	b.logistics(lay["logistics"])
 	for o: Array in CosmosSandbox.OFFICES:   # (the ore buyer's and the local pilot's houses - as CosmosTown._make)
 		b.taken.append(Rect2(o[1], (o[2] as Vector2) - (o[1] as Vector2)).grow(1.0))
-		b.block(o[1], o[2], 1, 0.0, 1, false, false, "office", float(o[3]))
+		b.block(o[1], o[2], 1, 0.0, 1, false, false, "office_%s" % o[0], float(o[3]))
 	b.streets("city")
 	b.blocks("city")   # (no places planned: every lot a house or a garden, as before)
 	var taken: Array = with["places"]["taken"]
@@ -93,7 +93,7 @@ func test_the_rest_of_the_town_as_it_was() -> void:
 		kept += 1
 		if (with["doors"] as Array).any(func(e: Array): return (e[0] as Vector3).distance_to(p) < 0.01):
 			same += 1
-	check(kept > 40, "doors outside the places (%d)" % kept)
+	check(kept > 25, "doors outside the places (%d)" % kept)   # (big houses since 2026-12-09: fewer of them)
 	check_eq(same, kept, "every other house's door where it was")
 
 
@@ -102,7 +102,8 @@ func test_budgets() -> void:
 		for kind in ["city", "village"]:
 			var m := CosmosTown._make(kind, 7, emp)
 			var t := _tris(m)
-			check_lt(float(t), 300000.0 if kind == "city" else 90000.0, "%s %s: triangles (%d)" % [emp, kind, t])
+			check_lt(float(t), 420000.0 if kind == "city" else 130000.0,   # (2026-12-09: houses furnished inside - rooms, spiral stairs)
+				 "%s %s: triangles (%d)" % [emp, kind, t])
 			check_lt(float((m["meshes"] as Array).size()), 21.0 if kind == "city" else 9.0, "%s %s: meshes (%d)" % [emp, kind, (m["meshes"] as Array).size()])
 
 
@@ -133,7 +134,7 @@ func test_minoan_canals_and_every_block_reached() -> void:
 				reached += 1
 			if _near(paved, o):
 				reached_paved += 1
-		check(doors > 50, "seed %d: doorways (%d)" % [seed, doors])
+		check(doors > 25, "seed %d: doorways (%d)" % [seed, doors])   # (big houses: fewer doors)
 		check_eq(reached, reached_paved, "seed %d: every doorway reached over the bridges as if the canals were paved over (%d of %d)" % [seed, reached, doors])
 		check(reached > doors * 0.8, "seed %d: most doorways reached at all (%d of %d)" % [seed, reached, doors])
 		# Both quays of every canal, and the top of its bridge.

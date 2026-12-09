@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const CLASS": {
-   "hash": "e43bf43dd109",
-   "role": "The script's own path, and the tuning of the whole system: distances that bring ships in and out (`NEAR`, `GONE`, `ASHORE`), the tick rate, the round's timings, pad sizes, the tower's offset, and each empire's people name for log lines.",
-   "change": "`GONE` must stay larger than `NEAR` or ships pop in and out at the edge. Changing `CYCLE` or `STAY` moves every pad's schedule (harmless: nothing but hires is saved). `DECK`, `ROW_W` and `SMALL` are read by LandingFieldLook too."
+   "hash": "de88adabbc6f",
+   "role": "The script's own path, and the tuning of the whole system: distances that bring ships in and out (`NEAR`, `GONE`, `ASHORE`), the tick rate, the round's timings, pad sizes, a village's tower offset, each empire's people name for log lines, and the paths of a city's spaceport (its node script and its look).",
+   "change": "`GONE` must stay larger than `NEAR` or ships pop in and out at the edge. Changing `CYCLE` or `STAY` moves every pad's schedule (harmless: nothing but hires is saved). `DECK`, `ROW_W` and `SMALL` are read by LandingFieldLook too. `TOWER` is a village's only: a city's tower is the spaceport look's."
   },
   "var cosmos": {
    "hash": "0fbf514f8e04",
@@ -23,18 +23,18 @@
    "change": "Called from cw_talk and CosmosSandbox. Keep the node name in step with those `get_node_or_null` lookups."
   },
   "func pads_of": {
-   "hash": "284002b1c7fe",
+   "hash": "d278b2bbf9a4",
    "role": "Lists a town's pads, town-local: where each deck sits, its size and whether it is a big (shuttle) or small (courier) pad.",
-   "how": "A city gets 3-6 pads and a village 0-1, chosen from the town's seed. They fill rows either side of the landing field outward from the town's edge, skipping any that would reach past the levelled ground radius `r`.",
-   "why": "Everything else - the look, the schedule, the sandbox's ride list - asks this one function, so pads are always where the ships land.",
-   "change": "Move pads by editing the row offsets (37 m past the port, 29 m per row) or `x0`. A big pad's length follows the shuttle's size, so a bigger hull makes longer pads; keep them within `r`."
+   "how": "A city gets 3-6 wanted (at most 5 placed) and a village 0-1, chosen from the town's seed. They fill rows either side of the landing field outward from the town's edge, skipping any that would reach past the levelled ground radius `r`. A city skips the first place on the -z side: its spaceport's container warehouse stands there.",
+   "why": "Everything else - the look, the schedule, the sandbox's ride list, the spaceport's own layout checks - asks this one function, so pads are always where the ships land.",
+   "change": "Move pads by editing the row offsets (37 m past the port, 29 m per row) or `x0`. A big pad's length follows the shuttle's size, so a bigger hull makes longer pads; keep them within `r`. Changing the layout of built towns: raise `pads_v` so they rebuild themselves."
   },
   "func tower_of": {
-   "hash": "3d4f6319b310",
+   "hash": "58b6d2f826fc",
    "role": "Where the control tower stands, or null if it would fall off the levelled ground.",
-   "how": "Adds `TOWER` to the town's port point and checks its distance against the site radius.",
-   "why": "LandingFieldLook builds the tower only when this returns a place, so small towns don't get one hanging over a slope.",
-   "change": "Move the tower with `TOWER`; the 4.5 m margin is its footprint's half width."
+   "how": "A city's is the spaceport look's `TOWER` (beside its terminal); else `TOWER` added to the town's port point, checked against the site radius.",
+   "why": "A city's tower is part of its spaceport (town_spaceport.gd builds it); LandingFieldLook builds the small one only for the rest, and only when this returns a place.",
+   "change": "Move a village's tower with `TOWER` (the 4.5 m margin is its footprint's half width); a city's in spaceport_look.gd."
   },
   "func pad_frame": {
    "hash": "d94439bd568b",
@@ -290,11 +290,11 @@
    "change": "The `hire` keys are read by CosmosNpcShip's hire states; change them together."
   },
   "func _meshes": {
-   "hash": "72d4474a226f",
-   "role": "Builds and places each built town's pads, and keeps their lamps matching the town's light.",
-   "how": "For a town with pads and no `LandingField` child it starts a worker job (`build`), and once done puts the meshes in. Towns already done only get their lamp brightness updated when it changes.",
-   "why": "Building on a worker keeps towns loading without frame spikes.",
-   "change": "Jobs must always be waited for (`Jobs.wait`), here and in `_exit_tree`. A live-reloaded look rebuilds only after the node is removed."
+   "hash": "7162dba5694a",
+   "role": "Builds and places each built town's pads, keeps their lamps matching the town's light, and makes sure a city's spaceport is there.",
+   "how": "A town whose field was laid out by an older `pads_v` is asked to rebuild (`want(false)`). For a town with pads and no `LandingField` child it starts a worker job (`build`), and once done puts the meshes in. Towns already done: their pad solids put back if the town's solids were made anew, the spaceport ensured (town_spaceport.gd's `ensure`), and the lamp brightness updated when it changes.",
+   "why": "Building on a worker keeps towns loading without frame spikes; the version check lets a live-reloaded layout reach towns already built without a new game.",
+   "change": "Jobs must always be waited for (`Jobs.wait`), here and in `_exit_tree`. A live-reloaded look rebuilds only after the node is removed - or raise `pads_v`."
   },
   "func _exit_tree": {
    "hash": "e12d30113ebc",
@@ -311,10 +311,10 @@
    "change": "Used for deck and lamps; reuse it for new parts."
   },
   "func _put_in": {
-   "hash": "fa0136aa8aaf",
+   "hash": "35229a99b01b",
    "role": "Puts a town's built pads into the scene: the deck mesh in the empire's hull material, the lamps in the town material, and the solids.",
-   "how": "Makes a `LandingField` node under the town, sets up LOD for the deck (LodKit, LodDriver), lamps without shadows and lit to the town's night, then `add_solids`.",
-   "why": "The town material's lamp slot makes pad lamps glow with the streets'.",
+   "how": "Makes a `LandingField` node under the town, sets up LOD for the deck (LodKit, LodDriver), lamps without shadows and lit to the town's night, then `add_solids`. Metas record the layout version (`pads_v`), the solids, and which solids array they went into (`solids_of`).",
+   "why": "The town material's lamp slot makes pad lamps glow with the streets'; the metas let `_meshes` notice an old layout or a town whose solids were rebuilt.",
    "change": "New parts of the look need a key in LandingFieldLook's output and a MeshInstance here. New materials go into CosmosWarm."
   },
   "func add_solids": {
@@ -337,6 +337,13 @@
    "why": "Field ships fly the same catalogue as everyone, sized to fit their pads.",
    "change": "No design found: the round keeps its old hull kind and the ship is built the old way.",
    "hash": "2b09768ef023"
+  },
+  "func pads_v": {
+   "role": "The pads' layout version.",
+   "how": "A constant number; `_put_in` stamps it on each field, `_meshes` compares.",
+   "why": "A function, not a const, so a hot reload of this script changes it in the running game and old towns rebuild.",
+   "change": "Raise it whenever `pads_of` lays pads out differently.",
+   "hash": "a1300932fb9f"
   }
  }
 }

@@ -658,6 +658,8 @@ static func fields_of(shape: PlanetShape, towns: Array) -> Array:
 		var half: float = lay["half"]
 		var port: Vector3 = lay["port"]
 		var x1 := port.x + 40.0
+		if str(t["kind"]) == "city":
+			x1 = 173.0   # (a city's spaceport: its terminal across the field's far end - spaceport_look.gd)
 		var zw := 40.0
 		for p in CosmosLandingField.pads_of(t):
 			var at: Vector3 = p["at"]

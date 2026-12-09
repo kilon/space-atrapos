@@ -30,7 +30,7 @@ extends RefCounted
 ## Their looks' tunables (Morpheas: the town's parts "plazas", "parks", "canals") are
 ## PLAZAS, PARKS and CANALS below - read through the builder (b.pv).
 
-const LOT := 15.0               # m: a lot (CosmosTown's LAYOUT lot_size, lot_gap - the plan's are the game's)
+const LOT := 24.0               # m: a lot (CosmosTown's LAYOUT lot_size, lot_gap - the plan's are the game's)
 const LOT_GAP := 2.0
 const QUAY_Y := 0.075           # the streets' paving
 # A canal's depth is set by what passes under its crossings' vaults (TownCanal.build_vault: their soffit SOFFIT_Y):
@@ -204,6 +204,7 @@ static func built(kind: String) -> Array:
 	var out: Array = []
 	if kind == "city":
 		out.append(Rect2(-36, -30, 72, 60))
+		out.append(CIVIC.TEMPLE.RECT)   # (its temple - town_temple.gd)
 	out.append(TownStreets.shrine_rect(lay["shrine"]))
 	out.append(TownStreets.store_rect(lay["store"]))
 	if lay.has("logistics"):
@@ -223,7 +224,7 @@ static func _roll_rect(seed: int, r: Rect2, salt: int) -> float:
 ## Every place a town of this kind and empire could give over: runs of free lots in a block (each
 ## {r, parts: [r], sides: [a street on -x, +x, -z, +z]}), and two free blocks either side of a street.
 static func _candidates(kind: String, emp: String) -> Array:
-	var key := "%s|%s" % [kind, emp]
+	var key := "%s|%s|%d" % [kind, emp, TownStreets.PLAN_V]   # (its streets' plan's version: lots cached before it not kept)
 	if _cands.has(key):
 		return _cands[key]
 	var blt := built(kind)
@@ -350,7 +351,7 @@ static func _taken(c: Dictionary, role: String, toward: Vector2, used: Array) ->
 
 ## The town's places: see the header. The same for a kind, an empire and a seed.
 static func plan(kind: String, emp: String, seed: int, river := false) -> Dictionary:
-	var key := "%s|%s|%d|c%d|%s" % [kind, emp, seed, CIVIC.VERSION, river]   # (its civic buildings' version: a plan made before them not kept)
+	var key := "%s|%s|%d|c%d|%s|s%d" % [kind, emp, seed, CIVIC.VERSION, river, TownStreets.PLAN_V]   # (its civic buildings' and streets' versions: a plan made before them not kept)
 	_lock.lock()
 	if _cache.has(key):
 		var got: Dictionary = _cache[key]
@@ -410,6 +411,7 @@ static func _plan(kind: String, emp: String, seed: int, river := false) -> Dicti
 				P["parks"].append(_taken(gc, "green", Vector2.ZERO, used))
 	# Its civic buildings (town_civic.gd - CIVIC): the mayor's hall and the market by its square, the guardhouse - on lots of
 	# their own, after the places (those where they were).
+	P["temple"] = CIVIC.TEMPLE.plan(kind, emp, seed, P, used)   # (a city's temple - town_temple.gd: its own ground, kept out of the rest)
 	P["civic"] = CIVIC.plan(kind, seed, P, cands, used)
 	P["taken"] = used
 	P["canals"] = TownCanal.plan(kind, emp, seed, river)

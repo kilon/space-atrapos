@@ -33,20 +33,29 @@ extends Node3D
 
 const BRONZE := 13              # (the building shader's slots: a lamp's metal, its flame)
 const FLAME := 14
-const POOL := 8                 # real lights at most
-const RANGE := 11.0             # m: their reach
-const ENERGY := 3.0
+const POOL := 12                # real lights at most
+const RANGE := 14.5             # m: their reach
+const ENERGY := 3.6
 const LIGHT_COLOR := Color(1.0, 0.66, 0.36)   # (an oil flame's: warm)
-const NEAR_FAR := Vector2(24.0, 34.0)   # m: a real light fades out between these from the camera (the glows on the ground fade in)
-const STEP := 19.0              # m between a street's lamps
+const NEAR_FAR := Vector2(30.0, 42.0)   # m: a real light fades out between these from the camera (the glows on the ground fade in)
+const STEP := 13.0              # m between a street's lamps
 const TICK := 0.25              # s between picks
+const POOL_GLOW := 0.26         # the ground glows' strength (of the light's colour, added)
+const POOL_NEAR := 0.3          # what's kept of a lamp's glow near the camera (its real light, if it has one, on top; a lamp past the pool not dark)
 ## The lamps' metal, the empire's: [colour, roughness].
 const METAL := {"minoa": [[0.66, 0.43, 0.22], 0.36], "athens": [[0.7, 0.5, 0.27], 0.34], "sparta": [[0.52, 0.34, 0.18], 0.42],
 	"mycenae": [[0.95, 0.74, 0.32], 0.3], "ionia": [[0.93, 0.76, 0.38], 0.3], "cyclades": [[0.62, 0.42, 0.24], 0.38],
 	"": [[0.6, 0.42, 0.24], 0.4], "pirates": [[0.32, 0.29, 0.26], 0.5], "dungeon": [[0.5, 0.36, 0.2], 0.45], "cave": [[0.5, 0.36, 0.2], 0.45]}
 ## Lamp kinds (a lamp's [1]): its ground glow's radius.
 enum { POST, SCONCE, HANG, BRAZIER }
-const GLOW_R := [7.0, 4.0, 4.5, 5.5]
+const GLOW_R := [10.0, 6.0, 6.5, 8.5]
+## Lit windows (the building shader's slot WINDOW_LIT: lamplight within, by night - folded away by day): of the
+## windows (CosmosTown's builder notes them - window), how many have a lamp burning behind them; a ground floor's
+## spills a glow onto the street (SPILL_R m across, its share of a lamp's).
+const WINDOW_LIT := 25
+const WINDOW_SHARE := {"city": 0.62, "village": 0.5}
+const SPILL_R := 3.6
+const SPILL := 0.55
 
 const WALL_T := 0.3
 
@@ -54,7 +63,7 @@ const WALL_T := 0.3
 ## stand (STREETS, GATES, FIELD: the asset's own), and each kind's look (POSTS, BRAZIERS, HANGING, FLAMES, SCONCES: its
 ## parts'). A town shares them (CosmosTown: the same keys - its lamps the same parts).
 const STREETS := ["Streets", [
-	["lamp_step", 1.0, 0.4, 3.0, "How far apart the lamp posts along the streets stand (x their own 19 m)."],
+	["lamp_step", 1.0, 0.4, 3.0, "How far apart the lamp posts along the streets stand (x their own 13 m)."],
 	["lamp_offset", 0.0, -0.5, 3.0, "How far out from the paving's edge they stand (m more than their own)."],
 	["lamp_sides", 0, ["the design's own", "both sides", "one side, by turns"], "Which sides of the streets have them: the main streets both, the others by turns - or every street alike."],
 	["horned_share", 0.4, 0.0, 1.0, "How many of the Minoan posts carry horns of consecration and a hung lamp (of them)."],
@@ -193,7 +202,7 @@ const SCONCES := [
 		["sconce_turn", 0.0, -60.0, 60.0, "The lamps turned on the wall (degrees)."],
 	]],
 	["Doors", [
-		["sconce_share", 0.45, 0.0, 1.0, "How many of the houses' doors have a wall lamp (of them)."],
+		["sconce_share", 0.9, 0.0, 1.0, "How many of the houses' doors have a wall lamp (of them)."],
 		["sconce_sides", 0, ["the design's own", "both sides", "one side"], "Either side of a door: the public buildings' both, the houses' one - or every door alike."],
 	]],
 ]
@@ -243,8 +252,10 @@ static func pool_material() -> ShaderMaterial:
 	if _pool_mat == null:
 		_pool_mat = ShaderMaterial.new()
 		_pool_mat.shader = load("res://shaders/world/lamp_pool.gdshader")
-		_pool_mat.set_shader_parameter("glow", LIGHT_COLOR)
-		_pool_mat.set_shader_parameter("near_far", NEAR_FAR - Vector2(6.0, 2.0))
+	_pool_mat.set_shader_parameter("glow", LIGHT_COLOR)   # (set each time: a live reload's new values reach the shared one)
+	_pool_mat.set_shader_parameter("near_far", NEAR_FAR - Vector2(8.0, 2.0))
+	_pool_mat.set_shader_parameter("strength", POOL_GLOW)
+	_pool_mat.set_shader_parameter("near_keep", POOL_NEAR)
 	return _pool_mat
 
 
@@ -364,7 +375,7 @@ func _new_light() -> OmniLight3D:
 	o.light_color = LIGHT_COLOR
 	o.light_energy = 0.0
 	o.omni_range = RANGE
-	o.omni_attenuation = 1.1
+	o.omni_attenuation = 0.9
 	o.shadow_enabled = false
 	o.light_specular = 0.4
 	o.visible = false
@@ -446,8 +457,9 @@ static func place(b, kind: String, emp: String) -> Dictionary:
 			var side := Vector3(-(g["out"] as Vector3).z, 0, (g["out"] as Vector3).x)
 			for sd in [-1.0, 1.0]:
 				_try_post(P, out, at + side * sd * ((maxf(float(g["w"]), CosmosRoads.MAIN_WIDTH) * 0.5 + 1.0) * float(b.pv("gate_spread", 1.0))) + Vector3(0, 0.04, 0), emp, rng)   # (clear of the road coming in too - it's wider)
-	# Round the landing field (its three outer sides; its corners have their beacons).
-	var fn := int(b.pv("field_lamps", 3))
+	# Round the landing field (its three outer sides; its corners have their beacons) - a village's: a city's is a spaceport,
+	# lit by its floodlight masts (town_spaceport.gd), its posts would stand before its terminal and its warehouse.
+	var fn := int(b.pv("field_lamps", 3)) if kind != "city" else 0
 	var fr := 35.6 + float(b.pv("field_reach", 0.0))
 	for k in 3:
 		for i in fn:
@@ -471,9 +483,11 @@ static func place(b, kind: String, emp: String) -> Dictionary:
 	for x in [-4.6, 4.6]:
 		_try_brazier(P, out, sh + Vector3(x * spread, 0.04, 10.6), emp)
 	# By the doors: a wall lamp beside most of them (the palace's, the shrine's, the storehouse's both sides).
-	var share := float(b.pv("sconce_share", 0.45))
+	var share := float(b.pv("sconce_share", 0.9))
 	var s_sides := int(b.pv("sconce_sides", 0))
 	for d in b.doors:
+		if d.size() > 2 and float(d[2]) >= 2.0:
+			continue   # (a great doorway - a city's temple's, town_temple.gd: lit by its own braziers, no lamp in its opening)
 		var p: Vector3 = d[0]
 		var n: Vector3 = d[1]
 		var side := Vector3(-n.z, 0, n.x)
@@ -486,7 +500,8 @@ static func place(b, kind: String, emp: String) -> Dictionary:
 			var at: Vector3 = p + n * (WALL_T * 0.5) + side * sd * (BuildKit.DOOR_W * 0.5 + 0.5 * float(b.pv("sconce_out", 1.0)))
 			var fl := sconce(b, at, n, emp)
 			out.append([fl, SCONCE, fl + n * 0.35 + Vector3(0, 0.1, 0), Vector3(at.x, p.y - 0.1, at.z) + n * 1.4])
-	return {"lamps": out, "pools": _pools(out)}
+	var lw := _windows(b, kind)   # (lamplight in the windows; on the street under the ground floors')
+	return {"lamps": out, "pools": _pools(out, lw[1]), "windows_lit": lw[0]}
 
 
 static func _try_post(P: _Placer, out: Array, at: Vector3, emp: String, rng: RandomNumberGenerator) -> void:
@@ -955,15 +970,22 @@ static func brazier(b, at: Vector3, emp: String) -> Vector3:
 	return fl
 
 
-## The ground's glows under the lamps: a soft disc each (its UVs -1..1 across it), one mesh's arrays.
-static func _pools(lamps: Array) -> Array:
+## The ground's glows under the lamps: a soft disc each (its UVs -1..1 across it), one mesh's arrays. `spills`: lit
+## windows' glows on the street too ([ground, radius] - lamp_pool.gdshader: weaker, not faded near you).
+static func _pools(lamps: Array, spills: Array = []) -> Array:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var norms := PackedVector3Array()
+	var colors := PackedColorArray()
 	var idx := PackedInt32Array()
+	var discs: Array = []
 	for L in lamps:
-		var g: Vector3 = L[3]
-		var r: float = GLOW_R[int(L[1])]
+		discs.append([L[3], GLOW_R[int(L[1])], Color(1, 1, 1, 1)])
+	for sp in spills:
+		discs.append([sp[0], sp[1], Color(SPILL, 0, 0, 1)])
+	for dc in discs:
+		var g: Vector3 = dc[0]
+		var r: float = dc[1]
 		var y := g.y + 0.06
 		var base := verts.size()
 		for k in 4:
@@ -971,6 +993,7 @@ static func _pools(lamps: Array) -> Array:
 			verts.append(Vector3(g.x + u.x * r, y, g.z + u.y * r))
 			uvs.append(u)
 			norms.append(Vector3.UP)
+			colors.append(dc[2])
 		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	if verts.is_empty():
 		return []
@@ -978,6 +1001,43 @@ static func _pools(lamps: Array) -> Array:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_COLOR] = colors
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
 	return arr
+
+
+## (CosmosTown's builder, as it puts a window: its wall's middle `p` (the storey's foot), outside along `out`, its
+## size `ws` (x its own), the building's foot `base`) - noted, for place: lamplight behind some of them.
+static func window(b, p: Vector3, out: Vector3, ws: float, base: float) -> void:
+	var w: Array = b.get_meta("lamp_windows", [])
+	w.append([p, out, ws, base])
+	b.set_meta("lamp_windows", w)
+
+
+## Lamplight behind the windows noted (window): a share of them (WINDOW_SHARE, the same ones each build - by where they
+## are) a warm pane just inside the wall, facing out (one-sided: from the room nothing), the building shader's
+## WINDOW_LIT - glowing by night, folded away by day. [how many lit, their ground floors' spills on the street:
+## [[ground, radius]...]].
+static func _windows(b, kind: String) -> Array:
+	var spills: Array = []
+	var lit := 0
+	var share: float = WINDOW_SHARE.get(kind, 0.5)
+	for wi in b.get_meta("lamp_windows", []):
+		var p: Vector3 = wi[0]
+		var n: Vector3 = wi[1]
+		var ws: float = wi[2]
+		var k := absi(hash([roundi(p.x * 10.0), roundi(p.y * 10.0), roundi(p.z * 10.0), 11])) % 1000
+		if k >= share * 1000.0:
+			continue
+		var rt := Vector3.UP.cross(n).normalized()
+		var c := p + Vector3(0, 1.0 + 0.5 * ws, 0) - n * (BuildKit.WALL_T * 0.5 + 0.03)
+		var hw := 0.7 * ws + 0.1
+		var hh := 0.5 * ws + 0.1
+		var col := Color(WINDOW_LIT / 255.0, k / (share * 1000.0), 0.0, 1.0)   # (g: how bright its lamp burns)
+		lit += 1
+		b.quad(c - rt * hw - Vector3(0, hh, 0), c + rt * hw - Vector3(0, hh, 0), c + rt * hw + Vector3(0, hh, 0), c - rt * hw + Vector3(0, hh, 0), n, col)
+		if p.y < float(wi[3]) + 0.5:
+			spills.append([p + n * (BuildKit.WALL_T * 0.5 + 1.2), SPILL_R * ws])
+	b.remove_meta("lamp_windows")
+	return [lit, spills]

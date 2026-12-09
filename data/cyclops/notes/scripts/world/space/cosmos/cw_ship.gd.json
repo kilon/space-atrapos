@@ -91,10 +91,10 @@
   },
   "func walker_bumps": {
    "role": "Keeps the walker out of the landed ship, other ships and solid things outside.",
-   "how": "Aboard: nothing (the deck's walls hold). Outside: NPC ships, hulls, creatures; your landed ship's legs (leg_feet - its design's) pushed off; dungeons, caves, towns, trees.",
+   "how": "Aboard: nothing (the deck's walls hold). Outside: NPC ships, hulls, creatures; your landed ship's legs (leg_feet - its design's) pushed off; dungeons, caves, towns, trees; the farmland's farmhouses, markets and parked or working hover vehicles (the \"Farmland\" node's push_walker - town_farms.gd).",
    "why": "One place for the outdoors' solids.",
    "change": "Leg radius 1.6 m here.",
-   "hash": "c7f61ee1ef12"
+   "hash": "b928da9b7718"
   },
   "func ship_call": {
    "hash": "51ff7b196bd9",

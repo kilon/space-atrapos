@@ -1405,7 +1405,8 @@ func test_town_streets_and_lamps() -> void:
 			check_eq(solid, posts.size(), "%s %s: every post solid (you walk round it)" % [emp, kind])
 			check_eq(blocked, 0, "%s %s: no post inside a wall" % [emp, kind])
 			var pools: Array = made["pools"]
-			check(not pools.is_empty() and (pools[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == lamps.size() * 4, "%s %s: a glow on the ground for each" % [emp, kind])
+			check(not pools.is_empty() and (pools[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() >= lamps.size() * 4, "%s %s: a glow on the ground for each (and the lit windows' spills)" % [emp, kind])
+			check(int(made.get("windows_lit", 0)) >= (20 if kind == "city" else 4), "%s %s: lamplight in its windows by night (%d)" % [emp, kind, int(made.get("windows_lit", 0))])
 
 
 ## Its lamps lit by night: the flames' glow (the town's lamp_lit), real lights on

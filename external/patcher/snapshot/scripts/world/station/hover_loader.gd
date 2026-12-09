@@ -77,6 +77,18 @@ var _phase0 := 0.0             # (its bob's and plumes' beat: its own)
 var waits := 0.0               # s it's stood waiting (tests)
 
 
+## A city spaceport's crew (its lead's meta "field" - town_spaceport.gd): on a world's ground.
+func _on_field() -> bool:
+	var ld := _lead()
+	return ld != null and ld.has_meta("field")
+
+
+## How high global `p` is: its world y - on a world's ground (a spaceport's crew), up from the port's floor.
+func _up_of(p: Vector3) -> float:
+	var hg := get_parent() as Node3D
+	return hg.to_local(p).y if hg != null and _on_field() else p.y
+
+
 ## The lead loader of the port `hangar` (made if missing) for `c` (Cosmos) - your ship's crew of `n`.
 static func of(hangar: Node3D, c: Node, n := 3) -> Node3D:
 	var ld := hangar.get_node_or_null("Loader") as Node3D
@@ -213,6 +225,13 @@ func _process(delta: float) -> void:
 		return
 	if has_meta("pad"):
 		_serve_npc(delta)
+		return
+	if has_meta("field"):   # (a city spaceport's crew, your ship landed on its field - town_spaceport.gd makes it and lets it go)
+		_poll -= delta
+		if _poll <= 0.0:
+			_poll = POLL
+			_watch()
+		step(delta)
 		return
 	var c := cosmos
 	var hangar := get_parent() as Node3D
@@ -478,6 +497,7 @@ func step(delta: float) -> void:
 			var arm0: Node = _arm_of(hd)
 			if arm0 != null and is_instance_valid(arm0) and arm0.has_meta("deck_gy") and int(arm0.get_meta("deck_by", 0)) == get_instance_id():
 				arm0.remove_meta("deck_gy")   # (gone from the hatch: its deck no longer the arm's to reach)
+				arm0.remove_meta("deck_gp")
 			if _drive_to(hd["stand"], hd["face"], delta, CREEP, true, true):
 				_phase = "lower"
 				if hd.get("arm") == null and not _crew_coming():
@@ -502,6 +522,8 @@ func _tell_deck(hd: Dictionary) -> void:
 		return
 	arm.set_meta("deck_gy", (global_transform * Vector3(0, _h + float(_look["deck_h"]), 0)).y)
 	arm.set_meta("deck_by", get_instance_id())
+	if _on_field():   # (on a world's ground its up isn't the world's y: the deck's top as a point - cargo_arm.gd reads it)
+		arm.set_meta("deck_gp", global_transform * Vector3(0, _h + float(_look["deck_h"]), 0))
 
 
 ## The arm at the hatch `hd` serves - null when none, or when it's been freed under it (its ship gone, a reload): read
@@ -549,11 +571,11 @@ func _hand_over(hd: Dictionary, delta: float) -> bool:
 				var ld := get_node_or_null("Holder/Load") as Node3D
 				if ld and bool(arm.call("take_in", ld)):
 					_carry = false
-					set_meta("given", [ld, ld.global_position.y])
+					set_meta("given", [ld, _up_of(ld.global_position)])
 				return false
 			if has_meta("given"):   # (its container lifted off its deck before it goes)
 				var g: Array = get_meta("given")
-				if is_instance_valid(g[0]) and (g[0] as Node3D).is_inside_tree() and (g[0] as Node3D).global_position.y < float(g[1]) + 0.15:
+				if is_instance_valid(g[0]) and (g[0] as Node3D).is_inside_tree() and _up_of((g[0] as Node3D).global_position) < float(g[1]) + 0.15:
 					return false
 				remove_meta("given")
 			return bool(arm.call("clear"))
@@ -1082,6 +1104,11 @@ func _hand_now() -> Dictionary:
 	if arm != null:
 		arm.set_meta("deck_h", dh)
 		arm.set_meta("floor_gy", hangar.global_position.y)   # (its floor: the arm reaches down to its deck there)
+		if _on_field():   # (a spaceport's: its floor under the ship as a point - its up the town's, not the world's y)
+			var sl := hangar.to_local(s.global_position)
+			arm.set_meta("floor_gp", hangar.to_global(Vector3(sl.x, 0.0, sl.z)))
+		elif arm.has_meta("floor_gp"):
+			arm.remove_meta("floor_gp")   # (in a station's port again: its world y)
 		var pick: Transform3D = arm.call("pick_point")
 		var P := hangar.global_transform.affine_inverse() * s.global_transform * pick
 		var cz := P.basis.z

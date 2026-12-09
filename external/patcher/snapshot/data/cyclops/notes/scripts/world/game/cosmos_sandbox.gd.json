@@ -23,11 +23,11 @@
    "change": "Keep it cheap - it runs every frame. If marks ever get different lifetimes, filter them every frame instead of testing only the first."
   },
   "func spots": {
-   "hash": "ed01dc6a3999",
-   "role": "Where the service people stand round a city's landing field, relative to the field's middle.",
-   "how": "A fixed list of `[role, offset]`: the ore buyer and the local pilot just inside their own houses' doors (OFFICES), the courier the clerk behind the logistics house's counter.",
+   "hash": "fba589855a77",
+   "role": "Where the service people stand (or sit) round a city's landing field, relative to the field's middle.",
+   "how": "A fixed list of `[role, offset]`: the ore buyer on the chair behind his desk in his own house (OFFICES; the chair's x from the door wall is CosmosTown.ORE_SEAT_X, its z the door cell's middle), the local pilot just inside his own house's door, the courier the clerk behind the logistics house's counter.",
    "why": "CosmosTown, the town lamps, the planet map and Cosmos's talk code all place or find the people from this one list.",
-   "change": "Moving the courier must match CosmosTown.LOGISTICS's counter. Keep the spots clear of the field's pads and buildings."
+   "change": "Moving the ore buyer's house or desk must move his spot with it (CosmosTown.Builder._ore_desk, ORE_SEAT_X); moving the courier must match CosmosTown.LOGISTICS's counter. Keep the spots clear of the field's pads and buildings."
   },
   "func prompt_for": {
    "hash": "9ade53796d22",
@@ -287,9 +287,9 @@
    "change": "The amount is decided by the caller; this only records it."
   },
   "const OFFICES": {
-   "role": "The ore buyer's and the local pilot's houses on the landing field's town-side corners: role, footprint corners (town-local), where the door is along the field side.",
-   "change": "Move one: move its keeper's spot too (spots) - just inside its door; CosmosTown builds them, TownSigns signs them.",
-   "hash": "78ba4096950a"
+   "role": "The ore buyer's and the local pilot's houses on the landing field's town-side corners: role, footprint corners (town-local, three cells - 12 m - square, clear of the field's corner lamps), where the door is along the field side.",
+   "change": "Move or resize one: move its keeper's spot too (spots) - the ore buyer's chair is placed from the door wall (CosmosTown.ORE_SEAT_X), the pilot just in from his door; CosmosTown builds them (the ore buyer's furnished with his desk: \"office_vendor\"), TownSigns signs them. Bump TownPlaces.CIVIC.VERSION so built towns rebuild.",
+   "hash": "f4941d314990"
   }
  }
 }

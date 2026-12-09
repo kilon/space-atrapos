@@ -472,11 +472,11 @@
    "hash": "3e46204b9db3"
   },
   "func _list": {
-   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors, planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the river barges and the hover ships, the building kit, stars, gas giants' air, the stations' cargo loader, containers, warehouses, the Minoan palace station, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, the empires' looks, animals, fishing catches, effects, loot and minerals.",
+   "role": "Morpheas's catalogue of the world's looks: each entry's name, category, source script, description, empires, parameters and build function - interiors, planets, their ground, waters, dug ground and caves, sea life, roads, towns' fields, lamps and harbours, sea ships, the river barges and the hover ships, the farms' hover vehicles (tiller, harvester, sprayer) and the farmland (a field of each crop, the farmhouse, the farm market, an olive tree), the building kit, stars, gas giants' air, the stations' cargo loader, containers, warehouses, the Minoan palace station, floating bases, megaships, lightning, Arachne, the rings' ice, sky whales, the empires' looks, animals, fishing catches, effects, loot and minerals.",
    "how": "Returns an array of entry dictionaries; some empire lists are worked out from CosmosTown.LOOKS and EmpireKit.LOOKS. A param is [name, default, min, max] for a slider, [name, default, choices] for a list, [name, bool] for a toggle. Floating bases and megaships reuse MorpheasAdapters._station; the palace station its own `_palace_station` (the look's whole mesh).",
    "why": "This is all Morpheas needs to show, edit and rebuild a look; the source is the file Proteas opens for it.",
    "change": "Add or edit an entry here; `source` must be the script whose entry point the `build` function calls, and an `id` once used is kept by saved recipes - don't rename it.",
-   "hash": "56e3ebd464e8"
+   "hash": "91ce06d37b1a"
   },
   "func _arm": {
    "role": "Morpheas's adapter for a weapon on foot (WeaponLook): the weapon on its own skeleton, laid down, opened at rest, its clips to pick.",
@@ -554,6 +554,27 @@
    "why": "The same build the game's CosmosSea.meshes_for runs on a worker, so what's edited is what sails.",
    "change": "A new kind: add it to the look's KINDS and to the entry's kind choices; anything new in the deck numbers can join the note.",
    "hash": "589f77032171"
+  },
+  "func _farm_vehicle": {
+   "role": "Builds the Farm vehicles entry: a hover tiller, harvester or sprayer (farm_hover_look.gd) - the hull and its glow.",
+   "how": "Calls the look's build with the seed, empire and kind; the hull as one surface in the empire's hull material, the glow (hover pads, thrusters, the sprayer's mist) in barge_meshes.gd's additive material when the toggle is on; the note gives the kind's title, size, hover gap, deck height and triangles.",
+   "why": "The same build farm_site.gd runs on a worker for a city's farmers (vmesh), so what's edited is what works the fields - in the hover barges' family: their hull, helm, pads and glow.",
+   "change": "A new kind: add it to the look's KINDS, to the entry's kind choices and to town_farms.gd's VEHICLES / WORKS / WIDTH.",
+   "hash": "6a00806ede37"
+  },
+  "func _farmland": {
+   "role": "Builds the Farmland entry: a field of a crop on level ground, the farmhouse, the farm market or an olive tree (farmland_look.gd).",
+   "how": "Calls the look's build with the seed, empire, part and crop. A building comes back as one surface in the towns' building material (CosmosTown.material) with its solids and doors counted in the note; a field as its far mesh, its near walls and rows, and its olive trees (each the olive tree's arrays at its transform) in the farm material.",
+   "why": "The same functions farm_site.gd calls on a worker for each city's farmland, so a change made here is what the game grows.",
+   "change": "A new part: add it to the look's build and the entry's part choices; a new crop to the look's crops and town_farms.gd's WARM / COLD weights.",
+   "hash": "fb8b5ac458fe"
+  },
+  "func _temple_statue": {
+   "role": "Morpheas's \"Temple statues\" entry: the god of a city's temple on its base, for the empire picked, at the height asked.",
+   "how": "Calls the look's own build (temple_statue_look.gd: a town builder drawn into) and shows its mesh with the town's material (CosmosTown.material - the empire's palette in its slots); the note gives its triangles and its height over the base.",
+   "why": "The statue is drawn into the town's one mesh in the game; here it stands alone so its code can be edited and seen live.",
+   "change": "The look's tunables are consts at the top of temple_statue_look.gd; a new god needs an entry in its GOD_OF and a match branch in draw.",
+   "hash": "1e73bb46b4f8"
   }
  }
 }

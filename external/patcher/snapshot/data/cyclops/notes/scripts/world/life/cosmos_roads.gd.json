@@ -198,11 +198,11 @@
    "change": "Gates come from TownStreets; the 30 m beyond the town's radius is how far the lead runs before the search takes over."
   },
   "func fields_of": {
-   "hash": "00e43e6d6b0d",
+   "hash": "2ef2fcd296b2",
    "role": "The towns' landing fields and pads as boxes roads must keep off.",
-   "how": "Per town, a box in its own frame from the field's start past its port and the pads (CosmosLandingField), stored with the town's inverse frame.",
+   "how": "Per town, a box in its own frame from the field's start past its port and the pads (CosmosLandingField) - a city's reaching to 173 m to take in its spaceport's terminal - stored with the town's inverse frame.",
    "why": "Ships land there: a road across would look wrong and get driven over.",
-   "change": "Must stay in step with CosmosLandingField's pad layout; test_roads checks no road enters one."
+   "change": "Must stay in step with CosmosLandingField's pad layout and the spaceport look's terminal; test_roads checks no road enters one."
   },
   "func in_field": {
    "hash": "58700b18b2e6",

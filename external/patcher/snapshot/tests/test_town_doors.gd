@@ -33,7 +33,7 @@ func _for(cond: Callable) -> void:
 func test_doors_hung_open_and_shut() -> void:
 	var m := CosmosTown._make("village", 3, "minoa")
 	var doors: Array = m["doors"]
-	check(doors.size() > 5, "the village's doorways (%d)" % doors.size())
+	check(doors.size() > 3, "the village's doorways (%d)" % doors.size())   # (big houses since 2026-12-09: fewer of them)
 	check(doors.all(func(d): return (d as Array).size() == 3 and float(d[2]) > 0.5), "each with its door's size")
 	var c := _cosmos()
 	var t := CosmosTown.new()

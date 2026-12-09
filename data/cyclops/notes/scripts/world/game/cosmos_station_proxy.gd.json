@@ -23,6 +23,13 @@
    "how": "Returns the copied value.",
    "why": "The menu calls it as a method, as on the 2D station.",
    "change": "Refreshes only on `setup`."
+  },
+  "func setup_id": {
+   "role": "Points the proxy at a station by its id alone.",
+   "how": "Reads the station's record from Galaxy: name, owner empire, its colour, health.",
+   "why": "A city spaceport's cargo office opens the market of a station not flown to (no CosmosStation node to read).",
+   "change": "Whatever setup() reads from a node must be read from the record here too.",
+   "hash": "32e2387bb63e"
   }
  }
 }

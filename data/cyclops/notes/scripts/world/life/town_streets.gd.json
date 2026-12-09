@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const KERB": {
-   "hash": "578db394161e",
-   "role": "Spacing rules: kerb between a street and its block's lots, gap from the square's edge, the shortest street stub kept, the half-width of the landing field's side that gets no gate, and a Minoan city's ring width (RING_MINOA: 11 m, its canals 6.8 m of water down it).",
-   "change": "`FIELD_Z` must match where CosmosTown puts the landing field (`layout`'s port on +x); bigger `KERB` shrinks every block. `RING_MINOA` must stay wider than TownCanal.CITY_HW * 2 plus the quays (walking room each side of the water)."
+   "hash": "c5dea9280746",
+   "role": "Spacing rules: kerb between a street and its block's lots, gap from the square's edge, the shortest street stub kept, the half-width of the landing field's side that gets no gate, the plan's version (PLAN_V - part of every cache key here and in TownPlaces) and a Minoan city's ring width (RING_MINOA: 11 m, its canals 6.8 m of water down it).",
+   "change": "`FIELD_Z` must match where CosmosTown puts the landing field (`layout`'s port on +x); bigger `KERB` shrinks every block. `RING_MINOA` must stay wider than TownCanal.CITY_HW * 2 plus the quays (walking room each side of the water). Bump `PLAN_V` whenever `keep_out` or `lines` change: a running game's cached streets, lots and plans are then made again (live reload)."
   },
   "var _cache": {
    "hash": "38f8da697dfe",
@@ -23,11 +23,11 @@
    "change": "Keep lines sorted (it sorts them) and inside the square's `half`; the city ring must be the first positive line on each axis - `gates`, TownCanal and river_traffic.gd's ring_loop rely on it."
   },
   "func keep_out": {
-   "hash": "2ba281919d4c",
-   "role": "The rectangles streets must not cross: the palace court (cities), shrine, storehouse and a city's logistics house.",
-   "how": "Reads CosmosTown.layout for where they stand and boxes each.",
-   "why": "Streets cut at these so they never pave through buildings.",
-   "change": "The palace rectangle is hard-coded; change it if the palace's footprint changes."
+   "hash": "5c7cb714e542",
+   "role": "The rectangles streets must not cross: the palace court (cities), a city's temple (town_temple.gd's RECT - the west avenue's end), shrine, storehouse and a city's logistics house.",
+   "how": "Reads CosmosTown.layout for where they stand and boxes each; the temple's ground comes from TownPlaces.CIVIC.TEMPLE.",
+   "why": "Streets cut at these so they never pave through buildings - a street running at the temple ends at its side, the avenue at its steps.",
+   "change": "The palace rectangle is hard-coded; change it if the palace's footprint changes. Moving the temple: its RECT in town_temple.gd (and PLAN_V here)."
   },
   "func shrine_rect": {
    "hash": "17c86a18bb93",
@@ -51,9 +51,9 @@
    "change": "Change it with the warehouse's model."
   },
   "func pieces": {
-   "hash": "30eac9361d85",
+   "hash": "f4b34bc2db89",
    "role": "The streets as paved rectangles, each with width, direction and whether it is a main street.",
-   "how": "Streets along z are cut round the buildings and laid whole first; streets along x are then cut round the buildings and those streets too, so each crossing is paved once. Cached per kind and empire.",
+   "how": "Streets along z are cut round the buildings and laid whole first; streets along x are then cut round the buildings and those streets too, so each crossing is paved once. Cached per kind, empire and PLAN_V.",
    "why": "Overlapping paving would z-fight; cutting also gives clean stubs at buildings.",
    "change": "`main` is width 6 or more or the centre line - it changes how CosmosTown dresses it. Called on worker threads, so keep it free of nodes."
   },
@@ -65,11 +65,11 @@
    "change": "Only cuts along the run, not across: a cut narrower than the street still removes that whole length."
   },
   "func gates": {
-   "hash": "4ce380663baf",
+   "hash": "69d9c6d9be9d",
    "role": "Where streets meet the square's edge: the town's gates, with the outward direction and a path in.",
    "how": "For each street piece touching the edge (except on the landing field's side, and the Minoan city's west end of its +z ring street - its canals' outlet runs out there) it records the edge point, the outward axis, the width and an inner point - the city ring or the middle crossing, or the first building in the way.",
    "why": "Roads join towns at these; NPC travellers walk the inner path into town. No gate where the outlet's water runs out of town, so no road ends in the canal.",
-   "change": "Gates appear and vanish as `lines` change - roads follow automatically. Cached like `pieces`. Moving the outlet (TownCanal.out_z) means moving the skipped gate with it."
+   "change": "Gates appear and vanish as `lines` and `keep_out` change - roads follow automatically (a city's west avenue has none since its temple stands at its end). Cached like `pieces` (PLAN_V in the key). Moving the outlet (TownCanal.out_z) means moving the skipped gate with it."
   },
   "func cells": {
    "hash": "73219c20ec5f",

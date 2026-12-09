@@ -263,10 +263,10 @@
   },
   "func _boot_shaders": {
    "role": "Compiles every world shader (and the characters' PBR and outline shaders, plus the hulls' cutaway) once at startup, and keeps them alive for the run.",
-   "how": "Builds a path list - BOOT_SHADERS first, then every other .gdshader in shaders/world (the .remap suffix trimmed for exports), then the three character shaders - makes a ShaderMaterial for each existing one and keeps them all, with EmpireKit's cutaway material, in the Engine meta `boot_shaders`.",
-   "why": "A shader's first material was its whole compile, and even on a worker it held the main thread that long; done under the splash nobody sees it. Keeping the materials keeps the compiled forms around.",
-   "change": "Skipped headless, on the web and when the meta already exists (a hot reload). A shader outside shaders/world must be added to the explicit list; anything that compiles its own variant (like the cutaway) needs its own line.",
-   "hash": "312725103aa3"
+   "how": "Builds a path list - BOOT_SHADERS first, then every other .gdshader in shaders/world (the .remap suffix trimmed for exports), then the three character shaders - makes a ShaderMaterial for each existing one and keeps them all in the Engine meta `boot_shaders`. The hull cutaway is compiled from a material of its own: EmpireKit.cut_mat over a fresh Minoan hull material (EmpireKit.make_mat(\"hull\", \"minoa\")).",
+   "why": "A shader's first material was its whole compile, and even on a worker it held the main thread that long; done under the splash nobody sees it. Keeping the materials keeps the compiled forms around. The cutaway gets its own material because asking EmpireKit for the shared one here cached it before the hull's noise existed - and every Minoan hull was then drawn grey, without its paint.",
+   "change": "Skipped headless, on the web and when the meta already exists (a hot reload). A shader outside shaders/world must be added to the explicit list; anything that compiles its own variant (like the cutaway) needs its own line - and must never warm a shared cached material before its inputs are ready.",
+   "hash": "6ad67efbe921"
   }
  }
 }

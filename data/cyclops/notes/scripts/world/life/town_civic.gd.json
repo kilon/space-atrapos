@@ -1,21 +1,21 @@
 {
  "file": {
-  "role": "Every town's civic buildings - the mayor's hall, the guardhouse with its jail, the market hall - as plain data (where they stand, their rooms, where their people are posted), the geometry that builds them into the town's meshes and solids, and their people: spawned at their posts, their prompts and their talk.",
+  "role": "Every town's government and civic buildings - a city's palace (its people only: the building is the city's own, town_palace.gd), a village's mayor's hall, the guardhouse with its jail, the market hall, a city's temple's priests (town_temple.gd) - as plain data (where they stand, their rooms, where their people are posted), the geometry that builds them into the town's meshes and solids, and their people: spawned at their posts, their prompts and their talk.",
   "principles": "One plan read by everyone: TownPlaces.plan asks plan() for lots, the town's builder (on a worker) asks build(), the Cosmos asks people_tick / prompt / talk - all from the same entries, so the posts always stand inside the walls built. No class name and no member state on live objects (loaded by path; the NPCs' extras in metas), and a VERSION stamped on each built town so an older one rebuilds itself in place - live reload, never a restart.",
   "change": "Bump VERSION whenever the plan or the buildings change, so built towns rebuild (and TownPlaces' cache key changes). Sizes: SIZE (cells along the front, cells deep, porch). New people: a post in _posts, a branch in people_tick, prompt and talk. Keep the jail's bars solid and thick enough that tests/test_town_civic.gd's flood walk can't step through them."
  },
  "blocks": {
   "const VERSION": {
-   "hash": "18414e039f97",
-   "role": "The civic buildings' version and their measures: kit cell, sizes per role, ceiling and floor heights, the jail's cell and corridor depths, the mayor's and prisoners' dress, the prisoners' crimes and pleas, the traders' goods.",
-   "change": "Bump VERSION after any change to the plan or the geometry - or to what any town builds: towns built with another value rebuild in place (2: lava worlds' towns without plants; 3: the field's offices; 4: Minoa's wider canals, their vaults and outlet). SIZE rows: [front min, front max, deep min, deep max, porch m]."
+   "hash": "3a39c415d13d",
+   "role": "The civic buildings' version and their measures: kit cell, the palace's and the temple's scripts (PALACE, TEMPLE), who sits at their post (SEATED) and who stands in a clip of his own (POSE: the speaker at his lectern), sizes per role, ceiling and floor heights, the jail's cell and corridor depths, the mayor's and prisoners' dress, the prisoners' crimes and pleas, the traders' goods.",
+   "change": "Bump VERSION after any change to the plan or the geometry - or to what any town builds: towns built with another value rebuild in place (2: lava worlds' towns without plants; 3: the field's offices; 4: Minoa's wider canals; 5: the ore buyer's desk; 6: big houses and offices, stairs never at a door; 7: houses with rooms, spiral stairs, their households; 8: the temple, the palace's halls and people, lit windows, the spaceport). A new seated post: its who in SEATED (its seat must not be solid where it sits). SIZE rows: [front min, front max, deep min, deep max, porch m]."
   },
   "func plan": {
-   "hash": "2a75b54e7a5d",
-   "role": "The civic entries of a town's plan: one lot each for the hall, the guardhouse and the market, picked from the plan's free house lots.",
-   "how": "For each role in ROLES it picks a candidate lot (_pick) near where that role belongs - the hall by the main square, the market by a square too, the guardhouse by the main street - marks it used, then fills in its geometry (_geom), its posts (_posts) and its haunts.",
-   "why": "TownPlaces gives up those lots (their houses left off) and everything else in the town stays as it was, so adding the buildings doesn't reshuffle the town.",
-   "change": "Where a role prefers to stand: the anchor point passed to _pick. A new building: a role in ROLES and SIZE, a builder in build()."
+   "hash": "e8922eae06a4",
+   "role": "The civic entries of a town's plan: a city's palace first (no lot - its people's posts: town_palace.gd's entry), then one lot each for the guardhouse, the market and - a village's - the mayor's hall, picked from the plan's free house lots.",
+   "how": "A city gets PALACE.entry(seed) (role 'palace', its posts) and skips the hall: its king governs. For each other role in ROLES it picks a candidate lot (_pick) near where that role belongs - the hall by the main square, the market by a square too, the guardhouse by the main street - marks it used, then fills in its geometry (_geom), its posts (_posts) and its haunts.",
+   "why": "TownPlaces gives up those lots (their houses left off) and everything else in the town stays as it was, so adding the buildings doesn't reshuffle the town; the palace stands at the city's middle already (CosmosTown.Builder.palace), so only its people are planned here.",
+   "change": "Where a role prefers to stand: the anchor point passed to _pick. A new building: a role in ROLES and SIZE, a builder in build(). The palace's people: town_palace.gd posts()."
   },
   "func _pick": {
    "hash": "41492d01ff62",
@@ -67,10 +67,10 @@
    "change": "More haunts: add points here."
   },
   "func build": {
-   "hash": "62900679cffa",
-   "role": "Builds one civic building into the town's builder (on the town's worker).",
-   "how": "Starts the 'houses' chunk at the building, clears the builder's blueprint flag, and calls the role's builder.",
-   "why": "One entry point for CosmosTown.Builder.places.",
+   "hash": "7bcb4bc27790",
+   "role": "Builds one civic building into the town's builder (on the town's worker) - not the palace (the city builds it round its court).",
+   "how": "Returns at once for the palace's entry; else starts the 'houses' chunk at the building, clears the builder's blueprint flag, and calls the role's builder.",
+   "why": "One entry point for CosmosTown.Builder.places; the palace's entry carries only posts.",
    "change": "A new role: a branch here."
   },
   "func _box": {
@@ -144,11 +144,11 @@
    "change": "None."
   },
   "func people_tick": {
-   "hash": "db27ad1f58bf",
-   "role": "Spawns one missing civic person of town t a tick, at its post.",
-   "how": "For each post, skips it if a citizen with its 'civic' key exists; else makes a citizen, sets its role, weapon, dress (attire meta), label, crime or goods in metas, a wait that never ends and its facing, places it and returns true.",
-   "why": "One a tick keeps spawning out of a single frame; metas keep it live-reloadable.",
-   "change": "A new kind of person: a branch in the match."
+   "hash": "fc0702739c33",
+   "role": "Spawns one missing civic person of town t every other tick, at its post - the palace's, the hall's, the guardhouse's, the market's and the temple's.",
+   "how": "Every other call (a 'civic_turn' meta on the town flips) it returns false at once, so the town's own people come out meanwhile. Else for each post of of(t) and TEMPLE.of(t), skips it if a citizen with its 'civic' key exists; else makes a citizen, sets its role, weapon, dress (attire meta), label, crime or goods in metas, a wait that never ends, sits it (_sit) if its who is SEATED, gives it its own clip (a 'pose' meta - POSE) and its facing, places it (a post's height: a dais, a tier, a pool's floor) and returns true.",
+   "why": "One a tick keeps spawning out of a single frame; taking turns keeps a city's score of palace posts from holding its streets empty; metas keep it live-reloadable.",
+   "change": "A new kind of person: a branch in the match (the palace's: town_palace.gd's dress consts)."
   },
   "func _goods_of": {
    "hash": "bbb1d4010e5d",
@@ -172,18 +172,18 @@
    "change": "None."
   },
   "func prompt": {
-   "hash": "d9da293ef075",
+   "hash": "73ab8d803408",
    "role": "The left-click prompt by a civic person.",
-   "how": "The left-click prompt by a civic person.",
+   "how": "Its words by who it is (a civic_who meta): the mayor, the king, the guards, the courtiers, the politicians, the speaker, the bathers, prisoners, traders, a priest's from TEMPLE.",
    "why": "The Cosmos's terminal_here shows it; use_terminal routes 'civic:<id>' back to talk.",
    "change": "Prompt words here."
   },
   "func talk": {
-   "hash": "4c4b9c8858d6",
+   "hash": "bc2cc2806641",
    "role": "The conversation with a civic person.",
-   "how": "Mayor: refuses while you owe the empire a fine, else greets, with who he is and the town's news; captain: the fine payment choices (CosmosLaw.pay_choices) and the prisoners; guard: a word; prisoner: his plea; trader: his stall's goods, with fish.gd's trader_choices - a fishing rod to buy, your catch to sell.",
-   "why": "Gives each post its own voice and ties the guardhouse to the empire's fines.",
-   "change": "New lines or choices here."
+   "how": "A priest: TEMPLE.talk; the palace's people (king, royal guards, courtiers, politicians, speaker, bathers): PALACE.talk - the king takes a fine owed to the empire (CosmosLaw.pay_choices). Mayor: refuses while you owe the empire a fine, else greets, with who he is and the town's news; captain: the fine payment choices (CosmosLaw.pay_choices) and the prisoners; guard: a word; prisoner: his plea; trader: his stall's goods, with fish.gd's trader_choices - a fishing rod to buy, your catch to sell.",
+   "why": "Gives each post its own voice and ties the king and the guardhouse to the empire's fines.",
+   "change": "New lines or choices here - the palace's in town_palace.gd."
   },
   "func _prisoners_line": {
    "hash": "157d498cb509",

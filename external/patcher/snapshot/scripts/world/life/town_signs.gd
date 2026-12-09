@@ -9,7 +9,7 @@ extends Node
 
 const NEAR := 160.0           # (m past a town's edge: its signs made)
 const PICK_EVERY := 0.5       # (s: which towns are near, looked at this often)
-const VERSION := 2            # (a town's signs made by an older version of this: made again)
+const VERSION := 3            # (a town's signs made by an older version of this: made again - 3: a city's temple's)
 const BOARD_W := 1.7          # m: the board
 const BOARD_H := 0.62
 const TOP := 2.35             # m: the board's top over the ground
@@ -136,6 +136,9 @@ static func signs_of(t: Node) -> Array:
 		var w := int(e["nl"]) * 4.0
 		var at: Vector3 = (e["o"] as Vector3) + (e["rt"] as Vector3) * (w * 0.5 - 1.1) - (e["in"] as Vector3) * (float(e["porch"]) + 0.7)
 		out.append([NAMES[e["role"]], Vector3(at.x, 0.0, at.z), -(e["in"] as Vector3)])
+	var tt: GDScript = load("res://scripts/world/life/town_temple.gd")
+	for e: Dictionary in tt.of(t):   # (a city's temple: before its steps, off to one side - its god's name)
+		out.append([tt.sign_name(str(t.site.get("empire", ""))), tt.at(e, 8.2, -0.3), -(e["in"] as Vector3)])
 	return out
 
 

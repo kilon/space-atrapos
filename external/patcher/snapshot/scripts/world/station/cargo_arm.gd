@@ -437,6 +437,8 @@ func _basis() -> Basis:
 ## The floor the ship stands on (ship y): a loader's word for it (its floor, world y), else the port's, else its legs'
 ## (its design's ground), else its rest.
 func floor_y() -> float:
+	if has_meta("floor_gp"):   # (a spaceport's loaders on a world's ground: that floor as a point - its up not the world's y)
+		return ship.to_local(get_meta("floor_gp")).y
 	if has_meta("floor_gy"):   # (the floor its loaders ride on, world y - what they stand over: the truth)
 		var sp := ship.global_position
 		return ship.to_local(Vector3(sp.x, float(get_meta("floor_gy")), sp.z)).y
@@ -454,6 +456,8 @@ func floor_y() -> float:
 ## one source for it: the container set on it, taken off it there), else the sill's - where the loader brings it: its
 ## deck, the sill and the hold's floor at one level, nothing let down outside.
 func _pick_y() -> float:
+	if has_meta("deck_gy") and has_meta("deck_gp"):   # (a spaceport's loader on a world's ground: its deck's top as a point)
+		return ship.to_local(get_meta("deck_gp")).y
 	if has_meta("deck_gy"):
 		var sp := ship.global_position
 		return ship.to_local(Vector3(sp.x, float(get_meta("deck_gy")), sp.z)).y

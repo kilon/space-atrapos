@@ -1,7 +1,10 @@
 extends RefCounted
 ## A town's civic buildings (CosmosTown; no class name - loaded by path: TownPlaces.CIVIC), on lots its plan gives
 ## over to them (TownPlaces.plan: "civic" - the houses there left off, the rest of the town as it was):
-##   the mayor's hall - near the main square (a village's: its square): a porch of the empire's columns on a
+##   a city's palace - its government: no lot of its own (it stands at the city's middle - CosmosTown.Builder.palace),
+##     its entry here only its people (town_palace.gd - PALACE): the king on his throne, his guards and courtiers, the
+##     politicians on the assembly's benches and the speaker at its rostrum, bathers in its baths;
+##   a village's mayor's hall - near its square: a porch of the empire's columns on a
 ##     stone platform, the hall behind it - a dais at its back with the mayor's chair and desk, a carpet up to it,
 ##     benches along its walls for those who come to petition, braziers, the empire's hangings (Minoa's: a fresco);
 ##     a gable and pediment over it all in Athens and Ionia, an attic storey in Minoa, Sparta and Mycenae, a blue
@@ -13,7 +16,8 @@ extends RefCounted
 ##   the market hall - a covered market: an arcade of arches along its front under striped awnings, a raised
 ##     lantern roof, stalls inside (the squares' - TownSquare.stall: pottery, fruit, cloth, bronze), jars and crates
 ##     along its walls.
-## Their people (Cosmos._town_people asks people_tick): the mayor in his hall, in finery; the guards at the
+## Their people (Cosmos._town_people asks people_tick): a city's king and his court (the town's law: a fine owed paid
+## to him), a village's mayor in his hall, in finery; the guards at the
 ## guardhouse - its captain at his desk (he takes an empire's fine - CosmosLaw), two at its door, a city's one more
 ## in the jail's corridor; prisoners in drab in their cells; traders behind the market's stalls. Each stays at
 ## its post (a wait that never runs out), turns to you when you come near, and talks (prompt / talk: Cosmos).
@@ -21,9 +25,14 @@ extends RefCounted
 ## and the town's people read the same.
 ## Live: a town built before these were (no "civic_v" meta - or an older VERSION) is rebuilt in place by Cosmos.
 
-const VERSION := 4   # (2: towns on lava worlds rebuilt without their plants; 3: a city's ore buyer's and local pilot's houses; 4: Minoa's wider canals, their vaults and outlet to the rivers)
+const VERSION := 8   # (8: the temple, the palace (king, assembly, baths), lit windows, the spaceport; 7: houses with rooms - hall, living room, kitchen, study, bedrooms, bathrooms - spiral stairs, their households; 6: big houses, big offices, stairs never at a door; 5: the ore buyer's desk and chair; 2: towns on lava worlds rebuilt without their plants; 3: a city's ore buyer's and local pilot's houses; 4: Minoa's wider canals, their vaults and outlet to the rivers)
 const C := 4.0                 # m: the building kit's cell (BuildKit.CELL)
+const PALACE := preload("res://scripts/world/life/town_palace.gd")   # (a city's palace: its people's posts)
+const SEATED := ["king", "politician", "bather_seated"]   # (sat where they are: the sit clip - a seat under them)
+const POSE := {"speaker": "console"}   # (their own clip, standing: the speaker's hands on his lectern)
 const ROLES := ["hall", "guard", "market"]
+## A city's temple and its priests (town_temple.gd: its plan, its building, its people - asked from here).
+const TEMPLE := preload("res://scripts/world/life/town_temple.gd")
 ## Each one's size in cells: [along its front least, most; deep least, most], and its porch (m before its front wall).
 const SIZE := {"hall": [3, 5, 3, 4, 3.4], "guard": [3, 5, 3, 4, 1.8], "market": [3, 7, 2, 3, 0.6]}
 const CEIL := 3.13             # m: a storey's ceiling (CosmosTown.FLOOR + BuildKit.WALL_H - BuildKit.SLAB)
@@ -57,7 +66,11 @@ static func plan(kind: String, seed: int, P: Dictionary, cands: Array, used: Arr
 	var sq: Array = P["squares"]
 	var mid := (sq[0]["r"] as Rect2).get_center() if not sq.is_empty() else Vector2.ZERO
 	var city := kind == "city"
+	if city:
+		out.append(PALACE.entry(seed))   # (a city's government: its palace - no mayor's hall)
 	for role in ROLES:
+		if role == "hall" and city:
+			continue
 		# (the hall and the market by the main square, the guardhouse nearer the middle of the town - a city's
 		# palace: somewhere between)
 		var at: Vector2 = mid if role != "guard" else mid * 0.35
@@ -198,6 +211,8 @@ static func _haunts(e: Dictionary) -> Array:
 # --- The buildings (the town's builder: CosmosTown.Builder - on its worker) ------------------
 
 static func build(b, e: Dictionary, kind: String, emp: String) -> void:
+	if str(e["role"]) == "palace":
+		return   # (the palace: the city's own - CosmosTown.Builder.palace)
 	b.begin("houses", at(e, 0.0, int(e["nd"]) * C * 0.5))
 	var was: String = b._bp
 	b._bp = ""
@@ -466,9 +481,13 @@ static func stale(t: Node) -> bool:
 static func people_tick(cosmos: Node, t: Node, mine: Array) -> bool:
 	if not t.built or stale(t):
 		return false
+	var turn := not bool(t.get_meta("civic_turn", false))   # (every other tick: the town's own people out meanwhile - a city's palace alone has a score of posts)
+	t.set_meta("civic_turn", turn)
+	if not turn:
+		return false
 	var emp := str(t.site.get("empire", ""))
 	var name := str(t.site.get("name", ""))
-	for e: Dictionary in of(t):
+	for e: Dictionary in of(t) + TEMPLE.of(t):   # (and a city's temple's priests)
 		var posts: Array = e.get("posts", [])
 		for i in posts.size():
 			var key := "%s:%d" % [str(e["role"]), i]
@@ -491,6 +510,21 @@ static func people_tick(cosmos: Node, t: Node, mine: Array) -> bool:
 					npc.weapon = ""
 					npc.set_meta("attire", MAYOR_DRESS)
 					npc.label = "%s, mayor of %s" % [_name(name, "mayor"), name]
+				"king":
+					npc.role = "king"
+					npc.weapon = ""
+					npc.set_meta("attire", PALACE.KING_DRESS)
+					npc.label = "%s, king of %s" % [_name(name, "king"), name]
+				"royal_guard":
+					if npc.weapon == "":
+						npc.weapon = "rifle"
+					npc.label = "A royal guard of %s" % name
+				"courtier", "politician", "speaker", "bather", "bather_seated":
+					npc.role = who.trim_suffix("_seated")
+					npc.weapon = ""
+					npc.set_meta("attire", {"courtier": PALACE.COURT_DRESS, "bather": PALACE.BATH_DRESS, "bather_seated": PALACE.BATH_DRESS}.get(who, PALACE.ROBE_DRESS))
+					npc.label = {"courtier": "%s, a courtier" % _name(name, key), "politician": "%s, of the assembly of %s" % [_name(name, key), name],
+						"speaker": "%s, speaking to the assembly" % _name(name, key)}.get(who, "A bather")
 				"captain", "guard":
 					if npc.weapon == "":
 						npc.weapon = "rifle"
@@ -508,7 +542,13 @@ static func people_tick(cosmos: Node, t: Node, mine: Array) -> bool:
 					npc.set_meta("attire", own_dress(npc.model_id, emp))
 					npc.set_meta("goods", _goods_of(e, i))
 					npc.label = "%s, a trader" % _name(name, "trader%d" % i)
+				"priest":
+					TEMPLE.dress(npc, t, i)
 			npc.set("_wait", INF)   # (at its post for good: no wandering off - CosmosNpc._citizen)
+			if who in SEATED:
+				npc.set("_sit", true)   # (sat: the sit clip - its feet on what it stands on, the seat under it)
+			if POSE.has(who):
+				npc.set_meta("pose", POSE[who])
 			npc.facing = p[2]
 			cosmos.world.add_child(npc)
 			npc.global_position = t.to_global(p[1])
@@ -544,7 +584,9 @@ static func _name(town: String, what: String) -> String:
 static func prompt(x: Node) -> Array:
 	var who := str(x.get_meta("civic_who", ""))
 	var text: String = {"mayor": "Talk to the mayor", "captain": "Talk to the captain of the guard", "guard": "Talk to the guard",
-		"prisoner": "Talk to the prisoner", "trader": "Talk to the trader"}.get(who, "Talk")
+		"prisoner": "Talk to the prisoner", "trader": "Talk to the trader", "priest": TEMPLE.prompt_text(x), "king": "Speak to the king",
+		"royal_guard": "Talk to the royal guard", "courtier": "Talk to the courtier", "politician": "Talk to the politician",
+		"speaker": "Talk to the speaker", "bather": "Talk to the bather", "bather_seated": "Talk to the bather"}.get(who, "Talk")
 	return [text, "civic:%d" % x.get_instance_id()]
 
 
@@ -559,6 +601,10 @@ static func talk(cosmos: Node, x: Node) -> void:
 	var emp := str(t.site.get("empire", ""))
 	var bye := ["Farewell", func(): cosmos.converse([[me, "Go well."]], [])]
 	match who:
+		"priest":   # (a city's temple's - town_temple.gd)
+			TEMPLE.talk(cosmos, x, t)
+		"king", "royal_guard", "courtier", "politician", "speaker", "bather", "bather_seated":   # (a city's palace's - town_palace.gd)
+			PALACE.talk(cosmos, x, t)
 		"mayor":
 			var no := CosmosSandbox.refused_in(t)
 			if no != "":

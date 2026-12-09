@@ -495,6 +495,7 @@ func _towns_tick() -> void:
 	TownLamps.of(self)   # (their lamps' light by night: made the first time - after a hot reload too)
 	load("res://scripts/world/life/town_doors.gd").of(self)   # (their doorways' doors, swinging: the same)
 	load("res://scripts/world/life/town_signs.gd").of(self)   # (the signposts by their service buildings: the same)
+	load("res://scripts/world/life/town_farms.gd").of(self)   # (the cities' farmland round them: the same)
 	if CosmosWarm.in_or_ask(CosmosWarm.MEGA):   # (the megaship's fleet: made the first time - after a hot reload too - once its scripts are in)
 		load("res://scripts/world/space/mega_fleet.gd").of(self)
 	CosmosLandingField.of(self)   # (their landing pads and the ships on them: made the first time - after a hot reload too)
@@ -547,6 +548,7 @@ func _towns_tick() -> void:
 func _town_people(t: CosmosTown, d: float) -> void:
 	citizens = citizens.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
 	var mine := citizens.filter(func(x): return x.town == t)
+	load("res://scripts/world/life/town_homes.gd").tick(self, t, d)   # (its households at home: town_homes.gd)
 	if d > 600.0:
 		for x in mine:
 			x.queue_free()
@@ -571,7 +573,8 @@ func _town_people(t: CosmosTown, d: float) -> void:
 		var key := "%s:%s" % [str(t.planet.rec.get("id", "")), str(t.site.get("name", ""))]
 		var folk: Array = People.town_folk(key, str(t.site.get("empire", "")), str(t.site["kind"]) == "city") if People.populated else []
 		var out: Array = mine.map(func(x): return x.pid)
-		folk = folk.filter(func(i): return not i in out)
+		var home: Dictionary = t.get_meta("home_pids", {})   # (those at home indoors - town_homes.gd - not out in the streets too)
+		folk = folk.filter(func(i): return not i in out and not home.has(i))
 		var pid: String = folk[_life_rng.randi() % folk.size()] if not folk.is_empty() else ""
 		var npc := CosmosNpc.new()
 		npc.cosmos = self
@@ -625,6 +628,9 @@ func town_floor(pl: CosmosPlanet, local: Vector3) -> float:
 			best = maxf(best, (t.to_global(Vector3(tl.x, top, tl.z)) - pl.global_position).length() - pl.radius)
 	if builds:   # (and what you've built)
 		best = maxf(best, builds.floor_at(pl, local))
+	var farms := get_node_or_null("Farmland")   # (the farmland's farmhouses and market: their terraces, their floors - town_farms.gd)
+	if farms:
+		best = maxf(best, farms.floor_at(pl, local))
 	for d: CosmosDungeon in dungeons_live():   # (a dungeon's floors: its dais, its steps)
 		if d.planet == pl:
 			var dl: Vector3 = d.to_local(pl.to_global(local))

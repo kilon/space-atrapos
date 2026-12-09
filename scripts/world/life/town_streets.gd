@@ -24,6 +24,7 @@ const KERB := 1.5               # m: a street's edge to its block's lots
 const EDGE := 2.0               # m: the square's edge to the lots
 const MIN_PIECE := 8.0          # m: shorter stubs left out
 const FIELD_Z := 44.0           # (the +x side's middle: the landing field - no gate there)
+const PLAN_V := 2              # (what stands in their way changed - 2: a city's temple: plans cached before it made again, live)
 const RING_MINOA := 11.0        # m: a Minoan city's ring of streets (its canals 6.8 m of water down them; the others' 7)
 
 static var _cache := {}
@@ -61,12 +62,13 @@ static func lines(kind: String, emp: String) -> Dictionary:
 
 
 ## What stands in the streets' way (town-local Rect2s): the palace, the shrine, the storehouse,
-## a city's logistics house (by its landing field).
+## a city's logistics house (by its landing field) and its temple.
 static func keep_out(kind: String) -> Array:
 	var lay := CosmosTown.layout(kind)
 	var out: Array = []
 	if kind == "city":
 		out.append(Rect2(-34.5, -26.5, 67.0, 53.0))
+		out.append(TownPlaces.CIVIC.TEMPLE.RECT)   # (its temple at the west avenue's end - town_temple.gd)
 	out.append(shrine_rect(lay["shrine"]))
 	out.append(store_rect(lay["store"]))
 	if lay.has("logistics"):
@@ -88,7 +90,7 @@ static func logistics_rect(c: Vector3) -> Rect2:
 
 ## The streets: [{r: Rect2 (town-local x, z), w: its width, along: 0 (runs along x) / 1 (along z), main: a ring or avenue}].
 static func pieces(kind: String, emp: String) -> Array:
-	var key := "%s|%s" % [kind, emp]
+	var key := "%s|%s|%d" % [kind, emp, PLAN_V]
 	if _cache.has(key):
 		return _cache[key]
 	var H: float = CosmosTown.layout(kind)["half"]
@@ -144,7 +146,7 @@ static func _minus(r: Rect2, cuts: Array, axis: int) -> Array:
 ## the street to the ring round the palace (a city) or the middle crossing (a village),
 ## or to where the street ends]}].
 static func gates(kind: String, emp: String) -> Array:
-	var key := "g|%s|%s" % [kind, emp]
+	var key := "g|%s|%s|%d" % [kind, emp, PLAN_V]
 	if _cache.has(key):
 		return _cache[key]
 	var H: float = CosmosTown.layout(kind)["half"]

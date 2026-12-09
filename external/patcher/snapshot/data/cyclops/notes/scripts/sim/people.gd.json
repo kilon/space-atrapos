@@ -306,6 +306,13 @@
    "why": "Galaxy adds and removes traders on its own; this keeps nobody aboard a ship that no longer exists.",
    "change": "Called at the end of both trader syncs; anything else a lost ship should do to its people goes here.",
    "hash": "946b94a0a874"
+  },
+  "func house_folk": {
+   "role": "The grown-ups who live in house `n` of a town - exactly `want` of them (as many as its beds sleep: town_homes.gd), the same people every time.",
+   "how": "Makes sure the town is peopled (`town_folk`), takes the adults of its group whose \"house\" is `n`, and if there are fewer than wanted makes more with a RNG seeded from the town key and house number: the family name of those already there (or a random one), a town trade three times in four, age 19-70, the house number set and a line in their log. Every second one made is partnered with the one before if that one has no partner. Returns the first `want` ids.",
+   "why": "A house's rooms now have beds for its household; people made here are kept like any other resident, so the people at home are the same each visit and can be met in the streets, talked to and remembered.",
+   "change": "Adults only (ADULT); children stay with town_folk. The seed is [key, n] - changing it changes who is made for houses that weren't full. Callers: town_homes.gd when a house's people are made.",
+   "hash": "9034904fa0fa"
   }
  }
 }

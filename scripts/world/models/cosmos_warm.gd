@@ -55,6 +55,8 @@ const GAME_SCRIPTS := [
 	"res://scripts/world/life/town_doors.gd",
 	"res://scripts/world/life/town_signs.gd",
 	"res://scripts/world/life/vessel_crew.gd",
+	"res://scripts/world/life/town_farms.gd",
+	"res://scripts/world/life/farm_site.gd",
 	"res://scripts/world/looks/cargo_arm_look.gd",
 	"res://scripts/world/looks/container_look.gd",
 	"res://scripts/world/looks/equipment_look.gd",
@@ -1187,6 +1189,20 @@ func _roads() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/world/road.gdshader")
 	_put(CosmosRoads.warm_mesh(), m, Vector3(0, -1, 0))
+	# The cities' farmland (farm.gdshader: its fields, walls, vines - an olive tree drawn plain and instanced).
+	var FL: GDScript = load("res://scripts/world/looks/farmland_look.gd")
+	var fm: Material = FL.material()
+	var olive: Mesh = FL.mesh_of(FL.olive_tree())
+	_put(olive, fm, Vector3(0.2, -1, 0))
+	var omm := MultiMesh.new()
+	omm.transform_format = MultiMesh.TRANSFORM_3D
+	omm.mesh = olive
+	omm.instance_count = 1
+	var ommi := MultiMeshInstance3D.new()
+	ommi.multimesh = omm
+	ommi.material_override = fm
+	ommi.position = Vector3(0.4, -1, 0)
+	_dest.add_child(ommi)
 
 
 ## The loot of the dead (CosmosLoot: the pouch).

@@ -143,7 +143,7 @@ func _openers() -> Array:
 	var cs = cosmos.get("citizens")
 	if cs is Array:
 		for c in cs:
-			if c is Node3D and is_instance_valid(c) and (c as Node3D).is_inside_tree():
+			if is_instance_valid(c) and c is Node3D and (c as Node3D).is_inside_tree():   # (freed first: a freed one never tested with `is`)
 				out.append((c as Node3D).global_position)
 	return out
 

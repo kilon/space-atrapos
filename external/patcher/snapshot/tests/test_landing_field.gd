@@ -129,8 +129,16 @@ func test_cities_have_pads() -> void:
 	check(absf(t.floor_top(Vector3(on.x, 0.05, on.z)) - LF.DECK) < 0.01, "a pad's deck walked on (%.2f m)" % t.floor_top(Vector3(on.x, 0.05, on.z)))
 	var tw = LF.tower_of(t.site)
 	check(tw != null, "the field's control tower")
-	if tw != null:
-		var pushed := t.push((tw as Vector3) + Vector3(1.9, 0.1, 0.0), 0.4)
+	if tw != null:   # (a city's: its spaceport's - town_spaceport.gd, made beside the pads)
+		for i in patience(400):
+			lf._meshes()
+			var sp := t.get_node_or_null("Spaceport")
+			if sp:
+				sp._process(1.0)
+				if (sp.get("st") as Dictionary).has("solids_of"):
+					break
+			await tree.process_frame
+		var pushed := t.push((tw as Vector3) + Vector3(0.0, 20.0, 1.9), 0.4)
 		check(pushed.length() > 0.2, "the tower solid (pushed %.2f m)" % pushed.length())
 	TownLamps.test_night = 1.0
 	t.set_lit(1.0)

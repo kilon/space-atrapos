@@ -219,7 +219,7 @@ static func make(site: Dictionary, v := {}, split := false) -> Dictionary:
 			joints.append([pid, "beacons#%d" % nb, q, Vector3.UP, Vector3(1, 0, 0)])
 			_beacon(bL[0], bL[1], q, g, BZ)
 		solids.append(AABB(Vector3(c.x - hx, -0.4, c.z - hz), Vector3(sz.x, CosmosLandingField.DECK + 0.4, sz.y)))
-	var tw = CosmosLandingField.tower_of(site)
+	var tw = CosmosLandingField.tower_of(site) if str(site.get("kind", "")) != "city" else null   # (a city's: its spaceport's - spaceport_look.gd)
 	if tw != null:
 		var at := (tw as Vector3) + Vector3(float(g.call("tower_x", 0.0)), 0.0, float(g.call("tower_z", 0.0)))
 		var tL: Array = use.call("tower")

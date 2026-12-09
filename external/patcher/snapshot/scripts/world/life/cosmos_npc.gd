@@ -224,6 +224,9 @@ func citizen_of(t: CosmosTown, seed: int, kind := "") -> void:
 		name = kind.capitalize()
 		if kind == "courier":
 			facing = Vector3.RIGHT   # (behind the logistics house's counter, facing its door)
+		elif kind == "vendor":
+			facing = Vector3.RIGHT   # (sat at his desk, facing his door - CosmosSandbox.spots)
+			_sit = true
 		return
 	role = "guard"
 	name = "Citizen"
@@ -538,14 +541,14 @@ func _citizen(delta: float) -> void:
 		to.y = 0.0
 		if to.length() > 0.1 and not _sit:
 			facing = _turn.step(facing, to, Vector3.UP, delta)   # (round smoothly - never snapped; sat: stays sat)
-		_play("sit" if _sit else ("gun_idle" if armed else "idle"))
+		_play("sit" if _sit else str(get_meta("pose", "gun_idle" if armed else "idle")))   # (a civic post's own clip: the speaker's at his lectern - town_civic.gd POSE)
 	elif role in ["captain", "warden"]:   # (ashore: round the town's stops - the square, a door, the colonnade, the logistics house - a while at each)
 		move = _round_step(delta)
 	elif role in ["vendor", "courier", "pilot"] or _wait > 0.0:
 		_wait -= delta
 		if _face_to != Vector3.ZERO:   # (stopped at a haunt: turned to what it came for)
 			facing = _turn.step(facing, _face_to, Vector3.UP, delta)
-		_play("sit" if _sit else ("gun_idle" if armed else "idle"))
+		_play("sit" if _sit else str(get_meta("pose", "gun_idle" if armed else "idle")))   # (a civic post's own clip: the speaker's at his lectern - town_civic.gd POSE)
 	else:
 		_sit = false
 		_face_to = Vector3.ZERO
@@ -613,6 +616,14 @@ func _citizen(delta: float) -> void:
 	_tl.z = clampf(_tl.z, -r, r)
 	var wet := over or (not town.wet.is_empty() and town.is_wet(_tl))
 	_tl.y = town.floor_top(Vector3(_tl.x, maxf(y_was, 0.0) if (wet or up_on) else 0.0, _tl.z))   # (on what he stands on: the paving, a pad's deck, a building's floor - not sunk in it)
+	if not _sit and not wet and _tl.y > maxf(y_was, 0.0) + 0.45:   # (higher than a stair's step - a bench, a sill: a wall to him - slid along it, round)
+		var y0 := maxf(y_was, 0.0)
+		var best := Vector3(before.x, y0, before.z)
+		for q: Vector3 in [Vector3(_tl.x, y0, before.z), Vector3(before.x, y0, _tl.z)]:
+			var fy := town.floor_top(Vector3(q.x, y0, q.z))
+			if fy <= y0 + 0.45 and Vector2(q.x - before.x, q.z - before.z).length() > Vector2(best.x - before.x, best.z - before.z).length():
+				best = Vector3(q.x, fy, q.z)
+		_tl = best
 	if wet and (_tl.y < -0.2 or _tl.y > maxf(y_was, 0.0) + 0.4):   # (a canal's edge: not into the water, nor up onto a bridge's parapet - back, and another way: over a bridge)
 		_tl = Vector3(before.x, 0.0, before.z)
 		_tl.y = town.floor_top(Vector3(_tl.x, maxf(y_was, 0.0), _tl.z))
@@ -620,7 +631,7 @@ func _citizen(delta: float) -> void:
 		_t = minf(_t, 4.0) if _via.is_empty() else _t
 		_off_goal = Vector3.INF   # (ashore - a pilot's round: his way worked out afresh from here)
 	if _sit:
-		_tl.y = 0.06   # (sat: its feet on the ground, the seat under it - the clip's)
+		_tl.y = (_tl.y + 0.06) if role == "vendor" or has_meta("civic") else 0.06   # (sat: its feet on the ground - the ore buyer's on his house's floor, a king's on his dais, a politician's on his tier - the seat under it, the clip's)
 	global_position = town.to_global(_tl)
 	var u := town.global_basis.y
 	var f := town.global_basis * facing
@@ -1539,7 +1550,12 @@ func _ashore_step(goal: Vector3, delta: float) -> Vector3:
 		return _ashore_step(goal, delta)
 	_stuck_t += delta
 	if _stuck_t > 1.5:   # (held up against a wall: on to the next spot of his way - or, its last stretch, there as near as he gets)
-		if _tl.distance_to(_stuck_at) < 0.6:
+		if Vector2(at.x - _tl.x, at.z - _tl.z).length() > Vector2(at.x - _stuck_at.x, at.z - _stuck_at.z).length() - 0.5:   # (not half a metre nearer it - sliding along a wall counts too)
+			if not has_meta("rerouted"):   # (first: his way worked out afresh from here - over a canal by its bridge, round what's in the way)
+				set_meta("rerouted", true)
+				_off_goal = Vector3.INF
+				return Vector3.ZERO
+			remove_meta("rerouted")
 			if not _off_path.is_empty():
 				_off_path.pop_front()
 			else:

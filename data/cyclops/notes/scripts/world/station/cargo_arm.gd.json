@@ -184,17 +184,17 @@
    "change": "Nothing to change."
   },
   "func floor_y": {
-   "hash": "4f11d9e3632c",
+   "hash": "5f8b89ff58fb",
    "role": "The floor the ship stands on, in its space.",
-   "how": "A loader's word first: the meta floor_gy (the floor it rides on, world y) taken into the ship's space; else the ship's meta floor_y if the port sets one, else its design's ground (its legs), else its rest height.",
-   "why": "The pick point's deck height is measured from this floor - and a ship's design ground isn't always where it really stands (a pad, a lift): the floor the loader rides on is the truth.",
-   "change": "Ports with raised pads should set floor_y; a loader sets floor_gy each time it lines up (hover_loader _hand_now)."
+   "how": "A loader's word first: the meta floor_gp (a point - on a world's ground) or floor_gy (the floor it rides on, world y) taken into the ship's space; else the ship's meta floor_y if the port sets one, else its design's ground (its legs), else its rest height.",
+   "why": "The pick point's deck height is measured from this floor - and a ship's design ground isn't always where it really stands (a pad, a lift, a tilted world): the floor the loader rides on is the truth.",
+   "change": "Ports with raised pads should set floor_y; a loader sets floor_gy / floor_gp each time it lines up (hover_loader _hand_now)."
   },
   "func _pick_y": {
-   "hash": "d0ab1aefc15e",
+   "hash": "4559a24d507f",
    "role": "The height, in the ship's own frame, where the arm picks up from or sets down on.",
-   "how": "If a loader has told its deck's global height (meta deck_gy), that height in the ship's frame; else the hatch's sill height from the layout.",
-   "why": "The container then goes onto the loader's deck, level with the hatch, not to a fixed height.",
+   "how": "If a loader has told its deck (meta deck_gy): the point deck_gp in the ship's frame when given (a field on a world), else that global height; else the hatch's sill height from the layout.",
+   "why": "The container then goes onto the loader's deck, level with the hatch, not to a fixed height - also where the world's y isn't the ship's up.",
    "change": "Another source of height is another branch before the sill."
   },
   "func _mat": {

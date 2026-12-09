@@ -373,6 +373,9 @@ func walker_bumps(w: CosmosWalker) -> void:
 		w.global_position += town.global_basis * town.push(town.to_local(w.global_position), CosmosWalker.BODY_R)
 	if builds:
 		builds.push_walker(w)
+	var farms := get_node_or_null("Farmland")   # (the farmland's farmhouses, its market, its hover vehicles - town_farms.gd)
+	if farms:
+		farms.push_walker(w)
 	var bp := CosmosRoads.deck_push(w.planet, w.planet.to_local(w.global_position), CosmosWalker.BODY_R)   # (a bridge's parapets, its piers and abutments)
 	if bp != Vector3.ZERO:
 		w.global_position += w.planet.dir_world(bp)

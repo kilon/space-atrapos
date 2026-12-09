@@ -735,12 +735,21 @@ func terminal_here() -> Array:
 	for x in citizens:   # (the city's ore buyer, courier's office, local pilot - and the landing pads' pilots ashore)
 		if is_instance_valid(x) and (x.role in CosmosSandbox.ROLES or x.role == "captain") and x.global_position.distance_to(walker.global_position) < 3.5:
 			return sandbox.prompt_for(x)
+	var spp: Array = load("res://scripts/world/life/town_spaceport.gd").prompt(self)   # (a city spaceport's people - its clerks, travellers, controller, warehouse foreman)
+	if not spp.is_empty():
+		return spp
 	for x in citizens:   # (a town's civic people - town_civic.gd: its mayor, its guards, its prisoners, its traders)
 		if is_instance_valid(x) and x.has_meta("civic") and not x.dead and x.global_position.distance_to(walker.global_position) < 3.0:
 			return TownPlaces.CIVIC.prompt(x)
+	var hm: Array = load("res://scripts/world/life/town_homes.gd").prompt(self)   # (someone at home in their house)
+	if not hm.is_empty():
+		return hm
 	for x in citizens:   # (a town's resident: their own life)
 		if is_instance_valid(x) and x.pid != "" and not x.dead and x.global_position.distance_to(walker.global_position) < 3.0:
 			return ["Talk to %s" % People.person(x.pid).get("n", "them"), "talk:person:" + x.pid]
+	var farm_p: Array = load("res://scripts/world/life/town_farms.gd").prompt(self)   # (the farm folk round a city: its farmers, its hands, the farm market's keeper)
+	if not farm_p.is_empty():
+		return farm_p
 	if hangar == null or walker.deck != hangar:
 		return []
 	if not walker.seat.is_empty():
@@ -773,6 +782,8 @@ func use_terminal(t: Array) -> void:
 		var x := instance_from_id(int(id.trim_prefix("svc:")))
 		if is_instance_valid(x):
 			sandbox.talk(x)
+	elif id.begins_with("home:"):
+		load("res://scripts/world/life/town_homes.gd").use(self, id)
 	elif id == "pkg_pick":
 		sandbox.drop_or_pick()
 	elif id == "loot":
@@ -799,6 +810,10 @@ func use_terminal(t: Array) -> void:
 		var x := instance_from_id(int(id.trim_prefix("civic:")))
 		if is_instance_valid(x):
 			TownPlaces.CIVIC.talk(self, x)
+	elif id.begins_with("farm:"):
+		load("res://scripts/world/life/town_farms.gd").use(self, id)
+	elif id.begins_with("spaceport:"):
+		load("res://scripts/world/life/town_spaceport.gd").use(self, id)
 	elif id.begins_with("talk:person:"):
 		talk_person(id.trim_prefix("talk:person:"))
 	elif id.begins_with("talk:port:"):
@@ -932,8 +947,10 @@ func _menu_closed(m: Control) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func open_service(tab: Variant) -> void:
-	if port_station() == null:
+## `sid`: a station's record whose services open here though you're not docked there (a city spaceport's cargo office -
+## the market its trade goes through: town_spaceport.gd).
+func open_service(tab: Variant, sid := "") -> void:
+	if port_station() == null and sid == "":
 		return
 	if _station_menu == null:
 		_station_proxy = CosmosStationProxy.new()
@@ -953,7 +970,10 @@ func open_service(tab: Variant) -> void:
 				ship.apply_upgrades()
 				if _may_capture():
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
-	_station_proxy.setup(port_station())
+	if sid != "":
+		_station_proxy.setup_id(sid)
+	else:
+		_station_proxy.setup(port_station())
 	if walker:
 		walker.control = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

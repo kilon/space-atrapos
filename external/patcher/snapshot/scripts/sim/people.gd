@@ -205,6 +205,27 @@ func town_folk(key: String, emp: String, city: bool) -> Array:
 	return _group(home).filter(func(i): return float(persons[i]["age"]) >= ADULT)
 
 
+## House `n` of town `key`'s grown-ups - `want` of them (its beds' worth, town_homes.gd): those town_folk made there, and
+## if fewer, more made to live there (its family's name; a pair partnered) - kept like everyone else, so the same people
+## are at home there every time.
+func house_folk(key: String, emp: String, city: bool, n: int, want: int) -> Array:
+	town_folk(key, emp, city)
+	var home := "town:" + key
+	var ids: Array = _group(home).filter(func(i): return int(persons[i].get("house", 0)) == n and float(persons[i]["age"]) >= ADULT)
+	if ids.size() < want:
+		var r := RandomNumberGenerator.new()
+		r.seed = hash([key, n])
+		var fam: String = str(persons[ids[0]]["f"]) if not ids.is_empty() else FAMILY[r.randi() % FAMILY.size()]
+		while ids.size() < want:
+			var a := _new(emp, home, TOWN_JOBS[r.randi() % TOWN_JOBS.size()] if r.randf() < 0.75 else "", key, r.randf_range(19.0, 70.0), fam)
+			a["house"] = n
+			_log(a, "Lives at house %d, %s" % [n, key.get_slice(":", 1)])
+			if ids.size() % 2 == 1 and str(persons[ids[-1]].get("partner", "")) == "":
+				_pair(persons[ids[-1]], a)
+			ids.append(a["id"])
+	return ids.slice(0, want)
+
+
 # --- Who and where -----------------------------------------------------------------------
 
 func person(id: String) -> Dictionary:
