@@ -2080,14 +2080,18 @@ func test_layers_tool() -> void:
 	var rows: Array = L.rows()
 	var lrows := rows.filter(func(x): return x["kind"] == "layer")
 	var orows := rows.filter(func(x): return x["kind"] == "object")
-	check(lrows.size() == 2 and lrows[0]["node"] == ls[1], "a row a layer, the top one first")
-	check(orows.size() == MECM.objects(ls[0]).size() + MECM.objects(ls[1]).size(), "a row an object (%d)" % orows.size())
+	var subs: Array = MECM.tree_layers(ls[0])
+	check(subs.size() >= 2 and subs.all(func(q): return MECM.parent_layer(q) == ls[0]), "the body's posts and roundels grouped in sub-layers by kind")
+	check(lrows.size() == 2 + subs.size() and lrows[0]["node"] == ls[1] and lrows[1]["node"] == ls[0], "a row a layer (sub-layers nested), the top one first")
+	check(orows.size() == MECM.unit_objects(ls[0]).size() + MECM.objects(ls[1]).size(), "a row an object (%d)" % orows.size())
 	check(orows.all(func(x): return x["state"] == 0 and not x["red"]), "every object neutral, none red")
 	check(L.weight_slider(ls[0]) != null, "a weight slider on a layer's row")
 	var body: Node3D = ls[0]
-	var objs: Array = MECM.objects(body)
-	var shell: MeshInstance3D = objs[0]
-	var post: MeshInstance3D = objs[1]
+	var objs: Array = MECM.unit_objects(body)
+	var shell: MeshInstance3D = MECM.objects(body)[0]
+	var post: MeshInstance3D = objs.filter(func(q): return str(MECM.eco(q).get("name", "")).begins_with("post")).front()
+	var posts: Node3D = MECM.layer_of(post)
+	check(posts != body and MECM.parent_layer(posts) == body, "a post in the body's Posts sub-layer")
 	# the selection: a layer row = its objects
 	L.select_layer(body)
 	await tree.process_frame
@@ -2116,7 +2120,20 @@ func test_layers_tool() -> void:
 	L.move_objects([post], ls[1])
 	check(MECM.layer_of(post) == ls[1], "moved to part:lid")
 	ed.undo()
-	check(MECM.layer_of(MECM.objects(body)[1]) == body, "undo: back in the body")
+	check(MECM.layer_of(post) == posts, "undo: back in its sub-layer")
+	# a new sub-layer; a layer dragged onto another (nested), then out (un-nested) - each one undo step
+	var sub: Node3D = L.new_sub_layer(ls[1])
+	check(sub != null and MECM.parent_layer(sub) == ls[1], "New sub-layer: in the lid's layer")
+	ed.undo()
+	check(not is_instance_valid(sub) or not sub.is_inside_tree(), "undo: gone")
+	L.nest_layer(posts, ls[1])
+	check(MECM.parent_layer(posts) == ls[1] and str(MECM.layer_record(posts).get("parent", "")) == "part:lid", "nested in the lid's layer")
+	ed.undo()
+	check(MECM.parent_layer(posts) == body, "undo: back in the body")
+	L.nest_layer(posts, null)
+	check(MECM.parent_layer(posts) == null and MECM.layers(ed).has(posts), "un-nested: a top layer")
+	ed.undo()
+	check(MECM.parent_layer(posts) == body, "undo: nested again")
 	# the weight
 	L.set_weight(ls[1], 0.5)
 	await tree.process_frame

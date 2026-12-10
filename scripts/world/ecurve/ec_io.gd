@@ -71,6 +71,8 @@ static func layer_to_json(l: Dictionary) -> Dictionary:
 		"xf": xf_arr(l.get("xf", Transform3D.IDENTITY)), "part": str(l.get("part", "")), "pivot": enc(l.get("pivot", {})), "objects": objs}
 	if l.has("weight") and float(l["weight"]) != 1.0:
 		out["weight"] = float(l["weight"])
+	if str(l.get("parent", "")) != "":
+		out["parent"] = str(l["parent"])
 	return out
 
 
@@ -84,6 +86,8 @@ static func layer_of_json(d: Dictionary) -> Dictionary:
 		"xf": xf_of(d.get("xf")), "part": str(d.get("part", "")), "pivot": pv if pv is Dictionary else {}, "objects": objs}
 	if d.has("weight"):
 		out["weight"] = float(d["weight"])
+	if str(d.get("parent", "")) != "":
+		out["parent"] = str(d["parent"])
 	return out
 
 

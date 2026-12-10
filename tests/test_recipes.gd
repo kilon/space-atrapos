@@ -248,10 +248,12 @@ func test_reroll_keeps_the_layer() -> void:
 	var ed: Control = m.model.ed
 	var body: Node3D = MECM.layers(ed)[0]
 	var lid: Node3D = MECM.layers(ed)[1]
-	var objs: Array = MECM.objects(body)
-	var shell: MeshInstance3D = objs[0]
-	var post: MeshInstance3D = objs[1]
-	var roundel: MeshInstance3D = objs[5]
+	var objs: Array = MECM.unit_objects(body)   # (with its sub-layers' - posts and roundels grouped by kind)
+	var named := func(n: String) -> MeshInstance3D: return objs.filter(func(q): return str(MECM.eco(q).get("name", "")).begins_with(n)).front()
+	var shell: MeshInstance3D = named.call("shell")
+	var post: MeshInstance3D = named.call("post")
+	var roundel: MeshInstance3D = named.call("roundel")
+	check(MECM.sublayers(body).size() >= 2, "the body's posts and roundels in sub-layers of their own")
 	var sid := str(MECM.eco(shell)["id"])
 	var pid := str(MECM.eco(post)["id"])
 	var rid := str(MECM.eco(roundel)["id"])
@@ -273,7 +275,7 @@ func test_reroll_keeps_the_layer() -> void:
 	var ecm: Dictionary = MECM.to_ecm(r)
 	var EM: GDScript = load("res://scripts/world/ecurve/ec_model.gd")
 	var f := func(id: String) -> Dictionary: return (EM.find(ecm, id) as Dictionary).get("object", {})
-	check(MECM.objects(MECM.layers(ed)[0])[1] != post, "a new build (new nodes)")
+	check(not MECM.unit_objects(MECM.layers(ed)[0]).has(post), "a new build (new nodes)")
 	check(absf(((f.call(pid) as Dictionary).get("xf", Transform3D()) as Transform3D).origin.y - post_y) < 0.001, "the post moved as much again")
 	check(int((f.call(rid) as Dictionary).get("state", 0)) == 2, "the roundel negative again")
 	check(int((f.call(sid) as Dictionary).get("level", 0)) == 3 and bool((f.call(sid) as Dictionary).get("hidden", false)), "the shell's level and its eye kept")

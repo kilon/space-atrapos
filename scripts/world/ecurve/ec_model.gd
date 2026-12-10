@@ -3,7 +3,10 @@ extends RefCounted
 ## (ec_object.gd), one mesh a layer, booleans only inside a layer.
 ##   ECM = {"format": "ecm", "v": 2, "name", "layers": [ECL...], "guides": [construction curves], "rig": {...}}
 ##   ECL = {"id" ("body" / "part:<instance>" / "glass"), "name", "visible", "locked", "xf": Transform3D, "part", "pivot": {},
-##          "objects": [ECO...], "weight": 0..1 (optional, 1)}
+##          "objects": [ECO...], "weight": 0..1 (optional, 1), "parent": a layer id (optional - a sub-layer)}
+## Sub-layers (nested to any depth, listed in the same flat array; old files: no "parent", all at the top) organise:
+## visibility, lock and weight cascade down; a sub-layer without a part of its own (or the parent's) is meshed - and
+## takes part in booleans - with its nearest "unit" ancestor (a top layer, or one with a part of its own: a moving part).
 ## Here: making them, finding objects and layers, moving objects between layers (placed where they were), a recipe
 ## (format 2, Recipes) applied to a generator's model, the layer weights' blend, and the model flattened for the mesher.
 ## Plain data, any thread. No class name: `const ECM := preload("res://scripts/world/ecurve/ec_model.gd")`.
@@ -38,6 +41,8 @@ static func layer(id: String, name := "", objects := [], opts := {}) -> Dictiona
 		"xf": opts.get("xf", Transform3D.IDENTITY), "part": str(opts.get("part", "")), "pivot": opts.get("pivot", {}), "objects": objects}
 	if opts.has("weight"):
 		l["weight"] = float(opts["weight"])
+	if str(opts.get("parent", "")) != "":
+		l["parent"] = str(opts["parent"])
 	return l
 
 
@@ -211,6 +216,11 @@ static func apply_recipe(ecm: Dictionary, r: Dictionary) -> Dictionary:
 				ls[i]["visible"] = bool(rec["visible"])
 			if rec.has("locked"):
 				ls[i]["locked"] = bool(rec["locked"])
+			if rec.has("parent"):   # (nested or taken out by hand: "" the top)
+				if str(rec["parent"]) == "":
+					ls[i].erase("parent")
+				else:
+					ls[i]["parent"] = str(rec["parent"])
 	var ws: Dictionary = r.get("weights", {}) if r.get("weights") is Dictionary else {}
 	for l in ls:
 		if ws.has(str(l.get("id", ""))):
@@ -341,7 +351,8 @@ static func blend_objects(objs: Array, spaces: Array, c: PackedFloat32Array) -> 
 ## visible layers take part (hidden ones are kept, untouched); a blended object stays in its stack's bottom layer, its
 ## keys leave theirs; objects left out (no match, weight under 0.5) leave too. A copy.
 static func blend(ecm: Dictionary, weights := {}) -> Dictionary:
-	var out := copy(ecm)
+	var out := cascaded(ecm, weights)
+	weights = {}
 	var ls: Array = out["layers"]
 	var occ := {}   # id -> [[layer index, object index]...], bottom first
 	var order: Array = []
@@ -417,14 +428,170 @@ static func blend(ecm: Dictionary, weights := {}) -> Dictionary:
 static func flatten(ecm: Dictionary, opts := {}) -> Array:
 	var b := blend(ecm, opts.get("weights", {}))
 	var out: Array = []
+	var at := {}   # unit id -> index in out
 	for l in b["layers"]:
+		var u := unit_of(b, str(l.get("id", "")))
+		var ul: Dictionary = find_layer(b, u)
+		if not at.has(u):
+			if not bool(ul.get("visible", true)):
+				continue
+			at[u] = out.size()
+			out.append({"id": u, "name": str(ul.get("name", "")), "part": str(ul.get("part", "")), "pivot": ul.get("pivot", {}),
+				"xf": ul.get("xf", Transform3D.IDENTITY), "objects": []})
 		if not bool(l.get("visible", true)):
 			continue
-		var objs: Array = []
+		var rel := rel_xf(b, str(l.get("id", "")), u)   # (a sub-layer's own place, under its unit's)
+		var objs: Array = out[at[u]]["objects"]
 		for o in l.get("objects", []):
 			if bool(o.get("hidden", false)):
 				continue
-			objs.append(ECO.mirrored(o) if bool(opts.get("mirror", false)) and int(o.get("mirror", 0)) != 0 else o)
-		out.append({"id": str(l.get("id", "")), "name": str(l.get("name", "")), "part": str(l.get("part", "")), "pivot": l.get("pivot", {}),
-			"xf": l.get("xf", Transform3D.IDENTITY), "objects": objs})
+			var q: Dictionary = ECO.mirrored(o) if bool(opts.get("mirror", false)) and int(o.get("mirror", 0)) != 0 else o
+			if rel != Transform3D.IDENTITY:
+				q = q.duplicate()
+				q["xf"] = rel * (q.get("xf", Transform3D.IDENTITY) as Transform3D)
+			objs.append(q)
+	# (an empty group layer - only organising - isn't a layer of the mesh; an empty top layer is, as ever)
+	return out.filter(func(L): return not (L["objects"] as Array).is_empty() or (str(find_layer(b, str(L["id"])).get("parent", "")) == "" and not str(L["id"]).begins_with("group:")))
+
+
+# --- Sub-layers -----------------------------------------------------------------------------------
+
+## Layer `id`'s parent id ("" - a top layer, or none such).
+static func parent_of(ecm: Dictionary, id: String) -> String:
+	var p := str(find_layer(ecm, id).get("parent", ""))
+	return p if p != id and not find_layer(ecm, p).is_empty() else ""
+
+
+## The layer `id` is meshed with: itself if it's a top layer or has a part of its own, else its parent's unit.
+static func unit_of(ecm: Dictionary, id: String) -> String:
+	var cur := id
+	for i in 64:   # (a cycle in a hand-edited file: cut)
+		var p := parent_of(ecm, cur)
+		if p == "":
+			return cur
+		var part := str(find_layer(ecm, cur).get("part", ""))
+		if p.begins_with("group:") or (part != "" and part != str(find_layer(ecm, p).get("part", ""))):
+			return cur   # (a group's layers each their own; a sub-layer of a part of its own: a moving part)
+		cur = p
+	return cur
+
+
+## Layer `id`'s place relative to its ancestor `top` (the sub-layers' xf between them).
+static func rel_xf(ecm: Dictionary, id: String, top: String) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var cur := id
+	for i in 64:
+		if cur == top or cur == "":
+			break
+		t = (find_layer(ecm, cur).get("xf", Transform3D.IDENTITY) as Transform3D) * t
+		cur = parent_of(ecm, cur)
+	return t
+
+
+## A copy with visibility, lock and weight cascaded down the sub-layers (`weights` - {layer id: w} - applied first).
+static func cascaded(ecm: Dictionary, weights := {}) -> Dictionary:
+	var out := copy(ecm)
+	var eff := {}
+	var walk := func(id: String, f: Callable) -> Array:
+		if eff.has(id):
+			return eff[id]
+		var l := find_layer(out, id)
+		eff[id] = [true, false, 1.0]   # (a cycle: stops here)
+		var p := parent_of(out, id)
+		var up: Array = f.call(p, f) if p != "" else [true, false, 1.0]
+		var r := [bool(up[0]) and bool(l.get("visible", true)), bool(up[1]) or bool(l.get("locked", false)), float(up[2]) * weight_of(l, weights)]
+		eff[id] = r
+		return r
+	for l in out["layers"]:
+		var r: Array = walk.call(str(l.get("id", "")), walk)
+		l["visible"] = r[0]
+		l["locked"] = r[1]
+		if r[2] != 1.0 or l.has("weight"):
+			l["weight"] = r[2]
 	return out
+
+
+## An object's kind from its name or a layer's id: numbers, sides (L / R, _l / _r, left / right), indices ("#2", ".3")
+## and paths stripped, plural - "part:fins#L" and "fin_2_r" are both "fins".
+static func kind_of(name: String) -> String:
+	var s := name.to_lower().trim_prefix("part:").trim_prefix("group:").get_slice("#", 0).get_file()
+	var keep: PackedStringArray = []
+	for t in s.replace("-", "_").replace(".", "_").replace(" ", "_").replace("(", "_").replace(")", "_").split("_", false):
+		var w := t.rstrip("0123456789")
+		if w == "" or w in ["l", "r", "left", "right", "port", "starboard"]:
+			continue
+		keep.append(w)
+	if keep.is_empty():
+		return ""
+	var k := "_".join(keep)
+	if k.ends_with("s"):
+		return k
+	if k.ends_with("x") or k.ends_with("ch") or k.ends_with("sh"):
+		return k + "es"
+	if k.ends_with("y") and k.length() > 1 and not k[k.length() - 2] in "aeiou":
+		return k.left(-1) + "ies"
+	return k + "s"
+
+
+## `ecm` grouped by kind (one helper for every look's model - Morpheas shows every port so): top layers of one kind
+## ("part:fins#L", "part:fins#R") under a group layer "group:fins" (no objects, no part - each stays its own part);
+## inside a layer, objects of one kind (two or more, not all of them) in a sub-layer "<layer>/<kind>" of the layer's
+## part. A group of one stays where it is. Objects keep their ids (recipes find them anywhere). In place; returns it.
+static func group_by_kind(ecm: Dictionary) -> Dictionary:
+	var ls: Array = ecm.get("layers", [])
+	var out: Array = []
+	var has_kids := {}
+	for l in ls:
+		if str(l.get("parent", "")) != "":
+			has_kids[str(l["parent"])] = true
+	# objects within each layer (not one already nested by hand)
+	for l: Dictionary in ls:
+		out.append(l)
+		var lid := str(l.get("id", ""))
+		if has_kids.has(lid):
+			continue
+		var by := {}
+		var order: Array = []
+		for o in l.get("objects", []):
+			var k := kind_of(str(o.get("name", o.get("id", ""))))
+			if k == "":
+				continue
+			if not by.has(k):
+				by[k] = []
+				order.append(k)
+			(by[k] as Array).append(o)
+		var n: int = (l.get("objects", []) as Array).size()
+		for k in order:
+			var g: Array = by[k]
+			if g.size() < 2 or g.size() == n:
+				continue
+			var sub := layer(lid + "/" + k, k.capitalize(), g, {"part": str(l.get("part", "")), "parent": lid})
+			l["objects"] = (l["objects"] as Array).filter(func(o): return not o in g)
+			out.append(sub)
+	# top layers of one kind under a group
+	var tops := {}
+	var torder: Array = []
+	for l in out:
+		if str(l.get("parent", "")) != "" or str(l.get("id", "")) in ["body", "glass"]:
+			continue
+		var k := kind_of(str(l.get("id", "")))
+		if k == "":
+			continue
+		if not tops.has(k):
+			tops[k] = []
+			torder.append(k)
+		(tops[k] as Array).append(l)
+	var final: Array = []
+	var placed := {}
+	for l in out:
+		var lid := str(l.get("id", ""))
+		var k := kind_of(lid) if str(l.get("parent", "")) == "" else ""
+		if k != "" and tops.has(k) and (tops[k] as Array).size() >= 2 and l in tops[k]:
+			var gid := "group:" + k
+			if not placed.has(gid) and find_layer({"layers": out}, gid).is_empty():
+				placed[gid] = true
+				final.append(layer(gid, k.capitalize(), [], {}))
+			l["parent"] = gid
+		final.append(l)
+	ecm["layers"] = final
+	return ecm

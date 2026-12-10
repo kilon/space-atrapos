@@ -1,0 +1,645 @@
+{
+ "id": "0071",
+ "title": "Layers within layers",
+ "date": "2026-12-10",
+ "summary": "Layers in Morpheas now nest: a layer can hold sub-layers to any depth, each with its own eye, lock and weight slider, and hiding, locking or weighting a layer carries down to everything under it. Every model a look builds is sorted by kind automatically - a ship's fins, engines and plating, a village's gardens and houses, a crate's posts - so similar objects sit together. Drag a layer onto another to nest it, between rows to take it out, or use New sub-layer in its menu. Sub-layers only organise: their objects join the booleans of the layer above, so models look the same grouped or not, and your edits follow each object through regrouping and rerolls.",
+ "steps": [
+  {
+   "title": "Sub-layers: layers nest; every look's objects grouped by kind",
+   "text": "Asked (the user): \"layers can have sub layers, make sure each ecurve object is group to its own sub layer with other objects of a similar type, for example fins grouped together\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SUB-LAYERS: LAYERS NEST; EVERY LOOK'S OBJECTS GRO...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_model.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_io.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_layers.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "8 files changed: morpheas_ecm.gd, morpheas_layers.gd, morpheas_model.gd, ec_io.gd, ec_model.gd, test_morpheas.gd, test_morpheas_ecm.gd, test_recipes.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_layers.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_model.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_io.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "ec_model.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "test_morpheas.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "8 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "8 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -157,6 +157,87 @@ static func warm_table\n \t\tmats.call(\"table\")\n \n \n+## Sub-layers (design: layers nest - a node's child layers): layer `ln`'s own, in order.\n+static func sublayers(ln: Node) -> Array:\n+\tif ln == null or not is_instance_valid(ln):\n+\t\treturn []\n+\treturn ln.get_children().filter(func(c): return is_layer(c) and not c.is_queued_for_deletion())\n+\n+\n+## Every layer under `root` (the ECM's - not the reference), parents before their sub-layers.\n+static func tree_layers(root: Node) -> Array:\n+\tvar out: Array = []\n+\tif root == null:\n+\t\treturn out\n+\tfor c in root.get_children():\n+\t\tif is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion():\n+\t\t\tout.append(c)\n+\t\t\tout.append_array(tree_layers(c))\n+\treturn out\n+\n+\n+## The layer layer `ln` sits in (null: a top layer).\n+static func parent_layer(ln: Node) -> Node3D:\n+\tvar p := ln.get_parent() if ln else null\n+\treturn p if is_layer(p) else null\n+\n+\n+## Whether layer `ln` is meshed - its booleans worked out - on its own: a top layer, a group folder's layer, or one with\n+## a part of its own (a moving part); else it's organising only, its objects with its parent's.\n+static func is_unit(ln: Node) -> bool:\n+\tvar p := parent_layer(ln)\n+\tif p == null:\n+\t\treturn true\n+\tvar part := str(info(ln).get(\"part\", \"\"))\n+\treturn str(info(p).get(\"id\", \"\")).begins_with(\"group:\") or (part != \"\" and part != str(info(p).get(\"part\", \"\")))\n+\n+\n+static func unit_of(ln: Node) -> Node3D:\n+\tvar q: Node = ln\n+\twhile q != null and not is_unit(q):\n+\t\tq = parent_layer(q)\n+\treturn q\n+\n+\n+## A unit's objects: its own and those of its sub-layers that aren't units.\n+static func unit_objects(ln: Node) -> Array:\n+\tvar out := objects(ln)\n+\tfor c in sublayers(ln):\n+\t\tif not is_unit(c):\n+\t\t\tout.append_array(unit_objects(c))\n+\treturn out\n+\n+\n+## Node `n`'s place in `top`'s space (the layers between them: theirs).\n+static func xf_in(n: Node3D, top: Node3D) -> Transform3D:\n+\tvar t := n.transform\n+\tvar q := n.get_parent() as Node3D\n+\twhile q != null and q != top:\n+\t\tt = q.transform * t\n+\t\tq = q.get_parent() as Node3D\n+\treturn t\n+\n+\n+## Whether layer `ln` shows: its eye and all its parents'.\n+static func shown(ln: Node) -> bool:\n+\tvar q: Node = ln\n+\twhile is_layer(q):\n+\t\tif not (q as Node3D).visible:\n+\t\t\treturn false\n+\t\tq = q.get_parent()\n+\treturn true\n+\n+\n+## Layer `ln`'s weight with its parents' (they cascade: multiplied).\n+static func eff_weight(ln: Node) -> float:\n+\tvar w := 1.0\n+\tvar q: Node = ln\n+\twhile is_layer(q):\n+\t\tw *= ECM.weight_of(info(q))\n+\t\tq = q.get_parent()\n+\treturn w\n+\n+\n ## The ECL record of layer `l` (a copy: change it with set_layer_info).\n static func info(l: Node) -> Dictionary:\n \tvar v: Variant = l.get_meta(LAYER_META, {}) if l != null else {}",
+      "added": 81,
+      "removed": 0,
+      "title": "static func warm_table",
+      "note": "+81 -0 lines."
+     },
+     {
+      "diff": "@@ -196,7 +277,7 @@ static func set_eco\n \tmi.set_meta(OBJ_META, o)\n \t_follow(mi, o)\n \tremesh(mi)\n-\tvar l := layer_of(mi)\n+\tvar l := unit_of(layer_of(mi)) if layer_of(mi) else null\n \tif l != null:\n \t\tl.remove_meta(\"ec_bool_sig\")   # (its booleans worked out again at the next check)\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func set_eco",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -247,7 +328,14 @@ static func add_layer\n \td.erase(\"xf\")\n \tln.name = str(l.get(\"name\", l.get(\"id\", \"Layer\"))).validate_node_name()\n \tln.transform = l.get(\"xf\", Transform3D.IDENTITY)\n-\troot.add_child(ln, true)\n+\tvar host: Node3D = root\n+\tvar pid := str(l.get(\"parent\", \"\"))\n+\tif pid != \"\":\n+\t\tfor c in tree_layers(root):\n+\t\t\tif str(info(c).get(\"id\", \"\")) == pid:\n+\t\t\t\thost = c\n+\t\t\t\tbreak\n+\thost.add_child(ln, true)\n \tln.owner = root.owner if root.owner else root\n \tset_layer_info(ln, d)\n \treturn ln",
+      "added": 8,
+      "removed": 1,
+      "title": "static func add_layer",
+      "note": "+8 -1 lines."
+     },
+     {
+      "diff": "@@ -286,9 +374,7 @@ static func to_ecm\n \tecm[\"v\"] = ECM.V\n \tif root == null:\n \t\treturn ecm\n-\tfor ln in root.get_children():\n-\t\tif not is_layer(ln) or ln.is_queued_for_deletion() or is_ref_layer(ln):\n-\t\t\tcontinue\n+\tfor ln in tree_layers(root):\n \t\tecm[\"layers\"].append(layer_record(ln))\n \treturn ecm\n ",
+      "added": 1,
+      "removed": 3,
+      "title": "static func to_ecm",
+      "note": "+1 -3 lines."
+     },
+     {
+      "diff": "@@ -298,6 +384,11 @@ static func layer_record\n \tvar l := info(ln)\n \tl[\"xf\"] = ln.transform\n \tl[\"visible\"] = ln.visible\n+\tvar pl := parent_layer(ln)\n+\tif pl != null:\n+\t\tl[\"parent\"] = str(info(pl).get(\"id\", \"\"))\n+\telse:\n+\t\tl.erase(\"parent\")\n \tvar objs: Array = []\n \tfor mi in objects(ln):\n \t\tobjs.append(object_record(mi))",
+      "added": 5,
+      "removed": 0,
+      "title": "static func layer_record",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -460,13 +551,13 @@ static func _view\n \tvar sig := _view_sig(root)\n \tif root.has_meta(\"ec_view_sig\") and int(root.get_meta(\"ec_view_sig\")) == sig:\n \t\treturn root.get_meta(\"ec_view\", {})\n-\tvar lns: Array = root.get_children().filter(func(c): return is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion())\n+\tvar lns: Array = tree_layers(root)\n \tvar any := false\n \tvar seen := {}\n \tfor ln in lns:\n-\t\tif not (ln as Node3D).visible:\n+\t\tif not shown(ln):\n \t\t\tcontinue\n-\t\tif ECM.weight_of(info(ln)) < 1.0:\n+\t\tif eff_weight(ln) < 1.0:\n \t\t\tany = true\n \t\tfor mi in objects(ln):\n \t\t\tvar oid := str(eco(mi).get(\"id\", \"\"))",
+      "added": 3,
+      "removed": 3,
+      "title": "static func _view",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -479,8 +570,10 @@ static func _view\n \t\tvar nodes: Array = []\n \t\tfor ln in lns:\n \t\t\tvar l := info(ln)\n-\t\t\tl[\"xf\"] = (ln as Node3D).transform\n-\t\t\tl[\"visible\"] = (ln as Node3D).visible\n+\t\t\tl.erase(\"parent\")   # (cascaded here: the root's space, the eyes and weights down the parents)\n+\t\t\tl[\"xf\"] = xf_in(ln, root)\n+\t\t\tl[\"visible\"] = shown(ln)\n+\t\t\tl[\"weight\"] = eff_weight(ln)\n \t\t\tvar objs: Array = []\n \t\t\tvar ns: Array = []\n \t\t\tfor mi in objects(ln):",
+      "added": 4,
+      "removed": 2,
+      "title": "static func _view",
+      "note": "+4 -2 lines."
+     },
+     {
+      "diff": "@@ -513,10 +606,8 @@ static func _view\n \n static func _view_sig(root: Node3D) -> int:\n \tvar parts: Array = []\n-\tfor ln in root.get_children():\n-\t\tif not is_layer(ln) or is_ref_layer(ln):\n-\t\t\tcontinue\n-\t\tparts.append([ln.get_instance_id(), (ln as Node3D).visible, ECM.weight_of(info(ln))])\n+\tfor ln in tree_layers(root):\n+\t\tparts.append([ln.get_instance_id(), shown(ln), eff_weight(ln), (ln as Node3D).transform])\n \t\tfor mi in objects(ln):\n \t\t\tparts.append([mi.get_instance_id(), str(eco(mi).get(\"id\", \"\")), int(mi.get_meta(\"ec_rev\", 0))])\n \treturn hash(parts)",
+      "added": 2,
+      "removed": 4,
+      "title": "static func _view",
+      "note": "+2 -4 lines."
+     },
+     {
+      "diff": "@@ -526,7 +617,7 @@ # --- Booleans: a layer's positive and negative objects ----\n \n ## Whether layer `ln` has booleans to work out (a visible positive or negative object).\n static func has_booleans(ln: Node) -> bool:\n-\tfor mi in objects(ln):\n+\tfor mi in unit_objects(ln):\n \t\tif (mi as Node3D).visible and int(eco(mi).get(\"state\", 0)) != ECO.NEUTRAL:\n \t\t\treturn true\n \treturn false",
+      "added": 1,
+      "removed": 1,
+      "title": "# --- Booleans: a layer's positive and negative objects ----",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -543,7 +634,10 @@ static func remesh_layer\n static func remesh_layer(ln: Node3D) -> void:\n \tif ln == null or not is_layer(ln) or is_ref_layer(ln):\n \t\treturn\n-\tvar objs := objects(ln)\n+\tif not is_unit(ln):   # (a sub-layer organises: its objects are its unit's booleans)\n+\t\tremesh_layer(unit_of(ln))\n+\t\treturn\n+\tvar objs := unit_objects(ln)\n \tif not has_booleans(ln):\n \t\tvar bv := bool_view(ln)\n \t\tif bv:",
+      "added": 4,
+      "removed": 1,
+      "title": "static func remesh_layer",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -565,7 +659,7 @@ static func remesh_layer\n \t\tif o.is_empty():\n \t\t\tcontinue\n \t\tvar c: Dictionary = o.duplicate()\n-\t\tc[\"xf\"] = (mi as Node3D).transform\n+\t\tc[\"xf\"] = xf_in(mi, ln)\n \t\tlist.append(c)\n \t\tstates.append(int(eco(mi).get(\"state\", 0)))\n \t\tnodes.append(mi)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func remesh_layer",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -618,7 +712,7 @@ static func _put_bool\n \t\t\tignored.append(str(eco(nodes[int(i)]).get(\"id\", \"\")))\n \tln.set_meta(\"ec_bool\", {\"refused\": refused, \"ignored\": ignored, \"error\": str(out.get(\"error\", \"\"))})\n \tln.set_meta(\"ec_bool_key\", lkey)\n-\tfor mi in objects(ln):\n+\tfor mi in unit_objects(ln):\n \t\t# (every object is in the view - neutrals too: one drawing a layer; each object's own hidden under it, a cutter\n \t\t# ghosted where it is - you can still pick them all)\n \t\tvar st := int(eco(mi).get(\"state\", 0))",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _put_bool",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -637,7 +731,7 @@ static func bool_problem\n \tvar m: Dictionary = ECO.mirrored(o) if int(o.get(\"mirror\", 0)) != 0 else o\n \tif not ECO.is_closed(m):\n \t\treturn \"open (it has a rim): only a closed object can be positive or negative\"\n-\tvar l := layer_of(mi)\n+\tvar l := unit_of(layer_of(mi)) if layer_of(mi) else null\n \tvar b: Dictionary = l.get_meta(\"ec_bool\", {}) if l else {}\n \tvar oid := str(o.get(\"id\", \"\"))\n \tif oid in b.get(\"refused\", []):",
+      "added": 1,
+      "removed": 1,
+      "title": "static func bool_problem",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -690,19 +784,18 @@ static func check\n static func check(ed: Node) -> void:\n \tvar started := 0\n \tvar vsigs := {}\n-\tfor ln in layers(ed):\n-\t\tif is_ref_layer(ln):\n-\t\t\tcontinue\n+\tvar root0 := root_of(ed)\n+\tfor ln in tree_layers(root0).filter(func(q): return is_unit(q)):\n \t\tvar bsig: Array = []\n-\t\tfor mi in objects(ln):\n+\t\tfor mi in unit_objects(ln):\n \t\t\tvar o := eco(mi)\n \t\t\tvar h := hash(o)\n \t\t\tif int(mi.get_meta(\"ec_hash\", 0)) != h:\n \t\t\t\tmi.set_meta(\"ec_hash\", h)\n \t\t\t\tmi.set_meta(\"ec_rev\", int(mi.get_meta(\"ec_rev\", 0)) + 1)\n \t\t\t\t_follow(mi, o)\n-\t\t\tbsig.append([h, (mi as Node3D).transform, (mi as Node3D).visible])\n-\t\tbsig.append([(ln as Node3D).visible, ECM.weight_of(info(ln))])\n+\t\t\tbsig.append([h, xf_in(mi, ln), (mi as Node3D).visible and shown(layer_of(mi))])\n+\t\tbsig.append([shown(ln), eff_weight(ln)])\n \t\tvar root := _root_above(ln)\n \t\tif root:\n \t\t\tif not vsigs.has(root):",
+      "added": 5,
+      "removed": 6,
+      "title": "static func check",
+      "note": "+5 -6 lines."
+     },
+     {
+      "diff": "@@ -714,7 +807,7 @@ static func check\n \t\tif started >= JOBS_MAX:\n \t\t\treturn\n \t\tln.set_meta(\"ec_bool_sig\", s)\n-\t\tfor mi in objects(ln):\n+\t\tfor mi in unit_objects(ln):\n \t\t\tvar k := key_of(shown_eco(mi)) if not shown_eco(mi).is_empty() else \"\"\n \t\t\tif k == \"\" or str(mi.get_meta(KEY_META, \"\")) != k or bool(mi.get_meta(\"ec_masked\", false)) != bool(mi.get_meta(\"ec_operand_hidden\", false)):\n \t\t\t\tremesh(mi)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func check",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -810,7 +903,7 @@ static func recipe_of\n \tvar r := {\"format\": 2, \"asset\": str(root.get_meta(ASSET_META, \"\")), \"overrides\": {}, \"added\": [], \"states\": {}, \"levels\": {}, \"mats\": {},\n \t\t\"layers\": {}, \"weights\": {}}\n \tvar seen := {}\n-\tvar lns: Array = root.get_children().filter(func(c): return is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion())\n+\tvar lns: Array = tree_layers(root)\n \tvar order_gen: Array = (g.get(\"layers\", []) as Array).map(func(l): return str(l.get(\"id\", \"\")))\n \tvar order_now: Array = []\n \tfor ln: Node3D in lns:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func recipe_of",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -828,6 +921,9 @@ static func recipe_of\n \t\t\tlrec[\"visible\"] = ln.visible\n \t\tif bool(li.get(\"locked\", false)) != bool(gl.get(\"locked\", false)):\n \t\t\tlrec[\"locked\"] = bool(li.get(\"locked\", false))\n+\t\tvar pnow := str(info(parent_layer(ln)).get(\"id\", \"\")) if parent_layer(ln) else \"\"\n+\t\tif pnow != str(gl.get(\"parent\", \"\")):\n+\t\t\tlrec[\"parent\"] = pnow\n \t\tif not lrec.is_empty():\n \t\t\tr[\"layers\"][lid] = lrec\n \t\tvar w := ECM.weight_of(li)",
+      "added": 3,
+      "removed": 0,
+      "title": "static func recipe_of",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 123,
+    "removed": 27
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_layers.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -26,7 +26,7 @@ ## \n const ECM := preload(\"res://scripts/world/ecurve/ec_model.gd\")\n const ACTIONS := \"res://scripts/editor/ecurve/ec_actions.gd\"\n ## This tab's layout: a tab built with an older one (or none) builds itself again.\n-const LAYOUT_V := 4\n+const LAYOUT_V := 5\n const STATES := [\"Neutral\", \"Positive\", \"Negative\"]\n const STATE_ICONS := [\"m_cv_ol_solid\", \"m_union\", \"m_difference\"]\n const RED := Color(1.0, 0.36, 0.32)",
+      "added": 1,
+      "removed": 1,
+      "title": "##",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -212,10 +212,15 @@ func _scene_sig\n \tif e == null:\n \t\treturn \"\"\n \tvar parts: Array = []\n+\tvar all: Array = []\n \tfor ln in layer_nodes():\n+\t\tall.append(ln)\n+\t\tif not MECM.is_ref_layer(ln):\n+\t\t\tall.append_array(MECM.tree_layers(ln))\n+\tfor ln in all:\n \t\tvar li := MECM.info(ln)\n \t\tvar b: Dictionary = ln.get_meta(\"ec_bool\", {})\n-\t\tparts.append([ln.get_instance_id(), str(li.get(\"name\", \"\")), ln.visible, bool(li.get(\"locked\", false)), b.hash(), bool(ln.get_meta(\"ec_folded\", false))])\n+\t\tparts.append([ln.get_instance_id(), str(li.get(\"name\", \"\")), ln.visible, bool(li.get(\"locked\", false)), b.hash(), bool(ln.get_meta(\"ec_folded\", false)), ln.get_parent().get_instance_id(), ln.get_index()])\n \t\tvar objs := MECM.objects(ln)\n \t\tif MECM.is_ref_layer(ln):\n \t\t\tparts.append(objs.size())",
+      "added": 6,
+      "removed": 1,
+      "title": "func _scene_sig",
+      "note": "+6 -1 lines."
+     },
+     {
+      "diff": "@@ -254,53 +259,70 @@ func _show\n \tvar lock_off := EditorIcons.get_icon(\"unlock\")\n \tvar sel: Array = e.selected_parts() if e else []\n \tfor ln: Node3D in lns:\n-\t\tvar li := MECM.info(ln)\n-\t\tvar ref := MECM.is_ref_layer(ln)\n-\t\tvar objs := MECM.objects(ln)\n-\t\tn_obj += objs.size()\n-\t\tvar it := tree.create_item(top)\n-\t\tit.set_text(0, str(li.get(\"name\", ln.name)))\n-\t\tit.set_metadata(0, {\"kind\": \"layer\", \"node\": ln, \"id\": str(li.get(\"id\", \"\")), \"visible\": ln.visible, \"locked\": bool(li.get(\"locked\", false)), \"reference\": ref})\n-\t\tit.set_icon(0, EditorIcons.get_icon(\"layers\"))\n-\t\tit.set_icon_max_width(0, 20)\n-\t\tit.add_button(0, eye_on if ln.visible else eye_off, 0, false, \"\")\n-\t\tit.add_button(0, lock_on if bool(li.get(\"locked\", false)) else lock_off, 1, ref, \"\")\n-\t\tit.set_selectable(1, false)\n-\t\tit.set_selectable(2, false)\n-\t\tvar pos := 0\n-\t\tvar neg := 0\n-\t\tvar bad := false\n-\t\tfor mi in ([] if ref else objs):\n-\t\t\tvar st := int(MECM.eco(mi).get(\"state\", 0))\n-\t\t\tpos += int(st == ECO.POSITIVE)\n-\t\t\tneg += int(st == ECO.NEGATIVE)\n-\t\t\tbad = bad or MECM.bool_problem(mi) != \"\"\n-\t\tvar badge := (\"\u222a%d \u2212%d \u00b7 \" % [pos, neg] if pos + neg > 0 else \"\") + str(objs.size())\n-\t\tit.set_suffix(0, badge)   # (beside the name: the weight slider is over columns 1-2)\n-\t\tif bad:\n-\t\t\tit.set_custom_color(0, RED)\n-\t\tit.set_tooltip_text(2, \"%d object%s%s\" % [objs.size(), \"\" if objs.size() == 1 else \"s\", (\", %d positive, %d negative%s\" % [pos, neg, \" - one can't take part\" if bad else \"\"]) if pos + neg > 0 else \"\"])\n-\t\tit.set_tooltip_text(0, EditorIcons.tip(str(li.get(\"name\", ln.name)), \"right-click\", \"A reference: what a look not ported yet draws - shown, not edited.\" if ref else \"A layer: a collection of ECurve objects, one mesh. Click: select its objects.\"))\n-\t\tif not ln.visible:\n-\t\t\tit.set_custom_color(0, NeonTheme.TEXT_DIM)\n-\t\tit.collapsed = bool(ln.get_meta(\"ec_folded\", ref))\n-\t\tif ref:\n-\t\t\tit.set_text(1, \"reference\")\n-\t\t\tit.set_custom_color(1, NeonTheme.TEXT_DIM)\n-\t\tfor i in objs.size():\n-\t\t\tif ref and i >= REF_ROWS:\n-\t\t\t\tvar more := tree.create_item(it)\n-\t\t\t\tmore.set_text(0, \"%d more\" % (objs.size() - REF_ROWS))\n-\t\t\t\tmore.set_selectable(0, false)\n-\t\t\t\tmore.set_custom_color(0, NeonTheme.TEXT_DIM)\n-\t\t\t\tbreak\n-\t\t\t_object_row(it, objs[i], ref, sel)\n+\t\tn_obj += _layer_row(top, ln, sel)\n \thead.text = \"\" if lns.is_empty() else \"%d layer%s \u00b7 %d object%s\" % [lns.size(), \"\" if lns.size() == 1 else \"s\", n_obj, \"\" if n_obj == 1 else \"s\"]\n \tset_meta(\"filling\", false)\n \tremove_meta(\"sel_sig\")\n \t_sync_selection()\n \t_place_sliders()\n \t_fill_props()\n+\n+\n+## Layer `ln`'s row under `top` (its sub-layers' rows, then its objects', under it): how many objects in all.\n+func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:\n+\tvar eye_on := EditorIcons.get_icon(\"visible\")\n+\tvar eye_off := EditorIcons.get_icon(\"eye_off\")\n+\tvar lock_on := EditorIcons.get_icon(\"lock\")\n+\tvar lock_off := EditorIcons.get_icon(\"unlock\")\n+\tvar li := MECM.info(ln)\n+\tvar ref := MECM.is_ref_layer(ln)\n+\tvar objs := MECM.objects(ln)\n+\tvar it := tree.create_item(top)\n+\tit.set_text(0, str(li.get(\"name\", ln.name)))\n+\tit.set_metadata(0, {\"kind\": \"layer\", \"node\": ln, \"id\": str(li.get(\"id\", \"\")), \"visible\": ln.visible, \"locked\": bool(li.get(\"locked\", false)), \"reference\": ref})\n+\tit.set_icon(0, EditorIcons.get_icon(\"layers\"))\n+\tit.set_icon_max_width(0, 20)\n+\tit.add_button(0, eye_on if ln.visible else eye_off, 0, false, \"\")\n+\tit.add_button(0, lock_on if bool(li.get(\"locked\", false)) else lock_off, 1, ref, \"\")\n+\tit.set_selectable(1, false)\n+\tit.set_selectable(2, false)\n+\tvar pos := 0\n+\tvar neg := 0\n+\tvar bad := false\n+\tvar all_objs: Array = objs if ref else MECM.unit_objects(ln)\n+\tvar n_all := objs.size()\n+\tfor q in ([] if ref else MECM.tree_layers(ln)):\n+\t\tn_all += MECM.objects(q).size()\n+\tfor mi in ([] if ref else all_objs):\n+\t\tvar st := int(MECM.eco(mi).get(\"state\", 0))\n+\t\tpos += int(st == ECO.POSITIVE)\n+\t\tneg += int(st == ECO.NEGATIVE)\n+\t\tbad = bad or MECM.bool_problem(mi) != \"\"\n+\tvar badge := (\"\u222a%d \u2212%d \u00b7 \" % [pos, neg] if pos + neg > 0 else \"\") + str(n_all)\n+\tit.set_suffix(0, badge)   # (beside the name: the weight slider is over columns 1-2)\n+\tif bad:\n+\t\tit.set_custom_color(0, RED)\n+\tit.set_tooltip_text(2, \"%d object%s%s\" % [objs.size(), \"\" if objs.size() == 1 else \"s\", (\", %d positive, %d negative%s\" % [pos, neg, \" - one can't take part\" if bad else \"\"]) if pos + neg > 0 else \"\"])\n+\tit.set_tooltip_text(0, EditorIcons.tip(str(li.get(\"name\", ln.name)), \"right-click\", \"A reference: what a look not ported yet draws - shown, not edited.\" if ref else \"A layer: a collection of ECurve objects (and its sub-layers). Click: select its objects. Drag onto another layer: nest it.\"))\n+\tif not ln.visible:\n+\t\tit.set_custom_color(0, NeonTheme.TEXT_DIM)\n+\tit.collapsed = bool(ln.get_meta(\"ec_folded\", ref or MECM.parent_layer(ln) != null))   # (sub-layers folded at first)\n+\tvar subs: Array = [] if ref else MECM.sublayers(ln)\n+\tsubs.reverse()   # (the top one first, as the layers)\n+\tfor q in subs:\n+\t\t_layer_row(it, q, sel)\n+\tif ref:\n+\t\tit.set_text(1, \"reference\")\n+\t\tit.set_custom_color(1, NeonTheme.TEXT_DIM)\n+\tfor i in objs.size():\n+\t\tif ref and i >= REF_ROWS:\n+\t\t\tvar more := tree.create_item(it)\n+\t\t\tmore.set_text(0, \"%d more\" % (objs.size() - REF_ROWS))\n+\t\t\tmore.set_selectable(0, false)\n+\t\t\tmore.set_custom_color(0, NeonTheme.TEXT_DIM)\n+\t\t\tbreak\n+\t\t_object_row(it, objs[i], ref, sel)\n+\treturn n_all\n \n \n func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:",
+      "added": 58,
+      "removed": 41,
+      "title": "func _show",
+      "note": "+58 -41 lines."
+     },
+     {
+      "diff": "@@ -443,13 +465,11 @@ func _state\n \tif r == null:\n \t\treturn []\n \tvar out: Array = []\n-\tfor ln in r.get_children():\n-\t\tif not MECM.is_layer(ln) or MECM.is_ref_layer(ln):\n-\t\t\tcontinue\n+\tfor ln in MECM.tree_layers(r):   # (parents before their sub-layers)\n \t\tvar objs: Array = []\n \t\tfor mi in MECM.objects(ln):\n \t\t\tobjs.append([mi, MECM.eco(mi), (mi as Node3D).transform, str(mi.name)])\n-\t\tout.append([ln, MECM.info(ln), (ln as Node3D).transform, objs])\n+\t\tout.append([ln, MECM.info(ln), (ln as Node3D).transform, objs, ln.get_parent()])\n \treturn [r, out]\n \n ",
+      "added": 2,
+      "removed": 4,
+      "title": "func _state",
+      "note": "+2 -4 lines."
+     },
+     {
+      "diff": "@@ -463,22 +483,26 @@ func _restore\n \t\tkeep[L[0]] = true\n \t\tfor O: Array in L[3]:\n \t\t\tkeep[O[0]] = true\n-\tfor ln in r.get_children():\n-\t\tif MECM.is_layer(ln) and not MECM.is_ref_layer(ln):\n-\t\t\tfor mi in MECM.objects(ln):\n-\t\t\t\tif not keep.has(mi):\n-\t\t\t\t\tln.remove_child(mi)\n-\t\t\tif not keep.has(ln):\n-\t\t\t\tr.remove_child(ln)\n-\tvar i := 0\n+\tvar now := MECM.tree_layers(r)\n+\tnow.reverse()   # (sub-layers before their parents)\n+\tfor ln in now:\n+\t\tfor mi in MECM.objects(ln):\n+\t\t\tif not keep.has(mi):\n+\t\t\t\tln.remove_child(mi)\n+\t\tif not keep.has(ln):\n+\t\t\tln.get_parent().remove_child(ln)\n+\tvar at := {}   # (each parent's next place for a layer)\n \tfor L: Array in st[1]:\n \t\tvar ln: Node3D = L[0]\n-\t\tif ln.get_parent() != r:\n+\t\tvar p: Node = L[4] if L.size() > 4 and is_instance_valid(L[4]) else r\n+\t\tif ln.get_parent() != p:\n \t\t\tif ln.get_parent():\n \t\t\t\tln.get_parent().remove_child(ln)\n-\t\t\tr.add_child(ln)\n+\t\t\tp.add_child(ln)\n \t\t\tln.owner = r.owner if r.owner else r\n-\t\tr.move_child(ln, i)\n+\t\tvar i: int = at.get(p, 0)\n+\t\tat[p] = i + 1\n+\t\tp.move_child(ln, i)\n \t\tln.transform = L[2]\n \t\tln.set_meta(MECM.LAYER_META, (L[1] as Dictionary).duplicate(true))   # (whole: a key the change added - a weight - goes)\n \t\tMECM.set_layer_info(ln, {})",
+      "added": 15,
+      "removed": 11,
+      "title": "func _restore",
+      "note": "+15 -11 lines."
+     },
+     {
+      "diff": "@@ -500,7 +524,6 @@ func _restore\n \t\t\tif str(mi.name) != str(O[3]):\n \t\t\t\tmi.name = str(O[3])\n \t\t\tj += 1\n-\t\ti += 1\n \t_after_change()\n \n ",
+      "added": 0,
+      "removed": 1,
+      "title": "func _restore",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -643,34 +666,74 @@ ## Layer `ln` moved to place `index` of the stack \n ## Layer `ln` moved to place `index` of the stack (0 the bottom) - one undo step.\n func move_layer(ln: Node3D, index: int) -> void:\n \tvar r := root()\n-\tif r == null or not MECM.is_layer(ln) or ln.get_parent() != r:\n+\tif r == null or not MECM.is_layer(ln):\n \t\treturn\n-\tvar lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c))\n+\tvar p := ln.get_parent()   # (among its siblings: the top layers, or its parent's sub-layers)\n+\tvar lns: Array = p.get_children().filter(func(c): return MECM.is_layer(c))\n \tvar to_child: int = lns[clampi(index, 0, lns.size() - 1)].get_index()\n \tif to_child == ln.get_index():\n \t\treturn\n-\t_change(\"Move layer %s\" % ln.name, func(): r.move_child(ln, to_child))\n+\t_change(\"Move layer %s\" % ln.name, func(): p.move_child(ln, to_child))\n+\n+\n+## Layer `ln` put into layer `into` (null: the top) as its sub-layer, at place `index` of its layers (0 the bottom; past\n+## the end: on top), where it is in the world kept - one undo step.\n+func nest_layer(ln: Node3D, into: Node3D, index := 1 << 20) -> void:\n+\tvar r := root()\n+\tif r == null or not MECM.is_layer(ln) or MECM.is_ref_layer(ln) or ln == into:\n+\t\treturn\n+\tvar p: Node3D = into if into != null else r\n+\tif into != null and (MECM.is_ref_layer(into) or ln.is_ancestor_of(into)):\n+\t\treturn\n+\t_change(\"Nest layer %s\" % ln.name, func():\n+\t\tvar gx := ln.global_transform if ln.is_inside_tree() else (ln.get_parent() as Node3D).transform * ln.transform\n+\t\tln.get_parent().remove_child(ln)\n+\t\tp.add_child(ln)\n+\t\tln.owner = r.owner if r.owner else r\n+\t\tif ln.is_inside_tree():\n+\t\t\tln.global_transform = gx\n+\t\tvar lns: Array = p.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))\n+\t\tvar tgt: Node = lns[clampi(index, 0, lns.size() - 1)]\n+\t\tp.move_child(ln, tgt.get_index())\n+\t\tvar li := MECM.info(ln)\n+\t\tif into != null:\n+\t\t\tli[\"parent\"] = str(MECM.info(into).get(\"id\", \"\"))\n+\t\telse:\n+\t\t\tli.erase(\"parent\")\n+\t\tln.set_meta(MECM.LAYER_META, li)\n+\t\tMECM.set_layer_info(ln, {}))\n+\n+\n+## A new empty sub-layer of layer `ln` (on top of its sub-layers) - one undo step. Its node.\n+func new_sub_layer(ln: Node3D) -> Node3D:\n+\tif not MECM.is_layer(ln) or MECM.is_ref_layer(ln):\n+\t\treturn null\n+\treturn new_layer(null, \"\", ln)\n \n \n ## A new empty layer (over `over`, else the selected objects' layer, else at the top) - one undo step. Its node.\n-func new_layer(over: Node3D = null, title := \"\") -> Node3D:\n+func new_layer(over: Node3D = null, title := \"\", parent: Node3D = null) -> Node3D:\n \tvar r := root(true)\n \tif r == null:\n \t\treturn null\n-\tif over == null:\n+\tif over == null and parent == null:\n \t\tvar so := selected_objects()\n \t\tover = MECM.layer_of(so.back()) if not so.is_empty() else null\n \tvar ids := {}\n-\tfor ln in MECM.layers(_ed()):\n+\tfor ln in MECM.tree_layers(root()):\n \t\tids[str(MECM.info(ln).get(\"id\", \"\"))] = true\n \tvar n := 1\n \twhile ids.has(\"layer#%d\" % n):\n \t\tn += 1\n \tvar made: Array = []\n \t_change(\"New layer\", func():\n-\t\tvar ln := MECM.add_layer(r, ECM.layer(\"layer#%d\" % n, title if title != \"\" else \"Layer %d\" % n))\n-\t\tif over != null and over.get_parent() == r:\n-\t\t\tr.move_child(ln, over.get_index() + 1)\n+\t\tvar ln := MECM.add_layer(r, ECM.layer(\"layer#%d\" % n, title if title != \"\" else \"Layer %d\" % n, [], {\"parent\": str(MECM.info(parent).get(\"id\", \"\"))} if parent != null else {}))\n+\t\tif parent != null and ln.get_parent() != parent:\n+\t\t\tln.get_parent().remove_child(ln)\n+\t\t\tparent.add_child(ln)\n+\t\t\tln.owner = r.owner if r.owner else r\n+\t\tif over != null and over.get_parent() == ln.get_parent():\n+\t\t\tln.get_parent().move_child(ln, over.get_index() + 1)\n \t\tmade.append(ln))\n \tvar e := _ed()\n \tif e and not made.is_empty():",
+      "added": 49,
+      "removed": 9,
+      "title": "## Layer `ln` moved to place `index` of the stack",
+      "note": "+49 -9 lines."
+     },
+     {
+      "diff": "@@ -685,7 +748,7 @@ func new_layer_from\n \t\treturn null\n \tvar r := root()\n \tvar ids := {}\n-\tfor ln in MECM.layers(_ed()):\n+\tfor ln in MECM.tree_layers(root()):\n \t\tids[str(MECM.info(ln).get(\"id\", \"\"))] = true\n \tvar n := 1\n \twhile ids.has(\"layer#%d\" % n):",
+      "added": 1,
+      "removed": 1,
+      "title": "func new_layer_from",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -757,7 +820,7 @@ func duplicate_layer\n \t_change(\"Duplicate layer %s\" % ln.name, func():\n \t\tvar l := MECM.layer_record(ln)\n \t\tvar ids := {}\n-\t\tfor x in MECM.layers(_ed()):\n+\t\tfor x in MECM.tree_layers(r):\n \t\t\tids[str(MECM.info(x).get(\"id\", \"\"))] = true\n \t\tvar lid := str(l.get(\"id\", \"layer\"))\n \t\tvar k := 2",
+      "added": 1,
+      "removed": 1,
+      "title": "func duplicate_layer",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -768,7 +831,8 @@ func duplicate_layer\n \t\tvar objs: Array = l[\"objects\"]\n \t\tl[\"objects\"] = []\n \t\tvar nl := MECM.add_layer(r, l)\n-\t\tr.move_child(nl, ln.get_index() + 1)\n+\t\tif nl.get_parent() == ln.get_parent():\n+\t\t\tnl.get_parent().move_child(nl, ln.get_index() + 1)\n \t\tfor o: Dictionary in objs:\n \t\t\to[\"id\"] = _free_id(str(o.get(\"id\", \"object\")))\n \t\t\to[\"gen\"] = \"\"",
+      "added": 2,
+      "removed": 1,
+      "title": "func duplicate_layer",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -782,19 +846,17 @@ func merge_down\n \tvar r := root()\n \tif r == null or not MECM.is_layer(ln) or MECM.is_ref_layer(ln):\n \t\treturn\n-\tvar lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))\n-\tvar i := lns.find(ln)\n-\tif i <= 0:\n+\tvar below := _below(ln)\n+\tif below == null:\n \t\treturn\n-\tvar below: Node3D = lns[i - 1]\n \t_change(\"Merge %s into %s\" % [ln.name, below.name], func():\n-\t\tfor q: Node3D in MECM.objects(ln):\n+\t\tfor q: Node3D in MECM.objects(ln) + MECM.sublayers(ln):\n \t\t\tvar gx := ln.transform * q.transform\n \t\t\tln.remove_child(q)\n \t\t\tbelow.add_child(q)\n \t\t\tq.owner = below.owner\n \t\t\tq.transform = below.transform.affine_inverse() * gx\n-\t\tr.remove_child(ln))\n+\t\tln.get_parent().remove_child(ln))\n \n \n ## Layer `ln` alone shown (every other hidden) - again: every layer shown. One undo step.",
+      "added": 4,
+      "removed": 6,
+      "title": "func merge_down",
+      "note": "+4 -6 lines."
+     },
+     {
+      "diff": "@@ -802,10 +864,12 @@ func solo\n \tvar r := root()\n \tif r == null or not MECM.is_layer(ln):\n \t\treturn\n-\tvar others: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and c != ln)\n+\tvar others: Array = (r.get_children().filter(func(c): return MECM.is_ref_layer(c)) + MECM.tree_layers(r)).filter(func(c): return c != ln and not c.is_ancestor_of(ln) and not ln.is_ancestor_of(c))\n \tvar alone: bool = ln.visible and others.all(func(c): return not (c as Node3D).visible)\n \t_change(\"Solo %s\" % ln.name, func():\n \t\tMECM.set_layer_info(ln, {\"visible\": true})\n+\t\tfor a in MECM.tree_layers(r).filter(func(c): return c.is_ancestor_of(ln)):\n+\t\t\tMECM.set_layer_info(a, {\"visible\": true})\n \t\tfor c in others:\n \t\t\tMECM.set_layer_info(c, {\"visible\": alone}))\n ",
+      "added": 3,
+      "removed": 1,
+      "title": "func solo",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -865,6 +929,8 @@ func select_layer\n \tif e == null:\n \t\treturn\n \tvar objs := MECM.objects(ln)\n+\tfor q in MECM.tree_layers(ln):   # (and its sub-layers')\n+\t\tobjs.append_array(MECM.objects(q))\n \te.model.set_meta(\"ec_active_layer\", str(ln.name))\n \tif objs.is_empty():\n \t\te.select_part(null)",
+      "added": 2,
+      "removed": 0,
+      "title": "func select_layer",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -876,10 +942,9 @@ func _free_id\n \tvar r := root()\n \tvar have := {}\n \tif r:\n-\t\tfor ln in r.get_children():\n-\t\t\tif MECM.is_layer(ln):\n-\t\t\t\tfor q in MECM.objects(ln):\n-\t\t\t\t\thave[str(MECM.eco(q).get(\"id\", \"\"))] = true\n+\t\tfor ln in MECM.tree_layers(r):\n+\t\t\tfor q in MECM.objects(ln):\n+\t\t\t\thave[str(MECM.eco(q).get(\"id\", \"\"))] = true\n \tvar stem := base\n \tvar dot := base.rfind(\".\")\n \tif dot > 0 and base.substr(dot + 1).is_valid_int():",
+      "added": 3,
+      "removed": 4,
+      "title": "func _free_id",
+      "note": "+3 -4 lines."
+     },
+     {
+      "diff": "@@ -1004,8 +1069,9 @@ func actions\n \t\t[\"ec_layer_merge_down\", \"Merge into the layer below\", \"down\", \"\", func(c): merge_down(c[\"layer\"]), func(c): _below(c[\"layer\"]) != null, \"layers_layer\"],\n \t\t[\"ec_layer_delete\", \"Delete (with its objects)\", \"delete\", \"\", func(c): delete_layer(c[\"layer\"]), func(c): not MECM.is_ref_layer(c[\"layer\"]), \"layers_layer\"],\n \t\t[\"ec_layer_new\", \"New layer\", \"add\", \"\", func(c): new_layer(c[\"layer\"] if not MECM.is_ref_layer(c[\"layer\"]) else null), func(c): true, \"layers_layer\"],\n+\t\t[\"ec_layer_new_sub\", \"New sub-layer\", \"add\", \"\", func(c): new_sub_layer(c[\"layer\"]), func(c): not MECM.is_ref_layer(c[\"layer\"]), \"layers_layer\"],\n \t\t[\"ec_obj_new_layer\", \"New layer from the selection\", \"layers\", \"\", func(c): new_layer_from(c[\"objects\"]), func(c): not (c[\"objects\"] as Array).is_empty(), \"layers_object\"],\n-\t\t[\"ec_obj_move_to\", \"Move to layer\", \"forward\", \"\", func(_c): pass, func(c): MECM.layers(_ed()).filter(func(l): return not MECM.is_ref_layer(l)).size() > 1, \"layers_object\"],\n+\t\t[\"ec_obj_move_to\", \"Move to layer\", \"forward\", \"\", func(_c): pass, func(c): MECM.tree_layers(root()).size() > 1, \"layers_object\"],\n \t\t[\"ec_obj_hide\", \"Hide / show\", \"visible\", \"\", func(c): toggle_objects(c[\"objects\"]), func(c): true, \"layers_object\"],\n \t\t[\"ec_obj_duplicate\", \"Duplicate\", \"duplicate\", \"\", func(c): duplicate_objects(c[\"objects\"]), func(c): true, \"layers_object\"],\n \t\t[\"ec_obj_delete\", \"Delete\", \"delete\", \"\", func(c): delete_objects(c[\"objects\"]), func(c): true, \"layers_object\"],",
+      "added": 2,
+      "removed": 1,
+      "title": "func actions",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -1050,7 +1116,7 @@ func _below\n \tvar r := root()\n \tif r == null or not MECM.is_layer(ln):\n \t\treturn null\n-\tvar lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))\n+\tvar lns: Array = ln.get_parent().get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))\n \tvar i := lns.find(ln)\n \treturn lns[i - 1] if i > 0 else null\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _below",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1074,10 +1140,19 @@ func menu_for\n \t\t\tok = ok and str(a[0]) in [\"ec_layer_select\", \"ec_layer_hide\", \"ec_layer_solo\", \"ec_layer_new\"]\n \t\tvar ic: Texture2D = EditorIcons.get_icon(str(a[2]))\n \t\tif str(a[0]) == \"ec_obj_move_to\":\n-\t\t\tvar lns: Array = layer_nodes().filter(func(l): return not MECM.is_ref_layer(l))\n+\t\t\tvar lns: Array = []\n+\t\t\tfor t in layer_nodes().filter(func(l): return not MECM.is_ref_layer(l)):\n+\t\t\t\tlns.append(t)\n+\t\t\t\tvar subs := MECM.tree_layers(t)\n+\t\t\t\tlns.append_array(subs)\n \t\t\tset_meta(\"move_targets\", lns)\n \t\t\tfor k in lns.size():\n-\t\t\t\tsub.add_item(str(MECM.info(lns[k]).get(\"name\", lns[k].name)), k)\n+\t\t\t\tvar depth := 0\n+\t\t\t\tvar q: Node = MECM.parent_layer(lns[k])\n+\t\t\t\twhile q != null:\n+\t\t\t\t\tdepth += 1\n+\t\t\t\t\tq = MECM.parent_layer(q)\n+\t\t\t\tsub.add_item(\"    \".repeat(depth) + str(MECM.info(lns[k]).get(\"name\", lns[k].name)), k)\n \t\t\t\tsub.set_item_disabled(k, lns[k] == c[\"layer\"])\n \t\t\tmenu.add_submenu_node_item(str(a[1]), sub, i)\n \t\t\tmenu.set_item_disabled(menu.get_item_count() - 1, not ok)",
+      "added": 11,
+      "removed": 2,
+      "title": "func menu_for",
+      "note": "+11 -2 lines."
+     },
+     {
+      "diff": "@@ -1128,7 +1203,7 @@ func _can_drop\n func _can_drop(at: Vector2, data: Variant) -> bool:\n \tif not data is Dictionary or not str(data.get(\"kind\", \"\")) in [\"layers\", \"objects\"]:\n \t\treturn false\n-\ttree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | (Tree.DROP_MODE_ON_ITEM if data[\"kind\"] == \"objects\" else 0)\n+\ttree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | Tree.DROP_MODE_ON_ITEM   # (a layer onto a layer: nested in it)\n \tvar it := tree.get_item_at_position(at)\n \tif it == null:\n \t\treturn true",
+      "added": 1,
+      "removed": 1,
+      "title": "func _can_drop",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1155,22 +1230,28 @@ func _drop\n \t\tif target != null:\n \t\t\tmove_objects(data[\"nodes\"], target, index)\n \t\treturn\n-\t# a layer: the tree shows the top first - dropping above a row puts it over that layer\n+\t# a layer: onto a layer - nested in it; between rows - beside that row's layer (in its parent; the tree shows the top\n+\t# first: above a row puts it over that layer)\n \tvar ln: Node3D = data[\"node\"]\n \tif not d is Dictionary:\n-\t\tmove_layer(ln, 1 << 20)\n+\t\tnest_layer(ln, null)\n \t\treturn\n \tvar over: Node3D = d[\"node\"] if d[\"kind\"] == \"layer\" else MECM.layer_of(d[\"node\"])\n-\tvar r := root()\n-\tvar lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c))\n-\tvar i := lns.find(over)\n-\tif i < 0 or over == ln:\n+\tif over == null or over == ln or ln.is_ancestor_of(over):\n \t\treturn\n-\tvar j := lns.find(ln)\n-\tvar to := i + (1 if sec < 0 else 0)   # (above it: over it in the stack)\n-\tif j < to:\n-\t\tto -= 1\n-\tmove_layer(ln, to)\n+\tif sec == 0 and d[\"kind\"] == \"layer\":\n+\t\tnest_layer(ln, over)\n+\t\treturn\n+\tvar p := MECM.parent_layer(over)\n+\tvar sibs: Array = over.get_parent().get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))\n+\tvar to: int = sibs.find(over) + (1 if sec < 0 else 0)   # (above it: over it in the stack)\n+\tif ln.get_parent() == over.get_parent():\n+\t\tvar j := sibs.find(ln)\n+\t\tif j < to:\n+\t\t\tto -= 1\n+\t\tmove_layer(ln, to)\n+\telse:\n+\t\tnest_layer(ln, p, to)\n \n \n # --- Each layer's weight: a slider on its row ------------------------------------------------------------",
+      "added": 17,
+      "removed": 11,
+      "title": "func _drop",
+      "note": "+17 -11 lines."
+     },
+     {
+      "diff": "@@ -1238,12 +1319,17 @@ func _place_sliders\n \to.size = tree.size\n \tvar rows_at := {}\n \tvar top := tree.get_root()\n-\tvar it := top.get_first_child() if top else null\n-\twhile it:\n-\t\tvar d: Variant = it.get_metadata(0)\n-\t\tif d is Dictionary and d[\"kind\"] == \"layer\" and not bool(d.get(\"reference\", false)) and is_instance_valid(d[\"node\"]):\n-\t\t\trows_at[d[\"node\"]] = it\n-\t\tit = it.get_next()\n+\tvar todo: Array = [top] if top else []\n+\twhile not todo.is_empty():   # (the layer rows shown: a sub-layer's when its parents are open)\n+\t\tvar p: TreeItem = todo.pop_back()\n+\t\tvar it := p.get_first_child()\n+\t\twhile it:\n+\t\t\tvar d: Variant = it.get_metadata(0)\n+\t\t\tif d is Dictionary and d[\"kind\"] == \"layer\" and not bool(d.get(\"reference\", false)) and is_instance_valid(d[\"node\"]):\n+\t\t\t\trows_at[d[\"node\"]] = it\n+\t\t\t\tif not it.collapsed:\n+\t\t\t\t\ttodo.append(it)\n+\t\t\tit = it.get_next()\n \tfor c in o.get_children():\n \t\tif not rows_at.has(c.get_meta(\"layer\")):\n \t\t\to.remove_child(c)",
+      "added": 11,
+      "removed": 6,
+      "title": "func _place_sliders",
+      "note": "+11 -6 lines."
+     }
+    ],
+    "added": 190,
+    "removed": 104
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_model.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -775,6 +775,7 @@ func after_rebuild\n \tr.remove_meta(\"ec_pending\")\n \tif pend is Dictionary and (pend as Dictionary).get(\"model\") is Dictionary:\n \t\tvar gen: Dictionary = MECM.stamp_gen(pend[\"model\"], str(m.adapter.get(\"id\", \"\")))\n+\t\tload(\"res://scripts/world/ecurve/ec_model.gd\").group_by_kind(gen)   # (sub-layers of like objects: every look's model)\n \t\tvar rec: Dictionary = ed.model.get_meta(\"ec_recipe_keep\", {})\n \t\ted.model.remove_meta(\"ec_recipe_keep\")\n \t\tr.remove_meta(MECM.LAYER_META)",
+      "added": 1,
+      "removed": 0,
+      "title": "func after_rebuild",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_io.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -71,6 +71,8 @@ static func layer_to_json\n \t\t\"xf\": xf_arr(l.get(\"xf\", Transform3D.IDENTITY)), \"part\": str(l.get(\"part\", \"\")), \"pivot\": enc(l.get(\"pivot\", {})), \"objects\": objs}\n \tif l.has(\"weight\") and float(l[\"weight\"]) != 1.0:\n \t\tout[\"weight\"] = float(l[\"weight\"])\n+\tif str(l.get(\"parent\", \"\")) != \"\":\n+\t\tout[\"parent\"] = str(l[\"parent\"])\n \treturn out\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func layer_to_json",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -84,6 +86,8 @@ static func layer_of_json\n \t\t\"xf\": xf_of(d.get(\"xf\")), \"part\": str(d.get(\"part\", \"\")), \"pivot\": pv if pv is Dictionary else {}, \"objects\": objs}\n \tif d.has(\"weight\"):\n \t\tout[\"weight\"] = float(d[\"weight\"])\n+\tif str(d.get(\"parent\", \"\")) != \"\":\n+\t\tout[\"parent\"] = str(d[\"parent\"])\n \treturn out\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func layer_of_json",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_model.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -3,7 +3,10 @@ ## \n ## (ec_object.gd), one mesh a layer, booleans only inside a layer.\n ##   ECM = {\"format\": \"ecm\", \"v\": 2, \"name\", \"layers\": [ECL...], \"guides\": [construction curves], \"rig\": {...}}\n ##   ECL = {\"id\" (\"body\" / \"part:<instance>\" / \"glass\"), \"name\", \"visible\", \"locked\", \"xf\": Transform3D, \"part\", \"pivot\": {},\n-##          \"objects\": [ECO...], \"weight\": 0..1 (optional, 1)}\n+##          \"objects\": [ECO...], \"weight\": 0..1 (optional, 1), \"parent\": a layer id (optional - a sub-layer)}\n+## Sub-layers (nested to any depth, listed in the same flat array; old files: no \"parent\", all at the top) organise:\n+## visibility, lock and weight cascade down; a sub-layer without a part of its own (or the parent's) is meshed - and\n+## takes part in booleans - with its nearest \"unit\" ancestor (a top layer, or one with a part of its own: a moving part).\n ## Here: making them, finding objects and layers, moving objects between layers (placed where they were), a recipe\n ## (format 2, Recipes) applied to a generator's model, the layer weights' blend, and the model flattened for the mesher.\n ## Plain data, any thread. No class name: `const ECM := preload(\"res://scripts/world/ecurve/ec_model.gd\")`.",
+      "added": 4,
+      "removed": 1,
+      "title": "##",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -38,6 +41,8 @@ static func layer\n \t\t\"xf\": opts.get(\"xf\", Transform3D.IDENTITY), \"part\": str(opts.get(\"part\", \"\")), \"pivot\": opts.get(\"pivot\", {}), \"objects\": objects}\n \tif opts.has(\"weight\"):\n \t\tl[\"weight\"] = float(opts[\"weight\"])\n+\tif str(opts.get(\"parent\", \"\")) != \"\":\n+\t\tl[\"parent\"] = str(opts[\"parent\"])\n \treturn l\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func layer",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -211,6 +216,11 @@ static func apply_recipe\n \t\t\t\tls[i][\"visible\"] = bool(rec[\"visible\"])\n \t\t\tif rec.has(\"locked\"):\n \t\t\t\tls[i][\"locked\"] = bool(rec[\"locked\"])\n+\t\t\tif rec.has(\"parent\"):   # (nested or taken out by hand: \"\" the top)\n+\t\t\t\tif str(rec[\"parent\"]) == \"\":\n+\t\t\t\t\tls[i].erase(\"parent\")\n+\t\t\t\telse:\n+\t\t\t\t\tls[i][\"parent\"] = str(rec[\"parent\"])\n \tvar ws: Dictionary = r.get(\"weights\", {}) if r.get(\"weights\") is Dictionary else {}\n \tfor l in ls:\n \t\tif ws.has(str(l.get(\"id\", \"\"))):",
+      "added": 5,
+      "removed": 0,
+      "title": "static func apply_recipe",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -341,7 +351,8 @@ ## visible layers take part \n ## visible layers take part (hidden ones are kept, untouched); a blended object stays in its stack's bottom layer, its\n ## keys leave theirs; objects left out (no match, weight under 0.5) leave too. A copy.\n static func blend(ecm: Dictionary, weights := {}) -> Dictionary:\n-\tvar out := copy(ecm)\n+\tvar out := cascaded(ecm, weights)\n+\tweights = {}\n \tvar ls: Array = out[\"layers\"]\n \tvar occ := {}   # id -> [[layer index, object index]...], bottom first\n \tvar order: Array = []",
+      "added": 2,
+      "removed": 1,
+      "title": "## visible layers take part",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -417,14 +428,170 @@ static func flatten\n static func flatten(ecm: Dictionary, opts := {}) -> Array:\n \tvar b := blend(ecm, opts.get(\"weights\", {}))\n \tvar out: Array = []\n+\tvar at := {}   # unit id -> index in out\n \tfor l in b[\"layers\"]:\n+\t\tvar u := unit_of(b, str(l.get(\"id\", \"\")))\n+\t\tvar ul: Dictionary = find_layer(b, u)\n+\t\tif not at.has(u):\n+\t\t\tif not bool(ul.get(\"visible\", true)):\n+\t\t\t\tcontinue\n+\t\t\tat[u] = out.size()\n+\t\t\tout.append({\"id\": u, \"name\": str(ul.get(\"name\", \"\")), \"part\": str(ul.get(\"part\", \"\")), \"pivot\": ul.get(\"pivot\", {}),\n+\t\t\t\t\"xf\": ul.get(\"xf\", Transform3D.IDENTITY), \"objects\": []})\n \t\tif not bool(l.get(\"visible\", true)):\n \t\t\tcontinue\n-\t\tvar objs: Array = []\n+\t\tvar rel := rel_xf(b, str(l.get(\"id\", \"\")), u)   # (a sub-layer's own place, under its unit's)\n+\t\tvar objs: Array = out[at[u]][\"objects\"]\n \t\tfor o in l.get(\"objects\", []):\n \t\t\tif bool(o.get(\"hidden\", false)):\n \t\t\t\tcontinue\n-\t\t\tobjs.append(ECO.mirrored(o) if bool(opts.get(\"mirror\", false)) and int(o.get(\"mirror\", 0)) != 0 else o)\n-\t\tout.append({\"id\": str(l.get(\"id\", \"\")), \"name\": str(l.get(\"name\", \"\")), \"part\": str(l.get(\"part\", \"\")), \"pivot\": l.get(\"pivot\", {}),\n-\t\t\t\"xf\": l.get(\"xf\", Transform3D.IDENTITY), \"objects\": objs})\n+\t\t\tvar q: Dictionary = ECO.mirrored(o) if bool(opts.get(\"mirror\", false)) and int(o.get(\"mirror\", 0)) != 0 else o\n+\t\t\tif rel != Transform3D.IDENTITY:\n+\t\t\t\tq = q.duplicate()\n+\t\t\t\tq[\"xf\"] = rel * (q.get(\"xf\", Transform3D.IDENTITY) as Transform3D)\n+\t\t\tobjs.append(q)\n+\t# (an empty group layer - only organising - isn't a layer of the mesh; an empty top layer is, as ever)\n+\treturn out.filter(func(L): return not (L[\"objects\"] as Array).is_empty() or (str(find_layer(b, str(L[\"id\"])).get(\"parent\", \"\")) == \"\" and not str(L[\"id\"]).begins_with(\"group:\")))\n+\n+\n+# --- Sub-layers -----------------------------------------------------------------------------------\n+\n+## Layer `id`'s parent id (\"\" - a top layer, or none such).\n+static func parent_of(ecm: Dictionary, id: String) -> String:\n+\tvar p := str(find_layer(ecm, id).get(\"parent\", \"\"))\n+\treturn p if p != id and not find_layer(ecm, p).is_empty() else \"\"\n+\n+\n+## The layer `id` is meshed with: itself if it's a top layer or has a part of its own, else its parent's unit.\n+static func unit_of(ecm: Dictionary, id: String) -> String:\n+\tvar cur := id\n+\tfor i in 64:   # (a cycle in a hand-edited file: cut)\n+\t\tvar p := parent_of(ecm, cur)\n+\t\tif p == \"\":\n+\t\t\treturn cur\n+\t\tvar part := str(find_layer(ecm, cur).get(\"part\", \"\"))\n+\t\tif p.begins_with(\"group:\") or (part != \"\" and part != str(find_layer(ecm, p).get(\"part\", \"\"))):\n+\t\t\treturn cur   # (a group's layers each their own; a sub-layer of a part of its own: a moving part)\n+\t\tcur = p\n+\treturn cur\n+\n+\n+## Layer `id`'s place relative to its ancestor `top` (the sub-layers' xf between them).\n+static func rel_xf(ecm: Dictionary, id: String, top: String) -> Transform3D:\n+\tvar t := Transform3D.IDENTITY\n+\tvar cur := id\n+\tfor i in 64:\n+\t\tif cur == top or cur == \"\":\n+\t\t\tbreak\n+\t\tt = (find_layer(ecm, cur).get(\"xf\", Transform3D.IDENTITY) as Transform3D) * t\n+\t\tcur = parent_of(ecm, cur)\n+\treturn t\n+\n+\n+## A copy with visibility, lock and weight cascaded down the sub-layers (`weights` - {layer id: w} - applied first).\n+static func cascaded(ecm: Dictionary, weights := {}) -> Dictionary:\n+\tvar out := copy(ecm)\n+\tvar eff := {}\n+\tvar walk := func(id: String, f: Callable) -> Array:\n+\t\tif eff.has(id):\n+\t\t\treturn eff[id]\n+\t\tvar l := find_layer(out, id)\n+\t\teff[id] = [true, false, 1.0]   # (a cycle: stops here)\n+\t\tvar p := parent_of(out, id)\n+\t\tvar up: Array = f.call(p, f) if p != \"\" else [true, false, 1.0]\n+\t\tvar r := [bool(up[0]) and bool(l.get(\"visible\", true)), bool(up[1]) or bool(l.get(\"locked\", false)), float(up[2]) * weight_of(l, weights)]\n+\t\teff[id] = r\n+\t\treturn r\n+\tfor l in out[\"layers\"]:\n+\t\tvar r: Array = walk.call(str(l.get(\"id\", \"\")), walk)\n+\t\tl[\"visible\"] = r[0]\n+\t\tl[\"locked\"] = r[1]\n+\t\tif r[2] != 1.0 or l.has(\"weight\"):\n+\t\t\tl[\"weight\"] = r[2]\n \treturn out\n+\n+\n+## An object's kind from its name or a layer's id: numbers, sides (L / R, _l / _r, left / right), indices (\"#2\", \".3\")\n+## and paths stripped, plural - \"part:fins#L\" and \"fin_2_r\" are both \"fins\".\n+static func kind_of(name: String) -> String:\n+\tvar s := name.to_lower().trim_prefix(\"part:\").trim_prefix(\"group:\").get_slice(\"#\", 0).get_file()\n+\tvar keep: PackedStringArray = []\n+\tfor t in s.replace(\"-\", \"_\").replace(\".\", \"_\").replace(\" \", \"_\").replace(\"(\", \"_\").replace(\")\", \"_\").split(\"_\", false):\n+\t\tvar w := t.rstrip(\"0123456789\")\n+\t\tif w == \"\" or w in [\"l\", \"r\", \"left\", \"right\", \"port\", \"starboard\"]:\n+\t\t\tcontinue\n+\t\tkeep.append(w)\n+\tif keep.is_empty():\n+\t\treturn \"\"\n+\tvar k := \"_\".join(keep)\n+\tif k.ends_with(\"s\"):\n+\t\treturn k\n+\tif k.ends_with(\"x\") or k.ends_with(\"ch\") or k.ends_with(\"sh\"):\n+\t\treturn k + \"es\"\n+\tif k.ends_with(\"y\") and k.length() > 1 and not k[k.length() - 2] in \"aeiou\":\n+\t\treturn k.left(-1) + \"ies\"\n+\treturn k + \"s\"\n+\n+\n+## `ecm` grouped by kind (one helper for every look's model - Morpheas shows every port so): top layers of one kind\n+## (\"part:fins#L\", \"part:fins#R\") under a group layer \"group:fins\" (no objects, no part - each stays its own part);\n+## inside a layer, objects of one kind (two or more, not all of them) in a sub-layer \"<layer>/<kind>\" of the layer's\n+## part. A group of one stays where it is. Objects keep their ids (recipes find them anywhere). In place; returns it.\n+static func group_by_kind(ecm: Dictionary) -> Dictionary:\n+\tvar ls: Array = ecm.get(\"layers\", [])\n+\tvar out: Array = []\n+\tvar has_kids := {}\n+\tfor l in ls:\n+\t\tif str(l.get(\"parent\", \"\")) != \"\":\n+\t\t\thas_kids[str(l[\"parent\"])] = true\n+\t# objects within each layer (not one already nested by hand)\n+\tfor l: Dictionary in ls:\n+\t\tout.append(l)\n+\t\tvar lid := str(l.get(\"id\", \"\"))\n+\t\tif has_kids.has(lid):\n+\t\t\tcontinue\n+\t\tvar by := {}\n+\t\tvar order: Array = []\n+\t\tfor o in l.get(\"objects\", []):\n+\t\t\tvar k := kind_of(str(o.get(\"name\", o.get(\"id\", \"\"))))\n+\t\t\tif k == \"\":\n+\t\t\t\tcontinue\n+\t\t\tif not by.has(k):\n+\t\t\t\tby[k] = []\n+\t\t\t\torder.append(k)\n+\t\t\t(by[k] as Array).append(o)\n+\t\tvar n: int = (l.get(\"objects\", []) as Array).size()\n+\t\tfor k in order:\n+\t\t\tvar g: Array = by[k]\n+\t\t\tif g.size() < 2 or g.size() == n:\n+\t\t\t\tcontinue\n+\t\t\tvar sub := layer(lid + \"/\" + k, k.capitalize(), g, {\"part\": str(l.get(\"part\", \"\")), \"parent\": lid})\n+\t\t\tl[\"objects\"] = (l[\"objects\"] as Array).filter(func(o): return not o in g)\n+\t\t\tout.append(sub)\n+\t# top layers of one kind under a group\n+\tvar tops := {}\n+\tvar torder: Array = []\n+\tfor l in out:\n+\t\tif str(l.get(\"parent\", \"\")) != \"\" or str(l.get(\"id\", \"\")) in [\"body\", \"glass\"]:\n+\t\t\tcontinue\n+\t\tvar k := kind_of(str(l.get(\"id\", \"\")))\n+\t\tif k == \"\":\n+\t\t\tcontinue\n+\t\tif not tops.has(k):\n+\t\t\ttops[k] = []\n+\t\t\ttorder.append(k)\n+\t\t(tops[k] as Array).append(l)\n+\tvar final: Array = []\n+\tvar placed := {}\n+\tfor l in out:\n+\t\tvar lid := str(l.get(\"id\", \"\"))\n+\t\tvar k := kind_of(lid) if str(l.get(\"parent\", \"\")) == \"\" else \"\"\n+\t\tif k != \"\" and tops.has(k) and (tops[k] as Array).size() >= 2 and l in tops[k]:\n+\t\t\tvar gid := \"group:\" + k\n+\t\t\tif not placed.has(gid) and find_layer({\"layers\": out}, gid).is_empty():\n+\t\t\t\tplaced[gid] = true\n+\t\t\t\tfinal.append(layer(gid, k.capitalize(), [], {}))\n+\t\t\tl[\"parent\"] = gid\n+\t\tfinal.append(l)\n+\tecm[\"layers\"] = final\n+\treturn ecm",
+      "added": 160,
+      "removed": 4,
+      "title": "static func flatten",
+      "note": "+160 -4 lines."
+     }
+    ],
+    "added": 173,
+    "removed": 6
+   },
+   {
+    "path": "tests/test_morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -2080,14 +2080,18 @@ func test_layers_tool\n \tvar rows: Array = L.rows()\n \tvar lrows := rows.filter(func(x): return x[\"kind\"] == \"layer\")\n \tvar orows := rows.filter(func(x): return x[\"kind\"] == \"object\")\n-\tcheck(lrows.size() == 2 and lrows[0][\"node\"] == ls[1], \"a row a layer, the top one first\")\n-\tcheck(orows.size() == MECM.objects(ls[0]).size() + MECM.objects(ls[1]).size(), \"a row an object (%d)\" % orows.size())\n+\tvar subs: Array = MECM.tree_layers(ls[0])\n+\tcheck(subs.size() >= 2 and subs.all(func(q): return MECM.parent_layer(q) == ls[0]), \"the body's posts and roundels grouped in sub-layers by kind\")\n+\tcheck(lrows.size() == 2 + subs.size() and lrows[0][\"node\"] == ls[1] and lrows[1][\"node\"] == ls[0], \"a row a layer (sub-layers nested), the top one first\")\n+\tcheck(orows.size() == MECM.unit_objects(ls[0]).size() + MECM.objects(ls[1]).size(), \"a row an object (%d)\" % orows.size())\n \tcheck(orows.all(func(x): return x[\"state\"] == 0 and not x[\"red\"]), \"every object neutral, none red\")\n \tcheck(L.weight_slider(ls[0]) != null, \"a weight slider on a layer's row\")\n \tvar body: Node3D = ls[0]\n-\tvar objs: Array = MECM.objects(body)\n-\tvar shell: MeshInstance3D = objs[0]\n-\tvar post: MeshInstance3D = objs[1]\n+\tvar objs: Array = MECM.unit_objects(body)\n+\tvar shell: MeshInstance3D = MECM.objects(body)[0]\n+\tvar post: MeshInstance3D = objs.filter(func(q): return str(MECM.eco(q).get(\"name\", \"\")).begins_with(\"post\")).front()\n+\tvar posts: Node3D = MECM.layer_of(post)\n+\tcheck(posts != body and MECM.parent_layer(posts) == body, \"a post in the body's Posts sub-layer\")\n \t# the selection: a layer row = its objects\n \tL.select_layer(body)\n \tawait tree.process_frame",
+      "added": 9,
+      "removed": 5,
+      "title": "func test_layers_tool",
+      "note": "+9 -5 lines."
+     },
+     {
+      "diff": "@@ -2116,7 +2120,20 @@ func test_layers_tool\n \tL.move_objects([post], ls[1])\n \tcheck(MECM.layer_of(post) == ls[1], \"moved to part:lid\")\n \ted.undo()\n-\tcheck(MECM.layer_of(MECM.objects(body)[1]) == body, \"undo: back in the body\")\n+\tcheck(MECM.layer_of(post) == posts, \"undo: back in its sub-layer\")\n+\t# a new sub-layer; a layer dragged onto another (nested), then out (un-nested) - each one undo step\n+\tvar sub: Node3D = L.new_sub_layer(ls[1])\n+\tcheck(sub != null and MECM.parent_layer(sub) == ls[1], \"New sub-layer: in the lid's layer\")\n+\ted.undo()\n+\tcheck(not is_instance_valid(sub) or not sub.is_inside_tree(), \"undo: gone\")\n+\tL.nest_layer(posts, ls[1])\n+\tcheck(MECM.parent_layer(posts) == ls[1] and str(MECM.layer_record(posts).get(\"parent\", \"\")) == \"part:lid\", \"nested in the lid's layer\")\n+\ted.undo()\n+\tcheck(MECM.parent_layer(posts) == body, \"undo: back in the body\")\n+\tL.nest_layer(posts, null)\n+\tcheck(MECM.parent_layer(posts) == null and MECM.layers(ed).has(posts), \"un-nested: a top layer\")\n+\ted.undo()\n+\tcheck(MECM.parent_layer(posts) == body, \"undo: nested again\")\n \t# the weight\n \tL.set_weight(ls[1], 0.5)\n \tawait tree.process_frame",
+      "added": 14,
+      "removed": 1,
+      "title": "func test_layers_tool",
+      "note": "+14 -1 lines."
+     }
+    ],
+    "added": 23,
+    "removed": 6
+   },
+   {
+    "path": "tests/test_morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -222,3 +222,118 @@ func test_active_layer\n \ted.model.set_meta(\"ec_active_layer\", str(MECM.layers(ed)[0].name))\n \tcheck(MECM.active_layer(ed) == MECM.layers(ed)[0], \"the picked one\")\n \ted.free()\n+\n+\n+# --- Sub-layers: layers nest; each look's objects grouped by kind -------------------------------------------\n+\n+## What the mesh is made of, unit by unit: {unit id: [object ids with their places]} - the same grouped or not.\n+func _units(ecm: Dictionary) -> Dictionary:\n+\tvar out := {}\n+\tfor L: Dictionary in ECM.flatten(ecm):\n+\t\tvar ids: Array = (L[\"objects\"] as Array).map(func(o): return \"%s@%s\" % [o[\"id\"], ((o.get(\"xf\", Transform3D.IDENTITY) as Transform3D).origin * 1000.0).round()])\n+\t\tids.sort()\n+\t\tout[str(L[\"id\"])] = [ids, str(L[\"part\"])]\n+\treturn out\n+\n+\n+func test_kind_of_names() -> void:\n+\tfor pair in [[\"part:fins#L\", \"fins\"], [\"fin_2_r\", \"fins\"], [\"Leg.3\", \"legs\"], [\"left wing\", \"wings\"], [\"post\", \"posts\"],\n+\t\t\t[\"box\", \"boxes\"], [\"body/battery\", \"batteries\"], [\"engines#0\", \"engines\"], [\"7\", \"\"]]:\n+\t\tcheck_eq(ECM.kind_of(pair[0]), pair[1], \"kind of %s\" % pair[0])\n+\n+\n+func test_grouped_crate_meshes_the_same() -> void:\n+\tvar gen: Dictionary = load(CRATE).build(1, {})[\"model\"]\n+\tvar flat := _units(gen)\n+\tvar g: Dictionary = ECM.group_by_kind(ECM.copy(gen))\n+\tvar ids: Array = (g[\"layers\"] as Array).map(func(l): return str(l[\"id\"]))\n+\tcheck(\"body/posts\" in ids and \"body/roundels\" in ids, \"the crate's posts and roundels each a sub-layer (%s)\" % str(ids))\n+\tcheck_eq(ECM.parent_of(g, \"body/posts\"), \"body\", \"under the body\")\n+\tcheck(ECM.find_layer(g, \"body/posts\")[\"objects\"].size() >= 2, \"the posts together\")\n+\tcheck_eq(ECM.find_layer(g, \"body\")[\"objects\"].map(func(o): return ECM.kind_of(str(o[\"name\"]))), [\"shells\"], \"a group of one stays (the shell)\")\n+\tcheck_eq(_units(g), flat, \"flatten: the same units, the same objects in the same places\")\n+\tcheck_eq(ECM.objects(g).size(), ECM.objects(gen).size(), \"no object lost\")\n+\t# saved and read back: the parents kept; an old flat file still loads flat\n+\tvar IO: GDScript = load(\"res://scripts/world/ecurve/ec_io.gd\")\n+\tvar back: Dictionary = IO.model_of_json(JSON.parse_string(JSON.stringify(IO.model_to_json(g))))\n+\tcheck_eq(ECM.parent_of(back, \"body/roundels\"), \"body\", \"the parent through the file\")\n+\tcheck_eq(_units(back), flat, \"read back: the same mesh\")\n+\tvar old: Dictionary = IO.model_of_json(JSON.parse_string(JSON.stringify(IO.model_to_json(gen))))\n+\tcheck((old[\"layers\"] as Array).all(func(l): return str(l.get(\"parent\", \"\")) == \"\"), \"a flat file loads flat\")\n+\t# a recipe finds its objects by id wherever they're grouped\n+\tvar post: Dictionary = ECM.find_layer(g, \"body/posts\")[\"objects\"][0]\n+\tvar r := {\"format\": 2, \"overrides\": {str(post[\"id\"]): post.merged({\"state\": 2}, true)}}\n+\tvar applied: Dictionary = ECM.apply_recipe(ECM.copy(g), r)\n+\tcheck_eq(int(ECM.find(applied, str(post[\"id\"]))[\"object\"].get(\"state\", 0)), 2, \"the recipe applied to a grouped object\")\n+\n+\n+func test_sub_layers_cascade() -> void:\n+\tvar g: Dictionary = ECM.group_by_kind(ECM.copy(load(CRATE).build(1, {})[\"model\"]))\n+\tfor l: Dictionary in g[\"layers\"]:\n+\t\tif str(l[\"id\"]) == \"body\":\n+\t\t\tl[\"visible\"] = false\n+\t\t\tl[\"weight\"] = 0.5\n+\t\t\tl[\"locked\"] = true\n+\tvar c: Dictionary = ECM.cascaded(g)\n+\tvar sub: Dictionary = ECM.find_layer(c, \"body/posts\")\n+\tcheck(not bool(sub[\"visible\"]) and bool(sub[\"locked\"]) and is_equal_approx(float(sub.get(\"weight\", 1.0)), 0.5), \"a hidden, locked, half-weight layer: its sub-layers so\")\n+\tcheck(not ECM.flatten(g).any(func(L): return str(L[\"id\"]) == \"body\"), \"hidden: none of it meshed\")\n+\n+\n+func test_scene_nests_and_booleans_cross_sub_layers() -> void:\n+\tMECM.warm_table()\n+\tvar ed := FakeEd.new()\n+\ted.model = Node3D.new()\n+\ted.add_child(ed.model)\n+\ttree.root.add_child(ed)\n+\tvar r := Node3D.new()\n+\ted.model.add_child(r)\n+\tvar gen: Dictionary = ECM.group_by_kind(MECM.stamp_gen(load(CRATE).build(1, {})[\"model\"], \"ec_crate\"))\n+\tr.set_meta(MECM.GEN_META, gen)\n+\tr.set_meta(MECM.ASSET_META, \"ec_crate\")\n+\tMECM.build(r, ECM.copy(gen), MECM.premesh(gen))\n+\tawait _wait(ed)\n+\tvar body: Node3D = MECM.layers(ed).filter(func(l): return str(MECM.info(l)[\"id\"]) == \"body\")[0]\n+\tvar subs := MECM.sublayers(body)\n+\tcheck(subs.size() == 2 and subs.all(func(q): return not MECM.is_unit(q) and MECM.unit_of(q) == body), \"sub-layer nodes under the body, meshed with it\")\n+\tcheck_eq(MECM.to_ecm(r)[\"layers\"].map(func(l): return str(l.get(\"parent\", \"\"))), gen[\"layers\"].map(func(l): return str(l.get(\"parent\", \"\"))), \"read back: the same nesting\")\n+\tcheck(Recipes.is_empty(MECM.recipe_of(r)), \"nothing changed: an empty recipe\")\n+\tvar shell: MeshInstance3D = MECM.objects(body)[0]\n+\tvar post: MeshInstance3D = MECM.objects(subs[0])[0]\n+\tMECM.set_eco(shell, MECM.with(MECM.eco(shell), {\"state\": ECO.POSITIVE}))\n+\tMECM.set_eco(post, MECM.with(MECM.eco(post), {\"state\": ECO.NEGATIVE}))\n+\tMECM.check(ed)\n+\tawait _wait(ed)\n+\tcheck(MECM.bool_view(body) != null, \"a positive in the layer, a negative in its sub-layer: the body's booleans\")\n+\ted.free()\n+\n+\n+func test_grouping_over_a_ship_a_creature_and_a_town() -> void:\n+\tEngine.set_meta(\"ship_ec\", true)\n+\tvar ship: Dictionary = EmpireHulls.design(\"minoa\", false, 0, EmpireHulls.SMALL).get(\"ecm\", {})\n+\tEngine.set_meta(\"ship_ec\", false)\n+\tvar CEC: GDScript = load(\"res://scripts/world/life/creature_ec.gd\")\n+\tCEC.set_on(true)\n+\tvar fox: Dictionary = CosmosFox.build_parts({}).get(\"ecm\", {})\n+\tCEC.set_on(false)\n+\tEngine.set_meta(\"town_ec\", true)\n+\tvar town: Dictionary = CosmosTown._make(\"village\", 7, \"minoa\").get(\"ecm\", {})\n+\tEngine.set_meta(\"town_ec\", false)\n+\tfor pair in [[\"ship\", ship], [\"fox\", fox], [\"town\", town]]:\n+\t\tvar tag: String = pair[0]\n+\t\tvar m: Dictionary = pair[1]\n+\t\tcheck(not m.is_empty(), \"%s: its model\" % tag)\n+\t\tif m.is_empty():\n+\t\t\tcontinue\n+\t\tvar g: Dictionary = ECM.group_by_kind(ECM.copy(m))\n+\t\tcheck(_units(g) == _units(m), \"%s: grouped, the same mesh (units %s vs %s)\" % [tag, _units(g).keys(), _units(m).keys()])\n+\t\tcheck_eq(ECM.objects(g).size(), ECM.objects(m).size(), \"%s: no object lost\" % tag)\n+\t\tcheck_eq(ECM.validate(g), \"\", \"%s: valid\" % tag)\n+\t\tvar nested := (g[\"layers\"] as Array).filter(func(l): return str(l.get(\"parent\", \"\")) != \"\")\n+\t\tcheck(not nested.is_empty(), \"%s: something grouped (%d layers, %d nested)\" % [tag, g[\"layers\"].size(), nested.size()])\n+\t\tfor l: Dictionary in g[\"layers\"]:   # (a group a kind, of two or more)\n+\t\t\tvar kids := (g[\"layers\"] as Array).filter(func(q): return str(q.get(\"parent\", \"\")) == str(l[\"id\"]))\n+\t\t\tif str(l[\"id\"]).begins_with(\"group:\"):\n+\t\t\t\tcheck(kids.size() >= 2 and kids.all(func(q): return ECM.kind_of(str(q[\"id\"])) == ECM.kind_of(str(l[\"id\"]))), \"%s: %s holds its kind\" % [tag, l[\"id\"]])\n+\tvar fins := ECM.find_layer(ECM.group_by_kind(ECM.copy(ship)), \"group:fins\")\n+\tcheck(not fins.is_empty(), \"the ship's fins grouped\")",
+      "added": 115,
+      "removed": 0,
+      "title": "func test_active_layer",
+      "note": "+115 -0 lines."
+     }
+    ],
+    "added": 115,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_recipes.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sub-layers: layers nest; every look's objects grouped by kind.",
+    "hunks": [
+     {
+      "diff": "@@ -248,10 +248,12 @@ func test_reroll_keeps_the_layer\n \tvar ed: Control = m.model.ed\n \tvar body: Node3D = MECM.layers(ed)[0]\n \tvar lid: Node3D = MECM.layers(ed)[1]\n-\tvar objs: Array = MECM.objects(body)\n-\tvar shell: MeshInstance3D = objs[0]\n-\tvar post: MeshInstance3D = objs[1]\n-\tvar roundel: MeshInstance3D = objs[5]\n+\tvar objs: Array = MECM.unit_objects(body)   # (with its sub-layers' - posts and roundels grouped by kind)\n+\tvar named := func(n: String) -> MeshInstance3D: return objs.filter(func(q): return str(MECM.eco(q).get(\"name\", \"\")).begins_with(n)).front()\n+\tvar shell: MeshInstance3D = named.call(\"shell\")\n+\tvar post: MeshInstance3D = named.call(\"post\")\n+\tvar roundel: MeshInstance3D = named.call(\"roundel\")\n+\tcheck(MECM.sublayers(body).size() >= 2, \"the body's posts and roundels in sub-layers of their own\")\n \tvar sid := str(MECM.eco(shell)[\"id\"])\n \tvar pid := str(MECM.eco(post)[\"id\"])\n \tvar rid := str(MECM.eco(roundel)[\"id\"])",
+      "added": 6,
+      "removed": 4,
+      "title": "func test_reroll_keeps_the_layer",
+      "note": "+6 -4 lines."
+     },
+     {
+      "diff": "@@ -273,7 +275,7 @@ func test_reroll_keeps_the_layer\n \tvar ecm: Dictionary = MECM.to_ecm(r)\n \tvar EM: GDScript = load(\"res://scripts/world/ecurve/ec_model.gd\")\n \tvar f := func(id: String) -> Dictionary: return (EM.find(ecm, id) as Dictionary).get(\"object\", {})\n-\tcheck(MECM.objects(MECM.layers(ed)[0])[1] != post, \"a new build (new nodes)\")\n+\tcheck(not MECM.unit_objects(MECM.layers(ed)[0]).has(post), \"a new build (new nodes)\")\n \tcheck(absf(((f.call(pid) as Dictionary).get(\"xf\", Transform3D()) as Transform3D).origin.y - post_y) < 0.001, \"the post moved as much again\")\n \tcheck(int((f.call(rid) as Dictionary).get(\"state\", 0)) == 2, \"the roundel negative again\")\n \tcheck(int((f.call(sid) as Dictionary).get(\"level\", 0)) == 3 and bool((f.call(sid) as Dictionary).get(\"hidden\", false)), \"the shell's level and its eye kept\")",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_reroll_keeps_the_layer",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 5
+   }
+  ]
+ }
+}

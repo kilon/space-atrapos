@@ -26,7 +26,7 @@ const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const ACTIONS := "res://scripts/editor/ecurve/ec_actions.gd"
 ## This tab's layout: a tab built with an older one (or none) builds itself again.
-const LAYOUT_V := 4
+const LAYOUT_V := 5
 const STATES := ["Neutral", "Positive", "Negative"]
 const STATE_ICONS := ["m_cv_ol_solid", "m_union", "m_difference"]
 const RED := Color(1.0, 0.36, 0.32)
@@ -212,10 +212,15 @@ func _scene_sig() -> String:
 	if e == null:
 		return ""
 	var parts: Array = []
+	var all: Array = []
 	for ln in layer_nodes():
+		all.append(ln)
+		if not MECM.is_ref_layer(ln):
+			all.append_array(MECM.tree_layers(ln))
+	for ln in all:
 		var li := MECM.info(ln)
 		var b: Dictionary = ln.get_meta("ec_bool", {})
-		parts.append([ln.get_instance_id(), str(li.get("name", "")), ln.visible, bool(li.get("locked", false)), b.hash(), bool(ln.get_meta("ec_folded", false))])
+		parts.append([ln.get_instance_id(), str(li.get("name", "")), ln.visible, bool(li.get("locked", false)), b.hash(), bool(ln.get_meta("ec_folded", false)), ln.get_parent().get_instance_id(), ln.get_index()])
 		var objs := MECM.objects(ln)
 		if MECM.is_ref_layer(ln):
 			parts.append(objs.size())
@@ -254,53 +259,70 @@ func _show() -> void:
 	var lock_off := EditorIcons.get_icon("unlock")
 	var sel: Array = e.selected_parts() if e else []
 	for ln: Node3D in lns:
-		var li := MECM.info(ln)
-		var ref := MECM.is_ref_layer(ln)
-		var objs := MECM.objects(ln)
-		n_obj += objs.size()
-		var it := tree.create_item(top)
-		it.set_text(0, str(li.get("name", ln.name)))
-		it.set_metadata(0, {"kind": "layer", "node": ln, "id": str(li.get("id", "")), "visible": ln.visible, "locked": bool(li.get("locked", false)), "reference": ref})
-		it.set_icon(0, EditorIcons.get_icon("layers"))
-		it.set_icon_max_width(0, 20)
-		it.add_button(0, eye_on if ln.visible else eye_off, 0, false, "")
-		it.add_button(0, lock_on if bool(li.get("locked", false)) else lock_off, 1, ref, "")
-		it.set_selectable(1, false)
-		it.set_selectable(2, false)
-		var pos := 0
-		var neg := 0
-		var bad := false
-		for mi in ([] if ref else objs):
-			var st := int(MECM.eco(mi).get("state", 0))
-			pos += int(st == ECO.POSITIVE)
-			neg += int(st == ECO.NEGATIVE)
-			bad = bad or MECM.bool_problem(mi) != ""
-		var badge := ("∪%d −%d · " % [pos, neg] if pos + neg > 0 else "") + str(objs.size())
-		it.set_suffix(0, badge)   # (beside the name: the weight slider is over columns 1-2)
-		if bad:
-			it.set_custom_color(0, RED)
-		it.set_tooltip_text(2, "%d object%s%s" % [objs.size(), "" if objs.size() == 1 else "s", (", %d positive, %d negative%s" % [pos, neg, " - one can't take part" if bad else ""]) if pos + neg > 0 else ""])
-		it.set_tooltip_text(0, EditorIcons.tip(str(li.get("name", ln.name)), "right-click", "A reference: what a look not ported yet draws - shown, not edited." if ref else "A layer: a collection of ECurve objects, one mesh. Click: select its objects."))
-		if not ln.visible:
-			it.set_custom_color(0, NeonTheme.TEXT_DIM)
-		it.collapsed = bool(ln.get_meta("ec_folded", ref))
-		if ref:
-			it.set_text(1, "reference")
-			it.set_custom_color(1, NeonTheme.TEXT_DIM)
-		for i in objs.size():
-			if ref and i >= REF_ROWS:
-				var more := tree.create_item(it)
-				more.set_text(0, "%d more" % (objs.size() - REF_ROWS))
-				more.set_selectable(0, false)
-				more.set_custom_color(0, NeonTheme.TEXT_DIM)
-				break
-			_object_row(it, objs[i], ref, sel)
+		n_obj += _layer_row(top, ln, sel)
 	head.text = "" if lns.is_empty() else "%d layer%s · %d object%s" % [lns.size(), "" if lns.size() == 1 else "s", n_obj, "" if n_obj == 1 else "s"]
 	set_meta("filling", false)
 	remove_meta("sel_sig")
 	_sync_selection()
 	_place_sliders()
 	_fill_props()
+
+
+## Layer `ln`'s row under `top` (its sub-layers' rows, then its objects', under it): how many objects in all.
+func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:
+	var eye_on := EditorIcons.get_icon("visible")
+	var eye_off := EditorIcons.get_icon("eye_off")
+	var lock_on := EditorIcons.get_icon("lock")
+	var lock_off := EditorIcons.get_icon("unlock")
+	var li := MECM.info(ln)
+	var ref := MECM.is_ref_layer(ln)
+	var objs := MECM.objects(ln)
+	var it := tree.create_item(top)
+	it.set_text(0, str(li.get("name", ln.name)))
+	it.set_metadata(0, {"kind": "layer", "node": ln, "id": str(li.get("id", "")), "visible": ln.visible, "locked": bool(li.get("locked", false)), "reference": ref})
+	it.set_icon(0, EditorIcons.get_icon("layers"))
+	it.set_icon_max_width(0, 20)
+	it.add_button(0, eye_on if ln.visible else eye_off, 0, false, "")
+	it.add_button(0, lock_on if bool(li.get("locked", false)) else lock_off, 1, ref, "")
+	it.set_selectable(1, false)
+	it.set_selectable(2, false)
+	var pos := 0
+	var neg := 0
+	var bad := false
+	var all_objs: Array = objs if ref else MECM.unit_objects(ln)
+	var n_all := objs.size()
+	for q in ([] if ref else MECM.tree_layers(ln)):
+		n_all += MECM.objects(q).size()
+	for mi in ([] if ref else all_objs):
+		var st := int(MECM.eco(mi).get("state", 0))
+		pos += int(st == ECO.POSITIVE)
+		neg += int(st == ECO.NEGATIVE)
+		bad = bad or MECM.bool_problem(mi) != ""
+	var badge := ("∪%d −%d · " % [pos, neg] if pos + neg > 0 else "") + str(n_all)
+	it.set_suffix(0, badge)   # (beside the name: the weight slider is over columns 1-2)
+	if bad:
+		it.set_custom_color(0, RED)
+	it.set_tooltip_text(2, "%d object%s%s" % [objs.size(), "" if objs.size() == 1 else "s", (", %d positive, %d negative%s" % [pos, neg, " - one can't take part" if bad else ""]) if pos + neg > 0 else ""])
+	it.set_tooltip_text(0, EditorIcons.tip(str(li.get("name", ln.name)), "right-click", "A reference: what a look not ported yet draws - shown, not edited." if ref else "A layer: a collection of ECurve objects (and its sub-layers). Click: select its objects. Drag onto another layer: nest it."))
+	if not ln.visible:
+		it.set_custom_color(0, NeonTheme.TEXT_DIM)
+	it.collapsed = bool(ln.get_meta("ec_folded", ref or MECM.parent_layer(ln) != null))   # (sub-layers folded at first)
+	var subs: Array = [] if ref else MECM.sublayers(ln)
+	subs.reverse()   # (the top one first, as the layers)
+	for q in subs:
+		_layer_row(it, q, sel)
+	if ref:
+		it.set_text(1, "reference")
+		it.set_custom_color(1, NeonTheme.TEXT_DIM)
+	for i in objs.size():
+		if ref and i >= REF_ROWS:
+			var more := tree.create_item(it)
+			more.set_text(0, "%d more" % (objs.size() - REF_ROWS))
+			more.set_selectable(0, false)
+			more.set_custom_color(0, NeonTheme.TEXT_DIM)
+			break
+		_object_row(it, objs[i], ref, sel)
+	return n_all
 
 
 func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
@@ -443,13 +465,11 @@ func _state() -> Array:
 	if r == null:
 		return []
 	var out: Array = []
-	for ln in r.get_children():
-		if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
-			continue
+	for ln in MECM.tree_layers(r):   # (parents before their sub-layers)
 		var objs: Array = []
 		for mi in MECM.objects(ln):
 			objs.append([mi, MECM.eco(mi), (mi as Node3D).transform, str(mi.name)])
-		out.append([ln, MECM.info(ln), (ln as Node3D).transform, objs])
+		out.append([ln, MECM.info(ln), (ln as Node3D).transform, objs, ln.get_parent()])
 	return [r, out]
 
 
@@ -463,22 +483,26 @@ func _restore(st: Array) -> void:
 		keep[L[0]] = true
 		for O: Array in L[3]:
 			keep[O[0]] = true
-	for ln in r.get_children():
-		if MECM.is_layer(ln) and not MECM.is_ref_layer(ln):
-			for mi in MECM.objects(ln):
-				if not keep.has(mi):
-					ln.remove_child(mi)
-			if not keep.has(ln):
-				r.remove_child(ln)
-	var i := 0
+	var now := MECM.tree_layers(r)
+	now.reverse()   # (sub-layers before their parents)
+	for ln in now:
+		for mi in MECM.objects(ln):
+			if not keep.has(mi):
+				ln.remove_child(mi)
+		if not keep.has(ln):
+			ln.get_parent().remove_child(ln)
+	var at := {}   # (each parent's next place for a layer)
 	for L: Array in st[1]:
 		var ln: Node3D = L[0]
-		if ln.get_parent() != r:
+		var p: Node = L[4] if L.size() > 4 and is_instance_valid(L[4]) else r
+		if ln.get_parent() != p:
 			if ln.get_parent():
 				ln.get_parent().remove_child(ln)
-			r.add_child(ln)
+			p.add_child(ln)
 			ln.owner = r.owner if r.owner else r
-		r.move_child(ln, i)
+		var i: int = at.get(p, 0)
+		at[p] = i + 1
+		p.move_child(ln, i)
 		ln.transform = L[2]
 		ln.set_meta(MECM.LAYER_META, (L[1] as Dictionary).duplicate(true))   # (whole: a key the change added - a weight - goes)
 		MECM.set_layer_info(ln, {})
@@ -500,7 +524,6 @@ func _restore(st: Array) -> void:
 			if str(mi.name) != str(O[3]):
 				mi.name = str(O[3])
 			j += 1
-		i += 1
 	_after_change()
 
 
@@ -643,34 +666,74 @@ func move_objects(objs: Array, to: Node3D, index := -1) -> void:
 ## Layer `ln` moved to place `index` of the stack (0 the bottom) - one undo step.
 func move_layer(ln: Node3D, index: int) -> void:
 	var r := root()
-	if r == null or not MECM.is_layer(ln) or ln.get_parent() != r:
+	if r == null or not MECM.is_layer(ln):
 		return
-	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c))
+	var p := ln.get_parent()   # (among its siblings: the top layers, or its parent's sub-layers)
+	var lns: Array = p.get_children().filter(func(c): return MECM.is_layer(c))
 	var to_child: int = lns[clampi(index, 0, lns.size() - 1)].get_index()
 	if to_child == ln.get_index():
 		return
-	_change("Move layer %s" % ln.name, func(): r.move_child(ln, to_child))
+	_change("Move layer %s" % ln.name, func(): p.move_child(ln, to_child))
+
+
+## Layer `ln` put into layer `into` (null: the top) as its sub-layer, at place `index` of its layers (0 the bottom; past
+## the end: on top), where it is in the world kept - one undo step.
+func nest_layer(ln: Node3D, into: Node3D, index := 1 << 20) -> void:
+	var r := root()
+	if r == null or not MECM.is_layer(ln) or MECM.is_ref_layer(ln) or ln == into:
+		return
+	var p: Node3D = into if into != null else r
+	if into != null and (MECM.is_ref_layer(into) or ln.is_ancestor_of(into)):
+		return
+	_change("Nest layer %s" % ln.name, func():
+		var gx := ln.global_transform if ln.is_inside_tree() else (ln.get_parent() as Node3D).transform * ln.transform
+		ln.get_parent().remove_child(ln)
+		p.add_child(ln)
+		ln.owner = r.owner if r.owner else r
+		if ln.is_inside_tree():
+			ln.global_transform = gx
+		var lns: Array = p.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))
+		var tgt: Node = lns[clampi(index, 0, lns.size() - 1)]
+		p.move_child(ln, tgt.get_index())
+		var li := MECM.info(ln)
+		if into != null:
+			li["parent"] = str(MECM.info(into).get("id", ""))
+		else:
+			li.erase("parent")
+		ln.set_meta(MECM.LAYER_META, li)
+		MECM.set_layer_info(ln, {}))
+
+
+## A new empty sub-layer of layer `ln` (on top of its sub-layers) - one undo step. Its node.
+func new_sub_layer(ln: Node3D) -> Node3D:
+	if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
+		return null
+	return new_layer(null, "", ln)
 
 
 ## A new empty layer (over `over`, else the selected objects' layer, else at the top) - one undo step. Its node.
-func new_layer(over: Node3D = null, title := "") -> Node3D:
+func new_layer(over: Node3D = null, title := "", parent: Node3D = null) -> Node3D:
 	var r := root(true)
 	if r == null:
 		return null
-	if over == null:
+	if over == null and parent == null:
 		var so := selected_objects()
 		over = MECM.layer_of(so.back()) if not so.is_empty() else null
 	var ids := {}
-	for ln in MECM.layers(_ed()):
+	for ln in MECM.tree_layers(root()):
 		ids[str(MECM.info(ln).get("id", ""))] = true
 	var n := 1
 	while ids.has("layer#%d" % n):
 		n += 1
 	var made: Array = []
 	_change("New layer", func():
-		var ln := MECM.add_layer(r, ECM.layer("layer#%d" % n, title if title != "" else "Layer %d" % n))
-		if over != null and over.get_parent() == r:
-			r.move_child(ln, over.get_index() + 1)
+		var ln := MECM.add_layer(r, ECM.layer("layer#%d" % n, title if title != "" else "Layer %d" % n, [], {"parent": str(MECM.info(parent).get("id", ""))} if parent != null else {}))
+		if parent != null and ln.get_parent() != parent:
+			ln.get_parent().remove_child(ln)
+			parent.add_child(ln)
+			ln.owner = r.owner if r.owner else r
+		if over != null and over.get_parent() == ln.get_parent():
+			ln.get_parent().move_child(ln, over.get_index() + 1)
 		made.append(ln))
 	var e := _ed()
 	if e and not made.is_empty():
@@ -685,7 +748,7 @@ func new_layer_from(objs: Array) -> Node3D:
 		return null
 	var r := root()
 	var ids := {}
-	for ln in MECM.layers(_ed()):
+	for ln in MECM.tree_layers(root()):
 		ids[str(MECM.info(ln).get("id", ""))] = true
 	var n := 1
 	while ids.has("layer#%d" % n):
@@ -757,7 +820,7 @@ func duplicate_layer(ln: Node3D) -> Node3D:
 	_change("Duplicate layer %s" % ln.name, func():
 		var l := MECM.layer_record(ln)
 		var ids := {}
-		for x in MECM.layers(_ed()):
+		for x in MECM.tree_layers(r):
 			ids[str(MECM.info(x).get("id", ""))] = true
 		var lid := str(l.get("id", "layer"))
 		var k := 2
@@ -768,7 +831,8 @@ func duplicate_layer(ln: Node3D) -> Node3D:
 		var objs: Array = l["objects"]
 		l["objects"] = []
 		var nl := MECM.add_layer(r, l)
-		r.move_child(nl, ln.get_index() + 1)
+		if nl.get_parent() == ln.get_parent():
+			nl.get_parent().move_child(nl, ln.get_index() + 1)
 		for o: Dictionary in objs:
 			o["id"] = _free_id(str(o.get("id", "object")))
 			o["gen"] = ""
@@ -782,19 +846,17 @@ func merge_down(ln: Node3D) -> void:
 	var r := root()
 	if r == null or not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
 		return
-	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))
-	var i := lns.find(ln)
-	if i <= 0:
+	var below := _below(ln)
+	if below == null:
 		return
-	var below: Node3D = lns[i - 1]
 	_change("Merge %s into %s" % [ln.name, below.name], func():
-		for q: Node3D in MECM.objects(ln):
+		for q: Node3D in MECM.objects(ln) + MECM.sublayers(ln):
 			var gx := ln.transform * q.transform
 			ln.remove_child(q)
 			below.add_child(q)
 			q.owner = below.owner
 			q.transform = below.transform.affine_inverse() * gx
-		r.remove_child(ln))
+		ln.get_parent().remove_child(ln))
 
 
 ## Layer `ln` alone shown (every other hidden) - again: every layer shown. One undo step.
@@ -802,10 +864,12 @@ func solo(ln: Node3D) -> void:
 	var r := root()
 	if r == null or not MECM.is_layer(ln):
 		return
-	var others: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and c != ln)
+	var others: Array = (r.get_children().filter(func(c): return MECM.is_ref_layer(c)) + MECM.tree_layers(r)).filter(func(c): return c != ln and not c.is_ancestor_of(ln) and not ln.is_ancestor_of(c))
 	var alone: bool = ln.visible and others.all(func(c): return not (c as Node3D).visible)
 	_change("Solo %s" % ln.name, func():
 		MECM.set_layer_info(ln, {"visible": true})
+		for a in MECM.tree_layers(r).filter(func(c): return c.is_ancestor_of(ln)):
+			MECM.set_layer_info(a, {"visible": true})
 		for c in others:
 			MECM.set_layer_info(c, {"visible": alone}))
 
@@ -865,6 +929,8 @@ func select_layer(ln: Node3D) -> void:
 	if e == null:
 		return
 	var objs := MECM.objects(ln)
+	for q in MECM.tree_layers(ln):   # (and its sub-layers')
+		objs.append_array(MECM.objects(q))
 	e.model.set_meta("ec_active_layer", str(ln.name))
 	if objs.is_empty():
 		e.select_part(null)
@@ -876,10 +942,9 @@ func _free_id(base: String) -> String:
 	var r := root()
 	var have := {}
 	if r:
-		for ln in r.get_children():
-			if MECM.is_layer(ln):
-				for q in MECM.objects(ln):
-					have[str(MECM.eco(q).get("id", ""))] = true
+		for ln in MECM.tree_layers(r):
+			for q in MECM.objects(ln):
+				have[str(MECM.eco(q).get("id", ""))] = true
 	var stem := base
 	var dot := base.rfind(".")
 	if dot > 0 and base.substr(dot + 1).is_valid_int():
@@ -1004,8 +1069,9 @@ func actions() -> Array:
 		["ec_layer_merge_down", "Merge into the layer below", "down", "", func(c): merge_down(c["layer"]), func(c): _below(c["layer"]) != null, "layers_layer"],
 		["ec_layer_delete", "Delete (with its objects)", "delete", "", func(c): delete_layer(c["layer"]), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
 		["ec_layer_new", "New layer", "add", "", func(c): new_layer(c["layer"] if not MECM.is_ref_layer(c["layer"]) else null), func(c): true, "layers_layer"],
+		["ec_layer_new_sub", "New sub-layer", "add", "", func(c): new_sub_layer(c["layer"]), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
 		["ec_obj_new_layer", "New layer from the selection", "layers", "", func(c): new_layer_from(c["objects"]), func(c): not (c["objects"] as Array).is_empty(), "layers_object"],
-		["ec_obj_move_to", "Move to layer", "forward", "", func(_c): pass, func(c): MECM.layers(_ed()).filter(func(l): return not MECM.is_ref_layer(l)).size() > 1, "layers_object"],
+		["ec_obj_move_to", "Move to layer", "forward", "", func(_c): pass, func(c): MECM.tree_layers(root()).size() > 1, "layers_object"],
 		["ec_obj_hide", "Hide / show", "visible", "", func(c): toggle_objects(c["objects"]), func(c): true, "layers_object"],
 		["ec_obj_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_objects(c["objects"]), func(c): true, "layers_object"],
 		["ec_obj_delete", "Delete", "delete", "", func(c): delete_objects(c["objects"]), func(c): true, "layers_object"],
@@ -1050,7 +1116,7 @@ func _below(ln: Node3D) -> Node3D:
 	var r := root()
 	if r == null or not MECM.is_layer(ln):
 		return null
-	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))
+	var lns: Array = ln.get_parent().get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))
 	var i := lns.find(ln)
 	return lns[i - 1] if i > 0 else null
 
@@ -1074,10 +1140,19 @@ func menu_for(n: Node) -> PopupMenu:
 			ok = ok and str(a[0]) in ["ec_layer_select", "ec_layer_hide", "ec_layer_solo", "ec_layer_new"]
 		var ic: Texture2D = EditorIcons.get_icon(str(a[2]))
 		if str(a[0]) == "ec_obj_move_to":
-			var lns: Array = layer_nodes().filter(func(l): return not MECM.is_ref_layer(l))
+			var lns: Array = []
+			for t in layer_nodes().filter(func(l): return not MECM.is_ref_layer(l)):
+				lns.append(t)
+				var subs := MECM.tree_layers(t)
+				lns.append_array(subs)
 			set_meta("move_targets", lns)
 			for k in lns.size():
-				sub.add_item(str(MECM.info(lns[k]).get("name", lns[k].name)), k)
+				var depth := 0
+				var q: Node = MECM.parent_layer(lns[k])
+				while q != null:
+					depth += 1
+					q = MECM.parent_layer(q)
+				sub.add_item("    ".repeat(depth) + str(MECM.info(lns[k]).get("name", lns[k].name)), k)
 				sub.set_item_disabled(k, lns[k] == c["layer"])
 			menu.add_submenu_node_item(str(a[1]), sub, i)
 			menu.set_item_disabled(menu.get_item_count() - 1, not ok)
@@ -1128,7 +1203,7 @@ func _drag_data(at: Vector2) -> Variant:
 func _can_drop(at: Vector2, data: Variant) -> bool:
 	if not data is Dictionary or not str(data.get("kind", "")) in ["layers", "objects"]:
 		return false
-	tree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | (Tree.DROP_MODE_ON_ITEM if data["kind"] == "objects" else 0)
+	tree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | Tree.DROP_MODE_ON_ITEM   # (a layer onto a layer: nested in it)
 	var it := tree.get_item_at_position(at)
 	if it == null:
 		return true
@@ -1155,22 +1230,28 @@ func _drop(at: Vector2, data: Variant) -> void:
 		if target != null:
 			move_objects(data["nodes"], target, index)
 		return
-	# a layer: the tree shows the top first - dropping above a row puts it over that layer
+	# a layer: onto a layer - nested in it; between rows - beside that row's layer (in its parent; the tree shows the top
+	# first: above a row puts it over that layer)
 	var ln: Node3D = data["node"]
 	if not d is Dictionary:
-		move_layer(ln, 1 << 20)
+		nest_layer(ln, null)
 		return
 	var over: Node3D = d["node"] if d["kind"] == "layer" else MECM.layer_of(d["node"])
-	var r := root()
-	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c))
-	var i := lns.find(over)
-	if i < 0 or over == ln:
+	if over == null or over == ln or ln.is_ancestor_of(over):
 		return
-	var j := lns.find(ln)
-	var to := i + (1 if sec < 0 else 0)   # (above it: over it in the stack)
-	if j < to:
-		to -= 1
-	move_layer(ln, to)
+	if sec == 0 and d["kind"] == "layer":
+		nest_layer(ln, over)
+		return
+	var p := MECM.parent_layer(over)
+	var sibs: Array = over.get_parent().get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))
+	var to: int = sibs.find(over) + (1 if sec < 0 else 0)   # (above it: over it in the stack)
+	if ln.get_parent() == over.get_parent():
+		var j := sibs.find(ln)
+		if j < to:
+			to -= 1
+		move_layer(ln, to)
+	else:
+		nest_layer(ln, p, to)
 
 
 # --- Each layer's weight: a slider on its row ------------------------------------------------------------
@@ -1238,12 +1319,17 @@ func _place_sliders() -> void:
 	o.size = tree.size
 	var rows_at := {}
 	var top := tree.get_root()
-	var it := top.get_first_child() if top else null
-	while it:
-		var d: Variant = it.get_metadata(0)
-		if d is Dictionary and d["kind"] == "layer" and not bool(d.get("reference", false)) and is_instance_valid(d["node"]):
-			rows_at[d["node"]] = it
-		it = it.get_next()
+	var todo: Array = [top] if top else []
+	while not todo.is_empty():   # (the layer rows shown: a sub-layer's when its parents are open)
+		var p: TreeItem = todo.pop_back()
+		var it := p.get_first_child()
+		while it:
+			var d: Variant = it.get_metadata(0)
+			if d is Dictionary and d["kind"] == "layer" and not bool(d.get("reference", false)) and is_instance_valid(d["node"]):
+				rows_at[d["node"]] = it
+				if not it.collapsed:
+					todo.append(it)
+			it = it.get_next()
 	for c in o.get_children():
 		if not rows_at.has(c.get_meta("layer")):
 			o.remove_child(c)

@@ -157,6 +157,87 @@ static func warm_table() -> void:
 		mats.call("table")
 
 
+## Sub-layers (design: layers nest - a node's child layers): layer `ln`'s own, in order.
+static func sublayers(ln: Node) -> Array:
+	if ln == null or not is_instance_valid(ln):
+		return []
+	return ln.get_children().filter(func(c): return is_layer(c) and not c.is_queued_for_deletion())
+
+
+## Every layer under `root` (the ECM's - not the reference), parents before their sub-layers.
+static func tree_layers(root: Node) -> Array:
+	var out: Array = []
+	if root == null:
+		return out
+	for c in root.get_children():
+		if is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion():
+			out.append(c)
+			out.append_array(tree_layers(c))
+	return out
+
+
+## The layer layer `ln` sits in (null: a top layer).
+static func parent_layer(ln: Node) -> Node3D:
+	var p := ln.get_parent() if ln else null
+	return p if is_layer(p) else null
+
+
+## Whether layer `ln` is meshed - its booleans worked out - on its own: a top layer, a group folder's layer, or one with
+## a part of its own (a moving part); else it's organising only, its objects with its parent's.
+static func is_unit(ln: Node) -> bool:
+	var p := parent_layer(ln)
+	if p == null:
+		return true
+	var part := str(info(ln).get("part", ""))
+	return str(info(p).get("id", "")).begins_with("group:") or (part != "" and part != str(info(p).get("part", "")))
+
+
+static func unit_of(ln: Node) -> Node3D:
+	var q: Node = ln
+	while q != null and not is_unit(q):
+		q = parent_layer(q)
+	return q
+
+
+## A unit's objects: its own and those of its sub-layers that aren't units.
+static func unit_objects(ln: Node) -> Array:
+	var out := objects(ln)
+	for c in sublayers(ln):
+		if not is_unit(c):
+			out.append_array(unit_objects(c))
+	return out
+
+
+## Node `n`'s place in `top`'s space (the layers between them: theirs).
+static func xf_in(n: Node3D, top: Node3D) -> Transform3D:
+	var t := n.transform
+	var q := n.get_parent() as Node3D
+	while q != null and q != top:
+		t = q.transform * t
+		q = q.get_parent() as Node3D
+	return t
+
+
+## Whether layer `ln` shows: its eye and all its parents'.
+static func shown(ln: Node) -> bool:
+	var q: Node = ln
+	while is_layer(q):
+		if not (q as Node3D).visible:
+			return false
+		q = q.get_parent()
+	return true
+
+
+## Layer `ln`'s weight with its parents' (they cascade: multiplied).
+static func eff_weight(ln: Node) -> float:
+	var w := 1.0
+	var q: Node = ln
+	while is_layer(q):
+		w *= ECM.weight_of(info(q))
+		q = q.get_parent()
+	return w
+
+
 ## The ECL record of layer `l` (a copy: change it with set_layer_info).
 static func info(l: Node) -> Dictionary:
 	var v: Variant = l.get_meta(LAYER_META, {}) if l != null else {}
@@ -196,7 +277,7 @@ static func set_eco(mi: MeshInstance3D, o: Dictionary) -> void:
 	mi.set_meta(OBJ_META, o)
 	_follow(mi, o)
 	remesh(mi)
-	var l := layer_of(mi)
+	var l := unit_of(layer_of(mi)) if layer_of(mi) else null
 	if l != null:
 		l.remove_meta("ec_bool_sig")   # (its booleans worked out again at the next check)
 
@@ -247,7 +328,14 @@ static func add_layer(root: Node3D, l: Dictionary) -> Node3D:
 	d.erase("xf")
 	ln.name = str(l.get("name", l.get("id", "Layer"))).validate_node_name()
 	ln.transform = l.get("xf", Transform3D.IDENTITY)
-	root.add_child(ln, true)
+	var host: Node3D = root
+	var pid := str(l.get("parent", ""))
+	if pid != "":
+		for c in tree_layers(root):
+			if str(info(c).get("id", "")) == pid:
+				host = c
+				break
+	host.add_child(ln, true)
 	ln.owner = root.owner if root.owner else root
 	set_layer_info(ln, d)
 	return ln
@@ -286,9 +374,7 @@ static func to_ecm(root: Node3D) -> Dictionary:
 	ecm["v"] = ECM.V
 	if root == null:
 		return ecm
-	for ln in root.get_children():
-		if not is_layer(ln) or ln.is_queued_for_deletion() or is_ref_layer(ln):
-			continue
+	for ln in tree_layers(root):
 		ecm["layers"].append(layer_record(ln))
 	return ecm
 
@@ -298,6 +384,11 @@ static func layer_record(ln: Node3D) -> Dictionary:
 	var l := info(ln)
 	l["xf"] = ln.transform
 	l["visible"] = ln.visible
+	var pl := parent_layer(ln)
+	if pl != null:
+		l["parent"] = str(info(pl).get("id", ""))
+	else:
+		l.erase("parent")
 	var objs: Array = []
 	for mi in objects(ln):
 		objs.append(object_record(mi))
@@ -460,13 +551,13 @@ static func _view(root: Node3D) -> Dictionary:
 	var sig := _view_sig(root)
 	if root.has_meta("ec_view_sig") and int(root.get_meta("ec_view_sig")) == sig:
 		return root.get_meta("ec_view", {})
-	var lns: Array = root.get_children().filter(func(c): return is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion())
+	var lns: Array = tree_layers(root)
 	var any := false
 	var seen := {}
 	for ln in lns:
-		if not (ln as Node3D).visible:
+		if not shown(ln):
 			continue
-		if ECM.weight_of(info(ln)) < 1.0:
+		if eff_weight(ln) < 1.0:
 			any = true
 		for mi in objects(ln):
 			var oid := str(eco(mi).get("id", ""))
@@ -479,8 +570,10 @@ static func _view(root: Node3D) -> Dictionary:
 		var nodes: Array = []
 		for ln in lns:
 			var l := info(ln)
-			l["xf"] = (ln as Node3D).transform
-			l["visible"] = (ln as Node3D).visible
+			l.erase("parent")   # (cascaded here: the root's space, the eyes and weights down the parents)
+			l["xf"] = xf_in(ln, root)
+			l["visible"] = shown(ln)
+			l["weight"] = eff_weight(ln)
 			var objs: Array = []
 			var ns: Array = []
 			for mi in objects(ln):
@@ -513,10 +606,8 @@ static func _view(root: Node3D) -> Dictionary:
 
 static func _view_sig(root: Node3D) -> int:
 	var parts: Array = []
-	for ln in root.get_children():
-		if not is_layer(ln) or is_ref_layer(ln):
-			continue
-		parts.append([ln.get_instance_id(), (ln as Node3D).visible, ECM.weight_of(info(ln))])
+	for ln in tree_layers(root):
+		parts.append([ln.get_instance_id(), shown(ln), eff_weight(ln), (ln as Node3D).transform])
 		for mi in objects(ln):
 			parts.append([mi.get_instance_id(), str(eco(mi).get("id", "")), int(mi.get_meta("ec_rev", 0))])
 	return hash(parts)
@@ -526,7 +617,7 @@ static func _view_sig(root: Node3D) -> int:
 
 ## Whether layer `ln` has booleans to work out (a visible positive or negative object).
 static func has_booleans(ln: Node) -> bool:
-	for mi in objects(ln):
+	for mi in unit_objects(ln):
 		if (mi as Node3D).visible and int(eco(mi).get("state", 0)) != ECO.NEUTRAL:
 			return true
 	return false
@@ -543,7 +634,10 @@ static func bool_view(ln: Node) -> MeshInstance3D:
 static func remesh_layer(ln: Node3D) -> void:
 	if ln == null or not is_layer(ln) or is_ref_layer(ln):
 		return
-	var objs := objects(ln)
+	if not is_unit(ln):   # (a sub-layer organises: its objects are its unit's booleans)
+		remesh_layer(unit_of(ln))
+		return
+	var objs := unit_objects(ln)
 	if not has_booleans(ln):
 		var bv := bool_view(ln)
 		if bv:
@@ -565,7 +659,7 @@ static func remesh_layer(ln: Node3D) -> void:
 		if o.is_empty():
 			continue
 		var c: Dictionary = o.duplicate()
-		c["xf"] = (mi as Node3D).transform
+		c["xf"] = xf_in(mi, ln)
 		list.append(c)
 		states.append(int(eco(mi).get("state", 0)))
 		nodes.append(mi)
@@ -618,7 +712,7 @@ static func _put_bool(ln: Node3D, out: Dictionary, nodes: Array, lkey: String) -
 			ignored.append(str(eco(nodes[int(i)]).get("id", "")))
 	ln.set_meta("ec_bool", {"refused": refused, "ignored": ignored, "error": str(out.get("error", ""))})
 	ln.set_meta("ec_bool_key", lkey)
-	for mi in objects(ln):
+	for mi in unit_objects(ln):
 		# (every object is in the view - neutrals too: one drawing a layer; each object's own hidden under it, a cutter
 		# ghosted where it is - you can still pick them all)
 		var st := int(eco(mi).get("state", 0))
@@ -637,7 +731,7 @@ static func bool_problem(mi: Node) -> String:
 	var m: Dictionary = ECO.mirrored(o) if int(o.get("mirror", 0)) != 0 else o
 	if not ECO.is_closed(m):
 		return "open (it has a rim): only a closed object can be positive or negative"
-	var l := layer_of(mi)
+	var l := unit_of(layer_of(mi)) if layer_of(mi) else null
 	var b: Dictionary = l.get_meta("ec_bool", {}) if l else {}
 	var oid := str(o.get("id", ""))
 	if oid in b.get("refused", []):
@@ -690,19 +784,18 @@ static func _finish(j: Dictionary) -> void:
 static func check(ed: Node) -> void:
 	var started := 0
 	var vsigs := {}
-	for ln in layers(ed):
-		if is_ref_layer(ln):
-			continue
+	var root0 := root_of(ed)
+	for ln in tree_layers(root0).filter(func(q): return is_unit(q)):
 		var bsig: Array = []
-		for mi in objects(ln):
+		for mi in unit_objects(ln):
 			var o := eco(mi)
 			var h := hash(o)
 			if int(mi.get_meta("ec_hash", 0)) != h:
 				mi.set_meta("ec_hash", h)
 				mi.set_meta("ec_rev", int(mi.get_meta("ec_rev", 0)) + 1)
 				_follow(mi, o)
-			bsig.append([h, (mi as Node3D).transform, (mi as Node3D).visible])
-		bsig.append([(ln as Node3D).visible, ECM.weight_of(info(ln))])
+			bsig.append([h, xf_in(mi, ln), (mi as Node3D).visible and shown(layer_of(mi))])
+		bsig.append([shown(ln), eff_weight(ln)])
 		var root := _root_above(ln)
 		if root:
 			if not vsigs.has(root):
@@ -714,7 +807,7 @@ static func check(ed: Node) -> void:
 		if started >= JOBS_MAX:
 			return
 		ln.set_meta("ec_bool_sig", s)
-		for mi in objects(ln):
+		for mi in unit_objects(ln):
 			var k := key_of(shown_eco(mi)) if not shown_eco(mi).is_empty() else ""
 			if k == "" or str(mi.get_meta(KEY_META, "")) != k or bool(mi.get_meta("ec_masked", false)) != bool(mi.get_meta("ec_operand_hidden", false)):
 				remesh(mi)
@@ -810,7 +903,7 @@ static func recipe_of(root: Node3D) -> Dictionary:
 	var r := {"format": 2, "asset": str(root.get_meta(ASSET_META, "")), "overrides": {}, "added": [], "states": {}, "levels": {}, "mats": {},
 		"layers": {}, "weights": {}}
 	var seen := {}
-	var lns: Array = root.get_children().filter(func(c): return is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion())
+	var lns: Array = tree_layers(root)
 	var order_gen: Array = (g.get("layers", []) as Array).map(func(l): return str(l.get("id", "")))
 	var order_now: Array = []
 	for ln: Node3D in lns:
@@ -828,6 +921,9 @@ static func recipe_of(root: Node3D) -> Dictionary:
 			lrec["visible"] = ln.visible
 		if bool(li.get("locked", false)) != bool(gl.get("locked", false)):
 			lrec["locked"] = bool(li.get("locked", false))
+		var pnow := str(info(parent_layer(ln)).get("id", "")) if parent_layer(ln) else ""
+		if pnow != str(gl.get("parent", "")):
+			lrec["parent"] = pnow
 		if not lrec.is_empty():
 			r["layers"][lid] = lrec
 		var w := ECM.weight_of(li)
