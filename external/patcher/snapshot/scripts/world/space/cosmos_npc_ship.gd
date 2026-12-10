@@ -304,6 +304,9 @@ var _plumes: Array = []
 
 ## A plume's cone (one for every engine: its mouth a circle of radius 1 at z 0, its point at z 1; UV.y along it).
 static func _plume_cone() -> ArrayMesh:
+	var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")
+	if fx.call("on"):   # (ECurve: a cone cage - its tip a tiny ring, grid-capped; fx_ec)
+		return fx.call("shared", "plume_cone", func() -> ArrayMesh: return fx.call("cone_rec", 12).call("mesh", ["uv"]))
 	if _cone == null:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)

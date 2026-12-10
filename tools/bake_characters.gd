@@ -7,13 +7,16 @@ extends SceneTree
 ## With --fixtures it also writes the tests' character files: the automaton, the pirate and the Minoan android exported
 ## as glTF (+ model.json) into tests/fixtures/art/<id>_3d/ (ignored by git and by Godot's import) - the editor's tests
 ## open them as rigged models of a mod's kind (tools/test.py runs it so).
-##   godot --headless --path . -s tools/bake_characters.gd [-- --fixtures]
+##   godot --headless --path . -s tools/bake_characters.gd [-- --fixtures] [--ec]
+## (--ec: made as ECurve quad cages - scripts/world/models/android/ec/char_ec.gd - into their own folder, <signature>-ec...)
 
 const FIXTURES := "res://tests/fixtures/"
 const FIXTURE_IDS := ["player", "pirate", "minoan"]
 
 
 func _initialize() -> void:
+	if "--ec" in OS.get_cmdline_user_args():
+		Engine.set_meta("char_ec", true)
 	var C = load("res://scripts/world/models/android/characters.gd")
 	var dir: String = C.BAKED + C.signature() + "/"
 	var t0 := Time.get_ticks_msec()

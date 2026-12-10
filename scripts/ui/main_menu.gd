@@ -37,9 +37,6 @@ var _was_paused := false
 
 func _ready() -> void:
 	Mods.started()   # (the title screen reached: this start's mods are fine)
-	if get_tree().current_scene == self and "--mod-editor" in OS.get_cmdline_user_args() and not Engine.has_meta("mod_editor_opened"):
-		Engine.set_meta("mod_editor_opened", true)   # (once: Back from it comes here)
-		get_tree().change_scene_to_file.call_deferred("res://scenes/editor/mod_editor.tscn")
 	if get_tree().current_scene == self:
 		NeonTheme.set_empire("")   # title screen: the neutral neon look
 	%StartButton.pressed.connect(_on_start)
@@ -67,14 +64,14 @@ func _ready() -> void:
 	# Pause-only buttons.
 	%SaveButton.visible = overlay
 	%QuitToMenuButton.visible = overlay
-	# Talos, the game's editor (game data, sprites, the asset Library...): from
+	# Talos, the game's editor (Morpheas, Animation, Effects): from
 	# the title screen; in a game (the Esc menu, or F8) it saves the game first
 	# and leaving Talos brings you back to it (SaveGame.open_talos).
 	var fs: int = %SettingsButton.get_theme_font_size("font_size")
 	var editor := Button.new()
 	editor.name = "EditorButton"
 	editor.text = "Talos"
-	editor.tooltip_text = "The game's editor. Leaving it brings you back here." if overlay else "The game's editor: quests, lore, citizens, sprites, meshes, animation."
+	editor.tooltip_text = "The game's editor. Leaving it brings you back here." if overlay else "The game's editor: its assets and models (Morpheas), animation, effects."
 	if overlay:
 		editor.pressed.connect(func(): SaveGame.open_talos())
 	else:
@@ -100,12 +97,12 @@ func _ready() -> void:
 	notes.add_theme_font_size_override("font_size", fs)
 	main_buttons.add_child(notes)
 	main_buttons.move_child(notes, books.get_index() + 1)
-	# Mods: turn them on and off, their order, the Mod Editor (the title screen only - mods load as the game starts).
+	# Mods: turn them on and off, their order (the title screen only - mods load as the game starts).
 	if not overlay:
 		var mods := Button.new()
 		mods.name = "ModsButton"
 		mods.text = "Mods"
-		mods.tooltip_text = "Your mods: turn them on and off, set their order, install them, make your own in the Mod Editor."
+		mods.tooltip_text = "Your mods: turn them on and off, set their order, install and share them."
 		mods.pressed.connect(func(): load("res://scripts/ui/mods_screen.gd").open_over(self))
 		mods.add_theme_font_size_override("font_size", fs)
 		main_buttons.add_child(mods)

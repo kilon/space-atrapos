@@ -46,6 +46,11 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 		out["result"] = res
 		return
 	AssetParts.after_build(c["script"], res, ctx.get("params", {}))   # (its parts: their shared properties, their sockets)
+	if res.get("model") is Dictionary and str((res["model"] as Dictionary).get("format", "")) == "ecm":
+		# (a ported look: its ECurve model is the scene - every object meshed here, by its key: morpheas_ecm.gd)
+		res["ecm_meshes"] = load("res://scripts/editor/morpheas/morpheas_ecm.gd").premesh(res["model"])
+		out["result"] = res
+		return
 	var pre: Array = ctx.get("pre", [])
 	if not pre.is_empty():   # (the recipe's code steps before your layer: on the build, here)
 		if res.get("node") is Node3D:

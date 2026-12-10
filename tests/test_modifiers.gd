@@ -1,5 +1,5 @@
 extends TestCase
-## The solids' modifier stacks (MeshMods; Morpheas's Modifiers tab - ModifiersPanel): Boolean (Intersect, Union,
+## The solids' modifier stacks (MeshMods; no Modifiers tool since 2026-12-10 - a saved stack still shows): Boolean (Intersect, Union,
 ## Difference with another solid - its operand, hidden), Mirror; worked out live (a worker) on top of the solid's own
 ## mesh, which stays as it is; undo; Apply; saved (the result in the model, the stack, the solid's own mesh and the
 ## hidden operands beside it) and opened again as they were.
@@ -175,76 +175,34 @@ func test_saved() -> void:
 	await _done(ed)
 
 
-## The Modifiers tab (Morpheas's tools): the selected solid's cards - Add Modifier, a card for each, the Boolean's
-## operation buttons and operand list, the eyedropper (the next solid clicked is the operand).
-func test_panel() -> void:
+## No Modifiers tool since 2026-12-10 (the stacks are worked out still: a model's saved ones show): no tab of its own,
+## nothing in the right-click menu offers a modifier; the recipe's steps panel kept out of sight.
+func test_no_modifiers_tool() -> void:
 	var ed := await _editor()
 	var m: Node = ed.host
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-	check(tabs != null and ["Object", "Modifiers", "Materials", "Properties"].all(func(n): return tabs.get_node_or_null(n) != null), "the tool tabs (Object, Modifiers, Materials, Properties...)")
-	var mods_tab := tabs.get_node_or_null("Modifiers")
-	check(mods_tab != null and mods_tab.find_child("ModifierStack", true, false) != null and mods_tab.find_child("Steps", true, false) != null,
-		"the Modifiers tab: the stack, the recipe steps under it")
-	check(tabs.get_node_or_null("Steps") == null, "no Steps tab of its own")
-	tabs.current_tab = mods_tab.get_index()
-	var panel: ModifiersPanel = mods_tab.find_child("ModifierStack", true, false)
-	var a: MeshInstance3D = ed.add_primitive("box")
-	var b: MeshInstance3D = ed.add_primitive("box")
-	b.position = Vector3(0.5, 0, 0)
-	ed.select_part(a)
-	panel._refresh()
-	check(panel._empty.visible, "no modifiers yet: said")
-	(panel._add.get_popup() as PopupMenu).id_pressed.emit(0)   # (Add Modifier > Boolean)
-	panel._refresh()
-	var cards := panel.find_child("ModCards", true, false)
-	check_eq(cards.get_child_count(), 1, "a card")
-	var card := cards.get_child(0)
-	var ops := card.find_child("Operation", true, false)
-	check(ops != null and ops.get_child_count() == 3, "Intersect | Union | Difference")
-	var ob := card.find_child("Operand", true, false) as OptionButton
-	check(ob != null and ob.item_count == ed.parts().size(), "the operand list: (none) and the other solids")
-	(card.find_child("Eyedropper", true, false) as Button).pressed.emit()
-	check(ed.mods.picking.get("part") == a, "the eyedropper on")
-	ed.select_part(b)   # (as a click in the view does)
-	await tree.process_frame
-	check(str(MeshMods.stack_of(a)[0]["object"]) == str(b.name) and ed.part == a and not b.visible, "the solid clicked: the operand (hidden); A selected again")
-	panel._refresh()
-	ops = cards.get_child(0).find_child("Operation", true, false)   # (the cards made again: the operand changed its eye)
-	(ops.get_child(1) as Button).pressed.emit()   # (Union)
-	check_eq(str(MeshMods.stack_of(a)[0]["op"]), "union", "Union picked")
-	(panel._add.get_popup() as PopupMenu).id_pressed.emit(1)   # (Add Modifier > Mirror)
-	panel._refresh()
-	check_eq(cards.get_child_count(), 2, "a Mirror's card too")
-	check(cards.get_child(1).find_child("Axes", true, false) != null, "its axes")
-	panel._more(2, a, 1)   # (its menu: Delete)
-	panel._refresh()
-	check_eq(cards.get_child_count(), 1, "deleted")
+	check(tabs != null and ["Object", "Layers", "Materials", "Properties"].all(func(n): return tabs.get_node_or_null(n) != null), "the tool tabs (Object, Layers, Materials, Properties...)")
+	check(tabs.get_node_or_null("Modifiers") == null and m.find_child("ModifierStack", true, false) == null, "no Modifiers tab")
+	var st: Node = m.get("steps_panel")
+	check(st != null and st.get_parent().name == "KeptOutOfSight", "the recipe's steps out of sight")
+	var src := FileAccess.get_file_as_string("res://scripts/editor/mesh_editor/me_input.gd")
+	check(not src.contains("(modifier)\"") and not src.contains("\"Mirror across \""), "the right-click menu offers no modifier")
 	await _done(ed)
 
 
-## A card's eye switches its modifier off and on again (each click from the stack as it is now); folding or renaming
-## a card works nothing out again; a duplicate gets a name of its own; a switched-off modifier isn't applied.
-func test_card_details() -> void:
+## A modifier switched off and on again; folding or renaming one works nothing out again; a duplicate gets a name of
+## its own; a switched-off modifier isn't applied.
+func test_stack_details() -> void:
 	var ed := await _editor()
-	var m: Node = ed.host
-	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-	var mods_tab := tabs.get_node_or_null("Modifiers")
-	tabs.current_tab = mods_tab.get_index()
-	var panel: ModifiersPanel = mods_tab.find_child("ModifierStack", true, false)
 	var a: MeshInstance3D = ed.add_primitive("box")
 	var b: MeshInstance3D = ed.add_primitive("box")
 	b.position = Vector3(0.5, 0, 0)
 	ed.select_part(b)
 	ed.select_part(a, true)
 	check(ed.boolean("difference", null, null, true), "a Boolean modifier")
-	panel._refresh()
-	var cards := panel.find_child("ModCards", true, false)
-	for want in [false, true, false]:
-		(cards.get_child(0).find_child("Show", true, false) as Button).pressed.emit()
-		panel._refresh()
-		check_eq(bool(MeshMods.stack_of(a)[0].get("on", true)), want, "the eye: on = %s" % want)
-	(cards.get_child(0).find_child("Show", true, false) as Button).pressed.emit()
-	panel._refresh()
+	for want in [false, true]:
+		ed.mods.set_field(a, 0, "on", want)
+		check_eq(bool(MeshMods.stack_of(a)[0].get("on", true)), want, "on = %s" % want)
 	var sig: String = ed.mods._sig(a)
 	ed.mods.set_open(a, 0, false)
 	ed.mods.set_field(a, 0, "name", "Cut")

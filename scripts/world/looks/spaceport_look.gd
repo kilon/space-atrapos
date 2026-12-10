@@ -52,6 +52,9 @@ const TOWER_TOP := 61.0        # its beacon's top
 # The floodlights: each mast's foot (town-local), their height.
 const MASTS := [Vector3(149.0, 0, 36.5), Vector3(149.0, 0, -36.5), Vector3(90.0, 0, 36.0), Vector3(89.5, 0, -37.0),
 	Vector3(150.0, 0, 80.0), Vector3(150.0, 0, -80.0)]
+## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the terminal, the tower, the masts, the markings layers
+## of their own (the output's "ecm"); solids, doors, posts - the same data.
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 const MAST_H := 30.0
 const FLOOD_R := 36.0          # m: a mast's glow on the ground (its radius)
 const FIELD_MID := Vector3(123.0, 0.0, 0.0)   # (what the masts face: the field's middle - CosmosTown.layout's port)
@@ -64,24 +67,34 @@ const BOX := Rect2(95.0, -17.0, 56.0, 34.0)   # the landing box round your ship'
 ## A city's spaceport: params {site} (CosmosTown.sites' record) - its meshes and places (above). Any thread.
 static func build(_seed := 0, params := {}) -> Dictionary:
 	var site: Dictionary = params.get("site", {"kind": "city", "empire": "minoa"})
-	var m := EmpireKit.Mesher.new()
-	var L = LandingFieldLook._Lamps.new()
-	var G = LandingFieldLook._Lamps.new()   # (the glass: its faces - its colour unused)
+	var m := SEC.mesher("terminal")
+	var L = LandingFieldLook.lamps()
+	var G = LandingFieldLook.lamps()   # (the glass: its faces - its colour unused)
+	var at := func(id: String) -> void:
+		SEC.part(m, id)
+		SEC.part(L.get_meta("ec", false), id)
+		SEC.part(G.get_meta("ec", false), id)
 	var solids: Array = []
 	var doors: Array = []
 	var posts: Array = []
 	var inner: Array = []
 	_terminal(m, L, G, solids, doors, posts, inner)
+	at.call("tower")
 	_tower(m, L, solids, doors, posts, inner)
 	var floods: Array = []
 	var discs: Array = []
-	for q: Vector3 in MASTS:
-		_mast(m, L, q, solids, floods, discs)
+	for qi in MASTS.size():
+		at.call("masts#%d" % qi)
+		_mast(m, L, MASTS[qi], solids, floods, discs)
+	at.call("markings")
 	_markings(m)
-	var lf := EmpireKit.Mesher.new()
-	var lg = LandingFieldLook._Lamps.new()
+	var lf := SEC.mesher("leaf")
+	var lg = LandingFieldLook.lamps()
 	_leaf(lf, lg)
-	return {"body": m.arrays(), "lamps": L.arrays(), "glass": G.arrays(), "pools": _pools(discs), "leaf": lf.arrays(), "leaf_glass": lg.arrays(),
+	var ecm := {}
+	if SEC.is_rec(m):
+		ecm = SEC.model("Spaceport", [m, L.get_meta("ec"), [G.get_meta("ec"), {"glass": true}]])
+	return {"ecm": ecm,"body": m.arrays(), "lamps": L.arrays(), "glass": G.arrays(), "pools": _pools(discs), "leaf": lf.arrays(), "leaf_glass": lg.arrays(),
 		"solids": solids, "doors": doors, "posts": posts, "floods": floods, "inner": inner, "empire": str(site.get("empire", "")), "version": VERSION}
 
 

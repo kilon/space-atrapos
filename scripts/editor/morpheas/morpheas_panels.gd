@@ -28,7 +28,7 @@ var panels := {}
 var order: Array = []
 ## The maximised panel's id ("" none).
 var maxed := ""
-## Panels kept off the UI: always closed, no switch (Morpheas's code and its dock - the code is Proteas's now).
+## Panels kept off the UI: always closed, no switch (Morpheas's code and its dock).
 var retired: Array = []
 var _root: Control
 var _splits := {}   # SplitContainer -> its default split_offset

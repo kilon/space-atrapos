@@ -42,8 +42,8 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	var K: Dictionary = KINDS[kind]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var m := EmpireKit.Mesher.new()
-	var lamps := EmpireKit.Mesher.new()
+	var m := _mesher()
+	var lamps := _mesher()
 	var deck := _hull(m, K)
 	_rails(m, K, deck)
 	match kind:
@@ -60,6 +60,11 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	deck["title"] = str(K["title"])
 	var empty := EmpireKit.Mesher.new()
 	return {"hull": m.arrays(), "glow": _glow(K), "lamps": lamps.arrays(), "sail": empty.arrays(), "furled": empty.arrays(), "oars": [], "deck": deck}
+
+
+## A mesher: the old one, or (ShipKit.use_ec) an ECurve recorder - the same arrays out, made of quad cages.
+static func _mesher() -> EmpireKit.Mesher:
+	return ShipKit.ec_rec() if ShipKit.use_ec() else EmpireKit.Mesher.new()
 
 
 static func deck_y(K: Dictionary) -> float:

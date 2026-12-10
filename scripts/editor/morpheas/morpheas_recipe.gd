@@ -618,35 +618,26 @@ func show_at_layer(on: bool) -> void:
 
 # --- Saving, opening ---------------------------------------------------------------------
 
-## The whole recipe as Recipes writes it ({} - nothing to keep: no generator, no steps).
+## The whole recipe as Recipes writes it (format 2: what's changed on a ported look's objects - morpheas_ecm.gd recipe_of;
+## {} - nothing to keep: not a ported look's scene, or nothing changed).
 func full() -> Dictionary:
-	var r := rec()
-	var b := base()
-	var st: Array = r.get("steps", [])
-	if not is_code_base() and st.is_empty():
+	var e := ed()
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var root: Node3D = MECM.root_of(e) if e else null
+	if root == null or not root.has_meta(MECM.GEN_META):
 		return {}
-	if b.is_empty():
-		return {}
-	if is_code_base():
-		m.model.record_layer()
-		m.model.record_keys()
-	var li: Dictionary = m.model.layer_info() if is_code_base() else {}
-	return {"base": b, "steps": st.map(func(s): return {"kind": s["kind"], "script": s.get("script", ""), "params": s.get("params", {}), "on": s.get("on", true)} if s["kind"] == "code" else {"kind": "layer", "on": s.get("on", true)}),
-		"layer": li, "guides": guides(), "layer_for": str(r.get("layer_for", ""))}
+	var r: Dictionary = MECM.recipe_of(root)
+	return {} if Recipes.is_empty(r) else r
 
 
-## (ECurves saved the model to `file` - its own path `res_path`) The recipe written beside it.
-func saved(res_path: String, file: String) -> void:
-	var r := full()
-	if not r.is_empty() and str(r["base"].get("kind", "")) == "ecurve":
-		r["base"]["model"] = res_path
-	Recipes.write(file, r)
-	if str(r.get("layer_for", "")) != "":
-		Recipes.reload()
+## (ECurves saved the model to `file` - its own path `res_path`) The recipe written beside it (none: any old one removed).
+func saved(_res_path: String, file: String) -> void:
+	Recipes.write(file, full())
 
 
-## (ECurves opened `res_path`) Its recipe read: the steps, the layer's record (the base's materials you
-## gave from the saved parts), then - a generator's - the generator picked again and rebuilt into it.
+## (ECurves opened `res_path`) Its recipe read (format 2; an older one dropped - Recipes.read logs it) and kept for the
+## look's next build (MorpheasModel.after_rebuild applies it); a generated asset's scene (its base's info in the file)
+## has its generator picked again and rebuilt into it.
 func opened(res_path: String) -> void:
 	_clear_overlay()
 	_cache.clear()
@@ -659,23 +650,14 @@ func opened(res_path: String) -> void:
 		return
 	var f: String = e._read_source(res_path, res_path.get_file() + Recipes.SUFFIX)
 	var r := Recipes.read(res_path, f.trim_suffix(Recipes.SUFFIX))
-	if r.is_empty():
-		return
-	e.model.set_meta(META, {"steps": r["steps"], "layer_for": str(r.get("layer_for", ""))})
-	var b: Dictionary = r["base"]
-	if str(b.get("kind", "")) != "code":
+	if not r.is_empty() and not Recipes.is_empty(r):
+		e.model.set_meta("ec_recipe_keep", r)
+	var bi: Dictionary = m.model.base_info()
+	if bi.is_empty() or str(bi.get("adapter", "")) == "":
 		request_after(0.1)
 		return
-	var root: Node3D = m.model.base_root()
-	var li: Dictionary = (r["layer"] as Dictionary).duplicate(true)
-	var mats := {}
-	var lm: Variant = li.get("materials", [])
-	for path in ((lm as Dictionary).keys() if lm is Dictionary else lm):
-		var n := root.get_node_or_null(NodePath(str(path))) as MeshInstance3D if root else null
-		if n and n.material_override:
-			mats[str(path)] = {"override": n.material_override, "surfaces": []}
-	li["materials"] = mats
-	e.model.set_meta(MorpheasModel.LAYER_META, li)
-	if root:
-		root.set_meta("morpheas_loaded", true)   # (its parts the saved copies: the record's as read, not from them)
+	var b := bi.duplicate(true)
+	if b.get("params") is String:
+		b["params"] = str_to_var(b["params"])
+	b["kind"] = "code"
 	m.open_recipe(b)

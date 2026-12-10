@@ -13,6 +13,7 @@ extends RefCounted
 ## Its properties (PROPS) change its shape and what it carries; at their defaults
 ## (the game sets none) it's the twister the game draws.
 
+const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages - switched off: fx_ec.on())
 const MOTES := 520              # particles a twister
 const TAPER := 1.6              # how much it widens up its height (funnel radii)
 const FLARE := 9.0              # how far it flares into the cloud (funnel radii)
@@ -162,9 +163,14 @@ static func build(seed: int, params: Dictionary) -> Node3D:
 	mote.shader = MOTE
 	mote.render_priority = 7
 	mote.set_shader_parameter("glow_k", glow_k)
-	var q := QuadMesh.new()
-	q.size = Vector2(2.0, 2.0)
-	q.material = mote
+	var q: Mesh
+	if FX.on():   # (ECurve: the draw pass a card cage of its own - the particles stay particles)
+		q = FX.own_card(Vector2(2.0, 2.0))
+		(q as ArrayMesh).surface_set_material(0, mote)
+	else:
+		q = QuadMesh.new()
+		(q as QuadMesh).size = Vector2(2.0, 2.0)
+		(q as QuadMesh).material = mote
 	var gp := GPUParticles3D.new()
 	gp.name = "Debris"
 	gp.amount = maxi(8, roundi(MOTES * float(P.get("motes", 1.0))))
@@ -177,6 +183,8 @@ static func build(seed: int, params: Dictionary) -> Node3D:
 	gp.visibility_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 700, 800))
 	gp.emitting = true
 	root.add_child(gp)
+	if FX.on():
+		root.set_meta("ec_model", FX.model_of(root, "Twister"))
 	root.set_meta("mat", m)
 	root.set_meta("pm", pm)
 	root.set_meta("mote", mote)
@@ -224,6 +232,8 @@ static func funnel_mesh(P := {}) -> ArrayMesh:
 	var own := false
 	for key in ["taper", "flare", "flare_sharp", "foot", "haze_size", "segments", "rings", "skirt_width", "skirt_height"]:
 		own = own or P.has(key)
+	if FX.on():   # (ECurve: each shell one tube cage - fx_ec; the game's shared, a moved one its own)
+		return _funnel_ec(P) if own else FX.shared("twister_funnel", func() -> ArrayMesh: return _funnel_ec(P))
 	if not own and _mesh != null:
 		return _mesh
 	var taper := float(P.get("taper", TAPER))
@@ -277,3 +287,40 @@ static func funnel_mesh(P := {}) -> ArrayMesh:
 	if not own:
 		_mesh = mesh
 	return mesh
+
+
+## funnel_mesh as ECurve cages: the same shells, rings and radii, each shell a loop of quads round (open at both ends);
+## UV (round it, up it) in each face's corners, UV2.x the shell.
+static func _funnel_ec(P: Dictionary) -> ArrayMesh:
+	var taper := float(P.get("taper", TAPER))
+	var flare := float(P.get("flare", FLARE))
+	var sharp := float(P.get("flare_sharp", FLARE_SHARP))
+	var foot := float(P.get("foot", FOOT))
+	var haze := float(P.get("haze_size", HAZE))
+	var segs := int(P.get("segments", SEGMENTS))
+	var rings := int(P.get("rings", RINGS))
+	var sw := float(P.get("skirt_width", SKIRT_W))
+	var sh := float(P.get("skirt_height", SKIRT_H))
+	var r := FX.Rec.new("funnel", "fx.glow", 0)
+	for shell: Array in [[0, rings, segs], [1, maxi(8, rings * 2 / 3), maxi(8, segs * 4 / 5)], [2, 10, maxi(8, segs * 4 / 5)]]:
+		var nr: int = shell[1]
+		var ns: int = shell[2]
+		var kind: int = shell[0]
+		var from := r.face_count()
+		FX.grid(r, nr + 1, ns, func(i: int, j: int) -> Vector3:
+				var y := float(i) / nr
+				var rad := 1.0
+				var vy := y
+				if kind == 2:
+					vy = y * sh
+					rad = lerpf(sw, 1.3, pow(y, 0.6))
+				else:
+					rad = (1.0 + taper * y + flare * pow(y, sharp)) * lerpf(foot, 1.0, smoothstep(0.0, 0.08, y))
+					if kind == 1:
+						rad = rad * haze + 0.2
+				var a := TAU * j / ns
+				return Vector3(cos(a) * rad, vy, sin(a) * rad),
+			func(i: int, j: int) -> Vector2: return Vector2(float(j) / ns, float(i) / nr), true)
+		for q in range(from * 4, r.face_count() * 4):
+			r.cu2[q] = Vector2(float(kind), 0.0)
+	return r.mesh(["uv", "uv2"])

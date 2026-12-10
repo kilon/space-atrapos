@@ -33,6 +33,8 @@ extends RefCounted
 ## CosmosCreature scales it by the species' size.
 
 const SHADER := preload("res://shaders/world/mammoth.gdshader")
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
 ## The bones: [name, parent, rest position (unit space, global)].
 const BONES := [
@@ -437,10 +439,19 @@ static func build_parts(vals: Dictionary) -> Dictionary:
 	b.lod = false
 	b.run()
 	var out: Array = []
-	var by: Dictionary = b.body.split(b.arrays)
+	var by: Dictionary = CEC.split_of(b.body)
 	for id: String in by:
 		out.append([id, by[id], 0])
-	return {"surfaces": out, "joints": b.joints(), "format": Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT}
+	var res := {"surfaces": out, "joints": b.joints(), "format": Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT}
+	if b.body.has_meta("ec"):
+		res["ecm"] = CEC.model("mammoth", b.body.get_meta("ec")["objects"])
+	return res
+
+
+## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
+static func ec_forget() -> void:
+	if _task < 0:
+		_mesh = null
 
 
 ## The skin binding the mesh to a rig (shared).
@@ -562,6 +573,8 @@ class Builder:
 		_tail()
 		_fungus()
 		arrays = body.arrays()
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages: one smooth object a sweep, weights per point)
+			arrays = preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosMammoth.BONES), "mat": "creature.mammoth", "name": "mammoth"}, arrays)["arrays"]
 		if lod:
 			_lod()
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
@@ -628,6 +641,7 @@ class Builder:
 	func sweep(rings: Array, col: Callable, sides: int, close_a := true, close_b := true, skf := Callable(), warp := Callable()) -> void:
 		var n := rings.size()
 		var base := body.v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(body, base, n, sides + 1)
 		var total := 0.0
 		for i in range(1, n):
 			total += ((rings[i][0] as Vector3) - (rings[i - 1][0] as Vector3)).length()

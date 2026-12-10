@@ -1,35 +1,27 @@
 extends "res://scripts/editor/mesh/curve/ct_panel.gd"
-## The mesh editor's CURVE MODELING (its own tab on the right, and in the right-click menu): curves
-## sketched on a construction plane, then made into solids - the quick way to model hard surfaces.
+## The mesh editor's ECURVES EDITOR (since 2026-12-10, design.md §4 - the quad-only rebuild): ECurve objects edited in
+## the view. An object (ECO: scripts/world/ecurve/ec_object.gd) is a cage of quads whose edges are curves - straight,
+## arcs, Beziers or auto-smooth; the mesher (ec_mesher.gd) makes its surface on workers.
 ##
-## - **Curves** (the model's, kept beside it: <model file>.curves.json): a line (a polyline, its
-##   corners rounded by Fillet corners), a spline (a smooth curve through its points), a circle, a
-##   three-point arc, a bezier (a bridge, its two handles), rectangles and polygons (closed lines).
-##   Each is its control points `ctrl` in the model's own space, `closed`, the normal of its plane
-##   `n`, a line's corner radii `radii`. sample(c) turns one into points along it.
-## - **Sketching**: a tool (Line L, Spline P, Circle C, Arc Shift+C, Rectangle Shift+R, Polygon
-##   Shift+P) clicks points onto the construction plane - Auto: the surface under the first click
-##   (a face of a part: the curve drawn on it), else the ground; or Ground / Front / Side / View /
-##   the selection's. Points snap to the plane's grid and to the curves' and parts' points (Ctrl: off).
-##   Typed numbers give sizes: a length, a radius, "w h" (Enter takes them).
-## - **Editing**: a click picks a curve (Shift: more); its points dragged (snapped), the curve dragged
-##   by its line moves along its plane. Delete, duplicate, mirror, radial array, offset, fillet
-##   corners, join, reverse, close / open, bridge two ends.
-## - **Solids** (new parts, one undo step each): extrude (the mouse sets how far - or typed), revolve,
-##   loft, sweep (a profile along a path), pipe, fill (a flat face). Closed outlines make closed
-##   solids, so the booleans work on them.
-## - **Procedural**: a solid keeps its recipe on its part (meta "curve_solid": {kind, ids - its curves'
-##   ids, value - height / angle / radius, segs, axis - a revolve's axis curve}; saved in the glb's extras
-##   as "atrapos_curves") and is made again from its curves whenever they change - a point dragged, a
-##   corner filleted, an undo - or its settings do (the tab's SOLID box). Editing its mesh (edit mode) or
-##   a boolean makes it a plain mesh. Closed curves inside a closed curve are holes (extrude, fill).
-## Drawn over the view by a layer of its own (curves, handles, the plane's grid, the snap marker).
+## - **Object mode**: a click selects objects (Shift: more); a left drag on the selection moves it, a right drag turns
+##   it, both buttons scale it (G / R / S, the gizmo too); moves snap to other objects' cage vertices and line up with
+##   them (Snap enable on the toolbar, Shift+Tab; Ctrl held: the other way). The toolbar adds primitives (box, sphere,
+##   tube, torus, plane), duplicates, applies a mirror. Reference meshes (a look not ported yet) are seen and snapped
+##   to, never edited.
+## - **Edit mode** (Tab; a double-click on an object): vertices / edges / faces / auto (1 2 3 4); click (Shift adds,
+##   Alt: a loop), a box from the object, A / Alt+A. The same gestures move, turn and scale the selection, with
+##   proportional editing and symmetry; a double-click on selected faces extrudes them (drag). Tools (ec_actions.gd,
+##   ops/*.gd - pure functions): extrude, inset, loop cut, bevel (a drag sets how much, numbers typed), subdivide,
+##   bridge, grid fill, weld, dissolve loop, collapse ring, delete, the edges' shape, flip, spherize, flatten.
+## - **No menu in the view**: a right-click (no drag) cancels what's running.
+## Each edit is one undo step of the model (an object's ECO replaced by a new one: undo puts the old back). The scene's
+## objects, layers, meshing and recipes are morpheas_ecm.gd's.
 ##
-## This file: the editor's hooks (setup, attach, _process, _exit_tree) and undo.
+## This file: the editor's hooks (setup, attach, _process, _exit_tree), the old undo state, opening a model.
 ## It is one class in a chain of files, each extending the one before (scripts/editor/mesh/curve/):
-## ct_base < ct_solids < ct_ecurve < ct_bake < ct_pick < ct_input < ct_ops < ct_mesh_ops < ct_view < ct_panel
-## < curve_tools.gd - the class the editor makes and calls. A function may call any in its own file or below;
-## one defined higher up but called lower down is declared @abstract at the end of ct_base.
+## ct_base < ct_pick < ct_input < ct_ops < ct_view < ct_panel < curve_tools.gd - the class the editor makes and calls.
+## A function may call any in its own file or below; one defined higher up but called lower down is declared @abstract
+## at the end of ct_base.
 
 func setup(editor: Control) -> void:
 	ed = editor
@@ -46,291 +38,136 @@ func attach(view: Control) -> void:
 	view.add_child(layer)
 
 
+func _ready() -> void:
+	add_to_group("live_settle")   # (LiveLink waits for the meshing jobs before a hot reload)
+
+
 func _process(_dt: float) -> void:
-	if layer == null or ed.view == null or ed.view.cam == null:
+	if not is_in_group("live_settle"):
+		add_to_group("live_settle")   # (an editor made before this: joins once)
+	if layer == null or ed == null or ed.view == null or ed.view.cam == null:
 		return
-	if has_meta("solids_pending") and Time.get_ticks_msec() - int(get_meta("bool_at", 0)) >= 120:
-		remove_meta("solids_pending")
-		refresh_solids()
-	if has_meta("settling"):
-		_settle_finish(false)   # (a let-go drag's settling: applied once worked out)
-	_quads_step()
-	if has_meta("finer_due") and not has_meta("settling"):
-		var fd: Array = get_meta("finer_due")
-		var fp = fd[0]
-		if not is_instance_valid(fp) or not (fp as Node).has_meta("force_settle"):
-			remove_meta("finer_due")
-		else:
-			var fsp: Dictionary = (fp as Node).get_meta("curve_solid", {})
-			var bnet := -absi(int(fsp.get("net", 0))) - 1
-			var fc = _edge_bases().get(bnet)
-			if fc is Dictionary and (fc as Dictionary).has("bw") and not (fc as Dictionary).has("bw_job"):
-				_changed_async("Finer mesh", fd[1])   # (its solver ready: made again from the finer bake)
-				remove_meta("finer_due")
-			elif not (fc is Dictionary) or (fc as Dictionary).is_empty():
-				# (its bake's solver not made - it's made only while an edge differs from its last settle: made
-				# now, on a worker; looked at again next frame)
-				set_meta("cg_full", true)
-				_edge_mesh(fp, _orig_view(fsp))
-				remove_meta("cg_full")
-	if has_meta("knife_due"):
-		_knife_step()
-	if has_meta("drag_due") and Engine.get_process_frames() > int((get_meta("drag_due") as Array)[2]):
-		_flush_drag_due()   # (a frame after it began)
-	if has_meta("panel_after_drag") and _drag.is_empty():
-		# (held while something was dragged: filled the frame after it's over - not with the let-go's own work)
-		if not has_meta("panel_after_at"):
-			set_meta("panel_after_at", Engine.get_process_frames())
-		elif Engine.get_process_frames() > int(get_meta("panel_after_at")):
-			remove_meta("panel_after_drag")
-			remove_meta("panel_after_at")
-			_refresh_panel()
-	if has_meta("lines_due"):
-		remove_meta("lines_due")
-		layer.queue_redraw()   # (the edges' lines still being made: on with them this frame)
-	var idle_due := Time.get_ticks_msec() >= int(get_meta("warm_idle_at", 0))   # (all made ahead last time: looked at again 5 times a second, not every frame)
-	if idle_due and not curves.is_empty() and guides_on() and not has_meta("settling") and not _converting():
-		if _warm_face_levels() and (not has_meta("guides_warm_at") or Time.get_ticks_msec() - int(get_meta("guides_warm_at")) > 250):
-			set_meta("guides_warm_at", Time.get_ticks_msec())   # (looked at four times a second, not every frame)
-			_warm_guides()
-	if idle_due and ed.model and not has_meta("settling") and not _converting():
-		if not _warm_faces():
-			set_meta("warm_idle_at", Time.get_ticks_msec() + 200)
-		if not has_meta("pick_mi") and _drag.is_empty() and ed.model.get_parent():
-			_pick_mi()
-	if has_meta("remesh_job"):
-		_remesh_step()
-	if has_meta("join_job"):
-		_join_step()
-	elif has_meta("remesh_after") and not has_meta("remesh_job") and not has_meta("join_after") and not _converting():
-		# (a bake done - and its joining: the full layout, field-aligned fill and all, worked out in the background)
-		var ra = get_meta("remesh_after")
-		remove_meta("remesh_after")
-		var only_ch: Array = get_meta("remesh_after_only", [])
-		remove_meta("remesh_after_only")
-		var merge: bool = get_meta("remesh_after_merge", false)
-		remove_meta("remesh_after_merge")
-		if is_instance_valid(ra) and (ra as Node).is_inside_tree():
-			remesh_solid(ra, "Lay out (the edit's faces)" if merge else ("Lay out (the knife's faces)" if not only_ch.is_empty() else "Lay out (the bake's topology)"), only_ch, merge)
-	elif has_meta("join_after") and not _converting():
-		# (a conversion done: the solids it made that meet along an edge joined)
-		var ja: Array = get_meta("join_after")
-		remove_meta("join_after")
-		auto_join(ja.filter(func(x): return is_instance_valid(x)), true)
-	_mats_step()
-	_paint_step()
-	if _converting():
-		_convert_step()
-	else:
-		if has_meta("panel_due"):
-			remove_meta("panel_due")
-			ed._fill_parts()
-			_refresh_panel()
-		if has_meta("convert_batches"):
-			_batches_step()
-	if has_meta("orphans") and not (get_meta("orphans") as Array).is_empty():
-		var left := []
-		for id in get_meta("orphans"):
-			if WorkerThreadPool.is_task_completed(int(id)):
-				WorkerThreadPool.wait_for_task_completion(int(id))
-			else:
-				left.append(id)
-		set_meta("orphans", left)
-	if has_meta("edge_jobs"):
-		# (a drag's frame worked out on a worker: shown once it's done)
-		var waiting := false
-		for p: MeshInstance3D in ed.parts():
-			var sp: Dictionary = p.get_meta("curve_solid", {})
-			if str(sp.get("kind", "")) != "edges":
-				continue
-			# (its own caches only - its mesh and its bake's: one solid's frame done doesn't make the
-			# other ninety made again)
-			var nid := int(sp.get("net", 0))
-			for k in [nid, -absi(nid) - 1]:
-				var cc = _edge_bases().get(k)
-				if not (cc is Dictionary):
-					continue
-				for jk in ["drag_job", "look_job", "bw_job"]:
-					if jk == "bw_job" and (_drag.is_empty() and op.is_empty() or not (cc as Dictionary).has("bw_wait")):
-						continue   # (weights done for a solid no drag's waiting on: nothing to show for them)
-					if (cc as Dictionary).has(jk):
-						if WorkerThreadPool.is_task_completed(int(cc[jk][0])):
-							p.remove_meta("curve_solid_key")
-						else:
-							waiting = true
-		if not waiting:
-			remove_meta("edge_jobs")
-		refresh_solids()
-	var t: Transform3D = ed.view.cam.global_transform
-	if t != _cam_was:
-		_cam_was = t
-		if not curves.is_empty() or tool != "":
-			layer.queue_redraw()
-	# (a solid carrying curves moved - G, the gizmo, a drag, typed numbers: its curves drawn with it at once)
-	if not curves.is_empty() and ed.model:
-		var sig := 0
-		for p: MeshInstance3D in ed.parts():
-			if p.has_meta("curve_solid"):
-				sig = hash([sig, p.global_transform])   # (its collection moved: its edges with it)
-		if sig != int(get_meta("placed_sig", 0)):
-			set_meta("placed_sig", sig)
-			layer.queue_redraw()
-	# (the ghosts of the solids inside recipes: made again when a recipe, a place or a part's showing changes)
-	var gs := ghost_sig()
-	if gs != int(get_meta("ghost_sig", 0)):
-		set_meta("ghost_sig", gs)
-		update_ghosts()
+	# (the overlay drawn again when the view turns or an edited object changes)
+	var c: Camera3D = ed.view.cam
+	var sig := [c.global_transform, c.size, c.fov, ed.view.size, ec_edit, ec_kind]
+	if ec_edit:
+		for n in edit_nodes():
+			sig.append((n as Node3D).global_transform)
+			sig.append(hash(eco_of(n).get("p")))
+	elif ec_edit == false and not ec_parts.is_empty():
+		ec_parts = []
+	var h := hash(sig)
+	if h != int(get_meta("draw_sig", 0)):
+		set_meta("draw_sig", h)
+		layer.queue_redraw()
+	if ec_edit and edit_nodes().is_empty():
+		set_edit_mode(false)   # (what it edited deleted or gone: back to Object mode)
+	if Engine.get_process_frames() % 15 == 0:
+		_sync_bar()   # (the toolbar's buttons enabled as the selection allows - a few times a second)
+		var ss := stats_sig()
+		if ss != int(get_meta("stats_sig", 0)):
+			set_meta("stats_sig", ss)
+			if ed.has_method("show_stats"):
+				ed.show_stats()   # (the counts as the cage and its meshing now are)
 
 
 func _exit_tree() -> void:
-	if has_meta("remesh_job"):
-		WorkerThreadPool.wait_for_task_completion(int(get_meta("remesh_job")[0]))   # (a remesh being worked out: never left running)
-	for id in get_meta("orphans", []):
-		WorkerThreadPool.wait_for_task_completion(int(id))
-	for j in get_meta("convert_running", []):
-		WorkerThreadPool.wait_for_task_completion(int(j[0]))   # (every solid still being made: never left running)
-	if has_meta("edge_bases"):
-		for k in (get_meta("edge_bases") as Dictionary):
-			var c = get_meta("edge_bases")[k]
-			if c is Dictionary and (c as Dictionary).has("drag_job"):
-				WorkerThreadPool.wait_for_task_completion(int(c["drag_job"][0]))   # (a drag frame still being worked out)
-	if has_meta("settling"):
-		for h in (get_meta("settling") as Dictionary)["jobs"]:
-			WorkerThreadPool.wait_for_task_completion(int(h[0]))
-	for k in ["pick_mi", "lines_mi"]:
-		if has_meta(k) and is_instance_valid(get_meta(k)):
-			(get_meta(k) as Node).queue_free()   # (the picked patch's shading, the curves' lines: not left in the view)
-	# (a baked solid's weights still being worked out on a worker: waited for - never left running)
-	if has_meta("edge_bases"):
-		for k in (get_meta("edge_bases") as Dictionary):
-			var c = get_meta("edge_bases")[k]
-			if c is Dictionary and (c as Dictionary).has("bw_job"):
-				WorkerThreadPool.wait_for_task_completion(int(c["bw_job"][0]))
-				(c as Dictionary).erase("bw_job")
+	if not op.is_empty():
+		cancel_op()
+	# (the meshing jobs are morpheas_ecm.gd's - Morpheas settles them as it leaves: a worker meshing may wait on the
+	# main thread itself, so none is waited for here)
 
 
 func active() -> bool:
-	return tool != "" or not op.is_empty() or not _drag.is_empty()
+	return not op.is_empty() or not _drag.is_empty()
 
 
-# --- undo -----------------------------------------------------------------------------------
+# --- undo (the old sketched curves' state - kept for old callers; the ECurve objects' edits are undo steps of their
+# own: CurveTools.commit) ------------------------------------------------------------------------------------------
 
 func _state() -> Array:
-	if has_meta("knife_due"):
-		_knife_step(true)   # (a knife cut still being finished: done first - this edit builds on it)
-	_settle_finish()   # (a let-go drag still settling: landed first - an edit starting now builds on it)
-	# (baked solids' recipes too: an edit settles their meshes - undo puts each back as it was)
-	var specs := {}
-	if ed and ed.model:
-		for p: MeshInstance3D in ed.parts():
-			var sp: Dictionary = p.get_meta("curve_solid", {})
-			if str(sp.get("kind", "")) == "edges" and sp.has("mesh"):
-				# (the copy made last time, when it's still the same - copies are never changed, so undo
-				# states share them: ninety solids copied on every press were most of 10 ms)
-				var last = p.get_meta("spec_snap") if p.has_meta("spec_snap") else null
-				if last is Dictionary and _same_spec(sp, last):
-					specs[p.get_instance_id()] = last
-				else:
-					var cp := _spec_copy(sp)
-					p.set_meta("spec_snap", cp)
-					specs[p.get_instance_id()] = cp
-	return [curves.duplicate(true), sel.duplicate(), specs]
+	return [[], [], {}]
 
 
-## Baked solid recipes `a` (as it is) and `b` (a copy for undo) the same - their meshes the very same lists
-## (shared by _spec_copy: only ever replaced), the rest equal.
-static func _same_spec(a: Dictionary, b: Dictionary) -> bool:
-	if a.size() != b.size():
-		return false
-	for k in a:
-		if not b.has(k):
-			return false
-		if k == "mesh" or k == "orig":
-			var am = a[k]
-			var bm = b[k]
-			if not (am is Dictionary and bm is Dictionary) or (am as Dictionary).size() != (bm as Dictionary).size():
-				return false
-			for k2 in am:
-				if not (bm as Dictionary).has(k2):
-					return false
-				var x = am[k2]
-				var y = bm[k2]
-				if k2 == "mesh" and x is Dictionary and y is Dictionary:
-					if not (is_same(x.get("v"), y.get("v")) and is_same(x.get("t"), y.get("t"))):
-						return false
-				elif (x is Array and y is Array and (x as Array).size() > 64) or k2 in ["v", "t"]:
-					if not is_same(x, y):
-						return false
-				elif x != y:
-					return false
-		elif k == "fv":
-			if not is_same(a[k], b[k]):
-				return false
-		elif a[k] != b[k]:
-			return false
-	return true
-
-
-## A baked solid's recipe copied for undo - all of it but its meshes' point and triangle lists, shared
-## (those are only ever replaced, never changed in place: ninety solids' meshes copied on every press
-## were 20 ms of it).
-static func _spec_copy(sp: Dictionary) -> Dictionary:
-	var top := sp.duplicate(false)
-	var mesh = top.get("mesh")
-	var orig = top.get("orig")
-	var fv = top.get("fv")
-	for k in ["mesh", "orig", "fv"]:
-		top.erase(k)
-	var out := top.duplicate(true)   # (its edges' curves as made, chains, ids: changed in place at times - copied)
-	if mesh is Dictionary:
-		out["mesh"] = (mesh as Dictionary).duplicate(false)
-	if fv != null:
-		out["fv"] = fv   # (edge points: a new list each time they change)
-	if orig is Dictionary:
-		var o: Dictionary = (orig as Dictionary).duplicate(false)   # (the bake: its parts only ever replaced)
-		if o.get("mesh") is Dictionary:
-			o["mesh"] = (o["mesh"] as Dictionary).duplicate(false)
-		out["orig"] = o
-	return out
-
-
-func _set_state(st: Array) -> void:
-	curves = st[0].duplicate(true)
-	sel = st[1].duplicate()
-	if st.size() > 2:
-		for pid in st[2]:
-			var p = instance_from_id(int(pid))
-			if p is MeshInstance3D and is_instance_valid(p):
-				if _same_spec((p as MeshInstance3D).get_meta("curve_solid", {}), st[2][pid]):
-					continue   # (as it was: its mesh, solver and look kept - not ninety solids made again)
-				var sp: Dictionary = _spec_copy(st[2][pid])
-				(p as MeshInstance3D).set_meta("curve_solid", sp)
-				(p as MeshInstance3D).remove_meta("curve_solid_key")
-				_edge_bases().erase(int(sp.get("net", 0)))
-	refresh_solids()
+func _set_state(_st: Array) -> void:
 	_refresh_panel()
-	layer.queue_redraw()
 
 
-## One undo step from `before` to now (a baked solid an edit reshaped: settled first - in the step).
 func _changed(name: String, before: Array) -> void:
-	_settle_finish()
-	refresh_solids()
-	settle_edges()
 	_record(name, before)
 
 
-## The undo step from `before` to now.
-func _record(name: String, before: Array) -> void:
-	var after := _state()
-	var e := {"name": name, "undo": _set_state.bind(before), "redo": _set_state.bind(after)}
-	if ed.mode == "edit":
-		ed._eundo.append(e)
-		ed._eredo.clear()
-		ed.dirty = true
-		ed._update_ui()
-	else:
-		ed._push(name, _set_state.bind(before), _set_state.bind(after))
-	refresh_solids()
+func _record(_name: String, _before: Array) -> void:
 	_refresh_panel()
-	layer.queue_redraw()
+
+
+## A model opened (its file `res_path`): Object mode, nothing selected; its ECurve model (an .ecm.json opened, or the
+## one saved beside a .glb) put in the scene once it's there.
+func model_opened(res_path: String) -> void:
+	if not op.is_empty():
+		cancel_op()
+	ec_edit = false
+	ec_parts = []
+	set_meta("ec_sel", {})
+	_drag = {}
+	_refresh_panel()
+	if res_path != "":
+		call_deferred("_open_ecm", res_path)
+
+
+## The ECurve model of `res_path` (itself when it's an .ecm.json; else <file>.ecm.json beside it) built into the scene:
+## its own root ("ECM", morpheas_ecm.gd) - a glb's baked copy of it (a node "ECM") replaced.
+func _open_ecm(res_path: String) -> void:
+	if ed == null or ed.model == null or str(ed.path) != res_path:
+		return
+	var IO: GDScript = load("res://scripts/world/ecurve/ec_io.gd")
+	var src: String = res_path if res_path.ends_with(IO.SUFFIX) else res_path.get_basename() + IO.SUFFIX
+	var ecm: Dictionary = IO.read(src)
+	if ecm.is_empty():
+		return
+	var M: GDScript = load(MECM_PATH)
+	var old: Node = ed.model.get_node_or_null("ECM")
+	if old != null and not (old as Node).has_meta("ec_model"):
+		ed.model.remove_child(old)
+		old.queue_free()   # (the glb's baked meshes of it: the model itself is built instead)
+	var r: Node3D = M.ensure_root(ed)
+	M.build(r, ecm)
+	ed.dirty = false
+	if ed.has_method("_fill_parts"):
+		ed._fill_parts()
+	ed._say("%s: %d ECurve objects." % [src.get_file(), eco_nodes().size()])
+
+
+## The model's own ECurve model (not a generated asset's - its recipe is morpheas_ecm.gd's) written to `file`'s
+## .ecm.json (`file` a .glb just saved: beside it). OK, or an error; nothing to write: OK.
+func save_beside(file: String) -> int:
+	var M: GDScript = load(MECM_PATH)
+	var r: Node3D = M.root_of(ed)
+	if r == null or r.has_meta("ec_gen"):
+		return OK
+	var IO: GDScript = load("res://scripts/world/ecurve/ec_io.gd")
+	var to: String = file if file.ends_with(IO.SUFFIX) else file.get_basename() + IO.SUFFIX
+	return IO.write(to, M.to_ecm(r))
+
+
+## The scene's ECurve model (the editor's own root's, else the generated one's) - for saving or a test.
+func scene_ecm() -> Dictionary:
+	var M: GDScript = load(MECM_PATH)
+	var r: Node3D = M.root_of(ed)
+	return M.to_ecm(r) if r != null else {}
+
+
+static func sample(c: Dictionary, per := 12) -> PackedVector3Array:
+	return load("res://scripts/editor/mesh/curve/curve_meshes.gd").sample(c, per)
+
+
+static func _own(spec: Dictionary, xf: Transform3D, out: Dictionary) -> void:
+	load("res://scripts/editor/mesh/curve/curve_meshes.gd")._own(spec, xf, out)
+
+
+static func _fresh(_p: Variant = null) -> bool:
+	return false
+
+
+func add_curve(_c: Dictionary) -> int:
+	return -1

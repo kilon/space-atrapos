@@ -9,6 +9,7 @@ extends RefCounted
 const ARC_SHADER := preload("res://shaders/world/spell_arc.gdshader")
 const DOME_SHADER := preload("res://shaders/world/spell_dome.gdshader")
 const GLOW_SHADER := preload("res://shaders/world/glow.gdshader")
+const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages - switched off: fx_ec.on())
 
 const ARC_TINT := Color(0.55, 0.72, 1.0)       # chain lightning, keraunos
 const BEAM_TINT := Color(1.0, 0.82, 0.45)      # the Helios Lance
@@ -40,12 +41,16 @@ static func build(seed_n: int, _params := {}) -> Node3D:
 	dome.material_override = dome_mat()
 	dome.scale = Vector3.ONE * 2.4
 	root.add_child(dome)
+	if FX.on():
+		root.set_meta("ec_model", FX.model_of(root, "Spells"))
 	return root
 
 
 ## A lightning arc from `a` to `b` (the world's coordinates; the eye at `eye`): kinks every ARC_STEP m, strayed
 ## ARC_JAG of a step at random, a branch or two off it; `width` m at its start, narrowing. UV.x along, UV.y across.
 static func arc_mesh(a: Vector3, b: Vector3, eye: Vector3, rng: RandomNumberGenerator, width := 0.08, jag := ARC_JAG, branches := true) -> ArrayMesh:
+	if FX.on():
+		return _arc_ec(a, b, eye, rng, width, jag, branches)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := clampi(ceili(a.distance_to(b) / ARC_STEP), 3, 48)
@@ -64,6 +69,13 @@ static func arc_mesh(a: Vector3, b: Vector3, eye: Vector3, rng: RandomNumberGene
 
 ## A straight beam from `a` to `b`, `width` m wide, turned to the eye.
 static func beam_mesh(a: Vector3, b: Vector3, eye: Vector3, width: float) -> ArrayMesh:
+	if FX.on():
+		var r := FX.Rec.new("beam", "fx.glow", 0)
+		var bp: Array = []
+		for i in 9:
+			bp.append(a.lerp(b, i / 8.0))
+		FX.eye_ribbon(r, bp, eye, func(_i: int) -> float: return width)
+		return r.mesh(["uv"])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var pts: Array = []
@@ -71,6 +83,29 @@ static func beam_mesh(a: Vector3, b: Vector3, eye: Vector3, width: float) -> Arr
 		pts.append(a.lerp(b, i / 8.0))
 	_ribbon(st, pts, eye, width, 1.0)
 	return st.commit()
+
+
+## arc_mesh as an ECurve cage (fx_ec): the same kinks and branches (the same draws of `rng`), each line one ribbon of
+## quads - its pieces sharing their points (the old: a loose quad a piece).
+static func _arc_ec(a: Vector3, b: Vector3, eye: Vector3, rng: RandomNumberGenerator, width: float, jag: float, branches: bool) -> ArrayMesh:
+	var r := FX.Rec.new("arc", "fx.glow", 0)
+	var n := clampi(ceili(a.distance_to(b) / ARC_STEP), 3, 48)
+	var pts := _kinks(a, b, n, jag, rng)
+	_ribbon_ec(r, pts, eye, width, 0.45)
+	if branches:
+		for i in rng.randi_range(BRANCHES.x, BRANCHES.y):
+			var k := rng.randi_range(1, maxi(1, pts.size() - 3))
+			var from: Vector3 = pts[k]
+			var along := (b - a).normalized()
+			var off := a.distance_to(b) * rng.randf_range(0.12, 0.28)
+			var to := from + (along + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.7).normalized() * off
+			_ribbon_ec(r, _kinks(from, to, clampi(ceili(off / ARC_STEP), 2, 10), jag * 1.3, rng), eye, width * 0.55, 0.2)
+	return r.mesh(["uv"])
+
+
+static func _ribbon_ec(r: RefCounted, pts: Array, eye: Vector3, width: float, end_k: float) -> void:
+	var n := pts.size() - 1
+	FX.eye_ribbon(r, pts, eye, func(i: int) -> float: return width * lerpf(1.0, end_k, float(i) / n))
 
 
 static func _kinks(a: Vector3, b: Vector3, n: int, jag: float, rng: RandomNumberGenerator) -> Array:
@@ -132,8 +167,7 @@ static func glow_mat(tint: Color, intensity := 3.0) -> ShaderMaterial:
 static func orb(tint: Color, size: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Orb"
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE
+	var q: Mesh = FX.card(Vector2.ONE, "fx.glow") if FX.on() else QuadMesh.new()
 	for k in [[tint, 2.6, 2.2], [tint.lerp(Color(1.0, 0.95, 0.75), 0.7), 4.0, 0.9]]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = q
@@ -154,8 +188,10 @@ static func dome_mat() -> ShaderMaterial:
 	return _mats["dome"]
 
 
-## A unit hemisphere (shared).
-static func dome_mesh() -> SphereMesh:
+## A unit hemisphere (shared; ECurve: a cube-sphere's upper half, 64 round).
+static func dome_mesh() -> Mesh:
+	if FX.on():
+		return FX.cached_mesh("spell_dome", func() -> ArrayMesh: return FX.sphere_rec(2, 3, "fx.glow", true).mesh(["normal", "face_uv2"]))
 	if not _mats.has("dome_mesh"):
 		var s := SphereMesh.new()
 		s.radius = 1.0

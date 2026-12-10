@@ -68,7 +68,7 @@ func _build() -> void:
 	var hd: Array = TalosNav.header("EFFECTS", "", ACCENT)
 	var header: HBoxContainer = hd[0]
 	_note = hd[1]
-	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Writes every effect to data/effects.json - into the game,\nor into your mod in the Mod Editor.", save)
+	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Writes every effect to data/effects.json - into the game.", save)
 	header.add_child(_save_btn)
 	_undo_btn = header.get_node("TalosUndo")   # (the header's Undo / Redo, after its tools' switcher - TalosNav's)
 	_redo_btn = header.get_node("TalosRedo")
@@ -465,7 +465,7 @@ func _say(msg: String) -> void:
 
 func save() -> bool:
 	if not EditTarget.writable():
-		_say("can't save here: make a mod (the Mod Editor)")
+		_say("can't save here (an exported game)")
 		return false
 	if not Fx.save():
 		_say("couldn't write data/effects.json")

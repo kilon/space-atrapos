@@ -17,7 +17,6 @@ const TRACK_FOR := {
 	"res://scenes/editor/editor.tscn": "menu",
 	"res://scenario_editor.tscn": "menu",
 	"res://scenes/editor/anim_editor.tscn": "menu",
-	"res://scenes/editor/mod_editor.tscn": "menu",
 	"res://scenes/editor/patcher.tscn": "menu",
 	"res://main.tscn": "space",
 	"res://scenes/planet_surface.tscn": "surface",

@@ -14,6 +14,8 @@ const BEAD_R := 0.028
 const LIGHTS := 7
 const SEEN := 300.0            # m: drawn within this
 const GLOW := Color(0.32, 0.92, 1.0)
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const MIN_HANG := 1.5          # m: the shortest thread
 
 
@@ -84,7 +86,29 @@ static func plan(cv: PlanetCaves, H: Dictionary, R: float, seed: int) -> Diction
 		if lights.size() < LIGHTS and n % (WORMS / LIGHTS) == 0:
 			lights.append(top - dir * 5.0)
 		n += 1
-	return {"worms": worms, "threads": threads, "beads": beads, "lights": lights, "aabb": AABB(lo, hi - lo).grow(1.0), "n": n}
+	var out := {"worms": worms, "threads": threads, "beads": beads, "lights": lights, "aabb": AABB(lo, hi - lo).grow(1.0), "n": n}
+	if CEC.on():   # (the worm, its thread and a bead as ECurve cages - made here, on the worker)
+		out["ec"] = ec_shapes()
+	return out
+
+
+## (Any thread) The worm (a capsule), its thread (an open tube a metre long) and a bead (a ball) as ECurve cages:
+## {worm, thread, bead: to_cages()'s results}.
+static func ec_shapes() -> Dictionary:
+	var cap: Array = []
+	var h := WORM_LEN * 0.5 - WORM_R
+	for i in 5:   # (its foot's half-ball, its body, its head's half-ball)
+		var a := PI * 0.5 * i / 4.0
+		cap.append([-h - WORM_R * cos(a), WORM_R * sin(a)])
+	for i in 5:
+		var a := PI * 0.5 * (4 - i) / 4.0
+		cap.append([h + WORM_R * cos(a), WORM_R * sin(a)])
+	var bead: Array = []
+	for i in 7:
+		var a := PI * i / 6.0
+		bead.append([-BEAD_R * cos(a), BEAD_R * sin(a)])
+	return {"worm": CEC.lathe(cap, 8, "worm"), "thread": CEC.lathe([[-0.5, THREAD_R], [0.0, THREAD_R], [0.5, THREAD_R]], 4, "thread"),
+		"bead": CEC.lathe(bead, 8, "bead")}
 
 
 ## (Main thread) The nodes from `plan`'s: under one Node3D (planet-local, as its parent).
@@ -111,7 +135,14 @@ static func build(P: Dictionary) -> Node3D:
 	bead.radial_segments = 6
 	bead.rings = 3
 	var aabb: AABB = P["aabb"]
-	for e in [["Worms", worm, P["worms"], mats[0]], ["Threads", thread, P["threads"], mats[1]], ["Beads", bead, P["beads"], mats[2]]]:
+	var shapes: Array = [worm, thread, bead]
+	if P.has("ec"):   # (the cages' meshes in their place)
+		shapes = []
+		for k in ["worm", "thread", "bead"]:
+			var am := ArrayMesh.new()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, P["ec"][k]["arrays"])
+			shapes.append(am)
+	for e in [["Worms", shapes[0], P["worms"], mats[0]], ["Threads", shapes[1], P["threads"], mats[1]], ["Beads", shapes[2], P["beads"], mats[2]]]:
 		var buf: PackedFloat32Array = e[2]
 		if buf.is_empty():
 			continue

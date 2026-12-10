@@ -148,154 +148,37 @@ func _hover(at: Vector2) -> void:
 	_hovering = false
 
 
-## A double-click (as Blender's): in Object mode on an object - picked and into its Edit mode (an ECurve object's
-## or a mesh object's); in either Edit mode on empty space - back to Object mode. Double-click and drag from an
-## edge (or a vertex) of the object: the knife, from there (snapped onto the vertex, the edge) to where it's let
-## go - then on as ever (more points, Enter / Space cuts). Let go without dragging on the edited ECurve object:
-## what a double-click does there (a vertex added on an edge, taken out on a vertex). True: taken.
-const DBL_DRAG_PX := 6.0
-
+## A double-click (as Blender's): in Object mode on an object - selected and into its Edit mode (an ECurve object's
+## or a mesh object's); in a mesh's Edit mode on empty space - back to Object mode. ECurves' Edit mode: CurveTools'
+## (selected faces extrude, empty space - Object mode). No vertex is added or taken out by a double-click any more
+## (2026-12-10: loop cut and dissolve loop do that, keeping every face a quad). True: taken.
 func _double_click_mode(e: InputEvent) -> bool:
 	var ct = curve_tools
 	if has_meta("dbl_drag"):
-		return _dbl_drag(e)
+		remove_meta("dbl_drag")   # (an old knife drag's state: gone)
 	var mb := e as InputEventMouseButton
 	if mb == null or not mb.pressed or not mb.double_click or mb.button_index != MOUSE_BUTTON_LEFT \
 			or mb.alt_pressed or mb.shift_pressed or mb.ctrl_pressed or model == null:
 		return false
-	if not knife.is_empty() or ct.has_meta("knife") or not xf.is_empty() or not ct.op.is_empty() or ct.tool != "":
+	if not knife.is_empty() or not xf.is_empty() or not ct.op.is_empty():
 		return false
 	var at := mb.position
+	if ct.ec_edit:
+		return ct.double_click(at)
 	var p := _pick_part(at)
 	if mode == "edit":
-		if p != null or (em != null and _pick_tri(at) >= 0):
-			# (on it: a drag from an edge - the knife; let go without one - on an edge a vertex put in there, on a
-			# vertex it's taken out, as the ECurve object's)
-			var kc := _knife_click(at, true) if em != null else {}
-			set_meta("dbl_drag", {"at": at, "kind": "mesh", "node": kc.get("node", {})})
-			return true
-		ct.set_edit_mode(false)
-		return true
-	if ct.ec_edit:
-		var hd: Array = ct._edit_handle(at, ct.edit_ids())
-		var on_edge: bool = not ct.pick_at(at).is_empty()
-		if hd.is_empty() and not on_edge:
-			if p != null or not ct._baked_hit(at).is_empty():
-				set_meta("dbl_drag", {"at": at, "kind": "ecurve"})   # (on it, off its curves: a drag - the knife)
-				return true
+		if p == null and (em == null or _pick_tri(at) < 0):
 			ct.set_edit_mode(false)
 			return true
-		set_meta("dbl_drag", {"at": at, "kind": "ecurve", "release": "point"})   # (let go here: a vertex added / taken out)
-		return true
+		return false
 	if p == null:
 		return false
 	if host and host.has_method("part_edit_mode") and host.part_edit_mode(p):
-		return true   # (a generated asset's part: its Edit mode is its shape curves - Morpheas)
-	var li: int = ct.pick(at)
-	if li >= 0 and ct.solid_of_curve(int(ct.curves[li].get("id", -1))) == null:
-		return false   # (a loose edge: its own double-click)
-	if not (p as Node).has_meta("curve_solid") and not is_mesh_object(p):
-		return false   # (a plain part not yet either: as before)
+		return true   # (a generated asset's part: its own Edit mode - Morpheas)
+	if not ct.is_eco(p) and not is_mesh_object(p):
+		return false   # (a reference mesh: selected, never edited)
 	select_part(p)
 	ct.set_edit_mode(true)
-	if mode == "edit" and em != null:
-		set_meta("dbl_drag", {"at": at, "kind": "mesh"})
-	elif ct.ec_edit:
-		set_meta("dbl_drag", {"at": at, "kind": "ecurve"})
-	return true
-
-
-## The button still held after a double-click (dbl_drag): dragged from an edge or a vertex - the knife from there,
-## its cut shown as it goes; let go - its point there (a drag), or the double-click's own (none).
-func _dbl_drag(e: InputEvent) -> bool:
-	var ct = curve_tools
-	var d: Dictionary = get_meta("dbl_drag")
-	var mm := e as InputEventMouseMotion
-	if mm:
-		if not (mm.button_mask & MOUSE_BUTTON_MASK_LEFT):
-			remove_meta("dbl_drag")   # (let go out of the view: the release never came - over)
-			return false
-		if not bool(d.get("started", false)):
-			if mm.position.distance_to(d["at"]) < DBL_DRAG_PX:
-				return true
-			if not _dbl_knife_start(d):
-				remove_meta("dbl_drag")
-				return true
-			d["started"] = true
-		if str(d["kind"]) == "mesh":
-			_knife_show(mm.position)
-			_mouse = mm.position
-		else:
-			ct._knife_input(mm)
-		return true
-	var mb := e as InputEventMouseButton
-	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT or mb.pressed:
-		return mb != null and mb.button_index == MOUSE_BUTTON_LEFT
-	remove_meta("dbl_drag")
-	if bool(d.get("started", false)):
-		# (let go: the cut's second point there - snapped as the knife snaps; the knife stays on)
-		if str(d["kind"]) == "mesh":
-			knife_add(mb.position, not mb.ctrl_pressed)
-		else:
-			var pr := InputEventMouseButton.new()
-			pr.button_index = MOUSE_BUTTON_LEFT
-			pr.pressed = true
-			pr.position = mb.position
-			pr.ctrl_pressed = mb.ctrl_pressed
-			ct._knife_input(pr)
-		_say("Knife: from the edge to here - click more points, Enter or Space cuts, Esc stops.")
-		return true
-	var nd: Dictionary = d.get("node", {})
-	if str(d["kind"]) == "mesh" and mode == "edit" and em != null and not nd.is_empty():
-		match int(nd.get("k", 2)):
-			0: dissolve_vertex(int(nd["p"]))
-			1: split_edge_at(int(nd["e"]), float(nd["t"]))
-		return true
-	if str(d.get("release", "")) == "point" and ct.ec_edit:
-		var at: Vector2 = d["at"]
-		var hd: Array = ct._edit_handle(at, ct.edit_ids())
-		if not hd.is_empty():
-			ct.dissolve_point(int(hd[0]), int(hd[1]))
-		else:
-			ct.insert_point(at)
-	return true
-
-
-## The knife started from the double-click's press: its first point there - snapped onto a vertex or an edge near
-## it, else where it's pressed on the surface. False: not on the object.
-func _dbl_knife_start(d: Dictionary) -> bool:
-	var ct = curve_tools
-	var at: Vector2 = d["at"]
-	if str(d["kind"]) == "mesh":
-		if mode != "edit" or em == null:
-			return false
-		if _knife_click(at, true).is_empty():
-			return false
-		begin_knife()
-		return knife_add(at, true)
-	if not ct.ec_edit:
-		return false
-	# (the object pressed on - or the one whose edge it's on, just off its surface - else the edited one)
-	var o = _pick_part(at)
-	if o == null:
-		var hit: Dictionary = ct.pick_at(at)
-		if not hit.is_empty():
-			o = ct.solid_of_curve(int(ct.curves[int(hit["i"])].get("id", -1)))
-	if o == null:
-		o = part
-	if not (o is MeshInstance3D) or not ct._knife_ready(o):
-		return false   # (one made from its shapes: baked to edges first - the knife cuts edges)
-	ct.begin_knife()
-	(ct.get_meta("knife") as Dictionary)["part"] = o
-	var pr := InputEventMouseButton.new()
-	pr.button_index = MOUSE_BUTTON_LEFT
-	pr.pressed = true
-	pr.position = at
-	ct._knife_input(pr)
-	var kn: Dictionary = ct.get_meta("knife") if ct.has_meta("knife") else {}
-	if kn.is_empty() or (kn["clicks"] as Array).is_empty():
-		ct.knife_stop()
-		return false
 	return true
 
 
@@ -344,7 +227,9 @@ var _hover_due := false
 
 func click_select(at: Vector2, add: bool) -> void:
 	if curve_tools.ec_edit and mode == "object":
-		return   # (Edit mode: the edited solids' vertices, edges, faces are picked - no other solid; Tab: back)
+		if not add:
+			curve_tools.edit_click({})   # (a click off the edited objects: nothing selected - their parts are CurveTools')
+		return
 	if mode == "object":
 		var p := _pick_part(at)
 		if p:
@@ -604,7 +489,7 @@ func frame_all() -> void:
 
 ## The view's mouse: left click selects (a part; in edit mode its points / edges / faces), left drag
 ## in empty space turns the view round, left drag starting on the model in edit mode (or Shift+drag
-## anywhere) draws a selection box; right click: the menu (menu()), right drag pans; middle drag
+## anywhere) draws a selection box; a right drag from the selection turns it (both buttons: scale), a right click cancels, right drag pans; middle drag
 ## turns (Shift: pans), a middle click frames the whole model (the zoom and pan reset); the wheel zooms (while moving with proportional editing: its radius).
 func _view_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and (e as InputEventMouseButton).double_click:
@@ -635,6 +520,11 @@ func _view_input(e: InputEvent) -> void:
 		elif not xf.is_empty():
 			if not deform.hover(mm.position):   # (curve deform: only a dragged handle works the step out)
 				_xf_update()
+		elif _rpress.x >= 0 and (mm.position - _rpress).length() > 5.0 and bool(get_meta("rpress_sel", false)):
+			_gesture("R", _rpress)   # (a right drag from the selection: turn it - §11)
+			_rpress = Vector2(-1, -1)
+			_mouse = mm.position
+			_xf_update()
 		elif _rpress.x >= 0 and (mm.position - _rpress).length() > 5.0:
 			_drag = "pan"
 			_pan_depth = view.depth_at(_zoom_point(_rpress))
@@ -707,15 +597,26 @@ func _view_input(e: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
 		if mb.pressed:
 			if not xf.is_empty():
-				_cancel_xf()
+				if _gizmo_drag and str(xf.get("kind", "")) == "G" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+					_gesture("S", xf["m0"])   # (the right button too, mid-move: scale - §11)
+					return
+				_cancel_xf()   # (a right-click cancels what's running)
+				return
+			if _press.x >= 0 and _press_move:
+				_gesture("S", _press)   # (both buttons on the selection: scale)
+				_press = Vector2(-1, -1)
 				return
 			_rpress = mb.position
+			set_meta("rpress_sel", _press.x < 0 and _on_selection(mb.position))   # (a right drag from the selection turns it)
 			get_viewport().gui_release_focus()   # (the keys are the view's while it's held: W A S D Q E R F fly - not typed into a field)
 		else:
-			if _drag == "pan" or _drag == "fly":
+			if not xf.is_empty() and str(get_meta("gesture", "")) in ["R", "S"]:
+				remove_meta("gesture")
+				_gizmo_drag = false
+				confirm_transform()   # (a turn or scale gesture let go: kept)
+			elif _drag == "pan" or _drag == "fly":
 				_drag = ""
-			elif _rpress.x >= 0:
-				menu(mb.position)
+			# (a right-click with no drag: cancels - nothing was running; no menu since 2026-12-10)
 			_rpress = Vector2(-1, -1)
 		return
 	if mb.button_index != MOUSE_BUTTON_LEFT:
@@ -724,6 +625,7 @@ func _view_input(e: InputEvent) -> void:
 		return
 	if not mb.pressed and _gizmo_drag:
 		_gizmo_drag = false
+		remove_meta("gesture")
 		if not xf.is_empty():
 			confirm_transform()
 		_sync_gizmo()
@@ -759,6 +661,22 @@ func _view_input(e: InputEvent) -> void:
 				host.viewport_clicked(mb.position, mb.ctrl_pressed)   # (Morpheas: the generator's part and triangle under it; Ctrl - its code line)
 		_drag = ""
 		_press = Vector2(-1, -1)
+
+
+## A gesture on the selection (Object mode, or a mesh's Edit mode; ECurves' Edit mode has its own - CurveTools):
+## turn ("R") or scale ("S") from the mouse at `from` - letting go of the button keeps it (§11).
+func _gesture(kind: String, from: Vector2) -> void:
+	var now := _mouse
+	if not xf.is_empty():
+		_cancel_xf()
+	_mouse = from
+	begin_transform(kind)
+	_mouse = now
+	if xf.is_empty():
+		return
+	set_meta("gesture", kind)
+	_gizmo_drag = true
+	_xf_update()
 
 
 var _press_move := false
@@ -996,7 +914,8 @@ func _sel_coord_typed(a: int, v: float) -> void:
 ## point of the selection).
 func _on_selection(at: Vector2) -> bool:
 	if mode == "object":
-		return part != null and _pick_part(at) == part
+		var hit := _pick_part(at)
+		return part != null and hit != null and (hit == part or hit in selected_parts())
 	if em == null:
 		return false
 	var sel := selected_points()
@@ -1054,7 +973,7 @@ func _drag_move(now: Vector2) -> void:
 		return
 	var pivot: Vector3
 	if mode == "object":
-		pivot = part.global_position
+		pivot = xf_centre(xf_nodes())
 	else:
 		pivot = part.global_transform * em.centroid(selected_points())
 	var d := (now - _press).normalized()
@@ -1089,387 +1008,10 @@ var _press_box := false
 var _menu: PopupPanel
 
 
-## The right-click menu at `at` (the view's point): icons only - each with its tooltip -
-## in groups for what can be done now: the part under the mouse picked first (object
-## mode); edit mode's tools on its selection.
-func menu(at: Vector2) -> PopupPanel:
-	if mode == "object":
-		var p := _pick_part(at)
-		if p and not p in selected_parts():
-			var prev := part
-			select_part(p)
-			_menu_prev = prev   # (the one selected before: a boolean's A, this one its B)
-			_update_ui()
-	if _menu and is_instance_valid(_menu):
-		_menu.queue_free()
-	_menu = PopupPanel.new()
-	_menu.name = "MeshMenu"
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	_menu.add_child(box)
-	var groups := mesh_menu_groups(mode)
-	# One page, only what fits the mode and what's picked: Edit mode - the tools for the vertices, edges or
-	# faces picked (a mesh object's or an ECurve object's); Object mode with a solid selected - what's done to
-	# whole solids, mesh objects and ECurve objects alike (no merging, knife or symmetry - Edit mode's);
-	# nothing selected - drawing and adding; a sketch going on - its own; the view's always.
-	var ct = curve_tools
-	var general: Array = groups[groups.size() - 1]
-	var page_groups := []
-	if ct.active() or not ct.sel.is_empty():   # (a sketch going on, curves picked: their tools)
-		page_groups = ct.menu_groups(at)
-	elif mode == "edit":   # (a mesh object's Edit mode)
-		page_groups = groups.slice(0, groups.size() - 1)
-	elif ct.ec_edit:   # (an ECurve object's Edit mode)
-		page_groups = ct.menu_groups(at)
-	elif part != null:   # (Object mode, a solid selected)
-		page_groups = groups.slice(0, groups.size() - 1)
-		page_groups.append(ct.object_items())
-	else:   # (Object mode, nothing selected)
-		page_groups = ct.menu_groups(at)
-	page_groups.append(general)
-	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 4)
-	page.name = "Page"
-	box.add_child(page)
-	_menu_page(page, page_groups, "ecurve")
-	add_child(_menu)
-	# (where it fits: its size measured, then kept inside the window - shifted left / up from the edges)
-	var sz := Vector2(_menu.get_contents_minimum_size())
-	var win := get_viewport().get_visible_rect().size
-	var pos := view.get_global_rect().position + at
-	pos.x = clampf(pos.x, 4.0, maxf(4.0, win.x - sz.x - 4.0))
-	pos.y = clampf(pos.y, 4.0, maxf(4.0, win.y - sz.y - 4.0))
-	_menu.popup(Rect2i(Vector2i(pos), Vector2i(sz)))
-	_fit_menu.call_deferred()   # (again with its real size, once it's laid out)
-	_menu.popup_hide.connect(_menu_hidden.bind(_menu))
-	# (a glint running round its edge - on the panel's own border, out past the content's margins)
-	var shine: Control = load("res://scripts/ui/edge_shine.gd").call("add_to", _menu)
-	var sb := _menu.get_theme_stylebox("panel")
-	if sb:
-		shine.set("inset", 1.5 - sb.get_margin(SIDE_LEFT))
-	_menu_fold.call_deferred(_menu, true)   # (unfolds from where you clicked, once it has its size)
-	return _menu
-
-
-## The right-click menu folding open from where it was clicked (_menu_unroll); shut: _menu_close.
-func _menu_fold(m: PopupPanel, open: bool) -> void:
-	if m == null or not is_instance_valid(m) or not m.visible:
-		return
-	if open:
-		_fit_menu()
-		_menu_unroll(m)
-	else:
-		_menu_close(m)
-
-
-## (opening) A window can't be drawn smaller than what's in it - so a stand-in panel in its look and
-## place unrolls down from the top while the menu's own panel waits see-through and its icons fold
-## open row by row (scaled from the top) and fade in; then the menu shows as itself.
-func _menu_unroll(m: PopupPanel) -> void:
-	var sb := m.get_theme_stylebox("panel")
-	var box: Control = m.get_child(0) as Control if m.get_child_count() > 0 else null
-	m.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var ghost := Panel.new()
-	ghost.name = "MenuFoldIn"
-	ghost.top_level = true
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if sb:
-		ghost.add_theme_stylebox_override("panel", sb)
-	ghost.position = Vector2(m.position)
-	ghost.size = Vector2(m.size.x, 4)
-	add_child(ghost)
-	var h := float(m.size.y)
-	if box:
-		box.pivot_offset = Vector2.ZERO
-		box.scale = Vector2(1, 0.02)
-		box.modulate.a = 0.0
-	# (by their ids: the menu may be gone before the fold ends - a lambda holding it would hold freed things)
-	var mid := m.get_instance_id()
-	var bid := box.get_instance_id() if box else 0
-	var tw := ghost.create_tween()
-	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_method(_unroll_step.bind(ghost.get_instance_id(), mid, bid, h), 0.0, 1.0, 0.5)
-	tw.tween_callback(_unroll_end.bind(ghost.get_instance_id(), mid, bid))
-
-
-func _unroll_step(f: float, gid: int, mid: int, bid: int, h: float) -> void:
-	var ghost := instance_from_id(gid) as Control
-	var m := instance_from_id(mid) as Window
-	var box := instance_from_id(bid) as Control
-	if ghost:
-		ghost.size = Vector2(ghost.size.x, maxf(4.0, h * f))
-		if m:
-			ghost.position = Vector2(m.position)
-	if box:
-		box.scale = Vector2(1, maxf(0.02, f))
-		box.modulate.a = clampf(f * 1.5 - 0.3, 0.0, 1.0)
-
-
-func _unroll_end(gid: int, mid: int, bid: int) -> void:
-	var m := instance_from_id(mid) as Window
-	if m:
-		m.remove_theme_stylebox_override("panel")
-	var box := instance_from_id(bid) as Control
-	if box:
-		box.scale = Vector2.ONE
-		box.modulate.a = 1.0
-	var ghost := instance_from_id(gid) as Node
-	if ghost:
-		ghost.queue_free()
-
-
-## The menu folded shut, then gone (its stand-in rolls up where it was - _menu_hidden).
-func _menu_close(m: PopupPanel) -> void:
-	if m == null or not is_instance_valid(m) or not m.visible:
-		return
-	m.hide()
-
-
-## (closed by a click elsewhere or Esc - hidden at once by the popup itself) its fold played by a
-## stand-in: a panel in its look and place, rolling up and fading, then gone.
-func _menu_hidden(m: PopupPanel) -> void:
-	if not is_instance_valid(m) or m.has_meta("closing") or m.is_queued_for_deletion():
-		return
-	m.set_meta("closing", true)
-	var ghost := Panel.new()
-	ghost.name = "MenuFoldOut"
-	ghost.top_level = true
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := m.get_theme_stylebox("panel")
-	if sb:
-		ghost.add_theme_stylebox_override("panel", sb)
-	ghost.position = Vector2(m.position)
-	ghost.size = Vector2(m.size)
-	add_child(ghost)
-	var h := float(m.size.y)
-	var tw := ghost.create_tween()
-	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tw.tween_method(func(f: float):
-		ghost.size = Vector2(ghost.size.x, maxf(4.0, h * f))
-		ghost.modulate.a = clampf(f * 1.4, 0.0, 1.0), 1.0, 0.0, 0.4)
-	tw.tween_callback(ghost.queue_free)
-
-
-## What the right-click menu has isn't shown anywhere else: every icon button of the toolbar, the side
-## panels and the header (not the variants') whose icon one of the menu's tools has is hidden - it
-## still works (its keys, its state), the menu is where it's used from.
+## (The right-click menu is gone since 2026-12-10 - design.md §4.6: its tools are on the toolbar (ec_actions.gd), in
+## Layers' menus and on keys; a right-click in the view cancels. Nothing is hidden as a menu's twin any more.)
 func hide_menu_twins() -> void:
-	var icons := {}
-	for g in mesh_menu_groups("object") + mesh_menu_groups("edit") + [curve_tools.every_menu_item()]:
-		for it in g:
-			icons[EditorIcons.get_icon(str(it[0]))] = true
-	var roots: Array = [_toolbar, _right_tabs, _header]
-	for r in roots:
-		if r == null or not is_instance_valid(r):
-			continue
-		for b in (r as Node).find_children("*", "Button", true, false):
-			if b in _variant_btns or b is OptionButton or b is CheckBox or b.has_meta("keep_shown"):
-				continue
-			var ic: Texture2D = (b as Button).icon
-			if b.has_meta("icon_anim") and (b.get_meta("icon_anim") as Object).get("tex") != null and (b.get_meta("icon_anim") as Object).get("_amt") > 0.0:
-				ic = (b.get_meta("icon_anim") as Object).get("tex")
-			if ic != null and icons.has(ic):
-				(b as Button).visible = false
-
-
-## The right-click menu's Mesh page: its groups of tools for mode `as_mode` ("object" / "edit").
-func mesh_menu_groups(as_mode: String) -> Array:
-	var groups: Array = []
-	var has := part != null
-	if as_mode == "object":
-		groups.append([
-			["m_tpose", "T-pose" + (" off" if is_tposed() else ""), Keybinds.ref("ec_tpose"), "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", toggle_tpose, not _rig().is_empty()],
-			["m_weapons", "Hide weapons" if weapons_shown else "Show weapons", Keybinds.ref("ec_weapons"), "The model's weapons hidden or shown (still saved).", func(): set_weapons(not weapons_shown), not _rig().is_empty()],
-			["m_move", "Move", Keybinds.ref("ec_move"), "Moves the ECurve object with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).", func(): begin_transform("G"), has],
-			["m_rotate", "Turn", Keybinds.ref("ec_rotate"), "Turns the ECurve object with the mouse (X / Y / Z: about an axis).", func(): begin_transform("R"), has],
-			["m_scale", "Scale", Keybinds.ref("ec_scale"), "Scales the ECurve object with the mouse (X / Y / Z: along an axis).", func(): begin_transform("S"), has],
-			["duplicate", "Duplicate ECurve object", Keybinds.ref("ec_duplicate"), "A copy of the ECurve object, beside it.", duplicate_part, has],
-			["rename", "Rename ECurve object", "", "Its name, in the panel on the right.", func(): (_fields["name"] as LineEdit).grab_focus(), has],
-			["eye_off" if has and part.visible else "visible", "Hide / show ECurve object", "", "Hides the ECurve object in the view (or shows it again).", func():
-				part.visible = not part.visible; _place_ghosts(); _fill_parts(); view.request(), has],
-			["delete", "Delete ECurve object", Keybinds.ref("ec_delete"), "Removes the ECurve object.", delete_part, has],
-			["m_edit", "Edit mesh", Keybinds.ref("ec_edit_mode"), "The mesh object's vertices, edges and faces (1 / 2 / 3): extrude, inset, knife, loop cut, bevel...", func(): curve_tools.set_edit_mode(true), is_mesh_object(part)],
-			["m_to_mesh", "Convert to mesh", "", "The ECurve object made a mesh object: it stops following its edges - Tab edits it as a mesh. Undo brings the link back.", func(): curve_tools.unlink_part(), has and part.has_meta("curve_solid")],
-			["m_bind_auto", "Auto-bind to the skeleton", "", "Skins the ECurve object to the character's skeleton: each vertex to its nearest bones - it moves with the animations.", func(): bind_part(), has and _can_bind()],
-			["m_bind_bone", "Bind to bone", "", "Skins the whole ECurve object to one bone (the one picked in the panel, else the nearest) - it moves rigidly with it.", func(): bind_part(null, _picked_bind()), has and _can_bind()],
-			["unlock", "Unbind", "", "Lets the ECurve object go of the skeleton: it stays where it's drawn now and no longer animates.", func(): unbind_part(), has and part.has_meta("bound_part")],
-			["m_bone_parts", "ECurve object from bone", "", "A body ECurve object for the bone picked in the panel (else the one nearest the ECurve object): a rounded loft along it, skinned to it.", func(): parts_from_bones("bone"), not _rig().is_empty()],
-			["m_bone_parts", "ECurve objects from bone and children", "", "A body ECurve object for that bone and for every bone below it (an arm from the shoulder down).", func(): parts_from_bones("children"), not _rig().is_empty()],
-			["m_bone_parts", "ECurve objects from all bones", "", "A body ECurve object for every bone of the skeleton, each skinned to its bone.", func(): parts_from_bones("all"), not _rig().is_empty()],
-		])
-		var bools := []   # (a Boolean modifier on the solid clicked, with the other selected one its operand - the Modifiers tab)
-		var other: MeshInstance3D = null
-		for q in selected_parts():
-			if q != part:
-				other = q
-		for o in [["m_union", "union", "Union"], ["m_difference", "difference", "Difference"], ["m_intersect", "intersection", "Intersection"]]:
-			bools.append([o[0], o[2] + " (modifier)", "", "A Boolean modifier on %s: %s %s (hidden - its operand; the Modifiers tab has it).\nSelect the operand, then Ctrl+click the ECurve object it works on." % [
-				part.name if has else "the ECurve object", {"union": "joined to", "difference": "cut from", "intersection": "only what it shares with"}[o[1]], other.name if other else "the other selected ECurve object"],
-				(func(op, a, b): boolean(op, a, b)).bind(o[1], part, other), has and other != null])
-		groups.append(bools)
-		var mm: Dictionary = part.get_meta("mesh_mirror", {}) if has else {}
-		var mir := []
-		for a in 3:
-			var on: bool = has and bool((mm.get("axes", [false, false, false]) as Array)[a])
-			mir.append(["m_mirror_" + "xyz"[a], ("Mirror off " if on else "Mirror across ") + "XYZ"[a], "",
-				"The mirror modifier: the ECurve object mirrored across its %s axis, live (applied when saved)." % "XYZ"[a], func(): _toggle_mirror(a), has])
-		mir.append(["m_mirror_apply", "Apply the mirror", "", "Makes the mirror modifier part of the mesh.", apply_mirror, has and not mm.is_empty()])
-		groups.append(mir)
-	else:
-		groups.append([
-			["m_object", "Object mode", Keybinds.ref("ec_edit_mode"), "Back to whole ECurve objects.", toggle_edit, true],
-			["m_auto_select", "Auto select", Keybinds.ref("ec_auto"), "A click picks what's under the mouse: a point, else an edge, else the face.", func(): set_kind(3), true],
-			["m_vertex", "Vertex select", Keybinds.ref("ec_vertex"), "Pick vertices.", func(): set_kind(0), true],
-			["m_edge", "Edge select", Keybinds.ref("ec_edge"), "Pick edges.", func(): set_kind(1), true],
-			["m_face", "Face select", Keybinds.ref("ec_face"), "Pick faces.", func(): set_kind(2), true],
-			["m_sel_all", "Select all", Keybinds.ref("ec_select_all"), "Selects everything.", func(): select_all(true), true],
-			["m_sel_none", "Select none", Keybinds.ref("ec_deselect_all"), "Clears the selection.", func(): select_all(false), true],
-			["m_sel_invert", "Invert selection", "", "Selects what isn't, and the other way round.", _invert_selection, true],
-			["m_spherize", "Spherize", Keybinds.ref("ec_spherize"), "The selected points pushed onto a sphere round their middle (the mouse sets how far).", spherize, true],
-			["m_curve", "Curve deform", Keybinds.ref("ec_curve_deform"), "A curve along the selection: drag its ends and handles, the points bend with it (Enter keeps).", func(): deform.begin_curve(), true],
-			["m_flatten", "Flatten", Keybinds.ref("ec_flatten"), "The selected points pressed onto their best-fit plane (X / Y / Z: an axis plane; the mouse sets how far).", func(): deform.begin_flatten(), true],
-			["m_sel_material", "Material island", Keybinds.ref("ec_select_island"), "Every face joined to the selected ones that has the same material (up to where another starts).", func(): select_material_island(), true],
-			["m_ngons", "Show faces (n-gons)" if view.show_tris else "Show triangles", "", "The wireframe shows the faces - quads and n-gons - or every triangle of them.", func(): set_tris_view(not view.show_tris), true],
-		])
-		var any := not selected_points().is_empty()
-		groups.append([
-			["m_move", "Move", Keybinds.ref("ec_move"), "Moves the selection with the mouse (X / Y / Z: along an axis).", func(): begin_transform("G"), any],
-			["m_rotate", "Turn", Keybinds.ref("ec_rotate"), "Turns the selection with the mouse.", func(): begin_transform("R"), any],
-			["m_scale", "Scale", Keybinds.ref("ec_scale"), "Scales the selection with the mouse.", func(): begin_transform("S"), any],
-			["m_extrude", "Extrude", Keybinds.ref("ec_extrude"), "Pulls new faces out of the selected ones, then moves them.", func(): extrude(), any],
-			["m_subdivide", "Subdivide", "", "Splits the selected faces in four.", subdivide, any],
-			["m_dissolve", "Dissolve", Keybinds.ref("ec_dissolve"), "Points: the faces round each one made one; edges: the faces either side made one; faces: those side by side made one.", dissolve_selected, any],
-			["m_knife", "Knife", Keybinds.ref("ec_knife") + " / " + Keybinds.ref("ec_knife_through"), "Cuts the faces along a path: click points on the surface, Enter cuts (Shift+K: right through the ECurve object).", func(): begin_knife(), true],
-			["m_merge", "Merge", Keybinds.ref("ec_merge"), "Joins the selected points into one at their centre.", merge_selected, any],
-			["delete", "Delete", Keybinds.ref("ec_delete"), "Removes the selection.", delete_selected, any],
-			["m_flip", "Flip normals", "", "Turns the selected faces the other way.", flip_normals, any],
-			["m_normals", "Recalculate normals", "", "Points the faces outward again and smooths their shading.", recalc_normals, true],
-		])
-		groups.append(mesh_ops.menu_items())   # (duplicate, inset, loop cut, select loop / ring, merge by distance)
-		groups.append([
-			["m_prop", "Proportional editing " + ("off" if prop_on else "on"), Keybinds.ref("ec_proportional"), "Moving points drags their neighbours along, less the further they are.", func(): _prop_btn.button_pressed = not _prop_btn.button_pressed, true],
-			["m_falloff", "Falloff: " + prop_falloff + " (next)", Keybinds.ref("ec_falloff"), "How the pull fades with distance.", func():
-				_falloff.select((EditMesh.FALLOFFS.find(prop_falloff) + 1) % EditMesh.FALLOFFS.size())
-				prop_falloff = EditMesh.FALLOFFS[_falloff.selected]
-				_say("Falloff: " + prop_falloff), true],
-			["m_connected", "Connected only " + ("off" if prop_connected else "on"), Keybinds.ref("ec_connected"), "Only points joined by edges are pulled.", func(): _connected.button_pressed = not _connected.button_pressed, true],
-			["m_sym_x", "Symmetry X " + ("off" if sym[0] else "on"), "", "Edits mirror across X.", func(): sym[0] = not sym[0]; _update_ui(), true],
-			["m_sym_y", "Symmetry Y " + ("off" if sym[1] else "on"), "", "Edits mirror across Y.", func(): sym[1] = not sym[1]; _update_ui(), true],
-			["m_sym_z", "Symmetry Z " + ("off" if sym[2] else "on"), "", "Edits mirror across Z.", func(): sym[2] = not sym[2]; _update_ui(), true],
-			["m_symmetrize", "Symmetrize +X to -X", "", "Copies the + side onto the - side.", func(): symmetrize(_sym_axis(), true), true],
-			["m_symmetrize_back", "Symmetrize -X to +X", "", "Copies the - side onto the + side.", func(): symmetrize(_sym_axis(), false), true],
-			["m_symmetrize_topo", "Symmetrize topology", Keybinds.ref("ec_symmetrize_topo"), "Rebuilds the other side as the mirror of the side you've changed: its faces and points too, welded at the seam.", func(): symmetrize_topology(_sym_axis(), true, true), true],
-		])
-	groups.append([
-		["m_move_smart", "Smart axis move", "", "Dragging the selection moves it along its own axis the drag goes.", func(): set_move_mode("smart"), move_mode != "smart"],
-		["m_move_persp", "Perspective move", "", "Dragging the selection moves it over the plane you're looking at, snapping to its axes.", func(): set_move_mode("perspective"), move_mode != "perspective"],
-		["m_gizmo", "Hide the gizmo" if gizmo_on else "Show the gizmo", Keybinds.ref("ec_gizmo"), "The move / turn / scale handles on the selection.", toggle_gizmo, true],
-		["m_frame", "Frame selected", Keybinds.ref("ec_frame_selected"), "Centres the view on the selection.", frame_selected, true],
-		["m_frame_all", "Frame all", Keybinds.ref("ec_frame_all"), "The whole model in view.", frame_all, true],
-		["m_front", "Front view", Keybinds.ref("ec_view_front"), "From the front.", func(): view.set_view("front"), true],
-		["m_side", "Side view", Keybinds.ref("ec_view_side"), "From the right side.", func(): view.set_view("side"), true],
-		["m_top", "Top view", Keybinds.ref("ec_view_top"), "From above.", func(): view.set_view("top"), true],
-		["m_ortho", "Perspective / orthographic", Keybinds.ref("ec_ortho"), "Flat or in perspective.", func(): view.ortho = not view.ortho; view.update_camera(), true],
-	])
-	# (undo, redo, save, open and the wireframe: on the toolbars, not in this menu)
-	return groups
-
-
-## One page of the right-click menu (`page`: "mesh" or "curve"): its groups of icon buttons, each its own
-## icon, a thin line between groups.
-func _menu_page(box: VBoxContainer, groups: Array, page := "mesh") -> void:
-	# (only what can be done now: tools that can't run here aren't shown at all)
-	var items := []
-	for g in groups:
-		for it in g:
-			if bool(it[5]):
-				items.append(it)
-	# (sorted into categories of operations - MENU_CATS, by the tool's name - each a row: its name, its icons)
-	var by_cat := {}
-	for it in items:
-		var c := menu_cat(str(it[1]))
-		if not by_cat.has(c):
-			by_cat[c] = []
-		(by_cat[c] as Array).append(it)
-	var order: Array = MENU_CATS.map(func(e): return e[0]) + ["Other"]
-	var grid := GridContainer.new()
-	grid.name = "Categories"
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 4)
-	box.add_child(grid)
-	for c in order:
-		if not by_cat.has(c):
-			continue
-		var l := Label.new()
-		l.name = "Cat_" + str(c).validate_node_name()
-		l.text = c
-		l.add_theme_font_size_override("font_size", 14)
-		l.modulate = Color(1, 1, 1, 0.65)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		l.custom_minimum_size.y = 36
-		grid.add_child(l)
-		var row := HFlowContainer.new()
-		row.custom_minimum_size.x = 8 * 40
-		row.add_theme_constant_override("h_separation", 4)
-		row.add_theme_constant_override("v_separation", 4)
-		grid.add_child(row)
-		for it in by_cat[c]:
-			var cb: Callable = it[4]
-			var b := Button.new()
-			b.icon = EditorIcons.get_icon(it[0])
-			IconAnim.attach(b, it[0])
-			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.custom_minimum_size = Vector2(36, 36)
-			b.focus_mode = Control.FOCUS_NONE
-			b.tooltip_text = EditorIcons.tip(it[1], it[2], it[3])
-			b.disabled = not it[5]
-			b.name = "Menu_" + str(it[1]).validate_node_name()
-			b.pressed.connect(func():
-				_menu_close(_menu)   # (folds shut as the tool starts)
-				cb.call())
-			row.add_child(b)
-
-
-## The right-click menu's categories of operations, in order: [name, the tools' names in it (a name matches by its
-## start)]. A tool in none: "Other".
-const MENU_CATS := [
-	["Select", ["Object mode", "Edit mesh", "Auto select", "Vertex select", "Edge select", "Face select", "Select", "Invert selection", "Material island"]],
-	["Transform", ["Move", "Turn", "Scale", "Smart axis move", "Perspective move", "Show the gizmo", "Hide the gizmo"]],
-	["Add", ["Add ", "Line", "Spline", "Circle", "Arc", "Rectangle", "Polygon", "Duplicate"]],
-	["Extrude & cut", ["Extrude", "Push / pull", "Inset", "Knife", "Loop cut", "Subdivide", "Unsubdivide", "Fillet", "Offset edge", "Bridge edge", "Connect vertices", "Revolve", "Loft", "Sweep", "Pipe", "Fill"]],
-	["Merge & delete", ["Merge", "Auto merge", "Auto join", "Join edges", "Separate vertices", "Dissolve", "Delete"]],
-	["Booleans", ["Union", "Difference", "Intersection", "Subtract edges", "Intersect edges"]],
-	["Shape", ["Spherize", "Curve deform", "Flatten", "Smooth vertex", "Sharp vertex", "Manual vertex", "Simplify edge", "Reverse edge", "Close / open", "Radial array"]],
-	["Normals", ["Flip normals", "Recalculate normals"]],
-	["Symmetry", ["Symmetry", "Symmetrize", "Mirror", "Apply the mirror", "Proportional editing", "Falloff", "Connected only"]],
-	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
-	["Object", ["Rename", "Hide / show", "Make ", "Convert", "Bake", "Remesh"]],
-	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Show triangles", "Show faces"]],
-]
-
-
-## The category (MENU_CATS) a tool named `name` is in.
-static func menu_cat(name: String) -> String:
-	for e in MENU_CATS:
-		for k: String in e[1]:
-			if name.begins_with(k):
-				return e[0]
-	return "Other"
-
-
-## The menu kept inside the window, by its real size.
-func _fit_menu() -> void:
-	if _menu == null or not is_instance_valid(_menu) or not _menu.visible:
-		return
-	_menu.reset_size()
-	var win := get_viewport().get_visible_rect().size
-	var p := Vector2(_menu.position)
-	var sz := Vector2(_menu.size)
-	p.x = clampf(p.x, 4.0, maxf(4.0, win.x - sz.x - 4.0))
-	p.y = clampf(p.y, 4.0, maxf(4.0, win.y - sz.y - 4.0))
-	_menu.position = Vector2i(p)
+	pass
 
 
 func _toggle_mirror(a: int) -> void:
@@ -1608,8 +1150,6 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			_say("Knife stopped.")
 		elif kc == KEY_BACKSPACE:
 			knife_back()
-		elif Keybinds.pressed(k, "ec_knife") or Keybinds.pressed(k, "ec_knife_through"):
-			begin_knife(Keybinds.pressed(k, "ec_knife_through"))   # (again: start over)
 		else:
 			handled = false
 	elif not xf.is_empty():
@@ -1669,9 +1209,8 @@ func _plain_key(k: InputEventKey) -> bool:
 	elif p.call("ec_tpose"): toggle_tpose()
 	elif p.call("ec_weapons"): set_weapons(not weapons_shown)
 	elif p.call("ec_wire"): toggle_wire()
-	elif p.call("ec_dissolve") and em: dissolve_selected()
+	elif p.call("ec_dissolve_loop") and em: dissolve_selected()
 	elif p.call("ec_loop_cut") and em: mesh_ops.begin_loopcut()
-	elif p.call("ec_symmetrize_topo") and em: symmetrize_topology(_sym_axis(), true, true)
 	elif p.call("ec_view_front"): view.set_view("front")
 	elif p.call("ec_view_back"): view.set_view("front", true)
 	elif p.call("ec_view_side"): view.set_view("side")
@@ -1683,8 +1222,6 @@ func _plain_key(k: InputEventKey) -> bool:
 		view.update_camera()
 	elif p.call("ec_edit_mode"): curve_tools.toggle_edit_mode()   # (Object mode <-> Edit mode: the picked objects' vertices, edges, faces)
 	elif p.call("ec_rename") and mode == "object": curve_tools.rename_selected()
-	elif (p.call("ec_knife") or p.call("ec_knife_through")) and (mode == "edit" or is_mesh_object(part)):
-		begin_knife(p.call("ec_knife_through"))   # (a mesh object in Object mode: says Tab first)
 	elif p.call("ec_move"): begin_transform("G")
 	elif p.call("ec_rotate"): begin_transform("R")
 	elif p.call("ec_scale"): begin_transform("S")
@@ -1701,7 +1238,7 @@ func _plain_key(k: InputEventKey) -> bool:
 	elif p.call("ec_merge_distance"):
 		if em:
 			mesh_ops.merge_by_distance()
-	elif p.call("ec_merge"):
+	elif p.call("ec_weld"):
 		if em:
 			merge_selected()
 	elif p.call("ec_inset") and em: mesh_ops.begin_inset()
@@ -1718,7 +1255,7 @@ func _plain_key(k: InputEventKey) -> bool:
 				select_part(null)
 	elif p.call("ec_add_box"):
 		if not em and not curve_tools.ec_edit:
-			add_primitive("box")
+			curve_tools.add_primitive("box")   # (an ECurve object: 6 quads)
 	elif p.call("ec_duplicate") and mode == "object": duplicate_part()
 	elif p.call("ec_duplicate") and em: mesh_ops.duplicate_selection()
 	elif p.call("ec_delete"):
@@ -1789,8 +1326,10 @@ func _sync_gizmo() -> void:
 		return
 	var at := Vector3.INF
 	if gizmo_on and (xf.is_empty() or _gizmo_drag):
-		if mode == "object" and part and is_instance_valid(part) and part.is_inside_tree():
-			at = part.global_position
+		if curve_tools and curve_tools.ec_edit and mode == "object":
+			at = curve_tools.selection_centre() if curve_tools.op.is_empty() else Vector3.INF
+		elif mode == "object" and part and is_instance_valid(part) and part.is_inside_tree():
+			at = xf_centre(xf_nodes())
 		elif mode == "edit" and em and part:
 			var sel := selected_points()
 			if not sel.is_empty():

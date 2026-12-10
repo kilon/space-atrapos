@@ -100,6 +100,8 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 			col = Color.from_hsv(fposmod(col.h + hh, 1.0), col.s, col.v, col.a)
 		col.a *= float(p.get("holo_fade", 1.0))
 	var out := {"mesh": holo_mesh([{"chains": b[0], "col": col}], p), "chains": b[0], "length": b[1]}
+	if (out["mesh"] as ArrayMesh).has_meta("ec_model"):   # (as ECurve cages: the model - Morpheas's)
+		out["model"] = (out["mesh"] as ArrayMesh).get_meta("ec_model")
 	if b.size() > 2:
 		out["parents"] = b[2]
 	return out
@@ -300,6 +302,8 @@ static func _holo_chain(ch: Array, col: Color, sv: PackedVector3Array, sn: Packe
 ## `p`: the properties (AssetProps.values - none: as the game makes it); with them the mesh's meta "chain_from":
 ## each chain's first vertex in the skin.
 static func holo_mesh(list: Array, p := {}) -> ArrayMesh:
+	if (load("res://scripts/world/models/nature_ec.gd") as GDScript).call("on"):   # (ECurve quad cages - _ec_holo)
+		return _ec_holo(list, p)
 	var sv := PackedVector3Array()
 	var sn := PackedVector3Array()
 	var sc := PackedColorArray()
@@ -329,4 +333,108 @@ static func holo_mesh(list: Array, p := {}) -> ArrayMesh:
 	cage[Mesh.ARRAY_VERTEX] = lv
 	cage[Mesh.ARRAY_COLOR] = lc
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, cage)
+	return mesh
+
+
+# --- As ECurve quad cages (track D5: nature_ec.gd - off till approved) ---------------------------------------------
+
+## The hologram's tubes' sides in the cage (even: quads round; level 1 doubles them - 12 round, the old's 10).
+const EC_SIDES := 6
+
+
+## One chain (Vector4 point + radius) as a tube cage: a ring of EC_SIDES at each of the vein's points (its frame carried
+## along: no twist), the rings' edges arcs on the circle, the lengthwise ones arcs through the Catmull-Rom curve the old
+## tube followed - level 1 (2 rings a span, 12 round; `hp`'s holo_smooth sets the level, holo_sides the sides,
+## holo_thickness the radius). Faces' aux colour `col` (the vertex colour vein_holo.gdshader reads).
+static func _ec_chain(id: String, ch: Array, col: Color, hp := {}) -> Dictionary:
+	var N: GDScript = load("res://scripts/world/models/nature_ec.gd")
+	var sides := EC_SIDES if hp.is_empty() else maxi(4, roundi(float(hp.get("holo_sides", HOLO_SIDES)) * 0.3) * 2)
+	var level := 1 if hp.is_empty() else clampi(roundi(log(maxf(float(hp.get("holo_smooth", HOLO_SUB)), 1.0)) / log(2.0)) - 1, 0, 3)
+	var thick := float(hp.get("holo_thickness", 1.0))
+	var ps: Array = []
+	for q: Vector4 in ch:
+		ps.append(Vector3(q.x, q.y, q.z))
+	var n := ps.size()
+	var rings: Array = []
+	var mids: Array = []
+	var side := Vector3.ZERO
+	for i in n:
+		var p: Vector3 = ps[i]
+		var tan: Vector3 = ((ps[mini(i + 1, n - 1)] as Vector3) - (ps[maxi(i - 1, 0)] as Vector3)).normalized()
+		if side == Vector3.ZERO:
+			side = tan.cross(p.normalized())
+			if side.length() < 0.1:
+				side = tan.cross(Vector3.RIGHT)
+		side = (side - tan * side.dot(tan)).normalized()
+		var up := tan.cross(side)
+		var rr := maxf((ch[i] as Vector4).w * thick, 0.005)
+		var ring := PackedVector3Array()
+		var mid := PackedVector3Array()
+		for s in sides:
+			var a := TAU * s / sides
+			ring.append(p + (side * cos(a) + up * sin(a)) * rr)
+			var am := TAU * (s + 0.5) / sides
+			mid.append(p + (side * cos(am) + up * sin(am)) * rr)
+		rings.append(ring)
+		mids.append(mid)
+	return N.call("tube_cage", id, rings, mids, {"mats": PackedStringArray([N.MAT["vein"]]), "fa": col, "level": level})
+
+
+## holo_mesh as ECurve cages: each chain a tube cage (_ec_chain), meshed side by side on workers; surface 0 the skin
+## (its faces' colour the ore's), surface 1 the wire - the cages' own edges, drawn along their curves. Meta "ec_model"
+## (the ECM: layer "body", a tube a chain) and, with properties `p`, "chain_from" (each chain's first vertex).
+static func _ec_holo(list: Array, p := {}) -> ArrayMesh:
+	var N: GDScript = load("res://scripts/world/models/nature_ec.gd")
+	var M: GDScript = load("res://scripts/world/ecurve/ec_mesher.gd")
+	var ECO: GDScript = N.ECO
+	var objs: Array = []
+	for v: Dictionary in list:
+		for ch: Array in chains_of(v):
+			if ch.size() >= 2:
+				objs.append(_ec_chain("body/chain%d" % objs.size(), ch, v["col"], p))
+	var mesh := ArrayMesh.new()
+	if objs.is_empty():
+		return mesh
+	var res: Array = []
+	res.resize(objs.size())
+	var wires: Array = []
+	wires.resize(objs.size())
+	var one := func(i: int) -> void:   # (a chain's skin and its wire - every cage edge along its curve, 4 steps an edge)
+		var o: Dictionary = objs[i]
+		res[i] = M.call("mesh_object", o, {"lods": false})
+		var w := PackedVector3Array()
+		for k: Vector2i in ECO.call("edges", o):
+			var sp: PackedVector3Array = M.call("edge_samples", o, k.x, k.y, 4)[0]
+			for j in sp.size() - 1:
+				w.append(sp[j])
+				w.append(sp[j + 1])
+		wires[i] = w
+	if objs.size() > 1:
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "vein cages"))
+	else:
+		one.call(0)
+	var from := PackedInt32Array()
+	var at := 0
+	for r: Dictionary in res:
+		from.append(at)
+		at += ((r["surfaces"][0]["arrays"] as Array)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var skin: ArrayMesh = N.call("merged_mesh", res)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, skin.surface_get_arrays(0), [], {}, M.FORMAT)
+	var lv := PackedVector3Array()
+	var lc := PackedColorArray()
+	for i in objs.size():
+		var w: PackedVector3Array = wires[i]
+		var cs := PackedColorArray()
+		cs.resize(w.size())
+		cs.fill((objs[i]["fa"] as PackedColorArray)[0])
+		lv.append_array(w)
+		lc.append_array(cs)
+	var cage := []
+	cage.resize(Mesh.ARRAY_MAX)
+	cage[Mesh.ARRAY_VERTEX] = lv
+	cage[Mesh.ARRAY_COLOR] = lc
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, cage)
+	mesh.set_meta("ec_model", N.call("model", "veins", objs, "veins"))
+	if not p.is_empty():
+		mesh.set_meta("chain_from", from)
 	return mesh

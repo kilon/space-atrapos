@@ -34,6 +34,32 @@ const HATCH_LEAF_GAP := 0.05     # m: its leaves off the frame's face (CargoHatc
 const HATCH_STAIR_IN := 0.06     # m: its strip in from the opening's fore edge - the sill's slot it's stowed in that wide and more
 const HATCH_STAIR_SLOT := [0.21, 0.035]   # m: the slot's bottom and top under the sill (the stair stowed between: CargoHatch.STAIR_DROP)
 const HATCH_STAIR_SLOPE := 0.7  # rad: the stair's slope let down to the floor under the sill (at its design's ground)
+## The ships as ECurve quad cages (ship_ec.gd: a design's meshers record quads, meshed by the shared ECurve mesher - the
+## same arrays out): off until the user approves them (Engine meta "ship_ec" turns it on or off for the next builds -
+## the sheets, the tests, a live switch). EmpireHulls / MinoanShip keep their caches apart by it.
+const USE_EC := false
+const SHIP_EC := "res://scripts/world/models/ship_ec.gd"
+
+
+## Whether new designs are made as ECurve cages (USE_EC; the Engine meta "ship_ec" over it).
+static func use_ec() -> bool:
+	return bool(Engine.get_meta("ship_ec", USE_EC))
+
+
+## ship_ec.gd (loaded at run time: it names this class).
+static func ec() -> GDScript:
+	return load(SHIP_EC)
+
+
+## A recorder (ship_ec.gd's Rec): an EmpireKit.Mesher drawing ECurve quads.
+static func ec_rec(glass := false) -> EmpireKit.Mesher:
+	return ec().get_script_constant_map()["Rec"].new(glass)
+
+
+## (EC) A new group of welded points on `m` (each piece drawn its own): nothing on the old Mesher.
+static func _grp(m: EmpireKit.Mesher) -> void:
+	if m.has_method("ec_group"):
+		m.call("ec_group")
 
 
 ## A fuselage's skin, asked where it is. Stations: {z, hw, top, bot, mid, et, eb} (m).
@@ -148,9 +174,21 @@ class Design:
 	var meshers := {}
 	var joints: Array = []         # [parent, child, at, dir, up, mirror] (AssetParts' joints: where the parts meet)
 
-	## What's drawn from here goes to part `id` (split - else nothing changes): the part it went to before.
+	## (Made as ECurve cages - ShipKit.use_ec: its meshers ship_ec.gd's recorders; its meta "ec".)
+	func _init() -> void:
+		if ShipKit.use_ec():
+			core = ShipKit.ec_rec()
+			glass = ShipKit.ec_rec(true)
+			set_meta("ec", true)
+
+	## What's drawn from here goes to part `id` (split - else nothing changes): the part it went to before. (EC: one
+	## recorder, each part's faces filed under it - its layer.)
 	func use(id: String) -> String:
 		var was := cur
+		if has_meta("ec"):
+			core.call("ec_part", id)
+			cur = id
+			return was
 		if split and id != cur:
 			meshers[cur] = core
 			if not meshers.has(id):
@@ -174,7 +212,8 @@ class Design:
 		return props.get(k, def)
 
 	func part(name: String, at: Transform3D, moves: Array, parent := -1) -> Dictionary:
-		var p := {"name": name, "m": EmpireKit.Mesher.new(), "skin": EmpireKit.Mesher.new(), "at": at, "parent": parent, "moves": moves, "of": cur}
+		var ecm := has_meta("ec")
+		var p := {"name": name, "m": ShipKit.ec_rec() if ecm else EmpireKit.Mesher.new(), "skin": ShipKit.ec_rec() if ecm else EmpireKit.Mesher.new(), "at": at, "parent": parent, "moves": moves, "of": cur}
 		parts.append(p)
 		return p
 
@@ -303,6 +342,19 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 		for pt: Array in ports:
 			lp.append({"z0": float(pt[0]), "z1": float(pt[1]), "y0": float(pt[2]), "y1": float(pt[3]), "x": _flank_at(h, (float(pt[0]) + float(pt[1])) * 0.5, (float(pt[2]) + float(pt[3])) * 0.5)})
 		d.lay["ports"] = lp
+	if d.has_meta("ec"):   # (a cage: the same skin in quads, its hatch and windows built into it - ship_ec.gd)
+		for i in rings.size() - 1:
+			for j in n:
+				var j1 := (j + 1) % n
+				d.shell.append_array(PackedVector3Array([rings[i][j], rings[i][j1], rings[i + 1][j1], rings[i][j], rings[i + 1][j1], rings[i + 1][j]]))
+		var e0: Dictionary = h.st[0]
+		var e1: Dictionary = h.st[h.st.size() - 1]
+		for j in n:   # (as the old: the nose's, then the transom's)
+			d.shell.append_array(PackedVector3Array([Vector3(0, e0["mid"], e0["z"]), rings[0][j], rings[0][(j + 1) % n]]))
+		for j in n:
+			d.shell.append_array(PackedVector3Array([Vector3(0, e1["mid"], e1["z"]), rings[rings.size() - 1][j], rings[rings.size() - 1][(j + 1) % n]]))
+		ec().call("fuselage", d, h, rings, norms, hatch, ports, zone_of, flat, opts)
+		return h
 	var skin0 := d.core.n   # (its skin's triangles from here, its hatch's frame - kept clear of: _hatch_clear)
 	for i in rings.size() - 1:
 		var zm: float = (float(h.st[i]["z"]) + float(h.st[i + 1]["z"])) * 0.5
@@ -457,6 +509,7 @@ static func plates(d: Design, h: Hull, z0: float, z1: float, t0: float, t1: floa
 				if side == 1:
 					ta = 1.0 - ta
 					tb = 1.0 - tb
+				_grp(m)
 				var su := clampi(int(ceil(absf(zb - za) / (d.S * 0.06))), 1, 4)
 				var sv := clampi(int(ceil(absf(tb - ta) * h.n * 0.8)), 1, 5)
 				var g: Array = []   # (its grid: [point on the skin, normal])
@@ -528,6 +581,7 @@ static func band(d: Design, h: Hull, z0: float, z1: float, zone: int, lift := 0.
 	var whole := t1 - t0 >= 0.999
 	var steps := clampi(int(ceil((z1 - z0) / (d.S * 0.05))), 1, 8)
 	var nt := maxi(int(ceil((t1 - t0) * h.n)), 2)
+	_grp(d.core)
 	for side in ([0] if whole else [0, 1]):
 		for a in steps:
 			for b in nt:
@@ -581,6 +635,7 @@ static func strip(d: Design, h: Hull, t: float, z0: float, z1: float, w: float, 
 ## (A box whose faces carry `col` as it is - a flashing lamp's green channel.)
 static func _box_col(m: EmpireKit.Mesher, size: Vector3, xf: Transform3D, col: Color) -> void:
 	var zone := int(round(col.r * 16.0))
+	_grp(m)
 	var hh := size * 0.5
 	var p := []
 	for i in 8:
@@ -723,6 +778,7 @@ static func blade(m: EmpireKit.Mesher, path: Array, zone: int, edge: int, inlay 
 	var n := path.size()
 	if n < 2:
 		return
+	_grp(m)
 	var rings: Array = []
 	var ups: Array = []
 	for i in n:
@@ -751,6 +807,9 @@ static func blade(m: EmpireKit.Mesher, path: Array, zone: int, edge: int, inlay 
 	for e in [0, n - 1]:   # (its ends closed)
 		var c: Vector3 = path[e][0]
 		var out: Vector3 = ((path[e][0] as Vector3) - (path[1 if e == 0 else n - 2][0] as Vector3)).normalized()
+		if m.has_method("ec_cap"):   # (a cage: the end's ring grid-filled)
+			m.call("ec_cap", rings[e], edge, out)
+			continue
 		for f in 6:
 			m.tri(c, rings[e][f], rings[e][(f + 1) % 6], edge, c - out)
 	if inlay.size() >= 3:
@@ -765,6 +824,7 @@ static func blade(m: EmpireKit.Mesher, path: Array, zone: int, edge: int, inlay 
 			if f1 <= s0 or f0 >= s1:
 				continue
 			for sgn in [1.0, -1.0]:
+				_grp(m)
 				var q: Array = []
 				for k in [i, i + 1]:
 					var c: Vector3 = path[k][0]
@@ -836,9 +896,27 @@ static func moved(path: Array, xf: Transform3D) -> Array:
 ## the profile's right, going on in z); `tone`: its lamps' colour.
 static func lathe(m: EmpireKit.Mesher, x: float, y: float, prof: Array, seg := 20, tone := 0.0) -> void:
 	m.tone = tone
+	_grp(m)
+	var ec_on := m.has_method("ec_cap")
 	for k in prof.size() - 1:
 		var p0: Array = prof[k]
 		var p1: Array = prof[k + 1]
+		if ec_on and ((k == 0 and float(p0[1]) < 1e-6) or (k == prof.size() - 2 and float(p1[1]) < 1e-6)):
+			# (a cage: the pole's fan a grid filling its ring - flat, or drawn out to it (a cone, a spike))
+			var rim: Array = p1 if k == 0 else p0
+			var pole: Array = p0 if k == 0 else p1
+			if float(rim[1]) < 1e-6:
+				continue
+			var ring: Array = []
+			for i in seg:
+				var a0 := TAU * i / seg
+				ring.append(Vector3(x, y, rim[0]) + Vector3(cos(a0), sin(a0), 0) * float(rim[1]))
+			var out := Vector3(0, 0, -1.0 if k == 0 else 1.0)
+			if float(pole[0]) - float(rim[0]) != 0.0:
+				out = Vector3(0, 0, signf(float(pole[0]) - float(rim[0])))
+			var apex: Variant = Vector3(x, y, pole[0]) if absf(float(pole[0]) - float(rim[0])) > 1e-5 else null
+			m.call("ec_cap", ring, int(p1[2]), out, apex)
+			continue
 		var dz := float(p1[0]) - float(p0[0])
 		var dr := float(p1[1]) - float(p0[1])
 		if absf(dz) < 1e-6 and absf(dr) < 1e-6:
@@ -922,6 +1000,7 @@ static func pylon(m: EmpireKit.Mesher, a: Vector3, b: Vector3, chord: float, t: 
 static func dome(m: EmpireKit.Mesher, at: Vector3, r: float, zone: int, up := Vector3.UP, squash := 1.0, seg := 14) -> void:
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	var fwd := up.cross(side)
+	_grp(m)
 	var rings := 5
 	for a in rings:
 		var p0 := PI * 0.5 * a / rings
@@ -1312,11 +1391,25 @@ static func finish(d: Design) -> Dictionary:
 	var split := {}
 	if d.split and d.lay.has("hatch") and d.has_meta("hatch_skin"):   # (in parts: its frame where it was cut, no surround)
 		_hatch_frame(d.core, d.lay["hatch"])
-	if d.split:   # (each part's own arrays; the rest - the whole - as always)
+	var ecm := d.has_meta("ec")
+	if d.split and ecm:   # (a cage: one recorder, each part's faces its own)
+		for id in d.core.call("part_ids"):
+			split[id] = d.core.call("part_arrays", id)
+	elif d.split:   # (each part's own arrays; the rest - the whole - as always)
 		d.meshers[d.cur] = d.core
 		for id in d.meshers:
 			split[id] = _arr(d.meshers[id])
-	var core := _hatch_clear(d, _arr(d.core)) if not d.split else joined(split.values().filter(func(a): return not (a as Array).is_empty()))
+	var core: Array
+	if d.split:
+		core = joined(split.values().filter(func(a): return not (a as Array).is_empty()))
+	elif ecm:
+		var recs: Array = [d.glass]   # (its parts' and glass's cages meshed together, a worker each)
+		for p: Dictionary in d.parts:
+			recs.append_array([p["skin"], p["m"]])
+		ec().call("prime", recs)
+		core = _hatch_clear_ec(d)
+	else:
+		core = _hatch_clear(d, _arr(d.core))
 	var parts: Array = []
 	var rest: Array = [core]
 	var landed: Array = [core]
@@ -1343,8 +1436,12 @@ static func finish(d: Design) -> Dictionary:
 		box = AABB(solid[0], Vector3.ZERO)
 		for p3 in solid:
 			box = box.expand(p3)
-	return {"full": full, "core": joined([core]), "glass": glass, "parts": parts, "solid": solid, "shell": d.shell, "lay": d.lay, "S": d.S, "box": box,
+	var out := {"full": full, "core": joined([core]), "glass": glass, "parts": parts, "solid": solid, "shell": d.shell, "lay": d.lay, "S": d.S, "box": box,
 		"split": split, "joints": d.joints}
+	if ecm:   # (its cage: the ECM - layers body / part:<id> / glass / the moving parts - and its numbers)
+		out["ecm"] = ec().call("model", d, d.emp if d.emp != "" else "plain")
+		out["ec_stats"] = ec().call("stats", d)
+	return out
 
 
 # --- The cargo hatch: its square hole, its flat frame, its way kept clear --------------------------------
@@ -1658,6 +1755,96 @@ static func _hatch_clear(d: Design, a: Array) -> Array:
 	var f0: int = a[Mesh.ARRAY_VERTEX].size() / 3
 	d.lay["hatch_skin"] = [skin[0], skin[1], f0, f0 + m.n]
 	return joined([a, _arr(m)])
+
+
+## (finish, a cage's) _hatch_clear on the recorder: the pieces across the hatch's way found as ever (in its meshed
+## arrays), but taken off a face at a time - every triangle of a face that's across - and those faces taken out of the
+## cages too (the ECM is what's drawn); the frame and the surround a recorder of their own (the design's meta
+## "ec_frame": the body layer's). The core's arrays.
+static func _hatch_clear_ec(d: Design) -> Array:
+	var rec: EmpireKit.Mesher = d.core
+	var a: Array = rec.arrays() if rec.n > 0 else []
+	var sk: Array = d.get_meta("hatch_skin", [])
+	if a.is_empty() or sk.size() < 3 or str(sk[1]) != "ec":
+		return a
+	var hc: Dictionary = d.lay["hatch"]
+	var ground := float(d.lay["ground"]) if d.lay.has("ground") else float(hc["y0"]) - 3.0
+	var tobj := PackedInt32Array()
+	var tface := PackedInt32Array()
+	var skin := [0, 0]
+	for r: Array in rec.get("ranges"):
+		if int(r[0]) == int(sk[2]):
+			skin = [int(r[1]), int(r[2])]
+		var tf: PackedInt32Array = r[3]
+		for t in tf.size():
+			tobj.append(int(r[0]))
+			tface.append(tf[t])
+	var fill := AABB()
+	var dropped: Array = []
+	var gone := {}
+	for _round in 4:   # (the frame moved out: its doors' swing with it - what that crosses taken off too)
+		var keep := hatch_keep(hc, ground)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var hits := hatch_clashes(v, keep, skin)
+		if hits.is_empty():
+			break
+		var faces := {}
+		for hh: Array in hits:
+			var b: AABB = hh[0]
+			dropped.append(b)
+			if _module(b, hc):
+				fill = b if not fill.has_volume() else fill.merge(b)
+			var big := _big(b) and not _module(b, hc)
+			for t in range(int(hh[1]), int(hh[1]) + int(hh[2])):
+				if big and not _tri_hit(v[t * 3], v[t * 3 + 1], v[t * 3 + 2], keep):
+					continue
+				faces[Vector2i(tobj[t], tface[t])] = true
+		var before := 0
+		var inside := 0
+		var no := PackedInt32Array()
+		var nf := PackedInt32Array()
+		var spans: Array = []
+		for t in tobj.size():
+			if faces.has(Vector2i(tobj[t], tface[t])):
+				if t < int(skin[0]):
+					before += 1
+				elif t < int(skin[1]):
+					inside += 1
+				continue
+			no.append(tobj[t])
+			nf.append(tface[t])
+			if not spans.is_empty() and int(spans[spans.size() - 1][1]) == t:
+				spans[spans.size() - 1][1] = t + 1
+			else:
+				spans.append([t, t + 1])
+		for k: Vector2i in faces:
+			if not gone.has(k.x):
+				gone[k.x] = {}
+			gone[k.x][k.y] = true
+		a = ec().call("_slice", a, spans)
+		tobj = no
+		tface = nf
+		skin = [int(skin[0]) - before, int(skin[1]) - before - inside]
+		if fill.has_volume():
+			hc["x"] = maxf(float(hc["x"]), fill.end.x - HATCH_FILL_IN + HATCH_FRAME_T)
+	rec.call("ec_drop", gone)
+	rec.set("_out", a)   # (what's drawn: the cages less those faces - not meshed again)
+	d.lay["hatch_cleared"] = dropped.size()
+	d.lay["hatch_dropped"] = dropped
+	var m := ec_rec()
+	if fill.has_volume():   # (one slab: down to the frame's foot and up to its head, along it all)
+		var fg := HATCH_FRAME_W + 0.015
+		var lo := Vector3(fill.position.x, minf(fill.position.y, float(hc["y0"]) - fg), minf(fill.position.z, float(hc["z0"]) - fg))
+		var hi := Vector3(fill.end.x, maxf(fill.end.y, float(hc["y1"]) + fg), maxf(fill.end.z, float(hc["z1"]) + fg))
+		fill = AABB(lo, hi - lo)
+		d.lay["hatch_fill"] = fill
+		_hatch_surround(m, hc, fill)
+	_hatch_frame(m, hc)
+	d.set_meta("ec_frame", m)
+	var f0: int = a[Mesh.ARRAY_VERTEX].size() / 3
+	var fa := _arr(m)
+	d.lay["hatch_skin"] = [skin[0], skin[1], f0, f0 + (fa[Mesh.ARRAY_VERTEX].size() / 3 if not fa.is_empty() else 0)]
+	return joined([a, fa])
 
 
 ## (_hatch_clear) A piece taken off that was one of the flank's modules (a pod, a box on the skin standing out past

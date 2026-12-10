@@ -1,12 +1,15 @@
 class_name MorpheasMaterialTab
 extends ScrollContainer
-## Morpheas's Tools > Materials: the picked solid's material, edited. A material of its own (a standard one: your
+## Morpheas's Tools > Materials. ECurve objects (design §5.5): their materials - stacks of generator layers in the one
+## ECurve shader - picked, assigned per face, edited live: the "ECMaterials" panel (ec_material_panel.gd, a child made
+## again when missing). For other models, as before: a material of its own (a standard one: your
 ## models') - ECurves' material editor (its MATERIAL section, moved here: the surface, the preview ball, colour, metal,
 ## roughness, glow, textures; saved with the model). A shader's (the game's models wear the game's: an empire's hull,
 ## the buildings', the plants'... - ModelLooks) - its parameters, each a control, changed live on the solid (a colour,
 ## a number, a switch, a vector); the game sets those from its looks, so they aren't saved with the model.
 
 const ACCENT := Color(0.98, 0.62, 0.22)
+const EC_PANEL := "res://scripts/editor/morpheas/ec_material_panel.gd"
 
 var ed: Control                 # ECurves (the MeshEditor)
 var _box: VBoxContainer
@@ -28,6 +31,7 @@ func setup(editor: Control, section: Control) -> void:
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 4)
 	add_child(_box)
+	_ec_panel()
 	_hint = UI.label("Pick an ECurve object: its materials show here.", 14, NeonTheme.TEXT_DIM)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.tooltip_text = EditorIcons.tip("Materials", "", "The picked ECurve object's materials - click an ECurve object in the view or the overview.")
@@ -45,7 +49,7 @@ func setup(editor: Control, section: Control) -> void:
 	var note := UI.label("", 14, NeonTheme.TEXT_DIM)
 	note.name = "ShaderName"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.tooltip_text = EditorIcons.tip("Its shader", "", "The shader file this material draws with (edit it in Proteas).")
+	note.tooltip_text = EditorIcons.tip("Its shader", "", "The shader file this material draws with (edit it in your code editor).")
 	_shader_box.add_child(note)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 2)
@@ -54,14 +58,30 @@ func setup(editor: Control, section: Control) -> void:
 	_shader_box.visible = false
 
 
+## The ECurve materials panel (ec_material_panel.gd): made when missing - a running Morpheas gets it on a live reload.
+func _ec_panel() -> Control:
+	var pn: Control = _box.get_node_or_null("ECMaterials") if _box else null
+	if pn == null and _box and ed:
+		pn = (load(EC_PANEL) as GDScript).new()
+		_box.add_child(pn)
+		_box.move_child(pn, 0)
+		pn.setup(ed)
+	return pn
+
+
 func _process(_dt: float) -> void:
 	if ed == null or not is_visible_in_tree():
 		return
+	var pn := _ec_panel()
 	var p: MeshInstance3D = ed.part if is_instance_valid(ed.part) else null
+	var ec: bool = pn != null and pn.is_ec(p)
 	_hint.visible = p == null
 	var m: Material = _material_of(p)
 	if _section and is_instance_valid(_section):
-		_section.visible = p != null and not (m is ShaderMaterial)   # (a shader's solid: its parameters, not the standard editor)
+		_section.visible = p != null and not ec and not (m is ShaderMaterial)   # (a shader's solid: its parameters, not the standard editor)
+	if ec:
+		_shader_box.visible = false   # (an ECurve object's look: its materials' stacks above, not the shader's uniforms)
+		return
 	var id := m.get_instance_id() if m else 0
 	if id != _shown:
 		_shown = id

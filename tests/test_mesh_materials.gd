@@ -339,3 +339,113 @@ func test_select_island_by_material() -> void:
 	check(picked >= n, "they're the selection")
 	ed.queue_free()
 	await tree.process_frame
+
+
+# --- ECurve objects' materials (Morpheas's Materials tab: ec_material_panel.gd; design §5.5) -----------------------
+
+const ECMAT := preload("res://scripts/world/ecurve/ec_materials.gd")
+const ECKIT := preload("res://scripts/world/ecurve/ec_kit.gd")
+const ECMESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
+
+
+## A box of ECurve faces as a part: its mesh the mesher's, its ECO on it (meta "eco") when `with_eco`.
+func _ec_part(ed: Control, with_eco := true) -> MeshInstance3D:
+	var p: MeshInstance3D = ed.add_primitive("box")
+	var o: Dictionary = ECKIT.box("crate", Vector3.ONE, Transform3D.IDENTITY, {"mats": PackedStringArray(["empire.main"]), "level": 1})
+	p.mesh = ECMESH.to_mesh(ECMESH.mesh_object(o)["surfaces"])
+	p.material_override = ECMAT.palette_mat("minoa", "hull")
+	if with_eco:
+		p.set_meta("eco", o)
+	return p
+
+
+func _mesh_numbers(m: Mesh) -> Array:
+	var out := {}
+	for s in m.get_surface_count():
+		var c0: PackedFloat32Array = m.surface_get_arrays(s)[Mesh.ARRAY_CUSTOM0]
+		for i in range(0, c0.size(), 4):
+			out[int(c0[i] + 0.5)] = true
+	return out.keys()
+
+
+func test_ec_panel_builds() -> void:
+	var ed := await _editor()
+	var pn: Control = ed.get_meta("ec_mat_panel", null)
+	check(pn != null and is_instance_valid(pn), "the ECurve materials panel made with Morpheas's Materials tab")
+	if pn == null:
+		await _done(ed)
+		return
+	check(pn.get_node_or_null("Library") is ItemList and pn.get_node_or_null("Stack") != null, "its library and stack")
+	pn.pick("empire.main")
+	pn._fill_cards()
+	var layers: int = (ECMAT.def_of("empire.main")["layers"] as Array).size()
+	check_eq(pn.get_node("Stack").get_child_count(), layers + 2, "a card a layer, the base's and Add layer")
+	var add: MenuButton = pn.get_node("Stack/AddLayer")
+	check_eq(add.get_popup().item_count, ECMAT.KINDS.size() - 1, "Add layer lists every kind")
+	for c in pn.find_children("*", "Control", true, false):
+		var fs: int = (c as Control).get_theme_font_size("font_size") if c is Label or c is Button or c is OptionButton else 99
+		check(fs >= 14 or fs == 0, "%s: text 14 px or more (%d)" % [c.name, fs])
+		if (c is Button or c is OptionButton or c is SpinBox) and c.get_parent() != null:
+			check((c as Control).tooltip_text != "", "%s: a tooltip" % c.get_path())
+	pn._fill_list()
+	check((pn.get_node("Library") as ItemList).item_count > 100, "the library: the game's materials")
+	check(pn.library_ids("game", "roundel").has("empire.roundel"), "searched")
+	check(ed.mat_tools.can_drop({"ec_material": "empire.gold"}), "an ECurve material can be dropped on the view")
+	await _done(ed)
+
+
+func test_ec_assign_faces_and_whole_object() -> void:
+	var ed := await _editor()
+	var pn: Control = ed.get_meta("ec_mat_panel", null)
+	var p := _ec_part(ed)
+	check(pn.is_ec(p), "an ECurve object")
+	check_eq(pn.materials_of(p), PackedStringArray(["empire.main"]), "its material")
+	# Edit mode's selected faces (track E's meta) given empire.accent: one undo step
+	p.set_meta("ec_sel_faces", PackedInt32Array([0, 1]))
+	var steps: int = ed._undo.size()
+	pn.assign_to(p, "empire.accent")
+	check_eq(ECMAT.faces_using(p.get_meta("eco"), "empire.accent"), PackedInt32Array([0, 1]), "the selected faces wear it")
+	check_eq(ed._undo.size(), steps + 1, "one undo step")
+	for i in 30:
+		await tree.process_frame
+		if pn._remesh.is_empty():
+			break
+	check(_mesh_numbers(p.mesh).has(ECMAT.number_of("empire.accent")), "its mesh made again with it (a worker)")
+	pn.select_faces_using(p, "empire.main")
+	check_eq((p.get_meta("ec_sel_faces") as PackedInt32Array).size(), 4, "Select faces using it: the other 4")
+	ed.undo()
+	check_eq(ECMAT.used_ids(p.get_meta("eco")), PackedStringArray(["empire.main"]), "undone")
+	# a mesh with no ECO: the swatch's material swapped on the whole object (its numbers)
+	var q := _ec_part(ed, false)
+	pn.picked = "empire.main"
+	pn._part_mats = pn.materials_of(q)
+	pn.assign_to(q, "empire.gold")
+	check_eq(_mesh_numbers(q.mesh), [ECMAT.number_of("empire.gold")], "the whole object wears it")
+	ed.undo()
+	check_eq(_mesh_numbers(q.mesh), [ECMAT.number_of("empire.main")], "undone")
+	await _done(ed)
+
+
+func test_ec_material_edited_live_with_undo() -> void:
+	var ed := await _editor()
+	var pn: Control = ed.get_meta("ec_mat_panel", null)
+	pn._library_action("New")
+	var id: String = pn.picked
+	check(id.begins_with("mine."), "a new material of yours (%s)" % id)
+	var n := ECMAT.number_of(id)
+	var d: Dictionary = pn.current()
+	(d["layers"] as Array).append(ECMAT.layer("stripes"))
+	pn.edit(d, "Add layer", "", true)
+	check_eq(ECMAT.table_row(n), ECMAT.row_of(d), "the table's row rewritten at once (live on every model)")
+	var d2: Dictionary = pn.current()
+	d2["layers"][1]["params"]["width"] = 0.3
+	pn.edit(d2, "width", "w")
+	var d3: Dictionary = pn.current()
+	d3["layers"][1]["params"]["width"] = 0.4
+	pn.edit(d3, "width", "w")
+	ed.undo()
+	check_eq(ECMAT.table_row(n), ECMAT.row_of(d), "a drag's edits one undo step")
+	ed.undo()
+	check_eq((ECMAT.def_of(id)["layers"] as Array).size(), 1, "the layer's adding undone")
+	ECMAT.undefine(id)
+	await _done(ed)

@@ -17,6 +17,8 @@ extends RefCounted
 ## Unit space: CosmosCreature scales it by the species' size; forward is -z.
 
 const SHADER := preload("res://shaders/world/aeromanta.gdshader")
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const SPAN := 1.45          # (half the wingspan)
 const TAIL := 1.9           # (the whip tail's length)
 
@@ -194,7 +196,7 @@ static func mesh() -> ArrayMesh:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		var m := ArrayMesh.new()
-		var body: Array = _built.body.arrays()
+		var body: Array = CEC.arrays_of(_built.body)
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body)
 		LodKit.later(m, [body])   # (its levels of detail - LodKit)
 		m.custom_aabb = AABB(Vector3(-SPAN - 0.2, -0.6, -1.0), Vector3(SPAN * 2.0 + 0.4, 1.2, TAIL + 1.8))   # (the waves and the tail inside)
@@ -204,6 +206,12 @@ static func mesh() -> ArrayMesh:
 	return _mesh
 
 
+## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
+static func ec_forget() -> void:
+	if _task < 0:
+		_mesh = null
+
+
 ## (Morpheas: a worker) An aeromanta built with properties `vals` (AssetProps.values - the game's has none) in its
 ## parts (AssetParts): {"surfaces": [[part id, arrays, surface]...], "joints"}.
 static func build_parts(vals: Dictionary) -> Dictionary:
@@ -211,10 +219,13 @@ static func build_parts(vals: Dictionary) -> Dictionary:
 	b.pv = vals
 	b.run()
 	var out: Array = []
-	var by: Dictionary = b.body.split(b.body.arrays())
+	var by: Dictionary = CEC.split_of(b.body)
 	for id: String in by:
 		out.append([id, by[id], 0])
-	return {"surfaces": out, "joints": b.joints()}
+	var res := {"surfaces": out, "joints": b.joints()}
+	if b.body.has_meta("ec"):
+		res["ecm"] = CEC.model("aeromanta", b.body.get_meta("ec")["objects"])
+	return res
 
 
 ## Its own material (its hit flash, its waves; `vals` its properties - the span its waves reach).
@@ -254,6 +265,8 @@ class Builder extends CosmosDragonfly.Builder:
 		_head()
 		_fins()
 		_tail()
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages)
+			preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"mat": "creature.aeromanta", "name": "skin"})
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 	## A colour as the asset's properties have it (the eyes', the fins' marks).
@@ -302,6 +315,7 @@ class Builder extends CosmosDragonfly.Builder:
 		var n := pn("disc_stations", 48)
 		var sides := pn("disc_sides", 32)
 		var base := p.v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(p, base, n + 1, sides + 1)
 		var plain := _tint(Color(0, 0, 0))
 		var sp := span()
 		var droop := 0.05 * pf("tip_droop")

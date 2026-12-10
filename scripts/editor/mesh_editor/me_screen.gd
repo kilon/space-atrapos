@@ -45,7 +45,7 @@ func _build() -> void:
 	_note = hn[1]
 	header.add_child(_btn("New model", "new", Keybinds.ref("talos_new"), "An empty model: add primitives to it (the panel on the right).", func(): _ask_unsaved(func(): new_model())))
 	header.add_child(_btn("Import from disk", "open", Keybinds.ref("ec_import"), "Opens a .glb, .gltf or .obj file from anywhere on this computer (save it into the game or your mod with Save as).", _import))
-	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Saves the model as glb where it was opened from (into your mod, in the Mod Editor).\nMirror modifiers are applied into the saved meshes; skeleton, skin and animations are kept.", func(): save())
+	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Saves the model as glb where it was opened from.\nMirror modifiers are applied into the saved meshes; skeleton, skin and animations are kept.", func(): save())
 	header.add_child(_save_btn)
 	header.add_child(_btn("Save as", "export", Keybinds.ref("ec_save_as"), "Saves the model as another file (glb), picked in a file browser - any folder; a name that's\nthere is overwritten. That file is the model's from then on.", save_as))
 	_revert_btn = _btn("Revert to original", "m_revert", "", "Deletes this model's variants and opens the original again - the game uses the original\nagain at once.", func(): revert_to_original())
@@ -301,11 +301,7 @@ func _build_left() -> Control:
 		_place_ghosts()
 		_fill_parts()
 		view.request())
-	# (an overview: parts - groups of solids - with theirs under them; right-click: its menu; double-click: rename)
-	_parts.allow_rmb_select = true
-	_parts.item_mouse_selected.connect(func(pos: Vector2, mb: int): curve_tools.parts_click(pos, mb, _parts))
-	_parts.item_edited.connect(func(): curve_tools.parts_renamed(_parts))
-	_parts.visible = false   # (collections and solids: in the overview now - this list kept for its state)
+	_parts.visible = false   # (never shown: the model's layers and objects are Morpheas's Tools > Layers - this list kept for its state)
 	lower.add_child(_parts)
 	return split
 
@@ -528,10 +524,12 @@ func update_wire() -> void:
 		if not p.is_visible_in_tree() or p.mesh == null:
 			continue
 		var xf := p.global_transform
-		for si in p.mesh.get_surface_count():
-			if LodKit.prim(p.mesh, si) != Mesh.PRIMITIVE_TRIANGLES:
+		# (a converted part's painted copy has its triangles split at colour borders - the wire shows its edges' own)
+		var wm: Mesh = p.mesh.get_meta("paint_of") if p.mesh.has_meta("paint_of") and p.mesh.get_meta("paint_of") is Mesh else p.mesh
+		for si in wm.get_surface_count():
+			if LodKit.prim(wm, si) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
-			var a := p.mesh.surface_get_arrays(si)
+			var a := wm.surface_get_arrays(si)
 			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
 			# (points welded by place - a shaded mesh splits them at its sharp edges)
@@ -604,8 +602,8 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	mode_pick.name = "ModePick"
 	mode_pick.focus_mode = Control.FOCUS_NONE
 	mode_pick.add_theme_font_size_override("font_size", 14)
-	mode_pick.add_icon_item(EditorIcons.get_icon("m_object"), "Object Mode")
-	mode_pick.add_icon_item(EditorIcons.get_icon("m_edit"), "Edit Mode")
+	mode_pick.add_icon_item(EditorIcons.get_icon("m_object"), "Object")
+	mode_pick.add_icon_item(EditorIcons.get_icon("m_edit"), "Edit")
 	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", Keybinds.ref("ec_edit_mode"), "Object mode: a click picks an ECurve object whole - move, turn, scale, add, delete ECurve objects.\nEdit mode: the picked ECurve objects' vertices, edges and faces (1 / 2 / 3) - they stay ECurve objects.")
 	mode_pick.item_selected.connect(func(i): curve_tools.set_edit_mode(i == 1))
 	_mode_btn = mode_pick
@@ -619,8 +617,6 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	var auto := _auto_select_button()
 	auto.set_meta("keep_shown", true)
 	row.add_child(_compact(auto))
-	row.add_child(_compact(_knife_button()))
-	row.add_child(_compact(_ngons_button()))
 	row.add_child(VSeparator.new())
 	row.add_child(_small("Front", EditorIcons.tip("Front view", Keybinds.ref("ec_view_front"), "Looks at the model from the front (Ctrl: the back)."), func(): view.set_view("front")))
 	row.add_child(_small("Side", EditorIcons.tip("Side view", Keybinds.ref("ec_view_side"), "From the right side (Ctrl: the left)."), func(): view.set_view("side")))
@@ -698,7 +694,6 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 		_sym_btns.append(b)
 		row2.add_child(b)
 	row2.add_child(_small("Symmetrize", EditorIcons.tip("Symmetrize", "", "Copies the side you've changed onto the other (Shift+click: +X onto -X); the axis is the first\nsymmetry axis turned on (X if none). Each point's twin is the one it matched before your edits."), func(): symmetrize(_sym_axis(), true, not Input.is_key_pressed(KEY_SHIFT))))
-	row2.add_child(_small("Symmetrize topology", EditorIcons.tip("Symmetrize topology", Keybinds.ref("ec_symmetrize_topo"), "Rebuilds the other side as the mirror of the side you've changed - its faces, cuts and points,\nnot just its positions: cut at the mirror plane, the other side deleted, the changed side mirrored\nonto it and welded along the seam (Shift+click: the other way). A character's copied side\nfollows its own bones (.L / .R)."), func(): symmetrize_topology(_sym_axis(), true, not Input.is_key_pressed(KEY_SHIFT))))
 
 
 func _build_right() -> Control:
@@ -787,9 +782,9 @@ func _build_right() -> Control:
 	eg.add_theme_constant_override("v_separation", 2)
 	for o in [["Extrude", Keybinds.ref("ec_extrude"), "The selected faces pulled out along their normal, with walls round them - then move them."],
 			["Delete", Keybinds.ref("ec_delete"), "Vertex mode: the faces touching the selected points; edge: those along the edges; face: the faces."],
-			["Merge", Keybinds.ref("ec_merge"), "The selected points made one, at their centre."],
+			["Merge", Keybinds.ref("ec_weld"), "The selected points made one, at their centre."],
 			["Subdivide", "", "The selected faces cut in four (their neighbours split to match)."],
-			["Dissolve", Keybinds.ref("ec_dissolve"), "Points: the faces round each made one, the point gone. Edges: the faces either side made one.\nFaces: those side by side made one, the points inside them gone. (Auto: whatever's picked.)"],
+			["Dissolve", Keybinds.ref("ec_dissolve_loop"), "Points: the faces round each made one, the point gone. Edges: the faces either side made one.\nFaces: those side by side made one, the points inside them gone. (Auto: whatever's picked.)"],
 			["Flip normals", "", "The selected faces (all, if none) turned to face the other way."],
 			["Recalc normals", "", "The shading worked out again from the faces (hard edges kept)."],
 			["Select all", Keybinds.ref("ec_select_all"), "Everything (" + Keybinds.ref("ec_deselect_all") + ": nothing)."],
@@ -915,8 +910,8 @@ func update_side_panel() -> void:
 		return
 	var ct = curve_tools
 	var has_part := part != null and is_instance_valid(part)
-	var curve_pick: bool = ct != null and (not ct.sel.is_empty() or not ct.picked_points().is_empty() or not ct.picked_patch().is_empty() or ct.picked_solid() != null)
-	var drawing: bool = ct != null and ct.tool != ""
+	var curve_pick: bool = ct != null and ct.ec_edit and ct.has_selection()
+	var drawing := false   # (no sketching since 2026-12-10)
 	var nothing := not has_part and not curve_pick
 	var on := {
 		"EDIT MESH": false,   # (no mesh editing: ECurve objects are edited by their solids, faces, edges and vertices)
@@ -924,8 +919,8 @@ func update_side_panel() -> void:
 		"ECURVE OBJECT": has_part,
 		"RECIPE": has_part and mode == "object",
 		"EDGES": curve_pick,
-		"SKETCH": drawing or nothing or (ct != null and not ct.sel.is_empty()) or (ct != null and not ct.picked_points().is_empty()),
-		"ECURVE OBJECTS FROM EDGES": ct != null and not ct.sel.is_empty() and ct.picked_patch().is_empty() and ct.picked_solid() == null,
+		"SKETCH": drawing,
+		"ECURVE OBJECTS FROM EDGES": false,
 		"SHAPE": has_part and mode == "object" and part.has_meta("mesh_shape"),
 		"MATERIAL": has_part,
 		"REFERENCE IMAGES": nothing,
@@ -936,7 +931,7 @@ func update_side_panel() -> void:
 		if is_instance_valid(c):
 			var want: bool = on.get(t, true)
 			if t == "RECIPE":
-				want = want and not (ct.part_spec() as Dictionary).is_empty()   # (its own box: a solid made from edges)
+				want = false   # (the old solids' recipes: gone - an ECurve object's generator is Morpheas's)
 			(c as Control).visible = want
 
 

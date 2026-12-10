@@ -21,6 +21,8 @@ extends RefCounted
 ## point (any thread); material() the one material (CosmosWarm draws it at the title). No class_name (live code).
 
 const RINGS := 60
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const SIDES := 26
 const SHEEN := 0.55            # (the wet look: a clear coat)
 
@@ -211,7 +213,12 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 		ix[t + 2] = k
 	arrays[Mesh.ARRAY_COLOR] = m["c"]
 	arrays[Mesh.ARRAY_INDEX] = ix
-	return {"arrays": arrays, "length": length, "species": sp,
+	var ecm := {}
+	if CEC.on():   # (as ECurve cages: a smooth object a tube or a ball, the fins flat)
+		var r := CEC.to_cages(arrays, {"grids": m.get("ec_grids", []), "mat": "creature.fish", "name": sp})
+		arrays = r["arrays"]
+		ecm = CEC.model(sp, r["objects"])
+	return {"arrays": arrays, "length": length, "species": sp, "ecm": ecm,
 		"made": {"tris": (m["i"] as PackedInt32Array).size() / 3, "build_ms": (Time.get_ticks_usec() - t0) / 1000.0}}
 
 
@@ -294,6 +301,7 @@ static func _tube(m: Dictionary, spine: Array, rad: Array, sides: int, col: Call
 	var ix: PackedInt32Array = m["i"]
 	var base := vs.size()
 	var n := spine.size()
+	CEC.note_grid_d(m, base, n, sides, true)
 	for r in n:
 		var a: Vector3 = spine[maxi(r - 1, 0)]
 		var b: Vector3 = spine[mini(r + 1, n - 1)]
@@ -368,6 +376,7 @@ static func _ball(m: Dictionary, at: Vector3, r: Vector3, c: Color, rings := 6, 
 	var cs: PackedColorArray = m["c"]
 	var ix: PackedInt32Array = m["i"]
 	var base := vs.size()
+	CEC.note_grid_d(m, base, rings + 1, sides, true)
 	for i in rings + 1:
 		var th := PI * i / rings
 		for s in sides:

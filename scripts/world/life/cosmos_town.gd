@@ -46,6 +46,12 @@ const STOREY := FLOOR + BuildKit.WALL_H   # (a storey's top: the kit's)
 const SHADER := preload("res://shaders/world/building.gdshader")
 const HouseRooms := preload("res://scripts/world/life/house_rooms.gd")   # (a house's rooms, furnished; its people's posts)
 const PALACE := preload("res://scripts/world/life/town_palace.gd")   # (a city's palace: its throne room, assembly and baths; its people's posts)
+## Track D3 (ECurves, quads only): a town's faces recorded as ECurve quad cages - a layer a building - and meshed by the
+## shared mesher (town_ec.gd) - off until the user approves; the Engine meta "town_ec" over it, settable live
+## (`use_ec`). The Engine meta "town_ec_shader": "ec" (the ECurve shader, a town's palette - ec_materials.palette_mat)
+## or "building" (default: building.gdshader on the cages' meshes - their faces' colours as the builder gave them).
+const USE_EC := false
+const TOWN_EC := "res://scripts/world/life/town_ec.gd"
 ## Slots (the vertices' red channel): the palette's parts.
 enum { WALL, STONE, PALE, RED, BLACK, FRESCO, TRIM, DARK, HORNS, WOOD, JAR, ROOF }
 ## Past the palette (12 the kit's flames, 13 and 14 the lamps' - TownLamps): what the rich towns (Minoa's) are dressed
@@ -500,6 +506,23 @@ func setup(pl: CosmosPlanet, s: Dictionary) -> void:
 
 
 
+## Whether towns are built as ECurve cages (USE_EC; the Engine meta "town_ec" over it).
+static func use_ec() -> bool:
+	return bool(Engine.get_meta("town_ec", USE_EC))
+
+
+## Whether a cages' town is drawn with the ECurve shader (the Engine meta "town_ec_shader" == "ec").
+static func ec_shader() -> bool:
+	return str(Engine.get_meta("town_ec_shader", "building")) == "ec"
+
+
+## A town builder: the ECurve recorder (town_ec.gd's Rec - its faces' parts kept) when `use_ec`, else the plain one.
+static func new_builder(ec := false) -> Builder:
+	if ec:
+		return (load(TOWN_EC) as GDScript).get_script_constant_map()["Rec"].new()
+	return Builder.new()
+
+
 ## Its buildings wanted (near) or not (far): built on a worker, or let go.
 func want(on: bool) -> void:
 	if on and not built and _task < 0:
@@ -665,7 +688,12 @@ func _add_block() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Buildings%d" % _block_n
 	mi.mesh = m
-	mi.material_override = material(str(site["empire"]))
+	if m.has_meta("ec"):   # (cages' meshes for the ECurve shader: a town's palette - opaque and see-through)
+		var M: GDScript = load("res://scripts/world/ecurve/ec_materials.gd")
+		for si in m.get_surface_count():
+			mi.set_surface_override_material(si, M.palette_mat(str(site["empire"]), "town_glass" if m.surface_get_name(si) == "glass" else "town"))
+	else:
+		mi.material_override = material(str(site["empire"]))
 	mi.visibility_range_end = 6000.0
 	if lit < 0.0:
 		lit = TownLamps.night_of(self)
@@ -857,7 +885,8 @@ func is_built() -> bool:
 
 ## Everything built: {mesh, solids, grid, spots, port}.
 static func _make(kind: String, seed: int, empire: String, stop: Array = [false], cold := false, hot := false, river := false) -> Dictionary:
-	var b := Builder.new()
+	var ec := use_ec()
+	var b := new_builder(ec)
 	b.hot = hot
 	b.rng.seed = seed
 	b.taper = float((LOOKS.get(empire, LOOKS[""]) as Array)[12])
@@ -865,24 +894,37 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 	b.places_plan(kind, seed, cold, river)   # (its squares', parks' and canals' lots and channels)
 	var lay := layout(kind)
 	var half: float = lay["half"]
+	# (begin / begin_as / use: each building's faces under a part of its own - only the recorder keeps them (split);
+	# the plain builder ignores them)
+	b.use("ground")
 	if kind == "city":
+		b.begin_as("houses#palace", Vector3.ZERO)
 		b.palace(Vector3.ZERO)
 	if stop[0]:
 		return {}
+	b.begin("shrine", lay["shrine"])
 	b.shrine(lay["shrine"])
+	b.begin("storehouse", lay["store"])
 	b.storehouse(lay["store"])
+	b.use("ground")
 	if lay.has("logistics"):
+		b.begin_as("storehouse#logistics", lay["logistics"])
 		b.logistics(lay["logistics"])
 		for o: Array in CosmosSandbox.OFFICES:   # (the ore buyer's and the local pilot's houses, on the field's corners)
 			b.taken.append(Rect2(o[1], (o[2] as Vector2) - (o[1] as Vector2)).grow(1.0))
+			b.begin("offices", Vector3(((o[1] as Vector2) + (o[2] as Vector2)).x * 0.5, 0, ((o[1] as Vector2) + (o[2] as Vector2)).y * 0.5))
 			b.block(o[1], o[2], 1, 0.0, 1, false, false, "office_%s" % o[0], float(o[3]))   # (the ore buyer's furnished: his desk - _furnish)
+		b.use("ground")
 	b.streets(kind)
+	b.use("ground")
 	if stop[0]:
 		return {}
 	b.blocks(kind)
+	b.use("ground")
 	if stop[0]:
 		return {}
 	b.places(kind)   # (its squares, parks and canals)
+	b.use("ground")
 	if stop[0]:
 		return {}
 	# The paved square and the landing field beyond the houses.
@@ -903,7 +945,20 @@ static func _make(kind: String, seed: int, empire: String, stop: Array = [false]
 		return {}
 	var plan := CosmosSolids.merge_boxes(b.solids.slice(0, n0))   # (the kit's walls, piece by piece, made long blocks: fewer to look through)
 	b.solids = plan + b.solids.slice(n0)   # (and the lamps' posts, each its own)
-	return {"meshes": b.meshes_by(CHUNK), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors, "homes": b.homes,
+	var meshes: Array
+	var ecm := {}
+	var ec_stats := {}
+	if ec:   # (its faces as ECurve cages - a layer a building - meshed by the shared mesher: town_ec.gd)
+		var TE: GDScript = load(TOWN_EC)
+		var r: Dictionary = TE.of_builder(b, {"name": "%s %s" % [empire, kind]})
+		if stop[0]:
+			return {}
+		meshes = TE.meshes_by(r["stream"], CHUNK, ec_shader())
+		ecm = r["ecm"]
+		ec_stats = r["stats"]
+	else:
+		meshes = b.meshes_by(CHUNK)
+	return {"meshes": meshes, "ecm": ecm, "ec_stats": ec_stats, "solids": b.solids, "grid": b.grid(), "spots": b.spots, "port": port, "doors": b.doors, "homes": b.homes,
 		"lamps": lmp["lamps"], "pools": lmp["pools"], "windows_lit": lmp.get("windows_lit", 0), "streets": TownStreets.pieces(kind, empire), "plan": plan,
 		"haunts": b.plan.get("haunts", []), "wet": b.plan.get("water", []), "ways": b.canal_ways(), "places": b.plan,
 		"civic_v": TownPlaces.CIVIC.VERSION, "canal_v": TownCanal.FLOOR_V, "canal_bed": TownPlaces.BED_Y}

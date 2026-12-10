@@ -298,58 +298,6 @@ static func _blend(acc: PackedFloat32Array, stride: int, W: int, H: int, box: Re
 				A[j] = k + A[j] * inv
 
 
-# --- The painter as it was (version 1): kept for the one picture that must stay as it is - Cyclops's eye
-# (EditorIcons "eye": the emblem at the head of Cyclops's panel) - four samples a pixel each way.
-
-const SS_V1 := 4
-
-static func paint_v1(w: int, h: int, layers: Array) -> ImageTexture:
-	var key := "%s1_%d_%d_%d.png" % [CACHE_DIR, w, h, var_to_str(layers).hash()]
-	if FileAccess.file_exists(key):
-		var cached := Image.load_from_file(key)
-		if cached != null and cached.get_width() == w and cached.get_height() == h:
-			return ImageTexture.create_from_image(cached)
-	var img := _paint_v1(w, h, layers)
-	DirAccess.make_dir_recursive_absolute(CACHE_DIR)
-	img.save_png(key)
-	return ImageTexture.create_from_image(img)
-
-
-static func _paint_v1(w: int, h: int, layers: Array) -> Image:
-	var big := Image.create_empty(w * SS_V1, h * SS_V1, false, Image.FORMAT_RGBA8)
-	var boxes := []
-	for l in layers:
-		var pts: PackedVector2Array = l["pts"]
-		var r := Rect2(pts[0], Vector2.ZERO) if not pts.is_empty() else Rect2()
-		for q in pts:
-			r = r.expand(q)
-		boxes.append(r.grow(float(l.get("width", 0.0)) * 0.5 + 0.5))
-	for y in h * SS_V1:
-		for x in w * SS_V1:
-			var p := (Vector2(x, y) + Vector2(0.5, 0.5)) / SS_V1
-			var c := Color(0, 0, 0, 0)
-			for li in layers.size():
-				if not (boxes[li] as Rect2).has_point(p):
-					continue
-				var l: Dictionary = layers[li]
-				var pts: PackedVector2Array = l["pts"]
-				var closed: bool = l.get("closed", true)
-				var fill: Color = l.get("fill", Color(0, 0, 0, 0))
-				if closed and fill.a > 0.0 and Geometry2D.is_point_in_polygon(p, pts):
-					c = c.blend(fill)
-				var sw: float = l.get("width", 0.0)
-				if sw > 0.0:
-					var n := pts.size() if closed else pts.size() - 1
-					for i in n:
-						var q := Geometry2D.get_closest_point_to_segment(p, pts[i], pts[(i + 1) % pts.size()])
-						if p.distance_to(q) <= sw * 0.5:
-							c = c.blend(l["stroke"])
-							break
-			big.set_pixel(x, y, c)
-	big.resize(w, h, Image.INTERPOLATE_CUBIC)
-	return big
-
-
 static func poly(pts: Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for p in pts:

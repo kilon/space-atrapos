@@ -61,9 +61,17 @@ static var _cache := {}
 ## {shell, door (one leaf: its middle at x 0, its foot at y 0, its outer face toward -z), rack - ArrayMeshes; lamps
 ## (the lights' places, its frame)}. `params`: {empire} (the paint is the material's).
 static func build(_seed := 0, _params := {}) -> Dictionary:
-	if int(_cache.get("v", -1)) != VERSION:
-		_cache = {"shell": _shell(), "door": _leaf(), "rack": _rack(), "lamps": lamps(), "office_glass": _office_glass(), "v": VERSION}
+	if int(_cache.get("v", -1)) != VERSION or bool(_cache.get("ec", false)) != CosmosTown.use_ec():
+		_cache = {"shell": _shell(), "door": _leaf(), "rack": _rack(), "lamps": lamps(), "office_glass": _office_glass(), "v": VERSION,
+			"ec": CosmosTown.use_ec()}
 	return _cache
+
+
+## The kit's mesher - recording ECurve quad cages (ship_ec.gd's Rec, the ships' drop-in) when CosmosTown.use_ec (track D3).
+static func _mesher() -> EmpireKit.Mesher:
+	if CosmosTown.use_ec():
+		return (load("res://scripts/world/models/ship_ec.gd") as GDScript).get_script_constant_map()["Rec"].new()
+	return EmpireKit.Mesher.new()
 
 
 ## The lights inside (its frame): along the roof over the aisle.
@@ -157,7 +165,7 @@ static func walls() -> Array:
 
 
 static func _shell() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = _mesher()
 	var hx := LEN * 0.5
 	var hz := DEEP * 0.5
 	var hd := DOOR_W * 0.5
@@ -348,7 +356,7 @@ static func _office_glass() -> ArrayMesh:
 ## A door leaf: a heavy frame, ribbed panels, a dark band with a light strip under it, chevrons down its leading
 ## edges, its rollers in the track (its frame: middle at x 0, foot at y 0, its outer face -z).
 static func _leaf() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = _mesher()
 	var w := LEAF_W
 	var h := DOOR_H + 0.2
 	var t := LEAF_T
@@ -377,7 +385,7 @@ static func _leaf() -> ArrayMesh:
 ## The rack: uprights at the columns' edges front and back, two beams along each column's place a level (under a
 ## container's side rails), brackets out to them, ties along its top and its foot, a plate over each upright's foot.
 static func _rack() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = _mesher()
 	var top := float(LEVEL_Y[LEVELS - 1]) + 2.1
 	var x0 := col_x(0) - COL_W * 0.5
 	var x1 := col_x(COLS - 1) + COL_W * 0.5

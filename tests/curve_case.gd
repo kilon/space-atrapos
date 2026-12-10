@@ -1,25 +1,31 @@
 extends TestCase
-## Shared by the Curve modeling tests (test_curve_*.gd): the editor opened and closed, curves and solids made
-## the quick way, the overview's rows, the mouse.
+## Shared by the ECurves editor's tests (test_curve_*.gd, test_ec_input.gd, test_ec_snap.gd): the editor (Morpheas's
+## modelling) opened and closed, ECurve objects added, Edit mode, the mouse and the keys sent to the view - since
+## 2026-12-10 (the quad-only rebuild: ECurve objects of quads; the sketched curves and solids are gone).
 
 const ECurvesAt := preload("res://tests/ecurves_at.gd")   # (ECurves: Morpheas's modelling)
 const CT := preload("res://scripts/editor/mesh/curve_tools.gd")
 const Shapes := preload("res://scripts/editor/mesh/shapes.gd")
+const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
+const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
 
 
 func _editor() -> Control:
 	var ed: Control = ECurvesAt.open(tree)
-	# (these tests click on solids' edges, vertices and faces: Edit mode, Auto select - a click picks a vertex, again its
-	# edge, a face, the solid - on every solid; test_curve_modes tests Object / Edit mode themselves)
-	ed.curve_tools.ec_edit = true
-	ed.curve_tools.ec_kind = 3
+	ed.view.size = Vector2(1000, 700)
 	await tree.process_frame
 	await tree.process_frame
 	return ed
 
 
 func _done(ed: Control) -> void:
-	ed.queue_free()
+	if ed and is_instance_valid(ed):
+		for i in 600:   # (its meshing jobs done first - waited for frame by frame: a worker may need the main thread)
+			if not MECM.busy(ed):
+				break
+			MECM.poll(ed)
+			await tree.process_frame
+		ed.queue_free()
 	await tree.process_frame
 
 
@@ -30,43 +36,95 @@ static func _rect(w: float, d: float, ccw := true) -> Dictionary:
 	return {"kind": "line", "ctrl": k, "closed": true, "n": Vector3.UP}
 
 
-static func _circle(c: Vector3, r: float, n := Vector3.UP) -> Dictionary:
-	var start := Vector3.RIGHT if absf(n.x) < 0.9 else Vector3.BACK
-	return {"kind": "circle", "ctrl": PackedVector3Array([c, c + start * r]), "closed": true, "n": n}
-
-
-func _closed_solid(m: ArrayMesh, what: String, want_vol: float, tol: float) -> void:
-	check(m != null, what + ": made")
-	if m == null:
-		return
-	check(Shapes.open_edges(m) == 0, what + ": closed (%d open edges)" % Shapes.open_edges(m))
-	var v := Shapes.volume(m)
-	check(v > 0.0, what + ": facing out (volume %.4f)" % v)
-	check(absf(v - want_vol) <= want_vol * tol, what + ": volume %.4f, about %.4f" % [v, want_vol])
-
-
 func _vol(p: MeshInstance3D) -> float:
 	return Shapes.volume(p.mesh)
 
 
-static func _area(cs: Array) -> float:
-	# (outlines plus, holes minus: by winding about the first's normal)
-	var n: Vector3 = cs[0]["n"]
-	var a := 0.0
-	for c in cs:
-		a += CT._winding(CT.sample(c), n) * 0.5 * signf(1.0)
-	return a
+## A primitive ECurve object (`kind`: box, sphere, tube, torus, plane) added at the middle, the camera looking at it.
+func _add(ed: Control, kind := "box", at := Vector3.INF) -> MeshInstance3D:
+	var n: MeshInstance3D = ed.curve_tools.add_primitive(kind, at)
+	ed.view.frame(AABB(n.global_position - Vector3.ONE * 1.5, Vector3.ONE * 3.0))
+	await tree.process_frame
+	return n
 
 
-## The farthest a curve's drawn points stray from the nearest of the given circles ([centre, r]...).
-static func _off_circles(c: Dictionary, circles: Array) -> float:
-	var worst := 0.0
-	for q in CT.sample(c):
-		var d := INF
-		for ci in circles:
-			d = minf(d, absf(q.distance_to(ci[0]) - float(ci[1])))
-		worst = maxf(worst, d)
-	return worst
+## Edit mode on `n`, select mode `kind` (0 vertices, 1 edges, 2 faces, 3 auto).
+func _edit(ed: Control, n: MeshInstance3D, kind := 0) -> void:
+	ed.select_part(n)
+	ed.curve_tools.set_edit_mode(true, [n])
+	ed.curve_tools.set_edit_kind(kind)
+
+
+## Where object `n`'s point `i` is on the view.
+func _pt(ed: Control, n: MeshInstance3D, i: int) -> Vector2:
+	var p: PackedVector3Array = ECO_of(n)["p"]
+	return ed.view.project(n.global_transform * p[i])
+
+
+## Where face `fi` of `n`'s middle is on the view.
+func _face_at(ed: Control, n: MeshInstance3D, fi: int) -> Vector2:
+	var o := ECO_of(n)
+	var f: PackedInt32Array = o["f"]
+	var p: PackedVector3Array = o["p"]
+	var c := Vector3.ZERO
+	for j in 4:
+		c += p[f[fi * 4 + j]] * 0.25
+	return ed.view.project(n.global_transform * c)
+
+
+static func ECO_of(n: Node) -> Dictionary:
+	return n.get_meta("eco", {})
+
+
+## The face of `n` most turned to the camera.
+func _front_face(ed: Control, n: MeshInstance3D) -> int:
+	var o := ECO_of(n)
+	var best := -1
+	var bd := -INF
+	var eye: Vector3 = ed.view.cam.global_position
+	var U: GDScript = load("res://scripts/editor/ecurve/ops/op_util.gd")
+	for fi in ECO.face_count(o):
+		var c: Vector3 = n.global_transform * U.centre(o, fi)
+		var nn: Vector3 = (n.global_transform.basis * U.normal(o, fi)).normalized()
+		var d := nn.dot((eye - c).normalized())
+		if d > bd:
+			bd = d
+			best = fi
+	return best
+
+
+func _mouse_btn(pos: Vector2, pressed: bool, button := MOUSE_BUTTON_LEFT, double := false) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = pressed
+	e.position = pos
+	e.double_click = double
+	e.button_mask = (MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT) if pressed else 0
+	return e
+
+
+func _motion(pos: Vector2, rel := Vector2.ZERO, mask := MOUSE_BUTTON_MASK_LEFT) -> InputEventMouseMotion:
+	var e := InputEventMouseMotion.new()
+	e.position = pos
+	e.relative = rel
+	e.button_mask = mask
+	return e
+
+
+## The view given `e` (as a click or move in it would).
+func _in(ed: Control, e: InputEvent) -> void:
+	ed._view_input(e)
+
+
+## A left drag in the view from `a` to `b` (in `steps` moves) - let go at the end.
+func _drag(ed: Control, a: Vector2, b: Vector2, steps := 6, button := MOUSE_BUTTON_LEFT) -> void:
+	_in(ed, _mouse_btn(a, true, button))
+	var was := a
+	for i in steps:
+		var p := a.lerp(b, float(i + 1) / steps)
+		_in(ed, _motion(p, p - was, MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT))
+		was = p
+	_in(ed, _mouse_btn(b, false, button))
 
 
 func _key(ct, code: int, uni := 0) -> bool:
@@ -82,180 +140,6 @@ func _type(ct, text: String) -> void:
 		_key(ct, KEY_NONE, ch.unicode_at(0))
 
 
-func _tree_items(t: Tree) -> Array:
-	var out := []
-	var stack := [t.get_root()]
-	while not stack.is_empty():
-		var it: TreeItem = stack.pop_back()
-		if it == null:
-			continue
-		out.append(it)
-		for c in it.get_children():
-			stack.append(c)
-	return out
-
-
-func _menu_pick(ct, pm: PopupMenu, text: String) -> bool:
-	# (an item by its text - in the menu or a submenu)
-	for i in pm.item_count:
-		if pm.get_item_text(i) == text:
-			ct._menu_act(pm.get_item_id(i))
-			return true
-		var sub := pm.get_item_submenu_node(i)
-		if sub:
-			for j in sub.item_count:
-				if sub.get_item_text(j) == text:
-					ct._menu_act(sub.get_item_id(j))
-					return true
-	return false
-
-
-## Types `text` into tree `t`'s open row editor (its own LineEdit) and presses Enter.
-func _type_in(t: Tree, text: String) -> bool:
-	var todo: Array = [t]
-	while not todo.is_empty():
-		var n: Node = todo.pop_back()
-		if n is LineEdit and n.is_visible_in_tree():
-			(n as LineEdit).text = text
-			(n as LineEdit).text_submitted.emit(text)
-			return true
-		todo.append_array(n.get_children(true))
-	return false
-
-
-func _tri_rows(t: PackedInt32Array) -> Array:
-	var out := []
-	for i in range(0, t.size(), 3):
-		out.append([t[i], t[i + 1], t[i + 2]])
-	return out
-
-
-func _block_with_side_point(ed: Control) -> Array:
-	# a block 1 x 1 x 1 baked; its standing corner edge at (1, 1) given a point halfway up (on it)
-	var ct = ed.curve_tools
-	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	var blk: MeshInstance3D = ct.make_part("extrude", 1.0)
-	ed.select_part(blk)
-	check(ct.bake_solid(blk), "baked")
-	var side := -1
-	for i in ct.curves.size():
-		var k: PackedVector3Array = ct.curves[i]["ctrl"]
-		if k.size() == 2 and absf(k[0].x - k[1].x) < 1e-4 and absf(k[0].z - k[1].z) < 1e-4 and k[0].distance_to(Vector3(1, k[0].y, 1)) < 1e-4:
-			side = i
-	if side < 0:
-		return [blk, -1]
-	var before: Array = ct._state()
-	var k: PackedVector3Array = ct.curves[side]["ctrl"]
-	k.insert(1, (k[0] + k[1]) * 0.5)
-	ct.curves[side]["ctrl"] = k
-	ct._changed("Insert edge vertex", before)
-	ct._rebase_holding([int(ct.curves[side]["id"])])
-	return [blk, side]
-
-
-static func _mesh_pts(p: MeshInstance3D) -> PackedVector3Array:
-	var spec: Dictionary = p.get_meta("curve_solid")
-	var mv: Array = spec["mesh"]["v"]
-	var v := PackedVector3Array()
-	for i in range(0, mv.size(), 3):
-		v.append(Vector3(mv[i], mv[i + 1], mv[i + 2]))
-	return v
-
-
-## An open tube between two heights, quads round it (outward), in material `mat`.
-func _tube(y0: float, y1: float, mat: Material) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 24
-	var rows := 5
-	for r in rows:
-		for k in n:
-			var a0 := TAU * k / n
-			var a1 := TAU * (k + 1) / n
-			var ya := lerpf(y0, y1, float(r) / rows)
-			var yb := lerpf(y0, y1, float(r + 1) / rows)
-			var p00 := Vector3(cos(a0) * 0.3, ya, sin(a0) * 0.3)
-			var p10 := Vector3(cos(a1) * 0.3, ya, sin(a1) * 0.3)
-			var p01 := Vector3(cos(a0) * 0.3, yb, sin(a0) * 0.3)
-			var p11 := Vector3(cos(a1) * 0.3, yb, sin(a1) * 0.3)
-			for q in [p00, p01, p11, p00, p11, p10]:
-				st.set_normal(Vector3(q.x, 0, q.z).normalized())
-				st.add_vertex(q)
-	st.index()
-	var m := st.commit()
-	m.surface_set_material(0, mat)
-	return m
-
-
-func _mouse_btn(pos: Vector2, pressed: bool) -> InputEventMouseButton:
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.pressed = pressed
-	e.position = pos
-	return e
-
-
-## (bakes' topology) The baked solid's quads: [faces, lone triangles, open edges, dense].
-func _quad_stats(blk: MeshInstance3D) -> Array:
-	var EN: GDScript = load("res://scripts/editor/mesh/edge_net.gd")
-	var sp: Dictionary = blk.get_meta("curve_solid")
-	var flat: Array = sp["mesh"]["v"]
-	var v := PackedVector3Array()
-	for i in range(0, flat.size(), 3):
-		v.append(Vector3(flat[i], flat[i + 1], flat[i + 2]))
-	var t := PackedInt32Array(sp["mesh"]["t"])
-	var faces: Array = EN._pair_faces(v, t, sp["fv"])
-	var lone := 0
-	for f in faces:
-		if (f as Array).size() == 3:
-			lone += 1
-	return [faces.size(), lone, EN._open_edges(t), int(sp.get("dense", 0))]
-
-
-## A new model with one block extruded `h` from a 1 m square (curve 0, selected).
-func _block(ed: Control, ct: Node, h := 1.0) -> MeshInstance3D:
-	ed.new_model(true)
-	ct.add_curve(_rect(1.0, 1.0))
-	ct.select(0)
-	return ct.make_part("extrude", h)
-
-
-## Part `bx` made an ECurve object (convert_parts), waited for (600 frames at most): it has its
-## "curve_solid" then, or "ecurve_failed".
-func _convert_and_wait(ct: Node, bx: MeshInstance3D) -> void:
-	bx.remove_meta("mesh_object")   # (a mesh primitive: a mesh object - made a solid when asked, as here)
-	ct.convert_parts([bx])
-	for k in 600:
-		if bx.has_meta("curve_solid") or bx.has_meta("ecurve_failed"):
-			break
-		await tree.process_frame
-
-
-## The face (of a baked solid's faces `fs` - _faces_of) whose first triangle lies all at the top (y = 1): -1, none.
-static func _top_face(fs: Dictionary) -> int:
-	var v: PackedVector3Array = fs["v"]
-	var t: PackedInt32Array = fs["t"]
-	for ti in t.size() / 3:
-		if v[t[ti * 3]].y > 0.999 and v[t[ti * 3 + 1]].y > 0.999 and v[t[ti * 3 + 2]].y > 0.999:
-			return (fs["face"] as PackedInt32Array)[ti]
-	return -1
-
-
-
-
-## (bakes of cut shapes) Solid `cutter` cut out of `target` - a Boolean modifier (Difference) on it, worked out - and
-## that result made `target`'s own mesh, the modifier and the cutter gone: what a live cut step used to hand the bake
-## (the bake reads a solid's own mesh; a modifier stays a modifier). Baked right after - its recipe would make it
-## again. False: the cut didn't work out.
-func _cut_into(ed: Control, ct: Node, target: MeshInstance3D, cutter: MeshInstance3D) -> bool:
-	if not ed.boolean("difference", target, cutter, true):
-		return false
-	var r := ed.mods.result_of(target) as ArrayMesh
-	if r == null or r == target.mesh:
-		return false
-	ed.mods.remove(target, 0)
-	ed.select_part(cutter)
-	ed.delete_part()
-	target.mesh = CT.auto_smooth(r)
-	return true
+## The undo steps' count.
+static func _steps(ed: Control) -> int:
+	return (ed._undo as Array).size()

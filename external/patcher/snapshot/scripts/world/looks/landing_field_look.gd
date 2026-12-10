@@ -11,6 +11,9 @@ extends RefCounted
 
 
 ## Its properties (AssetProps: Morpheas's sliders - their defaults the field as the game lays it).
+## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): each pad, beacon and the tower a layer of its own
+## (the output's "ecm"); the lamps' quads recorded too (`lamps()`); solids, joints the same data.
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PROPS := [
 	["Field", [
 		["field_spread", 1.0, 0.6, 1.8, "How far apart the pads stand (x their own), spread from the field's middle."],
@@ -114,8 +117,8 @@ static func build(_seed: int, params: Dictionary) -> Dictionary:
 ## (the town shader's lamp slot), solids: [AABB]} - town-local. `v`: its properties' values ({} the
 ## game's: its own); `split`: also {parts: {id: [deck arrays, lamps arrays]}, joints} (AssetParts).
 static func make(site: Dictionary, v := {}, split := false) -> Dictionary:
-	var m := EmpireKit.Mesher.new()
-	var L := _Lamps.new()
+	var m := SEC.mesher("field")
+	var L := lamps()
 	var ms := {}   # (split: each part's own - a pad, a beacon, the tower: "<kind>#<n>")
 	var ls := {}
 	var g := func(k: String, d: Variant) -> Variant: return v.get(k, d)
@@ -123,6 +126,8 @@ static func make(site: Dictionary, v := {}, split := false) -> Dictionary:
 	var L0 := L
 	var use := func(id: String) -> Array:
 		if not split:
+			SEC.part(m, id)
+			SEC.part(L.get_meta("ec", false), id)
 			return [m, L if not dark else _Lamps.new()]
 		if not ms.has(id):
 			ms[id] = EmpireKit.Mesher.new()
@@ -225,6 +230,8 @@ static func make(site: Dictionary, v := {}, split := false) -> Dictionary:
 		var tL: Array = use.call("tower")
 		_tower(tL[0], tL[1], at, solids, g, sub if split else Callable())
 	var out := {"deck": m.arrays(), "lamps": L0.arrays(), "solids": solids}   # (arrays: their meshes made on the main thread - meshes made on workers race in the renderer)
+	if SEC.is_rec(m):
+		out["ecm"] = SEC.model("Landing field", [m, L0.get_meta("ec", false)])
 	if split:   # (each part's own: {id: [deck arrays, lamps arrays]}, where each beacon stands on its pad)
 		out["parts"] = {}
 		for k in ms:
@@ -349,12 +356,24 @@ static func _to(sub: Callable, tl: Array, at: Vector3, id: String, parent: Strin
 
 
 ## The lamps' faces (the town shader's slot 14 - lit by night - its flame unmoved: no rise).
+## A lamps' recorder (`_Lamps`): with the cages on (SEC), its quads recorded as ECurve faces too (its meta "ec": a Rec,
+## lamp layers "part:<id>") - its arrays then the cages' meshed.
+static func lamps(ec: Variant = null) -> _Lamps:
+	var l := _Lamps.new()
+	if SEC.on() if ec == null else bool(ec):
+		l.set_meta("ec", SEC.mesher("lamps", false, true))
+	return l
+
+
 class _Lamps:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+		var ec: Variant = get_meta("ec", false)
+		if ec is Object:
+			(ec as EmpireKit.Mesher).quad_n(a, b, c, d, n, n, n, n, EmpireKit.LAMP)
 		var base := verts.size()
 		verts.append_array([a, b, c, d])
 		for k in 4:
@@ -386,6 +405,14 @@ class _Lamps:
 
 	func arrays() -> Array:
 		var arr := []
+		var ec: Variant = get_meta("ec", false)
+		if ec is Object:   # (cages: the same quads, meshed - their lamp colour as below, no index)
+			arr = (ec as EmpireKit.Mesher).arrays().duplicate()
+			var cs := PackedColorArray()
+			cs.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+			cs.fill(Color(14.0 / 255.0, 0.0, 0.0))
+			arr[Mesh.ARRAY_COLOR] = cs
+			return arr
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = verts
 		arr[Mesh.ARRAY_NORMAL] = norms

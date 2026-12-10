@@ -338,10 +338,12 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 
 ## The pouch (shared): LootLook's (its look - edited in Morpheas).
 static func mesh() -> ArrayMesh:
-	if _mesh:
+	var ec: bool = load("res://scripts/world/models/props_ec.gd").call("use_ec")   # (made again when the ECurve switch turns: props_ec)
+	if _mesh and bool(_mesh.get_meta("ec", false)) == ec:
 		return _mesh
 	var arr: Array = Recipes.apply_merged("loot", LootLook.build()["arrays"], 0, "Pouch", "loot")   # (generator layers: Recipes - none, as built)
 	_mesh = ArrayMesh.new()
+	_mesh.set_meta("ec", ec)
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	LodKit.later(_mesh, [arr])   # (its levels of detail - LodKit)
 	return _mesh

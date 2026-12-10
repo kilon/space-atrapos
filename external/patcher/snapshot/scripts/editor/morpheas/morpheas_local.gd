@@ -150,23 +150,15 @@ func _shown() -> Array:
 	var out: Array = []
 	if e == null or e.model == null:
 		return out
-	var lt: Node = m.find_child("Layers", true, false)
 	for path in keep:
 		var n := e.model.get_node_or_null(NodePath(str(path))) as Node3D
 		if n == null:
 			continue
 		out.append(n)
-		var b: Node = n if MorpheasModel.is_base(n) else m.model.source_of(n)
-		if b != null and lt != null and lt.has_method("record"):
-			var r: Dictionary = lt.record(b)
-			for q in lt._copies(b, r.get("order", [])).values():
-				if not q in out:
-					out.append(q)
-			var mn: Node = lt.morph_node(lt._path(b))
-			if mn != null:
-				out.append(mn)
-		if b != null and not b in out:
-			out.append(b)
+		if n.has_meta("eco") and n.get_parent() != null and n.get_parent().has_node("Booleans"):
+			var bv: Node = n.get_parent().get_node("Booleans")   # (its layer's booleans drawn: the drawing it's in)
+			if not bv in out:
+				out.append(bv)
 	return out
 
 
@@ -199,12 +191,8 @@ func _hide(shown: Array) -> void:
 		for c in (n as Node).find_children("*", "", true, false):
 			keep_set[c] = true
 	var now: Array = []
-	# (the scene's objects and the layers' morphs beside it - not the editing aids in the view's world: previews,
-	# curves, markers)
+	# (the scene's objects - not the editing aids in the view's world: previews, curves, markers)
 	var all: Array = e.model.find_children("*", "GeometryInstance3D", true, false)
-	var morphs: Node = e.view.world.get_node_or_null("LayerMorphs")
-	if morphs:
-		all.append_array(morphs.find_children("*", "GeometryInstance3D", true, false))
 	var ghosts: Variant = e.get("_ghosts")   # (a mirror's ghosts - drawn beside the model, a part's own)
 	if ghosts is Dictionary:
 		for p in ghosts:

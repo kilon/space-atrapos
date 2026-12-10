@@ -999,11 +999,19 @@ static var _crate_meshes := {}
 
 
 static func crate_mesh(red: bool) -> ArrayMesh:
-	if not _crate_meshes.has(red):
-		var m := Mesher.new()
+	var pec: GDScript = load("res://scripts/world/models/props_ec.gd")   # (ECurve cages when props_ec is on - kept apart)
+	if pec.call("use_ec") and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		# (the cage made on a worker - props_ec.soon - the old crate drawn till then)
+		var v: Variant = pec.call("soon", "crate|ec%s" % red, func(): return pec.call("crate", red))
+		if v is ArrayMesh:
+			return v
+		return pec.call("old", func(): return crate_mesh(red))
+	var key: Variant = red if not pec.call("use_ec") else ("ec_red" if red else "ec")
+	if not _crate_meshes.has(key):
+		var m: Mesher = pec.call("mesher")
 		crate(m, Vector3.ZERO, Vector3(1.2, 0.88, 1.3), red)
-		_crate_meshes[red] = m.commit()
-	return _crate_meshes[red]
+		_crate_meshes[key] = pec.call("commit", m)
+	return _crate_meshes[key]
 
 
 ## A crate of an empire's stores: steel-cornered (`edge` thick), in its main colour or its accent, its emblem on the

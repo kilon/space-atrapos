@@ -531,7 +531,7 @@ func items() -> Array:
 	return [
 		["m_duplicate_mesh", "Duplicate selection", Keybinds.ref("ec_duplicate"), "The selected faces copied, their points too, then moved with the mouse (click keeps it where it is;\nthe copy stays even if the move is cancelled). Points and edges alone copy nothing: the mesh is faces.", duplicate_selection],
 		["m_inset", "Inset", Keybinds.ref("ec_inset"), "A ring of new faces inside the selected faces' border (the selection inset as one region):\nthe mouse towards the middle makes it wider, or type the width (metres); click keeps it,\nright-click / Esc cancels.", begin_inset],
-		["m_fillet", "Fillet", Keybinds.ref("ec_fillet"), "The selected edges rounded off (in face mode, the selected faces' border): each a strip of quads,\nits profile an arc. Move the mouse away from the middle to widen it, or type the width (metres);\nthe wheel or + / - sets the segments (1: a flat chamfer). Click keeps it, right-click / Esc cancels.", begin_fillet],
+		["m_fillet", "Fillet", Keybinds.ref("ec_bevel"), "The selected edges rounded off (in face mode, the selected faces' border): each a strip of quads,\nits profile an arc. Move the mouse away from the middle to widen it, or type the width (metres);\nthe wheel or + / - sets the segments (1: a flat chamfer). Click keeps it, right-click / Esc cancels.", begin_fillet],
 		["m_loop_cut", "Loop cut", Keybinds.ref("ec_loop_cut"), "A new edge loop round a ring of quads: point at an edge to see the ring across it, click to cut,\nthen slide it along with the mouse and click to keep it (right-click / Esc: kept in the middle).", begin_loopcut],
 		["m_sel_loop", "Select loop", "Alt+click", "The selected edges' loops: on straight through each four-way point to a pole or an open end\n(Alt+click an edge: its loop; Shift+Alt+click adds; in face mode the ring of quads, in vertex mode its points).", select_loops],
 		["m_sel_ring", "Select ring", "", "The edges across the ring of quads either side of each selected edge.", select_rings],
@@ -793,7 +793,7 @@ func key(k: InputEventKey) -> bool:
 		return true
 	var x: Dictionary = ed.xf
 	var kc := k.keycode
-	if Keybinds.pressed(k, "ec_fillet"):   # (Keybinds' actions - Settings > Controls; typed numbers and Esc stay fixed)
+	if Keybinds.pressed(k, "ec_bevel"):   # (Keybinds' actions - Settings > Controls; typed numbers and Esc stay fixed)
 		if ed.em == null or ed.mode != "edit" or not x.is_empty() or not ed.knife.is_empty():
 			return false
 		begin_fillet()

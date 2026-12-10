@@ -16,6 +16,10 @@ const PARAMS := {
 	"empire": ["minoa", ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades", "pirates"]],
 }
 
+## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the plinth the body, every other part its own.
+const PEC := "res://scripts/world/models/props_ec.gd"
+const LAYERS := [["body", "Plinth"], ["part:*", "Parts"]]
+
 const ZONES := {"iron": EmpireKit.IRON, "main": EmpireKit.MAIN, "gold": EmpireKit.GOLD, "accent": EmpireKit.ACCENT, "lamp": EmpireKit.LAMP}
 
 ## The whole stone's properties (AssetProps).
@@ -148,12 +152,14 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 	rng.seed = seed
 	var jit := RandomNumberGenerator.new()   # (the properties' own randomness: the stone's draws untouched)
 	jit.seed = seed + 7919
-	var one := EmpireKit.Mesher.new()
+	var PE: GDScript = load(PEC)
+	var ec: bool = PE.call("use_ec")   # (ECurve cages - props_ec.gd: a recorder a part, always - each its layer)
+	var one: EmpireKit.Mesher = PE.call("mesher")
 	var ms := {}   # part id -> its Mesher (split: each its own; else all one)
 	var order: Array = []
 	var M := func(id: String) -> EmpireKit.Mesher:
 		if not ms.has(id):
-			ms[id] = EmpireKit.Mesher.new() if split else one
+			ms[id] = PE.call("mesher") if split or ec else one
 			order.append(id)
 		return ms[id]
 	var joints: Array = []
@@ -349,6 +355,15 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 	one.tone = 0.0
 	var mat := "hull:" + str(params["empire"])
 	var out := {"size": h}
+	if ec:
+		var es: Array = []
+		for id: String in order:
+			es.append(["body" if id == "plinth" else "part:" + id, id.capitalize(), ms[id], {"part": "" if id == "plinth" else id}])
+		out["model"] = PE.call("model", "waystone", es)
+		if not split:
+			PE.call("prime", order.map(func(id): return ms[id]))
+			out["surfaces"] = [{"arrays": PE.call("concat", order.map(func(id): return (ms[id] as EmpireKit.Mesher).arrays())), "material": mat}]
+			return out
 	if not split:
 		out["surfaces"] = [{"arrays": one.arrays(), "material": mat}]
 		return out
@@ -375,6 +390,9 @@ static func _block(m: EmpireKit.Mesher, size: Vector3, xf: Transform3D, zone: in
 	# (an ellipse when width and depth differ: the drum's points stretched along x)
 	var a := xf.origin - half
 	var b := xf.origin + half
+	if m.has_method("ec_cap"):   # (an ECurve recorder: the drum's rings as quads, its ends grid-filled)
+		_drum_ec(m, Transform3D(xf.basis * wide, (a + b) * 0.5), size, zone, seg)
+		return
 	var tmp := EmpireKit.Mesher.new()
 	tmp.cyl(Vector3(0, -size.y * 0.5, 0), Vector3(0, size.y * 0.5, 0), size.z * 0.5, size.z * 0.5, zone, seg)
 	var arr: Array = tmp.arrays()
@@ -388,3 +406,23 @@ static func _block(m: EmpireKit.Mesher, size: Vector3, xf: Transform3D, zone: in
 		m.st.set_normal((nb * ns[i]).normalized())
 		m.st.set_uv(Vector2.ZERO)
 		m.st.add_vertex(to * vs[i])
+
+
+## (ECurves) `_block`'s drum on a recorder: `seg` round (`size.z` across before `to` stretches it), its ends filled.
+static func _drum_ec(m: EmpireKit.Mesher, to: Transform3D, size: Vector3, zone: int, seg: int) -> void:
+	m.call("ec_group")
+	var lo: Array = []
+	var hi: Array = []
+	for i in seg:
+		var t := TAU * i / seg
+		var d := Vector3(cos(t), 0, sin(t)) * size.z * 0.5
+		lo.append(to * (d - Vector3(0, size.y * 0.5, 0)))
+		hi.append(to * (d + Vector3(0, size.y * 0.5, 0)))
+	var c := to.origin
+	for i in seg:
+		var j := (i + 1) % seg
+		m.quad(lo[i], lo[j], hi[j], hi[i], zone, c)
+	var up := (to.basis * Vector3.UP).normalized()
+	m.call("ec_cap", hi, zone, up)
+	m.call("ec_cap", lo, zone, -up)
+	m.call("ec_group")

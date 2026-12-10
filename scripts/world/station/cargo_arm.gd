@@ -35,6 +35,7 @@ extends Node3D
 
 const SELF := "res://scripts/world/station/cargo_arm.gd"
 const LOOK := "res://scripts/world/looks/cargo_arm_look.gd"
+const PEC := "res://scripts/world/models/props_ec.gd"
 const CONTAINER := "res://scripts/world/looks/container_look.gd"
 
 const TRAVERSE := 0.9        # m/s along the bridge (eased in and out)
@@ -92,6 +93,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if has_meta("ec_wait") and (load(PEC) as GDScript).call("ready", str(get_meta("ec_wait"))):
+		_parts()   # (the cages made: its parts' meshes now theirs)
+		_posed = ""
 	step(minf(delta, 0.1))
 
 
@@ -476,8 +480,25 @@ func _parts() -> void:
 	var ceil_gap := float(a.get("ceiling", float(_g["y0"]) + float(_g["h"]) + 0.1)) - float(_g["y0"]) - float(_g["rail_top"])
 	var rz0 := minf(float(a.get("z0", _g["zc"])), float(_g["zc"])) - float(_g["zo"])
 	var rz1 := maxf(float(a.get("z1", _g["zc"])), float(_g["zc"])) + float(_g["zo"])
-	var d: Dictionary = (load(LOOK) as GDScript).call("build", 0, {"h": _g["h"], "w": _g["w"], "size": _g["size"], "lh": _g["lh"], "n": _g["n"],
-		"runway": [rz1 - rz0, clampf(ceil_gap, 0.0, 0.3)]})
+	var params := {"h": _g["h"], "w": _g["w"], "size": _g["size"], "lh": _g["lh"], "n": _g["n"],
+		"runway": [rz1 - rz0, clampf(ceil_gap, 0.0, 0.3)]}
+	var d: Dictionary
+	var pec: GDScript = load(PEC)
+	if pec.call("use_ec"):   # (the cages made on a worker - props_ec.soon - the old parts till then: _process swaps)
+		var key := "arm|" + var_to_str(params)
+		var v: Variant = pec.call("soon", key, func():
+			var p2 := params.duplicate()
+			p2["uncached"] = true
+			return (load(LOOK) as GDScript).call("build", 0, p2))
+		if v is Dictionary:
+			d = v
+			remove_meta("ec_wait")
+		else:
+			d = pec.call("old", func(): return (load(LOOK) as GDScript).call("build", 0, params))
+			set_meta("ec_wait", key)
+	else:
+		remove_meta("ec_wait")
+		d = (load(LOOK) as GDScript).call("build", 0, params)
 	var mat := _mat()
 	for k in get_children():
 		if k.name in ["Spreader"] or k == _out or k == _carry:

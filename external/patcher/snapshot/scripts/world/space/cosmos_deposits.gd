@@ -89,8 +89,8 @@ static func meshes() -> Array:
 	if not _meshes.is_empty():
 		return _meshes
 	var d := DepositsLook.build()
-	_meshes.append(LodKit.commit(d["crystal"]))
-	_meshes.append(LodKit.commit(d["ore"]))
+	for k in ["crystal", "ore"]:   # (ECurve cages come as meshes with their level LODs - DepositsLook._ec_build)
+		_meshes.append(d[k] if d[k] is ArrayMesh else LodKit.commit(d[k]))
 	_mat = ShaderMaterial.new()
 	_mat.shader = DepositsLook.SHADER
 	return _meshes

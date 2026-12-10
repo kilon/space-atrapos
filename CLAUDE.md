@@ -41,34 +41,31 @@ write new memories there** (external/claude/README.md: linking it so it loads by
   a layout, in metres at the ship's true size; ShipRig - poses a placed ship's parts (legs, ramp, folded wings: one mesh
   in flight, body + parts landed); EmpireHulls - the empires' ship designs on it; MinoanShip - your ship's hull),
   `game/` (CosmosGame - your save in and out, CosmosQuest, proxies the 2D-made menus read).
-- Editing assets in Morpheas (Talos > Morpheas: live code, preview, inspector, debugger): every look made by code
+- Editing assets in Morpheas (Talos > Morpheas: a viewport, the top toolbar, tool panels; no code panel or debugger since
+  2026-12-10 - look scripts are edited outside the game, which hot-reloads them): every look made by code
   has a file of its own that is an entry's `source` - `scripts/world/looks/<name>_look.gd`, class `<Name>Look`: tunables as
   consts at the top, one static entry point (`build(seed, params)`, the game calls the same functions), helpers below; no
   AI, placement, saving or per-frame work (the game class keeps those and calls the look). Entries: morpheas_adapters.gd,
   morpheas_adapters_world.gd (stand-ins for what a look needs of the game: a flat or hilly PlanetShape, a ship).
-  Every asset is made by code, fully procedural (since 2026-12-02, the user's call - patch 0035's ECurve models were
-  reverted): ECurves adds extra geometry on top of a build (your layer, kept in the recipe beside the model).
+  **Since 2026-12-10 (the golden rule) every asset but terrain is being rebuilt as ECurve objects of quad faces** - the plan:
+  external/reports/ecurve_quads/design.md; the core in scripts/world/ecurve/ (ec_object / ec_curve / ec_model / ec_io - the
+  data; ec_mesher - each quad a Coons patch at the object's one subdivision level; ec_bool - layer booleans; ec_cache;
+  ec_build - the game's entry; ec_kit - the construction kit the looks use; ec_materials - per-face materials, stacks of
+  generator layers in shaders/world/ecurve/). An ECurve face is always a quad; no conversion to ECurves; layers are
+  collections, objects neutral / positive / negative (memory: ecurve-quad-golden-rule).
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc
   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.
   The title's corners: TitleWork (lower left - a bar for each background load; new background work at the title
   reports there) and TitleProgress (right - the open version's patches of 24).
-- `scripts/editor/` - Talos (data editors; Proteas (scripts/editor/proteas/: the game's code - a browser of the GDScript
-  files, the code editor, compile checks; after Animation, Ctrl+7); Morpheas (scripts/editor/morpheas/: one viewport, recipes - Recipes in
+- `scripts/editor/` - Talos: only Morpheas, Animation and Effects since 2026-12-10 (Proteas, the data editors, the Mod
+  Editor, the Level editor and Cyclops were deleted - no code notes to keep). Morpheas (scripts/editor/morpheas/: one viewport, the top toolbar (morpheas_bar.gd), recipes - Recipes in
   scripts/world/assets/) hosts the ECurves editor (no rail entry of its own; F6 = Morpheas's modelling) - mesh_editor.gd + mesh/curve_tools.gd (each of these and mesh/edge_net.gd one class
   split over a chain of themed files extending one another - mesh_editor/me_*.gd, mesh/curve/ct_*.gd, mesh/edge_net/net_*.gd;
   the order and each file's theme in their headers, methods called below where they're defined declared @abstract in the
-  chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd): every model made of ECurve
+  chain's base; the tests: tests/test_curve_*.gd over tests/curve_case.gd; being rebuilt for quads-only - the design's track E): every model made of ECurve
   objects (faces, edges and vertices; never called "solids" - in the UI and docs; code identifiers like curve_solid kept for saved files) - a Blender-like workflow: Object mode (ECurve objects whole) / Edit mode (Tab:
-  vertex / edge / face select 1-2-3, CurveTools.ec_edit), no editing of loose triangles; booleans and mirrors are modifiers on a part's stack, Blender-like - mesh/mesh_mods.gd (MeshMods: evaluated on a worker, the result a stand-in, the part's own mesh its base; saved as the result + a `<file>.mods.scn` sidecar) and mesh/modifiers_panel.gd (the Modifiers tool tab); the rules for any topology it builds: quads with a uniform layout, following the flow and shape of the edges - and the animation editor; EditTarget - where they save: the game or a mod),
-  Cyclops (scripts/editor/cyclops/: the eye in Morpheas and Proteas - Cyclops.of / switch host it over any MorpheasCode; a lesson a file, CyCode reads it,
-  CyBlocks cuts it into blocks (pages: role / how / why / change), CyCalls indexes who calls what across the game, CyMap
-  draws the clickable, animated maps (architecture, flow, links), a panel over the code; the file locked, Your code built as a
-  copy - Morpheas meta cy_src; the words per block are my notes, data/cyclops/notes/<script>.json, matched to the code's hash:
-  change a noted file and rewrite its stale notes (`python3 tools/cyclops_notes.py todo <script>`, then `stamp`) -
-  test_notes_current fails until then; new noted files: `cyclops_notes.py new`; it must keep up with the game: tests/test_cyclops.gd fails when the game's code uses an engine function, method or class Cyclops can't
-  explain - word it in cy_glossary.gd - when a script reads into a blank step, or after a Godot upgrade - run
-  `python3 tools/cyclops_docs.py` (the engine's class reference -> data/cyclops/engine_docs.json, CyEngine)),
-  the Patcher (the title screen's Patch Notes), the Mod Editor (mod_editor.gd; standalone: `-- --mod-editor`).
+  vertex / edge / face select 1-2-3, CurveTools.ec_edit), no editing of loose triangles; no modifiers (the Modifiers tool was removed 2026-12-10; booleans are layer states) - and the animation editor; EditTarget - where they save: the game or a mod),
+  the Patcher (the title screen's Patch Notes).
 - Mods: `scripts/core/mods.gd` (the first autoload): user://mods/<id>/ (mod.json, files/ laid out like res://,
   `<file>.json.merge` patches) mounted as a zip over res:// plus a front ResourceFormatLoader for what's load()ed;
   the title screen's Mods (scripts/ui/mods_screen.gd); a start that never reaches the title runs without them next time.
@@ -210,8 +207,7 @@ The user's words for releasing work (since 2026-12-03); each one does all of its
 faster, avoid any tests both for correctness and optimisations, instead all relevant tests are move to commands publish
 and publish game, publish change does the things as fast as possible only publishing the new patch with minimum extra
 steps and git commit and git push, git releases are also moved to the publish game and publish commands"). **"publish"
-and "publish game" start with "optimise"** (the whole suite + the frame-rate pass; test_patcher and the Cyclops notes
-check included), its fixes going into what's published - "publish game" alone publishes them as a change first (else
+and "publish game" start with "optimise"** (the whole suite + the frame-rate pass; test_patcher included), its fixes going into what's published - "publish game" alone publishes them as a change first (else
 they'd be missing from the build).
 **Every publish is timed and reported** (since 2026-12-08, the user: "any time you do any publish to time it and give a
 detailed report how much time it took and what took what amount of time"): `python3 tools/publish_timer.py start

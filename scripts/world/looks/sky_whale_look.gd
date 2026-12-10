@@ -14,6 +14,8 @@ extends RefCounted
 ## tentacles, stripes of light).
 
 const SHADER := preload("res://shaders/world/sky_whale.gdshader")
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const BODY_RINGS := 40          # stations along the body
 const BODY_SIDES := 24
 const ARM_RINGS := 26           # ... along a tentacle
@@ -120,7 +122,8 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 		if bool(K["lantern"]):   # (a lantern at its end: lit, swinging with it)
 			m.sway(3, k * 1.3 + 5.0, 0.0, 0.045 * ln / arm_len + 0.01, 0.045 * ln / arm_len + 0.01)
 			m.ball(tip, float(K["arm_r"]) * 1.7, glow, 4.0)
-	return {"arrays": m.arrays(), "spheres": spheres, "species": sp, "skin": skin, "glow": glow, "glow2": glow2, "pattern": int(K["pattern"]),
+	var arrays: Array = m.arrays()
+	return {"arrays": arrays, "ecm": CEC.model("sky_whale", m.get_meta("ec")["objects"]) if m.has_meta("ec") else {}, "spheres": spheres, "species": sp, "skin": skin, "glow": glow, "glow2": glow2, "pattern": int(K["pattern"]),
 		"made": {"rings": BODY_RINGS, "fins": fins, "arms": arms, "barbels": barbels, "eyes": 2, "verts": m.verts.size(),
 			"tris": m.idx.size() / 3, "build_ms": (Time.get_ticks_usec() - t0) / 1000.0}}
 
@@ -173,6 +176,7 @@ class Mesher:
 	## the back `c`, the belly `c2`), closed at both ends. UV: along it, round it. `light`: the kind it carries.
 	func tube(pts: Array, radii: Array, sides: int, c: Color, c2: Color, flat: float, up: Vector3, light: float) -> void:
 		var n := pts.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, verts.size(), n, sides + 1)
 		var N := up
 		var rings: Array = []
 		for i in n:
@@ -223,6 +227,7 @@ class Mesher:
 		var N := B.cross(span).normalized()
 		var rings: Array = []
 		var sides := 8
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, verts.size(), n, sides + 1)
 		for i in n:
 			var t := float(i) / (n - 1)
 			var ring: Array = []
@@ -275,6 +280,10 @@ class Mesher:
 		arr[Mesh.ARRAY_TEX_UV] = uvs
 		arr[Mesh.ARRAY_CUSTOM0] = custom
 		arr[Mesh.ARRAY_INDEX] = idx
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages - made once: its meta "ec")
+			if not has_meta("ec"):
+				preload("res://scripts/world/life/creature_ec.gd").cage_part(self, {"mat": "creature.sky_whale", "name": "skin", "nearest": {Mesh.ARRAY_CUSTOM0: [2, 3]}}, arr)
+			return get_meta("ec")["arrays"]
 		return arr
 
 

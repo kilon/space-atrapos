@@ -351,10 +351,6 @@ func test_menu_and_panel_have_them() -> void:
 		check(b != null and b.tooltip_text.begins_with(title), "the EDIT MESH row has %s, with its tooltip" % title)
 		check(EditorIcons.get_icon(ed.mesh_ops.items().filter(func(i): return i[1] == title)[0][0]) != null, "%s has an icon" % title)
 	check(ed.host.find_child("MergeDistance", true, false) != null, "the merge distance is in the panel")
-	var m: PopupPanel = ed.menu(Vector2(100, 100))
-	check(m.find_child("Menu_Inset", true, false) != null, "the right-click menu has Inset")
-	check(m.find_child("Menu_Loop cut".validate_node_name(), true, false) != null, "and Loop cut")
-	m.hide()
 	await _done(ed)
 
 
@@ -369,7 +365,7 @@ func _shown_in(c: Node, top: Node) -> bool:
 
 
 ## Mesh objects: the Mesh tab's primitives - plain meshes kept so (never made ECurve objects by themselves,
-## saved so), Tab their own Edit mode (vertices / edges / faces, extrude, inset, knife...), booleans between
+## saved so), Tab their own Edit mode (vertices / edges / faces, extrude, inset, loop cut...), booleans between
 ## them meshes still; made an ECurve object only when asked.
 func test_mesh_objects() -> void:
 	var ed: Control = ECurvesAt.open(tree)
@@ -400,13 +396,6 @@ func test_mesh_objects() -> void:
 	ct.set_edit_kind(0)
 	var pm: ArrayMesh = ed.view.pts_mi.mesh
 	check(ed.view.pts_mi.visible and pm.get_surface_count() == 1 and pm.surface_get_array_index_len(0) == ed.em.points.size(), "vertex select: every vertex shown, not just round the mouse")
-	ed.begin_knife()
-	ed.knife_cursor()
-	var kc: Texture2D = EditorIcons.knife_cursor()
-	check(kc != null and kc.get_width() == 32 and not ed.knife.is_empty(), "the knife on: its pointer (32 px)")
-	ed.knife_cancel()
-	ed.knife_cursor()
-	check(not bool(ed.get_meta("knife_cursor", false)), "the knife off: the plain pointer")
 	ct.set_edit_kind(2)
 	check_eq(ed.sel_kind, 2, "3: face select")
 	ed._set_poly(_faces_on(ed.em, 1, 0.5)[0], 1)
@@ -461,31 +450,6 @@ func test_mesh_objects() -> void:
 	for p in ed.parts():
 		if str(p.name) == "Box":
 			box = p
-	# made an ECurve object when asked
-	ct.make_ecurve(box)
-	for i in 600:
-		if box.has_meta("curve_solid") or box.has_meta("ecurve_failed"):
-			break
-		await tree.process_frame
-	check(box.has_meta("curve_solid") and not ed.is_mesh_object(box), "Make ECurve object: its edges curves")
-	ed.select_part(box)
-	ct.toggle_edit_mode()
-	check(ct.ec_edit and ed.mode != "edit", "an ECurve object: ECurves' Edit mode")
-	ct.toggle_edit_mode()
-	# Convert to mesh - in the solid's right-click menu (ECurves' page, the solid picked; and the Object mode one)
-	ed.select_part(box)
-	var names := []
-	for g in ed.mesh_menu_groups("object"):
-		for it in g:
-			if bool(it[5]):
-				names.append(str(it[1]))
-	check("Convert to mesh" in names, "Object mode's menu: Convert to mesh")
-	var conv: Array = ct.convert_item(box)
-	check(bool(conv[5]) and ed.menu_cat(str(conv[1])) == "Object", "ECurves' menu: Convert to mesh (in Object)")
-	(conv[4] as Callable).call()
-	check(ed.is_mesh_object(box) and not box.has_meta("curve_solid"), "converted: a mesh object")
-	ed.undo()
-	check(box.has_meta("curve_solid") and not ed.is_mesh_object(box), "undo: an ECurve object again")
 	await _done(ed)
 
 
@@ -537,40 +501,4 @@ func test_extrude_edges_and_vertices() -> void:
 	top = ed.extrude(false)
 	check_eq(top.size(), 4, "a face's corners: the face extruded")
 	check_eq(ed.em.poly_count(), 6 + 4, "four walls round it")
-	await _done(ed)
-
-
-## A mesh object's Edit mode, as an ECurve object's: a double-click (let go without dragging) on an edge puts a
-## vertex in there, on a vertex takes it out - each one undo step.
-func test_double_click_vertex_on_a_mesh() -> void:
-	var ed := await _box_editor()
-	ed.part.position = Vector3.ZERO
-	ed.view.set_view("front")
-	ed.view.frame(AABB(Vector3(-0.6, -0.6, -0.6), Vector3(1.2, 1.2, 1.2)))
-	await tree.process_frame
-	var g: Transform3D = ed.part.global_transform
-	var click := func(at: Vector2) -> void:
-		for pressed in [true, false]:
-			var ev := InputEventMouseButton.new()
-			ev.button_index = MOUSE_BUTTON_LEFT
-			ev.pressed = pressed
-			ev.double_click = pressed
-			ev.position = at
-			ed._view_input(ev)
-	var n0: int = ed.em.points.size()
-	# the front face's top edge, a quarter of the way along
-	var on := Vector3(-0.25, 0.5, 0.5)
-	click.call(ed.view.project(g * on) + Vector2(0, 2))
-	check_eq(ed.em.points.size(), n0 + 1, "an edge double-clicked: a vertex put in")
-	var p := -1
-	for i in ed.em.points.size():
-		if ed.em.points[i].distance_to(on) < 0.03:
-			p = i
-	check(p >= 0, "where it was clicked")
-	check_eq(ed.em.poly_count(), 6, "still six faces (two of them a corner more)")
-	click.call(ed.view.project(g * ed.em.points[p]))
-	check_eq(ed.em.points.size() - (1 if ed.em.unused else 0), n0, "the vertex double-clicked: taken out")
-	check_eq(ed.em.poly_count(), 6, "six faces")
-	ed.undo()
-	check_eq(ed.em.points.size(), n0 + 1, "undo: back")
 	await _done(ed)

@@ -1,0 +1,934 @@
+extends RefCounted
+## Morpheas's open scene IS an ECurve model (design external/reports/ecurve_quads/design.md §4.3, §4.4, §9.1, §9.3; the
+## metas: contracts_changes.md "L"): under the MeshEditor's model, the ECM's root (meta "ec_model": the ECM's own keys;
+## a generated asset's also "ec_gen" - the look's model as built, before your recipe - and "ec_asset") holds the layers,
+## bottom first - Node3Ds, meta "ec_layer" (the ECL without its objects; the node's transform its xf, its visibility its
+## eye) - and each layer its objects - MeshInstance3Ds, meta "eco" (the ECO; the node's transform is its xf) and
+## "eco_key" (what its mesh was made from). A look that isn't ported: its meshes are reference objects (meta
+## "ec_reference") in a "reference" layer - shown, never edited.
+## Here: the scene made from an ECM (build) and read back (to_ecm); every object meshed on a worker by the one mesher
+## (ec_mesher.gd, through ec_cache.gd - the game draws the same); a layer's booleans (positive / negative objects:
+## ec_bool.gd) drawn live in its "Booleans" view, the operands' own drawing hidden; the layer weights (shape keys -
+## ec_model.gd blend) shown on the objects they blend; the recipe (format 2: what you changed on a generated asset, for
+## every seed - Recipes) worked out from the scene, and an object put back as generated (Revert to generated).
+## poll(ed) each frame (MorpheasModel.poll) notices edits - an object's ECO or place changed, a layer's eye or weight -
+## and re-meshes what they touch, a little at a time, never blocking: jobs are plain dictionaries in the editor's meta
+## "ec_jobs"; settle(ed) waits for them (LiveLink, before a hot reload). Static; no class name (live code):
+## `const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")`.
+
+const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
+const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
+const Mesher := preload("res://scripts/world/ecurve/ec_mesher.gd")
+const Cache := preload("res://scripts/world/ecurve/ec_cache.gd")
+const EB := preload("res://scripts/world/ecurve/ec_bool.gd")
+const MATS := "res://scripts/world/ecurve/ec_materials.gd"
+
+const ROOT_META := "ec_model"
+const GEN_META := "ec_gen"
+const ASSET_META := "ec_asset"
+const LAYER_META := "ec_layer"
+const OBJ_META := "eco"
+const KEY_META := "eco_key"
+const REF_META := "ec_reference"
+## A layer's boolean result: a MeshInstance3D child of the layer, never an object (ed.parts() leaves it out).
+const VIEW_META := "ec_view"
+const BOOL_NODE := "Booleans"
+const REFERENCE := "reference"
+## How often edits are looked for (s).
+const CHECK_EVERY := 0.2
+## Jobs started a check (the rest wait for the next).
+const JOBS_MAX := 24
+
+
+# --- What's what ------------------------------------------------------------------------------------
+
+static func is_layer(n: Variant) -> bool:
+	return n is Node3D and is_instance_valid(n) and (n as Node).has_meta(LAYER_META)
+
+
+static func is_object(n: Variant) -> bool:
+	return n is MeshInstance3D and is_instance_valid(n) and (n as Node).has_meta(OBJ_META)
+
+
+static func is_reference(n: Variant) -> bool:
+	return n is Node and is_instance_valid(n) and (n as Node).has_meta(REF_META)
+
+
+## The ECM root under the editor's model (null: none - the scene has no ECurve model yet).
+static func root_of(ed: Node) -> Node3D:
+	if ed == null or not is_instance_valid(ed) or ed.get("model") == null:
+		return null
+	var mdl: Node3D = ed.model
+	if mdl.has_meta(ROOT_META):
+		return mdl
+	for c in mdl.get_children():
+		if c is Node3D and c.has_meta(ROOT_META) and not c.is_queued_for_deletion():
+			return c
+	return null
+
+
+## The root, made when missing (your own model: a child "ECM" of the editor's model, one "body" layer in it).
+static func ensure_root(ed: Node) -> Node3D:
+	var r := root_of(ed)
+	if r != null or ed == null or ed.get("model") == null:
+		return r
+	r = Node3D.new()
+	r.name = "ECM"
+	r.set_meta(ROOT_META, {"format": "ecm", "v": ECM.V, "name": "", "guides": [], "rig": {}})
+	r.set_meta("extras", {"atrapos_group": true})
+	(ed.model as Node3D).add_child(r)
+	r.owner = ed.model
+	add_layer(r, ECM.layer("body", "Body"))
+	return r
+
+
+## Every layer in the scene, bottom first (an ECM's and the reference one).
+static func layers(ed: Node) -> Array:
+	if ed == null or not is_instance_valid(ed) or ed.get("model") == null:
+		return []
+	var out: Array = []
+	for n in (ed.model as Node).find_children("*", "Node3D", true, false):
+		if is_layer(n) and not n.is_queued_for_deletion() and not (n.get_parent() != null and layer_of(n.get_parent()) != null):
+			out.append(n)
+	return out
+
+
+## A layer's objects, in order (the reference layer: its meshes).
+static func objects(layer: Node) -> Array:
+	var out: Array = []
+	if layer == null or not is_instance_valid(layer):
+		return out
+	if is_ref_layer(layer):
+		for n in layer.find_children("*", "MeshInstance3D", true, false):
+			if not n.has_meta(VIEW_META) and (n as MeshInstance3D).mesh != null:
+				out.append(n)
+		return out
+	for c in layer.get_children():
+		if is_object(c) and not c.is_queued_for_deletion():
+			out.append(c)
+	return out
+
+
+## The layer node `n` is in (or is) - null: none.
+static func layer_of(n: Node) -> Node3D:
+	var q := n
+	while q != null:
+		if is_layer(q):
+			return q
+		q = q.get_parent()
+	return null
+
+
+## The layer new objects go into: Layers' active one (meta ec_active_layer on the editor's model - the layer node's
+## name), else the top one that isn't the reference, else a model made for them (ensure_root). (ct_base.target_layer.)
+static func active_layer(ed: Node) -> Node3D:
+	if ed == null or not is_instance_valid(ed) or ed.get("model") == null:
+		return null
+	var want := str((ed.model as Node).get_meta("ec_active_layer", ""))
+	var ls: Array = layers(ed).filter(func(l): return not is_ref_layer(l))
+	for l in ls:
+		if str((l as Node).name) == want:
+			return l
+	if not ls.is_empty():
+		return ls[ls.size() - 1]
+	var r := ensure_root(ed)
+	for l in layers(ed):
+		if not is_ref_layer(l) and r != null and r.is_ancestor_of(l):
+			return l
+	return null
+
+
+## Every object of a look's model marked as the look's (`gen` = the asset's id, design §1.2) where the look left it
+## blank - before any recipe is put on it (your own objects stay unmarked). In place; returns `ecm`.
+static func stamp_gen(ecm: Dictionary, asset: String) -> Dictionary:
+	if asset == "":
+		return ecm
+	for o: Dictionary in ECM.objects(ecm):
+		if str(o.get("gen", "")) == "":
+			o["gen"] = asset
+	return ecm
+
+
+## (Main thread) The material table made now, before any key is worked out: making it moves ec_materials' version, which
+## salts every mesh key - keys made before it (a build's, on its worker) would never match the ones after.
+static func warm_table() -> void:
+	var mats: Script = load(MATS)
+	if mats != null and mats.can_instantiate() and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		mats.call("table")
+
+
+## The ECL record of layer `l` (a copy: change it with set_layer_info).
+static func info(l: Node) -> Dictionary:
+	var v: Variant = l.get_meta(LAYER_META, {}) if l != null else {}
+	if v is String:   # (the game's nodes carry just the id)
+		return {"id": v, "name": v}
+	return (v as Dictionary).duplicate(true) if v is Dictionary else {}
+
+
+static func is_ref_layer(l: Node) -> bool:
+	return l != null and bool(info(l).get("reference", false))
+
+
+## Layer `l`'s record with `changes` merged in, and the node following it (its eye, its lock, its name).
+static func set_layer_info(l: Node3D, changes: Dictionary) -> void:
+	var d := info(l)
+	d.merge(changes, true)
+	l.set_meta(LAYER_META, d)
+	l.visible = bool(d.get("visible", true))
+	if bool(d.get("locked", false)):
+		l.set_meta("no_select", true)
+	else:
+		l.remove_meta("no_select")
+	var nm := str(d.get("name", d.get("id", "")))
+	if nm != "" and str(l.name) != nm.validate_node_name():
+		l.name = nm.validate_node_name()
+
+
+## Object `mi`'s ECO (the scene's own: never change it in place - set_eco a new one).
+static func eco(mi: Node) -> Dictionary:
+	var v: Variant = mi.get_meta(OBJ_META, {}) if mi != null else {}
+	return v if v is Dictionary else {}
+
+
+## An edit to object `mi`: its new ECO put on it (a new dictionary - undo keeps the old) - eye, lock and name followed, the
+## object and its layer re-meshed on a worker.
+static func set_eco(mi: MeshInstance3D, o: Dictionary) -> void:
+	mi.set_meta(OBJ_META, o)
+	_follow(mi, o)
+	remesh(mi)
+	var l := layer_of(mi)
+	if l != null:
+		l.remove_meta("ec_bool_sig")   # (its booleans worked out again at the next check)
+
+
+static func _follow(mi: MeshInstance3D, o: Dictionary) -> void:
+	mi.visible = not bool(o.get("hidden", false))
+	if bool(o.get("locked", false)):
+		mi.set_meta("no_select", true)
+	else:
+		mi.remove_meta("no_select")
+	var nm := str(o.get("name", "")).validate_node_name()
+	if nm != "" and str(mi.name) != nm:
+		mi.name = nm
+
+
+## A new ECO: `o` with `changes`.
+static func with(o: Dictionary, changes: Dictionary) -> Dictionary:
+	var c := ECO.copy(o) if o.has("p") else o.duplicate(true)
+	c.merge(changes, true)
+	return c
+
+
+# --- The scene from a model, and back ----------------------------------------------------------------
+
+## The layers of `ecm` put under `root` (its old layers gone - freed: call it on a fresh root or a rebuild's), each object
+## a MeshInstance3D: its mesh from `meshes` ({key: Mesh} - made on the build's worker) or the cache, else made on a
+## worker (poll). `palette`: the materials' (an empire's - ec_materials.palette_mat).
+static func build(root: Node3D, ecm: Dictionary, meshes := {}, palette := "minoa") -> void:
+	var own: Dictionary = ecm.duplicate()
+	own.erase("layers")
+	root.set_meta(ROOT_META, own)
+	root.set_meta("ec_palette", palette)
+	for c in root.get_children():
+		if is_layer(c):
+			root.remove_child(c)
+			c.queue_free()
+	for l: Dictionary in ecm.get("layers", []):
+		var ln := add_layer(root, l)
+		for o: Dictionary in l.get("objects", []):
+			add_object(ln, o, meshes)
+
+
+## A layer node for ECL `l` (its objects not added) at the top of `root`.
+static func add_layer(root: Node3D, l: Dictionary) -> Node3D:
+	var ln := Node3D.new()
+	var d: Dictionary = l.duplicate(true)
+	d.erase("objects")
+	d.erase("xf")
+	ln.name = str(l.get("name", l.get("id", "Layer"))).validate_node_name()
+	ln.transform = l.get("xf", Transform3D.IDENTITY)
+	root.add_child(ln, true)
+	ln.owner = root.owner if root.owner else root
+	set_layer_info(ln, d)
+	return ln
+
+
+## An object node for ECO `o` in layer `ln` (its mesh: `meshes`' or the cache's for its key, else made on a worker).
+static func add_object(ln: Node3D, o: Dictionary, meshes := {}) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = str(o.get("name", o.get("id", "Object"))).validate_node_name()
+	mi.transform = o.get("xf", Transform3D.IDENTITY)
+	mi.set_meta(OBJ_META, o)
+	ln.add_child(mi, true)
+	mi.owner = ln.owner
+	_follow(mi, o)
+	var k := key_of(o)
+	var m: Variant = meshes.get(k)
+	if m == null:
+		m = Cache.peek(k)
+	if m is Mesh:
+		_put_mesh(mi, m, k)
+	else:
+		mi.mesh = ArrayMesh.new()   # (empty till its worker's done: it's a part of the scene from now - selectable)
+		remesh(mi)
+	return mi
+
+
+## The scene read back as an ECM (copies; each object's xf its node's place, its eye its node's; the reference layer left
+## out).
+static func to_ecm(root: Node3D) -> Dictionary:
+	var own: Dictionary = (root.get_meta(ROOT_META, {}) as Dictionary).duplicate(true) if root else {}
+	var ecm := ECM.make(str(own.get("name", "")))
+	for k in own:
+		if k != "layers":
+			ecm[k] = own[k]
+	ecm["format"] = "ecm"
+	ecm["v"] = ECM.V
+	if root == null:
+		return ecm
+	for ln in root.get_children():
+		if not is_layer(ln) or ln.is_queued_for_deletion() or is_ref_layer(ln):
+			continue
+		ecm["layers"].append(layer_record(ln))
+	return ecm
+
+
+## Layer node `ln` as an ECL (its objects copied, placed where their nodes are).
+static func layer_record(ln: Node3D) -> Dictionary:
+	var l := info(ln)
+	l["xf"] = ln.transform
+	l["visible"] = ln.visible
+	var objs: Array = []
+	for mi in objects(ln):
+		objs.append(object_record(mi))
+	l["objects"] = objs
+	if not l.has("part"):
+		l["part"] = ""
+	if not l.has("pivot"):
+		l["pivot"] = {}
+	return l
+
+
+## Object node `mi` as an ECO (a copy; its xf its node's, hidden its node's eye).
+static func object_record(mi: Node3D) -> Dictionary:
+	var o := ECO.copy(eco(mi)) if eco(mi).has("p") else eco(mi).duplicate(true)
+	o["xf"] = mi.transform
+	if mi.visible:
+		o.erase("hidden")
+	else:
+		o["hidden"] = true
+	return o
+
+
+# --- Meshing -----------------------------------------------------------------------------------------
+
+## The mesh key of ECO `o` as an object node draws it (its own space).
+static func key_of(o: Dictionary) -> String:
+	if not o.has("p"):
+		return ""
+	return Mesher.key(o, _opts(o))
+
+
+static func _opts(o: Dictionary) -> Dictionary:
+	var oo := Mesher.object_opts(o)
+	oo.erase("xf")
+	return oo
+
+
+## The jobs running for editor `ed` ([{task, out, kind, node, key}]).
+static func _jobs(ed: Node) -> Array:
+	if ed == null:
+		return []
+	if not ed.has_meta("ec_jobs"):
+		ed.set_meta("ec_jobs", [])
+	return ed.get_meta("ec_jobs")
+
+
+static func _ed_of(n: Node) -> Node:
+	var q := n
+	while q != null:
+		if q.get("model") is Node3D and q.has_method("selected_parts"):
+			return q
+		q = q.get_parent()
+	return null
+
+
+## Object `mi` meshed again (its shown cage - its own, or a layer weight's blend of it: shown_eco) on a worker; nothing to
+## do when its mesh is that cage's already. Off the tree (a test, a build being put together): done here.
+static func remesh(mi: MeshInstance3D) -> void:
+	if not is_object(mi):
+		return
+	var o := shown_eco(mi)
+	if o.is_empty():
+		_mask(mi, true)   # (a layer weight leaves it out: its drawing hidden, still there to pick)
+		return
+	_mask(mi, bool(mi.get_meta("ec_operand_hidden", false)))
+	var k := key_of(o)
+	if k == "" or (str(mi.get_meta(KEY_META, "")) == k and mi.mesh != null and mi.mesh.get_surface_count() > 0):
+		return
+	var hit: Resource = Cache.peek(k)
+	if hit is Mesh:
+		_put_mesh(mi, hit, k)
+		return
+	var ed := _ed_of(mi)
+	if ed == null or not mi.is_inside_tree():
+		_put_mesh(mi, Cache.get_or_build(k, func() -> Resource: return _mesh_of(o)), k)
+		return
+	var js := _jobs(ed)
+	for j: Dictionary in js:
+		if j["kind"] == "object" and j["node"] == mi:
+			return   # (on its way - or an older shape's: when that's done, _finish meshes what it is by then. One job an
+			# object at a time: a drag's preview and the check never both mesh it)
+	var out := {}
+	var task := WorkerThreadPool.add_task(func(): out["mesh"] = Cache.get_or_build(k, func() -> Resource: return _mesh_of(o)), false, "ECurve object")
+	js.append({"task": task, "out": out, "kind": "object", "node": mi, "key": k})
+
+
+## (Worker) ECO `o` meshed in its own space.
+static func _mesh_of(o: Dictionary) -> Resource:
+	o = ECO.copy(o)   # (the mesher may fill in what it works out - on its own copy: the object's key stays)
+	var r := Mesher.mesh_object(o, _opts(o))
+	return Mesher.to_mesh(r.get("surfaces", []))
+
+
+static func _put_mesh(mi: MeshInstance3D, m: Mesh, k: String) -> void:
+	mi.mesh = m
+	mi.set_meta(KEY_META, k)
+	_dress(mi)
+
+
+## Each surface's material by its family (a palette material: the model's empire).
+static func _dress(mi: MeshInstance3D) -> void:
+	if mi.mesh == null:
+		return
+	var root := _root_above(mi)
+	var pal := str(root.get_meta("ec_palette", "minoa")) if root else "minoa"
+	var MS: Script = load(MATS) if ResourceLoader.exists(MATS) else null
+	if MS == null or not MS.can_instantiate():
+		return
+	for s in mi.mesh.get_surface_count():
+		var fam: String = (mi.mesh as ArrayMesh).surface_get_name(s) if mi.mesh is ArrayMesh else Mesher.OPAQUE
+		mi.set_surface_override_material(s, MS.palette_mat(pal if pal != "" else "minoa", "glass" if fam == Mesher.GLASS else "hull"))
+
+
+static func _root_above(n: Node) -> Node3D:
+	var q := n
+	while q != null:
+		if q.has_meta(ROOT_META):
+			return q
+		q = q.get_parent()
+	return null
+
+
+## Node `q`'s own drawing hidden or shown again - at the renderer only (it stays visible, pickable and selectable).
+static func _mask(q: Variant, hide: bool) -> void:
+	if q == null or not is_instance_valid(q) or not q is VisualInstance3D:
+		return
+	var vi := q as VisualInstance3D
+	if vi.get_instance().is_valid():
+		RenderingServer.instance_set_layer_mask(vi.get_instance(), 0 if hide else vi.layers)
+	vi.set_meta("ec_masked", hide)
+
+
+# --- Layer weights (shape keys) ----------------------------------------------------------------------
+
+## The cage object `mi` shows: its own, or - layer weights under 1, or its id in several layers - the blend of the
+## stack it's in (ec_model.gd blend: the bottom one shows the mix; a key above it and an object left out by its weight
+## show nothing: {}).
+static func shown_eco(mi: Node) -> Dictionary:
+	var l := layer_of(mi)
+	var root := _root_above(mi)
+	var o := eco(mi)
+	if l == null or root == null:
+		return o
+	var v: Dictionary = _view(root)
+	if v.is_empty():
+		return o
+	var id := mi.get_instance_id()
+	if not v.has(id):
+		return o
+	return v[id]
+
+
+## {object node id: shown ECO ({} - its drawing hidden)} for the objects the layer weights change ({} - none do: every
+## object its own). Worked out again when the stack changes (the layers' eyes, weights, members, cages).
+static func _view(root: Node3D) -> Dictionary:
+	var fr := Engine.get_process_frames()
+	if int(root.get_meta("ec_view_frame", -1)) == fr and root.has_meta("ec_view"):
+		return root.get_meta("ec_view")   # (once a frame: every object asks)
+	root.set_meta("ec_view_frame", fr)
+	var sig := _view_sig(root)
+	if root.has_meta("ec_view_sig") and int(root.get_meta("ec_view_sig")) == sig:
+		return root.get_meta("ec_view", {})
+	var lns: Array = root.get_children().filter(func(c): return is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion())
+	var any := false
+	var seen := {}
+	for ln in lns:
+		if not (ln as Node3D).visible:
+			continue
+		if ECM.weight_of(info(ln)) < 1.0:
+			any = true
+		for mi in objects(ln):
+			var oid := str(eco(mi).get("id", ""))
+			if seen.has(oid):
+				any = true
+			seen[oid] = true
+	var out := {}
+	if any:
+		var ecm := ECM.make()
+		var nodes: Array = []
+		for ln in lns:
+			var l := info(ln)
+			l["xf"] = (ln as Node3D).transform
+			l["visible"] = (ln as Node3D).visible
+			var objs: Array = []
+			var ns: Array = []
+			for mi in objects(ln):
+				var o: Dictionary = eco(mi).duplicate()   # (shallow: blend copies what it changes)
+				o["xf"] = (mi as Node3D).transform
+				objs.append(o)
+				ns.append(mi)
+			l["objects"] = objs
+			ecm["layers"].append(l)
+			nodes.append(ns)
+		var b := ECM.blend(ecm)
+		for li in lns.size():
+			var kept := {}
+			for o: Dictionary in b["layers"][li]["objects"]:
+				kept[str(o.get("id", ""))] = o
+			for mi: Node in nodes[li]:
+				var oid := str(eco(mi).get("id", ""))
+				if not kept.has(oid):
+					out[mi.get_instance_id()] = {}
+					continue
+				var ko: Dictionary = kept[oid]
+				if ko.get("p") != eco(mi).get("p") or ko.get("e") != eco(mi).get("e"):
+					var c: Dictionary = ko.duplicate()
+					c["xf"] = (mi as Node3D).transform
+					out[mi.get_instance_id()] = c
+	root.set_meta("ec_view_sig", sig)
+	root.set_meta("ec_view", out)
+	return out
+
+
+static func _view_sig(root: Node3D) -> int:
+	var parts: Array = []
+	for ln in root.get_children():
+		if not is_layer(ln) or is_ref_layer(ln):
+			continue
+		parts.append([ln.get_instance_id(), (ln as Node3D).visible, ECM.weight_of(info(ln))])
+		for mi in objects(ln):
+			parts.append([mi.get_instance_id(), str(eco(mi).get("id", "")), int(mi.get_meta("ec_rev", 0))])
+	return hash(parts)
+
+
+# --- Booleans: a layer's positive and negative objects ---------------------------------------------
+
+## Whether layer `ln` has booleans to work out (a visible positive or negative object).
+static func has_booleans(ln: Node) -> bool:
+	for mi in objects(ln):
+		if (mi as Node3D).visible and int(eco(mi).get("state", 0)) != ECO.NEUTRAL:
+			return true
+	return false
+
+
+## The layer's boolean drawing (null: none).
+static func bool_view(ln: Node) -> MeshInstance3D:
+	return ln.get_node_or_null(BOOL_NODE) as MeshInstance3D if ln else null
+
+
+## Layer `ln`'s booleans worked out again (a worker: its objects meshed in its space, ec_bool.gd layer) and drawn in its
+## Booleans view; the operands' own drawing hidden meanwhile (a negative's ghosted)... none left: the view gone, every
+## object drawn as it is. Its result's refused / ignored objects (red in Layers) in meta "ec_bool".
+static func remesh_layer(ln: Node3D) -> void:
+	if ln == null or not is_layer(ln) or is_ref_layer(ln):
+		return
+	var objs := objects(ln)
+	if not has_booleans(ln):
+		var bv := bool_view(ln)
+		if bv:
+			ln.remove_child(bv)
+			bv.queue_free()
+		ln.remove_meta("ec_bool")
+		for mi in objs:
+			mi.set_meta("ec_operand_hidden", false)
+			mi.transparency = 0.0
+			remesh(mi)
+		return
+	var list: Array = []
+	var states: Array = []
+	var nodes: Array = []
+	for mi in objs:
+		if not (mi as Node3D).visible:
+			continue
+		var o := shown_eco(mi)
+		if o.is_empty():
+			continue
+		var c: Dictionary = o.duplicate()
+		c["xf"] = (mi as Node3D).transform
+		list.append(c)
+		states.append(int(eco(mi).get("state", 0)))
+		nodes.append(mi)
+	var lkey := Mesher.layer_key_of({"objects": list})
+	if str(ln.get_meta("ec_bool_key", "")) == lkey and bool_view(ln) != null:
+		return
+	var ed := _ed_of(ln)
+	var out := {}
+	var work := func():
+		var res: Array = []
+		for o: Dictionary in list:
+			res.append(Mesher.mesh_object(o, Mesher.object_opts(o)))
+		var b := EB.layer(res, states, null)
+		out["mesh"] = Mesher.to_mesh(b["surfaces"])
+		out["refused"] = b.get("refused", [])
+		out["ignored"] = b.get("ignored", [])
+		out["error"] = str(b.get("error", ""))
+	if ed == null or not ln.is_inside_tree():
+		work.call()
+		_put_bool(ln, out, nodes, lkey)
+		return
+	var js := _jobs(ed)
+	for j: Dictionary in js:
+		if j["kind"] == "layer" and j["node"] == ln and str(j["key"]) == lkey:
+			return
+	var task := WorkerThreadPool.add_task(work, false, "ECurve booleans")
+	js.append({"task": task, "out": out, "kind": "layer", "node": ln, "key": lkey, "nodes": nodes})
+
+
+static func _put_bool(ln: Node3D, out: Dictionary, nodes: Array, lkey: String) -> void:
+	var bv := bool_view(ln)
+	if bv == null:
+		bv = MeshInstance3D.new()
+		bv.name = BOOL_NODE
+		bv.set_meta(VIEW_META, true)
+		ln.add_child(bv)
+	bv.mesh = out.get("mesh")
+	var pal := str(_root_above(ln).get_meta("ec_palette", "minoa")) if _root_above(ln) else "minoa"
+	var MS: Script = load(MATS) if ResourceLoader.exists(MATS) else null
+	if bv.mesh and MS and MS.can_instantiate():
+		for s in bv.mesh.get_surface_count():
+			bv.set_surface_override_material(s, MS.palette_mat(pal, "glass" if (bv.mesh as ArrayMesh).surface_get_name(s) == Mesher.GLASS else "hull"))
+	var refused: Array = []
+	var ignored: Array = []
+	for i in out.get("refused", []):
+		if int(i) < nodes.size():
+			refused.append(str(eco(nodes[int(i)]).get("id", "")))
+	for i in out.get("ignored", []):
+		if int(i) < nodes.size():
+			ignored.append(str(eco(nodes[int(i)]).get("id", "")))
+	ln.set_meta("ec_bool", {"refused": refused, "ignored": ignored, "error": str(out.get("error", ""))})
+	ln.set_meta("ec_bool_key", lkey)
+	for mi in objects(ln):
+		# (every object is in the view - neutrals too: one drawing a layer; each object's own hidden under it, a cutter
+		# ghosted where it is - you can still pick them all)
+		var st := int(eco(mi).get("state", 0))
+		mi.set_meta("ec_operand_hidden", st != ECO.NEGATIVE)
+		_mask(mi, st != ECO.NEGATIVE)
+		mi.transparency = 0.8 if st == ECO.NEGATIVE else 0.0
+
+
+## Why object `mi` can't take part in its layer's booleans ("" - it can, or it's neutral): open (a rim), or refused /
+## ignored by the last result.
+static func bool_problem(mi: Node) -> String:
+	var o := eco(mi)
+	var st := int(o.get("state", 0))
+	if st == ECO.NEUTRAL or not o.has("f"):
+		return ""
+	var m: Dictionary = ECO.mirrored(o) if int(o.get("mirror", 0)) != 0 else o
+	if not ECO.is_closed(m):
+		return "open (it has a rim): only a closed object can be positive or negative"
+	var l := layer_of(mi)
+	var b: Dictionary = l.get_meta("ec_bool", {}) if l else {}
+	var oid := str(o.get("id", ""))
+	if oid in b.get("refused", []):
+		return "refused: %s" % (str(b.get("error", "")) if str(b.get("error", "")) != "" else "it can't take part")
+	if oid in b.get("ignored", []):
+		return "nothing to cut: no positive object it meets in its layer"
+	return ""
+
+
+# --- Keeping up with edits ---------------------------------------------------------------------------
+
+## (each frame) Finished jobs put in; every CHECK_EVERY: objects whose ECO changed re-meshed, layers whose booleans or
+## blends changed worked out again.
+static func poll(ed: Node) -> void:
+	if ed == null or not is_instance_valid(ed):
+		return
+	var js := _jobs(ed)
+	for j: Dictionary in js.duplicate():
+		if not WorkerThreadPool.is_task_completed(int(j["task"])):
+			continue
+		WorkerThreadPool.wait_for_task_completion(int(j["task"]))
+		js.erase(j)
+		_finish(j)
+	var t := Time.get_ticks_msec()
+	if t - int(ed.get_meta("ec_check_t", 0)) < int(CHECK_EVERY * 1000.0):
+		return
+	ed.set_meta("ec_check_t", t)
+	check(ed)
+
+
+static func _finish(j: Dictionary) -> void:
+	var n: Variant = j["node"]
+	if not is_instance_valid(n) or (n as Node).is_queued_for_deletion():
+		return
+	var out: Dictionary = j["out"]
+	if j["kind"] == "object":
+		var mi := n as MeshInstance3D
+		var o := shown_eco(mi)
+		if out.get("mesh") is Mesh and not o.is_empty() and key_of(o) == str(j["key"]):
+			_put_mesh(mi, out["mesh"], str(j["key"]))
+		elif not o.is_empty():
+			if out.get("mesh") is Mesh:
+				_put_mesh(mi, out["mesh"], str(j["key"]))   # (the shape a moment ago - nearer than the one before it)
+			remesh(mi)   # (changed again meanwhile: what it is now)
+	elif out.has("mesh"):
+		_put_bool(n, out, j.get("nodes", []), str(j["key"]))
+
+
+## What changed since the last look, re-meshed (a few jobs a check: a big model's edits catch up over some frames).
+static func check(ed: Node) -> void:
+	var started := 0
+	var vsigs := {}
+	for ln in layers(ed):
+		if is_ref_layer(ln):
+			continue
+		var bsig: Array = []
+		for mi in objects(ln):
+			var o := eco(mi)
+			var h := hash(o)
+			if int(mi.get_meta("ec_hash", 0)) != h:
+				mi.set_meta("ec_hash", h)
+				mi.set_meta("ec_rev", int(mi.get_meta("ec_rev", 0)) + 1)
+				_follow(mi, o)
+			bsig.append([h, (mi as Node3D).transform, (mi as Node3D).visible])
+		bsig.append([(ln as Node3D).visible, ECM.weight_of(info(ln))])
+		var root := _root_above(ln)
+		if root:
+			if not vsigs.has(root):
+				vsigs[root] = _view_sig(root)
+			bsig.append(vsigs[root])
+		var s := hash(bsig)
+		if int(ln.get_meta("ec_bool_sig", 0)) == s:
+			continue
+		if started >= JOBS_MAX:
+			return
+		ln.set_meta("ec_bool_sig", s)
+		for mi in objects(ln):
+			var k := key_of(shown_eco(mi)) if not shown_eco(mi).is_empty() else ""
+			if k == "" or str(mi.get_meta(KEY_META, "")) != k or bool(mi.get_meta("ec_masked", false)) != bool(mi.get_meta("ec_operand_hidden", false)):
+				remesh(mi)
+				started += 1
+		if has_booleans(ln) or bool_view(ln) != null:
+			remesh_layer(ln)
+			started += 1
+
+
+## Every job waited for (LiveLink before a hot reload, a test, Morpheas closing) and put in.
+static func settle(ed: Node) -> void:
+	if ed == null or not is_instance_valid(ed) or not ed.has_meta("ec_jobs"):
+		return
+	var js := _jobs(ed)
+	while not js.is_empty():
+		var j: Dictionary = js.pop_front()
+		WorkerThreadPool.wait_for_task_completion(int(j["task"]))
+		_finish(j)
+
+
+## The jobs let go without waiting (a rebuild or leaving: their nodes are going) - each waited for once it's done
+## (MorpheasBuild.wait_later), never on the main thread now: a mesh made on a worker may need the main thread.
+static func drop(ed: Node) -> void:
+	if ed == null or not is_instance_valid(ed) or not ed.has_meta("ec_jobs"):
+		return
+	for j: Dictionary in _jobs(ed):
+		MorpheasBuild.wait_later(int(j["task"]))
+	ed.set_meta("ec_jobs", [])
+
+
+## Jobs still running.
+static func busy(ed: Node) -> bool:
+	return ed != null and is_instance_valid(ed) and not (ed.get_meta("ec_jobs", []) as Array).is_empty()
+
+
+# --- Generated objects: the recipe, reverting --------------------------------------------------------
+
+## The look's object `id` as generated ({} - none: yours).
+static func generated(root: Node3D, id: String) -> Dictionary:
+	var g: Dictionary = root.get_meta(GEN_META, {}) if root else {}
+	if g.is_empty():
+		return {}
+	var h := ECM.find(g, id)
+	return h.get("object", {})
+
+
+## The generated layer `id`'s record ({} - none: yours).
+static func generated_layer(root: Node3D, id: String) -> Dictionary:
+	var g: Dictionary = root.get_meta(GEN_META, {}) if root else {}
+	return ECM.find_layer(g, id) if not g.is_empty() else {}
+
+
+## What makes two objects' records differ beyond their state and level (cage, materials, name, place, eye, lock...).
+static func _sig(o: Dictionary, xf: Transform3D) -> Array:
+	var c := ECO.canonical(o) if o.has("p") else [o]
+	if c.size() > 6:
+		c[6] = 0   # (the level: its own record)
+	return [c, str(o.get("name", "")), str(o.get("part", "")), bool(o.get("hidden", false)), bool(o.get("locked", false)), _xf_round(xf)]
+
+
+static func _xf_round(t: Transform3D) -> Array:
+	var out: Array = []
+	for v in [t.basis.x, t.basis.y, t.basis.z, t.origin]:
+		out.append(Vector3(snappedf(v.x, 1e-5), snappedf(v.y, 1e-5), snappedf(v.z, 1e-5)))
+	return out
+
+
+## Whether object `mi` differs from what its generator made (it carries an override: edited) - false for yours.
+static func edited(mi: Node) -> bool:
+	var root := _root_above(mi)
+	var o := eco(mi)
+	var g := generated(root, str(o.get("id", "")))
+	if g.is_empty():
+		return false
+	var l := layer_of(mi)
+	var gl := generated_layer(root, str(info(l).get("id", ""))) if l else {}
+	if gl.is_empty():
+		return true   # (moved into a layer of yours)
+	var here: Transform3D = (gl.get("xf", Transform3D.IDENTITY) as Transform3D).affine_inverse() * (l as Node3D).transform * (mi as Node3D).transform
+	var rec := o.duplicate()
+	rec["hidden"] = not (mi as Node3D).visible
+	return _sig(rec, here) != _sig(g, g.get("xf", Transform3D.IDENTITY)) or int(o.get("state", 0)) != int(g.get("state", 0)) \
+		or int(o.get("level", 2)) != int(g.get("level", 2))
+
+
+## The recipe (format 2) of the scene: what's changed from what the look made - objects edited (overrides: whole), taken
+## away (null), state and level alone (states / levels), objects of yours and your layers (added), the layers' eyes, locks,
+## order and weights. {} - not a generated asset.
+static func recipe_of(root: Node3D) -> Dictionary:
+	if root == null or not root.has_meta(GEN_META):
+		return {}
+	var g: Dictionary = root.get_meta(GEN_META)
+	var r := {"format": 2, "asset": str(root.get_meta(ASSET_META, "")), "overrides": {}, "added": [], "states": {}, "levels": {}, "mats": {},
+		"layers": {}, "weights": {}}
+	var seen := {}
+	var lns: Array = root.get_children().filter(func(c): return is_layer(c) and not is_ref_layer(c) and not c.is_queued_for_deletion())
+	var order_gen: Array = (g.get("layers", []) as Array).map(func(l): return str(l.get("id", "")))
+	var order_now: Array = []
+	for ln: Node3D in lns:
+		var li := info(ln)
+		var lid := str(li.get("id", ""))
+		order_now.append(lid)
+		var gl := ECM.find_layer(g, lid)
+		if gl.is_empty():
+			r["added"].append(layer_record(ln))
+			for mi in objects(ln):
+				seen[str(eco(mi).get("id", ""))] = true
+			continue
+		var lrec := {}
+		if ln.visible != bool(gl.get("visible", true)):
+			lrec["visible"] = ln.visible
+		if bool(li.get("locked", false)) != bool(gl.get("locked", false)):
+			lrec["locked"] = bool(li.get("locked", false))
+		if not lrec.is_empty():
+			r["layers"][lid] = lrec
+		var w := ECM.weight_of(li)
+		if absf(w - ECM.weight_of(gl)) > 1e-4:
+			r["weights"][lid] = w
+		var to_gen: Transform3D = (gl.get("xf", Transform3D.IDENTITY) as Transform3D).affine_inverse() * ln.transform
+		var mine: Array = []
+		for mi in objects(ln):
+			var o := object_record(mi)
+			var oid := str(o.get("id", ""))
+			seen[oid] = true
+			var go := ECM.find(g, oid)
+			var gobj: Dictionary = go.get("object", {})
+			if go.is_empty():
+				o["xf"] = to_gen * (o["xf"] as Transform3D)
+				mine.append(o)
+				continue
+			if str(g["layers"][int(go["layer"])].get("id", "")) != lid:
+				o["xf"] = to_gen * (o["xf"] as Transform3D)
+				mine.append(o)   # (moved here from its own layer: joined to this one - apply_recipe takes it out of the other)
+				continue
+			o["xf"] = to_gen * (o["xf"] as Transform3D)
+			if _sig(o, o["xf"]) != _sig(gobj, gobj.get("xf", Transform3D.IDENTITY)):
+				r["overrides"][oid] = o
+				continue
+			if int(o.get("state", 0)) != int(gobj.get("state", 0)):
+				r["states"][oid] = int(o.get("state", 0))
+			if int(o.get("level", 2)) != int(gobj.get("level", 2)):
+				r["levels"][oid] = int(o.get("level", 2))
+		if not mine.is_empty():
+			var al: Dictionary = gl.duplicate()
+			al["objects"] = mine
+			r["added"].append(al)
+	for go in ECM.objects(g):
+		var oid := str(go.get("id", ""))
+		if not seen.has(oid):
+			r["overrides"][oid] = null
+	if order_now != order_gen.filter(func(x): return x in order_now) or order_now.size() != order_gen.filter(func(x): return x in order_now).size() + (r["added"] as Array).filter(func(l): return not str(l.get("id", "")) in order_gen).size():
+		for i in order_now.size():
+			if not (r["layers"] as Dictionary).has(order_now[i]):
+				r["layers"][order_now[i]] = {}
+			r["layers"][order_now[i]]["order"] = i
+	return r
+
+
+## Object `mi` as its look made it (its override dropped: cage, place, state, level, name): the new ECO ({} - it isn't a
+## generated one, or it's as generated already). The node put back in its own layer is the caller's (Layers: one undo step).
+static func generated_now(mi: Node) -> Dictionary:
+	var root := _root_above(mi)
+	var o := eco(mi)
+	var g := generated(root, str(o.get("id", "")))
+	if g.is_empty() or not edited(mi):
+		return {}
+	return ECO.copy(g)
+
+
+## The layer node object `id` belongs in as generated (null: its layer isn't in the scene).
+static func generated_home(root: Node3D, id: String) -> Node3D:
+	var g: Dictionary = root.get_meta(GEN_META, {}) if root else {}
+	var h := ECM.find(g, id) if not g.is_empty() else {}
+	if h.is_empty():
+		return null
+	var lid := str(g["layers"][int(h["layer"])].get("id", ""))
+	for c in root.get_children():
+		if is_layer(c) and str(info(c).get("id", "")) == lid:
+			return c
+	return null
+
+
+# --- Reference objects (a look not ported yet) ------------------------------------------------------
+
+## Generated meshes under `root` (an unported look's build) made reference objects: the root a "reference" layer, its
+## meshes shown but never edited (meta ec_reference).
+static func mark_reference(root: Node3D) -> void:
+	root.set_meta(LAYER_META, {"id": REFERENCE, "name": "Reference", "visible": true, "locked": true, "reference": true, "part": "", "pivot": {}})
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		mi.set_meta(REF_META, true)
+
+
+# --- A build's model meshed on its worker ------------------------------------------------------------
+
+## (Worker) Every object of `ecm` meshed (or found in the cache) by its key, in parallel: {key: Mesh} - what build() puts
+## on the nodes at once.
+static func premesh(ecm: Dictionary) -> Dictionary:
+	var todo := {}
+	for o: Dictionary in ECM.objects(ecm):
+		var k := key_of(o)
+		if k != "" and not todo.has(k):
+			todo[k] = o
+	var ks: Array = todo.keys()
+	var got: Array = []
+	got.resize(ks.size())
+	var one := func(i: int) -> void:
+		var o: Dictionary = todo[ks[i]]
+		got[i] = Cache.get_or_build(ks[i], func() -> Resource: return _mesh_of(o))
+	# (one by one, on the build's own thread: the mesher's LODs wait on tasks of their own - a group of meshings each
+	# waiting on more tasks, inside a build task, could fill the pool and hang)
+	for i in ks.size():
+		one.call(i)
+	var out := {}
+	for i in ks.size():
+		if got[i] is Mesh:
+			out[ks[i]] = got[i]
+	return out

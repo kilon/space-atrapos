@@ -107,9 +107,17 @@ static func of(hangar: Node3D, c: Node, n := 3) -> Node3D:
 
 ## Its look (its meshes shared - every empire's the same shape, its paint the material's).
 static func look_of(_emp := "") -> Dictionary:
-	if not _looks.has(""):
-		_looks[""] = (load(LOOK) as GDScript).call("build", 0, {})
-	return _looks[""]
+	var pec: GDScript = load("res://scripts/world/models/props_ec.gd")
+	if pec.call("use_ec") and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		# (the cages': made on a worker - props_ec.soon - the old look drawn till then, swapped in by _ec_swap)
+		var v: Variant = pec.call("soon", "loader|ec", func(): return (load(LOOK) as GDScript).call("build", 0, {}))
+		if v is Dictionary:
+			return v
+		return pec.call("old", func(): return look_of(_emp))
+	var key: String = pec.call("tag")   # ("" - or "|ec": the cages' own)
+	if not _looks.has(key):
+		_looks[key] = (load(LOOK) as GDScript).call("build", 0, {})
+	return _looks[key]
 
 
 ## A container (a Node3D: its mesh a child, its origin its bottom centre, meta "container") in style `style`
@@ -132,6 +140,8 @@ func _ready() -> void:
 	var hangar := get_parent() as Node3D
 	var emp := str(hangar.get("emp")) if hangar else ""
 	_look = look_of(emp)
+	if (load("res://scripts/world/models/props_ec.gd") as GDScript).call("use_ec") and not _look.has("model"):
+		set_meta("ec_wait", true)   # (the old look till the cages are made: _ec_swap)
 	_phase0 = randf() * TAU
 	var mat := EmpireKit.mat("hull", emp if EmpireKit.LOOKS.has(emp) else "minoa")
 	var holder := Node3D.new()
@@ -185,6 +195,21 @@ func _exit_tree() -> void:
 			wh.call("let_go", _slot)
 
 
+## (props_ec on) The cages' look put on once it's made (the same shape and numbers: only the meshes change).
+func _ec_swap() -> void:
+	var lk := look_of()
+	if not lk.has("model"):
+		if not (load("res://scripts/world/models/props_ec.gd") as GDScript).call("use_ec"):
+			remove_meta("ec_wait")
+		return
+	remove_meta("ec_wait")
+	_look = lk
+	for e: Array in [["Hull", "body"], ["ClampF", "clamp"], ["ClampR", "clamp"], ["Plumes", "plumes"]]:
+		var mi := find_child(str(e[0]), true, false) as MeshInstance3D
+		if mi:
+			mi.mesh = lk[e[1]]
+
+
 ## The port's warehouse (made if missing).
 func _wh() -> Node3D:
 	return (load(WAREHOUSE) as GDScript).call("of", get_parent())
@@ -216,6 +241,8 @@ func crew() -> Array:
 
 
 func _process(delta: float) -> void:
+	if has_meta("ec_wait"):
+		_ec_swap()
 	if not _is_lead():
 		var ld := _lead()
 		if ld == null or ld.is_queued_for_deletion():

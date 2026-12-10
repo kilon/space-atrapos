@@ -121,26 +121,16 @@ const ACTIONS := [
 	# --- Talos: in every tool ---
 	["talos_back", "Talos", "Back: deselect, then leave the tool", ["k:Escape", "", ""]],
 	["talos_save", "Talos", "Save", ["k:Ctrl+S", "", ""]],
-	["talos_new", "Talos", "New (asset, model, script, mod)", ["k:Ctrl+N", "", ""]],
+	["talos_new", "Talos", "New (asset, model, clip, effect)", ["k:Ctrl+N", "", ""]],
 	["talos_undo", "Talos", "Undo", ["k:Ctrl+Z", "", ""]],
 	["talos_redo", "Talos", "Redo", ["k:Ctrl+Y", "k:Ctrl+Shift+Z", ""]],
 	["talos_copy", "Talos", "Copy", ["k:Ctrl+C", "", ""]],
 	["talos_paste", "Talos", "Paste", ["k:Ctrl+V", "", ""]],
 	["talos_morpheas", "Talos", "Go to Morpheas", ["k:Ctrl+1", "", ""]],
-	["talos_dialogue", "Talos", "Go to Dialogue", ["k:Ctrl+2", "", ""]],
-	["talos_chapters", "Talos", "Go to Chapters", ["k:Ctrl+3", "", ""]],
-	["talos_lore", "Talos", "Go to Lore", ["k:Ctrl+4", "", ""]],
-	["talos_citizens", "Talos", "Go to Citizens", ["k:Ctrl+5", "", ""]],
-	["talos_proteas", "Talos", "Go to Proteas (the game's code)", ["k:Ctrl+7", "", ""]],
 	["talos_zoo", "Talos", "Go to the Zoo (the asset rooms)", ["k:F3", "", ""]],
-	["talos_fx", "Talos", "Go to Effects", ["k:F4", "", ""]],
+	["talos_fx", "Talos", "Go to Effects", ["k:Ctrl+3", "k:F4", ""]],
 	["talos_mesh", "Talos", "Go to Morpheas's modelling (ECurves)", ["k:F6", "", ""]],
-	["talos_anim", "Talos", "Go to Animation", ["k:F7", "", ""]],
-	# --- Talos: the data pages (Dialogue, Chapters, Lore, Citizens) ---
-	["data_reload", "Talos - Data", "Reload from file (unsaved edits dropped)", ["k:Ctrl+R", "", ""]],
-	["data_preview", "Talos - Data", "Preview the stage's dialogue", ["k:Ctrl+P", "", ""]],
-	["text_bold", "Talos - Text", "Bold (typing a formatted text)", ["k:Ctrl+B", "", ""]],
-	["text_italic", "Talos - Text", "Italic (typing a formatted text)", ["k:Ctrl+I", "", ""]],
+	["talos_anim", "Talos", "Go to Animation", ["k:Ctrl+2", "k:F7", ""]],
 	# --- Talos: Animation ---
 	["anim_play", "Talos - Animation", "Play / pause", ["k:Space", "", ""]],
 	["anim_frame_prev", "Talos - Animation", "Previous frame", ["k:Left", "", ""]],
@@ -169,9 +159,7 @@ const ACTIONS := [
 	["fx_frame", "Talos - Effects", "Frame the effect", ["k:F", "", ""]],
 	["fx_loop", "Talos - Effects", "Loop on / off", ["k:L", "", ""]],
 	["fx_ground", "Talos - Effects", "Ground on / off", ["k:G", "", ""]],
-	# --- Talos: the Mod Editor ---
-	["mod_test", "Talos - Mods", "Test the mod in the game", ["k:F5", "", ""]],
-	# --- Talos: the code (Morpheas's code, Proteas) and the debugger ---
+	# --- Talos: the code (Morpheas's code) and the debugger ---
 	["code_comment", "Talos - Code", "Comment / uncomment the lines", ["k:Ctrl+Slash", "k:Ctrl+Kp Divide", ""]],
 	["code_find", "Talos - Code", "Find", ["k:Ctrl+F", "", ""]],
 	["code_replace", "Talos - Code", "Find and replace", ["k:Ctrl+H", "", ""]],
@@ -190,11 +178,6 @@ const ACTIONS := [
 	["debug_to_cursor", "Talos - Code", "Debugger: run to the cursor", ["k:Ctrl+F10", "", ""]],
 	["debug_step_into", "Talos - Code", "Debugger: step into", ["k:F11", "", ""]],
 	["debug_step_out", "Talos - Code", "Debugger: step out", ["k:Shift+F11", "", ""]],
-	# --- Talos: Cyclops (the lessons over the code) ---
-	["cy_next", "Talos - Cyclops", "Next step", ["k:Alt+Right", "", ""]],
-	["cy_back", "Talos - Cyclops", "The step before", ["k:Alt+Left", "", ""]],
-	["cy_skip", "Talos - Cyclops", "Skip the block", ["k:Alt+Down", "", ""]],
-	["cy_play", "Talos - Cyclops", "Play / pause", ["k:Alt+P", "", ""]],
 	# --- Talos: Morpheas ---
 	["morpheas_assets", "Talos - Morpheas", "Asset browser", ["k:Ctrl+B", "", ""]],
 	["morpheas_local", "Talos - Morpheas", "Local / global view", ["k:Kp Divide", "", ""]],
@@ -218,19 +201,23 @@ const ACTIONS := [
 	["ec_add_box", "Talos - ECurves", "Add a box", ["k:Shift+A", "", ""]],
 	["ec_duplicate", "Talos - ECurves", "Duplicate", ["k:Shift+D", "", ""]],
 	["ec_delete", "Talos - ECurves", "Delete", ["k:X", "k:Delete", ""]],
-	["ec_dissolve", "Talos - ECurves", "Dissolve", ["k:Ctrl+X", "", ""]],
+	["ec_dissolve_loop", "Talos - ECurves", "Dissolve edge loop", ["k:Alt+X", "", ""]],
+	["ec_collapse_ring", "Talos - ECurves", "Collapse edge ring", ["k:Alt+C", "", ""]],
 	["ec_extrude", "Talos - ECurves", "Extrude", ["k:E", "", ""]],
 	["ec_inset", "Talos - ECurves", "Inset", ["k:I", "", ""]],
-	["ec_merge", "Talos - ECurves", "Merge", ["k:M", "", ""]],
+	["ec_weld", "Talos - ECurves", "Weld vertices", ["k:M", "", ""]],
 	["ec_merge_distance", "Talos - ECurves", "Merge by distance", ["k:Alt+M", "", ""]],
 	["ec_select_island", "Talos - ECurves", "Select the material's island", ["k:L", "", ""]],
-	["ec_knife", "Talos - ECurves", "Knife", ["k:K", "", ""]],
-	["ec_knife_through", "Talos - ECurves", "Knife through", ["k:Shift+K", "", ""]],
 	["ec_loop_cut", "Talos - ECurves", "Loop cut", ["k:Ctrl+R", "", ""]],
-	["ec_fillet", "Talos - ECurves", "Fillet", ["k:Ctrl+B", "", ""]],
-	["ec_join", "Talos - ECurves", "Join the curves", ["k:Ctrl+J", "", ""]],
-	["ec_symmetrize_topo", "Talos - ECurves", "Symmetrize topology", ["k:Ctrl+Shift+M", "", ""]],
-	["ec_curve_deform", "Talos - ECurves", "Curve deform", ["k:V", "", ""]],
+	["ec_bevel", "Talos - ECurves", "Bevel edges", ["k:Ctrl+B", "", ""]],
+	["ec_bridge", "Talos - ECurves", "Bridge edge loops", ["k:Ctrl+E", "", ""]],
+	["ec_grid_fill", "Talos - ECurves", "Grid fill", ["k:Shift+F", "", ""]],
+	["ec_subdivide", "Talos - ECurves", "Subdivide faces", ["k:Ctrl+Shift+D", "", ""]],
+	["ec_edge_shape", "Talos - ECurves", "Edge shape: the next (straight, arc, curve, auto)", ["k:V", "", ""]],
+	["ec_edge_sharp", "Talos - ECurves", "Edge sharp on / off", ["k:Shift+E", "", ""]],
+	["ec_flip", "Talos - ECurves", "Flip normals", ["k:Alt+N", "", ""]],
+	["ec_snap", "Talos - ECurves", "Snap enable on / off", ["k:Shift+Tab", "", ""]],
+	["ec_curve_deform", "Talos - ECurves", "Curve deform", ["k:Alt+Shift+V", "", ""]],
 	["ec_proportional", "Talos - ECurves", "Proportional editing on / off", ["k:O", "", ""]],
 	["ec_falloff", "Talos - ECurves", "Proportional falloff: the next", ["k:Shift+O", "", ""]],
 	["ec_connected", "Talos - ECurves", "Proportional: connected only", ["k:Alt+O", "", ""]],
@@ -378,8 +365,7 @@ func clashes(id: String, spec: String) -> Array:
 ## "Talos" (every tool's keys) with each "Talos - <tool>"; a tool with the tools it runs inside (OVERLAPS).
 ## Any other group alone - the menus, the maps, each Talos tool: the game's E and ECurves' E aren't a clash.
 const GAME_GROUPS := ["Ship and on foot", "Game", "Mouse", "Toolbar"]
-const OVERLAPS := {"Talos - Cyclops": ["Talos - Morpheas", "Talos - Proteas"], "Talos - Code": ["Talos - Morpheas", "Talos - Proteas"],
-	"Talos - Text": ["Talos - Data"]}
+const OVERLAPS := {"Talos - Code": ["Talos - Morpheas"]}
 
 static func context_of(group: String) -> String:
 	return "Game" if group in GAME_GROUPS else group

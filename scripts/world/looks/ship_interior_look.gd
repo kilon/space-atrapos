@@ -23,6 +23,9 @@ const PROPS_FROM := "res://scripts/world/models/minoan_ship.gd"
 ## The port's containers (preloaded - with this script, on the main thread: a load() on a worker building a hold could
 ## wait on the main thread while it waits on the worker, freeing the scene - a deadlock; edits still reach it live).
 const CONTAINER_LOOK := preload("res://scripts/world/looks/container_look.gd")
+## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the shell "body", each room a layer of its own
+## ("part:rooms#bridge"...); the layout - decks, stair, lift, blocks - the same data.
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 
 const FLOOR := -1.4                       # the lower deck: level with the tail's doorway's sill (the ramp's top)
 const DECK := 2.8                         # a storey: the lower deck's floor to the upper's
@@ -195,12 +198,15 @@ static func build(_seed := 0, params := {}) -> Dictionary:
 	if bool(params.get("split", false)):
 		lay["marks"] = [["shell", 0]]
 	var aft: Array = (lay["rooms"] as Array).back()
-	var rooms := dress(lay)
+	var ec := {}
+	var rooms := dress(lay, ec)
 	var out := {"rooms": rooms, "door": _door_mesh(float(aft[1]), float(aft[4]) - float(lay["floor"])), "plank": _plank_mesh(float(lay["ramp"][0]) - 0.2, _ext_len(lay)),
 		"leaf": _leaf_mesh(float(lay["lock"][1]), float(lay["lock"][2])), "layout": lay}
 	if lay.has("marks"):
 		out["pieces"] = _pieces(rooms, lay["marks"])
 		lay.erase("marks")
+	if ec.has("ecm"):
+		out["ecm"] = ec["ecm"]
 	return out
 
 
@@ -579,7 +585,11 @@ static func lift_step(node: Object, lf: Array, wl: Vector3, delta: float) -> flo
 ## Its platform's mesh (its top at 0, the shaft's footprint `w` across x by `d` along z): a steel deck, hazard edges,
 ## a lit rim, a rail round its three closed sides (`side`: its open one, -1 the low x).
 static func lift_platform(w: float, d: float, side: float) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	return SEC.cached("sil_lift_platform|%s" % [[w, d, side]], func() -> Mesh: return lift_platform_made(w, d, side)) as ArrayMesh
+
+
+static func lift_platform_made(w: float, d: float, side: float) -> ArrayMesh:
+	var m := SEC.mesher("lift")
 	m.boxat(Vector3(w - 0.06, 0.16, d - 0.06), Vector3(0, -0.08, 0), EmpireKit.STEEL)
 	m.boxat(Vector3(w - 0.3, 0.012, d - 0.3), Vector3(0, 0.006, 0), EmpireKit.IRON)
 	for sz in [-1.0, 1.0]:
@@ -604,7 +614,11 @@ static func lift_platform(w: float, d: float, side: float) -> ArrayMesh:
 ## A gate across its open side on a deck (`d` along z, `h` high; its middle at 0, its foot at 0): steel bars in a frame,
 ## a hazard band, lit at its top - it sinks into its slot in the deck while the platform's there.
 static func lift_gate(d: float, h: float) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	return SEC.cached("sil_lift_gate|%s" % [[d, h]], func() -> Mesh: return lift_gate_made(d, h)) as ArrayMesh
+
+
+static func lift_gate_made(d: float, h: float) -> ArrayMesh:
+	var m := SEC.mesher("gate")
 	m.boxat(Vector3(0.05, 0.08, d), Vector3(0, h - 0.04, 0), EmpireKit.STEEL)
 	m.boxat(Vector3(0.05, 0.08, d), Vector3(0, 0.08, 0), EmpireKit.STEEL)
 	m.boxat(Vector3(0.06, 0.12, d), Vector3(0, h * 0.5, 0), EmpireKit.HAZARD)
@@ -796,18 +810,28 @@ static func _floor_of(lay: Dictionary, r: Array) -> float:
 # --- The rooms' mesh ---------------------------------------------------------------
 
 ## The rooms' mesh arrays (`lay`: layout's - none: the game's).
-static func dress(lay := {}) -> Array:
+static func dress(lay := {}, ec := {}) -> Array:
 	if lay.is_empty():
 		lay = layout()
-	var m := EmpireKit.Mesher.new()
+	var m := SEC.mesher("body", false, false if lay.has("marks") else null)   # (split: the old Mesher - its pieces cut by triangle)
 	_shell(m, lay)
+	SEC.part(m, "rooms#bridge")
 	_bridge(m, lay)
+	SEC.part(m, "rooms#quarters")
 	_quarters(m, lay)
+	SEC.part(m, "rooms#lounge")
 	_lounge(m, lay)
+	SEC.part(m, "rooms#hold")
 	_hold(m, lay)
+	SEC.part(m, "rooms#engine")
 	_engine(m, lay)
+	SEC.part(m, "rooms#lock")
 	_lock(m, lay)
-	return m.arrays()
+	var a := m.arrays()
+	if SEC.is_rec(m):
+		ec["ecm"] = SEC.model("Your ship's insides", [[m, {"names": {"body": "Shell", "rooms#bridge": "Bridge", "rooms#quarters": "Quarters",
+			"rooms#lounge": "Lounge", "rooms#hold": "Hold", "rooms#engine": "Engine room", "rooms#lock": "Boarding bay"}}]])
+	return a
 
 
 ## Floors, ceilings, walls (open where the rooms on a deck join; the bridge's front open above its consoles - the
@@ -1662,6 +1686,8 @@ static func container(m: EmpireKit.Mesher, at: Vector3, yaw := 0.0, red := false
 ## its code, never read back from a mesh, which on a worker waits on the main thread) copied into `m` placed by `xf`;
 ## false when they're not drawn the way the holds are (zones in its vertices' colours, unindexed triangles).
 static func _container_copy(m: EmpireKit.Mesher, xf: Transform3D, seed := 0) -> bool:
+	if SEC.is_rec(m):   # (a cage records quads, not a mesh's triangles: drawn here - until container_look gives its own cage)
+		return false
 	var sc: GDScript = CONTAINER_LOOK
 	if not sc.get_script_method_list().any(func(f): return str(f["name"]) == "arrays_of"):
 		return false
@@ -1942,7 +1968,11 @@ static func _lock(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 ## One leaf of the boarding bay's inner door (its inner edge at x 0, along +x): steel, a band of the accent,
 ## a window, a handle, a hazard edge. `w`: the doorway's half width, `ht` its height.
 static func _leaf_mesh(w: float = LOCK[1], ht: float = LOCK[2]) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	return SEC.cached("sil_leaf|%s" % [[w, ht]], func() -> Mesh: return _leaf_mesh_made(w, ht)) as ArrayMesh
+
+
+static func _leaf_mesh_made(w: float = LOCK[1], ht: float = LOCK[2]) -> ArrayMesh:
+	var m := SEC.mesher("leaf")
 	m.boxat(Vector3(w, ht, 0.08), Vector3(w * 0.5, ht * 0.5, 0), EmpireKit.STEEL)
 	for sz in [-1.0, 1.0]:
 		m.boxat(Vector3(w - 0.14, ht * 0.14, 0.012), Vector3(w * 0.5, ht * 0.3, sz * 0.045), EmpireKit.ACCENT)
@@ -1954,7 +1984,11 @@ static func _leaf_mesh(w: float = LOCK[1], ht: float = LOCK[2]) -> ArrayMesh:
 
 ## The door's first part (its length the opening's height): `hw` half wide, `l` long, along +z from its hinge.
 static func _door_mesh(hw: float, l: float) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	return SEC.cached("sil_door|%s" % [[hw, l]], func() -> Mesh: return _door_mesh_made(hw, l)) as ArrayMesh
+
+
+static func _door_mesh_made(hw: float, l: float) -> ArrayMesh:
+	var m := SEC.mesher("door")
 	var t := DOOR_T
 	m.box(Vector3(hw * 2.0, t, l), Transform3D(Basis.IDENTITY, Vector3(0, -t * 0.5, l * 0.5)), EmpireKit.STEEL)
 	# (its outside - the hull's when shut: cream, a red band, the frame's ribs)
@@ -1973,7 +2007,11 @@ static func _door_mesh(hw: float, l: float) -> ArrayMesh:
 
 ## The second part: a steel plank, treads, lamps; along +z from its back end.
 static func _plank_mesh(hw: float, l: float) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	return SEC.cached("sil_plank|%s" % [[hw, l]], func() -> Mesh: return _plank_mesh_made(hw, l)) as ArrayMesh
+
+
+static func _plank_mesh_made(hw: float, l: float) -> ArrayMesh:
+	var m := SEC.mesher("door")
 	m.box(Vector3(hw * 2.0, 0.16, l), Transform3D(Basis.IDENTITY, Vector3(0, -0.08, l * 0.5)), EmpireKit.STEEL)
 	for sx in [-1.0, 1.0]:
 		m.box(Vector3(0.3, 0.03, l - 0.1), Transform3D(Basis.IDENTITY, Vector3(sx * (hw - 0.18), 0.015, l * 0.5)), EmpireKit.HAZARD)

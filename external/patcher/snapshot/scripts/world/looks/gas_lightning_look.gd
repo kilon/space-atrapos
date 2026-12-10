@@ -9,6 +9,7 @@ extends RefCounted
 ## Edited live in Morpheas (Planets > Gas giant lightning).
 
 const SHADER := preload("res://shaders/world/gas_lightning.gdshader")
+const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages - switched off: fx_ec.on())
 const KINDS := ["vertical", "crawler", "strike"]
 # Per kind: [points along the main channel, sideways wander (x length) a step, branches, branch length (x),
 # their brightness, sub-branches each]
@@ -31,6 +32,8 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed * 7919 + KINDS.find(kind)
 	var out := {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "i": PackedInt32Array()}
+	if FX.on():   # (ECurve: every channel one ribbon cage in one object - fx_ec; the arrays from the mesher)
+		out["rec"] = FX.Rec.new("bolt", "fx.glow", 0)
 	var flat := kind == "crawler"
 	var main := _channel(rng, Vector3.ZERO, Vector3.UP, 1.0, int(S[0]), float(S[1]), flat, true)
 	_ribbon(out, main, 1.0, 0.0, 1.0)
@@ -53,6 +56,11 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 				var p2 := _channel(rng, pts[a2], d2, L2, maxi(int(S[0] * L2 * 1.6), 4), float(S[1]) * 1.6, flat, false)
 				_ribbon(out, p2, float(S[4]) * 0.6, t2, t2 + L2)
 				branches += 1
+	if out.has("rec"):
+		var rec: RefCounted = out["rec"]
+		var ea: Array = rec.call("arrays", ["own_normal", "uv", "uv2"])
+		return {"arrays": ea, "made": {"segments": int(rec.call("face_count")), "branches": branches},
+			"model": FX.model("Gas giant lightning", [["body", "Bolt", rec]])}
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = out["v"]
@@ -110,6 +118,12 @@ static func _fork(rng: RandomNumberGenerator, d: Vector3, flat: bool) -> Vector3
 ## Quads along `pts`: two vertices a point (side -1 / 1), the segment's direction in NORMAL, `bright` in
 ## UV.y, the leader's time (t0 .. t1 along the bolt) in UV2.x.
 static func _ribbon(out: Dictionary, pts: PackedVector3Array, bright: float, t0: float, t1: float) -> void:
+	if out.has("rec"):   # (ECurve: the channel's cage - its sides a hair apart; each face's corners the old vertices' data)
+		var m := pts.size() - 1
+		FX.ribbon_rails(out["rec"], Array(pts), 1.0, func(i: int, side: float, seg: int) -> Array:
+			var br := bright * lerpf(1.0, 0.55, float(seg) / float(m)) if t0 > 0.0 else bright
+			return [Vector2(side, br), (pts[seg + 1] - pts[seg]).normalized(), Vector2(lerpf(t0, t1, float(i) / float(m)), 0.0), Color.WHITE])
+		return
 	var v: PackedVector3Array = out["v"]
 	var nn: PackedVector3Array = out["n"]
 	var uv: PackedVector2Array = out["uv"]

@@ -41,6 +41,12 @@ static func _walk(dir: String, out: Dictionary) -> void:
 		if name != f and f.ends_with(".import") and FileAccess.file_exists(dir.path_join(name)):
 			continue   # (the file itself is listed)
 		var ext := name.get_extension().to_lower()
+		if name.ends_with(".ecm.json"):
+			# (an ECurve model of its own - not a glb's ECurve layer beside it: that glb is listed)
+			var base := name.trim_suffix(".ecm.json")
+			if not (FileAccess.file_exists(dir.path_join(base + ".glb")) or FileAccess.file_exists(dir.path_join(base + ".gltf"))):
+				out[dir.path_join(name)] = true
+			continue
 		if not ext in EXTS:
 			continue
 		var p := dir.path_join(name)
@@ -101,7 +107,41 @@ static func read(file: String) -> Node3D:
 			var r = ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE)
 			if r is Mesh:
 				return _wrap(r.duplicate(true), file)
+		"json":
+			if file.ends_with(".ecm.json"):
+				return _ecm_scene(file)
 	return null
+
+
+## An ECurve model file (.ecm.json - ec_io.gd) as a plain scene: each object meshed here (its picture, a preview - the
+## editor opens the file itself, its objects editable: me_model.gd).
+static func _ecm_scene(file: String) -> Node3D:
+	var IO: GDScript = load("res://scripts/world/ecurve/ec_io.gd")
+	var Mesher: GDScript = load("res://scripts/world/ecurve/ec_mesher.gd")
+	var ECO: GDScript = load("res://scripts/world/ecurve/ec_object.gd")
+	var ecm: Dictionary = IO.read(file)
+	if ecm.is_empty():
+		return null
+	var root := Node3D.new()
+	root.name = file.get_file().trim_suffix(".ecm.json")
+	for l: Dictionary in ecm.get("layers", []):
+		if not bool(l.get("visible", true)):
+			continue
+		var lx: Transform3D = l.get("xf", Transform3D.IDENTITY)
+		for o: Dictionary in l.get("objects", []):
+			var oo: Dictionary = ECO.copy(o)
+			var opts: Dictionary = Mesher.object_opts(oo)
+			opts.erase("xf")
+			var m: ArrayMesh = Mesher.to_mesh(Mesher.mesh_object(oo, opts).get("surfaces", []))
+			if m == null or m.get_surface_count() == 0:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.name = str(o.get("name", o.get("id", "Object"))).validate_node_name()
+			mi.mesh = m
+			mi.transform = lx * (o.get("xf", Transform3D.IDENTITY) as Transform3D)
+			root.add_child(mi)
+			mi.owner = root
+	return root
 
 
 static func _wrap(m: Mesh, file: String) -> Node3D:

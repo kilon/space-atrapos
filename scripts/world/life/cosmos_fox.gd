@@ -21,6 +21,8 @@ extends RefCounted
 const SHADER := preload("res://shaders/world/fox.gdshader")
 ## Its mesh's extra channel: CUSTOM0 - each vertex's rest place and how far it faces up (the coat's detail and shading).
 const FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
 ## The bones: [name, parent, rest position (unit space, global)].
 const BONES := [
@@ -325,7 +327,7 @@ static func mesh() -> ArrayMesh:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		var m := ArrayMesh.new()
-		var body: Array = _built.body.arrays()
+		var body: Array = CEC.arrays_of(_built.body)
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body, [], {}, FORMAT)
 		LodKit.later(m, [body], FORMAT)   # (its levels of detail - LodKit)
 		m.custom_aabb = AABB(Vector3(-1.2, -0.3, -1.8), Vector3(2.4, 3.2, 3.8))   # (leaping, sitting, its tail streaming)
@@ -343,10 +345,19 @@ static func build_parts(vals: Dictionary) -> Dictionary:
 	b.pv = vals
 	b.run()
 	var out: Array = []
-	var by: Dictionary = b.body.split(b.body.arrays())
+	var by: Dictionary = CEC.split_of(b.body)
 	for id: String in by:
 		out.append([id, by[id], 0])
-	return {"surfaces": out, "joints": b.joints(), "format": FORMAT}
+	var res := {"surfaces": out, "joints": b.joints(), "format": FORMAT}
+	if b.body.has_meta("ec"):
+		res["ecm"] = CEC.model("fox", b.body.get_meta("ec")["objects"])
+	return res
+
+
+## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
+static func ec_forget() -> void:
+	if _task < 0:
+		_mesh = null
 
 
 ## The skin binding the mesh to a rig (shared).
@@ -431,6 +442,8 @@ class Builder:
 		_neck_head()
 		_legs()
 		_tail()
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages: one smooth object a loft, weights per point)
+			preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosFox.BONES), "melt": true, "mat": "creature.fox", "name": "fox"})
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 	## Property `k` of the build (`d` its default - the game's fox).
@@ -508,6 +521,7 @@ class Builder:
 	func loft(pts: Array, rad: Array, sk: Array, col: Callable, sides: int, close_start := true, close_end := true) -> void:
 		var n := pts.size()
 		var base := body.v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(body, base, n, sides + 1)
 		var t0: Vector3 = (pts[1] - pts[0]).normalized()
 		var up := Vector3.UP if absf(t0.y) < 0.9 else Vector3.BACK
 		up = (up - t0 * up.dot(t0)).normalized()

@@ -1,10 +1,9 @@
 class_name EditorIcons
-## Icons for the editor screens (the data editor, the zoo, the level editor),
+## Icons for the editor screens (Talos's tools, the menus),
 ## painted once (Icons.paint) and cached, plus the tooltip format they share:
 ## a title, the shortcut in brackets, and a description.
 
 static var _cache := {}
-const CYCLOPS_EYE := "eye"   # (Cyclops's emblem: the one icon left as it was - the rest say "visible" for an eye)
 const W := Color(1.0, 0.92, 0.82)
 const BLUE := Color(1.0, 0.6, 0.2)        # (the GUI's main colour - amber; the name is older)
 const GOLD := Color(1.0, 0.84, 0.5)       # (the GUI's highlight - pale gold)
@@ -106,8 +105,7 @@ static func get_icon(name: String) -> Texture2D:
 	var layers := layers_of(name)
 	if layers.is_empty():
 		return null
-	# ("eye" is Cyclops's emblem, at the head of its panel: kept exactly as it was - the old painter's picture)
-	_cache[name] = Icons.paint_v1(20, 20, layers) if name == CYCLOPS_EYE else Icons.paint(20, 20, layers)
+	_cache[name] = Icons.paint(20, 20, layers)
 	return _cache[name]
 
 
@@ -133,7 +131,7 @@ static func knife_cursor() -> Texture2D:
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "eye", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated", "parts"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated", "parts"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -142,8 +140,7 @@ static func warm() -> void:
 	if DisplayServer.get_name() == "headless":
 		return   # (no screen: nothing to paint for - and no threads left running at exit)
 	for n in NAMES:
-		if n != CYCLOPS_EYE:
-			Icons.warm(20, 20, layers_of(n))
+		Icons.warm(20, 20, layers_of(n))
 
 
 ## What icon `name` is drawn with ([] for unknown names).
@@ -292,10 +289,8 @@ static func layers_of(name: String) -> Array:
 		"open": layers = [_f([[2, 4], [8, 4], [10, 6], [17, 6], [17, 16], [2, 16]], GOLD), _f([[4, 9], [19, 9], [17, 16], [2, 16]], Color(1.0, 0.88, 0.5))]
 		"new": layers = [_f([[4, 2], [12, 2], [16, 6], [16, 18], [4, 18]], W), _f([[12, 2], [16, 6], [12, 6]], BLUE), _f([[8.5, 9], [11.5, 9], [11.5, 11], [13.5, 11], [13.5, 14], [11.5, 14], [11.5, 16], [8.5, 16], [8.5, 14], [6.5, 14], [6.5, 11], [8.5, 11]], GREEN)]
 		"grid": layers = [_l([[2, 7], [18, 7]], 1.2, BLUE), _l([[2, 13], [18, 13]], 1.2, BLUE), _l([[7, 2], [7, 18]], 1.2, BLUE), _l([[13, 2], [13, 18]], 1.2, BLUE)]
-		"eye": layers = [{"pts": Icons.arc(Vector2(10, 16), 10.0, PI * 1.2, PI * 1.8, 12) + Icons.arc(Vector2(10, 4), 10.0, PI * 0.2, PI * 0.8, 12), "fill": W},
-			_c(Vector2(10, 10), 3.4, Color(0.15, 0.35, 0.6)), _c(Vector2(10, 10), 1.6, Color(0.05, 0.06, 0.1))]
 		"eye_off": layers = [{"pts": _almond(), "fill": Color(0.45, 0.48, 0.55)}, _c(Vector2(10, 10), 3.2, Color(0.28, 0.3, 0.36)), _l([[3.5, 16.5], [16.5, 3.5]], 2.0, RED)]
-		# An eye open: shown, or "look at it" (the name "eye" is Cyclops's own emblem, kept as it was).
+		# An eye open: shown, or "look at it".
 		"visible": layers = [{"pts": _almond(), "fill": W}, _c(Vector2(10, 10), 3.4, BLUE), _c(Vector2(10, 10), 1.5, INK), _c(Vector2(8.9, 8.9), 0.7, W)]
 		"lock": layers = [{"pts": Icons.arc(Vector2(10, 8), 4.5, PI, TAU, 10), "stroke": GOLD, "width": 2.0, "closed": false}, _l([[5.5, 8], [5.5, 10]], 2.0, GOLD), _l([[14.5, 8], [14.5, 10]], 2.0, GOLD),
 			_f([[3.5, 10], [16.5, 10], [16.5, 18], [3.5, 18]], GOLD), _c(Vector2(10, 13.5), 1.4, Color(0.2, 0.15, 0.05))]

@@ -24,6 +24,8 @@ const CHARGE := 0.9
 const PAUSE := 1.8
 const ORB_SPEED := 260.0
 const SHADER := preload("res://shaders/world/monster.gdshader")
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const KINDS := ["void_leviathan", "cetus", "charybdis", "skylla", "hydra", "cerberus", "chimera", "echidna", "minotaur"]
 
 ## What a monster is like (AssetProps: sliders in Morpheas; the defaults are the kind as the game makes it). The
@@ -495,6 +497,8 @@ class Body:
 		arr[Mesh.ARRAY_TEX_UV] = b.uvs
 		arr[Mesh.ARRAY_CUSTOM0] = b.custom
 		arr[Mesh.ARRAY_INDEX] = b.idx
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages: a smooth object a tube, the fins and plates flat)
+			arr = b.ec_cages(arr, kind)["arrays"]
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		LodKit.later(m, [arr], Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, true)   # (its levels of detail, morphing - LodKit, LodMorph)
@@ -526,8 +530,36 @@ class Body:
 				return k + "#" + id.substr(k.length() + 2)
 		return id
 
+	## Arrays `arr` (its own) as ECurve cages (creature_ec.to_cages: its tubes' grids, its parts' marks when split) -
+	## kept in its meta "ec" ({arrays, objects, marks}; ec_model() its ECM).
+	func ec_cages(arr: Array, name := "monster") -> Dictionary:
+		var marks: Array = []
+		if split:
+			for vi in tags.size():
+				if vi == 0 or tags[vi] != tags[vi - 1]:
+					marks.append([vi, str(ids[tags[vi]])])
+		var r: Dictionary = preload("res://scripts/world/life/creature_ec.gd").to_cages(arr, {"grids": get_meta("ec_grids", []), "marks": marks, "mat": "monster.skin",
+			"name": name, "nearest": {Mesh.ARRAY_CUSTOM0: [3]}})
+		set_meta("ec", r)
+		return r
+
+	## Its ECurve model (after ec_cages): a layer a part, every object neutral.
+	func ec_model(name := "monster") -> Dictionary:
+		return preload("res://scripts/world/life/creature_ec.gd").model(name, (get_meta("ec", {}) as Dictionary).get("objects", []))
+
 	## Its arrays cut by part: {part id: arrays}.
 	func by_part() -> Dictionary:
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (its cages' arrays, cut by their parts' marks)
+			var arr := []
+			arr.resize(Mesh.ARRAY_MAX)
+			arr[Mesh.ARRAY_VERTEX] = verts
+			arr[Mesh.ARRAY_NORMAL] = norms
+			arr[Mesh.ARRAY_COLOR] = cols
+			arr[Mesh.ARRAY_TEX_UV] = uvs
+			arr[Mesh.ARRAY_CUSTOM0] = custom
+			arr[Mesh.ARRAY_INDEX] = idx
+			var r := ec_cages(arr)
+			return preload("res://scripts/world/life/creature_ec.gd").split(r["arrays"], r["marks"])
 		var out := {}
 		var remap := {}   # part index -> [old vertex -> new]
 		var lists := {}
@@ -710,6 +742,7 @@ class Body:
 		var n := pts.size()
 		var N := up_hint
 		var rings: Array = []
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, verts.size(), n, seg + 1)
 		# (its skin's map: along it in rounds of its girth - scales as long as they're wide where it's thickest -
 		# and round it, the ring's first vertex made again at its end: a seam)
 		var girth := 0.001

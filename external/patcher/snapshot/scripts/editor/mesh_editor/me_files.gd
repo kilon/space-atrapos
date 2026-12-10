@@ -378,7 +378,7 @@ func save(then := Callable()) -> void:
 		curve_tools._knife_step(true)   # (a knife cut still being finished: saved finished)
 		curve_tools._settle_finish()   # (a drag let go still settling: saved settled)
 	if not EditTarget.writable():
-		_say("Saving isn't possible here (an exported game): make a mod and edit it in the Mod Editor.")
+		_say("Saving isn't possible here (an exported game).")
 		return
 	if mat_tools.lib.dirty or not mat_tools.lib.pending.is_empty():
 		if mat_tools.save_library() == OK and parts().is_empty():
@@ -386,6 +386,17 @@ func save(then := Callable()) -> void:
 			_update_ui()
 			_say("Saved the material library to %s." % EditTarget.label())
 			return
+	if path.ends_with(".ecm.json"):   # (an ECurve model of your own: the ECM itself - ec_io.gd)
+		var e: int = curve_tools.save_beside(path)
+		if e == OK:
+			dirty = false
+			_update_ui()
+			_say("Saved %s." % path)
+			if then.is_valid():
+				then.call()
+		else:
+			_say("Couldn't save %s (%s)." % [path, error_string(e)])
+		return
 	if path == "" or not path.get_extension().to_lower() in ["glb", "gltf"]:
 		save_as(then)
 		return
@@ -485,7 +496,7 @@ func write_to(res_path: String) -> int:
 		_set_bind_state(b[0], b[1])
 	if err == OK:
 		_forget_game(res_path)
-		curve_tools.save_beside(file)   # (the model's curves: <file>.curves.json beside it)
+		curve_tools.save_beside(file)   # (your own ECurve model: <file>.ecm.json beside it - ec_io.gd)
 		mods.save_beside(file, modded)   # (the stacked solids' own meshes and hidden operands: <file>.mods.scn)
 		if host != null and host.has_method("model_saved"):
 			host.model_saved(res_path, file)   # (Morpheas: the asset's recipe beside it - <file>.recipe.json)
@@ -602,7 +613,10 @@ func show_stats() -> void:
 	if view == null:
 		return
 	var lines := PackedStringArray()
-	if mode == "edit" and em and part:
+	var ec_lines: PackedStringArray = curve_tools.stats_lines(part) if curve_tools and part and curve_tools.has_method("stats_lines") else PackedStringArray()
+	if curve_tools and curve_tools.ec_edit and not ec_lines.is_empty():
+		lines.append_array(ec_lines)   # (an ECurve object's Edit mode: its cage's counts)
+	elif mode == "edit" and em and part:
 		var sp := 0
 		for b in sel_p:
 			sp += b
@@ -628,14 +642,16 @@ func show_stats() -> void:
 			var v := 0
 			var t := 0
 			if p.mesh:
-				for i in p.mesh.get_surface_count():
-					if not p.mesh is ArrayMesh:   # (a generator's part may be a primitive mesh)
-						var st := MorpheasView.mesh_surface_stats(p.mesh, i)
+				# (a converted part's painted copy: counted as its edges made it, not its colour-border splits)
+				var sm: Mesh = p.mesh.get_meta("paint_of") if p.mesh.has_meta("paint_of") and p.mesh.get_meta("paint_of") is Mesh else p.mesh
+				for i in sm.get_surface_count():
+					if not sm is ArrayMesh:   # (a generator's part may be a primitive mesh)
+						var st := MorpheasView.mesh_surface_stats(sm, i)
 						v += int(st[1])
 						t += int(st[0])
 						continue
-					v += LodKit.verts(p.mesh, i)
-					t += LodKit.tris(p.mesh, i)
+					v += LodKit.verts(sm, i)
+					t += LodKit.tris(sm, i)
 			nv += v
 			nt += t
 			if p == part:
@@ -648,7 +664,9 @@ func show_stats() -> void:
 			shown += "   (%s)" % path.get_file()
 		lines.append(shown + "   %d ECurve object%s" % [ps.size(), "" if ps.size() == 1 else "s"])
 		lines.append("Vertices  %d   Triangles  %d" % [nv, nt])
-		if part:
+		if part and not ec_lines.is_empty():
+			lines.append(ec_lines[0])   # (an ECurve object: its cage's points and faces, its meshing's triangles)
+		elif part:
 			lines.append("%s:  %d vertices, %d triangles" % [part.name, pv, pt])
 	view.stats = "\n".join(lines)
 	view.queue_redraw()
@@ -1386,3 +1404,15 @@ static func _rel_xf(root: Node, n: Node) -> Transform3D:
 			x = (cur as Node3D).transform * x
 		cur = cur.get_parent()
 	return x
+
+
+## (Track M's Materials tab) ECurve object `part`'s ECO changed there - a material assigned: CurveTools shows it.
+func ec_object_changed(p: Node, eco: Dictionary) -> void:
+	if curve_tools:
+		curve_tools.object_changed(p, eco)
+
+
+## (Track M's Materials tab) Faces `faces` of ECurve object `p` selected: Edit mode on it, face select.
+func ec_select_faces(p: Node, faces: PackedInt32Array) -> void:
+	if curve_tools:
+		curve_tools.select_faces(p, faces)

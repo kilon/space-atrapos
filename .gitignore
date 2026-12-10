@@ -27,4 +27,6 @@ __pycache__/
 
 # The characters as the game's code makes them (tools/bake_characters.gd) - remade when the code changes
 art/characters/
+# The ECurve catalogue's meshes as the mesher makes them (tools/bake_ecurves.gd) - remade when a cage or the mesher changes
+art/ecurves/
 tests/fixtures/

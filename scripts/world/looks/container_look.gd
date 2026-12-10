@@ -25,6 +25,10 @@ const STYLES := 3                       # its paint's variants (by seed: main, a
 
 const PAINT := ""                       # the paint every container wears (EmpireKit's look: the common carriers' - grey, orange, slate)
 
+## (ECurves - props_ec.gd: off until approved) Its ECM's layers: one body (its doors are drawn shut, not moved).
+const PEC := "res://scripts/world/models/props_ec.gd"
+const LAYERS := [["body", "Container"]]
+
 static var _meshes := {}                # (a mesh a style: shared)
 
 
@@ -87,32 +91,50 @@ static func drawn(parent: Node3D, base: String) -> int:
 ## {mesh (ArrayMesh), size (SIZE)}. `seed`: its paint (seed % STYLES - the empire's main colour, its accent, its second
 ## accent). `params`: {empire} (the zones' paint is the material's).
 static func build(seed := 0, _params := {}) -> Dictionary:
-	return {"mesh": mesh_of(seed), "size": SIZE}
+	var style := posmod(seed, STYLES)   # (build() is asked for the look itself: the cage waited for when props_ec is on)
+	var pec: GDScript = load(PEC)
+	var m: ArrayMesh = null
+	if not pec.call("use_ec"):
+		m = mesh_of(seed)
+	else:
+		m = pec.call("soon_now", "container|ec%d" % style, func(): return _make(style)) if OS.get_thread_caller_id() == OS.get_main_thread_id() else _make(style)
+	var out := {"mesh": m, "size": SIZE}
+	if (out["mesh"] as Resource).has_meta("ec_objects"):
+		out["model"] = load(PEC).model("container", [["body", "Container", out["mesh"]]])
+	return out
 
 
 ## Its mesh for `seed` (shared, made once a style).
 static func mesh_of(seed := 0) -> ArrayMesh:
 	var style := posmod(seed, STYLES)
-	if not _meshes.has(style):
-		_meshes[style] = _make(style)
-	return _meshes[style]
+	var pec: GDScript = load(PEC)
+	if pec.call("use_ec") and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		# (the cages': made on a worker - props_ec.soon - the old mesh drawn till then: never a frame's build)
+		var v: Variant = pec.call("soon", "container|ec%d" % style, func(): return _make(style))
+		if v is ArrayMesh:
+			return v
+		return pec.call("old", func(): return mesh_of(style))
+	var key: Variant = style if not pec.call("use_ec") else "ec%d" % style   # (the cages' own: props_ec)
+	if not _meshes.has(key):
+		_meshes[key] = _make(style)
+	return _meshes[key]
 
 
 ## Its surface's arrays for `seed` (shared, made once a style) - built from the code, never read back from a mesh:
 ## safe on a worker (a ship's hold built there copies them in - reading a mesh's arrays there waits on the main thread).
 static func arrays_of(seed := 0) -> Array:
-	var key := "arrays%d" % posmod(seed, STYLES)
+	var key: String = "arrays%d" % posmod(seed, STYLES) + load(PEC).tag()
 	if not _meshes.has(key):
 		_meshes[key] = _mesher(posmod(seed, STYLES)).arrays()
 	return _meshes[key]
 
 
 static func _make(style: int) -> ArrayMesh:
-	return _mesher(style).commit()
+	return load(PEC).commit(_mesher(style))
 
 
 static func _mesher(style: int) -> EmpireKit.Mesher:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var paint: int = [EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.ACCENT2][style]
 	var hx := SIZE.x * 0.5
 	var hz := SIZE.z * 0.5

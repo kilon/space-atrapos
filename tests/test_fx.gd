@@ -181,8 +181,6 @@ func test_editor_builds_and_edits_live() -> void:
 		if t is Array:
 			ids.append(t[0])
 	check("fx" in ids and TalosNav.SCENES.has("fx") and "fx" in TalosNav.TOOL_IDS, "on Talos's rail")
-	var me: GDScript = load("res://scripts/editor/mod_editor.gd")
-	check("EFFECTS" in me.TABS and "fx" in me.TOOL_TABS, "a tab of the Mod Editor")
 
 
 func test_save_into_a_mod() -> void:

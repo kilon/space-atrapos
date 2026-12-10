@@ -53,8 +53,17 @@ static func build(seed: int, _params := {}) -> Dictionary:
 	var tris := 0
 	for m: Dictionary in [body, arm, tent]:
 		tris += (m["i"] as PackedInt32Array).size() / 3
-	return {"body": _arrays(body), "arm": _arrays(arm), "tentacle": _arrays(tent), "roots": roots,
-		"made": {"tris": tris, "build_ms": (Time.get_ticks_usec() - t0) / 1000.0}}
+	var out := {"body": _arrays(body), "arm": _arrays(arm), "tentacle": _arrays(tent), "roots": roots,
+		"made": {"tris": tris, "build_ms": (Time.get_ticks_usec() - t0) / 1000.0}, "ecm": {}}
+	if body.has("ec"):   # (its ECurve cages: the body's layer, the arm's and the tentacle's - one each, as the limbs share a mesh)
+		var objs: Array = []
+		for e: Array in [[body, ""], [arm, "arm"], [tent, "tentacle"]]:
+			for o: Dictionary in (e[0] as Dictionary)["ec"]["objects"]:
+				var c := o.duplicate()
+				c["part"] = e[1]
+				objs.append(c)
+		out["ecm"] = FL.CEC.model("kraken", objs)
+	return out
 
 
 ## A limb's frame at its root: +y along `dir`, +z (its suckers, the way it curls) towards `inward`.
@@ -129,6 +138,10 @@ static func _arrays(m: Dictionary) -> Array:
 		ix[t + 2] = k
 	arrays[Mesh.ARRAY_COLOR] = m["c"]
 	arrays[Mesh.ARRAY_INDEX] = ix
+	if FL.CEC.on():   # (as ECurve cages: a smooth object a tube or a ball, the fins flat - its meta-free record in m)
+		var r := FL.CEC.to_cages(arrays, {"grids": m.get("ec_grids", []), "mat": "creature.kraken", "name": "kraken"})
+		m["ec"] = r
+		return r["arrays"]
 	return arrays
 
 

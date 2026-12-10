@@ -18,6 +18,8 @@ extends RefCounted
 
 const BODY_SHADER := preload("res://shaders/world/dragonfly.gdshader")
 const WING_SHADER := preload("res://shaders/world/dragonfly_wing.gdshader")
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const WING_LEN := 0.9
 const FORE_HINGE := Vector3(0.028, 0.112, -0.44)
 const HIND_HINGE := Vector3(0.028, 0.106, -0.335)
@@ -231,8 +233,8 @@ static func mesh() -> ArrayMesh:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		var m := ArrayMesh.new()
-		var body: Array = _built.body.arrays()
-		var wings: Array = _built.wings.arrays()
+		var body: Array = CEC.arrays_of(_built.body)
+		var wings: Array = CEC.arrays_of(_built.wings)
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body)
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, wings)
 		LodKit.later(m, [body, wings])   # (its levels of detail - LodKit)
@@ -243,6 +245,12 @@ static func mesh() -> ArrayMesh:
 	return _mesh
 
 
+## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
+static func ec_forget() -> void:
+	if _task < 0:
+		_mesh = null
+
+
 ## (Morpheas: a worker) A dragonfly built with properties `vals` (AssetProps.values - the game's has none) in its
 ## parts (AssetParts): {"surfaces": [[part id, arrays, surface (0 the body, 1 the wings)]...], "joints"}.
 static func build_parts(vals: Dictionary) -> Dictionary:
@@ -250,12 +258,18 @@ static func build_parts(vals: Dictionary) -> Dictionary:
 	b.pv = vals
 	b.run()
 	var out: Array = []
+	var objs: Array = []
 	for si in 2:
 		var p: Part = b.body if si == 0 else b.wings
-		var by: Dictionary = p.split(p.arrays())
+		var by: Dictionary = CEC.split_of(p)
 		for id: String in by:
 			out.append([id, by[id], si])
-	return {"surfaces": out, "joints": b.joints()}
+		if p.has_meta("ec"):
+			objs.append_array(p.get_meta("ec")["objects"])
+	var res := {"surfaces": out, "joints": b.joints()}
+	if not objs.is_empty():
+		res["ecm"] = CEC.model("dragonfly", objs)
+	return res
 
 
 ## Its two materials, one dragonfly's own (its hit flash, its wings' beat): [body, wings].
@@ -392,6 +406,9 @@ class Builder:
 		for side in [-1.0, 1.0]:
 			_wing(side, 0.0)
 			_wing(side, 1.0)
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages)
+			preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"mat": "creature.dragonfly", "name": "body"})
+			preload("res://scripts/world/life/creature_ec.gd").cage_part(wings, {"mat": "creature.wing", "name": "wing"})
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 	## Property `k` of the build (`d` its default - the game's).
@@ -448,6 +465,7 @@ class Builder:
 		var p := body
 		var n := pts.size()
 		var base := p.v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(p, base, n, sides + 1)
 		var t0: Vector3 = (pts[1] - pts[0]).normalized()
 		var up := Vector3.UP if absf(t0.y) < 0.9 else Vector3.BACK
 		up = (up - t0 * up.dot(t0)).normalized()
@@ -759,6 +777,7 @@ class Builder:
 		var ns := pn("wing_span_steps", 28)
 		var nc := pn("wing_chord_steps", 7)
 		var base := p.v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(p, base, ns + 1, nc + 1)
 		var span := WING_LEN * pf("wing_length") * ((0.96 * pf("hind_span")) if hind > 0.5 else 1.0)
 		var sw := pf("wing_sweep")
 		var cam := 0.006 * pf("camber")

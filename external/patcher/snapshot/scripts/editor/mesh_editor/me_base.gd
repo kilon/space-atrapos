@@ -167,7 +167,7 @@ func _section_title(c: Node) -> String:
 	var l: Node = c
 	if c is VBoxContainer and c.get_child_count() > 0:
 		l = c.get_child(0)
-	if l is Label and str((l as Label).text) in SIDE_ORDER + ["ON THE MESH", "PART", "CURVES", "ECURVE OBJECTS FROM CURVES"]:
+	if l is Label and str((l as Label).text) in SIDE_ORDER + ["ON THE MESH", "PART", "CURVES", "ECURVE OBJECTS FROM CURVES", "ECURVES"]:
 		return str((l as Label).text)
 	return ""
 

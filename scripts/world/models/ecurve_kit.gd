@@ -12,7 +12,7 @@ extends RefCounted
 ##
 ## Any thread: plain data in, a mesh out (meshes cached: the same recipe, the same mesh - shared).
 
-const CTS := preload("res://scripts/editor/mesh/curve/ct_solids.gd")
+const CTS := preload("res://scripts/editor/mesh/curve/curve_meshes.gd")   # (the old curves' meshes: static, outside the ECurves editor since 2026-12-10)
 ## A part's recipe, on it as meta: {asset, kind, curves: [curve dicts], value, segs, axis: [origin, direction] or []}.
 const META := "ecurve"
 

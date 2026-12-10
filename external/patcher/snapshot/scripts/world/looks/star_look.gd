@@ -7,6 +7,7 @@ extends RefCounted
 
 const SHADER := preload("res://shaders/world/star.gdshader")
 const GLOW := preload("res://shaders/world/glow.gdshader")
+const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages - switched off: fx_ec.on())
 const SEGMENTS := 96            # round the sphere
 const HALO := [5.0, 0.9, 0.2]   # the near glow: [size (x the radius), intensity, core]
 const GLARE := [16.0, 0.12, 0.0]   # the far one
@@ -81,6 +82,8 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Star"
 	dress(root, params)
+	if FX.on():
+		root.set_meta("ec_model", FX.model_of(root, "Star"))
 	return root
 
 
@@ -105,15 +108,20 @@ static func dress(root: Node3D, params: Dictionary) -> void:
 	if P.has("body_brightness") and float(P["body_brightness"]) != 1.6:
 		m.set_shader_parameter("brightness", float(P["body_brightness"]))
 	var br := radius * float(P.get("body_radius", 1.0))
-	var s := SphereMesh.new()
-	s.radius = br
-	s.height = br * 2.0 * float(P.get("body_oblate", 1.0))
-	s.radial_segments = int(P.get("body_segments", SEGMENTS))
-	s.rings = int(P.get("body_rings", SEGMENTS >> 1))
-	s.is_hemisphere = int(P.get("body_half", 0)) == 1
 	var body := MeshInstance3D.new()
 	body.name = "Body"
-	body.mesh = s
+	if FX.on():   # (ECurve: a unit cube-sphere's cage, shared, sized by the node - the shader reads only directions)
+		var half := int(P.get("body_half", 0)) == 1
+		body.mesh = sphere_mesh(int(P.get("body_segments", SEGMENTS)), half)
+		body.scale = Vector3(br, br * float(P.get("body_oblate", 1.0)) * (2.0 if half else 1.0), br)
+	else:
+		var s := SphereMesh.new()
+		s.radius = br
+		s.height = br * 2.0 * float(P.get("body_oblate", 1.0))
+		s.radial_segments = int(P.get("body_segments", SEGMENTS))
+		s.rings = int(P.get("body_rings", SEGMENTS >> 1))
+		s.is_hemisphere = int(P.get("body_half", 0)) == 1
+		body.mesh = s
 	body.material_override = m
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.set_meta("asset_part", "body")
@@ -138,11 +146,16 @@ static func dress(root: Node3D, params: Dictionary) -> void:
 		gm.set_shader_parameter("tint", corona)
 		gm.set_shader_parameter("intensity", g[1])
 		gm.set_shader_parameter("core", g[2])
-		var q := QuadMesh.new()
-		q.size = Vector2(g[0] * float(g[3]), g[0]) if float(g[3]) != 1.0 else Vector2(g[0], g[0])
+		var size := Vector2(g[0] * float(g[3]), g[0]) if float(g[3]) != 1.0 else Vector2(g[0], g[0])
 		var glow := MeshInstance3D.new()
 		glow.name = str(g[6])
-		glow.mesh = q
+		if FX.on():   # (ECurve: one unit card, shared, sized by the node - glow.gdshader keeps the node's scale)
+			glow.mesh = FX.card(Vector2.ONE, "fx.glow")
+			glow.scale = Vector3(size.x, size.y, 1.0)
+		else:
+			var q := QuadMesh.new()
+			q.size = size
+			glow.mesh = q
 		glow.material_override = gm
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		glow.extra_cull_margin = g[0]
@@ -151,6 +164,17 @@ static func dress(root: Node3D, params: Dictionary) -> void:
 			glow.rotation.z = deg_to_rad(float(g[4]))
 		glow.position.y = g[5]
 		root.add_child(glow)
+
+
+## The body's ECurve sphere (fx_ec): a unit cube-sphere about `segments` round (4 x res x 2^level), `half` its northern
+## half (y 0..1, as SphereMesh's hemisphere of height 1); shared, its mesh kept in the ECurve cache.
+static func sphere_mesh(segments: int, half := false) -> ArrayMesh:
+	var level := 3 if segments >= 48 else (2 if segments >= 16 else 1)
+	var res := maxi(1, roundi(segments / (4.0 * (1 << level))))
+	if half and res % 2 == 1:
+		res += 1
+	return FX.cached_mesh("star_body|%d|%d|%s" % [res, level, half], func() -> ArrayMesh:
+		return FX.sphere_rec(res, level, "fx.glow", half).mesh(["normal", "face_uv2"]))
 
 
 ## Where the parts meet (the asset's space): each glow round the body's middle (its frame aslant: a glow is flat - its

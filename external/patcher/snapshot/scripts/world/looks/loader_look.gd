@@ -25,6 +25,10 @@ const CLAMP_OPEN := Vector3(0, -0.24, -0.22)   # a jaw's way down into its slot 
 const LIFT_MAX := 6.6          # how high its thrusters lift its deck over the rest (the warehouse's top rack, a high hatch)
 const LIFT_MIN := -0.3         # how low it sinks (just off the deck)
 
+## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the hull, and its clamp jaw (the moving piece).
+const PEC := "res://scripts/world/models/props_ec.gd"
+const LAYERS := [["body", "Loader"], ["glow", "Plumes"], ["part:clamp#*", "Clamps"]]
+
 static var _plume_mat: StandardMaterial3D
 
 
@@ -34,9 +38,18 @@ static var _plume_mat: StandardMaterial3D
 ## `params`: {empire} (the zones' paint is the material's: EmpireKit.mat("hull", empire)).
 static func build(_seed := 0, _params := {}) -> Dictionary:
 	var csz: Vector3 = (load("res://scripts/world/looks/container_look.gd") as GDScript).get("SIZE")
-	return {"body": _body(), "clamp": _clamp(), "plumes": _plumes(), "deck_h": DECK_H, "deck_z": DECK_Z, "hover": HOVER,
+	var out := {"body": _body(), "clamp": _clamp(), "plumes": _plumes(), "deck_h": DECK_H, "deck_z": DECK_Z, "hover": HOVER,
 		"clamp_open": CLAMP_OPEN, "clamp_z": csz.z * 0.5, "lift_max": LIFT_MAX, "lift_min": LIFT_MIN,
 		"half": Vector3(CAB_W, CAB_H * 0.5, (TAIL_Z - NOSE_Z) * 0.5), "len": TAIL_Z - NOSE_Z}
+	if (out["body"] as Resource).has_meta("ec_objects"):
+		var cz := csz.z * 0.5   # (the jaws closed: the front one at the deck's middle - cz, the rear turned round at + cz)
+		var flip := Basis(Vector3.UP, PI)
+		out["model"] = load(PEC).model("loader", [["body", "Loader", out["body"]], ["glow", "Plumes", out["plumes"]],
+			["part:clamp#F", "Front clamp", out["clamp"], {"part": "clamp#F", "xf": Transform3D(Basis(), Vector3(0, 0, DECK_Z - cz)),
+				"pivot": {"at": Vector3(0, 0, DECK_Z - cz), "moves": "slide", "open": CLAMP_OPEN}}],
+			["part:clamp#R", "Rear clamp", out["clamp"], {"part": "clamp#R", "xf": Transform3D(flip, Vector3(0, 0, DECK_Z + cz)),
+				"pivot": {"at": Vector3(0, 0, DECK_Z + cz), "moves": "slide", "open": flip * CLAMP_OPEN}}]])
+	return out
 
 
 ## The plumes' material (shared): additive light, unshaded, its vertex colours the glow (bright at the pad, nothing at
@@ -56,7 +69,7 @@ static func plume_mat() -> StandardMaterial3D:
 
 
 static func _body() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	# The hull: a chamfered loft from the nose to the stern - narrow under the deck (it slips into a rack), wide at the cab.
 	var hull := [[NOSE_Z, 0.5, 0.84, HOVER + 0.14, 0.1], [NOSE_Z + 0.22, DECK_W * 0.5, 0.97, HOVER, 0.14], [CAB_Z - 0.12, DECK_W * 0.5, 0.97, HOVER, 0.14],
 		[CAB_Z, CAB_W, 1.08, HOVER, 0.18], [TAIL_Z - 0.18, CAB_W, 1.08, HOVER, 0.18], [TAIL_Z, CAB_W - 0.12, 0.98, HOVER + 0.1, 0.14]]
@@ -124,27 +137,31 @@ static func _body() -> ArrayMesh:
 		m.tone = EmpireKit.LAMP_RED
 		m.panel(Vector3(sx * 0.85, 0.85, TAIL_Z - 0.17), Vector3(0.07, 0, 0), Vector3(0, 0.05, 0), EmpireKit.LAMP, Vector3.BACK)
 		m.tone = 0.0
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## One clamp jaw (its frame: x across, z inward - toward the container's end - its inner face at z 0; y as the
 ## sled's): a block that rises out of the deck's slot, a lip over the container's end rail, hazard stripes outside.
 static func _clamp() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	m.boxat(Vector3(0.9, 0.26, 0.12), Vector3(0, DECK_H + 0.07, -0.07), EmpireKit.IRON)
 	m.boxat(Vector3(0.9, 0.04, 0.12), Vector3(0, DECK_H + 0.18, 0.04), EmpireKit.STEEL)
 	for sx in [-1.0, 1.0]:
 		m.boxat(Vector3(0.08, 0.3, 0.16), Vector3(sx * 0.38, DECK_H + 0.04, -0.09), EmpireKit.STEEL)
 	m.panel(Vector3(0, DECK_H + 0.07, -0.135), Vector3(0.34, 0, 0), Vector3(0, 0.05, 0), EmpireKit.HAZARD, Vector3.FORWARD)
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## The plumes: a cone of light down from each hover pad to the deck, two short ones out of the thrusters - bright at
 ## their roots, nothing at their tips (vertex colours; plume_mat adds them).
 static func _plumes() -> ArrayMesh:
+	var q: Variant = load(PEC).fx() if load(PEC).use_ec() else null   # (props_ec on: ECurve quads, props_ec.fx_*)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cone := func(a: Vector3, b: Vector3, ra: float, rb: float, ca: Color) -> void:
+		if q != null:
+			load(PEC).fx_cone(q, a, b, ra, rb, ca, 14)
+			return
 		var ax := (b - a).normalized()
 		var side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := ax.cross(side)
@@ -164,4 +181,6 @@ static func _plumes() -> ArrayMesh:
 	for sx in [-1.0, 1.0]:
 		var a := Vector3(sx * 0.55, 0.78, TAIL_Z + 0.08)
 		cone.call(a, a + Vector3(0, 0, 0.7), 0.12, 0.03, Color(0.5, 0.78, 1.0, 0.9))
+	if q != null:
+		return load(PEC).fx_mesh(q)
 	return st.commit()

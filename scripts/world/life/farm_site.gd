@@ -678,13 +678,14 @@ func _place_folk(x: Node3D, fi: int) -> void:
 # --- The vehicles' meshes: made on a worker once a kind and empire, shared ----------------------------------------
 
 static func vmesh(kind: String, emp: String) -> Dictionary:
-	var key := kind + "|" + emp
+	var key: String = kind + "|" + emp + (load("res://scripts/world/models/props_ec.gd") as GDScript).call("tag")   # (props_ec's cages kept apart)
 	var have = _vmeshes.get(key)
 	if have is Dictionary:
 		return have
 	if have == null:
 		var out := {}
-		_vmeshes[key] = [Jobs.add(func(): out["d"] = FHL.build(absi(hash(key)), {"kind": kind, "empire": emp}), false, "farm vehicle"), out]
+		var sd := absi(hash(kind + "|" + emp))
+		_vmeshes[key] = [Jobs.add(func(): out["d"] = FHL.build(sd, {"kind": kind, "empire": emp}), false, "farm vehicle"), out]
 		return {}
 	var j: Array = have
 	if not Jobs.done(int(j[0])):

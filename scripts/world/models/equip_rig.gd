@@ -18,6 +18,8 @@ const FIELD := preload("res://shaders/world/equip_field.gdshader")
 const SLING_WAY := Vector3(-0.55, 1.0, 0.0)
 const SLING_UP := 0.1
 
+const PEC := "res://scripts/world/models/props_ec.gd"
+
 static var _looks := {}       # "<wearer>|<kind>" -> EquipmentLook.build's output
 static var _meshes := {}      # "<model id>|<kinds>" -> [solid ArrayMesh, field ArrayMesh or null, bone names]
 static var _mat: ShaderMaterial
@@ -58,6 +60,19 @@ static func finish(wait := false) -> void:
 	_warm_got = {}
 
 
+static func _cage_fn(wearer: String, kind: String) -> Callable:
+	return func(): return LOOK.build(0, {"item": kind, "fit": LOOK.FIT.get(wearer, LOOK.FIT[""])})
+
+
+## (props_ec on: its warm()) Every piece's cage look for every wearer started on workers (props_ec.soon).
+static func warm_cages() -> void:
+	var pec: GDScript = load(PEC)
+	for w in LOOK.FIT.keys():
+		for k in Gear.FOOT.keys():
+			if LOOK.has_look(str(k)):
+				pec.call("soon", "equip|%s|%s" % [w, k], _cage_fn(str(w), str(k)))
+
+
 ## The FIT key for a model.
 static func wearer_of(model_id: String) -> String:
 	return model_id if LOOK.FIT.has(model_id) else ""
@@ -68,6 +83,14 @@ static func look_of(wearer: String, kind: String) -> Dictionary:
 	var key := wearer + "|" + kind
 	if not _looks.has(key):
 		finish()
+	var pec: GDScript = load(PEC)
+	if not _looks.has(key) and pec.call("use_ec") and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		# (the cages': made on a worker - props_ec.soon - the old look worn till then, never kept: dress() asks again)
+		var v: Variant = pec.call("soon", "equip|" + key, _cage_fn(wearer, kind))
+		if v is Dictionary:
+			_looks[key] = v
+		else:
+			return pec.call("old", func(): return LOOK.build(0, {"item": kind, "fit": LOOK.FIT.get(wearer, LOOK.FIT[""])}))
 	if not _looks.has(key):
 		_looks[key] = LOOK.build(0, {"item": kind, "fit": LOOK.FIT.get(wearer, LOOK.FIT[""])})
 	return _looks[key]
@@ -138,6 +161,10 @@ static func dress(model: Node, model_id: String, items: Array, mat: Material = n
 	if not _meshes.has(key):
 		_meshes[key] = _build(sk, wearer, kinds)
 	var built: Array = _meshes[key]
+	for k in kinds:   # (props_ec on: an old look worn while its cage is made - not kept, made again next time)
+		if not _looks.has(wearer + "|" + str(k)):
+			_meshes.erase(key)
+			break
 	var bones: Array = built[2]
 	var skin := Skin.new()
 	for b in bones:

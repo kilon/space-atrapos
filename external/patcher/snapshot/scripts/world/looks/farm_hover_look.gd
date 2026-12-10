@@ -46,6 +46,9 @@ const BOOM := 3.4              # m: a sprayer's boom out from its side
 const BOOM_Y := 2.2            # m over the deck: the booms (high over the vines)
 const HEADER_W := 5.2          # m: a harvester's header across
 const GLOW := Color(0.4, 0.72, 1.0)
+## (ECurves - props_ec.gd: off until approved) Its ECM's layers: one body (nothing on it moves).
+const PEC := "res://scripts/world/models/props_ec.gd"
+const LAYERS := [["body", "Vehicle"], ["glow", "Glow"]]
 
 
 static func build(seed := 0, params := {}) -> Dictionary:
@@ -55,7 +58,7 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	var K: Dictionary = KINDS[kind]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var deck := _hull(m, K)
 	match kind:
 		"harvester": _harvester(m, K, deck, rng)
@@ -69,7 +72,11 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	deck["len"] = float(K["len"])
 	deck["beam"] = float(K["beam"])
 	deck["hover"] = float(K["hover"])
-	return {"hull": m.arrays(), "glow": _glow(K, kind), "deck": deck}
+	var fx: Array = []
+	var out := {"hull": m.arrays(), "glow": _glow(K, kind, fx), "deck": deck}
+	if load(PEC).is_rec(m):
+		out["model"] = load(PEC).model("farm_" + kind, [["body", str(K["title"]).capitalize(), m], ["glow", "Glow", fx]])
+	return out
 
 
 static func deck_y(K: Dictionary) -> float:
@@ -378,11 +385,18 @@ static func _pads_and_pods(m: EmpireKit.Mesher, K: Dictionary) -> void:
 ## The light under it and astern (vertex colours: bright at the root, nothing at the tip - the barges' additive
 ## material, barge_meshes.gd): a cone from each pad down to the ground and a ring on it, a plume out of each pod; the
 ## tiller's tines lit where they cut, the sprayer's mist under its nozzles.
-static func _glow(K: Dictionary, kind: String) -> Array:
+## (props_ec on: its shapes ECurve quads - props_ec.fx_*, the recorder put in `fx`.)
+static func _glow(K: Dictionary, kind: String, fx := []) -> Array:
+	var q: Variant = load(PEC).fx() if load(PEC).use_ec() else null
+	if q != null:
+		fx.append(q)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var clear := Color(0, 0, 0, 0)
 	var cone := func(a: Vector3, b: Vector3, ra: float, rb: float, ca: Color, seg := 12) -> void:
+		if q != null:
+			load(PEC).fx_cone(q, a, b, ra, rb, ca, seg)
+			return
 		var ax := (b - a).normalized()
 		var side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := ax.cross(side)
@@ -393,6 +407,9 @@ static func _glow(K: Dictionary, kind: String) -> Array:
 				st.set_color(v[1])
 				st.add_vertex(v[0])
 	var ring := func(c: Vector3, r0: float, r1: float, col: Color) -> void:
+		if q != null:
+			load(PEC).fx_ring(q, c, r0, r1, col, 18)
+			return
 		var seg := 18
 		for i in seg:
 			var d0 := Vector3(cos(TAU * i / seg), 0, sin(TAU * i / seg))
@@ -431,4 +448,6 @@ static func _glow(K: Dictionary, kind: String) -> Array:
 				while x < 0.6 + BOOM - 0.05:
 					cone.call(Vector3(sx * x, by, mz), Vector3(sx * x, by - 1.3, mz), 0.03, 0.4, Color(0.55, 0.65, 0.7, 0.22), 8)
 					x += 0.5
+	if q != null:
+		return load(PEC).fx_arrays(q)
 	return st.commit_to_arrays()

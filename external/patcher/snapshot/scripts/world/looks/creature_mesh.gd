@@ -11,6 +11,9 @@ extends RefCounted
 ## A key: the shape's name and numbers, "torso:hoof:14", "leg:hoof:hind:lo:8:0.1200:1.1450", "horn:spiral:8:0.80:0.04:1.00".
 
 const CACHE := 900               # shapes kept (a Morpheas slider drags through many)
+## The ECurve cages (track D6; off unless the Engine meta "creature_ec" says so): a shape's lofts made quad cages and
+## meshed by the shared mesher - the same five arrays out, and a sixth: its cages ([[ECO, Transform3D]...]).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
 ## Torsos in a unit box, front (-z) to back: [z, centre y, half width, half height above, x below, squareness].
 const TORSO := {
@@ -76,6 +79,11 @@ class Bin:
 	## Shape `src` placed by `xf`; `rest_xf`: from there into the animal's space; its kind, its a (mask) and r
 	## (tone) for the whole of it (under 0: its own).
 	func add(src: Array, xf: Transform3D, rest_xf := Transform3D.IDENTITY, kind := -1, mask := -1.0, tone := -1.0) -> void:
+		if src.size() > 5:   # (its cages, placed: a meta - no new member on a live class)
+			var cg: Array = get_meta("ec_cages", [])
+			for e: Array in src[5]:
+				cg.append([e[0], xf * (e[1] as Transform3D)])
+			set_meta("ec_cages", cg)
 		var v0: PackedVector3Array = src[0]
 		var n0: PackedVector3Array = src[1]
 		var c0: PackedColorArray = src[3]
@@ -117,6 +125,8 @@ class Bin:
 				idx[ib + i] = base + i0[i]
 
 	func arrays() -> Array:
+		if has_meta("ec_cages"):
+			return [v, n, uv, c, idx, get_meta("ec_cages")]
 		return [v, n, uv, c, idx]
 
 	func mesh() -> ArrayMesh:
@@ -136,8 +146,9 @@ class Bin:
 ## (Any thread) The shape of `key`, made once. A key ending "|j": the shape riding a jaw (COLOR b 0 - the shader
 ## opens it about its hinge: a drakaina's lower jaw, its teeth, its tongue).
 static func shape(key: String) -> Array:
+	var ck := key + ("|ec" if CEC.on() else "")   # (cages or not: kept apart)
 	_lock.lock()
-	var a: Variant = _cache.get(key)
+	var a: Variant = _cache.get(ck)
 	_lock.unlock()
 	if a != null:
 		return a
@@ -145,9 +156,16 @@ static func shape(key: String) -> Array:
 	_lock.lock()
 	if _cache.size() > CACHE:
 		_cache.clear()
-	_cache[key] = out
+	_cache[ck] = out
 	_lock.unlock()
 	return out
+
+
+## (creature_ec.drop_caches) The shapes made let go: the next made as the cages' switch now says.
+static func ec_forget() -> void:
+	_lock.lock()
+	_cache.clear()
+	_lock.unlock()
 
 
 ## A copy of shape `src` marked as riding the jaw (its colours' b 0).
@@ -155,7 +173,7 @@ static func _jawed(src: Array) -> Array:
 	var c: PackedColorArray = (src[3] as PackedColorArray).duplicate()
 	for i in c.size():
 		c[i].b = 0.0
-	return [src[0], src[1], src[2], c, src[4]]
+	return [src[0], src[1], src[2], c, src[4]] + ([src[5]] if src.size() > 5 else [])
 
 
 static func _f(p: PackedStringArray, i: int, def := 0.0) -> float:
@@ -424,6 +442,8 @@ static func loft(secs: Array, sides: int, rows: int, o := {}) -> Array:
 			var t := idx[i + 1]
 			idx[i + 1] = idx[i + 2]
 			idx[i + 2] = t
+	if CEC.on():   # (a quad cage through its rings - the ends' fans and poles grid caps)
+		return CEC.shape([vs, ns, uvs, cols, idx], [[0, rows + 1, w]], {"name": "loft"})
 	return [vs, ns, uvs, cols, idx]
 
 
@@ -447,6 +467,8 @@ static func _eye(sides: int) -> Array:
 			if i > 0:
 				bin.idx.append_array([a, a + 1, a + w])
 			bin.idx.append_array([a + 1, a + w + 1, a + w])
+	if CEC.on():
+		return CEC.shape(bin.arrays(), [[0, rows + 1, w]], {"name": "eye"})
 	return bin.arrays()
 
 

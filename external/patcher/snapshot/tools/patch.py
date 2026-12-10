@@ -322,8 +322,6 @@ def auto_notes(notes=None):
     for p, kind in changes():
         meta = notes.get(p) or {}
         hs = file_hunks(p, kind)
-        if not meta.get("explanation") and p.startswith("data/cyclops/notes/"):
-            meta["explanation"] = "Cyclops's notes for %s, rewritten for its changed code." % p[len("data/cyclops/notes/"):-len(".json")]
         if not meta.get("explanation"):
             base = os.path.basename(p)
             why = [h for h, body in secs if p in body or base in body]

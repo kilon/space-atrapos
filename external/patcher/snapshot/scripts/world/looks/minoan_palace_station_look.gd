@@ -24,6 +24,9 @@ extends RefCounted
 ## No class name (the live-code rule): load("res://scripts/world/looks/minoan_palace_station_look.gd").
 ## Its frame: x across its front, y up, the mouth facing -z; the origin in the hall's middle (its floor FLOOR down).
 
+## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the column, the lamp, the stairs and Morpheas's whole
+## build recorded as quads (build's "ecm": body, part:stairs, part:columns, part:lamps); the plan the same data.
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 const VERSION := 4             # (a station built from an older one rebuilds itself - CosmosStation.palace_stale)
 # The hall
 const HALL_W := 2400.0         # m inside, across
@@ -148,15 +151,26 @@ class Plan:
 static func plan(seed: int, _params: Dictionary = {}) -> Plan:
 	var P := Plan.new()
 	P.rng.seed = seed
+	var sec: Array = []   # ([name, parts' end, dress's end]: each section's - the cages' layers, SEC; its meta "sections")
 	_shell(P)
+	sec.append(["shell", P.parts.size(), P.dress.size()])
 	_front(P)
+	sec.append(["front", P.parts.size(), P.dress.size()])
 	_bastions(P)
+	sec.append(["bastions", P.parts.size(), P.dress.size()])
 	_underside(P)
+	sec.append(["underside", P.parts.size(), P.dress.size()])
 	_outside(P)
+	sec.append(["outside", P.parts.size(), P.dress.size()])
 	_hall(P)
+	sec.append(["hall", P.parts.size(), P.dress.size()])
 	_lines(P)
+	sec.append(["bays", P.parts.size(), P.dress.size()])
 	_lanes(P)
+	sec.append(["lanes", P.parts.size(), P.dress.size()])
 	_roof(P)
+	sec.append(["roof", P.parts.size(), P.dress.size()])
+	P.set_meta("sections", sec)
 	return P
 
 
@@ -624,7 +638,7 @@ static func stairs_into(m: EmpireKit.Mesher) -> void:
 
 ## The stairs' mesh (CosmosStation adds it - "PalaceStairs" - to a palace, a built one too).
 static func stairs_mesh() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m := SEC.mesher("stairs")
 	stairs_into(m)
 	return m.commit()
 
@@ -801,7 +815,12 @@ static var _lamp: ArrayMesh
 
 ## The column every colonnade's made of: 1 high (scaled by its height), its foot at its origin - a plinth, the red
 ## shaft tapering down to its foot, a lit collar, the black cushion capital between gold rings, the abacus.
-static func column_mesh() -> ArrayMesh:
+static func column_mesh() -> Mesh:
+	if SEC.on():
+		return SEC._kept("palace_column", func() -> EmpireKit.Mesher:
+			var cm := SEC.mesher("columns", false, true)
+			column_into(cm, Transform3D.IDENTITY)
+			return cm)
 	if _column == null:
 		var m := EmpireKit.Mesher.new()
 		column_into(m, Transform3D.IDENTITY)
@@ -824,7 +843,9 @@ static func column_into(m: EmpireKit.Mesher, xf: Transform3D) -> void:
 
 
 ## A lamp: a small bright box (1 m; scaled).
-static func lamp_mesh() -> ArrayMesh:
+static func lamp_mesh() -> Mesh:
+	if SEC.on():
+		return SEC.box_mesh(Vector3.ONE)
 	if _lamp == null:
 		var b := BoxMesh.new()
 		b.size = Vector3.ONE
@@ -837,15 +858,24 @@ static func lamp_mesh() -> ArrayMesh:
 ## Morpheas: the whole station in one mesh (its parts, what's drawn, the columns, the lamps as boxes) and its plan.
 static func build(seed: int, params: Dictionary) -> Dictionary:
 	var P := plan(seed, params)
-	var m := EmpireKit.Mesher.new()
+	var m := SEC.mesher("body")
 	bake_into(m, P, true)
-	return {"mesh": m.commit(), "plan": P, "reach": P.reach}
+	var out := {"mesh": m.commit(), "plan": P, "reach": P.reach}
+	if SEC.is_rec(m):
+		out["ecm"] = SEC.model("Palace station", [m])
+	return out
 
 
 ## The plan's parts and its drawing into Mesher `m` (`all`: the columns and lamps too - the game's are MultiMeshes).
 static func bake_into(m: EmpireKit.Mesher, P: Plan, all: bool) -> void:
 	var zone := {"hull": Z_MAIN, "paint": Z_RED, "dark": Z_IRON, "lights": Z_LAMP, "glow": Z_LAMP, "trim": Z_GOLD, "paint2": Z_TEAL, "steel": Z_STEEL}
-	for p in P.parts:
+	var sec: Array = P.get_meta("sections", [])
+	var si := 0
+	for pi in P.parts.size():
+		var p: Array = P.parts[pi]
+		while si < sec.size() and pi >= int(sec[si][1]):
+			si += 1
+		SEC.part(m, "body" if si >= sec.size() or si == 0 else "palace#" + str(sec[si][0]))
 		if str(p[3]) == "ghost":
 			continue
 		var xf: Transform3D = p[2]
@@ -854,12 +884,20 @@ static func bake_into(m: EmpireKit.Mesher, P: Plan, all: bool) -> void:
 			0: m.box(sz, xf, zone.get(p[3], Z_MAIN))
 			1: m.cyl(xf * Vector3(0, -sz.y * 0.5, 0), xf * Vector3(0, sz.y * 0.5, 0), sz.z, sz.x, zone.get(p[3], Z_MAIN), p[4], true, p[5])
 			_: m.box(Vector3.ONE * sz.x * 1.6, xf, Z_LAMP)
-	for op in P.dress:
+	si = 0
+	for di in P.dress.size():
+		var op: Array = P.dress[di]
+		while si < sec.size() and di >= int(sec[si][2]):
+			si += 1
+		SEC.part(m, "body" if si >= sec.size() or si == 0 else "palace#" + str(sec[si][0]))
 		m.callv(op[0], op[1])
 	if all:
+		SEC.part(m, "stairs")
 		stairs_into(m)
+		SEC.part(m, "columns")
 		for c: Transform3D in P.columns:
 			column_into(m, c)
+		SEC.part(m, "lamps")
 		m.tone = EmpireKit.LAMP_OWN
 		for key in P.lamps:
 			m.tone = {"own": EmpireKit.LAMP_OWN, "green": EmpireKit.LAMP_GREEN, "red": EmpireKit.LAMP_RED, "white": EmpireKit.LAMP_WHITE, "blue": EmpireKit.LAMP_BLUE}[key]

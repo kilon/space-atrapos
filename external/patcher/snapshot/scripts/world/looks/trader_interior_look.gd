@@ -20,6 +20,9 @@ extends RefCounted
 
 ## Its properties are the ship's (EmpireHulls: its hull, its parts, what the rooms need of it - one set for the
 ## two: what's changed on the ship is changed in here, and back) and its own below (PROPS).
+## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the shell "body", each room's furniture a layer of its
+## own ("part:rooms#<room><deck>_<n>"; the mesh's meta "ec_model"); the layout - rooms, walls, blocks, doors - the same data.
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PROPS_FROM := "res://scripts/world/models/empire_hulls.gd"
 
 const SLICE := 1.0
@@ -945,7 +948,7 @@ static func _bulkhead(m: EmpireKit.Mesher, sec: Array, zs: float, z: float, y_lo
 ## The cockpit's furniture (lay "nose" `n`): the arrays of one mesh - EmpireHulls' "cockpit", the ship's own part
 ## (seen through its glass flying, walked round aboard).
 static func cockpit_arrays(n: Dictionary) -> Array:
-	var m := EmpireKit.Mesher.new()
+	var m := SEC.mesher("cockpit")
 	_cockpit(m, n)
 	return m.arrays()
 
@@ -1020,7 +1023,7 @@ static func _fill(a: Array, gap := -1.0) -> void:
 
 static func _mesh(lay: Dictionary, sill: float, z_aft: float, rhw: float, door_h := DOOR_H, v := {}) -> ArrayMesh:
 	v = values(v)
-	var m := EmpireKit.Mesher.new()
+	var m := SEC.mesher("body")
 	var hws: Array = lay["hws"]
 	var ceils: Array = lay["ceils"]
 	var z0: float = lay["z0"]
@@ -1108,7 +1111,10 @@ static func _mesh(lay: Dictionary, sill: float, z_aft: float, rhw: float, door_h
 		_furnish(m, lay, d["rooms"], d["hws"], d["ceils"], d["z0"], d["y"], d["blocks"], rhw, v)
 	lay.erase("level")
 	lay.erase("bar")
-	return m.commit()
+	var mesh := m.commit()
+	if SEC.is_rec(m):
+		mesh.set_meta("ec_model", SEC.model("Ship's insides", [m]))
+	return mesh
 
 
 ## (A mesh) Deck `k`'s shell (lay["decks"][k], over the lower deck): its floor - a slab as wide as it or the room
@@ -1277,7 +1283,9 @@ static func _engine_room(m: EmpireKit.Mesher, lay: Dictionary, ra: float, rb: fl
 static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Array, ceils: Array, z0: float, sill: float, blocks: Array, rhw: float, v: Dictionary) -> void:
 	var n := hws.size()
 	var nose: Dictionary = lay.get("nose", {})
-	for r in rooms:
+	for ri in rooms.size():
+		var r: Array = rooms[ri]
+		SEC.part(m, "rooms#%s%d_%d" % [str(r[0]).to_snake_case(), int(lay.get("level", 0)), ri])
 		var ra: float = r[1]
 		var rb: float = r[2]
 		var cockpit: bool = not nose.is_empty() and int(nose["k"]) == int(lay.get("level", 0)) and r == rooms[0]   # (the room the cockpit opens off)
@@ -2061,7 +2069,11 @@ static func _bay(m: EmpireKit.Mesher, lay: Dictionary, ra: float, rb: float, sil
 ## One leaf of the inner door (half the doorway wide, `ht` high; its inner edge at x 0, along +x): steel, a
 ## band of the accent, a small window, a handle.
 static func _leaf_mesh(ht: float, w := DOOR_HW) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	return SEC.cached("til_leaf|%s" % [[ht, w]], func() -> Mesh: return _leaf_mesh_made(ht, w)) as ArrayMesh
+
+
+static func _leaf_mesh_made(ht: float, w := DOOR_HW) -> ArrayMesh:
+	var m := SEC.mesher("leaf")
 	m.boxat(Vector3(w, ht, 0.07), Vector3(w * 0.5, ht * 0.5, 0), EmpireKit.STEEL)
 	for sz in [-1.0, 1.0]:
 		m.boxat(Vector3(w - 0.1, ht * 0.14, 0.012), Vector3(w * 0.5, ht * 0.32, sz * 0.04), EmpireKit.ACCENT)

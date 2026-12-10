@@ -669,7 +669,11 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 		body.set_meta("asset_joints", joints)
 	var out := {"legs": legs, "head": head, "tail": tail, "wings": wings, "tentacles": tentacles}
 	if not game:
-		attach(kit.groups, _bake(kit.pieces, _rests(kit.groups, body), true), mat)
+		var rests := _rests(kit.groups, body)
+		var bins := _join(kit.pieces, rests, true)
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (its ECurve cages: a layer a part - Morpheas, the tests)
+			body.set_meta("ec_model", ec_model(bins, rests, str(k.get("name", "creature"))))
+		attach(kit.groups, _meshes(bins), mat)
 		return out
 	if baked == null:   # (the first of its species: its meshes made on a worker, kept for the rest)
 		baked = Baked.new()
@@ -710,6 +714,21 @@ static func attach(groups: Array, made: Array, mat: Material) -> void:
 ## `pieces` joined into meshes, here and now: _join(), then _meshes().
 static func _bake(pieces: Array, rests: Array, by_part: bool) -> Array:
 	return _meshes(_join(pieces, rests, by_part))
+
+
+## The ECurve model of joined pieces `bins` (_join's, by part; their shapes' cages placed - `rests` each pivot's
+## place): a layer a part (the body's "body"), every object neutral, in the space the body hangs in.
+static func ec_model(bins: Array, rests: Array, name: String) -> Dictionary:
+	var objs: Array = []
+	for e: Array in bins:
+		var bin: CreatureMesh.Bin = e[2]
+		var part := str(e[1])
+		for c: Array in bin.get_meta("ec_cages", []):
+			var o: Dictionary = (c[0] as Dictionary).duplicate()
+			o["part"] = part
+			o["id"] = (part if part != "" else "body") + "/" + str(o["id"]).get_file()
+			objs.append([o, (rests[int(e[0])] as Transform3D) * (c[1] as Transform3D)])
+	return preload("res://scripts/world/life/creature_ec.gd").model(name, objs)
 
 
 ## (Any thread) `pieces` joined ([[pivot index, part id, CreatureMesh.Bin]...]): one a pivot - or, `by_part`, one

@@ -234,20 +234,14 @@ The "optimise" rule governs measuring; these are places to look first when it's 
   version pages easier to write.
 
 
-**6.5 Cyclops notes - watch the cost**
-- 5.2 MB of notes for 352 scripts, matched to hashes; every change to a noted file needs its notes rewritten
-  (`test_notes_current` fails until then). For a solo dev this is a tax on every edit. If it starts slowing changes
-  down, consider making stale notes a warning, not a failure, outside publishes.
-
-
 ## gi-release-and-marketing | Release and marketing
 
 
 **7.1 Build size - S**
 - Linux zip 115 MB, Windows 121 MB (p0054). export_presets.cfg includes `.json,.md,*.txt` - so all 58 MB of
-  data/patches, 6.2 MB of data/cyclops and data/scenarios.json ship in every download. Exclude data/patches/*.json
-  (or ship a stripped copy with summaries and steps only - the Patch Notes screen still works), and decide whether
-  Cyclops' notes belong in the player build. Likely saves 40-60 MB per download.
+  data/patches and data/scenarios.json ship in every download. Exclude data/patches/*.json
+  (or ship a stripped copy with summaries and steps only - the Patch Notes screen still works). (data/cyclops, 6.2 MB,
+  went with Cyclops on 2026-12-10.) Likely saves 40-60 MB per download.
 - The Web preset is still in export_presets.cfg (the no-web rule keeps it unless asked) - harmless, but remove it at
   some point to avoid an accidental web export.
 
@@ -827,12 +821,12 @@ want with the body, anything you want to survive the next generated rebuild.
 - No IK or retargeting: bone-by-bone keys.
 
 
-**4.4 Mods (scripts/core/mods.gd; the Mod Editor)**
+**4.4 Mods (scripts/core/mods.gd)**
 
 **How:** `user://mods/<id>/files/` is laid out like res:// and replaces files. `<file>.merge` deep-merges JSON. For
 example, `files/art/player_3d/model.json.merge` containing
-`{"materials": {"AUT_Armor": {"color": [0.2, 0.4, 0.8]}}}` recolours the automaton with a tiny patch. The Mod Editor
-saves Morpheas / ECurves models and Animation clips into the mod.
+`{"materials": {"AUT_Armor": {"color": [0.2, 0.4, 0.8]}}}` recolours the automaton with a tiny patch. (The Mod Editor, which
+saved Morpheas / ECurves models and Animation clips into a mod, was removed on 2026-12-10: a mod is made as a folder.)
 
 **Pros**
 - Shareable and separate from the game.
@@ -879,7 +873,7 @@ Use variants for characters.
 
 ## mc-the-interactive-tutorial-in | The interactive tutorial (in Morpheas)
 
-**To open it,** click the character icon in Morpheas's header, beside Cyclops's eye. Click it again, or Close, to hide
+**To open it,** click the character icon in Morpheas's header. Click it again, or Close, to hide
 it; it reopens where you were. A small panel sits over the viewport's corner (**Move** cycles corners). It has seven
 steps, and each outlines the control to use with a pulsing frame. A step finishes when you have actually done it
 (checked four times a second) and the next comes up. **Show me** opens the tab or panel involved; **Back** and

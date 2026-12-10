@@ -20,14 +20,7 @@ static var _chapter_of := {}        # section id -> chapter index
 
 ## Which section a tooltip's title points to: [keyword, section] (first match wins).
 const TOPICS := [
-	["Paint terrain", "level-tools"], ["Draw building", "level-tools"], ["Wall:", "level-tools"], ["Place ", "level-tools"],
-	["Erase", "level-tools"],
-	["Library", "zoo"], ["Save layout", "layouts"], ["Revert to generated", "layouts"],
-	["Brush", "level-tools"], ["Kind", "level-tools"], ["Exit the level editor", "level-editor"],
-	["Save to file", "data-editor"], ["Reload from file", "data-editor"], ["Back to the main menu", "data-editor"],
-	["Dialogue", "dialogue"], ["Speaker", "dialogue"], ["Line", "dialogue"], ["Add line", "dialogue"], ["Quest stages", "dialogue"],
-	["Quest", "quest"], ["Chapter", "quest"], ["Lore", "lore"], ["Interactions", "interactions"], ["citizen", "interactions"],
-	["Minoan words", "interactions"], ["Translation", "interactions"],
+	["Library", "zoo"],
 	["Characters", "zoo"], ["Ships", "zoo"], ["Stations", "zoo"], ["Planets", "zoo"], ["Buildings", "zoo"], ["Effects", "zoo"],
 ]
 

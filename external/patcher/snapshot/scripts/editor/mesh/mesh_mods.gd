@@ -1,6 +1,6 @@
 class_name MeshMods
 extends Node
-## The solids' modifier stacks (Morpheas's Modifiers tab draws them - ModifiersPanel). Any solid - an ECurve object,
+## The solids' modifier stacks (no UI since 2026-12-10 - a saved stack still worked out and shown). Any solid - an ECurve object,
 ## a mesh object, a generator's part - carries a list of modifiers worked out in order on top of its own mesh, which
 ## stays as it is and is edited as ever:
 ##   Boolean - Intersect, Union or Difference with another solid (its operand: hidden when picked, its eye in the card);

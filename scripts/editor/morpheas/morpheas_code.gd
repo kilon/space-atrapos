@@ -79,8 +79,8 @@ var _outline_auto := false
 
 func _fit() -> void:
 	var w := size.x
-	if w <= 0.0 or _outline_box == null or has_meta("cy_locked"):
-		return   # (Cyclops on: it lays the panel out itself - each change here re-wraps every line, ~55 ms a big file)
+	if w <= 0.0 or _outline_box == null:
+		return
 	if w < OUTLINE_FROM and _outline_box.visible:
 		toggle_outline()
 		_outline_auto = true
@@ -777,8 +777,6 @@ func goto_definition_at_caret() -> void:
 
 ## Ctrl+/: each caret's lines commented, or uncommented if they all were.
 func toggle_comment() -> void:
-	if has_meta("cy_locked"):
-		return
 	var c := edit()
 	if c == null:
 		return
@@ -911,8 +909,6 @@ func find_next(forward := true) -> bool:
 
 
 func replace_one() -> void:
-	if has_meta("cy_locked"):
-		return
 	var c := edit()
 	if c == null or not c.has_selection():
 		find_next(true)
@@ -931,8 +927,6 @@ func replace_one() -> void:
 
 ## Every match replaced: one undo step. Returns how many.
 func replace_all() -> int:
-	if has_meta("cy_locked"):
-		return 0
 	var c := edit()
 	if c == null:
 		return 0
@@ -1042,8 +1036,6 @@ func set_executing(path: String, line: int) -> void:
 
 ## Rewrites one line (1-based) of `path` as a single undo step (the inspector's edits of a constant).
 func rewrite_line(path: String, line: int, text: String) -> void:
-	if has_meta("cy_locked"):
-		return   # (Cyclops is on: the file stays as it is)
 	if not docs.has(path):
 		open_file(path)
 	var c := (docs[path] as Doc).edit
@@ -1060,7 +1052,7 @@ func rewrite_line(path: String, line: int, text: String) -> void:
 # --- Keys ----------------------------------------------------------------------------
 
 ## CodeEdit's own editing keys with Ctrl (undo, redo, cut, paste, a caret at the next match): the text box's, not
-## shortcuts of ours - only stopped while Cyclops has the file locked.
+## shortcuts of ours - only stopped while the file is locked (not editable).
 const NATIVE_EDITS := [KEY_Z, KEY_Y, KEY_X, KEY_V, KEY_D]
 
 
@@ -1070,9 +1062,9 @@ func key(k: InputEventKey) -> bool:
 	if c == null:
 		return false
 	var edits := ["code_comment", "code_replace", "code_duplicate", "code_lines_up", "code_lines_down"]
-	if has_meta("cy_locked") and not c.editable and (edits.any(func(id): return Keybinds.pressed_repeat(k, id))
+	if not c.editable and (edits.any(func(id): return Keybinds.pressed_repeat(k, id))
 			or (k.ctrl_pressed and k.keycode in NATIVE_EDITS)):
-		return true   # (Cyclops is on: nothing changes the file - these keys would)
+		return true   # (a locked file: nothing changes it - these keys would)
 	# (the keys: Keybinds' actions - Settings > Controls)
 	if Keybinds.pressed(k, "code_comment"):
 		toggle_comment()

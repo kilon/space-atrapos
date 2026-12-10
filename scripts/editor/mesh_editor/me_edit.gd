@@ -1,6 +1,6 @@
 @abstract
 extends "res://scripts/editor/mesh_editor/me_files.gd"
-## MeshEditor 4/7 - edit mode and its tools (extrude, delete, merge, symmetrize...), transforms (G / R / S), the knife,
+## MeshEditor 4/7 - edit mode and its tools (extrude, delete, merge, symmetrize...), transforms (G / R / S), the old knife (unreachable),
 ## dissolve, symmetrize topology.
 ## MeshEditor is one class in a chain of files, each extending the one before (scripts/editor/mesh_editor/):
 ## me_base < me_model < me_files < me_edit < me_input < me_screen < mesh_editor.gd - the class the scene uses.
@@ -689,24 +689,23 @@ func _sym_ref() -> void:
 ## object mode, the points in edit mode - with the mouse; `axis`: a locked
 ## direction (world) for a move.
 func begin_transform(kind: String, axis := Vector3.ZERO) -> void:
+	if curve_tools and curve_tools.ec_edit and mode == "object":
+		curve_tools.begin_xf(kind, axis, _mouse, "gizmo" if bool(get("_gizmo_drag")) else "")   # (ECurves' Edit mode: its cage's points)
+		return
 	_cancel_xf()
 	var x := {"kind": kind, "axis": -1, "dir": axis, "m0": _mouse}
 	if mode == "object":
 		if part == null or kind in ["SPH", "CRV", "FLT"]:
 			return   # (spherize: points - edit mode)
 		x["orig"] = part.global_transform
-		x["pivot"] = part.global_position
 		# (every selected solid moves; a part - a group - whose solids are all selected moves as one)
 		var nodes := xf_nodes()
 		var origs := []
-		var mid := Vector3.ZERO
 		for n: Node3D in nodes:
 			origs.append(n.global_transform)
-			mid += n.global_position
 		x["nodes"] = nodes
 		x["origs"] = origs
-		if nodes.size() > 1 or nodes[0] != part:
-			x["pivot"] = mid / nodes.size()
+		x["pivot"] = xf_centre(nodes)   # (the objects' own middle - their nodes often sit at the world's origin)
 	else:
 		if em == null:
 			return
@@ -843,6 +842,8 @@ func _xf_update() -> void:
 				d = view.on_line(m, pivot, lock) - view.on_line(m0, pivot, lock)
 			else:
 				d = view.on_view_plane(m, pivot) - view.on_view_plane(m0, pivot)
+			if mode == "object" and curve_tools and curve_tools.has_method("snap_object_move"):
+				d = curve_tools.snap_object_move(xf, d)   # (Snap enable: onto other objects' vertices, lined up with them - §4.5)
 			t = Transform3D(Basis(), d)
 			view.hint = (view.hint if xf.has("plane") else "") + "Move  %.3f, %.3f, %.3f" % [d.x, d.y, d.z]
 		"R":
@@ -930,6 +931,31 @@ func confirm_transform() -> void:
 		_edit_done(x["name"], x["snap"])
 		return
 	_edit_done({"G": "Move", "R": "Rotate", "S": "Scale", "SPH": "Spherize", "CRV": "Curve deform", "FLT": "Flatten"}.get(x["kind"], "Edit"), x["snap"])
+
+
+## The middle of what an object-mode transform moves: the centre of the nodes' meshes' bounds in
+## the world (an ECurve object's node sits at its layer's origin, its points carry the place);
+## the nodes' positions only when nothing has a mesh.
+func xf_centre(nodes: Array) -> Vector3:
+	var box := AABB()
+	var got := false
+	var mid := Vector3.ZERO
+	for n: Node3D in nodes:
+		if n == null or not is_instance_valid(n):
+			continue
+		mid += n.global_position
+		var vis: Array = [n] if n is VisualInstance3D else []
+		vis.append_array(n.find_children("*", "VisualInstance3D", true, false))
+		for v: VisualInstance3D in vis:
+			var b := v.get_aabb()
+			if b.size == Vector3.ZERO and b.position == Vector3.ZERO:
+				continue
+			b = v.global_transform * b
+			box = b if not got else box.merge(b)
+			got = true
+	if got:
+		return box.get_center()
+	return mid / maxf(1.0, float(nodes.size())) if not nodes.is_empty() else (part.global_position if part else Vector3.ZERO)
 
 
 ## What an object-mode transform moves: the selected parts - each part (a group of solids) whose
@@ -1023,7 +1049,7 @@ var _edit_count := 0    # (each edit: the mirror maps made again when next neede
 var _sel_version := 0     # (each selection change or edit: the selection's frame worked out again when next needed)
 
 
-# --- the knife (K) -------------------------------------------------------------------
+# --- the knife (no button or key since 2026-12-10: loop cut replaces it - its state kept for running objects) ---
 # Click points on the surface: the cut runs over the faces between them (each click snaps
 # to a face's corner or the middle of a side when near - Ctrl: not); Enter or Space cuts,
 # Backspace takes the last point back, Esc or a right click stops. Shift+K cuts right
@@ -1036,16 +1062,6 @@ var knife := {}
 var _knife_centre := Vector3.ZERO
 var _ngons_btn: Button
 const SNAP_PX := 14.0
-
-
-## The knife's toolbar button.
-func _knife_button() -> Button:
-	var b := Button.new()
-	b.name = "KnifeButton"
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(func(): begin_knife())
-	return EditorIcons.dress(b, "m_knife", EditorIcons.tip("Knife", Keybinds.ref("ec_knife") + " / " + Keybinds.ref("ec_knife_through"),
-		"Edit mode: cuts the faces along a path - click points on the surface (each snaps to a corner\nor the middle of a side nearby; Ctrl: no snapping), Enter or Space cuts, Backspace takes the\nlast point back, Esc or right-click stops. Shift+K cuts right through the ECurve object, front and back."))
 
 
 ## The faces / triangles view toggle's button (pressed: every triangle's edges shown).

@@ -443,18 +443,6 @@
 		"fps": 1115.7,
 		"p95_ms": 1.02
 	},
-	"talos: chapters": {
-		"fps": 1980.6,
-		"p95_ms": 0.61
-	},
-	"talos: citizens": {
-		"fps": 1487.2,
-		"p95_ms": 0.78
-	},
-	"talos: dialogue": {
-		"fps": 1347.8,
-		"p95_ms": 0.88
-	},
 	"talos: effects editor": {
 		"fps": 1202.1,
 		"p95_ms": 1.02
@@ -506,10 +494,6 @@
 	"talos: library, asset browser": {
 		"fps": 1458.7,
 		"p95_ms": 0.74
-	},
-	"talos: lore": {
-		"fps": 1977.4,
-		"p95_ms": 0.61
 	},
 	"talos: morpheas": {
 		"fps": 956.9,

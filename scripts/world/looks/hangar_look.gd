@@ -15,6 +15,9 @@ extends RefCounted
 ## set for the two: the port fits the platform it's under, and the platform makes room for the port) and its own
 ## below (PROPS: the port's insides).
 const PROPS_FROM := "res://scripts/world/space/cosmos_station.gd"
+## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the hall, the walls and each room a layer of its own
+## (the Port's meta "ec_model"); the layout - rooms, walks, solids, seats - the same data.
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PROPS := [
 	["Hall", [
 		["hall_pillars", 1.0, 0.5, 3.0, "How far apart the hall's pillars stand (x their own)."],
@@ -221,7 +224,7 @@ class Port:
 	func make(holes: Array, seed: int) -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed
-		var m := EmpireKit.Mesher.new()
+		var m := SEC.mesher("rooms#hall") if not split else EmpireKit.Mesher.new()
 		if split:
 			_mm = Split.new()
 			_mm.tag = base
@@ -229,9 +232,11 @@ class Port:
 		var bright := float(EmpireKit.look(emp)["marble"]) > 0.3
 		var wall := EmpireKit.MAIN if bright else EmpireKit.IRON
 		_hall(m, rng, holes, wall)
+		SEC.part(m, "body")
 		_walls(m, wall)
 		for i in rooms.size():
 			var r: Dictionary = rooms[i]
+			SEC.part(m, "rooms#%s%d" % [str(r["kind"]), i])
 			_floor = _floors[i] if split else ""
 			match str(r["kind"]):
 				"services": _services(m, r)
@@ -239,11 +244,17 @@ class Port:
 				"lounge": _lounge(m, rng, r)
 				"offices": _offices(m, rng, r)
 				_: _stores(m, rng, r)
+		SEC.part(m, "terminals")
 		for t in terminals:
 			_floor = base
 			_terminal(m, t[4], t[3])
 		if not split:
 			mesh = m.commit()
+			if SEC.is_rec(m):
+				var names := {"rooms#hall": "Hall", "body": "Walls", "terminals": "Terminals"}
+				for i in rooms.size():
+					names["rooms#%s%d" % [str(rooms[i]["kind"]), i]] = str(rooms[i]["name"])
+				set_meta("ec_model", SEC.model("Port", [[m, {"names": names}]]))
 		else:
 			for id: String in _mm.by:
 				parts[id] = (_mm.by[id] as EmpireKit.Mesher).commit().surface_get_arrays(0)   # (as the game's mesh holds them)

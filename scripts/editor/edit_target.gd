@@ -1,8 +1,8 @@
 class_name EditTarget
 extends RefCounted
 ## Where Talos's tools (the mesh and animation editors) read and save: the game
-## itself (res://, when it runs from its project folder) or a mod (the Mod Editor
-## sets `mod_id`: user://mods/<id>/files/, laid out like the game - Mods lays it
+## itself (res://, when it runs from its project folder) or a mod (the Live Editor's
+## target sets `mod_id`: user://mods/<id>/files/, laid out like the game - Mods lays it
 ## over the game as it starts).
 ##   EditTarget.write_path("res://art/x.glb")  -> where saving x.glb goes now
 ##   EditTarget.read_path("res://art/x.glb")   -> the mod's copy if it has one, else the game's

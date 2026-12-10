@@ -31,6 +31,12 @@ const OVERLAP := 0.4         # a stage still in the one before it, fully out
 const CABLE_R := 0.01        # the hoist cables' radius
 const SIZE := Vector3(2.2, 1.9, 3.0)   # the container's (x across, y up, z its length) - container_look.gd's SIZE
 
+## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the housing (body) and each moving piece, at rest
+## (stages in, the trolleys and the spreader at the housing's outer end, the spreader all the way up).
+const PEC := "res://scripts/world/models/props_ec.gd"
+const LAYERS := [["body", "Housing"], ["part:runway", "Runway"], ["part:stage#*", "Stages"], ["part:trolley#*", "Trolleys"],
+	["part:spreader", "Spreader"], ["part:jaws#*", "Jaws"], ["part:cable#*", "Cables"]]
+
 static var _cache := {}      # (built once a size: shared)
 
 
@@ -58,8 +64,9 @@ static func build(_seed := 0, params := {}) -> Dictionary:
 	var lh := float(params.get("lh", 3.45))
 	var n := int(params.get("n", 3))
 	var rw: Array = params.get("runway", [])
-	var key := "%.2f/%.2f/%s/%.2f/%d/%s" % [h, w, str(size), lh, n, str(rw)]
-	if _cache.has(key):
+	var key: String = "%.2f/%.2f/%s/%.2f/%d/%s" % [h, w, str(size), lh, n, str(rw)] + load(PEC).tag()
+	var keep := not bool(params.get("uncached", false))   # (uncached: a worker's build - props_ec.soon keeps it)
+	if keep and _cache.has(key):
 		return _cache[key]
 	var f := frame(h, w, size)
 	var out := f.duplicate()
@@ -75,7 +82,10 @@ static func build(_seed := 0, params := {}) -> Dictionary:
 	out["jaws_p"] = _jaws(f, size, 1.0)
 	out["jaws_n"] = _jaws(f, size, -1.0)
 	out["cable"] = _cable()
-	_cache[key] = out
+	if (out["housing"] as Resource).has_meta("ec_objects"):
+		out["model"] = _model(out, f)
+	if keep:
+		_cache[key] = out
 	return out
 
 
@@ -84,7 +94,7 @@ static func build(_seed := 0, params := {}) -> Dictionary:
 ## drums and their motors outside the rails beside it, two rams along the rails' outer faces that run the stages out, a
 ## red warning lamp, amber lamps at the rails' outer ends. Nothing past its inner end (it stands against the hold's wall).
 static func _housing(f: Dictionary, size: Vector3, lh: float) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var rt: float = f["rail_top"]
 	var rb: float = f["rail_bot"]
 	var zi: float = f["zi"]
@@ -121,13 +131,13 @@ static func _housing(f: Dictionary, size: Vector3, lh: float) -> ArrayMesh:
 	m.tone = EmpireKit.LAMP_RED
 	m.boxat(Vector3(0.02, 0.04, 0.24), Vector3(-lh + 0.16, eb + 0.06, 0), EmpireKit.LAMP)
 	m.tone = 0.0
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## A stage: its two rails (a little inside the one before), a collar at its outer end; the last one's end striped, an
 ## amber lamp under its tip.
 static func _stage(f: Dictionary, lh: float, k: int, last: bool) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var s := STAGE_INSET * (k + 1)
 	var rt: float = float(f["rail_top"]) - s
 	var rb: float = float(f["rail_bot"]) + s
@@ -144,12 +154,12 @@ static func _stage(f: Dictionary, lh: float, k: int, last: bool) -> ArrayMesh:
 			m.tone = EmpireKit.LAMP_OWN
 			m.boxat(Vector3(0.06, 0.012, rw - 0.03), Vector3(-0.16, rb - 0.006, sz * zm), EmpireKit.LAMP)
 			m.tone = 0.0
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## A pair of trolleys (one under each rail, at x 0): their blocks, their wheels' axles, the cables' sheaves.
 static func _trolley(f: Dictionary) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var rb: float = f["rail_bot"]
 	var zi: float = float(f["zi"]) + 0.01
 	var zo: float = float(f["zo"]) - 0.01
@@ -159,13 +169,13 @@ static func _trolley(f: Dictionary) -> ArrayMesh:
 		for x in [-0.1, 0.1]:
 			m.cyl(Vector3(x, rb - 0.012, sz * zi), Vector3(x, rb - 0.012, sz * zo), 0.018, 0.018, EmpireKit.STEEL, 8)
 		m.boxat(Vector3(0.12, 0.012, zo - zi - 0.02), Vector3(0, rb - TROLLEY_H - 0.004, sz * zm), EmpireKit.ACCENT)
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## The spreader (its origin at its bottom middle, on a container's roof): two cross bars over the load's ends (hazard
 ## stripes on their ends' faces), the spine between them clear of the roof's lifting eyes, its lamps.
 static func _spreader(f: Dictionary, size: Vector3) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var cx: float = f["cross"]
 	var hz := size.x * 0.5 + 0.03
 	for sx in [-1.0, 1.0]:
@@ -182,26 +192,26 @@ static func _spreader(f: Dictionary, size: Vector3) -> ArrayMesh:
 	for sz in [-1.0, 1.0]:
 		m.boxat(Vector3(0.16, 0.02, 0.006), Vector3(0, 0.03 + sh * 0.5, sz * 0.153), EmpireKit.LAMP)
 	m.tone = 0.0
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## The jaws on one side (`sz` +1 / -1): a jaw at each end, hung under the cross bar's end down the load's flank, its twist
 ## pin into the top corner casting's slot; a hazard band on its face.
 static func _jaws(f: Dictionary, size: Vector3, sz: float) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var cx: float = f["cross"]
 	var zi := size.x * 0.5 + 0.018
 	for sx in [-1.0, 1.0]:
 		m.boxat(Vector3(0.14, JAW_DROP, 0.03), Vector3(sx * cx, -JAW_DROP * 0.5, sz * (zi + 0.015)), EmpireKit.STEEL)
 		m.boxat(Vector3(0.08, 0.05, 0.022), Vector3(sx * cx, -0.11, sz * (zi - 0.009)), EmpireKit.IRON)   # (its twist pin)
 		m.boxat(Vector3(0.1, 0.04, 0.004), Vector3(sx * cx, -JAW_DROP + 0.05, sz * (zi + 0.032)), EmpireKit.HAZARD)
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## A runway rail (its origin at its middle, on the hatch's sill height - y as the frame's): a beam along the ship (z)
 ## `length` long, fixed under the ceiling `gap` over the rails' top, a hanger every 1.5 m; the bridge rides under it.
 static func _runway(f: Dictionary, length: float, gap: float) -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var rt: float = f["rail_top"]
 	var bt := minf(gap, 0.12)
 	m.boxat(Vector3(0.16, bt, length), Vector3(0, rt + bt * 0.5 + 0.002, 0), EmpireKit.IRON)
@@ -211,11 +221,37 @@ static func _runway(f: Dictionary, length: float, gap: float) -> ArrayMesh:
 			m.boxat(Vector3(0.1, gap - bt, 0.1), Vector3(0, rt + bt + (gap - bt) * 0.5, -length * 0.5 + 0.1 + k * (length - 0.2) / maxf(int(length / 1.5), 1)), EmpireKit.STEEL)
 	for sz in [-1.0, 1.0]:   # (its end stops, hazard-striped)
 		m.boxat(Vector3(0.18, bt, 0.06), Vector3(0, rt + bt * 0.5, sz * (length * 0.5 - 0.03)), EmpireKit.HAZARD)
-	return m.commit()
+	return load(PEC).commit(m)
 
 
 ## A hoist cable a metre long, down from its origin (scaled to its length).
 static func _cable() -> ArrayMesh:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	m.cyl(Vector3.ZERO, Vector3(0, -1, 0), CABLE_R, CABLE_R, EmpireKit.STEEL, 6)
-	return m.commit()
+	return load(PEC).commit(m)
+
+
+## (ECurves) The arm's ECM at rest: the housing the body, each moving piece a layer of its own placed as CargoArm._pose
+## puts it with the stages in and the spreader all the way up (x 0: the housing's outer end).
+static func _model(out: Dictionary, f: Dictionary) -> Dictionary:
+	var at := func(p: Vector3) -> Dictionary: return {"xf": Transform3D(Basis(), p), "pivot": {"at": p, "moves": "slide"}}
+	var cx := float(f["cross"])
+	var su := float(f["su"])
+	var e: Array = [["body", "Housing", out["housing"]]]
+	if out.get("runway") is Mesh:
+		e.append(["part:runway", "Runway", out["runway"], {"part": "runway"}])
+	for k in (out["stages"] as Array).size():
+		e.append(["part:stage#%d" % k, "Stage %d" % (k + 1), out["stages"][k], at.call(Vector3.ZERO)])
+	for k in 2:
+		e.append(["part:trolley#%d" % k, "Trolley %d" % (k + 1), out["trolley"], at.call(Vector3(cx if k == 1 else -cx, 0, 0))])
+	e.append(["part:spreader", "Spreader", out["spreader"], at.call(Vector3(0, su, 0))])
+	e.append(["part:jaws#p", "Jaws +z", out["jaws_p"], at.call(Vector3(0, su, 0))])
+	e.append(["part:jaws#n", "Jaws -z", out["jaws_n"], at.call(Vector3(0, su, 0))])
+	var top := su + float(f["spread_t"])
+	var len := maxf(float(f["trolley_bot"]) - top, 0.01)
+	var cz := float(f["cable_z"])
+	for k in 4:
+		var p := Vector3(cx if k % 2 == 1 else -cx, float(f["trolley_bot"]), cz if k < 2 else -cz)
+		e.append(["part:cable#%d" % k, "Cable %d" % (k + 1), out["cable"], {"xf": Transform3D(Basis.from_scale(Vector3(1, len, 1)), p),
+			"pivot": {"at": p, "moves": "hoist"}}])
+	return load(PEC).model("cargo_arm", e)

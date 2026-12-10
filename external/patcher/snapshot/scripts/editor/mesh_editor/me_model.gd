@@ -26,6 +26,9 @@ func open(res_path: String) -> void:
 func _open(res_path: String, v := -1) -> void:
 	if _task >= 0:
 		return
+	if res_path.ends_with(".ecm.json"):
+		open_now(res_path, v)   # (an ECurve model: plain data - built here, its objects meshed on workers)
+		return
 	_pending_variant = _variant_to_open(res_path, v)
 	var file := _model_source(res_path, _pending_variant)
 	loading = true
@@ -37,6 +40,11 @@ func _open(res_path: String, v := -1) -> void:
 
 ## The same, on this thread (tests, and the Mod Editor when it must have it now).
 func open_now(res_path: String, v := -1) -> bool:
+	if res_path.ends_with(".ecm.json"):
+		var root := Node3D.new()
+		root.name = "Model"
+		_set_model(root, res_path)   # (its ECM built into it once it's in the view - CurveTools._open_ecm)
+		return true
 	_pending_variant = _variant_to_open(res_path, v)
 	var n := MeshIO.read(_model_source(res_path, _pending_variant))
 	if n == null:
@@ -134,8 +142,8 @@ func parts() -> Array:
 		return []
 	var out := []
 	for n in model.find_children("*", "MeshInstance3D", true, false):
-		if n.has_meta("weapons_of"):
-			continue   # (a model's weapons, hidden: TPose / set_weapons)
+		if n.has_meta("weapons_of") or n.has_meta("ec_view"):
+			continue   # (a model's weapons, hidden: TPose / set_weapons; a layer's boolean drawing - morpheas_ecm.gd)
 		if (n as MeshInstance3D).mesh != null:
 			out.append(n)
 	return out
@@ -304,7 +312,8 @@ const MESH_OBJECT := "mesh_object"
 
 ## Is `p` a mesh object (a plain mesh kept one - not an ECurve object)?
 static func is_mesh_object(p: Object) -> bool:
-	return p != null and is_instance_valid(p) and p is MeshInstance3D and (p as Node).has_meta(MESH_OBJECT) and not (p as Node).has_meta("curve_solid")
+	return p != null and is_instance_valid(p) and p is MeshInstance3D and (p as Node).has_meta(MESH_OBJECT) and not (p as Node).has_meta("curve_solid") \
+		and not (p as Node).has_meta("eco") and not (p as Node).has_meta("ec_reference")   # (ECurve objects and reference meshes: never edited as meshes)
 
 
 ## The parts of `ps` that aren't ECurve objects marked mesh objects (a generator's parts, a character's ink shells
@@ -355,6 +364,9 @@ func add_primitive(kind: String, at := Vector3.INF) -> MeshInstance3D:
 func duplicate_part() -> void:
 	if part == null:
 		return
+	if curve_tools and curve_tools.is_eco(part):
+		curve_tools.duplicate_objects()   # (ECurve objects: copies with ids of their own)
+		return
 	if mode == "edit":
 		_leave_edit(true)
 	var src := part
@@ -381,6 +393,9 @@ func duplicate_part() -> void:
 
 func delete_part() -> void:
 	if part == null:
+		return
+	if curve_tools and curve_tools.is_eco(part):
+		curve_tools.delete_objects()   # (every selected ECurve object, one undo step)
 		return
 	if mode == "edit":
 		_leave_edit(true)

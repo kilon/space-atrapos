@@ -1,6 +1,6 @@
 extends TestCase
 ## Every control you can use has a tooltip: each screen is built (the title menu
-## and its settings pages, Mods, Patch Notes, the Mod Editor, Talos and each of
+## and its settings pages, Mods, Patch Notes, Talos and each of
 ## its tools, the Live Editor's tabs over a game, the game's HUD, the Automaton,
 ## the Station Menu) and walked; a visible button, field, slider, list or tab
 ## bar with no tooltip fails with its path. Help lives in tooltips (no helper
@@ -176,7 +176,7 @@ func test_title_menu_and_settings() -> void:
 	await _frames()
 
 
-# --- Mods, Patch Notes, the Mod Editor -----------------------------------------
+# --- Mods, Patch Notes ---------------------------------------------------------
 
 func test_mods_screen() -> void:
 	var id := Mods.create("Tooltip Test Mod")
@@ -206,30 +206,6 @@ func test_patch_notes() -> void:
 	await _frames()
 
 
-func test_mod_editor() -> void:
-	var ed: Control = load("res://scenes/editor/mod_editor.tscn").instantiate()
-	tree.root.add_child(ed)
-	await _frames()
-	var out := {}
-	scan(ed, out)
-	var id: String = ed.new_mod("Tooltip Editor Mod")
-	await _frames()
-	scan(ed, out)
-	ed.override("res://data/themes.json")
-	await _frames()
-	scan(ed, out)
-	ed.dirty = false
-	for i in range(1, ed.TABS.size()):   # (the tools it embeds)
-		ed.show_tab(i)
-		await _frames(3)
-		scan(ed, out)
-	ed.show_tab(0)
-	_report("mod editor", out)
-	ed.queue_free()
-	await _frames()
-	Mods.remove(id)
-
-
 # --- Talos ----------------------------------------------------------------------
 
 func test_talos_tools() -> void:
@@ -243,7 +219,7 @@ func test_talos_tools() -> void:
 		host.show_tool(id)
 		await _frames(3)
 		var out := {}
-		var root: Node = host.tools.get(id, host.editor)
+		var root: Node = host.tools.get(id)
 		scan(root, out)
 		await _deeper(id, root, out)
 		_report("Talos: " + id, out)
@@ -271,10 +247,10 @@ func _deeper(id: String, t: Node, out: Dictionary) -> void:
 			await _frames()
 			scan(m, out)
 			t.select_part(t.parts()[0])
-			var pm: PopupPanel = t.menu(t.view.size * 0.5)
+			t.curve_tools.set_edit_mode(true)   # (ECurves' Edit mode: its toolbar's tools - no right-click menu since 2026-12-10)
 			await _frames()
-			scan(pm, out)
-			pm.hide()
+			scan(m, out)
+			t.curve_tools.set_edit_mode(false)
 			t.set_left_tab("shapes")
 			await _frames()
 			scan(m, out)
@@ -289,10 +265,6 @@ func _deeper(id: String, t: Node, out: Dictionary) -> void:
 			t.select_all(true)
 			await _frames()
 			scan(m, out)
-			pm = t.menu(t.view.size * 0.5)
-			await _frames()
-			scan(pm, out)
-			pm.hide()
 			t.toggle_edit()
 			t.set_left_tab("code")   # (the generators' tab)
 			await _frames()
@@ -471,7 +443,7 @@ func test_live_editor_tabs() -> void:
 
 
 ## Talos's tooltips show on every tool: their layer is Talos's own, never hidden with
-## the data editor when another tool shows (it was - and every other tool had none).
+## one tool when another shows.
 func test_talos_tooltips_show_on_every_tool() -> void:
 	var host: Control = load("res://scenes/editor/editor.tscn").instantiate()
 	tree.root.add_child(host)
@@ -479,11 +451,11 @@ func test_talos_tooltips_show_on_every_tool() -> void:
 		await tree.process_frame
 	check(host.tips != null and host.tips.get_parent() == host and host.get_meta("tip_scope") == host.tips, "Talos's say over the tooltips (their docs)")
 	check(PinTips.one() != null and tree.root.get_children().filter(func(n): return n is PinTips).size() == 1, "one tooltip for the whole game")
-	for id in TalosNav.TOOL_IDS + ["dialogue"]:
+	for id in TalosNav.TOOL_IDS:
 		host.show_tool(id)
 		await tree.process_frame
 		check(PinTips.one().visible and PinTips.one().is_inside_tree(), "%s: the tooltips' layer shows" % id)
-		check_eq(host.tips.screen_doc, str(host.DOCS.get("" if id == "dialogue" else id, "")), "%s: its tooltips link to its own help" % id)
+		check_eq(host.tips.screen_doc, str(host.DOCS.get(id, "")), "%s: its tooltips link to its own help" % id)
 	host.queue_free()
 	await tree.process_frame
 

@@ -291,7 +291,8 @@ static func make(p: Dictionary, radius: float, empire: String, seed: int, way: A
 	arr[Mesh.ARRAY_NORMAL] = nn
 	arr[Mesh.ARRAY_COLOR] = b.c
 	arr[Mesh.ARRAY_INDEX] = b.ix
-	return {"arrays": arr, "solids": b.solids, "cranes": cranes, "lamps": lamps, "tris": b.ix.size() / 3}
+	arr = load("res://scripts/world/life/town_ec.gd").look_arrays(arr, {}, "harbour")   # (as ECurve cages when CosmosTown.use_ec - track D3)
+	return {"arrays": arr, "solids": b.solids, "cranes": cranes, "lamps": lamps, "tris": (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3}
 
 
 static func _jar(b: _B, at: Vector3, h: float) -> void:
@@ -334,4 +335,4 @@ static func crane(empire: String) -> Array:
 	arr[Mesh.ARRAY_NORMAL] = b.n
 	arr[Mesh.ARRAY_COLOR] = b.c
 	arr[Mesh.ARRAY_INDEX] = b.ix
-	return arr
+	return load("res://scripts/world/life/town_ec.gd").look_arrays(arr, {}, "crane")   # (as an ECurve cage when CosmosTown.use_ec - track D3)

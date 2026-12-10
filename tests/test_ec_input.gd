@@ -1,0 +1,190 @@
+extends "res://tests/curve_case.gd"
+## The ECurves editor's mouse and registry (design.md §4.6, §11): a double-click on selected faces extrudes them (one
+## undo step), on an unselected face it only selects, on a vertex or an edge it adds nothing; a right-click opens no
+## menu and cancels what runs; every action of ec_actions.gd has a key or a place; every tool the old right-click menu
+## had is mapped to an action or a place, or listed as removed.
+
+const A := preload("res://scripts/editor/ecurve/ec_actions.gd")
+## The old right-click menu's categories and tools (me_input.gd's MENU_CATS before 2026-12-10).
+const OLD_MENU := ["Select", "Object mode", "Edit mesh", "Auto select", "Vertex select", "Edge select", "Face select", "Invert selection",
+	"Material island", "Transform", "Move", "Turn", "Scale", "Smart axis move", "Perspective move", "Show the gizmo", "Hide the gizmo",
+	"Add", "Line", "Spline", "Circle", "Arc", "Rectangle", "Polygon", "Duplicate", "Extrude & cut", "Extrude", "Push / pull", "Inset",
+	"Knife", "Loop cut", "Subdivide", "Unsubdivide", "Fillet", "Offset edge", "Bridge edge", "Connect vertices", "Revolve", "Loft",
+	"Sweep", "Pipe", "Fill", "Merge & delete", "Merge", "Auto merge", "Auto join", "Join edges", "Separate vertices", "Dissolve", "Delete",
+	"Booleans", "Union", "Difference", "Intersection", "Subtract edges", "Intersect edges", "Shape", "Spherize", "Curve deform", "Flatten",
+	"Smooth vertex", "Sharp vertex", "Manual vertex", "Simplify edge", "Reverse edge", "Close / open", "Radial array", "Normals",
+	"Flip normals", "Recalculate normals", "Symmetry", "Symmetrize", "Mirror", "Apply the mirror", "Proportional editing", "Falloff",
+	"Connected only", "Rig", "T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone",
+	"ECurve objects from", "Object", "Rename", "Hide / show", "Make ", "Convert", "Bake", "Remesh", "View", "Frame", "Front view",
+	"Side view", "Top view", "Perspective / orthographic", "Show triangles", "Show faces"]
+const PLACES := ["keys", "layers", "material tool", "view", "toolbar", "removed"]
+
+
+static func _popups(root: Node) -> int:
+	return root.find_children("*", "PopupPanel", true, false).filter(func(p): return (p as Window).visible).size()
+
+
+func test_double_click_extrudes_selected_faces() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	_edit(ed, n, 2)
+	await tree.process_frame
+	var fi := _front_face(ed, n)
+	var at := _face_at(ed, n, fi)
+	var faces0 := ECO.face_count(ECO_of(n))
+	# a double-click on a face that wasn't selected: it's selected, nothing else
+	var steps0 := _steps(ed)
+	_in(ed, _mouse_btn(at, true))
+	_in(ed, _mouse_btn(at, false))
+	_in(ed, _mouse_btn(at, true, MOUSE_BUTTON_LEFT, true))
+	_in(ed, _mouse_btn(at, false))
+	check(ct.op.is_empty(), "an unselected face double-clicked: no operation")
+	check_eq(ECO.face_count(ECO_of(n)), faces0, "nothing added")
+	check_eq(_steps(ed), steps0, "no undo step")
+	check(fi in ct.faces_selected(n), "the face selected")
+	# now it's selected: a double-click and a drag extrude it - one undo step
+	_in(ed, _mouse_btn(at, true))
+	_in(ed, _mouse_btn(at, false))
+	_in(ed, _mouse_btn(at, true, MOUSE_BUTTON_LEFT, true))
+	check(not ct.op.is_empty() and str(ct.op.get("name", "")) == "extrude", "a double-click on the selected face: extrude runs")
+	var was := at
+	for i in 5:
+		var p := at + Vector2(0, -12.0 * (i + 1)) + Vector2(8.0 * (i + 1), 0)
+		_in(ed, _motion(p, p - was))
+		was = p
+	_in(ed, _mouse_btn(was, false))
+	check(ct.op.is_empty(), "let go: done")
+	check_eq(ECO.face_count(ECO_of(n)), faces0 + 4, "one face extruded: four side quads")
+	check_eq(ECO.validate(ECO_of(n)), "", "valid, all quads")
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	ed.undo()
+	check_eq(ECO.face_count(ECO_of(n)), faces0, "undo: as before")
+	await _done(ed)
+
+
+func test_double_click_on_vertex_or_edge_adds_nothing() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	for kind in [0, 1]:
+		_edit(ed, n, kind)
+		await tree.process_frame
+		var h: Dictionary = {}
+		var at := Vector2.ZERO
+		var o := ECO_of(n)
+		for i in (o["p"] as PackedVector3Array).size():
+			at = _pt(ed, n, i)
+			h = ct.edit_hit(at, 0)
+			if not h.is_empty():
+				break
+		if kind == 1:
+			var k: Vector2i = ECO.edges(o)[0]
+			for kk in ECO.edges(o):
+				var mid: Vector2 = (_pt(ed, n, kk.x) + _pt(ed, n, kk.y)) * 0.5
+				if not ct.edit_hit(mid, 1).is_empty():
+					k = kk
+					at = mid
+					break
+		var pts0: int = (ECO_of(n)["p"] as PackedVector3Array).size()
+		var steps0 := _steps(ed)
+		for twice in 2:
+			_in(ed, _mouse_btn(at, true))
+			_in(ed, _mouse_btn(at, false))
+			_in(ed, _mouse_btn(at, true, MOUSE_BUTTON_LEFT, true))
+			_in(ed, _mouse_btn(at, false))
+		check(ct.op.is_empty(), "%s double-clicked: no operation" % ["a vertex", "an edge"][kind])
+		check_eq((ECO_of(n)["p"] as PackedVector3Array).size(), pts0, "%s double-clicked: no point added or taken" % ["a vertex", "an edge"][kind])
+		check_eq(_steps(ed), steps0, "no undo step")
+		ct.set_edit_mode(false)
+	await _done(ed)
+
+
+func test_right_click_cancels_and_opens_no_menu() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	var before := _popups(ed.get_tree().root)
+	# Object mode: a right-click in empty space - no menu
+	_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))
+	_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))
+	await tree.process_frame
+	check_eq(_popups(ed.get_tree().root), before, "a right-click opens no menu (Object mode)")
+	# Object mode: a move cancelled by a right-click
+	ed.select_part(n)
+	var x0: Transform3D = n.global_transform
+	ed._mouse = ed.view.project(n.global_position)
+	ed.begin_transform("G")
+	ed._mouse += Vector2(60, 0)
+	ed._xf_update()
+	check(not n.global_transform.is_equal_approx(x0), "moving")
+	_in(ed, _mouse_btn(ed._mouse, true, MOUSE_BUTTON_RIGHT))
+	_in(ed, _mouse_btn(ed._mouse, false, MOUSE_BUTTON_RIGHT))
+	check(ed.xf.is_empty() and n.global_transform.is_equal_approx(x0), "a right-click: the move cancelled")
+	# Edit mode: a move of the selection cancelled by a right-click; no menu
+	_edit(ed, n, 0)
+	ct.edit_select_all(true)
+	var o0 := ECO_of(n)
+	ct.begin_xf("G", Vector3.ZERO, Vector2(500, 350))
+	ed._mouse = Vector2(560, 330)
+	ct._op_motion(ed._mouse, false)
+	check(ECO_of(n)["p"] != o0["p"], "Edit mode: the points moving")
+	_in(ed, _mouse_btn(ed._mouse, true, MOUSE_BUTTON_RIGHT))
+	_in(ed, _mouse_btn(ed._mouse, false, MOUSE_BUTTON_RIGHT))
+	check(ct.op.is_empty() and ECO_of(n)["p"] == o0["p"], "a right-click: cancelled, the cage as it was")
+	await tree.process_frame
+	check_eq(_popups(ed.get_tree().root), before, "a right-click opens no menu (Edit mode)")
+	check(not ed.has_method("menu"), "the view's menu is gone")
+	await _done(ed)
+
+
+func test_every_action_has_a_key_or_a_place() -> void:
+	var keys := {}
+	for a in Keybinds.ACTIONS:
+		keys[str(a[0])] = true
+	var ids := {}
+	for e in A.entries():
+		var id := str(e[A.ID])
+		check(not ids.has(id), "%s: once" % id)
+		ids[id] = true
+		var k := str(e[A.KEY])
+		check((k != "" and keys.has(k)) or not (e[A.PLACES] as Array).is_empty(), "%s: a key or a place (%s, %s)" % [id, k, e[A.PLACES]])
+		if k != "":
+			check(keys.has(k), "%s: its key %s is a Keybinds action" % [id, k])
+		check(EditorIcons.get_icon(str(e[A.ICON])) != null, "%s: its icon %s" % [id, e[A.ICON]])
+		check(str(e[A.MODE]) in ["", "object", "edit"], "%s: its mode" % id)
+	check(not A.for_place("toolbar", "edit").is_empty() and not A.for_place("toolbar", "object").is_empty(), "the toolbar has tools in both modes")
+
+
+func test_every_old_menu_tool_mapped_or_removed() -> void:
+	var keys := {}
+	for a in Keybinds.ACTIONS:
+		keys[str(a[0])] = true
+	for name in OLD_MENU:
+		check(A.FORMER.has(name), "\"%s\" is accounted for" % name)
+		var to := str(A.FORMER.get(name, ""))
+		check(to in PLACES or not A.find(to).is_empty() or keys.has(to), "\"%s\" -> %s: an action, a key or a place" % [name, to])
+
+
+## The toolbar's ECurves buttons follow the mode and the selection: Object mode - the primitives; Edit mode - the tools,
+## Extrude enabled only with faces selected. Pressing one runs it (an undo step).
+func test_toolbar_from_the_registry() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ct._refresh_panel()
+	var row: Node = ed._toolbar   # (the registry's buttons straight in the tools' row - each wraps on its own)
+	check(row.get_node_or_null("Act_ec_add_box") != null, "Object mode: Add a box on the toolbar")
+	var steps0 := _steps(ed)
+	(row.get_node("Act_ec_add_box") as Button).pressed.emit()
+	var n: MeshInstance3D = ed.part
+	check(ct.is_eco(n) and _steps(ed) == steps0 + 1, "pressed: an ECurve object added, one undo step")
+	_edit(ed, n, 2)
+	ct.clear_sel()
+	ct._refresh_panel()
+	var ex: Button = row.get_node_or_null("Act_ec_extrude")
+	check(ex != null and ex.disabled, "Edit mode, no faces selected: Extrude there, disabled")
+	ct.edit_select_all(true)
+	ct._refresh_panel()
+	check(ex != null and is_instance_valid(ex) and not ex.disabled, "faces selected: enabled")
+	check(row.get_node_or_null("Act_ec_add_box") == null, "Edit mode: no Add a box")
+	await _done(ed)

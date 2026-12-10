@@ -1,7 +1,7 @@
 extends TestCase
 ## Mods: your changes to the game, any of it, laid over it as it starts - a mod's data,
 ## scripts and pictures replace the game's (a real start of the game with one turned
-## on); merge patches; the Mods screen and the Mod Editor; installing and sharing a mod
+## on); merge patches; the Mods screen; installing and sharing a mod
 ## as a zip. And Patch Notes off Talos, on the title screen.
 
 
@@ -105,33 +105,18 @@ func _initialize() -> void:
 	_cleanup([id])
 
 
-func test_mod_editor() -> void:
-	var ed: Control = load("res://scenes/editor/mod_editor.tscn").instantiate()
-	tree.root.add_child(ed)
+## The Mod Editor is gone (2026-12-10): no scene, no script, no button on the Mods screen.
+func test_no_mod_editor() -> void:
+	check(not ResourceLoader.exists("res://scenes/editor/mod_editor.tscn") and not ResourceLoader.exists("res://scripts/editor/mod_editor.gd"), "the Mod Editor gone")
+	var host := Control.new()
+	tree.root.add_child(host)
+	var s: Control = load("res://scripts/ui/mods_screen.gd").open_over(host)
 	await tree.process_frame
-	var id: String = ed.new_mod("Test Editor Mod")
-	check_eq(EditTarget.mod_id, id, "the tools save into the mod being made")
-	check(EditTarget.write_path("res://data/a.json").begins_with(Mods.files_dir(id)), "laid out like the game")
-	check(ed.override("res://data/themes.json"), "the game's file copied into the mod")
-	check(EditTarget.overridden("res://data/themes.json"), "the mod has its copy")
-	check_eq(FileAccess.get_file_as_string(EditTarget.read_path("res://data/themes.json")), FileAccess.get_file_as_string("res://data/themes.json"), "a true copy")
-	check(ed._code != null and ed._code.text.length() > 10, "opened as text")
-	ed._code.text = "{ broken"
-	check(ed.check_text("res://data/themes.json", ed._code.text).begins_with("JSON error"), "bad JSON caught")
-	check(ed.merge_patch("res://data/galaxy.json"), "a merge patch started")
-	check(ed.new_file("res://scripts/mod_new.gd"), "a new file")
-	ed.main_script()
-	check(str(Mods.info(id)["main"]) != "" and EditTarget.overridden(str(Mods.info(id)["main"])), "its own script made")
-	check_eq(ed.check_text("x.gd", "extends Node\nfunc f(:\n"), "The script doesn't compile - see the output (or Check) for the line.", "a script that doesn't compile caught")
-	expect_errors.append("Parse Error")
-	ed.dirty = false
-	var probs: PackedStringArray = ed.validate()
-	check(probs.is_empty(), "a fresh mod checks clean (%s)" % ", ".join(probs))
-	check(ed.get_node_or_null("%ModPicker") != null or ed.find_child("ModPicker", true, false) != null, "the mod picker")
-	ed.queue_free()
+	var named := s.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text in ["Mod Editor", "Edit"])
+	check(named.is_empty(), "no Mod Editor or Edit buttons on the Mods screen")
+	s.close()
 	await tree.process_frame
-	check_eq(EditTarget.mod_id, "", "leaving it, the tools save into the game again")
-	_cleanup([id])
+	host.queue_free()
 
 
 func test_mods_screen_and_patch_notes() -> void:
@@ -157,6 +142,6 @@ func test_mods_screen_and_patch_notes() -> void:
 		if t is Array:
 			ids.append(t[0])
 	check(not "svg" in ids and not "patcher" in ids, "Talos: no SVG editor, no Versions")
-	check("morpheas" in ids and "anim" in ids and not "mesh" in ids, "Talos: Morpheas (with its modelling, ECurves) and the animation editor")
+	check(ids == ["morpheas", "anim", "fx"], "Talos: Morpheas (with its modelling, ECurves), the animation editor and the effects editor - nothing else (%s)" % str(ids))
 	check(not ResourceLoader.exists("res://scripts/editor/svg_editor.gd"), "the SVG editor gone")
 	_cleanup([id])

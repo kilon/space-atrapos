@@ -18,6 +18,7 @@ const GLINTS := 420             # glints at once
 const STREAM_SPEED := 120.0     # m/s
 const SKY := preload("res://shaders/world/solar_sky.gdshader")
 const STATIC := preload("res://shaders/world/solar_static.gdshader")
+const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages - switched off: fx_ec.on())
 
 const PROPS := [
 	["Sky", [
@@ -154,10 +155,17 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 	gl.amount = maxi(4, roundi(GLINTS * float(P.get("glint_amount", 1.0))))
 	gl.lifetime = 0.16 * float(P.get("glint_life", 1.0))
 	gl.process_material = gm
-	var q := QuadMesh.new()
-	q.size = Vector2(0.05, 0.05) * float(P.get("glint_size", 1.0))
-	q.material = _glow_mat(Color(0.75, 1.0, 0.92, 0.9), float(P.get("glint_brightness", 1.0)), true)
-	gl.draw_pass_1 = q
+	var gsize := Vector2(0.05, 0.05) * float(P.get("glint_size", 1.0))
+	var gmat := _glow_mat(Color(0.75, 1.0, 0.92, 0.9), float(P.get("glint_brightness", 1.0)), true)
+	if FX.on():   # (ECurve: the draw pass a card cage of its own - the particles stay particles)
+		var gq := FX.own_card(gsize, "fx.glow")
+		gq.surface_set_material(0, gmat)
+		gl.draw_pass_1 = gq
+	else:
+		var q := QuadMesh.new()
+		q.size = gsize
+		q.material = gmat
+		gl.draw_pass_1 = q
 	gl.local_coords = true   # (they stay where they flashed on the ground - the world under you moves in the system's frame)
 	gl.visibility_aabb = AABB(Vector3(-area - 4, -3, -area - 4), Vector3(area * 2 + 8, 6, area * 2 + 8))
 	gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -175,9 +183,12 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 			tm.set_shader_parameter(key2[1], float(P[key2[0]]))
 	var st := MeshInstance3D.new()
 	st.name = "Static"
-	var sq := QuadMesh.new()
-	sq.size = Vector2(2.0, 2.0)
-	st.mesh = sq
+	if FX.on():
+		st.mesh = FX.card(Vector2(2.0, 2.0), "fx.glow")
+	else:
+		var sq := QuadMesh.new()
+		sq.size = Vector2(2.0, 2.0)
+		st.mesh = sq
 	st.material_override = tm
 	st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if screen:
@@ -191,6 +202,8 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 	root.set_meta("sky_k", float(P.get("sky_strength", 1.0)))
 	root.set_meta("static_k", float(P.get("static_strength", 1.0)))
 	pose(root, {"k": 1.0, "on_eyes": 1.0})
+	if FX.on():
+		root.set_meta("ec_model", FX.model_of(root, "Solar storm"))
 	return root
 
 
@@ -243,6 +256,10 @@ static func _hue(c: Color, turn: float, sat: float) -> Color:
 
 ## A streak: two thin strips crossed along Y (the way it flies - align_y).
 static func _streak_mesh(len_k: float, width_k: float, mat: Material) -> ArrayMesh:
+	if FX.on():   # (ECurve: the two strips one cage - fx_ec.strips)
+		var em := FX.strips([Vector3(0.012 * width_k, 0, 0), Vector3(0, 0, 0.012 * width_k)], 0.8 * len_k)
+		em.surface_set_material(0, mat)
+		return em
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var w := 0.012 * width_k

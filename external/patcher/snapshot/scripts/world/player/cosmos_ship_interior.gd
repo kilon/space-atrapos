@@ -396,7 +396,7 @@ func _container_mmi() -> MultiMeshInstance3D:
 	if own is Mesh:
 		mm.mesh = own
 	else:
-		var m := EmpireKit.Mesher.new()
+		var m := ShipInteriorLook.SEC.mesher("cargo")
 		ShipInteriorLook.container(m, Vector3.ZERO)
 		mm.mesh = m.commit()
 	var mmi := MultiMeshInstance3D.new()

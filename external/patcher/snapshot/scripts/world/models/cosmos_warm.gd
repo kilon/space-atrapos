@@ -131,7 +131,7 @@ var _now := ""
 const NAMES := {"_premerge": "people's meshes", "_sky": "the sky", "_terrain": "ground", "_caves": "caves", "_water": "seas",
 	"_atmosphere": "air", "_clouds": "clouds", "_weather": "weather", "_storms": "storms", "_gas": "gas giants", "_ring": "rings",
 	"_star": "stars", "_glow": "glows", "_jump": "the hyperdrive", "_engine": "engines", "_fx": "effects", "_fx_smoke": "smoke",
-	"_fx_debris": "debris", "_rocks": "rocks", "_deposit": "deposits", "_minoan": "Minoan ships", "_flora": "plants",
+	"_fx_debris": "debris", "_rocks": "rocks", "_deposit": "deposits", "_minoan": "Minoan ships", "_ecurve": "ECurve models", "_flora": "plants",
 	"_creature": "creatures", "_veins": "ore veins", "_underwater": "under the sea", "_hulls": "hulls",
 	"_premerged": "people's meshes", "_walker": "you", "_pirate": "pirates", "_citizen": "townspeople", "_town": "towns",
 	"_roads": "roads", "_loot": "loot", "_builds": "buildings", "_maps": "maps", "_morpheas": "Morpheas", "_text": "text"}
@@ -258,7 +258,7 @@ func _ready() -> void:
 		return
 	_queue.append(_premerge)   # (the people's merged meshes made on a worker meanwhile - _walker's merge was 0.8 s of the title)
 	_queue.append(_sky)
-	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _jump, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
+	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _jump, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _ecurve, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 	_total = _queue.size()
 
@@ -822,6 +822,18 @@ func _minoan() -> void:
 		_dest.add_child(mmi)
 
 
+func _ecurve() -> void:
+	# ECurve objects (design §5.3): the one shader their meshes wear (ec_material - each face's material a row of the
+	# table texture) and its see-through family, on the mesher's own vertex layout (CUSTOM0: the material's row; LODs).
+	var K: Script = load("res://scripts/world/ecurve/ec_kit.gd")
+	var MAT: Script = load("res://scripts/world/ecurve/ec_materials.gd")
+	var MESHER: Script = load("res://scripts/world/ecurve/ec_mesher.gd")
+	var o: Dictionary = K.box("warm", Vector3.ONE * 0.5, Transform3D.IDENTITY, {"round": 0.08, "level": 1, "mats": PackedStringArray(["empire.main"])})
+	var mesh: ArrayMesh = MESHER.to_mesh(MESHER.mesh_object(o)["surfaces"])
+	_put(mesh, MAT.palette_mat("minoa", "hull"), Vector3(-0.3, 0.7, 0), true)
+	_put(mesh, MAT.palette_mat("minoa", "glass"), Vector3(0.3, 0.7, 0))
+
+
 func _flora() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -997,6 +1009,7 @@ func _exit_tree() -> void:
 
 
 func _walker() -> void:
+	load("res://scripts/world/models/props_ec.gd").warm()   # (props_ec on: the props' cages the game would make in a frame, on workers now)
 	# The automaton on foot (its cel shaders, skinned, in this lighting).
 	if not Stage3D.has_model("player"):
 		return

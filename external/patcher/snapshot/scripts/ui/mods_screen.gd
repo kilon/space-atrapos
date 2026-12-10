@@ -1,11 +1,10 @@
 extends Control
 ## Mods (the title screen's Mods): every mod installed (user://mods/), each turned
 ## on or off, the turned-on ones in their order (a later one wins where two change
-## the same file); install one from a zip, share one as a zip, delete one, open
-## one in the Mod Editor. Mods load as the game starts: a change asks for a restart.
+## the same file); install one from a zip, share one as a zip, delete one. Mods
+## load as the game starts: a change asks for a restart.
 
 const ACCENT := Color(0.55, 0.85, 1.0)
-const EDITOR_SCENE := "res://scenes/editor/mod_editor.tscn"
 
 signal closed
 
@@ -32,7 +31,6 @@ func _ready() -> void:
 	var root := UI.modal(self, ACCENT, Vector2(1180, 760))
 	var h: Array = TalosNav.header("MODS", "your changes to the game - any of it - laid over it as it starts", ACCENT)
 	var header: HBoxContainer = h[0]
-	header.add_child(_btn("Mod Editor", "mod", "Make a new mod or change one: any of the game's files, its meshes and animations.", func(): open_editor("")))
 	if not OS.has_feature("web"):
 		header.add_child(_btn("Install", "open", "Installs a mod from a zip file (one shared with Export).", _install))
 		header.add_child(_btn("Folder", "docs", "Opens the mods' folder - a mod is a folder in it (mod.json, files/).", func():
@@ -87,7 +85,7 @@ func refresh() -> void:
 	for e in Mods.errors:
 		lines.append(e)
 	if mods.is_empty():
-		lines.append("No mods yet. Make one in the Mod Editor, or install one from a zip.")
+		lines.append("No mods yet. Install one from a zip, or make one in the mods' folder (Folder).")
 	elif Mods.active.is_empty():
 		lines.append("Running without mods.")
 	else:
@@ -146,7 +144,6 @@ func _row(m: Dictionary, on: PackedStringArray) -> Control:
 	if m["enabled"]:
 		row.add_child(_btn("", "up", "Earlier in the load order.", func(): Mods.move(id, -1); refresh()))
 		row.add_child(_btn("", "down", "Later in the load order (wins over the ones before it).", func(): Mods.move(id, 1); refresh()))
-	row.add_child(_btn("Edit", "tool", "Opens this mod in the Mod Editor.", func(): open_editor(id)))
 	if not OS.has_feature("web"):
 		row.add_child(_btn("Export", "export", "Saves this mod as a zip, to share (Install takes it).", func(): _export(id)))
 	row.add_child(_btn("Delete", "delete", "Deletes this mod and its files.", func():
@@ -161,13 +158,6 @@ func _btn(text: String, icon: String, help: String, cb: Callable) -> Button:
 	if text != "":
 		b.text = text
 	return b
-
-
-## The Mod Editor on mod `id` ("" - its own list: pick or make one).
-func open_editor(id: String) -> void:
-	var s: GDScript = load("res://scripts/editor/mod_editor.gd")
-	s.set("start_mod", id)
-	get_tree().change_scene_to_file(EDITOR_SCENE)
 
 
 func _file_dialog(mode: FileDialog.FileMode, title: String, cb: Callable) -> void:

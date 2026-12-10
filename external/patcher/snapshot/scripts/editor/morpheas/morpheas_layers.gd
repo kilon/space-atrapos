@@ -1,51 +1,77 @@
 extends VBoxContainer
-## Morpheas's Tools > Layers (since 2026-12-09 - it replaces the recipe's steps): the selected object's layers. An
-## object is one of the generator's parts (or an object of your own); its layers, top first:
-##   the ECurve objects made from it (Convert to ECurve object - the base layer's right-click menu: a copy of the part
-##   made an ECurve object, MorpheasModel.make_editable), each a layer of its own, in the order you drag them to;
-##   the base layer - the part as the code makes it (always there, at the bottom to start with).
-## The top layer that's on (its eye) is what shows: turn it off and the next one on below shows. With two or more on
-## the morph slider mixes them - 0 the bottom one on, 1 the top one: the bottom one's mesh moved toward each one above
-## it (every point to its nearest point on that layer's surface - LayerMorph, worked out on a worker; the slider then
-## just weighs blend shapes, at once). The state is the scene's layer record (MorpheasModel.layer_info()["layers"]:
-## {part path: {order: [names, bottom first - "" the base], off: [names], morph}}), saved with the recipe beside the
-## model; the base shown or not is the record's "taken" - so the game (Recipes.apply_layer) shows what Morpheas shows,
-## a morph too (Recipes.morph_part). Right-click a layer: Convert to ECurve object (the base), Delete layer, Revert
-## back to procedural (every ECurve layer of the object gone), Revert back to default (the base as the code makes
-## it). Changes are ECurves' undo steps. No class name: made by path (Morpheas._layers_tab).
+## Morpheas's Tools > Layers (rewritten 2026-12-10 - the quad-only ECurves, design external/reports/ecurve_quads §4.2,
+## §9.1): layers are collections. The open scene is an ECurve model (morpheas_ecm.gd: layers - Node3Ds, meta "ec_layer" -
+## of ECurve objects - MeshInstance3Ds, meta "eco"); this is its tree, the top layer first:
+##   a layer's row: its eye and lock, its name, its weight (a slider on the row: 0..1 - the layer blends the ones under
+##   it toward its own objects, matched by id with the same cage, like shape keys - ec_model.gd blend; one undo step a
+##   drag, the selection kept), its booleans (∪ positives, − negatives - red when one can't take part) and how many
+##   objects it holds;
+##   an object's row under it: its eye and lock, its name, its state (column 1, a drop-down: Neutral, Positive -
+##   unioned with the layer's other positives - or Negative - cut from them; red, with why, when it can't take part: an
+##   open object), its level (L0..L4) and "edited" when it differs from what its look made (a recipe override).
+## Click a row to select (Ctrl / Shift: more) - the same selection as the view's (a layer row: its objects); drag
+## objects between layers (their place in the world kept) and layers to reorder them; double-click or F2 renames. Each
+## row has a right-click menu (the only one left in the editor): a layer's - select its objects, rename, hide / show,
+## solo, duplicate, merge into the layer below, delete with its objects, new layer; an object's - a new layer of the
+## selection, move to a layer, hide / show, duplicate, delete, revert to generated, select its edges, rename (entries of
+## scripts/editor/ecurve/ec_actions.gd's places "layers_layer" / "layers_object" join them when it's there).
+## Under the tree, the selection's properties: name, state, level (0-4), smooth, mirror X / Y / Z, bone (a rigged
+## model), and a layer's part and pivot. A look not ported yet shows as a "Reference" layer of its meshes - shown, never
+## edited. Every change is one of ECurves' undo steps (the scene's layers and objects before and after it); booleans and
+## blends are worked out again on workers as you change them (morpheas_ecm.gd). A Layers tab built before this layout
+## (its meta "layout_v") builds itself again. No class name: made by path (Morpheas._layers_tab).
 
-const LM_PATH := "res://scripts/world/assets/layer_morph.gd"
-const MENU_CONVERT := 0
-const MENU_DELETE := 1
-const MENU_PROCEDURAL := 2
-const MENU_DEFAULT := 3
-const MENU_UP := 4
-const MENU_DOWN := 5
-## How often the morphs shown are checked against their layers (s).
-const CHECK_EVERY := 0.5
+const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
+const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
+const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
+const ACTIONS := "res://scripts/editor/ecurve/ec_actions.gd"
+## This tab's layout: a tab built with an older one (or none) builds itself again.
+const LAYOUT_V := 4
+const STATES := ["Neutral", "Positive", "Negative"]
+const STATE_ICONS := ["m_cv_ol_solid", "m_union", "m_difference"]
+const RED := Color(1.0, 0.36, 0.32)
+## How often the tree is checked against the scene (s).
+const CHECK_EVERY := 0.25
+## The weight sliders' column (px).
+const SLIDER_W := 150
+## A reference layer lists at most this many meshes.
+const REF_ROWS := 200
 
+# (members kept from the tab before 2026-12-10 - a live tab keeps its layout of members; unused ones marked)
 var m: Node                      # Morpheas
 var tree: Tree
 var head: Label
-var morph_row: HBoxContainer
-var morph: HSlider
-var morph_val: Label
+var morph_row: HBoxContainer     # (unused)
+var morph: HSlider               # (unused)
+var morph_val: Label             # (unused)
 var menu: PopupMenu
 var _sig := ""
-var _obj: Node3D                 # the object shown (a generator's part, or one of yours)
-var _menu_layer := ""
+var _obj: Node3D                 # (unused)
+var _menu_layer := ""            # (unused)
 var _t_check := 0.0
-var _jobs := {}                  # base path -> {task, out, sig}
+var _jobs := {}                  # (unused)
 
 
 func setup(host: Node) -> void:
 	m = host
-	add_to_group("live_settle")   # (LiveLink waits for its morphs' workers before a hot reload)
+	add_to_group("live_settle")   # (LiveLink waits for the meshing workers before a hot reload)
 	name = "Layers"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 4)
-	add_child(EditorIcons.tipped(UI.section("LAYERS"), EditorIcons.tip("Layers", "drag to reorder", "The selected object's layers, the top first: the ECurve objects made from it over its base (the\nobject as its code makes it). The top one on shows; right-click one for more.")))
+	_build()
+
+
+## The tab's pieces (made again from nothing - a tab built with an older layout).
+func _build() -> void:
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+	set_meta("layout_v", LAYOUT_V)
+	_sig = ""
+	MECM.warm_table()   # (before Morpheas's first build works out its keys)
+	custom_minimum_size.x = 380   # (name, eye, lock, then a state or a weight and a level: the Tools dock as wide as that)
+	add_child(EditorIcons.tipped(UI.section("LAYERS"), EditorIcons.tip("Layers", "drag · F2 · right-click", "The model's layers, the top one first, and the ECurve objects in each: eye, lock, name;\na layer's weight and booleans, an object's state (Neutral / Positive / Negative) and level.")))
 	head = UI.label("", 14, NeonTheme.TEXT_DIM)
 	head.name = "LayersHead"
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -53,66 +79,58 @@ func setup(host: Node) -> void:
 	tree = Tree.new()
 	tree.name = "LayerTree"
 	tree.hide_root = true
-	tree.columns = 1
-	tree.select_mode = Tree.SELECT_ROW
-	tree.focus_mode = Control.FOCUS_NONE
+	tree.columns = 3
+	tree.select_mode = Tree.SELECT_MULTI
+	tree.focus_mode = Control.FOCUS_CLICK
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tree.custom_minimum_size.y = 120
+	tree.custom_minimum_size.y = 200
 	tree.add_theme_font_size_override("font_size", 14)
 	tree.allow_rmb_select = true
+	tree.set_column_expand(0, true)
+	tree.set_column_expand(1, false)
+	tree.set_column_custom_minimum_width(1, 92)   # (an object's state; a layer's weight slider over this and the next)
+	tree.set_column_expand(2, false)
+	tree.set_column_custom_minimum_width(2, 58)
 	tree.button_clicked.connect(_on_button)
 	tree.item_mouse_selected.connect(_on_mouse)
+	tree.multi_selected.connect(_on_selected)
+	tree.item_edited.connect(_on_edited)
+	tree.item_activated.connect(_on_activated)
+	tree.gui_input.connect(_on_tree_key)
 	tree.set_drag_forwarding(_drag_data, _can_drop, _drop)
 	add_child(tree)
-	morph_row = HBoxContainer.new()
-	morph_row.name = "MorphRow"
-	morph_row.add_theme_constant_override("separation", 6)
-	var ml := UI.label("Morph", 14, NeonTheme.TEXT)
-	ml.tooltip_text = EditorIcons.tip("Morph", "", "Mixes the layers that are on: 0 the bottom one, 1 the top one - in between, the bottom one's shape\nmoved toward the ones above it.")
-	ml.mouse_filter = Control.MOUSE_FILTER_STOP
-	morph_row.add_child(ml)
-	morph = HSlider.new()
-	morph.name = "MorphSlider"
-	morph.min_value = 0.0
-	morph.max_value = 1.0
-	morph.step = 0.001
-	morph.value = 1.0
-	morph.focus_mode = Control.FOCUS_NONE
-	morph.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	morph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	morph.tooltip_text = ml.tooltip_text
-	morph.value_changed.connect(func(v): set_morph(v))
-	morph_row.add_child(morph)
-	morph_val = UI.label("1.00", 14, NeonTheme.TEXT_DIM)
-	morph_val.custom_minimum_size.x = 44
-	morph_row.add_child(morph_val)
-	add_child(morph_row)
-	# (the recipe's ways into the game, from the steps panel that's gone: the saved asset spawned, or applied wherever
-	# the game builds its generator)
 	var bar := HBoxContainer.new()
-	bar.name = "LayersGame"
+	bar.name = "LayersBar"
 	bar.add_theme_constant_override("separation", 4)
+	var nl := Button.new()
+	nl.name = "NewLayer"
+	nl.focus_mode = Control.FOCUS_NONE
+	nl.pressed.connect(func(): new_layer())
+	bar.add_child(EditorIcons.small(nl, "add", EditorIcons.tip("New layer", "", "An empty layer over the selected one: new objects go into it.")))
 	var sp := Button.new()
 	sp.name = "LayersSpawn"
 	sp.focus_mode = Control.FOCUS_NONE
 	sp.pressed.connect(func(): if m.steps_panel: m.steps_panel._spawn())
 	bar.add_child(EditorIcons.small(sp, "land", EditorIcons.tip("Spawn in game", "", "The saved asset - its layers as they are saved - in front of you in the game Talos is open over.")))
-	var gl := Button.new()
-	gl.name = "LayersGenLayer"
-	gl.toggle_mode = true
-	gl.focus_mode = Control.FOCUS_NONE
-	gl.toggled.connect(func(on): if m.steps_panel: m.steps_panel._toggle_layer(on))
-	bar.add_child(EditorIcons.small(gl, "ships", EditorIcons.tip("A layer of its generator", "", "These layers applied wherever the game builds this generator (every ship of its kind...).\nThe model saved first.")))
 	add_child(bar)
+	var props := VBoxContainer.new()
+	props.name = "LayerProps"
+	props.add_theme_constant_override("separation", 4)
+	add_child(props)
 	menu = PopupMenu.new()
 	menu.name = "LayerMenu"
 	menu.add_theme_font_size_override("font_size", 14)
 	menu.id_pressed.connect(_on_menu)
 	add_child(menu)
+	var sub := PopupMenu.new()
+	sub.name = "MoveTo"
+	sub.add_theme_font_size_override("font_size", 14)
+	sub.id_pressed.connect(_on_move_to)
+	menu.add_child(sub)
 	_show()
 
 
-# --- What's selected: the object and its layers ------------------------------------------------
+# --- The scene ----------------------------------------------------------------------------------------
 
 func _ed() -> Control:
 	if m == null or not is_instance_valid(m) or m.model == null or not is_instance_valid(m.model.ed):
@@ -120,676 +138,1328 @@ func _ed() -> Control:
 	return m.model.ed
 
 
-## The selected object: a generator's part (one of its ECurve layers picked: that part), or an object of yours.
-func object() -> Node3D:
+## The scene's layers, the top one first.
+func layer_nodes() -> Array:
+	var ls := MECM.layers(_ed())
+	ls.reverse()
+	return ls
+
+
+## The ECM's root (made - your own model, its "body" layer - when asked to).
+func root(make := false) -> Node3D:
 	var e := _ed()
-	if e == null:
-		return null
-	for p in e.selected_parts():
-		if not is_instance_valid(p):
-			continue
-		if MorpheasModel.is_base(p):
-			return p
-		var src: Node3D = m.model.source_of(p)
-		if src == null:
-			src = _owner_by_record(p)
-		return src if src != null else p
-	# (nothing picked - a conversion's swap, a click on empty space: the last object, while it's still in the scene)
-	if _obj != null and is_instance_valid(_obj) and _obj.is_inside_tree() and e.model.is_ancestor_of(_obj):
-		return _obj
-	return null
+	return MECM.ensure_root(e) if make else MECM.root_of(e)
 
 
-## The generator's part whose record names `p` as a layer (a layer whose part isn't "taken" now: on top of it, the base).
-func _owner_by_record(p: Node) -> Node3D:
-	var li: Dictionary = m.model.layer_info()
-	var lay: Dictionary = li.get("layers", {})
-	var root: Node3D = m.view.root if m.view and m.view.placed() else null
-	if root == null:
-		return null
-	for path in lay:
-		if str(p.name) in (lay[path] as Dictionary).get("order", []):
-			var b := root.get_node_or_null(NodePath(str(path))) as Node3D
-			if b and MorpheasModel.is_base(b):
-				return b
-	return null
-
-
-## Base part `b`'s path in the build ("" - not one of the generator's).
-func _path(b: Node) -> String:
-	if b == null or not MorpheasModel.is_base(b) or m.view == null or not m.view.placed() or not m.view.root.is_ancestor_of(b):
-		return ""
-	return str(m.view.root.get_path_to(b))
-
-
-## Object `b`'s record ({order, off, morph}) - made (its base, then its ECurve layers as found) and kept up to date
-## with what's there (layers made since appended on top, gone ones dropped).
-func record(b: Node) -> Dictionary:
-	var path := _path(b)
-	if path == "":
-		return {"order": [""], "off": [], "morph": 1.0}
-	var li: Dictionary = m.model.layer_info()
-	if not li.get("layers") is Dictionary:
-		li["layers"] = {}
-	var lay: Dictionary = li["layers"]
-	var r: Dictionary = lay.get(path, {"order": [""], "off": [], "morph": 1.0})
-	var order: Array = r.get("order", [""])
-	var have := _copies(b, order)
-	var keep: Array = order.filter(func(n): return str(n) == "" or have.has(str(n)))
-	if not "" in keep:
-		keep.insert(0, "")
-	for n in have:
-		if not n in keep:
-			keep.append(n)   # (a layer made since: on top)
-	r["order"] = keep
-	r["off"] = (r.get("off", []) as Array).filter(func(n): return n in keep)
-	r["morph"] = float(r.get("morph", 1.0))
-	if keep.size() > 1 or not (r["off"] as Array).is_empty() or path in lay:
-		lay[path] = r
-	return r
-
-
-## Object `b`'s ECurve layers by name: {name: node} - those its record names and those made from it (source_of).
-func _copies(b: Node, named: Array) -> Dictionary:
-	var out := {}
-	var e := _ed()
-	if e == null or not MorpheasModel.is_base(b):
-		return out
-	for q in m.model.layer_parts():
-		if not is_instance_valid(q):
-			continue
-		if str(q.name) in named or m.model.source_of(q) == b:
-			out[str(q.name)] = q
-	return out
-
-
-## The node of layer `n` of object `b` ("" - the base itself).
-func layer_node(b: Node, n: String) -> Node3D:
-	if n == "":
-		return b as Node3D
-	return _copies(b, [n]).get(n)
-
-
-## The selected object's layers, the top first: [{name, title, base, on, shown}].
-func layers() -> Array:
-	var b := object()
-	if b == null:
-		return []
-	var r := record(b)
+## The rows as the tree shows them (tests, the docs): [{kind "layer" | "object", node, name, visible, locked, ...}].
+func rows() -> Array:
 	var out: Array = []
-	var top: Variant = _top(r)
-	for i in range((r["order"] as Array).size() - 1, -1, -1):
-		var n := str(r["order"][i])
-		out.append({"name": n, "title": "Base - %s" % b.name if n == "" else n, "base": n == "", "on": not n in r["off"], "shown": n == top})
+	var top := tree.get_root() if tree else null
+	var it := top.get_first_child() if top else null
+	while it:
+		var d: Variant = it.get_metadata(0)
+		if d is Dictionary:
+			var r: Dictionary = (d as Dictionary).duplicate()
+			r["text"] = it.get_text(0)
+			r["badge"] = it.get_text(2) if it.get_text(2) != "" else it.get_suffix(0)
+			r["state_text"] = it.get_text(1) if it.get_cell_mode(1) == TreeItem.CELL_MODE_RANGE else ""
+			r["state"] = int(it.get_range(1)) if it.get_cell_mode(1) == TreeItem.CELL_MODE_RANGE else -1
+			r["red"] = it.get_custom_color(1) == RED or it.get_custom_color(2) == RED or it.get_custom_color(0) == RED
+			out.append(r)
+		it = it.get_next_in_tree()
 	return out
 
 
-## The top layer that's on ("" the base, null none).
-static func _top(r: Dictionary) -> Variant:
-	var order: Array = r["order"]
-	for i in range(order.size() - 1, -1, -1):
-		if not order[i] in r["off"]:
-			return str(order[i])
+## Row of `node` (null: none shown).
+func row_of(node: Node) -> TreeItem:
+	var top := tree.get_root() if tree else null
+	var it := top.get_first_child() if top else null
+	while it:
+		var d: Variant = it.get_metadata(0)
+		if d is Dictionary and d.get("node") == node:
+			return it
+		it = it.get_next_in_tree()
 	return null
 
 
-## The layers on, bottom first.
-static func _on(r: Dictionary) -> Array:
-	return (r["order"] as Array).filter(func(n): return not n in r["off"])
-
-
-# --- Showing them ------------------------------------------------------------------------------
+# --- Keeping up ---------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
 	if m == null or not is_instance_valid(m):
 		return
-	var b := object()
-	var sig := ""
-	if b != null:
-		var r := record(b)
-		sig = "%d|%s|%s|%.3f" % [b.get_instance_id(), var_to_str(r["order"]), var_to_str(r["off"]), float(r["morph"])]
-	if sig != _sig:
-		_sig = sig
-		_obj = b
-		_show()
+	if int(get_meta("layout_v", 0)) != LAYOUT_V:
+		_build()   # (a tab from before: made again as it is now)
+		return
+	var e := _ed()
+	if e != null:
+		MECM.poll(e)
 	_t_check -= delta
 	if _t_check <= 0.0:
 		_t_check = CHECK_EVERY
-		check_morphs()
-		var gl := find_child("LayersGenLayer", true, false) as Button
-		if gl and m.recipe:
-			var tgt: String = m.recipe.layer_target()
-			gl.visible = tgt != ""
-			gl.set_pressed_no_signal(str(m.recipe.rec().get("layer_for", "")) != "")
-	_poll_jobs()
+		var sig := _scene_sig()
+		if sig != _sig:
+			_sig = sig
+			_show()
+		else:
+			_sync_selection()
+	_place_sliders()
 
 
-## The list built again from the record.
+## What the tree shows, as one string: the layers and objects, their names, eyes, locks, states, levels, edits,
+## booleans' problems.
+func _scene_sig() -> String:
+	var e := _ed()
+	if e == null:
+		return ""
+	var parts: Array = []
+	for ln in layer_nodes():
+		var li := MECM.info(ln)
+		var b: Dictionary = ln.get_meta("ec_bool", {})
+		parts.append([ln.get_instance_id(), str(li.get("name", "")), ln.visible, bool(li.get("locked", false)), b.hash(), bool(ln.get_meta("ec_folded", false))])
+		var objs := MECM.objects(ln)
+		if MECM.is_ref_layer(ln):
+			parts.append(objs.size())
+			continue
+		for mi in objs:
+			var o := MECM.eco(mi)
+			parts.append([mi.get_instance_id(), str(o.get("name", "")), (mi as Node3D).visible, bool(o.get("locked", false)), int(o.get("state", 0)),
+				int(o.get("level", 2)), _edited(mi), int(mi.get_meta("ec_hash", 0))])
+	return str(hash(parts))
+
+
+## Whether `mi` is edited (cached by its ECO and place: the comparison isn't free).
+func _edited(mi: Node) -> bool:
+	var k := [int(mi.get_meta("ec_hash", 0)), (mi as Node3D).transform, (mi as Node3D).visible, MECM.layer_of(mi).get_instance_id() if MECM.layer_of(mi) else 0]
+	var c: Variant = mi.get_meta("ec_edited") if mi.has_meta("ec_edited") else null
+	if c is Array and (c as Array).size() == 2 and c[0] == k:
+		return bool(c[1])
+	var v := MECM.edited(mi)
+	mi.set_meta("ec_edited", [k, v])
+	return v
+
+
+## The tree built again from the scene (what was folded and selected kept).
 func _show() -> void:
 	if tree == null:
 		return
+	set_meta("filling", true)
 	tree.clear()
-	var root := tree.create_item()
-	var b := object()
-	var ls := layers()
-	if b == null:
-		head.text = "Select an object to see its layers."
-		morph_row.visible = false
-		return
-	head.text = "%s: %d layer%s" % [b.name, ls.size(), "" if ls.size() == 1 else "s"]
-	for l in ls:
-		var it := tree.create_item(root)
-		it.set_text(0, str(l["title"]))
-		it.set_metadata(0, str(l["name"]))
-		it.set_icon(0, EditorIcons.get_icon("morpheas" if l["base"] else "m_to_ecurve"))
+	var top := tree.create_item()
+	var e := _ed()
+	var lns := layer_nodes()
+	var n_obj := 0
+	var eye_on := EditorIcons.get_icon("visible")
+	var eye_off := EditorIcons.get_icon("eye_off")
+	var lock_on := EditorIcons.get_icon("lock")
+	var lock_off := EditorIcons.get_icon("unlock")
+	var sel: Array = e.selected_parts() if e else []
+	for ln: Node3D in lns:
+		var li := MECM.info(ln)
+		var ref := MECM.is_ref_layer(ln)
+		var objs := MECM.objects(ln)
+		n_obj += objs.size()
+		var it := tree.create_item(top)
+		it.set_text(0, str(li.get("name", ln.name)))
+		it.set_metadata(0, {"kind": "layer", "node": ln, "id": str(li.get("id", "")), "visible": ln.visible, "locked": bool(li.get("locked", false)), "reference": ref})
+		it.set_icon(0, EditorIcons.get_icon("layers"))
 		it.set_icon_max_width(0, 20)
-		it.add_button(0, EditorIcons.get_icon("visible" if l["on"] else "eye_off"), 0, false, "Hide this layer" if l["on"] else "Show this layer")
-		if l["shown"]:
-			it.set_custom_color(0, m.ACCENT)
-		elif not l["on"]:
+		it.add_button(0, eye_on if ln.visible else eye_off, 0, false, "")
+		it.add_button(0, lock_on if bool(li.get("locked", false)) else lock_off, 1, ref, "")
+		it.set_selectable(1, false)
+		it.set_selectable(2, false)
+		var pos := 0
+		var neg := 0
+		var bad := false
+		for mi in ([] if ref else objs):
+			var st := int(MECM.eco(mi).get("state", 0))
+			pos += int(st == ECO.POSITIVE)
+			neg += int(st == ECO.NEGATIVE)
+			bad = bad or MECM.bool_problem(mi) != ""
+		var badge := ("∪%d −%d · " % [pos, neg] if pos + neg > 0 else "") + str(objs.size())
+		it.set_suffix(0, badge)   # (beside the name: the weight slider is over columns 1-2)
+		if bad:
+			it.set_custom_color(0, RED)
+		it.set_tooltip_text(2, "%d object%s%s" % [objs.size(), "" if objs.size() == 1 else "s", (", %d positive, %d negative%s" % [pos, neg, " - one can't take part" if bad else ""]) if pos + neg > 0 else ""])
+		it.set_tooltip_text(0, EditorIcons.tip(str(li.get("name", ln.name)), "right-click", "A reference: what a look not ported yet draws - shown, not edited." if ref else "A layer: a collection of ECurve objects, one mesh. Click: select its objects."))
+		if not ln.visible:
 			it.set_custom_color(0, NeonTheme.TEXT_DIM)
-		it.set_tooltip_text(0, EditorIcons.tip(str(l["title"]), "right-click", ("The object as its code makes it." if l["base"] else "An ECurve object made from it.") + (" Showing now." if l["shown"] else "")))
-	var r := record(b)
-	var n_on := _on(r).size()
-	morph_row.visible = n_on >= 2
-	morph.set_value_no_signal(float(r["morph"]))
-	morph_val.text = "%.2f" % float(r["morph"])
+		it.collapsed = bool(ln.get_meta("ec_folded", ref))
+		if ref:
+			it.set_text(1, "reference")
+			it.set_custom_color(1, NeonTheme.TEXT_DIM)
+		for i in objs.size():
+			if ref and i >= REF_ROWS:
+				var more := tree.create_item(it)
+				more.set_text(0, "%d more" % (objs.size() - REF_ROWS))
+				more.set_selectable(0, false)
+				more.set_custom_color(0, NeonTheme.TEXT_DIM)
+				break
+			_object_row(it, objs[i], ref, sel)
+	head.text = "" if lns.is_empty() else "%d layer%s · %d object%s" % [lns.size(), "" if lns.size() == 1 else "s", n_obj, "" if n_obj == 1 else "s"]
+	set_meta("filling", false)
+	remove_meta("sel_sig")
+	_sync_selection()
+	_place_sliders()
+	_fill_props()
 
 
-## Object `b`'s layers shown as its record says: the top one on (the base: not "taken"), the rest hidden - or, a morph
-## under 1 with two or more on, its morph (check_morphs).
-func apply(b: Node) -> void:
-	var path := _path(b)
-	if path == "":
+func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
+	var o := MECM.eco(mi)
+	var it := tree.create_item(parent)
+	var nm := str(o.get("name", mi.name)) if not ref else str(mi.name)
+	it.set_text(0, nm)
+	it.set_metadata(0, {"kind": "object", "node": mi, "id": str(o.get("id", "")), "visible": (mi as Node3D).visible, "locked": bool(o.get("locked", false)), "reference": ref})
+	it.set_icon(0, EditorIcons.get_icon("m_cv_ol_mesh" if ref else "m_cv_ol_solid"))
+	it.set_icon_max_width(0, 20)
+	it.add_button(0, EditorIcons.get_icon("visible" if (mi as Node3D).visible else "eye_off"), 0, ref, "")
+	it.add_button(0, EditorIcons.get_icon("lock" if bool(o.get("locked", false)) or ref else "unlock"), 1, ref, "")
+	if ref:
+		it.set_custom_color(0, NeonTheme.TEXT_DIM)
+		it.set_selectable(1, false)
+		it.set_selectable(2, false)
+		it.set_tooltip_text(0, EditorIcons.tip(nm, "", "A reference mesh: shown, not edited."))
 		return
-	var r := record(b)
-	var li: Dictionary = m.model.layer_info()
-	var top: Variant = _top(r)
-	var morphing := _on(r).size() >= 2 and float(r["morph"]) < 0.999
-	var copies := _copies(b, r["order"])
-	for n in copies:
-		var q: Node3D = copies[n]
-		q.visible = not morphing and top != null and str(top) == str(n)
-	var base_shown: bool = not morphing and top != null and str(top) == ""
-	(b as Node3D).visible = base_shown
-	var taken: Array = li.get("taken", [])
-	if base_shown:
-		taken.erase(path)
-		b.remove_meta("morpheas_taken")
+	var st := int(o.get("state", 0))
+	var why := MECM.bool_problem(mi)
+	it.set_cell_mode(1, TreeItem.CELL_MODE_RANGE)
+	it.set_text(1, ",".join(STATES))
+	it.set_range_config(1, 0, 2, 1)
+	it.set_range(1, st)
+	it.set_editable(1, true)
+	it.set_icon(1, EditorIcons.get_icon(STATE_ICONS[clampi(st, 0, 2)]))
+	it.set_icon_max_width(1, 18)
+	it.set_custom_color(1, RED if why != "" else NeonTheme.TEXT)
+	it.set_tooltip_text(1, EditorIcons.tip("State: %s" % STATES[clampi(st, 0, 2)], "", ("Can't take part - %s." % why) if why != "" else "Neutral: as it is. Positive: unioned with the layer's other positives. Negative: cut from them."))
+	var ed := _edited(mi)
+	it.set_text(2, "L%d%s" % [int(o.get("level", 2)), " *" if ed else ""])
+	it.set_text_alignment(2, HORIZONTAL_ALIGNMENT_RIGHT)
+	it.set_custom_color(2, m.ACCENT if ed else NeonTheme.TEXT_DIM)
+	it.set_tooltip_text(2, "Level %d: each face a %d x %d grid.%s" % [int(o.get("level", 2)), 1 << int(o.get("level", 2)), 1 << int(o.get("level", 2)), " Edited: it differs from what its look made (Revert to generated puts it back)." if ed else ""])
+	it.set_tooltip_text(0, EditorIcons.tip(nm, "double-click / F2: rename", "An ECurve object%s." % (" made by its look" if str(o.get("gen", "")) != "" else " of yours")))
+	if not (mi as Node3D).visible or bool(o.get("locked", false)):
+		it.set_custom_color(0, NeonTheme.TEXT_DIM)
+
+
+# --- The selection: the view's -------------------------------------------------------------------------
+
+## The tree's selection made the view's (a layer row: its objects; the layer the one new objects go into).
+func _on_selected(_it: TreeItem, _col: int, _on: bool) -> void:
+	if bool(get_meta("filling", false)) or bool(get_meta("syncing", false)) or bool(get_meta("apply_due", false)):
+		return
+	set_meta("apply_due", true)
+	(func(): _apply_selection()).call_deferred()   # (once, after the click's whole change)
+
+
+func _apply_selection() -> void:
+	set_meta("apply_due", false)
+	var e := _ed()
+	if e == null or tree == null:
+		return
+	var objs: Array = []
+	var it := tree.get_next_selected(null)
+	while it:
+		var d: Variant = it.get_metadata(0)
+		if d is Dictionary and is_instance_valid(d.get("node")):
+			if d["kind"] == "layer":
+				e.model.set_meta("ec_active_layer", str((d["node"] as Node).name))
+				for q in MECM.objects(d["node"]):
+					if not q in objs:
+						objs.append(q)
+			elif not d["node"] in objs:
+				objs.append(d["node"])
+		it = tree.get_next_selected(it)
+	set_meta("syncing", true)
+	if objs.is_empty():
+		e.select_part(null)
 	else:
-		if not path in taken:
-			taken.append(path)
-		b.set_meta("morpheas_taken", true)
-		var keys: Dictionary = li.get("keys", {})
-		if not keys.has(path):
-			keys[path] = MorpheasModel._key(m.view.root, b)
-			li["keys"] = keys
-	li["taken"] = taken
-	check_morphs()
+		e.select_parts(objs)
+	set_meta("syncing", false)
+	set_meta("sel_sig", _sel_sig(e.selected_parts()))
+	_fill_props()
+
+
+static func _sel_sig(ps: Array) -> int:
+	return hash(ps.map(func(p): return p.get_instance_id() if is_instance_valid(p) else 0))
+
+
+## The view's selection shown on the tree (its rows lit; nothing changed when it's the same).
+func _sync_selection() -> void:
+	var e := _ed()
+	if e == null or tree == null:
+		return
+	var sel: Array = e.selected_parts()
+	var s := _sel_sig(sel)
+	if has_meta("sel_sig") and int(get_meta("sel_sig")) == s:
+		return
+	set_meta("sel_sig", s)
+	set_meta("syncing", true)
+	var top := tree.get_root()
+	var it := top.get_first_child() if top else null
+	while it:
+		var d: Variant = it.get_metadata(0)
+		if d is Dictionary and d["kind"] == "object":
+			if d["node"] in sel:
+				it.select(0)
+				if it.get_parent() and it.get_parent().collapsed:
+					it.get_parent().collapsed = false
+			else:
+				it.deselect(0)
+		elif d is Dictionary:
+			it.deselect(0)
+		it = it.get_next_in_tree()
+	set_meta("syncing", false)
+	_fill_props()
+
+
+## The rows picked: [layer nodes], [object nodes].
+func picked() -> Array:
+	var ls: Array = []
+	var os: Array = []
+	var it := tree.get_next_selected(null) if tree else null
+	while it:
+		var d: Variant = it.get_metadata(0)
+		if d is Dictionary and is_instance_valid(d.get("node")):
+			(ls if d["kind"] == "layer" else os).append(d["node"])
+		it = tree.get_next_selected(it)
 	var e := _ed()
 	if e:
+		for q in e.selected_parts():
+			if MECM.is_object(q) and not q in os:
+				os.append(q)
+	return [ls, os]
+
+
+## The objects selected (eco nodes, the active one last).
+func selected_objects() -> Array:
+	var e := _ed()
+	return e.selected_parts().filter(func(q): return MECM.is_object(q)) if e else []
+
+
+# --- Undo: the scene's layers and objects before and after a change -----------------------------------
+
+## The layers and objects as they are now (nodes, their records, places, order) - put back by _restore.
+func _state() -> Array:
+	var r := root()
+	if r == null:
+		return []
+	var out: Array = []
+	for ln in r.get_children():
+		if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
+			continue
+		var objs: Array = []
+		for mi in MECM.objects(ln):
+			objs.append([mi, MECM.eco(mi), (mi as Node3D).transform, str(mi.name)])
+		out.append([ln, MECM.info(ln), (ln as Node3D).transform, objs])
+	return [r, out]
+
+
+## The scene put back as `st` said (layers and objects that weren't in it taken out - kept for a redo).
+func _restore(st: Array) -> void:
+	if st.is_empty() or not is_instance_valid(st[0]):
+		return
+	var r: Node3D = st[0]
+	var keep := {}
+	for L: Array in st[1]:
+		keep[L[0]] = true
+		for O: Array in L[3]:
+			keep[O[0]] = true
+	for ln in r.get_children():
+		if MECM.is_layer(ln) and not MECM.is_ref_layer(ln):
+			for mi in MECM.objects(ln):
+				if not keep.has(mi):
+					ln.remove_child(mi)
+			if not keep.has(ln):
+				r.remove_child(ln)
+	var i := 0
+	for L: Array in st[1]:
+		var ln: Node3D = L[0]
+		if ln.get_parent() != r:
+			if ln.get_parent():
+				ln.get_parent().remove_child(ln)
+			r.add_child(ln)
+			ln.owner = r.owner if r.owner else r
+		r.move_child(ln, i)
+		ln.transform = L[2]
+		ln.set_meta(MECM.LAYER_META, (L[1] as Dictionary).duplicate(true))   # (whole: a key the change added - a weight - goes)
+		MECM.set_layer_info(ln, {})
+		ln.remove_meta("ec_bool_sig")
+		var j := 0
+		for O: Array in L[3]:
+			var mi: MeshInstance3D = O[0]
+			if mi.get_parent() != ln:
+				if mi.get_parent():
+					mi.get_parent().remove_child(mi)
+				ln.add_child(mi)
+				mi.owner = ln.owner
+			ln.move_child(mi, j)
+			mi.transform = O[2]
+			if MECM.eco(mi) != O[1]:
+				MECM.set_eco(mi, O[1])
+			else:
+				MECM._follow(mi, O[1])
+			if str(mi.name) != str(O[3]):
+				mi.name = str(O[3])
+			j += 1
+		i += 1
+	_after_change()
+
+
+## A change as one undo step: `change` does it (on the scene's nodes); its before and after kept.
+func _change(title: String, change: Callable) -> void:
+	var e := _ed()
+	if e == null or root() == null:
+		return
+	var before := _state()
+	change.call()
+	var after := _state()
+	var nodes: Array = []
+	for st in [before, after]:
+		for L: Array in st[1]:
+			nodes.append(L[0])
+			for O: Array in L[3]:
+				nodes.append(O[0])
+	e._push(title, _restore.bind(before), _restore.bind(after), nodes)
+	_after_change()
+
+
+func _after_change() -> void:
+	var e := _ed()
+	_sig = ""
+	if e:
+		MECM.check(e)
 		e._fill_parts()
-		e.view.request()
-
-
-## A change to object `b`'s record, as one undo step: `change` edits the record; apply() shows it.
-func _change(b: Node, title: String, change: Callable) -> void:
-	var e := _ed()
-	if e == null or _path(b) == "":
-		return
-	var r := record(b)
-	var before: Dictionary = r.duplicate(true)
-	change.call(r)
-	var after: Dictionary = r.duplicate(true)
-	r.merge(before, true)   # (back as it was: the step does it)
-	var path := _path(b)
-	var put := func(st: Dictionary):
-		var li: Dictionary = m.model.layer_info()
-		var lay: Dictionary = li.get("layers", {})
-		lay[path] = st.duplicate(true)
-		li["layers"] = lay
-		var bb: Node = m.view.root.get_node_or_null(NodePath(path)) if m.view.placed() else null
-		if bb:
-			apply(bb)
-		_sig = ""
-	e._do(title, put.bind(after), put.bind(before), [b])
-
-
-# --- What you do with them -----------------------------------------------------------------------
-
-## Layer `n` of the selected object on or off (its eye).
-func set_on(n: String, on: bool) -> void:
-	var b := object()
-	if b == null:
-		return
-	_change(b, "Layer %s" % ("shown" if on else "hidden"), func(r):
-		var off: Array = r["off"]
-		if on:
-			off.erase(n)
-		elif not n in off:
-			off.append(n))
-
-
-## Layer `n` moved to place `to` of the order (bottom first: 0 the bottom).
-func move_layer(n: String, to: int) -> void:
-	var b := object()
-	if b == null:
-		return
-	_change(b, "Move layer", func(r):
-		var order: Array = r["order"]
-		if not n in order:
-			return
-		order.erase(n)
-		order.insert(clampi(to, 0, order.size()), n))
-
-
-## The morph value (0 the bottom layer on, 1 the top one) - no undo step a move of the slider (the model marked changed).
-func set_morph(v: float) -> void:
-	var b := object()
-	var path := _path(b)
-	if path == "":
-		return
-	var r := record(b)
-	var was := float(r["morph"])
-	r["morph"] = clampf(v, 0.0, 1.0)
-	morph_val.text = "%.2f" % float(r["morph"])
-	if (was < 0.999) != (float(r["morph"]) < 0.999):
-		apply(b)   # (into the morph, or out of it: the layers shown or hidden)
-	else:
-		_weigh(path, r)
-	var e := _ed()
-	if e:
+		if e.view:
+			e.view.request()
 		e.dirty = true
 
 
-## Convert to ECurve object (the base layer's menu): the object's part copied and made an ECurve object - a new layer
-## on top (MorpheasModel.make_editable; one undo step). A mesh object of yours: made an ECurve object where it is.
-func convert_base() -> bool:
-	var b := object()
-	var e := _ed()
-	if b == null or e == null:
-		return false
-	if MorpheasModel.is_base(b):
-		var ok: bool = m.model.make_editable([b])
-		_sig = ""
-		return ok
-	if e.has_method("is_mesh_object") and e.is_mesh_object(b):
-		e.curve_tools.convert_to_ecurves([b])
-		return true
-	e._say("%s is an ECurve object already." % b.name)
-	return false
+# --- What you do with them ------------------------------------------------------------------------------
+
+## Node `n`'s eye (a layer or an object).
+func set_shown(n: Node3D, on: bool) -> void:
+	if n == null or MECM.is_reference(n):
+		return
+	_change("%s %s" % ["Show" if on else "Hide", n.name], func():
+		if MECM.is_layer(n):
+			MECM.set_layer_info(n, {"visible": on})
+		else:
+			MECM.set_eco(n, MECM.with(MECM.eco(n), {"hidden": not on})))
 
 
-## Layer `n` deleted (an ECurve layer: its object and the edges only it used gone - one undo step; the base stays).
-func delete_layer(n: String) -> bool:
-	var b := object()
+## Node `n`'s lock (a layer or an object): locked - nothing in it can be picked.
+func set_locked(n: Node3D, on: bool) -> void:
+	if n == null or MECM.is_ref_layer(n) or MECM.is_reference(n):
+		return
+	_change("%s %s" % ["Lock" if on else "Unlock", n.name], func():
+		if MECM.is_layer(n):
+			MECM.set_layer_info(n, {"locked": on})
+		else:
+			MECM.set_eco(n, MECM.with(MECM.eco(n), {"locked": on})))
+
+
+## A layer or an object renamed.
+func rename(n: Node3D, to: String) -> void:
+	to = to.strip_edges()
+	if n == null or to == "" or MECM.is_ref_layer(n):
+		return
+	_change("Rename %s" % n.name, func():
+		if MECM.is_layer(n):
+			MECM.set_layer_info(n, {"name": to})
+		else:
+			MECM.set_eco(n, MECM.with(MECM.eco(n), {"name": to})))
+
+
+## Objects `objs`' state (0 neutral, 1 positive, 2 negative) - one undo step.
+func set_state(objs: Array, st: int) -> void:
+	objs = objs.filter(func(q): return MECM.is_object(q) and int(MECM.eco(q).get("state", 0)) != st)
+	if objs.is_empty():
+		return
+	_change("State: %s" % STATES[clampi(st, 0, 2)], func():
+		for q in objs:
+			MECM.set_eco(q, MECM.with(MECM.eco(q), {"state": clampi(st, 0, 2)})))
+
+
+## Objects `objs`' properties `changes` (level, smooth, mirror, bone, name...) - one undo step.
+func set_props(objs: Array, changes: Dictionary, title := "Properties") -> void:
+	objs = objs.filter(func(q): return MECM.is_object(q))
+	if objs.is_empty():
+		return
+	_change(title, func():
+		for q in objs:
+			MECM.set_eco(q, MECM.with(MECM.eco(q), changes)))
+
+
+## Layer `ln`'s record `changes` (part, pivot) - one undo step.
+func set_layer_props(ln: Node3D, changes: Dictionary, title := "Layer") -> void:
+	if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
+		return
+	_change(title, func(): MECM.set_layer_info(ln, changes))
+
+
+## Layer `ln`'s weight (0..1) - one undo step.
+func set_weight(ln: Node3D, w: float) -> void:
+	if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
+		return
+	var v := clampf(w, 0.0, 1.0)
+	_change("Layer weight", func(): MECM.set_layer_info(ln, {"weight": v}))
+
+
+## Layer `ln`'s weight shown as it's dragged (no undo step: the drag's end makes one).
+func preview_weight(ln: Node3D, w: float) -> void:
+	if not MECM.is_layer(ln):
+		return
+	MECM.set_layer_info(ln, {"weight": clampf(w, 0.0, 1.0)})
 	var e := _ed()
-	if b == null or e == null or n == "":
-		return false
-	var q := layer_node(b, n)
-	if q == null:
-		return false
-	var par := q.get_parent()
-	var at := q.get_index()
-	var ct = e.curve_tools
-	var edges_before: Array = ct._state() if ct else []
-	var path := _path(b)
-	var r := record(b)
-	var before: Dictionary = r.duplicate(true)
-	var after: Dictionary = r.duplicate(true)
-	(after["order"] as Array).erase(n)
-	(after["off"] as Array).erase(n)
-	var put := func(st: Dictionary):
-		var li: Dictionary = m.model.layer_info()
-		var lay: Dictionary = li.get("layers", {})
-		lay[path] = st.duplicate(true)
-		li["layers"] = lay
-		var bb: Node = m.view.root.get_node_or_null(NodePath(path)) if m.view.placed() else null
-		if bb:
-			apply(bb)
-		_sig = ""
-	var do_it := func():
-		if q.get_parent():
+	if e:
+		MECM.check(e)
+		e.dirty = true
+
+
+## Objects `objs` moved into layer `to` (at `index` among its objects; -1 the end), each where it was in the world -
+## one undo step.
+func move_objects(objs: Array, to: Node3D, index := -1) -> void:
+	objs = objs.filter(func(q): return MECM.is_object(q))
+	if objs.is_empty() or not MECM.is_layer(to) or MECM.is_ref_layer(to):
+		return
+	_change("Move to %s" % to.name, func():
+		var at := index
+		for q: Node3D in objs:
+			var gx := q.global_transform if q.is_inside_tree() else (MECM.layer_of(q) as Node3D).transform * q.transform
+			var from := q.get_parent()
+			if from == to and at >= 0 and q.get_index() < at:
+				at -= 1
+			from.remove_child(q)
+			to.add_child(q)
+			q.owner = to.owner
+			if at >= 0:
+				to.move_child(q, mini(at, to.get_child_count() - 1))
+				at += 1
+			if q.is_inside_tree():
+				q.global_transform = gx
+			else:
+				q.transform = to.transform.affine_inverse() * gx)
+
+
+## Layer `ln` moved to place `index` of the stack (0 the bottom) - one undo step.
+func move_layer(ln: Node3D, index: int) -> void:
+	var r := root()
+	if r == null or not MECM.is_layer(ln) or ln.get_parent() != r:
+		return
+	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c))
+	var to_child: int = lns[clampi(index, 0, lns.size() - 1)].get_index()
+	if to_child == ln.get_index():
+		return
+	_change("Move layer %s" % ln.name, func(): r.move_child(ln, to_child))
+
+
+## A new empty layer (over `over`, else the selected objects' layer, else at the top) - one undo step. Its node.
+func new_layer(over: Node3D = null, title := "") -> Node3D:
+	var r := root(true)
+	if r == null:
+		return null
+	if over == null:
+		var so := selected_objects()
+		over = MECM.layer_of(so.back()) if not so.is_empty() else null
+	var ids := {}
+	for ln in MECM.layers(_ed()):
+		ids[str(MECM.info(ln).get("id", ""))] = true
+	var n := 1
+	while ids.has("layer#%d" % n):
+		n += 1
+	var made: Array = []
+	_change("New layer", func():
+		var ln := MECM.add_layer(r, ECM.layer("layer#%d" % n, title if title != "" else "Layer %d" % n))
+		if over != null and over.get_parent() == r:
+			r.move_child(ln, over.get_index() + 1)
+		made.append(ln))
+	var e := _ed()
+	if e and not made.is_empty():
+		e.model.set_meta("ec_active_layer", str((made[0] as Node).name))
+	return made[0] if not made.is_empty() else null
+
+
+## A new layer of the selected objects (moved into it, in place) - one undo step.
+func new_layer_from(objs: Array) -> Node3D:
+	objs = objs.filter(func(q): return MECM.is_object(q))
+	if objs.is_empty():
+		return null
+	var r := root()
+	var ids := {}
+	for ln in MECM.layers(_ed()):
+		ids[str(MECM.info(ln).get("id", ""))] = true
+	var n := 1
+	while ids.has("layer#%d" % n):
+		n += 1
+	var made: Array = []
+	var over := MECM.layer_of(objs.back())
+	_change("New layer from the selection", func():
+		var ln := MECM.add_layer(r, ECM.layer("layer#%d" % n, "Layer %d" % n))
+		if over != null and over.get_parent() == r:
+			r.move_child(ln, over.get_index() + 1)
+		for q: Node3D in objs:
+			var gx := (MECM.layer_of(q) as Node3D).transform * q.transform
 			q.get_parent().remove_child(q)
-		if ct:
-			ct.drop_edges_of([q])
-		put.call(after)
-		e.select_part(b as MeshInstance3D)
-	var undo_it := func():
-		if q.get_parent() == null and is_instance_valid(par):
-			par.add_child(q)
-			par.move_child(q, mini(at, par.get_child_count() - 1))
-			q.owner = e.model
-		if ct and not edges_before.is_empty():
-			ct._set_state(edges_before)
-		put.call(before)
-	e._do("Delete layer", do_it, undo_it, [q])
-	return true
+			ln.add_child(q)
+			q.owner = ln.owner
+			q.transform = ln.transform.affine_inverse() * gx
+		made.append(ln))
+	return made[0] if not made.is_empty() else null
 
 
-## Revert back to procedural (an ECurve layer's menu): every ECurve layer of the object gone, its base shown.
-func revert_procedural(n: String) -> bool:
-	var b := object()
-	var q := layer_node(b, n) if b else null
-	if q == null or n == "":
-		return false
-	var ok: bool = m.model.revert_to_procedural(q)
-	if ok:
-		var r := record(b)
-		r["order"] = [""]
-		r["off"] = []
-		r["morph"] = 1.0
-		apply(b)
-	_sig = ""
-	return ok
-
-
-## Revert back to default (the base layer's menu): the base as the code makes it (MorpheasModel.revert_to_default).
-func reset_base() -> bool:
-	var b := object()
-	if b == null or not MorpheasModel.is_base(b):
-		return false
-	var ok: bool = m.model.revert_to_default(b)
-	_sig = ""
-	return ok
-
-
-# --- The list's clicks, menu and drags --------------------------------------------------------------
-
-func _on_button(it: TreeItem, _col: int, _id: int, mb: int) -> void:
-	if mb != MOUSE_BUTTON_LEFT or it == null:
+## Objects taken away - one undo step.
+func delete_objects(objs: Array) -> void:
+	objs = objs.filter(func(q): return MECM.is_object(q))
+	if objs.is_empty():
 		return
-	var n := str(it.get_metadata(0))
-	var b := object()
-	if b == null:
+	var e := _ed()
+	_change("Delete %d object%s" % [objs.size(), "" if objs.size() == 1 else "s"], func():
+		if e:
+			e.select_part(null)
+		for q in objs:
+			q.get_parent().remove_child(q))
+
+
+## A layer taken away with its objects - one undo step.
+func delete_layer(ln: Node3D) -> void:
+	if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
 		return
-	set_on(n, n in record(b)["off"])
+	var e := _ed()
+	_change("Delete layer %s" % ln.name, func():
+		if e:
+			e.select_part(null)
+		ln.get_parent().remove_child(ln))
 
 
+## A copy of each object (in its own layer, a new id) - one undo step; the copies selected.
+func duplicate_objects(objs: Array) -> Array:
+	objs = objs.filter(func(q): return MECM.is_object(q))
+	var made: Array = []
+	if objs.is_empty():
+		return made
+	_change("Duplicate", func():
+		for q: Node3D in objs:
+			var o := MECM.object_record(q)
+			o["id"] = _free_id(str(o.get("id", "object")))
+			o["gen"] = ""
+			made.append(MECM.add_object(q.get_parent(), o)))
+	var e := _ed()
+	if e:
+		e.select_parts(made)
+	return made
+
+
+## A copy of a layer and its objects (new ids), over it - one undo step.
+func duplicate_layer(ln: Node3D) -> Node3D:
+	if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
+		return null
+	var r := root()
+	var made: Array = []
+	_change("Duplicate layer %s" % ln.name, func():
+		var l := MECM.layer_record(ln)
+		var ids := {}
+		for x in MECM.layers(_ed()):
+			ids[str(MECM.info(x).get("id", ""))] = true
+		var lid := str(l.get("id", "layer"))
+		var k := 2
+		while ids.has("%s.%d" % [lid, k]):
+			k += 1
+		l["id"] = "%s.%d" % [lid, k]
+		l["name"] = "%s %d" % [str(l.get("name", lid)), k]
+		var objs: Array = l["objects"]
+		l["objects"] = []
+		var nl := MECM.add_layer(r, l)
+		r.move_child(nl, ln.get_index() + 1)
+		for o: Dictionary in objs:
+			o["id"] = _free_id(str(o.get("id", "object")))
+			o["gen"] = ""
+			MECM.add_object(nl, o)
+		made.append(nl))
+	return made[0] if not made.is_empty() else null
+
+
+## Layer `ln`'s objects moved into the layer under it (in place), the layer gone - one undo step.
+func merge_down(ln: Node3D) -> void:
+	var r := root()
+	if r == null or not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
+		return
+	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))
+	var i := lns.find(ln)
+	if i <= 0:
+		return
+	var below: Node3D = lns[i - 1]
+	_change("Merge %s into %s" % [ln.name, below.name], func():
+		for q: Node3D in MECM.objects(ln):
+			var gx := ln.transform * q.transform
+			ln.remove_child(q)
+			below.add_child(q)
+			q.owner = below.owner
+			q.transform = below.transform.affine_inverse() * gx
+		r.remove_child(ln))
+
+
+## Layer `ln` alone shown (every other hidden) - again: every layer shown. One undo step.
+func solo(ln: Node3D) -> void:
+	var r := root()
+	if r == null or not MECM.is_layer(ln):
+		return
+	var others: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and c != ln)
+	var alone: bool = ln.visible and others.all(func(c): return not (c as Node3D).visible)
+	_change("Solo %s" % ln.name, func():
+		MECM.set_layer_info(ln, {"visible": true})
+		for c in others:
+			MECM.set_layer_info(c, {"visible": alone}))
+
+
+## Objects put back as their look made them (their overrides dropped: cage, place, state, level; one moved to a layer
+## of yours goes home) - one undo step. How many.
+func revert(objs: Array) -> int:
+	var r := root()
+	var todo: Array = []
+	for q in objs:
+		if not MECM.is_object(q):
+			continue
+		var g := MECM.generated_now(q)
+		if not g.is_empty():
+			todo.append([q, g])
+	if todo.is_empty():
+		var e0 := _ed()
+		if e0:
+			e0._say("Nothing to revert: %s." % ("not made by its look" if objs.all(func(q): return MECM.generated(r, str(MECM.eco(q).get("id", ""))).is_empty()) else "as generated already"))
+		return 0
+	_change("Revert to generated", func():
+		for t: Array in todo:
+			var q: MeshInstance3D = t[0]
+			var g: Dictionary = t[1]
+			var home := MECM.generated_home(r, str(g.get("id", "")))
+			var gl := MECM.generated_layer(r, str(MECM.info(home).get("id", ""))) if home else {}
+			if home != null and q.get_parent() != home:
+				q.get_parent().remove_child(q)
+				home.add_child(q)
+				q.owner = home.owner
+			var lx: Transform3D = (gl.get("xf", Transform3D.IDENTITY) as Transform3D) if not gl.is_empty() else Transform3D.IDENTITY
+			q.transform = (q.get_parent() as Node3D).transform.affine_inverse() * lx * (g.get("xf", Transform3D.IDENTITY) as Transform3D)
+			MECM.set_eco(q, g))
+	return todo.size()
+
+
+## Object `mi`'s edges selected: Edit mode on it, edge select.
+func select_edges(mi: Node) -> void:
+	var e := _ed()
+	if e == null or not MECM.is_object(mi):
+		return
+	e.select_parts([mi])
+	var ct: Object = e.get("curve_tools")
+	if ct == null:
+		return
+	if ct.has_method("set_edit_mode"):
+		ct.call("set_edit_mode", true)
+	if ct.has_method("set_ec_kind"):
+		ct.call("set_ec_kind", 1)
+	elif "ec_kind" in ct:
+		ct.set("ec_kind", 1)
+
+
+## Select a layer's objects.
+func select_layer(ln: Node3D) -> void:
+	var e := _ed()
+	if e == null:
+		return
+	var objs := MECM.objects(ln)
+	e.model.set_meta("ec_active_layer", str(ln.name))
+	if objs.is_empty():
+		e.select_part(null)
+	else:
+		e.select_parts(objs)
+
+
+func _free_id(base: String) -> String:
+	var r := root()
+	var have := {}
+	if r:
+		for ln in r.get_children():
+			if MECM.is_layer(ln):
+				for q in MECM.objects(ln):
+					have[str(MECM.eco(q).get("id", ""))] = true
+	var stem := base
+	var dot := base.rfind(".")
+	if dot > 0 and base.substr(dot + 1).is_valid_int():
+		stem = base.substr(0, dot)
+	var k := 2
+	while have.has("%s.%d" % [stem, k]):
+		k += 1
+	return "%s.%d" % [stem, k]
+
+
+# --- The tree's own input -------------------------------------------------------------------------------
+
+func _on_button(it: TreeItem, _col: int, id: int, mb: int) -> void:
+	if mb != MOUSE_BUTTON_LEFT:
+		return
+	var d: Variant = it.get_metadata(0)
+	if not d is Dictionary or not is_instance_valid(d.get("node")):
+		return
+	if id == 0:
+		set_shown(d["node"], not bool(d["visible"]))
+	elif id == 1:
+		set_locked(d["node"], not bool(d["locked"]))
+
+
+## The state drop-down (column 1) or a rename (column 0) typed in.
+func _on_edited() -> void:
+	var it := tree.get_edited()
+	var col := tree.get_edited_column()
+	if it == null:
+		return
+	var d: Variant = it.get_metadata(0)
+	if not d is Dictionary or not is_instance_valid(d.get("node")):
+		return
+	if col == 1 and d["kind"] == "object":
+		var objs: Array = [d["node"]]
+		for q in selected_objects():
+			if not q in objs and d["node"] in selected_objects():
+				objs.append(q)   # (a selection: each takes the state)
+		set_state(objs, int(it.get_range(1)))
+	elif col == 0:
+		it.set_editable(0, false)
+		rename(d["node"], it.get_text(0))
+
+
+## A double-click on a row's name: rename it.
+func _on_activated() -> void:
+	var it := tree.get_selected()
+	if it and tree.get_selected_column() == 0:
+		_start_rename(it)
+
+
+func _start_rename(it: TreeItem) -> void:
+	var d: Variant = it.get_metadata(0)
+	if not d is Dictionary or bool(d.get("reference", false)):
+		return
+	it.set_editable(0, true)
+	tree.set_selected(it, 0)
+	tree.edit_selected(true)
+
+
+## F2 (ECurves' rename - ct_panel.rename_selected forwards here): the selected row renamed.
+func rename_selected() -> void:
+	var it := tree.get_selected() if tree else null
+	if it == null:
+		var so := selected_objects()
+		it = row_of(so.back()) if not so.is_empty() else null
+	if it:
+		_start_rename(it)
+
+
+func _on_tree_key(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo:
+		var k := ev as InputEventKey
+		if k.keycode == KEY_F2:
+			rename_selected()
+			tree.accept_event()
+		elif k.keycode == KEY_DELETE:
+			var pk := picked()
+			if not (pk[1] as Array).is_empty():
+				delete_objects(pk[1])
+			elif not (pk[0] as Array).is_empty():
+				delete_layer(pk[0][0])
+			tree.accept_event()
+
+
+## A right-click: the row's menu (a layer's or an object's).
 func _on_mouse(at: Vector2, mb: int) -> void:
+	if mb != MOUSE_BUTTON_RIGHT:
+		return
 	var it := tree.get_item_at_position(at)
 	if it == null:
 		return
-	var n := str(it.get_metadata(0))
-	if mb == MOUSE_BUTTON_LEFT:
-		var b := object()
-		var q := layer_node(b, n) if b else null
+	var d: Variant = it.get_metadata(0)
+	if not d is Dictionary or not is_instance_valid(d.get("node")):
+		return
+	if d["kind"] == "object" and not d["node"] in selected_objects():
 		var e := _ed()
-		if q and e and q is MeshInstance3D and q.is_visible_in_tree():
-			e.select_part(q as MeshInstance3D)   # (a layer showing picked: the object it is, to edit)
+		if e:
+			e.select_parts([d["node"]])
+	var pm := menu_for(d["node"])
+	pm.position = Vector2i(tree.get_screen_position() + at)
+	pm.reset_size()
+	pm.popup()
+
+
+## The context a menu entry gets.
+func _ctx(n: Node) -> Dictionary:
+	var objs := selected_objects() if MECM.is_object(n) else []
+	if MECM.is_object(n) and not n in objs:
+		objs = [n]
+	return {"layers": self, "ed": _ed(), "layer": n if MECM.is_layer(n) else MECM.layer_of(n), "objects": objs, "node": n}
+
+
+## The menus' entries (design §4.6's format): [id, label, icon, keybind action, callable(ctx), enabled(ctx), place].
+func actions() -> Array:
+	var out: Array = [
+		["ec_layer_select", "Select its objects", "select", "", func(c): select_layer(c["layer"]), func(c): not MECM.objects(c["layer"]).is_empty(), "layers_layer"],
+		["ec_layer_rename", "Rename", "rename", "", func(c): _start_rename(row_of(c["layer"])), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
+		["ec_layer_hide", "Hide / show", "visible", "", func(c): set_shown(c["layer"], not (c["layer"] as Node3D).visible), func(c): true, "layers_layer"],
+		["ec_layer_solo", "Solo", "visible", "", func(c): solo(c["layer"]), func(c): true, "layers_layer"],
+		["ec_layer_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_layer(c["layer"]), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
+		["ec_layer_merge_down", "Merge into the layer below", "down", "", func(c): merge_down(c["layer"]), func(c): _below(c["layer"]) != null, "layers_layer"],
+		["ec_layer_delete", "Delete (with its objects)", "delete", "", func(c): delete_layer(c["layer"]), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
+		["ec_layer_new", "New layer", "add", "", func(c): new_layer(c["layer"] if not MECM.is_ref_layer(c["layer"]) else null), func(c): true, "layers_layer"],
+		["ec_obj_new_layer", "New layer from the selection", "layers", "", func(c): new_layer_from(c["objects"]), func(c): not (c["objects"] as Array).is_empty(), "layers_object"],
+		["ec_obj_move_to", "Move to layer", "forward", "", func(_c): pass, func(c): MECM.layers(_ed()).filter(func(l): return not MECM.is_ref_layer(l)).size() > 1, "layers_object"],
+		["ec_obj_hide", "Hide / show", "visible", "", func(c): toggle_objects(c["objects"]), func(c): true, "layers_object"],
+		["ec_obj_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_objects(c["objects"]), func(c): true, "layers_object"],
+		["ec_obj_delete", "Delete", "delete", "", func(c): delete_objects(c["objects"]), func(c): true, "layers_object"],
+		["ec_obj_revert", "Revert to generated", "m_revert", "", func(c): revert(c["objects"]), func(c): (c["objects"] as Array).any(func(q): return _edited(q)), "layers_object"],
+		["ec_obj_edges", "Select its edges", "m_edge", "", func(c): select_edges(c["node"]), func(c): true, "layers_object"],
+		["ec_obj_rename", "Rename", "rename", "", func(c): _start_rename(row_of(c["node"])), func(c): true, "layers_object"],
+	]
+	# (the action registry's own entries for these places - track E's - join them, by id)
+	if ResourceLoader.exists(ACTIONS):
+		var A: Script = load(ACTIONS)
+		if A != null and A.can_instantiate() and A.has_method("for_place"):
+			var have := {}
+			for a in out:
+				have[str(a[0])] = true
+			for place in ["layers_layer", "layers_object"]:
+				var got: Variant = A.call("for_place", place)
+				if got is Array:
+					for a in got:
+						if a is Array and (a as Array).size() >= 7 and not have.has(str(a[0])):
+							have[str(a[0])] = true
+							out.append(a)
+	return out
+
+
+## Objects' eyes turned (each the other way) - one undo step.
+func toggle_objects(objs: Array) -> void:
+	objs = objs.filter(func(q): return MECM.is_object(q))
+	if objs.is_empty():
 		return
-	if mb != MOUSE_BUTTON_RIGHT:
-		return
-	_menu_layer = n
+	_change("Hide / show", func():
+		for q: Node3D in objs:
+			MECM.set_eco(q, MECM.with(MECM.eco(q), {"hidden": q.visible})))
+
+
+static func _has_place(p: Variant, place: String) -> bool:
+	if p is Array or p is PackedStringArray:
+		return place in Array(p)
+	return place in str(p).split(",")
+
+
+func _below(ln: Node3D) -> Node3D:
+	var r := root()
+	if r == null or not MECM.is_layer(ln):
+		return null
+	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c) and not MECM.is_ref_layer(c))
+	var i := lns.find(ln)
+	return lns[i - 1] if i > 0 else null
+
+
+## The right-click menu of row node `n` (a layer or an object), filled: its entries, the disabled ones greyed.
+func menu_for(n: Node) -> PopupMenu:
+	var place := "layers_layer" if MECM.is_layer(n) else "layers_object"
+	var c := _ctx(n)
 	menu.clear()
-	var b2 := object()
-	if n == "":
-		if b2 != null and MorpheasModel.is_base(b2):
-			menu.add_icon_item(EditorIcons.get_icon("m_to_ecurve"), "Convert to ECurve object", MENU_CONVERT)
-			menu.add_icon_item(EditorIcons.get_icon("m_revert"), "Revert back to default", MENU_DEFAULT)
-		elif b2 != null and _ed().has_method("is_mesh_object") and _ed().is_mesh_object(b2):
-			menu.add_icon_item(EditorIcons.get_icon("m_to_ecurve"), "Convert to ECurve object", MENU_CONVERT)
-	else:
-		menu.add_icon_item(EditorIcons.get_icon("delete"), "Delete layer", MENU_DELETE)
-		menu.add_icon_item(EditorIcons.get_icon("m_revert"), "Revert back to procedural", MENU_PROCEDURAL)
-	if b2 != null and (record(b2)["order"] as Array).size() > 1:
-		menu.add_separator()
-		menu.add_icon_item(EditorIcons.get_icon("up"), "Move up", MENU_UP)
-		menu.add_icon_item(EditorIcons.get_icon("down"), "Move down", MENU_DOWN)
-	if menu.item_count == 0:
-		return
-	menu.reset_size()
-	menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
+	var sub := menu.get_node("MoveTo") as PopupMenu
+	sub.clear()
+	var acts := actions().filter(func(a): return _has_place(a[6], place))
+	set_meta("menu_acts", acts)
+	set_meta("menu_ctx", c)
+	for i in acts.size():
+		var a: Array = acts[i]
+		var ok: bool = false
+		if a[5] is Callable:
+			ok = bool((a[5] as Callable).call(c))
+		if MECM.is_reference(n) or MECM.is_ref_layer(c["layer"]):
+			ok = ok and str(a[0]) in ["ec_layer_select", "ec_layer_hide", "ec_layer_solo", "ec_layer_new"]
+		var ic: Texture2D = EditorIcons.get_icon(str(a[2]))
+		if str(a[0]) == "ec_obj_move_to":
+			var lns: Array = layer_nodes().filter(func(l): return not MECM.is_ref_layer(l))
+			set_meta("move_targets", lns)
+			for k in lns.size():
+				sub.add_item(str(MECM.info(lns[k]).get("name", lns[k].name)), k)
+				sub.set_item_disabled(k, lns[k] == c["layer"])
+			menu.add_submenu_node_item(str(a[1]), sub, i)
+			menu.set_item_disabled(menu.get_item_count() - 1, not ok)
+			continue
+		if ic:
+			menu.add_icon_item(ic, str(a[1]), i)
+		else:
+			menu.add_item(str(a[1]), i)
+		menu.set_item_disabled(menu.get_item_count() - 1, not ok)
+	return menu
 
 
 func _on_menu(id: int) -> void:
-	var n := _menu_layer
-	var b := object()
-	match id:
-		MENU_CONVERT:
-			convert_base()
-		MENU_DELETE:
-			delete_layer(n)
-		MENU_PROCEDURAL:
-			revert_procedural(n)
-		MENU_DEFAULT:
-			reset_base()
-		MENU_UP, MENU_DOWN:
-			if b:
-				var order: Array = record(b)["order"]
-				move_layer(n, order.find(n) + (1 if id == MENU_UP else -1))
+	var acts: Array = get_meta("menu_acts", [])
+	if id < 0 or id >= acts.size():
+		return
+	var a: Array = acts[id]
+	if a[4] is Callable:
+		(a[4] as Callable).call(get_meta("menu_ctx", {}))
 
+
+func _on_move_to(k: int) -> void:
+	var lns: Array = get_meta("move_targets", [])
+	var c: Dictionary = get_meta("menu_ctx", {})
+	if k >= 0 and k < lns.size() and is_instance_valid(lns[k]):
+		move_objects(c.get("objects", []), lns[k])
+
+
+# --- Drag and drop: objects between layers, layers in the stack -------------------------------------------
 
 func _drag_data(at: Vector2) -> Variant:
 	var it := tree.get_item_at_position(at)
 	if it == null:
 		return null
-	var l := UI.label(it.get_text(0), 14, NeonTheme.TEXT)
-	set_drag_preview(l)
-	tree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN
-	return {"morpheas_layer": str(it.get_metadata(0))}
+	var d: Variant = it.get_metadata(0)
+	if not d is Dictionary or bool(d.get("reference", false)) or not is_instance_valid(d.get("node")):
+		return null
+	var lb := UI.label(it.get_text(0), 14, NeonTheme.TEXT)
+	set_drag_preview(lb)
+	if d["kind"] == "layer":
+		return {"kind": "layers", "node": d["node"]}
+	var objs := selected_objects()
+	if not d["node"] in objs:
+		objs = [d["node"]]
+	return {"kind": "objects", "nodes": objs}
 
 
-func _can_drop(_at: Vector2, data: Variant) -> bool:
-	return data is Dictionary and (data as Dictionary).has("morpheas_layer")
-
-
-## A layer dropped between two others: put there (the list is top first, the order bottom first).
-func _drop(at: Vector2, data: Variant) -> void:
-	tree.drop_mode_flags = Tree.DROP_MODE_DISABLED
-	var n := str(data["morpheas_layer"])
-	var b := object()
-	if b == null:
-		return
+func _can_drop(at: Vector2, data: Variant) -> bool:
+	if not data is Dictionary or not str(data.get("kind", "")) in ["layers", "objects"]:
+		return false
+	tree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | (Tree.DROP_MODE_ON_ITEM if data["kind"] == "objects" else 0)
 	var it := tree.get_item_at_position(at)
-	var order: Array = record(b)["order"]
-	var rows: Array = order.duplicate()
-	rows.reverse()   # (as the list shows them: the top first)
-	rows.erase(n)
-	var row := rows.size()
-	if it != null:
-		row = rows.find(str(it.get_metadata(0)))
-		if row < 0:
-			row = rows.size()
-		elif tree.get_drop_section_at_position(at) > 0:
-			row += 1
-	rows.insert(clampi(row, 0, rows.size()), n)
-	rows.reverse()
-	move_layer(n, rows.find(n))
+	if it == null:
+		return true
+	var d: Variant = it.get_metadata(0)
+	return d is Dictionary and not bool(d.get("reference", false))
 
 
-# --- The morph --------------------------------------------------------------------------------------
+func _drop(at: Vector2, data: Variant) -> void:
+	var it := tree.get_item_at_position(at)
+	var sec := tree.get_drop_section_at_position(at)
+	var d: Variant = it.get_metadata(0) if it else null
+	if data["kind"] == "objects":
+		var target: Node3D = null
+		var index := -1
+		if d is Dictionary:
+			if d["kind"] == "layer":
+				target = d["node"]
+			else:
+				target = MECM.layer_of(d["node"])
+				index = (d["node"] as Node).get_index() + (1 if sec > 0 else 0)
+		if target == null:
+			var lns := layer_nodes().filter(func(l): return not MECM.is_ref_layer(l))
+			target = lns[0] if not lns.is_empty() else null
+		if target != null:
+			move_objects(data["nodes"], target, index)
+		return
+	# a layer: the tree shows the top first - dropping above a row puts it over that layer
+	var ln: Node3D = data["node"]
+	if not d is Dictionary:
+		move_layer(ln, 1 << 20)
+		return
+	var over: Node3D = d["node"] if d["kind"] == "layer" else MECM.layer_of(d["node"])
+	var r := root()
+	var lns: Array = r.get_children().filter(func(c): return MECM.is_layer(c))
+	var i := lns.find(over)
+	if i < 0 or over == ln:
+		return
+	var j := lns.find(ln)
+	var to := i + (1 if sec < 0 else 0)   # (above it: over it in the stack)
+	if j < to:
+		to -= 1
+	move_layer(ln, to)
 
-## Where the morphs are drawn (beside the model in its world - never in the model, never saved).
-func _holder() -> Node3D:
-	var e := _ed()
-	if e == null or e.model == null or e.model.get_parent() == null:
-		return null
-	var w: Node = e.model.get_parent()
-	var h := w.get_node_or_null("LayerMorphs") as Node3D
-	if h == null:
-		h = Node3D.new()
-		h.name = "LayerMorphs"
-		w.add_child(h)
-	return h
+
+# --- Each layer's weight: a slider on its row ------------------------------------------------------------
+
+func _sliders() -> Control:
+	var o := tree.get_node_or_null("WeightSliders") as Control
+	if o == null:
+		o = Control.new()
+		o.name = "WeightSliders"
+		o.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		o.clip_contents = true
+		tree.add_child(o)
+	return o
 
 
-## Base path `path`'s morph (null: none shown).
-func morph_node(path: String) -> MeshInstance3D:
-	var h := _holder()
-	if h == null:
-		return null
-	for c in h.get_children():
-		if c is MeshInstance3D and str(c.get_meta("layer_path", "")) == path:
+func _slider_row(o: Control, ln: Node3D) -> HBoxContainer:
+	for c in o.get_children():
+		if c is HBoxContainer and c.get_meta("layer") == ln and not c.is_queued_for_deletion():
 			return c
+	var row := HBoxContainer.new()
+	row.name = ("W_%d" % ln.get_instance_id())
+	row.set_meta("layer", ln)
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s := HSlider.new()
+	s.name = "Weight"
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.01
+	s.value = 1.0
+	s.focus_mode = Control.FOCUS_NONE
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.tooltip_text = EditorIcons.tip("Weight - %s" % ln.name, "drag", "How much of this layer is in the final shape: 0 none, 1 all of it. Its objects blend the same\nobjects (by id, the same cage) in the layers under it toward their own shape, like shape keys.")
+	s.value_changed.connect(_on_weight.bind(ln, s))
+	s.drag_started.connect(_on_weight_drag.bind(ln, s))
+	s.drag_ended.connect(_on_weight_drop.bind(ln, s))
+	row.add_child(s)
+	var lb := UI.label("1.00", 14, NeonTheme.TEXT)
+	lb.name = "Val"
+	lb.custom_minimum_size.x = 36
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(lb)
+	o.add_child(row)
+	return row
+
+
+## Layer `ln`'s slider (null: none - a reference layer, not shown).
+func weight_slider(ln: Node) -> HSlider:
+	var o := tree.get_node_or_null("WeightSliders") if tree else null
+	if o == null:
+		return null
+	for c in o.get_children():
+		if c.get_meta("layer") == ln and not c.is_queued_for_deletion():
+			return c.get_node("Weight") as HSlider
 	return null
 
 
-## Every object with a morph under 1: its morph drawn (made on a worker when its layers changed - their meshes, their
-## places), the rest taken away.
-func check_morphs() -> void:
-	var h := _holder()
-	if h == null or m.view == null:
+## The sliders put on their rows (every frame: the list scrolls), showing their layers' weights (not one being dragged).
+func _place_sliders() -> void:
+	if tree == null:
 		return
-	var want := {}
-	var li: Dictionary = m.model.layer_info()
-	var lay: Dictionary = li.get("layers", {}) if li.get("layers") is Dictionary else {}
-	if m.view.placed():
-		for path in lay:
-			var r: Dictionary = lay[path]
-			if _on(r).size() < 2 or float(r.get("morph", 1.0)) >= 0.999:
-				continue
-			var b := m.view.root.get_node_or_null(NodePath(str(path))) as Node3D
-			if b == null or not MorpheasModel.is_base(b):
-				continue
-			want[str(path)] = [b, r]
-	for c in h.get_children():
-		if not want.has(str(c.get_meta("layer_path", ""))):
-			h.remove_child(c)
+	var o := _sliders()
+	o.position = Vector2.ZERO
+	o.size = tree.size
+	var rows_at := {}
+	var top := tree.get_root()
+	var it := top.get_first_child() if top else null
+	while it:
+		var d: Variant = it.get_metadata(0)
+		if d is Dictionary and d["kind"] == "layer" and not bool(d.get("reference", false)) and is_instance_valid(d["node"]):
+			rows_at[d["node"]] = it
+		it = it.get_next()
+	for c in o.get_children():
+		if not rows_at.has(c.get_meta("layer")):
+			o.remove_child(c)
 			c.queue_free()
-	for path in want:
-		var b: Node3D = want[path][0]
-		var r: Dictionary = want[path][1]
-		var nodes: Array = []
-		for n in _on(r):
-			var q := layer_node(b, str(n))
-			if q == null or not q is MeshInstance3D or (q as MeshInstance3D).mesh == null:
-				nodes = []
-				break
-			nodes.append(q)
-		if nodes.size() < 2:
-			continue
-		var sig := ""
-		for q: MeshInstance3D in nodes:
-			sig += "%d:%d:%s;" % [q.get_instance_id(), q.mesh.get_rid().get_id(), var_to_str(q.global_transform)]
-		var mi := morph_node(str(path))
-		if mi != null and str(mi.get_meta("sig", "")) == sig:
-			mi.global_transform = (nodes[0] as Node3D).global_transform
-			_weigh(str(path), r)
-			continue
-		if _jobs.has(path) and str(_jobs[path]["sig"]) == sig:
-			continue
-		_start_job(str(path), nodes, sig)
+	var scroll := tree.get_scroll()
+	for ln in rows_at:
+		var row := _slider_row(o, ln)
+		var rect: Rect2 = tree.get_item_area_rect(rows_at[ln], 1).merge(tree.get_item_area_rect(rows_at[ln], 2))
+		rect.position -= scroll
+		var h := row.get_combined_minimum_size().y
+		row.size = Vector2(maxf(rect.size.x - 8.0, 40.0), h)
+		row.position = Vector2(rect.position.x + 4.0, rect.position.y + (rect.size.y - h) * 0.5)
+		row.visible = rect.size.x > 0.0
+		var s := row.get_node("Weight") as HSlider
+		if not s.get_meta("dragging", false):
+			var w := ECM.weight_of(MECM.info(ln))
+			if absf(s.value - w) > 0.0001:
+				s.set_value_no_signal(w)
+			(row.get_node("Val") as Label).text = "%.2f" % w
 
 
-## The morph's matches worked out on a worker: the bottom layer's surfaces, each layer above's triangles in its space.
-func _start_job(path: String, nodes: Array, sig: String) -> void:
-	var bottom: MeshInstance3D = nodes[0]
-	var inv := bottom.global_transform.affine_inverse()
-	var surfs: Array = []
-	for s in bottom.mesh.get_surface_count():
-		if bottom.mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		var a := bottom.mesh.surface_get_arrays(s)
-		var mat: Material = bottom.material_override if bottom.material_override else bottom.mesh.surface_get_material(s)
-		surfs.append([a, mat])
-	var targets: Array = []
-	for i in range(1, nodes.size()):
-		var q: MeshInstance3D = nodes[i]
-		var am := q.mesh
-		var arrs: Array = []
-		for s in am.get_surface_count():
-			if am.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
-				arrs.append(am.surface_get_arrays(s))
-		targets.append([arrs, inv * q.global_transform])
-	var out := {}
-	var LM: GDScript = load(LM_PATH)
-	var task := WorkerThreadPool.add_task(func():
-		var res: Array = []
-		var tris: Array = []
-		for t in targets:
-			var tt := PackedVector3Array()
-			for a in t[0]:
-				tt.append_array(LM.tris_of(a, t[1]))
-			tris.append(tt)
-		for sf in surfs:
-			var a: Array = sf[0]
-			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var shapes: Array = []
-			for tt in tris:
-				var pts: PackedVector3Array = LM.nearest_points(v, tt)
-				var na := a.duplicate()
-				na[Mesh.ARRAY_VERTEX] = pts
-				shapes.append([pts, LM.normals_of(na)])
-			res.append([a, sf[1], shapes])
-		out["surfs"] = res, false, "layer morph")
-	_jobs[path] = {"task": task, "out": out, "sig": sig, "xf": bottom.global_transform}
+func _on_weight(v: float, ln: Node3D, s: HSlider) -> void:
+	var lb := s.get_parent().get_node_or_null("Val") as Label
+	if lb:
+		lb.text = "%.2f" % v
+	if not s.get_meta("dragging", false) and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_on_weight_drag(ln, s)   # (a click on the track: the drag that follows it one change with it)
+	if s.get_meta("dragging", false):
+		preview_weight(ln, v)
+	else:
+		set_weight(ln, v)   # (the wheel: a step each)
 
 
-## Finished matches made a mesh of blend shapes (a shape a layer above the bottom one), drawn at the bottom one's place.
-func _poll_jobs() -> void:
-	for path in _jobs.keys():
-		var j: Dictionary = _jobs[path]
-		if not WorkerThreadPool.is_task_completed(int(j["task"])):
-			continue
-		WorkerThreadPool.wait_for_task_completion(int(j["task"]))
-		_jobs.erase(path)
-		var surfs: Array = (j["out"] as Dictionary).get("surfs", [])
-		if surfs.is_empty():
-			continue
-		var am := ArrayMesh.new()
-		am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
-		var n_shapes: int = (surfs[0][2] as Array).size()
-		for k in n_shapes:
-			am.add_blend_shape("Layer %d" % (k + 1))
-		for sf in surfs:
-			var a: Array = (sf[0] as Array).duplicate()
-			for c in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
-				a[c] = null
-			var has_n: bool = a[Mesh.ARRAY_NORMAL] is PackedVector3Array and not (a[Mesh.ARRAY_NORMAL] as PackedVector3Array).is_empty()
-			var bs: Array = []
-			for sh in sf[2]:
-				var ba: Array = []
-				ba.resize(Mesh.ARRAY_MAX)
-				ba[Mesh.ARRAY_VERTEX] = sh[0]
-				if has_n:
-					ba[Mesh.ARRAY_NORMAL] = sh[1]
-				bs.append(ba)
-			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs)
-			if sf[1]:
-				am.surface_set_material(am.get_surface_count() - 1, sf[1])
-		var mi := morph_node(str(path))
-		var h := _holder()
-		if h == null:
-			continue
-		if mi == null:
-			mi = MeshInstance3D.new()
-			mi.name = "Morph"
-			mi.set_meta("layer_path", str(path))
-			h.add_child(mi)
-		mi.mesh = am
-		mi.set_meta("sig", str(j["sig"]))
-		mi.global_transform = j["xf"]
-		var li: Dictionary = m.model.layer_info()
-		var r: Variant = (li.get("layers", {}) as Dictionary).get(path)
-		if r is Dictionary:
-			_weigh(str(path), r)
-
-
-## The morph's blend shapes weighed for the record's morph value.
-func _weigh(path: String, r: Dictionary) -> void:
-	var mi := morph_node(path)
-	if mi == null or mi.mesh == null:
+func _on_weight_drag(ln: Node3D, s: HSlider) -> void:
+	if s.get_meta("dragging", false):
 		return
-	var n := _on(r).size()
-	var w: PackedFloat32Array = load(LM_PATH).weights(float(r.get("morph", 1.0)), n)
-	for k in mini(mi.mesh.get_blend_shape_count(), n - 1):
-		mi.set_blend_shape_value(k, w[k + 1])
+	s.set_meta("dragging", true)
+	s.set_meta("from", ECM.weight_of(MECM.info(ln)))
+	s.set_meta("sel", _ed().selected_parts() if _ed() else [])
 
 
-## (Tests) A morph being worked out.
+func _on_weight_drop(_changed: bool, ln: Node3D, s: HSlider) -> void:
+	if not s.get_meta("dragging", false):
+		return
+	s.set_meta("dragging", false)
+	var from := float(s.get_meta("from", s.value))
+	if absf(from - s.value) > 0.0005:
+		preview_weight(ln, from)   # (back as it was: the step does it)
+		set_weight(ln, s.value)
+	var e := _ed()
+	var was: Array = s.get_meta("sel", [])
+	if e and not was.is_empty() and was.all(func(q): return is_instance_valid(q)):
+		e.select_parts(was)   # (the selection kept)
+
+
+# --- The selection's properties ---------------------------------------------------------------------------
+
+## The box under the tree: the selected objects' name, state, level, smooth, mirror, bone - or the selected layer's
+## name, part and pivot (none selected: empty).
+func _fill_props() -> void:
+	var box := get_node_or_null("LayerProps") as VBoxContainer
+	if box == null:
+		return
+	var objs := selected_objects()
+	var pk := picked()
+	var ln: Node3D = pk[0][0] if (pk[1] as Array).is_empty() and not (pk[0] as Array).is_empty() else null
+	var sig := hash([objs.map(func(q): return [q.get_instance_id(), MECM.eco(q).hash()]), ln.get_instance_id() if ln else 0, MECM.info(ln).hash() if ln else 0])
+	if int(box.get_meta("sig", 0)) == sig and box.get_child_count() > 0:
+		return
+	box.set_meta("sig", sig)
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+	if objs.is_empty() and ln == null:
+		return
+	var grid := GridContainer.new()
+	grid.name = "Grid"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(grid)
+	var lab := func(t: String) -> void:
+		var l := UI.label(t, 14, NeonTheme.TEXT_DIM)
+		grid.add_child(l)
+	if ln != null and objs.is_empty():
+		var li := MECM.info(ln)
+		lab.call("Layer")
+		var nm := LineEdit.new()
+		nm.name = "Name"
+		nm.text = str(li.get("name", ln.name))
+		nm.add_theme_font_size_override("font_size", 14)
+		nm.text_submitted.connect(func(t): rename(ln, t))
+		nm.focus_exited.connect(func(): if nm.text != str(MECM.info(ln).get("name", "")): rename(ln, nm.text))
+		grid.add_child(nm)
+		lab.call("Part")
+		var pt := LineEdit.new()
+		pt.name = "Part"
+		pt.text = str(li.get("part", ""))
+		pt.add_theme_font_size_override("font_size", 14)
+		pt.text_submitted.connect(func(t): set_layer_props(ln, {"part": t.strip_edges()}, "Layer part"))
+		grid.add_child(pt)
+		var pv: Dictionary = li.get("pivot", {}) if li.get("pivot") is Dictionary else {}
+		var at: Vector3 = pv.get("at", Vector3.ZERO) if pv.get("at") is Vector3 else Vector3.ZERO
+		lab.call("Pivot")
+		var row := HBoxContainer.new()
+		row.name = "Pivot"
+		for k in 3:
+			var sb := SpinBox.new()
+			sb.step = 0.01
+			sb.min_value = -10000
+			sb.max_value = 10000
+			sb.value = at[k]
+			sb.custom_minimum_size.x = 64
+			sb.get_line_edit().add_theme_font_size_override("font_size", 14)
+			sb.value_changed.connect(func(v):
+				var p2: Dictionary = (MECM.info(ln).get("pivot", {}) as Dictionary).duplicate() if MECM.info(ln).get("pivot") is Dictionary else {}
+				var a2: Vector3 = p2.get("at", Vector3.ZERO) if p2.get("at") is Vector3 else Vector3.ZERO
+				a2[k] = v
+				p2["at"] = a2
+				set_layer_props(ln, {"pivot": p2}, "Layer pivot"))
+			row.add_child(sb)
+		grid.add_child(row)
+		return
+	var o := MECM.eco(objs.back())
+	var many := objs.size() > 1
+	lab.call("Name")
+	var nm2 := LineEdit.new()
+	nm2.name = "Name"
+	nm2.text = str(o.get("name", "")) if not many else ""
+	nm2.placeholder_text = "%d objects" % objs.size() if many else ""
+	nm2.editable = not many
+	nm2.add_theme_font_size_override("font_size", 14)
+	nm2.text_submitted.connect(func(t): rename(objs.back(), t))
+	grid.add_child(nm2)
+	lab.call("State")
+	var so := OptionButton.new()
+	so.name = "State"
+	so.add_theme_font_size_override("font_size", 14)
+	for i in STATES.size():
+		so.add_icon_item(EditorIcons.get_icon(STATE_ICONS[i]), STATES[i], i)
+	so.select(clampi(int(o.get("state", 0)), 0, 2))
+	so.item_selected.connect(func(i): set_state(selected_objects(), i))
+	var why := MECM.bool_problem(objs.back())
+	if why != "":
+		so.add_theme_color_override("font_color", RED)
+		so.tooltip_text = EditorIcons.tip("Can't take part", "", why)
+	grid.add_child(so)
+	lab.call("Level")
+	var lv := HBoxContainer.new()
+	lv.name = "Level"
+	var sl := HSlider.new()
+	sl.name = "Slider"
+	sl.min_value = 0
+	sl.max_value = ECO.MAX_LEVEL
+	sl.step = 1
+	sl.value = int(o.get("level", 2))
+	sl.custom_minimum_size.x = 90
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.focus_mode = Control.FOCUS_NONE
+	var lvv := UI.label(str(int(o.get("level", 2))), 14, NeonTheme.TEXT)
+	sl.value_changed.connect(func(v): lvv.text = str(int(v)))
+	sl.drag_ended.connect(func(_c): set_props(selected_objects(), {"level": int(sl.value)}, "Level"))
+	lv.add_child(sl)
+	lv.add_child(lvv)
+	grid.add_child(lv)
+	lab.call("Smooth")
+	var sm := CheckBox.new()
+	sm.name = "Smooth"
+	sm.button_pressed = bool(o.get("smooth", false))
+	sm.focus_mode = Control.FOCUS_NONE
+	sm.toggled.connect(func(on): set_props(selected_objects(), {"smooth": on}, "Smooth"))
+	grid.add_child(sm)
+	lab.call("Mirror")
+	var mr := HBoxContainer.new()
+	mr.name = "Mirror"
+	var bits := int(o.get("mirror", 0))
+	for k in 3:
+		var b := Button.new()
+		b.name = "XYZ"[k]
+		b.text = "XYZ"[k]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 14)
+		b.button_pressed = (bits & (1 << k)) != 0
+		b.toggled.connect(func(on):
+			var now := int(MECM.eco(selected_objects().back()).get("mirror", 0)) if not selected_objects().is_empty() else 0
+			set_props(selected_objects(), {"mirror": (now | (1 << k)) if on else (now & ~(1 << k))}, "Mirror %s" % "XYZ"[k]))
+		mr.add_child(b)
+	grid.add_child(mr)
+	var rigged: bool = not (_root_ecm().get("rig", {}) as Dictionary).is_empty() or objs.any(func(q): return str(MECM.eco(q).get("bone", "")) != "")
+	if rigged:
+		lab.call("Bone")
+		var bn := LineEdit.new()
+		bn.name = "Bone"
+		bn.text = str(o.get("bone", ""))
+		bn.add_theme_font_size_override("font_size", 14)
+		bn.text_submitted.connect(func(t): set_props(selected_objects(), {"bone": t.strip_edges()}, "Bone"))
+		grid.add_child(bn)
+
+
+func _root_ecm() -> Dictionary:
+	var r := root()
+	return r.get_meta(MECM.ROOT_META, {}) if r else {}
+
+
+# --- Live -------------------------------------------------------------------------------------------------
+
+## (Tests) Meshing or booleans being worked out.
 func busy() -> bool:
-	return not _jobs.is_empty()
+	return MECM.busy(_ed())
 
 
-## (LiveLink, before a hot reload) The morphs being worked out finished first; made again on the next check.
+## (LiveLink, before a hot reload) The meshing workers finished first.
 func live_settle() -> void:
-	for path in _jobs:
-		WorkerThreadPool.wait_for_task_completion(int(_jobs[path]["task"]))
-	_jobs.clear()
+	MECM.settle(_ed())
 
 
 func _exit_tree() -> void:
-	for path in _jobs:
-		WorkerThreadPool.wait_for_task_completion(int(_jobs[path]["task"]))
-	_jobs.clear()
+	MECM.settle(_ed())

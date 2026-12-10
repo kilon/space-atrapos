@@ -932,7 +932,7 @@ func _title_warmed() -> void:
 
 # --- Talos -----------------------------------------------------------------
 
-## Talos, the editor: each page and tool, Patch Notes with its infographic
+## Talos, the editor: each tool, Patch Notes with its infographic
 ## animating, and going from tool to tool on the rail.
 func _talos() -> void:
 	if not _wanted("talos"):
@@ -941,9 +941,6 @@ func _talos() -> void:
 	await _set_scene(host)
 	for i in 10:
 		await process_frame
-	for id in ["dialogue", "chapters", "lore", "citizens"]:
-		host.show_tool(id)
-		await _measure("talos: %s" % id)
 	host.show_tool("morpheas")
 	for i in 120:   # (its first build in)
 		await process_frame
@@ -980,7 +977,7 @@ func _talos() -> void:
 	for i in 3:
 		await process_frame
 	# Every tool built by now: going round the rail, a tool every 10 frames.
-	var order := ["mesh", "dialogue", "anim", "lore", "chapters", "citizens"]
+	var order := ["mesh", "anim", "fx", "morpheas"]
 	var k := [0]
 	_drive = func():
 		if Engine.get_process_frames() % 10 == 0:

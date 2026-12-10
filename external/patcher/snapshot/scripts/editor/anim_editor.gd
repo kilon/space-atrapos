@@ -127,7 +127,7 @@ func _build() -> void:
 	var hd: Array = TalosNav.header("ANIMATION", "", ACCENT)
 	var header: HBoxContainer = hd[0]
 	_note = hd[1]
-	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Writes every changed clip as art/<id>_3d/clips/<clip>.tres - into the game,\nor into your mod in the Mod Editor. The game uses them in place of the model's clips.", save)
+	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Writes every changed clip as art/<id>_3d/clips/<clip>.tres - into the game. The game uses them in place of the model's clips.", save)
 	header.add_child(_save_btn)
 	_undo_btn = header.get_node("TalosUndo")   # (the header's Undo / Redo, after its tools' switcher - TalosNav's)
 	_redo_btn = header.get_node("TalosRedo")
@@ -761,7 +761,7 @@ func _say(msg: String) -> void:
 ## deletes the files of clips deleted; the game's models use them from now on.
 func save() -> bool:
 	if not EditTarget.writable():
-		_say("can't save here: make a mod (the Mod Editor)")
+		_say("can't save here (an exported game)")
 		return false
 	var wrote := 0
 	var failed := 0

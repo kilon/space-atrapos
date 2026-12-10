@@ -675,6 +675,8 @@ static func _low(far: Array) -> Array:
 	var bottom := INF
 	m.leaf = 1.0 if leafy else 0.0
 	var ico: Array = CosmosFlora._ico_cached(0)
+	if CosmosFlora._ec_on():   # (ECurve: quad balls - flora_ec.gd)
+		ico = (load("res://scripts/world/life/flora_ec.gd") as GDScript).call("ball", 0)
 	for c: Array in cl:
 		var cen: Vector3 = c[0]
 		var r: Vector3 = c[1]
@@ -689,7 +691,10 @@ static func _low(far: Array) -> Array:
 				n = (n + (p - crown).normalized() * 0.7).normalized()
 			m.add(p, n, col * (0.74 + 0.34 * (n.y * 0.5 + 0.5)))
 		for f: Array in ico[1]:
-			m.tri(base + int(f[0]), base + int(f[1]), base + int(f[2]))
+			if f.size() == 4:
+				m.quad(base + int(f[0]), base + int(f[1]), base + int(f[2]), base + int(f[3]))
+			else:
+				m.tri(base + int(f[0]), base + int(f[1]), base + int(f[2]))
 	m.glow = 0.0
 	if leafy and not wood.is_empty() and bottom > 0.3:
 		# The trunk: from the ground to inside the crown, as thick as the far mesh's at its foot.
@@ -968,6 +973,8 @@ static var _imp_mesh: ArrayMesh
 ## by how high the view is) - a unit plant (1 wide, 1 tall: its transform sizes
 ## it). UV2.x 7 + u, UV2.y -(20 + v) the side card, -(22 + v) the top.
 static func impostor_arrays() -> Array:
+	if bool(load("res://scripts/world/fx/fx_ec.gd").call("on")):
+		return _impostor_ec()
 	var m := CosmosFlora.M.new()
 	m.sway = 0.0
 	m.leaf = 1.0
@@ -987,7 +994,33 @@ static func impostor_arrays() -> Array:
 	return m.arrays()
 
 
+## impostor_arrays as an ECurve cage (fx_ec - track D8): the two cards one object, each face's corners the old
+## vertices' normal, colour and UV2.
+static func _impostor_ec() -> Array:
+	var r: RefCounted = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).get_script_constant_map()["Rec"].new("impostor", "fx.glow", 0)
+	var col := Color(1, 1, 1, (IMP * 16 + IMP) / 255.0)
+	for card in 2:
+		var ix := []
+		var u2 := []
+		for q in 4:
+			var u := float(q == 1 or q == 2)
+			var t := float(q >= 2)
+			ix.append(r.call("point", Vector3(u - 0.5, t, 0.0) if card == 0 else Vector3(u - 0.5, 0.6, t - 0.5)))
+			u2.append(Vector2(7.0 + u * 0.999, -((20.0 if card == 0 else 22.0) + t * 0.999)))
+		var n := Vector3.BACK if card == 0 else Vector3.UP
+		var z := Vector2.ZERO
+		r.call("quad_front", ix, -n, [z, z, z, z], [n, n, n, n], u2, [col, col, col, col])
+	var a: Array = r.call("arrays", ["own_normal", "uv", "uv2", "color"])
+	return a
+
+
 static func impostor_mesh() -> ArrayMesh:
+	if bool(load("res://scripts/world/fx/fx_ec.gd").call("on")):
+		var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")
+		return fx.call("shared", "impostor", func() -> ArrayMesh:
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, impostor_arrays())
+			return m)
 	if _imp_mesh == null:
 		_imp_mesh = ArrayMesh.new()
 		_imp_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, impostor_arrays())

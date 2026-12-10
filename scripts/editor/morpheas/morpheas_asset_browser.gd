@@ -419,8 +419,24 @@ func _fill() -> void:
 	_fill_list()
 
 
-## The folders' tree (while searching: only those with assets found), the open one selected, its way open.
+## The folders' tree (while searching: only those with assets found), the open one selected, its way open. A folder
+## picked in the tree itself (its selection already the open folder - a click on it: the tree can't be cleared inside
+## its own mouse selection) filled again a moment later, deferred.
 func _fill_tree() -> void:
+	var sel := tree.get_selected()
+	if sel != null and sel.get_metadata(0) is Array and sel.get_metadata(0) == dir and not tree.has_meta("fill_due"):
+		tree.set_meta("fill_due", true)
+		(func():
+			if is_instance_valid(tree):
+				tree.remove_meta("fill_due")
+				_fill_tree_now()).call_deferred()
+		return
+	if tree.has_meta("fill_due"):
+		return   # (one on its way)
+	_fill_tree_now()
+
+
+func _fill_tree_now() -> void:
 	_filling = true
 	tree.clear()
 	_tree_item(null, root, _words())

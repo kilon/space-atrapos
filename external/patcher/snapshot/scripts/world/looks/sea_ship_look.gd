@@ -53,12 +53,12 @@ static func make(kind: String, empire: String, seed: int) -> Dictionary:
 	rng.seed = seed
 	K["len"] = float(K["len"]) * rng.randf_range(0.96, 1.04)
 	K["beam"] = float(K["beam"]) * rng.randf_range(0.96, 1.04)
-	var m := EmpireKit.Mesher.new()
-	var lamps := EmpireKit.Mesher.new()
+	var m := _mesher()
+	var lamps := _mesher()
 	var deck := _hull(m, K, kind)
 	_stem_and_stern(m, K, kind, empire)
-	var sail := EmpireKit.Mesher.new()
-	var furled := EmpireKit.Mesher.new()
+	var sail := _mesher()
+	var furled := _mesher()
 	if float(K["mast_h"]) > 0.0:   # (a barge: none - under the canals' vaults)
 		_rig(m, K, kind)
 		_sail(sail, furled, K, kind)
@@ -66,7 +66,7 @@ static func make(kind: String, empire: String, seed: int) -> Dictionary:
 	var oars: Array = []
 	if int(K["oars"]) > 0:
 		for side: float in [-1.0, 1.0]:
-			var om := EmpireKit.Mesher.new()
+			var om := _mesher()
 			_oars(om, K, side)
 			oars.append(om.arrays())
 	deck["kind"] = kind
@@ -75,6 +75,11 @@ static func make(kind: String, empire: String, seed: int) -> Dictionary:
 	deck["draft"] = K["draft"]
 	deck["mast"] = Vector3(0, float(K["deck"]) + float(K["mast_h"]), float(K["mast_z"]))
 	return {"hull": m.arrays(), "sail": sail.arrays(), "furled": furled.arrays(), "lamps": lamps.arrays(), "oars": oars, "deck": deck}
+
+
+## A mesher: the old one, or (ShipKit.use_ec) an ECurve recorder - the same arrays out, made of quad cages.
+static func _mesher() -> EmpireKit.Mesher:
+	return ShipKit.ec_rec() if ShipKit.use_ec() else EmpireKit.Mesher.new()
 
 
 # --- The hull ------------------------------------------------------------------------------

@@ -34,6 +34,7 @@ func test_steps_and_their_controls() -> void:
 		check(str(s[1]) != "" and str(s[2]).length() > 40, "%s: a title and a text" % s[0])
 		var c: Control = t.target_of(str(s[0]))
 		check(c != null and is_instance_valid(c), "%s: its control found (%s)" % [s[0], c])
+	check(t.target_of("clip").name == "AnimBar", "the clip step outlines the motion bar")
 	check(not t.is_done("colour") and not t.is_done("part") and not t.is_done("save"), "nothing done before you do it")
 	for l: Label in t.find_children("*", "Label", true, false):
 		check(l.get_theme_font_size("font_size") >= 14, "%s: text at 14 px or more" % l.name)

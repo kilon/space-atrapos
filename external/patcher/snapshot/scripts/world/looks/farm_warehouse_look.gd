@@ -146,7 +146,7 @@ static func _arrays_of(b: CosmosTown.Builder) -> Array:
 	arr[Mesh.ARRAY_NORMAL] = b.norms
 	arr[Mesh.ARRAY_COLOR] = b.cols
 	arr[Mesh.ARRAY_INDEX] = b.idx
-	return arr
+	return load("res://scripts/world/life/town_ec.gd").look_arrays(arr, {}, "%s" % b.emp)   # (as ECurve cages when CosmosTown.use_ec - track D3)
 
 
 ## (Morpheas) A farm warehouse or the city's depot on level ground: {building}.

@@ -95,15 +95,13 @@ func test_rebound_editor_shortcut() -> void:
 ## (a dialog, a pose being made, a knife cut, a move, a sketch, a rebind being listened for, a text being
 ## typed) - every window's own, never a shortcut; digits typed as a number (a width, a spherize's amount);
 ## Delete on a list of its own (the debugger's watches, breakpoints); CodeEdit's own Ctrl edits (undo, cut,
-## paste...) held back while Cyclops locks the file; the level editor (no screen opens it - the 2D game's).
+## paste...) held back on a locked file.
 ## Held modifiers (Input.is_key_pressed(KEY_SHIFT / CTRL / ALT)) change a drag or a click: not shortcuts.
 const FIXED := {
 	"scripts/core/keybinds.gd": "the bindings themselves",
 	"scripts/ui/main_menu.gd": "Esc cancels listening for a new key",
 	"scripts/ui/file_browser.gd": "Esc cancels the dialog",
-	"scripts/ui/rich_field.gd": "Esc ends typing",
 	"scripts/editor/anim_editor.gd": "Enter / Esc confirm or cancel a pose being made",
-	"scripts/editor/level_editor.gd": "unused (no screen opens it)",
 	"scripts/editor/mesh_editor/me_input.gd": "a knife cut's / a move's Enter, Space, Esc, Backspace; a spherize's typed 0-9",
 	"scripts/editor/mesh/curve/ct_ops.gd": "a sketch's / a typed size's Enter, Esc, Backspace",
 	"scripts/editor/mesh/mesh_ops.gd": "an inset's typed width (digits, point, Backspace); a loop cut's Esc",

@@ -380,7 +380,7 @@ func _dialog(title: String, text: String, name0: String, cat0: String, go: Calla
 ## "Save as new shape": a name and a category asked, then save_new().
 func save_dialog() -> void:
 	if not EditTarget.writable():
-		ed._say("Saving isn't possible here (an exported game): make a mod and edit it in the Mod Editor.")
+		ed._say("Saving isn't possible here (an exported game).")
 		return
 	var p: MeshInstance3D = ed.part
 	var from_part := p != null and panel.mode != "library"

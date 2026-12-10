@@ -86,6 +86,40 @@ static func build(seed: int = 0, params: Dictionary = {}) -> Dictionary:
 		_:
 			if WEAPON_ITEMS.has(item):   # (a weapon: its own asset, on its own skeleton - here as EquipRig wears it, on "gun")
 				return load(WEAPON).build(seed, params)
+	return ec_finish(out, item)
+
+
+## (ECurves - props_ec.gd: off until approved) The mesher: the old one, or a recorder of quad cages (props_ec EqRec -
+## the same arrays out).
+const PEC := "res://scripts/world/models/props_ec.gd"
+## Its ECM's layers: the piece on its bone ("body" the first; a pair's second piece, a field - their own).
+const LAYERS := [["body", "Piece"], ["part:*", "Pieces"]]
+
+
+static func _mesher() -> Mesher:
+	var pe: GDScript = load(PEC)
+	return pe.get_script_constant_map()["EqRec"].new() if pe.call("use_ec") else Mesher.new()
+
+
+## `out`'s parts gathered into its ECM ("model"; each part's recorder taken out of it), when they're cages.
+static func ec_finish(out: Dictionary, name: String) -> Dictionary:
+	var es: Array = []
+	var seen := {}
+	for p: Dictionary in out["parts"]:
+		var m: Variant = p.get("ec")
+		p.erase("ec")
+		if not (m is Object and (m as Object).has_method("ec_objects")):
+			continue
+		var tag := str(p.get("piece", p["bone"]))
+		if bool(p.get("field", false)):
+			tag = "field"
+		var lid := "body" if es.is_empty() else "part:" + tag
+		if seen.has(lid):
+			lid += "#%d" % es.size()
+		seen[lid] = true
+		es.append([lid, tag, m, {"bone": str(p["bone"]), "part": "" if lid == "body" else lid.trim_prefix("part:")}])
+	if not es.is_empty():
+		out["model"] = load(PEC).call("model", name, es)
 	return out
 
 
@@ -99,7 +133,7 @@ static func has_look(kind: String) -> bool:
 # --- Helmets ---------------------------------------------------------------------------------------------
 
 static func _helmet(out: Dictionary, item: String, fit: Dictionary, seed: int) -> void:
-	var m := Mesher.new()
+	var m := _mesher()
 	var c: Vector3 = fit["head"][0]
 	var r: Vector3 = (fit["head"][1] as Vector3) * CLEAR
 	var visor := item == "visor_helmet"
@@ -154,7 +188,7 @@ static func _helmet(out: Dictionary, item: String, fit: Dictionary, seed: int) -
 			pts.append([base, base + nrm * h + Vector3(0, 0, -0.04 * f * f)])
 		m.ribbon(pts, 0.034, CREST)
 		m.tube_path(pts.map(func(p): return p[0]), 0.008, BRONZE)
-	out["parts"].append({"bone": "head", "arrays": m.arrays(), "field": false})
+	out["parts"].append({"bone": "head", "arrays": m.arrays(), "field": false, "ec": m})
 
 
 ## Points along curve `f` (s from s0 to s1).
@@ -168,7 +202,7 @@ static func _arc(f: Callable, s0: float, s1: float, n: int) -> Array:
 # --- Arm guards --------------------------------------------------------------------------------------------
 
 static func _vambrace(out: Dictionary, item: String, fit: Dictionary, side: String) -> void:
-	var m := Mesher.new()
+	var m := _mesher()
 	var fc: Vector2 = fit["fore"][0]
 	var fr: float = fit["fore"][1]
 	var outward := Vector3(-1, 0, 0) if side == "L" else Vector3(1, 0, 0)   # (the outside of the forearm, bone space)
@@ -199,13 +233,13 @@ static func _vambrace(out: Dictionary, item: String, fit: Dictionary, side: Stri
 				var a := TAU * (j + 0.5) / 4.0
 				m.ball(at.call(a, lerpf(ya, yb, 0.5), 1.07 + i * 0.012), 0.006, GOLD)
 		m.ball(Vector3(fc.x, FORE_LEN * 0.55, fc.y) + outward * (fr + 0.03), 0.011, GLOW_CYAN)
-	out["parts"].append({"bone": "fore." + side, "arrays": m.arrays(), "field": false})
+	out["parts"].append({"bone": "fore." + side, "arrays": m.arrays(), "field": false, "ec": m})
 
 
 # --- Energy shields ----------------------------------------------------------------------------------------
 
 static func _shield(out: Dictionary, item: String, fit: Dictionary) -> void:
-	var m := Mesher.new()
+	var m := _mesher()
 	var aegis := item == "aegis_field"
 	var fc: Vector2 = fit["fore"][0]
 	var fr: float = fit["fore"][1]
@@ -228,9 +262,9 @@ static func _shield(out: Dictionary, item: String, fit: Dictionary) -> void:
 		m.tube_loop(SEGS, func(u: float) -> Vector3:
 			var a := u * TAU
 			return Vector3(fc.x + cos(a) * (fr + 0.006), y, fc.y + sin(a) * (fr + 0.006)), 0.006, POLYMER)
-	out["parts"].append({"bone": "fore.L", "arrays": m.arrays(), "field": false})
+	out["parts"].append({"bone": "fore.L", "arrays": m.arrays(), "field": false, "ec": m})
 	# The field: a shallow lens of light out from the emitter, round, as big as a buckler or an aspis.
-	var f := Mesher.new()
+	var f := _mesher()
 	var rad := 0.5 if aegis else 0.34
 	var sag := 0.07 if aegis else 0.05
 	var o := face + outward * 0.07
@@ -243,7 +277,7 @@ static func _shield(out: Dictionary, item: String, fit: Dictionary) -> void:
 	for p: Vector3 in fa[Mesh.ARRAY_VERTEX]:
 		uvs.append(Vector2((p - o).dot(b.x), (p - o).dot(b.y)) / rad)
 	fa[Mesh.ARRAY_TEX_UV] = uvs
-	out["parts"].append({"bone": "fore.L", "arrays": fa, "field": true})
+	out["parts"].append({"bone": "fore.L", "arrays": fa, "field": true, "ec": f})
 
 
 # --- Weapons: assets of their own (weapon_look.gd) ----------------------------------------------------------

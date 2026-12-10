@@ -24,7 +24,7 @@ static func stop(empire: String) -> Dictionary:
 static func barge_now(empire: String) -> Dictionary:
 	var m := barge(empire)
 	while m.is_empty():
-		var key := "barge|" + empire
+		var key := "barge|" + empire + _tag()
 		if _jobs.has(key):
 			Jobs.wait(int(_jobs[key][0]))
 			_jobs[key][0] = -999
@@ -32,14 +32,18 @@ static func barge_now(empire: String) -> Dictionary:
 	return m
 
 
+static func _tag() -> String:
+	return (load("res://scripts/world/models/props_ec.gd") as GDScript).call("tag")
+
+
 static func _part(part: String, empire: String) -> Dictionary:
-	var key := part + "|" + empire
+	var key := part + "|" + empire + _tag()   # (props_ec's cages kept apart: "|ec")
 	if _made.has(key):
 		return _made[key]
 	if not _jobs.has(key):
 		var out := {}
 		var look: GDScript = load(LOOK)
-		var sd := absi(hash(key))
+		var sd := absi(hash(part + "|" + empire))
 		_jobs[key] = [Jobs.add(func(): out["d"] = look.call("build", sd, {"empire": empire, "part": part}), false, "hover barge"), out]
 		return {}
 	var j: Array = _jobs[key]

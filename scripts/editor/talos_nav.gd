@@ -4,10 +4,9 @@ extends RefCounted
 ## leaves Talos and its name as a drop-down of every tool; wrap() keeps the shortcuts. rail() stays for the Library.)
 ## Talos's navigation rail: one column down the left of every Talos screen
 ## listing every tool by icon and name - Morpheas first (the procedural assets,
-## live: their code and their preview), the 3D tools (Meshes, Animation, Effects),
-## then the data editor's pages (Dialogue, Chapters, Lore, Citizens) and,
+## live: their code and their preview), then Animation and Effects and,
 ## at the foot, the way out to the title screen. (The patch notes are the title
-## screen's own: Patch Notes; the Mod Editor - Talos's tools on a mod - too.) The tool
+## screen's own: Patch Notes.) The tool
 ## you're in is lit. Click another and you're there - no going back to a hub
 ## first (each screen asks about unsaved changes before it lets you go).
 ##   var root := TalosNav.wrap(UI.modal(...), "mesh", func(id): _guard(func(): TalosNav.open(get_tree(), id)))
@@ -25,26 +24,16 @@ const AT := Vector2(44, 44)
 
 ## [id, name, icon, keys, what it is]; "" separates the groups.
 const TOOLS := [
-	["morpheas", "Morpheas", "morpheas", "{key:talos_morpheas} / {key:talos_mesh}", "Morpheas: the game's assets - its procedural generators (ships, stations, monsters, towns, plants,\nanimals, rocks and your own: their code beside a viewport that rebuilds as you type, an inspector, a\ndebugger) and its models as ECurve objects (modelled with ECurves: objects of faces, edges and vertices;\nprimitives, materials, variants - {key:talos_mesh}). Saves into the game (or, in the Mod Editor, into your mod)."],
+	["morpheas", "Morpheas", "morpheas", "{key:talos_morpheas} / {key:talos_mesh}", "Morpheas: the game's assets - its procedural generators (ships, stations, monsters, towns, plants,\nanimals, rocks and your own) built in a viewport, an inspector beside it, and its models as ECurve objects\n(modelled with ECurves: objects of faces, edges and vertices; primitives, materials, variants -\n{key:talos_mesh}). Saves into the game."],
 	"",
-	["anim", "Animation", "anim", "{key:talos_anim}", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game (or, in the Mod Editor, into your mod)."],
-	["proteas", "Proteas", "text", "{key:talos_proteas}", "Proteas: the game's own code - a browser of every GDScript file, the code editor (completion, go to\ndefinition, find / replace, find in files), each file checked by GDScript's compiler as you type.\nSaves into the game (or your mod); the running game hot reloads it."],
-	"",
-	["fx", "Effects", "effects", "{key:talos_fx}", "The effects editor: the game's particle effects (explosions, dust, sparks, impacts) - their emitters,\ncolours over life, sizes, speeds - played as you change them. Saves into the game (or your mod)."],
-	"",
-	["dialogue", "Dialogue", "dialogue", "{key:talos_dialogue}", "Each stage of the main quest: its objective, rewards and the dialogue\nthat plays when it starts. Preview the dialogue in the game's own box."],
-	["chapters", "Chapters", "ui_journal", "{key:talos_chapters}", "The titles of the main quest's chapters, as shown in the Automaton."],
-	["lore", "Lore", "lore", "{key:talos_lore}", "The lore entries the player unlocks during the quest (titles and BBCode text)."],
-	["citizens", "Citizens", "chat", "{key:talos_citizens}", "What Minoan citizens say when you click them: the Minoan words\nand their translation (shown in the event log)."],
+	["anim", "Animation", "anim", "{key:talos_anim}", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game."],
+	["fx", "Effects", "effects", "{key:talos_fx}", "The effects editor: the game's particle effects (explosions, dust, sparks, impacts) - their emitters,\ncolours over life, sizes, speeds - played as you change them. Saves into the game."],
 ]
-## The pages the talos_* actions (Ctrl+1... by default) go to: Morpheas, then the data editor's pages, then Proteas
-## (Ctrl+7 - Ctrl+6, the 2D game's sprites' page once, is free).
-const PAGES := ["morpheas", "dialogue", "chapters", "lore", "citizens", "", "proteas"]
-## The data editor's pages, in its tab order (DevMode.TABS; `page` indexes them).
-const DATA_PAGES := ["dialogue", "chapters", "lore", "citizens"]
-const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "proteas": "res://scenes/editor/proteas.tscn", "menu": MENU}
+## The pages the talos_* actions Ctrl+1... go to (by default): Morpheas, Animation, Effects.
+const PAGES := ["morpheas", "anim", "fx"]
+const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "menu": MENU}
 ## The tools with scenes of their own (the host builds each the first time it's opened).
-const TOOL_IDS := ["morpheas", "fx", "anim", "proteas"]
+const TOOL_IDS := ["morpheas", "anim", "fx"]
 ## Ids that name a part of a tool: "mesh" (F6, and what opened the ECurves editor before it was a part of
 ## Morpheas) - Morpheas, modelling.
 const ALIASES := {"mesh": "morpheas"}
@@ -52,15 +41,14 @@ const ALIASES := {"mesh": "morpheas"}
 ## Morpheas opened (standalone) for modelling: its ECurves first (read and cleared as it starts).
 static var focus_model := false
 
-## The data editor's page to open on (set when another tool sends you to one).
+## (Unused since the data editor went, 2026-12-10 - kept for the live session: a publish removes it.)
 static var page := 0
-## The tool Talos opens on (Morpheas; a data page when another screen sends you to one).
+## The tool Talos opens on (Morpheas, unless another screen sends you to a tool).
 static var start := "morpheas"
 
 
 ## The rail, `current` lit; clicking a tool calls go(id) ("menu": the title screen).
-## `keys`: the rail also answers the tools' shortcuts (Keybinds' talos_* actions: Ctrl+1-7, F4, F6, F7 by default)
-## - not for the data editor, which has its own.
+## `keys`: the rail also answers the tools' shortcuts (Keybinds' talos_* actions: Ctrl+1-3, F4, F6, F7 by default).
 static func rail(current: String, go: Callable, keys := true) -> VBoxContainer:
 	_warm()
 	var box := VBoxContainer.new()
@@ -279,7 +267,7 @@ static func leave(tree: SceneTree) -> void:
 	tree.change_scene_to_file(MENU)
 
 
-## Goes to tool `id` (a data-editor page, a tool, or "menu").
+## Goes to tool `id` (a tool, or "menu").
 static func open(tree: SceneTree, id: String) -> void:
 	var h := host(tree)
 	if h:
@@ -291,11 +279,7 @@ static func open(tree: SceneTree, id: String) -> void:
 	if ALIASES.has(id):
 		focus_model = id == "mesh"
 		id = ALIASES[id]
-	if id in DATA_PAGES:
-		page = DATA_PAGES.find(id)
-		start = id
-		tree.change_scene_to_file(EDITOR)
-	elif SCENES.has(id):
+	if SCENES.has(id):
 		tree.change_scene_to_file(SCENES[id])
 
 
@@ -325,7 +309,7 @@ static func header(title: String, note: String, accent: Color) -> Array:
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 		t.add_theme_color_override(st, accent)
 	t.add_theme_constant_override("h_separation", 8)
-	t.tooltip_text = EditorIcons.tip("Switch tool", "{key:talos_morpheas}-{key:talos_proteas} / {key:talos_fx} / {key:talos_mesh} / {key:talos_anim}", "Talos's tools: pick one to go there (each keeps what it has open).")
+	t.tooltip_text = EditorIcons.tip("Switch tool", "{key:talos_morpheas} / {key:talos_anim} / {key:talos_fx} / {key:talos_mesh}", "Talos's tools: pick one to go there (each keeps what it has open).")
 	var arrow := TextureRect.new()
 	arrow.name = "Arrow"
 	arrow.texture = big_icon("down", 20)
@@ -423,10 +407,13 @@ static func _undo_from(b: Node, back: bool) -> void:
 	undo_state(b.get_parent())
 
 
-## The header's Undo / Redo brought up to the screen's history: enabled, named, shown.
-static func undo_state(h: Node) -> void:
-	if h == null or not is_instance_valid(h) or not h.is_inside_tree():
+## The header's Undo / Redo brought up to the screen's history: enabled, named, shown. (`h` untyped: a deferred call or
+## the timer's bound header may be freed by then - a screen rebuilt, a hot reload - and a typed argument errors before
+## the check.)
+static func undo_state(hv: Variant) -> void:
+	if not is_instance_valid(hv) or not hv is Node or not (hv as Node).is_inside_tree():
 		return
+	var h := hv as Node
 	var u := h.get_node_or_null("TalosUndo") as Button
 	var r := h.get_node_or_null("TalosRedo") as Button
 	if u == null or r == null:
@@ -522,8 +509,6 @@ static func _settle(c: Node) -> void:
 static func _mark_current(t: MenuButton) -> void:
 	var col := _column_of(t)
 	var cur := str(col.get_meta("talos_current", "")) if col else ""
-	if cur in DATA_PAGES:
-		cur = DATA_PAGES[page] if page >= 0 and page < DATA_PAGES.size() else cur
 	var ids: Array = t.get_meta("talos_ids", [])
 	var pop := t.get_popup()
 	for i in pop.item_count:
@@ -548,8 +533,7 @@ static func _go_from(n: Node, id: String) -> void:
 ## Ctrl+digit isn't a room or a zoom here).
 class Keys extends Node:
 	## The tools' actions (Keybinds, group Talos) and where each goes.
-	const TOOL_KEYS := {"talos_morpheas": "morpheas", "talos_dialogue": "dialogue", "talos_chapters": "chapters", "talos_lore": "lore",
-		"talos_citizens": "citizens", "talos_proteas": "proteas", "talos_fx": "fx", "talos_mesh": "mesh", "talos_anim": "anim"}
+	const TOOL_KEYS := {"talos_morpheas": "morpheas", "talos_fx": "fx", "talos_mesh": "mesh", "talos_anim": "anim"}
 	var go: Callable
 	var current := ""
 

@@ -68,6 +68,9 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 			"about": "The aeromanta's own model (CosmosAeromanta): the gliding disc, its wings' wave in its shader.",
 			"empires": [], "params": _beast_params("aeromanta"), "build": _beast.bind("aeromanta")},
 		# (the characters: an entry each - its skin's code - after this list)
+		{"id": "ec_crate", "label": "Store crates", "category": "Items", "source": "res://scripts/world/looks/ec_crate_look.gd",
+			"about": "An empire's store crate made of ECurve objects (the construction kit's example): the shell, its steel posts and roundels in the layer \"body\", the lid a layer of its own - every object neutral, the empire's colours by zone.",
+			"empires": EMPIRES, "params": [["red", false]], "build": _ec_look},
 		{"id": "rock", "label": "Asteroids", "category": "Rocks", "source": "res://scripts/world/space/cosmos_rocks.gd",
 			"about": "A lumpy asteroid (CosmosRocks._rock_mesh) in its field's mineral tone.",
 			"empires": [], "params": [["kind", "iron", ["iron", "titanium", "platinum"]], ["size", 20.0, 2.0, 80.0]], "build": _rock},
@@ -173,6 +176,18 @@ static func params_of(s: Script) -> Array:
 			out.append([k, v])
 		elif v is Array and v.size() == 1:
 			out.append([k, v[0]])
+	return out
+
+
+## A look made of ECurve objects (`build(seed, params) -> {"model": ECM, ...}` - design §3.2): its model is the scene
+## (MorpheasModel.after_rebuild: layers of objects, each meshed by the one mesher).
+static func _ec_look(s: GDScript, c: Dictionary) -> Dictionary:
+	var r: Variant = s.build(int(c.get("seed", 0)), (c.get("params", {}) as Dictionary).duplicate())
+	if not r is Dictionary or not (r as Dictionary).get("model") is Dictionary:
+		return {"error": "the look gives no ECurve model"}
+	var out: Dictionary = (r as Dictionary).duplicate()
+	var sz: Variant = out.get("size", 1.0)
+	out["size"] = (sz as Vector3).length() * 0.5 if sz is Vector3 else float(sz)
 	return out
 
 

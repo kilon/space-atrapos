@@ -16,6 +16,8 @@ extends RefCounted
 ## Edited live in Morpheas (Planets > Arachne).
 
 const SHADER := preload("res://shaders/world/arachne.gdshader")
+## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const GLOW_SHADER := preload("res://shaders/world/arachne_glow.gdshader")
 const ACID_SHADER := preload("res://shaders/world/arachne_acid.gdshader")
 const GAIT := 4                 # her scuttle's frames (legs stepping, tentacles swaying)
@@ -97,7 +99,7 @@ static func build(seed: int, _params: Dictionary) -> Dictionary:
 	_web(m, rng, spokes, broken, torn, made)
 	var arr := m.arrays()
 	made["tris"] = (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-	return {"arrays": arr, "made": made}
+	return {"arrays": arr, "made": made, "ecm": CEC.model("arachne_web", m.get_meta("ec")["objects"]) if m.has_meta("ec") else {}}
 
 
 ## Arachne herself, apart from her web (she moves on it): {arrays (as build's), made: {legs, eyes, tris}} - her feet
@@ -112,7 +114,7 @@ static func spider(seed: int, params: Dictionary) -> Dictionary:
 	_spider(m, rng, made, TAU * float(frame) / GAIT)
 	var arr := m.arrays()
 	made["tris"] = (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-	return {"arrays": arr, "made": made}
+	return {"arrays": arr, "made": made, "ecm": CEC.model("arachne", m.get_meta("ec")["objects"]) if m.has_meta("ec") else {}}
 
 
 ## The dark silk she wraps round your ship as she comes for it (CosmosArachne's charge): loops wound round it and
@@ -440,6 +442,7 @@ class Mesher:
 	## A tube through `pts` (Vector3), its radius `r0` to `r1`; `widen`: a thread's - kept a pixel or two wide far off.
 	func tube(pts: Array, r0: float, r1: float, sides := 6, widen := false, radii: Array = [], flat := 1.0) -> void:
 		var base := v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, base, pts.size(), sides, true)
 		var last := pts.size() - 1
 		for i in pts.size():
 			var p: Vector3 = pts[i]
@@ -469,6 +472,7 @@ class Mesher:
 	## A lumpy ellipsoid at `cen`, semi-axes `ax`, turned `ang` about z.
 	func ellipsoid(cen: Vector3, ax: Vector3, rng: RandomNumberGenerator, lump: float, su := 14, sv := 9, ang := 0.0) -> void:
 		var base := v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, base, sv + 1, su + 1)
 		var ph := rng.randf_range(0.0, TAU)
 		for j in sv + 1:
 			var lat := PI * float(j) / sv - PI * 0.5
@@ -524,6 +528,7 @@ class Mesher:
 	## A torus round `cen` (its axis z): a ship's hoop.
 	func torus(cen: Vector3, R: float, r: float, segs: int, sides: int) -> void:
 		var base := v.size()
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, base, segs + 1, sides, true)
 		for i in segs + 1:
 			var d := Vector3(cos(TAU * i / segs), sin(TAU * i / segs), 0.0)
 			for k in sides:
@@ -566,4 +571,8 @@ class Mesher:
 		a[Mesh.ARRAY_TEX_UV] = uv
 		a[Mesh.ARRAY_TEX_UV2] = uv2
 		a[Mesh.ARRAY_INDEX] = ix
+		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages - made once: its meta "ec")
+			if not has_meta("ec"):
+				preload("res://scripts/world/life/creature_ec.gd").cage_part(self, {"mat": "creature.arachne", "name": "silk"}, a)
+			return get_meta("ec")["arrays"]
 		return a

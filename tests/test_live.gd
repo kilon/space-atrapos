@@ -50,7 +50,7 @@ func test_compile_check_catches_broken_code() -> void:
 	var s: Script = load(path)
 	check(s == null or not s.can_instantiate(), "a script with an error can't be used (what live_check looks for)")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	var ok: Script = load("res://scripts/ui/rich_field.gd")
+	var ok: Script = load("res://scripts/editor/turntable_hover.gd")
 	check(ok != null and ok.can_instantiate(), "a good one can")
 	check(FileAccess.file_exists("res://tools/live_check.gd"), "the checker is there")
 
@@ -63,10 +63,10 @@ func test_live_defaults() -> void:
 	check(SaveGame.slot_path(SaveGame.LIVE).ends_with("live_restart.json"), "a file of its own")
 
 
-## A class that names itself ("-> RichField") compiles on the side (the check
+## A class that names itself ("-> TurntableHover") compiles on the side (the check
 ## before every hot reload) - it used to fail there and never reload.
 func test_self_named_class_compiles_on_the_side() -> void:
-	var src := FileAccess.get_file_as_string("res://scripts/ui/rich_field.gd")
-	check(src.contains("-> RichField"), "rich_field.gd names itself")
-	check(LiveLink.compiles(src, "res://scripts/ui/rich_field.gd"), "and compiles on the side")
+	var src := FileAccess.get_file_as_string("res://scripts/editor/turntable_hover.gd")
+	check(src.contains("-> TurntableHover"), "turntable_hover.gd names itself")
+	check(LiveLink.compiles(src, "res://scripts/editor/turntable_hover.gd"), "and compiles on the side")
 	check(not LiveLink.trial_source(src).contains("class_name"), "the copy without its class_name")

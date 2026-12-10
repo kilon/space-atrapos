@@ -176,21 +176,18 @@ func test_parts_tab_and_context() -> void:
 		m.model.ed.select_part(null)
 		await tree.process_frame
 		check(("%d properties" % all) in head.text, "none: the asset's again (%s)" % head.text)
-	# The snapping points drawn in the viewport - the selected part's and where it could snap; none picked: none;
-	# the switch hides them.
-	m.view._sock_t = 0.0
+	# The snapping points are never drawn (since 2026-12-10 - the design's §4.5): nothing picked or a part picked, no
+	# marks in the viewport and no Sockets switch; the parts keep their socket data.
 	await tree.process_frame
-	await tree.process_frame
-	check(m.view._socks == null or not m.view._socks.visible, "nothing selected: no snapping points shown")
+	check(m.view._socks == null, "nothing selected: no snapping points drawn")
 	if wing:
 		m.model.ed.select_part(wing)
 	await tree.process_frame
 	await tree.process_frame
-	var mk: MeshInstance3D = m.view._socks
-	check(mk != null and mk.visible and (mk.mesh as ImmediateMesh).get_surface_count() > 0, "a part selected: its snapping points drawn")
-	m.view.set_sockets(false)
-	await tree.process_frame
-	check(mk == null or not mk.visible, "the Sockets switch hides them")
+	check(m.view._socks == null, "a part selected: still no snapping points drawn")
+	check(m.find_child("Sockets", true, false) == null, "no Sockets switch")
+	if wing:
+		check(not (wing.get_meta("asset_sockets", []) as Array).is_empty(), "its socket data kept")
 	# A property of the picked part changed: the asset built again - the wing still picked, its properties still shown.
 	if wing:
 		check(head.text.begins_with("Wings"), "the wing picked: its properties (%s)" % head.text)

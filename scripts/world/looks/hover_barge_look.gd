@@ -36,6 +36,10 @@ const POD_Y := 0.98
 const POD_Z := [3.6, 5.85]
 const POD_R := 0.27
 const GLOW := Color(0.4, 0.72, 1.0)
+## (ECurves - props_ec.gd: off until approved) Its ECM's layers: one body (nothing on it moves), the glow (its light's
+## shapes - additive, design §13).
+const PEC := "res://scripts/world/models/props_ec.gd"
+const LAYERS := [["body", "Barge"], ["glow", "Glow"]]
 
 
 static func build(seed := 0, params := {}) -> Dictionary:
@@ -43,7 +47,7 @@ static func build(seed := 0, params := {}) -> Dictionary:
 		return _stop()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	var deck := _hull(m)
 	_fittings(m, deck, rng)
 	deck["kind"] = "hover_barge"
@@ -53,7 +57,11 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	deck["hover"] = HOVER
 	deck["deck_y"] = DECK_Y
 	deck["pads"] = PADS
-	return {"hull": m.arrays(), "glow": _glow(), "deck": deck}
+	var fx: Array = []
+	var out := {"hull": m.arrays(), "glow": _glow(fx), "deck": deck}
+	if load(PEC).is_rec(m):
+		out["model"] = load(PEC).model("hover_barge", [["body", "Barge", m], ["glow", "Glow", fx]])
+	return out
 
 
 ## The hull's half width at `z` (its widest amidships, narrowing to a raked bow and a squared stern).
@@ -205,11 +213,18 @@ static func _fittings(m: EmpireKit.Mesher, deck: Dictionary, rng: RandomNumberGe
 
 ## The light under it and astern (vertex colours: bright at the root, nothing at the tip; river_barge.gd's additive
 ## material): a cone from each pad down to the water, a ripple ring on the water under it, a plume out of each pod.
-static func _glow() -> Array:
+## (props_ec on: its shapes ECurve quads - props_ec.fx_*, the recorder put in `fx`.)
+static func _glow(fx := []) -> Array:
+	var q: Variant = load(PEC).fx() if load(PEC).use_ec() else null
+	if q != null:
+		fx.append(q)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var clear := Color(0, 0, 0, 0)
 	var cone := func(a: Vector3, b: Vector3, ra: float, rb: float, ca: Color) -> void:
+		if q != null:
+			load(PEC).fx_cone(q, a, b, ra, rb, ca, 14)
+			return
 		var ax := (b - a).normalized()
 		var side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := ax.cross(side)
@@ -221,6 +236,9 @@ static func _glow() -> Array:
 				st.set_color(v[1])
 				st.add_vertex(v[0])
 	var ring := func(c: Vector3, r0: float, r1: float, col: Color) -> void:
+		if q != null:
+			load(PEC).fx_ring(q, c, r0, r1, col, 20)
+			return
 		var seg := 20
 		for i in seg:
 			var d0 := Vector3(cos(TAU * i / seg), 0, sin(TAU * i / seg))
@@ -239,13 +257,15 @@ static func _glow() -> Array:
 		var a := Vector3(sx * POD_X, POD_Y, float(POD_Z[1]) + 0.06)
 		cone.call(a, a + Vector3(0, 0, 1.6), POD_R * 0.6, POD_R * 0.12, Color(GLOW.r, GLOW.g, GLOW.b, 0.95))
 		ring.call(Vector3(sx * POD_X, 0.03, float(POD_Z[1]) + 1.2), 0.2, 1.1, Color(0.25, 0.4, 0.55, 0.45))   # (its wash on the water)
+	if q != null:
+		return load(PEC).fx_arrays(q)
 	return st.commit_to_arrays()
 
 
 ## A stop's sign (on the quay by the landing): a post, a lamp at its head, a plate with the empire's roundel - its
 ## lamp a glow of its own (`glow`: lit brighter while a barge is in), `lamp_at` its middle. Its foot at the origin.
 static func _stop() -> Dictionary:
-	var m := EmpireKit.Mesher.new()
+	var m: EmpireKit.Mesher = load(PEC).mesher()
 	m.cyl(Vector3(0, 0, 0), Vector3(0, 0.12, 0), 0.2, 0.17, EmpireKit.IRON, 12)
 	m.cyl(Vector3(0, 0.12, 0), Vector3(0, 2.6, 0), 0.07, 0.055, EmpireKit.MAIN, 10)
 	m.boxat(Vector3(0.6, 0.6, 0.05), Vector3(0, 2.0, 0), EmpireKit.MAIN)
@@ -260,7 +280,11 @@ static func _stop() -> Dictionary:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c := Vector3(0, 2.79, 0)
-	for i in 16:   # (a halo round the lamp: a flat disc facing every way - three crossed)
+	var hq: Variant = load(PEC).fx() if load(PEC).is_rec(m) else null   # (the cages': the halo's three discs as quads)
+	if hq != null:
+		for uv: Array in [[Vector3.RIGHT, Vector3.UP], [Vector3.BACK, Vector3.UP], [Vector3.RIGHT, Vector3.BACK]]:
+			load(PEC).fx_disc(hq, c, uv[0], uv[1], 0.6, Color(1.0, 0.8, 0.45, 0.7), 16)
+	for i in (0 if hq != null else 16):   # (a halo round the lamp: a flat disc facing every way - three crossed)
 		for ax: int in 3:
 			var a0 := TAU * i / 16
 			var a1 := TAU * (i + 1) / 16
@@ -273,4 +297,7 @@ static func _stop() -> Dictionary:
 			st.add_vertex(c + p0)
 			st.set_color(Color(0, 0, 0, 0))
 			st.add_vertex(c + p1)
-	return {"post": m.arrays(), "glow": st.commit_to_arrays(), "lamp_at": c}
+	var out := {"post": m.arrays(), "glow": load(PEC).fx_arrays(hq) if hq != null else st.commit_to_arrays(), "lamp_at": c}
+	if load(PEC).is_rec(m):
+		out["model"] = load(PEC).model("barge_stop", [["body", "Stop", m], ["glow", "Halo", hq]])
+	return out

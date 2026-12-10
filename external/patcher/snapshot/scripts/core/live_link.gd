@@ -460,6 +460,12 @@ func reload(paths: Array) -> Dictionary:
 		for n in get_tree().get_nodes_in_group("live_settle"):
 			if n.has_method("live_settle"):
 				n.live_settle()
+	# (the ECurve mesher's own scripts: its cache's builds on workers quieted first - none runs the old code as it's
+	# swapped - and let go after; design.md §2.5)
+	var ec_cache: GDScript = null
+	if all.any(func(x): return str(x).begins_with("res://scripts/world/ecurve/")) and ResourceLoader.exists("res://scripts/world/ecurve/ec_cache.gd"):
+		ec_cache = load("res://scripts/world/ecurve/ec_cache.gd")
+		ec_cache.call("pause")
 	for p in all:
 		if not ResourceLoader.has_cached(p):
 			continue
@@ -482,6 +488,8 @@ func reload(paths: Array) -> Dictionary:
 				_init_members(s, added)
 		else:
 			failed.append(p)
+	if ec_cache != null:
+		ec_cache.call("resume")
 	if not pictures.is_empty():
 		_import_pictures(pictures)
 	if not done.is_empty():
@@ -644,7 +652,6 @@ func _try_restart() -> void:
 			return
 		resume["kind"] = "talos"
 		resume["tool"] = str(scene.get("current"))
-		resume["page"] = TalosNav.page
 		resume["talos_return"] = SaveGame.talos_return
 	elif scene.has_method("get_save_data"):
 		if SaveGame._game(true) == null:
@@ -661,7 +668,6 @@ func _try_restart() -> void:
 			var h := TalosNav.host(tree)
 			resume["talos_overlay"] = true
 			resume["tool"] = str(h.get("current")) if h else ""
-			resume["page"] = TalosNav.page
 	else:
 		resume["kind"] = "menu"
 	live_restart(resume)
@@ -765,7 +771,6 @@ func _resume_step() -> void:
 				_reopen_talos = r   # (once the game is back: Talos over it again)
 		"talos":
 			SaveGame.talos_return = bool(r.get("talos_return", false))
-			TalosNav.page = int(r.get("page", 0))
 			tree.change_scene_to_file("res://scenes/editor/editor.tscn")
 			var tool := str(r.get("tool", ""))
 			if tool != "":
@@ -784,7 +789,6 @@ func _reopen_talos_step() -> void:
 		return   # (still loading)
 	var r := _reopen_talos
 	_reopen_talos = {}
-	TalosNav.page = int(r.get("page", 0))
 	if SaveGame.open_talos():
 		var tool := str(r.get("tool", ""))
 		if tool != "":
@@ -812,7 +816,7 @@ func _talos_unsaved() -> bool:
 
 ## After a hot reload: the screens on show rebuilt with the new code (a
 ## page built before keeps what it built until it's built again).
-const SCREENS := {"dev_mode.gd": "_refresh", "station_menu.gd": "refresh", "scenario_editor.gd": "_rebuild",
+const SCREENS := {"station_menu.gd": "refresh", "scenario_editor.gd": "_rebuild",
 	"ship_menu.gd": "show_tab", "field_menu.gd": "show_tab", "patcher.gd": "show_patch"}
 
 func _refresh_screens() -> void:
@@ -905,7 +909,7 @@ static func compiles(src: String, path: String) -> bool:
 ## A script's source for a scratch compile: its class_name line blanked (a
 ## scratch copy can't take the real one's name) and its own name, where it
 ## is a type (-> X, : X, as X, is X), made Object - else a class that names
-## itself ("-> RichField") never compiles on the side.
+## itself ("-> X") never compiles on the side.
 static func trial_source(src: String) -> String:
 	var lines := src.split("\n")
 	var own := ""
@@ -1053,6 +1057,8 @@ func _watch_loop() -> void:
 		var fresh := []   # (new files - not there when the game started)
 		var sheets := []
 		for d in watch_dirs:
+			if not DirAccess.dir_exists_absolute(d):
+				continue   # (a folder deleted while the game runs - e.g. a tool taken out)
 			for f in DirAccess.get_files_at(d):
 				if not WATCH_EXT.has(f.get_extension()):
 					continue

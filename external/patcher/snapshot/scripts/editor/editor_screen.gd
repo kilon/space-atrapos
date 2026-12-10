@@ -1,25 +1,23 @@
 extends Control
 ## Talos, the editor (main menu > Talos): the host of all its tools, over the
-## title screen's starfield. The data editor (DevMode: quest dialogue,
-## chapters, lore, citizens, sprites) is here from the start; the other tools
-## (Meshes, Animation - their own scenes) are built the first
-## time you open one and then kept: switching (the rail, TalosNav) only
-## shows one and hides the rest - nothing is rebuilt, nothing is lost, so
-## switching never asks about unsaved changes. Leaving Talos (Exit, or Esc in
-## the data editor) does, tool by tool (exit()).
+## title screen's starfield. Its tools (Morpheas, Animation, Effects - their own
+## scenes) are built the first time you open one and then kept: switching
+## (the header's drop-down, TalosNav) only shows one and hides the rest -
+## nothing is rebuilt, nothing is lost, so switching never asks about unsaved
+## changes. Leaving Talos (Exit, or Esc) does, tool by tool (exit()).
 
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 ## Where a screen not showing waits (x, px): far off to the side.
 const PARKED := 100000.0
 
-var editor: DevMode
+var editor: Node   # (unused since the data editor went, 2026-12-10 - kept for the live session: a publish removes it)
 ## The tools built so far: id -> their scene's root.
 var tools := {}
-## The tool showing ("" - the data editor).
+## The tool showing ("" - none yet).
 var current := ""
 ## The tooltips' (the game's one, PinTips) say over Talos: their docs link follows the tool showing.
 var tips: PinTips.Scope
-const DOCS := {"": "data-editor", "morpheas": "morpheas", "mesh": "mesh", "anim": "anim", "fx": "fx", "proteas": "proteas"}
+const DOCS := {"morpheas": "morpheas", "mesh": "mesh", "anim": "anim", "fx": "fx"}
 var _sky: CanvasLayer
 var _dim: ColorRect
 ## Opened over a running game (SaveGame.open_talos): in a CanvasLayer of
@@ -78,64 +76,29 @@ func _ready() -> void:
 	_dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_dim.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_dim)
-	# The data editor a piece a frame (all in this frame: a 35-40 ms frame as
-	# Talos opened over the game): itself, its frame, then its page. A tool
-	# asked for meanwhile (the rail, Exit) waits for it (_wanted). Headless
-	# (tests): all at once.
-	if not await _next_piece():
-		return
-	editor = DevMode.new()
-	add_child(editor)
-	# Dialogue previews play in a dialogue box of their own.
-	var box: Control = preload("res://scripts/ui/dialogue.gd").new()
-	box.process_mode = Node.PROCESS_MODE_ALWAYS   # (it pauses the tree while it plays)
-	add_child(box)
-	editor.dialogue = box
-	editor.closed.connect(func(): TalosNav.leave(get_tree()))
-	editor.mesh_requested.connect(show_tool.bind("mesh"))
-	editor.fx_requested.connect(show_tool.bind("fx"))
-	editor.anim_requested.connect(show_tool.bind("anim"))
-	if not await _next_piece():
-		return
-	editor._build()
-	if not await _next_piece():
-		return
-	editor.open()
-	# (the tooltips Talos's own - not the data editor's: a tool hidden hides its layers, and
-	# under the data editor they hid with it, every other tool left with none)
-	tips = PinTips.install(self, "data-editor")
+	# (the tooltips Talos's own: a tool hidden hides its layers)
+	tips = PinTips.install(self, "morpheas")
 	_editor_ready = true
 	if _wanted != "":
 		show_tool(_wanted)
 		_wanted = ""
-	elif TalosNav.start != "" and TalosNav.start in TalosNav.TOOL_IDS:
-		show_tool(TalosNav.start)   # (Talos opens on Morpheas)
+	else:
+		show_tool(TalosNav.start if TalosNav.start in TalosNav.TOOL_IDS else "morpheas")   # (Talos opens on Morpheas)
 	TalosNav.start = "morpheas"
 
 
-## On to the next frame (not headless); false if Talos closed meanwhile.
-func _next_piece() -> bool:
-	if DisplayServer.get_name() != "headless":
-		await get_tree().process_frame
-	return is_inside_tree()
-
-
-## The data editor's made (_ready: a piece a frame); a tool asked for before that.
+## Talos is ready (_ready); a tool asked for before that.
 var _editor_ready := false
 var _wanted := ""
 
 
-## Shows tool `id` (a data-editor page, a tool, or "menu": leave Talos).
+## Shows tool `id` (a tool, or "menu": leave Talos).
 func show_tool(id: String) -> void:
 	if not _editor_ready:
-		_wanted = id   # (shown once the editor's made)
+		_wanted = id   # (shown once Talos is ready)
 		return
 	if id == "menu":
 		exit()
-		return
-	if id in TalosNav.DATA_PAGES:
-		_activate("")
-		editor.show_tab(TalosNav.DATA_PAGES.find(id))
 		return
 	var part := ""
 	if TalosNav.ALIASES.has(id):   # ("mesh": Morpheas's modelling - ECurves is a part of it)
@@ -161,11 +124,10 @@ func _activate(id: String) -> void:
 	for t in tools:
 		if t != id:
 			_set_on(tools[t], false)
-	if id != "":
+	if id != "" and tools.has(id):
 		_set_on(tools[id], true)
-	_set_on(editor, id == "")
 	# The Library is a world of its own (its camera, its backdrops).
-	var world := id != "" and tools[id] is Node2D
+	var world := tools.has(id) and tools[id] is Node2D
 	_sky.visible = not world
 	_dim.visible = not world
 	if overlay and get_parent() is CanvasLayer:
@@ -258,7 +220,7 @@ func exit() -> void:
 	if not _editor_ready:
 		_wanted = "menu"
 		return
-	var order: Array = [editor]
+	var order: Array = []
 	for t in TalosNav.TOOL_IDS:
 		if tools.has(t):
 			order.append(tools[t])
@@ -272,7 +234,7 @@ func _exit_from(order: Array, i: int) -> void:
 	var n: Node = order[i]
 	var next := _exit_from.bind(order, i + 1)
 	if n.get("dirty") == true and n.has_method("guard"):   # (the Library and Versions have none)
-		show_tool(TalosNav.DATA_PAGES[TalosNav.page] if n == editor else tools.find_key(n))
+		show_tool(tools.find_key(n))
 		n.guard(next)
 	else:
 		next.call()

@@ -655,12 +655,19 @@ static func _surface_of(m: Mesh, fi: int) -> int:
 
 
 func can_drop(data: Variant) -> bool:
+	if data is Dictionary and data.has("ec_material"):   # (an ECurve material from Morpheas's Materials library)
+		return ed.has_meta("ec_mat_panel")
 	return data is Dictionary and data.has("mesh_material") and lib.has(str(data["mesh_material"]))
 
 
 ## A material dropped on the view: given to the surface under it (in edit mode, onto a selected
-## face: to the selected faces).
+## face: to the selected faces). An ECurve material: the ECurve materials panel's (ec_material_panel.gd drop_on_view).
 func drop(at: Vector2, data: Variant) -> void:
+	if (data as Dictionary).has("ec_material"):
+		var pn: Variant = ed.get_meta("ec_mat_panel") if ed.has_meta("ec_mat_panel") else null
+		if pn is Object and is_instance_valid(pn):
+			pn.drop_on_view(at, str(data["ec_material"]))
+		return
 	var id := str(data["mesh_material"])
 	var hit := surface_at(at)
 	if hit.is_empty():
@@ -782,7 +789,7 @@ func delete_material(confirmed := false) -> void:
 		return
 	if lib.is_builtin(id):
 		if not EditTarget.is_mod():
-			ed._say("The game's own looks can be removed only in a mod (Mods > Mod Editor): duplicate one to make your own.")
+			ed._say("The game's own looks can't be removed: duplicate one to make your own.")
 			return
 		if not confirmed:
 			UI.confirm(ed, "Remove a built-in look?", "%s is one of the game's looks. Remove it from the material library in your mod?" % e["name"],

@@ -22,15 +22,15 @@ const MAKERS := ["box", "ball", "tube", "loft", "lofted", "plate", "bolt", "bolt
 ## [id, title, what to do]. Their targets: target_of(id); their checks: is_done(id).
 const STEPS := [
 	["open", "Open the automaton",
-		"Assets (the first button of the viewport's toolbar, or {key1:morpheas_assets}) opens the asset browser: double-click the Characters folder, then Automaton - the one you walk as. Every character is made by the game's own code: its skin script opens on the right (scripts/world/models/android/skins/automaton.gd), the viewport shows what it builds - its body on its skeleton, in the game's materials."],
+		"Assets (the first button of the viewport's toolbar, or {key1:morpheas_assets}) opens the asset browser: double-click the Characters folder, then Automaton - the one you walk as. Every character is made by the game's own code - its skin script (scripts/world/models/android/skins/automaton.gd); the viewport shows what it builds - its body on its skeleton, in the game's materials."],
 	["colour", "Recolour the armour",
-		"In the code, find materials(): each line is a material - \"AUT_Armor\", \"#e8cc9c\" is the cream armour. Type another colour in place of #e8cc9c (#5a8fd0 is a blue). The viewport makes the character again as you type. AUT_Red is the accent, AUT_Glow the lights."],
+		"In the skin's script (scripts/world/models/android/skins/automaton.gd), find materials(): each line is a material - \"AUT_Armor\", \"#e8cc9c\" is the cream armour. Type another colour in place of #e8cc9c (#5a8fd0 is a blue). AUT_Red is the accent, AUT_Glow the lights."],
 	["part", "Add a part that moves with it",
-		"In build() (near the end of the file), add two lines after detail():  k.bone(\"head\")  and  k.box(\"MyCrest\", Vector3(0.02, 0.14, 0.07), Vector3(0, 0.02, 1.93), {\"mat\": \"red\"})  - a part is made on the bone named before it (here the head), so it moves with it. Sizes and places are in metres, the feet at 0, the face towards -Y."],
+		"In the skin's build() (near the end of the file), add two lines after detail():  k.bone(\"head\")  and  k.box(\"MyCrest\", Vector3(0.02, 0.14, 0.07), Vector3(0, 0.02, 1.93), {\"mat\": \"red\"})  - a part is made on the bone named before it (here the head), so it moves with it. Sizes and places are in metres, the feet at 0, the face towards -Y."],
 	["clip", "Watch it move",
-		"In the bar under the viewport, pick a Clip - walk, run, the fighting moves - and Play: your crest turns with the head. The clips are the game's code too (moves.gd: each a list of key poses)."],
+		"Back in Morpheas, in the bar under the viewport, pick a Clip - walk, run, the fighting moves - and Play: your crest turns with the head. The clips are the game's code too (moves.gd: each a list of key poses)."],
 	["save", "Save it into the game",
-		"{key:talos_save} (or Save in the header). The skin's file is written; the game notices its characters' code changed and makes them again (a few seconds, in the background) - the game under Talos, and a game you play, dress you in it from then on."],
+		"{key:talos_save} (or Save in the top toolbar). The skin's file is written; the game notices its characters' code changed and makes them again (a few seconds, in the background) - the game under Talos, and a game you play, dress you in it from then on."],
 	["undo", "Put it back - or keep it",
 		"{key1:talos_undo} in the code until the colour and the crest are gone, then {key:talos_save} again: the automaton as it was. Or keep it - it's the game's code now, yours to change (git keeps the original)."],
 ]
@@ -205,11 +205,12 @@ func target_of(id: String) -> Control:
 				return br.get("list")   # (the browser open: its contents - the Characters folder, the automaton)
 			return m.find_child("AssetBrowserButton", true, false)
 		"colour", "part", "undo":
-			return m.code.edit() if m.code and m.code.edit() else m.code
+			return m.find_child("StatusLine", true, false)   # (no code panel since 2026-12-10: the line naming the asset's file)
 		"clip":
-			return m.find_child("PreviewBar", true, false)
+			return m.find_child("AnimBar", true, false)
 		"save":
-			return m.find_child("CodeActions", true, false)
+			var sv := m.find_child("CodeActions", true, false) as Control
+			return sv if sv and sv.is_visible_in_tree() else m.find_child("EditSource", true, false)
 	return null
 
 
@@ -277,11 +278,10 @@ func show_me() -> void:
 			if not str(m.adapter.get("id", "")).begins_with("char_"):
 				m.select(CHARACTER)
 		"colour", "part", "undo", "save":
-			m.focus("code")
 			if _src != "":
-				m.code.show_file(_src)
+				m.code.show_file(_src)   # (the file Edit source code opens; its button outlined)
 		"clip":
-			m.focus("code")
+			pass
 	_flash = 1.0
 
 

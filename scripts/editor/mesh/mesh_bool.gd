@@ -333,6 +333,55 @@ static func run(a: Mesh, b: Mesh, b_in_a: Transform3D, op: String, roots := [], 
 	return {"meshes": outs, "error": ""}
 
 
+## Many closed meshes folded together in one solver pass (ECurve layers' object states - ec_bool.gd): every mesh a
+## CSGMesh3D under one CSGCombiner3D, in order, each with its `ops` entry ("union" / "difference" / "intersection";
+## the first one's is ignored - it's what the rest act on), placed by `xfs` when given. So positives first, then the
+## negatives: (P1 u P2 ...) - N1 - N2. Each surface keeps its material (the faces a negative cuts carry the
+## negative's). `closed_known`: the caller checked every mesh is closed (an ECurve cage is checked by its edges) - else
+## each is checked here and an open one refused. On a worker pass `roots` (one: prepare() / take(), or roots_here()).
+## {mesh: ArrayMesh (the solver's triangles; null when nothing's left), error}.
+static func run_many(meshes: Array, ops: Array, roots := [], xfs := [], closed_known := false) -> Dictionary:
+	var root: CSGCombiner3D = roots[0] if roots.size() > 0 else null
+	var why := ""
+	if meshes.is_empty():
+		why = "nothing to combine"
+	for i in meshes.size():
+		if why != "":
+			break
+		why = _basic(meshes[i], "operand %d" % i)
+		if why == "" and not closed_known:
+			var open := Shapes.open_edges(meshes[i], 1e-5)
+			if open != 0:
+				why = "operand %d isn't closed: a boolean needs a closed one" % i
+		var op := str(ops[i]) if i < ops.size() else "union"
+		if why == "" and not op in ["union", "difference", "intersection"]:
+			why = "no such operation: " + op
+	if why != "":
+		for r in roots:
+			(r as Node).free()
+		return {"mesh": null, "error": why}
+	if root == null:
+		root = CSGCombiner3D.new()
+	for k in range(1, roots.size()):
+		(roots[k] as Node).free()
+	# (children parented before they're changed: their changes go to the root - dirty already)
+	for i in meshes.size():
+		var pm := CSGMesh3D.new()
+		root.add_child(pm)
+		if i > 0:
+			pm.operation = {"union": CSGShape3D.OPERATION_UNION, "difference": CSGShape3D.OPERATION_SUBTRACTION,
+				"intersection": CSGShape3D.OPERATION_INTERSECTION}[str(ops[i]) if i < ops.size() else "union"]
+		if i < xfs.size():
+			pm.transform = xfs[i]
+		pm.mesh = meshes[i]
+	root.call("_update_shape")   # (out of the tree: built now, not deferred)
+	var baked := root.bake_static_mesh()
+	root.free()
+	if baked == null or baked.get_surface_count() == 0:
+		return {"mesh": null, "error": ""}
+	return {"mesh": baked, "error": ""}
+
+
 const _GROW := 1e-4
 ## The format bits of the four custom channels (kept surfaces carry theirs).
 const _CUSTOMS := (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \

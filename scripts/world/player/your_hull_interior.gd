@@ -181,7 +181,7 @@ func _terminals() -> void:
 		return
 	var all := _rooms_all()
 	var taken: Array = [seat_at()]
-	var m := EmpireKit.Mesher.new()
+	var m := ShipInteriorLook.SEC.mesher("terminals")   # (quads when the cages are on: station_ec.gd)
 	for w: Array in WANT:
 		var at := Vector3.INF
 		for gap in [TERM_GAP, 1.8, 0.0]:

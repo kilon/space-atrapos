@@ -331,8 +331,8 @@ func test_save_reload_mod() -> void:
 	check(not DirAccess.dir_exists_absolute("user://mods/" + id), "the test mod removed")
 
 
-## The right-click menu (icons only, each with its tooltip), the mouse (left click selects, a left
-## drag in empty space turns the view, a right drag pans), the panels' splits, the selected part's
+## The mouse (left click selects, a left drag in empty space turns the view, a right drag pans - no right-click menu
+## since 2026-12-10: test_ec_input), the panels' splits, the selected part's
 ## outline, the models list as pictures or as paths.
 func test_menu_mouse_panels_outline() -> void:
 	var ed := await _editor()
@@ -342,30 +342,6 @@ func test_menu_mouse_panels_outline() -> void:
 	var q: MeshInstance3D = ed.add_primitive("sphere")
 	ed.select_part(q)
 	check(p.material_overlay == null and q.material_overlay != null, "the outline moves with the selection")
-	var m: PopupPanel = ed.menu(Vector2(10, 10))
-	var buttons := m.find_children("*", "Button", true, false)
-	check(buttons.size() >= 20, "the menu: many tools (%d)" % buttons.size())
-	var texts := 0
-	var tips := 0
-	for b in buttons:
-		texts += 1 if (b as Button).text != "" else 0
-		tips += 1 if (b as Button).tooltip_text != "" and (b as Button).icon != null else 0
-	check_eq(texts, 0, "icons only - no words on them")
-	check_eq(tips, buttons.size(), "each with its icon and its tooltip")
-	m.hide()
-	ed.toggle_edit()
-	for i in patience(200):   # (a wait: longer under load)
-		if ed.mode == "edit":
-			break
-		await tree.process_frame
-	var em_none: PopupPanel = ed.menu(Vector2(10, 10))
-	check(em_none.find_child("Menu_Extrude", true, false) == null, "edit mode, nothing selected: no Extrude")
-	em_none.hide()
-	ed.select_all(true)
-	var em_menu: PopupPanel = ed.menu(Vector2(10, 10))
-	check(em_menu.find_child("Menu_Extrude", true, false) != null and em_menu.find_child("Menu_Subdivide", true, false) != null, "edit mode: its tools in the menu")
-	em_menu.hide()
-	ed.toggle_edit()
 	# A left drag in empty space turns the view; a click there clears the selection.
 	var yaw0: float = ed.view.yaw if "yaw" in ed.view else 0.0
 	var corner := Vector2(2, 2)
@@ -909,20 +885,6 @@ func test_panel_collapses_when_dragged_past() -> void:
 	await _done(ed)
 
 
-## The right-click menu fits inside the window, wherever the click is.
-func test_menu_fits_the_window() -> void:
-	var ed := await _editor()
-	var win: Vector2 = ed.get_viewport().get_visible_rect().size
-	for at in [Vector2(5, 5), ed.view.size - Vector2(2, 2)]:
-		var m: PopupPanel = ed.menu(at)
-		await tree.process_frame
-		await tree.process_frame
-		var r := Rect2(Vector2(m.position), Vector2(m.size))
-		check(r.position.x >= 0 and r.position.y >= 0 and r.end.x <= win.x + 1 and r.end.y <= win.y + 1, "inside the window (%s in %s)" % [r, win])
-		m.hide()
-	await _done(ed)
-
-
 ## A character's material edited in the mesh editor reaches the game: saved into its model.json table
 ## (colour, metal, roughness, glow), which the game's merged look takes over the look its name gives.
 func test_character_materials_reach_the_game() -> void:
@@ -1164,7 +1126,7 @@ func test_save_is_an_override_with_variants() -> void:
 
 
 ## An opened model isn't made ECurve objects by itself (since 2026-12-05, the user's call): its plain parts stay mesh
-## objects, nothing converted or stored; the toolbar's Convert to ECurve objects makes them so, when asked.
+## objects, nothing converted or stored (no conversion at all since 2026-12-10: a mesh is a reference).
 func test_open_keeps_meshes_convert_on_demand() -> void:
 	var ed := await _editor()
 	ed.open("res://tests/fixtures/art/pirate_3d/pirate.glb")
@@ -1181,11 +1143,4 @@ func test_open_keeps_meshes_convert_on_demand() -> void:
 	check(not ed.dirty, "nothing changed by opening it")
 	check(ed.host.find_child("ConvertToECurve", true, false) == null and ed.host.find_child("MakeEditable", true, false) == null,
 		"no convert button on the toolbar (the Layers tool's menu converts)")
-	var one: MeshInstance3D = ps.filter(func(p): return ed.is_mesh_object(p))[0]
-	ed.select_part(one)
-	ed.curve_tools.convert_to_ecurves()
-	check(not ed.is_mesh_object(one), "the picked one taken to be converted")
-	check(ed.curve_tools._converting(), "being converted, in the background")
-	check(ed.dirty, "the model changed - Save keeps it")
-	check(ps.size() < 2 or ps.filter(func(p): return p != one and ed.is_mesh_object(p)).size() > 0, "the others left as they are (%d parts, %s)" % [ps.size(), ps.map(func(p): return [p.name, ed.is_mesh_object(p)])])
 	await _done(ed)

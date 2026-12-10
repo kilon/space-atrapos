@@ -8,6 +8,7 @@ extends RefCounted
 ##   static func build(seed: int, params: Dictionary) -> Dictionary
 ##       # called on a worker: plain data, never nodes -
 ##       # {"surfaces": [{"arrays": <mesh arrays>, "material": "stone"}], "size": 6.0}
+##       # - or {"model": <ECM>, "size": 6.0} (ECurve objects - design §3.2: meshed by ec_mesher, model_surfaces)
 ## - and listed in data/assets.json ({"assets": [{id, label, category, script, about}]}),
 ## so the game knows them: list() / info(), built (make() on a worker, node() makes the
 ## meshes on the main thread) and placed - spawn(id, parent, transform), or the hook
@@ -74,6 +75,8 @@ static func make(s: Script, seed: int, params := {}) -> Dictionary:
 		return {"error": str(r["error"])}
 	if r.get("node") is Node3D:
 		return {"node": r["node"], "surfaces": [], "size": float(r.get("size", 0.0))}
+	if r.get("model") is Dictionary and (r.get("surfaces", []) as Array).is_empty():
+		r["surfaces"] = model_surfaces(r["model"], r)   # (the look contract, design §3.2: an ECM, meshed here on the worker)
 	var out: Array = []
 	for sf in r.get("surfaces", []):
 		if sf is Dictionary and sf.get("mesh") is Mesh:
@@ -86,7 +89,33 @@ static func make(s: Script, seed: int, params := {}) -> Dictionary:
 	var made := {"surfaces": out, "size": float(r.get("size", 0.0))}
 	if r.get("joints") is Array:
 		made["joints"] = r["joints"]   # (built in its parts: where they meet - AssetParts)
+	if r.get("model") is Dictionary:
+		made["model"] = r["model"]   # (its ECurve objects: Morpheas's layers)
 	return made
+
+
+## (Any thread) An ECM's surfaces (design §3.2 - a build() returning {"model": ECM}): its static layers merged into one
+## surface a family, each moving layer its own placed by its xf ("part": the layer's part) - ec_mesher's arrays
+## (CUSTOM0 the material number: the ECurve material - ec_materials.palette_mat(r.palette or the empire, "hull" or
+## "glass"), unless r.material names one).
+static func model_surfaces(ecm: Dictionary, r := {}) -> Array:
+	var M: GDScript = load("res://scripts/world/ecurve/ec_mesher.gd")
+	var res: Dictionary = M.call("mesh_model", ecm, {"lods": false})
+	var pal := str(r.get("palette", str(r.get("empire", "minoa"))))
+	var mat_of := func(family: String) -> Variant:
+		if r.has("material"):
+			return r["material"]
+		return func() -> Material: return load("res://scripts/world/ecurve/ec_materials.gd").call("palette_mat", pal, "glass" if family == "glass" else "hull")
+	var out: Array = []
+	for sf: Dictionary in (res.get("merged", {}) as Dictionary).get("surfaces", []):
+		out.append({"arrays": sf["arrays"], "format": int(sf.get("format", M.get("FORMAT"))), "material": mat_of.call(str(sf.get("family", "opaque")))})
+	for L: Dictionary in res.get("layers", []):
+		if str(L.get("part", "")) == "":
+			continue
+		for sf: Dictionary in L.get("surfaces", []):
+			out.append({"arrays": sf["arrays"], "format": int(sf.get("format", M.get("FORMAT"))), "material": mat_of.call(str(sf.get("family", "opaque"))),
+				"xform": L.get("xf", Transform3D.IDENTITY), "part": str(L["part"])})
+	return out
 
 
 static func _has_static(s: Script, m: String) -> bool:

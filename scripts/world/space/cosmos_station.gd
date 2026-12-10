@@ -16,6 +16,9 @@ extends Node3D
 ## laid out: Dress), into one mesh (_bake).
 
 const PAD_SMALL := 90.0        # m across: ships up to ~70 m
+## The station as ECurve quad cages (station_ec.gd - track D2): its meshers recorders of quads when SEC.on() (the
+## Engine meta "station_ec"; off until the user approves); every contract (parts, pads, solids) the same data.
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PAD_LARGE := 230.0       # the big freighters
 
 ## Its properties (AssetProps - Morpheas's Properties tab), each at a default that is the station as the game makes
@@ -485,18 +488,25 @@ func finish() -> void:
 	for key: String in by_part:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var ec: EmpireKit.Mesher = SEC.mesher("glass", true) if SEC.on() else null   # (a pane a quad: SEC)
 		for g in by_part[key]:
 			var c: Vector3 = g[0]
 			var bb: Basis = g[1]
 			var sz: Vector2 = g[2]
 			var r: Vector3 = bb.z * sz.x * 0.5
 			var u: Vector3 = (Vector3.UP if bb.y.is_equal_approx(Vector3.UP) else bb.y) * sz.y * 0.5
+			if ec != null:
+				SEC.part(ec, str(g[3]))
+				ec.panel(c, r, u, EmpireKit.MAIN, bb.x)
+				continue
 			for v in [c - r - u, c + r - u, c + r + u, c - r - u, c + r + u, c - r + u]:
 				st.set_normal(bb.x)
 				st.add_vertex(v)
 		var gi := MeshInstance3D.new()
 		gi.name = "Windows"
-		gi.mesh = st.commit()
+		gi.mesh = st.commit() if ec == null else ec.commit()
+		if ec != null:
+			gi.set_meta("ec_model", SEC.model("Windows", [[ec, {"glass": true}]]))
 		var gm := EmpireKit.glass().duplicate() as StandardMaterial3D
 		gm.cull_mode = BaseMaterial3D.CULL_DISABLED   # (seen from inside the rooms too)
 		gi.material_override = gm
@@ -1120,6 +1130,7 @@ func _palace(rng: RandomNumberGenerator) -> Array:
 	pre.erase(seed)
 	set_meta("palace", int(L.get("VERSION")))
 	set_meta("palace_plan", {"columns": P.columns, "lamps": P.lamps, "guns": P.guns, "lights": P.lights})
+	set_meta("ec_sections", [_parts.size(), _dress.ops.size(), P.get_meta("sections", [])])   # (the cages' layers: the look's sections - SEC)
 	for p in P.parts:
 		var xf: Transform3D = p[2]
 		var part := _piece([p[0], p[1], p[4]], str(p[3]), xf.origin)
@@ -1894,11 +1905,23 @@ func _bake() -> void:
 	var zone := {"hull": EmpireKit.MAIN, "paint": EmpireKit.ACCENT, "dark": EmpireKit.IRON, "lights": EmpireKit.LAMP, "glow": EmpireKit.LAMP,
 		"trim": EmpireKit.GOLD, "paint2": EmpireKit.ACCENT2, "steel": EmpireKit.STEEL}
 	var data: Array = []
-	for p: Part in _parts:   # (plain numbers for the worker)
+	var es: Array = get_meta("ec_sections", []) if SEC.on() else []   # (a palace's cages: a layer a section of its look)
+	var sec_of := func(i: int, k: int, tag: String) -> String:
+		if es.is_empty() or i < int(es[k]):
+			return tag
+		for s: Array in es[2]:
+			if i - int(es[k]) < int(s[1 + k]):
+				return "hub" if s == es[2][0] else "palace#" + str(s[0])
+		return tag
+	for pi in _parts.size():   # (plain numbers for the worker)
+		var p: Part = _parts[pi]
 		if p.look == "ghost":
 			continue   # (solid, not drawn: a colonnade's, a pyramid's box - the palace's)
-		data.append([p.kind, p.size, Transform3D(p.basis, p.position), int(zone.get(p.look, EmpireKit.MAIN)), p.seg, p.tag, p.phase])
-	var ops: Array = _dress.ops if _dress else []
+		data.append([p.kind, p.size, Transform3D(p.basis, p.position), int(zone.get(p.look, EmpireKit.MAIN)), p.seg, sec_of.call(pi, 0, p.tag), p.phase])
+	var ops: Array = (_dress.ops if _dress else []).duplicate()
+	if not es.is_empty():
+		for oi in ops.size():
+			ops[oi] = [ops[oi][0], ops[oi][1], sec_of.call(oi, 1, str(ops[oi][2]) if (ops[oi] as Array).size() > 2 else "hub")]
 	_dress = null
 	if _split:   # (Morpheas: each part its own mesh, now - tagged, to pick, shape and snap)
 		var by := {}
@@ -1914,14 +1937,26 @@ func _bake() -> void:
 			mi.set_meta("asset_part", id)
 			mi.set_meta("keep", true)
 			add_child(mi)
+		if SEC.on():
+			set_meta("ec_model", SEC.model(name, by.values()))
 		return
+	var hold := {}   # (EC: the cage's model, for the node's meta "ec_model" - SEC)
+	set_meta("ec_hold", hold)
+	var sname := name
 	_bake_task = Jobs.add(func():
-		var m := EmpireKit.Mesher.new()
+		var m := SEC.mesher("hub")
+		var t0 := Time.get_ticks_usec()
 		for d in data:
+			SEC.part(m, str(d[5]))
 			_bake_piece(m, d)
 		for op in ops:
+			SEC.part(m, str(op[2]) if op.size() > 2 else "hub")
 			m.callv(op[0], op[1])
-		_bake_out = m.arrays(), false, "station")
+		_bake_out = m.arrays()
+		hold["us"] = Time.get_ticks_usec() - t0
+		if SEC.is_rec(m):
+			hold["ecm"] = SEC.model(sname, [m])
+			hold["stats"] = SEC.stats([m]), false, "station")
 
 
 ## A part's piece into mesher `m`: [kind, size, transform, zone, segments, part, phase].
@@ -1939,7 +1974,7 @@ static func _mesher(by: Dictionary, id: String) -> EmpireKit.Mesher:
 	if id == "":
 		id = "hub"
 	if not by.has(id):
-		by[id] = EmpireKit.Mesher.new()
+		by[id] = SEC.mesher(id)
 	return by[id]
 
 
@@ -1948,6 +1983,12 @@ func _bake_poll() -> void:
 		return
 	Jobs.wait(_bake_task)
 	_bake_task = -1
+	var hold: Dictionary = get_meta("ec_hold", {})
+	if hold.has("ecm"):
+		set_meta("ec_model", hold["ecm"])
+		set_meta("ec_stats", hold.get("stats", {}))
+	set_meta("bake_us", int(hold.get("us", 0)))
+	remove_meta("ec_hold")
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _bake_out)
 	LodKit.later(mesh, [_bake_out], 0, true)   # (its levels of detail, morphing: a far station a fraction of its triangles - LodKit, LodMorph)
@@ -2056,7 +2097,7 @@ func _collect_solids() -> void:
 		_bound = maxf(_bound, xf.origin.length() + half.length())
 	for pd in pads:   # (the pads' decks)
 		var deck := pd["deck"] as MeshInstance3D
-		var half := (deck.mesh as BoxMesh).size * 0.5
+		var half := deck.mesh.get_aabb().size * 0.5   # (a BoxMesh or a box cage: SEC)
 		var xf := deck.transform
 		_solids.append([false, xf.origin, half.length(), xf.affine_inverse(), half, false, xf.basis])
 		_bound = maxf(_bound, xf.origin.length() + half.length())
@@ -2318,13 +2359,15 @@ static func gun_meshes(P: Dictionary = {}, split := false) -> Array:
 	for k in GUN_KEYS:
 		if P.has(k) and P[k] != GUN_KEYS[k]:
 			own = false
-	if own and not split and not _gun_meshes.is_empty():
+	if own and not split and SEC.on() and (Engine.get_meta("station_ec_meshes", {}) as Dictionary).has("guns"):
+		return Engine.get_meta("station_ec_meshes")["guns"]
+	if own and not split and not SEC.on() and not _gun_meshes.is_empty():
 		return _gun_meshes
 	var g := func(k: String) -> float: return float(P.get(k, GUN_KEYS[k]))
 	var dr: float = g.call("turrets_drum")
 	var dh: float = g.call("turrets_drum_height")
 	var lk: float = g.call("turrets_lamp")
-	var m := EmpireKit.Mesher.new()
+	var m := SEC.mesher("turrets")
 	m.cyl(Vector3.ZERO, Vector3(0, 2.6 * dh, 0), 5.2 * dr, 4.6 * dr, EmpireKit.IRON, 16)
 	m.cyl(Vector3(0, 2.6 * dh, 0), Vector3(0, 3.1 if dh == 1.0 else 2.6 * dh + 0.5, 0), 4.7 * dr, 4.7 * dr, EmpireKit.ACCENT, 16)
 	if lk > 0.0:
@@ -2334,7 +2377,7 @@ static func gun_meshes(P: Dictionary = {}, split := false) -> Array:
 	var hh: float = g.call("turrets_head_height")
 	var hd: float = g.call("turrets_head_depth")
 	var paint: int = [EmpireKit.MAIN, EmpireKit.IRON, EmpireKit.ACCENT, EmpireKit.GOLD][int(P.get("turrets_paint", 0))]
-	var h := EmpireKit.Mesher.new()
+	var h := SEC.mesher("turrets")
 	h.boxat(Vector3(6.4 * hw, 3.4 * hh, 7.0 * hd), Vector3(0, 0, 0.6 * hd), paint)
 	h.boxat(Vector3(5.6 * hw, 1.0, 6.0 * hd), Vector3(0, 2.1 if hh == 1.0 else 1.7 * hh + 0.4, 0.8 * hd), EmpireKit.ACCENT)
 	h.boxat(Vector3(6.6 * hw, 0.3, 0.3), Vector3(0, 1.0 * hh, -2.95 * hd), EmpireKit.GOLD)
@@ -2344,7 +2387,7 @@ static func gun_meshes(P: Dictionary = {}, split := false) -> Array:
 	var front := -2.6 * hd
 	var tip := -16.0 if bl == 1.0 and hd == 1.0 else front - 13.4 * bl
 	var end := -17.2 if tip == -16.0 and mz == 1.0 else tip - 1.2 * mz
-	var bm := EmpireKit.Mesher.new() if split else h
+	var bm := SEC.mesher("turrets") if split else h
 	for sx in [[-1.2, 1.2], [0.0], [-1.8, 0.0, 1.8], [-2.1, -0.7, 0.7, 2.1]][int(P.get("turrets_barrels", 0))]:
 		var x: float = sx * hw
 		bm.cyl(Vector3(x, 0.2, front), Vector3(x, 0.2, tip), 0.55 * bw, 0.42 * bw, EmpireKit.STEEL, 10)
@@ -2357,7 +2400,11 @@ static func gun_meshes(P: Dictionary = {}, split := false) -> Array:
 	var out := [base, h.commit()]
 	if split:
 		out.append(bm.commit())
-	if own and not split:
+	if own and not split and SEC.on():
+		var cache: Dictionary = Engine.get_meta("station_ec_meshes", {})
+		cache["guns"] = out
+		Engine.set_meta("station_ec_meshes", cache)
+	elif own and not split:
 		_gun_meshes = out
 	return out
 
@@ -2582,7 +2629,9 @@ static func _mat(c: Color, metal: float, rough: float, glow := Color.BLACK) -> S
 	return m
 
 
-static func _box(s: Vector3) -> BoxMesh:
+static func _box(s: Vector3) -> Mesh:
+	if SEC.on():   # (a quad cage: station_ec.gd - one a size, kept)
+		return SEC.box_mesh(s)
 	var main := OS.get_thread_caller_id() == OS.get_main_thread_id()
 	if main:   # (one box a size, shared - a palace's 48 pads were 200 boxes made and sent to the GPU in its setup's frame)
 		var cache: Dictionary = Engine.get_meta("station_boxes", {})
@@ -2600,7 +2649,9 @@ static func _box(s: Vector3) -> BoxMesh:
 	return b
 
 
-static func _cyl(top: float, bottom: float, h: float, seg: int) -> CylinderMesh:
+static func _cyl(top: float, bottom: float, h: float, seg: int) -> Mesh:
+	if SEC.on():
+		return SEC.cyl_mesh(top, bottom, h, seg)
 	var c := CylinderMesh.new()
 	c.top_radius = top
 	c.bottom_radius = bottom
