@@ -1,0 +1,109 @@
+{
+ "kind": "version",
+ "id": "0.34",
+ "title": "Ships of spline cages, one state an edge",
+ "date": "2026-12-10",
+ "summary": "Version 0.34 follows version 0.33. It starts with ships of spline cages, one state an edge (patch 0073).",
+ "patches": [
+  "0073"
+ ],
+ "steps": [
+  {
+   "patch": "0073",
+   "title": "Patch 0073 - Ships of spline cages, one state an edge",
+   "text": "Every ship in the game is now built as a spline cage - the fewest points a modeller would place, rings of eight on true arcs, sharp only at creases, all quads - and Morpheas opens each empire's ships that way, with the old generated meshes gone and Revert rebuilding the cages; picking a cage object shows its part's properties again. Edit mode got a lot friendlier: every vertex, edge and face has one state - smooth, sharp or Freestyle - set from a right-click menu that names what you picked and lights what it already is; Dissolve, Select loop and Select ring are back in it, and Loop cut works in every select mode.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0073\nShips of spline cages, one state an edge",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "The view toggles back as buttons",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "Edges hidden behind the geometry (",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "Edges on the far side hidden, lift",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "The wheel never zooms through the ",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      340
+     ],
+     "text": "The view's near plane from the mod",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      340
+     ],
+     "text": "Freestyle only where you make it",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      430
+     ],
+     "text": "... and 6 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
+    }
+   ]
+  }
+ ],
+ "open": true
+}

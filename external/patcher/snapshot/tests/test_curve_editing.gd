@@ -1,6 +1,6 @@
 extends "res://tests/curve_case.gd"
 ## Editing ECurve objects in the view (since 2026-12-10, the quad-only rebuild): objects added, duplicated (ids of their
-## own), deleted - each one undo step; in Edit mode a drag on the selection moves it (one step), a right drag turns it;
+## own), deleted - each one undo step; in Edit mode a drag on the selection moves it (one step), a right drag pans the view (no turn gesture);
 ## the keys' tools (E extrude, loop cut, subdivide, delete) run the pure ops - every result all quads; an .ecm.json saved
 ## and opened again; the Materials tab's assignment on Edit mode's face selection changes only those faces.
 
@@ -63,12 +63,12 @@ func test_drag_moves_the_selection_one_step() -> void:
 			moved += 1
 	check_eq(moved, 4, "its 4 corners moved, nothing else")
 	check_eq(_steps(ed), steps0 + 1, "one undo step")
-	# a right drag on the selection turns it
+	# a right drag on the selection does nothing to it (no turn gesture since 2026-12-10 - the user: "remove the right
+	# click for rotating an element")
 	var at2 := _face_at(ed, n, fi)
 	_drag(ed, at2, at2 + Vector2(0, 60), 6, MOUSE_BUTTON_RIGHT)
-	check(ECO_of(n)["p"] != p1, "a right drag: turned")
-	check_eq(_steps(ed), steps0 + 2, "another step")
-	ed.undo()
+	check(ECO_of(n)["p"] == p1 and ct.op.is_empty(), "a right drag: not turned")
+	check_eq(_steps(ed), steps0 + 1, "no step")
 	ed.undo()
 	check(ECO_of(n)["p"] == p0, "undone: as it was")
 	await _done(ed)
@@ -178,3 +178,103 @@ func test_material_on_selected_faces_only() -> void:
 				diff.append(i)
 		check(diff == [0], "the Materials tab's Assign: face 0 only (%s)" % str(diff))
 	await _done(ed)
+
+
+## A vertex's type (smooth, sharp, freestyle - the right-click menu and the toolbar's Vertex type): its edges' curves
+## set; the mesh follows at level > 0; a freestyle vertex's handle dragged on its own - one undo step.
+func test_vertex_types() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	_edit(ed, n, 0)
+	var Mesher: GDScript = load("res://scripts/world/ecurve/ec_mesher.gd")
+	var verts := func(o: Dictionary) -> PackedVector3Array:
+		var oo: Dictionary = ECO.copy(o)
+		oo["level"] = 2
+		var opts: Dictionary = Mesher.object_opts(oo)
+		opts.erase("xf")
+		var m: ArrayMesh = Mesher.to_mesh(Mesher.mesh_object(oo, opts).get("surfaces", []))
+		return m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] if m and m.get_surface_count() > 0 else PackedVector3Array()
+	var o0 := ECO_of(n)
+	var v0: PackedVector3Array = verts.call(o0)
+	ct.set_sel(n, {"p": PackedInt32Array([0]), "e": [], "f": PackedInt32Array()})
+	var steps0 := _steps(ed)
+	check(ct.run_op("vertex_type", {"type": "smooth"}), "smooth ran")
+	var o1 := ECO_of(n)
+	var curved := 0
+	for nb in (ECO.adj(o1)["point_edges"][0] as PackedInt32Array):
+		if int(ECO.edge(o1, 0, nb)["k"]) == ECO.BEZIER:
+			curved += 1
+	check_eq(curved, 3, "smooth: its 3 edges curves")
+	check_eq(ECO.validate(o1), "", "valid, still quads")
+	check(verts.call(o1) != v0, "the mesh (level 2) follows the curves")
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	check(ct.run_op("vertex_type", {"type": "sharp"}), "sharp ran")
+	var o2 := ECO_of(n)
+	check(Array(ECO.adj(o2)["point_edges"][0] as PackedInt32Array).all(func(nb): return int(ECO.edge(o2, 0, nb)["k"]) == ECO.LINE), "sharp on a box corner: its edges straight lines again")
+	check(ct.run_op("vertex_type", {"type": "free"}), "freestyle ran")
+	var hs: Array = ct.edit_handles(n)
+	check_eq(hs.size(), 3, "freestyle: a handle on each of its edges")
+	if hs.size() > 0:
+		var h: Dictionary = hs[0]
+		var at: Vector2 = ed.view.project(h["world"])
+		var before := _steps(ed)
+		var c0: Vector3 = (ECO.edge(ECO_of(n), int(h["v"]), int(h["nb"]))["c"] as PackedVector3Array)[0]
+		_drag(ed, at, at + Vector2(30, -20))
+		var c1: Vector3 = (ECO.edge(ECO_of(n), int(h["v"]), int(h["nb"]))["c"] as PackedVector3Array)[0]
+		check(not c1.is_equal_approx(c0), "the handle dragged: moved")
+		check(ECO_of(n)["p"] == o0["p"], "no vertex moved")
+		check_eq(_steps(ed), before + 1, "one undo step")
+	await _done(ed)
+
+
+## The right-click menu's Select loop / Select ring (2026-12-10): a subdivided box's middle edge - its loop round the box
+## (8 edges), its ring across the faces (8 edges, parallel).
+func test_select_loop_and_ring() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	_edit(ed, n, 2)
+	ct.set_sel(n, {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array(range(6))})
+	ct.run_op("subdivide", {})   # (a box's corners are poles - loops stop there; its middles run round)
+	_edit(ed, n, 1)
+	var o := ECO_of(n)
+	var pe: Array = ECO.adj(o)["point_edges"]
+	var k := Vector2i(-1, -1)
+	for e: Vector2i in ECO.edges(o):
+		if (pe[e.x] as PackedInt32Array).size() == 4 and (pe[e.y] as PackedInt32Array).size() == 4:
+			k = e
+			break
+	ct.set_sel(n, {"p": PackedInt32Array(), "e": [k], "f": PackedInt32Array()})
+	ct.select_loop_ring(false)
+	var lp: Array = ct.sel_of(n)["e"]
+	check(lp.size() == 8 and k in lp, "loop: 8 edges round the subdivided box (%d)" % lp.size())
+	ct.set_sel(n, {"p": PackedInt32Array(), "e": [k], "f": PackedInt32Array()})
+	ct.select_loop_ring(true)
+	var rg: Array = ct.sel_of(n)["e"]
+	check(rg.size() == 8 and k in rg, "ring: 8 edges across the subdivided box (%d)" % rg.size())
+	var shared := 0
+	for e2: Vector2i in rg:
+		if e2 != k and (e2.x == k.x or e2.x == k.y or e2.y == k.x or e2.y == k.y):
+			shared += 1
+	check(shared == 0, "ring: its edges don't touch (parallel sides)")
+	ed.free()
+
+
+## Loop cut in every select mode (2026-12-10): nothing under the mouse - a selected face (its first side's ring) or a
+## selected vertex (an edge of it) gives the cut; one more loop of quads each time.
+func test_loop_cut_every_mode() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	for mode in [[2, {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array([0])}], [0, {"p": PackedInt32Array([0]), "e": [], "f": PackedInt32Array()}]]:
+		_edit(ed, n, int(mode[0]))
+		var f0 := ECO.face_count(ECO_of(n))
+		ct.set_sel(n, mode[1])
+		ct.begin_op_drag("loop_cut", Vector2(2, 2))   # (a corner of the view: no edge under it)
+		check(not ct.op.is_empty(), "mode %d: the loop cut runs" % mode[0])
+		ct.confirm_op()
+		await tree.process_frame
+		check(ECO.face_count(ECO_of(n)) > f0, "mode %d: a loop cut in (%d -> %d faces)" % [mode[0], f0, ECO.face_count(ECO_of(n))])
+		check_eq(ECO.validate(ECO_of(n)), "", "mode %d: still quads, valid" % mode[0])
+	ed.free()

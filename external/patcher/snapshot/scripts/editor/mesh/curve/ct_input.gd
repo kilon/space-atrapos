@@ -26,6 +26,9 @@ func view_input(e: InputEvent) -> bool:
 	if mm:
 		if _drag.is_empty():
 			return false
+		if _drag.has("handle"):
+			_handle_move(mm.position)
+			return true
 		if not bool(_drag.get("moved", false)) and mm.position.distance_to(_drag["at"]) < DRAG_PX:
 			return true
 		_drag["moved"] = true
@@ -33,12 +36,14 @@ func view_input(e: InputEvent) -> bool:
 			ed.view.box = Rect2(_drag["at"], mm.position - (_drag["at"] as Vector2))
 			ed.view.queue_redraw()
 			return true
-		# (a drag from the selection: move with the left button, turn with the right, scale with both)
-		var t := "S" if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) \
-			else ("R" if int(_drag["btn"]) == MOUSE_BUTTON_RIGHT else "G")
+		# (a drag from the selection with the left button moves it; the right button is the view's - it pans and flies
+		# (W A S D), its click opens the menu - no turn or scale gestures since 2026-12-10, the user: "remove the right
+		# click for rotating an element, and left and right for scale")
+		if int(_drag["btn"]) == MOUSE_BUTTON_RIGHT:
+			return true
 		var at: Vector2 = _drag["at"]
 		_drag = {}
-		begin_xf(t, Vector3.ZERO, at, "gesture")
+		begin_xf("G", Vector3.ZERO, at, "gesture")
 		if not op.is_empty():
 			ed._mouse = mm.position
 			_op_motion(mm.position, mm.ctrl_pressed)
@@ -51,8 +56,15 @@ func view_input(e: InputEvent) -> bool:
 		return false
 	if mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
 		return double_click(mb.position)
+	if mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and _drag.has("handle"):
+		_handle_done()
+		return true
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
+			var hh := handle_hit(mb.position)   # (a picked vertex's Bezier handle: dragged on its own - freestyle)
+			if not hh.is_empty():
+				_drag = {"handle": hh, "at": mb.position, "o0": eco_of(hh["node"]), "btn": MOUSE_BUTTON_LEFT}
+				return true
 			var g: Dictionary = ed.view.gizmo_pick(mb.position) if bool(ed.get("gizmo_on")) else {}
 			if not g.is_empty() and has_selection():
 				begin_xf(str(g.get("kind", "G")), g.get("axis", Vector3.ZERO), mb.position, "gizmo")
@@ -94,25 +106,19 @@ func view_input(e: InputEvent) -> bool:
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
 		if mb.pressed:
 			if not _drag.is_empty() and int(_drag.get("btn", 0)) == MOUSE_BUTTON_LEFT and not bool(_drag.get("box", false)):
-				var at: Vector2 = _drag["at"]
-				_drag = {}
-				begin_xf("S", Vector3.ZERO, at, "gesture")   # (both buttons: scale)
-				return true
-			var h := edit_hit(mb.position)
-			if not h.is_empty() and hit_selected(h):
-				_drag = {"at": mb.position, "btn": MOUSE_BUTTON_RIGHT}
-				return true
-			return false   # (off the selection: the view pans - the editor's; a click: cancels)
+				return true   # (the right button during a left press: nothing - no scale gesture)
+			return false   # (the view's - the editor's: a drag pans, held with W A S D flies, a click opens the menu)
 		if not _drag.is_empty() and int(_drag.get("btn", 0)) == MOUSE_BUTTON_RIGHT:
+			var moved := bool(_drag.get("moved", false))
 			_drag = {}   # (a right-click on the selection, no drag: the icon menu)
-			if ed.has_method("menu"):
+			if not moved and ed.has_method("menu"):
 				ed.menu(mb.position)
 			return true
 	return false
 
 
 ## The mouse while an operation runs: it follows; a left click (or letting go of a drag's button) confirms; a right
-## click cancels (the right button let go after a turn gesture: confirms).
+## click cancels.
 func _op_input(e: InputEvent) -> bool:
 	var mm := e as InputEventMouseMotion
 	if mm:
@@ -133,11 +139,6 @@ func _op_input(e: InputEvent) -> bool:
 	var how := str(op.get("how", ""))
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if mb.pressed:
-			if how == "gesture" and str(op.get("t", "")) == "R":
-				var at: Vector2 = op["m0"]
-				cancel_op()
-				begin_xf("S", Vector3.ZERO, at, "gesture")   # (the left button too, mid-turn: scale)
-				return true
 			confirm_op()
 		elif how in ["gesture", "gizmo", "held"]:
 			if how == "held" and not bool(op.get("moved", false)):
@@ -147,19 +148,27 @@ func _op_input(e: InputEvent) -> bool:
 		return true
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
 		if mb.pressed:
-			if how == "gesture" and str(op.get("t", "")) == "G" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-				var at: Vector2 = op["m0"]
-				cancel_op()
-				begin_xf("S", Vector3.ZERO, at, "gesture")   # (the right button too, mid-move: scale)
-				return true
-			if how == "gesture" and str(op.get("t", "")) == "S":
-				return true
 			cancel_op()
 			ed._say("Cancelled.")
-		elif how == "gesture" and str(op.get("t", "")) in ["R", "S"]:
-			confirm_op()
 		return true
 	return false
+
+
+## The edge a loop cut runs across when no edge is under the mouse - in every select mode (the user, 2026-12-10: "add
+## loop cut for all select modes"): a selected edge, else a selected face's first side (the cut runs across the face),
+## else an edge of a selected vertex (between two selected ones first). Vector2i(-1, -1): none.
+func _cut_edge(o: Dictionary, s: Dictionary) -> Vector2i:
+	var U: GDScript = load(OPS + "op_util.gd")
+	var es: Array = U.edges_touched(o, s)
+	if not es.is_empty():
+		return es[0]
+	var pts: PackedInt32Array = U.points_of(o, s)
+	if not pts.is_empty():
+		var pe: Array = ECO.adj(o)["point_edges"]
+		var nbs: PackedInt32Array = pe[pts[0]]
+		if not nbs.is_empty():
+			return ECO.ekey(pts[0], nbs[0])
+	return Vector2i(-1, -1)
 
 
 ## A double-click in Edit mode at `at`: on faces that were selected before it - extrude them (drag; letting go
@@ -741,7 +750,7 @@ func begin_op_drag(name: String, at := Vector2.INF, how := "") -> void:
 			"bevel":
 				use = not (U.edges_of(o, s) as Array).is_empty()
 			"loop_cut":
-				use = (not hover.is_empty() and hover["node"] == n) or (hover.is_empty() and not (U.edges_of(o, s) as Array).is_empty())
+				use = (not hover.is_empty() and hover["node"] == n) or (hover.is_empty() and _cut_edge(o, s).x >= 0)
 		if not use:
 			continue
 		nodes.append(n)
@@ -755,7 +764,7 @@ func begin_op_drag(name: String, at := Vector2.INF, how := "") -> void:
 		for fi in (U.faces_of(o, s) as PackedInt32Array):
 			nrm += g.basis * U.normal(o, fi)
 		if name == "loop_cut":
-			var k: Vector2i = hover["e"] if not hover.is_empty() else (U.edges_of(o, s) as Array)[0]
+			var k: Vector2i = hover["e"] if not hover.is_empty() else _cut_edge(o, s)
 			base[n.get_instance_id()]["edge"] = k
 			if count == 0:
 				pivot = g * ((p[k.x] + p[k.y]) * 0.5)
@@ -892,6 +901,39 @@ func cancel_op() -> void:
 
 
 ## Edits as one undo step: `changes` [[node, ECO before, ECO after, selection before, selection after]...].
+## A dragged handle moved to the mouse (over the plane facing the view through where it was) - shown at once.
+func _handle_move(at: Vector2) -> void:
+	var h: Dictionary = _drag["handle"]
+	var n: Node3D = h["node"]
+	if not is_instance_valid(n):
+		_drag = {}
+		return
+	var wpos: Vector3 = ed.view.on_view_plane(at, h["world"])
+	var o := ECO.copy(_drag["o0"])
+	var e := ECO.edge(o, int(h["v"]), int(h["nb"]))
+	var c := PackedVector3Array(e["c"])
+	c[0] = n.global_transform.affine_inverse() * wpos
+	ECO.set_edge(o, int(h["v"]), int(h["nb"]), ECO.BEZIER, c, int(e["s"]))
+	_drag["now"] = o
+	_show(n as MeshInstance3D, o)
+	if layer:
+		layer.queue_redraw()
+
+
+## The handle let go: one undo step.
+func _handle_done() -> void:
+	var h: Dictionary = _drag["handle"]
+	var n: Variant = h["node"]
+	var now: Variant = _drag.get("now")
+	var o0: Dictionary = _drag["o0"]
+	_drag = {}
+	if not is_instance_valid(n) or not now is Dictionary:
+		return
+	n.set_meta("eco", o0)
+	var s := sel_of(n)
+	commit("Move handle", [[n, o0, now, s, s]])
+
+
 func commit(name: String, changes: Array) -> void:
 	if changes.is_empty():
 		return

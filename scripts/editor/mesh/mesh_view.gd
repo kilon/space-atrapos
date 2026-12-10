@@ -371,11 +371,32 @@ func update_camera() -> void:
 	cam.transform = Transform3D(b, target + b.z * dist)
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL if ortho else Camera3D.PROJECTION_PERSPECTIVE
 	cam.size = dist * 0.75
-	cam.near = maxf(0.005, dist * 0.005) if not ortho else 0.01
+	cam.near = _near_plane() if not ortho else 0.01
 	cam.far = maxf(min_far, dist * 50.0)
 	if ortho:
 		cam.transform.origin = target + b.z * maxf(dist, 50.0)
 	request()
+
+
+## The camera's near plane: a share of how far the nearest shown model is - not of the target's distance (a target
+## far off - after a zoom out or a pan - put the plane metres ahead and cut open what's near; the user, 2026-12-10:
+## "the viewport camera clips the geometry when it gets too close"). Inside a model's box: the smallest.
+func _near_plane() -> float:
+	var near := maxf(0.005, dist * 0.005)
+	if world == null or cam == null or not cam.is_inside_tree():
+		return near
+	var c := cam.global_position
+	var best := INF
+	for v in world.find_children("*", "VisualInstance3D", true, false):
+		var vi := v as VisualInstance3D
+		if not vi.is_inside_tree() or not vi.is_visible_in_tree():
+			continue
+		var b := vi.global_transform * vi.get_aabb()
+		var q := c.clamp(b.position, b.end)   # (the box's point nearest the camera)
+		best = minf(best, c.distance_to(q))
+		if best <= 0.0:
+			break
+	return clampf(minf(near, best * 0.05), 0.005, near) if best < INF else near
 
 
 ## The view turned by a mouse drag `rel`: about its target, or - `pivot` given - about that

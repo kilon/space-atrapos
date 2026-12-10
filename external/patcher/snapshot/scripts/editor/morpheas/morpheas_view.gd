@@ -409,6 +409,8 @@ func _add_piece(q: Dictionary) -> void:
 		mi.set_meta("asset_sockets", AssetParts.local_sockets(_sockets.get(str(sf["part"]), []), mi.transform))
 		if _cages.has(str(sf["part"])):   # (its shape curves' cage, its space: Tab edits them - MorpheasCurves)
 			mi.set_meta("asset_cage", AssetParts.local_cage(_cages[str(sf["part"])], mi.transform))
+	if sf.has("gen"):   # (what its generator made it of: Tab makes its spline cage from it - morpheas_gen_cage.gd)
+		mi.set_meta("asset_gen", sf["gen"])
 	mi.set_meta("morpheas_surface", int(q["si"]))
 	mi.set_meta("morpheas_mat_key", Recipes.mat_kind(sf.get("material", "plain")))   # (its kind: found again after a reroll - Recipes.match_paths)
 	mi.set_meta(PART_META, true)
@@ -909,9 +911,13 @@ func pick(at: Vector2) -> Dictionary:
 	var best_t := INF
 	var i := 0
 	for part in parts:
-		var node: GeometryInstance3D = part["node"]
+		var nv: Variant = part["node"]
+		if not is_instance_valid(nv):
+			i += 1
+			continue   # (freed - a reference part taken out by its ECurve copy)
+		var node: GeometryInstance3D = nv
 		var tm: TriangleMesh = part.get("tm")
-		if not is_instance_valid(node) or not node.is_visible_in_tree() or (ed and ed.has_method("local_out") and ed.local_out(node)):
+		if not node.is_visible_in_tree() or (ed and ed.has_method("local_out") and ed.local_out(node)):
 			i += 1
 			continue   # (hidden - by you or a local view)
 		var inv := node.global_transform.affine_inverse()

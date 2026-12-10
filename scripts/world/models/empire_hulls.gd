@@ -294,13 +294,12 @@ static var _cache := {}        # key -> {task, out: [the design - ShipKit.finish
 static func _key(emp: String, big: bool, v: int, reach := -1.0) -> String:
 	if reach < 0.0:
 		reach = BIG if big else SMALL
-	return "%s|%d|%d|%d" % [emp, int(big), v, roundi(reach * 10.0)] + ("|ec" if ShipKit.use_ec() else "")   # (the cages' own: ShipKit.use_ec)
+	return "%s|%d|%d|%d|cage" % [emp, int(big), v, roundi(reach * 10.0)]   # ("cage": a running game's older, triangle-mesh entries are passed over)
 
 
-## The ships made as ECurve cages from here (`on`) or as before (ShipKit.use_ec - the Engine meta "ship_ec"): the next
-## designs built, yours too (its cached hull dropped: made again when next asked). Ships already flying keep theirs.
-static func set_ec(on: bool) -> void:
-	Engine.set_meta("ship_ec", on)
+## The designs made again from here (yours too: its cached hull dropped, made again when next asked) - after a change
+## to the cages' code. Ships already flying keep theirs.
+static func remake() -> void:
 	MinoanShip._entry = {}
 	if CosmosShip._arrays_task < 0:
 		CosmosShip._arrays = {}
@@ -570,11 +569,11 @@ static func design(emp: String, big: bool, v: int, reach: float, props := {}, sp
 
 ## (design) The design's hull, its parts, its layout - its bridge not yet planned.
 static func _design(emp: String, big: bool, v: int, reach: float, props := {}, split := false) -> Dictionary:
-	if big and ShipKit.use_ec() and not props.has("hatch_fit") and not props.has("ec_off"):
+	if big and not props.has("hatch_fit") and not props.has("fit_try"):
 		return _ec_fitted(emp, v, reach, props, split)
 	var d := ShipKit.Design.new()
 	d.props = props
-	if props.has("ec_off") and d.has_meta("ec"):   # (its hatch fitted with the old meshers first - _ec_fitted)
+	if props.has("fit_try") and d.has_meta("ec"):   # (its hatch fitted with the plain meshers first - _ec_fitted)
 		d.core = EmpireKit.Mesher.new()
 		d.glass = EmpireKit.Mesher.new()
 		d.remove_meta("ec")
@@ -609,16 +608,16 @@ static func _design(emp: String, big: bool, v: int, reach: float, props := {}, s
 	return out
 
 
-## (design, ECurve cages) A big design's hatch fitted with the old meshers (fast: the tries are thrown away), then
+## (design) A big design's hatch fitted with the plain triangle meshers (fast: the tries are thrown away), then
 ## the cage built once with the fit found.
 static func _ec_fitted(emp: String, v: int, reach: float, props: Dictionary, split: bool) -> Dictionary:
 	var p0 := props.duplicate()
-	p0["ec_off"] = true
+	p0["fit_try"] = true
 	var fit := _design(emp, true, v, reach, p0, split)
 	var p1: Dictionary = (fit.get("fit_props", {}) as Dictionary).duplicate()
 	if p1.is_empty():
 		p1 = props.duplicate()
-	p1.erase("ec_off")
+	p1.erase("fit_try")
 	p1["hatch_fit"] = true
 	return _design(emp, true, v, reach, p1, split)
 

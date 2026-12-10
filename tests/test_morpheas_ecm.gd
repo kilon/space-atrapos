@@ -313,9 +313,7 @@ func test_scene_nests_and_booleans_cross_sub_layers() -> void:
 
 
 func test_grouping_over_a_ship_a_creature_and_a_town() -> void:
-	Engine.set_meta("ship_ec", true)
 	var ship: Dictionary = EmpireHulls.design("minoa", false, 0, EmpireHulls.SMALL).get("ecm", {})
-	Engine.set_meta("ship_ec", false)
 	var CEC: GDScript = load("res://scripts/world/life/creature_ec.gd")
 	CEC.set_on(true)
 	var fox: Dictionary = CosmosFox.build_parts({}).get("ecm", {})
@@ -341,3 +339,362 @@ func test_grouping_over_a_ship_a_creature_and_a_town() -> void:
 				check(kids.size() >= 2 and kids.all(func(q): return ECM.kind_of(str(q["id"])) == ECM.kind_of(str(l["id"]))), "%s: %s holds its kind" % [tag, l["id"]])
 	var fins := ECM.find_layer(ECM.group_by_kind(ECM.copy(ship)), "group:fins")
 	check(not fins.is_empty(), "the ship's fins grouped")
+
+
+
+## (a look's own build, as its adapter gives it - its meshes, nothing converted) {result...}.
+func _raw(id: String) -> Dictionary:
+	var all := MorpheasAdapters.all()
+	var a := MorpheasAdapters.find(all, id)
+	var c := {"seed": 7, "emp": str((a["empires"] as Array)[0]) if not (a["empires"] as Array).is_empty() else "", "params": MorpheasAdapters.defaults(a)}
+	var out := {}
+	var s: Script = load(str(a["source"]))
+	var build: Callable = a["build"]
+	var t := WorkerThreadPool.add_task(func(): out["r"] = build.call(s, c), false, "test raw look")
+	for i in 3000:
+		if WorkerThreadPool.is_task_completed(t):
+			break
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(t)
+	return out.get("r", {}) if out.get("r") is Dictionary else {}
+
+
+## The positions (1 mm) and sides of a look's meshes as Morpheas drew them before (no_exact): [points, sides, area, box].
+func _mesh_facts(r: Dictionary) -> Array:
+	var MX: GDScript = load("res://scripts/editor/morpheas/morpheas_exact.gd")
+	var pts := {}
+	var sides := {}
+	var area := 0.0
+	var box := AABB()
+	var first := true
+	var lists: Array = []
+	if r.get("surfaces") is Array:
+		for sf in r["surfaces"]:
+			var sc: Variant = sf.get("scale", 1.0)
+			var xf := Transform3D(Basis.from_scale(sc if sc is Vector3 else Vector3.ONE * float(sc)), Vector3.ZERO)
+			if sf.get("xform") is Transform3D:
+				xf = (sf["xform"] as Transform3D) * xf
+			if sf.get("arrays") is Array:
+				lists.append(MX.placed(sf["arrays"], xf))
+			elif sf.get("mesh") is Mesh:
+				for i in (sf["mesh"] as Mesh).get_surface_count():
+					lists.append(MX.placed((sf["mesh"] as Mesh).surface_get_arrays(i), xf))
+	if lists.is_empty() and r.get("node") is Node:
+		for mi in (r["node"] as Node).find_children("*", "MeshInstance3D", true, false):
+			var xf := Transform3D.IDENTITY
+			var q: Node = mi
+			while q != null and q != r["node"]:
+				xf = (q as Node3D).transform * xf
+				q = q.get_parent()
+			for i in (mi as MeshInstance3D).mesh.get_surface_count():
+				lists.append(MX.placed((mi as MeshInstance3D).mesh.surface_get_arrays(i), xf))
+	for a: Array in lists:
+		var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for t in range(0, I.size() - 2, 3):
+			var k: Array = [Vector3i((V[I[t]] * 1e3).round()), Vector3i((V[I[t + 1]] * 1e3).round()), Vector3i((V[I[t + 2]] * 1e3).round())]
+			if k[0] == k[1] or k[1] == k[2] or k[0] == k[2]:
+				continue
+			area += (V[I[t + 1]] - V[I[t]]).cross(V[I[t + 2]] - V[I[t]]).length() * 0.5
+			for e in 3:
+				pts[k[e]] = true
+				var p3 := V[I[t + e]]
+				box = AABB(p3, Vector3.ZERO) if first else box.expand(p3)
+				first = false
+				sides[[k[e], k[(e + 1) % 3]] if k[e] < k[(e + 1) % 3] else [k[(e + 1) % 3], k[e]]] = true
+	var plist: Array = []
+	for a: Array in lists:
+		plist.append_array(Array(a[Mesh.ARRAY_VERTEX]))
+	return [pts, sides, area, box, plist]
+
+
+## Every family's look converted to a spline cage (morpheas_exact.gd model_of + economise - what Tab on a reference mesh
+## does; the user: "enough definition to represent the original procedural mesh"): far fewer points than the mesh, its
+## meshed surface near the original (every sampled mesh point within 1 % of the size), the same bounds and area (1 %).
+func test_looks_convert_to_spline_cages() -> void:
+	var MX: GDScript = load("res://scripts/editor/morpheas/morpheas_exact.gd")
+	for id in ["ship", "station", "town", "fox", "char_player", "rock", "loader", "twister"]:
+		var old: Dictionary = await _raw(id)
+		if old.get("model") is Dictionary:
+			continue
+		var m: Dictionary = MX.model_of(old, id)
+		check(not m.is_empty() and ECM.objects(m).size() > 0, "%s: ECurve objects" % id)
+		if m.is_empty():
+			continue
+		var f := _mesh_facts(old)
+		var pts0 := 0
+		var pts1 := 0
+		var q0 := 0
+		var q1 := 0
+		var dev := 0.0
+		for o: Dictionary in ECM.objects(m):
+			var r: Dictionary = MX.economise(o)
+			pts0 += int(r["points_before"])
+			pts1 += int(r["points"])
+			q0 += int(r["faces_before"])
+			q1 += int(r["faces"])
+			dev = maxf(dev, float(r["max_dev"]))
+		var meshes: Dictionary = MECM.premesh(m)
+		var tris: Array = []   # [a, b, c]
+		var area := 0.0
+		var box := AABB()
+		var first := true
+		for k in meshes:
+			var mm: Mesh = meshes[k]
+			if mm.get_surface_count() == 0:
+				continue
+			var A: Array = mm.surface_get_arrays(0)
+			var V2: PackedVector3Array = A[Mesh.ARRAY_VERTEX]
+			var I2: PackedInt32Array = A[Mesh.ARRAY_INDEX] if A[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(V2.size()))
+			for t in range(0, I2.size() - 2, 3):
+				var a := V2[I2[t]]
+				var b := V2[I2[t + 1]]
+				var c := V2[I2[t + 2]]
+				area += (b - a).cross(c - a).length() * 0.5
+				tris.append([a, b, c])
+				for p3 in [a, b, c]:
+					box = AABB(p3, Vector3.ZERO) if first else box.expand(p3)
+					first = false
+		var b0: AABB = f[3]
+		var size := maxf(b0.size.length(), 0.01)
+		var da := absf(area - float(f[2])) / maxf(float(f[2]), 1e-9)
+		var db := ((box.position - b0.position).length() + (box.end - b0.end).length()) / size
+		var far := _far_points(f[4], tris, size * 0.01, 150)
+		print("    %s: points %d -> %d, quads %d -> %d; fit %.2f mm (tol 0.5 %% of %.1f m); area %.2f %%, bounds %.2f %%; %d of 150 samples off" % [id, pts0, pts1, q0, q1, dev * 1000.0, size, da * 100.0, db * 100.0, far])
+		check(pts1 <= pts0, "%s: no more points" % id)
+		check(da < 0.01, "%s: the same area within 1 %% (%.2f %%)" % [id, da * 100.0])
+		check(db < 0.01, "%s: the same bounds within 1 %%" % id)
+		check(far == 0, "%s: the surface near the original (%d samples farther than 1 %%)" % [id, far])
+
+
+## How many of (up to) `n` of `pts` lie farther than `d` from the triangles `tris` (a grid of cells `d` wide).
+func _far_points(pts: Array, tris: Array, d: float, n: int) -> int:
+	var cell := maxf(d, 1e-4)
+	var grid := {}
+	for i in tris.size():
+		var t: Array = tris[i]
+		var lo := Vector3i(((t[0] as Vector3).min(t[1]).min(t[2]) / cell).floor())
+		var hi := Vector3i(((t[0] as Vector3).max(t[1]).max(t[2]) / cell).floor())
+		if (hi - lo).x * (hi - lo).y * (hi - lo).z > 512:
+			lo = hi   # (a huge triangle: filed at one corner and checked from everywhere below)
+			grid[Vector3i(1 << 20, 0, 0)] = grid.get(Vector3i(1 << 20, 0, 0), []) + [i]
+			continue
+		for x in range(lo.x, hi.x + 1):
+			for y in range(lo.y, hi.y + 1):
+				for z in range(lo.z, hi.z + 1):
+					var k := Vector3i(x, y, z)
+					if not grid.has(k):
+						grid[k] = []
+					grid[k].append(i)
+	var big: Array = grid.get(Vector3i(1 << 20, 0, 0), [])
+	var far := 0
+	var step := maxi(1, pts.size() / n)
+	for j in range(0, pts.size(), step):
+		var q: Vector3 = pts[j]
+		var c := Vector3i((q / cell).floor())
+		var best := INF
+		var cand: Array = big.duplicate()
+		for x in [-1, 0, 1]:
+			for y in [-1, 0, 1]:
+				for z in [-1, 0, 1]:
+					cand.append_array(grid.get(c + Vector3i(x, y, z), []))
+		for i in cand:
+			var t: Array = tris[i]
+			best = minf(best, _tri_dist(q, t[0], t[1], t[2]))
+		if best > d:
+			far += 1
+	return far
+
+
+func _tri_dist(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() > 1e-18:
+		var hit: Variant = Geometry3D.ray_intersects_triangle(p + n.normalized() * 1e6, -n.normalized(), a, b, c)
+		if hit == null:
+			hit = Geometry3D.ray_intersects_triangle(p - n.normalized() * 1e6, n.normalized(), a, b, c)
+		if hit != null:
+			return p.distance_to(hit)
+	return minf(p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b)), minf(p.distance_to(Geometry3D.get_closest_point_to_segment(p, b, c)), p.distance_to(Geometry3D.get_closest_point_to_segment(p, c, a))))
+
+
+## A converted reference (Tab - MorpheasECM.adopt) draws as the look drew it (the user's rule: a converted part keeps
+## its exact mesh, materials and colours): at level 0, unedited, its surface the source's - its material (so its
+## culling and glow), its colours, its triangles; edited, the mesher's shape still in the source's material.
+func test_converted_part_draws_as_its_source() -> void:
+	var old: Dictionary = await _raw("ship")
+	var arr: Array = []
+	for sf in old.get("surfaces", []):
+		if str(sf.get("part", "")).begins_with("engines") and sf.get("arrays") is Array:
+			arr = sf["arrays"]
+			break
+	check(not arr.is_empty(), "the ship's engine")
+	if arr.is_empty():
+		return
+	MECM.warm_table()
+	var ed := FakeEd.new()
+	ed.model = Node3D.new()
+	ed.add_child(ed.model)
+	tree.root.add_child(ed)
+	var src := MeshInstance3D.new()
+	src.name = "Engines_(1)"
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat: Material = MorpheasAdapters.material("hull:minoa")
+	am.surface_set_material(0, mat)
+	src.mesh = am
+	src.set_meta(MECM.REF_META, true)
+	src.position = Vector3(1, 2, 3)
+	ed.model.add_child(src)
+	var made: Array = MECM.adopt(ed, [src])
+	check(made.size() == 1, "one object a surface (%d)" % made.size())
+	await _wait(ed)
+	for i in 30:
+		await tree.process_frame
+	var mi: MeshInstance3D = made[0] if not made.is_empty() else null
+	if mi == null:
+		ed.free()
+		return
+	var m: Mesh = mi.mesh
+	check(m != null and m.get_surface_count() == 1, "drawn")
+	var a2: Array = m.surface_get_arrays(0)
+	var used: Material = mi.get_surface_override_material(0)
+	check(used == mat, "the source's material (%s)" % used)
+	if mat is ShaderMaterial and used is ShaderMaterial:
+		check((used as ShaderMaterial).shader == (mat as ShaderMaterial).shader, "its shader - its culling, its glow")
+	var n0 := (am.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if am.surface_get_arrays(0)[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var n1 := (a2[Mesh.ARRAY_INDEX] as PackedInt32Array).size() if a2[Mesh.ARRAY_INDEX] != null else (a2[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	check_eq(n1 / 3, n0 / 3, "the same triangles")
+	check(a2[Mesh.ARRAY_COLOR] == am.surface_get_arrays(0)[Mesh.ARRAY_COLOR] and a2[Mesh.ARRAY_TEX_UV] == am.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV], "the same vertex colours and UVs (%d)" % (a2[Mesh.ARRAY_COLOR] as PackedColorArray).size() if a2[Mesh.ARRAY_COLOR] != null else 0)
+	var p0: Vector3 = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0] + Vector3(1, 2, 3)
+	check(((a2[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0] + mi.position).distance_to(p0) < 1e-4, "where it stood")
+	# edited: the mesher's shape, the source's material over it (no stand-in)
+	var o: Dictionary = MECM.eco(mi)
+	var P: PackedVector3Array = (o["p"] as PackedVector3Array).duplicate()
+	P[0] += Vector3(0, 0.1, 0)
+	MECM.set_eco(mi, MECM.with(o, {"p": P}))
+	MECM.check(ed)
+	await _wait(ed)
+	for i in 30:
+		await tree.process_frame
+	check(mi.mesh != m and mi.material_override == mat, "edited: meshed from the cage, in the source's material")
+	ed.free()
+
+
+## Tab on a part its generator says how it made (a nacelle: lathes, boxes - meta asset_gen): a spline cage of that -
+## rings of 8 on arcs, a 2 x 2 grid at each pole, 8-corner boxes - not a point a mesh vertex; close to the source,
+## in its material and its colours.
+func test_engine_cage_from_its_generator() -> void:
+	var old: Dictionary = await _raw("ship")
+	var sf: Dictionary = {}
+	for s in old.get("surfaces", []):
+		if str(s.get("part", "")).begins_with("engines#") and s.has("gen"):
+			sf = s
+			break
+	check(not sf.is_empty(), "an engine with what it's made of")
+	if sf.is_empty():
+		return
+	MECM.warm_table()
+	var ed := FakeEd.new()
+	ed.model = Node3D.new()
+	ed.add_child(ed.model)
+	tree.root.add_child(ed)
+	var src := MeshInstance3D.new()
+	src.name = "Engines_(1)"
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sf["arrays"])
+	var mat: Material = MorpheasAdapters.material("hull:minoa")
+	am.surface_set_material(0, mat)
+	src.mesh = am
+	src.set_meta(MECM.REF_META, true)
+	src.set_meta("asset_gen", sf["gen"])
+	ed.model.add_child(src)
+	var made: Array = MECM.adopt(ed, [src])
+	check(made.size() == 1, "one object (%d)" % made.size())
+	await _wait(ed)
+	for i in 30:
+		await tree.process_frame
+	var mi: MeshInstance3D = made[0] if not made.is_empty() else null
+	if mi == null:
+		ed.free()
+		return
+	var o: Dictionary = MECM.eco(mi)
+	var n := (o["p"] as PackedVector3Array).size()
+	var nv := (sf["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	check(n > 0 and n * 6 < nv, "a cage, not a point a vertex (%d points, the mesh %d vertices)" % [n, nv])
+	var arcs := 0
+	for e: Dictionary in (o["e"] as Dictionary).values():
+		arcs += 1 if int(e["k"]) == ECO.ARC else 0
+	check(arcs > 0 and bool(o["smooth"]), "round: its rings arcs, the object smooth (%d arcs)" % arcs)
+	check(mi.mesh != null and mi.material_override == mat, "drawn from its cage in the source's material")
+	if mi.mesh == null:
+		ed.free()
+		return
+	var GC: GDScript = load("res://scripts/editor/morpheas/morpheas_gen_cage.gd")
+	var placed := ArrayMesh.new()
+	var a: Array = (sf["arrays"] as Array).duplicate()
+	var sp: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+	var inv := mi.transform.affine_inverse()
+	for i in sp.size():
+		sp[i] = inv * sp[i]
+	a[Mesh.ARRAY_VERTEX] = sp
+	placed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var dev: Dictionary = GC.deviation(mi.mesh, placed)
+	check(float(dev["max"]) < 0.02, "close to the source (%.1f mm at most)" % (float(dev["max"]) * 1000.0))
+	var cols := {}
+	for c in am.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:   # (as a mesh keeps them: 8 bits a channel)
+		cols[c] = true
+	var got := {}
+	var strange := 0
+	for c in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		got[c] = true
+		strange += 0 if cols.has(c) else 1
+	check(strange == 0, "only the source's colours (%d others)" % strange)
+	check(got.size() == cols.size(), "every colour of it (%d of %d)" % [got.size(), cols.size()])
+	ed.free()
+
+
+## The whole ship made of its generator's cages (morpheas_cage.gd, ship_cage.gd): the references and older conversions
+## out, its layers grouped under one top layer, each part named as its reference was, far fewer points than its mesh.
+func test_ship_made_of_its_generator_cages() -> void:
+	var MC: GDScript = load("res://scripts/editor/morpheas/morpheas_cage.gd")
+	var dz: Dictionary = MC.design({"emp": "minoa", "params": {"size": "fighter", "design": "1"}})
+	check(dz.has("ecm"), "a cage model")
+	if not dz.has("ecm"):
+		return
+	var pts := 0
+	var faces := 0
+	for l: Dictionary in dz["ecm"]["layers"]:
+		for o: Dictionary in l["objects"]:
+			pts += (o["p"] as PackedVector3Array).size()
+			faces += (o["f"] as PackedInt32Array).size() / 4
+			check((o["fa"] as PackedColorArray).size() == (o["f"] as PackedInt32Array).size() / 4, "each face its zone's colour (%s)" % o["id"])
+	var verts := 0
+	for a: Array in (dz["split"] as Dictionary).values():
+		verts += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	check(pts > 0 and pts * 4 < verts, "far fewer points than its mesh's vertices (%d points, %d vertices)" % [pts, verts])
+	MECM.warm_table()
+	var ed := FakeEd.new()
+	ed.model = Node3D.new()
+	ed.add_child(ed.model)
+	tree.root.add_child(ed)
+	var gen := Node3D.new()
+	ed.model.add_child(gen)
+	var ref := MeshInstance3D.new()
+	ref.name = "Engines_(1)"
+	ref.mesh = BoxMesh.new()
+	ref.set_meta("asset_part", "engines#1")
+	ref.set_meta(MECM.REF_META, true)
+	gen.add_child(ref)
+	var made: Array = MC.replace(ed, dz["ecm"], "Minoan ships - Fighter")
+	check(not made.is_empty(), "its objects in the scene")
+	check(not is_instance_valid(ref) or ref.get_parent() == null, "the reference mesh taken out")
+	var r := MECM.root_of(ed)
+	var ids := {}
+	var names := {}
+	for ln in MECM.tree_layers(r):
+		ids[str(MECM.info(ln).get("id", ""))] = true
+		names[str(ln.name)] = true
+	check(ids.has("asset") and not ids.has("converted"), "one top layer, no Converted (%s)" % [ids.keys()])
+	check(names.has("Engines_(1)"), "a part named as its reference was")
+	await _wait(ed)
+	ed.free()

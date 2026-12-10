@@ -43,6 +43,32 @@ func local_out(p: Node) -> bool:
 ## depth of the view's centre.
 func _zoom_point(at: Vector2) -> Vector3:
 	var r := view.ray(at)
+	var hit_at := _first_hit(r[0], r[1])
+	if hit_at != Vector3.INF:
+		return hit_at
+	return view.on_view_plane(at, view.target)
+
+
+## Zooming in towards `at` never takes the camera through the model (the user, 2026-12-10: "the viewport camera clips the
+## geometry when it gets too close ... especially when i zoom in with the scroll wheel"): a surface between the camera and
+## `at` (the mouse over empty space - `at` on the plane through the target, often inside the model) becomes the point
+## zoomed towards, so the camera closes on it by a share each step and never reaches it.
+func _zoom_toward(f: float, at: Vector3) -> Vector3:
+	if f >= 1.0 or at == Vector3.INF or view.cam == null:
+		return at
+	var c0: Vector3 = view.cam.global_position
+	var d := at - c0
+	if d.length() < 1e-6:
+		return at
+	var h := _first_hit(c0, d.normalized())
+	if h != Vector3.INF and c0.distance_to(h) < d.length():
+		return h
+	return at
+
+
+## The nearest point of the shown parts on the ray `o + t * d` (Vector3.INF: none).
+func _first_hit(o: Vector3, d: Vector3) -> Vector3:
+	var r := [o, d]
 	var best := INF
 	var hit_at := Vector3.INF
 	for p: MeshInstance3D in parts():
@@ -56,13 +82,11 @@ func _zoom_point(at: Vector2) -> Vector3:
 		if hit.is_empty():
 			continue
 		var w: Vector3 = p.global_transform * (hit["position"] as Vector3)
-		var d := w.distance_to(r[0])
-		if d < best:
-			best = d
+		var dd := w.distance_to(r[0])
+		if dd < best:
+			best = dd
 			hit_at = w
-	if hit_at != Vector3.INF:
-		return hit_at
-	return view.on_view_plane(at, view.target)
+	return hit_at
 
 
 ## The surface of `p`'s mesh that triangle `face` (in surface order) is in (-1: none).
@@ -520,11 +544,6 @@ func _view_input(e: InputEvent) -> void:
 		elif not xf.is_empty():
 			if not deform.hover(mm.position):   # (curve deform: only a dragged handle works the step out)
 				_xf_update()
-		elif _rpress.x >= 0 and (mm.position - _rpress).length() > 5.0 and bool(get_meta("rpress_sel", false)):
-			_gesture("R", _rpress)   # (a right drag from the selection: turn it - §11)
-			_rpress = Vector2(-1, -1)
-			_mouse = mm.position
-			_xf_update()
 		elif _rpress.x >= 0 and (mm.position - _rpress).length() > 5.0:
 			_drag = "pan"
 			_pan_depth = view.depth_at(_zoom_point(_rpress))
@@ -572,7 +591,8 @@ func _view_input(e: InputEvent) -> void:
 		if (not xf.is_empty() and prop_on and mode == "edit") or (curve_tools and curve_tools.prop_moving()):
 			set_radius(prop_radius * (1.0 / 1.15 if up else 1.15))   # (a mesh's or an ECurve object's vertices moving)
 		else:
-			view.zoom(1.0 / 1.12 if up else 1.12, _zoom_point(mb.position))
+			var zf := 1.0 / 1.12 if up else 1.12
+			view.zoom(zf, _zoom_toward(zf, _zoom_point(mb.position)))
 		return
 	if mb.button_index == MOUSE_BUTTON_MIDDLE or (mb.button_index == MOUSE_BUTTON_LEFT and mb.alt_pressed and xf.is_empty()):
 		_drag = ("pan" if mb.shift_pressed else "orbit") if mb.pressed else ""
@@ -597,17 +617,13 @@ func _view_input(e: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
 		if mb.pressed:
 			if not xf.is_empty():
-				if _gizmo_drag and str(xf.get("kind", "")) == "G" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-					_gesture("S", xf["m0"])   # (the right button too, mid-move: scale - §11)
-					return
 				_cancel_xf()   # (a right-click cancels what's running)
 				return
-			if _press.x >= 0 and _press_move:
-				_gesture("S", _press)   # (both buttons on the selection: scale)
-				_press = Vector2(-1, -1)
-				return
 			_rpress = mb.position
-			set_meta("rpress_sel", _press.x < 0 and _on_selection(mb.position))   # (a right drag from the selection turns it)
+			set_meta("rpress_sel", false)   # (the right button pans the view and flies with W A S D - in every mode, on the
+			# selection too: no turn or scale gestures since 2026-12-10, the user: "remove the right click for rotating an
+			# element, and left and right for scale" ... "meaning panning viewport and right plus wsad for the old fly
+			# navigation" ... "this applies for any mode")
 			get_viewport().gui_release_focus()   # (the keys are the view's while it's held: W A S D Q E R F fly - not typed into a field)
 		else:
 			if not xf.is_empty() and str(get_meta("gesture", "")) in ["R", "S"]:

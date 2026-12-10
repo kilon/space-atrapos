@@ -24,6 +24,7 @@ extends RefCounted
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
+const CACHE := preload("res://scripts/world/ecurve/ec_cache.gd")
 
 const WELD := 1e4          # points welded on a 0.1 mm grid within a group
 const CREASE := 0.9995     # corner normals less alike than this (cos ~1.8 deg): the edge is sharp
@@ -605,22 +606,11 @@ class Rec extends EmpireKit.Mesher:
 		var C := PackedColorArray()
 		var U := PackedVector2Array()
 		ranges = []
-		var res := []   # (each object finalized and meshed on a worker of its own: [result, finalize µs, mesh µs])
-		res.resize(objs.size())
-		var one := func(oi: int) -> void:
-			var o: Dictionary = objs[oi]
-			if (o["f"] as PackedInt32Array).is_empty():
-				return
-			var tF := Time.get_ticks_usec()
-			_finalize(o)
-			var tM := Time.get_ticks_usec()
-			res[oi] = [MESH.mesh_object(o, {"lods": false, "split_material": false}), tM - tF, Time.get_ticks_usec() - tM]
-		if objs.size() > 1:
-			var gid := WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "Ship cages")
-			WorkerThreadPool.wait_for_group_task_completion(gid)
-		else:
-			for oi in objs.size():
-				one.call(oi)
+		if not has_meta("primed"):   # (else prime() met them: ONE group over every recorder's objects - a group a recorder, waited on inside the pool, starved it)
+			_mesh_objects()
+		var res: Array = get_meta("res")
+		remove_meta("res")
+		remove_meta("primed")
 		stats["wall_us"] = Time.get_ticks_usec() - tA
 		for oi in objs.size():
 			if res[oi] == null:
@@ -677,6 +667,62 @@ class Rec extends EmpireKit.Mesher:
 		stats["out_us"] += Time.get_ticks_usec() - tA
 		return out
 
+	## Every object finalized and meshed, on the workers (the results in meta "res": [result, finalize µs, mesh µs] each).
+	func _mesh_objects() -> void:
+		var res: Array = []
+		res.resize(objs.size())
+		set_meta("res", res)
+		var salt := _salt()
+		var jobs: Array = []
+		for oi in objs.size():
+			if not (objs[oi]["f"] as PackedInt32Array).is_empty():
+				jobs.append(oi)
+		var one := func(i: int) -> void:
+			_mesh_one(int(jobs[i]), res, salt)
+		CACHE.busy()
+		if jobs.size() > 1:
+			WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, jobs.size(), -1, false, "Ship cages"))
+		else:
+			for i in jobs.size():
+				one.call(i)
+
+	## The versions a mesh's cache key holds (read on the calling thread: a worker's load() of a script deadlocked).
+	static func _salt() -> String:
+		return "%d|%d" % [ECO.mesher_v(), MESH.table_version()]
+
+	func _mesh_one(oi: int, res: Array, salt: String) -> void:
+		var o: Dictionary = objs[oi]
+		var tF := Time.get_ticks_usec()
+		_finalize(o)
+		var tM := Time.get_ticks_usec()
+		res[oi] = [_meshed(o, _mesh_level(o), salt), tM - tF, Time.get_ticks_usec() - tM]
+
+	## The level object `o` is drawn at (-1: its own): the game's meshes (meta "mesh_level" - ShipKit.finish, ec_rec) of level-2
+	## objects are coarser than the cages they come from; Morpheas's are not.
+	func _mesh_level(o: Dictionary) -> int:
+		return int(get_meta("mesh_level")) if has_meta("mesh_level") and int(o.get("level", 0)) == 2 else -1
+
+	## The object meshed - from the ECurve cache (ec_cache.gd, memory: an object of the same make - a leg, an engine, any
+	## design built twice - is meshed once) else made and kept. Any thread; the dictionary is only read.
+	static func _meshed(o: Dictionary, level: int, salt: String) -> Dictionary:
+		var opts := {"lods": false, "split_material": false}
+		if level >= 0:
+			opts["level"] = level
+		var ctx := HashingContext.new()   # (ECO.key's, with the versions given: nothing loaded on a worker)
+		ctx.start(HashingContext.HASH_MD5)
+		ctx.update(var_to_bytes(ECO.canonical(o)))
+		ctx.update(("|%s|%d" % [salt, level]).to_utf8_buffer())
+		var key := ctx.finish().hex_encode()
+		var hit: Resource = CACHE.peek(key)
+		if hit != null:
+			return hit.get_meta("r")
+		var made: Dictionary = MESH.mesh_object(o, opts)
+		if str(made.get("error", "")) == "":
+			var r := Resource.new()
+			r.set_meta("r", made)
+			CACHE.put(key, r, false)
+		return made
+
 	## Part `id`'s own arrays (Morpheas's split build: each part's).
 	func part_arrays(id: String) -> Array:
 		var whole := arrays()
@@ -721,15 +767,29 @@ static func _slice(a: Array, spans: Array) -> Array:
 	return Rec.slice(a, spans)
 
 
-## The recorders `recs` meshed at once (a worker each): their arrays() ready, cached.
+## The recorders `recs` meshed at once: every object of every recorder in ONE group over the workers (a group each,
+## waited on inside the pool, starved it), their arrays() then only assembled.
 static func prime(recs: Array) -> void:
-	var rs := recs.filter(func(r): return is_rec(r))
+	var rs := recs.filter(func(r): return is_rec(r) and (r as Object).get("_out").is_empty())
+	var jobs: Array = []   # [recorder, object index]
+	var salt := Rec._salt()
+	for r: Object in rs:
+		var res: Array = []
+		res.resize(r.objs.size())
+		r.set_meta("res", res)
+		r.set_meta("primed", true)
+		for oi in r.objs.size():
+			if not (r.objs[oi]["f"] as PackedInt32Array).is_empty():
+				jobs.append([r, oi])
 	var one := func(i: int) -> void:
-		rs[i].arrays()
-	if rs.size() > 1:
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, rs.size(), -1, false, "Ship cages"))
-	elif rs.size() == 1:
-		one.call(0)
+		var j: Array = jobs[i]
+		j[0]._mesh_one(int(j[1]), j[0].get_meta("res"), salt)
+	CACHE.busy()
+	if jobs.size() > 1:
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, jobs.size(), -1, false, "Ship cages"))
+	else:
+		for i in jobs.size():
+			one.call(i)
 
 
 static func is_rec(m: Variant) -> bool:

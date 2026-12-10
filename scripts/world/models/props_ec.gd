@@ -162,7 +162,7 @@ static func commit(m: EmpireKit.Mesher) -> ArrayMesh:
 
 ## Recorders meshed at once (a worker each: ship_ec.prime) - their arrays() ready, cached.
 static func prime(recs: Array) -> void:
-	load(ShipKit.SHIP_EC).call("prime", recs)
+	ShipKit.ec().call("prime", recs)
 
 
 ## Non-indexed surface arrays (vertex, normal, colour, uv - EmpireKit's) joined into one.

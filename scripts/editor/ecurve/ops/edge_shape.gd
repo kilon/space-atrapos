@@ -15,9 +15,9 @@ const SHAPES := ["straight", "arc", "curve", "auto"]
 
 
 static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
-	var edges := U.edges_of(o, sel)
+	var edges := U.edges_touched(o, sel)   # (a face: its four sides; vertices: the edges between them)
 	if edges.is_empty():
-		return U.fail(o, sel, "Edge shape: pick edges first (Edit mode, edge select)")
+		return U.fail(o, sel, "Edge shape: pick edges, faces or vertices first (Edit mode)")
 	var shape := str(args.get("shape", "cycle"))
 	var w := ECO.copy(o)
 	if shape == "cycle":
@@ -53,6 +53,8 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 				ECO.set_edge(w, a, b, ECO.BEZIER, PackedVector3Array(), s | ECO.AUTO)
 			"sharp", "seam":
 				var ns := (s | flag) if on else (s & ~flag)
+				if flag == ECO.SHARP and on:
+					ns &= ~(8 | 16)   # (one state: sharp is not Freestyle - element_state.gd)
 				ECO.set_edge(w, a, b, int(e["k"]) if not (s & ECO.AUTO) else ECO.BEZIER, e["c"] if not (s & ECO.AUTO) else PackedVector3Array(), ns)
 			_:
 				return U.fail(o, sel, "Edge shape: no shape \"%s\"" % shape)

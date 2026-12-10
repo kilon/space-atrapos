@@ -6,7 +6,7 @@ extends SceneTree
 ## (--gear: legs out, the ramp down, as landed; no names: every empire. --bridge: the empires' designs with their rooms
 ## inside too, two more views - "seat", the pilot's first-person view from the bridge's seat, and "door", the cockpit
 ## seen from its room's way in. --thrust: the manoeuvring thrusters firing, lifting it and sliding it to starboard.
-## --ec: built as ECurve quad cages (ShipKit.use_ec); --pair: the old build and the cage side by side, one picture a
+## --ec: built as spline cages - every ship is one now, the flags only label the pictures; --pair: two builds side by side, one picture a
 ## view; --wire (with --ec / --pair): one more panel - the cage's quads drawn over it.)
 
 const VIEWS := [["front", Vector3(-0.9, 0.55, -1.25)], ["rear", Vector3(1.0, 0.4, 1.3)], ["under", Vector3(-0.8, -0.75, 1.1)], ["top", Vector3(0.001, 1.0, 0.02)]]
@@ -104,7 +104,7 @@ func _run() -> void:
 				var base := "%s_%s_%d" % [str(emp) if str(emp) != "" else "plain", "big" if big else "small", v + 1]
 				var panels := {}   # view -> [Image...] (a panel a mode, then the wire)
 				for ec: bool in _modes:
-					hulls.call("set_ec", ec)
+					hulls.call("remake")
 					var holder := Node3D.new()
 					vp.add_child(holder)
 					var reach := _make(holder, hulls, kit, str(emp), big, v)
@@ -146,7 +146,7 @@ func _run() -> void:
 						(imgs[0] as Image).save_png(_out.path_join("%s%s_%s.png" % [base, tag, view[0]]))
 					elif imgs.size() > 1:
 						_side_by_side(imgs).save_png(_out.path_join("%s_%s_%s.png" % [base, "pair" if _modes.size() > 1 else "ec", view[0]]))
-	hulls.call("set_ec", false)
+	hulls.call("remake")
 	hulls.call("finish")
 	quit()
 

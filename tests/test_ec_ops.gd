@@ -160,6 +160,48 @@ func test_loops_rings_weld_delete_shape() -> void:
 		_quads_ok(r["o"], "edge shape " + sh)
 	var arc := run("edge_shape", b4, _sel([], [ECO.ekey(e.x, e.y)]), {"shape": "arc"})
 	check_eq(int(ECO.edge(arc["o"], e.x, e.y)["k"]), ECO.ARC, "edge shape: an arc")
+	# every mode (the user, 2026-12-10): a face made sharp - its four sides sharp, and the menu sees the face as sharp;
+	# a vertex type on a face - its four corners
+	var fs := run("edge_shape", b4, _sel([], [], [0]), {"shape": "sharp", "on": true})
+	check_eq(fs["error"], "", "edge shape on a face: done")
+	var f0: PackedInt32Array = b4["f"]
+	for c in 4:
+		check(int(ECO.edge(fs["o"], f0[c], f0[(c + 1) % 4])["s"]) & ECO.SHARP, "sharp face: side %d sharp" % c)
+	var U := load(OPS + "op_util.gd")
+	check_eq((U.edges_touched(b4, _sel([], [], [0])) as Array).size(), 4, "a face touches its 4 edges")
+	var M := load("res://scripts/editor/mesh/ec_menu.gd")
+	var all_sharp := true
+	for k: Vector2i in U.edges_touched(fs["o"], _sel([], [], [0])):
+		all_sharp = all_sharp and bool(M._edge_is(fs["o"], k, "sharp"))
+	check(all_sharp, "the menu reads the face as sharp")
+	# one state each (smooth / sharp / free): a face's sides set together, the others cleared
+	var ES := load(OPS + "element_state.gd")
+	for st in ["sharp", "free", "smooth"]:
+		var r := run("element_state", b4, _sel([], [], [0]), {"state": st})
+		check_eq(r["error"], "", "state %s on a face: done" % st)
+		check_eq(ES.state_of(r["o"], _sel([], [], [0])), st, "the face reads %s" % st)
+		_quads_ok(r["o"], "state " + st)
+	var ev := run("element_state", b4, _sel([f0[0]]), {"state": "sharp"})
+	check_eq(ES.state_of(ev["o"], _sel([f0[0]])), "sharp", "a vertex made sharp reads sharp")
+	# dissolve: edges - their loop; faces across a whole loop - merged; two faces of a longer loop - refused
+	var ds := run("dissolve", b4, _sel([], [mid_e]))
+	check_eq(ds["error"], "", "dissolve an edge: done")
+	check_eq(ECO.face_count(ds["o"]), 16, "dissolve an edge: its loop gone (24 -> 16)")
+	var ef4: Dictionary = ECO.adj(b4)["edge_faces"]
+	var pair: PackedInt32Array = ef4[mid_e]
+	check(str(run("dissolve", b4, _sel([], [], [pair[0], pair[1]]))["error"]).contains("refused"), "dissolve two faces of a longer loop: refused")
+	var ring: Array = []
+	var lp: Dictionary = load(OPS + "op_util.gd").edge_loop(b4, mid_e.x, mid_e.y)
+	var lpts: PackedInt32Array = lp["pts"]
+	for i in lpts.size():
+		for fi in (ef4[ECO.ekey(lpts[i], lpts[(i + 1) % lpts.size()])] as PackedInt32Array):
+			if not fi in ring:
+				ring.append(fi)
+	var dfr := run("dissolve", b4, _sel([], [], PackedInt32Array(ring)))
+	check_eq(dfr["error"], "", "dissolve the faces round a whole loop: done")
+	check_eq(ECO.face_count(dfr["o"]), 16, "the faces either side merged (24 -> 16)")
+	var vs := run("vertex_type", b4, _sel([], [], [0]), {"type": "sharp"})
+	check_eq(vs["error"], "", "vertex type on a face: done")
 	var fl := run("flip", b4, _sel([], [], [0]))
 	_quads_ok(fl["o"], "flip")
 
@@ -220,7 +262,7 @@ func test_fuzz_never_an_ngon() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1210
 	var names := ["extrude", "inset", "loop_cut", "subdivide", "bevel", "weld", "collapse_ring", "dissolve_loop", "delete",
-		"edge_shape", "flip", "shape_points", "grid_fill", "bridge"]
+		"edge_shape", "element_state", "dissolve", "flip", "shape_points", "grid_fill", "bridge"]
 	var o := _box4()
 	var done := 0
 	var refused := 0

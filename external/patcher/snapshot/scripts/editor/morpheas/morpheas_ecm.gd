@@ -343,7 +343,10 @@ static func add_layer(root: Node3D, l: Dictionary) -> Node3D:
 
 ## An object node for ECO `o` in layer `ln` (its mesh: `meshes`' or the cache's for its key, else made on a worker).
 static func add_object(ln: Node3D, o: Dictionary, meshes := {}) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
+	return _add_object_as(ln, o, MeshInstance3D.new(), meshes)
+
+
+static func _add_object_as(ln: Node3D, o: Dictionary, mi: MeshInstance3D, meshes := {}) -> MeshInstance3D:
 	mi.name = str(o.get("name", o.get("id", "Object"))).validate_node_name()
 	mi.transform = o.get("xf", Transform3D.IDENTITY)
 	mi.set_meta(OBJ_META, o)
@@ -486,6 +489,42 @@ static func _put_mesh(mi: MeshInstance3D, m: Mesh, k: String) -> void:
 	mi.mesh = m
 	mi.set_meta(KEY_META, k)
 	_dress(mi)
+	_as_source(mi, k)
+
+
+## (a converted reference - adopt) Drawn as the look drew it: its cage as converted (unedited) - the source
+## surface itself, its material, colours, UVs, custom channels, normals, culling; edited - the mesher's shape in the
+## source surface's material (its culling, its look) - never a stand-in.
+static func _as_source(mi: MeshInstance3D, _k: String) -> void:
+	var src: Variant = mi.get_meta("ec_source") if mi.has_meta("ec_source") else null
+	if not src is Dictionary:
+		return
+	var mat: Material = (src as Dictionary).get("material")
+	if mi.has_meta("outline_was"):
+		mi.set_meta("outline_was", (src as Dictionary).get("overlay"))   # (selected: its outline stays on; the source's overlay back when it's let go)
+	else:
+		mi.material_overlay = (src as Dictionary).get("overlay")
+	mi.cast_shadow = int((src as Dictionary).get("shadow", mi.cast_shadow))
+	var o := eco(mi)
+	if bool(src.get("sample", false)) and (src as Dictionary).get("mesh") is Mesh and mi.mesh != null:   # (a generator's cage: its mesh in the source's colours)
+		var memo: Array = src.get("sampled", [])
+		if memo.size() != 2 or memo[0] != _k:
+			var GC: GDScript = load("res://scripts/editor/morpheas/morpheas_gen_cage.gd")
+			memo = [_k, GC.sample(mi.mesh, src["mesh"])]
+			src["sampled"] = memo
+		mi.mesh = memo[1]
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, null)
+		mi.material_override = mat
+	elif ECO.key(o) == str(src.get("cage", "")) and (src as Dictionary).get("mesh") is Mesh:   # (its cage as converted)
+		mi.mesh = src["mesh"]
+		mi.material_override = null
+		for i in mi.mesh.get_surface_count():
+			mi.set_surface_override_material(i, mat)
+	else:
+		for i in (mi.mesh.get_surface_count() if mi.mesh else 0):
+			mi.set_surface_override_material(i, null)
+		mi.material_override = mat
 
 
 ## Each surface's material by its family (a palette material: the model's empire).
@@ -1001,6 +1040,106 @@ static func mark_reference(root: Node3D) -> void:
 	root.set_meta(LAYER_META, {"id": REFERENCE, "name": "Reference", "visible": true, "locked": true, "reference": true, "part": "", "pivot": {}})
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		mi.set_meta(REF_META, true)
+	hide_adopted(root)
+
+
+## A reference built again (a rebuild, a mode change): its meshes that already have a converted twin (an ECurve object
+## of that name made from one, in a layer under the same model) taken out - never both drawn in one place.
+static func hide_adopted(root: Node3D) -> void:
+	var model := root.get_parent()
+	if model == null:
+		return
+	var names := {}
+	for q in model.find_children("*", "MeshInstance3D", true, false):
+		if q.has_meta("ec_source") and q.has_meta("eco") and not root.is_ancestor_of(q):
+			names[str(q.name)] = true
+	if names.is_empty():
+		return
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if names.has(str(mi.name)):
+			_drop_ref(mi)
+
+
+## Reference meshes `refs` made ECurve objects for editing (the user, 2026-12-10: Edit mode on any look; "every ecurve
+## edge to correspond to the edges of the geometry"): each converted exactly (morpheas_exact.gd - every point, every
+## side, level 0) into the layer "Converted" of the scene's model, where it stands; the reference hidden. The new nodes.
+static func adopt(ed: Node, refs: Array) -> Array:
+	var r := ensure_root(ed)
+	if r == null:
+		return []
+	var ln: Node3D = null
+	for c in tree_layers(r):
+		if str(info(c).get("id", "")) == "converted":
+			ln = c
+	if ln == null:
+		ln = add_layer(r, ECM.layer("converted", "Converted"))
+	var MX: GDScript = load("res://scripts/editor/morpheas/morpheas_exact.gd")
+	var made: Array = []
+	for mi in refs:
+		if not mi is MeshInstance3D or (mi as MeshInstance3D).mesh == null or not is_reference(mi):
+			continue
+		var xf: Transform3D = r.global_transform.affine_inverse() * (mi as Node3D).global_transform if (mi as Node3D).is_inside_tree() and r.is_inside_tree() else (mi as Node3D).transform
+		var sm: Mesh = (mi as MeshInstance3D).mesh
+		var gen: Array = mi.get_meta("asset_gen") if mi.has_meta("asset_gen") and mi.get_meta("asset_gen") is Array else []
+		if not gen.is_empty() and sm.get_surface_count() == 1:   # (made by a generator that says how: a spline cage of that - morpheas_gen_cage.gd)
+			var GC: GDScript = load("res://scripts/editor/morpheas/morpheas_gen_cage.gd")
+			var go: Dictionary = GC.build(gen, xf, str(mi.name))
+			if not go.is_empty():
+				var gmat: Material = (mi as MeshInstance3D).material_override if (mi as MeshInstance3D).material_override else ((mi as MeshInstance3D).get_surface_override_material(0) if (mi as MeshInstance3D).get_surface_override_material(0) else sm.surface_get_material(0))
+				var gsrc := ArrayMesh.new()
+				gsrc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MX.placed_full(sm.surface_get_arrays(0), xf), [], {}, MX.keep_format(sm, 0))
+				_adopt_one(r, ln, go, made, {"mesh": gsrc, "material": gmat, "overlay": mi.get_meta("outline_was") if mi.has_meta("outline_was") else (mi as MeshInstance3D).material_overlay,
+					"shadow": (mi as MeshInstance3D).cast_shadow, "sample": true})
+				(mi as Node3D).visible = false
+				mi.set_meta("ec_adopted", true)
+				continue
+		for si in sm.get_surface_count():   # (an object a surface: its material, its channels kept - _as_source)
+			if sm is ArrayMesh and (sm as ArrayMesh).surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var arr: Array = sm.surface_get_arrays(si)
+			var nm := str(mi.name) + ("" if sm.get_surface_count() == 1 else " %d" % (si + 1))
+			var em: Dictionary = MX.model_of({"surfaces": [{"arrays": arr, "xform": xf, "name": nm, "part": ""}]}, nm)
+			var mat: Material = (mi as MeshInstance3D).material_override
+			if mat == null:
+				mat = (mi as MeshInstance3D).get_surface_override_material(si)
+			if mat == null:
+				mat = sm.surface_get_material(si)
+			var placed := ArrayMesh.new()   # (the source surface where the object stands: its points and normals placed)
+			placed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MX.placed_full(arr, xf), [], {}, MX.keep_format(sm, si))
+			for o: Dictionary in ECM.objects(em):
+				MX.economise(o)   # (a spline cage: the fewest points that keep the shape - smooth runs, real corners kept)
+				_adopt_one(r, ln, o, made, {"mesh": placed, "material": mat, "overlay": mi.get_meta("outline_was") if mi.has_meta("outline_was") else (mi as MeshInstance3D).material_overlay,
+					"shadow": (mi as MeshInstance3D).cast_shadow})
+		_drop_ref(mi)   # (the user: "remove the old version ... so we dont have such conflict" - the converted object has its own copy)
+	return made
+
+
+## A reference mesh that has a converted twin taken out of the scene (never hidden: a rebuild or a visibility sync
+## showed hidden ones again, two surfaces fighting in one place).
+static func _drop_ref(mi: Node) -> void:
+	if mi == null or not is_instance_valid(mi) or mi.is_queued_for_deletion():
+		return
+	if mi.get_parent():
+		mi.get_parent().remove_child(mi)
+	mi.queue_free()
+
+
+static func _adopt_one(r: Node3D, ln: Node3D, o: Dictionary, made: Array, src: Dictionary) -> void:
+	var taken := {}
+	for q in tree_layers(r):
+		for x in objects(q):
+			taken[str(eco(x).get("id", ""))] = true
+	var oid := "converted/" + str(o["id"]).get_file()
+	var k := 2
+	while taken.has(oid):
+		oid = "converted/%s.%d" % [str(o["id"]).get_file(), k]
+		k += 1
+	o["id"] = oid
+	o["gen"] = ""
+	var nmi := MeshInstance3D.new()   # (made here so the source is known before its first mesh)
+	src["cage"] = ECO.key(o)
+	nmi.set_meta("ec_source", src)
+	made.append(_add_object_as(ln, o, nmi))
 
 
 # --- A build's model meshed on its worker ------------------------------------------------------------

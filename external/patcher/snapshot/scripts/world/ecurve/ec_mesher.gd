@@ -14,7 +14,7 @@ extends RefCounted
 ## CUSTOM0 (RGBA float) = (material number, level, face, 0), bones/weights 4 (rigid `bone`, else `wb`/`ww` bilinear).
 
 ## Bumped whenever the output changes for the same input: every cache key carries it (old meshes miss).
-const MESHER_V := 1
+const MESHER_V := 2
 const LEVEL_MAX := 4
 const OPAQUE := "opaque"
 const GLASS := "glass"
@@ -467,6 +467,8 @@ static func _herm_d(t: float) -> Array:
 ## so the two are exactly opposite (tangent continuity). {Vector2i(face, side): PackedVector3Array (n+1)}.
 static func _cross_table(o: Dictionary, fc: PackedInt32Array, nf: int, n: int, etab: Dictionary, adj: Dictionary) -> Dictionary:
 	var own := {}
+	var far := {}   # (each side's opposite side, in the side's running order: where the face's lines across it go)
+	var near := {}   # (each side's own samples, in its running order)
 	for f in nf:
 		var bd := _bounds(fc, f, etab)
 		var C0: PackedVector3Array = bd[0]
@@ -502,6 +504,22 @@ static func _cross_table(o: Dictionary, fc: PackedInt32Array, nf: int, n: int, e
 		var s3 := su0.duplicate()
 		s3.reverse()   # (side 3 runs against v)
 		own[Vector2i(f, 3)] = s3
+		far[Vector2i(f, 0)] = C1
+		far[Vector2i(f, 1)] = D0
+		var f2 := C0.duplicate()
+		f2.reverse()
+		far[Vector2i(f, 2)] = f2
+		var f3 := D1.duplicate()
+		f3.reverse()
+		far[Vector2i(f, 3)] = f3
+		near[Vector2i(f, 0)] = C0
+		near[Vector2i(f, 1)] = D1
+		var n2 := C1.duplicate()
+		n2.reverse()
+		near[Vector2i(f, 2)] = n2
+		var n3 := D0.duplicate()
+		n3.reverse()
+		near[Vector2i(f, 3)] = n3
 	# smooth edges between two faces: each side's inward slope made the exact opposite of the other's
 	var fe := o.get("e", {}) as Dictionary
 	var out := own.duplicate()
@@ -518,14 +536,36 @@ static func _cross_table(o: Dictionary, fc: PackedInt32Array, nf: int, n: int, e
 		var da: PackedVector3Array = own[ka]
 		var db: PackedVector3Array = own[kb].duplicate()
 		db.reverse()   # (the two faces run a shared edge in opposite directions)
+		# The ECurves guide the lines across (the user, 2026-12-10: "ecurves should be the guide for the mesh topology"): a
+		# line crossing the edge heads along the curve through the far side of one face, the edge and the far side of the
+		# other (Bessel's tangent: each side weighed by the other's width - a narrow face beside a wide one doesn't
+		# overshoot), and each face's slope is as long as that face is wide - the two exactly opposite in direction
+		# (smooth across), neither pushing its face past where its own far side lies (the V-shaped rows the averaged
+		# slope made: a narrow face given half a wide one's reach, bent back sharply just inside the edge).
+		var fa_far: PackedVector3Array = far[ka]
+		var fb_far: PackedVector3Array = (far[kb] as PackedVector3Array).duplicate()
+		fb_far.reverse()
+		var ne: PackedVector3Array = near[ka]
 		var na := PackedVector3Array()
 		na.resize(n + 1)
 		var nb := PackedVector3Array()
 		nb.resize(n + 1)
 		for k in n + 1:
-			var m := (da[k] - db[k]) * 0.5
-			na[k] = m
-			nb[n - k] = -m
+			var xa := fa_far[k] - ne[k]
+			var xb := fb_far[k] - ne[k]
+			var wa := xa.length()
+			var wb := xb.length()
+			if wa < 1e-12 or wb < 1e-12:
+				var m := (da[k] - db[k]) * 0.5
+				na[k] = m
+				nb[n - k] = -m
+				continue
+			var dir := (xa * (wb / wa) - xb * (wa / wb)) / (wa + wb)
+			if dir.length_squared() < 1e-24:
+				dir = xa / wa
+			dir = dir.normalized()
+			na[k] = dir * wa
+			nb[n - k] = -dir * wb
 		# (the corners keep their own: there the cross slope is the neighbouring side's tangent - the boundary must agree)
 		na[0] = da[0]
 		na[n] = da[n]

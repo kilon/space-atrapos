@@ -375,7 +375,7 @@ func test_ec_panel_builds() -> void:
 	if pn == null:
 		await _done(ed)
 		return
-	check(pn.get_node_or_null("Library") is ItemList and pn.get_node_or_null("Stack") != null, "its library and stack")
+	check(pn.get_node_or_null("Library") == null and pn.get_node_or_null("Stack") != null, "its stack (the library list is the Material browser's now)")
 	pn.pick("empire.main")
 	pn._fill_cards()
 	var layers: int = (ECMAT.def_of("empire.main")["layers"] as Array).size()
@@ -387,8 +387,6 @@ func test_ec_panel_builds() -> void:
 		check(fs >= 14 or fs == 0, "%s: text 14 px or more (%d)" % [c.name, fs])
 		if (c is Button or c is OptionButton or c is SpinBox) and c.get_parent() != null:
 			check((c as Control).tooltip_text != "", "%s: a tooltip" % c.get_path())
-	pn._fill_list()
-	check((pn.get_node("Library") as ItemList).item_count > 100, "the library: the game's materials")
 	check(pn.library_ids("game", "roundel").has("empire.roundel"), "searched")
 	check(ed.mat_tools.can_drop({"ec_material": "empire.gold"}), "an ECurve material can be dropped on the view")
 	await _done(ed)
@@ -423,6 +421,68 @@ func test_ec_assign_faces_and_whole_object() -> void:
 	check_eq(_mesh_numbers(q.mesh), [ECMAT.number_of("empire.gold")], "the whole object wears it")
 	ed.undo()
 	check_eq(_mesh_numbers(q.mesh), [ECMAT.number_of("empire.main")], "undone")
+	await _done(ed)
+
+
+## The Materials tab follows the selection: a face with another material shown at once; nothing selected: the object's.
+func test_ec_focus_follows_selection() -> void:
+	var ed := await _editor()
+	var pn: Control = ed.get_meta("ec_mat_panel", null)
+	var p := _ec_part(ed)
+	var ct = ed.curve_tools
+	ct.ec_edit = true
+	var faces := func(fs: Array) -> void:   # (Edit mode's own selection - the panel reads it, not a copy)
+		ct.set_sel(p, {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array(fs)})
+	faces.call([0])
+	pn.assign_to(p, "empire.accent")
+	faces.call([2])
+	pn.assign_to(p, "empire.gold")
+	for i in 3:
+		await tree.process_frame
+	ct.ec_edit = true
+	faces.call([0])
+	pn._focus_tick(p)
+	check_eq(pn.get_meta("focus_ids"), PackedStringArray(["empire.accent"]), "face A: its material only")
+	check(pn.picked == "empire.accent" and pn.get_node("Focus").get_child_count() == 1, "one entry, previewed")
+	check(pn.get_node("Stack").visible, "its editor right there (no Edit material button)")
+	check(pn.find_child("EditMaterial", true, false) == null and pn.find_child("Swatch", true, false) == null, "no Edit material, no swatch button")
+	faces.call([2])
+	pn._focus_tick(p)
+	check_eq(pn.get_meta("focus_ids"), PackedStringArray(["empire.gold"]), "face B: the shown material changes")
+	check(pn.picked == "empire.gold", "... and its preview")
+	faces.call([0, 2])
+	pn._focus_tick(p)
+	check_eq(pn.get_meta("focus_ids"), PackedStringArray(["empire.gold"]), "two faces: one material - the last selected face's")
+	faces.call([])
+	pn._focus_tick(p)
+	check((pn.get_meta("focus_ids") as PackedStringArray).is_empty(), "no face selected: nothing shown")
+	await _done(ed)
+
+
+## The Material browser: families as folders, a search, a double-click assigns to the selected faces.
+func test_ec_material_browser() -> void:
+	var ed := await _editor()
+	var pn: Control = ed.get_meta("ec_mat_panel", null)
+	var p := _ec_part(ed)
+	var b: Control = pn.browse()
+	check(b != null and b.visible, "the browser opens (a click on the preview)")
+	if b == null:
+		await _done(ed)
+		return
+	b.go("Building")
+	check(b.shown().size() > 5 and b.shown().size() == b.shown().size() and b.shown()[0].begins_with("building."), "a family: its materials")
+	b.go("All materials")
+	b.set_search("roundel")
+	check(b.shown().has("empire.roundel"), "searched")
+	b.select_id("empire.roundel")
+	ed.curve_tools.ec_edit = true
+	p.set_meta("ec_sel_faces", PackedInt32Array([1]))
+	b.assign_selected()
+	check_eq(ECMAT.faces_using(p.get_meta("eco"), "empire.roundel"), PackedInt32Array([1]), "Select: the selected face wears it")
+	check(not b.visible, "the browser closed")
+	ed.undo()
+	check_eq(ECMAT.used_ids(p.get_meta("eco")), PackedStringArray(["empire.main"]), "one undo step")
+	b.queue_free()
 	await _done(ed)
 
 

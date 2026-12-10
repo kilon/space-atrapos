@@ -157,6 +157,9 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 	var has_uv := UV.size() == V.size() and not UV.is_empty()
 	var mat_of: Callable = opts.get("mat_of", Callable())
 	var level := int(opts.get("level", 0))
+	var exact := bool(opts.get("exact", false))
+	var W: PackedInt32Array = opts.get("weld", PackedInt32Array())
+	var has_w := W.size() == V.size()   # (no fan made a grid over its rim: every point and side kept - Morpheas)
 	var plain := Acc.new(oid, level, has_uv)
 	var painted: Acc = null   # (corner colours: made when one comes)
 	var mats := {}            # (colour's red -> material id, looked up once)
@@ -179,13 +182,20 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 			var x0 := I[u]
 			var x1 := I[u + 1]
 			var x2 := I[u + 2]
-			var ha := a == x0 or a == x1 or a == x2
-			var hb := b == x0 or b == x1 or b == x2
-			var hc := c == x0 or c == x1 or c == x2
+			# (by welded point when given - opts weld: a seam's twin points one; else by index)
+			var ka := W[a] if has_w else a
+			var kb := W[b] if has_w else b
+			var kc := W[c] if has_w else c
+			var k0 := W[x0] if has_w else x0
+			var k1 := W[x1] if has_w else x1
+			var k2 := W[x2] if has_w else x2
+			var ha := ka == k0 or ka == k1 or ka == k2
+			var hb := kb == k0 or kb == k1 or kb == k2
+			var hc := kc == k0 or kc == k1 or kc == k2
 			if int(ha) + int(hb) + int(hc) == 2:
 				var other := x0
-				if x0 == a or x0 == b or x0 == c:
-					other = x1 if not (x1 == a or x1 == b or x1 == c) else x2
+				if k0 == ka or k0 == kb or k0 == kc:
+					other = x1 if not (k1 == ka or k1 == kb or k1 == kc) else x2
 				# (t1 a, b, c; the side both share - the one t1's corner not in t2 faces): the quad round both
 				if not ha:
 					q4[0] = a; q4[1] = b; q4[2] = other; q4[3] = c
@@ -195,6 +205,22 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 					q4[0] = c; q4[1] = a; q4[2] = other; q4[3] = b
 				nq = 4
 				k += 2
+				if exact:   # (bent: kept a pair only if the mesher's split - the shorter diagonal - is their shared side)
+					var p0 := V[q4[0]]
+					var p1 := V[q4[1]]
+					var p2 := V[q4[2]]
+					var p3 := V[q4[3]]
+					var na := (p1 - p0).cross(p3 - p0)
+					var nb := (p3 - p2).cross(p1 - p2)
+					var flat := na.length_squared() > 0.0 and nb.length_squared() > 0.0 and na.normalized().dot(nb.normalized()) > 0.99999
+					var w0 := Vector3i((p0 * WELD).round())   # (two corners one point once welded: no quad - each triangle its own)
+					var w1 := Vector3i((p1 * WELD).round())
+					var w2 := Vector3i((p2 * WELD).round())
+					var w3 := Vector3i((p3 * WELD).round())
+					var same := w0 == w1 or w0 == w2 or w0 == w3 or w1 == w2 or w1 == w3 or w2 == w3
+					if same or (not flat and bool(opts.get("exact_split", false)) and p1.distance_squared_to(p3) > p0.distance_squared_to(p2)):
+						nq = 3
+						k -= 2   # (the first alone: the nq == 3 step below takes it)
 		if nq == 3:
 			q4[0] = a; q4[1] = b; q4[2] = c; q4[3] = c
 			k += 1
@@ -206,7 +232,7 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 				if absf(cq.g - col.g) > 1e-4 or absf(cq.b - col.b) > 1e-4:
 					corner = true
 		var acc := plain
-		if corner:
+		if corner and not exact:   # (exact: one object a surface - its own colours drawn from the source mesh: Morpheas)
 			if painted == null:
 				painted = Acc.new(oid + "~c", level, true)
 				painted.gb = true
@@ -234,7 +260,7 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 		else:
 			var r8 := roundi(col.r * 255.0)
 			mid = str(slots[r8]) if r8 >= 0 and r8 < slots.size() else str(slots[0])
-		if nq == 4 and not corner:   # (a fan's triangle drawn as a quad with two corners one point: a lathe's cap, a disc)
+		if nq == 4 and not corner and not exact:   # (a fan's triangle drawn as a quad with two corners one point: a lathe's cap, a disc)
 			var apex := -1
 			for q in 4:
 				if V[q4[q]].is_equal_approx(V[q4[(q + 1) % 4]]):

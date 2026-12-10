@@ -4,9 +4,16 @@ extends "res://scripts/editor/mesh/curve/ct_ops.gd"
 ## a move's snap marker and guides) and the toolbar's ECurves buttons (ec_actions' "toolbar" place, made when missing,
 ## enabled as the selection allows).
 
-const CAGE_COL := Color(0.45, 0.85, 1.0, 0.85)
-const CAGE_BACK_COL := Color(0.45, 0.85, 1.0, 0.18)
+## ECurve edges an opaque green - apart from the wireframe's light see-through cyan and the vertices' pale green (the
+## user, 2026-12-10: "apply the same rule for ecurve edges as well").
+const CAGE_COL := Color(0.2, 0.85, 0.5, 1.0)   # (green - the user, 2026-12-10: "a more green color")
+## Vertices a paler, brighter green than the edges and the wireframe (the user, 2026-12-10: "slightly different color").
+const VERT_COL := Color(0.55, 1.0, 0.6, 1.0)   # (a lighter green than the edges)
+const CAGE_BACK_COL := Color(0.2, 0.85, 0.5, 0.18)
 const SEL_FACE_COL := Color(1.0, 0.62, 0.15, 0.28)
+## Edit mode's display settings (sizes, colours - Settings > Editor, Tools > Properties): CAGE_COL / VERT_COL are only
+## their old defaults now.
+const CagePrefs := preload("res://scripts/editor/mesh/curve/cage_prefs.gd")
 const GUIDE_COL := [Color(1.0, 0.35, 0.35, 0.9), Color(0.45, 1.0, 0.45, 0.9), Color(0.45, 0.6, 1.0, 0.9)]
 
 
@@ -14,9 +21,18 @@ func _draw_layer() -> void:
 	if ed == null or ed.view == null or ed.view.cam == null or layer == null:
 		return
 	var view = ed.view
+	var drawn := {}
 	if ec_edit:
 		for n: MeshInstance3D in edit_nodes():
 			_draw_cage(n)
+			drawn[n.get_instance_id()] = true
+			for h: Dictionary in (edit_handles(n) if ec_kind == 0 or ec_kind == 3 else []):   # (freestyle handles)
+				if view.behind(h["world"]):
+					continue
+				var hp: Vector2 = view.project(h["world"])
+				layer.draw_line(view.project(n.global_transform * (eco_of(n)["p"] as PackedVector3Array)[int(h["v"])]), hp, PICKED_PT_COL, 1.0, true)
+				layer.draw_rect(Rect2(hp - Vector2(3.5, 3.5), Vector2(7, 7)), PICKED_PT_COL)
+	_occ_prune(drawn)
 	# (a move's snap: the vertex it landed on, the guides it lined up with)
 	var guides: Array = op.get("guides", []) if not op.is_empty() else get_meta("obj_guides", []) if not ed.xf.is_empty() else []
 	for g in guides:
@@ -69,17 +85,24 @@ func _draw_cage(n: MeshInstance3D) -> void:
 				break
 			q.append(scr[pi])
 		if ok and Geometry2D.triangulate_polygon(q).size() > 0:
-			layer.draw_colored_polygon(q, SEL_FACE_COL)
+			layer.draw_colored_polygon(q, CagePrefs.face_tint())   # (Settings > Editor)
 	var sel_e := {}
 	for k in (s["e"] as Array):
 		sel_e[k] = true
 	var g := n.global_transform
+	var occ := occlude_on()
+	if occ:
+		_occ_build(n, o, wp, sel_e, sp, g)
 	for k: Vector2i in ECO.edges(o):
 		if behind[k.x] == 1 or behind[k.y] == 1:
 			continue
 		var lit := sel_e.has(k) or (sp.has(k.x) and sp.has(k.y))
-		var col := SEL_COL if lit else (CAGE_COL if front.is_empty() or front.has(k) else CAGE_BACK_COL)
-		var w := 2.5 if lit else 1.2
+		if occ and not lit:
+			continue   # (drawn in the view, hidden behind the geometry - _occ_build)
+		var ec: Color = CagePrefs.value("edge_color")
+		var col := SEL_COL if lit else (ec if front.is_empty() or front.has(k) else Color(ec, 0.18))
+		var ew := float(CagePrefs.value("edge_width"))
+		var w := maxf(2.5, ew + 1.3) if lit else maxf(1.2, ew)
 		var r: Variant = (o["e"] as Dictionary).get(k)
 		if r == null:
 			layer.draw_line(scr[k.x], scr[k.y], col, w, true)
@@ -102,9 +125,182 @@ func _draw_cage(n: MeshInstance3D) -> void:
 		if behind[i] == 1:
 			continue
 		if sp.has(i) and (s["p"] as PackedInt32Array).has(i):
-			layer.draw_circle(scr[i], 4.0, PICKED_PT_COL)
-		elif show_pts and (facing.is_empty() or seen.has(i)):
-			layer.draw_circle(scr[i], 2.5, CAGE_COL)
+			layer.draw_circle(scr[i], float(CagePrefs.value("vertex_size")) * 0.8, PICKED_PT_COL)
+		elif show_pts and not occ and (facing.is_empty() or seen.has(i)):
+			layer.draw_circle(scr[i], float(CagePrefs.value("vertex_size")) * 0.5, CagePrefs.value("vertex_color"))
+
+
+# --- edges hidden by the geometry (the toolbar's Occlude toggle) ----------------------------------------------------
+
+## Whether Edit mode's cage is hidden behind the geometry (the toolbar's toggle; on unless turned off).
+func occlude_on() -> bool:
+	return bool(get_meta("occlude_on", true))
+
+
+func set_occlude(on: bool) -> void:
+	set_meta("occlude_on", on)
+	var b: Variant = ed.get_meta("occ_btn") if ed and ed.has_meta("occ_btn") else null
+	if b is Button and is_instance_valid(b):
+		(b as Button).set_pressed_no_signal(on)
+	if not on:
+		_occ_prune({})
+	if ed:
+		ed._say("Edges %s." % ("hidden behind the geometry" if on else "drawn over everything (see-through)"))
+		if ed.view:
+			ed.view.request()
+	if layer:
+		layer.queue_redraw()
+
+
+## The overlays' parent in the view's world (made when missing).
+func _occ_root() -> Node3D:
+	if ed == null or ed.view == null or ed.view.get("sv") == null:
+		return null
+	var sv: Node = ed.view.sv
+	var r := sv.get_node_or_null("CageOcc") as Node3D
+	if r == null:
+		r = Node3D.new()
+		r.name = "CageOcc"
+		sv.add_child(r)
+	return r
+
+
+## Object `n`'s plain edges (as they curve) and vertices as lines and points in the view's world, depth-tested - made
+## again only when the cage, its place or the selection changed.
+func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e: Dictionary, sp: Dictionary, g: Transform3D) -> void:
+	var root := _occ_root()
+	if root == null:
+		return
+	var nm := "o%d" % n.get_instance_id()
+	var show_pts := ec_kind == 0 or ec_kind == 3
+	var cam: Vector3 = ed.view.cam.global_position
+	var key := hash([wp, g, sel_e.keys(), sp.keys(), show_pts, (o["e"] as Dictionary).size(), 6, cam.snapped(Vector3.ONE * 0.01), CagePrefs.version()])
+	var ecol: Color = CagePrefs.value("edge_color")
+	var ew := float(CagePrefs.value("edge_width"))
+	# (wider than a pixel: each segment a strip facing the camera, as wide on screen as asked - GPU lines are 1 px)
+	var strip := ew > 1.01
+	var px_world := 2.0 * tan(deg_to_rad(ed.view.cam.fov * 0.5)) / maxf(1.0, float(ed.view.sv.size.y)) if strip else 0.0
+	var mi := root.get_node_or_null(nm) as MeshInstance3D
+	if mi and int(mi.get_meta("key", 0)) == key:
+		mi.visible = n.is_visible_in_tree()
+		return
+	if mi == null:
+		mi = MeshInstance3D.new()
+		mi.name = nm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	# each point's normal (its quads' normals summed) and the lift off the surface: a hair of the object's size
+	var nrm := PackedVector3Array()
+	nrm.resize(wp.size())
+	var f: PackedInt32Array = o["f"]
+	for fi in f.size() / 4:
+		var q0 := wp[f[fi * 4]]
+		var q1 := wp[f[fi * 4 + 1]]
+		var q2 := wp[f[fi * 4 + 2]]
+		var q3 := wp[f[fi * 4 + 3]]
+		var fn := (q2 - q0).cross(q3 - q1)
+		for j in 4:
+			nrm[f[fi * 4 + j]] += fn
+	var box := AABB(wp[0] if not wp.is_empty() else Vector3.ZERO, Vector3.ZERO)
+	for i in wp.size():
+		nrm[i] = nrm[i].normalized()
+		box = box.expand(wp[i])
+	var lift := clampf(box.get_longest_axis_size() * 0.0003, 0.0003, 0.003)   # (a hair: on the surface to the eye, over it to the depth test)
+	var lines := PackedVector3Array()
+	var ln := PackedVector3Array()
+	var lc := PackedColorArray()
+	for k: Vector2i in ECO.edges(o):
+		if sel_e.has(k) or (sp.has(k.x) and sp.has(k.y)):
+			continue
+		var r: Variant = (o["e"] as Dictionary).get(k)
+		var pts: PackedVector3Array = PackedVector3Array([wp[k.x], wp[k.y]]) if r == null else edge_world(o, k.x, k.y, g)
+		var na := nrm[k.x]
+		var nb := nrm[k.y]
+		var mid := (wp[k.x] + wp[k.y]) * 0.5
+		if (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:
+			continue   # (its surface faces away: the far side, hidden even where nothing covers it)
+		var last := maxi(1, pts.size() - 1)
+		for i in pts.size() - 1:
+			var n0 := na.lerp(nb, float(i) / last).normalized()
+			var n1 := na.lerp(nb, float(i + 1) / last).normalized()
+			var p0 := pts[i] + n0 * lift
+			var p1 := pts[i + 1] + n1 * lift
+			if strip:
+				var d := p1 - p0
+				var s0 := d.cross(cam - p0).normalized() * (ew * 0.5 * px_world * cam.distance_to(p0))
+				var s1 := d.cross(cam - p1).normalized() * (ew * 0.5 * px_world * cam.distance_to(p1))
+				for q in [p0 - s0, p0 + s0, p1 + s1, p0 - s0, p1 + s1, p1 - s1]:
+					lines.append(q)
+					ln.append(n0)
+					lc.append(ecol)
+				continue
+			lines.append(p0)
+			lines.append(p1)
+			ln.append(n0)
+			ln.append(n1)
+			lc.append(ecol)
+			lc.append(ecol)
+	var am := ArrayMesh.new()
+	if not lines.is_empty():
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = lines
+		a[Mesh.ARRAY_NORMAL] = ln
+		a[Mesh.ARRAY_COLOR] = lc
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if strip else Mesh.PRIMITIVE_LINES, a)
+		var lm := _occ_mat(false)
+		am.surface_set_material(am.get_surface_count() - 1, lm)
+	if show_pts:
+		var pts := PackedVector3Array()
+		var pn := PackedVector3Array()
+		var pc := PackedColorArray()
+		for i in wp.size():
+			if not sp.has(i) and nrm[i].dot((cam - wp[i]).normalized()) >= -0.02:
+				pts.append(wp[i] + nrm[i] * lift)
+				pn.append(nrm[i])
+				pc.append(CagePrefs.value("vertex_color"))
+		if not pts.is_empty():
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = pts
+			a[Mesh.ARRAY_NORMAL] = pn
+			a[Mesh.ARRAY_COLOR] = pc
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
+			var pm := _occ_mat(true)
+			am.surface_set_material(am.get_surface_count() - 1, pm)
+	mi.mesh = am
+	mi.set_meta("key", key)
+	mi.visible = n.is_visible_in_tree()
+	if ed.view:
+		ed.view.request()
+
+
+## The overlay's material: unshaded, its vertex colours, depth-tested (a points' one: the Vertex size setting).
+static func _occ_mat(points: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true   # (the colours as picked - else read as linear: the saturated green came out pastel)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# (drawn after the wireframe - its rows lie on every ECurve edge and its see-through cyan washed the edges out)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.render_priority = 10
+	if points:
+		m.use_point_size = true
+		m.point_size = float(CagePrefs.value("vertex_size"))   # (Settings > Editor; 8.5 px by default - the user, 2026-12-10)
+	return m
+
+
+## Overlays of objects not drawn now (out of Edit mode, deselected, freed) taken away.
+func _occ_prune(keep: Dictionary) -> void:
+	var root := _occ_root() if ed and ed.view else null
+	if root == null:
+		return
+	var off := not occlude_on()
+	for c in root.get_children():
+		if off or not keep.has(int(str(c.name).trim_prefix("o"))):
+			root.remove_child(c)
+			c.queue_free()
 
 
 # --- the panel and the toolbar --------------------------------------------------------------------------------------
@@ -186,7 +382,8 @@ const TOOL_GROUPS := [
 	["extrude", "Extrude and cut", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel", "ec_subdivide"]],
 	["fill", "Fill", ["ec_bridge", "ec_grid_fill"]],
 	["merge", "Merge and delete", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]],
-	["edge", "Edge shape", ["ec_edge_straight", "ec_edge_arc", "ec_edge_curve", "ec_edge_auto", "ec_edge_sharp", "ec_edge_seam"]],
+	["edge", "Edge shape", ["ec_edge_straight", "ec_edge_arc", "ec_edge_curve", "ec_edge_seam"]],
+	["vertex", "Smooth, sharp or Freestyle", ["ec_vertex_smooth", "ec_vertex_sharp", "ec_vertex_free"]],
 	["shape", "Shape and normals", ["ec_flip", "ec_spherize", "ec_flatten", "ec_mirror_apply"]],
 ]
 
@@ -200,7 +397,7 @@ func _sync_bar() -> void:
 	var A: GDScript = load(ACTIONS)
 	var mode := "edit" if ec_edit else "object"
 	var want: Array = A.for_place("toolbar", mode).filter(func(e): return str(e[A.ID]) != "ec_snap")   # (Snap enable: its own toggle beside the gizmo's)
-	var sig := mode + "g2" + str(want.map(func(e): return e[A.ID]).hash())
+	var sig := mode + "g3" + str(want.map(func(e): return e[A.ID]).hash())
 	var old := (tb as Control).get_node_or_null("ECActions")   # (an HBox of them before: one block the bar couldn't wrap)
 	if old != null:
 		old.get_parent().remove_child(old)

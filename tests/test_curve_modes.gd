@@ -97,6 +97,8 @@ func test_reference_mesh_not_edited() -> void:
 	ref.owner = ed.model
 	ed.select_part(ref)
 	ct.set_edit_mode(true)
-	check(not ct.ec_edit and ed.mode == "object", "a reference mesh: no Edit mode")
-	check(not ed.is_mesh_object(ref), "nor a mesh object's")
+	# (since 2026-12-10 Tab on reference meshes makes them exact ECurve objects - MorpheasECM.adopt - and edits those:
+	# the reference itself is never edited)
+	check(not ed.is_mesh_object(ref), "the reference itself: never a mesh object to edit")
+	check(not ct.ec_edit or not ref in ct.edit_nodes(), "the reference itself never in Edit mode")
 	await _done(ed)

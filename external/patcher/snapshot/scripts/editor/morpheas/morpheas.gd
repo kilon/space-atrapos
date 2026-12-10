@@ -423,6 +423,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	props_tab.changed.connect(_on_prop_changed)   # (a property is a knob: the asset rebuilt, kept with the scene - or a part on its own made again)
 	tabs.add_child(props_tab)
 	_knobs_box()
+	_props_heal()
 	_dress_tabs(tabs)
 	var assets: Control = MorpheasModel.detach(model.ed._left_panel)
 	kept.add_child(assets)   # (the browser's lists, out of sight: the asset browser - a button on the toolbar - is the way in)
@@ -1490,6 +1491,67 @@ func _knobs_box() -> void:
 	_fill_params()
 
 
+## Properties holds the asset's generation knobs only (the user, 2026-12-10: the display's colours and widths "should be in
+## setting not in properties tool" - Settings > Editor, cage_prefs.gd): an older "Edit mode display" section taken out.
+## And a rebuild of the asset (a knob changed) made as spline cages again when the scene's asset is made of them.
+func _props_heal() -> void:
+	var old := props_tab.find_child("ViewPrefs", true, false) if props_tab else null
+	if old:
+		old.get_parent().remove_child(old)
+		old.queue_free()
+	if model and not model.base_changed.is_connected(_cage_after_build):
+		model.base_changed.connect(_cage_after_build)
+
+
+## (a build's base in) The asset made of spline cages: its cages made again from the new knobs, the old parts out.
+func _cage_after_build(_root: Node3D) -> void:
+	var top := _cage_top()
+	if top == null and str(adapter.get("id", "")) != "ship":
+		return   # (the empires' ships are made of spline cages whenever they're built - the user, 2026-12-10: "why my
+		# playtest still shows the engine with the old ecurve layout?"; the other assets as their tracks come)
+	var title := str((load("res://scripts/editor/morpheas/morpheas_ecm.gd") as GDScript).call("info", top).get("name", "")) if top else \
+		"%s ships - %s" % [{"minoa": "Minoan", "athens": "Athenian", "sparta": "Spartan", "mycenae": "Mycenaean", "ionia": "Ionian",
+			"cyclades": "Cycladic", "pirates": "Pirate"}.get(emp, str(emp).capitalize()), str(params.get("size", "small")).capitalize()]
+	var ed: Node = model.ed
+	var MC: GDScript = load("res://scripts/editor/morpheas/morpheas_cage.gd")
+	var ct: Variant = ed.get("curve_tools")
+	if ct != null and ct.get("ec_edit"):
+		ct.set_edit_mode(false)
+	MC.replace(ed, MC.design({"emp": emp, "params": params})["ecm"], title)
+	drop_old_parts()
+	ed._fill_parts()
+	ed.view.request()
+	_props_ctx = "?"
+
+
+## The scene's top layer of an asset made of spline cages (MorpheasCage: id "asset"), or null.
+func _cage_top() -> Node:
+	const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var r: Node3D = MECM.ensure_root(model.ed) if model and model.ed else null
+	if r == null:
+		return null
+	for ln in MECM.tree_layers(r):
+		if str(MECM.info(ln).get("id", "")) == "asset" and MECM.parent_layer(ln) == null:
+			return ln
+	return null
+
+
+## ECurve object `q`'s generated part when it belongs to an asset made of spline cages: its layer's part (the nearest
+## layer naming one; the body - "hull"), else "".
+func _cage_part(q: Node) -> String:
+	const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var top := _cage_top()
+	if top == null or not top.is_ancestor_of(q):
+		return ""
+	var ln: Node = MECM.layer_of(q)
+	while ln != null and ln != top:
+		var part := str(MECM.info(ln).get("part", ""))
+		if part != "":
+			return part
+		ln = MECM.parent_layer(ln)
+	return "hull"
+
+
 ## The tool tabs as icons (each one's name and what it is in its tooltip).
 func _dress_tabs(tabs: TabContainer) -> void:
 	var info := {
@@ -1571,6 +1633,7 @@ func _heal_layout() -> void:
 		tabs.set_tab_title(ti, "")
 		tabs.set_tab_tooltip(ti, EditorIcons.tip("Layers", "", "The scene's layers and the ECurve objects in each: eyes, locks, states, levels, weights.\nRight-click a layer or an object for its menu; drag objects between layers."))
 	_knobs_box()
+	_props_heal()
 
 
 ## (ECurves opened a model - "" a new one) Its recipe read: a generator's rebuilt into it, the steps run.
@@ -1781,6 +1844,8 @@ func _props_context() -> void:
 		if is_instance_valid(q) and not MorpheasModel.is_base(q) and not (q as Node).has_meta("asset_ref"):
 			if str(((q as Node).get_meta("eco", {}) as Dictionary).get("gen", "")) != "":
 				continue   # (one of the look's own ECurve objects: the asset's properties)
+			if _cage_part(q) != "":
+				continue   # (a spline cage of the asset's: its part's properties)
 			if mine == null:
 				mine = q
 	if mine != null:
@@ -1795,10 +1860,11 @@ func _props_context() -> void:
 	var id := ""
 	var node: Node3D = null
 	for p in sel:
-		if not is_instance_valid(p) or not (p as Node).has_meta("asset_part"):
+		var cp := _cage_part(p) if is_instance_valid(p) and not (p as Node).has_meta("asset_part") else ""
+		if not is_instance_valid(p) or (not (p as Node).has_meta("asset_part") and cp == ""):
 			id = ""
 			break
-		var pid := str((p as Node).get_meta("asset_part"))
+		var pid := str((p as Node).get_meta("asset_part")) if cp == "" else cp
 		var own: bool = (p as Node).has_meta("asset_ref")
 		if id != "" and (pid != id or own != (node != null)):
 			id = ""
@@ -1861,8 +1927,62 @@ func gen_thumbs() -> MorpheasThumbs:
 ## The header's Revert: the code's unsaved edits dropped and the asset as its code makes it (MorpheasModel.revert_asset).
 func revert_all() -> void:
 	code.revert()
+	if _cage_revert():
+		return
 	var n: int = model.revert_asset() if model else 0
 	_say("reverted - %d change%s undone" % [n, "" if n == 1 else "s"] if n > 0 else "reverted - nothing on the asset to undo")
+
+
+## (Revert on an asset made of spline cages - its top layer "asset", MorpheasCage) The asset's cages made again from its
+## design (the new version, never the old generated meshes - the user, 2026-12-10: "make sure the revert button reverts
+## back to the new one"), every old generated part dropped; one undo step. Whether it did.
+func _cage_revert() -> bool:
+	const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var ed: Node = model.ed if model else null
+	var r: Node3D = MECM.ensure_root(ed) if ed else null
+	if r == null:
+		return false
+	var top: Node = null
+	for ln in MECM.tree_layers(r):
+		if str(MECM.info(ln).get("id", "")) == "asset" and MECM.parent_layer(ln) == null:
+			top = ln
+	if top == null:
+		return false
+	var title := str(MECM.info(top).get("name", "Asset"))
+	var before: Dictionary = MECM.to_ecm(r)
+	var mecm: GDScript = MECM   # (a lambda doesn't see a function's const)
+	var redo := func():
+		var MC: GDScript = load("res://scripts/editor/morpheas/morpheas_cage.gd")
+		var ct: Variant = ed.get("curve_tools")
+		if ct != null and ct.get("ec_edit"):
+			ct.set_edit_mode(false)
+		ed.select_parts([])
+		MC.replace(ed, MC.design({"emp": emp, "params": params})["ecm"], title)
+		drop_old_parts()
+		ed._fill_parts()
+		ed.view.request()
+	var undo := func():
+		mecm.build(r, before, {}, str(r.get_meta("ec_palette", emp)))
+		ed._fill_parts()
+		ed.view.request()
+	ed._do("Revert the asset", redo, undo)
+	_say("reverted - the asset's spline cages made again")
+	return true
+
+
+## The generated parts' groups (the old meshes - "Empire ships (generated)") taken out of the scene once the asset is
+## made of spline cages. How many went.
+func drop_old_parts() -> int:
+	var m: Node = model.ed.model if model and model.ed else null
+	if m == null:
+		return 0
+	var n := 0
+	for c in m.get_children():
+		if c.has_meta("part_group") or c.has_meta("morpheas_base"):
+			n += c.find_children("*", "MeshInstance3D", true, false).size()
+			m.remove_child(c)
+			c.queue_free()
+	return n
 
 
 ## (ECurves) A part's shape curves open: its Edit mode.

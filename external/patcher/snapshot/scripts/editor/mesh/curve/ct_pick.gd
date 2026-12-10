@@ -67,6 +67,14 @@ func set_edit_mode(on: bool, parts: Array = []) -> void:
 			return
 		var refs := ps.filter(func(p): return not is_eco(p))
 		ps = ps.filter(func(p): return is_eco(p) and not locked(p))
+		if ps.is_empty() and not refs.is_empty():   # (a look's reference meshes: made exact ECurve objects, then edited)
+			var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+			var refm := refs.filter(func(p): return MECM.is_reference(p))
+			if not refm.is_empty():
+				ed._say("Converting %d reference mesh%s to ECurve objects..." % [refm.size(), "" if refm.size() == 1 else "es"])
+				ps = MECM.adopt(ed, refm)
+				if not ps.is_empty():
+					ed.select_parts(ps)
 		if ps.is_empty():
 			ed._say("A reference mesh (its look isn't made of ECurve objects yet): seen and snapped to, not edited." if not refs.is_empty() \
 				else "Pick an ECurve object first: Edit mode (Tab) edits its vertices, edges and faces.")
@@ -347,6 +355,35 @@ func edit_click(h: Dictionary, add := false, loop := false) -> void:
 	_after_select()
 
 
+## (the right-click menu's Select loop / Select ring - the user, 2026-12-10) Each selected edge's whole edge loop (`ring`
+## false - along it, through the vertices) or edge ring (true - across the quads, each one's opposite side) added to
+## the selection.
+func select_loop_ring(ring := false) -> void:
+	var U: GDScript = load(OPS + "op_util.gd")
+	var n_got := 0
+	for n in edit_nodes():
+		var o := eco_of(n)
+		var s := sel_of(n)
+		var E: Array = (s["e"] as Array).duplicate()
+		for k: Vector2i in (s["e"] as Array):
+			var ks: Array = []
+			if ring:
+				ks = (U.ring(o, k)["dir"] as Dictionary).keys()
+			else:
+				var lp: Dictionary = U.edge_loop(o, k.x, k.y)
+				var pts: PackedInt32Array = lp["pts"]
+				for j in pts.size() - (0 if bool(lp["closed"]) else 1):
+					ks.append(ECO.ekey(pts[j], pts[(j + 1) % pts.size()]))
+			for kk in ks:
+				if not E.has(kk):
+					E.append(kk)
+		n_got += E.size()
+		set_sel(n, {"p": PackedInt32Array(s["p"]), "e": E, "f": PackedInt32Array(s["f"])})
+	_after_select()
+	if ed:
+		ed._say("%s: %d edge%s selected." % ["Ring" if ring else "Loop", n_got, "" if n_got == 1 else "s"])
+
+
 ## The elements of the select mode inside screen rectangle `r` selected (`add`: added to the selection). Only what's
 ## turned to the camera.
 func box_select(r: Rect2, add := false) -> void:
@@ -422,3 +459,45 @@ func _after_select() -> void:
 		layer.queue_redraw()
 	if ed:
 		ed.call_deferred("_sync_gizmo")
+
+
+# --- Bezier handles (a freestyle vertex's - ops/vertex_type.gd) ---------------------------------------------------
+
+## The handles at `n`'s picked vertices to drag: each Bezier edge's (not auto-smooth) control at that vertex -
+## [{node, v, nb (the edge's other end), world}].
+func edit_handles(n: Node3D) -> Array:
+	var out: Array = []
+	if not is_eco(n):
+		return out
+	var o := eco_of(n)
+	var pts := sel_points(n)
+	if pts.is_empty() or pts.size() > 64:
+		return out
+	var pe: Array = ECO.adj(o)["point_edges"]
+	var t := n.global_transform
+	for v in pts:
+		for nb in (pe[v] as PackedInt32Array):
+			var e := ECO.edge(o, v, nb)
+			if int(e["k"]) != ECO.BEZIER or int(e["s"]) & ECO.AUTO or (e["c"] as PackedVector3Array).size() < 2:
+				continue
+			if not int(e["s"]) & (8 if v < nb else 16):
+				continue   # (not made Freestyle at this end - vertex_type.gd's FREE_LO / FREE_HI: smooth or sharp, no handle)
+			out.append({"node": n, "v": v, "nb": nb, "world": t * (e["c"] as PackedVector3Array)[0]})
+	return out
+
+
+## The handle under `at` (within HANDLE_PX) - {} none.
+func handle_hit(at: Vector2) -> Dictionary:
+	if not ec_edit or not (ec_kind == 0 or ec_kind == 3):
+		return {}
+	var best := {}
+	var bd := HANDLE_PX
+	for n in edit_nodes():
+		for h: Dictionary in edit_handles(n):
+			if ed.view.behind(h["world"]):
+				continue
+			var d: float = ed.view.project(h["world"]).distance_to(at)
+			if d < bd:
+				bd = d
+				best = h
+	return best

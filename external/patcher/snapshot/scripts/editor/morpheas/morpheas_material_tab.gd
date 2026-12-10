@@ -66,6 +66,12 @@ func _ec_panel() -> Control:
 		_box.add_child(pn)
 		_box.move_child(pn, 0)
 		pn.setup(ed)
+	if _box and _box.get_node_or_null("MaterialsTitle") == null:
+		# The tool's title over a rule, like the Layers tab's (the dock's slashes sit at its right end).
+		var t := EditorIcons.tipped(UI.section("MATERIALS"), EditorIcons.tip("Materials", "drag the ball: turn it · click: the Material browser", "The picked face's material: its preview and what it's made of."))
+		t.name = "MaterialsTitle"
+		_box.add_child(t)
+		_box.move_child(t, 0)
 	return pn
 
 
@@ -80,7 +86,15 @@ func _process(_dt: float) -> void:
 	if _section and is_instance_valid(_section):
 		_section.visible = p != null and not ec and not (m is ShaderMaterial)   # (a shader's solid: its parameters, not the standard editor)
 	if ec:
-		_shader_box.visible = false   # (an ECurve object's look: its materials' stacks above, not the shader's uniforms)
+		# a converted part's source material: its shader parameters, shown at once (no "Edit material" button)
+		var src := pn.call("_source_of", p) as Material
+		var open: bool = src is ShaderMaterial
+		_shader_box.visible = open
+		if open and int(_shown) != src.get_instance_id():
+			_shown = src.get_instance_id()
+			_fill(src as ShaderMaterial)
+		elif not open:
+			_shown = 0
 		return
 	var id := m.get_instance_id() if m else 0
 	if id != _shown:

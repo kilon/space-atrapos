@@ -648,7 +648,7 @@ func test_top_toolbar() -> void:
 		check(ct.ec_kind == 2 and (sg.get_node("FaceSelect") as Button).button_pressed and not (sg.get_node("VertexSelect") as Button).button_pressed, "face select: the active one lit")
 	var tb: Control = m.model.ed._toolbar
 	var hid: Array = B.hidden_tools(m)
-	for gk in [["extrude", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel"]], ["fill", ["ec_bridge", "ec_grid_fill"]], ["merge", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]], ["edge", ["ec_edge_sharp"]]]:
+	for gk in [["extrude", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel"]], ["fill", ["ec_bridge", "ec_grid_fill"]], ["merge", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]], ["edge", ["ec_edge_seam"]], ["vertex", ["ec_vertex_sharp"]]]:
 		var g := tb.get_node_or_null("Grp_" + str(gk[0])) as MenuButton
 		check(g != null and g.visible and g.custom_minimum_size == sq, "Edit mode: the %s drop-down in the tools' row, the bar's square" % gk[0])
 		if g != null:
@@ -1902,6 +1902,29 @@ func test_local_view() -> void:
 	ed.select_part(o)
 	await tree.process_frame
 	check(lv.enter(), "local on another")
+	# In local view an object moves, turns and scales (the user, 2026-12-10: "in local view an object cannot move from
+	# the world origin point or be rotate or scaled") - a generated part and an ECurve object of your own.
+	var eb: MeshInstance3D = ed.curve_tools.add_primitive("box")
+	await tree.process_frame
+	for q: Node3D in [o, eb]:
+		lv.leave()
+		ed.select_part(q)
+		await tree.process_frame
+		check(lv.enter(), "local on %s" % q.name)
+		await tree.process_frame
+		for kind in ["G", "R", "S"]:
+			var c0: Vector3 = ed.xf_centre([q])
+			var x0: Transform3D = q.global_transform
+			var mid: Vector2 = ed.view.project(c0)
+			ed._mouse = mid + Vector2(80, 0)
+			ed.begin_transform(kind)
+			ed._mouse = mid + (Vector2(0, 120) if kind == "R" else Vector2(200, 60))   # (a quarter turn round it for R)
+			ed._xf_update()
+			ed.confirm_transform()
+			await tree.process_frame
+			await tree.process_frame
+			var moved: bool = not q.global_transform.is_equal_approx(x0) or not ed.xf_centre([q]).is_equal_approx(c0)
+			check(moved, "local view: %s on %s changes it (%s -> %s, centre %s -> %s)" % [kind, q.name, x0, q.global_transform, c0, ed.xf_centre([q])])
 	m.select("ship", {"size": "trader"}, "athens")
 	check(await _wait(func(): return not lv.on, 120), "another asset: back to global")
 	check(ed.view.world.position == world_was, "the view's world back at its place")
@@ -2202,4 +2225,30 @@ func test_unported_look_is_reference() -> void:
 	var ls: Array = MECM.layers(m.model.ed)
 	check(ls.size() == 1 and MECM.is_ref_layer(ls[0]) and MECM.info(ls[0])["locked"], "one locked Reference layer")
 	check(not MECM.objects(ls[0]).is_empty() and MECM.objects(ls[0]).all(func(q): return MECM.is_reference(q)), "its meshes reference objects")
+	# Tab on a reference mesh: made a spline cage of ECurve objects (morpheas_exact.gd), in Edit mode
+	var ed: Control = m.model.ed
+	var ref: MeshInstance3D = MECM.objects(ls[0])[0]
+	ed.select_parts([ref])
+	var nv := {}
+	var rxf: Transform3D = MECM.ensure_root(ed).global_transform.affine_inverse() * ref.global_transform
+	for i in ref.mesh.get_surface_count():
+		for v: Vector3 in ref.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			nv[Vector3i((rxf * v * 1e3).round())] = true
+	ed.curve_tools.set_edit_mode(true)
+	var conv: Array = MECM.tree_layers(MECM.root_of(ed)).filter(func(l): return str(MECM.info(l)["id"]) == "converted")
+	check(conv.size() == 1 and not MECM.objects(conv[0]).is_empty(), "converted: ECurve objects in the layer Converted")
+	check(ed.curve_tools.ec_edit, "in Edit mode")
+	if conv.size() == 1:
+		var pts := {}
+		var faces := 0
+		for q in MECM.objects(conv[0]):
+			var o: Dictionary = MECM.eco(q)
+			check(not (o["p"] as PackedVector3Array).is_empty() and not (o["f"] as PackedInt32Array).is_empty(), "points and faces")
+			faces += (o["f"] as PackedInt32Array).size() / 4
+			for v: Vector3 in o["p"]:
+				pts[Vector3i(((q as Node3D).transform * v * 1e3).round())] = true
+		check(pts.size() <= nv.size() + nv.size() / 2, "a spline cage, not the mesh copied (%d points for the mesh's %d; %d quads)" % [pts.size(), nv.size(), faces])
+		check(not is_instance_valid(ref) or ref.is_queued_for_deletion() or ref.get_parent() == null, "the reference taken out (its converted twin has its own copy)")
+	ed.curve_tools.set_edit_mode(false)
+	ed.dirty = false
 	m.free()

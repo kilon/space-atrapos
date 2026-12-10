@@ -77,9 +77,9 @@ static func make(kind: String, empire: String, seed: int) -> Dictionary:
 	return {"hull": m.arrays(), "sail": sail.arrays(), "furled": furled.arrays(), "lamps": lamps.arrays(), "oars": oars, "deck": deck}
 
 
-## A mesher: the old one, or (ShipKit.use_ec) an ECurve recorder - the same arrays out, made of quad cages.
+## A mesher: a spline-cage recorder (ShipKit.ec_rec) - the same arrays out, made of quad cages.
 static func _mesher() -> EmpireKit.Mesher:
-	return ShipKit.ec_rec() if ShipKit.use_ec() else EmpireKit.Mesher.new()
+	return ShipKit.ec_rec()
 
 
 # --- The hull ------------------------------------------------------------------------------

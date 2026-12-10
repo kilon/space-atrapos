@@ -1406,7 +1406,7 @@ func _listen(ev: InputEvent) -> bool:
 ## counter), TEXT (sizes), SOUND (volumes), CONTROLS (keys and gamepad) - in
 ## a scroll area as tall as the window allows (see _fit): the panel never
 ## leaves the window, whatever its size or the text size.
-const SETTINGS_TABS := ["DISPLAY", "TEXT", "SOUND", "CONTROLS", "GAME"]
+const SETTINGS_TABS := ["DISPLAY", "TEXT", "SOUND", "CONTROLS", "GAME", "EDITOR"]
 var settings_tab := 0
 var _settings_bar: HBoxContainer
 var _settings_pages: Array[Control] = []
@@ -1511,12 +1511,14 @@ func _tabify_settings() -> void:
 		pages[page].add_child(c)
 	pages[3].add_child(_build_controls())
 	pages[4].add_child(_build_game_settings())
+	pages[5].add_child((load("res://scripts/editor/mesh/curve/cage_prefs.gd") as GDScript).call("build_ui", 20))   # (Talos's Edit mode: vertices, edges, wireframe)
 	_settings_bar = UI.tab_bar(SETTINGS_TABS, show_settings_tab, Color(), true, [
 		"Display      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe window's size, fullscreen, the CRT filter, the frame-rate readout, anti-aliasing.",
 		"Text      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe size of each kind of text: the HUD, story dialogue, menus, labels in space.",
 		"Sound      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe volumes: everything, music, sound effects, voices.",
 		"Controls      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nEvery action's key and gamepad button: click one, then press the new key.",
-		"Game      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nAutosave: how often, and on docking, jumping and landing."])
+		"Game      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nAutosave: how often, and on docking, jumping and landing.",
+		"Editor      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nTalos's Edit mode: the ECurve vertices' and edges' size and colour, the wireframe's colour and opacity."])
 	rows.add_child(_settings_bar)
 	rows.move_child(_settings_bar, rows.get_node("Heading").get_index() + 1)
 	_settings_scroll = ScrollContainer.new()

@@ -498,7 +498,13 @@ func update_wire() -> void:
 			if view:
 				view.request()
 		return
-	var sig := int(get_meta("wire_ver", 0))   # (an edit to a mesh in place - Edit mode's: its version, _mesh_changed)
+	if mi and mi.material_override is ShaderMaterial:   # (its colour and opacity: Settings > Editor - followed live)
+		var tint: Color = (load("res://scripts/editor/mesh/curve/cage_prefs.gd") as GDScript).call("wire_tint")
+		var sm := mi.material_override as ShaderMaterial
+		if sm.get_shader_parameter("tint") != tint:
+			sm.set_shader_parameter("tint", tint)
+			view.request()
+	var sig := hash([int(get_meta("wire_ver", 0)), (load("res://scripts/editor/mesh/curve/cage_prefs.gd") as GDScript).call("value", "wire_width")])   # (an edit to a mesh in place - Edit mode's: its version, _mesh_changed; the width set)
 	var ps := parts()
 	for p: MeshInstance3D in ps:
 		if p.is_visible_in_tree() and p.mesh:
@@ -545,6 +551,16 @@ func update_wire() -> void:
 			var edges := {}   # "a,b" -> [triangles with it]
 			var tri_n := []
 			var tri_long := []
+			# (an ECurve object's mesh: each grid quad two triangles in a row (ec_mesher._indices) - the side the pair
+			# shares is its diagonal, never drawn: the wire shows the quads (the user, 2026-12-10))
+			var diag := {}
+			if p.has_meta("eco"):
+				for t in range(0, ix.size() - 5, 6):
+					var t0 := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]
+					var t1 := [wid[ix[t + 3]], wid[ix[t + 4]], wid[ix[t + 5]]]
+					var sh: Array = t0.filter(func(x): return x in t1)
+					if sh.size() == 2:
+						diag["%d,%d" % [mini(sh[0], sh[1]), maxi(sh[0], sh[1])]] = true
 			for t in range(0, ix.size(), 3):
 				var tr := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]
 				var n := (pts[tr[2]] - pts[tr[0]]).cross(pts[tr[1]] - pts[tr[0]])
@@ -564,16 +580,71 @@ func update_wire() -> void:
 						lk = ek
 				tri_long.append(lk)
 			for ek in edges:
+				if diag.has(ek):
+					continue
 				var ts: Array = edges[ek]
-				# (a quad's diagonal - the longest edge of both its flat-together triangles: not drawn)
-				if ts.size() == 2 and tri_long[ts[0]] == ek and tri_long[ts[1]] == ek and (tri_n[ts[0]] as Vector3).dot(tri_n[ts[1]]) > 0.85:
+				# (a quad's diagonal - the longest edge of both its flat-together triangles: not drawn; not for an ECurve
+				# object - its diagonals are known exactly, and the guess took real grid sides out)
+				if not p.has_meta("eco") and ts.size() == 2 and tri_long[ts[0]] == ek and tri_long[ts[1]] == ek and (tri_n[ts[0]] as Vector3).dot(tri_n[ts[1]]) > 0.85:
 					continue
 				var ab: PackedStringArray = (ek as String).split(",")
 				idx.append(int(ab[0]))
 				idx.append(int(ab[1]))
-	view._lines(mi.mesh as ArrayMesh, pts, idx)
+	_wire_mesh(mi, pts, idx)
 	mi.visible = true
 	view.request()
+
+
+## The wireframe's mesh: lines (a pixel), or - Settings > Editor's "Wireframe width" over a pixel - strips opened out
+## on screen to that width (shaders/editor/wire_wide.gdshader).
+func _wire_mesh(mi: MeshInstance3D, pts: PackedVector3Array, idx: PackedInt32Array) -> void:
+	var w := float((load("res://scripts/editor/mesh/curve/cage_prefs.gd") as GDScript).call("value", "wire_width"))
+	var sm := mi.material_override as ShaderMaterial
+	var wide: Shader = load("res://shaders/editor/wire_wide.gdshader")
+	if w <= 1.01:
+		if sm and sm.shader != view._shader:
+			sm.shader = view._shader
+		view._lines(mi.mesh as ArrayMesh, pts, idx)
+		return
+	if sm:
+		sm.shader = wide
+		sm.set_shader_parameter("width_px", w)
+	var n := idx.size() / 2
+	var vs := PackedVector3Array()
+	vs.resize(n * 4)
+	var cu := PackedFloat32Array()
+	cu.resize(n * 16)
+	var ix := PackedInt32Array()
+	ix.resize(n * 6)
+	for i in n:
+		var a := pts[idx[i * 2]]
+		var b := pts[idx[i * 2 + 1]]
+		var at := [[a, b, 1.0], [a, b, -1.0], [b, a, -1.0], [b, a, 1.0]]   # (a's sides, then b's - its "other" reversed)
+		for j in 4:
+			var q: Array = at[j]
+			vs[i * 4 + j] = q[0]
+			var o: Vector3 = q[1]
+			cu[(i * 4 + j) * 4] = o.x
+			cu[(i * 4 + j) * 4 + 1] = o.y
+			cu[(i * 4 + j) * 4 + 2] = o.z
+			cu[(i * 4 + j) * 4 + 3] = q[2]
+		var v0 := i * 4
+		ix[i * 6] = v0
+		ix[i * 6 + 1] = v0 + 1
+		ix[i * 6 + 2] = v0 + 3
+		ix[i * 6 + 3] = v0
+		ix[i * 6 + 4] = v0 + 3
+		ix[i * 6 + 5] = v0 + 2
+	var m := mi.mesh as ArrayMesh
+	m.clear_surfaces()
+	if n == 0:
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_CUSTOM0] = cu
+	arr[Mesh.ARRAY_INDEX] = ix
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 
 
 func preview_in_game() -> Node:

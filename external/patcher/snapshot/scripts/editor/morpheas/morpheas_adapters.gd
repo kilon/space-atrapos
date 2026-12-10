@@ -202,7 +202,9 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 	if not size in ["small", "big"]:
 		reach = CosmosHull.size_of(size, emp) * 11.0   # (a class's true size)
 	var v := clampi(int(str(c["params"].get("design", "1"))) - 1, 0, int(k.get("VARIANTS", 2)) - 1)   # (each empire's designs: a picker, not the seed)
-	var dz: Dictionary = s.call("design", emp, big, v, reach, AssetProps.values(s, c["params"]), true)
+	var vals: Dictionary = AssetProps.values(s, c["params"])
+	vals["fit_try"] = true   # (the reference: the plain triangle build, exact - what Tab turns into a spline cage; the game's ships are cages)
+	var dz: Dictionary = s.call("design", emp, big, v, reach, vals, true)
 	var landed := str(c["params"].get("pose", "flying")) == "landed"
 	# (in its parts - AssetParts: each part's own arrays, its moving parts posed with it - flying: at rest, landed: on the ground)
 	var by := {}
@@ -222,6 +224,8 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 		var list: Array = (by[id] as Array).filter(func(a): return not (a as Array).is_empty() and not (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty())
 		if not list.is_empty():
 			sf.append({"arrays": ShipKit.joined(list), "material": "hull:" + emp, "name": AssetParts.label_of(k.get("PARTS", []), str(id)), "part": str(id)})
+			if ((dz["lay"] as Dictionary).get("gen", {}) as Dictionary).has(id):   # (what the generator made it of: Tab's spline cage)
+				sf.back()["gen"] = dz["lay"]["gen"][id]
 	if not (dz["glass"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		sf.append({"arrays": dz["glass"], "material": "glass", "name": "Glass", "part": "cockpit"})
 	var n := (dz["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3

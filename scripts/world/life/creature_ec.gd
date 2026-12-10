@@ -41,6 +41,10 @@ const WELD := 1e5
 const LEVEL := 1
 ## Grids thinner than this many sides aren't thinned round (a blade's 4 sides, a crystal's 5).
 const MIN_SIDES := 8
+## Exact cages (the user, 2026-12-10: "every ecurve edge to correspond to the edges of the geometry"): every part by
+## the hand-made path - the kit's own points, its triangles paired into quads or split in 3, level 0 - no ring grid
+## thinned through a Catmull-Rom curve, no level-1 smoothing.
+const EXACT := true
 ## Sources a face corner may hold (a split triangle's middle: 3).
 const K := 3
 
@@ -288,7 +292,7 @@ static func to_cages(arr: Array, opts := {}) -> Dictionary:
 	gof.resize(nv)
 	gof.fill(-1)
 	var grids: Array = []
-	for g: Array in opts.get("grids", []):
+	for g: Array in ([] if EXACT else opts.get("grids", [])):
 		var base := int(g[0])
 		var rows := int(g[1])
 		var w := int(g[2])

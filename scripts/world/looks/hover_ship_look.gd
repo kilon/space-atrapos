@@ -62,9 +62,9 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	return {"hull": m.arrays(), "glow": _glow(K), "lamps": lamps.arrays(), "sail": empty.arrays(), "furled": empty.arrays(), "oars": [], "deck": deck}
 
 
-## A mesher: the old one, or (ShipKit.use_ec) an ECurve recorder - the same arrays out, made of quad cages.
+## A mesher: a spline-cage recorder (ShipKit.ec_rec) - the same arrays out, made of quad cages.
 static func _mesher() -> EmpireKit.Mesher:
-	return ShipKit.ec_rec() if ShipKit.use_ec() else EmpireKit.Mesher.new()
+	return ShipKit.ec_rec()
 
 
 static func deck_y(K: Dictionary) -> float:

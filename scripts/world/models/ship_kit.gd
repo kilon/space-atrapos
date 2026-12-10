@@ -34,26 +34,24 @@ const HATCH_LEAF_GAP := 0.05     # m: its leaves off the frame's face (CargoHatc
 const HATCH_STAIR_IN := 0.06     # m: its strip in from the opening's fore edge - the sill's slot it's stowed in that wide and more
 const HATCH_STAIR_SLOT := [0.21, 0.035]   # m: the slot's bottom and top under the sill (the stair stowed between: CargoHatch.STAIR_DROP)
 const HATCH_STAIR_SLOPE := 0.7  # rad: the stair's slope let down to the floor under the sill (at its design's ground)
-## The ships as ECurve quad cages (ship_ec.gd: a design's meshers record quads, meshed by the shared ECurve mesher - the
-## same arrays out): off until the user approves them (Engine meta "ship_ec" turns it on or off for the next builds -
-## the sheets, the tests, a live switch). EmpireHulls / MinoanShip keep their caches apart by it.
-const USE_EC := false
-const SHIP_EC := "res://scripts/world/models/ship_ec.gd"
+## The ships are spline cages, always (ship_cage.gd: a design's meshers record quads the way a modeller would lay them -
+## the fewest points that keep the shape - meshed by the shared ECurve mesher, the same arrays out). The one exception: a
+## big design's cargo-hatch FITTING runs (EmpireHulls._design, props "fit_try") on the plain triangle Mesher, throwaway
+## tries nothing of which is ever shown - the cage is then made once with the fit found.
+const CAGE := "res://scripts/world/models/ship_cage.gd"
 
 
-## Whether new designs are made as ECurve cages (USE_EC; the Engine meta "ship_ec" over it).
-static func use_ec() -> bool:
-	return bool(Engine.get_meta("ship_ec", USE_EC))
-
-
-## ship_ec.gd (loaded at run time: it names this class).
+## ship_ec.gd - the recorder's base and its statics (prime, model, stats, fuselage; loaded at run time: it names this class).
 static func ec() -> GDScript:
-	return load(SHIP_EC)
+	return load("res://scripts/world/models/ship_ec.gd")
 
 
-## A recorder (ship_ec.gd's Rec): an EmpireKit.Mesher drawing ECurve quads.
+## A recorder (ship_cage.gd's Rec): an EmpireKit.Mesher drawing ECurve quads.
 static func ec_rec(glass := false) -> EmpireKit.Mesher:
-	return ec().get_script_constant_map()["Rec"].new(glass)
+	var cage: GDScript = load(CAGE)
+	var r: EmpireKit.Mesher = cage.get_script_constant_map()["Rec"].new(glass)
+	r.set_meta("mesh_level", cage.get_script_constant_map()["GAME_LEVEL"])   # (the game's meshes: ship_cage.GAME_LEVEL)
+	return r
 
 
 ## (EC) A new group of welded points on `m` (each piece drawn its own): nothing on the old Mesher.
@@ -174,12 +172,13 @@ class Design:
 	var meshers := {}
 	var joints: Array = []         # [parent, child, at, dir, up, mirror] (AssetParts' joints: where the parts meet)
 
-	## (Made as ECurve cages - ShipKit.use_ec: its meshers ship_ec.gd's recorders; its meta "ec".)
+	## (Made as spline cages: its meshers ship_cage.gd's recorders; its meta "ec". An inner class naming ShipKit breaks
+	## its hot reload, so the path is spelled out.)
 	func _init() -> void:
-		if ShipKit.use_ec():
-			core = ShipKit.ec_rec()
-			glass = ShipKit.ec_rec(true)
-			set_meta("ec", true)
+		var rec: GDScript = load("res://scripts/world/models/ship_cage.gd")
+		core = rec.get_script_constant_map()["Rec"].new(false)
+		glass = rec.get_script_constant_map()["Rec"].new(true)
+		set_meta("ec", true)
 
 	## What's drawn from here goes to part `id` (split - else nothing changes): the part it went to before. (EC: one
 	## recorder, each part's faces filed under it - its layer.)
@@ -213,7 +212,8 @@ class Design:
 
 	func part(name: String, at: Transform3D, moves: Array, parent := -1) -> Dictionary:
 		var ecm := has_meta("ec")
-		var p := {"name": name, "m": ShipKit.ec_rec() if ecm else EmpireKit.Mesher.new(), "skin": ShipKit.ec_rec() if ecm else EmpireKit.Mesher.new(), "at": at, "parent": parent, "moves": moves, "of": cur}
+		var rec: GDScript = load("res://scripts/world/models/ship_cage.gd")
+		var p := {"name": name, "m": rec.get_script_constant_map()["Rec"].new(false) if ecm else EmpireKit.Mesher.new(), "skin": rec.get_script_constant_map()["Rec"].new(false) if ecm else EmpireKit.Mesher.new(), "at": at, "parent": parent, "moves": moves, "of": cur}
 		parts.append(p)
 		return p
 
@@ -353,7 +353,10 @@ static func fuselage(d: Design, secs: Array, zone_of: Callable, opts := {}) -> H
 			d.shell.append_array(PackedVector3Array([Vector3(0, e0["mid"], e0["z"]), rings[0][j], rings[0][(j + 1) % n]]))
 		for j in n:
 			d.shell.append_array(PackedVector3Array([Vector3(0, e1["mid"], e1["z"]), rings[rings.size() - 1][j], rings[rings.size() - 1][(j + 1) % n]]))
-		ec().call("fuselage", d, h, rings, norms, hatch, ports, zone_of, flat, opts)
+		if d.core.has_method("ec_fuselage"):   # (a spline cage's recorder: the stations and points it needs - ship_cage.gd)
+			d.core.call("ec_fuselage", d, h, rings, norms, hatch, ports, zone_of, flat, opts)
+		else:
+			ec().call("fuselage", d, h, rings, norms, hatch, ports, zone_of, flat, opts)
 		return h
 	var skin0 := d.core.n   # (its skin's triangles from here, its hatch's frame - kept clear of: _hatch_clear)
 	for i in rings.size() - 1:
@@ -579,7 +582,7 @@ static func band(d: Design, h: Hull, z0: float, z1: float, zone: int, lift := 0.
 		z0 = bm - bh
 		z1 = bm + bh
 	var whole := t1 - t0 >= 0.999
-	var steps := clampi(int(ceil((z1 - z0) / (d.S * 0.05))), 1, 8)
+	var steps := clampi(int(ceil((z1 - z0) / (d.S * (0.2 if d.core.has_method("ec_lathe") else 0.05)))), 1, 8)   # (a spline cage: the rows it needs)
 	var nt := maxi(int(ceil((t1 - t0) * h.n)), 2)
 	_grp(d.core)
 	for side in ([0] if whole else [0, 1]):
@@ -778,6 +781,9 @@ static func blade(m: EmpireKit.Mesher, path: Array, zone: int, edge: int, inlay 
 	var n := path.size()
 	if n < 2:
 		return
+	if m.has_method("ec_blade") and not m.get_meta("ec_raw", false):   # (a spline cage's recorder: the sections it needs)
+		m.call("ec_blade", path, zone, edge, inlay, flat)
+		return
 	_grp(m)
 	var rings: Array = []
 	var ups: Array = []
@@ -897,6 +903,10 @@ static func moved(path: Array, xf: Transform3D) -> Array:
 static func lathe(m: EmpireKit.Mesher, x: float, y: float, prof: Array, seg := 20, tone := 0.0) -> void:
 	m.tone = tone
 	_grp(m)
+	if m.has_method("ec_lathe"):   # (a spline cage's recorder: the sections it needs, rings of arcs - ship_cage.gd)
+		m.call("ec_lathe", x, y, prof, seg)
+		m.tone = 0.0
+		return
 	var ec_on := m.has_method("ec_cap")
 	for k in prof.size() - 1:
 		var p0: Array = prof[k]
@@ -958,15 +968,23 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 	var hk := 1.0 + 0.1 * float(d.p("hoop_size"))
 	var nf := float(d.p("nozzle_flare"))
 	var hoop := int(opts.get("hoop", EmpireKit.GOLD))
-	lathe(m, x, y, [[z0 + L * 0.16, 0.0, EmpireKit.IRON], [z0 + L * 0.16, r * 0.66 * ik, EmpireKit.IRON], [z0 + L * 0.02, r * 0.8 * ik, EmpireKit.IRON],
+	var gen: Array = []   # (what it's made of - lathes' profiles, boxes - for a spline cage of it: Morpheas, asset_gen)
+	if not d.lay.has("gen"):
+		d.lay["gen"] = {}
+	d.lay["gen"][eid] = gen
+	var prof: Array = [[z0 + L * 0.16, 0.0, EmpireKit.IRON], [z0 + L * 0.16, r * 0.66 * ik, EmpireKit.IRON], [z0 + L * 0.02, r * 0.8 * ik, EmpireKit.IRON],
 		[z0, r * 0.88 * ik, EmpireKit.STEEL], [z0 + L * 0.03, r * 0.98, EmpireKit.STEEL], [z0 + L * 0.12, r * 1.04 * cb, zone], [z0 + L * 0.34, r * 1.06 * cb, zone],
 		[z0 + L * 0.36, r * 1.06 * cb, band], [z0 + L * 0.5, r * 1.05 * cb, band], [z0 + L * 0.5, r * 1.1 * cb * hk / 1.1, hoop], [z0 + L * 0.54, r * 1.1 * cb * hk / 1.1, hoop],
 		[z0 + L * 0.54, r * 1.04 * cb, zone], [z0 + L * 0.74, r * 1.0, zone], [z0 + L * 0.74, r * 1.08, EmpireKit.STEEL], [z0 + L * 0.8, r * 1.08, EmpireKit.STEEL],
 		[z0 + L * 0.82, r * 1.0, EmpireKit.IRON], [z1 - L * 0.02, r * 0.9 * nf, EmpireKit.IRON], [z1, r * 0.86 * nf, EmpireKit.IRON], [z1, r * 0.76 * nf, EmpireKit.IRON],
-		[z1 - L * 0.14, r * 0.52, EmpireKit.IRON], [z1 - L * 0.15, r * 0.46, EmpireKit.LAMP], [z1 - L * 0.17, r * 0.4, EmpireKit.IRON], [z1 - L * 0.2, 0.0, EmpireKit.IRON]], int(d.p("engine_sides", 20)), EmpireKit.LAMP_BLUE)
+		[z1 - L * 0.14, r * 0.52, EmpireKit.IRON], [z1 - L * 0.15, r * 0.46, EmpireKit.LAMP], [z1 - L * 0.17, r * 0.4, EmpireKit.IRON], [z1 - L * 0.2, 0.0, EmpireKit.IRON]]
+	lathe(m, x, y, prof, int(d.p("engine_sides", 20)), EmpireKit.LAMP_BLUE)
+	gen.append(["lathe", x, y, prof])
 	# (the throat: a lit ring round the dark of it - its fire is the game's glow there, by its thrust)
 	var th := float(d.p("throat_size"))
-	lathe(m, x, y, [[z0 - L * 0.07, 0.0, EmpireKit.STEEL], [z0 + L * 0.04, r * 0.2 * th, EmpireKit.STEEL], [z0 + L * 0.16, r * 0.36 * th, hoop], [z0 + L * 0.16, 0.0, hoop]], 12)
+	var tp: Array = [[z0 - L * 0.07, 0.0, EmpireKit.STEEL], [z0 + L * 0.04, r * 0.2 * th, EmpireKit.STEEL], [z0 + L * 0.16, r * 0.36 * th, hoop], [z0 + L * 0.16, 0.0, hoop]]
+	lathe(m, x, y, tp, 12)
+	gen.append(["lathe", x, y, tp])
 	# (the nozzle's petals: plates round its rim; the radiator's fins along the cowl)
 	var petals := int(d.p("nozzle_petals", 10))
 	for i in petals:
@@ -974,13 +992,17 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 		var dir := Vector3(cos(a), sin(a), 0)
 		var side := Vector3(-sin(a), cos(a), 0)
 		var f := Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z1 - L * 0.08) + dir * r * 0.98 * nf)
-		m.box(Vector3(r * 0.5, r * 0.06, L * 0.2 * float(d.p("petal_length"))), f * Transform3D(Basis(Vector3.RIGHT, float(d.p("petal_angle", 0.12))), Vector3.ZERO), EmpireKit.STEEL if i % 2 == 0 else EmpireKit.IRON)
+		var pb := [Vector3(r * 0.5, r * 0.06, L * 0.2 * float(d.p("petal_length"))), f * Transform3D(Basis(Vector3.RIGHT, float(d.p("petal_angle", 0.12))), Vector3.ZERO)]
+		m.box(pb[0], pb[1], EmpireKit.STEEL if i % 2 == 0 else EmpireKit.IRON)
+		gen.append(["box", pb[0], pb[1]])
 	var fins := int(opts.get("fins", 6)) + int(d.p("extra_fins", 0))
 	for i in fins:
 		var a := TAU * (i + 0.5) / fins + 0.3
 		var dir := Vector3(cos(a), sin(a), 0)
 		var side := Vector3(-sin(a), cos(a), 0)
-		m.box(Vector3(r * 0.05, r * 0.22 * float(d.p("fin_height")), L * 0.16 * float(d.p("fin_length"))), Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z0 + L * 0.64) + dir * r * 1.08), EmpireKit.IRON)
+		var fb := [Vector3(r * 0.05, r * 0.22 * float(d.p("fin_height")), L * 0.16 * float(d.p("fin_length"))), Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z0 + L * 0.64) + dir * r * 1.08)]
+		m.box(fb[0], fb[1], EmpireKit.IRON)
+		gen.append(["box", fb[0], fb[1]])
 	if bool(opts.get("pipes", false)):
 		for sy in [-1.0, 1.0]:
 			m.cyl(Vector3(x + r * 0.75, y + sy * r * 0.8, z0 + L * 0.2), Vector3(x + r * 0.75, y + sy * r * 0.8, z0 + L * 0.72), r * 0.07, r * 0.07, EmpireKit.STEEL, 6)
@@ -1001,6 +1023,10 @@ static func dome(m: EmpireKit.Mesher, at: Vector3, r: float, zone: int, up := Ve
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
 	var fwd := up.cross(side)
 	_grp(m)
+	if m.has_method("ec_dome"):   # (a spline cage's recorder: two rings and a crown of arcs - ship_cage.gd)
+		m.call("ec_dome", at, r, zone, up, squash)
+		_grp(m)
+		return
 	var rings := 5
 	for a in rings:
 		var p0 := PI * 0.5 * a / rings
@@ -1392,6 +1418,13 @@ static func finish(d: Design) -> Dictionary:
 	if d.split and d.lay.has("hatch") and d.has_meta("hatch_skin"):   # (in parts: its frame where it was cut, no surround)
 		_hatch_frame(d.core, d.lay["hatch"])
 	var ecm := d.has_meta("ec")
+	if ecm and not d.split:   # (the game's meshes: coarser than the cages - Morpheas, split, keeps their level 2)
+		var lv: int = load(CAGE).get_script_constant_map()["GAME_LEVEL"]
+		for r: Object in [d.core, d.glass]:
+			r.set_meta("mesh_level", lv)
+		for pp: Dictionary in d.parts:
+			(pp["m"] as Object).set_meta("mesh_level", lv)
+			(pp["skin"] as Object).set_meta("mesh_level", lv)
 	if d.split and ecm:   # (a cage: one recorder, each part's faces its own)
 		for id in d.core.call("part_ids"):
 			split[id] = d.core.call("part_arrays", id)
@@ -1505,6 +1538,12 @@ static func _hatch_face(m: EmpireKit.Mesher, hatch: Array, q: Array, nq: Array, 
 				var f := (float(side[0]) - p.y) / (pn.y - p.y)
 				pts.append(p.lerp(pn, f))
 				ns.append((nq[k] as Vector3).lerp(nq[(k + 1) % 4], f).normalized())
+		if pts.size() == 4 and m.has_method("ec_group"):   # (a cage: a clipped quad stays one face)
+			if flat:
+				m.quad(pts[0], pts[1], pts[2], pts[3], zone, inner)
+			else:
+				m.quad_n(pts[0], pts[1], pts[2], pts[3], ns[0], ns[1], ns[2], ns[3], maxi(zone, 0))
+			continue
 		for k in range(1, pts.size() - 1):
 			if flat:
 				m.tri(pts[0], pts[k], pts[k + 1], zone, inner)

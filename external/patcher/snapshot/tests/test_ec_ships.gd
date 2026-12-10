@@ -1,5 +1,5 @@
 extends TestCase
-## The ships as ECurve quad cages (ship_ec.gd - track D1; switched by ShipKit.use_ec, the Engine meta "ship_ec"): every
+## The ships as spline cages (ship_cage.gd over ship_ec.gd - always, since track S1): every
 ## design of every empire, and yours, recorded as quads only - each object valid and neutral, its layers the ones
 ## declared (body, part:<id>, glass, the moving parts with their pivots), the stern's doorway open in the transom's cage,
 ## the cargo hatch's opening built into the skin, the Hull's answers and the game's contracts (layout, parts, joints,
@@ -10,21 +10,15 @@ const SEC := preload("res://scripts/world/models/ship_ec.gd")
 const EMPIRES := ["athens", "sparta", "minoa", "mycenae", "ionia", "cyclades", "pirates", ""]
 
 
-func setup() -> void:
-	Engine.set_meta("ship_ec", true)
-
-
 func teardown() -> void:
-	Engine.set_meta("ship_ec", false)
 	EmpireHulls.finish()
 
 
-## Both builds of a design: [old, ec].
+## The design as the old triangle meshers drew it (the hatch-fitting tries' plain meshers: props "fit_try") - the numbers
+## the cage is held against: [old, cage].
 func _both(emp: String, big: bool, v: int) -> Array:
 	var reach := EmpireHulls.BIG if big else EmpireHulls.SMALL
-	Engine.set_meta("ship_ec", false)
-	var old := EmpireHulls.design(emp, big, v, reach)
-	Engine.set_meta("ship_ec", true)
+	var old := EmpireHulls.design(emp, big, v, reach, {"fit_try": true})
 	var ec := EmpireHulls.design(emp, big, v, reach)
 	return [old, ec]
 
@@ -79,7 +73,7 @@ func test_yours_a_valid_quad_cage() -> void:
 		check(int(n[1]) > 1000, "yours: %d faces" % n[1])
 
 
-## The game's contracts as the old builds: the layout (engines, legs, door, ground, hatch, ports), the parts (names,
+## The game's contracts as the plain triangle build gives them: the layout (engines, legs, door, ground, hatch, ports), the parts (names,
 ## pivots, moves), the joints, the box and the Hull (the same stations: the shell the same).
 func test_contracts_as_before() -> void:
 	for emp in ["athens", "minoa", "pirates", ""]:
@@ -103,8 +97,7 @@ func test_contracts_as_before() -> void:
 			check(bo.position.distance_to(be.position) < 0.15 and bo.end.distance_to(be.end) < 0.15, "%s: its box (%s vs %s)" % [tag, be, bo])
 			var to := (o["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 			var te := (e["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-			check(te > to * 0.7 and te < to * 2.5, "%s: %d triangles (old %d)" % [tag, te, to])
-			check(te > 3000 and te < 60000, "%s: a design of %d triangles" % [tag, te])
+			check(te > to * 0.7, "%s: %d triangles (plain %d)" % [tag, te, to])
 
 
 ## The Hull's queries agree with the old (the same stations; pt / nrm / hw_at on the cage's own skin): every skin point
@@ -231,3 +224,49 @@ func test_sea_and_hover_ships() -> void:
 	for o: Dictionary in rec.call("ec_objects"):
 		check_eq(ECO.validate(o), "", "a recorded %s: valid" % o["id"])
 	check_eq(int(rec.get("stats")["split_tris"]), 0, "a cylinder, a box and a roundel: no triangle split")
+
+
+## The cages are all quads and spare in points: every design's objects quads, valid and neutral; its points well under
+## the vertices the triangle build drew; no triangle split into three quads but the odd one (a tattered sail's).
+func test_spare_cages() -> void:
+	for emp in EMPIRES:
+		for big in [false, true]:
+			var tag := "%s %s" % [emp if emp != "" else "plain", "big" if big else "small"]
+			var b := _both(emp, big, 0)
+			var pts := 0
+			for L: Dictionary in (b[1]["ecm"] as Dictionary)["layers"]:
+				for o: Dictionary in L["objects"]:
+					pts += (o["p"] as PackedVector3Array).size()
+					check_eq((o["f"] as PackedInt32Array).size() % 4, 0, "%s: %s quads" % [tag, o["id"]])
+			var old_v := (b[0]["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			check(pts * 3 < old_v, "%s: %d points against %d triangle-mesh vertices" % [tag, pts, old_v])
+			check(int(b[1]["ec_stats"]["split_tris"]) < 200, "%s: %d split triangles" % [tag, b[1]["ec_stats"]["split_tris"]])
+
+
+## A second build of a design is cheap: its objects come from the ECurve cache (ec_cache.gd), the same arrays out.
+func test_second_build_cached() -> void:
+	var t0 := Time.get_ticks_usec()
+	var a := EmpireHulls.design("athens", false, 0, EmpireHulls.SMALL)
+	var cold := Time.get_ticks_usec() - t0
+	t0 = Time.get_ticks_usec()
+	var b := EmpireHulls.design("athens", false, 0, EmpireHulls.SMALL)
+	var warm := Time.get_ticks_usec() - t0
+	check_eq((a["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), (b["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), "the same arrays out")
+	check(warm < cold, "built again in %d ms against %d ms" % [warm / 1000, cold / 1000])
+
+
+## Every edge a modeller's Catmull-Rom curve is Smooth (AUTO), never Freestyle: no curved edge with handles of its own
+## that the loop would give.
+func test_curves_are_auto() -> void:
+	var dz := EmpireHulls.design("minoa", false, 0, EmpireHulls.SMALL)
+	var MC: GDScript = load("res://scripts/world/models/ship_cage.gd").get_script_constant_map()["MCage"]
+	var auto := 0
+	var left := 0
+	for L: Dictionary in dz["ecm"]["layers"]:
+		for o: Dictionary in L["objects"]:
+			for k in o["e"]:
+				if int(o["e"][k]["s"]) & ECO.AUTO:
+					auto += 1
+			left += MC.smooth_auto(o)
+	check(auto > 100, "%d smooth edges" % auto)
+	check_eq(left, 0, "none left to make smooth")

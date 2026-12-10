@@ -41,6 +41,10 @@ func action_ok(when: String) -> bool:
 			return ec_edit and edit_nodes().any(func(n): return not (U.edges_of(eco_of(n), sel_of(n)) as Array).is_empty())
 		"points":
 			return ec_edit and edit_nodes().any(func(n): return not sel_points(n).is_empty())
+		"edges_any":   # (edges, or a face's sides, or the edges between picked vertices)
+			return ec_edit and edit_nodes().any(func(n): return not (U.edges_touched(eco_of(n), sel_of(n)) as Array).is_empty())
+		"points_any":   # (vertices, or an edge's ends, or a face's corners)
+			return ec_edit and edit_nodes().any(func(n): return not (U.points_of(eco_of(n), sel_of(n)) as PackedInt32Array).is_empty())
 		"any":
 			return has_selection() if ec_edit else not selected_ecos().is_empty()
 		"mirrored":

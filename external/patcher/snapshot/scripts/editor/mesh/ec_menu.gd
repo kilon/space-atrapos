@@ -17,7 +17,7 @@ const MENU_CATS := [
 	["Add", ["Add ", "Duplicate"]],
 	["Extrude & cut", ["Extrude", "Inset", "Loop cut", "Bevel", "Subdivide", "Bridge", "Grid fill"]],
 	["Merge & delete", ["Merge", "Weld", "Dissolve", "Collapse", "Delete"]],
-	["Shape", ["Spherize", "Curve deform", "Flatten", "Straight edge", "Arc edge", "Curve edge", "Auto-smooth", "Sharp edge", "Seam"]],
+	["Shape", ["Smooth vertex", "Sharp vertex", "Freestyle vertex", "Spherize", "Curve deform", "Flatten", "Straight edge", "Arc edge", "Curve edge", "Auto-smooth", "Sharp edge", "Seam"]],
 	["Normals", ["Flip normals", "Recalculate normals"]],
 	["Symmetry", ["Symmetry", "Symmetrize", "Apply mirror", "Proportional editing", "Falloff", "Connected only"]],
 	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
@@ -49,9 +49,70 @@ static func _actions(ct: Object, places: Array, mode: String) -> Array:
 			if seen.has(id) or id == "ec_snap":
 				continue
 			seen[id] = true
-			out.append([str(e[A.ICON]), str(e[A.LABEL]), Keybinds.ref(str(e[A.KEY])) if str(e[A.KEY]) != "" else "", str(e[A.TIP]),
-				Callable(A, "run").bind(id, ct), bool((e[A.ENABLED] as Callable).call(ct))])
+			var label := str(e[A.LABEL])
+			if id.begins_with("ec_vertex_"):   # (named for what's picked - the user: "context sensitive ... only for the element selected")
+				var kind := _picked_kind(ct)
+				if kind == "":
+					continue
+				label = "%s %s" % [label, kind]
+			out.append([str(e[A.ICON]), label, Keybinds.ref(str(e[A.KEY])) if str(e[A.KEY]) != "" else "", str(e[A.TIP]),
+				Callable(A, "run").bind(id, ct), bool((e[A.ENABLED] as Callable).call(ct)), _active(id, ct)])
 	return out
+
+
+## Whether action `id` is what the selection already is (the menu lights it - the user, 2026-12-10: "highlight buttons
+## that are enabled, like smooth vertex when the vertex selected is set to smooth"): the state (smooth / sharp /
+## Freestyle) everything picked shares; an edge shape / flag every touched edge has.
+static func _active(id: String, ct: Object) -> bool:
+	if not (id.begins_with("ec_vertex_") or id.begins_with("ec_edge_")) or ct == null or not ct.has_method("edit_nodes"):
+		return false
+	const U := preload("res://scripts/editor/ecurve/ops/op_util.gd")
+	const ES := preload("res://scripts/editor/ecurve/ops/element_state.gd")
+	var any := false
+	for n: Node in ct.call("edit_nodes"):
+		var o: Dictionary = ct.call("eco_of", n)
+		var s: Dictionary = ct.call("sel_of", n)
+		if o.is_empty() or ES.kind_of(s) == "":
+			continue
+		if id.begins_with("ec_vertex_"):
+			if ES.state_of(o, s) != id.trim_prefix("ec_vertex_"):
+				return false
+			any = true
+		else:
+			for k: Vector2i in U.edges_touched(o, s):
+				any = true
+				if not _edge_is(o, k, id.trim_prefix("ec_edge_")):
+					return false
+	return any
+
+
+## What the picked things are, for the state items' names: "face" / "edge" / "vertex" (the first object with a pick), or
+## "" (nothing picked).
+static func _picked_kind(ct: Object) -> String:
+	if ct == null or not ct.has_method("edit_nodes"):
+		return ""
+	const ES := preload("res://scripts/editor/ecurve/ops/element_state.gd")
+	for n: Node in ct.call("edit_nodes"):
+		var k: String = ES.kind_of(ct.call("sel_of", n))
+		if k != "":
+			return k
+	return ""
+
+
+## Edge `k` is `what`: straight / arc / curve / auto (its shape), sharp / seam (its flags).
+static func _edge_is(o: Dictionary, k: Vector2i, what: String) -> bool:
+	const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
+	var r: Variant = (o["e"] as Dictionary).get(k)
+	var kind := int((r as Dictionary).get("k", 0)) if r is Dictionary else ECO.LINE
+	var fl := int((r as Dictionary).get("s", 0)) if r is Dictionary else 0
+	match what:
+		"straight": return kind == ECO.LINE and not fl & ECO.AUTO
+		"arc": return kind == ECO.ARC
+		"curve": return kind == ECO.BEZIER and not fl & ECO.AUTO
+		"auto": return bool(fl & ECO.AUTO)
+		"sharp": return bool(fl & ECO.SHARP)
+		"seam": return bool(fl & ECO.SEAM)
+	return false
 
 
 ## Every group for what's going on now: [[item...]...].
@@ -91,10 +152,10 @@ static func groups(ed: Control, at: Vector2) -> Array:
 	elif ct != null and bool(ct.get("ec_edit")):   # (an ECurve object's Edit mode: the registry's tools)
 		var sel := [
 			_it("m_object", "Object mode", "ec_edit_mode", "Back to whole ECurve objects.", Callable(ct, "set_edit_mode").bind(false), true),
-			_it("m_vertex", "Vertex select", "ec_vertex", "Pick vertices.", Callable(ct, "set_edit_kind").bind(0), true),
-			_it("m_edge", "Edge select", "ec_edge", "Pick edges.", Callable(ct, "set_edit_kind").bind(1), true),
-			_it("m_face", "Face select", "ec_face", "Pick faces.", Callable(ct, "set_edit_kind").bind(2), true),
-			_it("m_auto_select", "Auto select", "ec_auto", "A click picks a vertex, again its edge, then a face.", Callable(ct, "set_edit_kind").bind(3), true),
+			_it("m_vertex", "Vertex select", "ec_vertex", "Pick vertices.", Callable(ct, "set_edit_kind").bind(0), true) + [int(ct.get("ec_kind")) == 0],
+			_it("m_edge", "Edge select", "ec_edge", "Pick edges.", Callable(ct, "set_edit_kind").bind(1), true) + [int(ct.get("ec_kind")) == 1],
+			_it("m_face", "Face select", "ec_face", "Pick faces.", Callable(ct, "set_edit_kind").bind(2), true) + [int(ct.get("ec_kind")) == 2],
+			_it("m_auto_select", "Auto select", "ec_auto", "A click picks a vertex, again its edge, then a face.", Callable(ct, "set_edit_kind").bind(3), true) + [int(ct.get("ec_kind")) == 3],
 			_it("m_sel_all", "Select all", "ec_select_all", "Selects everything.", Callable(ct, "edit_select_all").bind(true), true),
 			_it("m_sel_none", "Select none", "ec_deselect_all", "Clears the selection.", Callable(ct, "edit_select_all").bind(false), true),
 		]
@@ -232,6 +293,10 @@ static func _page(ed: Control, box: VBoxContainer, groups: Array) -> void:
 			b.tooltip_text = EditorIcons.tip(it[1], it[2], it[3])
 			b.name = "Menu_" + str(it[1]).validate_node_name()
 			b.pressed.connect(Callable(S, "_pressed").bind(ed, it[4]))
+			if it.size() > 6 and bool(it[6]):   # (what the selection already is: lit, as a pressed toggle)
+				b.toggle_mode = true
+				b.set_pressed_no_signal(true)
+				b.name += "_On"
 			row.add_child(b)
 
 

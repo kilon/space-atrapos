@@ -334,10 +334,14 @@ func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:
 ## A group row folded or opened: kept for the next fill.
 func _ref_fold(it: TreeItem) -> void:
 	var d: Variant = it.get_metadata(0)
-	if d is Dictionary and d.get("kind") == "ref_group" and not bool(get_meta("filling", false)):
+	if not (d is Dictionary) or bool(get_meta("filling", false)):
+		return
+	if d.get("kind") == "ref_group":
 		var f: Dictionary = get_meta("ref_folded", {})
 		f[d["path"]] = it.collapsed
 		set_meta("ref_folded", f)
+	elif d.get("kind") == "layer" and is_instance_valid(d.get("node")):
+		(d["node"] as Node).set_meta("ec_folded", it.collapsed)   # (a layer's fold kept over the next fill)
 
 
 ## A reference layer's meshes in rows of their groups (ECM.group_path of each mesh's name: Fittings > Thrusters),
@@ -490,21 +494,32 @@ func _sync_selection() -> void:
 		return
 	set_meta("sel_sig", s)
 	set_meta("syncing", true)
+	if not tree.item_collapsed.is_connected(_ref_fold):
+		tree.item_collapsed.connect(_ref_fold)
 	var top := tree.get_root()
 	var it := top.get_first_child() if top else null
+	var first: TreeItem = null
 	while it:
 		var d: Variant = it.get_metadata(0)
 		if d is Dictionary and d["kind"] == "object":
 			if d["node"] in sel:
 				it.select(0)
-				if it.get_parent() and it.get_parent().collapsed:
-					it.get_parent().collapsed = false
+				# every folder holding it opened (and kept open - _ref_fold), so the picked row shows
+				var up := it.get_parent()
+				while up and up != top:
+					if up.collapsed:
+						up.collapsed = false
+					up = up.get_parent()
+				if first == null:
+					first = it
 			else:
 				it.deselect(0)
 		elif d is Dictionary:
 			it.deselect(0)
 		it = it.get_next_in_tree()
 	set_meta("syncing", false)
+	if first:
+		tree.scroll_to_item(first)
 	_fill_props()
 
 

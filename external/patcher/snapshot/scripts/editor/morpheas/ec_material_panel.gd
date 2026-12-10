@@ -38,6 +38,7 @@ var picked := ""                # the material edited
 var pal := ["minoa", "hull"]    # the palette previewed: [name, kind]
 var _part_key := ""             # (the part shown: its instance and mesh)
 var _part_mats := PackedStringArray()
+# (unused since the Material browser replaced the swatches and the library list - member variables stay till a publish)
 var _swatches: HFlowContainer
 var _obj_row: HBoxContainer
 var _search: LineEdit
@@ -87,58 +88,6 @@ func setup(editor: Control) -> void:
 	EditorIcons.fill_drop(_pal_drop, items, "minoa|hull")
 	col.add_child(_pal_drop)
 	_build_preview(tex)
-	# the picked object's materials
-	add_child(EditorIcons.tipped(UI.section("OBJECT"), EditorIcons.tip("Object", "", "The picked ECurve object's materials. Click one to edit it.")))
-	_swatches = HFlowContainer.new()
-	_swatches.add_theme_constant_override("h_separation", 3)
-	_swatches.add_theme_constant_override("v_separation", 3)
-	add_child(_swatches)
-	_obj_row = HBoxContainer.new()
-	_obj_row.add_theme_constant_override("separation", 4)
-	add_child(_obj_row)
-	var assign := Button.new()
-	assign.name = "Assign"
-	EditorIcons.dress(assign, "paint", EditorIcons.tip("Assign", "", "The library's pick given to the selected faces - with none selected, in place of the picked swatch's material on the whole object."), "Assign")
-	assign.pressed.connect(func(): assign_to(_part(), _library_pick()))
-	_obj_row.add_child(assign)
-	var selb := Button.new()
-	selb.name = "SelectUsing"
-	EditorIcons.dress(selb, "select", EditorIcons.tip("Select faces using it", "", "The object's faces wearing the picked material, selected."), "Select faces")
-	selb.pressed.connect(func(): select_faces_using(_part(), picked))
-	_obj_row.add_child(selb)
-	# the library
-	add_child(EditorIcons.tipped(UI.section("LIBRARY"), EditorIcons.tip("Library", "", "This model's materials, the game's and yours. Drag one onto a face in the view.")))
-	var lr := HBoxContainer.new()
-	add_child(lr)
-	_family = EditorIcons.cat_drop("Family", EditorIcons.tip("Family", "", "Which materials the list shows."), func(_k): _list_due = true)
-	EditorIcons.fill_drop(_family, [["all", "All"], ["model", "This model"], ["game", "Game"], ["mine", "Mine"]], "all")
-	lr.add_child(_family)
-	_search = LineEdit.new()
-	_search.placeholder_text = "Search"
-	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_search.add_theme_font_size_override("font_size", 14)
-	_search.tooltip_text = EditorIcons.tip("Search", "", "Materials whose id has these letters.")
-	_search.text_changed.connect(func(_t): _list_due = true)
-	lr.add_child(_search)
-	_list = ItemList.new()
-	_list.name = "Library"
-	_list.custom_minimum_size = Vector2(0, 150)
-	_list.add_theme_font_size_override("font_size", 14)
-	_list.fixed_icon_size = Vector2i(16, 16)
-	_list.tooltip_text = EditorIcons.tip("Materials", "", "Click to edit; drag onto a face in the view to give it that material.")
-	_list.item_selected.connect(func(i): pick(str(_list.get_item_metadata(i))))
-	_list.set_drag_forwarding(_drag_from_list, Callable(), Callable())
-	add_child(_list)
-	var br := HBoxContainer.new()
-	br.add_theme_constant_override("separation", 3)
-	add_child(br)
-	for b: Array in [["New", "new", "A new material of yours (a solid layer)."], ["Duplicate", "duplicate", "A copy of the picked material, yours to change."],
-			["Delete", "delete", "Your picked material deleted - a game material back to its own look."], ["Save", "save", "Your materials written (data/ecurve/materials.json)."]]:
-		var btn := Button.new()
-		btn.name = str(b[0])
-		EditorIcons.small(btn, str(b[1]), EditorIcons.tip(str(b[0]), "", str(b[2])))
-		btn.pressed.connect(_library_action.bind(str(b[0])))
-		br.add_child(btn)
 	# the stack
 	add_child(EditorIcons.tipped(UI.section("STACK"), EditorIcons.tip("Stack", "", "The material's layers, bottom first: each a generator over what's under it.")))
 	_stack = VBoxContainer.new()
@@ -162,14 +111,10 @@ func _process(_dt: float) -> void:
 	if key != _part_key:
 		_part_key = key
 		_part_mats = materials_of(p)
-		_fill_swatches()
-		_list_due = true
-	if _list_due:
-		_list_due = false
-		_fill_list()
 	if _cards_due:
 		_cards_due = false
 		_fill_cards()
+	_focus_tick(p)
 
 
 # --- the picked object ---------------------------------------------------------------------------------------
@@ -210,24 +155,6 @@ static func materials_of(p: MeshInstance3D) -> PackedStringArray:
 				var id := MAT.id_of(n)
 				out.append(id if id != "" else "default")
 	return out
-
-
-func _fill_swatches() -> void:
-	UI.clear(_swatches)
-	var pc := MAT.palette_of(pal[0], pal[1])
-	for id in _part_mats:
-		var b := Button.new()
-		b.toggle_mode = true
-		b.button_pressed = id == picked
-		b.text = id
-		b.icon = _swatch_icon(id, pc)
-		b.add_theme_font_size_override("font_size", 14)
-		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = EditorIcons.tip(id, "", "Edit this material; Assign gives the library's pick in its place.")
-		b.pressed.connect(pick.bind(id))
-		b.set_meta("ec_material", id)
-		_swatches.add_child(b)
-	_obj_row.visible = not _part_mats.is_empty()
 
 
 func _swatch_icon(id: String, pc: Dictionary) -> Texture2D:
@@ -403,11 +330,6 @@ static func face_at(p: MeshInstance3D, s: int, tri: int) -> Dictionary:
 
 # --- the library ---------------------------------------------------------------------------------------------
 
-func _library_pick() -> String:
-	var s := _list.get_selected_items()
-	return str(_list.get_item_metadata(s[0])) if not s.is_empty() else picked
-
-
 func library_ids(family: String, words := "") -> PackedStringArray:
 	var ids := PackedStringArray()
 	match family:
@@ -422,28 +344,6 @@ func library_ids(family: String, words := "") -> PackedStringArray:
 			continue
 		out.append(id)
 	return out
-
-
-func _fill_list() -> void:
-	_list.clear()
-	var pc := MAT.palette_of(pal[0], pal[1])
-	var fam := str(_family.get_item_metadata(maxi(_family.selected, 0)))
-	for id in library_ids(fam, _search.text.strip_edges()):
-		var i := _list.add_item(id, _swatch_icon(id, pc))
-		_list.set_item_metadata(i, id)
-		_list.set_item_tooltip(i, str(MAT.def_of(id).get("name", id)))
-		if id == picked:
-			_list.select(i)
-
-
-func _drag_from_list(at: Vector2) -> Variant:
-	var i := _list.get_item_at_position(at, true)
-	if i < 0:
-		return null
-	var id := str(_list.get_item_metadata(i))
-	var l := UI.label(id, 14, NeonTheme.TEXT)
-	set_drag_preview(l)
-	return {"ec_material": id}
 
 
 func _library_action(what: String) -> void:
@@ -464,19 +364,47 @@ func _library_action(what: String) -> void:
 			var before: Dictionary = MAT.def_of(id).duplicate(true)
 			var gone := func():
 				MAT.undefine(id)
-				_list_due = true
 				_cards_due = true
 			gone.call()
 			_step("Delete material", func():
 				MAT.define(before)
-				_list_due = true
 				_cards_due = true, gone)
 			_say("%s %s." % [id, "deleted" if id.begins_with("mine.") else "back to the game's look"])
+		"Rename":
+			pass   # (the browser asks for the name: rename_mine)
 		"Save":
 			var path := EditTarget.write_path(MAT.MINE_PATH) if EditTarget.writable() else ""
 			var err := MAT.save_mine(path) if path != "" else ERR_UNAVAILABLE
 			_say("Your materials saved." if err == OK else "Not saved: " + error_string(err))
-	_list_due = true
+
+
+## Your material `old` renamed `nm` (the id "mine.<nm>"): its definition under the new id, the object's faces following; one undo step.
+func rename_mine(old: String, nm: String) -> void:
+	nm = nm.strip_edges().replace(" ", "_")
+	var nid := "mine." + nm
+	if nm == "" or not MAT.mine_ids().has(old) or MAT.all_ids().has(nid):
+		_say("Not renamed.")
+		return
+	var d: Dictionary = MAT.def_of(old).duplicate(true)
+	var before := d.duplicate(true)
+	d["id"] = nid
+	d["name"] = nm
+	var p := _part()
+	var eco: Variant = _meta(p, "eco")
+	var after: Variant = MAT.replace(eco, old, nid) if eco is Dictionary else null
+	MAT.define(d)
+	MAT.undefine(old)
+	if after is Dictionary:
+		_set_eco_step(p, eco, after, "Rename material")
+	else:
+		_step("Rename material", func():
+			MAT.define(before)
+			MAT.undefine(nid)
+			_redraw(), func():
+			MAT.define(d)
+			MAT.undefine(old)
+			_redraw())
+	pick(nid)
 
 
 func _free_id(base: String) -> String:
@@ -500,8 +428,6 @@ func pick(id: String) -> void:
 	_title.text = id
 	_cards_due = true
 	_update_preview()
-	for b in _swatches.get_children():
-		(b as Button).set_pressed_no_signal(str(b.get_meta("ec_material", "")) == id)
 
 
 ## The picked material's definition (a copy to change).
@@ -523,7 +449,6 @@ func edit(d: Dictionary, what: String, tag := "", rebuild := false) -> void:
 			_cards_due = true
 	put.call(d, rebuild)
 	_step(what, func(): put.call(before, true), func(): put.call(d, true), "%d|%s|%s" % [_serial, id, tag] if tag != "" else "")
-	_list_due = true
 
 
 func _define_step(d: Dictionary, what: String) -> void:
@@ -537,10 +462,10 @@ func _define_step(d: Dictionary, what: String) -> void:
 		else:
 			MAT.undefine(id)
 		_redraw()
-		_list_due = true, func():
+		pass, func():
 		MAT.define(d)
 		_redraw()
-		_list_due = true)
+		pass)
 
 
 ## The view drawn again (it draws on request: a material's change shown at once, not at the next turn of the view).
@@ -632,7 +557,7 @@ func _base_card(d: Dictionary) -> Control:
 		v.add_child(_num_row(str(k[1]), float(b.get(key, 0.0)), float(k[2]), float(k[3]), func(x):
 			var nd := current()
 			nd["base"][key] = x
-			edit(nd, "Base " + key, key)))
+			edit(nd, "Base " + key, key), _base_default(picked, key)))
 	v.add_child(_colour_row("Glow colour", b.get("emit_color", Color(1, 1, 1)), func(c):
 		var nd := current()
 		nd["base"]["emit_color"] = c
@@ -746,7 +671,8 @@ func _layer_card(d: Dictionary, i: int) -> Control:
 			var off := 2 if kind == "frieze" and pn == "index" else (1 if kind == "emblem" and pn == "index" else 0)
 			v.add_child(_choice_row(pn.capitalize(), labels, int(round(val)) + off, func(k): _param_set(i, pn, float(k - off))))
 		else:
-			v.add_child(_num_row(pn.capitalize(), val, -100.0, 100.0, func(x): _param_set(i, pn, x, true)))
+			var rg := _param_range(val, float(dflt.get(pn, 0.0)))
+			v.add_child(_num_row(pn.capitalize(), val, rg.x, rg.y, func(x): _param_set(i, pn, x, true), _layer_default(picked, i, kind, pn)))
 	var chr := HFlowContainer.new()
 	v.add_child(chr)
 	var chans: Array = L.get("channels", ["albedo"])
@@ -820,7 +746,9 @@ func _mask_card(i: int, m: Variant) -> Control:
 	h.add_child(inv)
 	var mp: Array = m.get("params", [0.0, 0.0])
 	for k in 2:
-		v.add_child(_num_row("Value %d" % (k + 1), float(mp[k]) if k < mp.size() else 0.0, -100.0, 100.0, func(x):
+		var mv := float(mp[k]) if k < mp.size() else 0.0
+		var mr := _param_range(mv, 0.0)
+		v.add_child(_num_row("Value %d" % (k + 1), mv, mr.x, mr.y, func(x):
 			var nd := current()
 			var pp: Array = nd["layers"][i]["mask"].get("params", [0.0, 0.0])
 			while pp.size() < 2:
@@ -855,9 +783,13 @@ func _row(label: String) -> HBoxContainer:
 	return r
 
 
-func _num_row(label: String, val: float, lo: float, hi: float, on_change: Callable) -> Control:
+## A number: a slider for quick edits (the user, 2026-12-10: "make material properties into sliders for quick edits")
+## and a field to type it exactly (past the slider's ends too); the material changes live as it moves.
+## `dflt` (not NAN): a reset button puts it back to that (the user, 2026-12-10: "add also buttons for reseting them to
+## their default values") - the material as it ships, else the layer kind's default.
+func _num_row(label: String, val: float, lo: float, hi: float, on_change: Callable, dflt := NAN) -> Control:
 	var r := _row(label)
-	var s := SpinBox.new()
+	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
 	s.step = 0.001
@@ -865,11 +797,56 @@ func _num_row(label: String, val: float, lo: float, hi: float, on_change: Callab
 	s.allow_lesser = true
 	s.value = val
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.get_line_edit().add_theme_font_size_override("font_size", 14)
-	s.tooltip_text = EditorIcons.tip(label, "", "Drag or type; the material changes live.")
-	s.value_changed.connect(on_change)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.tooltip_text = EditorIcons.tip(label, "", "Drag for a quick change; the material changes live.")
+	var f := LineEdit.new()
+	f.custom_minimum_size.x = 64
+	f.add_theme_font_size_override("font_size", 14)
+	f.text = "%.3f" % val
+	f.tooltip_text = EditorIcons.tip(label, "", "Type an exact value (Enter).")
+	s.value_changed.connect(func(x: float):
+		f.text = "%.3f" % x
+		on_change.call(x))
+	f.text_submitted.connect(func(t: String):
+		if t.is_valid_float():
+			s.value = float(t)   # (past the ends too: allow_greater / allow_lesser)
+		f.text = "%.3f" % s.value)
 	r.add_child(s)
+	r.add_child(f)
+	if not is_nan(dflt):
+		var rb := Button.new()
+		rb.name = "Reset"
+		EditorIcons.small(rb, "undo", EditorIcons.tip("Reset " + label, "", "Back to its default: %.3f." % dflt))
+		rb.pressed.connect(func(): s.value = dflt)
+		r.add_child(rb)
 	return r
+
+
+## Base setting `key` of material `id` as it ships (a material of your own: the usual values).
+static func _base_default(id: String, key: String) -> float:
+	var b: Variant = MAT.builtin(id).get("base") if MAT.builtin(id) is Dictionary else null
+	if b is Dictionary and (b as Dictionary).has(key):
+		return float(b[key])
+	return float({"metal": 0.0, "rough": 0.5, "emit": 0.0, "alpha": 1.0}.get(key, 0.0))
+
+
+## Layer `i`'s parameter `pn` (kind `kind`) as the material ships, else the kind's default.
+static func _layer_default(id: String, i: int, kind: String, pn: String) -> float:
+	var ls: Variant = MAT.builtin(id).get("layers") if MAT.builtin(id) is Dictionary else null
+	if ls is Array and i < (ls as Array).size() and (ls[i] as Dictionary).get("kind", "") == kind:
+		var pp: Variant = (ls[i] as Dictionary).get("params", {})
+		if pp is Dictionary and (pp as Dictionary).has(pn):
+			return float(pp[pn])
+	return float((MAT.DEFAULTS.get(kind, {}) as Dictionary).get(pn, 0.0))
+
+
+## A layer parameter's slider range: 0..1 for the usual 0..1 knobs, else wide enough for its value and default (a
+## negative one both sides of zero).
+static func _param_range(val: float, dflt: float) -> Vector2:
+	if val >= 0.0 and val <= 1.0 and dflt >= 0.0 and dflt <= 1.0:
+		return Vector2(0.0, 1.0)
+	var span := maxf(1.0, maxf(absf(val), absf(dflt)) * 2.0)
+	return Vector2(-span if val < 0.0 or dflt < 0.0 else 0.0, span)
 
 
 func _choice_row(label: String, labels: Array, at: int, on_pick: Callable) -> Control:
@@ -922,7 +899,6 @@ func _set_palette(key: String) -> void:
 	pal = [key.get_slice("|", 0), key.get_slice("|", 1)]
 	_update_preview()
 	_part_key = ""
-	_list_due = true
 	_cards_due = true
 
 
@@ -977,3 +953,267 @@ func _preview_mat(name_: String, kind: String) -> ShaderMaterial:
 	if MAT.is_glass(picked):
 		return MAT.palette_mat(name_, "glass" if kind == "hull" else kind + "_glass")
 	return MAT.palette_mat(name_, kind)
+
+
+# --- what the selection is about (Tools > Materials shows only this; "Edit material" opens the full editor) ------
+# State in metas (live reload: no new member variables): "mat_full" (the full editor open), "focus_sig" (the
+# selection's signature - the view is rebuilt only when it changes), "focus_ids" (the materials shown).
+
+## The selected faces (Edit mode), when the object's ECO tells their materials.
+func _sel_faces(p: MeshInstance3D) -> PackedInt32Array:
+	var ct: Variant = ed.get("curve_tools") if ed else null
+	if ct != null and not bool(ct.get("ec_edit")):
+		return PackedInt32Array()
+	if not (_meta(p, "eco") is Dictionary):
+		return PackedInt32Array()
+	if ct != null and p != null and (ct as Object).has_method("sel_of"):   # (Edit mode's own selection - the copy in a meta went stale)
+		return PackedInt32Array(((ct as Object).call("sel_of", p) as Dictionary).get("f", PackedInt32Array()))
+	return selected_faces(p)
+
+
+## The materials of faces `fs` of `eco`: id -> faces.
+static func _faces_by_material(eco: Dictionary, fs: PackedInt32Array) -> Dictionary:
+	var mats := PackedStringArray(eco.get("mats", PackedStringArray()))
+	if mats.is_empty():
+		mats.append("default")
+	var fm := PackedInt32Array(eco.get("fm", PackedInt32Array()))
+	var out := {}
+	for f in fs:
+		var id := str(mats[clampi(fm[f] if f >= 0 and f < fm.size() else 0, 0, mats.size() - 1)])
+		if not out.has(id):
+			out[id] = 0
+		out[id] += 1
+	return out
+
+
+static func _source_of(p: MeshInstance3D) -> Material:
+	var src: Variant = _meta(p, "ec_source")
+	return (src as Dictionary).get("material") as Material if src is Dictionary else null
+
+
+static func source_name(m: Material) -> String:
+	if m == null:
+		return ""
+	if m.resource_name != "":
+		return m.resource_name
+	if m is ShaderMaterial and (m as ShaderMaterial).shader and (m as ShaderMaterial).shader.resource_path != "":
+		return (m as ShaderMaterial).shader.resource_path.get_file()
+	return m.resource_path.get_file() if m.resource_path != "" else m.get_class()
+
+
+## The signature of what's selected: object, mode, faces and their materials (checked each frame - cheap).
+func _focus_sig(p: MeshInstance3D) -> String:
+	var eco: Variant = _meta(p, "eco")
+	var fs := _sel_faces(p)
+	var fm_h := 0
+	var mats_h := 0
+	if eco is Dictionary:
+		fm_h = hash(PackedInt32Array((eco as Dictionary).get("fm", PackedInt32Array())))
+		mats_h = ",".join(PackedStringArray((eco as Dictionary).get("mats", PackedStringArray()))).hash()
+	return "%d|%d|%d|%d|%d|%d|%s" % [p.get_instance_id() if p else 0, p.mesh.get_instance_id() if p and p.mesh else 0,
+		hash(fs), fm_h, mats_h, 1 if has_meta("mat_full") and bool(get_meta("mat_full")) else 0, pal[0]]
+
+
+func _focus_tick(p: MeshInstance3D) -> void:
+	var sig := _focus_sig(p)
+	var fv := get_node_or_null("Focus")
+	if fv != null and str(get_meta("focus_sig", "")) == sig:
+		return
+	set_meta("focus_sig", sig)
+	_focus_build(p)
+
+
+## The editor is always open now (the user, 2026-12-10: "i dont want an edit material button put everything in that panel").
+func _full() -> bool:
+	return true
+
+
+func open_full(id: String) -> void:
+	pick(id)
+	set_meta("mat_full", true)
+	set_meta("focus_sig", "")
+
+
+func close_full() -> void:
+	set_meta("mat_full", false)
+	set_meta("focus_sig", "")
+
+
+func _focus_build(p: MeshInstance3D) -> void:
+	var fv: VBoxContainer = get_node_or_null("Focus")
+	if fv == null:
+		fv = VBoxContainer.new()
+		fv.name = "Focus"
+		fv.add_theme_constant_override("separation", 6)
+		add_child(fv)
+		move_child(fv, 0)
+	UI.clear(fv)
+	var top: Control = find_child("Preview", true, false).get_parent()
+	_wire_preview(find_child("Preview", true, false))
+	_drop_legacy(fv, top)
+	var full := _full()
+	var src := _source_of(p)
+	var eco: Variant = _meta(p, "eco")
+	var fs := _sel_faces(p)
+	var ids := PackedStringArray()
+	# the editor's own controls: shown only in the full editor (an ECurve material's, not a converted source's)
+	for c in get_children():
+		if c is Control and c != fv:
+			c.visible = full and src == null
+	if p == null or not is_ec(p):
+		top.visible = false
+		set_meta("focus_ids", ids)
+		return
+	(top.get_child(1) as Control).visible = src == null   # (the palette and the title - an ECurve material's)
+	if src != null:
+		fv.add_child(_source_entry(src, true))
+		_ball_preview_source(src)
+		top.visible = true
+		set_meta("focus_ids", PackedStringArray(["@source"]))
+		return
+	# A face has one material (the user, 2026-12-10): the last selected face's, and how many of the selected wear it;
+	# nothing with no face selected.
+	var counts := {}
+	if eco is Dictionary and not fs.is_empty():
+		var last := PackedInt32Array([fs[fs.size() - 1]])
+		var id0: String = _faces_by_material(eco, last).keys()[0]
+		counts[id0] = int(_faces_by_material(eco, fs).get(id0, 1))
+	for id in counts:
+		ids.append(id)
+	set_meta("focus_ids", ids)
+	top.visible = not ids.is_empty()
+	if not ids.is_empty() and not ids.has(picked):
+		pick(ids[0])
+	elif not ids.is_empty():
+		_update_preview()   # (always the ball in this material - not the source material a converted object left on it)
+	var compact := fs.is_empty()
+	var pc := MAT.palette_of(pal[0], pal[1])
+	for id in ids:
+		fv.add_child(_entry(id, int(counts[id]), eco, compact, pc))
+
+
+func _info(text: String, col := NeonTheme.TEXT_DIM) -> Label:
+	var l := UI.label(text, 14, col)
+	l.clip_text = true
+	return l
+
+
+func _entry(id: String, sel_n: int, eco: Variant, compact: bool, pc: Dictionary) -> Control:
+	var d := MAT.def_of(id)
+	var box := PanelContainer.new()
+	UI.light_panel(box)
+	box.set_meta("ec_material", id)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	box.add_child(h)
+	# (no swatch button: the preview is always the selected faces' material - the user, 2026-12-10: "remove the button
+	# show this material in preview, the material shown should be the material assigned by the face selected")
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 1)
+	h.add_child(v)
+	var total := MAT.faces_using(eco, id).size() if eco is Dictionary else 0
+	var head := UI.label(id, 16, NeonTheme.HEAD)
+	head.clip_text = true
+	v.add_child(head)
+	if compact:
+		v.add_child(_info("%d face%s" % [total, "" if total == 1 else "s"] if total > 0 else "an ECurve material"))
+	else:
+		v.add_child(_info("%s  |  %s  |  %s" % [str(d.get("family", "opaque")).capitalize(), "yours" if MAT.mine_ids().has(id) else "game", "ECurve material"]))
+		# (no layer summary: the stack below shows them - the user, 2026-12-10: "no need to show the layer summary info")
+		var fl := []
+		for f in MAT.FLAGS:
+			if bool((d.get("flags", {}) as Dictionary).get(f, false)):
+				fl.append(str(f))
+		var em := float((d.get("base", {}) as Dictionary).get("emit", 0.0))
+		if em > 0.0:
+			fl.append("glow %.1f" % em)
+		if not fl.is_empty():
+			v.add_child(_info(", ".join(fl)))
+		v.add_child(_info("%d selected face%s  |  %d on this object" % [sel_n, "" if sel_n == 1 else "s", total]))
+	var sb := Button.new()
+	sb.name = "SelectUsing"
+	EditorIcons.small(sb, "select", EditorIcons.tip("Select faces using it", "", "The object's faces wearing this material, selected."))
+	sb.pressed.connect(func(): select_faces_using(_part(), id))
+	if compact:
+		h.add_child(sb)
+	else:
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		row.add_child(sb)
+	return box
+
+
+func _source_entry(m: Material, full: bool) -> Control:
+	var box := PanelContainer.new()
+	UI.light_panel(box)
+	box.name = "SourceEntry"
+	var v := VBoxContainer.new()
+	box.add_child(v)
+	v.add_child(UI.label(source_name(m), 16, NeonTheme.HEAD))
+	v.add_child(_info("Converted part's source material  |  " + m.get_class()))
+	if m is ShaderMaterial and (m as ShaderMaterial).shader:
+		v.add_child(_info("%d parameters" % (m as ShaderMaterial).shader.get_shader_uniform_list().size()))
+	if not full:
+		var eb := Button.new()
+		eb.name = "EditMaterial"
+		EditorIcons.dress(eb, "knobs", EditorIcons.tip("Edit material", "", "Its shader's parameters."), "Edit material")
+		eb.pressed.connect(func():
+			set_meta("mat_full", true)
+			set_meta("focus_sig", ""))
+		v.add_child(eb)
+	return box
+
+
+## The preview ball wearing a converted part's own source material.
+func _ball_preview_source(m: Material) -> void:
+	if _ball == null:
+		return
+	_update_preview()
+	_ball.material_override = m
+
+
+## The old library, swatches and Assign row (a running Morpheas made them before the Material browser): removed.
+func _drop_legacy(fv: Control, top: Control) -> void:
+	var stack := get_node_or_null("Stack")
+	if get_node_or_null("Library") == null and get_meta("legacy_gone", false):
+		return
+	var keep := [fv, top, stack]
+	var si := stack.get_index() if stack else -1
+	if si > 0 and get_child(si - 1) is Control:
+		keep.append(get_child(si - 1))   # (the STACK heading)
+	for c in get_children():
+		if c is Control and not keep.has(c):
+			remove_child(c)
+			c.queue_free()
+	set_meta("legacy_gone", true)
+
+
+## The preview: left-drag turns the ball; a click (under 4 px) opens the Material browser.
+func _wire_preview(tex: Control) -> void:
+	if tex.has_meta("wired"):
+		return
+	tex.set_meta("wired", true)
+	tex.mouse_filter = Control.MOUSE_FILTER_STOP
+	tex.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tex.tooltip_text = EditorIcons.tip("Preview", "", "Drag to turn it; click to browse the materials.")
+	tex.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				tex.set_meta("press", 0.0)
+			elif tex.has_meta("press"):
+				var moved := float(tex.get_meta("press"))
+				tex.remove_meta("press")
+				if moved < 4.0:
+					browse()
+		elif ev is InputEventMouseMotion and tex.has_meta("press"):
+			var r := (ev as InputEventMouseMotion).relative
+			tex.set_meta("press", float(tex.get_meta("press")) + r.length())
+			if _ball and float(tex.get_meta("press")) >= 4.0:
+				_ball.rotate_y(r.x * 0.012)
+				_ball.rotate_x(r.y * 0.012))
+
+
+## The Material browser opened (made when missing).
+func browse() -> Control:
+	return load("res://scripts/editor/morpheas/morpheas_material_browser.gd").open(self)

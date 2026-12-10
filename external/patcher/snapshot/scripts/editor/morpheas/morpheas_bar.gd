@@ -14,7 +14,7 @@ extends RefCounted
 ## keeps the tools' row to one line. No class name: loaded by path.
 ##   load("res://scripts/editor/morpheas/morpheas_bar.gd").apply(morpheas)
 
-const VERSION := "bar_1210p"
+const VERSION := "bar_1210r"
 ## Every control's height in the bar and the icons' glyphs (halved 2026-12-10, the user: "decreas the button size in
 ## toolbars to half" - from 56 / 40; then "increase buttons size in toolbar by 30%": 36 / 26).
 const BAR_H := 36
@@ -141,6 +141,28 @@ static func _snap_toggle(bar: HBoxContainer, ed: Control) -> Button:
 	return sn
 
 
+## The Occlude toggle (made when missing; "OccludeToggle" - the user, 2026-12-10: "i want the edges to be occluded by
+## the geometry, add a button in toolbar that disables and enables this"): on, Edit mode's edges and vertices are hidden
+## behind the geometry; off, drawn over everything. Toggled: CurveTools.set_occlude.
+static func _occ_toggle(bar: HBoxContainer, ed: Control) -> Button:
+	var ct: Variant = ed.get("curve_tools")
+	if ct == null or not is_instance_valid(ct) or not (ct as Object).has_method("set_occlude"):
+		return null
+	var b := bar.find_child("OccludeToggle", true, false) as Button
+	if b == null:
+		b = Button.new()
+		b.name = "OccludeToggle"
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		EditorIcons.dress(b, "m_cv_wire", EditorIcons.tip("Hide edges behind geometry", "", "On: Edit mode's edges and vertices are hidden where the geometry covers them. Off: drawn over everything (see-through)."))
+		b.toggled.connect(Callable(ct, "set_occlude"))
+	ed.set_meta("occ_btn", b)
+	b.set_meta("keep_shown", true)
+	b.visible = true
+	b.set_pressed_no_signal(bool((ct as Object).call("occlude_on")))
+	return b
+
+
 ## Everything into the bar, in its order; the least used into More's holder.
 static func _merge(m: Control, bar: HBoxContainer) -> void:
 	bar.add_theme_constant_override("separation", 6)
@@ -214,6 +236,9 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 	var sn := _snap_toggle(bar, ed)
 	if sn != null:
 		picks.append(sn)
+	var oc := _occ_toggle(bar, ed)
+	if oc != null:
+		picks.append(oc)
 	var more := _more(bar, link)
 	var holder := _holder(bar)
 	var seq: Array = [bar.get_node_or_null("TalosExit"), bar.get_node_or_null("TalosTitle"), mode]
@@ -266,12 +291,20 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 				_to_holder(c, holder, "ModelActions")
 	# (the proportional group - its falloff and radius aren't buttons More could list - first in the tools' row after
 	# the generator's: what's last goes into More first)
-	# The view toggles (ground, bones, wireframe) one drop-down among the view's items.
+	# The view toggles (ground, bones, wireframe) buttons of their own among the view's items (the user, 2026-12-10:
+	# "ungroup the show button" - a Show drop-down made before is taken apart, its buttons put back where it was).
 	if pt0 is Control:
-		var vt: Array = [pt0.get_node_or_null("Ground"), pt0.get_node_or_null("Bones"), ed.call("_tool_btn", "Wireframe") if ed.has_method("_tool_btn") else null]
-		vt = vt.filter(func(b): return b is Button and is_instance_valid(b))
-		if vt.size() >= 2:
-			BG.make(pt0, "ViewToggles", vt, "Show", false, 1)
+		var g := pt0.get_node_or_null("ViewToggles")
+		if g:
+			var at_g: int = g.get_index()
+			for b in BG.held(g):
+				b.get_parent().remove_child(b)
+				pt0.add_child(b)
+				pt0.move_child(b, at_g)
+				at_g += 1
+				(b as Control).visible = true
+			pt0.remove_child(g)
+			g.queue_free()
 	if tb:
 		var at := 0
 		var pt := tb.get_node_or_null("PreviewTools")

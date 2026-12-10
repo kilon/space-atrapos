@@ -103,6 +103,30 @@ static func edges_of(o: Dictionary, sel: Dictionary) -> Array:
 	return out
 
 
+## Every edge the selection touches, whatever the mode (the user, 2026-12-10: "selecting a ecurve face and marking it
+## sharp marks all its edges as sharp ... the same applies for the other modes too"): its edges, the edges between its
+## points, its faces' four sides. What an edge's shape / flags (edge_shape) work on.
+static func edges_touched(o: Dictionary, sel: Dictionary) -> Array:
+	var s := sel_of(sel)
+	var ef: Dictionary = ECO.adj(o)["edge_faces"]
+	var seen := {}
+	for k in (s["e"] as Array):
+		if ef.has(k):
+			seen[k] = true
+	var pts := {}
+	for i in s["p"]:
+		pts[i] = true
+	if not pts.is_empty():
+		for k: Vector2i in ef:
+			if pts.has(k.x) and pts.has(k.y):
+				seen[k] = true
+	var f: PackedInt32Array = o["f"]
+	for fi in s["f"]:
+		for c in 4:
+			seen[ECO.ekey(f[fi * 4 + c], f[fi * 4 + (c + 1) % 4])] = true
+	return seen.keys()
+
+
 ## Every point the selection touches: its points, its edges' ends, its faces' corners.
 static func points_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:
 	var s := sel_of(sel)
