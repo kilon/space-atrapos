@@ -616,7 +616,8 @@ func _view_input(e: InputEvent) -> void:
 				confirm_transform()   # (a turn or scale gesture let go: kept)
 			elif _drag == "pan" or _drag == "fly":
 				_drag = ""
-			# (a right-click with no drag: cancels - nothing was running; no menu since 2026-12-10)
+			elif _rpress.x >= 0 and (mb.position - _rpress).length() <= 5.0:
+				menu(mb.position)   # (a right-click with no drag: the icon menu - back since 2026-12-10, ec_menu.gd)
 			_rpress = Vector2(-1, -1)
 		return
 	if mb.button_index != MOUSE_BUTTON_LEFT:
@@ -1008,8 +1009,13 @@ var _press_box := false
 var _menu: PopupPanel
 
 
-## (The right-click menu is gone since 2026-12-10 - design.md §4.6: its tools are on the toolbar (ec_actions.gd), in
-## Layers' menus and on keys; a right-click in the view cancels. Nothing is hidden as a menu's twin any more.)
+## The right-click icon menu at `at` (the view's point) - back since 2026-12-10 (the user: "bring back the right click icon
+## menu as it was"): scripts/editor/mesh/ec_menu.gd. A right drag still turns the selection, both buttons scale.
+func menu(at: Vector2) -> PopupPanel:
+	return load("res://scripts/editor/mesh/ec_menu.gd").open(self, at)
+
+
+## (Nothing is hidden as a menu's twin: the toolbar keeps its tools - grouped in drop-downs - beside the menu.)
 func hide_menu_twins() -> void:
 	pass
 

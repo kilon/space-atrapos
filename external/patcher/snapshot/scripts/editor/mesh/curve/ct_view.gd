@@ -179,6 +179,18 @@ func _status_text() -> String:
 
 ## The toolbar's ECurves buttons (ec_actions' "toolbar" place for the mode, made when missing - "ECActions" in the
 ## editor's toolbar row), each enabled as its rule allows now.
+const BAR_GROUP := "res://scripts/editor/morpheas/bar_group.gd"
+## The toolbar's tools grouped by kind - [name, title, the registry's ids] - each one drop-down (bar_group.gd).
+const TOOL_GROUPS := [
+	["add", "Add", ["ec_add_box", "ec_add_sphere", "ec_add_tube", "ec_add_torus", "ec_add_plane"], "add"],
+	["extrude", "Extrude and cut", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel", "ec_subdivide"]],
+	["fill", "Fill", ["ec_bridge", "ec_grid_fill"]],
+	["merge", "Merge and delete", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]],
+	["edge", "Edge shape", ["ec_edge_straight", "ec_edge_arc", "ec_edge_curve", "ec_edge_auto", "ec_edge_sharp", "ec_edge_seam"]],
+	["shape", "Shape and normals", ["ec_flip", "ec_spherize", "ec_flatten", "ec_mirror_apply"]],
+]
+
+
 func _sync_bar() -> void:
 	if ed == null:
 		return
@@ -188,7 +200,7 @@ func _sync_bar() -> void:
 	var A: GDScript = load(ACTIONS)
 	var mode := "edit" if ec_edit else "object"
 	var want: Array = A.for_place("toolbar", mode).filter(func(e): return str(e[A.ID]) != "ec_snap")   # (Snap enable: its own toggle beside the gizmo's)
-	var sig := mode + str(want.map(func(e): return e[A.ID]).hash())
+	var sig := mode + "g2" + str(want.map(func(e): return e[A.ID]).hash())
 	var old := (tb as Control).get_node_or_null("ECActions")   # (an HBox of them before: one block the bar couldn't wrap)
 	if old != null:
 		old.get_parent().remove_child(old)
@@ -198,7 +210,7 @@ func _sync_bar() -> void:
 	if str((tb as Control).get_meta("ec_act_sig", "")) != sig:
 		(tb as Control).set_meta("ec_act_sig", sig)
 		for c in (tb as Control).get_children():
-			if c.has_meta("action"):
+			if c.has_meta("action") or c.has_meta("ec_grp"):
 				(tb as Control).remove_child(c)
 				c.queue_free()
 		var pt := (tb as Control).get_node_or_null("PreviewTools")
@@ -210,12 +222,26 @@ func _sync_bar() -> void:
 			(tb as Control).add_child(b)
 			(tb as Control).move_child(b, at)
 			at += 1
-	for b in (tb as Control).get_children():
-		if b is Button and b.has_meta("action"):
+		# Related tools one drop-down each (the user's call, 2026-12-10) - bar_group.gd; a kind with one tool stays a button.
+		var BG: GDScript = load(BAR_GROUP)
+		for gk: Array in TOOL_GROUPS:
+			var bs: Array = (gk[2] as Array).map(func(id): return (tb as Control).get_node_or_null("Act_" + str(id))).filter(func(b): return b != null)
+			if bs.size() < 2:
+				continue
+			var g: MenuButton = BG.make(tb, "Grp_" + str(gk[0]), bs, str(gk[1]), false, (bs[0] as Node).get_index())
+			g.set_meta("ec_grp", true)
+			if gk.size() > 3:
+				g.set_meta("grp_icon", str(gk[3]))   # (its own icon, whatever was picked last: Add's)
+				BG.refresh(g)
+	for c in (tb as Control).get_children():
+		var bs: Array = [c] if c is Button and c.has_meta("action") else (load(BAR_GROUP).held(c) if c.has_meta("ec_grp") else [])
+		for b in bs:
 			var e: Array = A.find(str(b.get_meta("action")))
 			var on: bool = not e.is_empty() and bool((e[A.ENABLED] as Callable).call(self))
 			if (b as Button).disabled == on:
 				(b as Button).disabled = not on
+		if c.has_meta("ec_grp"):
+			load(BAR_GROUP).refresh(c)
 
 
 ## A toolbar button's action run (looked up by id now: no lambda kept across a hot reload).

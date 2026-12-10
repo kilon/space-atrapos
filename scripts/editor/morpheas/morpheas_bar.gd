@@ -14,17 +14,18 @@ extends RefCounted
 ## keeps the tools' row to one line. No class name: loaded by path.
 ##   load("res://scripts/editor/morpheas/morpheas_bar.gd").apply(morpheas)
 
-const VERSION := "bar_1210l"
-## Every control's height in the bar (twice the old icon buttons' 28) and the icons' glyphs (twice their 20).
-const BAR_H := 56
-const ICON_PX := 40
+const VERSION := "bar_1210p"
+## Every control's height in the bar and the icons' glyphs (halved 2026-12-10, the user: "decreas the button size in
+## toolbars to half" - from 56 / 40; then "increase buttons size in toolbar by 30%": 36 / 26).
+const BAR_H := 36
+const ICON_PX := 26
 ## The text in the bar: the tools' drop-down's, the other drop-downs' (the mode's, the falloff's).
-const TITLE_PX := 24
-const TEXT_PX := 22
+const TITLE_PX := 20
+const TEXT_PX := 18
 ## The FPS counter's slot: its readout (two lines), then its graph - both BAR_H tall.
 const FPS_LABEL_W := 96.0
 const FPS_GRAPH_W := 140.0
-const FPS_PX := 20
+const FPS_PX := 14
 ## What goes into More (the least used): the header's own, by node name.
 const TO_MORE := ["PanelSwitches", "DocsButton", "TutorialButton"]
 
@@ -157,24 +158,48 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 		if c is Button and (c as Button).icon == EditorIcons.get_icon("docs"):
 			c.name = "DocsButton"
 	# The tools' row: one line in a clip (what doesn't fit, More lists - hidden_tools()).
-	var clip := bar.get_node_or_null("ToolsClip") as Control
+	var clip := m.find_child("ToolsClip", true, false) as Control   # (in the second row since 2026-12-10)
 	if clip == null:
 		clip = Control.new()
 		clip.name = "ToolsClip"
 		clip.clip_contents = true
 		clip.mouse_filter = Control.MOUSE_FILTER_PASS
 		clip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		clip.custom_minimum_size = Vector2(BAR_H, BAR_H)
+	clip.custom_minimum_size = Vector2(BAR_H, BAR_H)   # (each time: one made at the old size takes the new)
 	if tb and tb.get_parent() != clip:
 		tb.get_parent().remove_child(tb)
 		clip.add_child(tb)
 		tb.position = Vector2.ZERO
-	# The select modes (vertex, edge, face, auto: Edit mode's) beside the mode drop-down - never in More.
+	# The second row (2026-12-10, the user: "add also a second row to the toolbar"): the mode's tools - the select modes
+	# (one drop-down) and the tools' row. Under the bar, made if missing.
+	var row2 := _row2(bar)
 	var picks: Array = []
+	var sel: Array = []
 	var kinds: Variant = ed.get("_kind_btns")   # (ECurves' own - by reference: a fresh build's aren't found by name yet)
 	for b in (kinds if kinds is Array else []) + [ed.get("_auto_btn")]:
-		if is_instance_valid(b) and b is Control:
-			picks.append(b)
+		if is_instance_valid(b) and b is Button:
+			sel.append(b)
+	var BG: GDScript = load(BAR_GROUP)
+	# (the select modes: four toggles in a row again - the user: "ungroud the select mode buttons"; a drop-down of them
+	# made before taken apart)
+	var old_grp := (row2 if row2 else bar).get_node_or_null("SelectModes")
+	if old_grp:
+		for b in BG.held(old_grp):
+			b.get_parent().remove_child(b)
+			(row2 if row2 else bar).add_child(b)
+		old_grp.get_parent().remove_child(old_grp)
+		old_grp.queue_free()
+	var sel_grp: Control = null
+	if not sel.is_empty():
+		sel_grp = (row2 if row2 else bar).get_node_or_null("SelectButtons") as Control
+		if sel_grp == null:
+			sel_grp = HBoxContainer.new()
+			sel_grp.name = "SelectButtons"
+		for b in sel:
+			if (b as Node).get_parent() != sel_grp:
+				if (b as Node).get_parent():
+					(b as Node).get_parent().remove_child(b)
+				sel_grp.add_child(b)
 	# The gizmo's toggle (ECurves' own: the move arrows, turn rings and scale boxes on the selection - Object and Edit
 	# mode) beside them, always shown (the right-click menu has it too: kept from being hidden as its twin).
 	var gz: Variant = ed.get("_gizmo_btn")
@@ -193,9 +218,24 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 	var holder := _holder(bar)
 	var seq: Array = [bar.get_node_or_null("TalosExit"), bar.get_node_or_null("TalosTitle"), mode]
 	seq.append_array(picks)
+	var pt0 := m.find_child("PreviewTools", true, false)   # (the view's items - assets, ground, bones, local view, inside: row 1)
 	seq.append_array([_sep(bar, "SepMode"), bar.get_node_or_null("TalosUndo"), bar.get_node_or_null("TalosRedo"), _sep(bar, "SepUndo"),
-		clip, _sep(bar, "SepTools"), bar.find_child("CodeActions", true, false), bar.find_child("ModelActions", true, false),
-		_sep(bar, "SepActs"), more, _fps_slot(bar), holder])
+		pt0, _sep(bar, "SepView"), clip if row2 == null else _fill(bar), _sep(bar, "SepTools"), bar.find_child("CodeActions", true, false),
+		bar.find_child("ModelActions", true, false), _sep(bar, "SepActs"), more, _fps_slot(bar), holder])
+	if row2 != null:
+		for c in [sel_grp, _sep(row2, "SepSelect"), clip]:
+			if c == null:
+				continue
+			if c.get_parent() != row2:
+				if c.get_parent():
+					c.get_parent().remove_child(c)
+				row2.add_child(c)
+		if sel_grp:
+			row2.move_child(sel_grp, 0)
+			row2.move_child(row2.get_node("SepSelect"), 1)
+		row2.move_child(clip, row2.get_child_count() - 1)
+	elif sel_grp:
+		picks.push_front(sel_grp)
 	var i := 0
 	for c in seq:
 		if c == null or not is_instance_valid(c):
@@ -226,6 +266,12 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 				_to_holder(c, holder, "ModelActions")
 	# (the proportional group - its falloff and radius aren't buttons More could list - first in the tools' row after
 	# the generator's: what's last goes into More first)
+	# The view toggles (ground, bones, wireframe) one drop-down among the view's items.
+	if pt0 is Control:
+		var vt: Array = [pt0.get_node_or_null("Ground"), pt0.get_node_or_null("Bones"), ed.call("_tool_btn", "Wireframe") if ed.has_method("_tool_btn") else null]
+		vt = vt.filter(func(b): return b is Button and is_instance_valid(b))
+		if vt.size() >= 2:
+			BG.make(pt0, "ViewToggles", vt, "Show", false, 1)
 	if tb:
 		var at := 0
 		var pt := tb.get_node_or_null("PreviewTools")
@@ -256,6 +302,36 @@ static func _holder(bar: Control) -> Control:
 		h.visible = false   # (out of sight: More's menu presses them - their tooltips, keys and states as they are)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return h
+
+
+const BAR_GROUP := "res://scripts/editor/morpheas/bar_group.gd"
+
+
+## The bar's second row (the mode's tools) under it - null where the bar isn't in a column (it stays one row).
+static func _row2(bar: Control) -> HBoxContainer:
+	var col := bar.get_parent()
+	if not col is VBoxContainer:
+		return null
+	var r := col.get_node_or_null("TopToolbar2") as HBoxContainer
+	if r == null:
+		r = HBoxContainer.new()
+		r.name = "TopToolbar2"
+		col.add_child(r)
+	r.add_theme_constant_override("separation", 6)
+	if r.get_index() != bar.get_index() + 1:
+		col.move_child(r, bar.get_index() + 1)
+	return r
+
+
+## Row 1's stretch (where the tools' row was before the second row): the file actions, More and the FPS at its end.
+static func _fill(bar: Control) -> Control:
+	var f := bar.get_node_or_null("BarFill") as Control
+	if f == null:
+		f = Control.new()
+		f.name = "BarFill"
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return f
 
 
 ## More: the least used and the tools that didn't fit (morpheas_link.gd fills its menu when it opens).
@@ -367,7 +443,7 @@ static func _one_line(note: Variant) -> void:
 # --- Sizes: one rule for every control of the bar ----------------------------------------------------------
 
 ## The sizes fit() gives (a control fitted to other sizes is fitted again).
-const FIT := "56/40/260/a"
+const FIT := "36/26/260/d"
 ## The other drop-downs' width (the falloff's...): all one.
 const DROP_W := 260
 ## At their own widths and text (the user's call, 2026-12-10), the bar's height: the tools' drop-down (TalosNav's) and the
@@ -378,7 +454,8 @@ const OWN_SIZE := ["TalosTitle", "ModePick"]
 ## Every control of the bar fitted (fit()) - the tools' row and More's kept ones too. Run by apply() and each frame by
 ## tick(): a control added to the bar later fits by itself.
 static func _size(m: Control, bar: HBoxContainer) -> void:
-	for c in bar.get_children():
+	var r2 := bar.get_parent().get_node_or_null("TopToolbar2") if bar.get_parent() else null
+	for c in bar.get_children() + (r2.get_children() if r2 else []):
 		if c is Control:
 			fit(c as Control)
 
@@ -476,7 +553,7 @@ static func _own_size(d: Button) -> void:
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		d.remove_theme_stylebox_override(st)
 	if d.name == "TalosTitle":
-		d.add_theme_font_size_override("font_size", TalosNav.TITLE_PX)
+		d.add_theme_font_size_override("font_size", TITLE_PX)
 		if d.has_meta("arrow_room"):   # (its arrow's room: TalosNav's own, made again on the theme's boxes)
 			for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 				var sb := d.get_theme_stylebox(st)
@@ -486,19 +563,26 @@ static func _own_size(d: Button) -> void:
 					d.add_theme_stylebox_override(st, sb)
 		if not d.disabled:
 			TalosNav.set_title(d, d.text)
+		var tic := TalosNav.big_icon(TalosNav.tool_icon(d.text), ICON_PX)   # (the bar's glyph size, not the header's)
+		if tic:
+			d.icon = tic
+		d.add_theme_constant_override("icon_max_width", ICON_PX)
+		var tar := d.get_node_or_null("Arrow") as TextureRect
+		if tar:
+			tar.texture = TalosNav.big_icon("down", 16)
 	else:   # (the mode's: its text as big as the tools' drop-down's, its icons to match - as wide as that text needs)
-		d.add_theme_font_size_override("font_size", TalosNav.TITLE_PX)
-		EditorIcons.compact(d, 6)
+		d.add_theme_font_size_override("font_size", TITLE_PX)
+		EditorIcons.compact(d, 2)
 		if d is OptionButton:
 			var ob := d as OptionButton
 			var icons := ["m_object", "m_edit"]
 			var names := ["Object", "Edit"]   # (short: the drop-down as wide as "Object" needs - ECurves names them so too)
 			for i in mini(ob.item_count, icons.size()):
 				ob.set_item_text(i, names[i])
-				var ic := TalosNav.big_icon(icons[i], TalosNav.TITLE_PX + 6)
+				var ic := TalosNav.big_icon(icons[i], ICON_PX)
 				if ic:
 					ob.set_item_icon(i, ic)
-			ob.get_popup().add_theme_font_size_override("font_size", TalosNav.TITLE_PX)
+			ob.get_popup().add_theme_font_size_override("font_size", TITLE_PX)
 			# (the tools' drop-down's arrow - TalosNav's, its size and place - for the OptionButton's own small one)
 			var none := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 			ob.add_theme_icon_override("arrow", ImageTexture.create_from_image(none))
@@ -516,10 +600,17 @@ static func _own_size(d: Button) -> void:
 				arrow.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 				arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				ob.add_child(arrow)
-			arrow.texture = TalosNav.big_icon("down", 20)
+			arrow.texture = TalosNav.big_icon("down", 16)
 			arrow.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 			arrow.offset_left = -TalosNav.ARROW_W
 			arrow.offset_right = -6
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:   # (thin above and below: BAR_H tall)
+		var sb := d.get_theme_stylebox(st)
+		if sb and (sb.content_margin_top > 2.0 or sb.content_margin_bottom > 2.0):
+			sb = sb.duplicate()
+			sb.content_margin_top = 2
+			sb.content_margin_bottom = 2
+			d.add_theme_stylebox_override(st, sb)
 
 
 static func _strips(m: Control) -> void:
@@ -537,12 +628,20 @@ static func _strips(m: Control) -> void:
 ## The tools' row laid out in its clip: one line (what wraps is out of sight - More lists it).
 static func tick(m: Control) -> void:
 	_one_line(m.get("_note"))
+	var top := m.find_child("TopToolbar", true, false) as Control
+	var pt := m.find_child("PreviewTools", true, false) as Control
+	if top and pt and pt.get_parent() != top and top.get_node_or_null("SepView"):   # (the view's items: row 1, whoever moved them)
+		pt.get_parent().remove_child(pt)
+		top.add_child(pt)
+		top.move_child(pt, top.get_node("SepView").get_index())
 	_edit_needs_selection(m)
 	var bar := m.find_child("TopToolbar", true, false) as Control
-	var clip := bar.get_node_or_null("ToolsClip") as Control if bar else null
+	var clip := m.find_child("ToolsClip", true, false) as Control if bar else null
 	if clip == null or clip.get_child_count() == 0:
 		return
 	_size(m, bar as HBoxContainer)   # (the one rule, each frame: what's added later fits too)
+	if clip.custom_minimum_size.y != BAR_H:
+		clip.custom_minimum_size = Vector2(BAR_H, BAR_H)
 	var tb := clip.get_child(0) as Control
 	var want := Vector2(clip.size.x, maxf(tb.get_combined_minimum_size().y, BAR_H))
 	if tb.size != want or tb.position != Vector2.ZERO:
@@ -554,7 +653,7 @@ static func tick(m: Control) -> void:
 static func hidden_tools(m: Control) -> Array:
 	var out: Array = []
 	var bar := m.find_child("TopToolbar", true, false) as Control
-	var clip := bar.get_node_or_null("ToolsClip") as Control if bar else null
+	var clip := m.find_child("ToolsClip", true, false) as Control if bar else null
 	if clip == null or clip.get_child_count() == 0:
 		return out
 	var tb := clip.get_child(0) as Control
@@ -567,4 +666,8 @@ static func hidden_tools(m: Control) -> Array:
 					out.append(k)
 		elif c is Button and (c as Control).position.y >= BAR_H * 0.5:
 			out.append(c)
-	return out
+	# (a drop-down out of sight: its buttons listed one by one - bar_group.gd)
+	var flat: Array = []
+	for b in out:
+		flat.append_array(load(BAR_GROUP).held(b) if (b as Node).has_node("Held") else [b])
+	return flat

@@ -246,8 +246,13 @@ func test_reroll_keeps_the_layer() -> void:
 	var ready := func(): return m._task < 0 and not m._want and MECM.root_of(m.model.ed) != null and not MECM.busy(m.model.ed)
 	check(await _wait(ready, 900), "the crate built")
 	var ed: Control = m.model.ed
-	var body: Node3D = MECM.layers(ed)[0]
-	var lid: Node3D = MECM.layers(ed)[1]
+	var by_id := func(id: String) -> Node3D:
+		for q in MECM.tree_layers(MECM.root_of(ed)):
+			if str(MECM.info(q).get("id", "")) == id:
+				return q
+		return null
+	var body: Node3D = by_id.call("body")
+	var lid: Node3D = by_id.call("part:lid")
 	var objs: Array = MECM.unit_objects(body)   # (with its sub-layers' - posts and roundels grouped by kind)
 	var named := func(n: String) -> MeshInstance3D: return objs.filter(func(q): return str(MECM.eco(q).get("name", "")).begins_with(n)).front()
 	var shell: MeshInstance3D = named.call("shell")
@@ -275,12 +280,12 @@ func test_reroll_keeps_the_layer() -> void:
 	var ecm: Dictionary = MECM.to_ecm(r)
 	var EM: GDScript = load("res://scripts/world/ecurve/ec_model.gd")
 	var f := func(id: String) -> Dictionary: return (EM.find(ecm, id) as Dictionary).get("object", {})
-	check(not MECM.unit_objects(MECM.layers(ed)[0]).has(post), "a new build (new nodes)")
+	check(not MECM.unit_objects(by_id.call("body")).has(post), "a new build (new nodes)")
 	check(absf(((f.call(pid) as Dictionary).get("xf", Transform3D()) as Transform3D).origin.y - post_y) < 0.001, "the post moved as much again")
 	check(int((f.call(rid) as Dictionary).get("state", 0)) == 2, "the roundel negative again")
 	check(int((f.call(sid) as Dictionary).get("level", 0)) == 3 and bool((f.call(sid) as Dictionary).get("hidden", false)), "the shell's level and its eye kept")
 	check(not (f.call("mine/box") as Dictionary).is_empty() and str((f.call("mine/box") as Dictionary).get("gen", "x")) == "", "your object in your layer kept")
-	check(is_equal_approx(float(MECM.info(MECM.layers(ed).filter(func(l): return str(MECM.info(l)["id"]) == "part:lid")[0]).get("weight", 1.0)), 0.4), "the lid's weight kept")
+	check(is_equal_approx(float(MECM.info(by_id.call("part:lid")).get("weight", 1.0)), 0.4), "the lid's weight kept")
 	ed.dirty = false
 	m.free()
 

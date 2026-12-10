@@ -172,7 +172,8 @@ func _dock_fps() -> void:
 	var lw: float = load(BAR).FPS_LABEL_W
 	_offsets(label, r.position.x - vw, r.position.x + lw - vw, r.position.y, r.end.y)
 	_offsets(graph, r.position.x + lw + 4.0 - vw, r.end.x - vw, r.position.y, r.end.y)
-	if label.autowrap_mode != TextServer.AUTOWRAP_WORD or label.vertical_alignment != VERTICAL_ALIGNMENT_CENTER:
+	if label.autowrap_mode != TextServer.AUTOWRAP_WORD or label.vertical_alignment != VERTICAL_ALIGNMENT_CENTER \
+			or label.get_theme_font_size("font_size") != int(load(BAR).FPS_PX):
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD   # (two lines: the frames a second over the frame time)
 		label.add_theme_font_size_override("font_size", int(load(BAR).FPS_PX))

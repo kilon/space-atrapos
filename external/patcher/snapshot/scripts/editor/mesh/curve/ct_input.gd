@@ -104,7 +104,9 @@ func view_input(e: InputEvent) -> bool:
 				return true
 			return false   # (off the selection: the view pans - the editor's; a click: cancels)
 		if not _drag.is_empty() and int(_drag.get("btn", 0)) == MOUSE_BUTTON_RIGHT:
-			_drag = {}   # (a right-click on the selection: nothing runs - nothing to cancel)
+			_drag = {}   # (a right-click on the selection, no drag: the icon menu)
+			if ed.has_method("menu"):
+				ed.menu(mb.position)
 			return true
 	return false
 

@@ -171,7 +171,8 @@ func plan(kind: String, name: String, mat: Material, v: Variant, check := false)
 		return {"ok": false, "why": str(loc)}
 	if kind != "shader" or not mat is ShaderMaterial:
 		return {"ok": false, "why": "set by the game's code outside %s" % src_path.get_file()}
-	var orig: Material = mat.get_meta("morpheas_orig", mat)
+	var om: Variant = mat.get_meta("morpheas_orig", mat)   # (the Materials tab keeps a Dictionary of first values there)
+	var orig: Material = om if om is Material else null
 	if orig is ShaderMaterial and (orig as ShaderMaterial).get_shader_parameter(name) != null:
 		return {"ok": false, "why": "set by the game's code outside %s (where the material is made)" % src_path.get_file()}
 	if sampler:

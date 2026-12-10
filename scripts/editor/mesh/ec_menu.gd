@@ -1,0 +1,352 @@
+extends RefCounted
+## The viewport's right-click icon menu (back 2026-12-10, the user: "bring back the right click icon menu as it was" - as it
+## was in patch 0069): a right click without a drag unrolls it from the click - rows of icon tools by kind (Select,
+## Transform, Add, Extrude & cut, Merge & delete, Shape, Normals, Symmetry, Rig, Object, View), only what can run now.
+## Its tools are today's: ECurve objects' from the action registry (ec_actions.gd - quads only), a mesh object's Edit
+## mode its own; no knife, modifiers or conversion. A right drag still turns the selection, both buttons scale.
+## No class name (live reload): `load("res://scripts/editor/mesh/ec_menu.gd").open(ed, at)`; the menu node is ed's
+## member `_menu` (kept from before).
+
+const PATH := "res://scripts/editor/mesh/ec_menu.gd"
+const ACTIONS := "res://scripts/editor/ecurve/ec_actions.gd"
+
+## The categories of operations, in order: [name, the tools' names in it (a name matches by its start)]. In none: "Other".
+const MENU_CATS := [
+	["Select", ["Object mode", "Edit mode", "Auto select", "Vertex select", "Edge select", "Face select", "Select", "Invert selection", "Material island"]],
+	["Transform", ["Move", "Turn", "Scale", "Smart axis move", "Perspective move", "Show the gizmo", "Hide the gizmo", "Snap"]],
+	["Add", ["Add ", "Duplicate"]],
+	["Extrude & cut", ["Extrude", "Inset", "Loop cut", "Bevel", "Subdivide", "Bridge", "Grid fill"]],
+	["Merge & delete", ["Merge", "Weld", "Dissolve", "Collapse", "Delete"]],
+	["Shape", ["Spherize", "Curve deform", "Flatten", "Straight edge", "Arc edge", "Curve edge", "Auto-smooth", "Sharp edge", "Seam"]],
+	["Normals", ["Flip normals", "Recalculate normals"]],
+	["Symmetry", ["Symmetry", "Symmetrize", "Apply mirror", "Proportional editing", "Falloff", "Connected only"]],
+	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
+	["Object", ["Rename", "Hide / show", "Revert"]],
+	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Show triangles", "Show faces"]],
+]
+
+
+## An item: [icon, name, keys, tip, Callable, enabled].
+static func _it(icon: String, name: String, key: String, tip: String, cb: Callable, on: bool) -> Array:
+	return [icon, name, Keybinds.ref(key) if key != "" else "", tip, cb, on]
+
+
+## `ed`'s method `m` (with `args`) as an item - left out quietly where the editor has no such method.
+static func _m(ed: Object, icon: String, name: String, key: String, tip: String, m: String, args := [], on := true) -> Array:
+	if not ed.has_method(m):
+		return []
+	return _it(icon, name, key, tip, Callable(ed, m).bindv(args), on)
+
+
+## The registry's entries for `place` / `mode` as items (their own icons, names, keys, tips; run through the registry).
+static func _actions(ct: Object, places: Array, mode: String) -> Array:
+	var A: GDScript = load(ACTIONS)
+	var out: Array = []
+	var seen := {}
+	for p in places:
+		for e: Array in A.for_place(p, mode):
+			var id := str(e[A.ID])
+			if seen.has(id) or id == "ec_snap":
+				continue
+			seen[id] = true
+			out.append([str(e[A.ICON]), str(e[A.LABEL]), Keybinds.ref(str(e[A.KEY])) if str(e[A.KEY]) != "" else "", str(e[A.TIP]),
+				Callable(A, "run").bind(id, ct), bool((e[A.ENABLED] as Callable).call(ct))])
+	return out
+
+
+## Every group for what's going on now: [[item...]...].
+static func groups(ed: Control, at: Vector2) -> Array:
+	var ct: Object = ed.get("curve_tools")
+	var gs: Array = []
+	var part: Variant = ed.get("part")
+	var has: bool = part != null and is_instance_valid(part)
+	var rig: bool = ed.has_method("_rig") and not (ed.call("_rig") as Dictionary).is_empty()
+	if str(ed.get("mode")) == "edit":   # (a mesh object's own Edit mode)
+		var any: bool = not (ed.call("selected_points") as PackedInt32Array).is_empty()
+		gs.append([
+			_m(ed, "m_object", "Object mode", "ec_edit_mode", "Back to whole objects.", "toggle_edit"),
+			_m(ed, "m_auto_select", "Auto select", "ec_auto", "A click picks what's under the mouse: a point, else an edge, else the face.", "set_kind", [3]),
+			_m(ed, "m_vertex", "Vertex select", "ec_vertex", "Pick vertices.", "set_kind", [0]),
+			_m(ed, "m_edge", "Edge select", "ec_edge", "Pick edges.", "set_kind", [1]),
+			_m(ed, "m_face", "Face select", "ec_face", "Pick faces.", "set_kind", [2]),
+			_m(ed, "m_sel_all", "Select all", "ec_select_all", "Selects everything.", "select_all", [true]),
+			_m(ed, "m_sel_none", "Select none", "ec_deselect_all", "Clears the selection.", "select_all", [false]),
+			_m(ed, "m_sel_invert", "Invert selection", "", "Selects what isn't, and the other way round.", "_invert_selection"),
+			_m(ed, "m_spherize", "Spherize", "ec_spherize", "The selected points pushed onto a sphere round their middle (the mouse sets how far).", "spherize"),
+			_m(ed, "m_sel_material", "Material island", "ec_select_island", "Every face joined to the selected ones that has the same material.", "select_material_island"),
+			_m(ed, "m_move", "Move", "ec_move", "Moves the selection with the mouse (X / Y / Z: along an axis).", "begin_transform", ["G"], any),
+			_m(ed, "m_rotate", "Turn", "ec_rotate", "Turns the selection with the mouse.", "begin_transform", ["R"], any),
+			_m(ed, "m_scale", "Scale", "ec_scale", "Scales the selection with the mouse.", "begin_transform", ["S"], any),
+			_m(ed, "m_extrude", "Extrude", "ec_extrude", "Pulls new faces out of the selected ones, then moves them.", "extrude", [], any),
+			_m(ed, "m_subdivide", "Subdivide", "", "Splits the selected faces in four.", "subdivide", [], any),
+			_m(ed, "m_dissolve", "Dissolve", "ec_dissolve_loop", "Points: the faces round each one made one; edges: the faces either side made one.", "dissolve_selected", [], any),
+			_m(ed, "m_merge", "Merge", "ec_weld", "Joins the selected points into one at their centre.", "merge_selected", [], any),
+			_m(ed, "delete", "Delete", "ec_delete", "Removes the selection.", "delete_selected", [], any),
+			_m(ed, "m_flip", "Flip normals", "", "Turns the selected faces the other way.", "flip_normals", [], any),
+			_m(ed, "m_normals", "Recalculate normals", "", "Points the faces outward again and smooths their shading.", "recalc_normals"),
+		])
+		var mo: Variant = ed.get("mesh_ops")
+		if mo is Object and (mo as Object).has_method("menu_items"):
+			gs.append(((mo as Object).call("menu_items") as Array).filter(func(it): return not str(it[1]).begins_with("Knife")))
+	elif ct != null and bool(ct.get("ec_edit")):   # (an ECurve object's Edit mode: the registry's tools)
+		var sel := [
+			_it("m_object", "Object mode", "ec_edit_mode", "Back to whole ECurve objects.", Callable(ct, "set_edit_mode").bind(false), true),
+			_it("m_vertex", "Vertex select", "ec_vertex", "Pick vertices.", Callable(ct, "set_edit_kind").bind(0), true),
+			_it("m_edge", "Edge select", "ec_edge", "Pick edges.", Callable(ct, "set_edit_kind").bind(1), true),
+			_it("m_face", "Face select", "ec_face", "Pick faces.", Callable(ct, "set_edit_kind").bind(2), true),
+			_it("m_auto_select", "Auto select", "ec_auto", "A click picks a vertex, again its edge, then a face.", Callable(ct, "set_edit_kind").bind(3), true),
+			_it("m_sel_all", "Select all", "ec_select_all", "Selects everything.", Callable(ct, "edit_select_all").bind(true), true),
+			_it("m_sel_none", "Select none", "ec_deselect_all", "Clears the selection.", Callable(ct, "edit_select_all").bind(false), true),
+		]
+		var any: bool = bool(ct.call("has_selection"))
+		for k in [["m_move", "Move", "ec_move", "G"], ["m_rotate", "Turn", "ec_rotate", "R"], ["m_scale", "Scale", "ec_scale", "S"]]:
+			sel.append(_it(k[0], k[1], k[2], "%s the selection with the mouse (X / Y / Z: along an axis)." % k[1].replace("Turn", "Turns").replace("Move", "Moves").replace("Scale", "Scales"),
+				Callable(ed, "begin_transform").bind(k[3]), any))
+		gs.append(sel)
+		gs.append(_actions(ct, ["toolbar", "edge_menu"], "edit"))
+	else:   # (Object mode: what's done to whole objects, adding them)
+		gs.append([
+			_m(ed, "m_tpose", "T-pose" + (" off" if ed.has_method("is_tposed") and bool(ed.call("is_tposed")) else ""), "ec_tpose", "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", "toggle_tpose", [], rig),
+			_m(ed, "m_weapons", "Hide weapons" if bool(ed.get("weapons_shown")) else "Show weapons", "ec_weapons", "The model's weapons hidden or shown (still saved).", "set_weapons", [not bool(ed.get("weapons_shown"))], rig),
+			_m(ed, "m_move", "Move", "ec_move", "Moves the ECurve object with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).", "begin_transform", ["G"], has),
+			_m(ed, "m_rotate", "Turn", "ec_rotate", "Turns the ECurve object with the mouse (X / Y / Z: about an axis).", "begin_transform", ["R"], has),
+			_m(ed, "m_scale", "Scale", "ec_scale", "Scales the ECurve object with the mouse (X / Y / Z: along an axis).", "begin_transform", ["S"], has),
+			_it("m_edit", "Edit mode", "ec_edit_mode", "The selected objects' vertices, edges and faces (1 / 2 / 3).", Callable(ct, "set_edit_mode").bind(true), has),
+			_it("eye_off" if has and (part as Node3D).visible else "visible", "Hide / show ECurve object", "", "Hides the ECurve object in the view (or shows it again).", Callable(load(PATH), "_toggle_shown").bind(ed), has),
+			_m(ed, "m_bind_auto", "Auto-bind to the skeleton", "", "Skins the ECurve object to the character's skeleton: each vertex to its nearest bones.", "bind_part", [], has and ed.has_method("_can_bind") and bool(ed.call("_can_bind"))),
+			_m(ed, "unlock", "Unbind", "", "Lets the ECurve object go of the skeleton: it stays where it's drawn now.", "unbind_part", [], has and (part as Node).has_meta("bound_part")),
+		])
+		gs.append(_actions(ct, ["toolbar", "layers_object"], "object"))
+	gs.append([
+		_m(ed, "m_move_smart", "Smart axis move", "", "Dragging the selection moves it along its own axis the drag goes.", "set_move_mode", ["smart"], str(ed.get("move_mode")) != "smart"),
+		_m(ed, "m_move_persp", "Perspective move", "", "Dragging the selection moves it over the plane you're looking at, snapping to its axes.", "set_move_mode", ["perspective"], str(ed.get("move_mode")) != "perspective"),
+		_m(ed, "m_gizmo", "Hide the gizmo" if bool(ed.get("gizmo_on")) else "Show the gizmo", "ec_gizmo", "The move / turn / scale handles on the selection.", "toggle_gizmo"),
+		_m(ed, "m_frame", "Frame selected", "ec_frame_selected", "Centres the view on the selection.", "frame_selected"),
+		_m(ed, "m_frame_all", "Frame all", "ec_frame_all", "The whole model in view.", "frame_all"),
+		_it("m_front", "Front view", "ec_view_front", "From the front.", Callable(ed.get("view"), "set_view").bind("front"), true),
+		_it("m_side", "Side view", "ec_view_side", "From the right side.", Callable(ed.get("view"), "set_view").bind("side"), true),
+		_it("m_top", "Top view", "ec_view_top", "From above.", Callable(ed.get("view"), "set_view").bind("top"), true),
+		_it("m_ortho", "Perspective / orthographic", "ec_ortho", "Flat or in perspective.", Callable(load(PATH), "_toggle_ortho").bind(ed), true),
+	])
+	return gs.map(func(g): return (g as Array).filter(func(it): return not (it as Array).is_empty()))
+
+
+static func _toggle_shown(ed: Control) -> void:
+	var p: Variant = ed.get("part")
+	if p is Node3D and is_instance_valid(p):
+		(p as Node3D).visible = not (p as Node3D).visible
+		if ed.has_method("_fill_parts"):
+			ed.call("_fill_parts")
+		ed.get("view").call("request")
+
+
+static func _toggle_ortho(ed: Control) -> void:
+	var v: Object = ed.get("view")
+	v.set("ortho", not bool(v.get("ortho")))
+	v.call("update_camera")
+
+
+## The menu at `at` (the view's point), unrolling from there. In Object mode the object under the mouse picked first.
+static func open(ed: Control, at: Vector2) -> PopupPanel:
+	var ct: Object = ed.get("curve_tools")
+	if str(ed.get("mode")) == "object" and not (ct != null and bool(ct.get("ec_edit"))):
+		var p: Variant = ed.call("_pick_part", at)
+		if p != null and not p in (ed.call("selected_parts") as Array):
+			ed.call("select_part", p)
+	var old: Variant = ed.get("_menu")
+	if old is PopupPanel and is_instance_valid(old):
+		(old as Node).queue_free()
+	var menu := PopupPanel.new()
+	menu.name = "MeshMenu"
+	ed.set("_menu", menu)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	menu.add_child(box)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 4)
+	page.name = "Page"
+	box.add_child(page)
+	_page(ed, page, groups(ed, at))
+	ed.add_child(menu)
+	# (where it fits: its size measured, then kept inside the window - shifted left / up from the edges)
+	var sz := Vector2(menu.get_contents_minimum_size())
+	var win := ed.get_viewport().get_visible_rect().size
+	var pos: Vector2 = (ed.get("view") as Control).get_global_rect().position + at
+	pos.x = clampf(pos.x, 4.0, maxf(4.0, win.x - sz.x - 4.0))
+	pos.y = clampf(pos.y, 4.0, maxf(4.0, win.y - sz.y - 4.0))
+	menu.popup(Rect2i(Vector2i(pos), Vector2i(sz)))
+	var S: GDScript = load(PATH)
+	Callable(S, "_fit").call_deferred(ed)   # (again with its real size, once it's laid out)
+	menu.popup_hide.connect(Callable(S, "_hidden").bind(ed, menu))
+	# (a glint running round its edge - on the panel's own border, out past the content's margins)
+	var shine: Control = load("res://scripts/ui/edge_shine.gd").call("add_to", menu)
+	var sb := menu.get_theme_stylebox("panel")
+	if sb and shine:
+		shine.set("inset", 1.5 - sb.get_margin(SIDE_LEFT))
+	Callable(S, "_unroll").call_deferred(ed, menu)   # (unfolds from where you clicked, once it has its size)
+	return menu
+
+
+## One page: its groups sorted into categories (MENU_CATS) - each a row: its name, its icons. Only what can run now.
+static func _page(ed: Control, box: VBoxContainer, groups: Array) -> void:
+	var by_cat := {}
+	for g in groups:
+		for it in g:
+			if not bool(it[5]):
+				continue
+			var c := cat(str(it[1]))
+			if not by_cat.has(c):
+				by_cat[c] = []
+			(by_cat[c] as Array).append(it)
+	var grid := GridContainer.new()
+	grid.name = "Categories"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(grid)
+	var S: GDScript = load(PATH)
+	for c in MENU_CATS.map(func(e): return e[0]) + ["Other"]:
+		if not by_cat.has(c):
+			continue
+		var l := Label.new()
+		l.name = "Cat_" + str(c).validate_node_name()
+		l.text = c
+		l.add_theme_font_size_override("font_size", 14)
+		l.modulate = Color(1, 1, 1, 0.65)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		l.custom_minimum_size.y = 36
+		grid.add_child(l)
+		var row := HFlowContainer.new()
+		row.custom_minimum_size.x = 8 * 40
+		row.add_theme_constant_override("h_separation", 4)
+		row.add_theme_constant_override("v_separation", 4)
+		grid.add_child(row)
+		for it in by_cat[c]:
+			var b := Button.new()
+			b.icon = EditorIcons.get_icon(it[0])
+			IconAnim.attach(b, it[0])
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.custom_minimum_size = Vector2(36, 36)
+			b.focus_mode = Control.FOCUS_NONE
+			b.tooltip_text = EditorIcons.tip(it[1], it[2], it[3])
+			b.name = "Menu_" + str(it[1]).validate_node_name()
+			b.pressed.connect(Callable(S, "_pressed").bind(ed, it[4]))
+			row.add_child(b)
+
+
+static func _pressed(ed: Control, cb: Callable) -> void:
+	var m: Variant = ed.get("_menu")
+	if m is PopupPanel and is_instance_valid(m) and (m as Window).visible:
+		(m as Window).hide()   # (folds shut as the tool starts - _hidden)
+	if cb.is_valid():
+		cb.call()
+
+
+## The category a tool named `name` is in.
+static func cat(name: String) -> String:
+	for e in MENU_CATS:
+		for k: String in e[1]:
+			if name.begins_with(k):
+				return e[0]
+	return "Other"
+
+
+## The menu kept inside the window, by its real size.
+static func _fit(ed: Control) -> void:
+	var m: Variant = ed.get("_menu") if is_instance_valid(ed) else null
+	if not (m is PopupPanel) or not is_instance_valid(m) or not (m as Window).visible:
+		return
+	var w := m as Window
+	w.reset_size()
+	var win := ed.get_viewport().get_visible_rect().size
+	var p := Vector2(w.position)
+	var sz := Vector2(w.size)
+	p.x = clampf(p.x, 4.0, maxf(4.0, win.x - sz.x - 4.0))
+	p.y = clampf(p.y, 4.0, maxf(4.0, win.y - sz.y - 4.0))
+	w.position = Vector2i(p)
+
+
+## (opening) A window can't be drawn smaller than what's in it - so a stand-in panel in its look and place unrolls down
+## from the top while the menu's own panel waits see-through and its icons fold open row by row and fade in.
+static func _unroll(ed: Control, m: PopupPanel) -> void:
+	if not is_instance_valid(ed) or not is_instance_valid(m) or not m.visible:
+		return
+	_fit(ed)
+	var sb := m.get_theme_stylebox("panel")
+	var box: Control = m.get_child(0) as Control if m.get_child_count() > 0 else null
+	m.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var ghost := Panel.new()
+	ghost.name = "MenuFoldIn"
+	ghost.top_level = true
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if sb:
+		ghost.add_theme_stylebox_override("panel", sb)
+	ghost.position = Vector2(m.position)
+	ghost.size = Vector2(m.size.x, 4)
+	ed.add_child(ghost)
+	var h := float(m.size.y)
+	if box:
+		box.pivot_offset = Vector2.ZERO
+		box.scale = Vector2(1, 0.02)
+		box.modulate.a = 0.0
+	var S: GDScript = load(PATH)
+	var ids := [ghost.get_instance_id(), m.get_instance_id(), box.get_instance_id() if box else 0]
+	var tw := ghost.create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_method(Callable(S, "_unroll_step").bind(ids, h), 0.0, 1.0, 0.5)
+	tw.tween_callback(Callable(S, "_unroll_end").bind(ids))
+
+
+static func _unroll_step(f: float, ids: Array, h: float) -> void:
+	var ghost := instance_from_id(ids[0]) as Control
+	var m := instance_from_id(ids[1]) as Window
+	var box := instance_from_id(ids[2]) as Control if int(ids[2]) != 0 else null
+	if ghost:
+		ghost.size = Vector2(ghost.size.x, maxf(4.0, h * f))
+		if m:
+			ghost.position = Vector2(m.position)
+	if box:
+		box.scale = Vector2(1, maxf(0.02, f))
+		box.modulate.a = clampf(f * 1.5 - 0.3, 0.0, 1.0)
+
+
+static func _unroll_end(ids: Array) -> void:
+	var m := instance_from_id(ids[1]) as Window
+	if m:
+		m.remove_theme_stylebox_override("panel")
+	var box := instance_from_id(ids[2]) as Control if int(ids[2]) != 0 else null
+	if box:
+		box.scale = Vector2.ONE
+		box.modulate.a = 1.0
+	var ghost := instance_from_id(ids[0]) as Node
+	if ghost:
+		ghost.queue_free()
+
+
+## (closed - a tool picked, a click elsewhere, Esc) its fold played by a stand-in rolling up and fading, then gone.
+static func _hidden(ed: Control, m: PopupPanel) -> void:
+	if not is_instance_valid(m) or m.has_meta("closing") or m.is_queued_for_deletion() or not is_instance_valid(ed):
+		return
+	m.set_meta("closing", true)
+	var ghost := Panel.new()
+	ghost.name = "MenuFoldOut"
+	ghost.top_level = true
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := m.get_theme_stylebox("panel")
+	if sb:
+		ghost.add_theme_stylebox_override("panel", sb)
+	ghost.position = Vector2(m.position)
+	ghost.size = Vector2(m.size)
+	ed.add_child(ghost)
+	var tw := ghost.create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_method(Callable(load(PATH), "_fold_step").bind(ghost.get_instance_id(), float(m.size.y)), 1.0, 0.0, 0.4)
+	tw.tween_callback(ghost.queue_free)
+
+
+static func _fold_step(f: float, gid: int, h: float) -> void:
+	var ghost := instance_from_id(gid) as Control
+	if ghost:
+		ghost.size = Vector2(ghost.size.x, maxf(4.0, h * f))
+		ghost.modulate.a = clampf(f * 1.4, 0.0, 1.0)

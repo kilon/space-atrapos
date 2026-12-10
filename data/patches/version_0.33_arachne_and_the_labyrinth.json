@@ -3,7 +3,7 @@
  "id": "0.33",
  "title": "Arachne and the Labyrinth",
  "date": "2026-12-06",
- "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050). Then megaships, and the Labyrinth's mouth mended (patch 0051). Then the web's trees mended, and the 2D game's art put away (patch 0052). Then back on your feet nearby, and the Minotaur's hall mended (patch 0053). Then windows and Linux only: no web version (patch 0054). Then arms, spells and civic halls (patch 0055). Then the characters in code (patch 0056). Then ships to live in, rivers to sail (patch 0057). Then containers, arms and hover loaders (patch 0058). Then faster publishes, quiet windows (patch 0059). Then one fleet for all (patch 0060). Then hatches, doors and halls (patch 0061). Then palaces and hover vessels (patch 0062). Then smooth frames, quick loading (patch 0063). Then loading screens and a world that pauses (patch 0064). Then living cities (patch 0065). Then trade of the fields (patch 0066). Then freighters at the cities (patch 0067). Then loaders that give up a ship gone (patch 0068). Then morpheas reworked, every key yours (patch 0069). Then every model made of quads (patch 0070). Then layers within layers (patch 0071).",
+ "summary": "Version 0.33, \"Arachne and the Labyrinth\", is where the worlds grow teeth. It opens with Arachne - a giant spider shown by lightning in a gas giant's night, her 3D web full of captured ships, who can catch yours and spit acid that halves your shields - and the Labyrinth on Amnissos, a maze of dead ends in a mountain's cave with the Minotaur at its heart (patch 0049). Then the Labyrinth's mountain and its Minotaur (patch 0050). Then megaships, and the Labyrinth's mouth mended (patch 0051). Then the web's trees mended, and the 2D game's art put away (patch 0052). Then back on your feet nearby, and the Minotaur's hall mended (patch 0053). Then windows and Linux only: no web version (patch 0054). Then arms, spells and civic halls (patch 0055). Then the characters in code (patch 0056). Then ships to live in, rivers to sail (patch 0057). Then containers, arms and hover loaders (patch 0058). Then faster publishes, quiet windows (patch 0059). Then one fleet for all (patch 0060). Then hatches, doors and halls (patch 0061). Then palaces and hover vessels (patch 0062). Then smooth frames, quick loading (patch 0063). Then loading screens and a world that pauses (patch 0064). Then living cities (patch 0065). Then trade of the fields (patch 0066). Then freighters at the cities (patch 0067). Then loaders that give up a ship gone (patch 0068). Then morpheas reworked, every key yours (patch 0069). Then every model made of quads (patch 0070). Then layers within layers (patch 0071). Then two-row toolbar, grouped layers (patch 0072).",
  "patches": [
   "0049",
   "0050",
@@ -27,7 +27,8 @@
   "0068",
   "0069",
   "0070",
-  "0071"
+  "0071",
+  "0072"
  ],
  "steps": [
   {
@@ -1916,6 +1917,58 @@
       265
      ],
      "text": "By the numbers",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    }
+   ]
+  },
+  {
+   "patch": "0072",
+   "title": "Patch 0072 - Two-row toolbar, grouped layers",
+   "text": "Morpheas's top toolbar is now two clean rows of 36 px buttons: the mode, gizmo, snap, undo and view items on the first, the select modes and the mode's tools on the second. Related tools fold into drop-downs - one Add for every primitive, the edit tools by kind, the view toggles - while the four select modes stay separate buttons, and the right-click icon menu is back as it was.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0072\nTwo-row toolbar, grouped layers",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Morpheas toolbar: two rows, drop-d",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "Layers named for the asset, every ",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "The files",
      "color": "purple",
      "size": 15,
      "delay": 0.6

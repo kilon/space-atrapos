@@ -596,8 +596,12 @@ func test_top_toolbar() -> void:
 	var names: Array = bar.get_children().map(func(c): return str(c.name))
 	check(names.find("TalosTitle") == 1 and names.find("ModePick") == 2, "the mode drop-down on the left, after the tools' (%s)" % str(names.slice(0, 4)))
 	check(names.find("GizmoToggle") > names.find("ModePick") and names.find("GizmoToggle") < names.find("TalosUndo"), "the gizmo beside the modes")
-	for n in ["MoreButton", "FpsSlot", "ToolsClip"]:
+	for n in ["MoreButton", "FpsSlot", "PreviewTools"]:
 		check(bar.get_node_or_null(n) != null, "%s in the bar" % n)
+	# Two rows (2026-12-10): the second under it - the select modes (one drop-down) and the tools' row.
+	var row2 := bar.get_parent().get_node_or_null("TopToolbar2") as HBoxContainer
+	check(row2 != null and row2.get_index() == bar.get_index() + 1 and row2.get_node_or_null("ToolsClip") != null and row2.get_node_or_null("SelectButtons") != null, "the second row: the select modes and the tools")
+	check(B.BAR_H == 36 and B.TITLE_PX >= Settings.MIN_FONT and B.TEXT_PX >= Settings.MIN_FONT, "the bar's size (36 px), the text still readable")
 	var sq := Vector2(B.BAR_H, B.BAR_H)
 	var seen := 0
 	for b: Button in bar.find_children("*", "Button", true, false):
@@ -606,7 +610,7 @@ func test_top_toolbar() -> void:
 		seen += 1
 		if b.name in B.OWN_SIZE:   # (the tools' drop-down and the mode's: their own sizes, the user's call)
 			check(b.custom_minimum_size.x < B.DROP_W and b.size.y == B.BAR_H, "%s: its own width, the bar's height %s" % [b.name, b.size])
-			check(b.get_theme_font_size("font_size") == TalosNav.TITLE_PX and b.size.x >= b.get_minimum_size().x, "%s: the tools' text size, not clipped" % b.name)
+			check(b.get_theme_font_size("font_size") == B.TITLE_PX and b.size.x >= b.get_minimum_size().x, "%s: the tools' text size, not clipped" % b.name)
 		elif b is OptionButton or (b is MenuButton and b.text != ""):
 			check(b.size.y == B.BAR_H and b.size.x == B.DROP_W, "%s: a drop-down %s" % [b.name, b.size])
 		else:
@@ -621,9 +625,13 @@ func test_top_toolbar() -> void:
 	# Edit mode: the select modes, after the mode drop-down.
 	m.model.ed.curve_tools.set_edit_mode(true)
 	await tree.process_frame
-	for n in ["VertexSelect", "EdgeSelect", "FaceSelect", "AutoSelectButton"]:
-		var b := bar.get_node_or_null(n) as Button
-		check(b != null and b.get_index() > bar.get_node("ModePick").get_index() and b.get_index() < bar.get_node("TalosUndo").get_index(), "%s beside the mode (%s)" % [n, str(m.find_children(n, "", true, false).map(func(x): return str(x.get_path())))])
+	var BG: GDScript = load("res://scripts/editor/morpheas/bar_group.gd")
+	var sg := row2.get_node("SelectButtons") as Control if row2 else null
+	check(sg != null and sg.get_children().map(func(x): return str(x.name)) == ["VertexSelect", "EdgeSelect", "FaceSelect", "AutoSelectButton"], "the select modes: four buttons in a row")
+	if sg:
+		for b: Button in sg.get_children():
+			check(b.size == Vector2(B.BAR_H, B.BAR_H) and b.toggle_mode, "%s: the bar's square, a toggle" % b.name)
+
 	m.model.ed.curve_tools.set_edit_mode(false)
 	# The ECurves tools (ec_actions' registry) in the tools' row: Edit mode's in Edit mode, Object mode's in Object mode -
 	# each the bar's square, shown or (what doesn't fit) in More.
@@ -634,20 +642,27 @@ func test_top_toolbar() -> void:
 	ct._sync_bar()
 	await tree.process_frame
 	await tree.process_frame
+	if sg:
+		(sg.get_node("FaceSelect") as Button).pressed.emit()
+		await tree.process_frame
+		check(ct.ec_kind == 2 and (sg.get_node("FaceSelect") as Button).button_pressed and not (sg.get_node("VertexSelect") as Button).button_pressed, "face select: the active one lit")
 	var tb: Control = m.model.ed._toolbar
 	var hid: Array = B.hidden_tools(m)
-	for id in ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel", "ec_bridge", "ec_grid_fill", "ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete", "ec_edge_sharp"]:
-		var b := tb.get_node_or_null("Act_" + id) as Button
-		check(b != null and b.visible and b.text == "" and b.custom_minimum_size == sq, "Edit mode: %s in the tools' row, the bar's square" % id)
-		if b != null:
-			var shown: bool = b.position.y < B.BAR_H * 0.5 and b.position.x + b.size.x <= (tb.get_parent() as Control).size.x + 0.5
-			check(shown or b in hid, "%s: shown, or in More" % id)
-	check(tb.get_node_or_null("Act_ec_add_box") == null, "Edit mode: no adding objects")
-	check(tb.get_node_or_null("Act_ec_extrude").get_index() < tb.get_node_or_null("Act_ec_delete").get_index(), "in the registry's order")
+	for gk in [["extrude", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel"]], ["fill", ["ec_bridge", "ec_grid_fill"]], ["merge", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]], ["edge", ["ec_edge_sharp"]]]:
+		var g := tb.get_node_or_null("Grp_" + str(gk[0])) as MenuButton
+		check(g != null and g.visible and g.custom_minimum_size == sq, "Edit mode: the %s drop-down in the tools' row, the bar's square" % gk[0])
+		if g != null:
+			var ids: Array = BG.held(g).map(func(x): return str(x.get_meta("action", "")))
+			check((gk[1] as Array).all(func(id): return id in ids), "%s holds %s (%s)" % [gk[0], str(gk[1]), str(ids)])
+			var shown: bool = g.position.y < B.BAR_H * 0.5 and g.position.x + g.size.x <= (tb.get_parent() as Control).size.x + 0.5
+			check(shown or (BG.held(g)[0] in hid), "%s: shown, or its tools in More" % gk[0])
+	check(tb.find_child("Act_ec_add_box", true, false) == null, "Edit mode: no adding objects")
+	check(tb.get_node("Grp_extrude").get_index() < tb.get_node("Grp_merge").get_index(), "in the registry's order")
 	ct.set_edit_mode(false)
 	ct._sync_bar()
 	await tree.process_frame
-	check(tb.get_node_or_null("Act_ec_add_box") != null and tb.get_node_or_null("Act_ec_extrude") == null, "Object mode: its own (add a box...), not Edit mode's")
+	var ga := tb.get_node_or_null("Grp_add") as MenuButton
+	check(ga != null and ga.icon == EditorIcons.get_icon("add") and BG.held(ga).size() == 5 and tb.find_child("Act_ec_extrude", true, false) == null, "Object mode: the add drop-down (box, sphere...), not Edit mode's")
 	ct.delete_objects()
 	# Edit mode only with something selected: Edit greyed out with nothing, back with a part picked.
 	var ed = m.model.ed
@@ -2074,21 +2089,28 @@ func test_layers_tool() -> void:
 	check(m.find_child("Sockets", true, false) == null and m.view.get("_socks") == null, "no Sockets switch, no snapping points drawn")
 	var r: Node3D = MECM.root_of(ed)
 	check(r != null and r.has_meta(MECM.GEN_META), "the scene is the look's ECurve model")
-	var ls: Array = MECM.layers(ed)
-	check_eq(ls.map(func(l): return str(MECM.info(l)["id"])), ["body", "part:lid"], "grouped: body + part:lid")
+	var tops: Array = MECM.layers(ed)
+	check(tops.size() == 1 and str(MECM.info(tops[0])["id"]) == "asset" and str(MECM.info(tops[0])["name"]) != "asset", "one top layer, named after the asset (%s)" % str(MECM.info(tops[0])["name"]))
+	var asset: Node3D = tops[0]
+	var ls: Array = MECM.sublayers(asset)
+	check_eq(ls.map(func(l): return str(MECM.info(l)["id"])), ["body", "part:lid"], "grouped: body + part:lid under it")
 	await _wait(func(): return L.rows().any(func(x): return x.get("node") == ls[1]), 120)   # (the tree catches up every quarter second)
 	var rows: Array = L.rows()
 	var lrows := rows.filter(func(x): return x["kind"] == "layer")
 	var orows := rows.filter(func(x): return x["kind"] == "object")
 	var subs: Array = MECM.tree_layers(ls[0])
 	check(subs.size() >= 2 and subs.all(func(q): return MECM.parent_layer(q) == ls[0]), "the body's posts and roundels grouped in sub-layers by kind")
-	check(lrows.size() == 2 + subs.size() and lrows[0]["node"] == ls[1] and lrows[1]["node"] == ls[0], "a row a layer (sub-layers nested), the top one first")
-	check(orows.size() == MECM.unit_objects(ls[0]).size() + MECM.objects(ls[1]).size(), "a row an object (%d)" % orows.size())
+	var n_layers: int = 1 + ls.size() + subs.size() + MECM.tree_layers(ls[1]).size()
+	check(lrows.size() == n_layers and lrows[0]["node"] == asset, "a row a layer (sub-layers nested), the asset's first")
+	var n_objs := 0
+	for q in [asset] + MECM.tree_layers(asset):
+		n_objs += MECM.objects(q).size()
+	check(orows.size() == n_objs, "a row an object (%d)" % orows.size())
 	check(orows.all(func(x): return x["state"] == 0 and not x["red"]), "every object neutral, none red")
 	check(L.weight_slider(ls[0]) != null, "a weight slider on a layer's row")
 	var body: Node3D = ls[0]
 	var objs: Array = MECM.unit_objects(body)
-	var shell: MeshInstance3D = MECM.objects(body)[0]
+	var shell: MeshInstance3D = objs.filter(func(q): return str(MECM.eco(q).get("name", "")).begins_with("shell")).front()
 	var post: MeshInstance3D = objs.filter(func(q): return str(MECM.eco(q).get("name", "")).begins_with("post")).front()
 	var posts: Node3D = MECM.layer_of(post)
 	check(posts != body and MECM.parent_layer(posts) == body, "a post in the body's Posts sub-layer")
@@ -2099,8 +2121,9 @@ func test_layers_tool() -> void:
 	# a state from the drop-down: the layer's booleans worked out live
 	L.set_state([shell], 1)
 	L.set_state([post], 2)
-	await _wait(func(): return MECM.bool_view(body) != null and not MECM.busy(ed), 900)
-	check(MECM.bool_view(body) != null, "positive + negative: the layer's booleans drawn")
+	var unit: Node3D = MECM.unit_of(body)
+	await _wait(func(): return MECM.bool_view(unit) != null and not MECM.busy(ed), 900)
+	check(MECM.bool_view(unit) != null, "positive + negative: the layer's booleans drawn")
 	check(await _wait(func(): return L.rows().filter(func(x): return x.get("node") == post).any(func(x): return x["state"] == 2), 120), "the drop-down shows it")
 	ed.undo()
 	ed.undo()
@@ -2141,12 +2164,13 @@ func test_layers_tool() -> void:
 	ed.undo()
 	check(is_equal_approx(float(MECM.info(ls[1]).get("weight", 1.0)), 1.0), "undo: 1 again")
 	# an edit, then Revert to generated
-	shell = MECM.objects(body)[0]
+	var shells: Node3D = MECM.layer_of(objs.filter(func(q): return str(MECM.eco(q).get("name", "")).begins_with("shell")).front())
+	shell = MECM.objects(shells)[0]
 	shell.position += Vector3(0, 0.2, 0)
 	check(MECM.edited(shell), "moved: edited")
-	check(L.revert([shell]) == 1 and not MECM.edited(MECM.objects(body)[0]), "Revert to generated")
+	check(L.revert([shell]) == 1 and not MECM.edited(MECM.objects(shells)[0]), "Revert to generated")
 	# the recipe: kept through a rebuild (another seed)
-	shell = MECM.objects(body)[0]
+	shell = MECM.objects(shells)[0]
 	var o: Dictionary = MECM.with(MECM.eco(shell), {"level": 4})
 	MECM.set_eco(shell, o)
 	var sid := str(o["id"])

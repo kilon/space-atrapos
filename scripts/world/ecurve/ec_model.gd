@@ -524,7 +524,7 @@ static func kind_of(name: String) -> String:
 	if keep.is_empty():
 		return ""
 	var k := "_".join(keep)
-	if k.ends_with("s"):
+	if k.ends_with("s") or (k.ends_with("ing") and k.length() >= 6 and not k.ends_with("wing") and not k.ends_with("spring") and not k.ends_with("string")) or k.ends_with("glass") or k.ends_with("armour") or k.ends_with("armor"):
 		return k
 	if k.ends_with("x") or k.ends_with("ch") or k.ends_with("sh"):
 		return k + "es"
@@ -533,65 +533,96 @@ static func kind_of(name: String) -> String:
 	return k + "s"
 
 
-## `ecm` grouped by kind (one helper for every look's model - Morpheas shows every port so): top layers of one kind
-## ("part:fins#L", "part:fins#R") under a group layer "group:fins" (no objects, no part - each stays its own part);
-## inside a layer, objects of one kind (two or more, not all of them) in a sub-layer "<layer>/<kind>" of the layer's
-## part. A group of one stays where it is. Objects keep their ids (recipes find them anywhere). In place; returns it.
-static func group_by_kind(ecm: Dictionary) -> Dictionary:
+## The groups an object's name puts it in, outer first: "Fittings_(thruster3)" -> ["Fittings", "Thrusters"],
+## "Plating_(rimR)" -> ["Plating", "Rims"], "Fins_(L)" / "fin_2_r" -> ["Fins"], "Hull" -> ["Hulls"]; [] - no name.
+static func group_path(name: String) -> PackedStringArray:
+	var s := name.trim_prefix("part:").trim_prefix("group:").get_slice("#", 0).get_file()
+	var outer := s
+	var inner := ""
+	var a := s.find("(")
+	if a >= 0:
+		outer = s.left(a)
+		inner = s.substr(a + 1).replace(")", "")
+	var ko := kind_of(_unside(outer))
+	var ki := kind_of(_unside(inner)) if inner != "" else ""
+	var out: PackedStringArray = []
+	if ko != "":
+		out.append(ko.capitalize())
+	if ki != "" and ki != ko:
+		out.append(ki.capitalize())
+	return out
+
+
+## A side glued on after a lowercase letter or a digit taken off ("rimR", "lamps2L" -> "rim", "lamps2").
+static func _unside(s: String) -> String:
+	var r := RegEx.new()
+	r.compile("(?<=[a-z0-9])[LR]$")
+	return r.sub(s.strip_edges().trim_suffix("_"), "")
+
+
+## `ecm` grouped (one helper for every look's model - Morpheas shows every port so): one top layer named after the
+## asset (`title`; id "asset") holding the look's layers; in each layer every object in a sub-layer of its group
+## ("<layer>/<group>", nested: Fittings > Thrusters - group_path), the layer's part kept; top layers of one kind
+## ("part:fins#L", "part:fins#R") under a group layer "group:fins". Objects keep their ids (recipes find them
+## anywhere). In place; returns it.
+static func group_by_kind(ecm: Dictionary, title := "") -> Dictionary:
 	var ls: Array = ecm.get("layers", [])
+	if not find_layer(ecm, "asset").is_empty():
+		return ecm   # (grouped already)
 	var out: Array = []
 	var has_kids := {}
 	for l in ls:
 		if str(l.get("parent", "")) != "":
 			has_kids[str(l["parent"])] = true
-	# objects within each layer (not one already nested by hand)
+	# every object of each layer (not one nested by hand) in its group's sub-layer
 	for l: Dictionary in ls:
 		out.append(l)
 		var lid := str(l.get("id", ""))
 		if has_kids.has(lid):
 			continue
-		var by := {}
-		var order: Array = []
+		var made := {}
+		var keep: Array = []
 		for o in l.get("objects", []):
-			var k := kind_of(str(o.get("name", o.get("id", ""))))
-			if k == "":
+			var gp := group_path(str(o.get("name", o.get("id", ""))))
+			if gp.is_empty():
+				keep.append(o)
 				continue
-			if not by.has(k):
-				by[k] = []
-				order.append(k)
-			(by[k] as Array).append(o)
-		var n: int = (l.get("objects", []) as Array).size()
-		for k in order:
-			var g: Array = by[k]
-			if g.size() < 2 or g.size() == n:
-				continue
-			var sub := layer(lid + "/" + k, k.capitalize(), g, {"part": str(l.get("part", "")), "parent": lid})
-			l["objects"] = (l["objects"] as Array).filter(func(o): return not o in g)
-			out.append(sub)
+			var parent := lid
+			var at := lid
+			for g in gp:
+				at += "/" + g.to_lower().replace(" ", "_")
+				if not made.has(at):
+					made[at] = layer(at, g, [], {"part": str(l.get("part", "")), "parent": parent})
+					out.append(made[at])
+				parent = at
+			(made[at]["objects"] as Array).append(o)
+		l["objects"] = keep
 	# top layers of one kind under a group
 	var tops := {}
-	var torder: Array = []
 	for l in out:
 		if str(l.get("parent", "")) != "" or str(l.get("id", "")) in ["body", "glass"]:
 			continue
 		var k := kind_of(str(l.get("id", "")))
-		if k == "":
-			continue
-		if not tops.has(k):
-			tops[k] = []
-			torder.append(k)
-		(tops[k] as Array).append(l)
+		if k != "":
+			if not tops.has(k):
+				tops[k] = []
+			(tops[k] as Array).append(l)
 	var final: Array = []
 	var placed := {}
+	if title != "":
+		final.append(layer("asset", title, [], {}))
 	for l in out:
 		var lid := str(l.get("id", ""))
-		var k := kind_of(lid) if str(l.get("parent", "")) == "" else ""
+		var top := str(l.get("parent", "")) == ""
+		var k := kind_of(lid) if top else ""
 		if k != "" and tops.has(k) and (tops[k] as Array).size() >= 2 and l in tops[k]:
 			var gid := "group:" + k
 			if not placed.has(gid) and find_layer({"layers": out}, gid).is_empty():
 				placed[gid] = true
-				final.append(layer(gid, k.capitalize(), [], {}))
+				final.append(layer(gid, k.capitalize(), [], {"parent": "asset"} if title != "" else {}))
 			l["parent"] = gid
+		elif top and title != "":
+			l["parent"] = "asset"
 		final.append(l)
 	ecm["layers"] = final
 	return ecm

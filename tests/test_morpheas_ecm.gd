@@ -250,7 +250,8 @@ func test_grouped_crate_meshes_the_same() -> void:
 	check("body/posts" in ids and "body/roundels" in ids, "the crate's posts and roundels each a sub-layer (%s)" % str(ids))
 	check_eq(ECM.parent_of(g, "body/posts"), "body", "under the body")
 	check(ECM.find_layer(g, "body/posts")["objects"].size() >= 2, "the posts together")
-	check_eq(ECM.find_layer(g, "body")["objects"].map(func(o): return ECM.kind_of(str(o["name"]))), ["shells"], "a group of one stays (the shell)")
+	check_eq(ECM.find_layer(g, "body")["objects"].size(), 0, "every object in a group's sub-layer (the shell too)")
+	check_eq(ECM.parent_of(ECM.group_by_kind(ECM.copy(gen), "Crate"), "body"), "asset", "the top layer: the asset's")
 	check_eq(_units(g), flat, "flatten: the same units, the same objects in the same places")
 	check_eq(ECM.objects(g).size(), ECM.objects(gen).size(), "no object lost")
 	# saved and read back: the parents kept; an old flat file still loads flat
@@ -295,16 +296,19 @@ func test_scene_nests_and_booleans_cross_sub_layers() -> void:
 	await _wait(ed)
 	var body: Node3D = MECM.layers(ed).filter(func(l): return str(MECM.info(l)["id"]) == "body")[0]
 	var subs := MECM.sublayers(body)
-	check(subs.size() == 2 and subs.all(func(q): return not MECM.is_unit(q) and MECM.unit_of(q) == body), "sub-layer nodes under the body, meshed with it")
+	check(subs.size() == 3 and subs.all(func(q): return not MECM.is_unit(q) and MECM.unit_of(q) == body), "sub-layer nodes under the body, meshed with it")
 	check_eq(MECM.to_ecm(r)["layers"].map(func(l): return str(l.get("parent", ""))), gen["layers"].map(func(l): return str(l.get("parent", ""))), "read back: the same nesting")
 	check(Recipes.is_empty(MECM.recipe_of(r)), "nothing changed: an empty recipe")
-	var shell: MeshInstance3D = MECM.objects(body)[0]
-	var post: MeshInstance3D = MECM.objects(subs[0])[0]
+	var by := {}
+	for q in subs:
+		by[str(MECM.info(q)["id"])] = q
+	var shell: MeshInstance3D = MECM.objects(by["body/shells"])[0]
+	var post: MeshInstance3D = MECM.objects(by["body/posts"])[0]
 	MECM.set_eco(shell, MECM.with(MECM.eco(shell), {"state": ECO.POSITIVE}))
 	MECM.set_eco(post, MECM.with(MECM.eco(post), {"state": ECO.NEGATIVE}))
 	MECM.check(ed)
 	await _wait(ed)
-	check(MECM.bool_view(body) != null, "a positive in the layer, a negative in its sub-layer: the body's booleans")
+	check(MECM.bool_view(body) != null, "a positive and a negative in two of its sub-layers: the body's booleans")
 	ed.free()
 
 

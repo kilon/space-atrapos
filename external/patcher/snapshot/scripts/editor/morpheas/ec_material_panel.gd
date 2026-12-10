@@ -265,6 +265,7 @@ func assign_to(p: MeshInstance3D, id: String) -> void:
 		if is_instance_valid(p):
 			p.mesh = m
 			_rename_in_metas(p, a, b)
+			_redraw()
 	apply.call(after_mesh, from, id)
 	_step("Material " + id, func(): apply.call(before, id, from), func(): apply.call(after_mesh, from, id))
 	pick(id)
@@ -305,6 +306,7 @@ func _poll_remesh() -> void:
 		var r: Dictionary = job["out"]
 		if p and is_instance_valid(p) and _meta(p, "eco") == job["eco"] and r.get("surfaces") is Array:
 			p.mesh = MESHER.to_mesh(r["surfaces"])
+			_redraw()
 			_part_key = ""
 
 
@@ -515,6 +517,7 @@ func edit(d: Dictionary, what: String, tag := "", rebuild := false) -> void:
 	var put := func(x: Dictionary, again: bool):
 		MAT.define(x)
 		_update_preview()
+		_redraw()
 		_part_key = ""   # (the swatches' colours)
 		if again:
 			_cards_due = true
@@ -527,14 +530,23 @@ func _define_step(d: Dictionary, what: String) -> void:
 	var id := str(d["id"])
 	var had: Variant = MAT.def_of(id).duplicate(true) if MAT.mine_ids().has(id) else null
 	MAT.define(d)
+	_redraw()
 	_step(what, func():
 		if had is Dictionary:
 			MAT.define(had)
 		else:
 			MAT.undefine(id)
+		_redraw()
 		_list_due = true, func():
 		MAT.define(d)
+		_redraw()
 		_list_due = true)
+
+
+## The view drawn again (it draws on request: a material's change shown at once, not at the next turn of the view).
+func _redraw() -> void:
+	if ed and is_instance_valid(ed) and ed.get("view") != null and is_instance_valid(ed.view):
+		ed.view.request()
 
 
 ## One undo step on the editor's stacks (MaterialTools._step: a tag repeated replaces the last step's redo).

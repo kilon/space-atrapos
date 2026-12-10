@@ -775,7 +775,7 @@ func after_rebuild() -> void:
 	r.remove_meta("ec_pending")
 	if pend is Dictionary and (pend as Dictionary).get("model") is Dictionary:
 		var gen: Dictionary = MECM.stamp_gen(pend["model"], str(m.adapter.get("id", "")))
-		load("res://scripts/world/ecurve/ec_model.gd").group_by_kind(gen)   # (sub-layers of like objects: every look's model)
+		load("res://scripts/world/ecurve/ec_model.gd").group_by_kind(gen, current_name())   # (sub-layers of like objects: every look's model)
 		var rec: Dictionary = ed.model.get_meta("ec_recipe_keep", {})
 		ed.model.remove_meta("ec_recipe_keep")
 		r.remove_meta(MECM.LAYER_META)

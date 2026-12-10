@@ -100,17 +100,31 @@ func test_double_click_on_vertex_or_edge_adds_nothing() -> void:
 	await _done(ed)
 
 
-func test_right_click_cancels_and_opens_no_menu() -> void:
+## The right-click icon menu (back 2026-12-10, the user: "bring back the right click icon menu as it was"): a right-click
+## without a drag unrolls it - rows of icon tools by kind, today's tools (the registry's); a right-click while something
+## runs cancels it and opens nothing.
+func test_right_click_menu_and_cancel() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
 	var n := await _add(ed, "box")
-	var before := _popups(ed.get_tree().root)
-	# Object mode: a right-click in empty space - no menu
+	var shown := func() -> PopupPanel:
+		var m: Variant = ed.get("_menu")
+		return m if m is PopupPanel and is_instance_valid(m) and not (m as Node).is_queued_for_deletion() and not (m as Node).has_meta("closing") else null
+	# Object mode: a right-click in empty space - the menu, Add among its rows
+	ed.select_part(null)
 	_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))
 	_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))
 	await tree.process_frame
-	check_eq(_popups(ed.get_tree().root), before, "a right-click opens no menu (Object mode)")
-	# Object mode: a move cancelled by a right-click
+	var m: PopupPanel = shown.call()
+	check(m != null and m.find_child("Cat_Add", true, false) != null and m.find_child("Menu_Add a box", true, false) != null, "Object mode: a right-click unrolls the menu - Add a box in it (%s)" % (str(m.find_children("Menu_*", "", true, false).map(func(x): return str(x.name))) if m else "none"))
+	check(m != null and m.find_child("Menu_Knife", true, false) == null and m.find_child("Menu_Convert to mesh", true, false) == null, "no knife, no conversion")
+	if m:
+		var faces := ECO.face_count(ECO_of(n))
+		(m.find_child("Menu_Add a box", true, false) as Button).pressed.emit()
+		check(ct.eco_nodes().size() == 2, "its Add a box: a second box")
+		check(ECO.face_count(ECO_of(n)) == faces, "the first as it was")
+		m.hide()
+	# Object mode: a move cancelled by a right-click - no menu
 	ed.select_part(n)
 	var x0: Transform3D = n.global_transform
 	ed._mouse = ed.view.project(n.global_position)
@@ -118,23 +132,32 @@ func test_right_click_cancels_and_opens_no_menu() -> void:
 	ed._mouse += Vector2(60, 0)
 	ed._xf_update()
 	check(not n.global_transform.is_equal_approx(x0), "moving")
+	var was: Variant = ed.get("_menu")
 	_in(ed, _mouse_btn(ed._mouse, true, MOUSE_BUTTON_RIGHT))
 	_in(ed, _mouse_btn(ed._mouse, false, MOUSE_BUTTON_RIGHT))
 	check(ed.xf.is_empty() and n.global_transform.is_equal_approx(x0), "a right-click: the move cancelled")
-	# Edit mode: a move of the selection cancelled by a right-click; no menu
-	_edit(ed, n, 0)
+	check(ed.get("_menu") == was, "and no menu")
+	# Edit mode: a right-click opens the menu of the registry's edit tools
+	_edit(ed, n, 2)
 	ct.edit_select_all(true)
+	_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))
+	_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))
+	await tree.process_frame
+	m = shown.call()
+	check(m != null and m.find_child("Menu_Extrude", true, false) != null and m.find_child("Menu_Inset", true, false) != null and m.find_child("Menu_Add a box", true, false) == null, "Edit mode, faces selected: their tools (extrude, inset...), no adding")
+	if m:
+		m.hide()
+	# Edit mode: a move cancelled by a right-click; no menu
 	var o0 := ECO_of(n)
 	ct.begin_xf("G", Vector3.ZERO, Vector2(500, 350))
 	ed._mouse = Vector2(560, 330)
 	ct._op_motion(ed._mouse, false)
 	check(ECO_of(n)["p"] != o0["p"], "Edit mode: the points moving")
+	was = ed.get("_menu")
 	_in(ed, _mouse_btn(ed._mouse, true, MOUSE_BUTTON_RIGHT))
 	_in(ed, _mouse_btn(ed._mouse, false, MOUSE_BUTTON_RIGHT))
 	check(ct.op.is_empty() and ECO_of(n)["p"] == o0["p"], "a right-click: cancelled, the cage as it was")
-	await tree.process_frame
-	check_eq(_popups(ed.get_tree().root), before, "a right-click opens no menu (Edit mode)")
-	check(not ed.has_method("menu"), "the view's menu is gone")
+	check(ed.get("_menu") == was, "and no menu")
 	await _done(ed)
 
 
@@ -173,18 +196,18 @@ func test_toolbar_from_the_registry() -> void:
 	var ct = ed.curve_tools
 	ct._refresh_panel()
 	var row: Node = ed._toolbar   # (the registry's buttons straight in the tools' row - each wraps on its own)
-	check(row.get_node_or_null("Act_ec_add_box") != null, "Object mode: Add a box on the toolbar")
+	check(row.find_child("Act_ec_add_box", true, false) != null, "Object mode: Add a box on the toolbar")
 	var steps0 := _steps(ed)
-	(row.get_node("Act_ec_add_box") as Button).pressed.emit()
+	(row.find_child("Act_ec_add_box", true, false) as Button).pressed.emit()
 	var n: MeshInstance3D = ed.part
 	check(ct.is_eco(n) and _steps(ed) == steps0 + 1, "pressed: an ECurve object added, one undo step")
 	_edit(ed, n, 2)
 	ct.clear_sel()
 	ct._refresh_panel()
-	var ex: Button = row.get_node_or_null("Act_ec_extrude")
+	var ex: Button = row.find_child("Act_ec_extrude", true, false)
 	check(ex != null and ex.disabled, "Edit mode, no faces selected: Extrude there, disabled")
 	ct.edit_select_all(true)
 	ct._refresh_panel()
 	check(ex != null and is_instance_valid(ex) and not ex.disabled, "faces selected: enabled")
-	check(row.get_node_or_null("Act_ec_add_box") == null, "Edit mode: no Add a box")
+	check(row.find_child("Act_ec_add_box", true, false) == null, "Edit mode: no Add a box")
 	await _done(ed)

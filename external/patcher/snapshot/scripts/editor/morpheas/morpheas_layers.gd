@@ -71,7 +71,7 @@ func _build() -> void:
 	_sig = ""
 	MECM.warm_table()   # (before Morpheas's first build works out its keys)
 	custom_minimum_size.x = 380   # (name, eye, lock, then a state or a weight and a level: the Tools dock as wide as that)
-	add_child(EditorIcons.tipped(UI.section("LAYERS"), EditorIcons.tip("Layers", "drag · F2 · right-click", "The model's layers, the top one first, and the ECurve objects in each: eye, lock, name;\na layer's weight and booleans, an object's state (Neutral / Positive / Negative) and level.")))
+	add_child(EditorIcons.tipped(UI.section("LAYERS"), EditorIcons.tip("Layers", "drag · double-click: focus · F2: rename · right-click", "The model's layers, the top one first, and the ECurve objects in each: eye, lock, name;\na layer's weight and booleans, an object's state (Neutral / Positive / Negative) and level.")))
 	head = UI.label("", 14, NeonTheme.TEXT_DIM)
 	head.name = "LayersHead"
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -278,7 +278,10 @@ func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:
 	var ref := MECM.is_ref_layer(ln)
 	var objs := MECM.objects(ln)
 	var it := tree.create_item(top)
-	it.set_text(0, str(li.get("name", ln.name)))
+	var title := str(li.get("name", ln.name))
+	if ref and m and m.get("model") and m.model.has_method("current_name") and m.model.current_name() != "":
+		title = m.model.current_name()   # (the top layer: the asset's name)
+	it.set_text(0, title)
 	it.set_metadata(0, {"kind": "layer", "node": ln, "id": str(li.get("id", "")), "visible": ln.visible, "locked": bool(li.get("locked", false)), "reference": ref})
 	it.set_icon(0, EditorIcons.get_icon("layers"))
 	it.set_icon_max_width(0, 20)
@@ -303,7 +306,7 @@ func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:
 	if bad:
 		it.set_custom_color(0, RED)
 	it.set_tooltip_text(2, "%d object%s%s" % [objs.size(), "" if objs.size() == 1 else "s", (", %d positive, %d negative%s" % [pos, neg, " - one can't take part" if bad else ""]) if pos + neg > 0 else ""])
-	it.set_tooltip_text(0, EditorIcons.tip(str(li.get("name", ln.name)), "right-click", "A reference: what a look not ported yet draws - shown, not edited." if ref else "A layer: a collection of ECurve objects (and its sub-layers). Click: select its objects. Drag onto another layer: nest it."))
+	it.set_tooltip_text(0, EditorIcons.tip(str(li.get("name", ln.name)), "right-click", "A reference: what a look not ported yet draws - shown, not edited." if ref else "A layer: a collection of ECurve objects (and its sub-layers). Click: select it, its sub-layers and objects. Double-click: focus the view on it. Drag onto another layer: nest it."))
 	if not ln.visible:
 		it.set_custom_color(0, NeonTheme.TEXT_DIM)
 	it.collapsed = bool(ln.get_meta("ec_folded", ref or MECM.parent_layer(ln) != null))   # (sub-layers folded at first)
@@ -314,6 +317,9 @@ func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:
 	if ref:
 		it.set_text(1, "reference")
 		it.set_custom_color(1, NeonTheme.TEXT_DIM)
+	if ref:
+		_ref_groups(it, objs, sel)
+		return n_all
 	for i in objs.size():
 		if ref and i >= REF_ROWS:
 			var more := tree.create_item(it)
@@ -323,6 +329,47 @@ func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:
 			break
 		_object_row(it, objs[i], ref, sel)
 	return n_all
+
+
+## A group row folded or opened: kept for the next fill.
+func _ref_fold(it: TreeItem) -> void:
+	var d: Variant = it.get_metadata(0)
+	if d is Dictionary and d.get("kind") == "ref_group" and not bool(get_meta("filling", false)):
+		var f: Dictionary = get_meta("ref_folded", {})
+		f[d["path"]] = it.collapsed
+		set_meta("ref_folded", f)
+
+
+## A reference layer's meshes in rows of their groups (ECM.group_path of each mesh's name: Fittings > Thrusters),
+## every mesh in one; a group row is folded at first, its badge the count.
+func _ref_groups(it: TreeItem, objs: Array, sel: Array) -> void:
+	var ECMs: GDScript = load("res://scripts/world/ecurve/ec_model.gd")
+	var rows := {}
+	var folded: Dictionary = get_meta("ref_folded", {})
+	if not tree.item_collapsed.is_connected(_ref_fold):
+		tree.item_collapsed.connect(_ref_fold)
+	for mi in objs:
+		var gp: PackedStringArray = ECMs.group_path(str(mi.name))
+		var at := it
+		var path := ""
+		for g in gp:
+			path += "/" + g
+			if not rows.has(path):
+				var r := tree.create_item(at)
+				r.set_text(0, g)
+				r.set_icon(0, EditorIcons.get_icon("layers"))
+				r.set_icon_max_width(0, 20)
+				r.set_selectable(1, false)
+				r.set_selectable(2, false)
+				r.set_custom_color(0, NeonTheme.TEXT_DIM)
+				r.set_metadata(0, {"kind": "ref_group", "path": path, "node": it.get_metadata(0).get("node"), "reference": true})
+				r.collapsed = bool(folded.get(path, true))
+				rows[path] = [r, 0]
+			rows[path][1] += 1
+			at = rows[path][0]
+		_object_row(at, mi, true, sel)
+	for path in rows:
+		(rows[path][0] as TreeItem).set_suffix(0, str(rows[path][1]))
 
 
 func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
@@ -357,7 +404,7 @@ func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
 	it.set_text_alignment(2, HORIZONTAL_ALIGNMENT_RIGHT)
 	it.set_custom_color(2, m.ACCENT if ed else NeonTheme.TEXT_DIM)
 	it.set_tooltip_text(2, "Level %d: each face a %d x %d grid.%s" % [int(o.get("level", 2)), 1 << int(o.get("level", 2)), 1 << int(o.get("level", 2)), " Edited: it differs from what its look made (Revert to generated puts it back)." if ed else ""])
-	it.set_tooltip_text(0, EditorIcons.tip(nm, "double-click / F2: rename", "An ECurve object%s." % (" made by its look" if str(o.get("gen", "")) != "" else " of yours")))
+	it.set_tooltip_text(0, EditorIcons.tip(nm, "double-click: focus · F2: rename", "An ECurve object%s." % (" made by its look" if str(o.get("gen", "")) != "" else " of yours")))
 	if not (mi as Node3D).visible or bool(o.get("locked", false)):
 		it.set_custom_color(0, NeonTheme.TEXT_DIM)
 
@@ -378,19 +425,37 @@ func _apply_selection() -> void:
 	if e == null or tree == null:
 		return
 	var objs: Array = []
+	var rows: Array = []
 	var it := tree.get_next_selected(null)
 	while it:
-		var d: Variant = it.get_metadata(0)
-		if d is Dictionary and is_instance_valid(d.get("node")):
-			if d["kind"] == "layer":
-				e.model.set_meta("ec_active_layer", str((d["node"] as Node).name))
-				for q in MECM.objects(d["node"]):
-					if not q in objs:
-						objs.append(q)
-			elif not d["node"] in objs:
-				objs.append(d["node"])
+		rows.append(it)
 		it = tree.get_next_selected(it)
 	set_meta("syncing", true)
+	for r: TreeItem in rows:
+		var d: Variant = r.get_metadata(0)
+		if not d is Dictionary:
+			continue
+		if d["kind"] == "layer" and is_instance_valid(d.get("node")):
+			e.model.set_meta("ec_active_layer", str((d["node"] as Node).name))
+		if d["kind"] in ["layer", "ref_group"]:
+			# (a layer picked: every sub-layer and object under it picked too - in the tree and the view)
+			var q := r.get_first_child()
+			while q != null and _under(q, r):
+				q.select(0)
+				var qd: Variant = q.get_metadata(0)
+				if qd is Dictionary and qd["kind"] == "object" and is_instance_valid(qd.get("node")) and not qd["node"] in objs:
+					objs.append(qd["node"])
+				q = q.get_next_in_tree()
+			if d["kind"] == "layer" and is_instance_valid(d.get("node")):
+				for o in MECM.objects(d["node"]):   # (a reference layer's meshes past its rows)
+					if not o in objs:
+						objs.append(o)
+				for sub in MECM.tree_layers(d["node"]):
+					for o in MECM.objects(sub):
+						if not o in objs:
+							objs.append(o)
+		elif is_instance_valid(d.get("node")) and not d["node"] in objs:
+			objs.append(d["node"])
 	if objs.is_empty():
 		e.select_part(null)
 	else:
@@ -398,6 +463,16 @@ func _apply_selection() -> void:
 	set_meta("syncing", false)
 	set_meta("sel_sig", _sel_sig(e.selected_parts()))
 	_fill_props()
+
+
+## Whether row `q` is under row `r`.
+static func _under(q: TreeItem, r: TreeItem) -> bool:
+	var p := q.get_parent()
+	while p != null:
+		if p == r:
+			return true
+		p = p.get_parent()
+	return false
 
 
 static func _sel_sig(ps: Array) -> int:
@@ -989,11 +1064,54 @@ func _on_edited() -> void:
 		rename(d["node"], it.get_text(0))
 
 
-## A double-click on a row's name: rename it.
+## A double-click on a row: the view focused on it - an object, or a layer's (a group's) objects with every
+## sub-layer's, framed. (F2 renames.)
 func _on_activated() -> void:
 	var it := tree.get_selected()
-	if it and tree.get_selected_column() == 0:
-		_start_rename(it)
+	if it == null:
+		return
+	_keep_fold(it, it.collapsed)
+	var nodes: Array = []
+	var d: Variant = it.get_metadata(0)
+	if d is Dictionary and d["kind"] == "object" and is_instance_valid(d.get("node")):
+		nodes.append(d["node"])
+	var q := it.get_first_child()
+	while q != null and _under(q, it):
+		var qd: Variant = q.get_metadata(0)
+		if qd is Dictionary and qd["kind"] == "object" and is_instance_valid(qd.get("node")):
+			nodes.append(qd["node"])
+		q = q.get_next_in_tree()
+	if d is Dictionary and d["kind"] == "layer" and is_instance_valid(d.get("node")):
+		for o in MECM.objects(d["node"]):
+			if not o in nodes:
+				nodes.append(o)
+	focus_on(nodes)
+
+
+## A double-click folds or opens a row too (the Tree's own): put it back as it was - the arrow folds, a double-click
+## focuses. (`was` - the row's fold when the double-click came: the Tree may fold it before or after.)
+func _keep_fold(it: TreeItem, was: bool) -> void:
+	await get_tree().process_frame
+	if it == null or not is_instance_valid(tree) or it.get_tree() != tree:
+		return
+	if it.get_child_count() > 0:
+		it.collapsed = was if it.collapsed != was else not was
+
+
+## The view framed on `nodes` (their meshes' bounds in the world).
+func focus_on(nodes: Array) -> void:
+	var e := _ed()
+	if e == null or e.get("view") == null:
+		return
+	var box := AABB()
+	var got := false
+	for n in nodes:
+		if n is VisualInstance3D and (n as Node3D).is_inside_tree():
+			var b: AABB = (n as Node3D).global_transform * (n as VisualInstance3D).get_aabb()
+			box = b if not got else box.merge(b)
+			got = true
+	if got:
+		e.view.frame(box.grow(maxf(0.02, box.get_longest_axis_size() * 0.05)))
 
 
 func _start_rename(it: TreeItem) -> void:

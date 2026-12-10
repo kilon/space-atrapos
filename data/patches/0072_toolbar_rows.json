@@ -1,0 +1,794 @@
+{
+ "id": "0072",
+ "title": "Two-row toolbar, grouped layers",
+ "date": "2026-12-10",
+ "summary": "Morpheas's top toolbar is now two clean rows of 36 px buttons: the mode, gizmo, snap, undo and view items on the first, the select modes and the mode's tools on the second. Related tools fold into drop-downs - one Add for every primitive, the edit tools by kind, the view toggles - while the four select modes stay separate buttons, and the right-click icon menu is back as it was. In Layers, the top layer takes the asset's name and every object sits in a sub-layer of its group (Fittings > Thrusters, Legs, Lights...), even on looks still shown as reference. Clicking a layer picks everything under it, double-clicking frames it in the view, and material changes show in the viewport at once.",
+ "steps": [
+  {
+   "title": "Morpheas toolbar: two rows, drop-downs, the right-click menu back",
+   "text": "2026-12-10 (the user: \"decreas the button size in toolbars to half\", \"group buttons into drop down buttons when is appropriate\", \"add also a second row to the toolbar\"): Morpheas's top toolbar halved - 28 px squares, 20 px glyphs, the MORPHEAS and Object/Edit drop-downs 28 px tall with 16 px text (other drop-downs 14 px); two rows - row 1 the mode, gizmo, snap, undo/redo, the view's items (assets, view toggles...",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS TOOLBAR: TWO ROWS, DROP-DOWNS, THE RIGHT...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "bar_group.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_bar.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_link.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ct_view.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "Layers named for the asset, every object in its group; picking and...",
+   "text": "ECM.group_by_kind(ecm, title) - one top layer named after the asset (\"Minoan ships - Fighter\"), every object in its group's sub-layer, nested by its name (Fittings > Thrusters / Legs / Lights; group_path, sides like \"rimR\" taken off); a reference layer (a look not ported yet, e.g. the ships) shows the same groups in Layers.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "LAYERS NAMED FOR THE ASSET, EVERY OBJECT IN ITS G...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_model.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_model.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_layers.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_material_panel.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "17 files changed: editor.md, ct_input.gd, ct_view.gd, ec_menu.gd, me_input.gd, bar_group.gd, ec_material_panel.gd, morpheas_bar.gd, morpheas_layers.gd, morpheas_link.gd, morpheas_materials.gd, morpheas_model.gd, ec_model.gd, test_ec_input.gd, test_morpheas.gd, test_morpheas_ecm.gd, test_recipes.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "editor.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_input.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ct_view.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "me_input.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "bar_group.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/editor.md",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas toolbar: two rows, drop-downs, the right-click menu back; Layers named for the asset, every object in its group; picking and focusing layers; materials live.",
+    "hunks": [
+     {
+      "diff": "@@ -113,7 +113,7 @@ ## morpheas-layers | Layers: the scene's collections of ECur\n Tools > **Layers** is the whole scene as a tree: its **layers**, the top one first, and under each its **ECurve objects**. A layer is a collection - its objects are drawn as one mesh, and its booleans happen inside it.\n - **A layer's row:** its **eye** (shown / hidden) and **lock** (its objects can't be picked in the view), its name, its **weight** slider, and a badge: how many objects, and how many positive (\u222a) and negative (\u2212). **Click** a layer to select all its objects (the view and the tree keep one selection - Ctrl / Shift+click for more); the layer clicked is where new objects go.\n - **An object's row:** its eye and lock, its name, its **state** - a drop-down: **Neutral** (drawn as it is), **Positive** (unioned with the layer's other positives) or **Negative** (cut from them) - and its **level** (L0-L4: each face a grid of 1 to 16 squares a side) with a **\\*** when it differs from what its look made (edited). The state shows in red when the object can't take part (an open object - one with a rim - can't be positive or negative): its tooltip says why. Booleans show at once: a change works the layer's booleans out again in the background, the cutters drawn faint so they can still be picked.\n-- **Drag** objects onto another layer (or between its objects) to move them there, layers up and down to reorder them; **double-click** a name or press **F2** to rename it.\n+- **Drag** objects onto another layer (or between its objects) to move them there, layers up and down to reorder them; **double-click** a row to focus the view on it (a layer: all its objects and sub-layers), **F2** to rename it; a click on a layer selects it with everything under it.\n - **Right-click** a layer: Select its objects, Rename, Hide / show, **Solo** (only it shown), Duplicate, **Merge into the layer below**, Delete (with its objects), New layer. An object (or the selected ones): **New layer from the selection**, **Move to layer \u203a**, Hide / show, Duplicate, Delete, **Revert to generated**, Select its edges, Rename. Every change is one undo step.\n - **Under the tree:** **New layer** (over the selected one) and **Spawn in game**; then the selection's properties - an object's **name**, **state**, **level**, **smooth**, **mirror X / Y / Z** and its **bone** (on a rigged model); a layer's name, the **part** it moves as and its **pivot**.\n - **Each layer's weight** (0 to 1) - like a shape key: an object in a layer blends the same object (the same id and cage) in the layers under it toward its own shape by the layer's weight. At 1 a layer covers what's under it; at 0 it has no effect; a hidden layer doesn't count. The blend shows as you drag; a drag is one undo step and the selection stays.",
+      "added": 1,
+      "removed": 1,
+      "title": "## morpheas-layers | Layers: the scene's collections of ECur",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -225,7 +225,7 @@ ## mesh-curves | ECurves | keywords: ECurves, Line, Spline, \n The side panel's ECurves sections (and the right-click menu's ECurves page): model hard surfaces the quick way - **draw an outline, then pull it into an ECurve object**. Edges are drawn on a **construction plane**, snapped to its grid and to vertices; picked and reshaped by dragging their vertices; then [extruded, revolved, lofted, swept or piped](doc:mesh-curves-solids) into new parts. A model's edges are kept with it (saved beside it as `<model>.curves.json`, in its variant) and shown over the view in blue (picked: amber, their vertices as white squares).\n - **Turning the view** turns it round what's selected - the smallest thing first: the mesh vertices picked in edit mode, else the edge vertex you last pressed, else the picked edges' middle, else the selected ECurve objects' middle.\n - **One side panel, only what's about the selection:** the mesh's and ECurves's sections are one page (no tabs), each shown only when it's about what's picked - nothing picked: the overview, the sketch settings and the reference images; a part: its place, ECurve object recipe, shape, mirror and material (two parts: the booleans); edges, vertices, a face or a whole baked ECurve object: ECurves's (the merge distance with two edges or an ECurve object, the face subdivisions with a face); edit mode: the mesh's editing.\n-- **Tools live in the top toolbar:** the mode's tools are buttons there (Object mode: add a box, sphere, tube, torus or plane, duplicate...; Edit mode: the edit tools); a row too long folds into the toolbar's **More**. There's no right-click tool menu in the viewport.\n+- **Tools live in the top toolbar and the right-click menu:** the toolbar has two rows - the first the mode, the view's items, the files and **More**; the second the select modes (vertex, edge, face, auto) and the mode's tools, related ones grouped in drop-downs (Object mode: **Add** - a box, sphere, tube, torus or plane - and duplicate; Edit mode: extrude and cut, fill, merge and delete, edge shape, shape and normals); what doesn't fit folds into **More**. A **right-click** in the viewport without dragging unrolls the icon menu from where you clicked: the same tools in rows by kind (Select, Transform, Add, Extrude & cut, Merge & delete, Shape, Normals, Symmetry, Rig, Object, View), only what can run now. A right **drag** on the selection turns it, both buttons scale it; a right-click while a move runs cancels it.\n - **Wireframe** (the toolbar's Wireframe button, **Shift+W**): the parts' edges drawn over them in object mode - every quad as a quad (its two triangles' shared edge left out), edges behind a surface hidden - to see a stretched or folded face at a glance.\n - **Edge primitives** (the right-click menu's ECurves page, nothing picked): **Add edge box**, **cylinder**, **prism**, **cone**, **sphere**, **torus** - each an ECurve object on the ground at the middle, 1 m across, with **the whole of its shape as edges**: every edge of it a curve (a box's 12 - all six faces framed; a prism's two hexagons and six upright edges), and lines over its round walls too (a cylinder's two rims and four sides, a cone's rim and four lines to its tip, a sphere's equator and four meridians, a torus's four rings round it and four circles of its tube). Move an edge's points and the faces at it follow. One undo step.\n - **Sketch tools** (keys work in object mode): **Line** (**L**) - click vertices, a polyline; **Spline** (**P**) - a smooth edge through the vertices you click; **Circle** (**C**) - its centre, then the rim; **Arc** (**Shift+C**) - its start, its end, then a vertex it passes through; **Rectangle** (**Shift+R**) - two opposite corners (**Alt** held: from the centre); **Polygon** (**Shift+P**) - the centre, then a corner (the wheel or **+ / -**: how many sides).",
+      "added": 1,
+      "removed": 1,
+      "title": "## mesh-curves | ECurves | keywords: ECurves, Line, Spline,",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas toolbar: two rows, drop-downs, the right-click menu back.",
+    "hunks": [
+     {
+      "diff": "@@ -104,7 +104,9 @@ func view_input\n \t\t\t\treturn true\n \t\t\treturn false   # (off the selection: the view pans - the editor's; a click: cancels)\n \t\tif not _drag.is_empty() and int(_drag.get(\"btn\", 0)) == MOUSE_BUTTON_RIGHT:\n-\t\t\t_drag = {}   # (a right-click on the selection: nothing runs - nothing to cancel)\n+\t\t\t_drag = {}   # (a right-click on the selection, no drag: the icon menu)\n+\t\t\tif ed.has_method(\"menu\"):\n+\t\t\t\ted.menu(mb.position)\n \t\t\treturn true\n \treturn false\n ",
+      "added": 3,
+      "removed": 1,
+      "title": "func view_input",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas toolbar: two rows, drop-downs, the right-click menu back.",
+    "hunks": [
+     {
+      "diff": "@@ -179,6 +179,18 @@ func _status_text\n \n ## The toolbar's ECurves buttons (ec_actions' \"toolbar\" place for the mode, made when missing - \"ECActions\" in the\n ## editor's toolbar row), each enabled as its rule allows now.\n+const BAR_GROUP := \"res://scripts/editor/morpheas/bar_group.gd\"\n+## The toolbar's tools grouped by kind - [name, title, the registry's ids] - each one drop-down (bar_group.gd).\n+const TOOL_GROUPS := [\n+\t[\"add\", \"Add\", [\"ec_add_box\", \"ec_add_sphere\", \"ec_add_tube\", \"ec_add_torus\", \"ec_add_plane\"], \"add\"],\n+\t[\"extrude\", \"Extrude and cut\", [\"ec_extrude\", \"ec_inset\", \"ec_loop_cut\", \"ec_bevel\", \"ec_subdivide\"]],\n+\t[\"fill\", \"Fill\", [\"ec_bridge\", \"ec_grid_fill\"]],\n+\t[\"merge\", \"Merge and delete\", [\"ec_weld\", \"ec_dissolve_loop\", \"ec_collapse_ring\", \"ec_delete\"]],\n+\t[\"edge\", \"Edge shape\", [\"ec_edge_straight\", \"ec_edge_arc\", \"ec_edge_curve\", \"ec_edge_auto\", \"ec_edge_sharp\", \"ec_edge_seam\"]],\n+\t[\"shape\", \"Shape and normals\", [\"ec_flip\", \"ec_spherize\", \"ec_flatten\", \"ec_mirror_apply\"]],\n+]\n+\n+\n func _sync_bar() -> void:\n \tif ed == null:\n \t\treturn",
+      "added": 12,
+      "removed": 0,
+      "title": "func _status_text",
+      "note": "+12 -0 lines."
+     },
+     {
+      "diff": "@@ -188,7 +200,7 @@ func _sync_bar\n \tvar A: GDScript = load(ACTIONS)\n \tvar mode := \"edit\" if ec_edit else \"object\"\n \tvar want: Array = A.for_place(\"toolbar\", mode).filter(func(e): return str(e[A.ID]) != \"ec_snap\")   # (Snap enable: its own toggle beside the gizmo's)\n-\tvar sig := mode + str(want.map(func(e): return e[A.ID]).hash())\n+\tvar sig := mode + \"g2\" + str(want.map(func(e): return e[A.ID]).hash())\n \tvar old := (tb as Control).get_node_or_null(\"ECActions\")   # (an HBox of them before: one block the bar couldn't wrap)\n \tif old != null:\n \t\told.get_parent().remove_child(old)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _sync_bar",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -198,7 +210,7 @@ func _sync_bar\n \tif str((tb as Control).get_meta(\"ec_act_sig\", \"\")) != sig:\n \t\t(tb as Control).set_meta(\"ec_act_sig\", sig)\n \t\tfor c in (tb as Control).get_children():\n-\t\t\tif c.has_meta(\"action\"):\n+\t\t\tif c.has_meta(\"action\") or c.has_meta(\"ec_grp\"):\n \t\t\t\t(tb as Control).remove_child(c)\n \t\t\t\tc.queue_free()\n \t\tvar pt := (tb as Control).get_node_or_null(\"PreviewTools\")",
+      "added": 1,
+      "removed": 1,
+      "title": "func _sync_bar",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -210,12 +222,26 @@ func _sync_bar\n \t\t\t(tb as Control).add_child(b)\n \t\t\t(tb as Control).move_child(b, at)\n \t\t\tat += 1\n-\tfor b in (tb as Control).get_children():\n-\t\tif b is Button and b.has_meta(\"action\"):\n+\t\t# Related tools one drop-down each (the user's call, 2026-12-10) - bar_group.gd; a kind with one tool stays a button.\n+\t\tvar BG: GDScript = load(BAR_GROUP)\n+\t\tfor gk: Array in TOOL_GROUPS:\n+\t\t\tvar bs: Array = (gk[2] as Array).map(func(id): return (tb as Control).get_node_or_null(\"Act_\" + str(id))).filter(func(b): return b != null)\n+\t\t\tif bs.size() < 2:\n+\t\t\t\tcontinue\n+\t\t\tvar g: MenuButton = BG.make(tb, \"Grp_\" + str(gk[0]), bs, str(gk[1]), false, (bs[0] as Node).get_index())\n+\t\t\tg.set_meta(\"ec_grp\", true)\n+\t\t\tif gk.size() > 3:\n+\t\t\t\tg.set_meta(\"grp_icon\", str(gk[3]))   # (its own icon, whatever was picked last: Add's)\n+\t\t\t\tBG.refresh(g)\n+\tfor c in (tb as Control).get_children():\n+\t\tvar bs: Array = [c] if c is Button and c.has_meta(\"action\") else (load(BAR_GROUP).held(c) if c.has_meta(\"ec_grp\") else [])\n+\t\tfor b in bs:\n \t\t\tvar e: Array = A.find(str(b.get_meta(\"action\")))\n \t\t\tvar on: bool = not e.is_empty() and bool((e[A.ENABLED] as Callable).call(self))\n \t\t\tif (b as Button).disabled == on:\n \t\t\t\t(b as Button).disabled = not on\n+\t\tif c.has_meta(\"ec_grp\"):\n+\t\t\tload(BAR_GROUP).refresh(c)\n \n \n ## A toolbar button's action run (looked up by id now: no lambda kept across a hot reload).",
+      "added": 16,
+      "removed": 2,
+      "title": "func _sync_bar",
+      "note": "+16 -2 lines."
+     }
+    ],
+    "added": 30,
+    "removed": 4
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas toolbar: two rows, drop-downs, the right-click menu back.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,352 @@ \n+extends RefCounted\n+## The viewport's right-click icon menu (back 2026-12-10, the user: \"bring back the right click icon menu as it was\" - as it\n+## was in patch 0069): a right click without a drag unrolls it from the click - rows of icon tools by kind (Select,\n+## Transform, Add, Extrude & cut, Merge & delete, Shape, Normals, Symmetry, Rig, Object, View), only what can run now.\n+## Its tools are today's: ECurve objects' from the action registry (ec_actions.gd - quads only), a mesh object's Edit\n+## mode its own; no knife, modifiers or conversion. A right drag still turns the selection, both buttons scale.\n+## No class name (live reload): `load(\"res://scripts/editor/mesh/ec_menu.gd\").open(ed, at)`; the menu node is ed's\n+## member `_menu` (kept from before).\n+\n+const PATH := \"res://scripts/editor/mesh/ec_menu.gd\"\n+const ACTIONS := \"res://scripts/editor/ecurve/ec_actions.gd\"\n+\n+## The categories of operations, in order: [name, the tools' names in it (a name matches by its start)]. In none: \"Other\".\n+const MENU_CATS := [\n+\t[\"Select\", [\"Object mode\", \"Edit mode\", \"Auto select\", \"Vertex select\", \"Edge select\", \"Face select\", \"Select\", \"Invert selection\", \"Material island\"]],\n+\t[\"Transform\", [\"Move\", \"Turn\", \"Scale\", \"Smart axis move\", \"Perspective move\", \"Show the gizmo\", \"Hide the gizmo\", \"Snap\"]],\n+\t[\"Add\", [\"Add \", \"Duplicate\"]],\n+\t[\"Extrude & cut\", [\"Extrude\", \"Inset\", \"Loop cut\", \"Bevel\", \"Subdivide\", \"Bridge\", \"Grid fill\"]],\n+\t[\"Merge & delete\", [\"Merge\", \"Weld\", \"Dissolve\", \"Collapse\", \"Delete\"]],\n+\t[\"Shape\", [\"Spherize\", \"Curve deform\", \"Flatten\", \"Straight edge\", \"Arc edge\", \"Curve edge\", \"Auto-smooth\", \"Sharp edge\", \"Seam\"]],\n+\t[\"Normals\", [\"Flip normals\", \"Recalculate normals\"]],\n+\t[\"Symmetry\", [\"Symmetry\", \"Symmetrize\", \"Apply mirror\", \"Proportional editing\", \"Falloff\", \"Connected only\"]],\n+\t[\"Rig\", [\"T-pose\", \"Hide weapons\", \"Show weapons\", \"Auto-bind\", \"Bind to bone\", \"Unbind\", \"ECurve object from bone\", \"ECurve objects from\"]],\n+\t[\"Object\", [\"Rename\", \"Hide / show\", \"Revert\"]],\n+\t[\"View\", [\"Frame\", \"Front view\", \"Side view\", \"Top view\", \"Perspective / orthographic\", \"Show triangles\", \"Show faces\"]],\n+]\n+\n+\n+## An item: [icon, name, keys, tip, Callable, enabled].\n+static func _it(icon: String, name: String, key: String, tip: String, cb: Callable, on: bool) -> Array:\n+\treturn [icon, name, Keybinds.ref(key) if key != \"\" else \"\", tip, cb, on]\n+\n+\n+## `ed`'s method `m` (with `args`) as an item - left out quietly where the editor has no such method.\n+static func _m(ed: Object, icon: String, name: String, key: String, tip: String, m: String, args := [], on := true) -> Array:\n+\tif not ed.has_method(m):\n+\t\treturn []\n+\treturn _it(icon, name, key, tip, Callable(ed, m).bindv(args), on)\n+\n+\n+## The registry's entries for `place` / `mode` as items (their own icons, names, keys, tips; run through the registry).\n+static func _actions(ct: Object, places: Array, mode: String) -> Array:\n+\tvar A: GDScript = load(ACTIONS)\n+\tvar out: Array = []\n+\tvar seen := {}\n+\tfor p in places:\n+\t\tfor e: Array in A.for_place(p, mode):\n+\t\t\tvar id := str(e[A.ID])\n+\t\t\tif seen.has(id) or id == \"ec_snap\":\n+\t\t\t\tcontinue\n+\t\t\tseen[id] = true\n+\t\t\tout.append([str(e[A.ICON]), str(e[A.LABEL]), Keybinds.ref(str(e[A.KEY])) if str(e[A.KEY]) != \"\" else \"\", str(e[A.TIP]),\n+\t\t\t\tCallable(A, \"run\").bind(id, ct), bool((e[A.ENABLED] as Callable).call(ct))])\n+\treturn out\n+\n+\n+## Every group for what's going on now: [[item...]...].\n+static func groups(ed: Control, at: Vector2) -> Array:\n+\tvar ct: Object = ed.get(\"curve_tools\")\n+\tvar gs: Array = []\n+\tvar part: Variant = ed.get(\"part\")\n+\tvar has: bool = part != null and is_instance_valid(part)\n+\tvar rig: bool = ed.has_method(\"_rig\") and not (ed.call(\"_rig\") as Dictionary).is_empty()\n+\tif str(ed.get(\"mode\")) == \"edit\":   # (a mesh object's own Edit mode)\n+\t\tvar any: bool = not (ed.call(\"selected_points\") as PackedInt32Array).is_empty()\n+\t\tgs.append([\n+\t\t\t_m(ed, \"m_object\", \"Object mode\", \"ec_edit_mode\", \"Back to whole objects.\", \"toggle_edit\"),\n+\t\t\t_m(ed, \"m_auto_select\", \"Auto select\", \"ec_auto\", \"A click picks what's under the mouse: a point, else an edge, else the face.\", \"set_kind\", [3]),\n+\t\t\t_m(ed, \"m_vertex\", \"Vertex select\", \"ec_vertex\", \"Pick vertices.\", \"set_kind\", [0]),\n+\t\t\t_m(ed, \"m_edge\", \"Edge select\", \"ec_edge\", \"Pick edges.\", \"set_kind\", [1]),\n+\t\t\t_m(ed, \"m_face\", \"Face select\", \"ec_face\", \"Pick faces.\", \"set_kind\", [2]),\n+\t\t\t_m(ed, \"m_sel_all\", \"Select all\", \"ec_select_all\", \"Selects everything.\", \"select_all\", [true]),\n+\t\t\t_m(ed, \"m_sel_none\", \"Select none\", \"ec_deselect_all\", \"Clears the selection.\", \"select_all\", [false]),\n+\t\t\t_m(ed, \"m_sel_invert\", \"Invert selection\", \"\", \"Selects what isn't, and the other way round.\", \"_invert_selection\"),\n+\t\t\t_m(ed, \"m_spherize\", \"Spherize\", \"ec_spherize\", \"The selected points pushed onto a sphere round their middle (the mouse sets how far).\", \"spherize\"),\n+\t\t\t_m(ed, \"m_sel_material\", \"Material island\", \"ec_select_island\", \"Every face joined to the selected ones that has the same material.\", \"select_material_island\"),\n+\t\t\t_m(ed, \"m_move\", \"Move\", \"ec_move\", \"Moves the selection with the mouse (X / Y / Z: along an axis).\", \"begin_transform\", [\"G\"], any),\n+\t\t\t_m(ed, \"m_rotate\", \"Turn\", \"ec_rotate\", \"Turns the selection with the mouse.\", \"begin_transform\", [\"R\"], any),\n+\t\t\t_m(ed, \"m_scale\", \"Scale\", \"ec_scale\", \"Scales the selection with the mouse.\", \"begin_transform\", [\"S\"], any),\n+\t\t\t_m(ed, \"m_extrude\", \"Extrude\", \"ec_extrude\", \"Pulls new faces out of the selected ones, then moves them.\", \"extrude\", [], any),\n+\t\t\t_m(ed, \"m_subdivide\", \"Subdivide\", \"\", \"Splits the selected faces in four.\", \"subdivide\", [], any),\n+\t\t\t_m(ed, \"m_dissolve\", \"Dissolve\", \"ec_dissolve_loop\", \"Points: the faces round each one made one; edges: the faces either side made one.\", \"dissolve_selected\", [], any),\n+\t\t\t_m(ed, \"m_merge\", \"Merge\", \"ec_weld\", \"Joins the selected points into one at their centre.\", \"merge_selected\", [], any),\n+\t\t\t_m(ed, \"delete\", \"Delete\", \"ec_delete\", \"Removes the selection.\", \"delete_selected\", [], any),\n+\t\t\t_m(ed, \"m_flip\", \"Flip normals\", \"\", \"Turns the selected faces the other way.\", \"flip_normals\", [], any),\n+\t\t\t_m(ed, \"m_normals\", \"Recalculate normals\", \"\", \"Points the faces outward again and smooths their shading.\", \"recalc_normals\"),\n+\t\t])\n+\t\tvar mo: Variant = ed.get(\"mesh_ops\")\n+\t\tif mo is Object and (mo as Object).has_method(\"menu_items\"):\n+\t\t\tgs.append(((mo as Object).call(\"menu_items\") as Array).filter(func(it): return not str(it[1]).begins_with(\"Knife\")))\n+\telif ct != null and bool(ct.get(\"ec_edit\")):   # (an ECurve object's Edit mode: the registry's tools)\n+\t\tvar sel := [\n+\t\t\t_it(\"m_object\", \"Object mode\", \"ec_edit_mode\", \"Back to whole ECurve objects.\", Callable(ct, \"set_edit_mode\").bind(false), true),\n+\t\t\t_it(\"m_vertex\", \"Vertex select\", \"ec_vertex\", \"Pick vertices.\", Callable(ct, \"set_edit_kind\").bind(0), true),\n+\t\t\t_it(\"m_edge\", \"Edge select\", \"ec_edge\", \"Pick edges.\", Callable(ct, \"set_edit_kind\").bind(1), true),\n+\t\t\t_it(\"m_face\", \"Face select\", \"ec_face\", \"Pick faces.\", Callable(ct, \"set_edit_kind\").bind(2), true),\n+\t\t\t_it(\"m_auto_select\", \"Auto select\", \"ec_auto\", \"A click picks a vertex, again its edge, then a face.\", Callable(ct, \"set_edit_kind\").bind(3), true),\n+\t\t\t_it(\"m_sel_all\", \"Select all\", \"ec_select_all\", \"Selects everything.\", Callable(ct, \"edit_select_all\").bind(true), true),\n+\t\t\t_it(\"m_sel_none\", \"Select none\", \"ec_deselect_all\", \"Clears the selection.\", Callable(ct, \"edit_select_all\").bind(false), true),\n+\t\t]\n+\t\tvar any: bool = bool(ct.call(\"has_selection\"))\n+\t\tfor k in [[\"m_move\", \"Move\", \"ec_move\", \"G\"], [\"m_rotate\", \"Turn\", \"ec_rotate\", \"R\"], [\"m_scale\", \"Scale\", \"ec_scale\", \"S\"]]:\n+\t\t\tsel.append(_it(k[0], k[1], k[2], \"%s the selection with the mouse (X / Y / Z: along an axis).\" % k[1].replace(\"Turn\", \"Turns\").replace(\"Move\", \"Moves\").replace(\"Scale\", \"Scales\"),\n+\t\t\t\tCallable(ed, \"begin_transform\").bind(k[3]), any))\n+\t\tgs.append(sel)\n+\t\tgs.append(_actions(ct, [\"toolbar\", \"edge_menu\"], \"edit\"))\n+\telse:   # (Object mode: what's done to whole objects, adding them)\n+\t\tgs.append([\n+\t\t\t_m(ed, \"m_tpose\", \"T-pose\" + (\" off\" if ed.has_method(\"is_tposed\") and bool(ed.call(\"is_tposed\")) else \"\"), \"ec_tpose\", \"A character laid out for editing: arms out, its weapon beside it (saved in its own pose).\", \"toggle_tpose\", [], rig),\n+\t\t\t_m(ed, \"m_weapons\", \"Hide weapons\" if bool(ed.get(\"weapons_shown\")) else \"Show weapons\", \"ec_weapons\", \"The model's weapons hidden or shown (still saved).\", \"set_weapons\", [not bool(ed.get(\"weapons_shown\"))], rig),\n+\t\t\t_m(ed, \"m_move\", \"Move\", \"ec_move\", \"Moves the ECurve object with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).\", \"begin_transform\", [\"G\"], has),\n+\t\t\t_m(ed, \"m_rotate\", \"Turn\", \"ec_rotate\", \"Turns the ECurve object with the mouse (X / Y / Z: about an axis).\", \"begin_transform\", [\"R\"], has),\n+\t\t\t_m(ed, \"m_scale\", \"Scale\", \"ec_scale\", \"Scales the ECurve object with the mouse (X / Y / Z: along an axis).\", \"begin_transform\", [\"S\"], has),\n+\t\t\t_it(\"m_edit\", \"Edit mode\", \"ec_edit_mode\", \"The selected objects' vertices, edges and faces (1 / 2 / 3).\", Callable(ct, \"set_edit_mode\").bind(true), has),\n+\t\t\t_it(\"eye_off\" if has and (part as Node3D).visible else \"visible\", \"Hide / show ECurve object\", \"\", \"Hides the ECurve object in the view (or shows it again).\", Callable(load(PATH), \"_toggle_shown\").bind(ed), has),\n+\t\t\t_m(ed, \"m_bind_auto\", \"Auto-bind to the skeleton\", \"\", \"Skins the ECurve object to the character's skeleton: each vertex to its nearest bones.\", \"bind_part\", [], has and ed.has_method(\"_can_bind\") and bool(ed.call(\"_can_bind\"))),\n+\t\t\t_m(ed, \"unlock\", \"Unbind\", \"\", \"Lets the ECurve object go of the skeleton: it stays where it's drawn now.\", \"unbind_part\", [], has and (part as Node).has_meta(\"bound_part\")),\n+\t\t])\n+\t\tgs.append(_actions(ct, [\"toolbar\", \"layers_object\"], \"object\"))\n+\tgs.append([\n+\t\t_m(ed, \"m_move_smart\", \"Smart axis move\", \"\", \"Dragging the selection moves it along its own axis the drag goes.\", \"set_move_mode\", [\"smart\"], str(ed.get(\"move_mode\")) != \"smart\"),\n+\t\t_m(ed, \"m_move_persp\", \"Perspective move\", \"\", \"Dragging the selection moves it over the plane you're looking at, snapping to its axes.\", \"set_move_mode\", [\"perspective\"], str(ed.get(\"move_mode\")) != \"perspective\"),\n+\t\t_m(ed, \"m_gizmo\", \"Hide the gizmo\" if bool(ed.get(\"gizmo_on\")) else \"Show the gizmo\", \"ec_gizmo\", \"The move / turn / scale handles on the selection.\", \"toggle_gizmo\"),\n+\t\t_m(ed, \"m_frame\", \"Frame selected\", \"ec_frame_selected\", \"Centres the view on the selection.\", \"frame_selected\"),\n+\t\t_m(ed, \"m_frame_all\", \"Frame all\", \"ec_frame_all\", \"The whole model in view.\", \"frame_all\"),\n+\t\t_it(\"m_front\", \"Front view\", \"ec_view_front\", \"From the front.\", Callable(ed.get(\"view\"), \"set_view\").bind(\"front\"), true),\n+\t\t_it(\"m_side\", \"Side view\", \"ec_view_side\", \"From the right side.\", Callable(ed.get(\"view\"), \"set_view\").bind(\"side\"), true),\n+\t\t_it(\"m_top\", \"Top view\", \"ec_view_top\", \"From above.\", Callable(ed.get(\"view\"), \"set_view\").bind(\"top\"), true),\n+\t\t_it(\"m_ortho\", \"Perspective / orthographic\", \"ec_ortho\", \"Flat or in perspective.\", Callable(load(PATH), \"_toggle_ortho\").bind(ed), true),\n+\t])\n+\treturn gs.map(func(g): return (g as Array).filter(func(it): return not (it as Array).is_empty()))\n+\n+\n+static func _toggle_shown(ed: Control) -> void:\n+\tvar p: Variant = ed.get(\"part\")\n+\tif p is Node3D and is_instance_valid(p):\n+\t\t(p as Node3D).visible = not (p as Node3D).visible\n+\t\tif ed.has_method(\"_fill_parts\"):\n+\t\t\ted.call(\"_fill_parts\")\n+\t\ted.get(\"view\").call(\"request\")\n+\n+\n+static func _toggle_ortho(ed: Control) -> void:\n+\tvar v: Object = ed.get(\"view\")\n+\tv.set(\"ortho\", not bool(v.get(\"ortho\")))\n+\tv.call(\"update_camera\")\n+\n+\n+## The menu at `at` (the view's point), unrolling from there. In Object mode the object under the mouse picked first.\n+static func open(ed: Control, at: Vector2) -> PopupPanel:\n+\tvar ct: Object = ed.get(\"curve_tools\")\n+\tif str(ed.get(\"mode\")) == \"object\" and not (ct != null and bool(ct.get(\"ec_edit\"))):\n+\t\tvar p: Variant = ed.call(\"_pick_part\", at)\n+\t\tif p != null and not p in (ed.call(\"selected_parts\") as Array):\n+\t\t\ted.call(\"select_part\", p)\n+\tvar old: Variant = ed.get(\"_menu\")\n+\tif old is PopupPanel and is_instance_valid(old):\n+\t\t(old as Node).queue_free()\n+\tvar menu := PopupPanel.new()\n+\tmenu.name = \"MeshMenu\"\n+\ted.set(\"_menu\", menu)\n+\tvar box := VBoxContainer.new()\n+\tbox.add_theme_constant_override(\"separation\", 4)\n+\tmenu.add_child(box)\n+\tvar page := VBoxContainer.new()\n+\tpage.add_theme_constant_override(\"separation\", 4)\n+\tpage.name = \"Page\"\n+\tbox.add_child(page)\n+\t_page(ed, page, groups(ed, at))\n+\ted.add_child(menu)\n+\t# (where it fits: its size measured, then kept inside the window - shifted left / up from the edges)\n+\tvar sz := Vector2(menu.get_contents_minimum_size())\n+\tvar win := ed.get_viewport().get_visible_rect().size\n+\tvar pos: Vector2 = (ed.get(\"view\") as Control).get_global_rect().position + at\n+\tpos.x = clampf(pos.x, 4.0, maxf(4.0, win.x - sz.x - 4.0))\n+\tpos.y = clampf(pos.y, 4.0, maxf(4.0, win.y - sz.y - 4.0))\n+\tmenu.popup(Rect2i(Vector2i(pos), Vector2i(sz)))\n+\tvar S: GDScript = load(PATH)\n+\tCallable(S, \"_fit\").call_deferred(ed)   # (again with its real size, once it's laid out)\n+\tmenu.popup_hide.connect(Callable(S, \"_hidden\").bind(ed, menu))\n+\t# (a glint running round its edge - on the panel's own border, out past the content's margins)\n+\tvar shine: Control = load(\"res://scripts/ui/edge_shine.gd\").call(\"add_to\", menu)\n+\tvar sb := menu.get_theme_stylebox(\"panel\")\n+\tif sb and shine:\n+\t\tshine.set(\"inset\", 1.5 - sb.get_margin(SIDE_LEFT))\n+\tCallable(S, \"_unroll\").call_deferred(ed, menu)   # (unfolds from where you clicked, once it has its size)\n+\treturn menu\n+\n+\n+## One page: its groups sorted into categories (MENU_CATS) - each a row: its name, its icons. Only what can run now.\n+static func _page(ed: Control, box: VBoxContainer, groups: Array) -> void:\n+\tvar by_cat := {}\n+\tfor g in groups:\n+\t\tfor it in g:\n+\t\t\tif not bool(it[5]):\n+\t\t\t\tcontinue\n+\t\t\tvar c := cat(str(it[1]))\n+\t\t\tif not by_cat.has(c):\n+\t\t\t\tby_cat[c] = []\n+\t\t\t(by_cat[c] as Array).append(it)\n+\tvar grid := GridContainer.new()\n+\tgrid.name = \"Categories\"\n+\tgrid.columns = 2\n+\tgrid.add_theme_constant_override(\"h_separation\", 10)\n+\tgrid.add_theme_constant_override(\"v_separation\", 4)\n+\tbox.add_child(grid)\n+\tvar S: GDScript = load(PATH)\n+\tfor c in MENU_CATS.map(func(e): return e[0]) + [\"Other\"]:\n+\t\tif not by_cat.has(c):\n+\t\t\tcontinue\n+\t\tvar l := Label.new()\n+\t\tl.name = \"Cat_\" + str(c).validate_node_name()\n+\t\tl.text = c\n+\t\tl.add_theme_font_size_override(\"font_size\", 14)\n+\t\tl.modulate = Color(1, 1, 1, 0.65)\n+\t\tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n+\t\tl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN\n+\t\tl.custom_minimum_size.y = 36\n+\t\tgrid.add_child(l)\n+\t\tvar row := HFlowContainer.new()\n+\t\trow.custom_minimum_size.x = 8 * 40\n+\t\trow.add_theme_constant_override(\"h_separation\", 4)\n+\t\trow.add_theme_constant_override(\"v_separation\", 4)\n+\t\tgrid.add_child(row)\n+\t\tfor it in by_cat[c]:\n+\t\t\tvar b := Button.new()\n+\t\t\tb.icon = EditorIcons.get_icon(it[0])\n+\t\t\tIconAnim.attach(b, it[0])\n+\t\t\tb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER\n+\t\t\tb.custom_minimum_size = Vector2(36, 36)\n+\t\t\tb.focus_mode = Control.FOCUS_NONE\n+\t\t\tb.tooltip_text = EditorIcons.tip(it[1], it[2], it[3])\n+\t\t\tb.name = \"Menu_\" + str(it[1]).validate_node_name()\n+\t\t\tb.pressed.connect(Callable(S, \"_pressed\").bind(ed, it[4]))\n+\t\t\trow.add_child(b)\n+\n+\n+static func _pressed(ed: Control, cb: Callable) -> void:\n+\tvar m: Variant = ed.get(\"_menu\")\n+\tif m is PopupPanel and is_instance_valid(m) and (m as Window).visible:\n+\t\t(m as Window).hide()   # (folds shut as the tool starts - _hidden)\n+\tif cb.is_valid():\n+\t\tcb.call()\n+\n+\n+## The category a tool named `name` is in.\n+static func cat(name: String) -> String:\n+\tfor e in MENU_CATS:\n+\t\tfor k: String in e[1]:\n+\t\t\tif name.begins_with(k):\n+\t\t\t\treturn e[0]\n+\treturn \"Other\"\n+\n+\n+## The menu kept inside the window, by its real size.\n+static func _fit(ed: Control) -> void:\n+\tvar m: Variant = ed.get(\"_menu\") if is_instance_valid(ed) else null\n+\tif not (m is PopupPanel) or not is_instance_valid(m) or not (m as Window).visible:\n+\t\treturn\n+\tvar w := m as Window\n+\tw.reset_size()\n+\tvar win := ed.get_viewport().get_visible_rect().size\n+\tvar p := Vector2(w.position)\n+\tvar sz := Vector2(w.size)\n+\tp.x = clampf(p.x, 4.0, maxf(4.0, win.x - sz.x - 4.0))\n+\tp.y = clampf(p.y, 4.0, maxf(4.0, win.y - sz.y - 4.0))\n+\tw.position = Vector2i(p)\n+\n+\n+## (opening) A window can't be drawn smaller than what's in it - so a stand-in panel in its look and place unrolls down\n+## from the top while the menu's own panel waits see-through and its icons fold open row by row and fade in.\n+static func _unroll(ed: Control, m: PopupPanel) -> void:\n+\tif not is_instance_valid(ed) or not is_instance_valid(m) or not m.visible:\n+\t\treturn\n+\t_fit(ed)\n+\tvar sb := m.get_theme_stylebox(\"panel\")\n+\tvar box: Control = m.get_child(0) as Control if m.get_child_count() > 0 else null\n+\tm.add_theme_stylebox_override(\"panel\", StyleBoxEmpty.new())\n+\tvar ghost := Panel.new()\n+\tghost.name = \"MenuFoldIn\"\n+\tghost.top_level = true\n+\tghost.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tif sb:\n+\t\tghost.add_theme_stylebox_override(\"panel\", sb)\n+\tghost.position = Vector2(m.position)\n+\tghost.size = Vector2(m.size.x, 4)\n+\ted.add_child(ghost)\n+\tvar h := float(m.size.y)\n+\tif box:\n+\t\tbox.pivot_offset = Vector2.ZERO\n+\t\tbox.scale = Vector2(1, 0.02)\n+\t\tbox.modulate.a = 0.0\n+\tvar S: GDScript = load(PATH)\n+\tvar ids := [ghost.get_instance_id(), m.get_instance_id(), box.get_instance_id() if box else 0]\n+\tvar tw := ghost.create_tween()\n+\ttw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)\n+\ttw.tween_method(Callable(S, \"_unroll_step\").bind(ids, h), 0.0, 1.0, 0.5)\n+\ttw.tween_callback(Callable(S, \"_unroll_end\").bind(ids))\n+\n+\n+static func _unroll_step(f: float, ids: Array, h: float) -> void:\n+\tvar ghost := instance_from_id(ids[0]) as Control\n+\tvar m := instance_from_id(ids[1]) as Window\n+\tvar box := instance_from_id(ids[2]) as Control if int(ids[2]) != 0 else null\n+\tif ghost:\n+\t\tghost.size = Vector2(ghost.size.x, maxf(4.0, h * f))\n+\t\tif m:\n+\t\t\tghost.position = Vector2(m.position)\n+\tif box:\n+\t\tbox.scale = Vector2(1, maxf(0.02, f))\n+\t\tbox.modulate.a = clampf(f * 1.5 - 0.3, 0.0, 1.0)\n+\n+\n+static func _unroll_end(ids: Array) -> void:\n+\tvar m := instance_from_id(ids[1]) as Window\n+\tif m:\n+\t\tm.remove_theme_stylebox_override(\"panel\")\n+\tvar box := instance_from_id(ids[2]) as Control if int(ids[2]) != 0 else null\n+\tif box:\n+\t\tbox.scale = Vector2.ONE\n+\t\tbox.modulate.a = 1.0\n+\tvar ghost := instance_from_id(ids[0]) as Node\n+\tif ghost:\n+\t\tghost.queue_free()\n+\n+\n+## (closed - a tool picked, a click elsewhere, Esc) its fold played by a stand-in rolling up and fading, then gone.\n+static func _hidden(ed: Control, m: PopupPanel) -> void:\n+\tif not is_instance_valid(m) or m.has_meta(\"closing\") or m.is_queued_for_deletion() or not is_instance_valid(ed):\n+\t\treturn\n+\tm.set_meta(\"closing\", true)\n+\tvar ghost := Panel.new()\n+\tghost.name = \"MenuFoldOut\"\n+\tghost.top_level = true\n+\tghost.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tvar sb := m.get_theme_stylebox(\"panel\")\n+\tif sb:\n+\t\tghost.add_theme_stylebox_override(\"panel\", sb)\n+\tghost.position = Vector2(m.position)\n+\tghost.size = Vector2(m.size)\n+\ted.add_child(ghost)\n+\tvar tw := ghost.create_tween()\n+\ttw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)\n+\ttw.tween_method(Callable(load(PATH), \"_fold_step\").bind(ghost.get_instance_id(), float(m.size.y)), 1.0, 0.0, 0.4)\n+\ttw.tween_callback(ghost.queue_free)\n+\n+\n+static func _fold_step(f: float, gid: int, h: float) -> void:\n+\tvar ghost := instance_from_id(gid) as Control\n+\tif ghost:\n+\t\tghost.size = Vector2(ghost.size.x, maxf(4.0, h * f))\n+\t\tghost.modulate.a = clampf(f * 1.4, 0.0, 1.0)",
+      "added": 352,
+      "removed": 0,
+      "title": "Lines 1,352",
+      "note": "+352 -0 lines."
+     }
+    ],
+    "added": 352,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas toolbar: two rows, drop-downs, the right-click menu back.",
+    "hunks": [
+     {
+      "diff": "@@ -616,7 +616,8 @@ func _view_input\n \t\t\t\tconfirm_transform()   # (a turn or scale gesture let go: kept)\n \t\t\telif _drag == \"pan\" or _drag == \"fly\":\n \t\t\t\t_drag = \"\"\n-\t\t\t# (a right-click with no drag: cancels - nothing was running; no menu since 2026-12-10)\n+\t\t\telif _rpress.x >= 0 and (mb.position - _rpress).length() <= 5.0:\n+\t\t\t\tmenu(mb.position)   # (a right-click with no drag: the icon menu - back since 2026-12-10, ec_menu.gd)\n \t\t\t_rpress = Vector2(-1, -1)\n \t\treturn\n \tif mb.button_index != MOUSE_BUTTON_LEFT:",
+      "added": 2,
+      "removed": 1,
+      "title": "func _view_input",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -1008,8 +1009,13 @@ func _drag_move\n var _menu: PopupPanel\n \n \n-## (The right-click menu is gone since 2026-12-10 - design.md \u00a74.6: its tools are on the toolbar (ec_actions.gd), in\n-## Layers' menus and on keys; a right-click in the view cancels. Nothing is hidden as a menu's twin any more.)\n+## The right-click icon menu at `at` (the view's point) - back since 2026-12-10 (the user: \"bring back the right click icon\n+## menu as it was\"): scripts/editor/mesh/ec_menu.gd. A right drag still turns the selection, both buttons scale.\n+func menu(at: Vector2) -> PopupPanel:\n+\treturn load(\"res://scripts/editor/mesh/ec_menu.gd\").open(self, at)\n+\n+\n+## (Nothing is hidden as a menu's twin: the toolbar keeps its tools - grouped in drop-downs - beside the menu.)\n func hide_menu_twins() -> void:\n \tpass\n ",
+      "added": 7,
+      "removed": 2,
+      "title": "func _drag_move",
+      "note": "+7 -2 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 3
+   },
+   {
+    "path": "scripts/editor/morpheas/bar_group.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas toolbar: two rows, drop-downs, the right-click menu back.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,131 @@ \n+extends RefCounted\n+## A drop-down of related toolbar buttons (the user's call, 2026-12-10: \"group buttons into drop down buttons when is\n+## appropriate\"): one button showing the current choice's icon and a small down arrow; its menu lists the buttons\n+## (icon, name, a tick on the toggles that are on, greyed when they can't run). The buttons themselves are kept alive\n+## out of sight inside it (\"Held\") - their signals, states, keys and tooltips as they were - and a pick presses the one\n+## chosen. No class name (live reload): `load(\"res://scripts/editor/morpheas/bar_group.gd\")`. Made if missing,\n+## idempotent - a hot reload or a rebuild calls make() again.\n+\n+const PATH := \"res://scripts/editor/morpheas/bar_group.gd\"\n+const ARROW_PX := 12\n+\n+\n+## Group `gname` in `parent` (made if missing, at `at` - -1: the end) holding `buttons`, in that order. `radio`: one of\n+## them is the current (the pressed one's icon shown) - else the last one picked.\n+static func make(parent: Control, gname: String, buttons: Array, title: String, radio := false, at := -1) -> MenuButton:\n+\tvar g := parent.get_node_or_null(gname) as MenuButton\n+\tif g == null:\n+\t\tg = MenuButton.new()\n+\t\tg.name = gname\n+\t\tg.flat = false\n+\t\tg.focus_mode = Control.FOCUS_NONE\n+\t\tvar hold := Control.new()\n+\t\thold.name = \"Held\"\n+\t\thold.visible = false\n+\t\thold.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t\tg.add_child(hold)\n+\t\tvar ar := TextureRect.new()\n+\t\tar.name = \"Arrow\"\n+\t\tar.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t\tar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE\n+\t\tar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED\n+\t\tg.add_child(ar)\n+\t\tparent.add_child(g)\n+\tif at >= 0:\n+\t\tparent.move_child(g, mini(at, parent.get_child_count() - 1))\n+\tvar ar := g.get_node(\"Arrow\") as TextureRect\n+\tar.texture = EditorIcons.get_icon(\"down\")\n+\tar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)\n+\tar.offset_left = -ARROW_PX - 1\n+\tar.offset_top = -ARROW_PX - 1\n+\tar.offset_right = -1\n+\tar.offset_bottom = -1\n+\tg.set_meta(\"grp_title\", title)\n+\tg.set_meta(\"grp_radio\", radio)\n+\tvar hold := g.get_node(\"Held\")\n+\tvar i := 0\n+\tfor b in buttons:\n+\t\tif not (b is Button) or not is_instance_valid(b):\n+\t\t\tcontinue\n+\t\tif not (b as Node).has_meta(\"grp_label\"):\n+\t\t\tvar lb := str((b as Button).text)\n+\t\t\tif lb == \"\":\n+\t\t\t\tlb = str((b as Button).tooltip_text).get_slice(\"\\n\", 0)\n+\t\t\t(b as Node).set_meta(\"grp_label\", lb)\n+\t\tif (b as Node).get_parent() != hold:\n+\t\t\tif (b as Node).get_parent():\n+\t\t\t\t(b as Node).get_parent().remove_child(b)\n+\t\t\thold.add_child(b)\n+\t\thold.move_child(b, i)\n+\t\ti += 1\n+\tvar pop := g.get_popup()\n+\tpop.add_theme_font_size_override(\"font_size\", 14)\n+\tpop.add_theme_constant_override(\"icon_max_width\", 20)\n+\tvar s: GDScript = load(PATH)\n+\tif g.about_to_popup.get_connections().is_empty():\n+\t\tg.about_to_popup.connect(Callable(s, \"fill\").bind(g))\n+\t\tpop.id_pressed.connect(Callable(s, \"pick\").bind(g))\n+\trefresh(g)\n+\treturn g\n+\n+\n+static func held(g: Node) -> Array:\n+\tvar hold := g.get_node_or_null(\"Held\") if g else null\n+\treturn hold.get_children().filter(func(b): return b is Button) if hold else []\n+\n+\n+## The menu, as the buttons are now.\n+static func fill(g: MenuButton) -> void:\n+\tvar pop := g.get_popup()\n+\tpop.clear()\n+\tvar bs := held(g)\n+\tfor i in bs.size():\n+\t\tvar b := bs[i] as Button\n+\t\tvar lb := str(b.get_meta(\"grp_label\", b.name))\n+\t\tif b.toggle_mode:\n+\t\t\tpop.add_icon_check_item(b.icon, lb, i)\n+\t\t\tpop.set_item_checked(pop.get_item_index(i), b.button_pressed)\n+\t\telse:\n+\t\t\tpop.add_icon_item(b.icon, lb, i)\n+\t\tvar k := pop.get_item_index(i)\n+\t\tpop.set_item_disabled(k, b.disabled)\n+\t\tpop.set_item_tooltip(k, b.tooltip_text)\n+\n+\n+## Item `id` picked: its button pressed (a toggle turned - on, in a radio group).\n+static func pick(id: int, g: MenuButton) -> void:\n+\tvar bs := held(g)\n+\tif id < 0 or id >= bs.size():\n+\t\treturn\n+\tvar b := bs[id] as Button\n+\tif b.disabled:\n+\t\treturn\n+\tg.set_meta(\"grp_last\", id)\n+\tif b.toggle_mode:\n+\t\tb.button_pressed = true if bool(g.get_meta(\"grp_radio\", false)) else not b.button_pressed\n+\tif not b.pressed.get_connections().is_empty():\n+\t\tb.pressed.emit()\n+\trefresh(g)\n+\n+\n+## Its icon (the current choice's), tooltip and state.\n+static func refresh(g: MenuButton) -> void:\n+\tvar bs := held(g)\n+\tif bs.is_empty():\n+\t\treturn\n+\tvar cur: Button = null\n+\tif bool(g.get_meta(\"grp_radio\", false)):\n+\t\tfor b: Button in bs:\n+\t\t\tif b.button_pressed:\n+\t\t\t\tcur = b\n+\tif cur == null:\n+\t\tcur = bs[clampi(int(g.get_meta(\"grp_last\", 0)), 0, bs.size() - 1)]\n+\tvar ic: Texture2D = EditorIcons.get_icon(str(g.get_meta(\"grp_icon\"))) if g.has_meta(\"grp_icon\") else cur.icon   # (a fixed icon: Add's)\n+\tif g.icon != ic:\n+\t\tg.icon = ic\n+\tvar dis := bs.all(func(b): return (b as Button).disabled)\n+\tif g.disabled != dis:\n+\t\tg.disabled = dis\n+\tvar tip := EditorIcons.tip(str(g.get_meta(\"grp_title\", \"\")), \"\", \"\\n\".join(bs.map(func(b): return \"- \" + str((b as Node).get_meta(\"grp_label\", b.name)))))\n+\tif g.tooltip_text != tip:\n+\t\tg.tooltip_text = tip",
+      "added": 131,
+      "removed": 0,
+      "title": "Lines 1,131",
+      "note": "+131 -0 lines."
+     }
+    ],
+    "added": 131,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/ec_material_panel.gd",
+    "kind": "modified",
+    "explanation": "Changed: Layers named for the asset, every object in its group; picking and focusing layers; materials live.",
+    "hunks": [
+     {
+      "diff": "@@ -265,6 +265,7 @@ func assign_to\n \t\tif is_instance_valid(p):\n \t\t\tp.mesh = m\n \t\t\t_rename_in_metas(p, a, b)\n+\t\t\t_redraw()\n \tapply.call(after_mesh, from, id)\n \t_step(\"Material \" + id, func(): apply.call(before, id, from), func(): apply.call(after_mesh, from, id))\n \tpick(id)",
+      "added": 1,
+      "removed": 0,
+      "title": "func assign_to",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -305,6 +306,7 @@ func _poll_remesh\n \t\tvar r: Dictionary = job[\"out\"]\n \t\tif p and is_instance_valid(p) and _meta(p, \"eco\") == job[\"eco\"] and r.get(\"surfaces\") is Array:\n \t\t\tp.mesh = MESHER.to_mesh(r[\"surfaces\"])\n+\t\t\t_redraw()\n \t\t\t_part_key = \"\"\n \n ",
+      "added": 1,
+      "removed": 0,
+      "title": "func _poll_remesh",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -515,6 +517,7 @@ func edit\n \tvar put := func(x: Dictionary, again: bool):\n \t\tMAT.define(x)\n \t\t_update_preview()\n+\t\t_redraw()\n \t\t_part_key = \"\"   # (the swatches' colours)\n \t\tif again:\n \t\t\t_cards_due = true",
+      "added": 1,
+      "removed": 0,
+      "title": "func edit",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -527,14 +530,23 @@ func _define_step\n \tvar id := str(d[\"id\"])\n \tvar had: Variant = MAT.def_of(id).duplicate(true) if MAT.mine_ids().has(id) else null\n \tMAT.define(d)\n+\t_redraw()\n \t_step(what, func():\n \t\tif had is Dictionary:\n \t\t\tMAT.define(had)\n \t\telse:\n \t\t\tMAT.undefine(id)\n+\t\t_redraw()\n \t\t_list_due = true, func():\n \t\tMAT.define(d)\n+\t\t_redraw()\n \t\t_list_due = true)\n+\n+\n+## The view drawn again (it draws on request: a material's change shown at once, not at the next turn of the view).\n+func _redraw() -> void:\n+\tif ed and is_instance_valid(ed) and ed.get(\"view\") != null and is_instance_valid(ed.view):\n+\t\ted.view.request()\n \n \n ## One undo step on the editor's stacks (MaterialTools._step: a tag repeated replaces the last step's redo).",
+      "added": 9,
+      "removed": 0,
+      "title": "func _define_step",
+      "note": "+9 -0 lines."
+     }
+    ],
+    "added": 12,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_bar.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas toolbar: two rows, drop-downs, the right-click menu back.",
+    "hunks": [
+     {
+      "diff": "@@ -14,17 +14,18 @@ ## keeps the tools' row to one line. No class name: loaded b\n ## keeps the tools' row to one line. No class name: loaded by path.\n ##   load(\"res://scripts/editor/morpheas/morpheas_bar.gd\").apply(morpheas)\n \n-const VERSION := \"bar_1210l\"\n-## Every control's height in the bar (twice the old icon buttons' 28) and the icons' glyphs (twice their 20).\n-const BAR_H := 56\n-const ICON_PX := 40\n+const VERSION := \"bar_1210p\"\n+## Every control's height in the bar and the icons' glyphs (halved 2026-12-10, the user: \"decreas the button size in\n+## toolbars to half\" - from 56 / 40; then \"increase buttons size in toolbar by 30%\": 36 / 26).\n+const BAR_H := 36\n+const ICON_PX := 26\n ## The text in the bar: the tools' drop-down's, the other drop-downs' (the mode's, the falloff's).\n-const TITLE_PX := 24\n-const TEXT_PX := 22\n+const TITLE_PX := 20\n+const TEXT_PX := 18\n ## The FPS counter's slot: its readout (two lines), then its graph - both BAR_H tall.\n const FPS_LABEL_W := 96.0\n const FPS_GRAPH_W := 140.0\n-const FPS_PX := 20\n+const FPS_PX := 14\n ## What goes into More (the least used): the header's own, by node name.\n const TO_MORE := [\"PanelSwitches\", \"DocsButton\", \"TutorialButton\"]\n ",
+      "added": 8,
+      "removed": 7,
+      "title": "## keeps the tools' row to one line. No class name: loaded b",
+      "note": "+8 -7 lines."
+     },
+     {
+      "diff": "@@ -157,24 +158,48 @@ static func _merge\n \t\tif c is Button and (c as Button).icon == EditorIcons.get_icon(\"docs\"):\n \t\t\tc.name = \"DocsButton\"\n \t# The tools' row: one line in a clip (what doesn't fit, More lists - hidden_tools()).\n-\tvar clip := bar.get_node_or_null(\"ToolsClip\") as Control\n+\tvar clip := m.find_child(\"ToolsClip\", true, false) as Control   # (in the second row since 2026-12-10)\n \tif clip == null:\n \t\tclip = Control.new()\n \t\tclip.name = \"ToolsClip\"\n \t\tclip.clip_contents = true\n \t\tclip.mouse_filter = Control.MOUSE_FILTER_PASS\n \t\tclip.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n-\t\tclip.custom_minimum_size = Vector2(BAR_H, BAR_H)\n+\tclip.custom_minimum_size = Vector2(BAR_H, BAR_H)   # (each time: one made at the old size takes the new)\n \tif tb and tb.get_parent() != clip:\n \t\ttb.get_parent().remove_child(tb)\n \t\tclip.add_child(tb)\n \t\ttb.position = Vector2.ZERO\n-\t# The select modes (vertex, edge, face, auto: Edit mode's) beside the mode drop-down - never in More.\n+\t# The second row (2026-12-10, the user: \"add also a second row to the toolbar\"): the mode's tools - the select modes\n+\t# (one drop-down) and the tools' row. Under the bar, made if missing.\n+\tvar row2 := _row2(bar)\n \tvar picks: Array = []\n+\tvar sel: Array = []\n \tvar kinds: Variant = ed.get(\"_kind_btns\")   # (ECurves' own - by reference: a fresh build's aren't found by name yet)\n \tfor b in (kinds if kinds is Array else []) + [ed.get(\"_auto_btn\")]:\n-\t\tif is_instance_valid(b) and b is Control:\n-\t\t\tpicks.append(b)\n+\t\tif is_instance_valid(b) and b is Button:\n+\t\t\tsel.append(b)\n+\tvar BG: GDScript = load(BAR_GROUP)\n+\t# (the select modes: four toggles in a row again - the user: \"ungroud the select mode buttons\"; a drop-down of them\n+\t# made before taken apart)\n+\tvar old_grp := (row2 if row2 else bar).get_node_or_null(\"SelectModes\")\n+\tif old_grp:\n+\t\tfor b in BG.held(old_grp):\n+\t\t\tb.get_parent().remove_child(b)\n+\t\t\t(row2 if row2 else bar).add_child(b)\n+\t\told_grp.get_parent().remove_child(old_grp)\n+\t\told_grp.queue_free()\n+\tvar sel_grp: Control = null\n+\tif not sel.is_empty():\n+\t\tsel_grp = (row2 if row2 else bar).get_node_or_null(\"SelectButtons\") as Control\n+\t\tif sel_grp == null:\n+\t\t\tsel_grp = HBoxContainer.new()\n+\t\t\tsel_grp.name = \"SelectButtons\"\n+\t\tfor b in sel:\n+\t\t\tif (b as Node).get_parent() != sel_grp:\n+\t\t\t\tif (b as Node).get_parent():\n+\t\t\t\t\t(b as Node).get_parent().remove_child(b)\n+\t\t\t\tsel_grp.add_child(b)\n \t# The gizmo's toggle (ECurves' own: the move arrows, turn rings and scale boxes on the selection - Object and Edit\n \t# mode) beside them, always shown (the right-click menu has it too: kept from being hidden as its twin).\n \tvar gz: Variant = ed.get(\"_gizmo_btn\")",
+      "added": 29,
+      "removed": 5,
+      "title": "static func _merge",
+      "note": "+29 -5 lines."
+     },
+     {
+      "diff": "@@ -193,9 +218,24 @@ static func _merge\n \tvar holder := _holder(bar)\n \tvar seq: Array = [bar.get_node_or_null(\"TalosExit\"), bar.get_node_or_null(\"TalosTitle\"), mode]\n \tseq.append_array(picks)\n+\tvar pt0 := m.find_child(\"PreviewTools\", true, false)   # (the view's items - assets, ground, bones, local view, inside: row 1)\n \tseq.append_array([_sep(bar, \"SepMode\"), bar.get_node_or_null(\"TalosUndo\"), bar.get_node_or_null(\"TalosRedo\"), _sep(bar, \"SepUndo\"),\n-\t\tclip, _sep(bar, \"SepTools\"), bar.find_child(\"CodeActions\", true, false), bar.find_child(\"ModelActions\", true, false),\n-\t\t_sep(bar, \"SepActs\"), more, _fps_slot(bar), holder])\n+\t\tpt0, _sep(bar, \"SepView\"), clip if row2 == null else _fill(bar), _sep(bar, \"SepTools\"), bar.find_child(\"CodeActions\", true, false),\n+\t\tbar.find_child(\"ModelActions\", true, false), _sep(bar, \"SepActs\"), more, _fps_slot(bar), holder])\n+\tif row2 != null:\n+\t\tfor c in [sel_grp, _sep(row2, \"SepSelect\"), clip]:\n+\t\t\tif c == null:\n+\t\t\t\tcontinue\n+\t\t\tif c.get_parent() != row2:\n+\t\t\t\tif c.get_parent():\n+\t\t\t\t\tc.get_parent().remove_child(c)\n+\t\t\t\trow2.add_child(c)\n+\t\tif sel_grp:\n+\t\t\trow2.move_child(sel_grp, 0)\n+\t\t\trow2.move_child(row2.get_node(\"SepSelect\"), 1)\n+\t\trow2.move_child(clip, row2.get_child_count() - 1)\n+\telif sel_grp:\n+\t\tpicks.push_front(sel_grp)\n \tvar i := 0\n \tfor c in seq:\n \t\tif c == null or not is_instance_valid(c):",
+      "added": 17,
+      "removed": 2,
+      "title": "static func _merge",
+      "note": "+17 -2 lines."
+     },
+     {
+      "diff": "@@ -226,6 +266,12 @@ static func _merge\n \t\t\t\t_to_holder(c, holder, \"ModelActions\")\n \t# (the proportional group - its falloff and radius aren't buttons More could list - first in the tools' row after\n \t# the generator's: what's last goes into More first)\n+\t# The view toggles (ground, bones, wireframe) one drop-down among the view's items.\n+\tif pt0 is Control:\n+\t\tvar vt: Array = [pt0.get_node_or_null(\"Ground\"), pt0.get_node_or_null(\"Bones\"), ed.call(\"_tool_btn\", \"Wireframe\") if ed.has_method(\"_tool_btn\") else null]\n+\t\tvt = vt.filter(func(b): return b is Button and is_instance_valid(b))\n+\t\tif vt.size() >= 2:\n+\t\t\tBG.make(pt0, \"ViewToggles\", vt, \"Show\", false, 1)\n \tif tb:\n \t\tvar at := 0\n \t\tvar pt := tb.get_node_or_null(\"PreviewTools\")",
+      "added": 6,
+      "removed": 0,
+      "title": "static func _merge",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -256,6 +302,36 @@ static func _holder\n \t\th.visible = false   # (out of sight: More's menu presses them - their tooltips, keys and states as they are)\n \t\th.mouse_filter = Control.MOUSE_FILTER_IGNORE\n \treturn h\n+\n+\n+const BAR_GROUP := \"res://scripts/editor/morpheas/bar_group.gd\"\n+\n+\n+## The bar's second row (the mode's tools) under it - null where the bar isn't in a column (it stays one row).\n+static func _row2(bar: Control) -> HBoxContainer:\n+\tvar col := bar.get_parent()\n+\tif not col is VBoxContainer:\n+\t\treturn null\n+\tvar r := col.get_node_or_null(\"TopToolbar2\") as HBoxContainer\n+\tif r == null:\n+\t\tr = HBoxContainer.new()\n+\t\tr.name = \"TopToolbar2\"\n+\t\tcol.add_child(r)\n+\tr.add_theme_constant_override(\"separation\", 6)\n+\tif r.get_index() != bar.get_index() + 1:\n+\t\tcol.move_child(r, bar.get_index() + 1)\n+\treturn r\n+\n+\n+## Row 1's stretch (where the tools' row was before the second row): the file actions, More and the FPS at its end.\n+static func _fill(bar: Control) -> Control:\n+\tvar f := bar.get_node_or_null(\"BarFill\") as Control\n+\tif f == null:\n+\t\tf = Control.new()\n+\t\tf.name = \"BarFill\"\n+\t\tf.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t\tf.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\treturn f\n \n \n ## More: the least used and the tools that didn't fit (morpheas_link.gd fills its menu when it opens).",
+      "added": 30,
+      "removed": 0,
+      "title": "static func _holder",
+      "note": "+30 -0 lines."
+     },
+     {
+      "diff": "@@ -367,7 +443,7 @@ # --- Sizes: one rule for every control of the bar ---------\n # --- Sizes: one rule for every control of the bar ----------------------------------------------------------\n \n ## The sizes fit() gives (a control fitted to other sizes is fitted again).\n-const FIT := \"56/40/260/a\"\n+const FIT := \"36/26/260/d\"\n ## The other drop-downs' width (the falloff's...): all one.\n const DROP_W := 260\n ## At their own widths and text (the user's call, 2026-12-10), the bar's height: the tools' drop-down (TalosNav's) and the",
+      "added": 1,
+      "removed": 1,
+      "title": "# --- Sizes: one rule for every control of the bar ---------",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -378,7 +454,8 @@ ## Every control of the bar fitted \n ## Every control of the bar fitted (fit()) - the tools' row and More's kept ones too. Run by apply() and each frame by\n ## tick(): a control added to the bar later fits by itself.\n static func _size(m: Control, bar: HBoxContainer) -> void:\n-\tfor c in bar.get_children():\n+\tvar r2 := bar.get_parent().get_node_or_null(\"TopToolbar2\") if bar.get_parent() else null\n+\tfor c in bar.get_children() + (r2.get_children() if r2 else []):\n \t\tif c is Control:\n \t\t\tfit(c as Control)\n ",
+      "added": 2,
+      "removed": 1,
+      "title": "## Every control of the bar fitted",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -476,7 +553,7 @@ static func _own_size\n \tfor st in [\"normal\", \"hover\", \"pressed\", \"hover_pressed\", \"disabled\", \"focus\"]:\n \t\td.remove_theme_stylebox_override(st)\n \tif d.name == \"TalosTitle\":\n-\t\td.add_theme_font_size_override(\"font_size\", TalosNav.TITLE_PX)\n+\t\td.add_theme_font_size_override(\"font_size\", TITLE_PX)\n \t\tif d.has_meta(\"arrow_room\"):   # (its arrow's room: TalosNav's own, made again on the theme's boxes)\n \t\t\tfor st in [\"normal\", \"hover\", \"pressed\", \"hover_pressed\", \"disabled\", \"focus\"]:\n \t\t\t\tvar sb := d.get_theme_stylebox(st)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _own_size",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -486,19 +563,26 @@ static func _own_size\n \t\t\t\t\td.add_theme_stylebox_override(st, sb)\n \t\tif not d.disabled:\n \t\t\tTalosNav.set_title(d, d.text)\n+\t\tvar tic := TalosNav.big_icon(TalosNav.tool_icon(d.text), ICON_PX)   # (the bar's glyph size, not the header's)\n+\t\tif tic:\n+\t\t\td.icon = tic\n+\t\td.add_theme_constant_override(\"icon_max_width\", ICON_PX)\n+\t\tvar tar := d.get_node_or_null(\"Arrow\") as TextureRect\n+\t\tif tar:\n+\t\t\ttar.texture = TalosNav.big_icon(\"down\", 16)\n \telse:   # (the mode's: its text as big as the tools' drop-down's, its icons to match - as wide as that text needs)\n-\t\td.add_theme_font_size_override(\"font_size\", TalosNav.TITLE_PX)\n-\t\tEditorIcons.compact(d, 6)\n+\t\td.add_theme_font_size_override(\"font_size\", TITLE_PX)\n+\t\tEditorIcons.compact(d, 2)\n \t\tif d is OptionButton:\n \t\t\tvar ob := d as OptionButton\n \t\t\tvar icons := [\"m_object\", \"m_edit\"]\n \t\t\tvar names := [\"Object\", \"Edit\"]   # (short: the drop-down as wide as \"Object\" needs - ECurves names them so too)\n \t\t\tfor i in mini(ob.item_count, icons.size()):\n \t\t\t\tob.set_item_text(i, names[i])\n-\t\t\t\tvar ic := TalosNav.big_icon(icons[i], TalosNav.TITLE_PX + 6)\n+\t\t\t\tvar ic := TalosNav.big_icon(icons[i], ICON_PX)\n \t\t\t\tif ic:\n \t\t\t\t\tob.set_item_icon(i, ic)\n-\t\t\tob.get_popup().add_theme_font_size_override(\"font_size\", TalosNav.TITLE_PX)\n+\t\t\tob.get_popup().add_theme_font_size_override(\"font_size\", TITLE_PX)\n \t\t\t# (the tools' drop-down's arrow - TalosNav's, its size and place - for the OptionButton's own small one)\n \t\t\tvar none := Image.create(1, 1, false, Image.FORMAT_RGBA8)\n \t\t\tob.add_theme_icon_override(\"arrow\", ImageTexture.create_from_image(none))",
+      "added": 11,
+      "removed": 4,
+      "title": "static func _own_size",
+      "note": "+11 -4 lines."
+     },
+     {
+      "diff": "@@ -516,10 +600,17 @@ static func _own_size\n \t\t\t\tarrow.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED\n \t\t\t\tarrow.mouse_filter = Control.MOUSE_FILTER_IGNORE\n \t\t\t\tob.add_child(arrow)\n-\t\t\tarrow.texture = TalosNav.big_icon(\"down\", 20)\n+\t\t\tarrow.texture = TalosNav.big_icon(\"down\", 16)\n \t\t\tarrow.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)\n \t\t\tarrow.offset_left = -TalosNav.ARROW_W\n \t\t\tarrow.offset_right = -6\n+\tfor st in [\"normal\", \"hover\", \"pressed\", \"hover_pressed\", \"disabled\", \"focus\"]:   # (thin above and below: BAR_H tall)\n+\t\tvar sb := d.get_theme_stylebox(st)\n+\t\tif sb and (sb.content_margin_top > 2.0 or sb.content_margin_bottom > 2.0):\n+\t\t\tsb = sb.duplicate()\n+\t\t\tsb.content_margin_top = 2\n+\t\t\tsb.content_margin_bottom = 2\n+\t\t\td.add_theme_stylebox_override(st, sb)\n \n \n static func _strips(m: Control) -> void:",
+      "added": 8,
+      "removed": 1,
+      "title": "static func _own_size",
+      "note": "+8 -1 lines."
+     },
+     {
+      "diff": "@@ -537,12 +628,20 @@ ## The tools' row laid out in its clip: one line \n ## The tools' row laid out in its clip: one line (what wraps is out of sight - More lists it).\n static func tick(m: Control) -> void:\n \t_one_line(m.get(\"_note\"))\n+\tvar top := m.find_child(\"TopToolbar\", true, false) as Control\n+\tvar pt := m.find_child(\"PreviewTools\", true, false) as Control\n+\tif top and pt and pt.get_parent() != top and top.get_node_or_null(\"SepView\"):   # (the view's items: row 1, whoever moved them)\n+\t\tpt.get_parent().remove_child(pt)\n+\t\ttop.add_child(pt)\n+\t\ttop.move_child(pt, top.get_node(\"SepView\").get_index())\n \t_edit_needs_selection(m)\n \tvar bar := m.find_child(\"TopToolbar\", true, false) as Control\n-\tvar clip := bar.get_node_or_null(\"ToolsClip\") as Control if bar else null\n+\tvar clip := m.find_child(\"ToolsClip\", true, false) as Control if bar else null\n \tif clip == null or clip.get_child_count() == 0:\n \t\treturn\n \t_size(m, bar as HBoxContainer)   # (the one rule, each frame: what's added later fits too)\n+\tif clip.custom_minimum_size.y != BAR_H:\n+\t\tclip.custom_minimum_size = Vector2(BAR_H, BAR_H)\n \tvar tb := clip.get_child(0) as Control\n \tvar want := Vector2(clip.size.x, maxf(tb.get_combined_minimum_size().y, BAR_H))\n \tif tb.size != want or tb.position != Vector2.ZERO:",
+      "added": 9,
+      "removed": 1,
+      "title": "## The tools' row laid out in its clip: one line",
+      "note": "+9 -1 lines."
+     },
+     {
+      "diff": "@@ -554,7 +653,7 @@ static func hidden_tools\n static func hidden_tools(m: Control) -> Array:\n \tvar out: Array = []\n \tvar bar := m.find_child(\"TopToolbar\", true, false) as Control\n-\tvar clip := bar.get_node_or_null(\"ToolsClip\") as Control if bar else null\n+\tvar clip := m.find_child(\"ToolsClip\", true, false) as Control if bar else null\n \tif clip == null or clip.get_child_count() == 0:\n \t\treturn out\n \tvar tb := clip.get_child(0) as Control",
+      "added": 1,
+      "removed": 1,
+      "title": "static func hidden_tools",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -567,4 +666,8 @@ static func hidden_tools\n \t\t\t\t\tout.append(k)\n \t\telif c is Button and (c as Control).position.y >= BAR_H * 0.5:\n \t\t\tout.append(c)\n-\treturn out\n+\t# (a drop-down out of sight: its buttons listed one by one - bar_group.gd)\n+\tvar flat: Array = []\n+\tfor b in out:\n+\t\tflat.append_array(load(BAR_GROUP).held(b) if (b as Node).has_node(\"Held\") else [b])\n+\treturn flat",
+      "added": 5,
+      "removed": 1,
+      "title": "static func hidden_tools",
+      "note": "+5 -1 lines."
+     }
+    ],
+    "added": 128,
+    "removed": 25
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_layers.gd",
+    "kind": "modified",
+    "explanation": "Changed: Layers named for the asset, every object in its group; picking and focusing layers; materials live.",
+    "hunks": [
+     {
+      "diff": "@@ -71,7 +71,7 @@ func _build\n \t_sig = \"\"\n \tMECM.warm_table()   # (before Morpheas's first build works out its keys)\n \tcustom_minimum_size.x = 380   # (name, eye, lock, then a state or a weight and a level: the Tools dock as wide as that)\n-\tadd_child(EditorIcons.tipped(UI.section(\"LAYERS\"), EditorIcons.tip(\"Layers\", \"drag \u00b7 F2 \u00b7 right-click\", \"The model's layers, the top one first, and the ECurve objects in each: eye, lock, name;\\na layer's weight and booleans, an object's state (Neutral / Positive / Negative) and level.\")))\n+\tadd_child(EditorIcons.tipped(UI.section(\"LAYERS\"), EditorIcons.tip(\"Layers\", \"drag \u00b7 double-click: focus \u00b7 F2: rename \u00b7 right-click\", \"The model's layers, the top one first, and the ECurve objects in each: eye, lock, name;\\na layer's weight and booleans, an object's state (Neutral / Positive / Negative) and level.\")))\n \thead = UI.label(\"\", 14, NeonTheme.TEXT_DIM)\n \thead.name = \"LayersHead\"\n \thead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART",
+      "added": 1,
+      "removed": 1,
+      "title": "func _build",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -278,7 +278,10 @@ func _layer_row\n \tvar ref := MECM.is_ref_layer(ln)\n \tvar objs := MECM.objects(ln)\n \tvar it := tree.create_item(top)\n-\tit.set_text(0, str(li.get(\"name\", ln.name)))\n+\tvar title := str(li.get(\"name\", ln.name))\n+\tif ref and m and m.get(\"model\") and m.model.has_method(\"current_name\") and m.model.current_name() != \"\":\n+\t\ttitle = m.model.current_name()   # (the top layer: the asset's name)\n+\tit.set_text(0, title)\n \tit.set_metadata(0, {\"kind\": \"layer\", \"node\": ln, \"id\": str(li.get(\"id\", \"\")), \"visible\": ln.visible, \"locked\": bool(li.get(\"locked\", false)), \"reference\": ref})\n \tit.set_icon(0, EditorIcons.get_icon(\"layers\"))\n \tit.set_icon_max_width(0, 20)",
+      "added": 4,
+      "removed": 1,
+      "title": "func _layer_row",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -303,7 +306,7 @@ func _layer_row\n \tif bad:\n \t\tit.set_custom_color(0, RED)\n \tit.set_tooltip_text(2, \"%d object%s%s\" % [objs.size(), \"\" if objs.size() == 1 else \"s\", (\", %d positive, %d negative%s\" % [pos, neg, \" - one can't take part\" if bad else \"\"]) if pos + neg > 0 else \"\"])\n-\tit.set_tooltip_text(0, EditorIcons.tip(str(li.get(\"name\", ln.name)), \"right-click\", \"A reference: what a look not ported yet draws - shown, not edited.\" if ref else \"A layer: a collection of ECurve objects (and its sub-layers). Click: select its objects. Drag onto another layer: nest it.\"))\n+\tit.set_tooltip_text(0, EditorIcons.tip(str(li.get(\"name\", ln.name)), \"right-click\", \"A reference: what a look not ported yet draws - shown, not edited.\" if ref else \"A layer: a collection of ECurve objects (and its sub-layers). Click: select it, its sub-layers and objects. Double-click: focus the view on it. Drag onto another layer: nest it.\"))\n \tif not ln.visible:\n \t\tit.set_custom_color(0, NeonTheme.TEXT_DIM)\n \tit.collapsed = bool(ln.get_meta(\"ec_folded\", ref or MECM.parent_layer(ln) != null))   # (sub-layers folded at first)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _layer_row",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -314,6 +317,9 @@ func _layer_row\n \tif ref:\n \t\tit.set_text(1, \"reference\")\n \t\tit.set_custom_color(1, NeonTheme.TEXT_DIM)\n+\tif ref:\n+\t\t_ref_groups(it, objs, sel)\n+\t\treturn n_all\n \tfor i in objs.size():\n \t\tif ref and i >= REF_ROWS:\n \t\t\tvar more := tree.create_item(it)",
+      "added": 3,
+      "removed": 0,
+      "title": "func _layer_row",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -323,6 +329,47 @@ func _layer_row\n \t\t\tbreak\n \t\t_object_row(it, objs[i], ref, sel)\n \treturn n_all\n+\n+\n+## A group row folded or opened: kept for the next fill.\n+func _ref_fold(it: TreeItem) -> void:\n+\tvar d: Variant = it.get_metadata(0)\n+\tif d is Dictionary and d.get(\"kind\") == \"ref_group\" and not bool(get_meta(\"filling\", false)):\n+\t\tvar f: Dictionary = get_meta(\"ref_folded\", {})\n+\t\tf[d[\"path\"]] = it.collapsed\n+\t\tset_meta(\"ref_folded\", f)\n+\n+\n+## A reference layer's meshes in rows of their groups (ECM.group_path of each mesh's name: Fittings > Thrusters),\n+## every mesh in one; a group row is folded at first, its badge the count.\n+func _ref_groups(it: TreeItem, objs: Array, sel: Array) -> void:\n+\tvar ECMs: GDScript = load(\"res://scripts/world/ecurve/ec_model.gd\")\n+\tvar rows := {}\n+\tvar folded: Dictionary = get_meta(\"ref_folded\", {})\n+\tif not tree.item_collapsed.is_connected(_ref_fold):\n+\t\ttree.item_collapsed.connect(_ref_fold)\n+\tfor mi in objs:\n+\t\tvar gp: PackedStringArray = ECMs.group_path(str(mi.name))\n+\t\tvar at := it\n+\t\tvar path := \"\"\n+\t\tfor g in gp:\n+\t\t\tpath += \"/\" + g\n+\t\t\tif not rows.has(path):\n+\t\t\t\tvar r := tree.create_item(at)\n+\t\t\t\tr.set_text(0, g)\n+\t\t\t\tr.set_icon(0, EditorIcons.get_icon(\"layers\"))\n+\t\t\t\tr.set_icon_max_width(0, 20)\n+\t\t\t\tr.set_selectable(1, false)\n+\t\t\t\tr.set_selectable(2, false)\n+\t\t\t\tr.set_custom_color(0, NeonTheme.TEXT_DIM)\n+\t\t\t\tr.set_metadata(0, {\"kind\": \"ref_group\", \"path\": path, \"node\": it.get_metadata(0).get(\"node\"), \"reference\": true})\n+\t\t\t\tr.collapsed = bool(folded.get(path, true))\n+\t\t\t\trows[path] = [r, 0]\n+\t\t\trows[path][1] += 1\n+\t\t\tat = rows[path][0]\n+\t\t_object_row(at, mi, true, sel)\n+\tfor path in rows:\n+\t\t(rows[path][0] as TreeItem).set_suffix(0, str(rows[path][1]))\n \n \n func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:",
+      "added": 41,
+      "removed": 0,
+      "title": "func _layer_row",
+      "note": "+41 -0 lines."
+     },
+     {
+      "diff": "@@ -357,7 +404,7 @@ func _object_row\n \tit.set_text_alignment(2, HORIZONTAL_ALIGNMENT_RIGHT)\n \tit.set_custom_color(2, m.ACCENT if ed else NeonTheme.TEXT_DIM)\n \tit.set_tooltip_text(2, \"Level %d: each face a %d x %d grid.%s\" % [int(o.get(\"level\", 2)), 1 << int(o.get(\"level\", 2)), 1 << int(o.get(\"level\", 2)), \" Edited: it differs from what its look made (Revert to generated puts it back).\" if ed else \"\"])\n-\tit.set_tooltip_text(0, EditorIcons.tip(nm, \"double-click / F2: rename\", \"An ECurve object%s.\" % (\" made by its look\" if str(o.get(\"gen\", \"\")) != \"\" else \" of yours\")))\n+\tit.set_tooltip_text(0, EditorIcons.tip(nm, \"double-click: focus \u00b7 F2: rename\", \"An ECurve object%s.\" % (\" made by its look\" if str(o.get(\"gen\", \"\")) != \"\" else \" of yours\")))\n \tif not (mi as Node3D).visible or bool(o.get(\"locked\", false)):\n \t\tit.set_custom_color(0, NeonTheme.TEXT_DIM)\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _object_row",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -378,19 +425,37 @@ func _apply_selection\n \tif e == null or tree == null:\n \t\treturn\n \tvar objs: Array = []\n+\tvar rows: Array = []\n \tvar it := tree.get_next_selected(null)\n \twhile it:\n-\t\tvar d: Variant = it.get_metadata(0)\n-\t\tif d is Dictionary and is_instance_valid(d.get(\"node\")):\n-\t\t\tif d[\"kind\"] == \"layer\":\n-\t\t\t\te.model.set_meta(\"ec_active_layer\", str((d[\"node\"] as Node).name))\n-\t\t\t\tfor q in MECM.objects(d[\"node\"]):\n-\t\t\t\t\tif not q in objs:\n-\t\t\t\t\t\tobjs.append(q)\n-\t\t\telif not d[\"node\"] in objs:\n-\t\t\t\tobjs.append(d[\"node\"])\n+\t\trows.append(it)\n \t\tit = tree.get_next_selected(it)\n \tset_meta(\"syncing\", true)\n+\tfor r: TreeItem in rows:\n+\t\tvar d: Variant = r.get_metadata(0)\n+\t\tif not d is Dictionary:\n+\t\t\tcontinue\n+\t\tif d[\"kind\"] == \"layer\" and is_instance_valid(d.get(\"node\")):\n+\t\t\te.model.set_meta(\"ec_active_layer\", str((d[\"node\"] as Node).name))\n+\t\tif d[\"kind\"] in [\"layer\", \"ref_group\"]:\n+\t\t\t# (a layer picked: every sub-layer and object under it picked too - in the tree and the view)\n+\t\t\tvar q := r.get_first_child()\n+\t\t\twhile q != null and _under(q, r):\n+\t\t\t\tq.select(0)\n+\t\t\t\tvar qd: Variant = q.get_metadata(0)\n+\t\t\t\tif qd is Dictionary and qd[\"kind\"] == \"object\" and is_instance_valid(qd.get(\"node\")) and not qd[\"node\"] in objs:\n+\t\t\t\t\tobjs.append(qd[\"node\"])\n+\t\t\t\tq = q.get_next_in_tree()\n+\t\t\tif d[\"kind\"] == \"layer\" and is_instance_valid(d.get(\"node\")):\n+\t\t\t\tfor o in MECM.objects(d[\"node\"]):   # (a reference layer's meshes past its rows)\n+\t\t\t\t\tif not o in objs:\n+\t\t\t\t\t\tobjs.append(o)\n+\t\t\t\tfor sub in MECM.tree_layers(d[\"node\"]):\n+\t\t\t\t\tfor o in MECM.objects(sub):\n+\t\t\t\t\t\tif not o in objs:\n+\t\t\t\t\t\t\tobjs.append(o)\n+\t\telif is_instance_valid(d.get(\"node\")) and not d[\"node\"] in objs:\n+\t\t\tobjs.append(d[\"node\"])\n \tif objs.is_empty():\n \t\te.select_part(null)\n \telse:",
+      "added": 27,
+      "removed": 9,
+      "title": "func _apply_selection",
+      "note": "+27 -9 lines."
+     },
+     {
+      "diff": "@@ -398,6 +463,16 @@ func _apply_selection\n \tset_meta(\"syncing\", false)\n \tset_meta(\"sel_sig\", _sel_sig(e.selected_parts()))\n \t_fill_props()\n+\n+\n+## Whether row `q` is under row `r`.\n+static func _under(q: TreeItem, r: TreeItem) -> bool:\n+\tvar p := q.get_parent()\n+\twhile p != null:\n+\t\tif p == r:\n+\t\t\treturn true\n+\t\tp = p.get_parent()\n+\treturn false\n \n \n static func _sel_sig(ps: Array) -> int:",
+      "added": 10,
+      "removed": 0,
+      "title": "func _apply_selection",
+      "note": "+10 -0 lines."
+     },
+     {
+      "diff": "@@ -989,11 +1064,54 @@ func _on_edited\n \t\trename(d[\"node\"], it.get_text(0))\n \n \n-## A double-click on a row's name: rename it.\n+## A double-click on a row: the view focused on it - an object, or a layer's (a group's) objects with every\n+## sub-layer's, framed. (F2 renames.)\n func _on_activated() -> void:\n \tvar it := tree.get_selected()\n-\tif it and tree.get_selected_column() == 0:\n-\t\t_start_rename(it)\n+\tif it == null:\n+\t\treturn\n+\t_keep_fold(it, it.collapsed)\n+\tvar nodes: Array = []\n+\tvar d: Variant = it.get_metadata(0)\n+\tif d is Dictionary and d[\"kind\"] == \"object\" and is_instance_valid(d.get(\"node\")):\n+\t\tnodes.append(d[\"node\"])\n+\tvar q := it.get_first_child()\n+\twhile q != null and _under(q, it):\n+\t\tvar qd: Variant = q.get_metadata(0)\n+\t\tif qd is Dictionary and qd[\"kind\"] == \"object\" and is_instance_valid(qd.get(\"node\")):\n+\t\t\tnodes.append(qd[\"node\"])\n+\t\tq = q.get_next_in_tree()\n+\tif d is Dictionary and d[\"kind\"] == \"layer\" and is_instance_valid(d.get(\"node\")):\n+\t\tfor o in MECM.objects(d[\"node\"]):\n+\t\t\tif not o in nodes:\n+\t\t\t\tnodes.append(o)\n+\tfocus_on(nodes)\n+\n+\n+## A double-click folds or opens a row too (the Tree's own): put it back as it was - the arrow folds, a double-click\n+## focuses. (`was` - the row's fold when the double-click came: the Tree may fold it before or after.)\n+func _keep_fold(it: TreeItem, was: bool) -> void:\n+\tawait get_tree().process_frame\n+\tif it == null or not is_instance_valid(tree) or it.get_tree() != tree:\n+\t\treturn\n+\tif it.get_child_count() > 0:\n+\t\tit.collapsed = was if it.collapsed != was else not was\n+\n+\n+## The view framed on `nodes` (their meshes' bounds in the world).\n+func focus_on(nodes: Array) -> void:\n+\tvar e := _ed()\n+\tif e == null or e.get(\"view\") == null:\n+\t\treturn\n+\tvar box := AABB()\n+\tvar got := false\n+\tfor n in nodes:\n+\t\tif n is VisualInstance3D and (n as Node3D).is_inside_tree():\n+\t\t\tvar b: AABB = (n as Node3D).global_transform * (n as VisualInstance3D).get_aabb()\n+\t\t\tbox = b if not got else box.merge(b)\n+\t\t\tgot = true\n+\tif got:\n+\t\te.view.frame(box.grow(maxf(0.02, box.get_longest_axis_size() * 0.05)))\n \n \n func _start_rename(it: TreeItem) -> void:",
+      "added": 46,
+      "removed": 3,
+      "title": "func _on_edited",
+      "note": "+46 -3 lines."
+     }
+    ],
+    "added": 134,
+    "removed": 16
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_link.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas toolbar: two rows, drop-downs, the right-click menu back.",
+    "hunks": [
+     {
+      "diff": "@@ -172,7 +172,8 @@ func _dock_fps\n \tvar lw: float = load(BAR).FPS_LABEL_W\n \t_offsets(label, r.position.x - vw, r.position.x + lw - vw, r.position.y, r.end.y)\n \t_offsets(graph, r.position.x + lw + 4.0 - vw, r.end.x - vw, r.position.y, r.end.y)\n-\tif label.autowrap_mode != TextServer.AUTOWRAP_WORD or label.vertical_alignment != VERTICAL_ALIGNMENT_CENTER:\n+\tif label.autowrap_mode != TextServer.AUTOWRAP_WORD or label.vertical_alignment != VERTICAL_ALIGNMENT_CENTER \\\n+\t\t\tor label.get_theme_font_size(\"font_size\") != int(load(BAR).FPS_PX):\n \t\tlabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER\n \t\tlabel.autowrap_mode = TextServer.AUTOWRAP_WORD   # (two lines: the frames a second over the frame time)\n \t\tlabel.add_theme_font_size_override(\"font_size\", int(load(BAR).FPS_PX))",
+      "added": 2,
+      "removed": 1,
+      "title": "func _dock_fps",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_materials.gd",
+    "kind": "modified",
+    "explanation": "Changed: Layers named for the asset, every object in its group; picking and focusing layers; materials live.",
+    "hunks": [
+     {
+      "diff": "@@ -171,7 +171,8 @@ func plan\n \t\treturn {\"ok\": false, \"why\": str(loc)}\n \tif kind != \"shader\" or not mat is ShaderMaterial:\n \t\treturn {\"ok\": false, \"why\": \"set by the game's code outside %s\" % src_path.get_file()}\n-\tvar orig: Material = mat.get_meta(\"morpheas_orig\", mat)\n+\tvar om: Variant = mat.get_meta(\"morpheas_orig\", mat)   # (the Materials tab keeps a Dictionary of first values there)\n+\tvar orig: Material = om if om is Material else null\n \tif orig is ShaderMaterial and (orig as ShaderMaterial).get_shader_parameter(name) != null:\n \t\treturn {\"ok\": false, \"why\": \"set by the game's code outside %s (where the material is made)\" % src_path.get_file()}\n \tif sampler:",
+      "added": 2,
+      "removed": 1,
+      "title": "func plan",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_model.gd",
+    "kind": "modified",
+    "explanation": "Changed: Layers named for the asset, every object in its group; picking and focusing layers; materials live.",
+    "hunks": [
+     {
+      "diff": "@@ -775,7 +775,7 @@ func after_rebuild\n \tr.remove_meta(\"ec_pending\")\n \tif pend is Dictionary and (pend as Dictionary).get(\"model\") is Dictionary:\n \t\tvar gen: Dictionary = MECM.stamp_gen(pend[\"model\"], str(m.adapter.get(\"id\", \"\")))\n-\t\tload(\"res://scripts/world/ecurve/ec_model.gd\").group_by_kind(gen)   # (sub-layers of like objects: every look's model)\n+\t\tload(\"res://scripts/world/ecurve/ec_model.gd\").group_by_kind(gen, current_name())   # (sub-layers of like objects: every look's model)\n \t\tvar rec: Dictionary = ed.model.get_meta(\"ec_recipe_keep\", {})\n \t\ted.model.remove_meta(\"ec_recipe_keep\")\n \t\tr.remove_meta(MECM.LAYER_META)",
+      "added": 1,
+      "removed": 1,
+      "title": "func after_rebuild",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/ecurve/ec_model.gd",
+    "kind": "modified",
+    "explanation": "Changed: Layers named for the asset, every object in its group; picking and focusing layers; materials live.",
+    "hunks": [
+     {
+      "diff": "@@ -524,7 +524,7 @@ static func kind_of\n \tif keep.is_empty():\n \t\treturn \"\"\n \tvar k := \"_\".join(keep)\n-\tif k.ends_with(\"s\"):\n+\tif k.ends_with(\"s\") or (k.ends_with(\"ing\") and k.length() >= 6 and not k.ends_with(\"wing\") and not k.ends_with(\"spring\") and not k.ends_with(\"string\")) or k.ends_with(\"glass\") or k.ends_with(\"armour\") or k.ends_with(\"armor\"):\n \t\treturn k\n \tif k.ends_with(\"x\") or k.ends_with(\"ch\") or k.ends_with(\"sh\"):\n \t\treturn k + \"es\"",
+      "added": 1,
+      "removed": 1,
+      "title": "static func kind_of",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -533,65 +533,96 @@ static func kind_of\n \treturn k + \"s\"\n \n \n-## `ecm` grouped by kind (one helper for every look's model - Morpheas shows every port so): top layers of one kind\n-## (\"part:fins#L\", \"part:fins#R\") under a group layer \"group:fins\" (no objects, no part - each stays its own part);\n-## inside a layer, objects of one kind (two or more, not all of them) in a sub-layer \"<layer>/<kind>\" of the layer's\n-## part. A group of one stays where it is. Objects keep their ids (recipes find them anywhere). In place; returns it.\n-static func group_by_kind(ecm: Dictionary) -> Dictionary:\n+## The groups an object's name puts it in, outer first: \"Fittings_(thruster3)\" -> [\"Fittings\", \"Thrusters\"],\n+## \"Plating_(rimR)\" -> [\"Plating\", \"Rims\"], \"Fins_(L)\" / \"fin_2_r\" -> [\"Fins\"], \"Hull\" -> [\"Hulls\"]; [] - no name.\n+static func group_path(name: String) -> PackedStringArray:\n+\tvar s := name.trim_prefix(\"part:\").trim_prefix(\"group:\").get_slice(\"#\", 0).get_file()\n+\tvar outer := s\n+\tvar inner := \"\"\n+\tvar a := s.find(\"(\")\n+\tif a >= 0:\n+\t\touter = s.left(a)\n+\t\tinner = s.substr(a + 1).replace(\")\", \"\")\n+\tvar ko := kind_of(_unside(outer))\n+\tvar ki := kind_of(_unside(inner)) if inner != \"\" else \"\"\n+\tvar out: PackedStringArray = []\n+\tif ko != \"\":\n+\t\tout.append(ko.capitalize())\n+\tif ki != \"\" and ki != ko:\n+\t\tout.append(ki.capitalize())\n+\treturn out\n+\n+\n+## A side glued on after a lowercase letter or a digit taken off (\"rimR\", \"lamps2L\" -> \"rim\", \"lamps2\").\n+static func _unside(s: String) -> String:\n+\tvar r := RegEx.new()\n+\tr.compile(\"(?<=[a-z0-9])[LR]$\")\n+\treturn r.sub(s.strip_edges().trim_suffix(\"_\"), \"\")\n+\n+\n+## `ecm` grouped (one helper for every look's model - Morpheas shows every port so): one top layer named after the\n+## asset (`title`; id \"asset\") holding the look's layers; in each layer every object in a sub-layer of its group\n+## (\"<layer>/<group>\", nested: Fittings > Thrusters - group_path), the layer's part kept; top layers of one kind\n+## (\"part:fins#L\", \"part:fins#R\") under a group layer \"group:fins\". Objects keep their ids (recipes find them\n+## anywhere). In place; returns it.\n+static func group_by_kind(ecm: Dictionary, title := \"\") -> Dictionary:\n \tvar ls: Array = ecm.get(\"layers\", [])\n+\tif not find_layer(ecm, \"asset\").is_empty():\n+\t\treturn ecm   # (grouped already)\n \tvar out: Array = []\n \tvar has_kids := {}\n \tfor l in ls:\n \t\tif str(l.get(\"parent\", \"\")) != \"\":\n \t\t\thas_kids[str(l[\"parent\"])] = true\n-\t# objects within each layer (not one already nested by hand)\n+\t# every object of each layer (not one nested by hand) in its group's sub-layer\n \tfor l: Dictionary in ls:\n \t\tout.append(l)\n \t\tvar lid := str(l.get(\"id\", \"\"))\n \t\tif has_kids.has(lid):\n \t\t\tcontinue\n-\t\tvar by := {}\n-\t\tvar order: Array = []\n+\t\tvar made := {}\n+\t\tvar keep: Array = []\n \t\tfor o in l.get(\"objects\", []):\n-\t\t\tvar k := kind_of(str(o.get(\"name\", o.get(\"id\", \"\"))))\n-\t\t\tif k == \"\":\n+\t\t\tvar gp := group_path(str(o.get(\"name\", o.get(\"id\", \"\"))))\n+\t\t\tif gp.is_empty():\n+\t\t\t\tkeep.append(o)\n \t\t\t\tcontinue\n-\t\t\tif not by.has(k):\n-\t\t\t\tby[k] = []\n-\t\t\t\torder.append(k)\n-\t\t\t(by[k] as Array).append(o)\n-\t\tvar n: int = (l.get(\"objects\", []) as Array).size()\n-\t\tfor k in order:\n-\t\t\tvar g: Array = by[k]\n-\t\t\tif g.size() < 2 or g.size() == n:\n-\t\t\t\tcontinue\n-\t\t\tvar sub := layer(lid + \"/\" + k, k.capitalize(), g, {\"part\": str(l.get(\"part\", \"\")), \"parent\": lid})\n-\t\t\tl[\"objects\"] = (l[\"objects\"] as Array).filter(func(o): return not o in g)\n-\t\t\tout.append(sub)\n+\t\t\tvar parent := lid\n+\t\t\tvar at := lid\n+\t\t\tfor g in gp:\n+\t\t\t\tat += \"/\" + g.to_lower().replace(\" \", \"_\")\n+\t\t\t\tif not made.has(at):\n+\t\t\t\t\tmade[at] = layer(at, g, [], {\"part\": str(l.get(\"part\", \"\")), \"parent\": parent})\n+\t\t\t\t\tout.append(made[at])\n+\t\t\t\tparent = at\n+\t\t\t(made[at][\"objects\"] as Array).append(o)\n+\t\tl[\"objects\"] = keep\n \t# top layers of one kind under a group\n \tvar tops := {}\n-\tvar torder: Array = []\n \tfor l in out:\n \t\tif str(l.get(\"parent\", \"\")) != \"\" or str(l.get(\"id\", \"\")) in [\"body\", \"glass\"]:\n \t\t\tcontinue\n \t\tvar k := kind_of(str(l.get(\"id\", \"\")))\n-\t\tif k == \"\":\n-\t\t\tcontinue\n-\t\tif not tops.has(k):\n-\t\t\ttops[k] = []\n-\t\t\ttorder.append(k)\n-\t\t(tops[k] as Array).append(l)\n+\t\tif k != \"\":\n+\t\t\tif not tops.has(k):\n+\t\t\t\ttops[k] = []\n+\t\t\t(tops[k] as Array).append(l)\n \tvar final: Array = []\n \tvar placed := {}\n+\tif title != \"\":\n+\t\tfinal.append(layer(\"asset\", title, [], {}))\n \tfor l in out:\n \t\tvar lid := str(l.get(\"id\", \"\"))\n-\t\tvar k := kind_of(lid) if str(l.get(\"parent\", \"\")) == \"\" else \"\"\n+\t\tvar top := str(l.get(\"parent\", \"\")) == \"\"\n+\t\tvar k := kind_of(lid) if top else \"\"\n \t\tif k != \"\" and tops.has(k) and (tops[k] as Array).size() >= 2 and l in tops[k]:\n \t\t\tvar gid := \"group:\" + k\n \t\t\tif not placed.has(gid) and find_layer({\"layers\": out}, gid).is_empty():\n \t\t\t\tplaced[gid] = true\n-\t\t\t\tfinal.append(layer(gid, k.capitalize(), [], {}))\n+\t\t\t\tfinal.append(layer(gid, k.capitalize(), [], {\"parent\": \"asset\"} if title != \"\" else {}))\n \t\t\tl[\"parent\"] = gid\n+\t\telif top and title != \"\":\n+\t\t\tl[\"parent\"] = \"asset\"\n \t\tfinal.append(l)\n \tecm[\"layers\"] = final\n \treturn ecm",
+      "added": 62,
+      "removed": 31,
+      "title": "static func kind_of",
+      "note": "+62 -31 lines."
+     }
+    ],
+    "added": 63,
+    "removed": 32
+   },
+   {
+    "path": "tests/test_ec_input.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -100,17 +100,31 @@ func test_double_click_on_vertex_or_edge_adds_nothing\n \tawait _done(ed)\n \n \n-func test_right_click_cancels_and_opens_no_menu() -> void:\n+## The right-click icon menu (back 2026-12-10, the user: \"bring back the right click icon menu as it was\"): a right-click\n+## without a drag unrolls it - rows of icon tools by kind, today's tools (the registry's); a right-click while something\n+## runs cancels it and opens nothing.\n+func test_right_click_menu_and_cancel() -> void:\n \tvar ed := await _editor()\n \tvar ct = ed.curve_tools\n \tvar n := await _add(ed, \"box\")\n-\tvar before := _popups(ed.get_tree().root)\n-\t# Object mode: a right-click in empty space - no menu\n+\tvar shown := func() -> PopupPanel:\n+\t\tvar m: Variant = ed.get(\"_menu\")\n+\t\treturn m if m is PopupPanel and is_instance_valid(m) and not (m as Node).is_queued_for_deletion() and not (m as Node).has_meta(\"closing\") else null\n+\t# Object mode: a right-click in empty space - the menu, Add among its rows\n+\ted.select_part(null)\n \t_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))\n \t_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))\n \tawait tree.process_frame\n-\tcheck_eq(_popups(ed.get_tree().root), before, \"a right-click opens no menu (Object mode)\")\n-\t# Object mode: a move cancelled by a right-click\n+\tvar m: PopupPanel = shown.call()\n+\tcheck(m != null and m.find_child(\"Cat_Add\", true, false) != null and m.find_child(\"Menu_Add a box\", true, false) != null, \"Object mode: a right-click unrolls the menu - Add a box in it (%s)\" % (str(m.find_children(\"Menu_*\", \"\", true, false).map(func(x): return str(x.name))) if m else \"none\"))\n+\tcheck(m != null and m.find_child(\"Menu_Knife\", true, false) == null and m.find_child(\"Menu_Convert to mesh\", true, false) == null, \"no knife, no conversion\")\n+\tif m:\n+\t\tvar faces := ECO.face_count(ECO_of(n))\n+\t\t(m.find_child(\"Menu_Add a box\", true, false) as Button).pressed.emit()\n+\t\tcheck(ct.eco_nodes().size() == 2, \"its Add a box: a second box\")\n+\t\tcheck(ECO.face_count(ECO_of(n)) == faces, \"the first as it was\")\n+\t\tm.hide()\n+\t# Object mode: a move cancelled by a right-click - no menu\n \ted.select_part(n)\n \tvar x0: Transform3D = n.global_transform\n \ted._mouse = ed.view.project(n.global_position)",
+      "added": 19,
+      "removed": 5,
+      "title": "func test_double_click_on_vertex_or_edge_adds_nothing",
+      "note": "+19 -5 lines."
+     },
+     {
+      "diff": "@@ -118,23 +132,32 @@ func test_right_click_menu_and_cancel\n \ted._mouse += Vector2(60, 0)\n \ted._xf_update()\n \tcheck(not n.global_transform.is_equal_approx(x0), \"moving\")\n+\tvar was: Variant = ed.get(\"_menu\")\n \t_in(ed, _mouse_btn(ed._mouse, true, MOUSE_BUTTON_RIGHT))\n \t_in(ed, _mouse_btn(ed._mouse, false, MOUSE_BUTTON_RIGHT))\n \tcheck(ed.xf.is_empty() and n.global_transform.is_equal_approx(x0), \"a right-click: the move cancelled\")\n-\t# Edit mode: a move of the selection cancelled by a right-click; no menu\n-\t_edit(ed, n, 0)\n+\tcheck(ed.get(\"_menu\") == was, \"and no menu\")\n+\t# Edit mode: a right-click opens the menu of the registry's edit tools\n+\t_edit(ed, n, 2)\n \tct.edit_select_all(true)\n+\t_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))\n+\t_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))\n+\tawait tree.process_frame\n+\tm = shown.call()\n+\tcheck(m != null and m.find_child(\"Menu_Extrude\", true, false) != null and m.find_child(\"Menu_Inset\", true, false) != null and m.find_child(\"Menu_Add a box\", true, false) == null, \"Edit mode, faces selected: their tools (extrude, inset...), no adding\")\n+\tif m:\n+\t\tm.hide()\n+\t# Edit mode: a move cancelled by a right-click; no menu\n \tvar o0 := ECO_of(n)\n \tct.begin_xf(\"G\", Vector3.ZERO, Vector2(500, 350))\n \ted._mouse = Vector2(560, 330)\n \tct._op_motion(ed._mouse, false)\n \tcheck(ECO_of(n)[\"p\"] != o0[\"p\"], \"Edit mode: the points moving\")\n+\twas = ed.get(\"_menu\")\n \t_in(ed, _mouse_btn(ed._mouse, true, MOUSE_BUTTON_RIGHT))\n \t_in(ed, _mouse_btn(ed._mouse, false, MOUSE_BUTTON_RIGHT))\n \tcheck(ct.op.is_empty() and ECO_of(n)[\"p\"] == o0[\"p\"], \"a right-click: cancelled, the cage as it was\")\n-\tawait tree.process_frame\n-\tcheck_eq(_popups(ed.get_tree().root), before, \"a right-click opens no menu (Edit mode)\")\n-\tcheck(not ed.has_method(\"menu\"), \"the view's menu is gone\")\n+\tcheck(ed.get(\"_menu\") == was, \"and no menu\")\n \tawait _done(ed)\n \n ",
+      "added": 14,
+      "removed": 5,
+      "title": "func test_right_click_menu_and_cancel",
+      "note": "+14 -5 lines."
+     },
+     {
+      "diff": "@@ -173,18 +196,18 @@ func test_toolbar_from_the_registry\n \tvar ct = ed.curve_tools\n \tct._refresh_panel()\n \tvar row: Node = ed._toolbar   # (the registry's buttons straight in the tools' row - each wraps on its own)\n-\tcheck(row.get_node_or_null(\"Act_ec_add_box\") != null, \"Object mode: Add a box on the toolbar\")\n+\tcheck(row.find_child(\"Act_ec_add_box\", true, false) != null, \"Object mode: Add a box on the toolbar\")\n \tvar steps0 := _steps(ed)\n-\t(row.get_node(\"Act_ec_add_box\") as Button).pressed.emit()\n+\t(row.find_child(\"Act_ec_add_box\", true, false) as Button).pressed.emit()\n \tvar n: MeshInstance3D = ed.part\n \tcheck(ct.is_eco(n) and _steps(ed) == steps0 + 1, \"pressed: an ECurve object added, one undo step\")\n \t_edit(ed, n, 2)\n \tct.clear_sel()\n \tct._refresh_panel()\n-\tvar ex: Button = row.get_node_or_null(\"Act_ec_extrude\")\n+\tvar ex: Button = row.find_child(\"Act_ec_extrude\", true, false)\n \tcheck(ex != null and ex.disabled, \"Edit mode, no faces selected: Extrude there, disabled\")\n \tct.edit_select_all(true)\n \tct._refresh_panel()\n \tcheck(ex != null and is_instance_valid(ex) and not ex.disabled, \"faces selected: enabled\")\n-\tcheck(row.get_node_or_null(\"Act_ec_add_box\") == null, \"Edit mode: no Add a box\")\n+\tcheck(row.find_child(\"Act_ec_add_box\", true, false) == null, \"Edit mode: no Add a box\")\n \tawait _done(ed)",
+      "added": 4,
+      "removed": 4,
+      "title": "func test_toolbar_from_the_registry",
+      "note": "+4 -4 lines."
+     }
+    ],
+    "added": 37,
+    "removed": 14
+   },
+   {
+    "path": "tests/test_morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -596,8 +596,12 @@ func test_top_toolbar\n \tvar names: Array = bar.get_children().map(func(c): return str(c.name))\n \tcheck(names.find(\"TalosTitle\") == 1 and names.find(\"ModePick\") == 2, \"the mode drop-down on the left, after the tools' (%s)\" % str(names.slice(0, 4)))\n \tcheck(names.find(\"GizmoToggle\") > names.find(\"ModePick\") and names.find(\"GizmoToggle\") < names.find(\"TalosUndo\"), \"the gizmo beside the modes\")\n-\tfor n in [\"MoreButton\", \"FpsSlot\", \"ToolsClip\"]:\n+\tfor n in [\"MoreButton\", \"FpsSlot\", \"PreviewTools\"]:\n \t\tcheck(bar.get_node_or_null(n) != null, \"%s in the bar\" % n)\n+\t# Two rows (2026-12-10): the second under it - the select modes (one drop-down) and the tools' row.\n+\tvar row2 := bar.get_parent().get_node_or_null(\"TopToolbar2\") as HBoxContainer\n+\tcheck(row2 != null and row2.get_index() == bar.get_index() + 1 and row2.get_node_or_null(\"ToolsClip\") != null and row2.get_node_or_null(\"SelectButtons\") != null, \"the second row: the select modes and the tools\")\n+\tcheck(B.BAR_H == 36 and B.TITLE_PX >= Settings.MIN_FONT and B.TEXT_PX >= Settings.MIN_FONT, \"the bar's size (36 px), the text still readable\")\n \tvar sq := Vector2(B.BAR_H, B.BAR_H)\n \tvar seen := 0\n \tfor b: Button in bar.find_children(\"*\", \"Button\", true, false):",
+      "added": 5,
+      "removed": 1,
+      "title": "func test_top_toolbar",
+      "note": "+5 -1 lines."
+     },
+     {
+      "diff": "@@ -606,7 +610,7 @@ func test_top_toolbar\n \t\tseen += 1\n \t\tif b.name in B.OWN_SIZE:   # (the tools' drop-down and the mode's: their own sizes, the user's call)\n \t\t\tcheck(b.custom_minimum_size.x < B.DROP_W and b.size.y == B.BAR_H, \"%s: its own width, the bar's height %s\" % [b.name, b.size])\n-\t\t\tcheck(b.get_theme_font_size(\"font_size\") == TalosNav.TITLE_PX and b.size.x >= b.get_minimum_size().x, \"%s: the tools' text size, not clipped\" % b.name)\n+\t\t\tcheck(b.get_theme_font_size(\"font_size\") == B.TITLE_PX and b.size.x >= b.get_minimum_size().x, \"%s: the tools' text size, not clipped\" % b.name)\n \t\telif b is OptionButton or (b is MenuButton and b.text != \"\"):\n \t\t\tcheck(b.size.y == B.BAR_H and b.size.x == B.DROP_W, \"%s: a drop-down %s\" % [b.name, b.size])\n \t\telse:",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_top_toolbar",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -621,9 +625,13 @@ func test_top_toolbar\n \t# Edit mode: the select modes, after the mode drop-down.\n \tm.model.ed.curve_tools.set_edit_mode(true)\n \tawait tree.process_frame\n-\tfor n in [\"VertexSelect\", \"EdgeSelect\", \"FaceSelect\", \"AutoSelectButton\"]:\n-\t\tvar b := bar.get_node_or_null(n) as Button\n-\t\tcheck(b != null and b.get_index() > bar.get_node(\"ModePick\").get_index() and b.get_index() < bar.get_node(\"TalosUndo\").get_index(), \"%s beside the mode (%s)\" % [n, str(m.find_children(n, \"\", true, false).map(func(x): return str(x.get_path())))])\n+\tvar BG: GDScript = load(\"res://scripts/editor/morpheas/bar_group.gd\")\n+\tvar sg := row2.get_node(\"SelectButtons\") as Control if row2 else null\n+\tcheck(sg != null and sg.get_children().map(func(x): return str(x.name)) == [\"VertexSelect\", \"EdgeSelect\", \"FaceSelect\", \"AutoSelectButton\"], \"the select modes: four buttons in a row\")\n+\tif sg:\n+\t\tfor b: Button in sg.get_children():\n+\t\t\tcheck(b.size == Vector2(B.BAR_H, B.BAR_H) and b.toggle_mode, \"%s: the bar's square, a toggle\" % b.name)\n+\n \tm.model.ed.curve_tools.set_edit_mode(false)\n \t# The ECurves tools (ec_actions' registry) in the tools' row: Edit mode's in Edit mode, Object mode's in Object mode -\n \t# each the bar's square, shown or (what doesn't fit) in More.",
+      "added": 7,
+      "removed": 3,
+      "title": "func test_top_toolbar",
+      "note": "+7 -3 lines."
+     },
+     {
+      "diff": "@@ -634,20 +642,27 @@ func test_top_toolbar\n \tct._sync_bar()\n \tawait tree.process_frame\n \tawait tree.process_frame\n+\tif sg:\n+\t\t(sg.get_node(\"FaceSelect\") as Button).pressed.emit()\n+\t\tawait tree.process_frame\n+\t\tcheck(ct.ec_kind == 2 and (sg.get_node(\"FaceSelect\") as Button).button_pressed and not (sg.get_node(\"VertexSelect\") as Button).button_pressed, \"face select: the active one lit\")\n \tvar tb: Control = m.model.ed._toolbar\n \tvar hid: Array = B.hidden_tools(m)\n-\tfor id in [\"ec_extrude\", \"ec_inset\", \"ec_loop_cut\", \"ec_bevel\", \"ec_bridge\", \"ec_grid_fill\", \"ec_weld\", \"ec_dissolve_loop\", \"ec_collapse_ring\", \"ec_delete\", \"ec_edge_sharp\"]:\n-\t\tvar b := tb.get_node_or_null(\"Act_\" + id) as Button\n-\t\tcheck(b != null and b.visible and b.text == \"\" and b.custom_minimum_size == sq, \"Edit mode: %s in the tools' row, the bar's square\" % id)\n-\t\tif b != null:\n-\t\t\tvar shown: bool = b.position.y < B.BAR_H * 0.5 and b.position.x + b.size.x <= (tb.get_parent() as Control).size.x + 0.5\n-\t\t\tcheck(shown or b in hid, \"%s: shown, or in More\" % id)\n-\tcheck(tb.get_node_or_null(\"Act_ec_add_box\") == null, \"Edit mode: no adding objects\")\n-\tcheck(tb.get_node_or_null(\"Act_ec_extrude\").get_index() < tb.get_node_or_null(\"Act_ec_delete\").get_index(), \"in the registry's order\")\n+\tfor gk in [[\"extrude\", [\"ec_extrude\", \"ec_inset\", \"ec_loop_cut\", \"ec_bevel\"]], [\"fill\", [\"ec_bridge\", \"ec_grid_fill\"]], [\"merge\", [\"ec_weld\", \"ec_dissolve_loop\", \"ec_collapse_ring\", \"ec_delete\"]], [\"edge\", [\"ec_edge_sharp\"]]]:\n+\t\tvar g := tb.get_node_or_null(\"Grp_\" + str(gk[0])) as MenuButton\n+\t\tcheck(g != null and g.visible and g.custom_minimum_size == sq, \"Edit mode: the %s drop-down in the tools' row, the bar's square\" % gk[0])\n+\t\tif g != null:\n+\t\t\tvar ids: Array = BG.held(g).map(func(x): return str(x.get_meta(\"action\", \"\")))\n+\t\t\tcheck((gk[1] as Array).all(func(id): return id in ids), \"%s holds %s (%s)\" % [gk[0], str(gk[1]), str(ids)])\n+\t\t\tvar shown: bool = g.position.y < B.BAR_H * 0.5 and g.position.x + g.size.x <= (tb.get_parent() as Control).size.x + 0.5\n+\t\t\tcheck(shown or (BG.held(g)[0] in hid), \"%s: shown, or its tools in More\" % gk[0])\n+\tcheck(tb.find_child(\"Act_ec_add_box\", true, false) == null, \"Edit mode: no adding objects\")\n+\tcheck(tb.get_node(\"Grp_extrude\").get_index() < tb.get_node(\"Grp_merge\").get_index(), \"in the registry's order\")\n \tct.set_edit_mode(false)\n \tct._sync_bar()\n \tawait tree.process_frame\n-\tcheck(tb.get_node_or_null(\"Act_ec_add_box\") != null and tb.get_node_or_null(\"Act_ec_extrude\") == null, \"Object mode: its own (add a box...), not Edit mode's\")\n+\tvar ga := tb.get_node_or_null(\"Grp_add\") as MenuButton\n+\tcheck(ga != null and ga.icon == EditorIcons.get_icon(\"add\") and BG.held(ga).size() == 5 and tb.find_child(\"Act_ec_extrude\", true, false) == null, \"Object mode: the add drop-down (box, sphere...), not Edit mode's\")\n \tct.delete_objects()\n \t# Edit mode only with something selected: Edit greyed out with nothing, back with a part picked.\n \tvar ed = m.model.ed",
+      "added": 16,
+      "removed": 9,
+      "title": "func test_top_toolbar",
+      "note": "+16 -9 lines."
+     },
+     {
+      "diff": "@@ -2074,21 +2089,28 @@ func test_layers_tool\n \tcheck(m.find_child(\"Sockets\", true, false) == null and m.view.get(\"_socks\") == null, \"no Sockets switch, no snapping points drawn\")\n \tvar r: Node3D = MECM.root_of(ed)\n \tcheck(r != null and r.has_meta(MECM.GEN_META), \"the scene is the look's ECurve model\")\n-\tvar ls: Array = MECM.layers(ed)\n-\tcheck_eq(ls.map(func(l): return str(MECM.info(l)[\"id\"])), [\"body\", \"part:lid\"], \"grouped: body + part:lid\")\n+\tvar tops: Array = MECM.layers(ed)\n+\tcheck(tops.size() == 1 and str(MECM.info(tops[0])[\"id\"]) == \"asset\" and str(MECM.info(tops[0])[\"name\"]) != \"asset\", \"one top layer, named after the asset (%s)\" % str(MECM.info(tops[0])[\"name\"]))\n+\tvar asset: Node3D = tops[0]\n+\tvar ls: Array = MECM.sublayers(asset)\n+\tcheck_eq(ls.map(func(l): return str(MECM.info(l)[\"id\"])), [\"body\", \"part:lid\"], \"grouped: body + part:lid under it\")\n \tawait _wait(func(): return L.rows().any(func(x): return x.get(\"node\") == ls[1]), 120)   # (the tree catches up every quarter second)\n \tvar rows: Array = L.rows()\n \tvar lrows := rows.filter(func(x): return x[\"kind\"] == \"layer\")\n \tvar orows := rows.filter(func(x): return x[\"kind\"] == \"object\")\n \tvar subs: Array = MECM.tree_layers(ls[0])\n \tcheck(subs.size() >= 2 and subs.all(func(q): return MECM.parent_layer(q) == ls[0]), \"the body's posts and roundels grouped in sub-layers by kind\")\n-\tcheck(lrows.size() == 2 + subs.size() and lrows[0][\"node\"] == ls[1] and lrows[1][\"node\"] == ls[0], \"a row a layer (sub-layers nested), the top one first\")\n-\tcheck(orows.size() == MECM.unit_objects(ls[0]).size() + MECM.objects(ls[1]).size(), \"a row an object (%d)\" % orows.size())\n+\tvar n_layers: int = 1 + ls.size() + subs.size() + MECM.tree_layers(ls[1]).size()\n+\tcheck(lrows.size() == n_layers and lrows[0][\"node\"] == asset, \"a row a layer (sub-layers nested), the asset's first\")\n+\tvar n_objs := 0\n+\tfor q in [asset] + MECM.tree_layers(asset):\n+\t\tn_objs += MECM.objects(q).size()\n+\tcheck(orows.size() == n_objs, \"a row an object (%d)\" % orows.size())\n \tcheck(orows.all(func(x): return x[\"state\"] == 0 and not x[\"red\"]), \"every object neutral, none red\")\n \tcheck(L.weight_slider(ls[0]) != null, \"a weight slider on a layer's row\")\n \tvar body: Node3D = ls[0]\n \tvar objs: Array = MECM.unit_objects(body)\n-\tvar shell: MeshInstance3D = MECM.objects(body)[0]\n+\tvar shell: MeshInstance3D = objs.filter(func(q): return str(MECM.eco(q).get(\"name\", \"\")).begins_with(\"shell\")).front()\n \tvar post: MeshInstance3D = objs.filter(func(q): return str(MECM.eco(q).get(\"name\", \"\")).begins_with(\"post\")).front()\n \tvar posts: Node3D = MECM.layer_of(post)\n \tcheck(posts != body and MECM.parent_layer(posts) == body, \"a post in the body's Posts sub-layer\")",
+      "added": 12,
+      "removed": 5,
+      "title": "func test_layers_tool",
+      "note": "+12 -5 lines."
+     },
+     {
+      "diff": "@@ -2099,8 +2121,9 @@ func test_layers_tool\n \t# a state from the drop-down: the layer's booleans worked out live\n \tL.set_state([shell], 1)\n \tL.set_state([post], 2)\n-\tawait _wait(func(): return MECM.bool_view(body) != null and not MECM.busy(ed), 900)\n-\tcheck(MECM.bool_view(body) != null, \"positive + negative: the layer's booleans drawn\")\n+\tvar unit: Node3D = MECM.unit_of(body)\n+\tawait _wait(func(): return MECM.bool_view(unit) != null and not MECM.busy(ed), 900)\n+\tcheck(MECM.bool_view(unit) != null, \"positive + negative: the layer's booleans drawn\")\n \tcheck(await _wait(func(): return L.rows().filter(func(x): return x.get(\"node\") == post).any(func(x): return x[\"state\"] == 2), 120), \"the drop-down shows it\")\n \ted.undo()\n \ted.undo()",
+      "added": 3,
+      "removed": 2,
+      "title": "func test_layers_tool",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -2141,12 +2164,13 @@ func test_layers_tool\n \ted.undo()\n \tcheck(is_equal_approx(float(MECM.info(ls[1]).get(\"weight\", 1.0)), 1.0), \"undo: 1 again\")\n \t# an edit, then Revert to generated\n-\tshell = MECM.objects(body)[0]\n+\tvar shells: Node3D = MECM.layer_of(objs.filter(func(q): return str(MECM.eco(q).get(\"name\", \"\")).begins_with(\"shell\")).front())\n+\tshell = MECM.objects(shells)[0]\n \tshell.position += Vector3(0, 0.2, 0)\n \tcheck(MECM.edited(shell), \"moved: edited\")\n-\tcheck(L.revert([shell]) == 1 and not MECM.edited(MECM.objects(body)[0]), \"Revert to generated\")\n+\tcheck(L.revert([shell]) == 1 and not MECM.edited(MECM.objects(shells)[0]), \"Revert to generated\")\n \t# the recipe: kept through a rebuild (another seed)\n-\tshell = MECM.objects(body)[0]\n+\tshell = MECM.objects(shells)[0]\n \tvar o: Dictionary = MECM.with(MECM.eco(shell), {\"level\": 4})\n \tMECM.set_eco(shell, o)\n \tvar sid := str(o[\"id\"])",
+      "added": 4,
+      "removed": 3,
+      "title": "func test_layers_tool",
+      "note": "+4 -3 lines."
+     }
+    ],
+    "added": 48,
+    "removed": 24
+   },
+   {
+    "path": "tests/test_morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -250,7 +250,8 @@ func test_grouped_crate_meshes_the_same\n \tcheck(\"body/posts\" in ids and \"body/roundels\" in ids, \"the crate's posts and roundels each a sub-layer (%s)\" % str(ids))\n \tcheck_eq(ECM.parent_of(g, \"body/posts\"), \"body\", \"under the body\")\n \tcheck(ECM.find_layer(g, \"body/posts\")[\"objects\"].size() >= 2, \"the posts together\")\n-\tcheck_eq(ECM.find_layer(g, \"body\")[\"objects\"].map(func(o): return ECM.kind_of(str(o[\"name\"]))), [\"shells\"], \"a group of one stays (the shell)\")\n+\tcheck_eq(ECM.find_layer(g, \"body\")[\"objects\"].size(), 0, \"every object in a group's sub-layer (the shell too)\")\n+\tcheck_eq(ECM.parent_of(ECM.group_by_kind(ECM.copy(gen), \"Crate\"), \"body\"), \"asset\", \"the top layer: the asset's\")\n \tcheck_eq(_units(g), flat, \"flatten: the same units, the same objects in the same places\")\n \tcheck_eq(ECM.objects(g).size(), ECM.objects(gen).size(), \"no object lost\")\n \t# saved and read back: the parents kept; an old flat file still loads flat",
+      "added": 2,
+      "removed": 1,
+      "title": "func test_grouped_crate_meshes_the_same",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -295,16 +296,19 @@ func test_scene_nests_and_booleans_cross_sub_layers\n \tawait _wait(ed)\n \tvar body: Node3D = MECM.layers(ed).filter(func(l): return str(MECM.info(l)[\"id\"]) == \"body\")[0]\n \tvar subs := MECM.sublayers(body)\n-\tcheck(subs.size() == 2 and subs.all(func(q): return not MECM.is_unit(q) and MECM.unit_of(q) == body), \"sub-layer nodes under the body, meshed with it\")\n+\tcheck(subs.size() == 3 and subs.all(func(q): return not MECM.is_unit(q) and MECM.unit_of(q) == body), \"sub-layer nodes under the body, meshed with it\")\n \tcheck_eq(MECM.to_ecm(r)[\"layers\"].map(func(l): return str(l.get(\"parent\", \"\"))), gen[\"layers\"].map(func(l): return str(l.get(\"parent\", \"\"))), \"read back: the same nesting\")\n \tcheck(Recipes.is_empty(MECM.recipe_of(r)), \"nothing changed: an empty recipe\")\n-\tvar shell: MeshInstance3D = MECM.objects(body)[0]\n-\tvar post: MeshInstance3D = MECM.objects(subs[0])[0]\n+\tvar by := {}\n+\tfor q in subs:\n+\t\tby[str(MECM.info(q)[\"id\"])] = q\n+\tvar shell: MeshInstance3D = MECM.objects(by[\"body/shells\"])[0]\n+\tvar post: MeshInstance3D = MECM.objects(by[\"body/posts\"])[0]\n \tMECM.set_eco(shell, MECM.with(MECM.eco(shell), {\"state\": ECO.POSITIVE}))\n \tMECM.set_eco(post, MECM.with(MECM.eco(post), {\"state\": ECO.NEGATIVE}))\n \tMECM.check(ed)\n \tawait _wait(ed)\n-\tcheck(MECM.bool_view(body) != null, \"a positive in the layer, a negative in its sub-layer: the body's booleans\")\n+\tcheck(MECM.bool_view(body) != null, \"a positive and a negative in two of its sub-layers: the body's booleans\")\n \ted.free()\n \n ",
+      "added": 7,
+      "removed": 4,
+      "title": "func test_scene_nests_and_booleans_cross_sub_layers",
+      "note": "+7 -4 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 5
+   },
+   {
+    "path": "tests/test_recipes.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -246,8 +246,13 @@ func test_reroll_keeps_the_layer\n \tvar ready := func(): return m._task < 0 and not m._want and MECM.root_of(m.model.ed) != null and not MECM.busy(m.model.ed)\n \tcheck(await _wait(ready, 900), \"the crate built\")\n \tvar ed: Control = m.model.ed\n-\tvar body: Node3D = MECM.layers(ed)[0]\n-\tvar lid: Node3D = MECM.layers(ed)[1]\n+\tvar by_id := func(id: String) -> Node3D:\n+\t\tfor q in MECM.tree_layers(MECM.root_of(ed)):\n+\t\t\tif str(MECM.info(q).get(\"id\", \"\")) == id:\n+\t\t\t\treturn q\n+\t\treturn null\n+\tvar body: Node3D = by_id.call(\"body\")\n+\tvar lid: Node3D = by_id.call(\"part:lid\")\n \tvar objs: Array = MECM.unit_objects(body)   # (with its sub-layers' - posts and roundels grouped by kind)\n \tvar named := func(n: String) -> MeshInstance3D: return objs.filter(func(q): return str(MECM.eco(q).get(\"name\", \"\")).begins_with(n)).front()\n \tvar shell: MeshInstance3D = named.call(\"shell\")",
+      "added": 7,
+      "removed": 2,
+      "title": "func test_reroll_keeps_the_layer",
+      "note": "+7 -2 lines."
+     },
+     {
+      "diff": "@@ -275,12 +280,12 @@ func test_reroll_keeps_the_layer\n \tvar ecm: Dictionary = MECM.to_ecm(r)\n \tvar EM: GDScript = load(\"res://scripts/world/ecurve/ec_model.gd\")\n \tvar f := func(id: String) -> Dictionary: return (EM.find(ecm, id) as Dictionary).get(\"object\", {})\n-\tcheck(not MECM.unit_objects(MECM.layers(ed)[0]).has(post), \"a new build (new nodes)\")\n+\tcheck(not MECM.unit_objects(by_id.call(\"body\")).has(post), \"a new build (new nodes)\")\n \tcheck(absf(((f.call(pid) as Dictionary).get(\"xf\", Transform3D()) as Transform3D).origin.y - post_y) < 0.001, \"the post moved as much again\")\n \tcheck(int((f.call(rid) as Dictionary).get(\"state\", 0)) == 2, \"the roundel negative again\")\n \tcheck(int((f.call(sid) as Dictionary).get(\"level\", 0)) == 3 and bool((f.call(sid) as Dictionary).get(\"hidden\", false)), \"the shell's level and its eye kept\")\n \tcheck(not (f.call(\"mine/box\") as Dictionary).is_empty() and str((f.call(\"mine/box\") as Dictionary).get(\"gen\", \"x\")) == \"\", \"your object in your layer kept\")\n-\tcheck(is_equal_approx(float(MECM.info(MECM.layers(ed).filter(func(l): return str(MECM.info(l)[\"id\"]) == \"part:lid\")[0]).get(\"weight\", 1.0)), 0.4), \"the lid's weight kept\")\n+\tcheck(is_equal_approx(float(MECM.info(by_id.call(\"part:lid\")).get(\"weight\", 1.0)), 0.4), \"the lid's weight kept\")\n \ted.dirty = false\n \tm.free()\n ",
+      "added": 2,
+      "removed": 2,
+      "title": "func test_reroll_keeps_the_layer",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 4
+   }
+  ]
+ }
+}
