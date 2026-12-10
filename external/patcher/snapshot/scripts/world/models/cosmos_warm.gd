@@ -75,6 +75,7 @@ const GAME_SCRIPTS := [
 	"res://scripts/world/models/equip_node.gd",
 	"res://scripts/world/models/equip_rig.gd",
 	"res://scripts/world/models/mm_compat.gd",
+	"res://scripts/world/models/ship_thrusters.gd",
 	"res://scripts/world/player/flight_minimap.gd",
 	"res://scripts/world/player/fp_gun.gd",
 	"res://scripts/world/player/hull_watch.gd",

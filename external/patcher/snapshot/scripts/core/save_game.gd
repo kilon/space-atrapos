@@ -335,7 +335,7 @@ func quicksave() -> bool:
 		toast("Can't save now")
 		return false
 	if save_game(g.get_save_data(), QUICK):
-		GameLog.post("Quicksaved (F9 to load it).", "good")
+		GameLog.post("Quicksaved (%s to load it)." % Keybinds.keys_text("quickload"), "good")
 		toast("QUICKSAVED")
 		return true
 	return false

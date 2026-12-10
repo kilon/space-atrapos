@@ -51,11 +51,11 @@
    "change": "Icons must exist in EditorIcons. Unfocusable so Alt+arrow keys keep working in the code."
   },
   "func _build": {
-   "hash": "fba6007b6cbe",
+   "hash": "a641021b9c53",
    "role": "Builds the panel: the grip, the navigation bar, the play timer, the words and picture side by side, and Your code with its status and output.",
-   "how": "Plain containers and controls, named (`CyclopsPlay`, `CyclopsYourCode`...) for tests and tools; wires their signals to the step and snippet functions; makes the overlay and loads saved places.",
-   "why": "All the controls are made once; switching files only changes their contents.",
-   "change": "Add controls here with a `name` and a tooltip (it becomes Cyclops's own tip). Wording that depends on a viewport checks `vp`. Keep text at 14 px or more."
+   "how": "Plain containers and controls, named (`CyclopsPlay`, `CyclopsYourCode`...) for tests and tools; the step buttons name their keys with `Keybinds.ref(\"cy_back\" / \"cy_play\" / \"cy_next\" / \"cy_skip\")`; wires their signals to the step and snippet functions; makes the overlay and loads saved places.",
+   "why": "All the controls are made once; switching files only changes their contents. Keys named by action read right after a rebind.",
+   "change": "Add controls here with a `name` and a tooltip (it becomes Cyclops's own tip); a shortcut is an action in Keybinds (the Talos - Cyclops group) named with `Keybinds.ref`. Wording that depends on a viewport checks `vp`. Keep text at 14 px or more."
   },
   "func _grip_input": {
    "hash": "8cb0bb926344",
@@ -163,9 +163,9 @@
    "change": "Keep it routed through `set_playing` so the button's icon follows."
   },
   "func set_playing": {
-   "hash": "47987708669e",
+   "hash": "ecef27891cf5",
    "role": "Sets Play on or off and swaps the button's icon and tip.",
-   "how": "Resets the timer and redresses the button as Play or Pause.",
+   "how": "Resets the timer and redresses the button as Play or Pause, its key the `cy_play` action's (`Keybinds.ref`).",
    "why": "Typing in Your code or reaching the end must pause it visibly.",
    "change": "The new tooltip is taken again by `_take_tip` the next time it's hovered."
   },
@@ -366,11 +366,11 @@
    "change": "Called a second after moving and on stop - not every frame. Keep the fields in step with `resume_step`."
   },
   "func key": {
-   "hash": "fd894ad96446",
-   "role": "Cyclops's shortcuts, given first refusal on the host's keys: Alt+Right/Left/Down and Alt+P.",
-   "how": "Matches the key while active; returns true if it took it.",
-   "why": "Morpheas and Proteas route keys here first so the lesson can be driven from the keyboard.",
-   "change": "New shortcuts go here, with their keys named in the buttons' tips. Avoid Ctrl combos (the editor's)."
+   "hash": "e62e7ce2aabb",
+   "role": "Cyclops's shortcuts, given first refusal on the host's keys: next, back, skip and play / pause.",
+   "how": "While active, matches the key against Keybinds' `cy_next` / `cy_back` / `cy_skip` (with repeat) and `cy_play`; returns true if it took it.",
+   "why": "Morpheas and Proteas route keys here first so the lesson can be driven from the keyboard; the keys are the player's to rebind in Settings > Controls.",
+   "change": "A new shortcut is a new action in Keybinds.ACTIONS (the Talos - Cyclops group, which overlaps the code editors' - keep it off their keys) checked here and named in its button's tip with `Keybinds.ref`."
   },
   "func _hook_tips": {
    "hash": "6bc179818fd5",

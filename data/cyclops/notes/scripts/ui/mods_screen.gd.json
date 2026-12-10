@@ -30,9 +30,9 @@
    "change": "Raise `layer` if something else starts drawing over it."
   },
   "func _ready": {
-   "hash": "e6b57e1ddc5f",
+   "hash": "19c06abac156",
    "role": "Builds the page: the modal frame, the header buttons, the status bar with Restart, and the scrolling list.",
-   "how": "Uses `UI.modal` and `TalosNav.header` for the house style, skips file buttons on the web, then calls `refresh` to fill the list.",
+   "how": "Uses `UI.modal` and `TalosNav.header` for the house style, skips file buttons on the web, then calls `refresh` to fill the list. Back's tooltip names its key as a `{key:menu_back}` token, filled with the bound key when shown.",
    "why": "Built in code like the other menus so it follows NeonTheme; the list is left empty for `refresh` to own.",
    "change": "Add header buttons with `_btn` before `back`; sizes (1180 x 760, the 1100 x 560 scroll) are the knobs for the layout."
   },
@@ -44,11 +44,11 @@
    "change": "Put any save-on-close work before `closed.emit()`."
   },
   "func _unhandled_input": {
-   "hash": "79eaf4ebfefa",
-   "role": "Esc closes the screen.",
-   "how": "Catches a fresh Esc key press, marks it handled and calls `close`.",
-   "why": "Marking it handled stops the title screen underneath also reacting to the same Esc.",
-   "change": "Other shortcuts for the page go here, also marked handled."
+   "hash": "a06b9eb016f0",
+   "role": "The menu_back action (Esc by default) closes the screen.",
+   "how": "`Keybinds.pressed(event, \"menu_back\")`: marks it handled and calls `close`.",
+   "why": "Marking it handled stops the title screen underneath also reacting to the same press; asking Keybinds follows Settings > Controls.",
+   "change": "Other shortcuts for the page go here as Keybinds actions, also marked handled."
   },
   "func refresh": {
    "hash": "9ade98be1f59",

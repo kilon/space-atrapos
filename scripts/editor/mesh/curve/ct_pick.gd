@@ -1883,7 +1883,7 @@ func patch_items() -> Array:
 	var on := not picked_patch().is_empty()
 	return [
 		["m_cv_patch_finer", "Subdivide face", "", "The picked face subdivided: each of its quads cut in four - the cuts run on as loops\nthrough the quads beyond (quads kept everywhere), the new points on the surface. More points\nto shape detail with; the layout itself isn't changed (Remesh does that). Unsubdivide face\ntakes it back.", patch_finer, on],
-		["m_extrude", "Extrude face", "E", "The picked face pulled out along its normal - the mouse sets how far (or type it; minus:\npushed in) - walls of quads from its old rim to its new one; its edges copied at the new rim and\na straight edge up each corner, so the ECurve object stays made of its edges. Click or Enter: done.", begin_face_extrude, on],
+		["m_extrude", "Extrude face", Keybinds.ref("ec_extrude"), "The picked face pulled out along its normal - the mouse sets how far (or type it; minus:\npushed in) - walls of quads from its old rim to its new one; its edges copied at the new rim and\na straight edge up each corner, so the ECurve object stays made of its edges. Click or Enter: done.", begin_face_extrude, on],
 		["m_cv_patch_coarser", "Unsubdivide face", "", "The picked face as it was before it was last subdivided.", patch_coarser, on and patch_level() > 0],
 	]
 
@@ -1913,12 +1913,12 @@ func points_items() -> Array:
 	var pts := picked_points()
 	var n := pts.size()
 	return [
-		["m_cv_pt_separate", "Separate vertices", "Y", "The picked vertices made an edge of their own (a run of them one edge; one vertex: the edge split\nthere) - nothing moves, a baked ECurve object's edge splits with it and each piece still shapes it.", separate_points, n >= 1],
-		["m_cv_pt_merge", "Merge vertices", "M", "Two edge ends picked: their edges made one (both ends of one edge: closed) - a baked ECurve object's\nedges joined with them. Other vertices: moved together to their middle.", merge_points, n >= 2],
-		["m_cv_pt_extrude", "Extrude vertices", "E", "Each picked vertex pulled out into a new one, moved with the mouse: an open edge grows from its\nend; from any other vertex a new line starts.", extrude_points, n >= 1],
+		["m_cv_pt_separate", "Separate vertices", Keybinds.ref("cv_separate"), "The picked vertices made an edge of their own (a run of them one edge; one vertex: the edge split\nthere) - nothing moves, a baked ECurve object's edge splits with it and each piece still shapes it.", separate_points, n >= 1],
+		["m_cv_pt_merge", "Merge vertices", Keybinds.ref("ec_merge"), "Two edge ends picked: their edges made one (both ends of one edge: closed) - a baked ECurve object's\nedges joined with them. Other vertices: moved together to their middle.", merge_points, n >= 2],
+		["m_cv_pt_extrude", "Extrude vertices", Keybinds.ref("ec_extrude"), "Each picked vertex pulled out into a new one, moved with the mouse: an open edge grows from its\nend; from any other vertex a new line starts.", extrude_points, n >= 1],
 		["m_cv_pt_subdivide", "Subdivide vertices", "", "A new vertex on the edge between each two picked vertices next to each other.", subdivide_points, n >= 2],
-		["m_cv_pt_connect", "Connect vertices", "F", "A straight line between the two picked vertices.", connect_points, n == 2],
-		["m_cv_pt_delete", "Delete vertices", "X / Delete", "The picked vertices taken out (each edge runs on between its neighbours).", delete_points, n >= 1],
+		["m_cv_pt_connect", "Connect vertices", Keybinds.ref("cv_connect"), "A straight line between the two picked vertices.", connect_points, n == 2],
+		["m_cv_pt_delete", "Delete vertices", Keybinds.ref("ec_delete"), "The picked vertices taken out (each edge runs on between its neighbours).", delete_points, n >= 1],
 		["m_cv_pt_smooth", "Smooth vertex", "", "The edge runs through the picked vertices in a smooth bend (curved either side of each).", set_points_mode.bind(0), n >= 1],
 		["m_cv_pt_sharp", "Sharp vertex", "", "A corner at each picked vertex: the edge runs straight to it and straight on from it.", set_points_mode.bind(1), n >= 1],
 	]

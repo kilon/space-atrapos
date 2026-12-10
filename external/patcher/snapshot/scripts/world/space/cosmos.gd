@@ -24,6 +24,9 @@ extends "res://scripts/world/space/cosmos/cw_traffic.gd"
 func _unhandled_input(event: InputEvent) -> void:
 	if not built:
 		return
+	if (event is InputEventKey or event is InputEventJoypadButton) and not event.is_echo() and event.is_action("attack") and not (pause_menu and pause_menu.visible):
+		_attack_button(event.is_pressed())   # (fire rebound to a key or a pad button)
+		return
 	if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 		# (the controls: Keybinds' actions - rebound in Settings > Controls)
 		if Keybinds.pressed(event, "pause"):
@@ -89,19 +92,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		pass   # (a right click: the mouse freed / captured again)
 	elif event is InputEventMouseButton and free_mouse and not (pause_menu and pause_menu.visible):
 		_free_click(event)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not (pause_menu and pause_menu.visible):
-		if event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _may_capture():
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		elif walker:
-			# (the left click on foot: what's in reach - a person, a terminal, a seat, the
-			# pilot's seat, a package - else the rifle / the mining beam)
-			if event.pressed and not (builds and builds.tool_out()) and interact():
-				if walker:   # (the pilot's seat clicked: you're at the controls - no walker any more)
-					walker.trigger = false
-			else:
-				walker.trigger = event.pressed
+	elif event is InputEventMouseButton and event.is_action("attack") and not (pause_menu and pause_menu.visible):   # (the left button - Settings > Controls)
+		_attack_button(event.pressed)
+
+
+## The fire button ("attack": the left mouse button, or a key it's rebound to) pressed or let go.
+func _attack_button(down: bool) -> void:
+	if down and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _may_capture():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif walker:
+		# (the left click on foot: what's in reach - a person, a terminal, a seat, the
+		# pilot's seat, a package - else the rifle / the mining beam)
+		if down and not (builds and builds.tool_out()) and interact():
+			if walker:   # (the pilot's seat clicked: you're at the controls - no walker any more)
+				walker.trigger = false
 		else:
-			ship.trigger = event.pressed
+			walker.trigger = down
+	else:
+		ship.trigger = down
 
 
 func _build_game_hud() -> void:
@@ -127,13 +135,22 @@ func _build_game_hud() -> void:
 		hud2d.mining_panel.visible = false
 	await _stage()
 	# Bottom right, icons (each its key over it): the Automaton's inventory, the map (as M), the tutorial (its book in the Archive).
-	var icons := [["InventoryButton", "ui_cargo", "Inventory", "Tab", "Your inventory, your toolbar and your automaton's equipment.", func(): open_computer(0)],
-		["MapButton", "planets", "Map", "M", "The map: the world you're on or near, as a globe - else the system you're in.", open_map_here],
-		["TutorialButton", "help", "Guide", "F1", "The pilot's guide - how to play, every screen and system; the tutorial beside it in the Automaton's Archive.", open_guide]]
+	var icons := [["InventoryButton", "ui_cargo", "Inventory", "{key:computer}", "Your inventory, your toolbar and your automaton's equipment.", func(): open_computer(0)],
+		["MapButton", "planets", "Map", "{key:sector_map}", "The map: the world you're on or near, as a globe - else the system you're in.", open_map_here],
+		["TutorialButton", "help", "Guide", "{key:help}", "The pilot's guide - how to play, every screen and system; the tutorial beside it in the Automaton's Archive.", open_guide]]
 	for i in icons.size():
 		var ic: Array = icons[i]
 		var right := -16.0 - (icons.size() - 1 - i) * 56.0
 		_hud_icon(ic[0], ic[1], EditorIcons.tip(ic[2], ic[3], ic[4]), str(ic[3]), Rect2(right - 48.0, -64.0, 48.0, 48.0), ic[5])
+
+
+## The keys over the HUD's icons, as bound now.
+func _hud_keys() -> void:
+	if hud2d == null or not is_instance_valid(hud2d):
+		return
+	for l in hud2d.get_children():
+		if l is Label and l.has_meta("keyref"):
+			(l as Label).text = Keybinds.fill(str(l.get_meta("keyref"))).get_slice(" / ", 0)
 
 
 ## Whether something at `p` (world) is near enough to you to be in the event log.
@@ -180,7 +197,10 @@ func _hud_icon(id: String, icon: String, tip: String, key: String, r: Rect2, act
 		return
 	var l := Label.new()
 	l.name = id + "Key"
-	l.text = key
+	l.set_meta("keyref", key)
+	l.text = Keybinds.fill(key).get_slice(" / ", 0)
+	if not Keybinds.changed.is_connected(_hud_keys):
+		Keybinds.changed.connect(_hud_keys)   # (rebound in Settings > Controls: the key over the icon follows)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", NeonTheme.CYAN)

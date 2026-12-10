@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const Shapes": {
-   "hash": "6acbe7eba694",
-   "role": "The toolkit's fixed settings: helper scripts (Shapes for ECurve objects, MeshIO for materials and files), the curve kinds, the sketch tools (name, icon, key, tooltip), the pick, handle and snap distances in pixels, and the curve colours.",
-   "change": "A new sketch tool needs a `TOOLS` entry and handling in ct_input; the pixel distances change how easily things are picked and snapped."
+   "hash": "7ae37a8393af",
+   "role": "The toolkit's fixed settings: helper scripts (Shapes for ECurve objects, MeshIO for materials and files), the curve kinds, the sketch tools (name, icon, the {key:cv_*} token of its action, tooltip), the pick, handle and snap distances in pixels, and the curve colours.",
+   "change": "A new sketch tool needs a `TOOLS` entry, a cv_<tool> action in Keybinds.ACTIONS and handling in ct_input; the pixel distances change how easily things are picked and snapped."
   },
   "var ed": {
    "hash": "452809442860",
@@ -607,6 +607,34 @@
    "how": "Declared here without a body; the real one is in ct_panel.gd.",
    "why": "Code in files lower down the chain (nearer ct_base) calls it; this declaration lets that code compile without seeing the file that defines it.",
    "change": "Change the definition in ct_panel.gd; keep this line's signature identical, or the chain fails to compile."
+  },
+  "func _has_colors": {
+   "role": "Whether a mesh carries vertex colours.",
+   "how": "Reads the first surface's format for the colour flag.",
+   "why": "Conversion keeps a painted mesh as the source of its paint; static here, in the chain's base, so every file of the chain can call it.",
+   "change": "Only the first surface is checked: generated parts are one surface.",
+   "hash": "fb016c7f0660"
+  },
+  "func all_ids": {
+   "role": "Every edge id a recipe is made from, its booleans' other sides included.",
+   "how": "Adds the recipe's own ids and axis (`_own`), then walks its nested dictionaries and lists, skipping the mesh and cache data.",
+   "why": "An object made by booleans uses edges deeper in its recipe; deleting it must find them all.",
+   "change": "Add a key to the skip list if a new large non-recipe field is stored in the spec.",
+   "hash": "1c365e412d0b"
+  },
+  "func drop_edges_of": {
+   "role": "Deletes the edges that only the given deleted ECurve objects were made from.",
+   "how": "Collects the ids of the gone objects (and of objects inside a gone collection), the ids every remaining object uses, and removes the curves that only the gone ones used - never a generator's (\"gen\"). Then it refreshes the objects, the panel and the lines.",
+   "why": "Deleting an object left its edges behind as orphans - 230 of them from one converted engine cluster.",
+   "change": "The caller snapshots `_state()` before and puts it back in its undo; every path that deletes objects calls it (delete_part, delete_group, revert_to_procedural).",
+   "hash": "4e2e175ab460"
+  },
+  "func refresh_solids": {
+   "role": "Makes the ECurve objects again from their edges.",
+   "how": "Declared here without a body; the real one is in ct_solids.gd.",
+   "why": "`drop_edges_of`, here in the base, calls it; this declaration lets it compile without seeing the file that defines it.",
+   "change": "Change the definition in ct_solids.gd; keep this line's signature identical.",
+   "hash": "9bbc6ff2e67c"
   }
  }
 }

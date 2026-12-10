@@ -27,7 +27,10 @@ func _editor() -> Control:
 
 func test_builds_and_loads_player() -> void:
 	var ed: Control = await _editor()
-	check(ed.find_child("TalosNav", true, false) != null, "the rail's there (not embedded)")
+	check(ed.find_child("TalosExit", true, false) != null and ed.find_child("TalosTitle", true, false) is MenuButton and ed.find_child("TalosNav", true, false) == null,
+		"in Talos: its header's X and the tools' drop-down, no rail (not embedded)")
+	check(ed._undo_btn == ed.find_child("TalosUndo", true, false) and ed._redo_btn == ed.find_child("TalosRedo", true, false) and ed.find_children("TalosUndo", "", true, false).size() == 1,
+		"Undo / Redo: the header's, after the switcher (no second pair)")
 	check_eq(ed.char_id, "player", "opens on the automaton")
 	check(ed.characters().size() >= 5, "every character with a model is offered (%d)" % ed.characters().size())
 	check(ed._sk != null and ed._sk.get_bone_count() > 10, "its skeleton's there")
@@ -47,7 +50,7 @@ func test_builds_and_loads_player() -> void:
 	em.set("embedded", true)
 	tree.root.add_child(em)
 	await tree.process_frame
-	check(em.find_child("TalosNav", true, false) == null, "embedded: no rail")
+	check(em.find_children("TalosExit", "", true, false).all(func(x): return not (x as Control).visible), "embedded: no way out of Talos (its X hidden)")
 	em.free()
 
 

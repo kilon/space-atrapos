@@ -23,10 +23,10 @@
    "change": "A nearer `near` causes depth flicker at the far plane; keep the ratio sensible."
   },
   "func _unhandled_input": {
-   "hash": "c10e6568e088",
+   "hash": "2aaa7f694069",
    "role": "The mouse on the camera: the wheel zooms (and goes in and out of first person), the middle button resets, moving the mouse looks round.",
-   "how": "On foot the mouse turns the walker's heading and the pitch; the wheel divides or multiplies `foot_zoom` by 1.12 - from its nearest, a notch in sets first person, and in first person a notch out leaves it. Flying, the same with `zoom` (first person only when the ship has a cockpit - yours). The middle button puts the zoom back and leaves first person. Right drag (or `free_look`) adds to `_look`.",
-   "why": "One control for the whole range, from far behind to the pilot's seat or your eyes, as players expect; first person is just the last notch.",
+   "how": "On foot the mouse turns the walker's heading and the pitch; the wheel divides or multiplies `foot_zoom` by 1.12 - from its nearest, a notch in sets first person, and in first person a notch out leaves it. Flying, the same with `zoom` (first person only when the ship has a cockpit - yours). The middle button puts the zoom back and leaves first person. A drag with the free_mouse action held (right mouse by default) or `free_look` adds to `_look`.",
+   "why": "One control for the whole range, from far behind to the pilot's seat or your eyes, as players expect; first person is just the last notch. The look button is an action, so it follows a rebind.",
    "change": "The 1.12 step and the limits; what a notch does at the ends is in the two `first_person` branches."
   },
   "func _builder_out": {
@@ -45,10 +45,10 @@
   },
   "func follow": {
    "role": "Each frame: the camera on the walker, in the cockpit, or behind the ship.",
-   "how": "On foot: _follow_walker; in the cockpit: _follow_cockpit; else it slerps toward the ship's rotation, sits at OFFSET scaled by the wheel's zoom and the ship's cam_scale (its size), kept above ground and clear of solids, looks ahead, and widens its FOV with speed.",
+   "how": "On foot: _follow_walker; in the cockpit: _follow_cockpit; else it slerps toward the ship's rotation, lets `_look` ease back unless the free_mouse action is held or free_look is on, sits at OFFSET scaled by the wheel's zoom and the ship's cam_scale (its size), kept above ground and clear of solids, looks ahead, and widens its FOV with speed.",
    "why": "One distance doesn't suit a fighter and a hauler: the ship tells how big it is.",
    "change": "OFFSET, LOOK_AHEAD, LOOK_UP for the framing; CosmosShip.cam_scale for the size.",
-   "hash": "8f4e9ec24f97"
+   "hash": "78dde2dc47bb"
   },
   "func _follow_walker": {
    "hash": "293254c14780",
@@ -122,10 +122,10 @@
   },
   "func _follow_cockpit": {
    "role": "Places the camera at the pilot's eyes, turning with the ship.",
-   "how": "A 5 cm near plane; the rotation taken straight from the ship (no lag); right drag looks round (`_look`, easing back when let go); positioned at the ship's transform times the eye; the field of view widens a little with speed from FP_FOV.",
+   "how": "A 5 cm near plane; the rotation taken straight from the ship (no lag); a drag with the free_mouse action held looks round (`_look`, easing back when let go); positioned at the ship's transform times the eye; the field of view widens a little with speed from FP_FOV.",
    "why": "In the seat the view is the ship's: any lag would feel like the head sloshing.",
    "change": "The look's range and FP_FOV; nothing pushes it out of solids - the eye is inside the bridge, so keep it clear of the bridge's furniture.",
-   "hash": "f78bd2be963a"
+   "hash": "2c1ea57878a4"
   },
   "func _walker_skel": {
    "role": "The walker's Skeleton3D, found once and found again after the walker is remade.",

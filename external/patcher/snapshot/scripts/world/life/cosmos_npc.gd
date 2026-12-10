@@ -781,7 +781,7 @@ func _to_ride(delta: float) -> void:
 	_sit_t = minf(_sit_t + delta / 0.8, 1.0)
 	var k := smoothstep(0.0, 1.0, _sit_t)
 	_dl = _from.lerp(inn.pilot_pos, k)
-	_dl.y = inn.floor_y(_dl)
+	_dl.y = lerpf(inn.floor_y(_dl), inn.pilot_pos.y, k)   # (up onto its dais, under a canopy)
 	var turn := Basis.looking_at(Vector3.RIGHT, Vector3.UP)
 	transform = Transform3D(turn.slerp(Basis(), smoothstep(0.0, 1.0, minf(k * 1.6, 1.0))), _dl)
 	_play("sit" if k > 0.35 else "idle")
@@ -919,6 +919,10 @@ static func _deck_path(inn: CosmosNpcInterior, a: Vector3, b: Vector3) -> Array:
 ## Beside the pilot's seat (its left side: where he steps into it from), its space.
 static func beside_seat(inn: CosmosNpcInterior) -> Vector3:
 	var sz := inn.pilot_pos.z
+	var n: Dictionary = inn.get_meta("nose", {})
+	if not n.is_empty() and n.has("eye"):   # (the bridge's seat under the glass: stepped into from behind it, its seats abreast)
+		var bz := sz + 0.75
+		return Vector3(inn.pilot_pos.x, inn.floor_y(Vector3(inn.pilot_pos.x, inn.pilot_pos.y, bz)), bz)
 	return Vector3(-clampf(inn._deck_hw(inn.level_of(inn.pilot_pos), sz) - 1.15, 0.68, 0.95), inn.pilot_pos.y, sz)
 
 
@@ -1016,7 +1020,7 @@ func _on_deck(inn: CosmosNpcInterior, delta: float) -> void:
 			var k := smoothstep(0.0, 1.0, _sit_t)
 			var side := beside_seat(inn)
 			_dl = side.lerp(inn.pilot_pos, k)
-			_dl.y = inn.floor_y(_dl)
+			_dl.y = lerpf(inn.floor_y(_dl), inn.pilot_pos.y, k)
 			transform = Transform3D(Basis.looking_at(Vector3.RIGHT, Vector3.UP).slerp(Basis(), smoothstep(0.0, 1.0, minf(k * 1.6, 1.0))), _dl)
 			_play("sit" if k > 0.35 else "idle")
 			if _sit_t <= 0.0:

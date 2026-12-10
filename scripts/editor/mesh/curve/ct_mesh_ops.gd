@@ -236,9 +236,10 @@ func _join_step() -> void:
 				"seams": r["seams"]}
 		var metas_before := {}
 		var metas_after := {}
-		for key in ["ecurve_mats", "mats_mesh", "weight_src", "ecurve_skin", "weighted"]:
+		for key in ["ecurve_mats", "mats_mesh", "weight_src", "ecurve_skin", "weighted", "paint_src", "painted"]:
 			metas_before[key] = a.get_meta(key) if a.has_meta(key) else null
 			metas_after[key] = null
+		metas_after["paint_src"] = _joined_paint(mem.map(func(k): return cand[int(k)]), mem.map(func(k): return g["rels"][int(k)]))
 		metas_after["ecurve_mats"] = local if local.size() > 1 else null
 		var wm := _joined_weights(a, mem.map(func(k): return cand[int(k)]), mem.map(func(k): return g["rels"][int(k)]))
 		for key in ["weight_src", "ecurve_skin"]:
@@ -433,6 +434,189 @@ func _mats_apply(p: MeshInstance3D) -> void:
 	p.set_meta("mats_mesh", out)
 
 
+# --- the paint a converted part keeps ----------------------------------------------------------------
+
+## The joined solid's paint sources: every member's ([mesh, its place in the member]...), put in the kept
+## one's place - or null (none had any).
+func _joined_paint(members: Array, rels: Array) -> Variant:
+	var out := []
+	for mi in members.size():
+		var q: Node = members[mi]
+		for e: Array in (q.get_meta("paint_src") if q.has_meta("paint_src") else []):
+			out.append([e[0], (rels[mi] as Transform3D) * (e[1] as Transform3D)])
+	return out if not out.is_empty() else null
+
+
+## (each frame) The ECurve objects converted from a painted mesh (an empire hull's parts: their cream, red,
+## iron, lamps... are zones the hull shader reads from the vertex colours): each time one's mesh is made
+## again (it's made from its edges - no colours of its own), its paint put back from the old mesh. A part
+## opened from a file with colours keeps those as its source.
+func _paint_step() -> void:
+	if not has_meta("paint_parts_at") or Time.get_ticks_msec() >= int(get_meta("paint_parts_at")):
+		set_meta("paint_parts_at", Time.get_ticks_msec() + 500)
+		var lst := []
+		if ed.model:
+			for p: MeshInstance3D in ed.parts():
+				if not p.has_meta("curve_solid") or p.mesh == null or not MeshMods.stack_of(p).is_empty():
+					continue
+				if not p.has_meta("paint_src") and not p.has_meta("painted") and _has_colors(p.mesh):
+					p.set_meta("paint_src", [[p.mesh, Transform3D.IDENTITY]])
+				if p.has_meta("paint_src"):
+					lst.append(p)
+		set_meta("paint_parts", lst)
+	for p in get_meta("paint_parts", []):
+		if is_instance_valid(p) and (p as Node).is_inside_tree():
+			_paint_apply(p)
+
+
+func _paint_apply(p: MeshInstance3D) -> void:
+	var m := p.mesh as ArrayMesh
+	if m == null or (p.has_meta("painted") and p.get_meta("painted") == m):
+		return
+	if _has_colors(m):
+		p.set_meta("painted", m)   # (its colours already there - a split of a painted mesh)
+		return
+	var src := _paint_source(p)
+	if src.is_empty():
+		return
+	var out := ArrayMesh.new()
+	for si in m.get_surface_count():
+		var a := m.surface_get_arrays(si)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if a[Mesh.ARRAY_INDEX] == null or v.is_empty():
+			p.set_meta("painted", m)
+			return
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var key := [ix.size(), hash(ix), v.size()]
+		var lab_key := "paint_lab_%d" % si
+		var cols: PackedColorArray
+		var cached = p.get_meta(lab_key) if p.has_meta(lab_key) else null
+		if cached is Array and (cached as Array)[0] == key:
+			cols = cached[1]
+		else:
+			cols = PackedColorArray()
+			cols.resize(ix.size() / 3)
+			for t in ix.size() / 3:
+				var c := (v[ix[t * 3]] + v[ix[t * 3 + 1]] + v[ix[t * 3 + 2]]) / 3.0
+				cols[t] = _paint_at(src, c)
+			p.set_meta(lab_key, [key, cols])
+		# (each triangle its own corners: a zone's colour never blended into the next across a shared point -
+		# the same triangles, corner by corner, so what reads the shown mesh still lines up)
+		var na := []
+		na.resize(Mesh.ARRAY_MAX)
+		var nv := PackedVector3Array()
+		nv.resize(ix.size())
+		var nc := PackedColorArray()
+		nc.resize(ix.size())
+		var nix := PackedInt32Array()
+		nix.resize(ix.size())
+		var n_in = a[Mesh.ARRAY_NORMAL]
+		var nn := PackedVector3Array()
+		if n_in != null:
+			nn.resize(ix.size())
+		var uv_in = a[Mesh.ARRAY_TEX_UV]
+		var nuv := PackedVector2Array()
+		if uv_in != null:
+			nuv.resize(ix.size())
+		for i in ix.size():
+			var k := ix[i]
+			nv[i] = v[k]
+			nc[i] = cols[i / 3]
+			nix[i] = i
+			if n_in != null:
+				nn[i] = (n_in as PackedVector3Array)[k]
+			if uv_in != null:
+				nuv[i] = (uv_in as PackedVector2Array)[k]
+		na[Mesh.ARRAY_VERTEX] = nv
+		na[Mesh.ARRAY_COLOR] = nc
+		na[Mesh.ARRAY_INDEX] = nix
+		if n_in != null:
+			na[Mesh.ARRAY_NORMAL] = nn
+		if uv_in != null:
+			na[Mesh.ARRAY_TEX_UV] = nuv
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, na)
+		out.surface_set_material(si, m.surface_get_material(si))
+		out.surface_set_name(si, m.surface_get_name(si))
+	p.mesh = out
+	p.set_meta("painted", out)
+	if p.has_meta("mats_mesh") and p.get_meta("mats_mesh") == m:
+		p.set_meta("mats_mesh", out)   # (already split by its materials: the painted one is that split too)
+
+
+## The part's paint sources as one lookup, made once a source list: {c: triangle middles, col: their colours,
+## grid: cell -> [triangle], cell} (in the part's space) - {} none.
+func _paint_source(p: MeshInstance3D) -> Dictionary:
+	var srcs: Array = p.get_meta("paint_src")
+	var cached = p.get_meta("paint_look") if p.has_meta("paint_look") else null
+	if cached is Array and is_same((cached as Array)[0], srcs):
+		return cached[1]
+	var cs := PackedVector3Array()
+	var cols := PackedColorArray()
+	for e: Array in srcs:
+		var sm: Mesh = e[0]
+		var xf: Transform3D = e[1]
+		if sm == null:
+			continue
+		for si in sm.get_surface_count():
+			if LodKit.prim(sm, si) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var a := sm.surface_get_arrays(si)
+			if a[Mesh.ARRAY_COLOR] == null:
+				continue
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+			for t in ix.size() / 3:
+				cs.append(xf * ((v[ix[t * 3]] + v[ix[t * 3 + 1]] + v[ix[t * 3 + 2]]) / 3.0))
+				cols.append(col[ix[t * 3]])
+	var out := {}
+	if not cs.is_empty():
+		var box := AABB(cs[0], Vector3.ZERO)
+		for q in cs:
+			box = box.expand(q)
+		var lo := maxf(box.get_longest_axis_size() / 32.0, 1e-3)
+		var vol := maxf(box.size.x, lo) * maxf(box.size.y, lo) * maxf(box.size.z, lo)
+		var cell := maxf(lo, pow(vol / float(cs.size()), 1.0 / 3.0) * 1.5)   # (a few triangles a cell: a lookup a cell or two away)
+		var grid := {}
+		for i in cs.size():
+			var k := Vector3i((cs[i] / cell).floor())
+			if not grid.has(k):
+				grid[k] = PackedInt32Array()
+			(grid[k] as PackedInt32Array).append(i)
+		out = {"c": cs, "col": cols, "grid": grid, "cell": cell, "box": box}
+	p.set_meta("paint_look", [srcs, out])
+	return out
+
+
+## The colour of the source triangle whose middle is nearest `q` (rings of cells outward till one's found
+## and no nearer one can be further out).
+static func _paint_at(src: Dictionary, q: Vector3) -> Color:
+	var cell: float = src["cell"]
+	var grid: Dictionary = src["grid"]
+	var cs: PackedVector3Array = src["c"]
+	var box: AABB = src["box"]
+	q = q.clamp(box.position, box.end)   # (a point off the old mesh - moved, or another part's place: looked for from the nearest of its box, never cell by cell through empty space)
+	var k0 := Vector3i((q / cell).floor())
+	var best := INF
+	var bi := -1
+	for r in 34:
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var edge := absi(x) == r or absi(y) == r
+				for z in (range(-r, r + 1) if edge else ([-r, r] if r > 0 else [0])):   # (only the shell r cells out)
+					var ids = grid.get(k0 + Vector3i(x, y, z))
+					if ids == null:
+						continue
+					for i in (ids as PackedInt32Array):
+						var d := cs[i].distance_squared_to(q)
+						if d < best:
+							best = d
+							bi = i
+		if bi >= 0 and sqrt(best) <= float(r) * cell:
+			break
+	return (src["col"] as PackedColorArray)[bi] if bi >= 0 else Color(0, 0, 0, 1)
+
+
 # --- merge by distance ---------------------------------------------------------------------------------
 
 ## Merge by distance: the vertices within the merge distance of each other made one - next to each other
@@ -591,7 +775,7 @@ func merge_by_distance() -> int:
 
 ## The menu's Merge by distance.
 func merge_dist_item() -> Array:
-	return ["m_cv_pt_merge", "Merge by distance", "Alt+M", "Vertices within the merge distance (the Mirror box's Merge) of each other made one: next to\neach other on one edge - one dissolved; on different edges - moved together to their middle,\nso the edges meet there. The picked vertices, else the picked edges' or ECurve object's, else all.", func(): merge_by_distance(), not curves.is_empty()]
+	return ["m_cv_pt_merge", "Merge by distance", Keybinds.ref("ec_merge_distance"), "Vertices within the merge distance (the Mirror box's Merge) of each other made one: next to\neach other on one edge - one dissolved; on different edges - moved together to their middle,\nso the edges meet there. The picked vertices, else the picked edges' or ECurve object's, else all.", func(): merge_by_distance(), not curves.is_empty()]
 
 
 # --- extrude face ------------------------------------------------------------------------------------------

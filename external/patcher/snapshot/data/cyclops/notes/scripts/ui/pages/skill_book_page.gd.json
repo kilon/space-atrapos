@@ -34,11 +34,11 @@
    "hash": "88133f26baff"
   },
   "func _input": {
-   "role": "1-9 over a learned spell: it goes on that toolbar slot.",
-   "how": "Inventory.toolbar_drop, then data.changed.",
-   "why": "As the inventory page does for items.",
-   "change": "-",
-   "hash": "1b9a0c3fa825"
+   "role": "A toolbar key over a learned spell: it goes on that toolbar slot.",
+   "how": "Keybinds.slot_pressed gives the slot the key is bound to; if the hovered spell has a rank, Inventory.toolbar_drop (source \"skills\"), the key consumed, then data.changed.",
+   "why": "As the inventory page does for items - the toolbar's own keys, rebindable in Settings > Controls.",
+   "change": "Unlearned spells (rank 0) are ignored.",
+   "hash": "e672e6538947"
   },
   "const R": {
    "role": "The recipes script, the caster script and the widths.",

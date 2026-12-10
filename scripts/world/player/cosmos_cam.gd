@@ -82,7 +82,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and free_look and (cosmos.mouse_steers() if cosmos else Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
 		_look += event.relative * 0.004
 		_look.y = clampf(_look.y, -1.3, 1.3)
-	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	elif event is InputEventMouseMotion and Input.is_action_pressed("free_mouse"):
 		_look += event.relative * 0.005
 		_look.y = clampf(_look.y, -1.2, 1.2)
 
@@ -161,7 +161,7 @@ func cockpit_eye() -> Vector3:
 func _follow_cockpit(delta: float) -> void:
 	near = 0.05
 	_q = target.global_basis.get_rotation_quaternion()   # (turning with it: no lag in the seat)
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	if not Input.is_action_pressed("free_mouse"):
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.0))
 	var b := Basis(_q) * Basis(Vector3.UP, -_look.x * 1.4) * Basis(Vector3.RIGHT, -_look.y)
 	global_transform = Transform3D(b, target.global_transform * cockpit_eye())
@@ -254,7 +254,7 @@ func follow(delta: float) -> void:
 	near = 0.25
 	var tq := target.global_basis.get_rotation_quaternion()
 	_q = _q.slerp(tq, 1.0 - exp(-delta * 7.0)).normalized()
-	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not free_look:
+	if not Input.is_action_pressed("free_mouse") and not free_look:
 		_look = _look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.0))
 	var b := Basis(_q) * Basis(Vector3.UP, -_look.x) * Basis(Vector3.RIGHT, -_look.y)
 	var at := target.global_position

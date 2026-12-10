@@ -1,6 +1,6 @@
 {
  "file": {
-  "role": "Morpheas, Talos's asset editor: the screen that ties together the generators' live code (MorpheasCode), the one viewport (ECurves via MorpheasModel, with the build laid over it by MorpheasView), the inspector, the recipe's steps, materials, the debugger dock and Cyclops. It owns the build loop: an edit compiles a copy of the file and builds it on a worker, then shows the result.",
+  "role": "Morpheas, Talos's asset editor: the screen that ties together the generators' live code (MorpheasCode), the one viewport (ECurves via MorpheasModel, with the build laid over it by MorpheasView), the Tools tabs (Object, Modifiers, Layers, Materials, Properties, References), the asset browser, materials, the debugger dock and Cyclops. It owns the build loop: an edit compiles a copy of the file and builds it on a worker, then shows the result.",
   "principles": "- Nothing heavy on the main thread: compile, build, index and find in files all run as WorkerThreadPool tasks, polled in `_process`; meshes come in a piece a frame.\n- The file on disk is untouched until Ctrl+S; builds compile the edited text (or Cyclops's copy, `build_src`), and a failed compile keeps the last good preview.\n- Hot reload safe: `live_settle` waits for workers before scripts change, `_heal` and `_fresh_adapters` repair a Morpheas made by older code, and callbacks are methods rather than lambdas where they outlive a reload.\n- Morpheas is a host: most behaviour lives in its helper classes (MorpheasModel, MorpheasView, MorpheasRecipe, MorpheasDebug, MorpheasPanels...); this file wires them.",
   "change": "- New header or toolbar controls: add them in `_build` / `_build_middle` with `_icon` / `_btn` (every control needs an `EditorIcons.tip`).\n- Build pipeline changes belong in `_start_build` (what goes to the worker in `ctx`) and `_finish_build` (what comes back); keep the stale checks.\n- Any new worker task must be waited for in `live_settle` and `_exit_tree`.\n- Test with tests/test_morpheas.gd (`python3 tools/test.py morpheas`) and `fps_test.py talos`."
  },
@@ -66,11 +66,11 @@
    "change": "New tasks: add them to the list."
   },
   "func _build": {
-   "hash": "a839d46e6999",
-   "role": "Builds the screen: the frame (or a bare column when embedded), the header with its actions, panel switches and help, then the split panels.",
-   "how": "Header gaps keep the FPS counter's corner clear; code actions and model actions are two groups, one shown at a time; `panels.settle` frames everything and closes `DEFAULT_CLOSED`.",
+   "hash": "bdaf0e464c3e",
+   "role": "Builds the screen: the Talos column (or a bare column when embedded), the header - TalosNav's X and tools drop-down titled MORPHEAS, the note line, its actions, panel switches and help - then the split panels.",
+   "how": "TalosNav.wrap's `go` turns \"mesh\" (the talos_mesh action, F6) into Morpheas's own modelling focus and sends other ids to TalosNav.go. Header gaps keep the FPS counter's corner clear; code actions and model actions are two groups, one shown at a time, their tooltips naming talos_new / talos_save through Keybinds tokens (Save's says your ECurve objects beside the build are saved too); `panels.settle` frames everything and closes `DEFAULT_CLOSED`. The header's Revert calls `revert_all` (the asset as its code makes it, and the code's unsaved edits dropped).",
    "why": "One place that sets the layout order (`panels.order`), which the panel switches and saved layouts rely on.",
-   "change": "Header buttons go into `acts` (code) or are handed to `model.take_header` (model). Keep the node names (`Header`, `Split`...): code and tests find them."
+   "change": "Header buttons go into `acts` (code) or are handed to `model.take_header` (model). Keep the node names (`Header`, `Split`, `CodeActions`...): code, the tutorial and tests find them."
   },
   "func _btn": {
    "hash": "657df7dd6ce3",
@@ -101,25 +101,18 @@
    "change": "Only `_keep_clear_of_fps` should resize it."
   },
   "func _build_middle": {
-   "hash": "9aeaca6f96e0",
-   "role": "Builds the panels: assets over tools on the left, viewport over the dock in the middle, code on the right; and the viewport's toolbar (seed, empire, knobs, ground, sockets, bones, Convert to ECurve objects).",
-   "how": "Makes ECurves (`model.make`), moves its toolbar, browser and side panel into Morpheas's frames - the toolbar row gaining the one Convert to ECurve objects (ConvertToECurve, `model.convert_to_ecurves`: a generator's parts and mesh objects alike) - attaches MorpheasView, the inspector, materials and the Tools tabs: Modelling, Inspector, Modifiers (`_modifiers_tab`), Materials and Properties (MorpheasPropsTab, wired to `_on_prop_changed`) - shown as icons (m_object, visible, m_modifiers, m_materials, knobs) with their names in tooltips; then the Generated tab and the Parts tab (`_make_parts`).",
-   "why": "One viewport serves both a generator's build and the ECurve model, so ECurves must be built in place before its parts are borrowed. One convert button whatever the part: two that did the same job (Make editable for generated parts) confused.",
-   "change": "Order matters: `box` joins the tree before `model.make`, and `model.ed.mods` exists before `mods_panel.setup`. New Tools tabs need an icon in the tab icon list and a tooltip. test_mesh_editor checks there's exactly one ConvertToECurve."
-  },
-  "func _show_params": {
-   "hash": "ee5f1b11fbfc",
-   "role": "Opens the Parameters popover under its button.",
-   "how": "Resizes the popup to fit and pops it just below the button.",
-   "why": "Keeps the toolbar one row while generators have many knobs.",
-   "change": "Knobs are built by `_fill_params`."
+   "hash": "532e763c2d30",
+   "role": "Builds the panels - the Tools on the left, the viewport over the dock in the middle, code on the right - and the viewport's toolbar: Assets (the asset browser, the morpheas_assets action), Ground, Sockets, Bones, then ECurves' tools.",
+   "how": "Makes ECurves (`model.make`) and moves its toolbar into Morpheas's frame, the toolbar row first; attaches MorpheasView, the inspector and materials (their 2D toggle hidden). The Tools tabs, found by name: Object (`_object_tab`), Modifiers (`_modifiers_tab`), Layers (`_layers_tab`), Materials (MorpheasMaterialTab), Properties (MorpheasPropsTab, with the generator's knobs in its Generator section - `_knobs_box`) - dressed as icons (`_dress_tabs`). The inspector, ECurves' side panel (\"Modelling\") and its browser go into a hidden KeptOutOfSight control. Then the Generated tab, the Parts tab (`_make_parts`) and the dock.",
+   "why": "Since 2026-12-09 the toolbar is lean (no seed, reroll, empire, knobs, convert or 2D - an asset browser entry is its empire and kind; convert is the Layers tool's). The hidden panels are kept rather than freed because their code, keys and the material editor still work through them, and the inspector serves bone picks, the debugger and Ctrl+click to the code.",
+   "change": "Order matters: `box` joins the tree before `model.make`, and `model.ed.mods` exists before `mods_panel.setup`. A new Tools tab: a node name, a row in `_dress_tabs`' table, and MorpheasModel.set_stage if it should open on a stage. Fields elsewhere still read `_seed_box` / `_emp_pick` - they're null now, so guard them. The Bones toggle's tooltip names the morpheas_bones action's token."
   },
   "func toggle_assets": {
-   "hash": "c4d28ca879c8",
-   "role": "Ctrl+B: shows or hides the assets panel.",
-   "how": "Flips the panel's hidden state through `panels`.",
-   "why": "More room for the viewport.",
-   "change": "Panel ids are those in `panels.order`."
+   "hash": "6a1405e7dd37",
+   "role": "Ctrl+B (the old assets panel's switch): opens the asset browser.",
+   "how": "Calls `open_asset_browser`.",
+   "why": "Kept under its old name so the key handler and older callers still work.",
+   "change": "Point new code at `open_asset_browser`."
   },
   "func _build_code": {
    "hash": "2c037d0309ae",
@@ -129,16 +122,16 @@
    "change": "New code-panel signals get a handler here; its width share is `size_flags_stretch_ratio`."
   },
   "func _build_dock": {
-   "hash": "6429725320e8",
+   "hash": "5a0d65a997a1",
    "role": "Makes the dock under the viewport: the debugger's buttons and tabs (output, stack, variables, watches, console, breakpoints) and Search.",
-   "how": "A debug bar of icon buttons over a TabContainer filled from `dbg.tabs()` plus `_build_find_files`; each tab gets a tooltip.",
+   "how": "A debug bar of icon buttons (their shortcuts the debug_* actions' tokens) over a TabContainer filled from `dbg.tabs()` plus `_build_find_files`; each tab gets a tooltip.",
    "why": "Debugging generators needs the same tools as code, beside the preview.",
-   "change": "Keys for these buttons live in `_input`; keep both in step."
+   "change": "The keys for these buttons are checked in `_input` by the same debug_* action ids; keep both in step."
   },
   "func _build_find_files": {
-   "hash": "9a36d32eac97",
+   "hash": "9040b75b0649",
    "role": "The Search tab: find text or a regex in every script and shader.",
-   "how": "A LineEdit, a Regex box and a results list; a click opens the file at the line.",
+   "how": "A LineEdit (its tooltip naming the code_find_files action, Ctrl+Shift+F by default), a Regex box and a results list; a click opens the file at the line.",
    "why": "The search itself runs on a worker (`find_in_files`).",
    "change": "Result metadata is [path, line]; keep it in step with `_show_find`."
   },
@@ -157,25 +150,25 @@
    "change": "Only valid once ECurves exists (`model.ed`)."
   },
   "func select": {
-   "hash": "3853e9a91bae",
+   "hash": "1d9d6d2d3be0",
    "role": "Opens a generator: its code, its knobs (defaults plus an entry's `set`, plus property values shared with its group), its empire, and builds it.",
-   "how": "Cancels a debugged build, resets params and trace, finds the property group of its source (AssetProps.group_of - your own assets have none) and puts in the values shared with that group, marks the Properties tab for a refresh, opens the source, refills empires and knobs, syncs breakpoints, opens the generator's scene and requests a build.",
-   "why": "The single entry point for switching assets, so every panel moves together. Sharing values by group means a ship's properties carry over to its insides and back.",
+   "how": "Another asset over unsaved modelling work: ECurves' question first (focus moved to it, put back after) - Save / Discard start an empty scene and select again, Stay changes nothing. Then cancels a debugged build, resets params and trace, finds the property group of its source (AssetProps.group_of - your own assets have none) and puts in the values shared with that group, marks the Properties tab for a refresh, opens the source, refills empires and knobs, syncs breakpoints, opens the generator's scene and requests a build.",
+   "why": "The single entry point for switching assets, so every panel moves together. Asking before anything switches: before, the code and knobs had switched already and Stay left the old scene's base rebuilt as the new asset under your objects. Sharing values by group means a ship's properties carry over to its insides and back.",
    "change": "Called by the browser, `open_first`, `live_restore`, `open_recipe` and tests. Add per-asset setup here."
   },
   "func _fill_empires": {
-   "hash": "033f87fd198b",
-   "role": "Fills the Empire dropdown with the generator's empires.",
-   "how": "One item per empire (\"Independents\" for \"\"), selecting the current; hidden if none or not on a generator's scene.",
-   "why": "Lets one generator be seen in every empire's look.",
+   "hash": "9b6aadd50a72",
+   "role": "Fills the Empire dropdown with the generator's empires - when there is one.",
+   "how": "Returns at once without the dropdown (none since 2026-12-09); otherwise one item per empire (\"Independents\" for \"\"), selecting the current, hidden if none or not on a generator's scene.",
+   "why": "The asset browser's entries are each an empire's now; kept so a Morpheas built before still fills its dropdown.",
    "change": "Item metadata is the empire id used in `ctx.emp`."
   },
   "func _fill_params": {
-   "hash": "5f612d2681a2",
-   "role": "Rebuilds the Parameters popover from the generator's knob definitions.",
-   "how": "Clears the grid, adds a label and `_param_control` per definition, disables the button if none.",
+   "hash": "9b704b9a7fdb",
+   "role": "Rebuilds the generator's knobs - the Properties tab's Generator section - from its knob definitions.",
+   "how": "Clears the `_params_box` grid, adds a label and `_param_control` per definition, then sets `_props_ctx` to \"?\" so the Properties tab works out again what to show.",
    "why": "Definitions change per generator and when your asset's PARAMS change.",
-   "change": "Knob definitions are [name, default, options or min, max]."
+   "change": "Knob definitions are [name, default, options or min, max]. Does nothing until `_knobs_box` made the grid."
   },
   "func _param_control": {
    "hash": "1607c5afbaa6",
@@ -192,10 +185,10 @@
    "change": "Your own assets also rewrite the PARAMS line via `_on_param_edited`."
   },
   "func reroll": {
-   "hash": "04552202e9da",
-   "role": "A new random seed.",
-   "how": "Sets the seed box, whose signal rebuilds.",
-   "why": "Quick way to see a generator's variety.",
+   "hash": "5816cab815ae",
+   "role": "A new random seed, built.",
+   "how": "Sets `seed` and asks for a build shortly.",
+   "why": "No button since 2026-12-09 (an asset is its entry); kept for code and tests.",
    "change": "The range is up to a million for readable seeds."
   },
   "func request_build": {
@@ -206,11 +199,11 @@
    "change": "Pass 0 for immediate builds (picking an asset), `DEBOUNCE` for typing."
   },
   "func _process": {
-   "hash": "278a8c153353",
-   "role": "Morpheas's heartbeat: finishes worker tasks, starts due builds, polls the debugger, the Parts tab, shape curves, Properties tab, materials, model and recipe, routes output, refreshes stats.",
-   "how": "Checks each task with `is_task_completed` before waiting (so it never blocks), then hands results on; makes the parts and curves helpers if a hot reload left them missing and polls them; checks what the Properties tab should show; stats and the Steps panel twice a second.",
-   "why": "All background work lands here, a piece a frame, so the editor never freezes.",
-   "change": "New polled work goes here; pace it by time, not frames. `_heal` runs while the recipe, the steps or the modifiers panel is missing; the Cyclops button, the References tab (`_add_refs_tab`, once - meta refs_tab), the tutorial's button (`_add_tutorial_button`, once - meta tut_button), the parts and the curves heal too. `_props_context` runs every frame, so it must stay cheap (it returns early when nothing changed)."
+   "hash": "226d718bf6be",
+   "role": "Morpheas's heartbeat: finishes worker tasks, starts due builds, polls the debugger, the Parts tab, shape curves, Properties tab, materials, model and recipe, routes output, refreshes stats; heals what a hot reload left missing.",
+   "how": "Checks each task with `is_task_completed` before waiting (so it never blocks), then hands results on; makes the parts and curves helpers if a hot reload left them missing and polls them; heals the header once (meta layout_0209b: `TalosNav.heal_title` - the switcher and Undo / Redo) and the 2026-12-09 layout once (`_heal_layout`, meta layout_0209); makes the local view (`local_view`) when its child is missing; checks what the Properties tab should show; stats and the Steps panel twice a second.",
+   "why": "All background work lands here, a piece a frame, so the editor never freezes - and a Morpheas made before a change picks the change up live, with no restart.",
+   "change": "New polled work goes here; pace it by time, not frames. Each heal is gated by a meta or a missing node so it runs once. `_props_context` runs every frame, so it must stay cheap (it returns early when nothing changed)."
   },
   "func _start_build": {
    "hash": "13e14595af38",
@@ -309,11 +302,11 @@
    "change": "Mods aren't hot reloaded: they apply on restart."
   },
   "func save": {
-   "hash": "a3fbeed42951",
-   "role": "Ctrl+S: writes the code shown into the game or your mod.",
-   "how": "Refuses when the edit target isn't writable, else `code.save()`.",
-   "why": "Game files may be read-only in builds; mods are the way to change them there.",
-   "change": "The target is `EditTarget`."
+   "hash": "edeedc59983b",
+   "role": "Ctrl+S: writes the code shown into the game or your mod - and your unsaved ECurve objects beside the build.",
+   "how": "Refuses when the edit target isn't writable, else `code.save()`; then, if the model is dirty and the code is what's shown, ECurves' own save (Save As the first time).",
+   "why": "Game files may be read-only in builds; mods are the way to change them there. Saving only the code left your objects unsaved with no word.",
+   "change": "The target is `EditTarget`. Modelling's own Ctrl+S is ECurves' (handled before this)."
   },
   "func save_all": {
    "hash": "2c91b71dabf9",
@@ -330,9 +323,9 @@
    "change": "Keep in step with `save_all`."
   },
   "func guard": {
-   "hash": "34bb0efea9aa",
+   "hash": "f52eaf8c7e87",
    "role": "Before leaving, asks about unsaved code, then ECurves' own question about the model, then runs `next`.",
-   "how": "`UI.unsaved` with save / discard / stay, chained into `model.ed.guard`.",
+   "how": "`UI.unsaved` with save / discard / stay, chained into `model.ed.guard` - focus moved to modelling to show it, put back as it was on Stay.",
    "why": "Talos and the Mod Editor call it before switching away so no work is lost.",
    "change": "Any new unsaved store needs its question in this chain."
   },
@@ -519,18 +512,18 @@
    "change": "Lines are clipped to 160 characters."
   },
   "func _input": {
-   "hash": "0fdb61bc300a",
-   "role": "Morpheas's keys, before the GUI: Cyclops, the code editor, Tab (edit mode), Ctrl+S/N/B, Ctrl+Shift+F, debugger F-keys, F9, F1.",
-   "how": "Picks an action by key and modelling state, marks the event handled and runs it.",
-   "why": "Taken in `_input` so focus changes (Tab) and code edits don't swallow them.",
-   "change": "Skips while Talos parks it. Keep keys in step with tooltips and docs."
+   "hash": "ca951599aec7",
+   "role": "Morpheas's keys, before the GUI: Cyclops, the code editor, ec_edit_mode (Tab), talos_save / talos_new, morpheas_assets, morpheas_local (Numpad /), code_find_files, the debug_* actions, debug_breakpoint, help.",
+   "how": "Cyclops and a focused code editor get first go; then each shortcut is checked with Keybinds.pressed and by modelling state (modelling: Save and New are ECurves' own), the event marked handled and the action run. morpheas_assets yields to ec_fillet whenever ECurves is in Edit mode (a generator's mesh too) and the two share a key; morpheas_local is skipped while a text field has the focus.",
+   "why": "Taken in `_input` so focus changes (Tab) and code edits don't swallow them; actions make every key rebindable in Settings > Controls.",
+   "change": "Skips while Talos parks it. A new key: an action in Keybinds.ACTIONS checked here, its token in the tooltip, and the docs (data/docs/editor.md)."
   },
   "func _unhandled_input": {
-   "hash": "e82b52909459",
-   "role": "Keys left over by ECurves' view: K bones, Space play/pause, Esc back to the menu.",
-   "how": "Ignored while typing or on your own model (ECurves owns the keys).",
+   "hash": "cb6b88812ac8",
+   "role": "Keys left over by ECurves' view: morpheas_bones (K), morpheas_play (Space), talos_back (Esc) back to the menu.",
+   "how": "Ignored while typing or on your own model (ECurves owns the keys) except talos_back; each checked with Keybinds.pressed.",
    "why": "ECurves' modelling keys come first.",
-   "change": "Only on a generator's scene except Esc."
+   "change": "Only on a generator's scene except talos_back."
   },
   "func talos_shown": {
    "hash": "3a71a19e8d60",
@@ -568,11 +561,11 @@
    "change": "Ids are sections of data/docs/editor.md (`EditorDocs.open`)."
   },
   "func ecurves_panel": {
-   "hash": "4f16acef6593",
+   "hash": "b858c0ef4551",
    "role": "ECurves' panel keys acting on Morpheas's panels.",
-   "how": "Maps left / right / max to assets / tools / preview.",
+   "how": "Maps right / max to the tools panel and the preview; left does nothing since the Assets panel became the asset browser (Ctrl+B).",
    "why": "ECurves is hosted, so its panels are Morpheas's.",
-   "change": "Keep the ids in step with `panels.order`."
+   "change": "Keep the ids in step with `panels.order`. The asset browser is opened by `open_asset_browser`, not here."
   },
   "func ecurves_list_view": {
    "hash": "d2a557042770",
@@ -589,9 +582,9 @@
    "change": "Add anything new that should survive a rebuild, and restore it in `live_restore`."
   },
   "func live_restore": {
-   "hash": "1f4f18933b25",
+   "hash": "f3fca015a978",
    "role": "Reopens what `live_state` saved.",
-   "how": "Opens files, sets seed and empire, selects the asset, merges knobs, rebuilds, restores ECurves and the stage.",
+   "how": "Opens files, sets seed and empire (the seed box only if one exists), selects the asset, merges knobs, refills them, rebuilds, restores ECurves and the stage.",
    "why": "Order matters: `select` resets params, so they are merged after.",
    "change": "Keep in step with `live_state`."
   },
@@ -603,10 +596,10 @@
    "change": "Reword the tab's help here."
   },
   "func _modifiers_tab": {
-   "hash": "d019fae4c02c",
-   "role": "Builds the Modifiers tab: the selected ECurve object's modifier stack (ModifiersPanel) in a scroll area, and the asset's recipe steps (MorpheasSteps) under it.",
-   "how": "A VBox: the scroll with the panel set up on the mesh editor, a RECIPE STEPS heading, then the steps panel; sets `mods_panel` and `steps_panel`.",
-   "why": "Shared by `_build_middle` and `_heal`, so a hot-reloaded Morpheas gets the very same tab.",
+   "hash": "35a957948ccb",
+   "role": "Builds Tools > Modifiers: the selected ECurve object's modifier stack (ModifiersPanel) in a scroll area; the recipe's steps panel is made too, hidden.",
+   "how": "A VBox: the scroll with the panel set up on the mesh editor, then MorpheasSteps (Steps) invisible; sets `mods_panel` and `steps_panel`.",
+   "why": "The Layers tool replaced the steps' UI, but the recipe runs on underneath, and the Layers tab still calls the steps panel's spawn and generator-layer actions. Shared by `_build_middle` and `_heal`, so a hot-reloaded Morpheas gets the very same tab.",
    "change": "Needs `model.ed.mods` to exist before it runs. The test looks for the names Modifiers, ModifierStack and Steps."
   },
   "func _heal": {
@@ -638,9 +631,9 @@
    "change": "Called by ECurves."
   },
   "func open_recipe": {
-   "hash": "e2eb24695445",
+   "hash": "ded004e9ccd3",
    "role": "Rebuilds a saved recipe's generator base into the open model with its saved seed, empire and knobs.",
-   "how": "Selects the generator, merges saved knobs, refills, and builds into the model.",
+   "how": "Selects the generator, merges saved knobs, sets seed and empire (the seed box only if there is one), refills, and builds into the model, focused on the code.",
    "why": "Your layer is kept, the base replaced.",
    "change": "Missing generators are reported, not guessed."
   },
@@ -729,11 +722,11 @@
    "change": "Anything else the parts need at start goes here, so both paths get it."
   },
   "func _props_context": {
-   "hash": "87de60289e19",
-   "role": "Decides what the Properties tab shows: the selected part's own properties, a part on its own's values, or the whole asset's properties.",
-   "how": "Looks at ECurves' selection: if every selected node is the same part (all generated, or all one placed-on-its-own node with `asset_ref`), that part's id; anything mixed means the asset. Builds a key from the part, the node and the schema size and returns when it hasn't changed. A part on its own shows its source's part schema with its own params; a generated part shows its schema with the asset's params; otherwise the asset's whole schema.",
-   "why": "Selecting a wing should show wing properties; the key check makes running it every frame cheap.",
-   "change": "Set `_props_ctx` to \"?\" anywhere the tab must refresh. A new kind of selectable part needs a case here."
+   "hash": "a83deb008e2a",
+   "role": "Decides what the Properties tab shows: nothing for an object of your own, the selected part's own properties, a part on its own's values, or the whole asset's properties - and whether the Generator knobs show.",
+   "how": "While a rebuild's picks are pending (model.picks_pending: the parts not back yet) it changes nothing. An ECurve layer made from a generated part counts as that part (source_of); any other object of yours empties the tab with a note and hides the knobs. Otherwise, if every selected node is the same part (all generated, or all one placed-on-its-own node with `asset_ref`), that part's id; anything mixed means the asset. A key from the part, the node and the schema size returns early when unchanged. The knobs show unless a part on its own is picked; then its source's schema with its own params, a generated part's schema with the asset's params, or the whole schema.",
+   "why": "Selecting a wing should show wing properties; your own objects have no generated ones. Holding still mid-rebuild keeps a slider drag on the part's own slider (the bug: the panel flipped to the asset's, the part lost). The key check makes running it every frame cheap.",
+   "change": "Set `_props_ctx` to \"?\" anywhere the tab must refresh. A new kind of selectable part needs a case here. Tested in test_morpheas.test_part_stays_selected_through_property_changes."
   },
   "func _on_prop_changed": {
    "hash": "a38220216639",
@@ -811,6 +804,90 @@
    "why": "The tutorial has no class name and isn't a member variable (live coding: no new members on a live script), so it's found by name; hiding rather than freeing keeps the step you were on.",
    "change": "Opening it from somewhere else (a menu, F1): call this. To start it over, free the MorpheasTutorial node first.",
    "hash": "adc6bfa42aff"
+  },
+  "func revert_all": {
+   "role": "The header's Revert.",
+   "how": "Drops the code's unsaved edits, then has the model revert the asset (`MorpheasModel.revert_asset`) and says how many changes it undid.",
+   "why": "Revert used to touch only the code file, so edits to the asset itself - a hidden part, a part's knob, your ECurve objects - could not be reset.",
+   "change": "The asset half is one undo step; the code half is not undoable (as before).",
+   "hash": "18f5e845fe5c"
+  },
+  "func open_asset_browser": {
+   "role": "Opens the asset browser: every asset in folders by category and empire; double-click one to open it.",
+   "how": "Loads morpheas_asset_browser.gd by path and calls its static `open` on Morpheas; returns the browser.",
+   "why": "The toolbar's Assets button (AssetBrowserButton) and Ctrl+B are the way in now the assets panel is out of sight.",
+   "change": "The tutorial's first step points at the browser this opens (node AssetBrowser).",
+   "hash": "dcda44e19179"
+  },
+  "func _object_tab": {
+   "role": "Builds Tools > Object: the objects' list (ECurves' overview, its right-click menu with it) over the selected object's name, location, rotation and scale.",
+   "how": "A scroll with a box; ECurves' Sec_OVERVIEW section and its name field and transform grid (from `model.ed._fields`) are moved in from its side panel, under an OBJECT heading whose tooltip names the ec_move / ec_rotate / ec_scale actions' tokens.",
+   "why": "The parts of ECurves' side panel you use all the time, in a tab of their own; the rest of that panel stays out of sight.",
+   "change": "Relies on ECurves' node names (Sec_OVERVIEW) and `_fields` keys (name, position); the tab's name Object is what set_stage picks.",
+   "hash": "0481f92a1f6e"
+  },
+  "func _layers_tab": {
+   "role": "Builds Tools > Layers: the selected object's layers (morpheas_layers.gd).",
+   "how": "Loads the script by path, makes it, names it Layers and calls its `setup` with Morpheas.",
+   "why": "No class name for the new tool (live coding): loaded by path.",
+   "change": "The tool itself is all in morpheas_layers.gd.",
+   "hash": "7a87b59423fc"
+  },
+  "func _knobs_box": {
+   "role": "Puts the generator's knobs into Tools > Properties as a foldable Generator section (what the Parameters popover was).",
+   "how": "Makes a FoldableContainer (GenKnobs) with a two-column grid (`_params_box`), names the props tab's box Box, inserts it second and fills it. Does nothing if it's already there.",
+   "why": "The knobs moved off the toolbar into the tab that shows what's about the selection.",
+   "change": "`_show_knobs` shows or hides the section; `_fill_params` fills the grid.",
+   "hash": "86a82bfa7a77"
+  },
+  "func _dress_tabs": {
+   "role": "Shows the Tools tabs as icons, each with its name, keys and what it is in its tooltip.",
+   "how": "A table by tab node name (Object m_object with the ec_right_panel token, Modifiers, Layers m_layers, Materials, Properties knobs, References m_ref_image); unknown tabs get the object icon and their name; titles are cleared.",
+   "why": "Six tabs fit the narrow panel only as icons.",
+   "change": "A new tab: add its row here keyed by its node name; a shortcut is a \"{key:<action>}\" token, not a key's name.",
+   "hash": "b9e7c01eaf2c"
+  },
+  "func _show_knobs": {
+   "role": "Shows or hides the Properties tab's Generator section (the generator's knobs).",
+   "how": "Finds GenKnobs in the props tab and sets its visibility.",
+   "why": "The knobs make sense only for the asset or its generated parts.",
+   "change": "Called from `_props_context`.",
+   "hash": "b41f8e8c9975"
+  },
+  "func local_view": {
+   "role": "The viewport's local view: the node behind the toolbar's Local / Global toggle and Numpad /.",
+   "how": "Loads scripts/editor/morpheas/morpheas_local.gd by path and asks it for Morpheas's child LocalView (`of` makes it when missing).",
+   "why": "A script of its own with no class name, so it hot-reloads into a running Morpheas; its state lives on that child, not in Morpheas's members.",
+   "change": "Everything about the local view is in morpheas_local.gd; callers only need `toggle`, `enter`, `leave` and `on`.",
+   "hash": "76af76c27940"
+  },
+  "func _heal_layout": {
+   "role": "Turns a Morpheas made before the 2026-12-09 layout into the new one, once: the rail gone, the header's X and tools drop-down in, the Layers tab and the Properties' Generator section added.",
+   "how": "Sets meta layout_0209 first (once only), calls `TalosNav.heal`, adds the Layers tab at index 2 with its icon and tooltip if missing, then `_knobs_box`.",
+   "why": "LiveLink doesn't rebuild a Morpheas with unsaved work, so the live one has to fix itself in place.",
+   "change": "Only for what a live Morpheas can gain in place; the toolbar and the Object tab come with the next rebuild.",
+   "hash": "79cc357492ce"
+  },
+  "func undo_steps": {
+   "role": "The open scene's history for the header's Undo / Redo.",
+   "how": "ECurves' `undo_steps` (Edit mode's own steps while editing).",
+   "why": "(The header's Undo / Redo - TalosNav.undo_state asks it, its buttons call undo() / redo() on the nearest screen above them with undo_steps)",
+   "change": "The code editor's own undo stays on its keys (Ctrl+Z in it).",
+   "hash": "e25358cd4ea0"
+  },
+  "func undo": {
+   "role": "Undo in the open scene.",
+   "how": "ECurves' undo.",
+   "why": "(The header's Undo / Redo - TalosNav.undo_state asks it, its buttons call undo() / redo() on the nearest screen above them with undo_steps)",
+   "change": "-",
+   "hash": "e8355421fecb"
+  },
+  "func redo": {
+   "role": "Redo in the open scene.",
+   "how": "ECurves' redo.",
+   "why": "(The header's Undo / Redo - TalosNav.undo_state asks it, its buttons call undo() / redo() on the nearest screen above them with undo_steps)",
+   "change": "-",
+   "hash": "411c4670049c"
   }
  }
 }

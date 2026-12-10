@@ -304,8 +304,8 @@ func test_towns_built_from_the_kit() -> void:
 				nv += (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			print("TOWN %s %s: %d vertices, %d solids, %d doors, %.0f ms" % [emp, kind, nv, (made["solids"] as Array).size(), (made["doors"] as Array).size(), ms])
 			check((made["meshes"] as Array).size() >= 2 and (made["meshes"] as Array).size() <= 30, "%s %s: a mesh a block (%d)" % [emp, kind, (made["meshes"] as Array).size()])
-			check(nv < 600000, "%s %s: not too heavy (%d vertices)" % [emp, kind, nv])   # (its squares, park and canals in it: 2026-12-05)
-			check((made["solids"] as Array).all(func(b): return b is AABB or (emp == "minoa" and b is CosmosSolids.Prism)), "%s %s: its solids all boxes (but a Minoan canal bridge's deck)" % [emp, kind])
+			check(nv < 700000, "%s %s: not too heavy (%d vertices)" % [emp, kind, nv])   # (its squares, park and canals in it: 2026-12-05; the stairwells' corners and solid roof posts: 2026-12-10)
+			check((made["solids"] as Array).all(func(b): return b is AABB or b is CosmosSolids.Prism), "%s %s: its solids all boxes or prisms (a canal bridge's deck, a stairwell's corners)" % [emp, kind])
 			check((made["doors"] as Array).size() >= (12 if kind == "city" else 4), "%s %s: buildings with doorways (%d)" % [emp, kind, (made["doors"] as Array).size()])
 
 

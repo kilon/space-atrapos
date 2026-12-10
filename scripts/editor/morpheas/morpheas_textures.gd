@@ -82,7 +82,7 @@ func _ready() -> void:
 	_tile_btn = Button.new()
 	_tile_btn.name = "Tile"
 	_tile_btn.toggle_mode = true
-	EditorIcons.small(_tile_btn, "grid", EditorIcons.tip("Tiling", "T", "Repeats it 3 x 3: its seams show."))
+	EditorIcons.small(_tile_btn, "grid", EditorIcons.tip("Tiling", Keybinds.ref("tex_tiling"), "Repeats it 3 x 3: its seams show."))
 	_tile_btn.toggled.connect(func(on): tiling = on; _pic.queue_redraw())
 	row.add_child(_tile_btn)
 	_slice_box = HBoxContainer.new()
@@ -363,11 +363,11 @@ func _canvas_input(event: InputEvent) -> void:
 		_pic.queue_redraw()
 		_canvas.accept_event()
 	var k := event as InputEventKey
-	if k and k.pressed and not k.echo and not k.ctrl_pressed:
-		if k.keycode == KEY_F:
+	if k and k.pressed and not k.echo:
+		if Keybinds.pressed(k, "tex_fit"):   # (Keybinds' actions - Settings > Controls)
 			fit()
 			_canvas.accept_event()
-		elif k.keycode == KEY_T:
+		elif Keybinds.pressed(k, "tex_tiling"):
 			set_tiling(not tiling)
 			_canvas.accept_event()
 

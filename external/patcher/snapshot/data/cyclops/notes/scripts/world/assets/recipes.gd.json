@@ -30,16 +30,16 @@
    "change": "Called by Morpheas when saving (morpheas_recipe.gd); `file` should already be the EditTarget path."
   },
   "func to_json": {
-   "hash": "dc55faa58180",
+   "hash": "167784f6f6c9",
    "role": "Turns an in-memory recipe into what the file holds.",
-   "how": "Knobs (`params`) become `var_to_str` text so colours and vectors survive; moves and the stacks' operand places (`_mods_json`) become 12 numbers; editor-only step fields (`src`, `error`, `id`) are dropped; guides are sampled by MorpheasGuides.",
+   "how": "Knobs (`params`) become `var_to_str` text so colours and vectors survive; moves and the stacks' operand places (`_mods_json`) become 12 numbers; editor-only step fields (`src`, `error`, `id`) are dropped; each object's layers (`layers`: {path: {order, off, morph}}) are copied as they are; guides are sampled by MorpheasGuides.",
    "why": "JSON can't hold Godot types; text and number arrays round-trip exactly through `normalized`.",
-   "change": "Must mirror `normalized`: a field written here has to be read there, and vice versa. `mods` is written only when there are stacks."
+   "change": "Must mirror `normalized`: a field written here has to be read there, and vice versa. `mods` and `layers` are written only when there are some."
   },
   "func normalized": {
-   "hash": "c5a948abd65e",
+   "hash": "7e8539ddf442",
    "role": "Turns a recipe read from a file (or built in code) into the in-memory form every other function expects.",
-   "how": "Parses knob text back to dictionaries, keeps only `layer` and `code` steps with `on` defaulted, converts moves and the stacks' operand places to Transform3D and guides via MorpheasGuides (unless they're already in memory form). Missing fields get empty values.",
+   "how": "Parses knob text back to dictionaries, keeps only `layer` and `code` steps with `on` defaulted, converts moves and the stacks' operand places to Transform3D and guides via MorpheasGuides (unless they're already in memory form), and deep-copies the layer's `keys` and `layers`. Missing fields get empty values.",
    "why": "One clean shape means the runner never checks types; unknown step kinds from a newer or hand-edited file are skipped instead of crashing.",
    "change": "A new step kind must be added to the allowed list here. Keep it in step with `to_json`."
   },
@@ -114,11 +114,11 @@
    "change": "Order matters: stricter matches first so loose ones never steal a part. tests/test_recipes.gd checks the cases; run it after any change."
   },
   "func apply_layer": {
-   "hash": "a9bf12b7058f",
-   "role": "Runs the `layer` step: your record of hidden, taken, moved, re-materialled and modified base parts done again, then your own parts added.",
-   "how": "Keys every current part, matches recorded paths with `match_paths`, drops taken/hidden ones, multiplies moves onto `xform`, swaps in saved materials, works out a part's stack (`modified`, the operands by name), then appends `own`. Returns the parts, the recorded paths it couldn't find, and the stacks' errors.",
-   "why": "This is what makes a hand edit stick to a model that is rebuilt from code every time - a boolean too, live on each build's part.",
-   "change": "A new kind of record (e.g. scaled) needs a list in the layer dict, an entry in `recorded`, and a branch in the loop - plus `to_json` / `normalized`."
+   "hash": "044c081288e1",
+   "role": "Runs the `layer` step: your record of hidden, taken, moved, re-materialled and modified base parts done again, then your own parts added, then each object's layers morphed.",
+   "how": "Keys every current part, matches recorded paths (the layers' objects among them) with `match_paths`, drops taken/hidden ones, multiplies moves onto `xform`, swaps in saved materials, works out a part's stack (`modified`, the operands by name), then appends `own`, then for each object in `layers` appends what `morph_part` makes of it (from the base parts and `all_own` - your parts, hidden ones too). Returns the parts, the recorded paths it couldn't find, and the stacks' errors.",
+   "why": "This is what makes a hand edit stick to a model that is rebuilt from code every time - a boolean or a morph too, live on each build's part.",
+   "change": "A new kind of record (e.g. scaled) needs a list in the layer dict, an entry in `recorded`, and a branch in the loop - plus `to_json` / `normalized`. Callers pass `all_own` (model_parts' `own_all`), or a morph can't find layers that are switched off in the view."
   },
   "func modify": {
    "hash": "ca79a29518ce",
@@ -128,9 +128,9 @@
    "change": "The modifier contract is `static func modify(parts, seed, params, guides) -> Array`; changing it means changing every script in scripts/world/assets/modifiers/."
   },
   "func run_steps": {
-   "hash": "1c30f90da4f0",
+   "hash": "ab7e9aa4715a",
    "role": "Runs a recipe's steps in order on the parts; used by Morpheas, `build` and `apply`.",
-   "how": "Skips switched-off steps. Each step folds its inputs (step script, source hash, knobs, seed, guides) into a running hash; with a `cache`, a code step whose hash matches reuses its last result. Scripts come from `scripts` (Morpheas's edited copies) or are loaded. The layer step's errors (its stacks') are reported with its index.",
+   "how": "Skips switched-off steps. Each step folds its inputs (step script, source hash, knobs, seed, guides) into a running hash; with a `cache`, a code step whose hash matches reuses its last result. Scripts come from `scripts` (Morpheas's edited copies) or are loaded. The layer step runs `apply_layer` with the layer's record, materials, own parts, operands and `own_all`; its errors (its stacks') are reported with its index.",
    "why": "The running hash means editing one step re-runs only from that step on, which keeps Morpheas's live preview fast.",
    "change": "Anything a step's output depends on must go into its hash, or stale results are reused. Layer steps are not cached; a new step kind needs a branch here."
   },
@@ -142,17 +142,17 @@
    "change": "If guides gain other data modifiers read, add it to the hash."
   },
   "func build": {
-   "hash": "7c4583e13a07",
+   "hash": "ce8d00ce1c69",
    "role": "Builds a recipe asset in the game, on a worker: the base made again, then its steps. CustomAssets calls it when spawning.",
-   "how": "Reads the recipe; a `code` base finds its adapter, merges knobs, calls the generator with the guides set for this thread and harvests node-built meshes; an `ecurve` base takes the saved model's meshes. Then `run_steps` with the layer and the model's operands (none for ECurve bases). Returns {surfaces, size, errors} or {error}.",
+   "how": "Reads the recipe; a `code` base finds its adapter, merges knobs, calls the generator with the guides set for this thread and harvests node-built meshes; an `ecurve` base takes the saved model's meshes. Then `run_steps` with the layer, the model's operands and all your parts (`own_all`, for morphs) - no layer for ECurve bases. Returns {surfaces, size, errors} or {error}.",
    "why": "Rebuilding from code keeps the generator's shaders and data intact rather than freezing a baked copy.",
-   "change": "Must stay thread-safe: no scene-tree access, only plain data. A new base kind needs a branch here and in Morpheas."
+   "change": "Must stay thread-safe: no scene-tree access, only plain data. A new base kind needs a branch here and in Morpheas. The layer dict's keys match `apply`'s - change both."
   },
   "func model_parts": {
-   "hash": "704cc725719b",
-   "role": "Reads a saved model's meshes as parts, cached per file: `layer` (your added meshes), `all`, `base_mats` (materials you gave the generated parts) and `operands` (the meshes stacks can name).",
-   "how": "Loads the file with MeshIO, walks its MeshInstance3Ds; ones marked `morpheas_part` are generated parts (only their material is kept), the rest are yours (visible ones your layer, every one an operand by name). The hidden operands come from the `<file>.mods.scn` beside it. Bones and weights are stripped.",
-   "why": "Your layer's geometry lives in the saved model, not the recipe; caching avoids re-reading the file on every ship or rock.",
+   "hash": "b903b9825707",
+   "role": "Reads a saved model's meshes as parts, cached per file: `layer` (your visible added meshes), `all`, `own_all` (every mesh of yours, hidden ones too), `base_mats` (materials you gave the generated parts) and `operands` (the meshes stacks can name).",
+   "how": "Loads the file with MeshIO, walks its MeshInstance3Ds; ones marked `morpheas_part` are generated parts (only their material is kept), the rest are yours (visible ones your layer, every one in `own_all` and an operand by name). The hidden operands come from the `<file>.mods.scn` beside it. Bones and weights are stripped.",
+   "why": "Your layer's geometry lives in the saved model, not the recipe; caching avoids re-reading the file on every ship or rock. A morph's layers are often hidden in the view, so they need their own list.",
    "change": "The `morpheas_part` mark is written by Morpheas on export, the sidecar by MeshMods; keep them in step. Call `reload` after the model is saved again."
   },
   "func _rel": {
@@ -198,10 +198,10 @@
    "change": "Any new cache here must be cleared too."
   },
   "func apply": {
-   "hash": "b3dc01145605",
+   "hash": "0829622dd963",
    "role": "Runs every layer registered for a generator over the parts it built - the hook EmpireHulls, CosmosRocks, CosmosLoot and CustomAssets call.",
-   "how": "Returns the parts untouched with no layers. Otherwise looks up a cache by id, seed and `ctx`; on a miss it names the parts (`parts_of`), runs each layer recipe's steps with its saved model's parts, materials and operands, and caches the result. Always hands out copies.",
-   "why": "Ships of one design ask again and again; caching by seed and context builds each once - booleans included.",
+   "how": "Returns the parts untouched with no layers. Otherwise looks up a cache by id, seed and `ctx`; on a miss it names the parts (`parts_of`), runs each layer recipe's steps with its saved model's parts, materials, operands and `own_all`, and caches the result. Always hands out copies.",
+   "why": "Ships of one design ask again and again; caching by seed and context builds each once - booleans and morphs included.",
    "change": "If a generator's output depends on more than the seed, pass it in `ctx`, or different designs share one cached result."
   },
   "func apply_merged": {
@@ -238,6 +238,13 @@
    "why": "A cut can leave several surfaces (the solver's, what it didn't touch); each needs to be a part the generator's drawing takes.",
    "change": "Unchanged (no result, an error): the part as it was, with the errors.",
    "hash": "09084efd34af"
+  },
+  "func morph_part": {
+   "role": "One object's layers morphed: with two or more layers on and a morph under 1, the bottom layer's surfaces moved part of the way toward the layers above it. Returns the morphed parts, or [] when there's nothing to morph.",
+   "how": "Takes the record's `order` minus `off`; the bottom layer is the base part at `path` (name \"\") or your parts named after it (in `all_own`); every layer above it becomes a triangle list in the bottom's own space; LayerMorph.morphed_arrays moves the bottom's vertices by `morph`. Each result is a copy without `path` and named \"<name> morph\".",
+   "why": "The morph lives in the recipe as numbers, not as baked geometry, so it's redone on every build of the generator - change the generator's code and the morph follows. The path is dropped so no record treats the result as a base part.",
+   "change": "The record's shape is Morpheas's Layers tool's (morpheas_layers.gd); keep both in step. LayerMorph is loaded by path (no class name - live coding). A morph at 1 (or near) is skipped: the top layer shows as it is.",
+   "hash": "32d4bd816786"
   }
  }
 }

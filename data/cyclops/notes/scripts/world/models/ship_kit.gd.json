@@ -200,11 +200,11 @@
    "change": "`w` runs along the ship, `ht` round it; mirrored by default."
   },
   "func rcs": {
-   "hash": "351b04bd13d5",
-   "role": "A manoeuvring thruster block with four small nozzles.",
-   "how": "Its size scaled by the `thruster_size` property; a box in a skin frame with four cones pointing out in four directions.",
-   "why": "Detail that says the ship can steer; matches the reference sheets.",
-   "change": "`s` is the block's size in metres; mirrored by default."
+   "hash": "ff468e20a669",
+   "role": "A manoeuvring thruster block: small nozzles firing fore and aft along the skin, one up or down (by its side of the hull) and one out to its side - each of the latter noted in lay.rcs for ship_thrusters.gd to fire.",
+   "how": "Scaled by the `thruster_size` property; a box in the skin's frame, two fore/aft cones, then for the skin normal's vertical and sideways signs a cone with a dark throat - its mouth, exhaust direction and size appended to d.lay[\"rcs\"]. Mirrored by default.",
+   "why": "Ships visibly push themselves up, down and sideways (the user's ask); the layout lets the game light exactly these nozzles.",
+   "change": "`s` is the block's size in metres. Keep the lay entry [mouth, direction, size] - ship_thrusters.gd reads it."
   },
   "func hatch": {
    "hash": "a5b46ccc7f09",
@@ -588,6 +588,46 @@
    "why": "A flush door surround - nothing open from outside or below, the frame the way through it; set back 1.5 cm so its face never shares a plane with the modules left beside it.",
    "change": "Its paint is the hull's MAIN zone; its depth is the fill's.",
    "hash": "1eb816f086db"
+  },
+  "const PROFILES": {
+   "role": "The hull shapes a design picks from: PROFILES (round, lens, box, facet, bulb, wedge), BODIES (each kind's sections for a small ship in unit space), RIMS (the flat kinds' rims), BIG_GROW (how a big ship's sections grow) and FACETED (the kinds drawn with fewer, flat faces).",
+   "change": "Keep every body near upright at standing height (rooms are fitted inside it: TraderInteriorLook). A new kind needs a BODIES entry and a place in PROFILES; tests/test_ships.gd's diversity test counts them.",
+   "hash": "20ac5518de94"
+  },
+  "func body": {
+   "role": "A kind's sections (BODIES) for a small or big ship, widened by `w`, heightened by `hh`, its forward sections drawn along the nose by `nose`.",
+   "how": "Copies each section, maps forward z by -(-z)^nose, scales half width and top/bottom by w, hh and BIG_GROW.",
+   "why": "Designs share a few tuned bodies and vary them by numbers.",
+   "change": "nose < 1 a blunter bow, > 1 a finer one.",
+   "hash": "7ba21f30952d"
+  },
+  "func body_opts": {
+   "role": "The fuselage options a kind needs: faceted kinds get fewer ring points and flat faces.",
+   "how": "Duplicates opts and sets ring/flat from FACETED.",
+   "why": "Angular hulls from the same fuselage code.",
+   "change": "-",
+   "hash": "e943bf3e5295"
+  },
+  "func cluster": {
+   "role": "Engine layouts: n points (1..6) round a centre c in a row, a stack, a grid, a ring or triangle, or a fan.",
+   "how": "Spacing r * 2.25 so nozzles never touch; each layout its own placement.",
+   "why": "One to six engines in many arrangements give each stern its character.",
+   "change": "Add a layout as another match arm.",
+   "hash": "254880fa413f"
+  },
+  "func pod": {
+   "role": "An outrigger engine pod: a long lathe body with a lit front cap, a gold ring, a band, a ribbed radiator, a nozzle with a lit throat and two fins.",
+   "how": "Lathe profiles along z between z0 and z1 at (x, y); the nozzle appended to lay.engines and the pod to lay.pods.",
+   "why": "Nacelles on pylons, as the user asked; their engines glow with the mains.",
+   "change": "`tone` is the cap's lamp colour; `band` its accent zone.",
+   "hash": "bdc1036c0584"
+  },
+  "func rim": {
+   "role": "A thin blade out of both flanks along the hull - the sharp edge of a lens or a wedge.",
+   "how": "Samples the hull's flank at height y (mid if INF) from the RIMS table's z/out pairs, roots it 0.25 m into the skin, skips the z ranges given, and draws it with blade() then mirrors it.",
+   "why": "A flat, sharp silhouette without flattening the cabin inside.",
+   "change": "`k` scales how far it reaches; `skip` keeps it off a hatch.",
+   "hash": "1a2da31e9386"
   }
  }
 }

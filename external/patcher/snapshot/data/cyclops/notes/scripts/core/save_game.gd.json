@@ -178,11 +178,11 @@
    "change": "Add new 'can't save now' conditions to the game's `can_save`, not here, so every caller agrees."
   },
   "func quicksave": {
-   "hash": "0a3edd2b95da",
-   "role": "Saves into the quicksave slot (the quicksave key).",
-   "how": "Gets the game (even paused, e.g. docked), saves at once and shows a toast and a log line.",
+   "hash": "1b1f2e75ec97",
+   "role": "Saves into the quicksave slot (the quicksave action's key).",
+   "how": "Gets the game (even paused, e.g. docked), saves at once and shows a toast and a log line naming the quickload key as bound now (`Keybinds.keys_text(\"quickload\")`).",
    "why": "A direct save so the player sees it done, unlike the background autosave.",
-   "change": "The message names F9; if the key binding changes, the text should follow Keybinds."
+   "change": "The log line follows Keybinds, so a rebound key reads right; name any other key the same way, never spelled out."
   },
   "func quickload": {
    "hash": "a88973f9e697",

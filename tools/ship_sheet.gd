@@ -3,7 +3,9 @@ extends SceneTree
 ## (EmpireHulls) and your ship (MinoanShip) built as the game builds them, lit by a sun, seen from three
 ## sides - a PNG a view into --out. In a window (its pictures are drawn):
 ##   godot --path . -s tools/ship_sheet.gd -- --bot --mute --out=DIR [athens sparta ... | yours] [--small|--big] [--gear]
-## (--gear: legs out, the ramp down, as landed; no names: every empire.)
+## (--gear: legs out, the ramp down, as landed; no names: every empire. --bridge: the empires' designs with their rooms
+## inside too, two more views - "seat", the pilot's first-person view from the bridge's seat, and "door", the cockpit
+## seen from its room's way in. --thrust: the manoeuvring thrusters firing, lifting it and sliding it to starboard.)
 
 const VIEWS := [["front", Vector3(-0.9, 0.55, -1.25)], ["rear", Vector3(1.0, 0.4, 1.3)], ["under", Vector3(-0.8, -0.75, 1.1)], ["top", Vector3(0.001, 1.0, 0.02)]]
 
@@ -11,6 +13,8 @@ var _out := "user://ship_sheet"
 var _want: Array = []
 var _sizes := [false, true]
 var _gear := false
+var _bridge := false
+var _thrust := false
 
 
 func _initialize() -> void:
@@ -27,6 +31,10 @@ func _run() -> void:
 			_sizes = [true]
 		elif a == "--gear":
 			_gear = true
+		elif a == "--bridge":
+			_bridge = true
+		elif a == "--thrust":
+			_thrust = true
 		elif not a.begins_with("--"):
 			_want.append(a)
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -111,6 +119,23 @@ func _run() -> void:
 					hulls.call("place", holder, str(emp), "trader" if big else "fighter", reach, v)
 					if _gear:
 						load("res://scripts/world/models/ship_rig.gd").call("pose", holder.get_node("Hull"), 1.0, 1.0)
+				if _thrust:   # (its manoeuvring thrusters firing: lifting and sliding to starboard - ship_thrusters.gd)
+					var th: GDScript = load("res://scripts/world/models/ship_thrusters.gd")
+					for i in 20:
+						th.call("drive", holder, 1.0 / 30.0, Vector3(0.8, 1.0, 0.0))
+				var bviews: Array = []
+				if _bridge and str(emp) != "yours":
+					bviews = _rooms(holder, hulls, str(emp), big, v, reach)
+				for view in bviews:
+					cam.global_transform = view[1]
+					cam.fov = 75.0
+					cam.near = 0.05
+					for i in 3:
+						await process_frame
+					await RenderingServer.frame_post_draw
+					vp.get_texture().get_image().save_png(_out.path_join("%s_%s_%d_%s.png" % [str(emp) if str(emp) != "" else "plain", "big" if big else "small", v + 1, view[0]]))
+				cam.fov = 35.0
+				cam.near = 0.05
 				for view in VIEWS:
 					var dir: Vector3 = (view[1] as Vector3).normalized()
 					cam.position = dir * reach * 2.9
@@ -124,3 +149,32 @@ func _run() -> void:
 				await process_frame
 	hulls.call("finish")
 	quit()
+
+
+## The design's rooms inside it (TraderInteriorLook, as CosmosNpcInterior lays them) and a lamp in its cockpit; the
+## bridge's two views ([name, camera's transform]).
+func _rooms(holder: Node3D, hulls: GDScript, emp: String, big: bool, v: int, reach: float) -> Array:
+	var dz: Dictionary = hulls.call("design", hulls.call("_emp", emp), big, v, reach)
+	var lay: Dictionary = dz["lay"]
+	var door: Dictionary = lay["door"]
+	var til: GDScript = load("res://scripts/world/looks/trader_interior_look.gd")
+	var out: Dictionary = til.call("make", [dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"]), lay.get("hatch", {}), lay.get("ports", []), lay.get("canopy", {})], {}, false)
+	var hull: Node3D = holder.get_node("Hull")
+	var mi := MeshInstance3D.new()
+	mi.mesh = out["mesh"]
+	mi.material_override = load("res://scripts/world/models/empire_kit.gd").call("mat", "inside", hulls.call("_emp", emp))
+	hull.add_child(mi)
+	var n: Dictionary = out.get("nose", {})
+	if n.is_empty():
+		return []
+	var eye: Vector3 = n["eye"]
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, eye.y + 0.6, eye.z + 1.5)
+	lamp.omni_range = 9.0
+	lamp.light_energy = 1.2
+	hull.add_child(lamp)
+	var z1 := float(n["z1"])
+	var at := Vector3(0, float(n["yb"]) + 1.6, z1 + 3.0)
+	var seat := Transform3D(Basis(), eye).looking_at(eye + Vector3(0, -0.12, -1), Vector3.UP)
+	var way := Transform3D(Basis(), at).looking_at(eye + Vector3(0, 0.2, 0), Vector3.UP)
+	return [["seat", hull.global_transform * seat], ["door", hull.global_transform * way]]

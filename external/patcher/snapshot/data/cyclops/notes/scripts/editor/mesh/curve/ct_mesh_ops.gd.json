@@ -34,9 +34,9 @@
    "change": "Callers don't check for -1 yet: a pair naming a missing chain would reach `AJ.join` as -1."
   },
   "func _join_step": {
-   "hash": "261909b7b29a",
+   "hash": "7bdad97a0165",
    "role": "Each frame while a join runs: when the worker finishes, puts the joined objects into the model as one undo step.",
-   "how": "Drops groups whose objects changed or vanished since, moves the kept curves into the kept object's space, deletes the doubled edges, builds the new recipe (with per-part material anchors) and bone weights, removes the other objects, then pushes undo / redo closures.",
+   "how": "Drops groups whose objects changed or vanished since, moves the kept curves into the kept object's space, deletes the doubled edges, builds the new recipe (with per-part material anchors) and bone weights, removes the other objects, then pushes undo / redo closures. Each joined object's paint sources are gathered into the kept one's space (`_joined_paint`).",
    "why": "Applying on the main thread, after a freshness check, keeps the scene safe from a stale worker result.",
    "change": "Called from curve_tools.gd only while meta `join_job` exists. New recipe keys an object should carry over go in the `for key in [\"converted\", ...]` list."
   },
@@ -76,11 +76,11 @@
    "change": "The distance comes from `merge_dist()` (the Mirror box's Merge). Circles and arcs are skipped, and a baked curve's ends never dissolve - keep both rules."
   },
   "func merge_dist_item": {
-   "hash": "8dcee779507c",
-   "role": "The menu entry for Merge by distance: id, label, shortcut, tooltip, action, enabled.",
-   "how": "Returns the standard menu-item array.",
+   "hash": "a2d641ca7598",
+   "role": "The menu entry for Merge by distance: id, label, shortcut (the ec_merge_distance action's token), tooltip, action, enabled.",
+   "how": "Returns the standard menu-item array; the shortcut is Keybinds.ref, filled with the current binding when shown.",
    "why": "ct_view.gd lists it in several menus; one definition keeps them the same.",
-   "change": "The tooltip is the user's help text: keep it matching what `merge_by_distance` does."
+   "change": "The tooltip is the user's help text: keep it matching what `merge_by_distance` does; rebinding is in Settings > Controls, not here."
   },
   "func begin_face_extrude": {
    "hash": "7b2251cbfeb0",
@@ -158,6 +158,41 @@
    "how": "Drops the result if the object is gone or its recipe changed since (hash check), else writes the new mesh and `fv` and records an undo step - or extends the preceding edit's redo when `merge` asked for one step.",
    "why": "The hash check stops an old layout from overwriting newer edits.",
    "change": "Called from curve_tools.gd while `remesh_job` exists. Erase any new cache key here that depends on the old mesh."
+  },
+  "func _joined_paint": {
+   "role": "The paint sources of objects being joined, as one list in the kept object's space.",
+   "how": "Takes every member's \"paint_src\" entries ([mesh, place]) and puts each member's relative transform in front of its place. Returns null when none had any.",
+   "why": "Joined objects made from painted parts keep their paint - each part's triangles still find their own colours.",
+   "change": "Called from `_join_step` with the same members and relative transforms as the bone weights.",
+   "hash": "b67631722e00"
+  },
+  "func _paint_step": {
+   "role": "Each frame, puts the paint back on ECurve objects converted from a painted mesh whenever their mesh is made again.",
+   "how": "Twice a second it lists the parts with \"paint_src\" (an opened part whose mesh already has colours takes that mesh as its source); every frame it runs `_paint_apply` on them. Parts with a modifier stack are left alone.",
+   "why": "An ECurve object's mesh is made from its edges with no vertex colours, and the empire hull shader reads its paint zones (cream, red, iron, lamps, emblem) from them - without this a converted part shows one colour.",
+   "change": "Called from curve_tools.gd `_process` after `_mats_step`. Keep it cheap: the heavy lookup is cached per topology in `_paint_apply`.",
+   "hash": "ffba66ae8679"
+  },
+  "func _paint_apply": {
+   "role": "Gives one part's new mesh the colours of the mesh it was converted from.",
+   "how": "For each triangle it takes the colour of the old mesh's triangle whose middle is nearest (cached per surface by its index list, so a drag only rebuilds arrays). It rebuilds each surface with every triangle its own three corners - the same triangles in the same order - so a zone never blends into the next, and marks the result \"painted\".",
+   "why": "Shared corners would interpolate the zone number across a triangle and paint bands of other zones; keeping the triangle order lets every tool that reads the shown mesh corner by corner still line up.",
+   "change": "Normals and UVs are copied; add other attributes here if a shader needs them.",
+   "hash": "8a0312923aca"
+  },
+  "func _paint_source": {
+   "role": "The part's paint sources as one lookup grid.",
+   "how": "Collects every source triangle's middle (placed by its transform) and colour, and files them in a grid whose cells hold a few triangles each (sized by the points' density, not just the box). Cached until the source list changes.",
+   "why": "Nearest lookups for thousands of triangles must stay fast; a grid sized only to the box left most cells empty and searched thousands per triangle - it froze the game.",
+   "change": "Keep the density-based cell size.",
+   "hash": "f6cec9d0b849"
+  },
+  "func _paint_at": {
+   "role": "The colour of the source triangle nearest a point.",
+   "how": "Clamps the point into the source's box, then searches shells of cells outward (only the new shell each ring) until a found triangle is nearer than the next shell could be.",
+   "why": "The clamp and the shell-only search keep every lookup to a handful of cells, even for a point far from the old mesh.",
+   "change": "Static: tested headless. Never search the whole cube each ring.",
+   "hash": "93528642a6c5"
   }
  }
 }

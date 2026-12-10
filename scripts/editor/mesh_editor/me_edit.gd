@@ -1044,7 +1044,7 @@ func _knife_button() -> Button:
 	b.name = "KnifeButton"
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func(): begin_knife())
-	return EditorIcons.dress(b, "m_knife", EditorIcons.tip("Knife", "K / Shift+K",
+	return EditorIcons.dress(b, "m_knife", EditorIcons.tip("Knife", Keybinds.ref("ec_knife") + " / " + Keybinds.ref("ec_knife_through"),
 		"Edit mode: cuts the faces along a path - click points on the surface (each snaps to a corner\nor the middle of a side nearby; Ctrl: no snapping), Enter or Space cuts, Backspace takes the\nlast point back, Esc or right-click stops. Shift+K cuts right through the ECurve object, front and back."))
 
 

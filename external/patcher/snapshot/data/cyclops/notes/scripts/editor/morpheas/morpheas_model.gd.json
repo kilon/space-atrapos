@@ -40,11 +40,11 @@
    "change": "Call once with a container already in the tree. Settings the MeshEditor needs before `_ready` go before `add_child`."
   },
   "func take_header": {
-   "hash": "dee96b2e31ce",
-   "role": "Moves ECurves' file actions (new, import, save, variants, undo, redo) into Morpheas's header.",
-   "how": "Reparents every child but labels and the docs button, makes them compact icons, frees the old header and points `ed._header` at the new one.",
-   "why": "One header for the whole screen; ECurves keeps adding to `_header`, so it must point at the new home.",
-   "change": "Buttons that should stay Morpheas's own are skipped here (the docs button is matched by its icon)."
+   "hash": "7dd979f88141",
+   "role": "Moves ECurves' file actions (new, import, save, variants) into Morpheas's header.",
+   "how": "Reparents every child but labels, the header's X, switcher, Undo / Redo and their timer (TalosExit, TalosTitle, TalosUndo, TalosRedo, TalosUndoTick) and the docs button; makes them compact icons, frees the old header and points `ed._header` at the new one.",
+   "why": "One header for the whole screen; ECurves keeps adding to `_header`, so it must point at the new home. Morpheas's own Undo / Redo act on ECurves' history already.",
+   "change": "Buttons that should stay Morpheas's own are skipped here (by name, or the docs button by its icon)."
   },
   "func detach": {
    "hash": "755c4e22bc15",
@@ -157,11 +157,11 @@
    "change": "Uses EditorIcons.fill_drop's item format [id, text, disabled, tip]."
   },
   "func set_stage": {
-   "hash": "f315ea6cc9bd",
+   "hash": "b8c5a0791539",
    "role": "Switches the focus between the generator (\"code\") and modelling (\"model\").",
-   "how": "Routes ECurves' notes to Morpheas's note or the hidden one, picks the Tools tab, closes the code and dock panels for modelling and reopens only those it closed; then the view's Inside / Outside button is brought up to date (inside_button).",
-   "why": "One screen serves two jobs; tidying panels gives modelling room without losing your layout.",
-   "change": "Panels to fold go in the `[\"code\", \"dock\"]` list. Always switch through here so `_folded` stays right."
+   "how": "Routes ECurves' notes to Morpheas's note or the hidden one, picks the Tools tab by name - Object for modelling, Properties (the generator's knobs) for a generator - closes the code and dock panels for modelling and reopens only those it closed; then the tool buttons and the view's Inside / Outside button are brought up to date (shown_tools, inside_button).",
+   "why": "One screen serves two jobs; tidying panels gives modelling room without losing your layout. Tabs are found by name because their order changes as tabs are added.",
+   "change": "Panels to fold go in the `[\"code\", \"dock\"]` list; a renamed Tools tab must be renamed here too. Always switch through here so `_folded` stays right."
   },
   "func shown_tools": {
    "hash": "3f7588fd4d17",
@@ -283,16 +283,16 @@
    "change": "The \"Add the generator\" button calls it."
   },
   "func before_rebuild": {
-   "hash": "2d7195e9c9ae",
+   "hash": "a1ef1038ba12",
    "role": "Prepares for a new build: updates the base info, records your edits to the base, and remembers which of the generator's parts are picked.",
-   "how": "`info_now`, then `record_layer`, then each selected base part's path and \"asset_part\" id into `_was_picked`.",
-   "why": "The coming rebuild replaces every generated part's node: your changes and your selection would be lost without a record.",
+   "how": "`info_now`, then `record_layer`, then each selected base part's path and \"asset_part\" id - into `_was_picked`, unless nothing is picked now while the last build's picks are still pending (`picks_pending`), in which case those are kept.",
+   "why": "The coming rebuild replaces every generated part's node: your changes and your selection would be lost without a record. A slider drag starts builds while the last one's parts are still coming back - its empty selection must not wipe the picks.",
    "change": "Called by Morpheas before replacing the base. Anything else that should survive a rebuild is recorded here and put back in `after_rebuild`."
   },
   "func record_layer": {
-   "hash": "e5c37866459f",
+   "hash": "d6c97a18383d",
    "role": "Writes down what you've done to the base parts: hidden, moved, materials, modifier stacks - and their keys.",
-   "how": "Walks base parts: hidden ones by path, moves as the change on top of `morpheas_xf`, materials if not the generator's, stacks with their operands' places (`_mods_record`); stores keys for matching; keeps records the last build couldn't match.",
+   "how": "Walks base parts: hidden ones by path, moves as the change on top of `morpheas_xf`, materials if not the generator's, stacks with their operands' places (`_mods_record`); stores keys for matching; keeps records the last build couldn't match. The generator's material is read with a has_meta check (a part without \"morpheas_mat\" no longer logs an error per part).",
    "why": "A rebuild replaces every base node; without this your changes would vanish.",
    "change": "Skipped for saved copies, an empty base, when the layer is off, and when the view still holds another generator's build (`morpheas_built` - another asset just picked: its parts aren't this scene's). The inspector's live material copies are not yours - skipped."
   },
@@ -325,9 +325,9 @@
    "change": "Lossy: per-instance data, skins and custom channels are dropped. Raise the limit only if conversion gets faster. Called by `convert_to_ecurves` - the one button; no button of its own."
   },
   "func take_into_layer": {
-   "hash": "8e9083c1c145",
+   "hash": "2b2d431500db",
    "role": "Copies base parts into your layer and hides the originals, as one undo step.",
-   "how": "Makes a MeshInstance3D per part (a full copy, or plain meshes for conversion), and an undoable action adds them, hides the sources and notes them as taken; with `solids` (convert) ECurves makes them ECurve objects in the background.",
+   "how": "Makes a MeshInstance3D per part (a full copy, or plain meshes for conversion), and an undoable action adds them, hides the sources and notes them as taken; with `solids` (convert) ECurves makes them ECurve objects in the background. Each copy carries \"taken_from\" - the generator part it came from - for Revert back to procedural.",
    "why": "An edit to a generated part's geometry must become yours, or the next rebuild would undo it.",
    "change": "`taken` paths are restored hidden by `after_rebuild`. The undo step is dropped by a rebuild (MeshMods.apply folds it into its own, which isn't). The sources are read untyped: a build may have freed them. The `solids` flag keeps its old name (an argument only)."
   },
@@ -426,11 +426,46 @@
    "hash": "c4768120631d"
   },
   "func inside_button": {
-   "role": "The viewport's button to an asset's insides or back out (top middle of the view).",
-   "how": "Made the first time it's needed - a child of the view named InsideOutside (found by name: hot reload safe) - kept centred as the view or it resizes; shown only while the generator's scene is open and inside_target has somewhere to go; its icon, label and tooltip say Inside or Outside. Pressed: Morpheas selects the target (select).",
-   "why": "Going between a ship and its rooms took finding the other entry in the list; one click keeps the type and empire.",
-   "change": "Called from set_stage. Its place: top middle, 8 px down - move it there if it ever covers the view's own overlays.",
-   "hash": "13d762582adf"
+   "role": "The toolbar's Inside / Outside toggle: to an asset's insides, or back out.",
+   "how": "Removes any old floating button over the view; makes the toggle InsideOutside in PreviewTools right after Assets (found by name: hot reload safe); visible only while the generator's scene is open and `inside_target` has somewhere to go; lit while inside, its icon and tooltip say Go inside or Go outside. Pressed: Morpheas selects the target and the toggle is updated.",
+   "why": "Going between a ship and its rooms took finding the other entry; one click keeps the type and empire - and on the toolbar it never covers the view.",
+   "change": "Called from set_stage. Tested in test_morpheas.test_inside_outside_on_the_toolbar (its place after Assets). The local view's toggle places itself after it.",
+   "hash": "e6ba79b5a02e"
+  },
+  "func source_of": {
+   "role": "The generator's part an ECurve object of your layer was made from, or null.",
+   "how": "Uses the copy's \"taken_from\" when that part is still there and taken; otherwise matches its name against the hidden taken parts, dropping a piece number (\" 2\") and a duplicate number at the end in turn.",
+   "why": "Revert back to procedural needs the original even for objects opened from a file or split into pieces, which lost the meta.",
+   "change": "If copies get named differently, teach the name match the new form.",
+   "hash": "0f23255d7c04"
+  },
+  "func revert_to_procedural": {
+   "role": "Deletes the ECurve objects made from a generator part and shows that part again.",
+   "how": "Finds the source, every layer object made from it, and removes them - a collection a split made, whole when only they are in it; the part is shown, no longer taken, and selected. One undo step puts them all back and hides it again. The removed objects' own edges are deleted too (`drop_edges_of`), and undo restores them.",
+   "why": "The overview's Revert back to procedural: undo a conversion without hunting down each piece.",
+   "change": "Works on nodes it keeps in its closures (your layer's, not rebuilt).",
+   "hash": "9143037a3ba0"
+  },
+  "func revert_to_default": {
+   "role": "Undoes everything done to a generator's part.",
+   "how": "Deletes ECurve objects made from it (Revert back to procedural, its own step), then in one step: shown, back at \"morpheas_xf\", the generator's material over the whole mesh, no modifiers, its own knobs (\"<part>.curves\" - the Edit mode's shape curves - and any \"<part>.<knob>\") at the adapter's defaults, and generator ECurve edges back at their \"orig\" points; knobs or edges changed rebuild the asset. Undo restores each. The part is found again by its place, so the step survives the rebuild.",
+   "why": "The overview's Revert back to default: one way back to the procedural part as the code makes it.",
+   "change": "A new kind of per-part edit must be reset here too (and recorded in the undo).",
+   "hash": "d8ec251ce190"
+  },
+  "func revert_asset": {
+   "role": "The asset as its code makes it, in one undo step.",
+   "how": "Collects your layer's objects (a collection of only them, whole), every generator part that is hidden, taken, moved, re-materialled or has modifiers, every \"<part>.<knob>\" that differs from the adapter's defaults, and generator edges off their original points. The step removes the objects (and their own edges), puts each part back, clears the layer record, resets those knobs and edges, and rebuilds when knobs or edges changed; undo restores each from what it saved. The asset's own knobs (empire, size, seed) are left alone.",
+   "why": "The header's Revert should undo your edits to the asset, not only the code's.",
+   "change": "Parts are found again by their place after a rebuild (MeshMods._finder), so the step is marked not \"base\" and survives it. A new kind of edit must be reset and restored here too.",
+   "hash": "7c29c8bf1892"
+  },
+  "func picks_pending": {
+   "role": "Whether a rebuild's picks are still to be made again.",
+   "how": "Picks recorded and the view still showing a build, a build running or one wanted.",
+   "why": "Both `before_rebuild` and Morpheas's Properties hold still while this is true.",
+   "change": "If a build can fail without clearing _was_picked, this still ends once nothing is building.",
+   "hash": "baad5676cc0e"
   }
  }
 }

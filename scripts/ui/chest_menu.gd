@@ -24,7 +24,7 @@ func _build() -> void:
 	_title = UI.label("CHEST", 28, NeonTheme.HEAD)
 	header.add_child(_title)
 	header.add_child(UI.spacer())
-	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close", "Esc", "Shuts the chest.")))
+	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close", Keybinds.ref("menu_back"), "Shuts the chest.")))
 	_root.add_child(header)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 24)

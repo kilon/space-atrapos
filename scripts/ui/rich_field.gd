@@ -17,7 +17,7 @@ var _tools: VBoxContainer          # (the B / I buttons, while editing)
 var _edit_btn: Button              # Edit / Done
 var _expand := false
 const TAG := Color(0.55, 0.5, 0.42, 0.75)        # (the tags while editing: dim)
-const PLACEHOLDER := "[color=#7a6a55][i]Empty - press Edit to write. [b]Bold[/b] and [i]italic[/i] with Ctrl+B / Ctrl+I.[/i][/color]"
+const PLACEHOLDER := "[color=#7a6a55][i]Empty - press Edit to write. [b]Bold[/b] and [i]italic[/i] with {key:text_bold} / {key:text_italic}.[/i][/color]"
 
 
 ## `height`: the least height; `expand`: fill the space it's given (the lore
@@ -56,7 +56,7 @@ func setup(t: String, cb: Callable, height := 0.0, expand := false) -> RichField
 	_tools = VBoxContainer.new()
 	_tools.add_theme_constant_override("separation", 4)
 	_tools.visible = false
-	for spec in [["B", "b", "Bold (Ctrl+B): wraps the selected words in [b]...[/b]."], ["I", "i", "Italic (Ctrl+I): wraps the selected words in [i]...[/i]."]]:
+	for spec in [["B", "b", "Bold ({key:text_bold}): wraps the selected words in [b]...[/b]."], ["I", "i", "Italic ({key:text_italic}): wraps the selected words in [i]...[/i]."]]:
 		var b := Button.new()
 		b.text = spec[0]
 		b.focus_mode = Control.FOCUS_NONE
@@ -139,7 +139,7 @@ func _dress_button() -> void:
 
 
 func _render() -> void:
-	_view.text = text if text.strip_edges() != "" else PLACEHOLDER
+	_view.text = text if text.strip_edges() != "" else Keybinds.fill(PLACEHOLDER)
 
 
 func _show_edit() -> void:
@@ -173,10 +173,10 @@ func _edit_keys(ev: InputEvent) -> void:
 	if k.keycode == KEY_ESCAPE:
 		_edit.release_focus()   # (done: the formatted text - not Talos's Esc)
 		_edit.accept_event()
-	elif k.ctrl_pressed and k.keycode == KEY_B:
+	elif Keybinds.pressed(k, "text_bold"):
 		_wrap("b")
 		_edit.accept_event()
-	elif k.ctrl_pressed and k.keycode == KEY_I:
+	elif Keybinds.pressed(k, "text_italic"):
 		_wrap("i")
 		_edit.accept_event()
 

@@ -13,11 +13,11 @@
    "change": "Keep the signature; put new behaviour in `make`."
   },
   "func make": {
-   "hash": "3c02f3be1130",
-   "role": "Builds a trader's rooms from its hull: cross-sections, rooms, decks and the hatch's passage.",
-   "how": "Cuts the hull's triangles into slices, finds width and ceiling each, takes the longest standing stretch, divides it into rooms, adds decks and a lift, and for a cargo hatch cuts a passage through the starboard wall out to the skin's innermost (the hatch's xs).",
-   "why": "The doorway lines up with the hull's own hole and frame.",
-   "change": "A new room is a branch in the rooms division; a new hatch field is read where lay hatch is made."
+   "role": "Builds a trader's rooms from its hull: cross-sections, rooms, decks, the hatch's passage - and the one bridge under its canopy (`_nose`).",
+   "how": "Cuts the hull's triangles into slices, finds width and ceiling each, takes the longest standing stretch, divides it into rooms, adds decks and a lift, cuts a cargo hatch's passage; args[9] (the canopy - EmpireHulls lay \"canopy\") puts the cockpit under the glass (`_nose`) before the mesh. `plan_only` stops before any mesh: EmpireHulls._bridge asks for the seats only.",
+   "why": "The doorway lines up with the hull's own hole; the seats under the glass are the same ones flying and aboard because both come from this one plan.",
+   "change": "A new room is a branch in the rooms division. The args' order is CosmosNpcInterior.args_of's (and Morpheas's _trader_interior).",
+   "hash": "6443bf73d8d3"
   },
   "func _fill": {
    "hash": "eec3c34a6ced",
@@ -27,11 +27,11 @@
    "change": "Safe to remove if it stays unused."
   },
   "func _mesh": {
-   "hash": "c5fd0a97c4f7",
-   "role": "The rooms' mesh: the lower deck's floors, ceilings, walls with their steps, rails, lamps, the walls across with doorways, the cargo hatch's passage, every upper deck's shell (with the lounge's windows), and each deck's furniture.",
-   "how": "Walks the lower deck's slices for the shell - a ceiling where no deck's slab is over it (`_slab_over`) - adds the cargo hatch's passage and, where the hull's hole is higher than the opening, a lintel filling it from the wall out to the skin; the fore wall, the door wall and partitions; for each deck works out its lounge's windows (`lounge_window` into the deck's \"win\") before `_upper_shell` cuts its walls for them; then `_furnish` deck by deck, the deck's index in the layout's \"level\" meanwhile (and the lounge's bar in \"bar\", for the cabins on another deck).",
+   "role": "The rooms' mesh: the lower deck's floors, ceilings, walls with their steps, rails, lamps, the walls across with doorways, the cargo hatch's passage, every upper deck's shell, the cockpit's shell, and each deck's furniture.",
+   "how": "Walks the lower deck's slices for the shell - a ceiling where no deck's slab is over it, none where the slice is open to the glass (`_open_at`: walls to the glass's edge, `_open_trim`); no fore wall when the cockpit opens off this deck; the cargo hatch's passage; the walls across; `_upper_shell` per deck; `_nose_shell`; then `_furnish` deck by deck (the cockpit's furniture only in a preview).",
    "why": "One mesh in the empire's inside material is cheap to draw; the blocks it notes are what the walker avoids.",
-   "change": "Sizes are the originals times or plus their property, so the defaults stay exact. Furniture is in `_furnish`."
+   "change": "Sizes are the originals times or plus their property. Furniture is in `_furnish`; the cockpit's in `_cockpit`.",
+   "hash": "0026ab3640b6"
   },
   "func _bay": {
    "hash": "4a5e2ee88e4c",
@@ -55,9 +55,9 @@
    "change": "Defaults are the original sizes."
   },
   "const PROPS_FROM": {
-   "role": "Its numbers: decks, rooms, the holds' container rules (LEVEL, RIG 0.4 - the arm's rig over a container, HATCH_PASS 2.30 - must equal cargo_arm.gd LEVEL_ROOM), the cabins' corridor (HALL 1.05: two abreast - 2.04 m clear between the doorways' frames) and their doorways (CABIN_DOOR, CABIN_DOOR_H - the doors in them cabin_doors.gd's), PLAN (changed: interiors already built are rebuilt).",
-   "change": "Change PLAN whenever the layout rules change. Keep HALL at 1.03 or more (2 m clear less the frames' 0.03 m either side) - test_cabin_doors measures it.",
-   "hash": "de3af41cd162"
+   "role": "Its numbers: decks, rooms, the holds' container rules (LEVEL, RIG 0.4, HATCH_PASS 2.30 - must equal cargo_arm.gd LEVEL_ROOM), the cabins' corridor (HALL 1.05) and doorways, the cockpit under the canopy (SEATED_EYE 1.25, LIFT_MAX 1.1, NOSE_HEAD 2.05; PASS_CLEAR 0.5 - the way into it kept clear of the passenger's seat), PLAN (changed: interiors already built are rebuilt - bumped for the shaped hulls, then for the stairs' landings).",
+   "change": "Change PLAN whenever the layout rules or the hulls change. Keep HALL at 1.03 or more - test_cabin_doors measures it.",
+   "hash": "256e543e48e3"
   },
   "func values": {
    "role": "The insides' own property values: every default, the given ones over them.",
@@ -68,17 +68,17 @@
   },
   "func _decks": {
    "role": "(Worker) Fits the decks over the lower one: each a storey up, its slices as wide and high as the hull leaves, its stair, and one lift through them all; names their rooms.",
-   "how": "For each wanted level measures every slice at that height (narrowing a slice until there's standing room under the hull's curve). The first deck takes the longest good stretch, its stair at the aft end on the port side and the lift's shaft forward of it on the starboard side; each deck over it must hold its own stair (a little forward of the last), its landing and the lift, or the stacking stops. The lift is as narrow as the narrowest deck. `_tall_hold` then cuts the decks between back over a tall hold. The top deck is the bridge, the first the quarters, a third the workshop (with one deck over the lower, the bridge and quarters share it); the first cut back too short for the quarters (QUARTERS_MIN) is the lounge, the cabins up beside the bridge.",
+   "how": "For each wanted level measures every slice at that height (narrowing a slice until there's standing room under the hull's curve). The first deck takes the longest good stretch, its stair at the aft end on the port side and the lift's shaft forward of it on the starboard side; each deck over it must hold its own stair (a little forward of the last), its landing and the lift, or the stacking stops. A stair stands in from the port wall as far as the narrower deck along its run - and as far as the decks' widths at its two landings (its foot's 0.7 m aft on the deck under, its top's 0.7 m forward on its own) leave its middle reachable a body's breadth in from the wall. The lift is as narrow as the narrowest deck. `_tall_hold` then cuts the decks between back over a tall hold. The top deck is the bridge, the first the quarters, a third the workshop (with one deck over the lower, the bridge and quarters share it); the first cut back too short for the quarters (QUARTERS_MIN) is the lounge, the cabins up beside the bridge.",
    "why": "Big ships should feel big and have places for a crew; measuring each level keeps the upper decks inside the hull's taper.",
-   "change": "Each deck's dictionary is read by CosmosNpcInterior (y, z0, z1, hws, ceils, walls, rooms, blocks, stair, lift; the first's tall_to) - keep the keys. The stair and lift arrays are ShipInteriorLook's forms.",
-   "hash": "c5a5a817d792"
+   "change": "Each deck's dictionary is read by CosmosNpcInterior (y, z0, z1, hws, ceils, walls, rooms, blocks, stair, lift; the first's tall_to) - keep the keys. The stair and lift arrays are ShipInteriorLook's forms. CosmosNpc.deck_path walks the crew (and test_hull_grid you) to a stair's middle at each landing: keep those reachable when moving a stair.",
+   "hash": "7f5c06ea0ece"
   },
   "func _upper_shell": {
-   "role": "(A mesh) One upper deck's shell: its floor slab cut round its stairwell and the lift's shaft, its walls (cut for the lounge's windows), ceiling, rails and lamps slice by slice, the windows' bays, its closed ends and partitions, the stair up to it with the railing round its well, and on the top deck the lift's shaft.",
-   "how": "Like the lower deck's loop in `_mesh`, the slab as wide as this deck or the room under it (`_w_under`); each side wall and rail through ShipInteriorLook._cut_box with the deck's \"win\" cut, then ShipInteriorLook.window_bay both sides.",
-   "why": "Each deck follows its own slices, so the shell is made per deck.",
-   "change": "The holes must match the stair and lift footprints the walker's code leaves open (CosmosNpcInterior).",
-   "hash": "b464142b4724"
+   "role": "(A mesh) One upper deck's shell: its floor slab cut round its stairwell and the lift's shaft, walls, ceiling (open to the glass over the bridge), rails, lamps, window bays, its ends and partitions, the stair up to it, the lift's shaft on the top deck.",
+   "how": "Like the lower deck's loop in `_mesh`; slices open to the canopy get no ceiling and walls to the glass's edge; the fore end wall is left off when the cockpit opens there.",
+   "why": "Each deck follows its own slices.",
+   "change": "The holes must match what CosmosNpcInterior leaves open.",
+   "hash": "c5c59378f5a5"
   },
   "func _w_under": {
    "role": "The half width of the room under deck `k` at z - over a tall hold the hold's - 0 where there's none.",
@@ -95,11 +95,11 @@
    "hash": "05d445aa16bc"
   },
   "func _furnish": {
-   "role": "(A mesh) Furnishes the rooms of one deck by name: the boarding bay, a cockpit, the bridge, the engine room, a lounge of its own, the crew's quarters (`_quarters`: cabins and the lounge), the workshop, the hold (`_cargo_hold`) - noting blocks and crew posts.",
-   "how": "A `match` on each room's name; the bridge's consoles give the helm, sensors and comms posts; the quarters and a lounge end forward of the lift and the stair (`_quarters_end`); a lounge on a deck of its own notes whether it has its bar (lay \"bar\") for the cabins; anything else - the hold, a small ship's cabin - is a hold.",
-   "why": "One function for every deck, since rooms of the same name look alike wherever they are.",
-   "change": "A new room kind: a `match` branch here (and a name in `_decks` or `make`). Use `_clear_of` so furniture never blocks a stair or the lift.",
-   "hash": "e8c3869312eb"
+   "role": "(A mesh) Furnishes the rooms of one deck by name - the bridge with its cockpit forward (a passenger's chair if the cockpit has one seat, a helm post, side consoles), a glassless hull's cockpit/bridge with its own seats, the engine room, the quarters, the workshop, the hold.",
+   "how": "A `match` on each room's name; `when cockpit` guards the bridge's room whose cockpit is under the glass (no seats of its own there); \"Hall\" (the bridge's split-off rest) is left bare.",
+   "why": "One function for every deck; one set of pilot's seats a ship.",
+   "change": "A new room kind: a branch here. Use `_clear_of` so furniture never blocks a stair or the lift.",
+   "hash": "882bc6dc33ea"
   },
   "func _post": {
    "role": "Records a crew station: its kind (helm, sensors, comms, engine, repair, hold, rest, bar, bed), where one stands, sits or lies, which way he faces, the clip he plays - and the way in to it, if it isn't straight.",
@@ -110,10 +110,10 @@
   },
   "func _clear_of": {
    "role": "Whether a rectangle on the deck at y stays clear of the stairs (and the ways onto them) and the lift.",
-   "how": "Tests it against each stair that starts or ends on that deck, padded, and the lift's footprint plus its gate side.",
+   "how": "Tests it against each stair that starts or ends on that deck, padded (0.3 m either side, 1.25 m past either end: its landings 0.7 m off it and a body's breadth round them), and the lift's footprint plus its gate side.",
    "why": "Bunks, the mess and the workshop must never block a way between decks.",
    "change": "The paddings are the room needed to step on; widen them if furniture crowds a stair.",
-   "hash": "ce8a12c454df"
+   "hash": "f87b2230814c"
   },
   "func _workshop": {
    "role": "(A mesh) The workshop on four-deck ships: workbenches with vices, tool rolls and tool boards along the starboard wall, the ship's system panels open along the port wall - with \"repair\" posts at them.",
@@ -240,6 +240,111 @@
    "why": "The arm sets containers down by moving along the aisle and straight across to a place at its height - so every place is reachable, nothing stands in the way, and the hold never takes more than it holds.",
    "change": "The shapes in plan (slots, bays, levels, count, aisle, lane) go to the ship (CosmosNpcInterior._hold_contract) - keep them. tests/test_freighter_holds.gd checks every rule here.",
    "hash": "79255726206d"
+  },
+  "func _nose": {
+   "role": "Lays out the bridge's cockpit under the canopy's glass (lay \"nose\"): its floor, a stair up or down to the bridge's deck, one pilot's seat (a passenger's beside it), the console low before them, and the bridge's room opened to the glass where it reaches under it.",
+   "how": "Picks the bridge's deck; for seat places from aft forward (`fit`) takes the fitting one nearest the props' seat_position - strictly first, else a low cockpit (`_ok_low`). Then per slice from the cockpit's front to the room: widths, ceilings, floors, walls. When the glass lies over the room itself (no slice in front of it) it gives up with a reason (nose_why) instead of indexing an empty list.",
+   "why": "One bridge a ship, the same flying and aboard.",
+   "change": "A design whose glass sits over its room gets no cockpit: move its canopy forward (EmpireHulls `_pano`).",
+   "hash": "6f03bc783ada"
+  },
+  "func _ok_low": {
+   "role": "Whether a low cockpit (no standing room to walk into) still seats a pilot at `z`.",
+   "how": "Needs 0.15 m over the eyes under the crown and the whole seated height over the floor.",
+   "why": "The fallback must not seat a head through the glass.",
+   "change": "Tighten with care - tight noses (patrols) rely on it.",
+   "hash": "ed0d470bd7f8"
+  },
+  "func _open_at": {
+   "role": "Deck `k`'s slice `i` open overhead to the canopy - the glass's edge height its walls rise to; INF: a ceiling over it.",
+   "how": "Looks the slice up in the nose's \"open\" list when the nose is on that deck.",
+   "why": "The bridge's room under the glass shows the panorama instead of a ceiling.",
+   "change": "Used by `_mesh` and `_upper_shell` for walls, ceilings and their steps.",
+   "hash": "c834a249b632"
+  },
+  "func _open_trim": {
+   "role": "(A mesh) An open slice's trim: the sill ledge at the glass's edge and bulkheads to closed neighbours.",
+   "how": "Boxes along both walls at the edge height and, where the next slice has a ceiling, a panel from the edge up to it.",
+   "why": "No gap between the walls' top and the glass, nor a step left open.",
+   "change": "Thicknesses are the wall's (wt).",
+   "hash": "e12d93784f0b"
+  },
+  "func _edge_at": {
+   "role": "A canopy profile's height at `z` - the glass's lower edge (\"edge\") or its top (\"top\").",
+   "how": "Linear between the [z, y] points, clamped at the ends.",
+   "why": "Both profiles are sampled every 0.5 m along the glass by EmpireHulls.",
+   "change": "Pass the key for another profile.",
+   "hash": "9cfd7ee8fe3b"
+  },
+  "func _crown": {
+   "role": "A section's top skin's lowest point within `w` of the middle (its crown over a width).",
+   "how": "Of the points within w, the lowest of those over the section's mid height.",
+   "why": "Headroom over a walkway or a head, not the highest point of a roof.",
+   "change": "The shell includes the spine rib - under the glass use the \"top\" profile too.",
+   "hash": "be6b01d2655c"
+  },
+  "func _keel": {
+   "role": "A section's bottom skin's highest point within `w` of the middle.",
+   "how": "Mirror of `_crown`: the highest of the points under the mid height.",
+   "why": "The lowest a floor can go there.",
+   "change": "Floors keep 0.3 m over it.",
+   "hash": "fe2117f09574"
+  },
+  "func _skin_x": {
+   "role": "How far out the skin is (|x|) between two heights in a section.",
+   "how": "The smallest |x| of points in the band; INF if none.",
+   "why": "A floor or a body's width at a height.",
+   "change": "Used for the cockpit's width at its floor and at head height.",
+   "hash": "d4646b30e679"
+  },
+  "func nose_floor": {
+   "role": "The cockpit's floor height at `z`: its stair's slope where it climbs or drops, else its floor.",
+   "how": "ShipInteriorLook.stair_y on the stair, else n.y.",
+   "why": "Public: the walker (CosmosNpcInterior.floor_y) and its lamp read it.",
+   "change": "Keep in step with `_nose_shell`'s treads.",
+   "hash": "83350e613343"
+  },
+  "func _nose_shell": {
+   "role": "(A mesh) The cockpit's shell: floor slabs out to the skin, the stair's treads with a hazard nosing, walls up to the glass's edge with a sill, a ceiling aft of the glass, and the bulkhead where the bridge's room opens into it.",
+   "how": "Slice by slice from the nose's arrays; steps where walls and ceilings change height; `_bulkhead` at z1 with an opening as wide as the narrower of the room and the cockpit, from the deck to the room's ceiling.",
+   "why": "No gaps where the cockpit meets the hull or the room (doors-fit-no-gaps).",
+   "change": "Furniture is `_cockpit`, not here.",
+   "hash": "11d8c4557c00"
+  },
+  "func _bulkhead": {
+   "role": "(A mesh) A wall across the hull at `z`: the section's outline with an opening cut out.",
+   "how": "The section's outline at the deck's floor and up, Geometry2D.intersect_polygons with four boxes round the opening, each piece a slab.",
+   "why": "Fills the whole section so nothing behind it shows through.",
+   "change": "The opening's size is given by the caller.",
+   "hash": "00f38c6e86d8"
+  },
+  "func cockpit_arrays": {
+   "role": "The cockpit's furniture as mesh arrays (seats, dais, console) - one set.",
+   "how": "A Mesher into `_cockpit`, its arrays.",
+   "why": "EmpireHulls puts it on the hull as \"Cockpit\" - seen flying, sat in aboard; the interior doesn't draw it again (only Morpheas's preview).",
+   "change": "Changing the furniture: `_cockpit`.",
+   "hash": "e6d4be83ba99"
+  },
+  "func _cockpit": {
+   "role": "(A mesh) The seats on their dais (a lit rim, a step when it's high), the console with five screens in bezels, a lit lip and a lamp.",
+   "how": "From the nose dict: per seat a dais and `_seat`; the console at its z, top and tilt.",
+   "why": "The same furniture flying and aboard.",
+   "change": "Sizes from the canopy props (seat_size, headrest_size, console_size, cockpit_lamp).",
+   "hash": "6ab965bbe685"
+  },
+  "func _seat": {
+   "role": "(A mesh) One seat: base, cushion, reclined back, headrest, arms.",
+   "how": "Boxes around its spot, the back leaned by `recline`, the headrest by `head`.",
+   "why": "A pilot's seat that reads as one at a distance through the glass.",
+   "change": "Keep its footprint within the block `_nose` notes.",
+   "hash": "20eaaf9c9d70"
+  },
+  "func _passenger": {
+   "role": "(A mesh) A passenger's chair in the bridge's room when the cockpit has only one seat.",
+   "how": "At the room's starboard wall behind its front, if it's wide enough - and only where the chair leaves PASS_CLEAR (0.5 m) of the room's middle free beside it; lay \"seat\" set.",
+   "why": "Passengers sit apart from the pilot, never in a second set of pilot's seats; the way down the middle into the cockpit (the crew's and yours, CosmosNpc.deck_path) is never blocked by it - a narrow fighter's bridge goes without one.",
+   "change": "Skipped when the cockpit already has a passenger's seat.",
+   "hash": "98d1b1a64750"
   }
  }
 }

@@ -550,7 +550,7 @@ const MESH_ICONS := ["m_move", "m_rotate", "m_scale", "m_extrude", "m_subdivide"
 	"m_union", "m_difference", "m_intersect", "m_slice", "m_modifiers", "m_shapes", "m_to_mesh", "m_to_ecurve", "m_shape_save", "m_shape_add",
 	"m_knife", "m_ngons", "m_auto_select", "m_dissolve", "m_symmetrize_topo", "m_bind_auto", "m_bind_bone", "m_bone_parts",
 	"m_materials", "m_mat_new", "m_mat_duplicate", "m_mat_rename", "m_mat_delete", "m_mat_assign",
-	"m_duplicate_mesh", "m_merge_dist", "m_auto_merge", "m_inset", "m_fillet", "m_loop_cut", "m_sel_loop", "m_sel_ring"]
+	"m_duplicate_mesh", "m_merge_dist", "m_auto_merge", "m_inset", "m_fillet", "m_loop_cut", "m_sel_loop", "m_sel_ring", "m_layers", "m_local"]
 const AX := [Color(1.0, 0.38, 0.35), Color(0.45, 0.95, 0.45), Color(0.4, 0.65, 1.0)]   # (X red, Y green, Z blue)
 const INK := Color(0.1, 0.12, 0.18)
 
@@ -902,6 +902,13 @@ static func _mesh_icon(name: String) -> Array:
 			return _cube() + [_l([[10, 9], [10, 18]], 2.4, GOLD)]
 		"m_face":
 			return _cube(0)
+		"m_local":   # (a local view: one small cube alone in the frame's corners)
+			return [_l([[2, 6.5], [2, 2], [6.5, 2]], 1.8), _l([[13.5, 2], [18, 2], [18, 6.5]], 1.8), _l([[18, 13.5], [18, 18], [13.5, 18]], 1.8),
+				_l([[6.5, 18], [2, 18], [2, 13.5]], 1.8), _f([[10, 5.5], [14, 7.5], [10, 9.5], [6, 7.5]], GOLD),
+				_f([[6, 7.5], [10, 9.5], [10, 14.5], [6, 12.5]], BLUE), _f([[14, 7.5], [10, 9.5], [10, 14.5], [14, 12.5]], Color(0.75, 0.42, 0.14))]
+		"m_layers":   # (three sheets stacked: the top one lit)
+			return [_f([[10, 11], [18, 14.5], [10, 18], [2, 14.5]], Color(BLUE, 0.7)), _f([[10, 6.5], [18, 10], [10, 13.5], [2, 10]], Color(0.75, 0.42, 0.14)),
+				_f([[10, 2], [18, 5.5], [10, 9], [2, 5.5]], GOLD)]
 		"m_object":
 			return [_f([[10, 2], [17, 5.5], [10, 9], [3, 5.5]], GOLD), _f([[3, 5.5], [10, 9], [10, 18], [3, 14.5]], BLUE), _f([[17, 5.5], [10, 9], [10, 18], [17, 14.5]], Color(0.75, 0.42, 0.14))]
 		"m_edit":

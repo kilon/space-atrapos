@@ -132,10 +132,20 @@ static func _keep(id: String, ps: PackedScene, facts: Dictionary) -> void:
 	_lock.unlock()
 	var dir := _home() + signature() + "/"
 	DirAccess.make_dir_recursive_absolute(dir)
-	if ResourceSaver.save(ps, dir + id + ".scn", ResourceSaver.FLAG_COMPRESS) == OK:
-		var f := FileAccess.open(dir + id + ".json", FileAccess.WRITE)
-		if f:
-			f.store_string(JSON.stringify(facts))
+	# (Written aside, then renamed into place - one step: the engine's threaded loader may be reading the file of the same
+	# name now (Stage3D.warm; another worker making it too) - written over in place, it read half a file and crashed.)
+	var tmp := "%s%s.%d.tmp" % [dir, id, OS.get_thread_caller_id()]
+	if ResourceSaver.save(ps, tmp + ".scn", ResourceSaver.FLAG_COMPRESS) != OK:
+		DirAccess.remove_absolute(tmp + ".scn")
+		return
+	var f := FileAccess.open(tmp + ".json", FileAccess.WRITE)
+	if f == null:
+		DirAccess.remove_absolute(tmp + ".scn")
+		return
+	f.store_string(JSON.stringify(facts))
+	f.close()
+	DirAccess.rename_absolute(tmp + ".scn", dir + id + ".scn")   # (the scene first: the facts' file is what says it's there - cached())
+	DirAccess.rename_absolute(tmp + ".json", dir + id + ".json")
 
 
 ## Where made ones are written: in the project while the game runs from it, else the player's own folder.

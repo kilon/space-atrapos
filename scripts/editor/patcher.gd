@@ -294,11 +294,11 @@ func _tracked_files(dir: String) -> Array:
 func _build() -> void:
 	var root := UI.modal(self, ACCENT, Vector2.ZERO, true)
 	var header: HBoxContainer = TalosNav.header("PATCH NOTES", "every version of the game and its patches: what changed, step by step", ACCENT)[0]
-	header.add_child(_btn("Replay", "reload", "R", "Plays this step's animation again.", func(): _view.restart()))
-	header.add_child(_btn("Reload patches", "open", "Ctrl+R", "Reads the patch files again (data/patches/).", func():
+	header.add_child(_btn("Replay", "reload", Keybinds.ref("patch_replay"), "Plays this step's animation again.", func(): _view.restart()))
+	header.add_child(_btn("Reload patches", "open", Keybinds.ref("patch_reload"), "Reads the patch files again (data/patches/).", func():
 		load_patches(); _fill_list(); show_patch(newest())))
 	header.add_child(EditorIcons.docs_button(self, "patcher"))
-	var back := _btn("Back", "back", "Esc", "Back to the menu.", _back)
+	var back := _btn("Back", "back", Keybinds.ref("menu_back"), "Back to the menu.", _back)
 	back.name = "BackButton"
 	back.text = "Back"
 	header.add_child(back)
@@ -316,7 +316,7 @@ func _build() -> void:
 		var it := _list.get_selected()
 		if it and not _selecting:
 			show_patch(int(it.get_metadata(0))))
-	_list.tooltip_text = "Every version with its patches, newest first (Up / Down)."
+	_list.tooltip_text = "Every version with its patches, newest first ({key:patch_prev} / {key:patch_next})."
 	body.add_child(_list)
 	_fill_list()
 
@@ -345,7 +345,7 @@ func _build() -> void:
 	_tabs.add_tab("Code review")
 	_tabs.focus_mode = Control.FOCUS_NONE
 	_tabs.tab_changed.connect(func(_t): _show_tab())
-	_tabs.tooltip_text = "Infographic: the change step by step (Tab switches).\nCode review: every changed file, as diffs with explanations."
+	_tabs.tooltip_text = "Infographic: the change step by step ({key:patch_tab} switches).\nCode review: every changed file, as diffs with explanations."
 	right.add_child(_tabs)
 	_info_box = VBoxContainer.new()
 	_info_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -358,15 +358,15 @@ func _build() -> void:
 	# The infographic.
 	var nav := HBoxContainer.new()
 	nav.add_theme_constant_override("separation", 8)
-	nav.add_child(_btn("Previous step", "back", "Left", "The step before (on the first: the last).", func(): turn(-1)))
+	nav.add_child(_btn("Previous step", "back", Keybinds.ref("patch_page_prev"), "The step before (on the first: the last).", func(): turn(-1)))
 	_counter = UI.label("", 15, ACCENT)
 	nav.add_child(_counter)
 	_step_title = UI.label("", 20, Color.WHITE)
 	_step_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav.add_child(_step_title)
-	_open_patch = _btn("Open this patch", "open", "Enter", "A version's page: opens the patch it's about.", open_page_patch)
+	_open_patch = _btn("Open this patch", "open", Keybinds.ref("patch_open"), "A version's page: opens the patch it's about.", open_page_patch)
 	nav.add_child(_open_patch)
-	nav.add_child(_btn("Next step", "forward", "Right / Space", "The next step (on the last: the first).", func(): turn(1)))
+	nav.add_child(_btn("Next step", "forward", Keybinds.ref("patch_page_next"), "The next step (on the last: the first).", func(): turn(1)))
 	_info_box.add_child(nav)
 	_view = PatchView.new()
 	_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -841,33 +841,31 @@ func _back() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	var k := event as InputEventKey
-	match k.keycode:
-		KEY_RIGHT, KEY_SPACE:
-			turn(1)
-		KEY_LEFT:
-			turn(-1)
-		KEY_DOWN:
-			show_patch(current + 1)
-		KEY_UP:
-			show_patch(current - 1)
-		KEY_R:
-			if k.ctrl_pressed:
-				load_patches(); _fill_list(); show_patch(newest())
-			else:
-				_view.restart()
-		KEY_ENTER, KEY_KP_ENTER:
-			open_page_patch()
-		KEY_TAB:
-			_tabs.current_tab = 1 - _tabs.current_tab if not _tabs.is_tab_disabled(1) else 0
-		KEY_ESCAPE:
-			get_viewport().set_input_as_handled()   # (before: leaving frees the scene)
-			_back()
-			return
-		KEY_F1:
-			EditorDocs.open(self, "patcher", EditorDocs.FILE)
-		_:
-			return
+	var k := event as InputEventKey   # (the keys: Keybinds' actions - Settings > Controls)
+	if Keybinds.pressed(k, "patch_page_next"):
+		turn(1)
+	elif Keybinds.pressed(k, "patch_page_prev"):
+		turn(-1)
+	elif Keybinds.pressed(k, "patch_next"):
+		show_patch(current + 1)
+	elif Keybinds.pressed(k, "patch_prev"):
+		show_patch(current - 1)
+	elif Keybinds.pressed(k, "patch_reload"):
+		load_patches(); _fill_list(); show_patch(newest())
+	elif Keybinds.pressed(k, "patch_replay"):
+		_view.restart()
+	elif Keybinds.pressed(k, "patch_open"):
+		open_page_patch()
+	elif Keybinds.pressed(k, "patch_tab"):
+		_tabs.current_tab = 1 - _tabs.current_tab if not _tabs.is_tab_disabled(1) else 0
+	elif Keybinds.pressed(k, "menu_back"):
+		get_viewport().set_input_as_handled()   # (before: leaving frees the scene)
+		_back()
+		return
+	elif Keybinds.pressed(k, "help"):
+		EditorDocs.open(self, "patcher", EditorDocs.FILE)
+	else:
+		return
 	get_viewport().set_input_as_handled()
 
 

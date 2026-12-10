@@ -89,14 +89,14 @@ func _build() -> void:
 	_picker.tooltip_text = "The mod you're making."
 	_picker.item_selected.connect(func(i): _guard(func(): set_mod(str(_picker.get_item_metadata(i))), func(): _sync_picker()))
 	header.add_child(_picker)
-	header.add_child(_btn("New mod", "new", "Ctrl+N", "Starts a new, empty mod.", _new_mod_dialog))
+	header.add_child(_btn("New mod", "new", Keybinds.ref("talos_new"), "Starts a new, empty mod.", _new_mod_dialog))
 	header.add_child(_btn("Properties", "rename", "", "The mod's name, version, author, description and its own script.", _properties))
 	header.add_child(_btn("Check", "accept", "", "Checks every file of the mod: JSON that parses, scripts that compile, scenes and resources that load.", validate))
-	header.add_child(_btn("Test in game", "play", "F5", "Turns this mod on and restarts the game with it.", _test))
+	header.add_child(_btn("Test in game", "play", Keybinds.ref("mod_test"), "Turns this mod on and restarts the game with it.", _test))
 	if not OS.has_feature("web"):
 		header.add_child(_btn("Export", "export", "", "Saves the mod as a zip to share (Mods > Install takes it).", _export))
 	header.add_child(EditorIcons.docs_button(self, "mods"))
-	header.add_child(_btn("Back", "back", "Esc", "Back to the title screen.", leave))
+	header.add_child(_btn("Back", "back", Keybinds.ref("talos_back"), "Back to the title screen.", leave))
 	root.add_child(header)
 	_tab_bar = UI.tab_bar(TABS, show_tab, ACCENT, false, [
 		EditorIcons.tip("Files", "", "The game's files and your mod's: override one of the game's, add new ones, edit text, replace pictures,\nmodels and sounds."),
@@ -627,7 +627,7 @@ func open_file(p: String) -> void:
 	_file_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_view.add_child(_file_note)
 	if ext in TEXT:
-		h.add_child(_btn("Save", "save", "Ctrl+S", "Saves the file into the mod (checked first).", save_file))
+		h.add_child(_btn("Save", "save", Keybinds.ref("talos_save"), "Saves the file into the mod (checked first).", save_file))
 		h.add_child(_btn("Revert", "undo", "", "Back to the file as last saved.", func(): open_file(p)))
 		_code = _code_edit(ext)
 		_code.text = FileAccess.get_file_as_string(src)
@@ -671,7 +671,7 @@ func open_in_mesh_editor(p: String) -> void:
 func _code_edit(ext: String) -> CodeEdit:
 	var c := CodeEdit.new()
 	c.name = "Code"
-	c.tooltip_text = EditorIcons.tip("The file's text", "Ctrl+S", "Edit it here; Save checks it (JSON, scripts) and writes it into the mod. Ctrl+Z undoes.")
+	c.tooltip_text = EditorIcons.tip("The file's text", Keybinds.ref("talos_save"), "Edit it here; Save checks it (JSON, scripts) and writes it into the mod. Ctrl+Z undoes (the text's own).")
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	c.gutters_draw_line_numbers = true
 	c.auto_brace_completion_enabled = true
@@ -857,15 +857,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
-	if k.ctrl_pressed and k.keycode == KEY_S and current_tab == 0:
+	if Keybinds.pressed(k, "talos_save") and current_tab == 0:   # (Keybinds' actions - Settings > Controls)
 		save_file()
-	elif k.ctrl_pressed and k.keycode == KEY_N:
+	elif Keybinds.pressed(k, "talos_new"):
 		_new_mod_dialog()
-	elif k.keycode == KEY_F5:
+	elif Keybinds.pressed(k, "mod_test"):
 		_test()
-	elif k.keycode == KEY_F1:
+	elif Keybinds.pressed(k, "help"):
 		EditorDocs.open(self, "mods", EditorDocs.FILE)
-	elif k.keycode == KEY_ESCAPE and current_tab == 0:
+	elif Keybinds.pressed(k, "talos_back") and current_tab == 0:
 		leave()
 	else:
 		return

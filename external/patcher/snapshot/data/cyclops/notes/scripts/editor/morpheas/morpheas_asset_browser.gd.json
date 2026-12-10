@@ -1,0 +1,250 @@
+{
+ "file": {
+  "role": "Morpheas's asset browser: every asset made by code (MorpheasModel.entries()) laid out as a file browser - a folder each category, a folder each empire inside it, a tree of folders on the left, the open folder's subfolders and assets (turntables or a list) on the right, a breadcrumb, back / up and a search. Opened by the Assets button on Morpheas's viewport toolbar; double-clicking an asset opens it in Morpheas.",
+  "principles": "- The folders are worked out from the entries each time it opens, never stored: a new generator or a new empire shows up by itself.\n- It lives as a child of the Morpheas node, found by its name (AssetBrowser), hidden rather than freed: its turntable queue and its state stay, and a hot reload of Morpheas needs nothing new on it.\n- What it remembers (the folder, the view, the asset shown when left) is kept in metas on Morpheas, not in member variables of a live object.\n- No class_name: loaded by path.",
+  "change": "- A new way to group (by size, by kind) belongs in path_of and make_tree; everything else reads the folders through folder() / entries_tree().\n- Keep its text at 14 px or more and its buttons EditorIcons-dressed with tip() tooltips, as the rest of Talos.\n- tests/test_morpheas_browser.gd reads entries_tree(), shown(), crumb_names() and activate() - keep them."
+ },
+ "blocks": {
+  "const NODE_NAME": {
+   "hash": "fcbbd2fc14f7",
+   "role": "The browser's fixed names: its node's name under Morpheas, the top folder's and Yours' names, the order of the empires' folders, and the metas on Morpheas that remember the folder, the view and the asset shown when it was left.",
+   "change": "A new empire goes into EMP_ORDER where its folder should sit (one not listed sorts after them, by name). Renaming a meta forgets what was remembered once - harmless."
+  },
+  "var m": {
+   "hash": "73a389e10e5d",
+   "role": "The browser's state: Morpheas, the folders (root - nested dictionaries), the open folder's path, the view, its controls (the folders' tree, the contents list, the search, the breadcrumb) and the Back history.",
+   "change": "This script is new and has no class_name, so its members can change between sessions; a live browser made before such a change is freed and made again by open() only if you close Morpheas - prefer metas for new state, as the live-coding rule asks."
+  },
+  "func open": {
+   "hash": "b952f56a8676",
+   "role": "Shows the browser over a Morpheas node and returns it - made the first time, the same one after - and starts the background previews.",
+   "how": "Looks for the child named AssetBrowser; if missing, loads this script by path, makes it full-rect and builds it. Then shows it, moves it to the front of Morpheas's children, starts the previews (morpheas_preview_warm.gd ensure - nothing headless), makes the previews' bar if missing and refresh()es its folders.",
+   "why": "One browser a Morpheas, found by name, so the toolbar button and tests reach the same object and nothing is stored on Morpheas's script. The previews start here (the user's call: not at the game's start).",
+   "change": "Anything to do every time it opens goes into refresh(), not here."
+  },
+  "func close": {
+   "hash": "a14e910a27a1",
+   "role": "Hides the browser of a Morpheas node, if it has one shown.",
+   "how": "Finds the child by its name and calls hide_browser().",
+   "why": "A static entry point for Morpheas and the tests, matching open().",
+   "change": "Keep it hiding, not freeing: the turntable queue attached to its list lives on."
+  },
+  "func hide_browser": {
+   "hash": "af7d8701453f",
+   "role": "Hides the browser, remembering where it was.",
+   "how": "Stores the open folder and the name of the asset shown now (MorpheasModel.current_name) in metas on Morpheas, then hides itself.",
+   "why": "Next time it opens on the folder left, as long as the same asset is still shown.",
+   "change": "Anything else worth remembering on close goes into a meta here."
+  },
+  "func _build": {
+   "hash": "f6572997462c",
+   "role": "Builds the window once: a modal panel in the game's theme with the title and Close, the toolbar (back, up, breadcrumb, search, icons / details), the folders' tree beside the contents list, and a status line.",
+   "how": "UI.modal draws the dimmed backdrop and the framed panel, sized to fit inside the game's window; buttons are EditorIcons.small with tip() tooltips (Back names the nav_back action's token); the tree's selection and the list's activation call go() and activate(); the files_up action (Backspace by default, repeat allowed) in the list goes up. Not embedded, its text is scaled like Morpheas's.",
+   "why": "The same look as the Save As file browser (scripts/ui/file_browser.gd) and the rest of Talos.",
+   "change": "A new toolbar button goes in the bar row; keep text 14 px or more. Close's \"Esc\" stays plain text (every window's close, fixed); Up shows the files_up action's token."
+  },
+  "func _tool": {
+   "hash": "ca7b7aebd220",
+   "role": "A small icon button with its tooltip, optionally pressed into a callback.",
+   "how": "EditorIcons.small at 34 px with EditorIcons.tip(title, keys, body).",
+   "why": "Every toolbar button looks the same.",
+   "change": "Pass an empty Callable to connect it yourself (the view toggles do)."
+  },
+  "func _input": {
+   "hash": "1bc62884f342",
+   "role": "The browser's keys while it's shown: Esc closes it, the nav_back action (Alt+Left or the mouse's back button by default) goes back.",
+   "how": "Runs before Morpheas's own keys (it's a later child); Esc is checked by keycode (fixed, as every window's close), nav_back through Keybinds.pressed_repeat; both marked handled.",
+   "why": "Esc must close the browser, not Morpheas (whose talos_back goes back to Talos's menu).",
+   "change": "New shortcuts go here as actions; mark them handled so Morpheas doesn't see them too."
+  },
+  "func refresh": {
+   "hash": "807972f5108a",
+   "role": "Reads the folders again and picks where to open: the folder last left if the same asset is still shown, else the shown asset's folder, else the top.",
+   "how": "Builds root from MorpheasModel.entries() plus model_entries() (your saved models), restores the remembered view, finds the entry that is_current, compares the remembered asset's name with current_name(), clears the search and go()es there without touching Back.",
+   "why": "Opening where you are (the asset in the viewport) is what you want after picking something else; opening where you left it is what you want after just peeking.",
+   "change": "Change the opening rule here only."
+  },
+  "func path_of": {
+   "hash": "5c4784fa53fd",
+   "role": "The folder an entry sits in: its category (or Yours for your own assets), then its empire's name if it has one.",
+   "how": "MorpheasModel.whose() names the empire (\"\" - Independent).",
+   "why": "One place decides the grouping; make_tree and the search results' locations both use it.",
+   "change": "A deeper grouping (a size, a kind) is one more element appended here."
+  },
+  "func _folder": {
+   "hash": "721808f4a4d6",
+   "role": "A new, empty folder record: name, path, icon, its empire, subfolders by name, their order, its assets.",
+   "how": "A plain Dictionary.",
+   "why": "Folders are data, rebuilt on each open, easy to read in tests.",
+   "change": "Add a field here if a folder needs to carry more (a count, a colour)."
+  },
+  "func make_tree": {
+   "hash": "7da9bb1e3195",
+   "role": "Lays the entries out in folders: categories in the order they come (Yours last), each category's empire folders in EMP_ORDER, each folder's assets in the entries' order.",
+   "how": "Walks each entry's path_of, making folders as it goes (a category's icon from MorpheasModel.CAT_ICONS, an empire's the folder icon), then reorders the top and each category's subfolders.",
+   "why": "entries() already puts each asset's insides right after it, so keeping the order keeps them side by side.",
+   "change": "Sorting the assets in a folder (by name) would separate the insides from their assets - keep that in mind."
+  },
+  "func folder": {
+   "hash": "4e2704d51a1d",
+   "role": "The folder at a path, or an empty Dictionary when there's none.",
+   "how": "Walks the names down from root.",
+   "why": "A remembered path can name a folder that's gone (a generator removed): callers fall back to the top.",
+   "change": "Nothing special."
+  },
+  "func entries_tree": {
+   "hash": "fe925150f68a",
+   "role": "The folders as plain data for tests: {folders: {name: ...}, assets: [names]}.",
+   "how": "Recursive over root, keeping the folders' order.",
+   "why": "Tests check the layout without poking at the Tree control.",
+   "change": "Keep its shape; tests rely on it."
+  },
+  "func _under": {
+   "hash": "2fde2010c9d7",
+   "role": "Every asset in a folder and in its subfolders.",
+   "how": "Recursive concatenation.",
+   "why": "Counts in the tree and the search across folders.",
+   "change": "Nothing special."
+  },
+  "func _words": {
+   "hash": "fb81e9faaf5c",
+   "role": "The search's words, lower case.",
+   "how": "Splits the search field on spaces.",
+   "why": "Every word must be found (an AND search), as in the old Generated list.",
+   "change": "Nothing special."
+  },
+  "func _matches": {
+   "hash": "df395d148812",
+   "role": "Whether an entry has every search word in its name, category or file.",
+   "how": "A lower-case haystack of label, category and source.",
+   "why": "The same matching as the old Generated tab, so habits carry over.",
+   "change": "Add a field (the empire's name, the about text) to the haystack to search it too."
+  },
+  "func go": {
+   "hash": "5728d3387557",
+   "role": "Opens a folder: its contents, the breadcrumb and the tree's selection follow; a search under way ends.",
+   "how": "Falls back to the top for a path that's gone, pushes the old folder on Back's list, remembers the path in a meta, clears the search (setting text emits nothing) and refills everything.",
+   "why": "One way in for the tree, the list, the crumbs, back / up and tests.",
+   "change": "Keep it the only place that changes dir."
+  },
+  "func go_back": {
+   "hash": "5dc9df17a863",
+   "role": "The folder shown before.",
+   "how": "Pops Back's list into go() without pushing.",
+   "why": "File-browser habit (Alt+Left).",
+   "change": "A Forward list would be the mirror of this."
+  },
+  "func go_up": {
+   "hash": "f6486bb76651",
+   "role": "The folder this one is in.",
+   "how": "Drops the last name of the path.",
+   "why": "File-browser habit (Backspace).",
+   "change": "Nothing special."
+  },
+  "func set_view": {
+   "hash": "99d80c11956a",
+   "role": "Switches the contents between icons (big turntables, names under) and details (a row each, its folder beside it), remembered on Morpheas.",
+   "how": "Sets the ItemList's icon mode, columns, icon size and text lines as the old Generated list did, sets every view button's pressed state without a signal (only the one shown lit - set_pressed_no_signal doesn't release a group's other button) and refills.",
+   "why": "One ItemList for both views keeps the turntables (MorpheasThumbs works on ItemLists).",
+   "change": "Icon sizes here; the thumbnails themselves are made at MorpheasThumbs' size."
+  },
+  "func set_search": {
+   "hash": "22a6e2742f94",
+   "role": "Sets the search text and refills (for tests and code).",
+   "how": "Setting LineEdit.text emits nothing, so it calls _fill itself.",
+   "why": "Tests drive the search without typing.",
+   "change": "Nothing special."
+  },
+  "func activate": {
+   "hash": "68ae9a1e1032",
+   "role": "A double-clicked item: a folder is opened, an asset is opened in Morpheas and the browser closes.",
+   "how": "Reads the item's metadata ({folder} or {entry}); a model of yours opens through Morpheas.open_model (ECurves asks about unsaved changes); an asset remembers its folder, hides, calls Morpheas.select(id, set, emp) and remembers the asset now shown.",
+   "why": "Picking an asset is the browser's purpose; closing right away gives the viewport back.",
+   "change": "Unsaved work is guarded inside Morpheas.select (asked before anything switches) and open_model, not here."
+  },
+  "func shown": {
+   "hash": "eb497a60d25a",
+   "role": "What the contents list shows, in order, as its metadata.",
+   "how": "Reads every item's metadata.",
+   "why": "Tests and callers read the contents without the control's internals.",
+   "change": "Nothing special."
+  },
+  "func crumb_names": {
+   "hash": "f7e2532e0d00",
+   "role": "The breadcrumb's segments' names.",
+   "how": "The text of its buttons (the > separators are labels).",
+   "why": "Tests check the breadcrumb follows.",
+   "change": "Nothing special."
+  },
+  "func _fill": {
+   "hash": "3dc53d9768db",
+   "role": "Refills the tree, the breadcrumb and the contents.",
+   "how": "Calls the three fillers.",
+   "why": "They always change together.",
+   "change": "Nothing special."
+  },
+  "func _fill_tree": {
+   "hash": "49e948495d12",
+   "role": "Refills the folders' tree.",
+   "how": "Clears it and adds root recursively, with _filling set so selecting the open folder doesn't call go() again.",
+   "why": "The tree is cheap to rebuild (a few dozen folders) and it keeps counts and search filtering simple.",
+   "change": "Nothing special."
+  },
+  "func _tree_item": {
+   "hash": "b5e462c4d5a1",
+   "role": "One folder in the tree, then its subfolders: its name with its count, its icon, its path as metadata.",
+   "how": "Counts the assets under it that match the search (skipped when searching and none do); open if it's on the way to the open folder (or while searching); selected and scrolled to if it is the open folder.",
+   "why": "Collapsed folders keep the tree short; the way to where you are stays visible.",
+   "change": "Nothing special."
+  },
+  "func _fill_crumbs": {
+   "hash": "fb47543009d6",
+   "role": "The breadcrumb: All assets > a category > an empire, each a button to its folder.",
+   "how": "Removes the old buttons (queue_free - one may be mid-signal), then adds a compact button per segment with > labels between.",
+   "why": "Click any segment to go back up several levels at once.",
+   "change": "Nothing special."
+  },
+  "func _fill_list": {
+   "hash": "79b6ae0604b1",
+   "role": "The contents: the open folder's subfolders then its assets - or every asset found when searching - each with its icon or turntable and tooltip, the shown asset selected.",
+   "how": "Attaches MorpheasThumbs to the list once (not headless) keyed by MorpheasModel.gen_key; each asset asks for its turntable, built as its entry builds (MorpheasThumbs.make on a worker) - a saved model asks ECurves' thumbnails instead (_model_picture); insides and your own assets coloured as in the old list; a status line counts. The adapter found is typed explicitly (a Dictionary).",
+   "why": "The same pictures and colours as the Generated list it replaces, and nothing built when tests run headless. The explicit type keeps the script compiling when the class cache is busy (it failed once in a parallel run).",
+   "change": "Item metadata is {folder: path} or {entry}: activate() and shown() read it."
+  },
+  "func preview_row": {
+   "role": "The previews' slim bar under the contents, made if missing.",
+   "how": "A row (PreviewRow) of a label and a thin ProgressBar after the status line, hidden until there's work; a Timer (a quarter second) updates it.",
+   "why": "Made if missing so a browser opened before it gets one (hot reload); a timer, not per-frame work.",
+   "change": "Its text comes from the previews' progress().",
+   "hash": "26c3adf0ab89"
+  },
+  "func _preview_tick": {
+   "role": "The previews' bar brought up to date.",
+   "how": "Shown while /root/AssetPreviews is busy: \"Making previews 412 / 1196\" and the bar; hidden after.",
+   "why": "The browser stays usable; the bar only says how far.",
+   "change": "-",
+   "hash": "0ccc32227386"
+  },
+  "func model_entries": {
+   "role": "Your saved models (ECurves' files) as entries of the browser's Yours folder, so a model saved beside a build can be found and opened again.",
+   "how": "One entry per path of the editor's file list (`_all_files`): id `model:<path>`, its file name as the label, category Models, `custom` so it sorts under Yours, and a `model` key activate() reads.",
+   "why": "Before, the browser listed only generators: a model you saved (and the old Models list, now hidden) had no way back in.",
+   "change": "activate() opens anything with a `model` key through Morpheas.open_model; _fill_list gives it a model icon and its thumbnail.",
+   "hash": "348419adfa11"
+  },
+  "func _model_picture": {
+   "role": "A saved model's item gets its picture from ECurves' file thumbnails.",
+   "how": "Asks the editor's thumbnail maker for the path; one ready is set at once, else it's requested and `made` is connected (once) to _model_made.",
+   "why": "Generators' turntables come from MorpheasThumbs, but a model file's picture is ECurves' own - the same one its file list shows.",
+   "change": "Headless (tests) nothing is asked for.",
+   "hash": "70974e45683f"
+  },
+  "func _model_made": {
+   "role": "A model thumbnail finished: put on the item showing that model.",
+   "how": "Finds the item whose metadata names the path and sets its icon.",
+   "why": "Thumbnails come in later, on their own time; the list may have been refilled meanwhile.",
+   "change": "Matched by path, so a refilled list still gets its picture.",
+   "hash": "6616dd122cd9"
+  }
+ }
+}

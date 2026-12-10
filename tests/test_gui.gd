@@ -57,3 +57,27 @@ func test_minoan_portraits() -> void:
 	var f := Portrait.new().setup("x", "minoa", "archer")
 	check(f.person_name in Portrait.MINOAN_FEMALE_NAMES, "the archer gets a female name")
 	f.free()
+
+
+## The event log keeps its newest line in view: lines that came while it was hidden (or
+## wrapped over two rows) never leave it scrolled a line short - it lost the bottom for good then.
+func test_event_log_follows_new_lines() -> void:
+	var el := GameLog.new()
+	el.size = Vector2(440, 220)
+	tree.root.add_child(el)
+	for i in 3:
+		await tree.process_frame
+	var t: RichTextLabel = el.get("_text")
+	var bar := t.get_v_scroll_bar()
+	for f in 30:
+		el.visible = not (f >= 8 and f < 18)   # (hidden for a while: no layout then)
+		for i in 2:
+			el._add("Line %d - a long line that wraps over two rows in the narrow event log panel" % (f * 2 + i), "info")
+		await tree.process_frame
+	el.visible = true
+	el._add("The last line", "info")
+	for i in 4:
+		await tree.process_frame
+	check(bar.max_value > bar.page, "the log overflows (a scroll bar)")
+	check(bar.value >= bar.max_value - bar.page - 1.0, "at the bottom: the newest line in view (%.0f of %.0f, page %.0f)" % [bar.value, bar.max_value, bar.page])
+	el.free()

@@ -23,11 +23,11 @@
    "change": "Callers preload the script and call `open` on it. Keep the option names as documented at the top; `done` gets the full path."
   },
   "func _build": {
-   "hash": "e693b09541ff",
+   "hash": "0e54a6e642f5",
    "role": "Builds the whole window: header, toolbar, places and recent lists, the file list and thumbnail grid, the new-folder row, the name bar and buttons, and the status line.",
-   "how": "Plain containers inside `UI.modal`, with signals wired to the navigation functions through small lambdas.",
+   "how": "Plain containers inside `UI.modal`, with signals wired to the navigation functions through small lambdas. The tool buttons' tooltips name their keys as `Keybinds.ref` tokens (nav_back, nav_forward, files_less, files_more), filled with the bound keys when shown.",
    "why": "Built once in code so it uses the game's theme and fonts like every other screen.",
-   "change": "Keep font sizes at 14 or more. `_name_style_ok` is taken here before any override, so leave that order."
+   "change": "Keep font sizes at 14 or more. `_name_style_ok` is taken here before any override, so leave that order. Name a shortcut in a tooltip with `Keybinds.ref(id)`, never its key."
   },
   "func _tool": {
    "hash": "eaebb0d1a7ff",
@@ -128,18 +128,18 @@
    "change": "Both the tree and the grid call it with the entry dictionary."
   },
   "func _list_key": {
-   "hash": "316c7a55002d",
-   "role": "Backspace in the list goes up a folder.",
-   "how": "Handled on the list's own input, so the name field's Backspace still deletes text.",
+   "hash": "8fd9202e4d9f",
+   "role": "The files_up action (Backspace by default) in the list goes up a folder.",
+   "how": "Handled on the list's own input with `Keybinds.pressed_repeat`, so the name field's Backspace still deletes text.",
    "why": "Putting it in `_input` would steal Backspace from typing.",
-   "change": "Add other list-only keys here."
+   "change": "Add other list-only keys here, each as an action in Keybinds.ACTIONS."
   },
   "func _input": {
-   "hash": "560385b42cff",
-   "role": "The window's shortcuts: Esc, Alt+Left/Right, Ctrl+Minus/Plus.",
-   "how": "Handles them before the controls and marks them handled.",
-   "why": "They must work wherever focus is.",
-   "change": "Keep the tooltips in `_build` naming the same keys."
+   "hash": "1008b9db725a",
+   "role": "The window's shortcuts: Esc cancels; the nav_back / nav_forward actions (Alt+Left/Right) and files_less / files_more (Ctrl+Minus/Plus) by Keybinds.",
+   "how": "Handles them before the controls (held keys repeat - `Keybinds.pressed_repeat`) and marks them handled. Esc stays a fixed key, as every dialog's cancel.",
+   "why": "They must work wherever focus is; through Keybinds they follow Settings > Controls.",
+   "change": "The tooltips in `_build` name the same actions by `Keybinds.ref`, so they follow any rebinding by themselves."
   },
   "func _with_ext": {
    "hash": "d2ab46366369",

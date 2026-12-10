@@ -777,8 +777,10 @@ func move_to_group(ps: Array, g: Node3D) -> void:
 func delete_group(g: Node3D) -> void:
 	var parent := g.get_parent()
 	var at := g.get_index()
+	var edges_before := _state()   # (its ECurve objects' edges go with them - undo brings them back)
 	ed._do("Delete collection", func():
 		parent.remove_child(g)
+		drop_edges_of([g])
 		if ed.part and g.is_ancestor_of(ed.part):
 			ed.part = null
 			ed.sel_parts = []
@@ -788,6 +790,7 @@ func delete_group(g: Node3D) -> void:
 		ed.view.request(), func():
 		parent.add_child(g)
 		parent.move_child(g, mini(at, parent.get_child_count() - 1))
+		_set_state(edges_before)
 		ed._fill_parts()
 		_refresh_panel()
 		ed.view.request(), [g])
@@ -1055,6 +1058,12 @@ func tree_menu(m: Dictionary) -> PopupMenu:
 		item.call(pm, "Pick its edges", _act_part.bind(p, "pick"), not spec.is_empty())
 		item.call(pm, "Bake (into its edges)", _act_part.bind(p, "bake"), can_bake(p))
 		item.call(pm, "Convert to mesh", _act_part.bind(p, "plain"), not spec.is_empty())
+		var hm = ed.host.get("model") if ed.host != null and is_instance_valid(ed.host) else null
+		if hm != null and hm.has_method("revert_to_procedural"):   # (Morpheas: made from a generator's part - put that back)
+			if MorpheasModel.is_base(p):
+				item.call(pm, "Revert back to default", func(): hm.revert_to_default(p))
+			else:
+				item.call(pm, "Revert back to procedural", func(): hm.revert_to_procedural(p), hm.source_of(p) != null)
 	elif m.has("curve"):
 		var i := int(m["curve"])
 		if i >= curves.size():

@@ -12,12 +12,12 @@ const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
 
 const KINDS := ["line", "spline", "circle", "arc", "bezier", "path"]
 const TOOLS := {
-	"line": ["Line", "m_cv_line", "L", "Click vertices on the plane: a polyline. Click its first vertex to close it; Enter, right-click\nor a double click ends it. Type a length + Enter for the next segment along the mouse's way."],
-	"spline": ["Spline", "m_cv_spline", "P", "Click vertices: a smooth edge through them. Click the first vertex to close it; Enter or\nright-click ends it."],
-	"circle": ["Circle", "m_cv_circle", "C", "Click the centre, then a vertex on the rim (or type the radius + Enter)."],
-	"arc": ["Arc", "m_cv_arc", "Shift+C", "Three vertices: its start, its end, then one it passes through."],
-	"rect": ["Rectangle", "m_cv_rect", "Shift+R", "Click a corner, then the opposite one (or type \"width height\" + Enter).\nAlt held: from the centre."],
-	"polygon": ["Polygon", "m_cv_polygon", "Shift+P", "Click the centre, then a corner. The wheel or + / - sets how many sides (or type the radius + Enter)."],
+	"line": ["Line", "m_cv_line", "{key:cv_line}", "Click vertices on the plane: a polyline. Click its first vertex to close it; Enter, right-click\nor a double click ends it. Type a length + Enter for the next segment along the mouse's way."],
+	"spline": ["Spline", "m_cv_spline", "{key:cv_spline}", "Click vertices: a smooth edge through them. Click the first vertex to close it; Enter or\nright-click ends it."],
+	"circle": ["Circle", "m_cv_circle", "{key:cv_circle}", "Click the centre, then a vertex on the rim (or type the radius + Enter)."],
+	"arc": ["Arc", "m_cv_arc", "{key:cv_arc}", "Three vertices: its start, its end, then one it passes through."],
+	"rect": ["Rectangle", "m_cv_rect", "{key:cv_rect}", "Click a corner, then the opposite one (or type \"width height\" + Enter).\nAlt held: from the centre."],
+	"polygon": ["Polygon", "m_cv_polygon", "{key:cv_polygon}", "Click the centre, then a corner. The wheel or + / - sets how many sides (or type the radius + Enter)."],
 }
 const PICK_PX := 9.0
 const HANDLE_PX := 10.0
@@ -773,6 +773,62 @@ func _curve_index(id: int) -> int:
 
 
 # --- defined in the files above, called from below them ----------------------------------------
+## Does mesh `m` carry vertex colours (a generator's paint: the empire hull shader reads its zones from them)?
+static func _has_colors(m: Mesh) -> bool:
+	return m != null and m.get_surface_count() > 0 and (LodKit.fmt(m, 0) & Mesh.ARRAY_FORMAT_COLOR) != 0
+
+
+## Every edge id recipe `spec` is made from - the edges of its booleans' other sides too (into `out`).
+static func all_ids(spec: Dictionary, out := {}) -> Dictionary:
+	_own(spec, Transform3D(), out)
+	for k in spec:
+		if str(k) in ["mesh", "c0", "chains", "fv", "mats", "ids", "orig", "res_stack"]:
+			continue
+		var v: Variant = spec[k]
+		if v is Dictionary:
+			all_ids(v, out)
+		elif v is Array:
+			for e in v:
+				if e is Dictionary:
+					all_ids(e, out)
+	return out
+
+
+## ECurve objects `gone` deleted (already out of the scene): the edges only they were made from deleted with them -
+## edges another ECurve object still uses, and a generator's own ("gen"), stay. How many went. (The caller's
+## undo puts them back: _set_state of the state before.)
+func drop_edges_of(gone: Array) -> int:
+	var mine := {}
+	for p in gone:
+		if is_instance_valid(p) and p is Node:
+			for q in ([p] + (p as Node).find_children("*", "MeshInstance3D", true, false)):
+				if (q as Node).has_meta("curve_solid"):
+					all_ids((q as Node).get_meta("curve_solid"), mine)
+	if mine.is_empty():
+		return 0
+	var used := {}
+	if ed and ed.model:
+		for q in ed.parts():
+			if (q as Node).has_meta("curve_solid") and (q as Node).is_inside_tree() and not gone.any(func(g): return is_instance_valid(g) and (g == q or (g as Node).is_ancestor_of(q))):
+				all_ids((q as Node).get_meta("curve_solid"), used)
+	var keep := []
+	for c in curves:
+		var id := int(c.get("id", -1))
+		if mine.has(id) and not used.has(id) and not (c as Dictionary).has("gen"):
+			continue
+		keep.append(c)
+	var n := curves.size() - keep.size()
+	if n > 0:
+		curves = keep
+		sel = []
+		if has_meta("idx_of"):
+			remove_meta("idx_of")
+		refresh_solids()
+		_refresh_panel()
+		layer.queue_redraw()
+	return n
+
+
 @abstract func _state() -> Array
 @abstract func _set_state(st: Array) -> void
 @abstract func _changed(name: String, before: Array) -> void
@@ -797,6 +853,7 @@ func _curve_index(id: int) -> int:
 @abstract func _all_items() -> Array
 @abstract func update_ghosts() -> void
 @abstract func _refresh_panel() -> void
+@abstract func refresh_solids() -> void
 @abstract func _sync_pick_overlay() -> void
 @abstract func _begin_occ(drawing: bool) -> void
 @abstract func _end_occ() -> void

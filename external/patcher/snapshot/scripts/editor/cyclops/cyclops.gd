@@ -183,12 +183,12 @@ func _build() -> void:
 	eye.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	nav.add_child(eye)
 	nav.add_child(_btn("From the start", "restart", "", "Back to the first step: the file at a glance.", func(): go(0)))
-	nav.add_child(_btn("Back", "back", "Alt+Left", "The step before.", back))
-	_play_btn = _btn("Play", "play", "Alt+P", "Goes on by itself, step after step (each as long as it takes to read) - or pauses.", toggle_play)
+	nav.add_child(_btn("Back", "back", Keybinds.ref("cy_back"), "The step before.", back))
+	_play_btn = _btn("Play", "play", Keybinds.ref("cy_play"), "Goes on by itself, step after step (each as long as it takes to read) - or pauses.", toggle_play)
 	_play_btn.name = "CyclopsPlay"
 	nav.add_child(_play_btn)
-	nav.add_child(_btn("Next", "forward", "Alt+Right", "The next step.", next))
-	nav.add_child(_btn("Skip", "skip", "Alt+Down", "Past this block: a function, a loop, an if - the step after it.", skip))
+	nav.add_child(_btn("Next", "forward", Keybinds.ref("cy_next"), "The next step.", next))
+	nav.add_child(_btn("Skip", "skip", Keybinds.ref("cy_skip"), "Past this block: a function, a loop, an if - the step after it.", skip))
 	_chapters = EditorIcons.cat_drop("CyclopsChapters", EditorIcons.tip("Chapters", "", "The file's parts - its constants, its variables, each function and class: jump to one."), func(c): go(int(c)))
 	_chapters.custom_minimum_size.x = 120
 	_chapters.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -495,7 +495,7 @@ func toggle_play() -> void:
 func set_playing(on: bool) -> void:
 	playing = on and lesson != null
 	_play_t = 0.0
-	EditorIcons.small(_play_btn, "pause" if playing else "play", EditorIcons.tip("Pause" if playing else "Play", "Alt+P",
+	EditorIcons.small(_play_btn, "pause" if playing else "play", EditorIcons.tip("Pause" if playing else "Play", Keybinds.ref("cy_play"),
 		"Stops here - Play goes on from this step." if playing else "Goes on by itself, step after step (each as long as it takes to read) - or pauses."))
 
 
@@ -1027,19 +1027,18 @@ func _save_now() -> void:
 
 ## (Morpheas's keys, while Cyclops is on) Alt+Right / Left / Down, Alt+P: true if taken.
 func key(k: InputEventKey) -> bool:
-	if not active or not k.alt_pressed or k.ctrl_pressed:
+	if not active:
 		return false
-	match k.keycode:
-		KEY_RIGHT:
-			next()
-		KEY_LEFT:
-			back()
-		KEY_DOWN:
-			skip()
-		KEY_P:
-			toggle_play()
-		_:
-			return false
+	if Keybinds.pressed_repeat(k, "cy_next"):   # (Keybinds' actions - Settings > Controls)
+		next()
+	elif Keybinds.pressed_repeat(k, "cy_back"):
+		back()
+	elif Keybinds.pressed_repeat(k, "cy_skip"):
+		skip()
+	elif Keybinds.pressed(k, "cy_play"):
+		toggle_play()
+	else:
+		return false
 	return true
 
 

@@ -6,11 +6,11 @@
  },
  "blocks": {
   "func _build": {
-   "hash": "a755d332151a",
+   "hash": "bbdad3fb15b6",
    "role": "Builds the whole editor screen once, when it opens.",
-   "how": "Creates the helper tools (shapes, modifier stacks `mods`, materials, mesh ops, deform, reference images, curve tools), the header buttons and variant picker, then a split of left browser | toolbar + 3D view | side panel, with the maximise and panel toggles in the view's corner; loads the saved layout after.",
+   "how": "Creates the helper tools (shapes, modifier stacks `mods`, materials, mesh ops, deform, reference images, curve tools), the header buttons and variant picker (Undo / Redo are the header's own - TalosNav's, after the switcher), then a split of left browser | toolbar + 3D view | side panel, with the maximise and panel toggles in the view's corner; loads the saved layout after. Tooltips name their shortcuts as Keybinds tokens (talos_new, ec_import, talos_save, ec_save_as, ec_right_panel, ec_maximize), filled with the current bindings when shown.",
    "why": "One builder keeps the order of setup clear: tools exist before panels that use them.",
-   "change": "Hosted (Morpheas), the header isn't added here - the host takes its buttons. Add new tools before the panels that call them; `mods` must exist before Morpheas's ModifiersPanel is set up."
+   "change": "Hosted (Morpheas), the header isn't added here - the host takes its buttons (not its X, switcher or Undo / Redo). Add new tools before the panels that call them; `mods` must exist before Morpheas's ModifiersPanel is set up."
   },
   "var _splits": {
    "hash": "ccdc03a05781",
@@ -100,9 +100,9 @@
    "change": "Its name \"PreviewInGame\" is looked up by `_ensure_wire_button`."
   },
   "func _wire_button": {
-   "hash": "b401e5221e7b",
+   "hash": "f651a38e859c",
    "role": "Makes the Wireframe toolbar toggle.",
-   "how": "An icon toggle showing `wire_on`, calling `toggle_wire`.",
+   "how": "An icon toggle showing `wire_on`, calling `toggle_wire`; its tooltip's shortcut is the ec_wire action's token.",
    "why": "Lets you check the mesh's quads at a glance.",
    "change": "Its name \"Wireframe\" is how it's found again."
   },
@@ -149,16 +149,16 @@
    "change": "Returns null when there's no game to preview in (tests check that)."
   },
   "func _build_toolbar": {
-   "hash": "6927db9be1a4",
+   "hash": "a77ed489ac07",
    "role": "Builds the toolbar over the view: mode picker, select modes, views, T-pose, weapons, move modes, gizmo, frame, preview, wireframe, proportional editing and symmetry.",
-   "how": "A wrapping row of icon buttons and pickers, each with a tooltip naming its key.",
-   "why": "One bar of the most used tools, wrapping on narrow windows.",
-   "change": "Keys are handled in me_input.gd - change both together. Buttons marked `keep_shown` stay visible when hosted."
+   "how": "A wrapping row of icon buttons and pickers, each with a tooltip naming its action through Keybinds.ref (\"{key1:...}\" inside the text for the first key only), filled with the current binding when shown.",
+   "why": "One bar of the most used tools, wrapping on narrow windows; tokens keep the tooltips right after a rebind.",
+   "change": "Keys are actions handled in me_input.gd's `_plain_key` - use the same action id in both. Buttons marked `keep_shown` stay visible when hosted."
   },
   "func _build_right": {
-   "hash": "600253461ebf",
+   "hash": "39dd222aadfa",
    "role": "Builds the side panel: the ECurve object's name and transform, primitives, binding, shapes, Edit-mode tools, material, reference images and the curve modelling page.",
-   "how": "Built as two tab pages (mesh and curve modelling), then merged into one by `merge_side_panel`.",
+   "how": "Built as two tab pages (mesh and curve modelling), then merged into one by `merge_side_panel`; the tools' tooltips show their actions' tokens (ec_add_box, ec_duplicate, ec_extrude, ec_delete...).",
    "why": "Each section is a heading plus content, so the merge can sort and show them by selection.",
    "change": "Start each new section with `UI.section(\"TITLE\")`; its title drives order (`SIDE_ORDER`) and visibility (`update_side_panel`). Modifiers aren't here: Morpheas's Modifiers tab."
   },

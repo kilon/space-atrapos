@@ -69,18 +69,18 @@
    "change": "Called from ct_view.gd's drawing. Text uses `Settings.MIN_FONT`; keep it at 14 px or more."
   },
   "func key": {
-   "hash": "6e62166d75ec",
+   "hash": "428cf344d2d4",
    "role": "The keyboard for curve modelling: the knife, axis locks while dragging, typed numbers and keys during an operation, sketch tools' keys, and tool shortcuts.",
-   "how": "Checks states in priority order - knife, drag, running operation, sketch tool, Ctrl+J, then the tool keys (only with the Curve tab showing) - and falls back to `_sel_keys`. Returns true when the key was taken.",
-   "why": "The mesh editor asks it first (me_input.gd), so priority order avoids clashes with mesh keys.",
-   "change": "Add a new key in the right state branch; keys that would clash with mesh editing belong under the curve-tab check."
+   "how": "Checks states in priority order - a running knife (Esc, Enter / Space, Backspace - fixed), starting the knife (the ec_knife action), drag axis locks (the ec_axis_* actions via `_axis_key`), a running operation (Esc / Enter / Backspace, axis actions, typed digits), a sketch tool (Esc / Enter / Backspace, ec_more / ec_less allowing repeat), ec_join, then the cv_* and ec_* tool actions (only with the Curve tab showing) - and falls back to `_sel_keys`. Every shortcut goes through Keybinds.pressed; returns true when the key was taken.",
+   "why": "The mesh editor asks it first (me_input.gd), so priority order avoids clashes with mesh keys; actions make every shortcut rebindable in Settings > Controls, while the keys of a running tool stay fixed so cancel and confirm always work.",
+   "change": "A new shortcut is a new row in Keybinds.ACTIONS checked in the right state branch; shortcuts that would clash with mesh editing belong under the curve-tab check."
   },
   "func _sel_keys": {
-   "hash": "ba1288ab3efc",
-   "role": "Keys on the selected curves in any tab: Delete / X, Shift+D, G / R / S, Esc.",
-   "how": "A match on the key when something is selected and Ctrl isn't held.",
+   "hash": "a6d0674d726c",
+   "role": "Keys on the selected curves in any tab: the ec_delete, ec_duplicate, ec_move, ec_rotate and ec_scale actions (X / Delete, Shift+D, G, R, S by default) and talos_back (Esc) to deselect.",
+   "how": "When something is selected, checks each action with Keybinds.pressed (exact modifiers) and calls the matching tool.",
    "why": "Basic edits must work whatever tab is showing.",
-   "change": "Keep these in step with the menu's shortcuts shown in ct_view.gd."
+   "change": "Keep these in step with the menu's shortcuts shown in ct_view.gd - both use the same action ids."
   },
   "func _typed_char": {
    "hash": "42269a9cd134",
@@ -209,11 +209,11 @@
    "change": "Open curves always return +1."
   },
   "func begin_xf": {
-   "hash": "e57b3386bd76",
+   "hash": "5c52d098d010",
    "role": "Starts move (G), turn (R) or scale (S) of the picked points or selected curves with the mouse.",
-   "how": "Records the pivot (their middle), a copy of the curves and the mouse start in `op`; picked points take priority over curves. A baked ECurve object's curves are refused: drag their vertices instead.",
+   "how": "Records the pivot (their middle), a copy of the curves and the mouse start in `op`; picked points take priority over curves. With proportional editing in Edit mode it also keeps the pull's base (`_prop_base`); with symmetry on, each point's twin (`_find_twins`). A baked ECurve object's curves are refused: drag their vertices instead.",
    "why": "Working from a copy lets each mouse move be applied fresh and Esc restore it exactly.",
-   "change": "Motion is in `_xf_motion`, the maths in `_xf_now`, the apply in `_xf_apply`."
+   "change": "Motion is in `_xf_motion`, the maths in `_xf_now`, the apply in `_xf_apply` (the twins too), the pull in `_xf_prop`."
   },
   "func _axis_dir": {
    "hash": "8fcff1f99c86",
@@ -237,10 +237,10 @@
    "change": "The turn is flipped so it follows the mouse on screen; keep that when changing it."
   },
   "func _xf_apply": {
-   "hash": "99d324304835",
-   "role": "Applies the current transform to the picked points or selected curves.",
-   "how": "Takes each point into model space, transforms it, and back into its curve's own space; tangents, normals and (for uniform scale) corner radii follow. Shared corners move via `_move_corner`.",
-   "why": "Curves stay in their own space, so a placed ECurve object still turns where it shows.",
+   "hash": "b6c9da7b61e2",
+   "role": "Applies the current transform to the picked points or selected curves - and the proportional pull.",
+   "how": "Takes each point into model space, transforms it, and back into its curve's own space; tangents, normals and (for uniform scale) corner radii follow. Shared corners move via `_move_corner`; symmetry's twins are put at their points' mirror images (one on the plane kept on it), as a drag's are; then `_xf_prop` moves the vertices near.",
+   "why": "Curves stay in their own space, so a placed ECurve object still turns where it shows. Keyboard G / R / S used to move one side only with symmetry on.",
    "change": "New per-curve geometric data must be transformed here too."
   },
   "func begin_extrude": {
@@ -307,16 +307,16 @@
    "change": "Add the new operation's preview here; kinds that change curves call `refresh_solids` so ECurve objects follow."
   },
   "func confirm_op": {
-   "hash": "e71f9e8442fd",
+   "hash": "247645fe5d96",
    "role": "Commits the running operation as one undo step.",
-   "how": "Clears the preview and `op`, then records the curve change, applies a face extrude, or restores the curves and makes the part (`make_part`).",
-   "why": "One place where every operation becomes permanent.",
+   "how": "Clears the preview, `op`, the hint and the proportional circle, then records the curve change, applies a face extrude, or restores the curves and makes the part (`make_part`).",
+   "why": "One place where every operation becomes permanent - the pulled vertices are in the curves, so in the same step.",
    "change": "Make sure the new operation's result is recorded with `_changed` or `make_part`."
   },
   "func cancel_op": {
-   "hash": "cfc578139a18",
+   "hash": "17c53e1ff8ec",
    "role": "Cancels the running operation, restoring the curves and selection.",
-   "how": "Copies back the state recorded at the start, clears the preview and the hint.",
+   "how": "Copies back the state recorded at the start, clears the preview, the hint and the proportional circle.",
    "why": "Esc must leave no trace.",
    "change": "Anything an operation changes outside `curves` / `sel` must be restored here too."
   },
@@ -333,6 +333,27 @@
    "how": "Frees the node and clears `_preview`.",
    "why": "Called when an operation ends either way.",
    "change": "Safe to call with no preview."
+  },
+  "func prop_restep": {
+   "role": "The proportional radius changed while vertices move (the wheel, via the editor's set_radius): the move shown again with the new pull.",
+   "how": "An operation: `_op_update` (which works the pull out again). A drag: `_prop_drag` with its last move, the ECurve objects rebuilt.",
+   "why": "The pull should answer the wheel at once, not at the next mouse move.",
+   "change": "Called by the editor only while `prop_moving()`.",
+   "hash": "33472f7f1cf0"
+  },
+  "func _xf_prop": {
+   "role": "A move / turn / scale's proportional pull on the vertices near what it moves.",
+   "how": "Gets the pull (`_prop_now`, worked out again only when a setting changed) and places it part of the way through the transform; draws the circle round the moved pivot.",
+   "why": "The curves are put back from the copy before each update, so the pull is simply placed again from the vertices' places before.",
+   "change": "Nothing to do without a `prop_base` in `op`.",
+   "hash": "9e0594bf0019"
+  },
+  "func _axis_key": {
+   "role": "Which axis lock a key is: 0, 1 or 2 for the ec_axis_x / ec_axis_y / ec_axis_z actions (X, Y, Z by default), else -1.",
+   "how": "Tries the three actions in order with Keybinds.pressed.",
+   "why": "Dragging and running operations both lock axes; one helper keeps them reading the same bindings.",
+   "change": "The axis order (right, up, back) is what `key` indexes with - keep it.",
+   "hash": "8db6608167bd"
   }
  }
 }

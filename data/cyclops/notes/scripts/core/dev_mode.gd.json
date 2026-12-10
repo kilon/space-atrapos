@@ -18,9 +18,9 @@
    "change": "Keep `TABS` in the same order and length as `PAGE_NOTES`, TalosNav.DATA_PAGES and `_refresh`'s match; its length also sets how far Ctrl+2.. reaches."
   },
   "var dialogue": {
-   "hash": "5193300142fe",
-   "role": "The editor's state: the dialogue box for previews, whether to pause the game, the dirty flag (which bumps `_edits`), the built pages, header and scroll nodes, the current page, stage and lore entry, and whether it paused the game itself. `_sprites` is unused since the Sprites page went - kept only so the running game's live reload holds; a publish removes it.",
-   "change": "Set `dirty = true` after any data change: its setter is what marks built pages stale. `dialogue` is given by EditorScreen; previews are disabled without it."
+   "hash": "f90b41608f74",
+   "role": "The editor's state: the dialogue box for previews, whether to pause the game, the dirty flag (which bumps `_edits`), the built pages, header and scroll nodes, the current page, stage and lore entry, and whether it paused the game itself. `_title` is untyped since 2026-12-09: the header's title is now a drop-down (MenuButton), a Label on an editor built before. `_nav` holds the old rail only on an editor built before that day (null otherwise). `_sprites` is unused since the Sprites page went - kept only so the running game's live reload holds; a publish removes it.",
+   "change": "Set `dirty = true` after any data change: its setter is what marks built pages stale. `dialogue` is given by EditorScreen; previews are disabled without it. Don't type `_title` again - live editors hold either kind."
   },
   "func _ready": {
    "hash": "96f2e8b25a0b",
@@ -65,18 +65,18 @@
    "change": "Call through `leave` when there may be unsaved edits."
   },
   "func _input": {
-   "hash": "e50f1e1c49d7",
-   "role": "The editor's keys: Esc out, Ctrl+1 Morpheas, Ctrl+2..5 the four pages, Ctrl+S save, Ctrl+R reload, Ctrl+P preview, F1 docs, F3/F4/F6/F7 other tools.",
-   "how": "Esc first stops typing in a field, then leaves via TalosNav. Other keys pick a Callable, mark the event handled and run it. F1 opens the docs entry of the current page (dialogue, quest, lore, interactions).",
-   "why": "Marking it handled before acting matters, because leaving may free this scene.",
-   "change": "A new page gets Ctrl+N automatically from `TABS`; add its docs id to the F1 list. F3 emits `zoo_requested`, which nothing listens to."
+   "hash": "c5a9cd0c8b5b",
+   "role": "The editor's keys, all Keybinds actions: talos_back (Esc) out, talos_morpheas, the four pages (talos_dialogue / chapters / lore / citizens), talos_save, data_reload, data_preview, help (the docs) and the other tools (talos_fx / mesh / anim / zoo).",
+   "how": "talos_back first stops typing in a field, then leaves via TalosNav. Other presses are matched with `Keybinds.pressed` to pick a Callable, the event is marked handled and the Callable run. help opens the docs entry of the current page (dialogue, quest, lore, interactions).",
+   "why": "Asking Keybinds rather than naming keys lets every shortcut be rebound in Settings > Controls. Marking the event handled before acting matters, because leaving may free this scene.",
+   "change": "A new page needs its own action in Keybinds.ACTIONS (the Talos - Data group) and a place in the page list here; add its docs id to the help list. talos_zoo emits `zoo_requested`, which nothing listens to."
   },
   "func _build": {
-   "hash": "512f3a35eb73",
-   "role": "Builds the frame: the Talos rail, the header with Save, Reload and docs, and the scrolling body the pages go into.",
-   "how": "Wraps a modal in TalosNav (its rail navigates pages or tools), adds header buttons, a ScrollContainer and the `_body` box.",
+   "hash": "e802af09c5f1",
+   "role": "Builds the frame: the Talos column, the header (X, the tools' drop-down titled DIALOGUE, the status line) with Save, Reload and docs, and the scrolling body the pages go into.",
+   "how": "Wraps a modal with TalosNav.wrap (its `go` shows a data page or goes to another tool; keys off - the editor has its own), takes the header's TalosTitle and note, adds the buttons (their tooltips name the keys as `Keybinds.ref` tokens, filled as they show), a ScrollContainer and the `_body` box. `_nav` stays null unless an old rail is there.",
    "why": "Built once, separately from `_ready`, so EditorScreen can spread the work over frames.",
-   "change": "Header buttons that depend on the page go in `_actions` (made per page), not here."
+   "change": "Header buttons that depend on the page go in `_actions` (made per page), not here. Name a shortcut in a tooltip with `Keybinds.ref(id)`, never its key."
   },
   "const PAGE_NOTES": {
    "hash": "9223901baf7d",
@@ -84,17 +84,17 @@
    "change": "Same order and length as `TABS`."
   },
   "func show_tab": {
-   "hash": "49c3b6e41a09",
+   "hash": "ed12607e837b",
    "role": "Shows a page: rebuilt if never built or stale, else simply shown.",
-   "how": "Updates TalosNav and the title; compares the page's recorded `edits` with `_edits` to decide.",
+   "how": "Updates TalosNav and the title; compares the page's recorded `edits` with `_edits` to decide. The status line names the save key as bound now (`Keybinds.keys_text`).",
    "why": "Rebuilding a big page (the dialogue's stages) on every switch would be slow.",
    "change": "Pages that read data edited elsewhere rely on `_edits` going up; set `dirty` after changes."
   },
   "func _refresh": {
-   "hash": "c1fe17008ec4",
-   "role": "Rebuilds the current page, keeping its scroll positions.",
-   "how": "Frees the old box and actions, makes new ones, calls the page's builder (one of four), records it, scales fonts and restores scroll next frame.",
-   "why": "Pages are built from live data each time, which is simpler than updating widgets in place.",
+   "hash": "95a36f6763d9",
+   "role": "Rebuilds the current page, keeping its scroll positions; on an editor built with the old rail it first converts it to the new header.",
+   "how": "If `_nav` still holds a rail, TalosNav.heal swaps it out and `_title` is found again; a title switcher of an older make (no Arrow child) is remade by TalosNav.heal_title. Then frees the old box and actions, makes new ones, calls the page's builder (one of four), records it, scales fonts and restores scroll next frame.",
+   "why": "Pages are built from live data each time, which is simpler than updating widgets in place; the heals here are the live-coding rule - the rail and the old title go from a running Talos without a restart.",
    "change": "A new page needs a branch in the match. Fonts are scaled once for everything, then per page."
   },
   "var _fonts_scaled": {
@@ -164,9 +164,9 @@
    "change": "A new icon needs an entry in the name-to-icon map."
   },
   "func _page_dialogue": {
-   "hash": "dac4d3574c9c",
+   "hash": "9b413c054bc3",
    "role": "The stages page: a list of stages, the chosen stage's fields, and its dialogue lines with move, delete, add and preview.",
-   "how": "Builds the list and, for the selected stage, a 4-column grid of `_cell`s whose setters parse text (positions, items, enemies, rewards, lore ids) back into the stage dictionary; then one row per dialogue line with a RichField.",
+   "how": "Builds the list and, for the selected stage, a 4-column grid of `_cell`s whose setters parse text (positions, items, enemies, rewards, lore ids) back into the stage dictionary; then one row per dialogue line with a RichField. Tooltips name keys as `{key:action}` tokens (text_bold, data_reload, data_preview), filled with the bound keys when shown.",
    "why": "Writers edit the quest as text; parsing keeps the data in its real types.",
    "change": "Fields appear only if the stage has them (`station`, `pos`, `items`, `spawn`). Enemies are checked against EnemyTypes; unknown ids are dropped."
   },
@@ -206,16 +206,16 @@
    "change": "Adding chapters means adding to QuestData; this page lists what's there."
   },
   "func _page_lore": {
-   "hash": "c3d0fdeecf12",
+   "hash": "2493266940bb",
    "role": "The lore page: a list of entries and the chosen one's title and text.",
-   "how": "Lists QuestData.LORE titles, keeps the selected id, and edits title with `_line` and text with a RichField.",
+   "how": "Lists QuestData.LORE titles, keeps the selected id, and edits title with `_line` and text with a RichField; the hint names the bold / italic keys as bound now (`Keybinds.keys_text`).",
    "why": "Lore is unlocked by stages (their lore ids), so ids are shown.",
    "change": "New entries can't be added here; add them in data/main_quest.json."
   },
   "func _page_interactions": {
-   "hash": "eaeec94acaf7",
+   "hash": "f34c18e9eb64",
    "role": "The citizens page: what Minoan citizens say and its translation.",
-   "how": "A row per Planets.NPC_LINES entry with two fields and delete, plus an add button.",
+   "how": "A row per Planets.NPC_LINES entry with two fields and delete (its tooltip naming the reload key as a `{key:data_reload}` token), plus an add button.",
    "why": "A random line is picked whenever a citizen is clicked.",
    "change": "Saved by Planets.save_interactions to data/interactions.json."
   }

@@ -66,7 +66,7 @@ const ACTIONS := [
 	["land", "Ship and on foot", "Land / take off / ask a station for a pad / undock", ["k:L", "", "p:10"]],
 	["dock", "Ship and on foot", "Ask a station for a landing pad", ["", "", ""]],
 	["stand_up", "Ship and on foot", "Up from the pilot's seat", ["k:U", "", ""]],
-	["attack", "Ship and on foot", "Fire (held)", ["", "", ""]],
+	["attack", "Ship and on foot", "Fire / use what's in reach / reel in (held)", ["m:Left", "", ""]],
 	["ship_call", "Ship and on foot", "Dismiss / recall your ship (on foot)", ["k:B", "", ""]],
 	["tool", "Ship and on foot", "Rifle / terrain digger (on foot)", ["k:V", "", ""]],
 	["scan", "Ship and on foot", "Scanner: deposits and places round you (on foot)", ["k:Z", "", ""]],
@@ -92,6 +92,192 @@ const ACTIONS := [
 	["quickload", "Game", "Quickload", ["k:F9", "", ""]],
 	["talos", "Game", "Open Talos", ["k:F8", "", ""]],
 	["live_edit", "Game", "Live Editor: edit anything while the game runs", ["k:F10", "", ""]],
+	["menu_bulk", "Menus", "Ten at a time (held with less / more)", ["k:Shift", "", ""]],
+	# --- Everywhere: one key wherever you are (the game, its menus, Talos) ---
+	["help", "Everywhere", "Help: the guide or the documentation at this screen's page", ["k:F1", "", ""]],
+	["inspect", "Everywhere", "The developer menu at the mouse (the live Inspector)", ["m:Alt+Right", "", ""]],
+	# --- The maps (the Automaton's map pages) ---
+	["map_zoom_in", "Maps", "Zoom in", ["k:Equal", "k:Kp Add", ""]],
+	["map_zoom_out", "Maps", "Zoom out", ["k:Minus", "k:Kp Subtract", ""]],
+	["map_fit", "Maps", "Whole map / leave a town's plan", ["k:Home", "", ""]],
+	# --- Browsing: the Archive, the file browser, Morpheas's asset browser ---
+	["nav_back", "Browsing", "Back (the page or folder before)", ["k:Alt+Left", "m:Back", ""]],
+	["nav_forward", "Browsing", "Forward", ["k:Alt+Right", "m:Forward", ""]],
+	["files_up", "Browsing", "Up a folder", ["k:Backspace", "", ""]],
+	["files_less", "Browsing", "The file name's number one less", ["k:Ctrl+Minus", "k:Ctrl+Kp Subtract", ""]],
+	["files_more", "Browsing", "The file name's number one more", ["k:Ctrl+Equal", "k:Ctrl+Kp Add", ""]],
+	# --- Patch Notes (the title screen's) ---
+	["patch_page_next", "Patch Notes", "Next page", ["k:Right", "k:Space", ""]],
+	["patch_page_prev", "Patch Notes", "Previous page", ["k:Left", "", ""]],
+	["patch_next", "Patch Notes", "Next patch", ["k:Down", "", ""]],
+	["patch_prev", "Patch Notes", "Previous patch", ["k:Up", "", ""]],
+	["patch_replay", "Patch Notes", "Play the page's picture again", ["k:R", "", ""]],
+	["patch_reload", "Patch Notes", "Read the patch files again", ["k:Ctrl+R", "", ""]],
+	["patch_open", "Patch Notes", "Open the patch the page is about", ["k:Enter", "k:Kp Enter", ""]],
+	["patch_tab", "Patch Notes", "Pages / code review", ["k:Tab", "", ""]],
+	# --- Developer: the Live Editor (F10 in the game) ---
+	["live_close", "Developer", "Live Editor: close", ["k:Escape", "", ""]],
+	["live_save", "Developer", "Live Editor: save every edit", ["k:Ctrl+S", "", ""]],
+	# --- Talos: in every tool ---
+	["talos_back", "Talos", "Back: deselect, then leave the tool", ["k:Escape", "", ""]],
+	["talos_save", "Talos", "Save", ["k:Ctrl+S", "", ""]],
+	["talos_new", "Talos", "New (asset, model, script, mod)", ["k:Ctrl+N", "", ""]],
+	["talos_undo", "Talos", "Undo", ["k:Ctrl+Z", "", ""]],
+	["talos_redo", "Talos", "Redo", ["k:Ctrl+Y", "k:Ctrl+Shift+Z", ""]],
+	["talos_copy", "Talos", "Copy", ["k:Ctrl+C", "", ""]],
+	["talos_paste", "Talos", "Paste", ["k:Ctrl+V", "", ""]],
+	["talos_morpheas", "Talos", "Go to Morpheas", ["k:Ctrl+1", "", ""]],
+	["talos_dialogue", "Talos", "Go to Dialogue", ["k:Ctrl+2", "", ""]],
+	["talos_chapters", "Talos", "Go to Chapters", ["k:Ctrl+3", "", ""]],
+	["talos_lore", "Talos", "Go to Lore", ["k:Ctrl+4", "", ""]],
+	["talos_citizens", "Talos", "Go to Citizens", ["k:Ctrl+5", "", ""]],
+	["talos_proteas", "Talos", "Go to Proteas (the game's code)", ["k:Ctrl+7", "", ""]],
+	["talos_zoo", "Talos", "Go to the Zoo (the asset rooms)", ["k:F3", "", ""]],
+	["talos_fx", "Talos", "Go to Effects", ["k:F4", "", ""]],
+	["talos_mesh", "Talos", "Go to Morpheas's modelling (ECurves)", ["k:F6", "", ""]],
+	["talos_anim", "Talos", "Go to Animation", ["k:F7", "", ""]],
+	# --- Talos: the data pages (Dialogue, Chapters, Lore, Citizens) ---
+	["data_reload", "Talos - Data", "Reload from file (unsaved edits dropped)", ["k:Ctrl+R", "", ""]],
+	["data_preview", "Talos - Data", "Preview the stage's dialogue", ["k:Ctrl+P", "", ""]],
+	["text_bold", "Talos - Text", "Bold (typing a formatted text)", ["k:Ctrl+B", "", ""]],
+	["text_italic", "Talos - Text", "Italic (typing a formatted text)", ["k:Ctrl+I", "", ""]],
+	# --- Talos: Animation ---
+	["anim_play", "Talos - Animation", "Play / pause", ["k:Space", "", ""]],
+	["anim_frame_prev", "Talos - Animation", "Previous frame", ["k:Left", "", ""]],
+	["anim_frame_next", "Talos - Animation", "Next frame", ["k:Right", "", ""]],
+	["anim_key_prev", "Talos - Animation", "Previous key", ["k:Ctrl+Left", "", ""]],
+	["anim_key_next", "Talos - Animation", "Next key", ["k:Ctrl+Right", "", ""]],
+	["anim_first", "Talos - Animation", "First frame", ["k:Home", "", ""]],
+	["anim_last", "Talos - Animation", "Last frame", ["k:End", "", ""]],
+	["anim_key", "Talos - Animation", "Key the bone", ["k:K", "", ""]],
+	["anim_key_all", "Talos - Animation", "Key every bone", ["k:Shift+K", "", ""]],
+	["anim_rotate", "Talos - Animation", "Turn the bone", ["k:R", "", ""]],
+	["anim_move", "Talos - Animation", "Move the bone", ["k:G", "", ""]],
+	["anim_reset_pose", "Talos - Animation", "Reset the pose not keyed yet", ["k:Alt+R", "", ""]],
+	["anim_delete_keys", "Talos - Animation", "Delete keys", ["k:Delete", "k:Backspace", ""]],
+	["anim_loop", "Talos - Animation", "Loop playback on / off", ["k:L", "", ""]],
+	["anim_onion", "Talos - Animation", "Onion skin on / off", ["k:O", "", ""]],
+	["anim_copy_pose", "Talos - Animation", "Copy the whole pose", ["k:Ctrl+Shift+C", "", ""]],
+	["anim_view_front", "Talos - Animation", "Front view", ["k:Kp 1", "", ""]],
+	["anim_view_side", "Talos - Animation", "Side view", ["k:Kp 3", "", ""]],
+	["anim_view_top", "Talos - Animation", "Top view", ["k:Kp 7", "", ""]],
+	["anim_axis_x", "Talos - Animation", "Posing: along / round X", ["k:X", "", ""]],
+	["anim_axis_y", "Talos - Animation", "Posing: along / round Y", ["k:Y", "", ""]],
+	["anim_axis_z", "Talos - Animation", "Posing: along / round Z", ["k:Z", "", ""]],
+	# --- Talos: Effects ---
+	["fx_replay", "Talos - Effects", "Play the effect again", ["k:Space", "", ""]],
+	["fx_frame", "Talos - Effects", "Frame the effect", ["k:F", "", ""]],
+	["fx_loop", "Talos - Effects", "Loop on / off", ["k:L", "", ""]],
+	["fx_ground", "Talos - Effects", "Ground on / off", ["k:G", "", ""]],
+	# --- Talos: the Mod Editor ---
+	["mod_test", "Talos - Mods", "Test the mod in the game", ["k:F5", "", ""]],
+	# --- Talos: the code (Morpheas's code, Proteas) and the debugger ---
+	["code_comment", "Talos - Code", "Comment / uncomment the lines", ["k:Ctrl+Slash", "k:Ctrl+Kp Divide", ""]],
+	["code_find", "Talos - Code", "Find", ["k:Ctrl+F", "", ""]],
+	["code_replace", "Talos - Code", "Find and replace", ["k:Ctrl+H", "", ""]],
+	["code_outline", "Talos - Code", "Outline on / off", ["k:Ctrl+O", "", ""]],
+	["code_duplicate", "Talos - Code", "Duplicate the lines", ["k:Ctrl+Shift+D", "", ""]],
+	["code_lines_up", "Talos - Code", "Move the lines up", ["k:Alt+Up", "", ""]],
+	["code_lines_down", "Talos - Code", "Move the lines down", ["k:Alt+Down", "", ""]],
+	["code_wrap", "Talos - Code", "Word wrap on / off", ["k:Alt+Z", "", ""]],
+	["code_definition", "Talos - Code", "Go to the definition", ["k:F12", "", ""]],
+	["code_find_files", "Talos - Code", "Find in files", ["k:Ctrl+Shift+F", "", ""]],
+	["debug_continue", "Talos - Code", "Debugger: run / continue", ["k:F5", "", ""]],
+	["debug_stop", "Talos - Code", "Debugger: stop", ["k:Shift+F5", "", ""]],
+	["debug_pause", "Talos - Code", "Debugger: pause", ["k:F8", "", ""]],
+	["debug_breakpoint", "Talos - Code", "Debugger: breakpoint on / off", ["k:F9", "", ""]],
+	["debug_step_over", "Talos - Code", "Debugger: step over", ["k:F10", "", ""]],
+	["debug_to_cursor", "Talos - Code", "Debugger: run to the cursor", ["k:Ctrl+F10", "", ""]],
+	["debug_step_into", "Talos - Code", "Debugger: step into", ["k:F11", "", ""]],
+	["debug_step_out", "Talos - Code", "Debugger: step out", ["k:Shift+F11", "", ""]],
+	# --- Talos: Cyclops (the lessons over the code) ---
+	["cy_next", "Talos - Cyclops", "Next step", ["k:Alt+Right", "", ""]],
+	["cy_back", "Talos - Cyclops", "The step before", ["k:Alt+Left", "", ""]],
+	["cy_skip", "Talos - Cyclops", "Skip the block", ["k:Alt+Down", "", ""]],
+	["cy_play", "Talos - Cyclops", "Play / pause", ["k:Alt+P", "", ""]],
+	# --- Talos: Morpheas ---
+	["morpheas_assets", "Talos - Morpheas", "Asset browser", ["k:Ctrl+B", "", ""]],
+	["morpheas_local", "Talos - Morpheas", "Local / global view", ["k:Kp Divide", "", ""]],
+	["morpheas_bones", "Talos - Morpheas", "Bones on / off (a generated asset)", ["k:K", "", ""]],
+	["morpheas_play", "Talos - Morpheas", "Play / pause its motion (a generated asset)", ["k:Space", "", ""]],
+	["tex_fit", "Talos - Morpheas", "Texture: fit it in the view", ["k:F", "", ""]],
+	["tex_tiling", "Talos - Morpheas", "Texture: tiled on / off", ["k:T", "", ""]],
+	# --- Talos: ECurves (Morpheas's modelling) ---
+	["ec_edit_mode", "Talos - ECurves", "Object mode / Edit mode", ["k:Tab", "", ""]],
+	["ec_vertex", "Talos - ECurves", "Select vertices", ["k:1", "", ""]],
+	["ec_edge", "Talos - ECurves", "Select edges", ["k:2", "", ""]],
+	["ec_face", "Talos - ECurves", "Select faces", ["k:3", "", ""]],
+	["ec_auto", "Talos - ECurves", "Select: auto", ["k:4", "", ""]],
+	["ec_move", "Talos - ECurves", "Move", ["k:G", "", ""]],
+	["ec_rotate", "Talos - ECurves", "Rotate", ["k:R", "", ""]],
+	["ec_scale", "Talos - ECurves", "Scale", ["k:S", "", ""]],
+	["ec_spherize", "Talos - ECurves", "Spherize", ["k:Alt+Shift+S", "", ""]],
+	["ec_flatten", "Talos - ECurves", "Flatten", ["k:Alt+Shift+F", "", ""]],
+	["ec_select_all", "Talos - ECurves", "Select all", ["k:A", "", ""]],
+	["ec_deselect_all", "Talos - ECurves", "Select none", ["k:Alt+A", "", ""]],
+	["ec_add_box", "Talos - ECurves", "Add a box", ["k:Shift+A", "", ""]],
+	["ec_duplicate", "Talos - ECurves", "Duplicate", ["k:Shift+D", "", ""]],
+	["ec_delete", "Talos - ECurves", "Delete", ["k:X", "k:Delete", ""]],
+	["ec_dissolve", "Talos - ECurves", "Dissolve", ["k:Ctrl+X", "", ""]],
+	["ec_extrude", "Talos - ECurves", "Extrude", ["k:E", "", ""]],
+	["ec_inset", "Talos - ECurves", "Inset", ["k:I", "", ""]],
+	["ec_merge", "Talos - ECurves", "Merge", ["k:M", "", ""]],
+	["ec_merge_distance", "Talos - ECurves", "Merge by distance", ["k:Alt+M", "", ""]],
+	["ec_select_island", "Talos - ECurves", "Select the material's island", ["k:L", "", ""]],
+	["ec_knife", "Talos - ECurves", "Knife", ["k:K", "", ""]],
+	["ec_knife_through", "Talos - ECurves", "Knife through", ["k:Shift+K", "", ""]],
+	["ec_loop_cut", "Talos - ECurves", "Loop cut", ["k:Ctrl+R", "", ""]],
+	["ec_fillet", "Talos - ECurves", "Fillet", ["k:Ctrl+B", "", ""]],
+	["ec_join", "Talos - ECurves", "Join the curves", ["k:Ctrl+J", "", ""]],
+	["ec_symmetrize_topo", "Talos - ECurves", "Symmetrize topology", ["k:Ctrl+Shift+M", "", ""]],
+	["ec_curve_deform", "Talos - ECurves", "Curve deform", ["k:V", "", ""]],
+	["ec_proportional", "Talos - ECurves", "Proportional editing on / off", ["k:O", "", ""]],
+	["ec_falloff", "Talos - ECurves", "Proportional falloff: the next", ["k:Shift+O", "", ""]],
+	["ec_connected", "Talos - ECurves", "Proportional: connected only", ["k:Alt+O", "", ""]],
+	["ec_rename", "Talos - ECurves", "Rename", ["k:F2", "", ""]],
+	["ec_frame_selected", "Talos - ECurves", "Frame the selection", ["k:F", "k:Kp Period", ""]],
+	["ec_frame_all", "Talos - ECurves", "Frame all", ["k:Home", "", ""]],
+	["ec_view_front", "Talos - ECurves", "Front view", ["k:Kp 1", "", ""]],
+	["ec_view_back", "Talos - ECurves", "Back view", ["k:Ctrl+Kp 1", "", ""]],
+	["ec_view_side", "Talos - ECurves", "Side view", ["k:Kp 3", "", ""]],
+	["ec_view_side2", "Talos - ECurves", "Other side view", ["k:Ctrl+Kp 3", "", ""]],
+	["ec_view_top", "Talos - ECurves", "Top view", ["k:Kp 7", "", ""]],
+	["ec_view_bottom", "Talos - ECurves", "Bottom view", ["k:Ctrl+Kp 7", "", ""]],
+	["ec_ortho", "Talos - ECurves", "Perspective / orthographic", ["k:Kp 5", "", ""]],
+	["ec_save_as", "Talos - ECurves", "Save as", ["k:Ctrl+Shift+S", "", ""]],
+	["ec_import", "Talos - ECurves", "Import a model", ["k:Ctrl+O", "", ""]],
+	["ec_gizmo", "Talos - ECurves", "Gizmo on / off", ["k:Ctrl+G", "", ""]],
+	["ec_maximize", "Talos - ECurves", "Maximise the view", ["k:Ctrl+M", "", ""]],
+	["ec_left_panel", "Talos - ECurves", "Left panel on / off", ["k:Ctrl+BracketLeft", "", ""]],
+	["ec_right_panel", "Talos - ECurves", "Right panel on / off", ["k:Ctrl+BracketRight", "", ""]],
+	["ec_tpose", "Talos - ECurves", "T-pose on / off", ["k:Ctrl+T", "", ""]],
+	["ec_weapons", "Talos - ECurves", "Weapons shown / hidden", ["k:Ctrl+W", "", ""]],
+	["ec_wire", "Talos - ECurves", "Wireframe on / off", ["k:Ctrl+Shift+W", "", ""]],
+	# --- ECurves while an operation runs (moving, turning, scaling, a tool) ---
+	["ec_axis_x", "Talos - ECurves operation", "Along / round X (again: free)", ["k:X", "", ""]],
+	["ec_axis_y", "Talos - ECurves operation", "Along / round Y", ["k:Y", "", ""]],
+	["ec_axis_z", "Talos - ECurves operation", "Along / round Z", ["k:Z", "", ""]],
+	["ec_more", "Talos - ECurves operation", "More (sides, width)", ["k:Equal", "k:Kp Add", ""]],
+	["ec_less", "Talos - ECurves operation", "Less (sides, width)", ["k:Minus", "k:Kp Subtract", ""]],
+	["ec_radius_more", "Talos - ECurves operation", "Proportional radius bigger", ["k:PageUp", "", ""]],
+	["ec_radius_less", "Talos - ECurves operation", "Proportional radius smaller", ["k:PageDown", "", ""]],
+	# --- ECurves' Curve modelling tab (over ECurves' keys while it shows) ---
+	["cv_line", "Talos - Curves", "Line", ["k:L", "", ""]],
+	["cv_spline", "Talos - Curves", "Spline", ["k:P", "", ""]],
+	["cv_polygon", "Talos - Curves", "Polygon", ["k:Shift+P", "", ""]],
+	["cv_circle", "Talos - Curves", "Circle", ["k:C", "", ""]],
+	["cv_arc", "Talos - Curves", "Arc", ["k:Shift+C", "", ""]],
+	["cv_rect", "Talos - Curves", "Rectangle", ["k:Shift+R", "", ""]],
+	["cv_separate", "Talos - Curves", "Separate the points", ["k:Y", "", ""]],
+	["cv_connect", "Talos - Curves", "Connect two points", ["k:F", "", ""]],
+	# --- ECurves: flying the view (the right mouse button held) ---
+	["fly_forward", "Talos - ECurves flight", "Forward", ["k:W", "", ""]],
+	["fly_back", "Talos - ECurves flight", "Back", ["k:S", "", ""]],
+	["fly_left", "Talos - ECurves flight", "Left", ["k:A", "", ""]],
+	["fly_right", "Talos - ECurves flight", "Right", ["k:D", "", ""]],
+	["fly_up", "Talos - ECurves flight", "Up", ["k:E", "k:R", ""]],
+	["fly_down", "Talos - ECurves flight", "Down", ["k:Q", "k:F", ""]],
+	["fly_fast", "Talos - ECurves flight", "Four times as fast (held)", ["k:Shift", "", ""]],
 ]
 ## The menu actions that also drive Godot's ui_* (focus, buttons).
 const UI_MIRROR := {"menu_accept": "ui_accept", "menu_back": "ui_cancel"}
@@ -105,6 +291,14 @@ var _menus: Array = []   # registered game menus (Controls), see register_menu
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS   # (menus run with the game paused)
 	load_binds()
+
+
+## Live reload: ACTIONS changed (a new script's constant - another array) - every binding read again and
+## registered in the InputMap: the new actions with their defaults, the player's own choices kept. Cheap (one
+## identity check): called before every look-up.
+func heal() -> void:
+	if not has_meta("acts") or not is_same(get_meta("acts"), ACTIONS):   # (one identity check: no walk over the actions)
+		load_binds()
 
 
 # --- The bindings -------------------------------------------------------------------
@@ -124,6 +318,7 @@ static func label(id: String) -> String:
 
 
 func load_binds() -> void:
+	set_meta("acts", ACTIONS)
 	binds = {}
 	for a in ACTIONS:
 		binds[a[0]] = a[3].duplicate()
@@ -165,18 +360,56 @@ const FREE_MOUSE_ONLY := ["pointer"]
 
 
 func clashes(id: String, spec: String) -> Array:
+	heal()
 	if spec == "":
 		return []
 	if id in FREE_MOUSE_ONLY:
 		return []
-	var group := ""
-	for a in ACTIONS:
-		if a[0] == id:
-			group = a[1]
+	var group := group_of(id)
 	var out := []
 	for a in ACTIONS:
-		if a[0] != id and not a[0] in FREE_MOUSE_ONLY and spec in binds[a[0]] and (a[1] == group or (group != "Menus" and a[1] != "Menus")):
+		if a[0] != id and not a[0] in FREE_MOUSE_ONLY and spec in binds[a[0]] and contexts_meet(group, a[1]):
 			out.append(a[0])
+	return out
+
+
+## The groups whose keys work at the same time (a key on two of them is a clash): the game's own groups
+## together (flying and walking, the toolbar, the game's keys, the mouse); "Everywhere" with every group;
+## "Talos" (every tool's keys) with each "Talos - <tool>"; a tool with the tools it runs inside (OVERLAPS).
+## Any other group alone - the menus, the maps, each Talos tool: the game's E and ECurves' E aren't a clash.
+const GAME_GROUPS := ["Ship and on foot", "Game", "Mouse", "Toolbar"]
+const OVERLAPS := {"Talos - Cyclops": ["Talos - Morpheas", "Talos - Proteas"], "Talos - Code": ["Talos - Morpheas", "Talos - Proteas"],
+	"Talos - Text": ["Talos - Data"]}
+
+static func context_of(group: String) -> String:
+	return "Game" if group in GAME_GROUPS else group
+
+
+static func contexts_meet(g1: String, g2: String) -> bool:
+	if g1 == "Everywhere" or g2 == "Everywhere":
+		return true
+	var c1 := context_of(g1)
+	var c2 := context_of(g2)
+	if c1 == c2:
+		return true
+	if (c1 == "Talos" and c2.begins_with("Talos - ")) or (c2 == "Talos" and c1.begins_with("Talos - ")):
+		return true
+	return c2 in OVERLAPS.get(c1, []) or c1 in OVERLAPS.get(c2, [])
+
+
+static func group_of(id: String) -> String:
+	for a in ACTIONS:
+		if a[0] == id:
+			return a[1]
+	return ""
+
+
+## Every group, in ACTIONS' order (the Controls page's).
+static func groups() -> Array:
+	var out := []
+	for a in ACTIONS:
+		if not a[1] in out:
+			out.append(a[1])
 	return out
 
 
@@ -270,6 +503,9 @@ static func spec_of(ev: InputEvent) -> String:
 	return ""
 
 
+## Key names as read ("Kp 1" -> "Numpad 1", "BracketLeft" -> "[").
+const KEY_WORDS := [["Kp ", "Numpad "], ["BracketLeft", "["], ["BracketRight", "]"], ["Slash", "/"], ["Equal", "="], ["Minus", "-"], ["Numpad Divide", "Numpad /"], ["Numpad Multiply", "Numpad *"], ["Numpad Add", "Numpad +"], ["Numpad Subtract", "Numpad -"], ["Numpad Period", "Numpad ."]]
+
 const PAD_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "Back", 5: "Guide", 6: "Start", 7: "L3", 8: "R3",
 	9: "LB", 10: "RB", 11: "D-pad up", 12: "D-pad down", 13: "D-pad left", 14: "D-pad right"}
 const AXIS_NAMES := {"0-": "Left stick left", "0+": "Left stick right", "1-": "Left stick up", "1+": "Left stick down",
@@ -283,6 +519,8 @@ static func spec_text(spec: String) -> String:
 	var v := spec.substr(2)
 	match spec[0]:
 		"k":
+			for w in KEY_WORDS:
+				v = v.replace(w[0], w[1])
 			return v
 		"m":   # ("Ctrl+Right click")
 			return v + " click"
@@ -295,6 +533,7 @@ static func spec_text(spec: String) -> String:
 
 ## "W / Up" - an action's keys (and pad, with `pad`), for hints and tooltips.
 func keys_text(id: String, pad := false) -> String:
+	heal()
 	var parts := []
 	for i in 3:
 		if i == 2 and not pad:
@@ -305,10 +544,38 @@ func keys_text(id: String, pad := false) -> String:
 	return " / ".join(parts)
 
 
+## A shortcut named in a text that's shown later (a tooltip's keys - EditorIcons.tip(title, Keybinds.ref("talos_save"),
+## ...), a hint): "{key:<id>}", put in as the binding of the moment by fill() - the tooltips (PinTips) fill
+## theirs as they show, so a key rebound in Settings > Controls reads right at once.
+static func ref(id: String) -> String:
+	return "{key:%s}" % id
+
+
+## `text` with each "{key:<id>}" as that action's keys now ("W / Up"), each "{key1:<id>}" as its first key
+## alone ("W"); "unbound" when it has none.
+func fill(text: String) -> String:
+	for tag in ["{key:", "{key1:"]:
+		var i := text.find(tag)
+		while i >= 0:
+			var j := text.find("}", i)
+			if j < 0:
+				break
+			var id := text.substr(i + tag.length(), j - i - tag.length())
+			var k := keys_text(id)
+			if tag == "{key1:":
+				k = k.get_slice(" / ", 0)
+			if k == "":
+				k = "unbound"
+			text = text.substr(0, i) + k + text.substr(j + 1)
+			i = text.find(tag, i + k.length())
+	return text
+
+
 ## True on the press of `id` (no key repeat). A stick or trigger counts once
 ## each time it's pushed past half way (it must come back first: its motion
 ## events stream in all the while it's held).
 func pressed(ev: InputEvent, id: String) -> bool:
+	heal()
 	if not InputMap.has_action(id):
 		return false
 	if ev is InputEventJoypadMotion:
@@ -318,6 +585,7 @@ func pressed(ev: InputEvent, id: String) -> bool:
 
 ## The same, allowing key repeat (menu movement: hold to keep moving).
 func pressed_repeat(ev: InputEvent, id: String) -> bool:
+	heal()
 	if not InputMap.has_action(id):
 		return false
 	if ev is InputEventJoypadMotion:
@@ -328,6 +596,7 @@ func pressed_repeat(ev: InputEvent, id: String) -> bool:
 ## Like pressed_repeat, but held modifiers don't matter (Shift + a direction:
 ## a bigger step).
 func pressed_loose(ev: InputEvent, id: String) -> bool:
+	heal()
 	if not InputMap.has_action(id):
 		return false
 	if ev is InputEventJoypadMotion:

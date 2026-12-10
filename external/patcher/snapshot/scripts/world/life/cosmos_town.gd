@@ -591,6 +591,7 @@ func _remake_step() -> void:
 		set_meta("civic_v", int(out.get("civic_v", 0)))
 		set_meta("canal_v", int(out.get("canal_v", 0)))
 		set_meta("canal_bed", float(out.get("canal_bed", -3.5)))
+		set_meta("homes", out.get("homes", []))   # (its houses' rooms and posts as now made)
 		remove_meta("canal_mended")
 		remove_meta("canal_floors")
 		_blocks = (out["meshes"] as Array).duplicate()
@@ -1419,7 +1420,7 @@ class Builder:
 					gable(mn, mx, top + 0.5, minf(mx.x - mn.x, mx.y - mn.y) * 0.2)
 				else:   # (acroteria at the corners)
 					for p in [Vector3(mn.x, top + 0.5, mn.y), Vector3(mx.x, top + 0.5, mn.y), Vector3(mx.x, top + 0.5, mx.y), Vector3(mn.x, top + 0.5, mx.y)]:
-						box(p - Vector3(0.22, 0, 0.22), p + Vector3(0.22, 0.6, 0.22), TRIM, false)
+						box(p - Vector3(0.22, 0, 0.22), p + Vector3(0.22, 0.6, 0.22), TRIM)
 			"sparta":
 				# (shields along its longer walls)
 				var n := 2 + int(maxf(mx.x - mn.x, mx.y - mn.y) / 7.0)
@@ -1435,7 +1436,7 @@ class Builder:
 				ring(mn, mx, y0 + 1.1, y0 + 1.3, 0.05, TRIM)   # (the gold band)
 			"ionia":
 				if rng.randf() < 0.4:   # (an armillary: gold rings on a post)
-					box(c - Vector3(0.1, 0, 0.1), c + Vector3(0.1, 1.2, 0.1), BLACK, false)
+					box(c - Vector3(0.1, 0, 0.1), c + Vector3(0.1, 1.2, 0.1), BLACK)
 					for k in 3:
 						var pts: Array = []
 						var radii: Array = []
@@ -1454,6 +1455,7 @@ class Builder:
 		var w := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
 		var t := Vector3(0, 0, 0.2) if along_x else Vector3(0.2, 0, 0)
 		box(at - w * 0.85 - t, at + w * 0.85 + t + Vector3(0, 0.28, 0), HORNS, false, 2)
+		solids.append(AABB(at - w * 0.85 - t, w * 1.7 + t * 2.0 + Vector3(0, 1.1, 0)))   # (its base and horns: walked round on a roof, not through)
 		for s in [-1.0, 1.0]:
 			var pts: Array = []
 			var radii: Array = []
@@ -1539,6 +1541,7 @@ class Builder:
 			var y := base + st * BuildKit.WALL_H
 			if st < storeys - 1:
 				pc.call("stairs_spiral", at.call(0.5, 0.5, y), 0, "stairs%d" % (st + 1), Vector3.UP)   # (a spiral staircase in its corner cell: its foot and head on cell 1,0's side - HouseRooms)
+				_stair_corners(at.call(0.5, 0.5, y), y)   # (its well round: the cell's corners filled - nowhere to fall off a tread into)
 			if not hp.is_empty():
 				HouseRooms.walls(hp, st, at, y, pc)   # (its rooms' partitions, their doorways)
 			for side in 4:
@@ -1607,12 +1610,12 @@ class Builder:
 		if bid != "":
 			sub(bid, "roof", Vector3((mn.x + mx.x) * 0.5, top - BuildKit.SLAB, (mn.y + mx.y) * 0.5))
 		if rich and rp == ROOF:   # (the parapet - low: stepped over; Minoa's: a frieze of beam ends under a pale coping, stepped out)
-			ring(mn - o, mx + o, top, top + 0.3 * float(pk("parapet", 1.0)), 0.2 * float(pk("parapet_out", 1.0)), FRIEZE)
+			ring(mn - o, mx + o, top, top + 0.3 * float(pk("parapet", 1.0)), 0.2 * float(pk("parapet_out", 1.0)), FRIEZE, true)   # (solid: what you see on a roof's edge is what you stand on)
 			dress(Vector3(mn.x, top, mx.y))   # (the dice as they were: one band's throws)
-			ring(mn - o, mx + o, top + 0.3 * float(pk("parapet", 1.0)), top + 0.5 * float(pk("parapet", 1.0)), 0.3 * float(pk("parapet_out", 1.0)), PALE)
+			ring(mn - o, mx + o, top + 0.3 * float(pk("parapet", 1.0)), top + 0.5 * float(pk("parapet", 1.0)), 0.3 * float(pk("parapet_out", 1.0)), PALE, true)
 			dressed()
 		else:
-			ring(mn - o, mx + o, top, top + 0.5 * float(pk("parapet", 1.0)), 0.25 * float(pk("parapet_out", 1.0)), rp)
+			ring(mn - o, mx + o, top, top + 0.5 * float(pk("parapet", 1.0)), 0.25 * float(pk("parapet_out", 1.0)), rp, true)
 		if kind in ["wing", "throne"]:
 			_beam_ends(mn - o, mx + o, top - BuildKit.SLAB - 0.62)
 		var n0 := [verts.size(), idx.size(), solids.size(), _marks.size(), joints.size()]
@@ -1637,6 +1640,38 @@ class Builder:
 			use(bid)
 		_blk = was_blk
 		return top
+
+
+	## A spiral staircase's well made round (block): the four corners of its square cell, between the treads' round edge
+	## (BuildKit's stairs_spiral, radius 1.8) and the cell's sides, filled with masonry from this storey's floor up to the
+	## next one's - drawn and solid alike. Without them, a body that strayed off a tread's outer edge near a corner dropped
+	## into a pocket between the walls and the treads overhead and was held there (2026-12-10 playtest); upstairs those
+	## corners were open holes down the well. Each corner CORNER_SPAN degrees either side of the diagonal, in slices
+	## (convex prisms): its open sides - the foot's and the head's, on cell 1,0's side - stay clear.
+	const CORNER_SPAN := 22.0
+	func _stair_corners(c: Vector3, y: float) -> void:
+		var R := 1.8 * float(pv("spiral_radius", 1.0)) - 0.02   # (a touch under the treads: no slit between)
+		var h := BuildKit.CELL * 0.5
+		var slot: int = BuildKit.slots(1, emp)["body"]
+		var top := y + BuildKit.WALL_H - 0.005   # (just under the next floor's edge strips: no flicker)
+		var dice := rng.state   # (the town's dice as they were after: its layout the same as before these)
+		var me: Variant = self   # (untyped: the live reload's side compile takes its own Builder for another)
+		for k in 4:
+			var mid := 45.0 + 90.0 * k
+			var cuts := [mid - CORNER_SPAN, mid - CORNER_SPAN * 0.5, mid, mid + CORNER_SPAN * 0.5, mid + CORNER_SPAN]
+			for i in 4:
+				var a := deg_to_rad(cuts[i])
+				var b := deg_to_rad(cuts[i + 1])
+				var ua := Vector2(cos(a), sin(a))
+				var ub := Vector2(cos(b), sin(b))
+				# (round edge to the cell's side along each cut - the diagonal's cut meets its very corner)
+				var poly := PackedVector2Array([ua * R, ua * (h / maxf(absf(ua.x), absf(ua.y))), ub * (h / maxf(absf(ub.x), absf(ub.y))), ub * R])
+				var wp := PackedVector2Array()
+				for q in poly:
+					wp.append(q + Vector2(c.x, c.z))
+				BuildKit.prism(me, wp, y, top, slot)
+				solids.append(CosmosSolids.Prism.new(wp, y, top))
+		rng.state = dice
 
 
 	## (Rich towns) A building's wall colour (the painted walls' field - the shader's): 0 ochre plaster, 1 red ochre,
@@ -1764,7 +1799,7 @@ class Builder:
 				for qx: float in [-1.2, 1.2]:
 					for qz: float in [-1.2, 1.2]:
 						var pp: Vector3 = rc + Vector3(qx, 0, qz)
-						box(pp - Vector3(0.05, 0, 0.05), pp + Vector3(0.05, 2.15 if qz < 0.0 else 1.85, 0.05), WOOD, false, 1 | 2)
+						box(pp - Vector3(0.05, 0, 0.05), pp + Vector3(0.05, 2.15 if qz < 0.0 else 1.85, 0.05), WOOD, true, 1 | 2)
 				var a := rc + Vector3(-1.35, 1.87, 1.35)
 				var b := rc + Vector3(1.35, 1.87, 1.35)
 				var c := rc + Vector3(1.35, 2.17, -1.35)
@@ -1889,12 +1924,67 @@ class Builder:
 			for i in n:
 				disc(sd[0] + sd[1] * (0.3 + (sd[2] - 0.6) * (i + 0.5) / n), sd[3], 0.13, 0.12, WOOD, 7)
 
-	## A band round the outside of the walls (out `o`), y0..y1: four boxes, none inside.
-	func ring(mn: Vector2, mx: Vector2, y0: float, y1: float, o: float, slot: int) -> void:
-		box(Vector3(mn.x - o, y0, mn.y - o), Vector3(mx.x + o, y1, mn.y), slot, false)
-		box(Vector3(mn.x - o, y0, mx.y), Vector3(mx.x + o, y1, mx.y + o), slot, false)
-		box(Vector3(mn.x - o, y0, mn.y), Vector3(mn.x, y1, mx.y), slot, false)
-		box(Vector3(mx.x, y0, mn.y), Vector3(mx.x + o, y1, mx.y), slot, false)
+	## A band round the outside of the walls (out `o`), y0..y1: four boxes, none inside. Solid (a roof's parapet): open
+	## where a stair comes up onto the roof (the meta "parapet_gap", a Rect2 - the palace's grand staircase), and a slit
+	## narrower than a body between it and a taller neighbour's wall (the palace's blocks, 0.6 m apart) bridged - a
+	## coping across, stood on: never a ledge over a crack to drop into, squeezed between two walls and out through one.
+	func ring(mn: Vector2, mx: Vector2, y0: float, y1: float, o: float, slot: int, solid := false) -> void:
+		var sides := [[Vector3(mn.x - o, y0, mn.y - o), Vector3(mx.x + o, y1, mn.y), Vector3.FORWARD],
+			[Vector3(mn.x - o, y0, mx.y), Vector3(mx.x + o, y1, mx.y + o), Vector3.BACK],
+			[Vector3(mn.x - o, y0, mn.y), Vector3(mn.x, y1, mx.y), Vector3.LEFT],
+			[Vector3(mx.x, y0, mn.y), Vector3(mx.x + o, y1, mx.y), Vector3.RIGHT]]
+		var gap: Rect2 = get_meta("parapet_gap", Rect2()) if solid and has_meta("parapet_gap") else Rect2()
+		var dice := rng.state   # (the town's dice as with four boxes: its layout the same, gap or bridge or not)
+		for sd in sides:
+			var a: Vector3 = sd[0]
+			var b: Vector3 = sd[1]
+			var n: Vector3 = sd[2]
+			var pieces := [[a, b]]
+			if gap.has_area() and Rect2(a.x, a.z, b.x - a.x, b.z - a.z).intersects(gap):
+				pieces = []   # (cut along its length: either side of the stair's head)
+				var ax := Vector3(1, 0, 0) if n.x == 0.0 else Vector3(0, 0, 1)
+				var g0 := gap.position.x if ax.x > 0.0 else gap.position.y
+				var g1 := gap.end.x if ax.x > 0.0 else gap.end.y
+				if g0 > a.dot(ax) + 0.05:
+					pieces.append([a, b - ax * (b.dot(ax) - g0)])
+				if g1 < b.dot(ax) - 0.05:
+					pieces.append([a + ax * (g1 - a.dot(ax)), b])
+			for pc in pieces:
+				box(pc[0], pc[1], slot, solid)
+				if solid:
+					_slit_bridge(pc[0], pc[1], n, slot)
+		rng.state = dice
+		for k in 4:
+			rng.randf()
+
+	## (ring) A solid parapet's side a..b (outward `n`): a taller wall just past it (a slit under a body's width - 1 m)
+	## bridged with the same coping, its face to that wall's, along the stretch they share.
+	func _slit_bridge(a: Vector3, b: Vector3, n: Vector3, slot: int) -> void:
+		var ax := 0 if n.x != 0.0 else 2   # (out along x or z)
+		var al := 2 - ax                    # (along it)
+		var face := b[ax] if n[ax] > 0.0 else a[ax]
+		for s in solids.duplicate():
+			if not (s is AABB):
+				continue
+			var w: AABB = s
+			if w.size.y < 1.0 or w.position.y > a.y + 0.05 or w.end.y < b.y - 0.05:
+				continue   # (not a wall rising past it)
+			var near := w.position[ax] - face if n[ax] > 0.0 else face - w.end[ax]
+			var lo := maxf(a[al], w.position[al])
+			var hi := minf(b[al], w.end[al])
+			if near <= 0.01 or near >= 1.0 or hi - lo < 0.05:
+				continue
+			var p0 := a
+			var p1 := b
+			p0[al] = lo
+			p1[al] = hi
+			if n[ax] > 0.0:
+				p0[ax] = face
+				p1[ax] = w.position[ax]
+			else:
+				p0[ax] = w.end[ax]
+				p1[ax] = face
+			box(p0, p1, slot)
 
 	## What's in it: a house's hearth, bench, jars and beds upstairs; a palace
 	## wing's benches and jars - the throne room's throne; a shrine's altar.
@@ -1972,7 +2062,9 @@ class Builder:
 		sub(pb, "colonnade", Vector3(c.x - cx + 1.8, STOREY, c.z))
 		box(Vector3(c.x - cx, STOREY, c.z - cz), Vector3(c.x - cx + 3.6, STOREY + 0.45, c.z + cz), TRIM, false)
 		# The south wings, a gap for the way in.
+		set_meta("parapet_gap", Rect2(c.x - 8.0, c.z + cz - 1.0, 3.0, 2.0))   # (its parapet open over the grand staircase's head - below)
 		var s_top := block(Vector2(c.x - cx + 0.6, c.z + cz), Vector2(c.x - 5, c.z + cz + 14), 1, 0.0, 2, true, false, "wing", 0.2)
+		remove_meta("parapet_gap")
 		block(Vector2(c.x + 5, c.z + cz), Vector2(c.x + cx - 0.6, c.z + cz + 14), 1, 0.0, 2, true, false, "wing")
 		# The gateways (north and south): columns and a lintel.
 		var gn := 0
@@ -2205,7 +2297,7 @@ class Builder:
 			sub(_bid, "pergola", Vector3(mx.x - 2.0, top, mx.y - 2.0))
 			for k in 4:
 				var p := Vector3(mx.x - 0.6 - (k % 2) * minf(3.0, w - 1.5), top, mx.y - 0.6 - (k / 2) * minf(3.0, d - 1.5))
-				box(p - Vector3(0.12, 0, 0.12), p + Vector3(0.12, 2.4, 0.12), WOOD, false)
+				box(p - Vector3(0.12, 0, 0.12), p + Vector3(0.12, 2.4, 0.12), WOOD)
 			box(Vector3(mx.x - 0.8 - minf(3.0, w - 1.5), top + 2.4, mx.y - 0.8 - minf(3.0, d - 1.5)), Vector3(mx.x - 0.4, top + 2.55, mx.y - 0.4), WOOD, false)
 			if emp == "minoa":   # (Minoa's: a vine in flower over it, a bench under it)
 				dress(Vector3(mx.x, top, mx.y))

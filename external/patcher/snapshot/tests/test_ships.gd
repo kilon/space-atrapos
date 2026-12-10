@@ -149,7 +149,7 @@ func _two_decks(inn: CosmosNpcInterior) -> void:
 	var y := float(up["y"])
 	check(y - inn.sill >= 2.5 and y - inn.sill <= 2.9, "a storey between its decks (%.2f m)" % (y - inn.sill))
 	check(inn.rooms.map(func(r): return r[0]).has("Engine room") and (up["rooms"] as Array)[0][0] == "Bridge", "the engine room under, the bridge over (%s / %s)" % [str(inn.rooms), str(up["rooms"])])
-	check(absf(inn.pilot_pos.y - y) < 0.01, "the pilot's seat on the upper deck")
+	check(inn.level_of(inn.pilot_pos) == 1, "the pilot's seat off the upper deck (the bridge's, under its glass)")
 	var low_ceil := float(inn.ceiling_y(Vector3(0, inn.sill, (float(up["z0"]) + float(up["z1"])) * 0.5)))
 	check(low_ceil - inn.sill >= 2.3 and low_ceil < y, "the lower deck's ceiling under the upper's floor (%.2f m)" % (low_ceil - inn.sill))
 	check(float(inn.ceiling_y(Vector3(0, y, (float(up["z0"]) + float(up["z1"])) * 0.5))) - y >= 2.15, "standing room on the upper deck")
@@ -184,6 +184,123 @@ func _two_decks(inn: CosmosNpcInterior) -> void:
 	# Its pilot's way to his seat: in at the door, up the stair.
 	var path := CosmosNpc.deck_path(inn, Vector3(0, inn.sill, inn.z_aft - 0.6), CosmosNpc.beside_seat(inn))
 	check(path.any(func(q): return absf(q.x - xs) < 0.01 and q.z > float(st[3])) and path.any(func(q): return absf(q.x - xs) < 0.01 and q.z < float(st[2])), "its pilot's way to his seat up the stair (%s)" % str(path))
+
+
+## One bridge a ship (2026-12-09): the seats under its canopy one set - the pilot's (and a passenger's beside him where
+## there's room) on their dais, made once (TraderInteriorLook._nose: the hull's "Cockpit" flying, the same aboard); the
+## pilot's eyes under the glass - first person in flight sits there (CosmosShip.pilot_eye); its room walked into from
+## the bridge's deck.
+func test_one_bridge_under_the_canopy() -> void:
+	for emp in EMPIRES:
+		for kind in _kinds(emp):
+			var reach := CosmosHull.size_of(kind, emp) * 11.0
+			var big: bool = CosmosHull.DESIGN.get(kind, kind) in EmpireHulls.BIG_KINDS
+			var tag := "%s %s" % [emp if emp != "" else "plain", kind]
+			var dz := EmpireHulls.design(emp, big, 0, reach)
+			var lay: Dictionary = dz["lay"]
+			var ck: Dictionary = lay.get("canopy", {})
+			var n: Dictionary = lay.get("cockpit", {})
+			if not check(not ck.is_empty() and not n.is_empty(), "%s: a bridge under its canopy" % tag):
+				continue
+			var seats: Array = n["seats"]
+			check(seats.size() >= 1 and seats.size() <= 2, "%s: one pilot's seat (and a passenger's) - %d" % [tag, seats.size()])
+			check(not ck.has("well") and (dz["cockpit"] as Array).size() > 0, "%s: its seats made once, the hull's own furniture gone" % tag)
+			var eye: Vector3 = lay["pilot"]
+			check(eye == n["eye"] and is_equal_approx(eye.y, (seats[0] as Vector3).y + TraderInteriorLook.SEATED_EYE), "%s: the pilot's eyes over his seat" % tag)
+			check(eye.z > float(ck["a"]) and eye.z < float(ck["b"]), "%s: his eyes under the glass (%.2f in %.2f .. %.2f)" % [tag, eye.z, ck["a"], ck["b"]])
+			var gm := ArrayMesh.new()
+			gm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dz["glass"])
+			var tm := TriangleMesh.new()
+			tm.create_from_faces(gm.get_faces())
+			var hit: Dictionary = tm.intersect_ray(eye, Vector3.UP)
+			var top := (hit["position"] as Vector3).y if not hit.is_empty() else -INF
+			check(top > eye.y + 0.1, "%s: the glass over his head (%.2f m)" % [tag, top - eye.y])
+			var con: Array = n["console"]
+			check(float(con[1]) < eye.y - 0.3, "%s: its console low, under his sightline" % tag)
+	EmpireHulls.finish()
+
+
+## A wide spread of designs (the user's: "a wide diversity of design" - not every hull a tube): every fleet's designs of
+## different body kinds (ShipKit.PROFILES), most of the kinds used, no plain round tube left; engine clusters of many
+## sizes (one big one up to six), outrigger engine pods on pylons on some; and every ship its manoeuvring thrusters -
+## firing up, down and to both sides (ShipKit.rcs - ship_thrusters.gd fires them).
+func test_a_wide_diversity_of_designs() -> void:
+	var profiles := {}
+	var counts := {}
+	var pods := 0
+	var looks := {}
+	for emp in EMPIRES:
+		var mine := {}
+		for big: bool in [false, true]:
+			for v in EmpireHulls.VARIANTS:
+				var tag := "%s %s %d" % [emp if emp != "" else "plain", "big" if big else "small", v]
+				var dz := EmpireHulls.design(emp, big, v, 40.0 if big else 14.0)
+				var lay: Dictionary = dz["lay"]
+				var prof := str(lay.get("profile", "round"))
+				check(prof != "round" and prof in ShipKit.PROFILES, "%s: a body of its own shape, not a plain tube (%s)" % [tag, prof])
+				profiles[prof] = true
+				mine[prof] = true
+				var n := (lay.get("engines", []) as Array).size()
+				counts[n] = true
+				check(n >= 1 and n <= 8, "%s: 1 to 8 engines (%d)" % [tag, n])
+				if not (lay.get("pods", []) as Array).is_empty():
+					pods += 1
+				looks["%s %d" % [prof, n]] = looks.get("%s %d" % [prof, n], 0) + 1
+				var dirs := {}
+				for r: Array in lay.get("rcs", []):
+					var w: Vector3 = r[1]
+					dirs[Vector3(signf(roundf(w.x)), signf(roundf(w.y)), 0)] = true
+				for want: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
+					check(dirs.has(want), "%s: a thruster firing %s" % [tag, want])
+		check(mine.size() >= 2, "%s: its designs of more than one shape" % (emp if emp != "" else "plain"))
+	check(profiles.size() >= 5, "five body kinds or more across the fleets (%s)" % [profiles.keys()])
+	check(counts.size() >= 4 and counts.has(6), "engine clusters of many sizes, six among them (%s)" % [counts.keys()])
+	check(pods >= 8, "outrigger engine pods on many designs (%d)" % pods)
+	EmpireHulls.finish()
+
+
+## The bridge's cockpit walked into from its room, to the pilot's seat (CosmosNpc's way); the camera aboard never through
+## its walls.
+func test_a_clear_walk_from_the_bridge_to_its_seat() -> void:
+	for emp in EMPIRES.slice(0, EMPIRES.size() - 1):   # (the plain designs: no ship of the game's flies them alone)
+		for kind in (["pirate", "trader"] if emp == "pirates" else ["fighter", "trader", "freighter"]):
+			var s := CosmosNpcShip.new()
+			tree.root.add_child(s)
+			s.setup({"fighter": "patrol", "pirate": "pirate"}.get(kind, "trader"), null, 4, emp, kind)
+			s._make_gear()
+			var tag := "%s %s" % [emp if emp != "" else "plain", kind]
+			var inn := s.make_interior()
+			if not check(inn != null, "%s: its ramp, its rooms" % tag):
+				s.queue_free()
+				continue
+			var t0 := Time.get_ticks_msec()
+			while not inn.built and Time.get_ticks_msec() - t0 < patience(10000):
+				await tree.process_frame
+			var n := inn.nose()
+			if check(inn.ok and not n.is_empty(), "%s: its rooms in, a cockpit under its glass" % tag):
+				check(inn.pilot_pos == (n["seats"] as Array)[0], "%s: the pilot's seat the cockpit's" % tag)
+				var eye: Vector3 = inn.get_meta("eye")
+				check(eye.is_equal_approx(ShipRig.layout(s).get("pilot", Vector3.INF)), "%s: first person in flight from that seat (its layout's pilot - CosmosShip.pilot_eye, CosmosSea's pilots)" % tag)
+				var k := int(n["k"])
+				var p := Vector3(0, float(n["yb"]), maxf(float(n["z1"]), inn.pilot_pos.z + 0.6) + 1.0)   # (in the room, aft of a seat that stands in it)
+				p = inn.confine(p, 0.4)
+				p.y = inn.floor_y(p)
+				check(inn.level_of(p) == k, "%s: in the bridge's room (%s)" % [tag, str(p)])
+				var goal := CosmosNpc.beside_seat(inn)
+				var path := CosmosNpc.deck_path(inn, p, goal)
+				for q: Vector3 in path:
+					for i in 400:
+						var d := Vector2(q.x - p.x, q.z - p.z)
+						if d.length() < 0.05:
+							break
+						var step := d.limit_length(0.1)
+						p = inn.confine(Vector3(p.x + step.x, p.y, p.z + step.y), 0.3)
+						p.y = inn.floor_y(p)
+				check(Vector2(p.x - goal.x, p.z - goal.z).length() < 0.35 and absf(p.y - goal.y) < 0.3, "%s: walked from the bridge to beside the seat (%s, %s)" % [tag, str(p), str(goal)])
+				check(p.y + 1.7 < inn.ceiling_y(p) + 0.05, "%s: standing room there (%.2f m)" % [tag, inn.ceiling_y(p) - p.y])
+			s.queue_free()
+			await tree.process_frame
+	EmpireHulls.finish()
 
 
 ## Decks by a hull's size: a shuttle two, a trader two or three, a freighter four - the lower one the engine room and

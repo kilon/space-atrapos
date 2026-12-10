@@ -23,9 +23,9 @@
    "change": "An entry is either {name, desc} from a build or {name, tex, shader} from the inspector; code that reads entries checks which with `has`."
   },
   "func _ready": {
-   "hash": "c1d498551e14",
+   "hash": "3923537b26dc",
    "role": "Builds the viewer: a bar (back, texture choice, channel buttons, tiling, slice slider, shader button), the canvas with its picture, and an info line.",
-   "how": "The picture is a full-rect Control drawn by `_draw_pic` with the channel material; the canvas draws a checkerboard and takes the mouse; resizing refits while auto-fit is on.",
+   "how": "The picture is a full-rect Control drawn by `_draw_pic` with the channel material; the canvas draws a checkerboard and takes the mouse; resizing refits while auto-fit is on. The Tiling button's tooltip names the tex_tiling action's token.",
    "why": "Drawing the picture as a child with its own material lets the checkerboard stay unfiltered by the channel shader.",
    "change": "Keep fonts at 14 px or more; new buttons go in `row` through `_btn` or EditorIcons."
   },
@@ -156,11 +156,11 @@
    "change": "Needs `texture_repeat` on the picture (set in `_ready`)."
   },
   "func _canvas_input": {
-   "hash": "6f7e5cff946f",
+   "hash": "498f675fcfbb",
    "role": "Pan, zoom and keys over the canvas.",
-   "how": "Wheel zooms at the mouse, left or middle drag pans, double-click and F fit, T tiles.",
+   "how": "Wheel zooms at the mouse, left or middle drag pans, double-click fits; the tex_fit action (F by default) fits and tex_tiling (T) tiles, checked with Keybinds.pressed.",
    "why": "Accepting the events stops them reaching the editor behind.",
-   "change": "Zoom step is 1.15. Keys only work with the canvas focused (a click focuses it)."
+   "change": "Zoom step is 1.15. Keys only work with the canvas focused (a click focuses it); rebinding is Settings > Controls."
   },
   "func _filter": {
    "hash": "e5619903e689",

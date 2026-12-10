@@ -91,7 +91,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not control:
 		return
-	if event is InputEventMouseMotion and (cosmos.mouse_steers() if cosmos else Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	if event is InputEventMouseMotion and (cosmos.mouse_steers() if cosmos else Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not Input.is_action_pressed("free_mouse"):
 		stick += event.relative * Vector2(1.0, 1.0) / 260.0
 		if stick.length() > 1.0:
 			stick = stick.normalized()
@@ -444,6 +444,10 @@ func _engines(_delta: float) -> void:
 	for h: Node3D in _plumes:
 		h.scale = Vector3(1.0, 1.0, 0.3 + k * 1.4)
 		(h.get_meta("mesh") as MeshInstance3D).set_instance_shader_parameter("level", k)
+	# (its manoeuvring thrusters - ship_thrusters.gd: flown, the thrust you ask for up, down and to the sides; landing
+	# and lifting off, read from how it moves)
+	var push := Vector3(strafe, lift, 0.0) if state == "fly" else Vector3.INF
+	load("res://scripts/world/models/ship_thrusters.gd").drive(self, _delta, push)
 
 
 # --- The hull ------------------------------------------------------------------
@@ -755,6 +759,9 @@ func pilot_eye() -> Vector3:
 		return ShipInteriorLook.PILOT_EYE
 	if interior != null and bool(interior.get("ok")):
 		return (interior.call("seat_at") as Vector3) + Vector3(0, 1.25, 0)
+	var lay := ShipRig.layout(self)
+	if lay.has("pilot"):   # (the bridge's seat under the canopy - EmpireHulls._bridge)
+		return lay["pilot"]
 	var b := _hull_box()
 	return Vector3(0, b.position.y + b.size.y * 0.7, b.position.z + b.size.z * 0.15)
 

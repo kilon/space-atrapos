@@ -816,6 +816,10 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 				var a1 := TAU * (k + 1) / n + 0.04
 				var top := y + (k + 1) * WALL_H / n
 				var poly := PackedVector2Array([Vector2(cos(a0), sin(a0)) * 0.18, Vector2(cos(a0), sin(a0)) * R, Vector2(cos(a1), sin(a1)) * R, Vector2(cos(a1), sin(a1)) * 0.18])
+				if k == n - 1:   # (its head: out to the cell's side - the landing's edge, no gap between to fall down the well through)
+					for j: int in [1, 2]:
+						var u := Vector2(cos(a0 if j == 1 else a1), sin(a0 if j == 1 else a1))
+						poly[j] = u * maxf(R, CELL * 0.5 / maxf(absf(u.x), absf(u.y)))
 				prism(lb, poly, top - 0.12, top, col)
 				sol.append(["prism", poly, top - 0.12, top, [], 0])
 			for k in 25:

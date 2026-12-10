@@ -88,7 +88,8 @@ static func _job(out: Dictionary, args: Array) -> void:
 ## cargo hatch, its windows].
 static func args_of(s: Node3D, hull: MeshInstance3D) -> Array:
 	var info: Dictionary = s.call("ramp_info")
-	return [hull.mesh.get_meta("shell"), Transform3D.IDENTITY, s.call("_hull_box"), float(info["sill"]), float(info["z"]), float(info["hw"]), float(info["h"]), ShipRig.layout(s).get("hatch", {}), ShipRig.layout(s).get("ports", [])]
+	return [hull.mesh.get_meta("shell"), Transform3D.IDENTITY, s.call("_hull_box"), float(info["sill"]), float(info["z"]), float(info["hw"]), float(info["h"]), ShipRig.layout(s).get("hatch", {}), ShipRig.layout(s).get("ports", []),
+		ShipRig.layout(s).get("canopy", {})]
 
 
 ## The ship's hull mesh the rooms are fitted into (the one carrying its triangles).
@@ -190,6 +191,14 @@ func _finish() -> void:
 	SolidsEdit.installed(self)   # (its furniture as edited in the Live Editor, if it was)
 	seat_pos = _out.get("seat", Vector3.INF)
 	pilot_pos = _out.get("pilot", Vector3.INF)
+	var nz: Dictionary = _out.get("nose", {})
+	set_meta("nose", nz)   # (the bridge's cockpit under the glass - walked into from its deck: nose())
+	set_meta("eye", _out.get("eye", Vector3.INF))   # (the pilot's eyes in his seat - first person flying: CosmosShip.pilot_eye)
+	if not nz.is_empty():   # (its seats and console where they stand in the bridge's room itself: kept clear of there too)
+		var kb := int(nz["k"])
+		for b: Array in nz["blocks"]:
+			if float(b[3]) > float(nz["z1"]):
+				(blocks if kb == 0 else (_decks()[kb - 1]["blocks"] as Array)).append(b)
 	var tunnel: float = _out["tunnel"]
 	var mi := MeshInstance3D.new()
 	mi.name = "Rooms"
@@ -213,6 +222,9 @@ func _finish() -> void:
 			var zm := float(r[1]) + (j + 0.5) * step
 			var ch := _deck_ceil(int(e[1]), zm) - deck_y(int(e[1]))   # (a tall hold's: reaching its floor)
 			_lamp(Vector3(0, _deck_ceil(int(e[1]), zm) - 0.35, zm), maxf(maxf(step * 1.15, 6.0), ch + 3.5), 1.15 if ch < 4.0 else 1.6, Color(1.0, 0.86, 0.68) if r[0] != "Bridge" else Color(0.85, 0.92, 1.0))
+	if not nz.is_empty() and not (nz["hws"] as Array).is_empty():   # (the cockpit's: under the glass, over the seats)
+		var zm := (float(nz["z0"]) + float(nz["z1"])) * 0.5
+		_lamp(Vector3(0, TraderInteriorLook.nose_floor(nz, zm) + 2.1, zm), maxf(float(nz["z1"]) - float(nz["z0"]), 5.0) + 2.0, 1.0, Color(0.85, 0.92, 1.0))
 	var lf: Array = up.get("lift", [])
 	if not lf.is_empty():   # (the lift's landings: a lamp before its gate on every deck)
 		var lv := ShipInteriorLook.lift_levels(lf)
@@ -340,6 +352,8 @@ func ramp_open() -> bool:
 func floor_y(l: Vector3) -> float:
 	if on_ramp(l):
 		return lerpf(sill, foot.y + ramp_lift, clampf((l.z - z_aft) / maxf(foot.z - z_aft, 0.1), 0.0, 1.0))   # (its top face, not its middle)
+	if in_nose(l):
+		return TraderInteriorLook.nose_floor(nose(), l.z)
 	if _decks().is_empty():
 		return sill
 	if ShipInteriorLook.on_lift(lift_w(), l, lift_y()):
@@ -353,6 +367,10 @@ func floor_y(l: Vector3) -> float:
 func ceiling_y(l: Vector3) -> float:
 	if on_ramp(l) or not ok:
 		return floor_y(l) + 3.2
+	if in_nose(l):
+		var n := nose()
+		var nc: Array = n.get("heads", n["ceils"])   # (its headroom along its middle: under the glass, the glass)
+		return float(nc[clampi(int(floor((l.z - float(n["z0"])) / SLICE)), 0, nc.size() - 1)])
 	var ds := _decks()
 	if ds.is_empty():
 		return _ceil_at(l.z)
@@ -363,6 +381,56 @@ func ceiling_y(l: Vector3) -> float:
 		if ShipInteriorLook.over_stair(ds[j]["stair"], l) and j + 1 >= k:
 			return _deck_ceil(j + 1, l.z)
 	return _deck_ceil(k, l.z)
+
+
+# --- The bridge's cockpit under the canopy (meta "nose": TraderInteriorLook._nose) -------------------------------------
+
+## The cockpit: forward of the bridge's room, open to it, under the glass - {} none (a hull without glass, or made by
+## older code).
+func nose() -> Dictionary:
+	return get_meta("nose", {})
+
+
+## `l` in the cockpit (forward of the bridge's room, on its floor or its stair - up to its seats' dais).
+func in_nose(l: Vector3) -> bool:
+	var n := nose()
+	if n.is_empty() or (n["hws"] as Array).is_empty() or l.z >= float(n["z1"]) or l.z < float(n["z0"]) - 0.6:
+		return false
+	var f := TraderInteriorLook.nose_floor(n, l.z)
+	return l.y > f - 0.8 and l.y < f + 1.7
+
+
+## The cockpit's width (half) at `z`, `m` either side of it.
+func _nose_hw(z: float, m := 0.0) -> float:
+	var n := nose()
+	var h: Array = n["hws"]
+	var z0n := float(n["z0"])
+	return minf(float(h[clampi(int(floor((z - m - z0n) / SLICE)), 0, h.size() - 1)]), float(h[clampi(int(floor((z + m - z0n) / SLICE)), 0, h.size() - 1)]))
+
+
+## The way from the bridge's room into the cockpit (half its width) - 0: none (too low to walk into: its seats reached
+## from the room).
+func nose_way() -> float:
+	var n := nose()
+	if n.is_empty() or (n["hws"] as Array).is_empty() or not bool(n.get("walk", true)):
+		return 0.0
+	var k := int(n["k"])
+	var rw := float(hws[0]) if k == 0 else float((_decks()[k - 1]["hws"] as Array)[0])
+	return minf(rw, float((n["hws"] as Array).back()))
+
+
+## `p` kept in the cockpit, `m` in from its sides and its seats and console.
+func _confine_nose(p: Vector3, m: float) -> Vector3:
+	var n := nose()
+	p.z = maxf(p.z, float(n["z0"]) + m)
+	var hw := maxf(_nose_hw(p.z, m) - m, 0.05)
+	p.x = clampf(p.x, -hw, hw)
+	for b: Array in n["blocks"]:
+		p = ShipInteriorLook.push_out_of(b, p, m)
+	hw = maxf(_nose_hw(p.z, m) - m, 0.05)
+	p.x = clampf(p.x, -hw, hw)
+	p.z = maxf(p.z, float(n["z0"]) + m)
+	return p
 
 
 # --- Its decks (meta "decks": TraderInteriorLook._decks' - over the lower one; "up" the first) -------------------
@@ -390,6 +458,8 @@ func deck_y(k: int) -> float:
 
 ## Which deck `l` is on: 0 the lower (the door's), up from there (by its height - on a stair, the nearer).
 func level_of(l: Vector3) -> int:
+	if in_nose(l):
+		return int(nose()["k"])
 	var k := 0
 	for j in _decks().size():
 		if l.y > (deck_y(j) + deck_y(j + 1)) * 0.5 + 0.2:
@@ -408,6 +478,9 @@ func _deck_ceil(k: int, z: float) -> float:
 
 ## Deck `k`'s width (half) at `z`, `m` either side of it.
 func _deck_hw(k: int, z: float, m := 0.0) -> float:
+	var n := nose()
+	if not n.is_empty() and k == int(n["k"]) and z < float(n["z1"]) and not (n["hws"] as Array).is_empty():
+		return _nose_hw(z, m)
 	if k <= 0:
 		return _hw_at(z, m)
 	var d: Dictionary = _decks()[mini(k, _decks().size()) - 1]
@@ -585,6 +658,17 @@ func confine(l: Vector3, m: float) -> Vector3:
 		var hp: Vector3 = load("res://scripts/world/models/cargo_hatch.gd").passage_keep(ship, l, m, _hw_at(l.z))
 		if hp != Vector3.INF:
 			return hp
+	var nw := nose_way()
+	if nw > 0.0 and not on_ramp(l):   # (into the cockpit through the bridge's open front - out of it the same way)
+		var nz1 := float(nose()["z1"])
+		if in_nose(l):
+			if absf(l.x) > nw - m and l.z > nz1 - m:
+				l.z = nz1 - m   # (the bulkhead either side of the way through)
+			return _confine_nose(l, m)
+		if l.z < nz1 + m and level_of(l) == int(nose()["k"]) and absf(l.x) < nw - m:   # (through the way in)
+			var t := l
+			t.y = TraderInteriorLook.nose_floor(nose(), minf(l.z, nz1 - 0.01))
+			return _confine_nose(t, m)
 	var up := _up()
 	if not up.is_empty() and not on_ramp(l):
 		if ShipInteriorLook.on_lift(lift_w(), l, lift_y()):
@@ -672,6 +756,8 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 			if p.y < lo_y or p.y > hi_y:
 				continue
 			var shut := is_equal_approx(wz, float(d["z0"])) or is_equal_approx(wz, float(d["z1"]))
+			if shut and is_equal_approx(wz, float(d["z0"])) and k + 1 == int(nose().get("k", -1)) and absf(p.x) < nose_way() - 0.15:
+				shut = false   # (the bridge's front: open into the cockpit)
 			if shut or absf(p.x) > DOOR_HW - 0.15 or p.y > y + DOOR_H - 0.15:
 				best = minf(best, t)
 		if absf(ld.y) > 1e-5:   # (its floor - but for its stairwell and the lift's shaft)
@@ -687,6 +773,10 @@ func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
 func room_at(l: Vector3) -> String:
 	if on_ramp(l):
 		return "the ramp"
+	if in_nose(l):
+		var k := int(nose()["k"])
+		var rs: Array = rooms if k == 0 else _decks()[k - 1]["rooms"]
+		return str(rs[0][0]).to_lower() if not rs.is_empty() else "the bridge"
 	if not _decks().is_empty():
 		if ShipInteriorLook.on_lift(lift_w(), l, lift_y()):
 			return "the lift"

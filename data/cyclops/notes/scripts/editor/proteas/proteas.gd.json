@@ -23,11 +23,11 @@
    "change": "The index task is finished in `_process` (`code.index_ready`)."
   },
   "func _build": {
-   "hash": "a3328ee99906",
+   "hash": "ab074038f7e9",
    "role": "Lays out the panel: header buttons, the file browser, the code editor and the dock (problems, find in files).",
-   "how": "Inside Talos's modal frame (or a plain column when embedded), a header with New, Revert, Check, Save and Cyclops; a split with filter + tree on the left, code over the dock on the right; signals wired to checking and saving.",
+   "how": "Inside Talos's modal frame (or a plain column when embedded), a header with New, Revert, Check, Save and Cyclops; a split with filter + tree on the left, code over the dock on the right; signals wired to checking and saving. Tooltips name keys by action (`Keybinds.ref(\"talos_new\" / \"talos_save\" / \"code_find_files\")`), filled as they show.",
    "why": "Built once in code so it can be embedded and restyled like every Talos tool.",
-   "change": "Keep node names (Header, Code, Dock...) - tests and Cyclops find them by name."
+   "change": "Keep node names (Header, Code, Dock...) - tests and Cyclops find them by name. Name a shortcut in a tip with `Keybinds.ref` of its action, never a key spelled out."
   },
   "func _icon": {
    "hash": "be878432c13b",
@@ -198,11 +198,11 @@
    "change": "Metadata is [path, line]."
   },
   "func _input": {
-   "hash": "a05db81723f6",
-   "role": "Proteas's keys: Ctrl+S save, Ctrl+N new script, Ctrl+Shift+F find in files.",
-   "how": "Ignores when hidden or parked; Cyclops first, then the code editor's own keys, then these.",
-   "why": "The order lets Cyclops and the editor claim keys before Proteas.",
-   "change": "Add keys after the editor's check so typing isn't stolen."
+   "hash": "c8f2924c472d",
+   "role": "Proteas's keys: save, new script, find in files.",
+   "how": "Ignores when hidden or parked; Cyclops first, then the code editor's own keys, then Keybinds' `talos_save`, `talos_new` and `code_find_files` on fresh presses.",
+   "why": "The order lets Cyclops and the editor claim keys before Proteas; the actions are the player's to rebind in Settings > Controls.",
+   "change": "Add keys after the editor's check so typing isn't stolen; a new key is a new action in Keybinds (the Talos - Code group)."
   },
   "func _exit_tree": {
    "hash": "ee090ede0779",
@@ -210,6 +210,27 @@
    "how": "Index and find tasks, and the check.",
    "why": "A worker task never waited for can crash or abort the quit.",
    "change": "Add any new task here."
+  },
+  "func undo_steps": {
+   "role": "Whether the open file has typing to undo / redo.",
+   "how": "The code editor's has_undo / has_redo, named \"typing\".",
+   "why": "(The header's Undo / Redo - TalosNav.undo_state asks it, its buttons call undo() / redo() on the nearest screen above them with undo_steps)",
+   "change": "CodeEdit keeps no step names.",
+   "hash": "6ac95342d22c"
+  },
+  "func undo": {
+   "role": "Undoes the open file's last typing.",
+   "how": "The current CodeEdit's undo().",
+   "why": "(The header's Undo / Redo - TalosNav.undo_state asks it, its buttons call undo() / redo() on the nearest screen above them with undo_steps)",
+   "change": "-",
+   "hash": "c260c3317eca"
+  },
+  "func redo": {
+   "role": "Redoes the open file's last undone typing.",
+   "how": "The current CodeEdit's redo().",
+   "why": "(The header's Undo / Redo - TalosNav.undo_state asks it, its buttons call undo() / redo() on the nearest screen above them with undo_steps)",
+   "change": "-",
+   "hash": "2a2ffcae4ca2"
   }
  }
 }

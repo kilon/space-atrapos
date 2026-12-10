@@ -149,10 +149,11 @@ func _drop_on_slot(d: Dictionary, i: int) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _hovered == "" or not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if event.keycode < KEY_1 or event.keycode > KEY_9:
+	var slot := Keybinds.slot_pressed(event)   # (the toolbar's own keys - Settings > Controls)
+	if slot < 0:
 		return
 	if Inventory.toolbar_id(_hovered, true) != "":
-		Inventory.toolbar_drop(data.toolbar_foot, event.keycode - KEY_1, {"src": "hotkey", "id": _hovered}, true)
+		Inventory.toolbar_drop(data.toolbar_foot, slot, {"src": "hotkey", "id": _hovered}, true)
 		get_viewport().set_input_as_handled()
 		refresh()
 

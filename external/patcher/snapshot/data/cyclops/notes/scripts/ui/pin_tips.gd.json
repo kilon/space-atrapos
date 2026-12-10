@@ -49,11 +49,11 @@
    "change": "If you add a layer that should cover tooltips (or be covered), pick its number relative to 125."
   },
   "func _input": {
-   "hash": "9b3d47e7a91d",
+   "hash": "5a320e9f38ae",
    "role": "Closes tooltips when you type, click or right-click, and opens F1's docs page.",
-   "how": "A key in a text field hides the waiting tooltip; any click hides the showing one and silences its control; clicks outside a pinned tooltip (or right-clicks anywhere) close it, eating a right-click aimed at it; F1 asks the Scope's `f1_page` and opens it.",
+   "how": "A key in a text field hides the waiting tooltip (unless it's the `help` action); any click hides the showing one and silences its control; clicks outside a pinned tooltip (or right-clicks anywhere) close it, eating a right-click aimed at it; the `help` action (F1 by default, through `Keybinds.pressed`) asks the Scope's `f1_page` and opens it.",
    "why": "A tooltip mustn't cover what you're typing or using, and pinned ones need a simple way out.",
-   "change": "Pinned tooltips are found through the `pin_tip` group - anything joining that group gets the same closing rules."
+   "change": "Pinned tooltips are found through the `pin_tip` group - anything joining that group gets the same closing rules. The docs key is the `help` action: rebind it in Settings > Controls, never name a key here."
   },
   "func _busy": {
    "hash": "42e0e81feab4",
@@ -131,10 +131,10 @@
    "change": "Add a group here for other overlays that should never get tooltips."
   },
   "func _process": {
-   "hash": "82b6875045bf",
+   "hash": "d6d61bf2b59b",
    "role": "The tooltip's clock: decides each frame what to show, when it appears, and when it pins.",
-   "how": "First lifts its layer over Talos when Talos is open over a game (125 + `SaveGame.TALOS_LAYER`, back to 125 when it closes); keeps the menu window sized and inside the screen and hides it when menus close; closes pinned tips whose control vanished; reads `_hovered_tip`; a change restarts the timer (`HOVER`, plus `GAP` after one just closed); after the wait it makes and places the panel, fills the bar, and at `PIN` turns it into a pinned one.",
-   "why": "Polling once a frame, rather than reacting to each control's signals, is what lets one tooltip serve every screen with no setup. The lift is here too because Talos over a game sits on layer 400 and up: on its own layer 125 the tooltip was drawn under the editor and never seen.",
+   "how": "First lifts its layer over Talos when Talos is open over a game (125 + `SaveGame.TALOS_LAYER`, back to 125 when it closes); keeps the menu window sized and inside the screen and hides it when menus close; closes pinned tips whose control vanished; reads `_hovered_tip` and, when it names shortcuts as `{key:action}` tokens, fills them with `Keybinds.fill` (the keys bound now); a change restarts the timer (`HOVER`, plus `GAP` after one just closed); after the wait it makes and places the panel, fills the bar, and at `PIN` turns it into a pinned one.",
+   "why": "Polling once a frame, rather than reacting to each control's signals, is what lets one tooltip serve every screen with no setup. Filling the key tokens as the tip shows means a key rebound in Settings > Controls reads right at once, with no tooltip rebuilt. The lift is here too because Talos over a game sits on layer 400 and up: on its own layer 125 the tooltip was drawn under the editor and never seen.",
    "change": "Timing rules live here. It runs every frame on every screen, so keep it light - no node creation except when a tooltip actually appears. A new screen on its own high layer needs the same lift."
   },
   "func screen_scale": {
@@ -187,10 +187,10 @@
    "change": "Offsets (18, 22) and the 8 px margin are here. Over-menu and normal placement are separate branches - change both."
   },
   "func parse": {
-   "hash": "60c648a47c96",
+   "hash": "c30713f7dfe8",
    "role": "Splits tooltip text into title, keys and description.",
-   "how": "The first line is the title; a trailing \"      [keys]\" (six spaces) on it becomes the keys; the rest is the body.",
-   "why": "One text format for every tooltip in the game, written by EditorIcons.tip.",
+   "how": "The first line is the title; a trailing \"      [keys]\" (six spaces) on it becomes the keys, any `{key:action}` tokens in them filled by `Keybinds.fill`; the rest is the body.",
+   "why": "One text format for every tooltip in the game, written by EditorIcons.tip; keys kept as action tokens until shown, so they follow the player's bindings.",
    "change": "The six-space separator must match EditorIcons.tip; change both or keys show in the title."
   },
   "func _make": {

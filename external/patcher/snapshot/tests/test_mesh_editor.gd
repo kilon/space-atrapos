@@ -20,8 +20,8 @@ func _done(ed: Control) -> void:
 func test_builds_headless() -> void:
 	var ed := await _editor()
 	check(ed.view != null and ed.view.sv.world_3d != null, "the 3D view has a world of its own")
-	check(ed.host != null and ed.host.find_children("TalosNav", "", true, false).size() == 1, "a part of Morpheas, the Talos rail beside it")
-	check(ed.host.get("model").ed == ed and ed.host.panels.is_shown("assets") and ed._left_panel.get_parent().name == "Panel_assets", "its browser Morpheas's Assets panel")
+	check(ed.host != null and ed.host.find_children("TalosExit", "", true, false).size() == 1 and ed.host.find_children("TalosNav", "", true, false).is_empty(), "a part of Morpheas: Talos's header, no rail")
+	check(ed.host.get("model").ed == ed and ed._left_panel.get_parent().name == "KeptOutOfSight", "its browser kept out of sight (the asset browser is the way in)")
 	check(ed.model != null and ed.parts().is_empty(), "it starts with an empty model")
 	check(not ed.dirty, "nothing to save yet")
 	# a model opens in the background
@@ -52,7 +52,7 @@ func test_builds_headless() -> void:
 	# embedded (the Mod Editor): no rail
 	var e2: Control = ECurvesAt.open(tree, true)
 	await tree.process_frame
-	check(e2.host.find_children("TalosNav", "", true, false).is_empty(), "embedded: no Talos rail")
+	check(e2.host.find_children("TalosExit", "", true, false).all(func(x): return not (x as Control).visible), "embedded: no way out of Talos (its X hidden)")
 	await _done(e2)
 
 
@@ -827,19 +827,16 @@ func test_panels_collapse_and_view_maximises() -> void:
 	var box: Node = ed._edit_box.get_parent()
 	check_eq(box.get_child(0), ed._edit_box, "edit mesh first in the right panel")
 	var P: MorpheasPanels = ed.host.panels
-	# (a part of Morpheas: Ctrl+[ / Ctrl+] / Ctrl+M are its panels' - the assets, the tools, the viewport)
-	ed.set_left_panel(false)
-	check(not P.is_shown("assets") and P.is_shown("tools"), "the left panel (the assets) alone collapsed")
+	# (a part of Morpheas: Ctrl+] / Ctrl+M are its panels' - the tools, the viewport; Ctrl+[ - no Assets panel - nothing)
 	ed.set_right_panel(false)
-	check(not P.is_shown("tools"), "and the right one (the tools)")
-	ed.set_left_panel(true)
+	check(not P.is_shown("tools"), "the right panel (the tools) collapsed")
 	ed.set_right_panel(true)
-	check(P.is_shown("assets") and P.is_shown("tools"), "both back")
+	check(P.is_shown("tools"), "back")
 	ed.set_maximized(true)
-	check(P.maxed == "preview" and P.is_shown("preview") and not P.is_shown("assets") and not P.is_shown("tools") and not P.is_shown("code"), "maximised: only the viewport")
+	check(P.maxed == "preview" and P.is_shown("preview") and not P.is_shown("tools") and not P.is_shown("code"), "maximised: only the viewport")
 	check(not ed._max_btn.visible and not ed._left_btn.visible, "the panels' own buttons (no ECurves corner buttons)")
 	ed.set_maximized(false)
-	check(P.maxed == "" and P.is_shown("assets") and P.is_shown("tools"), "restored: everything back")
+	check(P.maxed == "" and P.is_shown("tools"), "restored: everything back")
 	await _done(ed)
 
 
@@ -902,18 +899,13 @@ func test_grab_near_a_selected_point() -> void:
 	await _done(ed)
 
 
-## The browser (the Assets panel) has a smallest size; its toggle (Ctrl+[) hides it and brings it back.
+## The browser (ECurves' own) is kept out of sight in Morpheas (since 2026-12-09 the asset browser is the way in): its
+## toggle (Ctrl+[) never shows it.
 func test_panel_collapses_when_dragged_past() -> void:
 	var ed := await _editor()
 	ed.set_left_panel(true)
-	ed.set_right_panel(true)
 	await tree.process_frame
-	var lp: Control = ed._left_panel
-	check(lp.get_combined_minimum_size().x > ed.COLLAPSE_PAST, "the left panel has a smallest size")
-	ed.set_left_panel(false)
-	check(not lp.is_visible_in_tree(), "collapsed: hidden")
-	ed.set_left_panel(true)
-	check(lp.is_visible_in_tree(), "its toggle brings it back")
+	check(not ed._left_panel.is_visible_in_tree(), "the old browser stays out of sight")
 	await _done(ed)
 
 
@@ -1187,10 +1179,8 @@ func test_open_keeps_meshes_convert_on_demand() -> void:
 	check(not ed.curve_tools._converting(), "nothing converted by itself")
 	check(ps.filter(func(p): return ed.is_mesh_object(p)).size() > 0, "its parts mesh objects")
 	check(not ed.dirty, "nothing changed by opening it")
-	var btn: Node = ed.host.find_child("ConvertToECurve", true, false)
-	check(btn != null, "Convert to ECurve objects in the toolbar")
-	check(ed.host.find_children("ConvertToECurve", "", true, false).size() == 1 and ed.host.find_child("MakeEditable", true, false) == null,
-		"one button converts - no other (the generated parts' Make editable solids folded into it)")
+	check(ed.host.find_child("ConvertToECurve", true, false) == null and ed.host.find_child("MakeEditable", true, false) == null,
+		"no convert button on the toolbar (the Layers tool's menu converts)")
 	var one: MeshInstance3D = ps.filter(func(p): return ed.is_mesh_object(p))[0]
 	ed.select_part(one)
 	ed.curve_tools.convert_to_ecurves()

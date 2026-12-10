@@ -127,12 +127,10 @@ func _build() -> void:
 	var hd: Array = TalosNav.header("ANIMATION", "", ACCENT)
 	var header: HBoxContainer = hd[0]
 	_note = hd[1]
-	_save_btn = _btn("Save", "save", "Ctrl+S", "Writes every changed clip as art/<id>_3d/clips/<clip>.tres - into the game,\nor into your mod in the Mod Editor. The game uses them in place of the model's clips.", save)
+	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Writes every changed clip as art/<id>_3d/clips/<clip>.tres - into the game,\nor into your mod in the Mod Editor. The game uses them in place of the model's clips.", save)
 	header.add_child(_save_btn)
-	_undo_btn = _btn("Undo", "undo", "Ctrl+Z", "Takes back the last edit.", undo)
-	header.add_child(_undo_btn)
-	_redo_btn = _btn("Redo", "redo", "Ctrl+Shift+Z", "Does again what Undo took back.", redo)
-	header.add_child(_redo_btn)
+	_undo_btn = header.get_node("TalosUndo")   # (the header's Undo / Redo, after its tools' switcher - TalosNav's)
+	_redo_btn = header.get_node("TalosRedo")
 	header.add_child(EditorIcons.docs_button(self, "anim"))
 	col.add_child(header)
 
@@ -209,9 +207,9 @@ func _build_view() -> Control:
 	box.size_flags_horizontal = SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 4)
 	var row := HBoxContainer.new()
-	row.add_child(_btn("Front view", "visible", "Numpad 1", "Looks at the character from the front.", func(): view("front")))
-	row.add_child(_btn("Side view", "visible", "Numpad 3", "From its left side.", func(): view("side")))
-	row.add_child(_btn("Top view", "visible", "Numpad 7", "From above.", func(): view("top")))
+	row.add_child(_btn("Front view", "visible", Keybinds.ref("anim_view_front"), "Looks at the character from the front.", func(): view("front")))
+	row.add_child(_btn("Side view", "visible", Keybinds.ref("anim_view_side"), "From its left side.", func(): view("side")))
+	row.add_child(_btn("Top view", "visible", Keybinds.ref("anim_view_top"), "From above.", func(): view("top")))
 	var hint := UI.label("", 14, UI.TEXT_DIM)
 	hint.text = "click a bone - R turn, G move (X/Y/Z axis) - right-drag orbit, middle-drag pan, wheel zoom"
 	hint.clip_text = true
@@ -304,9 +302,9 @@ func _build_pose() -> Control:
 	_bone_label = UI.label("(click a bone)", 16, NeonTheme.TEXT)
 	box.add_child(_bone_label)
 	box.add_child(UI.label("Rotation (degrees)", 14, UI.TEXT_DIM))
-	_rot = _vec_fields(box, -360.0, 360.0, 0.1, func(): _fields_changed("rot"), "Rotation", "The bone's turn from its parent, as X, Y, Z angles (Y, then X, then Z).\nTyping one poses the bone; K keys it (or turn Auto-key on).")
+	_rot = _vec_fields(box, -360.0, 360.0, 0.1, func(): _fields_changed("rot"), "Rotation", "The bone's turn from its parent, as X, Y, Z angles (Y, then X, then Z).\nTyping one poses the bone; {key:anim_key} keys it (or turn Auto-key on).")
 	box.add_child(UI.label("Position (m)", 14, UI.TEXT_DIM))
-	_pos = _vec_fields(box, -10.0, 10.0, 0.001, func(): _fields_changed("pos"), "Position", "The bone's place from its parent (the pelvis: the body's height and sway).\nK keys it.")
+	_pos = _vec_fields(box, -10.0, 10.0, 0.001, func(): _fields_changed("pos"), "Position", "The bone's place from its parent (the pelvis: the body's height and sway).\n{key:anim_key} keys it.")
 	var row := HBoxContainer.new()
 	row.add_child(UI.label("Easing", 14, UI.TEXT_DIM))
 	_interp = OptionButton.new()
@@ -319,17 +317,17 @@ func _build_pose() -> Control:
 	row.add_child(_interp)
 	box.add_child(row)
 	var keys := HBoxContainer.new()
-	keys.add_child(_btn("Key bone", "key", "K", "Keys the selected bone's pose at this frame.", func(): key_bone()))
-	keys.add_child(_btn("Key all", "keypose", "Shift+K", "Keys every bone's pose at this frame.", func(): key_all()))
+	keys.add_child(_btn("Key bone", "key", Keybinds.ref("anim_key"), "Keys the selected bone's pose at this frame.", func(): key_bone()))
+	keys.add_child(_btn("Key all", "keypose", Keybinds.ref("anim_key_all"), "Keys every bone's pose at this frame.", func(): key_all()))
 	box.add_child(keys)
 	var keys2 := HBoxContainer.new()
-	keys2.add_child(_btn("Reset pose", "reload", "Alt+R", "Drops the pose not keyed yet (back to the clip's).", func(): clear_pose()))
-	keys2.add_child(_btn("Rest pose", "restart", "", "Poses the selected bone as it rests (not keyed till K).", rest_bone))
+	keys2.add_child(_btn("Reset pose", "reload", Keybinds.ref("anim_reset_pose"), "Drops the pose not keyed yet (back to the clip's).", func(): clear_pose()))
+	keys2.add_child(_btn("Rest pose", "restart", "", "Poses the selected bone as it rests (not keyed till {key:anim_key}).", rest_bone))
 	box.add_child(keys2)
 	var auto := CheckBox.new()
 	auto.text = "Auto-key"
 	auto.focus_mode = FOCUS_NONE
-	auto.tooltip_text = EditorIcons.tip("Auto-key", "", "Every pose you give a bone is keyed at once (no K needed).")
+	auto.tooltip_text = EditorIcons.tip("Auto-key", "", "Every pose you give a bone is keyed at once (no {key:anim_key} needed).")
 	auto.toggled.connect(func(on): auto_key = on)
 	box.add_child(auto)
 	return box
@@ -360,12 +358,12 @@ func _build_timeline() -> Control:
 	box.add_theme_constant_override("separation", 4)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 4)
-	_play_btn = _btn("Play", "play", "Space", "Plays the clip (again: pauses).", toggle_play)
+	_play_btn = _btn("Play", "play", Keybinds.ref("anim_play"), "Plays the clip (again: pauses).", toggle_play)
 	bar.add_child(_play_btn)
-	bar.add_child(_btn("Previous frame", "back", "Left", "One frame back.", func(): step(-1)))
-	bar.add_child(_btn("Next frame", "forward", "Right", "One frame on.", func(): step(1)))
-	bar.add_child(_btn("Previous key", "prevkey", "Ctrl+Left", "To the selected bone's key before (any bone's, with none selected).", func(): jump_key(-1)))
-	bar.add_child(_btn("Next key", "nextkey", "Ctrl+Right", "To the next key.", func(): jump_key(1)))
+	bar.add_child(_btn("Previous frame", "back", Keybinds.ref("anim_frame_prev"), "One frame back.", func(): step(-1)))
+	bar.add_child(_btn("Next frame", "forward", Keybinds.ref("anim_frame_next"), "One frame on.", func(): step(1)))
+	bar.add_child(_btn("Previous key", "prevkey", Keybinds.ref("anim_key_prev"), "To the selected bone's key before (any bone's, with none selected).", func(): jump_key(-1)))
+	bar.add_child(_btn("Next key", "nextkey", Keybinds.ref("anim_key_next"), "To the next key.", func(): jump_key(1)))
 	_frame_label = UI.label("0 / 0", 16, ACCENT)
 	_frame_label.custom_minimum_size.x = 96
 	_frame_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -374,7 +372,7 @@ func _build_timeline() -> Control:
 	lp.text = "Loop"
 	lp.button_pressed = true
 	lp.focus_mode = FOCUS_NONE
-	lp.tooltip_text = EditorIcons.tip("Loop playback", "L", "Playing goes round and round (off: stops at the end).")
+	lp.tooltip_text = EditorIcons.tip("Loop playback", Keybinds.ref("anim_loop"), "Playing goes round and round (off: stops at the end).")
 	lp.toggled.connect(func(on): loop_play = on)
 	bar.add_child(lp)
 	_loop_play_check = lp
@@ -389,17 +387,17 @@ func _build_timeline() -> Control:
 	var on := CheckBox.new()
 	on.text = "Onion"
 	on.focus_mode = FOCUS_NONE
-	on.tooltip_text = EditorIcons.tip("Onion skin", "O", "Ghost skeletons 2 and 4 frames before (blue) and after (amber).")
+	on.tooltip_text = EditorIcons.tip("Onion skin", Keybinds.ref("anim_onion"), "Ghost skeletons 2 and 4 frames before (blue) and after (amber).")
 	on.toggled.connect(func(v): onion = v; _redraw())
 	bar.add_child(on)
 	_onion_check = on
 	var gap := Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
 	bar.add_child(gap)
-	bar.add_child(_btn("Copy keys", "duplicate", "Ctrl+C", "Copies the selected keys (none selected: the whole pose at this frame).", copy))
-	bar.add_child(_btn("Copy pose", "keypose", "Ctrl+Shift+C", "Copies every bone's pose at this frame.", copy_pose))
-	bar.add_child(_btn("Paste", "paste", "Ctrl+V", "Pastes the keys or the pose at this frame.", paste))
-	bar.add_child(_btn("Delete keys", "keydel", "Delete", "Deletes the selected keys (none selected: the bone's key at this frame).", delete_keys))
+	bar.add_child(_btn("Copy keys", "duplicate", Keybinds.ref("talos_copy"), "Copies the selected keys (none selected: the whole pose at this frame).", copy))
+	bar.add_child(_btn("Copy pose", "keypose", Keybinds.ref("anim_copy_pose"), "Copies every bone's pose at this frame.", copy_pose))
+	bar.add_child(_btn("Paste", "paste", Keybinds.ref("talos_paste"), "Pastes the keys or the pose at this frame.", paste))
+	bar.add_child(_btn("Delete keys", "keydel", Keybinds.ref("anim_delete_keys"), "Deletes the selected keys (none selected: the bone's key at this frame).", delete_keys))
 	box.add_child(bar)
 	_sheet = Sheet.new()
 	_sheet.ed = self
@@ -717,6 +715,12 @@ func undo() -> void:
 	d["redo"].append(_snap(d))
 	_restore(d, d["undo"].pop_back())
 	_say("undone")
+
+
+## (The header's Undo / Redo - TalosNav) Whether there's a step to undo / redo: [name or null, name or null].
+func undo_steps() -> Array:
+	var d := _doc()
+	return ["the last edit" if not d.is_empty() and not d["undo"].is_empty() else null, "the last undone edit" if not d.is_empty() and not d["redo"].is_empty() else null]
 
 
 func redo() -> void:
@@ -1413,7 +1417,7 @@ func end_modal(keep: bool) -> void:
 		key_bone(bone)
 	else:
 		_apply()
-		_say("%s posed - K keys it" % _bone_name(bone))
+		_say("%s posed - %s keys it" % [_bone_name(bone), Keybinds.keys_text("anim_key")])
 
 
 func view_input(event: InputEvent) -> void:
@@ -1464,94 +1468,87 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed:
 		return
-	if k.echo and k.keycode not in [KEY_LEFT, KEY_RIGHT]:
+	var rep := ["anim_frame_prev", "anim_frame_next", "anim_key_prev", "anim_key_next"]   # (held: they repeat)
+	if k.echo and not rep.any(func(id): return Keybinds.pressed_repeat(k, id)):
 		return
 	var handled := true
+	# (the keys: Keybinds' actions - Settings > Controls; while posing, Enter / Esc confirm / cancel - fixed)
 	if not _modal.is_empty():
-		match k.keycode:
-			KEY_X, KEY_Y, KEY_Z:
-				_modal["axis"] = {KEY_X: 0, KEY_Y: 1, KEY_Z: 2}[k.keycode]
-				_modal_update(_view.get_local_mouse_position())
-			KEY_ENTER, KEY_KP_ENTER:
-				end_modal(true)
-			KEY_ESCAPE:
-				end_modal(false)
-			_:
-				handled = false
-	elif k.ctrl_pressed:
-		match k.keycode:
-			KEY_S:
-				save()
-			KEY_Z:
-				if k.shift_pressed:
-					redo()
-				else:
-					undo()
-			KEY_Y:
-				redo()
-			KEY_C:
-				if k.shift_pressed:
-					copy_pose()
-				else:
-					copy()
-			KEY_V:
-				paste()
-			KEY_LEFT:
-				jump_key(-1)
-			KEY_RIGHT:
-				jump_key(1)
-			_:
-				handled = false
+		var ax := -1
+		for i in 3:
+			if Keybinds.pressed(k, ["anim_axis_x", "anim_axis_y", "anim_axis_z"][i]):
+				ax = i
+		if ax >= 0:
+			_modal["axis"] = ax
+			_modal_update(_view.get_local_mouse_position())
+		elif k.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+			end_modal(true)
+		elif k.keycode == KEY_ESCAPE:
+			end_modal(false)
+		else:
+			handled = false
+	elif Keybinds.pressed(k, "talos_save"):
+		save()
+	elif Keybinds.pressed(k, "talos_undo"):
+		undo()
+	elif Keybinds.pressed(k, "talos_redo"):
+		redo()
+	elif Keybinds.pressed(k, "anim_copy_pose"):
+		copy_pose()
+	elif Keybinds.pressed(k, "talos_copy"):
+		copy()
+	elif Keybinds.pressed(k, "talos_paste"):
+		paste()
+	elif Keybinds.pressed_repeat(k, "anim_key_prev"):
+		jump_key(-1)
+	elif Keybinds.pressed_repeat(k, "anim_key_next"):
+		jump_key(1)
+	elif Keybinds.pressed(k, "anim_play"):
+		toggle_play()
+	elif Keybinds.pressed_repeat(k, "anim_frame_prev"):
+		step(-1)
+	elif Keybinds.pressed_repeat(k, "anim_frame_next"):
+		step(1)
+	elif Keybinds.pressed(k, "anim_first"):
+		set_frame(0)
+	elif Keybinds.pressed(k, "anim_last"):
+		set_frame(frames() - 1)
+	elif Keybinds.pressed(k, "anim_key_all"):
+		key_all()
+	elif Keybinds.pressed(k, "anim_key"):
+		key_bone()
+	elif Keybinds.pressed(k, "anim_reset_pose"):
+		clear_pose()
+	elif Keybinds.pressed(k, "anim_rotate"):
+		start_modal("rot")
+	elif Keybinds.pressed(k, "anim_move"):
+		start_modal("pos")
+	elif Keybinds.pressed(k, "anim_delete_keys"):
+		delete_keys()
+	elif Keybinds.pressed(k, "anim_loop"):
+		_loop_play_check.button_pressed = not loop_play
+	elif Keybinds.pressed(k, "anim_onion"):
+		_onion_check.button_pressed = not onion
+	elif Keybinds.pressed(k, "anim_view_front"):
+		view("front")
+	elif Keybinds.pressed(k, "anim_view_side"):
+		view("side")
+	elif Keybinds.pressed(k, "anim_view_top"):
+		view("top")
+	elif Keybinds.pressed(k, "help"):
+		EditorDocs.open(self, "anim")
+	elif Keybinds.pressed(k, "talos_back"):
+		if not sel_keys.is_empty() or bone >= 0:
+			sel_keys.clear()
+			select_bone(-1)
+		elif not embedded:
+			get_viewport().set_input_as_handled()   # (before: leaving may free the scene)
+			TalosNav.go(get_tree(), "menu", guard)
+			return
+		else:
+			handled = false
 	else:
-		match k.keycode:
-			KEY_SPACE:
-				toggle_play()
-			KEY_LEFT:
-				step(-1)
-			KEY_RIGHT:
-				step(1)
-			KEY_HOME:
-				set_frame(0)
-			KEY_END:
-				set_frame(frames() - 1)
-			KEY_K:
-				if k.shift_pressed:
-					key_all()
-				else:
-					key_bone()
-			KEY_R:
-				if k.alt_pressed:
-					clear_pose()
-				else:
-					start_modal("rot")
-			KEY_G:
-				start_modal("pos")
-			KEY_DELETE, KEY_BACKSPACE:
-				delete_keys()
-			KEY_L:
-				_loop_play_check.button_pressed = not loop_play
-			KEY_O:
-				_onion_check.button_pressed = not onion
-			KEY_KP_1:
-				view("front")
-			KEY_KP_3:
-				view("side")
-			KEY_KP_7:
-				view("top")
-			KEY_F1:
-				EditorDocs.open(self, "anim")
-			KEY_ESCAPE:
-				if not sel_keys.is_empty() or bone >= 0:
-					sel_keys.clear()
-					select_bone(-1)
-				elif not embedded:
-					get_viewport().set_input_as_handled()   # (before: leaving may free the scene)
-					TalosNav.go(get_tree(), "menu", guard)
-					return
-				else:
-					handled = false
-			_:
-				handled = false
+		handled = false
 	if handled:
 		get_viewport().set_input_as_handled()
 

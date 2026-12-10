@@ -22,7 +22,7 @@ const MAKERS := ["box", "ball", "tube", "loft", "lofted", "plate", "bolt", "bolt
 ## [id, title, what to do]. Their targets: target_of(id); their checks: is_done(id).
 const STEPS := [
 	["open", "Open the automaton",
-		"Assets > Generated (the second icon over the assets) > Characters. Double-click Automaton - the one you walk as. Every character is made by the game's own code: its skin script opens on the right (scripts/world/models/android/skins/automaton.gd), the viewport shows what it builds - its body on its skeleton, in the game's materials."],
+		"Assets (the first button of the viewport's toolbar, or {key1:morpheas_assets}) opens the asset browser: double-click the Characters folder, then Automaton - the one you walk as. Every character is made by the game's own code: its skin script opens on the right (scripts/world/models/android/skins/automaton.gd), the viewport shows what it builds - its body on its skeleton, in the game's materials."],
 	["colour", "Recolour the armour",
 		"In the code, find materials(): each line is a material - \"AUT_Armor\", \"#e8cc9c\" is the cream armour. Type another colour in place of #e8cc9c (#5a8fd0 is a blue). The viewport makes the character again as you type. AUT_Red is the accent, AUT_Glow the lights."],
 	["part", "Add a part that moves with it",
@@ -30,9 +30,9 @@ const STEPS := [
 	["clip", "Watch it move",
 		"In the bar under the viewport, pick a Clip - walk, run, the fighting moves - and Play: your crest turns with the head. The clips are the game's code too (moves.gd: each a list of key poses)."],
 	["save", "Save it into the game",
-		"Ctrl+S (or Save in the header). The skin's file is written; the game notices its characters' code changed and makes them again (a few seconds, in the background) - the game under Talos, and a game you play, dress you in it from then on."],
+		"{key:talos_save} (or Save in the header). The skin's file is written; the game notices its characters' code changed and makes them again (a few seconds, in the background) - the game under Talos, and a game you play, dress you in it from then on."],
 	["undo", "Put it back - or keep it",
-		"Ctrl+Z in the code until the colour and the crest are gone, then Ctrl+S again: the automaton as it was. Or keep it - it's the game's code now, yours to change (git keeps the original)."],
+		"{key1:talos_undo} in the code until the colour and the crest are gone, then {key:talos_save} again: the automaton as it was. Or keep it - it's the game's code now, yours to change (git keeps the original)."],
 ]
 
 var m: Node                       # Morpheas
@@ -150,7 +150,7 @@ func _refresh() -> void:
 	var s: Array = STEPS[step]
 	_count.text = "%d / %d" % [step + 1, STEPS.size()]
 	_title.text = str(s[1])
-	_text.text = str(s[2])
+	_text.text = Keybinds.fill(str(s[2]))   # (the keys as bound now - Settings > Controls)
 	_back.disabled = step == 0
 	_skip.disabled = false
 	_show.disabled = false
@@ -200,8 +200,10 @@ func target_of(id: String) -> Control:
 		return null
 	match id:
 		"open":
-			var gl: Control = m.model.get("gen_list")
-			return gl if ed.left_tab == "code" and gl else ed._tab_btns.get("code")
+			var br := m.get_node_or_null("AssetBrowser") as Control
+			if br and br.visible and br.get("list") is Control:
+				return br.get("list")   # (the browser open: its contents - the Characters folder, the automaton)
+			return m.find_child("AssetBrowserButton", true, false)
 		"colour", "part", "undo":
 			return m.code.edit() if m.code and m.code.edit() else m.code
 		"clip":

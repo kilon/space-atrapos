@@ -33,11 +33,11 @@
    "change": "Named \"Ground\" so `became_overlay` doesn't add a second one."
   },
   "func became_overlay": {
-   "hash": "97581d646f7c",
-   "role": "Turns a Talos opened from the title into one over a game (Preview in game): adds the ground, pauses the galaxy and relabels the rail's way out \"Back\".",
-   "how": "Sets `overlay`, adds the ground if missing, rewrites the Nav_menu button's text and tooltip.",
+   "hash": "2b1b02c8d7f7",
+   "role": "Turns a Talos opened from the title into one over a game (Preview in game): adds the ground, pauses the galaxy and makes the way out read \"Back to the game\".",
+   "how": "Sets `overlay`, adds the ground if missing, rewrites the tooltip of every header's X (TalosExit) and, on screens still with a rail, the Nav_menu button's text and tooltip - the shortcut shown is the talos_back action's token; PinTips' cached copy (meta `tip`) is dropped each time.",
    "why": "The same Talos session carries on over the game instead of being rebuilt.",
-   "change": "The button is found by its node name \"Nav_menu\" - keep that name in TalosNav's rail."
+   "change": "Buttons are found by their node names, TalosExit and Nav_menu - keep them in TalosNav."
   },
   "func _ready": {
    "hash": "ca4f1b706548",
@@ -73,10 +73,10 @@
    "change": "World-type tools are detected by being Node2D; a new world tool works the same way."
   },
   "func rebuild_tools": {
-   "hash": "6701ce65dfeb",
+   "hash": "df606232dc6a",
    "role": "Rebuilds every built tool from its fresh code after a live code change, restoring what each had open; tools with unsaved work are left alone.",
-   "how": "For each tool: skips dirty ones, saves `live_state`, frees it, instantiates the scene again, parks it and restores the state deferred; then reactivates the current one.",
-   "why": "Live reload must reach Talos's tools without losing the user's place or edits.",
+   "how": "For each tool: skips dirty ones, saves `live_state`, renames the old one and frees it, instantiates the scene again under the old name, parks it and restores the state deferred; then reactivates the current one.",
+   "why": "Live reload must reach Talos's tools without losing the user's place or edits. The old one is renamed first: it's only freed at the frame's end, and the new one would otherwise get a generated name (@Control@123) - lost to LiveLink's and the Inspector's node paths (get_node(\"Morpheas\")).",
    "change": "A tool joins in by offering `live_state()` / `live_restore(st)`. Returns the ids kept so LiveLink can report them."
   },
   "func _set_on": {

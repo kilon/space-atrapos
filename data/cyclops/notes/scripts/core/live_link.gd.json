@@ -269,9 +269,9 @@
    "change": "Broken code returns none on purpose - it is not a reason to restart. Tested in tests/test_live.gd."
   },
   "func _try_restart": {
-   "hash": "d9c6809407a2",
+   "hash": "0bb1cb6eacf9",
    "role": "Restarts the game to apply an unsafe change, once it is safe to.",
-   "how": "Waits while loading; first prepares on a thread (import + full compile check); then saves the game (or notes the Talos tool and page) and calls `live_restart`. Unsaved Talos edits hold it back.",
+   "how": "Waits while loading; first prepares on a thread (import + full compile check); then saves the game (or notes the Talos tool and page) and calls `live_restart`. Unsaved Talos edits hold it back, the notice naming the save key as bound now (`Keybinds.keys_text(\"talos_save\")`).",
    "why": "Restarting into broken code or losing unsaved work would be worse than waiting.",
    "change": "A new place worth resuming: add a `resume` kind here and handle it in `_resume_step`."
   },
@@ -516,11 +516,11 @@
    "change": "Turning it off leaves Proteas and Morpheas to reload what they save themselves."
   },
   "func _input": {
-   "hash": "e5a339dd95fe",
-   "role": "Opens the developer menu on Alt + right-click.",
-   "how": "Marks the event handled and opens the menu at the mouse.",
-   "why": "Handling it keeps the game from also acting on the click.",
-   "change": "Input is on only in debug runs (`_ready`)."
+   "hash": "86554580524a",
+   "role": "Opens the developer menu on the `inspect` action (Alt + right-click by default).",
+   "how": "`Keybinds.pressed(event, \"inspect\")`; marks the event handled and opens the menu at the click (or at the mouse, when the action is bound to a key).",
+   "why": "Handling it keeps the game from also acting on the click; asking Keybinds lets Settings > Controls rebind it.",
+   "change": "Input is on only in debug runs (`_ready`). The binding lives in Keybinds.ACTIONS (Developer), not here."
   },
   "func open_menu": {
    "hash": "b56fa0a2c162",

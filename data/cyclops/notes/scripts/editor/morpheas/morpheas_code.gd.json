@@ -61,16 +61,16 @@
    "change": "Connected to `resized` by `ensure_built`. Thresholds are the two constants."
   },
   "func _build": {
-   "hash": "11c58c1063db",
+   "hash": "b23dc35e0714",
    "role": "Builds the panel's controls: the top row (outline toggle, symbol filter, tabs, wrap), the outline list, the editor stack, the find bar and the error line.",
-   "how": "Creates the nodes, gives each a name (tests find them by it), tooltips through EditorIcons.tip and connects them to the panel's functions.",
+   "how": "Creates the nodes, gives each a name (tests find them by it), tooltips through EditorIcons.tip (the outline and wrap toggles naming the code_outline / code_wrap actions' tokens) and connects them to the panel's functions.",
    "why": "One place for the layout; the CodeEdits themselves are made per file in `_make_edit`.",
    "change": "Keep node names (`Files`, `Outline`, `FindBar`, `Errors`...) - tests and hosts look them up. Font sizes stay at 14."
   },
   "func _build_find": {
-   "hash": "5cb271333acd",
-   "role": "Builds the find / replace bar, hidden until Ctrl+F or Ctrl+H.",
-   "how": "A Find and a Replace field, Regex / case / whole-word checks, a match count and previous / next / replace / replace-all / close buttons.",
+   "hash": "e32c9f34b22f",
+   "role": "Builds the find / replace bar, hidden until the code_find or code_replace action (Ctrl+F / Ctrl+H by default).",
+   "how": "A Find and a Replace field (their tooltips naming those actions' tokens), Regex / case / whole-word checks, a match count and previous / next / replace / replace-all / close buttons; the bar's own Enter, Shift+Enter and Esc stay fixed text.",
    "why": "Every option re-runs `_search_lit`, so matches are lit as you type.",
    "change": "New search options belong in `_regex_of` too, so the count, finding and replacing agree."
   },
@@ -465,11 +465,11 @@
    "change": "Lines are 1-based. Callers: morpheas.gd and morpheas_materials.gd."
   },
   "func key": {
-   "hash": "9fd0ae42fa24",
+   "hash": "1a3c7cb39881",
    "role": "The editor's own shortcuts, passed in by the host while the code has focus; true if used.",
-   "how": "While Cyclops locks the file it swallows keys that would change text; otherwise handles comment, find, replace, outline, duplicate, move lines, wrap, F12 and Esc.",
-   "why": "Hosts route keys here so the shortcuts work the same in Morpheas and Proteas.",
-   "change": "Add a shortcut in the match; if it edits text, add its key to the lock list at the top."
+   "how": "While Cyclops locks the file it swallows the text-changing actions and Ctrl + `NATIVE_EDITS`; otherwise checks the code_* actions with Keybinds (comment, find, replace, outline, duplicate, move lines, wrap, definition - the line moves and duplicate allow repeat) and the fixed Esc that closes the find bar.",
+   "why": "Hosts route keys here so the shortcuts work the same in Morpheas and Proteas; as actions they're rebindable in Settings > Controls.",
+   "change": "A new shortcut: an action in Keybinds.ACTIONS (group \"Talos - Code\") and a check here; if it edits text, add its id to `edits` at the top."
   },
   "class Editor": {
    "hash": "09a5bba97e47",
@@ -484,6 +484,11 @@
    "how": "For each visible non-blank line, draws a vertical line at each tab stop inside its indent, spanning wrapped rows too.",
    "why": "Only visible lines are drawn, so it stays cheap even in long files.",
    "change": "Colour and width are inline; it assumes tab indents."
+  },
+  "const NATIVE_EDITS": {
+   "role": "The keys that, with Ctrl, make the CodeEdit change text by itself (undo, redo, cut, paste, Godot's duplicate) - swallowed while Cyclops locks the file.",
+   "change": "Add a key here if another of the CodeEdit's built-in Ctrl shortcuts edits text; these are the engine's own, not Keybinds actions.",
+   "hash": "24d3d65670c4"
   }
  }
 }

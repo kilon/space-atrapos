@@ -30,11 +30,11 @@
    "change": "The \"dialogue\" scale is the player's setting for this box; keep the name in step with Settings."
   },
   "func _build": {
-   "hash": "812a37731d41",
+   "hash": "b10ad1b53086",
    "role": "Makes the box: a dimming backdrop, the panel at the bottom centre, a meander band, portrait, name and text, and a footer with counter, Skip, Continue and Exit.",
    "how": "Plain containers with anchors; the panel grows upward; clicks on the dim area or panel advance via `_on_click`.",
    "why": "Code-built so it needs no scene and works in both the game and Talos.",
-   "change": "Panel offsets set its size and height above the bottom. Button tooltips come from EditorIcons.tip; keep their texts in step with the keys in `_input`."
+   "change": "Panel offsets set its size and height above the bottom. Button tooltips come from EditorIcons.tip, their keys named by `Keybinds.ref` (menu_back) - filled with the bound keys when shown, so they follow `_input` by themselves."
   },
   "func play": {
    "hash": "1a53e33b5ea4",
@@ -79,11 +79,11 @@
    "change": "Buttons in the footer handle their own clicks first."
   },
   "func _input": {
-   "hash": "68911b7d4f65",
-   "role": "The keys while talking: Space / Enter continue, Esc opens the Esc menu (or leaves a preview), and other keys are swallowed.",
-   "how": "Runs in `_input` so it beats other open panels, and steps aside while the Esc menu is open.",
+   "hash": "3c394861ba9c",
+   "role": "The keys while talking: the menu_accept action (Space / Enter by default) continues, Esc (ui_cancel) opens the Esc menu (or leaves a preview), and other keys are swallowed.",
+   "how": "Runs in `_input` so it beats other open panels, and steps aside while the Esc menu is open; continuing is `Keybinds.pressed(event, \"menu_accept\")`.",
    "why": "Without swallowing keys, game controls would act while you read.",
-   "change": "New keys go before the swallow branch; use Keybinds actions for anything rebindable."
+   "change": "New keys go before the swallow branch, as Keybinds actions so they're rebindable."
   },
   "class Meander": {
    "hash": "d6a8b7b582ef",

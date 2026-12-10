@@ -107,11 +107,11 @@
    "change": "Local positions. A block higher than `STEP` above the feet is ignored here and handled as a wall by `push`."
   },
   "func push": {
-   "hash": "80b0345836bd",
+   "hash": "e4a757a8f259",
    "role": "Says how far to move a walker (feet at `p`, radius `r`) out of the walls around them, along the ground.",
-   "how": "For each box at body height, finds the overlap on each side and pushes out the shortest way; prisms go through `_push_prism`. Pushes add up so corners resolve.",
+   "how": "For each box at body height, finds the overlap on each side and pushes out the shortest way - but a box the body was clear of on one side before this push (the boxes before it moved it in) sends it back out that side; prisms go through `_push_prism`. Pushes add up so corners resolve.",
    "why": "Walls stop walkers with no physics engine: cheap and predictable.",
-   "change": "Blocks within `STEP` of the feet are floors, not walls. A fast walker could tunnel through thin walls - keep walls thicker than one frame's move."
+   "change": "Blocks within `STEP` of the feet are floors, not walls. A fast walker could tunnel through thin walls - keep walls thicker than one frame's move. The 'clear on a side' rule keeps a push from one solid (a stair tread's prism) from carrying the body through a thin wall beside it (test_house_rooms.test_push_never_through_a_wall)."
   },
   "func _push_prism": {
    "hash": "0c964bade61b",

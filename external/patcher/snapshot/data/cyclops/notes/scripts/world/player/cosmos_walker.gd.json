@@ -281,11 +281,11 @@
    "change": "Called from Cosmos (cw_life.gd)."
   },
   "func stand_up": {
-   "hash": "ab3cb2d96baf",
-   "role": "Gets you up from a seat, a step forward.",
-   "how": "Frees the seat and moves you 0.75 m along its facing, kept inside the deck.",
-   "why": "So you don't start inside the chair.",
-   "change": "Also called when an escort takes you."
+   "hash": "68d658b4a538",
+   "role": "Gets you up from a seat: a step forward, or out of a cockpit seat a step back into the bridge room.",
+   "how": "Frees the seat. If the seat is in the deck's cockpit (its \"nose\" meta, z0..z1), it steps 0.85 m behind the seat onto that floor; otherwise 0.75 m along the seat's facing. Either way it is kept inside the deck.",
+   "why": "So you don't start inside the chair - and a cockpit seat faces its console, so a step forward would leave you boxed in between the console and the glass.",
+   "change": "Also called when an escort takes you. A new kind of seat with something right in front of it should step back the same way."
   },
   "func _seated": {
    "hash": "73148395dc4d",

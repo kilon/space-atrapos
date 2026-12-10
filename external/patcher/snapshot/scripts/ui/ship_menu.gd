@@ -60,9 +60,12 @@ func _build() -> void:
 	var header := HBoxContainer.new()
 	header.add_child(UI.label("AUTOMATON", 28, NeonTheme.HEAD))
 	header.add_child(UI.spacer())
-	header.add_child(UI.label("1-5 switch tabs  ·  M map  ·  G galaxy  ·  F1 pilot's guide  ·  Tab / Esc to close  ·  hover any icon for help", 14, UI.TEXT_DIM))
+	var kh := UI.label("", 14, UI.TEXT_DIM)
+	kh.name = "KeysHint"
+	header.add_child(kh)
+	_keys_hint()
 	header.add_child(EditorIcons.docs_button(self, "computer", EditorDocs.GAME))
-	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close the Automaton", "Tab  ·  Esc", "Closes this window (the game goes on while it's open - it closes by itself if you're attacked).\nTab, I, or M / G on their own tabs also close it.")))
+	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close the Automaton", "{key:computer}  ·  {key:menu_back}", "Closes this window (the game goes on while it's open - it closes by itself if you're attacked).\n{key:computer}, {key:inventory}, or {key:sector_map} / {key:galaxy_map} on their own tabs also close it.")))
 	root.add_child(header)
 
 	_bar = UI.tab_bar(TABS, show_tab)
@@ -203,6 +206,13 @@ func _end_warming(hide_it: bool) -> void:
 
 ## Opens on `tab` - the Inventory unless told otherwise (Tab, I); M / G open
 ## it on the maps.
+## The header's line of keys, as they're bound now.
+func _keys_hint() -> void:
+	var kh := find_child("KeysHint", true, false) as Label
+	if kh:
+		kh.text = Keybinds.fill("{key:slot_1}-{key:slot_5} switch tabs  ·  {key:sector_map} map  ·  {key:galaxy_map} galaxy  ·  {key:help} pilot's guide  ·  {key:computer} / {key:menu_back} to close  ·  hover any icon for help")
+
+
 func open(tab := INVENTORY_TAB) -> void:
 	_end_warming(true)   # (shown unseen just now: opened for real - the backdrop and the curtain too)
 	if _pages.is_empty():
@@ -210,6 +220,7 @@ func open(tab := INVENTORY_TAB) -> void:
 	elif _stale():
 		_rebuild()
 	var was_open := visible and not HexReveal.closing(self)
+	_keys_hint()   # (the keys as bound now - Settings > Controls)
 	show()
 	show_tab(INVENTORY_TAB if tab < 0 or tab >= TABS.size() else tab)
 	if not was_open:
@@ -325,8 +336,8 @@ func _input(event: InputEvent) -> void:
 			close()
 		else:
 			show_tab(GALAXY_TAB)
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode < KEY_1 + SHOWN.size():
-		show_tab(SHOWN[event.keycode - KEY_1])   # (1-3: the tabs you see, in order)
+	elif Keybinds.slot_pressed(event) >= 0 and Keybinds.slot_pressed(event) < SHOWN.size():
+		show_tab(SHOWN[Keybinds.slot_pressed(event)])   # (the toolbar's 1-3 - Settings > Controls: the tabs you see, in order)
 	else:
 		return
 	get_viewport().set_input_as_handled()

@@ -274,6 +274,20 @@ func test_ecurve_symmetry_drag() -> void:
 	var on: Vector3 = (ct.curves[2]["ctrl"] as PackedVector3Array)[0]
 	check(absf(on.x) < 1e-6 and absf(on.y - 0.6) < 1e-5, "the vertex on the plane stays on it (%s)" % on)
 	ct._drag = {}
+	# G / R / S by key (begin_xf, a typed move): the twin follows too - it used to move one side only.
+	ct.set_meta("points", [])
+	ct.pick_point(0, 1)
+	ct.begin_xf("move")
+	ct.op["axis"] = 1
+	ct.op["value"] = 0.5
+	ct._op_update()
+	ct.confirm_op()
+	var a1: Vector3 = (ct.curves[0]["ctrl"] as PackedVector3Array)[1]
+	var b1: Vector3 = (ct.curves[1]["ctrl"] as PackedVector3Array)[1]
+	check(absf(a1.y - 1.5) < 1e-4, "the picked vertex moved up (%s)" % a1)
+	check(b1.distance_to(Vector3(-a1.x, a1.y, a1.z)) < 1e-4, "its twin moved with it, mirrored (%s)" % b1)
+	ed.undo()
+	check(((ct.curves[1]["ctrl"] as PackedVector3Array)[1]).distance_to(Vector3(-0.5, 1, 0)) < 1e-4, "one undo: both back")
 	ed.sym[0] = false
 	check(ct.sym_items().size() == 6, "the symmetry tools in the menu: X / Y / Z, mirror across each")
 	await _done(ed)

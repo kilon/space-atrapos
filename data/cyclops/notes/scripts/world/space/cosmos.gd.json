@@ -6,18 +6,18 @@
  },
  "blocks": {
   "func _unhandled_input": {
-   "hash": "92d5746d8eb9",
-   "role": "Turns key and mouse presses into game actions: pause, target, computer, maps, land/dock/take off, stand up, tools, building, and the left click (fire, interact, capture the mouse).",
-   "how": "Checks each Keybinds action in turn and acts by context - on foot (`walker`), flying or landed, docked. Mouse buttons handle the build rotate, the free-mouse toggle, free clicks, capture on click and the trigger for ship or walker.",
-   "why": "Unhandled input means menus and UI get first chance at events; one place shows every control the game has.",
-   "change": "Add branches for new actions with the right context guard. Order matters: build keys come last so they don't shadow others."
+   "hash": "92e795762196",
+   "role": "Turns key, pad and mouse presses into game actions: fire, pause, target, computer, maps, land/dock/take off, stand up, tools, building, and the mouse's clicks (free the mouse, free clicks, fire).",
+   "how": "First the attack action from a key or pad button (fire rebound off the mouse) goes to `_attack_button`. Then each Keybinds action in turn, acting by context - on foot (`walker`), flying or landed, docked. Mouse buttons: the build rotate action while the builder's tool is out, the free-mouse toggle (`_toggle_click`), clicks while the mouse is free (`_free_click`), and the attack action's button (left by default) to `_attack_button`.",
+   "why": "Unhandled input means menus and UI get first chance at events; one place shows every control the game has, all of them Keybinds actions rebound in Settings > Controls.",
+   "change": "Add branches for new actions (first in Keybinds.ACTIONS) with the right context guard. Order matters: build keys come last so they don't shadow others; the pause menu open blocks the fire button."
   },
   "func _build_game_hud": {
-   "hash": "32ccd93ffd8d",
+   "hash": "bb7bdffbded6",
    "role": "Builds the HUD: the 2D-made hud scene bound to proxies for the 3D game, plus the bottom-right icons for inventory, map and guide. A coroutine, over several loading steps.",
-   "how": "Adds the ship proxy and map mirror; then, a `_stage` apart, instantiates hud.tscn, adds it, binds it (toolbar slots to `_use_slot`, the gauge your hull's outline from the proxy's sprite, the click-to-fly hint and mining panel hidden), and places three icon buttons with their keys.",
-   "why": "Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for. Made, added and bound in one frame was 35 ms.",
-   "change": "Called once by cw_base, which awaits it. `hud2d` is set only once the HUD is made, so nothing may read it before the build gets past this. Add icons to the `icons` list (name, icon, label, key, tip, action); spacing is 56 px."
+   "how": "Adds the ship proxy and map mirror; then, a `_stage` apart, instantiates hud.tscn, adds it, binds it (toolbar slots to `_use_slot`, the gauge your hull's outline from the proxy's sprite, the click-to-fly hint and mining panel hidden), and places three icon buttons, each named by its action's {key:...} token (computer, sector_map, help) for its tooltip and the key over it.",
+   "why": "Reusing the HUD keeps one theme across the game; the proxies give it the data shapes it was written for. Made, added and bound in one frame was 35 ms. Keys as tokens follow a rebind.",
+   "change": "Called once by cw_base, which awaits it. `hud2d` is set only once the HUD is made, so nothing may read it before the build gets past this. Add icons to the `icons` list (name, icon, label, {key:action} token, tip, action); spacing is 56 px."
   },
   "func within_news": {
    "hash": "8fb7efb5e69a",
@@ -34,11 +34,11 @@
    "change": "The 3000 m threshold decides when you count as near a world."
   },
   "func _hud_icon": {
-   "hash": "de54b48a3b7d",
+   "hash": "60e1c2d8072c",
    "role": "Adds one icon button to the HUD's bottom-right, with its key written above it.",
-   "how": "Dresses a Button with an icon and tooltip, anchors it by offsets from the corner, and adds a cyan outlined label for the key.",
-   "why": "Shows controls without helper text: the key is part of the icon.",
-   "change": "Keep the label at 14 px or more (here 15)."
+   "how": "Dresses a Button with an icon and tooltip, anchors it by offsets from the corner, and adds a cyan outlined label for the key: the action's token kept in a `keyref` meta, its text Keybinds.fill of it (the first key), and `_hud_keys` connected to Keybinds.changed once so the label follows a rebind.",
+   "why": "Shows controls without helper text: the key is part of the icon, and always the one bound now.",
+   "change": "Keep the label at 14 px or more (here 15). Pass an empty key for an icon with no label."
   },
   "func open_map": {
    "hash": "7ea869a58008",
@@ -158,6 +158,20 @@
    "why": "In space or on a station there's no world under you (the user's call: the planet map off there).",
    "change": "MapsPage and the solar map's globe button ask it; widen or narrow the 3 km here.",
    "hash": "d6ed89b0c44a"
+  },
+  "func _attack_button": {
+   "role": "The fire button pressed or let go: capture the mouse, use what's in reach on foot, or pull the trigger.",
+   "how": "A press with the mouse free (and capture allowed) captures it and does nothing else. On foot a press first tries `interact()` (a person, a terminal, a seat, a package) unless the builder's tool is out; failing that the walker's trigger follows the button. Flying, the ship's trigger follows it.",
+   "why": "One handler for the attack action whichever device it's bound to - left mouse by default, a key or a pad button after a rebind - so all of them do the same.",
+   "change": "If interact() sat you in the pilot's seat the walker is gone: keep the `if walker` check after it. New uses of the button go in the walker branch before the trigger.",
+   "hash": "a27c9a1d8a71"
+  },
+  "func _hud_keys": {
+   "role": "Rewrites the key over each HUD icon after a rebind.",
+   "how": "Connected to Keybinds.changed by `_hud_icon`; walks the HUD's labels that carry a `keyref` meta and sets each to Keybinds.fill of its token, the first key only (before \" / \").",
+   "why": "The key labels are made once with the HUD; without this a key rebound in Settings > Controls would show the old one until the next game.",
+   "change": "Only labels with the `keyref` meta are touched - give any new key label one. Safe to call with no HUD yet.",
+   "hash": "f1b51d9cc997"
   }
  }
 }

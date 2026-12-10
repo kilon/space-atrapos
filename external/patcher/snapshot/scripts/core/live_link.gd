@@ -639,7 +639,7 @@ func _try_restart() -> void:
 	var resume := {"why": _restart_why}
 	if scene.scene_file_path == "res://scenes/editor/editor.tscn":
 		if _talos_unsaved():
-			_notice("Live: a change needs a restart - save your edits in Talos (Ctrl+S) and it restarts", WARN)
+			_notice("Live: a change needs a restart - save your edits in Talos (%s) and it restarts" % Keybinds.keys_text("talos_save"), WARN)
 			_restart_at = Time.get_ticks_msec() + 3000
 			return
 		resume["kind"] = "talos"
@@ -651,7 +651,7 @@ func _try_restart() -> void:
 			_restart_at = Time.get_ticks_msec() + 1000   # (landing, jumping: in a moment)
 			return
 		if SaveGame.talos_overlay() != null and _talos_unsaved():
-			_notice("Live: a change needs a restart - save your edits in Talos (Ctrl+S) and it restarts", WARN)
+			_notice("Live: a change needs a restart - save your edits in Talos (%s) and it restarts" % Keybinds.keys_text("talos_save"), WARN)
 			_restart_at = Time.get_ticks_msec() + 3000
 			return
 		if not SaveGame.save_game(scene.get_save_data(), SaveGame.LIVE):
@@ -1138,10 +1138,10 @@ func set_auto_reload(on: bool) -> void:
 # --- The developer menu (Alt + right-click) -----------------------------------------
 
 func _input(event: InputEvent) -> void:
-	var mb := event as InputEventMouseButton
-	if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and mb.alt_pressed:
+	if Keybinds.pressed(event, "inspect"):   # (Alt + right-click - Settings > Controls)
+		var mb := event as InputEventMouseButton
 		get_viewport().set_input_as_handled()
-		open_menu(mb.position)
+		open_menu(mb.position if mb else get_viewport().get_mouse_position())
 
 
 func open_menu(at: Vector2) -> void:

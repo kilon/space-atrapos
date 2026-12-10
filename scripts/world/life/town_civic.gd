@@ -25,7 +25,7 @@ extends RefCounted
 ## and the town's people read the same.
 ## Live: a town built before these were (no "civic_v" meta - or an older VERSION) is rebuilt in place by Cosmos.
 
-const VERSION := 8   # (8: the temple, the palace (king, assembly, baths), lit windows, the spaceport; 7: houses with rooms - hall, living room, kitchen, study, bedrooms, bathrooms - spiral stairs, their households; 6: big houses, big offices, stairs never at a door; 5: the ore buyer's desk and chair; 2: towns on lava worlds rebuilt without their plants; 3: a city's ore buyer's and local pilot's houses; 4: Minoa's wider canals, their vaults and outlet to the rivers)
+const VERSION := 10   # (10: the roofs' parapets solid - open at the grand staircase's head, a slit by a taller wall bridged; 9: the spiral stairs' wells round - their corners filled, nowhere to be caught under the treads; 8: the temple, the palace (king, assembly, baths), lit windows, the spaceport; 7: houses with rooms - hall, living room, kitchen, study, bedrooms, bathrooms - spiral stairs, their households; 6: big houses, big offices, stairs never at a door; 5: the ore buyer's desk and chair; 2: towns on lava worlds rebuilt without their plants; 3: a city's ore buyer's and local pilot's houses; 4: Minoa's wider canals, their vaults and outlet to the rivers)
 const C := 4.0                 # m: the building kit's cell (BuildKit.CELL)
 const PALACE := preload("res://scripts/world/life/town_palace.gd")   # (a city's palace: its people's posts)
 const SEATED := ["king", "politician", "bather_seated"]   # (sat where they are: the sit clip - a seat under them)

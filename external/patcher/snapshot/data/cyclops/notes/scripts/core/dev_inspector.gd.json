@@ -157,11 +157,11 @@
    "change": "New editable types go in its list and in `parse_value`."
   },
   "func _input": {
-   "hash": "43879ee50e69",
-   "role": "Lets Alt+right-click over the game open the developer menu even while the inspector has focus.",
-   "how": "A focused embedded window receives clicks outside it; it forwards Alt+right-clicks to LiveLink's `open_menu` in game-view coordinates.",
+   "hash": "91aa1e9d6cba",
+   "role": "Lets the `inspect` action (Alt + right-click by default) over the game open the developer menu even while the inspector has focus.",
+   "how": "A focused embedded window receives clicks outside it; on `Keybinds.pressed(event, \"inspect\")` it forwards to LiveLink's `open_menu` in game-view coordinates (the mouse's, when the action is a key).",
    "why": "Otherwise the menu would stop working whenever the inspector was focused.",
-   "change": "Keep the position offset: event positions are in the window's own space."
+   "change": "Keep the position offset: event positions are in the window's own space. The binding is Keybinds' - the same action LiveLink checks."
   },
   "func frame_margins": {
    "hash": "cf9255f0729e",

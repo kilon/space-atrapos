@@ -14,8 +14,8 @@ func _pick_part(at: Vector2) -> MeshInstance3D:
 	var best: MeshInstance3D = null
 	var bd := INF
 	for p: MeshInstance3D in parts():
-		if not p.is_visible_in_tree() or (curve_tools and curve_tools.locked(p)):
-			continue   # (hidden, or not selectable: clicks go through it)
+		if not p.is_visible_in_tree() or (curve_tools and curve_tools.locked(p)) or local_out(p):
+			continue   # (hidden - by you or a local view - or not selectable: clicks go through it)
 		var tm: TriangleMesh = p.mesh.generate_triangle_mesh()
 		if tm == null:
 			continue
@@ -34,6 +34,11 @@ func _pick_part(at: Vector2) -> MeshInstance3D:
 var _pick_face := -1   # (the last _pick_part's triangle, in the part's mesh)
 
 
+## Part `p` kept out of sight by a local view (Morpheas's: meta "local_keep" - the nodes it shows): clicks go through it.
+func local_out(p: Node) -> bool:
+	return has_meta("local_keep") and not p in (get_meta("local_keep") as Array)
+
+
 ## What the wheel zooms towards: the model's surface under the mouse, else the point under it at the
 ## depth of the view's centre.
 func _zoom_point(at: Vector2) -> Vector3:
@@ -41,7 +46,7 @@ func _zoom_point(at: Vector2) -> Vector3:
 	var best := INF
 	var hit_at := Vector3.INF
 	for p: MeshInstance3D in parts():
-		if not p.is_visible_in_tree() or p.mesh == null:
+		if not p.is_visible_in_tree() or p.mesh == null or local_out(p):
 			continue
 		var tm: TriangleMesh = p.mesh.generate_triangle_mesh()
 		if tm == null:
@@ -440,7 +445,7 @@ func _auto_select_button() -> Button:
 	b.toggle_mode = true
 	b.pressed.connect(func(): curve_tools.set_edit_kind(3))
 	_auto_btn = b
-	return EditorIcons.dress(b, "m_auto_select", EditorIcons.tip("Auto select", "4",
+	return EditorIcons.dress(b, "m_auto_select", EditorIcons.tip("Auto select", Keybinds.ref("ec_auto"),
 		"Edit mode: a click picks what's under the mouse - a point when it's on one, else an edge\nwhen it's on one, else the face (shown before you click). Shift+click adds; a box picks the\npoints in it, the edges and the faces wholly in it. Points, edges and faces mixed are moved together."))
 
 
@@ -674,8 +679,8 @@ func _view_input(e: InputEvent) -> void:
 			_say("Flying at %.1f m/s - the wheel: faster or slower; Shift: four times as fast." % fly_speed)
 			_show_fly_speed()
 			return
-		if not xf.is_empty() and prop_on and mode == "edit":
-			set_radius(prop_radius * (1.0 / 1.15 if up else 1.15))
+		if (not xf.is_empty() and prop_on and mode == "edit") or (curve_tools and curve_tools.prop_moving()):
+			set_radius(prop_radius * (1.0 / 1.15 if up else 1.15))   # (a mesh's or an ECurve object's vertices moving)
 		else:
 			view.zoom(1.0 / 1.12 if up else 1.12, _zoom_point(mb.position))
 		return
@@ -881,7 +886,7 @@ func _apply_panels() -> void:
 	_max_btn.icon = EditorIcons.get_icon("m_restore" if maximized else "m_maximize")
 	_left_btn.visible = not maximized   # (maximised: no panels to show - the button above brings them back)
 	_right_btn.visible = not maximized
-	_max_btn.tooltip_text = EditorIcons.tip("Restore the view" if maximized else "Maximise the view", "Ctrl+M",
+	_max_btn.tooltip_text = EditorIcons.tip("Restore the view" if maximized else "Maximise the view", Keybinds.ref("ec_maximize"),
 		"Everything back: the panels, the toolbar, Talos's header and rail." if maximized else "The 3D view fills the screen: the side panels, the toolbar and Talos's header and rail hidden.\nAgain: everything back.")
 	if view:
 		view.request()
@@ -1273,17 +1278,17 @@ func mesh_menu_groups(as_mode: String) -> Array:
 	var has := part != null
 	if as_mode == "object":
 		groups.append([
-			["m_tpose", "T-pose" + (" off" if is_tposed() else ""), "Ctrl+T", "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", toggle_tpose, not _rig().is_empty()],
-			["m_weapons", "Hide weapons" if weapons_shown else "Show weapons", "Ctrl+W", "The model's weapons hidden or shown (still saved).", func(): set_weapons(not weapons_shown), not _rig().is_empty()],
-			["m_move", "Move", "G", "Moves the ECurve object with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).", func(): begin_transform("G"), has],
-			["m_rotate", "Turn", "R", "Turns the ECurve object with the mouse (X / Y / Z: about an axis).", func(): begin_transform("R"), has],
-			["m_scale", "Scale", "S", "Scales the ECurve object with the mouse (X / Y / Z: along an axis).", func(): begin_transform("S"), has],
-			["duplicate", "Duplicate ECurve object", "Shift+D", "A copy of the ECurve object, beside it.", duplicate_part, has],
+			["m_tpose", "T-pose" + (" off" if is_tposed() else ""), Keybinds.ref("ec_tpose"), "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", toggle_tpose, not _rig().is_empty()],
+			["m_weapons", "Hide weapons" if weapons_shown else "Show weapons", Keybinds.ref("ec_weapons"), "The model's weapons hidden or shown (still saved).", func(): set_weapons(not weapons_shown), not _rig().is_empty()],
+			["m_move", "Move", Keybinds.ref("ec_move"), "Moves the ECurve object with the mouse (X / Y / Z: along an axis; click keeps, right-click cancels).", func(): begin_transform("G"), has],
+			["m_rotate", "Turn", Keybinds.ref("ec_rotate"), "Turns the ECurve object with the mouse (X / Y / Z: about an axis).", func(): begin_transform("R"), has],
+			["m_scale", "Scale", Keybinds.ref("ec_scale"), "Scales the ECurve object with the mouse (X / Y / Z: along an axis).", func(): begin_transform("S"), has],
+			["duplicate", "Duplicate ECurve object", Keybinds.ref("ec_duplicate"), "A copy of the ECurve object, beside it.", duplicate_part, has],
 			["rename", "Rename ECurve object", "", "Its name, in the panel on the right.", func(): (_fields["name"] as LineEdit).grab_focus(), has],
 			["eye_off" if has and part.visible else "visible", "Hide / show ECurve object", "", "Hides the ECurve object in the view (or shows it again).", func():
 				part.visible = not part.visible; _place_ghosts(); _fill_parts(); view.request(), has],
-			["delete", "Delete ECurve object", "X / Delete", "Removes the ECurve object.", delete_part, has],
-			["m_edit", "Edit mesh", "Tab", "The mesh object's vertices, edges and faces (1 / 2 / 3): extrude, inset, knife, loop cut, bevel...", func(): curve_tools.set_edit_mode(true), is_mesh_object(part)],
+			["delete", "Delete ECurve object", Keybinds.ref("ec_delete"), "Removes the ECurve object.", delete_part, has],
+			["m_edit", "Edit mesh", Keybinds.ref("ec_edit_mode"), "The mesh object's vertices, edges and faces (1 / 2 / 3): extrude, inset, knife, loop cut, bevel...", func(): curve_tools.set_edit_mode(true), is_mesh_object(part)],
 			["m_to_mesh", "Convert to mesh", "", "The ECurve object made a mesh object: it stops following its edges - Tab edits it as a mesh. Undo brings the link back.", func(): curve_tools.unlink_part(), has and part.has_meta("curve_solid")],
 			["m_bind_auto", "Auto-bind to the skeleton", "", "Skins the ECurve object to the character's skeleton: each vertex to its nearest bones - it moves with the animations.", func(): bind_part(), has and _can_bind()],
 			["m_bind_bone", "Bind to bone", "", "Skins the whole ECurve object to one bone (the one picked in the panel, else the nearest) - it moves rigidly with it.", func(): bind_part(null, _picked_bind()), has and _can_bind()],
@@ -1312,59 +1317,59 @@ func mesh_menu_groups(as_mode: String) -> Array:
 		groups.append(mir)
 	else:
 		groups.append([
-			["m_object", "Object mode", "Tab", "Back to whole ECurve objects.", toggle_edit, true],
-			["m_auto_select", "Auto select", "4", "A click picks what's under the mouse: a point, else an edge, else the face.", func(): set_kind(3), true],
-			["m_vertex", "Vertex select", "1", "Pick vertices.", func(): set_kind(0), true],
-			["m_edge", "Edge select", "2", "Pick edges.", func(): set_kind(1), true],
-			["m_face", "Face select", "3", "Pick faces.", func(): set_kind(2), true],
-			["m_sel_all", "Select all", "A", "Selects everything.", func(): select_all(true), true],
-			["m_sel_none", "Select none", "Alt+A", "Clears the selection.", func(): select_all(false), true],
+			["m_object", "Object mode", Keybinds.ref("ec_edit_mode"), "Back to whole ECurve objects.", toggle_edit, true],
+			["m_auto_select", "Auto select", Keybinds.ref("ec_auto"), "A click picks what's under the mouse: a point, else an edge, else the face.", func(): set_kind(3), true],
+			["m_vertex", "Vertex select", Keybinds.ref("ec_vertex"), "Pick vertices.", func(): set_kind(0), true],
+			["m_edge", "Edge select", Keybinds.ref("ec_edge"), "Pick edges.", func(): set_kind(1), true],
+			["m_face", "Face select", Keybinds.ref("ec_face"), "Pick faces.", func(): set_kind(2), true],
+			["m_sel_all", "Select all", Keybinds.ref("ec_select_all"), "Selects everything.", func(): select_all(true), true],
+			["m_sel_none", "Select none", Keybinds.ref("ec_deselect_all"), "Clears the selection.", func(): select_all(false), true],
 			["m_sel_invert", "Invert selection", "", "Selects what isn't, and the other way round.", _invert_selection, true],
-			["m_spherize", "Spherize", "Shift+Alt+S", "The selected points pushed onto a sphere round their middle (the mouse sets how far).", spherize, true],
-			["m_curve", "Curve deform", "V", "A curve along the selection: drag its ends and handles, the points bend with it (Enter keeps).", func(): deform.begin_curve(), true],
-			["m_flatten", "Flatten", "Shift+Alt+F", "The selected points pressed onto their best-fit plane (X / Y / Z: an axis plane; the mouse sets how far).", func(): deform.begin_flatten(), true],
-			["m_sel_material", "Material island", "L", "Every face joined to the selected ones that has the same material (up to where another starts).", func(): select_material_island(), true],
+			["m_spherize", "Spherize", Keybinds.ref("ec_spherize"), "The selected points pushed onto a sphere round their middle (the mouse sets how far).", spherize, true],
+			["m_curve", "Curve deform", Keybinds.ref("ec_curve_deform"), "A curve along the selection: drag its ends and handles, the points bend with it (Enter keeps).", func(): deform.begin_curve(), true],
+			["m_flatten", "Flatten", Keybinds.ref("ec_flatten"), "The selected points pressed onto their best-fit plane (X / Y / Z: an axis plane; the mouse sets how far).", func(): deform.begin_flatten(), true],
+			["m_sel_material", "Material island", Keybinds.ref("ec_select_island"), "Every face joined to the selected ones that has the same material (up to where another starts).", func(): select_material_island(), true],
 			["m_ngons", "Show faces (n-gons)" if view.show_tris else "Show triangles", "", "The wireframe shows the faces - quads and n-gons - or every triangle of them.", func(): set_tris_view(not view.show_tris), true],
 		])
 		var any := not selected_points().is_empty()
 		groups.append([
-			["m_move", "Move", "G", "Moves the selection with the mouse (X / Y / Z: along an axis).", func(): begin_transform("G"), any],
-			["m_rotate", "Turn", "R", "Turns the selection with the mouse.", func(): begin_transform("R"), any],
-			["m_scale", "Scale", "S", "Scales the selection with the mouse.", func(): begin_transform("S"), any],
-			["m_extrude", "Extrude", "E", "Pulls new faces out of the selected ones, then moves them.", func(): extrude(), any],
+			["m_move", "Move", Keybinds.ref("ec_move"), "Moves the selection with the mouse (X / Y / Z: along an axis).", func(): begin_transform("G"), any],
+			["m_rotate", "Turn", Keybinds.ref("ec_rotate"), "Turns the selection with the mouse.", func(): begin_transform("R"), any],
+			["m_scale", "Scale", Keybinds.ref("ec_scale"), "Scales the selection with the mouse.", func(): begin_transform("S"), any],
+			["m_extrude", "Extrude", Keybinds.ref("ec_extrude"), "Pulls new faces out of the selected ones, then moves them.", func(): extrude(), any],
 			["m_subdivide", "Subdivide", "", "Splits the selected faces in four.", subdivide, any],
-			["m_dissolve", "Dissolve", "Ctrl+X", "Points: the faces round each one made one; edges: the faces either side made one; faces: those side by side made one.", dissolve_selected, any],
-			["m_knife", "Knife", "K / Shift+K", "Cuts the faces along a path: click points on the surface, Enter cuts (Shift+K: right through the ECurve object).", func(): begin_knife(), true],
-			["m_merge", "Merge", "M", "Joins the selected points into one at their centre.", merge_selected, any],
-			["delete", "Delete", "X / Delete", "Removes the selection.", delete_selected, any],
+			["m_dissolve", "Dissolve", Keybinds.ref("ec_dissolve"), "Points: the faces round each one made one; edges: the faces either side made one; faces: those side by side made one.", dissolve_selected, any],
+			["m_knife", "Knife", Keybinds.ref("ec_knife") + " / " + Keybinds.ref("ec_knife_through"), "Cuts the faces along a path: click points on the surface, Enter cuts (Shift+K: right through the ECurve object).", func(): begin_knife(), true],
+			["m_merge", "Merge", Keybinds.ref("ec_merge"), "Joins the selected points into one at their centre.", merge_selected, any],
+			["delete", "Delete", Keybinds.ref("ec_delete"), "Removes the selection.", delete_selected, any],
 			["m_flip", "Flip normals", "", "Turns the selected faces the other way.", flip_normals, any],
 			["m_normals", "Recalculate normals", "", "Points the faces outward again and smooths their shading.", recalc_normals, true],
 		])
 		groups.append(mesh_ops.menu_items())   # (duplicate, inset, loop cut, select loop / ring, merge by distance)
 		groups.append([
-			["m_prop", "Proportional editing " + ("off" if prop_on else "on"), "O", "Moving points drags their neighbours along, less the further they are.", func(): _prop_btn.button_pressed = not _prop_btn.button_pressed, true],
-			["m_falloff", "Falloff: " + prop_falloff + " (next)", "Shift+O", "How the pull fades with distance.", func():
+			["m_prop", "Proportional editing " + ("off" if prop_on else "on"), Keybinds.ref("ec_proportional"), "Moving points drags their neighbours along, less the further they are.", func(): _prop_btn.button_pressed = not _prop_btn.button_pressed, true],
+			["m_falloff", "Falloff: " + prop_falloff + " (next)", Keybinds.ref("ec_falloff"), "How the pull fades with distance.", func():
 				_falloff.select((EditMesh.FALLOFFS.find(prop_falloff) + 1) % EditMesh.FALLOFFS.size())
 				prop_falloff = EditMesh.FALLOFFS[_falloff.selected]
 				_say("Falloff: " + prop_falloff), true],
-			["m_connected", "Connected only " + ("off" if prop_connected else "on"), "Alt+O", "Only points joined by edges are pulled.", func(): _connected.button_pressed = not _connected.button_pressed, true],
+			["m_connected", "Connected only " + ("off" if prop_connected else "on"), Keybinds.ref("ec_connected"), "Only points joined by edges are pulled.", func(): _connected.button_pressed = not _connected.button_pressed, true],
 			["m_sym_x", "Symmetry X " + ("off" if sym[0] else "on"), "", "Edits mirror across X.", func(): sym[0] = not sym[0]; _update_ui(), true],
 			["m_sym_y", "Symmetry Y " + ("off" if sym[1] else "on"), "", "Edits mirror across Y.", func(): sym[1] = not sym[1]; _update_ui(), true],
 			["m_sym_z", "Symmetry Z " + ("off" if sym[2] else "on"), "", "Edits mirror across Z.", func(): sym[2] = not sym[2]; _update_ui(), true],
 			["m_symmetrize", "Symmetrize +X to -X", "", "Copies the + side onto the - side.", func(): symmetrize(_sym_axis(), true), true],
 			["m_symmetrize_back", "Symmetrize -X to +X", "", "Copies the - side onto the + side.", func(): symmetrize(_sym_axis(), false), true],
-			["m_symmetrize_topo", "Symmetrize topology", "Ctrl+Shift+M", "Rebuilds the other side as the mirror of the side you've changed: its faces and points too, welded at the seam.", func(): symmetrize_topology(_sym_axis(), true, true), true],
+			["m_symmetrize_topo", "Symmetrize topology", Keybinds.ref("ec_symmetrize_topo"), "Rebuilds the other side as the mirror of the side you've changed: its faces and points too, welded at the seam.", func(): symmetrize_topology(_sym_axis(), true, true), true],
 		])
 	groups.append([
 		["m_move_smart", "Smart axis move", "", "Dragging the selection moves it along its own axis the drag goes.", func(): set_move_mode("smart"), move_mode != "smart"],
 		["m_move_persp", "Perspective move", "", "Dragging the selection moves it over the plane you're looking at, snapping to its axes.", func(): set_move_mode("perspective"), move_mode != "perspective"],
-		["m_gizmo", "Hide the gizmo" if gizmo_on else "Show the gizmo", "Ctrl+G", "The move / turn / scale handles on the selection.", toggle_gizmo, true],
-		["m_frame", "Frame selected", "F", "Centres the view on the selection.", frame_selected, true],
-		["m_frame_all", "Frame all", "Home", "The whole model in view.", frame_all, true],
-		["m_front", "Front view", "Numpad 1", "From the front.", func(): view.set_view("front"), true],
-		["m_side", "Side view", "Numpad 3", "From the right side.", func(): view.set_view("side"), true],
-		["m_top", "Top view", "Numpad 7", "From above.", func(): view.set_view("top"), true],
-		["m_ortho", "Perspective / orthographic", "Numpad 5", "Flat or in perspective.", func(): view.ortho = not view.ortho; view.update_camera(), true],
+		["m_gizmo", "Hide the gizmo" if gizmo_on else "Show the gizmo", Keybinds.ref("ec_gizmo"), "The move / turn / scale handles on the selection.", toggle_gizmo, true],
+		["m_frame", "Frame selected", Keybinds.ref("ec_frame_selected"), "Centres the view on the selection.", frame_selected, true],
+		["m_frame_all", "Frame all", Keybinds.ref("ec_frame_all"), "The whole model in view.", frame_all, true],
+		["m_front", "Front view", Keybinds.ref("ec_view_front"), "From the front.", func(): view.set_view("front"), true],
+		["m_side", "Side view", Keybinds.ref("ec_view_side"), "From the right side.", func(): view.set_view("side"), true],
+		["m_top", "Top view", Keybinds.ref("ec_view_top"), "From above.", func(): view.set_view("top"), true],
+		["m_ortho", "Perspective / orthographic", Keybinds.ref("ec_ortho"), "Flat or in perspective.", func(): view.ortho = not view.ortho; view.update_camera(), true],
 	])
 	# (undo, redo, save, open and the wireframe: on the toolbars, not in this menu)
 	return groups
@@ -1509,19 +1514,21 @@ func set_radius(r: float) -> void:
 		em.restore(xf["snap"])
 		_xf_influence(xf)
 		_xf_update()
+	elif curve_tools and curve_tools.prop_moving():
+		curve_tools.prop_restep()   # (an ECurve object's vertices moving: pulled again with the new reach)
 
 
 ## Flying through the scene: the right button held in the view, W / S forward and back, A / D left and right,
 ## E or R up, Q or F down (as the ship's thrusters), Shift four times as fast; the mouse turns your head, the
 ## wheel sets the speed. (A right drag without them: a pan, as ever; a right click: the menu.)
-const FLY_KEYS := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_R, KEY_F]
 var fly_speed := -1.0   # m/s (-1: from how far the view is from what it looks at)
 
 
 ## The flying speed shown in the view (top, in the middle) - as fast as you go now (Shift: four times).
 func _show_fly_speed() -> void:
-	var sp := _fly_speed() * (4.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
-	var t := "Flying  %s m/s%s   ·   wheel: speed" % [("%.1f" % sp) if sp < 100.0 else ("%d" % roundi(sp)), "  (Shift ×4)" if Input.is_key_pressed(KEY_SHIFT) else ""]
+	var fast := _fly_held("fly_fast")
+	var sp := _fly_speed() * (4.0 if fast else 1.0)
+	var t := "Flying  %s m/s%s   ·   wheel: speed" % [("%.1f" % sp) if sp < 100.0 else ("%d" % roundi(sp)), ("  (%s ×4)" % Keybinds.keys_text("fly_fast")) if fast else ""]
 	if view.fly_text != t:
 		view.fly_text = t
 		view.queue_redraw()
@@ -1542,9 +1549,9 @@ func fly_step(dt: float) -> void:
 			view.fly_text = ""   # (let go: the speed's badge gone)
 			view.queue_redraw()
 		return
-	var mv := Vector3(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)),
-		float(Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_R)) - float(Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_F)),
-		float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
+	var mv := Vector3(float(_fly_held("fly_right")) - float(_fly_held("fly_left")),
+		float(_fly_held("fly_up")) - float(_fly_held("fly_down")),
+		float(_fly_held("fly_back")) - float(_fly_held("fly_forward")))
 	if mv == Vector3.ZERO:
 		return
 	if _drag != "fly":
@@ -1553,21 +1560,28 @@ func fly_step(dt: float) -> void:
 	_show_fly_speed()
 	var b := view.cam.global_basis
 	var step := (b.x * mv.x + b.z * mv.z).normalized() * Vector2(mv.x, mv.z).length() + Vector3.UP * mv.y
-	view.target += step.normalized() * _fly_speed() * (4.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0) * minf(dt, 0.05)
+	view.target += step.normalized() * _fly_speed() * (4.0 if _fly_held("fly_fast") else 1.0) * minf(dt, 0.05)
 	view.update_camera()
+
+
+## A flight action held (Keybinds' "Talos - ECurves flight": rebindable).
+func _fly_held(id: String) -> bool:
+	return InputMap.has_action(id) and Input.is_action_pressed(id)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed or not is_visible_in_tree():
 		return
-	if k.keycode in FLY_KEYS and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (_rpress.x >= 0 or _drag == "pan" or _drag == "fly"):
+	if _fly_key(k) and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and (_rpress.x >= 0 or _drag == "pan" or _drag == "fly"):
 		get_viewport().set_input_as_handled()   # (flying: the keys are the flight's, not the shortcuts')
 		return
 	var f := get_viewport().gui_get_focus_owner()
 	if f is LineEdit or f is TextEdit:
 		return
-	if k.echo and not k.keycode in [KEY_Z, KEY_Y]:
+	var undo_key := Keybinds.pressed_repeat(k, "talos_undo")
+	var redo_key := Keybinds.pressed_repeat(k, "talos_redo")
+	if k.echo and not (undo_key or redo_key):
 		return
 	if mesh_ops.key(k):   # (an inset's typed width, the loop cut's Esc)
 		get_viewport().set_input_as_handled()
@@ -1577,182 +1591,175 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	var handled := true
 	var kc := k.keycode
-	if k.ctrl_pressed:
-		match kc:
-			KEY_Z:
-				if not knife.is_empty():
-					knife_back()
-				elif k.shift_pressed:
-					redo()
-				else:
-					undo()
-			KEY_Y: redo()
-			KEY_X:
-				if em:
-					dissolve_selected()
-				else:
-					handled = false
-			KEY_S:
-				if k.shift_pressed:
-					save_as()
-				else:
-					save()
-			KEY_N: _ask_unsaved(func(): new_model())
-			KEY_G: toggle_gizmo()
-			KEY_R:
-				if em:
-					mesh_ops.begin_loopcut()
-				else:
-					handled = false
-			KEY_M:
-				if k.shift_pressed and em:
-					symmetrize_topology(_sym_axis(), true, true)
-				else:
-					set_maximized(not maximized)
-			KEY_BRACKETLEFT: set_left_panel(not left_shown)
-			KEY_BRACKETRIGHT: set_right_panel(not right_shown)
-			KEY_T: toggle_tpose()
-			KEY_W:
-				if k.shift_pressed:
-					toggle_wire()
-				else:
-					set_weapons(not weapons_shown)
-			KEY_O: _import()
-			KEY_KP_1: view.set_view("front", true)
-			KEY_KP_3: view.set_view("side", true)
-			KEY_KP_7: view.set_view("top", true)
-			_: handled = false
+	# (the shortcuts are Keybinds actions - Settings > Controls, "Talos - ECurves" and "... operation"; what stays
+	# fixed: a running knife's or transform's Enter / Space / Esc / Backspace, and the typed 0-9 of a spherize / flatten)
+	if undo_key:
+		if not knife.is_empty():
+			knife_back()
+		else:
+			undo()
+	elif redo_key:
+		redo()
 	elif not knife.is_empty():
-		match kc:
-			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: knife_confirm()
-			KEY_ESCAPE:
-				knife_cancel()
-				_say("Knife stopped.")
-			KEY_BACKSPACE: knife_back()
-			KEY_K: begin_knife(k.shift_pressed)   # (again: start over)
-			_: handled = false
+		if kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			knife_confirm()
+		elif kc == KEY_ESCAPE:
+			knife_cancel()
+			_say("Knife stopped.")
+		elif kc == KEY_BACKSPACE:
+			knife_back()
+		elif Keybinds.pressed(k, "ec_knife") or Keybinds.pressed(k, "ec_knife_through"):
+			begin_knife(Keybinds.pressed(k, "ec_knife_through"))   # (again: start over)
+		else:
+			handled = false
 	elif not xf.is_empty():
-		match kc:
-			KEY_X, KEY_Y, KEY_Z:
-				var a := kc - KEY_X
-				xf["axis"] = -1 if xf["axis"] == a else a
-				xf["dir"] = Vector3.ZERO
-				_xf_update()
-			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: confirm_transform()
-			KEY_ESCAPE: _cancel_xf()
-			KEY_PAGEUP: set_radius(prop_radius * 1.15)
-			KEY_PAGEDOWN: set_radius(prop_radius / 1.15)
-			KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
-				if xf.get("kind", "") in ["SPH", "FLT"]:
-					xf["sph_f" if xf["kind"] == "SPH" else "flt_f"] = 1.0 if kc == KEY_0 else float(kc - KEY_0) / 10.0   # (1-9: 10-90%, 0: all the way)
-					_xf_update()
-				else:
-					handled = false
-			_: handled = false
+		var a := _xf_axis(k)
+		if a >= 0:
+			xf["axis"] = -1 if xf["axis"] == a else a
+			xf["dir"] = Vector3.ZERO
+			_xf_update()
+		elif kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			confirm_transform()
+		elif kc == KEY_ESCAPE:
+			_cancel_xf()
+		elif Keybinds.pressed_repeat(k, "ec_radius_more"):
+			set_radius(prop_radius * 1.15)
+		elif Keybinds.pressed_repeat(k, "ec_radius_less"):
+			set_radius(prop_radius / 1.15)
+		elif kc >= KEY_0 and kc <= KEY_9 and xf.get("kind", "") in ["SPH", "FLT"]:
+			xf["sph_f" if xf["kind"] == "SPH" else "flt_f"] = 1.0 if kc == KEY_0 else float(kc - KEY_0) / 10.0   # (1-9: 10-90%, 0: all the way)
+			_xf_update()
+		else:
+			handled = false
 	else:
-		match kc:
-			KEY_TAB: curve_tools.toggle_edit_mode()   # (Object mode <-> Edit mode: the picked solids' vertices, edges, faces)
-			KEY_F2:
-				if mode == "object":
-					curve_tools.rename_selected()
-				else:
-					handled = false
-			KEY_K:
-				if mode == "edit" or is_mesh_object(part):
-					begin_knife(k.shift_pressed)   # (a mesh object in Object mode: says Tab first)
-				else:
-					handled = false
-			KEY_G: begin_transform("G")
-			KEY_R: begin_transform("R")
-			KEY_S:
-				if k.shift_pressed and k.alt_pressed:
-					spherize()
-				else:
-					begin_transform("S")
-			KEY_1, KEY_2, KEY_3, KEY_4:
-				if curve_tools.ec_edit:
-					curve_tools.set_edit_kind(kc - KEY_1)
-				elif mode == "edit" or is_mesh_object(part):
-					curve_tools.set_edit_kind(kc - KEY_1)   # (a mesh object's Edit mode - into it first)
-				else:
-					handled = false
-			KEY_L:
-				if em:
-					select_material_island()
-			KEY_E:
-				if em:
-					extrude()
-			KEY_M:
-				if em and k.alt_pressed:
-					mesh_ops.merge_by_distance()
-				elif em:
-					merge_selected()
-			KEY_I:
-				if em:
-					mesh_ops.begin_inset()
-				else:
-					handled = false
-			KEY_A:
-				if curve_tools.ec_edit and not k.shift_pressed:
-					curve_tools.edit_select_all(not k.alt_pressed)
-				elif em:
-					select_all(not k.alt_pressed)
-				elif k.shift_pressed:
-					add_primitive("box")
-			KEY_D:
-				if k.shift_pressed and mode == "object":
-					duplicate_part()
-				elif k.shift_pressed and em:
-					mesh_ops.duplicate_selection()
-				else:
-					handled = false
-			KEY_X, KEY_DELETE:
-				if em:
-					delete_selected()
-				else:
-					delete_part()
-			KEY_O:
-				if k.shift_pressed:
-					_falloff.select((EditMesh.FALLOFFS.find(prop_falloff) + 1) % EditMesh.FALLOFFS.size())
-					prop_falloff = EditMesh.FALLOFFS[_falloff.selected]
-					_say("Falloff: " + prop_falloff)
-				elif k.alt_pressed:
-					_connected.button_pressed = not _connected.button_pressed
-				else:
-					_prop_btn.button_pressed = not _prop_btn.button_pressed
-					_say("Proportional editing " + ("on" if prop_on else "off"))
-			KEY_KP_1: view.set_view("front")
-			KEY_KP_3: view.set_view("side")
-			KEY_KP_7: view.set_view("top")
-			KEY_KP_5:
-				view.ortho = not view.ortho
-				view.update_camera()
-			KEY_F, KEY_KP_PERIOD:
-				if kc == KEY_F and k.shift_pressed and k.alt_pressed:
-					deform.begin_flatten()
-				else:
-					frame_selected()
-			KEY_V:
-				if em:
-					deform.begin_curve()
-				else:
-					handled = false
-			KEY_HOME: frame_all()
-			KEY_F1: EditorDocs.open(self, "mesh", EditorDocs.FILE)
-			KEY_ESCAPE:
-				if _drag == "box":
-					_drag = ""
-					view.box = Rect2()
-					view.queue_redraw()
-				elif not embedded:
-					get_viewport().set_input_as_handled()
-					TalosNav.go(get_tree(), "menu", guard)
-					return
-				else:
-					handled = false
-			_: handled = false
+		handled = _plain_key(k)
+		if handled and not is_inside_tree():
+			return   # (left Talos)
 	if handled:
 		get_viewport().set_input_as_handled()
+
+
+## A key that moves the flight (the "Talos - ECurves flight" actions; any modifiers - Shift speeds it).
+func _fly_key(k: InputEventKey) -> bool:
+	for id in ["fly_forward", "fly_back", "fly_left", "fly_right", "fly_up", "fly_down"]:
+		if InputMap.has_action(id) and k.is_action(id, false):
+			return true
+	return false
+
+
+## The axis a running move / turn / scale is held to by this key (-1: none).
+func _xf_axis(k: InputEventKey) -> int:
+	for i in 3:
+		if Keybinds.pressed(k, ["ec_axis_x", "ec_axis_y", "ec_axis_z"][i]):
+			return i
+	return -1
+
+
+## The shortcuts with nothing running (no knife, no transform): true when one was used.
+func _plain_key(k: InputEventKey) -> bool:
+	var p := func(id: String) -> bool: return Keybinds.pressed(k, id)
+	if p.call("talos_save"): save()
+	elif p.call("ec_save_as"): save_as()
+	elif p.call("talos_new"): _ask_unsaved(func(): new_model())
+	elif p.call("ec_import"): _import()
+	elif p.call("ec_gizmo"): toggle_gizmo()
+	elif p.call("ec_maximize"): set_maximized(not maximized)
+	elif p.call("ec_left_panel"): set_left_panel(not left_shown)
+	elif p.call("ec_right_panel"): set_right_panel(not right_shown)
+	elif p.call("ec_tpose"): toggle_tpose()
+	elif p.call("ec_weapons"): set_weapons(not weapons_shown)
+	elif p.call("ec_wire"): toggle_wire()
+	elif p.call("ec_dissolve") and em: dissolve_selected()
+	elif p.call("ec_loop_cut") and em: mesh_ops.begin_loopcut()
+	elif p.call("ec_symmetrize_topo") and em: symmetrize_topology(_sym_axis(), true, true)
+	elif p.call("ec_view_front"): view.set_view("front")
+	elif p.call("ec_view_back"): view.set_view("front", true)
+	elif p.call("ec_view_side"): view.set_view("side")
+	elif p.call("ec_view_side2"): view.set_view("side", true)
+	elif p.call("ec_view_top"): view.set_view("top")
+	elif p.call("ec_view_bottom"): view.set_view("top", true)
+	elif p.call("ec_ortho"):
+		view.ortho = not view.ortho
+		view.update_camera()
+	elif p.call("ec_edit_mode"): curve_tools.toggle_edit_mode()   # (Object mode <-> Edit mode: the picked objects' vertices, edges, faces)
+	elif p.call("ec_rename") and mode == "object": curve_tools.rename_selected()
+	elif (p.call("ec_knife") or p.call("ec_knife_through")) and (mode == "edit" or is_mesh_object(part)):
+		begin_knife(p.call("ec_knife_through"))   # (a mesh object in Object mode: says Tab first)
+	elif p.call("ec_move"): begin_transform("G")
+	elif p.call("ec_rotate"): begin_transform("R")
+	elif p.call("ec_scale"): begin_transform("S")
+	elif p.call("ec_spherize"): spherize()
+	elif p.call("ec_flatten"): deform.begin_flatten()
+	elif _select_kind(k) >= 0 and (curve_tools.ec_edit or mode == "edit" or is_mesh_object(part)):
+		curve_tools.set_edit_kind(_select_kind(k))   # (a mesh object's Edit mode - into it first)
+	elif p.call("ec_select_island"):
+		if em:
+			select_material_island()
+	elif p.call("ec_extrude"):
+		if em:
+			extrude()
+	elif p.call("ec_merge_distance"):
+		if em:
+			mesh_ops.merge_by_distance()
+	elif p.call("ec_merge"):
+		if em:
+			merge_selected()
+	elif p.call("ec_inset") and em: mesh_ops.begin_inset()
+	elif p.call("ec_select_all") or p.call("ec_deselect_all"):
+		var on: bool = p.call("ec_select_all")
+		if curve_tools.ec_edit:
+			curve_tools.edit_select_all(on)
+		elif em:
+			select_all(on)
+		elif mode == "object":   # (Object mode, as Blender's: every object shown and pickable - or none)
+			if on:
+				select_parts(parts().filter(func(q): return q.is_visible_in_tree()))
+			else:
+				select_part(null)
+	elif p.call("ec_add_box"):
+		if not em and not curve_tools.ec_edit:
+			add_primitive("box")
+	elif p.call("ec_duplicate") and mode == "object": duplicate_part()
+	elif p.call("ec_duplicate") and em: mesh_ops.duplicate_selection()
+	elif p.call("ec_delete"):
+		if em:
+			delete_selected()
+		else:
+			delete_part()
+	elif p.call("ec_falloff"):
+		_falloff.select((EditMesh.FALLOFFS.find(prop_falloff) + 1) % EditMesh.FALLOFFS.size())
+		prop_falloff = EditMesh.FALLOFFS[_falloff.selected]
+		_say("Falloff: " + prop_falloff)
+	elif p.call("ec_connected"): _connected.button_pressed = not _connected.button_pressed
+	elif p.call("ec_proportional"):
+		_prop_btn.button_pressed = not _prop_btn.button_pressed
+		_say("Proportional editing " + ("on" if prop_on else "off"))
+	elif p.call("ec_frame_selected"): frame_selected()
+	elif p.call("ec_curve_deform") and em: deform.begin_curve()
+	elif p.call("ec_frame_all"): frame_all()
+	elif p.call("help"): EditorDocs.open(self, "mesh", EditorDocs.FILE)
+	elif p.call("talos_back"):
+		if _drag == "box":
+			_drag = ""
+			view.box = Rect2()
+			view.queue_redraw()
+		elif not embedded:
+			get_viewport().set_input_as_handled()
+			TalosNav.go(get_tree(), "menu", guard)
+		else:
+			return false
+	else:
+		return false
+	return true
+
+
+## The select kind this key picks (0 vertices, 1 edges, 2 faces, 3 auto; -1: none).
+func _select_kind(k: InputEventKey) -> int:
+	var ids := ["ec_vertex", "ec_edge", "ec_face", "ec_auto"]
+	for i in ids.size():
+		if Keybinds.pressed(k, ids[i]):
+			return i
+	return -1
 
 
 # --- the gizmo -------------------------------------------------------------------
@@ -1772,7 +1779,7 @@ func toggle_gizmo() -> void:
 	c.set_value("mesh", "gizmo", gizmo_on)
 	c.save(LAYOUT)
 	_sync_gizmo()
-	_say("Gizmo " + ("shown." if gizmo_on else "hidden (Ctrl+G shows it)."))
+	_say("Gizmo " + ("shown." if gizmo_on else "hidden (%s shows it)." % Keybinds.keys_text("ec_gizmo")))
 
 
 ## The gizmo at the selection: the part (object mode) or the selected points' middle (edit

@@ -30,11 +30,11 @@
    "change": "Any other global the screen sets must be reset here too."
   },
   "func _build": {
-   "hash": "3586d181075d",
+   "hash": "9e1420b2e0db",
    "role": "Builds the screen: a header with the mod picker and actions, the tab bar, one page per tab and a status line.",
-   "how": "Uses UI and TalosNav helpers; the FILES page is built now, the tool pages are empty holders filled on first visit.",
+   "how": "Uses UI and TalosNav helpers; buttons name their keys by action (`Keybinds.ref(\"talos_new\" / \"mod_test\" / \"talos_back\")`); the FILES page is built now, the tool pages are empty holders filled on first visit.",
    "why": "Building the heavy editors only when their tab opens keeps the screen quick to open.",
-   "change": "Add header buttons with `_btn` (icon, keys and help); Export is hidden on the web build."
+   "change": "Add header buttons with `_btn` (icon, `Keybinds.ref` of its action, help); Export is hidden on the web build."
   },
   "func _add_page": {
    "hash": "8f45896b42bb",
@@ -252,9 +252,9 @@
    "change": "Clear `_code` with it so saves do nothing."
   },
   "func open_file": {
-   "hash": "4943481d5f20",
+   "hash": "9bfefe4e4873",
    "role": "Opens a mod's file on the right, with what can be done with it.",
-   "how": "Reads through `EditTarget.read_path`: text in a code editor with Save / Revert and a check note; pictures shown with Replace; models with \"Model it\"; sounds with Play; anything else by size.",
+   "how": "Reads through `EditTarget.read_path`: text in a code editor with Save (its key the `talos_save` action's) / Revert and a check note; pictures shown with Replace; models with \"Model it\"; sounds with Play; anything else by size.",
    "why": "Each kind gets the right tool without leaving the editor.",
    "change": "Add a branch for a new kind; keep `dirty` reset and `_open` set first."
   },
@@ -266,9 +266,9 @@
    "change": "Relies on Morpheas's `open_model`."
   },
   "func _code_edit": {
-   "hash": "9545eed52c5e",
+   "hash": "0ff36f192618",
    "role": "A code editor set up for one file kind: line numbers, highlighting, keywords.",
-   "how": "Builds a CodeEdit with a monospace system font, a CodeHighlighter with strings, comments per language and keyword lists for GDScript, shaders and JSON.",
+   "how": "Builds a CodeEdit (its tip naming the save key by `Keybinds.ref`) with a monospace system font, a CodeHighlighter with strings, comments per language and keyword lists for GDScript, shaders and JSON.",
    "why": "Simple highlighting makes mod files readable without the full Proteas editor.",
    "change": "Note it uses a system monospace font, not the project's Hack (`NeonTheme.code_font`) used by the other code editors; switch it there to match. Keep text 14 px or more."
   },
@@ -343,11 +343,11 @@
    "change": "Keep the signature `guard(next)` - it's the shared convention."
   },
   "func _unhandled_input": {
-   "hash": "a975b38846a8",
-   "role": "The screen's keys: Ctrl+S save, Ctrl+N new mod, F5 test, F1 docs, Esc back.",
-   "how": "Handles key presses not used by a focused control.",
-   "why": "Shortcuts match the tooltips.",
-   "change": "Ctrl+S and Esc apply only on the FILES tab, so embedded tools keep theirs."
+   "hash": "86e2e2315292",
+   "role": "The screen's keys: save, new mod, test in game, help, back.",
+   "how": "Fresh key presses not used by a focused control, checked against Keybinds' actions (`talos_save`, `talos_new`, `mod_test`, `help`, `talos_back`).",
+   "why": "Shortcuts match the tooltips, and the player can rebind them in Settings > Controls.",
+   "change": "Save and back apply only on the FILES tab, so embedded tools keep theirs. A new key is a new action in Keybinds (the Talos - Mods group)."
   },
   "func _say": {
    "hash": "da2806dfd152",

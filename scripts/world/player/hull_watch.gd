@@ -56,6 +56,7 @@ static func _swap(ship: Node, out: Dictionary) -> void:
 				if t >= 0:
 					Jobs.wait(t)
 				EmpireHulls._cache.erase(k)
+		_rehull_all(ship)
 		return
 	CosmosShip._arrays = out["hull"]
 	MinoanShip._entry = {}
@@ -72,6 +73,12 @@ static func _swap(ship: Node, out: Dictionary) -> void:
 			rig["full"] = ms["full"]
 			rig["core"] = ms["core"]
 			rig["body"] = body
+			if ms.has("lay"):
+				rig["lay"] = ms["lay"]   # (its thrusters' places with it)
+			var puffs := hull.get_node_or_null("Rcs")
+			if puffs:
+				hull.remove_child(puffs)
+				puffs.queue_free()
 		var win := hull.get_node_or_null("Windows") as MeshInstance3D
 		if win:
 			win.mesh = ms["glass"]
@@ -91,3 +98,16 @@ static func _swap(ship: Node, out: Dictionary) -> void:
 			if t >= 0:
 				Jobs.wait(t)
 			EmpireHulls._cache.erase(k)
+	_rehull_all(ship)
+
+
+## The ships flying now (Cosmos.npc_ships) given their designs' new hulls (CosmosNpcShip.rehull: each when its build's
+## in and it's in the air).
+static func _rehull_all(ship: Node) -> void:
+	var c: Variant = ship.get("cosmos")
+	var list: Variant = c.get("npc_ships") if c is Object and is_instance_valid(c) else null
+	if not list is Array:
+		return
+	for x in list:
+		if is_instance_valid(x) and (x as Object).has_method("rehull"):
+			(x as Object).set_meta("rehull", true)

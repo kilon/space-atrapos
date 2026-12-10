@@ -18,9 +18,9 @@
    "change": "Option lists that come from the game (`CosmosMonster.KINDS`, `CosmosFauna.SPECIES`) update themselves, and so do the characters' and the weapons' lists (Stage3D.characters, build.gd GEAR). Morpheas calls it through `reload_adapters`."
   },
   "func custom": {
-   "hash": "83e69f93a591",
+   "hash": "272a5bf5df42",
    "role": "Turns one of your assets into an adapter; a copied kit (\"kit\", \"from\") previews like its original.",
-   "how": "By default it builds through CustomAssets; for a kit copy it takes the original's build, params and empires but points `source` at your kit file.",
+   "how": "By default it builds through CustomAssets; for a kit copy it takes the original's build and empires, its params at the copy's own PARAMS values (copy_defaults - a Fighter duplicated opens a Fighter), and points `source` at your kit file.",
    "why": "Lets you copy a game generator, edit the copy and see it exactly as the original would build it.",
    "change": "Keys come from data/assets.json (CustomAssets); `kit_of` names the original."
   },
@@ -321,6 +321,13 @@
    "why": "The preview opens on it (the weapon ready: unfolded, undrawn), and picking it after another clip puts every piece back - an empty clip would leave them where the last one did.",
    "change": "The scene's own library is never changed (a copy). Called after the player's in the model (its root node resolves the skeleton's path).",
    "hash": "d73939aa39ad"
+  },
+  "func copy_defaults": {
+   "role": "A copied asset's own PARAMS read from its script ({name: [value, ...]}).",
+   "how": "Finds `const PARAMS := ` in the file's text (through EditTarget, so a mod's copy) and parses up to the first blank line with str_to_var.",
+   "why": "Listing the assets mustn't load scripts (a kit would compile, and a broken one would error); the copy writes PARAMS with var_to_str, so it reads back.",
+   "change": "If ASSET_OF_KIT's PARAMS layout changes (morpheas_new.gd), keep it one var_to_str value followed by a blank line.",
+   "hash": "21dce6c9369a"
   }
  }
 }

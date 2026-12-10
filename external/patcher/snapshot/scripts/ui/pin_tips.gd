@@ -76,7 +76,7 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	# Typing hides the tooltip that's waiting or showing (pinned ones stay).
-	if event is InputEventKey and event.pressed and not (event as InputEventKey).keycode == KEY_F1:
+	if event is InputEventKey and event.pressed and not Keybinds.pressed(event, "help"):
 		var f := get_viewport().gui_get_focus_owner()
 		if f is LineEdit or f is TextEdit:
 			_hide()
@@ -105,7 +105,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var k := event as InputEventKey
 	var f1: Callable = _scope.f1_page if _scope and is_instance_valid(_scope) else Callable()
-	if f1.is_valid() and k and k.pressed and not k.echo and k.keycode == KEY_F1:
+	if f1.is_valid() and k and k.pressed and not k.echo and Keybinds.pressed(k, "help"):
 		var page: String = f1.call()
 		if page != "":
 			EditorDocs.open(self, page, book)
@@ -354,6 +354,8 @@ func _process(delta: float) -> void:
 			if not is_instance_valid(sc) or not (sc as Control).is_visible_in_tree():
 				n.queue_free()
 	var tip := _hovered_tip()
+	if tip.contains("{key"):
+		tip = Keybinds.fill(tip)   # (a shortcut named by its action: its key now - rebound in Settings > Controls, read right)
 	_pick_scope()
 	if _used != null and (not is_instance_valid(_used) or _src != _used or tip == ""):
 		if not _busy():
@@ -496,6 +498,8 @@ static func parse(tip: String) -> Array:
 	if i >= 0 and head.ends_with("]"):
 		keys = head.substr(i + 7, head.length() - i - 8)
 		head = head.substr(0, i)
+	if keys.contains("{key"):
+		keys = Keybinds.fill(keys)
 	return [head.strip_edges(), keys, lines[1] if lines.size() > 1 else ""]
 
 

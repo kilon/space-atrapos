@@ -58,16 +58,16 @@
    "change": "The index must be valid for `SERVICES`/`TABS`; Cosmos passes the terminal's number."
   },
   "func _unhandled_input": {
-   "hash": "281b6f7cb5f7",
-   "role": "Handles the menu's keys: undock, the market's own keys, Esc and number keys.",
-   "how": "Ignored while the Esc menu is on top; undock is checked first, then the market page's `handle_key`, then Esc, then 1-9 in tabbed mode.",
+   "hash": "bac34f0ae075",
+   "role": "Handles the menu's keys: undock, the market's own keys, Esc and the toolbar slot keys.",
+   "how": "Ignored while the Esc menu is on top; the undock action is checked first (`Keybinds.pressed`), then the market page's `handle_key`, then Esc (ui_cancel), then `Keybinds.slot_pressed` (1-9 by default) in tabbed mode.",
    "why": "The order matters: Shift+D undocks before the market sees D, and the market gets its keys before Esc.",
    "change": "A new page with its own keys: give it a `handle_key` and ask it here like the market."
   },
   "func _build": {
-   "hash": "4c28d2907661",
+   "hash": "e1116ebe2640",
    "role": "Builds the menu's frame once: header (dockmaster, title, credits), tab bar, scrolling page area and footer.",
-   "how": "Uses UI.modal and the theme's helpers, dresses each tab with an icon and tip, and connects data, missions and text-scale changes to refreshes.",
+   "how": "Uses UI.modal and the theme's helpers, dresses each tab with an icon and tip, and connects data, missions and text-scale changes to refreshes. The footer's key line is filled by `_update_keys_hint` and follows `Keybinds.changed`; the Close / Undock tooltips name their keys by `Keybinds.ref` (menu_back, undock).",
    "why": "Pages are rebuilt often, the frame never; keeping it fixed is cheaper and keeps focus and scroll sane.",
    "change": "Add a tab: extend `tab_info` in the same order as `TABS`. The footer's button text differs in single mode."
   },
@@ -77,9 +77,9 @@
    "change": "Set by `_update_keys_hint`; keep it in `_build`'s footer."
   },
   "func _update_keys_hint": {
-   "hash": "d68ecb6261ee",
+   "hash": "37f124735472",
    "role": "Writes the footer's key help, with the player's own bindings.",
-   "how": "Single mode gets the terminal text; tabbed mode reads the current keys from Keybinds.",
+   "how": "A `{key:...}` template filled by `Keybinds.fill` (slots, menu_back, help); tabbed mode adds the first key of menu_tab_prev / menu_tab_next / undock from `Keybinds.keys_text`. Single mode gets the terminal text.",
    "why": "Connected to `Keybinds.changed`, so a rebind in Settings shows at once.",
    "change": "Change the wording here; keep the key names coming from Keybinds, not typed in."
   },
@@ -424,16 +424,16 @@
    "change": "Reset by being out of range."
   },
   "func _page_shipyard": {
-   "hash": "33e9afdc7074",
+   "hash": "ab5119cb290c",
    "role": "The shipyard: this empire's ships and the independents' by class (and other empires' you're a friend of) - the one picked in 3D above (the showcase), cards below with stats against yours and the price after trade-in, or, locked, the standing it needs.",
    "how": "Groups Shipyard.for_sale + Shipyard.abroad by class, makes class tabs, picks the ship to show (meta \"yard_pick\" if it's in this class, else yours, else the cheapest), adds the showcase, then a card per ship (its 3D model drawn once as its picture - AssetView.icon; a click shows it above) with deltas and a buy button - or, where Shipyard.can_fly says no, the standing it needs in red (Shipyard.standing_text) and no button - and lights the pick.",
    "why": "Comparisons make choosing a ship a decision; seeing its hull in 3D shows what you buy; a locked card shows what to earn.",
-   "change": "Ships for sale, prices and gates come from Shipyard and EnemyTypes; their 3D hulls from AssetView.ModelSource.ship_spec (ShipDesigns.hull_of). State lives in metas (yard_pick, yard_view, yard_info, yard_cards): the menu is alive while you shop."
+   "change": "Ships for sale, prices and gates come from Shipyard and EnemyTypes; their 3D hulls from AssetView.ModelSource.ship_spec (ShipDesigns.hull_of). State lives in metas (yard_pick, yard_view, yard_info, yard_cards): the menu is alive while you shop. 'No ship yet' is shown only while you have none and have bought none (ship_value 0): one just bought is yours before the menu closes."
   },
   "func _buy_ship": {
-   "hash": "05930b11f0a5",
+   "hash": "ece8878d45a8",
    "role": "Buys a new ship, trading in the old and moving what fits.",
-   "how": "Refuses a design you lack the standing for (Shipyard.can_fly), pays the difference, sets the class, refits weapons, keeps equipment and modules that fit each area, sells the rest at 80%, and repairs and recharges.",
+   "how": "Refuses a design you lack the standing for (Shipyard.can_fly), pays the difference, sets the class, refits weapons, keeps equipment and modules that fit each area, sells the rest at 80%, and repairs and recharges. Your first (no ship, nothing paid for one) logs as your first - nothing traded in.",
    "why": "Nothing you own is silently lost.",
    "change": "Trade-in and refunds come from Shipyard and Hardpoints.refit. Your first ship is brought in by Cosmos `_bought_first_ship` when the menu closes."
   },

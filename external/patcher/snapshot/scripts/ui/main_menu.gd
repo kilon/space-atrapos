@@ -56,7 +56,7 @@ func _ready() -> void:
 	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
 
 	%StartButton.tooltip_text = "Back to your game, where you left it." if overlay else "A new game: a new galaxy charted, and you on foot on Amnissos with no ship yet."
-	%SaveButton.tooltip_text = "Saves your game into one of the slots (pick it on the next page). F5 quicksaves at any time."
+	%SaveButton.tooltip_text = "Saves your game into one of the slots (pick it on the next page). {key:quicksave} quicksaves at any time."
 	%LoadButton.tooltip_text = "Pick a save to load: the quicksave, the autosave or a numbered slot."
 	%SettingsButton.tooltip_text = "Display, text size, sound, controls (keys and gamepad) and game options."
 	%QuitToMenuButton.tooltip_text = "Leaves this game for the title screen (unsaved progress since your last save is lost)."
@@ -86,7 +86,7 @@ func _ready() -> void:
 	var books := Button.new()
 	books.name = "ArchiveButton"
 	books.text = "Archive"
-	books.tooltip_text = "Every book of the game in one place: the pilot's guide, the tutorial, the encyclopedia, the controls, the versions and the Talos manual (F1 anywhere)."
+	books.tooltip_text = "Every book of the game in one place: the pilot's guide, the tutorial, the encyclopedia, the controls, the versions and the Talos manual ({key:help} anywhere)."
 	books.pressed.connect(func(): Archive.open(self, "guide"))
 	books.add_theme_font_size_override("font_size", fs)
 	main_buttons.add_child(books)
@@ -295,6 +295,11 @@ func _warm_talos() -> void:
 	if Settings.on_web() or DisplayServer.get_name() == "headless":
 		return
 	await get_tree().create_timer(3.0).timeout
+	# (and not before the warm-up's game scripts are all in - CosmosWarm loads them on this thread, and a script
+	# compiled on a loader thread holds the compiler: one of theirs waited ~0.6 s behind Morpheas's, a frozen title)
+	var t0 := Time.get_ticks_msec()
+	while is_inside_tree() and not Engine.has_meta("warm_gs_in") and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().create_timer(0.25).timeout
 	if not is_inside_tree():
 		return
 	for path in [EDITOR_SCENE, TalosNav.SCENES["morpheas"]]:
@@ -438,7 +443,7 @@ func _fill_slots() -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_theme_constant_override("separation", 0)
 		if info.is_empty():
-			text.add_child(UI.label({SaveGame.QUICK: "No quicksave yet (F5)", SaveGame.AUTO: "No autosave yet"}.get(slot, "Empty slot"), 17, UI.TEXT_DIM))
+			text.add_child(UI.label({SaveGame.QUICK: "No quicksave yet (%s)" % Keybinds.keys_text("quicksave"), SaveGame.AUTO: "No autosave yet"}.get(slot, "Empty slot"), 17, UI.TEXT_DIM))
 		else:
 			var sm: Dictionary = info.get("summary", {})
 			var where := str(sm.get("system", "?"))
@@ -1047,13 +1052,20 @@ var _listen_id := ""
 var _listen_slot := 0
 
 
-## Key groups shown under the group before them (Game under Toolbar).
-const SHARED_COLUMN := ["Game"]
+## The Controls page's make-up: a page made before it (its groups side by side, every row built) is made again.
+const CONTROLS_V := 2
+## The groups shown open at first (the game's own); the rest - Talos's tools, Patch Notes... - folded.
+const CONTROLS_OPEN := ["Menus", "Ship and on foot", "Game", "Mouse", "Toolbar", "Everywhere", "Maps"]
 
+
+## The page: a filter on top, then every group of Keybinds.ACTIONS - a heading that folds it (its rows made
+## when it first opens: a few hundred rows at once would be a long frame), its rows under it.
 func _build_controls() -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.name = "ControlsPage"
-	box.add_theme_constant_override("separation", 2)
+	box.set_meta("v", CONTROLS_V)
+	box.set_meta("open", {})
+	box.add_theme_constant_override("separation", 4)
 	var top := HBoxContainer.new()
 	_controls_hint = Label.new()
 	_controls_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1073,108 +1085,249 @@ func _build_controls() -> VBoxContainer:
 	all.pressed.connect(func(): Keybinds.reset(); _sync_controls())
 	top.add_child(all)
 	box.add_child(top)
-	# The groups side by side (Menus | Flight | Toolbar) - as many as the window's width fits, the rest on
-	# the next line (wider than the window, the panel ran off its edges).
-	var cols := HFlowContainer.new()
-	cols.name = "ControlsCols"
-	cols.add_theme_constant_override("h_separation", 28)
-	cols.add_theme_constant_override("v_separation", 12)
-	box.add_child(cols)
-	var col: VBoxContainer = null
-	var group := ""
-	for a in Keybinds.ACTIONS:
-		if a[1] != group:
-			group = a[1]
-			if group in SHARED_COLUMN and col:
-				# (a short group under the one before it, not a column of its own:
-				# three columns fit the window at any text size)
-				var gap := Control.new()
-				gap.custom_minimum_size.y = 8
-				col.add_child(gap)
-			else:
-				col = VBoxContainer.new()
-				col.add_theme_constant_override("separation", 1)   # (rows close together: every action on the page at any text size)
-				cols.add_child(col)
-			var gh := HBoxContainer.new()
-			var gl := Label.new()
-			gl.text = group.to_upper()
-			gl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			gl.add_theme_font_size_override("font_size", 16)
-			gl.add_theme_font_override("font", NeonTheme.heavy_font())
-			gl.add_theme_color_override("font_color", NeonTheme.HEAD)
-			gh.add_child(gl)
-			for t in ["KEY", "ALT KEY", "GAMEPAD", ""]:
-				var tl := Label.new()
-				tl.text = t
-				tl.custom_minimum_size = Vector2(104 if t != "" else 32, 0)
-				tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				tl.add_theme_font_size_override("font_size", 14)
-				tl.add_theme_color_override("font_color", UI.TEXT_DIM)
-				gh.add_child(tl)
-			col.add_child(gh)
-		var r := HBoxContainer.new()
-		r.add_theme_constant_override("separation", 4)
-		var l := Label.new()
-		l.text = a[2]
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		# (as wide as its column's longest name, whole - _fit_controls; the groups wrap when they don't fit)
-		l.custom_minimum_size.x = _bind_name_width()
-		_bind_names.append(l)
-		l.add_theme_font_size_override("font_size", 14)
-		l.tooltip_text = a[2]   # (the name in full, when it's clipped)
-		l.mouse_filter = Control.MOUSE_FILTER_PASS
-		r.add_child(l)
-		for slot in 3:
-			var b := Button.new()
-			b.custom_minimum_size = Vector2(104, 26)
-			b.add_theme_font_size_override("font_size", 14)
-			b.clip_text = true
-			b.pressed.connect(_start_listen.bind(a[0], slot))
-			b.gui_input.connect(func(ev):
-				if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
-					Keybinds.set_bind(a[0], slot, "")
-					_sync_controls())
-			b.tooltip_text = "Click, then press the %s for \"%s\" (Esc cancels). Right-click clears it." % ["gamepad button / stick / trigger" if slot == 2 else "key", a[2]]
-			_bind_buttons["%s|%d" % [a[0], slot]] = b
-			r.add_child(b)
-		var reset := Button.new()
-		reset.icon = UI.reset_icon()
-		reset.custom_minimum_size = Vector2(32, 26)
-		reset.focus_mode = Control.FOCUS_NONE
-		reset.tooltip_text = "Back to the defaults: " + " / ".join(Keybinds.defaults(a[0]).filter(func(x): return x != "").map(func(x): return Keybinds.spec_text(x)))
-		reset.pressed.connect(func(): Keybinds.reset(a[0]); _sync_controls())
-		r.add_child(reset)
-		col.add_child(r)
+	# The filter: the actions whose name, group or key has the words typed (their groups opened).
+	var fr := VBoxContainer.new()
+	fr.name = "ControlsFilter"
+	var frow := HBoxContainer.new()
+	frow.add_theme_constant_override("separation", 8)
+	var find := LineEdit.new()
+	find.name = "ControlsFind"
+	find.placeholder_text = "Find a control or a key"
+	find.clear_button_enabled = true
+	find.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	find.add_theme_font_size_override("font_size", 16)
+	find.tooltip_text = "Find\nShows only the actions whose name, group or key has these words (\"save\", \"ECurves\", \"Ctrl+S\")."
+	find.text_changed.connect(func(_t): _filter_controls())
+	frow.add_child(find)
+	for spec in [["Open all", true, "Opens every group (Talos's tools too)."], ["Fold all", false, "Folds every group to its heading."]]:
+		var b := Button.new()
+		b.text = spec[0]
+		b.tooltip_text = spec[2]
+		b.add_theme_font_size_override("font_size", 16)
+		b.pressed.connect(_fold_all_controls.bind(spec[1]))
+		frow.add_child(b)
+	fr.add_child(frow)
+	box.add_child(fr)
+	var list := VBoxContainer.new()
+	list.name = "ControlsList"
+	list.add_theme_constant_override("separation", 1)
+	box.add_child(list)
+	for g in Keybinds.groups():
+		var n := Keybinds.ACTIONS.filter(func(a): return a[1] == g).size()
+		var head := HBoxContainer.new()
+		head.name = "Head_" + g.validate_node_name()
+		head.set_meta("group", g)
+		var hb := Button.new()
+		hb.name = "Fold"
+		hb.flat = true
+		hb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_theme_font_size_override("font_size", 16)
+		hb.add_theme_font_override("font", NeonTheme.heavy_font())
+		hb.add_theme_color_override("font_color", NeonTheme.HEAD)
+		hb.set_meta("n", n)
+		hb.tooltip_text = "%s\n%d actions. Click to open or fold the group. A key is only a clash with another of the actions that work at the same time (the game's E and ECurves' E are not)." % [g, n]
+		hb.pressed.connect(_toggle_controls_group.bind(g))
+		head.add_child(hb)
+		for t in ["KEY", "ALT KEY", "GAMEPAD", ""]:
+			var tl := Label.new()
+			tl.text = t
+			tl.custom_minimum_size = Vector2(104 if t != "" else 32, 0)
+			tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tl.add_theme_font_size_override("font_size", 14)
+			tl.add_theme_color_override("font_color", UI.TEXT_DIM)
+			head.add_child(tl)
+		list.add_child(head)
+		var rows := VBoxContainer.new()
+		rows.name = "Rows_" + g.validate_node_name()
+		rows.add_theme_constant_override("separation", 1)
+		rows.visible = false
+		list.add_child(rows)
+		if g in CONTROLS_OPEN:
+			(box.get_meta("open") as Dictionary)[g] = true
+	set_meta("controls_page", box)
+	_show_controls_groups()
 	_sync_controls()
 	return box
+
+
+## The page itself (none yet: null - a meta: the menu lives through a hot reload).
+func _cpage() -> VBoxContainer:
+	var p: Variant = get_meta("controls_page") if has_meta("controls_page") else null
+	return p if p != null and is_instance_valid(p) else null
+
+
+## One made before the page's make-up changed (CONTROLS_V): made again (live reload).
+func _controls_heal() -> void:
+	var p := _cpage()
+	if p and int(p.get_meta("v", 0)) == CONTROLS_V:
+		return
+	if _settings_pages.size() < 4:
+		return
+	var pg: Control = _settings_pages[3]
+	var cur := pg.find_child("ControlsPage", true, false)
+	if cur and int(cur.get_meta("v", 0)) == CONTROLS_V:
+		set_meta("controls_page", cur)
+		return
+	if cur:
+		cur.get_parent().remove_child(cur)
+		cur.queue_free()
+	_bind_buttons = {}
+	_bind_names.clear()
+	pg.add_child(_build_controls())
+
+
+## A group's rows (made the first time it opens).
+func _controls_rows(g: String) -> VBoxContainer:
+	var rows := _cpage().find_child("Rows_" + g.validate_node_name(), true, false) as VBoxContainer
+	if rows and rows.get_child_count() == 0:
+		for a in Keybinds.ACTIONS:
+			if a[1] == g:
+				rows.add_child(_control_row(a))
+	return rows
+
+
+## An action's row: its name, its three bindings (click: press the new one; right-click: cleared), its reset.
+func _control_row(a: Array) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.name = "Row_" + str(a[0])
+	r.set_meta("id", a[0])
+	r.add_theme_constant_override("separation", 4)
+	var l := Label.new()
+	l.text = a[2]
+	l.custom_minimum_size.x = _bind_name_width()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_bind_names.append(l)
+	l.add_theme_font_size_override("font_size", 14)
+	l.tooltip_text = "%s\n%s" % [a[2], a[1]]
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	r.add_child(l)
+	for slot in 3:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(104, 26)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 14)
+		b.clip_text = true
+		b.pressed.connect(_start_listen.bind(a[0], slot))
+		b.gui_input.connect(func(ev):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
+				Keybinds.set_bind(a[0], slot, "")
+				_sync_controls())
+		b.tooltip_text = "Click, then press the %s for \"%s\" (Esc cancels). Right-click clears it." % ["gamepad button / stick / trigger" if slot == 2 else "key", a[2]]
+		_bind_buttons["%s|%d" % [a[0], slot]] = b
+		r.add_child(b)
+	var reset := Button.new()
+	reset.icon = UI.reset_icon()
+	reset.custom_minimum_size = Vector2(32, 26)
+	reset.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	reset.focus_mode = Control.FOCUS_NONE
+	reset.tooltip_text = "Back to the defaults: " + " / ".join(Keybinds.defaults(a[0]).filter(func(x): return x != "").map(func(x): return Keybinds.spec_text(x)))
+	reset.pressed.connect(func(): Keybinds.reset(a[0]); _sync_controls())
+	r.add_child(reset)
+	return r
+
+
+func _toggle_controls_group(g: String) -> void:
+	var open: Dictionary = _cpage().get_meta("open")
+	open[g] = not open.get(g, false)
+	_show_controls_groups()
+	_sync_controls()
+
+
+func _fold_all_controls(on: bool) -> void:
+	var open: Dictionary = _cpage().get_meta("open")
+	for g in Keybinds.groups():
+		open[g] = on
+	_show_controls_groups()
+	_sync_controls()
+
+
+## The filter's words (lower case, each must be in the action's name, group or keys).
+func _controls_words() -> PackedStringArray:
+	var f := _cpage().find_child("ControlsFind", true, false) as LineEdit
+	return f.text.strip_edges().to_lower().split(" ", false) if f else PackedStringArray()
+
+
+func _control_matches(a: Array, words: PackedStringArray) -> bool:
+	var hay := ("%s %s %s %s" % [a[2], a[1], Keybinds.keys_text(a[0], true), a[0]]).to_lower()
+	for w in words:
+		if not hay.contains(w):
+			return false
+	return true
+
+
+## Each group open or folded (filtered: open where something matches, the rest hidden), its heading's arrow.
+func _show_controls_groups() -> void:
+	var page := _cpage()
+	if page == null:
+		return
+	var open: Dictionary = _cpage().get_meta("open")
+	var words := _controls_words()
+	for head in _cpage().find_child("ControlsList", true, false).get_children():
+		if not head.has_meta("group"):
+			continue
+		var g: String = head.get_meta("group")
+		var hits := 0
+		if not words.is_empty():
+			for a in Keybinds.ACTIONS:
+				if a[1] == g and _control_matches(a, words):
+					hits += 1
+		var show_rows: bool = hits > 0 if not words.is_empty() else bool(open.get(g, false))
+		head.visible = words.is_empty() or hits > 0
+		var hb := head.get_node("Fold") as Button
+		var n: int = hb.get_meta("n")
+		hb.text = "%s  %s   %s" % ["▾" if show_rows else "▸", g.to_upper(), ("%d of %d" % [hits, n]) if not words.is_empty() else str(n)]
+		for k in range(1, head.get_child_count()):
+			(head.get_child(k) as Control).visible = show_rows   # (the KEY / ALT KEY / GAMEPAD headings: open groups only)
+		var rows := _cpage().find_child("Rows_" + g.validate_node_name(), true, false) as VBoxContainer
+		if show_rows:
+			rows = _controls_rows(g)
+		if rows:
+			rows.visible = show_rows
+			for r in rows.get_children():
+				r.visible = words.is_empty() or _control_matches(Keybinds.ACTIONS.filter(func(a): return a[0] == r.get_meta("id"))[0], words)
+
+
+func _filter_controls() -> void:
+	_show_controls_groups()
+	_sync_controls()
+	_fit.call_deferred()
 
 
 func _sync_controls() -> void:
 	if _lazy:
 		_build_settings()   # (the Esc menu builds its settings when first wanted)
+	_controls_heal()
+	Keybinds.heal()
 	_pad_label.text = ("Gamepad: " + Input.get_joy_name(Input.get_connected_joypads()[0]) + "  ") if Keybinds.pad_connected() else "No gamepad  "
-	for a in Keybinds.ACTIONS:
-		for slot in 3:
-			var b: Button = _bind_buttons["%s|%d" % [a[0], slot]]
-			var spec: String = Keybinds.binds[a[0]][slot]
-			var listening: bool = _listen_id == a[0] and _listen_slot == slot
-			b.text = "press..." if listening else (Keybinds.spec_text(spec) if spec != "" else "-")
-			var clash := not listening and not Keybinds.clashes(a[0], spec).is_empty()
-			if clash:
-				b.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3))
-			else:
-				b.remove_theme_color_override("font_color")
+	for key in _bind_buttons:
+		var b: Button = _bind_buttons[key]
+		if not is_instance_valid(b):
+			continue
+		var parts: PackedStringArray = (key as String).split("|")
+		var id := parts[0]
+		var slot := int(parts[1])
+		var spec: String = Keybinds.binds.get(id, ["", "", ""])[slot]
+		var listening: bool = _listen_id == id and _listen_slot == slot
+		b.text = "press..." if listening else (Keybinds.spec_text(spec) if spec != "" else "-")
+		var clash := not listening and not Keybinds.clashes(id, spec).is_empty()
+		if clash:
+			b.add_theme_color_override("font_color", Color(1.0, 0.4, 0.3))
+			b.tooltip_text = "Click, then press the new key (Esc cancels). Right-click clears it.\n%s is also on: %s." % [Keybinds.spec_text(spec), ", ".join(Keybinds.clashes(id, spec).map(func(o): return "%s (%s)" % [Keybinds.label(o), Keybinds.group_of(o)]))]
+		else:
+			b.remove_theme_color_override("font_color")
 	if _listen_id == "":
-		_controls_hint.text = "Click a binding, then press the key, mouse button or gamepad input. Right-click clears one; red: used twice."
+		_controls_hint.text = "Click a binding, then press the key, mouse button or gamepad input. Right-click clears one; red: on two actions that work at the same time."
 	_fit_controls()
 
 
-## The Controls page's columns fitted to their text: each column's action names as wide as its longest (a
-## gap after them - never cut off), every binding button and its heading as wide as the longest binding
-## shown. Done again when the bindings or the text size change.
+## The Controls page fitted to its text: every action's name as wide as the longest (about fifteen letters at
+## most - a longer one wraps), every binding button and its heading as wide as the longest binding shown.
+## Done again when the bindings, the groups open or the text size change.
 func _fit_controls() -> void:
-	var flow := settings_panel.find_child("ControlsCols", true, false) if settings_panel else null
-	if flow == null:
+	var page := _cpage()
+	if page == null:
 		return
 	var bw := 0.0
 	var buttons := []
@@ -1192,77 +1345,26 @@ func _fit_controls() -> void:
 		var sb: StyleBox = (buttons[0] as Button).get_theme_stylebox("normal")
 		if sb:
 			pad = sb.get_minimum_size().x + 14.0   # (its style's own margins - the accent bar - and room either side)
-	bw = maxf(90.0, ceilf(bw + pad))
+	bw = maxf(104.0, ceilf(bw + pad))
 	for bt in buttons:
 		bt.custom_minimum_size.x = bw
-	# (a group split over two columns - a menu built before its actions were in order: its rows put back
-	# with the rest of it, the empty column gone)
-	var seen := {}   # group -> [column, the index after its last row]
-	for col in flow.get_children():
-		var cur := ""
-		var k := 0
-		while k < col.get_child_count():
-			var row = col.get_child(k)
-			if row is HBoxContainer and row.get_child_count() > 1 and not (row.get_child(1) is Button):
-				cur = str((row.get_child(0) as Label).text)
-				if seen.has(cur) and seen[cur][0] != col:
-					# (moved: this header's rows into the earlier column)
-					var dest: Node = seen[cur][0]
-					var at: int = seen[cur][1]
-					col.remove_child(row)
-					row.queue_free()
-					while k < col.get_child_count() and col.get_child(k) is HBoxContainer and col.get_child(k).get_child(1) is Button:
-						var mv = col.get_child(k)
-						col.remove_child(mv)
-						dest.add_child(mv)
-						dest.move_child(mv, at)
-						at += 1
-					seen[cur][1] = at
-					continue
-				seen[cur] = [col, k + 1]
-			elif row is HBoxContainer and row.get_child_count() > 1 and seen.has(cur) and seen[cur][0] == col:
-				seen[cur][1] = k + 1
-			k += 1
-	for col in flow.get_children():
-		if col.get_child_count() == 0:
-			col.queue_free()
-	# (one name width for every column - the buttons line up down the page; a longer name wraps onto two
-	# lines or more instead of pushing its buttons along)
-	var names := []
 	var nw := 0.0
-	for col in flow.get_children():
-		if col.is_queued_for_deletion():
-			continue
-		for row in col.get_children():
-			if not (row is HBoxContainer) or row.get_child_count() < 2:
-				continue
-			(row as HBoxContainer).add_theme_constant_override("separation", 4)
-			if row.get_child(1) is Button:
-				# (an action's row: its name, its three bindings, its reset)
-				var l := row.get_child(0) as Label
-				for k in range(1, row.get_child_count()):
-					(row.get_child(k) as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER   # (its own height, beside a name on two lines)
-				l.clip_text = false
-				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				l.size_flags_horizontal = Control.SIZE_FILL
-				l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				nw = maxf(nw, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
-				names.append(l)
-			else:
-				# (the group's heading row: KEY / ALT KEY / GAMEPAD over the buttons)
-				var gl := row.get_child(0) as Label
-				for k in range(1, row.get_child_count()):
-					var hl := row.get_child(k) as Label
-					if hl and hl.text != "":
-						hl.custom_minimum_size.x = bw
-				names.append(gl)
-	var fs0 := 15.0
-	if not names.is_empty():
-		fs0 = float((names[0] as Label).get_theme_font_size("font_size"))
-	nw = minf(nw, fs0 * 15.0)   # (about fifteen letters' width at most: longer names take two lines)
-	for l in names:
-		(l as Label).custom_minimum_size.x = ceilf(nw + 16.0)   # (a gap before the buttons)
-		(l as Label).size_flags_horizontal = Control.SIZE_FILL
+	var fs0 := 14.0
+	for l in _bind_names:
+		if is_instance_valid(l):
+			fs0 = float(l.get_theme_font_size("font_size"))
+			nw = maxf(nw, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+	nw = clampf(nw, _bind_name_width(), fs0 * 15.0)   # (about fifteen letters' width at most: longer names take two lines)
+	for l in _bind_names:
+		if is_instance_valid(l):
+			l.custom_minimum_size.x = ceilf(nw + 16.0)   # (a gap before the buttons)
+	for head in _cpage().find_child("ControlsList", true, false).get_children():
+		if head.has_meta("group"):
+			(head.get_child(0) as Control).custom_minimum_size.x = ceilf(nw + 16.0)
+			for k in range(1, head.get_child_count()):
+				var hl := head.get_child(k) as Label
+				if hl and hl.text != "":
+					hl.custom_minimum_size.x = bw
 
 
 func _start_listen(id: String, slot: int) -> void:
@@ -1369,7 +1471,7 @@ func _build_game_settings() -> VBoxContainer:
 		Settings.set_day_length(float(Settings.DAY_LENGTHS[i][0])))
 	row3.add_child(_day_option)
 	box.add_child(row3)
-	var hint := UI.label("Autosaves go into their own slot (Autosave, at the top of the Load list), never into your six.\nF5 quicksaves and F9 quickloads at any time (Settings > Controls to rebind).", 15, UI.TEXT_DIM)
+	var hint := UI.label("Autosaves go into their own slot (Autosave, at the top of the Load list), never into your six.\n" + Keybinds.fill("{key:quicksave} quicksaves and {key:quickload} quickloads") + " at any time (Settings > Controls to rebind).", 15, UI.TEXT_DIM)
 	box.add_child(hint)
 	_sync_game_settings()
 	return box
@@ -1413,11 +1515,11 @@ func _tabify_settings() -> void:
 	pages[3].add_child(_build_controls())
 	pages[4].add_child(_build_game_settings())
 	_settings_bar = UI.tab_bar(SETTINGS_TABS, show_settings_tab, Color(), true, [
-		"Display      [Q / E]\nThe window's size, fullscreen, the CRT filter, the frame-rate readout, anti-aliasing.",
-		"Text      [Q / E]\nThe size of each kind of text: the HUD, story dialogue, menus, labels in space.",
-		"Sound      [Q / E]\nThe volumes: everything, music, sound effects, voices.",
-		"Controls      [Q / E]\nEvery action's key and gamepad button: click one, then press the new key.",
-		"Game      [Q / E]\nAutosave: how often, and on docking, jumping and landing."])
+		"Display      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe window's size, fullscreen, the CRT filter, the frame-rate readout, anti-aliasing.",
+		"Text      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe size of each kind of text: the HUD, story dialogue, menus, labels in space.",
+		"Sound      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nThe volumes: everything, music, sound effects, voices.",
+		"Controls      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nEvery action's key and gamepad button: click one, then press the new key.",
+		"Game      [{key1:menu_tab_prev} / {key1:menu_tab_next}]\nAutosave: how often, and on docking, jumping and landing."])
 	rows.add_child(_settings_bar)
 	rows.move_child(_settings_bar, rows.get_node("Heading").get_index() + 1)
 	_settings_scroll = ScrollContainer.new()

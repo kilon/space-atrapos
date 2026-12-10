@@ -48,10 +48,13 @@ func became_overlay() -> void:
 	if get_node_or_null("Ground") == null:
 		_add_ground()
 	Galaxy.active = false
+	for b in find_children("TalosExit", "Button", true, false):   # (the headers' X: back to the game)
+		b.remove_meta("tip")
+		(b as Button).tooltip_text = EditorIcons.tip("Back to the game", Keybinds.ref("talos_back"), "Back to your game, where you left it. Each tool asks about unsaved changes first;\nwhat you changed here applies to it.")
 	for b in find_children("Nav_menu", "Button", true, false):
 		(b as Button).text = "Back"
 		b.remove_meta("tip")   # (PinTips' copy of the old one)
-		(b as Button).tooltip_text = EditorIcons.tip("Back to the game", "Esc", "Back to your game, where you left it. Each tool asks about unsaved changes first;\nwhat you changed here applies to it.")
+		(b as Button).tooltip_text = EditorIcons.tip("Back to the game", Keybinds.ref("talos_back"), "Back to your game, where you left it. Each tool asks about unsaved changes first;\nwhat you changed here applies to it.")
 
 
 func _ready() -> void:
@@ -188,10 +191,13 @@ func rebuild_tools() -> Array:
 			continue
 		var st: Variant = old.call("live_state") if old.has_method("live_state") else null
 		var path: String = TalosNav.SCENES[id]
-		old.queue_free()
+		var nm := old.name
+		old.name = str(nm) + "_Old"   # (its name for the new one: freed at the frame's end, the old would keep it - the new
+		old.queue_free()               # one named @Control@123, its node path lost to LiveLink and the Inspector)
 		var n: Node = load(path).instantiate()
 		tools[id] = n
 		add_child(n)
+		n.name = nm
 		_set_on(n, false)
 		if st != null and n.has_method("live_restore"):
 			n.call_deferred("live_restore", st)

@@ -30,11 +30,11 @@
    "change": "Static, so other tools can use it. The list itself lives in Stage3D."
   },
   "func _build": {
-   "hash": "c32ed9ba29d3",
+   "hash": "b03ea7539c0f",
    "role": "Builds the whole screen: header with Save/Undo/Redo, the clip list, the 3D view, the bone panel and the timeline.",
-   "how": "Uses TalosNav's frame and rail, or a plain column when embedded; the top row and the timeline sit in a vertical split.",
+   "how": "Uses TalosNav's frame and rail, or a plain column when embedded; the Save button's tip names its key with Keybinds.ref(\"talos_save\"), Undo / Redo are the header's own (TalosNav's, found by name); the top row and the timeline sit in a vertical split.",
    "why": "The embedded case drops the rail and modal frame so the Mod Editor can host it.",
-   "change": "Add panels with a `_build_*` function here. Use UI and EditorIcons helpers so the theme and tooltips match."
+   "change": "Add panels with a `_build_*` function here. Use UI and EditorIcons helpers so the theme and tooltips match; name keys with Keybinds.ref."
   },
   "func _build_clips": {
    "hash": "86f3acfb87da",
@@ -44,9 +44,9 @@
    "change": "Any new field must check `_syncing` in its signal and be filled in `_sync_clip_fields`."
   },
   "func _build_view": {
-   "hash": "894f9e613370",
+   "hash": "82269c534aa2",
    "role": "Builds the 3D view: a row of Front / Side / Top buttons and the controls hint, then a SubViewport with its own world, lights, a floor grid, a camera, and the overlay that draws bones and takes input.",
-   "how": "The view buttons use the shared \"visible\" eye icon; the SubViewport renders on demand (`UPDATE_ONCE`) with 4x MSAA, a flat dark background, a shadowed key light from the upper left and a cool rim light from behind, filmic tonemapping. The Overlay fills the holder on top of the viewport and catches the mouse.",
+   "how": "The view buttons use the shared \"visible\" eye icon, their keys named by Keybinds.ref (anim_view_front / side / top); the SubViewport renders on demand (`UPDATE_ONCE`) with 4x MSAA, a flat dark background, a shadowed key light from the upper left and a cool rim light from behind, filmic tonemapping. The Overlay fills the holder on top of the viewport and catches the mouse.",
    "why": "Rendering only when something changes keeps Talos light while the editor is open; the rim light picks out the metal's edges.",
    "change": "Lighting and background are here. Anything that changes the view must call `_redraw` or it won't show. Icon names must exist in EditorIcons (\"eye\" is Cyclops's emblem - use \"visible\" for an eye)."
   },
@@ -58,11 +58,11 @@
    "change": "Change the extent or spacing in the loop; no shadows."
   },
   "func _build_pose": {
-   "hash": "0fd4409ac99b",
+   "hash": "5f151f265485",
    "role": "Builds the right panel: the bone's name, rotation and position fields, easing, key buttons, reset/rest, and Auto-key.",
-   "how": "Uses `_vec_fields` for the X/Y/Z spin boxes; buttons call the posing functions.",
-   "why": "Typed angles allow exact poses that dragging can't.",
-   "change": "Keep tooltips' key names in step with `_unhandled_input`."
+   "how": "Uses `_vec_fields` for the X/Y/Z spin boxes; buttons call the posing functions. Their tooltips name keys by action - Keybinds.ref for a button's key line, {key:anim_key} tokens inside the text - filled with the keys bound now as they show.",
+   "why": "Typed angles allow exact poses that dragging can't; tokens keep the tips right after a rebind.",
+   "change": "Name a key with Keybinds.ref or a {key:<action>} token, never by hand."
   },
   "func _vec_fields": {
    "hash": "f5908530673c",
@@ -72,11 +72,11 @@
    "change": "Returned in X, Y, Z order - `_sync_bone_fields` and `_fields_changed` depend on it."
   },
   "func _build_timeline": {
-   "hash": "20f01c5afa00",
+   "hash": "f5f860aa42ed",
    "role": "Builds the timeline: transport buttons, frame counter, loop, speed, onion skin, copy/paste/delete, and the dope sheet.",
-   "how": "Controls wired to playback and key functions; the Sheet class draws and handles the keys.",
+   "how": "Controls wired to playback and key functions, each tip's key a Keybinds.ref (anim_* actions, talos_copy / talos_paste); the loop and onion boxes kept so their keys can flip them; the Sheet class draws and handles the keys.",
    "why": "Mirrors the keyboard so every action is also clickable.",
-   "change": "New transport actions go in `bar`; give them a shortcut in `_unhandled_input` too."
+   "change": "New transport actions go in `bar`; give them an action in Keybinds.ACTIONS (Talos - Animation) and a branch in `_unhandled_input` too."
   },
   "func _btn": {
    "hash": "00bc06dbb70a",
@@ -597,11 +597,11 @@
    "change": "Speeds (0.5 degrees, 0.0015 x dist) are here."
   },
   "func end_modal": {
-   "hash": "e67f979752d2",
+   "hash": "79e76b865a67",
    "role": "Ends turning or moving: keeps the new pose or restores the old one.",
-   "how": "Cancel restores the earlier unkeyed pose; keep leaves it posed and keys it if Auto-key is on.",
+   "how": "Cancel restores the earlier unkeyed pose; keep leaves it posed and keys it if Auto-key is on, else says the anim_key action's keys (Keybinds.keys_text) will key it.",
    "why": "Esc or right-click cancels, Enter or left-click keeps.",
-   "change": "The pose stays unkeyed until K unless Auto-key."
+   "change": "The pose stays unkeyed until the key action unless Auto-key."
   },
   "func view_input": {
    "hash": "c8df5beb68c2",
@@ -611,11 +611,11 @@
    "change": "Zoom limits 0.4-30 m and drag speeds are here."
   },
   "func _unhandled_input": {
-   "hash": "d6312713a082",
+   "hash": "603fe3152c41",
    "role": "The editor's keyboard shortcuts.",
-   "how": "During R/G: X/Y/Z lock the axis, Enter keeps, Esc cancels. With Ctrl: save, undo/redo, copy/paste, jump keys. Plain: play, step, home/end, key, pose, delete, loop, onion, views, F1 docs, Esc.",
-   "why": "Ignored when hidden or parked by Talos, so another page's keys aren't stolen.",
-   "change": "Keep tooltips' key names in step. Esc leaves through `guard` (not when embedded)."
+   "how": "Each a Keybinds action (talos_* shared, anim_* the Talos - Animation group); echoes pass only for the frame and key steps (pressed_repeat). While turning or moving: the anim_axis_x / y / z actions lock the axis, Enter keeps, Esc cancels (fixed keys). Otherwise save, undo/redo, copy pose / copy / paste, jump keys, play, step, first/last frame, key, key all, reset, rotate, move, delete, loop, onion, views, help (docs), and back (clears the selection first).",
+   "why": "Ignored when hidden or parked by Talos, so another page's keys aren't stolen; actions make every key rebindable in Settings > Controls.",
+   "change": "A new key: an action in Keybinds.ACTIONS, then a branch here (copy pose before copy - both on C). Back leaves through `guard` (not when embedded)."
   },
   "class Overlay": {
    "hash": "6cb2d570eb25",
@@ -728,6 +728,13 @@
    "how": "While playing it follows the exact time (smooth), otherwise the frame.",
    "why": "Smooth movement reads better than jumping frame by frame.",
    "change": "Colours (cyan, ink) here."
+  },
+  "func undo_steps": {
+   "role": "Tells the Talos header what Undo and Redo would do now, for the open clip.",
+   "how": "From the clip's document (`_doc()`): [\"the last edit\" or null, \"the last undone edit\" or null] - null with no clip or an empty stack.",
+   "why": "TalosNav's header Undo / Redo act on the nearest screen with undo_steps / undo / redo; it names and greys its buttons from this. Each clip keeps its own history.",
+   "change": "Name the steps better here if the stacks ever carry what each edit was.",
+   "hash": "82edab6cccd1"
   }
  }
 }

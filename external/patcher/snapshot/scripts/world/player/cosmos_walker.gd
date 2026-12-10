@@ -1096,8 +1096,14 @@ func stand_up() -> void:
 		seat["who"] = null
 	var f: Vector3 = seat["face"]
 	seat = {}
-	if deck:   # (a step forward, clear of the seat)
-		_dl = deck.confine(_dl + f * 0.75, 0.45)
+	if deck:   # (a step forward, clear of the seat - out of a cockpit's seat under the glass a step back: its console ahead)
+		var n: Dictionary = deck.get_meta("nose", {}) if deck.has_meta("nose") else {}
+		if not n.is_empty() and _dl.z >= float(n.get("z0", 0.0)) - 0.2 and _dl.z <= float(n.get("z1", 0.0)) + 0.2:
+			var back := _dl - f * 0.85
+			back.y = deck.floor_y(back)
+			_dl = deck.confine(back, 0.45)
+		else:
+			_dl = deck.confine(_dl + f * 0.75, 0.45)
 		global_position = deck.to_global(_dl)
 
 

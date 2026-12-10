@@ -30,11 +30,11 @@
    "hash": "db850647066c"
   },
   "func _build": {
-   "role": "Makes the window's frame: header with help and close buttons, the tab bar with icons and tooltips, and the scrolling area the pages go into.",
-   "how": "Builds a modal through UI.modal, dresses each tab with tab_info and marks its index (meta \"tab\"), hides the Quest and Galaxy tabs, moves the buttons into SHOWN's order, and fills _pages with nulls; connects to data and text-size changes once.",
+   "role": "Makes the window's frame: header with its keys line, help and close buttons, the tab bar with icons and tooltips, and the scrolling area the pages go into.",
+   "how": "Builds a modal through UI.modal; the header's KeysHint label is filled by `_keys_hint`, and the close button's tooltip names its keys as `{key:...}` tokens (computer, menu_back, inventory, the maps). Dresses each tab with tab_info and marks its index (meta \"tab\"), hides the Quest and Galaxy tabs, moves the buttons into SHOWN's order, and fills _pages with nulls; connects to data and text-size changes once.",
    "why": "Deferred until first use because pages need data; nulls keep page slots aligned with tab indices.",
    "change": "tab_info needs one row per entry of TABS, in order. Header text sizes must stay 14 px or more.",
-   "hash": "1997fca229d9"
+   "hash": "043347513280"
   },
   "const ICONS_US": {
    "hash": "4d9d6654a62c",
@@ -62,10 +62,10 @@
   },
   "func open": {
    "role": "Opens the Automaton on a tab (the Inventory by default).",
-   "how": "Cancels any warm-up, builds (or rebuilds if stale), shows the tab and plays the hexagon reveal unless it was already open.",
+   "how": "Cancels any warm-up, builds (or rebuilds if stale), refreshes the header's key line (`_keys_hint`), shows the tab and plays the hexagon reveal unless it was already open.",
    "why": "Out-of-range tab numbers fall back to the Inventory, so old callers can't break it.",
    "change": "Cosmos calls open(tab); keep the default at INVENTORY_TAB.",
-   "hash": "1073cfa8cfab"
+   "hash": "a530969baeca"
   },
   "func close": {
    "hash": "645fd9981b46",
@@ -120,11 +120,11 @@
    "change": "Connected to `data.changed` and `Settings.text_scale_changed` in `_build`."
   },
   "func _input": {
-   "hash": "3d0ec94fa9c6",
-   "role": "The window's keys: Esc / Tab / I close, M and G toggle the maps, the trade layer key, and 1-3 pick tabs.",
-   "how": "Uses `_input` so GUI focus doesn't swallow Tab; ignores input while warming or under the Esc menu, and marks handled keys.",
+   "hash": "13639b1345d8",
+   "role": "The window's keys: Esc (ui_cancel) and the computer / inventory actions close, sector_map and galaxy_map toggle the maps, trade_layer on the map tab, and the toolbar slots pick tabs.",
+   "how": "Uses `_input` so GUI focus doesn't swallow Tab; ignores input while warming or under the Esc menu, matches with `Keybinds.pressed` / `Keybinds.slot_pressed`, and marks handled keys.",
    "why": "M on the planet / solar map closes, M on the galaxy switches back - the same key opens and closes.",
-   "change": "Keys come from Keybinds action names; add a new action there first. Number keys index `SHOWN`, not `TABS`."
+   "change": "Keys come from Keybinds action names; add a new action there first. Slot numbers index `SHOWN`, not `TABS`."
   },
   "func _stale": {
    "role": "Whether the window was built by an older version (fewer tabs than TABS).",
@@ -153,6 +153,13 @@
    "why": "The Spell Book's Recipe button.",
    "change": "-",
    "hash": "f24a80293858"
+  },
+  "func _keys_hint": {
+   "role": "Writes the header's key line: the tab slots, the maps, the pilot's guide and how to close - with the keys bound now.",
+   "how": "Finds the KeysHint label by name and sets it to a `{key:...}` template filled by `Keybinds.fill`.",
+   "why": "Called on every open, so a key rebound in Settings > Controls reads right the next time the Automaton opens; found by name, the label needs no member variable (hot reload).",
+   "change": "A new key worth naming joins the template as a `{key:action}` token - never a key written out.",
+   "hash": "b4764f22ae73"
   }
  }
 }

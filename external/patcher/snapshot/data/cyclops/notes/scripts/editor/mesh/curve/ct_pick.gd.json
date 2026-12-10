@@ -459,11 +459,11 @@
    "change": "The six-step guard limits how fine one spin can go."
   },
   "func patch_items": {
-   "hash": "c08cbaf96ffc",
+   "hash": "58208f3eb761",
    "role": "The menu's face tools: Subdivide, Extrude and Unsubdivide face.",
-   "how": "Entries enabled only with a face picked (Unsubdivide only when subdivided).",
+   "how": "Entries enabled only with a face picked (Unsubdivide only when subdivided); Extrude shows the ec_extrude action's token as its shortcut.",
    "why": "Keeps the tools greyed out when they'd do nothing.",
-   "change": "`begin_face_extrude` lives further down the chain. Entry format: [icon, label, key, tooltip, callable, enabled]."
+   "change": "`begin_face_extrude` lives further down the chain. Entry format: [icon, label, key token, tooltip, callable, enabled]."
   },
   "func _any_handle": {
    "hash": "f6039fa9a648",
@@ -473,11 +473,11 @@
    "change": "Skips the same curves as `pick_at` (picked ECurve object's, hidden, locked)."
   },
   "func points_items": {
-   "hash": "118b34be3db9",
+   "hash": "0b76585f6d0d",
    "role": "The menu's tools for the picked vertices: separate, merge, extrude, subdivide, connect, delete, smooth, sharp.",
-   "how": "One entry per tool, enabled by how many points are picked.",
+   "how": "One entry per tool, enabled by how many points are picked; the shortcut column is each tool's action token (Keybinds.ref), filled with the current binding when shown.",
    "why": "One list feeds the right-click menu and the panel, so keys and tooltips agree.",
-   "change": "The shortcut letters shown here are handled in ct_ops; change both together."
+   "change": "The actions shown here are the ones ct_ops' `key` checks; use the same id in both."
   },
   "func set_points_mode": {
    "hash": "81d65746b4ab",

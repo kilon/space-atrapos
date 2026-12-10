@@ -367,6 +367,9 @@ func bake_edges(p: MeshInstance3D = null, guides := [], alone := false, only_gui
 		auto_join([], true, [p])   # (other solids meeting it along an edge: joined to it - a step of its own)
 	if gridded:
 		set_meta("remesh_after", p)
+		set_meta("remesh_after_merge", true)   # (its layout, worked out in the background: one undo step with the bake - or what
+		# followed it at once, its join - while that's still the last; before, a step of its own: Ctrl+Z took the layout
+		# back, not what you did)
 	ed._say("Baked: one ECurve object, %d edges%s." % [ids.size(), (" - %d ECurve object%s touching it joined in" % [merged.size(), "" if merged.size() == 1 else "s"]) if not merged.is_empty() else ""])
 	return true
 

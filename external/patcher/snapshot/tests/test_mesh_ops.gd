@@ -358,6 +358,16 @@ func test_menu_and_panel_have_them() -> void:
 	await _done(ed)
 
 
+## `c` shown within `top` (its own visibility and its parents' up to `top` - not what's above it).
+func _shown_in(c: Node, top: Node) -> bool:
+	var n := c
+	while n != null and n != top:
+		if n is CanvasItem and not (n as CanvasItem).visible:
+			return false
+		n = n.get_parent()
+	return n == top
+
+
 ## Mesh objects: the Mesh tab's primitives - plain meshes kept so (never made ECurve objects by themselves,
 ## saved so), Tab their own Edit mode (vertices / edges / faces, extrude, inset, knife...), booleans between
 ## them meshes still; made an ECurve object only when asked.
@@ -371,9 +381,10 @@ func test_mesh_objects() -> void:
 	var pb: Node = ed.get_meta("prims")
 	var ml: ItemList = pb.find_child("MeshPrimitives", true, false)
 	var el: ItemList = pb.find_child("Primitives", true, false)
-	check(el.is_visible_in_tree() and not ml.is_visible_in_tree(), "Primitives: the ECurves subtab first")
+	# (its own visibility: the browser panel it's in is kept out of sight in Morpheas since 2026-12-09 - Shift+A adds them)
+	check(_shown_in(el, pb) and not _shown_in(ml, pb), "Primitives: the ECurves subtab first")
 	pb.tabs.current_tab = 1
-	check(ml.is_visible_in_tree() and not el.is_visible_in_tree() and ml.item_count == ed.MESH_PRIMS.size(), "the Mesh subtab: its primitives")
+	check(_shown_in(ml, pb) and not _shown_in(el, pb) and ml.item_count == ed.MESH_PRIMS.size(), "the Mesh subtab: its primitives")
 	for k in ed.MESH_PRIMS.size():
 		ml.item_activated.emit(k)
 	check_eq(ed.parts().size(), ed.MESH_PRIMS.size(), "each added")

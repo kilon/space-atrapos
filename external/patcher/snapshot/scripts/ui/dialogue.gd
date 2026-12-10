@@ -124,7 +124,7 @@ func _build() -> void:
 	_next = EditorIcons.dress(UI.button("", advance, 16), "next", EditorIcons.tip("Continue", "Space  ·  Enter  ·  click", "Shows the next line of the conversation (the last line closes it)."))
 	_next.focus_mode = FOCUS_NONE
 	footer.add_child(_next)
-	_exit = EditorIcons.dress(UI.button("", _finish, 16), "exit", EditorIcons.tip("Exit preview", "Esc", "Stops the preview and returns to the editor.\nNothing changes in the quest - a preview only shows the lines as the player would see them."))
+	_exit = EditorIcons.dress(UI.button("", _finish, 16), "exit", EditorIcons.tip("Exit preview", Keybinds.ref("menu_back"), "Stops the preview and returns to the editor.\nNothing changes in the quest - a preview only shows the lines as the player would see them."))
 	_exit.focus_mode = FOCUS_NONE
 	_exit.visible = false
 	footer.add_child(_exit)
@@ -235,9 +235,8 @@ func _input(event: InputEvent) -> void:
 			_finish()   # Esc leaves a preview
 		else:
 			UI.open_esc_menu()
-	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
-		advance()
+	elif event is InputEventKey and Keybinds.pressed(event, "menu_accept"):
+		advance()   # (Enter / Space - Settings > Controls)
 	elif event is InputEventKey:
 		pass  # swallow other keys while talking
 	else:

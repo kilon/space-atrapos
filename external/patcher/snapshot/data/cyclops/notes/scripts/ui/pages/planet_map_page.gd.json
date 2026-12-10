@@ -33,11 +33,11 @@
    "change": "`_t` is the dictionary `target` returns; code reads its keys (`id`, `shape`, `towns`, `node`), so add keys there, not here."
   },
   "func _ready": {
-   "hash": "26fc37f5e090",
+   "hash": "70dcba915b86",
    "role": "Builds the page: the title and legend bar (you, your ship, town, cave/dungeon, pirate camp) with its buttons (back to the globe, whole world, find yourself), the globe with the plan stacked over it, and the side column (selected details, town plan and look-at buttons, the list of known places).",
-   "how": "Plain containers and the UI/EditorIcons helpers; the plan sits over the globe with mouse input ignored, so the globe stays the one driven while the plan blends in. The top buttons and a click in the list first close any open plan, then select or turn the globe.",
-   "why": "The globe and plan share one stack so the plan can fade in exactly over the globe's view of the town.",
-   "change": "New buttons: follow the `EditorIcons.dress(UI.button(...))` pattern with `FOCUS_NONE` so keys keep driving the map. Keep text at 14 px or more (Settings.MIN_FONT)."
+   "how": "Plain containers and the UI/EditorIcons helpers; the whole-world button's tip names its key through Keybinds.ref(\"map_fit\") (a {key:...} token the tooltip fills with the key bound now). The plan sits over the globe with mouse input ignored, so the globe stays the one driven while the plan blends in. The top buttons and a click in the list first close any open plan, then select or turn the globe.",
+   "why": "The globe and plan share one stack so the plan can fade in exactly over the globe's view of the town; a key named by its action reads right after a rebind.",
+   "change": "New buttons: follow the `EditorIcons.dress(UI.button(...))` pattern with `FOCUS_NONE` so keys keep driving the map; name their keys with Keybinds.ref. Keep text at 14 px or more (Settings.MIN_FONT)."
   },
   "func _legend": {
    "hash": "f65e3ee44df2",
@@ -754,11 +754,11 @@
    "change": "Wheel step 0.85."
   },
   "TownPlan.func _input": {
-   "hash": "db8fbf9b3fa5",
-   "role": "Keys on the plan: zoom in/out, Home or Backspace back to the globe.",
-   "how": "Handled only when full, visible and no Esc menu.",
-   "why": "Keyboard and pad parity with the globe.",
-   "change": "Use Keybinds actions if these become rebindable."
+   "hash": "8b5b2d991fd5",
+   "role": "Keys on the plan: zoom in/out, and the whole-map key (or secondary) back to the globe.",
+   "how": "Handled only when full, visible and no Esc menu: Keybinds.pressed on the Maps group's map_zoom_in / map_zoom_out / map_fit (and menu_secondary); a used key is marked handled.",
+   "why": "Keyboard and pad parity with the globe, with the same rebindable keys as every map.",
+   "change": "The keys are Keybinds actions (Settings > Controls, the Maps group); add new ones there first."
   },
   "func _maze_plan": {
    "role": "Shows the Labyrinth's plan (LabyrinthPlan) in the map's corner while its mark is picked or you're in it - only once it's been found - and hides it otherwise.",

@@ -58,11 +58,11 @@
    "change": "It doesn't unpause the tree or restore the mouse mode as `_close_now` does - add those if the editor can be freed while paused."
   },
   "func _build": {
-   "hash": "f568f90f19b2",
+   "hash": "9a93fabd955b",
    "role": "Builds the panel: header (title, unsaved mark, close), pause, speed and save, the save target, the selection's name, kind and parts, the tab bar, the tab's page and the status line.",
-   "how": "Plain containers anchored to the right edge; the tab's page is a scroll container whose content `show_tab` fills.",
+   "how": "Plain containers anchored to the right edge; the tab's page is a scroll container whose content `show_tab` fills. The buttons' tooltips name their keys as `Keybinds.ref` tokens (live_edit, live_close, pause_game, live_save), filled with the keys bound when shown.",
    "why": "Built in code like the rest of the game's UI, in NeonTheme's look via UI helpers.",
-   "change": "Widths: `W`. The panel grows into the screen if a tab's content is wider."
+   "change": "Widths: `W`. The panel grows into the screen if a tab's content is wider. Name a shortcut in a tooltip with `Keybinds.ref(id)`, never its key."
   },
   "func _fill_targets": {
    "hash": "e3e54329da6d",
@@ -140,11 +140,11 @@
    "change": "Takes a viewport position (the mouse event's)."
   },
   "func _input": {
-   "hash": "286d0d1458c1",
-   "role": "The editor's keys and world clicks: F10 / Esc close, Ctrl+S saves, F1 opens the docs; a left click in the world picks.",
-   "how": "Ignores clicks on the panel, in dialogs and on other UI; lets the tab handle the click first (`pick_in_world`), else picks and selects.",
-   "why": "Clicks in the world would otherwise also go to the game (shooting, steering).",
-   "change": "Esc is left to a focused text field (`_has_dialog`)."
+   "hash": "35f364f7c112",
+   "role": "The editor's keys and world clicks: the live_edit (F10) and live_close (Esc) actions close, live_save saves, help opens the docs; a left click in the world picks.",
+   "how": "Keys are matched with `Keybinds.pressed`, each marking the event handled. A click ignores the panel, dialogs and other UI; the tab handles it first (`pick_in_world`), else it picks and selects.",
+   "why": "Clicks in the world would otherwise also go to the game (shooting, steering); the keys go through Keybinds so Settings > Controls can rebind them.",
+   "change": "live_close is left to a focused text field (`_has_dialog`). A new shortcut is an action in Keybinds.ACTIONS, checked here with `Keybinds.pressed`."
   },
   "func _has_dialog": {
    "hash": "7d6c5617abc8",

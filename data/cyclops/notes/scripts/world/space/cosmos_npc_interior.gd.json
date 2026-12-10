@@ -23,11 +23,11 @@
    "hash": "178da06efbc3"
   },
   "func args_of": {
-   "hash": "76d07a0883d3",
-   "role": "Gathers what TraderInteriorLook needs from a ship: its hull's triangles and box, its doorway, where its cargo hatch is and its windows.",
-   "how": "Reads `ramp_info` for the sill, door z, half width and height, the hull mesh's `shell` meta, `_hull_box`, and the hatch and the windows (\"ports\") from ShipRig.layout (empty when the design has none).",
-   "why": "Static so Morpheas's preview and the tests can build the same insides from a ship without a live interior.",
-   "change": "The array's order is TraderInteriorLook.make's arguments - change both together."
+   "role": "Gathers what TraderInteriorLook needs from a ship: hull triangles and box, doorway, cargo hatch, windows, canopy.",
+   "how": "ramp_info, the shell meta, `_hull_box`, and hatch/ports/canopy from ShipRig.layout.",
+   "why": "Static so Morpheas and tests build the same insides.",
+   "change": "The array's order is TraderInteriorLook.make's.",
+   "hash": "0337964e7aad"
   },
   "func hull_of": {
    "hash": "a73a5f779d72",
@@ -65,11 +65,11 @@
    "change": "Speed is the 1.6 rate; the leaves' travel is `DOOR_HW`."
   },
   "func _finish": {
-   "hash": "5f1da3f6fd2e",
-   "role": "Puts the worker's result into the scene: the room mesh, the rooms' lamps on every deck, a lamp at each of the lift's landings, the lift, the inner door's leaves, the doorway box - and tells the ship where its hold's containers go.",
-   "how": "Marks it built with the current PLAN; stores the decks, the upper deck (`up`) and the crew posts as metas and the lower deck's slices, walls, rooms and furniture as members; `_hold_contract` puts the hold's places, aisle and count on the ship (with no rooms too: none); adds the Rooms mesh; lamps down every room of every deck - spaced by LAMP_PITCH, wider on the longest ships (LAMPS_MAX), bluish on the bridge, reaching a tall hold's floor from its high ceiling - and one before the lift's gate on each deck it serves; `_lift_build` when there are decks, two mirrored-by-rotation leaves at the lock, and the door AABB from the stern tunnel out past the ramp. Joins `cam_solid`.",
-   "why": "Nodes can only be added on the main thread; everything heavy was done on the worker. A single lamp in a 50 m hold left most of it dark, and a 7 m hold's lamps up at its ceiling need the reach.",
-   "change": "Lights start hidden (`_process` shows them aboard). New per-deck data belongs in the `decks` meta, not new members (live reload)."
+   "role": "Puts the worker's result into the scene: rooms mesh, lamps (one in the cockpit), the lift, the inner door's leaves, the doorway box - and the hold's places for the ship.",
+   "how": "Marks it built with PLAN; stores decks, up, posts, \"nose\" and \"eye\" as metas; the cockpit's seats standing in the bridge's room added to that deck's blocks; adds the mesh, lamps per room and per lift landing, a lamp over the cockpit; `_lift_build`, leaves, door AABB.",
+   "why": "Nodes only on the main thread; new state in metas for live reload.",
+   "change": "Lights start hidden (`_process` shows them).",
+   "hash": "80856a048f57"
   },
   "func _slice": {
    "hash": "15f9b2280677",
@@ -114,39 +114,39 @@
    "change": "Depends on the ship's private `_ramp_k`; keep it in step with CosmosNpcShip."
   },
   "func floor_y": {
-   "hash": "b247d8176d1c",
-   "role": "The floor's height under a point: on the ramp, on the lift, on a stair, or on the deck its height puts it on.",
-   "how": "The ramp slopes from the sill to its foot; with no decks it's the sill; else the lift platform's height if it stands on it, the stair's slope if on one, otherwise `deck_y(level_of(l))`.",
-   "why": "One floor function for every level lets the walker climb stairs and ride the lift with no physics.",
-   "change": "Order matters: the lift and the stairs are checked before the deck so they win where they overlap a floor's hole."
+   "role": "The floor's height under a point: ramp, cockpit, lift, stair, or deck.",
+   "how": "Ramp slope; in the cockpit TraderInteriorLook.nose_floor; else lift, stair, deck.",
+   "why": "One floor function so walkers climb with no physics.",
+   "change": "The cockpit is checked before the decks - its floor isn't any deck's.",
+   "hash": "384925e4a734"
   },
   "func ceiling_y": {
-   "hash": "fb8f0a1e478e",
-   "role": "The ceiling over a point on its own deck - higher in a stairwell or the lift's shaft.",
-   "how": "On the ramp or with no rooms, 3.2 m over the floor; one deck: the slice's ceiling; in the shaft: the top deck's ceiling; over a stair: the ceiling of the deck it climbs to; else its level's ceiling.",
-   "why": "The walker's head and jumps must clear the slab only where there is one - the wells are open.",
-   "change": "Keep it in step with `confine` and `cam_hit`: a well open here must be open in the slabs there."
+   "role": "The ceiling over a point - higher in wells and under the canopy.",
+   "how": "Ramp/no rooms 3.2 m; in the cockpit its \"heads\" (the glass's top over the middle); then the decks' as before.",
+   "why": "Head and jumps clear what's really there.",
+   "change": "Keep in step with `confine` and `cam_hit`.",
+   "hash": "5ee3becb25d7"
   },
   "func confine": {
-   "hash": "06b25a15ebb7",
-   "role": "Keeps a point within the rooms (and on the ramp), m in from walls and furniture - on the lift, a stair or the deck it's on.",
-   "how": "First, its cargo hatch open and you in its passage (or at the hold's wall in front of it): CargoHatch.passage_keep holds you between its jambs, out to the sill - nothing else. With decks: on the lift keeps you on it, on a stair keeps you on it, on an upper deck `_confine_up`. Otherwise the lower deck: stops you at a shut door, keeps you on the ramp's width, then clamps to the bow, the aft wall, the partitions outside their doorways, the hull's width, out of the blocks and the containers standing on the hold's floor (meta \"hold_blocks\" - `_hold_redraw`), the space under the first stair and the lift's shaft while the platform's elsewhere (pushed away from the hull's side). Last, through the crew rooms' doors only while they're open (cabin_doors.gd's shut - on an upper deck too).",
-   "why": "Walls without physics: cheap and exact for one walker in a narrow hull - and the camera's limits aboard (cw_frame reads through it).",
-   "change": "Order matters - the last width clamp keeps a push off a crate from going through the hull. The doors' hold comes last, after every push, so nothing pushes you back through a shut door."
+   "role": "Keeps a point within the rooms (and on the ramp), m in from walls and furniture - on the lift, a stair, the cockpit or a deck.",
+   "how": "First the cargo hatch's passage; then the cockpit: in it `_confine_nose` (the bulkhead either side of the way through), entering through the way from the bridge's room the same; then lift, stairs, upper decks (`_confine_up`), the lower deck's clamps, blocks, holds, wells; last the crew rooms' doors.",
+   "why": "Walls without physics: cheap and exact - and the camera's limits aboard.",
+   "change": "Order matters; the doors' hold comes last.",
+   "hash": "bc2dd3aaceb8"
   },
   "func cam_hit": {
-   "hash": "64c42fa19387",
-   "role": "Stops the camera's ray at walls and slabs while you're aboard, so it never sees through a deck.",
-   "how": "Intersects the ray with the lower deck's partitions and aft wall (outside doorways, below the first slab), each upper deck's partitions and closed ends within its height, and each deck's floor slab except over its stairwell and the lift's shaft; returns the nearest hit less 0.25 m.",
-   "why": "Inside a tall narrow ship a third-person camera would otherwise see through walls and floors.",
-   "change": "Does nothing when you're not aboard or are seated looking from outside. The SLAB thickness is TraderInteriorLook's."
+   "role": "Stops the camera's ray at walls and slabs aboard.",
+   "how": "Partitions, ends and slabs as before; the bridge's deck's front end left open at the cockpit's way.",
+   "why": "Never sees through a deck - but sees into the cockpit.",
+   "change": "SLAB is TraderInteriorLook's.",
+   "hash": "a3287e4ff6ac"
   },
   "func room_at": {
-   "hash": "ab9fc9bd657d",
-   "role": "Names where a point is: the ramp, the lift, the stair, a room on its deck, or the corridor.",
-   "how": "Checks the ramp, the lift, a stair, then the rooms of the deck at its level (or \"deck N\"), then the lower deck's rooms.",
-   "why": "For the HUD's location, the crew's lines and tests.",
-   "change": "Room names come from TraderInteriorLook, lowercased here."
+   "role": "Names where a point is: the ramp, the cockpit (its room's name), the lift, the stair, a room or the corridor.",
+   "how": "Checks the ramp, the cockpit, the lift, a stair, the rooms at its level.",
+   "why": "HUD, crew lines, tests.",
+   "change": "Names lowercased.",
+   "hash": "9d3b76d65ed9"
   },
   "func _up": {
    "role": "The first deck over the lower one (its layout), or empty for a one-deck ship.",
@@ -177,11 +177,11 @@
    "hash": "4caeda19b527"
   },
   "func level_of": {
-   "role": "Which deck a point is on, by its height.",
-   "how": "Counts the decks whose midpoint between floors (plus 0.2 m) the point is above.",
-   "why": "A walker on a stair or the lift is between floors; the midpoint picks the nearer one fairly.",
-   "change": "The 0.2 m bias keeps someone standing on a floor from counting as the deck over it.",
-   "hash": "c1e6595dc9bb"
+   "role": "Which deck a point is on - the cockpit counts as the bridge's.",
+   "how": "In the cockpit its k; else the decks' midpoints plus 0.2 m.",
+   "why": "A cockpit down a stair is still the bridge's deck.",
+   "change": "The 0.2 m bias as before.",
+   "hash": "389fa33bfbca"
   },
   "func _deck_ceil": {
    "role": "The ceiling height of deck `k` at a point along the ship.",
@@ -191,11 +191,11 @@
    "hash": "a5969e8bcf09"
   },
   "func _deck_hw": {
-   "role": "Deck `k`'s half width at z, the narrower of the slices `m` either side.",
-   "how": "The lower deck uses `_hw_at`; upper decks read their `hws` at z-m and z+m and take the smaller.",
-   "why": "Taking the narrower slice keeps a body of radius m from poking through the hull where it narrows.",
+   "role": "Deck `k`'s half width at z, the narrower of the slices `m` either side - the cockpit's forward of the bridge's room.",
+   "how": "Cockpit: `_nose_hw`; lower deck `_hw_at`; upper decks their hws.",
+   "why": "A body of radius m never pokes through the hull.",
    "change": "Same slicing as `_deck_ceil`.",
-   "hash": "96d25c03c27f"
+   "hash": "b520c012495d"
   },
   "func _up_ceil": {
    "role": "The first upper deck's ceiling at z.",
@@ -334,6 +334,41 @@
    "why": "Static and writing only into its own dictionary, so a ship freed mid-build (a jump) leaves nothing for it to touch - it can be dropped rather than waited for.",
    "change": "Only data in and out: no nodes, no scene tree. The main thread sees the result once `out` is filled and the task is done.",
    "hash": "e83ec03731a5"
+  },
+  "func nose": {
+   "role": "The bridge's cockpit (meta \"nose\"); {} none.",
+   "how": "get_meta.",
+   "why": "A dict, not a member: live reload.",
+   "change": "Its fields: TraderInteriorLook._nose.",
+   "hash": "8d249dfb15bb"
+  },
+  "func in_nose": {
+   "role": "Whether a point is in the cockpit: forward of the bridge's room, on its floor or stair, up to its dais.",
+   "how": "z between z0-0.6 and z1, y within -0.8..+1.7 of its floor.",
+   "why": "The height band keeps decks over or under it out.",
+   "change": "Used by floor_y, level_of, confine, room_at.",
+   "hash": "cdcb1bc364c8"
+  },
+  "func _nose_hw": {
+   "role": "The cockpit's half width at z, the narrower of the slices `m` either side.",
+   "how": "Its hws at z-m and z+m.",
+   "why": "Same rule as `_deck_hw`.",
+   "change": "Slices are SLICE long from z0.",
+   "hash": "7125a92ea101"
+  },
+  "func nose_way": {
+   "role": "Half the width of the way from the bridge's room into the cockpit; 0: not walked into.",
+   "how": "The narrower of the room's front and the cockpit's back; 0 when walk is false.",
+   "why": "A low cockpit's seat is reached from the room.",
+   "change": "Matches `_nose_shell`'s bulkhead opening.",
+   "hash": "c2b597d14f9f"
+  },
+  "func _confine_nose": {
+   "role": "Keeps a point in the cockpit, m in from its sides, front, seats and console.",
+   "how": "Clamps z and x, pushes out of its blocks, clamps again.",
+   "why": "The last clamp keeps a push off a seat from going through the hull.",
+   "change": "Blocks come from `_nose`.",
+   "hash": "0834ec937e0d"
   }
  }
 }

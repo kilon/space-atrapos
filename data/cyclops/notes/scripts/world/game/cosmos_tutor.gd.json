@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const STEPS": {
-   "hash": "f37fb3d1e5dd",
-   "role": "The tutorial's steps in order: id, title, what to do, reward in drachmas, and its part (1 on foot, 2 with your ship).",
-   "change": "Ids are saved - don't rename them. Change texts and rewards freely; the totals shown follow. Order sets which step the panel shows first. The first-ship step names the Atrapos's price (about 13,800 dr): keep it with Shipyard's."
+   "hash": "42681a986c2b",
+   "role": "The tutorial's steps in order: id, title, what to do, reward in drachmas, and its part (1 on foot, 2 with your ship). The texts name keys as Keybinds tokens - `{key:id}` for an action's keys, `{key1:id}` for its first - filled as bound now when shown.",
+   "change": "Ids are saved - don't rename them. Change texts and rewards freely; the totals shown follow. Name keys only with tokens of real Keybinds actions (a wrong id shows as-is). Order sets which step the panel shows first. The first-ship step names the Atrapos's price (about 13,800 dr): keep it with Shipyard's."
   },
   "var cosmos": {
    "hash": "51096fab7436",
@@ -100,10 +100,10 @@
    "change": "Cosmos calls it on the `tutor` keybind."
   },
   "func _show": {
-   "hash": "5e410833acaa",
+   "hash": "27e66ad8c391",
    "role": "Redraws the panel for the current step: title with progress, what to do, and the reward line.",
-   "how": "Hidden when inactive, hidden by F2, or all done; adds live progress toward the Atrapos's price (Shipyard.stats of Shipyard.STARTER) and the raider kills; sums earned and total rewards.",
-   "why": "Live counters show how close you are without opening a menu.",
+   "how": "Hidden when inactive, hidden by the player, or all done; the step's text goes through `Keybinds.fill` (its key tokens as bound now); adds live progress toward the Atrapos's price (Shipyard.stats of Shipyard.STARTER) and the raider kills; sums earned and total rewards.",
+   "why": "Live counters show how close you are without opening a menu; filling the keys each redraw means a rebind in Settings > Controls reads right at once.",
    "change": "The price shown follows the shipyard; the step text's \"about 13,800 dr\" is written by hand."
   },
   "func _moving": {

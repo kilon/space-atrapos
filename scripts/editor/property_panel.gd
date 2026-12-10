@@ -60,7 +60,7 @@ func _init() -> void:
 	_title.clip_text = true
 	head.add_child(_title)
 	head.add_child(_icon("duplicate", "Copy properties", "", "Copies every property of this asset to the clipboard (Godot's text\nformat: paste it into a template in the generator's script to keep it).", _copy))
-	head.add_child(_icon("close", "Close the panel", "Esc", "Closes the property panel. Your edits stay on the exhibit until you\nleave the room or reset it.", func(): closed.emit()))
+	head.add_child(_icon("close", "Close the panel", Keybinds.ref("talos_back"), "Closes the property panel. Your edits stay on the exhibit until you\nleave the room or reset it.", func(): closed.emit()))
 	_sub = UI.label("", 14, UI.TEXT_DIM)
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_sub)
@@ -85,9 +85,9 @@ func _init() -> void:
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 6)
 	v.add_child(tools)
-	tools.add_child(_icon("undo", "Undo", "Ctrl+Z", "Takes back the last property change (as many steps as you like).", func(): undo_requested.emit()))
-	tools.add_child(_icon("redo", "Redo", "Ctrl+Y / Ctrl+Shift+Z", "Puts back a change you undid.", func(): redo_requested.emit()))
-	tools.add_child(_icon("paste", "Paste properties", "Ctrl+V", "Pastes properties copied from another asset of the same kind\n(Copy at the top): colours, sliders and all.", func(): paste_requested.emit()))
+	tools.add_child(_icon("undo", "Undo", Keybinds.ref("talos_undo"), "Takes back the last property change (as many steps as you like).", func(): undo_requested.emit()))
+	tools.add_child(_icon("redo", "Redo", Keybinds.ref("talos_redo"), "Puts back a change you undid.", func(): redo_requested.emit()))
+	tools.add_child(_icon("paste", "Paste properties", Keybinds.ref("talos_paste"), "Pastes properties copied from another asset of the same kind\n(Copy at the top): colours, sliders and all.", func(): paste_requested.emit()))
 	tools.add_child(_icon("apply", "Apply to all similar", "", "Gives every exhibit of this kind in the room this exact look\n(e.g. dress every character in this theme).", func(): apply_all_requested.emit()))
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -116,7 +116,7 @@ func _init() -> void:
 	_preset_name.custom_minimum_size = Vector2(130, 0)
 	_preset_name.tooltip_text = EditorIcons.tip("Preset name", "", "The name to save this look under. Saving with an existing name replaces it.")
 	pr.add_child(_preset_name)
-	pr.add_child(_icon("save", "Save preset", "Ctrl+S", "Saves the current look and its rules (Where and when...) as a named\npreset: the game then uses it wherever its rules match.", func():
+	pr.add_child(_icon("save", "Save preset", Keybinds.ref("talos_save"), "Saves the current look and its rules (Where and when...) as a named\npreset: the game then uses it wherever its rules match.", func():
 		if _preset_name.text.strip_edges() != "":
 			preset_save.emit(_preset_name.text.strip_edges(), _rules.duplicate(true))))
 	pr.add_child(_icon("delete", "Delete preset", "", "Deletes the preset named in the box (the exhibit keeps its look).", func():

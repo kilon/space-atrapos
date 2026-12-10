@@ -118,6 +118,7 @@ func _process(_dt: float) -> void:
 	if has_meta("store_write"):
 		_store_write_step()
 	update_convert_bar()
+	_sync_prop_ui()   # (the proportional editing controls: Edit mode's only)
 	if view and view.has_method("hook_cursor"):
 		view.hook_cursor()   # (a view made before a live reload: given what it's missing)
 	if wire_on() or has_meta("wire_mi"):

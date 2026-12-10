@@ -118,6 +118,7 @@ func _process(_dt: float) -> void:
 		remove_meta("join_after")
 		auto_join(ja.filter(func(x): return is_instance_valid(x)), true)
 	_mats_step()
+	_paint_step()
 	if _converting():
 		_convert_step()
 	else:

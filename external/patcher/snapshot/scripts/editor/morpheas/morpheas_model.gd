@@ -97,8 +97,8 @@ func take_header(into: HBoxContainer) -> void:
 	if h == null or h == into:
 		return
 	for c in h.get_children():
-		if c is Label:
-			continue   # (its title and note: Morpheas's own)
+		if c is Label or str(c.name) in ["TalosExit", "TalosTitle", "TalosUndo", "TalosRedo", "TalosUndoTick"]:
+			continue   # (its title, X, Undo / Redo and note: Morpheas's own - its Undo / Redo act on ECurves' history)
 		if c is Button and (c as Button).icon == EditorIcons.get_icon("docs"):
 			continue   # (one docs button: Morpheas's - it opens the modelling chapter while modelling)
 		h.remove_child(c)
@@ -249,35 +249,45 @@ func inside_target() -> Dictionary:
 	return {}
 
 
-## The viewport's button to the asset's insides, or out of them to the asset (top middle of the view; made when
-## missing - a child of the view found by its name, InsideOutside): shown only when there's somewhere to go.
+## The toolbar's Inside / Outside toggle (since 2026-12-09 on the viewport's toolbar, after Assets - no longer floating
+## over the view; made when missing, found by its name, InsideOutside): pressed while the insides show, shown only when
+## there's somewhere to go - the asset's insides, or out of them to the asset.
 func inside_button() -> void:
 	var v: Control = m.get("view")
 	if v == null:
 		return
-	var b := v.get_node_or_null("InsideOutside") as Button
+	var old := v.get_node_or_null("InsideOutside")
+	if old:   # (one made floating over the view before: gone)
+		v.remove_child(old)
+		old.queue_free()
+	var row := m.find_child("PreviewTools", true, false) as Container
+	if row == null:
+		return
+	var b := row.get_node_or_null("InsideOutside") as Button
 	var to := {} if not scene_is_gen() else inside_target()
 	if b == null:
-		if to.is_empty():
-			return
-		b = m._btn("Inside", "building", "", "", func():
+		b = Button.new()
+		b.name = "InsideOutside"
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func():
 			var t := inside_target()
 			if not t.is_empty():
-				m.select(str(t["id"]), t["set"], t["emp"]), "Inside")
-		b.name = "InsideOutside"
-		v.add_child(b)
-		var place := func():
-			if is_instance_valid(b):
-				b.position = Vector2(roundf((v.size.x - b.size.x) * 0.5), 8)
-		v.resized.connect(place)
-		b.resized.connect(place)
+				m.select(str(t["id"]), t["set"], t["emp"])
+			inside_button())
+		EditorIcons.small(b, "building", "")
+		row.add_child(b)
+		var ab := row.get_node_or_null("AssetBrowserButton")
+		row.move_child(b, ab.get_index() + 1 if ab else 0)
 	b.visible = not to.is_empty()
 	if to.is_empty():
 		return
 	var going_in := bool(to["inside"])
-	EditorIcons.dress(b, "building" if going_in else "exit", EditorIcons.tip("Go inside" if going_in else "Go outside", "",
-		"Opens this asset's insides (its rooms, its port), the same type and empire." if going_in else "Back out to the asset these are the insides of, the same type and empire."), "Inside" if going_in else "Outside")
-	b.position = Vector2(roundf((v.size.x - b.size.x) * 0.5), 8)
+	b.set_pressed_no_signal(not going_in)   # (lit: you're inside)
+	b.icon = EditorIcons.get_icon("building" if going_in else "exit")
+	b.remove_meta("tip")
+	b.tooltip_text = EditorIcons.tip("Go inside" if going_in else "Go outside", "",
+		"Opens this asset's insides (its rooms, its port), the same type and empire." if going_in else "Back out to the asset these are the insides of, the same type and empire.")
 
 
 ## An entry's knobs, an interior's with its ceiling on (no cutaway: you're put inside it).
@@ -515,7 +525,9 @@ func set_stage(s: String) -> void:
 	ed._note = m._note if model else _quiet_note
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
 	if tabs:
-		tabs.current_tab = 0 if model else 1
+		var want := tabs.get_node_or_null("Object" if model else "Properties")   # (modelling: the objects; a generator: its knobs)
+		if want:
+			tabs.current_tab = want.get_index()
 	var P: MorpheasPanels = m.panels
 	for id in ["code", "dock"]:
 		if not P.panels.has(id):
@@ -770,11 +782,20 @@ func generate_into() -> void:
 func before_rebuild() -> void:
 	m.view.base_info = info_now()
 	record_layer()
-	_was_picked = []   # (the generator's parts picked now: picked again on the new build - a property changed keeps them)
+	# (the generator's parts picked now: picked again on the new build - a property changed keeps them. Nothing picked
+	# now while the last build's picks still wait - a drag's builds overlapping, the parts not back yet: those kept)
+	var now: Array = []
 	if ed and ed.has_method("selected_parts") and m.view.placed():
 		for p in ed.selected_parts():
 			if is_instance_valid(p) and (p as Node).has_meta(PART_META) and m.view.root.is_ancestor_of(p):
-				_was_picked.append([str(m.view.root.get_path_to(p)), str((p as Node).get_meta("asset_part", ""))])
+				now.append([str(m.view.root.get_path_to(p)), str((p as Node).get_meta("asset_part", ""))])
+	if not now.is_empty() or not picks_pending():
+		_was_picked = now
+
+
+## A rebuild's picks still to be made again (its parts not all back yet).
+func picks_pending() -> bool:
+	return not _was_picked.is_empty() and (m.view.busy() or m._task >= 0 or m._want)
 
 
 var _was_picked: Array = []   # [[path, asset_part]...] - the base parts picked before a rebuild
@@ -828,7 +849,7 @@ func record_layer() -> void:
 		var mo: Material = (p as GeometryInstance3D).material_override if p is GeometryInstance3D else null
 		if mo and mo.has_meta("morpheas_copy"):
 			continue   # (the inspector's live copy: the generator's material being tried, not yours)
-		if p is MeshInstance3D and (mo != p.get_meta("morpheas_mat", null) or p.has_meta("own_mesh")):
+		if p is MeshInstance3D and (mo != (p.get_meta("morpheas_mat") if p.has_meta("morpheas_mat") else null) or p.has_meta("own_mesh")):
 			var mi := p as MeshInstance3D
 			var sm: Array = []
 			if p.has_meta("own_mesh") and mi.mesh:
@@ -1037,6 +1058,7 @@ func take_into_layer(ps: Array, solids := false) -> Array:
 	for p: MeshInstance3D in ps:
 		var mi := MeshInstance3D.new()
 		mi.name = ed._unique(str(p.name))
+		mi.set_meta("taken_from", p)   # (the generator's part it's made from: Revert back to procedural puts that back)
 		if solids:
 			var out := _copy_meshes([[p.mesh, Transform3D.IDENTITY, p.material_override, str(p.name)]])
 			if out.is_empty():
@@ -1088,6 +1110,338 @@ func take_into_layer(ps: Array, solids := false) -> Array:
 	if solids:
 		ed.curve_tools.convert_parts(nodes)   # (in the background, as an imported model's)
 	return nodes
+
+
+## The generator's part an ECurve object of your layer was made from (Convert to ECurve objects, Take into
+## your layer) - null: none (your own, or the generator's part itself). Known from the copy's "taken_from";
+## else (opened from a file, a piece of a split conversion) by its name: the part's own, a number after it
+## (two of a name) and a piece's " 2".
+func source_of(p: Node) -> Node3D:
+	if ed == null or ed.model == null or p == null or not is_instance_valid(p) or is_base(p):
+		return null
+	var tf = p.get_meta("taken_from") if p.has_meta("taken_from") else null
+	if tf != null and is_instance_valid(tf) and (tf as Node).has_meta("morpheas_taken") and ed.model.is_ancestor_of(tf):
+		return tf
+	var taken := {}
+	for b in ed.model.find_children("*", "MeshInstance3D", true, false):
+		if is_base(b) and b.has_meta("morpheas_taken"):
+			taken[str(b.name)] = b
+	var nm := str(p.name)
+	while nm != "":
+		if taken.has(nm):
+			return taken[nm]
+		var sp := nm.rfind(" ")
+		if sp > 0 and nm.substr(sp + 1).is_valid_int():
+			nm = nm.substr(0, sp)
+			continue
+		var bare := nm.rstrip("0123456789")
+		if bare == nm:
+			break
+		nm = bare
+	return null
+
+
+## Revert back to procedural (the overview's menu): the ECurve objects made from `p`'s generator part (it and
+## the other pieces of it) deleted, and the part the generator made shown again, as its build has it - no longer
+## "taken" in the recipe. One undo step. False (said why) when `p` wasn't made from one.
+func revert_to_procedural(p: Node) -> bool:
+	var src := source_of(p)
+	if src == null:
+		ed._say("%s wasn't made from the generator's parts: nothing to revert to." % (p.name if p else "That"))
+		return false
+	var mine: Array = layer_parts().filter(func(q): return source_of(q) == src)
+	if not p in mine:
+		mine.append(p)
+	var v: MorpheasView = m.view
+	var path := str(v.root.get_path_to(src)) if v.placed() and v.root.is_ancestor_of(src) else ""
+	var li := layer_info()
+	var gone := {}   # (what's taken away: the pieces - a collection a split conversion made them in, whole when it's only them)
+	for q: Node in mine:
+		var par := q.get_parent()
+		if par != null and par != ed.model and par.get_parent() != null and par.get_children().all(func(c): return c in mine or not c is MeshInstance3D):
+			gone[par] = true
+		else:
+			gone[q] = true
+	var rows := gone.keys().map(func(q): return [q, q.get_parent(), q.get_index()])
+	var ct = ed.curve_tools
+	var edges_before: Array = ct._state() if ct else []   # (their edges go with them - undo brings them back)
+	var do_it := func():
+		for r in rows:
+			var q: Node = r[0]
+			if q.get_parent():
+				q.get_parent().remove_child(q)
+		if ct:
+			ct.drop_edges_of(gone.keys())
+		if is_instance_valid(src):
+			src.visible = true
+			src.remove_meta("morpheas_taken")
+			ed.select_part(src)
+		(li["taken"] as Array).erase(path)
+		ed._fill_parts()
+		ed.view.request()
+	var undo_it := func():
+		for r in rows:
+			var q: Node = r[0]
+			if q.get_parent() == null and is_instance_valid(r[1]):
+				(r[1] as Node).add_child(q)
+				(r[1] as Node).move_child(q, mini(int(r[2]), (r[1] as Node).get_child_count() - 1))
+				q.owner = ed.model
+		if ct and not edges_before.is_empty():
+			ct._set_state(edges_before)
+		if is_instance_valid(src):
+			src.visible = false
+			src.set_meta("morpheas_taken", true)
+		if path != "" and not path in li["taken"]:
+			(li["taken"] as Array).append(path)
+		ed._fill_parts()
+		ed.select_part(mine[0])
+		ed.view.request()
+	ed._do("Revert back to procedural", do_it, undo_it, mine)
+	m._say("%s back to the generator's %s" % [", ".join(mine.map(func(q): return str(q.name))), src.name])
+	return true
+
+
+## Revert back to default (the overview's menu, on a generator's part): everything done to it undone - shown
+## again, in the generator's place, with the generator's material, no modifiers, its own knobs - the shape curves
+## its Edit mode moves ("<part>.curves") among them - at the adapter's defaults, and the generator's ECurve edges
+## back where it drew them (the part built again from them); the ECurve objects
+## converted from it deleted first (Revert back to procedural - its own undo step). False (said why) when `p`
+## isn't a generator's part.
+func revert_to_default(p: Node) -> bool:
+	if not (p is MeshInstance3D) or not is_base(p) or ed == null:
+		ed._say("Revert back to default: pick one of the generator's parts.")
+		return false
+	var mi := p as MeshInstance3D
+	var copies: Array = layer_parts().filter(func(q): return source_of(q) == mi)
+	if not copies.is_empty():
+		revert_to_procedural(copies[0])
+	var ct = ed.curve_tools
+	var find: Callable = ed.mods._finder(mi)   # (found again after a rebuild replaces it)
+	var rec: Dictionary = mi.get_meta(ECurveKit.META, {})
+	var prefix := str(rec.get("name", mi.name)) + "/"
+	var curve_ix := []
+	for i in ct.curves.size():
+		var d: Dictionary = ct.curves[i]
+		if str(d.get("gen", "")).begins_with(prefix) and d.has("orig") and d.get("ctrl") != d["orig"]:
+			curve_ix.append(i)
+	var before_curves: Array = ct._state() if not curve_ix.is_empty() else []
+	var was := {"visible": mi.visible, "xf": mi.transform, "mo": mi.material_override, "mesh": mi.mesh,
+		"own": mi.has_meta("own_mesh"), "mods": MeshMods.stack_of(mi).duplicate(true)}
+	var gen_mat: Material = mi.get_meta("morpheas_mat") if mi.has_meta("morpheas_mat") else mi.material_override
+	var plain: Mesh = mi.mesh
+	if mi.has_meta("own_mesh") and mi.mesh != null:
+		plain = mi.mesh.duplicate()
+		for i in plain.get_surface_count():
+			plain.surface_set_material(i, null)   # (the generator's look: its one material over all of it)
+	# (its own knobs - its Edit mode's shape curves, "<part>.curves", and any other "<part>.<knob>": the adapter's
+	# defaults again, or gone when it has none)
+	var pid := str(mi.get_meta("asset_part", ""))
+	var defs: Dictionary = MorpheasAdapters.defaults(m.adapter) if pid != "" and not m.adapter.is_empty() else {}
+	var knobs_was := {}
+	if pid != "":
+		for k in (m.params as Dictionary).keys():
+			if str(k).begins_with(pid + ".") and m.params[k] != defs.get(k):
+				knobs_was[k] = m.params[k]
+	var changed: bool = not knobs_was.is_empty() or not curve_ix.is_empty() or not mi.visible or mi.has_meta("own_mesh") or mi.material_override != gen_mat \
+		or not MeshMods.stack_of(mi).is_empty() or (mi.has_meta("morpheas_xf") and not mi.transform.is_equal_approx(mi.get_meta("morpheas_xf")))
+	if not changed:
+		m._say("%s is as the generator made it" % mi.name)
+		return copies.size() > 0
+	var rebuild := func():
+		_keep_curve_edits(layer_info())
+		m.request_build(0.0)   # (its edges changed: the generator builds it from them again)
+	var do_it := func():
+		var q: MeshInstance3D = find.call()
+		if q:
+			q.visible = true
+			if q.has_meta("morpheas_xf"):
+				q.transform = q.get_meta("morpheas_xf")
+			if q.has_meta("own_mesh"):
+				q.mesh = plain
+				q.remove_meta("own_mesh")
+			q.material_override = gen_mat
+			ed.mods._put(q, [])
+		if not knobs_was.is_empty():
+			if m.curves and m.curves.on:
+				m.curves.close()
+			for k in knobs_was:
+				if defs.has(k):
+					m.params[k] = defs[k]
+				else:
+					m.params.erase(k)
+			m._fill_params()
+			m.request_build(0.0)
+		if not curve_ix.is_empty():
+			for i in curve_ix:
+				if i < ct.curves.size():
+					ct.curves[i]["ctrl"] = (ct.curves[i]["orig"] as PackedVector3Array).duplicate()
+			ct.refresh_solids()
+			rebuild.call()
+		ed._fill_parts()
+		ed.view.request()
+	var undo_it := func():
+		var q: MeshInstance3D = find.call()
+		if q:
+			q.visible = was["visible"]
+			q.transform = was["xf"]
+			if was["own"]:
+				q.mesh = was["mesh"]
+				q.set_meta("own_mesh", true)
+			q.material_override = was["mo"]
+			ed.mods._put(q, was["mods"])
+		if not knobs_was.is_empty():
+			for k in knobs_was:
+				m.params[k] = knobs_was[k]
+			m._fill_params()
+			m.request_build(0.0)
+		if not before_curves.is_empty():
+			ct._set_state(before_curves)
+			rebuild.call()
+		ed._fill_parts()
+		ed.view.request()
+	ed._do("Revert back to default", do_it, undo_it)
+	if not ed._undo.is_empty():
+		ed._undo.back()["base"] = false   # (the part found again by its place: a rebuild keeps the step)
+	m._say("%s back to the generator's default%s" % [mi.name, " (its shape curves too)" if not knobs_was.is_empty() or not curve_ix.is_empty() else ""])
+	return true
+
+
+## The header's Revert: the asset as its code makes it, one undo step - every part of the generator's shown again
+## (converted ones no longer taken), in its place, with its material and no modifiers; your layer's ECurve objects
+## (and the edges only they use) deleted; every part's own knobs ("<part>.<knob>": its size, its shape curves...)
+## at the adapter's defaults and the generator's ECurve edges at their original points (built again). Which asset it
+## is - its empire, its size, its seed - stays. How many things it put back (0: nothing to revert).
+func revert_asset() -> int:
+	if ed == null or ed.model == null or m.adapter.is_empty():
+		return 0
+	var ct = ed.curve_tools
+	var n := 0
+	# your layer: its objects (a collection of only them, whole)
+	var mine: Array = layer_parts()
+	var gone := {}
+	for q: Node in mine:
+		var par := q.get_parent()
+		if par != null and par != ed.model and par.get_parent() != null and par.get_children().all(func(c): return c in mine or not c is MeshInstance3D):
+			gone[par] = true
+		else:
+			gone[q] = true
+	var rows := gone.keys().map(func(q): return [q, q.get_parent(), q.get_index()])
+	n += mine.size()
+	# the generator's parts
+	var parts := []   # [finder, was {}, gen material, plain mesh]
+	for b in ed.model.find_children("*", "MeshInstance3D", true, false):
+		if not is_base(b):
+			continue
+		var mi := b as MeshInstance3D
+		var gen_mat: Material = mi.get_meta("morpheas_mat") if mi.has_meta("morpheas_mat") else mi.material_override
+		var moved: bool = mi.has_meta("morpheas_xf") and not mi.transform.is_equal_approx(mi.get_meta("morpheas_xf"))
+		if mi.visible and not mi.has_meta("morpheas_taken") and not moved and not mi.has_meta("own_mesh") and mi.material_override == gen_mat and MeshMods.stack_of(mi).is_empty():
+			continue
+		var plain: Mesh = mi.mesh
+		if mi.has_meta("own_mesh") and mi.mesh != null:
+			plain = mi.mesh.duplicate()
+			for i in plain.get_surface_count():
+				plain.surface_set_material(i, null)
+		parts.append([ed.mods._finder(mi), {"visible": mi.visible, "taken": mi.has_meta("morpheas_taken"), "xf": mi.transform, "mo": mi.material_override,
+			"mesh": mi.mesh, "own": mi.has_meta("own_mesh"), "mods": MeshMods.stack_of(mi).duplicate(true)}, gen_mat, plain])
+	n += parts.size()
+	# the parts' own knobs
+	var defs: Dictionary = MorpheasAdapters.defaults(m.adapter)
+	var knobs_was := {}
+	for k in (m.params as Dictionary).keys():
+		if "." in str(k) and m.params[k] != defs.get(k):
+			knobs_was[k] = m.params[k]
+	n += knobs_was.size()
+	# the generator's edges
+	var curve_ix := []
+	for i in ct.curves.size():
+		var d: Dictionary = ct.curves[i]
+		if d.has("gen") and d.has("orig") and d.get("ctrl") != d["orig"]:
+			curve_ix.append(i)
+	n += curve_ix.size()
+	if n == 0:
+		return 0
+	var edges_before: Array = ct._state()
+	var li := layer_info()
+	var li_was: Dictionary = li.duplicate(true)
+	var rebuild: bool = not knobs_was.is_empty() or not curve_ix.is_empty()
+	var do_it := func():
+		if m.curves and m.curves.on:
+			m.curves.close()
+		for r in rows:
+			var q: Node = r[0]
+			if q.get_parent():
+				q.get_parent().remove_child(q)
+		ct.drop_edges_of(gone.keys())
+		for e in parts:
+			var q: MeshInstance3D = (e[0] as Callable).call()
+			if q == null:
+				continue
+			q.visible = true
+			q.remove_meta("morpheas_taken")
+			if q.has_meta("morpheas_xf"):
+				q.transform = q.get_meta("morpheas_xf")
+			if q.has_meta("own_mesh"):
+				q.mesh = e[3]
+				q.remove_meta("own_mesh")
+			q.material_override = e[2]
+			ed.mods._put(q, [])
+		for k in ["taken", "hidden"]:
+			li[k] = []
+		for k in ["moved", "materials", "mods"]:
+			li[k] = {}
+		for k in knobs_was:
+			if defs.has(k):
+				m.params[k] = defs[k]
+			else:
+				m.params.erase(k)
+		for i in curve_ix:
+			if i < ct.curves.size():
+				ct.curves[i]["ctrl"] = (ct.curves[i]["orig"] as PackedVector3Array).duplicate()
+		ct.refresh_solids()
+		if rebuild:
+			_keep_curve_edits(li)
+			m._fill_params()
+			m.request_build(0.0)
+		ed.part = null
+		ed._fill_parts()
+		ed.view.request()
+	var undo_it := func():
+		for r in rows:
+			var q: Node = r[0]
+			if q.get_parent() == null and is_instance_valid(r[1]):
+				(r[1] as Node).add_child(q)
+				(r[1] as Node).move_child(q, mini(int(r[2]), (r[1] as Node).get_child_count() - 1))
+				q.owner = ed.model
+		ct._set_state(edges_before)
+		for e in parts:
+			var q: MeshInstance3D = (e[0] as Callable).call()
+			if q == null:
+				continue
+			var w: Dictionary = e[1]
+			q.visible = w["visible"]
+			if w["taken"]:
+				q.set_meta("morpheas_taken", true)
+			q.transform = w["xf"]
+			if w["own"]:
+				q.mesh = w["mesh"]
+				q.set_meta("own_mesh", true)
+			q.material_override = w["mo"]
+			ed.mods._put(q, w["mods"])
+		for k in li_was:
+			li[k] = (li_was[k] as Variant)
+		for k in knobs_was:
+			m.params[k] = knobs_was[k]
+		if rebuild:
+			_keep_curve_edits(li)
+			m._fill_params()
+			m.request_build(0.0)
+		ed._fill_parts()
+		ed.view.request()
+	ed._do("Revert the asset", do_it, undo_it)
+	if not ed._undo.is_empty():
+		ed._undo.back()["base"] = false   # (its parts found again by their place: a rebuild keeps the step)
+	return n
 
 
 ## The toolbar's one Convert to ECurve objects: the selected parts - none selected: all of them - made ECurve

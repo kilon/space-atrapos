@@ -387,9 +387,13 @@ func delete_part() -> void:
 	var p := part
 	var parent := p.get_parent()
 	var at := p.get_index()
+	var ct = curve_tools
+	var edges_before: Array = ct._state() if ct and p.has_meta("curve_solid") else []   # (its edges go with it - undo brings them back)
 	var remove := func():
 		_free_ghosts(p)
 		parent.remove_child(p)
+		if not edges_before.is_empty():
+			ct.drop_edges_of([p])
 		part = null
 		_fill_parts()
 		_show_part()
@@ -400,6 +404,8 @@ func delete_part() -> void:
 		parent.add_child(p)
 		parent.move_child(p, at)
 		p.owner = model
+		if not edges_before.is_empty():
+			ct._set_state(edges_before)
 		if p.has_meta("mesh_mirror"):
 			_make_ghosts(p)
 		_fill_parts()

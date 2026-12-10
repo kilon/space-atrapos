@@ -226,12 +226,12 @@ func _build() -> void:
 	acts.name = "CodeActions"
 	acts.add_theme_constant_override("separation", 4)
 	header.add_child(acts)
-	acts.add_child(_icon("New asset", "new", "Ctrl+N", "A generator of your own from the template (PARAMS and build(seed, params)) in\nscripts/world/assets/, listed in data/assets.json - in your mod in the Mod Editor.", new_asset_dialog))
+	acts.add_child(_icon("New asset", "new", Keybinds.ref("talos_new"), "A generator of your own from the template (PARAMS and build(seed, params)) in\nscripts/world/assets/, listed in data/assets.json - in your mod in the Mod Editor.", new_asset_dialog))
 	acts.add_child(_icon("Duplicate as new asset", "duplicate", "", "A copy of this generator as an asset of your own: its code as a kit beside it,\nyours to change - the game's own stays as it is.", duplicate_dialog))
 	_spawn_btn = _icon("Spawn in game", "land", "", "Places this asset (as saved) in front of you in the game Talos is open over:\nby your ship in space, a few steps ahead on foot.", spawn_in_game)
 	acts.add_child(_spawn_btn)
-	acts.add_child(_icon("Revert", "reload", "", "Drops the unsaved edits of the file shown: back to it as saved.", func(): code.revert(); _say("reverted")))
-	acts.add_child(_btn("Save", "save", "Ctrl+S", "Writes the file shown - into the game, or your mod in the Mod Editor. The running game hot reloads it\n(this window's and a playtest's); until then the game runs the saved code.", save, "Save"))
+	acts.add_child(_icon("Revert", "reload", "", "The asset as its code makes it: every part of the generator's back as it was made, your layer's\nECurve objects deleted, the parts' own knobs at their defaults - and the code's unsaved edits dropped.\nIts empire, size and seed stay. One undo step.", revert_all))
+	acts.add_child(_btn("Save", "save", Keybinds.ref("talos_save"), "Writes the file shown - into the game, or your mod in the Mod Editor. The running game hot reloads it\n(this window's and a playtest's); until then the game runs the saved code. Your ECurve objects beside\nthe build are saved too (the model and its recipe; the first time, it asks where).", save, "Save"))
 	var macts := HBoxContainer.new()
 	macts.name = "ModelActions"
 	macts.add_theme_constant_override("separation", 4)
@@ -254,7 +254,7 @@ func _build() -> void:
 	col.add_child(split)
 	_build_middle(split)
 	model.take_header(macts)
-	panels.order = ["assets", "tools", "preview", "dock", "code"]   # (left to right, top to bottom)
+	panels.order = ["tools", "preview", "dock", "code"]   # (left to right, top to bottom)
 	panels.retired = RETIRED.duplicate()
 	panels.settle(split)
 	# The panels' switches (open / close each) in the header, before the docs button: the header always shown.
@@ -350,54 +350,18 @@ func _build_middle(split: HSplitContainer) -> void:
 	row.name = "PreviewTools"
 	row.add_theme_constant_override("separation", 4)
 	bar.add_child(row)
-	_seed_box = SpinBox.new()
-	_seed_box.name = "Seed"
-	_seed_box.min_value = 0
-	_seed_box.max_value = 2147483647
-	_seed_box.step = 1
-	_seed_box.value = seed
-	_seed_box.prefix = "Seed"
-	_seed_box.custom_minimum_size.x = 92
-	EditorIcons.compact_field(_seed_box)
-	_seed_box.tooltip_text = EditorIcons.tip("Seed", "", "The generator's seed: the same seed, the same asset.")
-	_seed_box.value_changed.connect(func(v): seed = int(v); request_build(0.05))
-	row.add_child(_seed_box)
-	var rr := _icon("Reroll", "restart", "", "A new random seed.", reroll)
-	rr.name = "Reroll"
-	row.add_child(rr)
-	_emp_pick = OptionButton.new()
-	_emp_pick.name = "Empire"
-	_emp_pick.focus_mode = FOCUS_NONE
-	_emp_pick.add_theme_font_size_override("font_size", 14)
-	_emp_pick.custom_minimum_size = Vector2(100, 28)
-	_emp_pick.fit_to_longest_item = false   # (as wide as the empire shown: the toolbar stays one row)
-	EditorIcons.compact(_emp_pick, 6)
-	_emp_pick.tooltip_text = EditorIcons.tip("Empire", "", "Whose look it's built in: the empire's own design, colours and emblem.")
-	_emp_pick.item_selected.connect(func(i): emp = str(_emp_pick.get_item_metadata(i)); request_build(0.05))
-	row.add_child(_emp_pick)
-	_params_btn = _icon("Parameters", "knobs", "", "The generator's own knobs (a ship's size, a monster's kind, a plant's design...):\nset them here, or in the inspector's Generator section.", _show_params)
-	_params_btn.name = "ParamsButton"
-	row.add_child(_params_btn)
+	# (since 2026-12-09 no seed, reroll, empire or knobs here - an entry of the asset browser is its empire and type,
+	# its knobs in Tools > Properties; Convert to ECurve object is the Layers tool's)
+	var ab := _icon("Assets", "generated", Keybinds.ref("morpheas_assets"), "The asset browser: every asset in folders by category and empire - double-click one to open it.", open_asset_browser)
+	ab.name = "AssetBrowserButton"
+	row.add_child(ab)
 	row.add_child(_toggle("Ground", "Ground", "ground", "", "A dark floor under the scene (off: it floats, as in space).", true, func(on): view.set_ground(on)))
 	row.add_child(_toggle("Sockets", "Show snapping points", "parts", "", "Shows or hides the parts' snapping points: each socket a small diamond - a mount gold, a plug\nblue - a line out along the way the parts join. The selected part's lit, and the sockets it would\nsnap onto; moving a part, a green line to where it will snap.", true, func(on): view.set_sockets(on)))
-	row.add_child(_toggle("Bones", "Show bones", "bones", "K", "Shows or hides the skeleton over what's in the viewport - a generator's build or a model of\nyours (a character's rig): each bone to its parent, its joints. On a generator's build, click a\njoint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
-	var ce := _icon("Convert to ECurve objects", "m_to_ecurve", "", "The selected parts (none selected: all of them) made ECurve objects, in the background, for\nECurves' tools to reshape - mesh objects their edges traced into curves; a generator's parts copied\ninto your layer as ECurve objects (lossy: plain meshes, the generator's shaders and data left\nbehind; the parts themselves hidden, in every rebuild too). Nothing is converted by itself; Save keeps it.", func(): model.convert_to_ecurves())
-	ce.name = "ConvertToECurve"
-	row.add_child(ce)
+	row.add_child(_toggle("Bones", "Show bones", "bones", Keybinds.ref("morpheas_bones"), "Shows or hides the skeleton over what's in the viewport - a generator's build or a model of\nyours (a character's rig): each bone to its parent, its joints. On a generator's build, click a\njoint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
 	var gi := _icon("Add the generator here", "morpheas", "", "The generator's build added to this model: your ECurve objects stay, the build is its base from now\non (a rebuild - the code, the seed, the knobs - replaces just that).", func(): model.generate_into())
 	gi.name = "GenerateInto"
 	gi.visible = false
 	row.add_child(gi)
-	# The generator's knobs: in a popover (Parameters) - dropdowns, colour pickers, fields.
-	_params_pop = PopupPanel.new()
-	_params_pop.name = "ParamsPopup"
-	_params_box = GridContainer.new()
-	_params_box.name = "Params"
-	_params_box.columns = 2
-	_params_box.add_theme_constant_override("h_separation", 8)
-	_params_box.add_theme_constant_override("v_separation", 4)
-	_params_pop.add_child(_params_box)
-	add_child(_params_pop)
 	hs2.add_child(panels.frame(vbox, "preview", "Viewport", bar))
 	# The one viewport: ECurves' (its camera, light, grid, tools), the generator's build in it as the scene's
 	# base (MorpheasView, laid over it); under it the build's motion bar and counts.
@@ -435,41 +399,43 @@ func _build_middle(split: HSplitContainer) -> void:
 	inspect.bone_selected.connect(func(sk, b): view.select_bone(sk, b))
 	inspect.bone_edited.connect(_on_bone_edited)
 	mats.attach(self, vbox, row)
-	# The tools: ECurves' side panel (the solid, its edges, material...), the inspector, the modifiers, the materials.
+	var t2 := row.get_node_or_null("Toggle2D") as Control
+	if t2:
+		t2.visible = false   # (no 2D preview button on the toolbar since 2026-12-09: a texture's generator shows its 2D itself)
+	# The tools (since 2026-12-09): Object (the objects' list, the selection's place, turn and size), Modifiers (the
+	# stack), Layers (the selected object's layers), Materials, Properties (what's about the selection), References.
+	# ECurves' own side panel and browser are kept, out of sight (their code, keys and the material editor work on);
+	# the inspector too (bone picks, the debugger's partial parts and Ctrl+click to the code use it) - no tab of its own.
+	var kept := Control.new()
+	kept.name = "KeptOutOfSight"
+	kept.visible = false
+	kept.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(kept)
+	kept.add_child(inspect)
 	var tabs := TabContainer.new()
 	tabs.name = "ToolTabs"
 	tabs.custom_minimum_size = Vector2(220, 160)
 	tabs.add_theme_font_size_override("font_size", 14)
-	var side: Control = MorpheasModel.detach(model.ed._right_panel)
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.size_flags_stretch_ratio = 1.0
+	var side: Control = MorpheasModel.detach(model.ed._right_panel)
 	side.name = "Modelling"
-	tabs.add_child(side)
-	tabs.add_child(inspect)
-	tabs.add_child(_modifiers_tab())
-	tabs.set_tab_tooltip(0, EditorIcons.tip("Modelling", "Ctrl+]", "ECurves' panel: the selected ECurve object, its edges, ECurve objects from edges, its material, reference images -\nwhat's about the selection."))
-	tabs.set_tab_tooltip(1, EditorIcons.tip("Inspector", "", "What the generator built: every node, its mesh, its material's values, the script's constants -\nevery value live."))
-	tabs.set_tab_tooltip(2, _mods_tip())
+	kept.add_child(side)
 	mat_tab = MorpheasMaterialTab.new()
 	mat_tab.setup(model.ed, side.find_child("Sec_MATERIAL", true, false))   # (ECurves' material editor: a tab of its own)
+	tabs.add_child(_object_tab(side))
+	tabs.add_child(_modifiers_tab())
+	tabs.add_child(_layers_tab())
 	tabs.add_child(mat_tab)
-	tabs.set_tab_tooltip(3, EditorIcons.tip("Materials", "", "The picked ECurve object's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."))
 	props_tab = MorpheasPropsTab.new()
 	props_tab.changed.connect(_on_prop_changed)   # (a property is a knob: the asset rebuilt, kept with the scene - or a part on its own made again)
 	tabs.add_child(props_tab)
-	tabs.set_tab_tooltip(4, EditorIcons.tip("Properties", "", "The generated asset's properties - what it's like (a ship's wings, cockpit, frame, emblem...):\neach a slider by category, its default a click away."))
-	# (the tabs as icons: each one's name and what it is in its tooltip)
-	for ti in tabs.get_tab_count():
-		tabs.set_tab_icon(ti, EditorIcons.get_icon(["m_object", "visible", "m_modifiers", "m_materials", "knobs"][ti]))
-		tabs.set_tab_title(ti, "")
+	_knobs_box()
+	_dress_tabs(tabs)
 	var assets: Control = MorpheasModel.detach(model.ed._left_panel)
-	assets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	assets.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	assets.custom_minimum_size = Vector2(200, 160)
-	assets.size_flags_stretch_ratio = 1.3   # (the browser a little taller than the tools under it)
-	left.add_child(panels.frame(assets, "assets", "Assets", assets.find_child("LeftTabs", true, false) as Container))
-	left.add_child(panels.frame(tabs, "tools", "Tools"))   # (under the browser: the code has the right)
+	kept.add_child(assets)   # (the browser's lists, out of sight: the asset browser - a button on the toolbar - is the way in)
+	left.add_child(panels.frame(tabs, "tools", "Tools"))
 	model.build_gen_tab()
 	_make_parts()
 	var dock := _build_dock()
@@ -477,18 +443,14 @@ func _build_middle(split: HSplitContainer) -> void:
 	vs.add_child(panels.frame(dock, "dock", "Debugger and output", dock.get_node("DebugRow")))   # (folded: the viewport takes its room)
 
 
-## The Parameters popover, under its button.
-func _show_params() -> void:
-	if _params_box.get_child_count() == 0:
-		return
-	_params_pop.reset_size()
-	var r := _params_btn.get_global_rect()
-	_params_pop.popup(Rect2i(Vector2i(int(r.position.x), int(r.end.y) + 2), Vector2i.ZERO))
+## The asset browser (a button on the viewport's toolbar, Ctrl+O): every asset in folders by category and empire.
+func open_asset_browser() -> Node:
+	return load("res://scripts/editor/morpheas/morpheas_asset_browser.gd").open(self)
 
 
-func toggle_assets() -> void:
-	var on: bool = panels.panels["assets"]["hidden"]
-	panels.set_hidden("assets", not on)
+## (the old Assets panel's switch) The asset browser.
+func toggle_assets() -> Node:
+	return open_asset_browser()
 
 
 func _build_code() -> Control:
@@ -524,13 +486,13 @@ func _build_dock() -> Control:
 	_debug_btn = _icon("Debug", "debug", "", "Builds run under the debugger: breakpoints stop them (on as soon as you set one).\nOff: the plain code, full speed.", toggle_debug)
 	_debug_btn.toggle_mode = true
 	bar.add_child(_debug_btn)
-	bar.add_child(_icon("Continue", "play", "F5", "Goes on to the next breakpoint (not paused: builds now under the debugger).", debug_continue))
-	bar.add_child(_icon("Pause", "pause", "F8", "Stops the debugged build at its next statement.", debug_pause))
-	bar.add_child(_icon("Step over", "next", "F10", "The next line in this function (calls run through).", func(): debug_step(MorpheasDebug.STEP_OVER)))
-	bar.add_child(_icon("Step into", "down", "F11", "Into the call on this line (or the next line).", func(): debug_step(MorpheasDebug.STEP_INTO)))
-	bar.add_child(_icon("Step out", "up", "Shift+F11", "On till this function returns to its caller.", func(): debug_step(MorpheasDebug.STEP_OUT)))
-	bar.add_child(_icon("Run to cursor", "skip", "Ctrl+F10", "On till the line the caret is on.", debug_to_cursor))
-	bar.add_child(_icon("Stop debugging", "close", "Shift+F5", "Lets the paused build go with every breakpoint off (it finishes in the background).", debug_stop))
+	bar.add_child(_icon("Continue", "play", Keybinds.ref("debug_continue"), "Goes on to the next breakpoint (not paused: builds now under the debugger).", debug_continue))
+	bar.add_child(_icon("Pause", "pause", Keybinds.ref("debug_pause"), "Stops the debugged build at its next statement.", debug_pause))
+	bar.add_child(_icon("Step over", "next", Keybinds.ref("debug_step_over"), "The next line in this function (calls run through).", func(): debug_step(MorpheasDebug.STEP_OVER)))
+	bar.add_child(_icon("Step into", "down", Keybinds.ref("debug_step_into"), "Into the call on this line (or the next line).", func(): debug_step(MorpheasDebug.STEP_INTO)))
+	bar.add_child(_icon("Step out", "up", Keybinds.ref("debug_step_out"), "On till this function returns to its caller.", func(): debug_step(MorpheasDebug.STEP_OUT)))
+	bar.add_child(_icon("Run to cursor", "skip", Keybinds.ref("debug_to_cursor"), "On till the line the caret is on.", debug_to_cursor))
+	bar.add_child(_icon("Stop debugging", "close", Keybinds.ref("debug_stop"), "Lets the paused build go with every breakpoint off (it finishes in the background).", debug_stop))
 	lower.add_child(top)
 	_dock = TabContainer.new()
 	_dock.name = "Dock"
@@ -561,7 +523,7 @@ func _build_find_files() -> Control:
 	_find_files.placeholder_text = "Find in files"
 	_find_files.size_flags_horizontal = SIZE_EXPAND_FILL
 	_find_files.add_theme_font_size_override("font_size", 14)
-	_find_files.tooltip_text = EditorIcons.tip("Find in files", "Ctrl+Shift+F", "Searches every script and shader of the game (Enter). Click a result to open it there.")
+	_find_files.tooltip_text = EditorIcons.tip("Find in files", Keybinds.ref("code_find_files"), "Searches every script and shader of the game (Enter). Click a result to open it there.")
 	_find_files.text_submitted.connect(func(t): find_in_files(t))
 	row.add_child(_find_files)
 	row.add_theme_constant_override("separation", 4)
@@ -605,6 +567,16 @@ func select(id: String, set := {}, whose: Variant = null) -> void:
 	var a := MorpheasAdapters.find(adapters, id)
 	if a.is_empty():
 		return
+	if model != null and model.ed != null and model.ed.dirty and str(model.base_info().get("adapter", "")) != id:
+		# (another asset, the scene's unsaved: asked first, nothing switched yet - Stay leaves it all as it was; before,
+		# the code and knobs had switched already and the build replaced the scene's base under your layers)
+		var was: String = model.stage
+		focus("model")
+		model.ed.guard(func():
+			model.ed.new_model(true)
+			focus(was)
+			select(id, set, whose), func(): focus(was))
+		return
 	if not adapter.is_empty() and MorpheasDebug.active:
 		MorpheasDebug.cancel_build()
 	adapter = a
@@ -641,6 +613,8 @@ func select(id: String, set := {}, whose: Variant = null) -> void:
 
 
 func _fill_empires() -> void:
+	if _emp_pick == null:
+		return   # (no empire drop-down since 2026-12-09: the asset browser's entries are each an empire's)
 	_emp_pick.clear()
 	var es: Array = adapter.get("empires", [])
 	_emp_pick.set_meta("has_empires", not es.is_empty())
@@ -652,14 +626,17 @@ func _fill_empires() -> void:
 			_emp_pick.select(_emp_pick.item_count - 1)
 
 
+## The generator's knobs (its PARAMS: a ship's size, a monster's kind...) in Tools > Properties' Generator section.
 func _fill_params() -> void:
+	if _params_box == null or not is_instance_valid(_params_box):
+		return
 	for c in _params_box.get_children():
 		_params_box.remove_child(c)
 		c.queue_free()
 	for d in adapter.get("params", []):
 		_params_box.add_child(UI.label(str(d[0]).capitalize(), 14, UI.TEXT_DIM))
 		_params_box.add_child(_param_control(d))
-	_params_btn.disabled = _params_box.get_child_count() == 0
+	_props_ctx = "?"   # (the Properties tab shows them again as the selection has it)
 
 
 func _param_control(d: Array) -> Control:
@@ -710,8 +687,10 @@ func _set_param(k: String, v: Variant) -> void:
 	request_build(0.12)
 
 
+## A new random seed, built (no button since 2026-12-09: an asset is its entry; kept for code and tests).
 func reroll() -> void:
-	_seed_box.value = randi() % 1000000
+	seed = randi() % 1000000
+	request_build(0.05)
 
 
 # --- Building --------------------------------------------------------------------------
@@ -731,6 +710,13 @@ func _process(delta: float) -> void:
 		_add_tutorial_button()   # (the tutorial's button: made if missing - a Morpheas made before it too)
 	if _built and not has_meta("refs_tab"):
 		_add_refs_tab()   # (Tools > References: made if missing - a Morpheas made before it too)
+	if _built and not has_meta("layout_0209b"):
+		set_meta("layout_0209b", true)
+		TalosNav.heal_title(self)   # (the switcher made before it was a title-sized button with icons)
+	if _built and not has_meta("layout_0209"):
+		_heal_layout()   # (a Morpheas made before the 2026-12-09 layout - one with unsaved work LiveLink didn't rebuild)
+	if _built and get_node_or_null("LocalView") == null:
+		local_view()   # (the local view and its toolbar toggle: made if missing)
 	if _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):
 		WorkerThreadPool.wait_for_task_completion(_index_task)
 		_index_task = -1
@@ -1044,6 +1030,8 @@ func save() -> bool:
 	var ok := code.save()
 	if not ok:
 		_say("couldn't save")
+	if model.ed != null and model.ed.dirty and model.stage != "model":
+		model.ed.save()   # (your ECurve objects beside the build too - its own Save: the model and its recipe; a new one asks where)
 	return ok
 
 
@@ -1063,8 +1051,9 @@ func discard() -> void:
 func guard(next: Callable) -> void:
 	var then := func():
 		if model.ed != null and model.ed.dirty:
+			var was: String = model.stage
 			focus("model")
-			model.ed.guard(next)   # (ECurves' own question: save, discard, stay)
+			model.ed.guard(next, func(): focus(was))   # (ECurves' own question: save, discard, stay - Stay: back as it was)
 		else:
 			next.call()
 	if code == null or not code.any_dirty():
@@ -1408,34 +1397,45 @@ func _input(event: InputEvent) -> void:
 		return
 	if k.echo:
 		return
-	if k.keycode == KEY_TAB and not k.ctrl_pressed and not k.alt_pressed and not (f is LineEdit or f is TextEdit) and model.ed:
+	if Keybinds.pressed(k, "ec_edit_mode") and not (f is LineEdit or f is TextEdit) and model.ed:
 		# (Tab: Object / Edit mode - before the GUI takes it to move the focus)
 		get_viewport().set_input_as_handled()
 		model.ed.curve_tools.toggle_edit_mode()   # (a generated asset's part: its shape curves - part_edit_mode)
 		return
+	# (the keys: Keybinds' actions - Settings > Controls)
 	var act := Callable()
 	var modelling := model.stage == "model"
-	if k.ctrl_pressed and k.keycode == KEY_S:
+	var typing := f is LineEdit or f is TextEdit
+	if Keybinds.pressed(k, "talos_save"):
 		act = save if not modelling else Callable()   # (modelling: ECurves' Save, its own key)
-	elif k.ctrl_pressed and k.keycode == KEY_N:
+	elif Keybinds.pressed(k, "talos_new"):
 		act = new_asset_dialog if not modelling else Callable()
-	elif k.ctrl_pressed and k.keycode == KEY_B:
-		act = toggle_assets
-	elif k.ctrl_pressed and k.shift_pressed and k.keycode == KEY_F:
+	elif Keybinds.pressed(k, "morpheas_assets") and not (model.ed and model.ed.mode == "edit" and Keybinds.pressed(k, "ec_fillet")):
+		act = toggle_assets   # (in a mesh's Edit mode - a model of yours or an object beside a generator's build - the
+		                      # same key's Fillet, when they share one: Ctrl+B)
+	elif Keybinds.pressed(k, "morpheas_local") and not typing:
+		act = func(): local_view().toggle()   # (Numpad /: local <-> global view)
+	elif Keybinds.pressed(k, "code_find_files"):
 		act = func(): _dock.current_tab = _dock.get_tab_idx_from_control(_find_results.get_parent()); _find_files.grab_focus()
-	elif k.keycode == KEY_F5:
-		act = debug_stop if k.shift_pressed else debug_continue
-	elif k.keycode == KEY_F8:
+	elif Keybinds.pressed(k, "debug_stop"):
+		act = debug_stop
+	elif Keybinds.pressed(k, "debug_continue"):
+		act = debug_continue
+	elif Keybinds.pressed(k, "debug_pause"):
 		act = debug_pause
-	elif k.keycode == KEY_F10:
-		act = debug_to_cursor if k.ctrl_pressed else func(): debug_step(MorpheasDebug.STEP_OVER)
-	elif k.keycode == KEY_F11:
-		act = func(): debug_step(MorpheasDebug.STEP_OUT if k.shift_pressed else MorpheasDebug.STEP_INTO)
-	elif k.keycode == KEY_F9 and f is CodeEdit:
+	elif Keybinds.pressed(k, "debug_to_cursor"):
+		act = debug_to_cursor
+	elif Keybinds.pressed(k, "debug_step_over"):
+		act = func(): debug_step(MorpheasDebug.STEP_OVER)
+	elif Keybinds.pressed(k, "debug_step_out"):
+		act = func(): debug_step(MorpheasDebug.STEP_OUT)
+	elif Keybinds.pressed(k, "debug_step_into"):
+		act = func(): debug_step(MorpheasDebug.STEP_INTO)
+	elif Keybinds.pressed(k, "debug_breakpoint") and f is CodeEdit:
 		act = func():
 			var c := f as CodeEdit
 			c.set_line_as_breakpoint(c.get_caret_line(), not c.is_line_breakpointed(c.get_caret_line()))
-	elif k.keycode == KEY_F1:
+	elif Keybinds.pressed(k, "help"):
 		act = func(): EditorDocs.open(self, docs_section())
 	if act.is_valid():
 		get_viewport().set_input_as_handled()
@@ -1450,24 +1450,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit or get_viewport().gui_get_focus_owner() is TextEdit:
 		return
-	if not model.scene_is_gen() and k.keycode != KEY_ESCAPE:
+	var back := Keybinds.pressed(k, "talos_back")
+	if not model.scene_is_gen() and not back:
 		return   # (a model of yours: the keys are ECurves')
-	match k.keycode:   # (what ECurves' view left: its own keys - G, R, S, W... - come first)
-		KEY_K:
-			var bn := find_child("Bones", true, false) as Button
-			if bn:
-				bn.button_pressed = not bn.button_pressed
-		KEY_SPACE:
-			if not view.anim.has_motion():
-				return
-			view.anim.toggle()
-		KEY_ESCAPE:
-			if not embedded:
-				get_viewport().set_input_as_handled()
-				TalosNav.go(get_tree(), "menu", guard)
-				return
-		_:
+	# (what ECurves' view left: its own keys - G, R, S, W... - come first)
+	if Keybinds.pressed(k, "morpheas_bones"):
+		var bn := find_child("Bones", true, false) as Button
+		if bn:
+			bn.button_pressed = not bn.button_pressed
+	elif Keybinds.pressed(k, "morpheas_play"):
+		if not view.anim.has_motion():
 			return
+		view.anim.toggle()
+	elif back:
+		if not embedded:
+			get_viewport().set_input_as_handled()
+			TalosNav.go(get_tree(), "menu", guard)
+			return
+	else:
+		return
 	get_viewport().set_input_as_handled()
 
 
@@ -1507,7 +1508,7 @@ func docs_section() -> String:
 func ecurves_panel(kind: String, on: bool) -> void:
 	match kind:
 		"left":
-			panels.set_hidden("assets", not on)
+			pass   # (no Assets panel since 2026-12-09: the asset browser - Ctrl+B, the toolbar's first button)
 		"right":
 			panels.set_hidden("tools", not on)
 		"max":
@@ -1534,7 +1535,8 @@ func live_restore(st: Dictionary) -> void:
 			code.open_file(str(p))
 	seed = int(st.get("seed", seed))
 	emp = str(st.get("emp", emp))
-	_seed_box.set_value_no_signal(seed)
+	if _seed_box:
+		_seed_box.set_value_no_signal(seed)
 	select(str(st.get("adapter", "")))
 	params.merge(st.get("params", {}), true)
 	_fill_params()
@@ -1553,6 +1555,91 @@ func _mods_tip() -> String:
 
 
 ## The Modifiers tab: the selected solid's stack (booleans, mirrors - ModifiersPanel), the asset's recipe steps under it.
+## Tools > Object: the objects' list (ECurves' overview - its right-click menu too) over the selection's name, place,
+## turn and size (ECurves' own fields, moved in). Nothing else: the rest of ECurves' side panel stays out of sight.
+func _object_tab(side: Control) -> Control:
+	var sc := ScrollContainer.new()
+	sc.name = "Object"
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var box := VBoxContainer.new()
+	box.name = "ObjectBox"
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 4)
+	sc.add_child(box)
+	var ov := side.find_child("Sec_OVERVIEW", true, false)
+	if ov:
+		ov.get_parent().remove_child(ov)
+		box.add_child(ov)
+	var f: Dictionary = model.ed._fields
+	var head := VBoxContainer.new()
+	head.name = "Transform"
+	head.add_theme_constant_override("separation", 3)
+	head.add_child(EditorIcons.tipped(UI.section("OBJECT"), EditorIcons.tip("Object", Keybinds.ref("ec_move") + " / " + Keybinds.ref("ec_rotate") + " / " + Keybinds.ref("ec_scale"), "The selected object's name, where it is (location), how it's turned (rotation) and its size (scale).")))
+	box.add_child(head)
+	var ne: Control = f.get("name")
+	if ne:
+		ne.get_parent().remove_child(ne)
+		head.add_child(ne)
+	var ps: Array = f.get("position", [])
+	if not ps.is_empty():
+		var grid: Control = (ps[0] as Node).get_parent()
+		grid.get_parent().remove_child(grid)
+		grid.name = "TransformGrid"
+		head.add_child(grid)
+	return sc
+
+
+## Tools > Layers: the selected object's layers (scripts/editor/morpheas/morpheas_layers.gd).
+func _layers_tab() -> Control:
+	var lt: Control = load("res://scripts/editor/morpheas/morpheas_layers.gd").new()
+	lt.name = "Layers"
+	lt.call("setup", self)
+	return lt
+
+
+## Tools > Properties' Generator section: the generator's knobs (the old Parameters popover), over the asset's properties.
+func _knobs_box() -> void:
+	if props_tab == null or props_tab.get_node_or_null("Box/GenKnobs") != null:
+		return
+	var fc := FoldableContainer.new()
+	fc.name = "GenKnobs"
+	fc.title = "Generator"
+	fc.add_theme_font_size_override("font_size", 14)
+	fc.tooltip_text = EditorIcons.tip("Generator", "", "The generator's own knobs: what it makes, its size, its kind.")
+	_params_box = GridContainer.new()
+	_params_box.name = "Params"
+	_params_box.columns = 2
+	_params_box.add_theme_constant_override("h_separation", 8)
+	_params_box.add_theme_constant_override("v_separation", 4)
+	fc.add_child(_params_box)
+	var pbox: Node = props_tab.get_child(0)
+	pbox.name = "Box"
+	pbox.add_child(fc)
+	pbox.move_child(fc, 1)
+	_fill_params()
+
+
+## The tool tabs as icons (each one's name and what it is in its tooltip).
+func _dress_tabs(tabs: TabContainer) -> void:
+	var info := {
+		"Object": ["m_object", "Object", "{key:ec_right_panel}", "The objects (every one, in its collections) and the selected one's name, location, rotation and scale."],
+		"Modifiers": ["m_modifiers", "Modifiers", "", "The selected object's modifiers: booleans, mirrors... - each on or off, in order."],
+		"Layers": ["m_layers", "Layers", "", "The selected object's layers: its base as the code makes it and the ECurve objects made from it.\nThe top layer on shows; the morph slider mixes the layers on. Right-click a layer for more."],
+		"Materials": ["m_materials", "Materials", "", "The picked ECurve object's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."],
+		"Properties": ["knobs", "Properties", "", "What's about the selection: the asset's knobs and properties, or the selected part's - nothing for\nan object of your own."],
+		"References": ["m_ref_image", "References", "", "The pictures this asset was designed from."],
+	}
+	for ti in tabs.get_tab_count():
+		var n := str(tabs.get_tab_control(ti).name)
+		var e: Array = info.get(n, ["m_object", n, "", ""])
+		var ic: Texture2D = EditorIcons.get_icon(str(e[0]))
+		tabs.set_tab_icon(ti, ic if ic else EditorIcons.get_icon("m_object"))
+		tabs.set_tab_title(ti, "")
+		tabs.set_tab_tooltip(ti, EditorIcons.tip(str(e[1]), str(e[2]), str(e[3])))
+
+
 func _modifiers_tab() -> Control:
 	var mods_tab := VBoxContainer.new()
 	mods_tab.name = "Modifiers"
@@ -1567,10 +1654,12 @@ func _modifiers_tab() -> Control:
 	mods_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mods_panel.setup(model.ed)
 	msc.add_child(mods_panel)
-	mods_tab.add_child(EditorIcons.tipped(UI.section("RECIPE STEPS"), EditorIcons.tip("Recipe steps", "", "The asset's recipe: its base (a generator's code, or your ECurve model), then your layer and code\nmodifiers in order - each on or off, moved, removed. Changing one reruns what comes after it.\nSaved beside the model; opening it again rebuilds it.")))
+	# (the recipe's steps: no UI since 2026-12-09 - the Layers tool replaces them; the panel's kept out of sight, the
+	# recipe runs on underneath)
 	steps_panel = MorpheasSteps.new()
 	steps_panel.name = "Steps"
 	steps_panel.m = self
+	steps_panel.visible = false
 	mods_tab.add_child(steps_panel)
 	return mods_tab
 
@@ -1598,6 +1687,46 @@ func _heal() -> void:
 		tabs.set_tab_tooltip(ti, _mods_tip())
 		tabs.set_tab_icon(ti, EditorIcons.get_icon("m_modifiers"))
 		tabs.set_tab_title(ti, "")
+
+
+## (The header's Undo / Redo - TalosNav) The open scene's history - ECurves' (Edit mode's own steps while editing).
+func undo_steps() -> Array:
+	return model.ed.undo_steps() if model and model.ed and model.ed.has_method("undo_steps") else [null, null]
+
+
+func undo() -> void:
+	if model and model.ed:
+		model.ed.undo()
+
+
+func redo() -> void:
+	if model and model.ed:
+		model.ed.redo()
+
+
+## The viewport's local view (the toolbar's Local / Global toggle, Numpad /) - scripts/editor/morpheas/morpheas_local.gd.
+func local_view() -> Node:
+	return load("res://scripts/editor/morpheas/morpheas_local.gd").of(self)
+
+
+## A Morpheas made before the 2026-12-09 layout, healed in place (once): the rail gone - the header's X and tools'
+## drop-down in - and the Layers tab and the Properties' Generator section added. (The rest - the toolbar, the Object
+## tab - comes with the next rebuild: LiveLink rebuilds Morpheas once its work is saved.)
+func _heal_layout() -> void:
+	set_meta("layout_0209", true)
+	TalosNav.heal(self)
+	var tabs := find_child("ToolTabs", true, false) as TabContainer
+	if tabs == null:
+		return
+	if tabs.get_node_or_null("Layers") == null:
+		var lt := _layers_tab()
+		tabs.add_child(lt)
+		tabs.move_child(lt, mini(2, tabs.get_tab_count() - 1))
+		var ti := lt.get_index()
+		tabs.set_tab_icon(ti, EditorIcons.get_icon("m_layers"))
+		tabs.set_tab_title(ti, "")
+		tabs.set_tab_tooltip(ti, EditorIcons.tip("Layers", "", "The selected object's layers: its base as the code makes it and the ECurve objects made from it."))
+	_knobs_box()
 
 
 ## (ECurves opened a model - "" a new one) Its recipe read: a generator's rebuilt into it, the steps run.
@@ -1637,7 +1766,8 @@ func open_recipe(b: Dictionary) -> void:
 	params.merge(b.get("params", {}), true)
 	seed = int(b.get("seed", seed))
 	emp = str(b.get("emp", emp))
-	_seed_box.set_value_no_signal(seed)
+	if _seed_box:
+		_seed_box.set_value_no_signal(seed)
 	_fill_empires()
 	_fill_params()
 	model.open_generator()
@@ -1862,7 +1992,29 @@ func _props_context() -> void:
 	if props_tab == null or model == null or model.ed == null:
 		return
 	var ed: Control = model.ed
+	if model.has_method("picks_pending") and model.picks_pending():
+		return   # (a rebuild under way, its parts picked again when they're back: the panel stays on them - no flicker)
 	var sel: Array = ed.selected_parts() if ed.has_method("selected_parts") else []
+	# (an object of yours picked - an ECurve object, a mesh - not the generator's: no properties of the asset; a layer
+	# made from a generated part: that part's)
+	var mine: Node = null
+	for i in sel.size():
+		var q = sel[i]
+		if is_instance_valid(q) and not MorpheasModel.is_base(q) and not (q as Node).has_meta("asset_ref"):
+			var src := model.source_of(q)
+			if src != null:
+				sel[i] = src
+			elif mine == null:
+				mine = q
+	if mine != null:
+		var mk := "mine|%d" % mine.get_instance_id()
+		if mk != _props_ctx:
+			_props_ctx = mk
+			_props_node = null
+			props_tab.show_props([], {}, "")
+			_show_knobs(false)
+			props_tab._head.text = "%s: an object of your own - no generated properties." % mine.name
+		return
 	var id := ""
 	var node: Node3D = null
 	for p in sel:
@@ -1882,6 +2034,7 @@ func _props_context() -> void:
 		return
 	_props_ctx = key
 	_props_node = node
+	_show_knobs(node == null and not (adapter.get("params", []) as Array).is_empty())   # (the generator's knobs: the asset's, or its part's)
 	if node != null:   # (a part on its own: its asset's parts, its own values)
 		var ref: Dictionary = node.get_meta("asset_ref")
 		var s: Variant = load(str(ref["source"])) if ResourceLoader.exists(str(ref["source"])) else null
@@ -1892,6 +2045,13 @@ func _props_context() -> void:
 		props_tab.show_props(AssetParts.schema_of(ps2, id), params, AssetParts.label_of(ps2, id))
 	else:
 		props_tab.show_props(prop_schema, params, str(adapter.get("label", "")))
+
+
+## The Properties tab's Generator section (the generator's knobs) shown or not.
+func _show_knobs(on: bool) -> void:
+	var g := props_tab.find_child("GenKnobs", true, false) as Control if props_tab else null
+	if g:
+		g.visible = on
 
 
 func _on_prop_changed(k: String, v: Variant) -> void:
@@ -1919,6 +2079,13 @@ func gen_thumbs() -> MorpheasThumbs:
 		_gen_thumbs = MorpheasThumbs.new()
 		_gen_thumbs.setup(self)
 	return _gen_thumbs
+
+
+## The header's Revert: the code's unsaved edits dropped and the asset as its code makes it (MorpheasModel.revert_asset).
+func revert_all() -> void:
+	code.revert()
+	var n: int = model.revert_asset() if model else 0
+	_say("reverted - %d change%s undone" % [n, "" if n == 1 else "s"] if n > 0 else "reverted - nothing on the asset to undo")
 
 
 ## (ECurves) A part's shape curves open: its Edit mode.

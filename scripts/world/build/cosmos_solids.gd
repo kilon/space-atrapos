@@ -236,14 +236,22 @@ func push(p: Vector3, r: float) -> Vector3:
 			if dx0 <= 0.0 or dx1 <= 0.0 or dz0 <= 0.0 or dz1 <= 0.0:
 				continue
 			var m := minf(minf(dx0, dx1), minf(dz0, dz1))
-			if m == dx0:
-				out.x -= dx0
-			elif m == dx1:
-				out.x += dx1
-			elif m == dz0:
-				out.z -= dz0
-			else:
-				out.z += dz1
+			var side := 0 if m == dx0 else (1 if m == dx1 else (2 if m == dz0 else 3))
+			# (a body that was clear of it on one side - before what's pushed it so far this time - goes back out that
+			# side: never shoved through a thin wall and out of its far face, out of a house, by a push from inside it)
+			if p.x <= b.position.x - r:
+				side = 0
+			elif p.x >= b.end.x + r:
+				side = 1
+			elif p.z <= b.position.z - r:
+				side = 2
+			elif p.z >= b.end.z + r:
+				side = 3
+			match side:
+				0: out.x -= dx0
+				1: out.x += dx1
+				2: out.z -= dz0
+				_: out.z += dz1
 		else:
 			out += _push_prism(s, q, r, p.y)
 	return out

@@ -33,7 +33,7 @@ const STAIR_RUN := 4.4        # the stair's length along the ship (its foot aft,
 const STAIR_W := 1.1          # its width
 const LIFT_W := 1.4           # the lift's shaft across the ship
 const LIFT_D := 1.5           # and along it
-const PLAN := "tall holds, container slots 2, wide halls"   # (what its insides are made by: changed, the ships' insides made already are made again - CosmosNpcInterior)
+const PLAN := "tall holds, container slots 2, wide halls, one bridge, shaped hulls, stair landings"   # (what its insides are made by: changed, the ships' insides made already are made again - CosmosNpcInterior)
 const HALL := 1.05            # the corridor between the cabins (its half width: two abreast - 2 m clear past the doorways' frames)
 const CABIN_DOOR := 0.45      # their doorways (half width) - near their aft ends
 const CABIN_DOOR_H := 2.1
@@ -49,6 +49,11 @@ const RIG := 0.4              # m: the cargo arm's spreader and trolley over a c
 const CARRY := 0.08           # m: a container carried this high over the place it's set down in
 const HATCH_PASS := 2.30      # m: the hatch's height a container passes through, over its bottom (1.9, CARRY, the arm's spreader under its trolleys)
 const AISLE := 3.6            # m: the arm's way along the hold at the least (a container's length across the ship, 0.3 either side)
+const SEATED_EYE := 1.25      # m: a seated pilot's eyes over his seat's foot (the top of the dais it stands on)
+const LIFT_MAX := 1.1         # m: the cockpit's dais at the highest (more: the cockpit's floor raised, a stair up to it from the bridge)
+const PASS_CLEAR := 0.5        # m: the way down the bridge's middle into the cockpit kept clear of the passenger's seat (either side)
+const NOSE_HEAD := 2.05       # m: standing room in the cockpit behind the seats and along the way in
+const BRIDGE_MAX := 9.0       # m: a bridge with its deck to itself this long at the most - a hall aft of it, the bridge's door between
 
 ## The insides' own properties (AssetProps; the ship's come first - PROPS_FROM): how the rooms are laid out in the
 ## hull, the shell, the furnishing room by room. Each default is the insides as the game makes them.
@@ -76,12 +81,9 @@ const PROPS := [
 		["wall_paint", 0, ["the empire's own", "steel", "accent", "iron"], "The walls' paint."],
 	]],
 	["Bridge", [
-		["bridge_console_width", 1.0, 0.4, 1.4, "The console across the bridge's front (x its width)."],
-		["bridge_console_height", 1.0, 0.6, 1.4, "The console's height (x its own)."],
-		["bridge_screen", 1.0, 0.3, 2.0, "The screen over the console (x its own)."],
-		["pilot_seat_size", 0.85, 0.5, 1.3, "The pilot's seat (its size)."],
-		["pilot_seat_position", 1.9, 1.2, 3.0, "How far back from the bridge's front the pilot sits (m)."],
-		["passenger_seat", 0, ["the design's own", "none"], "The seat beside the pilot's, where there's room for it."],
+		["bridge_console_width", 1.0, 0.4, 1.4, "A hull without glass: the console across the bridge's front (x its width). Under a canopy the cockpit's console is the ship's (Console)."],
+		["bridge_console_height", 1.0, 0.6, 1.4, "A hull without glass: the console's height (x its own)."],
+		["bridge_screen", 1.0, 0.3, 2.0, "A hull without glass: the screen over the console (x its own)."],
 		["side_consoles", 0, ["the design's own", "none"], "The consoles along the bridge's walls, where there's room for them."],
 	]],
 	["Crew quarters", [
@@ -136,8 +138,12 @@ static func values(props := {}) -> Dictionary:
 ## frame in the ship's, the hull's box, the sill, the door's z, its half width, its height]; `props`: its own
 ## properties' values (PROPS - none: the game's); `preview`: its holds' containers drawn in the mesh (Morpheas's - the
 ## game's drawn by CosmosNpcInterior, as many as the ship holds). A hold's containers' places: lay["holds"] (_slots).
-static func make(args: Array, props := {}, preview := false) -> Dictionary:
+## args[9]: its canopy (EmpireHulls' lay "canopy" - none: a hull without glass) - the bridge's cockpit under it
+## (lay "nose": _nose), the pilot's eyes ("eye"). `plan_only`: the layout without its mesh (EmpireHulls._bridge).
+static func make(args: Array, props := {}, preview := false, plan_only := false) -> Dictionary:
 	var v := values(props)
+	if args.size() > 9 and args[9] is Dictionary and not (args[9] as Dictionary).is_empty():
+		v["_seats"] = args[9]   # (the ship's own "Seats" and "Console": the cockpit's - one set)
 	var src: PackedVector3Array = args[0]
 	var xf: Transform3D = args[1]
 	var hb: AABB = args[2]
@@ -292,9 +298,17 @@ static func make(args: Array, props := {}, preview := false) -> Dictionary:
 			var hh := minf(minf(ShipKit.HATCH_H, float(hatch["y1"]) - y0), _c_min(ceils, z_fore, float(hatch["z0"]), float(hatch["z1"])) - y0 - 0.1)
 			lay["hatch"] = [float(hatch["z0"]), float(hatch["z1"]), y0, y0 + hh, hw0 + 0.2, float(hatch.get("xs", float(hatch["x"]) + 0.05)) - 0.05]   # (its passage out to the skin's innermost round the hole: the hull's frame lines it from there - ShipKit._hatch_frame)
 			lay["hatch_hull"] = float(hatch["y1"])   # (the hull's hole's top: over the opening, a lintel up to it - _mesh)
+	if v.has("_seats"):
+		_nose(lay, sec, zs, sill, v["_seats"])
+	if plan_only:
+		return lay
 	lay["preview"] = preview
+	lay["_sec"] = sec   # (the cockpit's shell: the hull's sections round it - _nose_shell)
+	lay["_zs"] = zs
 	lay["mesh"] = _mesh(lay, sill, z_aft, rhw, door_h, v)
 	lay.erase("preview")
+	lay.erase("_sec")
+	lay.erase("_zs")
 	lay["leaf"] = _leaf_mesh(minf(sill + float(v["inner_door_height"]), float(ceils[clampi(int((lock - z_fore) / SLICE), 0, ceils.size() - 1)])) - sill, float(v["inner_door_width"])) if lock < INF else null
 	return lay
 
@@ -410,7 +424,16 @@ static func _decks(sec: Array, lo_hw: Array, i_fore: int, zs: float, lock: float
 		lx1 = minf(lx1, float(narrow.call(k, lz0, lz1)) - 0.03)
 		if lx1 - LIFT_W < 0.15:
 			break
-		var sx0: float = -float(narrow.call(k, zt, zf)) + 0.03
+		# (its landings - its foot's aft of it on the deck under, its top's forward of it on its own deck: each walked onto
+		# down its middle - a hull narrowing there, the stair in from the wall as far as those decks' widths at its landings
+		# leave its middle a body's breadth in)
+		var land := INF
+		var nr := (levels[0][0] as Array).size()
+		for i in range(int(floor((zf - zs) / SLICE)), int(ceil((zf + 1.2 - zs) / SLICE))):
+			land = minf(land, float(lo_hw[clampi(i, 0, lo_hw.size() - 1)]) if k == 0 else float(levels[k - 1][0][clampi(i - i_fore, 0, nr - 1)]))
+		for i in range(int(floor((zt - 1.2 - zs) / SLICE)), int(ceil((zt - zs) / SLICE))):
+			land = minf(land, float(levels[k][0][clampi(i - i_fore, 0, nr - 1)]))
+		var sx0: float = -minf(float(narrow.call(k, zt, zf)), land + 0.05) + 0.03
 		var a: int = run[0]
 		var b: int = run[1]
 		out.append({"y": y, "z0": zs + (i_fore + a) * SLICE, "z1": zs + (i_fore + b + 1) * SLICE, "hws": (levels[k][0] as Array).slice(a, b + 1),
@@ -469,6 +492,518 @@ static func _tall_hold(out: Array, zs: float, z_fore: float) -> void:
 	out[0]["tall_to"] = zh
 
 
+# --- The bridge's cockpit under the canopy -------------------------------------------------------------------------
+
+## (Worker) The cockpit under the canopy's glass (`ck`: the hull's lay "canopy" - the glass's reach a..b, its lower edge
+## along it, the "Seats" and "Console" values), the bridge's front: one bridge, walked into from the deck the bridge is
+## on (the top one; one deck: the lower) and flown from. Its floor (`y`) where a seated pilot on a dais of no more than
+## LIFT_MAX has his eyes up under the glass, over its lower edge, with standing room behind the seats - the bridge's own
+## deck's floor if it can be (the room simply goes on forward under the glass), else as near it as it can be and a stair
+## between (up or down, as steep as the decks' stairs: lay "nose" "stair", the walker's form). The rooms under it kept
+## under its floor. Noted: lay["nose"] - {k (the deck it opens off), y, yb (that deck's floor), z0 .. z1 (its front ..
+## the deck's front, where the bridge's room opens into it), hws / ceils / floors (its slices' widths, ceilings - open to
+## the glass - and floor slabs' half widths, SLICE apart from z0), stair, glass [a, b], walls ([z, y top] its walls' tops
+## - the glass's edge - per slice), seats (each seat's foot: the pilot's first), lift, eye, console [z, top, width, size,
+## tilt], blocks, ss, recline, headrest, lamp}; lay["pilot"] (his seat's foot), lay["seat"] (the passenger's - beside
+## the pilot's where it's wide enough, else in the bridge's room: _furnish), lay["eye"]. None fits: no "nose" (the
+## bridge as a hull without glass has it).
+static func _nose(lay: Dictionary, sec: Array, zs: float, sill: float, ck: Dictionary) -> void:
+	var ds: Array = lay["decks"]
+	var kb := ds.size()
+	var dk: Dictionary = ds.back() if kb > 0 else {}
+	var yb: float = sill if kb == 0 else float(dk["y"])
+	var zb: float = float(lay["z_fore"]) if kb == 0 else float(dk["z0"])
+	var a := float(ck["a"])
+	var b := float(ck["b"])
+	var ss := float(ck.get("seat_size", 1.0))
+	var ib := roundi((zb - zs) / SLICE)
+	if ib < 2:
+		lay["nose_why"] = "no deck"
+		return
+	var at := func(z: float) -> PackedVector2Array: return sec[clampi(int(floor((z - zs) / SLICE)), 0, sec.size() - 1)]
+	# The seat where it wants to be under the glass - no further aft than leaves standing room behind it (the bridge's
+	# room itself, the floor level with it; else before the stair), nor so far forward there's no floor for the console.
+	var fit := func(z: float, strict: bool) -> Array:   # ([its floor, the stair's run, the eyes' height, fits] for the seat at z)
+		var ps: PackedVector2Array = at.call(z)
+		var eye_hi := _crown(ps, 0.35) - 0.3 * ss
+		if ck.has("top"):   # (the glass itself over his head - under the spine rib the crown's measured to)
+			eye_hi = minf(eye_hi, _edge_at(ck, z, "top") - 0.3 * ss)
+		var eye_lo := minf(eye_hi, _edge_at(ck, z) + 1.0)
+		var stand := INF
+		for dz: float in [0.6, 1.1, 1.6]:
+			if z + dz < zb and strict:
+				stand = minf(stand, _crown(at.call(z + dz), 0.5) - NOSE_HEAD)
+		var lo := maxf(eye_lo - SEATED_EYE - LIFT_MAX, _keel(ps, 0.6) + 0.3)
+		var hi := minf(eye_hi - SEATED_EYE, stand)
+		if z > zb - 0.3:   # (in the bridge's room itself, under the glass: on its floor)
+			return [yb, 0.0, minf(eye_hi, yb + SEATED_EYE + LIFT_MAX), yb >= lo - 0.01 and yb <= eye_hi - SEATED_EYE + 0.01]
+		var y := clampf(yb, lo, maxf(hi, lo))
+		if absf(y - yb) < 0.1:
+			y = yb
+		var r := 0.0 if y == yb else maxf(absf(y - yb) * STAIR_RUN / DECK, 0.8)
+		return [y, r, minf(eye_hi, y + SEATED_EYE + LIFT_MAX), eye_hi - y >= SEATED_EYE - 0.01]   # (seated, his head under the glass)
+	var front := func(y: float) -> float:   # (its front: as far forward as there's a floor's width under the glass)
+		var i := int(floor((a - zs) / SLICE))
+		while i < ib:
+			var ps: PackedVector2Array = sec[clampi(i, 0, sec.size() - 1)]
+			if _skin_x(ps, y + 0.1, y + 0.9) >= 0.5 and _crown(ps, 0.4) - y >= 1.0:
+				break
+			i += 1
+		return zs + i * SLICE
+	var room0: Array = (lay["rooms"] if kb == 0 else dk["rooms"])[0]
+	var zmax := maxf(minf(b - 0.5, float(room0[2]) - 1.6), zb - 0.3)
+	var want := minf(lerpf(a, b, float(ck.get("seat_position", 0.52))), zmax)
+	var sz := INF
+	var f: Array = []
+	var walk := true   # (standing room in it: walked into - else too low, a seat reached from the bridge's room)
+	for strict: bool in [true, false]:
+		var zc := snappedf(zmax, 0.25)
+		while zc > a + 0.4:   # (of the places that fit, the nearest the one it wants)
+			var g: Array = fit.call(zc, strict)
+			var room: float = zmax if float(g[1]) == 0.0 else zb - float(g[1]) - (1.2 if strict else 0.6)
+			if bool(g[3]) and zc <= room + 0.01 and zc >= minf(float(front.call(float(g[0]))), zb) + 0.7 and absf(zc - want) < absf(sz - want) \
+					and (strict or _ok_low(sec, zs, zc, zb, g)):
+				sz = zc
+				f = g
+			zc -= 0.25
+		if not f.is_empty():
+			walk = strict
+			break
+	if f.is_empty():
+		lay["nose_why"] = "no room for the seat (zb %.1f yb %.2f)" % [zb, yb]
+		return
+	var yc: float = f[0]
+	var run: float = f[1]
+	var eye_y: float = f[2]
+	var z0: float = minf(front.call(yc), zb)
+	var i0 := roundi((z0 - zs) / SLICE)
+	var lift := maxf(eye_y - SEATED_EYE - yc + float(ck.get("seat_height", 0.0)), 0.0)
+	var st: Array = []
+	var zt := zb - run   # (the stair's forward end - its top going up, its foot going down)
+	var floor_at := func(z: float) -> float:
+		return yc if z <= zt else lerpf(yc, yb, clampf((z - zt) / maxf(run, 0.01), 0.0, 1.0))
+	var hws: Array = []
+	var ceils: Array = []
+	var heads: Array = []   # (the walker's: CosmosNpcInterior.ceiling_y)
+	var floors: Array = []
+	var walls: Array = []
+	for i in range(i0, ib):
+		var za := zs + i * SLICE
+		var zm := za + SLICE * 0.5
+		var pts: PackedVector2Array = sec[clampi(i, 0, sec.size() - 1)]
+		var fl := minf(floor_at.call(za), floor_at.call(za + SLICE))
+		var fh := maxf(floor_at.call(za), floor_at.call(za + SLICE))
+		var near := _skin_x(pts, fl + 0.1, fh + 1.5)
+		var w := clampf(near - 0.12, 0.0, MAX_HW) if near < INF else 0.3
+		var c := _crown(pts, maxf(w, 0.3)) - 0.05
+		var hd := _crown(pts, clampf(w, 0.3, 0.75)) - 0.05   # (the headroom along its middle - under the glass, the glass's)
+		if zm >= a and zm <= b and ck.has("top"):
+			hd = maxf(hd, _edge_at(ck, zm, "top") - 0.05)
+		for d: Dictionary in ds:   # (a deck over it: its floor's underside the ceiling)
+			if zm > float(d["z0"]) and zm < float(d["z1"]) and float(d["y"]) > fh + 0.5:
+				c = minf(c, float(d["y"]) - SLAB)
+				hd = minf(hd, float(d["y"]) - SLAB)
+		var fx := _skin_x(pts, fl - 0.15, fl + 0.15)
+		floors.append(minf(fx if fx < INF else w + 0.12, MAX_HW + 0.4))
+		hws.append(w)
+		ceils.append(c)
+		heads.append(maxf(hd, c))
+		# (its walls up to the glass's lower edge - glass over them; aft of the glass up to its ceiling, closed)
+		walls.append(_edge_at(ck, zm) - 0.03 if zm >= a and zm <= b else c)
+		if walk and zm > sz + 0.4 and (_crown(pts, 0.6) - fh < NOSE_HEAD - 0.2 or w < 0.5):
+			walk = false   # (no standing room along the way in: a seat reached from the bridge's room)
+	if hws.is_empty():
+		lay["nose_why"] = "no cockpit forward of the bridge's room (its glass over the room itself)"
+		return
+	if run > 0.0:
+		var wst := INF
+		for i in range(maxi(int(floor((zt - z0) / SLICE)), 0), hws.size()):
+			wst = minf(wst, float(hws[i]))
+		st = [-wst, wst, zt, zb, yb, yc]
+	# The rooms under it kept under its floor (a hold's ceiling lowered there), standing room left in them.
+	# (the lower deck's front cut back from under it where there's no standing room left there)
+	var lows: Array = [[lay, sill]]
+	for d: Dictionary in ds:
+		lows.append([d, float(d["y"])])
+	var caps: Array = []
+	var cut := 0
+	for li in lows.size():
+		var e: Array = lows[li]
+		var d: Dictionary = e[0]
+		var dy: float = e[1]
+		if dy >= minf(yc, yb) - 0.3:
+			continue
+		var dz0: float = d["z0"]
+		var dc: Array = d["ceils"]
+		for i in dc.size():
+			var za := dz0 + i * SLICE
+			if za + SLICE <= z0 or za >= zb:
+				continue
+			var cap := minf(floor_at.call(za), floor_at.call(minf(za + SLICE, zb))) - SLAB
+			if float(dc[i]) > cap:
+				if cap - dy < 2.15:
+					if li > 0:
+						lay["nose_why"] = "no room under it at z %.1f (deck %.2f, cap %.2f)" % [za, dy, cap]
+						return   # (no room for both)
+					cut = maxi(cut, i + 1)
+				else:
+					caps.append([li, i, cap])
+	if cut > 0:
+		var nz := float(lay["z0"]) + cut * SLICE
+		var r0: Array = lay["rooms"][0]
+		var hc: Array = lay["hatch"]
+		if float(r0[2]) - nz < 3.0 or (not hc.is_empty() and float(hc[0]) < nz + 0.5) or kb == 0:
+			lay["nose_why"] = "no room under it (the lower deck cut back to %.1f)" % nz
+			return
+		lay["z0"] = nz
+		lay["z_fore"] = nz
+		lay["hws"] = (lay["hws"] as Array).slice(cut)
+		lay["ceils"] = (lay["ceils"] as Array).slice(cut)
+		r0[1] = nz
+	for c: Array in caps:
+		var li: int = c[0]
+		var i: int = int(c[1]) - (cut if li == 0 else 0)
+		if i >= 0:
+			((lay if li == 0 else lows[li][0])["ceils"] as Array)[i] = c[2]
+	# The seats: the pilot's (port) and a passenger's beside it where it's wide enough - else the passenger's in the
+	# bridge's room behind (_furnish); both on the dais; the console low before them.
+	var ws: float = hws[clampi(int(floor((sz - z0) / SLICE)), 0, hws.size() - 1)]
+	var two := int(ck.get("seats", 1)) >= 2 and ws >= 1.15
+	var px := -clampf(ws * 0.45, 0.42, 0.7) if two else 0.0
+	var seats: Array = [Vector3(px, yc + lift, sz)]
+	if two:
+		seats.append(Vector3(-px, yc + lift, sz))
+	var eye := Vector3(px, yc + lift + SEATED_EYE, sz)
+	var cs := float(ck.get("console_size", 1.0))
+	var cz := maxf(sz - (0.75 + 0.5 * float(ck.get("console_position", 0.2))) * ss, z0 + 0.3)
+	var ct := eye.y - 0.62 * ss   # (its top: ~35 degrees under the eyes)
+	var wc: float = hws[clampi(int(floor((cz - z0) / SLICE)), 0, hws.size() - 1)]
+	var cw := clampf(minf(ws * 1.5, wc * 1.7), 0.8, 3.6)
+	var blocks: Array = [[-cw * 0.5, cz - 0.3 * cs, cw * 0.5, cz + 0.3 * cs]]
+	for s3: Vector3 in seats:
+		blocks.append([s3.x - 0.36 * ss, sz - 0.42 * ss, s3.x + 0.36 * ss, sz + 0.5 * ss])
+	# The bridge's room under the glass where it reaches over it: open overhead to the glass, its walls up to the
+	# glass's edge (_mesh, _upper_shell: "open" - [slice, the edge's height] of that deck's).
+	var open: Array = []
+	var dz0: float = lay["z0"] if kb == 0 else float(dk["z0"])
+	var dce: Array = lay["ceils"] if kb == 0 else dk["ceils"]
+	var dhw: Array = lay["hws"] if kb == 0 else dk["hws"]
+	for i in dce.size():
+		var zm := dz0 + (i + 0.5) * SLICE
+		if zm < a or zm > b:
+			continue
+		var c := _crown(at.call(zm), maxf(float(dhw[i]), 0.3)) - 0.05
+		if c > float(dce[i]):
+			dce[i] = c
+			open.append([i, _edge_at(ck, zm) - 0.03])
+	lay["nose"] = {"open": open, "walk": walk, "k": kb, "y": yc, "yb": yb, "z0": z0, "z1": zb, "hws": hws, "ceils": ceils, "heads": heads, "floors": floors, "walls": walls, "stair": st,
+		"glass": [a, b], "seats": seats, "lift": lift, "eye": eye, "console": [cz, ct, cw, cs, float(ck.get("console_tilt", -0.5))], "blocks": blocks,
+		"ss": ss, "recline": float(ck.get("seat_recline", 0.0)), "headrest": float(ck.get("headrest_size", 1.0)), "lamp": float(ck.get("cockpit_lamp", 1.0))}
+	lay["pilot"] = seats[0]
+	lay["eye"] = eye
+	if two:
+		lay["seat"] = seats[1]
+	if kb > 0:   # (a bridge with the top deck to itself: a hall aft of it, the bridge's door between)
+		var rs: Array = dk["rooms"]
+		if rs.size() == 1 and str(rs[0][0]) == "Bridge":
+			var zh := snappedf(zb + BRIDGE_MAX, SLICE)
+			var lf: Array = dk.get("lift", [])
+			var stt: Array = dk["stair"]
+			if zh < float(stt[2]) - 1.5 and (lf.is_empty() or zh < float(lf[2]) - 1.5) and zh < float(dk["z1"]) - 4.0:
+				dk["rooms"] = [["Bridge", zb, zh], ["Hall", zh, float(dk["z1"])]]
+				dk["walls"] = [zh]
+
+
+## (_nose) A cockpit too low to stand in (`g`: its floor, stair's run, eyes - the seat at `z`, the bridge's room from `zb`):
+## still a seat to sit in - the eyes under the glass over a floor, room for the seat's back before the room.
+static func _ok_low(sec: Array, zs: float, z: float, zb: float, g: Array) -> bool:
+	var ps: PackedVector2Array = sec[clampi(int(floor((z - zs) / SLICE)), 0, sec.size() - 1)]
+	return _crown(ps, 0.35) - float(g[2]) >= 0.15 and float(g[2]) - float(g[0]) >= SEATED_EYE - 0.01
+
+
+## The bridge's room's slice `i` on deck `k` open overhead to the canopy's glass: its walls' top (the glass's lower
+## edge) - INF: not (a ceiling over it).
+static func _open_at(lay: Dictionary, k: int, i: int) -> float:
+	var n: Dictionary = lay.get("nose", {})
+	if n.is_empty() or int(n["k"]) != k:
+		return INF
+	for e: Array in n["open"]:
+		if int(e[0]) == i:
+			return float(e[1])
+	return INF
+
+
+## (A mesh) Round the bridge's room's opening to the glass, at its slice `i`'s ends (deck `k`, its floor `y`, width `w`,
+## ceiling `c` - and its neighbours' `c0` aft, `c2` forward): the walls' sill out to the skin; where it ends, a bulkhead
+## from the room's ceiling up to the skin - nothing seen past it into the hull.
+static func _open_trim(m: EmpireKit.Mesher, lay: Dictionary, k: int, i: int, z0: float, w: float, y: float, c: float, edge: float, wall: int, wt: float) -> void:
+	if not lay.has("_sec"):
+		return
+	var sec: Array = lay["_sec"]
+	var zs: float = lay["_zs"]
+	var mid := z0 + (i + 0.5) * SLICE
+	var ps: PackedVector2Array = sec[clampi(int(floor((mid - zs) / SLICE)), 0, sec.size() - 1)]
+	if edge > y + 0.15:
+		var ox := _skin_x(ps, edge - 0.2, edge + 0.2) - 0.02
+		if ox < MAX_HW + 1.0 and ox > w + wt:
+			for sx in [-1.0, 1.0]:
+				m.boxat(Vector3(ox - w - wt, 0.05, SLICE), Vector3(sx * (w + wt + ox) * 0.5, edge + 0.025, mid), EmpireKit.STEEL)
+	for e: Array in [[i - 1, z0 + i * SLICE], [i + 1, z0 + (i + 1) * SLICE]]:   # (its neighbours closed overhead: the bulkhead between)
+		var j: int = e[0]
+		var hs: Array = lay["hws"] if k == 0 else lay["decks"][k - 1]["hws"]
+		var cs: Array = lay["ceils"] if k == 0 else lay["decks"][k - 1]["ceils"]
+		if j < 0 or j >= cs.size() or _open_at(lay, k, j) < INF:
+			continue
+		var lo := minf(edge, float(cs[j]))
+		_bulkhead(m, sec, zs, float(e[1]), lo, minf(w, float(hs[j])), lo - 1.0, float(cs[j]), wall, wt)
+
+
+## The glass's lower edge at `z` (the canopy's "edge": [Vector2(z, y)...], half a metre apart).
+static func _edge_at(ck: Dictionary, z: float, key := "edge") -> float:
+	var e: Array = ck.get(key, [])
+	if e.is_empty():
+		return -INF
+	if z <= (e[0] as Vector2).x:
+		return (e[0] as Vector2).y
+	for i in e.size() - 1:
+		var p: Vector2 = e[i]
+		var q: Vector2 = e[i + 1]
+		if z <= q.x:
+			return lerpf(p.y, q.y, (z - p.x) / maxf(q.x - p.x, 1e-4))
+	return (e.back() as Vector2).y
+
+
+## A section's (`pts`: |x|, y) top skin's lowest within `w` of the middle (its crown over a width).
+static func _crown(pts: PackedVector2Array, w: float) -> float:
+	var lo := INF
+	var hi := -INF
+	for p in pts:
+		if p.x <= w:
+			lo = minf(lo, p.y)
+			hi = maxf(hi, p.y)
+	if lo == INF:
+		return -INF
+	var mid := (lo + hi) * 0.5
+	var c := INF
+	for p in pts:
+		if p.x <= w and p.y > mid:
+			c = minf(c, p.y)
+	return c if c < INF else hi
+
+
+## Its keel's highest within `w` of the middle.
+static func _keel(pts: PackedVector2Array, w: float) -> float:
+	var lo := INF
+	var hi := -INF
+	for p in pts:
+		if p.x <= w:
+			lo = minf(lo, p.y)
+			hi = maxf(hi, p.y)
+	if lo == INF:
+		return INF
+	var mid := (lo + hi) * 0.5
+	var c := -INF
+	for p in pts:
+		if p.x <= w and p.y < mid:
+			c = maxf(c, p.y)
+	return c if c > -INF else lo
+
+
+## The skin's nearest to the middle between heights `y0` and `y1` (INF: none there).
+static func _skin_x(pts: PackedVector2Array, y0: float, y1: float) -> float:
+	var near := INF
+	for p in pts:
+		if p.y > y0 and p.y < y1:
+			near = minf(near, p.x)
+	return near
+
+
+## The cockpit's floor at `z` (its stair's slope where it's on it) - `n` lay "nose".
+static func nose_floor(n: Dictionary, z: float) -> float:
+	var st: Array = n.get("stair", [])
+	if not st.is_empty() and z >= float(st[2]):
+		return ShipInteriorLook.stair_y(st, z)
+	return float(n["y"])
+
+
+## (A mesh) The cockpit's shell (lay "nose"): its floor out to the skin (the stair's treads where it climbs or drops to
+## the bridge's deck), walls up to the glass's lower edge (a sill out to it), aft of the glass walls and a ceiling; the
+## bulkhead where the bridge's room opens into it (`sec` its hull's sections, `zs` slice 0's z).
+static func _nose_shell(m: EmpireKit.Mesher, lay: Dictionary, sec: Array, zs: float, v: Dictionary, wall: int) -> void:
+	var n: Dictionary = lay["nose"]
+	var z0: float = n["z0"]
+	var hws: Array = n["hws"]
+	var wt := float(v["wall_thickness"])
+	var dt := float(v["deck_thickness"])
+	var st: Array = n["stair"]
+	for i in hws.size():
+		var za := z0 + i * SLICE
+		var zb := za + SLICE
+		var mid := (za + zb) * 0.5
+		var w: float = hws[i]
+		var fw: float = n["floors"][i]
+		var c: float = n["ceils"][i]
+		var top: float = n["walls"][i]
+		var fy := nose_floor(n, mid)
+		if st.is_empty() or zb <= float(st[2]):
+			m.boxat(Vector3(fw * 2.0, dt, SLICE), Vector3(0, fy - dt * 0.5, mid), EmpireKit.STEEL)
+		else:   # (the stair's treads across its width, each from the floor under it)
+			var k := 4
+			for j in k:
+				var z1 := za + SLICE * j / k
+				var z2 := z1 + SLICE / k
+				if z2 <= float(st[2]):
+					m.boxat(Vector3(fw * 2.0, dt, SLICE / k), Vector3(0, float(n["y"]) - dt * 0.5, (z1 + z2) * 0.5), EmpireKit.STEEL)
+					continue
+				var ty := ShipInteriorLook.stair_y(st, (z1 + z2) * 0.5)
+				var base := minf(float(n["y"]), float(n["yb"])) - dt
+				m.boxat(Vector3(fw * 2.0, ty - base, SLICE / k), Vector3(0, (ty + base) * 0.5, (z1 + z2) * 0.5), EmpireKit.STEEL)
+				m.boxat(Vector3(fw * 2.0 - 0.1, 0.02, 0.04), Vector3(0, ty + 0.01, z1 + 0.03), EmpireKit.HAZARD)   # (each tread's nosing)
+		var fl := minf(fy, nose_floor(n, za))
+		if top > fl + 0.15:   # (its walls - in from the skin - up to the glass's edge; a sill out to the skin)
+			var wx := w + 0.06
+			for sx in [-1.0, 1.0]:
+				m.boxat(Vector3(wt, top - fl, SLICE), Vector3(sx * (wx + wt * 0.5), (fl + top) * 0.5, mid), wall)
+				var ox: float = maxf(_skin_x(sec[clampi(int(floor((mid - zs) / SLICE)), 0, sec.size() - 1)], top - 0.2, top + 0.2) - 0.02, wx + wt)
+				if ox < MAX_HW + 1.0:
+					m.boxat(Vector3(ox - wx, 0.05, SLICE), Vector3(sx * (wx + ox) * 0.5, top + 0.025, mid), EmpireKit.STEEL)
+		if mid > float(n["glass"][1]):   # (aft of the glass: a ceiling)
+			m.boxat(Vector3(w * 2.0 + wt * 2.0, dt, SLICE), Vector3(0, c + dt * 0.5, mid), EmpireKit.IRON)
+			if i % 2 == 0:
+				m.boxat(Vector3(0.24, 0.04, SLICE * 0.8), Vector3(0, c - 0.02, mid), EmpireKit.LAMP)
+		if i + 1 < hws.size() and absf(float(hws[i + 1]) - w) > 0.01 and top > fl + 0.15:   # (steps in its walls where the hull narrows)
+			var lo := minf(w, float(hws[i + 1])) + 0.06
+			var hi := maxf(w, float(hws[i + 1])) + 0.06
+			var tp := minf(top, float(n["walls"][i + 1]))
+			for sx in [-1.0, 1.0]:
+				m.boxat(Vector3(hi - lo + wt, tp - fl, wt), Vector3(sx * (lo + hi + wt) * 0.5, (fl + tp) * 0.5, zb), wall)
+	# The bulkhead where the bridge's room opens into it: the hull's section filled round the opening (the room's width,
+	# from its floor to its ceiling) - the room going on forward, nothing seen past it into the hull.
+	var zf: float = n["z1"]
+	var k := int(n["k"])
+	var rw: float
+	var rc: float
+	if k == 0:
+		rw = float(lay["hws"][0])
+		rc = float(lay["ceils"][0])
+	else:
+		var d: Dictionary = lay["decks"][k - 1]
+		rw = float(d["hws"][0])
+		rc = float(d["ceils"][0])
+	var ow := minf(rw, float(hws.back()))
+	var yb: float = n["yb"]
+	_bulkhead(m, sec, zs, zf, minf(float(n["y"]), yb) - dt, ow, yb, rc, wall, wt)
+
+
+## (A mesh) A bulkhead across the hull at `z`: its section (`sec`, from `zs`) over `y_lo`, a little in from the skin, but
+## for the opening |x| < `ow`, `y0` .. `y1`.
+static func _bulkhead(m: EmpireKit.Mesher, sec: Array, zs: float, z: float, y_lo: float, ow: float, y0: float, y1: float, wall: int, wt: float) -> void:
+	var i := int(round((z - zs) / SLICE))
+	var pa: PackedVector2Array = sec[clampi(i - 1, 0, sec.size() - 1)]
+	var pb: PackedVector2Array = sec[clampi(i, 0, sec.size() - 1)]
+	var top_at := func(x: float) -> float:   # (the skin's top at |x|: the lower of the two sections round z)
+		var t := INF
+		for ps: PackedVector2Array in [pa, pb]:
+			var best := -INF
+			for p in ps:
+				if absf(p.x - x) < 0.16:
+					best = maxf(best, p.y)
+			t = minf(t, best)
+		return t
+	var X := INF
+	for ps: PackedVector2Array in [pa, pb]:
+		var far := 0.0
+		for p in ps:
+			if p.y > y_lo:
+				far = maxf(far, p.x)
+		X = minf(X, far)
+	if X == INF or X < 0.3:
+		return
+	X *= 0.97
+	var outline := PackedVector2Array()
+	var steps := maxi(8, int(X * 2.0 / 0.1))
+	for s in steps + 1:
+		var x := lerpf(-X, X, float(s) / steps)
+		var t: float = top_at.call(absf(x))
+		if t == -INF or t < y_lo:
+			t = y_lo
+		outline.append(Vector2(x, maxf(t - 0.03, y_lo)))
+	outline.append(Vector2(X, y_lo))
+	outline.append(Vector2(-X, y_lo))
+	var big := 1000.0
+	var cuts := [PackedVector2Array([Vector2(-big, -big), Vector2(-ow, -big), Vector2(-ow, big), Vector2(-big, big)]),
+		PackedVector2Array([Vector2(ow, -big), Vector2(big, -big), Vector2(big, big), Vector2(ow, big)]),
+		PackedVector2Array([Vector2(-ow, y1), Vector2(ow, y1), Vector2(ow, big), Vector2(-ow, big)]),
+		PackedVector2Array([Vector2(-ow, -big), Vector2(ow, -big), Vector2(ow, y0), Vector2(-ow, y0)])]
+	var xf := Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)), Vector3(0, 0, z - wt * 0.5))
+	for c: PackedVector2Array in cuts:
+		for poly: PackedVector2Array in Geometry2D.intersect_polygons(outline, c):
+			if poly.size() >= 3 and Geometry2D.triangulate_polygon(poly).size() >= 3:
+				m.slab(poly, xf, wt, wall, wall)
+
+
+## The cockpit's furniture (lay "nose" `n`): the arrays of one mesh - EmpireHulls' "cockpit", the ship's own part
+## (seen through its glass flying, walked round aboard).
+static func cockpit_arrays(n: Dictionary) -> Array:
+	var m := EmpireKit.Mesher.new()
+	_cockpit(m, n)
+	return m.arrays()
+
+
+## (A mesh) The cockpit's furniture: the seats on their dais (its lit rim, a step up aft), the console before them -
+## lying back to them, a row of small displays sunk into it in bezels (the outer ones turned in), a lit lip, its lamp.
+static func _cockpit(m: EmpireKit.Mesher, n: Dictionary) -> void:
+	var ss: float = n["ss"]
+	var y: float = n["y"]
+	var lift: float = n["lift"]
+	for s3: Vector3 in n["seats"]:
+		if lift > 0.02:
+			m.boxat(Vector3(0.72, lift, 0.92) * Vector3(ss, 1.0, ss), Vector3(s3.x, y + lift * 0.5, s3.z + 0.04 * ss), EmpireKit.STEEL)
+			m.boxat(Vector3(0.74 * ss, 0.03, 0.03), Vector3(s3.x, y + lift - 0.04, s3.z + 0.5 * ss), EmpireKit.LAMP)
+			if lift > 0.3:   # (a step up onto it, aft)
+				m.boxat(Vector3(0.6 * ss, lift * 0.5, 0.26), Vector3(s3.x, y + lift * 0.25, s3.z + 0.63 * ss), EmpireKit.IRON)
+		_seat(m, s3, ss, float(n["recline"]), float(n["headrest"]))
+	var c: Array = n["console"]
+	var cz: float = c[0]
+	var ct: float = c[1]
+	var cw: float = c[2]
+	var cs: float = c[3]
+	var tilt := Basis(Vector3.RIGHT, float(c[4]) * 0.6)
+	m.boxat(Vector3(cw, ct - y - 0.04, 0.32 * cs), Vector3(0, (ct + y) * 0.5 - 0.02, cz), EmpireKit.STEEL)
+	m.box(Vector3(cw + 0.04, 0.05, 0.42 * cs), Transform3D(tilt, Vector3(0, ct, cz + 0.02)), EmpireKit.IRON)
+	var nd := 5
+	for kx: int in nd:
+		var f := float(kx) / (nd - 1) * 2.0 - 1.0
+		var sb := Basis(Vector3.UP, -0.3 * f) * tilt
+		var p := Vector3(cw * 0.4 * f, ct + 0.03, cz + 0.02 + 0.04 * absf(f))
+		var sw := cw * 0.07 * cs
+		m.panel(p, sb * Vector3(sw, 0, 0), sb * Vector3(0, 0, 0.09 * cs), EmpireKit.SCREEN, sb * Vector3.UP)
+		for bx in [-1.0, 1.0]:   # (its bezel: the display sunk between)
+			m.box(Vector3(0.025, 0.05, 0.2 * cs), Transform3D(sb, p + sb * Vector3(bx * (sw + 0.02), 0.0, 0.0)), EmpireKit.IRON)
+	m.boxat(Vector3(cw * 0.94, 0.025, 0.03), Vector3(0, ct - 0.05, cz + 0.17 * cs), EmpireKit.LAMP)
+	if float(n["lamp"]) > 0.0:
+		ShipKit.lamp(m, Vector3(0, ct - 0.12, cz + 0.17 * cs), 0.04 * float(n["lamp"]))
+
+
+## (A mesh) A cockpit's seat at `at` (its foot), facing forward (-z): its pedestal, the pan and its cushion, armrests,
+## the back (leaning back `recline` more), the headrest (x `head`; 0 none) - `k` its size.
+static func _seat(m: EmpireKit.Mesher, at: Vector3, k: float, recline: float, head: float) -> void:
+	var b := func(size: Vector3, p: Vector3, zone: int, tilt: float) -> void:
+		m.box(size * k, Transform3D(Basis(Vector3.RIGHT, tilt), at + p * k), zone)
+	m.cyl(at, at + Vector3(0, 0.34 * k, 0), 0.26 * k, 0.2 * k, EmpireKit.STEEL, 12)
+	b.call(Vector3(0.6, 0.12, 0.62), Vector3(0, 0.42, -0.02), EmpireKit.STEEL, 0.0)
+	b.call(Vector3(0.52, 0.12, 0.56), Vector3(0, 0.53, -0.04), EmpireKit.LEATHER, 0.0)
+	for sx in [-1.0, 1.0]:
+		b.call(Vector3(0.08, 0.06, 0.5), Vector3(sx * 0.31, 0.74, -0.04), EmpireKit.LEATHER, 0.0)
+		b.call(Vector3(0.06, 0.24, 0.08), Vector3(sx * 0.31, 0.6, 0.14), EmpireKit.STEEL, 0.0)
+	var back := 0.16 + recline
+	var bb := Basis(Vector3.RIGHT, back)
+	m.box(Vector3(0.54, 0.86, 0.12) * k, Transform3D(bb, at + Vector3(0, 0.98, 0.3) * k), EmpireKit.LEATHER)
+	m.box(Vector3(0.58, 0.9, 0.06) * k, Transform3D(bb, at + Vector3(0, 0.98, 0.38) * k), EmpireKit.STEEL)
+	if head > 0.0:
+		m.box(Vector3(0.36, 0.22, 0.14) * k * head, Transform3D(bb, at + Vector3(0, 1.5, 0.38) * k + bb * Vector3(0, 0, 0.02)), EmpireKit.CLOTH)
+
+
 ## Unknown entries (`gap`) from their nearest known neighbour.
 static func _fill(a: Array, gap := -1.0) -> void:
 	for i in a.size():
@@ -509,24 +1044,35 @@ static func _mesh(lay: Dictionary, sill: float, z_aft: float, rhw: float, door_h
 		var mid := (za + zb) * 0.5
 		var len := zb - za
 		m.boxat(Vector3(w * 2.0 + wt * 2.0, dt, len), Vector3(0, sill - dt * 0.5, mid), EmpireKit.STEEL)
-		if not _slab_over(lay, mid, c):   # (under the next deck: its floor's slab - _upper_shell)
+		var edge := _open_at(lay, 0, i)   # (under the canopy's glass: open overhead, its walls up to the glass's edge)
+		var top := minf(c, edge)
+		if edge < INF:
+			_open_trim(m, lay, 0, i, z0, w, sill, c, edge, wall, wt)
+		elif not _slab_over(lay, mid, c):   # (under the next deck: its floor's slab - _upper_shell)
 			m.boxat(Vector3(w * 2.0 + wt * 2.0, dt, len), Vector3(0, c + dt * 0.5, mid), EmpireKit.IRON)
 		for sx in [-1.0, 1.0]:
 			var cut: Array = lay["hatch"] if sx > 0.0 else []
-			ShipInteriorLook._cut_box(m, Vector3(wt, c - sill, len), Vector3(sx * (w + wt * 0.5), (sill + c) * 0.5, mid), wall, cut)
-			if rs > 0.0:
+			if top > sill + 0.15:
+				ShipInteriorLook._cut_box(m, Vector3(wt, top - sill, len), Vector3(sx * (w + wt * 0.5), (sill + top) * 0.5, mid), wall, cut)
+			if rs > 0.0 and top > sill + float(v["wall_rail_height"]) + 0.1:
 				ShipInteriorLook._cut_box(m, Vector3(0.05 * rs, 0.08 * rs, len), Vector3(sx * (w - 0.02 * rs), sill + float(v["wall_rail_height"]), mid), EmpireKit.ACCENT, cut)   # (a rail along its walls)
-		if i % int(v["lamp_every"]) == 0:
+		if i % int(v["lamp_every"]) == 0 and edge == INF:
 			m.boxat(Vector3(float(v["ceiling_lamp_width"]), 0.04, len * float(v["ceiling_lamp_length"])), Vector3(0, c - 0.02, mid), EmpireKit.LAMP)
 		if i + 1 < n:   # (steps in the walls and the ceiling where the hull narrows)
 			var w2: float = hws[i + 1]
 			var c2: float = ceils[i + 1]
-			if absf(w2 - w) > 0.01:
+			var e2 := _open_at(lay, 0, i + 1)
+			var ct := maxf(c, c2)   # (the step's height: the walls' - under the glass up to its edge)
+			if edge < INF and e2 < INF:
+				ct = minf(edge, e2)
+			elif edge < INF or e2 < INF:
+				ct = minf(c, c2)
+			if absf(w2 - w) > 0.01 and ct > sill + 0.15:
 				var lo := minf(w, w2)
 				var hi := maxf(w, w2)
 				for sx in [-1.0, 1.0]:
-					m.boxat(Vector3(hi - lo + wt, maxf(c, c2) - sill, wt), Vector3(sx * (lo + hi) * 0.5, (sill + maxf(c, c2)) * 0.5, zb), wall)
-			if absf(c2 - c) > 0.01:
+					m.boxat(Vector3(hi - lo + wt, ct - sill, wt), Vector3(sx * (lo + hi) * 0.5, (sill + ct) * 0.5, zb), wall)
+			if absf(c2 - c) > 0.01 and edge == INF and e2 == INF:
 				m.boxat(Vector3(minf(w, w2) * 2.0, absf(c2 - c) + dt, wt), Vector3(0, (c + c2) * 0.5, zb), EmpireKit.IRON)
 	if not (lay["hatch"] as Array).is_empty():
 		var hc: Array = lay["hatch"]
@@ -538,7 +1084,9 @@ static func _mesh(lay: Dictionary, sill: float, z_aft: float, rhw: float, door_h
 			m.boxat(Vector3(xb - xa, hy - float(hc[3]) + 0.12, float(hc[1]) - float(hc[0]) + 0.04), Vector3((xa + xb) * 0.5, (float(hc[3]) + hy + 0.12) * 0.5, (float(hc[0]) + float(hc[1])) * 0.5), wall)
 	# The fore wall; the aft one round the door; the partitions with their doorways.
 	var zf: float = lay["z_fore"]
-	m.boxat(Vector3(float(hws[0]) * 2.0 + wt * 2.0, float(ceils[0]) - sill, wt), Vector3(0, (sill + float(ceils[0])) * 0.5, zf - wt * 0.5), wall)
+	var nose: Dictionary = lay.get("nose", {})
+	if nose.is_empty() or int(nose["k"]) != 0:   # (else open forward: the cockpit - _nose_shell's bulkhead round it)
+		m.boxat(Vector3(float(hws[0]) * 2.0 + wt * 2.0, float(ceils[0]) - sill, wt), Vector3(0, (sill + float(ceils[0])) * 0.5, zf - wt * 0.5), wall)
 	_door_wall(m, z_aft - 0.07, float(hws[n - 1]), float(ceils[n - 1]), sill, rhw, wall, door_h, wt, fk)
 	for wz: float in lay["walls"]:
 		var i := clampi(int(floor((wz - z0) / SLICE)), 0, n - 1)
@@ -547,6 +1095,10 @@ static func _mesh(lay: Dictionary, sill: float, z_aft: float, rhw: float, door_h
 		var d: Dictionary = lay["decks"][k]
 		d["win"] = lounge_window(lay, d["rooms"], d["hws"], d["ceils"], d["z0"], d["y"], v)
 		_upper_shell(m, lay, v, wall, k)
+	if not nose.is_empty():   # (the bridge's cockpit under the glass: its shell - its furniture's the ship's own, EmpireHulls' "Cockpit")
+		_nose_shell(m, lay, lay["_sec"], float(lay["_zs"]), v, wall)
+		if bool(lay.get("preview", false)):
+			_cockpit(m, nose)
 	# Their furniture, deck by deck.
 	lay["level"] = 0
 	_furnish(m, lay, lay["rooms"], hws, ceils, z0, sill, blocks, rhw, v)
@@ -588,29 +1140,44 @@ static func _upper_shell(m: EmpireKit.Mesher, lay: Dictionary, v: Dictionary, wa
 		var mid := (za + zb) * 0.5
 		var len := zb - za
 		ShipInteriorLook.slab(m, maxf(w, _w_under(lay, k, mid)) + wt, za, zb, y, SLAB, EmpireKit.STEEL, holes)
-		if over.is_empty() or mid < float(over["z0"]) or mid > float(over["z1"]):
+		var edge := _open_at(lay, k + 1, i)   # (under the canopy's glass: open overhead, its walls up to the glass's edge)
+		var top := minf(c, edge)
+		if edge < INF:
+			_open_trim(m, lay, k + 1, i, z0, w, y, c, edge, wall, wt)
+		elif over.is_empty() or mid < float(over["z0"]) or mid > float(over["z1"]):
 			m.boxat(Vector3(w * 2.0 + wt * 2.0, dt, len), Vector3(0, c + dt * 0.5, mid), EmpireKit.IRON)
 		for sx in [-1.0, 1.0]:   # (cut where the lounge's windows are, both sides)
-			ShipInteriorLook._cut_box(m, Vector3(wt, c - y, len), Vector3(sx * (w + wt * 0.5), (y + c) * 0.5, mid), wall, win)
-			if rs > 0.0:
+			if top > y + 0.15:
+				ShipInteriorLook._cut_box(m, Vector3(wt, top - y, len), Vector3(sx * (w + wt * 0.5), (y + top) * 0.5, mid), wall, win)
+			if rs > 0.0 and top > y + float(v["wall_rail_height"]) + 0.1:
 				ShipInteriorLook._cut_box(m, Vector3(0.05 * rs, 0.08 * rs, len), Vector3(sx * (w - 0.02 * rs), y + float(v["wall_rail_height"]), mid), EmpireKit.ACCENT, win)
-		if i % int(v["lamp_every"]) == 0:
+		if i % int(v["lamp_every"]) == 0 and edge == INF:
 			m.boxat(Vector3(float(v["ceiling_lamp_width"]), 0.04, len * float(v["ceiling_lamp_length"])), Vector3(0, c - 0.02, mid), EmpireKit.LAMP)
 		if i + 1 < n:
 			var w2: float = hws[i + 1]
 			var c2: float = ceils[i + 1]
-			if absf(w2 - w) > 0.01:
+			var e2 := _open_at(lay, k + 1, i + 1)
+			var ct := maxf(c, c2)   # (the step's height: the walls' - under the glass up to its edge)
+			if edge < INF and e2 < INF:
+				ct = minf(edge, e2)
+			elif edge < INF or e2 < INF:
+				ct = minf(c, c2)
+			if absf(w2 - w) > 0.01 and ct > y + 0.15:
 				var lo := minf(w, w2)
 				var hi := maxf(w, w2)
 				for sx in [-1.0, 1.0]:
-					m.boxat(Vector3(hi - lo + wt, maxf(c, c2) - y, wt), Vector3(sx * (lo + hi) * 0.5, (y + maxf(c, c2)) * 0.5, zb), wall)
-			if absf(c2 - c) > 0.01:
+					m.boxat(Vector3(hi - lo + wt, ct - y, wt), Vector3(sx * (lo + hi) * 0.5, (y + ct) * 0.5, zb), wall)
+			if absf(c2 - c) > 0.01 and edge == INF and e2 == INF:
 				m.boxat(Vector3(minf(w, w2) * 2.0, absf(c2 - c) + dt, wt), Vector3(0, (c + c2) * 0.5, zb), EmpireKit.IRON)
 	if not win.is_empty():   # (the lounge's windows: their bays out to the hull's glass)
 		for sx in [-1.0, 1.0]:
 			ShipInteriorLook.window_bay(m, win, sx)
 	# (its ends: closed walls fore and aft; its partition with its doorway)
-	for e: Array in [[z0 - wt * 0.5, 0], [z1 + wt * 0.5, n - 1]]:
+	var open_fore := lay.has("nose") and int(lay["nose"]["k"]) == k + 1   # (the bridge's deck: open forward into the cockpit)
+	for ei in 2:
+		if open_fore and ei == 0:
+			continue
+		var e: Array = [[z0 - wt * 0.5, 0], [z1 + wt * 0.5, n - 1]][ei]
 		var w: float = hws[e[1]]
 		var c: float = ceils[e[1]]
 		m.boxat(Vector3(w * 2.0 + wt * 2.0, c - y, wt), Vector3(0, (y + c) * 0.5, float(e[0])), wall)
@@ -709,12 +1276,33 @@ static func _engine_room(m: EmpireKit.Mesher, lay: Dictionary, ra: float, rb: fl
 ## and ceilings `ceils` from `z0`; what's in the way added to `blocks`.
 static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Array, ceils: Array, z0: float, sill: float, blocks: Array, rhw: float, v: Dictionary) -> void:
 	var n := hws.size()
+	var nose: Dictionary = lay.get("nose", {})
 	for r in rooms:
 		var ra: float = r[1]
 		var rb: float = r[2]
+		var cockpit: bool = not nose.is_empty() and int(nose["k"]) == int(lay.get("level", 0)) and r == rooms[0]   # (the room the cockpit opens off)
 		match str(r[0]):
 			"Boarding bay":
 				_bay(m, lay, ra, rb, sill, rhw, v)
+			"Cockpit" when cockpit:
+				# (a small ship's: its seats under the glass forward - the cockpit; the passenger's here if not there)
+				var w: float = hws[clampi(int((ra + 1.0 - z0) / SLICE), 0, n - 1)]
+				_passenger(m, lay, w, ra, sill, blocks)
+			"Bridge" when cockpit:
+				# (its seats and console forward under the glass - the cockpit; here its crew's stations, the passenger's
+				# seat if there was no room for it beside the pilot's)
+				var w: float = hws[clampi(int((ra + 1.5 - z0) / SLICE), 0, n - 1)]
+				_passenger(m, lay, w, ra, sill, blocks)
+				if w >= 1.3:   # (the helm's: at the bridge's front, port side - the cockpit before him)
+					_post(lay, "helm", Vector3(-(w - 0.6), sill, ra + 0.8), Vector3(0, 0, -1), "console")
+				if w >= 1.8 and rb - ra > 3.4 and int(v["side_consoles"]) == 0:
+					for sx in [-1.0, 1.0]:
+						ShipInteriorLook._console(m, Vector3(sx * (w - 0.45), sill, ra + 2.3), sx)
+						blocks.append([sx * (w - 0.45) - 0.45, ra + 1.55, sx * (w - 0.45) + 0.45, ra + 3.05])
+						if w - 1.05 >= 0.6:   # (its crew's stations: sensors to port, the comms to starboard)
+							_post(lay, "sensors" if sx < 0.0 else "comms", Vector3(sx * (w - 1.05), sill, ra + 2.3), Vector3(sx, 0, 0), "console")
+			"Hall":
+				pass   # (the top deck aft of the bridge: its stair, its lift)
 			"Cockpit":
 				# (a small ship's: the pilot's seat at its console, a passenger's beside it if there's room)
 				var w: float = hws[clampi(int((ra + 1.0 - z0) / SLICE), 0, n - 1)]
@@ -737,8 +1325,8 @@ static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Ar
 				var cw := minf(w * 2.0 - 0.6, 3.2) * float(v["bridge_console_width"])
 				var ch := float(v["bridge_console_height"])
 				var sc := float(v["bridge_screen"])
-				var pz := float(v["pilot_seat_position"]) - 1.9   # (the seats moved back)
-				var ps := float(v["pilot_seat_size"])
+				var pz := 0.0
+				var ps := 0.85
 				m.boxat(Vector3(cw, 1.0 * ch, 0.6), Vector3(0, sill + 0.5 * ch, ra + 0.4), EmpireKit.STEEL)
 				m.boxat(Vector3(cw + 0.04, 0.06, 0.64), Vector3(0, sill + 1.03 * ch, ra + 0.4), EmpireKit.IRON)
 				m.panel(Vector3(0, sill + 1.45 * ch, ra + 0.2), Vector3(cw * 0.4 * sc, 0, 0), Vector3(0, -0.35 * sc, 0.1 * sc), EmpireKit.SCREEN, Vector3(0, 0.3, 1))
@@ -746,7 +1334,7 @@ static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Ar
 				ShipInteriorLook._chair(m, Vector3(0, sill, ra + 1.9 + pz), ps, true)
 				blocks.append([-0.5, ra + 1.4 + pz, 0.5, ra + 2.4 + pz])
 				lay["pilot"] = Vector3(0, sill, ra + 1.92 + pz)   # (its pilot's: CosmosNpc.board_ride walks him to it)
-				if w >= 2.1 and int(v["passenger_seat"]) == 0:   # (the passenger seat beside it)
+				if w >= 2.1:   # (the passenger seat beside it)
 					ShipInteriorLook._chair(m, Vector3(1.35, sill, ra + 1.9 + pz), ps)
 					lay["seat"] = Vector3(1.35, sill, ra + 1.92 + pz)
 				if w >= 1.8 and rb - ra > 4.5 and int(v["side_consoles"]) == 0:
@@ -768,6 +1356,18 @@ static func _furnish(m: EmpireKit.Mesher, lay: Dictionary, rooms: Array, hws: Ar
 				_workshop(m, lay, ra, rb, hws, z0, sill, blocks)
 			_:   # (the hold - a cabin too: containers by the cargo hatch, boxes on racks by its way aft)
 				_cargo_hold(m, lay, str(r[0]), ra, rb, hws, ceils, z0, sill, blocks, v, rooms == lay["rooms"])
+
+
+## (A mesh) The passenger's seat in the room the cockpit opens off (from `ra`, `w` its half width there, its floor `sill`)
+## if there was no room for it beside the pilot's: against its starboard wall at its front, facing forward to the glass -
+## none where it would stand in the way down the room's middle into the cockpit (a body's breadth, either side of it).
+static func _passenger(m: EmpireKit.Mesher, lay: Dictionary, w: float, ra: float, sill: float, blocks: Array) -> void:
+	var x := w - 0.48
+	if lay.has("seat") or x - 0.42 < PASS_CLEAR:
+		return
+	ShipInteriorLook._chair(m, Vector3(x, sill, ra + 1.0), 0.8)
+	blocks.append([x - 0.42, ra + 0.6, x + 0.42, ra + 1.45])
+	lay["seat"] = Vector3(x, sill, ra + 1.02)
 
 
 ## (A mesh) A hold (`name`: "Cargo hold", or a small ship's "Cabin") from `ra` to `rb` on the deck at `sill` (its
@@ -959,7 +1559,8 @@ static func _clear_of(lay: Dictionary, y: float, x0: float, z0: float, x1: float
 	for d: Dictionary in ds:
 		var st: Array = d["stair"]
 		if absf(float(st[5]) - y) < 0.1 or absf(float(st[4]) - y) < 0.1:
-			if r.intersects(Rect2(float(st[0]) - 0.3, float(st[2]) - 0.9, float(st[1]) - float(st[0]) + 0.6, float(st[3]) - float(st[2]) + 1.8)):
+			# (its footprint, and its landings either end - 0.7 m off it, where the crew step on and off: a body's breadth round them)
+			if r.intersects(Rect2(float(st[0]) - 0.3, float(st[2]) - 1.25, float(st[1]) - float(st[0]) + 0.6, float(st[3]) - float(st[2]) + 2.5)):
 				return false
 	if not ds.is_empty():
 		var lf: Array = ds[0]["lift"]

@@ -23,11 +23,11 @@
    "change": "Keep construction out of here."
   },
   "func _build": {
-   "hash": "e3a3b27f5180",
+   "hash": "85ae803809bc",
    "role": "Makes the window: header, category tabs, the piece grid, and the tier, style, paint and mode rows with snapping, plus two status lines.",
-   "how": "Buttons from BuildKit.TIERS / STYLES / PAINTS and CosmosBuilds.MODES, each calling `_choose`; tooltips explain each choice.",
-   "why": "Rows start with a title label, so `refresh` finds each button at index + 1.",
-   "change": "Keep a row's title as its first child, or `refresh` lights the wrong buttons."
+   "how": "Buttons from BuildKit.TIERS / STYLES / PAINTS and CosmosBuilds.MODES, each calling `_choose`; tooltips explain each choice; the close button's tip names its keys as `{key:build_menu}` / `{key:menu_back}` tokens.",
+   "why": "Rows start with a title label, so `refresh` finds each button at index + 1. Tokens, not key names, so a rebound key reads right.",
+   "change": "Keep a row's title as its first child, or `refresh` lights the wrong buttons. Name keys with `{key:action}` tokens."
   },
   "func _row": {
    "hash": "4646995f4e64",

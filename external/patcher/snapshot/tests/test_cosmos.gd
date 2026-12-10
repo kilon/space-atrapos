@@ -3840,3 +3840,25 @@ func test_middle_click_resets_the_zoom() -> void:
 	check(is_equal_approx(cam.foot_zoom, CosmosCam.FOOT_ZOOM_HOME), "on foot: zoom reset (%.2f)" % cam.foot_zoom)
 	cam.walker.free()
 	cam.free()
+
+
+## A talk's choices: each list in a panel its own size (the last, longer list's buttons were still
+## measured - freed only after it), and the keys' focus on the new list's first choice.
+func test_talk_choices_fit_and_focus() -> void:
+	var c := await _cosmos()
+	c._talk_ui()
+	var many: Array = []
+	for i in 9:
+		many.append(["Choice %d" % i, func(): pass])
+	c._offer(many)
+	await _frames(3)
+	var tall: float = c._talk_menu.size.y
+	c._offer([["The new first", func(): pass], ["Farewell", func(): pass]])
+	await _frames(3)
+	var box: VBoxContainer = c._talk_box()
+	check_eq(box.get_child_count(), 2, "only the new choices in the box")
+	var f := tree.root.gui_get_focus_owner()
+	check(f is Button and (f as Button).text == "The new first", "the keys' focus on the new list's first choice")
+	check_lt(c._talk_menu.size.y, tall * 0.5, "the panel shrinks to the two choices")
+	c._talk_end()
+	c.queue_free()

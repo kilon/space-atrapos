@@ -140,9 +140,9 @@
    "change": "Keep the order matching how the arrays index bones (bind index when a skin exists)."
   },
   "func _split_apply": {
-   "hash": "f90850d90958",
+   "hash": "493f2da89b89",
    "role": "Puts a split part's pieces into the scene: a collection named after the part, one mesh per piece, each queued for conversion.",
-   "how": "Makes the group node where the part was, builds each piece's mesh with its materials, name, skin and bone meta, frees the old part and pushes the pieces to the front of the queue.",
+   "how": "Makes the group node where the part was, builds each piece's mesh with its materials, name, skin and bone meta, frees the old part and pushes the pieces to the front of the queue. Each piece also carries the part's \"taken_from\" (its generator part) and its paint source - the whole part's mesh when it has colours.",
    "why": "The pieces replace the part so each can convert and be edited on its own; the biggest keeps the name \"Body\" because the game finds a body by that name.",
    "change": "Runs on the editor's thread. Keep the \"Body\" rule; batches are updated by `_batch_swap`."
   },
@@ -364,9 +364,9 @@
    "change": "Keep it in step with how ink is named (KIT_Ink) and hidden (ModelLooks.hide_ink)."
   },
   "func _convert_apply": {
-   "hash": "e6f251ca8ffc",
+   "hash": "3977551300a7",
    "role": "Puts a finished conversion in place: the part becomes an ECurve object with its edges as curves and its new mesh.",
-   "how": "Re-queues if the part changed meanwhile, marks failures, otherwise adds the curves, writes the `curve_solid` recipe and the solver cache, keeps a skinned part's old mesh and skin for its weights, and queues it for auto-join.",
+   "how": "Re-queues if the part changed meanwhile, marks failures, otherwise adds the curves, writes the `curve_solid` recipe and the solver cache, keeps a skinned part's old mesh and skin for its weights, and queues it for auto-join. A part whose mesh has vertex colours keeps that mesh as its \"paint_src\" (put back on the new mesh by `_paint_step`).",
    "why": "The only place a worker's result touches the scene; refreshing lists once at the end avoids hundreds of rebuilds.",
    "change": "New recipe fields go in `spec` here. Keep the `convert_from` check, or edits made during conversion are lost."
   }

@@ -159,10 +159,12 @@ func _build() -> void:
 	_dirty_mark = UI.label("", 14, Color(1.0, 0.75, 0.4))
 	_dirty_mark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(_dirty_mark)
-	h.add_child(_btn("", "close", "Close (F10)", "Closes the Live Editor; the game goes on.", close))
+	var xb := _btn("Close", "close", Keybinds.ref("live_edit") + " / " + Keybinds.ref("live_close"), "Closes the Live Editor; the game goes on.", close)
+	xb.text = ""   # (the icon alone)
+	h.add_child(xb)
 	box.add_child(h)
 	var h2 := HBoxContainer.new()
-	_pause = _btn("Pause", "stop", "Pause (P with the panel's focus off)", "Stops the game's time - the editor goes on.", func():
+	_pause = _btn("Pause", "stop", Keybinds.ref("pause_game") + " (the panel's focus off)", "Stops the game's time - the editor goes on.", func():
 		set_paused(not get_tree().paused))
 	_pause.toggle_mode = true
 	h2.add_child(_pause)
@@ -178,7 +180,7 @@ func _build() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h2.add_child(gap)
-	h2.add_child(_btn("Save", "save", "Ctrl+S", "Keeps every edit: put back each time such a thing is made.", save))
+	h2.add_child(_btn("Save", "save", Keybinds.ref("live_save"), "Keeps every edit: put back each time such a thing is made.", save))
 	box.add_child(h2)
 	var h4 := HBoxContainer.new()
 	h4.add_child(UI.label("Save", 14, UI.TEXT_DIM))
@@ -370,15 +372,15 @@ func pick_ray(p: Vector2) -> Array:
 func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k and k.pressed and not k.echo:
-		if Keybinds.pressed(event, "live_edit") or (k.keycode == KEY_ESCAPE and not _has_dialog()):
+		if Keybinds.pressed(event, "live_edit") or (Keybinds.pressed(event, "live_close") and not _has_dialog()):
 			get_viewport().set_input_as_handled()
 			close()
 			return
-		if k.ctrl_pressed and k.keycode == KEY_S:
+		if Keybinds.pressed(event, "live_save"):
 			get_viewport().set_input_as_handled()
 			save()
 			return
-		if k.keycode == KEY_F1:
+		if Keybinds.pressed(event, "help"):
 			get_viewport().set_input_as_handled()
 			EditorDocs.open(_panel, "live", EditorDocs.FILE)
 			return

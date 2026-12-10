@@ -101,8 +101,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		pass
 	elif event.is_action_pressed("ui_cancel"):
 		close()   # (Esc leaves the menu - undocks, as the Undock button)
-	elif key and event.keycode >= KEY_1 and event.keycode <= KEY_9 and not single:
-		show_tab(event.keycode - KEY_1)
+	elif key and Keybinds.slot_pressed(event) >= 0 and not single:
+		show_tab(Keybinds.slot_pressed(event))   # (the toolbar's 1-9 - Settings > Controls)
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -171,9 +171,9 @@ func _build() -> void:
 	footer.add_child(keys)
 	footer.add_child(EditorIcons.docs_button(self, "stations", EditorDocs.GAME))
 	if single:
-		footer.add_child(EditorIcons.dress(UI.button("Close", close, 18), "undock", EditorIcons.tip("Close", "Esc", "Steps away from the terminal - you're still docked.")))
+		footer.add_child(EditorIcons.dress(UI.button("Close", close, 18), "undock", EditorIcons.tip("Close", Keybinds.ref("menu_back"), "Steps away from the terminal - you're still docked.")))
 	else:
-		footer.add_child(EditorIcons.dress(UI.button("Undock", close, 18), "undock", EditorIcons.tip("Undock", Keybinds.keys_text("undock") + " / Esc", "Leaves the station and returns to space, next to it.\nYour purchases, upgrades and accepted quests are kept; the station's safe zone protects you for a moment.")))
+		footer.add_child(EditorIcons.dress(UI.button("Undock", close, 18), "undock", EditorIcons.tip("Undock", Keybinds.ref("undock") + " / " + Keybinds.ref("menu_back"), "Leaves the station and returns to space, next to it.\nYour purchases, upgrades and accepted quests are kept; the station's safe zone protects you for a moment.")))
 	root.add_child(footer)
 
 	data.changed.connect(_refresh_soon)   # (once at the end of the frame, however many changes)
@@ -185,9 +185,9 @@ var _keys_hint: Label
 
 func _update_keys_hint() -> void:
 	if single:
-		_keys_hint.text = "WASD / arrows / D-pad move  ·  Esc to step away  ·  F1 pilot's guide  ·  hover any icon for help (keep hovering to pin it)"
+		_keys_hint.text = Keybinds.fill("WASD / arrows / D-pad move  ·  {key:menu_back} to step away  ·  {key:help} pilot's guide  ·  hover any icon for help (keep hovering to pin it)")
 		return
-	_keys_hint.text = "1-9 or %s / %s switch tabs  ·  WASD / arrows / D-pad move  ·  %s to undock  ·  F1 pilot's guide  ·  hover any icon for help (keep hovering to pin it)" % [
+	_keys_hint.text = Keybinds.fill("{key:slot_1}-{key:slot_9} or %s / %s switch tabs  ·  WASD / arrows / D-pad move  ·  %s to undock  ·  {key:help} pilot's guide  ·  hover any icon for help (keep hovering to pin it)") % [
 		Keybinds.keys_text("menu_tab_prev").get_slice(" /", 0), Keybinds.keys_text("menu_tab_next").get_slice(" /", 0), Keybinds.keys_text("undock").get_slice(" /", 0)]
 
 
@@ -1189,7 +1189,7 @@ func _page_shipyard() -> void:
 		var mine: String = str(EnemyTypes.get_type(Shipyard.design_id(data.ship_class)).get("class", "fighter"))
 		_yard_tab = maxi(0, classes.find(mine))
 	_content.add_child(UI.section("SHIPYARD  ·  %s DESIGNS" % Galaxy.EMPIRES.get(e, {"short": "local"})["short"].to_upper()))
-	if not CosmosGame.has_ship():
+	if not CosmosGame.has_ship() and int(data.ship_value) <= 0:   # (one just bought is yours at once - not "no ship" till you step away)
 		_content.add_child(UI.note("You have no ship yet: buy one and it's yours - it comes down this port's lift onto a pad.", 14, 400))
 	else:
 		_content.add_child(UI.note("You fly the %s (hull %d, shields %d, speed %d). Trade-in value: %s dr (80%% of what it cost you). Fitted modules move to the new ship if they fit (the rest are sold at 80%%); weapons go on its hardpoints that take them, the rest into your hold." % [
@@ -1363,6 +1363,7 @@ func _buy_ship(id: String, cost: int) -> void:
 	if cost < 0:
 		data.add_credits(-cost)
 	var old := Shipyard.stats(data.ship_class)
+	var first := not CosmosGame.has_ship() and int(data.ship_value) <= 0   # (your first: nothing traded in)
 	var old_weapons: Array = data.weapons.duplicate()
 	data.ship_class = id
 	var st := Shipyard.stats(id)
@@ -1391,7 +1392,10 @@ func _buy_ship(id: String, cost: int) -> void:
 	data.modules = kept
 	if refund > 0:
 		data.add_credits(refund)
-	GameLog.post("New ship: %s (traded in your %s%s)" % [st["name"], old["name"], (", modules sold for %d dr" % refund) if refund > 0 else ""], "good")
+	if first:
+		GameLog.post("New ship: %s - your first" % st["name"], "good")
+	else:
+		GameLog.post("New ship: %s (traded in your %s%s)" % [st["name"], old["name"], (", modules sold for %d dr" % refund) if refund > 0 else ""], "good")
 	data.changed.emit()
 	ship.hull = ship.max_hull   # (a new ship: its hull whole)
 	ship.recharge_shields()

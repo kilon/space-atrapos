@@ -37,9 +37,9 @@
    "change": "If the game ever renders in a sub-viewport, change this."
   },
   "func _begin": {
-   "hash": "29eb8ec4a139",
+   "hash": "c22f1ced0dd9",
    "role": "Sets the preview up: the copy in the world, in front of you or (for an interior) set down with you inside, Talos hidden, the game unpaused and the badge shown.",
-   "how": "Duplicates the model, swaps editor-only materials for in-game ones, faces it toward you at a distance that shows it whole. With a host eye: near a world it picks the flattest of 16 nearby spots and sets the floor just over the ground; in space it floats 400 m up; then `_walk_in`.",
+   "how": "Duplicates the model, swaps editor-only materials for in-game ones, faces it toward you at a distance that shows it whole. With a host eye: near a world it picks the flattest of 16 nearby spots and sets the floor just over the ground; in space it floats 400 m up; then `_walk_in`. Without one, `_on_ground` stands it on a world's ground.",
    "why": "A model seen in the game's light, scale and surroundings is the real test of how it looks.",
    "change": "Editor aids marked with the `in_game_material` meta are drawn as the game would. Overlay CanvasLayers it hides are tagged `preview_hid` so `stop` shows exactly those again."
   },
@@ -70,10 +70,10 @@
    "change": "Hidden parts are left out."
   },
   "func _input": {
-   "hash": "07bb5ad2b522",
-   "role": "Ends the preview on Esc or the Talos key (F8).",
-   "how": "Marks the input handled and calls `stop`.",
-   "why": "The game's own Esc menu must not open instead.",
+   "hash": "3a3c8ad7c916",
+   "role": "Ends the preview on the pause action (Esc) or the talos action (F8 by default).",
+   "how": "Checks the key through Keybinds.pressed (exact modifiers, no echo), marks the input handled and calls `stop`.",
+   "why": "The game's own Esc menu must not open instead; going through actions follows the player's bindings.",
    "change": "The launch runner has no copy yet and ignores input."
   },
   "func stop": {
@@ -117,6 +117,13 @@
    "how": "A scene with `get_save_data`, not travelling, and `build_settled()` if it has it.",
    "why": "Cosmos builds itself over many frames under the veil.",
    "change": "Relies on Cosmos's `build_settled`."
+  },
+  "func _on_ground": {
+   "role": "Near a world, stands a previewed model (not an interior) upright on the ground ahead of you.",
+   "how": "Turns the model upright to the planet's up and toward where the camera looks, flattened to the horizon. It places the model's middle its half-width times 1.6 plus 4 m ahead, samples the ground at 9 points under its footprint, and sets its lowest point 0.1 m over the highest of them. In space it does nothing (the placement along the view stands).",
+   "why": "Placed straight along the camera's view, a big model (a freighter, 88 m) went tens of metres under the ground whenever the camera looked down - the preview showed nothing.",
+   "change": "Uses CosmosPlanet.ground_at and radius, like the interior placement in `_begin`. Change the 1.6 / 4 m to stand it nearer or further.",
+   "hash": "75d55ca023be"
   }
  }
 }

@@ -7,7 +7,7 @@ extends RefCounted
 ## while Morpheas builds, only while its list is shown. Its key carries its generator's file's time: changed, made again.
 
 const MeshThumbs := preload("res://scripts/editor/mesh/mesh_thumbs.gd")
-const VERSION := 2   # (in every key: raised when the pictures are made differently - the old ones made again)
+const VERSION := 3   # (in every key: raised when the pictures are made differently - the old ones made again; 3: custom channels)
 const TURN := 0.8   # (its first picture three-quarters on: a ship's length seen, not its nose)
 
 var m: Node          # Morpheas
@@ -47,6 +47,22 @@ func icon(list: ItemList, i: int, key: String, maker: Callable) -> void:
 	var th := _thumbs(list)
 	if key == "" or th == null:
 		return
+	var warm: Node = null   # (the browser's background previews - started by its opening, not here; the one being added counts)
+	if m and m.is_inside_tree() and m.get_tree().root.has_meta("AssetPreviews"):
+		var w: Variant = m.get_tree().root.get_meta("AssetPreviews")
+		if is_instance_valid(w) and w is Node and not (w as Node).is_queued_for_deletion():
+			warm = w
+	var pre: Texture2D = warm.icon(key) if warm != null and warm.has_method("icon") else null
+	if pre:   # (made or read in the background: shown at once - the turntable read from disk when hovered)
+		list.set_item_icon(i, pre)
+		return
+	if warm != null and warm.has_method("want") and warm.want(key):   # (still to come from the background work: first in
+		if not list.has_meta("warm_hooked"):                           # its queue, shown the moment it's in - not built twice)
+			list.set_meta("warm_hooked", true)
+			for l: Array in _lists:
+				if l[0] == list:
+					warm.connect("pictured", func(k: String, t: Texture2D): _made(l, k, t))
+		return
 	var tex: Texture2D = th.get_thumb(key)
 	if tex:
 		list.set_item_icon(i, tex)
@@ -62,9 +78,9 @@ func clear_queue(list: ItemList) -> void:
 
 
 func _made(l: Array, key: String, tex: Texture2D) -> void:
+	if not is_instance_valid(l[0]):
+		return   # (its list gone - the browser closed: checked before it's typed, a freed one can't be)
 	var list: ItemList = l[0]
-	if not is_instance_valid(list):
-		return
 	for i in list.item_count:
 		if str(l[1].call(list.get_item_metadata(i))) == key:
 			list.set_item_icon(i, tex)
@@ -92,6 +108,11 @@ static func drawn(mesh: Mesh, custom: Variant = null) -> GeometryInstance3D:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	return mmi
+
+
+## A surface format's custom channels' formats and the flags that go with its arrays (add_surface_from_arrays').
+const CUSTOM_BITS := (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
+	| (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT) | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT) | Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 
 
 ## (Worker) Adapter `a` built as an entry of the Generated tab builds it (`set` its type, `emp` its empire) - the
@@ -129,19 +150,26 @@ static func make(a: Dictionary, emp: Variant, set: Dictionary, part := "") -> Va
 		if sf.get("xform") is Transform3D:
 			xf = sf["xform"]
 		xf = xf * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * float(sf.get("scale", 1.0))), Vector3.ZERO)
-		var arrs: Array = []
-		if sf.get("arrays") is Array:
-			arrs = [sf["arrays"]]
-		elif sf.get("mesh") is Mesh:
-			for i in (sf["mesh"] as Mesh).get_surface_count():
-				arrs.append((sf["mesh"] as Mesh).surface_get_arrays(i))
+		var arrs: Array = []   # [arrays, their format's custom channels and flags]
 		var fmt := int(sf.get("format", 0))
+		if sf.get("arrays") is Array:
+			arrs = [[sf["arrays"], fmt]]
+		elif sf.get("mesh") is Mesh:   # (a mesh's surfaces: each read back in its own format - its custom channels as bytes)
+			for i in (sf["mesh"] as Mesh).get_surface_count():
+				var f: int = 0   # (a primitive mesh - SphereMesh... - has no surface_get_format: no custom channels)
+				if sf["mesh"] is ArrayMesh:
+					f = (sf["mesh"] as ArrayMesh).surface_get_format(i) & CUSTOM_BITS
+				arrs.append([(sf["mesh"] as Mesh).surface_get_arrays(i), f])
+				fmt |= f
 		var own: ArrayMesh = ArrayMesh.new() if sf.has("custom") or fmt != 0 else am   # (its own format or per-instance data: a mesh of its own)
-		for ar: Array in arrs:
+		for af: Array in arrs:
+			var ar: Array = af[0]
 			if not ar[Mesh.ARRAY_VERTEX] is PackedVector3Array or (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty() or own.get_surface_count() >= 200:
 				continue
-			own.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, AssetParts._to_space(ar, xf), [], {}, fmt)
-			own.surface_set_material(own.get_surface_count() - 1, MorpheasAdapters.material(sf.get("material", "plain")))
+			var n := own.get_surface_count()
+			own.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, AssetParts._to_space(ar, xf), [], {}, int(af[1]))
+			if own.get_surface_count() > n:   # (one that didn't take: no material for it)
+				own.surface_set_material(n, MorpheasAdapters.material(sf.get("material", "plain")))
 		if own != am and own.get_surface_count() > 0:
 			root.add_child(drawn(own, sf.get("custom")))
 	if am.get_surface_count() > 0:

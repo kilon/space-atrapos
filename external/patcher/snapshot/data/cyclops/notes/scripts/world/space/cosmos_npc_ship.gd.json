@@ -17,10 +17,10 @@
   },
   "func setup": {
    "role": "Turns a fresh node into a ship of a kind and empire flying one design of the shared catalogue: its hull, strength, speed, label, and engine glows and plumes.",
-   "how": "Seeds its random generator; takes the design given, or draws one (`design_for`; `hull_as` asks for a build); keeps it in the meta `design_id`; builds ShipDesigns.hull_of(design) with CosmosHull.place_of (EmpireHulls' hull or MinoanShip's) and rates it from the design's numbers (`_rate`). With no design at all it falls back to the old kind hull and kind numbers (`_rate_kind`). Then a glow quad (and, outside the web renderer, a plume cone) at each nozzle under the hull holder so they bank with it.",
-   "why": "One catalogue for everyone: an NPC flying a design looks and fights like your ship of that design. The seed makes the same ship the same each time it is spawned; the design in a meta, not a variable, so the script hot-reloads.",
-   "change": "New kinds: a `FLIES` entry and a brain in `_process`. Spawn sites should pass the design (drawn ahead so its hull can be built first - CosmosHull.ready_design). Glow and plume materials are cached per empire; don't make one per ship.",
-   "hash": "9c72b76410cd"
+   "how": "Seeds its random generator; takes the design given or draws one (`design_for`), keeps it in the meta `design_id`; builds ShipDesigns.hull_of(design) with CosmosHull.place_of and rates it (`_rate`), or falls back to the old kind hull (`_rate_kind`). Then the empire's glow material and `_make_glows`.",
+   "why": "One catalogue for you and everyone else.",
+   "change": "The glows are made in `_make_glows` (also after `rehull`).",
+   "hash": "0769775ce925"
   },
   "var _glow_mesh": {
    "hash": "0e5170057400",
@@ -63,11 +63,11 @@
    "change": "Called by bolts and monsters. Bounties and loot belong in Cosmos.ship_destroyed, not here."
   },
   "func _process": {
-   "hash": "598b0a3a5396",
-   "role": "The ship's brain each frame: swings its cargo hatch, regenerates shields and mends its hull slowly, then flies by its role - hire, landing field, pad docking, attacking you, besieging, leaving by an exit, trading, or patrolling.",
-   "how": "`_cargo_step` first; shields back after 4 s unhit; the hull mends at CosmosShip.HULL_REGEN while it's whole. Hands off to `_hire_fly`, `traffic.fly` or `_pad_fly` when those are active. Otherwise pirates make attack runs (close in, fire when the nose is on you with lead, break off under 220 m, come round), invaders circle and shoot the station (one hostile to you comes for you only within 3 km - else it keeps to its siege), a trader bound for an exit (a node with \"jump_to\") flies at it and within 260 m calls `cosmos.trader_jumped` (its hyperdrive's flash, on to the next system), an economy trader bound for a city's field (its dest that world) is steered by port_traffic.gd (round the world to over the city, handed to the field there), other traders head for stations or planets (cruising fast when far), patrols circle home.",
-   "why": "Breaking off keeps pirates from sticking to you; fast cruise over 6 km makes system-wide trade travel take seconds. A fired-on trader heading for an exit still runs (the exit branch skips hostile ones). An invader that went for you from anywhere in the system left its siege the moment you flew - the station never under fire while you were about.",
-   "change": "Tune distances and speed factors in place. Keep `delta` clamped (0.05): long frames would teleport ships. `cosmos.bump_npc` keeps them out of solid things; call it for new movement too."
+   "hash": "6f5ce059cbce",
+   "role": "The ship's brain each frame: swings its cargo hatch, regenerates shields and mends its hull, fires its thrusters, then flies by its role - hire, landing field, pad docking, attacking you, besieging, leaving by an exit, trading, or patrolling.",
+   "how": "`_cargo_step` first; shields back after 4 s unhit; the hull mends; `_thrusters`. Hands off to `_hire_fly`, `traffic.fly` or `_pad_fly` when active. Otherwise pirates make attack runs, invaders circle the station they besiege, traders fly to their destination, patrols orbit their station.",
+   "why": "One per-frame entry so every role shares the upkeep.",
+   "change": "Keep `_thrusters` before the role hand-offs so landing-field and hired ships fire theirs too."
   },
   "func _pad_fly": {
    "hash": "071a6b9cee34",
@@ -338,6 +338,27 @@
    "why": "A ship looks like who it flies for when it can; the generator keeps it repeatable.",
    "change": "`own_only` stops the fallback to independents.",
    "hash": "78938569b16f"
+  },
+  "func _make_glows": {
+   "role": "A glow quad in each engine's nozzle and (outside the compatibility renderer) a plume cone astern of it, under the hull's holder so they bank with it.",
+   "how": "Sizes each by its engine's radius (EmpireHulls.engines_of) and appends them to _glows / _plumes.",
+   "why": "Split out of setup so a rebuilt hull gets its glows again.",
+   "change": "The plume's length is er * 5.",
+   "hash": "ef9d30994661"
+  },
+  "func rehull": {
+   "role": "Its hull made again from the designs' code as it is now (live code - hull_watch.gd marks flying ships \"rehull\").",
+   "how": "Only while it flies (legs and ramp up, no insides, no hire) and once the design's new hull is built (CosmosHull.ready_of): drops the old holder, its gear markers and ramp hinge, its glows, the cargo hatch's metas and cached heights, places the new hull and makes its glows.",
+   "why": "A design change reaches ships already flying without a restart.",
+   "change": "Returns false to be asked again next frame.",
+   "hash": "df5dcd9150c0"
+  },
+  "func _thrusters": {
+   "role": "Each frame: a pending rehull tried, then the manoeuvring thrusters fired by how it moves (ship_thrusters.gd).",
+   "how": "load(path).drive(self, delta) - the push read from its own motion.",
+   "why": "Ships lifting off, settling onto pads, sliding and turning show their thrusters.",
+   "change": "-",
+   "hash": "4915ff16b2cb"
   }
  }
 }

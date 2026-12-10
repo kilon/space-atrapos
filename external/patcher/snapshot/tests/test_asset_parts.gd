@@ -6,6 +6,9 @@ extends TestCase
 ## Properties tab showing the asset's properties or a selected part's.
 
 const SCENE := "res://scenes/editor/morpheas.tscn"
+## The ship the tests take apart: one with a wing a side, its emblems and legs each a part (the Mycenaean keep -
+## the Minoan fighters' wings are their hull's rim since 2026-12-10, no wing parts of their own).
+const EMP := "mycenae"
 
 
 func _ship(params := {}) -> Dictionary:
@@ -13,7 +16,7 @@ func _ship(params := {}) -> Dictionary:
 	var s: Script = load(str(a["source"]))
 	var p := MorpheasAdapters.defaults(a)
 	p.merge(params, true)
-	var r: Dictionary = (a["build"] as Callable).call(s, {"seed": 1, "emp": "minoa", "params": p, "anim": {}, "guides": {}, "pre": []})
+	var r: Dictionary = (a["build"] as Callable).call(s, {"seed": 1, "emp": EMP, "params": p, "anim": {}, "guides": {}, "pre": []})
 	AssetParts.after_build(s, r, p)
 	return r
 
@@ -112,7 +115,7 @@ func test_joints_hold() -> void:
 func test_part_snaps_onto_socket() -> void:
 	var a := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
 	var s: Script = load(str(a["source"]))
-	var ctx := {"seed": 1, "emp": "minoa", "params": MorpheasAdapters.defaults(a), "anim": {}, "guides": {}, "pre": []}
+	var ctx := {"seed": 1, "emp": EMP, "params": MorpheasAdapters.defaults(a), "anim": {}, "guides": {}, "pre": []}
 	var hull := MorpheasParts.make(s, a["build"], ctx, "hull")
 	var wings := MorpheasParts.make(s, a["build"], ctx, "wings")
 	check(hull.has("mesh") and wings.has("mesh"), "the hull and the wings made on their own")
@@ -154,7 +157,7 @@ func test_parts_tab_and_context() -> void:
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 600)
 	check(m.parts != null and m.parts.browser != null, "a Parts tab")
 	check(m.parts.browser.count() >= 6, "the ship's parts in it (%d)" % m.parts.browser.count())
-	m.select("ship")
+	m.select("ship", {}, EMP)
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty() and m.prop_script != null, 900)
 	await tree.process_frame
 	var head: Label = m.props_tab._head
@@ -322,11 +325,11 @@ func test_snaps_as_it_moves() -> void:
 	var m: Control = load(SCENE).instantiate()
 	tree.root.add_child(m)
 	m.panels.restore_all()
-	m.select("ship")
+	m.select("ship", {}, EMP)
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty() and m.parts != null, 900)
 	var ed: Control = m.model.ed
 	var a := MorpheasAdapters.find(m.adapters, "ship")
-	var made := MorpheasParts.make(load(str(a["source"])), a["build"], {"seed": 1, "emp": "minoa", "params": MorpheasAdapters.defaults(a), "anim": {}, "guides": {}, "pre": []}, "wings#L")
+	var made := MorpheasParts.make(load(str(a["source"])), a["build"], {"seed": 1, "emp": EMP, "params": MorpheasAdapters.defaults(a), "anim": {}, "guides": {}, "pre": []}, "wings#L")
 	var w := MeshInstance3D.new()
 	w.mesh = made["mesh"]
 	w.set_meta("asset_sockets", made["sockets"])

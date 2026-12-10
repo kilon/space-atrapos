@@ -18,11 +18,11 @@
    "change": "No caller in the 3D game yet; the beacon scan would call it."
   },
   "func _ready": {
-   "hash": "d350920d34eb",
+   "hash": "f9b7988a2015",
    "role": "Builds the whole panel: title and owner, then three columns (stations; planets and moons; ships, monsters and the rest), and a footer about the copy's price.",
-   "how": "Reads the report's keys with defaults, colours hostile, friendly and landable lines, scales fonts, and centres itself a frame later once its size is known.",
+   "how": "Reads the report's keys with defaults, colours hostile, friendly and landable lines, scales fonts, and centres itself a frame later once its size is known. The close button's tip names the `menu_back` key through `Keybinds.ref`.",
    "why": "Deferred centring because the panel's size is only known after layout.",
-   "change": "Report keys used: name, owner, made, stations, bodies, hostile, friendly, roles, monsters, rocks, wrecks, signals, sys. Rename none without NavReports."
+   "change": "Report keys used: name, owner, made, stations, bodies, hostile, friendly, roles, monsters, rocks, wrecks, signals, sys. Rename none without NavReports. Keys in tips by action (`Keybinds.ref`)."
   },
   "func _column": {
    "hash": "193878ee2d49",

@@ -120,6 +120,8 @@ func _begin(ed: Node, w: Node3D, cam: Camera3D) -> void:
 			copy.global_basis = Basis.from_scale(src.basis.get_scale())
 			copy.global_position = cam.global_position + up * 400.0 - copy.global_basis * eye_m   # (in space: high over where you were, floating)
 		_walk_in(copy, copy.global_transform * (inside * (eye[0] as Vector3)), copy.global_basis * (inside.basis * (eye[1] as Vector3)))
+	else:
+		_on_ground(copy, cam, src.basis.get_scale())
 	# Talos hidden (and deaf), the game running
 	_overlay = SaveGame.talos_overlay()
 	if _overlay:
@@ -143,6 +145,32 @@ func _begin(ed: Node, w: Node3D, cam: Camera3D) -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_child(l)
 	add_child(badge)
+
+
+## (Not an interior) By a world: the model stood upright on its ground ahead of you, clear of you, its lowest point
+## just over the highest ground under it - never sunk into the world because the camera looked down at it
+## (a big ship, set as far along the view as it takes to see it whole, went tens of metres under). In space: as placed.
+func _on_ground(cp: Node3D, cam: Camera3D, scale: Vector3) -> void:
+	var g: Node = get_tree().current_scene
+	var pl: Node3D = g.call("planet_below", cam.global_position, 3000.0) if g and g.has_method("planet_below") else null
+	if pl == null or not pl.has_method("ground_at"):
+		return
+	var wu := (cam.global_position - pl.global_position).normalized()
+	var fwd := -cam.global_basis.z
+	var wf := fwd - wu * fwd.dot(wu)
+	wf = wf.normalized() if wf.length() > 0.01 else wu.cross(Vector3.RIGHT).normalized()
+	cp.global_basis = Basis.looking_at(wf, wu) * Basis.from_scale(scale)
+	var bb := _bounds(cp)
+	var c := bb.get_center()
+	var r := maxf(1.0, maxf(bb.size.x, bb.size.z) * 0.5)
+	var centre := cam.global_position + wf * (r * 1.6 + 4.0)
+	var top := -INF   # (the highest ground under its footprint: its corners, edges and middle)
+	for q9 in 9:
+		var q := Vector3(lerpf(bb.position.x, bb.end.x, float(q9 % 3) / 2.0) - c.x, 0.0, lerpf(bb.position.z, bb.end.z, float(q9 / 3) / 2.0) - c.z)
+		top = maxf(top, float(pl.call("ground_at", pl.to_local(centre + cp.global_basis * q))))
+	var ground := pl.global_position + wu * (float(pl.get("radius")) + top + 0.1)
+	cp.global_position = centre - cp.global_basis * Vector3(c.x, bb.position.y, c.z)
+	cp.global_position += wu * (ground - centre).dot(wu)
 
 
 var _deck: PreviewDeck
@@ -237,7 +265,7 @@ func _input(event: InputEvent) -> void:
 	if copy == null:
 		return   # (the launch runner: no preview yet)
 	var k := event as InputEventKey
-	if k and k.pressed and not k.echo and (k.keycode == KEY_ESCAPE or Keybinds.pressed(event, "talos")):
+	if k and k.pressed and not k.echo and (Keybinds.pressed(event, "pause") or Keybinds.pressed(event, "talos")):
 		get_viewport().set_input_as_handled()
 		stop()
 

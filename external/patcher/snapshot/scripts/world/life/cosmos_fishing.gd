@@ -432,7 +432,7 @@ func _process(dt: float) -> void:
 				species = ""
 				bite_at = rng.randf_range(BITE_S[0], BITE_S[1]) * (1.0 - 0.045 * lvl)
 		"fight":
-			_fight_step(dt, bool(drive.get("reel", false)) or (drive.is_empty() and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)))
+			_fight_step(dt, bool(drive.get("reel", false)) or (drive.is_empty() and Input.is_action_pressed("attack")))
 	if state != "" and state != "reveal":
 		_draw_gear()
 

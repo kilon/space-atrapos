@@ -39,10 +39,10 @@
    "change": "Jumping to a step from elsewhere: call go(n)."
   },
   "func _refresh": {
-   "hash": "950ec13dc78a",
+   "hash": "c9f02f22f3dc",
    "role": "Writes the shown step into the panel - or the end page: the round trip done and where each part of a character's code lives.",
-   "how": "Sets the count, title, text and status (green when done), and enables Back / Show me / Skip as fits.",
-   "why": "One place for the panel's words, so a hot reload of STEPS shows at the next refresh.",
+   "how": "Sets the count, title, text (through Keybinds.fill, so its {key:...} tokens read as the keys bound now) and status (green when done), and enables Back / Show me / Skip as fits.",
+   "why": "One place for the panel's words, so a hot reload of STEPS - or a rebind - shows at the next refresh.",
    "change": "The end page's words live here; keep its file names in step with scripts/world/models/android/."
   },
   "func close": {
@@ -74,11 +74,11 @@
    "change": "If ECurves moves off Morpheas.model, change it here only."
   },
   "func target_of": {
-   "hash": "65f4b3357217",
+   "hash": "2ac0714741ad",
    "role": "The control step `id` uses - what the outline goes round.",
-   "how": "By step: the Generated list (or its tab's button while another tab is open); the code editor for recolouring, adding a part and undoing; the preview's bar (PreviewBar) for the clip; the code's actions (CodeActions) for saving. Found through Morpheas's and ECurves' own members and node names.",
-   "why": "Pointing at the tab first, then at what's in it, leads you there one click at a time.",
-   "change": "A new step: add its case. If a control is renamed in Morpheas, update it here - the test fails when one isn't found."
+   "how": "By step: for \"open\" the asset browser's contents when it's open (AssetBrowser's `list`), else the toolbar's Assets button (AssetBrowserButton); the code editor for recolouring, adding a part and undoing; the preview's bar (PreviewBar) for the clip; the code's actions (CodeActions) for saving. Found through Morpheas's members and node names.",
+   "why": "Pointing at the button first, then at what's in the browser, leads you there one click at a time.",
+   "change": "A new step: add its case. If a control is renamed in Morpheas (AssetBrowser, AssetBrowserButton...), update it here - the test fails when one isn't found."
   },
   "func is_done": {
    "hash": "5f0bcb0fef67",
@@ -116,9 +116,9 @@
    "change": "Colour: ACCENT."
   },
   "const ACCENT": {
-   "hash": "cc2a4fd1dd72",
-   "role": "The tutorial's constants: its colours and sizes, its timing (POLL, NEXT_AFTER), the suggested character (`CHARACTER`, the automaton's entry - any `char_<id>` counts), the kit's part makers (`MAKERS` - a line calling one is a part added) and STEPS - each step's id, title and text.",
-   "change": "Words of a step: edit its text in STEPS. Timing: POLL (how often checks run), NEXT_AFTER (how long a done step stays shown). A new maker in kit.gd: add its name to `MAKERS`, or a part made with it won't count."
+   "hash": "396a268ecd6a",
+   "role": "The tutorial's constants: its colours and sizes, its timing (POLL, NEXT_AFTER), the suggested character (`CHARACTER`, the automaton's entry - any `char_<id>` counts), the kit's part makers (`MAKERS` - a line calling one is a part added) and STEPS - each step's id, title and text. Step texts may carry \"{key:<action>}\" tokens (the save steps' talos_save), filled with the current bindings when shown; the first step opens the automaton through the asset browser (Assets, or the morpheas_assets action's token: the Characters folder, then Automaton); the last step's undo is the talos_undo action's token.",
+   "change": "Words of a step: edit its text in STEPS - keep them in step with Morpheas's toolbar (the Assets button, its shortcut); name a shortcut as a {key:<action>} token rather than its key. Timing: POLL (how often checks run), NEXT_AFTER (how long a done step stays shown). A new maker in kit.gd: add its name to `MAKERS`, or a part made with it won't count."
   },
   "func _text_now": {
    "hash": "9adfd25dd206",

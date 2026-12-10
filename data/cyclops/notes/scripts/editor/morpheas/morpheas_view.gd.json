@@ -327,10 +327,10 @@
    "change": "Keep it after ECurves' own selection so both happen."
   },
   "func pick": {
-   "hash": "88d03507bb6f",
+   "hash": "c369bf5e679c",
    "role": "Finds the generated part and triangle under a screen point.",
-   "how": "Casts a camera ray against each part's triangle mesh (made on the worker) for the exact face, then against other generated meshes' boxes; keeps the nearest.",
-   "why": "An exact triangle lets the debugger trace it to its code line.",
+   "how": "Casts a camera ray against each visible part's triangle mesh (made on the worker) for the exact face - skipping parts a local view hides (ECurves' `local_out`) - then against other generated meshes' boxes; keeps the nearest.",
+   "why": "An exact triangle lets the debugger trace it to its code line; clicks go through what isn't drawn.",
    "change": "Face numbers include `tri_offset`; if parts gain new geometry without a triangle mesh they fall back to box hits."
   },
   "func stand_in": {

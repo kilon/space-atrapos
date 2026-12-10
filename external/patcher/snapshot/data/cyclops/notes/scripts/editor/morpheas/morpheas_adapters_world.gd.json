@@ -212,11 +212,11 @@
    "change": "The pieces are the same triangles as the rooms: the default build is unchanged. A new thing in the look is a new part here with no change. The cut reads ShipInteriorLook.UPPER (the upper deck's rooms)."
   },
   "func _trader_interior": {
-   "hash": "b8ef49e90e50",
-   "role": "Builds an empire ship's insides fitted to its hull, from the shared values - every deck, its rooms named in the note.",
-   "how": "Builds the hull's design in parts with the values, fits the decks and rooms with the look (the cargo hatch and the windows passed too), cuts the mesh 2.3 m over the top deck's floor so the decks under show, adds the hull's parts as ghosts, a lamp per room deck by deck, and a note listing decks and rooms.",
-   "why": "Rooms are fitted to the real hull as the properties shape it.",
-   "change": "Errors if a hull is too small for rooms. The args' order is CosmosNpcInterior.args_of's."
+   "role": "Builds an empire ship's insides fitted to its hull, from the shared values - every deck and the bridge's cockpit, rooms named in the note.",
+   "how": "Builds the hull's design in parts, fits decks and rooms with the look (hatch, windows and canopy passed), cuts the mesh over the top deck's floor, the hull as ghosts, lamps, a note.",
+   "why": "Rooms fitted to the real hull as the props shape it.",
+   "change": "Args' order is CosmosNpcInterior.args_of's.",
+   "hash": "4f42194b187d"
   },
   "func _dungeon": {
    "hash": "825ec4d0a9d0",

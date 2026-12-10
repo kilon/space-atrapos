@@ -181,7 +181,7 @@ func test_panel() -> void:
 	var ed := await _editor()
 	var m: Node = ed.host
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-	check(tabs != null and ["Modelling", "Modifiers", "Materials", "Properties"].all(func(n): return tabs.get_node_or_null(n) != null), "the tool tabs (Modelling, Modifiers, Materials, Properties...)")
+	check(tabs != null and ["Object", "Modifiers", "Materials", "Properties"].all(func(n): return tabs.get_node_or_null(n) != null), "the tool tabs (Object, Modifiers, Materials, Properties...)")
 	var mods_tab := tabs.get_node_or_null("Modifiers")
 	check(mods_tab != null and mods_tab.find_child("ModifierStack", true, false) != null and mods_tab.find_child("Steps", true, false) != null,
 		"the Modifiers tab: the stack, the recipe steps under it")

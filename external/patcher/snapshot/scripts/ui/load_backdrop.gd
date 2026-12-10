@@ -25,11 +25,11 @@ const DIR := "res://assets/loading/"
 
 ## Tips beyond the tutorial's steps.
 const EXTRA_TIPS := [
-	"F1 opens the guide: every control, every system of the game.",
-	"Tab opens the Automaton - your map, cargo, gear and missions.",
-	"Esc opens the menu: save, load, settings - the game pauses meanwhile.",
+	"{key1:help} opens the guide: every control, every system of the game.",
+	"{key1:computer} opens the Automaton - your map, cargo, gear and missions.",
+	"{key1:pause} opens the menu: save, load, settings - the game pauses meanwhile.",
 	"L hides the event log; it keeps what happened, with the time.",
-	"F2 hides the tutorial's panel - or shows it again.",
+	"{key1:tutor} hides the tutorial's panel - or shows it again.",
 	"Every ship can be boarded: walk up its ramp at the stern.",
 ]
 
@@ -125,7 +125,7 @@ func _cut(k: int) -> void:
 	var rec: Dictionary = Planets.get_planet(str(shot[2]))
 	_label.text = str(shot[1]).to_upper()
 	_desc.text = "%s - %s" % [str(rec.get("name", "")), str(rec.get("desc", ""))] if not rec.is_empty() else ""
-	_tip.text = "TIP  ·  " + str(_tips[_tip_i % _tips.size()])
+	_tip.text = "TIP  ·  " + Keybinds.fill(str(_tips[_tip_i % _tips.size()]))   # (the keys as bound now)
 	_tip_i += 1
 	_shown_at = Time.get_ticks_msec()
 	_next_path = DIR + str(SHOTS[_order[(_i + 1) % _order.size()]][0])

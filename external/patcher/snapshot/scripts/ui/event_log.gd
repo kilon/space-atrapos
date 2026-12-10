@@ -170,7 +170,7 @@ func _ready() -> void:
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.scroll_active = true          # vertical scroll bar when there's more to read
-	_text.scroll_following = false      # we follow manually (only while at the bottom)
+	_text.scroll_following = true       # the label's own follow: kept at the bottom as lines come, until the reader scrolls up (back at the bottom: following again)
 	_text.size_flags_vertical = SIZE_EXPAND_FILL
 	_text.mouse_filter = MOUSE_FILTER_STOP  # mouse wheel / dragging scrolls the log
 	_style_scrollbar(_text.get_v_scroll_bar())
@@ -268,6 +268,8 @@ func _add(text: String, kind: String) -> void:
 		return
 	# Follow new lines only if the reader is already at the bottom; if they
 	# scrolled up to read older entries, leave the view where it is.
+	_text.scroll_following = true   # (a log made before it followed by itself, live: set here too. Our own scroll alone lost the
+	# bottom - a line wrapped over two, or two lines in a frame, set the bar before the label had laid them out, and it stayed up)
 	var bar := _text.get_v_scroll_bar()
 	var at_bottom := bar.value >= bar.max_value - bar.page - 4.0
 	if _lines.size() > MAX_LINES:

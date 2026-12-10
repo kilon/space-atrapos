@@ -368,12 +368,12 @@ func _show(it: TreeItem, v: Variant) -> void:
 ## over the game (only a left click there takes the focus back): so an
 ## Alt + right-click reaching it opens the developer menu where it was made.
 func _input(event: InputEvent) -> void:
-	var mb := event as InputEventMouseButton
-	if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and mb.alt_pressed:
+	if Keybinds.pressed(event, "inspect"):   # (Alt + right-click - Settings > Controls)
+		var mb := event as InputEventMouseButton
 		var link := get_parent()
 		if link and link.has_method("open_menu"):
 			set_input_as_handled()
-			link.open_menu(mb.position + Vector2(position))   # (its own coordinates -> the game view's)
+			link.open_menu((mb.position if mb else get_mouse_position()) + Vector2(position))   # (its own coordinates -> the game view's)
 
 
 # --- Snapping to the game window's edges ----------------------------------------

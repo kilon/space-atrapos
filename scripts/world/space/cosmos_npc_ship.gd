@@ -114,6 +114,12 @@ func setup(k: String, c: Node, seed: int, empire: String, hull_as := "", design 
 		gm.set_shader_parameter("intensity", 1.6)
 		_glow_mats[whose] = gm
 	_hold = get_node_or_null("Hull")
+	_make_glows(nozzles, whose)
+	_orbit = 1.0 if _rng.randf() < 0.5 else -1.0
+
+
+## A glow in each engine's nozzle and its plume (with the hull: they bank with it) - `nozzles` where the hull put them.
+func _make_glows(nozzles: Array, whose: String) -> void:
 	var engines: Array = EmpireHulls.engines_of(self)
 	for i in nozzles.size():   # (a glow in each nozzle - with the hull: it banks with it)
 		var g := MeshInstance3D.new()
@@ -141,7 +147,50 @@ func setup(k: String, c: Node, seed: int, empire: String, hull_as := "", design 
 		pl.visible = false
 		(_hold if _hold else self).add_child(pl)
 		_plumes.append(pl)
-	_orbit = 1.0 if _rng.randf() < 0.5 else -1.0
+
+
+## Its hull made again from the designs' code as it is now (live code: hull_watch.gd marks the ships flying - "rehull" -
+## when the designs change): only while it flies - its legs and ramp up, no insides made - and once its design's new
+## hull is in (else asked again next frame). True when done.
+func rehull() -> bool:
+	var design := design_id()
+	if design == "" or _gear_k > 0.0 or _ramp_k > 0.0 or interior != null or not hire.is_empty():
+		return design == ""
+	var h := ShipDesigns.hull_of(design)
+	if not CosmosHull.ready_of(h):
+		return false
+	var old := get_node_or_null("Hull")
+	if old:
+		remove_child(old)
+		old.queue_free()
+	for g: Array in _gear:
+		if g[2] is Node and is_instance_valid(g[2]):
+			(g[2] as Node).queue_free()
+	_gear.clear()
+	if _ramp:
+		_ramp.queue_free()
+		_ramp = null
+	_glows.clear()
+	_plumes.clear()
+	for m in ["cargo_k", "cargo_to", "cargo_chk"]:
+		remove_meta(m)
+	_gear_shown = Vector2(-1, -1)
+	_rest_h = -1.0
+	_thrust_shown = -1.0
+	_bank = 0.0
+	var nozzles := CosmosHull.place_of(self, h)
+	reach = float(h["reach"])
+	_hold = get_node_or_null("Hull")
+	_make_glows(nozzles, faction if kind != "pirate" else "pirates")
+	return true
+
+
+## Its manoeuvring thrusters (ship_thrusters.gd): fired by how it moves - lifting off a pad, settling onto one, sliding
+## into line, turning; and its hull made again when the designs' code changed.
+func _thrusters(delta: float) -> void:
+	if has_meta("rehull") and rehull():
+		remove_meta("rehull")
+	load("res://scripts/world/models/ship_thrusters.gd").drive(self, delta)
 
 
 
@@ -316,6 +365,7 @@ func _process(delta: float) -> void:
 		shield = minf(max_shield, shield + 10.0 * delta)
 	if hull > 0.0 and hull < max_hull:
 		hull = minf(max_hull, hull + CosmosShip.HULL_REGEN * delta)   # (every ship's hull mends slowly)
+	_thrusters(delta)
 	if _gear_k > 0.0:
 		ShipRig.turn(_hold, delta)   # (landed: its radar turning)
 		_lean(0.0, delta)

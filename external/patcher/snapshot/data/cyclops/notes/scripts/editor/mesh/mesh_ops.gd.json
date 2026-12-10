@@ -135,11 +135,11 @@
    "change": "Icon names must exist in EditorIcons."
   },
   "func items": {
-   "hash": "71707a8bfb6b",
+   "hash": "501c14c930f4",
    "role": "The list of tools: icon, title, keys, help and action.",
-   "how": "One array shared by the panel and the right-click menu.",
-   "why": "Keeps both in step.",
-   "change": "Add a tool here; the first help line becomes the menu's tip."
+   "how": "One array shared by the panel and the right-click menu; the keys column is each tool's action token (Keybinds.ref) - Alt+click for Select loop is a mouse gesture and stays text.",
+   "why": "Keeps both in step, and with the player's bindings.",
+   "change": "Add a tool here (and its action to Keybinds.ACTIONS if it has a shortcut); the first help line becomes the menu's tip."
   },
   "func menu_items": {
    "hash": "ca1cb82da38c",
@@ -254,9 +254,9 @@
    "change": "Snapshots must include the selection arrays (`ed._snap`)."
   },
   "func key": {
-   "hash": "7c8ba083f2c2",
-   "role": "The keys these tools take while running: Esc for the loop cut, Ctrl+B to start a fillet, digits for widths, +/- for segments.",
-   "how": "Returns true when it took the key, so the editor doesn't also act.",
+   "hash": "b46d790a14c1",
+   "role": "The keys these tools take while running: Esc for the loop cut, the ec_fillet action (Ctrl+B by default) to start a fillet, digits for widths, the ec_more / ec_less actions (+ / -) for segments.",
+   "how": "Starting and segment keys go through Keybinds (pressed / pressed_repeat); Esc, typed digits, the point and Backspace stay fixed. Returns true when it took the key, so the editor doesn't also act.",
    "why": "The editor asks it first.",
    "change": "New typed input or shortcuts go here; me_input.gd calls it."
   },

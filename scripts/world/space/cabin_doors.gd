@@ -9,13 +9,13 @@ extends Node3D
 ##   CABIN_DOORS.tick(inn, delta)          # (each frame: made if missing - or made by older code - then moved along)
 ##   CABIN_DOORS.shut(inn, p, l, m)        # (a point confine kept: `p` held on its side of a shut door - `l` the asked)
 
-const PLAN := "cabin doors 1"
+const PLAN := "cabin doors 3"
 const NEAR := 1.4          # m: from a doorway (across it) someone opens it at (you passing down the far side of the corridor: not)
 const REACH := 0.7         # m: past its ends (along it) still near
 const SPEED := 3.0         # its opening a second (0 shut .. 1 open)
 const PASS := 0.8          # open this far: the way through it
 const LEAF_T := 0.05       # a cabin's leaf's thickness (in its wall's - 0.12 - out of sight when open)
-const CREW_ROOMS := ["Crew quarters"]   # (rooms whose doorways in the partitions get doors - besides every cabin's)
+const CREW_ROOMS := ["Crew quarters", "Bridge"]   # (rooms whose doorways in the partitions get doors - besides every cabin's: the bridge's door too)
 
 ## Each door: {"slide": true (a cabin's single leaf) / false (a partition's pair), "n": the axis across its wall (0 x, 2 z),
 ## "c": the wall's middle on it, "a0", "a1": the doorway along the wall, "y": its deck's floor, "h": its height,

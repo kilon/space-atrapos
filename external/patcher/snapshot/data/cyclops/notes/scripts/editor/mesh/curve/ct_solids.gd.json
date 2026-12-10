@@ -195,9 +195,9 @@
    "change": "During a drag `solids_only` limits the check to the affected parts - keep that, or big models stall. Called after nearly every curve edit."
   },
   "func make_part": {
-   "hash": "cb1407ef97e6",
+   "hash": "1d8f1ebb2b72",
    "role": "Makes the chosen ECurve object from the selected curves as a new part (one undo step).",
-   "how": "Builds the recipe and mesh; if nothing comes out, says what selection the tool needs; otherwise `add_part` at the first curve's owner's place.",
+   "how": "Builds the recipe and mesh; if nothing comes out, says what selection the tool needs (Revolve's message names its default axis); otherwise `add_part` at the first curve's owner's place.",
    "why": "The action behind the Extrude, Revolve, Loft, Sweep, Pipe and Fill buttons.",
    "change": "A new kind needs its message and part name in the two dictionaries here."
   },

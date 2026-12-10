@@ -82,9 +82,9 @@
    "change": "The 16 px margins match the HUD's other corners; change them together with hud.gd's offsets."
   },
   "func _ready": {
-   "hash": "5ea8dcb66a0a",
+   "hash": "95cfe06835e4",
    "role": "Builds the console: the tab icons and title, the event log's text, the loading console; restores the history or writes the welcome line.",
-   "how": "Joins the \"event_log\" and \"neon_restyle\" groups, clears the history unless travelling, makes the two tab buttons and both pages, then shows the saved tab.",
+   "how": "Joins the \"event_log\" and \"neon_restyle\" groups, clears the history unless travelling, makes the two tab buttons and both pages, then shows the saved tab. The text follows new lines by itself (scroll_following) until you scroll up.",
    "why": "The history is static, so a new scene's log refills from `_lines`; the welcome line waits a frame so a loaded save's system is known.",
    "change": "A third tab: another entry in the loop's list, a page, and a case in `show_tab`. Keep the tab icons white in every state - the theme dims pressed icons."
   },
@@ -136,10 +136,10 @@
    "change": "Takes `[shields, hull]`, the shape the damage helpers store - keep them in step."
   },
   "func _add": {
-   "hash": "d13f5ecd2062",
+   "hash": "003f7beb1728",
    "role": "Appends one coloured, timestamped line to the history and the text, dropping the oldest past `MAX_LINES`.",
-   "how": "Formats an mm:ss stamp and BBCode colours, removes the first paragraph when full, and scrolls down only if you were already at the bottom.",
-   "why": "Reading older lines isn't interrupted by new ones; removing a paragraph is cheaper than re-laying the whole text.",
+   "how": "Formats an mm:ss stamp and BBCode colours, removes the first paragraph when full, appends; the label's own follow (scroll_following, set here too for a log made before it) keeps the bottom in view until you scroll up, and a deferred scroll to the end besides while you were at the bottom.",
+   "why": "Reading older lines isn't interrupted by new ones; removing a paragraph is cheaper than re-laying the whole text. Our scroll alone lost the bottom for good: set while the label hadn't laid out its new lines (hidden, or several in a frame), the bar stopped a line short and the 'at the bottom' test failed from then on (test_gui.test_event_log_follows_new_lines).",
    "change": "The history keeps the BBCode lines, so a new scene can refill the text from them; keep one line = one paragraph or `remove_paragraph` drifts."
   },
   "func _scroll_to_end": {

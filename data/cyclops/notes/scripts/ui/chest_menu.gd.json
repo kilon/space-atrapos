@@ -18,11 +18,11 @@
    "change": "The widgets are built lazily in `open`, not here."
   },
   "func _build": {
-   "hash": "893b0f46e9a2",
+   "hash": "206a6e078bb1",
    "role": "Builds the modal: header with a close button, and two scrolling columns.",
-   "how": "UI.modal, a header row, then `_column` twice.",
+   "how": "UI.modal, a header row (the close button's tip names the `menu_back` action's key through `Keybinds.ref`), then `_column` twice.",
    "why": "Built once on first open, so a game that never uses a chest pays nothing.",
-   "change": "Column titles and modal size are here; text stays within the theme's sizes."
+   "change": "Column titles and modal size are here; text stays within the theme's sizes. Keys in tips by action (`Keybinds.ref`)."
   },
   "func _column": {
    "hash": "6e5c9a9e339e",

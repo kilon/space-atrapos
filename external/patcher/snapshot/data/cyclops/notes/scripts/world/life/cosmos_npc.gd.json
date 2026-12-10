@@ -184,11 +184,11 @@
    "change": "Called by CosmosNpcShip when it leaves without him."
   },
   "func _to_ride": {
-   "hash": "043187f4fd38",
    "role": "Walks a hired pilot to his ship and into its seat: round the hull to the ramp's foot, up, along the deck, and sits.",
-   "how": "Step 1 works in ship space with `_ground_goal` and waits at the foot until the ramp is down and the insides are made; step 2 walks the deck path; step 3 blends into the seat and turns; 5+ hands over to `_on_deck`.",
-   "why": "Ship space keeps him attached to the ship however the world turns; the steps make boarding look physical (no teleporting through the hull).",
-   "change": "Seat timings (0.8 s) and the hurry rule are here. If the ship's insides change shape, `deck_path` and `_aboard` follow them."
+   "how": "Step 1 in ship space with `_ground_goal`; step 2 the deck path; step 3 blends into the seat - up onto its dais under the canopy (its height lerped to the seat's) - and turns; 5+ `_on_deck`.",
+   "why": "Ship space keeps him on the ship; no teleporting.",
+   "change": "Seat timings (0.8 s) here.",
+   "hash": "516b30253f56"
   },
   "func _ground_goal": {
    "hash": "a84df1cad42d",
@@ -226,11 +226,11 @@
    "change": "Static, also used by the landing field and the crew. Levels come from the interior's `level_of` and `stair_to` - keep its stairs' array form."
   },
   "func beside_seat": {
-   "hash": "f60eabd811d9",
-   "role": "The spot beside the pilot's seat (left side) where he steps in from - on whichever deck the bridge is.",
-   "how": "The seat's z and height, an x clear of its arms and the consoles from that deck's width (`_deck_hw` at the seat's level).",
-   "why": "Sitting down and standing up both blend from here.",
-   "change": "Same clearance numbers as `_deck_path` - change them together."
+   "role": "Where he steps into the pilot's seat from: behind it under a canopy (seats abreast), else its left side.",
+   "how": "Cockpit: the seat's x, 0.75 m aft, the floor there; else an x clear of its arms from `_deck_hw`.",
+   "why": "Sitting and standing blend from here.",
+   "change": "Same clearances as `_deck_path`.",
+   "hash": "0a2710c0493e"
   },
   "var _seek": {
    "hash": "c07af6f03ac0",
@@ -273,11 +273,11 @@
    "change": "Depends on `ramp_info`; change the 3.2 m to leave you further away."
   },
   "func _on_deck": {
-   "hash": "7a6699854eef",
-   "role": "Deals with a trespasser aboard: get up (9), go to them (5), face and warn (6) or fire (8), walk them out (7).",
-   "how": "Each step in the insides' space: re-paths only when you've moved, turns smoothly, fires at 1.1 s intervals when hostile, and a warden takes your arm (`set_escort`) then walks the out path, releasing at the end.",
-   "why": "Wardens remove you without combat; hostile pilots punish repeat trespass.",
-   "change": "Reach (1.15 / 4.5) and give-up distances (2.2 / 6.5) are here. The walker must implement `set_escort` for the escort to work."
+   "role": "Deals with a trespasser aboard: get up (9), go to them (5), warn (6) or fire (8), walk them out (7).",
+   "how": "As before; getting up lerps his height from the dais down to the floor.",
+   "why": "Wardens remove you without combat.",
+   "change": "Reach and give-up distances here.",
+   "hash": "56cd9808d217"
   },
   "func back_to_town": {
    "hash": "60bd256c3d2b",

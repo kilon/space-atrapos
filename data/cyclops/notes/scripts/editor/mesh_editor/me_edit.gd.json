@@ -325,11 +325,11 @@
    "change": "Raise it for stickier snapping; the edge-middle snap uses 0.6 of it."
   },
   "func _knife_button": {
-   "hash": "be7131adc061",
-   "role": "Builds the knife's toolbar button (K / Shift+K).",
-   "how": "A button calling `begin_knife`, with icon and tooltip.",
+   "hash": "0bfc47ed6d34",
+   "role": "Builds the knife's toolbar button (the ec_knife action, K by default; ec_knife_through, Shift+K).",
+   "how": "A button calling `begin_knife`, with icon and a tooltip whose shortcut is the two actions' tokens, filled with the current bindings when shown.",
    "why": "The knife has many keys; the tooltip lists them.",
-   "change": "Keep the tooltip in step with the knife's keys in me_input's `_unhandled_key_input`."
+   "change": "Keep the tooltip's text in step with the knife's running keys (Enter, Space, Backspace, Esc - fixed) in me_input's `_unhandled_key_input`."
   },
   "func _ngons_button": {
    "hash": "6efb7fb54a12",

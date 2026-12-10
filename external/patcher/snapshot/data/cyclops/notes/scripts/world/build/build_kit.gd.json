@@ -255,11 +255,11 @@
    "change": "Restyle a tier here. `band` -1 means no frieze; code checks for it."
   },
   "func _piece": {
-   "hash": "1af8e0efaf9d",
+   "hash": "152f017266ae",
    "role": "The shapes of every piece: one case per id.",
    "how": "Each case lays boxes, prisms, lathes and quads into the builder at its storey height `y`, appends solids, and adds movers, lights and uses where the piece has them. Each piece reads its kind's properties through `lb.pv` (the foundations' depth and rim, the floors' thickness and hatch, the walls' openings, the steps, stairs, ramp and ladder, the pillars' style and size, the beams, balustrades, fences, and the furniture's sizes). Split, a wall's opening frames, the stairs' handrails and the spiral's column and handrail are pieces of their own (`_sub`).",
    "why": "One place to see and change how each piece looks and collides; everything is in local metres around the anchor.",
-   "change": "Anchors differ by kind (plate top, edge middle at foot...); keep them. Solids should match what you see or walkers clip. Every property's default leaves the build exactly as the game makes it (the game passes none)."
+   "change": "Anchors differ by kind (plate top, edge middle at foot...); keep them. Solids should match what you see or walkers clip. Every property's default leaves the build exactly as the game makes it (the game passes none). The spiral's head tread reaches out to its cell's sides (its outer points): stepping off it onto the landing there's floor under every foot."
   },
   "func wall": {
    "hash": "2ea26307d68b",

@@ -68,12 +68,10 @@ func _build() -> void:
 	var hd: Array = TalosNav.header("EFFECTS", "", ACCENT)
 	var header: HBoxContainer = hd[0]
 	_note = hd[1]
-	_save_btn = _btn("Save", "save", "Ctrl+S", "Writes every effect to data/effects.json - into the game,\nor into your mod in the Mod Editor.", save)
+	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Writes every effect to data/effects.json - into the game,\nor into your mod in the Mod Editor.", save)
 	header.add_child(_save_btn)
-	_undo_btn = _btn("Undo", "undo", "Ctrl+Z", "Takes back the last edit.", undo)
-	header.add_child(_undo_btn)
-	_redo_btn = _btn("Redo", "redo", "Ctrl+Shift+Z", "Does again what Undo took back.", redo)
-	header.add_child(_redo_btn)
+	_undo_btn = header.get_node("TalosUndo")   # (the header's Undo / Redo, after its tools' switcher - TalosNav's)
+	_redo_btn = header.get_node("TalosRedo")
 	header.add_child(EditorIcons.docs_button(self, "fx"))
 	col.add_child(header)
 	var row := HBoxContainer.new()
@@ -132,19 +130,19 @@ func _build_view() -> Control:
 	box.size_flags_horizontal = SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 4)
 	var row := HBoxContainer.new()
-	row.add_child(_btn("Replay", "play", "Space", "Plays the effect again from its start.", replay))
+	row.add_child(_btn("Replay", "play", Keybinds.ref("fx_replay"), "Plays the effect again from its start.", replay))
 	var lp := CheckBox.new()
 	lp.text = "Loop"
 	lp.button_pressed = loop_play
 	lp.focus_mode = FOCUS_NONE
-	lp.tooltip_text = EditorIcons.tip("Loop", "L", "A one-shot plays again each time it's done.")
+	lp.tooltip_text = EditorIcons.tip("Loop", Keybinds.ref("fx_loop"), "A one-shot plays again each time it's done.")
 	lp.toggled.connect(func(on): loop_play = on)
 	lp.name = "LoopCheck"
 	row.add_child(lp)
 	var gr := CheckBox.new()
 	gr.text = "Ground"
 	gr.focus_mode = FOCUS_NONE
-	gr.tooltip_text = EditorIcons.tip("Ground", "G", "A ground under the effect (dust, a bolt striking a planet); off: space.")
+	gr.tooltip_text = EditorIcons.tip("Ground", Keybinds.ref("fx_ground"), "A ground under the effect (dust, a bolt striking a planet); off: space.")
 	gr.toggled.connect(func(on): ground = on; _ground.visible = on)
 	gr.name = "GroundCheck"
 	row.add_child(gr)
@@ -157,7 +155,7 @@ func _build_view() -> Control:
 	sc.tooltip_text = EditorIcons.tip("Preview scale", "", "Plays it this many times its size (as the game scales an explosion to a ship's).\nOnly the view: not saved.")
 	sc.value_changed.connect(func(v): preview_scale = v; replay())
 	row.add_child(sc)
-	row.add_child(_btn("Frame", "fit_all", "F", "Zooms to fit the effect.", frame))
+	row.add_child(_btn("Frame", "fit_all", Keybinds.ref("fx_frame"), "Zooms to fit the effect.", frame))
 	var hint := UI.label("drag: orbit - wheel: zoom", 14, UI.TEXT_DIM)
 	hint.clip_text = true
 	hint.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -429,6 +427,11 @@ func undo() -> void:
 	_say("undone")
 
 
+## (The header's Undo / Redo - TalosNav) Whether there's a step to undo / redo: [name or null, name or null].
+func undo_steps() -> Array:
+	return ["the last edit" if not _undo.is_empty() else null, "the last undone edit" if not _redo.is_empty() else null]
+
+
 func redo() -> void:
 	if _redo.is_empty():
 		return
@@ -518,40 +521,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
-	var handled := true
-	if k.ctrl_pressed:
-		match k.keycode:
-			KEY_S:
-				save()
-			KEY_Z:
-				if k.shift_pressed:
-					redo()
-				else:
-					undo()
-			KEY_Y:
-				redo()
-			_:
-				handled = false
+	var handled := true   # (the keys: Keybinds' actions - Settings > Controls)
+	if Keybinds.pressed(k, "talos_save"):
+		save()
+	elif Keybinds.pressed(k, "talos_undo"):
+		undo()
+	elif Keybinds.pressed(k, "talos_redo"):
+		redo()
+	elif Keybinds.pressed(k, "fx_replay"):
+		replay()
+	elif Keybinds.pressed(k, "fx_frame"):
+		frame()
+	elif Keybinds.pressed(k, "fx_loop"):
+		(find_child("LoopCheck", true, false) as CheckBox).button_pressed = not loop_play
+	elif Keybinds.pressed(k, "fx_ground"):
+		(find_child("GroundCheck", true, false) as CheckBox).button_pressed = not ground
+	elif Keybinds.pressed(k, "help"):
+		EditorDocs.open(self, "fx")
+	elif Keybinds.pressed(k, "talos_back") and not embedded:
+		get_viewport().set_input_as_handled()   # (before: leaving may free the scene)
+		TalosNav.go(get_tree(), "menu", guard)
+		return
 	else:
-		match k.keycode:
-			KEY_SPACE:
-				replay()
-			KEY_F:
-				frame()
-			KEY_L:
-				(find_child("LoopCheck", true, false) as CheckBox).button_pressed = not loop_play
-			KEY_G:
-				(find_child("GroundCheck", true, false) as CheckBox).button_pressed = not ground
-			KEY_F1:
-				EditorDocs.open(self, "fx")
-			KEY_ESCAPE:
-				if not embedded:
-					get_viewport().set_input_as_handled()   # (before: leaving may free the scene)
-					TalosNav.go(get_tree(), "menu", guard)
-					return
-				handled = false
-			_:
-				handled = false
+		handled = false
 	if handled:
 		get_viewport().set_input_as_handled()
 

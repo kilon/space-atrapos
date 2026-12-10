@@ -86,11 +86,11 @@
    "change": "Wording only."
   },
   "func _detail": {
-   "hash": "29a42110bee8",
+   "hash": "bff253d0d3c5",
    "role": "The right half: the selected good's prices, the quantity and Buy/Sell, and the best stations to sell it within two jumps.",
-   "how": "Works out the most you can buy (stock, hold room, credits), builds the quantity row and the buttons, then lists TradeRoutes.best_sellers with profit and a plot-route button (its tip: a route jump by jump within your hyperdrive's range).",
-   "why": "Everything for one decision in one place: how many, at what price, and where to take it.",
-   "change": "Reads `TradeRoutes.table()[sid][c]` - the good must be one this market trades, or it fails. Its system from Galaxy.market (a city's port too)."
+   "how": "Works out the most you can buy (stock, hold room, credits), builds the quantity row (its -/+ buttons step 10 while the menu_bulk action is held; their tooltips name the keys as {key:...} tokens, filled with the keys bound now) and the buttons, then lists TradeRoutes.best_sellers with profit and a plot-route button (its tip: a route jump by jump within your hyperdrive's range).",
+   "why": "Everything for one decision in one place: how many, at what price, and where to take it; the tokens keep the tooltips right after a rebind.",
+   "change": "Reads `TradeRoutes.table()[sid][c]` - the good must be one this market trades, or it fails. Its system from Galaxy.market (a city's port too). Name keys in tips with {key:<action>}, not by hand."
   },
   "func _small": {
    "hash": "de00238bf03f",
@@ -135,10 +135,10 @@
    "change": "Same planner the galaxy map uses; a route is [here, hop, ..., destination], so fewer than two entries means unreachable."
   },
   "func handle_key": {
-   "hash": "0862788e2b3b",
+   "hash": "b52515ea3fda",
    "role": "The page's keys, passed on by the station menu: up/down pick a good, left/right the quantity, accept buys, secondary sells.",
-   "how": "Tests Keybinds actions in turn; returns true when it used the event.",
-   "why": "Rebindable and pad-friendly; Shift gives steps of 10 (`pressed_loose` ignores the modifier).",
+   "how": "Tests Keybinds actions in turn (pressed_repeat for the list, pressed_loose for the quantity); holding the menu_bulk action makes a quantity step 10. Returns true when it used the event.",
+   "why": "Rebindable and pad-friendly; `pressed_loose` ignores the modifier so a bulk step still matches left/right.",
    "change": "Unused events fall back to the station menu, so don't return true for others."
   },
   "func _step": {

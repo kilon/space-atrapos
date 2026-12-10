@@ -566,6 +566,12 @@ func _split_apply(p: MeshInstance3D, pieces: Array, bones := [], made_meshes := 
 			mi.set_meta("src_skin", p.get_meta("src_skin"))
 		if p.has_meta("src_bones"):
 			mi.set_meta("src_bones", p.get_meta("src_bones"))
+		if p.has_meta("taken_from"):
+			mi.set_meta("taken_from", p.get_meta("taken_from"))   # (a piece of a generator's part: Revert back to procedural finds it)
+		if p.has_meta("paint_src"):
+			mi.set_meta("paint_src", p.get_meta("paint_src"))
+		elif _has_colors(p.mesh):
+			mi.set_meta("paint_src", [[p.mesh, Transform3D.IDENTITY]])   # (its paint: from the whole part)
 		made.append(mi)
 	if pname == "Body" and not made.is_empty():
 		var big: MeshInstance3D = made[0]
@@ -1843,6 +1849,8 @@ func _convert_apply(p: MeshInstance3D, r: Dictionary) -> void:
 	if str(p.get_meta("ecurve_bone", "")) != "":
 		spec["bone_name"] = str(p.get_meta("ecurve_bone"))
 	var m: ArrayMesh = r["mesh"]
+	if p.mesh != null and _has_colors(p.mesh) and not p.has_meta("paint_src"):
+		p.set_meta("paint_src", [[p.mesh, Transform3D.IDENTITY]])   # (painted - a generator's zones: put back on its new mesh, _paint_step)
 	var skin: Skin = p.skin if p.skin != null else (p.get_meta("src_skin") if p.has_meta("src_skin") else null)
 	if skin != null:
 		# (a skinned part: its old mesh where its weights come from, its skin kept for saving - bone

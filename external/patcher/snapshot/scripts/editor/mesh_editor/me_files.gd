@@ -36,6 +36,14 @@ func undo() -> void:
 	_update_ui()
 
 
+## (The header's Undo / Redo - TalosNav) The steps Undo and Redo would take now, by name - null: none (Edit mode's
+## own while editing).
+func undo_steps() -> Array:
+	var u: Array = _eundo if mode == "edit" else _undo
+	var r: Array = _eredo if mode == "edit" else _redo
+	return [str(u.back()["name"]) if not u.is_empty() else null, str(r.back()["name"]) if not r.is_empty() else null]
+
+
 func redo() -> void:
 	if curve_tools:
 		curve_tools._knife_step(true)   # (a knife cut still being finished: its step made first)
@@ -576,12 +584,12 @@ func _import() -> void:
 
 
 ## Asks about unsaved changes (save / discard / stay), then `next`.
-func guard(next: Callable) -> void:
+func guard(next: Callable, stay := Callable()) -> void:
 	if not dirty:
 		next.call()
 		return
 	UI.choice(self, "Unsaved changes", "The ECurve object has unsaved changes%s. Save them first?" % (" to " + path if path != "" else ""), [
-		["Stay", Callable()],
+		["Stay", stay],   # (`stay`: what the asker shows again - Morpheas's focus as it was)
 		["Discard", func(): dirty = false; next.call()],
 		["Save", func(): save(next)],
 	])
@@ -649,6 +657,7 @@ func show_stats() -> void:
 ## The mode drop-down (Object / Edit Mode) and, editing, the select modes (vertex / edge / face / auto) as
 ## the mode is - ECurves' Edit mode (curve_tools.ec_edit), or a plain mesh's.
 func _sync_ec_mode() -> void:
+	_sync_prop_ui()
 	if _mode_btn == null or not is_instance_valid(_mode_btn):
 		return
 	var ct = curve_tools
@@ -664,6 +673,32 @@ func _sync_ec_mode() -> void:
 	if _auto_btn and is_instance_valid(_auto_btn):
 		_auto_btn.visible = editing
 		_auto_btn.set_pressed_no_signal(editing and kind == 3)
+
+
+## The toolbar's proportional editing (its toggle, falloff, radius and Connected only) shown in Edit mode only -
+## a mesh object's or an ECurve object's - the toggle pressed as prop_on is. Cheap (set only on a change): also
+## called every frame, so an editor open before a live reload heals.
+func _sync_prop_ui() -> void:
+	if _prop_btn == null or not is_instance_valid(_prop_btn):
+		return
+	var ct = curve_tools
+	var editing: bool = mode == "edit" or (ct != null and ct.ec_edit)
+	var sep: Node = _prop_btn.get_parent().get_child(_prop_btn.get_index() - 1) if _prop_btn.get_parent() and _prop_btn.get_index() > 0 else null
+	for c in [_prop_btn, _falloff, _radius, _connected, sep if sep is VSeparator else null]:
+		if c != null and is_instance_valid(c) and (c as Control).visible != editing:
+			(c as Control).visible = editing
+	if _prop_btn.button_pressed != prop_on:
+		_prop_btn.set_pressed_no_signal(prop_on)
+	if _connected and is_instance_valid(_connected) and _connected.button_pressed != prop_connected:
+		_connected.set_pressed_no_signal(prop_connected)
+	if _falloff and is_instance_valid(_falloff) and _falloff.selected != EditMesh.FALLOFFS.find(prop_falloff):
+		_falloff.select(EditMesh.FALLOFFS.find(prop_falloff))
+	if _radius and is_instance_valid(_radius) and not is_equal_approx(_radius.value, prop_radius):
+		_radius.set_value_no_signal(prop_radius)
+	# (nothing moving: the proportional circle gone)
+	if view and view.circle_r > 0.0 and xf.is_empty() and (ct == null or not ct.prop_moving()):
+		view.circle_r = 0.0
+		view.queue_redraw()
 
 
 func _update_ui() -> void:

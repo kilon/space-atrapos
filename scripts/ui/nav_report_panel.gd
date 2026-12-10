@@ -42,7 +42,7 @@ func _ready() -> void:
 	head.add_child(titles)
 	titles.add_child(UI.label("NAVIGATION REPORT  ·  %s SYSTEM" % str(report.get("name", "")).to_upper(), 22, Color(0.45, 1.0, 0.7)))
 	titles.add_child(UI.label("Held by: %s   ·   scanned at its beacon %s" % [report.get("owner", ""), str(report.get("made", "")).replace("T", " ")], 14, UI.TEXT_DIM))
-	var close := EditorIcons.dress(UI.button("", close_panel, 14), "close", EditorIcons.tip("Close the report", "Esc", "The copy in your hold keeps it (hover it for a summary)."), "Close")
+	var close := EditorIcons.dress(UI.button("", close_panel, 14), "close", EditorIcons.tip("Close the report", Keybinds.ref("menu_back"), "The copy in your hold keeps it (hover it for a summary)."), "Close")
 	head.add_child(close)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 28)

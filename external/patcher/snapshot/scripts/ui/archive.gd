@@ -120,11 +120,11 @@ func _ready() -> void:
 	add_child(right)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
-	_back_btn = EditorIcons.dress(Button.new(), "back", "Back      [Alt+Left]\nThe page you were reading before (like a web browser). The mouse's back button works too.")
+	_back_btn = EditorIcons.dress(Button.new(), "back", "Back      [{key:nav_back}]\nThe page you were reading before (like a web browser).")
 	_back_btn.focus_mode = FOCUS_NONE
 	_back_btn.pressed.connect(go_back)
 	bar.add_child(_back_btn)
-	_fwd_btn = EditorIcons.dress(Button.new(), "forward", "Forward      [Alt+Right]\nForward again to the page you came back from. The mouse's forward button works too.")
+	_fwd_btn = EditorIcons.dress(Button.new(), "forward", "Forward      [{key:nav_forward}]\nForward again to the page you came back from.")
 	_fwd_btn.focus_mode = FOCUS_NONE
 	_fwd_btn.pressed.connect(go_forward)
 	bar.add_child(_fwd_btn)
@@ -136,7 +136,7 @@ func _ready() -> void:
 	_crumb.size_flags_vertical = SIZE_SHRINK_CENTER
 	bar.add_child(_crumb)
 	if windowed:
-		var x := EditorIcons.dress(UI.button("", func(): close_requested.emit(), 16), "close", "Close the Archive      [Esc]")
+		var x := EditorIcons.dress(UI.button("", func(): close_requested.emit(), 16), "close", "Close the Archive      [{key:menu_back}]")
 		x.focus_mode = FOCUS_NONE
 		bar.add_child(x)
 	right.add_child(bar)
@@ -280,10 +280,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _history_keys(event: InputEvent) -> bool:
-	var k := event as InputEventKey
-	var mb := event as InputEventMouseButton
-	var back: bool = (k != null and k.pressed and k.alt_pressed and k.keycode == KEY_LEFT) or (mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_XBUTTON1)
-	var fwd: bool = (k != null and k.pressed and k.alt_pressed and k.keycode == KEY_RIGHT) or (mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_XBUTTON2)
+	var back: bool = Keybinds.pressed_repeat(event, "nav_back")   # (Alt+Left, the mouse's back button - Settings > Controls)
+	var fwd: bool = Keybinds.pressed_repeat(event, "nav_forward")
 	if back:
 		go_back()
 	elif fwd:

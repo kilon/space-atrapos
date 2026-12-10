@@ -229,7 +229,9 @@ func test_walker_held_at_the_hull_skin() -> void:
 			k += 1
 			var fy := x.to_local(_ground_at(w, x.to_global(Vector3(px, 0, i)))).y
 			if g.dist(Vector3(px, fy + 1.15, i)) < -0.2:   # (its side, square across your body - not a belly over your head)
-				if px < best_x:
+				# (and square up to your head: 2.5 m out from it, your head clear - not a low, flat belly's curve reaching out
+				# over you, its skin there no higher than your head)
+				if px < best_x and g.dist(Vector3(px + 2.5, fy + 1.3, i)) > 1.0 and g.dist(Vector3(px - 0.3, fy + 1.5, i)) < 0.0:
 					best_x = px
 					best_z = i
 					feet = fy
@@ -511,6 +513,11 @@ func test_walk_under_every_hull_with_headroom() -> void:
 						if (gr[2] as Node3D).global_position.distance_to(p) < 3.0:
 							near_foot = true
 					if near_foot:
+						continue
+					var beside := INF   # (a part beside you - not over your head - at your body's reach: within a cell's
+					for h: float in Cosmos.HULL_PROBES:   # precision of touching you, held by it rightly)
+						beside = minf(beside, _mesh_dist(x, lp + Vector3(0, h, 0)))
+					if beside < CosmosWalker.BODY_R + 0.1:
 						continue
 					n += 1
 					w.global_position = p

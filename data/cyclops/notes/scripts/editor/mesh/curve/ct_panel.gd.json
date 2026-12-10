@@ -237,9 +237,9 @@
    "change": "The undo name shows in the history; keep it readable."
   },
   "func delete_group": {
-   "hash": "b3ff780cf2d6",
+   "hash": "af52eadb6a6c",
    "role": "Deletes a collection with everything in it, undoable.",
-   "how": "Removes it from its parent (not freed, so undo can put it back) and clears the selection if it held the selected part.",
+   "how": "Removes it from its parent (not freed, so undo can put it back) and clears the selection if it held the selected part. Its objects' own edges are deleted with it (`drop_edges_of`); undo puts the curve state back.",
    "why": "`ed._do` keeps the node alive for undo (passed in its list).",
    "change": "Pass any node removed this way to `_do` so it is freed when the undo history drops it."
   },
@@ -328,9 +328,9 @@
    "change": "Rows with no dictionary metadata (group headers) get no menu."
   },
   "func tree_menu": {
-   "hash": "658b778a8da2",
+   "hash": "4e2cc1cfb870",
    "role": "The overview's right-click menu: actions fitting a collection, an object or an edge.",
-   "how": "Builds a popup whose ids index `acts`; an object's menu has a Move to collection submenu, an edge's a Detach from its object. No Convert to ECurve object here - that's the toolbar's one button.",
+   "how": "Builds a popup whose ids index `acts`; an object's menu has a Move to collection submenu, an edge's a Detach from its object. No Convert to ECurve object here - that's the toolbar's one button. In Morpheas (ed.host has a model with revert_to_procedural) an object also gets Revert back to default when it is the generator's part, or Revert back to procedural (disabled when it was not made from one) when it is yours.",
    "why": "Each action is a method bound to its row, so it works after the tree is rebuilt.",
    "change": "Add actions with `item.call`; give a disabled condition rather than leaving them out. Tested in test_curve_overview. Don't add a second way to convert: the toolbar's button is the one."
   },

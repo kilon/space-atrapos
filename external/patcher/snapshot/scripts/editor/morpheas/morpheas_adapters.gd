@@ -92,10 +92,32 @@ static func custom(a: Dictionary) -> Dictionary:
 			out["source"] = str(a["kit"])
 			out["script"] = str(a["script"])
 			out["empires"] = orig["empires"]
-			out["params"] = orig["params"]
+			# (the original's knobs, at the values the copy was made with - its PARAMS: a Fighter duplicated opens a Fighter)
+			var dv := copy_defaults(str(a["script"]))
+			var ps := []
+			for d in orig["params"]:
+				var dd: Array = (d as Array).duplicate()
+				var v: Variant = dv.get(str(dd[0]))
+				if v is Array and not (v as Array).is_empty():
+					dd[1] = v[0]
+				ps.append(dd)
+			out["params"] = ps
 			out["kit_of"] = str(a["from"])
 			out["build"] = orig["build"]
 	return out
+
+
+## A copied asset's own PARAMS ({name: [value, ...]}), read from its script's text (not loaded: listing the assets
+## compiles no kit) - {} none or unreadable.
+static func copy_defaults(script_path: String) -> Dictionary:
+	var text := FileAccess.get_file_as_string(EditTarget.read_path(script_path))
+	var at := text.find("const PARAMS := ")
+	if at < 0:
+		return {}
+	var body := text.substr(at + "const PARAMS := ".length())
+	var stop := body.find("\n\n")
+	var v: Variant = str_to_var(body.substr(0, stop) if stop >= 0 else body)
+	return v if v is Dictionary else {}
 
 
 static var _builtin: Array = []

@@ -19,18 +19,17 @@ func _input(e: InputEvent) -> void:
 	var showing := (menu != null and is_instance_valid(menu) and menu.visible) or (dialogue != null and is_instance_valid(dialogue) and dialogue.visible)
 	if not showing or UI.esc_menu_open():
 		return
-	var k: Key = (e as InputEventKey).keycode
-	if k == KEY_ESCAPE:
+	if Keybinds.pressed(e, "menu_back"):
 		get_viewport().set_input_as_handled()
 		if cosmos and cosmos.has_method("talk_quit"):
 			cosmos.talk_quit()
 		return
-	if not menu or not menu.visible or e.is_echo() and not (k in [KEY_W, KEY_S, KEY_A, KEY_D, KEY_UP, KEY_DOWN]):
+	if not menu or not menu.visible:
 		return
-	var step := 0
-	if k in [KEY_W, KEY_A, KEY_UP, KEY_LEFT]:
+	var step := 0   # (the menus' directions - Settings > Controls: W / A / Up / Left the one before, S / D / Down / Right the next)
+	if Keybinds.pressed_repeat(e, "menu_up") or Keybinds.pressed(e, "menu_left"):
 		step = -1
-	elif k in [KEY_S, KEY_D, KEY_DOWN, KEY_RIGHT]:
+	elif Keybinds.pressed_repeat(e, "menu_down") or Keybinds.pressed(e, "menu_right"):
 		step = 1
 	if step == 0:
 		return

@@ -37,7 +37,7 @@ var _lore_id := ""
 var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _status: Label
-var _title: Label
+var _title   # (the header's title: a drop-down since 2026-12-09 - a Label on one made before)
 var _nav: VBoxContainer
 var _actions: HBoxContainer
 var _docs: Button
@@ -103,7 +103,7 @@ func close() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible or (dialogue and dialogue.visible):
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if Keybinds.pressed(event, "talos_back"):
 		get_viewport().set_input_as_handled()   # (before: leaving may free the scene)
 		var f := get_viewport().gui_get_focus_owner()
 		if f is TextEdit or f is LineEdit:
@@ -115,25 +115,29 @@ func _input(event: InputEvent) -> void:
 	if k == null or not k.pressed or k.echo:
 		return
 	var act := Callable()
-	if k.ctrl_pressed and k.keycode == KEY_1:
+	var page := -1
+	for i in TABS.size():
+		if Keybinds.pressed(k, ["talos_dialogue", "talos_chapters", "talos_lore", "talos_citizens"][i]):
+			page = i
+	if Keybinds.pressed(k, "talos_morpheas"):
 		act = _switch.bind(func(): TalosNav.go(get_tree(), "morpheas", guard))   # (Ctrl+1: Morpheas, the rail's first; then the pages)
-	elif k.ctrl_pressed and k.keycode >= KEY_2 and k.keycode < KEY_2 + TABS.size():
-		act = show_tab.bind(k.keycode - KEY_2)
-	elif k.ctrl_pressed and k.keycode == KEY_S:
+	elif page >= 0:
+		act = show_tab.bind(page)
+	elif Keybinds.pressed(k, "talos_save"):
 		act = _save
-	elif k.ctrl_pressed and k.keycode == KEY_R:
+	elif Keybinds.pressed(k, "data_reload"):
 		act = _reload
-	elif k.ctrl_pressed and k.keycode == KEY_P and current == 0:
+	elif Keybinds.pressed(k, "data_preview") and current == 0:
 		act = func(): _preview(QuestData.STAGES[_stage].get("dialogue", []))
-	elif k.keycode == KEY_F4:
+	elif Keybinds.pressed(k, "talos_fx"):
 		act = _switch.bind(fx_requested.emit)
-	elif k.keycode == KEY_F6:
+	elif Keybinds.pressed(k, "talos_mesh"):
 		act = _switch.bind(mesh_requested.emit)
-	elif k.keycode == KEY_F7:
+	elif Keybinds.pressed(k, "talos_anim"):
 		act = _switch.bind(anim_requested.emit)
-	elif k.keycode == KEY_F3:
+	elif Keybinds.pressed(k, "talos_zoo"):
 		act = _switch.bind(zoo_requested.emit)
-	elif k.keycode == KEY_F1:
+	elif Keybinds.pressed(k, "help"):
 		act = func(): EditorDocs.open(self, ["dialogue", "quest", "lore", "interactions"][current], EditorDocs.FILE)
 	if act.is_valid():
 		get_viewport().set_input_as_handled()   # (before: the action may leave the scene)
@@ -148,7 +152,7 @@ func _build() -> void:
 		else:
 			TalosNav.go(get_tree(), id, guard)   # (in Talos: just shown; "menu": leaving asks)
 	var root := TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), "dialogue", go, false)
-	_nav = root.get_parent().get_node("TalosNav")
+	_nav = root.get_parent().get_node_or_null("TalosNav")   # (none since 2026-12-09: the header's drop-down switches tools)
 	var hn := TalosNav.header("DIALOGUE", "", ACCENT)
 	var header: HBoxContainer = hn[0]
 	_title = header.get_node("TalosTitle")
@@ -156,9 +160,9 @@ func _build() -> void:
 	_actions_bar = HBoxContainer.new()
 	header.add_child(_actions_bar)
 	header.add_child(EditorIcons.dress(UI.button("Save to file", _save, 16), "save",
-		EditorIcons.tip("Save to file", "Ctrl+S", "Writes the quest (dialogue, stages, chapters, lore) to data/main_quest.json and the citizens' lines to data/interactions.json.\nEdits already apply in this session; saving keeps them.")))
+		EditorIcons.tip("Save to file", Keybinds.ref("talos_save"), "Writes the quest (dialogue, stages, chapters, lore) to data/main_quest.json and the citizens' lines to data/interactions.json.\nEdits already apply in this session; saving keeps them.")))
 	header.add_child(EditorIcons.dress(UI.button("Reload file", _reload, 16), "reload",
-		EditorIcons.tip("Reload from file", "Ctrl+R", "Throws away every unsaved edit in all pages and reads data/main_quest.json and data/interactions.json again.\nUse it to undo a session of edits; it can't itself be undone.")))
+		EditorIcons.tip("Reload from file", Keybinds.ref("data_reload"), "Throws away every unsaved edit in all pages and reads data/main_quest.json and data/interactions.json again.\nUse it to undo a session of edits; it can't itself be undone.")))
 	_docs = EditorIcons.docs_button(self, "data-editor")
 	header.add_child(_docs)
 	root.add_child(header)
@@ -183,10 +187,13 @@ func show_tab(index: int) -> void:
 	current = index
 	TalosNav.page = index
 	TalosNav.select(_nav, TalosNav.DATA_PAGES[index])
-	_title.text = TABS[index]
+	if _title is MenuButton:
+		TalosNav.set_title(_title, TABS[index])   # (its page's icon too)
+	else:
+		_title.text = TABS[index]
 	var c: Dictionary = _pages.get(index, {})
 	if c.is_empty() or int(c["edits"]) != _edits:
-		_status.text = PAGE_NOTES[index] + "   ·   edits apply at once; Ctrl+S saves them"
+		_status.text = PAGE_NOTES[index] + "   ·   edits apply at once; %s saves them" % Keybinds.keys_text("talos_save")
 		_refresh()
 		return
 	_show_page(index)   # (built and current: just shown - no rebuilding)
@@ -194,6 +201,12 @@ func show_tab(index: int) -> void:
 
 ## Rebuilds the current page, keeping the scroll positions.
 func _refresh() -> void:
+	if _nav != null and is_instance_valid(_nav):
+		TalosNav.heal(self)   # (live: a data editor made with the rail - the rail gone, the header's drop-down in)
+		_nav = null
+		_title = find_child("TalosTitle", true, false)
+	if _title is MenuButton and (_title as Node).get_node_or_null("Arrow") == null:
+		TalosNav.heal_title(self)   # (live: the switcher made before it was a title-sized button with icons)
 	var old: Dictionary = _pages.get(current, {})
 	var keep := [_scroll.scroll_vertical, old["inner"].scroll_vertical if not old.is_empty() and is_instance_valid(old["inner"]) else 0]
 	if not old.is_empty():
@@ -424,11 +437,11 @@ func _page_dialogue() -> void:
 		r.add_child(sp)
 		# (shown formatted as the player sees it; Edit beside it shows the source)
 		var tx := RichField.new().setup(line[1], func(t): line[1] = t; dirty = true)
-		tx.tooltip_text = EditorIcons.tip("Line", "", "What is said, as the player sees it. Edit (beside it) shows the source: the formatting tags, dimmed -\n[b]bold[/b], [i]italic[/i], [color=gold]colour[/color]; Ctrl+B / Ctrl+I wrap the selected words.")
+		tx.tooltip_text = EditorIcons.tip("Line", "", "What is said, as the player sees it. Edit (beside it) shows the source: the formatting tags, dimmed -\n[b]bold[/b], [i]italic[/i], [color=gold]colour[/color]; {key:text_bold} / {key:text_italic} wrap the selected words.")
 		r.add_child(tx)
 		for b in [_small("Up", func(): _move(lines, k, -1), "Moves this line one place earlier in the stage's dialogue (swaps it with the line above).\nThe dialogue plays top to bottom when the stage starts."),
 				_small("Down", func(): _move(lines, k, 1), "Moves this line one place later in the stage's dialogue (swaps it with the line below).\nThe dialogue plays top to bottom when the stage starts."),
-				_small("Delete", func(): lines.remove_at(k); _refresh(), "Removes this line from the stage's dialogue. Reload from file (Ctrl+R) brings back everything\nsince the last save if you delete something by mistake.")]:
+				_small("Delete", func(): lines.remove_at(k); _refresh(), "Removes this line from the stage's dialogue. Reload from file ({key:data_reload}) brings back everything\nsince the last save if you delete something by mistake.")]:
 			b.size_flags_vertical = SIZE_SHRINK_BEGIN
 			r.add_child(b)
 		ed.add_child(r)
@@ -439,7 +452,7 @@ func _page_dialogue() -> void:
 	add.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	ed.add_child(add)
 	var prev := EditorIcons.dress(UI.button("Preview dialogue", func(): _preview(lines), 16), "play",
-		EditorIcons.tip("Preview dialogue", "Ctrl+P", "Plays this stage's dialogue in the game's own dialogue box, as the player will see it.\nClick, Space or Enter to advance a line; Skip ends it and returns here."))
+		EditorIcons.tip("Preview dialogue", Keybinds.ref("data_preview"), "Plays this stage's dialogue in the game's own dialogue box, as the player will see it.\nClick, Space or Enter to advance a line; Skip ends it and returns here."))
 	prev.disabled = dialogue == null
 	_actions.add_child(prev)
 
@@ -522,9 +535,9 @@ func _page_lore() -> void:
 	ed.add_theme_constant_override("separation", 8)
 	ed.add_child(UI.section("LORE ENTRY  ·  id: %s" % _lore_id, ACCENT))
 	ed.add_child(_field("Title", _line(e["title"], func(t): e["title"] = t)))
-	ed.add_child(UI.label("Text, as the player reads it - Edit to change it (Ctrl+B bold, Ctrl+I italic)", 14, UI.TEXT_DIM))
+	ed.add_child(UI.label("Text, as the player reads it - Edit to change it (%s bold, %s italic)" % [Keybinds.keys_text("text_bold"), Keybinds.keys_text("text_italic")], 14, UI.TEXT_DIM))
 	var lt := RichField.new().setup(e["text"], func(t): e["text"] = t; dirty = true, 200.0, true)
-	lt.tooltip_text = EditorIcons.tip("Lore text", "", "The entry's text, shown as the player reads it. Edit (beside it) shows the source:\nthe formatting tags, dimmed - [b]bold[/b], [i]italic[/i]; Ctrl+B / Ctrl+I wrap the selected words.")
+	lt.tooltip_text = EditorIcons.tip("Lore text", "", "The entry's text, shown as the player reads it. Edit (beside it) shows the source:\nthe formatting tags, dimmed - [b]bold[/b], [i]italic[/i]; {key:text_bold} / {key:text_italic} wrap the selected words.")
 	ed.add_child(lt)
 	row.add_child(ed)
 
@@ -545,7 +558,7 @@ func _page_interactions() -> void:
 		b.tooltip_text = EditorIcons.tip("Translation", "", "The meaning, shown in the event log when they say it.")
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		r.add_child(b)
-		r.add_child(_small("Delete", func(): Planets.NPC_LINES.remove_at(k); _refresh(), "Removes this line: citizens won't say it any more. Reload from file (Ctrl+R) brings back\neverything since the last save if you delete something by mistake."))
+		r.add_child(_small("Delete", func(): Planets.NPC_LINES.remove_at(k); _refresh(), "Removes this line: citizens won't say it any more. Reload from file ({key:data_reload}) brings back\neverything since the last save if you delete something by mistake."))
 		_content.add_child(r)
 	var add := (EditorIcons.dress(UI.button("Add citizen line", func(): dirty = true; Planets.NPC_LINES.append(["...", "..."]); _refresh(), 15), "add",
 		EditorIcons.tip("Add citizen line", "", "Adds a new line Minoan citizens can say, with '...' to fill in: the Minoan words on the left\n(shown in their speech bubble) and the translation on the right (shown in the event log).\nA random line is picked every time the player clicks a citizen.")))

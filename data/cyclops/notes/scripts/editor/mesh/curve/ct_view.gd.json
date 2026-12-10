@@ -76,30 +76,30 @@
    "change": "Connected in ct_panel.gd."
   },
   "func edit_items": {
-   "hash": "64ab6a77dc7e",
+   "hash": "aaf0935832c1",
    "role": "The menu entries for working on picked edges: move, turn, scale, delete, mirror, offset, fillet, merge, join, booleans and more.",
-   "how": "Each entry is `[icon, name, keys, help, action, enabled now, needs]`, with `needs` checking how many edges are picked.",
+   "how": "Each entry is `[icon, name, keys, help, action, enabled now, needs]`, with `needs` checking how many edges are picked; keys is the tool's action token (Keybinds.ref - ec_move, ec_rotate, ec_scale, ec_delete, ec_duplicate, ec_join), empty for tools without a shortcut.",
    "why": "One list feeds the right-click menu and the panel's buttons.",
-   "change": "Add a tool here with its icon in EditorIcons; help text is the tooltip."
+   "change": "Add a tool here with its icon in EditorIcons; help text is the tooltip. A shortcut shown here must be the same action ct_ops checks."
   },
   "func solid_items": {
-   "hash": "564465685341",
+   "hash": "d1474f142f70",
    "role": "The menu entries that make ECurve objects from edges: extrude, revolve, loft, sweep, pipe, fill.",
-   "how": "Same entry layout as `edit_items`.",
+   "how": "Same entry layout as `edit_items`; only Extrude has a shortcut, the ec_extrude action's token. Revolve's help names its axis rule (a picked two-vertex line, else the model's Y - the X line for a profile flat on the ground: ct_solids default_axis).",
    "why": "Kept apart so the menu can group them.",
    "change": "A new ECurve object kind also needs its maker in ct_solids.gd."
   },
   "func mesh_items": {
-   "hash": "0a1b4241ed60",
+   "hash": "362fcef47f57",
    "role": "The menu entries for a mesh in edit mode: push/pull, fillet, inset, flatten.",
-   "how": "Same layout, enabled only in edit mode.",
+   "how": "Same layout, enabled only in edit mode; the shortcuts are the ec_extrude, ec_fillet, ec_inset and ec_flatten action tokens (Keybinds.ref), filled with the current bindings when shown.",
    "why": "These act on the mesh, not the curves.",
-   "change": "Fillet is offered only if the mesh ops support it."
+   "change": "Fillet is offered only if the mesh ops support it. A shortcut shown here must be the same action me_input's `_plain_key` checks."
   },
   "func menu_groups": {
-   "hash": "ad1f74bb9632",
+   "hash": "b3c8ee387a3e",
    "role": "The right-click menu's Curve modeling page: only the groups that fit what's picked.",
-   "how": "Checks in order: picked vertices, a vertex under the mouse, a picked face, a whole ECurve object, picked edges, else nothing picked: sketch tools, primitives, planes - and in Object mode only Auto join; in Edit mode bake, the knife, symmetry and the mesh tools.",
+   "how": "Checks in order: picked vertices, a vertex under the mouse, a picked face, a whole ECurve object, picked edges, else nothing picked: sketch tools (from `TOOLS`, their keys the cv_* action tokens), primitives, planes - and in Object mode only Auto join; in Edit mode bake, the knife, symmetry and the mesh tools. Shortcut columns carry Keybinds tokens, filled with the bindings when shown.",
    "why": "A short menu that matches what you're doing is easier than every tool at once.",
    "change": "Add a group in the right branch; Object mode with an ECurve object selected doesn't come here (the editor's own page + `object_items`). tests/test_curve_editing.gd and test_curve_ecurve.gd check the menu's items."
   },

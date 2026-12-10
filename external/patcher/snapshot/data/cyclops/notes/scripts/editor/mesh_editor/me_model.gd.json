@@ -130,9 +130,9 @@
    "change": "Any new per-part data in metas is copied by `duplicate`; data held elsewhere must be copied here."
   },
   "func delete_part": {
-   "hash": "20a54917281a",
+   "hash": "2efdb86713d8",
    "role": "Removes the active part, with undo.",
-   "how": "Detaches it (not freed) and remembers its parent and index to put it back.",
+   "how": "Detaches it (not freed) and remembers its parent and index to put it back. An ECurve object's own edges go with it (curve_tools.drop_edges_of); undo puts the curve state from before back.",
    "why": "Keeping the node alive makes undo exact; the undo history frees it when the entry is dropped.",
    "change": "Release anything else the part owns (like ghosts) in the remove step."
   },

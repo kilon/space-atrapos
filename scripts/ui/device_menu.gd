@@ -31,7 +31,7 @@ func _build() -> void:
 	_title = UI.label("", 28, NeonTheme.HEAD)
 	header.add_child(_title)
 	header.add_child(UI.spacer())
-	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close", "Esc", "Closes the device's window (its work goes on).")))
+	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close", Keybinds.ref("menu_back"), "Closes the device's window (its work goes on).")))
 	root.add_child(header)
 	_header = header
 	var scroll := ScrollContainer.new()

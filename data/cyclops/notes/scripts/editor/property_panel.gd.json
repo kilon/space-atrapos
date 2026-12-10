@@ -23,11 +23,11 @@
    "change": "`_editors` is rebuilt by `rebuild`; `_rules` is reset by `set_rules`. Set them only there."
   },
   "func _init": {
-   "hash": "ad984ec53c84",
+   "hash": "3a8a075d45fa",
    "role": "Builds the fixed part of the panel: header, template and variant pickers, editing tools, presets, the hidden rules box and the scrolling rows.",
-   "how": "Plain controls in a VBox, each with an icon and a tooltip; buttons emit the request signals.",
+   "how": "Plain controls in a VBox, each with an icon and a tooltip; buttons emit the request signals. Close, Undo, Redo, Paste and Save name their keys by action (`Keybinds.ref(\"talos_back\" / \"talos_undo\" / ...)`), filled in as the tip shows.",
    "why": "Built in `_init` so the panel is complete the moment it's made; the rows come later from `edit`.",
-   "change": "Keep text sizes 14 or more and every control's tooltip, like the rest of the editors."
+   "change": "Keep text sizes 14 or more and every control's tooltip, like the rest of the editors; name a shortcut with `Keybinds.ref` of its action, never a key spelled out."
   },
   "func _icon": {
    "hash": "ffefdb5977c2",

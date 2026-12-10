@@ -208,11 +208,11 @@
    "change": "New formats need support in `MeshIO.read` and the filter here."
   },
   "func guard": {
-   "hash": "f773a065b443",
+   "hash": "4ec7301b8467",
    "role": "Asks about unsaved changes before something that would lose them.",
-   "how": "If dirty, offers Stay, Discard or Save, then runs `next`.",
+   "how": "If dirty, offers Stay (runs `stay`, if given - the asker puts its view back), Discard or Save, then runs `next`.",
    "why": "Opening another model or closing must never throw away work silently.",
-   "change": "Wrap any action that replaces the model in it."
+   "change": "Wrap any action that replaces the model in it; pass `stay` when the asker changed its view to show the question (Morpheas.guard)."
   },
   "func show_stats": {
    "hash": "dbaf76ff1cde",
@@ -222,9 +222,9 @@
    "change": "Counting uses `LodKit` for array meshes and `MorpheasView` for primitives."
   },
   "func _sync_ec_mode": {
-   "hash": "0046c2837c37",
-   "role": "Makes the mode drop-down and the vertex / edge / face / auto buttons match the current mode.",
-   "how": "Reads ECurves' Edit mode (or a plain mesh's), selects Object or Edit, and shows the select buttons only while editing.",
+   "hash": "5f0f63862ea9",
+   "role": "Makes the mode drop-down, the vertex / edge / face / auto buttons and the proportional controls match the current mode.",
+   "how": "Syncs the proportional controls first (`_sync_prop_ui` - even without a mode button), then reads ECurves' Edit mode (or a plain mesh's), selects Object or Edit, and shows the select buttons only while editing.",
    "why": "Two editing systems share one set of controls; they must reflect whichever is active.",
    "change": "Button order is the select kind (0 vertex, 1 edge, 2 face, 3 auto)."
   },
@@ -405,6 +405,20 @@
    "how": "Multiplies the local transforms up the parent chain.",
    "why": "Worker-read models aren't in the tree, so global transforms aren't available.",
    "change": "Static; stops at `root`, so pass the right ancestor."
+  },
+  "func _sync_prop_ui": {
+   "role": "The toolbar's proportional editing - its toggle, falloff, radius and Connected only (and the separator before them) - shown in Edit mode only, matching the settings.",
+   "how": "Edit mode is a mesh object's (`mode == \"edit\"`) or an ECurve object's (`curve_tools.ec_edit`); each control's visibility, the toggles' pressed state, the falloff and the radius are set only when they differ. With nothing moving it clears a leftover proportional circle.",
+   "why": "Proportional editing only means something on vertices. Called on every mode change and every frame (cheap: compare, then set), so an editor open before a live reload heals by itself.",
+   "change": "Add a new proportional control to the list here; keep it set-on-change only.",
+   "hash": "806a39adb9d4"
+  },
+  "func undo_steps": {
+   "role": "The steps Undo and Redo would take now, by name - null for none.",
+   "how": "Edit mode's own stacks (_eundo / _eredo) while editing, else the object stacks; the last entry's name.",
+   "why": "(The header's Undo / Redo - TalosNav.undo_state asks it, its buttons call undo() / redo() on the nearest screen above them with undo_steps)",
+   "change": "Keep in step with `undo` / `redo`, which pick the same stacks.",
+   "hash": "210ba22c84c3"
   }
  }
 }

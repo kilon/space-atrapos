@@ -37,7 +37,7 @@ func _ready() -> void:
 		header.add_child(_btn("Install", "open", "Installs a mod from a zip file (one shared with Export).", _install))
 		header.add_child(_btn("Folder", "docs", "Opens the mods' folder - a mod is a folder in it (mod.json, files/).", func():
 			OS.shell_open(ProjectSettings.globalize_path(Mods.DIR))))
-	var back := _btn("Back", "back", "Back to the menu (Esc).", close)
+	var back := _btn("Back", "back", "Back to the menu ({key:menu_back}).", close)
 	back.name = "BackButton"
 	header.add_child(back)
 	root.add_child(header)
@@ -72,8 +72,7 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var k := event as InputEventKey
-	if k and k.pressed and not k.echo and k.keycode == KEY_ESCAPE:
+	if Keybinds.pressed(event, "menu_back"):
 		get_viewport().set_input_as_handled()
 		close()
 

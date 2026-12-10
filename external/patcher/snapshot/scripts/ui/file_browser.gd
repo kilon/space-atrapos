@@ -77,8 +77,8 @@ func _build() -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
 	box.add_child(bar)
-	bar.add_child(_tool("back", "Back", "Alt+Left", "The folder shown before.", _go_back))
-	bar.add_child(_tool("forward", "Forward", "Alt+Right", "The folder gone back from.", _go_fwd))
+	bar.add_child(_tool("back", "Back", Keybinds.ref("nav_back"), "The folder shown before.", _go_back))
+	bar.add_child(_tool("forward", "Forward", Keybinds.ref("nav_forward"), "The folder gone back from.", _go_fwd))
 	bar.add_child(_tool("up", "Parent folder", "Backspace", "The folder this one is in.", _go_up))
 	bar.add_child(_tool("reload", "Refresh", "", "The folder read again.", func(): _go(dir, false)))
 	bar.add_child(_tool("add", "New folder", "", "A new folder in this one (you name it).", _new_folder))
@@ -219,8 +219,8 @@ func _build() -> void:
 	_name_style_bad.set_corner_radius_all(3)
 	_name_style_bad.content_margin_left = 8
 	_name_style_bad.content_margin_right = 8
-	foot.add_child(_tool("remove", "Decrease the number", "Ctrl+Minus", "The number at the end of the name one less.", func(): _bump(-1)))
-	foot.add_child(_tool("add", "Increase the number", "Ctrl+Plus", "The number at the end of the name one more (a 1 added if it has none).", func(): _bump(1)))
+	foot.add_child(_tool("remove", "Decrease the number", Keybinds.ref("files_less"), "The number at the end of the name one less.", func(): _bump(-1)))
+	foot.add_child(_tool("add", "Increase the number", Keybinds.ref("files_more"), "The number at the end of the name one more (a 1 added if it has none).", func(): _bump(1)))
 	foot.add_child(UI.button("Cancel", _cancel, 16))
 	_act_btn = UI.button(action, _confirm, 16)
 	_act_btn.name = "Action"
@@ -414,24 +414,24 @@ func _pick(e: Dictionary, open: bool) -> void:
 
 
 func _list_key(ev: InputEvent) -> void:
-	if ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_BACKSPACE:
+	if Keybinds.pressed_repeat(ev, "files_up"):
 		_go_up()
 		get_viewport().set_input_as_handled()
 
 
 func _input(ev: InputEvent) -> void:
-	if not (ev is InputEventKey) or not ev.pressed:
+	if not (ev is InputEventKey or ev is InputEventMouseButton) or not ev.pressed:
 		return
 	var k := ev as InputEventKey
-	if k.keycode == KEY_ESCAPE:
-		_cancel()
-	elif k.alt_pressed and k.keycode == KEY_LEFT:
+	if k and k.keycode == KEY_ESCAPE:
+		_cancel()   # (Esc: a dialog's cancel - fixed, as every window's)
+	elif Keybinds.pressed_repeat(ev, "nav_back"):
 		_go_back()
-	elif k.alt_pressed and k.keycode == KEY_RIGHT:
+	elif Keybinds.pressed_repeat(ev, "nav_forward"):
 		_go_fwd()
-	elif k.ctrl_pressed and k.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+	elif Keybinds.pressed_repeat(ev, "files_less"):
 		_bump(-1)
-	elif k.ctrl_pressed and k.keycode in [KEY_PLUS, KEY_EQUAL, KEY_KP_ADD]:
+	elif Keybinds.pressed_repeat(ev, "files_more"):
 		_bump(1)
 	else:
 		return

@@ -43,11 +43,11 @@ func _build() -> void:
 	var hn := TalosNav.header("ECURVES", "", ACCENT)
 	var header: HBoxContainer = hn[0]
 	_note = hn[1]
-	header.add_child(_btn("New model", "new", "Ctrl+N", "An empty model: add primitives to it (the panel on the right).", func(): _ask_unsaved(func(): new_model())))
-	header.add_child(_btn("Import from disk", "open", "Ctrl+O", "Opens a .glb, .gltf or .obj file from anywhere on this computer (save it into the game or your mod with Save as).", _import))
-	_save_btn = _btn("Save", "save", "Ctrl+S", "Saves the model as glb where it was opened from (into your mod, in the Mod Editor).\nMirror modifiers are applied into the saved meshes; skeleton, skin and animations are kept.", func(): save())
+	header.add_child(_btn("New model", "new", Keybinds.ref("talos_new"), "An empty model: add primitives to it (the panel on the right).", func(): _ask_unsaved(func(): new_model())))
+	header.add_child(_btn("Import from disk", "open", Keybinds.ref("ec_import"), "Opens a .glb, .gltf or .obj file from anywhere on this computer (save it into the game or your mod with Save as).", _import))
+	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Saves the model as glb where it was opened from (into your mod, in the Mod Editor).\nMirror modifiers are applied into the saved meshes; skeleton, skin and animations are kept.", func(): save())
 	header.add_child(_save_btn)
-	header.add_child(_btn("Save as", "export", "Ctrl+Shift+S", "Saves the model as another file (glb), picked in a file browser - any folder; a name that's\nthere is overwritten. That file is the model's from then on.", save_as))
+	header.add_child(_btn("Save as", "export", Keybinds.ref("ec_save_as"), "Saves the model as another file (glb), picked in a file browser - any folder; a name that's\nthere is overwritten. That file is the model's from then on.", save_as))
 	_revert_btn = _btn("Revert to original", "m_revert", "", "Deletes this model's variants and opens the original again - the game uses the original\nagain at once.", func(): revert_to_original())
 	header.add_child(_revert_btn)
 	_variant_opt = OptionButton.new()
@@ -64,8 +64,7 @@ func _build() -> void:
 		_btn("Erase variant", "delete", "", "Deletes the open variant (asks first). If it was the latest, the one before it becomes active; none left - the original.", func(): erase_variant())]
 	for b in _variant_btns:
 		header.add_child(b)
-	header.add_child(_btn("Undo", "undo", "Ctrl+Z", "Takes back the last edit (in edit mode: the last edit of the ECurve object's mesh).", undo))
-	header.add_child(_btn("Redo", "redo", "Ctrl+Y", "Does again what Undo took back.", redo))
+	# (Undo / Redo: the header's own, after its tools' switcher - TalosNav's, acting on undo_steps / undo / redo)
 	header.add_child(EditorIcons.docs_button(self, "mesh"))
 	if host == null:
 		col.add_child(header)   # (hosted: the host takes its actions into its own header - ecurves_take)
@@ -87,7 +86,7 @@ func _build() -> void:
 	mid.add_theme_constant_override("separation", 3)
 	rest.add_child(mid)
 	_build_toolbar(mid)
-	_right_btn = _panel_toggle("m_panel_right", "Right panel", "Ctrl+]", "Shows or hides the right panel (the ECurve object, edit mesh, booleans, shapes, mirror, material).", func(): set_right_panel(not right_shown))
+	_right_btn = _panel_toggle("m_panel_right", "Right panel", Keybinds.ref("ec_right_panel"), "Shows or hides the right panel (the ECurve object, edit mesh, booleans, shapes, mirror, material).", func(): set_right_panel(not right_shown))
 	# (the panels' toggles: in the view's corner, under its maximise button)
 	view = MeshView.new()
 	view.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -108,7 +107,7 @@ func _build() -> void:
 	_max_btn = Button.new()
 	_max_btn.icon = EditorIcons.get_icon("m_maximize")
 	_max_btn.focus_mode = Control.FOCUS_NONE
-	_max_btn.tooltip_text = EditorIcons.tip("Maximise the view", "Ctrl+M", "The 3D view fills the screen: the side panels, the toolbar and Talos's header and rail hidden.\nAgain: everything back.")
+	_max_btn.tooltip_text = EditorIcons.tip("Maximise the view", Keybinds.ref("ec_maximize"), "The 3D view fills the screen: the side panels, the toolbar and Talos's header and rail hidden.\nAgain: everything back.")
 	_max_btn.anchor_left = 1.0
 	_max_btn.anchor_right = 1.0
 	_max_btn.offset_left = -40
@@ -443,7 +442,7 @@ func _preview_button() -> Button:
 
 
 func _wire_button() -> Button:
-	var b := _small("Wireframe", EditorIcons.tip("Wireframe", "Shift+W", "The ECurve objects' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\nor folded patch at a glance. Edges behind a surface stay hidden."), toggle_wire)
+	var b := _small("Wireframe", EditorIcons.tip("Wireframe", Keybinds.ref("ec_wire"), "The ECurve objects' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\nor folded patch at a glance. Edges behind a surface stay hidden."), toggle_wire)
 	b.name = "Wireframe"
 	b.toggle_mode = true
 	b.button_pressed = wire_on()
@@ -599,7 +598,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	row.add_theme_constant_override("v_separation", 2)
 	mid.add_child(row)
 	_toolbar = row
-	_left_btn = _panel_toggle("m_panel_left", "Left panel", "Ctrl+[", "Shows or hides the left panel (the models, the shapes, the ECurve objects).", func(): set_left_panel(not left_shown))
+	_left_btn = _panel_toggle("m_panel_left", "Left panel", Keybinds.ref("ec_left_panel"), "Shows or hides the left panel (the models, the shapes, the ECurve objects).", func(): set_left_panel(not left_shown))
 	# (as in Blender: the mode first - Object / Edit - then, editing, the select modes)
 	var mode_pick := OptionButton.new()
 	mode_pick.name = "ModePick"
@@ -607,12 +606,12 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	mode_pick.add_theme_font_size_override("font_size", 14)
 	mode_pick.add_icon_item(EditorIcons.get_icon("m_object"), "Object Mode")
 	mode_pick.add_icon_item(EditorIcons.get_icon("m_edit"), "Edit Mode")
-	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", "Tab", "Object mode: a click picks an ECurve object whole - move, turn, scale, add, delete ECurve objects.\nEdit mode: the picked ECurve objects' vertices, edges and faces (1 / 2 / 3) - they stay ECurve objects.")
+	mode_pick.tooltip_text = EditorIcons.tip("Object / Edit mode", Keybinds.ref("ec_edit_mode"), "Object mode: a click picks an ECurve object whole - move, turn, scale, add, delete ECurve objects.\nEdit mode: the picked ECurve objects' vertices, edges and faces (1 / 2 / 3) - they stay ECurve objects.")
 	mode_pick.item_selected.connect(func(i): curve_tools.set_edit_mode(i == 1))
 	_mode_btn = mode_pick
 	row.add_child(mode_pick)
 	for i in 3:
-		var b := _small(KINDS[i], EditorIcons.tip(KINDS[i] + " select", str(i + 1), "Edit mode: pick %s - click, Shift+click more, A all, Alt+A none; drag (or G / R / S) to\nmove, turn, scale them. In Object mode: into Edit mode on the picked ECurve object." % ["vertices", "edges", "faces"][i]), func(): curve_tools.set_edit_kind(i), true)
+		var b := _small(KINDS[i], EditorIcons.tip(KINDS[i] + " select", Keybinds.ref(["ec_vertex", "ec_edge", "ec_face"][i]), "Edit mode: pick %s - click, Shift+click more, {key1:ec_select_all} all, {key1:ec_deselect_all} none; drag (or {key1:ec_move} / {key1:ec_rotate} / {key1:ec_scale}) to\nmove, turn, scale them. In Object mode: into Edit mode on the picked ECurve object." % ["vertices", "edges", "faces"][i]), func(): curve_tools.set_edit_kind(i), true)
 		b.name = KINDS[i] + "Select"
 		b.set_meta("keep_shown", true)
 		_kind_btns.append(b)
@@ -623,13 +622,13 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	row.add_child(_compact(_knife_button()))
 	row.add_child(_compact(_ngons_button()))
 	row.add_child(VSeparator.new())
-	row.add_child(_small("Front", EditorIcons.tip("Front view", "Numpad 1", "Looks at the model from the front (Ctrl: the back)."), func(): view.set_view("front")))
-	row.add_child(_small("Side", EditorIcons.tip("Side view", "Numpad 3", "From the right side (Ctrl: the left)."), func(): view.set_view("side")))
-	row.add_child(_small("Top", EditorIcons.tip("Top view", "Numpad 7", "From above (Ctrl: below)."), func(): view.set_view("top")))
-	row.add_child(_small("Ortho", EditorIcons.tip("Perspective / orthographic", "Numpad 5", "Switches between perspective and a flat (orthographic) view."), func(): view.ortho = not view.ortho; view.update_camera()))
-	_tpose_btn = _small("T-pose", EditorIcons.tip("T-pose", "Ctrl+T", "A character laid out for editing: its arms straight out to the sides, its weapon beside it.\nEdits made so are put back in its own pose when saved (animations play as before)."), toggle_tpose, true)
+	row.add_child(_small("Front", EditorIcons.tip("Front view", Keybinds.ref("ec_view_front"), "Looks at the model from the front (Ctrl: the back)."), func(): view.set_view("front")))
+	row.add_child(_small("Side", EditorIcons.tip("Side view", Keybinds.ref("ec_view_side"), "From the right side (Ctrl: the left)."), func(): view.set_view("side")))
+	row.add_child(_small("Top", EditorIcons.tip("Top view", Keybinds.ref("ec_view_top"), "From above (Ctrl: below)."), func(): view.set_view("top")))
+	row.add_child(_small("Ortho", EditorIcons.tip("Perspective / orthographic", Keybinds.ref("ec_ortho"), "Switches between perspective and a flat (orthographic) view."), func(): view.ortho = not view.ortho; view.update_camera()))
+	_tpose_btn = _small("T-pose", EditorIcons.tip("T-pose", Keybinds.ref("ec_tpose"), "A character laid out for editing: its arms straight out to the sides, its weapon beside it.\nEdits made so are put back in its own pose when saved (animations play as before)."), toggle_tpose, true)
 	row.add_child(_tpose_btn)
-	_weapons_btn = _small("Weapons", EditorIcons.tip("Weapons", "Ctrl+W", "Shows or hides the model's weapons (its rifle, bow, axe... - ECurve objects of weapon materials).\nHidden, they're still there and still saved."), func(): set_weapons(not weapons_shown), true)
+	_weapons_btn = _small("Weapons", EditorIcons.tip("Weapons", Keybinds.ref("ec_weapons"), "Shows or hides the model's weapons (its rifle, bow, axe... - ECurve objects of weapon materials).\nHidden, they're still there and still saved."), func(): set_weapons(not weapons_shown), true)
 	_weapons_btn.button_pressed = true
 	row.add_child(_weapons_btn)
 	for mm in [["smart", "m_move_smart", "Smart axis move", "A drag on the selection moves it along the one of its own axes the drag goes most -\nalong its surface, across it, or out along its normal (an ECurve object: its own axes)."],
@@ -649,11 +648,11 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	_gizmo_btn.toggle_mode = true
 	_gizmo_btn.focus_mode = Control.FOCUS_NONE
 	_gizmo_btn.icon = EditorIcons.get_icon("m_gizmo")
-	_gizmo_btn.tooltip_text = EditorIcons.tip("Gizmo", "Ctrl+G", "Shows or hides the move / turn / scale handles on the selection (arrows move along an axis,\nrings turn about one, boxes scale along one). G, R and S work either way.")
+	_gizmo_btn.tooltip_text = EditorIcons.tip("Gizmo", Keybinds.ref("ec_gizmo"), "Shows or hides the move / turn / scale handles on the selection (arrows move along an axis,\nrings turn about one, boxes scale along one). G, R and S work either way.")
 	_gizmo_btn.toggled.connect(func(_on): toggle_gizmo())
 	IconAnim.attach(_gizmo_btn, "m_gizmo")
 	row.add_child(_compact(_gizmo_btn))
-	row.add_child(_small("Frame", EditorIcons.tip("Frame selected", "F / Numpad .", "Centres the view on the selection (Home: the whole model)."), frame_selected))
+	row.add_child(_small("Frame", EditorIcons.tip("Frame selected", Keybinds.ref("ec_frame_selected"), "Centres the view on the selection (Home: the whole model)."), frame_selected))
 	row.add_child(_preview_button())
 	row.add_child(_wire_button())
 	var row2 := row
@@ -664,7 +663,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	IconAnim.attach(_prop_btn, "m_prop")
 	_compact(_prop_btn)
 	_prop_btn.focus_mode = Control.FOCUS_NONE
-	_prop_btn.tooltip_text = EditorIcons.tip("Proportional editing", "O", "Moving points drags their neighbours along, less the further they are - within the radius\n(the circle; the mouse wheel while moving changes it), by the falloff curve.")
+	_prop_btn.tooltip_text = EditorIcons.tip("Proportional editing", Keybinds.ref("ec_proportional"), "Moving points drags their neighbours along, less the further they are - within the radius\n(the circle; the mouse wheel while moving changes it), by the falloff curve.")
 	_prop_btn.toggled.connect(func(on): prop_on = on; view.request())
 	row2.add_child(_prop_btn)
 	_falloff = OptionButton.new()
@@ -672,7 +671,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 		_falloff.add_item(f.capitalize())
 	_falloff.focus_mode = Control.FOCUS_NONE
 	_falloff.add_theme_font_size_override("font_size", 14)
-	_falloff.tooltip_text = EditorIcons.tip("Falloff", "Shift+O", "How the pull fades with distance: smooth, sphere, root, linear, sharp or constant.")
+	_falloff.tooltip_text = EditorIcons.tip("Falloff", Keybinds.ref("ec_falloff"), "How the pull fades with distance: smooth, sphere, root, linear, sharp or constant.")
 	_falloff.item_selected.connect(func(i): prop_falloff = EditMesh.FALLOFFS[i])
 	row2.add_child(_falloff)
 	_radius = SpinBox.new()
@@ -690,7 +689,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 	IconAnim.attach(_connected, "m_connected")
 	_compact(_connected)
 	_connected.focus_mode = Control.FOCUS_NONE
-	_connected.tooltip_text = EditorIcons.tip("Connected only", "Alt+O", "Only points joined to the selection by edges are pulled (distance measured along the edges) -\nan arm doesn't drag the body next to it.")
+	_connected.tooltip_text = EditorIcons.tip("Connected only", Keybinds.ref("ec_connected"), "Only points joined to the selection by edges are pulled (distance measured along the edges) -\nan arm doesn't drag the body next to it.")
 	_connected.toggled.connect(func(on): prop_connected = on)
 	row2.add_child(_connected)
 	row2.add_child(VSeparator.new())
@@ -699,7 +698,7 @@ func _build_toolbar(mid: VBoxContainer) -> void:
 		_sym_btns.append(b)
 		row2.add_child(b)
 	row2.add_child(_small("Symmetrize", EditorIcons.tip("Symmetrize", "", "Copies the side you've changed onto the other (Shift+click: +X onto -X); the axis is the first\nsymmetry axis turned on (X if none). Each point's twin is the one it matched before your edits."), func(): symmetrize(_sym_axis(), true, not Input.is_key_pressed(KEY_SHIFT))))
-	row2.add_child(_small("Symmetrize topology", EditorIcons.tip("Symmetrize topology", "Ctrl+Shift+M", "Rebuilds the other side as the mirror of the side you've changed - its faces, cuts and points,\nnot just its positions: cut at the mirror plane, the other side deleted, the changed side mirrored\nonto it and welded along the seam (Shift+click: the other way). A character's copied side\nfollows its own bones (.L / .R)."), func(): symmetrize_topology(_sym_axis(), true, not Input.is_key_pressed(KEY_SHIFT))))
+	row2.add_child(_small("Symmetrize topology", EditorIcons.tip("Symmetrize topology", Keybinds.ref("ec_symmetrize_topo"), "Rebuilds the other side as the mirror of the side you've changed - its faces, cuts and points,\nnot just its positions: cut at the mirror plane, the other side deleted, the changed side mirrored\nonto it and welded along the seam (Shift+click: the other way). A character's copied side\nfollows its own bones (.L / .R)."), func(): symmetrize_topology(_sym_axis(), true, not Input.is_key_pressed(KEY_SHIFT))))
 
 
 func _build_right() -> Control:
@@ -749,17 +748,17 @@ func _build_right() -> Control:
 	prims.add_theme_constant_override("h_separation", 2)
 	prims.add_theme_constant_override("v_separation", 2)
 	for k in MeshIO.PRIMITIVES:
-		prims.add_child(_small(k.capitalize(), EditorIcons.tip("Add " + k, "Shift+A", "Adds a %s (a metre across) as a new ECurve object, at the model's origin." % k), add_primitive.bind(k)))
+		prims.add_child(_small(k.capitalize(), EditorIcons.tip("Add " + k, Keybinds.ref("ec_add_box"), "Adds a %s (a metre across) as a new ECurve object, at the model's origin." % k), add_primitive.bind(k)))
 	box.add_child(prims)
 	var ops := prims   # (with the primitives: one row of icons)
-	ops.add_child(_btn("Duplicate", "duplicate", "Shift+D", "A copy of the selected ECurve object (beside it in the ECurve objects list).", duplicate_part))
+	ops.add_child(_btn("Duplicate", "duplicate", Keybinds.ref("ec_duplicate"), "A copy of the selected ECurve object (beside it in the ECurve objects list).", duplicate_part))
 	ops.add_child(_btn("Delete ECurve object", "delete", "X / Delete", "Removes the selected ECurve object.", delete_part))
 	_build_bind(box)
 	shape_tools.build_right(box)
 
 
 	_edit_box = VBoxContainer.new()
-	_edit_box.add_child(EditorIcons.tipped(UI.section("EDIT MESH"), EditorIcons.tip("Edit mesh", "Tab", "Edit mode's operations on the selected vertices, edges and faces.")))
+	_edit_box.add_child(EditorIcons.tipped(UI.section("EDIT MESH"), EditorIcons.tip("Edit mesh", Keybinds.ref("ec_edit_mode"), "Edit mode's operations on the selected vertices, edges and faces.")))
 	# The selection's coordinates (its one point, or the middle of several - in the part's own
 	# space), live as it's moved; typed, the selection moves there.
 	var sr := HBoxContainer.new()
@@ -786,18 +785,18 @@ func _build_right() -> Control:
 	var eg := HFlowContainer.new()
 	eg.add_theme_constant_override("h_separation", 2)
 	eg.add_theme_constant_override("v_separation", 2)
-	for o in [["Extrude", "E", "The selected faces pulled out along their normal, with walls round them - then move them."],
-			["Delete", "X / Delete", "Vertex mode: the faces touching the selected points; edge: those along the edges; face: the faces."],
-			["Merge", "M", "The selected points made one, at their centre."],
+	for o in [["Extrude", Keybinds.ref("ec_extrude"), "The selected faces pulled out along their normal, with walls round them - then move them."],
+			["Delete", Keybinds.ref("ec_delete"), "Vertex mode: the faces touching the selected points; edge: those along the edges; face: the faces."],
+			["Merge", Keybinds.ref("ec_merge"), "The selected points made one, at their centre."],
 			["Subdivide", "", "The selected faces cut in four (their neighbours split to match)."],
-			["Dissolve", "Ctrl+X", "Points: the faces round each made one, the point gone. Edges: the faces either side made one.\nFaces: those side by side made one, the points inside them gone. (Auto: whatever's picked.)"],
+			["Dissolve", Keybinds.ref("ec_dissolve"), "Points: the faces round each made one, the point gone. Edges: the faces either side made one.\nFaces: those side by side made one, the points inside them gone. (Auto: whatever's picked.)"],
 			["Flip normals", "", "The selected faces (all, if none) turned to face the other way."],
 			["Recalc normals", "", "The shading worked out again from the faces (hard edges kept)."],
-			["Select all", "A", "Everything (Alt+A: nothing)."],
-			["Spherize", "Shift+Alt+S", "The selected points pushed onto a sphere round their middle - the mouse sets how far\n(further from the middle: rounder), or type 1-9 (10-90%) or 0 (100%); click to keep it."],
-			["Curve deform", "V", "A curve laid along the selection, end to end: drag its two ends and two handles in the view\nand the points follow it, bent as it bends (X / Y / Z: drag along an axis). Enter keeps it."],
-			["Flatten", "Shift+Alt+F", "The selected points pressed onto a plane through their middle - the one that fits them best\n(the selected faces' plane), or X / Y / Z: the ECurve object's axis plane. The mouse sets how far, or\ntype 1-9 (10-90%) or 0 (100%); click to keep it."],
-			["Material island", "L", "From the selected faces, every face joined to them that has the same material - up to\nwhere another material starts (a face under the mouse with nothing selected: from it)."]]:
+			["Select all", Keybinds.ref("ec_select_all"), "Everything (" + Keybinds.ref("ec_deselect_all") + ": nothing)."],
+			["Spherize", Keybinds.ref("ec_spherize"), "The selected points pushed onto a sphere round their middle - the mouse sets how far\n(further from the middle: rounder), or type 1-9 (10-90%) or 0 (100%); click to keep it."],
+			["Curve deform", Keybinds.ref("ec_curve_deform"), "A curve laid along the selection, end to end: drag its two ends and two handles in the view\nand the points follow it, bent as it bends (X / Y / Z: drag along an axis). Enter keeps it."],
+			["Flatten", Keybinds.ref("ec_flatten"), "The selected points pressed onto a plane through their middle - the one that fits them best\n(the selected faces' plane), or X / Y / Z: the ECurve object's axis plane. The mouse sets how far, or\ntype 1-9 (10-90%) or 0 (100%); click to keep it."],
+			["Material island", Keybinds.ref("ec_select_island"), "From the selected faces, every face joined to them that has the same material - up to\nwhere another material starts (a face under the mouse with nothing selected: from it)."]]:
 		eg.add_child(_small(o[0], EditorIcons.tip(o[0], o[1], o[2]), _edit_action.bind(o[0])))
 	_edit_box.add_child(eg)
 	mesh_ops.build_panel(_edit_box)

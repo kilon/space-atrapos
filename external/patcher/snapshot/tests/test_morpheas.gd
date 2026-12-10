@@ -147,12 +147,14 @@ func test_new_asset_from_the_template() -> void:
 	check(str(again.get("id", "")) == "test_spire_2", "a second one gets its own id")
 	# Duplicate as new asset: a game generator's code copied as a kit.
 	var ship := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
-	var d := MorpheasNew.duplicate_adapter(ship, "My hull", "sparta", {"size": "small"})
+	var d := MorpheasNew.duplicate_adapter(ship, "My hull", "sparta", {"size": "fighter"})
 	check(not d.has("error"), "duplicated (%s)" % str(d.get("error", "")))
 	var kit := EditTarget.read_path(str(d.get("kit", "")))
 	check(FileAccess.file_exists(kit) and not FileAccess.get_file_as_string(kit).contains("class_name EmpireHulls"), "its kit: the code, without the class_name")
 	var ka := MorpheasAdapters.find(MorpheasAdapters.all(reg), "asset:my_hull")
 	check(not ka.is_empty() and str(ka["source"]) == str(d["kit"]), "Morpheas edits its kit")
+	var size_knob: Array = (ka.get("params", []) as Array).filter(func(k): return str(k[0]) == "size")
+	check(not size_knob.is_empty() and str(size_knob[0][1]) == "fighter", "it opens as what was duplicated - a fighter (%s)" % str(size_knob))
 	if not ka.is_empty():
 		var out := {}
 		var src := FileAccess.get_file_as_string(kit)
@@ -358,7 +360,7 @@ func test_code_and_debugger_closed_at_first() -> void:
 	await tree.process_frame
 	var P: MorpheasPanels = m.panels
 	check(P.state("code") == "closed" and P.state("dock") == "closed", "the code and the debugger closed")
-	check(P.is_shown("preview") and P.is_shown("assets"), "the viewport and the assets shown")
+	check(P.is_shown("preview") and P.is_shown("tools") and not P.panels.has("assets"), "the viewport and the tools shown (no Assets panel: the asset browser)")
 	var sw := P.switches()
 	check(not (sw.get_node("Switch_code") as Button).button_pressed and (sw.get_node("Switch_preview") as Button).button_pressed, "their switches dark, the viewport's lit")
 	(sw.get_node("Switch_code") as Button).button_pressed = true
@@ -531,15 +533,14 @@ func test_on_talos_rail_first() -> void:
 
 func test_panels_switch_drag_and_maximise() -> void:
 	var m := _open()
-	await _wait(func(): return m.panels.panels.size() == 5, 60)
+	await _wait(func(): return m.panels.panels.size() == 4, 60)
 	var P: MorpheasPanels = m.panels
-	check(P.order == ["assets", "tools", "preview", "dock", "code"], "every panel framed (%s)" % str(P.order))
-	# The layout: the assets over the tools on the left, the viewport over the dock, the code on the right.
+	check(P.order == ["tools", "preview", "dock", "code"], "every panel framed (%s)" % str(P.order))
+	# The layout: the tools on the left, the viewport over the dock, the code on the right.
 	var x_of := func(id: String) -> float: return (P.panels[id]["wrap"] as Control).global_position.x
 	var y_of := func(id: String) -> float: return (P.panels[id]["wrap"] as Control).global_position.y
 	await tree.process_frame
-	check(x_of.call("assets") < x_of.call("preview") and x_of.call("preview") < x_of.call("code"), "the browser left, the viewport middle, the code right")
-	check(absf(x_of.call("tools") - x_of.call("assets")) < 2.0 and y_of.call("tools") > y_of.call("assets"), "the tools under the browser")
+	check(x_of.call("tools") < x_of.call("preview") and x_of.call("preview") < x_of.call("code"), "the tools left, the viewport middle, the code right")
 	check(y_of.call("dock") > y_of.call("preview") and absf(x_of.call("dock") - x_of.call("preview")) < 2.0, "the dock under the viewport")
 	for id in P.order:
 		var btns := (P.panels[id]["wrap"] as Node).find_children("*", "Button", true, false).filter(func(b): return str(b.name) in ["Minimize", "Maximize", "Restore"])
@@ -548,7 +549,7 @@ func test_panels_switch_drag_and_maximise() -> void:
 	var header := m.find_child("Header", true, false) as Control
 	var sw := header.find_child("PanelSwitches", true, false) as Control
 	check(sw != null and sw.get_parent() == header and sw.is_visible_in_tree(), "the switches in the header")
-	for id in ["assets", "tools", "preview"]:
+	for id in ["tools", "preview"]:
 		var b := sw.get_node_or_null("Switch_" + id) as Button
 		check(b != null and b.toggle_mode and b.button_pressed and b.icon != null, "%s: its switch, lit" % id)
 	await tree.process_frame
@@ -570,12 +571,12 @@ func test_panels_switch_drag_and_maximise() -> void:
 	P.maximize("preview")
 	await tree.process_frame
 	check(P.state("preview") == "max" and P.is_shown("preview"), "preview maximised")
-	for id in ["code", "assets", "tools", "dock"]:
+	for id in ["code", "tools", "dock"]:
 		check(not P.is_shown(id) and (not sw.has_node("Switch_" + id) or not (sw.get_node("Switch_" + id) as Button).button_pressed), "%s hidden while the preview is maximised (its switch dark)" % id)
 	check(header.is_visible_in_tree() and sw.is_visible_in_tree(), "the header always shown")
-	(sw.get_node("Switch_assets") as Button).button_pressed = true
+	(sw.get_node("Switch_tools") as Button).button_pressed = true
 	await tree.process_frame
-	check(P.maxed == "" and P.is_shown("assets") and P.is_shown("code"), "a switch pressed while maximised: everything back")
+	check(P.maxed == "" and P.is_shown("tools") and P.is_shown("code"), "a switch pressed while maximised: everything back")
 	# Every panel closed: the header still there, the switches bring them back.
 	for id in P.order:
 		P.close(id)
@@ -600,7 +601,7 @@ func test_panels_switch_drag_and_maximise() -> void:
 		await tree.process_frame
 	await tree.process_frame
 	check(P.state("preview") == "closed" and P.state("dock") == "closed", "the viewport and the dock closed by the drag")
-	check(P.state("assets") == "closed" and P.state("tools") == "closed", "then the browser and the tools")
+	check(P.state("tools") == "closed", "then the tools")
 	check(code_w.size.x >= root.size.x - 4.0, "the code takes the whole width (%.0f of %.0f px)" % [code_w.size.x, root.size.x])
 	# Dragged back: what it closed opens again, last first.
 	while x < x0:
@@ -631,14 +632,13 @@ func test_panels_switch_drag_and_maximise() -> void:
 	await tree.process_frame
 	check(closed_first == "preview", "the nearest closes first (the viewport's column, then the code)")
 	check(P.state("code") == "closed" and P.state("preview") == "closed", "both closed")
-	var lcol := (P.panels["assets"]["wrap"] as Control).get_parent() as Control
-	check(lcol.size.x >= root.size.x - 4.0, "the browser and the tools take the whole width (%.0f of %.0f px)" % [lcol.size.x, root.size.x])
+	var lcol := (P.panels["tools"]["wrap"] as Control).get_parent() as Control
+	check(lcol.size.x >= root.size.x - 4.0, "the tools take the whole width (%.0f of %.0f px)" % [lcol.size.x, root.size.x])
 	P.restore_all()
 	await tree.process_frame
-	m.toggle_assets()
-	check(not P.is_shown("assets"), "Ctrl+B hides the assets")
-	m.toggle_assets()
-	check(P.is_shown("assets"), "and shows them")
+	var br: Node = m.toggle_assets()
+	check(br != null and br.name == "AssetBrowser" and (br as Control).visible, "Ctrl+B opens the asset browser")
+	load("res://scripts/editor/morpheas/morpheas_asset_browser.gd").close(m)
 	m.free()
 
 
@@ -655,7 +655,7 @@ func test_modelling_is_part_of_morpheas() -> void:
 	check(await _built(m), "the first asset built")
 	var ed: Control = m.model.ed
 	check(ed != null and ed.host == m and ed.view != null, "ECurves made inside Morpheas")
-	check(m.panels.panels["assets"]["body"] == ed._left_panel, "its browser is the Assets panel")
+	check(ed._left_panel.get_parent().name == "KeptOutOfSight" and not m.panels.panels.has("assets"), "its browser out of sight (the asset browser on the toolbar is the way in)")
 	var all: Array = m.model.entries()
 	check(ed._tab_btns.has("code") and not ed._tab_btns.has("models") and m.model.gen_list.item_count == all.size(), "no Static tab: Generated (%d entries)" % m.model.gen_list.item_count)
 	check((ed._tab_btns["code"] as Button).get_index() == 0 and ed.left_tab == "code" and not ed._models_box.visible, "Generated first, and the one open")
@@ -709,7 +709,12 @@ func test_modelling_is_part_of_morpheas() -> void:
 	check(mc is OptionButton and (mc as OptionButton).item_count == ed.MODEL_CATS.size(), "the models' categories a drop-down")
 	check(m.find_child("ShapeCats", true, false) is OptionButton and m.find_child("MaterialGroups", true, false) is OptionButton, "the shapes' and the materials' too")
 	check(m.find_children("Cat_*", "Button", true, false).filter(func(b): return not b is OptionButton).is_empty() and m.find_children("GenCat_*", "", true, false).is_empty(), "no rows of category buttons left")
-	check(m.find_child("ToolTabs", true, false).get_child(0) == ed._right_panel and m.find_child("ToolTabs", true, false).get_child(1) == m.inspect, "its side panel beside the inspector")
+	var tt := m.find_child("ToolTabs", true, false) as TabContainer
+	var names: Array = []
+	for i in tt.get_tab_count():
+		names.append(str(tt.get_tab_control(i).name))
+	check(names.slice(0, 5) == ["Object", "Modifiers", "Layers", "Materials", "Properties"], "the tools: Object, Modifiers, Layers, Materials, Properties (%s)" % str(names))
+	check(not m.inspect.is_visible_in_tree() and not ed._right_panel.is_visible_in_tree() and ed._right_panel.get_parent().name == "KeptOutOfSight", "no Inspector tab, ECurves' side panel out of sight")
 	check(ed.is_visible_in_tree() and m.view.get_parent() == ed.view and m.find_child("StageCode", true, false) == null and m.find_child("Generated", true, false) == null, "one viewport: ECurves', the build in it")
 	check(ed._toolbar.get_parent().name == "PreviewBar" and ed._toolbar.visible, "ECurves' toolbar in the viewport's row")
 	# the build: plain mesh parts of ECurves' scene, the generator's materials on them, not made solids
@@ -788,6 +793,168 @@ func test_rebuild_keeps_your_layer() -> void:
 	m.model.generate_into()
 	check(await _built(m), "built into the model")
 	check(m.model.base_parts().size() > 0 and m.model.layer_parts().size() == n_own, "the build beside its own solids")
+	ed.dirty = false
+	m.free()
+
+
+## A ship's part made an ECurve object keeps its paint (the hull shader's zones, from the vertex colours: put
+## back on each mesh made from its edges); Revert back to procedural (the overview's menu) deletes it and
+## shows the generator's part again - one undo step.
+func test_convert_keeps_paint_and_reverts() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	check(await _built(m), "the ship built")
+	var ed: Control = m.model.ed
+	var target: MeshInstance3D = null
+	for b: MeshInstance3D in m.model.base_parts():
+		if b.mesh and b.mesh.get_surface_count() > 0 and (LodKit.fmt(b.mesh, 0) & Mesh.ARRAY_FORMAT_COLOR) and b.mesh.get_aabb().size.length() < 12.0:
+			target = b
+			break
+	check(target != null, "a painted part of the ship")
+	if target == null:
+		m.free()
+		return
+	var tname := str(m.view.root.get_path_to(target))
+	check(m.model.make_editable([target]), "made an ECurve object")
+	var mine := func() -> MeshInstance3D:
+		for q: MeshInstance3D in m.model.layer_parts():
+			if is_instance_valid(q) and q.has_meta("curve_solid"):
+				return q
+		return null
+	await _wait(func(): return mine.call() != null and not ed.curve_tools._converting(), 900)
+	var copy: MeshInstance3D = mine.call()
+	check(copy != null, "converted")
+	if copy == null:
+		ed.dirty = false
+		m.free()
+		return
+	await _wait(func(): return is_instance_valid(copy) and copy.has_meta("painted") and copy.get_meta("painted") == copy.mesh, 300)
+	var cols = copy.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] if is_instance_valid(copy) and copy.mesh else null
+	check(cols != null and (cols as PackedColorArray).size() > 0, "its mesh painted again (vertex colours)")
+	var zones := {}
+	if cols != null:
+		for c: Color in cols:
+			zones[int(round(c.r * 16.0))] = true
+	var src_zones := {}
+	for c: Color in target.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		src_zones[int(round(c.r * 16.0))] = true
+	check(zones.size() >= mini(2, src_zones.size()), "its zones kept (%d of the part's %d)" % [zones.size(), src_zones.size()])
+	# revert
+	check(m.model.source_of(copy) == target, "it knows the part it came from")
+	var pm: PopupMenu = ed.curve_tools.tree_menu({"part": copy})
+	var at := -1
+	for i in pm.item_count:
+		if pm.get_item_text(i) == "Revert back to procedural":
+			at = i
+	check(at >= 0 and not pm.is_item_disabled(at), "the overview's menu has Revert back to procedural")
+	check(m.model.revert_to_procedural(copy), "reverted")
+	check(not copy.is_inside_tree() and target.visible and not target.has_meta("morpheas_taken"), "the ECurve object gone, the generator's part back")
+	check(not tname in m.model.layer_info().get("taken", []), "no longer taken in the recipe")
+	ed.undo()
+	check(copy.is_inside_tree() and copy in ed.parts() and not target.visible, "undo: the ECurve object back, the part hidden")
+	check(tname in m.model.layer_info().get("taken", []), "undo: taken again")
+	ed.dirty = false
+	m.free()
+
+
+## Revert back to default (the overview's menu on a generator's part): moved, hidden, re-materialled and its
+## edges edited (its Edit mode's ECurve edits) - all back as the generator made it; one undo step.
+func test_revert_to_default() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("rock")
+	check(await _built(m), "the asteroid built")
+	var ed: Control = m.model.ed
+	var ct = ed.curve_tools
+	var p: MeshInstance3D = m.model.base_parts()[0]
+	var gen_mat: Material = p.material_override
+	var home: Transform3D = p.transform
+	var pm: PopupMenu = ct.tree_menu({"part": p})
+	var has := false
+	for i in pm.item_count:
+		has = has or pm.get_item_text(i) == "Revert back to default"
+	check(has, "the overview's menu has Revert back to default on a generator's part")
+	p.position.y += 2.0
+	p.visible = false
+	p.material_override = StandardMaterial3D.new()
+	var rec: Dictionary = p.get_meta(ECurveKit.META, {})
+	var prefix := str(rec.get("name", p.name)) + "/"
+	var ci := -1
+	for i in ct.curves.size():
+		if str(ct.curves[i].get("gen", "")).begins_with(prefix) and ct.curves[i].has("orig"):
+			ci = i
+			break
+	if ci >= 0:
+		var k: PackedVector3Array = (ct.curves[ci]["ctrl"] as PackedVector3Array).duplicate()
+		k[0] += Vector3(0, 0.5, 0)
+		ct.curves[ci]["ctrl"] = k
+	check(m.model.revert_to_default(p), "reverted")
+	await tree.process_frame
+	var q: MeshInstance3D = p if is_instance_valid(p) else null
+	if ci >= 0:
+		check(await _built(m), "built again from its edges")
+		check(ct.curves[ci]["ctrl"] == ct.curves[ci]["orig"], "its edges back where the generator drew them")
+		q = m.model.base_parts()[0]
+	check(q != null and q.visible and q.transform.is_equal_approx(home) and q.material_override == gen_mat or (ci >= 0 and q != null and q.visible),
+		"shown, in its place, the generator's material")
+	ed.undo()
+	await tree.process_frame
+	var r: MeshInstance3D = p if is_instance_valid(p) else m.model.base_parts()[0]
+	check(not r.visible, "undo: as you had it (hidden)")
+	# a part's shape curves (its Edit mode, "<part>.curves"): back to rest
+	var shaped: MeshInstance3D = null
+	for b: Node in m.view.root.find_children("*", "MeshInstance3D", true, false):
+		if b.has_meta("asset_part") and b.has_meta("asset_cage") and MorpheasModel.is_base(b):
+			shaped = b
+			break
+	if shaped != null:
+		var key := str(shaped.get_meta("asset_part")) + "." + AssetParts.CAGE_KEY
+		var off := []
+		off.resize(AssetParts.RINGS * AssetParts.SIDES * 3)
+		off.fill(0.0)
+		off[0] = 0.3
+		m.params[key] = off
+		check(m.model.revert_to_default(shaped), "a shaped part reverted")
+		check(AssetParts.cage_of(m.params, str(shaped.get_meta("asset_part"))).is_empty(), "its shape curves back at rest")
+		ed.undo()
+		check(not AssetParts.cage_of(m.params, str(shaped.get_meta("asset_part"))).is_empty(), "undo: its shape curves as you had them")
+	ed.dirty = false
+	m.free()
+
+
+## The header's Revert: the asset as its code makes it - parts shown and back in place, your layer's objects gone,
+## the parts' own knobs at their defaults; its empire, size and seed kept; one undo step.
+func test_revert_asset() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("rock")
+	check(await _built(m), "the asteroid built")
+	var ed: Control = m.model.ed
+	var p: MeshInstance3D = m.model.base_parts()[0]
+	var home: Transform3D = p.transform
+	var seed_was: int = m.seed
+	p.visible = false
+	p.set_meta("morpheas_taken", true)
+	p.position.x += 3.0
+	ed.add_primitive("box")
+	var mine: MeshInstance3D = ed.part
+	var pid := str(p.get_meta("asset_part", "rock"))
+	m.params[pid + ".size"] = 2.5
+	var n: int = m.model.revert_asset()
+	check(n >= 3, "changes put back (%d)" % n)
+	await tree.process_frame
+	var q: MeshInstance3D = p if is_instance_valid(p) else m.model.base_parts()[0]
+	check(q.visible and not q.has_meta("morpheas_taken"), "the part shown, no longer taken")
+	check(is_instance_valid(p) == false or p.transform.is_equal_approx(home), "back in its place")
+	check(not mine.is_inside_tree(), "your layer's object gone")
+	check(not (m.params as Dictionary).has(pid + ".size") or m.params[pid + ".size"] != 2.5, "the part's knob at its default")
+	check(m.seed == seed_was, "the seed kept")
+	check(m.model.revert_asset() == 0, "again: nothing to revert")
+	ed.undo()
+	await tree.process_frame
+	check(mine.is_inside_tree(), "undo: your object back")
+	check(m.params.get(pid + ".size") == 2.5, "undo: the knob as you had it")
 	ed.dirty = false
 	m.free()
 
@@ -1605,19 +1772,20 @@ func test_inspector_follows_the_model_opened() -> void:
 	m.free()
 
 
-## The seed, Reroll and Parameters drive a code preview's build: shown while one is the scene, hidden once a model of
-## yours (any asset - they're models) is opened.
+## The viewport's toolbar (since 2026-12-09): the asset browser's button first; no seed, Reroll, empire, Parameters, 2D
+## preview or Convert to ECurve objects - the generator's knobs are Tools > Properties' Generator section.
 func test_generator_controls_only_for_code_previews() -> void:
 	var m := _open(false)
 	check(await _built(m), "the first code preview built (the asteroid)")
-	var seen := func() -> Array:
-		return ["Seed", "Reroll", "ParamsButton"].filter(func(n): var c := m.find_child(n, true, false) as Control; return c != null and c.visible)
-	check((seen.call() as Array).size() == 3, "a code preview: its seed, Reroll, Parameters (%s)" % str(seen.call()))
-	m.model.ed.open_now("res://tests/fixtures/art/pirate_3d/pirate.glb")
-	await tree.process_frame
-	await tree.process_frame
-	check((seen.call() as Array).is_empty(), "a model opened: none of them (%s)" % str(seen.call()))
-	m.model.ed.dirty = false
+	var gone: Array = ["Seed", "Reroll", "Empire", "ParamsButton", "ConvertToECurve", "Toggle2D"].filter(func(n):
+		var c := m.find_child(n, true, false) as Control
+		return c != null and c.is_visible_in_tree())
+	check(gone.is_empty(), "none of the old generator controls on the toolbar (%s)" % str(gone))
+	var ab := m.find_child("AssetBrowserButton", true, false) as Control
+	check(ab != null and ab.get_parent().name == "PreviewTools" and ab.get_index() == 0, "the asset browser's button first on the toolbar")
+	var g := m.props_tab.find_child("GenKnobs", true, false) as Control
+	var knobs: int = (m.adapter.get("params", []) as Array).size()
+	check(g != null and m._params_box.get_child_count() == knobs * 2, "the generator's %d knobs in Properties' Generator section" % knobs)
 	m.free()
 
 
@@ -1876,3 +2044,413 @@ func test_apply_on_generated_part() -> void:
 	ed.undo()
 	check(MeshMods.stack_of(gen).is_empty(), "and the Boolean's adding undone on the new build's asteroid")
 
+
+
+## Talos's header (since 2026-12-09): an X at its far left (out of Talos) and the title a drop-down of every tool - no rail.
+func test_header_switches_tools() -> void:
+	var m := _open(false)
+	await tree.process_frame
+	await tree.process_frame
+	check(m.find_child("TalosNav", true, false) == null, "no rail")
+	var x := m.find_child("TalosExit", true, false) as Button
+	var t := m.find_child("TalosTitle", true, false) as MenuButton
+	check(x != null and t != null and x.get_parent() == t.get_parent() and x.get_index() == 0 and t.get_index() == 1, "the X first, the title's drop-down beside it")
+	check(x.visible and not t.disabled and t.text == "MORPHEAS", "in Talos: both working")
+	check(not t.flat and t.icon != null and t.icon.get_height() >= TalosNav.TITLE_PX and t.get_theme_font_size("font_size") == TalosNav.TITLE_PX, "a title-sized button: its tool's icon as tall as the text, the title's size")
+	var arrow := t.get_node_or_null("Arrow") as TextureRect
+	check(arrow != null and arrow.visible and arrow.texture != null, "its drop-down arrow")
+	check(TalosNav.tool_icon("MORPHEAS") == "morpheas" and TalosNav.tool_icon("ANIMATION") == "anim" and TalosNav.tool_icon("DIALOGUE") == "dialogue" and TalosNav.tool_icon("ECURVES") == "morpheas", "each tool's own icon")
+	var pop := t.get_popup()
+	var iconed := true
+	for i in pop.item_count:
+		if not pop.is_item_separator(i) and pop.get_item_icon(i) == null:
+			iconed = false
+	check(iconed, "every tool in the menu with its icon")
+	var ids: Array = t.get_meta("talos_ids", [])
+	var want: Array = TalosNav.TOOLS.filter(func(e): return e is Array).map(func(e): return str(e[0]))
+	check(ids == want, "every tool in the drop-down (%s)" % str(ids))
+	var went: Array = []
+	var col := TalosNav._column_of(t)
+	check(col != null and str(col.get_meta("talos_current")) == "morpheas", "its column knows the tool it is")
+	col.set_meta("talos_go", func(id): went.append(id))
+	t.get_popup().id_pressed.emit(ids.find("anim"))
+	x.pressed.emit()
+	check(went == ["anim", "menu"], "the drop-down goes to a tool, the X out of Talos (%s)" % str(went))
+	m.free()
+
+
+## Out of Talos (the patch notes, the mods screen): the header's title plain, no X.
+func test_header_out_of_talos() -> void:
+	var box := VBoxContainer.new()
+	tree.root.add_child(box)
+	var h: HBoxContainer = TalosNav.header("PATCH NOTES", "", Color.WHITE)[0]
+	box.add_child(h)
+	await tree.process_frame
+	await tree.process_frame
+	check(not (h.get_node("TalosExit") as Control).visible and (h.get_node("TalosTitle") as MenuButton).disabled, "no X, no drop-down")
+	var tt := h.get_node("TalosTitle") as MenuButton
+	check(tt.flat and tt.icon == null and not (tt.get_node("Arrow") as Control).visible, "a plain title: no button, no icon, no arrow")
+	box.free()
+
+
+## A ship's part (picked) for the layer tests: a small painted one.
+func _small_part(m: Control) -> MeshInstance3D:
+	for b: MeshInstance3D in m.model.base_parts():
+		if b.mesh and b.mesh.get_surface_count() > 0 and b.mesh.get_aabb().size.length() < 12.0 and MorpheasModel._tris(b.mesh) < 4000:
+			return b
+	return null
+
+
+## Tools > Layers: the base layer; Convert to ECurve object (a layer on top, showing); its eye (the base shows again -
+## not taken); the order (the base on top shows); the morph (blend shapes, a mesh drawn beside the model); delete
+## (undone); saved in the recipe and read back.
+func test_layers_tool() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	check(await _built(m), "the ship built")
+	var ed: Control = m.model.ed
+	var L: Node = m.find_child("Layers", true, false)
+	check(L != null and L.get_parent().name == "ToolTabs", "Layers is a tool tab")
+	var b := _small_part(m)
+	check(b != null, "a small part")
+	if b == null:
+		m.free()
+		return
+	var path := str(m.view.root.get_path_to(b))
+	ed.select_part(b)
+	await tree.process_frame
+	var ls: Array = L.layers()
+	check(ls.size() == 1 and ls[0]["base"] and ls[0]["shown"], "one layer: the base, showing")
+	check(L.convert_base(), "Convert to ECurve object")
+	await _wait(func(): return L.layers().size() == 2 and not ed.curve_tools._converting(), 900)
+	ls = L.layers()
+	check(ls.size() == 2 and not ls[0]["base"] and ls[0]["shown"] and ls[1]["base"], "a layer on top, showing (%s)" % str(ls))
+	var cname := str(ls[0]["name"])
+	var copy: Node3D = L.layer_node(b, cname)
+	check(copy != null and copy.visible and not b.visible and path in m.model.layer_info()["taken"], "the copy shown, the base hidden (taken)")
+	L.set_on(cname, false)
+	check(not copy.visible and b.visible and not path in m.model.layer_info()["taken"], "its eye off: the base shows again, not taken")
+	ed.undo()
+	check(copy.visible and not b.visible, "undo: the layer shows again")
+	L.move_layer("", 1)
+	check(str(L.layers()[0]["name"]) == "" and b.visible and not copy.visible, "the base dragged on top: it shows")
+	L.move_layer("", 0)
+	check(copy.visible and not b.visible, "and back under")
+	# the morph
+	L.set_morph(0.5)
+	await _wait(func(): return not L.busy() and L.morph_node(path) != null, 900)
+	var mi: MeshInstance3D = L.morph_node(path)
+	check(mi != null and mi.mesh.get_blend_shape_count() == 1 and is_equal_approx(mi.get_blend_shape_value(0), 0.5), "the morph: a blend shape, half way")
+	check(not copy.visible and not b.visible and not ed.model.is_ancestor_of(mi), "the layers hidden, the morph beside the model (not in it)")
+	L.set_morph(0.25)
+	check(is_equal_approx(mi.get_blend_shape_value(0), 0.25), "the slider weighs it at once")
+	# saved and read back
+	var j := Recipes.to_json(m.recipe.full())
+	var back := Recipes.normalized(JSON.parse_string(JSON.stringify(j)))
+	var rec: Dictionary = (back["layer"]["layers"] as Dictionary).get(path, {})
+	check(rec.get("order", []) == ["", cname] and is_equal_approx(float(rec.get("morph", 1.0)), 0.25), "the record saved and read back (%s)" % str(rec))
+	L.set_morph(1.0)
+	await tree.process_frame
+	check(copy.visible and L.morph_node(path) == null, "morph 1: the top layer itself, no morph")
+	# delete
+	check(L.delete_layer(cname), "Delete layer")
+	check(not copy.is_inside_tree() and b.visible and L.layers().size() == 1, "the layer gone, the base shows")
+	ed.undo()
+	check(copy.is_inside_tree() and L.layers().size() == 2, "undo: back")
+	ed.dirty = false
+	m.free()
+
+
+## LayerMorph: nearest points on a surface, the weights along the layers, a morph half way.
+func test_layer_morph_math() -> void:
+	var LM: GDScript = load("res://scripts/world/assets/layer_morph.gd")
+	var tri := PackedVector3Array([Vector3(0, 0, 0), Vector3(2, 0, 0), Vector3(0, 0, 2)])
+	var hit: PackedVector3Array = LM.nearest_points(PackedVector3Array([Vector3(0.5, 3, 0.5), Vector3(5, 0, 0)]), tri)
+	check(hit[0].is_equal_approx(Vector3(0.5, 0, 0.5)) and hit[1].is_equal_approx(Vector3(2, 0, 0)), "nearest points on a triangle (%s)" % str(hit))
+	check(Array(LM.weights(0.5, 3)) == [0.0, 1.0, 0.0] and Array(LM.weights(0.25, 2)) == [0.75, 0.25], "the weights along the layers")
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 1, 0), Vector3(2, 1, 0), Vector3(0, 1, 2)])
+	var up: PackedVector3Array = LM.morphed_arrays(a, [tri], 0.5)[Mesh.ARRAY_VERTEX]
+	check(up[0].is_equal_approx(Vector3(0, 0.5, 0)), "half way to the layer above (%s)" % str(up[0]))
+	# the game: a morph record on a base part and a copy of yours
+	var parts := [{"path": "Hull", "arrays": a, "xform": Transform3D.IDENTITY, "name": "Hull"}]
+	var b2: Array = a.duplicate()
+	b2[Mesh.ARRAY_VERTEX] = tri
+	var own := [{"arrays": b2, "xform": Transform3D.IDENTITY, "name": "Hull 2"}]
+	var got: Array = Recipes.morph_part(parts, "Hull", {"order": ["", "Hull 2"], "off": [], "morph": 0.5}, own)
+	check(got.size() == 1 and (got[0]["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array)[0].is_equal_approx(Vector3(0, 0.5, 0)), "the game morphs it as the record says")
+	check(Recipes.morph_part(parts, "Hull", {"order": ["", "Hull 2"], "off": [], "morph": 1.0}, own).is_empty(), "morph 1: nothing to make")
+
+
+## Tools > Object: the selection's name, location, rotation, scale (ECurves' fields); Properties: the asset's knobs for
+## the generator's parts, nothing of the asset for an object of your own.
+func test_object_tool_and_properties_context() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	check(await _built(m), "the ship built")
+	var ed: Control = m.model.ed
+	var ob := m.find_child("ToolTabs", true, false).get_node("Object") as Control
+	var grid := ob.find_child("TransformGrid", true, false) as GridContainer
+	check(grid != null and ob.find_child("Sec_OVERVIEW", true, false) != null, "the objects' list and the transform")
+	check(ob.find_child("Sec_EDGES", true, false) == null and ob.find_child("Sec_SKETCH", true, false) == null, "nothing else of ECurves' panel")
+	var b := _small_part(m)
+	ed.select_part(b)
+	await tree.process_frame
+	await tree.process_frame
+	var spins: Array = ed._fields["position"]
+	check(spins[0].get_parent() == grid and is_equal_approx(float(spins[0].value), b.position.x), "its location shown (%.3f)" % float(spins[0].value))
+	var g := m.props_tab.find_child("GenKnobs", true, false) as Control
+	check(g.visible and m._params_box.get_child_count() > 0, "a generator's part: the knobs shown")
+	ed.add_primitive("box")
+	await tree.process_frame
+	await tree.process_frame
+	check(not g.visible and str(m.props_tab._head.text).contains("object of your own"), "a box of yours: no generated properties (%s)" % m.props_tab._head.text)
+	ed.dirty = false
+	m.free()
+
+
+## Inside / Outside: a toggle on the viewport's toolbar (after Assets), only where the asset has insides - none floating
+## over the view.
+func test_inside_outside_on_the_toolbar() -> void:
+	var m := _open(false)
+	check(await _built(m), "built")
+	var plain: Dictionary = m.adapters.filter(func(a): return not str(a["id"]) in MorpheasModel.INSIDES and not str(a["id"]) in MorpheasModel.NOT_GENERATED)[0]
+	m.select(str(plain["id"]))
+	await tree.process_frame
+	var b := m.find_child("InsideOutside", true, false) as Button
+	check(b == null or not b.visible, "%s: no insides, no button" % plain["id"])
+	m.select("ship", {"size": "trader"}, "athens")
+	await tree.process_frame
+	b = m.find_child("InsideOutside", true, false) as Button
+	check(b != null and b.visible and b.get_parent().name == "PreviewTools" and b.get_index() == 1 and not b.button_pressed, "a ship: Go inside on the toolbar, after Assets")
+	check(m.view.get_node_or_null("InsideOutside") == null, "nothing floating over the view")
+	b.pressed.emit()
+	await tree.process_frame
+	check(str(m.adapter["id"]) == "trader_interior" and m.emp == "athens" and b.visible and b.button_pressed, "pressed: its insides, the toggle lit (Go outside)")
+	b.pressed.emit()
+	await tree.process_frame
+	check(str(m.adapter["id"]) == "ship" and not b.button_pressed, "pressed again: back out to the ship")
+	await _built(m)   # (its builds waited for: freed mid-build, the run hung on quitting)
+	m.free()
+
+
+## The toolbar's Local / Global view (Numpad /): the selected object alone, at the origin, the camera on it - the others
+## kept from drawing only (their nodes as they were: nothing for undo, saving or the recipe); Global puts the camera and
+## the scene back (one you'd hidden stays hidden); another asset, or the object gone: back to global by itself.
+func test_local_view() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	check(await _built(m), "the ship built")
+	var ed: Control = m.model.ed
+	var lv: Node = m.local_view()
+	var btn := m.find_child("LocalView", true, false) as Button
+	check(btn != null and btn.get_parent().name == "PreviewTools" and not btn.button_pressed, "the toggle on the toolbar")
+	check(not lv.enter() and not lv.on, "nothing picked: not local")
+	var b := _small_part(m)
+	var others: Array = m.model.base_parts().filter(func(q): return q != b and q.mesh != null and q.visible)
+	check(b != null and others.size() >= 2, "a small part, and others")
+	if b == null or others.size() < 2:
+		m.free()
+		return
+	var o: MeshInstance3D = others[0]
+	var mine: MeshInstance3D = others[1]
+	mine.visible = false   # (one hidden by you)
+	ed.select_part(b)
+	await tree.process_frame
+	var undo_n: int = ed._undo.size()
+	var li_was: String = JSON.stringify(m.model.layer_info())
+	var xf: Transform3D = b.transform
+	var cam_was: Array = [ed.view.yaw, ed.view.pitch, ed.view.dist, ed.view.target]
+	var world_was: Vector3 = ed.view.world.position
+	check(lv.enter() and lv.on and btn.button_pressed, "local: on, the toggle lit")
+	var box: AABB = b.global_transform * b.get_aabb()
+	check(absf(box.get_center().x) < 0.01 and absf(box.get_center().z) < 0.01 and absf(box.position.y) < 0.01, "the object at the origin, on the ground (%s)" % str(box))
+	check(b.transform == xf and ed.model.position == Vector3.ZERO, "its own place untouched (the view's world moved)")
+	check(o in lv.hidden and o.visible and ed.local_out(o) and not ed.local_out(b), "the others hidden from drawing only (their nodes still visible), clicks through them")
+	check(ed._undo.size() == undo_n and JSON.stringify(m.model.layer_info()) == li_was, "nothing for undo or the recipe")
+	var k := InputEventKey.new()
+	k.keycode = KEY_KP_DIVIDE
+	k.pressed = true
+	m._input(k)
+	check(not lv.on and not btn.button_pressed, "Numpad /: global")
+	check(ed.view.world.position == world_was and is_equal_approx(ed.view.yaw, cam_was[0]) and is_equal_approx(ed.view.dist, cam_was[2]) and ed.view.target == cam_was[3], "the view and the camera as they were")
+	check(lv.hidden.is_empty() and not ed.has_meta("local_keep") and not mine.visible and o.visible, "the others back - the one you hid still hidden")
+	m._input(k)
+	check(lv.on, "Numpad / again: local")
+	b.get_parent().remove_child(b)
+	b.free()
+	check(await _wait(func(): return not lv.on, 120), "the object gone: back to global")
+	ed.select_part(o)
+	await tree.process_frame
+	check(lv.enter(), "local on another")
+	m.select("ship", {"size": "trader"}, "athens")
+	check(await _wait(func(): return not lv.on, 120), "another asset: back to global")
+	check(ed.view.world.position == world_was, "the view's world back at its place")
+	m.free()
+
+
+## A part's property changed - typed once, or dragged (changes a frame apart, rebuilds overlapping): the same part
+## (by its asset_part) stays selected through the rebuilds, Properties stays on its properties.
+func test_part_stays_selected_through_property_changes() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	check(await _built(m), "the ship built")
+	var ed: Control = m.model.ed
+	var p: MeshInstance3D = null
+	for b: MeshInstance3D in m.model.base_parts():
+		if b.has_meta("asset_part"):
+			p = b
+			break
+	check(p != null, "a part with its own properties")
+	if p == null:
+		m.free()
+		return
+	var pid := str(p.get_meta("asset_part"))
+	ed.select_part(p)
+	await tree.process_frame
+	await tree.process_frame
+	var head: String = m.props_tab._head.text
+	var d: Array = []
+	for c in m.props_tab._schema:
+		for e in (c[1] as Array):
+			if e is Array and e.size() >= 3 and (e[1] is float or e[1] is int):
+				d = e
+				break
+		if not d.is_empty():
+			break
+	check(not d.is_empty(), "a numeric property of the part (%s)" % head)
+	if d.is_empty():
+		m.free()
+		return
+	var picked := func() -> bool:
+		var s: Array = ed.selected_parts()
+		return s.size() == 1 and is_instance_valid(s[0]) and str((s[0] as Node).get_meta("asset_part", "")) == pid
+	# typed: one change
+	m.props_tab.changed.emit(str(d[0]), float(d[1]) * 1.1 + 0.05)
+	check(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 900), "rebuilt")
+	await tree.process_frame
+	check(picked.call(), "typed: the same part still selected")
+	check(m.props_tab._head.text == head, "Properties still on its properties (%s)" % m.props_tab._head.text)
+	# dragged: changes a few frames apart, the builds overlapping
+	var flicker := false
+	for i in 6:   # (through the panel's own slider, as a drag does: gone from the panel - the part lost - fails)
+		var row: Variant = m.props_tab._rows.get(str(d[0]))
+		check(row != null, "drag step %d: its slider still in the panel" % i)
+		if row == null:
+			break
+		var sl: HSlider = row["slider"]
+		sl.value = sl.value + sl.step * 2.0 if sl.value + sl.step * 2.0 <= sl.max_value else sl.value - sl.step * 2.0
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 120 + 90 * i:   # (a hand's pace: each change's build under way, or shown, when the next comes)
+			await tree.process_frame
+			if m.props_tab._head.text != head:
+				flicker = true
+	check(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 900), "rebuilt after the drag")
+	for f in 3:
+		await tree.process_frame
+		if m.props_tab._head.text != head:
+			flicker = true
+	check(picked.call(), "dragged: the same part still selected")
+	check(m.props_tab._head.text == head and not flicker, "Properties stayed on its properties, no flicker")
+	check(ed.part != null and str(ed.part.get_meta("asset_part", "")) == pid, "ECurves' own selection on it too")
+	ed.dirty = false
+	m.free()
+
+
+## The header's Undo / Redo (after the tools' switcher): the open scene's history - disabled with nothing to take back,
+## the tooltip naming the step; pressed, the step undone / done again. Out of Talos, on a screen with no history: hidden.
+func test_header_undo_redo() -> void:
+	var m := _open(false)
+	check(await _built(m), "built")
+	var ed: Control = m.model.ed
+	var h: Node = m.find_child("TalosTitle", true, false).get_parent()
+	var u := h.get_node_or_null("TalosUndo") as Button
+	var r := h.get_node_or_null("TalosRedo") as Button
+	check(u != null and r != null and u.get_index() == 2 and r.get_index() == 3, "Undo and Redo after the X and the switcher")
+	check(m.find_children("TalosUndo", "", true, false).size() == 1, "one Undo (ECurves' own not brought into the header)")
+	ed._undo.clear()
+	ed._redo.clear()
+	TalosNav.undo_state(h)
+	check(u.visible and u.disabled and r.disabled, "nothing to undo: both disabled")
+	ed.add_primitive("box")
+	var step := str(ed._undo.back()["name"])
+	TalosNav.undo_state(h)
+	check(not u.disabled and r.disabled and u.tooltip_text.contains("Undo: " + step), "a step: Undo names it (%s)" % u.tooltip_text)
+	var mine: Node = ed.part
+	u.pressed.emit()
+	check(not mine.is_inside_tree() and ed._undo.is_empty(), "pressed: undone")
+	check(not r.disabled and r.tooltip_text.contains("Redo: " + step) and u.disabled, "Redo names it, Undo has nothing left")
+	r.pressed.emit()
+	check(mine.is_inside_tree() and not u.disabled, "Redo: done again")
+	ed.dirty = false
+	m.free()
+	var box := VBoxContainer.new()
+	tree.root.add_child(box)
+	var hh: HBoxContainer = TalosNav.header("PATCH NOTES", "", Color.WHITE)[0]
+	box.add_child(hh)
+	await tree.process_frame
+	TalosNav.undo_state(hh)
+	check(not (hh.get_node("TalosUndo") as Control).visible and not (hh.get_node("TalosRedo") as Control).visible, "no history: no Undo, no Redo")
+	box.free()
+
+
+## (2026-12-10 playtest) Leaving with unsaved modelling: ECurves asks (Morpheas shows its modelling for the question) -
+## Stay puts Morpheas back as it was (the generator's focus, its header), not left on the modelling; and in Object mode A
+## picks every object shown, Alt+A none (as Blender's).
+func test_unsaved_stay_and_object_select_all() -> void:
+	var m := _open(false)
+	check(await _built(m), "built")
+	var ed: Control = m.model.ed
+	m.focus("code")
+	ed.add_primitive("box")
+	ed.add_primitive("sphere")
+	check(ed.dirty, "a change of yours")
+	var left := [false]
+	m.guard(func(): left[0] = true)
+	await tree.process_frame
+	check(m.model.stage == "model", "the question asked over the modelling")
+	var stay: Button = null
+	for b in m.find_children("*", "Button", true, false):
+		if (b as Button).text == "Stay" and (b as Button).is_visible_in_tree():
+			stay = b
+	check(stay != null, "Stay offered")
+	if stay:
+		stay.pressed.emit()
+	await tree.process_frame
+	check(not left[0] and m.model.stage == "code", "Stay: still here, the focus as it was (%s)" % m.model.stage)
+	# Object mode: A all, Alt+A none.
+	var k := InputEventKey.new()
+	k.keycode = KEY_A
+	k.physical_keycode = KEY_A
+	k.pressed = true
+	check(ed._plain_key(k), "A taken in Object mode")
+	var shown: Array = ed.parts().filter(func(q): return q.is_visible_in_tree() and not ed.curve_tools.locked(q))
+	check(ed.selected_parts().size() == shown.size() and shown.size() >= 2, "A: every object shown picked (%d of %d)" % [ed.selected_parts().size(), shown.size()])
+	k.alt_pressed = true
+	check(ed._plain_key(k), "Alt+A taken")
+	check(ed.selected_parts().is_empty() and ed.part == null, "Alt+A: none")
+	# Another asset opened over unsaved work: asked before anything switches - Stay leaves the asset, its code and its
+	# scene as they were (the build used to replace the scene's base under your objects).
+	var was_id := str(m.adapter.get("id", ""))
+	var was_parts: int = ed.parts().size()
+	var other := "flora" if was_id != "flora" else "fauna"
+	m.select(other)
+	await tree.process_frame
+	stay = null
+	for b in m.find_children("*", "Button", true, false):
+		if (b as Button).text == "Stay" and (b as Button).is_visible_in_tree():
+			stay = b
+	check(stay != null and str(m.adapter.get("id", "")) == was_id, "asked first, nothing switched (%s)" % str(m.adapter.get("id", "")))
+	if stay:
+		stay.pressed.emit()
+	await tree.process_frame
+	check(str(m.adapter.get("id", "")) == was_id and str(m.model.base_info().get("adapter", "")) == was_id and ed.parts().size() == was_parts and ed.dirty,
+		"Stay: the same asset, its scene and your work kept (%s, %d parts)" % [m.adapter.get("id"), ed.parts().size()])
+	ed.dirty = false
+	await _wait(func(): return m._task < 0 and not m._want, 600)
+	m.free()

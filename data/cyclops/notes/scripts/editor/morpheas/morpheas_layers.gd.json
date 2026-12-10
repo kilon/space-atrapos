@@ -1,0 +1,278 @@
+{
+ "file": {
+  "role": "Morpheas's Tools > Layers (since 2026-12-09, in place of the recipe's steps list): the selected object's layers, top first - the ECurve objects made from it over its base (the part as the generator's code makes it). The top layer that's on shows; with two or more on, a morph slider mixes them. Right-click: Convert to ECurve object, Delete layer, Revert back to procedural, Revert back to default, Move up / down; drag to reorder. Made by path from Morpheas._layers_tab (no class name).",
+  "principles": "- The state is data, not nodes: the scene's layer record (MorpheasModel.layer_info()[\"layers\"]: {part path: {order (bottom first, \"\" the base), off, morph}}), saved with the recipe - so the game (Recipes.apply_layer / morph_part) shows what Morpheas shows.\n- Whether the base shows is the record's `taken` list, the same one the rest of the layer uses.\n- Every change is one of ECurves' undo steps (`_change`, `delete_layer`); the morph slider only marks the model changed.\n- The slow part of a morph (matching vertices to each layer's surface - LayerMorph) runs on a worker once per change of the layers; moving the slider just weighs blend shapes.\n- Morphs are drawn beside the model, never in it, so they're never saved as geometry.",
+  "change": "- A new menu entry: a MENU_ id, an item in `_on_mouse`, a branch in `_on_menu`.\n- A new field in the record: default it in `record`, keep it through Recipes.to_json / normalized, and use it in Recipes.morph_part so the game agrees.\n- Live: no member variables added to this script while it runs in a session (metas or children instead).\n- tests/test_morpheas.gd's test_layers_tool covers it."
+ },
+ "blocks": {
+  "const LM_PATH": {
+   "hash": "300e139aef91",
+   "role": "The tool's constants: the morph math's script path (LayerMorph, loaded by path), the right-click menu's ids, and how often the morphs shown are checked against their layers (CHECK_EVERY, seconds).",
+   "change": "Menu ids are only matched in `_on_menu`; add new ones at the end. A shorter CHECK_EVERY notices layer edits sooner at a small per-frame cost."
+  },
+  "var m": {
+   "hash": "3b9becff3a90",
+   "role": "The tool's state: Morpheas (`m`), its controls (the tree, the head line, the morph row, slider and value, the menu), the signature of what's shown (`_sig`), the object shown (`_obj`), the layer the menu was opened on, the check timer, and the morph jobs running on workers (base path -> {task, out, sig, xf}).",
+   "change": "Don't add members while the tool is alive in a session (live coding) - keep new state in metas. `_sig` set to \"\" forces the list to be rebuilt next frame."
+  },
+  "func setup": {
+   "hash": "dab2b964a820",
+   "role": "Builds the tab: the LAYERS heading, the head line, the layer tree, the morph row, the buttons that take the saved asset into the game, and the right-click menu.",
+   "how": "A one-column Tree (root hidden, row select, right-click selects) with its button, mouse and drag forwarding wired; an HSlider 0..1; LayersSpawn and LayersGenLayer call the steps panel's `_spawn` / `_toggle_layer` (kept out of sight since the steps list went). Joins group `live_settle` so LiveLink waits for its workers before a hot reload.",
+   "why": "The steps panel is gone from view, but its ways into the game (spawn the asset, apply it as a generator's layer) still belong to the recipe - they moved here.",
+   "change": "Node names (LayerTree, MorphSlider, LayersSpawn...) are what tests and the tutorial find; keep them."
+  },
+  "func _ed": {
+   "hash": "752b4b88a9d7",
+   "role": "The ECurves editor Morpheas hosts, or null when it isn't there.",
+   "how": "Checks Morpheas, its model helper and the editor are all still valid.",
+   "why": "The tab outlives rebuilds of what it reads; every action starts here and bails out cleanly.",
+   "change": "Use it instead of reaching into `m.model.ed` directly."
+  },
+  "func object": {
+   "hash": "c286e2651f37",
+   "role": "The object whose layers are shown: the selected generator's part, the part an ECurve layer was made from when the layer is picked, or an object of yours.",
+   "how": "Walks the selected parts: a base part is itself; otherwise MorpheasModel.source_of, else the part whose record names it (`_owner_by_record`), else the part itself. With nothing selected it keeps the last object while it's still in the model.",
+   "why": "Picking a layer in the viewport should still show its object's whole stack; keeping the last one stops the list flickering empty during a conversion's swap or a click on empty space.",
+   "change": "The order of the checks decides which object a layer belongs to - source_of first, the record second."
+  },
+  "func _owner_by_record": {
+   "hash": "122e24de9b9c",
+   "role": "The generator's part whose record lists node `p` as one of its layers.",
+   "how": "Looks through every record's `order` for `p`'s name and returns that path's node in the build if it's a base part.",
+   "why": "A layer saved and loaded again has no source_of link; the record is what still ties it to its base.",
+   "change": "Layers are matched by node name - renaming an ECurve layer outside the tool loses the link."
+  },
+  "func _path": {
+   "hash": "98f9532af6fc",
+   "role": "Base part `b`'s path in the generator's build, \"\" when it isn't one.",
+   "how": "Requires a base part inside the placed build root; the path is relative to that root.",
+   "why": "Records are keyed by these paths - the same ones the layer's other records (taken, moved...) use, so the game finds them again.",
+   "change": "An empty path means \"not a generator's part\": callers skip records for it."
+  },
+  "func record": {
+   "hash": "12692f37e312",
+   "role": "Object `b`'s record ({order, off, morph}), made when missing and kept in step with what's in the scene.",
+   "how": "Takes the saved record (or a default with just the base), keeps the names that still have an ECurve layer, puts the base back at the bottom if it went missing, appends layers made since on top, drops `off` names that are gone, and stores it in the layer info only when it says something beyond the default.",
+   "why": "Layers can be made or deleted by other tools (ECurves' convert, undo); healing the record on every read means the list is never out of date and empty records aren't saved.",
+   "change": "Returns the stored dictionary itself - edits to it change the record (that's how `_change` works). Objects of your own (no path) get a throwaway default."
+  },
+  "func _copies": {
+   "hash": "2f86d7315b69",
+   "role": "Object `b`'s ECurve layers by name: those its record names and those made from it.",
+   "how": "Filters MorpheasModel.layer_parts() by name in `named` or source_of == `b`.",
+   "why": "Both links are needed - source_of for layers made this session, names for ones loaded from a file.",
+   "change": "Empty for anything not a base part."
+  },
+  "func layer_node": {
+   "hash": "6da3cbd4dd77",
+   "role": "The node of layer `n` of object `b` (\"\" is the base itself).",
+   "how": "The base is `b`; others are looked up through `_copies` by name.",
+   "why": "One call for the menu, the clicks and the morph to reach a layer's node.",
+   "change": "Returns null for a name with no node (deleted, not loaded)."
+  },
+  "func layers": {
+   "hash": "4ef6f5226932",
+   "role": "The selected object's layers for the list, top first: [{name, title, base, on, shown}].",
+   "how": "Walks the record's order backwards; the base is titled \"Base - <name>\"; `shown` marks the top layer that's on (`_top`).",
+   "why": "The order is stored bottom first (like a stack); the list shows it top first, like a layer panel.",
+   "change": "Anything the list rows need goes into these dictionaries."
+  },
+  "func _top": {
+   "hash": "6c3f20676158",
+   "role": "The top layer that's on: its name (\"\" the base), or null when all are off.",
+   "how": "Scans the order from the top for the first name not in `off`.",
+   "why": "That's the layer shown when there's no morph.",
+   "change": "Static - works on any record."
+  },
+  "func _on": {
+   "hash": "f4e3b9acaff4",
+   "role": "The layers that are on, bottom first.",
+   "how": "The order without the names in `off`.",
+   "why": "The morph mixes exactly these, the first being the topology.",
+   "change": "Keep it in step with Recipes.morph_part, which filters the same way."
+  },
+  "func _process": {
+   "hash": "e641a99a8102",
+   "role": "Keeps the tab current: rebuilds the list when the object or its record changes, checks the morphs every CHECK_EVERY seconds, keeps the generator-layer button in step, and collects finished morph jobs.",
+   "how": "A signature of the object's id, order, off and morph is compared with `_sig`; the timer drives `check_morphs` and the LayersGenLayer button's visibility (only when the recipe has a layer target) and pressed state; `_poll_jobs` runs every frame.",
+   "why": "Selection and layers change from many places (viewport, undo, other tools); polling a cheap signature is simpler than wiring every one.",
+   "change": "Keep the per-frame part cheap - heavy work goes in the timed branch or on a worker."
+  },
+  "func _show": {
+   "hash": "4bbe76e7cfe8",
+   "role": "Builds the list again from the record: a row a layer, its icon, its eye, its colour (accent for the one showing, dim when off), and the morph row.",
+   "how": "Clears the Tree, fills it from `layers()` with each row's name in its metadata; the morph row shows only with two or more layers on, its slider set without a signal.",
+   "why": "A full rebuild is simple and the list is short.",
+   "change": "Row metadata is the layer's name - the clicks, menu and drags read it."
+  },
+  "func apply": {
+   "hash": "ade139f029d7",
+   "role": "Shows object `b`'s layers as its record says: the top one on visible and the others hidden - or, with a morph under 1 and two or more on, all hidden and the morph drawn instead.",
+   "how": "Sets each ECurve layer's and the base's visibility; the base hidden means its path is in the layer's `taken` (with meta `morpheas_taken` and a match key recorded), shown means taken out of it. Then checks the morphs and refreshes ECurves' parts list and view.",
+   "why": "Using `taken` for a hidden base is what makes the game leave the generator's part out too, through the existing layer record.",
+   "change": "Called by every change through `put` - don't change visibility elsewhere or the record and the view disagree."
+  },
+  "func _change": {
+   "hash": "dd78bf7cfc37",
+   "role": "A change to object `b`'s record as one ECurves undo step.",
+   "how": "Runs `change` on the record to learn the after state, puts the record back as it was, then registers a step whose do / undo write the after / before copy into the layer info and `apply` it.",
+   "why": "The edit itself happens inside the step, so undo and redo go through the same path as the first time.",
+   "change": "`change` gets the live record dictionary - mutate it, don't replace it."
+  },
+  "func set_on": {
+   "hash": "7617f2ca596a",
+   "role": "Layer `n` of the selected object on or off (its eye), as an undo step.",
+   "how": "Through `_change`: adds `n` to or removes it from `off`.",
+   "why": "Turning the top layer off shows the one below - how you compare an edit with the code's original.",
+   "change": "Called from the eye button (`_on_button`)."
+  },
+  "func move_layer": {
+   "hash": "fc44901cec6e",
+   "role": "Moves layer `n` to place `to` in the order (bottom first, 0 the bottom), as an undo step.",
+   "how": "Through `_change`: removes and reinserts the name, clamped to the order's size.",
+   "why": "The order decides which layer shows and which one is the morph's topology.",
+   "change": "Places count bottom first; the list shows top first - `_drop` converts."
+  },
+  "func set_morph": {
+   "hash": "e79bdfa4ea10",
+   "role": "Sets the morph value (0 the bottom layer on, 1 the top one) from the slider.",
+   "how": "Clamps and stores it, updates the value label; crossing 1 (into or out of a morph) re-applies the layers, otherwise only reweighs the drawn morph. Marks the model changed.",
+   "why": "No undo step per slider move - dozens a drag would flood the undo history.",
+   "change": "The 0.999 threshold is shared with `apply`, `check_morphs` and Recipes.morph_part - change all together."
+  },
+  "func convert_base": {
+   "hash": "02ed4089f02b",
+   "role": "Convert to ECurve object: the base part copied and made an ECurve object - a new layer on top; a mesh object of yours is converted in place.",
+   "how": "A base goes through MorpheasModel.make_editable (one undo step); a mesh object through CurveTools.convert_to_ecurves; an ECurve object already just says so.",
+   "why": "The record picks the new layer up on its next read (`record` appends layers made since), so nothing here touches it.",
+   "change": "Returns whether something was made."
+  },
+  "func delete_layer": {
+   "hash": "b182a55aae50",
+   "role": "Deletes ECurve layer `n` - its object and the edges only it used - as one undo step; the base can't be deleted.",
+   "how": "Captures the node's parent and index, the ECurve edge state and the record before / after; doing removes the node, drops its edges and writes the after record; undoing puts the node and edges back and writes the before record.",
+   "why": "Deleting the node and its record entry together keeps them in step through undo.",
+   "change": "The node is kept alive by the undo step (passed in its list), not freed."
+  },
+  "func revert_procedural": {
+   "hash": "250175ecd3a2",
+   "role": "Revert back to procedural: every ECurve layer of the object gone, its base shown with no morph.",
+   "how": "MorpheasModel.revert_to_procedural on the layer, then the record reset to just the base and applied.",
+   "why": "One click back to what the code makes, from any of the object's layers.",
+   "change": "The undo step is MorpheasModel's; the record follows from it."
+  },
+  "func reset_base": {
+   "hash": "c22d1577e85e",
+   "role": "Revert back to default: everything done to the base undone - shown again in the generator's place, its material, no modifiers, its knobs and shape curves at the adapter's defaults - and its ECurve layers deleted first.",
+   "how": "MorpheasModel.revert_to_default on the base part; the record heals itself on the next read (gone layers dropped).",
+   "why": "The way back to exactly what the code makes, for the whole object.",
+   "change": "Only for base parts; the undo steps are MorpheasModel's."
+  },
+  "func _on_button": {
+   "hash": "91b808de67e6",
+   "role": "A click on a row's eye: the layer turned on or off.",
+   "how": "Left button only; reads the row's layer name and flips its place in `off` via `set_on`.",
+   "why": "The eye is the Tree's item button 0 - the only button a row has.",
+   "change": "More row buttons would need their id checked here."
+  },
+  "func _on_mouse": {
+   "hash": "32217f1b3a9c",
+   "role": "A click on a row: left selects the layer's object in ECurves (when it's showing), right opens the menu for that layer.",
+   "how": "The menu is filled per layer: the base gets Convert and Revert back to default (a mesh object of yours just Convert); an ECurve layer Delete and Revert back to procedural; Move up / down with two or more layers. Opened at the mouse.",
+   "why": "Menus show only what makes sense for that layer.",
+   "change": "Add an entry here and its branch in `_on_menu`."
+  },
+  "func _on_menu": {
+   "hash": "644d6ef4122a",
+   "role": "Runs the menu's choice on the layer it was opened on.",
+   "how": "A match on the id; Move up / down shift the layer by one place in the order.",
+   "why": "The layer is remembered in `_menu_layer` because the menu pops up after the click.",
+   "change": "Keep in step with the items `_on_mouse` adds."
+  },
+  "func _drag_data": {
+   "hash": "e478c5b2be0c",
+   "role": "Starts dragging a row: its title as the preview, the layer's name as the data.",
+   "how": "Turns the Tree's in-between drop mode on for the drag.",
+   "why": "Dragging is the quick way to reorder layers.",
+   "change": "The data key `morpheas_layer` is what `_can_drop` accepts."
+  },
+  "func _can_drop": {
+   "hash": "0ccc663356b0",
+   "role": "Accepts only a layer dragged from this list.",
+   "how": "Checks for the `morpheas_layer` key.",
+   "why": "Other drags (files, parts) shouldn't land here.",
+   "change": "-"
+  },
+  "func _drop": {
+   "hash": "fb42a278aea1",
+   "role": "A layer dropped between two others: moved there.",
+   "how": "Works in the list's top-first order: removes the dragged name, finds the row under the drop (after it when dropped in its lower half), inserts, reverses back to bottom first and calls `move_layer`.",
+   "why": "The list shows top first while the record is bottom first.",
+   "change": "Turns the drop mode back off whatever happens."
+  },
+  "func _holder": {
+   "hash": "7f30e3ce7f61",
+   "role": "Where the morphs are drawn: a LayerMorphs node beside the model in its world, made when missing.",
+   "how": "Looks under the model's parent.",
+   "why": "Beside, never inside the model - so saving never writes the morph's mesh.",
+   "change": "Found by name, so a hot reload finds the existing one."
+  },
+  "func morph_node": {
+   "hash": "1bd94746594b",
+   "role": "The drawn morph of base path `path`, or null.",
+   "how": "The holder's MeshInstance3D child whose `layer_path` meta matches.",
+   "why": "One morph a morphing object.",
+   "change": "-"
+  },
+  "func check_morphs": {
+   "hash": "4edea73de74b",
+   "role": "Makes the drawn morphs match the records: removes those no longer wanted and starts a worker for any whose layers changed.",
+   "how": "Wants every record with two or more on and a morph under 1 whose base is in the build; a signature of each layer node's id, mesh and transform decides whether the drawn one is current (then it's just moved and reweighed) or a job is already running for it, else `_start_job`.",
+   "why": "Editing a layer in ECurves changes its mesh; the signature catches that without hooks into ECurves.",
+   "change": "Anything that changes a morph's shape must go into the signature."
+  },
+  "func _start_job": {
+   "hash": "dc75b75561b3",
+   "role": "Works out a morph's matches on a worker: for each of the bottom layer's surfaces, its vertices' nearest points on each layer above, with normals.",
+   "how": "Reads the meshes' arrays on the main thread (bottom surfaces with their materials, each target's triangle surfaces and its transform into the bottom's space); the WorkerThreadPool task builds triangle lists (LayerMorph.tris_of), matches (nearest_points) and normals (normals_of) into `out`.",
+   "why": "Matching is the slow part; reading the meshes first keeps the worker on plain data.",
+   "change": "The task never touches nodes. Its result shape [arrays, material, [[points, normals] per target]] is what `_poll_jobs` reads."
+  },
+  "func _poll_jobs": {
+   "hash": "d77a5715fc7b",
+   "role": "Turns finished matches into a mesh with a blend shape a layer above the bottom, drawn at the bottom layer's place.",
+   "how": "Waits for completed tasks, builds an ArrayMesh in normalized blend shape mode (the bottom's arrays with tangents, UV2, custom, bones and weights cleared; each shape's positions and normals), sets materials, makes or reuses the Morph node and weighs it.",
+   "why": "Blend shapes make the slider instant - the GPU mixes them.",
+   "change": "Arrays cleared here must not be ones blend shapes need; normals are only given when the surface has them."
+  },
+  "func _weigh": {
+   "hash": "e9feb9608e1d",
+   "role": "Sets the drawn morph's blend shape values for the record's morph value.",
+   "how": "LayerMorph.weights over the layers on; shape k gets the weight of layer k+1 (the bottom's is the mesh itself).",
+   "why": "The same weights the game's morph uses, so both look alike.",
+   "change": "Count of shapes and layers on may differ briefly while a job runs - only the common ones are set."
+  },
+  "func busy": {
+   "hash": "fe3b711076c0",
+   "role": "(Tests) Whether a morph is being worked out.",
+   "how": "Any jobs left.",
+   "why": "Tests wait on it before checking the drawn morph.",
+   "change": "-"
+  },
+  "func live_settle": {
+   "hash": "1fc70c379c58",
+   "role": "(LiveLink, before a hot reload) waits for the morph jobs and forgets them; the next check makes them again.",
+   "how": "Waits for each task, clears `_jobs`.",
+   "why": "Reloading a script a worker is running crashes the game.",
+   "change": "Called through the `live_settle` group joined in `setup`."
+  },
+  "func _exit_tree": {
+   "hash": "c4bcaee9a4c6",
+   "role": "Waits for the morph jobs when the tab leaves the tree.",
+   "how": "Waits for each task, clears `_jobs`.",
+   "why": "Every worker task must be waited for.",
+   "change": "-"
+  }
+ }
+}

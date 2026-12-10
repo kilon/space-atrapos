@@ -675,16 +675,32 @@ static func vent(d: Design, h: Hull, z: float, t: float, w: float, ht: float, mi
 			d.core.box(Vector3(ht * 0.9, 0.05, 0.05), g * Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3.ZERO), EmpireKit.STEEL)
 
 
-## A manoeuvring thruster: a block on the skin, four small nozzles.
+## A manoeuvring thruster: a block on the skin, its small nozzles each firing one way - up or down (lifting or sinking
+## the ship: the block's on its upper or lower half), out to its side (pushing it the other way), and fore and aft
+## along the skin. Each nozzle that pushes it up, down or sideways is noted in the layout ("rcs": [where its mouth is,
+## the way it fires (its exhaust's), its size]...) - ship_thrusters.gd lights them as the ship lifts, sinks, slides
+## or turns.
 static func rcs(d: Design, h: Hull, z: float, t: float, s := 0.35, mirror := true) -> void:
 	s *= float(d.p("thruster_size"))
+	if not d.lay.has("rcs"):
+		d.lay["rcs"] = []
 	for tt in ([t, 1.0 - t] if mirror else [t]):
 		var f := frame(h, z, tt)
 		d.core.box(Vector3(s, s * 0.5, s * 1.2), f.translated_local(Vector3(0, s * 0.2, 0)), EmpireKit.STEEL)
-		for dir: Vector3 in [Vector3(1, 0.5, 0), Vector3(-1, 0.5, 0), Vector3(0, 0.5, 1), Vector3(0, 0.5, -1)]:
-			var a := f * Vector3(dir.x * s * 0.35, s * 0.3, dir.z * s * 0.45)
-			var b := f * Vector3(dir.x * s * 0.75, s * 0.55, dir.z * s * 0.9)
+		for dir: Vector3 in [Vector3(0, 0.5, 1), Vector3(0, 0.5, -1)]:   # (fore and aft, along the skin)
+			var a := f * Vector3(0, s * 0.3, dir.z * s * 0.45)
+			var b := f * Vector3(0, s * 0.55, dir.z * s * 0.9)
 			d.core.cyl(a, b, s * 0.1, s * 0.17, EmpireKit.IRON, 8)
+		var nr := f.basis.y
+		var c := f * Vector3(0, s * 0.35, 0)
+		for w: Vector3 in [Vector3(0, signf(nr.y) if absf(nr.y) > 0.2 else 0.0, 0), Vector3(signf(nr.x) if absf(nr.x) > 0.2 else 0.0, 0, 0)]:
+			if w == Vector3.ZERO:
+				continue
+			var a := c + w * s * 0.2
+			var b := c + w * s * 0.62
+			d.core.cyl(a, b, s * 0.12, s * 0.2, EmpireKit.IRON, 8)
+			d.core.cyl(b - w * s * 0.06, b - w * s * 0.01, s * 0.1, s * 0.1, EmpireKit.STEEL, 8)   # (its throat: dark till it fires)
+			(d.lay["rcs"] as Array).append([b, w, s * 0.2])
 
 
 ## A hatch on the skin: a raised panel, hinges, a handle - `w` along, `ht` round.
@@ -1833,3 +1849,189 @@ static func _painted(d: Design, zone_of: Callable) -> Callable:
 			1: return EmpireKit.MAIN
 			2: return EmpireKit.MAIN if int(floor(z * 8.0)) % 2 == 0 else EmpireKit.ACCENT
 		return EmpireKit.IRON
+
+
+# --- Hull shapes, engine clusters, outrigger pods ------------------------------------------------------
+
+## The kinds of hull a fuselage is lofted in (`body`): "round" an oval tube; "lens" flat and wide (a manta's, a disc's:
+## a low rounded body, a thin rim drawn out round its flanks to a sharp edge - RIMS); "box" squared (a hauler's spine of
+## containers, a block of stone); "facet" angular (a ridge along its back, flat sloping sides, a flat keel - its faces
+## cut flat); "bulb" near spherical (a pod, an amphora, a beehive tomb: round every way, a short nose); "wedge" a flat
+## delta (a ridged body widening aft, its rim drawn out to a delta's sharp edges). Each a design's main body - its rooms
+## fitted inside it (TraderInteriorLook: standing room under its skin, its flanks near upright at a man's height).
+const PROFILES := ["round", "lens", "box", "facet", "bulb", "wedge"]
+## Each kind's sections for a small ship (unit space: [z, half width, top, bottom, middle, how square its upper half,
+## its lower half]) - a big one's are these made wider and taller (BIG_GROW: half width, top, bottom).
+const BODIES := {
+	"round": [[-1.0, 0.012, 0.0, -0.022, -0.01, 2.2, 2.2], [-0.9, 0.042, 0.03, -0.05, -0.01, 2.4, 2.4], [-0.7, 0.088, 0.088, -0.092, 0.0, 3.0, 3.0],
+		[-0.42, 0.126, 0.134, -0.114, 0.01, 3.0, 3.0], [0.1, 0.142, 0.138, -0.118, 0.01, 3.0, 3.0], [0.55, 0.13, 0.132, -0.114, 0.01, 3.0, 3.0],
+		[0.8, 0.1, 0.12, -0.108, 0.01, 3.0, 3.0]],
+	"lens": [[-1.0, 0.02, 0.006, -0.02, -0.01, 2.0, 2.0], [-0.88, 0.075, 0.045, -0.055, -0.005, 2.2, 2.4], [-0.66, 0.15, 0.1, -0.094, 0.0, 2.5, 2.8],
+		[-0.36, 0.2, 0.135, -0.114, 0.01, 2.6, 3.0], [0.1, 0.22, 0.142, -0.12, 0.01, 2.6, 3.0], [0.5, 0.2, 0.136, -0.116, 0.01, 2.6, 3.0],
+		[0.8, 0.15, 0.124, -0.11, 0.01, 2.6, 3.0]],
+	"box": [[-1.0, 0.03, 0.0, -0.06, -0.03, 2.2, 2.6], [-0.9, 0.085, 0.045, -0.1, -0.02, 3.0, 5.0], [-0.74, 0.125, 0.085, -0.116, 0.0, 4.5, 8.0],
+		[-0.45, 0.152, 0.142, -0.12, 0.01, 9.0, 10.0], [0.2, 0.158, 0.146, -0.122, 0.01, 9.0, 10.0], [0.6, 0.154, 0.14, -0.12, 0.01, 9.0, 10.0],
+		[0.8, 0.142, 0.136, -0.116, 0.01, 8.0, 9.0]],
+	"facet": [[-1.0, 0.02, 0.012, -0.035, -0.02, 1.4, 2.0], [-0.88, 0.07, 0.095, -0.085, -0.015, 1.75, 3.5], [-0.66, 0.145, 0.185, -0.115, 0.0, 1.75, 4.5],
+		[-0.36, 0.185, 0.24, -0.12, 0.01, 1.75, 4.5], [0.1, 0.195, 0.247, -0.122, 0.01, 1.75, 4.5], [0.55, 0.175, 0.237, -0.118, 0.01, 1.75, 4.5],
+		[0.8, 0.14, 0.21, -0.11, 0.01, 1.8, 4.0]],
+	"bulb": [[-1.0, 0.02, 0.02, -0.02, 0.0, 2.0, 2.0], [-0.92, 0.1, 0.1, -0.09, 0.0, 2.0, 2.0], [-0.76, 0.19, 0.19, -0.17, 0.01, 2.0, 2.0],
+		[-0.5, 0.26, 0.26, -0.22, 0.01, 2.0, 2.2], [-0.15, 0.28, 0.28, -0.23, 0.01, 2.0, 2.4], [0.25, 0.25, 0.25, -0.21, 0.01, 2.0, 2.6],
+		[0.58, 0.18, 0.19, -0.16, 0.01, 2.2, 2.8], [0.8, 0.12, 0.135, -0.116, 0.01, 2.4, 3.0]],
+	"wedge": [[-1.0, 0.012, 0.01, -0.012, 0.0, 1.5, 2.0], [-0.85, 0.06, 0.095, -0.055, 0.0, 1.75, 2.5], [-0.6, 0.12, 0.165, -0.094, 0.005, 1.75, 3.0],
+		[-0.3, 0.17, 0.225, -0.116, 0.01, 1.75, 3.5], [0.1, 0.2, 0.237, -0.12, 0.01, 1.75, 3.5], [0.5, 0.22, 0.229, -0.116, 0.01, 1.8, 3.5],
+		[0.8, 0.21, 0.205, -0.108, 0.01, 1.85, 3.0]],
+}
+## The flat kinds' rims (`rim`): how far out past the skin (x the ship's half length) along it ([z, out]... unit space) -
+## a disc's edge round a lens, a delta's widening aft.
+const RIMS := {
+	"lens": [[-0.9, 0.0], [-0.7, 0.06], [-0.4, 0.13], [0.0, 0.16], [0.4, 0.14], [0.66, 0.08], [0.8, 0.0]],
+	"wedge": [[-0.9, 0.0], [-0.6, 0.05], [-0.3, 0.1], [0.1, 0.16], [0.5, 0.2], [0.72, 0.2], [0.8, 0.12]],
+}
+const BIG_GROW := [1.55, 1.13, 1.1]
+## The kinds lofted with cut faces (flat shading, fewer points round): their ring.
+const FACETED := {"facet": 16, "wedge": 16}
+
+
+## A body of kind `kind` (PROFILES) - its sections (unit space), small or `big`; `w`, `hh` its width and height (x the
+## kind's), `nose` how far forward its full sections reach (under 1: blunter - the sections ahead of the middle drawn
+## back toward it; over 1: finer).
+static func body(kind: String, big: bool, w := 1.0, hh := 1.0, nose := 1.0) -> Array:
+	var src: Array = BODIES.get(kind, BODIES["round"])
+	var out: Array = []
+	for s: Array in src:
+		var e := s.duplicate()
+		var z := float(s[0])
+		if nose != 1.0 and z < 0.0 and z > -1.0:   # (the forward sections drawn on along the nose: a blunt bow, a fine one)
+			e[0] = -pow(-z, nose)
+		e[1] = float(s[1]) * w * (BIG_GROW[0] if big else 1.0)
+		e[2] = float(s[2]) * hh * (BIG_GROW[1] if big else 1.0)
+		e[3] = float(s[3]) * hh * (BIG_GROW[2] if big else 1.0)
+		out.append(e)
+	return out
+
+
+## The fuselage's options for a body of kind `kind`: faceted kinds' fewer points and flat faces.
+static func body_opts(kind: String, opts := {}) -> Dictionary:
+	var o := opts.duplicate()
+	if FACETED.has(kind):
+		o["ring"] = int(o.get("ring", FACETED[kind]))
+		o["flat"] = true
+	return o
+
+
+## A cluster of main engines - `n` of them round `c` (x, y: the cluster's middle, m), laid out as `how` says: "row"
+## (side by side), "stack" (one over another), "grid" (two rows), "ring" (round its middle), "tri" (one over a pair - a
+## triangle; more: a ring), "fan" (a row bowed down at its ends). Their places, `r` their radius: [Vector2...].
+static func cluster(how: String, n: int, c: Vector2, r: float) -> Array:
+	var gap := r * 2.25
+	var out: Array = []
+	match how:
+		"stack":
+			for i in n:
+				out.append(c + Vector2(0, (i - (n - 1) * 0.5) * gap))
+		"grid":
+			var cols := int(ceil(n / 2.0))
+			for i in n:
+				var row := i / cols
+				var col := i % cols
+				var in_row := cols if row == 0 else n - cols
+				out.append(c + Vector2((col - (in_row - 1) * 0.5) * gap, (0.5 - row) * gap))
+		"ring", "tri":
+			if n <= 2:
+				return cluster("row", n, c, r)
+			var R := gap * 0.5 / sin(PI / n)
+			for i in n:
+				var a := TAU * i / n
+				out.append(c + Vector2(sin(a), cos(a)) * R)
+		"fan":
+			for i in n:
+				var f := (i - (n - 1) * 0.5)
+				out.append(c + Vector2(f * gap, -absf(f) * absf(f) * gap * 0.18))
+		_:
+			for i in n:
+				out.append(c + Vector2((i - (n - 1) * 0.5) * gap, 0))
+	return out
+
+
+## An outrigger engine pod: a long nacelle from z0 (its front - a lit intake cap) to z1 (its nozzle), its axis through
+## (x, y), radius r - a cowl in `zone` banded in `band`, a ribbed radiator along its after half, the nozzle's lit throat.
+## Held off the hull on pylons (the design's: EmpireHulls). An engine of the layout (its glow) and a pod ("pods").
+static func pod(d: Design, x: float, y: float, z0: float, z1: float, r: float, zone: int, band := EmpireKit.ACCENT, tone := EmpireKit.LAMP_BLUE) -> void:
+	var was := d.cur
+	r *= float(d.p("engine_size"))
+	x += signf(x) * float(d.p("mirror_gap", 0.0)) * d.S
+	var L := z1 - z0
+	var eid := "engines#%d" % (d.lay["engines"] as Array).size()
+	d.use(eid)
+	d.joint("hull", eid, Vector3(x, y, z0), Vector3.BACK, Vector3.UP)
+	var m := d.core
+	var seg := int(d.p("engine_sides", 20))
+	# (the front: a lit cap in a gold ring - its intake glowing)
+	lathe(m, x, y, [[z0, 0.0, EmpireKit.LAMP], [z0 + L * 0.015, r * 0.55, EmpireKit.LAMP], [z0 + L * 0.045, r * 0.86, EmpireKit.LAMP],
+		[z0 + L * 0.06, r * 0.9, EmpireKit.GOLD], [z0 + L * 0.075, r * 1.02, EmpireKit.GOLD], [z0 + L * 0.09, r * 1.0, zone]], seg, tone)
+	# (the cowl: long, a band, a waist, the radiator's ribs, the nozzle)
+	var prof: Array = [[z0 + L * 0.09, r * 1.0, zone], [z0 + L * 0.3, r * 1.0, zone], [z0 + L * 0.3, r * 1.04, band], [z0 + L * 0.36, r * 1.04, band],
+		[z0 + L * 0.36, r * 0.96, zone], [z0 + L * 0.52, r * 0.92, zone]]
+	var ribs := 6
+	for k in ribs:
+		var za := z0 + L * (0.52 + 0.3 * k / ribs)
+		var zb := z0 + L * (0.52 + 0.3 * (k + 0.55) / ribs)
+		prof.append_array([[za, r * 1.02, EmpireKit.STEEL], [zb, r * 1.02, EmpireKit.STEEL], [zb, r * 0.93, EmpireKit.IRON], [z0 + L * (0.52 + 0.3 * (k + 1) / ribs), r * 0.93, EmpireKit.IRON]])
+	prof.append_array([[z0 + L * 0.84, r * 1.0, zone], [z1 - L * 0.06, r * 1.0, zone], [z1 - L * 0.05, r * 0.95, EmpireKit.IRON], [z1, r * 0.86, EmpireKit.IRON],
+		[z1, r * 0.74, EmpireKit.IRON], [z1 - L * 0.05, r * 0.5, EmpireKit.IRON], [z1 - L * 0.055, r * 0.44, EmpireKit.LAMP], [z1 - L * 0.06, r * 0.38, EmpireKit.IRON], [z1 - L * 0.07, 0.0, EmpireKit.IRON]])
+	lathe(m, x, y, prof, seg, EmpireKit.LAMP_BLUE)
+	# (fins along its back and belly, aft: its radiators)
+	for sy in [-1.0, 1.0]:
+		m.box(Vector3(r * 0.06, r * 0.5, L * 0.22), Transform3D(Basis.IDENTITY, Vector3(x, y + sy * r * 1.15, z0 + L * 0.66)), EmpireKit.IRON)
+	(d.lay["engines"] as Array).append([x, y, z1 - L * 0.04, r * 0.8])
+	if not d.lay.has("pods"):
+		d.lay["pods"] = []
+	(d.lay["pods"] as Array).append([Vector3(x, y, z0), Vector3(x, y, z1), r])
+	d.use(was)
+
+
+## A flat kind's rim (RIMS: `kind`'s, or `prof` - [[z, out]...] unit space): a thin blade drawn out of both flanks at
+## height `y` (m; INF its widest line), `t` thick at its root (m) thinning to a sharp edge, its root a little into the
+## skin - the ship's flat silhouette round a body with standing room inside. `skip`: [[z from, z to]...] (m) where it's
+## left off (a cargo hatch's way). `ids`: each flank's a part of its own ([right's, left's]; [] as drawn).
+static func rim(d: Design, h: Hull, kind: String, k: float, t: float, zone: int, edge: int, y := INF, skip := [], ids := [], prof := []) -> void:
+	var src: Array = prof if not prof.is_empty() else RIMS.get(kind, [])
+	if src.is_empty() or k <= 0.0:
+		return
+	var was := d.cur
+	var runs: Array = [[]]
+	var n := 40
+	var za := float(src[0][0]) * d.S
+	var zb := float(src[src.size() - 1][0]) * d.S
+	for i in n + 1:
+		var z := lerpf(za, zb, float(i) / n)
+		var out := 0.0
+		for j in src.size() - 1:
+			var a: Array = src[j]
+			var b: Array = src[j + 1]
+			if z >= float(a[0]) * d.S and z <= float(b[0]) * d.S:
+				var f := smoothstep(0.0, 1.0, (z - float(a[0]) * d.S) / maxf((float(b[0]) - float(a[0])) * d.S, 1e-4))
+				out = lerpf(float(a[1]), float(b[1]), f) * d.S * k
+		var off := false
+		for sk: Array in skip:
+			if z > float(sk[0]) and z < float(sk[1]):
+				off = true
+		if off:
+			if not (runs.back() as Array).is_empty():
+				runs.append([])
+			continue
+		var s := h.sec(z)
+		var yy := float(s["mid"]) if y == INF else clampf(y, float(s["bot"]) + 0.05, float(s["top"]) - 0.05)
+		var x0 := h.hw_at(z, yy)
+		var root := minf(t * 0.6, 0.25)   # (into the skin)
+		var w := maxf(out, 0.02) + root
+		(runs.back() as Array).append([Vector3(x0 - root + w * 0.5, yy, z), Vector3(w * 0.5, 0, 0), t * clampf(out / maxf(0.05 * d.S * k, 0.01), 0.25, 1.0)])
+	for side in [1.0, -1.0]:
+		if not ids.is_empty():
+			d.use(ids[0 if side > 0.0 else 1])
+		for r: Array in runs:
+			if r.size() < 2:
+				continue
+			blade(d.core, r if side > 0.0 else mirrored(r), zone, edge, [], 0.8)
+	d.use(was)

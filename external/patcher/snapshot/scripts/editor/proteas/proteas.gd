@@ -35,6 +35,24 @@ var _check_text := ""
 var _typed := -1.0
 
 
+## (The header's Undo / Redo - TalosNav) The open file's own history (its code editor's).
+func undo_steps() -> Array:
+	var c: CodeEdit = code.edit() if code else null
+	return ["typing" if c and c.has_undo() else null, "typing" if c and c.has_redo() else null]
+
+
+func undo() -> void:
+	var c: CodeEdit = code.edit() if code else null
+	if c:
+		c.undo()
+
+
+func redo() -> void:
+	var c: CodeEdit = code.edit() if code else null
+	if c:
+		c.redo()
+
+
 func _ready() -> void:
 	_build()
 	var ix := index
@@ -56,11 +74,11 @@ func _build() -> void:
 	header.name = "Header"
 	header.add_theme_constant_override("separation", 4)
 	_note = hd[1]
-	header.add_child(_icon("New script", "new", "Ctrl+N", "A new GDScript file in the folder of the file shown (or scripts/): named, made from a\nsmall template, opened here.", new_script))
+	header.add_child(_icon("New script", "new", Keybinds.ref("talos_new"), "A new GDScript file in the folder of the file shown (or scripts/): named, made from a\nsmall template, opened here.", new_script))
 	header.add_child(_icon("Revert", "reload", "", "Drops the unsaved edits of the file shown: back to it as saved.", func(): if code.current != "": code.revert(); _say("reverted")))
 	header.add_child(_icon("Check", "accept", "", "Checks the file shown with GDScript's own compiler now (it's checked as you type too):\nits problems marked in the gutter and listed under the code.", func(): _check_now(code.current)))
 	var sv := UI.button("", save, 14)
-	EditorIcons.dress(sv, "save", EditorIcons.tip("Save", "Ctrl+S", "Writes the file shown - into the game, or your mod in the Mod Editor. The running game\nhot reloads it."), "Save")
+	EditorIcons.dress(sv, "save", EditorIcons.tip("Save", Keybinds.ref("talos_save"), "Writes the file shown - into the game, or your mod in the Mod Editor. The running game\nhot reloads it."), "Save")
 	sv.focus_mode = FOCUS_NONE
 	header.add_child(EditorIcons.compact(sv, 6))
 	col.add_child(header)
@@ -126,7 +144,7 @@ func _build() -> void:
 	_find.name = "FindInFiles"
 	_find.placeholder_text = "Find in files"
 	_find.add_theme_font_size_override("font_size", 14)
-	_find.tooltip_text = EditorIcons.tip("Find in files", "Ctrl+Shift+F", "Searches every script and shader of the game (Enter). Click a result to open it there.")
+	_find.tooltip_text = EditorIcons.tip("Find in files", Keybinds.ref("code_find_files"), "Searches every script and shader of the game (Enter). Click a result to open it there.")
 	_find.text_submitted.connect(find_in_files)
 	search.add_child(_find)
 	_find_results = ItemList.new()
@@ -136,7 +154,7 @@ func _build() -> void:
 	_find_results.item_clicked.connect(func(i, _a, _b): _goto(_find_results.get_item_metadata(i)))
 	search.add_child(_find_results)
 	_dock.add_child(search)
-	_dock.set_tab_tooltip(1, EditorIcons.tip("Search", "Ctrl+Shift+F", "Find in files: every script and shader of the game."))
+	_dock.set_tab_tooltip(1, EditorIcons.tip("Search", Keybinds.ref("code_find_files"), "Find in files: every script and shader of the game."))
 	if not embedded:
 		UI.scale_fonts(col, "menu", 1.15)
 
@@ -438,13 +456,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if k.echo:
 		return
-	if k.ctrl_pressed and k.keycode == KEY_S:
+	if Keybinds.pressed(k, "talos_save"):   # (Keybinds' actions - Settings > Controls)
 		get_viewport().set_input_as_handled()
 		save()
-	elif k.ctrl_pressed and k.keycode == KEY_N:
+	elif Keybinds.pressed(k, "talos_new"):
 		get_viewport().set_input_as_handled()
 		new_script()
-	elif k.ctrl_pressed and k.shift_pressed and k.keycode == KEY_F:
+	elif Keybinds.pressed(k, "code_find_files"):
 		get_viewport().set_input_as_handled()
 		_dock.current_tab = 1
 		_find.grab_focus()

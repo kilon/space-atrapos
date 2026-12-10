@@ -18,14 +18,14 @@
    "change": "Read `text` for the value; set it only through `setup` (there is no setter that re-renders)."
   },
   "const TAG": {
-   "hash": "61419d0bd126",
-   "role": "The dim colour of tags in the source, and the placeholder shown for empty text.",
-   "change": "The placeholder is itself BBCode; keep it short and in the same voice as the help."
+   "hash": "2c28ef0bef42",
+   "role": "The dim colour of tags in the source, and the placeholder shown for empty text - its bold / italic keys written as `{key:text_bold}` / `{key:text_italic}` tokens, filled when shown.",
+   "change": "The placeholder is itself BBCode; keep it short and in the same voice as the help. Name keys only as `{key:action}` tokens, so a rebinding reads right."
   },
   "func setup": {
-   "hash": "250c16def2e7",
+   "hash": "cf70353554bb",
    "role": "Builds the field with its text, change callback, minimum height and fill mode; returns itself for chaining.",
-   "how": "Lays out the text column and the button column, makes the TextEdit (tag highlighter, hidden, reporting edits, closing on focus loss and handling keys) and the RichTextLabel (fit to text unless expanding), styles the view next frame and renders.",
+   "how": "Lays out the text column and the button column (B / I, their tooltips naming the keys as `{key:...}` tokens), makes the TextEdit (tag highlighter, hidden, reporting edits, closing on focus loss and handling keys) and the RichTextLabel (fit to text unless expanding), styles the view next frame and renders.",
    "why": "`expand` lets the lore page fill the screen while dialogue lines stay as tall as their text.",
    "change": "Call once, right after `new()`; calling again would add a second set of widgets."
   },
@@ -51,9 +51,9 @@
    "change": "Call it after every mode switch."
   },
   "func _render": {
-   "hash": "c83629b69143",
+   "hash": "c2084252d95a",
    "role": "Shows the current text formatted, or the placeholder when empty.",
-   "how": "Sets the RichTextLabel's text.",
+   "how": "Sets the RichTextLabel's text; the placeholder's key tokens filled by `Keybinds.fill`, so it names the keys bound now.",
    "why": "Empty fields still tell the writer what to do.",
    "change": "Called when leaving the editor; edits don't re-render the hidden view."
   },
@@ -79,11 +79,11 @@
    "change": "Keep it in step with what `_show_edit` / `_show_view` toggle."
   },
   "func _edit_keys": {
-   "hash": "5b4dcdc54fcc",
-   "role": "The editor's keys: Esc to finish, Ctrl+B / Ctrl+I to format.",
-   "how": "Esc releases focus (which shows the view) and swallows the event; the Ctrl keys call `_wrap`.",
-   "why": "Swallowing Esc stops Talos also closing the page.",
-   "change": "Add shortcuts here alongside buttons in `setup`."
+   "hash": "559126178dc0",
+   "role": "The editor's keys: Esc to finish, the text_bold / text_italic actions (Ctrl+B / Ctrl+I by default) to format.",
+   "how": "Esc releases focus (which shows the view) and swallows the event; `Keybinds.pressed` on text_bold / text_italic calls `_wrap`.",
+   "why": "Swallowing Esc stops Talos also closing the page; the format keys go through Keybinds so they can be rebound in Settings > Controls.",
+   "change": "Add shortcuts here alongside buttons in `setup` - a new one as an action in Keybinds.ACTIONS, not a named key."
   },
   "func _wrap": {
    "hash": "0b7a3a974f58",

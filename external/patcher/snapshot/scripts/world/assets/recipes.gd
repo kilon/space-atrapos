@@ -11,7 +11,10 @@ extends RefCounted
 ##    "layer": {"taken": [part paths], "hidden": [...], "moved": {path: [12 numbers]}, "materials": [paths],
 ##              "mods": {path: [modifier...]},                       # base parts' modifier stacks (MeshMods; a boolean's
 ##                                                                   #  operand by name, placed by its "xf": [12 numbers])
-##              "keys": {path: {"base", "nth", "si", "mat"}}},        # what was done to the base's parts
+##              "keys": {path: {"base", "nth", "si", "mat"}},         # what was done to the base's parts
+##              "layers": {path: {"order": [names, bottom first - "" the base], "off": [names], "morph": 0..1}}},
+##                                                                   # an object's layers (Morpheas's Layers tool): the
+##                                                                   #  top one on shows; a morph under 1 mixes those on
 ##    "guides": {name: MorpheasGuides.to_json},                       # the named curves, sampled (for the game)
 ##    "layer_for": ""}                                                # a generator id: applied to all it builds
 ## The base is built (a generator's code again - its shaders and data intact - or an ECurve model's solids
@@ -100,6 +103,8 @@ static func to_json(r: Dictionary) -> Dictionary:
 	var mods := _mods_json(li.get("mods", {}), true)
 	if not mods.is_empty():
 		layer["mods"] = mods
+	if li.get("layers") is Dictionary and not (li["layers"] as Dictionary).is_empty():
+		layer["layers"] = (li["layers"] as Dictionary).duplicate(true)   # (each object's layers: order, eyes, morph)
 	return {"format": FORMAT, "base": base, "steps": steps, "layer": layer, "guides": MorpheasGuides.to_json(r.get("guides", {})),
 		"layer_for": str(r.get("layer_for", ""))}
 
@@ -131,7 +136,8 @@ static func normalized(d: Dictionary) -> Dictionary:
 	var guides: Dictionary = g if g is Dictionary and (g as Dictionary).values().all(func(x): return x is Dictionary and x.get("points") is PackedVector3Array) else MorpheasGuides.from_json(g)
 	return {"format": int(d.get("format", FORMAT)), "base": base, "steps": steps,
 		"layer": {"taken": (li.get("taken", []) as Array).duplicate(), "hidden": (li.get("hidden", []) as Array).duplicate(), "moved": moved,
-			"materials": li.get("materials", []), "mods": _mods_json(li.get("mods", {}), false), "keys": (li.get("keys", {}) as Dictionary).duplicate(true)},
+			"materials": li.get("materials", []), "mods": _mods_json(li.get("mods", {}), false), "keys": (li.get("keys", {}) as Dictionary).duplicate(true),
+			"layers": (li.get("layers", {}) as Dictionary).duplicate(true) if li.get("layers") is Dictionary else {}},
 		"guides": guides, "layer_for": str(d.get("layer_for", ""))}
 
 
@@ -393,7 +399,7 @@ static func match_paths(keys: Dictionary, now: Array) -> Dictionary:
 ## The layer's record done to `parts` (a generator's, with their paths): the taken and hidden left out,
 ## the moved moved, the re-materialled given theirs (`mats`: path -> Material, from the saved model); then
 ## `own` (your layer's parts) added. {parts, unmatched: [paths]}.
-static func apply_layer(parts: Array, layer: Dictionary, mats: Dictionary, own: Array, operands := {}) -> Dictionary:
+static func apply_layer(parts: Array, layer: Dictionary, mats: Dictionary, own: Array, operands := {}, all_own := []) -> Dictionary:
 	var now: Array = []
 	for p in parts:
 		if p.has("path"):
@@ -407,6 +413,8 @@ static func apply_layer(parts: Array, layer: Dictionary, mats: Dictionary, own: 
 	recorded.append_array(mods.keys())
 	var lm: Variant = layer.get("materials", [])
 	recorded.append_array((lm as Dictionary).keys() if lm is Dictionary else lm)
+	if layer.get("layers") is Dictionary:
+		recorded.append_array((layer["layers"] as Dictionary).keys())   # (morphed objects: found as the rest)
 	for p in recorded:
 		if not keys.has(p):
 			keys[p] = key_of(str(p), -1, "")
@@ -446,8 +454,58 @@ static func apply_layer(parts: Array, layer: Dictionary, mats: Dictionary, own: 
 			errors.append("%s: %s" % [path, e])
 	for p in own:
 		out.append((p as Dictionary).duplicate())
+	var lay: Variant = layer.get("layers", {})
+	if lay is Dictionary:
+		for bp in lay:
+			var mp := morph_part(parts, str(found.get(bp, bp)), lay[bp], all_own)
+			if not mp.is_empty():
+				out.append_array(mp)
 	var unmatched: Array = recorded.filter(func(p): return not found.has(p))
 	return {"parts": out, "unmatched": unmatched, "errors": errors}
+
+
+## An object's layers morphed (its record `rec`: {order, off, morph} - Morpheas's Layers tool): with two or more layers
+## on and a morph under 1, the bottom one's surfaces (the base part at `path` in `parts`, or your copy in `all_own`, by
+## name) moved toward the ones above it (LayerMorph) - [] when there's no morph to make.
+static func morph_part(parts: Array, path: String, rec: Variant, all_own: Array) -> Array:
+	if not rec is Dictionary:
+		return []
+	var on: Array = ((rec as Dictionary).get("order", []) as Array).filter(func(n): return not str(n) in (rec as Dictionary).get("off", []))
+	var s := float((rec as Dictionary).get("morph", 1.0))
+	if on.size() < 2 or s >= 0.999:
+		return []
+	var of := func(n: String) -> Array:
+		var got: Array = []
+		if n == "":
+			for p in parts:
+				if str(p.get("path", "")) == path:
+					got.append(p)
+		else:
+			for p in all_own:
+				var pn := str(p.get("name", ""))
+				if pn == n or pn.begins_with(n + " "):
+					got.append(p)
+		return got
+	var bottom: Array = of.call(str(on[0]))
+	if bottom.is_empty():
+		return []
+	var LM: GDScript = load("res://scripts/world/assets/layer_morph.gd")
+	var bxf: Transform3D = bottom[0].get("xform") if bottom[0].get("xform") is Transform3D else Transform3D.IDENTITY
+	var layer_tris: Array = []
+	for i in range(1, on.size()):
+		var t := PackedVector3Array()
+		for q in of.call(str(on[i])):
+			var qxf: Transform3D = q.get("xform") if q.get("xform") is Transform3D else Transform3D.IDENTITY
+			t.append_array(LM.tris_of(q["arrays"], bxf.affine_inverse() * qxf))
+		layer_tris.append(t)
+	var out: Array = []
+	for b in bottom:
+		var q: Dictionary = (b as Dictionary).duplicate()
+		q["arrays"] = LM.morphed_arrays(b["arrays"], layer_tris, s)
+		q.erase("path")   # (not a base part any more: no record matches it)
+		q["name"] = str(b.get("name", "Morph")) + " morph"
+		out.append(q)
+	return out
 
 
 ## Part `q` with modifier stack `st` worked out on it (MeshMods.run_recorded; `operands`: name -> Mesh): {parts (its
@@ -509,7 +567,7 @@ static func run_steps(parts: Array, steps: Array, seed: int, guides: Dictionary,
 				if layer.is_empty():
 					continue
 				key = hash([key, "layer", layer.get("sig", 0)])
-				var r := apply_layer(parts, layer.get("record", {}), layer.get("mats", {}), layer.get("own", []), layer.get("ops", {}))
+				var r := apply_layer(parts, layer.get("record", {}), layer.get("mats", {}), layer.get("own", []), layer.get("ops", {}), layer.get("own_all", []))
 				parts = r["parts"]
 				unmatched = r["unmatched"]
 				for e in r["errors"]:
@@ -577,7 +635,7 @@ static func build(res_path: String, seed := -1, file := "") -> Dictionary:
 		"ecurve":
 			var own_file := str(base.get("model", res_path))
 			parts = (model_parts(EditTarget.read_path(own_file)) if own_file != res_path else mp).get("all", []).duplicate()
-	var layer := {"record": r["layer"], "mats": mp.get("base_mats", {}), "own": mp.get("layer", []), "ops": mp.get("operands", {}), "sig": 1}
+	var layer := {"record": r["layer"], "mats": mp.get("base_mats", {}), "own": mp.get("layer", []), "ops": mp.get("operands", {}), "sig": 1, "own_all": mp.get("own_all", [])}
 	if str(base.get("kind", "")) == "ecurve":
 		layer = {}   # (an ECurve model is its own base: there's no generated base for a layer over it)
 	var run := run_steps(parts, r["steps"], sd, r["guides"], {}, layer)
@@ -599,7 +657,7 @@ static func model_parts(file: String) -> Dictionary:
 	_lock.unlock()
 	if hit is Dictionary:
 		return hit
-	var out := {"layer": [], "all": [], "base_mats": {}, "operands": {}}
+	var out := {"layer": [], "all": [], "own_all": [], "base_mats": {}, "operands": {}}
 	var root: Node3D = MeshIO.read(file) if file != "" and (FileAccess.file_exists(file) or ResourceLoader.exists(file)) else null
 	if root:
 		for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -629,6 +687,8 @@ static func model_parts(file: String) -> Dictionary:
 				(out["all"] as Array).append(p)
 				if not gen and mi.visible:
 					(out["layer"] as Array).append(p)
+				if not gen:
+					(out["own_all"] as Array).append(p)   # (hidden ones too: a morph's layers)
 		root.free()
 	var side := file + MeshMods.SIDE
 	if file != "" and (FileAccess.file_exists(side) or ResourceLoader.exists(side)):
@@ -732,7 +792,7 @@ static func apply(id: String, parts: Array, seed: int, ctx := {}) -> Array:
 	for e in layers_for(id):
 		var r: Dictionary = e["recipe"]
 		var mp := model_parts(EditTarget.read_path(str(e["path"])))
-		var layer := {"record": r["layer"], "mats": mp.get("base_mats", {}), "own": mp.get("layer", []), "ops": mp.get("operands", {}), "sig": 1}
+		var layer := {"record": r["layer"], "mats": mp.get("base_mats", {}), "own": mp.get("layer", []), "ops": mp.get("operands", {}), "sig": 1, "own_all": mp.get("own_all", [])}
 		out = run_steps(out, r["steps"], seed, r["guides"], {}, layer)["parts"]
 	_lock.lock()
 	_layer_cache[ck] = out

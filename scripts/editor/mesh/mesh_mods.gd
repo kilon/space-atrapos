@@ -618,14 +618,17 @@ func _process(_dt: float) -> void:
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		var p: MeshInstance3D = _job.get("part")
-		if is_instance_valid(p) and not _out.is_empty():
-			_finish(p, str(_job["sig"]), _out[0], bool(_job["quick"]))
+		var jp: Variant = _job.get("part")   # (untyped: the part may be gone - another asset opened meanwhile)
+		if is_instance_valid(jp) and not _out.is_empty():
+			_finish(jp as MeshInstance3D, str(_job["sig"]), _out[0], bool(_job["quick"]))
 		_out = []
 		_job = {}
 	for p in _shown.keys():
 		if is_instance_valid(p):
 			_place(p)
+		else:
+			_drop(p)   # (a part freed - its scene closed: its stand-in goes too)
+			_results.erase(p)
 	var now := Time.get_ticks_msec() / 1000.0
 	if now < _check_at or not _job.is_empty():
 		return

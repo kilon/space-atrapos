@@ -67,11 +67,11 @@
    "change": "Keep the `accepts` test in `refresh` matching what this handles."
   },
   "func _input": {
-   "hash": "d43c4eeec17d",
-   "role": "Hover an item and press 1-9 to put it on that toolbar slot.",
-   "how": "On a fresh key press of 1-9 over a toolbar-able item, Inventory.toolbar_drop with source \"hotkey\", consumes the key.",
-   "why": "Consuming stops the same key also using the toolbar in game.",
-   "change": "Only acts while the page is visible and something is hovered."
+   "hash": "35b454473dc2",
+   "role": "Hover an item and press a toolbar key to put it on that slot.",
+   "how": "On a fresh key press, Keybinds.slot_pressed names the toolbar slot the key is bound to (-1 for none); over a toolbar-able item it calls Inventory.toolbar_drop with source \"hotkey\" and consumes the key.",
+   "why": "The same keys that use the toolbar fill it, as rebound in Settings > Controls; consuming stops the key also using the toolbar in game.",
+   "change": "Only acts while the page is visible and something is hovered. The slot keys are the Toolbar group's actions in Keybinds.ACTIONS."
   },
   "func _value": {
    "hash": "495b68bcab94",

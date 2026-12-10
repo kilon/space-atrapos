@@ -62,10 +62,10 @@
    "change": "Called on Enter from ct_ops' keys. Add a `match` branch for a new tool that should take numbers."
   },
   "func view_input": {
-   "hash": "55b580af03f1",
+   "hash": "8833a5854a80",
    "role": "The view's mouse handler for the curve tools: true means the event was theirs.",
-   "how": "Routes in order: the knife, a running operation, a drag in progress (motion), the sketch tool, an extrude grab, Object / Edit mode presses (`_mode_press`), then picking points, curves and baked faces. The release ends the drag: an undo step if it moved, else the click's pick (grow, patch).",
-   "why": "The order is the priority - what's active must win before ordinary picking. Returning false keeps middle-button and Alt turning of the view.",
+   "how": "Routes in order: the knife, a running operation, a drag in progress (motion), the sketch tool, an extrude grab, Object / Edit mode presses (`_mode_press`), then picking points, curves and baked faces. The release ends the drag: an undo step if it moved, else the click's pick (grow, patch); the proportional circle is cleared with the hint.",
+   "why": "The order is the priority - what's active must win before ordinary picking. Returning false keeps middle-button and Alt turning of the view, and lets the wheel reach the editor (proportional radius while moving).",
    "change": "Add a new mode near the top, a new drag kind as a `_drag` key handled in motion and release (and `cancel_drag`). Never return true for events the view needs, or it can't turn."
   },
   "const EC_KIND_NAMES": {
@@ -369,11 +369,11 @@
    "change": "The used guides go in `_drag[\"guides\"]` for drawing. Change the preference in the score table."
   },
   "func _drag_to": {
-   "hash": "94363bf18626",
-   "role": "Moves what's dragged to where the mouse is now: picked points, a handle and its fellows, or whole curves.",
-   "how": "Gets the delta (with guides unless Ctrl), finds mirror twins once, works out which ECurve objects to rebuild, moves the points (corners on other edges follow), then refreshes the ECurve objects.",
-   "why": "The ECurve objects follow live while you drag; caching twins and ECurve objects keeps each frame cheap.",
-   "change": "Points are stored in each curve's own space: convert with its transform. A new drag kind needs a branch here."
+   "hash": "78a4f68ce5ef",
+   "role": "Moves what's dragged to where the mouse is now: picked points, a handle and its fellows, or whole curves - and, with proportional editing in Edit mode, the vertices near them.",
+   "how": "Gets the delta (with guides unless Ctrl), finds mirror twins once, works out which ECurve objects to rebuild, moves the points (corners on other edges follow), pulls the near vertices (`_prop_drag`), moves the twins, then refreshes the ECurve objects.",
+   "why": "The ECurve objects follow live while you drag; caching twins, ECurve objects and the pull keeps each frame cheap. Every position is worked out from where the drag started, so nothing adds up.",
+   "change": "Points are stored in each curve's own space: convert with its transform. A new drag kind needs a branch here (and a seed list in `_prop_drag` if the pull should follow it)."
   },
   "const EditMeshK": {
    "hash": "d2433a0a8889",
@@ -512,10 +512,10 @@
    "change": "Anything that edits or saves must finish a pending cut first (`_knife_step(true)`)."
   },
   "func _knife_step": {
-   "hash": "ad34b68c3893",
-   "role": "Finishes a knife cut over frames: the ECurve object's new look (on a worker), then the undo step, then a background relayout of the faces beside the cut.",
-   "how": "A two-stage state in the `knife_due` meta, advanced once per frame (or all at once with `all`).",
-   "why": "Keeps every frame light; the relayout makes the cut's faces follow the topology rules.",
+   "hash": "d85c38e02b6a",
+   "role": "Finishes a knife cut over frames: the ECurve object's new look (on a worker), then the undo step, then a background relayout of the faces beside the cut - put into the knife's step.",
+   "how": "A two-stage state in the `knife_due` meta, advanced once per frame (or all at once with `all`); the relayout is queued with `remesh_after_merge`, so it joins the knife's undo step while that's still the last.",
+   "why": "Keeps every frame light; the relayout makes the cut's faces follow the topology rules, and one Ctrl+Z takes back the whole cut.",
    "change": "Called by curve_tools' process, and with `all` before saving or other edits. The relayout is gated by `KNIFE_RELAYOUT`."
   },
   "func knife_apply_to": {
@@ -533,11 +533,81 @@
    "change": "Must keep `chains`, `ids`, `c0` and `fv` consistent - they're read together by the bake."
   },
   "func cancel_drag": {
-   "hash": "06da9bd8a469",
+   "hash": "6b6a68ba4e11",
    "role": "Right-click during a drag: everything back as it was when it began, no undo step.",
-   "how": "Restores a collection's place, or the curves and selection; only ECurve objects using changed curves are rebuilt, and their pending drag job is dropped.",
+   "how": "Restores a collection's place, or the curves and selection (the pulled vertices too - they're compared like the rest); only ECurve objects using changed curves are rebuilt, and their pending drag job is dropped. The proportional circle is cleared.",
    "why": "Restoring the whole state remade all ninety ECurve objects of a character; this stays cheap.",
    "change": "A new drag kind needs its own restore branch here."
+  },
+  "func prop_live": {
+   "role": "Whether proportional editing applies to an ECurve object's vertices: its Edit mode with the editor's toggle (O) on.",
+   "how": "Reads `ec_edit` and the editor's `prop_on`.",
+   "why": "Object mode moves ECurve objects whole: there's nothing near to pull.",
+   "change": "The settings themselves (radius, falloff, Connected only) are the editor's, shared with mesh objects.",
+   "hash": "641090862863"
+  },
+  "func prop_moving": {
+   "role": "Whether a move of an ECurve object's vertices is going on that pulls others - the editor's wheel then changes the radius instead of zooming.",
+   "how": "True when the running operation (`op`) or drag (`_drag`) keeps a `prop_base`.",
+   "why": "The wheel must mean one thing at a time; the mesh editor asks this beside its own transform.",
+   "change": "Any new kind of vertex move that pulls must keep a `prop_base` too.",
+   "hash": "e5a50971f7ed"
+  },
+  "func _prop_sig": {
+   "role": "The settings a pull was worked out for: on, radius, falloff, Connected only.",
+   "how": "An array of the editor's four values, compared with the one kept in the move.",
+   "why": "A change mid-move (the wheel, the field, O) must work the pull out again; nothing else should.",
+   "change": "A new proportional setting belongs in this list.",
+   "hash": "76914f3b82c9"
+  },
+  "func _prop_base": {
+   "role": "Everything a pull needs, read once before the vertices move: every vertex of the edited ECurve objects, where it is, its neighbours, and which are moved.",
+   "how": "Lists each curve's control points in model space (index by [curve, point]), links each to the next along its edge (closed edges wrap) and to the copies at the same place (a corner shared by several edges, a tenth of a millimetre grid). The moved points and their twins become seeds, grown by their copies; the moved ones themselves are `fixed` (never pulled).",
+   "why": "Positions from before the move let the pull be worked out again with another radius without moving from moved places; the links make Connected only measure along the edges.",
+   "change": "Seeds are [[curve, point]...]. Corner copies count as distance 0 (weight 1), so they move with the vertex as `_move_corner` would.",
+   "hash": "ceaf6e085c29"
+  },
+  "func _prop_pull": {
+   "role": "The vertices a pull moves and how much: [[curve, point, weight, place before, placement, mirrored]...].",
+   "how": "Gives the base's positions (and, for Connected only, its links) to an EditMesh and uses its `influence` - the same reach and falloff as a mesh object's - once for the moved points and once for their twins; each vertex keeps the larger weight and which side it came from.",
+   "why": "One proportional algorithm for both kinds of object: the same falloff curves and the same radius behave the same.",
+   "change": "Weights come from `EditMesh.falloff`; a new falloff added there works here too.",
+   "hash": "9a1d59fd88d9"
+  },
+  "func _prop_weights": {
+   "role": "One influence pass as a weight for every vertex (0: not reached).",
+   "how": "Calls `influence` on the EditMesh and scatters its [ids, weights] into an array as long as the points.",
+   "why": "Two passes (moved and twins) are compared vertex by vertex.",
+   "change": "Keep it static: it only reads its arguments.",
+   "hash": "9a3b0509c214"
+  },
+  "func _prop_now": {
+   "role": "A move's pull as the settings are now - worked out again only when one changed.",
+   "how": "Compares `_prop_sig` with the kept one; on a change it puts the vertices pulled so far back where they were, then works the pull out from the base again.",
+   "why": "Shrinking the radius must leave no vertex half-moved outside it; working it out every mouse move would waste time.",
+   "change": "The holder is the drag or the operation dictionary: it keeps prop_base, prop and prop_sig.",
+   "hash": "d5a731f412dc"
+  },
+  "func _prop_place": {
+   "role": "Places the pulled vertices: each moved its weight's share of the move.",
+   "how": "From each vertex's place before: plus the move times its weight (a twin's pull: the move mirrored across the symmetry axes), or - given a transform - that part of the way to where the transform takes it; back into its curve's own space.",
+   "why": "Turning and scaling pull along the same way moving does, as on a mesh object (EditMesh.place lerps too).",
+   "change": "Control points are copied out of the curve and written back - a packed array in a dictionary is a copy.",
+   "hash": "2ba3f567870d"
+  },
+  "func _prop_circle": {
+   "role": "Draws proportional editing's reach round what's moving.",
+   "how": "Projects the model-space point and one a radius to the camera's right of it; their distance on screen is the circle the view draws (circle_at / circle_r).",
+   "why": "You see how far the pull reaches while you size it with the wheel.",
+   "change": "The view clears it when the move ends (confirm, cancel, release) and the editor's `_sync_prop_ui` when nothing moves.",
+   "hash": "cd158eb648d5"
+  },
+  "func _prop_drag": {
+   "role": "A drag's proportional pull: worked out once as it starts moving, applied for each move.",
+   "how": "Off: any pull put back. On: seeds are the dragged points (or every point of the dragged curves) with their twins, kept as `prop_base`; the pull is placed for move `d`, the edited ECurve objects added to the ones rebuilt, and the circle drawn round the dragged point.",
+   "why": "The drag already rebuilds only the ECurve objects its points touch; a pull reaches further, so those being edited are added.",
+   "change": "Called from `_drag_to` in Edit mode only; uses `_drag.start` for the circle.",
+   "hash": "70b302a2e4e8"
   }
  }
 }

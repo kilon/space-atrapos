@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const VERSION": {
-   "hash": "3a39c415d13d",
+   "hash": "98ac8a210619",
    "role": "The civic buildings' version and their measures: kit cell, the palace's and the temple's scripts (PALACE, TEMPLE), who sits at their post (SEATED) and who stands in a clip of his own (POSE: the speaker at his lectern), sizes per role, ceiling and floor heights, the jail's cell and corridor depths, the mayor's and prisoners' dress, the prisoners' crimes and pleas, the traders' goods.",
-   "change": "Bump VERSION after any change to the plan or the geometry - or to what any town builds: towns built with another value rebuild in place (2: lava worlds' towns without plants; 3: the field's offices; 4: Minoa's wider canals; 5: the ore buyer's desk; 6: big houses and offices, stairs never at a door; 7: houses with rooms, spiral stairs, their households; 8: the temple, the palace's halls and people, lit windows, the spaceport). A new seated post: its who in SEATED (its seat must not be solid where it sits). SIZE rows: [front min, front max, deep min, deep max, porch m]."
+   "change": "Bump VERSION after any change to the plan or the geometry - or to what any town builds: towns built with another value rebuild in place (2: lava worlds' towns without plants; 3: the field's offices; 4: Minoa's wider canals; 5: the ore buyer's desk; 6: big houses and offices, stairs never at a door; 7: houses with rooms, spiral stairs, their households; 8: the temple, the palace's halls and people, lit windows, the spaceport; 9: the spiral stairs' wells round - their corners filled; 10: the roofs' parapets solid - open at the grand staircase's head, a slit by a taller wall bridged). A new seated post: its who in SEATED (its seat must not be solid where it sits). SIZE rows: [front min, front max, deep min, deep max, porch m]."
   },
   "func plan": {
    "hash": "e8922eae06a4",

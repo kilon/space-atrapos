@@ -470,9 +470,9 @@
    "hash": "50759b498ba6"
   },
   "const MMC": {
-   "hash": "7bcc65262c02",
-   "role": "MMC (mm_compat.gd, loaded by path): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer, as the game's do. Then what's done and loaded: `PER_FRAME` draws a frame; `PRELOAD` - the scene, scripts and HUD a new game needs first (the game waits for them); `MEGA` - the megaships' scripts, loaded on a thread with `LATER` (the menus, after the first set); `GAME_SCRIPTS` - the game's other by-path scripts (looks, pages, sea and station pieces), loaded on threads only once the warm-up's own worker builds are in. The characters aren't here: they're made by code, not loaded (Stage3D.warm).",
-   "change": "Add a path to the list matching when it's first needed; a new script loaded by path in play belongs in GAME_SCRIPTS, or its first load() compiles it in a frame (40-170 ms). Raising `PER_FRAME` finishes sooner but lengthens title frames."
+   "hash": "45825bdc7146",
+   "role": "MMC (mm_compat.gd): the warm-up's MultiMeshes with custom data carry white colours in the web's renderer. Then `PER_FRAME`; `PRELOAD` - what a new game needs first; `MEGA` - by-path scripts loaded on a thread with `LATER` (the menus) - among them ship_thrusters.gd (the ships' manoeuvring thrusters); `GAME_SCRIPTS` - the game's other by-path scripts.",
+   "change": "Add a by-path script to the list matching when it's first needed."
   },
   "func _spells": {
    "role": "Draws the spells' looks once: a lightning arc's ribbon and the Aegis Dome (spell_look.gd).",

@@ -212,6 +212,7 @@ func reset_crt() -> void:
 
 func _ready() -> void:
 	load("res://scripts/core/game_clock.gd").ensure(self)   # (the shaders' game_time: stops with a pause)
+	load("res://scripts/ui/wheel_scrolls.gd").ensure(self)   # (the mouse wheel scrolls panels - never changes a number field or a slider)
 	if bot_arg() and DisplayServer.get_name() != "headless":
 		_bot_window()
 	reset_crt()

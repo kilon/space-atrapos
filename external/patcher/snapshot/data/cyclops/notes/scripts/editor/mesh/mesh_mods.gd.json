@@ -261,9 +261,9 @@
    "change": "Indexes follow the stack at the time of the run."
   },
   "func _process": {
-   "hash": "e1e864782241",
+   "hash": "3018604a3ac2",
    "role": "The heartbeat: picks the eyedropper's ECurve object, starts and finishes worker jobs, keeps stand-ins placed and looks for stacks to work out.",
-   "how": "Hands a prepared job to a worker a frame later (its result into an array of its own), collects a finished one, moves stand-ins, then every `CHECK_S` finds the first part to work out: its signature changed - a quick preview; a preview whose signature has held still `SETTLE_S` - the full result; finally drops stand-ins of removed parts.",
+   "how": "Hands a prepared job to a worker a frame later (its result into an array of its own), collects a finished one (its part read as a Variant - it may have been freed), moves stand-ins - a freed part's stand-in dropped (_drop) - then every `CHECK_S` finds the first part to work out: its signature changed - a quick preview; a preview whose signature has held still `SETTLE_S` - the full result; finally drops stand-ins of removed parts.",
    "why": "One job at a time, started from a quiet frame, keeps the editor smooth while results follow edits; while a cutter is dragged the cheaper preview follows it closer, the full paint comes once it stops. The task never writes to the node, so it may outlive it.",
    "change": "Timing is by clock, not frames. Keep heavy work in `run`, never here."
   },

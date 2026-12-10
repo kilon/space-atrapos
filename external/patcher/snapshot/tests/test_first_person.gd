@@ -190,6 +190,6 @@ func test_empire_cockpits_are_panoramas() -> void:
 			check(eye is Vector3, "%s %s: a pilot's seat" % [emp, "big" if big else "small"])
 			if not eye is Vector3:
 				continue
-			var v: Array = _view(eye, [dz["full"]], [dz["glass"]])
+			var v: Array = _view(eye, [dz["full"]] + ([dz["cockpit"]] if (dz.get("cockpit", []) as Array).size() > 0 else []), [dz["glass"]])   # (its seats and console too)
 			check(v[0] >= 0.6, "%s %s: most of the view ahead through the canopy (%d%%)" % [emp, "big" if big else "small", roundi(v[0] * 100.0)])
 			check(v[1] > 0.1, "%s %s: nothing opaque at the pilot's eyes (%.2f m)" % [emp, "big" if big else "small", v[1]])

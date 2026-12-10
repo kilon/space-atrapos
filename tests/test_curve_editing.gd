@@ -334,10 +334,12 @@ func test_bake_lays_out_in_background() -> void:
 	check(ct.bake_solid(blk), "baked")
 	check(Time.get_ticks_msec() - t0 < patience(3000), "the bake itself quick (%d ms)" % (Time.get_ticks_msec() - t0))
 	check(ct.has_meta("remesh_after") or ct.has_meta("remesh_job"), "the full layout queued")
+	var steps: int = ed._undo.size()
 	var t_end := Time.get_ticks_msec() + 60000
 	while (ct.has_meta("remesh_after") or ct.has_meta("remesh_job") or ct.has_meta("join_job")) and Time.get_ticks_msec() < t_end:
 		await tree.process_frame
 	check(not ct.has_meta("remesh_job") and not ct.has_meta("remesh_after"), "laid out within a minute")
+	check(ed._undo.size() == steps, "the layout in the bake's undo step, not one of its own: one Ctrl+Z takes the bake back (%d -> %d steps)" % [steps, ed._undo.size()])
 	var s1: Dictionary = blk.get_meta("curve_solid")
 	var EN = load("res://scripts/editor/mesh/edge_net.gd")
 	check_eq(EN._open_edges(PackedInt32Array(s1["mesh"]["t"])), 0, "still closed")

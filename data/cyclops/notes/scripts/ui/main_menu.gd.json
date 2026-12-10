@@ -16,11 +16,11 @@
    "change": "`overlay` is set by whoever instantiates the menu (Cosmos) before it enters the tree. The slider dictionaries hold [slider, value label, reset button]: `_sync_settings_ui` relies on that order."
   },
   "func _ready": {
-   "hash": "5e21a1c8fbbe",
+   "hash": "c2ae3d3ee837",
    "role": "Sets the menu up for its mode: wires the scene's buttons, adds the code-made ones (Talos, Archive, Patch Notes, Mods, Continue), styles everything, and on the title starts the background warm-ups and adds the corner widgets.",
-   "how": "Connects buttons and tooltips; hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, adds TitleWork (lower left: the background loads) and TitleProgress (right: the version and the to-do bars), and builds settings at once. The first title of a run also gets the launch loading screen (scripts/ui/boot_veil.gd - Engine meta \"booted\"): the in-game pictures and tips over the title, one bar of TitleWork's jobs, till they're done.",
-   "why": "The title is the one moment nothing else is drawing, so first-use costs (shaders, scene loads) are paid there rather than as hitches in play - and the work bars show that it's happening. The Esc menu is instanced with every scene, so building its settings lazily keeps jumps and landings quick.",
-   "change": "Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title. The corner widgets are title-only; `_process` hides TitleProgress under the menu's own pages. The boot screen reads _work (TitleWork): keep its jobs() as the one list of the title's background work."
+   "how": "Connects buttons and tooltips (the Save and Archive tooltips name their shortcuts as {key:quicksave} / {key:help} tokens, filled with the keys bound now as they show); hides Save and Quit to Menu on the title and the Exit/Resolution rows on the web; in overlay mode renames Start to Resume, shows the dim and defers the settings; on the title starts CosmosWarm, preloads `LATER_SCENES` and Talos, adds TitleWork (lower left: the background loads) and TitleProgress (right: the version and the to-do bars), and builds settings at once. The first title of a run also gets the launch loading screen (scripts/ui/boot_veil.gd - Engine meta \"booted\"): the in-game pictures and tips over the title, one bar of TitleWork's jobs, till they're done.",
+   "why": "The title is the one moment nothing else is drawing, so first-use costs (shaders, scene loads) are paid there rather than as hitches in play - and the work bars show that it's happening. The Esc menu is instanced with every scene, so building its settings lazily keeps jumps and landings quick. Tooltips name actions, not keys, so a key rebound in Controls reads right at once.",
+   "change": "Button order comes from `move_child` after an existing button - keep those anchors in step. `Mods.started()` must stay first: it tells the mod loader this start reached the title. The corner widgets are title-only; `_process` hides TitleProgress under the menu's own pages. The boot screen reads _work (TitleWork): keep its jobs() as the one list of the title's background work. A shortcut in a tooltip: write it as {key:<action id>}, never a key's name."
   },
   "var _lazy": {
    "hash": "59e2c3ae7238",
@@ -96,10 +96,10 @@
    "change": "A new sub-page needs its own branch here, above the ones it sits over."
   },
   "func _warm_talos": {
-   "hash": "6f5a59c8bb5f",
+   "hash": "5f26097246a4",
    "role": "Loads Talos (and Morpheas, which it opens on) in the background a few seconds after the title shows.",
-   "how": "Waits 3 s, then asks `ResourceLoader.load_threaded_request` for each scene not cached or already loading; skipped on the web and headless.",
-   "why": "Morpheas is thousands of lines: compiled on click it froze for about 0.4 s. The browser build stalls when loading scripts on threads.",
+   "how": "Waits 3 s, then asks `ResourceLoader.load_threaded_request` for each scene not cached or already loading; skipped on the web and headless. Before asking, it waits (a quarter second at a time, a minute at most) for CosmosWarm's game scripts to be all in - the Engine meta \"warm_gs_in\".",
+   "why": "Morpheas is thousands of lines: compiled on click it froze for about 0.4 s. The browser build stalls when loading scripts on threads. The wait: a script compiled on a loader thread holds the compiler, so the warm-up's own loads on the main thread stood behind Morpheas's - one (hyper_tunnel.gd) froze the title for ~0.6 s (2026-12-10).",
    "change": "If Talos opens on another tool, add its scene from `TalosNav.SCENES`."
   },
   "func _open_talos_when_ready": {
@@ -171,9 +171,9 @@
    "change": "Keep focus on a visible button or the pad loses its place."
   },
   "func _fill_slots": {
-   "hash": "a77f2c9a33e9",
+   "hash": "b516c04fb3f0",
    "role": "Lists the slots: number (Q, A or 1-6), where and when you saved, ship and credits, and Save/Load and Delete buttons.",
-   "how": "Loading lists `SaveGame.all_slots` (quicksave, autosave, numbered); saving only the numbered ones. Each row reads `SaveGame.slot_info` and its summary.",
+   "how": "Loading lists `SaveGame.all_slots` (quicksave, autosave, numbered); saving only the numbered ones. Each row reads `SaveGame.slot_info` and its summary; an empty quicksave row names the quicksave key as bound now (`Keybinds.keys_text`).",
    "why": "The summary lets you tell saves apart without loading them.",
    "change": "What a row shows comes from the save's `summary` (written by the game on saving): add a field there first. The focus line assumes the button is the row's third child."
   },
@@ -325,31 +325,26 @@
    "role": "The Controls page's state: a button per action and slot (\"id|slot\"), the hint line, the gamepad label, and which binding is waiting for a key.",
    "change": "`_listen_id` empty means not listening; `_input` routes events to `_listen` while it isn't. Slot 2 is always the gamepad slot."
   },
-  "const SHARED_COLUMN": {
-   "hash": "1d50069eee5f",
-   "role": "Key groups shown under the group before them rather than in a column of their own (Game under Toolbar).",
-   "change": "Add a short group here if the Controls page gets too wide. Names must match the groups in `Keybinds.ACTIONS`."
-  },
   "func _build_controls": {
-   "hash": "0271b8e54ee0",
-   "role": "Builds the CONTROLS tab: every action by group, with key, alternative key and gamepad bindings and a reset each.",
-   "how": "Walks `Keybinds.ACTIONS`, starting a column (or a gap, for shared groups) at each new group, with a heading row and one row per action: name, three bind buttons (click to listen, right-click to clear), reset.",
-   "why": "Built from Keybinds' table, so new actions appear here automatically; columns flow so the page fits any window.",
-   "change": "Actions must be listed grouped together in `ACTIONS`. `_fit_controls` and `_fit` tell heading rows from action rows by whether child 1 is a Button - keep that shape."
+   "hash": "f0b454bbec14",
+   "role": "Builds the CONTROLS tab: a top line (the hint, the gamepad's name, Reset all keys), a filter box with Open all / Fold all, then every Keybinds group as a foldable heading.",
+   "how": "Makes the page (meta \"v\" = CONTROLS_V, meta \"open\" = the groups open) and, for each of `Keybinds.groups()`, a heading row (a flat Fold button with the group's name and count, then KEY / ALT KEY / GAMEPAD labels) and an empty, hidden Rows_<group> box; groups in CONTROLS_OPEN start open. The page is kept in the menu's \"controls_page\" meta; `_show_controls_groups` fills and shows what's open, `_sync_controls` writes the bindings.",
+   "why": "About 250 actions in many groups: built all at once and shown all at once the page was slow and endless. Folded groups and rows made on first opening keep it quick; the filter finds an action or a key at once. Built from Keybinds' table, new actions and groups appear by themselves. A meta, not a member variable, so the page can change under hot reload.",
+   "change": "Change the page's make-up and bump CONTROLS_V. `_fit_controls` expects each heading's child 0 to be the Fold button and the rest its column labels; rows come from `_control_row`."
   },
   "func _sync_controls": {
-   "hash": "9bb4d1a2dfe1",
+   "hash": "be2272569510",
    "role": "Shows every binding as it is now, marking clashes red and the slot listening as \"press...\".",
-   "how": "Updates the gamepad name, each button's text from `Keybinds.binds` and its colour from `Keybinds.clashes`, the hint, then refits widths.",
-   "why": "Bindings change by clicks, resets and listening; one redraw keeps them all honest.",
-   "change": "Call it after any change to Keybinds made from this page."
+   "how": "Builds lazy settings if needed, heals the page (`_controls_heal`) and Keybinds (`Keybinds.heal`), writes the gamepad's name, then each binding button's text from `Keybinds.binds` and - when `Keybinds.clashes` finds the key on an action working at the same time - red text and a tooltip naming those actions and their groups; the hint, then `_fit_controls`.",
+   "why": "Bindings change by clicks, resets and listening; one redraw keeps them all honest. A key is only a clash between groups that work at once (Keybinds.contexts_meet), so the game's E and ECurves' E aren't marked.",
+   "change": "Call it after any change to Keybinds made from this page. Buttons of folded groups not yet built simply aren't in `_bind_buttons`."
   },
   "func _fit_controls": {
-   "hash": "c3b2937729fc",
-   "role": "Fits the Controls page to its text: every binding button as wide as the longest binding, every name column the same width (long names wrap).",
-   "how": "Measures the widest binding text (and \"press...\") with the theme font; merges any group split across two columns back together; then measures names, capped near 15 letters, and sets widths so buttons line up down the page.",
-   "why": "Text size and bindings change widths; fixed widths clipped names or pushed the panel off screen. The merge heals pages built before groups were ordered.",
-   "change": "Run after any bindings or text-size change. It relies on the row shapes `_build_controls` makes."
+   "hash": "61b7b715ec85",
+   "role": "Fits the Controls page to its text: every binding button as wide as the longest binding, every name column the same width (long names wrap), the headings' columns lined up over them.",
+   "how": "Measures the widest binding text (and \"press...\") with the buttons' font plus the style's margins; then the names, capped near 15 letters; sets the widths on buttons and names, and on each heading's Fold button and its KEY / ALT KEY / GAMEPAD labels so they sit over the columns.",
+   "why": "Text size and bindings change widths; fixed widths clipped names or pushed the panel off screen.",
+   "change": "Run after any bindings, text-size or rows change (`_sync_controls` does). It relies on the heading shape `_build_controls` makes (Fold first, labels after)."
   },
   "func _start_listen": {
    "hash": "c33dfec953be",
@@ -376,11 +371,11 @@
    "change": "Built by `_tabify_settings` and `_build_game_settings`; null until then, which `_sync_game_settings` checks."
   },
   "func _build_game_settings": {
-   "hash": "eb2f40b39212",
+   "hash": "5bb60c9ec860",
    "role": "Builds the GAME tab: autosave interval, autosave on events (docking, arriving, landing), and day length.",
-   "how": "Option buttons and a switch from `Settings.AUTOSAVE_CHOICES` and `Settings.DAY_LENGTHS`, each saving its value as it changes, plus a hint line.",
+   "how": "Option buttons and a switch from `Settings.AUTOSAVE_CHOICES` and `Settings.DAY_LENGTHS`, each saving its value as it changes, plus a hint line naming the quicksave and quickload keys as bound now (`Keybinds.fill`).",
    "why": "These are game rules, not display, so they get their own tab.",
-   "change": "A new game option: a row here and a line in `_sync_game_settings`."
+   "change": "A new game option: a row here and a line in `_sync_game_settings`. The hint is filled when the page is built: a key rebound later shows on the next build."
   },
   "func _sync_game_settings": {
    "hash": "a42b1f4f4005",
@@ -390,11 +385,11 @@
    "change": "Keep in step with `_build_game_settings`."
   },
   "func _tabify_settings": {
-   "hash": "7cb1d48197d8",
+   "hash": "1ae6fba19d62",
    "role": "Turns the long settings column into tabs, each in a scroll area: Display, Text, Sound, Controls, Game.",
-   "how": "Moves each row built so far into a page, switching page at the TEXT SIZE and SOUND headings (which it removes), adds the Controls and Game pages, a tab bar, and a scroll container; wraps the CRT page in a scroll too.",
+   "how": "Moves each row built so far into a page, switching page at the TEXT SIZE and SOUND headings (which it removes), adds the Controls and Game pages, a tab bar whose tooltips name the tab-switching keys as {key1:menu_tab_prev} / {key1:menu_tab_next} tokens, and a scroll container; wraps the CRT page in a scroll too.",
    "why": "Tabs keep the panel short enough to fit any window, and the builders stay simple lists of rows.",
-   "change": "Relies on the heading texts and on the Heading, footer and Back rows staying out of the pages. Tab tooltips are listed here in tab order."
+   "change": "Relies on the heading texts and on the Heading, footer and Back rows staying out of the pages. Tab tooltips are listed here in tab order. The Controls page must stay page 4 (`_controls_heal` finds it there)."
   },
   "func show_settings_tab": {
    "hash": "9aae07a8f2ef",
@@ -421,6 +416,81 @@
    "role": "The warm-up this title started, if any.",
    "change": "Only used to wind it down when the title goes.",
    "hash": "daec81628da7"
+  },
+  "const CONTROLS_V": {
+   "role": "The Controls page's make-up: `CONTROLS_V`, the version of its layout (a page built by an older one is rebuilt live by `_controls_heal`), and `CONTROLS_OPEN`, the groups shown open at first - the game's own; Talos's tools, Patch Notes and the rest start folded.",
+   "change": "Bump `CONTROLS_V` whenever `_build_controls` builds a different page, so a running game's open menu rebuilds it on the next reload. Group names must match Keybinds.ACTIONS' groups exactly.",
+   "hash": "eaa307e41c8f"
+  },
+  "func _cpage": {
+   "role": "The Controls page now, or null.",
+   "how": "Reads the menu's \"controls_page\" meta and checks the node is still alive.",
+   "why": "The page is kept in a meta rather than a member variable so the menu script can be hot-reloaded (no new members on live objects), and a freed page never gets used.",
+   "change": "Every Controls helper goes through this; set the meta where a new page is built (`_build_controls`, `_controls_heal`).",
+   "hash": "d0bb92bacd5d"
+  },
+  "func _controls_heal": {
+   "role": "Rebuilds the Controls page in place when it was built by an older make-up (a hot reload of this script into an open menu).",
+   "how": "Does nothing if the kept page's \"v\" meta is CONTROLS_V, or the settings pages aren't built yet; else looks for a current ControlsPage in the Controls tab (page 4) and adopts it, or frees the old one, clears the binding buttons and name labels and adds a fresh `_build_controls()`.",
+   "why": "Live coding: a change to the page reaches the running game without a restart - the old layout notices it's stale and replaces itself.",
+   "change": "Called from `_sync_controls`. It assumes the Controls tab is `_settings_pages[3]`; keep that in step with SETTINGS_TABS.",
+   "hash": "d4aeaf486ef9"
+  },
+  "func _controls_rows": {
+   "role": "A group's action rows, made the first time the group is shown.",
+   "how": "Finds the Rows_<group> box on the page; if it's empty, adds a `_control_row` for every action of that group in Keybinds.ACTIONS order. Returns the box.",
+   "why": "Rows only for groups you open: most of Talos's groups are never looked at, and building every row of every group cost a noticeable moment.",
+   "change": "Action order in a group is ACTIONS' order. A row made once stays; a new action appears after the page is rebuilt.",
+   "hash": "6ac978ec62af"
+  },
+  "func _control_row": {
+   "role": "One action's row: its name, three binding buttons (key, alternative key, gamepad) and a reset.",
+   "how": "A label (wraps; its tooltip names the group) registered in `_bind_names`; three buttons keyed \"<id>|<slot>\" in `_bind_buttons` - click starts listening (`_start_listen`), right-click clears the slot - and a reset button whose tooltip lists the defaults through `Keybinds.spec_text`.",
+   "why": "Every binding is edited where it's shown; keeping the buttons in a table lets `_sync_controls` redraw them all from Keybinds.",
+   "change": "Texts and colours are written by `_sync_controls`, widths by `_fit_controls` - don't set them here beyond the minimum. Row shape (label first, then buttons) is what those rely on.",
+   "hash": "f8017ae80670"
+  },
+  "func _toggle_controls_group": {
+   "role": "Opens or folds one group (its heading clicked).",
+   "how": "Flips the group in the page's \"open\" meta, then reshows the groups and resyncs the bindings.",
+   "why": "The resync writes the new rows' texts the first time the group opens.",
+   "change": "Keep the reshow before the sync: rows are made by the reshow.",
+   "hash": "f474ddddf347"
+  },
+  "func _fold_all_controls": {
+   "role": "Open all / Fold all: every group opened or folded at once.",
+   "how": "Sets every group in the page's \"open\" meta to the given state, reshows and resyncs.",
+   "why": "Opening Talos's dozens of groups one by one is tedious; folding all gets back to the headings.",
+   "change": "Opening all builds every row (once) - that's the slow case the folding avoids.",
+   "hash": "4db201b89767"
+  },
+  "func _controls_words": {
+   "role": "The filter's words: what's typed in ControlsFind, lowercased and split at spaces.",
+   "how": "Finds the LineEdit on the page; an empty list when there's none.",
+   "why": "Every word must match (`_control_matches`), so \"ecurves e\" narrows down.",
+   "change": "To match differently (e.g. whole words) change `_control_matches`, not this.",
+   "hash": "67dac017dd84"
+  },
+  "func _control_matches": {
+   "role": "Whether an action matches every filter word.",
+   "how": "Searches one lowercase string made of the action's name, group, its keys as shown (`Keybinds.keys_text`) and its id.",
+   "why": "So you can find an action by what it does, by its group, or by the key you want to check (\"ctrl+s\").",
+   "change": "Add more to the searched string to find by it.",
+   "hash": "c7962a01e5a6"
+  },
+  "func _show_controls_groups": {
+   "role": "Shows the page as the open groups and the filter say: which headings, which rows, and each heading's arrow and count.",
+   "how": "With no filter a group shows its rows when open; with one, only groups with hits show, opened, their heading reading \"hits of n\", and only the matching rows. The column labels show with the rows; rows come from `_controls_rows` when shown.",
+   "why": "One place decides what's visible, for folding, the buttons and the filter alike.",
+   "change": "Heading text format (arrow, name, count) is here. Follow with `_sync_controls` so new rows get their texts.",
+   "hash": "c8bffffecde2"
+  },
+  "func _filter_controls": {
+   "role": "Typed in the filter: the page reshown for the new words.",
+   "how": "Reshows the groups, resyncs the bindings, then refits the panel next frame (`_fit`).",
+   "why": "The page's height changes a lot with a filter; the panel must refit to it.",
+   "change": "Called on every keystroke - keep it light.",
+   "hash": "e151397a2514"
   }
  }
 }

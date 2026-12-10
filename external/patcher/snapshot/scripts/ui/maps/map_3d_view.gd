@@ -389,12 +389,10 @@ func _driving() -> bool:
 func _input(ev: InputEvent) -> void:
 	if not _driving():
 		return
-	if ev is InputEventKey and (ev as InputEventKey).pressed:
-		match (ev as InputEventKey).keycode:
-			KEY_HOME:
-				fit()
-				get_viewport().set_input_as_handled()
-				return
+	if Keybinds.pressed(ev, "map_fit"):   # (Home - Settings > Controls)
+		fit()
+		get_viewport().set_input_as_handled()
+		return
 	for a in ["menu_up", "menu_down", "menu_left", "menu_right"]:
 		if Keybinds.pressed_repeat(ev, a):
 			get_viewport().set_input_as_handled()   # (they turn the map - not the focus round the page)
@@ -415,9 +413,9 @@ func _controls(delta: float) -> void:
 		Input.get_action_strength("menu_down") - Input.get_action_strength("menu_up"))
 	var pan_v := Vector2.ZERO
 	var z := 0.0
-	if Input.is_key_pressed(KEY_EQUAL) or Input.is_key_pressed(KEY_KP_ADD) or Input.is_key_pressed(KEY_PAGEUP):
+	if Input.is_action_pressed("map_zoom_in"):
 		z -= 1.0
-	if Input.is_key_pressed(KEY_MINUS) or Input.is_key_pressed(KEY_KP_SUBTRACT) or Input.is_key_pressed(KEY_PAGEDOWN):
+	if Input.is_action_pressed("map_zoom_out"):
 		z += 1.0
 	for dev in Input.get_connected_joypads():
 		var ls := Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))

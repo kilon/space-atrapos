@@ -258,12 +258,12 @@ func _detail() -> Control:
 	qty = clampi(qty, 1, 999)
 	var q := HBoxContainer.new()
 	q.add_theme_constant_override("separation", 6)
-	q.add_child(_small("−", func(): _set_qty(qty - (10 if Input.is_key_pressed(KEY_SHIFT) else 1)), "Less (A; Shift: 10 less)"))
+	q.add_child(_small("−", func(): _set_qty(qty - (10 if Input.is_action_pressed("menu_bulk") else 1)), "Less ({key:menu_left}; with {key:menu_bulk}: 10 less)"))
 	var ql := UI.label(str(qty), 22, Color.WHITE)
 	ql.custom_minimum_size.x = 64 * _k
 	ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	q.add_child(ql)
-	q.add_child(_small("+", func(): _set_qty(qty + (10 if Input.is_key_pressed(KEY_SHIFT) else 1)), "More (D; Shift: 10 more)"))
+	q.add_child(_small("+", func(): _set_qty(qty + (10 if Input.is_action_pressed("menu_bulk") else 1)), "More ({key:menu_right}; with {key:menu_bulk}: 10 more)"))
 	q.add_child(_small("MAX", func(): _set_qty(maxi(1, maxi(max_buy, have))), "As many as you can buy - or sell, when you can't buy any"))
 	q.add_child(UI.spacer())
 	q.add_child(UI.label("≈ %d dr" % (qty * buy), 16, UI.GOLD))
@@ -372,9 +372,9 @@ func handle_key(ev: InputEvent) -> bool:
 	elif Keybinds.pressed_repeat(ev, "menu_down"):
 		_step(1)
 	elif Keybinds.pressed_loose(ev, "menu_left"):
-		_set_qty(qty - (10 if Input.is_key_pressed(KEY_SHIFT) else 1))
+		_set_qty(qty - (10 if Input.is_action_pressed("menu_bulk") else 1))
 	elif Keybinds.pressed_loose(ev, "menu_right"):
-		_set_qty(qty + (10 if Input.is_key_pressed(KEY_SHIFT) else 1))
+		_set_qty(qty + (10 if Input.is_action_pressed("menu_bulk") else 1))
 	elif Keybinds.pressed(ev, "menu_accept"):
 		_buy()
 	elif Keybinds.pressed(ev, "menu_secondary"):

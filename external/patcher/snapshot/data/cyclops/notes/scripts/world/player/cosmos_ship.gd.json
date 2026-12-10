@@ -53,11 +53,11 @@
    "change": "Raise `cam_reach` if the hull grows."
   },
   "func _unhandled_input": {
-   "hash": "7268c120577f",
+   "hash": "0c6d1c161c74",
    "role": "Turns mouse motion into the virtual stick and handles the one-press keys: Hyperion, stop, centre.",
-   "how": "Mouse motion moves the stick (260 px = full), clamped to a unit circle, unless the right button is held; the middle button centres it; keys are Keybinds actions, read only while flying.",
+   "how": "Mouse motion moves the stick (260 px = full), clamped to a unit circle, unless the free_mouse action (right mouse by default) is held; the middle button centres it; keys are Keybinds actions, read only while flying; the pad's Y and B cruise and stop.",
    "why": "A stick that stays where you put it lets you hold a turn without moving the mouse forever.",
-   "change": "Sensitivity is the 260. New keys go into Keybinds first, then here as `Keybinds.pressed(event, ...)`."
+   "change": "Sensitivity is the 260. New keys go into Keybinds.ACTIONS first, then here as `Keybinds.pressed(event, ...)`."
   },
   "var guns": {
    "hash": "0c286006c80b",
@@ -183,11 +183,11 @@
    "change": "Keep it: callers treat it as the shared ship interface."
   },
   "func _engines": {
-   "hash": "0fd649a48de0",
-   "role": "Makes the engine glows and plumes follow the thrust.",
-   "how": "Picks a level from throttle, boost, cruise phase or ground state, and sets it as an instance shader parameter on each glow and plume, stretching plumes too.",
-   "why": "Instance parameters change the look without new materials, so no shader recompiles.",
-   "change": "Skipped headless (the dummy renderer has no instance parameters). Levels are the numbers in the chain of ifs."
+   "hash": "6dc030752945",
+   "role": "Makes the engine glows and plumes follow the thrust, and fires the manoeuvring thrusters.",
+   "how": "Picks a level from throttle, boost, cruise phase or ground state and sets it as an instance shader parameter on each glow and plume. Then ship_thrusters.gd: flying, the push you ask for (strafe, lift); landing and taking off, read from how the ship moves.",
+   "why": "Instance parameters change the look without new materials.",
+   "change": "Skipped headless. Levels are the numbers in the chain of ifs."
   },
   "var _hull": {
    "role": "The node holding the hull's meshes (\"Hull\") and the walkable inside - CosmosShipInterior for the Atrapos, your_hull_interior.gd's for a fitted hull (typed Node3D: either).",
@@ -412,10 +412,10 @@
   },
   "func pilot_eye": {
    "role": "The pilot's eyes seated, in ship space (the cockpit view).",
-   "how": "The Atrapos: ShipInteriorLook.PILOT_EYE; a fitted hull: 1.25 m over its pilot's seat once its rooms are in, else a point up front in its box.",
-   "why": "First person looks out from where you sit, whatever the hull.",
+   "how": "The Atrapos: ShipInteriorLook.PILOT_EYE; a fitted hull: 1.25 m over its bridge's seat once its rooms are in, else its layout's \"pilot\" (EmpireHulls._bridge - the same seat), else a point up front in its box.",
+   "why": "First person looks out from the seat you'd walk to - one bridge.",
    "change": "CosmosCam.cockpit_eye asks it.",
-   "hash": "e053b2178293"
+   "hash": "2d3f5755ddfc"
   },
   "func ramp_geom": {
    "role": "The ramp's lay: [hinge z, deck height there, length, half width].",

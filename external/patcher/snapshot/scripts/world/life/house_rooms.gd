@@ -361,7 +361,7 @@ static func _hall_way(hp: Dictionary, f: int, to: Vector2i, mn: Vector2, base: f
 		out.append(_mid(mn, c, base))
 	var c0 := Vector3(mn.x + C * 0.5, base, mn.y + C * 0.5)   # (its column)
 	var top := base + BuildKit.WALL_H
-	for k in range(-1, SPIRAL + 2):   # (its treads' middles, a turn: from just before its first to just past its last)
+	for k in range(-1, SPIRAL):   # (its treads' middles, a turn: from just before its first to its last - then straight off its head onto the landing, never over the open well)
 		var a := TAU * (k + 0.5) / SPIRAL
 		var h := clampf((k + 1) * BuildKit.WALL_H / SPIRAL, 0.0, BuildKit.WALL_H)
 		out.append(c0 + Vector3(cos(a) * 1.0, h, sin(a) * 1.0))

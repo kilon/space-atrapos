@@ -274,12 +274,15 @@ func key(k: InputEventKey) -> bool:
 			KEY_BACKSPACE:
 				knife_back(); return true
 		return false
-	if k.pressed and not k.echo and k.keycode == KEY_K and not k.ctrl_pressed and not k.alt_pressed and op.is_empty() and tool == "" \
+	# (the keys: Keybinds' actions - Settings > Controls; Esc / Enter / Space / Backspace in a running tool or
+	# operation - cancel, confirm, a step back - and typed numbers stay fixed)
+	if k.pressed and not k.echo and Keybinds.pressed(k, "ec_knife") and op.is_empty() and tool == "" \
 			and ed.mode != "edit" and not ed.is_mesh_object(ed.part):   # (a mesh: its own knife, in its Edit mode - MeshEditor)
 		begin_knife(); return true
-	if not _drag.is_empty() and _drag.has("start") and k.pressed and not k.echo and not k.ctrl_pressed and k.keycode in [KEY_X, KEY_Y, KEY_Z]:
+	var axis_key := _axis_key(k)
+	if not _drag.is_empty() and _drag.has("start") and k.pressed and not k.echo and axis_key >= 0:
 		# (a point or curve being dragged: along that axis - again: free on the plane facing the view)
-		var a: Vector3 = {KEY_X: Vector3.RIGHT, KEY_Y: Vector3.UP, KEY_Z: Vector3.BACK}[k.keycode]
+		var a: Vector3 = [Vector3.RIGHT, Vector3.UP, Vector3.BACK][axis_key]
 		if _drag.get("axis", Vector3.ZERO) == a:
 			_drag.erase("axis")
 			_drag["plane_n"] = _facing_axis()
@@ -305,10 +308,10 @@ func key(k: InputEventKey) -> bool:
 				typed = typed.substr(0, maxi(0, typed.length() - 1))
 				_op_hint()
 				return true
-			KEY_X, KEY_Y, KEY_Z:
+			_ when axis_key >= 0:
 				if str(op.get("kind", "")) in ["move", "turn", "scale"]:
 					# (an axis: again - free again)
-					var ax := [KEY_X, KEY_Y, KEY_Z].find(k.keycode)
+					var ax := axis_key
 					op["axis"] = -1 if int(op.get("axis", -1)) == ax else ax
 					op.erase("delta")
 					if typed == "":
@@ -354,12 +357,12 @@ func key(k: InputEventKey) -> bool:
 				_hint()
 				layer.queue_redraw()
 				return true
-			KEY_EQUAL, KEY_KP_ADD:
+			_ when Keybinds.pressed_repeat(k, "ec_more"):
 				sides = mini(sides + 1, 64)
 				_hint()
 				layer.queue_redraw()
 				return true
-			KEY_MINUS, KEY_KP_SUBTRACT:
+			_ when Keybinds.pressed_repeat(k, "ec_less"):
 				if typed == "" and tool == "polygon":
 					sides = maxi(sides - 1, 3)
 					_hint()
@@ -370,68 +373,69 @@ func key(k: InputEventKey) -> bool:
 			typed += ch
 			_hint()
 			return true
-	if k.pressed and k.ctrl_pressed and k.keycode == KEY_J and ed.curve_tab_shown() and (sel.size() >= 2 or picked_solid() != null):
+	if k.pressed and Keybinds.pressed(k, "ec_join") and ed.curve_tab_shown() and (sel.size() >= 2 or picked_solid() != null):
 		merge_curves_selected()
 		return true
-	# tool keys: only with the Curve modeling tab showing (so they don't clash with the mesh keys)
-	if not ed.curve_tab_shown() or k.ctrl_pressed:
+	# tool keys: only with the Curve modelling tab showing (so they don't clash with the mesh keys)
+	if not ed.curve_tab_shown():
 		return _sel_keys(k)
-	match k.keycode:
-		KEY_L:
-			if not k.shift_pressed:
-				begin("line"); return true
-		KEY_P:
-			begin("polygon" if k.shift_pressed else "spline"); return true
-		KEY_C:
-			begin("arc" if k.shift_pressed else "circle"); return true
-		KEY_R:
-			if k.shift_pressed:
-				begin("rect"); return true
-		KEY_E:
-			if not picked_patch().is_empty() and picked_points().is_empty() and not k.shift_pressed:
-				begin_face_extrude(); return true
-			if not picked_points().is_empty() and not k.shift_pressed:
-				extrude_points(); return true
-			if not sel.is_empty() and not k.shift_pressed:
-				begin_extrude(); return true
-		KEY_M:
-			if k.alt_pressed and not k.shift_pressed and not curves.is_empty():
-				merge_by_distance(); return true
-			if picked_points().size() >= 2 and not k.shift_pressed:
-				merge_points(); return true
-		KEY_Y:
-			if not picked_points().is_empty() and not k.shift_pressed:
-				separate_points(); return true
-		KEY_F:
-			if picked_points().size() == 2 and not k.shift_pressed:
-				connect_points(); return true
+	if Keybinds.pressed(k, "cv_line"):
+		begin("line"); return true
+	if Keybinds.pressed(k, "cv_spline"):
+		begin("spline"); return true
+	if Keybinds.pressed(k, "cv_polygon"):
+		begin("polygon"); return true
+	if Keybinds.pressed(k, "cv_circle"):
+		begin("circle"); return true
+	if Keybinds.pressed(k, "cv_arc"):
+		begin("arc"); return true
+	if Keybinds.pressed(k, "cv_rect"):
+		begin("rect"); return true
+	if Keybinds.pressed(k, "ec_extrude"):
+		if not picked_patch().is_empty() and picked_points().is_empty():
+			begin_face_extrude(); return true
+		if not picked_points().is_empty():
+			extrude_points(); return true
+		if not sel.is_empty():
+			begin_extrude(); return true
+	if Keybinds.pressed(k, "ec_merge_distance") and not curves.is_empty():
+		merge_by_distance(); return true
+	if Keybinds.pressed(k, "ec_merge") and picked_points().size() >= 2:
+		merge_points(); return true
+	if Keybinds.pressed(k, "cv_separate") and not picked_points().is_empty():
+		separate_points(); return true
+	if Keybinds.pressed(k, "cv_connect") and picked_points().size() == 2:
+		connect_points(); return true
 	return _sel_keys(k)
 
 
-## Keys on the selected curves (any tab): Delete / X, Shift+D, Esc.
+## Keys on the selected curves (any tab): Delete / X, Shift+D, G / R / S, Esc.
 func _sel_keys(k: InputEventKey) -> bool:
-	if sel.is_empty() or k.ctrl_pressed:
+	if sel.is_empty():
 		return false
-	match k.keycode:
-		KEY_DELETE, KEY_X:
-			if not picked_points().is_empty():
-				delete_points(); return true
-			delete_selected(); return true
-		KEY_D:
-			if k.shift_pressed:
-				duplicate_selected(); return true
-		KEY_G:
-			if not k.shift_pressed and not k.alt_pressed:
-				begin_xf("move"); return true
-		KEY_R:
-			if not k.shift_pressed and not k.alt_pressed:
-				begin_xf("turn"); return true
-		KEY_S:
-			if not k.shift_pressed and not k.alt_pressed:
-				begin_xf("scale"); return true
-		KEY_ESCAPE:
-			select(-1); return true
+	if Keybinds.pressed(k, "ec_delete"):
+		if not picked_points().is_empty():
+			delete_points(); return true
+		delete_selected(); return true
+	if Keybinds.pressed(k, "ec_duplicate"):
+		duplicate_selected(); return true
+	if Keybinds.pressed(k, "ec_move"):
+		begin_xf("move"); return true
+	if Keybinds.pressed(k, "ec_rotate"):
+		begin_xf("turn"); return true
+	if Keybinds.pressed(k, "ec_scale"):
+		begin_xf("scale"); return true
+	if Keybinds.pressed(k, "talos_back"):
+		select(-1); return true
 	return false
+
+
+## The axis key pressed (ECurves operation's X / Y / Z - Settings > Controls): 0, 1, 2; -1 none.
+static func _axis_key(k: InputEventKey) -> int:
+	for i in 3:
+		if Keybinds.pressed(k, ["ec_axis_x", "ec_axis_y", "ec_axis_z"][i]):
+			return i
+	return -1
 
 
 static func _typed_char(k: InputEventKey) -> String:
@@ -911,6 +915,10 @@ func begin_xf(mode: String) -> void:
 		c0 /= pts.size()
 		op = {"kind": mode, "value": 1.0 if mode == "scale" else 0.0, "start": 0.0, "before": _state(), "pivot": c0,
 			"axis": -1, "m0": ed._mouse, "orig": curves.duplicate(true), "own": own0, "centre": c0, "n": Vector3.UP, "points": pts}
+		if prop_live():
+			op["prop_base"] = _prop_base(pts)   # (proportional editing: the vertices near pulled along)
+		if _sym_on():
+			op["twins"] = _find_twins(pts)   # (symmetry: each point's twin across the model follows - as a drag's do)
 		typed = ""
 		_op_update()
 		_op_hint()
@@ -931,9 +939,27 @@ func begin_xf(mode: String) -> void:
 	centre /= maxf(1, cnt)
 	op = {"kind": mode, "value": 1.0 if mode == "scale" else 0.0, "start": 0.0, "before": _state(), "pivot": centre,
 		"axis": -1, "m0": ed._mouse, "orig": curves.duplicate(true), "own": own, "centre": centre, "n": Vector3.UP}
+	if prop_live():
+		var seeds := []
+		for i in sel:
+			for j in (curves[i]["ctrl"] as PackedVector3Array).size():
+				seeds.append([i, j])
+		op["prop_base"] = _prop_base(seeds)   # (proportional editing: the other edges' vertices near pulled along)
 	typed = ""
 	_op_update()
 	_op_hint()
+
+
+## The wheel changed proportional editing's radius while vertices move: the pull worked out again, the move
+## shown with it.
+func prop_restep() -> void:
+	if not op.is_empty() and op.has("prop_base"):
+		_op_update()
+	elif not _drag.is_empty() and _drag.has("prop_base") and _drag.has("delta"):
+		_prop_drag(_drag["delta"])
+		refresh_solids()
+		layer.queue_redraw()
+	ed.view.queue_redraw()
 
 
 func _axis_dir(ax: int) -> Vector3:
@@ -1025,6 +1051,24 @@ func _xf_apply() -> void:
 			moved.append([int(e[0]), was, k[int(e[1])]])
 		for m in moved:
 			_move_corner(int(m[0]), m[1], m[2])
+		for tw in op.get("twins", []):
+			# (each twin where its point's mirror image is now - one on the mirror's plane kept on it; G / R / S by key
+			# used to move one side only, symmetry on or not)
+			var src: Array = op["points"][int(tw[3])]
+			var sx := cx(curves[int(src[0])], own)
+			var w: Vector3 = sx * (curves[int(src[0])]["ctrl"] as PackedVector3Array)[int(src[1])]
+			var kt: PackedVector3Array = curves[int(tw[0])]["ctrl"]
+			var tw_was := kt[int(tw[1])]
+			if bool(tw[4]):
+				for a in 3:
+					if ed.sym[a]:
+						w[a] = 0.0
+				kt[int(tw[1])] = sx.affine_inverse() * w
+			else:
+				kt[int(tw[1])] = (tw[2] as Transform3D).affine_inverse() * _sym_mirror(w)
+			curves[int(tw[0])]["ctrl"] = kt
+			_move_corner(int(tw[0]), tw_was, kt[int(tw[1])])
+		_xf_prop(t)
 		return
 	for i in sel:
 		var c: Dictionary = curves[i]
@@ -1044,6 +1088,20 @@ func _xf_apply() -> void:
 			for j in r.size():
 				r[j] *= absf(float(op["value"]))
 			c["radii"] = r
+	_xf_prop(t)
+
+
+## A move / turn / scale's proportional pull: the vertices near what it moves that part of the way (the
+## curves are as they were before it - _op_update starts from them each time).
+func _xf_prop(t: Transform3D) -> void:
+	if not op.has("prop_base"):
+		return
+	var pull := _prop_now(op)   # (worked out again only when a setting changed - the curves start afresh each update)
+	_prop_place(pull, Vector3.ZERO, t, true)
+	if not pull.is_empty():
+		_prop_circle(t * (op["pivot"] as Vector3))
+	elif ed.view.circle_r > 0.0:
+		ed.view.circle_r = 0.0
 
 
 func begin_extrude() -> void:
@@ -1192,6 +1250,7 @@ func confirm_op() -> void:
 	_clear_preview()
 	op = {}
 	ed.view.hint = ""
+	ed.view.circle_r = 0.0
 	ed.view.queue_redraw()
 	match kind:
 		"move", "turn", "scale":
@@ -1221,6 +1280,7 @@ func cancel_op() -> void:
 	op = {}
 	typed = ""
 	ed.view.hint = ""
+	ed.view.circle_r = 0.0
 	ed.view.queue_redraw()
 	layer.queue_redraw()
 

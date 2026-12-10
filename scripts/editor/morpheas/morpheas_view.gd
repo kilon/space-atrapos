@@ -1049,9 +1049,9 @@ func pick(at: Vector2) -> Dictionary:
 	for part in parts:
 		var node: GeometryInstance3D = part["node"]
 		var tm: TriangleMesh = part.get("tm")
-		if not is_instance_valid(node) or not node.is_visible_in_tree():
+		if not is_instance_valid(node) or not node.is_visible_in_tree() or (ed and ed.has_method("local_out") and ed.local_out(node)):
 			i += 1
-			continue
+			continue   # (hidden - by you or a local view)
 		var inv := node.global_transform.affine_inverse()
 		if tm:
 			var r := tm.intersect_ray(inv * o, (inv.basis * d).normalized())

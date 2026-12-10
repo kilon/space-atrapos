@@ -23,11 +23,11 @@
    "change": "Change the starting effect here."
   },
   "func _build": {
-   "hash": "f27c87dc66b7",
+   "hash": "0f9ee95c4705",
    "role": "Lays out the screen: header (Save, Undo, Redo, docs), the effects list, the view, and the parameters panel.",
-   "how": "Wraps itself in a Talos modal with navigation, or a plain column when embedded; builds the three columns and connects FxParams' before/after signals to undo and refresh.",
-   "why": "The FxParams signals are what makes every parameter edit undoable.",
-   "change": "A new header button goes here with `_btn`; keep the panel width (470) wide enough for FxParams' widgets."
+   "how": "Wraps itself in a Talos modal with navigation, or a plain column when embedded; the Save button's tip names its key with Keybinds.ref(\"talos_save\"); Undo / Redo are the header's own (TalosNav's, found by name); builds the three columns and connects FxParams' before/after signals to undo and refresh.",
+   "why": "The FxParams signals are what makes every parameter edit undoable; keys named by their action read right after a rebind.",
+   "change": "A new header button goes here with `_btn`, its key a Keybinds.ref; keep the panel width (470) wide enough for FxParams' widgets."
   },
   "func _build_list": {
    "hash": "646ff297201e",
@@ -37,11 +37,11 @@
    "change": "The tooltips warn that the game plays effects by name; keep that warning if you change them."
   },
   "func _build_view": {
-   "hash": "baff1f68ddef",
+   "hash": "d50e7e5511bc",
    "role": "The middle column: the preview's controls (Replay, Loop, Ground, Scale, Frame) and its 3D view.",
-   "how": "A SubViewport with its own world, a dark background, glow, a sun, an optional ground plane, a stage node for the effect and an orbit camera; `View` over it takes the mouse.",
+   "how": "The controls' tooltips name their keys with Keybinds.ref (fx_replay, fx_loop, fx_ground, fx_frame); the Loop and Ground boxes are named so the keys can find them. Below, a SubViewport with its own world, a dark background, glow, a sun, an optional ground plane, a stage node for the effect and an orbit camera; `View` over it takes the mouse.",
    "why": "Its own world keeps the preview apart from any game scene; glow shows emissive particles as the game does.",
-   "change": "Keep the environment close to the game's (tonemap, glow) or effects will look different here."
+   "change": "Keep the environment close to the game's (tonemap, glow) or effects will look different here. Renaming LoopCheck / GroundCheck breaks their keys in `_unhandled_input`."
   },
   "func _btn": {
    "hash": "00bc06dbb70a",
@@ -226,11 +226,11 @@
    "change": "Called by the Mod Editor's tool switching; keep the name."
   },
   "func _unhandled_input": {
-   "hash": "e6b5dfbb524f",
-   "role": "The editor's keys: Ctrl+S, Ctrl+Z / Shift+Z / Y, Space replay, F frame, L loop, G ground, F1 docs, Esc back to the menu.",
-   "how": "Ignored when hidden or parked; matches the key and marks it handled.",
-   "why": "Unhandled input means text fields keep their keys.",
-   "change": "A new shortcut goes here and in its button's tooltip and the docs."
+   "hash": "f898e2233e06",
+   "role": "The editor's keys: save, undo, redo, replay, frame, loop, ground, help (the docs), back to the menu.",
+   "how": "Ignored when hidden or parked; each a Keybinds action (talos_* shared by Talos, fx_* the Effects group) matched in turn and marked handled; loop and ground flip their check boxes, back marks the event first since leaving may free the scene.",
+   "why": "Unhandled input means text fields keep their keys; actions make them rebindable in Settings > Controls.",
+   "change": "A new shortcut goes into Keybinds.ACTIONS (Talos - Effects), here, and its button's tooltip as Keybinds.ref."
   },
   "class View": {
    "hash": "9e1e627c09a3",
@@ -245,6 +245,13 @@
    "how": "Any button held drags; motion changes yaw and pitch (clamped to +-1.4); the wheel scales distance between 0.5 and 3000 m.",
    "why": "Simple orbiting is enough to look at an effect from any side.",
    "change": "Keep the pitch clamp short of 90 degrees, or `_aim`'s look-at flips."
+  },
+  "func undo_steps": {
+   "role": "Tells the Talos header what Undo and Redo would do now.",
+   "how": "[\"the last edit\" or null, \"the last undone edit\" or null] - null when that stack is empty.",
+   "why": "TalosNav's header Undo / Redo act on the nearest screen with undo_steps / undo / redo; it names and greys its buttons from this.",
+   "change": "Name the steps better here if the stacks ever carry what each edit was.",
+   "hash": "dde710a56e2b"
   }
  }
 }

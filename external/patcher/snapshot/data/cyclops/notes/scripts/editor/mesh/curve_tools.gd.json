@@ -20,9 +20,9 @@
    "change": "Anything that changes what's drawn calls `layer.queue_redraw()`."
   },
   "func _process": {
-   "hash": "d05391b75b99",
+   "hash": "305d4496fde6",
    "role": "The scheduler: each frame it moves every piece of background work one step and redraws when something moved.",
-   "how": "It checks metas set by the chain - pending ECurve objects, settling drags, finer meshes, knife cuts, remeshes, joins, conversions, worker jobs of baked objects - and runs each one's step; then it redraws the layer when the camera or a curve-carrying part moved, and remakes the recipe ghosts when their signature changes. Idle warm-up of faces and guides is paced by the clock.",
+   "how": "It checks metas set by the chain - pending ECurve objects, settling drags, finer meshes, knife cuts, remeshes, joins, conversions, worker jobs of baked objects - and runs each one's step; then it redraws the layer when the camera or a curve-carrying part moved, and remakes the recipe ghosts when their signature changes. Idle warm-up of faces and guides is paced by the clock. It also runs `_paint_step` (converted parts' paint) after `_mats_step`.",
    "why": "Splitting the work this way keeps the editor responsive while models with ninety baked objects reshape behind it.",
    "change": "Add a new job as `if has_meta(\"x_job\"): _x_step()`; keep every step short and pace idle checks by time (`warm_idle_at`), never every frame."
   },

@@ -870,7 +870,7 @@ static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var door: Dictionary = (dz["lay"] as Dictionary).get("door", {})
 	if door.is_empty():
 		return {"error": "no hull to fit rooms in"}
-	var args := [dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"]), (dz["lay"] as Dictionary).get("hatch", {}), (dz["lay"] as Dictionary).get("ports", [])]
+	var args := [dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"]), (dz["lay"] as Dictionary).get("hatch", {}), (dz["lay"] as Dictionary).get("ports", []), (dz["lay"] as Dictionary).get("canopy", {})]
 	var out: Dictionary = s.call("build", int(c["seed"]), {"args": args, "props": vals})
 	if out.is_empty():
 		return {"error": "this hull's too slight for any room"}

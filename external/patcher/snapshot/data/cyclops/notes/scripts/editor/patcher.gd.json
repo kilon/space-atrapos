@@ -113,11 +113,11 @@
    "change": "Keep its rules identical to tools/patch.py's `tracked()`."
   },
   "func _build": {
-   "hash": "9df61ed38d71",
+   "hash": "20387aa8960f",
    "role": "Builds the whole screen: header buttons, the tree of entries, title, date, summary, the Infographic / Code review tabs and the step navigation.",
-   "how": "Plain containers inside `UI.modal`, with buttons through `_btn`; the summary and the step's caption are each in a box of a few lines that scrolls past them (`_capped`); the code review half is built by `_build_review`.",
-   "why": "Built once by code, so the scene file stays tiny and the layout lives in one place.",
-   "change": "Add a button with `_btn` (icon, key, help) and give it a key in `_unhandled_input` too. Text sizes must stay at 14 or more. A text that can run long goes in `_capped`, or it pushes the rest off the window."
+   "how": "Plain containers inside `UI.modal`, with buttons through `_btn` (icon, the key as `Keybinds.ref(action)` - a `{key:...}` token Tips fills as it shows, help); the list's and tabs' tooltips name their keys with the same tokens; the summary and the step's caption are each in a box of a few lines that scrolls past them (`_capped`); the code review half is built by `_build_review`.",
+   "why": "Built once by code, so the scene file stays tiny and the layout lives in one place; keys named by action read right after a rebind in Settings > Controls.",
+   "change": "Add a button with `_btn` and `Keybinds.ref` of its action (a new action goes in Keybinds.ACTIONS, the Patch Notes group), and handle it in `_unhandled_input` too. Text sizes must stay at 14 or more. A text that can run long goes in `_capped`, or it pushes the rest off the window."
   },
   "func _build_review": {
    "hash": "f42f8b1e75d5",
@@ -288,11 +288,11 @@
    "change": "Change `MENU_SCENE` if the title scene moves."
   },
   "func _unhandled_input": {
-   "hash": "b6dcf300a2be",
-   "role": "The screen's keys: steps, entries, replay, reload, Enter, Tab, Esc and F1.",
-   "how": "A match on fresh key presses; handled keys are marked so nothing below reacts.",
-   "why": "Keyboard browsing is quicker than clicking for reviewing a long list of patches.",
-   "change": "Add a key here and mention it in its button's tooltip via `_btn`. Esc marks the event handled first, because leaving frees the scene."
+   "hash": "c693d9e546a3",
+   "role": "The screen's keys: steps, entries, replay, reload, open the page's patch, switch tab, back and help.",
+   "how": "Fresh key presses checked against Keybinds' actions (`patch_page_next` / `patch_page_prev`, `patch_next` / `patch_prev`, `patch_reload`, `patch_replay`, `patch_open`, `patch_tab`, `menu_back`, `help`); a handled key is marked so nothing below reacts.",
+   "why": "Keyboard browsing is quicker than clicking for reviewing a long list of patches; going through Keybinds lets the player rebind them in Settings > Controls.",
+   "change": "Add an action to Keybinds.ACTIONS (the Patch Notes group), check it here and name it in its button's tooltip with `Keybinds.ref`. Back marks the event handled first, because leaving frees the scene."
   },
   "func _btn": {
    "hash": "83e1377eac74",

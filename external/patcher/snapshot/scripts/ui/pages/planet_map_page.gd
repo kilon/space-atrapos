@@ -97,7 +97,7 @@ func _ready() -> void:
 	top.add_child(_globe_btn)
 	var fit := EditorIcons.dress(UI.button("", func():
 		close_plan()
-		_view.fit(), 14), "fit_all", EditorIcons.tip("Whole world", "Home  ·  middle click", "Turns and zooms the globe to show the whole world."))
+		_view.fit(), 14), "fit_all", EditorIcons.tip("Whole world", Keybinds.ref("map_fit") + "  ·  middle click", "Turns and zooms the globe to show the whole world."))
 	fit.focus_mode = FOCUS_NONE
 	top.add_child(fit)
 	var me := EditorIcons.dress(UI.button("", func():
@@ -1921,13 +1921,12 @@ class TownPlan extends Control:
 		if not full or not is_visible_in_tree() or UI.esc_menu_open():
 			return
 		if ev is InputEventKey and ev.pressed and not ev.echo:
-			match (ev as InputEventKey).keycode:
-				KEY_EQUAL, KEY_KP_ADD, KEY_PAGEUP:
-					zoom(1.25)
-				KEY_MINUS, KEY_KP_SUBTRACT, KEY_PAGEDOWN:
-					zoom(0.8)
-				KEY_HOME, KEY_BACKSPACE:
-					page.close_plan()
-				_:
-					return
+			if Keybinds.pressed(ev, "map_zoom_in"):   # (the maps' keys - Settings > Controls)
+				zoom(1.25)
+			elif Keybinds.pressed(ev, "map_zoom_out"):
+				zoom(0.8)
+			elif Keybinds.pressed(ev, "map_fit") or Keybinds.pressed(ev, "menu_secondary"):
+				page.close_plan()   # (Home, Backspace)
+			else:
+				return
 			get_viewport().set_input_as_handled()

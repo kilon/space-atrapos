@@ -48,10 +48,10 @@
    "change": "Called by Talos when switching back."
   },
   "func _process": {
-   "hash": "7588916901d8",
-   "role": "The editor's frame: flying, the knife cursor, hover, panel width, one-off upgrades of older editors, drag-drop markers, and collecting finished background work.",
-   "how": "Runs the per-frame helpers, then for each pending job (drop, store, T-pose, open or edit read, file scan) checks completion, waits, and hands the result on; finally refreshes the mesh after edits (wireframe follows unless the mesh is big).",
-   "why": "Polling completed tasks keeps heavy reads off the main thread without blocking.",
+   "hash": "84d364816f41",
+   "role": "The editor's frame: flying, the knife cursor, hover, panel width, one-off upgrades of older editors, drag-drop markers, the proportional controls' visibility, and collecting finished background work.",
+   "how": "Runs the per-frame helpers (`_sync_prop_ui` among them: Edit mode only, set on a change), then for each pending job (drop, store, T-pose, open or edit read, file scan) checks completion, waits, and hands the result on; finally refreshes the mesh after edits (wireframe follows unless the mesh is big).",
+   "why": "Polling completed tasks keeps heavy reads off the main thread without blocking; polling the toolbar heals an editor opened before a live reload.",
    "change": "Keep each step cheap; anything slow belongs in a worker. Results for a part are only used if it's still the picked one in object mode."
   }
  }

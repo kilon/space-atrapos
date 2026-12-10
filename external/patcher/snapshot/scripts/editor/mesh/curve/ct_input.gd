@@ -410,6 +410,7 @@ func view_input(e: InputEvent) -> bool:
 		var d := _drag
 		_drag = {}
 		ed.view.hint = ""
+		ed.view.circle_r = 0.0
 		if d.get("moved", false):
 			_changed_async("Move edge vertex" if d.has("handle") else ("Move " + str(d.get("what", "curve"))), d["before"])
 		elif d.has("surface"):
@@ -1353,10 +1354,215 @@ func _drag_to(at: Vector2, stepped: bool) -> void:
 			for j in k.size():
 				k[j] += dl
 			curves[i]["ctrl"] = k
+	if ec_edit:
+		_prop_drag(d)   # (proportional editing: the vertices near pulled along)
 	if _drag.has("twins"):
 		_move_twins(_drag["twins"])
 	refresh_solids()   # (the solids made of them follow as they're dragged)
 	layer.queue_redraw()
+
+
+# --- proportional editing: an ECurve object's vertices near those moved pulled along -----------------
+
+## Proportional editing applies: an ECurve object's Edit mode with the editor's toggle (O) on.
+func prop_live() -> bool:
+	return ec_edit and ed != null and bool(ed.get("prop_on"))
+
+
+## A move of an ECurve object's vertices going on that proportional editing pulls others along in (the
+## wheel changes its radius then).
+func prop_moving() -> bool:
+	return prop_live() and (op.has("prop_base") or _drag.has("prop_base"))
+
+
+## The settings a pull was worked out for (worked out again when one changes - the wheel's radius).
+func _prop_sig() -> Array:
+	return [bool(ed.get("prop_on")), float(ed.get("prop_radius")), str(ed.get("prop_falloff")), bool(ed.get("prop_connected"))]
+
+
+## Where the edited ECurve objects' vertices are before a move of `seeds` ([[curve, point]...]; `twins`: their
+## symmetry twins, which move the mirrored way): {pts [[curve, point]...], pos (model space), xs (each one's
+## curve placement), s1 / s2 (the moved ones and the twins - with the vertices at the very same place, the
+## corners other edges share), fixed {point: true} (moved by the move itself: never pulled), adj [...] (the
+## vertices next to each along its edge and at its corner - Connected only)}. {} - nothing to pull.
+func _prop_base(seeds: Array, twins: Array = []) -> Dictionary:
+	if seeds.is_empty():
+		return {}
+	var own := owner_xfs()
+	var mine := edit_ids()
+	var pts := []
+	var pos := PackedVector3Array()
+	var xs := []
+	var index := {}
+	var cell := {}   # (the same place, to a tenth of a millimetre: a corner's copies)
+	var adj := []
+	for ci in curves.size():
+		var c: Dictionary = curves[ci]
+		if c.get("hidden", false) or not mine.has(int(c.get("id", -1))):
+			continue
+		var x := cx(c, own)
+		var k: PackedVector3Array = c["ctrl"]
+		var first := pos.size()
+		for j in k.size():
+			var i := pos.size()
+			index[Vector2i(ci, j)] = i
+			pts.append([ci, j])
+			var w := x * k[j]
+			pos.append(w)
+			xs.append(x)
+			var nb := []   # (an Array: changed in place below - a packed array in one is a copy)
+			if j > 0:
+				nb.append(i - 1)
+				(adj[i - 1] as Array).append(i)
+			adj.append(nb)
+			var key := Vector3i((w * 10000.0).round())
+			if not cell.has(key):
+				cell[key] = PackedInt32Array()
+			var l: PackedInt32Array = cell[key]
+			l.append(i)
+			cell[key] = l
+		if bool(c.get("closed", false)) and k.size() > 2:
+			(adj[first] as Array).append(pos.size() - 1)
+			(adj[pos.size() - 1] as Array).append(first)
+	for key in cell:
+		var l: PackedInt32Array = cell[key]
+		if l.size() > 1:
+			for a in l:
+				for b in l:
+					if a != b:
+						(adj[a] as Array).append(b)
+	var fixed := {}
+	var grow := func(list: Array) -> PackedInt32Array:
+		var out := PackedInt32Array()
+		for e in list:
+			var i: int = index.get(Vector2i(int(e[0]), int(e[1])), -1)
+			if i < 0:
+				continue
+			fixed[i] = true
+			for q in cell[Vector3i((pos[i] * 10000.0).round())]:
+				if not q in out:
+					out.append(q)
+		return out
+	var s1: PackedInt32Array = grow.call(seeds)
+	var s2: PackedInt32Array = grow.call(twins)
+	if s1.is_empty():
+		return {}
+	return {"pts": pts, "pos": pos, "xs": xs, "s1": s1, "s2": s2, "fixed": fixed, "adj": adj}
+
+
+## The vertices a pull moves, from `base` (_prop_base) with the editor's radius, falloff and Connected only:
+## [[curve, point, weight, place before (model space), its curve's placement, mirrored (1: a twin's pull)]...].
+func _prop_pull(base: Dictionary) -> Array:
+	if base.is_empty() or not prop_live():
+		return []
+	var r := float(ed.get("prop_radius"))
+	var kind := str(ed.get("prop_falloff"))
+	var conn := bool(ed.get("prop_connected"))
+	var pos: PackedVector3Array = base["pos"]
+	var em = EditMeshK.new()   # (EditMesh's own reach and falloff over the vertices - as a mesh object's)
+	em.points = pos
+	if conn:
+		var st := PackedInt32Array([0])
+		var aj := PackedInt32Array()
+		for nb: Array in base["adj"]:
+			aj.append_array(PackedInt32Array(nb))
+			st.append(aj.size())
+		em.adj_start = st
+		em.adj = aj
+	var w1 := _prop_weights(em, base["s1"], r, kind, conn)
+	var w2 := _prop_weights(em, base["s2"], r, kind, conn) if not (base["s2"] as PackedInt32Array).is_empty() else PackedFloat32Array()
+	var fixed: Dictionary = base["fixed"]
+	var out := []
+	for i in pos.size():
+		if fixed.has(i):
+			continue
+		var a := w1[i]
+		var b := w2[i] if not w2.is_empty() else 0.0
+		if a <= 0.0 and b <= 0.0:
+			continue
+		var e: Array = base["pts"][i]
+		out.append([int(e[0]), int(e[1]), maxf(a, b), pos[i], base["xs"][i], 1 if b > a else 0])
+	return out
+
+
+static func _prop_weights(em, sel: PackedInt32Array, r: float, kind: String, conn: bool) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize((em.points as PackedVector3Array).size())
+	var inf: Array = em.influence(sel, r, kind, conn)
+	var ids: PackedInt32Array = inf[0]
+	var w: PackedFloat32Array = inf[1]
+	for k in ids.size():
+		out[ids[k]] = maxf(out[ids[k]], w[k])
+	return out
+
+
+## A move's pull (`holder`: the drag or the operation, keeping "prop_base") as the settings are now - worked out
+## again when one changed (the vertices it pulled before put back first).
+func _prop_now(holder: Dictionary) -> Array:
+	if not holder.has("prop_base"):
+		return []
+	var sig := _prop_sig()
+	if holder.get("prop_sig", []) != sig:
+		_prop_place(holder.get("prop", []), Vector3.ZERO)   # (back where they were)
+		holder["prop"] = _prop_pull(holder["prop_base"])
+		holder["prop_sig"] = sig
+	return holder["prop"]
+
+
+## The pulled vertices `pull` (_prop_pull) placed: each moved by `d` (model space; a twin's pull by its mirror
+## image) times its weight - or, given a transform `t` (`use_t`), that part of the way to where `t` takes it.
+func _prop_place(pull: Array, d: Vector3, t := Transform3D(), use_t := false) -> void:
+	var dm := d
+	for a in 3:
+		if ed.sym[a]:
+			dm[a] = -dm[a]
+	for e in pull:
+		var o: Vector3 = e[3]
+		var w: float = e[2]
+		var to: Vector3 = o.lerp(t * o, w) if use_t else o + (dm if int(e[5]) == 1 else d) * w
+		var k: PackedVector3Array = curves[int(e[0])]["ctrl"]
+		k[int(e[1])] = (e[4] as Transform3D).affine_inverse() * to
+		curves[int(e[0])]["ctrl"] = k
+
+
+## The proportional circle round `at` (model space) - the radius as the view shows it there.
+func _prop_circle(at: Vector3) -> void:
+	var mx := _mx()
+	var pw := mx * at
+	var ps: Vector2 = ed.view.project(pw)
+	var r_world := float(ed.get("prop_radius")) * mx.basis.get_scale().x
+	ed.view.circle_at = ps
+	ed.view.circle_r = (ed.view.project(pw + ed.view.cam.global_basis.x * r_world) - ps).length()
+
+
+## A drag's pull: worked out once as it starts moving (where everything was), applied for move `d`.
+func _prop_drag(d: Vector3) -> void:
+	if not prop_live():
+		if _drag.has("prop_base"):
+			_prop_now(_drag)   # (turned off mid-drag: the pulled vertices back)
+		return
+	if not _drag.has("prop_base"):
+		var seeds := _dragged_points()
+		if seeds.is_empty():
+			for i in sel:
+				for j in (curves[int(i)]["ctrl"] as PackedVector3Array).size():
+					seeds.append([int(i), j])
+		var tw := []
+		for e in _drag.get("twins", []):
+			tw.append([int(e[0]), int(e[1])])
+		_drag["prop_base"] = _prop_base(seeds, tw)
+	var pull := _prop_now(_drag)
+	if pull.is_empty():
+		return
+	# (the edited ECurve objects made again as it moves - the pull reaches past the dragged points' own)
+	var only: Dictionary = _drag.get("solids_only", {})
+	only.erase(null)
+	for p in edit_parts():
+		only[p] = true
+	_drag["solids_only"] = only
+	_prop_place(pull, d)
+	if _drag.has("start"):
+		_prop_circle((_drag["start"] as Vector3) + d)
 
 
 # --- manual vertices: an edge's bend into a vertex shaped by hand ----------------------------------
@@ -1962,10 +2168,11 @@ func _knife_step(all := false) -> void:
 	_changed("Knife", kd["before"])
 	remove_meta("panel_hold")
 	# (the faces either side of the cut laid out again by the topology rules - only those, the rest as it was -
-	# in the background, its own undo step)
+	# in the background, one undo step with the knife while it's still the last: one Ctrl+Z takes both back)
 	if KNIFE_RELAYOUT and kd.has("part") and is_instance_valid(kd["part"]) and not (kd["edges"] as Array).is_empty():
 		set_meta("remesh_after", kd["part"])
 		set_meta("remesh_after_only", kd["edges"])
+		set_meta("remesh_after_merge", true)
 
 
 ## Solid `p` (a baked solid) cut along `clicks` ([{pos, eye}] in its own space): its spec made again -
@@ -2410,6 +2617,7 @@ func cancel_drag() -> void:
 	var d := _drag
 	_drag = {}
 	ed.view.hint = ""
+	ed.view.circle_r = 0.0
 	if d.has("coll"):
 		var g = d["coll"]
 		if is_instance_valid(g):

@@ -33,7 +33,7 @@ This guide is one of the books of the **Archive** - all of the game's documentat
 - **Pause:** **P** stops the game where it stands, with no menu - **Paused** shows in the upper-left corner - and **P** again lets it run on. **Esc** while paused opens the menu; closing it leaves the game paused.
 - **In menus:** **W/A/S/D** or the arrows move between buttons, **Enter** or **Space** presses it, **Q / E** switch tabs.
 - **Gamepad:** the left stick steers (and walks), the triggers set the throttle, **A** boosts, **Y** the Hyperion drive, **B** stops.
-- **Rebinding:** keys, mouse buttons (the free mouse's too) and gamepad buttons can be changed in **Settings > Controls**.
+- **Rebinding:** keys, mouse buttons (the free mouse's too) and gamepad buttons can be changed in **Settings > Controls**. Every shortcut can be changed there - the game's, the menus', the maps', Talos's - grouped by where it works, with a box to find one by name or key; the tooltips and hints always show the keys as they are bound now.
 
 # space-ch | In space
 The 3D star systems: flying, the Hyperion drive, fighting, the monsters of the void.

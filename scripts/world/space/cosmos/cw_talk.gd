@@ -72,6 +72,9 @@ func _talk_fit() -> void:
 	if not is_instance_valid(_talk_menu) or not _talk_menu.visible:
 		return
 	var box := _talk_box()
+	for c in box.get_children():   # (the last choices, freed only after this: out of the measure - else the panel kept the longest list's height)
+		if c.is_queued_for_deletion():
+			box.remove_child(c)
 	var sc := box.get_parent() as ScrollContainer
 	var vs := get_viewport().get_visible_rect().size
 	var need := box.get_combined_minimum_size()
@@ -150,6 +153,7 @@ func _port_choices() -> void:
 	var role := str(p["role"])
 	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
+		box.remove_child(c)   # (out at once: the first choice below is the new one, the panel measured without the old)
 		c.queue_free()
 	var add := func(text: String, then: Callable):
 		var b := Button.new()
@@ -209,6 +213,7 @@ func _port_work() -> void:
 	_dialogue.play([[who, "%s - %s Pays %s." % [m["title"], m.get("desc", ""), CosmosGame.missions.reward_text(m)]]], func():
 		var box: VBoxContainer = _talk_box()
 		for c in box.get_children():
+			box.remove_child(c)   # (out at once: the first choice below is the new one, the panel measured without the old)
 			c.queue_free()
 		for pick in [["Accept", true], ["Not now", false]]:
 			var b := Button.new()
@@ -250,6 +255,7 @@ func _hail_choices() -> void:
 	var jobs: Array = CosmosGame.missions.crisis_offers(rec_st, str(st.record.get("empire", ""))).filter(func(m): return not CosmosGame.missions.active.has(m))
 	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
+		box.remove_child(c)   # (out at once: the first choice below is the new one, the panel measured without the old)
 		c.queue_free()
 	for m in jobs.slice(0, 3):
 		var b := Button.new()
@@ -294,6 +300,7 @@ func _person_title() -> String:
 func _person_choices() -> void:
 	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
+		box.remove_child(c)   # (out at once: the first choice below is the new one, the panel measured without the old)
 		c.queue_free()
 	var who := _person_title()
 	for pick in [["Who are you?", func(): _dialogue.play(People.story(_person_id).map(func(l): return [who, l]), _person_choices)],
@@ -325,6 +332,7 @@ func _talk_choices() -> void:
 	var q: CosmosQuest = CosmosGame.quest
 	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
+		box.remove_child(c)   # (out at once: the first choice below is the new one, the panel measured without the old)
 		c.queue_free()
 	var add := func(text: String, then: Callable):
 		var b := Button.new()
@@ -355,6 +363,7 @@ func _quest_choice() -> void:
 	var G: Dictionary = QuestData.GIVER
 	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
+		box.remove_child(c)   # (out at once: the first choice below is the new one, the panel measured without the old)
 		c.queue_free()
 	for pick in [["Accept", true], ["Not now", false]]:
 		var b := Button.new()
@@ -388,6 +397,7 @@ func _offer(choices: Array) -> void:
 		return
 	var box: VBoxContainer = _talk_box()
 	for c in box.get_children():
+		box.remove_child(c)   # (out at once: the first choice below is the new one, the panel measured without the old)
 		c.queue_free()
 	for ch in choices:
 		var b := Button.new()

@@ -347,3 +347,36 @@ func test_preview_in_game() -> void:
 	overlay.queue_free()
 	world.queue_free()
 	await _done(ed)
+
+
+## Deleting an ECurve object deletes the edges it's made from (not those another object still uses); undo brings
+## them back - the object, a collection of them, the same.
+func test_delete_takes_its_edges() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	ct.ec_edit = false
+	var a := _block(ed, ct)
+	ct.add_curve(_circle(Vector3(4, 0, 0), 0.5))
+	ct.select(ct.curves.size() - 1)
+	var b: MeshInstance3D = ct.make_part("extrude", 1.0)
+	await tree.process_frame
+	var n0: int = ct.curves.size()
+	var a_ids: Dictionary = ct.all_ids(a.get_meta("curve_solid"))
+	check(not a_ids.is_empty() and n0 >= 2, "two objects, each made of its edges (%d edges)" % n0)
+	ed.select_part(a)
+	ed.delete_part()
+	check(not a.is_inside_tree(), "the object deleted")
+	check(not ct.curves.any(func(c): return a_ids.has(int(c.get("id", -1)))), "its edges deleted with it")
+	check(ct.curves.size() == n0 - a_ids.size() and ct.all_ids(b.get_meta("curve_solid")).keys().all(func(id): return ct.curves.any(func(c): return int(c.get("id", -1)) == id)), "the other object's edges kept")
+	ed.undo()
+	check(a.is_inside_tree() and ct.curves.size() == n0, "undo: the object and its edges back")
+	# a collection
+	var g: Node3D = ct.make_group([a, b]) if ct.has_method("make_group") else null
+	if g:
+		await tree.process_frame
+		ct.delete_group(g)
+		check(ct.curves.is_empty() or not ct.curves.any(func(c): return a_ids.has(int(c.get("id", -1)))), "a collection deleted: its objects' edges too")
+		ed.undo()
+		check(ct.curves.size() == n0, "undo: back")
+	ed.dirty = false
+	await _done(ed)

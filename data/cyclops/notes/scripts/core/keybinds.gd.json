@@ -1,8 +1,8 @@
 {
  "file": {
-  "role": "The autoload `Keybinds`: every rebindable control, its default keys and pad input, the player's own choices (Settings > Controls, user://keybinds.cfg), registered in Godot's InputMap. The game asks for actions (`Keybinds.pressed(ev, \"dock\")`, `Input.is_action_pressed(\"forward\")`) and never names a key. It also gives registered game menus keyboard and gamepad navigation.",
-  "principles": "- One table, `ACTIONS`, is the truth: id, group, label, three slots (two keys, one pad).\n- A slot is a short string (\"k:Shift+D\", \"p:0\", \"a:5+\", \"m:Right\") that saves as text and turns into an InputEvent in `to_event`.\n- Only differences from the defaults are saved, so new defaults reach old players.\n- Sticks and triggers count as one press per push (`_latch`), like a key.",
-  "change": "- A new control: add a row to `ACTIONS` (it appears in Settings > Controls) and read it by id; keep ids stable or saved binds are lost.\n- Groups decide clashes: actions in different non-Menus groups share one space, so a key can't serve two.\n- After changing `_apply` or the slot format, check Settings > Controls and tests that press actions."
+  "role": "The autoload `Keybinds`: every rebindable control of the game and its editors (about 250, in groups), its default keys and pad input, the player's own choices (Settings > Controls, user://keybinds.cfg), registered in Godot's InputMap. The game asks for actions (`Keybinds.pressed(ev, \"dock\")`, `Input.is_action_pressed(\"forward\")`) and never names a key; texts name keys by token (`ref` / `fill`). It also gives registered game menus keyboard and gamepad navigation.",
+  "principles": "- One table, `ACTIONS`, is the truth: id, group, label, three slots (two keys, one pad).\n- A slot is a short string (\"k:Shift+D\", \"p:0\", \"a:5+\", \"m:Right\") that saves as text and turns into an InputEvent in `to_event`.\n- Only differences from the defaults are saved, so new defaults reach old players.\n- Sticks and triggers count as one press per push (`_latch`), like a key.\n- A key clashes only between groups that work at the same time (`contexts_meet`).\n- Live reload: `heal` re-registers a new ACTIONS before every look-up.",
+  "change": "- A new control: add a row to `ACTIONS` (it appears in Settings > Controls) and read it by id; keep ids stable or saved binds are lost.\n- Groups decide clashes: the game's own groups together, Everywhere with all, Talos with each \"Talos - x\", OVERLAPS for tools inside others; any other group alone.\n- Tooltips and hints name keys with `ref(id)` tokens, filled as shown, never a written key.\n- After changing `_apply` or the slot format, check Settings > Controls and tests that press actions."
  },
  "blocks": {
   "signal changed": {
@@ -13,9 +13,9 @@
    "change": "Connect anything that shows `keys_text`."
   },
   "const FILE": {
-   "hash": "d8fd3e224a60",
-   "role": "The settings and the table of every control: `FILE` where the player's bindings are saved, `DEADZONE` the left stick's dead zone, `ACTIONS` each control as `[id, group, label, [key 1, key 2, pad]]` (among them the hyperdrive's jump, Shift + J, and the navigation list's [ and ]), `UI_MIRROR` the menu actions that also press Godot's `ui_accept`/`ui_cancel`, `STICK` the left stick always moving menus.",
-   "change": "A new control is a row in `ACTIONS` (it appears in Settings > Controls in this order); never rename an id or `FILE`, or players' saved bindings are lost. Same keys within a group (or across the in-game groups) show as clashes. P is the quick pause (pause_game - quick_pause.gd); the builder's snapping is Shift+P."
+   "hash": "e06d0fddbc0e",
+   "role": "The settings and the table of every control: `FILE` where the player's bindings are saved, `DEADZONE` the left stick's dead zone, `ACTIONS` each control as `[id, group, label, [key 1, key 2, pad]]` - about 250 of them in groups (Menus, Ship and on foot, Game, Mouse, Toolbar, Everywhere, Maps, Browsing, Patch Notes, Developer, Talos and each \"Talos - <tool>\": Data, Text, Animation, Effects, Mods, Code, Cyclops, Morpheas, ECurves, ECurves operation, Curves, ECurves flight), every shortcut of the game and its editors; `UI_MIRROR` the menu actions that also press Godot's `ui_accept`/`ui_cancel`, `STICK` the left stick always moving menus.",
+   "change": "A new shortcut is a row in `ACTIONS` under its group (it appears in Settings > Controls in this order, under that group's heading) and is read by id; never rename an id or `FILE`, or players' saved bindings are lost. A key may repeat across groups that never work at the same time (`contexts_meet`); within ones that do it shows as a clash. A new array after a hot reload is picked up by `heal`."
   },
   "var binds": {
    "hash": "d8dc680607de",
@@ -44,10 +44,10 @@
    "change": "Edit labels in `ACTIONS`."
   },
   "func load_binds": {
-   "hash": "c811f99709b5",
+   "hash": "5bf93dc41e06",
    "role": "Reads the player's bindings over the defaults and applies them.",
-   "how": "Starts from defaults, replaces any action with a valid three-slot entry in the file, then `_apply`.",
-   "why": "Unknown or malformed entries are ignored, so old files never break new versions.",
+   "how": "Notes the `ACTIONS` array it read (the `acts` meta, for `heal`), starts from the defaults, replaces any action with a valid three-slot entry in the file, then `_apply`.",
+   "why": "Unknown or malformed entries are ignored, so old files never break new versions, and new actions start with their defaults.",
    "change": "A changed slot format needs a conversion here."
   },
   "func save_binds": {
@@ -77,11 +77,11 @@
    "change": "Add an action here if it shares a button with others but never at the same time."
   },
   "func clashes": {
-   "hash": "fb46dd39d3c8",
-   "role": "Other actions already using a slot, to warn the player when rebinding.",
-   "how": "Looks for the spec in actions of the same group, or in any other non-Menus group when this one isn't Menus.",
-   "why": "Menu keys may repeat in-game keys (WASD), but two in-game controls on one key would fight.",
-   "change": "Clash rules live in the group test here."
+   "hash": "2d96fe4e3b8a",
+   "role": "Other actions already using a slot, to warn the player when rebinding (Settings > Controls refuses it and marks it red).",
+   "how": "Heals first, then looks for the spec among the other actions whose group works at the same time as this one's (`contexts_meet`); mouse-free-only actions never clash.",
+   "why": "A key may serve the game and an editor tool (the game's E and ECurves' E) since they never listen together; two controls live at once on one key would fight.",
+   "change": "The rules of which groups meet live in `contexts_meet` / `GAME_GROUPS` / `OVERLAPS`, not here."
   },
   "func _apply": {
    "hash": "42a6c4e7005e",
@@ -109,43 +109,38 @@
    "why": "A lone modifier returns \"\" so the player can press Shift+D as one binding.",
    "change": "Must produce exactly what `to_event` reads."
   },
-  "const PAD_NAMES": {
-   "hash": "7de2132bdf90",
-   "role": "Readable names of pad buttons and axes for hints (\"RB\", \"Left stick up\").",
-   "change": "Numbers follow Godot's JoyButton / JoyAxis."
-  },
   "func spec_text": {
-   "hash": "eb1a577dce15",
-   "role": "A slot as the player reads it: \"W\", \"Right click\", \"RB\", \"RT\".",
-   "how": "Strips the prefix and names buttons and axes from the tables.",
-   "why": "Hints and the Controls page show keys, not codes.",
-   "change": "Follows the slot prefixes."
+   "hash": "99fd0f5134c8",
+   "role": "A slot as the player reads it: \"W\", \"Numpad 1\", \"[\", \"Ctrl+Right click\", \"RB\", \"RT\".",
+   "how": "Strips the prefix; a key's name goes through `KEY_WORDS`, a mouse button gets \"click\", pad buttons and axes are named from their tables.",
+   "why": "Hints, tooltips and the Controls page show keys, not codes.",
+   "change": "Follows the slot prefixes; new readable names go in `KEY_WORDS`."
   },
   "func keys_text": {
-   "hash": "1aa72e9e62f4",
+   "hash": "e9f0df44d786",
    "role": "An action's keys as one hint (\"W / Up\"), optionally with its pad input.",
-   "how": "Joins the readable slots that aren't empty.",
+   "how": "Heals, then joins the readable slots that aren't empty.",
    "why": "Tooltips and prompts stay right after rebinding.",
-   "change": "Refresh on `changed`."
+   "change": "Text made once must refresh on `changed`; text shown later can carry a `ref` token instead."
   },
   "func pressed": {
-   "hash": "1be00290faff",
-   "role": "True on the press of an action, without key repeat: the game's main test for one-off controls.",
-   "how": "Asks the event whether it presses the action; stick and trigger motion goes through `_axis_press` instead.",
-   "why": "Motion events stream while a stick is held, so they need latching to count once.",
+   "hash": "7aa21435b6fa",
+   "role": "True on the press of an action, without key repeat: the game's main test for one-off controls and every editor shortcut.",
+   "how": "Heals, false for an unknown action; stick and trigger motion goes through `_axis_press`, the rest asks the event with exact modifiers.",
+   "why": "Motion events stream while a stick is held, so they need latching to count once; exact modifiers keep Ctrl+S from also pressing S.",
    "change": "Exact modifiers must match (a plain key only fires with none held)."
   },
   "func pressed_repeat": {
-   "hash": "09ea525d4d35",
-   "role": "Like `pressed` but key repeat counts: holding moves through a menu.",
-   "how": "Asks the event whether it presses the action; stick and trigger motion goes through `_axis_press` instead.",
+   "hash": "e98cfc2532c6",
+   "role": "Like `pressed` but key repeat counts: holding moves through a menu or keeps nudging.",
+   "how": "Heals, false for an unknown action; stick and trigger motion goes through `_axis_press`, the rest asks the event allowing echoes, exact modifiers.",
    "why": "Motion events stream while a stick is held, so they need latching to count once.",
-   "change": "Used by menu navigation; don't use for one-shot actions."
+   "change": "Used by menu navigation and held editor keys; don't use for one-shot actions."
   },
   "func pressed_loose": {
-   "hash": "8c5012cfedc1",
+   "hash": "544bf0c706f2",
    "role": "Like `pressed_repeat`, but held modifiers don't matter (Shift+arrow for bigger steps).",
-   "how": "Asks the event whether it presses the action; stick and trigger motion goes through `_axis_press` instead.",
+   "how": "Heals, false for an unknown action; stick and trigger motion goes through `_axis_press`, the rest asks the event allowing echoes and any modifiers.",
    "why": "Motion events stream while a stick is held, so they need latching to count once.",
    "change": "Use where a modifier changes the step, not the action."
   },
@@ -216,6 +211,65 @@
    "how": "Depth-first search, skipping hidden branches.",
    "why": "Where navigation starts.",
    "change": "Child order sets which control is first."
+  },
+  "func heal": {
+   "role": "Keeps the bindings in step with `ACTIONS` after a hot reload: a new action is registered with its defaults, the player's own choices kept.",
+   "how": "`load_binds` remembers the `ACTIONS` array it read in the `acts` meta; a reloaded script's constant is a different array, so one `is_same` check tells, and only then are the bindings read again and applied.",
+   "why": "The live-coding rule: a shortcut added while the game runs must work at once, without a restart. The identity check is cheap enough to run before every look-up.",
+   "change": "Call it first in any new public look-up that reads `binds` or the InputMap. The meta, not a member variable, so the running autoload needs nothing new.",
+   "hash": "8ab91826733d"
+  },
+  "const GAME_GROUPS": {
+   "role": "Which groups are live together: `GAME_GROUPS` the game's own (flying and walking, the game's keys, the mouse, the toolbar) - one context; `OVERLAPS` the tools that run inside others (Cyclops and the code editor inside Morpheas and Proteas, the text editor inside Data).",
+   "change": "A new group used while playing joins `GAME_GROUPS`; a new tool shown inside another gets an `OVERLAPS` entry, or clashes between them go unseen.",
+   "hash": "b0b55897bc01"
+  },
+  "func context_of": {
+   "role": "The context a group works in: \"Game\" for any of `GAME_GROUPS`, else the group itself.",
+   "how": "One membership test.",
+   "why": "The game's groups are split for the Controls page but all listen at once, so for clashes they're one.",
+   "change": "Follows `GAME_GROUPS`.",
+   "hash": "41ec0837e209"
+  },
+  "func contexts_meet": {
+   "role": "True when two groups' keys work at the same time, so one key on both is a clash.",
+   "how": "Everywhere meets every group; otherwise their contexts are equal, or one is \"Talos\" and the other a \"Talos - <tool>\", or `OVERLAPS` lists them together (either way round).",
+   "why": "Keys are only scarce among controls that listen together; separate screens can reuse the same letters.",
+   "change": "Add a rule here when a new kind of screen runs over another.",
+   "hash": "6b34e4b4e166"
+  },
+  "func group_of": {
+   "role": "An action's group, \"\" for an unknown id.",
+   "how": "Walks `ACTIONS` for the id.",
+   "why": "Clash checks and the Controls page need it; the table is the only place it's written.",
+   "change": "Static: reads the constant, no bindings.",
+   "hash": "6b0de2caaf18"
+  },
+  "func groups": {
+   "role": "Every group, in the order it first appears in `ACTIONS`.",
+   "how": "Walks the table, keeping each new group name.",
+   "why": "The Controls page lays out one foldable heading per group in this order.",
+   "change": "Reorder groups by moving their rows in `ACTIONS`.",
+   "hash": "d09cdebb2c7d"
+  },
+  "const KEY_WORDS": {
+   "role": "Names as the player reads them: `KEY_WORDS` turns Godot's key names into plain ones (\"Kp 1\" -> \"Numpad 1\", \"BracketLeft\" -> \"[\", \"Numpad Divide\" -> \"Numpad /\"), `PAD_NAMES` and `AXIS_NAMES` the pad's buttons and axes (\"RB\", \"Left stick up\", \"RT\").",
+   "change": "Add a pair to `KEY_WORDS` for any key name that reads badly - they apply in order (\"Kp \" becomes \"Numpad \" before the numpad pairs see it); pad numbers follow Godot's JoyButton / JoyAxis.",
+   "hash": "770d21003fd4"
+  },
+  "func ref": {
+   "role": "A token for an action's keys in a text shown later: \"{key:<id>}\".",
+   "how": "Formats the id into the token; `fill` puts the keys in.",
+   "why": "Tooltips are written once but shown much later; the token reads the binding of that moment, so a key rebound in Settings > Controls reads right at once.",
+   "change": "Use it in tooltip key lines (EditorIcons.tip(title, Keybinds.ref(id), ...)) instead of writing a key.",
+   "hash": "6b67ca098714"
+  },
+  "func fill": {
+   "role": "A text with its key tokens filled in: each \"{key:<id>}\" as the action's keys now (\"W / Up\"), each \"{key1:<id>}\" as its first key alone; \"unbound\" when it has none.",
+   "how": "For each tag, finds every token, reads the id up to the closing brace, puts in `keys_text` (cut to the first key for key1) and goes on after what it put in.",
+   "why": "PinTips fills tooltips as they show and menus fill their key lines, so the text always names the keys as bound.",
+   "change": "A new token kind is a new tag in the loop; keep the cheap `contains(\"{key\")` test at the callers.",
+   "hash": "5147e7bcc0bd"
   }
  }
 }

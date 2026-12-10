@@ -6,9 +6,9 @@
  },
  "blocks": {
   "const SMALL": {
-   "role": "The empires' hull designs' numbers: kinds, sizes, the big ones' cargo hatch (HATCH_AT, TALL_HATCH on hulls of TALL_HATCH_REACH and over, HATCH_LOW the lowest it's lowered to under wings), the props.",
-   "change": "TALL_HATCH must cover the tall holds' levels (TraderInteriorLook HATCH_PASS + LEVEL steps); HATCH_LOW must still pass a container.",
-   "hash": "159038ca1113"
+   "role": "The empires' hull designs' numbers: kinds, sizes (SMALL / BIG - Morpheas's; STAND_S - under it a small body keeps its height aft of the bow; FACET_BOW - a faceted body's finer bow at a patrol's size; SMALL_BULB_H - a patrol-sized round body's lower crown, one deck), the big ones' cargo hatch (HATCH_AT, TALL_HATCH, HATCH_LOW), the props - the Seats/Console groups the bridge's cockpit's.",
+   "change": "TALL_HATCH must cover the tall holds' levels; HATCH_LOW must still pass a container. STAND_S, FACET_BOW and SMALL_BULB_H keep rooms and a cockpit in every small body - check every in-game size (13-24 m) after changing them.",
+   "hash": "29c7401b45f1"
   },
   "var _cache": {
    "hash": "38f8da697dfe",
@@ -70,11 +70,11 @@
    "change": "If a layer should be able to replace the glass entirely or add moving parts, this is where the sorting rule goes."
   },
   "func _meshes": {
-   "hash": "3bb0bb2fa0b2",
-   "role": "Turns a finished design into meshes the scene can use: the flying body, the landed body, glass, moving parts and layer extras.",
-   "how": "Waits for the build if needed, then makes ArrayMeshes from the arrays, tags them with metadata (`verts`, `shell`, `solid_id`) and queues levels of detail (LodKit.later). Done once per design; later calls just return the entry.",
-   "why": "Mesh creation must happen on the main thread. Doing it once and caching it keeps placing a ship cheap.",
-   "change": "The metadata feeds other systems: `verts` the collision grid, `shell` the ship's interior. Keep those names if you change this."
+   "role": "Turns a finished design into meshes: the flying body, the landed body, glass, the cockpit's furniture, moving parts and layer extras.",
+   "how": "Waits for the build, makes ArrayMeshes, tags metadata (`verts`, `shell`, `solid_id`), the \"cockpit\" mesh from the design's arrays (or null), queues LODs. Once per design.",
+   "why": "Mesh creation on the main thread, cached.",
+   "change": "Keep the metadata names; `cockpit` is what `place` puts on.",
+   "hash": "e75627a33c8e"
   },
   "func ready": {
    "role": "Answers \"can a ship of this empire and kind (and size, and variant) launch now?\" - and starts its builds if they haven't started.",
@@ -91,11 +91,11 @@
    "change": "Call it from anything that tears down the world."
   },
   "func place": {
-   "hash": "7e50b722512a",
    "role": "Puts a ship's meshes into the scene under `root` and returns where its engines are.",
-   "how": "Picks the variant from the seed, gets the meshes (`_meshes`), then adds a \"Hull\" node with the body (empire material), the glass (EmpireKit.canopy - tinted, a rim, invisible from inside), layer extras, and the rig (ShipRig) that poses the legs, ramp and wings.",
-   "why": "This is the only part done per ship, and it only adds nodes - the heavy work is shared and already done.",
-   "change": "To give ships something new in the scene (a light, a sound), add it here. Engine glows use the returned positions."
+   "how": "Variant from the seed, `_meshes`, then a \"Hull\" node with the body, the glass, the cockpit's furniture (`cockpit`), layer extras, and the rig.",
+   "why": "Only nodes per ship - the heavy work is shared.",
+   "change": "New things on every ship go here.",
+   "hash": "d813018ec4a2"
   },
   "func engines_of": {
    "hash": "f444296ee5fa",
@@ -112,11 +112,11 @@
    "change": "Used by the editor. The game uses `place`."
   },
   "func design": {
-   "role": "An empire's hull design at a size and variant.",
-   "how": "A ShipKit Design; big ones get a cargo hatch (hatch_at, moved by the prop; hatch_h, the prop's or the tall one on freighters and haulers) and lounge ports; the empire's function shapes it. If a big design's moving parts cross the hatch (`hatch_part_clashes`) and it isn't already a fitting try, `_hatch_fitted` remakes it.",
-   "why": "One entry for every empire - and a hatch that the wings never block.",
-   "change": "New empires: a function and a case. The props hatch_fit/hatch_h/hatch_at/hatch_ribs are for `_hatch_fitted`.",
-   "hash": "e23d436f8ea5"
+   "role": "An empire's hull design at a size and variant - with its bridge (`_bridge`).",
+   "how": "`_design`, then `_bridge` seats the cockpit under its canopy.",
+   "why": "Every caller gets the layout's pilot from the same plan the interior builds.",
+   "change": "The body is in `_design`.",
+   "hash": "01d7e8748a03"
   },
   "func _tf": {
    "hash": "9421cdedf620",
@@ -161,18 +161,18 @@
    "change": "Colours are zones (EmpireKit.MAIN, ACCENT...) that the empire's shader colours; change the zones here, the colours in EmpireKit."
   },
   "func _canopy": {
-   "hash": "4dafe79a110e",
-   "role": "The cockpit: thin frames round the glass and the cockpit seen through it - drawn as the \"cockpit\" part; its pilot's eyes in the layout (\"pilot\").",
-   "how": "Switches to the \"cockpit\" part, joined to the hull on top at the glass's middle. Thin steel ribs - the first at the glass's front edge, the rest over and behind the pilot's head - rails along the glass's lower edges and a spine rib from over the head aft; a well under it - its floor in steps along, as narrow as the hull towards the nose, never under the keel - bulkheads fore and aft filling the section over the floor; the seats on a plinth raising the pilot's eyes to 0.3 m under the glass; a low desk close before them (its top ~35 degrees under the eyes) with five small displays sunk in bezels, the outer ones turned in, a lit lip and a lamp - each sized and placed by the cockpit properties. Returns to the previous part.",
-   "why": "Photoreal: glass with nothing behind it looks fake, and with the wide glass nothing hollow may show through it; frames and console kept out of the view ahead keep it a panorama. As a part, the cockpit can be selected and reshaped on its own in Morpheas.",
-   "change": "`seats` sets one or two pilots (the `seats` property overrides it). The pilot's eye is 1.3 m over the seat's base; seat_height adds to the plinth; console_position moves the desk out from the seats."
+   "role": "The canopy's frame: thin ribs round the glass, rails along its lower edges and a spine rib - and its lay \"canopy\" (glass span a..b, its lower edge every 0.5 m, the Seats/Console props) for the bridge.",
+   "how": "Ribs placed by seat_position; no furniture here any more - the seats and console are TraderInteriorLook._nose's, put on by `_bridge`.",
+   "why": "One bridge a ship: before, the hull had seats of its own and the interior a second set.",
+   "change": "`seats` sets one or two; the seat props pass through the lay.",
+   "hash": "05f34b75d7ad"
   },
   "func _fit": {
-   "hash": "4cc1bf73eb6b",
-   "role": "Everything that makes a hull a working ship: the doorway's frame with its door and ramp, landing legs, thrusters, vents, hatch, conduits, chin sensor, lights, aerial; on big ships window decks and a radar - each fitting a part of its own.",
-   "how": "Sets the ground height (with `stance`), opens \"fittings#door\" and draws the ramp in it (the door's moving parts with it), then places each fitting at fixed places along the hull, first opening its own part (`_part`, `_on` or `_sided`: \"fittings#leg0\", \"fittings#thruster3\", \"fittings#windows0R\"...) and then calling ShipKit to draw it. `opts` and the properties turn pieces off, move or resize them. Returns to the previous part at the end.",
-   "why": "Shared by every empire so every ship lands, boards and lights the same way; per-entity parts let Morpheas pick out one leg or one light.",
-   "change": "Call it last in each design. Tweak per empire through `opts` rather than editing it for everyone. Keep the part ids stable - saved part edits are keyed by them."
+   "hash": "4ff4ac5823fc",
+   "role": "Everything that makes a hull a working ship: the doorway's frame with its door and ramp, landing legs, manoeuvring thrusters, vents, hatch, conduits, chin sensor, lights, aerial; on big ships window decks and a radar - each fitting a part of its own.",
+   "how": "Sets the ground height (with `stance`), opens \"fittings#door\" and draws the ramp in it, then places each fitting along the hull, first opening its own part (`_part`, `_on` or `_sided`) and then calling ShipKit to draw it. The thrusters: two rings of four blocks (ShipKit.rcs) - one just aft of the canopy's glass (never on it), one near the stern - high and low on both flanks, so every hull has nozzles firing up, down, left and right. `opts` and the properties turn pieces off, move or resize them.",
+   "why": "Shared by every empire so every ship lands, boards, lights and manoeuvres the same way; per-entity parts let Morpheas pick out one leg or one thruster.",
+   "change": "Call it last in each design. Tweak per empire through `opts`. Keep the part ids stable - saved part edits are keyed by them. The thrusters' rings are the `zb` and 0.62 stations and the four `t` values."
   },
   "func _lamps": {
    "hash": "f117a5c1cedb",
@@ -189,11 +189,11 @@
    "hash": "c6209f2407f1"
   },
   "func _athens": {
-   "hash": "6927edbe2313",
-   "role": "Athens' ships: marble and navy, scythe wings curving forward, the owl; the traders carry a temple.",
-   "how": "Fuselage with gold bands, two runs of plating, the canopy; on traders a temple amidships - its base and walls (\"fittings#temple\"), every column a part on it, the roof a part on it, the windows under it each flank's - scythe wings, three engines on pylons. Fighters: scythes or a delta (its meander on each wing), twin canted fins (`_fin`), engines at the wing roots. Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
-   "why": "The temple and the owl are Athens' look from its reference sheet; each piece a part so the user can select it.",
-   "change": "The temple's proportions are `hw`, `tl`, `th`; the columns' count follows the length."
+   "hash": "146d498623be",
+   "role": "Athens' ships: marble and navy, the owl, gold crescents - an arrowhead wedge (four engines in a row), a lens with a hoop bearing two outrigger pods, a temple carrier (five engines), a liner wedge with fins and pods.",
+   "how": "Per variant: a body (`_body_of` - wedge, lens, box), the skin painted and cut at the panoramic canopy (`_pano`), plating and bands, the variant's pieces (crescents, hoop, temple), engines (`_mains` clusters, `_outriggers`), then `_fit`.",
+   "why": "The temple, the owl and the crescents are Athens' look from its reference sheet; each design a different body and stern so no two read alike.",
+   "change": "Each variant's block sets its own body widths and engine cluster; the canopy's range is the `_pano` call."
   },
   "func _column": {
    "hash": "806b07e5d4ba",
@@ -203,51 +203,51 @@
    "change": "`r` is the radius, `ht` the height."
   },
   "func _sparta": {
-   "hash": "d9a240b96e5d",
-   "role": "Sparta's ships: an iron frame under cream and crimson plates, the lambda shield, swept wings, guns.",
-   "how": "A faceted fuselage painted in alternating segments, two runs of plating, the eight-sided shield on its back (\"emblem#shield\"); traders get a deck (\"fittings#deck\"), magazines each flank (`_cargo`), four engines with pylons; fighters swept wings, canards (\"wings#canard...\") and fins on the second kind. Guns down both flanks, each a part. Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
-   "why": "Plates, shield and guns read as Spartan from far.",
-   "change": "The plates' pattern is the plating lambdas; the guns' count per flank is in the last loop."
+   "hash": "7439619ab6f9",
+   "role": "Sparta's ships: an iron frame under cream and crimson plates, the lambda shield, guns - a faceted fighter (three engines in a triangle), a flat lens with a rim and canards (a grid of four), a carrier box with a flight deck (six in two stacks), a faceted freighter with racks, iron hoops and dorsal pods.",
+   "how": "A body per variant (facet, lens, box), painted in alternating segments, plating, the shield (\"emblem#shield\"), the variant's pieces, guns down both flanks, engines (`_mains`, `_outriggers`), then `_fit`.",
+   "why": "Plates, shield and guns read as Spartan from far; angular bodies suit them.",
+   "change": "The plates' pattern is the plating lambdas; the engines' clusters per variant."
   },
   "func _minoa": {
-   "hash": "0d51541cc04f",
-   "role": "Minoa's ships: cream and red, two prow horns, double-axe blades for wings.",
-   "how": "Fuselage with bands, two runs of plating, the horns (`_horn`: \"horns#R\", \"horns#L\" - tapered, tipped red, a gold collar), crescent or swept wings, fins over the engines (`_fin`, joined to their engine); haulers: holds each flank and engines on pylons. Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
-   "why": "The horns and axe are Minoa's symbols; each a part so it can be picked.",
-   "change": "The horns' curve is the `pts` loop; their radii and colours are the arrays passed to `_horn`."
+   "hash": "10734b536efa",
+   "role": "Minoa's ships: cream and red, horns, double-axe blades - a lens manta with a wide rim (two engines with fins), a nautilus bulb with coil bands (three), a wedge hauler with crescents (four), a bulb with outrigger pods and three mains.",
+   "how": "A body per variant (lens, bulb, wedge), bands, plating, the horns (`_horn`), the variant's pieces, engines, `_fit`. Its canopy made panoramic (`_pano`).",
+   "why": "The horns and axe are Minoa's symbols; organic round bodies suit the sea people's look.",
+   "change": "The horns' curve is the `pts` loop; each variant's widths in `_body_of`'s table."
   },
   "func _mycenae": {
-   "hash": "44d0b57b1e57",
-   "role": "Mycenae's ships: blocks of stone banded in gold, boar's tusks, the gold dome.",
-   "how": "A faceted fuselage; the raised gold bands each a part (\"plating#band0\"...), a run of plating; stepped blocks as each flank's wing (\"wings#R\"/\"L\"), the tusks as horns; the dome (\"fittings#dome\"); traders: the hall (\"fittings#hall\"), holds, engines; fighters' second kind a keep astern (\"fittings#keep\"). Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
+   "hash": "1626e57c003f",
+   "role": "Mycenae's ships: blocks of stone banded in gold, boar's tusks, the gold dome - a stone keep box (two engines), a beehive-tomb bulb (four in a grid), a citadel box (six in stacks), a bulb with stone outrigger pods and one great engine.",
+   "how": "A body per variant (box, bulb) - the small box on the round ring so its glass sits over a cockpit, the big one flat-faced; gold bands each a part, plating, stepped wings, tusks, the dome, engines, `_fit`.",
    "why": "Cyclopean stone and gold are Mycenae's look.",
    "change": "Band positions are the `bands` list; the tusks' curve the `pts` loop."
   },
   "func _ionia": {
-   "hash": "c5a87c30a27e",
-   "role": "Ionia's ships: marble and lapis, an Ionic column across the hull, curling wings.",
-   "how": "Fuselage with gold bands, a run of plating; the column across the hull (\"fittings#column\": shaft, flutes, gold rings) and a volute on each end (\"fittings#voluteR\"/\"L\" on the column, its lamp); crescent wings - a second blade each side its own part; traders: holds and engines. Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
+   "hash": "1294fd1a1032",
+   "role": "Ionia's ships: marble and lapis, an Ionic column across the hull with volutes - a lens column-runner with pods at the column's ends, a crescent wedge (three engines), a colonnade box with the column and pods, a broad lens with four engines fanned.",
+   "how": "A body per variant (lens, wedge, box), gold bands, plating, the column (\"fittings#column\") and volutes, pods on the column, engines, `_fit`.",
    "why": "The column and volutes are Ionia's symbols.",
-   "change": "`half` and `cr` size the column; the volute is the stacked discs."
+   "change": "`half` and `cr` size the column; the engines' clusters per variant."
   },
   "func _cyclades": {
-   "hash": "d14524fca2b1",
-   "role": "The Cyclades' ships: one smooth piece of white marble, a curled prow, oars of ribs.",
-   "how": "An oval fuselage, a blue and a terracotta line along each flank (\"plating#line0R\"...), the curled prow as a horn (\"horns#prow\", its knob), the oars as wing blades - each its own part, folding - the spiral roundel, two or three engines on pylons. Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
+   "hash": "8f96aa944b47",
+   "role": "The Cyclades' ships: white marble, a curled prow, oars of ribs, the spiral - an amphora bulb with handle horns (three engines), an obsidian wedge (three), a spiral lens disc (four in a row), a longboat box with oars and dorsal pods.",
+   "how": "A body per variant (bulb, wedge, lens, box - the box's top rounded like a boat), lines along the flanks, the variant's pieces; the longboat's oars high on its flanks (over the cargo hatch's frame), folding; engines, `_fit`.",
    "why": "Smooth marble and the curl read as Cycladic.",
-   "change": "The prow's curve is the `pts` loop; the oars' count is `ribs`."
+   "change": "The prow's curve is the `pts` loop; the oars' rows the `ws` loop."
   },
   "func _pirates": {
-   "hash": "43816d27811c",
-   "role": "The Sea Peoples' raiders: dark iron and red, scythes, bone spikes, a tattered sail, the skull.",
-   "how": "A faceted fuselage, patched plating (a seeded random pattern), scythe wings (a second pair its own parts), the ram, spine spikes and flank spikes each a horn (\"horns#ram\", \"horns#spine0\", \"horns#spikeR0\"...), the mast (\"fittings#mast\") with the sail and skulls on it (\"fittings#sail\"), roundels; traders: holds, four engines; fighters: guns under the scythes. Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
-   "why": "Bone and rags make them read as raiders.",
+   "hash": "709b223e4ee7",
+   "role": "The Sea Peoples' raiders: dark iron and red, bone - a faceted shark with teeth (four engines), a ribcage box (five), a galleon facet with its sail (six), an iron-wheel bulb in a spiked hoop with two pods on it.",
+   "how": "A body per variant (facet, box, bulb), patched plating (a seeded pattern), the variant's pieces (teeth, ribs, sail, the hoop), engines, `_fit`. The shark's glass moves forward as it grows (its bridge's room reaching further).",
+   "why": "Bone and rags make them read as raiders; four different bodies so a fleet of them isn't one hull.",
    "change": "The plating's rng seed keeps every raider of a kind alike."
   },
   "func _plain": {
-   "hash": "4d6015d46de8",
-   "role": "The independents' plain grey hulls - also the fallback for any empire without a design.",
-   "how": "A simple fuselage, a run of plating, holds on big ones (`_cargo`), plain wings, fins (`_fin`) and engines on pylons. Its canopy made panoramic (`_pano`) before the skin is painted and cut at it.",
+   "hash": "7ee3c73b8751",
+   "role": "The independents' plain grey hulls - a tug box with a bumper (four engines), a courier lens with dorsal pods, a container spine box (six), a tanker bulb with hoops and pods - also the fallback for an empire without a design.",
+   "how": "A body per variant (box, lens, bulb), orange marks, plating, the variant's pieces, engines, `_fit`.",
    "why": "Any empire works, even before it has its own look.",
    "change": "A good template to copy when adding a new empire."
   },
@@ -337,10 +337,10 @@
   },
   "func _hatch_fitted": {
    "role": "Remakes a big design so its wings clear the cargo hatch.",
-   "how": "Tries hatch_at positions in turn (its own first): the design built there, clear - done; else its top lowered under the lowest crossing part (never under HATCH_LOW) and built again. Nothing clear: the ribs over it raised over its frame (props hatch_ribs 1), else left off that side (2). Still none: the design as it was.",
-   "why": "Wings that fold or cross over the hatch would block the doors or loader; moving it or lowering it keeps the ship's looks.",
-   "change": "Positions are in the list; props hatch_fit marks the try so design doesn't recurse.",
-   "hash": "770bb259893a"
+   "how": "Tries hatch_at positions (its own first) through `_design`; lowers its top under the lowest crossing part, then raises or drops the ribs over it; none clear: as it was.",
+   "why": "Wings crossing the hatch would block the doors or loader.",
+   "change": "Calls `_design` so the bridge isn't fitted to each try.",
+   "hash": "e40c7f1f4e3d"
   },
   "func _over_hatch": {
    "role": "Which wing ribs cross over the cargo hatch.",
@@ -355,6 +355,90 @@
    "why": "A row of ribs down the flank with no gap a hatch fits: the one over it raised over the frame keeps the row whole rather than leaving a bare stretch.",
    "change": "The margin is the 0.06 + 0.12 here.",
    "hash": "89b6bd7b451a"
+  },
+  "func cockpit": {
+   "role": "Puts the bridge's cockpit furniture on a placed ship's holder as \"Cockpit\".",
+   "how": "Replaces an old one; the inside material, no shadows, drawn within 260 m, meta \"gear\".",
+   "why": "One set of seats, seen flying (NPC pilots sit in them) and sat in aboard.",
+   "change": "Null mesh: none.",
+   "hash": "2eb6b3e572fc"
+  },
+  "func _design": {
+   "role": "The design itself: a ShipKit Design; big ones get a cargo hatch and lounge ports; the empire's function shapes it; a hatch crossed by moving parts is fitted (`_hatch_fitted`).",
+   "how": "As `design` used to.",
+   "why": "Split so `_bridge` runs once on the final design.",
+   "change": "New empires: a function and a case.",
+   "hash": "6181075552ed"
+  },
+  "func _bridge": {
+   "role": "Seats the bridge under the canopy: the cockpit's plan, its pilot's eyes, its furniture's arrays.",
+   "how": "Samples the glass's top every 0.5 m (lay canopy \"top\": its faces from the arrays - no ArrayMesh, it runs on workers), runs TraderInteriorLook.make plan-only with the canopy; sets lay \"cockpit\" (the nose), \"pilot\" (its eye) and the design's \"cockpit\" arrays.",
+   "why": "The flying ship and its interior share one cockpit: NPC pilots sit where you walk to, first person looks out from that seat.",
+   "change": "Nothing without a canopy or a doorway.",
+   "hash": "30a0cbb0f724"
+  },
+  "func _body_of": {
+   "role": "A design's main body: ShipKit.body's sections of a kind (lens, box, facet, bulb, wedge, round), widened, heightened, its nose drawn on - noted in the layout's \"profile\".",
+   "how": "Records the kind in d.lay[\"profile\"]; small bodies adjusted by size (a patrol-sized bulb lower - SMALL_BULB_H; a facet's bow finer - FACET_BOW; under STAND_S the sections aft of the bow keep their height); returns `_outlined`'s sections of ShipKit.body.",
+   "why": "One place where every design picks its body's shape, so the rooms' fitter, the door and the diversity test all see the same sections.",
+   "change": "`w` and `hh` scale the width and height; keep a body upright enough at standing height for rooms (the check in TraderInteriorLook: 0.85 m wide, 2.15 m high).",
+   "hash": "fa5e87470323"
+  },
+  "func _hull": {
+   "role": "The fuselage of a shaped body with its rims: the skin through the sections (ShipKit.body_opts - faceted kinds flat-faced), then, for the flat kinds (ShipKit.RIMS: lens, wedge), a thin blade out of each flank that gives the silhouette its sharp edge.",
+   "how": "Calls ShipKit.fuselage with the kind's options; for a rimmed kind draws ShipKit.rim at the hatch's frame's height when the ship has a cargo hatch (skipping the hatch's length plus 3 m), else at mid height, each side its own part (\"plating#rimR/L\").",
+   "why": "Rooms need near-upright flanks at a man's height; a flat look comes from the rims outside the cabin, not from a flat cabin.",
+   "change": "opts: \"rim\" (its reach, 1 = the kind's table), \"rim_zone\", \"rim_edge\" (paint zones).",
+   "hash": "9febef37aa22"
+  },
+  "func _count": {
+   "role": "How many entries a layout list holds (0 when it has none).",
+   "how": "d.lay.get(key, []).size().",
+   "why": "The engines' and pods' counts read before and after a cluster is added.",
+   "change": "-",
+   "hash": "dd5ef73d07f5"
+  },
+  "func _in_skin": {
+   "role": "Whether a circle (an engine's nozzle) at (x, y) with radius r lies inside the hull's section at z.",
+   "how": "Samples the section's superellipse (Hull.hw/top/bot/mid and its squareness) at the circle's points and compares.",
+   "why": "Engines are pushed aft until they clear the skin, so none is buried in it.",
+   "change": "-",
+   "hash": "58d36e6e7ad8"
+  },
+  "func _clear_from": {
+   "role": "The station along the hull from which an engine of radius r at (x, y) stands clear of the skin.",
+   "how": "Steps from the stern forward until `_in_skin` says the circle is inside; returns the last clear z.",
+   "why": "Mains and pods start where they leave the body, and a pylon bridges the gap when they're far out.",
+   "change": "The step is a twentieth of the half length.",
+   "hash": "b87283dd0649"
+  },
+  "func _mains": {
+   "role": "A cluster of main engines astern (points in unit space - ShipKit.cluster's layouts): each a nacelle from where it clears the skin to the transom, a pylon to it when it stands off the hull.",
+   "how": "For each point: start at max(z0, `_clear_from`) and draw ShipKit.nacelle in the given zones; when the engine is more than 1.3 radii from the nearest skin, `_pylon` from the skin to it. Each engine is added to lay.engines (glows and plumes).",
+   "why": "Engines from one to six in rows, stacks, grids, rings and fans give each design its own stern.",
+   "change": "opts pass through to nacelle (hoop, fins, pipes); `pyl` the pylon's zones.",
+   "hash": "a5128f5f855d"
+  },
+  "func _outriggers": {
+   "role": "Outrigger engine pods on pylons: a pair of long pods out from the flanks (or over or under the hull), mirrored, each on two pylons.",
+   "how": "ShipKit.pod at (+-x, y) from z0 to z1, then a pylon from the nearest skin to the pod at each `along` fraction.",
+   "why": "Nacelles on pylons are one of the shapes the user asked for; their engines join lay.engines so they glow.",
+   "change": "x, y, r in unit space; `tone` the pod's lit cap colour.",
+   "hash": "9fbb7c4fa3e0"
+  },
+  "func _hoop": {
+   "role": "A hoop round the hull (an arc of a blade, mirrored) - a frame the pods hang on, a band, a spiked wheel.",
+   "how": "Arcs built with ShipKit.arc and drawn through `_wings` as \"ring\" with no folding.",
+   "why": "Ring-shaped structures are part of several empires' sheets.",
+   "change": "`a0` how far round it reaches; `w`, `t` its width and thickness.",
+   "hash": "9a9609ac2e40"
+  },
+  "func _box_of": {
+   "role": "An AABB around the hull's middle for a size: used to place parts relative to the body.",
+   "how": "From the half length S.",
+   "why": "-",
+   "change": "-",
+   "hash": "aeaff1a74328"
   }
  }
 }

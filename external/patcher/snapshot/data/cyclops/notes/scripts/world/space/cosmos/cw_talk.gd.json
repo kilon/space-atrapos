@@ -41,9 +41,9 @@
    "change": "Add lines in `PORT_LINES`; a role whose lines come from the game: CosmosHangar.staff_line. A missing role gives an empty line."
   },
   "func _port_choices": {
-   "hash": "f2999b5bd935",
+   "hash": "1e339c377451",
    "role": "Offers what you can ask a crew member: who they are, news, work, packages and bounties, farewell.",
-   "how": "Builds buttons; \"Who are you?\" plays their life story from People if they have one; the sandbox adds its own choices by role. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and shows the panel (_talk_show) and focuses the first button.",
+   "how": "Builds buttons; \"Who are you?\" plays their life story from People if they have one; the sandbox adds its own choices by role. Clears the choice panel (the old buttons out of it at once, then freed), adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and shows the panel (_talk_show) and focuses the first button.",
    "why": "Each answer plays and comes back here, so the conversation loops until farewell.",
    "change": "New topics: another `add.call` line. Guards don't offer work."
   },
@@ -55,9 +55,9 @@
    "change": "How many items: the range's `- 3`."
   },
   "func _port_work": {
-   "hash": "42d06e372a03",
+   "hash": "d305cce3089b",
    "role": "Offers one of the station's missions.",
-   "how": "Refuses if you owe its empire a fine; picks a mission by the talker's index, checks you're trusted enough, then offers Accept / Not now.",
+   "how": "Refuses if you owe its empire a fine; picks a mission by the talker's index, checks you're trusted enough, then offers Accept / Not now. Its choices replace the old at once (removed, then freed).",
    "why": "Each crew member offers a different mission, steadily, so asking around pays.",
    "change": "Missions come from CosmosGame.missions (`offers_for`, `available`, `accept`)."
   },
@@ -69,9 +69,9 @@
    "change": "Wording here; the jobs are Missions.crisis_offers."
   },
   "func _hail_choices": {
-   "hash": "58e1c33ff505",
+   "hash": "f181ffbb7dc2",
    "role": "Offers up to three crisis jobs, and Not now.",
-   "how": "Takes the station's crisis offers not already accepted. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "how": "Takes the station's crisis offers not already accepted. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button. The old choices are removed from the panel at once (then freed): the new first is the one focused and the panel is sized to the new list.",
    "why": "The pause stops the world while you read; the buttons keep working because they process always.",
    "change": "The cap is `slice(0, 3)`."
   },
@@ -90,9 +90,9 @@
    "change": "Format with People's helpers."
   },
   "func _person_choices": {
-   "hash": "c855e1b611d4",
+   "hash": "6f619ab43431",
    "role": "Offers a townsperson's topics: who they are, news, farewell.",
-   "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button. The old choices are removed from the panel at once (then freed).",
    "why": "The pause stops the world while you read; the buttons keep working because they process always.",
    "change": "New topics: another entry in the list."
   },
@@ -104,16 +104,16 @@
    "change": "Use it, not `_talk_end`, for port talk."
   },
   "func _talk_choices": {
-   "hash": "76bd2379fb08",
+   "hash": "367d61718ba4",
    "role": "Kilon Alios's topics, and the main quest: offered, its current thread, or done.",
-   "how": "Topics come from QuestData.GIVER; the quest button depends on the quest's stage. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button.",
+   "how": "Topics come from QuestData.GIVER; the quest button depends on the quest's stage. Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse and focuses the first button. The old choices are removed from the panel at once (then freed).",
    "why": "Keeps his talk data-driven, so it's written in QuestData, not code.",
    "change": "Reached only through `talk_kilon`, which nothing calls."
   },
   "func _quest_choice": {
-   "hash": "4306864694ef",
+   "hash": "1b8b3f0ba727",
    "role": "Accept or decline the main quest.",
-   "how": "Accepting sets the quest to stage 0, flashes its title and plays the acceptance plus the first stage's dialogue.",
+   "how": "Accepting sets the quest to stage 0, flashes its title and plays the acceptance plus the first stage's dialogue. The old choices are removed from the panel at once (then freed).",
    "why": "The quest's state lives in CosmosGame.quest, which the save keeps.",
    "change": "Unlike the other menus it doesn't show the mouse or focus a button; add that if it's ever reached."
   },
@@ -125,11 +125,11 @@
    "change": "Choices are [text, Callable]; each callable must end with another `converse` or nothing (which ends the talk)."
   },
   "func _offer": {
-   "hash": "2ffc90814216",
+   "hash": "8218e460815e",
    "role": "Shows `converse`'s choices, or ends the talk if there are none.",
-   "how": "Clears the choice panel, adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse, shows the panel (_talk_show: fitted and centred) and focuses the first button.",
+   "how": "Clears the choice panel (the old buttons removed at once, then freed - so the first child focused is the new first choice and the panel's measure is the new list's), adds a button per choice (each hides the panel and runs its callback), pauses the game, shows the mouse, shows the panel (_talk_show: fitted and centred) and focuses the first button.",
    "why": "The pause stops the world while you read; the buttons keep working because they process always.",
-   "change": "The other menu builders in this file do the same by hand; this is the one to reuse."
+   "change": "The other menu builders in this file do the same by hand; this is the one to reuse. Clear a choice list with remove_child before queue_free: a button only queued stays a child till the frame ends (it was focused and measured instead of the new ones - test_cosmos.test_talk_choices_fit_and_focus)."
   },
   "func interaction": {
    "hash": "403ef80e6060",
@@ -250,10 +250,10 @@
   },
   "func _talk_fit": {
    "role": "Sizes the talk's panel to its choices and centres it in the window.",
-   "how": "Measures the list's minimum size, takes the width (at least 520 px) and height up to the window less TALK_MARGIN each side and the panel's padding, sets that as the scroll's size, then anchors the panel to the centre and offsets it by half its size.",
+   "how": "First drops any choice still waiting to be freed (the last list's, queued - else it was measured too and the panel kept the longest list's height). Measures the list's minimum size, takes the width (at least 520 px) and height up to the window less TALK_MARGIN each side and the panel's padding, sets that as the scroll's size, then anchors the panel to the centre and offsets it by half its size.",
    "why": "The old fixed box at the bottom cut long lists off - choices out of reach (a pilot's list hid its farewell).",
    "change": "The panel's padding is a guess (pad); keep it above the stylebox's margins.",
-   "hash": "5433cd1fb551"
+   "hash": "3c6437ff963b"
   }
  }
 }

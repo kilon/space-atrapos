@@ -107,7 +107,7 @@ func _build() -> void:
 	top.name = "TopRow"
 	top_row = top
 	top.add_theme_constant_override("separation", 4)
-	var ot := _icon("Outline", "menu", "Ctrl+O", "Shows or hides the outline: the file's funcs, constants, vars, signals and classes.", toggle_outline)
+	var ot := _icon("Outline", "menu", Keybinds.ref("code_outline"), "Shows or hides the outline: the file's funcs, constants, vars, signals and classes.", toggle_outline)
 	ot.name = "OutlineToggle"
 	ot.toggle_mode = true
 	ot.button_pressed = true
@@ -123,7 +123,7 @@ func _build() -> void:
 	_outline_filter.text_changed.connect(func(_t): _fill_outline())
 	top.add_child(_outline_filter)
 	top.add_child(_tabs)
-	var wr := _icon("Word wrap", "wrap", "Alt+Z", "Wraps long lines at the editor's edge (a wrapped line keeps its indent), or lets them run on.", toggle_wrap)
+	var wr := _icon("Word wrap", "wrap", Keybinds.ref("code_wrap"), "Wraps long lines at the editor's edge (a wrapped line keeps its indent), or lets them run on.", toggle_wrap)
 	wr.name = "WrapToggle"
 	wr.toggle_mode = true
 	wr.button_pressed = wrap
@@ -140,7 +140,7 @@ func _build() -> void:
 	split.add_child(ol)
 	_outline = ItemList.new()
 	_outline.name = "Outline"
-	_outline.tooltip_text = EditorIcons.tip("Outline", "Ctrl+O", "The file's funcs, constants, vars, signals, enums and classes, in order - click one to go there.")
+	_outline.tooltip_text = EditorIcons.tip("Outline", Keybinds.ref("code_outline"), "The file's funcs, constants, vars, signals, enums and classes, in order - click one to go there.")
 	_outline.size_flags_vertical = SIZE_EXPAND_FILL
 	_outline.add_theme_font_size_override("font_size", 14)
 	_outline.add_theme_constant_override("v_separation", 0)
@@ -179,7 +179,7 @@ func _build_find() -> Control:
 	_find.placeholder_text = "Find"
 	_find.size_flags_horizontal = SIZE_EXPAND_FILL
 	_find.add_theme_font_size_override("font_size", 14)
-	_find.tooltip_text = EditorIcons.tip("Find", "Ctrl+F", "Every match is lit; Enter goes to the next, Shift+Enter the one before.")
+	_find.tooltip_text = EditorIcons.tip("Find", Keybinds.ref("code_find"), "Every match is lit; Enter goes to the next, Shift+Enter the one before.")
 	_find.text_changed.connect(func(_t): _search_lit())
 	_find.text_submitted.connect(func(_t): find_next(not Input.is_key_pressed(KEY_SHIFT)))
 	_find_bar.add_child(_find)
@@ -188,7 +188,7 @@ func _build_find() -> Control:
 	_replace.placeholder_text = "Replace with"
 	_replace.size_flags_horizontal = SIZE_EXPAND_FILL
 	_replace.add_theme_font_size_override("font_size", 14)
-	_replace.tooltip_text = EditorIcons.tip("Replace with", "Ctrl+H", "What Replace puts in place of the match ($1, $2... a regular expression's groups).")
+	_replace.tooltip_text = EditorIcons.tip("Replace with", Keybinds.ref("code_replace"), "What Replace puts in place of the match ($1, $2... a regular expression's groups).")
 	_find_bar.add_child(_replace)
 	_regex = _check("Regex", "Regular expression", "The search is a regular expression (RegEx): groups for Replace as $1, $2...")
 	_case = _check("Aa", "Match case", "Capitals count.")
@@ -1059,44 +1059,46 @@ func rewrite_line(path: String, line: int, text: String) -> void:
 
 # --- Keys ----------------------------------------------------------------------------
 
+## CodeEdit's own editing keys with Ctrl (undo, redo, cut, paste, a caret at the next match): the text box's, not
+## shortcuts of ours - only stopped while Cyclops has the file locked.
+const NATIVE_EDITS := [KEY_Z, KEY_Y, KEY_X, KEY_V, KEY_D]
+
+
 ## The editor's own shortcuts (Morpheas passes keys here while the code has focus): true if used.
 func key(k: InputEventKey) -> bool:
 	var c := edit()
 	if c == null:
 		return false
-	if has_meta("cy_locked") and not c.editable and ((k.ctrl_pressed and k.keycode in [KEY_SLASH, KEY_KP_DIVIDE, KEY_H, KEY_D, KEY_Z, KEY_Y, KEY_X, KEY_V])
-			or (k.alt_pressed and k.keycode in [KEY_UP, KEY_DOWN])):
+	var edits := ["code_comment", "code_replace", "code_duplicate", "code_lines_up", "code_lines_down"]
+	if has_meta("cy_locked") and not c.editable and (edits.any(func(id): return Keybinds.pressed_repeat(k, id))
+			or (k.ctrl_pressed and k.keycode in NATIVE_EDITS)):
 		return true   # (Cyclops is on: nothing changes the file - these keys would)
-	if k.ctrl_pressed and not k.alt_pressed:
-		match k.keycode:
-			KEY_SLASH, KEY_KP_DIVIDE:
-				toggle_comment()
-				return true
-			KEY_F:
-				open_find(false)
-				return true
-			KEY_H:
-				open_find(true)
-				return true
-			KEY_O:
-				toggle_outline()
-				return true
-			KEY_D:
-				if k.shift_pressed:
-					c.duplicate_lines()
-					return true
-	if k.alt_pressed and not k.ctrl_pressed:
-		match k.keycode:
-			KEY_UP:
-				c.move_lines_up()
-				return true
-			KEY_Z:
-				toggle_wrap()
-				return true
-			KEY_DOWN:
-				c.move_lines_down()
-				return true
-	if k.keycode == KEY_F12:
+	# (the keys: Keybinds' actions - Settings > Controls)
+	if Keybinds.pressed(k, "code_comment"):
+		toggle_comment()
+		return true
+	if Keybinds.pressed(k, "code_find"):
+		open_find(false)
+		return true
+	if Keybinds.pressed(k, "code_replace"):
+		open_find(true)
+		return true
+	if Keybinds.pressed(k, "code_outline"):
+		toggle_outline()
+		return true
+	if Keybinds.pressed_repeat(k, "code_duplicate"):
+		c.duplicate_lines()
+		return true
+	if Keybinds.pressed_repeat(k, "code_lines_up"):
+		c.move_lines_up()
+		return true
+	if Keybinds.pressed(k, "code_wrap"):
+		toggle_wrap()
+		return true
+	if Keybinds.pressed_repeat(k, "code_lines_down"):
+		c.move_lines_down()
+		return true
+	if Keybinds.pressed(k, "code_definition"):
 		goto_definition_at_caret()
 		return true
 	if k.keycode == KEY_ESCAPE and _find_bar.visible:

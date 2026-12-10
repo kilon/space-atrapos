@@ -400,14 +400,14 @@ func _animate(dt: float, focus: Vector3) -> void:
 			continue
 		var cd: float = (v as Node3D).global_position.distance_to(cp)
 		var k := int(v.get_meta("skip", 0)) + 1
-		var every := 1 if cd < 350.0 else (4 if cd < 900.0 else 12)   # (far: posed now and then)
+		var every := 1 if cd < 120.0 else (2 if cd < 350.0 else (4 if cd < 900.0 else 12))   # (far: posed now and then - past 120 m every other frame)
 		v.set_meta("skip", k % every)
 		if k % every == 0 or every == 1:
 			_pose_vehicle(i, false)
 	for v: Node3D in loaders():
 		var cd: float = v.global_position.distance_to(cp)
 		var k := int(v.get_meta("skip", 0)) + 1
-		var every := 1 if cd < 350.0 else (4 if cd < 900.0 else 12)
+		var every := 1 if cd < 120.0 else (2 if cd < 350.0 else (4 if cd < 900.0 else 12))
 		v.set_meta("skip", k % every)
 		if k % every == 0 or every == 1:
 			_pose_loader(v, false)
@@ -423,6 +423,37 @@ func _animate(dt: float, focus: Vector3) -> void:
 		if is_instance_valid(b):
 			b.doors_tick(b.global_position.distance_to(focus) < 70.0, openers, dt)
 
+
+## The ground under town-local (x, z) - from a 1 m grid of `_ground`'s points kept as they're asked for (meta "gq"),
+## blended between its four corners: posing the vehicles, loaders and folk asked the planet's height ~90 times a frame
+## (~3 ms); their lanes are fixed, so the grid fills once and is read after (a few cm off the true ground at most).
+func _gq(x: float, z: float) -> Vector3:
+	var g: Dictionary
+	if has_meta("gq"):
+		g = get_meta("gq")
+	else:
+		g = {}
+		set_meta("gq", g)
+	if g.size() > 200000:
+		g.clear()
+	var ix := floori(x)
+	var iz := floori(z)
+	var fx := x - ix
+	var fz := z - iz
+	var p00: Vector3 = _gq_at(g, ix, iz)
+	var p10: Vector3 = _gq_at(g, ix + 1, iz)
+	var p01: Vector3 = _gq_at(g, ix, iz + 1)
+	var p11: Vector3 = _gq_at(g, ix + 1, iz + 1)
+	return p00.lerp(p10, fx).lerp(p01.lerp(p11, fx), fz)
+
+
+func _gq_at(g: Dictionary, ix: int, iz: int) -> Vector3:
+	var k := Vector2i(ix, iz)
+	var v: Variant = g.get(k)
+	if v == null:
+		v = _ground.call(float(ix), float(iz))
+		g[k] = v
+	return v
 
 ## Vehicle `i`'s round now ({round, t (s into it), cycle}).
 func _round_now(i: int) -> Dictionary:
@@ -455,11 +486,11 @@ func _set_pose(v: Node3D, p: Vector2, f2: Vector2, snap: bool, i: int) -> void:
 	var L := float(deck.get("len", 6.0)) * 0.4
 	var B := float(deck.get("beam", 2.4)) * 0.4
 	var s2 := Vector2(-f2.y, f2.x)
-	var P: Vector3 = _ground.call(p.x, p.y)
-	var pf: Vector3 = _ground.call(p.x + f2.x * L, p.y + f2.y * L)
-	var pb: Vector3 = _ground.call(p.x - f2.x * L, p.y - f2.y * L)
-	var pr: Vector3 = _ground.call(p.x + s2.x * B, p.y + s2.y * B)
-	var pl: Vector3 = _ground.call(p.x - s2.x * B, p.y - s2.y * B)
+	var P: Vector3 = _gq(p.x, p.y)
+	var pf: Vector3 = _gq(p.x + f2.x * L, p.y + f2.y * L)
+	var pb: Vector3 = _gq(p.x - f2.x * L, p.y - f2.y * L)
+	var pr: Vector3 = _gq(p.x + s2.x * B, p.y + s2.y * B)
+	var pl: Vector3 = _gq(p.x - s2.x * B, p.y - s2.y * B)
 	var up := (P - _c).normalized()
 	var fw := (pf - pb).normalized()
 	var rt := (pr - pl).normalized()
@@ -551,7 +582,7 @@ func _port_handover(v: Node3D, st: Dictionary, cyc: int, style: int) -> void:
 ## Its city's spaceport's container warehouse (warehouse.gd), if its town is in - or null.
 func _port_warehouse() -> Node3D:
 	var have: Variant = get_meta("port_wh") if has_meta("port_wh") else null
-	if have is Node3D and is_instance_valid(have) and not (have as Node).is_queued_for_deletion():
+	if have != null and is_instance_valid(have) and have is Node3D and not (have as Node).is_queued_for_deletion():   # (validity first: `is` on a freed one is an error - a town made again)
 		return have
 	var c := cosmos
 	var towns: Variant = c.get("_towns") if c != null and is_instance_valid(c) else null
@@ -605,7 +636,7 @@ func _place_folk(x: Node3D, fi: int) -> void:
 			var door: Vector3 = b.post("door")
 			var d2 := Vector2(door.x, door.z)
 			var wt := clampf(s2.distance_to(d2) / WALK, 2.0, 25.0)
-			var S: Vector3 = _ground.call(s2.x, s2.y)
+			var S: Vector3 = _gq(s2.x, s2.y)
 			var up := (S - _c).normalized()
 			if tp < wt:
 				x.place(S.lerp(door, tp / wt), door - S, "walk", up)
@@ -637,7 +668,7 @@ func _place_folk(x: Node3D, fi: int) -> void:
 			var s := minf(k * HAND_STEP + (w * 0.8 if walking else HAND_STEP), r1 - r0)
 			var r := (r1 - s) if back else (r0 + s)
 			var p := Vector2(cos(a), sin(a)) * r
-			var P: Vector3 = _ground.call(p.x, p.y)
+			var P: Vector3 = _gq(p.x, p.y)
 			var up := (P - _c).normalized()
 			var dirv := Vector3(cos(a), 0.0, sin(a)) * (-1.0 if back else 1.0)
 			x.place(P, dirv if walking else Vector3(-sin(a), 0.0, cos(a)), "walk" if walking else "pick_up", up)

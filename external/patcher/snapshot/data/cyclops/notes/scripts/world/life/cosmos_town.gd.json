@@ -291,23 +291,23 @@
    "change": "Size by `r`."
   },
   "Builder.func _crown": {
-   "hash": "ba68af7e7c57",
+   "hash": "e5ad70287abb",
    "role": "What tops a building, the empire's way.",
    "how": "Minoan horns (half the time), Athenian gables or acroteria, Spartan shields along walls, a Mycenaean gold band, an Ionian armillary, a Cycladic dome.",
    "why": "Makes the skyline read as one empire's at a glance.",
-   "change": "Add a new empire's branch here."
+   "change": "Add a new empire's branch here. What stands up on a roof is solid (box's default) - acroteria, the armillary's post: a body on the roof walks round it, never through."
   },
   "Builder.func horns": {
-   "hash": "b081f25e1be5",
+   "hash": "0c34f38ec44f",
    "role": "Horns of consecration: a base and two horns curving up.",
-   "how": "A box and two tapered tubes. `slot` lets them be gilt, `segs` how round the horns are (fewer for the rows along a palace roof).",
+   "how": "A box and two tapered tubes, and one solid round them all (base and horns, 1.1 m up): walked round on a roof. `slot` lets them be gilt, `segs` how round the horns are (fewer for the rows along a palace roof).",
    "why": "The Minoan roof and altar symbol.",
-   "change": "Change the curve in the point loop."
+   "change": "Change the curve in the point loop; keep the solid's box over the whole sign."
   },
   "Builder.func block": {
-   "hash": "0ccce238b893",
+   "hash": "0f18b267bc36",
    "role": "Builds a walk-in building from BuildKit's pieces: floors, walls with a doorway and windows, inner rooms (a house's: HouseRooms), a spiral staircase, roof, parapet, crown and furniture. Returns its roof height.",
-   "how": "Snaps the footprint to whole kit cells against the door's side and keeps the door out of the stairwell's corner cell on whichever wall it is. A house of 4 cells or more gets a room plan (HouseRooms.plan: hall, living room, kitchen, study, bathrooms, bedrooms). Lays slabs (the stairwell cell 0,0 left open), and each storey but the top a `stairs_spiral` in that corner cell; the house's partitions (HouseRooms.walls) or, with `rooms`, partitions every two cells; walls with doorway, arches and windows. Emits the pieces through BuildKit, noting each window for TownLamps' lit windows; adds corner posts, the parapet, beam ends, crown. Furnishing: a planned house through HouseRooms.furnish - its rooms and posts appended to `homes` with its middle, rect and number - else `_furnish` by kind. Its building's properties (`pk`) shape it; empty (`furnish` 1), the furniture is built and taken out again so the dice fall the same. Split, the block and its pieces are parts of their own. In a rich town (Minoa) each piece is repainted and dressed, the parapet becomes a frieze, and `_dress_block` adds what stands by the door and on the roof. Its doorway goes into `doors` as [threshold, out, size].",
+   "how": "Snaps the footprint to whole kit cells against the door's side and keeps the door out of the stairwell's corner cell on whichever wall it is. A house of 4 cells or more gets a room plan (HouseRooms.plan: hall, living room, kitchen, study, bathrooms, bedrooms). Lays slabs (the stairwell cell 0,0 left open), and each storey but the top a `stairs_spiral` in that corner cell, its well made round (`_stair_corners`); the house's partitions (HouseRooms.walls) or, with `rooms`, partitions every two cells; walls with doorway, arches and windows. Emits the pieces through BuildKit, noting each window for TownLamps' lit windows; adds corner posts, the parapet (solid), beam ends, crown. Furnishing: a planned house through HouseRooms.furnish - its rooms and posts appended to `homes` with its middle, rect and number - else `_furnish` by kind. Its building's properties (`pk`) shape it; empty (`furnish` 1), the furniture is built and taken out again so the dice fall the same. Split, the block and its pieces are parts of their own. In a rich town (Minoa) each piece is repainted and dressed, the parapet becomes a frieze, and `_dress_block` adds what stands by the door and on the roof. Its doorway goes into `doors` as [threshold, out, size].",
    "why": "Town buildings are made of the same pieces you build with, so they can be entered and edited consistently. Houses with real rooms and a compact spiral stair give their households places to sleep, cook and work, and room to walk in past the stairs.",
    "change": "Door side 0 -x, 1 +x, 2 -z, 3 +z. The stairs are always in cell 0,0, foot and head on cell 1,0's side - HouseRooms' plan assumes it. Changing piece names or sizes means changing BuildKit too; the window chance is in the wall loop. Every property's default leaves the build exactly as the game makes it. Bump TownPlaces.CIVIC.VERSION for built towns to rebuild."
   },
@@ -319,11 +319,11 @@
    "change": "The spacing number sets how dense the row is."
   },
   "Builder.func ring": {
-   "hash": "085c982b3ccb",
+   "hash": "c610a7e696ce",
    "role": "A band round the outside of walls (parapets, gold bands, friezes).",
-   "how": "Four boxes round the footprint, none inside.",
-   "why": "Bands that must not show indoors.",
-   "change": "Not solid; `o` is how far it stands out."
+   "how": "Four boxes round the footprint, none inside; `solid` makes them walls of the town's solids too. Solid, a side is cut where it meets the meta \"parapet_gap\" (a Rect2: the head of a stair coming up onto the roof) and each piece asks `_slit_bridge` to close a crack to a taller neighbour. The dice are put back as they'd be after four boxes.",
+   "why": "Bands that must not show indoors. A roof's parapet is one (solid: what you see on a roof's edge is what you stand on); bands on a wall's face aren't. Solid parapets stood across the palace's grand staircase (too tall a step from its last tread) and made a ledge over the 0.6 m cracks between the palace's blocks, from which a walker dropped in, squeezed between two walls and came out through one (2026-12-10).",
+   "change": "`o` is how far it stands out; pass `solid` for anything at a roof's edge, where it can be stood on. A stair onto a roof: set_meta(\"parapet_gap\", its head's rect) round that block() call, remove_meta after."
   },
   "Builder.func _furnish": {
    "hash": "63e44ec8e607",
@@ -340,9 +340,9 @@
    "change": "Keep `rise` within what the walker can step (about 0.4 m)."
   },
   "Builder.func palace": {
-   "hash": "edbf86cd04d6",
+   "hash": "98c65e727a22",
    "role": "Builds a city's palace: one massive building round a court - its halls (town_palace.gd: the throne room, the assembly, the baths and their rooms), a colonnade, gateways, the south wings, a grand staircase, an altar.",
-   "how": "Reserves its ground, paves the court, has PALACE.build lay out the west range (the throne room between two anterooms), the east range (the assembly between the archive and the council chamber) and the two baths north (each on a podium, a pool sunk in it); then the colonnade before the throne room's door, the south wings, columns and lintels of the gateways, stairs to the south wing's roof, the altar and walk spots. Split, the court is the palace's part; the halls, each south wing, each colonnade column, the colonnade's beam, each gateway column, the gateway's lintel, the grand staircase, the altar and its horns are parts of their own. Minoa's is then dressed by `_dress_palace`; its columns are the gilt kind.",
+   "how": "Reserves its ground, paves the court, has PALACE.build lay out the west range (the throne room between two anterooms), the east range (the assembly between the archive and the council chamber) and the two baths north (each on a podium, a pool sunk in it); then the colonnade before the throne room's door, the south wings, columns and lintels of the gateways, stairs to the south wing's roof (its parapet left open over their head - the meta \"parapet_gap\" round that block), the altar and walk spots. Split, the court is the palace's part; the halls, each south wing, each colonnade column, the colonnade's beam, each gateway column, the gateway's lintel, the grand staircase, the altar and its horns are parts of their own. Minoa's is then dressed by `_dress_palace`; its columns are the gilt kind.",
    "why": "The city's centrepiece, its government (the king, the assembly) and its HUD name.",
    "change": "Numbers are metres from the palace centre; `taken` keeps houses off it (TownPlaces.built and TownStreets.keep_out the same ground - the halls stay inside 69 x 53 m). The halls themselves: town_palace.gd."
   },
@@ -361,11 +361,11 @@
    "change": "Lot size, the size test and the house chance are the knobs; changing them moves every house in every town (TownPlaces.LOT must match the lot size). Every property's default leaves the build exactly as the game makes it."
   },
   "Builder.func _house": {
-   "hash": "d776bdc2f0f7",
+   "hash": "5e98277cd63b",
    "role": "A house on a lot: two storeys (one for a big house), sometimes an upper room or roof pergola.",
    "how": "Width and depth random between the larger of `house_least` (12 m) and 3/4 of the lot, and the lot; front set to the door side. One storey only by chance (30%) for a house of 16 cells or more - room for all its bedrooms on one floor - else two (bedrooms upstairs). Then `block`, and an extra storey or pergola by chance. Width, depth, storeys, upper storey and pergola can be set by the house properties - the dice still thrown as before. Split, its pergola is a part of its own. Minoa's pergola gets a flowering vine over it.",
    "why": "Houses fill most of their lots so their rooms are spacious (three cells across and more); variety along streets from one routine.",
-   "change": "Storey odds are in the `st` line. Every property's default leaves the build exactly as the game makes it (the game passes none)."
+   "change": "Storey odds are in the `st` line. Every property's default leaves the build exactly as the game makes it (the game passes none). Its pergola's and upper room's posts are solid."
   },
   "Builder.func _garden": {
    "hash": "40db5011548a",
@@ -577,8 +577,8 @@
    "role": "Dresses a rich town's whole building: what stands by its door and on its roof.",
    "how": "Either side of the door, by dice: a cypress planter, a flower planter, a jar, a brazier or a bench (palaces and shrines favour braziers); houses sometimes get a striped awning over the door. A big house's free roof corner may get a skylight, a roof garden or an awning with a bench. Palace wings get light wells down the middle and rows of horns along the long edges.",
    "why": "Gives each building its own character and the streets things at walking height.",
-   "change": "Everything added has a solid where you could walk into it. Keep door ornaments 1.45 m to the side so the doorway stays clear.",
-   "hash": "55ef7e51b8af"
+   "change": "Everything added has a solid where you could walk into it. Keep door ornaments 1.45 m to the side so the doorway stays clear. The awning's posts are solid too.",
+   "hash": "601413f031a8"
   },
   "Builder.func skylight": {
    "role": "A glass light well on a roof.",
@@ -708,10 +708,10 @@
   },
   "func _remake_step": {
    "role": "Puts a making again in, while the old town stands.",
-   "how": "Once its worker's done: its solids, grid, spots, doors, lamps, streets, haunts, water, ways and versions swapped in at once, the old meshes noted; then the new mesh blocks added one a call; after the last the old meshes freed. A stopped build gives up (marked current: not tried again).",
+   "how": "Once its worker's done: its solids, grid, spots, doors, homes (the houses' rooms and posts - the townsfolk's ways), lamps, streets, haunts, water, ways and versions swapped in at once, the old meshes noted; then the new mesh blocks added one a call; after the last the old meshes freed. A stopped build gives up (marked current: not tried again).",
    "why": "Floors never missing for a frame (the walker and the townsfolk stand on them), and no frame doing all the GPU uploads.",
    "change": "Keep it in step with `poll`'s install: anything new from `_make` copied in both.",
-   "hash": "1f67b04de91b"
+   "hash": "a8d9a585ef8b"
   },
   "func walk_floor": {
    "role": "What a walker stands on at town-local feet `p` (Cosmos.town_floor): what's built under them - or -INF, the world's own ground.",
@@ -747,6 +747,25 @@
    "why": "The ore buyer sits at his desk facing the door (CosmosNpc citizen_of sets him sat; the sit clip as on a bench), so selling ore happens at a counter you walk up to rather than in an empty room.",
    "change": "The chair's x is ORE_SEAT_X - his spot in CosmosSandbox.spots follows it; keep the seat height a bench's for the sit clip, and the chair itself non-solid. Bump TownPlaces.CIVIC.VERSION to rebuild built towns.",
    "hash": "7e14669097c5"
+  },
+  "Builder.const CORNER_SPAN": {
+   "role": "How far either side of a stairwell corner's diagonal (degrees) its fill reaches.",
+   "change": "22 leaves the stair's foot and head (on cell 1,0's side) open; wider closes on them.",
+   "hash": "0d796ea549e1"
+  },
+  "Builder.func _stair_corners": {
+   "role": "A spiral staircase's well made round: the four corners of its square cell, between the treads' round edge and the cell's sides, filled from this storey's floor to the next one's.",
+   "how": "For each corner, slices of CORNER_SPAN degrees either side of its diagonal: each a convex prism from radius R (just under the treads') out to the cell's side along its two cuts, drawn (BuildKit.prism) and solid (CosmosSolids.Prism). The rng's state is kept and put back - prism() throws dice - so the town's layout is the same as before.",
+   "why": "Before, a body off a tread's outer edge near a corner dropped into a pocket between the walls and the treads overhead and was held there (the 2026-12-10 playtest); upstairs the corners were open holes down the well.",
+   "change": "R follows the stairs' `spiral_radius`; keep it a touch under the treads' (no slit). Changing the stair's corner cell or its open side means changing the slices.",
+   "hash": "83668dd746e9"
+  },
+  "Builder.func _slit_bridge": {
+   "role": "Bridges the crack between a solid parapet's side and a taller wall just past it.",
+   "how": "Looks through the solids for a wall (over 1 m tall) rising from below the parapet's foot past its top, its face less than 1 m out from the parapet's, overlapping it along its length; a box of the same coping fills from the parapet's face to that wall's over the stretch they share - drawn and solid.",
+   "why": "A crack narrower than a body is a trap: a walker stepping off the parapet fell into it, the two walls' pushes cancelled, and it came out through the neighbour's wall (indoors). Bridged, the parapet is a ledge to stand on against that wall.",
+   "change": "1 m is a body's width (2 x CosmosWalker.BODY_R) and a margin; only neighbours already built are seen (the palace's halls come before its south wings).",
+   "hash": "613cb341beb1"
   }
  }
 }

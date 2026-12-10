@@ -34,7 +34,7 @@ func _build() -> void:
 	var header := HBoxContainer.new()
 	header.add_child(UI.label("BUILDER", 28, NeonTheme.HEAD))
 	header.add_child(UI.spacer())
-	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close", "N / Esc", "Back to building.")))
+	header.add_child(EditorIcons.dress(UI.button("", close), "close", EditorIcons.tip("Close", "{key:build_menu} / {key:menu_back}", "Back to building.")))
 	_root.add_child(header)
 	_tabs = UI.tab_bar(CAT_TABS, _pick_cat, Color(), true, CAT_TABS.map(func(c): return "%s\nThe %s you can build: click one to take it in hand." % [c, str(c).to_lower()]))
 	_root.add_child(_tabs)

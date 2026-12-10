@@ -1,0 +1,77 @@
+{
+ "file": {
+  "role": "The morph math of an object's layers (Morpheas's Layers tool, and the game through Recipes.morph_part): the bottom visible layer's mesh keeps its topology, each layer above is a target shape, and a morph value 0..1 slides the bottom's vertices from layer to layer in order.",
+  "principles": "- The bottom layer's vertices are matched to the nearest point on each target layer's surface, so layers need no shared topology - any mesh can be a target.\n- Plain data in and out (arrays, packed vectors): it runs on any thread - the editor matches on a worker, the game at a recipe's build.\n- A uniform grid keeps the nearest-point search fast on dense meshes.\n- No class name: loaded by path (live coding).",
+  "change": "- Callers: morpheas_layers.gd (editor, its matches cached per object) and Recipes.morph_part (game); both use `tris_of` with the layer's transform relative to the bottom, so keep that convention.\n- A different blending rule goes in `weights` / `blend`; the matching in `nearest_points`.\n- tests/test_morpheas.gd's test_layer_morph_math covers it (test_layers_tool the editor side)."
+ },
+ "blocks": {
+  "const MAX_CELLS": {
+   "hash": "0219ff3dc976",
+   "role": "The most cells per side of the grid the target triangles are filed in for the nearest-point search.",
+   "change": "Higher makes huge meshes search fewer triangles a point but costs memory and filing time; the grid is sized from the cube root of the triangle count up to this."
+  },
+  "func tris_of": {
+   "hash": "c5e9356b0e18",
+   "role": "A surface's triangles as a flat list (three points a triangle), each corner moved by `xf`.",
+   "how": "Uses the index array when there is one, else the vertices in order; a trailing partial triangle is dropped. Arrays without vertices give an empty list.",
+   "why": "Both the editor and the game need a layer's triangles in the bottom layer's space; one flat packed array is cheap to pass to a worker.",
+   "change": "Only triangle lists make sense here - strips or lines must be filtered out by the caller (as `mesh_tris` does)."
+  },
+  "func mesh_tris": {
+   "hash": "c38a39492d3e",
+   "role": "Every triangle surface of a Mesh as one flat triangle list, moved by `xf`.",
+   "how": "Loops the surfaces, skipping any that aren't PRIMITIVE_TRIANGLES, and appends `tris_of` of each one's arrays.",
+   "why": "The editor works with MeshInstance3D meshes; the game with part arrays (`tris_of` directly).",
+   "change": "A null mesh gives an empty list."
+  },
+  "func nearest_points": {
+   "hash": "3ae1e8423722",
+   "role": "For each point, its nearest point on a set of triangles - how a bottom-layer vertex finds where it lies on a target layer.",
+   "how": "Files every triangle into the cells of a uniform grid over their bounds (each cell a PackedInt32Array, put back after appending since packed arrays are values). For each point it searches rings of cells outward from its own cell, testing each triangle once (`closest_on_tri`), and stops once the next ring is farther than the best hit; a point outside the grid counts its distance to the grid's box too.",
+   "why": "Testing every triangle for every vertex is quadratic; the grid makes dense meshes practical on a worker.",
+   "change": "With no triangles the points come back unchanged. The stop test is what keeps it exact - change the ring distance and it may return a near but not nearest point."
+  },
+  "func _cell": {
+   "hash": "52695dfe410b",
+   "role": "The grid cell a point falls in, clamped into the grid.",
+   "how": "Offsets from the grid's corner, divides by the cell size, floors and clamps each axis.",
+   "why": "Clamping lets points outside the grid start their search at the nearest edge cell.",
+   "change": "Used for both filing triangles and starting searches - keep the two consistent."
+  },
+  "func closest_on_tri": {
+   "hash": "9c5b55699386",
+   "role": "The point of triangle abc nearest `p`.",
+   "how": "The standard Voronoi-region test: checks the three corners, then the three edges, then projects inside the face using barycentric weights.",
+   "why": "Exact and branchy but cheap - it's the inner loop of the search.",
+   "change": "Pure math; degenerate triangles return a point on their edges."
+  },
+  "func weights": {
+   "hash": "d5148b19c464",
+   "role": "How much of each of `n` layers (bottom first) a morph value `s` (0..1) gives: at most two neighbouring layers share it.",
+   "how": "Scales `s` over the n-1 gaps between layers, finds the gap k it falls in and splits 1 between layer k and k+1 linearly. One layer gets all of it; none gives an empty array.",
+   "why": "A single slider runs through any number of layers in order, like a sequence of blend shapes.",
+   "change": "A curve other than linear between layers would go here."
+  },
+  "func blend": {
+   "hash": "436a78a9f049",
+   "role": "The bottom layer's points mixed with each target's matched points at morph value `s` - the points shown.",
+   "how": "Takes `weights` for the bottom plus every target and sums each point weighted, skipping targets weighted zero.",
+   "why": "The matches are worked out once (they're the slow part); moving the slider only re-blends.",
+   "change": "Each target must be as long as `base` (the matches of its vertices)."
+  },
+  "func morphed_arrays": {
+   "hash": "736eacc9ced0",
+   "role": "(The game) a bottom-layer surface morphed toward the layers above it at `s`: a copy of its arrays with the points moved and the normals worked out again.",
+   "how": "Matches the vertices against each layer's triangles (`nearest_points`), blends, recomputes normals if the surface had them and clears tangents.",
+   "why": "The game redoes the morph at each recipe build from the generator's fresh parts, so it can't use the editor's cached matches.",
+   "change": "Tangents are dropped (null) rather than recomputed - a normal-mapped material on a morphed part would need them made again."
+  },
+  "func normals_of": {
+   "hash": "347a2ae32aa7",
+   "role": "Smooth normals of a surface's arrays from its triangles.",
+   "how": "Adds each face's (area-weighted) normal to its three corners, then normalizes; a point with no faces gets UP. Without an index array the vertices are taken in order.",
+   "why": "A morphed surface's old normals no longer fit its shape.",
+   "change": "The cross product's order follows Godot's clockwise front faces - flip it and the morphed parts light inside out."
+  }
+ }
+}

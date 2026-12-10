@@ -53,7 +53,7 @@ func show_props(schema: Array, params: Dictionary, title := "") -> void:
 	for k in _rows:
 		_show_value(k)
 	var n := AssetProps.count(_schema)
-	_head.text = ("%s: %d properties" % [title, n] if title != "" else "%d properties" % n) if n > 0 else "This asset has no properties."
+	_head.text = ("%s: %d properties" % [title, n] if title != "" else "%d properties" % n) if n > 0 else "No properties of its own."   # (its generator's knobs, if it has some, are under this)
 	_reset_all.visible = n > 0
 
 

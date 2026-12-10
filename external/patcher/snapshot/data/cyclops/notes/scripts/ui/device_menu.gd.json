@@ -23,11 +23,11 @@
    "change": "Keep the offsets reset, or it won't cover the screen."
   },
   "func _build": {
-   "hash": "57694178d727",
+   "hash": "8064cafc139c",
    "role": "Builds the window: a modal with a title, a close button and the Industry page in a scroll.",
-   "how": "Makes the header and scroll, loads industry_page.gd and refreshes it when the player data changes while visible.",
+   "how": "Makes the header (the close button's tip names the `menu_back` key through `Keybinds.ref`) and scroll, loads industry_page.gd and refreshes it when the player data changes while visible.",
    "why": "Built on first open so the cost is never paid if the device isn't used.",
-   "change": "The page is loaded by path; it must keep `data`, `show_only` and `refresh`."
+   "change": "The page is loaded by path; it must keep `data`, `show_only` and `refresh`. Keys in tips by action (`Keybinds.ref`)."
   },
   "func open": {
    "hash": "987e307d0546",

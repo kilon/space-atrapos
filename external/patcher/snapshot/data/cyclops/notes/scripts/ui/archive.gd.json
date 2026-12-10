@@ -28,9 +28,9 @@
    "change": "`_built` guards everything that touches widgets: before `_ready`, `show_page` and `open_book` only record where to start. Clear `_enc_cats` or `_versions` to force a re-read."
   },
   "func _ready": {
-   "hash": "f501d1726e7f",
+   "hash": "21ee878e2400",
    "role": "Builds the whole browser: on the left the title, search box, shelf buttons and contents tree; on the right the Back/Forward bar, breadcrumb, page title, text, picture and footer.",
-   "how": "Creates every Control in code, wires the signals (search re-fills the tree, a tree pick opens a page deferred), then opens the starting page - the book's first, or a page requested before it was built.",
+   "how": "Creates every Control in code, wires the signals (search re-fills the tree, a tree pick opens a page deferred), then opens the starting page - the book's first, or a page requested before it was built. The Back / Forward / Close tooltips name their keys as `{key:nav_back}` / `{key:nav_forward}` / `{key:menu_back}` tokens, filled with the keys bound when shown.",
    "why": "Building in code keeps it one self-contained class that both the tab host and `Window_` can just `new()`. The page text is `threaded` so a long page never costs a long frame.",
    "change": "Sizes and fonts are here (text sizes stay 14 or more). The close button only exists when `windowed` is set before this runs."
   },
@@ -91,11 +91,11 @@
    "change": "Keep the `windowed` check in step with `Window_._input`."
   },
   "func _history_keys": {
-   "hash": "ba78d42c794e",
-   "role": "Recognises Back and Forward: Alt+Left/Right and the mouse's side buttons.",
-   "how": "Reads the event as a key or mouse button, calls `go_back` or `go_forward`, and says whether it acted.",
-   "why": "Shared by both forms so they agree on the same keys.",
-   "change": "To make these rebindable, move them into Keybinds actions and test `is_action_pressed` here."
+   "hash": "3ec16fe64810",
+   "role": "Recognises Back and Forward: the nav_back / nav_forward actions (Alt+Left/Right and the mouse's side buttons by default).",
+   "how": "`Keybinds.pressed_repeat` on each action (held keys repeat), calls `go_back` or `go_forward`, and says whether it acted.",
+   "why": "Shared by both forms so they agree on the same keys; as Keybinds actions they're rebound in Settings > Controls.",
+   "change": "Rebind in Keybinds.ACTIONS (Browsing), not here."
   },
   "func open_book": {
    "hash": "661f21936f56",

@@ -133,7 +133,8 @@ func test_editor_builds_and_edits_live() -> void:
 	var ed: Control = load(SCENE).instantiate()
 	tree.root.add_child(ed)
 	await tree.process_frame
-	check(ed.find_child("TalosNav", true, false) != null, "the rail's there")
+	check(ed.find_child("TalosExit", true, false) != null and ed.find_child("TalosNav", true, false) == null, "its header's X, no rail")
+	check(ed._undo_btn == ed.find_child("TalosUndo", true, false) and ed.undo_steps().size() == 2, "Undo / Redo: the header's, on its history")
 	var list: ItemList = ed.find_child("Effects", true, false)
 	check(list != null and list.item_count == Fx.names().size(), "every effect listed")
 	check_eq(ed.current, "explosion", "opens on the explosion")
@@ -173,7 +174,7 @@ func test_editor_builds_and_edits_live() -> void:
 	em.set("embedded", true)
 	tree.root.add_child(em)
 	await tree.process_frame
-	check(em.find_child("TalosNav", true, false) == null, "embedded: no rail")
+	check(em.find_children("TalosExit", "", true, false).all(func(x): return not (x as Control).visible), "embedded: no way out of Talos (its X hidden)")
 	em.free()
 	var ids := []
 	for t in TalosNav.TOOLS:

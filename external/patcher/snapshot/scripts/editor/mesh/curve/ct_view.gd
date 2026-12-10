@@ -133,16 +133,16 @@ func edit_items() -> Array:
 	var any := func(): return not sel.is_empty()
 	var two := func(): return sel.size() >= 2
 	return [
-		["m_move", "Move edges", "G", "Moves the picked edges in 3D with the mouse (over the plane facing you; X / Y / Z: along an\naxis; a typed number: that far). Snapped to the grid (Ctrl: free). Their ECurve objects follow.", func(): begin_xf("move"), any.call(), any],
-		["m_rotate", "Turn edges", "R", "Turns the picked edges about their middle (the line of sight; X / Y / Z: an axis) - by 15°\n(Ctrl: free), or type the degrees.", func(): begin_xf("turn"), any.call(), any],
-		["m_scale", "Scale edges", "S", "Scales the picked edges about their middle (X / Y / Z: along one axis), or type the factor.", func(): begin_xf("scale"), any.call(), any],
-		["delete", "Delete edges", "X / Delete", "Removes the selected edges.", delete_selected, any.call(), any],
-		["duplicate", "Duplicate edges", "Shift+D", "Copies of the selected edges, beside them.", duplicate_selected, any.call(), any],
+		["m_move", "Move edges", Keybinds.ref("ec_move"), "Moves the picked edges in 3D with the mouse (over the plane facing you; X / Y / Z: along an\naxis; a typed number: that far). Snapped to the grid (Ctrl: free). Their ECurve objects follow.", func(): begin_xf("move"), any.call(), any],
+		["m_rotate", "Turn edges", Keybinds.ref("ec_rotate"), "Turns the picked edges about their middle (the line of sight; X / Y / Z: an axis) - by 15°\n(Ctrl: free), or type the degrees.", func(): begin_xf("turn"), any.call(), any],
+		["m_scale", "Scale edges", Keybinds.ref("ec_scale"), "Scales the picked edges about their middle (X / Y / Z: along one axis), or type the factor.", func(): begin_xf("scale"), any.call(), any],
+		["delete", "Delete edges", Keybinds.ref("ec_delete"), "Removes the selected edges.", delete_selected, any.call(), any],
+		["duplicate", "Duplicate edges", Keybinds.ref("ec_duplicate"), "Copies of the selected edges, beside them.", duplicate_selected, any.call(), any],
 		["m_mirror_x", "Mirror edges", "", "Copies of the selected edges mirrored across the model's X (left-right).", func(): mirror_selected(0), any.call(), any],
 		["m_cv_radial", "Radial array", "", "Six copies of the selected edges round the model's Y axis (the originals among them).", func(): radial_array(6), any.call(), any],
 		["m_cv_offset", "Offset edge", "", "A copy of the edge moved out (or in) by a distance in its plane: the mouse sets it, or type it.", begin_offset, any.call(), any],
 		["m_cv_fillet", "Fillet corners", "", "Rounds the corners of the selected lines, rectangles and polygons: the mouse sets the radius,\nor type it (0: sharp again). Kept with the edge - change it any time.", begin_fillet_corners, any.call(), any],
-		["m_cv_merge", "Merge edges", "Ctrl+J", "The picked edges joined wherever their ends meet - a vertex they share, or ends within the\nmerge distance (the panel): the two running on straightest through each vertex made one\n(an edge meeting itself: closed). Baked ECurve objects' edges too - their meshes as they are.", merge_curves_selected, two.call() or picked_solid() != null, two],
+		["m_cv_merge", "Merge edges", Keybinds.ref("ec_join"), "The picked edges joined wherever their ends meet - a vertex they share, or ends within the\nmerge distance (the panel): the two running on straightest through each vertex made one\n(an edge meeting itself: closed). Baked ECurve objects' edges too - their meshes as they are.", merge_curves_selected, two.call() or picked_solid() != null, two],
 		["m_cv_join", "Join edges", "", "The two selected open edges made one, at their nearest ends.", join_selected, two.call(), two],
 		["m_cv_bridge", "Bridge edge", "", "A smooth edge between the nearest ends of the two selected edges, leaving each along\nits own direction (its two handles drag).", bridge_selected, two.call(), two],
 		["m_cv_reverse", "Reverse edge", "", "The selected edges run the other way (a loft or sweep follows their direction).", reverse_selected, any.call(), any],
@@ -158,8 +158,8 @@ func solid_items() -> Array:
 	var any := func(): return not sel.is_empty()
 	var two := func(): return sel.size() >= 2
 	return [
-		["m_cv_extrude", "Extrude", "E", "The selected edges pushed out along their plane's normal: closed ones become ECurve objects, open\nones walls. The mouse sets how far (snapped to the grid; Ctrl: free) - or type it.", begin_extrude, any.call(), any],
-		["m_cv_revolve", "Revolve", "", "The profile turned round an axis: a two-vertex line selected with it, else the model's Y axis.\nThe mouse sets the angle (or type it): 360° makes a closed ECurve object.", begin_revolve, any.call(), any],
+		["m_cv_extrude", "Extrude", Keybinds.ref("ec_extrude"), "The selected edges pushed out along their plane's normal: closed ones become ECurve objects, open\nones walls. The mouse sets how far (snapped to the grid; Ctrl: free) - or type it.", begin_extrude, any.call(), any],
+		["m_cv_revolve", "Revolve", "", "The profile turned round an axis: a two-vertex line selected with it, else the model's Y axis\n(one drawn flat on the ground: the X line at its height). The mouse sets the angle (or type it):\n360° makes a closed ECurve object.", begin_revolve, any.call(), any],
 		["m_cv_loft", "Loft", "", "A skin through the selected edges, in the order you picked them (closed ones: capped) - made of edges:\nthey're its own after, move them and its faces follow; the knife cuts it.", func(): make_loft(), two.call(), two],
 		["m_cv_sweep", "Sweep", "", "The first selected edge (the profile) carried along the second (the path).", func(): make_part("sweep"), two.call(), two],
 		["m_cv_pipe", "Pipe", "", "A round tube along each selected edge: the mouse sets its radius (or type it).", begin_pipe, any.call(), any],
@@ -170,12 +170,12 @@ func solid_items() -> Array:
 func mesh_items() -> Array:
 	var edit := func(): return ed.mode == "edit"
 	var items := [
-		["m_extrude", "Push / pull faces", "E", "The selected faces pulled out (or pushed in) along their normal, walls round them.", func(): ed.extrude(), edit.call(), edit],
+		["m_extrude", "Push / pull faces", Keybinds.ref("ec_extrude"), "The selected faces pulled out (or pushed in) along their normal, walls round them.", func(): ed.extrude(), edit.call(), edit],
 	]
 	var can_fillet := func(): return ed.mode == "edit" and ed.mesh_ops.has_method("begin_fillet")
-	items.append(["m_fillet", "Fillet edges", "Ctrl+B", "The selected edges rounded: the mouse sets the width, the wheel the steps.", func(): ed.mesh_ops.call("begin_fillet"), can_fillet.call(), can_fillet])
-	items.append(["m_inset", "Inset faces", "I", "A smaller copy of the selected faces inside them.", func(): ed.mesh_ops.begin_inset(), edit.call(), edit])
-	items.append(["m_flatten", "Flatten", "Shift+Alt+F", "The selected vertices pressed onto a plane.", func(): ed.deform.begin_flatten(), edit.call(), edit])
+	items.append(["m_fillet", "Fillet edges", Keybinds.ref("ec_fillet"), "The selected edges rounded: the mouse sets the width, the wheel the steps.", func(): ed.mesh_ops.call("begin_fillet"), can_fillet.call(), can_fillet])
+	items.append(["m_inset", "Inset faces", Keybinds.ref("ec_inset"), "A smaller copy of the selected faces inside them.", func(): ed.mesh_ops.begin_inset(), edit.call(), edit])
+	items.append(["m_flatten", "Flatten", Keybinds.ref("ec_flatten"), "The selected vertices pressed onto a plane.", func(): ed.deform.begin_flatten(), edit.call(), edit])
 	return items
 
 
@@ -217,7 +217,7 @@ func menu_groups(at := Vector2(-1e6, -1e6)) -> Array:
 		return out
 	if picked_solid() != null:
 		out.append(xf.map(func(it): return [it[0], str(it[1]).replace("patch", "solid"), it[2], it[3], it[4], true]))
-		out.append([merge_dist_item(), ["m_cv_merge", "Merge edges", "Ctrl+J", "The ECurve object's edges joined wherever their ends meet (a shared vertex, or within the merge\ndistance): the straightest pairs made one edge - its mesh as it is.", merge_curves_selected, true]])
+		out.append([merge_dist_item(), ["m_cv_merge", "Merge edges", Keybinds.ref("ec_join"), "The ECurve object's edges joined wherever their ends meet (a shared vertex, or within the merge\ndistance): the straightest pairs made one edge - its mesh as it is.", merge_curves_selected, true]])
 		out.append(sym_items() + [knife_item(), _remesh_of(picked_solid()), convert_item(picked_solid())])
 		return out
 	var p: MeshInstance3D = ed.part

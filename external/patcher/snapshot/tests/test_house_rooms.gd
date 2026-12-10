@@ -50,3 +50,71 @@ func test_posts_and_their_ways() -> void:
 	check(beds >= homes.size() * 2, "beds enough for households (%d for %d houses)" % [beds, homes.size()])
 	for k in ["bed", "cook", "eat", "rest", "work", "wash"]:
 		check(kinds.has(k), "some house has a %s post" % k)
+
+
+## A town's solids (CosmosTown._make's) to look things up in: floors, walls.
+func _solids(m: Dictionary) -> CosmosSolids:
+	var s := CosmosSolids.new()
+	s._solids = m["solids"]
+	s._grid = m["grid"]
+	s.ground = 0.0
+	return s
+
+
+## Every empire's houses: each way their people walk (and you, the same rooms - the front door, the hall, the spiral
+## staircase, the doorways) stands on a floor all along it at its own height - never over the open stairwell (2026-12-10:
+## the way off the staircase's head went over the well; the head's tread stopped short of the landing, a gap to drop
+## down through) - and the stairwell's corners, round the treads, are filled to the next floor: no pocket to drop into
+## off a tread's outer edge and be held there under the treads (the playtest's walker was).
+func test_houses_walkable_every_empire() -> void:
+	for emp in ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]:
+		var m := CosmosTown._make("city", 5, emp)
+		var s := _solids(m)
+		var homes: Array = m.get("homes", [])
+		check(homes.size() > 4, "%s: houses with rooms (%d)" % [emp, homes.size()])
+		var off := 0
+		var first := ""
+		var wells := 0
+		var open := 0
+		for hd: Dictionary in homes:
+			var base: float = (hd["mid"] as Vector3).y
+			var up := false
+			for p: Array in hd["posts"]:
+				var way: Array = p[4]
+				for i in way.size() - 3:   # (up to the last point before its furniture: its stand and post are the furniture's own)
+					var a: Vector3 = way[i]
+					var b: Vector3 = way[i + 1]
+					up = up or b.y > base + 1.0
+					var n := maxi(1, ceili(a.distance_to(b) / 0.2))
+					for k in n + 1:
+						var q := a.lerp(b, float(k) / n)
+						var f := s.floor_top(q + Vector3(0, 0.05, 0))
+						if absf(f - q.y) > 0.36:
+							off += 1
+							if first == "":
+								first = "%s at %s (floor %.2f)" % [p[0], q, f]
+			if up:   # (two storeys: its stairwell in the corner cell - the treads round a column in its middle)
+				var c := (hd["rect"] as Rect2).position + Vector2(2.0, 2.0)
+				for sx: float in [-1.55, 1.55]:
+					for sz: float in [-1.55, 1.55]:
+						wells += 1
+						var top := s.floor_top(Vector3(c.x + sx, base + BuildKit.WALL_H - 0.3, c.y + sz))
+						if top < base + BuildKit.WALL_H - 0.05:
+							open += 1
+		check(off == 0, "%s: the houses' ways stand on their floors all along (%d points off; first: %s)" % [emp, off, first])
+		check(wells > 0 and open == 0, "%s: the stairwells' corners filled to the next floor (%d of %d open)" % [emp, open, wells])
+		s.free()
+
+
+## A body pushed by one block into a thin wall goes back out the side it came from - never out of the wall's far face
+## (2026-12-10: jetting up a house's stairwell and down again, the treads' push carried the walker into the outer wall
+## and the wall's own push, out its nearest face, put it outside the house).
+func test_push_never_through_a_wall() -> void:
+	var s := CosmosSolids.new()
+	var tread := CosmosSolids.Prism.new(PackedVector2Array([Vector2(0.5, -1), Vector2(2, -1), Vector2(2, 1), Vector2(0.5, 1)]), 0.6, 0.72)
+	s._solids = [tread, AABB(Vector3(0, 0, -3), Vector3(0.3, 3, 6))]   # (the tread first: its push, then the wall's)
+	s._grid = CosmosSolids.grid_of(s._solids)
+	var p := Vector3(0.8, 0.0, 0.0)   # (under the tread's edge, clear of the wall)
+	var q := p + s.push(p, 0.45)
+	check(q.x >= 0.3 + 0.45 - 0.01, "pushed back to the wall's own side (x %.2f)" % q.x)
+	s.free()
