@@ -655,9 +655,12 @@ func test_top_toolbar() -> void:
 	check(tb.find_children("Grp_*", "", true, false).is_empty() and tb.find_children("Act_*", "", true, false).is_empty(), "Edit mode: no tools on the bar")
 	load("res://scripts/editor/morpheas/morpheas_bar.gd").apply(m)
 	await tree.process_frame
-	for n in ["SelectButtons", "ModePick", "GizmoToggle"]:
+	for n in ["SelectButtons", "GizmoToggle"]:
 		var c := m.find_child(n, true, false) as Control
 		check(c == null or not c.is_visible_in_tree(), "%s: off the bar (it's in the menu)" % n)
+	# (the Object / Edit drop-down the exception: always on the bar - the user, 2026-12-11: "look at my playtest no edit mode")
+	var mp_bar := m.find_child("ModePick", true, false) as Control
+	check(mp_bar != null and mp_bar.is_visible_in_tree(), "the Object / Edit drop-down stays on the bar")
 	var A: GDScript = load("res://scripts/editor/ecurve/ec_actions.gd")
 	var M: GDScript = load("res://scripts/editor/mesh/ec_menu.gd")
 	var labels := {}

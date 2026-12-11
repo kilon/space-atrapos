@@ -79,9 +79,23 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 	out.append_array(_weapon_entries())   # (their weapons and carried pieces: an asset each, on its own skeleton)
 	out.append_array(MorpheasAdaptersWorld.list())   # (the rest of the game's looks: interiors, planets, underwater... - its own file)
 	out.append_array(MorpheasAdaptersTex.list())   # (the procedural textures: their own file)
+	_rig_creatures(out)   # (the animals, monsters, sea and sky creatures: their models rigged - creature_rig.gd)
 	for a in CustomAssets.list(registry):
 		out.append(custom(a))
 	return out
+
+
+## The creature entries' builds wrapped: each result's ECurve model comes back rigged (objects bound to bones, the rig stored
+## in the model - creature_rig.gd; the Animation editor's "creature_<species>" ... read it back).
+static func _rig_creatures(list: Array) -> void:
+	var cr: GDScript = load("res://scripts/world/life/creature_rig.gd")
+	for a: Dictionary in list:
+		var aid := str(a["id"])
+		if not (aid in cr.ADAPTERS):
+			continue
+		var orig: Callable = a["build"]
+		a["build"] = func(s: GDScript, c: Dictionary) -> Dictionary:
+			return cr.call("rig_result", aid, c, orig.call(s, c))
 
 
 ## The adapter of one of your own assets (a copy of a game's generator - "kit", "from" -
@@ -524,8 +538,15 @@ static func _flora(s: GDScript, c: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(c["seed"])
 	Engine.set_meta("nature_ec_cages", true)   # (the alien plants' builders record their cages only so)
+	Engine.set_meta("plant_rig", true)   # (and keep the recorder: plant_rig.gd makes the parts and the skeleton of it)
 	var sp: Dictionary = s.call("_species", str(c["params"].get("design", "olive")), rng, FLORA_LOOK, str(c["params"].get("world", "ocean")), AssetProps.values(s, c["params"]))
 	Engine.set_meta("nature_ec_cages", false)
+	Engine.set_meta("plant_rig", false)
+	if cage_wanted() and (sp.has("rec0") or sp.has("rec1") or sp.has("rec2")):
+		var pr: Dictionary = (load("res://scripts/world/life/plant_rig.gd") as GDScript).call("from_species", sp, str(sp.get("design", c["params"].get("design", "olive"))))
+		if not pr.is_empty():
+			return {"model": pr["ecm"], "size": maxf(float(pr["h"]), 0.5) * 1.2,
+				"note": "%s (%s): %d ECurve objects by part in layers (trunk, branches with their twigs, leaves), %d bones - the Animation editor's \"plant_%s\" has its wind clip" % [str(sp.get("design", "")), str(sp.get("kind", "")), int(pr["objects"]), (pr["bones"] as Array).size(), str(sp.get("design", ""))]}
 	var ck := ""   # (its recorded cage - the near mesh's, else the crown's: layers wood / leaves / cards / grass, an object a loft or a kind)
 	for k in ["cage1", "cage0", "cage2"]:
 		if sp.has(k):

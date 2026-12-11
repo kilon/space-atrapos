@@ -51,7 +51,43 @@ static func model_dir(id: String) -> String:
 
 
 static func has_model(id: String) -> bool:
-	return Characters.has(id)
+	return Characters.has(id) or is_rig(id)
+
+
+## A plant's rig (the Animation editor's "plant_<species>": scripts/world/life/plant_rig.gd - skeleton, parts, "wind").
+static func is_plant(id: String) -> bool:
+	return id.begins_with("plant_") and bool(_plant_rig().call("is_plant", id))
+
+
+static func _plant_rig() -> GDScript:
+	return load("res://scripts/world/life/plant_rig.gd")
+
+
+## The rig providers (each a script with is_<kind>(id) / scene(id) / info(id) / ids() - no class_name): the plants', the
+## creatures' (animals, monsters, sea and sky creatures: scripts/world/life/creature_rig.gd).
+const RIG_PROVIDERS := [["res://scripts/world/life/plant_rig.gd", "is_plant"], ["res://scripts/world/life/creature_rig.gd", "is_creature"]]
+
+
+## The provider script of rigged model `id` (not a character), or null.
+static func rig_of(id: String) -> GDScript:
+	for p: Array in RIG_PROVIDERS:
+		var sc: GDScript = load(str(p[0]))
+		if bool(sc.call(str(p[1]), id)):
+			return sc
+	return null
+
+
+## A model made by a rig provider (plants, creatures), not a character.
+static func is_rig(id: String) -> bool:
+	return rig_of(id) != null
+
+
+## Every rigged model's id (all providers).
+static func rig_ids() -> Array:
+	var out: Array = []
+	for p: Array in RIG_PROVIDERS:
+		out.append_array((load(str(p[0])) as GDScript).call("ids"))
+	return out
 
 
 ## A character's gear, not a character (the weapons and carried pieces: the automaton's rifle, the Minoan's rifle, bow,
@@ -330,7 +366,8 @@ static func ease_steps(a: Animation, over: float) -> int:
 
 static func info(id: String) -> Dictionary:
 	if not _infos.has(id):
-		var d := Characters.info(id)
+		var rg := rig_of(id)
+		var d: Dictionary = rg.call("info", id) if rg != null else Characters.info(id)
 		if d.is_empty():
 			return {"clips": {}, "materials": {}, "fps": 30.0, "stand_m": 1.89}
 		_infos[id] = d
@@ -470,7 +507,8 @@ static func _lin(x: float) -> float:
 
 static func _scene(id: String) -> PackedScene:
 	if not _scenes.has(id):
-		_scenes[id] = Characters.scene(id)
+		var rg := rig_of(id)
+		_scenes[id] = rg.call("scene", id) if rg != null else Characters.scene(id)
 	return _scenes[id]
 
 

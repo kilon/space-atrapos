@@ -16,7 +16,13 @@ func _ship(params := {}) -> Dictionary:
 	var s: Script = load(str(a["source"]))
 	var p := MorpheasAdapters.defaults(a)
 	p.merge(params, true)
+	var was: Variant = Engine.get_meta("morpheas_auto_cage") if Engine.has_meta("morpheas_auto_cage") else null
+	Engine.set_meta("morpheas_auto_cage", false)   # (the plain parts, as built - not the ECurve model Morpheas opens since 2026-12-11)
 	var r: Dictionary = (a["build"] as Callable).call(s, {"seed": 1, "emp": EMP, "params": p, "anim": {}, "guides": {}, "pre": []})
+	if was == null:
+		Engine.remove_meta("morpheas_auto_cage")
+	else:
+		Engine.set_meta("morpheas_auto_cage", was)
 	AssetParts.after_build(s, r, p)
 	return r
 
@@ -116,8 +122,14 @@ func test_part_snaps_onto_socket() -> void:
 	var a := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
 	var s: Script = load(str(a["source"]))
 	var ctx := {"seed": 1, "emp": EMP, "params": MorpheasAdapters.defaults(a), "anim": {}, "guides": {}, "pre": []}
+	var was: Variant = Engine.get_meta("morpheas_auto_cage") if Engine.has_meta("morpheas_auto_cage") else null
+	Engine.set_meta("morpheas_auto_cage", false)   # (the parts as plain meshes - not the ECurve model Morpheas opens)
 	var hull := MorpheasParts.make(s, a["build"], ctx, "hull")
 	var wings := MorpheasParts.make(s, a["build"], ctx, "wings")
+	if was == null:
+		Engine.remove_meta("morpheas_auto_cage")
+	else:
+		Engine.set_meta("morpheas_auto_cage", was)
 	check(hull.has("mesh") and wings.has("mesh"), "the hull and the wings made on their own")
 	var root := Node3D.new()
 	tree.root.add_child(root)

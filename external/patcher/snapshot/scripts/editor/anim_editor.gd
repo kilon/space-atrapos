@@ -110,7 +110,9 @@ func _ready() -> void:
 
 ## Every character with a model (art/<id>_3d/).
 static func characters() -> Array:
-	return Stage3D.characters()   # (their gear - a rifle, a holster - isn't one)
+	var out: Array = Stage3D.characters()   # (their gear - a rifle, a holster - isn't one)
+	out.append_array(Stage3D.rig_ids())   # (the plants "plant_<species>" and the creatures "creature_<species>", "monster_<kind>", "sea_<fish>", "sky_<whale>": bones by part, clips)
+	return out
 
 
 # --- The screen ------------------------------------------------------------------
@@ -425,7 +427,7 @@ func open_character(id: String) -> void:
 		for i in _chars.item_count:
 			if _chars.get_item_text(i) == id:
 				_chars.select(i)
-	if not Stage3D._scenes.has(id) and DisplayServer.get_name() != "headless":
+	if not Stage3D._scenes.has(id) and DisplayServer.get_name() != "headless" and not Stage3D.is_rig(id):
 		_loading = id   # (made by the game's code on a worker - or read from the cache)
 		set_meta("loading_task", WorkerThreadPool.add_task(func(): Stage3D.Characters.ensure(id), false, "Animation: making " + id))
 		_say("making %s..." % id)
@@ -441,7 +443,8 @@ func _show_model(id: String) -> void:
 	var model: Node3D = Stage3D._scene(id).instantiate()
 	var mats: Dictionary = Stage3D.info(id).get("materials", {})
 	var hide: Array = HIDE_MIN if mats.keys().any(func(m): return str(m).begins_with("MIN_")) else []
-	CosmosModels.apply(model, id, [], hide)   # (as the game draws it: merged, physically based)
+	if not Stage3D.is_rig(id):
+		CosmosModels.apply(model, id, [], hide)   # (as the game draws it: merged, physically based; a plant's Body is its own skinned mesh)
 	_vp.add_child(model)
 	_model = model
 	_sk = model.find_child("Skeleton3D", true, false)

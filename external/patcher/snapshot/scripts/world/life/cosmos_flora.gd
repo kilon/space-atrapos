@@ -466,6 +466,8 @@ static func _ec_keep(m: M, sp: Dictionary, dname: String, lod: int) -> void:
 		return   # (a plain M - Morpheas's side-compiled copy: no cage)
 	if m.track or bool(Engine.get_meta("nature_ec_cages", false)):
 		sp["cage%d" % lod] = m.call("cage", dname)
+		if bool(Engine.get_meta("plant_rig", false)):
+			sp["rec%d" % lod] = m   # (plant_rig.gd: the rig's source - kept only when it's asked for)
 		m.call("_flush")
 		sp["strays%d" % lod] = int(m.get("strays"))
 
