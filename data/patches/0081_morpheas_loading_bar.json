@@ -1,0 +1,321 @@
+{
+ "id": "0081",
+ "title": "A loading bar that says what it does",
+ "date": "2026-12-11",
+ "summary": "Morpheas shows a loading bar in the lower-left corner of its viewport whenever an asset loads. It names the asset and the step it is on - compiling the generator, running it, meshing its objects, cutting surfaces, placing pieces - with each step's time and, where it can, how far through it is; below, the steps already done with their times. When the asset is in, it says how long the whole load took and what took what, stays for six seconds, then fades out over six more.",
+ "steps": [
+  {
+   "title": "Morpheas: a loading bar in the viewport",
+   "text": "Asked (the user): \"i want a progress bar in the lower left corner of the viewport when you load an asset in morpheas\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: A LOADING BAR IN THE VIEWPORT",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_build.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "6 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "6 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "212 ms",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "3 files changed: morpheas.gd, morpheas_build.gd, morpheas_ecm.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_build.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "3 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "3 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: a loading bar in the viewport.",
+    "hunks": [
+     {
+      "diff": "@@ -700,6 +700,7 @@ func _process\n \tif _want and _task < 0 and Time.get_ticks_msec() >= _due and not adapter.is_empty():\n \t\t_start_build(bool(_pending_jump.get(\"trace\", false)))\n \t_poll_debug()\n+\t_load_bar()\n \tif parts == null and model and model.ed and _built:\n \t\t_make_parts()   # (hot reloaded over a Morpheas made before parts)\n \tif parts:",
+      "added": 1,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -730,6 +731,144 @@ func _process\n \t\t\tsteps_panel.refresh()   # (its guides, its marks: twice a second while it's shown)\n \n \n+## The viewport's loading bar (lower left - the user, 2026-12-11: \"a progress bar in the lower left corner of the viewport\n+## when you load an asset\"): while an asset builds on a worker (a moving bar - how long a generator takes isn't known),\n+## then while its pieces come into the scene one a frame (done / all). A child of the view (made if missing: live reload).\n+const HOLD_MS := 6000   # the loading bar kept this long when done, everything shown\n+const FADE_MS := 6000.0   # then faded out over this\n+\n+\n+func _load_bar() -> void:\n+\tif view == null or not is_instance_valid(view):\n+\t\treturn\n+\tvar box: Control = view.get_node_or_null(\"LoadBar\")\n+\tif box and not box.has_meta(\"v2\"):   # (a bar made by older code: one line only, no padding - made again)\n+\t\tbox.free()\n+\t\tbox = null\n+\tvar q: int = view._queue.size()\n+\tvar building := _task >= 0 or (_want and not adapter.is_empty())\n+\tvar now := Time.get_ticks_msec()\n+\tif box and (building or q > 0) and not box.visible:\n+\t\tbox.set_meta(\"t0\", now)\n+\t\tbox.set_meta(\"total\", 0)\n+\tif not building and q == 0:\n+\t\tif box and box.visible:\n+\t\t\tif int(box.get_meta(\"hide_at\", 0)) == 0:\n+\t\t\t\tbox.set_meta(\"hide_at\", now + HOLD_MS)   # (the user, 2026-12-11: all of it kept 6 s, then 6 s fading out)\n+\t\t\t\tvar secs := (now - int(box.get_meta(\"t0\", now))) / 1000.0\n+\t\t\t\t(box.get_node(\"Col/Row/Text\") as Label).text = \"%s loaded in %.1f s\" % [_bar_name(), secs]\n+\t\t\t\tvar fin: Array = []\n+\t\t\t\tvar told := 0.0\n+\t\t\t\tfor e: Array in (box.get_meta(\"log\", []) as Array):\n+\t\t\t\t\ttold += float(e[1])\n+\t\t\t\tfor e: Array in (box.get_meta(\"log\", []) as Array).slice(-5):\n+\t\t\t\t\tfin.append(\"%s %s\" % [str(e[0]).to_lower(), (\"%.1f s\" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else \"%d ms\" % int(e[1])])\n+\t\t\t\tif secs * 1000.0 - told >= 300.0:   # (the main thread's own work - the scene's objects made, the pieces placed)\n+\t\t\t\t\tfin.append(\"putting it in the scene %.1f s\" % (secs - told / 1000.0))\n+\t\t\t\t(box.get_node(\"Col/Detail\") as Label).text = \", \".join(fin)\n+\t\t\t\tvar bar0: ProgressBar = box.get_node(\"Col/Row/Bar\")\n+\t\t\t\tbar0.indeterminate = false\n+\t\t\t\tbar0.max_value = 1.0\n+\t\t\t\tbar0.value = 1.0\n+\t\t\telse:\n+\t\t\t\tvar k := clampf(float(now - int(box.get_meta(\"hide_at\", 0))) / FADE_MS, 0.0, 1.0)\n+\t\t\t\tbox.modulate.a = 1.0 - k\n+\t\t\t\tif k >= 1.0:\n+\t\t\t\t\tbox.visible = false\n+\t\t\t\t\tbox.modulate.a = 1.0\n+\t\t\t\t\tbox.set_meta(\"hide_at\", 0)\n+\t\treturn\n+\tif box == null:\n+\t\tbox = _make_load_bar()\n+\t\tview.add_child(box)\n+\t\tbox.set_meta(\"t0\", now)\n+\tbox.set_meta(\"hide_at\", 0)\n+\tbox.modulate.a = 1.0\n+\tvar bar: ProgressBar = box.get_node(\"Col/Row/Bar\")\n+\tvar lab: Label = box.get_node(\"Col/Row/Text\")\n+\tvar det: Label = box.get_node(\"Col/Detail\")\n+\tvar text := \"Waiting to build\"\n+\tvar frac := -1.0\n+\tvar stage_s := 0.0\n+\tvar log: Array = []\n+\tif _task >= 0 and _out.get(\"plock\") is Mutex:\n+\t\tvar lk: Mutex = _out[\"plock\"]\n+\t\tlk.lock()\n+\t\ttext = str(_out.get(\"stage\", \"\")) if str(_out.get(\"stage\", \"\")) != \"\" else \"Starting\"\n+\t\tfrac = float(_out.get(\"frac\", -1.0))\n+\t\tstage_s = (Time.get_ticks_usec() - int(_out.get(\"stage_t\", Time.get_ticks_usec()))) / 1000000.0\n+\t\tlog = (_out.get(\"log\", []) as Array).duplicate()\n+\t\tlk.unlock()\n+\t\tbox.set_meta(\"log\", log)\n+\telif q > 0:\n+\t\tvar total: int = maxi(int(box.get_meta(\"total\", 0)), q)\n+\t\tbox.set_meta(\"total\", total)\n+\t\ttext = \"Placing pieces: %d / %d\" % [total - q, total]\n+\t\tfrac = float(total - q) / maxf(total, 1)\n+\t\tlog = box.get_meta(\"log\", [])\n+\tbar.indeterminate = frac < 0.0\n+\tif frac >= 0.0:\n+\t\tbar.max_value = 1.0\n+\t\tbar.value = frac\n+\tlab.text = \"%s - %s%s\" % [_bar_name(), text, \"  %.1f s\" % stage_s if stage_s >= 0.5 else \"\"]\n+\tvar done: Array = []\n+\tfor e: Array in log.slice(maxi(log.size() - 4, 0)):\n+\t\tdone.append(\"%s %s\" % [str(e[0]).to_lower(), (\"%.1f s\" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else \"%d ms\" % int(e[1])])\n+\tdet.text = (\"done: \" + \", \".join(done)) if not done.is_empty() else \"total %.1f s\" % ((now - int(box.get_meta(\"t0\", now))) / 1000.0)\n+\tbox.visible = true\n+\n+\n+## The asset as the bar names it: the scene's title (e.g. \"Minoan towns - Village\"), else its generator's label.\n+func _bar_name() -> String:\n+\tvar t: String = str(model.current_name()) if model else \"\"\n+\treturn t if t != \"\" else str(adapter.get(\"label\", \"asset\"))\n+\n+\n+func _make_load_bar() -> Control:\n+\tvar box := PanelContainer.new()\n+\tbox.name = \"LoadBar\"\n+\tbox.set_meta(\"v2\", true)\n+\tbox.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tbox.anchor_left = 0.0\n+\tbox.anchor_right = 0.0\n+\tbox.anchor_top = 1.0\n+\tbox.anchor_bottom = 1.0\n+\tbox.grow_vertical = Control.GROW_DIRECTION_BEGIN\n+\tvar sb := UI.panel_style(NeonTheme.CYAN)\n+\tsb.content_margin_left = 14.0\n+\tsb.content_margin_right = 14.0\n+\tsb.content_margin_top = 8.0\n+\tsb.content_margin_bottom = 8.0\n+\tbox.add_theme_stylebox_override(\"panel\", sb)\n+\tbox.offset_left = 12.0\n+\tbox.offset_bottom = -12.0\n+\tvar col := VBoxContainer.new()\n+\tcol.name = \"Col\"\n+\tcol.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tcol.add_theme_constant_override(\"separation\", 4)\n+\tbox.add_child(col)\n+\tvar row := HBoxContainer.new()\n+\trow.name = \"Row\"\n+\trow.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\trow.add_theme_constant_override(\"separation\", 10)\n+\tcol.add_child(row)\n+\tvar lab := UI.label(\"\", 14, NeonTheme.TEXT)\n+\tlab.name = \"Text\"\n+\tlab.custom_minimum_size = Vector2(380, 0)\n+\trow.add_child(lab)\n+\tvar bar := ProgressBar.new()\n+\tbar.name = \"Bar\"\n+\tbar.show_percentage = false\n+\tbar.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tbar.custom_minimum_size = Vector2(240, 10)\n+\tbar.size_flags_vertical = Control.SIZE_SHRINK_CENTER\n+\trow.add_child(bar)\n+\tvar det := UI.label(\"\", 14, UI.TEXT_DIM)\n+\tdet.name = \"Detail\"\n+\tcol.add_child(det)\n+\treturn box\n+\n+\n func _start_build(trace := false) -> void:\n \t_want = false\n \t_fresh_adapters()",
+      "added": 138,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+138 -0 lines."
+     },
+     {
+      "diff": "@@ -756,7 +895,8 @@ func _start_build\n \tvar ctx := {\"seed\": seed, \"emp\": emp, \"params\": params.duplicate(true), \"anim\": view.anim.ctx_for(str(adapter[\"id\"])), \"guides\": recipe.guides_now, \"pre\": pre}\n \tvar build: Callable = adapter[\"build\"]\n \tvar out := {\"src\": src, \"path\": path, \"trace\": trace, \"debug\": debug or step_debug, \"adapter\": str(adapter[\"id\"]), \"t0\": Time.get_ticks_usec(),\n-\t\t\"guides_all\": int(recipe._guides_sig()[1])}\n+\t\t\"guides_all\": int(recipe._guides_sig()[1]),\n+\t\t\"plock\": Mutex.new(), \"stage\": \"\", \"stage_t\": Time.get_ticks_usec(), \"frac\": -1.0, \"log\": []}   # (the loading bar's channel: MorpheasBuild.stage)\n \t_out = out\n \t_task = WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, path, src, debug, build, ctx), false, \"morpheas build\")\n \t_say(\"building...\")",
+      "added": 2,
+      "removed": 1,
+      "title": "func _start_build",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -1539,11 +1679,17 @@ func _cage_after_build\n \tvar er: Node3D = (load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\") as GDScript).call(\"ensure_root\", ed)\n \tif er:\n \t\ter.set_meta(\"ec_palette\", emp if str(emp) != \"\" else \"minoa\")   # (the empire's paint - a fresh root had none: Minoan)\n-\tMC.replace(ed,MC.design({\"emp\": emp, \"params\": params})[\"ecm\"], title)\n+\tvar t_cage := Time.get_ticks_usec()\n+\tMC.replace(ed, MC.design({\"emp\": emp, \"params\": params})[\"ecm\"], title)\n \tdrop_old_parts()\n \ted._fill_parts()\n \ted.view.request()\n \t_props_ctx = \"?\"\n+\tvar lb: Node = view.get_node_or_null(\"LoadBar\") if view else null\n+\tif lb:   # (the loading bar's summary: this step runs on the main thread - the bar can't move while it does)\n+\t\tvar lg: Array = (lb.get_meta(\"log\", []) as Array).duplicate()\n+\t\tlg.append([\"Making the spline cages\", (Time.get_ticks_usec() - t_cage) / 1000.0])\n+\t\tlb.set_meta(\"log\", lg)\n \n \n ## The scene's top layer of an asset made of spline cages (MorpheasCage: id \"asset\"), or null.",
+      "added": 7,
+      "removed": 1,
+      "title": "func _cage_after_build",
+      "note": "+7 -1 lines."
+     }
+    ],
+    "added": 148,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_build.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: a loading bar in the viewport.",
+    "hunks": [
+     {
+      "diff": "@@ -29,7 +29,27 @@ static func work\n \tlock.unlock()\n \n \n+## (Worker) What the build is doing now, for the viewport's loading bar (Morpheas._load_bar): `text` the step, `frac` how\n+## far through it (0..1, -1 unknown). The step before is logged with its time. Under the out's own lock (\"plock\" - the\n+## main thread reads it while this thread writes); a build without one (a part's, a preview's) reports nothing.\n+static func stage(out: Dictionary, text: String, frac := -1.0) -> void:\n+\tvar lk: Variant = out.get(\"plock\")\n+\tif not lk is Mutex:\n+\t\treturn\n+\t(lk as Mutex).lock()\n+\tvar now := Time.get_ticks_usec()\n+\tvar prev := str(out.get(\"stage\", \"\"))\n+\tif prev.get_slice(\":\", 0) != text.get_slice(\":\", 0):   # (a new step - \"Meshing: 3 / 76\" and \"Meshing: 4 / 76\" are one)\n+\t\tif prev != \"\":\n+\t\t\t(out[\"log\"] as Array).append([prev.get_slice(\":\", 0), (now - int(out.get(\"stage_t\", now))) / 1000.0])\n+\t\tout[\"stage_t\"] = now\n+\tout[\"stage\"] = text\n+\tout[\"frac\"] = frac\n+\t(lk as Mutex).unlock()\n+\n+\n static func _work(out: Dictionary, path: String, src: String, debug: bool, build: Callable, ctx: Dictionary) -> void:\n+\tstage(out, \"Compiling %s\" % path.get_file())\n \tvar c := MorpheasCompile.compile(path, src, debug)\n \tout[\"compile\"] = c\n \tif not c[\"ok\"]:",
+      "added": 20,
+      "removed": 0,
+      "title": "static func work",
+      "note": "+20 -0 lines."
+     },
+     {
+      "diff": "@@ -38,12 +58,14 @@ static func _work\n \tvar t0 := Time.get_ticks_usec()\n \tMorpheasDebug.build_thread = OS.get_thread_caller_id()\n \tMorpheasGuides.begin(ctx.get(\"guides\", {}))   # (the scene's curve guides: MorpheasGuides.curve(name) in the generator)\n+\tstage(out, \"Running the generator\")\n \tvar r: Variant = build.call(c[\"script\"], ctx)\n \tif r is Dictionary and not (r as Dictionary).has(\"model\") and not (r as Dictionary).has(\"error\") and path in OWN_CAGES \\\n \t\t\tand MorpheasAdapters.cage_wanted():\n \t\t# (a look whose cage recorder is an inner class of the game's script - the side-compiled copy's builders are\n \t\t# plain, they record no cage: built again with the game's own script, saved edits hot-reloaded into it, its\n \t\t# ECurve model the asset - plants, armour)\n+\t\tstage(out, \"Recording its spline cages\")\n \t\tvar again: Variant = build.call(load(path), ctx)\n \t\tif again is Dictionary and (again as Dictionary).get(\"model\") is Dictionary:\n \t\t\tr = again",
+      "added": 2,
+      "removed": 0,
+      "title": "static func _work",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -57,10 +79,13 @@ static func _work\n \tif res.has(\"error\"):\n \t\tout[\"result\"] = res\n \t\treturn\n+\tstage(out, \"Its parts and sockets\")\n \tAssetParts.after_build(c[\"script\"], res, ctx.get(\"params\", {}))   # (its parts: their shared properties, their sockets)\n \tif res.get(\"model\") is Dictionary and str((res[\"model\"] as Dictionary).get(\"format\", \"\")) == \"ecm\":\n \t\t# (a ported look: its ECurve model is the scene - every object meshed here, by its key: morpheas_ecm.gd)\n-\t\tres[\"ecm_meshes\"] = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\").premesh(res[\"model\"])\n+\t\tres[\"ecm_meshes\"] = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\").premesh(res[\"model\"],\n+\t\t\tfunc(i: int, n: int) -> void: stage(out, \"Meshing ECurve objects: %d / %d\" % [i + 1, n], float(i) / maxf(n, 1)))\n+\t\tstage(out, \"Placing it in the scene\")\n \t\tout[\"result\"] = res\n \t\treturn\n \tvar pre: Array = ctx.get(\"pre\", [])",
+      "added": 4,
+      "removed": 1,
+      "title": "static func _work",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -69,6 +94,7 @@ static func _work\n \t\t\tout[\"step_errors\"] = pre.map(func(j): return [int(j[\"index\"]), \"a base built as nodes (a station, an animal): put this step after your layer\"])\n \t\telse:\n \t\t\tvar t1 := Time.get_ticks_usec()\n+\t\t\tstage(out, \"Recipe steps (%d)\" % pre.size())\n \t\t\tif pre.any(func(j): return bool(j.get(\"debug\", false))):\n \t\t\t\tMorpheasDebug.build_thread = OS.get_thread_caller_id()\n \t\t\tvar rp := MorpheasRecipe.run_pre(res.get(\"surfaces\", []), pre, int(ctx.get(\"seed\", 0)), ctx.get(\"guides\", {}))",
+      "added": 1,
+      "removed": 0,
+      "title": "static func _work",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -79,9 +105,12 @@ static func _work\n \t\t\tout[\"steps_ms\"] = (Time.get_ticks_usec() - t1) / 1000.0\n \tvar surfaces: Array = []\n \tvar tris_of: Array = []\n-\tfor sf in res.get(\"surfaces\", []):\n+\tvar all_sf: Array = res.get(\"surfaces\", [])\n+\tfor si in all_sf.size():\n+\t\tvar sf: Variant = all_sf[si]\n \t\tif not sf is Dictionary:\n \t\t\tcontinue\n+\t\tstage(out, \"Cutting surfaces into pieces: %d / %d\" % [si + 1, all_sf.size()], float(si) / maxf(all_sf.size(), 1))\n \t\tvar pieces: Array = []\n \t\tvar total := 0\n \t\tif sf.get(\"mesh\") is Mesh:",
+      "added": 4,
+      "removed": 1,
+      "title": "static func _work",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -110,6 +139,7 @@ static func _work\n \tif surfaces.is_empty() and not res.get(\"node\") is Node3D and not has_model:\n \t\tout[\"result\"] = {\"error\": \"it built nothing (no surfaces with vertices)\"}\n \t\treturn\n+\tstage(out, \"Placing it in the scene\")\n \tout[\"result\"] = res\n \tout[\"surface_tris\"] = tris_of\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "static func _work",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 32,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: a loading bar in the viewport.",
+    "hunks": [
+     {
+      "diff": "@@ -1123,7 +1123,7 @@ # --- A build's model meshed on its worker -----------------\n \n ## (Worker) Every object of `ecm` meshed (or found in the cache) by its key, in parallel: {key: Mesh} - what build() puts\n ## on the nodes at once.\n-static func premesh(ecm: Dictionary) -> Dictionary:\n+static func premesh(ecm: Dictionary, on_step := Callable()) -> Dictionary:\n \tvar todo := {}\n \tfor o: Dictionary in ECM.objects(ecm):\n \t\tvar k := key_of(o)",
+      "added": 1,
+      "removed": 1,
+      "title": "# --- A build's model meshed on its worker -----------------",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1138,6 +1138,8 @@ static func premesh\n \t# (one by one, on the build's own thread: the mesher's LODs wait on tasks of their own - a group of meshings each\n \t# waiting on more tasks, inside a build task, could fill the pool and hang)\n \tfor i in ks.size():\n+\t\tif on_step.is_valid():\n+\t\t\ton_step.call(i, ks.size())   # (the loading bar: which object of how many - Morpheas's build)\n \t\tone.call(i)\n \tvar out := {}\n \tfor i in ks.size():",
+      "added": 2,
+      "removed": 0,
+      "title": "static func premesh",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   }
+  ]
+ }
+}

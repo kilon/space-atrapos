@@ -1123,7 +1123,7 @@ static func _adopt_one(r: Node3D, ln: Node3D, o: Dictionary, made: Array, src: D
 
 ## (Worker) Every object of `ecm` meshed (or found in the cache) by its key, in parallel: {key: Mesh} - what build() puts
 ## on the nodes at once.
-static func premesh(ecm: Dictionary) -> Dictionary:
+static func premesh(ecm: Dictionary, on_step := Callable()) -> Dictionary:
 	var todo := {}
 	for o: Dictionary in ECM.objects(ecm):
 		var k := key_of(o)
@@ -1138,6 +1138,8 @@ static func premesh(ecm: Dictionary) -> Dictionary:
 	# (one by one, on the build's own thread: the mesher's LODs wait on tasks of their own - a group of meshings each
 	# waiting on more tasks, inside a build task, could fill the pool and hang)
 	for i in ks.size():
+		if on_step.is_valid():
+			on_step.call(i, ks.size())   # (the loading bar: which object of how many - Morpheas's build)
 		one.call(i)
 	var out := {}
 	for i in ks.size():

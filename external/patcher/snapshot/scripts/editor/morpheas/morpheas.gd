@@ -700,6 +700,7 @@ func _process(delta: float) -> void:
 	if _want and _task < 0 and Time.get_ticks_msec() >= _due and not adapter.is_empty():
 		_start_build(bool(_pending_jump.get("trace", false)))
 	_poll_debug()
+	_load_bar()
 	if parts == null and model and model.ed and _built:
 		_make_parts()   # (hot reloaded over a Morpheas made before parts)
 	if parts:
@@ -730,6 +731,144 @@ func _process(delta: float) -> void:
 			steps_panel.refresh()   # (its guides, its marks: twice a second while it's shown)
 
 
+## The viewport's loading bar (lower left - the user, 2026-12-11: "a progress bar in the lower left corner of the viewport
+## when you load an asset"): while an asset builds on a worker (a moving bar - how long a generator takes isn't known),
+## then while its pieces come into the scene one a frame (done / all). A child of the view (made if missing: live reload).
+const HOLD_MS := 6000   # the loading bar kept this long when done, everything shown
+const FADE_MS := 6000.0   # then faded out over this
+
+
+func _load_bar() -> void:
+	if view == null or not is_instance_valid(view):
+		return
+	var box: Control = view.get_node_or_null("LoadBar")
+	if box and not box.has_meta("v2"):   # (a bar made by older code: one line only, no padding - made again)
+		box.free()
+		box = null
+	var q: int = view._queue.size()
+	var building := _task >= 0 or (_want and not adapter.is_empty())
+	var now := Time.get_ticks_msec()
+	if box and (building or q > 0) and not box.visible:
+		box.set_meta("t0", now)
+		box.set_meta("total", 0)
+	if not building and q == 0:
+		if box and box.visible:
+			if int(box.get_meta("hide_at", 0)) == 0:
+				box.set_meta("hide_at", now + HOLD_MS)   # (the user, 2026-12-11: all of it kept 6 s, then 6 s fading out)
+				var secs := (now - int(box.get_meta("t0", now))) / 1000.0
+				(box.get_node("Col/Row/Text") as Label).text = "%s loaded in %.1f s" % [_bar_name(), secs]
+				var fin: Array = []
+				var told := 0.0
+				for e: Array in (box.get_meta("log", []) as Array):
+					told += float(e[1])
+				for e: Array in (box.get_meta("log", []) as Array).slice(-5):
+					fin.append("%s %s" % [str(e[0]).to_lower(), ("%.1f s" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else "%d ms" % int(e[1])])
+				if secs * 1000.0 - told >= 300.0:   # (the main thread's own work - the scene's objects made, the pieces placed)
+					fin.append("putting it in the scene %.1f s" % (secs - told / 1000.0))
+				(box.get_node("Col/Detail") as Label).text = ", ".join(fin)
+				var bar0: ProgressBar = box.get_node("Col/Row/Bar")
+				bar0.indeterminate = false
+				bar0.max_value = 1.0
+				bar0.value = 1.0
+			else:
+				var k := clampf(float(now - int(box.get_meta("hide_at", 0))) / FADE_MS, 0.0, 1.0)
+				box.modulate.a = 1.0 - k
+				if k >= 1.0:
+					box.visible = false
+					box.modulate.a = 1.0
+					box.set_meta("hide_at", 0)
+		return
+	if box == null:
+		box = _make_load_bar()
+		view.add_child(box)
+		box.set_meta("t0", now)
+	box.set_meta("hide_at", 0)
+	box.modulate.a = 1.0
+	var bar: ProgressBar = box.get_node("Col/Row/Bar")
+	var lab: Label = box.get_node("Col/Row/Text")
+	var det: Label = box.get_node("Col/Detail")
+	var text := "Waiting to build"
+	var frac := -1.0
+	var stage_s := 0.0
+	var log: Array = []
+	if _task >= 0 and _out.get("plock") is Mutex:
+		var lk: Mutex = _out["plock"]
+		lk.lock()
+		text = str(_out.get("stage", "")) if str(_out.get("stage", "")) != "" else "Starting"
+		frac = float(_out.get("frac", -1.0))
+		stage_s = (Time.get_ticks_usec() - int(_out.get("stage_t", Time.get_ticks_usec()))) / 1000000.0
+		log = (_out.get("log", []) as Array).duplicate()
+		lk.unlock()
+		box.set_meta("log", log)
+	elif q > 0:
+		var total: int = maxi(int(box.get_meta("total", 0)), q)
+		box.set_meta("total", total)
+		text = "Placing pieces: %d / %d" % [total - q, total]
+		frac = float(total - q) / maxf(total, 1)
+		log = box.get_meta("log", [])
+	bar.indeterminate = frac < 0.0
+	if frac >= 0.0:
+		bar.max_value = 1.0
+		bar.value = frac
+	lab.text = "%s - %s%s" % [_bar_name(), text, "  %.1f s" % stage_s if stage_s >= 0.5 else ""]
+	var done: Array = []
+	for e: Array in log.slice(maxi(log.size() - 4, 0)):
+		done.append("%s %s" % [str(e[0]).to_lower(), ("%.1f s" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else "%d ms" % int(e[1])])
+	det.text = ("done: " + ", ".join(done)) if not done.is_empty() else "total %.1f s" % ((now - int(box.get_meta("t0", now))) / 1000.0)
+	box.visible = true
+
+
+## The asset as the bar names it: the scene's title (e.g. "Minoan towns - Village"), else its generator's label.
+func _bar_name() -> String:
+	var t: String = str(model.current_name()) if model else ""
+	return t if t != "" else str(adapter.get("label", "asset"))
+
+
+func _make_load_bar() -> Control:
+	var box := PanelContainer.new()
+	box.name = "LoadBar"
+	box.set_meta("v2", true)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.anchor_left = 0.0
+	box.anchor_right = 0.0
+	box.anchor_top = 1.0
+	box.anchor_bottom = 1.0
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var sb := UI.panel_style(NeonTheme.CYAN)
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 14.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
+	box.add_theme_stylebox_override("panel", sb)
+	box.offset_left = 12.0
+	box.offset_bottom = -12.0
+	var col := VBoxContainer.new()
+	col.name = "Col"
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 4)
+	box.add_child(col)
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	var lab := UI.label("", 14, NeonTheme.TEXT)
+	lab.name = "Text"
+	lab.custom_minimum_size = Vector2(380, 0)
+	row.add_child(lab)
+	var bar := ProgressBar.new()
+	bar.name = "Bar"
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size = Vector2(240, 10)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(bar)
+	var det := UI.label("", 14, UI.TEXT_DIM)
+	det.name = "Detail"
+	col.add_child(det)
+	return box
+
+
 func _start_build(trace := false) -> void:
 	_want = false
 	_fresh_adapters()
@@ -756,7 +895,8 @@ func _start_build(trace := false) -> void:
 	var ctx := {"seed": seed, "emp": emp, "params": params.duplicate(true), "anim": view.anim.ctx_for(str(adapter["id"])), "guides": recipe.guides_now, "pre": pre}
 	var build: Callable = adapter["build"]
 	var out := {"src": src, "path": path, "trace": trace, "debug": debug or step_debug, "adapter": str(adapter["id"]), "t0": Time.get_ticks_usec(),
-		"guides_all": int(recipe._guides_sig()[1])}
+		"guides_all": int(recipe._guides_sig()[1]),
+		"plock": Mutex.new(), "stage": "", "stage_t": Time.get_ticks_usec(), "frac": -1.0, "log": []}   # (the loading bar's channel: MorpheasBuild.stage)
 	_out = out
 	_task = WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, path, src, debug, build, ctx), false, "morpheas build")
 	_say("building...")
@@ -1539,11 +1679,17 @@ func _cage_after_build(_root: Node3D) -> void:
 	var er: Node3D = (load("res://scripts/editor/morpheas/morpheas_ecm.gd") as GDScript).call("ensure_root", ed)
 	if er:
 		er.set_meta("ec_palette", emp if str(emp) != "" else "minoa")   # (the empire's paint - a fresh root had none: Minoan)
-	MC.replace(ed,MC.design({"emp": emp, "params": params})["ecm"], title)
+	var t_cage := Time.get_ticks_usec()
+	MC.replace(ed, MC.design({"emp": emp, "params": params})["ecm"], title)
 	drop_old_parts()
 	ed._fill_parts()
 	ed.view.request()
 	_props_ctx = "?"
+	var lb: Node = view.get_node_or_null("LoadBar") if view else null
+	if lb:   # (the loading bar's summary: this step runs on the main thread - the bar can't move while it does)
+		var lg: Array = (lb.get_meta("log", []) as Array).duplicate()
+		lg.append(["Making the spline cages", (Time.get_ticks_usec() - t_cage) / 1000.0])
+		lb.set_meta("log", lg)
 
 
 ## The scene's top layer of an asset made of spline cages (MorpheasCage: id "asset"), or null.

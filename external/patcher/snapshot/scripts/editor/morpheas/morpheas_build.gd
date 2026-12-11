@@ -29,7 +29,27 @@ static func work(out: Dictionary, path: String, src: String, debug: bool, build:
 	lock.unlock()
 
 
+## (Worker) What the build is doing now, for the viewport's loading bar (Morpheas._load_bar): `text` the step, `frac` how
+## far through it (0..1, -1 unknown). The step before is logged with its time. Under the out's own lock ("plock" - the
+## main thread reads it while this thread writes); a build without one (a part's, a preview's) reports nothing.
+static func stage(out: Dictionary, text: String, frac := -1.0) -> void:
+	var lk: Variant = out.get("plock")
+	if not lk is Mutex:
+		return
+	(lk as Mutex).lock()
+	var now := Time.get_ticks_usec()
+	var prev := str(out.get("stage", ""))
+	if prev.get_slice(":", 0) != text.get_slice(":", 0):   # (a new step - "Meshing: 3 / 76" and "Meshing: 4 / 76" are one)
+		if prev != "":
+			(out["log"] as Array).append([prev.get_slice(":", 0), (now - int(out.get("stage_t", now))) / 1000.0])
+		out["stage_t"] = now
+	out["stage"] = text
+	out["frac"] = frac
+	(lk as Mutex).unlock()
+
+
 static func _work(out: Dictionary, path: String, src: String, debug: bool, build: Callable, ctx: Dictionary) -> void:
+	stage(out, "Compiling %s" % path.get_file())
 	var c := MorpheasCompile.compile(path, src, debug)
 	out["compile"] = c
 	if not c["ok"]:
@@ -38,12 +58,14 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 	var t0 := Time.get_ticks_usec()
 	MorpheasDebug.build_thread = OS.get_thread_caller_id()
 	MorpheasGuides.begin(ctx.get("guides", {}))   # (the scene's curve guides: MorpheasGuides.curve(name) in the generator)
+	stage(out, "Running the generator")
 	var r: Variant = build.call(c["script"], ctx)
 	if r is Dictionary and not (r as Dictionary).has("model") and not (r as Dictionary).has("error") and path in OWN_CAGES \
 			and MorpheasAdapters.cage_wanted():
 		# (a look whose cage recorder is an inner class of the game's script - the side-compiled copy's builders are
 		# plain, they record no cage: built again with the game's own script, saved edits hot-reloaded into it, its
 		# ECurve model the asset - plants, armour)
+		stage(out, "Recording its spline cages")
 		var again: Variant = build.call(load(path), ctx)
 		if again is Dictionary and (again as Dictionary).get("model") is Dictionary:
 			r = again
@@ -57,10 +79,13 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 	if res.has("error"):
 		out["result"] = res
 		return
+	stage(out, "Its parts and sockets")
 	AssetParts.after_build(c["script"], res, ctx.get("params", {}))   # (its parts: their shared properties, their sockets)
 	if res.get("model") is Dictionary and str((res["model"] as Dictionary).get("format", "")) == "ecm":
 		# (a ported look: its ECurve model is the scene - every object meshed here, by its key: morpheas_ecm.gd)
-		res["ecm_meshes"] = load("res://scripts/editor/morpheas/morpheas_ecm.gd").premesh(res["model"])
+		res["ecm_meshes"] = load("res://scripts/editor/morpheas/morpheas_ecm.gd").premesh(res["model"],
+			func(i: int, n: int) -> void: stage(out, "Meshing ECurve objects: %d / %d" % [i + 1, n], float(i) / maxf(n, 1)))
+		stage(out, "Placing it in the scene")
 		out["result"] = res
 		return
 	var pre: Array = ctx.get("pre", [])
@@ -69,6 +94,7 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 			out["step_errors"] = pre.map(func(j): return [int(j["index"]), "a base built as nodes (a station, an animal): put this step after your layer"])
 		else:
 			var t1 := Time.get_ticks_usec()
+			stage(out, "Recipe steps (%d)" % pre.size())
 			if pre.any(func(j): return bool(j.get("debug", false))):
 				MorpheasDebug.build_thread = OS.get_thread_caller_id()
 			var rp := MorpheasRecipe.run_pre(res.get("surfaces", []), pre, int(ctx.get("seed", 0)), ctx.get("guides", {}))
@@ -79,9 +105,12 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 			out["steps_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	var surfaces: Array = []
 	var tris_of: Array = []
-	for sf in res.get("surfaces", []):
+	var all_sf: Array = res.get("surfaces", [])
+	for si in all_sf.size():
+		var sf: Variant = all_sf[si]
 		if not sf is Dictionary:
 			continue
+		stage(out, "Cutting surfaces into pieces: %d / %d" % [si + 1, all_sf.size()], float(si) / maxf(all_sf.size(), 1))
 		var pieces: Array = []
 		var total := 0
 		if sf.get("mesh") is Mesh:
@@ -110,6 +139,7 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 	if surfaces.is_empty() and not res.get("node") is Node3D and not has_model:
 		out["result"] = {"error": "it built nothing (no surfaces with vertices)"}
 		return
+	stage(out, "Placing it in the scene")
 	out["result"] = res
 	out["surface_tris"] = tris_of
 
