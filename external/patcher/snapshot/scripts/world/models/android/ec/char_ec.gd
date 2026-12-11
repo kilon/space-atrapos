@@ -1,7 +1,6 @@
 extends RefCounted
-## The characters and their gear as ECurve quad cages (design §3.3 / §3.5 / §10 - track D7), beside the old meshes and
-## switched off by default: `USE_EC` over the Engine meta "char_ec" (`on()`, `set_on(b)` - live: the built characters
-## are dropped and made again). The kit (kit.gd / poly.gd / the skins / the weapons) builds every part as before; what
+## The characters and their gear as ECurve quad cages (design §3.3 / §3.5 / §10 - track D7 / S8), the only build
+## (the old mesh path and its switch deleted 2026-12-11). The kit (kit.gd / poly.gd / the skins / the weapons) builds every part as before; what
 ## build.gd drew from the merged PolyMeshes (Body, Detail, a gear's mesh) is recorded here as quad cages and meshed by
 ## the one shared mesher (ec_mesher.gd) - a drop-in at the very end, so every name the game counts on stays (bones,
 ## materials, nodes `<id> > Rig > Skeleton3D > Body (+Detail)`, clips, tracks) and nothing upstream changes.
@@ -26,8 +25,6 @@ const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
 
-## Off by default: the user approves the cages first (Engine meta "char_ec" overrides it, live).
-const USE_EC := false
 ## The level the cages are meshed at (0: the cage's own quads - the old shape exactly; 1+: subdivided, smooth objects
 ## rounded by the cubic patches).
 const LEVEL := 0
@@ -42,22 +39,9 @@ const SOURCES := ["res://scripts/world/models/android/ec/char_ec.gd", "res://scr
 	"res://scripts/world/ecurve/ec_object.gd", "res://scripts/world/ecurve/ec_curve.gd"]
 
 
-## The switch (USE_EC, else the Engine meta "char_ec").
-static func on() -> bool:
-	return bool(Engine.get_meta("char_ec", USE_EC))
-
-
-## Switched live: the characters made the other way are dropped (Characters.stale() notices the mode and the people are
-## remade by Stage3D.refresh).
-static func set_on(b: bool) -> void:
-	Engine.set_meta("char_ec", b)
-	load("res://scripts/world/models/android/characters.gd").forget()
-
-
-## The EC build's part of the characters' signature: a hash of SOURCES ("" when off).
+## The EC build's part of the characters' signature: a hash of SOURCES (the cages are the only build - a signature that
+## differs from the old mesh bakes, so those are dropped).
 static func signature() -> String:
-	if not on():
-		return ""
 	if Engine.has_meta("char_ec_sig"):
 		return str(Engine.get_meta("char_ec_sig"))
 	var ctx := HashingContext.new()

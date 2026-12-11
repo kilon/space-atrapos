@@ -314,13 +314,8 @@ func test_scene_nests_and_booleans_cross_sub_layers() -> void:
 
 func test_grouping_over_a_ship_a_creature_and_a_town() -> void:
 	var ship: Dictionary = EmpireHulls.design("minoa", false, 0, EmpireHulls.SMALL).get("ecm", {})
-	var CEC: GDScript = load("res://scripts/world/life/creature_ec.gd")
-	CEC.set_on(true)
 	var fox: Dictionary = CosmosFox.build_parts({}).get("ecm", {})
-	CEC.set_on(false)
-	Engine.set_meta("town_ec", true)
 	var town: Dictionary = CosmosTown._make("village", 7, "minoa").get("ecm", {})
-	Engine.set_meta("town_ec", false)
 	for pair in [["ship", ship], ["fox", fox], ["town", town]]:
 		var tag: String = pair[0]
 		var m: Dictionary = pair[1]
@@ -577,79 +572,6 @@ func test_converted_part_draws_as_its_source() -> void:
 	for i in 30:
 		await tree.process_frame
 	check(mi.mesh != m and mi.material_override == mat, "edited: meshed from the cage, in the source's material")
-	ed.free()
-
-
-## Tab on a part its generator says how it made (a nacelle: lathes, boxes - meta asset_gen): a spline cage of that -
-## rings of 8 on arcs, a 2 x 2 grid at each pole, 8-corner boxes - not a point a mesh vertex; close to the source,
-## in its material and its colours.
-func test_engine_cage_from_its_generator() -> void:
-	var old: Dictionary = await _raw("ship")
-	var sf: Dictionary = {}
-	for s in old.get("surfaces", []):
-		if str(s.get("part", "")).begins_with("engines#") and s.has("gen"):
-			sf = s
-			break
-	check(not sf.is_empty(), "an engine with what it's made of")
-	if sf.is_empty():
-		return
-	MECM.warm_table()
-	var ed := FakeEd.new()
-	ed.model = Node3D.new()
-	ed.add_child(ed.model)
-	tree.root.add_child(ed)
-	var src := MeshInstance3D.new()
-	src.name = "Engines_(1)"
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sf["arrays"])
-	var mat: Material = MorpheasAdapters.material("hull:minoa")
-	am.surface_set_material(0, mat)
-	src.mesh = am
-	src.set_meta(MECM.REF_META, true)
-	src.set_meta("asset_gen", sf["gen"])
-	ed.model.add_child(src)
-	var made: Array = MECM.adopt(ed, [src])
-	check(made.size() == 1, "one object (%d)" % made.size())
-	await _wait(ed)
-	for i in 30:
-		await tree.process_frame
-	var mi: MeshInstance3D = made[0] if not made.is_empty() else null
-	if mi == null:
-		ed.free()
-		return
-	var o: Dictionary = MECM.eco(mi)
-	var n := (o["p"] as PackedVector3Array).size()
-	var nv := (sf["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	check(n > 0 and n * 6 < nv, "a cage, not a point a vertex (%d points, the mesh %d vertices)" % [n, nv])
-	var arcs := 0
-	for e: Dictionary in (o["e"] as Dictionary).values():
-		arcs += 1 if int(e["k"]) == ECO.ARC else 0
-	check(arcs > 0 and bool(o["smooth"]), "round: its rings arcs, the object smooth (%d arcs)" % arcs)
-	check(mi.mesh != null and mi.material_override == mat, "drawn from its cage in the source's material")
-	if mi.mesh == null:
-		ed.free()
-		return
-	var GC: GDScript = load("res://scripts/editor/morpheas/morpheas_gen_cage.gd")
-	var placed := ArrayMesh.new()
-	var a: Array = (sf["arrays"] as Array).duplicate()
-	var sp: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
-	var inv := mi.transform.affine_inverse()
-	for i in sp.size():
-		sp[i] = inv * sp[i]
-	a[Mesh.ARRAY_VERTEX] = sp
-	placed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	var dev: Dictionary = GC.deviation(mi.mesh, placed)
-	check(float(dev["max"]) < 0.02, "close to the source (%.1f mm at most)" % (float(dev["max"]) * 1000.0))
-	var cols := {}
-	for c in am.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:   # (as a mesh keeps them: 8 bits a channel)
-		cols[c] = true
-	var got := {}
-	var strange := 0
-	for c in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
-		got[c] = true
-		strange += 0 if cols.has(c) else 1
-	check(strange == 0, "only the source's colours (%d others)" % strange)
-	check(got.size() == cols.size(), "every colour of it (%d of %d)" % [got.size(), cols.size()])
 	ed.free()
 
 

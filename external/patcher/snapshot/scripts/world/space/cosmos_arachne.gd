@@ -147,7 +147,7 @@ func show_now(force_charge := -1) -> void:
 		_glow = MeshInstance3D.new()
 		_glow.name = "ArachneLight"
 		_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_glow.mesh = QuadMesh.new()
+		_glow.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2.ONE)
 		_glow.material_override = _glow_mat(gas.cosmos.noise)
 		pl.add_child(_glow)
 		pl.add_child(_web)
@@ -327,14 +327,17 @@ func _ready_meshes() -> bool:
 		_job = {"out": out, "task": Jobs.add(func():
 			out.append(ArachneLook.build(seed, {})["arrays"])
 			for f in ArachneLook.GAIT:
-				out.append(ArachneLook.spider(seed, {"frame": f})["arrays"]), false, "arachne")}
+				out.append(ArachneLook.spider(seed, {"frame": f})["arrays"])
+			out.append(ArachneLook.cocoon(3)), false, "arachne")}   # (and the cocoon she wraps your ship in: last)
 		return false
 	if not Jobs.done(int(_job["task"])):
 		return false
 	Jobs.wait(int(_job["task"]))
 	var out: Array = _job["out"]
-	for i in out.size():
+	for i in out.size() - 1:
 		_meshes.append(ArachneLook.mesh_of(out[i], ArachneLook.SPAN * 2.4 if i == 0 else 2.0))
+	if _cocoon == null:
+		_cocoon = ArachneLook.mesh_of(out[out.size() - 1], 8.0)
 	_job = {}
 	return true
 
@@ -402,7 +405,7 @@ func _spit() -> void:
 			_acid = MeshInstance3D.new()
 			_acid.name = "ArachneAcid"
 			_acid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_acid.mesh = QuadMesh.new()
+			_acid.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2.ONE)
 			_acid.material_override = _acid_mat(gas.cosmos.noise)
 			pl.add_child(_acid)
 		_acid.set_instance_shader_parameter("swirl", _rng.randf())

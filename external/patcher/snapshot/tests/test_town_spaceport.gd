@@ -75,7 +75,7 @@ func _at_field(c: Cosmos, k: int, site: Dictionary) -> CosmosTown:
 ## The city's spaceport, built and in (the landing field's meshes made first: it's made beside them).
 func _port(c: Cosmos, t: CosmosTown) -> Node3D:
 	var lf = LF.of(c)
-	for i in patience(400):
+	for i in patience(6000):
 		lf._meshes()
 		var p := t.get_node_or_null("Spaceport")
 		if p:

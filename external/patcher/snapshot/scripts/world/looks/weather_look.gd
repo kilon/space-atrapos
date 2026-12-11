@@ -8,7 +8,7 @@ extends RefCounted
 ## how much, where, how fast, how big, what colour; at their defaults (the game sets
 ## none) each kind is as it always was.
 
-const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages - switched off: fx_ec.on())
+const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages)
 const BOX := 26.0               # m round the camera: where it falls
 const KINDS := ["rain", "snow", "ash", "splash"]
 
@@ -193,7 +193,7 @@ static func make_particles(kind: String, m := {}) -> GPUParticles3D:
 		q = _rain_mesh_of(m)   # (its own: the shared streak keeps the game's material)
 	elif q is QuadMesh and (m.has("streak_length") or m.has("streak_width")):
 		(q as QuadMesh).size *= Vector2(float(val(m, "streak_width")), float(val(m, "streak_length")))
-	if FX.on() and q is QuadMesh:   # (ECurve: the draw pass a card cage of its own - the particles stay particles)
+	if q is QuadMesh:   # (ECurve: the draw pass a card cage of its own - the particles stay particles)
 		q = FX.own_card((q as QuadMesh).size)
 	var mat := particle_mat(kind) if m.is_empty() else _mat_of(kind, m)
 	if q is PrimitiveMesh:
@@ -302,8 +302,6 @@ static func _mat_of(kind: String, m: Dictionary) -> StandardMaterial3D:
 
 ## A raindrop's streak with the properties moved (`m`): longer, wider, one strip or three.
 static func _rain_mesh_of(m: Dictionary) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var w := 0.008 * float(val(m, "streak_width"))
 	var h := 0.5 * float(val(m, "streak_length"))
 	var axes := [Vector3(w, 0, 0), Vector3(0, 0, w)]
@@ -312,16 +310,7 @@ static func _rain_mesh_of(m: Dictionary) -> ArrayMesh:
 			axes = [Vector3(w, 0, 0)]
 		2:
 			axes = [Vector3(w, 0, 0), Vector3(w, 0, 0).rotated(Vector3.UP, TAU / 3.0), Vector3(w, 0, 0).rotated(Vector3.UP, TAU * 2.0 / 3.0)]
-	if FX.on():
-		return FX.strips(axes, h)
-	for ax: Vector3 in axes:
-		st.add_vertex(-ax + Vector3(0, -h, 0))
-		st.add_vertex(ax + Vector3(0, -h, 0))
-		st.add_vertex(ax + Vector3(0, h, 0))
-		st.add_vertex(-ax + Vector3(0, -h, 0))
-		st.add_vertex(ax + Vector3(0, h, 0))
-		st.add_vertex(-ax + Vector3(0, h, 0))
-	return st.commit()
+	return FX.strips(axes, h)
 
 
 ## The bolt's material with the properties moved (`m`): its colour, its glow.
@@ -366,27 +355,9 @@ static func particle_mat(kind: String) -> StandardMaterial3D:
 	return m
 
 
-static var _rain_mesh: ArrayMesh
-
-
 ## A raindrop's streak: two thin strips crossed along Y (0.9 m), no billboard - turned the way it falls (align_y).
 static func rain_mesh() -> ArrayMesh:
-	if FX.on():
-		return FX.shared("rain_streak", func() -> ArrayMesh: return FX.strips([Vector3(0.008, 0, 0), Vector3(0, 0, 0.008)], 0.5))
-	if _rain_mesh == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var w := 0.008
-		var h := 0.5
-		for ax in [Vector3(w, 0, 0), Vector3(0, 0, w)]:
-			st.add_vertex(-ax + Vector3(0, -h, 0))
-			st.add_vertex(ax + Vector3(0, -h, 0))
-			st.add_vertex(ax + Vector3(0, h, 0))
-			st.add_vertex(-ax + Vector3(0, -h, 0))
-			st.add_vertex(ax + Vector3(0, h, 0))
-			st.add_vertex(-ax + Vector3(0, h, 0))
-		_rain_mesh = st.commit()
-	return _rain_mesh
+	return FX.shared("rain_streak", func() -> ArrayMesh: return FX.strips([Vector3(0.008, 0, 0), Vector3(0, 0, 0.008)], 0.5))
 
 
 static var _dot_tex: Texture2D
@@ -427,9 +398,7 @@ static func bolt_mat() -> StandardMaterial3D:
 ## A bolt from `top` to `bottom` (global): a jagged ribbon turned to the eye, a branch or two off it (`m`: the
 ## properties moved - wider with the streaks, more jagged with the turbulence).
 static func bolt_mesh(top: Vector3, bottom: Vector3, eye: Vector3, rng: RandomNumberGenerator, m := {}) -> ArrayMesh:
-	var st: Variant = FX.Rec.new("bolt", "fx.glow", 0) if FX.on() else SurfaceTool.new()   # (ECurve: each line one ribbon cage)
-	if st is SurfaceTool:
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st: RefCounted = FX.Rec.new("bolt", "fx.glow", 0)   # (each line one ribbon cage)
 	var wk := float(val(m, "streak_width")) * float(val(m, "size"))
 	var jk := 1.0 + float(val(m, "turbulence")) * 0.25
 	_bolt_line(st, top, bottom, eye, rng, 18, 3.5 * wk if m.has("streak_width") or m.has("size") else 3.5, 0.32 * jk if m.has("turbulence") else 0.32)
@@ -438,26 +407,14 @@ static func bolt_mesh(top: Vector3, bottom: Vector3, eye: Vector3, rng: RandomNu
 		var off := (bottom - top).length() * 0.35
 		var end := a + (bottom - top).normalized() * off + Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized() * off * 0.6
 		_bolt_line(st, a, end, eye, rng, 8, 1.6 * wk if m.has("streak_width") or m.has("size") else 1.6, 0.4 * jk if m.has("turbulence") else 0.4)
-	return st.call("mesh", []) if not st is SurfaceTool else st.commit()
+	return st.call("mesh", [])
 
 
-static func _bolt_line(st: Variant, a: Vector3, b: Vector3, eye: Vector3, rng: RandomNumberGenerator, n: int, w: float, jag: float) -> void:
+static func _bolt_line(st: RefCounted, a: Vector3, b: Vector3, eye: Vector3, rng: RandomNumberGenerator, n: int, w: float, jag: float) -> void:
 	var pts: Array = [a]
 	var seg := (b - a) / n
 	var L := seg.length()
 	for i in range(1, n):
 		pts.append(a + seg * i + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * L * jag)
 	pts.append(b)
-	if not st is SurfaceTool:
-		FX.eye_ribbon(st, pts, eye, func(i: int) -> float: return w * (1.0 - 0.5 * float(mini(i, n - 1)) / n))
-		return
-	for i in n:
-		var p0: Vector3 = pts[i]
-		var p1: Vector3 = pts[i + 1]
-		var side := (p1 - p0).cross(eye - p0).normalized() * w * (1.0 - 0.5 * float(i) / n)
-		st.add_vertex(p0 - side)
-		st.add_vertex(p0 + side)
-		st.add_vertex(p1 + side)
-		st.add_vertex(p0 - side)
-		st.add_vertex(p1 + side)
-		st.add_vertex(p1 - side)
+	FX.eye_ribbon(st, pts, eye, func(i: int) -> float: return w * (1.0 - 0.5 * float(mini(i, n - 1)) / n))

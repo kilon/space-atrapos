@@ -1,20 +1,11 @@
 extends TestCase
-## Nature as ECurve quad cages (track D5 - nature_ec.gd, flora_ec.gd; switched by the Engine meta "nature_ec"): the
-## rocks (asteroids, the ring ice, the ground's boulders, a carved rock), the mineral deposits, the veins' hologram and
-## every plant species - each object a valid quad cage, neutral, in the declared layer; triangle counts within the old
-## meshes' (the budget); the leaves' materials flagged for the wind; the game's contracts (the arrays the shaders and
-## FloraLods read) as the old builds give them.
+## Nature as ECurve quad cages (nature_ec.gd, flora_ec.gd - always on): the rocks (asteroids, the ring ice, the ground's
+## boulders, a carved rock), the mineral deposits, the veins' hologram and every plant species - each object a valid quad
+## cage, neutral, in the declared layer; the cages' sizes (the budget); the leaves' materials flagged for the wind; the
+## game's contracts (the arrays the shaders and FloraLods read).
 
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const NEC := preload("res://scripts/world/models/nature_ec.gd")
-
-
-func setup() -> void:
-	Engine.set_meta("nature_ec", true)
-
-
-func teardown() -> void:
-	Engine.set_meta("nature_ec", false)
 
 
 ## Every object of `ecm` valid, quads, neutral, in a declared layer: the faces.
@@ -35,19 +26,9 @@ func _cage_ok(ecm: Dictionary, tag: String) -> int:
 	return faces
 
 
-static func _old_rock(seed: int) -> Array:
-	Engine.set_meta("nature_ec", false)
-	var r: Array = CosmosRocks._rock_mesh(seed)
-	Engine.set_meta("nature_ec", true)
-	return r
-
-
 func test_rocks_quad_cages_within_budget() -> void:
 	CosmosRocks._rock_mesh(2)   # (warmed: the scripts loaded)
 	for seed in [1, 77, 9411, 9542, 9673, 123456789]:
-		var tq := Time.get_ticks_usec()
-		var old := _old_rock(seed)
-		var us_old := Time.get_ticks_usec() - tq
 		var t0 := Time.get_ticks_usec()
 		var ec: Array = CosmosRocks._rock_mesh(seed)
 		var us := Time.get_ticks_usec() - t0
@@ -55,19 +36,15 @@ func test_rocks_quad_cages_within_budget() -> void:
 		check(m.has_meta("ec_model"), "rock %d: its ECurve model" % seed)
 		var faces := _cage_ok(m.get_meta("ec_model"), "rock %d" % seed)
 		check_eq(faces, 48, "rock %d: 48 cage faces" % seed)
-		var to := NEC.tris_of(old[0])
 		var te := NEC.tris_of(m)
-		check(te <= to, "rock %d: triangles within the old's (%d / %d)" % [seed, te, to])
+		check(te <= 400, "rock %d: triangles within the old sphere's 400 (%d)" % [seed, te])
 		check(ec[1] is FastNoiseLite and ec[2] is Vector3, "rock %d: its noise and scale (surface_at's)" % seed)
 		var o: Dictionary = m.get_meta("ec_model")["layers"][0]["objects"][0]
 		check(not (NEC.MESH.mesh_object(o)["surfaces"][0]["lods"] as Dictionary).is_empty(), "rock %d: its level LOD (the cage)" % seed)
 		check_lt(us, 40000.0, "rock %d: made in good time (%d us)" % [seed, us])
-		# the surface where the old one was: the worst gap between each triangle's middle and the rock's surface there,
-		# against the old sphere's
-		var eo := _surface_gap(old[0], ec[1], ec[2])
 		var ee := _surface_gap(m, ec[1], ec[2])
-		check(ee.x <= eo.x * 1.5 and ee.y <= eo.y * 1.2, "rock %d: as close to the rock's surface as the old (worst %.3f / %.3f, mean %.4f / %.4f)" % [seed, ee.x, eo.x, ee.y, eo.y])
-		print("  rock %d: old %d tris (gap %.3f, mean %.4f), ec %d tris (gap %.3f, mean %.4f) %d us (old %d us)" % [seed, to, eo.x, eo.y, te, ee.x, ee.y, us, us_old])
+		check(ee.x < 0.3 and ee.y < 0.07, "rock %d: close to the rock's surface (worst %.3f, mean %.4f)" % [seed, ee.x, ee.y])
+		print("  rock %d: %d tris (gap %.3f, mean %.4f) %d us" % [seed, te, ee.x, ee.y, us])
 
 
 ## A mesh's worst and mean gap between its triangles' middles and the rock's surface (noise `n`, scale `sc`).
@@ -95,29 +72,20 @@ func test_carved_rock() -> void:
 	check(r is Dictionary, "a carved rock: the ECurve cage's arrays and LODs")
 	if r is Dictionary:
 		var tris := ((r["arrays"] as Array)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		check(tris <= 48 * 24 * 2, "carved: within the old's triangles (%d)" % tris)
+		check(tris <= 48 * 24 * 2, "carved: within the old sphere's triangles (%d)" % tris)
 		check(not (r["lods"] as Dictionary).is_empty(), "carved: its level LOD")
 
 
-static func _old_deposits(split := false) -> Dictionary:
-	Engine.set_meta("nature_ec", false)
-	var d := DepositsLook.build(0, {}, split)
-	Engine.set_meta("nature_ec", true)
-	return d
-
-
 func test_deposits_quad_cages_within_budget() -> void:
-	var old := _old_deposits()
 	var t0 := Time.get_ticks_usec()
 	var ec := DepositsLook.build()
 	var us := Time.get_ticks_usec() - t0
 	for k in ["crystal", "ore"]:
 		check(ec[k] is ArrayMesh, "deposit %s: a mesh" % k)
 		var fa := _cage_ok(ec[k + "_model"], "deposit " + k)
-		var to: int = ((old[k] as SurfaceTool).commit_to_arrays()[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 		var te := NEC.tris_of(ec[k])
-		check(te <= to, "deposit %s: triangles within the old's (%d / %d)" % [k, te, to])
-		print("  deposit %s: %d faces, old %d tris, ec %d tris" % [k, fa, to, te])
+		check(te <= 2400, "deposit %s: triangles within budget (%d)" % [k, te])
+		print("  deposit %s: %d faces, %d tris" % [k, fa, te])
 		# the crystal mark (COLOR.r - deposit.gdshader): the cluster's crystals red
 		var cs: PackedColorArray = (ec[k] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		var red := 0
@@ -140,87 +108,64 @@ func test_veins_hologram() -> void:
 		rng.seed = seed
 		var b := VeinsLook.body(rng, Vector3(0, sh.radius - 6.0, 0), sh, sh.radius)
 		var list := [{"chains": b[0], "col": Color(1, 0.6, 0.2, 0.8)}]
-		Engine.set_meta("nature_ec", false)
-		var old := VeinsLook.holo_mesh(list)
-		Engine.set_meta("nature_ec", true)
 		var t0 := Time.get_ticks_usec()
 		var ec := VeinsLook.holo_mesh(list)
 		var us := Time.get_ticks_usec() - t0
 		check(ec.get_surface_count() == 2, "vein %d: its skin and its wire" % seed)
 		var faces := _cage_ok(ec.get_meta("ec_model"), "vein %d" % seed)
-		var to: int = (old.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 		var te: int = (ec.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		check(te <= to, "vein %d: triangles within the old's (%d / %d)" % [seed, te, to])
+		check(te > 0, "vein %d: a skin (%d tris)" % [seed, te])
 		var cs: PackedColorArray = ec.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		check(cs.size() > 0 and cs[0].is_equal_approx(Color(1, 0.6, 0.2, 0.8)), "vein %d: the ore's colour, what's left its alpha" % seed)
 		check_lt(us, 50000.0, "vein %d: made in good time (%d us)" % [seed, us])
-		print("  vein %d: %d chains, %d faces, old %d tris, ec %d tris, %d us" % [seed, (b[0] as Array).size(), faces, to, te, us])
+		print("  vein %d: %d chains, %d faces, %d tris, %d us" % [seed, (b[0] as Array).size(), faces, te, us])
 
 
-## Every plant species with the switch off and on (the same draws): [old species, EC species, old us, EC us].
-static func _both(dname: String, seed := 7) -> Array:
+## A plant species built with its cages kept.
+static func _built(dname: String, seed := 7) -> Dictionary:
 	var type := "ocean" if dname in CosmosFlora.GREEK_TREES + CosmosFlora.GREEK_BUSHES + CosmosFlora.GREEK_FLOWERS \
 		+ ["olive", "cypress", "maquis", "phrygana", "turf", "golden", "reeds"] else "rocky"
 	var rng := RandomNumberGenerator.new()
-	Engine.set_meta("nature_ec", false)
-	rng.seed = seed
-	var t0 := Time.get_ticks_usec()
-	var old := CosmosFlora._species(dname, rng, {}, type)
-	var us_old := Time.get_ticks_usec() - t0
-	Engine.set_meta("nature_ec", true)
 	Engine.set_meta("nature_ec_cages", true)
 	rng.seed = seed
-	t0 = Time.get_ticks_usec()
 	var ec := CosmosFlora._species(dname, rng, {}, type)
-	var us := Time.get_ticks_usec() - t0
 	Engine.set_meta("nature_ec_cages", false)
-	return [old, ec, us_old, us]
+	return ec
 
 
 static func _atris(a: Variant) -> int:
 	return (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if a is Array else 0
 
 
-func test_flora_quad_cages_within_budget() -> void:
+func test_flora_quad_cages() -> void:
 	CosmosFlora._species("oak", RandomNumberGenerator.new(), {}, "ocean")   # (warmed)
 	var mats: Script = load("res://scripts/world/ecurve/ec_materials.gd")
 	for dname: String in CosmosFlora.KIND_OF:
-		var b := _both(dname)
-		var old: Dictionary = b[0]
-		var ec: Dictionary = b[1]
+		var t0 := Time.get_ticks_usec()
+		var ec := _built(dname)
+		var us := Time.get_ticks_usec() - t0
 		var line := "  %-12s" % dname
 		for key in ["near", "arrays", "far"]:
-			if not old.has(key) or key == "far" and old["far"] == old["arrays"]:
-				continue
-			var to := _atris(old[key])
-			var te := _atris(ec[key])
-			check(te <= to, "%s %s: triangles within the old's (%d / %d)" % [dname, key, te, to])
-			line += " %s %d->%d" % [key, to, te]
+			if ec.has(key):
+				check(_atris(ec[key]) > 0, "%s %s: drawn" % [dname, key])
+				line += " %s %d" % [key, _atris(ec[key])]
 		for lod in 3:
 			if not ec.has("cage%d" % lod):
 				continue
 			check_eq(int(ec["strays%d" % lod]), 0, "%s lod %d: no lone triangles" % [dname, lod])
 			var fa := _cage_ok(ec["cage%d" % lod], "%s lod %d" % [dname, lod])
 			if lod == 1:
-				line += " (%d faces)" % fa
+				var pts := 0
+				for L: Dictionary in (ec["cage1"] as Dictionary)["layers"]:
+					for o: Dictionary in L["objects"]:
+						pts += (o["p"] as PackedVector3Array).size()
+				var vs := ((ec["arrays"] as Array)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+				check(pts <= vs * 3 / 2, "%s: cage points near the drawn vertices (%d / %d)" % [dname, pts, vs])
+				line += " (%d faces, %d points / %d vertices)" % [fa, pts, vs]
 			for L: Dictionary in (ec["cage%d" % lod] as Dictionary)["layers"]:
 				for o: Dictionary in L["objects"]:
 					var mid: String = (o["mats"] as PackedStringArray)[0]
 					var wind := bool((mats.call("builtin", mid)["flags"] as Dictionary).get("wind", false))
 					check(wind == (mid in ["flora.leaf", "flora.card", "flora.grass", "flora.bloom"]), "%s: %s's wind flag" % [dname, mid])
 		check(ec.has("cage1"), "%s: its cage" % dname)
-		if old.has("lods"):
-			var lo := 0
-			var le := 0
-			for e: Array in old["lods"]:
-				lo += _atris(e[0])
-			for e: Array in ec["lods"]:
-				le += _atris(e[0])
-			var lv: Array = []
-			for i in mini((old["lods"] as Array).size(), (ec["lods"] as Array).size()):
-				lv.append("%d/%d" % [_atris(old["lods"][i][0]), _atris(ec["lods"][i][0])])
-			# (the chain's levels are FloraLods's - its far blobs placed by k-means over the build's points: a level's
-			# few triangles more or less where the clusters fall otherwise; the whole chain within 1%)
-			check(le <= lo * 1.01, "%s: the chain's triangles within the old's (%d / %d: %s)" % [dname, le, lo, str(lv)])
-			line += " chain %d->%d" % [lo, le]
-		print(line + " | %d us -> %d us" % [b[2], b[3]])
+		print(line + " | %d us" % us)

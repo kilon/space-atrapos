@@ -54,14 +54,14 @@ static func cells_near(inner: float, outer: float, q: Vector3, near: float) -> A
 	return out
 
 
-## (Worker) The three ice rock meshes, shared by every ring: [[mesh, noise, scale, seed]...] (CosmosRocks.rock_mesh - as
-## ECurve quad cages when nature_ec.gd is on: CosmosRocks._ec_rock).
+## (Worker) The three ice rock meshes, shared by every ring: [[mesh, noise, scale, seed]...] (CosmosRocks.rock_mesh - ECurve quad
+## cages: CosmosRocks._ec_rock).
 static func meshes() -> Array:
 	var out: Array = []
 	var seeds: Array = []
 	for k in MESHES:
 		seeds.append(MESH_SEED + k * 131)
-	var all: Array = CosmosRocks._rock_meshes(seeds)   # (as ECurve cages - nature_ec.gd, when on - side by side)
+	var all: Array = CosmosRocks._rock_meshes(seeds)
 	for k in MESHES:
 		var made: Array = all[k]
 		out.append([made[0], made[1], made[2], seeds[k]])

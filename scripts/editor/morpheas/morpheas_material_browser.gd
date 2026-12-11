@@ -197,7 +197,7 @@ func _make_ball() -> void:
 
 
 func _input(ev: InputEvent) -> void:
-	if visible and ev is InputEventKey and ev.pressed and (ev as InputEventKey).keycode == KEY_ESCAPE:
+	if visible and Keybinds.pressed(ev, "menu_back"):   # (Esc - yours to rebind)
 		hide_browser()
 		get_viewport().set_input_as_handled()
 

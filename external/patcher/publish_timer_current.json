@@ -1,16 +1,40 @@
 {
- "command": "publish change",
- "start": 1796929084.0852885,
+ "command": "publish",
+ "start": 1796948175.3787115,
  "phases": [
   {
-   "name": "draft",
-   "start": 1796929103.8840623,
-   "end": 1796929113.2008417,
+   "name": "tests: whole suite",
+   "start": 1796948175.3974645,
+   "end": 1796949447.0214224,
    "notes": []
   },
   {
-   "name": "publish",
-   "start": 1796929113.2008417,
+   "name": "fix: suite failures",
+   "start": 1796949447.0214224,
+   "end": 1796950893.5087202,
+   "notes": [
+    "18 real failures after --failed: landing field/rivers (town waits), city budget, gear budget, keybinds fixed; morpheas_browser x3 + mesh_shapes.test_browser pre-existing (open since 2026-12-10)"
+   ]
+  },
+  {
+   "name": "frame rate",
+   "start": 1796950893.5087202,
+   "end": 1796951292.8718643,
+   "notes": [
+    "fps: 10 of 40 under the bar (loading frames 1.1 s / 1.9 s, title hitches, towns 81-110 fps) - an optimise agent fixing"
+   ]
+  },
+  {
+   "name": "fix: frame rate",
+   "start": 1796951292.8718643,
+   "end": 1796956231.3208542,
+   "notes": [
+    "fps after fixes: 8 of 40 still miss (loading worst 116/151 ms alone, town arrival 258 ms, title 78 ms, plants 76 ms, morpheas 90 ms) - reported, not fixed further"
+   ]
+  },
+  {
+   "name": "publish change",
+   "start": 1796956231.3208542,
    "end": null,
    "notes": []
   }

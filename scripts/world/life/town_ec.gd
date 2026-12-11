@@ -27,6 +27,8 @@ const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
 const SELF := "res://scripts/world/life/town_ec.gd"
+const EC := preload("res://scripts/world/models/ship_ec.gd")
+const GAME_LEVEL := 1       # a level-2 (round) object's game mesh level (ship_cage.GAME_LEVEL's way; LodKit chains the rest)
 
 const WELD := 1e4          # points welded on a 0.1 mm grid within an object
 const CREASE := 0.9995     # corner normals less alike than this (cos ~1.8 deg): the edge is sharp
@@ -125,8 +127,8 @@ static func cages(arr: Array, runs: Array = [], opts := {}) -> Dictionary:
 	var one := func(gi: int) -> void:
 		var oid: String = order[gi]
 		res[gi] = record(arr, groups[oid][1], oid, opts)
-	if bool(opts.get("threads", true)) and order.size() > 1:
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, order.size(), -1, false, "Town cages"))
+	if bool(opts.get("threads", true)) and order.size() > 1 and OS.get_thread_caller_id() == OS.get_main_thread_id():   # (on a worker: one after another - never a wait on a group inside the pool)
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, order.size(), -1, true, "Town cages"))
 	else:
 		for gi in order.size():
 			one.call(gi)
@@ -141,6 +143,8 @@ static func cages(arr: Array, runs: Array = [], opts := {}) -> Dictionary:
 		st["split_tris"] += int(res[gi]["split_tris"])
 		st["unwelded"] += int(res[gi]["unwelded"])
 		st["fans"] += int(res[gi]["fans"])
+		st["lone"] = int(st.get("lone", 0)) + int(res[gi]["lone"])
+		st["rings"] = int(st.get("rings", 0)) + int(res[gi]["rings"])
 	st["record_us"] = Time.get_ticks_usec() - t1
 	return {"ecm": model(objects, str(opts.get("name", "town"))), "objects": objects, "stats": st}
 
@@ -160,8 +164,11 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 	var exact := bool(opts.get("exact", false))
 	var W: PackedInt32Array = opts.get("weld", PackedInt32Array())
 	var has_w := W.size() == V.size()   # (no fan made a grid over its rim: every point and side kept - Morpheas)
+	var game := bool(opts.get("game", false))   # (the game's: round things as their own level-2 object, rings kept to the fewest points)
 	var plain := Acc.new(oid, level, has_uv)
 	var painted: Acc = null   # (corner colours: made when one comes)
+	var rnd: Acc = Acc.new(oid + "~r", 2, false) if game else null   # (game: the smooth faces - lathes, tubes, discs - level 2, rings reduced, arcs round)
+	var sm: Array = []        # (game: the smooth quads in order, [p0..p3, n0..n3, colour, material] each)
 	var mats := {}            # (colour's red -> material id, looked up once)
 	if not mat_of.is_valid() and not Engine.has_meta("ec_building_slots"):
 		slot_mat(0)
@@ -232,6 +239,11 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 				if absf(cq.g - col.g) > 1e-4 or absf(cq.b - col.b) > 1e-4:
 					corner = true
 		var acc := plain
+		var smooth := false
+		if game and not corner and not N.is_empty():
+			smooth = _smooth(N[q4[0]], N[q4[1]], N[q4[2]], N[q4[nq - 1] if nq == 3 else q4[3]])
+		if smooth and nq == 4:
+			acc = rnd
 		if corner and not exact:   # (exact: one object a surface - its own colours drawn from the source mesh: Morpheas)
 			if painted == null:
 				painted = Acc.new(oid + "~c", level, true)
@@ -281,27 +293,179 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 				fan.append([V[q4[apex]], x, y, nf, col, mid])
 				fan_acc = acc
 				continue
-		if not fan.is_empty():
-			fan_acc.fan(fan)
+		if not fan.is_empty() and not (smooth and nq == 4):   # (a smooth quad between a disc's caps leaves the fan open)
+			(_fan_target(fan, fan_acc, rnd) if game else fan_acc).fan(fan, game)
 			fan = []
 		if nq == 3:
 			acc.tri3(V[i0], V[i1], V[i2], n0, n1, n2, u0, u1, u2, col, mid)
+		elif smooth and acc == rnd:
+			sm.append([V[i0], V[i1], V[i2], V[i3], n0, n1, n2, n3, col, mid])
 		else:
 			acc.face(V[i0], V[i1], V[i2], V[i3], n0, n1, n2, n3, u0, u1, u2, u3, col, mid)
 	if not fan.is_empty():
-		fan_acc.fan(fan)
+		(_fan_target(fan, fan_acc, rnd) if game else fan_acc).fan(fan, game)
+	if not sm.is_empty():
+		_strips(sm, rnd)
 	var out: Array = []
 	var split := 0
 	var unwelded := 0
 	var fans := 0
-	for acc: Acc in [plain, painted]:
+	var lone := 0
+	var rings := 0
+	for acc: Acc in [plain, painted, rnd]:
 		if acc == null or acc.f.is_empty():
 			continue
 		out.append(acc.eco())
+		lone += acc.lone
+		rings += acc.rings
 		split += acc.split_tris
 		unwelded += acc.unwelded
 		fans += acc.fans
-	return {"objects": out, "split_tris": split, "unwelded": unwelded, "fans": fans}
+	return {"objects": out, "split_tris": split, "unwelded": unwelded, "fans": fans, "lone": lone, "rings": rings}
+
+
+## The object a fan goes in (the game's): the round one when its rim is a circle (its edges arcs - one level with the walls
+## it closes), else `acc`.
+static func _fan_target(fan: Array, acc: Acc, rnd: Acc) -> Acc:
+	return rnd if rnd.round_rim(fan) else acc
+
+
+## Whether a face's four corner normals differ (a lathe's, a tube's - drawn smooth) rather than being one (flat).
+static func _smooth(n0: Vector3, n1: Vector3, n2: Vector3, n3: Vector3) -> bool:
+	if n0.length_squared() < 1e-12:
+		return false
+	var a := n0.normalized()
+	return a.dot(n1.normalized()) < CREASE or a.dot(n2.normalized()) < CREASE or a.dot(n3.normalized()) < CREASE
+
+
+## The smooth quads `sm` ([p0..p3, n0..n3, colour, material] each, in the order drawn) into `acc`: a run that goes round -
+## one row of a lathe, a tube or a disc's wall (each quad sharing a side with the next, the last with the first) - as a
+## ring of the fewest points (every second or fourth side kept - Acc.stride; a ring of 6 to 11 as drawn), its edges arcs
+## through the points left out (or, kept whole, through the ring's circle); any other quad as it is.
+static func _strips(sm: Array, acc: Acc) -> void:
+	var i := 0
+	var n := sm.size()
+	while i < n:
+		var j := i
+		while j + 1 < n and _joins(sm[j], sm[j + 1]):
+			j += 1
+		var cnt := j - i + 1
+		var done := false
+		if cnt >= 5 and _joins(sm[j], sm[i]) and (sm[i][8] as Color) == (sm[j][8] as Color) and sm[i][9] == sm[j][9]:
+			done = _ring(sm, i, cnt, acc)
+		if not done:
+			acc.lone += j - i + 1
+			for k in range(i, j + 1):
+				var q: Array = sm[k]
+				acc.face(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, q[8], q[9])
+		i = j + 1
+
+
+## Whether quad b goes on from quad a: they share a side (two points).
+static func _joins(a: Array, b: Array) -> bool:
+	var shared := 0
+	for x in 4:
+		if _near(a[x], b):
+			shared += 1
+	return shared == 2
+
+
+## The ring of `cnt` quads from `at` in `sm` laid down (true), or false (not a plain ring: left to the caller). Two lanes,
+## A and B: the ring's corners along its two edges (A[k], B[k] the side between quad k - 1 and k).
+static func _ring(sm: Array, at: int, cnt: int, acc: Acc) -> bool:
+	var A: Array = []
+	var B: Array = []
+	var NA: Array = []
+	var NB: Array = []
+	var q0: Array = sm[at]
+	var sh: Array = []   # (the corners of quad 0 it shares with quad 1: its right side)
+	for x in 4:
+		if _near(q0[x], sm[at + 1]):
+			sh.append(x)
+	if sh.size() != 2:
+		return false
+	var ca: int = sh[0]
+	var cb: int = sh[1]
+	if (ca + 1) % 4 != cb and (cb + 1) % 4 != ca:
+		return false
+	var la := (ca + 3) % 4 if (ca + 1) % 4 == cb else (ca + 1) % 4   # (the corner beside it on the left side)
+	var lb := (cb + 3) % 4 if (cb + 1) % 4 == ca else (cb + 1) % 4
+	A.append(q0[la]); B.append(q0[lb]); NA.append(q0[4 + la]); NB.append(q0[4 + lb])
+	var qk := q0
+	for k in cnt:
+		A.append(qk[ca]); B.append(qk[cb]); NA.append(qk[4 + ca]); NB.append(qk[4 + cb])
+		if k == cnt - 1:
+			break
+		var nx: Array = sm[at + k + 1]
+		var ia := -1
+		var ib := -1
+		for x in 4:
+			if (nx[x] as Vector3).distance_squared_to(qk[ca]) < 1e-9:
+				ia = x
+			if (nx[x] as Vector3).distance_squared_to(qk[cb]) < 1e-9:
+				ib = x
+		if ia < 0 or ib < 0 or ia == ib or ((ia + 1) % 4 != ib and (ib + 1) % 4 != ia):
+			return false
+		ca = (ia + 3) % 4 if (ia + 1) % 4 == ib else (ia + 1) % 4   # (each lane runs on to the corner beside it on the far side)
+		cb = (ib + 3) % 4 if (ib + 1) % 4 == ia else (ib + 1) % 4
+		qk = nx
+	if not (A[cnt] as Vector3).is_equal_approx(A[0]) or not (B[cnt] as Vector3).is_equal_approx(B[0]):
+		return false
+	A.pop_back(); B.pop_back(); NA.pop_back(); NB.pop_back()   # (the closing point is the first)
+	acc.rings += 1
+	var s := Acc.stride(cnt)
+	var ma: Array = _mids(A, s)
+	var mb: Array = _mids(B, s)
+	var col: Color = sm[at][8]
+	var mid: String = sm[at][9]
+	var z := Vector2.ZERO
+	for k in cnt / s:
+		var c0 := k * s
+		var c1 := (k * s + s) % cnt
+		acc.face(A[c0], A[c1], B[c1], B[c0], NA[c0], NA[c1], NB[c1], NB[c0], z, z, z, z, col, mid)
+		if not ma.is_empty():
+			acc.arc(A[c0], A[c1], ma[k])
+		if not mb.is_empty():
+			acc.arc(B[c0], B[c1], mb[k])
+	return true
+
+
+## Whether corner `p` is one of quad `q`'s (q[0..3]).
+static func _near(p: Vector3, q: Array) -> bool:
+	for y in 4:
+		if p.distance_squared_to(q[y]) < 1e-9:
+			return true
+	return false
+
+
+## The point each kept side of a lane (a ring's corners, n round, kept every `s`th) has its arc pass through: s > 1 the
+## corner left out between (exact); s 1: the ring's circle (centre the mean) when its radius is within 4% all round -
+## else []. A ring that has shrunk to a point: [].
+static func _mids(L: Array, s: int) -> Array:
+	var n := L.size()
+	var out: Array = []
+	if s > 1:
+		for k in n / s:
+			out.append(L[k * s + s / 2])
+		return out
+	var c := Vector3.ZERO
+	for p: Vector3 in L:
+		c += p
+	c /= n
+	var r := 0.0
+	for p: Vector3 in L:
+		r += p.distance_to(c)
+	r /= n
+	if r < 1e-4 or n < 6:
+		return []
+	for p: Vector3 in L:
+		if absf(p.distance_to(c) - r) > 0.04 * r:
+			return []
+	for k in n:
+		var a: Vector3 = L[k]
+		var b: Vector3 = L[(k + 1) % n]
+		out.append(c + ((a + b) * 0.5 - c).normalized() * ((a.distance_to(c) + b.distance_to(c)) * 0.5))
+	return out
 
 
 ## A building slot's material ("building.<slot>"; past the table - BuildKit's codes - its walls).
@@ -333,16 +497,19 @@ class Acc:
 	var slots := {}
 	var weld := {}
 	var dir := {}
+	var arcs := {}           # edge (min, max point) -> the point its arc passes through (a ring's edges, drawn round)
 	var split_tris := 0
 	var unwelded := 0
 	var fans := 0
+	var lone := 0            # (game: smooth quads not in a ring)
+	var rings := 0           # (game: ring rows laid down)
 
 	func _init(oid: String, lv: int, with_uv: bool) -> void:
 		var lid := oid.get_slice("/", 0)
 		var nm := oid.get_slice("/", 1) if oid.contains("/") else oid
 		corner = with_uv
-		id = lid + "/" + nm.replace("~c", "_painted")
-		name = nm.replace("~c", " (painted)")
+		id = lid + "/" + nm.replace("~c", "_painted").replace("~r", "_round")
+		name = nm.replace("~c", " (painted)").replace("~r", " (round)")
 		level = lv
 
 	func pt(q: Vector3, fresh: bool) -> int:
@@ -441,10 +608,75 @@ class Acc:
 		face(b, bc, m, ab, nb, nbc, nm, nab, ub, ubc, um, uab, col, mid)
 		face(c, ca, m, bc, nc, nca, nm, nbc, uc, uca, um, ubc, col, mid)
 
+	## The edge between points pa and pb (if this object has it) an arc through `mid`.
+	func arc(pa: Vector3, pb: Vector3, mid: Vector3) -> void:
+		var ia: Variant = weld.get(Vector3i(roundi(pa.x * WELD), roundi(pa.y * WELD), roundi(pa.z * WELD)))
+		var ib: Variant = weld.get(Vector3i(roundi(pb.x * WELD), roundi(pb.y * WELD), roundi(pb.z * WELD)))
+		if ia == null or ib == null or ia == ib:
+			return
+		if dir.has(Vector2i(ia, ib)) or dir.has(Vector2i(ib, ia)):
+			arcs[Vector2i(mini(ia, ib), maxi(ia, ib))] = mid
+
 	## A fan's triangles ([apex, rim from, rim to, normal, colour, material]...): a flat one closed round its apex (an
 	## even count, 4 or more) one grid of quads over its rim (ship_ec.cap_quads - a disc, a lathe's top); else each
-	## three quads.
-	func fan(tris: Array) -> void:
+	## three quads. `reduce` (the game's): a closed round rim of many sides kept to every second (fourth) point, its
+	## edges arcs - the same points the walls beside it keep (_strips).
+	func fan(tris: Array, reduce := false) -> void:
+		if reduce and tris.size() >= 6:
+			var r := _rim(tris)
+			if not r.is_empty():
+				var s: int = r["s"]
+				var m := tris.size() / s
+				var red: Array = []
+				for k in m:
+					var t: Array = tris[k * s].duplicate()
+					t[2] = tris[(k * s + s) % tris.size()][1]
+					red.append(t)
+				fan(red, false)
+				for k in m:
+					var t: Array = red[k]
+					arc(t[1], t[2], r["mids"][k])
+				return
+			if r.is_empty() and _circle(tris):   # (a ring of 6 to 11 as drawn: its edges arcs through the circle)
+				_fan_faces(tris)
+				var c: Vector3 = tris[0][0]
+				for t: Array in tris:
+					var a: Vector3 = t[1]
+					var b: Vector3 = t[2]
+					arc(a, b, c + (((a + b) * 0.5) - c).normalized() * (((a - c).length() + (b - c).length()) * 0.5))
+				return
+		_fan_faces(tris)
+
+	## Whether the fan's rim is one the game draws round: closed, continuous, kept to fewer points or a circle round its apex.
+	func round_rim(tris: Array) -> bool:
+		return tris.size() >= 6 and (not _rim(tris).is_empty() or _circle(tris))
+
+	## Whether the fan's rim is a closed circle round its apex (every point within 3% of the mean radius).
+	func _circle(tris: Array) -> bool:
+		var n := tris.size()
+		var c: Vector3 = tris[0][0]
+		var r := 0.0
+		for k in n:
+			if not (tris[k][2] as Vector3).is_equal_approx(tris[(k + 1) % n][1]) or not (tris[k][0] as Vector3).is_equal_approx(c):
+				return false
+			r += (tris[k][1] as Vector3).distance_to(c)
+		r /= n
+		if r < 1e-4:
+			return false
+		for k in n:
+			if absf((tris[k][1] as Vector3).distance_to(c) - r) > 0.03 * r:
+				return false
+		return true
+
+	## The static: how many sides of a ring of n the game keeps to one (a ring of 12 to 23 every second, of 24 up every fourth).
+	static func stride(n: int) -> int:
+		if n >= 24 and n % 4 == 0:
+			return 4
+		if n >= 12 and n % 2 == 0:
+			return 2
+		return 1
+
+	func _fan_faces(tris: Array) -> void:
 		var n := tris.size()
 		var apex: Vector3 = tris[0][0]
 		var nr: Vector3 = tris[0][3]
@@ -502,8 +734,27 @@ class Acc:
 				var sj: int = j % 4
 				if fn[fi * 4 + s].dot(fn[fj * 4 + (sj + 1) % 4]) < CREASE or fn[fi * 4 + (s + 1) % 4].dot(fn[fj * 4 + sj]) < CREASE:
 					e[k] = {"k": ECO.LINE, "c": PackedVector3Array(), "s": ECO.SHARP}
+		for k: Vector2i in arcs:   # (a ring's edges: arcs - keeping a crease where one is)
+			var was: Dictionary = e.get(k, {})
+			e[k] = {"k": ECO.ARC, "c": PackedVector3Array([arcs[k]]), "s": int(was.get("s", 0))}
 		o["e"] = e
 		return o
+
+	## A fan's rim as the game keeps it: {s: the stride (2 or 4), mids: [the arc's point a kept side passes through]} - or {}
+	## when the rim isn't one closed, continuous circle round the apex.
+	func _rim(tris: Array) -> Dictionary:
+		var n := tris.size()
+		var s := stride(n)
+		if s == 1:
+			return {}
+		var apex: Vector3 = tris[0][0]
+		for k in n:
+			if not (tris[k][2] as Vector3).is_equal_approx(tris[(k + 1) % n][1]) or not (tris[k][0] as Vector3).is_equal_approx(apex):
+				return {}
+		var mids: Array = []
+		for k in n / s:
+			mids.append(tris[k * s + s / 2][1])
+		return {"s": s, "mids": mids}
 
 
 ## [[layer id, ECO]...] -> an ECM (layers in first-seen order, objects neutral, ids unique).
@@ -533,25 +784,32 @@ static func model(objects: Array, name := "town") -> Dictionary:
 	return ECM.make(name, ls)
 
 
-## The objects `objects` ([[layer id, ECO]...] or [ECO...]) meshed - a worker each - into one stream in the builder's
-## layout (a face: its own vertices, (n+1)^2 - 4 at level 0 - and 6 n^2 indices, in order): {verts, norms, cols, idx,
-## uv, uv2, c0 (CUSTOM0, 4 a vertex), glass (per face: 1 the see-through family), per (vertices a face), stats}.
-## A "fuv_colour" object's colours get their corners' green / blue back from the patch's UV (the old shader reads them).
+## The objects `objects` ([[layer id, ECO]...] or [ECO...]) meshed into one stream, each face its own vertices ((n+1)^2
+## at its object's level, n = 2^level) and 6 n^2 indices: {verts, norms, cols, idx, fv (the face's first vertex), fp (its
+## vertices), fi (its first index), fc (its indices), stats}. A level-2 object (a round one) is drawn at level GAME_LEVEL
+## (1; the meshes go through LodKit anyway), a flat one at level 0. Through ec_cache (an object made twice is meshed once).
+## A "fuv_colour" object's colours get their corners' green / blue back from the patch's UV (the building shader reads them).
+## On a worker the objects are meshed one after another (a task waiting on a worker group inside the pool starved it - the
+## station bake's lesson); on the main thread over the workers.
 static func stream(objects: Array, opts := {}) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var objs: Array = objects.map(func(e): return e[1] if e is Array else e)
 	var res: Array = []
 	res.resize(objs.size())
+	var salt := EC.Rec._salt()
+	var game_lv := int(opts.get("game_level", GAME_LEVEL))
 	var one := func(i: int) -> void:
-		res[i] = MESH.mesh_object(objs[i], {"lods": false, "split_material": false})
-	if bool(opts.get("threads", true)) and objs.size() > 1:
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "Town meshes"))
+		var o: Dictionary = objs[i]
+		res[i] = EC.Rec._meshed(o, game_lv if int(o.get("level", 0)) == 2 else -1, salt)
+	var main := OS.get_thread_caller_id() == OS.get_main_thread_id()
+	if main and bool(opts.get("threads", true)) and objs.size() > 1:
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, objs.size(), -1, true, "Town meshes"))
 	else:
 		for i in objs.size():
 			one.call(i)
 	var t1 := Time.get_ticks_usec()
 	var out := {"verts": PackedVector3Array(), "norms": PackedVector3Array(), "cols": PackedColorArray(), "idx": PackedInt32Array(),
-		"uv": PackedVector2Array(), "uv2": PackedVector2Array(), "c0": PackedFloat32Array(), "glass": PackedByteArray(), "per": 4}
+		"fv": PackedInt32Array(), "fp": PackedInt32Array(), "fi": PackedInt32Array(), "fc": PackedInt32Array()}
 	var mesh_us := 0
 	var tris := 0
 	var errors: Array = []
@@ -563,23 +821,22 @@ static func stream(objects: Array, opts := {}) -> Dictionary:
 			continue
 		var gb := "fuv_colour" in (objs[i].get("tags", PackedStringArray()) as PackedStringArray)
 		var lv := int(r["stats"]["level"])
-		out["per"] = (1 + (1 << lv)) * (1 + (1 << lv))
-		for s: Dictionary in r["surfaces"]:
-			var a: Array = s["arrays"]
+		var per := (1 + (1 << lv)) * (1 + (1 << lv))
+		var ipf := 6 * (1 << lv) * (1 << lv)
+		for sf: Dictionary in r["surfaces"]:
+			var a: Array = sf["arrays"]
 			var vp: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 			var vc: PackedColorArray = a[Mesh.ARRAY_COLOR]
-			var vu: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 			if gb:
+				var vu: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 				vc = vc.duplicate()
 				for q in vc.size():
 					vc[q] = Color(vc[q].r, vu[q].x, vu[q].y, vc[q].a)
 			var base: int = (out["verts"] as PackedVector3Array).size()
+			var ibase: int = (out["idx"] as PackedInt32Array).size()
 			out["verts"].append_array(vp)
 			out["norms"].append_array(a[Mesh.ARRAY_NORMAL])
 			out["cols"].append_array(vc)
-			out["uv"].append_array(vu)
-			out["uv2"].append_array(a[Mesh.ARRAY_TEX_UV2])
-			out["c0"].append_array(a[Mesh.ARRAY_CUSTOM0])
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 			if base != 0:
 				ix = ix.duplicate()
@@ -587,136 +844,111 @@ static func stream(objects: Array, opts := {}) -> Dictionary:
 					ix[q] += base
 			out["idx"].append_array(ix)
 			tris += ix.size() / 3
-			var fam := 1 if str(s["family"]) == MESH.GLASS else 0
-			var nfs: int = (s["faces"] as PackedInt32Array).size()
-			var gl: PackedByteArray = out["glass"]
-			var g0 := gl.size()
-			gl.resize(g0 + nfs)
+			var nfs := vp.size() / per
+			var fv: PackedInt32Array = out["fv"]
+			var fp: PackedInt32Array = out["fp"]
+			var fi: PackedInt32Array = out["fi"]
+			var fc: PackedInt32Array = out["fc"]
+			var f0 := fv.size()
+			fv.resize(f0 + nfs)
+			fp.resize(f0 + nfs)
+			fi.resize(f0 + nfs)
+			fc.resize(f0 + nfs)
 			for q in nfs:
-				gl[g0 + q] = fam
-			out["glass"] = gl
+				fv[f0 + q] = base + q * per
+				fp[f0 + q] = per
+				fi[f0 + q] = ibase + q * ipf
+				fc[f0 + q] = ipf
+			out["fv"] = fv
+			out["fp"] = fp
+			out["fi"] = fi
+			out["fc"] = fc
 	if not errors.is_empty():
 		push_error("town_ec: %d objects not meshed: %s" % [errors.size(), str(errors.slice(0, 3))])
 	out["stats"] = {"objects": objs.size(), "mesh_wall_us": t1 - t0, "mesh_us": mesh_us, "gather_us": Time.get_ticks_usec() - t1,
-		"tris": tris, "verts": (out["verts"] as PackedVector3Array).size(), "errors": errors.size()}
+		"tris": tris, "verts": (out["verts"] as PackedVector3Array).size(), "errors": errors.size(), "faces": (out["fv"] as PackedInt32Array).size()}
 	return out
 
 
-## A stream's faces as builder arrays (VERTEX, NORMAL, COLOR, INDEX - the building shader's; `extra`: TEX_UV, TEX_UV2,
-## CUSTOM0 too - the ECurve shader's).
-static func arrays(s: Dictionary, extra := false) -> Array:
+## A stream's faces as builder arrays (VERTEX, NORMAL, COLOR, INDEX - the building shader's).
+static func arrays(s: Dictionary) -> Array:
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = s["verts"]
 	a[Mesh.ARRAY_NORMAL] = s["norms"]
 	a[Mesh.ARRAY_COLOR] = s["cols"]
 	a[Mesh.ARRAY_INDEX] = s["idx"]
-	if extra:
-		a[Mesh.ARRAY_TEX_UV] = s["uv"]
-		a[Mesh.ARRAY_TEX_UV2] = s["uv2"]
-		a[Mesh.ARRAY_CUSTOM0] = s["c0"]
 	return a
 
 
 ## The stream's faces in blocks `size` m square (by where each face's first vertex stands: CosmosTown.Builder.meshes_by's
-## way) - a mesh a block: `extra` false the building shader's (one surface, levels that morph - LodKit / LodMorph, as
-## the town's always were), true the ECurve shader's (an "opaque" and a "glass" surface, CUSTOM0, LodKit's levels;
-## mesh meta "ec").
-static func meshes_by(s: Dictionary, size: float, extra := false) -> Array:
-	var per: int = s["per"]
-	var ipf: int = (s["idx"] as PackedInt32Array).size() / maxi(1, (s["verts"] as PackedVector3Array).size() / per)
+## way) - a mesh a block, the building shader's: one surface, levels of detail that morph (LodKit / LodMorph).
+static func meshes_by(s: Dictionary, size: float) -> Array:
 	var V: PackedVector3Array = s["verts"]
-	var nf := V.size() / per
+	var FV: PackedInt32Array = s["fv"]
 	var bins := {}
 	var keys: Array = []
-	var G: PackedByteArray = s["glass"]
-	for f in nf:
-		var v0 := V[f * per]
-		var key := Vector3i(floori(v0.x / size), floori(v0.z / size), G[f] if extra and f < G.size() else 0)
+	for f in FV.size():
+		var v0 := V[FV[f]]
+		var key := Vector2i(floori(v0.x / size), floori(v0.z / size))
 		if not bins.has(key):
 			bins[key] = PackedInt32Array()
 			keys.append(key)
 		var b: PackedInt32Array = bins[key]
 		b.append(f)
 		bins[key] = b
-	var by_block := {}
-	var bkeys: Array = []
-	for key: Vector3i in keys:
-		var bk := Vector2i(key.x, key.y)
-		if not by_block.has(bk):
-			by_block[bk] = []
-			bkeys.append(bk)
-		(by_block[bk] as Array).append(key)
 	var out: Array = []
-	for bk: Vector2i in bkeys:
+	for key: Vector2i in keys:
+		var a := _pick(s, bins[key])
 		var m := ArrayMesh.new()
-		var surfs: Array = []
-		for key: Vector3i in by_block[bk]:
-			var a := _pick(s, bins[key], per, ipf, extra)
-			surfs.append(a)
-			if extra:
-				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, MESH.FORMAT)
-				m.surface_set_name(m.get_surface_count() - 1, MESH.GLASS if key.z == 1 else MESH.OPAQUE)
-			else:
-				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		if extra:
-			m.set_meta("ec", true)
-			LodKit.later(m, surfs, MESH.FORMAT, false)
-		else:
-			LodKit.later(m, surfs, 0, true)   # (its levels of detail - LodKit; a town's blocks morphing - LodMorph)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		LodKit.later(m, [a], 0, true)
 		out.append(m)
 	return out
 
 
-static func _pick(s: Dictionary, faces: PackedInt32Array, per: int, ipf: int, extra: bool) -> Array:
+static func _pick(s: Dictionary, faces: PackedInt32Array) -> Array:
 	var V: PackedVector3Array = s["verts"]
 	var N: PackedVector3Array = s["norms"]
 	var C: PackedColorArray = s["cols"]
 	var I: PackedInt32Array = s["idx"]
-	var n := faces.size()
+	var FV: PackedInt32Array = s["fv"]
+	var FP: PackedInt32Array = s["fp"]
+	var FI: PackedInt32Array = s["fi"]
+	var FC: PackedInt32Array = s["fc"]
+	var nv := 0
+	var ni := 0
+	for f in faces:
+		nv += FP[f]
+		ni += FC[f]
 	var v := PackedVector3Array()
 	var nn := PackedVector3Array()
 	var c := PackedColorArray()
 	var ix := PackedInt32Array()
-	v.resize(n * per)
-	nn.resize(n * per)
-	c.resize(n * per)
-	ix.resize(n * ipf)
-	var u := PackedVector2Array()
-	var u2 := PackedVector2Array()
-	var c0 := PackedFloat32Array()
-	var U: PackedVector2Array = s["uv"]
-	var U2: PackedVector2Array = s["uv2"]
-	var C0: PackedFloat32Array = s["c0"]
-	if extra:
-		u.resize(n * per)
-		u2.resize(n * per)
-		c0.resize(n * per * 4)
-	for k in n:
-		var f := faces[k]
-		var src := f * per
-		var dst := k * per
+	v.resize(nv)
+	nn.resize(nv)
+	c.resize(nv)
+	ix.resize(ni)
+	var dv := 0
+	var di := 0
+	for f in faces:
+		var src := FV[f]
+		var per := FP[f]
 		for j in per:
-			v[dst + j] = V[src + j]
-			nn[dst + j] = N[src + j]
-			c[dst + j] = C[src + j]
-			if extra:
-				u[dst + j] = U[src + j]
-				u2[dst + j] = U2[src + j]
-				for q in 4:
-					c0[(dst + j) * 4 + q] = C0[(src + j) * 4 + q]
-		for j in ipf:
-			ix[k * ipf + j] = I[f * ipf + j] - src + dst
+			v[dv + j] = V[src + j]
+			nn[dv + j] = N[src + j]
+			c[dv + j] = C[src + j]
+		var i0 := FI[f]
+		for j in FC[f]:
+			ix[di + j] = I[i0 + j] - src + dv
+		dv += per
+		di += FC[f]
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = v
 	a[Mesh.ARRAY_NORMAL] = nn
 	a[Mesh.ARRAY_COLOR] = c
 	a[Mesh.ARRAY_INDEX] = ix
-	if extra:
-		a[Mesh.ARRAY_TEX_UV] = u
-		a[Mesh.ARRAY_TEX_UV2] = u2
-		a[Mesh.ARRAY_CUSTOM0] = c0
 	return a
 
 
@@ -733,23 +965,29 @@ static func of_builder(b: Object, opts := {}) -> Dictionary:
 	return of_arrays(a, runs, opts)
 
 
-## Arrays `a` (+ parts `runs`) as cages, meshed: {ecm, stream, stats}.
+## Arrays `a` (+ parts `runs`) as cages, meshed: {ecm, stream, stats}. The game's cages (`game`: round things rings of the
+## fewest points, level 2 objects meshed at level 1) unless opts "game" is false.
 static func of_arrays(a: Array, runs: Array = [], opts := {}) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
-	var cg := cages(a, runs, opts)
-	var s := stream(cg["objects"], opts)
+	var o: Dictionary = {"game": true}
+	o.merge(opts, true)
+	var cg := cages(a, runs, o)
+	var s := stream(cg["objects"], o)
 	var st: Dictionary = cg["stats"].duplicate()
 	st.merge(s["stats"])
 	st["us"] = Time.get_ticks_usec() - t0
 	st["old_tris"] = (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if a[Mesh.ARRAY_INDEX] != null else 0
+	st["points"] = 0
+	for e: Array in cg["objects"]:
+		st["points"] += (e[1]["p"] as PackedVector3Array).size()
 	return {"ecm": cg["ecm"], "stream": s, "stats": st}
 
 
-## (The looks drawn in the town's builder - farm_warehouse_look, farmland_look's farmhouse and market,
-## temple_statue_look, the harbour's) A builder's faces as one mesh's arrays: when CosmosTown.use_ec, as ECurve cages
-## meshed (the building shader's channels; `ecm_out` given the model); else `a` as it was.
+## (The looks drawn in the town's builder - farm_warehouse_look, farmland_look's farmhouse and market, temple_statue_look,
+## the harbour's) A builder's faces as one mesh's arrays: ECurve cages meshed (the building shader's channels); `ecm_out`
+## given the model.
 static func look_arrays(a: Array, ecm_out := {}, name := "building") -> Array:
-	if not CosmosTown.use_ec() or a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+	if a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		return a
 	var r := of_arrays(a, [], {"name": name, "threads": false, "layer_of": func(_p: String) -> String: return "body",
 		"object_of": func(_p: String) -> String: return "body/" + name})
@@ -757,10 +995,10 @@ static func look_arrays(a: Array, ecm_out := {}, name := "building") -> Array:
 	return arrays(r["stream"])
 
 
-## (dungeon_look - a dungeon's halls / torches, track D2's handover) A builder's `mesh()` - as ECurve cages meshed when
-## CosmosTown.use_ec (the same layout, LodKit's morphing levels as Builder.mesh), else its own.
+## (dungeon_look - a dungeon's halls / torches) A builder's `mesh()` as ECurve cages meshed (the same layout, LodKit's
+## morphing levels as Builder.mesh).
 static func builder_mesh(b: Object, name := "dungeon") -> ArrayMesh:
-	if not CosmosTown.use_ec() or (b.get("verts") as PackedVector3Array).is_empty():
+	if (b.get("verts") as PackedVector3Array).is_empty():
 		return b.call("mesh")
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)

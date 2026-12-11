@@ -31,7 +31,7 @@ const OVERLAP := 0.4         # a stage still in the one before it, fully out
 const CABLE_R := 0.01        # the hoist cables' radius
 const SIZE := Vector3(2.2, 1.9, 3.0)   # the container's (x across, y up, z its length) - container_look.gd's SIZE
 
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the housing (body) and each moving piece, at rest
+## (Spline cages - props_ec.gd, always) Its ECM's layers: the housing (body) and each moving piece, at rest
 ## (stages in, the trolleys and the spreader at the housing's outer end, the spreader all the way up).
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Housing"], ["part:runway", "Runway"], ["part:stage#*", "Stages"], ["part:trolley#*", "Trolleys"],

@@ -61,6 +61,13 @@ def characters_baked():
         with open(os.path.join(ROOT, p), "rb") as fh:
             h.update(fh.read())
     sig = h.hexdigest()[:16]
+    e = hashlib.md5()   # the cages' part (char_ec.SOURCES + the level; Characters.signature: <sig>-ec<8 hex>)
+    for p in ("scripts/world/models/android/ec/char_ec.gd", "scripts/world/ecurve/ec_mesher.gd",
+              "scripts/world/ecurve/ec_object.gd", "scripts/world/ecurve/ec_curve.gd"):
+        with open(os.path.join(ROOT, p), "rb") as fh:
+            e.update(fh.read())
+    e.update(b"L0")
+    sig = sig + "-ec" + e.hexdigest()[:8]
     folder = os.path.join(ROOT, "art", "characters", sig)
     stamp = os.path.join(ROOT, "tests", "fixtures", "art", "signature")
     fixtures = os.path.isfile(stamp) and open(stamp).read().strip() == sig   # (the tests' character files: bake --fixtures)

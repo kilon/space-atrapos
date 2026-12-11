@@ -24,7 +24,6 @@ const EASE := 8.0
 const TINT := Color(0.7, 0.85, 1.0)
 
 static var _mat: ShaderMaterial
-static var _cone: ArrayMesh
 
 
 ## Fire the thrusters of the ship `root` (its holder "Hull" carries the layout) for this frame. `push`: the push wanted in
@@ -121,19 +120,5 @@ static func mat() -> ShaderMaterial:
 
 ## A puff's cone: its mouth a circle of radius 1 at z 0, its point at z 1 (UV.y along it).
 static func cone() -> ArrayMesh:
-	var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")
-	if fx.call("on"):   # (ECurve: a cone cage - its tip a tiny ring, grid-capped; fx_ec)
-		return fx.call("shared", "thruster_cone", func() -> ArrayMesh: return fx.call("cone_rec", 10).call("mesh", ["uv"]))
-	if _cone == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := 10
-		for i in n:
-			var a0 := TAU * i / n
-			var a1 := TAU * (i + 1) / n
-			for v in [[Vector3(cos(a0), sin(a0), 0), Vector2(float(i) / n, 0)], [Vector3(cos(a1), sin(a1), 0), Vector2(float(i + 1) / n, 0)],
-					[Vector3(0, 0, 1), Vector2((i + 0.5) / n, 1)]]:
-				st.set_uv(v[1])
-				st.add_vertex(v[0])
-		_cone = st.commit()
-	return _cone
+	var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")   # (ECurve: a cone cage - a ring of 8 on arcs, its tip a tiny ring, grid-capped)
+	return fx.call("shared", "thruster_cone", func() -> ArrayMesh: return fx.call("cone_rec", 8).call("mesh", ["uv"]))

@@ -1,9 +1,8 @@
 extends TestCase
-## The characters and their gear as ECurve quad cages (scripts/world/models/android/ec/char_ec.gd - track D7; switched
-## off by default, on by the Engine meta "char_ec"): the cages valid quads, neutral, in the declared layers (Body,
-## Detail, one a gear); the names the game counts on identical to the old build's (bones, node paths, the meshes'
-## surfaces - their materials - clips, tracks, the facts' materials); every weight summing to 1 (the cages' and the
-## drawn vertices'); the gear apart from the body; the switch off unless set, and the EC build its own signature.
+## The characters and their gear as ECurve quad cages (scripts/world/models/android/ec/char_ec.gd - tracks D7 / S8; the
+## only build): the cages valid quads, neutral, in the declared layers (Body, Detail, one a gear); the names the game counts
+## on (bones, node paths, the meshes' surfaces named by their materials, clips, tracks, the facts' materials); every weight
+## summing to 1 (the cages' and the drawn vertices'); the gear apart from the body; the signature the cages' own.
 
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const EC := preload("res://scripts/world/models/android/ec/char_ec.gd")
@@ -13,42 +12,23 @@ const B := preload("res://scripts/world/models/android/build.gd")
 ## skeleton, the Minotaur) and gear (the rifle's moving pieces, the bow's weighted string, the labrys).
 const SOME := ["player", "pirate", "minoan", "skeleton", "minotaur", "rifle", "minoan_bow", "minotaur_labrys"]
 
-var _made := {}   # id -> [old, ec]
+var _made := {}   # id -> the build
 
 
-func teardown() -> void:
-	Engine.set_meta("char_ec", false)
-
-
-func _both(id: String) -> Array:
-	if _made.has(id):
-		return _made[id]
-	Engine.set_meta("char_ec", false)
-	var old: Dictionary = B.build(id)
-	Engine.set_meta("char_ec", true)
-	var ec: Dictionary = B.build(id)
-	Engine.set_meta("char_ec", false)
-	_made[id] = [old, ec]
+func _build(id: String) -> Dictionary:
+	if not _made.has(id):
+		_made[id] = B.build_gear(id) if B.GEAR.has(id) else B.build(id)
 	return _made[id]
 
 
-func test_switched_off_by_default() -> void:
-	check(not EC.USE_EC, "the cages are off until the user approves them (USE_EC false)")
-	if Engine.has_meta("char_ec"):
-		Engine.remove_meta("char_ec")
-	check(not EC.on(), "off with no meta")
-	var sig_old := Characters.signature()
-	Engine.set_meta("char_ec", true)
-	check(EC.on(), "on by the meta (live)")
-	var sig_ec := Characters.signature()
-	Engine.set_meta("char_ec", false)
-	check(sig_old != sig_ec and sig_ec.begins_with(sig_old + "-ec"), "the EC build its own signature (%s / %s)" % [sig_old, sig_ec])
-	check(Characters.signature() == sig_old, "back to the old one when off")
+func test_signature_is_the_cages() -> void:
+	var sig := Characters.signature()
+	check(sig.contains("-ec"), "the signature carries the cages' part (%s)" % sig)
 
 
 func test_cages_valid_quads_neutral_layered() -> void:
 	for id: String in SOME:
-		var ec: Dictionary = _both(id)[1]
+		var ec: Dictionary = _build(id)
 		check(ec.has("ecm"), "%s: its cages (ecm)" % id)
 		if not ec.has("ecm"):
 			continue
@@ -72,61 +52,50 @@ func test_cages_valid_quads_neutral_layered() -> void:
 		check(tj == 0, "%s: no T-junction (every odd face paired: %d left)" % [id, tj])
 
 
-## Every node, bone, surface (material), clip and track as the old build made them.
-func test_names_contract_identical() -> void:
+## Every node, bone, surface (material), clip and track the game counts on.
+func test_names_contract() -> void:
 	for id: String in SOME:
-		var two: Array = _both(id)
-		var a: Node = (two[0]["scene"] as PackedScene).instantiate()
-		var b: Node = (two[1]["scene"] as PackedScene).instantiate()
-		check_eq(_paths(b), _paths(a), "%s: the same node tree" % id)
-		var ska := a.get_node("Rig/Skeleton3D") as Skeleton3D
-		var skb := b.get_node("Rig/Skeleton3D") as Skeleton3D
-		var ba: Array = []
-		var bb: Array = []
-		for i in ska.get_bone_count():
-			ba.append([ska.get_bone_name(i), ska.get_bone_parent(i), ska.get_bone_rest(i)])
-		for i in skb.get_bone_count():
-			bb.append([skb.get_bone_name(i), skb.get_bone_parent(i), skb.get_bone_rest(i)])
-		check(ba == bb, "%s: the same bones (%d)" % [id, ba.size()])
-		for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
-			var mj := b.get_node(a.get_path_to(mi)) as MeshInstance3D
-			check_eq(_surfaces(mj), _surfaces(mi), "%s: %s's surfaces (materials)" % [id, mi.name])
-			check(mj.skin != null and mj.skin.get_bind_count() == mi.skin.get_bind_count() and mj.skeleton == mi.skeleton, "%s: %s skinned alike" % [id, mi.name])
-		var apa := a.get_node_or_null("AnimationPlayer") as AnimationPlayer
-		var apb := b.get_node_or_null("AnimationPlayer") as AnimationPlayer
-		if apa != null:
-			check(apb != null and apa.get_animation_list() == apb.get_animation_list(), "%s: the same clips" % id)
-			var ta: Array = []
-			var tb: Array = []
-			for c in apa.get_animation_list():
-				for t in apa.get_animation(c).get_track_count():
-					ta.append(str(apa.get_animation(c).track_get_path(t)))
-				for t in apb.get_animation(c).get_track_count():
-					tb.append(str(apb.get_animation(c).track_get_path(t)))
-			check(ta == tb, "%s: the same tracks (%d)" % [id, ta.size()])
-		check_eq((two[1]["info"]["materials"] as Dictionary).keys(), (two[0]["info"]["materials"] as Dictionary).keys(), "%s: the facts' materials" % id)
+		var made: Dictionary = _build(id)
+		var n: Node = (made["scene"] as PackedScene).instantiate()
+		var sk := n.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
+		check(sk != null and sk.get_bone_count() > 0, "%s: Rig/Skeleton3D and its bones" % id)
+		if not B.GEAR.has(id) and sk != null:
+			for b in ["pelvis", "chest", "head", "upper.L", "hand.R", "thigh.L", "foot.R"]:
+				if id in ["skeleton", "minotaur"] and b == "chest":
+					continue
+				check(sk.find_bone(b) >= 0, "%s: bone %s" % [id, b])
+		var meshes := n.find_children("*", "MeshInstance3D", true, false)
+		check(not meshes.is_empty(), "%s: a mesh" % id)
 		var inked := false
-		for mi: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false):
+		for mi: MeshInstance3D in meshes:
+			check(mi.get_parent() == sk and mi.skin != null and mi.skeleton == NodePath(".."), "%s: %s skinned on the skeleton" % [id, mi.name])
 			for s in mi.mesh.get_surface_count():
+				var m := mi.mesh.surface_get_material(s)
+				check(mi.mesh.surface_get_name(s) != "" and m != null, "%s: %s surface %d named and drawn" % [id, mi.name, s])
 				inked = inked or mi.mesh.surface_get_name(s).begins_with("KIT_Ink")
 		check(not inked, "%s: KIT_Ink never drawn" % id)
-		a.free()
-		b.free()
+		var ap := n.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		if ap != null:
+			for c in ap.get_animation_list():
+				for t in ap.get_animation(c).get_track_count():
+					check(str(ap.get_animation(c).track_get_path(t)).begins_with("Rig/Skeleton3D:") or id.find("_") >= 0 or B.GEAR.has(id), "%s: track %s on the skeleton" % [id, ap.get_animation(c).track_get_path(t)])
+		check(not (made["info"]["materials"] as Dictionary).is_empty(), "%s: the facts' materials" % id)
+		n.free()
 
 
 ## Each cage point's weights and each drawn vertex's sum to 1; the weighted objects only where the old was weighted.
 func test_weights_sum_to_one() -> void:
 	for id: String in SOME:
-		var two: Array = _both(id)
+		var made: Dictionary = _build(id)
 		var worst := 0.0
-		for L: Dictionary in two[1]["ecm"]["layers"]:
+		for L: Dictionary in made["ecm"]["layers"]:
 			for o: Dictionary in L["objects"]:
 				if not o.has("ww"):
 					continue
 				var ww: PackedFloat32Array = o["ww"]
 				for i in ww.size() / 4:
 					worst = maxf(worst, absf(ww[i * 4] + ww[i * 4 + 1] + ww[i * 4 + 2] + ww[i * 4 + 3] - 1.0))
-		var b: Node = (two[1]["scene"] as PackedScene).instantiate()
+		var b: Node = (made["scene"] as PackedScene).instantiate()
 		var drawn := 0.0
 		for mi: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false):
 			for s in mi.mesh.get_surface_count():
@@ -141,7 +110,7 @@ func test_weights_sum_to_one() -> void:
 ## A character's cages hold no gear; a gear's are one layer of its own.
 func test_gear_separate() -> void:
 	for id: String in SOME:
-		var ec: Dictionary = _both(id)[1]
+		var ec: Dictionary = _build(id)
 		var ids: Array = (ec["ecm"]["layers"] as Array).map(func(L): return str(L["id"]))
 		if B.GEAR.has(id):
 			check(ids == ["part:" + id], "%s: one layer of its own (%s)" % [id, ids])
@@ -151,20 +120,18 @@ func test_gear_separate() -> void:
 			check(not mats.keys().any(func(k): return str(k).begins_with("MIN_Rifle") or str(k).begins_with("MIN_Bow") or str(k).begins_with("MIN_Axe")), "%s: no weapon in its body" % id)
 
 
-## The shapes kept: the EC build's bounds within a few millimetres of the old's, at rest.
-func test_shape_kept() -> void:
+## The shape sane: a character stands about as tall as its facts say, at rest.
+func test_shape_sane() -> void:
 	for id: String in SOME:
-		var two: Array = _both(id)
-		var a: Node = (two[0]["scene"] as PackedScene).instantiate()
-		var b: Node = (two[1]["scene"] as PackedScene).instantiate()
-		for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
-			var mj := b.get_node(a.get_path_to(mi)) as MeshInstance3D
-			var ab := mi.mesh.get_aabb()
-			var bb := mj.mesh.get_aabb()
-			var d := maxf((ab.position - bb.position).length(), (ab.end - bb.end).length())
-			check(d < 0.005, "%s: %s's bounds kept (%.4f m off)" % [id, mi.name, d])
-		a.free()
-		b.free()
+		var made: Dictionary = _build(id)
+		var n: Node = (made["scene"] as PackedScene).instantiate()
+		var top := -1e9
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			top = maxf(top, mi.mesh.get_aabb().end.y)
+			check(mi.mesh.get_aabb().size.length() > 0.05, "%s: %s has a size" % [id, mi.name])
+		if not B.GEAR.has(id):
+			check(top > 1.0 and top < 4.0, "%s: stands %.2f m" % [id, top])
+		n.free()
 
 
 func _paths(n: Node) -> Array:

@@ -147,44 +147,20 @@ func _build(title: String, light_years: float) -> void:
 
 ## The tube: a long open cylinder, its inside the shader's (UV x round, y along).
 static func tube_mesh() -> ArrayMesh:
-	var seg := 48
-	var rings := 24
+	# (ECurve: the tube one cage - three rings of 8 on arcs (Catmull-Rom smooth, meshed at level 2: 32 round), straight
+	# between them, its far end a tiny ring, grid-capped)
 	var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")
-	if fx.call("on"):   # (ECurve: the tube one cage - its far end a tiny ring, grid-capped; fx_ec)
-		var r: RefCounted = fx.get_script_constant_map()["Rec"].new("tunnel", "fx.glow", 0)
-		var ids: Array = fx.call("grid", r, rings + 2, seg, func(j: int, i: int) -> Vector3:
-				var f := minf(float(j) / rings, 1.0)
-				var z := lerpf(2.0, -LENGTH, f) - (8.0 if j > rings else 0.0)
-				var rad := RADIUS * (float(fx.get_script_constant_map()["TIP"]) if j > rings else 1.0)
-				var a := TAU * float(i) / seg
-				return Vector3(cos(a) * rad, sin(a) * rad, z),
-			func(j: int, i: int) -> Vector2: return Vector2(float(i) / seg, minf(float(j) / rings, 1.0)), true)
-		fx.call("close_ring", r, ids[rings + 1], Vector2(0.5, 1.0))
-		return r.call("mesh", ["uv"])
-	var v := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var idx := PackedInt32Array()
-	for j in rings + 2:   # (the last ring closes the far end to a point: its glow, no hole)
-		var f := minf(float(j) / rings, 1.0)
-		var z := lerpf(2.0, -LENGTH, f) - (8.0 if j > rings else 0.0)
-		var r := 0.0 if j > rings else RADIUS
-		for i in seg + 1:
+	var r: RefCounted = fx.get_script_constant_map()["Rec"].new("tunnel", "fx.glow", 2)
+	var seg := 8
+	var ids: Array = fx.call("grid", r, 3, seg, func(j: int, i: int) -> Vector3:
+			var z := 2.0 if j == 0 else (-LENGTH if j == 1 else -LENGTH - 8.0)
+			var rad := RADIUS * (float(fx.get_script_constant_map()["TIP"]) if j > 1 else 1.0)
 			var a := TAU * float(i) / seg
-			v.append(Vector3(cos(a) * r, sin(a) * r, z))
-			uv.append(Vector2(float(i) / seg, f))
-	for j in rings + 1:
-		for i in seg:
-			var a := j * (seg + 1) + i
-			var b := a + seg + 1
-			idx.append_array([a, b, a + 1, a + 1, b, b + 1])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_TEX_UV] = uv
-	arr[Mesh.ARRAY_INDEX] = idx
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return m
+			return Vector3(cos(a) * rad, sin(a) * rad, z),
+		func(j: int, i: int) -> Vector2: return Vector2(float(i) / seg, minf(float(j), 1.0)), true)
+	fx.call("close_ring", r, ids[2], Vector2(0.5, 1.0))
+	r.call("smooth", [ids[0], ids[1]])
+	return r.call("mesh", ["uv"])
 
 
 ## The new system's there (Cosmos, built): the star's light floods in - once the

@@ -1,8 +1,7 @@
 extends RefCounted
 ## Nature as ECurve quad cages (design external/reports/ecurve_quads/design.md §3, §10 - track D5): the rocks (asteroids,
 ## the ring ice, the boulders on the ground), the mineral deposits, the veins' hologram and the plants (flora_ec.gd's
-## recorder) - built beside the old meshes and switched off until the user approves them (`on()`: the const USE_EC, the
-## Engine meta "nature_ec" over it - set live, the next builds take it).
+## recorder) - the game's own nature (no switch: the old meshes are gone).
 ## What's here, all plain data - any thread:
 ##   sphere_cage   - a lumpy ball (a rock, a deposit's lump): a quad cage over a cube or a rhombic dodecahedron, `k`
 ##                   faces along each base face's side, every point moved onto the surface `eval` gives; at level 1 each
@@ -19,8 +18,6 @@ const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
 
-## Off until the user has seen the sheets (design §9.4); Engine meta "nature_ec" over it, live.
-const USE_EC := false
 ## The layers a nature model may have (§10: rocks and flora one layer - "body").
 const LAYERS := [["body", "Body"]]
 ## The materials (ids "<family>.<name>"): the old shaders still draw the game's meshes (rock.gdshader, deposit.gdshader,
@@ -39,11 +36,6 @@ const CARVED_K := 4
 ## A deposit's lump: a cube's 6 faces each 2 x 2 at level 1 (192 triangles; the old 14 x 8 sphere: 224).
 const LUMP_BASE := "cube"
 const LUMP_K := 2
-
-
-## Whether nature is made as ECurve cages (USE_EC; the Engine meta "nature_ec" over it).
-static func on() -> bool:
-	return bool(Engine.get_meta("nature_ec", USE_EC))
 
 
 # --- balls ----------------------------------------------------------------------------------------------------------
@@ -232,6 +224,30 @@ static func mesh(o: Dictionary, opts := {}) -> Array:
 	if str(r.get("error", "")) != "":
 		push_error("nature_ec: %s: %s" % [o.get("id", "?"), r["error"]])
 	return [MESH.to_mesh(r["surfaces"]), r]
+
+
+## The game's chain of detail on a nature mesh (the mesher's own level LOD is one step: LodKit's automatic decimation gives
+## the rest - the user, 2026-12-10: game meshes always go through LOD). On the main thread LodKit.later (a worker makes it,
+## the surfaces swapped in a few frames on; `m` itself returned); on a worker the chain is made now and a mesh with it
+## returned (meta kept). Once per mesh.
+static func chain(m: ArrayMesh) -> ArrayMesh:
+	var surfaces: Array = []
+	for i in m.get_surface_count():
+		surfaces.append(m.surface_get_arrays(i))
+	if surfaces.is_empty():
+		return m
+	var LK: GDScript = load("res://scripts/world/models/lod_kit.gd")
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		LK.call("later", m, surfaces, MESH.FORMAT)
+		return m
+	var out := ArrayMesh.new()
+	for k in m.get_meta_list():
+		out.set_meta(k, m.get_meta(k))
+	for i in surfaces.size():
+		var lods: Dictionary = LK.call("lods", surfaces[i], MESH.FORMAT)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surfaces[i], [], lods, MESH.FORMAT)
+		out.surface_set_name(i, m.surface_get_name(i))
+	return out
 
 
 ## Mesher results (mesh_object's, object space) joined into one ArrayMesh, a surface a family: its LODs each piece's

@@ -11,7 +11,7 @@ extends RefCounted
 ## A key: the shape's name and numbers, "torso:hoof:14", "leg:hoof:hind:lo:8:0.1200:1.1450", "horn:spiral:8:0.80:0.04:1.00".
 
 const CACHE := 900               # shapes kept (a Morpheas slider drags through many)
-## The ECurve cages (track D6; off unless the Engine meta "creature_ec" says so): a shape's lofts made quad cages and
+## The ECurve cages (track D6, on since S4): a shape's lofts made quad cages and
 ## meshed by the shared mesher - the same five arrays out, and a sixth: its cages ([[ECO, Transform3D]...]).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
@@ -146,7 +146,7 @@ class Bin:
 ## (Any thread) The shape of `key`, made once. A key ending "|j": the shape riding a jaw (COLOR b 0 - the shader
 ## opens it about its hinge: a drakaina's lower jaw, its teeth, its tongue).
 static func shape(key: String) -> Array:
-	var ck := key + ("|ec" if CEC.on() else "")   # (cages or not: kept apart)
+	var ck := key
 	_lock.lock()
 	var a: Variant = _cache.get(ck)
 	_lock.unlock()
@@ -159,13 +159,6 @@ static func shape(key: String) -> Array:
 	_cache[ck] = out
 	_lock.unlock()
 	return out
-
-
-## (creature_ec.drop_caches) The shapes made let go: the next made as the cages' switch now says.
-static func ec_forget() -> void:
-	_lock.lock()
-	_cache.clear()
-	_lock.unlock()
 
 
 ## A copy of shape `src` marked as riding the jaw (its colours' b 0).
@@ -442,9 +435,8 @@ static func loft(secs: Array, sides: int, rows: int, o := {}) -> Array:
 			var t := idx[i + 1]
 			idx[i + 1] = idx[i + 2]
 			idx[i + 2] = t
-	if CEC.on():   # (a quad cage through its rings - the ends' fans and poles grid caps)
-		return CEC.shape([vs, ns, uvs, cols, idx], [[0, rows + 1, w]], {"name": "loft"})
-	return [vs, ns, uvs, cols, idx]
+	# (a quad cage through its rings - the ends' fans and poles grid caps)
+	return CEC.shape([vs, ns, uvs, cols, idx], [[0, rows + 1, w]], {"name": "loft"})
 
 
 ## An eye: the front of a ball (its pole +y - a: 1 there, 0.5 at its equator), u round the pole from its top (+z).
@@ -467,9 +459,7 @@ static func _eye(sides: int) -> Array:
 			if i > 0:
 				bin.idx.append_array([a, a + 1, a + w])
 			bin.idx.append_array([a + 1, a + w + 1, a + w])
-	if CEC.on():
-		return CEC.shape(bin.arrays(), [[0, rows + 1, w]], {"name": "eye"})
-	return bin.arrays()
+	return CEC.shape(bin.arrays(), [[0, rows + 1, w]], {"name": "eye"})
 
 
 ## A serpent's body (`bx` wide, `by` deep, `bz` long - at its true size: its coils keep their round), lying on the

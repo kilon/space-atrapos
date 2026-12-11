@@ -6,7 +6,7 @@ extends "res://scripts/editor/mesh/curve/ct_pick.gd"
 ## Gestures: a left drag on the selection moves it, a right drag turns it, both buttons scale it; a right-click
 ## without a drag cancels; a left click selects (Shift: adds / takes off; Alt: a loop); a drag from the object off
 ## the selection draws a box; a double-click on already-selected faces extrudes them (drag; one undo step) - on others
-## it only selects; on empty space it's back to Object mode.
+## it only selects; on empty space it's back to Object mode. The knife (K, Shift+K through): its own section at the end.
 
 const DRAG_PX := 5.0
 
@@ -17,6 +17,8 @@ const DRAG_PX := 5.0
 func view_input(e: InputEvent) -> bool:
 	if ed == null or ed.view == null or ed.view.cam == null:
 		return false
+	if has_meta("knife"):
+		return _knife_input(e)
 	var mm := e as InputEventMouseMotion
 	var mb := e as InputEventMouseButton
 	if not op.is_empty():
@@ -175,6 +177,10 @@ func _cut_edge(o: Dictionary, s: Dictionary) -> Vector2i:
 ## confirms, one undo step); on anything else it only selects (its first click did); on empty space - Object mode.
 func double_click(at: Vector2) -> bool:
 	_drag = {}
+	if has_meta("knife"):
+		knife_click(at, not Input.is_key_pressed(KEY_CTRL))   # (the knife: a double-click places its last point and cuts)
+		knife_confirm()
+		return true
 	var h := edit_hit(at, 2 if ec_kind == 2 or ec_kind == 3 else ec_kind)
 	if h.is_empty():
 		var any := edit_hit(at, 3)
@@ -196,6 +202,8 @@ func double_click(at: Vector2) -> bool:
 func key(k: InputEventKey) -> bool:
 	if not k.pressed:
 		return false
+	if has_meta("knife"):
+		return knife_key(k)
 	if not op.is_empty():
 		match k.keycode:
 			KEY_ESCAPE:
@@ -962,3 +970,272 @@ func _put_states(states: Array) -> void:
 func apply_eco(n: MeshInstance3D, o: Dictionary, name: String, new_sel: Variant = null) -> void:
 	var s := sel_of(n)
 	commit(name, [[n, eco_of(n), o, s, new_sel if new_sel is Dictionary else s]])
+
+
+# --- the knife (K; Shift+K right through) ---------------------------------------------------------------------------
+# Brought back 2026-12-10 (the user: "add a knife tool as well for all select modes but the knife tools only produces quad
+# faces, no ngons or triangles, generate those quads automatically, bring back the old workflow for the knife tool"): the
+# old gestures - K starts it (Shift+K: right through - the back cut too), a left click places a point on the surface
+# (snapped onto a vertex, an edge's middle, anywhere along an edge, a face's middle; Ctrl: where it's clicked), the cut
+# to come drawn on to the mouse, Backspace takes the last point back, Enter / Space (or a double-click) cuts, a right
+# click / Esc stops. In every select mode. The cut: ops/knife.gd (quads only - the golden rule), one undo step.
+# Its state: the meta "knife" (the pointer a knife meanwhile - MeshEditor.knife_cursor): {through, node, clicks:
+# [{node, spec, pos (object space), eye (object space), kind}], snap (knife_point's under the mouse), mouse}.
+
+## The knife started on the edited objects (`through`: the faces behind cut too).
+func begin_knife(through := false) -> void:
+	if not ec_edit or edit_nodes().is_empty():
+		ed._say("Knife: Edit mode only - pick an ECurve object and press Tab first.")
+		return
+	if not op.is_empty():
+		cancel_op()
+	set_meta("knife", {"through": through, "node": null, "clicks": [], "snap": {}, "mouse": ed._mouse})
+	_knife_hint()
+	ed._say("Knife%s: click points across the surface - Enter or Space cuts, Backspace takes one back, right-click or Esc stops." % (" (through)" if through else ""))
+	if layer:
+		layer.queue_redraw()
+
+
+func _knife_hint() -> void:
+	if ed == null or ed.view == null or not has_meta("knife"):
+		return
+	var kn: Dictionary = get_meta("knife")
+	ed.view.hint = "Knife%s  %d point%s   (click: a point - Ctrl: no snapping · Enter / Space: cut · Backspace: back · right-click / Esc: stop)" % [
+		" through" if bool(kn["through"]) else "", (kn["clicks"] as Array).size(), "" if (kn["clicks"] as Array).size() == 1 else "s"]
+
+
+func knife_stop() -> void:
+	if has_meta("knife"):
+		remove_meta("knife")
+	if ed != null and ed.view != null:
+		ed.view.hint = ""
+	if layer:
+		layer.queue_redraw()
+
+
+func knife_back() -> void:
+	if not has_meta("knife"):
+		return
+	var kn: Dictionary = get_meta("knife")
+	var cl: Array = kn["clicks"]
+	if not cl.is_empty():
+		cl.pop_back()
+	if cl.is_empty():
+		kn["node"] = null
+	_knife_hint()
+	if layer:
+		layer.queue_redraw()
+
+
+## The cut made through the placed points (ops/knife.gd) - one undo step; the knife ends, cut or not.
+func knife_confirm() -> void:
+	if not has_meta("knife"):
+		return
+	var kn: Dictionary = get_meta("knife")
+	var n: Variant = kn["node"]
+	var cl: Array = kn["clicks"]
+	if n == null or not is_instance_valid(n) or cl.size() < 2:
+		ed._say("Knife: place two points or more on an ECurve object (Esc: stop).")
+		return
+	knife_stop()
+	var path: Array = cl.map(func(c): var s: Dictionary = (c["spec"] as Dictionary).duplicate(); s["eye"] = c["eye"]; return s)
+	var o := eco_of(n)
+	var r: Dictionary = op_script("knife").run(o, sel_of(n), {"path": path, "through": bool(kn["through"])})
+	if str(r.get("error", "")) != "":
+		ed._say(str(r["error"]))
+		return
+	var no: Dictionary = r["o"]
+	apply_eco(n, no, "Knife", r.get("sel"))
+	ed._say("Knife: %d new vertices, %d faces (%d before) - all quads." % [(no["p"] as PackedVector3Array).size() - (o["p"] as PackedVector3Array).size(),
+		ECO.face_count(no), ECO.face_count(o)])
+
+
+## The knife's keys: Esc stops, Enter / Space cut, Backspace takes a point back, K / Shift+K: through off / on. True: taken.
+func knife_key(k: InputEventKey) -> bool:
+	if not ec_edit:
+		knife_stop()
+		return false
+	match k.keycode:
+		KEY_ESCAPE:
+			knife_stop()
+			ed._say("Knife: stopped.")
+			return true
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			knife_confirm()
+			return true
+		KEY_BACKSPACE:
+			knife_back()
+			return true
+	if Keybinds.pressed(k, "ec_knife") or Keybinds.pressed(k, "ec_knife_through"):
+		(get_meta("knife") as Dictionary)["through"] = Keybinds.pressed(k, "ec_knife_through")
+		_knife_hint()
+		return true
+	return false
+
+
+## The knife's mouse: a left click places a point (the first picks the object), moving shows what it would snap to and
+## the cut to come; a right click stops; the wheel and the middle button are the view's.
+func _knife_input(e: InputEvent) -> bool:
+	if not ec_edit:
+		knife_stop()
+		return false
+	var kn: Dictionary = get_meta("knife")
+	var mm := e as InputEventMouseMotion
+	if mm:
+		kn["mouse"] = mm.position
+		kn["snap"] = knife_point(mm.position, kn["node"], not mm.ctrl_pressed)
+		if layer:
+			layer.queue_redraw()
+		return false   # (the view still turns with its buttons)
+	var mb := e as InputEventMouseButton
+	if mb == null or mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_MIDDLE]:
+		return false
+	if not mb.pressed:
+		return mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]
+	if mb.button_index == MOUSE_BUTTON_RIGHT:
+		knife_stop()
+		ed._say("Knife: stopped.")
+		return true
+	if mb.button_index != MOUSE_BUTTON_LEFT or mb.alt_pressed:
+		return false
+	knife_click(mb.position, not mb.ctrl_pressed)
+	return true
+
+
+## A point placed where `at` is (`snap`: onto what's near).
+func knife_click(at: Vector2, snap := true) -> void:
+	if not has_meta("knife"):
+		return
+	var kn: Dictionary = get_meta("knife")
+	var c := knife_point(at, kn["node"], snap)
+	if c.is_empty():
+		ed._say("Knife: click on an edited ECurve object's surface.")
+		return
+	if kn["node"] != null and c["node"] != kn["node"]:
+		ed._say("Knife: the cut stays on one object (%s)." % (kn["node"] as Node).name)
+		return
+	kn["node"] = c["node"]
+	var cl: Array = kn["clicks"]
+	if not cl.is_empty() and (cl[cl.size() - 1]["spec"] as Dictionary) == (c["spec"] as Dictionary):
+		return   # (the same point again)
+	cl.append(c)
+	_knife_hint()
+	if layer:
+		layer.queue_redraw()
+
+
+## The knife's point under screen point `at` on object `node` (null: any edited one): {node, spec (ops/knife.gd's path
+## point: {v} / {e, t} / {f, uv}), pos (object space), world, eye (where it's seen from, object space), kind ("vertex" /
+## "mid" / "edge" / "centre" / "face"), lit (world points to light: the vertex, or the edge)} - {} none. `snap`: a vertex
+## within reach first, then an edge (its middle within 0.6 of the reach), then the face (its middle within reach).
+func knife_point(at: Vector2, node: Variant = null, snap := true) -> Dictionary:
+	if ed == null or ed.view == null or ed.view.cam == null:
+		return {}
+	var KN: GDScript = op_script("knife")
+	var view = ed.view
+	var fits := func(h: Dictionary) -> bool:
+		return not h.is_empty() and (node == null or h["node"] == node) and not locked(h["node"])
+	var n: MeshInstance3D = null
+	var spec := {}
+	var kind := ""
+	var lit := PackedVector3Array()
+	if snap:
+		var hv := edit_hit(at, 0)
+		if fits.call(hv):
+			n = hv["node"]
+			spec = {"v": int(hv["i"])}
+			kind = "vertex"
+		else:
+			var he := edit_hit(at, 1)
+			if fits.call(he):
+				n = he["node"]
+				var k: Vector2i = he["e"]
+				var o := eco_of(n)
+				var g := n.global_transform
+				var pts := ECC.sample(ECC.of(o, k.x, k.y), (o["p"] as PackedVector3Array)[k.x], (o["p"] as PackedVector3Array)[k.y], 32)
+				var best := INF
+				var x := 0.5
+				for j in pts.size() - 1:
+					if view.behind(g * pts[j]) or view.behind(g * pts[j + 1]):
+						continue
+					var sa: Vector2 = view.project(g * pts[j])
+					var sb: Vector2 = view.project(g * pts[j + 1])
+					var q := Geometry2D.get_closest_point_to_segment(at, sa, sb)
+					if q.distance_to(at) < best:
+						best = q.distance_to(at)
+						x = (j + clampf(sa.distance_to(q) / maxf(sa.distance_to(sb), 1e-6), 0.0, 1.0)) / 32.0
+				for j in pts.size():
+					lit.append(g * pts[j])
+				kind = "edge"
+				var wm: Vector3 = g * KN.edge_at(o, k.x, k.y, 0.5)
+				if not view.behind(wm) and (view.project(wm) as Vector2).distance_to(at) < SNAP_PX * 0.6:
+					x = 0.5
+					kind = "mid"
+				if x <= 0.02 or x >= 0.98:
+					spec = {"v": k.x if x < 0.5 else k.y}
+					kind = "vertex"
+					lit = PackedVector3Array()
+				else:
+					spec = {"e": k, "t": x}
+	if n == null:
+		var hf := edit_hit(at, 2)
+		if not fits.call(hf):
+			return {}
+		n = hf["node"]
+		var fi := int(hf["i"])
+		var uv := _knife_uv(n, fi, at)
+		kind = "face"
+		if snap:
+			var wc: Vector3 = n.global_transform * KN.coons(eco_of(n), fi, Vector2(0.5, 0.5))
+			if not view.behind(wc) and (view.project(wc) as Vector2).distance_to(at) < POINT_PX:
+				uv = Vector2(0.5, 0.5)
+				kind = "centre"
+		spec = {"f": fi, "uv": uv}
+	var o2 := eco_of(n)
+	var pos: Vector3
+	if spec.has("v"):
+		pos = (o2["p"] as PackedVector3Array)[int(spec["v"])]
+	elif spec.has("e"):
+		pos = KN.edge_at(o2, (spec["e"] as Vector2i).x, (spec["e"] as Vector2i).y, float(spec["t"]))
+	else:
+		pos = KN.coons(o2, int(spec["f"]), spec["uv"])
+	var gt := n.global_transform
+	var world := gt * pos
+	if kind == "vertex":
+		lit = PackedVector3Array([world])
+	var cam: Camera3D = view.cam
+	var weye: Vector3 = world + cam.global_basis.z * 1e4 if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else cam.global_position
+	return {"node": n, "spec": spec, "pos": pos, "world": world, "eye": gt.affine_inverse() * weye, "kind": kind, "lit": lit}
+
+
+## Where on face fi's patch the screen point `at` is: (u, v), found by Newton's steps on the screen from the nearest of
+## a 5 x 5 grid's points.
+func _knife_uv(n: MeshInstance3D, fi: int, at: Vector2) -> Vector2:
+	var KN: GDScript = op_script("knife")
+	var view = ed.view
+	var o := eco_of(n)
+	var g := n.global_transform
+	var scr := func(uv: Vector2) -> Vector2:
+		return view.project(g * KN.coons(o, fi, uv))
+	var uv := Vector2(0.5, 0.5)
+	var bd := INF
+	for i in 5:
+		for j in 5:
+			var t := Vector2((i + 0.5) / 5.0, (j + 0.5) / 5.0)
+			var d: float = (scr.call(t) as Vector2).distance_to(at)
+			if d < bd:
+				bd = d
+				uv = t
+	for it in 8:
+		var s0: Vector2 = scr.call(uv)
+		var r := at - s0
+		if r.length() < 0.25:
+			break
+		var h := 1e-3
+		var su: Vector2 = ((scr.call(uv + Vector2(h, 0.0)) as Vector2) - s0) / h
+		var sv: Vector2 = ((scr.call(uv + Vector2(0.0, h)) as Vector2) - s0) / h
+		var det := su.cross(sv)
+		if absf(det) < 1e-9:
+			break
+		uv = (uv + Vector2(r.cross(sv) / det, su.cross(r) / det)).clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))
+	return uv

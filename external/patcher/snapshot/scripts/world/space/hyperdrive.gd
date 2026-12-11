@@ -32,7 +32,7 @@ var to := ""                     # (the star it's charging for)
 var t := 0.0
 var _hum: AudioStreamPlayer
 static var _flash_mat: ShaderMaterial
-static var _flash_mesh: QuadMesh
+static var _flash_mesh: Mesh
 
 
 func _ready() -> void:
@@ -261,8 +261,7 @@ func npc_flash(at: Vector3, fwd: Vector3, size: float) -> void:
 	if _flash_mat == null:
 		_flash_mat = ShaderMaterial.new()
 		_flash_mat.shader = load(FLASH_SHADER)
-		_flash_mesh = QuadMesh.new()
-		_flash_mesh.size = Vector2(2, 2)
+		_flash_mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2(2, 2))   # (a level-0 quad object)
 	var m := MeshInstance3D.new()
 	m.mesh = _flash_mesh
 	m.material_override = _flash_mat

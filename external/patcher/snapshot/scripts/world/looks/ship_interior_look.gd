@@ -23,7 +23,7 @@ const PROPS_FROM := "res://scripts/world/models/minoan_ship.gd"
 ## The port's containers (preloaded - with this script, on the main thread: a load() on a worker building a hold could
 ## wait on the main thread while it waits on the worker, freeing the scene - a deadlock; edits still reach it live).
 const CONTAINER_LOOK := preload("res://scripts/world/looks/container_look.gd")
-## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the shell "body", each room a layer of its own
+## As ECurve quad cages (station_ec.gd - track S2, always): the shell "body", each room a layer of its own
 ## ("part:rooms#bridge"...); the layout - decks, stair, lift, blocks - the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 

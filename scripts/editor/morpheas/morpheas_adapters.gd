@@ -191,6 +191,22 @@ static func _ec_look(s: GDScript, c: Dictionary) -> Dictionary:
 	return out
 
 
+## Whether an asset opens as the family's own spline cages (every family is built as cages in the game since S1-S8; the
+## Engine meta "morpheas_auto_cage" false keeps the generator's plain parts - the tests of the generic preview).
+static func cage_wanted() -> bool:
+	return bool(Engine.get_meta("morpheas_auto_cage", true))
+
+
+## A look's own ECurve model (its result `d` key "model", made by its family's cage recorder) as the asset's result - the
+## asset opens as its cages - or {} (no model, or the plain parts asked for): the caller goes on with its surfaces.
+static func model_result(d: Variant, size: float, note := "") -> Dictionary:
+	if not cage_wanted() or not d is Dictionary or not (d as Dictionary).get("model") is Dictionary:
+		return {}
+	if str(((d as Dictionary)["model"] as Dictionary).get("format", "")) != "ecm":
+		return {}
+	return {"model": d["model"], "size": size, "note": note}
+
+
 # --- The builds (workers) ----------------------------------------------------------------
 
 static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
@@ -224,8 +240,6 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 		var list: Array = (by[id] as Array).filter(func(a): return not (a as Array).is_empty() and not (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty())
 		if not list.is_empty():
 			sf.append({"arrays": ShipKit.joined(list), "material": "hull:" + emp, "name": AssetParts.label_of(k.get("PARTS", []), str(id)), "part": str(id)})
-			if ((dz["lay"] as Dictionary).get("gen", {}) as Dictionary).has(id):   # (what the generator made it of: Tab's spline cage)
-				sf.back()["gen"] = dz["lay"]["gen"][id]
 	if not (dz["glass"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		sf.append({"arrays": dz["glass"], "material": "glass", "name": "Glass", "part": "cockpit"})
 	var n := (dz["full"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
@@ -303,7 +317,9 @@ static func _monster(s: GDScript, c: Dictionary) -> Dictionary:
 	var labels := {}
 	for pt in k.get("PARTS", []):
 		labels[str(pt[0])] = str(pt[1])
-	var by: Dictionary = body.call("by_part")
+	var by: Dictionary = body.call("by_part")   # (its cages made: its meta "ec")
+	if MorpheasAdapters.cage_wanted():   # (opens as the kit's spline cages - creature_ec: a layer a part)
+		return {"model": body.call("ec_model", kind), "size": L * 0.6, "note": "%s, %d m" % [str(info.get("name", kind)), int(L)]}
 	var sf: Array = []
 	var boxes := {}
 	for id: String in by:
@@ -416,7 +432,28 @@ static func _town(s: GDScript, c: Dictionary) -> Dictionary:
 	for id: String in by:
 		if id != "ground" and not joined.has(id) and feet.has(id):
 			joints.append(["ground", id, feet[id], Vector3.UP, Vector3(1, 0, 0)])
+	if cage_wanted():   # (opens as the town's spline cages - town_ec: a layer a part, the building shader's slots)
+		var tm := _town_cages(sf, emp)
+		if not tm.is_empty():
+			return {"model": tm, "size": half + 90.0}
 	return {"surfaces": sf, "joints": joints, "size": half + 90.0}
+
+
+## A town's parts' arrays (surfaces `sf`) as one ECM of cages (TownEC.cages: rings of the fewest points, level-0 flat
+## quads; a layer a part), or {} when nothing converts.
+static func _town_cages(sf: Array, _emp: String) -> Dictionary:
+	var TE: GDScript = load("res://scripts/world/life/town_ec.gd")
+	var objs: Array = []
+	for f: Dictionary in sf:
+		var pid := str(f.get("part", ""))
+		var arr: Variant = f.get("arrays")
+		if not arr is Array or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			continue
+		var lid := "part:" + pid if pid != "ground" else "body"
+		var r: Dictionary = TE.cages(arr, [], {"name": pid.validate_node_name(), "threads": false, "game": true,
+			"layer_of": func(_p: String) -> String: return lid, "object_of": func(_p: String) -> String: return pid.replace("#", "_")})
+		objs.append_array(r["objects"])
+	return TE.call("model", objs, "town") if not objs.is_empty() else {}
 
 
 ## A ground of its own for the bridges: a river `river` m wide between banks `banks` m high

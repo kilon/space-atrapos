@@ -291,7 +291,7 @@ static func make(p: Dictionary, radius: float, empire: String, seed: int, way: A
 	arr[Mesh.ARRAY_NORMAL] = nn
 	arr[Mesh.ARRAY_COLOR] = b.c
 	arr[Mesh.ARRAY_INDEX] = b.ix
-	arr = load("res://scripts/world/life/town_ec.gd").look_arrays(arr, {}, "harbour")   # (as ECurve cages when CosmosTown.use_ec - track D3)
+	arr = load("res://scripts/world/life/town_ec.gd").look_arrays(arr, {}, "harbour")   # (as ECurve cages - town_ec.gd)
 	return {"arrays": arr, "solids": b.solids, "cranes": cranes, "lamps": lamps, "tris": (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3}
 
 

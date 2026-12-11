@@ -11,7 +11,7 @@ extends RefCounted
 
 
 ## Its properties (AssetProps: Morpheas's sliders - their defaults the field as the game lays it).
-## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): each pad, beacon and the tower a layer of its own
+## As ECurve quad cages (station_ec.gd - track S2, always): each pad, beacon and the tower a layer of its own
 ## (the output's "ecm"); the lamps' quads recorded too (`lamps()`); solids, joints the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PROPS := [
@@ -360,7 +360,7 @@ static func _to(sub: Callable, tl: Array, at: Vector3, id: String, parent: Strin
 ## lamp layers "part:<id>") - its arrays then the cages' meshed.
 static func lamps(ec: Variant = null) -> _Lamps:
 	var l := _Lamps.new()
-	if SEC.on() if ec == null else bool(ec):
+	if ec == null or bool(ec):
 		l.set_meta("ec", SEC.mesher("lamps", false, true))
 	return l
 

@@ -1,11 +1,10 @@
 extends RefCounted
-## The stations, their ports, the ships' insides and the landing fields as ECurve quad cages (design §3.3, §10 - track
-## D2), beside the old builds and switched off until the user approves them: `on()` (USE_EC; the Engine meta
-## "station_ec" over it, settable live - `set_on(true)`: the next builds are cages, what's standing stays).
-## Every look of the family draws through EmpireKit.Mesher; `mesher(part)` gives one - ship_ec.gd's `Rec` (the ships'
-## recorder: every primitive recorded as quad faces of ECurve objects, all neutral, then meshed by the shared ECurve
-## mesher into the very arrays the old Mesher gave) when it's on, the old Mesher when it's off. So every contract the
-## game reads - pads, lifts, the solid parts (push_out / cam_hit), docking, rooms, doors, collision, sockets and joints
+## The stations, their ports, the ships' insides and the landing fields as spline cages (track S2 - always: the switch
+## "station_ec" is gone, 2026-12-10). Every look of the family draws through EmpireKit.Mesher; `mesher(part)` gives one -
+## ship_cage.gd's `Rec` (the ships' recorder: rings of 8 on arcs, sharp creases, poles as 2 x 2 grids, flat faces in a
+## "flat" object at level 0, then meshed by the shared ECurve mesher into the very arrays the old Mesher gave, at
+## ship_cage.GAME_LEVEL for the game). Only a split build (Morpheas's pieces cut by triangle) asks the plain Mesher
+## (`ec` false). So every contract the game reads - pads, lifts, the solid parts (push_out / cam_hit), docking, rooms, doors, collision, sockets and joints
 ## - is the same data as before: only how the drawn mesh is made changes.
 ## Layers (§10): "body" the station's core (its hub) / a room-less shell, "part:<module>#n" each module, ring, arm,
 ## platform, pad, port...; the insides "part:rooms#<name>" one a room (the shell its own "body"); "glass".
@@ -14,10 +13,10 @@ extends RefCounted
 ## Plain data; any thread. No class_name (loaded by path - live code).
 
 const SHIP_EC := preload("res://scripts/world/models/ship_ec.gd")
+const CAGE := preload("res://scripts/world/models/ship_cage.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 
-const USE_EC := false
 ## The layers a station's, a port's, an interior's or a landing field's model may have (§10: "the kit checks that
 ## every layer the build uses is listed"): ids, a trailing "*" any instance.
 const LAYERS := [["body", "Body"], ["glass", "Glass"],
@@ -32,21 +31,13 @@ const LAYERS := [["body", "Body"], ["glass", "Glass"],
 	["part:gate*", "Gate"], ["part:beacons*", "Beacons"], ["part:masts*", "Masts"], ["part:tower*", "Tower"], ["part:markings*", "Markings"], ["part:cockpit*", "Cockpit"], ["part:cargo*", "Cargo"], ["part:lift*", "Lift"], ["part:door*", "Door"], ["part:", "Other parts"]]
 
 
-## Whether new stations, ports, insides and fields are made as ECurve cages (USE_EC; the Engine meta over it).
-static func on() -> bool:
-	return bool(Engine.get_meta("station_ec", USE_EC))
-
-
-## Switched on or off for the next builds (live: what's built stays; CosmosStation.rebuild remakes a station).
-static func set_on(v: bool) -> void:
-	Engine.set_meta("station_ec", v)   # (the shared small meshes kept - "station_ec_meshes": only the cages' own)
-
-
-## A Mesher for part `part` ("body" / "hull" / "": the body layer): a recorder of quads when on() (or `ec` says so).
+## A Mesher for part `part` ("body" / "hull" / "": the body layer): a cage recorder - the plain Mesher only when `ec` is false
+## (a split build: Morpheas's pieces cut by triangle).
 static func mesher(part := "body", glass := false, ec: Variant = null) -> EmpireKit.Mesher:
-	if not (on() if ec == null else bool(ec)):
+	if ec != null and not bool(ec):
 		return EmpireKit.Mesher.new()
 	var r: EmpireKit.Mesher = StRec.new(glass)
+	r.set_meta("mesh_level", CAGE.GAME_LEVEL)   # (the game's meshes: LodKit decimates them from there)
 	r.call("ec_part", part)
 	return r
 
@@ -148,7 +139,7 @@ static func stats(recs: Array) -> Dictionary:
 
 # --- small shared meshes (a pad's deck, its markings, a gateway's stones, the shutters' slats) ----------------------
 
-## A box `s` (its middle at the origin) as a mesh: a BoxMesh (off), a 6-quad cage meshed (on); one a size, kept for
+## A box `s` (its middle at the origin) as a mesh: a 6-quad cage meshed; one a size, kept for
 ## the run on the main thread (Engine meta "station_ec_meshes").
 static func box_mesh(s: Vector3) -> Mesh:
 	return _kept("box|%s" % s, func() -> EmpireKit.Mesher:
@@ -173,10 +164,10 @@ static func quad_mesh(size: Vector2) -> Mesh:
 		return m)
 
 
-## `make` (-> Mesh) made once a `key` when the cages are on (kept for the run on the main thread: a lift's platform,
-## a door, its leaves - a cage costs ~10x the old mesh to make); off: made every time, as before.
+## `make` (-> Mesh) made once a `key` (kept for the run on the main thread: a lift's platform, a door, its leaves - a
+## cage costs ~10x the old mesh to make); off the main thread: made every time.
 static func cached(key: String, make: Callable) -> Mesh:
-	if not on() or OS.get_thread_caller_id() != OS.get_main_thread_id():
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		return make.call()
 	var cache: Dictionary = Engine.get_meta("station_ec_meshes", {})
 	if not cache.has(key):
@@ -204,10 +195,40 @@ static func _kept(key: String, make: Callable) -> Mesh:
 	return mesh
 
 
-## The stations' recorder: ship_ec.gd's Rec, its parts' loose objects kept to ~1200 faces each, and a concave outline's slab (a palace's horns of consecration) drawn as
+## The stations' recorder: ship_cage.gd's Rec, its parts' loose objects kept to ~1200 faces each, and a concave outline's slab (a palace's horns of consecration) drawn as
 ## its triangulation's triangles paired into convex quads (one face each; a triangle left over 3 quads) - not every
 ## triangle 3 quads: about a quarter of the faces.
-class StRec extends SHIP_EC.Rec:
+const BUDGET_FACES := 6000
+
+class StRec extends "res://scripts/world/models/ship_cage.gd".Rec:
+	## Every object meshed - one after another when this runs on a worker (a station's bake, the insides' dress: a Jobs task waiting
+	## on a group of its own inside the pool starved it - the first Cosmos build never ended); on the main thread, over the workers.
+	func _mesh_objects() -> void:
+		if OS.get_thread_caller_id() == OS.get_main_thread_id():
+			super._mesh_objects()
+			return
+		var res: Array = []
+		res.resize(objs.size())
+		set_meta("res", res)
+		var salt := _salt()
+		for oi in objs.size():
+			if not (objs[oi]["f"] as PackedInt32Array).is_empty():
+				_mesh_one(oi, res, salt)
+
+	## The game's level for a level-2 object: ship_cage.GAME_LEVEL, but a huge build (a palace station: > BUDGET_FACES
+	## level-2 faces in all) one level lower - its LodKit chain took minutes at 360k vertices.
+	func _mesh_level(o: Dictionary) -> int:
+		var lv := super._mesh_level(o)
+		if lv < 1:
+			return lv
+		if not has_meta("l2_faces"):
+			var n := 0
+			for q: Dictionary in objs:
+				if int(q.get("level", 0)) == 2:
+					n += (q["f"] as PackedInt32Array).size() / 4
+			set_meta("l2_faces", n)
+		return lv - 1 if int(get_meta("l2_faces")) > BUDGET_FACES else lv
+
 	## A new group; a part's loose object past ~1200 faces closed - the next its own (the objects meshed a worker each:
 	## a palace's sections no longer one long task).
 	func ec_group() -> void:

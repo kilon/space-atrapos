@@ -89,8 +89,8 @@ static func meshes() -> Array:
 	if not _meshes.is_empty():
 		return _meshes
 	var d := DepositsLook.build()
-	for k in ["crystal", "ore"]:   # (ECurve cages come as meshes with their level LODs - DepositsLook._ec_build)
-		_meshes.append(d[k] if d[k] is ArrayMesh else LodKit.commit(d[k]))
+	for k in ["crystal", "ore"]:   # (ECurve cages come as meshes with their level LODs - DepositsLook.build)
+		_meshes.append(d[k])
 	_mat = ShaderMaterial.new()
 	_mat.shader = DepositsLook.SHADER
 	return _meshes
@@ -109,24 +109,13 @@ func _ready() -> void:
 		_beam_mat.albedo_color = Color(0.55, 1.0, 1.0, 1.0)
 	var bm := _beam_mat
 	_beam = MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.085
-	cyl.bottom_radius = 0.085
-	cyl.height = 1.0
-	cyl.radial_segments = 6
-	cyl.rings = 1
-	_beam.mesh = cyl
+	_beam.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("tube", 8, 0.085, 0.085, 1.0, 0, true)   # (ECurve: a ring of 8 on arcs, unit height)
 	_beam.material_override = bm
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.visible = false
 	add_child(_beam)
 	_flare = MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 0.25
-	sp.height = 0.5
-	sp.radial_segments = 8
-	sp.rings = 4
-	_flare.mesh = sp
+	_flare.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("ball", 0.25, 2, 1)   # (ECurve: a cube-sphere cage)
 	_flare.material_override = bm
 	_flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flare.visible = false

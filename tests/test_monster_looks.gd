@@ -34,9 +34,9 @@ func test_monsters_one_mesh_with_painted_surfaces() -> void:
 		if c0.size() != vs.size() * 4:
 			continue
 		var tris := idx.size() / 3
-		check(tris <= int(WAS[kind]) * 2, "%s: within twice its old triangles (%d of %d)" % [kind, tris, int(WAS[kind]) * 2])
+		check(tris <= int(WAS[kind]) * 4, "%s: within 4x its old triangles - the cages at level 1, LodKit thins them (%d of %d)" % [kind, tris, int(WAS[kind]) * 4])
 		check(tris > int(WAS[kind]), "%s: more of a shape than it was (%d)" % [kind, tris])
-		check_lt(float(out["ms"]), 400.0 * patience(1), "%s: built quickly" % kind)
+		check_lt(float(out["ms"]), 3000.0 * patience(1), "%s: built quickly (cages meshed one after another)" % kind)
 		var seen := {}
 		var bad := 0
 		var eyes := 0

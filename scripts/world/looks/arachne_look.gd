@@ -16,7 +16,7 @@ extends RefCounted
 ## Edited live in Morpheas (Planets > Arachne).
 
 const SHADER := preload("res://shaders/world/arachne.gdshader")
-## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+## The ECurve cages (track D6, on since S4: creature_ec.gd).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const GLOW_SHADER := preload("res://shaders/world/arachne_glow.gdshader")
 const ACID_SHADER := preload("res://shaders/world/arachne_acid.gdshader")
@@ -571,8 +571,8 @@ class Mesher:
 		a[Mesh.ARRAY_TEX_UV] = uv
 		a[Mesh.ARRAY_TEX_UV2] = uv2
 		a[Mesh.ARRAY_INDEX] = ix
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages - made once: its meta "ec")
-			if not has_meta("ec"):
-				preload("res://scripts/world/life/creature_ec.gd").cage_part(self, {"mat": "creature.arachne", "name": "silk"}, a)
-			return get_meta("ec")["arrays"]
+		# (as ECurve cages - made once: its meta "ec")
+		if not has_meta("ec"):
+			preload("res://scripts/world/life/creature_ec.gd").cage_part(self, {"mat": "creature.arachne", "name": "silk"}, a)
+		return get_meta("ec")["arrays"]
 		return a

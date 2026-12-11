@@ -497,28 +497,21 @@ func _nozzles(nz: Array) -> void:
 	for e: Array in nz:
 		var r := float(e[3])
 		var g := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE * r * 2.4
-		g.mesh = q
+		g.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2.ONE * r * 2.4)   # (a level-0 quad object)
 		g.material_override = _engine_mat(true)
 		g.position = Vector3(float(e[0]), float(e[1]), float(e[2]) - 0.2)
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_hull.add_child(g)
 		_glows.append(g)
-		var c := CylinderMesh.new()
-		c.top_radius = r * 0.75
-		c.bottom_radius = 0.1
-		c.height = 16.0 * r / MinoanShip.NACELLE_R
-		c.radial_segments = 12
-		c.rings = 1
+		var plume_h := 16.0 * r / MinoanShip.NACELLE_R
 		var holder := Node3D.new()
 		holder.position = Vector3(float(e[0]), float(e[1]), float(e[2]) - 0.3)
 		_hull.add_child(holder)
 		var p := MeshInstance3D.new()
-		p.mesh = c
+		p.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("tube", 8, r * 0.75, 0.1, plume_h, 1, true)   # (ECurve: a ring of 8 on arcs)
 		p.material_override = _engine_mat(false)
 		p.rotation.x = -PI * 0.5
-		p.position = Vector3(0, 0, c.height * 0.5)
+		p.position = Vector3(0, 0, plume_h * 0.5)
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(p)
 		holder.set_meta("mesh", p)     # (the plume's instance parameter lives on the mesh)

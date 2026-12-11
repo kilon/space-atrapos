@@ -1,7 +1,7 @@
 extends RefCounted
-## The effects' meshes as ECurve quad cages (design §13 - track D8), beside the old code and switched OFF until the
-## user approves them: USE_EC, with the Engine meta "fx_ec" over it (`set_on(b)` - live: the shared meshes are made
-## again on their next ask; the tests, the sheets).
+## The effects' meshes as ECurve quad cages (design §13 - track D8; always, since S7 2026-12-11: the old mesh code and
+## the switch "fx_ec" are gone). Cones, tubes and spheres are the fewest points: rings of 8 on arcs (Catmull-Rom AUTO
+## smooth edges - `Rec.smooth`), cards and strips flat quads at level 0.
 ## Every mesh an effect draws - a glow's card, a lightning ribbon, a star's body, the Aegis dome, a twister's funnel, a
 ## plume's cone, the hyperspace tube, a rain streak, a debris shard, the far trees' impostor cards - is one ECurve
 ## object here (quads only, every object neutral, no booleans), meshed by the one shared mesher (ec_mesher.gd) into the
@@ -19,8 +19,6 @@ const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const EK := preload("res://scripts/world/ecurve/ec_kit.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
 
-const USE_EC := false
-const META := "fx_ec"
 const RAIL := 2e-5      # a camera-facing ribbon's cage: its sides this far from its middle (x its length unit)
 const TIP := 1e-3       # a cone's tip: a ring this wide (x its radius), closed by a grid cap
 
@@ -31,27 +29,11 @@ static var _shared := {}
 static var _lock := Mutex.new()
 
 
-## Whether the effects' meshes are ECurve cages (USE_EC; the Engine meta "fx_ec" over it).
-static func on() -> bool:
-	return bool(Engine.get_meta(META, USE_EC))
-
-
-## Switched on or off for what's made next (the shared meshes made again on their next ask).
-static func set_on(b: bool) -> void:
-	Engine.set_meta(META, b)
-	clear()
-
-
 ## Every shared mesh forgotten (made again when next asked).
 static func clear() -> void:
 	_lock.lock()
 	_shared.clear()
 	_lock.unlock()
-
-
-## A cache key's tail for what's made now ("|ec" when cages).
-static func tag() -> String:
-	return "|ec" if on() else ""
 
 
 ## One shared thing a key: made by `make` the first time (outside the lock: two at once may both make it, one kept).
@@ -174,6 +156,22 @@ class Rec extends RefCounted:
 			stats["faces"] += 1
 		o["fuv"] = fuv
 		o["fa"] = fa
+
+	## Catmull-Rom AUTO smooth edges (the handles follow the points; none to drag) on every edge of the object - or,
+	## with `only`, on the edges between two points of one row in `only` (rows of point indices: a ring's loop).
+	func smooth(only: Array = []) -> void:
+		var f: PackedInt32Array = o["f"]
+		var ok := {}
+		for row: PackedInt32Array in only:
+			for i in row.size():
+				ok[Vector2i(mini(row[i], row[(i + 1) % row.size()]), maxi(row[i], row[(i + 1) % row.size()]))] = true
+		for fi in f.size() / 4:
+			for sd in 4:
+				var a := f[fi * 4 + sd]
+				var b := f[fi * 4 + (sd + 1) % 4]
+				if not only.is_empty() and not ok.has(Vector2i(mini(a, b), maxi(a, b))):
+					continue
+				ECO.set_edge(o, a, b, 1, PackedVector3Array(), ECO.AUTO)
 
 	func face_count() -> int:
 		return (o["f"] as PackedInt32Array).size() / 4
@@ -401,17 +399,59 @@ static func close_ring(r: Rec, ring: PackedInt32Array, uv := Vector2.ZERO) -> vo
 	r.pad(from, uv)
 
 
-## A cone: its mouth a circle of radius 1 at z 0 (`n` round, even), its point at z 1 - a tiny ring there closed by a
-## grid cap; UV x round it (0..1), y along it (0 the mouth, 1 the tip). The faces wound as `front_out` (outward) or in.
-static func cone_rec(n: int, mat := "fx.glow") -> Rec:
-	var r := Rec.new("cone", mat, 0)
+## A cone: its mouth a circle of radius 1 at z 0 (a ring of `n` points on arcs - Catmull-Rom smooth, `level` meshes it
+## finer), its point at z 1 - a tiny ring there closed by a grid cap; UV x round it (0..1), y along it (0 the mouth, 1 the
+## tip). Faces wound outward.
+static func cone_rec(n: int, mat := "fx.glow", level := 1) -> Rec:
+	var r := Rec.new("cone", mat, level)
 	var ids := grid(r, 2, n, func(i: int, j: int) -> Vector3:
 			var a := TAU * j / n
 			var rad := 1.0 if i == 0 else TIP
 			return Vector3(cos(a) * rad, sin(a) * rad, float(i)),
 		func(i: int, j: int) -> Vector2: return Vector2(float(j) / n, float(i)), true)
 	close_ring(r, ids[1], Vector2(0.5, 1.0))
+	r.smooth([ids[0]])
 	return r
+
+
+## A tube along Y, centred (CylinderMesh's place: `r_top` at y +height/2 - UV y 0 there - `r_bot` at -height/2): a ring of
+## `n` points on arcs at each end (Catmull-Rom smooth, `level` meshes it finer), straight between, the ends closed by a
+## grid cap when `caps`. UV x round it (0..1), y along it. Faces wound outward.
+static func tube_rec(n: int, r_top: float, r_bot: float, height: float, level := 1, caps := true, mat := "fx.glow") -> Rec:
+	var r := Rec.new("tube", mat, level)
+	var ids := grid(r, 2, n, func(i: int, j: int) -> Vector3:
+			var a := TAU * j / n
+			var rad := r_top if i == 0 else r_bot
+			return Vector3(cos(a) * rad, height * (0.5 - float(i)), sin(a) * rad),
+		func(i: int, j: int) -> Vector2: return Vector2(float(j) / n, float(i)), true)
+	if caps:
+		close_ring(r, ids[0], Vector2(0.5, 0.0))
+		close_ring(r, ids[1], Vector2(0.5, 1.0))
+	r.smooth([ids[0], ids[1]])
+	return r
+
+
+## A tube's mesh (normals and UV), shared by its sizes.
+static func tube(n: int, r_top: float, r_bot: float, height: float, level := 1, caps := true) -> ArrayMesh:
+	return shared("tube|%d|%s|%s|%s|%d|%s" % [n, r_top, r_bot, height, level, caps], func() -> ArrayMesh:
+		return tube_rec(n, r_top, r_bot, height, level, caps).mesh(["normal", "uv"]))
+
+
+## A ball of `radius` (a cube-sphere cage, `res` quads a cube face's side, meshed at `level`): normals and UV2 (each face
+## 0..1) - shared by its sizes; the cage carried is the unit one (the mesh's points scaled).
+static func ball(radius: float, res := 1, level := 2) -> ArrayMesh:
+	return shared("ball|%s|%d|%d" % [radius, res, level], func() -> ArrayMesh:
+		var m: ArrayMesh = shared("ball_unit|%d|%d" % [res, level], func() -> ArrayMesh:
+			return sphere_rec(res, level).mesh(["normal", "face_uv2"]))
+		var arr := m.surface_get_arrays(0)
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			vs[i] *= radius
+		arr[Mesh.ARRAY_VERTEX] = vs
+		var out := ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.set_meta("ec_objects", m.get_meta("ec_objects"))
+		return out)
 
 
 ## A unit sphere's cage (a cube's, no poles), `res` quads a cube face's side at `level` (arc edges: on the sphere);

@@ -1150,11 +1150,10 @@ func rename_selected() -> void:
 
 func _on_tree_key(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo:
-		var k := ev as InputEventKey
-		if k.keycode == KEY_F2:
+		if Keybinds.pressed(ev, "ec_rename"):   # (F2 - yours to rebind)
 			rename_selected()
 			tree.accept_event()
-		elif k.keycode == KEY_DELETE:
+		elif Keybinds.pressed(ev, "ec_delete"):   # (X / Delete)
 			var pk := picked()
 			if not (pk[1] as Array).is_empty():
 				delete_objects(pk[1])
@@ -1681,4 +1680,4 @@ func live_settle() -> void:
 
 
 func _exit_tree() -> void:
-	MECM.settle(_ed())
+	MECM.drop(_ed())   # (let go, waited for as they finish - settle() here waited on the main thread a mesh job may need: a hang)

@@ -16,6 +16,7 @@ func _wait(cond: Callable, frames := 600) -> bool:
 
 
 func _open() -> Control:
+	Engine.set_meta("morpheas_auto_cage", false)   # (the generated parts kept: the ship's cages tested in test_ship_opens_as_cages)
 	var m: Control = load(SCENE).instantiate()
 	tree.root.add_child(m)
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty())

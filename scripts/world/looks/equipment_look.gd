@@ -89,7 +89,7 @@ static func build(seed: int = 0, params: Dictionary = {}) -> Dictionary:
 	return ec_finish(out, item)
 
 
-## (ECurves - props_ec.gd: off until approved) The mesher: the old one, or a recorder of quad cages (props_ec EqRec -
+## (Spline cages - props_ec.gd, always) The mesher: the old one, or a recorder of quad cages (props_ec EqRec -
 ## the same arrays out).
 const PEC := "res://scripts/world/models/props_ec.gd"
 ## Its ECM's layers: the piece on its bone ("body" the first; a pair's second piece, a field - their own).
@@ -98,7 +98,11 @@ const LAYERS := [["body", "Piece"], ["part:*", "Pieces"]]
 
 static func _mesher() -> Mesher:
 	var pe: GDScript = load(PEC)
-	return pe.get_script_constant_map()["EqRec"].new() if pe.call("use_ec") else Mesher.new()
+	if pe.call("use_ec"):
+		var r: RefCounted = pe.get_script_constant_map()["EqRec"].new()
+		if r is Mesher:
+			return r
+	return Mesher.new()   # (the old one - or Morpheas's copy of this script compiled on the side: a Mesher of its own, EqRec extends the game's)
 
 
 ## `out`'s parts gathered into its ECM ("model"; each part's recorder taken out of it), when they're cages.

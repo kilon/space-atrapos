@@ -8,14 +8,6 @@ const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
 
-func setup() -> void:
-	CEC.set_on(true)
-
-
-func teardown() -> void:
-	CEC.set_on(false)
-
-
 ## Every object valid, quads, neutral, its weights (if any) summing to 1: "" or what's wrong.
 func _cages_ok(objs: Array, tag: String) -> String:
 	var bad: Array = []
@@ -35,6 +27,13 @@ func _cages_ok(objs: Array, tag: String) -> String:
 		if bad.size() > 4:
 			break
 	return "" if bad.is_empty() else "%s: %s" % [tag, str(bad)]
+
+
+func _points(objs: Array) -> int:
+	var n := 0
+	for e: Variant in objs:
+		n += ((e[0] if e is Array else e)["p"] as PackedVector3Array).size()
+	return n
 
 
 func test_shapes_are_quad_cages() -> void:
@@ -68,11 +67,9 @@ func _weights_ok(arr: Array, tag: String) -> void:
 	check(bad == 0 and w.size() == (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4, "%s: every vertex's weights sum to 1 (%d don't)" % [tag, bad])
 
 
-## A skinned kit (CosmosFox / CosmosMammoth): its parts' cages valid, in layers a part, the parts' names as the old.
+## A skinned kit (CosmosFox / CosmosMammoth): its parts' cages valid, in layers a part, the parts' names the same on a second build.
 func _rigged(kit: GDScript, tag: String) -> void:
-	CEC.set_on(false)
 	var old: Dictionary = kit.build_parts({})
-	CEC.set_on(true)
 	var t0 := Time.get_ticks_usec()
 	var ec: Dictionary = kit.build_parts({})
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
@@ -95,7 +92,7 @@ func _rigged(kit: GDScript, tag: String) -> void:
 	check_eq(ec["joints"], old["joints"], "%s: the same joints" % tag)
 	for e: Array in ec["surfaces"]:
 		_weights_ok(e[1], "%s %s" % [tag, e[0]])
-	print("  %s: %d objects, %d layers, built in %.0f ms" % [tag, objs.size(), lids.size(), ms])
+	print("  %s: %d objects, %d layers, %d points, built in %.0f ms" % [tag, objs.size(), lids.size(), _points(objs), ms])
 
 
 func test_fox() -> void:
@@ -106,11 +103,9 @@ func test_mammoth() -> void:
 	_rigged(CosmosMammoth, "mammoth")
 
 
-## An unskinned kit (CosmosDragonfly / CosmosAeromanta): its parts' cages valid, the parts' names as the old.
+## An unskinned kit (CosmosDragonfly / CosmosAeromanta): its parts' cages valid, the parts' names the same on a second build.
 func _plain_kit(kit: GDScript, tag: String) -> void:
-	CEC.set_on(false)
 	var old: Dictionary = kit.build_parts({})
-	CEC.set_on(true)
 	var t0 := Time.get_ticks_usec()
 	var ec: Dictionary = kit.build_parts({})
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
@@ -128,7 +123,7 @@ func _plain_kit(kit: GDScript, tag: String) -> void:
 	en.sort()
 	check_eq(en, on, "%s: the same parts" % tag)
 	check_eq(ec["joints"], old["joints"], "%s: the same joints" % tag)
-	print("  %s: %d objects, built in %.0f ms" % [tag, objs.size(), ms])
+	print("  %s: %d objects, %d points, built in %.0f ms" % [tag, objs.size(), _points(objs), ms])
 
 
 func test_dragonfly() -> void:
@@ -171,7 +166,9 @@ func test_monsters() -> void:
 		check_eq(got, ids, "%s: its parts by the same names" % kind)
 		var ecm := b.ec_model(kind)
 		check((ecm["layers"] as Array).any(func(L): return str(L["id"]) == "body"), "%s: a body layer" % kind)
-		print("  %s: %d objects, %d faces, %d us" % [kind, r["stats"]["objects"], r["stats"]["faces"], r["stats"]["us"]])
+		var st: Dictionary = r["stats"]
+		check(int(st["points"]) < int(st["dense_verts"]), "%s: fewer points than vertices (%d vs %d)" % [kind, st["points"], st["dense_verts"]])
+		print("  %s: %d objects, %d faces, %d points (dense %d), %d us  %s" % [kind, st["objects"], st["faces"], st["points"], st["dense_verts"], st["us"], str({"grids": st["grids"], "failed": st["grid_failed"], "tr": st["thinned_rows"], "ts": st["thinned_sides"], "loose_pts": st.get("loose_points", 0)})])
 		var made := CosmosMonster.Body.make(kind, 300.0, Color(0.4, 1.0, 0.5), 7)
 		check((made["mesh"] as ArrayMesh).get_surface_count() == 1, "%s: the game's mesh" % kind)
 

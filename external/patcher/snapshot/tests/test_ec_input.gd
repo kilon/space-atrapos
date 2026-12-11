@@ -1,7 +1,8 @@
 extends "res://tests/curve_case.gd"
 ## The ECurves editor's mouse and registry (design.md §4.6, §11): a double-click on selected faces extrudes them (one
 ## undo step), on an unselected face it only selects, on a vertex or an edge it adds nothing; a right-click opens no
-## menu and cancels what runs; every action of ec_actions.gd has a key or a place; every tool the old right-click menu
+## menu and cancels what runs; the knife's gestures (points clicked, Backspace, Enter cuts - one undo step, Esc stops);
+## every action of ec_actions.gd has a key or a place; every tool the old right-click menu
 ## had is mapped to an action or a place, or listed as removed.
 
 const A := preload("res://scripts/editor/ecurve/ec_actions.gd")
@@ -194,6 +195,10 @@ func test_every_old_menu_tool_mapped_or_removed() -> void:
 func test_toolbar_from_the_registry() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
+	# (by default the bar holds none of the right-click menu's tools - "bar_no_menu_twins"; with it off, the registry's
+	# buttons go straight in the tools' row, which this checks)
+	var twins: bool = Engine.get_meta("bar_no_menu_twins", true)
+	Engine.set_meta("bar_no_menu_twins", false)
 	ct._refresh_panel()
 	var row: Node = ed._toolbar   # (the registry's buttons straight in the tools' row - each wraps on its own)
 	check(row.find_child("Act_ec_add_box", true, false) != null, "Object mode: Add a box on the toolbar")
@@ -210,4 +215,47 @@ func test_toolbar_from_the_registry() -> void:
 	ct._refresh_panel()
 	check(ex != null and is_instance_valid(ex) and not ex.disabled, "faces selected: enabled")
 	check(row.find_child("Act_ec_add_box", true, false) == null, "Edit mode: no Add a box")
+	Engine.set_meta("bar_no_menu_twins", twins)
+	await _done(ed)
+
+
+## The knife (K - in any select mode): clicks place points (snapped onto edges' middles), Backspace takes one back, Enter
+## cuts - quads only, one undo step - and ends it; Esc stops it with nothing cut.
+func test_knife_gestures() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	_edit(ed, n, 0)
+	await tree.process_frame
+	var fi := _front_face(ed, n)
+	var o := ECO_of(n)
+	var f: PackedInt32Array = o["f"]
+	var p: PackedVector3Array = o["p"]
+	var mids: Array = []
+	for s in [0, 2]:
+		mids.append(ed.view.project(n.global_transform * ((p[f[fi * 4 + s]] + p[f[fi * 4 + (s + 1) % 4]]) * 0.5)))
+	var faces0 := ECO.face_count(o)
+	var steps0 := _steps(ed)
+	check(A.run("ec_knife", ct) and ct.has_meta("knife"), "the knife on (vertex select)")
+	for at: Vector2 in [mids[0], mids[1]]:
+		_in(ed, _mouse_btn(at, true))
+		_in(ed, _mouse_btn(at, false))
+	check_eq((ct.get_meta("knife")["clicks"] as Array).size(), 2, "two points placed")
+	check_eq(str(ct.get_meta("knife")["clicks"][0]["kind"]), "mid", "snapped onto the edge's middle")
+	_key(ct, KEY_BACKSPACE)
+	check_eq((ct.get_meta("knife")["clicks"] as Array).size(), 1, "Backspace: one taken back")
+	_in(ed, _mouse_btn(mids[1], true))
+	_in(ed, _mouse_btn(mids[1], false))
+	_key(ct, KEY_ENTER)
+	check(not ct.has_meta("knife"), "Enter: cut, the knife ends")
+	var o2 := ECO_of(n)
+	check_eq(ECO.validate(o2), "", "valid, all quads")
+	check_eq(ECO.face_count(o2), faces0 + 4, "the face cut across, the cut carried round its ring")
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	ed.undo()
+	check_eq(ECO.face_count(ECO_of(n)), faces0, "undo: as before")
+	A.run("ec_knife", ct)
+	_in(ed, _mouse_btn(mids[0], true))
+	_key(ct, KEY_ESCAPE)
+	check(not ct.has_meta("knife") and ECO.face_count(ECO_of(n)) == faces0, "Esc: stopped, nothing cut")
 	await _done(ed)

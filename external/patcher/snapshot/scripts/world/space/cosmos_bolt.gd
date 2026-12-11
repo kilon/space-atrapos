@@ -14,7 +14,8 @@ const PULSE_SLACK := 3.0         # m: your bolts' hits a little forgiving (a shi
 const SPACE_LIFE := 2.6
 const GLOW := preload("res://shaders/world/glow.gdshader")
 
-static var _mesh: QuadMesh
+static var _mesh: Mesh
+const FXC := preload("res://scripts/world/fx/fx_ec.gd")
 static var _mats := {}
 
 var side := "player"
@@ -50,8 +51,7 @@ static func fire(c: Node, from: Vector3, dir: Vector3, who: String, dmg: float, 
 
 func _ready() -> void:
 	if _mesh == null:
-		_mesh = QuadMesh.new()
-		_mesh.size = Vector2(1.1, 1.1)
+		_mesh = FXC.card(Vector2(1.1, 1.1))   # (a level-0 quad object)
 	if not _mats.has(side):
 		var m := ShaderMaterial.new()
 		m.shader = GLOW

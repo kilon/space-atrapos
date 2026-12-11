@@ -338,12 +338,13 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 
 ## The pouch (shared): LootLook's (its look - edited in Morpheas).
 static func mesh() -> ArrayMesh:
-	var ec: bool = load("res://scripts/world/models/props_ec.gd").call("use_ec")   # (made again when the ECurve switch turns: props_ec)
-	if _mesh and bool(_mesh.get_meta("ec", false)) == ec:
+	if _mesh:
 		return _mesh
-	var arr: Array = Recipes.apply_merged("loot", LootLook.build()["arrays"], 0, "Pouch", "loot")   # (generator layers: Recipes - none, as built)
+	var PE: GDScript = load("res://scripts/world/models/props_ec.gd")   # (its spline cage made on a worker at the title - props_ec.warm - or waited for now)
+	var built: Dictionary = PE.call("soon_now", "loot|ec", func(): return LootLook.build())
+	var arr: Array = Recipes.apply_merged("loot", built["arrays"], 0, "Pouch", "loot")   # (generator layers: Recipes - none, as built)
 	_mesh = ArrayMesh.new()
-	_mesh.set_meta("ec", ec)
+	_mesh.set_meta("ec", true)
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	LodKit.later(_mesh, [arr])   # (its levels of detail - LodKit)
 	return _mesh

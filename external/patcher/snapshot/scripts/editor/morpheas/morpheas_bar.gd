@@ -17,8 +17,8 @@ extends RefCounted
 const VERSION := "bar_1210r"
 ## Every control's height in the bar and the icons' glyphs (halved 2026-12-10, the user: "decreas the button size in
 ## toolbars to half" - from 56 / 40; then "increase buttons size in toolbar by 30%": 36 / 26).
-const BAR_H := 36
-const ICON_PX := 26
+const BAR_H := 47    # (36, then 30% bigger - the user, 2026-12-10: "increase its items size by 30%")
+const ICON_PX := 34
 ## The text in the bar: the tools' drop-down's, the other drop-downs' (the mode's, the falloff's).
 const TITLE_PX := 20
 const TEXT_PX := 18
@@ -261,6 +261,13 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 		row2.move_child(clip, row2.get_child_count() - 1)
 	elif sel_grp:
 		picks.push_front(sel_grp)
+	# What the right-click menu has is off the bar (the user, 2026-12-10: "anything that appears in right click menu does
+	# not need to be also in top toolbar"): the select modes, Object / Edit, the gizmo's toggle (the tools: ct_view._sync_bar).
+	if bool(Engine.get_meta("bar_no_menu_twins", true)):
+		for c in [sel_grp, row2.get_node_or_null("SepSelect") if row2 else null, mode, gz, oc]:   # (and the occlusion
+			# toggle - "move also wireframe and hide edges behind geometry to the right click menu")
+			if c is CanvasItem and is_instance_valid(c):
+				(c as CanvasItem).visible = false
 	var i := 0
 	for c in seq:
 		if c == null or not is_instance_valid(c):
@@ -344,6 +351,18 @@ const BAR_GROUP := "res://scripts/editor/morpheas/bar_group.gd"
 static func _row2(bar: Control) -> HBoxContainer:
 	var col := bar.get_parent()
 	if not col is VBoxContainer:
+		return null
+	if bool(Engine.get_meta("bar_one_row", true)):   # (one row again - the user, 2026-12-10: "make top toolbar one row
+		var old := col.get_node_or_null("TopToolbar2")   # again"): a second row made before emptied into the first, gone
+		if old != null:
+			for c in old.get_children():
+				old.remove_child(c)
+				if c.name == "SepSelect":
+					c.queue_free()
+				else:
+					bar.add_child(c)
+			col.remove_child(old)
+			old.queue_free()
 		return null
 	var r := col.get_node_or_null("TopToolbar2") as HBoxContainer
 	if r == null:
@@ -476,7 +495,7 @@ static func _one_line(note: Variant) -> void:
 # --- Sizes: one rule for every control of the bar ----------------------------------------------------------
 
 ## The sizes fit() gives (a control fitted to other sizes is fitted again).
-const FIT := "36/26/260/d"
+const FIT := "47/34/260/d"
 ## The other drop-downs' width (the falloff's...): all one.
 const DROP_W := 260
 ## At their own widths and text (the user's call, 2026-12-10), the bar's height: the tools' drop-down (TalosNav's) and the

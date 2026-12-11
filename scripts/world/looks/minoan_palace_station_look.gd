@@ -24,7 +24,7 @@ extends RefCounted
 ## No class name (the live-code rule): load("res://scripts/world/looks/minoan_palace_station_look.gd").
 ## Its frame: x across its front, y up, the mouth facing -z; the origin in the hall's middle (its floor FLOOR down).
 
-## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the column, the lamp, the stairs and Morpheas's whole
+## As ECurve quad cages (station_ec.gd - track S2, always): the column, the lamp, the stairs and Morpheas's whole
 ## build recorded as quads (build's "ecm": body, part:stairs, part:columns, part:lamps); the plan the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const VERSION := 4             # (a station built from an older one rebuilds itself - CosmosStation.palace_stale)
@@ -816,16 +816,10 @@ static var _lamp: ArrayMesh
 ## The column every colonnade's made of: 1 high (scaled by its height), its foot at its origin - a plinth, the red
 ## shaft tapering down to its foot, a lit collar, the black cushion capital between gold rings, the abacus.
 static func column_mesh() -> Mesh:
-	if SEC.on():
-		return SEC._kept("palace_column", func() -> EmpireKit.Mesher:
-			var cm := SEC.mesher("columns", false, true)
-			column_into(cm, Transform3D.IDENTITY)
-			return cm)
-	if _column == null:
-		var m := EmpireKit.Mesher.new()
-		column_into(m, Transform3D.IDENTITY)
-		_column = m.commit()
-	return _column
+	return SEC._kept("palace_column", func() -> EmpireKit.Mesher:
+		var cm := SEC.mesher("columns", false, true)
+		column_into(cm, Transform3D.IDENTITY)
+		return cm)
 
 
 static func column_into(m: EmpireKit.Mesher, xf: Transform3D) -> void:
@@ -844,15 +838,7 @@ static func column_into(m: EmpireKit.Mesher, xf: Transform3D) -> void:
 
 ## A lamp: a small bright box (1 m; scaled).
 static func lamp_mesh() -> Mesh:
-	if SEC.on():
-		return SEC.box_mesh(Vector3.ONE)
-	if _lamp == null:
-		var b := BoxMesh.new()
-		b.size = Vector3.ONE
-		var st := SurfaceTool.new()
-		st.create_from(b, 0)
-		_lamp = st.commit()
-	return _lamp
+	return SEC.box_mesh(Vector3.ONE)
 
 
 ## Morpheas: the whole station in one mesh (its parts, what's drawn, the columns, the lamps as boxes) and its plan.

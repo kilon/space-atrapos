@@ -14,7 +14,7 @@ extends RefCounted
 ## tentacles, stripes of light).
 
 const SHADER := preload("res://shaders/world/sky_whale.gdshader")
-## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+## The ECurve cages (track D6, on since S4: creature_ec.gd).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const BODY_RINGS := 40          # stations along the body
 const BODY_SIDES := 24
@@ -280,10 +280,10 @@ class Mesher:
 		arr[Mesh.ARRAY_TEX_UV] = uvs
 		arr[Mesh.ARRAY_CUSTOM0] = custom
 		arr[Mesh.ARRAY_INDEX] = idx
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages - made once: its meta "ec")
-			if not has_meta("ec"):
-				preload("res://scripts/world/life/creature_ec.gd").cage_part(self, {"mat": "creature.sky_whale", "name": "skin", "nearest": {Mesh.ARRAY_CUSTOM0: [2, 3]}}, arr)
-			return get_meta("ec")["arrays"]
+		# (as ECurve cages - made once: its meta "ec")
+		if not has_meta("ec"):
+			preload("res://scripts/world/life/creature_ec.gd").cage_part(self, {"mat": "creature.sky_whale", "name": "skin", "nearest": {Mesh.ARRAY_CUSTOM0: [2, 3]}}, arr)
+		return get_meta("ec")["arrays"]
 		return arr
 
 

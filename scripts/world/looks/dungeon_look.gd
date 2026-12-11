@@ -387,7 +387,7 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 			f.rng = fb.rng
 			fbs["torches#%d_flame" % i] = f
 		_flame(f, flames[i], walls_at[i][1], P)
-	var TE: GDScript = load("res://scripts/world/life/town_ec.gd")   # (as ECurve cages when CosmosTown.use_ec - track D3)
+	var TE: GDScript = load("res://scripts/world/life/town_ec.gd")   # (as ECurve cages - town_ec.gd)
 	var out := {"mesh": TE.builder_mesh(b, "halls") if not split else ArrayMesh.new(), "flames": TE.builder_mesh(fb, "torches") if not split else ArrayMesh.new(), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "rooms": out_rooms,
 		"start": start, "exit": exit, "chest": chest, "lights": torch_pos, "rocks": rocks, "chests": chests, "throne": throne}
 	if split:

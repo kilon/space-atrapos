@@ -36,6 +36,7 @@ const POOL_MAX := 24
 const MATERIALS := ["glow", "fire", "spark", "ring", "smoke", "debris"]
 const MESHES := ["quad", "streak", "shard"]
 const SHAPES := ["point", "sphere", "sphere_surface", "box", "ring"]
+const FXC := preload("res://scripts/world/fx/fx_ec.gd")   # (the effects' cards: level-0 quad objects)
 const ADD := preload("res://shaders/world/fx_add.gdshader")
 const SMOKE := preload("res://shaders/world/fx_smoke.gdshader")
 const DEBRIS := preload("res://shaders/world/fx_debris.gdshader")
@@ -675,10 +676,9 @@ static func _moved_onto(p: CPUParticles3D, e: Dictionary, m: Dictionary) -> void
 	p.explosiveness = clampf(p.explosiveness + prop(m, "burst"), 0.0, 1.0)
 	p.lifetime_randomness = clampf(p.lifetime_randomness + prop(m, "lifetime_random"), 0.0, 1.0)
 	p.preprocess = prop(m, "warmup")
-	if f == "spark" and m.has("spark_length") and p.mesh is QuadMesh:
-		var q: QuadMesh = (p.mesh as QuadMesh).duplicate()
-		q.size.y *= prop(m, "spark_length")
-		p.mesh = q
+	if f == "spark" and m.has("spark_length") and p.mesh.has_meta("card_size"):
+		var cs: Vector2 = p.mesh.get_meta("card_size")
+		p.mesh = FXC.card(Vector2(cs.x, cs.y * prop(m, "spark_length")))
 	# (the colours over its life: turned, stronger or greyer, more solid, the smoke lighter or darker)
 	var hue := prop(m, "hue") + (prop(m, "spark_hue") if f == "spark" else (prop(m, "glow_hue") if f == "glow" else 0.0))
 	var sat := prop(m, "saturation")
@@ -766,15 +766,11 @@ static func mesh(kind: String) -> Mesh:
 	var m: Mesh
 	match kind:
 		"streak":
-			var q := QuadMesh.new()
-			q.size = Vector2(0.12, 1.0)
-			m = q
+			m = FXC.card(Vector2(0.12, 1.0))
 		"shard":
 			m = _shard()
 		_:
-			var q := QuadMesh.new()
-			q.size = Vector2.ONE
-			m = q
+			m = FXC.card(Vector2.ONE)
 	_meshes[kind] = m
 	return m
 

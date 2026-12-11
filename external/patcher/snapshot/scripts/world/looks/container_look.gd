@@ -25,7 +25,7 @@ const STYLES := 3                       # its paint's variants (by seed: main, a
 
 const PAINT := ""                       # the paint every container wears (EmpireKit's look: the common carriers' - grey, orange, slate)
 
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: one body (its doors are drawn shut, not moved).
+## (Spline cages - props_ec.gd, always) Its ECM's layers: one body (its doors are drawn shut, not moved).
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Container"]]
 

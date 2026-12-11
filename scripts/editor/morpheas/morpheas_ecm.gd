@@ -506,17 +506,7 @@ static func _as_source(mi: MeshInstance3D, _k: String) -> void:
 		mi.material_overlay = (src as Dictionary).get("overlay")
 	mi.cast_shadow = int((src as Dictionary).get("shadow", mi.cast_shadow))
 	var o := eco(mi)
-	if bool(src.get("sample", false)) and (src as Dictionary).get("mesh") is Mesh and mi.mesh != null:   # (a generator's cage: its mesh in the source's colours)
-		var memo: Array = src.get("sampled", [])
-		if memo.size() != 2 or memo[0] != _k:
-			var GC: GDScript = load("res://scripts/editor/morpheas/morpheas_gen_cage.gd")
-			memo = [_k, GC.sample(mi.mesh, src["mesh"])]
-			src["sampled"] = memo
-		mi.mesh = memo[1]
-		for i in mi.mesh.get_surface_count():
-			mi.set_surface_override_material(i, null)
-		mi.material_override = mat
-	elif ECO.key(o) == str(src.get("cage", "")) and (src as Dictionary).get("mesh") is Mesh:   # (its cage as converted)
+	if ECO.key(o) == str(src.get("cage", "")) and (src as Dictionary).get("mesh") is Mesh:   # (its cage as converted)
 		mi.mesh = src["mesh"]
 		mi.material_override = null
 		for i in mi.mesh.get_surface_count():
@@ -1080,19 +1070,6 @@ static func adopt(ed: Node, refs: Array) -> Array:
 			continue
 		var xf: Transform3D = r.global_transform.affine_inverse() * (mi as Node3D).global_transform if (mi as Node3D).is_inside_tree() and r.is_inside_tree() else (mi as Node3D).transform
 		var sm: Mesh = (mi as MeshInstance3D).mesh
-		var gen: Array = mi.get_meta("asset_gen") if mi.has_meta("asset_gen") and mi.get_meta("asset_gen") is Array else []
-		if not gen.is_empty() and sm.get_surface_count() == 1:   # (made by a generator that says how: a spline cage of that - morpheas_gen_cage.gd)
-			var GC: GDScript = load("res://scripts/editor/morpheas/morpheas_gen_cage.gd")
-			var go: Dictionary = GC.build(gen, xf, str(mi.name))
-			if not go.is_empty():
-				var gmat: Material = (mi as MeshInstance3D).material_override if (mi as MeshInstance3D).material_override else ((mi as MeshInstance3D).get_surface_override_material(0) if (mi as MeshInstance3D).get_surface_override_material(0) else sm.surface_get_material(0))
-				var gsrc := ArrayMesh.new()
-				gsrc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, MX.placed_full(sm.surface_get_arrays(0), xf), [], {}, MX.keep_format(sm, 0))
-				_adopt_one(r, ln, go, made, {"mesh": gsrc, "material": gmat, "overlay": mi.get_meta("outline_was") if mi.has_meta("outline_was") else (mi as MeshInstance3D).material_overlay,
-					"shadow": (mi as MeshInstance3D).cast_shadow, "sample": true})
-				(mi as Node3D).visible = false
-				mi.set_meta("ec_adopted", true)
-				continue
 		for si in sm.get_surface_count():   # (an object a surface: its material, its channels kept - _as_source)
 			if sm is ArrayMesh and (sm as ArrayMesh).surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
 				continue

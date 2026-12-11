@@ -3,9 +3,10 @@
  "id": "0.34",
  "title": "Ships of spline cages, one state an edge",
  "date": "2026-12-10",
- "summary": "Version 0.34 follows version 0.33. It starts with ships of spline cages, one state an edge (patch 0073).",
+ "summary": "Version 0.34 follows version 0.33. It starts with ships of spline cages, one state an edge (patch 0073). Then every asset made of spline cages (patch 0074).",
  "patches": [
-  "0073"
+  "0073",
+  "0074"
  ],
  "steps": [
   {
@@ -87,6 +88,102 @@
       340
      ],
      "text": "Freestyle only where you make it",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      430
+     ],
+     "text": "... and 6 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0074",
+   "title": "Patch 0074 - Every asset made of spline cages",
+   "text": "Everything in the game is now built the way the approved fighter was: stations and the ships' interiors, towns, farms, harbours, temples and dungeons, every creature and monster, rocks, deposits and plants, the vehicles, props and armour, the spell and weather effects, and every character are made of quad spline cages - the fewest points a modeller would place, rings of eight on curves, sharp creases where they belong - meshed on worker threads and thinned with distance, with every old switch and mesh path removed. Morpheas opens most of these families as their cages, and a part you Tab into hands you its cage.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0074\nEvery asset made of spline cages",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "The right-click menu's categories ",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The right-click menu no longer res",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "Weld is Merge; Merge & delete in t",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "The knife is back, cutting only qu",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      340
+     ],
+     "text": "Top toolbar: one row, 30% bigger; ",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      340
+     ],
+     "text": "Local view is Edit mode's",
      "color": "blue",
      "size": 15,
      "delay": 1.05

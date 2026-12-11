@@ -13,7 +13,7 @@ extends RefCounted
 ## Its properties (PROPS) change its shape and what it carries; at their defaults
 ## (the game sets none) it's the twister the game draws.
 
-const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages - switched off: fx_ec.on())
+const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages)
 const MOTES := 520              # particles a twister
 const TAPER := 1.6              # how much it widens up its height (funnel radii)
 const FLARE := 9.0              # how far it flares into the cloud (funnel radii)
@@ -163,14 +163,8 @@ static func build(seed: int, params: Dictionary) -> Node3D:
 	mote.shader = MOTE
 	mote.render_priority = 7
 	mote.set_shader_parameter("glow_k", glow_k)
-	var q: Mesh
-	if FX.on():   # (ECurve: the draw pass a card cage of its own - the particles stay particles)
-		q = FX.own_card(Vector2(2.0, 2.0))
-		(q as ArrayMesh).surface_set_material(0, mote)
-	else:
-		q = QuadMesh.new()
-		(q as QuadMesh).size = Vector2(2.0, 2.0)
-		(q as QuadMesh).material = mote
+	var q: ArrayMesh = FX.own_card(Vector2(2.0, 2.0))   # (a card cage of its own: a level-0 quad object - the particles stay particles)
+	q.surface_set_material(0, mote)
 	var gp := GPUParticles3D.new()
 	gp.name = "Debris"
 	gp.amount = maxi(8, roundi(MOTES * float(P.get("motes", 1.0))))
@@ -183,8 +177,7 @@ static func build(seed: int, params: Dictionary) -> Node3D:
 	gp.visibility_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 700, 800))
 	gp.emitting = true
 	root.add_child(gp)
-	if FX.on():
-		root.set_meta("ec_model", FX.model_of(root, "Twister"))
+	root.set_meta("ec_model", FX.model_of(root, "Twister"))
 	root.set_meta("mat", m)
 	root.set_meta("pm", pm)
 	root.set_meta("mote", mote)
@@ -223,74 +216,19 @@ static func pose(root: Node3D, p: Dictionary) -> void:
 		m.set_shader_parameter("air", p["air"])
 
 
-static var _mesh: ArrayMesh
-
-
 ## The funnel's mesh (`P`: properties moved - none: the game's, made once and shared): its body, the haze round it,
 ## the skirt at its foot - unit height, radii in funnel radii; UV (round it, up it), UV2.x: the shell (0, 1, 2).
 static func funnel_mesh(P := {}) -> ArrayMesh:
 	var own := false
 	for key in ["taper", "flare", "flare_sharp", "foot", "haze_size", "segments", "rings", "skirt_width", "skirt_height"]:
 		own = own or P.has(key)
-	if FX.on():   # (ECurve: each shell one tube cage - fx_ec; the game's shared, a moved one its own)
-		return _funnel_ec(P) if own else FX.shared("twister_funnel", func() -> ArrayMesh: return _funnel_ec(P))
-	if not own and _mesh != null:
-		return _mesh
-	var taper := float(P.get("taper", TAPER))
-	var flare := float(P.get("flare", FLARE))
-	var sharp := float(P.get("flare_sharp", FLARE_SHARP))
-	var foot := float(P.get("foot", FOOT))
-	var haze := float(P.get("haze_size", HAZE))
-	var segs := int(P.get("segments", SEGMENTS))
-	var rings := int(P.get("rings", RINGS))
-	var sw := float(P.get("skirt_width", SKIRT_W))
-	var sh := float(P.get("skirt_height", SKIRT_H))
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var uv2 := PackedVector2Array()
-	var idx := PackedInt32Array()
-	# [shell, rings, segments]
-	for shell: Array in [[0, rings, segs], [1, maxi(8, rings * 2 / 3), maxi(8, segs * 4 / 5)], [2, 10, maxi(8, segs * 4 / 5)]]:
-		var base := verts.size()
-		var nr: int = shell[1]
-		var ns: int = shell[2]
-		for i in nr + 1:
-			var y := float(i) / nr
-			var r := 1.0
-			var vy := y
-			match int(shell[0]):
-				0, 1:
-					r = (1.0 + taper * y + flare * pow(y, sharp)) * lerpf(foot, 1.0, smoothstep(0.0, 0.08, y))
-					if int(shell[0]) == 1:
-						r = r * haze + 0.2
-				2:
-					vy = y * sh
-					r = lerpf(sw, 1.3, pow(y, 0.6))
-			for j in ns + 1:
-				var a := TAU * j / ns
-				verts.append(Vector3(cos(a) * r, vy, sin(a) * r))
-				uvs.append(Vector2(float(j) / ns, y))
-				uv2.append(Vector2(float(shell[0]), 0.0))
-		for i in nr:
-			for j in ns:
-				var a0 := base + i * (ns + 1) + j
-				var b0 := a0 + ns + 1
-				idx.append_array([a0, b0, a0 + 1, a0 + 1, b0, b0 + 1])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_TEX_UV2] = uv2
-	arr[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if not own:
-		_mesh = mesh
-	return mesh
+	return _funnel_ec(P) if own else FX.shared("twister_funnel", func() -> ArrayMesh: return _funnel_ec(P))   # (each shell one tube cage; the game's shared, a moved one its own)
 
 
-## funnel_mesh as ECurve cages: the same shells, rings and radii, each shell a loop of quads round (open at both ends);
-## UV (round it, up it) in each face's corners, UV2.x the shell.
+## The funnel as ECurve cages: three shells (the body, the haze round it, the skirt at its foot), each a loop of quads
+## round (open at both ends) - a ring of 8 points on arcs (Catmull-Rom AUTO smooth edges), the whole one object meshed
+## at the level that gives about `segments` round and `rings` up the body; UV (round it, up it) in each face's corners,
+## UV2.x the shell. (The 40 x 56 grid of 2,400 points it was: now 8 x 15 + 8 x 11 + 8 x 4.)
 static func _funnel_ec(P: Dictionary) -> ArrayMesh:
 	var taper := float(P.get("taper", TAPER))
 	var flare := float(P.get("flare", FLARE))
@@ -301,14 +239,16 @@ static func _funnel_ec(P: Dictionary) -> ArrayMesh:
 	var rings := int(P.get("rings", RINGS))
 	var sw := float(P.get("skirt_width", SKIRT_W))
 	var sh := float(P.get("skirt_height", SKIRT_H))
-	var r := FX.Rec.new("funnel", "fx.glow", 0)
-	for shell: Array in [[0, rings, segs], [1, maxi(8, rings * 2 / 3), maxi(8, segs * 4 / 5)], [2, 10, maxi(8, segs * 4 / 5)]]:
-		var nr: int = shell[1]
-		var ns: int = shell[2]
+	var level := clampi(roundi(log(maxf(float(segs), 8.0) / 8.0) / log(2.0)), 1, 3)
+	var per := 1 << level
+	var r := FX.Rec.new("funnel", "fx.glow", level)
+	for shell: Array in [[0, rings], [1, maxi(8, rings * 2 / 3)], [2, 10]]:
+		var nr: int = shell[1]   # (the old rings; the cage's rows: one a patch of `per`)
+		var rows := maxi(2, ceili(float(nr) / per)) + 1
 		var kind: int = shell[0]
 		var from := r.face_count()
-		FX.grid(r, nr + 1, ns, func(i: int, j: int) -> Vector3:
-				var y := float(i) / nr
+		FX.grid(r, rows, 8, func(i: int, j: int) -> Vector3:
+				var y := float(i) / (rows - 1)
 				var rad := 1.0
 				var vy := y
 				if kind == 2:
@@ -318,9 +258,10 @@ static func _funnel_ec(P: Dictionary) -> ArrayMesh:
 					rad = (1.0 + taper * y + flare * pow(y, sharp)) * lerpf(foot, 1.0, smoothstep(0.0, 0.08, y))
 					if kind == 1:
 						rad = rad * haze + 0.2
-				var a := TAU * j / ns
+				var a := TAU * j / 8
 				return Vector3(cos(a) * rad, vy, sin(a) * rad),
-			func(i: int, j: int) -> Vector2: return Vector2(float(j) / ns, float(i) / nr), true)
+			func(i: int, j: int) -> Vector2: return Vector2(float(j) / 8, float(i) / (rows - 1)), true)
 		for q in range(from * 4, r.face_count() * 4):
 			r.cu2[q] = Vector2(float(kind), 0.0)
+	r.smooth()
 	return r.mesh(["uv", "uv2"])

@@ -15,7 +15,7 @@ extends RefCounted
 ## set for the two: the port fits the platform it's under, and the platform makes room for the port) and its own
 ## below (PROPS: the port's insides).
 const PROPS_FROM := "res://scripts/world/space/cosmos_station.gd"
-## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the hall, the walls and each room a layer of its own
+## As ECurve quad cages (station_ec.gd - track S2, always): the hall, the walls and each room a layer of its own
 ## (the Port's meta "ec_model"); the layout - rooms, walks, solids, seats - the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PROPS := [

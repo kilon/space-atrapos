@@ -407,7 +407,7 @@ func _cast_lance(w: Node3D, s: Dictionary) -> String:
 	light.shadow_enabled = false
 	holder.add_child(light)
 	light.global_position = from.lerp(to, 0.25)
-	var q := QuadMesh.new()   # (glows strung along it: the beam reads as light from any side - a ribbon end-on doesn't)
+	var q: Mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2.ONE)   # (a level-0 quad object; glows strung along it: the beam reads as light from any side - a ribbon end-on doesn't)
 	for i in BEAM_GLOWS:
 		var g := MeshInstance3D.new()
 		g.mesh = q

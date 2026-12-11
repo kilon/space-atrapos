@@ -148,19 +148,19 @@ static func build(id: String, skin_script: GDScript = null, maker: GDScript = nu
 	var info := {"fps": Bones.FPS, "elevation": ELEVATION, "clips": mo["facts"],
 			"overrides": {"parts": {}, "clips": {}, "problems": []}}
 	var body = meshes["Body"]
-	var ec := {}   # (the ECurve quad cages - char_ec.gd, switched off by default: layer id -> [name, cage])
+	var ec := {}   # (the ECurve quad cages - char_ec.gd: layer id -> [name, cage])
 	var bn := node_of("Body", id + "_Body", body, bone_index, skn, mats, k.MATS, "body", ec)
 	sk.add_child(bn)
 	for m in body.mats:
 		used[m] = true
-	var tris := triangles(body) if ec.is_empty() else int(ec["body"][1]["stats"]["tris"])
+	var tris := int(ec["body"][1]["stats"]["tris"])
 	if meshes.get("Detail") != null:
 		var det = meshes["Detail"]
 		var dn := node_of("Detail", id + "_Detail", det, bone_index, skn, mats, k.MATS, "detail", ec)
 		sk.add_child(dn)
 		for m in det.mats:
 			used[m] = true
-		info["detail"] = triangles(det) if ec.is_empty() else int(ec["detail"][1]["stats"]["tris"])
+		info["detail"] = int(ec["detail"][1]["stats"]["tris"])
 		tris += info["detail"]
 	if ink != "":
 		used[ink] = true
@@ -182,10 +182,8 @@ static func build(id: String, skin_script: GDScript = null, maker: GDScript = nu
 	times["meshes"] = Time.get_ticks_usec() - t2
 	times["all"] = Time.get_ticks_usec() - t0
 	info["build_us"] = times
-	if not ec.is_empty():
-		info["ec"] = _ec_facts(ec)
-		return {"scene": ps, "info": info, "ecm": _ec_model(id, ec, r.ORDER)}
-	return {"scene": ps, "info": info}
+	info["ec"] = _ec_facts(ec)
+	return {"scene": ps, "info": info, "ecm": _ec_model(id, ec, r.ORDER)}
 
 
 # ---------------------------------------------------------------- a gear (a weapon, a quiver): an asset of its own
@@ -269,12 +267,10 @@ static func build_gear(gid: String, maker: GDScript = null, skin_script: GDScrip
 	var used: Array = pm.mats.duplicate()
 	used.sort()
 	var info := {"kind": "gear", "for": [wearer], "socket": socket, "root": root_name, "bones": order, "weapon": str(GEAR[gid][0]),
-			"materials": k.material_table(used), "triangles": triangles(pm) if ec.is_empty() else int(ec["part:" + gid][1]["stats"]["tris"]),
+			"materials": k.material_table(used), "triangles": int(ec["part:" + gid][1]["stats"]["tris"]),
 			"fps": Bones.FPS, "clips": facts, "build_us": {"all": Time.get_ticks_usec() - t0}}
-	if not ec.is_empty():
-		info["ec"] = _ec_facts(ec)
-		return {"scene": ps, "info": info, "ecm": _ec_model(gid, ec, order)}
-	return {"scene": ps, "info": info}
+	info["ec"] = _ec_facts(ec)
+	return {"scene": ps, "info": info, "ecm": _ec_model(gid, ec, order)}
 
 
 ## A gear's bones in order (its root first, each after its parent): `bones` {name: [parent, pivot]}.
@@ -368,21 +364,10 @@ static func part_data(pm) -> Dictionary:
 	return {"verts": pm.v, "faces": pm.f, "face_mat": pm.fm, "mat_names": pm.mats, "weights": pm.groups}
 
 
-## The triangles a mesh draws (Blender's sum of a polygon's corners less 2).
-static func triangles(pm) -> int:
-	var n := 0
-	for p in pm.f:
-		n += (p as PackedInt32Array).size() - 2
-	return n
-
-
-## mesh_node's - or, with the ECurve cages switched on (ec/char_ec.gd: on()), the PolyMesh recorded as quad cages and
-## meshed by the shared mesher (the same names, materials, bones); `ec` gets layer -> [node name, cage].
+## The PolyMesh recorded as quad cages (ec/char_ec.gd) and meshed by the shared mesher (the same names, materials, bones); `ec` gets layer -> [node name, cage].
 static func node_of(name: String, mesh_name: String, pm, bone_index: Dictionary, skn: Skin, mats: Dictionary,
 		records: Dictionary, layer: String, ec: Dictionary) -> MeshInstance3D:
 	var EC: GDScript = load(SRC + "ec/char_ec.gd")
-	if not EC.on():
-		return mesh_node(name, mesh_name, pm, bone_index, skn, mats, records)
 	var order := PackedStringArray()
 	order.resize(bone_index.size())
 	for b in bone_index:
@@ -415,39 +400,6 @@ static func _ec_model(id: String, ec: Dictionary, order) -> Dictionary:
 	for l in ec:
 		ls.append([l, ec[l][0], ec[l][1], l.trim_prefix("part:") if l.begins_with("part:") else ""])
 	return EC.model(id, ls, {"id": id, "bones": PackedStringArray(order)})
-
-
-## A skinned MeshInstance3D of a PolyMesh: a surface a material (the PolyMesh's slots in order), 4 bones a vertex.
-static func mesh_node(name: String, mesh_name: String, pm, bone_index: Dictionary, skn: Skin, mats: Dictionary,
-		records: Dictionary) -> MeshInstance3D:
-	var am := ArrayMesh.new()
-	am.resource_name = mesh_name
-	var surfs: Dictionary = pm.surfaces(bone_index, true)
-	for mname in pm.mats:
-		if not surfs.has(mname):
-			continue
-		var s: Dictionary = surfs[mname]
-		if (s["index"] as PackedInt32Array).is_empty():
-			continue
-		var arr := []
-		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = s["vertex"]
-		arr[Mesh.ARRAY_NORMAL] = s["normal"]
-		arr[Mesh.ARRAY_BONES] = s["bones"]
-		arr[Mesh.ARRAY_WEIGHTS] = s["weights"]
-		arr[Mesh.ARRAY_INDEX] = s["index"]
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		var si := am.get_surface_count() - 1
-		am.surface_set_name(si, mname)
-		if not mats.has(mname):
-			mats[mname] = material(mname, records.get(mname, {}))
-		am.surface_set_material(si, mats[mname])
-	var mi := MeshInstance3D.new()
-	mi.name = name
-	mi.mesh = am
-	mi.skin = skn
-	mi.skeleton = NodePath("..")
-	return mi
 
 
 # ---------------------------------------------------------------- the clips

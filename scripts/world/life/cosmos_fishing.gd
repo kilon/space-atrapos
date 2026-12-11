@@ -703,10 +703,24 @@ func _show_reveal(sp: String, L: float, kg: float, res: Dictionary) -> void:
 	# (the model: its real size - a shark of metres framed as a crab of centimetres is; its side to you as it turns)
 	var model := Node3D.new()
 	var mi := MeshInstance3D.new()
-	mi.mesh = LOOK.mesh_of(sp, L, rng.randi())
 	mi.rotation_degrees.y = 90.0
 	model.add_child(mi)
 	_view_put(view, model)
+	_fish_mesh_async(mi, sp, L, rng.randi())   # (its cages made on a worker: the reveal opens, the fish fills in)
+
+
+## `mi`'s mesh: the fish `sp` of length `L` built on a worker (its quad cages meshed there), put in once done.
+func _fish_mesh_async(mi: MeshInstance3D, sp: String, L: float, seed: int) -> void:
+	var out: Array = []
+	var tid := WorkerThreadPool.add_task(func() -> void:
+		out.append(LOOK.build(seed, {"species": sp, "length": L})), false, "fish look")
+	while not WorkerThreadPool.is_task_completed(tid):
+		if not is_inside_tree():
+			break
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(tid)
+	if not out.is_empty() and is_instance_valid(mi):
+		mi.mesh = LOOK.mesh_from(out[0])
 
 
 ## A model put in an AssetView by hand (its own pivot, framed by its box).

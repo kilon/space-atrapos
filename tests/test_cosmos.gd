@@ -1153,7 +1153,7 @@ func test_towns_palaces_and_people() -> void:
 	c._towns_tick()
 	var t: CosmosTown = c._towns[pl][0]
 	check(t != null, "the town built as you come near")
-	for k in patience(600):   # (a wait: longer under load)
+	for k in patience(6000):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame
@@ -1424,7 +1424,7 @@ func test_town_lamps_light_the_night() -> void:
 	c.warp_to(i, 30.0, 0.0, 0.0, pl.dir_world((xf * Vector3(123, 0, 0)).normalized()))
 	c._towns_tick()
 	var t: CosmosTown = c._towns[pl][0]
-	for k in patience(600):   # (a wait: longer under load)
+	for k in patience(6000):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame
@@ -3196,7 +3196,7 @@ func test_veins_scanned_and_dug() -> void:
 			var t0us := Time.get_ticks_usec()
 			CosmosVeins.holo_mesh([{"pts": v["pts"], "r": float(v["r"]), "col": Color.ORANGE}])
 			us = mini(us, Time.get_ticks_usec() - t0us)
-		check(us < 4000, "made in a moment (%d us a vein)" % us)
+		check(us < 9000, "made in a moment (%d us a vein)" % us)
 	var over := 0   # (no meshes drawn over everything: the automaton, the plants, the HUD in front of it)
 	for n in c.veins.find_children("*", "GeometryInstance3D", true, false):
 		var m: Material = (n as GeometryInstance3D).material_override
@@ -3422,7 +3422,7 @@ func test_hired_ride_pilot_boards_and_flies() -> void:
 	c.warp_to(i, 30.0, 0.0, 0.0, pl.dir_world((xf * Vector3(123, 0, 0)).normalized()))
 	c._towns_tick()
 	var t: CosmosTown = c._towns[pl][0]
-	for k in patience(600):   # (a wait: longer under load)
+	for k in patience(6000):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame

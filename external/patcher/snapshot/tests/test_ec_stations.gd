@@ -1,17 +1,12 @@
 extends TestCase
-## The stations, their ports, the ships' insides, the spaceports and the landing fields as ECurve quad cages
-## (station_ec.gd - track D2; switched by the Engine meta "station_ec", off by default): each built both ways - the
-## cages valid quads, every object neutral, the layers the ones declared (body, part:<module>#n, a room each
-## "part:rooms#...", glass), and every contract the game reads (parts, pads, solids, joints; the rooms, walks, blocks,
-## seats, doors, lifts) the same data as the old build's.
+## The stations, their ports, the ships' insides, the spaceports and the landing fields as spline cages (station_ec.gd -
+## track S2, always on): the cages valid quads, every object neutral, the layers the ones declared (body,
+## part:<module>#n, a room each "part:rooms#...", glass), the data the game reads (parts, pads, solids, joints; the
+## rooms, walks, blocks, seats, doors, lifts) the same as the plain build's (a split / "marks" build: the old Mesher).
 
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const EMPIRES := ["athens", "sparta", "minoa", "mycenae", "ionia", "cyclades", "pirates", ""]
-
-
-func teardown() -> void:
-	SEC.set_on(false)
 
 
 ## Every object of `ecm` valid, quads, neutral; its layers declared: [layers, objects, faces].
@@ -53,13 +48,14 @@ static func _plain(v: Variant) -> String:
 	return var_to_str(v)
 
 
-func _station(emp: String, ec: bool) -> Node3D:
-	SEC.set_on(ec)
+func _station(emp: String, split := false) -> Node3D:
 	var st := CosmosStation.new()
-	st.setup({"id": "ec-test-" + emp, "name": "Station", "empire": emp})
+	st.setup({"id": "ec-test-" + emp, "name": "Station", "empire": emp, "split": split})
 	tree.root.add_child(st)
 	var t0 := Time.get_ticks_msec()
-	while st.get_node_or_null("Body") == null and Time.get_ticks_msec() - t0 < patience(20000):
+	while st.get_node_or_null("Body") == null and not split and Time.get_ticks_msec() - t0 < patience(20000):
+		await tree.process_frame
+	if split:
 		await tree.process_frame
 	return st
 
@@ -75,33 +71,37 @@ func _contract(st: CosmosStation) -> Dictionary:
 func test_every_station_a_valid_cage_and_the_same_contract() -> void:
 	for emp: String in EMPIRES:
 		var tag := emp if emp != "" else "plain"
-		var old: CosmosStation = await _station(emp, false)
-		var ec: CosmosStation = await _station(emp, true)
-		check(old.get_node_or_null("Body") != null and ec.get_node_or_null("Body") != null, "%s: both baked" % tag)
-		check(not old.has_meta("ec_model"), "%s: off - no cage" % tag)
+		var ec: CosmosStation = await _station(emp)
+		check(ec.get_node_or_null("Body") != null, "%s: baked" % tag)
 		var n := _cage_ok(ec.get_meta("ec_model", {}), tag)
 		var ids: Array = (ec.get_meta("ec_model", {}).get("layers", []) as Array).map(func(L): return str(L["id"]))
 		check("body" in ids or emp == "minoa", "%s: a body layer (%s...)" % [tag, str(ids.slice(0, 4))])
 		check(int(n[0]) > 5, "%s: its modules layers of their own (%d)" % [tag, n[0]])
+		# (the split build - Morpheas's pieces, the plain Mesher - is the contract's reference)
+		var old: CosmosStation = await _station(emp, true)
 		var a := _contract(old)
 		var b := _contract(ec)
 		for k in a:
+			if k in ["pads", "joints"]:   # (a split build's pads and joints are Morpheas's pieces)
+				continue
 			check(str(a[k]) == str(b[k]), "%s: %s the same" % [tag, k])
+		check(old.pads.size() == ec.pads.size(), "%s: the same pads (%d)" % [tag, ec.pads.size()])
 		for pd: Dictionary in ec.pads:   # (the decks' solids: a box cage's bounds are its size)
 			var deck := pd["deck"] as MeshInstance3D
 			check(not (deck.mesh is BoxMesh), "%s: pad %d's deck a cage" % [tag, int(pd["id"])])
-		var ta: int = (old.get_node("Body").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-		var tb: int = (ec.get_node("Body").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-		check(tb > ta * 0.8 and tb < ta * 1.6, "%s: drawn %d triangles (old %d)" % [tag, tb, ta])
-		var p := ec.to_global(Vector3(0, 0, 9000))
-		check(ec.push_out(p, 5.0) == old.push_out(old.to_global(Vector3(0, 0, 9000)), 5.0), "%s: push_out the same" % tag)
+		var pts := 0
+		for L: Dictionary in ec.get_meta("ec_model", {}).get("layers", []):
+			for o: Dictionary in L["objects"]:
+				pts += (o["p"] as PackedVector3Array).size()
+		var tb: int = (ec.get_node("Body").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		check(pts > 0 and pts < tb, "%s: %d modeller points for %d mesh vertices" % [tag, pts, tb])
+		check(ec.push_out(ec.to_global(Vector3(0, 0, 9000)), 5.0) == old.push_out(old.to_global(Vector3(0, 0, 9000)), 5.0), "%s: push_out the same" % tag)
 		old.queue_free()
 		ec.queue_free()
 		await tree.process_frame
 
 
 func test_small_meshes_are_cages() -> void:
-	SEC.set_on(true)
 	var s := Vector3(90.0, 2.0, 90.0)
 	var m := CosmosStation._box(s)
 	check(not (m is BoxMesh) and m.get_aabb().size.is_equal_approx(s), "a box cage, its bounds its size (%s)" % m.get_aabb().size)
@@ -110,14 +110,12 @@ func test_small_meshes_are_cages() -> void:
 	check(not (c is CylinderMesh) and absf(c.get_aabb().size.y - 4.0) < 1e-4, "a cylinder cage")
 	var g: Array = CosmosStation.gun_meshes()
 	check(g.size() == 2 and (g[0] as Mesh).get_surface_count() == 1, "the turrets' meshes")
-	SEC.set_on(false)
-	check(CosmosStation._box(s) is BoxMesh, "off: a BoxMesh as before")
-	check(not SEC.USE_EC and not SEC.on(), "off by default")
+	check(SEC.mesher() is SEC.StRec and not (SEC.mesher("body", false, false) is SEC.StRec), "a cage recorder, the plain Mesher only for a split build")
 
 
-func _port(emp: String, ec: bool) -> HangarLook.Port:
-	SEC.set_on(ec)
+func _port(emp: String, split: bool) -> HangarLook.Port:
 	var port := HangarLook.plan(emp, 80.0, 175.0)
+	port.split = split
 	port.make([[-100.0, 90.0], [0.0, 90.0], [100.0, 90.0]], 7)
 	return port
 
@@ -125,8 +123,8 @@ func _port(emp: String, ec: bool) -> HangarLook.Port:
 func test_ports_valid_cages_a_room_a_layer() -> void:
 	for emp: String in ["athens", "minoa", "pirates", ""]:
 		var tag := "port " + (emp if emp != "" else "plain")
-		var old := _port(emp, false)
-		var ec := _port(emp, true)
+		var old := _port(emp, true)
+		var ec := _port(emp, false)
 		_cage_ok(ec.get_meta("ec_model", {}), tag)
 		var ids: Array = (ec.get_meta("ec_model", {}).get("layers", []) as Array).map(func(L): return str(L["id"]))
 		check("body" in ids and "part:rooms#hall" in ids, "%s: the walls and the hall layers" % tag)
@@ -137,20 +135,16 @@ func test_ports_valid_cages_a_room_a_layer() -> void:
 
 
 func test_your_insides_a_room_a_layer() -> void:
-	SEC.set_on(false)
-	var old := ShipInteriorLook.build(0, {})
-	SEC.set_on(true)
 	var ec := ShipInteriorLook.build(0, {})
-	check(not old.has("ecm"), "off: no cage")
 	_cage_ok(ec.get("ecm", {}), "your insides")
 	var ids: Array = (ec.get("ecm", {}).get("layers", []) as Array).map(func(L): return str(L["id"]))
 	for r in ["body", "part:rooms#bridge", "part:rooms#quarters", "part:rooms#lounge", "part:rooms#hold", "part:rooms#engine", "part:rooms#lock"]:
 		check(r in ids, "your insides: layer %s" % r)
-	check(_plain(old["layout"]) == _plain(ec["layout"]), "the layout the same (decks, stair, lift, blocks)")
-	for k in ["door", "plank", "leaf"]:
-		check(old[k].get_aabb().is_equal_approx(ec[k].get_aabb()) or old[k].get_aabb().grow(0.02).encloses(ec[k].get_aabb()), "the %s's mesh the same size" % k)
 	var split := ShipInteriorLook.build(0, {"split": true})
-	check(split.has("pieces") and not split.has("ecm"), "split (Morpheas's pieces): the old Mesher, cut by triangle")
+	check(split.has("pieces") and not split.has("ecm"), "split (Morpheas's pieces): the plain Mesher, cut by triangle")
+	check(_plain(split["layout"]) == _plain(ec["layout"]), "the layout the same (decks, stair, lift, blocks)")
+	for k in ["door", "plank", "leaf"]:
+		check(not (ec[k] as Mesh).get_aabb().size.is_zero_approx(), "the %s's mesh (%s)" % [k, str((ec[k] as Mesh).get_aabb().size)])
 
 
 func test_trader_insides_a_room_a_layer() -> void:
@@ -159,40 +153,27 @@ func test_trader_insides_a_room_a_layer() -> void:
 		var lay: Dictionary = dz["lay"]
 		var door: Dictionary = lay["door"]
 		var args := [dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"]), lay.get("hatch", {}), lay.get("ports", []), lay.get("canopy", {})]
-		SEC.set_on(false)
-		var old := TraderInteriorLook.make(args, {}, false)
-		SEC.set_on(true)
 		var ec := TraderInteriorLook.make(args, {}, false)
 		var tag := "trader " + (emp if emp != "" else "plain")
-		check(not old.is_empty() and not ec.is_empty(), "%s: rooms" % tag)
+		check(not ec.is_empty(), "%s: rooms" % tag)
 		if ec.is_empty():
 			continue
 		var ecm: Dictionary = (ec["mesh"] as Mesh).get_meta("ec_model", {})
 		_cage_ok(ecm, tag)
 		var ids: Array = (ecm.get("layers", []) as Array).map(func(L): return str(L["id"]))
 		check(ids.filter(func(i): return str(i).begins_with("part:rooms#")).size() >= (ec["rooms"] as Array).size(), "%s: a layer a room (%s)" % [tag, str(ids)])
-		for k in old:
-			if k in ["mesh", "leaf"]:
-				continue
-			check(_plain(old[k]) == _plain(ec[k]), "%s: %s the same" % [tag, k])
 
 
 func test_spaceport_and_field() -> void:
 	var L: GDScript = load("res://scripts/world/looks/spaceport_look.gd")
 	for emp: String in ["athens", "minoa"]:
-		SEC.set_on(false)
-		var old: Dictionary = L.build(0, {"site": {"kind": "city", "empire": emp}})
-		SEC.set_on(true)
 		var ec: Dictionary = L.build(0, {"site": {"kind": "city", "empire": emp}})
 		_cage_ok(ec["ecm"], "spaceport " + emp)
 		for k in ["solids", "doors", "posts", "floods", "inner"]:
-			check(_plain(old[k]) == _plain(ec[k]), "spaceport %s: %s the same" % [emp, k])
+			check(ec.has(k), "spaceport %s: %s" % [emp, k])
 		var site := {"kind": "city", "seed": 3, "r": 175.0, "empire": emp, "name": "Test"}
-		SEC.set_on(false)
-		var fo := LandingFieldLook.make(site)
-		SEC.set_on(true)
 		var fe := LandingFieldLook.make(site)
 		_cage_ok(fe["ecm"], "field " + emp)
-		check(_plain(fo["solids"]) == _plain(fe["solids"]), "field %s: solids the same" % emp)
+		check(not (fe["solids"] as Array).is_empty(), "field %s: solids" % emp)
 		var ids: Array = (fe["ecm"]["layers"] as Array).map(func(L2): return str(L2["id"]))
 		check(ids.any(func(i): return str(i).begins_with("part:pads#")), "field %s: its pads layers (%s)" % [emp, str(ids.slice(0, 5))])

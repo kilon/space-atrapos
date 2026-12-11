@@ -409,8 +409,6 @@ func _add_piece(q: Dictionary) -> void:
 		mi.set_meta("asset_sockets", AssetParts.local_sockets(_sockets.get(str(sf["part"]), []), mi.transform))
 		if _cages.has(str(sf["part"])):   # (its shape curves' cage, its space: Tab edits them - MorpheasCurves)
 			mi.set_meta("asset_cage", AssetParts.local_cage(_cages[str(sf["part"])], mi.transform))
-	if sf.has("gen"):   # (what its generator made it of: Tab makes its spline cage from it - morpheas_gen_cage.gd)
-		mi.set_meta("asset_gen", sf["gen"])
 	mi.set_meta("morpheas_surface", int(q["si"]))
 	mi.set_meta("morpheas_mat_key", Recipes.mat_kind(sf.get("material", "plain")))   # (its kind: found again after a reroll - Recipes.match_paths)
 	mi.set_meta(PART_META, true)

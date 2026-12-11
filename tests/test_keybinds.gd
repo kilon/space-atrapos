@@ -104,6 +104,7 @@ const FIXED := {
 	"scripts/editor/anim_editor.gd": "Enter / Esc confirm or cancel a pose being made",
 	"scripts/editor/mesh_editor/me_input.gd": "a knife cut's / a move's Enter, Space, Esc, Backspace; a spherize's typed 0-9",
 	"scripts/editor/mesh/curve/ct_ops.gd": "a sketch's / a typed size's Enter, Esc, Backspace",
+	"scripts/editor/mesh/curve/ct_input.gd": "a running operation's / the knife's Enter, Space, Esc, Backspace; an axis lock's X / Y / Z",
 	"scripts/editor/mesh/mesh_ops.gd": "an inset's typed width (digits, point, Backspace); a loop cut's Esc",
 	"scripts/editor/morpheas/morpheas_code.gd": "CodeEdit's own Ctrl edits blocked on a locked file; Esc closes the find bar",
 	"scripts/editor/morpheas/morpheas_refs.gd": "Esc closes the reference picture",

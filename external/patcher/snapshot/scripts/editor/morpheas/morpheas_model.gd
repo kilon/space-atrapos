@@ -682,6 +682,8 @@ func _adopt(r: Node3D) -> void:
 			v.root.free()
 		v.root = r
 		v.parts.clear()
+	if not is_instance_valid(v.root) or v.root.is_queued_for_deletion():
+		v.place_in(ed.model)   # (the old root freed with the scene - a new model, cages replacing the base: a new one)
 	v.root.set_meta(BASE_META, v.base_info.duplicate(true))
 	v.place_in(ed.model)
 	shown_tools()

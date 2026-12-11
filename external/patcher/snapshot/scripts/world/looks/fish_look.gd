@@ -213,11 +213,10 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 		ix[t + 2] = k
 	arrays[Mesh.ARRAY_COLOR] = m["c"]
 	arrays[Mesh.ARRAY_INDEX] = ix
-	var ecm := {}
-	if CEC.on():   # (as ECurve cages: a smooth object a tube or a ball, the fins flat)
-		var r := CEC.to_cages(arrays, {"grids": m.get("ec_grids", []), "mat": "creature.fish", "name": sp})
-		arrays = r["arrays"]
-		ecm = CEC.model(sp, r["objects"])
+	# (as ECurve cages: a smooth object a tube or a ball, the fins flat)
+	var r := CEC.to_cages(arrays, {"grids": m.get("ec_grids", []), "mat": "creature.fish", "name": sp})
+	arrays = r["arrays"]
+	var ecm := CEC.model(sp, r["objects"])
 	return {"arrays": arrays, "length": length, "species": sp, "ecm": ecm,
 		"made": {"tris": (m["i"] as PackedInt32Array).size() / 3, "build_ms": (Time.get_ticks_usec() - t0) / 1000.0}}
 
@@ -227,7 +226,11 @@ static func mesh_of(sp: String, length := -1.0, seed := 1) -> ArrayMesh:
 	var p := {"species": sp}
 	if length > 0.0:
 		p["length"] = length
-	var d := build(seed, p)
+	return mesh_from(build(seed, p))
+
+
+## A built look's (build()'s) mesh - the cheap half, for the main thread after a worker built it.
+static func mesh_from(d: Dictionary) -> ArrayMesh:
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d["arrays"])
 	am.surface_set_material(0, material())

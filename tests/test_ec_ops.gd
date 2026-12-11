@@ -262,7 +262,7 @@ func test_fuzz_never_an_ngon() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1210
 	var names := ["extrude", "inset", "loop_cut", "subdivide", "bevel", "weld", "collapse_ring", "dissolve_loop", "delete",
-		"edge_shape", "element_state", "dissolve", "flip", "shape_points", "grid_fill", "bridge"]
+		"edge_shape", "element_state", "dissolve", "flip", "shape_points", "grid_fill", "bridge", "knife"]
 	var o := _box4()
 	var done := 0
 	var refused := 0
@@ -287,6 +287,21 @@ func test_fuzz_never_an_ngon() -> void:
 		var args := {"depth": rng.randf_range(-0.3, 0.5), "width": rng.randf_range(0.02, 0.2), "cuts": 1 + rng.randi() % 2,
 			"segments": 1 + rng.randi() % 3, "shape": ["arc", "curve", "auto", "straight", "sharp", "cycle"][rng.randi() % 6],
 			"kind": ["spherize", "flatten"][rng.randi() % 2], "amount": rng.randf()}
+		if name == "knife":
+			# (a random path: 2-3 points, each a vertex, a point on an edge or inside a face; seen from a random eye or none)
+			var path: Array = []
+			for k in 2 + rng.randi() % 2:
+				match rng.randi() % 3:
+					0:
+						path.append({"v": rng.randi() % np})
+					1:
+						path.append({"e": edges[rng.randi() % edges.size()], "t": rng.randf_range(0.1, 0.9)})
+					2:
+						path.append({"f": rng.randi() % nf, "uv": Vector2(rng.randf_range(0.1, 0.9), rng.randf_range(0.1, 0.9))})
+			args["path"] = path
+			args["through"] = rng.randi() % 4 == 0
+			if rng.randi() % 2 == 0:
+				args["eye"] = Vector3(rng.randf_range(-6, 6), rng.randf_range(-6, 6), rng.randf_range(-6, 6))
 		var r := run(name, o, sel, args)
 		if str(r["error"]) != "":
 			refused += 1

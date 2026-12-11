@@ -18,7 +18,7 @@ extends RefCounted
 
 const SRC := "res://scripts/world/models/android/"
 const BUILD := SRC + "build.gd"
-const EC := SRC + "ec/char_ec.gd"   # (the ECurve quad cages: switched off by default)
+const EC := SRC + "ec/char_ec.gd"   # (the ECurve quad cages)
 const CACHE := "user://cache/characters/"
 const BAKED := "res://art/characters/"
 const CURRENT := "current.txt"   # (in BAKED: the signature the bake was made for - an exported game's)
@@ -94,9 +94,7 @@ static func ensure(id: String) -> Dictionary:
 
 ## The code that makes them changed since they were made (live reload): drop them all - the next ask makes them anew.
 static func stale() -> bool:
-	var ec_now: bool = load(EC).on()
-	var flipped: bool = Engine.has_meta("char_ec_was") and bool(Engine.get_meta("char_ec_was")) != ec_now
-	if not flipped and (_stamp < 0 or _newest() == _stamp):
+	if _stamp < 0 or _newest() == _stamp:
 		return false
 	_lock.lock()
 	_built.clear()
@@ -104,7 +102,6 @@ static func stale() -> bool:
 	_stamp = -1
 	_lock.unlock()
 	load(EC).forget_signature()
-	Engine.set_meta("char_ec_was", ec_now)
 	return true
 
 
@@ -215,15 +212,12 @@ static func _settled(facts: Dictionary) -> Dictionary:
 static func signature() -> String:
 	if OS.has_feature("template"):
 		return _base_signature()   # (the bake's own, whichever way it was made)
-	var ec: String = load(EC).signature()   # (the ECurve cages switched on: their own folder - ec/char_ec.gd)
-	return _base_signature() + ("-" + ec if ec != "" else "")
+	return _base_signature() + "-" + str(load(EC).signature())   # (the cages' part: ec/char_ec.gd)
 
 
 static func _base_signature() -> String:
 	if _sig != "":
 		return _sig
-	if not Engine.has_meta("char_ec_was"):
-		Engine.set_meta("char_ec_was", load(EC).on())
 	if OS.has_feature("template"):
 		_sig = FileAccess.get_file_as_string(BAKED + CURRENT).strip_edges()
 		if _sig == "":
@@ -240,7 +234,7 @@ static func _base_signature() -> String:
 		var real := ProjectSettings.globalize_path(home)   # (on disk - never a mounted mod's listing)
 		if DirAccess.dir_exists_absolute(real):
 			for old in DirAccess.get_directories_at(real):
-				if not old.begins_with(_sig):   # (both ways of making them kept: <sig> and <sig>-ec...)
+				if old != _sig + "-" + str(load(EC).signature()):   # (only the cages' bake of this code is kept)
 					_wipe(real.path_join(old))
 	return _sig
 
@@ -262,7 +256,7 @@ static func _sources() -> Array:
 static func _newest() -> int:
 	if OS.has_feature("template"):
 		return 0   # (an exported game: its code never changes)
-	var t: int = load(EC).newest() if load(EC).on() else 0
+	var t: int = load(EC).newest()
 	for f in _sources():
 		t = maxi(t, FileAccess.get_modified_time(f))
 	return t

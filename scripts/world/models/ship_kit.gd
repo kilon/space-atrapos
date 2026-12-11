@@ -968,10 +968,6 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 	var hk := 1.0 + 0.1 * float(d.p("hoop_size"))
 	var nf := float(d.p("nozzle_flare"))
 	var hoop := int(opts.get("hoop", EmpireKit.GOLD))
-	var gen: Array = []   # (what it's made of - lathes' profiles, boxes - for a spline cage of it: Morpheas, asset_gen)
-	if not d.lay.has("gen"):
-		d.lay["gen"] = {}
-	d.lay["gen"][eid] = gen
 	var prof: Array = [[z0 + L * 0.16, 0.0, EmpireKit.IRON], [z0 + L * 0.16, r * 0.66 * ik, EmpireKit.IRON], [z0 + L * 0.02, r * 0.8 * ik, EmpireKit.IRON],
 		[z0, r * 0.88 * ik, EmpireKit.STEEL], [z0 + L * 0.03, r * 0.98, EmpireKit.STEEL], [z0 + L * 0.12, r * 1.04 * cb, zone], [z0 + L * 0.34, r * 1.06 * cb, zone],
 		[z0 + L * 0.36, r * 1.06 * cb, band], [z0 + L * 0.5, r * 1.05 * cb, band], [z0 + L * 0.5, r * 1.1 * cb * hk / 1.1, hoop], [z0 + L * 0.54, r * 1.1 * cb * hk / 1.1, hoop],
@@ -979,12 +975,10 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 		[z0 + L * 0.82, r * 1.0, EmpireKit.IRON], [z1 - L * 0.02, r * 0.9 * nf, EmpireKit.IRON], [z1, r * 0.86 * nf, EmpireKit.IRON], [z1, r * 0.76 * nf, EmpireKit.IRON],
 		[z1 - L * 0.14, r * 0.52, EmpireKit.IRON], [z1 - L * 0.15, r * 0.46, EmpireKit.LAMP], [z1 - L * 0.17, r * 0.4, EmpireKit.IRON], [z1 - L * 0.2, 0.0, EmpireKit.IRON]]
 	lathe(m, x, y, prof, int(d.p("engine_sides", 20)), EmpireKit.LAMP_BLUE)
-	gen.append(["lathe", x, y, prof])
 	# (the throat: a lit ring round the dark of it - its fire is the game's glow there, by its thrust)
 	var th := float(d.p("throat_size"))
 	var tp: Array = [[z0 - L * 0.07, 0.0, EmpireKit.STEEL], [z0 + L * 0.04, r * 0.2 * th, EmpireKit.STEEL], [z0 + L * 0.16, r * 0.36 * th, hoop], [z0 + L * 0.16, 0.0, hoop]]
 	lathe(m, x, y, tp, 12)
-	gen.append(["lathe", x, y, tp])
 	# (the nozzle's petals: plates round its rim; the radiator's fins along the cowl)
 	var petals := int(d.p("nozzle_petals", 10))
 	for i in petals:
@@ -994,7 +988,6 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 		var f := Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z1 - L * 0.08) + dir * r * 0.98 * nf)
 		var pb := [Vector3(r * 0.5, r * 0.06, L * 0.2 * float(d.p("petal_length"))), f * Transform3D(Basis(Vector3.RIGHT, float(d.p("petal_angle", 0.12))), Vector3.ZERO)]
 		m.box(pb[0], pb[1], EmpireKit.STEEL if i % 2 == 0 else EmpireKit.IRON)
-		gen.append(["box", pb[0], pb[1]])
 	var fins := int(opts.get("fins", 6)) + int(d.p("extra_fins", 0))
 	for i in fins:
 		var a := TAU * (i + 0.5) / fins + 0.3
@@ -1002,7 +995,6 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 		var side := Vector3(-sin(a), cos(a), 0)
 		var fb := [Vector3(r * 0.05, r * 0.22 * float(d.p("fin_height")), L * 0.16 * float(d.p("fin_length"))), Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z0 + L * 0.64) + dir * r * 1.08)]
 		m.box(fb[0], fb[1], EmpireKit.IRON)
-		gen.append(["box", fb[0], fb[1]])
 	if bool(opts.get("pipes", false)):
 		for sy in [-1.0, 1.0]:
 			m.cyl(Vector3(x + r * 0.75, y + sy * r * 0.8, z0 + L * 0.2), Vector3(x + r * 0.75, y + sy * r * 0.8, z0 + L * 0.72), r * 0.07, r * 0.07, EmpireKit.STEEL, 6)

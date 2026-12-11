@@ -451,23 +451,20 @@ static func _make(dname: String, seed: int, lod: int, sp: Dictionary, L: Diction
 	return m.arrays()
 
 
-## A plant's builder: CosmosFlora.M - or, with the ECurve switch on (nature_ec.gd), flora_ec.gd's FRec (the same
-## arrays, its faces kept as a quad cage).
+## A plant's builder: flora_ec.gd's FRec - a CosmosFlora.M that keeps its faces as a quad cage.
 static func _new_m() -> M:
-	if (load("res://scripts/world/models/nature_ec.gd") as GDScript).call("on"):
-		return (load("res://scripts/world/life/flora_ec.gd") as GDScript).get("FRec").new()
-	return M.new()
-
-
-## With the switch on: is this an ECurve build (the makers' quads-only branches).
-static func _ec_on() -> bool:
-	return bool((load("res://scripts/world/models/nature_ec.gd") as GDScript).call("on"))
+	var r: RefCounted = (load("res://scripts/world/life/flora_ec.gd") as GDScript).get("FRec").new()
+	if r is M:
+		return r
+	return M.new()   # (Morpheas's copy of this script compiled on the side has an M of its own - FRec extends the game's: plain here)
 
 
 ## A recorded plant's cage into `sp` ("cage<lod>" - its ECM, "strays<lod>" - triangles left unpaired) when it's edited
 ## (Morpheas: its properties) or asked for (Engine meta "nature_ec_cages" - the tests, the sheets).
 static func _ec_keep(m: M, sp: Dictionary, dname: String, lod: int) -> void:
-	if m.has_method("cage_on") and (m.track or bool(Engine.get_meta("nature_ec_cages", false))):
+	if not m.has_method("cage"):
+		return   # (a plain M - Morpheas's side-compiled copy: no cage)
+	if m.track or bool(Engine.get_meta("nature_ec_cages", false)):
 		sp["cage%d" % lod] = m.call("cage", dname)
 		m.call("_flush")
 		sp["strays%d" % lod] = int(m.get("strays"))
@@ -554,6 +551,15 @@ class M:
 		tri(a, b, d)
 		tri(a, d, e)
 
+	## A loft: `n` rings of `sides` vertices from `base` (ring after ring), quads between them. FRec keeps it as a
+	## lofted cage object (rings of 8 on arcs).
+	func loft(base: int, n: int, sides: int) -> void:
+		for i in n - 1:
+			for s in sides:
+				var a := base + i * sides + s
+				var b := base + i * sides + (s + 1) % sides
+				quad(a, b, b + sides, a + sides)
+
 	## A leaf card: a quad from `at` along `up` (`l` long, `w` wide across `side`)
 	## the shader cuts into leaves of `type` (CARD_*) - UV2.x 3 + u (5 + u: pale
 	## beneath), UV2.y -(1 + 2 type + v).
@@ -603,9 +609,8 @@ static func _tube(m: M, seed: int, pts: PackedVector3Array, rs: PackedFloat32Arr
 	var n := pts.size()
 	if n < 2:
 		return
-	if m.has_method("cage_on"):   # (ECurve: an end of radius 0 a tiny ring - no zero-length edges)
-		for i in n:
-			rs[i] = maxf(rs[i], 0.004)
+	for i in n:   # (an end of radius 0 a tiny ring - no zero-length edges in the cage)
+		rs[i] = maxf(rs[i], 0.004)
 	var streak := PackedFloat32Array()
 	for s in sides:
 		var st := r.randf_range(0.78, 1.12)
@@ -627,11 +632,7 @@ static func _tube(m: M, seed: int, pts: PackedVector3Array, rs: PackedFloat32Arr
 				cc = patch * r.randf_range(0.9, 1.08)
 			cc.a = 1.0
 			m.add(pts[i] + dv * rs[i] * k, dv, cc)
-	for i in n - 1:
-		for s in sides:
-			var a := base + i * sides + s
-			var b := base + i * sides + (s + 1) % sides
-			m.quad(a, b, b + sides, a + sides)
+	m.loft(base, n, sides)
 
 
 ## A limb (and its limbs, `depth` deep): a bending tube from `at` along `dir`;
@@ -684,41 +685,6 @@ static func _limb(m: M, rng: RandomNumberGenerator, at: Vector3, dir: Vector3, l
 	m.cur_ent = was_ent
 
 
-## An icosphere (unit): subdivisions 0 or 1 - [verts, tris].
-static func _ico(sub: int) -> Array:
-	var t := (1.0 + sqrt(5.0)) / 2.0
-	var vs: Array = [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t),
-		Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
-	for i in vs.size():
-		vs[i] = (vs[i] as Vector3).normalized()
-	var fs: Array = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-		[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
-	for s in sub:
-		var mid := {}
-		var nf: Array = []
-		for f in fs:
-			var ms: Array = []
-			for e in 3:
-				var a: int = f[e]
-				var b: int = f[(e + 1) % 3]
-				var key := Vector2i(mini(a, b), maxi(a, b))
-				if not mid.has(key):
-					mid[key] = vs.size()
-					vs.append(((vs[a] as Vector3) + (vs[b] as Vector3)).normalized())
-				ms.append(mid[key])
-			nf.append_array([[f[0], ms[0], ms[2]], [f[1], ms[1], ms[0]], [f[2], ms[2], ms[1]], [ms[0], ms[1], ms[2]]])
-		fs = nf
-	return [vs, fs]
-
-
-static var _ico0: Array = _ico(0)   # (made once, when the script loads: only read on the workers)
-static var _ico1: Array = _ico(1)
-
-
-static func _ico_cached(sub: int) -> Array:
-	return _ico0 if sub == 0 else _ico1
-
-
 ## A foliage clump: a lumpy ellipsoid at `c` (radii `r`), its normals bent
 ## toward the crown's (centre `cc`, radii `cr`) - the crown shaded as one -
 ## darker inside and below; leaf sprays (small triangles) breaking its outline.
@@ -731,9 +697,7 @@ static func _clump(m: M, seed: int, c: Vector3, r: Vector3, col: Color, cc: Vect
 		_leaf_cloud(m, rr, c, r, col, cc, cr, fleck, fleck_col)
 		m.cur = was
 		return
-	var ico := _ico_cached(0 if m.far or (m.leaf_shape != "" and sprays > 0) else 1)   # (a tree's crown: coarse lumps, its leaf cards make the shape)
-	if _ec_on():   # (ECurve: a quad ball - flora_ec.gd ball())
-		ico = (load("res://scripts/world/life/flora_ec.gd") as GDScript).call("ball", 0 if m.far or (m.leaf_shape != "" and sprays > 0) else 1)
+	var ico: Array = (load("res://scripts/world/life/flora_ec.gd") as GDScript).call("ball", 0 if m.far or (m.leaf_shape != "" and sprays > 0) else 1)   # (a quad ball; a tree's crown: coarse lumps, its leaf cards make the shape)
 	var vs: Array = ico[0]
 	var fs: Array = ico[1]
 	var base := m.v.size()
@@ -1169,8 +1133,7 @@ static func _lathe(m: M, rng: RandomNumberGenerator, col: Color, at: Vector3, h:
 		var t := float(j) / rings
 		var axis := at + Vector3(0, h * t, 0) + lean * h * t + Vector3(sin(t * 3.0 + ph) * 0.12, 0, cos(t * 2.0 + ph) * 0.12) * bend
 		var r: float = prof.call(t)
-		if m.has_method("cage_on"):   # (ECurve: a spire's point a tiny ring - no zero-length edges)
-			r = maxf(r, 0.004)
+		r = maxf(r, 0.004)   # (a spire's point a tiny ring - no zero-length edges)
 		var r2: float = prof.call(minf(t + 0.02, 1.0))
 		var slope := (r - r2) / (h * 0.02)
 		for i in sides:
@@ -1185,11 +1148,7 @@ static func _lathe(m: M, rng: RandomNumberGenerator, col: Color, at: Vector3, h:
 				cl = Color(0.86, 0.9, 0.95)
 			cl.a = 1.0
 			m.add(p, n, cl)
-	for j in rings:
-		for i in sides:
-			var a := base + j * sides + i
-			var b := base + j * sides + (i + 1) % sides
-			m.quad(a, b, b + sides, a + sides)
+	m.loft(base, rings + 1, sides)
 	if not m.far:   # (sprays off its sides: a ragged outline - up close, many: its scale-leaf sprays)
 		for i in rings * (14 if m.lod == 0 else 3):
 			var t := rng.randf_range(0.05, 0.95)
@@ -1368,26 +1327,12 @@ static func _blossom(m: M, seed: int, at: Vector3, r: float, col: Color, up: Vec
 	var q := n.cross(p)
 	var cl := col * rr.randf_range(0.9, 1.08)
 	cl.a = 1.0
-	if _ec_on():   # (ECurve: a hexagon of 2 quads, its middle a little raised)
-		var hx: Array = []
-		for i in 6:
-			var a := TAU * i / 6.0
-			hx.append(m.add(at + (p * cos(a) + q * sin(a)) * r + n * (0.0 if i % 3 else r * 0.05), n, cl * 0.95))
-		m.quad(hx[0], hx[1], hx[2], hx[3])
-		m.quad(hx[3], hx[4], hx[5], hx[0])
-		return
-	var c0 := m.add(at, n, cl)
-	var first := -1
-	var last := -1
-	for i in 5:
-		var a := TAU * i / 5.0
-		var e := m.add(at + (p * cos(a) + q * sin(a)) * r, n, cl * 0.95)
-		if last >= 0:
-			m.tri(c0, last, e)
-		else:
-			first = e
-		last = e
-	m.tri(c0, last, first)
+	var hx: Array = []   # (a hexagon of 2 quads, its middle a little raised)
+	for i in 6:
+		var a := TAU * i / 6.0
+		hx.append(m.add(at + (p * cos(a) + q * sin(a)) * r + n * (0.0 if i % 3 else r * 0.05), n, cl * 0.95))
+	m.quad(hx[0], hx[1], hx[2], hx[3])
+	m.quad(hx[3], hx[4], hx[5], hx[0])
 
 
 ## A clump of grass blades (a carpet when many): each blade bent in two,
@@ -1399,9 +1344,7 @@ static func _grass_clump(m: M, rng: RandomNumberGenerator, col: Color, blades: i
 	m.leaf = 1.0
 	if m.far:
 		blades /= 2
-	var ec := _ec_on()
-	if ec:   # (ECurve: a blade 2 quads, not a quad and a tip - fewer of them, the old's triangles)
-		blades = floori(blades * (0.68 if heads else 0.75))
+	blades = floori(blades * (0.68 if heads else 0.75))   # (a blade 2 quads: fewer of them)
 	for i in blades:
 		var a := rng.randf() * TAU
 		var rad := spread * sqrt(rng.randf())
@@ -1425,13 +1368,9 @@ static func _grass_clump(m: M, rng: RandomNumberGenerator, col: Color, blades: i
 		var m0 := m.add(mid - side * 0.7, n, cl * 0.85)
 		var m1 := m.add(mid + side * 0.7, n, cl * 0.85)
 		m.quad(b0, b1, m1, m0)
-		if ec:
-			var t0 := m.add(tip - side * 0.12, n, cl * 1.1)
-			var t1 := m.add(tip + side * 0.12, n, cl * 1.1)
-			m.quad(m0, m1, t1, t0)
-		else:
-			var t := m.add(tip, n, cl * 1.1)
-			m.tri(m0, m1, t)
+		var t0 := m.add(tip - side * 0.12, n, cl * 1.1)
+		var t1 := m.add(tip + side * 0.12, n, cl * 1.1)
+		m.quad(m0, m1, t1, t0)
 		if heads and rng.randf() < 0.45:
 			var hc := cl.lightened(0.18)
 			var hd := (tip - mid).normalized()
@@ -1439,10 +1378,7 @@ static func _grass_clump(m: M, rng: RandomNumberGenerator, col: Color, blades: i
 			var h0 := m.add(tip - hs, n, hc)
 			var h1 := m.add(tip + hs, n, hc)
 			var h2 := m.add(tip + hd * 0.12, n, hc)
-			if ec:   # (a seed head a slim diamond)
-				m.quad(m.add(tip - hd * 0.03, n, hc), h1, h2, h0)
-			else:
-				m.tri(h0, h1, h2)
+			m.quad(m.add(tip - hd * 0.03, n, hc), h1, h2, h0)   # (a seed head a slim diamond)
 	m.leaf = 0.0
 	m.fade = 0.0
 
@@ -1456,10 +1392,7 @@ static func _reeds(m: M, rng: RandomNumberGenerator, col: Color) -> void:
 		var h := rng.randf_range(1.6, 2.8)
 		var d := (Vector3.UP + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.0, 0.15)).normalized()
 		var seed := rng.randi()
-		if m.has_method("cage_on"):   # (ECurve: the straight stem one span - its leaves quads)
-			_tube(m, seed, PackedVector3Array([base, base + d * h]), PackedFloat32Array([0.03, 0.012]), 3, col.darkened(0.1))
-		else:
-			_tube(m, seed, PackedVector3Array([base, base + d * h * 0.5, base + d * h]), PackedFloat32Array([0.03, 0.025, 0.012]), 3, col.darkened(0.1))
+		_tube(m, seed, PackedVector3Array([base, base + d * h]), PackedFloat32Array([0.03, 0.012]), 3, col.darkened(0.1))   # (the straight stem one span)
 		m.leaf = 1.0
 		for k in (1 if m.far else 4):
 			var t := rng.randf_range(0.15, 0.8)
@@ -1474,11 +1407,7 @@ static func _reeds(m: M, rng: RandomNumberGenerator, col: Color) -> void:
 			cl.a = 1.0
 			var i0 := m.add(at - side, n, cl * 0.8)
 			var i1 := m.add(at + side, n, cl * 0.8)
-			if m.has_method("cage_on"):   # (ECurve: a leaf a quad - its tip a little wide)
-				m.quad(i0, i1, m.add(tip + side * 0.15, n, cl), m.add(tip - side * 0.15, n, cl))
-				continue
-			var i2 := m.add(tip, n, cl)
-			m.tri(i0, i1, i2)
+			m.quad(i0, i1, m.add(tip + side * 0.15, n, cl), m.add(tip - side * 0.15, n, cl))   # (a leaf a quad - its tip a little wide)
 		var s := rng.randi()
 		_tube(m, s, PackedVector3Array([base + d * h, base + d * (h + 0.2) + Vector3(0.05, 0, 0), base + d * (h + 0.45) + Vector3(0.12, -0.05, 0)]),
 			PackedFloat32Array([0.04, 0.06, 0.0]), 3, Color(0.7, 0.6, 0.48))
@@ -1523,17 +1452,11 @@ static func _daisies(m: M, rng: RandomNumberGenerator, col: Color, stem: Color) 
 		_tube(m, seed, PackedVector3Array([at, top]), PackedFloat32Array([0.006, 0.005]), 3, stem)
 		m.leaf = 1.0
 		_blossom(m, rng.randi(), top, rng.randf_range(0.04, 0.06), col, Vector3.UP * 3.0)
-		if m.has_method("cage_on"):   # (ECurve: the eye a quad - a domed square)
-			var ey: Array = []
-			for k in 4:
-				var a := TAU * k / 4.0 + 0.4
-				ey.append(m.add(top + Vector3(cos(a) * 0.011, 0.006, sin(a) * 0.011), Vector3.UP, Color(0.95, 0.78, 0.15)))
-			m.quad(ey[0], ey[1], ey[2], ey[3])
-		else:
-			var e := m.add(top + Vector3(0, 0.006, 0), Vector3.UP, Color(0.95, 0.78, 0.15))
-			var e1 := m.add(top + Vector3(0.012, 0.004, 0), Vector3.UP, Color(0.95, 0.78, 0.15))
-			var e2 := m.add(top + Vector3(-0.006, 0.004, 0.011), Vector3.UP, Color(0.95, 0.78, 0.15))
-			m.tri(e, e1, e2)
+		var ey: Array = []   # (the eye a quad - a domed square)
+		for k in 4:
+			var a := TAU * k / 4.0 + 0.4
+			ey.append(m.add(top + Vector3(cos(a) * 0.011, 0.006, sin(a) * 0.011), Vector3.UP, Color(0.95, 0.78, 0.15)))
+		m.quad(ey[0], ey[1], ey[2], ey[3])
 		m.leaf = 0.0
 	_leaves_low(m, rng, stem, 6, 0.12)
 	m.fade = 0.0

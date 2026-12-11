@@ -18,7 +18,7 @@ extends RefCounted
 
 const BODY_SHADER := preload("res://shaders/world/dragonfly.gdshader")
 const WING_SHADER := preload("res://shaders/world/dragonfly_wing.gdshader")
-## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+## The ECurve cages (track D6, on since S4: creature_ec.gd).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const WING_LEN := 0.9
 const FORE_HINGE := Vector3(0.028, 0.112, -0.44)
@@ -245,12 +245,6 @@ static func mesh() -> ArrayMesh:
 	return _mesh
 
 
-## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
-static func ec_forget() -> void:
-	if _task < 0:
-		_mesh = null
-
-
 ## (Morpheas: a worker) A dragonfly built with properties `vals` (AssetProps.values - the game's has none) in its
 ## parts (AssetParts): {"surfaces": [[part id, arrays, surface (0 the body, 1 the wings)]...], "joints"}.
 static func build_parts(vals: Dictionary) -> Dictionary:
@@ -406,9 +400,9 @@ class Builder:
 		for side in [-1.0, 1.0]:
 			_wing(side, 0.0)
 			_wing(side, 1.0)
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages)
-			preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"mat": "creature.dragonfly", "name": "body"})
-			preload("res://scripts/world/life/creature_ec.gd").cage_part(wings, {"mat": "creature.wing", "name": "wing"})
+		# (as ECurve cages)
+		preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"mat": "creature.dragonfly", "name": "body"})
+		preload("res://scripts/world/life/creature_ec.gd").cage_part(wings, {"mat": "creature.wing", "name": "wing"})
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 	## Property `k` of the build (`d` its default - the game's).

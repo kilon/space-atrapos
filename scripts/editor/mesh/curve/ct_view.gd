@@ -47,6 +47,69 @@ func _draw_layer() -> void:
 		layer.draw_arc(s, 7.0, 0.0, TAU, 20, PICKED_PT_COL, 2.0)
 		layer.draw_line(s + Vector2(-10, 0), s + Vector2(10, 0), PICKED_PT_COL, 1.0)
 		layer.draw_line(s + Vector2(0, -10), s + Vector2(0, 10), PICKED_PT_COL, 1.0)
+	_draw_knife()
+
+
+## The knife (ct_input's, K): what the mouse would snap to lit (the vertex, or the whole edge), the points placed joined
+## (the cut - a straight line on the screen, as it's made), on to the mouse dashed; each point marked by what it's on (a
+## square a vertex, a diamond an edge, a dot a face, a ring a face's middle).
+const KNIFE_COL := Color(0.35, 1.0, 0.8)
+const KNIFE_HL := Color(1.0, 0.85, 0.25)
+
+func _draw_knife() -> void:
+	if not has_meta("knife") or not ec_edit:
+		return
+	var view = ed.view
+	var kn: Dictionary = get_meta("knife")
+	var sn: Dictionary = kn.get("snap", {})
+	var lit := PackedVector2Array()
+	for w: Vector3 in (sn.get("lit", PackedVector3Array()) as PackedVector3Array):
+		if not view.behind(w):
+			lit.append(view.project(w))
+	if lit.size() >= 2:
+		layer.draw_polyline(lit, Color(0, 0, 0, 0.6), 7.0, true)
+		layer.draw_polyline(lit, KNIFE_HL, 4.0, true)
+	elif lit.size() == 1:
+		layer.draw_circle(lit[0], 9.0, Color(0, 0, 0, 0.6))
+		layer.draw_circle(lit[0], 7.0, KNIFE_HL)
+	var n: Variant = kn["node"]
+	var pts := PackedVector2Array()
+	var kinds: Array = []
+	if n != null and is_instance_valid(n):
+		var g: Transform3D = (n as Node3D).global_transform
+		for c: Dictionary in kn["clicks"]:
+			var w: Vector3 = g * (c["pos"] as Vector3)
+			if not view.behind(w):
+				pts.append(view.project(w))
+				kinds.append(str(c["kind"]))
+	if pts.size() >= 2:
+		layer.draw_polyline(pts, Color(0, 0, 0, 0.6), 5.0, true)
+		layer.draw_polyline(pts, KNIFE_COL, 2.5, true)
+	var nxt := Vector2(-1, -1)
+	if not sn.is_empty() and not view.behind(sn["world"]):
+		nxt = view.project(sn["world"])
+	elif kn.has("mouse"):
+		nxt = kn["mouse"]
+	if not pts.is_empty() and nxt.x >= 0.0:
+		layer.draw_dashed_line(pts[pts.size() - 1], nxt, KNIFE_COL, 2.0, 8.0)
+	if not sn.is_empty() and nxt.x >= 0.0:
+		pts.append(nxt)
+		kinds.append(str(sn["kind"]))
+	for i in pts.size():
+		var q := pts[i]
+		match kinds[i]:
+			"vertex":
+				layer.draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.7))
+				layer.draw_rect(Rect2(q - Vector2(3.5, 3.5), Vector2(7, 7)), KNIFE_COL)
+			"edge", "mid":
+				var dia := PackedVector2Array([q + Vector2(0, -6), q + Vector2(6, 0), q + Vector2(0, 6), q + Vector2(-6, 0)])
+				layer.draw_colored_polygon(dia, KNIFE_COL)
+			"centre":
+				layer.draw_arc(q, 7.0, 0.0, TAU, 20, KNIFE_COL, 2.0)
+				layer.draw_circle(q, 2.5, KNIFE_COL)
+			_:
+				layer.draw_circle(q, 4.5, Color(0, 0, 0, 0.7))
+				layer.draw_circle(q, 3.0, KNIFE_COL)
 
 
 ## Object `n`'s cage: its edges as they curve (the far side faint), the selected faces filled, the selected edges and
@@ -379,7 +442,7 @@ const BAR_GROUP := "res://scripts/editor/morpheas/bar_group.gd"
 ## The toolbar's tools grouped by kind - [name, title, the registry's ids] - each one drop-down (bar_group.gd).
 const TOOL_GROUPS := [
 	["add", "Add", ["ec_add_box", "ec_add_sphere", "ec_add_tube", "ec_add_torus", "ec_add_plane"], "add"],
-	["extrude", "Extrude and cut", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel", "ec_subdivide"]],
+	["extrude", "Extrude and cut", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_knife", "ec_bevel", "ec_subdivide"]],
 	["fill", "Fill", ["ec_bridge", "ec_grid_fill"]],
 	["merge", "Merge and delete", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]],
 	["edge", "Edge shape", ["ec_edge_straight", "ec_edge_arc", "ec_edge_curve", "ec_edge_seam"]],
@@ -397,6 +460,9 @@ func _sync_bar() -> void:
 	var A: GDScript = load(ACTIONS)
 	var mode := "edit" if ec_edit else "object"
 	var want: Array = A.for_place("toolbar", mode).filter(func(e): return str(e[A.ID]) != "ec_snap")   # (Snap enable: its own toggle beside the gizmo's)
+	if bool(Engine.get_meta("bar_no_menu_twins", true)):
+		want = []   # (every one of them is in the right-click menu - the user, 2026-12-10: "anything that appears in right
+		# click menu does not need to be also in top toolbar")
 	var sig := mode + "g3" + str(want.map(func(e): return e[A.ID]).hash())
 	var old := (tb as Control).get_node_or_null("ECActions")   # (an HBox of them before: one block the bar couldn't wrap)
 	if old != null:
@@ -430,6 +496,15 @@ func _sync_bar() -> void:
 			if gk.size() > 3:
 				g.set_meta("grp_icon", str(gk[3]))   # (its own icon, whatever was picked last: Add's)
 				BG.refresh(g)
+	if bool(Engine.get_meta("bar_no_menu_twins", true)):   # (the editor's own buttons the menu has: off the bar)
+		var M: GDScript = load("res://scripts/editor/mesh/ec_menu.gd")
+		var titles: Dictionary = M.twin_titles(ed)
+		for c in (tb as Control).get_children():
+			if c is BaseButton and not c.has_meta("action"):
+				var tip := str(c.get_meta("tip", (c as Control).tooltip_text)).get_slice("\n", 0).get_slice("      [", 0).strip_edges()
+				if M.is_twin(tip, titles):
+					(c as CanvasItem).visible = false
+					c.set_meta("menu_twin", true)
 	for c in (tb as Control).get_children():
 		var bs: Array = [c] if c is Button and c.has_meta("action") else (load(BAR_GROUP).held(c) if c.has_meta("ec_grp") else [])
 		for b in bs:

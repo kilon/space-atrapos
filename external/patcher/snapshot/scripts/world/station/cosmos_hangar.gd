@@ -209,12 +209,7 @@ func _finish() -> void:
 	var gm := _glass_mat()
 	for g in _glass:
 		var q := MeshInstance3D.new()
-		if HangarLook.SEC.on():   # (a quad cage: station_ec.gd)
-			q.mesh = HangarLook.SEC.quad_mesh(g[1])
-		else:
-			var qm := QuadMesh.new()
-			qm.size = g[1]
-			q.mesh = qm
+		q.mesh = HangarLook.SEC.quad_mesh(g[1])   # (a quad: station_ec.gd)
 		q.material_override = gm
 		q.position = g[0]
 		q.rotation.y = PI * 0.5 if int(g[2]) == 0 else 0.0

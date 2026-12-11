@@ -17,7 +17,7 @@ extends RefCounted
 ## Unit space: CosmosCreature scales it by the species' size; forward is -z.
 
 const SHADER := preload("res://shaders/world/aeromanta.gdshader")
-## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+## The ECurve cages (track D6, on since S4: creature_ec.gd).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const SPAN := 1.45          # (half the wingspan)
 const TAIL := 1.9           # (the whip tail's length)
@@ -206,12 +206,6 @@ static func mesh() -> ArrayMesh:
 	return _mesh
 
 
-## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
-static func ec_forget() -> void:
-	if _task < 0:
-		_mesh = null
-
-
 ## (Morpheas: a worker) An aeromanta built with properties `vals` (AssetProps.values - the game's has none) in its
 ## parts (AssetParts): {"surfaces": [[part id, arrays, surface]...], "joints"}.
 static func build_parts(vals: Dictionary) -> Dictionary:
@@ -265,8 +259,8 @@ class Builder extends CosmosDragonfly.Builder:
 		_head()
 		_fins()
 		_tail()
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages)
-			preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"mat": "creature.aeromanta", "name": "skin"})
+		# (as ECurve cages)
+		preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"mat": "creature.aeromanta", "name": "skin"})
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 	## A colour as the asset's properties have it (the eyes', the fins' marks).

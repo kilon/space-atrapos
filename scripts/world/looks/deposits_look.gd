@@ -80,65 +80,13 @@ const PARTS := [
 ]
 
 
-## {crystal, ore} (SurfaceTools, any thread): a crystal cluster (hexagonal prisms with pointed tips,
+## {crystal, ore} (ArrayMeshes - ECurve quad cages with their level LODs - and the ECMs, any thread): a crystal cluster (hexagonal prisms with pointed tips,
 ## leaning out of a stub of rock) and an ore boulder (a lumpy sphere), unit
 ## sized, the crystal parts marked in the vertex colour (red = 1). `p` its properties (AssetProps.values - none:
 ## as the game makes it); `split`: also each part's own arrays (Morpheas's parts) - "ore_parts" [base, side lump],
 ## "crystal_parts" [stub, [each crystal...]], and "joints" for each ([parent, child, at, dir, up], AssetParts).
 static func build(_seed := 0, p := {}, split := false) -> Dictionary:
-	if (load("res://scripts/world/models/nature_ec.gd") as GDScript).call("on"):   # (ECurve quad cages: _ec_build - ArrayMeshes, not SurfaceTools)
-		return _ec_build(p, split)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = SEED
-	var stub := [Vector3(0, 0.1, 0), Vector3(0.75, 0.35, 0.7), 11]
-	_lump(st, stub[0], stub[1], stub[2], 0.0, p, "base")
-	var prisms: Array = []
-	for k in CRYSTALS:
-		var lean := Vector3(rng.randf_range(-0.55, 0.55), 1.0, rng.randf_range(-0.55, 0.55)).normalized()
-		if k == 0:
-			lean = Vector3(0.05, 1, 0.08).normalized()
-		var base := Vector3(rng.randf_range(-0.4, 0.4), 0.15, rng.randf_range(-0.4, 0.4)) * (0.3 if k == 0 else 1.0)
-		var len := rng.randf_range(0.5, 0.95) * (1.6 if k == 0 else 1.0)
-		var pr := [base, lean, len, rng.randf_range(0.09, 0.16) * (1.5 if k == 0 else 1.0), rng.randf() * TAU]
-		prisms.append(pr)
-		_prism(st, pr[0], pr[1], pr[2], pr[3], pr[4], p)
-	st.generate_normals()
-	var crystal := st
-	var ore_lumps := [[Vector3(0, 0.38, 0), Vector3(0.75, 0.5, 0.65), 77, "base"], [Vector3(0.45, 0.2, 0.25), Vector3(0.35, 0.28, 0.32), 78, "side"]]
-	st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for l: Array in ore_lumps:
-		_lump(st, l[0], l[1], l[2], 0.0, p, l[3])
-	st.generate_normals()
-	var out := {"crystal": crystal, "ore": st}
-	if split:
-		var one := func(add: Callable) -> Array:
-			var t := SurfaceTool.new()
-			t.begin(Mesh.PRIMITIVE_TRIANGLES)
-			add.call(t)
-			t.generate_normals()
-			return t.commit_to_arrays()
-		var lumps: Array = []
-		for l: Array in ore_lumps:
-			lumps.append(one.call(func(t: SurfaceTool): _lump(t, l[0], l[1], l[2], 0.0, p, l[3])))
-		var cs: Array = []
-		for pr: Array in prisms:
-			cs.append(one.call(func(t: SurfaceTool): _prism(t, pr[0], pr[1], pr[2], pr[3], pr[4], p)))
-		out["ore_parts"] = lumps
-		out["crystal_parts"] = [one.call(func(t: SurfaceTool): _lump(t, stub[0], stub[1], stub[2], 0.0, p, "base")), cs]
-		# (where they meet: the side lump at its centre, out of the boulder; each crystal at its foot, along it)
-		var sc: Vector3 = _placed(ore_lumps[1][0], p, "side")
-		var bc: Vector3 = _placed(ore_lumps[0][0], p, "base")
-		out["ore_joints"] = [["base", "growth", sc, (sc - bc).normalized(), Vector3.UP]]
-		var cj: Array = []
-		for k in prisms.size():
-			var pr: Array = prisms[k]
-			var a := _whole(pr[0], p)
-			cj.append(["base", "growth#%d" % (k + 1), a, (_whole(pr[0] + pr[1], p) - a).normalized(), Vector3.FORWARD])
-		out["crystal_joints"] = cj
-	return out
+	return _ec_build(p, split)
 
 
 ## A lump's centre `c` where its part's properties (`pre`: base / side) and the whole deposit's put it.
@@ -168,50 +116,7 @@ static func _whole(v: Vector3, p: Dictionary) -> Vector3:
 	return v
 
 
-## A hexagonal crystal: six sides from `base` along `dir`, `len` long, a point on top.
-static func _prism(st: SurfaceTool, base: Vector3, dir: Vector3, len: float, r: float, turn: float, p := {}) -> void:
-	var x := dir.cross(Vector3.FORWARD if absf(dir.z) < 0.9 else Vector3.RIGHT).normalized().rotated(dir, turn)
-	var z := dir.cross(x)
-	var top := base + dir * len
-	var tip := top + dir * r * 2.2
-	st.set_color(Color(1, 0, 0))
-	for k in 6:
-		var a0 := TAU * k / 6.0
-		var a1 := TAU * (k + 1) / 6.0
-		var o0 := (x * cos(a0) + z * sin(a0)) * r
-		var o1 := (x * cos(a1) + z * sin(a1)) * r
-		for v in [base + o0, top + o0, top + o1, base + o0, top + o1, base + o1, top + o0, tip, top + o1]:
-			st.add_vertex(_whole(v, p))
-
-
-## A lump of rock: a sphere pushed about by noise, at `c` with radii `s` - shaped by its part's properties
-## (`p`, the keys "<pre>_...": base / side) and the whole deposit's.
-static func _lump(st: SurfaceTool, c: Vector3, s: Vector3, seed: int, crystal: float, p := {}, pre := "base") -> void:
-	var q := func(k: String, d: Variant) -> Variant: return p.get(pre + "_" + k, d)
-	var at := _lump_at(c, s, seed, p, pre)
-	var segs := int(q.call("segments", 14))
-	var rings := int(q.call("rings", 8))
-	var glints := float(q.call("glints", 0.0))
-	var gr := RandomNumberGenerator.new()
-	gr.seed = seed * 7 + 1
-	st.set_color(Color(crystal, 0, 0))
-	var pt := func(r: int, g: int) -> Vector3:
-		var th := PI * r / rings
-		var ph := TAU * g / segs
-		return at.call(Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph)))
-	for r in rings:
-		for g in segs:
-			var a: Vector3 = pt.call(r, g)
-			var b: Vector3 = pt.call(r, g + 1)
-			var cc2: Vector3 = pt.call(r + 1, g)
-			var d: Vector3 = pt.call(r + 1, g + 1)
-			if glints > 0.0:
-				st.set_color(Color(1, 0, 0) if gr.randf() < glints else Color(crystal, 0, 0))
-			for v in [a, cc2, b, b, cc2, d]:   # (clockwise seen from outside: Godot's front faces - not the lump's insides)
-				st.add_vertex(v)
-
-
-## A lump's surface: Callable(d: unit direction) -> its point there (_lump's sphere, and the ECurve cage's).
+## A lump's surface: Callable(d: unit direction) -> its point there (the ECurve cage's).
 static func _lump_at(c: Vector3, s: Vector3, seed: int, p := {}, pre := "base") -> Callable:
 	var q := func(k: String, d: Variant) -> Variant: return p.get(pre + "_" + k, d)
 	var n := FastNoiseLite.new()
@@ -241,7 +146,7 @@ static func _lump_at(c: Vector3, s: Vector3, seed: int, p := {}, pre := "base") 
 		return _whole(cc + o, p)
 
 
-# --- As ECurve quad cages (track D5: nature_ec.gd - off till approved) ---------------------------------------------
+# --- As ECurve quad cages (nature_ec.gd) ---------------------------------------------
 
 ## The crystals' tips: so tall at most (x their radius) - each tip two quads of three of its sides' tops and the point,
 ## drawn as the pyramid only while the diagonal through the point is the shorter (under sqrt 2); the prism made longer
@@ -275,7 +180,7 @@ static func _ec_build(p: Dictionary, split: bool) -> Dictionary:
 		oobjs.append(_ec_lump(l[4], l[0], l[1], l[2], 0.0, p, l[3]))
 	var cres: Array = _ec_mesh_all(cobjs)
 	var ores: Array = _ec_mesh_all(oobjs)
-	var out := {"crystal": N.call("merged_mesh", cres), "ore": N.call("merged_mesh", ores),
+	var out := {"crystal": N.call("chain", N.call("merged_mesh", cres)), "ore": N.call("chain", N.call("merged_mesh", ores)),
 		"crystal_model": N.call("model", "deposit_crystal", cobjs, "deposits"), "ore_model": N.call("model", "deposit_ore", oobjs, "deposits")}
 	if split:
 		out["ore_parts"] = ores.map(func(r: Dictionary) -> Array: return r["surfaces"][0]["arrays"])
@@ -292,14 +197,12 @@ static func _ec_build(p: Dictionary, split: bool) -> Dictionary:
 	return out
 
 
-## Objects meshed side by side (a worker each): the mesher's results, in order.
+## Objects meshed one after another (this runs on a worker: no group task to wait on): the mesher's results, in order.
 static func _ec_mesh_all(objs: Array) -> Array:
 	var M: GDScript = load("res://scripts/world/ecurve/ec_mesher.gd")
 	var res: Array = []
-	res.resize(objs.size())
-	var one := func(i: int) -> void:
-		res[i] = M.call("mesh_object", objs[i])
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "deposit cages"))
+	for o in objs:
+		res.append(M.call("mesh_object", o))
 	return res
 
 

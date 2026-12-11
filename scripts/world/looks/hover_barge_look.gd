@@ -36,7 +36,7 @@ const POD_Y := 0.98
 const POD_Z := [3.6, 5.85]
 const POD_R := 0.27
 const GLOW := Color(0.4, 0.72, 1.0)
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: one body (nothing on it moves), the glow (its light's
+## (Spline cages - props_ec.gd, always) Its ECM's layers: one body (nothing on it moves), the glow (its light's
 ## shapes - additive, design §13).
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Barge"], ["glow", "Glow"]]

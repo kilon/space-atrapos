@@ -16,8 +16,7 @@ extends Node3D
 ## laid out: Dress), into one mesh (_bake).
 
 const PAD_SMALL := 90.0        # m across: ships up to ~70 m
-## The station as ECurve quad cages (station_ec.gd - track D2): its meshers recorders of quads when SEC.on() (the
-## Engine meta "station_ec"; off until the user approves); every contract (parts, pads, solids) the same data.
+## The station as spline cages (station_ec.gd - track S2): its meshers recorders of quads; every contract (parts, pads, solids) the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PAD_LARGE := 230.0       # the big freighters
 
@@ -479,34 +478,26 @@ func finish() -> void:
 	if _finished:
 		return
 	_finished = true
-	var by_part := {}   # (Morpheas, in parts: each platform's windows its own; the game: one mesh)
-	for g in _glass:
+	var by_part := {}   # (Morpheas, in parts: each platform's windows its own; the game: one mesh - made on the bake's worker, _bake)
+	for g in (_glass if _split else []):
 		var key := str(g[3]) if _split else ""
 		if not by_part.has(key):
 			by_part[key] = []
 		by_part[key].append(g)
 	for key: String in by_part:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var ec: EmpireKit.Mesher = SEC.mesher("glass", true) if SEC.on() else null   # (a pane a quad: SEC)
+		var ec: EmpireKit.Mesher = SEC.mesher("glass", true)   # (a pane a quad: SEC)
 		for g in by_part[key]:
 			var c: Vector3 = g[0]
 			var bb: Basis = g[1]
 			var sz: Vector2 = g[2]
 			var r: Vector3 = bb.z * sz.x * 0.5
 			var u: Vector3 = (Vector3.UP if bb.y.is_equal_approx(Vector3.UP) else bb.y) * sz.y * 0.5
-			if ec != null:
-				SEC.part(ec, str(g[3]))
-				ec.panel(c, r, u, EmpireKit.MAIN, bb.x)
-				continue
-			for v in [c - r - u, c + r - u, c + r + u, c - r - u, c + r + u, c - r + u]:
-				st.set_normal(bb.x)
-				st.add_vertex(v)
+			SEC.part(ec, str(g[3]))
+			ec.panel(c, r, u, EmpireKit.MAIN, bb.x)
 		var gi := MeshInstance3D.new()
 		gi.name = "Windows"
-		gi.mesh = st.commit() if ec == null else ec.commit()
-		if ec != null:
-			gi.set_meta("ec_model", SEC.model("Windows", [[ec, {"glass": true}]]))
+		gi.mesh = ec.commit()
+		gi.set_meta("ec_model", SEC.model("Windows", [[ec, {"glass": true}]]))
 		var gm := EmpireKit.glass().duplicate() as StandardMaterial3D
 		gm.cull_mode = BaseMaterial3D.CULL_DISABLED   # (seen from inside the rooms too)
 		gi.material_override = gm
@@ -1905,7 +1896,7 @@ func _bake() -> void:
 	var zone := {"hull": EmpireKit.MAIN, "paint": EmpireKit.ACCENT, "dark": EmpireKit.IRON, "lights": EmpireKit.LAMP, "glow": EmpireKit.LAMP,
 		"trim": EmpireKit.GOLD, "paint2": EmpireKit.ACCENT2, "steel": EmpireKit.STEEL}
 	var data: Array = []
-	var es: Array = get_meta("ec_sections", []) if SEC.on() else []   # (a palace's cages: a layer a section of its look)
+	var es: Array = get_meta("ec_sections", [])   # (a palace's cages: a layer a section of its look)
 	var sec_of := func(i: int, k: int, tag: String) -> String:
 		if es.is_empty() or i < int(es[k]):
 			return tag
@@ -1937,13 +1928,25 @@ func _bake() -> void:
 			mi.set_meta("asset_part", id)
 			mi.set_meta("keep", true)
 			add_child(mi)
-		if SEC.on():
-			set_meta("ec_model", SEC.model(name, by.values()))
+		set_meta("ec_model", SEC.model(name, by.values()))
 		return
 	var hold := {}   # (EC: the cage's model, for the node's meta "ec_model" - SEC)
 	set_meta("ec_hold", hold)
 	var sname := name
+	var glass_in: Array = _glass.duplicate()
 	_bake_task = Jobs.add(func():
+		if not glass_in.is_empty():   # (the ports' windows: one mesh - panes a quad - meshed here, not in the loading step's frame)
+			var ec: EmpireKit.Mesher = SEC.mesher("glass", true)
+			for g in glass_in:
+				var c: Vector3 = g[0]
+				var bb: Basis = g[1]
+				var sz: Vector2 = g[2]
+				var r: Vector3 = bb.z * sz.x * 0.5
+				var u: Vector3 = (Vector3.UP if bb.y.is_equal_approx(Vector3.UP) else bb.y) * sz.y * 0.5
+				SEC.part(ec, str(g[3]))
+				ec.panel(c, r, u, EmpireKit.MAIN, bb.x)
+			hold["glass"] = ec.arrays()
+			hold["glass_ecm"] = SEC.model("Windows", [[ec, {"glass": true}]])
 		var m := SEC.mesher("hub")
 		var t0 := Time.get_ticks_usec()
 		for d in data:
@@ -1989,6 +1992,20 @@ func _bake_poll() -> void:
 		set_meta("ec_stats", hold.get("stats", {}))
 	set_meta("bake_us", int(hold.get("us", 0)))
 	remove_meta("ec_hold")
+	if hold.has("glass"):
+		var ga := ArrayMesh.new()
+		if not (hold["glass"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			ga.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, hold["glass"])
+		var gi := MeshInstance3D.new()
+		gi.name = "Windows"
+		gi.mesh = ga
+		gi.set_meta("ec_model", hold["glass_ecm"])
+		var gm := EmpireKit.glass().duplicate() as StandardMaterial3D
+		gm.cull_mode = BaseMaterial3D.CULL_DISABLED   # (seen from inside the rooms too)
+		gi.material_override = gm
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gi.set_meta("keep", true)
+		add_child(gi)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _bake_out)
 	LodKit.later(mesh, [_bake_out], 0, true)   # (its levels of detail, morphing: a far station a fraction of its triangles - LodKit, LodMorph)
@@ -2359,10 +2376,8 @@ static func gun_meshes(P: Dictionary = {}, split := false) -> Array:
 	for k in GUN_KEYS:
 		if P.has(k) and P[k] != GUN_KEYS[k]:
 			own = false
-	if own and not split and SEC.on() and (Engine.get_meta("station_ec_meshes", {}) as Dictionary).has("guns"):
+	if own and not split and (Engine.get_meta("station_ec_meshes", {}) as Dictionary).has("guns"):
 		return Engine.get_meta("station_ec_meshes")["guns"]
-	if own and not split and not SEC.on() and not _gun_meshes.is_empty():
-		return _gun_meshes
 	var g := func(k: String) -> float: return float(P.get(k, GUN_KEYS[k]))
 	var dr: float = g.call("turrets_drum")
 	var dh: float = g.call("turrets_drum_height")
@@ -2400,12 +2415,10 @@ static func gun_meshes(P: Dictionary = {}, split := false) -> Array:
 	var out := [base, h.commit()]
 	if split:
 		out.append(bm.commit())
-	if own and not split and SEC.on():
+	if own and not split:
 		var cache: Dictionary = Engine.get_meta("station_ec_meshes", {})
 		cache["guns"] = out
 		Engine.set_meta("station_ec_meshes", cache)
-	elif own and not split:
-		_gun_meshes = out
 	return out
 
 
@@ -2630,35 +2643,11 @@ static func _mat(c: Color, metal: float, rough: float, glow := Color.BLACK) -> S
 
 
 static func _box(s: Vector3) -> Mesh:
-	if SEC.on():   # (a quad cage: station_ec.gd - one a size, kept)
-		return SEC.box_mesh(s)
-	var main := OS.get_thread_caller_id() == OS.get_main_thread_id()
-	if main:   # (one box a size, shared - a palace's 48 pads were 200 boxes made and sent to the GPU in its setup's frame)
-		var cache: Dictionary = Engine.get_meta("station_boxes", {})
-		var got: BoxMesh = cache.get(s)
-		if got != null:
-			return got
-	var b := BoxMesh.new()
-	b.size = s
-	if main:
-		var cache: Dictionary = Engine.get_meta("station_boxes", {})
-		if cache.size() > 2000:
-			cache.clear()
-		cache[s] = b
-		Engine.set_meta("station_boxes", cache)
-	return b
+	return SEC.box_mesh(s)   # (a quad cage: station_ec.gd - one a size, kept)
 
 
 static func _cyl(top: float, bottom: float, h: float, seg: int) -> Mesh:
-	if SEC.on():
-		return SEC.cyl_mesh(top, bottom, h, seg)
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = h
-	c.radial_segments = seg
-	c.rings = 1
-	return c
+	return SEC.cyl_mesh(top, bottom, h, seg)
 
 
 static func _sphere(r: float) -> SphereMesh:

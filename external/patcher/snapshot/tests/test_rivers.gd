@@ -274,6 +274,10 @@ func test_ride_a_barge_from_its_berth() -> void:
 	while Time.get_ticks_msec() - t0 < patience(150000) and CosmosPlanet.tasks > 0:
 		await tree.process_frame
 	await _frames(120)   # (the town's built round you)
+	var tw0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - tw0 < patience(60000) and (c._towns.get(pl, []) as Array).any(func(x): return x != null and not x.built):   # (the cage towns take longer on their worker)
+		await tree.process_frame
+	await _frames(30)
 	check(b.moored(), "moored at its berth")
 	var w := c.walker
 	var dy := float(b.deck["y"])

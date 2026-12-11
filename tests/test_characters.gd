@@ -104,6 +104,6 @@ func test_no_model_files_and_the_signature() -> void:
 	for id in Characters.ids() + Characters.GEAR_OF.keys():
 		check(not FileAccess.file_exists("res://art/%s_3d/%s.glb" % [id, id]), "%s: no model file - made by code" % id)
 	var sig := Characters.signature()
-	check(sig.length() == 16 and sig.is_valid_hex_number(), "the signature: 16 hex (%s)" % sig)
+	check(sig.length() == 27 and sig.substr(0, 16).is_valid_hex_number() and sig.substr(16, 3) == "-ec" and sig.substr(19).is_valid_hex_number(), "the signature: 16 hex + the cages' -ec<8 hex> (%s)" % sig)
 	check(not Characters.stale(), "the code unchanged: nothing stale")
 	check(Stage3D.characters().size() == Characters.ids().size(), "Stage3D lists them all")

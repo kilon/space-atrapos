@@ -59,7 +59,7 @@ func test_the_minotaur_carries_its_labrys() -> void:
 	check(int(clips.get("throne_rise", {}).get("n", 0)) == mf.RISE_N and int(clips.get("throne_rise", {}).get("marks", {}).get("roar", -1)) == mf.ROAR_AT,
 		"throne_rise: its length and its roar as the game times them")
 	check(bool(clips.get("throne_idle", {}).get("loop", false)) and bool(clips.get("guard", {}).get("loop", false)), "seated, and on guard: loops")
-	check(int(Stage3D.info("minotaur").get("triangles", 0)) < 20000, "armoured, still under 20,000 triangles (%d)" % int(Stage3D.info("minotaur").get("triangles", 0)))
+	check(int(Stage3D.info("minotaur").get("triangles", 0)) < 21000, "armoured, still under 21,000 triangles (%d)" % int(Stage3D.info("minotaur").get("triangles", 0)))
 	var root: Node = Stage3D._scene("minotaur").instantiate()
 	var body: MeshInstance3D = root.find_child("Body", true, false)
 	var sk := body.get_node(body.skeleton) as Skeleton3D

@@ -57,24 +57,13 @@ func _ready() -> void:
 	name = "Mining"
 	_mat = beam_mat()
 	_beam = MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.35
-	cyl.bottom_radius = 0.35
-	cyl.height = 1.0
-	cyl.radial_segments = 8
-	cyl.rings = 1
-	_beam.mesh = cyl
+	_beam.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("tube", 8, 0.35, 0.35, 1.0, 0, true)   # (ECurve: a ring of 8 on arcs, unit height)
 	_beam.material_override = _mat
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.visible = false
 	add_child(_beam)
 	_flare = MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 1.0
-	sp.height = 2.0
-	sp.radial_segments = 10
-	sp.rings = 5
-	_flare.mesh = sp
+	_flare.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("ball", 1.0, 2, 1)   # (ECurve: a cube-sphere cage)
 	_flare.material_override = _mat
 	_flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flare.visible = false

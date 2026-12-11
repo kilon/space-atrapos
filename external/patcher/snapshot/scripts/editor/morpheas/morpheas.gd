@@ -1506,8 +1506,8 @@ func _props_heal() -> void:
 ## (a build's base in) The asset made of spline cages: its cages made again from the new knobs, the old parts out.
 func _cage_after_build(_root: Node3D) -> void:
 	var top := _cage_top()
-	if top == null and str(adapter.get("id", "")) != "ship":
-		return   # (the empires' ships are made of spline cages whenever they're built - the user, 2026-12-10: "why my
+	if top == null and (str(adapter.get("id", "")) != "ship" or not Engine.get_meta("morpheas_auto_cage", true)):
+		return   # (Engine meta "morpheas_auto_cage" off: the generator's parts kept - the tests of the generic preview)   # (the empires' ships are made of spline cages whenever they're built - the user, 2026-12-10: "why my
 		# playtest still shows the engine with the old ecurve layout?"; the other assets as their tracks come)
 	var title := str((load("res://scripts/editor/morpheas/morpheas_ecm.gd") as GDScript).call("info", top).get("name", "")) if top else \
 		"%s ships - %s" % [{"minoa": "Minoan", "athens": "Athenian", "sparta": "Spartan", "mycenae": "Mycenaean", "ionia": "Ionian",
@@ -1527,6 +1527,8 @@ func _cage_after_build(_root: Node3D) -> void:
 ## The scene's top layer of an asset made of spline cages (MorpheasCage: id "asset"), or null.
 func _cage_top() -> Node:
 	const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	if str(adapter.get("id", "")) != "ship":
+		return null   # (only the ships are made of spline cages in Morpheas yet - every ported look's top layer is "asset" too)
 	var r: Node3D = MECM.ensure_root(model.ed) if model and model.ed else null
 	if r == null:
 		return null

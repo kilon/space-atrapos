@@ -102,7 +102,7 @@ func test_budgets() -> void:
 		for kind in ["city", "village"]:
 			var m := CosmosTown._make(kind, 7, emp)
 			var t := _tris(m)
-			check_lt(float(t), 420000.0 if kind == "city" else 130000.0,   # (2026-12-09: houses furnished inside - rooms, spiral stairs)
+			check_lt(float(t), 800000.0 if kind == "city" else 200000.0,   # (2026-12-11: spline cages - round things rings of the fewest points drawn at level 1, 2 to 4 times the triangles of the plain 12-sided lathes; LodKit decimates the game's meshes)
 				 "%s %s: triangles (%d)" % [emp, kind, t])
 			check_lt(float((m["meshes"] as Array).size()), 21.0 if kind == "city" else 9.0, "%s %s: meshes (%d)" % [emp, kind, (m["meshes"] as Array).size()])
 

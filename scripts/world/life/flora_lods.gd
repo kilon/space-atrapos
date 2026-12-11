@@ -674,9 +674,7 @@ static func _low(far: Array) -> Array:
 	crown /= maxf(leaf.size(), 1)
 	var bottom := INF
 	m.leaf = 1.0 if leafy else 0.0
-	var ico: Array = CosmosFlora._ico_cached(0)
-	if CosmosFlora._ec_on():   # (ECurve: quad balls - flora_ec.gd)
-		ico = (load("res://scripts/world/life/flora_ec.gd") as GDScript).call("ball", 0)
+	var ico: Array = (load("res://scripts/world/life/flora_ec.gd") as GDScript).call("ball", 0)   # (a quad ball)
 	for c: Array in cl:
 		var cen: Vector3 = c[0]
 		var r: Vector3 = c[1]
@@ -964,37 +962,16 @@ static func _raster(arr: Array, view: int, r: float, h: float, data: PackedByteA
 					ndata[o + 3] = 255 if clump else 128
 
 
-static var _imp_mesh: ArrayMesh
-
-
 ## The impostor: one upright card - the shader turns it to the view and shows
 ## the baked views nearest the view's direction, blended - and one across the
 ## top at the crown's height (the shader sets it), seen from above (each fades
 ## by how high the view is) - a unit plant (1 wide, 1 tall: its transform sizes
 ## it). UV2.x 7 + u, UV2.y -(20 + v) the side card, -(22 + v) the top.
 static func impostor_arrays() -> Array:
-	if bool(load("res://scripts/world/fx/fx_ec.gd").call("on")):
-		return _impostor_ec()
-	var m := CosmosFlora.M.new()
-	m.sway = 0.0
-	m.leaf = 1.0
-	var a := (IMP * 16 + IMP) / 255.0
-	var col := Color(1, 1, 1, a)
-	for card in 2:
-		var base := m.v.size()
-		for q in 4:
-			var u := float(q == 1 or q == 2)
-			var t := float(q >= 2)
-			m.v.append(Vector3(u - 0.5, t, 0.0) if card == 0 else Vector3(u - 0.5, 0.6, t - 0.5))
-			m.nr.append(Vector3.BACK if card == 0 else Vector3.UP)
-			m.c.append(col)
-			m.uv.append(Vector2.ZERO)
-			m.uv2.append(Vector2(7.0 + u * 0.999, -((20.0 if card == 0 else 22.0) + t * 0.999)))
-		m.ix.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
-	return m.arrays()
+	return _impostor_ec()
 
 
-## impostor_arrays as an ECurve cage (fx_ec - track D8): the two cards one object, each face's corners the old
+## The impostor as an ECurve cage (fx_ec): the two cards one object, each face's corners the old
 ## vertices' normal, colour and UV2.
 static func _impostor_ec() -> Array:
 	var r: RefCounted = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).get_script_constant_map()["Rec"].new("impostor", "fx.glow", 0)
@@ -1015,16 +992,11 @@ static func _impostor_ec() -> Array:
 
 
 static func impostor_mesh() -> ArrayMesh:
-	if bool(load("res://scripts/world/fx/fx_ec.gd").call("on")):
-		var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")
-		return fx.call("shared", "impostor", func() -> ArrayMesh:
-			var m := ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, impostor_arrays())
-			return m)
-	if _imp_mesh == null:
-		_imp_mesh = ArrayMesh.new()
-		_imp_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, impostor_arrays())
-	return _imp_mesh
+	var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")
+	return fx.call("shared", "impostor", func() -> ArrayMesh:
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, impostor_arrays())
+		return m)
 
 
 # --- Their places on the patches --------------------------------------------------

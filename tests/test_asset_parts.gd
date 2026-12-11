@@ -151,6 +151,7 @@ func test_part_snaps_onto_socket() -> void:
 ## Morpheas: the Parts tab lists the ship's parts; the Properties tab shows the asset's properties, then a selected
 ## part's (its own and its shape and warp).
 func test_parts_tab_and_context() -> void:
+	Engine.set_meta("morpheas_auto_cage", false)   # (the generated parts kept: the ship's cages tested in test_ship_opens_as_cages)
 	var m: Control = load(SCENE).instantiate()
 	tree.root.add_child(m)
 	m.panels.restore_all()
@@ -258,6 +259,7 @@ func test_shape_curves_deform() -> void:
 ## Morpheas: a part picked, Tab - its shape curves open (drawn); a point dragged with the mouse: the asset made
 ## again with them; undone - as it was; Tab again closes them.
 func test_shape_curves_in_morpheas() -> void:
+	Engine.set_meta("morpheas_auto_cage", false)   # (the generated parts kept: the ship's cages tested in test_ship_opens_as_cages)
 	var m: Control = load(SCENE).instantiate()
 	tree.root.add_child(m)
 	m.panels.restore_all()
@@ -319,6 +321,7 @@ func test_shape_curves_in_morpheas() -> void:
 ## Snapping as it moves: a part made on its own brought right up to its socket on the ship snaps there at once
 ## (each step of a move - MeshEditor._set_xfs); a metre off - it stays where it's put.
 func test_snaps_as_it_moves() -> void:
+	Engine.set_meta("morpheas_auto_cage", false)   # (the generated parts kept: the ship's cages tested in test_ship_opens_as_cages)
 	var m: Control = load(SCENE).instantiate()
 	tree.root.add_child(m)
 	m.panels.restore_all()

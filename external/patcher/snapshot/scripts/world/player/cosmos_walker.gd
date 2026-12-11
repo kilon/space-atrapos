@@ -1027,33 +1027,19 @@ func _thrusters_on() -> void:
 		var holder := Node3D.new()   # (its -Y out of the sole: the bone's -z)
 		holder.transform = Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0)), SOLE)
 		att.add_child(holder)
-		var c := CylinderMesh.new()
-		c.top_radius = 0.065
-		c.bottom_radius = 0.008
-		c.height = 0.45
-		c.radial_segments = 10
-		c.rings = 1
 		var pl := MeshInstance3D.new()
-		pl.mesh = c
+		pl.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("tube", 8, 0.065, 0.008, 0.45, 1, true)   # (ECurve: a ring of 8 on arcs)
 		pl.material_override = _flame_mat()
 		pl.position = Vector3(0, -0.225, 0)
 		pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(pl)
 		var vent := MeshInstance3D.new()   # (the sole's vent, glowing)
-		var vc := CylinderMesh.new()
-		vc.top_radius = 0.058
-		vc.bottom_radius = 0.058
-		vc.height = 0.012
-		vc.radial_segments = 12
-		vc.rings = 1
-		vent.mesh = vc
+		vent.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("tube", 8, 0.058, 0.058, 0.012, 1, true)
 		vent.material_override = _flame_mat()
 		vent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(vent)
 		var hz := MeshInstance3D.new()   # (the heat haze below it)
-		var q := QuadMesh.new()
-		q.size = Vector2(0.3, 0.45)
-		hz.mesh = q
+		hz.mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2(0.3, 0.45))   # (a level-0 quad object)
 		hz.material_override = shimmer_mat()
 		hz.position = Vector3(0, -0.6, 0)
 		hz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1189,14 +1175,13 @@ func _puff(at: Vector3, u: Vector3, size: float, n: int) -> void:
 		fx.set_tint((col if col is Color else Color(0.55, 0.5, 0.42)).lerp(Color(0.8, 0.74, 0.64), 0.65))
 
 
-static var _puff_mesh: QuadMesh
+static var _puff_mesh: Mesh
 static var _shimmer: ShaderMaterial
 
 
-static func puff_mesh() -> QuadMesh:
+static func puff_mesh() -> Mesh:
 	if _puff_mesh == null:
-		_puff_mesh = QuadMesh.new()
-		_puff_mesh.size = Vector2.ONE
+		_puff_mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2.ONE)
 	return _puff_mesh
 
 
@@ -1336,17 +1321,13 @@ func _shield_step(delta: float) -> void:
 	_bubble.visible = a < 1.0
 
 
-static var _shield_mesh: SphereMesh
+static var _shield_mesh: Mesh
 static var _shield_mat: ShaderMaterial
 
 
-static func shield_mesh() -> SphereMesh:
+static func shield_mesh() -> Mesh:
 	if _shield_mesh == null:
-		_shield_mesh = SphereMesh.new()
-		_shield_mesh.radius = 1.0
-		_shield_mesh.height = 2.0
-		_shield_mesh.radial_segments = 32
-		_shield_mesh.rings = 16
+		_shield_mesh = (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("ball", 1.0, 2, 2)   # (ECurve: a cube-sphere cage of 26 points)
 	return _shield_mesh
 
 

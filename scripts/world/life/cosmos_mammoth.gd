@@ -33,7 +33,7 @@ extends RefCounted
 ## CosmosCreature scales it by the species' size.
 
 const SHADER := preload("res://shaders/world/mammoth.gdshader")
-## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+## The ECurve cages (track D6, on since S4: creature_ec.gd).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
 ## The bones: [name, parent, rest position (unit space, global)].
@@ -448,12 +448,6 @@ static func build_parts(vals: Dictionary) -> Dictionary:
 	return res
 
 
-## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
-static func ec_forget() -> void:
-	if _task < 0:
-		_mesh = null
-
-
 ## The skin binding the mesh to a rig (shared).
 static func skin() -> Skin:
 	if _skin == null:
@@ -573,8 +567,8 @@ class Builder:
 		_tail()
 		_fungus()
 		arrays = body.arrays()
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages: one smooth object a sweep, weights per point)
-			arrays = preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosMammoth.BONES), "mat": "creature.mammoth", "name": "mammoth"}, arrays)["arrays"]
+		# (as ECurve cages: one smooth object a sweep, weights per point)
+		arrays = preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosMammoth.BONES), "mat": "creature.mammoth", "name": "mammoth"}, arrays)["arrays"]
 		if lod:
 			_lod()
 		ms = (Time.get_ticks_usec() - t0) / 1000.0

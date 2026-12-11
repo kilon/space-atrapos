@@ -24,7 +24,7 @@ const CHARGE := 0.9
 const PAUSE := 1.8
 const ORB_SPEED := 260.0
 const SHADER := preload("res://shaders/world/monster.gdshader")
-## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+## The ECurve cages (track D6, on since S4: creature_ec.gd).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 const KINDS := ["void_leviathan", "cetus", "charybdis", "skylla", "hydra", "cerberus", "chimera", "echidna", "minotaur"]
 
@@ -497,8 +497,8 @@ class Body:
 		arr[Mesh.ARRAY_TEX_UV] = b.uvs
 		arr[Mesh.ARRAY_CUSTOM0] = b.custom
 		arr[Mesh.ARRAY_INDEX] = b.idx
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages: a smooth object a tube, the fins and plates flat)
-			arr = b.ec_cages(arr, kind)["arrays"]
+		# (as ECurve cages: a smooth object a tube, the fins and plates flat)
+		arr = b.ec_cages(arr, kind)["arrays"]
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		LodKit.later(m, [arr], Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, true)   # (its levels of detail, morphing - LodKit, LodMorph)
@@ -549,48 +549,17 @@ class Body:
 
 	## Its arrays cut by part: {part id: arrays}.
 	func by_part() -> Dictionary:
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (its cages' arrays, cut by their parts' marks)
-			var arr := []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = verts
-			arr[Mesh.ARRAY_NORMAL] = norms
-			arr[Mesh.ARRAY_COLOR] = cols
-			arr[Mesh.ARRAY_TEX_UV] = uvs
-			arr[Mesh.ARRAY_CUSTOM0] = custom
-			arr[Mesh.ARRAY_INDEX] = idx
-			var r := ec_cages(arr)
-			return preload("res://scripts/world/life/creature_ec.gd").split(r["arrays"], r["marks"])
-		var out := {}
-		var remap := {}   # part index -> [old vertex -> new]
-		var lists := {}
-		for i in ids.size():
-			lists[i] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "u": PackedFloat32Array(), "t": PackedVector2Array(), "i": PackedInt32Array()}
-			remap[i] = {}
-		for vi in verts.size():
-			var t: int = tags[vi]
-			var l: Dictionary = lists[t]
-			remap[t][vi] = (l["v"] as PackedVector3Array).size()
-			l["v"].append(verts[vi])
-			l["n"].append(norms[vi])
-			l["c"].append(cols[vi])
-			l["t"].append(uvs[vi])
-			l["u"].append_array(custom.slice(vi * 4, vi * 4 + 4))
-		for k in range(0, idx.size(), 3):
-			var t: int = tags[idx[k]]
-			for e in 3:
-				lists[t]["i"].append(remap[t][idx[k + e]])
-		for i in ids.size():
-			var l: Dictionary = lists[i]
-			var arr := []
-			arr.resize(Mesh.ARRAY_MAX)
-			arr[Mesh.ARRAY_VERTEX] = l["v"]
-			arr[Mesh.ARRAY_NORMAL] = l["n"]
-			arr[Mesh.ARRAY_COLOR] = l["c"]
-			arr[Mesh.ARRAY_TEX_UV] = l["t"]
-			arr[Mesh.ARRAY_CUSTOM0] = l["u"]
-			arr[Mesh.ARRAY_INDEX] = l["i"]
-			out[str(ids[i])] = arr
-		return out
+		# (its cages' arrays, cut by their parts' marks)
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = verts
+		arr[Mesh.ARRAY_NORMAL] = norms
+		arr[Mesh.ARRAY_COLOR] = cols
+		arr[Mesh.ARRAY_TEX_UV] = uvs
+		arr[Mesh.ARRAY_CUSTOM0] = custom
+		arr[Mesh.ARRAY_INDEX] = idx
+		var r := ec_cages(arr)
+		return preload("res://scripts/world/life/creature_ec.gd").split(r["arrays"], r["marks"])
 
 	## A property's value (its default when not set: the game's monster).
 	func kv(key: String, def: Variant) -> Variant:
@@ -738,11 +707,11 @@ class Body:
 			pts.append(pts0[m - 1])
 			radii.append(radii0[m - 1])
 		if seg >= 8:
-			seg = int(seg * 1.5)
+			seg *= 2   # (its cage: every other side, the control rings - creature_ec's `keep`)
 		var n := pts.size()
 		var N := up_hint
 		var rings: Array = []
-		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, verts.size(), n, seg + 1)
+		preload("res://scripts/world/life/creature_ec.gd").note_grid(self, verts.size(), n, seg + 1, false, range(0, n, sub) + [n - 1] if pts0.size() >= 4 else [])
 		# (its skin's map: along it in rounds of its girth - scales as long as they're wide where it's thickest -
 		# and round it, the ring's first vertex made again at its end: a seam)
 		var girth := 0.001

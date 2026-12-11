@@ -11,18 +11,20 @@ const PATH := "res://scripts/editor/mesh/ec_menu.gd"
 const ACTIONS := "res://scripts/editor/ecurve/ec_actions.gd"
 
 ## The categories of operations, in order: [name, the tools' names in it (a name matches by its start)]. In none: "Other".
+## Merge & delete's order (the user, 2026-12-10: "rename weld to merge and the order should be delete, dissolve and merge").
+const MERGE_ORDER := ["Delete", "Dissolve", "Collapse", "Merge"]
 const MENU_CATS := [
 	["Select", ["Object mode", "Edit mode", "Auto select", "Vertex select", "Edge select", "Face select", "Select", "Invert selection", "Material island"]],
 	["Transform", ["Move", "Turn", "Scale", "Smart axis move", "Perspective move", "Show the gizmo", "Hide the gizmo", "Snap"]],
 	["Add", ["Add ", "Duplicate"]],
-	["Extrude & cut", ["Extrude", "Inset", "Loop cut", "Bevel", "Subdivide", "Bridge", "Grid fill"]],
+	["Extrude & cut", ["Extrude", "Inset", "Loop cut", "Knife", "Bevel", "Subdivide", "Bridge", "Grid fill"]],
 	["Merge & delete", ["Merge", "Weld", "Dissolve", "Collapse", "Delete"]],
-	["Shape", ["Smooth vertex", "Sharp vertex", "Freestyle vertex", "Spherize", "Curve deform", "Flatten", "Straight edge", "Arc edge", "Curve edge", "Auto-smooth", "Sharp edge", "Seam"]],
+	["Shape", ["Smooth ", "Sharp ", "Freestyle ", "Smooth vertex", "Sharp vertex", "Freestyle vertex", "Spherize", "Curve deform", "Flatten", "Straight edge", "Arc edge", "Curve edge", "Auto-smooth", "Sharp edge", "Seam"]],
 	["Normals", ["Flip normals", "Recalculate normals"]],
 	["Symmetry", ["Symmetry", "Symmetrize", "Apply mirror", "Proportional editing", "Falloff", "Connected only"]],
 	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
 	["Object", ["Rename", "Hide / show", "Revert"]],
-	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Show triangles", "Show faces"]],
+	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Wireframe", "Hide edges", "Show triangles", "Show faces"]],
 ]
 
 
@@ -165,6 +167,7 @@ static func groups(ed: Control, at: Vector2) -> Array:
 				Callable(ed, "begin_transform").bind(k[3]), any))
 		gs.append(sel)
 		gs.append(_actions(ct, ["toolbar", "edge_menu"], "edit"))
+		gs.append(_symmetry(ed))
 	else:   # (Object mode: what's done to whole objects, adding them)
 		gs.append([
 			_m(ed, "m_tpose", "T-pose" + (" off" if ed.has_method("is_tposed") and bool(ed.call("is_tposed")) else ""), "ec_tpose", "A character laid out for editing: arms out, its weapon beside it (saved in its own pose).", "toggle_tpose", [], rig),
@@ -188,8 +191,60 @@ static func groups(ed: Control, at: Vector2) -> Array:
 		_it("m_side", "Side view", "ec_view_side", "From the right side.", Callable(ed.get("view"), "set_view").bind("side"), true),
 		_it("m_top", "Top view", "ec_view_top", "From above.", Callable(ed.get("view"), "set_view").bind("top"), true),
 		_it("m_ortho", "Perspective / orthographic", "ec_ortho", "Flat or in perspective.", Callable(load(PATH), "_toggle_ortho").bind(ed), true),
+		(_m(ed, "m_cv_wire", "Wireframe", "ec_wire", "The mesh's lines drawn over the model (lit when on).", "toggle_wire") + [bool(ed.call("wire_on"))]) if ed.has_method("wire_on") and ed.has_method("toggle_wire") else [],
+		(_it("m_cv_wire", "Hide edges behind the geometry", "", "Edit mode's edges and vertices hidden where the geometry covers them (lit when on); off - drawn over everything.",
+			Callable(ct, "set_occlude").bind(not bool(ct.call("occlude_on"))), true) + [bool(ct.call("occlude_on"))]) if ct != null and ct.has_method("occlude_on") else [],
 	])
 	return gs.map(func(g): return (g as Array).filter(func(it): return not (it as Array).is_empty()))
+
+
+## Symmetry X / Y / Z (lit when on) and Symmetrize - off the top toolbar, here (the user, 2026-12-10: "move symmetry
+## buttons from top toolbar to right click menu").
+static func _symmetry(ed: Control) -> Array:
+	var out: Array = []
+	var sym: Variant = ed.get("sym")
+	if not sym is Array:
+		return out
+	for a in 3:
+		out.append(_it("m_sym_" + "xyz"[a], "Symmetry " + "XYZ"[a], "", "Edits mirror across the %s axis: what you do to a point is done to its twin on the other side." % "XYZ"[a],
+			Callable(load(PATH), "_toggle_sym").bind(ed, a), true) + [bool((sym as Array)[a])])
+	if ed.has_method("symmetrize"):
+		out.append(_it("m_symmetrize", "Symmetrize", "", "Copies the side you've changed onto the other; the axis is the first symmetry axis turned on (X if none).",
+			Callable(load(PATH), "_symmetrize").bind(ed), true))
+	return out
+
+
+static func _toggle_sym(ed: Control, a: int) -> void:
+	var sym: Array = ed.get("sym")
+	sym[a] = not sym[a]
+	var bs: Variant = ed.get("_sym_btns")
+	if bs is Array and a < (bs as Array).size() and is_instance_valid(bs[a]):
+		(bs[a] as Button).set_pressed_no_signal(sym[a])
+	if ed.has_method("_say"):
+		ed.call("_say", "Symmetry %s %s." % ["XYZ"[a], "on" if sym[a] else "off"])
+
+
+static func _symmetrize(ed: Control) -> void:
+	ed.call("symmetrize", ed.call("_sym_axis"), true, true)
+
+
+## The top toolbar's buttons the right-click menu has too (by their names): hidden there (the user, 2026-12-10:
+## "anything that appears in right click menu does not need to be also in top toolbar").
+static func twin_titles(ed: Control) -> Dictionary:
+	var out := {"Symmetry X": true, "Symmetry Y": true, "Symmetry Z": true, "Symmetrize": true}
+	for g in groups(ed, Vector2.ZERO):
+		for it in g:
+			out[str(it[1])] = true
+	return out
+
+
+static func is_twin(title: String, titles: Dictionary) -> bool:
+	if title == "" or titles.has(title):
+		return title != ""
+	for t: String in titles:
+		if t.begins_with(title + " ") or (title == "Weapons" and t.ends_with(" weapons")):
+			return true
+	return false
 
 
 static func _toggle_shown(ed: Control) -> void:
@@ -229,6 +284,22 @@ static func open(ed: Control, at: Vector2) -> PopupPanel:
 	box.add_child(page)
 	_page(ed, page, groups(ed, at))
 	ed.add_child(menu)
+	var dark: StyleBox = menu.get_theme_stylebox("panel").duplicate()   # (darker behind the categories' panels - the
+	if "bg_color" in dark:                                              # user, 2026-12-10: "darken the background")
+		var bc: Color = dark.get("bg_color")
+		dark.set("bg_color", Color(bc.darkened(0.6), maxf(bc.a, 0.97)))
+	if "light" in dark:
+		dark.set("light", 0.0)   # (no lift toward the border's colour at the top)
+	if "border_color" in dark:   # (its border: the reference frame, drawn round the content below)
+		dark.set("border_color", Color(0, 0, 0, 0))
+	if "accent" in dark:
+		dark.set("accent", Color(0, 0, 0, 0))
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		dark.set_content_margin(side, 14.0)
+	box.draw.connect(func():   # (the frame out at the panel's own edge - the box sits inside the margins)
+		box.draw_set_transform(Vector2.ZERO)
+		load(PATH).call("_frame", box, Rect2(Vector2(-14, -14), box.size + Vector2(28, 28)), false))
+	menu.add_theme_stylebox_override("panel", dark)
 	# (where it fits: its size measured, then kept inside the window - shifted left / up from the edges)
 	var sz := Vector2(menu.get_contents_minimum_size())
 	var win := ed.get_viewport().get_visible_rect().size
@@ -259,16 +330,33 @@ static func _page(ed: Control, box: VBoxContainer, groups: Array) -> void:
 			if not by_cat.has(c):
 				by_cat[c] = []
 			(by_cat[c] as Array).append(it)
-	var grid := GridContainer.new()
-	grid.name = "Categories"
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 4)
+	if by_cat.has("Merge & delete"):   # (Delete, Dissolve, Merge - the user's order, 2026-12-10)
+		var rank := func(it: Array) -> int:
+			var nm := str(it[1])
+			for i in MERGE_ORDER.size():
+				if nm.begins_with(MERGE_ORDER[i]):
+					return i
+			return MERGE_ORDER.size()
+		(by_cat["Merge & delete"] as Array).sort_custom(func(a, b): return rank.call(a) < rank.call(b))
+	var grid := VBoxContainer.new()   # (each category a panel of its own - the user, 2026-12-10: "enclose each category in
+	grid.name = "Categories"          # the right click menu in its own panel")
+	grid.add_theme_constant_override("separation", 6)
 	box.add_child(grid)
 	var S: GDScript = load(PATH)
 	for c in MENU_CATS.map(func(e): return e[0]) + ["Other"]:
 		if not by_cat.has(c):
 			continue
+		var pan := PanelContainer.new()
+		pan.name = "Panel_" + str(c).validate_node_name()
+		var sb := StyleBoxFlat.new()   # (its fill; the frame drawn below)
+		sb.bg_color = Color(0, 0, 0, 0)   # (the fill is the frame's gradient, drawn below)
+		sb.set_content_margin_all(6)
+		pan.add_theme_stylebox_override("panel", sb)
+		pan.draw.connect(Callable(load(PATH), "_panel_frame").bind(pan))
+		grid.add_child(pan)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		pan.add_child(line)
 		var l := Label.new()
 		l.name = "Cat_" + str(c).validate_node_name()
 		l.text = c
@@ -276,13 +364,14 @@ static func _page(ed: Control, box: VBoxContainer, groups: Array) -> void:
 		l.modulate = Color(1, 1, 1, 0.65)
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		l.custom_minimum_size.y = 36
-		grid.add_child(l)
+		l.custom_minimum_size = Vector2(118, 36)   # (one width: the panels' buttons start in one column)
+		line.add_child(l)
 		var row := HFlowContainer.new()
 		row.custom_minimum_size.x = 8 * 40
 		row.add_theme_constant_override("h_separation", 4)
 		row.add_theme_constant_override("v_separation", 4)
-		grid.add_child(row)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(row)
 		for it in by_cat[c]:
 			var b := Button.new()
 			b.icon = EditorIcons.get_icon(it[0])
@@ -298,6 +387,111 @@ static func _page(ed: Control, box: VBoxContainer, groups: Array) -> void:
 				b.set_pressed_no_signal(true)
 				b.name += "_On"
 			row.add_child(b)
+
+
+## A category panel's look (2026-12-10: the user's picks - "brighten", "more orange", "a gradient ... more blue", left to
+## right; "more futuristic lines"): a gradient fill from the orange (left) to a blue (right), a faint outline with cut
+## corners, bright brackets on the corners, a lit bar down the left, ticks along the top.
+static func _panel_frame(pan: Control) -> void:
+	var r := Rect2(Vector2(0.5, 0.5), pan.size - Vector2.ONE)
+	var cut := 7.0
+	var arm := 14.0
+	var x0 := r.position.x
+	var y0 := r.position.y
+	var x1 := r.end.x
+	var y1 := r.end.y
+	var shape := PackedVector2Array([Vector2(x0 + cut, y0), Vector2(x1 - cut, y0), Vector2(x1, y0 + cut), Vector2(x1, y1 - cut),
+		Vector2(x1 - cut, y1), Vector2(x0 + cut, y1), Vector2(x0, y1 - cut), Vector2(x0, y0 + cut)])
+	var warm := Color(NeonTheme.BG_LIGHT.lightened(0.12).lerp(Color(0.55, 0.26, 0.04), 0.45), 0.95)
+	var cool := Color(0.07, 0.17, 0.36, 0.95)
+	var cols := PackedColorArray()
+	for q in shape:
+		cols.append(warm.lerp(cool, clampf((q.x - x0) / maxf(1.0, x1 - x0), 0.0, 1.0)))
+	pan.draw_polygon(shape, cols)
+	var loop := shape.duplicate()
+	loop.append(shape[0])
+	pan.draw_polyline(loop, Color(NeonTheme.CYAN, 0.28), 1.0, true)
+	var lit := Color(NeonTheme.CYAN, 0.95)
+	for cn in [[Vector2(x0, y0), 1.0, 1.0], [Vector2(x1, y0), -1.0, 1.0], [Vector2(x1, y1), -1.0, -1.0], [Vector2(x0, y1), 1.0, -1.0]]:
+		var o: Vector2 = cn[0]
+		var sx: float = cn[1]
+		var sy: float = cn[2]
+		pan.draw_polyline(PackedVector2Array([o + Vector2(0, sy * (cut + arm)), o + Vector2(0, sy * cut), o + Vector2(sx * cut, 0), o + Vector2(sx * (cut + arm), 0)]), lit, 1.5, true)
+	pan.draw_line(Vector2(x0 + 2.5, y0 + cut + arm + 4.0), Vector2(x0 + 2.5, y1 - cut - arm - 4.0), Color(NeonTheme.CYAN, 0.6), 2.0)
+	for i in 5:
+		var tx := x1 - cut - arm - 10.0 - i * 6.0
+		if tx > x0 + cut + arm + 10.0:
+			pan.draw_line(Vector2(tx, y0 + 2.5), Vector2(tx - 3.0, y0 + 2.5), Color(NeonTheme.CYAN, 0.7 - i * 0.1), 1.5)
+
+
+## The right-click menu's border, drawn as the user's reference (2026-12-10: "use that reference for the border of the
+## right click menu" - a glowing orange outer line, its corners cut, the top and bottom stepping in along their middles and
+## the sides along theirs; a cyan line just inside it, broken in places; orange hazard stripes at the top right and the
+## bottom left) in `r0` (all of `pan` by default), over a fill (`fill`: the orange-to-blue gradient) or none.
+static func _frame(pan: Control, r0 := Rect2(), fill := true) -> void:
+	if r0.size == Vector2.ZERO:
+		r0 = Rect2(Vector2.ZERO, pan.size)
+	var o0 := r0.position
+	var w := r0.size.x
+	var h := r0.size.y
+	var cut := minf(9.0, h * 0.22)    # (the corners' cut)
+	var step := minf(4.0, h * 0.08)   # (how far the middles step in)
+	var outer := _frame_shape(Rect2(o0 + Vector2(1.5, 1.5), Vector2(w - 3.0, h - 3.0)), cut, step)
+	var inner := _frame_shape(Rect2(o0 + Vector2(5.5, 5.5), Vector2(w - 11.0, h - 11.0)), maxf(2.0, cut - 3.0), step)
+	# the fill
+	var warm := Color(NeonTheme.BG_LIGHT.lightened(0.12).lerp(Color(0.55, 0.26, 0.04), 0.45), 0.95)
+	var cool := Color(0.07, 0.17, 0.36, 0.95)
+	var cols := PackedColorArray()
+	for q in outer:
+		cols.append(warm.lerp(cool, clampf((q.x - o0.x) / maxf(1.0, w), 0.0, 1.0)))
+	if fill:
+		pan.draw_polygon(outer, cols)
+	# the orange line: a glow under it, the line, a darker edge outside
+	var orange := Color(1.0, 0.62, 0.08)
+	var loop := outer.duplicate()
+	loop.append(outer[0])
+	pan.draw_polyline(loop, Color(orange, 0.18), 6.0, true)
+	pan.draw_polyline(loop, Color(orange, 0.35), 3.5, true)
+	pan.draw_polyline(loop, orange, 1.6, true)
+	# the cyan line inside, broken: three runs of it (the top's middle, round the right, the bottom-left corner)
+	var cyan := Color(0.2, 0.95, 1.0)
+	var n := inner.size()
+	for run in [[1, 4], [5, 8], [n - 3, n + 1]]:
+		var pts := PackedVector2Array()
+		for i in range(int(run[0]), int(run[1]) + 1):
+			pts.append(inner[posmod(i, n)])
+		pan.draw_polyline(pts, Color(cyan, 0.3), 3.5, true)
+		pan.draw_polyline(pts, cyan, 1.4, true)
+	# the hazard stripes
+	var sh := minf(6.0, h * 0.14)
+	for c in [[o0 + Vector2(w - cut - 12.0, 5.0), -1.0], [o0 + Vector2(cut + 12.0, h - 5.0 - sh), 1.0]]:
+		var at: Vector2 = c[0]
+		for i in 4:
+			var x: float = at.x + float(c[1]) * i * 7.0
+			pan.draw_colored_polygon(PackedVector2Array([Vector2(x, at.y + sh), Vector2(x + 3.0, at.y), Vector2(x + 6.0, at.y), Vector2(x + 3.0, at.y + sh)]), Color(orange, 0.9))
+
+
+## The frame's outline in `r`: corners cut by `cut`, the top's and bottom's middle thirds stepped in by `step`, the sides'
+## middle halves too (when it's tall enough). Clockwise from the top-left corner.
+static func _frame_shape(r: Rect2, cut: float, step: float) -> PackedVector2Array:
+	var x0 := r.position.x
+	var y0 := r.position.y
+	var x1 := r.end.x
+	var y1 := r.end.y
+	var w := r.size.x
+	var hh := r.size.y
+	var a := x0 + w * 0.33
+	var b := x0 + w * 0.66
+	var pts := PackedVector2Array([Vector2(x0 + cut, y0), Vector2(a, y0), Vector2(a + step, y0 + step), Vector2(b - step, y0 + step),
+		Vector2(b, y0), Vector2(x1 - cut, y0), Vector2(x1, y0 + cut)])
+	if hh > 40.0:
+		pts.append_array([Vector2(x1, y0 + hh * 0.3), Vector2(x1 - step, y0 + hh * 0.3 + step), Vector2(x1 - step, y1 - hh * 0.3 - step), Vector2(x1, y1 - hh * 0.3)])
+	pts.append_array([Vector2(x1, y1 - cut), Vector2(x1 - cut, y1), Vector2(b, y1), Vector2(b - step, y1 - step), Vector2(a + step, y1 - step),
+		Vector2(a, y1), Vector2(x0 + cut, y1), Vector2(x0, y1 - cut)])
+	if hh > 40.0:
+		pts.append_array([Vector2(x0, y1 - hh * 0.3), Vector2(x0 + step, y1 - hh * 0.3 - step), Vector2(x0 + step, y0 + hh * 0.3 + step), Vector2(x0, y0 + hh * 0.3)])
+	pts.append(Vector2(x0, y0 + cut))
+	return pts
 
 
 static func _pressed(ed: Control, cb: Callable) -> void:
@@ -340,7 +534,12 @@ static func _unroll(ed: Control, m: PopupPanel) -> void:
 	_fit(ed)
 	var sb := m.get_theme_stylebox("panel")
 	var box: Control = m.get_child(0) as Control if m.get_child_count() > 0 else null
-	m.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var clear := StyleBoxEmpty.new()   # (see-through with the panel's own margins: the content keeps its size - no resize
+	if sb:                             # as it opens, the user, 2026-12-10)
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			clear.set_content_margin(side, sb.get_margin(side))
+	m.add_theme_stylebox_override("panel", clear)
+	m.set_meta("own_panel", sb)   # (put back at the end - the darker style, not the theme's)
 	var ghost := Panel.new()
 	ghost.name = "MenuFoldIn"
 	ghost.top_level = true
@@ -379,7 +578,11 @@ static func _unroll_step(f: float, ids: Array, h: float) -> void:
 static func _unroll_end(ids: Array) -> void:
 	var m := instance_from_id(ids[1]) as Window
 	if m:
-		m.remove_theme_stylebox_override("panel")
+		var own: Variant = m.get_meta("own_panel", null)
+		if own is StyleBox:
+			m.add_theme_stylebox_override("panel", own)
+		else:
+			m.remove_theme_stylebox_override("panel")
 	var box := instance_from_id(ids[2]) as Control if int(ids[2]) != 0 else null
 	if box:
 		box.scale = Vector2.ONE

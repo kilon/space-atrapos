@@ -82,6 +82,7 @@ func test_every_adapter_builds_headless() -> void:
 
 
 func test_each_empire_and_kind() -> void:
+	Engine.set_meta("morpheas_auto_cage", false)   # (the plain parts: the monsters' cages are tested in test_morpheas_family_cages)
 	var ship := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
 	for e in ship["empires"]:
 		for size in ["small", "big"]:
@@ -204,10 +205,14 @@ static func _twice(x: int) -> int:
 
 
 func _wait(cond: Callable, frames := 300) -> bool:
-	for i in frames:
+	# (`frames` as at 60 fps: headless runs far faster - at least that long in time, or a slow worker build misses it)
+	var until := Time.get_ticks_msec() + frames * 1000 / 60
+	var i := 0
+	while i < frames or Time.get_ticks_msec() < until:
 		if cond.call():
 			return true
 		await tree.process_frame
+		i += 1
 	return cond.call()
 
 
@@ -306,6 +311,7 @@ func test_trace_finds_the_line() -> void:
 # --- The screen --------------------------------------------------------------------------
 
 func _open(all_panels := true) -> Control:
+	Engine.set_meta("morpheas_auto_cage", false)   # (the generated parts kept: the ship's cages tested in test_ship_opens_as_cages)
 	var m: Control = load(SCENE).instantiate()
 	tree.root.add_child(m)
 	if all_panels:
@@ -598,10 +604,10 @@ func test_top_toolbar() -> void:
 	check(names.find("GizmoToggle") > names.find("ModePick") and names.find("GizmoToggle") < names.find("TalosUndo"), "the gizmo beside the modes")
 	for n in ["MoreButton", "FpsSlot", "PreviewTools"]:
 		check(bar.get_node_or_null(n) != null, "%s in the bar" % n)
-	# Two rows (2026-12-10): the second under it - the select modes (one drop-down) and the tools' row.
+	# One row again (2026-12-10, the user: "make top toolbar one row again, increase its items size by 30%"): no second row.
 	var row2 := bar.get_parent().get_node_or_null("TopToolbar2") as HBoxContainer
-	check(row2 != null and row2.get_index() == bar.get_index() + 1 and row2.get_node_or_null("ToolsClip") != null and row2.get_node_or_null("SelectButtons") != null, "the second row: the select modes and the tools")
-	check(B.BAR_H == 36 and B.TITLE_PX >= Settings.MIN_FONT and B.TEXT_PX >= Settings.MIN_FONT, "the bar's size (36 px), the text still readable")
+	check(row2 == null, "one row: no TopToolbar2")
+	check(B.BAR_H == 47 and B.ICON_PX == 34 and B.TITLE_PX >= Settings.MIN_FONT and B.TEXT_PX >= Settings.MIN_FONT, "the bar's size (47 px - 30% up), the text still readable")
 	var sq := Vector2(B.BAR_H, B.BAR_H)
 	var seen := 0
 	for b: Button in bar.find_children("*", "Button", true, false):
@@ -622,15 +628,12 @@ func test_top_toolbar() -> void:
 	var tar := bar.get_node("TalosTitle").get_node("Arrow") as TextureRect
 	check(ar != null and ar.texture != null and ar.texture.get_size() == tar.texture.get_size() and ar.offset_left == tar.offset_left and ar.offset_right == tar.offset_right, "the mode drop-down: the tools' drop-down's arrow")
 	check((bar.get_node("FpsSlot") as Control).size.y == B.BAR_H or not Settings.fps_counter, "the FPS counter's slot the same height")
-	# Edit mode: the select modes, after the mode drop-down.
+	# Edit mode: the select modes, symmetry, wireframe and the edge occlusion live in the right-click menu, not the bar.
 	m.model.ed.curve_tools.set_edit_mode(true)
 	await tree.process_frame
-	var BG: GDScript = load("res://scripts/editor/morpheas/bar_group.gd")
-	var sg := row2.get_node("SelectButtons") as Control if row2 else null
-	check(sg != null and sg.get_children().map(func(x): return str(x.name)) == ["VertexSelect", "EdgeSelect", "FaceSelect", "AutoSelectButton"], "the select modes: four buttons in a row")
-	if sg:
-		for b: Button in sg.get_children():
-			check(b.size == Vector2(B.BAR_H, B.BAR_H) and b.toggle_mode, "%s: the bar's square, a toggle" % b.name)
+	for n in ["SelectButtons", "OccludeToggle", "Wireframe"]:
+		var c := m.find_child(n, true, false) as Control
+		check(c == null or not c.is_visible_in_tree(), "%s not on the bar" % n)
 
 	m.model.ed.curve_tools.set_edit_mode(false)
 	# The ECurves tools (ec_actions' registry) in the tools' row: Edit mode's in Edit mode, Object mode's in Object mode -
@@ -642,27 +645,33 @@ func test_top_toolbar() -> void:
 	ct._sync_bar()
 	await tree.process_frame
 	await tree.process_frame
-	if sg:
-		(sg.get_node("FaceSelect") as Button).pressed.emit()
-		await tree.process_frame
-		check(ct.ec_kind == 2 and (sg.get_node("FaceSelect") as Button).button_pressed and not (sg.get_node("VertexSelect") as Button).button_pressed, "face select: the active one lit")
 	var tb: Control = m.model.ed._toolbar
 	var hid: Array = B.hidden_tools(m)
-	for gk in [["extrude", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_bevel"]], ["fill", ["ec_bridge", "ec_grid_fill"]], ["merge", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]], ["edge", ["ec_edge_seam"]], ["vertex", ["ec_vertex_sharp"]]]:
-		var g := tb.get_node_or_null("Grp_" + str(gk[0])) as MenuButton
-		check(g != null and g.visible and g.custom_minimum_size == sq, "Edit mode: the %s drop-down in the tools' row, the bar's square" % gk[0])
-		if g != null:
-			var ids: Array = BG.held(g).map(func(x): return str(x.get_meta("action", "")))
-			check((gk[1] as Array).all(func(id): return id in ids), "%s holds %s (%s)" % [gk[0], str(gk[1]), str(ids)])
-			var shown: bool = g.position.y < B.BAR_H * 0.5 and g.position.x + g.size.x <= (tb.get_parent() as Control).size.x + 0.5
-			check(shown or (BG.held(g)[0] in hid), "%s: shown, or its tools in More" % gk[0])
-	check(tb.find_child("Act_ec_add_box", true, false) == null, "Edit mode: no adding objects")
-	check(tb.get_node("Grp_extrude").get_index() < tb.get_node("Grp_merge").get_index(), "in the registry's order")
+	# Nothing of the right-click menu's on the bar too (the user, 2026-12-10: "anything that appears in right click menu
+	# does not need to be also in top toolbar"): no tools' drop-downs or buttons, the select modes, Object / Edit and the
+	# gizmo's toggle hidden - and every tool the bar held is in the menu.
+	check(tb.find_children("Grp_*", "", true, false).is_empty() and tb.find_children("Act_*", "", true, false).is_empty(), "Edit mode: no tools on the bar")
+	load("res://scripts/editor/morpheas/morpheas_bar.gd").apply(m)
+	await tree.process_frame
+	for n in ["SelectButtons", "ModePick", "GizmoToggle"]:
+		var c := m.find_child(n, true, false) as Control
+		check(c == null or not c.is_visible_in_tree(), "%s: off the bar (it's in the menu)" % n)
+	var A: GDScript = load("res://scripts/editor/ecurve/ec_actions.gd")
+	var M: GDScript = load("res://scripts/editor/mesh/ec_menu.gd")
+	var labels := {}
+	ct.set_sel(eb, {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array([0])})   # (Smooth / Sharp / Freestyle: shown for a pick)
+	for g in M.groups(m.model.ed, Vector2(100, 100)):
+		for it in g:
+			labels[str(it[1]).get_slice(" ", 0)] = true
+	for t in ["Symmetry", "Symmetrize", "Wireframe", "Hide"]:
+		check(labels.has(t), "%s: in the right-click menu" % t)
+	for e in A.for_place("toolbar", "edit"):
+		if str(e[A.ID]) != "ec_snap":
+			check(labels.has(str(e[A.LABEL]).get_slice(" ", 0)), "%s: in the right-click menu" % e[A.ID])
 	ct.set_edit_mode(false)
 	ct._sync_bar()
 	await tree.process_frame
-	var ga := tb.get_node_or_null("Grp_add") as MenuButton
-	check(ga != null and ga.icon == EditorIcons.get_icon("add") and BG.held(ga).size() == 5 and tb.find_child("Act_ec_extrude", true, false) == null, "Object mode: the add drop-down (box, sphere...), not Edit mode's")
+	check(tb.find_children("Grp_*", "", true, false).is_empty() and tb.find_children("Act_*", "", true, false).is_empty(), "Object mode: no tools on the bar either")
 	ct.delete_objects()
 	# Edit mode only with something selected: Edit greyed out with nothing, back with a part picked.
 	var ed = m.model.ed
@@ -1553,10 +1562,11 @@ func test_insides_hull_not_selectable() -> void:
 		check(await _built(m), "%s built" % spec[0])
 		var hull: Array = m.view.parts.filter(func(p): return str(p["name"]) == "Hull (ghost)")
 		var rooms: Array = m.view.parts.filter(func(p): return str(p["name"]) == "Rooms")
-		check(hull.size() == 1 and rooms.size() >= 1, "%s: its rooms (in pieces, a big one) and its hull" % spec[0])
-		if hull.size() == 1 and rooms.size() >= 1:
+		# (the hull a piece or two: a spline cage's curved skin + its flat faces' object - ship_cage.gd)
+		check(hull.size() in [1, 2] and rooms.size() >= 1, "%s: its rooms (in pieces, a big one) and its hull (%d)" % [spec[0], hull.size()])
+		if not hull.is_empty() and rooms.size() >= 1:
 			var ct = m.model.ed.curve_tools
-			check(ct.locked(hull[0]["node"]) and rooms.all(func(r): return not ct.locked(r["node"])), "%s: the hull not selectable, the rooms are" % spec[0])
+			check(hull.all(func(h): return ct.locked(h["node"])) and rooms.all(func(r): return not ct.locked(r["node"])), "%s: the hull not selectable, the rooms are" % spec[0])
 	m.queue_free()
 	await tree.process_frame
 
@@ -1855,6 +1865,29 @@ func test_inside_outside_on_the_toolbar() -> void:
 ## The toolbar's Local / Global view (Numpad /): the selected object alone, at the origin, the camera on it - the others
 ## kept from drawing only (their nodes as they were: nothing for undo, saving or the recipe); Global puts the camera and
 ## the scene back (one you'd hidden stays hidden); another asset, or the object gone: back to global by itself.
+## A ship opened in Morpheas becomes spline cages by itself (the user, 2026-12-10: "why my playtest still shows the
+## engine with the old ecurve layout?"): the cage asset's top layer, its ECurve objects, none of the generator's old parts.
+func test_ship_opens_as_cages() -> void:
+	var m := _open()
+	Engine.set_meta("morpheas_auto_cage", true)
+	m.select("ship")
+	var ok: bool = await _wait(func(): return m.call("_cage_top") != null and m._task < 0 and not m._want, 1200)
+	check(ok, "the ship's cages in the scene")
+	if ok:
+		var ct = m.model.ed.curve_tools
+		var cages: Array = m.model.ed.parts().filter(func(p): return ct.is_eco(p))
+		check(cages.size() >= 10, "made of ECurve objects (%d)" % cages.size())
+		var old := 0
+		for c in m.model.ed.model.get_children():
+			if c.has_meta("part_group") or c.has_meta("morpheas_base"):
+				old += 1
+		check(old == 0, "none of the generator's old parts (%d)" % old)
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	await _wait(func(): return not MECM.busy(m.model.ed), 1800)   # (its objects meshed before it closes)
+	Engine.set_meta("morpheas_auto_cage", false)
+	m.free()
+
+
 func test_local_view() -> void:
 	var m := _open()
 	check(await _built(m), "built")
@@ -1876,17 +1909,17 @@ func test_local_view() -> void:
 	mine.visible = false   # (one hidden by you)
 	ed.select_part(b)
 	await tree.process_frame
-	var undo_n: int = ed._undo.size()
-	var li_was: String = JSON.stringify(m.model.layer_info())
-	var xf: Transform3D = b.transform
 	var cam_was: Array = [ed.view.yaw, ed.view.pitch, ed.view.dist, ed.view.target]
 	var world_was: Vector3 = ed.view.world.position
 	check(lv.enter() and lv.on and btn.button_pressed, "local: on, the toggle lit")
+	# (local view is Edit mode's: a generated part taken in is made an ECurve object of its own - Tab's conversion)
+	check(ed.curve_tools.ec_edit, "in Edit mode")
+	var shown: Array = lv._shown()
+	b = shown[0] if not shown.is_empty() and shown[0] is MeshInstance3D else b
 	var box: AABB = b.global_transform * b.get_aabb()
 	check(absf(box.get_center().x) < 0.01 and absf(box.get_center().z) < 0.01 and absf(box.position.y) < 0.01, "the object at the origin, on the ground (%s)" % str(box))
-	check(b.transform == xf and ed.model.position == Vector3.ZERO, "its own place untouched (the view's world moved)")
+	check(ed.model.position == Vector3.ZERO, "the model's own place untouched (the view's world moved)")
 	check(o in lv.hidden and o.visible and ed.local_out(o) and not ed.local_out(b), "the others hidden from drawing only (their nodes still visible), clicks through them")
-	check(ed._undo.size() == undo_n and JSON.stringify(m.model.layer_info()) == li_was, "nothing for undo or the recipe")
 	var k := InputEventKey.new()
 	k.keycode = KEY_KP_DIVIDE
 	k.pressed = true
@@ -1894,6 +1927,7 @@ func test_local_view() -> void:
 	check(not lv.on and not btn.button_pressed, "Numpad /: global")
 	check(ed.view.world.position == world_was and is_equal_approx(ed.view.yaw, cam_was[0]) and is_equal_approx(ed.view.dist, cam_was[2]) and ed.view.target == cam_was[3], "the view and the camera as they were")
 	check(lv.hidden.is_empty() and not ed.has_meta("local_keep") and not mine.visible and o.visible, "the others back - the one you hid still hidden")
+	ed.select_part(b)
 	m._input(k)
 	check(lv.on, "Numpad / again: local")
 	b.get_parent().remove_child(b)
@@ -1902,29 +1936,31 @@ func test_local_view() -> void:
 	ed.select_part(o)
 	await tree.process_frame
 	check(lv.enter(), "local on another")
-	# In local view an object moves, turns and scales (the user, 2026-12-10: "in local view an object cannot move from
-	# the world origin point or be rotate or scaled") - a generated part and an ECurve object of your own.
+	# Local view is Edit mode's (the user, 2026-12-10: "local view is used only to edit an object in edit mode"; "in local
+	# view an object cannot move from the world origin point or be rotate or scaled"): on, in Edit mode; G moves the
+	# picked vertices, not the object; Object mode (Tab) goes back to global.
 	var eb: MeshInstance3D = ed.curve_tools.add_primitive("box")
 	await tree.process_frame
-	for q: Node3D in [o, eb]:
-		lv.leave()
-		ed.select_part(q)
-		await tree.process_frame
-		check(lv.enter(), "local on %s" % q.name)
-		await tree.process_frame
-		for kind in ["G", "R", "S"]:
-			var c0: Vector3 = ed.xf_centre([q])
-			var x0: Transform3D = q.global_transform
-			var mid: Vector2 = ed.view.project(c0)
-			ed._mouse = mid + Vector2(80, 0)
-			ed.begin_transform(kind)
-			ed._mouse = mid + (Vector2(0, 120) if kind == "R" else Vector2(200, 60))   # (a quarter turn round it for R)
-			ed._xf_update()
-			ed.confirm_transform()
-			await tree.process_frame
-			await tree.process_frame
-			var moved: bool = not q.global_transform.is_equal_approx(x0) or not ed.xf_centre([q]).is_equal_approx(c0)
-			check(moved, "local view: %s on %s changes it (%s -> %s, centre %s -> %s)" % [kind, q.name, x0, q.global_transform, c0, ed.xf_centre([q])])
+	lv.leave()
+	ed.curve_tools.set_edit_mode(false)
+	ed.select_part(eb)
+	await tree.process_frame
+	check(lv.enter() and ed.curve_tools.ec_edit, "local view: into Edit mode")
+	var x0: Transform3D = eb.global_transform
+	var bb: AABB = eb.global_transform * eb.get_aabb()
+	check(absf(bb.get_center().x) < 0.01 and absf(bb.get_center().z) < 0.01, "at the origin (%s)" % str(bb))
+	ed.curve_tools.edit_select_all(true)
+	var c0: Vector3 = ed.xf_centre([eb])
+	var mid: Vector2 = ed.view.project(c0)
+	ed._mouse = mid + Vector2(80, 0)
+	ed.begin_transform("G")
+	ed._mouse = mid + Vector2(200, 60)
+	ed._xf_update()
+	ed.confirm_transform()
+	await tree.process_frame
+	check(eb.global_transform.is_equal_approx(x0), "G in local view: the object stays put")
+	ed.curve_tools.set_edit_mode(false)
+	check(await _wait(func(): return not lv.on, 60), "Object mode: back to global")
 	m.select("ship", {"size": "trader"}, "athens")
 	check(await _wait(func(): return not lv.on, 120), "another asset: back to global")
 	check(ed.view.world.position == world_was, "the view's world back at its place")

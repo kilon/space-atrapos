@@ -1,133 +1,91 @@
 
-## 2026-12-10 - The view toggles back as buttons
-Asked: "ungroup the show button". The Show drop-down (ground, bones, wireframe) taken apart: each a button of its own in the toolbar again (a running Morpheas takes it apart on reload). File: morpheas_bar.gd.
+## 2026-12-10 - The right-click menu's categories in panels of their own, the menu in a sci-fi frame
+Asked: "enclose each category in the right click menu in its own panel" ... (the look tuned: "brighten", "more orange",
+"a gradient ... to something more blue", "left to right", "more futuristic lines") ... "use that reference for the border
+of the right click menu". Each category a panel: a gradient fill from orange (left) to blue (right), a faint outline with
+cut corners, bright corner brackets, a lit bar down the left, ticks along the top. The menu itself: a darker background
+and, as its border, a frame after the user's reference picture - a glowing orange outer line, corners cut, the top,
+bottom and sides stepping in along their middles, a broken cyan line inside, orange hazard stripes top right and bottom
+left (ec_menu._frame / _frame_shape). Shape takes the new "Sharp face" / "Smooth edge"... names; Knife files under
+Extrude & cut. File: scripts/editor/mesh/ec_menu.gd. Test: test_ec_input 6/6.
 
-## 2026-12-10 - Edges hidden behind the geometry (a toggle)
-Asked: "i want the edges to be occuluded by the geometry, add a button in toolbar that disables and enables this". Edit mode's edges (as they curve) and vertices are drawn in the view as depth-tested lines and points (lifted off their surface), hidden where the geometry covers them; the selected edges and vertices still drawn on top. A toolbar toggle beside Snap - "Hide edges behind geometry", on by default - turns it off (drawn over everything). The overlay is made again only when the cage, its place or the selection changes. Files: ct_view.gd, morpheas_bar.gd; test_curve_modes updated (Tab on a reference converts it).
+## 2026-12-10 - The right-click menu no longer resizes as it opens
+Asked: "when the right click menu open seem to resize, fix that". Its unroll made the panel see-through with an empty
+style of no margins (the content grew), then dropped the override (the theme's panel - another size, and the darker
+look lost). Now the see-through style keeps the panel's margins and the menu's own style is put back at the end: one
+size from the first frame (500 x 480 for 40 frames in the user's game). File: scripts/editor/mesh/ec_menu.gd.
 
-## 2026-12-10 - Edges on the far side hidden, lifted off their own surface
-Asked: "now hide even edges not occluded by the geometry, edges should draw above their geometry a tiny bit". The cage overlay's edges and vertices are lifted off their surface along its normal (0.15% of the object's size, 0.5 mm to 2 cm) instead of nudged toward the camera (which let back edges through thin parts), and those whose surface faces away from the view are hidden even where nothing covers them. The overlay draws with a plain unshaded material (a custom shader hid every edge); the far side is picked on the CPU from the camera's place, each time the view moves. Files: ct_view.gd.
-- 2026-12-10 (the user: "bring back smooth, sharp and freestyle type of vertices in the right click menu as before"): Smooth / Sharp / Freestyle vertex back - in the right-click menu (Shape row) and a Vertex type drop-down on row 2 - on quad ECurve objects: a new op (ops/vertex_type.gd) sets the Bezier handle at each picked vertex on all its edges - smooth: one tangent through the vertex (along its loop, else its tangent plane at a corner of 3 or 5), sharp: straight at the edge (a corner; an edge straight at both ends a line again), freestyle: handles of its own; the picked vertices' handles drawn and dragged in Edit mode (vertex / auto select), one undo step a drag. The cage draws the curved edges and the mesher follows them at every level. Files: ops/vertex_type.gd (new), ec_actions.gd, ct_pick.gd, ct_input.gd, ct_view.gd, ec_menu.gd; test_curve_editing.test_vertex_types.
+## 2026-12-10 - Weld is Merge; Merge & delete in the order Delete, Dissolve, Merge
+Asked: "in merge and delete, rename weld to merge and the order should be, delete, dissolved and merge". The action's
+label, its key's name (Merge vertices, M) and the op's messages say Merge; the menu's Merge & delete panel sorts Delete,
+Dissolve (and Dissolve loop), Collapse, Merge. Files: ec_actions.gd, keybinds.gd, ec_menu.gd (MERGE_ORDER), ops/weld.gd.
+Tests: test_ec_ops 7/7, test_ec_input 7/7.
 
-## 2026-12-10 - The wheel never zooms through the model
+## 2026-12-10 - The knife is back, cutting only quads
 
-Asked: the view's camera clips the geometry when it gets close, especially zooming with the wheel. The wheel zoomed
-towards the surface under the mouse - but over empty space towards the plane through the view's target (the model's
-middle, inside it), so the camera flew through the hull and the near plane cut it open. Now a surface between the
-camera and the point zoomed towards becomes that point (_zoom_toward / _first_hit): the camera closes on it by a share
-a step and never reaches it. Checked live on the user's fighter: 30 steps at its middle - old code crossed the hull,
-new code stops in front. File: scripts/editor/mesh_editor/me_input.gd.
+Asked (the user): "add a knife tool as well for all select modes but the knife tools only produces quad faces, no ngons
+or triangles, generate those quads automatically, bring back the old workflow for the knife tool".
 
-## 2026-12-10 - The view's near plane from the model, not the target
+Done:
+- The old gestures restored for ECurve objects' Edit mode, in every select mode (vertex, edge, face, Auto): **K** starts
+  the knife (**Shift+K** right through - the faces behind cut too), left clicks place points on the surface (snapped onto
+  a vertex, an edge's middle, along an edge, a face's middle; Ctrl: free), the cut to come drawn on to the mouse (the
+  snap target lit), **Backspace** takes a point back, **Enter / Space** (or a double-click) cuts, **right-click / Esc**
+  stops; the knife pointer over the view. The toolbar's "Extrude and cut" group and the right-click menu have Knife
+  (ec_actions entry, mode edit); keys ec_knife K and ec_knife_through Shift+K (free in Talos - ECurves).
+- The cut: a new op, scripts/editor/ecurve/ops/knife.gd - pure, one undo step. Between two points the cut lies in the
+  plane through them and the eye (a straight line on screen); the crossings on edges become points on the edges' curves
+  (shared by both faces), kept between the points (the eye's wedge), only over the faces turned to the eye (through: all).
+  Quads by rule: a face crossed side to opposite side -> 2 quads (a grid when opposite sides have as many points: n+1 x
+  m+1); crossed round a corner -> 3 quads round an inner point (a point placed there, else just inside the cut); a cut
+  ending inside a face -> points through the end on its other sides, 4 quads round it. Anything else is evened up: a
+  side with fewer points than its opposite gets the missing ones, which land on the face across too - the cut carries on
+  round its ring (as a loop cut) until it meets the cut, an open rim, or comes round. No 5-cornered face, no T-junction.
+  New inner points on the face's Coons patch; new inner edges follow the surface (Bezier through the patch, lines on flat
+  faces); split edges keep their shape; per-face material, colour and UVs (interpolated) kept.
+- Refused with a reason: a point off the object, no way across the surface between two points, a cut that changes
+  nothing (along an edge, corner to corner), or one running on without end (> 4000 new points).
 
-Still cut open in the user's playtest after the zoom fix: the camera's near plane was 0.5% of the distance to the view's
-target - the target had drifted ~950 m off (a zoom out / pan), so the plane sat 4.8 m ahead and sliced the engine 4.9 m
-away. Now MeshView._near_plane: 5% of the distance to the nearest shown model's box (inside a box: 5 mm), never more
-than before. The user's view: near 4.77 m -> 0.19 m, the engine whole. File: scripts/editor/mesh/mesh_view.gd.
+Numbers: a box's face cut across: 6 -> 10 quads (the ring round); a quad turned at a corner: 1 -> 3; a cut ending
+mid-face: 1 -> 4; a closed loop round an 8-sided tube: 8 -> 16. A knife-only fuzz (600 random cuts on a 24-quad box and
+a quad sphere): 419 cut, 0 invalid, the rest refused with reasons; ~16 ms a cut.
 
-## 2026-12-10 - Freestyle only where you make it
+Files: scripts/editor/ecurve/ops/knife.gd (new), scripts/editor/mesh/curve/ct_input.gd (the knife's gestures),
+scripts/editor/mesh/curve/ct_view.gd (its drawing, toolbar group), scripts/editor/ecurve/ec_actions.gd (Knife, Knife
+through; the old menu's Knife -> ec_knife), scripts/core/keybinds.gd (ec_knife, ec_knife_through), data/docs/editor.md
+(the knife in Modelling: ECurves), tests/test_ec_knife.gd (new), tests/test_ec_ops.gd (knife in the fuzz),
+tests/test_ec_input.gd (the knife's gestures), tests/test_keybinds.gd (ct_input's fixed Enter/Esc keys listed).
 
-Asked: the hull still shows handles on a picked vertex - "all vertices should be smooth or sharp by default depending on
-the shape they define, only me will change something to freestyle". Edit mode drew handles for every curved edge with
-handles of its own (every converted curve). Now an edge end is Freestyle only with its mark (edge flags 8 / 16 - the
-lower / higher point's end, vertex_type.gd FREE_LO / FREE_HI), set only by the right-click menu's Freestyle (Smooth /
-Sharp clear it); handles are drawn and dragged only there. Shapes unchanged. The user's Hull: 3 handles -> 0.
-Files: scripts/editor/ecurve/ops/vertex_type.gd, scripts/editor/mesh/curve/ct_pick.gd.
+## 2026-12-10 - Top toolbar: one row, 30% bigger; symmetry, wireframe and edge occlusion in the right-click menu
+Asked: "anything that appears in right click menu does not need to be also in top toolbar"; "move symetry buttons from
+top toolbar to right click menu, make top toolbar one row again, increase its items size by 30%"; "move also wireframe
+and hide edges behind geometry to the right click menu".
+Done: the bar is one row again (morpheas_bar `_row2` gives none; an old TopToolbar2 is emptied into the bar), 47 px tall
+with 34 px icons (was 36 / 26). Every tool the right-click menu holds is off the bar (ct_view `_sync_bar` - Engine meta
+"bar_no_menu_twins", default on; buttons whose title is a menu item hidden): the tools' drop-downs and buttons, the select
+modes, Object / Edit, the gizmo, Symmetry X / Y / Z, Wireframe and the occlusion toggle. The menu gains Symmetry X / Y / Z
++ Symmetrize (Symmetry panel, lit when on) and, under View, Wireframe and Hide edges behind the geometry (lit when on).
+Files: scripts/editor/morpheas/morpheas_bar.gd, scripts/editor/mesh/curve/ct_view.gd, scripts/editor/mesh/ec_menu.gd,
+tests/test_morpheas.gd (test_top_toolbar), tests/test_ec_input.gd (test_toolbar_from_the_registry).
 
-## 2026-12-10 - The wireframe shows quads
+## 2026-12-10 - Local view is Edit mode's
+Asked: "in local view an object cannot move from the world origin point or be rotate or scaled"; "local view is used
+only to edit an object in edit mode".
+Done: Local view (Numpad /, the toolbar's toggle) now puts the picked objects in Edit mode as it opens - alone at the
+world's origin, their vertices, edges and faces edited, the objects themselves staying put - and leaving Edit mode (Tab,
+Object mode) goes back to the global view. An object whose shape can't be edited isn't taken into local view (a note says
+why). Also: an asset opened in Morpheas that is replaced by spline cages no longer errors on the freed old base
+(MorpheasModel._adopt), and the ship's automatic cages can be switched off for tests (Engine meta "morpheas_auto_cage").
+Files: scripts/editor/morpheas/morpheas_local.gd, morpheas_model.gd, morpheas.gd; tests/test_morpheas.gd (test_local_view,
+test_ship_opens_as_cages), the Morpheas tests' helpers.
 
-Asked: the wireframe shows triangles though ECurve faces are quads. The wire hid a quad's diagonal only when it was the
-longest side of both triangles - but the mesher splits each grid quad along its SHORTER diagonal, so on long thin quads
-the diagonals were drawn. Now for an ECurve object (meta "eco") the side each triangle pair shares (ec_mesher._indices
-writes a quad's two triangles in a row) is never drawn: the wire is the quad grid. Other meshes keep the old guess.
-File: scripts/editor/mesh_editor/me_screen.gd.
-(Follow-up: the old "longest side" guess still ran on ECurve objects and took real grid sides out - faces looked like
-n-gons; it's off for them now: only the exact diagonals are left out.)
-
-## 2026-12-10 - The mesh's lines flow across ECurve edges (no V's)
-
-Asked: why the mesh's grid lines make V shapes at ECurve edges - "ecurves should be the guide for the mesh topology"
-(a V at a Sharp vertex/edge is fine - "if a vertice is defined as sharp then i can understand"). Measured on the user's
-fighter: smooth objects were exactly tangent-continuous at the edges, but each face's slope across an edge was the
-average of the two faces' reach - a narrow face beside a wide one overshot and bent back just inside the edge. Now
-(ec_mesher._cross_table) a line crossing a smooth edge heads along the curve through the far sides of both faces
-(Bessel's tangent, each side weighted by the other's width) and each face's slope is as long as that face is wide;
-still exactly smooth across. Fighter, all 56 objects at level 4: rows bending > 5 deg at smooth edges 1526 -> 26;
-median 2.0 -> 0.1 deg; worst 5% 33.6 -> 2.1 deg. MESHER_V 1 -> 2 (caches remade). Tests: test_ec_mesher 12/12,
-test_ec_bool 5/5, test_ec_kit 8/8, test_ec_ships 8/8. File: scripts/world/ecurve/ec_mesher.gd.
-
-## 2026-12-10 - Bigger vertices in Edit mode
-
-Asked: ECurve vertices 30% bigger ("i can barely see them"), then 30% more: the cage's points 5 -> 8.5 px (depth-tested
-overlay), the 2D dots radius 2.5 -> 4.25, picked ones 4 -> 6.8. File: scripts/editor/mesh/curve/ct_view.gd.
-(And their own colour: a paler, brighter blue than the edges and the wireframe - VERT_COL 0.82/0.96/1.0 - asked "slightly
-different color than wireframe color for vertices".)
-(And the ECurve edges too: a deeper, opaque azure (CAGE_COL 0.25/0.6/1.0) - three shades now: the wireframe light
-see-through cyan, the edges azure, the vertices pale blue. Asked "apply the same rule for ecurve edges as well".)
-
-## 2026-12-10 - Edit mode's look in Settings (vertices, edges, wireframe)
-
-Asked: green ECurve vertices and edges ("more saturated"), edges thicker (+30%, twice), and "make vertex and edge size,
-vertex and edge color customisable in settings" + "the color wireframe and its transparency". Done:
-scripts/editor/mesh/curve/cage_prefs.gd (no class_name) holds them - vertex size (8.5 px), vertex colour (green
-0.35/1/0.35), edge width (1.7 px), edge colour (saturated green 0/0.85/0.15), wireframe colour (light cyan) and opacity
-(55%) - in user://editor_layout.cfg [edit_view]; a change bumps Engine meta "edit_view_ver" and the drawings follow
-live. The controls (sliders, colour buttons, Reset) in a new Settings tab EDITOR and in Morpheas's Tools > Properties >
-"Edit mode display". Edges wider than a pixel are camera-facing strips (GPU lines are 1 px); the cage drawn after the
-wireframe (it washed the edges out) and its colours read as sRGB (the green had come out pastel).
-Files: cage_prefs.gd (new), ct_view.gd, me_screen.gd (wire tint), morpheas.gd (_view_prefs_box), main_menu.gd
-(SETTINGS_TABS + EDITOR page). Tests: test_tooltips 10/10, test_curve_editing 6/6, test_curve_modes 4/4, test_fonts 4/4.
-
-## 2026-12-10 - The right-click menu lights what the selection already is
-Asked: "when i open the right click menu you should highlight buttons that are enabled, like for example smooth vertex
-when the vertex selected is set to smooth etc". Done: menu items carry an optional 7th element "active"; a lit item is
-drawn as a pressed toggle (its button named Menu_<name>_On). Lit: the current select kind (Vertex / Edge / Face / Auto),
-the vertex type every selected vertex shares (Freestyle - a Freestyle mark at it; Sharp - every edge leaves it straight;
-else Smooth), and the edge shape / flag every selected edge shares (Straight, Arc, Curve, Auto smooth, Sharp edge, Seam).
-Files: scripts/editor/mesh/ec_menu.gd (_active, _vertex_type, _edge_is; _page). Tests: test_ec_input 6/6,
-test_curve_editing 6/6.
-
-## 2026-12-10 - One state each: smooth, sharp or Freestyle, in every mode; Dissolve back
-Asked: "selecting a ecurve face and marking it sharp marks all its edges as sharp and the face itself as sharp, the
-same applies for the other modes too"; "an edge, vertex or face can be either sharp, smooth or free, only one state";
-"right click menu being context sensitive display the options for the smooth mode only for the element selected";
-"bring back to right click menu dissolve for vertices, edges and faces". Done:
-- ops/element_state.gd (new): Smooth / Sharp / Freestyle on what's picked - vertices: their type (vertex_type); edges and
-  faces (a face = its four sides): sharp = a crease, free = handles of its own at both ends (shape kept), smooth =
-  neither. Setting one clears the others. state_of reads the selection's shared state.
-- The menu shows one set, named for the pick ("Sharp face", "Smooth edge", "Freestyle vertex"), lit when it's the
-  state already; "Sharp edge" and "Auto-smooth edge" items gone (Shift+E still toggles a crease, clearing Freestyle).
-- op_util.edges_touched: the edges a pick touches in any mode; edge shapes (straight / arc / curve / seam) work on a
-  face's sides too.
-- ops/dissolve.gd (new, the menu's Dissolve): vertices in a row / edges - their loops; faces - the loops wholly between
-  them (pole-ended ones kept); quads always.
-Files: ops/element_state.gd, ops/dissolve.gd, ops/op_util.gd, ops/edge_shape.gd, ec_actions.gd, ec_menu.gd,
-ct_ops.gd, ct_view.gd (toolbar groups), tests/test_ec_ops.gd, tests/test_morpheas.gd. Tests: test_ec_ops 7/7,
-test_ec_input 6/6, test_curve_editing 6/6, test_top_toolbar pass.
-
-## 2026-12-10 - Display settings in Settings only; wireframe width, face colour
-Asked: "replace with color and width for wireframe and vertex, edge, faces, those should be in setting not in
-properties tool". The "Edit mode display" section left Properties (Settings > Editor keeps them); new settings:
-Wireframe width (pixels - strips opened out on screen by shaders/editor/wire_wide.gdshader, nothing rebuilt as the
-camera moves), Face colour and Face opacity (the selected faces' fill). Files: cage_prefs.gd, me_screen.gd
-(_wire_mesh), ct_view.gd, morpheas.gd, shaders/editor/wire_wide.gdshader (new).
-
-## 2026-12-10 - Select loop and Select ring in the right-click menu
-Asked: "in right click menu for edges add select loop and select ring". The selected edges' whole edge loops (along
-them; they stop at poles - a box's corners) or edge rings (across the quads) added to the selection. Files:
-ct_pick.gd (select_loop_ring), ec_actions.gd (ec_select_loop / ec_select_ring), tests/test_curve_editing.gd
-(test_select_loop_and_ring). Tests: test_curve_editing 7/7, test_ec_input 6/6.
-
-## 2026-12-10 - The right button is the view's again, in every mode
-Asked: "remove the right click for rotating an element, and left and right for scale" ... "revert back to the old
-behavior for right click ... meaning panning viewport and right plus wsad for the old fly navigation ... this applies
-for any mode". No turn (right drag on the selection) or scale (both buttons) gestures in Object mode or Edit mode: a
-right drag pans the view, the right button held with W A S D flies, a right click opens the menu. Files:
-ct_input.gd, me_input.gd, tests/test_curve_editing.gd. Tests: test_curve_editing 7/7, test_ec_input 6/6,
-test_mesh_editor 30/30.
-
-## 2026-12-10 - Loop cut in every select mode
-Asked: "add loop cut for all select modes". The edge under the mouse as before; with none there, a selected edge, a
-selected face's first side (the cut runs across the face) or an edge of a selected vertex. Enabled in Edit mode
-whatever is selected. Files: ct_input.gd (_cut_edge), ec_actions.gd, tests/test_curve_editing.gd
-(test_loop_cut_every_mode). Tests: test_curve_editing 8/8, test_ec_input 6/6.
+## 2026-12-10 - Morpheas: other assets open again after a ship; no hang on closing
+Found while testing: switching from a ship to another ported look (a store crate, an interior) left an empty scene - the
+ship-cage rebuild (`_cage_after_build`) took any asset's top layer "asset" for a ship's and replaced the scene with a
+ship's cages, deleting the new asset's base. Now only ships are treated as cage assets (`_cage_top`). Closing Morpheas
+while ECurve objects were still meshing could hang (the Layers panel waited on the main thread for jobs that may need
+it): it lets them go and they're collected as they finish (MECM.drop). MorpheasModel._adopt makes a fresh base root when
+the old one was freed with the scene. Tests: the Morpheas tests' waits last as long as their frame counts at 60 fps
+(headless runs far faster), the interiors' hull may be two pieces (a cage's curved skin + flat faces), local view's
+test follows the object it converts into Edit mode.
+Files: scripts/editor/morpheas/morpheas.gd, morpheas_layers.gd, morpheas_model.gd; tests/test_morpheas.gd.

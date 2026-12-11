@@ -52,7 +52,7 @@ const TOWER_TOP := 61.0        # its beacon's top
 # The floodlights: each mast's foot (town-local), their height.
 const MASTS := [Vector3(149.0, 0, 36.5), Vector3(149.0, 0, -36.5), Vector3(90.0, 0, 36.0), Vector3(89.5, 0, -37.0),
 	Vector3(150.0, 0, 80.0), Vector3(150.0, 0, -80.0)]
-## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the terminal, the tower, the masts, the markings layers
+## As ECurve quad cages (station_ec.gd - track S2, always): the terminal, the tower, the masts, the markings layers
 ## of their own (the output's "ecm"); solids, doors, posts - the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const MAST_H := 30.0

@@ -87,8 +87,7 @@ static func plan(cv: PlanetCaves, H: Dictionary, R: float, seed: int) -> Diction
 			lights.append(top - dir * 5.0)
 		n += 1
 	var out := {"worms": worms, "threads": threads, "beads": beads, "lights": lights, "aabb": AABB(lo, hi - lo).grow(1.0), "n": n}
-	if CEC.on():   # (the worm, its thread and a bead as ECurve cages - made here, on the worker)
-		out["ec"] = ec_shapes()
+	out["ec"] = ec_shapes()   # (the worm, its thread and a bead as ECurve cages - made here, on the worker)
 	return out
 
 

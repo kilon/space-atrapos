@@ -138,11 +138,10 @@ static func _arrays(m: Dictionary) -> Array:
 		ix[t + 2] = k
 	arrays[Mesh.ARRAY_COLOR] = m["c"]
 	arrays[Mesh.ARRAY_INDEX] = ix
-	if FL.CEC.on():   # (as ECurve cages: a smooth object a tube or a ball, the fins flat - its meta-free record in m)
-		var r := FL.CEC.to_cages(arrays, {"grids": m.get("ec_grids", []), "mat": "creature.kraken", "name": "kraken"})
-		m["ec"] = r
-		return r["arrays"]
-	return arrays
+	# (as ECurve cages: a smooth object a tube or a ball, the fins flat - its meta-free record in m)
+	var r := FL.CEC.to_cages(arrays, {"grids": m.get("ec_grids", []), "mat": "creature.kraken", "name": "kraken"})
+	m["ec"] = r
+	return r["arrays"]
 
 
 ## Back to belly by which way a point faces (up dark, down pale), mottled.

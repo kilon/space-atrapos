@@ -93,7 +93,9 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 		surfaces.append(sf)
 		tris_of.append(total)
 	res["surfaces"] = surfaces
-	if surfaces.is_empty() and not res.get("node") is Node3D:
+	var has_model: bool = res.get("model") is Dictionary and str((res["model"] as Dictionary).get("format", "")) == "ecm" \
+		and not ((res["model"] as Dictionary).get("layers", []) as Array).is_empty()   # (a look made of ECurve cages: its objects are the build)
+	if surfaces.is_empty() and not res.get("node") is Node3D and not has_model:
 		out["result"] = {"error": "it built nothing (no surfaces with vertices)"}
 		return
 	out["result"] = res

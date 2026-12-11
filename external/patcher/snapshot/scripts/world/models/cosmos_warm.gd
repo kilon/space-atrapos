@@ -96,7 +96,9 @@ const GAME_SCRIPTS := [
 	"res://scripts/world/station/cargo_arm.gd",
 	"res://scripts/world/station/hangar_loader.gd",
 	"res://scripts/world/station/hover_loader.gd",
-	"res://scripts/world/station/warehouse.gd"]
+	"res://scripts/world/station/warehouse.gd",
+	"res://scripts/world/life/town_homes.gd", "res://scripts/world/life/town_spaceport.gd", "res://scripts/world/life/town_palace.gd", "res://scripts/world/life/house_rooms.gd",
+	"res://scripts/world/life/port_traffic.gd", "res://scripts/world/fx/fx_ec.gd"]
 const LATER := ["res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"] + MEGA
 static var _later_asked := false
 static var done := false
@@ -108,13 +110,13 @@ static var _kept: Array = []
 var _vp: SubViewport
 var _queue: Array = []          # Callables, each adding one thing
 var _wait := 3                  # frames to draw after the last one
-const REVEAL_PER_FRAME := 2
+const REVEAL_PER_FRAME := 1
 var _reveal: Array = []         # drawn by the last one, hidden: shown REVEAL_PER_FRAME a frame (their shaders' compiles spread out)
 var _log := OS.has_environment("ATRAPOS_WARM_LOG")   # (each one's own time printed)
 ## The heavy ones built on a worker - into `_dest`, a Node3D not yet in the tree (nodes, meshes and materials may be
 ## made off the main thread there), put into the viewport when done: their tens of milliseconds off the title's frames.
 const ON_WORKER := ["_terrain", "_caves", "_water", "_weather", "_storms", "_rocks", "_deposit", "_minoan", "_flora", "_creature",
-	"_underwater", "_hulls", "_walker", "_pirate", "_citizen", "_town", "_roads", "_loot", "_builds", "_maps", "_morpheas"]
+	"_underwater", "_ecurve", "_hulls", "_walker", "_pirate", "_citizen", "_town", "_roads", "_loot", "_builds", "_maps", "_morpheas"]
 var _dest: Node                 # where the one being drawn puts its things: the viewport, or (on a worker) a holder
 var _job := -1
 var _job_name := ""
@@ -282,7 +284,11 @@ func _process(_delta: float) -> void:
 				return
 			var n: Node = (_ending as Array).pop_back()
 			if is_instance_valid(n):
+				var tf := Time.get_ticks_usec()
+				var info := str(n.name) + " " + str((n as MeshInstance3D).mesh) if _log and n is MeshInstance3D else ""
 				n.free()
+				if _log:
+					print("CosmosWarm free %s: %.1f ms" % [info, (Time.get_ticks_usec() - tf) / 1000.0])
 		return
 	var pq: Array = get_meta("post_q", [])
 	if not pq.is_empty():
@@ -326,7 +332,7 @@ func _process(_delta: float) -> void:
 	if _queue.is_empty() and _reveal.is_empty() and _text_left <= 0:
 		Engine.set_meta("warm_built", true)   # (its builds on workers all taken: the game's scripts may load now - _game_scripts)
 		_wait -= 1
-		if _wait <= 0 and _preloads_in():
+		if _wait <= 0 and _preloads_in() and (Engine.has_meta("warm_gs_in") or OS.has_feature("web")):
 			for n in _vp.find_children("*", "GeometryInstance3D", true, false):
 				var mat: Material = (n as GeometryInstance3D).material_override
 				if mat != null and not _kept.has(mat):
@@ -467,18 +473,29 @@ static func _game_scripts() -> bool:
 	if OS.has_feature("web") or not Engine.has_meta("warm_built") or Engine.has_meta("warm_gs_in"):
 		return true
 	var i := int(Engine.get_meta("warm_gs_i", 0))
-	var t0 := Time.get_ticks_usec()
-	while i < GAME_SCRIPTS.size() and Time.get_ticks_usec() - t0 < GS_BUDGET_US:
+	# (one script at a time on a loader thread - the big ones compiled on the main thread were 50-150 ms frames; one at a
+	# time, after the builds on workers, so they don't meet them: the old crash was many at once beside those)
+	var cur: String = Engine.get_meta("warm_gs_cur", "")
+	if cur != "":
+		var task: int = Engine.get_meta("warm_gs_task", -1)
+		if not WorkerThreadPool.is_task_completed(task):
+			return false
+		WorkerThreadPool.wait_for_task_completion(task)
+		_pre[cur] = load(cur)   # (in the cache now: instant)
+		Engine.set_meta("warm_gs_cur", "")
+	while i < GAME_SCRIPTS.size():
 		var path: String = GAME_SCRIPTS[i]
 		i += 1
 		if _pre.has(path) or not ResourceLoader.exists(path):
 			continue
-		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			i -= 1   # (asked for on a thread before - an older run of this code: waited for, not loaded twice at once)
-			break
-		_pre[path] = load(path)
+		if ResourceLoader.has_cached(path) or ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_pre[path] = load(path)
+			continue
+		Engine.set_meta("warm_gs_cur", path)
+		Engine.set_meta("warm_gs_task", WorkerThreadPool.add_task(func(): load(path), true, "game script"))
+		break
 	Engine.set_meta("warm_gs_i", i)
-	if i >= GAME_SCRIPTS.size():
+	if i >= GAME_SCRIPTS.size() and Engine.get_meta("warm_gs_cur", "") == "":
 		Engine.set_meta("warm_gs_in", true)
 		return true
 	return false
@@ -832,6 +849,9 @@ func _ecurve() -> void:
 	var mesh: ArrayMesh = MESHER.to_mesh(MESHER.mesh_object(o)["surfaces"])
 	_put(mesh, MAT.palette_mat("minoa", "hull"), Vector3(-0.3, 0.7, 0), true)
 	_put(mesh, MAT.palette_mat("minoa", "glass"), Vector3(0.3, 0.7, 0))
+	ShipInteriorLook.lift_gate_made(2.0, 1.05)   # (a cage with rounds: the mesher's first-use set-up here, not in the ship's build)
+	ShipInteriorLook.lift_platform_made(2.0, 2.0, 1.0)
+	CosmosStation.gun_meshes()   # (the stations' guns: kept for the run - else the first station's finish made them, 280 ms in a loading frame)
 
 
 func _flora() -> void:

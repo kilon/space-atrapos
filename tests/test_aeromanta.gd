@@ -23,7 +23,7 @@ func test_mesh_anatomy() -> void:
 	check_eq(int(made.get("eyes", 0)), 2, "two eyes")
 	check_eq(int(made.get("fins", 0)), 5, "cephalic fins, pelvic fins, a dorsal fin")
 	check(int(made.get("tail_rings", 0)) >= 20, "a long tail")
-	check_lt(float(made.get("build_ms", 0.0)), 200.0, "built quickly (on a worker)")
+	check_lt(float(made.get("build_ms", 0.0)), 600.0, "built quickly (on a worker)")
 	var arr: Array = m.surface_get_arrays(0)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]

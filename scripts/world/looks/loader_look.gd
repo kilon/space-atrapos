@@ -25,7 +25,7 @@ const CLAMP_OPEN := Vector3(0, -0.24, -0.22)   # a jaw's way down into its slot 
 const LIFT_MAX := 6.6          # how high its thrusters lift its deck over the rest (the warehouse's top rack, a high hatch)
 const LIFT_MIN := -0.3         # how low it sinks (just off the deck)
 
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the hull, and its clamp jaw (the moving piece).
+## (Spline cages - props_ec.gd, always) Its ECM's layers: the hull, and its clamp jaw (the moving piece).
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Loader"], ["glow", "Plumes"], ["part:clamp#*", "Clamps"]]
 
@@ -155,7 +155,7 @@ static func _clamp() -> ArrayMesh:
 ## The plumes: a cone of light down from each hover pad to the deck, two short ones out of the thrusters - bright at
 ## their roots, nothing at their tips (vertex colours; plume_mat adds them).
 static func _plumes() -> ArrayMesh:
-	var q: Variant = load(PEC).fx() if load(PEC).use_ec() else null   # (props_ec on: ECurve quads, props_ec.fx_*)
+	var q: Variant = load(PEC).fx() if load(PEC).use_ec() else null   # (spline cages: props_ec.fx_*; the stand-in builds SurfaceTool triangles)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cone := func(a: Vector3, b: Vector3, ra: float, rb: float, ca: Color) -> void:

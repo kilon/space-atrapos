@@ -15,7 +15,7 @@ const EQ := preload("res://scripts/world/looks/equipment_look.gd")
 
 const ITEMS := ["bolt_pistol", "plasma_pistol", "marksman_rifle", "labrys", "storm_labrys", "dory_spear", "lightning_spear"]
 const ROOT := "grip"
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the grip (its root piece) the body, each moving piece its own.
+## (Spline cages - props_ec.gd, always) Its ECM's layers: the grip (its root piece) the body, each moving piece its own.
 const LAYERS := [["body", "Grip"], ["part:gun.*", "Pieces"]]
 const SOCKET := "gun"
 ## Each weapon's bones but the root: piece -> [parent, pivot (its space: x its side, y the barrel / haft, z its top)].

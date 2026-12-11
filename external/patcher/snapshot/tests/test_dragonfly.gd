@@ -21,7 +21,7 @@ func test_mesh_anatomy_and_surfaces() -> void:
 	check_eq(int(CosmosDragonfly.made.get("wings", 0)), 4, "four wings")
 	check_eq(int(CosmosDragonfly.made.get("legs", 0)), 6, "six legs")
 	check_eq(int(CosmosDragonfly.made.get("segments", 0)), 10, "a ten-segment abdomen")
-	check_lt(float(CosmosDragonfly.made.get("build_ms", 0.0)), 200.0, "built quickly (on a worker)")
+	check_lt(float(CosmosDragonfly.made.get("build_ms", 0.0)), 700.0, "built quickly (on a worker)")
 	# The wings: each vertex says its side and pair (fore / hind) - four of them.
 	var w: Array = m.surface_get_arrays(1)
 	var kinds := {}

@@ -44,12 +44,11 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 	b.emp = emp
 	b.taper = float((CosmosTown.LOOKS.get(emp, CosmosTown.LOOKS[""]) as Array)[12])
 	draw(b, Vector3.ZERO, Vector3.BACK, float(params.get("height", HEIGHT)), emp)
-	if CosmosTown.use_ec():   # (as an ECurve cage - track D3, town_ec.gd)
-		var arr: Array = load("res://scripts/world/life/town_ec.gd").look_arrays(_arr(b), {}, "statue")
-		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		return {"mesh": m, "tris": (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, "solids": b.solids}
-	return {"mesh": b.mesh(), "tris": b.idx.size() / 3, "solids": b.solids}
+	var arr: Array = load("res://scripts/world/life/town_ec.gd").look_arrays(_arr(b), {}, "statue")   # (as an ECurve cage - town_ec.gd)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	LodKit.later(m, [arr], 0, false)
+	return {"mesh": m, "tris": (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, "solids": b.solids}
 
 
 static func _arr(b) -> Array:

@@ -16,7 +16,7 @@ const SEGS := 14                                # round the sack
 const DYES := [Color(0.36, 0.22, 0.12), Color(0.08, 0.07, 0.07), Color(0.34, 0.08, 0.07), Color(0.16, 0.24, 0.12), Color(0.62, 0.5, 0.36)]
 const DUST := Color(0.5, 0.46, 0.4)
 const VERDIGRIS := Color(0.3, 0.55, 0.45)
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the sack (cord and mouth with it), the clasp.
+## (Spline cages - props_ec.gd, always) Its ECM's layers: the sack (cord and mouth with it), the clasp.
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Sack"], ["part:clasp", "Clasp"]]
 
@@ -324,80 +324,80 @@ static func material() -> ShaderMaterial:
 	return m
 
 
-## (ECurves) The pouch as quad cages from the very points drawn (`verts` / `nors` / `cols` as built, `base` the
-## clasp's first): the sack's rows of quads (its bottom and top - points all in one - fans of split triangles), the clasp
-## a box (or a prism: its sides quads, its faces split triangles), the pin - each wound to face out. The same keys out;
-## "arrays" meshed by the shared mesher; "model" its ECM.
+## (Spline cages) The pouch from the very points drawn (`verts` / `cols` as built, `base` the clasp's first): the sack one
+## smooth grid cage (Quads.grid_cage - a ring of 8 round it, the rows its profile needs, its bottom and top poles as 2 x 2
+## grids, the cord band its own material), the clasp a box (8 points, flat) or a disc (a ring of 8, capped by poles), the
+## pin a box. The same keys out; "arrays" meshed by the shared mesher at the game's level; "model" its ECM.
 static func _ec(verts: PackedVector3Array, nors: PackedVector3Array, cols: PackedColorArray, base: int, centres: Array,
 		segs: int, rows: int, shape: int, pin: bool, cord_y: float, cord_r: float, turn: float, p: Dictionary) -> Dictionary:
 	var PE: GDScript = load(PEC)
 	var Q: GDScript = PE.get_script_constant_map()["Quads"]
-	var sack: Object = Q.new("sack")
-	var clasp: Object = Q.new("clasp")
-	sack.set("own_normals", true)   # (the sack's normals as drawn before - its mouth folds back on itself)
-	var put := func(q: Object, ids: Array, from: Vector3, mat: String, grp: int) -> void:
+	var sack: Object = Q.new("sack", 2)
+	var clasp: Object = Q.new("clasp", 2)
+	var flat: Object = Q.new("flat", 0)
+	flat.set("own_normals", true)
+	var X := Color(0, 0, 0, 0)
+	# the sack: rows of the ring (the seam's duplicate left out)
+	var P: Array = []
+	var row_cols: Array = []
+	var mats: Array = []
+	for r in rows:
+		var row: Array = []
+		for sgi in segs:
+			row.append(verts[r * (segs + 1) + sgi])
+		P.append(row)
+		row_cols.append(cols[r * (segs + 1)])
+		if r < rows - 1:
+			mats.append("loot.cord" if r == 6 else "loot.leather")
+	sack.call("grid_cage", P, true, "loot.leather", cols[0], X, false, false, 0.002, row_cols, mats)
+	var put_flat := func(ids: Array, from: Vector3, mat: String) -> void:
 		var ps: Array = []
-		var ns: Array = []
-		var cs: Array = []
-		var xs: Array = []
 		var c := Vector3.ZERO
 		for i: int in ids:
 			ps.append(verts[i])
-			ns.append(nors[i])
-			cs.append(cols[i])
-			xs.append(Color(0, 0, 0, 0))
 			c += verts[i]
 		c /= ids.size()
-		var nr := Vector3.ZERO   # (Newell: wound counter-clockwise seen from outside - away from `from`)
-		for k in ps.size():
-			var a: Vector3 = ps[k]
-			var b: Vector3 = ps[(k + 1) % ps.size()]
-			nr += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
-		if nr.dot(c - from) < 0.0:
+		var n: Vector3 = (ps[2] - ps[0]).cross(ps[3] - ps[1])
+		if n.dot(c - from) < 0.0:
 			ps.reverse()
-			ns.reverse()
-			cs.reverse()
-		if ps.size() == 3:
-			q.call("tri", ps, ns, cs, [xs[0], xs[0], xs[0]], mat, grp)
-		else:
-			q.call("face", ps, ns, cs, xs, mat, grp)
-	var mid := Vector3(0, 0.16, 0)
-	var g: int = sack.call("smooth_group")
-	for r in rows - 1:
-		for sgi in segs:
-			var a := r * (segs + 1) + sgi
-			var mat := "loot.cord" if r == 6 else "loot.leather"
-			put.call(sack, [a, a + 1, a + segs + 2, a + segs + 1], mid, mat, g)
+			n = -n
+		n = n.normalized()
+		var col: Color = cols[ids[0]]
+		flat.call("face", ps, [n, n, n, n], [col, col, col, col], [X, X, X, X], mat, 0)
 	var cmid: Vector3 = centres[0][1]
+	var bronze: Color = cols[base]
 	if shape == 2:
 		var n := 8
+		var ring0: Array = []
+		var ring1: Array = []
+		var c0 := Vector3.ZERO
+		var c1 := Vector3.ZERO
 		for k in n:
-			var k1 := (k + 1) % n
-			put.call(clasp, [base + k, base + k1, base + n + k1, base + n + k], cmid, "loot.bronze", 0)
-		for k in range(1, n - 1):
-			put.call(clasp, [base, base + k, base + k + 1], cmid, "loot.bronze", 0)
-			put.call(clasp, [base + n, base + n + k + 1, base + n + k], cmid, "loot.bronze", 0)
+			ring0.append(verts[base + k])
+			ring1.append(verts[base + n + k])
+			c0 += verts[base + k]
+			c1 += verts[base + n + k]
+		c0 /= n
+		c1 /= n
+		var pole0: Array = []
+		var pole1: Array = []
+		for k in n:
+			pole0.append(c0)
+			pole1.append(c1)
+		clasp.call("grid_cage", [pole0, ring0, ring1, pole1], true, "loot.bronze", bronze, X)
 	else:
+		flat.call("group")
 		for q4 in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]]:
-			put.call(clasp, [base + q4[0], base + q4[1], base + q4[2], base + q4[3]], cmid, "loot.bronze", 0)
+			put_flat.call([base + q4[0], base + q4[1], base + q4[2], base + q4[3]], cmid, "loot.bronze")
 	if pin:
 		var b1: int = centres[1][0]
-		clasp.call("group")
+		flat.call("group")
 		for q4 in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6]]:
-			put.call(clasp, [b1 + q4[0], b1 + q4[1], b1 + q4[2], b1 + q4[3]], centres[1][1], "loot.bronze", 0)
+			put_flat.call([b1 + q4[0], b1 + q4[1], b1 + q4[2], b1 + q4[3]], centres[1][1], "loot.bronze")
 	var a1: Array = sack.call("arrays")
-	var a2: Array = clasp.call("arrays")
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
 	var from := (a1[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	for ch in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
-		var v: Variant = a1[ch].duplicate()
-		v.append_array(a2[ch])
-		arr[ch] = v
-	var idx: PackedInt32Array = (a1[Mesh.ARRAY_INDEX] as PackedInt32Array).duplicate()
-	for i: int in a2[Mesh.ARRAY_INDEX]:
-		idx.append(from + i)
-	arr[Mesh.ARRAY_INDEX] = idx
+	var arr: Array = Q.call("merge", [a1, clasp.call("arrays"), flat.call("arrays")])
+	arr[Mesh.ARRAY_CUSTOM0] = null
 	var j_at := Vector3(0, cord_y + float(p.get("clasp_drop", 0.0)), cord_r)
 	var j_out := Vector3(0, 0.5, 1).normalized()
 	if turn != 0.0:
@@ -405,6 +405,6 @@ static func _ec(verts: PackedVector3Array, nors: PackedVector3Array, cols: Packe
 		j_out = j_out.rotated(Vector3.UP, turn)
 	var j := PackedVector3Array([j_at, j_at + j_out * 0.01])
 	_whole(j, PackedVector3Array(), PackedColorArray(), p)
-	var model: Dictionary = PE.call("model", "loot", [["body", "Sack", sack], ["part:clasp", "Clasp", clasp,
+	var model: Dictionary = PE.call("model", "loot", [["body", "Sack", sack], ["part:clasp", "Clasp", [clasp, flat],
 		{"pivot": {"at": j[0], "out": (j[1] - j[0]).normalized()}}]])
 	return {"arrays": arr, "clasp_from": from, "joint": j[0], "out": (j[1] - j[0]).normalized(), "model": model}

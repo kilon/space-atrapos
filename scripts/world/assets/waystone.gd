@@ -16,7 +16,7 @@ const PARAMS := {
 	"empire": ["minoa", ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades", "pirates"]],
 }
 
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: the plinth the body, every other part its own.
+## (Spline cages - props_ec.gd, always) Its ECM's layers: the plinth the body, every other part its own.
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Plinth"], ["part:*", "Parts"]]
 

@@ -91,7 +91,6 @@ var _mat: ShaderMaterial
 var _state := {}                # rock -> {comp, veins, ore_total, ore_left, scanned}
 var _carved := {}               # rock -> {craters: [[centre (unit), radius, depth]], mm, mmi, task, arrays, dirty, t}
 var _seeds: Array = []          # per mesh kind: its noise seed (the fine meshes')
-const FINE := Vector2i(48, 24)  # a carved rock's mesh: segments, rings
 const REBUILD := 0.15           # s: a carved rock's mesh rebuilt at most this often
 const CRATERS := 48             # the most a rock keeps (the smallest merged away)
 
@@ -121,7 +120,7 @@ func setup(seed: int, noise: Texture3D, save_key := "") -> void:
 		per[i % kinds].append(i)
 	for k in kinds:
 		_seeds.append(rng.randi())
-	var all := _rock_meshes(_seeds)   # (ECurve cages: meshed side by side on workers)
+	var all := _rock_meshes(_seeds)   # (quad cages, meshed one after another)
 	for k in kinds:
 		var made: Array = all[k]
 		_shape.append([made[1], made[2]])
@@ -205,62 +204,23 @@ func _exit_tree() -> void:
 ## A field's rock: _rock_mesh with the recipes registered as layers of "rock" applied (Recipes - none: the
 ## same rock; one: its parts merged into the rock's one mesh, all drawn with the rock's shader).
 static func rock_mesh(seed: int) -> Array:
-	if not Recipes.has_layers("rock"):
-		return _rock_mesh(seed)
-	return _rock_mesh(seed, true)
+	return _rock_mesh(seed, Recipes.has_layers("rock"))
 
 
-## rock_mesh of each seed (ECurve cages - nature_ec: a worker each, waited for; else one by one, as ever).
+## rock_mesh of each seed, one by one (a quad cage of 48 faces meshes in a few ms; never a group task here: this runs on
+## workers too - the ring ice's - and a worker mustn't wait on a group).
 static func _rock_meshes(seeds: Array) -> Array:
 	var out: Array = []
-	out.resize(seeds.size())
-	var one := func(i: int) -> void:
-		out[i] = rock_mesh(int(seeds[i]))
-	if _ec_on() and seeds.size() > 1:
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, seeds.size(), -1, false, "rock cages"))
-	else:
-		for i in seeds.size():
-			one.call(i)
+	for sd in seeds:
+		out.append(rock_mesh(int(sd)))
 	return out
 
 
 ## A lumpy unit rock: a sphere's vertices pushed in and out by noise -
 ## [mesh, its noise, its scale] (the surface's radius: _radius()). `p`: its properties (AssetProps.values -
 ## none: as the game makes it - Morpheas's; a field's rocks are carved by their noise and scale alone).
-static func _rock_mesh(seed: int, layered := false, p := {}) -> Array:
-	if _ec_on():   # (an ECurve quad cage - nature_ec.gd, switched by its Engine meta "nature_ec")
-		return _ec_rock(seed, p)
-	var s := SphereMesh.new()
-	s.radius = 1.0
-	s.height = 2.0
-	s.radial_segments = int(p.get("segments", 20))
-	s.rings = int(p.get("rings", 10))
-	var arr := s.get_mesh_arrays()
-	var n := FastNoiseLite.new()
-	n.seed = seed + int(p.get("variant", 0))
-	n.frequency = 0.9 * float(p.get("frequency", 1.0))
-	n.fractal_octaves = int(p.get("octaves", 3))
-	var sc := Vector3(1.0, 0.75 + 0.2 * (seed % 3) / 2.0, 0.9)
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	if p.is_empty():
-		for i in verts.size():
-			var d := verts[i].normalized()
-			verts[i] = d * (1.0 + n.get_noise_3dv(d * 1.3) * 0.45) * sc
-	else:
-		_rock_shaped(verts, n, sc, seed, p)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = null
-	arr[Mesh.ARRAY_TANGENT] = null
-	var st := SurfaceTool.new()
-	st.create_from_arrays(arr)
-	st.generate_normals()
-	if layered:   # (a generator layer's steps on it: Recipes)
-		var la := Recipes.apply_merged("rock", st.commit_to_arrays(), seed, "Rock", "rock")
-		st = SurfaceTool.new()
-		st.create_from_arrays(la)
-		if la[Mesh.ARRAY_NORMAL] == null:
-			st.generate_normals()
-	return [LodKit.commit(st), n, sc]   # (with its levels of detail - LodKit)
+static func _rock_mesh(seed: int, _layered := false, p := {}) -> Array:
+	return _ec_rock(seed, p)
 
 
 ## (Morpheas) A rock's sphere `verts` pushed about by its noise `n` and shaped by its properties `p` (_rock_mesh).
@@ -374,11 +334,7 @@ static func _rock_posed(v: Vector3, sk: Vector3, p: Dictionary) -> Vector3:
 	return v
 
 
-# --- As an ECurve quad cage (track D5: nature_ec.gd; off till approved) ---------------------
-
-static func _ec_on() -> bool:
-	return (load("res://scripts/world/models/nature_ec.gd") as GDScript).call("on")
-
+# --- The rocks as ECurve quad cages (nature_ec.gd) ---------------------
 
 ## (Any thread) The rock as a quad cage: a rhombic dodecahedron's faces cut 2 x 2, every point on the rock's surface
 ## (its noise and scale, as _rock_mesh's sphere; `p` its properties - _rock_shaped), level 1 - its edges Beziers through
@@ -404,7 +360,7 @@ static func _ec_rock(seed: int, p := {}) -> Array:
 	var made: Array = N.mesh(o)
 	var m: ArrayMesh = made[0]
 	m.set_meta("ec_model", N.model("rock", [o], "rock"))
-	return [m, n, sc]
+	return [N.call("chain", m), n, sc]
 
 
 ## (Worker) A carved rock as a quad cage (as _fine_arrays: the rock's noise out, its craters in): {arrays, lods, format}.
@@ -425,7 +381,7 @@ static func _ec_carved(seed: int, sc: Vector3, craters: Array) -> Dictionary:
 	var o: Dictionary = N.sphere_cage("body/carved", N.ROCK_BASE, N.CARVED_K, N.ROCK_LEVEL, eval)
 	var r: Dictionary = (load("res://scripts/world/ecurve/ec_mesher.gd") as GDScript).call("mesh_object", o)
 	var s: Dictionary = r["surfaces"][0]
-	return {"arrays": s["arrays"], "lods": s["lods"], "format": s["format"]}
+	return {"arrays": s["arrays"], "lods": s["lods"], "format": s["format"]}   # (rebuilt every few frames while mined: the cage's own level LOD only)
 
 
 # --- Where things are on a rock (its tumble) ---------------------------------------------
@@ -588,57 +544,7 @@ func _carve_step(i: int, delta: float) -> void:
 ## (Worker) A carved rock's mesh arrays: the fine sphere pushed out by the
 ## rock's noise (as _rock_mesh), in by its craters; normals from its faces.
 static func _fine_arrays(seed: int, sc: Vector3, craters: Array) -> Variant:
-	if _ec_on():
-		return _ec_carved(seed, sc, craters)
-	var n := FastNoiseLite.new()
-	n.seed = seed
-	n.frequency = 0.9
-	n.fractal_octaves = 3
-	var rough := FastNoiseLite.new()
-	rough.seed = seed + 1
-	rough.frequency = 1.0
-	var segs := FINE.x
-	var rings := FINE.y
-	var verts := PackedVector3Array()
-	for r in rings + 1:
-		var th := PI * r / rings
-		for g in segs + 1:
-			var ph := TAU * g / segs
-			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
-			var p := d * (1.0 + n.get_noise_3dv(d * 1.3) * 0.45) * sc
-			verts.append(_dent(p, craters, rough))
-	var idx := PackedInt32Array()
-	for r in rings:
-		for g in segs:
-			var a := r * (segs + 1) + g
-			var b := a + segs + 1
-			idx.append_array([a, a + 1, b, a + 1, b + 1, b])
-	var norms := PackedVector3Array()
-	norms.resize(verts.size())
-	for t in range(0, idx.size(), 3):
-		var fn := (verts[idx[t + 2]] - verts[idx[t]]).cross(verts[idx[t + 1]] - verts[idx[t]])
-		for q in 3:
-			norms[idx[t + q]] += fn
-	# (the seam: its two columns share their normals; the poles one)
-	for r in rings + 1:
-		var a := r * (segs + 1)
-		var s2 := norms[a] + norms[a + segs]
-		norms[a] = s2
-		norms[a + segs] = s2
-	for k in norms.size():
-		norms[k] = norms[k].normalized() if norms[k].length_squared() > 0.0 else verts[k].normalized()
-	for r in [0, rings]:
-		var s3 := Vector3.ZERO
-		for g in segs + 1:
-			s3 += norms[r * (segs + 1) + g]
-		for g in segs + 1:
-			norms[r * (segs + 1) + g] = s3.normalized()
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_INDEX] = idx
-	return arr
+	return _ec_carved(seed, sc, craters)
 
 
 func _left(i: int) -> float:

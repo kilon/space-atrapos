@@ -226,75 +226,6 @@ static func holo_mats() -> Array:
 	return _holo_mats
 
 
-## One chain of a vein (Vector4 point + radius) into the hologram's arrays: a smooth
-## curve through its points (HOLO_SUB rings between two), its radius eased between them; `hp` the properties
-## (AssetProps.values: the hologram's sides, rings and thickness).
-static func _holo_chain(ch: Array, col: Color, sv: PackedVector3Array, sn: PackedVector3Array, sc: PackedColorArray,
-		si: PackedInt32Array, lv: PackedVector3Array, lc: PackedColorArray, hp := {}) -> void:
-	var sub := int(hp.get("holo_smooth", HOLO_SUB))
-	var sides := int(hp.get("holo_sides", HOLO_SIDES))
-	var thick := float(hp.get("holo_thickness", 1.0))
-	if ch.size() < 2:
-		return
-	var ps: Array = []
-	for q: Vector4 in ch:
-		ps.append(Vector3(q.x, q.y, q.z))
-	var path: Array = []   # [point, is one of the vein's own points, radius]
-	for i in ps.size() - 1:
-		var p0: Vector3 = ps[maxi(i - 1, 0)]
-		var p1: Vector3 = ps[i]
-		var p2: Vector3 = ps[i + 1]
-		var p3: Vector3 = ps[mini(i + 2, ps.size() - 1)]
-		for j in sub:
-			var t := float(j) / sub
-			var t2 := t * t
-			var t3 := t2 * t
-			path.append([0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3), j == 0,
-				lerpf((ch[i] as Vector4).w, (ch[i + 1] as Vector4).w, smoothstep(0.0, 1.0, t))])
-	path.append([ps[-1], true, (ch[-1] as Vector4).w])
-	var n := path.size()
-	var side := Vector3.ZERO   # (carried along the curve: the rings don't twist)
-	var base := sv.size()
-	var rings: Array = []
-	for i in n:
-		var p: Vector3 = path[i][0]
-		var tan: Vector3 = ((path[mini(i + 1, n - 1)][0] as Vector3) - (path[maxi(i - 1, 0)][0] as Vector3)).normalized()
-		if side == Vector3.ZERO:
-			side = tan.cross(p.normalized())
-			if side.length() < 0.1:
-				side = tan.cross(Vector3.RIGHT)
-		side = (side - tan * side.dot(tan)).normalized()
-		var up := tan.cross(side)
-		var rr: float = float(path[i][2]) * thick
-		var ring := PackedVector3Array()
-		for s in sides:
-			var a := TAU * s / sides
-			var dir := side * cos(a) + up * sin(a)
-			var q := p + dir * rr
-			sv.append(q)
-			sn.append(dir)
-			sc.append(col)
-			ring.append(q)
-		rings.append(ring)
-		if bool(path[i][1]) or i == 0 or i == n - 1:   # (the cage's rings: at the vein's own points)
-			for s in sides:
-				lv.append(ring[s])
-				lv.append(ring[(s + 1) % sides])
-				lc.append(col)
-				lc.append(col)
-	for i in n - 1:
-		for s in sides:
-			var a0 := base + i * sides + s
-			var a1 := base + i * sides + (s + 1) % sides
-			var b0 := a0 + sides
-			var b1 := a1 + sides
-			si.append_array([a0, b0, a1, a1, b0, b1])
-			lv.append((rings[i] as PackedVector3Array)[s])   # (the cage's lines along it)
-			lv.append((rings[i + 1] as PackedVector3Array)[s])
-			lc.append(col)
-			lc.append(col)
-
-
 ## Veins as a hologram mesh: each [{chains (Vector4 point + radius) - or pts and r - , col}] its chains as
 ## tubes along smooth curves through their points (_holo_chain), HOLO_SIDES round, as thick as its
 ## ore there - surface 0 its skin (triangles), surface 1 its cage (lines: a ring at each of
@@ -302,41 +233,10 @@ static func _holo_chain(ch: Array, col: Color, sv: PackedVector3Array, sn: Packe
 ## `p`: the properties (AssetProps.values - none: as the game makes it); with them the mesh's meta "chain_from":
 ## each chain's first vertex in the skin.
 static func holo_mesh(list: Array, p := {}) -> ArrayMesh:
-	if (load("res://scripts/world/models/nature_ec.gd") as GDScript).call("on"):   # (ECurve quad cages - _ec_holo)
-		return _ec_holo(list, p)
-	var sv := PackedVector3Array()
-	var sn := PackedVector3Array()
-	var sc := PackedColorArray()
-	var si := PackedInt32Array()
-	var lv := PackedVector3Array()
-	var lc := PackedColorArray()
-	var from := PackedInt32Array()
-	for v: Dictionary in list:
-		var col: Color = v["col"]
-		for ch: Array in chains_of(v):
-			from.append(sv.size())
-			_holo_chain(ch, col, sv, sn, sc, si, lv, lc, p)
-	var mesh := ArrayMesh.new()
-	if not p.is_empty():
-		mesh.set_meta("chain_from", from)
-	if si.is_empty():
-		return mesh
-	var skin := []
-	skin.resize(Mesh.ARRAY_MAX)
-	skin[Mesh.ARRAY_VERTEX] = sv
-	skin[Mesh.ARRAY_NORMAL] = sn
-	skin[Mesh.ARRAY_COLOR] = sc
-	skin[Mesh.ARRAY_INDEX] = si
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, skin)
-	var cage := []
-	cage.resize(Mesh.ARRAY_MAX)
-	cage[Mesh.ARRAY_VERTEX] = lv
-	cage[Mesh.ARRAY_COLOR] = lc
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, cage)
-	return mesh
+	return _ec_holo(list, p)
 
 
-# --- As ECurve quad cages (track D5: nature_ec.gd - off till approved) ---------------------------------------------
+# --- As ECurve quad cages (nature_ec.gd) ---------------------------------------------
 
 ## The hologram's tubes' sides in the cage (even: quads round; level 1 doubles them - 12 round, the old's 10).
 const EC_SIDES := 6
@@ -380,7 +280,7 @@ static func _ec_chain(id: String, ch: Array, col: Color, hp := {}) -> Dictionary
 	return N.call("tube_cage", id, rings, mids, {"mats": PackedStringArray([N.MAT["vein"]]), "fa": col, "level": level})
 
 
-## holo_mesh as ECurve cages: each chain a tube cage (_ec_chain), meshed side by side on workers; surface 0 the skin
+## holo_mesh as ECurve cages: each chain a tube cage (_ec_chain), meshed side by side on workers (serially off the main thread); surface 0 the skin
 ## (its faces' colour the ore's), surface 1 the wire - the cages' own edges, drawn along their curves. Meta "ec_model"
 ## (the ECM: layer "body", a tube a chain) and, with properties `p`, "chain_from" (each chain's first vertex).
 static func _ec_holo(list: Array, p := {}) -> ArrayMesh:
@@ -409,10 +309,11 @@ static func _ec_holo(list: Array, p := {}) -> ArrayMesh:
 				w.append(sp[j])
 				w.append(sp[j + 1])
 		wires[i] = w
-	if objs.size() > 1:
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "vein cages"))
+	if objs.size() > 1 and OS.get_thread_caller_id() == OS.get_main_thread_id():   # (a worker meshes them one after another: it mustn't wait on a group)
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, objs.size(), -1, true, "vein cages"))
 	else:
-		one.call(0)
+		for i in objs.size():
+			one.call(i)
 	var from := PackedInt32Array()
 	var at := 0
 	for r: Dictionary in res:

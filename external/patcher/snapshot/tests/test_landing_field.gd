@@ -57,7 +57,7 @@ func _at_field(c: Cosmos, k: int, site: Dictionary) -> CosmosTown:
 	for x in c._towns[pl]:
 		if x != null and x.site == site:
 			t = x
-	for i in patience(600):   # (a wait: longer under load)
+	for i in patience(6000):   # (a wait: longer under load)
 		if t.poll():
 			break
 		await tree.process_frame

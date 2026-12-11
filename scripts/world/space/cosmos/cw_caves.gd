@@ -111,11 +111,7 @@ func _labyrinth_gate(n: Node3D, add: Callable, stone: Material, red: Material) -
 	var at := Vector3.ZERO   # (in the way on from its cavern, before the maze's doorway)
 	for sx in [-1.0, 1.0]:
 		add.call(CosmosStation._box(Vector3(2.2, 0.8, 2.2)), stone, at + Vector3(3.6 * sx, 0.4, 0))
-		var col: Mesh = CosmosStation._cyl(0.95, 0.7, 6.6, 32) if CosmosStation.SEC.on() else CylinderMesh.new()   # (a quad cage with the stations': SEC)
-		if col is CylinderMesh:
-			col.top_radius = 0.95
-			col.bottom_radius = 0.7
-			col.height = 6.6
+		var col: Mesh = CosmosStation._cyl(0.95, 0.7, 6.6, 32)   # (a quad cage with the stations': SEC)
 		add.call(col, red, at + Vector3(3.6 * sx, 4.1, 0))
 		add.call(CosmosStation._box(Vector3(2.4, 0.5, 2.4)), black, at + Vector3(3.6 * sx, 7.65, 0))
 	add.call(CosmosStation._box(Vector3(10.0, 1.2, 2.6)), stone, at + Vector3(0, 8.5, 0))

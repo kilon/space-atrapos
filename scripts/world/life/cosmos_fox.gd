@@ -21,7 +21,7 @@ extends RefCounted
 const SHADER := preload("res://shaders/world/fox.gdshader")
 ## Its mesh's extra channel: CUSTOM0 - each vertex's rest place and how far it faces up (the coat's detail and shading).
 const FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-## The ECurve cages (track D6; creature_ec.gd - off unless its Engine meta "creature_ec" says so).
+## The ECurve cages (track D6, on since S4: creature_ec.gd).
 const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
 ## The bones: [name, parent, rest position (unit space, global)].
@@ -354,12 +354,6 @@ static func build_parts(vals: Dictionary) -> Dictionary:
 	return res
 
 
-## (creature_ec.drop_caches) The shared mesh let go: the next one made as the cages' switch now says.
-static func ec_forget() -> void:
-	if _task < 0:
-		_mesh = null
-
-
 ## The skin binding the mesh to a rig (shared).
 static func skin() -> Skin:
 	if _skin == null:
@@ -442,8 +436,8 @@ class Builder:
 		_neck_head()
 		_legs()
 		_tail()
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (as ECurve cages: one smooth object a loft, weights per point)
-			preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosFox.BONES), "melt": true, "mat": "creature.fox", "name": "fox"})
+		# (as ECurve cages: one smooth object a loft, weights per point)
+		preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosFox.BONES), "melt": true, "mat": "creature.fox", "name": "fox"})
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 	## Property `k` of the build (`d` its default - the game's fox).

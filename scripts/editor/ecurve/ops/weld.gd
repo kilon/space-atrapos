@@ -14,7 +14,7 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 	if (s["p"] as PackedInt32Array).size() >= 2:
 		pts = s["p"]   # (picked points: their order kept - first / last)
 	if pts.size() < 2:
-		return U.fail(o, sel, "Weld: select two or more vertices")
+		return U.fail(o, sel, "Merge: select two or more vertices")
 	var f: PackedInt32Array = o["f"]
 	var inset := {}
 	for q in pts:
@@ -25,7 +25,7 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 			if inset.has(f[fi * 4 + c]):
 				n += 1
 		if n >= 2:
-			return U.fail(o, sel, "Weld: refused - face %d would lose a corner (two of its corners merged: a triangle)" % fi)
+			return U.fail(o, sel, "Merge: refused - face %d would lose a corner (two of its corners merged: a triangle)" % fi)
 	var w := ECO.copy(o)
 	var p: PackedVector3Array = w["p"]
 	var keep := pts[0]
@@ -48,4 +48,4 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 			to[q] = keep
 	U.merge_points(w, to)
 	var pm := U.compact(w)
-	return U.checked(w, {"p": PackedInt32Array([pm[keep]]), "e": [], "f": PackedInt32Array()}, o, sel, "Weld")
+	return U.checked(w, {"p": PackedInt32Array([pm[keep]]), "e": [], "f": PackedInt32Array()}, o, sel, "Merge")

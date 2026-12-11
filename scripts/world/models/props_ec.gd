@@ -1,29 +1,29 @@
 extends RefCounted
-## The vehicles and props as ECurve quad cages (design §3, §10 - track D4), beside the old code and switched OFF until
-## the user approves them: USE_EC, with the Engine meta "props_ec" over it (`set_ec(on)` - live, the tests, the sheets).
-## When it's on, each look draws into a recorder instead of the old mesher, and gives the SAME arrays out (meshed by the
-## one shared ECurve mesher, ec_mesher.gd) plus "model": its ECM (layers "body" + one a moving piece, every object
-## neutral, no booleans) - so every contract the game reads (keys, meshes, sockets, joints, moving parts, collision)
-## is unchanged.
-## - EmpireKit.Mesher looks (hover barge, farm vehicles, loader, cargo arm, container, crates, waystone): ship_ec.gd's
-##   `Rec` (D1's drop-in recorder) - `mesher()`, `commit(m)` (an ArrayMesh carrying its objects in the meta
+## The vehicles and props as spline cages (track S6 of "every asset as generator cages", always on - the switch USE_EC /
+## Engine meta "props_ec" / set_ec is gone, 2026-12-11). Each look draws into a recorder and gives the arrays the game
+## reads (meshed by the one shared ECurve mesher, ec_mesher.gd, at ship_cage.GAME_LEVEL - LodKit decimates them) plus
+## "model": its ECM (layers "body" + one a moving piece, every object neutral, no booleans) - so every contract the
+## game reads (keys, meshes, sockets, joints, moving parts, collision) is as it was.
+## - EmpireKit.Mesher looks (hover barge, farm vehicles, loader, cargo arm, container, crates, waystone): station_ec's
+##   cage Rec (ship_cage.gd's: boxes 8 corners in the part's level-0 "flat" object, cylinders rings of 8 on arcs, lathes
+##   and domes with poles as 2 x 2 grids) - `mesher()`, `commit(m)` (an ArrayMesh carrying its objects in the meta
 ##   "ec_objects"), `concat` (several recorders' arrays as one surface).
-## - EquipmentLook.Mesher (helmets, arm guards, shields, the weapons): `EqRec`, the same recorder idea for pbr_vc's
-##   format (COLOR the linear albedo, CUSTOM0 metal / roughness / glow / slot - from each face's corners).
-## - Raw arrays (the loot pouch): `Quads`, the recorder under EqRec - faces given by their corners (positions,
-##   normals, colours, custom), meshed back to indexed arrays.
+## - EquipmentLook.Mesher (helmets, arm guards, shields, the weapons): `EqRec`, the same idea for pbr_vc's format (COLOR
+##   the linear albedo, CUSTOM0 metal / roughness / glow / slot): boxes and blades flat (a box 8 points), a grid surface
+##   a cage of the rows / columns its shape needs (Catmull-Rom AUTO smooth edges), not a point a vertex.
+## - Raw arrays (the loot pouch, the light effects): `Quads`, faces given by their corners, meshed back to indexed arrays.
 ## A face's material is "gear.<name>" / "loot.<name>" (data/ecurve/material_ids.json); its colour and custom data
-## ride on the face (fa; the corners' kept for the arrays out). Shading as drawn before: an edge is sharp where the
-## recorded corner normals of its two faces differ (ship_ec's crease rule).
-## Plain data; any thread. No class_name (loaded by path - live code).
+## ride on the face (fa; the corners' kept for the arrays out).
+## `old()` is only the stand-in drawn while a cage is made on a worker (the plain mesher, same contract: soon()) - never
+## kept. Plain data; any thread. No class_name (loaded by path - live code).
 
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
 const EQL := preload("res://scripts/world/looks/equipment_look.gd")
 
-const USE_EC := false
-const META := "props_ec"
+const GAME_LEVEL := 1   # (ship_cage.GAME_LEVEL)
+const SEC := preload("res://scripts/world/models/station_ec.gd")
 ## Faces an object holds before the next group starts another (whole groups - a box, a cylinder - never split): each
 ## object a worker's task, so a prop meshes on several at once.
 const CHUNK := 160
@@ -34,19 +34,16 @@ static var _lock := Mutex.new()
 static var _soon := {}           # key -> {"v": made} or {"job": Jobs id, "out": {v}} (soon())
 
 
-## Whether the props are made as ECurve cages (USE_EC; the Engine meta "props_ec" over it) - on this thread (old():
-## off while it runs).
+## Whether the props are made as cages on this thread (always, but inside old(): the stand-in while a cage is made).
 static func use_ec() -> bool:
-	if not bool(Engine.get_meta(META, USE_EC)):
-		return false
 	_lock.lock()
 	var off := _off.has(OS.get_thread_caller_id())
 	_lock.unlock()
 	return not off
 
 
-## `fn`'s result built the old way (the switch off on this thread only, while it runs): what's drawn meanwhile when a
-## cage isn't made yet - the same contract, fast.
+## `fn`'s result built with the plain mesher (on this thread only, while it runs): the stand-in drawn while a cage isn't
+## made yet - the same contract, fast, never kept.
 static func old(fn: Callable) -> Variant:
 	var id := OS.get_thread_caller_id()
 	_lock.lock()
@@ -77,6 +74,7 @@ static func soon(key: String, fn: Callable) -> Variant:
 	Jobs.wait(int(d["job"]))
 	var v: Variant = (d["out"] as Dictionary).get("v")
 	_soon[key] = {"v": v}
+	lod(v)
 	return v
 
 
@@ -95,11 +93,9 @@ static func ready(key: String) -> bool:
 	return j is Dictionary and ((j as Dictionary).has("v") or Jobs.done(int(j["job"])))
 
 
-## (The title - CosmosWarm; set_ec(true)) The cages the game makes on the main thread - the loader, the containers,
-## the crates, every equipment look - started on workers now, so none is ever made in a frame (nothing when off).
+## (The title - CosmosWarm) The cages the game makes on the main thread - the loader, the containers,
+## the crates, every equipment look - started on workers now, so none is ever made in a frame.
 static func warm() -> void:
-	if not use_ec():
-		return
 	var LL: GDScript = load("res://scripts/world/looks/loader_look.gd")
 	soon("loader|ec", func(): return LL.call("build", 0, {}))
 	var CL: GDScript = load("res://scripts/world/looks/container_look.gd")
@@ -107,6 +103,8 @@ static func warm() -> void:
 		soon("container|ec%d" % st, func(): return CL.call("_make", st))
 	for red: bool in [false, true]:
 		soon("crate|ec%s" % red, func(): return crate(red))
+	var LT: GDScript = load("res://scripts/world/looks/loot_look.gd")
+	soon("loot|ec", func(): return LT.call("build"))
 	var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
 	if rig.has_method("warm_cages"):
 		rig.call("warm_cages")
@@ -119,19 +117,6 @@ static func crate(red: bool) -> ArrayMesh:
 	return commit(m)
 
 
-## Switched on or off for the next builds (every cache of a look is kept apart by it: nothing stale either way) - on,
-## the cages the game makes on the main thread started on workers (`warm_up`: warm()).
-static func set_ec(on: bool, warm_up := true) -> void:
-	Engine.set_meta(META, on)
-	if not on:
-		_soon.clear()   # (made again from the code as it is then, when switched back on)
-	var rig: Variant = load("res://scripts/world/models/equip_rig.gd")
-	if rig is GDScript and (rig as GDScript).has_method("forget"):
-		(rig as GDScript).call("forget")
-	if warm_up:
-		warm()
-
-
 ## A cache key's tail for what's made now ("|ec" when cages).
 static func tag() -> String:
 	return "|ec" if use_ec() else ""
@@ -139,11 +124,11 @@ static func tag() -> String:
 
 # --- EmpireKit.Mesher looks: D1's recorder ---------------------------------------------------------------------
 
-## A mesher: the old one, or (use_ec) ship_ec.gd's Rec - the same arrays out, made of quad cages.
+## A mesher: station_ec's cage Rec - the same arrays out, made of spline cages (the plain one inside old()).
 static func mesher() -> EmpireKit.Mesher:
 	if not use_ec():
 		return EmpireKit.Mesher.new()
-	var r := ShipKit.ec_rec()
+	var r := SEC.mesher("body")
 	r.set_meta("ec_chunk", CHUNK)   # (its loose faces in objects of ~CHUNK faces: meshed on workers side by side)
 	return r
 
@@ -157,7 +142,32 @@ static func commit(m: EmpireKit.Mesher) -> ArrayMesh:
 	var mesh := m.commit()
 	if is_rec(m):
 		mesh.set_meta("ec_objects", m.call("ec_objects"))
+	lod(mesh)
 	return mesh
+
+
+## (Main thread) The levels of detail (LodKit: made on a worker, swapped in) of the meshes in `v` (a mesh, or a Dictionary / Array
+## of them) - the game's meshes always go through LOD; once each; nothing on a worker (the main thread's asking for it later does it).
+static func lod(v: Variant) -> void:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return
+	if v is ArrayMesh:
+		var mesh := v as ArrayMesh
+		if mesh.has_meta("props_lod") or mesh.get_surface_count() == 0:
+			return
+		mesh.set_meta("props_lod", true)
+		var sf: Array = []
+		for i in mesh.get_surface_count():
+			if mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES or mesh.surface_get_format(i) & (Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1):
+				return
+			sf.append(mesh.surface_get_arrays(i))
+		LodKit.later(mesh, sf)
+	elif v is Dictionary:
+		for k in v:
+			lod(v[k])
+	elif v is Array:
+		for x in v:
+			lod(x)
 
 
 ## Recorders meshed at once (a worker each: ship_ec.prime) - their arrays() ready, cached.
@@ -275,61 +285,80 @@ static func check(ecm: Dictionary) -> String:
 # --- effects: the additive light shapes (design §13 - every mesh an ECurve object) --------------------------------
 
 const FX_MAT := "fx.glow"
+const FX_RING := 8
 
 
-## An effect's recorder (level 0: each quad its four corners - the vertex colours exactly as drawn before).
+## An effect's recorder: a cage at level 2 (the game draws it at ship_cage.GAME_LEVEL), rings of 8 on smooth edges,
+## each face its four corners' colours (bilinear over the mesh - bright roots, clear tips).
 static func fx() -> Quads:
-	var q := Quads.new("glow", 0)
-	q.own_normals = true   # (level 0, its own normals: drawn straight from the corners - no mesher pass)
-	return q
+	return Quads.new("glow", 2)
 
 
 static func _fx_face(q: Quads, ps: Array, cs: Array, grp: int) -> void:
-	var n: Vector3 = (ps[1] - ps[0]).cross(ps[3] - ps[0])
+	var n: Vector3 = (ps[2] - ps[0]).cross(ps[3] - ps[1])
 	n = n.normalized() if n.length_squared() > 1e-16 else Vector3.UP
 	var x := Color(0, 0, 0, 0)
 	q.face(ps, [n, n, n, n], cs, [x, x, x, x], FX_MAT, grp)
 
 
-## A cone of light from `a` (radius ra, colour ca) to `b` (rb, clear): `seg` quads round.
-static func fx_cone(q: Quads, a: Vector3, b: Vector3, ra: float, rb: float, ca: Color, seg := 14) -> void:
+## A ring of `seg` points round `c` in the plane of `side` / `up` (radius r) - the cage's own: the rest of a circle is the
+## smooth edge's curve between them.
+static func _fx_ring_pts(c: Vector3, side: Vector3, up: Vector3, r: float) -> Array:
+	var out: Array = []
+	for i in FX_RING:
+		var t := TAU * i / FX_RING
+		out.append(c + (side * cos(t) + up * sin(t)) * r)
+	return out
+
+
+## A cone of light from `a` (radius ra, colour ca) to `b` (rb, clear): a ring of 8 each end, 8 quads between (`seg`
+## is no longer a point count - the smooth edges draw the rest).
+static func fx_cone(q: Quads, a: Vector3, b: Vector3, ra: float, rb: float, ca: Color, _seg := 14) -> void:
 	var ax := (b - a).normalized()
 	var side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
 	var up := ax.cross(side)
 	var clear := Color(0, 0, 0, 0)
 	q.group()
 	var g := q.smooth_group()
-	for i in seg:
-		var d0 := side * cos(TAU * i / seg) + up * sin(TAU * i / seg)
-		var d1 := side * cos(TAU * (i + 1) / seg) + up * sin(TAU * (i + 1) / seg)
-		_fx_face(q, [a + d0 * ra, a + d1 * ra, b + d1 * rb, b + d0 * rb], [ca, ca, clear, clear], g)
+	var ra_p := _fx_ring_pts(a, side, up, ra)
+	var rb_p := _fx_ring_pts(b, side, up, rb)
+	for i in FX_RING:
+		var j := (i + 1) % FX_RING
+		_fx_face(q, [ra_p[i], ra_p[j], rb_p[j], rb_p[i]], [ca, ca, clear, clear], g)
+	q.auto_ring(ra_p)
+	q.auto_ring(rb_p)
 
 
-## A flat ring on the ground round `c` (y up): clear at r0, `col` at its middle, clear at r1 - two quads a step.
-static func fx_ring(q: Quads, c: Vector3, r0: float, r1: float, col: Color, seg := 20) -> void:
+## A flat ring on the ground round `c` (y up): clear at r0, `col` at its middle, clear at r1 - two rows of 8 quads.
+static func fx_ring(q: Quads, c: Vector3, r0: float, r1: float, col: Color, _seg := 20) -> void:
 	var clear := Color(0, 0, 0, 0)
 	var rm := (r0 + r1) * 0.5
 	q.group()
 	var g := q.smooth_group()
-	for i in seg:
-		var d0 := Vector3(cos(TAU * i / seg), 0, sin(TAU * i / seg))
-		var d1 := Vector3(cos(TAU * (i + 1) / seg), 0, sin(TAU * (i + 1) / seg))
-		_fx_face(q, [c + d0 * r0, c + d1 * r0, c + d1 * rm, c + d0 * rm], [clear, clear, col, col], g)
-		_fx_face(q, [c + d0 * rm, c + d1 * rm, c + d1 * r1, c + d0 * r1], [col, col, clear, clear], g)
+	var rings := [_fx_ring_pts(c, Vector3.RIGHT, Vector3.BACK, r0), _fx_ring_pts(c, Vector3.RIGHT, Vector3.BACK, rm),
+		_fx_ring_pts(c, Vector3.RIGHT, Vector3.BACK, r1)]
+	var cols := [clear, col, clear]
+	for k in 2:
+		for i in FX_RING:
+			var j := (i + 1) % FX_RING
+			_fx_face(q, [rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]], [cols[k], cols[k], cols[k + 1], cols[k + 1]], g)
+	for k in 3:
+		q.auto_ring(rings[k])
 
 
-## A disc of light round `c` in the plane of `u`, `v` (radius r): `col` at the middle, clear at the rim - each of its
-## `seg` slices a triangle as three quads.
-static func fx_disc(q: Quads, c: Vector3, u: Vector3, v: Vector3, r: float, col: Color, seg := 16) -> void:
+## A disc of light round `c` in the plane of `u`, `v` (radius r): `col` at the middle, clear at the rim - a pole as a
+## 2 x 2 grid: four quads a ring of 8 round it.
+static func fx_disc(q: Quads, c: Vector3, u: Vector3, v: Vector3, r: float, col: Color, _seg := 16) -> void:
 	var clear := Color(0, 0, 0, 0)
-	var x := Color(0, 0, 0, 0)
 	q.group()
 	var g := q.smooth_group()
+	var ring := _fx_ring_pts(c, u, v, r)
 	var n := u.cross(v).normalized()
-	for i in seg:
-		var p0 := c + (u * cos(TAU * i / seg) + v * sin(TAU * i / seg)) * r
-		var p1 := c + (u * cos(TAU * (i + 1) / seg) + v * sin(TAU * (i + 1) / seg)) * r
-		q.tri([c, p0, p1], [n, n, n], [col, clear, clear], [x, x, x], FX_MAT, g)
+	for k in FX_RING / 2:
+		var ps := [c, ring[2 * k], ring[2 * k + 1], ring[(2 * k + 2) % FX_RING]]
+		_fx_face(q, ps if (ps[1] - ps[0]).cross(ps[3] - ps[0]).dot(n) >= 0.0 else [ps[0], ps[3], ps[2], ps[1]],
+			[col, clear, clear, clear], g)
+	q.auto_ring(ring)
 
 
 ## An effect's arrays as the old SurfaceTool's: vertex and colour a triangle corner each (unshaded: no normals, no index).
@@ -370,6 +399,9 @@ static func fx_mesh(q: Quads) -> ArrayMesh:
 class Quads extends RefCounted:
 	const WELD := 1e4
 	const CREASE := 0.9995
+	const RING := 8              # points round a round thing (ship_cage.RING)
+	const FIT_TOL := 0.0025      # m: a grid's row / column dropped within this of its neighbours' line
+	const CREASE_DEG := 40.0     # a grid's row turning more than this a crease
 
 	var o: Dictionary
 	var weld := {}
@@ -520,6 +552,252 @@ class Quads extends RefCounted:
 			face([P[q[0]], P[q[1]], P[q[2]], P[q[3]]], [N[q[0]], N[q[1]], N[q[2]], N[q[3]]], [C[q[0]], C[q[1]], C[q[2]], C[q[3]]],
 				[X[q[0]], X[q[1]], X[q[2]], X[q[3]]], mat, grp)
 
+	## The point at `p` in this group (-1: none).
+	func _find(p: Vector3) -> int:
+		return int(weld.get(Vector3i(roundi(p.x * WELD), roundi(p.y * WELD), roundi(p.z * WELD)), -1))
+
+	## The edge pa - pb (if this group has it) a smooth Catmull-Rom curve (AUTO: its handles follow the points); `sharp`: a crease.
+	func auto_edge(pa: Vector3, pb: Vector3, sharp := false) -> void:
+		var a := _find(pa)
+		var b := _find(pb)
+		if a < 0 or b < 0 or a == b or not (dir.has(Vector2i(a, b)) or dir.has(Vector2i(b, a))):
+			return
+		var s := int(ECO.edge(o, a, b)["s"]) | ECO.AUTO
+		if sharp:
+			s |= ECO.SHARP
+		ECO.set_edge(o, a, b, ECO.BEZIER, PackedVector3Array(), s)
+
+	## The ring's edges (a closed loop of points) smooth.
+	func auto_ring(ring: Array, sharp := false) -> void:
+		for i in ring.size():
+			auto_edge(ring[i], ring[(i + 1) % ring.size()], sharp)
+
+	## A surface sampled `P` (rows of columns of points, `wrap`: the columns close round) as a cage with the fewest
+	## points: a ring of 8 where there are more columns, the rows (and, open, the columns) kept where a line of the surface
+	## is off its neighbours' by more than `tol` (Douglas-Peucker), poles (a row all one point) a 2 x 2 grid of quads
+	## (four a ring of 8), every edge a smooth AUTO curve, a row where the surface turns more than CREASE_DEG a crease. Faces
+	## counter-clockwise from outside (the surface turned to face out from its middle, `flip`: in; `both`: drawn both
+	## ways), corners with their smooth vertex normals, colour `c`, custom `x`, material `mat`.
+	func grid_cage(P: Array, wrap: bool, mat: String, c: Color, x: Color, flip := false, both := false, tol := FIT_TOL, row_cols := [], mats := []) -> void:
+		var nr := P.size()
+		var nc: int = (P[0] as Array).size()
+		if nr < 2 or nc < 2:
+			return
+		var forced := {}   # (rows where a colour or a material changes stay)
+		for j in range(1, nr - 1):
+			if (not row_cols.is_empty() and (row_cols[j] != row_cols[j - 1] or row_cols[j] != row_cols[j + 1])) \
+					or (not mats.is_empty() and mats[j] != mats[j - 1]):
+				forced[j] = true
+		var rk := _fit_lines(P, tol, forced)
+		var ck: Array = []
+		if wrap:
+			if nc > RING:
+				for k in RING:
+					var ci := roundi(float(k) * nc / RING) % nc
+					if not ck.has(ci):
+						ck.append(ci)
+			else:
+				ck = range(nc)
+		else:
+			var T: Array = []
+			for i in nc:
+				var col: Array = []
+				for j in nr:
+					col.append(P[j][i])
+				T.append(col)
+			ck = _fit_lines(T, tol)
+		var R: Array = []
+		for j: int in rk:
+			var row: Array = []
+			for i: int in ck:
+				row.append(P[j][i])
+			R.append(row)
+		var rn := R.size()
+		var cn := ck.size()
+		var cols := cn
+		var span := cn if wrap else cn - 1
+		# the faces' corner indices (row, column)
+		var quads: Array = []
+		for j in rn - 1:
+			for i in span:
+				quads.append([Vector2i(j, i), Vector2i(j, (i + 1) % cn), Vector2i(j + 1, (i + 1) % cn), Vector2i(j + 1, i)])
+		var acc: Dictionary = {}
+		var mid := Vector3.ZERO
+		var cnt := 0
+		for row: Array in R:
+			for pt: Vector3 in row:
+				mid += pt
+				cnt += 1
+		mid /= maxf(1.0, cnt)
+		for qd: Array in quads:
+			var pa: Vector3 = R[qd[0].x][qd[0].y]
+			var pb: Vector3 = R[qd[1].x][qd[1].y]
+			var pc: Vector3 = R[qd[2].x][qd[2].y]
+			var fn := (pc - pa).cross(pb - pa)
+			for v: Vector2i in qd:
+				acc[v] = (acc.get(v, Vector3.ZERO) as Vector3) + fn
+		var outward := 0.0
+		for v: Vector2i in acc:
+			var an: Vector3 = acc[v]
+			if an.length() > 1e-12:
+				outward += an.normalized().dot((R[v.x][v.y] as Vector3) - mid)
+		var turn := (outward < 0.0) != flip
+		var pole_a := _is_pole(R[0])
+		var pole_b := _is_pole(R[rn - 1])
+		var sharp_rows := {}
+		for j in range(1, rn - 1):
+			var d0 := Vector3.ZERO
+			var d1 := Vector3.ZERO
+			for i in cn:
+				d0 += ((R[j][i] as Vector3) - (R[j - 1][i] as Vector3)).normalized()
+				d1 += ((R[j + 1][i] as Vector3) - (R[j][i] as Vector3)).normalized()
+			if d0.length() > 1e-6 and d1.length() > 1e-6 and rad_to_deg(d0.angle_to(d1)) > CREASE_DEG:
+				sharp_rows[j] = true
+		for pass_i in (2 if both else 1):
+			var inv := turn != (pass_i == 1)
+			group()
+			var grp := smooth_group()
+			var P3 := func(v: Vector2i) -> Vector3: return R[v.x][v.y]
+			var N3 := func(v: Vector2i) -> Vector3:
+				var an: Vector3 = acc.get(v, Vector3.UP)
+				an = an.normalized() if an.length() > 1e-12 else Vector3.UP
+				return -an if inv else an
+			var emit := func(vs: Array, jj: int) -> void:
+				if not inv:
+					vs = [vs[0], vs[3], vs[2], vs[1]]
+				var ps: Array = []
+				var ns: Array = []
+				var cs: Array = []
+				for v: Vector2i in vs:
+					ps.append(P3.call(v))
+					ns.append(N3.call(v))
+					cs.append(c if row_cols.is_empty() else row_cols[rk[v.x]])
+				face(ps, ns, cs, [x, x, x, x], mat if mats.is_empty() else mats[rk[jj]], grp)
+			var pole_ok := wrap and cn % 2 == 0
+			for j in rn - 1:
+				if pole_ok and ((j == 0 and pole_a) or (j == rn - 2 and pole_b)):
+					for k in cn / 2:
+						var i0 := 2 * k
+						var i1 := 2 * k + 1
+						var i2 := (2 * k + 2) % cn
+						if j == 0 and pole_a:
+							emit.call([Vector2i(0, 0), Vector2i(1, i2), Vector2i(1, i1), Vector2i(1, i0)], j)
+						else:
+							emit.call([Vector2i(j, i0), Vector2i(j, i1), Vector2i(j, i2), Vector2i(j + 1, 0)], j)
+					continue
+				for i in span:
+					emit.call(quads[j * span + i], j)
+			# the edges: a smooth curve where its neighbours along the line are about as far (Catmull-Rom between a short
+			# span and a long one overshoots - those stay straight), a turned row's rings creases
+			for j in rn:
+				for i in span:
+					var a: Vector3 = R[j][i]
+					var b: Vector3 = R[j][(i + 1) % cn]
+					var prv: Vector3 = R[j][(i + cn - 1) % cn] if wrap or i > 0 else Vector3.INF
+					var nxt: Vector3 = R[j][(i + 2) % cn] if wrap or i + 2 < cn else Vector3.INF
+					if _even(prv, a, b, nxt):
+						auto_edge(a, b, sharp_rows.has(j))
+					elif sharp_rows.has(j):
+						sharp_edge(a, b)
+			for j in rn - 1:
+				for i in cn:
+					var a: Vector3 = R[j][i]
+					var b: Vector3 = R[j + 1][i]
+					if _even(R[j - 1][i] if j > 0 else Vector3.INF, a, b, R[j + 2][i] if j + 2 < rn else Vector3.INF):
+						auto_edge(a, b)
+		group()
+
+	## Whether the curve a -> b with its neighbours prev / next (INF: none) has spans of about one length.
+	static func _even(prv: Vector3, a: Vector3, b: Vector3, nxt: Vector3) -> bool:
+		var l := a.distance_to(b)
+		for q: Vector3 in [prv, nxt]:
+			if q == Vector3.INF:
+				continue
+			var m := q.distance_to(a) if q == prv else q.distance_to(b)
+			if m > l * 2.0 or m * 2.0 < l:
+				return false
+		return true
+
+	## The edge pa - pb a crease (straight).
+	func sharp_edge(pa: Vector3, pb: Vector3) -> void:
+		var a := _find(pa)
+		var b := _find(pb)
+		if a < 0 or b < 0 or a == b or not (dir.has(Vector2i(a, b)) or dir.has(Vector2i(b, a))):
+			return
+		var e := ECO.edge(o, a, b)
+		ECO.set_edge(o, a, b, int(e["k"]), e["c"], int(e["s"]) | ECO.SHARP)
+
+	## Whether a row of points is one point (a pole).
+	static func _is_pole(row: Array) -> bool:
+		for pt: Vector3 in row:
+			if pt.distance_squared_to(row[0]) > 1e-10:
+				return false
+		return true
+
+	## The lines (indices) of `L` (lines of points, the same count a line) a cage keeps: the ends, and one at a time the
+	## line farthest off the straight blend of its kept neighbours while it's farther than `tol` (Douglas-Peucker).
+	static func _fit_lines(L: Array, tol: float, forced := {}) -> Array:
+		var n := L.size()
+		var keep := {0: true, n - 1: true}
+		keep.merge(forced)
+		var last := 0
+		for k in range(1, n):
+			if keep.has(k):
+				_dp_lines(L, last, k, tol, keep)
+				last = k
+		var out0: Array = keep.keys()
+		out0.sort()
+		return out0
+	static func _dp_lines(L: Array, a: int, b: int, tol: float, keep: Dictionary) -> void:
+		if b - a < 2:
+			return
+		var worst := -1
+		var far := tol
+		for i in range(a + 1, b):
+			var dd := 0.0
+			for m in (L[i] as Array).size():
+				var pa: Vector3 = L[a][m]
+				var pb: Vector3 = L[b][m]
+				var seg := pb - pa
+				var t := clampf((L[i][m] - pa).dot(seg) / maxf(seg.length_squared(), 1e-12), 0.0, 1.0)
+				dd = maxf(dd, (L[i][m] as Vector3).distance_to(pa + seg * t))
+			if dd > far:
+				far = dd
+				worst = i
+		if worst < 0:
+			return
+		keep[worst] = true
+		_dp_lines(L, a, worst, tol, keep)
+		_dp_lines(L, worst, b, tol, keep)
+
+	## Indexed surface arrays (vertex, normal, colour, CUSTOM0, index) joined into one.
+	static func merge(list: Array) -> Array:
+		var out := []
+		out.resize(Mesh.ARRAY_MAX)
+		var V := PackedVector3Array()
+		var N := PackedVector3Array()
+		var C := PackedColorArray()
+		var X := PackedFloat32Array()
+		var I := PackedInt32Array()
+		for a: Array in list:
+			if a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+				continue
+			var base := V.size()
+			V.append_array(a[Mesh.ARRAY_VERTEX])
+			N.append_array(a[Mesh.ARRAY_NORMAL])
+			C.append_array(a[Mesh.ARRAY_COLOR])
+			if a[Mesh.ARRAY_CUSTOM0] != null:
+				X.append_array(a[Mesh.ARRAY_CUSTOM0])
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				I.append(base + i)
+		out[Mesh.ARRAY_VERTEX] = V
+		out[Mesh.ARRAY_NORMAL] = N
+		out[Mesh.ARRAY_COLOR] = C
+		if not X.is_empty():
+			out[Mesh.ARRAY_CUSTOM0] = X
+		out[Mesh.ARRAY_INDEX] = I
+		return out
+
 	## Its objects' edges sharp where their faces' corner normals met unlike (the old shading), once each.
 	func finalize() -> void:
 		for x: Dictionary in objs:
@@ -580,8 +858,11 @@ class Quads extends RefCounted:
 			var x: Dictionary = list[i]
 			_finalize(x)
 			res[i] = _mesh(x, custom, own_normals)
-		if list.size() > 1:
-			WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, list.size(), -1, false, "Prop cages"))
+		if list.size() > 1 and OS.get_thread_caller_id() != OS.get_main_thread_id():   # (never wait on a group inside a worker task: one after another)
+			for i in list.size():
+				one.call(i)
+		elif list.size() > 1:
+			WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, list.size(), -1, true, "Prop cages"))
 		elif list.size() == 1:
 			one.call(0)
 		var out := []
@@ -621,7 +902,10 @@ class Quads extends RefCounted:
 		var C := PackedColorArray()
 		var X := PackedFloat32Array()
 		var I := PackedInt32Array()
-		var r: Dictionary = MESH.mesh_object(x, {"lods": false, "split_material": false})
+		var mo := {"lods": false, "split_material": false}
+		if int(x.get("level", 0)) == 2:
+			mo["level"] = GAME_LEVEL   # (the game draws the level-2 cages at ship_cage.GAME_LEVEL: LodKit decimates from there)
+		var r: Dictionary = MESH.mesh_object(x, mo)
 		if str(r.get("error", "")) != "":
 			push_error("props_ec: %s: %s" % [x["id"], r["error"]])
 		var fc: PackedColorArray = x["_fc"]
@@ -706,14 +990,19 @@ class Quads extends RefCounted:
 		return [V, N, fc.duplicate(), X, I]
 
 
-## EquipmentLook's Mesher recording ECurve quads (pbr_vc's arrays out: COLOR the linear albedo, CUSTOM0 metal,
-## roughness, glow, slot). A grid is one smooth group; boxes, blades and ribbons flat (the crease rule).
+## EquipmentLook's Mesher recording spline cages (pbr_vc's arrays out: COLOR the linear albedo, CUSTOM0 metal,
+## roughness, glow, slot). A grid surface (a lathe, a tube, a ball, a shell) is one smooth cage of the rows and columns it
+## needs (Quads.grid_cage: rings of 8, smooth edges, poles 2 x 2); boxes, blades and ribbons are flat faces (level 0,
+## their own normals: a box 8 points, a blade its outline's points twice).
 class EqRec extends EQL.Mesher:
-	var q: Quads
+	var q: Quads       # the smooth cages (level 2, drawn at GAME_LEVEL)
+	var qf: Quads      # the flat faces (level 0)
 	static var _names := {}
 
 	func _init() -> void:
-		q = Quads.new("gear")
+		q = Quads.new("gear", 2)
+		qf = Quads.new("flat", 0)
+		qf.own_normals = true
 
 	## A material tuple's id: "gear.<its constant's name>" (EquipmentLook's), else "gear.field".
 	func _mid(mat: Array) -> String:
@@ -732,51 +1021,14 @@ class EqRec extends EQL.Mesher:
 
 	func grid(nu: int, nv: int, f: Callable, mat: Array, wrap_u := false, flip := false, both := false) -> void:
 		var cols := nu if wrap_u else nu + 1
-		var pts := PackedVector3Array()
+		var P: Array = []
 		for j in nv + 1:
+			var row: Array = []
 			for i in cols:
-				pts.append(f.call(float(i) / nu, float(j) / nv))
-		var acc := PackedVector3Array()
-		acc.resize(pts.size())
-		for j in nv:
-			for i in nu:
-				var i1 := (i + 1) % cols if wrap_u else i + 1
-				var a := j * cols + i
-				var b := j * cols + i1
-				var c := (j + 1) * cols + i1
-				var d := (j + 1) * cols + i
-				for t in [[a, b, c], [a, c, d]]:
-					var fn := (pts[t[2]] - pts[t[0]]).cross(pts[t[1]] - pts[t[0]])
-					for k in t:
-						acc[k] += fn
-		var mid := Vector3.ZERO
-		for p in pts:
-			mid += p
-		mid /= maxf(1.0, pts.size())
-		var outward := 0.0
-		for k in pts.size():
-			outward += acc[k].normalized().dot(pts[k] - mid)
-		var turn := (outward < 0.0) != flip
-		var id := _mid(mat)
+				row.append(f.call(float(i) / nu, float(j) / nv))
+			P.append(row)
 		var cx := _cx(mat)
-		for pass_i in (2 if both else 1):
-			var inv := turn != (pass_i == 1)
-			q.group()
-			var grp := q.smooth_group()
-			for j in nv:
-				for i in nu:
-					var i1 := (i + 1) % cols if wrap_u else i + 1
-					var ids := [j * cols + i, j * cols + i1, (j + 1) * cols + i1, (j + 1) * cols + i]
-					if not inv:
-						ids = [ids[0], ids[3], ids[2], ids[1]]
-					var ps: Array = []
-					var ns: Array = []
-					for k: int in ids:
-						ps.append(pts[k])
-						var n := acc[k].normalized() if acc[k].length() > 1e-12 else Vector3.UP
-						ns.append(-n if inv else n)
-					q.face(ps, ns, cx[0], cx[1], id, grp)
-		q.group()
+		q.grid_cage(P, wrap_u, _mid(mat), cx[0][0], cx[1][0], flip, both)
 
 	func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, mat: Array, face := Vector3.ZERO) -> void:
 		var n := (c - a).cross(b - a).normalized()
@@ -786,40 +1038,42 @@ class EqRec extends EQL.Mesher:
 			d = t
 			n = -n
 		var cx := _cx(mat)
-		q.face([a, d, c, b], [n, n, n, n], cx[0], cx[1], _mid(mat))
+		qf.face([a, d, c, b], [n, n, n, n], cx[0], cx[1], _mid(mat))
 
 	func box(xf: Transform3D, s: Vector3, mat: Array) -> void:
-		q.group()
+		qf.group()
 		super.box(xf, s, mat)
-		q.group()
+		qf.group()
 
 	func ribbon(pts: Array, w: float, mat: Array) -> void:
-		q.group()
+		qf.group()
 		super.ribbon(pts, w, mat)
-		q.group()
+		qf.group()
 
+	## A blade: the polygon's triangles paired into convex quads (a triangle left over three), each side; the edge round them a quad a side.
 	func blade(poly: PackedVector2Array, thick: Callable, mat: Array) -> void:
 		var tri := Geometry2D.triangulate_polygon(poly)
 		if tri.is_empty():
 			return
-		q.group()
+		qf.group()
 		var cx := _cx(mat)
 		var id := _mid(mat)
+		var polys := _pair_tris(poly, tri)
 		for sx in [1.0, -1.0]:
 			var pts := []
 			for p in poly:
 				pts.append(Vector3(sx * float(thick.call(p)) * 0.5, p.x, p.y))
-			for k in range(0, tri.size(), 3):
-				var a: Vector3 = pts[tri[k]]
-				var b: Vector3 = pts[tri[k + 1]]
-				var c: Vector3 = pts[tri[k + 2]]
-				var n := (b - a).cross(c - a).normalized()   # (counter-clockwise from outside: its normal out along x)
-				if n.x * sx < 0.0:
-					var tmp := b
-					b = c
-					c = tmp
+			for pg: Array in polys:
+				var ps: Array = pg.map(func(i: int) -> Vector3: return pts[i])
+				var n: Vector3 = (ps[1] - ps[0]).cross(ps[2] - ps[0]) if ps.size() == 3 else (ps[2] - ps[0]).cross(ps[3] - ps[1])
+				if n.x * sx < 0.0:   # (counter-clockwise from outside: its normal out along x)
+					ps.reverse()
 					n = -n
-				q.tri([a, b, c], [n, n, n], [cx[0][0], cx[0][0], cx[0][0]], [cx[1][0], cx[1][0], cx[1][0]], id)
+				n = n.normalized()
+				if ps.size() == 3:
+					qf.tri(ps, [n, n, n], [cx[0][0], cx[0][0], cx[0][0]], [cx[1][0], cx[1][0], cx[1][0]], id)
+				else:
+					qf.face(ps, [n, n, n, n], cx[0], cx[1], id)
 		var centre := Vector3.ZERO
 		for p in poly:
 			centre += Vector3(0, p.x, p.y)
@@ -831,10 +1085,60 @@ class EqRec extends EQL.Mesher:
 			var t1: float = thick.call(p1) * 0.5
 			var mid := Vector3(0, (p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5)
 			_quad(Vector3(t0, p0.x, p0.y), Vector3(t1, p1.x, p1.y), Vector3(-t1, p1.x, p1.y), Vector3(-t0, p0.x, p0.y), mat, mid - centre)
-		q.group()
+		qf.group()
+
+	## `poly`'s triangles (`idx`, three indices each) as polygons of indices: two triangles sharing an edge a convex quad
+	## (cyclic, the triangles' winding), else the triangle alone.
+	static func _pair_tris(poly: PackedVector2Array, idx: PackedInt32Array) -> Array:
+		var nt := idx.size() / 3
+		var by_edge := {}
+		for ti in nt:
+			for k in 3:
+				var a := idx[ti * 3 + k]
+				var b := idx[ti * 3 + (k + 1) % 3]
+				var key := Vector2i(mini(a, b), maxi(a, b))
+				if not by_edge.has(key):
+					by_edge[key] = []
+				(by_edge[key] as Array).append(ti)
+		var used := {}
+		var out: Array = []
+		for ti in nt:
+			if used.has(ti):
+				continue
+			used[ti] = true
+			var done := false
+			for k in 3:
+				var a := idx[ti * 3 + k]
+				var b := idx[ti * 3 + (k + 1) % 3]
+				var c := idx[ti * 3 + (k + 2) % 3]
+				for tj: int in by_edge[Vector2i(mini(a, b), maxi(a, b))]:
+					if tj == ti or used.has(tj):
+						continue
+					var l := idx[tj * 3] + idx[tj * 3 + 1] + idx[tj * 3 + 2] - a - b
+					var qd := [a, l, b, c]
+					var sgn := 0.0
+					var convex := true
+					for m in 4:
+						var e1: Vector2 = poly[qd[(m + 1) % 4]] - poly[qd[m]]
+						var e2: Vector2 = poly[qd[(m + 2) % 4]] - poly[qd[(m + 1) % 4]]
+						var cr := e1.cross(e2)
+						if absf(cr) < 1e-9 or sgn != 0.0 and signf(cr) != sgn:
+							convex = false
+							break
+						sgn = signf(cr)
+					if convex:
+						used[tj] = true
+						out.append(qd)
+						done = true
+						break
+				if done:
+					break
+			if not done:
+				out.append([idx[ti * 3], idx[ti * 3 + 1], idx[ti * 3 + 2]])
+		return out
 
 	func arrays() -> Array:
-		return q.arrays(true)
+		return Quads.merge([q.arrays(true), qf.arrays(true)])
 
 	func ec_objects() -> Array:
-		return q.ec_objects()
+		return q.ec_objects() + qf.ec_objects()

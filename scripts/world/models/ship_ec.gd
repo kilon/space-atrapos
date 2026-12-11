@@ -680,9 +680,9 @@ class Rec extends EmpireKit.Mesher:
 		var one := func(i: int) -> void:
 			_mesh_one(int(jobs[i]), res, salt)
 		CACHE.busy()
-		if jobs.size() > 1:
-			WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, jobs.size(), -1, false, "Ship cages"))
-		else:
+		if jobs.size() > 1 and OS.get_thread_caller_id() == OS.get_main_thread_id():
+			WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, jobs.size(), -1, true, "Ship cages"))
+		else:   # (on a worker: one after another - a Jobs task waiting on a group inside the pool starved it)
 			for i in jobs.size():
 				one.call(i)
 
@@ -785,8 +785,8 @@ static func prime(recs: Array) -> void:
 		var j: Array = jobs[i]
 		j[0]._mesh_one(int(j[1]), j[0].get_meta("res"), salt)
 	CACHE.busy()
-	if jobs.size() > 1:
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, jobs.size(), -1, false, "Ship cages"))
+	if jobs.size() > 1 and OS.get_thread_caller_id() == OS.get_main_thread_id():   # (on a worker: serial - a group waited on inside the pool starved it)
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, jobs.size(), -1, true, "Ship cages"))
 	else:
 		for i in jobs.size():
 			one.call(i)

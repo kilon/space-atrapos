@@ -442,6 +442,9 @@ static func _solar_storm(s: GDScript, c: Dictionary) -> Dictionary:
 static func _loot(s: GDScript, c: Dictionary) -> Dictionary:
 	var d: Dictionary = s.call("build", int(c["seed"]), AssetProps.values(s, c["params"]))
 	# (its parts: the sack's vertices, then the clasp's - AssetParts)
+	var cm := MorpheasAdapters.model_result(d, 0.35)
+	if not cm.is_empty():
+		return cm
 	var arr: Array = d["arrays"]
 	var own := PackedInt32Array()
 	own.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
@@ -457,6 +460,8 @@ static func _equipment(s: GDScript, c: Dictionary, item: String) -> Dictionary:
 	var pv: Dictionary = AssetProps.values(s, c["params"])
 	pv["item"] = item
 	var d: Dictionary = s.call("build", int(c["seed"]), pv)
+	if d.get("model") is Dictionary:   # (its parts are cages now - the recorders hold no arrays: the model is the asset, always)
+		return {"model": d["model"], "size": 1.6}
 	var rest: Dictionary = s.get("REST")
 	var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
 	var sf: Array = []
@@ -594,6 +599,9 @@ static func _veins(s: GDScript, c: Dictionary) -> Dictionary:
 	var m: ArrayMesh = d["mesh"]
 	if m.get_surface_count() == 0:
 		return {"error": "the vein came out empty"}
+	var cm := MorpheasAdapters.model_result(d, 8.0, "%d chains, %.0f m of ore" % [(d["chains"] as Array).size(), float(d["length"])])
+	if not cm.is_empty():
+		return cm
 	var skin := m.surface_get_arrays(0)
 	var box := AABB()
 	var first := true
@@ -1478,6 +1486,9 @@ static func _container(s: GDScript, c: Dictionary) -> Dictionary:
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp})
 	var m: ArrayMesh = d["mesh"]
 	var sz: Vector3 = d["size"]
+	var cm := MorpheasAdapters.model_result(d, 2.5, "%.1f x %.1f x %.1f m, %d units" % [sz.x, sz.y, sz.z, int(s.get("UNITS"))])
+	if not cm.is_empty():
+		return cm
 	return {"surfaces": [{"mesh": m, "material": "hull:" + emp, "name": "Container"}], "size": 2.5,
 		"note": "%d triangles; %.1f x %.1f x %.1f m, %d units (a box %d)" % [m.get_faces().size() / 3, sz.x, sz.y, sz.z, int(s.get("UNITS")), int(s.get("BOX_UNITS"))]}
 
@@ -1541,6 +1552,9 @@ static func _river_barge(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var part := str(c["params"].get("part", "barge"))
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "part": part})
+	var cm := MorpheasAdapters.model_result(d, 2.0 if part == "stop" else float(s.get("LEN")) * 0.6)
+	if not cm.is_empty():
+		return cm
 	var body: Array = d["hull"] if part == "barge" else d["post"]
 	var sf: Array = [{"arrays": body, "material": "hull:" + emp, "name": "Hull" if part == "barge" else "Sign"}]
 	if bool(c["params"].get("glow", true)):
@@ -1568,6 +1582,9 @@ static func _farm_vehicle(s: GDScript, c: Dictionary) -> Dictionary:
 	var kind := str(c["params"].get("kind", "tiller"))
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "kind": kind})
 	var sf: Array = [{"arrays": d["hull"], "material": "hull:" + emp, "name": "Hull"}]
+	var cm := MorpheasAdapters.model_result(d, float((d["deck"] as Dictionary)["len"]) * 0.6, str((d["deck"] as Dictionary)["title"]))
+	if not cm.is_empty():
+		return cm
 	if bool(c["params"].get("glow", true)):
 		sf.append({"arrays": d["glow"], "material": func(): return (load("res://scripts/world/sea/barge_meshes.gd") as GDScript).call("glow_mat"), "name": "Glow"})
 	var dk: Dictionary = d["deck"]

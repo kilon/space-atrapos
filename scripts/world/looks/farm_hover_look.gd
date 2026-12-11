@@ -46,7 +46,7 @@ const BOOM := 3.4              # m: a sprayer's boom out from its side
 const BOOM_Y := 2.2            # m over the deck: the booms (high over the vines)
 const HEADER_W := 5.2          # m: a harvester's header across
 const GLOW := Color(0.4, 0.72, 1.0)
-## (ECurves - props_ec.gd: off until approved) Its ECM's layers: one body (nothing on it moves).
+## (Spline cages - props_ec.gd, always) Its ECM's layers: one body (nothing on it moves).
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Vehicle"], ["glow", "Glow"]]
 

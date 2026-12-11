@@ -61,17 +61,17 @@ static var _cache := {}
 ## {shell, door (one leaf: its middle at x 0, its foot at y 0, its outer face toward -z), rack - ArrayMeshes; lamps
 ## (the lights' places, its frame)}. `params`: {empire} (the paint is the material's).
 static func build(_seed := 0, _params := {}) -> Dictionary:
-	if int(_cache.get("v", -1)) != VERSION or bool(_cache.get("ec", false)) != CosmosTown.use_ec():
-		_cache = {"shell": _shell(), "door": _leaf(), "rack": _rack(), "lamps": lamps(), "office_glass": _office_glass(), "v": VERSION,
-			"ec": CosmosTown.use_ec()}
+	if int(_cache.get("v", -1)) != VERSION:
+		_cache = {"shell": _shell(), "door": _leaf(), "rack": _rack(), "lamps": lamps(), "office_glass": _office_glass(), "v": VERSION}
 	return _cache
 
 
-## The kit's mesher - recording ECurve quad cages (ship_ec.gd's Rec, the ships' drop-in) when CosmosTown.use_ec (track D3).
+## The kit's mesher - recording ECurve quad cages (ship_cage.gd's: the spline cages' recorder, game level 1).
 static func _mesher() -> EmpireKit.Mesher:
-	if CosmosTown.use_ec():
-		return (load("res://scripts/world/models/ship_ec.gd") as GDScript).get_script_constant_map()["Rec"].new()
-	return EmpireKit.Mesher.new()
+	var CAGE: GDScript = load("res://scripts/world/models/ship_cage.gd")
+	var r: EmpireKit.Mesher = CAGE.get_script_constant_map()["Rec"].new()
+	r.set_meta("mesh_level", CAGE.get_script_constant_map()["GAME_LEVEL"])
+	return r
 
 
 ## The lights inside (its frame): along the roof over the aisle.

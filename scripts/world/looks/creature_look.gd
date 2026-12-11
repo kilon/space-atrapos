@@ -671,8 +671,7 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	if not game:
 		var rests := _rests(kit.groups, body)
 		var bins := _join(kit.pieces, rests, true)
-		if preload("res://scripts/world/life/creature_ec.gd").on():   # (its ECurve cages: a layer a part - Morpheas, the tests)
-			body.set_meta("ec_model", ec_model(bins, rests, str(k.get("name", "creature"))))
+		body.set_meta("ec_model", ec_model(bins, rests, str(k.get("name", "creature"))))   # (its ECurve cages: a layer a part - Morpheas, the tests)
 		attach(kit.groups, _meshes(bins), mat)
 		return out
 	if baked == null:   # (the first of its species: its meshes made on a worker, kept for the rest)

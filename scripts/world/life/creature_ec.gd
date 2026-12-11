@@ -5,8 +5,7 @@ extends RefCounted
 ## (ec_object.gd: quads only, every object neutral) and meshed by the one shared mesher (ec_mesher.gd) - and handed back
 ## in the very array layout the kit gave (its channels, its index), so every game contract reading them is unchanged:
 ## the shaders' COLOR / UV / CUSTOM0, the bones and weights, the parts' marks, the LODs, the rigs and animations.
-## Switched off by default (USE_EC; the Engine meta "creature_ec" over it - set_on() switches it live and lets the kits'
-## caches go, so the next builds come out the other way).
+## On always (track S4, 2026-12-11: the switch, the Engine meta "creature_ec", and the kits' old mesh paths are gone).
 ##
 ## How a kit's mesh becomes cages (`to_cages`):
 ##   - grids: a kit declares the ring grids it lofts ([first vertex, rings, vertices a ring, wrap]) - each becomes ONE
@@ -27,11 +26,12 @@ extends RefCounted
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
+const CACHE := preload("res://scripts/world/ecurve/ec_cache.gd")
 
-## Off until the user approves the sheets (the Engine meta "creature_ec" over it).
-const USE_EC := false
 ## A dropped ring (or side) must lie this near (x the ring's radius) the Catmull-Rom curve through its kept neighbours.
-const TOL := 0.035
+const TOL := 0.06
+## How many times the kept rings are thinned again (each a half: a tube of 17 rings down toward 5).
+const ROW_PASSES := 3
 ## Two triangles make one flat quad when their normals are at least this alike (else: the shared edge must be the
 ## quad's shorter diagonal - the mesher's split - so the old shape is kept).
 const FLAT := 0.996
@@ -41,37 +41,10 @@ const WELD := 1e5
 const LEVEL := 1
 ## Grids thinner than this many sides aren't thinned round (a blade's 4 sides, a crystal's 5).
 const MIN_SIDES := 8
-## Exact cages (the user, 2026-12-10: "every ecurve edge to correspond to the edges of the geometry"): every part by
-## the hand-made path - the kit's own points, its triangles paired into quads or split in 3, level 0 - no ring grid
-## thinned through a Catmull-Rom curve, no level-1 smoothing.
-const EXACT := true
 ## Sources a face corner may hold (a split triangle's middle: 3).
 const K := 3
 
 
-## Whether the kits make cages (USE_EC; the Engine meta "creature_ec" over it).
-static func on() -> bool:
-	return bool(Engine.get_meta("creature_ec", USE_EC))
-
-
-## Switches the cages on or off for the next builds (the kits' caches let go: the next animal of a kind made anew).
-static func set_on(v: bool) -> void:
-	Engine.set_meta("creature_ec", v)
-	drop_caches()
-
-
-## The kits' made meshes forgotten (CreatureMesh's shapes, CreatureLook's species, the fox's, mammoth's, dragonfly's and
-## aeromanta's shared meshes, the kraken's, the fish's...): what's built next is built as the switch now says.
-static func drop_caches() -> void:
-	for path in ["res://scripts/world/looks/creature_mesh.gd", "res://scripts/world/looks/creature_look.gd",
-			"res://scripts/world/life/cosmos_fox.gd", "res://scripts/world/life/cosmos_mammoth.gd",
-			"res://scripts/world/life/cosmos_dragonfly.gd", "res://scripts/world/life/cosmos_aeromanta.gd",
-			"res://scripts/world/looks/fish_look.gd", "res://scripts/world/looks/kraken_look.gd",
-			"res://scripts/world/looks/sky_whale_look.gd", "res://scripts/world/looks/arachne_look.gd",
-			"res://scripts/world/space/cosmos_monster.gd", "res://scripts/world/looks/glowworm_look.gd"]:
-		var s: Script = load(path)
-		if s != null and s.has_method("ec_forget"):
-			s.call("ec_forget")
 
 
 ## A kit's shape arrays [vertices, normals, uvs, colours, indices] (CreatureMesh's) as cages: the same five back (and a
@@ -94,20 +67,18 @@ static func shape(src: Array, grids: Array, opts := {}) -> Array:
 	return [a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_COLOR], a[Mesh.ARRAY_INDEX], cages]
 
 
-## (A kit's loft, when the cages are on) The ring grid it just made in `part` (a CosmosDragonfly.Part or anything with
+## (A kit's loft) The ring grid it just made in `part` (a CosmosDragonfly.Part or anything with
 ## metas): ring i's vertex j at `base` + i * `w` + j, `rows` rings (to_cages()'s grids).
-static func note_grid(part: Object, base: int, rows: int, w: int, wrap := false) -> void:
-	if not on():
-		return
+## `keep`: the rings the kit's own control points are on (a tube's span ends): the cage is exactly those rings (and, a
+## ring of 12 or more sides, every other side) - drawn smooth at level 1, never thinned by a fit.
+static func note_grid(part: Object, base: int, rows: int, w: int, wrap := false, keep := []) -> void:
 	var g: Array = part.get_meta("ec_grids", [])
-	g.append([base, rows, w, wrap])
+	g.append([base, rows, w, wrap, keep])
 	part.set_meta("ec_grids", g)
 
 
 ## note_grid() for a kit that builds into a Dictionary (FishLook's, the kraken's): its "ec_grids".
 static func note_grid_d(m: Dictionary, base: int, rows: int, w: int, wrap := false) -> void:
-	if not on():
-		return
 	var g: Array = m.get("ec_grids", [])
 	g.append([base, rows, w, wrap])
 	m["ec_grids"] = g
@@ -143,7 +114,7 @@ static func lathe(profile: Array, sides: int, name := "lathe") -> Dictionary:
 	arr[Mesh.ARRAY_NORMAL] = N
 	arr[Mesh.ARRAY_TEX_UV] = U
 	arr[Mesh.ARRAY_INDEX] = I
-	return to_cages(arr, {"grids": [[0, rows, sides + 1]], "name": name, "mat": "creature.glowworm", "one_thread": true})
+	return to_cages(arr, {"grids": [[0, rows, sides + 1]], "name": name, "mat": "creature.glowworm"})
 
 
 ## (A worker: a kit's build done) `part`'s arrays (`arr`, else its arrays()) made cages - kept in its meta "ec"
@@ -158,19 +129,36 @@ static func cage_part(part: Object, opts := {}, arr: Variant = null) -> Dictiona
 	return r
 
 
-## `part`'s arrays: its cages' (cage_part made them) or its own.
+## Object `o` meshed - from the ECurve cache (ec_cache.gd, memory; keyed on the object, its weights and the options: the
+## same limb, horn or eye made twice is meshed once) else made and kept. Any thread.
+static func _meshed(o: Dictionary, opts: Dictionary, skinned: bool) -> Dictionary:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	ctx.update(var_to_bytes(ECO.canonical(o)))
+	if skinned:
+		ctx.update(var_to_bytes([o.get("wb"), o.get("ww"), opts.get("bones")]))
+	ctx.update(("|creature|%d" % int(o.get("level", 0))).to_utf8_buffer())
+	var key := ctx.finish().hex_encode()
+	var hit: Resource = CACHE.peek(key)
+	if hit != null:
+		return hit.get_meta("r")
+	var made: Dictionary = MESH.mesh_object(o, opts)
+	if str(made.get("error", "")) == "":
+		var r := Resource.new()
+		r.set_meta("r", made)
+		CACHE.put(key, r, false)
+	return made
+
+
+## `part`'s arrays: its cages' (cage_part made them).
 static func arrays_of(part: Object) -> Array:
-	if part.has_meta("ec"):
-		return part.get_meta("ec")["arrays"]
-	return part.call("arrays")
+	return part.get_meta("ec")["arrays"]
 
 
-## `part`'s arrays cut into its parts ({part id: arrays}): its cages' by their marks, or its own split().
+## `part`'s arrays cut into its parts ({part id: arrays}): its cages' by their marks.
 static func split_of(part: Object) -> Dictionary:
-	if part.has_meta("ec"):
-		var r: Dictionary = part.get_meta("ec")
-		return split(r["arrays"], r["marks"])
-	return part.call("split", part.call("arrays"))
+	var r: Dictionary = part.get_meta("ec")
+	return split(r["arrays"], r["marks"])
 
 
 ## Arrays `arr` cut by `marks` ([[first vertex, part id]...], in order) into {part id: arrays} - every per-vertex channel
@@ -292,14 +280,14 @@ static func to_cages(arr: Array, opts := {}) -> Dictionary:
 	gof.resize(nv)
 	gof.fill(-1)
 	var grids: Array = []
-	for g: Array in ([] if EXACT else opts.get("grids", [])):
+	for g: Array in opts.get("grids", []):
 		var base := int(g[0])
 		var rows := int(g[1])
 		var w := int(g[2])
 		if rows < 2 or w < 3 or base < 0 or base + rows * w > nv:
 			continue
 		var gi := grids.size()
-		grids.append({"base": base, "rows": rows, "w": w, "wrap": bool(g[3]) if g.size() > 3 else false, "caps": [-1, -1], "part": owner[base]})
+		grids.append({"base": base, "rows": rows, "w": w, "wrap": bool(g[3]) if g.size() > 3 else false, "keep": g[4] if g.size() > 4 else [], "caps": [-1, -1], "part": owner[base]})
 		for i in range(base, base + rows * w):
 			gof[i] = gi
 	# the triangles: a grid's own (dropped: its cage makes them), a grid end's fan (its cap), the rest hand-made
@@ -443,13 +431,11 @@ static func to_cages(arr: Array, opts := {}) -> Dictionary:
 		mesh_opts["bones"] = bones
 	var one := func(i: int) -> void:
 		var oi: Dictionary = objs[i]
-		res[i] = _flat_mesh(oi, skinned) if int(oi["level"]) == 0 else MESH.mesh_object(oi, mesh_opts)
+		res[i] = _flat_mesh(oi, skinned) if int(oi["level"]) == 0 else _meshed(oi, mesh_opts, skinned)
 	var tm := Time.get_ticks_usec()
-	if objs.size() > 2 and not bool(opts.get("one_thread", false)):
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "Creature cages"))
-	else:
-		for i in objs.size():
-			one.call(i)
+	# (one after another, here: callers run on workers - never wait on a worker group from inside a worker task)
+	for i in objs.size():
+		one.call(i)
 	stats["mesh_us"] = Time.get_ticks_usec() - tm
 	# the output: the parts in order, each its objects' vertices with the dense mesh's channels read back
 	var tm2 := Time.get_ticks_usec()
@@ -458,6 +444,9 @@ static func to_cages(arr: Array, opts := {}) -> Dictionary:
 	var clean: Array = []
 	for o: Dictionary in objs:
 		stats["faces"] += ECO.face_count(o)
+		stats["points"] = int(stats.get("points", 0)) + (o["p"] as PackedVector3Array).size()
+		if not o.has("_gbase"):
+			stats["loose_points"] = int(stats.get("loose_points", 0)) + (o["p"] as PackedVector3Array).size()
 		clean.append(strip(o))
 	stats["objects"] = clean.size()
 	stats["verts"] = (out["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -723,36 +712,61 @@ static func _grid_cage(ctx: Dictionary, G: Dictionary, gi: int) -> Dictionary:
 			if not closed and cols[cols.size() - 1] != W - 1:
 				cols.append(W - 1)
 			stats["thinned_sides"] += 1
-	# the rings kept: every other (from the first), each dropped one on the curve through its neighbours
-	var rows: Array = [i0]
-	var i := i0 + 1
-	while i < i1:
-		var drop := false
-		if i + 1 <= i1 and i1 - i0 >= 3:
-			drop = true
-			var lim := tol * maxf(rad[i], scale * 0.01)
-			var im3 := maxi(i - 3, i0)
-			var ip3 := mini(i + 3, i1)
-			for j: int in range(ncol):
-				var pred := _cr_mid(V[base + (im3) * W + (j)], V[base + (i - 1) * W + (j)], V[base + (i + 1) * W + (j)], V[base + (ip3) * W + (j)])
-				if pred.distance_to(V[base + (i) * W + (j)]) > lim:
-					drop = false
-					break
-		if drop:
-			stats["thinned_rows"] += 1
-			rows.append(i + 1)
-			i += 2
-		else:
-			rows.append(i)
-			i += 1
-	if rows[rows.size() - 1] != i1:
-		rows.append(i1)
+	# the rings kept: every other (from the first), each dropped one on the curve through its neighbours - then again on
+	# what is kept (up to ROW_PASSES, each one stricter: the dropped rings' own curve moves as the handles are re-made)
+	var rows: Array = range(i0, i1 + 1)
+	for pass_i in ROW_PASSES:
+		var nrows: Array = [rows[0]]
+		var m := 1
+		var last := rows.size() - 1
+		var ptol := tol * (1.0 if pass_i == 0 else 0.6)
+		while m < last:
+			var drop := false
+			if m + 1 <= last and last >= 3 and rows[m] - rows[m - 1] == rows[m + 1] - rows[m]:
+				drop = true
+				var rm: int = rows[m]
+				var lim := ptol * maxf(rad[rm], scale * 0.01)
+				var rm3: int = rows[maxi(m - 3, 0)]
+				var rp3: int = rows[mini(m + 3, last)]
+				var rm1: int = rows[m - 1]
+				var rp1: int = rows[m + 1]
+				for j: int in range(ncol):
+					var pred := _cr_mid(V[base + (rm3) * W + (j)], V[base + (rm1) * W + (j)], V[base + (rp1) * W + (j)], V[base + (rp3) * W + (j)])
+					if pred.distance_to(V[base + (rm) * W + (j)]) > lim:
+						drop = false
+						break
+			if drop:
+				stats["thinned_rows"] += 1
+				nrows.append(rows[m + 1])
+				m += 2
+			else:
+				nrows.append(rows[m])
+				m += 1
+		if nrows[nrows.size() - 1] != rows[last]:
+			nrows.append(rows[last])
+		if nrows.size() == rows.size():
+			break
+		rows = nrows
+	var forced := false
+	var keep: Array = G.get("keep", [])
+	if not keep.is_empty():
+		forced = true
+		rows = []
+		for r: int in keep:
+			if r >= i0 and r <= i1 and (rows.is_empty() or r > int(rows[rows.size() - 1])):
+				rows.append(r)
+		if rows.is_empty() or int(rows[0]) != i0:
+			rows.push_front(i0)
+		if int(rows[rows.size() - 1]) != i1:
+			rows.append(i1)
+		if closed and S % 2 == 0 and S >= 12:
+			cols = range(0, S, 2)
 	# thinned enough to be drawn smooth at the level (about the old count of faces)? Else the grid as it is, flat (level
 	# 0: exactly the old shape - no more faces than it had)
 	var level: int = ctx["level"]
 	var dense_faces := (i1 - i0) * (ncol if closed else ncol - 1)
 	var cage_faces := (rows.size() - 1) * (cols.size() if closed else cols.size() - 1)
-	if cage_faces * (1 << (2 * level)) > dense_faces * 1.6:
+	if not forced and cage_faces * (1 << (2 * level)) > dense_faces * 1.6:
 		level = 0
 		rows = range(i0, i1 + 1)
 		cols = range(ncol)

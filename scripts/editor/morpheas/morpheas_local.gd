@@ -7,7 +7,10 @@ extends Node
 ## `view.world`, the model's parent - the model's and its parts' own places untouched). ECurves' clicks go through what
 ## it hides (its meta "local_keep": the nodes it shows). Editing works on the real objects, in their real places.
 ## Back to global by itself when the objects are gone (deleted - not while a rebuild brings them back) or the asset
-## changes. A child of Morpheas ("LocalView", made when missing - no class name: loaded by path).
+## changes. Local view is Edit mode's (the user, 2026-12-10: "local view is used only to edit an object in edit mode";
+## "in local view an object cannot move from the world origin point or be rotated or scaled"): entering it puts the picked
+## objects in Edit mode - their vertices, edges and faces edited, the objects themselves staying at the origin - and leaving
+## Edit mode (Tab, Object mode) goes back to global. A child of Morpheas ("LocalView", made when missing - no class name: loaded by path).
 ##   var lv: Node = load("res://scripts/editor/morpheas/morpheas_local.gd").of(morpheas)
 ##   lv.toggle()   # local <-> global
 
@@ -68,8 +71,14 @@ func button() -> Button:
 	b.set_pressed_no_signal(on)
 	b.remove_meta("tip")
 	b.tooltip_text = EditorIcons.tip("Global view" if on else "Local view", Keybinds.ref("morpheas_local"),
-		"Back to the whole scene, the camera where it was." if on else "The selected objects alone, at the world's origin, the camera on them: the rest hidden from view (not from the scene - nothing saved changes).")
+		"Back to the whole scene, the camera where it was." if on else "Edit mode on the selected objects, alone at the world's origin, the camera on them: their vertices, edges and faces edited - the objects stay put. Object mode (Tab) goes back to global.")
 	return b
+
+
+## In Edit mode (an ECurve object's or a mesh object's).
+func _editing(e: Control) -> bool:
+	var ct: Variant = e.get("curve_tools")
+	return (ct != null and is_instance_valid(ct) and bool((ct as Object).get("ec_edit"))) or str(e.get("mode")) == "edit"
 
 
 func _asset_key() -> String:
@@ -99,6 +108,19 @@ func enter() -> bool:
 		return false
 	if on:
 		leave()
+	# (Edit mode's view: into Edit mode on them - an object of no editable shape: not local)
+	if not _editing(e):
+		var ct: Variant = e.get("curve_tools")
+		if ct != null and (ct as Object).has_method("set_edit_mode"):
+			(ct as Object).call("set_edit_mode", true, sel)
+		if not _editing(e):
+			button()
+			m._say("Local view: only for Edit mode - this object's shape can't be edited.")
+			return false
+		var now: Array = (e.get("curve_tools") as Object).call("edit_nodes") if e.get("curve_tools") != null else []
+		now = now.filter(func(p): return is_instance_valid(p) and (p as Node).is_inside_tree())
+		if not now.is_empty():
+			sel = now   # (a reference made an ECurve object on the way in: the new one)
 	keep = []
 	for p in sel:
 		keep.append(str(e.model.get_path_to(p)))
@@ -228,6 +250,9 @@ func _process(delta: float) -> void:
 	var e := _ed()
 	if e == null or e.model == null or _asset_key() != key:
 		leave()   # (another asset: global)
+		return
+	if not _editing(e) and not (m.view and m.view.busy()):
+		leave()   # (out of Edit mode - Tab, Object mode: local view is Edit mode's)
 		return
 	var shown := _shown()
 	if shown.is_empty():

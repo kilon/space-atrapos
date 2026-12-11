@@ -296,29 +296,14 @@ static func _pick(emp: String, keys: Array, rng: RandomNumberGenerator, ok := Ca
 	return str(from[rng.randi() % from.size()])
 
 
-static var _glow_mesh: QuadMesh
-static var _cone: ArrayMesh
 static var _plume_mats := {}
 var _plumes: Array = []
 
 
 ## A plume's cone (one for every engine: its mouth a circle of radius 1 at z 0, its point at z 1; UV.y along it).
 static func _plume_cone() -> ArrayMesh:
-	var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")
-	if fx.call("on"):   # (ECurve: a cone cage - its tip a tiny ring, grid-capped; fx_ec)
-		return fx.call("shared", "plume_cone", func() -> ArrayMesh: return fx.call("cone_rec", 12).call("mesh", ["uv"]))
-	if _cone == null:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var n := 12
-		for i in n:
-			var a0 := TAU * i / n
-			var a1 := TAU * (i + 1) / n
-			for v in [[Vector3(cos(a0), sin(a0), 0), Vector2(float(i) / n, 0)], [Vector3(cos(a1), sin(a1), 0), Vector2(float(i + 1) / n, 0)], [Vector3(0, 0, 1), Vector2((i + 0.5) / n, 1)]]:
-				st.set_uv(v[1])
-				st.add_vertex(v[0])
-		_cone = st.commit()
-	return _cone
+	var fx: GDScript = load("res://scripts/world/fx/fx_ec.gd")   # (ECurve: a cone cage - a ring of 8 on arcs, its tip a tiny ring, grid-capped)
+	return fx.call("shared", "plume_cone", func() -> ArrayMesh: return fx.call("cone_rec", 8).call("mesh", ["uv"]))
 
 
 static func _plume_mat(whose: String) -> ShaderMaterial:
@@ -331,10 +316,8 @@ static func _plume_mat(whose: String) -> ShaderMaterial:
 	return _plume_mats[whose]
 
 
-static func _glow_quad() -> QuadMesh:
-	if _glow_mesh == null:
-		_glow_mesh = QuadMesh.new()   # (one for every engine: sized by its node)
-	return _glow_mesh
+static func _glow_quad() -> Mesh:
+	return (load("res://scripts/world/fx/fx_ec.gd") as GDScript).call("card", Vector2.ONE)   # (one for every engine: sized by its node; a level-0 quad object)
 
 
 func up() -> Vector3:

@@ -1,9 +1,9 @@
 extends TestCase
-## The effects' meshes as ECurve quad cages (fx_ec.gd - track D8; the Engine meta "fx_ec", off by default): a glow's
+## The effects' meshes as ECurve quad cages (fx_ec.gd - track D8, always on since S7): a glow's
 ## card, the spells' arcs, beam and dome, gas-giant lightning, the star's body and glows, the solar storm's draw passes,
 ## the twister's funnel, the weather's streaks, flakes and bolts, the far trees' impostor cards, the plumes' cones and
 ## the hyperspace tube - each valid quads, every object neutral, the same vertex channels the shaders read and the same
-## bounds as the old mesh; with the switch off the old meshes as they were.
+## bounds as the old mesh; the cages have few points (rings of 8, level-0 cards).
 
 const FX := preload("res://scripts/world/fx/fx_ec.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
@@ -12,35 +12,15 @@ const THRUST := preload("res://scripts/world/models/ship_thrusters.gd")
 const TUNNEL := preload("res://scripts/world/space/hyper_tunnel.gd")
 
 
-func teardown() -> void:
-	FX.set_on(false)
-
-
-## [old, ec] of `fn` (called once with the switch off, once on).
-func _both(fn: Callable) -> Array:
-	FX.set_on(false)
-	var a: Variant = fn.call()
-	FX.set_on(true)
-	var b: Variant = fn.call()
-	FX.set_on(false)
-	return [a, b]
-
-
 func _arrays(v: Variant) -> Array:
 	if v is Mesh:
 		return (v as Mesh).surface_get_arrays(0)
 	return v
 
 
-## The channels a mesh has (index and tangents left out: the effects' shaders read none of them).
-func _channels(v: Variant) -> Array:
+func _has(v: Variant, k: int) -> bool:
 	var a := _arrays(v)
-	var out: Array = []
-	for k in Mesh.ARRAY_MAX:
-		if k != Mesh.ARRAY_INDEX and k != Mesh.ARRAY_TANGENT and a[k] != null and (a[k] as Variant) is not Object:
-			if (a[k] is PackedVector3Array or a[k] is PackedVector2Array or a[k] is PackedColorArray or a[k] is PackedFloat32Array) and a[k].size() > 0:
-				out.append(k)
-	return out
+	return a[k] != null and (a[k] as Variant).size() > 0
 
 
 func _aabb(v: Variant) -> AABB:
@@ -51,16 +31,18 @@ func _aabb(v: Variant) -> AABB:
 	return b
 
 
-## The same contract: the same channels, the bounds within `tol` (of the old's size), every ECurve object valid.
-func _same(pair: Array, tag: String, tol := 0.03) -> void:
-	check_eq(_channels(pair[1]), _channels(pair[0]), tag + ": the same vertex channels")
-	var a := _aabb(pair[0])
-	var b := _aabb(pair[1])
-	var s := maxf(a.size.length(), 1e-6)
-	check(a.position.distance_to(b.position) <= tol * s and a.end.distance_to(b.end) <= tol * s,
-		"%s: bounds %s vs old %s" % [tag, b, a])
-	if pair[1] is Resource:
-		_valid(FX.objects_of(pair[1]), tag)
+## The mesh has the channels asked (Mesh.ARRAY_* list), its bounds are `box` (within `tol` of its size) when given, and
+## every ECurve object it carries is a valid neutral quad cage.
+func _same(v: Variant, tag: String, chans: Array, box := AABB(), tol := 0.03) -> void:
+	for k: int in chans:
+		check(_has(v, k), "%s: channel %d" % [tag, k])
+	if box.size != Vector3.ZERO:
+		var b := _aabb(v)
+		var s := maxf(box.size.length(), 1e-6)
+		check(b.position.distance_to(box.position) <= tol * s and b.end.distance_to(box.end) <= tol * s,
+			"%s: bounds %s vs %s" % [tag, b, box])
+	if v is Resource:
+		_valid(FX.objects_of(v), tag)
 
 
 func _valid(objs: Array, tag: String) -> void:
@@ -70,30 +52,33 @@ func _valid(objs: Array, tag: String) -> void:
 		check_eq(int(o.get("state", 0)), ECO.NEUTRAL, tag + ": neutral")
 
 
-func test_card_is_quadmeshs() -> void:
-	var q := QuadMesh.new()
-	q.size = Vector2(2, 1)
-	FX.set_on(true)
-	_same([q, FX.card(Vector2(2, 1))], "card", 0.001)
-	var uv: PackedVector2Array = _arrays(FX.card(Vector2(2, 1)))[Mesh.ARRAY_TEX_UV]
-	var vs: PackedVector3Array = _arrays(FX.card(Vector2(2, 1)))[Mesh.ARRAY_VERTEX]
+## Points in a mesh's cage(s).
+func _points(v: Variant) -> int:
+	var n := 0
+	for o: Dictionary in FX.objects_of(v):
+		n += (o["p"] as PackedVector3Array).size()
+	return n
+
+
+func test_card_is_a_quad() -> void:
+	var m := FX.card(Vector2(2, 1))
+	_same(m, "card", [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV], AABB(Vector3(-1, -0.5, 0), Vector3(2, 1, 0)), 0.001)
+	check_eq(_points(m), 4, "card: four points, one face")
+	var uv: PackedVector2Array = _arrays(m)[Mesh.ARRAY_TEX_UV]
+	var vs: PackedVector3Array = _arrays(m)[Mesh.ARRAY_VERTEX]
 	for i in vs.size():   # (UV (0, 0) at the top left, as QuadMesh's)
 		check(uv[i].is_equal_approx(Vector2(0.0 if vs[i].x < 0 else 1.0, 0.0 if vs[i].y > 0 else 1.0)), "card: UV of corner %d" % i)
 
 
 func test_spells() -> void:
 	var L: GDScript = load(SPELL)
-	var arc := func() -> ArrayMesh:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 7
-		return L.call("arc_mesh", Vector3(-3, 1.2, 0), Vector3(3, 1.0, 0), Vector3(0, 1.5, 8), rng, 0.09)
-	_same(_both(arc), "spell arc", 0.06)
-	_same(_both(func() -> ArrayMesh: return L.call("beam_mesh", Vector3(-3, 2.2, 0), Vector3(3, 2.2, 0), Vector3(0, 1.5, 8), 0.22)), "beam")
-	var dome := _both(func() -> Mesh: return L.call("dome_mesh"))
-	check(_aabb(dome[1]).position.y >= -1e-4 and absf(_aabb(dome[1]).end.y - 1.0) < 1e-3, "dome: a hemisphere y 0..1")
-	check(_channels(dome[1]).has(Mesh.ARRAY_NORMAL), "dome: normals (its fresnel)")
-	_valid(FX.objects_of(dome[1]), "dome")
-	FX.set_on(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	_same(L.call("arc_mesh", Vector3(-3, 1.2, 0), Vector3(3, 1.0, 0), Vector3(0, 1.5, 8), rng, 0.09), "spell arc", [Mesh.ARRAY_TEX_UV])
+	_same(L.call("beam_mesh", Vector3(-3, 2.2, 0), Vector3(3, 2.2, 0), Vector3(0, 1.5, 8), 0.22), "beam", [Mesh.ARRAY_TEX_UV])
+	var dome: Mesh = L.call("dome_mesh")
+	check(_aabb(dome).position.y >= -1e-4 and absf(_aabb(dome).end.y - 1.0) < 1e-3, "dome: a hemisphere y 0..1")
+	_same(dome, "dome", [Mesh.ARRAY_NORMAL])
 	var root: Node3D = L.call("build", 3, {})
 	check_eq(FX.check(root.get_meta("ec_model")), "", "spells: the model valid")
 	root.free()
@@ -101,78 +86,79 @@ func test_spells() -> void:
 
 func test_gas_lightning() -> void:
 	for kind in GasLightningLook.KINDS:
-		var p := _both(func() -> Dictionary: return GasLightningLook.build(11, {"kind": kind}))
-		_same([p[0]["arrays"], p[1]["arrays"]], "lightning " + kind, 0.01)
-		check_eq(p[1]["made"], p[0]["made"], kind + ": the same segments and branches")
-		check_eq(FX.check(p[1]["model"]), "", kind + ": the model valid")
+		var p: Dictionary = GasLightningLook.build(11, {"kind": kind})
+		var a: Array = p["arrays"]
+		for k in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+			check(a[k] != null and (a[k] as Variant).size() > 0, "lightning %s: channel %d" % [kind, k])
+		check(int(p["made"]["segments"]) > 5, kind + ": segments")
+		check_eq(FX.check(p["model"]), "", kind + ": the model valid")
 
 
 func test_star() -> void:
-	var p := _both(func() -> Node3D: return StarLook.build(0, {"radius": 100.0}))
-	for part in ["Body", "Halo", "Glare"]:
-		var a: MeshInstance3D = p[0].get_node(part)
-		var b: MeshInstance3D = p[1].get_node(part)
-		var ba := a.transform * a.mesh.get_aabb()
-		var bb := b.transform * b.mesh.get_aabb()
-		check(ba.position.distance_to(bb.position) < ba.size.length() * 0.02 and ba.end.distance_to(bb.end) < ba.size.length() * 0.02,
-			"star %s: placed bounds %s vs old %s" % [part, bb, ba])
-	check_eq(FX.check(p[1].get_meta("ec_model")), "", "star: the model valid")
-	p[0].free()
-	p[1].free()
+	var star := StarLook.build(0, {"radius": 100.0})
+	var body := (star.get_node("Body") as MeshInstance3D)
+	var bb := body.transform * body.mesh.get_aabb()
+	check(absf(bb.size.x - 200.0) < 4.0, "star body about 200 m across: %s" % bb)
+	check(star.get_node("Halo") is MeshInstance3D and star.get_node("Glare") is MeshInstance3D, "star: the glows")
+	_valid(FX.objects_of(body.mesh), "star body")
+	check_eq(FX.check(star.get_meta("ec_model")), "", "star: the model valid")
+	star.free()
 
 
 func test_twister_and_weather() -> void:
-	_same(_both(func() -> ArrayMesh: return TwisterLook.funnel_mesh({"segments": 20})), "twister funnel", 0.01)
-	_same(_both(func() -> ArrayMesh: return WeatherLook.rain_mesh()), "rain streak", 0.001)
-	_same(_both(func() -> ArrayMesh: return WeatherLook._rain_mesh_of({"strips": 2})), "rain streak (3 strips)", 0.001)
-	var bolt := func() -> ArrayMesh:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 5
-		return WeatherLook.bolt_mesh(Vector3(0, 300, 0), Vector3(20, 0, 0), Vector3(0, 10, 200), rng)
-	_same(_both(bolt), "weather bolt", 0.06)
-	var snow := _both(func() -> GPUParticles3D: return WeatherLook.make_particles("snow"))
-	_same([snow[0].draw_pass_1, snow[1].draw_pass_1], "snow flake card", 0.001)
-	check(snow[1].draw_pass_1.surface_get_material(0) != null, "snow: its card carries the flake material")
-	snow[0].free()
-	snow[1].free()
+	var fn: ArrayMesh = TwisterLook.funnel_mesh({"segments": 20})
+	_same(fn, "twister funnel", [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2])
+	var fd: ArrayMesh = TwisterLook.funnel_mesh()
+	_same(fd, "twister funnel (the game's)", [Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2])
+	check_lt(float(_points(fd)), 300.0, "funnel: the cage's points (3 shells of rings of 8)")
+	print("funnel aabb ", _aabb(fd))
+	_same(WeatherLook.rain_mesh(), "rain streak", [], AABB(Vector3(-0.008, -0.5, -0.008), Vector3(0.016, 1.0, 0.016)), 0.001)
+	_same(WeatherLook._rain_mesh_of({"strips": 2}), "rain streak (3 strips)", [])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	_same(WeatherLook.bolt_mesh(Vector3(0, 300, 0), Vector3(20, 0, 0), Vector3(0, 10, 200), rng), "weather bolt", [])
+	var snow := WeatherLook.make_particles("snow")
+	_same(snow.draw_pass_1, "snow flake card", [Mesh.ARRAY_TEX_UV])
+	check(snow.draw_pass_1.surface_get_material(0) != null, "snow: its card carries the flake material")
+	snow.free()
 
 
 func test_impostor_cards() -> void:
-	var p := _both(func() -> Array: return FloraLods.impostor_arrays())
-	_same(p, "impostor", 0.001)
-	check_eq((p[1][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, 4, "impostor: two cards, four triangles")
-	var u2a: Array = Array(p[0][Mesh.ARRAY_TEX_UV2])
-	for q: Vector2 in p[1][Mesh.ARRAY_TEX_UV2]:
-		check(u2a.any(func(x: Vector2) -> bool: return x.is_equal_approx(q)), "impostor: UV2 %s one of the old's" % q)
+	var a: Array = FloraLods.impostor_arrays()
+	check_eq((a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, 4, "impostor: two cards, four triangles")
+	check(a[Mesh.ARRAY_TEX_UV2] != null and a[Mesh.ARRAY_COLOR] != null, "impostor: UV2 and colour")
 
 
 func test_cones_and_tunnel() -> void:
-	_same(_both(func() -> ArrayMesh: return THRUST.cone()), "thruster cone", 0.01)
-	_same(_both(func() -> ArrayMesh: return CosmosNpcShip._plume_cone()), "plume cone", 0.01)
-	_same(_both(func() -> ArrayMesh: return TUNNEL.tube_mesh()), "hyperspace tube", 0.01)
+	var c: ArrayMesh = THRUST.cone()
+	_same(c, "thruster cone", [Mesh.ARRAY_TEX_UV], AABB(Vector3(-1, -1, 0), Vector3(2, 2, 1)), 0.02)
+	check_lt(float(_points(c)), 40.0, "cone: a ring of 8, a tiny ring and its cap")
+	_same(CosmosNpcShip._plume_cone(), "plume cone", [Mesh.ARRAY_TEX_UV], AABB(Vector3(-1, -1, 0), Vector3(2, 2, 1)), 0.02)
+	var t: ArrayMesh = TUNNEL.tube_mesh()
+	_same(t, "hyperspace tube", [Mesh.ARRAY_TEX_UV])
+	check_lt(float(_points(t)), 40.0, "tube: three rings of 8 and a cap")
+
+
+func test_tubes_and_balls() -> void:
+	var tb: ArrayMesh = FX.tube(8, 0.35, 0.35, 1.0, 0, true)
+	_same(tb, "beam tube", [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV], AABB(Vector3(-0.35, -0.5, -0.35), Vector3(0.7, 1.0, 0.7)), 0.01)
+	var ball: ArrayMesh = FX.ball(2.0, 2, 1)
+	_same(ball, "ball", [Mesh.ARRAY_NORMAL], AABB(Vector3.ONE * -2.0, Vector3.ONE * 4.0), 0.03)
+	check_eq(_points(ball), 26, "ball: a cube-sphere cage of 26 points")
+	var sh: Mesh = CosmosWalker.shield_mesh()
+	check(absf(_aabb(sh).size.x - 2.0) < 0.05, "walker shield: radius 1 %s" % _aabb(sh))
 
 
 func test_solar_storm() -> void:
 	var noise := ImageTexture3D.new()
-	var p := _both(func() -> Node3D: return SolarStormLook.build(0, {"noise": noise}))
-	_same([(p[0].get_node("Stream") as GPUParticles3D).draw_pass_1, (p[1].get_node("Stream") as GPUParticles3D).draw_pass_1], "solar stream", 0.001)
-	check(p[1].get_node("Stream") is GPUParticles3D and p[1].get_node("Glints") is GPUParticles3D, "storm: the particles stay particles")
-	check_eq(FX.check(p[1].get_meta("ec_model")), "", "storm: the model valid")
-	p[0].free()
-	p[1].free()
-
-
-func test_switch_off_is_the_old() -> void:
-	FX.set_on(false)
-	check(load(SPELL).call("dome_mesh") is SphereMesh, "off: the dome a SphereMesh")
-	var star := StarLook.build(0, {})
-	check((star.get_node("Body") as MeshInstance3D).mesh is SphereMesh and (star.get_node("Halo") as MeshInstance3D).mesh is QuadMesh, "off: the star as before")
-	star.free()
-	check(FloraLods.impostor_arrays()[Mesh.ARRAY_TEX_UV2] != null, "off: the impostor arrays")
+	var n: Node3D = SolarStormLook.build(0, {"noise": noise})
+	_same((n.get_node("Stream") as GPUParticles3D).draw_pass_1, "solar stream", [])
+	check(n.get_node("Stream") is GPUParticles3D and n.get_node("Glints") is GPUParticles3D, "storm: the particles stay particles")
+	check_eq(FX.check(n.get_meta("ec_model")), "", "storm: the model valid")
+	n.free()
 
 
 func test_timings() -> void:
-	FX.set_on(true)
 	var L: GDScript = load(SPELL)
 	var rng := RandomNumberGenerator.new()
 	var t := Time.get_ticks_usec()

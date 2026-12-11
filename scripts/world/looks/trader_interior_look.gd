@@ -20,7 +20,7 @@ extends RefCounted
 
 ## Its properties are the ship's (EmpireHulls: its hull, its parts, what the rooms need of it - one set for the
 ## two: what's changed on the ship is changed in here, and back) and its own below (PROPS).
-## As ECurve quad cages (station_ec.gd - track D2) when SEC.on(): the shell "body", each room's furniture a layer of its
+## As ECurve quad cages (station_ec.gd - track S2, always): the shell "body", each room's furniture a layer of its
 ## own ("part:rooms#<room><deck>_<n>"; the mesh's meta "ec_model"); the layout - rooms, walls, blocks, doors - the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PROPS_FROM := "res://scripts/world/models/empire_hulls.gd"
