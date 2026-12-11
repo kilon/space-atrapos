@@ -1,0 +1,303 @@
+{
+ "id": "0079",
+ "title": "Ships and towns open in Morpheas again",
+ "date": "2026-12-11",
+ "summary": "Morpheas opens ships and towns properly again. A ship could come up as an empty scene: its editable objects were made into the very collection Morpheas then cleared away, and the next build was held back for good. Now the ship always opens with all its objects, switching ships or changing a setting rebuilds it, and each empire's ship wears its own paint and emblem instead of the Minoan one. Towns failed on every staircase when Morpheas built them; a village now builds whole.",
+ "steps": [
+  {
+   "title": "Morpheas: ships no longer open empty; towns build again",
+   "text": "Asked: the user's playtest showed nothing in Morpheas on the Minoan Fighter (\"why it displays nothing\"), then froze while Morpheas built a town.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: SHIPS NO LONGER OPEN EMPTY; TOWNS BUILD...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "build_kit.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "2 files changed: morpheas.gd, build_kit.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "build_kit.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "2 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "2 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: ships no longer open empty; towns build again.",
+    "hunks": [
+     {
+      "diff": "@@ -1517,7 +1517,15 @@ func _cage_after_build\n \tvar ct: Variant = ed.get(\"curve_tools\")\n \tif ct != null and ct.get(\"ec_edit\"):\n \t\tct.set_edit_mode(false)\n-\tMC.replace(ed, MC.design({\"emp\": emp, \"params\": params})[\"ecm\"], title)\n+\t# (the build's own collection may carry an ECM root's mark (after_rebuild built the look's model into it): the cages\n+\t# must go into a root of their own - else they're made into the collection drop_old_parts takes out next, and the\n+\t# scene is left empty. 2026-12-11)\n+\tif is_instance_valid(view.root) and view.root.has_meta(\"ec_model\"):\n+\t\tview.root.remove_meta(\"ec_model\")\n+\tvar er: Node3D = (load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\") as GDScript).call(\"ensure_root\", ed)\n+\tif er:\n+\t\ter.set_meta(\"ec_palette\", emp if str(emp) != \"\" else \"minoa\")   # (the empire's paint - a fresh root had none: Minoan)\n+\tMC.replace(ed,MC.design({\"emp\": emp, \"params\": params})[\"ecm\"], title)\n \tdrop_old_parts()\n \ted._fill_parts()\n \ted.view.request()",
+      "added": 9,
+      "removed": 1,
+      "title": "func _cage_after_build",
+      "note": "+9 -1 lines."
+     },
+     {
+      "diff": "@@ -1984,6 +1992,13 @@ func drop_old_parts\n \t\t\tn += c.find_children(\"*\", \"MeshInstance3D\", true, false).size()\n \t\t\tm.remove_child(c)\n \t\t\tc.queue_free()\n+\t# (an empty collection put back for the next build: without one the view isn't placed, and a build coming in after -\n+\t# the asset just picked, a knob changed - was held back for good: the scene stayed empty. 2026-12-11)\n+\tif view and view.place_in(m) and is_instance_valid(view.root):\n+\t\tview.root.set_meta(MorpheasView.BASE_META, view.base_info.duplicate(true))\n+\t\tview.parts.clear()\n+\t\tif not _held.is_empty():\n+\t\t\tshow_held.call_deferred()   # (one held back already: in now)\n \treturn n\n \n ",
+      "added": 7,
+      "removed": 0,
+      "title": "func drop_old_parts",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 16,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/build/build_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: ships no longer open empty; towns build again.",
+    "hunks": [
+     {
+      "diff": "@@ -554,7 +554,7 @@ static func emit\n \n ## (Split) What's drawn next is the piece's own piece `name` (\"walls#window-frame\"), joined to the piece at `at`\n ## (out along `dir`); \"\" - the piece itself again. Not split: nothing.\n-static func _sub(lb: CosmosTown.Builder, name: String, at := Vector3.ZERO, dir := Vector3.UP) -> void:\n+static func _sub(lb: Variant, name: String, at := Vector3.ZERO, dir := Vector3.UP) -> void:\n \tif not lb.split:\n \t\treturn\n \tif name == \"\":",
+      "added": 1,
+      "removed": 1,
+      "title": "static func emit",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -569,7 +569,7 @@ static func _sub\n \n ## A piece's faces (`lb`, its own frame: `y` its anchor's height) as its kind's properties shape them all over -\n ## the walls' height, thickness and length, the roofs' span, the furniture's size; their paints. None moved: untouched.\n-static func _reshape(lb: CosmosTown.Builder, id: String, y: float) -> void:\n+static func _reshape(lb: Variant, id: String, y: float) -> void:\n \tvar kind: String = KIND_OF.get(str(info(id).get(\"cat\", \"\")), \"\")\n \tvar sc := Vector3.ONE\n \tvar paints: Array = []   # [[from slots], paint row]",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _sub",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -591,7 +591,7 @@ static func _reshape\n \tif sc != Vector3.ONE:\n \t\tvar nb := Basis.from_scale(sc).inverse().transposed()\n \t\tfor i in lb.verts.size():\n-\t\t\tvar v := lb.verts[i]\n+\t\t\tvar v: Vector3 = lb.verts[i]\n \t\t\tlb.verts[i] = Vector3(v.x * sc.x, y + (v.y - y) * sc.y, v.z * sc.z)\n \t\t\tlb.norms[i] = (nb * lb.norms[i]).normalized()\n \tfor pr: Array in paints:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _reshape",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -601,9 +601,9 @@ static func _reshape\n \n \n ## Faces of `lb` in any of `from` (palette slots) painted slot `to`.\n-static func _paint(lb: CosmosTown.Builder, from: Array, to: int) -> void:\n+static func _paint(lb: Variant, from: Array, to: int) -> void:\n \tfor i in lb.cols.size():\n-\t\tvar c := lb.cols[i]\n+\t\tvar c: Color = lb.cols[i]\n \t\tif roundi(c.r * 255.0) in from:\n \t\t\tlb.cols[i] = Color(to / 255.0, c.g, c.b, c.a)\n ",
+      "added": 2,
+      "removed": 2,
+      "title": "static func _reshape",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -668,7 +668,7 @@ static func slots\n \t\t\"floor\": PALE, \"roof\": JAR if tiled else ROOF, \"post\": STONE, \"metal\": TRIM}\n \n \n-static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: String, pc: Dictionary, res: Dictionary) -> void:\n+static func _piece(lb: Variant, id: String, y: float, m: int, s: String, pc: Dictionary, res: Dictionary) -> void:\n \tvar S := slots(m, s)\n \tvar sol: Array = res[\"solids\"]\n \tvar t := WALL_T * 0.5",
+      "added": 1,
+      "removed": 1,
+      "title": "static func slots",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -930,7 +930,7 @@ static func _piece\n \t\t\tres[\"uses\"].append([\"chest\", Vector3(0, y, w.z + 0.6)])\n \t\t\"bed\":\n \t\t\tvar fs: int = WOOD if m != 3 else TRIM\n-\t\t\tvar bv := lb.verts.size()\n+\t\t\tvar bv: int = lb.verts.size()\n \t\t\tlb.box(Vector3(-0.55, y + 0.25, -1.05), Vector3(0.55, y + 0.45, 1.05), fs, false)\n \t\t\tfor k in 4:\n \t\t\t\tvar q := Vector3(0.5 * (1 if k % 2 else -1), y, 1.0 * (1 if k < 2 else -1))",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _piece",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -986,7 +986,7 @@ ## A wall's body with its openings \n ## A wall's body with its openings (`holes`: x along it, y up from its foot),\n ## its base course, frieze band and cornice (the tier's and style's) - broken\n ## at the openings. What's solid of it: its body's blocks.\n-static func wall(lb: CosmosTown.Builder, y: float, m: int, s: String, holes: Array, h := H) -> Array:\n+static func wall(lb: Variant, y: float, m: int, s: String, holes: Array, h := H) -> Array:\n \tvar S := slots(m, s)\n \tvar L := CELL - WALL_T - 0.04\n \tvar t := WALL_T * 0.5",
+      "added": 1,
+      "removed": 1,
+      "title": "## A wall's body with its openings",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1011,7 +1011,7 @@ static func wall\n \n \n ## The box x0..x1, ya..yb, z0..z1 less the openings (`holes`, y from `ya`): as few blocks as it takes.\n-static func holed(lb: CosmosTown.Builder, x0: float, x1: float, ya: float, yb: float, z0: float, z1: float, holes: Array, slot: int) -> Array:\n+static func holed(lb: Variant, x0: float, x1: float, ya: float, yb: float, z0: float, z1: float, holes: Array, slot: int) -> Array:\n \tvar xs := [x0, x1]\n \tfor hole: Rect2 in holes:\n \t\tfor x in [hole.position.x, hole.end.x]:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func wall",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1044,7 +1044,7 @@ static func holed\n \n \n ## A band along a wall (y0..y1, out `o` either side), stopped 2 cm short of the openings it meets.\n-static func strip(lb: CosmosTown.Builder, x0: float, x1: float, y0: float, y1: float, o: float, holes: Array, slot: int, foot: float) -> void:\n+static func strip(lb: Variant, x0: float, x1: float, y0: float, y1: float, o: float, holes: Array, slot: int, foot: float) -> void:\n \tvar runs := [[x0 - 0.01, x1 + 0.01]]\n \tfor hole: Rect2 in holes:\n \t\tif foot + hole.end.y <= y0 or foot + hole.position.y >= y1:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func holed",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1067,7 +1067,7 @@ static func strip\n \n ## An opening's frame: its jambs (inside the opening: no face on a wall's\n ## face), lintel, a window's sill; Mycenae's relieving triangle over a door.\n-static func _frame(lb: CosmosTown.Builder, y: float, hole: Rect2, m: int, s: String, S: Dictionary, id: String) -> void:\n+static func _frame(lb: Variant, y: float, hole: Rect2, m: int, s: String, S: Dictionary, id: String) -> void:\n \tvar t := WALL_T * 0.5 + 0.04\n \tvar f: int = S[\"frame\"]\n \tvar x0 := hole.position.x",
+      "added": 1,
+      "removed": 1,
+      "title": "static func strip",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1091,7 +1091,7 @@ static func _frame\n \n \n ## Round a plate's outline (out `o`), y0..y1: a band (a kerb, a rim).\n-static func _rim(lb: CosmosTown.Builder, poly: PackedVector2Array, y0: float, y1: float, o: float, slot: int) -> void:\n+static func _rim(lb: Variant, poly: PackedVector2Array, y0: float, y1: float, o: float, slot: int) -> void:\n \tvar c := Vector2.ZERO\n \tfor q in poly:\n \t\tc += q",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _frame",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1112,7 +1112,7 @@ static func _rim\n \n \n ## A block standing on outline `poly` (convex), y0..y1: its top, its sides (and its foot, `foot`).\n-static func prism(lb: CosmosTown.Builder, poly: PackedVector2Array, y0: float, y1: float, slot: int, foot := true) -> void:\n+static func prism(lb: Variant, poly: PackedVector2Array, y0: float, y1: float, slot: int, foot := true) -> void:\n \tvar col := Color(slot / 255.0, lb.rng.randf(), fposmod(y0, 8.0) / 8.0)\n \tvar c := Vector2.ZERO\n \tfor q in poly:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _rim",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1144,7 +1144,7 @@ static func _poly_solid\n \n \n ## A square beam from `a` to `b` (its section w x h, level or sloping).\n-static func _beam_between(lb: CosmosTown.Builder, a: Vector3, b: Vector3, w: float, h: float, slot: int) -> void:\n+static func _beam_between(lb: Variant, a: Vector3, b: Vector3, w: float, h: float, slot: int) -> void:\n \tvar d := (b - a).normalized()\n \tvar side := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized() * (w * 0.5)\n \tvar up := side.cross(d).normalized() * (h * 0.5)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _poly_solid",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1161,12 +1161,12 @@ static func _beam_between\n \tlb.quad(e[0], e[1], e[2], e[3], d, col)\n \n \n-static func _rail(lb: CosmosTown.Builder, a: Vector3, b: Vector3, r: float, slot: int) -> void:\n+static func _rail(lb: Variant, a: Vector3, b: Vector3, r: float, slot: int) -> void:\n \tlb.tube([a, b], [r, r], 6, slot)\n \n \n ## A ladder: two rails and rungs, its foot at `at`, up to `top`.\n-static func _ladder(lb: CosmosTown.Builder, at: Vector3, top: float, m: int, S: Dictionary, wide := 1.0, rungs := 1.0) -> void:\n+static func _ladder(lb: Variant, at: Vector3, top: float, m: int, S: Dictionary, wide := 1.0, rungs := 1.0) -> void:\n \tvar slot: int = S[\"metal\"] if m >= 2 else WOOD\n \tvar hw := 0.26 * wide\n \tfor sx: float in [-hw, hw]:",
+      "added": 2,
+      "removed": 2,
+      "title": "static func _beam_between",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -1180,7 +1180,7 @@ ## A pillar on `at`, `h` tall: the style's column in stone \n ## A pillar on `at`, `h` tall: the style's column in stone (CosmosTown's -\n ## Minoan, Doric, Ionic, a Cycladic pier), a squared post in timber, a white\n ## column in marble, a bronze shaft.\n-static func _pillar(lb: CosmosTown.Builder, at: Vector3, h: float, m: int, s: String, S: Dictionary, k := 1.0) -> void:\n+static func _pillar(lb: Variant, at: Vector3, h: float, m: int, s: String, S: Dictionary, k := 1.0) -> void:\n \tmatch m:\n \t\t0:\n \t\t\tlb.box(at + Vector3(-0.17, 0, -0.17) * k, at + Vector3(0.17 * k, h - 0.3, 0.17 * k), WOOD, false)",
+      "added": 1,
+      "removed": 1,
+      "title": "## A pillar on `at`, `h` tall: the style's column in stone",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1212,7 +1212,7 @@ ## the walls) - sloped \n ## the walls) - sloped (rising along +z), a hip (two slopes rising to the +x +z\n ## corner), a valley (falling to the -x -z corner), a pyramid (four slopes to its\n ## middle), a triangle's (three) - eaves trimmed; what's solid: its slopes as planes.\n-static func _roof(lb: CosmosTown.Builder, id: String, y: float, m: int, s: String, S: Dictionary, sol: Array) -> void:\n+static func _roof(lb: Variant, id: String, y: float, m: int, s: String, S: Dictionary, sol: Array) -> void:\n \tvar h := CELL * 0.5\n \tvar k := RISE / CELL\n \tvar th := 0.18 * float(lb.pv(\"roof_thickness\", 1.0))",
+      "added": 1,
+      "removed": 1,
+      "title": "## the walls) - sloped",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1320,7 +1320,7 @@ static func _h_at\n \n ## A floor with a hatch: the slab round a 1.5 m opening, the lid (it swings\n ## up), a ladder down to the floor under it - climbed by walking into it.\n-static func _hatch(lb: CosmosTown.Builder, y: float, m: int, S: Dictionary, res: Dictionary) -> void:\n+static func _hatch(lb: Variant, y: float, m: int, S: Dictionary, res: Dictionary) -> void:\n \tvar h := CELL * 0.5 * float(lb.pv(\"plate_size\", 1.0))\n \tvar hs := float(lb.pv(\"hatch_size\", 1.0))\n \tvar x0 := 1.0 - 0.75 * hs",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _h_at",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1400,7 +1400,7 @@ static func _gate_leaves\n \n ## A run of fence from x0 to x1: posts and rails (timber), a dry-stone wall\n ## (stone), a marble balustrade's plain cousin, bronze railings.\n-static func _fence(lb: CosmosTown.Builder, y: float, x0: float, x1: float, m: int, S: Dictionary, sol: Array) -> void:\n+static func _fence(lb: Variant, y: float, x0: float, x1: float, m: int, S: Dictionary, sol: Array) -> void:\n \tif x1 - x0 < 0.1:\n \t\treturn\n \tmatch m:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _gate_leaves",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 20,
+    "removed": 20
+   }
+  ]
+ }
+}

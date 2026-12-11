@@ -554,7 +554,7 @@ static func emit(out, pc: Dictionary, at_origin := false, leaves := true) -> Dic
 
 ## (Split) What's drawn next is the piece's own piece `name` ("walls#window-frame"), joined to the piece at `at`
 ## (out along `dir`); "" - the piece itself again. Not split: nothing.
-static func _sub(lb: CosmosTown.Builder, name: String, at := Vector3.ZERO, dir := Vector3.UP) -> void:
+static func _sub(lb: Variant, name: String, at := Vector3.ZERO, dir := Vector3.UP) -> void:
 	if not lb.split:
 		return
 	if name == "":
@@ -569,7 +569,7 @@ static func _sub(lb: CosmosTown.Builder, name: String, at := Vector3.ZERO, dir :
 
 ## A piece's faces (`lb`, its own frame: `y` its anchor's height) as its kind's properties shape them all over -
 ## the walls' height, thickness and length, the roofs' span, the furniture's size; their paints. None moved: untouched.
-static func _reshape(lb: CosmosTown.Builder, id: String, y: float) -> void:
+static func _reshape(lb: Variant, id: String, y: float) -> void:
 	var kind: String = KIND_OF.get(str(info(id).get("cat", "")), "")
 	var sc := Vector3.ONE
 	var paints: Array = []   # [[from slots], paint row]
@@ -591,7 +591,7 @@ static func _reshape(lb: CosmosTown.Builder, id: String, y: float) -> void:
 	if sc != Vector3.ONE:
 		var nb := Basis.from_scale(sc).inverse().transposed()
 		for i in lb.verts.size():
-			var v := lb.verts[i]
+			var v: Vector3 = lb.verts[i]
 			lb.verts[i] = Vector3(v.x * sc.x, y + (v.y - y) * sc.y, v.z * sc.z)
 			lb.norms[i] = (nb * lb.norms[i]).normalized()
 	for pr: Array in paints:
@@ -601,9 +601,9 @@ static func _reshape(lb: CosmosTown.Builder, id: String, y: float) -> void:
 
 
 ## Faces of `lb` in any of `from` (palette slots) painted slot `to`.
-static func _paint(lb: CosmosTown.Builder, from: Array, to: int) -> void:
+static func _paint(lb: Variant, from: Array, to: int) -> void:
 	for i in lb.cols.size():
-		var c := lb.cols[i]
+		var c: Color = lb.cols[i]
 		if roundi(c.r * 255.0) in from:
 			lb.cols[i] = Color(to / 255.0, c.g, c.b, c.a)
 
@@ -668,7 +668,7 @@ static func slots(m: int, s := "minoa") -> Dictionary:
 		"floor": PALE, "roof": JAR if tiled else ROOF, "post": STONE, "metal": TRIM}
 
 
-static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: String, pc: Dictionary, res: Dictionary) -> void:
+static func _piece(lb: Variant, id: String, y: float, m: int, s: String, pc: Dictionary, res: Dictionary) -> void:
 	var S := slots(m, s)
 	var sol: Array = res["solids"]
 	var t := WALL_T * 0.5
@@ -930,7 +930,7 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 			res["uses"].append(["chest", Vector3(0, y, w.z + 0.6)])
 		"bed":
 			var fs: int = WOOD if m != 3 else TRIM
-			var bv := lb.verts.size()
+			var bv: int = lb.verts.size()
 			lb.box(Vector3(-0.55, y + 0.25, -1.05), Vector3(0.55, y + 0.45, 1.05), fs, false)
 			for k in 4:
 				var q := Vector3(0.5 * (1 if k % 2 else -1), y, 1.0 * (1 if k < 2 else -1))
@@ -986,7 +986,7 @@ static func _piece(lb: CosmosTown.Builder, id: String, y: float, m: int, s: Stri
 ## A wall's body with its openings (`holes`: x along it, y up from its foot),
 ## its base course, frieze band and cornice (the tier's and style's) - broken
 ## at the openings. What's solid of it: its body's blocks.
-static func wall(lb: CosmosTown.Builder, y: float, m: int, s: String, holes: Array, h := H) -> Array:
+static func wall(lb: Variant, y: float, m: int, s: String, holes: Array, h := H) -> Array:
 	var S := slots(m, s)
 	var L := CELL - WALL_T - 0.04
 	var t := WALL_T * 0.5
@@ -1011,7 +1011,7 @@ static func wall(lb: CosmosTown.Builder, y: float, m: int, s: String, holes: Arr
 
 
 ## The box x0..x1, ya..yb, z0..z1 less the openings (`holes`, y from `ya`): as few blocks as it takes.
-static func holed(lb: CosmosTown.Builder, x0: float, x1: float, ya: float, yb: float, z0: float, z1: float, holes: Array, slot: int) -> Array:
+static func holed(lb: Variant, x0: float, x1: float, ya: float, yb: float, z0: float, z1: float, holes: Array, slot: int) -> Array:
 	var xs := [x0, x1]
 	for hole: Rect2 in holes:
 		for x in [hole.position.x, hole.end.x]:
@@ -1044,7 +1044,7 @@ static func holed(lb: CosmosTown.Builder, x0: float, x1: float, ya: float, yb: f
 
 
 ## A band along a wall (y0..y1, out `o` either side), stopped 2 cm short of the openings it meets.
-static func strip(lb: CosmosTown.Builder, x0: float, x1: float, y0: float, y1: float, o: float, holes: Array, slot: int, foot: float) -> void:
+static func strip(lb: Variant, x0: float, x1: float, y0: float, y1: float, o: float, holes: Array, slot: int, foot: float) -> void:
 	var runs := [[x0 - 0.01, x1 + 0.01]]
 	for hole: Rect2 in holes:
 		if foot + hole.end.y <= y0 or foot + hole.position.y >= y1:
@@ -1067,7 +1067,7 @@ static func strip(lb: CosmosTown.Builder, x0: float, x1: float, y0: float, y1: f
 
 ## An opening's frame: its jambs (inside the opening: no face on a wall's
 ## face), lintel, a window's sill; Mycenae's relieving triangle over a door.
-static func _frame(lb: CosmosTown.Builder, y: float, hole: Rect2, m: int, s: String, S: Dictionary, id: String) -> void:
+static func _frame(lb: Variant, y: float, hole: Rect2, m: int, s: String, S: Dictionary, id: String) -> void:
 	var t := WALL_T * 0.5 + 0.04
 	var f: int = S["frame"]
 	var x0 := hole.position.x
@@ -1091,7 +1091,7 @@ static func _frame(lb: CosmosTown.Builder, y: float, hole: Rect2, m: int, s: Str
 
 
 ## Round a plate's outline (out `o`), y0..y1: a band (a kerb, a rim).
-static func _rim(lb: CosmosTown.Builder, poly: PackedVector2Array, y0: float, y1: float, o: float, slot: int) -> void:
+static func _rim(lb: Variant, poly: PackedVector2Array, y0: float, y1: float, o: float, slot: int) -> void:
 	var c := Vector2.ZERO
 	for q in poly:
 		c += q
@@ -1112,7 +1112,7 @@ static func _rim(lb: CosmosTown.Builder, poly: PackedVector2Array, y0: float, y1
 
 
 ## A block standing on outline `poly` (convex), y0..y1: its top, its sides (and its foot, `foot`).
-static func prism(lb: CosmosTown.Builder, poly: PackedVector2Array, y0: float, y1: float, slot: int, foot := true) -> void:
+static func prism(lb: Variant, poly: PackedVector2Array, y0: float, y1: float, slot: int, foot := true) -> void:
 	var col := Color(slot / 255.0, lb.rng.randf(), fposmod(y0, 8.0) / 8.0)
 	var c := Vector2.ZERO
 	for q in poly:
@@ -1144,7 +1144,7 @@ static func _poly_solid(poly: PackedVector2Array, y0: float, y1: float):
 
 
 ## A square beam from `a` to `b` (its section w x h, level or sloping).
-static func _beam_between(lb: CosmosTown.Builder, a: Vector3, b: Vector3, w: float, h: float, slot: int) -> void:
+static func _beam_between(lb: Variant, a: Vector3, b: Vector3, w: float, h: float, slot: int) -> void:
 	var d := (b - a).normalized()
 	var side := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized() * (w * 0.5)
 	var up := side.cross(d).normalized() * (h * 0.5)
@@ -1161,12 +1161,12 @@ static func _beam_between(lb: CosmosTown.Builder, a: Vector3, b: Vector3, w: flo
 	lb.quad(e[0], e[1], e[2], e[3], d, col)
 
 
-static func _rail(lb: CosmosTown.Builder, a: Vector3, b: Vector3, r: float, slot: int) -> void:
+static func _rail(lb: Variant, a: Vector3, b: Vector3, r: float, slot: int) -> void:
 	lb.tube([a, b], [r, r], 6, slot)
 
 
 ## A ladder: two rails and rungs, its foot at `at`, up to `top`.
-static func _ladder(lb: CosmosTown.Builder, at: Vector3, top: float, m: int, S: Dictionary, wide := 1.0, rungs := 1.0) -> void:
+static func _ladder(lb: Variant, at: Vector3, top: float, m: int, S: Dictionary, wide := 1.0, rungs := 1.0) -> void:
 	var slot: int = S["metal"] if m >= 2 else WOOD
 	var hw := 0.26 * wide
 	for sx: float in [-hw, hw]:
@@ -1180,7 +1180,7 @@ static func _ladder(lb: CosmosTown.Builder, at: Vector3, top: float, m: int, S: 
 ## A pillar on `at`, `h` tall: the style's column in stone (CosmosTown's -
 ## Minoan, Doric, Ionic, a Cycladic pier), a squared post in timber, a white
 ## column in marble, a bronze shaft.
-static func _pillar(lb: CosmosTown.Builder, at: Vector3, h: float, m: int, s: String, S: Dictionary, k := 1.0) -> void:
+static func _pillar(lb: Variant, at: Vector3, h: float, m: int, s: String, S: Dictionary, k := 1.0) -> void:
 	match m:
 		0:
 			lb.box(at + Vector3(-0.17, 0, -0.17) * k, at + Vector3(0.17 * k, h - 0.3, 0.17 * k), WOOD, false)
@@ -1212,7 +1212,7 @@ static func post(lb, at: Vector3, h: float, m: int, s: String) -> Array:
 ## the walls) - sloped (rising along +z), a hip (two slopes rising to the +x +z
 ## corner), a valley (falling to the -x -z corner), a pyramid (four slopes to its
 ## middle), a triangle's (three) - eaves trimmed; what's solid: its slopes as planes.
-static func _roof(lb: CosmosTown.Builder, id: String, y: float, m: int, s: String, S: Dictionary, sol: Array) -> void:
+static func _roof(lb: Variant, id: String, y: float, m: int, s: String, S: Dictionary, sol: Array) -> void:
 	var h := CELL * 0.5
 	var k := RISE / CELL
 	var th := 0.18 * float(lb.pv("roof_thickness", 1.0))
@@ -1320,7 +1320,7 @@ static func _h_at(tris: Array, q: Vector2) -> float:
 
 ## A floor with a hatch: the slab round a 1.5 m opening, the lid (it swings
 ## up), a ladder down to the floor under it - climbed by walking into it.
-static func _hatch(lb: CosmosTown.Builder, y: float, m: int, S: Dictionary, res: Dictionary) -> void:
+static func _hatch(lb: Variant, y: float, m: int, S: Dictionary, res: Dictionary) -> void:
 	var h := CELL * 0.5 * float(lb.pv("plate_size", 1.0))
 	var hs := float(lb.pv("hatch_size", 1.0))
 	var x0 := 1.0 - 0.75 * hs
@@ -1400,7 +1400,7 @@ static func _gate_leaves(y: float, m: int, s: String, res: Dictionary) -> void:
 
 ## A run of fence from x0 to x1: posts and rails (timber), a dry-stone wall
 ## (stone), a marble balustrade's plain cousin, bronze railings.
-static func _fence(lb: CosmosTown.Builder, y: float, x0: float, x1: float, m: int, S: Dictionary, sol: Array) -> void:
+static func _fence(lb: Variant, y: float, x0: float, x1: float, m: int, S: Dictionary, sol: Array) -> void:
 	if x1 - x0 < 0.1:
 		return
 	match m:

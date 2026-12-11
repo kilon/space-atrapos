@@ -1517,7 +1517,15 @@ func _cage_after_build(_root: Node3D) -> void:
 	var ct: Variant = ed.get("curve_tools")
 	if ct != null and ct.get("ec_edit"):
 		ct.set_edit_mode(false)
-	MC.replace(ed, MC.design({"emp": emp, "params": params})["ecm"], title)
+	# (the build's own collection may carry an ECM root's mark (after_rebuild built the look's model into it): the cages
+	# must go into a root of their own - else they're made into the collection drop_old_parts takes out next, and the
+	# scene is left empty. 2026-12-11)
+	if is_instance_valid(view.root) and view.root.has_meta("ec_model"):
+		view.root.remove_meta("ec_model")
+	var er: Node3D = (load("res://scripts/editor/morpheas/morpheas_ecm.gd") as GDScript).call("ensure_root", ed)
+	if er:
+		er.set_meta("ec_palette", emp if str(emp) != "" else "minoa")   # (the empire's paint - a fresh root had none: Minoan)
+	MC.replace(ed,MC.design({"emp": emp, "params": params})["ecm"], title)
 	drop_old_parts()
 	ed._fill_parts()
 	ed.view.request()
@@ -1984,6 +1992,13 @@ func drop_old_parts() -> int:
 			n += c.find_children("*", "MeshInstance3D", true, false).size()
 			m.remove_child(c)
 			c.queue_free()
+	# (an empty collection put back for the next build: without one the view isn't placed, and a build coming in after -
+	# the asset just picked, a knob changed - was held back for good: the scene stayed empty. 2026-12-11)
+	if view and view.place_in(m) and is_instance_valid(view.root):
+		view.root.set_meta(MorpheasView.BASE_META, view.base_info.duplicate(true))
+		view.parts.clear()
+		if not _held.is_empty():
+			show_held.call_deferred()   # (one held back already: in now)
 	return n
 
 
