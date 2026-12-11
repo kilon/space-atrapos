@@ -3,7 +3,7 @@
  "id": "0.34",
  "title": "Ships of spline cages, one state an edge",
  "date": "2026-12-10",
- "summary": "Version 0.34 follows version 0.33. It starts with ships of spline cages, one state an edge (patch 0073). Then every asset made of spline cages (patch 0074). Then pick it in the game, edit it in Morpheas (patch 0075). Then every living thing rigged for editing (patch 0076). Then what you key is what plays (patch 0077). Then everything that moves, in the animator (patch 0078). Then ships and towns open in Morpheas again (patch 0079).",
+ "summary": "Version 0.34 follows version 0.33. It starts with ships of spline cages, one state an edge (patch 0073). Then every asset made of spline cages (patch 0074). Then pick it in the game, edit it in Morpheas (patch 0075). Then every living thing rigged for editing (patch 0076). Then what you key is what plays (patch 0077). Then everything that moves, in the animator (patch 0078). Then ships and towns open in Morpheas again (patch 0079). Then live updates no longer freeze Morpheas (patch 0080).",
  "patches": [
   "0073",
   "0074",
@@ -11,7 +11,8 @@
   "0076",
   "0077",
   "0078",
-  "0079"
+  "0079",
+  "0080"
  ],
  "steps": [
   {
@@ -504,6 +505,58 @@
       190
      ],
      "text": "Morpheas: ships no longer open emp",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The files",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "By the numbers",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    }
+   ]
+  },
+  {
+   "patch": "0080",
+   "title": "Patch 0080 - Live updates no longer freeze Morpheas",
+   "text": "A live update of the game's code could freeze the whole game while Morpheas was building something, such as a town: the update made the game wait on Morpheas's background build, and when that build needed the game in turn, both waited forever. Now the update waits its turn instead: it is put off until Morpheas's builds, its asset index and its searches are done, and nothing is ever blocked.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0080\nLive updates no longer freeze Morpheas",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Live reload no longer waits on Mor",
      "color": "cyan",
      "size": 15,
      "delay": 0.3

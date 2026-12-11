@@ -1,0 +1,135 @@
+{
+ "id": "0080",
+ "title": "Live updates no longer freeze Morpheas",
+ "date": "2026-12-11",
+ "summary": "A live update of the game's code could freeze the whole game while Morpheas was building something, such as a town: the update made the game wait on Morpheas's background build, and when that build needed the game in turn, both waited forever. Now the update waits its turn instead: it is put off until Morpheas's builds, its asset index and its searches are done, and nothing is ever blocked.",
+ "steps": [
+  {
+   "title": "Live reload no longer waits on Morpheas's builds on the main thread",
+   "text": "Asked: the user's playtest froze completely, twice (the main thread stuck on a lock, no CPU, the workers idle), while Morpheas built towns and scripts were being reloaded live.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "LIVE RELOAD NO LONGER WAITS ON MORPHEAS'S BUILDS...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "1 files changed: morpheas.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "1 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "1 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Live reload no longer waits on Morpheas's builds on the main thread.",
+    "hunks": [
+     {
+      "diff": "@@ -161,6 +161,20 @@ func _ensure_index\n \n \n var _index_started := false\n+\n+\n+## (LiveLink, before a hot reload) Work on the workers: LiveLink puts the reload off till it's done (no blocking wait on\n+## the main thread - a build that needed the main thread meanwhile froze the playtest twice, 2026-12-11).\n+func live_busy() -> bool:\n+\tfor t in [_task, _index_task, _find_task, recipe._task if recipe else -1]:\n+\t\tif int(t) >= 0 and not WorkerThreadPool.is_task_completed(int(t)):\n+\t\t\treturn true\n+\tvar ct = model.ed.curve_tools if model and model.ed else null\n+\tif ct:\n+\t\tfor j in ct.get_meta(\"convert_running\", []):\n+\t\t\tif not WorkerThreadPool.is_task_completed(int(j[0])):\n+\t\t\t\treturn true\n+\treturn false\n \n \n ## (LiveLink, before it hot reloads scripts) Its work on worker threads finished first: a script's code changed under a",
+      "added": 14,
+      "removed": 0,
+      "title": "func _ensure_index",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 0
+   }
+  ]
+ }
+}

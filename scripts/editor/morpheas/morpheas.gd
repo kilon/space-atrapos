@@ -163,6 +163,20 @@ func _ensure_index() -> void:
 var _index_started := false
 
 
+## (LiveLink, before a hot reload) Work on the workers: LiveLink puts the reload off till it's done (no blocking wait on
+## the main thread - a build that needed the main thread meanwhile froze the playtest twice, 2026-12-11).
+func live_busy() -> bool:
+	for t in [_task, _index_task, _find_task, recipe._task if recipe else -1]:
+		if int(t) >= 0 and not WorkerThreadPool.is_task_completed(int(t)):
+			return true
+	var ct = model.ed.curve_tools if model and model.ed else null
+	if ct:
+		for j in ct.get_meta("convert_running", []):
+			if not WorkerThreadPool.is_task_completed(int(j[0])):
+				return true
+	return false
+
+
 ## (LiveLink, before it hot reloads scripts) Its work on worker threads finished first: a script's code changed under a
 ## lambda still running on a worker corrupts memory (it crashed playtests). Its results let go - a build cut short is
 ## made again.
