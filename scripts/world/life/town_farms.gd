@@ -23,7 +23,7 @@ extends Node
 const SELF := "res://scripts/world/life/town_farms.gd"
 const SITE := "res://scripts/world/life/farm_site.gd"
 const FF := preload("res://scripts/world/life/farm_freight.gd")
-const VERSION := 4              # (its plan's: a farm built from an older one is made again - live; 3: busier; 4: freight)
+const VERSION := 9              # (its plan's: a farm built from an older one is made again - live; 3: busier; 4: freight; 5: 2 m ground cells; 6: UVs from each field's corner; 7: blades of grass on the green rows; 8: every crop real plants in rows, olives in leaf; 9: plants, walls, hedges, olives on the LOD chain)
 const NEAR := 2600.0            # m from the city: its farmland made (seen from the air)
 const FAR := 3200.0             # ...let go past this
 ## The rings: the first starts RING0 m past the city's reach (its site's r: its streets, its levelled ground blended

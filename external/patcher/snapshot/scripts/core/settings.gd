@@ -137,6 +137,43 @@ func apply_antialias() -> void:
 	vp.use_taa = antialias == "taa"
 
 
+## Shadows: how detailed and steady the sun's and the lamps' shadows are. Each level: the sun's shadow map (px), its
+## soft filter, its cascades (more: sharper near you, less swimming as you move), how far they reach on foot and
+## flying (m), the cascades blended (no seam where one hands over), the lamps' shadow atlas (px). Applies at once.
+## (Kept in a meta - live code: no new variable on the running Settings.)
+const SHADOWS := [["off", "Off"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]]
+const SHADOWS_DEFAULT := "medium"
+const SHADOW_SPECS := {
+	"off": {"on": false, "atlas": 1024, "filter": RenderingServer.SHADOW_QUALITY_HARD, "splits": 1, "foot": 100.0, "fly": 600.0, "blend": false, "lamps": 1024},
+	"low": {"on": true, "atlas": 2048, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "splits": 2, "foot": 100.0, "fly": 600.0, "blend": false, "lamps": 2048},
+	"medium": {"on": true, "atlas": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "splits": 4, "foot": 150.0, "fly": 900.0, "blend": false, "lamps": 4096},
+	"high": {"on": true, "atlas": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "splits": 4, "foot": 200.0, "fly": 1200.0, "blend": true, "lamps": 4096},
+	"ultra": {"on": true, "atlas": 8192, "filter": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA, "splits": 4, "foot": 300.0, "fly": 1500.0, "blend": true, "lamps": 8192},
+}
+
+func shadows() -> String:
+	return str(get_meta("shadows", SHADOWS_DEFAULT))
+
+## The current level's spec (SHADOW_SPECS) - the world's sun reads it each frame (cw_frame).
+func shadow_spec() -> Dictionary:
+	return SHADOW_SPECS.get(shadows(), SHADOW_SPECS[SHADOWS_DEFAULT])
+
+func set_shadows(level: String) -> void:
+	set_meta("shadows", level if SHADOW_SPECS.has(level) else SHADOWS_DEFAULT)
+	apply_shadows()
+	_queue_save()
+
+
+func apply_shadows() -> void:
+	var s := shadow_spec()
+	RenderingServer.directional_shadow_atlas_set_size(int(s["atlas"]), true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(int(s["filter"]))
+	RenderingServer.positional_soft_shadow_filter_set_quality(int(s["filter"]))
+	var vp := get_tree().root if is_inside_tree() else null
+	if vp:
+		vp.positional_shadow_atlas_size = int(s["lamps"])
+
+
 ## Detail: how far each 3D thing keeps its finer levels (LodKit - every mesh's chain;
 ## FloraLods - the plants'): the error allowed on screen, in pixels. Lower: more
 ## triangles (towards one a pixel), higher: cheaper. Applies at once.
@@ -331,6 +368,8 @@ func reset_to_defaults() -> void:
 	apply_antialias()
 	detail = detail_default()
 	apply_detail()
+	set_meta("shadows", SHADOWS_DEFAULT)
+	apply_shadows()
 	terrain_3d = true
 	autosave_minutes = AUTOSAVE_DEFAULT
 	autosave_events = true
@@ -570,6 +609,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "character_graphics", character_graphics)
 	cfg.set_value("display", "terrain_3d", terrain_3d)
 	cfg.set_value("display", "antialias", antialias)
+	cfg.set_value("display", "shadows", shadows())
 	cfg.set_value("display", "detail_web" if on_web() else "detail", detail)   # (the web's own key: its default became Fast - the old default saved under "detail" isn't carried over)
 	cfg.set_value("game", "autosave_minutes", autosave_minutes)
 	cfg.set_value("game", "autosave_events", autosave_events)
@@ -604,6 +644,10 @@ func load_settings() -> void:
 	terrain_3d = bool(cfg.get_value("display", "terrain_3d", true))
 	antialias = str(cfg.get_value("display", "antialias", ANTIALIAS_DEFAULT))
 	apply_antialias.call_deferred()
+	set_meta("shadows", str(cfg.get_value("display", "shadows", SHADOWS_DEFAULT)))
+	if not SHADOW_SPECS.has(shadows()):
+		set_meta("shadows", SHADOWS_DEFAULT)
+	apply_shadows.call_deferred()
 	detail = float(cfg.get_value("display", "detail_web" if on_web() else "detail", detail_default()))
 	if not DETAILS.any(func(d): return is_equal_approx(float(d[0]), detail)):
 		detail = detail_default()

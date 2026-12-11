@@ -79,6 +79,23 @@ func _process(delta: float) -> void:
 			_follow(gp, cam, k, precip, storm)
 	_lightning(delta, cam, storm if not sheltered else 0.0)
 	_sounds(delta, precip, storm, falls)
+	_sway(delta)
+
+
+## The plants' wind (flora.gdshaderinc's `wind`, 0 calm .. 1 a gale): the weather's breeze here, eased (no jumps as
+## the weather's looked at again), on the planet's flora materials; calm - nothing moves.
+func _sway(delta: float) -> void:
+	var p: Node = planet
+	if p == null or not is_instance_valid(p):
+		return
+	var want := float(now.get("air_wind", 0.0))
+	var cur := float(get_meta("sway", want))
+	cur = move_toward(cur, want, delta * 0.08)
+	set_meta("sway", cur)
+	for key in ["_flora_mat", "_leaf_mat"]:
+		var m = p.get(key)
+		if m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter("wind", cur)
 
 
 ## The camera under water: the sea's (below its level on a world with a sea), or a lake's or river's, or the

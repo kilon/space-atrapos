@@ -46,6 +46,7 @@ varying vec2 v_uv;       // (a river: m down it, across it -1 .. 1)
 varying vec4 v_col;      // (a river: speed / 5, rapids, depth / 4, fade)
 varying float v_wv;      // (the near grid: its waves' height here, m)
 varying float v_spec;    // (to light(): the glints' strength - none on foam)
+varying float v_rough;   // (to light(): 0 every ripple drawn - sharp glints; 1 the ripples too fine for the pixels - a broad sheen)
 
 void vertex() {
 	v_col = vec4(0.0, 0.0, 0.5, 1.0);
@@ -71,6 +72,12 @@ void vertex() {
 
 float nz(vec3 p) {
 	return texture(noise_tex, p).r;
+}
+
+// How much of a ripple layer `s` m a noise unit to keep where a pixel spans `px` m (the noise's finest detail ~s/16):
+// faded out before it's finer than the pixels - no moire, no glitter far off.
+float keep(float s, float px) {
+	return 1.0 - smoothstep(s * 0.025, s * 0.12, px);
 }
 
 // A ripple field's slope (planet-local, along the ground) at `q` (noise space), `s` m a unit:
@@ -115,13 +122,16 @@ void fragment() {
 	float rapid = 0.0;
 	float near = 1.0 - smoothstep(60.0, 700.0, dist);
 	float fine = 1.0 - smoothstep(8.0, 90.0, dist);
+	float px = max(length(dFdx(v_obj)), length(dFdy(v_obj)));   // (m a pixel spans here)
+	float k_fine = 1.0;   // (the finest ripples' share kept: what isn't, the glints spread for)
 	if (body <= 1) {
 		float crest;
 		slope = ww_slope(v_obj, up, ww_t, dist, crest);
 		vec3 q = v_obj / 9.0 + vec3(ww_t * 0.031, 0.0, ww_t * 0.022);
-		slope += ripple(q, t1, t2, 9.0) * 0.55 * near;
+		slope += ripple(q, t1, t2, 9.0) * 0.55 * near * keep(9.0, px);
 		vec3 q2 = v_obj / 2.3 - vec3(0.0, ww_t * 0.06, ww_t * 0.045);
-		slope += ripple(q2, t1, t2, 2.3) * 0.22 * fine;
+		k_fine = keep(2.3, px);
+		slope += ripple(q2, t1, t2, 2.3) * 0.22 * fine * k_fine;
 		// (whitecaps: on the steepest crests, sparse, broken up)
 		// (whitecaps: only when the wind's up - the waves high - on the steepest crests, broken up)
 		float windy = smoothstep(0.45, 1.1, ww_amp);
@@ -132,9 +142,10 @@ void fragment() {
 		}
 	} else if (body == 2) {
 		vec3 q = v_obj / 4.0 + vec3(ww_t * 0.05, 0.0, ww_t * 0.035);
-		slope = ripple(q, t1, t2, 4.0) * 0.16 * near;
+		slope = ripple(q, t1, t2, 4.0) * 0.16 * near * keep(4.0, px);
 		vec3 q2 = v_obj / 1.2 - vec3(0.0, ww_t * 0.09, ww_t * 0.06);
-		slope += ripple(q2, t1, t2, 1.2) * 0.07 * fine;
+		k_fine = keep(1.2, px);
+		slope += ripple(q2, t1, t2, 1.2) * 0.07 * fine * k_fine;
 	} else {
 		// A river: its ripples carried along it (the mesh's u: m from its spring - the
 		// flow's own coordinate), standing waves and white water where it's fast.
@@ -152,21 +163,23 @@ void fragment() {
 		vec3 q = vec3(scroll / 3.5, across * 1.3, 0.37);
 		float e = 0.05;
 		float h0 = nz(q);
-		vec3 g = f * (nz(q + vec3(e, 0.0, 0.0)) - h0) / (e * 3.5) + s2 * (nz(q + vec3(0.0, e, 0.0)) - h0) / (e * 3.5 / 1.3 * 6.0);
+		float k1 = keep(3.5, px);
+		k_fine = keep(1.1, px);
+		vec3 g = (f * (nz(q + vec3(e, 0.0, 0.0)) - h0) / (e * 3.5) + s2 * (nz(q + vec3(0.0, e, 0.0)) - h0) / (e * 3.5 / 1.3 * 6.0)) * k1;
 		vec3 q2 = vec3((along - ww_t * spd * 1.3) / 1.1, across * 3.1 + 0.5, 0.71);
 		float k0 = nz(q2);
-		g += f * (nz(q2 + vec3(e, 0.0, 0.0)) - k0) / (e * 1.1) * 0.5;
+		g += f * (nz(q2 + vec3(e, 0.0, 0.0)) - k0) / (e * 1.1) * 0.5 * k_fine;
 		slope = g * mix(0.12, 0.45, rapid) * near;
 		// (standing waves: their crests across the flow, fixed where the bed throws them up)
 		float sw = sin(along * 1.9 + nz(vec3(along / 7.0, across, 0.2)) * 6.0);
 		slope += f * cos(along * 1.9) * 0.35 * rapid * near;
 		// (white water: streaks drawn out along the flow, churning, thickest over the standing
 		// waves and by the banks; elsewhere the odd fleck of foam drifting down)
-		float churn = nz(vec3(scroll / 5.0, across * 1.6, ww_t * 0.3)) * 0.65 + nz(vec3(scroll / 1.3, across * 3.5, ww_t * 0.5)) * 0.35;
+		float churn = nz(vec3(scroll / 5.0, across * 1.6, ww_t * 0.3)) * 0.65 + mix(0.5, nz(vec3(scroll / 1.3, across * 3.5, ww_t * 0.5)), keep(1.3, px)) * 0.35;
 		float wf = smoothstep(0.66 - rapid * 0.14, 0.82 - rapid * 0.1, churn + sw * 0.1 * rapid);
 		foam = wf * rapid * rapid;
 		foam = max(foam, smoothstep(0.78, 0.98, abs(across)) * rapid * smoothstep(0.5, 0.68, churn));
-		foam = max(foam, smoothstep(0.86, 0.93, nz(vec3(scroll / 0.9, across * 4.0, 0.9))) * (0.25 + 0.4 * rapid));   // (flecks drifting by)
+		foam = max(foam, smoothstep(0.86, 0.93, nz(vec3(scroll / 0.9, across * 4.0, 0.9))) * (0.25 + 0.4 * rapid) * keep(0.9, px));   // (flecks drifting by - gone before they're finer than the pixels)
 	}
 	vec3 upw = normalize(mat3(MODEL_MATRIX) * up);
 	vec3 upv = normalize(mat3(VIEW_MATRIX) * upw);
@@ -248,6 +261,7 @@ void fragment() {
 	float edge = smoothstep(0.0, 0.25, t_view);   // (where it meets the ground: no seam)
 	vec3 col = mix(refr, refl, fres * edge);
 	v_spec = (1.0 - foam) * edge;
+	v_rough = 1.0 - k_fine;
 	ALBEDO = vec3(0.9, 0.93, 0.95) * foam;
 	EMISSION = col * (1.0 - foam) + foam * (sky_top.rgb * 0.25 + sky_low.rgb * 0.15) * (0.08 + 0.92 * day);   // (foam: the sky's light on it too)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -265,6 +279,8 @@ void light() {
 	vec3 H = normalize(L + VIEW);
 	float nh = clamp(dot(NORMAL, H), 0.0, 1.0);
 	float fr = 0.02 + 0.98 * pow(1.0 - clamp(dot(H, VIEW), 0.0, 1.0), 5.0);
-	float s = pow(nh, 2400.0) * 70.0 + pow(nh, 260.0) * 1.6;   // (the glints: a sharp core, a sheen round it)
+	// (the glints: a sharp core, a sheen round it - spread into a broad soft sheen where the ripples are too fine to draw,
+	// the light they'd have glittered with kept: no sparkle far off)
+	float s = pow(nh, mix(2400.0, 180.0, v_rough)) * mix(70.0, 6.0, v_rough) + pow(nh, mix(260.0, 40.0, v_rough)) * mix(1.6, 0.7, v_rough);
 	SPECULAR_LIGHT += s * fr * smoothstep(0.0, 0.08, ndl) * v_spec * ATTENUATION * LIGHT_COLOR / PI;
 }

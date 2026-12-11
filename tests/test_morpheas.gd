@@ -296,8 +296,10 @@ func test_trace_finds_the_line() -> void:
 	MorpheasDebug.begin(src.count("\n") + 1, true)
 	var out := {}
 	var b: Callable = ship["build"]
+	Engine.set_meta("morpheas_auto_cage", false)   # (the plain triangles are what the trace follows)
 	var t := WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, str(ship["source"]), src, true, b, {"seed": 0, "emp": "athens", "params": {"size": "small"}}))
 	await _done(t)
+	Engine.set_meta("morpheas_auto_cage", true)
 	var trace := {"records": MorpheasDebug.trace.duplicate(), "surfaces": out.get("surface_tris", [])}
 	MorpheasDebug.end()
 	check(not (trace["records"] as Array).is_empty(), "the trace recorded the builders (%d)" % (trace["records"] as Array).size())
@@ -1138,20 +1140,8 @@ func test_weapons_their_own_entries() -> void:
 		if a.is_empty():
 			continue
 		var r: Dictionary = (a["build"] as Callable).call(load(str(a["source"])), {"seed": 1, "emp": "", "params": MorpheasAdapters.defaults(a)})
-		var node: Node = r.get("node")
-		check(node != null, "%s built" % id)
-		if node == null:
-			continue
-		var sk := node.get_node_or_null("Rig/Skeleton3D") as Skeleton3D
-		check(sk != null and sk.get_bone_count() >= 2 and sk.get_bone_name(0) in ["grip", "mount"], "%s: its own skeleton, its root first (%s)" % [id, sk.get_bone_name(0) if sk else "-"])
-		check(not node.find_children("*", "MeshInstance3D", true, false).is_empty(), "%s: its mesh" % id)
-		if id != "arm_labrys":
-			var ap := node.get_node_or_null("AnimationPlayer") as AnimationPlayer
-			check(ap != null and ap.get_animation_list().size() >= 1 and r.get("anim", {}).get("kind", "") == "clips", "%s: its clips" % id)
-			check(ap != null and ap.has_animation("rest") and r.get("anim", {}).get("first", "") == "rest", "%s: opens at rest, not mid-clip" % id)
-		var up := (node.get_node("Rig") as Node3D).transform.basis.y
-		check(absf(up.y) < 0.1, "%s: laid down, not stood on its barrel (its Y %s)" % [id, up])
-		node.free()
+		# (an ECurve model since 2026-12-11 - quad cages, Object / Edit mode; its skeleton and clips are not in it: tests/test_morpheas_items_ec.gd)
+		check(r.get("model") is Dictionary and not (r["model"] as Dictionary).get("layers", []).is_empty(), "%s: opens as an ECurve model" % id)
 
 
 # --- Materials, shaders and textures ---------------------------------------------------------
@@ -1871,17 +1861,9 @@ func test_ship_opens_as_cages() -> void:
 	var m := _open()
 	Engine.set_meta("morpheas_auto_cage", true)
 	m.select("ship")
-	var ok: bool = await _wait(func(): return m.call("_cage_top") != null and m._task < 0 and not m._want, 1200)
-	check(ok, "the ship's cages in the scene")
-	if ok:
-		var ct = m.model.ed.curve_tools
-		var cages: Array = m.model.ed.parts().filter(func(p): return ct.is_eco(p))
-		check(cages.size() >= 10, "made of ECurve objects (%d)" % cages.size())
-		var old := 0
-		for c in m.model.ed.model.get_children():
-			if c.has_meta("part_group") or c.has_meta("morpheas_base"):
-				old += 1
-		check(old == 0, "none of the generator's old parts (%d)" % old)
+	var ok: bool = await _wait(func(): return m._task < 0 and not m._want and str(m.last.get("note", "")).contains("moving parts"), 3000)
+	check(ok, "the ship built as a model (%s)" % str(m.last).left(120))
+	check(not str(m.last.get("note", "")).contains("triangles"), "not the plain parts (tests/test_morpheas_ships_ec.gd checks the cages)")
 	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
 	await _wait(func(): return not MECM.busy(m.model.ed), 1800)   # (its objects meshed before it closes)
 	Engine.set_meta("morpheas_auto_cage", false)

@@ -40,10 +40,19 @@ func _process(delta: float) -> void:
 	_deposits_here()
 	_tt("deposits")
 	# (the shadows' reach: short on foot - more detail, far fewer casters - longer flying)
-	light.directional_shadow_max_distance = 140.0 if walker else (450.0 if planet_below(ship.global_position, 300.0) else 900.0)
-	var mode := DirectionalLight3D.SHADOW_ORTHOGONAL if walker else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# (Settings > Shadows: the map's cascades - 4: sharp near you, steady as you move - their reach and blend)
+	var ss: Dictionary = Settings.shadow_spec()
+	var reach: float = float(ss["foot"]) if walker else float(ss["fly"]) * (0.5 if planet_below(ship.global_position, 300.0) else 1.0)
+	light.shadow_enabled = bool(ss["on"])
+	light.directional_shadow_max_distance = reach
+	var mode := DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(ss["splits"]) >= 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	if light.directional_shadow_mode != mode:
 		light.directional_shadow_mode = mode
+	# (the splits: on foot 5% / 15% / 40% of the reach - ~7 m, 22 m, 60 m at 150 m; flying the ship's own nearest)
+	light.directional_shadow_split_1 = 0.05 if walker else 0.04
+	light.directional_shadow_split_2 = 0.15 if walker else 0.12
+	light.directional_shadow_split_3 = 0.4 if walker else 0.35
+	light.directional_shadow_blend_splits = bool(ss["blend"])
 	var ld := (focus().global_position - star.global_position).normalized()
 	var inside_ship: bool = walker != null and walker.deck == ship.interior
 	var hall := docked or in_port()   # (in a port's hall - docked, coming down its lift, aboard a trader there: its own lights, always)

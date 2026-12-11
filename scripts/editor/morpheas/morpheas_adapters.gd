@@ -219,6 +219,10 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 		reach = CosmosHull.size_of(size, emp) * 11.0   # (a class's true size)
 	var v := clampi(int(str(c["params"].get("design", "1"))) - 1, 0, int(k.get("VARIANTS", 2)) - 1)   # (each empire's designs: a picker, not the seed)
 	var vals: Dictionary = AssetProps.values(s, c["params"])
+	if cage_wanted():   # (opens as the ship's spline cages - ShipKit's recorder: a layer the body, each moving part, the glass)
+		var cz: Dictionary = s.call("design", emp, big, v, reach, vals)
+		if cz.get("ecm") is Dictionary:
+			return {"model": cz["ecm"], "size": reach, "note": "design %d - %.0f m long, %d moving parts" % [v + 1, reach * 2.0, (cz["parts"] as Array).size()]}
 	vals["fit_try"] = true   # (the reference: the plain triangle build, exact - what Tab turns into a spline cage; the game's ships are cages)
 	var dz: Dictionary = s.call("design", emp, big, v, reach, vals, true)
 	var landed := str(c["params"].get("pose", "flying")) == "landed"
@@ -247,6 +251,10 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 
 
 static func _minoan(s: GDScript, c: Dictionary) -> Dictionary:
+	if cage_wanted():   # (its spline cages: a layer the body, each moving part, the glass)
+		var cd: Dictionary = s.call("build", AssetProps.values(s, c["params"]))
+		if cd.get("ecm") is Dictionary:
+			return {"model": cd["ecm"], "size": 32.0, "note": "your ship"}
 	var d: Dictionary = s.call("build", AssetProps.values(s, c["params"]), true)
 	var landed := str(c["params"].get("pose", "flying")) == "landed"
 	var sf := design_parts(s, d, "hull:minoa", true, landed)
@@ -281,7 +289,12 @@ static func design_parts(s: Script, d: Dictionary, material: String, moving := t
 
 static func _station(s: GDScript, c: Dictionary) -> Dictionary:
 	var n := station_node(s, c)
-	return {"node": n, "size": float(n.get("reach")) if n.get("reach") != null else 1300.0, "joints": n.get("joints")}
+	var r := {"node": n, "size": float(n.get("reach")) if n.get("reach") != null else 1300.0, "joints": n.get("joints")}
+	if cage_wanted():   # (its spline cages: the generator's own recorded model - else its parts converted)
+		var tm: Dictionary = MorpheasAdaptersWorld.station_model(n, c)
+		if not tm.is_empty():
+			return {"model": tm, "size": r["size"], "note": "a station"}
+	return r
 
 
 ## A station as Morpheas builds it (its properties' values from `c`'s params; in parts - each a mesh of its own,
@@ -510,8 +523,26 @@ const FLORA_LOOK := {"land_mid": Color(0.36, 0.42, 0.24)}
 static func _flora(s: GDScript, c: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(c["seed"])
+	Engine.set_meta("nature_ec_cages", true)   # (the alien plants' builders record their cages only so)
 	var sp: Dictionary = s.call("_species", str(c["params"].get("design", "olive")), rng, FLORA_LOOK, str(c["params"].get("world", "ocean")), AssetProps.values(s, c["params"]))
+	Engine.set_meta("nature_ec_cages", false)
+	var ck := ""   # (its recorded cage - the near mesh's, else the crown's: layers wood / leaves / cards / grass, an object a loft or a kind)
+	for k in ["cage1", "cage0", "cage2"]:
+		if sp.has(k):
+			ck = k
+			break
+	if ck != "" and cage_wanted():
+		var h := maxf(float(sp.get("h", 3.0)), 0.5)
+		return {"model": MorpheasAdaptersWorld._nature_model(sp[ck], MorpheasAdaptersWorld._flora_layer), "size": h * 1.2,
+			"note": "%s (%s): %d cage objects" % [str(sp.get("design", "")), str(sp.get("kind", "")), _model_objects(sp[ck])]}
 	return _plant(sp, false)
+
+
+static func _model_objects(m: Dictionary) -> int:
+	var n := 0
+	for L: Dictionary in m.get("layers", []):
+		n += (L["objects"] as Array).size()
+	return n
 
 
 static func _flora_lods(s: GDScript, c: Dictionary) -> Dictionary:
@@ -521,6 +552,25 @@ static func _flora_lods(s: GDScript, c: Dictionary) -> Dictionary:
 	if not sp.has("lods"):
 		return {"error": "%s has no chain of levels (grasses and flowers fade out instead)" % str(sp.get("design", ""))}
 	s.call("chain", sp, AssetProps.values(s, c["params"]))   # (again, by the code as edited - with its properties)
+	var more: Array = []
+	var first: Dictionary = {}
+	for k in 3:   # (each level its layers: "L0 wood"...)
+		if sp.has("cage%d" % k):
+			if first.is_empty():
+				first = sp["cage%d" % k]
+			else:
+				more.append([sp["cage%d" % k], "L%d." % k])
+	if not first.is_empty() and cage_wanted():
+		var f0 := 0
+		for k in 3:
+			if sp.has("cage%d" % k):
+				f0 = k
+				break
+		var lk := func(o: Dictionary, pre: String) -> String:
+			return "L%s %s" % [pre.trim_prefix("L").get_slice(".", 0) if pre != "" else str(f0), MorpheasAdaptersWorld._flora_layer(o)]
+		var h := maxf(float(sp.get("h", 3.0)), 0.5)
+		var mm: Dictionary = MorpheasAdaptersWorld._nature_model(first, lk, 1.0, "L%d." % f0, more)
+		return {"model": mm, "size": h * 1.2, "note": "%s: %d levels as layers, %d objects" % [str(sp.get("design", "")), more.size() + 1, _model_objects(mm)]}
 	return _plant(sp, true)
 
 
@@ -644,8 +694,24 @@ static func _fauna(s: GDScript, c: Dictionary) -> Dictionary:
 	rng.seed = int(c["seed"])
 	var id := str(c["params"].get("species", "goat"))
 	var k: Dictionary = s.call("shaped", id, rng, AssetProps.values(s, c["params"]))   # (its properties and its parts' - the kit's)
+	if MorpheasAdapters.cage_wanted() and str(k.get("model", "")) != "":   # (a species with a model of its own: that model's cages)
+		var ms: GDScript = load("res://scripts/world/life/cosmos_%s.gd" % str(k["model"]))
+		var bc := {"seed": c["seed"], "emp": "", "params": {"c1": k.get("c1", CosmosFauna.SPECIES[id][8]), "c2": k.get("c2", CosmosFauna.SPECIES[id][9])}}
+		var br := _beast(ms, bc, id)
+		if br.get("model") is Dictionary:
+			if br.get("node") is Node:
+				(br["node"] as Node).free()
+			br["note"] = str(k.get("name", id))
+			return br
 	var cr := CosmosCreature.new()
 	cr.setup(k, null, int(c["seed"]))
+	if MorpheasAdapters.cage_wanted():
+		for n: Node in [cr] + cr.find_children("*", "Node", true, false):
+			if n.has_meta("ec_model"):
+				var er := MorpheasAdaptersWorld._ecm_result(n.get_meta("ec_model"), maxf(2.0, float(k.get("size", 1.0)) * 2.0), str(k.get("name", id)))
+				if not er.is_empty():
+					cr.free()
+					return er
 	var joints: Array = []
 	for n: Node in cr.find_children("*", "Node3D", true, false):
 		if n.has_meta("asset_joints"):
@@ -707,6 +773,10 @@ static func _beast(s: GDScript, c: Dictionary, species: String) -> Dictionary:
 			sf.append({"arrays": am.surface_get_arrays(0), "material": mat, "format": am.surface_get_format(0) & keep, "name": nm, "part": id})
 			box = am.get_aabb() if box.size == Vector3.ZERO else box.merge(am.get_aabb())
 		out = {"surfaces": sf, "size": maxf(maxf(box.size.x, box.size.y), maxf(box.size.z, 0.5)) * 1.2, "note": "%d parts" % sf.size(), "joints": bp.get("joints", [])}
+		# Its cages (the kit's recorder, bones and weights in each object): the model - the rig and the shader's motion aren't in it.
+		var er := MorpheasAdaptersWorld._ecm_result(bp.get("ecm"), float(out["size"]), "%s - %d cage objects" % [species, sf.size()])
+		if not er.is_empty():
+			return er
 	else:
 		var m: ArrayMesh = s.call("mesh")
 		for i in m.get_surface_count():
@@ -793,6 +863,11 @@ static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
 	var made: Dictionary = load(CHARACTER_BUILD).build(id, s)
 	if made.is_empty() or made.get("scene") == null:
 		return {"error": "%s couldn't be made from its code" % id}
+	var em := MorpheasAdaptersWorld._ecm_result(made.get("ecm"), float((made.get("info", {}) as Dictionary).get("stand_m", 1.89)) * 0.7,
+		"%s: quad cages with bone weights (layers per material group), %d bones - the rig preview and clips are the game's, not in the model" % [id,
+		((made.get("info", {}) as Dictionary).get("bones", []) as Array).size()])
+	if not em.is_empty():
+		return em
 	var model: Node3D = (made["scene"] as PackedScene).instantiate()
 	model.name = id.capitalize()
 	var facts: Dictionary = made.get("info", {})
@@ -857,8 +932,13 @@ static func _weapon(s: GDScript, c: Dictionary, gs: Array) -> Dictionary:
 	var made: Dictionary = B.build_gear(gid, s)
 	if made.is_empty() or made.get("scene") == null:
 		return {"error": "%s couldn't be made from its code" % gid}
-	var model: Node3D = (made["scene"] as PackedScene).instantiate()
 	var facts: Dictionary = made.get("info", {})
+	# (its cages - char_ec's, bone weights kept per object where the cage stores them: the model is the asset)
+	var em := MorpheasAdaptersWorld._ecm_result(made.get("ecm"), 1.2, "%s: %d bones (%s) - quad cages on its wearer's \"%s\" bone" % [gid,
+		(facts.get("bones", []) as Array).size(), ", ".join(facts.get("bones", [])), str(facts.get("socket", ""))])
+	if not em.is_empty():
+		return em
+	var model: Node3D = (made["scene"] as PackedScene).instantiate()
 	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
 	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
 	var clips := Array(ap.get_animation_list()).filter(func(x): return str(x) != "RESET").size() if ap else 0
@@ -926,6 +1006,9 @@ static func _rock(s: GDScript, c: Dictionary) -> Dictionary:
 	var tone: Color = (k.get("TONES", {}) as Dictionary).get(kind, Color(0.42, 0.36, 0.31))
 	var shader: Shader = k.get("SHADER")
 	var size := float(c["params"].get("size", 20.0))
+	if m.has_meta("ec_model") and cage_wanted():
+		var rm: Dictionary = MorpheasAdaptersWorld._nature_model(m.get_meta("ec_model"), func(_o: Dictionary, _p: String) -> String: return "rock", size)
+		return {"model": rm, "size": size * 1.3, "note": "%s asteroid, %.0f m" % [kind, size]}
 	var mat := func() -> Material:
 		var sm := ShaderMaterial.new()
 		sm.shader = shader

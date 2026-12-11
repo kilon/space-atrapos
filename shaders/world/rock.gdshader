@@ -33,8 +33,9 @@ void vertex() {
 	float a = clock * (INSTANCE_CUSTOM.w - 0.5) * 0.6;
 	VERTEX = rot(VERTEX, k, a);
 	NORMAL = rot(NORMAL, k, a);
-	vec3 at = MODEL_MATRIX[3].xyz;
-	v_own = fract(sin(dot(floor(at * 3.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	// (its own shade from what's its own - its spin's axis and rate, its scale - not from where it is: the world moves
+	// with the origin and turns with its planet, and every shade jumped as it did)
+	v_own = fract(sin(dot(INSTANCE_CUSTOM, vec4(12.9898, 78.233, 37.719, 21.317)) + floor(length(MODEL_MATRIX[0].xyz) * 64.0 + 0.5) * 0.1114) * 43758.5453);   // (the scale rounded: the turning matrix's float noise in it flickered the shade)
 	mat3 mv = mat3(MODELVIEW_MATRIX);
 	v_scale = pow(max(abs(determinant(mv)), 1e-9), 1.0 / 3.0);
 	v_planet = abs(INSTANCE_CUSTOM.w - 0.5) < 0.002 && abs(INSTANCE_CUSTOM.x - 0.5) < 0.002 ? 1.0 : 0.0;

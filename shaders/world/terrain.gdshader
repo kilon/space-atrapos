@@ -32,6 +32,15 @@ instance uniform float patch_born = -1e6; // (lod_clock) when it was first shown
 #include "res://shaders/world/relief.gdshaderinc"
 uniform vec4 cuts[128];                  // the carves nearest you: planet-local middle, radius (out to their roughest)
 uniform int cut_n = 0;
+// A city's fields (farm_site.gd - the nearest farm): their ground is the farm's own mesh, so this ground isn't drawn
+// under them (two meshes of one ground cross each other - they flickered). farm_inv: planet-local to the farm's frame
+// (its fields round its y axis); farm_c xyz the planet's middle in that frame, w 1 while its fields are drawn (you near);
+// fields: a0, a1 (rad, a1 - a0 under a turn), r0, r1 (m), each a little inside its field (the farm's mesh overlaps).
+uniform mat4 farm_inv;
+uniform vec4 farm_c = vec4(0.0);
+uniform vec2 farm_r = vec2(0.0);         // the fields' nearest and furthest radius
+uniform int field_n = 0;
+uniform vec4 fields[128];
 // A great cavern's mouth in a cliff (the Labyrinth's - PlanetShape.lab_cave): its dome's shape, a little inside its
 // walls - the ground's face in it not drawn (w 1), or drawn dark from afar, past where its walls are drawn (w 2).
 uniform vec4 portal_c = vec4(0.0);       // xyz its dome's middle (planet-local), w the mode (0 none)
@@ -232,6 +241,23 @@ void fragment() {
 			vec3 dl = v_local - cuts[i].xyz;
 			if (dot(dl, dl) < cuts[i].w * cuts[i].w) {
 				discard;
+			}
+		}
+	}
+	if (field_n > 0 && farm_c.w > 0.5) {   // (under a farm's field: its own ground drawn there - every pass, the shadows' too)
+		vec3 fp = (farm_inv * vec4(v_local, 1.0)).xyz;
+		float den = fp.y - farm_c.y;
+		if (den > 1.0) {
+			vec3 fq = farm_c.xyz + (fp - farm_c.xyz) * (-farm_c.y / den);   // (its direction met with the farm's plane)
+			float fr = length(fq.xz);
+			if (fr > farm_r.x && fr < farm_r.y) {
+				float fa = atan(fq.z, fq.x);
+				for (int i = 0; i < field_n; i++) {
+					vec4 f = fields[i];
+					if (fr > f.z && fr < f.w && f.x + mod(fa - f.x, 6.2831853) < f.y) {
+						discard;
+					}
+				}
 			}
 		}
 	}

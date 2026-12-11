@@ -488,6 +488,7 @@ class M:
 	var bark := Color(0.35, 0.3, 0.25)
 	var silver := false # (leaves pale beneath: olive)
 	var sway := 1.0     # (UV.y = height x this)
+	var stiff := 0.0    # m: no sway below this (a big tree's trunk - the wind bends its crown; flora.gdshaderinc moves the trunk only in a gale)
 	var leaf := 0.0
 	var fade := 0.0
 	var glow := 0.0
@@ -535,7 +536,7 @@ class M:
 		v.append(q)
 		nr.append(n)
 		c.append(col)
-		uv.append(Vector2(glow, maxf(q.y, 0.0) * sway))
+		uv.append(Vector2(glow, maxf(q.y - stiff, 0.0) * sway))
 		uv2.append(Vector2(leaf, fade))
 		return v.size() - 1
 
@@ -576,7 +577,7 @@ class M:
 			v.append(pt)
 			nr.append(n)
 			c.append(col * (0.8 + 0.25 * t))
-			uv.append(Vector2(glow, maxf(pt.y, 0.0) * sway))
+			uv.append(Vector2(glow, maxf(pt.y - stiff, 0.0) * sway))
 			uv2.append(Vector2(ux + u * 0.999, -(1.0 + 2.0 * type + t * 0.999)))
 		quad(base, base + 1, base + 2, base + 3)
 
@@ -606,9 +607,28 @@ static func _tube(m: M, seed: int, pts: PackedVector3Array, rs: PackedFloat32Arr
 		lobe := 0.0, twist := 0.0, mottle := 0.0, patch := Color(), ridges := 3.0, streaks := 1.0) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed
-	var n := pts.size()
-	if n < 2:
+	if pts.size() < 2:
 		return
+	# Both ends closed by a dome of rings (quads to a tiny ring - no holes: a twig's tip, the trunk's top under its
+	# forks, a limb's foot inside its parent - nothing open to see into); `bend` tilts a dome ring's normals along the tube.
+	pts = pts.duplicate()
+	rs = rs.duplicate()
+	var bend := PackedFloat32Array()
+	bend.resize(pts.size())
+	var t0 := (pts[0] - pts[1]).normalized()
+	var t1 := (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()
+	var r0 := rs[0]
+	var r1 := rs[rs.size() - 1]
+	for e in [[0.35, 0.72, 0.7], [0.6, 0.004, 1.0]]:   # (out along the end's direction by e0 x its radius, the ring e1 of it, normals e2 along)
+		if r1 > 0.02:   # (an end already a point - a crystal's, a reed's tip - closed as it is)
+			pts.append(pts[pts.size() - 1] + t1 * r1 * (float(e[0]) - (0.35 if float(e[0]) > 0.4 else 0.0)))
+			rs.append(maxf(r1 * float(e[1]), 0.004))
+			bend.append(float(e[2]))
+		if r0 > 0.02:
+			pts.insert(0, pts[0] + t0 * r0 * (float(e[0]) - (0.35 if float(e[0]) > 0.4 else 0.0)))
+			rs.insert(0, maxf(r0 * float(e[1]), 0.004))
+			bend.insert(0, -float(e[2]))
+	var n := pts.size()
 	for i in n:   # (an end of radius 0 a tiny ring - no zero-length edges in the cage)
 		rs[i] = maxf(rs[i], 0.004)
 	var streak := PackedFloat32Array()
@@ -631,7 +651,8 @@ static func _tube(m: M, seed: int, pts: PackedVector3Array, rs: PackedFloat32Arr
 			if mottle > 0.0 and r.randf() < mottle:
 				cc = patch * r.randf_range(0.9, 1.08)
 			cc.a = 1.0
-			m.add(pts[i] + dv * rs[i] * k, dv, cc)
+			var nv := dv if bend[i] == 0.0 else (dv * (1.0 - absf(bend[i])) + tan * bend[i]).normalized()
+			m.add(pts[i] + dv * rs[i] * k, nv, cc)
 	m.loft(base, n, sides)
 
 
@@ -996,6 +1017,7 @@ static func _broadleaf(m: M, rng: RandomNumberGenerator, dname: String, sp: Dict
 	var h := rng.randf_range(D["h"].x, D["h"].y) * m.k("trunk_height", 1.0)
 	var r0 := rng.randf_range(D["r"].x, D["r"].y) * m.k("trunk_girth", 1.0)
 	var stems := rng.randi_range(D["stems"].x, D["stems"].y)
+	m.stiff = h * 0.85 if r0 >= 0.24 else 0.0   # (a big trunk: still - its crown sways from where the limbs leave it)
 	if m.k("stems", 0.0) > 0.0:
 		stems = int(m.k("stems", 0.0))
 	var tips: Array = []

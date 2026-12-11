@@ -305,7 +305,8 @@ func set_free_mouse(on: bool) -> void:
 			walker.trigger = false
 	elif _may_capture():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	hud.flash("Mouse free - right click captures it again" if on else "Mouse captured")
+	load("res://scripts/ui/neon_cursor.gd").use(on)   # (the free mouse: the game's own cursor, the HUD's look)
+	hud.flash("Mouse free - right click with the left held captures it again" if on else "Mouse captured")
 
 
 ## The ship and the camera read the mouse's motion: captured - or free and dragged.
@@ -314,6 +315,10 @@ func mouse_steers() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and has_meta("asset_pick") \
+			and load("res://scripts/world/game/asset_pick.gd").escape(self):
+		get_viewport().set_input_as_handled()   # (Esc drops the pick - it doesn't open the menu as well)
+		return
 	# (before the ship and the camera see it: a press moved far enough is a drag - they steer with it)
 	if free_mouse and _press == "pointer" and not _dragging and event is InputEventMouseMotion:
 		if (event as InputEventMouseMotion).position.distance_to(_press_at) > DRAG_PX:
@@ -324,17 +329,35 @@ func _input(event: InputEvent) -> void:
 
 ## The free mouse's button (a right click): down - noted; up again without a drag -
 ## the mouse freed, or captured again. True if it was that button.
+## The mouse freed / captured again by a right click while the left button is held (the user, 2026-12-11: "remove the
+## right click for releasing and capturing the mouse and instead use right click while left click is pressed"); a right
+## click alone is the pick's (free: its menu, or dropping it) - captured, nothing.
 func _toggle_click(event: InputEventMouseButton) -> bool:
 	if event.pressed and Keybinds.pressed(event, "free_mouse"):
-		if not free_mouse and walker and builds and builds.tool_out():
-			return false   # (the builder in hand: a right click isn't a call to free the mouse - it stays yours)
+		var chord := (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		if chord and not free_mouse and walker and builds and builds.tool_out():
+			return false   # (the builder in hand: its own clicks - the mouse stays yours)
 		_toggle_held = true
 		_toggle_moved = 0.0
+		set_meta("toggle_chord", chord)
+		if free_mouse and not chord:
+			load("res://scripts/world/game/asset_pick.gd").right_press(self)
 		return true
 	if not event.pressed and _toggle_held and event.is_action_released("free_mouse"):
 		_toggle_held = false
-		if _toggle_moved <= DRAG_PX:
+		var chord := bool(get_meta("toggle_chord", false))
+		set_meta("toggle_chord", false)
+		if _toggle_moved > DRAG_PX:
+			return true
+		var AP := load("res://scripts/world/game/asset_pick.gd")
+		if chord:
+			_press = ""   # (the held left button's release that goes with it isn't a click - no pick)
+			_dragging = false
+			if free_mouse:
+				AP.deselect(self)
 			set_free_mouse(not free_mouse)
+		elif free_mouse:
+			AP.right_click(self, event.position)   # (a pick's menu, or dropping it; nothing picked - nothing)
 		return true
 	return false
 
@@ -349,6 +372,7 @@ func _free_click(event: InputEventMouseButton) -> void:
 		_press = ""
 		_dragging = false
 		if click and event.is_action_released("pointer"):
+			load("res://scripts/world/game/asset_pick.gd").left_click(self, event.position)   # (the asset under it, cycling)
 			var b := body_at(event.position)
 			if b != null:
 				target = b

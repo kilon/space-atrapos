@@ -106,13 +106,16 @@ func place(want: Vector2, bar: Control = null) -> void:
 
 func _fit() -> void:
 	var w := _want.x
+	var hh := _want.y
+	if minimised() and _title:   # (folded: just its header row - the tabs, its name, the button to open it again)
+		hh = maxf((_title.get_parent() as Control).get_combined_minimum_size().y, 24.0) + 12.0
 	if _bar and _bar.is_inside_tree() and _bar.size.x > 0.0:
 		# (in this control's parent's space: the bar's left edge)
 		var origin: float = (get_parent() as Control).get_global_rect().position.x if get_parent() is Control else 0.0
 		var left: float = _bar.get_global_rect().position.x - origin
 		w = minf(w, left - 16.0 - GAP)
 	w = maxf(w, 200.0)
-	custom_minimum_size = Vector2(w, _want.y)
+	custom_minimum_size = Vector2(w, hh)
 	anchor_left = 0.0
 	anchor_right = 0.0
 	anchor_top = 1.0
@@ -120,8 +123,55 @@ func _fit() -> void:
 	offset_left = 16
 	offset_right = 16 + w
 	offset_bottom = -16
-	offset_top = -16 - _want.y
-	size = Vector2(w, _want.y)
+	offset_top = -16 - hh
+	size = Vector2(w, hh)
+
+
+## The console folded down to its header (Engine meta "event_log_min": kept while the game runs - every scene's the same).
+static func minimised() -> bool:
+	return bool(Engine.get_meta("event_log_min", false))
+
+
+## Folds the console down to its header, or opens it again.
+func set_minimised(on: bool) -> void:
+	Engine.set_meta("event_log_min", on)
+	_apply_min()
+
+
+## Its header's minimise / restore button (the head row's right end - made if missing: live reload), the pages shown or
+## folded away as the state says.
+func _apply_min() -> void:
+	if _title == null:
+		return
+	var head := _title.get_parent() as HBoxContainer
+	var b := head.get_node_or_null("MinButton") as Button
+	if b == null:
+		var fill := Control.new()
+		fill.name = "MinFill"
+		fill.size_flags_horizontal = SIZE_EXPAND_FILL
+		fill.mouse_filter = MOUSE_FILTER_IGNORE
+		head.add_child(fill)
+		b = Button.new()
+		b.name = "MinButton"
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(30, 24)
+		b.flat = true
+		var hover := NeonTheme.box(Color(NeonTheme.CYAN, 0.3), Color(NeonTheme.CYAN, 0.08), 1, 4, 4)
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", hover)
+		b.add_theme_stylebox_override("pressed", hover)
+		b.pressed.connect(func(): set_minimised(not minimised()))
+		head.add_child(b)
+	var m := minimised()
+	if not b.has_meta("min") or bool(b.get_meta("min")) != m:
+		b.set_meta("min", m)
+		EditorIcons.dress_tab(b, "m_restore" if m else "m_minimize", EditorIcons.tip("Restore" if m else "Minimise", "",
+			"Opens the console again." if m else "Folds the console down to this row."))
+		for c in ["icon_normal_color", "icon_pressed_color", "icon_hover_color", "icon_hover_pressed_color", "icon_focus_color"]:
+			b.add_theme_color_override(c, Color.WHITE)
+	_text.visible = tab == "events" and not m
+	_load_bar.visible = tab == "loading" and not m
+	_fit()
 
 
 # --- Console -------------------------------------------------------------------
@@ -182,6 +232,7 @@ func _ready() -> void:
 	_load_bar.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(_load_bar)
 	show_tab(tab)
+	_apply_min()
 	if _lines.is_empty() and not _built_ahead():
 		(func(): post(welcome_line(), "good")).call_deferred()   # (after the scene's _ready: a loaded save's system known)
 	else:
@@ -203,8 +254,8 @@ func _built_ahead() -> bool:
 ## Shows a tab: "events" (the event log) or "loading" (the loading console).
 func show_tab(which: String) -> void:
 	tab = which if which in ["events", "loading"] else "events"
-	_text.visible = tab == "events"
-	_load_bar.visible = tab == "loading"
+	_text.visible = tab == "events" and not minimised()
+	_load_bar.visible = tab == "loading" and not minimised()
 	for t in _tabs:
 		(_tabs[t] as Button).button_pressed = t == tab
 		(_tabs[t] as Button).modulate = Color.WHITE if t == tab else Color(1, 1, 1, 0.5)
@@ -228,6 +279,8 @@ var _busy_was := false
 var _share_was := -1.0
 
 func _process(delta: float) -> void:
+	if _title and _title.get_parent().get_node_or_null("MinButton") == null:   # (made when missing - a console from before it)
+		_apply_min()
 	if _load_bar and (_load_bar.busy != _busy_was or _load_bar._share != _share_was):
 		_busy_was = _load_bar.busy
 		_share_was = _load_bar._share

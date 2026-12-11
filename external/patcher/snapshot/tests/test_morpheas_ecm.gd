@@ -345,12 +345,15 @@ func _raw(id: String) -> Dictionary:
 	var out := {}
 	var s: Script = load(str(a["source"]))
 	var build: Callable = a["build"]
+	var was: Variant = Engine.get_meta("morpheas_auto_cage", true)
+	Engine.set_meta("morpheas_auto_cage", false)   # (the plain parts: what Tab converts)
 	var t := WorkerThreadPool.add_task(func(): out["r"] = build.call(s, c), false, "test raw look")
 	for i in 3000:
 		if WorkerThreadPool.is_task_completed(t):
 			break
 		await tree.process_frame
 	WorkerThreadPool.wait_for_task_completion(t)
+	Engine.set_meta("morpheas_auto_cage", was)
 	return out.get("r", {}) if out.get("r") is Dictionary else {}
 
 

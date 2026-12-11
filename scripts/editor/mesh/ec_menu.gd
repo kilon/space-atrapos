@@ -24,6 +24,7 @@ const MENU_CATS := [
 	["Symmetry", ["Symmetry", "Symmetrize", "Apply mirror", "Proportional editing", "Falloff", "Connected only"]],
 	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
 	["Object", ["Rename", "Hide / show", "Revert"]],
+	["Asset", ["Edit asset", "Target", "Capture mouse"]],
 	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Wireframe", "Hide edges", "Show triangles", "Show faces"]],
 ]
 
@@ -269,12 +270,22 @@ static func open(ed: Control, at: Vector2) -> PopupPanel:
 		var p: Variant = ed.call("_pick_part", at)
 		if p != null and not p in (ed.call("selected_parts") as Array):
 			ed.call("select_part", p)
-	var old: Variant = ed.get("_menu")
+	return popup_at(ed, groups(ed, at), (ed.get("view") as Control).get_global_rect().position + at)
+
+
+## The shared menu (Morpheas's viewport and the game's asset menu): `groups` ([[item...]...], an item as _it makes
+## it) in the same panels and fold, unrolling from `pos` (in `ed`'s viewport); `ed` is any Control - the menu node is
+## its member `_menu`, or, with none, its meta "_menu".
+static func popup_at(ed: Control, groups: Array, pos: Vector2) -> PopupPanel:
+	var old: Variant = _menu_of(ed)
 	if old is PopupPanel and is_instance_valid(old):
 		(old as Node).queue_free()
 	var menu := PopupPanel.new()
 	menu.name = "MeshMenu"
-	ed.set("_menu", menu)
+	if ed.get("_menu") != null or "_menu" in ed:
+		ed.set("_menu", menu)
+	else:
+		ed.set_meta("_menu", menu)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	menu.add_child(box)
@@ -282,7 +293,7 @@ static func open(ed: Control, at: Vector2) -> PopupPanel:
 	page.add_theme_constant_override("separation", 4)
 	page.name = "Page"
 	box.add_child(page)
-	_page(ed, page, groups(ed, at))
+	_page(ed, page, groups)
 	ed.add_child(menu)
 	var dark: StyleBox = menu.get_theme_stylebox("panel").duplicate()   # (darker behind the categories' panels - the
 	if "bg_color" in dark:                                              # user, 2026-12-10: "darken the background")
@@ -303,7 +314,6 @@ static func open(ed: Control, at: Vector2) -> PopupPanel:
 	# (where it fits: its size measured, then kept inside the window - shifted left / up from the edges)
 	var sz := Vector2(menu.get_contents_minimum_size())
 	var win := ed.get_viewport().get_visible_rect().size
-	var pos: Vector2 = (ed.get("view") as Control).get_global_rect().position + at
 	pos.x = clampf(pos.x, 4.0, maxf(4.0, win.x - sz.x - 4.0))
 	pos.y = clampf(pos.y, 4.0, maxf(4.0, win.y - sz.y - 4.0))
 	menu.popup(Rect2i(Vector2i(pos), Vector2i(sz)))
@@ -494,8 +504,13 @@ static func _frame_shape(r: Rect2, cut: float, step: float) -> PackedVector2Arra
 	return pts
 
 
-static func _pressed(ed: Control, cb: Callable) -> void:
+static func _menu_of(ed: Object) -> Variant:
 	var m: Variant = ed.get("_menu")
+	return m if m != null else (ed.get_meta("_menu") if ed.has_meta("_menu") else null)
+
+
+static func _pressed(ed: Control, cb: Callable) -> void:
+	var m: Variant = _menu_of(ed)
 	if m is PopupPanel and is_instance_valid(m) and (m as Window).visible:
 		(m as Window).hide()   # (folds shut as the tool starts - _hidden)
 	if cb.is_valid():
@@ -513,7 +528,7 @@ static func cat(name: String) -> String:
 
 ## The menu kept inside the window, by its real size.
 static func _fit(ed: Control) -> void:
-	var m: Variant = ed.get("_menu") if is_instance_valid(ed) else null
+	var m: Variant = _menu_of(ed) if is_instance_valid(ed) else null
 	if not (m is PopupPanel) or not is_instance_valid(m) or not (m as Window).visible:
 		return
 	var w := m as Window

@@ -19,8 +19,7 @@ void vertex() {
 	float f = clamp(UV.y, 0.0, 1.0);
 	float h = UV2.x;
 	if (flex > 0.0) {
-		vec3 at = MODEL_MATRIX[3].xyz;
-		float ph = dot(at, vec3(0.21, 0.13, 0.17));
+		float ph = fract(sin(floor(length(MODEL_MATRIX[0].xyz) * 64.0 + 0.5) * 1.433 + h * 13.1) * 43758.5) * 37.0;   // (its own phase - not from where it is: the world turns with its planet)
 		mat3 m = mat3(MODEL_MATRIX);
 		float s2 = max(dot(m[0], m[0]), 1e-4);
 		vec3 cur = (transpose(m) * current) / s2;   // (the current in the plant's own space)

@@ -264,7 +264,9 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 	# What the right-click menu has is off the bar (the user, 2026-12-10: "anything that appears in right click menu does
 	# not need to be also in top toolbar"): the select modes, Object / Edit, the gizmo's toggle (the tools: ct_view._sync_bar).
 	if bool(Engine.get_meta("bar_no_menu_twins", true)):
-		for c in [sel_grp, row2.get_node_or_null("SepSelect") if row2 else null, mode, gz, oc]:   # (and the occlusion
+		# (the Object / Edit mode drop-down stays on the bar: the user, 2026-12-11 - "no object and edit mode" - it's how
+		# you see which mode you're in and the way into Edit mode)
+		for c in [sel_grp, row2.get_node_or_null("SepSelect") if row2 else null, gz, oc]:   # (and the occlusion
 			# toggle - "move also wireframe and hide edges behind geometry to the right click menu")
 			if c is CanvasItem and is_instance_valid(c):
 				(c as CanvasItem).visible = false

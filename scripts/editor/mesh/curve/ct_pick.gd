@@ -179,6 +179,56 @@ static func world_points(n: Node3D) -> PackedVector3Array:
 	return out
 
 
+## "Hide edges behind geometry" on (ct_view's occlude_on - its meta read here): the shown geometry that can hide what's
+## behind it from picking - every visible mesh of the edited objects and their neighbours - as [node, TriangleMesh]
+## (each mesh's made once, kept on it while its bounds stay). Off: [] (everything pickable, as drawn - see-through).
+func _occluders() -> Array:
+	if not bool(get_meta("occlude_on", true)):
+		return []
+	var out: Array = []
+	var seen := {}
+	for n: Node in edit_nodes():
+		var top := n   # (the model's root: up through its layers' nodes - every object of it can hide what's behind)
+		while top.get_parent() is Node3D and not (top.get_parent() == ed.view.get("world") if ed.view else false) and top.get_parent().get_parent() != null \
+				and top.get_parent() != ed.view.cam.get_parent():
+			top = top.get_parent()
+		for c in [n] + top.find_children("*", "MeshInstance3D", true, false):
+			if not (c is MeshInstance3D) or seen.has(c) or not (c as MeshInstance3D).is_visible_in_tree():
+				continue
+			seen[c] = true
+			var m := (c as MeshInstance3D).mesh
+			if m == null:
+				continue
+			var key := [m.get_aabb(), m.get_surface_count()]
+			var tm: Variant = m.get_meta("ct_occ_tm") if m.has_meta("ct_occ_tm") else null
+			if tm == null or m.get_meta("ct_occ_key", []) != key:
+				tm = m.generate_triangle_mesh()
+				m.set_meta("ct_occ_tm", tm)
+				m.set_meta("ct_occ_key", key)
+			if tm is TriangleMesh:
+				out.append([c, tm])
+	return out
+
+
+## World point `w` hidden from the camera by `occ` (_occluders'): something drawn nearer along the line to it.
+func _occluded(w: Vector3, occ: Array) -> bool:
+	if occ.is_empty():
+		return false
+	var eye: Vector3 = ed.view.cam.global_position
+	var to := w - eye
+	var dist := to.length()
+	if dist < 1e-6:
+		return false
+	var eps := maxf(0.002, dist * 0.004)   # (a point on the surface itself - a flat object's - isn't hidden by it)
+	for e: Array in occ:
+		var n: MeshInstance3D = e[0]
+		var inv := n.global_transform.affine_inverse()
+		var r: Dictionary = (e[1] as TriangleMesh).intersect_ray(inv * eye, (inv.basis * to).normalized())
+		if not r.is_empty() and eye.distance_to(n.global_transform * (r["position"] as Vector3)) < dist - eps:
+			return true
+	return false
+
+
 ## The faces of `n` turned towards the camera ({face: true}) - what's behind them isn't picked.
 func _facing(n: Node3D, wp: PackedVector3Array) -> Dictionary:
 	var o := eco_of(n)
@@ -221,6 +271,7 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 	var best := {}
 	var best_d := INF
 	var view = ed.view
+	var occ := _occluders()
 	for n: MeshInstance3D in edit_nodes():
 		var o := eco_of(n)
 		var wp := world_points(n)
@@ -235,7 +286,7 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 				if view.behind(wp[i]) or (not facing.is_empty() and not seen.has(i)):
 					continue
 				var d: float = (view.project(wp[i]) as Vector2).distance_to(at)
-				if d < POINT_PX and d < best_d:
+				if d < POINT_PX and d < best_d and not _occluded(wp[i], occ):
 					best_d = d
 					best = {"node": n, "kind": 0, "i": i, "world": wp[i]}
 			if not best.is_empty():
@@ -252,7 +303,7 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 					var sb: Vector2 = view.project(pts[s + 1])
 					var q := Geometry2D.get_closest_point_to_segment(at, sa, sb)
 					var d := q.distance_to(at)
-					if d < PICK_PX and d < best_d:
+					if d < PICK_PX and d < best_d and not _occluded(pts[s].lerp(pts[s + 1], clampf(sa.distance_to(q) / maxf(sa.distance_to(sb), 1e-6), 0.0, 1.0)), occ):
 						best_d = d
 						best = {"node": n, "kind": 1, "e": k, "world": pts[s].lerp(pts[s + 1], clampf(sa.distance_to(q) / maxf(sa.distance_to(sb), 1e-6), 0.0, 1.0))}
 			if not best.is_empty():
@@ -272,7 +323,7 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 						break
 					quad.append(view.project(w))
 					mid += w * 0.25
-				if not ok or not Geometry2D.is_point_in_polygon(at, quad):
+				if not ok or not Geometry2D.is_point_in_polygon(at, quad) or _occluded(mid, occ):
 					continue
 				var d := eye.distance_to(mid) + 1e6   # (behind any vertex or edge hit: those won above)
 				if d < best_d:
@@ -390,6 +441,7 @@ func box_select(r: Rect2, add := false) -> void:
 	if not add:
 		clear_sel()
 	var view = ed.view
+	var occ := _occluders()
 	for n: MeshInstance3D in edit_nodes():
 		var o := eco_of(n)
 		var wp := world_points(n)
@@ -401,7 +453,7 @@ func box_select(r: Rect2, add := false) -> void:
 				seen[f[fi * 4 + j]] = true
 		var inside := {}
 		for i in wp.size():
-			if not view.behind(wp[i]) and r.has_point(view.project(wp[i])) and (facing.is_empty() or seen.has(i)):
+			if not view.behind(wp[i]) and r.has_point(view.project(wp[i])) and (facing.is_empty() or seen.has(i)) and not _occluded(wp[i], occ):
 				inside[i] = true
 		var s := sel_of(n)
 		var P := PackedInt32Array(s["p"])

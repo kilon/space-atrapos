@@ -922,6 +922,10 @@ static func trial_source(src: String) -> String:
 		var re := RegEx.new()
 		re.compile("(->\\s*|:\\s*|\\bas\\s+|\\bis\\s+)" + own + "\\b")
 		out = re.sub(out, "${1}Object", true)
+		# (and `self` handed on - to another class's function typed with this one's name, or kept in a variable of
+		# it - untyped: the scratch copy isn't that class, the real one is)
+		re.compile("\\bself\\b(?!\\s*\\.)")
+		out = re.sub(out, "[self][0]", true)
 	return out
 
 

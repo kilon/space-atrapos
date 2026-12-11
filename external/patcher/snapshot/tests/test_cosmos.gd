@@ -3105,20 +3105,32 @@ func test_tool_in_hand_and_the_scanners_click() -> void:
 	await _frames(2)
 
 
-## A right click frees the mouse and another captures it again; a right drag (the camera) doesn't.
+## A right click with the left button held frees the mouse and another captures it again; a right click alone (nothing
+## picked) and a right drag (the camera) don't.
 func test_right_click_frees_and_captures_the_mouse() -> void:
 	var c := await _cosmos()
 	c.set_free_mouse(false)
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_RIGHT
 	press.pressed = true
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT   # (the left held)
 	var up := press.duplicate() as InputEventMouseButton
 	up.pressed = false
+	up.button_mask = MOUSE_BUTTON_MASK_LEFT
+	var lone := press.duplicate() as InputEventMouseButton
+	lone.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	var lone_up := up.duplicate() as InputEventMouseButton
+	lone_up.button_mask = 0
+	check(c._toggle_click(lone) and c._toggle_click(lone_up), "the right button alone: taken")
+	check(not c.free_mouse, "a right click alone: the mouse still captured")
 	check(c._toggle_click(press) and c._toggle_click(up), "the right button: the free mouse's")
-	check(c.free_mouse, "a right click: the mouse free")
+	check(c.free_mouse, "left held + a right click: the mouse free")
+	c._toggle_click(lone)
+	c._toggle_click(lone_up)
+	check(c.free_mouse, "a right click alone, nothing picked: still free")
 	c._toggle_click(press)
 	c._toggle_click(up)
-	check(not c.free_mouse, "again: captured")
+	check(not c.free_mouse, "left held + a right click again: captured")
 	c._toggle_click(press)
 	var mv := InputEventMouseMotion.new()
 	mv.relative = Vector2(40, 0)

@@ -19,6 +19,10 @@ const SEARCH_EXT := ["gd", "gdshader", "gdshaderinc", "md"]
 static var lock := Mutex.new()
 
 
+## Looks whose cages are recorded only by the game's own script (an inner recorder class the side-compiled copy lacks).
+const OWN_CAGES := ["res://scripts/world/life/cosmos_flora.gd", "res://scripts/world/looks/equipment_look.gd"]
+
+
 static func work(out: Dictionary, path: String, src: String, debug: bool, build: Callable, ctx: Dictionary) -> void:
 	lock.lock()
 	_work(out, path, src, debug, build, ctx)
@@ -35,6 +39,14 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 	MorpheasDebug.build_thread = OS.get_thread_caller_id()
 	MorpheasGuides.begin(ctx.get("guides", {}))   # (the scene's curve guides: MorpheasGuides.curve(name) in the generator)
 	var r: Variant = build.call(c["script"], ctx)
+	if r is Dictionary and not (r as Dictionary).has("model") and not (r as Dictionary).has("error") and path in OWN_CAGES \
+			and MorpheasAdapters.cage_wanted():
+		# (a look whose cage recorder is an inner class of the game's script - the side-compiled copy's builders are
+		# plain, they record no cage: built again with the game's own script, saved edits hot-reloaded into it, its
+		# ECurve model the asset - plants, armour)
+		var again: Variant = build.call(load(path), ctx)
+		if again is Dictionary and (again as Dictionary).get("model") is Dictionary:
+			r = again
 	out["asked"] = MorpheasGuides.end()
 	MorpheasDebug.build_thread = -1
 	out["build_ms"] = (Time.get_ticks_usec() - t0) / 1000.0

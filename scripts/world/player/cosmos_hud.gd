@@ -839,6 +839,34 @@ func _draw_weather(vs: Vector2) -> void:
 	HudIcons.trefoil(self, Vector2(rx + s * 0.5, at.y + s * 0.5), s * 0.5, rc)
 	var rs := StormIcons.rad_text(rad)
 	_text(Vector2(rx + s + 8.0, txt_y), rs, 17, rc)
+	var after := rx + s + 8.0 + _font.get_string_size(rs, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
+	# The wind: its strength (km/h) and the way it comes from - an arrow turned as it blows as you look (up: at your
+	# back), the compass point it's from; calm - just that.
+	if pl and w.has("air_wind"):
+		var wk := float(w.get("air_wind", 0.0))
+		var kmh := roundi(wk * PlanetWeather.AIR_GALE * 3.6)
+		var wc := WARN if wk > 0.7 else ACCENT
+		var wt := "Calm"
+		var c := Vector2(after + s * 0.5, at.y + s * 0.5)
+		if kmh >= 2:
+			var wdir: Vector3 = pl.dir_world(w.get("air_dir", Vector3.ZERO) as Vector3)
+			var fr := compass_frame(cam.global_position) if cam else []
+			var brg := bearing(fr, wdir) if not fr.is_empty() else -1.0
+			if brg >= 0.0:
+				var a := deg_to_rad(brg - compass_heading())
+				var f := Vector2(sin(a), -cos(a))   # (on the screen: up where it blows ahead of you)
+				var sd := Vector2(-f.y, f.x)
+				var L := s * 0.42
+				draw_line(c - f * L, c + f * L * 0.35, wc, 2.5 * k, true)
+				draw_colored_polygon(PackedVector2Array([c + f * L, c + f * L * 0.2 + sd * L * 0.5, c + f * L * 0.2 - sd * L * 0.5]), wc)
+				var pts := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+				wt = "%d km/h %s" % [kmh, pts[int(round(fposmod(brg + 180.0, 360.0) / 45.0)) % 8]]
+			else:
+				wt = "%d km/h" % kmh
+		else:
+			draw_arc(c, s * 0.3, 0.0, TAU, 20, wc, 2.0 * k, true)
+		_text(Vector2(after + s + 8.0, txt_y), wt, 17, wc)
+		after += s + 8.0 + _font.get_string_size(wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
 	# The sun: how long to its rising and to its setting here (the line under it).
 	if pl:
 		var sun := sun_times(pl)
@@ -846,7 +874,7 @@ func _draw_weather(vs: Vector2) -> void:
 		var sx := at.x
 		if cosmos.walker == null:   # (flying: on the same line - under it is the weapon's name)
 			y2 = at.y
-			sx = rx + s + 8.0 + _font.get_string_size(rs, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0 * k
+			sx = after + 4.0 * k
 		for e in [[true, sun[0]], [false, sun[1]]]:
 			var ic := Color(1.0, 0.72, 0.3) if e[0] else Color(1.0, 0.5, 0.32)
 			HudIcons.horizon(self, Vector2(sx + s * 0.5, y2 + s * 0.5), s, e[0], ic)

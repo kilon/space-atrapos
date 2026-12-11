@@ -24,7 +24,7 @@ global uniform float game_time;   // (the world's clock: stops while the game is
 
 #include "res://shaders/world/relief.gdshaderinc"
 
-uniform float wind = 1.0;
+uniform float wind = 0.35;   // (0 calm .. 1 a gale: set from the weather - CosmosWeatherFx; a preview's a breeze)
 // The levels of detail (FloraLods): the planet's impostor atlases (each stand as
 // it is when its impostor takes over, from VIEWS directions around and from above:
 // sRGB colour and coverage; its normals, model space) and their grid.
@@ -198,8 +198,15 @@ float leaves(vec2 uv, float type, inout vec3 lc) {
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
-	float ph = dot(at, vec3(0.13, 0.07, 0.11));
-	float own = hash3(normalize(MODEL_MATRIX[0].xyz) * 7.3);
+	// (each plant's own hue and sway phase from what's its own - its size, reach, scale and impostor cell
+	// (INSTANCE_CUSTOM), the same in every batch it's drawn in - never from where it's turned in the world: the
+	// world turns with its planet and moves with the origin, and the hash of it changed every frame - the plants'
+	// colours flickered; the scale rounded for the same reason)
+	vec4 icd = INSTANCE_CUSTOM;
+	float scl = floor(length(MODEL_MATRIX[0].xyz) * 64.0 + 0.5) / 64.0;   // (rounded: the hash is chaotic - the turning matrix's float noise in it, a 1e-7, gave another hue each frame)
+	float own = hash3(vec3(icd.x * 7.31 + scl * 3.7, icd.y * 0.0731 + icd.z * 1.3, scl * 11.3 + icd.x * 0.37));
+	float o2 = hash3(vec3(icd.x * 5.13 + scl * 1.9, icd.y * 0.0517 + icd.z * 0.7, scl * 7.7 + icd.x * 0.61));
+	float ph = own * 37.0 + o2 * 11.0;
 	// A stand's level of detail (FloraLods): its distance over its size (x) picks the
 	// level - this mesh draws it if it's one of its own (COLOR.a: (lo x 16 + hi) / 255),
 	// else it's folded away (no triangles). Its parts (CUSTOM0: where each grows from,
@@ -275,15 +282,18 @@ void vertex() {
 		float far = UV2.y * (0.55 + 0.45 * own);
 		VERTEX *= 1.0 - smoothstep(far * 0.72, far, dist);
 	}
-	float k = UV.x > 0.9 ? 0.0 : wind * 0.04 * pow(max(UV.y, 0.0), 1.3) * min(shrink, 1.0);
+	// The wind (0 calm .. 1 a gale - the weather's, CosmosWeatherFx): calm or a breath of it, nothing moves; the crowns
+	// sway with it, gusting; a big tree's trunk (UV.y 0 up it - CosmosFlora's `stiff`) bends only in a gale.
+	float wk = smoothstep(0.06, 0.7, wind) * 1.5 * (0.75 + 0.25 * sin(game_time * 0.37 + ph * 0.5));
+	float k = UV.x > 0.9 ? 0.0 : wk * 0.04 * pow(max(UV.y, 0.0), 1.3) * min(shrink, 1.0);
+	k += UV.x > 0.9 ? 0.0 : smoothstep(0.8, 1.0, wind) * 0.004 * pow(max(rest.y, 0.0), 1.3) * min(shrink, 1.0);
 	VERTEX.x += sin(game_time * 1.7 + ph) * k;
 	VERTEX.z += cos(game_time * 1.3 + ph * 1.7) * k * 0.7;
-	if (UV2.x > 0.5 && UV.x < 0.9) {
-		float f = wind * 0.012 * min(UV.y, 3.0) * min(shrink, 1.0);
+	if (UV2.x > 0.5 && UV.x < 0.9 && wk > 0.0) {
+		float f = wk * 0.012 * min(UV.y, 3.0) * min(shrink, 1.0);
 		VERTEX += vec3(sin(game_time * 5.3 + rest.y * 3.1 + ph), sin(game_time * 4.1 + rest.x * 2.7), cos(game_time * 6.1 + rest.z * 3.3 + ph)) * f;
 	}
 	v_leaf = min(UV2.x, 1.0);
-	float o2 = hash3(normalize(MODEL_MATRIX[2].xyz) * 5.1);
 	v_tint = vec3(0.88 + 0.24 * own, 0.9 + 0.2 * mix(own, o2, 0.5), 0.88 + 0.18 * o2);
 #ifdef LEAF_CARDS
 	v_m = length(mat3(MODELVIEW_MATRIX)[0]);

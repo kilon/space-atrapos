@@ -860,6 +860,25 @@ Finest: the most triangles, the slowest. Fast: the fewest. Applies at once."
 	drow.add_child(_detail_pick)
 	rows.add_child(drow)
 	rows.move_child(drow, arow.get_index() + 1)
+	# Shadows (Settings.SHADOWS: the sun's and the lamps' maps, cascades, reach) - found by name (live code).
+	var shrow := HBoxContainer.new()
+	shrow.name = "ShadowRow"
+	shrow.add_theme_constant_override("separation", 12)
+	var shlabel := Label.new()
+	shlabel.text = "Shadows"
+	shlabel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shlabel.add_theme_font_size_override("font_size", 20)
+	shrow.add_child(shlabel)
+	var shpick := OptionButton.new()
+	shpick.name = "ShadowPick"
+	shpick.tooltip_text = "How detailed and steady the shadows are: a bigger shadow map, softer edges, more cascades
+(sharp near you, no swimming as you move), reaching further. Off: none - the fastest. Applies at once."
+	for sv in Settings.SHADOWS:
+		shpick.add_item(sv[1])
+	shpick.item_selected.connect(func(i): Settings.set_shadows(Settings.SHADOWS[i][0]))
+	shrow.add_child(shpick)
+	rows.add_child(shrow)
+	rows.move_child(shrow, drow.get_index() + 1)
 
 	crt_panel = PanelContainer.new()
 	crt_panel.name = "CrtPanel"
@@ -991,6 +1010,11 @@ func _sync_graphics_pick() -> void:
 		for i in Settings.DETAILS.size():
 			if is_equal_approx(float(Settings.DETAILS[i][0]), Settings.detail):
 				_detail_pick.select(i)
+	var spick := find_child("ShadowPick", true, false) as OptionButton
+	if spick:
+		for i in Settings.SHADOWS.size():
+			if Settings.SHADOWS[i][0] == Settings.shadows():
+				spick.select(i)
 	if _graphics_pick == null:
 		return
 	for i in Settings.CHARACTER_GRAPHICS.size():

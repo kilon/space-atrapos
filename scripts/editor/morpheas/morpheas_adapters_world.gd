@@ -148,7 +148,7 @@ static func _list() -> Array:
 			"empires": emps, "params": [], "build": MorpheasAdapters._station},
 		{"id": "megaship", "label": "Megaships", "category": "Ships", "source": "res://scripts/world/space/megaship.gd",
 			"about": "An empire's megaship (a CosmosStation that sails): the spindle hull (one skin), its letterbox bays on both flanks with the flight decks inside, the towers and their arch, the emblems, fins and engines - 5 km long, in each empire's look.",
-			"empires": emps.slice(0, 6), "params": [], "build": MorpheasAdapters._station},
+			"empires": emps.slice(0, 6), "params": [], "build": _megaship},
 		{"id": "gas_lightning", "label": "Gas giant lightning", "category": "Planets", "source": "res://scripts/world/looks/gas_lightning_look.gd",
 			"about": "A stroke of lightning in a gas giant's air (GasLightningLook): a jagged channel with forking branches - a stroke down through the layers, a crawler running sideways under the deck, a short one striking a ship.",
 			"empires": [], "params": [["kind", "vertical", ["vertical", "crawler", "strike"]], ["length", 800.0, 100.0, 4000.0]], "build": _gas_lightning},
@@ -346,6 +346,13 @@ static func _hangar(s: GDScript, c: Dictionary) -> Dictionary:
 	var pd := float(c["params"].get("pd", 160.0)) * (float(pf["pd"]) / (CosmosStation.PAD_SMALL + 70.0))
 	var pw := float(c["params"].get("pw", 350.0)) * (float(pf["pw"]) / (CosmosStation.PAD_SMALL * 3.0 + 80.0))
 	var holes := [[0.0, CosmosStation.PAD_SMALL * float(vals.get("pad_small", 1.0))]]
+	if MorpheasAdapters.cage_wanted():   # (its spline cages: the port built whole - its generator records the rooms, walls and terminals as quads)
+		var whole: Object = s.call("build", int(c["seed"]), {"emp": emp, "pd": pd, "pw": pw, "holes": holes, "props": vals})
+		var hm := _ecm_result(whole.get_meta("ec_model", null) if whole != null else null, float(whole.get("W")) if whole != null and whole.get("W") != null else 120.0, "a station's port")
+		_drop(whole)
+		if not hm.is_empty():
+			_drop(stn)
+			return hm
 	var port: Object = s.call("build", int(c["seed"]), {"emp": emp, "pd": pd, "pw": pw, "holes": holes, "props": vals, "split": true, "base": "port#1"})
 	var cut := float(port.get("room_h")) - 0.1 if bool(c["params"].get("cutaway", true)) else -INF
 	var sf: Array = []   # (every object of it a part of its own: its walls, pillars, lamps, crates, furniture...)
@@ -480,6 +487,10 @@ static func _equipment(s: GDScript, c: Dictionary, item: String) -> Dictionary:
 ## grip at the origin), drawn as the game draws it (EquipRig's material), its clips played (MorpheasAnim).
 static func _arm(s: GDScript, c: Dictionary, item: String) -> Dictionary:
 	var d: Dictionary = s.call("build", int(c["seed"]), {"item": item})
+	var em := _ecm_result(d.get("model"), maxf(0.5, float(d["span"][1]) - float(d["span"][0])) * 0.8,
+		"quad cages: the root the body, each moving piece its layer - in the hand on its wearer's \"gun\" bone")
+	if not em.is_empty():
+		return em
 	var B = load("res://scripts/world/models/android/build.gd")
 	var root_name := str(s.get("ROOT"))
 	var bones: Dictionary = d.get("bones", {})
@@ -560,6 +571,10 @@ static func _deposit(s: GDScript, c: Dictionary) -> Dictionary:
 		m.shader = shader
 		return m
 	var inst := {"tint": look[0], "metal": look[1], "glow": look[2]}
+	var dm: Variant = d.get("crystal_model" if look[3] else "ore_model")
+	if dm is Dictionary and MorpheasAdapters.cage_wanted():
+		var mm := _nature_model(dm, func(o: Dictionary, _p: String) -> String: return str(o["id"]).get_slice("/", 0), size)
+		return {"model": mm, "size": size * 1.4, "note": "%s: %s" % [mineral, "a crystal cluster" if look[3] else "an ore boulder"]}
 	# (in its parts - AssetParts: the boulder and its side lump, or the cluster's stub and each crystal)
 	var sf: Array = []
 	var joints: Array = []
@@ -805,6 +820,11 @@ static func _ship_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	# (the rooms laid out in the hull as the ship's properties and their own shape it - ShipInteriorLook.layout, MinoanShip.fit:
 	# one set for the two - and the hull round them made from the same values)
 	var vals := AssetProps.values(s, c["params"])
+	if MorpheasAdapters.cage_wanted():   # (its spline cages: built whole - the split build's pieces are cut by triangle)
+		var dw: Dictionary = s.call("build", int(c["seed"]), {"props": vals})
+		var im := _ecm_result(dw.get("ecm"), 24.0, "%d rooms" % (dw["rooms"] as Array).size())
+		if not im.is_empty():
+			return im
 	var d: Dictionary = s.call("build", int(c["seed"]), {"props": vals, "split": true})
 	var lay: Dictionary = d["layout"]
 	var floor_y := float(lay["floor"])
@@ -882,6 +902,10 @@ static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	var out: Dictionary = s.call("build", int(c["seed"]), {"args": args, "props": vals})
 	if out.is_empty():
 		return {"error": "this hull's too slight for any room"}
+	if out.get("mesh") is Mesh:
+		var tm := _ecm_result((out["mesh"] as Mesh).get_meta("ec_model", null), reach * 0.9, "%d decks, %d rooms" % [(out.get("decks", []) as Array).size() + 1, (out["rooms"] as Array).size()])
+		if not tm.is_empty():
+			return tm
 	var ds: Array = out.get("decks", [])   # (its decks over the lower one: cut over the top one - the ones under seen through its stairwells)
 	var cut := (float(ds.back()["y"]) if not ds.is_empty() else float(args[3])) + 2.3 if bool(c["params"].get("cutaway", true)) else -INF
 	# (the rooms go with the hull they're in - its shape and warp shape them too; the hull round them in its parts,
@@ -927,6 +951,10 @@ static func _dungeon(s: GDScript, c: Dictionary) -> Dictionary:
 	for e: Array in d.get("rock_rooms", []):   # (a cave's boulders: a room's a part)
 		if int(e[2]) - int(e[1]) >= 12:
 			sf.append({"arrays": bake(CosmosPlanet.rock_mesh(), rocks.slice(int(e[1]), int(e[2]))), "material": rock_mat, "name": AssetParts.label_of(s.get_script_constant_map().get("PARTS", []), str(e[0])), "part": str(e[0])})
+	if MorpheasAdapters.cage_wanted():
+		var dm := _cages_of(sf, "dungeon", Callable(), 40)
+		if not dm.is_empty():
+			return {"model": dm, "size": CosmosDungeon.CELL * 3.0, "note": "%d rooms, %d torches" % [(d["rooms"] as Array).size(), (d["lights"] as Array).size()]}
 	var first: Rect2 = (d["rooms"] as Array)[0][0] if not (d["rooms"] as Array).is_empty() else Rect2()
 	var lights: Array = []
 	for lp: Vector3 in d.get("lights", []):   # (its torches' light - CosmosDungeon's: all of them here)
@@ -1279,6 +1307,15 @@ static func _sea_life(s: GDScript, c: Dictionary) -> Dictionary:
 			sf.append(e)
 	if sf.is_empty():
 		return {"error": "no %s in this sea" % want}
+	if MorpheasAdapters.cage_wanted():   # (a layer each kind, an object each piece)
+		var cs: Array = []
+		for e: Dictionary in sf:
+			var g := e.duplicate()
+			g["layer"] = str(e["part"]).get_slice("#", 0)
+			cs.append(g)
+		var sm := _cages_of(cs, "sea_life", Callable(), 24)
+		if not sm.is_empty():
+			return {"model": sm, "size": (maxf(x * 0.3, 3.0) if want == "all" else 3.0), "note": "%d pieces as cages" % cs.size()}
 	if want == "all":   # (the row centred)
 		for e: Dictionary in sf:
 			e["xform"] = (e["xform"] as Transform3D).translated(Vector3(-x * 0.5, 0, 0))
@@ -1367,6 +1404,10 @@ static func _landing(s: GDScript, c: Dictionary) -> Dictionary:
 	var joints: Array = []
 	for j: Array in d["joints"]:
 		joints.append([j[0], j[1], (j[2] as Vector3) + off, j[3], j[4]])
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of(sf, "landing_field", Callable(), 400)
+		if not tm.is_empty():
+			return {"model": tm, "size": box.size.length() * 0.45, "note": "%d pads" % CosmosLandingField.pads_of(site).size()}
 	return {"surfaces": sf, "size": box.size.length() * 0.45, "joints": joints,
 		"note": "%d pads%s" % [CosmosLandingField.pads_of(site).size(), ", a control tower" if CosmosLandingField.tower_of(site) != null else ""]}
 
@@ -1376,6 +1417,10 @@ static func _temple_statue(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "height": float(c["params"].get("height", 7.0))})
 	var m: ArrayMesh = d["mesh"]
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of([{"mesh": m, "name": "Statue"}], "temple_statue")
+		if not tm.is_empty():
+			return {"model": tm, "size": m.get_aabb().size.length() * 0.6, "note": "%.1f m over its base" % (m.get_aabb().end.y - float(s.get("PLINTH")))}
 	return {"surfaces": [{"mesh": m, "material": func(): return CosmosTown.material(emp), "name": "Statue"}], "size": m.get_aabb().size.length() * 0.6,
 		"note": "%d triangles; %.1f m over its base" % [int(d["tris"]), m.get_aabb().end.y - float(s.get("PLINTH"))]}
 
@@ -1400,6 +1445,10 @@ static func _lamps(s: GDScript, c: Dictionary) -> Dictionary:
 			e["part"] = id
 		sf.append(e)
 	var half: float = CosmosTown.layout(kind)["half"]
+	if MorpheasAdapters.cage_wanted():   # (a lamp's posts all one object, its flames another: a street has hundreds)
+		var tm := _cages_of(_joined_by(sf, func(e: Dictionary) -> String: return "Flames" if str(e.get("part", "")).begins_with("flames") else "Lamps"), "town_lamps")
+		if not tm.is_empty():
+			return {"model": tm, "size": half}
 	return {"surfaces": sf, "joints": b.joints, "size": half, "note": "lit (as by night) - %d lamps" % sf.filter(func(e): return not str(e.get("part", "")).begins_with("flames")).size()}
 
 
@@ -1416,6 +1465,10 @@ static func _harbour(s: GDScript, c: Dictionary) -> Dictionary:
 		sf.append({"arrays": crane, "material": mat, "name": "Crane %d" % (i + 1), "xform": Transform3D(Basis(Vector3.UP, PI * 0.5 * float(cr[1])), cr[0])})
 		i += 1
 	var head: float = SeaPorts.plan(p)["head"]
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of(sf, "harbour")
+		if not tm.is_empty():
+			return {"model": tm, "size": head * 0.8, "note": "%s: %d cranes" % [kind, i]}
 	return {"surfaces": sf, "size": head * 0.8, "note": "%s: %d triangles, %d cranes (lit, as by night)" % [kind, int(d["tris"]), i]}
 
 
@@ -1459,6 +1512,13 @@ static func _cargo_arm(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": 6.0, "note": "%d triangles; the stages %.1f m out, the spreader %.1f m down%s" % [tris, e, low, "" if bool(d["fits"]) else " - the container doesn't fit the hatch under it"]}
 
 
+## A look's output with its recorded cage model ("ecm" key, or its mesh's meta "ec_model") as the entry's result - or {}.
+static func _ecm_result(m: Variant, size: float, note: String) -> Dictionary:
+	if not MorpheasAdapters.cage_wanted() or not m is Dictionary or str((m as Dictionary).get("format", "")) != "ecm" or (m as Dictionary).get("layers", []).is_empty():
+		return {}
+	return {"model": m, "size": size, "note": note}
+
+
 static func _loader(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp})
@@ -1475,6 +1535,12 @@ static func _loader(s: GDScript, c: Dictionary) -> Dictionary:
 	if bool(c["params"].get("container", true)):
 		var cm: ArrayMesh = (load("res://scripts/world/looks/container_look.gd") as GDScript).call("mesh_of", int(c["seed"]))
 		sf.append({"mesh": cm, "material": "hull:" + emp, "name": "Container (its load)", "xform": up * Transform3D(Basis(), Vector3(0, float(d["deck_h"]), dz))})
+	if MorpheasAdapters.cage_wanted():
+		for e: Dictionary in sf:
+			e["layer"] = "Plumes" if str(e["name"]) == "Plumes" else ("Container" if str(e["name"]).begins_with("Container") else ("Clamps" if str(e["name"]).begins_with("Clamp") else "Hull"))
+		var lm := _cages_of(sf, "loader", Callable(), 40)
+		if not lm.is_empty():
+			return {"model": lm, "size": 4.0, "note": "its deck %.1f m over its rest" % h}
 	var tris := 0
 	for key in ["body", "clamp"]:
 		tris += (d[key] as ArrayMesh).get_faces().size() / 3
@@ -1493,9 +1559,38 @@ static func _container(s: GDScript, c: Dictionary) -> Dictionary:
 		"note": "%d triangles; %.1f x %.1f x %.1f m, %d units (a box %d)" % [m.get_faces().size() / 3, sz.x, sz.y, sz.z, int(s.get("UNITS")), int(s.get("BOX_UNITS"))]}
 
 
+## A station node's spline cages: the model its generator recorded (meta "ec_model" - StRec's quad cages, a layer a module),
+## else its parts (each a mesh of its own, tagged) converted. Frees the node when it gives one; {} otherwise.
+static func station_model(n: Node3D, c: Dictionary) -> Dictionary:
+	var m: Variant = n.get_meta("ec_model", null)
+	var tm: Dictionary = {}
+	if m is Dictionary and str((m as Dictionary).get("format", "")) == "ecm" and not (m as Dictionary).get("layers", []).is_empty():
+		tm = m
+	else:
+		tm = _cages_of(_tag_parts(n, harvest(n)), "station", Callable(), 40)
+	if not tm.is_empty():
+		_drop(n)
+	return tm
+
+
+## A megaship: its station node's parts (each a mesh of its own, tagged) as one ECM of quad cages, a layer a part.
+static func _megaship(s: GDScript, c: Dictionary) -> Dictionary:
+	var n := MorpheasAdapters.station_node(s, c)
+	var r := {"node": n, "size": float(n.get("reach")) if n.get("reach") != null else 2500.0, "joints": n.get("joints")}
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of(_tag_parts(n, harvest(n)), "megaship", Callable(), 40)
+		if not tm.is_empty():
+			_drop(n)
+			return {"model": tm, "size": r["size"], "note": "a megaship"}
+	return r
+
+
 static func _palace_station(s: GDScript, c: Dictionary) -> Dictionary:
 	var d: Dictionary = s.call("build", int(c["seed"]), {})
 	var P: Variant = d["plan"]
+	var pm := _ecm_result(d.get("ecm"), float(d["reach"]), "%d pads, %d columns" % [P.pads.size(), P.columns.size()])
+	if not pm.is_empty():
+		return pm
 	var n := {"s": 0, "m": 0, "l": 0}
 	for pd: Dictionary in P.pads:
 		var k := "s" if float(pd["size"]) < 100.0 else ("m" if float(pd["size"]) < 200.0 else "l")
@@ -1520,8 +1615,15 @@ static func _warehouse(s: GDScript, c: Dictionary) -> Dictionary:
 	var shown := 0
 	for k in n:
 		if rng.randf() < stock:
-			sf.append({"mesh": CL.call("mesh_of", k % 3), "material": "hull:" + emp, "name": "Container %d" % (k + 1), "xform": Transform3D(Basis(), s.call("slot_local", k))})
+			sf.append({"mesh": CL.call("mesh_of", k % 3), "material": "hull:" + emp, "name": "Container", "layer": "Containers", "xform": Transform3D(Basis(), s.call("slot_local", k))})
 			shown += 1
+	if MorpheasAdapters.cage_wanted():
+		for e: Dictionary in sf:
+			if str(e["name"]).begins_with("Door"):
+				e["layer"] = "Doors"
+		var wm := _cages_of(sf, "warehouse", Callable(), 8)   # (the containers: the first eight kept)
+		if not wm.is_empty():
+			return {"model": wm, "size": float(s.get("LEN")) * 0.6, "note": "%d of %d places full (8 shown)" % [shown, n]}
 	var tris := 0
 	for key in ["shell", "rack", "door"]:
 		tris += (d[key] as ArrayMesh).get_faces().size() / 3
@@ -1545,6 +1647,10 @@ static func _sea_ship(s: GDScript, c: Dictionary) -> Dictionary:
 		sf.append(e)
 		tris += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var deck: Dictionary = d["deck"]
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of(sf, "sea_ship_" + kind)
+		if not tm.is_empty():
+			return {"model": tm, "size": float(deck["len"]) * 0.7, "note": "%s: %.0f m (waterline at 0)" % [kind, float(deck["len"])]}
 	return {"surfaces": sf, "size": float(deck["len"]) * 0.7, "note": "%s: %.0f m, %d triangles (waterline at 0)" % [kind, float(deck["len"]), tris]}
 
 
@@ -1573,6 +1679,10 @@ static func _hover_ship(s: GDScript, c: Dictionary) -> Dictionary:
 	if bool(c["params"].get("glow", true)):
 		sf.append({"arrays": d["glow"], "material": func(): return (load("res://scripts/world/sea/barge_meshes.gd") as GDScript).call("glow_mat"), "name": "Glow"})
 	var dk: Dictionary = d["deck"]
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of(sf, "hover_ship_" + kind)
+		if not tm.is_empty():
+			return {"model": tm, "size": float(dk["len"]) * 0.6, "note": "%s: %.1f m x %.1f m" % [str(dk["title"]), float(dk["len"]), float(dk["beam"])]}
 	var tris := (d["hull"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	return {"surfaces": sf, "size": float(dk["len"]) * 0.6, "note": "%s: %.1f m x %.1f m, hovering %.2f m, its deck %.2f m over the water; %d crew places, %d seats; %d triangles" % [str(dk["title"]), float(dk["len"]), float(dk["beam"]), float(dk["hover"]), float(dk["y"]), (dk["crew"] as Array).size(), (dk["seats"] as Array).size(), tris]}
 
@@ -1592,10 +1702,155 @@ static func _farm_vehicle(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": float(dk["len"]) * 0.6, "note": "%s: %.1f m x %.1f m, hovering %.2f m over the ground, its deck %.2f m; %d triangles" % [str(dk["title"]), float(dk["len"]), float(dk["beam"]), float(dk["hover"]), float(dk["y"]), tris]}
 
 
+## A nature cage model `m` (ECM, one layer "body") regrouped: a layer for each name `key` (Callable(object) -> layer id; the
+## display name its id capitalised) gives, objects ids prefixed `pre` (several models joined: `more` - [model, prefix]...),
+## scaled `k` about the origin and moved `at` (layers keep the object xf: baked into each object's own `xf`).
+static func _nature_model(m: Dictionary, key: Callable, k := 1.0, pre := "", more := []) -> Dictionary:
+	var ECMc: GDScript = load("res://scripts/world/ecurve/ec_model.gd")
+	var layers := {}
+	var order: Array = []
+	var taken := {}
+	var srcs: Array = [[m, pre]]
+	srcs.append_array(more)
+	for sr: Array in srcs:
+		for L: Dictionary in (sr[0] as Dictionary).get("layers", []):
+			for o: Dictionary in L["objects"]:
+				var lid := str(key.call(o, str(sr[1])))
+				if not layers.has(lid):
+					layers[lid] = ECMc.call("layer", lid, lid.replace("_", " ").capitalize(), [])
+					order.append(lid)
+				var id := str(sr[1]) + str(o["id"]).get_file()
+				var n := 2
+				var base := id
+				while taken.has(id):
+					id = "%s.%d" % [base, n]
+					n += 1
+				taken[id] = true
+				o["id"] = id
+				o["name"] = id
+				if k != 1.0:
+					o["xf"] = Transform3D(Basis.from_scale(Vector3(k, k, k)), Vector3.ZERO) * (o["xf"] as Transform3D)
+				(layers[lid]["objects"] as Array).append(o)
+	var ls: Array = []
+	for lid in order:
+		ls.append(layers[lid])
+	return ECMc.call("make", str(m.get("name", "")), ls)
+
+
+## The layer a flora cage object goes in: its kind (id "body/<kind>[_loft<n>]"), wood for bark.
+static func _flora_layer(o: Dictionary, pre := "") -> String:
+	var kd := str(o["id"]).get_file().get_slice("_loft", 0)
+	return pre + ("wood" if kd == "bark" else "leaves" if kd == "leaf" else "cards" if kd == "card" else kd)
+
+
+
+## Surfaces `sf` (each {arrays | mesh, name, part?, xform?, layer?}) as one ECM of quad cages (TownEC.cages: flat quads at level 0, rings
+## of the fewest points; a lone triangle three quads), a layer a `layer` / `part` / name, an object each surface, its `xform` baked in.
+## `mat_of` (Callable(Color) -> material id) for a look with its own colour code; `cap` the most instances of one surface kept.
+static func _cages_of(sf: Array, name: String, mat_of := Callable(), cap := 12) -> Dictionary:
+	var TE: GDScript = load("res://scripts/world/life/town_ec.gd")
+	var objs: Array = []
+	var seen := {}
+	var flat: Array = []
+	for f: Dictionary in sf:
+		if f.get("mesh") is ArrayMesh:
+			for k in (f["mesh"] as ArrayMesh).get_surface_count():
+				var g := f.duplicate()
+				g["arrays"] = (f["mesh"] as ArrayMesh).surface_get_arrays(k)
+				flat.append(g)
+		else:
+			flat.append(f)
+	for f: Dictionary in flat:
+		var arr: Variant = f.get("arrays")
+		if not arr is Array or arr.size() < Mesh.ARRAY_MAX or arr[Mesh.ARRAY_VERTEX] == null or (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			continue
+		var nm := str(f.get("name", "part"))
+		seen[nm] = int(seen.get(nm, 0)) + 1
+		if f.has("xform") and int(seen[nm]) > cap:
+			continue
+		var a: Array = (arr as Array).duplicate()
+		if f.has("xform"):
+			var xf: Transform3D = f["xform"]
+			var vs: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
+			for i in vs.size():
+				vs[i] = xf * vs[i]
+			a[Mesh.ARRAY_VERTEX] = vs
+			if a[Mesh.ARRAY_NORMAL] != null:
+				var ns: PackedVector3Array = (a[Mesh.ARRAY_NORMAL] as PackedVector3Array).duplicate()
+				var nb := xf.basis.inverse().transposed()
+				for i in ns.size():
+					ns[i] = (nb * ns[i]).normalized()
+				a[Mesh.ARRAY_NORMAL] = ns
+		if a[Mesh.ARRAY_INDEX] == null:
+			var ix := PackedInt32Array()
+			for i in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+				ix.append(i)
+			a[Mesh.ARRAY_INDEX] = ix
+		var lid := str(f.get("layer", f.get("part", nm))).validate_node_name().replace("#", "_")
+		var oid := "%s.%d" % [nm.validate_node_name(), seen[nm]] if int(seen[nm]) > 1 else nm.validate_node_name()
+		var o := {"name": oid, "threads": false, "game": false, "layer_of": func(_p: String) -> String: return "part:" + lid,
+			"object_of": func(_p: String) -> String: return oid}
+		if mat_of.is_valid():
+			o["mat_of"] = mat_of
+		objs.append_array((TE.cages(a, [], o) as Dictionary)["objects"])
+	return TE.call("model", objs, name) if not objs.is_empty() else {}
+
+
+## Surfaces `sf` joined into one a key `key` (Callable(surface) -> name) gives: their arrays appended (vertices, normals, colours, indices).
+static func _joined_by(sf: Array, key: Callable) -> Array:
+	var by := {}
+	var order: Array = []
+	for e: Dictionary in sf:
+		var k := str(key.call(e))
+		if not by.has(k):
+			by[k] = {"arrays": [], "name": k}
+			(by[k]["arrays"] as Array).resize(Mesh.ARRAY_MAX)
+			by[k]["arrays"][Mesh.ARRAY_VERTEX] = PackedVector3Array()
+			by[k]["arrays"][Mesh.ARRAY_NORMAL] = PackedVector3Array()
+			by[k]["arrays"][Mesh.ARRAY_COLOR] = PackedColorArray()
+			by[k]["arrays"][Mesh.ARRAY_INDEX] = PackedInt32Array()
+			order.append(k)
+		var a: Array = by[k]["arrays"]
+		var src: Array = e["arrays"]
+		var vs: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+		if vs.is_empty():
+			continue
+		var av: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var base := av.size()
+		av.append_array(vs)
+		a[Mesh.ARRAY_VERTEX] = av
+		var nn: PackedVector3Array = src[Mesh.ARRAY_NORMAL] if src[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		nn = nn.duplicate()
+		nn.resize(vs.size())
+		var an: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		an.append_array(nn)
+		a[Mesh.ARRAY_NORMAL] = an
+		var cc: PackedColorArray = src[Mesh.ARRAY_COLOR] if src[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+		cc = cc.duplicate()
+		cc.resize(vs.size())
+		var ac: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		ac.append_array(cc)
+		a[Mesh.ARRAY_COLOR] = ac
+		var ix: PackedInt32Array = src[Mesh.ARRAY_INDEX] if src[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var ai: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in ix:
+			ai.append(i + base)
+		a[Mesh.ARRAY_INDEX] = ai
+	return order.map(func(k): return by[k])
+
+## The farm shader's face kinds (COLOR.a * 8) as the building materials: a material a kind.
+static func _farm_mat(col: Color) -> String:
+	return (load("res://scripts/world/life/town_ec.gd") as GDScript).call("slot_mat", roundi(col.a * 8.0))
+
+
 static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var part := str(c["params"].get("part", "field"))
 	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "part": part, "crop": str(c["params"].get("crop", "wheat"))})
+	if d.has("building") and MorpheasAdapters.cage_wanted():
+		var tm := _cages_of([{"arrays": d["building"]["arrays"], "name": part.capitalize()}], part)
+		if not tm.is_empty():
+			return {"model": tm, "size": 9.0}
 	if d.has("building"):
 		var b: Dictionary = d["building"]
 		return {"surfaces": [{"arrays": b["arrays"], "material": func(): return CosmosTown.material(emp), "name": part.capitalize()}], "size": 9.0,
@@ -1608,6 +1863,26 @@ static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 	var tree: Array = s.call("olive_tree")
 	for t: Transform3D in d.get("trees", []):
 		sf.append({"arrays": tree, "material": mat, "xform": t, "name": "Olive tree"})
+	if MorpheasAdapters.cage_wanted():   # (cages: every face a quad of the farm's kinds; a sample of the trees and of each plant's rows)
+		var cs: Array = []
+		for e: Dictionary in sf:
+			var e2 := e.duplicate()
+			e2["layer"] = "olives" if str(e["name"]) == "Olive tree" else ("field" if str(e["name"]) in ["Field", "Walls and rows"] else str(e["name"]))
+			cs.append(e2)
+		for k in (d.get("canopy", []) as Array).size():
+			cs.append({"arrays": d["canopy"][k], "name": "Canopy", "layer": "canopy"})
+		for k in (d.get("hedges", []) as Array).size():
+			cs.append({"arrays": d["hedges"][k], "name": "Hedges", "layer": "hedges"})
+		for pl: Dictionary in d.get("plants", []):
+			var blocks: Array = pl.get("blocks", [])
+			var bf: PackedFloat32Array = blocks[0] if not blocks.is_empty() else PackedFloat32Array()
+			for i in mini(bf.size() / 12, 12):
+				var o := i * 12
+				var xf := Transform3D(Basis(Vector3(bf[o], bf[o + 4], bf[o + 8]), Vector3(bf[o + 1], bf[o + 5], bf[o + 9]), Vector3(bf[o + 2], bf[o + 6], bf[o + 10])), Vector3(bf[o + 3], bf[o + 7], bf[o + 11]))
+				cs.append({"arrays": pl["arrays"], "xform": xf, "name": "Plant " + str(pl["mesh"]), "layer": "plants"})
+		var tm := _cages_of(cs, "farmland", Callable(MorpheasAdaptersWorld, "_farm_mat"))
+		if not tm.is_empty():
+			return {"model": tm, "size": 40.0 if part == "field" else 3.0, "note": "%s: a sample of the plants and %d olive trees" % [part, mini(12, (d.get("trees", []) as Array).size())]}
 	return {"surfaces": sf, "size": 40.0 if part == "field" else 3.0, "note": "%s: %d olive trees" % [part if part != "field" else str(c["params"].get("crop", "wheat")), (d.get("trees", []) as Array).size()]}
 
 static func _farm_warehouse(s: GDScript, c: Dictionary) -> Dictionary:
@@ -1619,6 +1894,15 @@ static func _farm_warehouse(s: GDScript, c: Dictionary) -> Dictionary:
 	var stack: Array = b.get("stack", [])
 	for i in stack.size():
 		sf.append({"arrays": BX.call("arrays_of", int(b["styles"][i])), "material": func(): return BX.call("material"), "xform": stack[i], "name": "Container"})
+	if MorpheasAdapters.cage_wanted():
+		var cs: Array = []
+		for e: Dictionary in sf:
+			var e2 := e.duplicate()
+			e2["layer"] = "containers" if str(e["name"]) == "Container" else "building"
+			cs.append(e2)
+		var tm := _cages_of(cs, "farm_warehouse", Callable(), 40)
+		if not tm.is_empty():
+			return {"model": tm, "size": 16.0 if kind == "warehouse" else 22.0, "note": "%s: %d containers in its yard" % [kind, stack.size()]}
 	return {"surfaces": sf, "size": 16.0 if kind == "warehouse" else 22.0,
 		"note": "%s: %d solid blocks, %d doors, %d containers in its yard" % [kind, (b["solids"] as Array).size(), (b["doors"] as Array).size(), stack.size()]}
 
@@ -1650,6 +1934,10 @@ static func _build_kit(s: GDScript, c: Dictionary) -> Dictionary:
 	var by: Dictionary = b.parts()
 	for pid: String in by:
 		sf.append({"arrays": by[pid], "material": func(): return CosmosTown.material(emp, true), "name": pid, "part": pid})
+	if MorpheasAdapters.cage_wanted():
+		var tm := MorpheasAdapters._town_cages(sf, emp)
+		if not tm.is_empty():
+			return {"model": tm, "size": (cols * gap * 0.6) if ids.size() > 1 else 5.0, "note": "%d piece(s), %s, tier %s" % [ids.size(), emp, str(tier)]}
 	return {"surfaces": sf, "joints": [],
 		"size": (cols * gap * 0.6) if ids.size() > 1 else 5.0, "note": "%d piece(s), %s, tier %s" % [ids.size(), emp, str(tier)]}
 
@@ -1699,6 +1987,41 @@ static func _arachne(s: GDScript, c: Dictionary) -> Dictionary:
 	var W := float(c["params"].get("spider size", 450.0))
 	var d: Dictionary = s.call("build", int(c["seed"]), {})
 	var sp: Dictionary = s.call("spider", int(c["seed"]), {"frame": int(str(c["params"].get("frame", "0")))})
+	if MorpheasAdapters.cage_wanted() and (d.get("ecm") as Dictionary).get("layers", []).size() > 0 and (sp.get("ecm") as Dictionary).get("layers", []).size() > 0:
+		# Her cages and her web's (in spider units), her at her hub head down; the web a layer, she a layer a part.
+		var her_xf := Transform3D(Basis(Vector3(0, 0, 1), PI), Vector3(ArachneLook.HUB_AT.x, ArachneLook.HUB_AT.y, 0.003))
+		for L: Dictionary in sp["ecm"]["layers"]:
+			for o: Dictionary in L["objects"]:
+				o["xf"] = her_xf * (o.get("xf", Transform3D.IDENTITY) as Transform3D)
+		var silk: Array = []   # (the web's threads - thousands of one-quad-wide tubes: the valid ones, 500 of them evenly, the rest kept for the game)
+		for o: Dictionary in _all_objects(d["ecm"]):
+			if str(o["id"]).contains("silk") and load("res://scripts/world/ecurve/ec_object.gd").validate(o) == "":
+				silk.append(o)
+		var stride := maxi(1, ceili(silk.size() / 500.0))
+		var kept: Array = []
+		for L: Dictionary in d["ecm"]["layers"]:
+			for o: Dictionary in L["objects"]:
+				if not str(o["id"]).contains("silk"):
+					kept.append(o)
+		for i in range(0, silk.size(), stride):
+			kept.append(silk[i])
+		d["ecm"]["layers"][0]["objects"] = kept
+		for k in range(1, (d["ecm"]["layers"] as Array).size()):
+			d["ecm"]["layers"][k]["objects"] = []
+		var wl := func(_o: Dictionary, _p: String) -> String: return "web"
+		var am := _nature_model(d["ecm"], wl, 1.0, "web.", [[sp["ecm"], "spider."]])
+		for L: Dictionary in am["layers"]:   # (nature_model's one key for both: her objects' ids start "spider.")
+			if str(L["id"]) == "web":
+				var keep: Array = []
+				var herd: Array = []
+				for o: Dictionary in L["objects"]:
+					(herd if str(o["id"]).begins_with("spider.") else keep).append(o)
+				L["objects"] = keep
+				if not herd.is_empty():
+					am["layers"].append(load("res://scripts/world/ecurve/ec_model.gd").call("layer", "spider", "Spider", herd))
+				break
+		if (am["layers"] as Array).size() > 0:
+			return {"model": am, "size": ArachneLook.SPAN * 1.5, "note": "Arachne and her web, in cages (spider units)"}
 	var noise := Cosmos.noise_ready()
 	var n := Node3D.new()
 	n.name = "Arachne"
@@ -1734,6 +2057,17 @@ static func _arachne(s: GDScript, c: Dictionary) -> Dictionary:
 static func _ring_ice(s: GDScript, c: Dictionary) -> Dictionary:
 	var w := float(c["params"].get("patch", 400.0))
 	var made: Array = s.call("meshes")
+	if (made[0][0] as Mesh).has_meta("ec_model") and MorpheasAdapters.cage_wanted():   # (its rock kinds, side by side: each an object)
+		var rocks: Array = []
+		for k in made.size():
+			var rm: Dictionary = (made[k][0] as Mesh).get_meta("ec_model").duplicate(true)
+			for L: Dictionary in rm["layers"]:
+				for o: Dictionary in L["objects"]:
+					o["xf"] = Transform3D(Basis.IDENTITY, Vector3(float(k) * 2.6, 0, 0)) * (o["xf"] as Transform3D)
+			rocks.append(rm)
+		var one := func(_o: Dictionary, _p: String) -> String: return "ice"
+		var mm := _nature_model(rocks[0], one, 6.0, "ice0.", rocks.slice(1).map(func(r: Dictionary) -> Array: return [r, "ice%d." % (rocks.find(r))]))
+		return {"model": mm, "size": 20.0, "note": "the ring's %d rock shapes (the patch scatters them)" % made.size()}
 	var d: Dictionary = s.call("build", int(c["seed"]), {"width": w, "length": w, "density": clampf(w * w / (RingIceLook.SECTOR * RingIceLook.SECTOR), 0.08, 1.0),
 		"odd_share": float(c["params"].get("odd_share", RingIceLook.ODD_SHARE))})
 	var n := Node3D.new()
@@ -1762,6 +2096,9 @@ static func _sky_whale(s: GDScript, c: Dictionary) -> Dictionary:
 	var sp := maxi(["Cloud leviathan", "Lantern whale", "Veil drifter"].find(str(c["params"].get("species", ""))), 0)
 	var L := float(c["params"].get("length", 240.0))
 	var d: Dictionary = s.call("build", int(c["seed"]), {"species": sp})
+	var er := _ecm_scaled(d.get("ecm"), L, L * 0.7, "%s, %d m - the cages (its sway is the shader's)" % [str(GasGiants.SPECIES[sp][0]), int(L)])
+	if not er.is_empty():
+		return er
 	var mat: Material = s.call("material", d)
 	var a: Array = d["arrays"]
 	var vs: PackedVector3Array = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
@@ -1785,6 +2122,9 @@ static func _fish(s: GDScript, c: Dictionary) -> Dictionary:
 		sp = "tsipoura"
 	var L := lerpf(float(F[sp]["len"][0]), float(F[sp]["len"][1]), float(c["params"].get("size", 0.5)))
 	var d: Dictionary = s.call("build", int(c["seed"]), {"species": sp, "length": L})
+	var er := _ecm_scaled(d.get("ecm"), 1.0, maxf(L, 0.2) * 0.8, "%s (%s) - %.2f m, its cages" % [str(F[sp]["name"]), str(F[sp]["en"]), L])
+	if not er.is_empty():
+		return er
 	return {"surfaces": [{"arrays": d["arrays"], "material": s.call("material"), "name": "Body", "part": "body"}],
 		"size": maxf(L, 0.2) * 0.8, "note": "%s (%s) - %.2f m, %d triangles, built in %.0f ms" % [str(F[sp]["name"]), str(F[sp]["en"]), L,
 			int(d["made"]["tris"]), float(d["made"]["build_ms"])]}
@@ -1794,6 +2134,9 @@ static func _fish(s: GDScript, c: Dictionary) -> Dictionary:
 static func _kraken(s: GDScript, c: Dictionary) -> Dictionary:
 	var d: Dictionary = s.call("build", int(c["seed"]), {})
 	var curl := float(c["params"].get("curl", 0.6))
+	var kr := _kraken_model(d)
+	if not kr.is_empty():
+		return kr
 	var sf: Array = [{"arrays": d["body"], "material": s.call("material", "body"), "name": "Body", "part": "body"}]
 	var roots: Array = d["roots"]
 	for i in roots.size():
@@ -1805,6 +2148,54 @@ static func _kraken(s: GDScript, c: Dictionary) -> Dictionary:
 
 
 ## A shipwreck as it lies on the sea floor (WreckLook.build): the broken hull, each loot piece and chest where it lies.
+## The squid's cages (KrakenLook's recorder: body, one arm, one tentacle), the arm and the tentacle placed at each root, uncurled:
+## layers body / arms / tentacles.
+static func _kraken_model(d: Dictionary) -> Dictionary:
+	var m: Variant = d.get("ecm")
+	if not MorpheasAdapters.cage_wanted() or not m is Dictionary or (m as Dictionary).get("layers", []).is_empty():
+		return {}
+	var KL: GDScript = load("res://scripts/world/looks/kraken_look.gd")
+	var objs: Array = []
+	var roots: Array = d["roots"]
+	for L: Dictionary in (m as Dictionary)["layers"]:
+		for o: Dictionary in L["objects"]:
+			var part := str(o.get("part", ""))
+			if part == "":
+				var b := (o as Dictionary).duplicate()
+				b["part"] = "body"
+				objs.append(b)
+				continue
+			for i in roots.size():
+				var r: Array = roots[i]
+				if (part == "tentacle") != bool(r[3]):
+					continue
+				var a := (o as Dictionary).duplicate()
+				a["id"] = "%s %d/%s" % [part, i + 1, str(o["id"]).get_file()]
+				a["part"] = part + "s"
+				objs.append([a, Transform3D(KL.call("limb_basis", r[1], r[2]), r[0])])
+	var CE: GDScript = load("res://scripts/world/life/creature_ec.gd")
+	return {"model": CE.call("model", "kraken", objs, ["body"]), "size": 9.0, "note": "Giant squid - its cages, arms uncurled (the curl is the shader's)"}
+
+
+static func _all_objects(m: Dictionary) -> Array:
+	var out: Array = []
+	for L: Dictionary in m.get("layers", []):
+		out.append_array(L["objects"])
+	return out
+
+
+## A look's ECM `m` scaled `k` about the origin as the entry's result - or {}.
+static func _ecm_scaled(m: Variant, k: float, size: float, note: String) -> Dictionary:
+	var r := _ecm_result(m, size, note)
+	if r.is_empty():
+		return r
+	if k != 1.0:
+		for L: Dictionary in m["layers"]:
+			for o: Dictionary in L["objects"]:
+				o["xf"] = Transform3D(Basis.from_scale(Vector3(k, k, k)), Vector3.ZERO) * (o.get("xf", Transform3D.IDENTITY) as Transform3D)
+	return r
+
+
 static func _wreck(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var d: Dictionary = s.call("build", int(c["seed"]), {"kind": str(c["params"].get("kind", "merchant")), "empire": emp,
@@ -1823,6 +2214,10 @@ static func _wreck(s: GDScript, c: Dictionary) -> Dictionary:
 		sf.append({"arrays": d["chest"]["body"], "material": FL.material(), "xform": xf, "name": "Chest %d" % (i + 1), "part": "chests"})
 		sf.append({"arrays": d["chest"]["lid"], "material": FL.material(), "xform": xf * Transform3D(Basis(Vector3.RIGHT, -1.9 if i == 0 else 0.0), Vector3(0, 0.54, -0.3)), "name": "Chest %d lid" % (i + 1), "part": "chests"})
 	var m: Dictionary = d["made"]
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of(sf, "wreck", Callable(), 40)
+		if not tm.is_empty():
+			return {"model": tm, "size": 30.0, "note": "Wreck of a %s" % str(c["params"].get("kind", "merchant"))}
 	return {"surfaces": sf, "size": 30.0, "note": "Wreck of a %s - %d triangles, %d pieces of loot, %d chests, built in %.0f ms" % [str(c["params"].get("kind", "merchant")),
 		int(m["tris"]), int(m["pieces"]), int(m["chests"]), float(m["build_ms"])]}
 
@@ -1866,6 +2261,10 @@ static func _empire_kit(s: GDScript, c: Dictionary) -> Dictionary:
 	var sf: Array = []
 	for p: Array in d["parts"]:
 		sf.append({"arrays": p[1], "material": own if own != null else func(): return s.call("mat", kind, e), "name": "Board " + str(p[0]), "part": p[0]})
+	if MorpheasAdapters.cage_wanted():
+		var tm := _cages_of(sf, "empire_kit_" + kind)
+		if not tm.is_empty():
+			return {"model": tm, "size": 11.0 * float(props.get("board_scale", 1.0)), "note": "%s's look" % (emp if emp != "" else "the independents")}
 	return {"surfaces": sf, "size": 11.0 * float(props.get("board_scale", 1.0)), "joints": d["joints"],
 		"note": "%s's look, its %s material" % [emp if emp != "" else "the independents", kind]}
 
@@ -1880,6 +2279,12 @@ static func _creature(s: GDScript, c: Dictionary) -> Dictionary:
 	if str(k.get("model", "")) != "":
 		return {"error": "the %s has a model of its own (its own entry)" % id}
 	var root: Node3D = s.call("build", int(c["seed"]), {"kind": k, "props": AssetProps.values(s, c["params"])})
+	for n: Node in [root] + root.find_children("*", "Node", true, false):
+		if n.has_meta("ec_model"):
+			var er := _ecm_result(n.get_meta("ec_model"), maxf(2.0, float(k.get("size", 1.0)) * 2.0), str(k.get("name", id)))
+			if not er.is_empty():
+				_drop(root)
+				return er
 	var sf := harvest(root)
 	# (each surface its part - the meshes' "asset_part", in harvest's order - and where the parts meet)
 	var i := 0

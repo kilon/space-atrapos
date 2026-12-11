@@ -232,9 +232,31 @@ func at(d: Vector3, t: float, sun: Vector3) -> Dictionary:
 			_: state = "storm" if storm > 0.3 else "rain"
 	elif cover > 0.35:
 		state = "cloudy"
-	return {"cover": cover, "precip": precip, "storm": storm, "wet": wet, "snow": snow_lying, "state": state,
+	var bz := breeze(d, t, cover, precip, storm, wind, wind_dir)
+	return {"air_wind": bz[0], "air_dir": bz[1], "cover": cover, "precip": precip, "storm": storm, "wet": wet, "snow": snow_lying, "state": state,
 		"temp": temp, "rad": radiation(d, sun, float(fl["k"])), "falls": falls,
 		"wind": wind, "wind_dir": wind_dir, "cyclone": in_cyc, "eye": eye, "twister": tw, "solar": solar, "flare": fl}
+
+
+## The wind on the ground at `d` (unit, planet-local) at time `t`: [strength 0..1 (1 a gale - AIR_GALE m/s), the way
+## it blows (unit, planet-local, along the ground)]. A breeze rising and dropping over the hours (calm spells, a fresh
+## afternoon) and turning slowly, stronger under cloud and rain and in a storm; a cyclone's own where it's stronger.
+## None on a world without air. (The trees sway with it - CosmosWeatherFx; the HUD shows it.)
+const AIR_GALE := 24.0
+func breeze(d: Vector3, t: float, cover: float, precip: float, storm: float, cyc := 0.0, cyc_dir := Vector3.ZERO) -> Array:
+	if not air:
+		return [0.0, Vector3.ZERO]
+	var ph := float(seed % 997) * 0.37
+	var b := 0.5 + 0.5 * (0.55 * sin(t * 0.00071 + ph + d.x * 2.3) + 0.3 * sin(t * 0.0023 + ph * 1.7 + d.z * 3.1) + 0.15 * sin(t * 0.0061 + d.y * 4.7))
+	var k := clampf(b * b * 0.55 + cover * 0.1 + precip * 0.15 + storm * 0.6, 0.0, 1.0)
+	var north := Vector3.UP - d * d.y
+	north = north.normalized() if north.length() > 0.01 else Vector3.FORWARD
+	var east := north.cross(d)
+	var a := ph * 2.0 + t * 0.00013 + 0.8 * sin(t * 0.0009 + ph) + d.x * 0.6
+	var dir := (north * cos(a) + east * sin(a)).normalized()
+	if cyc > k and cyc_dir != Vector3.ZERO:
+		return [cyc, cyc_dir]
+	return [k, dir]
 
 
 ## (0 outside the cell's reach, 1 well inside: soft edged.)

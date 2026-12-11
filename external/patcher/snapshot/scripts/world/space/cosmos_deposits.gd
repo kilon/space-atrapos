@@ -185,7 +185,7 @@ static func _find(shape: PlanetShape, radius: float, sd: int, mix: Dictionary, l
 				var at := d * (radius + h)
 				if (at / CELL).floor() != cell or at.distance_to(local) > NEAR:
 					continue   # (its ground in another cell: that cell's)
-				if (shape.sea > 0 and h < 0.4) or shape.cleared(d):
+				if (shape.sea > 0 and h < 0.4) or shape.cleared(d) or shape.bare(d):   # (none on a town, its fields, its roads)
 					continue
 				var pick := rng.randf() * total
 				var mineral: String = mix.keys()[0]
@@ -223,7 +223,7 @@ func _place(found: Array, local: Vector3) -> void:
 		deps[f[0]] = dep
 		_shape_of(dep)
 	for k in deps.keys():
-		if not keep.has(k) and (deps[k]["at"] as Vector3).distance_to(local) > NEAR + 30.0:
+		if not keep.has(k) and ((deps[k]["at"] as Vector3).distance_to(local) > NEAR + 30.0 or planet.shape.bare(deps[k]["up"])):   # (or on ground kept bare since: a field)
 			(deps[k]["node"] as Node).queue_free()
 			deps.erase(k)
 

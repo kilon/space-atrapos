@@ -75,6 +75,16 @@ static func ground_fn(shape: PlanetShape, xf: Transform3D) -> Callable:
 		return inv * (d * (R + shape.height(d)))
 
 
+## As ground_fn, but over the water too (a lake's, a river's, the sea's surface where it's over the ground): what the
+## hover vehicles ride on - they hover over everything.
+static func hover_fn(shape: PlanetShape, xf: Transform3D) -> Callable:
+	var inv := xf.affine_inverse()
+	var R := shape.radius
+	return func(x: float, z: float) -> Vector3:
+		var d := (xf * Vector3(x, 0.0, z)).normalized()
+		return inv * (d * (R + maxf(shape.height(d), shape.water_level(d))))
+
+
 func buildings() -> Array:
 	return _b
 
@@ -120,7 +130,63 @@ func tick(dt: float, focus: Vector3) -> void:
 	if _t <= 0.0:
 		_t = 0.25
 		_life(d)
+		_holes(d)
 	_animate(dt, focus)
+
+
+## The world's ground not drawn under its fields (terrain.gdshader's fields - the nearest farm's; their ground is
+## this farm's mesh): its built fields handed to its planet's ground, each HOLE_IN m inside its own.
+const HOLE_IN := 0.4
+func _holes(d: float) -> void:
+	var mat = planet.get("material") if is_instance_valid(planet) else null
+	if not (mat is ShaderMaterial):
+		return
+	var me := get_instance_id()
+	var owner := int(mat.get_meta("farm_owner", 0))
+	var o = instance_from_id(owner) if owner != 0 and owner != me else null
+	if o is Node and (o as Node).is_inside_tree() and float(mat.get_meta("farm_d", 1e18)) < d - 50.0:
+		return   # (a nearer farm's)
+	mat.set_meta("farm_d", d)
+	var fs: Array = plan.get("fields", [])
+	var list := PackedVector4Array()
+	var lo := 1e18
+	var hi := 0.0
+	for i in fs.size():
+		if list.size() >= 128 or not has_node("Field%d" % i):
+			continue
+		var fd: Dictionary = fs[i]
+		var r0 := float(fd["r0"]) + HOLE_IN
+		var r1 := float(fd["r1"]) - HOLE_IN
+		var da := HOLE_IN / maxf(r0, 1.0)
+		var a0 := float(fd["a0"]) + da
+		var a1 := float(fd["a1"]) - da
+		if r1 <= r0 or a1 <= a0:
+			continue
+		list.append(Vector4(a0, a1, r0, r1))
+		lo = minf(lo, r0)
+		hi = maxf(hi, r1)
+	var on := d < FIELD_VIS - 200.0   # (its fields drawn: the ground's holes under them only then)
+	var sig := "%d|%d|%s|%s" % [me, list.size(), transform, on]
+	if owner == me and str(mat.get_meta("farm_sig", "")) == sig:
+		return
+	mat.set_meta("farm_owner", me)
+	mat.set_meta("farm_sig", sig)
+	var c := transform.affine_inverse() * Vector3.ZERO   # (the planet's middle, in its frame)
+	mat.set_shader_parameter("farm_inv", transform.affine_inverse())
+	mat.set_shader_parameter("farm_c", Vector4(c.x, c.y, c.z, 1.0 if on else 0.0))
+	mat.set_shader_parameter("farm_r", Vector2(lo, hi))
+	mat.set_shader_parameter("fields", list)
+	mat.set_shader_parameter("field_n", list.size())
+
+
+## (Gone) its fields' holes in the ground given back.
+func _holes_off() -> void:
+	var mat = planet.get("material") if is_instance_valid(planet) else null
+	if mat is ShaderMaterial and int(mat.get_meta("farm_owner", 0)) == get_instance_id():
+		mat.set_shader_parameter("field_n", 0)
+		mat.set_meta("farm_owner", 0)
+		mat.set_meta("farm_sig", "")
+		mat.set_meta("farm_d", 1e18)
 
 
 func _start(dt: float) -> void:
@@ -245,7 +311,7 @@ func _put_one() -> void:
 			var f: Dictionary = q[2]
 			var far := MeshInstance3D.new()
 			far.name = "Field%d" % int(q[1])
-			far.mesh = FL.mesh_of(f["far"])
+			far.mesh = FL.mesh_of(f["far"], false)
 			far.material_override = material()
 			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			far.visibility_range_end = FIELD_VIS
@@ -273,6 +339,44 @@ func _put_one() -> void:
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mmi.visibility_range_end = TREE_VIS
 				add_child(mmi)
+			# What grows on it near you (farmland_look._plants: rows of grain, grass and flowers, vines' clumps), a
+			# block each; from further off the grain's canopy and the vines' leafy rows stand in (shown beyond them).
+			if not has_meta("pmesh"):
+				set_meta("pmesh", {})
+			var pm: Dictionary = get_meta("pmesh")
+			for pl: Dictionary in f.get("plants", []):
+				var key := str(pl["mesh"])
+				if not pm.has(key):
+					pm[key] = FL.mesh_of(pl["arrays"])
+				var vis := float(pl["vis"])
+				var blocks: Array = pl["blocks"]
+				for bi in blocks.size():
+					var bb: PackedFloat32Array = blocks[bi]
+					if bb.is_empty():
+						continue
+					var gm := MultiMesh.new()
+					gm.transform_format = MultiMesh.TRANSFORM_3D
+					gm.mesh = pm[key]
+					gm.instance_count = bb.size() / 12
+					gm.buffer = bb
+					var gi := MultiMeshInstance3D.new()
+					gi.name = "Plants%d_%s_%d" % [int(q[1]), key.replace(".", "_"), bi]
+					gi.multimesh = gm
+					gi.material_override = material()
+					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					gi.visibility_range_end = vis
+					add_child(gi)
+			for part: Array in [["Canopy", f.get("canopy", []), 36.0, FIELD_VIS], ["Hedges", f.get("hedges", []), 95.0, NEAR_VIS]]:
+				var arrs: Array = part[1]
+				for bi in arrs.size():
+					var cm := MeshInstance3D.new()
+					cm.name = "%s%d_%d" % [str(part[0]), int(q[1]), bi]
+					cm.mesh = FL.mesh_of(arrs[bi])
+					cm.material_override = material()
+					cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					cm.visibility_range_begin = float(part[2])   # (near you: the plants themselves instead)
+					cm.visibility_range_end = float(part[3])
+					add_child(cm)
 		"building":
 			var d: Dictionary = q[2]
 			var b: Node3D = FB.new()
@@ -427,31 +531,38 @@ func _animate(dt: float, focus: Vector3) -> void:
 ## The ground under town-local (x, z) - from a 1 m grid of `_ground`'s points kept as they're asked for (meta "gq"),
 ## blended between its four corners: posing the vehicles, loaders and folk asked the planet's height ~90 times a frame
 ## (~3 ms); their lanes are fixed, so the grid fills once and is read after (a few cm off the true ground at most).
-func _gq(x: float, z: float) -> Vector3:
+func _gq(x: float, z: float, over_water := false) -> Vector3:
+	var key := "gq_hover" if over_water else "gq"
 	var g: Dictionary
-	if has_meta("gq"):
-		g = get_meta("gq")
+	if has_meta(key):
+		g = get_meta(key)
 	else:
 		g = {}
-		set_meta("gq", g)
+		set_meta(key, g)
 	if g.size() > 200000:
 		g.clear()
+	if over_water and bool(g.get("wet", false)) != (planet.shape.water != null):   # (its lakes and rivers came after: again)
+		g.clear()
+		g["wet"] = planet.shape.water != null
+	if over_water and not g.has("fn"):
+		g["fn"] = hover_fn(planet.shape, transform)
 	var ix := floori(x)
 	var iz := floori(z)
 	var fx := x - ix
 	var fz := z - iz
-	var p00: Vector3 = _gq_at(g, ix, iz)
-	var p10: Vector3 = _gq_at(g, ix + 1, iz)
-	var p01: Vector3 = _gq_at(g, ix, iz + 1)
-	var p11: Vector3 = _gq_at(g, ix + 1, iz + 1)
+	var fn: Callable = g["fn"] if over_water else _ground
+	var p00: Vector3 = _gq_at(g, ix, iz, fn)
+	var p10: Vector3 = _gq_at(g, ix + 1, iz, fn)
+	var p01: Vector3 = _gq_at(g, ix, iz + 1, fn)
+	var p11: Vector3 = _gq_at(g, ix + 1, iz + 1, fn)
 	return p00.lerp(p10, fx).lerp(p01.lerp(p11, fx), fz)
 
 
-func _gq_at(g: Dictionary, ix: int, iz: int) -> Vector3:
+func _gq_at(g: Dictionary, ix: int, iz: int, fn: Callable) -> Vector3:
 	var k := Vector2i(ix, iz)
 	var v: Variant = g.get(k)
 	if v == null:
-		v = _ground.call(float(ix), float(iz))
+		v = fn.call(float(ix), float(iz))
 		g[k] = v
 	return v
 
@@ -479,18 +590,19 @@ func _pose_vehicle(i: int, snap: bool) -> void:
 	v.driver(str(st["phase"]) != "park")
 
 
-## Vehicle `v` on the ground at town-local `p`, heading `f2`: its height over the highest of the ground under it, tilted
+## Vehicle `v` on the ground at town-local `p`, heading `f2`: its height over the highest of the ground (or the water - a
+## hover vehicle rides over a river) under it, tilted
 ## with it (eased there unless `snap`), a slow bob (`i` its phase).
 func _set_pose(v: Node3D, p: Vector2, f2: Vector2, snap: bool, i: int) -> void:
 	var deck: Dictionary = v.get_meta("deck", {})
 	var L := float(deck.get("len", 6.0)) * 0.4
 	var B := float(deck.get("beam", 2.4)) * 0.4
 	var s2 := Vector2(-f2.y, f2.x)
-	var P: Vector3 = _gq(p.x, p.y)
-	var pf: Vector3 = _gq(p.x + f2.x * L, p.y + f2.y * L)
-	var pb: Vector3 = _gq(p.x - f2.x * L, p.y - f2.y * L)
-	var pr: Vector3 = _gq(p.x + s2.x * B, p.y + s2.y * B)
-	var pl: Vector3 = _gq(p.x - s2.x * B, p.y - s2.y * B)
+	var P: Vector3 = _gq(p.x, p.y, true)
+	var pf: Vector3 = _gq(p.x + f2.x * L, p.y + f2.y * L, true)
+	var pb: Vector3 = _gq(p.x - f2.x * L, p.y - f2.y * L, true)
+	var pr: Vector3 = _gq(p.x + s2.x * B, p.y + s2.y * B, true)
+	var pl: Vector3 = _gq(p.x - s2.x * B, p.y - s2.y * B, true)
 	var up := (P - _c).normalized()
 	var fw := (pf - pb).normalized()
 	var rt := (pr - pl).normalized()
@@ -717,6 +829,7 @@ static func vmesh_now(kind: String, emp: String) -> Dictionary:
 
 
 func _exit_tree() -> void:
+	_holes_off()
 	if _job >= 0:
 		Jobs.wait(_job)   # (its worker waited for: never left running on a freed node's data)
 		_job = -1

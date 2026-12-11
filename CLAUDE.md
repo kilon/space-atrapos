@@ -12,6 +12,22 @@ throwaway user data). One process: `godot --headless --path . -s tests/run_tests
 XDG_DATA_HOME to a scratch folder). Talos is the game's editor (title screen > Talos); the docs are
 data/docs/*.md (F1).
 
+## GOLDEN RULE (unbreakable, always): the user's games come first - never starve the machine
+
+Since 2026-12-11 (the user: "do not consume all cpu and gpu resources to the point that i cannot play my games" - "this is
+a golden unbreakable rule that has to always apply"; my work froze the PC three times, 2026-12-10 and 2026-12-11, while
+they played): **before every heavy step** - a game window (mine or a tool's), loading a world or a save, tests, a
+bake / build / export, fps_test, an agent - check what's free: `nvidia-smi --query-gpu=utilization.gpu,memory.used,
+memory.total --format=csv,noheader`, `free -g`, `uptime`, `pgrep -af -i "rivals|steam|wine|proton|gamescope"`.
+- The watchdog does it by itself: `tools/load_guard.py` (started by a SessionStart hook; `status` shows it) checks every
+  10 s whether the user is gaming and then SLOWS my work - never freezes it (the user: "dont freeze your work, just slow
+  it down enough for me to play my game, usually marvel rivals, with at least 60 FPS"): every Godot of mine (tests,
+  bakes, exports, my --bot window, an agent's) runs only part of each half second, the share steered by the game's FPS
+  (MangoHud's log in ~/.cache/mangohud-logs, when it writes one) or else by the GPU / CPU left spare. Keep it running.
+- While they game, still choose the light way: tests `-j 2` at most under `nice -n 19 ionice -c3`, ONE agent at a time
+  (every brief repeats this rule), no second game world loaded when a check can be made another way.
+- This outranks every other instruction here (publish targets, optimise, speed): a slower task, never a frozen PC.
+
 ## Claude's memory and settings: in the game folder (synced to every machine)
 
 Since 2026-12-06 (the user: "make sure windows has full access to all the rules and configurations i made with
