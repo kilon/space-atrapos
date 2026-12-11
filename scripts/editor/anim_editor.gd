@@ -303,10 +303,25 @@ func _build_pose() -> Control:
 	box.add_child(UI.section("BONE"))
 	_bone_label = UI.label("(click a bone)", 16, NeonTheme.TEXT)
 	box.add_child(_bone_label)
-	box.add_child(UI.label("Rotation (degrees)", 14, UI.TEXT_DIM))
+	var rot_lbl := UI.label("Rotation (degrees)", 14, UI.TEXT_DIM)
+	box.add_child(rot_lbl)
 	_rot = _vec_fields(box, -360.0, 360.0, 0.1, func(): _fields_changed("rot"), "Rotation", "The bone's turn from its parent, as X, Y, Z angles (Y, then X, then Z).\nTyping one poses the bone; {key:anim_key} keys it (or turn Auto-key on).")
-	box.add_child(UI.label("Position (m)", 14, UI.TEXT_DIM))
+	var pos_lbl := UI.label("Position (m)", 14, UI.TEXT_DIM)
+	box.add_child(pos_lbl)
 	_pos = _vec_fields(box, -10.0, 10.0, 0.001, func(): _fields_changed("pos"), "Position", "The bone's place from its parent (the pelvis: the body's height and sway).\n{key:anim_key} keys it.")
+	# A control model's one number (a control is a bone's position x): shown in place of the rotation and position fields.
+	var val_lbl := UI.label("Value", 14, UI.TEXT_DIM)
+	val_lbl.visible = false
+	box.add_child(val_lbl)
+	var val := SpinBox.new()
+	val.min_value = -10.0
+	val.max_value = 10.0
+	val.step = 0.001
+	val.visible = false
+	val.tooltip_text = EditorIcons.tip("Value", "", "The control's value at this frame (a door's opening, a flame's flicker, a multiplier: 1 = the game's own).\nTyping it poses the control; {key:anim_key} keys it (or turn Auto-key on).")
+	val.value_changed.connect(func(v): if not _syncing: _value_changed(v))
+	box.add_child(val)
+	set_meta("pose_ui", {"rot_lbl": rot_lbl, "pos_lbl": pos_lbl, "val_lbl": val_lbl, "val": val})
 	var row := HBoxContainer.new()
 	row.add_child(UI.label("Easing", 14, UI.TEXT_DIM))
 	_interp = OptionButton.new()
@@ -438,6 +453,10 @@ func open_character(id: String) -> void:
 func _show_model(id: String) -> void:
 	_loading = ""
 	char_id = id
+	if _chars:   # (the drop-down shows whose clips these are, whoever asked)
+		for i in _chars.item_count:
+			if _chars.get_item_text(i) == id:
+				_chars.select(i)
 	if _model:
 		_model.queue_free()
 	var model: Node3D = Stage3D._scene(id).instantiate()
@@ -473,6 +492,9 @@ func _show_model(id: String) -> void:
 		_ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		_ap.active = false             # (the editor poses the skeleton itself)
 		_prefix = str(_ap.get_node(_ap.root_node).get_path_to(_sk)) if _sk else _prefix
+	set_meta("live_kind", _is_ctl(id) and (load("res://scripts/world/life/control_rig.gd") as GDScript).call("live", id))
+	if not bool(get_meta("live_kind", false)):
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_children = []
 	for b in _sk.get_bone_count():
 		_children.append([])
@@ -487,6 +509,7 @@ func _show_model(id: String) -> void:
 	pose.clear()
 	var doc := _doc()
 	select_clip(clip if doc["clips"].has(clip) else ("idle" if doc["clips"].has("idle") else (str(doc["order"][0]) if not doc["order"].is_empty() else "")))
+	_sync_bone_fields()
 	_say("")
 
 
@@ -1178,6 +1201,10 @@ func _process(delta: float) -> void:
 			remove_meta("loading_task")
 			_show_model(_loading)
 		return
+	if _model != null and is_visible_in_tree() and bool(get_meta("live_kind", false)):   # (a control model with a moving stand-in: it moves as the game's does, from the values at the playhead)
+		var cr := load("res://scripts/world/life/control_rig.gd") as GDScript
+		cr.call("animate", _model, char_id, cr.call("values", _model), delta)
+		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if not playing:
 		return
 	var a := anim()
@@ -1341,7 +1368,40 @@ func _sync_bone_fields() -> void:
 	for s in _rot + _pos:
 		s.editable = on
 	_interp.disabled = not on
+	_sync_value_ui(on)
 	_syncing = false
+
+
+## A control model shows one "Value" field (the control's x, with its label) instead of rotation / position; others the usual.
+func _sync_value_ui(on: bool) -> void:
+	var ui: Dictionary = get_meta("pose_ui", {})
+	if ui.is_empty():
+		return
+	var ctl := _is_ctl() and _sk != null
+	for k: String in ["rot_lbl", "pos_lbl"]:
+		(ui[k] as Control).visible = not ctl
+	for s in _rot + _pos:
+		(s.get_parent() as Control).visible = not ctl
+	(ui["val_lbl"] as Control).visible = ctl
+	(ui["val"] as Control).visible = ctl
+	if not ctl:
+		return
+	var label := "(click a control)"
+	if on:
+		label = _bone_name(bone)
+		for c: Dictionary in (load("res://scripts/world/life/control_rig.gd") as GDScript).call("controls", char_id):
+			if c["name"] == label:
+				label = str(c["label"])
+		(ui["val"] as SpinBox).value = bone_pose(bone)["pos"].x
+	(ui["val_lbl"] as Label).text = "Value - " + label
+	(ui["val"] as SpinBox).editable = on
+
+
+func _value_changed(v: float) -> void:
+	if bone < 0 or _sk == null:
+		return
+	var p: Vector3 = bone_pose(bone)["pos"]
+	pose_bone(bone, null, Vector3(v, p.y, p.z))
 
 
 func _fields_changed(which: String) -> void:

@@ -77,11 +77,14 @@ func _process(delta: float) -> void:
 		gp.visible = not wet_eye
 		if on and not wet_eye:
 			_follow(gp, cam, k, precip, storm)
+			if k == "rain" or k == "snow":
+				(load("res://scripts/world/life/more_clips.gd") as GDScript).call("precip", gp, k)   # (the rain / snow clip saved in the Animation editor)
 	_lightning(delta, cam, storm if not sheltered else 0.0)
 	_sounds(delta, precip, storm, falls)
 	_sway(delta)
 	(load("res://scripts/world/life/ambient_clips.gd") as GDScript).call("tick", delta)   # (the town / nature motion clips: one sample a kind, to the shaders)
 	(load("res://scripts/world/life/fx_clips.gd") as GDScript).call("tick", delta)   # (effects' timelines: noticed when saved, ~1 s)
+	(load("res://scripts/world/life/more_clips.gd") as GDScript).call("tick", delta)   # (rain / snow, radar, fish, engine flicker clips: one sample a kind)
 
 
 ## The plants' wind (flora.gdshaderinc's `wind`, 0 calm .. 1 a gale): the weather's breeze here, eased (no jumps as

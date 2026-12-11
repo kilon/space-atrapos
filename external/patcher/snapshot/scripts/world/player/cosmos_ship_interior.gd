@@ -272,8 +272,8 @@ func _lock_step(delta: float) -> void:
 	var to := 1.0 if open else 0.0
 	if is_equal_approx(_lock_k, to):
 		return
-	_lock_k = move_toward(_lock_k, to, delta * 1.5)
-	var k := smoothstep(0.0, 1.0, _lock_k)
+	_lock_k = move_toward(_lock_k, to, delta * float((load("res://scripts/world/life/more_clips.gd") as GDScript).call("door_rate", "door_airlock", to > 0.5, 1.5)))
+	var k := float((load("res://scripts/world/life/more_clips.gd") as GDScript).call("door_shape", "door_airlock", _lock_k, to > 0.5, smoothstep(0.0, 1.0, _lock_k)))   # (the clip saved in the Animation editor, else the ease)
 	for i in 2:
 		(_leaves[i] as Node3D).position.x = (1.0 if i == 0 else -1.0) * k * (float(LOCK[1]) - 0.08)
 

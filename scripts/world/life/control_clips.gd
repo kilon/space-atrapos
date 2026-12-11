@@ -54,3 +54,30 @@ static func lift_at(id: String, name: String, t: float, dflt: float) -> float:
 
 static func shutters_at(id: String, name: String, t: float, dflt: float) -> float:
 	return (load(CRIG) as GDScript).call("value", clip(id, name), "shutters", t, dflt)
+
+
+## Once a second (MoreClips.tick): the placed ships whose saved clip changed since they were last posed are posed again
+## where they stand - a ship standing still picked up a newly saved clip only when its gear or ramp next moved. Only a
+## pass over the ships in group "ship_rigs" (ShipRig.attach / pose put them there), each a dictionary lookup, posing
+## the changed ones within 3 km of the camera (the others at their next look). Nothing per frame.
+static func refresh_ships(tree: SceneTree) -> void:
+	if tree == null:
+		return
+	var cam := tree.root.get_camera_3d() if tree.root else null
+	for h in tree.get_nodes_in_group("ship_rigs"):
+		var holder := h as Node3D
+		if holder == null or not holder.has_meta("rig"):
+			continue
+		var rig: Dictionary = holder.get_meta("rig")
+		var cid := str(rig.get("cid", ""))
+		if cid == "":
+			continue
+		has_saved(cid)   # (looks at the files now and then: the stamp counts the reloads)
+		var st: int = (load(CLIPS) as GDScript).call("stamp", cid)
+		if int(rig.get("stamp_seen", st)) == st:
+			rig["stamp_seen"] = st
+			continue
+		if cam != null and holder.is_inside_tree() and cam.global_position.distance_squared_to(holder.global_position) > 3000.0 * 3000.0:
+			continue
+		rig["stamp_seen"] = st
+		(load("res://scripts/world/models/ship_rig.gd") as GDScript).call("pose", holder, float(rig["gear"]), float(rig["ramp"]))

@@ -173,11 +173,35 @@ static func clips(id: String) -> Dictionary:
 	return {n: a}
 
 
+## The effect's real size (m, a radius): the widest of its emitters' particles (scale x its curve's peak, halved) and how far they
+## fly (velocity x lifetime, halved - damping eats the rest), at the editor's playing scale (1: made for its own size).
+static func extent(effect: String) -> float:
+	var r := 0.5
+	for e in Fx.def(effect).get("emitters", []):
+		if not e is Dictionary:
+			continue
+		var sc: Array = Fx.val(e, "scale") if Fx.val(e, "scale") is Array else [1.0, 1.0]
+		var peak := 1.0
+		for k in e.get("scale_curve", []):
+			peak = maxf(peak, float(k[1]))
+		var size := float(Fx.val(e, "size")) if Fx.val(e, "size") != null else 0.0
+		var vel: Array = Fx.val(e, "velocity") if Fx.val(e, "velocity") is Array else [0.0, 0.0]
+		var fly := float(vel[1]) * float(Fx.val(e, "lifetime")) * 0.5 + size
+		r = maxf(r, maxf(float(sc[1]) * peak * 0.5, fly + float(sc[1]) * 0.5))
+	return r
+
+
+## The editor's camera: back far enough to see the whole effect (its radius x 2.6, at least 9 m), aimed at its middle.
+static func view(effect: String) -> Dictionary:
+	var r := extent(effect)
+	return {"dist": clampf(r * 2.6, 9.0, 160.0), "target": Vector3(0, 1.0 + minf(r * 0.3, 6.0), 0)}
+
+
 static func info(id: String) -> Dictionary:
 	var effect := effect_of(id)
 	var n := clip_name(effect)
 	return {"fps": FPS, "clips": {n: {"n": int(_length(effect) * FPS), "loop": n == "loop"}}, "materials": {}, "stand_m": 2.0,
-		"view": {"dist": 9.0, "target": Vector3(0, 1.4, 0)}}
+		"view": view(effect)}
 
 
 static func _mat(c: Color) -> StandardMaterial3D:

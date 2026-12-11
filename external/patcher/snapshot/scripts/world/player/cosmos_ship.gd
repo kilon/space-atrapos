@@ -439,11 +439,15 @@ func _engines(_delta: float) -> void:
 		k = 2.2
 	elif cruise == 1:
 		k = 0.6 + cruise_t / CRUISE_CHARGE
+	var th: Vector3 = (load("res://scripts/world/life/more_clips.gd") as GDScript).call("thrust", "fx_thrust", k)   # (the engine glow clip saved in the Animation editor: size, brightness, length; ONE - today's)
+	var tuned := th != Vector3.ONE
 	for g: MeshInstance3D in _glows:
-		g.set_instance_shader_parameter("level", k)
+		g.set_instance_shader_parameter("level", k * th.y)
+		if tuned or g.scale != Vector3.ONE:
+			g.scale = Vector3.ONE * th.x
 	for h: Node3D in _plumes:
-		h.scale = Vector3(1.0, 1.0, 0.3 + k * 1.4)
-		(h.get_meta("mesh") as MeshInstance3D).set_instance_shader_parameter("level", k)
+		h.scale = Vector3(th.x, th.x, (0.3 + k * 1.4) * th.z)
+		(h.get_meta("mesh") as MeshInstance3D).set_instance_shader_parameter("level", k * th.y)
 	# (its manoeuvring thrusters - ship_thrusters.gd: flown, the thrust you ask for up, down and to the sides; landing
 	# and lifting off, read from how it moves)
 	var push := Vector3(strafe, lift, 0.0) if state == "fly" else Vector3.INF

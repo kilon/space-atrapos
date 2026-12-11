@@ -21,12 +21,23 @@ uniform vec3 eye_col : source_color = vec3(1.0, 0.0, 0.0);
 uniform float eye_energy = 2.2;     // (over 1: the bloom makes them glow)
 instance uniform float shadow = 0.0;   // how much of her shows (the light behind her)
 instance uniform float eyes = 0.0;     // ... of her eyes
+instance uniform vec4 web_move = vec4(0.0);   // the web's own motion (the Animation editor's "arachne_web" clip; 0 - still): x how much the silk sways, y the tremble running out from her, z its clock
+instance uniform vec2 web_at = vec2(0.0);     // (where she is on the web - the tremble's source)
 
 varying float v_dist;
 varying vec3 v_world;
 varying vec3 v_n;
 
 void vertex() {
+	if (web_move.x != 0.0 || web_move.y != 0.0) {
+		vec2 p = VERTEX.xy;
+		float r = length(p) / 6.0;   // (the web's radius is 6 units: the more the further out)
+		float ph = web_move.z;
+		VERTEX.xy += vec2(sin(ph * 0.7 + p.y * 0.9), cos(ph * 0.6 + p.x * 0.8)) * web_move.x * 0.04 * r * 6.0;
+		VERTEX.z += sin(ph * 0.9 + p.x * 0.5 + p.y * 0.3) * web_move.x * 0.05 * r * 6.0;
+		float d = length(p - web_at);
+		VERTEX.z += web_move.y * 0.06 * sin(d * 5.0 - ph * 18.0) * exp(-d * 0.45);
+	}
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float d = length(CAMERA_POSITION_WORLD - w);
 	float s = max(length(MODEL_MATRIX[0].xyz), 0.001);

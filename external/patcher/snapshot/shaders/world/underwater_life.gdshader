@@ -17,6 +17,9 @@ render_mode cull_disabled;
 global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
 #endif
 
+global uniform float more_school_amp;   // (the Animation editor's fish school clip: the body wave's amplitude - fish, rays' wings, eels, jellies' bells, 1 - today's)
+global uniform float more_school_t;     // (... and its integrated pace: seconds added to the swimming's clock, 0 - today's)
+
 uniform int kind = 0;            // 0 fish school, 1 ray, 2 eel, 3 jellyfish
 uniform float pace = 1.0;        // the swimming's tempo (fleeing: faster)
 uniform float spread = 3.0;      // m: a school's size
@@ -82,7 +85,7 @@ void vertex() {
 	v_pos = VERTEX;
 	v_n = NORMAL;
 	v_pulse = 0.0;
-	float t = game_time * pace;
+	float t = (game_time + more_school_t) * pace;
 	if (kind == 0) {
 		vec4 cd = INSTANCE_CUSTOM;
 		float ph = cd.a * 6.2831;
@@ -90,7 +93,7 @@ void vertex() {
 		vec3 v = VERTEX;
 		// (unit fish: nose at -z 0.5, tail at +z 0.5 - the wave grows to the tail)
 		float tail = clamp(v.z + 0.55, 0.0, 1.2);
-		v.x += sin(v.z * 7.0 - t * 11.0 + ph) * 0.06 * tail * tail;
+		v.x += sin(v.z * 7.0 - t * 11.0 + ph) * 0.06 * more_school_amp * tail * tail;
 		float a = sin(game_time * 0.7 + ph * 3.0) * 0.28 + sin(game_time * 1.9 + ph) * 0.08;
 		VERTEX = yaw(v * s, a);
 		NORMAL = yaw(NORMAL, a);
@@ -100,12 +103,12 @@ void vertex() {
 	} else if (kind == 1) {
 		// (a ray: wings span x, -1..1; their beat a wave travelling out to the tips)
 		float ax = abs(VERTEX.x);
-		VERTEX.y += sin(t * 1.7 - ax * 1.6) * pow(ax, 1.4) * 0.26;
+		VERTEX.y += sin(t * 1.7 - ax * 1.6) * pow(ax, 1.4) * 0.26 * more_school_amp;
 		VERTEX.x += sin(VERTEX.z * 4.0 - t * 3.0) * 0.04 * smoothstep(0.4, 1.6, VERTEX.z);   // (its tail)
 	} else if (kind == 2) {
 		// (an eel: length along z, head at -0.5)
 		float k = VERTEX.z + 0.5;
-		VERTEX.x += sin(VERTEX.z * 11.0 - t * 4.5) * 0.045 * (0.25 + k);
+		VERTEX.x += sin(VERTEX.z * 11.0 - t * 4.5) * 0.045 * more_school_amp * (0.25 + k);
 	} else {
 		vec4 cd = INSTANCE_CUSTOM;
 		float ph = cd.a * 6.2831;
@@ -115,13 +118,13 @@ void vertex() {
 		if (UV.x < 0.5) {
 			// (the bell: its rim squeezes in, then opens)
 			float rim = smoothstep(0.35, 0.0, v.y + 0.05);
-			v.xz *= 1.0 - 0.14 * pulse * (0.4 + rim);
+			v.xz *= 1.0 - 0.14 * more_school_amp * pulse * (0.4 + rim);
 			v.y += 0.03 * pulse;
 		} else {
 			float hang = max(-v.y, 0.0);
 			v.x += sin(game_time * 1.3 + ph + hang * 2.2) * 0.12 * hang;
 			v.z += cos(game_time * 1.1 + ph * 1.7 + hang * 1.9) * 0.1 * hang;
-			v.y += 0.05 * sin(t * 1.9 + ph - hang * 1.5) * hang;
+			v.y += 0.05 * more_school_amp * sin(t * 1.9 + ph - hang * 1.5) * hang;
 		}
 		float s = size * (0.75 + 0.5 * fract(cd.a * 7.3));
 		VERTEX = v * s + (cd.rgb * 2.0 - 1.0) * spread + vec3(0.0, sin(game_time * 0.35 + ph) * 0.6, 0.0);

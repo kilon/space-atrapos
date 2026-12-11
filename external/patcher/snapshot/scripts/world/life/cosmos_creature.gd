@@ -634,7 +634,8 @@ func _slither(delta: float, v: float) -> void:
 	set_meta("sl_t", t)
 	var go := lerpf(float(get_meta("sl_go", 0.0)), clampf(v / maxf(float(kind["walk"]), 0.3), 0.0, 1.0), 1.0 - exp(-delta * 3.0))
 	set_meta("sl_go", go)
-	var amp := lerpf(CreatureLook.DRAGON_COIL.x, CreatureLook.DRAGON_GO.x, go)
+	var clip := CLIPS.motion("creature_" + str(kind.get("id", "")), "slither")   # (the "slither" clip saved in the Animation editor: its sweep and pace; 1 and 1 - today's)
+	var amp := lerpf(CreatureLook.DRAGON_COIL.x, CreatureLook.DRAGON_GO.x, go) * float(clip["amp"])
 	var kw := lerpf(CreatureLook.DRAGON_COIL.y, CreatureLook.DRAGON_GO.y, go) / bz
 	var ph: float = float(get_meta("sl_phase", _rng.randf() * TAU)) + kw * v / size * delta
 	ph = fmod(ph, TAU * 1000.0)
@@ -660,7 +661,7 @@ func _slither(delta: float, v: float) -> void:
 	set_meta("sl_rear", rear)
 	var jw := lerpf(float(get_meta("sl_jaw", 0.0)), jaw, 1.0 - exp(-delta * 14.0))
 	set_meta("sl_jaw", jw)
-	var sway := sin(t * 0.45) * 0.6 * (1.0 - go)   # (at rest: its coils shifting, slowly)
+	var sway := sin(t * 0.45 * float(clip["speed"])) * 0.6 * (1.0 - go)   # (at rest: its coils shifting, slowly)
 	_mat.set_shader_parameter("snake", Vector4(ph + sway, amp, kw, CreatureLook.dragon_lean(amp, kw, ph + sway, CreatureLook.dragon_span(kind).y)))
 	_mat.set_shader_parameter("snake_pose", Vector4(rear * (1.0 - 0.65 * sk), sk, jw, 0.0))
 	if not has_meta("sl_head"):

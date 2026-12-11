@@ -617,18 +617,24 @@ func _engines_glow(k: float) -> void:
 	if absf(_thrust - _thrust_shown) < 0.02 and (_thrust > 0.0) == (_thrust_shown > 0.0):
 		return   # (as it is: nothing set)
 	_thrust_shown = _thrust
+	var th: Vector3 = (load("res://scripts/world/life/more_clips.gd") as GDScript).call("thrust", "fx_thrust", _thrust)   # (the engine glow clip saved in the Animation editor: size, brightness, length; ONE - today's)
+	var lit := th.y != 1.0 or has_meta("mc_lit")
+	if lit:
+		set_meta("mc_lit", th.y != 1.0)
 	for g in _glows:
 		if is_instance_valid(g):   # (its hull rebuilt: the old glows gone)
 			var n := g as Node3D
 			n.visible = _thrust > 0.05
 			if n.visible:
-				n.scale = Vector3.ONE * float(n.get_meta("size", 1.0)) * (0.55 + 0.6 * _thrust)
+				n.scale = Vector3.ONE * float(n.get_meta("size", 1.0)) * (0.55 + 0.6 * _thrust) * th.x
+				if lit and DisplayServer.get_name() != "headless":
+					(n as GeometryInstance3D).set_instance_shader_parameter("level", 0.5 * th.y)   # (the glow shader's own default level: 0.5)
 	for p in _plumes:
 		if is_instance_valid(p):
 			var n := p as Node3D
 			n.visible = _thrust > 0.25
 			if n.visible:
-				n.scale.z = float(n.get_meta("len", 1.0)) * (0.2 + 1.3 * _thrust)
+				n.scale.z = float(n.get_meta("len", 1.0)) * (0.2 + 1.3 * _thrust) * th.z
 
 
 var _thrust := 0.0

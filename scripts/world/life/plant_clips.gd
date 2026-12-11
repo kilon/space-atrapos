@@ -227,7 +227,10 @@ static func tick(planet: Node) -> void:
 				_baked[_task_for] = _task_stamp
 			_result = {}
 		return
-	if now < _next_ms or planet == null:
+	if planet == null:
+		return
+	_retrofit(planet, now)
+	if now < _next_ms:
 		return
 	_next_ms = now + POLL_MS
 	var CC: GDScript = load(CC_PATH)
@@ -257,3 +260,53 @@ static func tick(planet: Node) -> void:
 		if m is ShaderMaterial and (m as ShaderMaterial).get_meta("clip_v", -1) != _version:
 			(m as ShaderMaterial).set_shader_parameter("clip_hl", rows_hl())
 			(m as ShaderMaterial).set_meta("clip_v", _version)
+
+
+## A planet built before the rows existed (or before a species had its clip) has meshes whose UV.y carries no row: the
+## procedural sway whatever the atlas holds. For a species with a saved wind clip the planet's existing meshes get their row
+## put in place - one mesh every 0.25 s (read, shifted, put back), so a saved clip reaches the plants you stand among.
+## Progress in the planet's meta "pc_fix" ({design: meshes done}); nothing for a planet whose meshes carry their rows.
+static func _retrofit(planet: Node, now: int) -> void:
+	if now < int(planet.get_meta("pc_fix_ms", 0)):
+		return
+	var flora: Array = planet.get("flora") if planet.get("flora") != null else []
+	var lods: Array = planet.get("_flora_lods") if planet.get("_flora_lods") != null else []
+	var meshes: Array = planet.get("_flora_meshes") if planet.get("_flora_meshes") != null else []
+	if flora.is_empty() or lods.size() < flora.size():
+		return
+	var CC: GDScript = load(CC_PATH)
+	var done: Dictionary = planet.get_meta("pc_fix", {})
+	for i in flora.size():
+		var sp: Dictionary = flora[i]
+		var design := str(sp.get("design", ""))
+		var row := row_of(design)
+		if row <= 0 or int(sp.get("clip_row", 0)) == row or int(done.get(design, 0)) < 0:
+			continue
+		if not (CC.saved("plant_" + design).get("wind") is Animation):
+			continue
+		var list: Array = []   # (this species' meshes: its lods, else its one)
+		for e: Array in lods[i]:
+			list.append(e[0])
+		if list.is_empty() and i < meshes.size() and meshes[i] is ArrayMesh:
+			list.append(meshes[i])
+		var k := int(done.get(design, 0))
+		if k >= list.size():
+			done[design] = -1
+			planet.set_meta("pc_fix", done)
+			continue
+		_fix_mesh(list[k], float(row) * K)
+		done[design] = k + 1
+		planet.set_meta("pc_fix", done)
+		planet.set_meta("pc_fix_ms", now + 250)
+		return
+
+
+static func _fix_mesh(m: ArrayMesh, off: float) -> void:
+	if m == null or m.get_surface_count() == 0:
+		return
+	var arr := _shift(m.surface_get_arrays(0), off)
+	var mat := m.surface_get_material(0)
+	m.clear_surfaces()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, FloraLods.FMT if arr[Mesh.ARRAY_CUSTOM0] != null else 0)
+	if mat != null:
+		m.surface_set_material(0, mat)

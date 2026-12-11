@@ -121,7 +121,8 @@ func step(delta: float, who: Array) -> void:
 				break
 		if is_equal_approx(float(d["k"]), want):
 			continue
-		d["k"] = move_toward(float(d["k"]), want, delta * SPEED)
+		d["up"] = want > 0.5
+		d["k"] = move_toward(float(d["k"]), want, delta * float((load("res://scripts/world/life/more_clips.gd") as GDScript).call("door_rate", "door_cabin", want > 0.5, SPEED)))   # (the doors' clips saved in the Animation editor: their length the time)
 		_pose(d)
 
 
@@ -136,6 +137,7 @@ static func near(d: Dictionary, p: Vector3) -> bool:
 ## Its leaves where its opening puts them: a cabin's slid forward into the wall, a pair apart.
 func _pose(d: Dictionary) -> void:
 	var k := smoothstep(0.0, 1.0, float(d["k"]))
+	k = float((load("res://scripts/world/life/more_clips.gd") as GDScript).call("door_shape", "door_cabin", float(d["k"]), bool(d.get("up", true)), k))   # (the saved clip's curve, else the game's ease)
 	var w := float(d["a1"]) - float(d["a0"])
 	var nodes: Array = d["nodes"]
 	if d["slide"]:

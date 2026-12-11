@@ -13,6 +13,7 @@ extends RefCounted
 static func attach(holder: Node3D, body: MeshInstance3D, e: Dictionary) -> void:
 	holder.set_meta("rig", {"body": body, "full": e["full"], "core": e["core"], "parts": e["parts"], "lay": e["lay"], "box": e["box"],
 		"nodes": [], "on": false, "time": 0.0, "gear": 0.0, "ramp": 0.0, "spins": false, "cid": e.get("cid", "")})
+	holder.add_to_group("ship_rigs")   # (ControlClips.refresh_ships: posed again when a clip is saved)
 
 
 ## The rig of the ship under `root` (its holder "Hull"), or {}.
@@ -54,6 +55,8 @@ static func pose(holder: Node3D, gear: float, ramp: float) -> void:
 	var body: MeshInstance3D = rig["body"]
 	if not is_instance_valid(body):
 		return
+	if not holder.is_in_group("ship_rigs"):
+		holder.add_to_group("ship_rigs")   # (a ship placed before the group: joins at its next pose)
 	var vals := _clip_values(rig, gear, ramp)   # (the saved clips' legs / wings / ramp: {} - the game's own move)
 	rig["gear"] = gear
 	rig["ramp"] = ramp
@@ -116,7 +119,7 @@ static func turn(holder: Node3D, delta: float) -> void:
 	var rig: Dictionary = holder.get_meta("rig")
 	if not bool(rig["on"]) or not bool(rig["spins"]):
 		return
-	rig["time"] = float(rig["time"]) + delta
+	rig["time"] = float(rig["time"]) + delta * float((load("res://scripts/world/life/more_clips.gd") as GDScript).call("turn"))   # (the radar clip's pace: 1 = today's)
 	var cam := holder.get_viewport().get_camera_3d() if holder.is_inside_tree() else null
 	if cam != null and cam.global_position.distance_squared_to(holder.global_position) > 300.0 * 300.0:
 		rig["acc"] = float(rig.get("acc", 0.0)) + delta   # (far off: posed ten times a second, not each frame - a port's

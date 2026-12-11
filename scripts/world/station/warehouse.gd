@@ -175,7 +175,8 @@ func _process(delta: float) -> void:
 	_want = maxf(_want - delta, 0.0)
 	var to := 1.0 if _want > 0.0 else 0.0
 	if not is_equal_approx(door_k, to):
-		door_k = move_toward(door_k, to, delta / OPEN_TIME)
+		set_meta("mc_up", to > 0.5)   # (the doors' clips saved in the Animation editor: "open" / "close" - their length the time, their curve the shape)
+		door_k = move_toward(door_k, to, delta * float((load("res://scripts/world/life/more_clips.gd") as GDScript).call("door_rate", "door_hangar", to > 0.5, 1.0 / OPEN_TIME)))
 		_place_doors()
 	_near_t -= delta
 	if _near_t <= 0.0:
@@ -530,7 +531,7 @@ func _place_doors() -> void:
 	var dh: float = WL.get("DOOR_H")
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		var at: Vector3 = WL.call("leaf_at", side, door_k)
+		var at: Vector3 = WL.call("leaf_at", side, (load("res://scripts/world/life/more_clips.gd") as GDScript).call("door_shape", "door_hangar", door_k, bool(get_meta("mc_up", true)), door_k))
 		var lf := get_node_or_null("LeafL" if i == 0 else "LeafR") as Node3D
 		if lf:
 			lf.position = at

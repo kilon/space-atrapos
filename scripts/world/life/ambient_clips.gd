@@ -154,8 +154,8 @@ static func _mesh(parent: Node3D, name: String, mesh: Mesh, at: Vector3, mat: Ma
 	return mi
 
 
-## The stand-in: one gauge column per control (its height = the value; bone beside it), and the thing itself - a lamp's
-## flame, a hover vehicle, a plank of sea, a cloud, a plant - posed from the values (`pose_model`).
+## The stand-in: one gauge column per control (its height = the value; bone beside it), and the thing itself (preview_motion.gd:
+## a lamp's flame, a hover vehicle, a patch of sea, a cloud, fronds), MOVING from the values by `animate`.
 static func scene(id: String) -> PackedScene:
 	var root := Node3D.new()
 	root.name = id
@@ -177,27 +177,7 @@ static func scene(id: String) -> PackedScene:
 		sk.set_bone_rest(i, Transform3D(Basis.IDENTITY, Vector3(1.0, 3.2, z)))
 		sk.set_bone_pose_position(i, Vector3(1.0, 3.2, z))
 		_mesh(md, "G_" + str(cs[i][0]), box, Vector3(-3.0, 0.5, z), _mat(Color(0.95, 0.7, 0.25) if cs[i][2] else Color(0.35, 0.7, 0.95)))
-	if id == "ambient_town":
-		_mesh(md, "Post", CylinderMesh.new(), Vector3(1.2, 1.0, 0), _mat(Color(0.3, 0.27, 0.25)))
-		(md.get_node("Post") as MeshInstance3D).scale = Vector3(0.12, 2.0, 0.12)
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = 0.25
-		cone.height = 0.7
-		_mesh(md, "Flame", cone, Vector3(1.2, 2.35, 0), _mat(Color(1.0, 0.55, 0.18), true))
-		var hull := BoxMesh.new()
-		hull.size = Vector3(1.8, 0.4, 0.9)
-		_mesh(md, "Vehicle", hull, Vector3(1.2, 0.5, 2.0), _mat(Color(0.55, 0.62, 0.7)))
-	else:
-		var slab := BoxMesh.new()
-		slab.size = Vector3(3.0, 0.2, 1.6)
-		_mesh(md, "Sea", slab, Vector3(1.2, 0.4, -2.0), _mat(Color(0.15, 0.45, 0.65)))
-		_mesh(md, "Cloud", SphereMesh.new(), Vector3(1.2, 3.0, 0.0), _mat(Color(0.95, 0.95, 1.0)))
-		var frond := CylinderMesh.new()
-		frond.top_radius = 0.02
-		frond.bottom_radius = 0.08
-		frond.height = 1.4
-		_mesh(md, "Frond", frond, Vector3(1.2, 0.7, 2.0), _mat(Color(0.2, 0.55, 0.3)))
+	(load("res://scripts/world/life/preview_motion.gd") as GDScript).call("stand_in", md, id)   # (a lamp, a hover vehicle, a patch of sea, a cloud, fronds - moving: preview_motion.gd)
 	var ap := AnimationPlayer.new()
 	ap.name = "AnimationPlayer"
 	root.add_child(ap)
@@ -223,19 +203,3 @@ static func pose_model(model: Node3D, id: String, v: Dictionary) -> void:
 			var h := maxf(float(v.get(c[0], 1.0)), 0.02)
 			g.scale.y = h
 			g.position.y = h * 0.5
-	var fl: Node3D = md.get_node_or_null("Flame")
-	if fl:
-		fl.scale = Vector3(1, maxf(float(v.get("flame_flicker", 1.0)), 0.05), 1)
-		fl.rotation.z = (float(v.get("flame_sway", 1.0)) - 1.0) * 0.4
-	var ve: Node3D = md.get_node_or_null("Vehicle")
-	if ve:
-		ve.position.y = 0.5 + (float(v.get("vehicle_bob", 1.0)) - 1.0) * 0.4
-	var se: Node3D = md.get_node_or_null("Sea")
-	if se:
-		se.rotation.z = (float(v.get("wave_amp", 1.0)) - 1.0) * 0.2
-	var cl: Node3D = md.get_node_or_null("Cloud")
-	if cl:
-		cl.position.x = 1.2 + (float(v.get("cloud_pace", 1.0)) - 1.0) * 1.0
-	var fr: Node3D = md.get_node_or_null("Frond")
-	if fr:
-		fr.rotation.z = (float(v.get("flora_amp", 1.0)) - 1.0) * 0.4

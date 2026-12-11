@@ -38,6 +38,9 @@ static func plan(cv: PlanetCaves, H: Dictionary, R: float, seed: int) -> Diction
 	var worms := PackedFloat32Array()
 	var threads := PackedFloat32Array()
 	var beads := PackedFloat32Array()
+	var worms_c := PackedFloat32Array()    # (per instance, 4 floats: INSTANCE_CUSTOM for glowworm.gdshader - x how far down its thread, y its worm's phase, z its thread's length)
+	var threads_c := PackedFloat32Array()
+	var beads_c := PackedFloat32Array()
 	var lights: Array = []
 	var lo := Vector3.ONE * INF
 	var hi := -Vector3.ONE * INF
@@ -70,23 +73,27 @@ static func plan(cv: PlanetCaves, H: Dictionary, R: float, seed: int) -> Diction
 		var top := p - dir * 0.08
 		var b := _frame(dir, rng.randf() * TAU)
 		worms.append_array(_xf(b, top - dir * WORM_R))
+		var phase := rng.randf()
 		var across := b.y.cross(dir)   # (a thread's frame: its axis down the way it hangs)
 		var room := top.length() - R - half
 		var len := maxf(MIN_HANG, room * pow(rng.randf(), 0.7))
 		var mid_t := top - dir * (len * 0.5 + WORM_R)
 		threads.append_array(_xf(Basis(b.y, dir * len, across), mid_t))
+		worms_c.append_array(PackedFloat32Array([0.0, phase, len, 0.0]))
+		threads_c.append_array(PackedFloat32Array([0.0, phase, len, 0.0]))
 		var nb := int(clampf(len / 1.2, 2.0, float(BEADS)))
 		for j in nb:
 			var t := (float(j) + rng.randf_range(0.2, 0.8)) / float(nb)
 			var k := rng.randf_range(0.7, 1.3)
 			beads.append_array(_xf(Basis(b.y * k, dir * k * 1.25, across * k), top - dir * (WORM_R + len * t)))
+			beads_c.append_array(PackedFloat32Array([t, phase, len, 0.0]))
 		var foot := top - dir * (len + WORM_R)
 		lo = lo.min(foot).min(top)
 		hi = hi.max(foot).max(top)
 		if lights.size() < LIGHTS and n % (WORMS / LIGHTS) == 0:
 			lights.append(top - dir * 5.0)
 		n += 1
-	var out := {"worms": worms, "threads": threads, "beads": beads, "lights": lights, "aabb": AABB(lo, hi - lo).grow(1.0), "n": n}
+	var out := {"worms": worms, "threads": threads, "beads": beads, "worms_c": worms_c, "threads_c": threads_c, "beads_c": beads_c, "lights": lights, "aabb": AABB(lo, hi - lo).grow(1.0), "n": n}
 	out["ec"] = ec_shapes()   # (the worm, its thread and a bead as ECurve cages - made here, on the worker)
 	return out
 
@@ -148,7 +155,19 @@ static func build(P: Dictionary) -> Node3D:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = e[1]
-		mm.instance_count = buf.size() / 12
+		var cust: PackedFloat32Array = P.get(str(e[0]).to_lower() + "_c", PackedFloat32Array())
+		if cust.size() * 3 == buf.size():   # (with INSTANCE_CUSTOM: each instance's 12 floats, then its 4 - glowworm.gdshader's dangle and pulse)
+			var n := buf.size() / 12
+			var full := PackedFloat32Array()
+			full.resize(n * 16)
+			for i in n:
+				for j in 12:
+					full[i * 16 + j] = buf[i * 12 + j]
+				for j in 4:
+					full[i * 16 + 12 + j] = cust[i * 4 + j]
+			buf = full
+			mm.use_custom_data = true
+		mm.instance_count = buf.size() / (16 if mm.use_custom_data else 12)
 		mm.buffer = buf
 		mm.custom_aabb = aabb
 		var mmi := MultiMeshInstance3D.new()
@@ -173,22 +192,34 @@ static func build(P: Dictionary) -> Node3D:
 
 ## [the worms', the threads', the drops'] materials (made once; CosmosWarm draws them at the title).
 static func materials() -> Array:
-	var key := "glowworm_mats"
+	var key := "glowworm_mats2"   # (the first ones, standard materials, in "glowworm_mats": a game started before the shader keeps them)
 	var ml := Engine.get_main_loop()
 	if ml != null and ml.has_meta(key):
 		return ml.get_meta(key)
 	var out: Array = []
-	for e in [[Color(0.75, 0.95, 0.9), 2.6, 0.5], [GLOW, 1.1, 0.3], [GLOW, 4.5, 0.15]]:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = e[0]
-		m.roughness = e[2]
-		m.emission_enabled = true
-		m.emission = GLOW
-		m.emission_energy_multiplier = e[1]
-		out.append(m)
+	for i in 3:
+		out.append(material(i))
 	if ml != null:
 		ml.set_meta(key, out)
 	return out
+
+
+## Material `mode` (0 the worm's, 1 the thread's, 2 a drop's) of glowworm.gdshader - the game's globals drive its pulse and dangle
+## (the Animation editor's "glowworms" clip); `own` >= 0 gives it a motion of its own (the editor's preview: pulse, dangle, pulse clock, dangle clock).
+static func material(mode: int, own := Vector4(-1, -1, -1, -1)) -> ShaderMaterial:
+	var e: Array = [[Color(0.75, 0.95, 0.9), 2.6, 0.5], [GLOW, 1.1, 0.3], [GLOW, 4.5, 0.15]][mode]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/world/glowworm.gdshader")
+	m.set_shader_parameter("mode", mode)
+	m.set_shader_parameter("albedo", e[0])
+	m.set_shader_parameter("glow_col", GLOW)
+	m.set_shader_parameter("energy", float(e[1]))
+	m.set_shader_parameter("roughness", float(e[2]))
+	m.set_shader_parameter("pulse_amp", own.x)
+	m.set_shader_parameter("sway_amp", own.y)
+	m.set_shader_parameter("clock", own.z)
+	m.set_shader_parameter("sway_clock", own.w)
+	return m
 
 
 static func _frame(up: Vector3, turn: float) -> Basis:

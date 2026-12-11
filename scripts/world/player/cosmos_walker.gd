@@ -1236,10 +1236,11 @@ func _thrust_step(delta: float, go: Vector3) -> void:
 		var holder: Node3D = e[0]
 		holder.visible = k > 0.0
 		if k > 0.0:
-			holder.scale = Vector3(1.0, 0.6 + k * (0.8 + 0.25 * sin(Time.get_ticks_msec() * 0.03)), 1.0)
+			var th: Vector3 = (load("res://scripts/world/life/more_clips.gd") as GDScript).call("thrust", "fx_thrust_boots", k)   # (the jet boots clip saved in the Animation editor: width, brightness, length; ONE - today's)
+			holder.scale = Vector3(th.x, (0.6 + k * (0.8 + 0.25 * sin(Time.get_ticks_msec() * 0.03))) * th.z, th.x)
 			if not _headless():
-				(e[1] as MeshInstance3D).set_instance_shader_parameter("level", 0.8 + k)
-				(e[2] as MeshInstance3D).set_instance_shader_parameter("level", 0.6 + k * 0.5)
+				(e[1] as MeshInstance3D).set_instance_shader_parameter("level", (0.8 + k) * th.y)
+				(e[2] as MeshInstance3D).set_instance_shader_parameter("level", (0.6 + k * 0.5) * th.y)
 	if _model:
 		var lean := clampf(go.length() / 30.0, 0.0, 0.75) if jetting else 0.0
 		var cur := _model.get_meta("lean", 0.0) as float

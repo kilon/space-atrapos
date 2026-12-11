@@ -13,11 +13,37 @@ render_mode cull_back, depth_draw_opaque;
 uniform float row_gap = 1.5;      // m between a crop's painted rows (kind 6)
 uniform float furrow = 0.75;      // m between the plough's furrows (kind 0)
 
+// The wind in the olive trees, the standing grain and the vines (farm_rig.gd: the Animation editor's "wind" clip of farm_olive /
+// farm_grain / farm_vine - its amount and pace as these globals; 1 / 0 = the default wind). The instances to sway are marked
+// (FarmSite.mark: `farm_sway` 1 olive tree, 2 grain, 3 vine); the ground, the walls and the rest never move.
+#ifndef GAME_TIME_DECL
+#define GAME_TIME_DECL
+global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
+#endif
+global uniform float farm_sway_olive;
+global uniform float farm_sway_grain;
+global uniform float farm_sway_vine;
+global uniform float farm_t_olive;
+global uniform float farm_t_grain;
+global uniform float farm_t_vine;
+instance uniform int farm_sway = 0;
+
 varying vec2 v_m;
 varying flat float v_kind;   // (flat: interpolated, a constant came out 5.9999 on some pixels and 6 on others - each pixel its own pattern, a shimmer)
 varying vec3 v_col;
 
 void vertex() {
+	if (farm_sway > 0) {
+		// (plant_rig.gd's sway_at: the bend grows with the height over the plant's stiff part - a breeze of 0.5)
+		float amp = farm_sway == 1 ? farm_sway_olive : (farm_sway == 2 ? farm_sway_grain : farm_sway_vine);
+		float gt = game_time + (farm_sway == 1 ? farm_t_olive : (farm_sway == 2 ? farm_t_grain : farm_t_vine));
+		float stiff = farm_sway == 1 ? 0.8 : (farm_sway == 2 ? 0.1 : 0.3);
+		float swayk = farm_sway == 1 ? 0.5 : (farm_sway == 2 ? 1.2 : 0.7);
+		float k = amp * 1.15 * 0.04 * pow(max(max(VERTEX.y - stiff, 0.0) * swayk, 0.0), 1.3);
+		float ph = MODEL_MATRIX[3].x * 0.37 + MODEL_MATRIX[3].z * 0.53;   // (each plant in its own phase)
+		VERTEX.x += sin(1.7 * gt + ph) * k;
+		VERTEX.z += cos(1.3 * gt + ph) * k * 0.7;
+	}
 	v_m = UV;
 	v_kind = floor(COLOR.a * 8.0 + 0.5);
 	v_col = COLOR.rgb;

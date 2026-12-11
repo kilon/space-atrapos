@@ -49,6 +49,9 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 		{"id": "flora", "label": "Plants", "category": "Flora", "source": "res://scripts/world/life/cosmos_flora.gd",
 			"about": "A plant species (CosmosFlora._species): trees, shrubs, grasses, flowers - with its levels of detail, chosen by distance as in the game.",
 			"empires": [], "params": [["design", "olive", CosmosFlora.KIND_OF.keys()], ["world", "ocean", ["ocean", "ice", "volcanic", "rocky", "moon"]]], "build": _flora},
+		{"id": "farm_plants", "label": "Farm crops and olive trees", "category": "Flora", "source": "res://scripts/world/life/farm_rig.gd",
+			"about": "The cities' farms' olive tree, standing grain and vine (farmland_look.gd, farm.gdshader) as ECurve objects by part on a skeleton - the Animation editor's \"farm_olive\" / \"farm_grain\" / \"farm_vine\" have their wind clip, which the farms play.",
+			"empires": [], "params": [["kind", "olive", ["olive", "grain", "vine"]]], "build": _farm_plant},
 		{"id": "flora_lods", "label": "Plants' levels of detail", "category": "Flora", "source": "res://scripts/world/life/flora_lods.gd",
 			"about": "A plant's chain of levels (FloraLods.chain): zoom out to watch it simplify, as the game's shader picks them.",
 			"empires": [], "params": [["design", "oak", CosmosFlora.KIND_OF.keys()]], "build": _flora_lods},
@@ -557,6 +560,14 @@ static func _flora(s: GDScript, c: Dictionary) -> Dictionary:
 		return {"model": MorpheasAdaptersWorld._nature_model(sp[ck], MorpheasAdaptersWorld._flora_layer), "size": h * 1.2,
 			"note": "%s (%s): %d cage objects" % [str(sp.get("design", "")), str(sp.get("kind", "")), _model_objects(sp[ck])]}
 	return _plant(sp, false)
+
+
+static func _farm_plant(_s: GDScript, c: Dictionary) -> Dictionary:
+	var d: Dictionary = (load("res://scripts/world/life/farm_rig.gd") as GDScript).call("build", str(c["params"].get("kind", "olive")))
+	if d.is_empty():
+		return {"error": "no such farm plant"}
+	return {"model": d["ecm"], "size": maxf(float(d["h"]), 0.5) * 1.3,
+		"note": "farm %s: %d ECurve objects by part, %d bones - the Animation editor's \"farm_%s\" has its wind clip" % [str(d["kind"]), int(d["objects"]), (d["bones"] as Array).size(), str(d["kind"])]}
 
 
 static func _model_objects(m: Dictionary) -> int:

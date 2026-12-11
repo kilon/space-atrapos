@@ -280,6 +280,20 @@ func _show_at(time: float) -> void:
 	_glow.set_instance_shader_parameter("flash", f)
 	_glow.visible = f > 0.002
 	_pose_at(time)
+	_web_motion(time)
+
+
+## The web's own motion (the Animation editor's "arachne_web" clip - default: sway 1, tremble 1, pace 1): it drifts a little, and
+## a ripple runs out from her while she runs (strongest as she sets off) and dies away after.
+func _web_motion(time: float) -> void:
+	var wv: Vector3 = (load("res://scripts/world/life/more_clips.gd") as GDScript).call("web")
+	var u := clampf((time - RUN.x) / (RUN.y - RUN.x), 0.0, 1.0)
+	var vel := 0.0
+	if time > RUN.x:
+		vel = pow(1.0 - u, 1.2) if time <= RUN.y else exp(-(time - RUN.y) * 2.5) * 0.4
+	var at := spider_at(time)
+	_web.set_instance_shader_parameter("web_move", Vector4(wv.x, wv.y * vel, time * wv.z, 0.0))
+	_web.set_instance_shader_parameter("web_at", Vector2(at.x, at.y))
 
 
 func hide() -> void:

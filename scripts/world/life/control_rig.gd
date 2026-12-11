@@ -30,9 +30,26 @@ const AMB := "res://scripts/world/life/ambient_clips.gd"   # (town / props / nat
 
 const FXC := "res://scripts/world/life/fx_clips.gd"      # (the effects on a timeline - ids "fx_<effect>")
 
+const MORE := "res://scripts/world/life/more_clips.gd"   # (engine glow, rain / snow, doors, radar, fish schools - track F; checked before FXC: "fx_thrust")
+
+static func _more_ids() -> Array:
+	return (load(MORE) as GDScript).call("ids")
+
 ## The script that owns model `id` when it isn't a ship or a pad ("" - this one's).
 static func _ext(id: String) -> String:
+	if _more_ids().has(id):
+		return MORE
 	return AMB if id.begins_with("ambient_") else (FXC if id.begins_with("fx_") else "")
+
+## Is `id`'s preview a MOVING stand-in (preview_motion.gd: a flame, rain, a school, a web ...)? The editor then animates it each frame.
+static func live(id: String) -> bool:
+	return (load("res://scripts/world/life/preview_motion.gd") as GDScript).call("live", id)
+
+
+## Moves `model`'s stand-ins by `dt` from the control values `v` (the editor's playhead's) as the game would.
+static func animate(model: Node3D, id: String, v: Dictionary, dt: float) -> void:
+	(load("res://scripts/world/life/preview_motion.gd") as GDScript).call("animate", model, id, v, dt)
+
 
 static var _scenes := {}
 static var _hulls := {}    # id -> the hull's entry (EmpireHulls / MinoanShip: parts, core, ...)
@@ -49,6 +66,7 @@ static func ids() -> Array:
 	out.append("ship_yours")
 	out.append_array((load(AMB) as GDScript).call("ids"))
 	out.append_array((load(FXC) as GDScript).call("ids"))
+	out.append_array(_more_ids())
 	out.sort()
 	return out
 

@@ -336,6 +336,7 @@ func _put_one() -> void:
 				mmi.name = "Trees%d" % int(q[1])
 				mmi.multimesh = mm
 				mmi.material_override = material()
+				mmi.set_instance_shader_parameter("farm_sway", 1)   # (the olive trees sway: farm_rig.gd's wind)
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mmi.visibility_range_end = TREE_VIS
 				add_child(mmi)
@@ -363,6 +364,10 @@ func _put_one() -> void:
 					gi.name = "Plants%d_%s_%d" % [int(q[1]), key.replace(".", "_"), bi]
 					gi.multimesh = gm
 					gi.material_override = material()
+					if key.begins_with("wheat") or key.begins_with("barley"):
+						gi.set_instance_shader_parameter("farm_sway", 2)   # (the standing grain's wind)
+					elif key == "vine":
+						gi.set_instance_shader_parameter("farm_sway", 3)
 					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					gi.visibility_range_end = vis
 					add_child(gi)
