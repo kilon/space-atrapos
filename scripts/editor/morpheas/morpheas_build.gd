@@ -26,6 +26,7 @@ const OWN_CAGES := ["res://scripts/world/life/cosmos_flora.gd", "res://scripts/w
 static func work(out: Dictionary, path: String, src: String, debug: bool, build: Callable, ctx: Dictionary) -> void:
 	lock.lock()
 	_work(out, path, src, debug, build, ctx)
+	stage(out, "")   # (the last step logged with its time - the loading bar's list complete)
 	lock.unlock()
 
 
@@ -40,7 +41,7 @@ static func stage(out: Dictionary, text: String, frac := -1.0) -> void:
 	var now := Time.get_ticks_usec()
 	var prev := str(out.get("stage", ""))
 	if prev.get_slice(":", 0) != text.get_slice(":", 0):   # (a new step - "Meshing: 3 / 76" and "Meshing: 4 / 76" are one)
-		if prev != "":
+		if prev != "" and now - int(out.get("stage_t", now)) >= 1000:   # (a step under a millisecond - a hand-over - not listed)
 			(out["log"] as Array).append([prev.get_slice(":", 0), (now - int(out.get("stage_t", now))) / 1000.0])
 		out["stage_t"] = now
 	out["stage"] = text

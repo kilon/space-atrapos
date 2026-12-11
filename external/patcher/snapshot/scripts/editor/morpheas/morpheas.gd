@@ -742,7 +742,7 @@ func _load_bar() -> void:
 	if view == null or not is_instance_valid(view):
 		return
 	var box: Control = view.get_node_or_null("LoadBar")
-	if box and not box.has_meta("v3"):   # (a bar made by older code - one panel, the steps on one line: made again)
+	if box and not box.has_meta("v5"):   # (a bar made by older code - not the menu's look: made again)
 		box.free()
 		box = null
 	var q: int = view._queue.size()
@@ -756,7 +756,9 @@ func _load_bar() -> void:
 			if int(box.get_meta("hide_at", 0)) == 0:
 				box.set_meta("hide_at", now + HOLD_MS)   # (the user, 2026-12-11: all of it kept 6 s, then 6 s fading out)
 				var secs := (now - int(box.get_meta("t0", now))) / 1000.0
-				(box.get_node("Col/Row/Text") as Label).text = "%s loaded in %.1f s" % [_bar_name(), secs]
+				(box.get_node("Inner/Col/Row/Text") as Label).text = "%s loaded in %.1f s" % [_bar_name(), secs]
+				if _out.get("plock") is Mutex:
+					box.set_meta("log", (_out.get("log", []) as Array).duplicate())
 				var fin: Array = []
 				var told := 0.0
 				for e: Array in (box.get_meta("log", []) as Array):
@@ -765,7 +767,7 @@ func _load_bar() -> void:
 				if secs * 1000.0 - told >= 300.0:   # (the main thread's own work - the scene's objects made, the pieces placed)
 					fin.append(_step_line(["Putting it in the scene", secs * 1000.0 - told]))
 				_bar_lines(box, fin)
-				var bar0: ProgressBar = box.get_node("Col/Row/Bar")
+				var bar0: ProgressBar = box.get_node("Inner/Col/Row/Bar")
 				bar0.indeterminate = false
 				bar0.max_value = 1.0
 				bar0.value = 1.0
@@ -783,12 +785,18 @@ func _load_bar() -> void:
 		box.set_meta("t0", now)
 	box.set_meta("hide_at", 0)
 	box.modulate.a = 1.0
-	var bar: ProgressBar = box.get_node("Col/Row/Bar")
-	var lab: Label = box.get_node("Col/Row/Text")
+	var bar: ProgressBar = box.get_node("Inner/Col/Row/Bar")
+	var lab: Label = box.get_node("Inner/Col/Row/Text")
 	var text := "Waiting to build"
 	var frac := -1.0
 	var stage_s := 0.0
 	var log: Array = []
+	if _out.get("plock") is Mutex:   # (the build's steps - its worker's log, the main thread's own steps added to it)
+		var lk0: Mutex = _out["plock"]
+		lk0.lock()
+		log = (_out.get("log", []) as Array).duplicate()
+		lk0.unlock()
+		box.set_meta("log", log)
 	if _task >= 0 and _out.get("plock") is Mutex:
 		var lk: Mutex = _out["plock"]
 		lk.lock()
@@ -803,7 +811,6 @@ func _load_bar() -> void:
 		box.set_meta("total", total)
 		text = "Placing pieces: %d / %d" % [total - q, total]
 		frac = float(total - q) / maxf(total, 1)
-		log = box.get_meta("log", [])
 	bar.indeterminate = frac < 0.0
 	if frac >= 0.0:
 		bar.max_value = 1.0
@@ -830,50 +837,71 @@ static func _step_line(e: Array) -> String:
 
 ## The info panel's lines, one under another (labels made / dropped to match); the panel hidden while there are none.
 func _bar_lines(box: Control, lines: Array) -> void:
-	var holder: Control = box.get_node("Info/Lines")
+	var holder: Control = box.get_node("Inner/Info/Lines")
 	while holder.get_child_count() < lines.size():
+		var pan := _menu_panel(load("res://scripts/editor/mesh/ec_menu.gd"), "Step%d" % holder.get_child_count())
 		var l := UI.label("", 14, UI.TEXT_DIM)
+		l.name = "Text"
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(l)
+		pan.add_child(l)
+		holder.add_child(pan)
 	while holder.get_child_count() > lines.size():
 		var c := holder.get_child(holder.get_child_count() - 1)
 		holder.remove_child(c)
 		c.queue_free()
 	for i in lines.size():
-		(holder.get_child(i) as Label).text = str(lines[i])
-	(box.get_node("Info") as Control).visible = not lines.is_empty()
+		(holder.get_child(i).get_node("Text") as Label).text = str(lines[i])
+	(box.get_node("Inner/Info") as Control).visible = not lines.is_empty()
 
 
-## The menus' border (NeonTheme's PopupMenu panel) with room inside.
-static func _bar_style() -> StyleBox:
-	var sb := NeonTheme.box(Color(NeonTheme.CYAN, 0.7), Color(NeonTheme.BG, 0.97), 1, 6, 6)
-	sb.content_margin_left = 12.0
-	sb.content_margin_right = 12.0
-	sb.content_margin_top = 6.0
-	sb.content_margin_bottom = 6.0
-	return sb
-
-
-## The loading bar: two panels stacked - the asset, its step and the bar; under it, the info panel (a line a step).
-## Node paths kept from the first one: Col/Row/Text, Col/Row/Bar.
+## The loading bar in the right-click menu's design (scripts/editor/mesh/ec_menu.gd - the user, 2026-12-11: "use the right
+## click menu design, put the progress bar in the bottom"): the menu's darkened panel and its frame drawn round the content,
+## inside it panels like the menu's categories (the orange-to-blue fill, lit corners) - the steps done, a line each, and at
+## the bottom the asset, its step and the bar. Node paths: Inner/Info/Lines, Inner/Col/Row/Text, Inner/Col/Row/Bar.
 func _make_load_bar() -> Control:
-	var box := VBoxContainer.new()
+	var M: GDScript = load("res://scripts/editor/mesh/ec_menu.gd")
+	var box := PanelContainer.new()
 	box.name = "LoadBar"
-	box.set_meta("v3", true)
+	box.set_meta("v5", true)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.anchor_left = 0.0
 	box.anchor_right = 0.0
 	box.anchor_top = 1.0
 	box.anchor_bottom = 1.0
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box.offset_left = 12.0
-	box.offset_bottom = -12.0
-	box.add_theme_constant_override("separation", 6)
-	var top := PanelContainer.new()
-	top.name = "Col"
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_stylebox_override("panel", _bar_style())
-	box.add_child(top)
+	box.offset_left = 16.0
+	box.offset_bottom = -16.0
+	var dark: StyleBox = NeonTheme.box(Color(NeonTheme.CYAN, 0.7), Color(NeonTheme.BG, 0.97), 1, 6, 6)   # (the menu's own: PopupPanel's)
+	if "bg_color" in dark:
+		var bc: Color = dark.get("bg_color")
+		dark.set("bg_color", Color(bc.darkened(0.6), maxf(bc.a, 0.97)))
+	for k in ["light"]:
+		if k in dark:
+			dark.set(k, 0.0)
+	for k in ["border_color", "accent"]:
+		if k in dark:
+			dark.set(k, Color(0, 0, 0, 0))
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		dark.set_content_margin(side, 14.0)
+	box.add_theme_stylebox_override("panel", dark)
+	var inner := VBoxContainer.new()
+	inner.name = "Inner"
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_theme_constant_override("separation", 6)
+	inner.draw.connect(func(): M.call("_frame", inner, Rect2(Vector2(-14, -14), inner.size + Vector2(28, 28)), false))
+	box.add_child(inner)
+	var info := VBoxContainer.new()   # (every step its own panel - the user, 2026-12-11: "put every line of info in its own panel")
+	info.name = "Info"
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.visible = false
+	inner.add_child(info)
+	var lines := VBoxContainer.new()
+	lines.name = "Lines"
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 6)
+	info.add_child(lines)
+	var top := _menu_panel(M, "Col")
+	inner.add_child(top)
 	var row := HBoxContainer.new()
 	row.name = "Row"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -890,18 +918,23 @@ func _make_load_bar() -> Control:
 	bar.custom_minimum_size = Vector2(240, 10)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(bar)
-	var info := PanelContainer.new()
-	info.name = "Info"
-	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.add_theme_stylebox_override("panel", _bar_style())
-	info.visible = false
-	box.add_child(info)
-	var lines := VBoxContainer.new()
-	lines.name = "Lines"
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_theme_constant_override("separation", 2)
-	info.add_child(lines)
 	return box
+
+
+## A panel like the right-click menu's categories (ec_menu.gd _panel_frame: its fill and frame drawn).
+static func _menu_panel(M: GDScript, name: String) -> PanelContainer:
+	var pan := PanelContainer.new()
+	pan.name = name
+	pan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0, 0, 0, 0)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
+	pan.add_theme_stylebox_override("panel", sb)
+	pan.draw.connect(Callable(M, "_panel_frame").bind(pan))
+	return pan
 
 
 func _start_build(trace := false) -> void:
@@ -1720,11 +1753,11 @@ func _cage_after_build(_root: Node3D) -> void:
 	ed._fill_parts()
 	ed.view.request()
 	_props_ctx = "?"
-	var lb: Node = view.get_node_or_null("LoadBar") if view else null
-	if lb:   # (the loading bar's summary: this step runs on the main thread - the bar can't move while it does)
-		var lg: Array = (lb.get_meta("log", []) as Array).duplicate()
-		lg.append(["Making the spline cages", (Time.get_ticks_usec() - t_cage) / 1000.0])
-		lb.set_meta("log", lg)
+	if _out.get("plock") is Mutex:   # (the loading bar's list: this step runs on the main thread - the bar can't move meanwhile)
+		var lkc: Mutex = _out["plock"]
+		lkc.lock()
+		(_out["log"] as Array).append(["Making the spline cages", (Time.get_ticks_usec() - t_cage) / 1000.0])
+		lkc.unlock()
 
 
 ## The scene's top layer of an asset made of spline cages (MorpheasCage: id "asset"), or null.
