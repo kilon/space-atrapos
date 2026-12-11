@@ -12,7 +12,7 @@ extends RefCounted
 ## A ship's holder told its design (`e`: EmpireHulls' cache entry - full, core, parts, lay, box).
 static func attach(holder: Node3D, body: MeshInstance3D, e: Dictionary) -> void:
 	holder.set_meta("rig", {"body": body, "full": e["full"], "core": e["core"], "parts": e["parts"], "lay": e["lay"], "box": e["box"],
-		"nodes": [], "on": false, "time": 0.0, "gear": 0.0, "ramp": 0.0, "spins": false})
+		"nodes": [], "on": false, "time": 0.0, "gear": 0.0, "ramp": 0.0, "spins": false, "cid": e.get("cid", "")})
 
 
 ## The rig of the ship under `root` (its holder "Hull"), or {}.
@@ -54,9 +54,16 @@ static func pose(holder: Node3D, gear: float, ramp: float) -> void:
 	var body: MeshInstance3D = rig["body"]
 	if not is_instance_valid(body):
 		return
-	var want := gear > 0.001 or ramp > 0.001
+	var vals := _clip_values(rig, gear, ramp)   # (the saved clips' legs / wings / ramp: {} - the game's own move)
 	rig["gear"] = gear
 	rig["ramp"] = ramp
+	if vals.is_empty():
+		rig.erase("vals")
+	else:
+		rig["vals"] = vals
+	var want := gear > 0.001 or ramp > 0.001
+	if not vals.is_empty():
+		want = float(vals["legs"]) > 0.001 or float(vals["wings"]) > 0.001 or float(vals["ramp"]) > 0.001
 	if want != bool(rig["on"]):
 		rig["on"] = want
 		if want and (rig["nodes"] as Array).is_empty():
@@ -71,8 +78,31 @@ static func pose(holder: Node3D, gear: float, ramp: float) -> void:
 	_apply(rig)
 
 
+## The controls (legs, wings, ramp) a saved clip gives at the move's progress - the clip "land" while it goes down,
+## "take_off" while it goes up, sampled at the progress of the control's own move (the game's linear move is the
+## default clip: no saved clip, {} - nothing changes). Edits of the Animation editor reach the next pose.
+static func _clip_values(rig: Dictionary, gear: float, ramp: float) -> Dictionary:
+	var cid := str(rig.get("cid", ""))
+	if cid == "":
+		return {}
+	var CC: GDScript = load("res://scripts/world/life/control_clips.gd")
+	if not CC.call("has_saved", cid):
+		return {}
+	var out := {}
+	for c in ["legs", "wings", "ramp"]:
+		var p: float = ramp if c == "ramp" else gear
+		var key: String = "dir_" + c
+		var was: float = float(rig["ramp" if c == "ramp" else "gear"])
+		var up: bool = (p < was) if absf(p - was) > 1e-6 else bool(rig.get(key, false))
+		rig[key] = up
+		out[c] = CC.call("progress", cid, c, p, up)
+	return out
+
+
 static func _apply(rig: Dictionary) -> void:
-	var fr := ShipKit.frames(rig["parts"], {"gear": rig["gear"], "ramp": rig["ramp"], "time": rig["time"]})
+	var v: Dictionary = rig.get("vals", {})
+	var fr := ShipKit.frames(rig["parts"], {"gear": rig["gear"], "ramp": rig["ramp"], "time": rig["time"]} if v.is_empty() \
+		else (load("res://scripts/world/life/control_rig.gd") as GDScript).call("ship_state", v["legs"], v["wings"], v["ramp"], rig["time"]))
 	var nodes: Array = rig["nodes"]
 	for i in nodes.size():
 		if nodes[i] != null and is_instance_valid(nodes[i]):

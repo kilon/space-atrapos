@@ -1207,6 +1207,11 @@ static func pose(p: Dictionary, state: Dictionary, frames: Array) -> Transform3D
 	var xf: Transform3D = p["at"]
 	for mv: Array in p["moves"]:
 		var k := float(state.get(mv[0], 0.0))
+		if state.has("by"):   # (a control of its own for some parts - ControlRig: the wings' fold apart from the legs')
+			var by: Dictionary = (state["by"] as Dictionary).get(mv[0], {})
+			for pre: String in by:
+				if str(p["name"]).begins_with(pre):
+					k = float(by[pre])
 		var f := clampf((k - float(mv[1])) / maxf(float(mv[2]) - float(mv[1]), 1e-4), 0.0, 1.0)
 		f = f * f * (3.0 - 2.0 * f)
 		match str(mv[3]):

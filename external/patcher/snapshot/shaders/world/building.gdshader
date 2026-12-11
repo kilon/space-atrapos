@@ -27,6 +27,9 @@ global uniform float game_time;   // (the world's clock: stops while the game is
 #include "res://shaders/world/lod_morph.gdshaderinc"
 #include "res://shaders/world/relief.gdshaderinc"
 
+global uniform float amb_flame_t;      // (the ambient motion clips - ambient_clips.gd: the flames' clock shift, flicker and sway multipliers; 0 / 1 / 1 = as ever)
+global uniform float amb_flame_flick;
+global uniform float amb_flame_sway;
 uniform vec4 slot_color[14];
 uniform vec4 slot_look[14];   // x roughness, y metallic (13: a town lamp's metal - TownLamps)
 uniform float ashlar = 1.0;
@@ -56,10 +59,11 @@ void vertex() {
 		float up = COLOR.g;
 		float h = COLOR.b;
 		float ph = VERTEX.x * 1.7 + VERTEX.z * 2.3;
-		float sway = up * up * h * 0.16 * lamp_lit;
-		VERTEX.x += sin(game_time * 5.3 + ph + up * 2.0) * sway;
-		VERTEX.z += cos(game_time * 4.1 + ph * 1.3 + up * 1.6) * sway;
-		VERTEX.y += up * h * (0.1 * sin(game_time * 9.0 + ph * 2.0) * lamp_lit - (1.0 - lamp_lit));
+		float sway = up * up * h * 0.16 * lamp_lit * amb_flame_sway;
+		float gt = game_time + amb_flame_t;
+		VERTEX.x += sin(gt * 5.3 + ph + up * 2.0) * sway;
+		VERTEX.z += cos(gt * 4.1 + ph * 1.3 + up * 1.6) * sway;
+		VERTEX.y += up * h * (0.1 * amb_flame_flick * sin(gt * 9.0 + ph * 2.0) * lamp_lit - (1.0 - lamp_lit));
 		NORMAL = normalize(mix(vec3(0.0, 1.0, 0.0), NORMAL, lamp_lit));
 	}
 	v_obj = VERTEX;

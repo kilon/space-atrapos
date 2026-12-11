@@ -959,6 +959,7 @@ static func meshes() -> Dictionary:
 			pm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p["arrays"])
 			parts.append({"name": p["name"], "mesh": pm, "at": p["at"], "parent": p["parent"], "moves": p["moves"]})
 		e["parts"] = parts
+		e["cid"] = "ship_yours"   # (its clips: ControlClips)
 		e["lay"] = a["lay"]
 		e["box"] = a["box"]
 		_entry = e

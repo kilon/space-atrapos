@@ -10,6 +10,7 @@ extends Node3D
 ## of it (overlap), the camera stops at it (cam_hit), bolts strike it (bolt_hit). It sings (CosmosGas plays it).
 
 const FLEE_TIME := 28.0         # s: a frightened whale keeps away this long
+const CLIPS := preload("res://scripts/world/life/creature_clips.gd")   # (the clips saved in the Animation editor: sweep and pace)
 const FLEE_SPEED := 46.0        # m/s
 const RAM_SPEED := 62.0         # m/s: a bull charging
 const RAM_TIME := 40.0
@@ -164,7 +165,9 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("dark", float(g.darkness) if g else 0.0)
 		_mat.set_shader_parameter("flash", _flash)
 		_mat.set_shader_parameter("sing", _sing)
-		_mat.set_shader_parameter("wave", _wave)
+		var clip := CLIPS.motion("sky_" + str(GasGiants.SPECIES[species][0]).to_lower().replace(" ", "_"))   # (the clips saved in the Animation editor)
+		_mat.set_shader_parameter("wave", _wave * float(clip["amp"]))
+		_mat.set_shader_parameter("speed", clampf(260.0 / length, 0.7, 1.6) * float(clip["speed"]))
 
 
 ## It sings (CosmosGas: the sound): its lights swell.

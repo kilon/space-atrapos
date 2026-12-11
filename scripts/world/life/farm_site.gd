@@ -615,7 +615,7 @@ func _set_pose(v: Node3D, p: Vector2, f2: Vector2, snap: bool, i: int) -> void:
 	var z := -Vector3(f2.x, 0.0, f2.y)
 	z = (z - u * z.dot(u)).normalized()
 	var x := u.cross(z).normalized()
-	var bob := sin(Galaxy.time * 1.6 + i * 1.3) * 0.03
+	var bob: float = (load("res://scripts/world/life/ambient_clips.gd") as GDScript).call("bob", Galaxy.time * 1.6 + i * 1.3)   # (0.03 m; the "Town and props motion" clip scales it)
 	var want := Transform3D(Basis(x, u, x.cross(u)), at + u * bob)
 	if snap or not v.has_meta("posed"):
 		v.transform = want

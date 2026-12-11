@@ -80,6 +80,8 @@ func _process(delta: float) -> void:
 	_lightning(delta, cam, storm if not sheltered else 0.0)
 	_sounds(delta, precip, storm, falls)
 	_sway(delta)
+	(load("res://scripts/world/life/ambient_clips.gd") as GDScript).call("tick", delta)   # (the town / nature motion clips: one sample a kind, to the shaders)
+	(load("res://scripts/world/life/fx_clips.gd") as GDScript).call("tick", delta)   # (effects' timelines: noticed when saved, ~1 s)
 
 
 ## The plants' wind (flora.gdshaderinc's `wind`, 0 calm .. 1 a gale): the weather's breeze here, eased (no jumps as
@@ -96,6 +98,7 @@ func _sway(delta: float) -> void:
 		var m = p.get(key)
 		if m is ShaderMaterial:
 			(m as ShaderMaterial).set_shader_parameter("wind", cur)
+	(load("res://scripts/world/life/plant_clips.gd") as GDScript).call("tick", p)   # (the plants' saved wind clips: baked, put on the materials)
 
 
 ## The camera under water: the sea's (below its level on a world with a sea), or a lake's or river's, or the

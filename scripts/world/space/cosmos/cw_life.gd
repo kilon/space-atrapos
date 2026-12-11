@@ -509,6 +509,17 @@ func _pad_watch() -> void:
 	hud.flash("Touchdown on pad %d" % int(dock_pad["id"]))
 
 
+## The station's control clips id ("station_<empire>") when a clip was saved for it in the Animation editor, else "".
+func _pad_clip(st: Node) -> String:
+	var e := str(st.get("_emp"))
+	var id := "station_" + ("plain" if e == "" else e)
+	return id if bool(_pad_clips().call("has_saved", id)) else ""
+
+
+func _pad_clips() -> GDScript:
+	return load("res://scripts/world/life/control_clips.gd")
+
+
 func _docking(delta: float) -> void:
 	_port_loader()
 	_pad_watch()
@@ -547,15 +558,20 @@ func _docking(delta: float) -> void:
 				_enter_hangar(st)
 				_dock = {}
 				return
-			var k := minf(t / LIFT_TIME, 1.0)
+			var cid := _pad_clip(st)   # (a clip saved in the Animation editor - station_<empire>: "dock" - moves the pad; none: the game's own)
+			var k := minf(t / (_pad_clips().call("length", cid, "dock", LIFT_TIME) if cid != "" else LIFT_TIME), 1.0)
 			var depth := LIFT_DEPTH * smoothstep(0.0, 1.0, k)
+			if cid != "":
+				depth = LIFT_DEPTH * float(_pad_clips().call("lift_at", cid, "dock", t, k))
 			st.lower_pad(dock_pad, depth)
 			ship.global_position = st.to_global(_dock["at"]) - st.global_basis.y * depth
 			if depth > 30.0 and not _dock.has("shut"):
 				_dock["shut"] = t   # (the ship below the platform's deck: the shutters close over it)
 			var h := clampf((t - float(_dock.get("shut", t))) / HATCH_TIME, 0.0, 1.0)
+			if cid != "":
+				h = clampf(float(_pad_clips().call("shutters_at", cid, "dock", t, h)), 0.0, 1.0)
 			st.set_hatch(dock_pad, h)
-			if k >= 1.0 and h >= 1.0:
+			if k >= 1.0 and (h >= 1.0 or cid != ""):
 				_enter_hangar(st)
 				_dock = {}
 		4:   # (undocking: the shutters slide open over you, then up the lift)
@@ -566,10 +582,17 @@ func _docking(delta: float) -> void:
 				ship.take_off()
 				_dock = {"phase": 6, "t": 0.0}
 				return
-			st.set_hatch(dock_pad, 1.0 - clampf(t / HATCH_TIME, 0.0, 1.0))
+			var cid := _pad_clip(st)   # (the saved clip "undock", if any)
+			var h5 := 1.0 - clampf(t / HATCH_TIME, 0.0, 1.0)
 			var t0 := HATCH_TIME * 0.9
 			var k := clampf((t - t0) / LIFT_TIME, 0.0, 1.0)
 			var depth := LIFT_DEPTH * (1.0 - smoothstep(0.0, 1.0, k))
+			if cid != "":
+				var all5 := float(_pad_clips().call("length", cid, "undock", t0 + LIFT_TIME))
+				h5 = float(_pad_clips().call("shutters_at", cid, "undock", t, h5))
+				depth = LIFT_DEPTH * float(_pad_clips().call("lift_at", cid, "undock", t, 1.0 - k))
+				k = clampf(t / all5, 0.0, 1.0)
+			st.set_hatch(dock_pad, clampf(h5, 0.0, 1.0))
 			var xf := st.pad_transform(dock_pad)
 			st.lower_pad(dock_pad, depth)
 			ship.global_position = xf.origin + xf.basis.y * (ship.gear_h() - depth)

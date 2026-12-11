@@ -20,6 +20,7 @@ extends Node3D
 ## signal done. Hit anywhere along its body (spheres along its spine).
 
 const SIGHT := 3500.0
+const CLIPS := preload("res://scripts/world/life/creature_clips.gd")   # (the clips saved in the Animation editor: sweep and pace)
 const CHARGE := 0.9
 const PAUSE := 1.8
 const ORB_SPEED := 260.0
@@ -376,7 +377,9 @@ func _process(delta: float) -> void:
 			ship.velocity += (ship.global_position - global_position).normalized() * 120.0
 	_mat.set_shader_parameter("charge", _charge / CHARGE)
 	_mat.set_shader_parameter("flash", _flash)
-	_mat.set_shader_parameter("wave", 1.0 + (0.6 if angry else 0.0))
+	var clip := CLIPS.motion("monster_" + kind)   # (the clips saved in the Animation editor: its sway's sweep and pace)
+	_mat.set_shader_parameter("wave", (1.0 + (0.6 if angry else 0.0)) * float(clip["amp"]))
+	_mat.set_shader_parameter("speed", (0.9 if length > 400 else 1.1) * float(clip["speed"]))
 
 
 ## The attacks: a pattern chosen, its charge (the glow gathering), then its orbs.

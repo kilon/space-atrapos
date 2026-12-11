@@ -12,6 +12,7 @@ extends Node
 ## One node, "Kraken", a child of the Sea (CosmosSea makes it when missing). No class_name (loaded by path - live code).
 
 const LOOK := preload("res://scripts/world/looks/kraken_look.gd")
+const CLIPS := preload("res://scripts/world/life/creature_clips.gd")   # (the clips saved in the Animation editor: sweep and pace)
 const WRECKS := "res://scripts/world/life/sea_wrecks.gd"
 const CHECK_S := 3.0            # s: how often the ships near you are looked over
 const RATE := 1.0 / 1800.0      # attacks a second on a ship near you sailing deep water, by day...
@@ -314,11 +315,12 @@ func _step(dt: float) -> void:
 	if n:
 		var body: Node3D = n.get_node("Body")
 		body.position.y = body_y
+		var kr := CLIPS.motion("sea_kraken", "sway")   # (the "sway" clip saved in the Animation editor: its arms' sweep)
 		for a: MeshInstance3D in att["arms"]:
 			var tent := bool(a.get_meta("tent"))
 			a.set_instance_shader_parameter("reach", reach)
 			a.set_instance_shader_parameter("curl", curl * (0.85 if tent else 1.0) + float(a.get_meta("dc")))
-			a.set_instance_shader_parameter("writhe", writhe * (1.3 if tent else 1.0))
+			a.set_instance_shader_parameter("writhe", writhe * (1.3 if tent else 1.0) * float(kr["amp"]))
 			a.set_instance_shader_parameter("flash", float(att["flash"]))
 			a.visible = reach > 0.01
 			a.position.y = float(a.get_meta("y0")) - (1.0 - reach) * 1.5

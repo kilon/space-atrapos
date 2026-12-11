@@ -24,6 +24,16 @@ global uniform float game_time;   // (the world's clock: stops while the game is
 
 #include "res://shaders/world/relief.gdshaderinc"
 
+// The plants' own wind clips (PlantClips, from the Animation editor's "wind" clip of a species that has a saved one): UV.y
+// carries the species' row over ROW_K (+ the sway height), clip_hl[row] its profile's height (m) and loop (s; 0: no clip -
+// the procedural sway below), clip_tex the displacement of the plant at (height, time) as the clip bends it at a breeze.
+const float ROW_K = 256.0;
+const float CLIP_W = 32.0;
+const float CLIP_F = 90.0;
+const float WK0 = 1.1521;   // (the weather's wk at the breeze the clip is baked at: smoothstep(0.06, 0.7, 0.5) x 1.5)
+uniform sampler2D clip_tex : filter_linear, repeat_disable;
+uniform vec2 clip_hl[40];
+
 uniform float wind = 0.35;   // (0 calm .. 1 a gale: set from the weather - CosmosWeatherFx; a preview's a breeze)
 // The levels of detail (FloraLods): the planet's impostor atlases (each stand as
 // it is when its impostor takes over, from VIEWS directions around and from above:
@@ -284,13 +294,24 @@ void vertex() {
 	}
 	// The wind (0 calm .. 1 a gale - the weather's, CosmosWeatherFx): calm or a breath of it, nothing moves; the crowns
 	// sway with it, gusting; a big tree's trunk (UV.y 0 up it - CosmosFlora's `stiff`) bends only in a gale.
+	float crow = floor(UV.y / ROW_K + 0.0001);
+	float hs = UV.y - crow * ROW_K;   // (the sway height: UV.y under the species' row)
+	vec2 chl = crow > 0.5 && crow < 39.5 ? clip_hl[int(crow)] : vec2(0.0);
+	bool clipped = chl.y > 0.0 && UV.x <= 0.9;
 	float wk = smoothstep(0.06, 0.7, wind) * 1.5 * (0.75 + 0.25 * sin(game_time * 0.37 + ph * 0.5));
-	float k = UV.x > 0.9 ? 0.0 : wk * 0.04 * pow(max(UV.y, 0.0), 1.3) * min(shrink, 1.0);
+	float k = UV.x > 0.9 || clipped ? 0.0 : wk * 0.04 * pow(max(hs, 0.0), 1.3) * min(shrink, 1.0);
 	k += UV.x > 0.9 ? 0.0 : smoothstep(0.8, 1.0, wind) * 0.004 * pow(max(rest.y, 0.0), 1.3) * min(shrink, 1.0);
 	VERTEX.x += sin(game_time * 1.7 + ph) * k;
 	VERTEX.z += cos(game_time * 1.3 + ph * 1.7) * k * 0.7;
+	if (clipped && wk > 0.0) {
+		// the clip's own sway: its profile at this height and time (the plant in its own phase), the weather's wind scaling it
+		float th = float(textureSize(clip_tex, 0).y);
+		float fr = fract((game_time + ph * 0.47) / chl.y) * CLIP_F;
+		vec2 cuv = vec2((clamp(rest.y / chl.x, 0.0, 1.0) * (CLIP_W - 1.0) + 0.5) / CLIP_W, ((crow - 1.0) * (CLIP_F + 1.0) + fr + 0.5) / th);
+		VERTEX += textureLod(clip_tex, cuv, 0.0).xyz * (wk / WK0) * min(shrink, 1.0);
+	}
 	if (UV2.x > 0.5 && UV.x < 0.9 && wk > 0.0) {
-		float f = wk * 0.012 * min(UV.y, 3.0) * min(shrink, 1.0);
+		float f = wk * 0.012 * min(hs, 3.0) * min(shrink, 1.0);
 		VERTEX += vec3(sin(game_time * 5.3 + rest.y * 3.1 + ph), sin(game_time * 4.1 + rest.x * 2.7), cos(game_time * 6.1 + rest.z * 3.3 + ph)) * f;
 	}
 	v_leaf = min(UV2.x, 1.0);

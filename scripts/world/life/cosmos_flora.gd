@@ -194,6 +194,7 @@ static func design(shape: PlanetShape, seed: int, type: String, stop: Array = []
 		var sp := _species(str(designs[i]), rng, L, type)
 		sp["noise"] = noise
 		sp["off"] = Vector3(rng.randf_range(-500, 500), rng.randf_range(-500, 500), rng.randf_range(-500, 500))
+		(load("res://scripts/world/life/plant_clips.gd") as GDScript).call("pack", sp)   # (its meshes' UV.y: the species' row - the wind clip the game plays)
 		out.append(sp)
 	return out
 

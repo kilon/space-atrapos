@@ -10,6 +10,7 @@ extends Node3D
 ## it falls over and is gone a few seconds later.
 
 const SHADER := preload("res://shaders/world/creature.gdshader")
+const CLIPS := preload("res://scripts/world/life/creature_clips.gd")   # (the clips saved in the Animation editor: they drive the pivots / skeleton)
 const SIGHT := {"grazer": 14.0, "skittish": 26.0, "predator": 38.0, "calm": 0.0}   # (calm: it lets you come - a mushroom mammoth)
 
 var _turn := SmoothTurn.new(6.0, 6.0, 12.0)
@@ -240,7 +241,8 @@ func _ray_motion(delta: float, flat: Vector3, d: Vector3) -> void:
 	var hard := state == "flee"
 	var want_wave := 1.0 if hard else (0.75 if _stroking else 0.12)
 	_wave = lerpf(_wave, want_wave, 1.0 - exp(-delta * 0.8))
-	_beat = fmod(_beat + delta * lerpf(1.0, 2.6 if hard else 2.0, clampf(_wave, 0.0, 1.0)), TAU * 64.0)
+	var clip := CLIPS.motion("creature_" + str(kind.get("id", "")), "fly")   # (the "fly" clip saved in the Animation editor: its pace and its sweep)
+	_beat = fmod(_beat + delta * float(clip["speed"]) * lerpf(1.0, 2.6 if hard else 2.0, clampf(_wave, 0.0, 1.0)), TAU * 64.0)
 	var acc := (flat - _last_flat) / maxf(delta, 1e-4)
 	_last_flat = flat
 	var lat := facing.cross(d).dot(acc)
@@ -249,7 +251,7 @@ func _ray_motion(delta: float, flat: Vector3, d: Vector3) -> void:
 	_body.rotation.x = lerpf(_body.rotation.x, sin(_beat - 0.6) * 0.06 * _wave + clampf(facing.dot(acc) * -0.02, -0.15, 0.15), k)
 	_bend = lerpf(_bend, clampf(-lat * 0.06, -0.5, 0.5), 1.0 - exp(-delta * 1.2))
 	_mat.set_shader_parameter("phase", _beat)
-	_mat.set_shader_parameter("wave", _wave)
+	_mat.set_shader_parameter("wave", _wave * float(clip["amp"]))
 	_mat.set_shader_parameter("bend", _bend)
 
 
@@ -579,6 +581,7 @@ func _process(delta: float) -> void:
 	if _rig:
 		_rig.step(delta, flat.length(), float(kind["size"]) * float(kind["scale"]), state == "idle", state == "flee" or state == "hunt")
 		_body.position.y = _rig.leap_height()
+		CLIPS.apply_skeleton(self, delta, flat.length())
 		return
 	_gait(delta, flat.length())
 
@@ -616,6 +619,7 @@ func _gait(delta: float, v: float) -> void:
 		(t[0] as Node3D).rotation = Vector3(sin(_phase * 0.8 + float(t[1])) * 0.3, 0, cos(_phase * 0.7 + float(t[1])) * 0.3)
 	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" else 0.0)
 	_head.position.z = lerpf(_head.position.z, float(kind["body"].z) * (float(kind.get("head_z", 0.0)) - 0.5) - float(kind["neck"]) * 0.3, delta * 4.0)
+	CLIPS.apply(self, delta, v)   # (a species with clips saved in the Animation editor: its pivots turned to them)
 
 
 ## A drakaina's motion, drawn by its shader (creature.gdshader's `snake`; its state in metas - it lives through a
@@ -712,6 +716,7 @@ func animate(delta: float, v: float, idle: bool, alarm: bool) -> void:
 	if _rig:
 		_rig.step(delta, v, float(kind["size"]) * float(kind["scale"]), idle, alarm)
 		_body.position.y = _rig.leap_height()
+		CLIPS.apply_skeleton(self, delta, v)
 		return
 	_gait(delta, v)
 
@@ -727,9 +732,11 @@ func _fly_motion(delta: float, flat: Vector3, d: Vector3) -> void:
 	_body.rotation.x = lerpf(_body.rotation.x, clampf(-fwd * 0.02, -0.35, 0.3) + sin(_hover * 1.3) * 0.02, k)
 	_body.rotation.z = lerpf(_body.rotation.z, clampf(lat * 0.015, -0.3, 0.3), k)
 	var hz := 18.0 if _darting and flat.length() > 1.0 else 13.0
+	var clip := CLIPS.motion("creature_dragonfly", "fly")   # (the "fly" clip saved in the Animation editor: its pace and its sweep)
+	hz *= float(clip["speed"])
 	_beat = fmod(_beat + delta * hz * TAU, TAU * 64.0)
 	_wmat.set_shader_parameter("phase", _beat)
-	_wmat.set_shader_parameter("flap", 1.0 if _alt > 0.3 else 0.15)
+	_wmat.set_shader_parameter("flap", (1.0 if _alt > 0.3 else 0.15) * float(clip["amp"]))
 	_mat.set_shader_parameter("flex", sin(_hover * 0.9) * 0.25 + clampf(fwd * 0.01, -0.4, 0.4))
 	_mat.set_shader_parameter("sway", sin(_hover * 0.7 + 1.0) * 0.2)
 

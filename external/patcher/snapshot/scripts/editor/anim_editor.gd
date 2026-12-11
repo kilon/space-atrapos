@@ -453,6 +453,19 @@ func _show_model(id: String) -> void:
 	if mi:
 		mi.extra_cull_margin = 4.0
 	_fps = float(Stage3D.info(id)["fps"])
+	if _is_ctl(id):   # (a ship or a pad: named controls, no bones - the camera fitted to it)
+		var vw: Dictionary = Stage3D.info(id).get("view", {})
+		dist = float(vw.get("dist", 40.0))
+		target = vw.get("target", Vector3.ZERO)
+		set_meta("ctl_view", true)
+		_cam.far = maxf(100.0, dist * 6.0)
+		_aim()
+	elif has_meta("ctl_view"):
+		remove_meta("ctl_view")
+		dist = 3.4
+		target = Vector3(0, 0.95, 0)
+		_cam.far = 100.0
+		_aim()
 	if not _docs.has(id):
 		Stage3D.forget_clips(id)   # (the clip files listed afresh: the target may have changed)
 	if _ap:
@@ -475,6 +488,11 @@ func _show_model(id: String) -> void:
 	var doc := _doc()
 	select_clip(clip if doc["clips"].has(clip) else ("idle" if doc["clips"].has("idle") else (str(doc["order"][0]) if not doc["order"].is_empty() else "")))
 	_say("")
+
+
+## Is `id` a model of named controls (a ship, a pad: control_rig.gd) - its tracks are a control bone's position x.
+func _is_ctl(id := "") -> bool:
+	return (load("res://scripts/world/life/control_rig.gd") as GDScript).call("is_control", char_id if id == "" else id)
 
 
 func _new_doc(id: String) -> Dictionary:
@@ -904,8 +922,9 @@ func bone_pose(b: int) -> Dictionary:
 
 func _keys_bone(a: Animation, b: int) -> void:
 	var p := bone_pose(b)
-	_set_key(a, b, Animation.TYPE_ROTATION_3D, frame, p["rot"])
-	if _track(a, b, Animation.TYPE_POSITION_3D) >= 0 or (pose.has(b) and pose[b].has("pos")):
+	if not _is_ctl():   # (a control has no turn: its value is the position's x)
+		_set_key(a, b, Animation.TYPE_ROTATION_3D, frame, p["rot"])
+	if _is_ctl() or _track(a, b, Animation.TYPE_POSITION_3D) >= 0 or (pose.has(b) and pose[b].has("pos")):
 		_set_key(a, b, Animation.TYPE_POSITION_3D, frame, p["pos"])
 
 
@@ -1210,6 +1229,8 @@ func _apply() -> void:
 			_sk.set_bone_pose_rotation(b, pose[b]["rot"])
 		if pose[b].has("pos"):
 			_sk.set_bone_pose_position(b, pose[b]["pos"])
+	if _is_ctl() and _model:   # (the model beside the control bones posed by their values)
+		(load("res://scripts/world/life/control_rig.gd") as GDScript).call("pose_model", _model, char_id)
 	_sync_bone_fields()
 	if _frame_label:
 		_frame_label.text = "%d / %d" % [frame, maxi(0, frames() - 1)]
@@ -1445,7 +1466,7 @@ func view_input(event: InputEvent) -> void:
 				dist = maxf(0.4, dist * 0.9)
 				_aim()
 			MOUSE_BUTTON_WHEEL_DOWN:
-				dist = minf(30.0, dist * 1.1)
+				dist = minf(400.0, dist * 1.1)
 				_aim()
 	elif mb and not mb.pressed:
 		_drag = ""

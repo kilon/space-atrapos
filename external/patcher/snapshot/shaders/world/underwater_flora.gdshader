@@ -10,6 +10,8 @@ render_mode cull_disabled;
 global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
 #endif
 
+global uniform float amb_flora_t;   // (the ambient motion clips - ambient_clips.gd: the sway's clock shift and size multiplier; 0 / 1 = as ever)
+global uniform float amb_flora_amp;
 uniform vec3 current = vec3(1.0, 0.0, 0.0);   // world: the flow's way and strength
 uniform float swell = 1.0;
 uniform vec3 fill = vec3(0.0);                // the water's own light, all round (scattered: the shade's not black)
@@ -24,9 +26,10 @@ void vertex() {
 		float s2 = max(dot(m[0], m[0]), 1e-4);
 		vec3 cur = (transpose(m) * current) / s2;   // (the current in the plant's own space)
 		cur.y = 0.0;
-		float amp = flex * h * pow(f, 1.5) * 0.16;
-		vec3 sway = cur * (0.7 + 0.3 * sin(game_time * 0.45 + ph + f * 2.0))
-			+ vec3(sin(game_time * 0.8 + ph + f * 2.6), 0.0, cos(game_time * 0.63 + ph * 1.3 + f * 2.1)) * 0.45 * swell;
+		float amp = flex * h * pow(f, 1.5) * 0.16 * amb_flora_amp;
+		float gt = game_time + amb_flora_t;
+		vec3 sway = cur * (0.7 + 0.3 * sin(gt * 0.45 + ph + f * 2.0))
+			+ vec3(sin(gt * 0.8 + ph + f * 2.6), 0.0, cos(gt * 0.63 + ph * 1.3 + f * 2.1)) * 0.45 * swell;
 		VERTEX += sway * amp;
 		VERTEX.y -= dot(sway, sway) * amp * amp * 0.35 / max(h, 0.2);   // (a bent stalk is a little lower)
 	}

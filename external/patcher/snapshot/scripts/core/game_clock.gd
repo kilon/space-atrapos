@@ -15,6 +15,9 @@ func _ready() -> void:
 		RenderingServer.global_shader_parameter_add("game_time", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 
 
+	load("res://scripts/world/life/ambient_clips.gd").ensure()   # (the ambient motion clips' globals: amb_*)
+
+
 func _process(delta: float) -> void:
 	t = fmod(t + delta, 3600.0)
 	RenderingServer.global_shader_parameter_set("game_time", t)

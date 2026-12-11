@@ -447,6 +447,7 @@ static func _meshes(emp: String, big: bool, v: int, reach: float) -> Dictionary:
 				pm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p["arrays"])
 			parts.append({"name": p["name"], "mesh": pm, "at": p["at"], "parent": p["parent"], "moves": p["moves"]})
 		e["parts"] = parts
+		e["cid"] = (load("res://scripts/world/life/control_rig.gd") as GDScript).call("ship_id", emp, big, v)   # (its clips: ControlClips)
 		e["cockpit"] = null
 		var ca: Array = dz.get("cockpit", [])
 		if not ca.is_empty() and not (ca[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():

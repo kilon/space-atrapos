@@ -65,7 +65,7 @@ static func _plant_rig() -> GDScript:
 
 ## The rig providers (each a script with is_<kind>(id) / scene(id) / info(id) / ids() - no class_name): the plants', the
 ## creatures' (animals, monsters, sea and sky creatures: scripts/world/life/creature_rig.gd).
-const RIG_PROVIDERS := [["res://scripts/world/life/plant_rig.gd", "is_plant"], ["res://scripts/world/life/creature_rig.gd", "is_creature"]]
+const RIG_PROVIDERS := [["res://scripts/world/life/plant_rig.gd", "is_plant"], ["res://scripts/world/life/creature_rig.gd", "is_creature"], ["res://scripts/world/life/control_rig.gd", "is_control"]]
 
 
 ## The provider script of rigged model `id` (not a character), or null.

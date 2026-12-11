@@ -7,6 +7,8 @@ render_mode cull_back;
 global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
 #endif
 
+global uniform float amb_wave_t;   // (the ambient motion clips - ambient_clips.gd: the waves' clock shift and height multiplier; 0 / 1 = as ever)
+global uniform float amb_wave_amp;
 uniform int kind = 1;                    // 1 water, 2 ice, 3 lava
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform float radius = 3000.0;
@@ -37,10 +39,11 @@ void fragment() {
 	float near = 1.0 - smoothstep(200.0, 2500.0, dist);
 	float big = texture(noise_tex, up * 3.0).r;
 	if (kind == 1) {
-		vec3 p = v_obj / 37.0 + vec3(game_time * 0.05, 0.0, game_time * 0.03);
-		vec3 q = v_obj / 11.0 - vec3(0.0, game_time * 0.07, game_time * 0.04);
+		float wt = game_time + amb_wave_t;
+		vec3 p = v_obj / 37.0 + vec3(wt * 0.05, 0.0, wt * 0.03);
+		vec3 q = v_obj / 11.0 - vec3(0.0, wt * 0.07, wt * 0.04);
 		vec3 w = vec3(texture(noise_tex, p).r, texture(noise_tex, p + 0.31).r, texture(noise_tex, q).r) - 0.5;
-		vec3 wn = normalize(up + w * 0.25 * near);
+		vec3 wn = normalize(up + w * 0.25 * amb_wave_amp * near);
 		NORMAL = normalize(mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * wn));   // (wn its own sphere's: the world turns)
 		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 		ALBEDO = mix(deep.rgb, shallow.rgb, 0.35 + 0.3 * big) * (1.0 - fres * 0.4) + vec3(0.25, 0.35, 0.45) * fres;

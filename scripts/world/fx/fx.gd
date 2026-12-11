@@ -37,6 +37,7 @@ const MATERIALS := ["glow", "fire", "spark", "ring", "smoke", "debris"]
 const MESHES := ["quad", "streak", "shard"]
 const SHAPES := ["point", "sphere", "sphere_surface", "box", "ring"]
 const FXC := preload("res://scripts/world/fx/fx_ec.gd")   # (the effects' cards: level-0 quad objects)
+const FXCL := preload("res://scripts/world/life/fx_clips.gd")   # (the effects on a timeline: a saved clip scales the props - none: today)
 const ADD := preload("res://shaders/world/fx_add.gdshader")
 const SMOKE := preload("res://shaders/world/fx_smoke.gdshader")
 const DEBRIS := preload("res://shaders/world/fx_debris.gdshader")
@@ -500,7 +501,9 @@ func set_tint(c: Color) -> void:
 		var e: Dictionary = ems[i] if i < ems.size() else {}
 		var k := float(val(e, "emissive")) * (bright_of(e, props) if not props.is_empty() else 1.0)
 		var t := c if bool(val(e, "tinted")) else Color.WHITE
-		(_emitters[i] as CPUParticles3D).color = Color(t.r * k, t.g * k, t.b * k, t.a)
+		var col := Color(t.r * k, t.g * k, t.b * k, t.a)
+		(_emitters[i] as CPUParticles3D).color = col
+		_emitters[i].set_meta("base", col)
 
 
 ## Its emitters made again from the definition (in place: the nodes kept when they can be).
@@ -523,10 +526,11 @@ func rebuild() -> void:
 			add_child(p)
 			_emitters.append(p)
 		var e: Dictionary = ems[i] if ems[i] is Dictionary else {}
-		configure(_emitters[i], e, props)
+		configure(_emitters[i], e, props if get_meta("preview", false) else FXCL.props(effect, props, float(val(e, "delay"))))
 		var life := float(val(e, "lifetime"))
 		var span := life * (2.0 - clampf(float(val(e, "explosiveness")), 0.0, 1.0)) if bool(val(e, "one_shot")) else dur + life
 		_life = maxf(_life, float(val(e, "delay")) + span + 0.05)
+	set_meta("fxc", FXCL.has_saved(effect) and not get_meta("preview", false))   # (a saved clip: its live controls are read in _process)
 	var l: Dictionary = d.get("light", {}) if d.get("light") is Dictionary else {}
 	if props.has("flash"):
 		l = l.duplicate()
@@ -713,9 +717,14 @@ func _process(delta: float) -> void:
 	if _light:
 		var l: Dictionary = def(effect).get("light", {})
 		var k := clampf(1.0 - _t / maxf(float(l.get("life", 0.5)), 0.01), 0.0, 1.0)
-		_light.light_energy = float(l.get("energy", 0.0)) * k * k
+		_light.light_energy = float(l.get("energy", 0.0)) * k * k * (FXCL.live_k(effect, "flash", _t) if get_meta("fxc", false) else 1.0)
 		_light.omni_range = float(l.get("range", 20.0)) * scale_k
 		_light.visible = k > 0.0
+	if get_meta("fxc", false):   # (a saved timeline: the brightness over the effect's life, a few emitters)
+		var b: float = FXCL.live_k(effect, "brightness", _t)
+		for p: CPUParticles3D in _emitters:
+			var c: Color = p.get_meta("base", p.color)
+			p.color = Color(c.r * b, c.g * b, c.b * b, c.a)
 	if not attached and _t >= _life:
 		_finish()
 

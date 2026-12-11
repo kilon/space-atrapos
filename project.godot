@@ -66,6 +66,38 @@ game_time={
 "type": "float",
 "value": 0.0
 }
+amb_cloud_t={
+"type": "float",
+"value": 0.0
+}
+amb_flame_flick={
+"type": "float",
+"value": 1.0
+}
+amb_flame_sway={
+"type": "float",
+"value": 1.0
+}
+amb_flame_t={
+"type": "float",
+"value": 0.0
+}
+amb_flora_amp={
+"type": "float",
+"value": 1.0
+}
+amb_flora_t={
+"type": "float",
+"value": 0.0
+}
+amb_wave_amp={
+"type": "float",
+"value": 1.0
+}
+amb_wave_t={
+"type": "float",
+"value": 0.0
+}
 lod_g={
 "type": "float",
 "value": 0.0
