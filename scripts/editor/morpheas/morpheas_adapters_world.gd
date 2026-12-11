@@ -1647,6 +1647,16 @@ static func _sea_ship(s: GDScript, c: Dictionary) -> Dictionary:
 		sf.append(e)
 		tris += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	var deck: Dictionary = d["deck"]
+	var PE: GDScript = load("res://scripts/world/models/props_ec.gd")
+	var rc: Dictionary = d.get("recs", {})
+	if MorpheasAdapters.cage_wanted() and PE.is_rec(rc.get("hull")):   # (the cages the look laid - its own quads, not its mesh's)
+		var ents: Array = [["body", "Hull", rc["hull"]], ["part:sail", "Sail", rc["sail" if str(c["params"].get("sail", "set")) == "set" else "furled"]],
+			["part:lamps", "Lanterns", rc["lamps"]]]
+		for k in (rc.get("oars", []) as Array).size():
+			ents.append(["part:oars_" + ["port", "starboard"][k], "Oars " + ["port", "starboard"][k], rc["oars"][k]])
+		var em: Dictionary = PE.model("sea_ship_" + kind, ents)
+		if not (em.get("layers", []) as Array).is_empty():
+			return {"model": em, "size": float(deck["len"]) * 0.7, "note": "%s: %.0f m (waterline at 0)" % [kind, float(deck["len"])]}
 	if MorpheasAdapters.cage_wanted():
 		var tm := _cages_of(sf, "sea_ship_" + kind)
 		if not tm.is_empty():
@@ -1781,19 +1791,38 @@ static func _cages_of(sf: Array, name: String, mat_of := Callable(), cap := 12) 
 				for i in ns.size():
 					ns[i] = (nb * ns[i]).normalized()
 				a[Mesh.ARRAY_NORMAL] = ns
+		var weld := PackedInt32Array()
 		if a[Mesh.ARRAY_INDEX] == null:
 			var ix := PackedInt32Array()
 			for i in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
 				ix.append(i)
 			a[Mesh.ARRAY_INDEX] = ix
+			weld = _weld_of(a[Mesh.ARRAY_VERTEX])   # (each triangle its own corners: paired into quads by place, 2026-12-11)
 		var lid := str(f.get("layer", f.get("part", nm))).validate_node_name().replace("#", "_")
 		var oid := "%s.%d" % [nm.validate_node_name(), seen[nm]] if int(seen[nm]) > 1 else nm.validate_node_name()
 		var o := {"name": oid, "threads": false, "game": false, "layer_of": func(_p: String) -> String: return "part:" + lid,
 			"object_of": func(_p: String) -> String: return oid}
 		if mat_of.is_valid():
 			o["mat_of"] = mat_of
+		if not weld.is_empty():
+			o["weld"] = weld
 		objs.append_array((TE.cages(a, [], o) as Dictionary)["objects"])
 	return TE.call("model", objs, name) if not objs.is_empty() else {}
+
+
+## Each vertex of `vs` -> the id of its place (welded on a 0.1 mm grid): a non-indexed mesh's shared corners found.
+static func _weld_of(vs: PackedVector3Array) -> PackedInt32Array:
+	var ids := {}
+	var w := PackedInt32Array()
+	w.resize(vs.size())
+	for i in vs.size():
+		var k := Vector3i((vs[i] * 1e4).round())
+		var id: int = ids.get(k, -1)
+		if id < 0:
+			id = ids.size()
+			ids[k] = id
+		w[i] = id
+	return w
 
 
 ## Surfaces `sf` joined into one a key `key` (Callable(surface) -> name) gives: their arrays appended (vertices, normals, colours, indices).

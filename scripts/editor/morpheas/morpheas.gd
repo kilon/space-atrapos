@@ -767,6 +767,8 @@ func _load_bar() -> void:
 				if secs * 1000.0 - told >= 300.0:   # (the main thread's own work - the scene's objects made, the pieces placed)
 					fin.append(_step_line(["Putting it in the scene", secs * 1000.0 - told]))
 				_bar_lines(box, fin)
+				if model and model.ed and model.ed.has_method("show_stats"):
+					model.ed.show_stats()   # (the view's counts: the scene's objects as they are now in, 2026-12-12)
 				var bar0: ProgressBar = box.get_node("Inner/Col/Row/Bar")
 				bar0.indeterminate = false
 				bar0.max_value = 1.0

@@ -152,6 +152,7 @@ func _build_world() -> void:
 	rim.rotation_degrees = Vector3(-10, 200, 0)
 	rim.light_energy = 0.6
 	sv.add_child(rim)
+	_light_all_round(sv)
 	cam = Camera3D.new()
 	cam.near = 0.01
 	cam.far = 500.0
@@ -329,8 +330,131 @@ static func ground_material() -> StandardMaterial3D:
 	return _ground_mat
 
 
+const LIT_V := 1   # (the all-round lighting's version: a view made before it is lit again - live, 2026-12-12)
+
+
+## The model seen from every side (the user, 2026-12-12: "too dark in the bottom to see it"): an even ambient light mixed
+## into the sky's (whose ground half is near black), the sky's ground lighter, a soft light from below. Static: on a
+## view being made and on one already open (request() - its meta "lit").
+static func _light_all_round(v: SubViewport) -> void:
+	for c in v.get_children():
+		if c is WorldEnvironment and (c as WorldEnvironment).environment:
+			var env: Environment = (c as WorldEnvironment).environment
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+			env.ambient_light_color = Color(0.58, 0.6, 0.66)
+			env.ambient_light_sky_contribution = 0.45   # (the rest the even colour: the same from every side)
+			env.ambient_light_energy = 1.0
+			if env.sky and env.sky.sky_material is ProceduralSkyMaterial:
+				var sm: ProceduralSkyMaterial = env.sky.sky_material
+				sm.ground_bottom_color = Color(0.22, 0.22, 0.24)
+				sm.ground_horizon_color = Color(0.34, 0.32, 0.3)
+	var under := v.get_node_or_null("Under") as DirectionalLight3D
+	if under == null:
+		under = DirectionalLight3D.new()
+		under.name = "Under"
+		v.add_child(under)
+	under.rotation_degrees = Vector3(70, 30, 0)   # (from below, a little aside: up the bottom)
+	under.light_energy = 0.35
+	under.light_color = Color(0.85, 0.88, 0.95)
+	under.shadow_enabled = false
+	v.set_meta("lit", LIT_V)
+
+
+## The viewport's shading (the right-click menu's View): "rendered" - the materials and lights; "solid" - white
+## surfaces under the same lights; "wireframe" - only the mesh's quad lines, seen through (the surfaces hidden
+## from the camera). Kept in a meta on the SubViewport (hot reload safe).
+const WIRE_ONLY := 1 << 19   # (the render layer the overlays and the grid also draw on: the wireframe mode's camera sees only it)
+
+
+func view_mode() -> String:
+	return str(sv.get_meta("view_mode", "rendered")) if sv else "rendered"
+
+
+func set_view_mode(mode: String) -> void:
+	if sv == null:
+		return
+	sv.set_meta("view_mode", mode)
+	_apply_view_mode()
+	request()
+
+
+func _apply_view_mode() -> void:
+	var mode := view_mode()
+	if sv.debug_draw != Viewport.DEBUG_DRAW_DISABLED:
+		sv.debug_draw = Viewport.DEBUG_DRAW_DISABLED   # (solid isn't the lighting debug draw: it would whiten the cage and overlays too)
+	if cam:
+		var cm := WIRE_ONLY if mode != "rendered" else 0xFFFFF
+		if cam.cull_mask != cm:
+			cam.cull_mask = cm
+	var gr := sv.get_node_or_null("Ground") as Node3D
+	if gr and gr.has_meta("solid_hid"):   # (an older version hid it in solid)
+		gr.remove_meta("solid_hid")
+		gr.visible = true
+	if mode != "rendered":   # (everything but the model - overlays, the grid, Edit mode's cage - joined to the layer the camera sees)
+		for c in sv.find_children("*", "VisualInstance3D", true, false):
+			if world and (c == world or world.is_ancestor_of(c)):
+				continue
+			var vi := c as VisualInstance3D
+			var want := not (mode == "wireframe" and vi.name == "Ground")
+			if want and not (vi.layers & WIRE_ONLY):
+				vi.layers |= WIRE_ONLY
+			elif not want and (vi.layers & WIRE_ONLY):
+				vi.layers &= ~WIRE_ONLY
+	_solid_copies(mode == "solid")
+
+
+## Solid mode's model: a plain white copy of each visible part (sharing its mesh; its place and selection outline
+## followed) on the layer the camera sees - the parts themselves and their materials untouched.
+func _solid_copies(on: bool) -> void:
+	var holder := sv.get_node_or_null("SolidCopies") as Node3D
+	if not on:
+		if holder:
+			holder.queue_free()
+			holder.name = "SolidCopiesGone"
+		return
+	if holder == null:
+		holder = Node3D.new()
+		holder.name = "SolidCopies"
+		sv.add_child(holder)
+	var mat: StandardMaterial3D = holder.get_meta("mat") if holder.has_meta("mat") else null
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.78, 0.78, 0.8)
+		mat.roughness = 0.65
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		holder.set_meta("mat", mat)
+	var keep := {}
+	if world:
+		for p in world.find_children("*", "MeshInstance3D", true, false):
+			var mi := p as MeshInstance3D
+			if mi.mesh == null or not mi.is_visible_in_tree():
+				continue
+			var k := "c%d" % mi.get_instance_id()
+			keep[k] = true
+			var c := holder.get_node_or_null(k) as MeshInstance3D
+			if c == null:
+				c = MeshInstance3D.new()
+				c.name = k
+				c.layers = WIRE_ONLY
+				c.material_override = mat
+				holder.add_child(c)
+			if c.mesh != mi.mesh:
+				c.mesh = mi.mesh
+			if c.global_transform != mi.global_transform:
+				c.global_transform = mi.global_transform
+			if c.material_overlay != mi.material_overlay:
+				c.material_overlay = mi.material_overlay   # (the selection's outline)
+	for c in holder.get_children():
+		if not keep.has(str(c.name)):
+			c.queue_free()
+
+
 ## Draw a frame (the scene changed).
 func request() -> void:
+	if sv and int(sv.get_meta("lit", 0)) != LIT_V:
+		_light_all_round(sv)
+	if sv and sv.has_meta("view_mode"):
+		_apply_view_mode()
 	if not _off and sv:
 		sv.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()

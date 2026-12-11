@@ -31,9 +31,9 @@ const KINDS := {
 	"barge": {"len": 10.5, "beam": 2.6, "draft": 0.45, "deck": 0.3, "rail": 0.28, "rise_bow": 0.3, "rise_stern": 0.25, "full": 0.42,
 		"mast_z": 0.0, "mast_h": 0.0, "sail_w": 0.0, "sail_h": 0.0, "gang_z": 0.0, "oars": 4},
 }
-const SECTIONS := 28             # along the hull
-const ROUND := 9                 # round the bilge (a side), keel to the waterline
-const UPPER := 3                 # up the topsides, the waterline to the sheer
+const SECTIONS := 10             # along the hull - few: the cage's edges are curves through them (2026-12-11, was 28)
+const ROUND := 3                 # round the bilge (a side), keel to the waterline - few: the cage's edges curve (2026-12-11, was 9)
+const UPPER_T := [0.68, 1.0]     # up the topsides, the waterline to the sheer: each ring's share of the way (the last row the wale)
 const RAIL_W := 0.14             # m: the bulwark's thickness
 
 
@@ -64,22 +64,27 @@ static func make(kind: String, empire: String, seed: int) -> Dictionary:
 		_sail(sail, furled, K, kind)
 	_fittings(m, lamps, K, kind, deck, rng)
 	var oars: Array = []
+	var oar_recs: Array = []
 	if int(K["oars"]) > 0:
 		for side: float in [-1.0, 1.0]:
 			var om := _mesher()
 			_oars(om, K, side)
 			oars.append(om.arrays())
+			oar_recs.append(om)
 	deck["kind"] = kind
 	deck["len"] = K["len"]
 	deck["beam"] = K["beam"]
 	deck["draft"] = K["draft"]
 	deck["mast"] = Vector3(0, float(K["deck"]) + float(K["mast_h"]), float(K["mast_z"]))
-	return {"hull": m.arrays(), "sail": sail.arrays(), "furled": furled.arrays(), "lamps": lamps.arrays(), "oars": oars, "deck": deck}
+	return {"hull": m.arrays(), "sail": sail.arrays(), "furled": furled.arrays(), "lamps": lamps.arrays(), "oars": oars, "deck": deck,
+		"recs": {"hull": m, "sail": sail, "furled": furled, "lamps": lamps, "oars": oar_recs}}   # (the quad cages as laid - Morpheas's model)
 
 
 ## A mesher: a spline-cage recorder (ShipKit.ec_rec) - the same arrays out, made of quad cages.
 static func _mesher() -> EmpireKit.Mesher:
-	return ShipKit.ec_rec()
+	var r := ShipKit.ec_rec()
+	r.set_meta("ring", 4)   # (round things in 4 arcs: the fewest edges a circle needs - 2026-12-11)
+	return r
 
 
 # --- The hull ------------------------------------------------------------------------------
@@ -116,8 +121,7 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary, kind: String) -> Dictionar
 		for j in ROUND + 1:
 			var a := float(j) / ROUND * PI * 0.5
 			ring.append(Vector3(maxf(w * pow(sin(a), 0.75), 0.02 if j > 0 else 0.0), -d * pow(cos(a), 1.25), z))
-		for j in range(1, UPPER + 1):
-			var t := float(j) / UPPER
+		for t: float in UPPER_T:
 			ring.append(Vector3(w * (1.0 + 0.07 * t), top * t, z))
 		rings.append(ring)
 	var J: int = (rings[0] as Array).size()
@@ -127,6 +131,8 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary, kind: String) -> Dictionar
 			var p: Vector3 = rings[clampi(i, 0, SECTIONS)][clampi(j, 0, J - 1)]
 			return Vector3(p.x * side, p.y, p.z)
 		var N := func(i: int, j: int) -> Vector3:
+			if j == 0:
+				return Vector3.DOWN   # (the keel: both sides' one normal - smooth across, no crease)
 			var du: Vector3 = P.call(i + 1, j) - P.call(i - 1, j)
 			var dv: Vector3 = P.call(i, j + 1) - P.call(i, j - 1)
 			var n := du.cross(dv)
@@ -145,6 +151,17 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary, kind: String) -> Dictionar
 				if j == wl_j - 1 and absf(float(i) / SECTIONS - 0.5) < 0.36:
 					zone = EmpireKit.IRON
 				m.quad_n(P.call(i, j), P.call(i + 1, j), P.call(i + 1, j + 1), P.call(i, j + 1), N.call(i, j), N.call(i + 1, j), N.call(i + 1, j + 1), N.call(i, j + 1), zone)
+		if m.has_method("_curve"):   # (a cage: its skin's edges curves through the grid - Catmull-Rom along and round - not
+			var o: Dictionary = m.call("_obj")   # straight lines between the points; no creases - 2026-12-12)
+			o["smooth"] = true
+			var Q := func(i: int, j: int) -> Vector3:
+				return P.call(i, j) if i >= 0 and i <= SECTIONS and j >= 0 and j < J else Vector3.INF
+			for i in SECTIONS + 1:
+				for j in J:
+					if i < SECTIONS:
+						m.call("_curve", o, P.call(i, j), P.call(i + 1, j), Q.call(i - 1, j), Q.call(i + 2, j))
+					if j < J - 1:
+						m.call("_curve", o, P.call(i, j), P.call(i, j + 1), Q.call(i, j - 1), Q.call(i, j + 2))
 	# The deck: flat at its height, from where the hull's that wide to where it narrows away.
 	var dy := float(K["deck"])
 	var half_tab: Array = []
@@ -169,7 +186,7 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary, kind: String) -> Dictionar
 		var z := float(half_tab[e][0])
 		var w := float(half_tab[e][1])
 		var out := -1.0 if e == i0 else 1.0
-		m.quad(Vector3(-w, dy, z), Vector3(w, dy, z), Vector3(w, sheer(K, float(e) / SECTIONS) - 0.05, z), Vector3(-w, sheer(K, float(e) / SECTIONS) - 0.05, z), EmpireKit.WOOD, Vector3(0, dy + 0.5, z - out))
+		m.quad(Vector3(-w, dy, z), Vector3(w, dy, z), Vector3(w, sheer(K, float(e) / SECTIONS) - 0.05, z), Vector3(-w, sheer(K, float(e) / SECTIONS) - 0.05, z), EmpireKit.WOOD, Vector3(0, dy + 0.5, z + out))   # (facing the deck: behind it the hull's end)
 	# The bulwark's inside (wood, its own skin a rail's thickness in) and the cap rail over both.
 	for side: float in [1.0, -1.0]:
 		for i in range(i0, i1):
@@ -181,7 +198,7 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary, kind: String) -> Dictionar
 			var wb := float(half_tab[i + 1][1]) * side
 			var ta := sheer(K, ua)
 			var tb := sheer(K, ub)
-			m.quad(Vector3(wa, dy, za), Vector3(wb, dy, zb), Vector3(wb, tb, zb), Vector3(wa, ta, za), EmpireKit.WOOD, Vector3(0, dy + 0.5, (za + zb) * 0.5))
+			m.quad(Vector3(wa, dy, za), Vector3(wb, dy, zb), Vector3(wb, tb, zb), Vector3(wa, ta, za), EmpireKit.WOOD, Vector3(side * 100.0, dy + 0.5, (za + zb) * 0.5))   # (facing the deck: behind it the planking)
 			var oa := _beam_at(rings[i], ta) * side
 			var ob := _beam_at(rings[i + 1], tb) * side
 			m.quad(Vector3(wa, ta, za), Vector3(wb, tb, zb), Vector3(ob, tb, zb), Vector3(oa, ta, za), EmpireKit.WOOD, Vector3(0, ta - 1.0, (za + zb) * 0.5))
@@ -224,10 +241,68 @@ static func deck_half(deck: Dictionary, z: float) -> float:
 # --- Stem, stern, ornaments ----------------------------------------------------------------
 
 static func _curve(m: EmpireKit.Mesher, pts: Array, r0: float, r1: float, zone: int) -> void:
+	if m.has_method("_arcs"):
+		var rs: Array = []
+		for k in pts.size():
+			rs.append(lerpf(r0, r1, float(k) / (pts.size() - 1)))
+		_tube(m, pts, rs, [zone])
+		return
 	for k in pts.size() - 1:
 		var t0 := float(k) / (pts.size() - 1)
 		var t1 := float(k + 1) / (pts.size() - 1)
 		m.cyl(pts[k], pts[k + 1], lerpf(r0, r1, t0), lerpf(r0, r1, t1), zone, 8, k == 0 or k == pts.size() - 2)
+
+
+## (A cage) One smooth tube through `pts` (radius `rs[k]` at each): rings of the recorder's count, their edges arcs, the
+## edges along curves through the rings (Catmull-Rom), its ends capped - one welded piece, no creases at its joints.
+## `zones`: each band's (the last repeats).
+static func _tube(m: EmpireKit.Mesher, pts: Array, rs: Array, zones: Array) -> void:
+	var n := int(m.get_meta("ring", 8))
+	var cnt := pts.size()
+	if cnt < 2:
+		return
+	m.call("ec_group")
+	var tans: Array = []
+	for k in cnt:
+		tans.append(((pts[mini(k + 1, cnt - 1)] as Vector3) - pts[maxi(k - 1, 0)]).normalized())
+	var t0: Vector3 = tans[0]
+	var side := t0.cross(Vector3.UP if absf(t0.y) < 0.9 else Vector3.RIGHT).normalized()
+	var rings: Array = []
+	var norms: Array = []
+	var frames: Array = []
+	for k in cnt:
+		var t: Vector3 = tans[k]
+		side = (side - t * side.dot(t)).normalized()   # (carried along: no twist)
+		var up := t.cross(side)
+		var ds: float = ((pts[mini(k + 1, cnt - 1)] as Vector3) - pts[maxi(k - 1, 0)]).length()
+		var dr := float(rs[mini(k + 1, cnt - 1)]) - float(rs[maxi(k - 1, 0)])
+		var ring: Array = []
+		var nr: Array = []
+		for i in n:
+			var a := TAU * i / n
+			var dd := side * cos(a) + up * sin(a)
+			ring.append((pts[k] as Vector3) + dd * float(rs[k]))
+			nr.append((dd * ds - t * dr).normalized())
+		rings.append(ring)
+		norms.append(nr)
+		frames.append([side, up])
+	for k in cnt - 1:
+		var zone: int = zones[mini(k, zones.size() - 1)]
+		for i in n:
+			var j := (i + 1) % n
+			m.quad_n(rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i], norms[k][i], norms[k][j], norms[k + 1][j], norms[k + 1][i], zone)
+	if float(rs[0]) > 1e-5:
+		m.call("ec_cap", rings[0], zones[0], -(tans[0] as Vector3))
+	if float(rs[cnt - 1]) > 1e-5:
+		m.call("ec_cap", rings[cnt - 1], zones[zones.size() - 1], tans[cnt - 1])
+	var o: Dictionary = m.call("_obj")
+	o["smooth"] = true
+	for k in cnt:
+		m.call("_arcs", rings[k], pts[k], float(rs[k]), frames[k][0], frames[k][1], 0.0)
+		for i in n:
+			if k < cnt - 1:
+				m.call("_curve", o, rings[k][i], rings[k + 1][i], rings[k - 1][i] if k > 0 else Vector3.INF, rings[k + 2][i] if k + 2 < cnt else Vector3.INF)
+	m.call("ec_group")
 
 
 static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, empire: String) -> void:
@@ -240,19 +315,28 @@ static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, em
 	# The stem: up from the forefoot and curving forward; a merchantman's ends in a scroll, a galley's
 	# stands over its ram, a boat's is a plain post.
 	var stem: Array = []
-	for k in 9:
-		var t := float(k) / 8.0
+	for k in 5:   # (few points: the cage's edges curve between them - 2026-12-11, was 9)
+		var t := float(k) / 4.0
 		var a := t * (1.9 if kind == "merchant" else 1.3)
 		stem.append(Vector3(0, -float(K["draft"]) * 0.8 * (1.0 - t) + (tb + 1.2 * s) * sin(a * 0.85) * (1.0 if t > 0.0 else 0.0), zb - 0.3 * s - sin(a) * 1.1 * s + (0.6 * s * t * t if kind == "merchant" else 0.0)))
 	_curve(m, stem, 0.24 * s, 0.13 * s, EmpireKit.WOOD)
 	if kind == "merchant":
 		var c: Vector3 = stem[stem.size() - 1]
-		for k in 7:   # (the scroll at its head: a spiral turned back in)
-			var a0 := float(k) / 6.0 * PI * 1.6
-			var a1 := float(k + 1) / 6.0 * PI * 1.6
-			var r0 := 0.55 * s * (1.0 - float(k) / 9.0)
-			var r1 := 0.55 * s * (1.0 - float(k + 1) / 9.0)
+		for k in (4 if not m.has_method("_arcs") else 0):   # (the scroll at its head: a spiral turned back in - 4 pieces, was 7)
+			var a0 := float(k) / 4.0 * PI * 1.6 * 7.0 / 6.0
+			var a1 := float(k + 1) / 4.0 * PI * 1.6 * 7.0 / 6.0
+			var r0 := 0.55 * s * (1.0 - float(k) / 4.0 * 7.0 / 9.0)
+			var r1 := 0.55 * s * (1.0 - float(k + 1) / 4.0 * 7.0 / 9.0)
 			m.cyl(c + Vector3(0, r0 * sin(a0), -r0 * (1.0 - cos(a0))), c + Vector3(0, r1 * sin(a1), -r1 * (1.0 - cos(a1))), 0.12 * s, 0.1 * s, EmpireKit.GOLD, 8)
+		if m.has_method("_arcs"):   # (a cage: the scroll one tube along its spiral)
+			var sp: Array = []
+			var sr: Array = []
+			for k in 5:
+				var a := float(k) / 4.0 * PI * 1.6 * 7.0 / 6.0
+				var r := 0.55 * s * (1.0 - float(k) / 4.0 * 7.0 / 9.0)
+				sp.append(c + Vector3(0, r * sin(a), -r * (1.0 - cos(a))))
+				sr.append(lerpf(0.12 * s, 0.1 * s, float(k) / 4.0))
+			_tube(m, sp, sr, [EmpireKit.GOLD])
 	if kind == "ferry":
 		# The ram: a bronze beak at the waterline, three fins.
 		var tip := Vector3(0, -0.15, zb - 2.6 * s)
@@ -264,8 +348,8 @@ static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, em
 	# the fan of the stern ornament (its blades), a boat's a short post.
 	var post: Array = []
 	var reach := 3.2 * s if kind == "merchant" else (2.6 * s if kind == "ferry" else 0.7 * s)
-	for k in 11:
-		var t := float(k) / 10.0
+	for k in 6:   # (was 11)
+		var t := float(k) / 5.0
 		var a := t * (2.6 if kind == "merchant" else 1.6)
 		post.append(Vector3(0, -float(K["draft"]) * 0.6 * (1.0 - t) + (ts + reach) * sin(a * 0.6) * minf(1.0, t * 3.0), zs + 0.2 * s + sin(a) * 0.9 * s - (t * t * 0.9 * s if kind == "merchant" else 0.0)))
 	_curve(m, post, 0.26 * s, 0.12 * s, EmpireKit.WOOD)
@@ -273,7 +357,7 @@ static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, em
 	if kind == "merchant":
 		m.cyl(head, head + Vector3(0, -0.2, -0.75) * s, 0.2 * s, 0.07 * s, EmpireKit.GOLD, 8)   # (the goose's head)
 	elif kind == "ferry":
-		var base: Vector3 = post[6]
+		var base: Vector3 = post[roundi((post.size() - 1) * 0.6)]
 		for f in 5:   # (the fan: its blades spread from the post's head)
 			var a := -0.55 + f * 0.275
 			m.cyl(base, base + Vector3(0, cos(a), sin(a) + 0.15) * 2.0 * s, 0.09 * s, 0.05 * s, EmpireKit.GOLD, 6)
@@ -338,31 +422,35 @@ static func _sail(m: EmpireKit.Mesher, furled: EmpireKit.Mesher, K: Dictionary, 
 	var h := float(K["sail_h"])
 	var top := dy + mh - 0.7
 	var zone := EmpireKit.CLOTH if kind == "ferry" else EmpireKit.LEATHER
-	var NX := 10
-	var NY := 8
+	var NX := 4   # (a curved cage: the corners' normals bend its edges - 2026-12-11, was a 10 x 8 grid of flat faces)
+	var NY := 3
+	var S := func(u: float, v: float) -> Vector3:
+		var x := (u - 0.5) * w * (1.0 + 0.06 * v)
+		var belly := sin(PI * u) * sin(PI * minf(v * 1.1, 1.0)) * h * 0.12 + v * v * h * 0.05
+		return Vector3(x, top - v * h, mz - belly)
+	var Nf := func(u: float, v: float) -> Vector3:   # (the sail's normal there - facing aft, +z)
+		var e := 1e-3
+		var n: Vector3 = ((S.call(u + e, v) as Vector3) - S.call(u - e, v)).cross((S.call(u, v + e) as Vector3) - S.call(u, v - e))
+		return (-n if n.z < 0.0 else n).normalized()
 	var pts: Array = []
 	for j in NY + 1:
 		var row: Array = []
-		var v := float(j) / NY
 		for i in NX + 1:
-			var u := float(i) / NX
-			var x := (u - 0.5) * w * (1.0 + 0.06 * v)
-			var belly := sin(PI * u) * sin(PI * minf(v * 1.1, 1.0)) * h * 0.12 + v * v * h * 0.05
-			row.append(Vector3(x, top - v * h, mz - belly))
+			row.append(S.call(float(i) / NX, float(j) / NY))
 		pts.append(row)
 	for j in NY:
 		for i in NX:
-			var a: Vector3 = pts[j][i]
-			var b: Vector3 = pts[j][i + 1]
-			var c: Vector3 = pts[j + 1][i + 1]
-			var d: Vector3 = pts[j + 1][i]
-			var n := (b - a).cross(d - a).normalized()
-			var mid := (a + b + c + d) * 0.25
-			var o := n * 0.025   # (both faces, a hair apart: the sail seen from either side - each its own face's way)
-			m.quad(a - o, b - o, c - o, d - o, zone, mid + n * 0.2, 0.6 if kind == "ferry" else 0.0)
-			m.quad(a + o, b + o, c + o, d + o, zone, mid - n * 0.2, 0.6 if kind == "ferry" else 0.0)
+			var uv := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
+			var q: Array = []
+			var nq: Array = []
+			for c: Array in uv:
+				q.append(S.call(float(c[0]) / NX, float(c[1]) / NY))
+				nq.append(Nf.call(float(c[0]) / NX, float(c[1]) / NY))
+			for sd: float in [1.0, -1.0]:   # (both faces, a hair apart: the sail seen from either side - each its own face's way)
+				var o: Array = nq.map(func(n): return n * 0.025 * sd)
+				m.quad_n(q[0] + o[0], q[1] + o[1], q[2] + o[2], q[3] + o[3], nq[0] * sd, nq[1] * sd, nq[2] * sd, nq[3] * sd, zone, 0.6 if kind == "ferry" else 0.0)
 	# The emblem: on its face, where the belly's deepest.
-	var em: Vector3 = pts[NY / 2][NX / 2]
+	var em: Vector3 = S.call(0.5, 0.5)
 	var er := minf(w, h) * 0.26
 	m.disc(em + Vector3(0, 0, -0.08), Vector3(0, 0, -1), Vector3.UP, er, EmpireKit.ROUNDEL, 28)
 	m.disc(em + Vector3(0, 0, 0.08), Vector3(0, 0, 1), Vector3.UP, er, EmpireKit.ROUNDEL, 28)
@@ -413,7 +501,7 @@ static func _fittings(m: EmpireKit.Mesher, lamps: EmpireKit.Mesher, K: Dictionar
 			for k in 6:
 				var at := Vector3(-1.9 + (k % 2) * 3.8, dy, -1.6 + (k / 2) * 1.35)
 				if absf(at.x) < deck_half(deck, at.z) - 0.6:
-					EmpireKit.crate(m, at, Vector3(1.1, 0.8, 1.1), k % 3 == 0, rng.randf_range(-0.2, 0.2))
+					EmpireKit.crate(m, at, Vector3(1.1, 0.8, 1.1), k % 3 == 0, rng.randf_range(-0.2, 0.2), 0.0)   # (plain: no corner posts - 2026-12-11)
 					cargo.append(at + Vector3(0, 0.8, 0))
 			seats.append([Vector3(-cw + 0.45, dy, z1 - 4.9), Vector3(1, 0, 0)])   # (a bench by the cabin's door: to rest)
 			seats.append([Vector3(cw - 0.45, dy, z1 - 4.9), Vector3(-1, 0, 0)])
@@ -456,7 +544,7 @@ static func _fittings(m: EmpireKit.Mesher, lamps: EmpireKit.Mesher, K: Dictionar
 			for k in 4:   # (baggage forward of the boarding steps)
 				var at := Vector3(-1.2 + (k % 2) * 2.4, dy, gz - 2.2 - (k / 2) * 1.0)
 				if absf(at.x) < deck_half(deck, at.z) - 0.55:
-					EmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.8), k == 1, rng.randf_range(-0.3, 0.3))
+					EmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.8), k == 1, rng.randf_range(-0.3, 0.3), 0.0)
 					cargo.append(at + Vector3(0, 0.6, 0))
 			crew.append_array([Vector3(0, dy, z1 - 0.7), Vector3(0.9, dy, float(K["mast_z"]) + 1.0), Vector3(-0.9, dy, z0 + 3.0)])
 		"fisher":
@@ -483,7 +571,7 @@ static func _fittings(m: EmpireKit.Mesher, lamps: EmpireKit.Mesher, K: Dictionar
 				var at := Vector3(-0.55 + (k % 2) * 1.1, dy, 1.4 + (k / 2) * 0.75)
 				if absf(at.x) < deck_half(deck, at.z) - 0.5:
 					if k % 3 == 0:
-						EmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.7), false, rng.randf_range(-0.2, 0.2))
+						EmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.7), false, rng.randf_range(-0.2, 0.2), 0.0)
 					else:
 						m.cyl(at + Vector3(0, 0.3, -0.35), at + Vector3(0, 0.3, 0.35), 0.32, 0.32, EmpireKit.LEATHER, 9)   # (a bale)
 					cargo.append(at + Vector3(0, 0.6, 0))
@@ -506,9 +594,13 @@ static func _fittings(m: EmpireKit.Mesher, lamps: EmpireKit.Mesher, K: Dictionar
 
 
 static func _amphora(m: EmpireKit.Mesher, at: Vector3, h: float) -> void:
-	var prof := [[0.0, 0.03], [0.12, 0.14], [0.45, 0.24], [0.72, 0.2], [0.82, 0.08], [0.98, 0.07], [1.0, 0.1]]
+	var prof := [[0.0, 0.03], [0.45, 0.24], [0.82, 0.08], [1.0, 0.1]]   # (foot, belly, neck, lip - the curved edges between)
+	if m.has_method("_arcs"):   # (a cage: one smooth lathe - its bands share their rings)
+		_tube(m, prof.map(func(q): return at + Vector3(0, float(q[0]) * h, 0)), prof.map(func(q): return float(q[1]) * h),
+			[EmpireKit.LEATHER, EmpireKit.LEATHER, EmpireKit.ACCENT])
+		return
 	for k in prof.size() - 1:
-		m.cyl(at + Vector3(0, float(prof[k][0]) * h, 0), at + Vector3(0, float(prof[k + 1][0]) * h, 0), float(prof[k][1]) * h, float(prof[k + 1][1]) * h, EmpireKit.LEATHER if k < 3 else EmpireKit.ACCENT, 9, false)
+		m.cyl(at + Vector3(0, float(prof[k][0]) * h, 0), at + Vector3(0, float(prof[k + 1][0]) * h, 0), float(prof[k][1]) * h, float(prof[k + 1][1]) * h, EmpireKit.LEATHER if k < 2 else EmpireKit.ACCENT, 9, false)
 
 
 ## A side's oars (`side` -1 port, 1 starboard): looms out over the gunwale through their tholes,

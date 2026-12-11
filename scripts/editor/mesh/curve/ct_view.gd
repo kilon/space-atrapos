@@ -139,23 +139,41 @@ func _draw_cage(n: MeshInstance3D) -> void:
 	for fi in (s["f"] as PackedInt32Array):
 		if fi * 4 + 3 >= f.size():
 			continue
-		var q := PackedVector2Array()
+		var gr := face_grid(o, fi, n.global_transform, 6)   # (the grid over its curved patch: whole from any side - its outline
+		var sg: Array = []                                   # folds over itself seen edge-on, 2026-12-12)
 		var ok := true
-		for j in 4:
-			var pi := f[fi * 4 + j]
-			if behind[pi] == 1:
-				ok = false
+		for row: PackedVector3Array in gr:
+			var r2 := PackedVector2Array()
+			for w in row:
+				if view.behind(w):
+					ok = false
+					break
+				r2.append(view.project(w))
+			if not ok:
 				break
-			q.append(scr[pi])
-		if ok and Geometry2D.triangulate_polygon(q).size() > 0:
-			layer.draw_colored_polygon(q, CagePrefs.face_tint())   # (Settings > Editor)
+			sg.append(r2)
+		if not ok:
+			continue
+		var tint: Color = CagePrefs.face_tint()   # (Settings > Editor)
+		var tris := PackedVector2Array()
+		for vi in sg.size() - 1:
+			for ui in (sg[0] as PackedVector2Array).size() - 1:
+				tris.append_array([sg[vi][ui], sg[vi][ui + 1], sg[vi + 1][ui + 1], sg[vi][ui], sg[vi + 1][ui + 1], sg[vi + 1][ui]])
+		var idx := PackedInt32Array()
+		for i in tris.size():
+			idx.append(i)
+		var cols := PackedColorArray()
+		cols.resize(tris.size())
+		cols.fill(tint)
+		RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), idx, tris, cols)
 	var sel_e := {}
 	for k in (s["e"] as Array):
 		sel_e[k] = true
 	var g := n.global_transform
-	var occ := occlude_on()
+	var occ := occlude_on() or _xray()   # (the cage as lines in the view's world - drawn by the GPU; see-through in the wireframe mode)
 	if occ:
 		_occ_build(n, o, wp, sel_e, sp, g)
+	var polys: Dictionary = edge_polys(n, o, wp, g)   # (cached: the 3D overlay above asked the same)
 	for k: Vector2i in ECO.edges(o):
 		if behind[k.x] == 1 or behind[k.y] == 1:
 			continue
@@ -170,7 +188,7 @@ func _draw_cage(n: MeshInstance3D) -> void:
 		if r == null:
 			layer.draw_line(scr[k.x], scr[k.y], col, w, true)
 		else:
-			var pts := edge_world(o, k.x, k.y, g)
+			var pts: PackedVector3Array = polys[k]
 			var line := PackedVector2Array()
 			for p in pts:
 				if view.behind(p):
@@ -197,7 +215,7 @@ func _draw_cage(n: MeshInstance3D) -> void:
 
 ## Whether Edit mode's cage is hidden behind the geometry (the toolbar's toggle; on unless turned off).
 func occlude_on() -> bool:
-	return bool(get_meta("occlude_on", true))
+	return bool(get_meta("occlude_on", true)) and not _xray()   # (the viewport's wireframe mode: see-through)
 
 
 func set_occlude(on: bool) -> void:
@@ -237,7 +255,8 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 	var nm := "o%d" % n.get_instance_id()
 	var show_pts := ec_kind == 0 or ec_kind == 3
 	var cam: Vector3 = ed.view.cam.global_position
-	var key := hash([wp, g, sel_e.keys(), sp.keys(), show_pts, (o["e"] as Dictionary).size(), 6, cam.snapped(Vector3.ONE * 0.01), CagePrefs.version()])
+	var xr := _xray()   # (the viewport's wireframe mode: the far side too, drawn through everything)
+	var key := hash([wp, g, sel_e.keys(), sp.keys(), show_pts, (o["e"] as Dictionary).size(), 6, cam.snapped(Vector3.ONE * 0.01), CagePrefs.version(), xr])
 	var ecol: Color = CagePrefs.value("edge_color")
 	var ew := float(CagePrefs.value("edge_width"))
 	# (wider than a pixel: each segment a strip facing the camera, as wide on screen as asked - GPU lines are 1 px)
@@ -246,6 +265,20 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 	var mi := root.get_node_or_null(nm) as MeshInstance3D
 	if mi and int(mi.get_meta("key", 0)) == key:
 		mi.visible = n.is_visible_in_tree()
+		return
+	# (the view turning: only the camera changed - the lines kept as built (their width / far side a hair off for a
+	# moment), made again at most every 250 ms and once it stops; rebuilding them each frame was ~20 ms a frame)
+	var cage_key := hash([wp, g, sel_e.keys(), sp.keys(), show_pts, (o["e"] as Dictionary).size(), CagePrefs.version(), xr])
+	if mi and int(mi.get_meta("cage_key", 0)) == cage_key and Time.get_ticks_msec() - int(mi.get_meta("built", 0)) < 250:
+		mi.visible = n.is_visible_in_tree()
+		if not mi.has_meta("settle"):
+			mi.set_meta("settle", true)
+			var lay := layer
+			get_tree().create_timer(0.3).timeout.connect(func():
+				if is_instance_valid(mi):
+					mi.remove_meta("settle")
+				if is_instance_valid(lay):
+					lay.queue_redraw())
 		return
 	if mi == null:
 		mi = MeshInstance3D.new()
@@ -272,15 +305,16 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 	var lines := PackedVector3Array()
 	var ln := PackedVector3Array()
 	var lc := PackedColorArray()
+	var polys := edge_polys(n, o, wp, g)
 	for k: Vector2i in ECO.edges(o):
 		if sel_e.has(k) or (sp.has(k.x) and sp.has(k.y)):
 			continue
 		var r: Variant = (o["e"] as Dictionary).get(k)
-		var pts: PackedVector3Array = PackedVector3Array([wp[k.x], wp[k.y]]) if r == null else edge_world(o, k.x, k.y, g)
+		var pts: PackedVector3Array = polys[k]
 		var na := nrm[k.x]
 		var nb := nrm[k.y]
 		var mid := (wp[k.x] + wp[k.y]) * 0.5
-		if (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:
+		if not xr and (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:
 			continue   # (its surface faces away: the far side, hidden even where nothing covers it)
 		var last := maxi(1, pts.size() - 1)
 		for i in pts.size() - 1:
@@ -311,14 +345,14 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 		a[Mesh.ARRAY_NORMAL] = ln
 		a[Mesh.ARRAY_COLOR] = lc
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if strip else Mesh.PRIMITIVE_LINES, a)
-		var lm := _occ_mat(false)
+		var lm := _occ_mat(false, xr)
 		am.surface_set_material(am.get_surface_count() - 1, lm)
 	if show_pts:
 		var pts := PackedVector3Array()
 		var pn := PackedVector3Array()
 		var pc := PackedColorArray()
 		for i in wp.size():
-			if not sp.has(i) and nrm[i].dot((cam - wp[i]).normalized()) >= -0.02:
+			if not sp.has(i) and (xr or nrm[i].dot((cam - wp[i]).normalized()) >= -0.02):
 				pts.append(wp[i] + nrm[i] * lift)
 				pn.append(nrm[i])
 				pc.append(CagePrefs.value("vertex_color"))
@@ -329,18 +363,21 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 			a[Mesh.ARRAY_NORMAL] = pn
 			a[Mesh.ARRAY_COLOR] = pc
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
-			var pm := _occ_mat(true)
+			var pm := _occ_mat(true, xr)
 			am.surface_set_material(am.get_surface_count() - 1, pm)
 	mi.mesh = am
 	mi.set_meta("key", key)
+	mi.set_meta("cage_key", cage_key)
+	mi.set_meta("built", Time.get_ticks_msec())
 	mi.visible = n.is_visible_in_tree()
 	if ed.view:
 		ed.view.request()
 
 
 ## The overlay's material: unshaded, its vertex colours, depth-tested (a points' one: the Vertex size setting).
-static func _occ_mat(points: bool) -> StandardMaterial3D:
+static func _occ_mat(points: bool, xray := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	m.no_depth_test = xray   # (the wireframe mode's: seen through)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true   # (the colours as picked - else read as linear: the saturated green came out pastel)
@@ -359,7 +396,7 @@ func _occ_prune(keep: Dictionary) -> void:
 	var root := _occ_root() if ed and ed.view else null
 	if root == null:
 		return
-	var off := not occlude_on()
+	var off := not occlude_on() and not _xray()
 	for c in root.get_children():
 		if off or not keep.has(int(str(c.name).trim_prefix("o"))):
 			root.remove_child(c)

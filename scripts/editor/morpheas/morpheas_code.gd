@@ -342,7 +342,15 @@ func edit() -> CodeEdit:
 
 
 func text_of(path: String) -> String:
-	return (docs[path] as Doc).edit.text if docs.has(path) else FileAccess.get_file_as_string(EditTarget.read_path(path))
+	if not docs.has(path):
+		return FileAccess.get_file_as_string(EditTarget.read_path(path))
+	var d: Doc = docs[path]
+	if d.edit.text == d.saved_text:   # (unedited here: the file as it's now on disk - edited outside the game since it
+		var disk := FileAccess.get_file_as_string(EditTarget.read_path(path))   # was opened, 2026-12-11; the main thread's)
+		if disk != "" and disk != d.saved_text:
+			d.saved_text = disk
+			d.edit.text = disk
+	return d.edit.text
 
 
 func is_dirty(path: String) -> bool:

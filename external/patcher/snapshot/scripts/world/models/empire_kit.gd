@@ -1020,8 +1020,8 @@ static func crate(m: Mesher, at: Vector3, size: Vector3, red := false, yaw := 0.
 	var b := Basis(Vector3.UP, yaw)
 	var xf := Transform3D(b, at + Vector3(0, size.y * 0.5, 0))
 	m.box(size, xf, ACCENT if red else MAIN)
-	# (steel edges)
-	for sx in [-1.0, 1.0]:
+	# (steel edges - none at edge 0: a plain crate, the fewest faces)
+	for sx in ([-1.0, 1.0] if edge > 0.0 else []):
 		for sz in [-1.0, 1.0]:
 			m.box(Vector3(edge, size.y + 0.02, edge), Transform3D(b, xf * Vector3(sx * size.x * 0.5, 0, sz * size.z * 0.5)), STEEL)
 	var r := minf(size.y, size.z) * mark

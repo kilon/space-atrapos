@@ -25,7 +25,7 @@ const MENU_CATS := [
 	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
 	["Object", ["Rename", "Hide / show", "Revert"]],
 	["Asset", ["Edit asset", "Target", "Capture mouse"]],
-	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Wireframe", "Hide edges", "Show triangles", "Show faces"]],
+	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Rendered", "Solid", "Wireframe", "Hide edges", "Show triangles", "Show faces"]],
 ]
 
 
@@ -192,7 +192,10 @@ static func groups(ed: Control, at: Vector2) -> Array:
 		_it("m_side", "Side view", "ec_view_side", "From the right side.", Callable(ed.get("view"), "set_view").bind("side"), true),
 		_it("m_top", "Top view", "ec_view_top", "From above.", Callable(ed.get("view"), "set_view").bind("top"), true),
 		_it("m_ortho", "Perspective / orthographic", "ec_ortho", "Flat or in perspective.", Callable(load(PATH), "_toggle_ortho").bind(ed), true),
-		(_m(ed, "m_cv_wire", "Wireframe", "ec_wire", "The mesh's lines drawn over the model (lit when on).", "toggle_wire") + [bool(ed.call("wire_on"))]) if ed.has_method("wire_on") and ed.has_method("toggle_wire") else [],
+		_view_mode_item(ed, "visible", "Rendered view", "rendered", "The model with its materials and lights (lit when on)."),
+		_view_mode_item(ed, "m_cv_ol_solid", "Solid view", "solid", "The model's shape alone: white surfaces under the lights (lit when on)."),
+		_view_mode_item(ed, "m_cv_wire", "Wireframe view", "wireframe", "Only the mesh's lines, seen through - no surfaces (lit when on)."),
+		(_m(ed, "m_cv_wire", "Wireframe on top", "ec_wire", "The mesh's lines drawn over the model (lit when on).", "toggle_wire") + [bool(ed.get_meta("wire_on", false))]) if ed.has_method("wire_on") and ed.has_method("toggle_wire") else [],
 		(_it("m_cv_wire", "Hide edges behind the geometry", "", "Edit mode's edges and vertices hidden where the geometry covers them (lit when on); off - drawn over everything.",
 			Callable(ct, "set_occlude").bind(not bool(ct.call("occlude_on"))), true) + [bool(ct.call("occlude_on"))]) if ct != null and ct.has_method("occlude_on") else [],
 	])
@@ -255,6 +258,28 @@ static func _toggle_shown(ed: Control) -> void:
 		if ed.has_method("_fill_parts"):
 			ed.call("_fill_parts")
 		ed.get("view").call("request")
+
+
+## A viewport shading mode's item (lit when it's the one on); none without a view that has them.
+static func _view_mode_item(ed: Control, icon: String, name: String, mode: String, tip: String) -> Array:
+	var v: Object = ed.get("view")
+	if v == null or not v.has_method("set_view_mode"):
+		return []
+	return _it(icon, name, "", tip, Callable(load(PATH), "_set_view_mode").bind(ed, mode), true) + [str(v.call("view_mode")) == mode]
+
+
+## The viewport's shading set, and Edit mode's cage drawn again for it (the wireframe mode's is see-through).
+static func _set_view_mode(ed: Control, mode: String) -> void:
+	ed.get("view").call("set_view_mode", mode)
+	var ct: Object = ed.get("curve_tools")
+	if ct != null:
+		if ct.has_method("_occ_prune"):
+			ct.call("_occ_prune", {})   # (the cage's hidden-behind overlays made again as the mode wants)
+		var l: Variant = ct.get("layer")
+		if l is CanvasItem:
+			(l as CanvasItem).queue_redraw()
+	if ed.has_method("_say"):
+		ed.call("_say", "View: %s." % mode)
 
 
 static func _toggle_ortho(ed: Control) -> void:

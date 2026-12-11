@@ -182,8 +182,35 @@ static func world_points(n: Node3D) -> PackedVector3Array:
 ## "Hide edges behind geometry" on (ct_view's occlude_on - its meta read here): the shown geometry that can hide what's
 ## behind it from picking - every visible mesh of the edited objects and their neighbours - as [node, TriangleMesh]
 ## (each mesh's made once, kept on it while its bounds stay). Off: [] (everything pickable, as drawn - see-through).
+## Object `n`'s edges as world points along their curves ({Vector2i edge: PackedVector3Array}; a straight one: its two
+## ends) - worked out once and kept (ct's meta "epolys") till its cage, its edges' shapes or its place change: drawing
+## and hover picking want them every frame while the view turns (1,140 curved edges were ~40 ms a frame). Ask once
+## per object per frame (the key hashes its points and edges).
+func edge_polys(n: Node3D, o: Dictionary, wp: PackedVector3Array, g: Transform3D) -> Dictionary:
+	var all: Dictionary = get_meta("epolys") if has_meta("epolys") else {}
+	var id := n.get_instance_id()
+	var key := hash([wp, g, o.get("e", {}), o.get("level", 0)])
+	var c: Array = all.get(id, [])
+	if not c.is_empty() and int(c[0]) == key:
+		return c[1]
+	var d := {}
+	var es: Dictionary = o["e"]
+	for k: Vector2i in ECO.edges(o):
+		d[k] = PackedVector3Array([wp[k.x], wp[k.y]]) if not es.has(k) else edge_world(o, k.x, k.y, g)
+	if all.size() > 64:
+		all.clear()
+	all[id] = [key, d]
+	set_meta("epolys", all)
+	return d
+
+
+## The viewport in its wireframe mode (mesh_view.view_mode): nothing solid - Edit mode sees and picks through.
+func _xray() -> bool:
+	return ed != null and ed.view != null and ed.view.has_method("view_mode") and str(ed.view.call("view_mode")) == "wireframe"
+
+
 func _occluders() -> Array:
-	if not bool(get_meta("occlude_on", true)):
+	if not bool(get_meta("occlude_on", true)) or _xray():
 		return []
 	var out: Array = []
 	var seen := {}
@@ -236,7 +263,11 @@ func _facing(n: Node3D, wp: PackedVector3Array) -> Dictionary:
 	var cam: Camera3D = ed.view.cam
 	var eye := cam.global_position
 	var out := {}
+	var xray := _xray()   # (the viewport's wireframe mode: no surfaces - every face seen, its back too)
 	for fi in f.size() / 4:
+		if xray:
+			out[fi] = true
+			continue
 		var a := wp[f[fi * 4]]
 		var b := wp[f[fi * 4 + 1]]
 		var c := wp[f[fi * 4 + 2]]
@@ -247,6 +278,34 @@ func _facing(n: Node3D, wp: PackedVector3Array) -> Dictionary:
 		if nn.dot(to) > 0.0:
 			out[fi] = true
 	return out
+
+
+## Face `fi` of `o` as a grid of world points over its patch ((n + 1) x (n + 1) - Coons from its four edges as they
+## curve): what it covers on screen, from any side - its outline alone folds over itself seen edge-on (2026-12-12).
+static func face_grid(o: Dictionary, fi: int, t: Transform3D, n := 6) -> Array:
+	var f: PackedInt32Array = o["f"]
+	var p: PackedVector3Array = o["p"]
+	var c: Array = []
+	var es: Array = []
+	for j in 4:
+		var a := f[fi * 4 + j]
+		var b := f[fi * 4 + (j + 1) % 4]
+		c.append(p[a])
+		es.append([ECC.of(o, a, b), p[a], p[b]])
+	var E := func(j: int, s: float) -> Vector3:
+		return ECC.point(es[j][0], es[j][1], es[j][2], s)
+	var rows: Array = []
+	for vi in n + 1:
+		var v := float(vi) / n
+		var row := PackedVector3Array()
+		for ui in n + 1:
+			var u := float(ui) / n
+			var q: Vector3 = (1.0 - v) * (E.call(0, u) as Vector3) + v * (E.call(2, 1.0 - u) as Vector3) \
+				+ (1.0 - u) * (E.call(3, 1.0 - v) as Vector3) + u * (E.call(1, v) as Vector3) \
+				- ((1.0 - u) * (1.0 - v) * (c[0] as Vector3) + u * (1.0 - v) * (c[1] as Vector3) + u * v * (c[2] as Vector3) + (1.0 - u) * v * (c[3] as Vector3))
+			row.append(t * q)
+		rows.append(row)
+	return rows
 
 
 ## Edge a-b of `o` as world points along it (SAMPLES + 1; a straight one: its two ends).
@@ -292,10 +351,11 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 			if not best.is_empty():
 				return best
 		if kind == 1 or kind == 3:
+			var polys := edge_polys(n, o, wp, n.global_transform)
 			for k: Vector2i in ECO.edges(o):
 				if not facing.is_empty() and not (seen.has(k.x) and seen.has(k.y)):
 					continue
-				var pts := edge_world(o, k.x, k.y, n.global_transform)
+				var pts: PackedVector3Array = polys[k]
 				for s in pts.size() - 1:
 					if view.behind(pts[s]) or view.behind(pts[s + 1]):
 						continue
@@ -310,20 +370,41 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 				return best
 		if kind == 2 or kind == 3:
 			var eye: Vector3 = view.cam.global_position
+			var others: Array = occ.filter(func(e: Array) -> bool: return e[0] != n)   # (its own surface: the nearest face wins below)
+			var xf := n.global_transform
 			for fi in f.size() / 4:
 				if not facing.is_empty() and not facing.has(fi):
 					continue
-				var quad := PackedVector2Array()
-				var mid := Vector3.ZERO
+				# (the face as drawn: the grid over its curved patch - a click in any of its little triangles; its middle the
+				# patch's own: a quarter of a 4-arc ring has its corners' middle inside the jar - never picked, 2026-12-12)
+				var gr := face_grid(o, fi, xf, 4)
 				var ok := true
-				for j in 4:
-					var w := wp[f[fi * 4 + j]]
-					if view.behind(w):
-						ok = false
+				var inside := false
+				var sg: Array = []
+				for row: PackedVector3Array in gr:
+					var r2 := PackedVector2Array()
+					for w in row:
+						if view.behind(w):
+							ok = false
+							break
+						r2.append(view.project(w))
+					if not ok:
 						break
-					quad.append(view.project(w))
-					mid += w * 0.25
-				if not ok or not Geometry2D.is_point_in_polygon(at, quad) or _occluded(mid, occ):
+					sg.append(r2)
+				if ok:
+					for vi in sg.size() - 1:
+						for ui in (sg[0] as PackedVector2Array).size() - 1:
+							var a2: Vector2 = sg[vi][ui]
+							var b2: Vector2 = sg[vi][ui + 1]
+							var c2: Vector2 = sg[vi + 1][ui + 1]
+							var d2: Vector2 = sg[vi + 1][ui]
+							if Geometry2D.point_is_inside_triangle(at, a2, b2, c2) or Geometry2D.point_is_inside_triangle(at, a2, c2, d2):
+								inside = true
+								break
+						if inside:
+							break
+				var mid: Vector3 = gr[2][2]
+				if not ok or not inside or _occluded(mid, others):
 					continue
 				var d := eye.distance_to(mid) + 1e6   # (behind any vertex or edge hit: those won above)
 				if d < best_d:

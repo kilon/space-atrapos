@@ -199,7 +199,12 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 			var ha := ka == k0 or ka == k1 or ka == k2
 			var hb := kb == k0 or kb == k1 or kb == k2
 			var hc := kc == k0 or kc == k1 or kc == k2
-			if int(ha) + int(hb) + int(hc) == 2:
+			var pair := int(ha) + int(hb) + int(hc) == 2
+			if pair and has_w:   # (joined by place, not by index: only two halves of one face - never over a crease)
+				var nt1 := (V[b] - V[a]).cross(V[c] - V[a])
+				var nt2 := (V[x1] - V[x0]).cross(V[x2] - V[x0])
+				pair = nt1.length_squared() > 0.0 and nt2.length_squared() > 0.0 and nt1.normalized().dot(nt2.normalized()) > 0.9
+			if pair:
 				var other := x0
 				if k0 == ka or k0 == kb or k0 == kc:
 					other = x1 if not (k1 == ka or k1 == kb or k1 == kc) else x2

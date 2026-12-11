@@ -1,0 +1,1052 @@
+{
+ "id": "0084",
+ "title": "Sea ships as clean cages, and view modes",
+ "date": "2026-12-12",
+ "summary": "Morpheas gets better at showing and editing models. The asset browser makes previews of ECurve looks again, and a look made of triangles opens as clean quads. The sea ships now open as their own curved, smooth cages with about a third of the faces they had, and their bulwarks face the deck so no inner walls go missing. Morpheas builds a look from its file as it is on disk. Edit mode starts in Auto select, and curved faces can be picked, with their selection showing from any angle. The view is lit from every side, so undersides are no longer dark. The right-click menu's View adds Rendered, Solid and Wireframe modes: Solid shows the shape in plain white, Wireframe shows only the lines and lets Edit mode see and pick through the model, and the old overlay is now \"Wireframe on top\". Turning the view in Edit mode went from about 8 to 60 frames a second.",
+ "steps": [
+  {
+   "title": "Asset browser previews of ECurve looks",
+   "text": "Asked: \"why preview ar enot loading in my asset browser ?\" - Cause: the looks rebuilt as ECurve objects (ships, ship interiors, and the rest of the ported ones) return their ECurve model (model, format \"ecm\") with no surfaces; the picture maker (MorpheasThumbs.make) read only surfaces, textures and nodes, saw nothing and wrote a \"nothing to picture\" marker - 1010 of the 1207 assets had no preview.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "ASSET BROWSER PREVIEWS OF ECURVE LOOKS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas_thumbs.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_preview_warm.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "Clean quads from triangle looks",
+   "text": "Asked: \"look at the asset i have loaded the topology is weird and nothing like i set in the rules\" (the Minoan sea merchant's hull in Edit mode: a honeycomb of 47,286 faces).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "CLEAN QUADS WHEN MORPHEAS OPENS A LOOK MADE OF TR...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas_adapters_world.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "town_ec.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "0.7 s",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "The sea ships' bulwarks face the deck",
+   "text": "Asked: \"it also seems to miss faces in the inside side of the hull\". - The bulwark's inner planking and the deck's end bulkheads were turned the wrong way (SeaShipLook._hull oriented them away from the ship's middle - outward), so from the deck they were back faces: culled, the hull looked open inside. Now they face the deck. Every kind: merchant 105 m2 of wall above the deck facing in, ferry 96, fisher 15, barge 10.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE SEA SHIPS' BULWARKS FACE THE DECK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "sea_ship_look.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "Auto select is Edit mode's default",
+   "text": "Asked: \"in edit mode make auto select the default selection mode\". - The ECurves Edit mode starts in Auto select (a click picks the vertex, else the edge, else the face under the mouse) instead of vertex select; 1 / 2 / 3 / 4 still switch. - Files: scripts/editor/mesh/curve/ct_base.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "AUTO SELECT IS EDIT MODE'S DEFAULT",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_base.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "Morpheas builds the look's file as it is on disk",
+   "text": "Asked (the bulwark fix didn't show): \"i still see nothing not even ecurve edges\". - Morpheas kept its own copy of each look's code from when the entry was first opened and built from it - a look edited outside the game (the only way since the code panel went) kept building the old code till Talos was reopened.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS BUILDS THE LOOK'S FILE AS IT IS ON DISK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas_code.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "Sea ships open as their own cages",
+   "text": "Asked: \"still the asset has a ton more ecurve edges than needed to define its shape, i feel it can be greatly simplified\". - The sea ships were drawn with the ship cage recorder (ShipKit.ec_rec) all along, but Morpheas opened them by converting the recorder's finished (subdivided) mesh back into quads.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SEA SHIPS OPEN AS THEIR OWN CAGES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "sea_ship_look.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_adapters_world.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "Sea ships: a third of the faces, curved and smooth",
+   "text": "Asked: \"still too many edges, i want 3 times less\"; \"why it uses sharp edges and vertices for curved areas like the hull ? the hull is still too detailed\"; \"i thought we made it a rule to not use sharp edges, vertexes or faces unless absolutely necessary\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SEA SHIPS: A THIRD OF THE FACES, CURVED AND SMOOTH",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "sea_ship_look.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ship_cage.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "empire_kit.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "0.4 s",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "Curved faces can be picked and show their selection",
+   "text": "Asked: \"why i cannot the faces of these vases or at least i cannot see their selection\". - Edit mode picked a face by its four corners: a click inside their straight outline, and the corners' middle not hidden. On a curved face (a quarter of a jar's 4-arc ring, a hull panel) that middle lies inside the object - hidden by its own surface, never picked - and the outline isn't the face's.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "CURVED FACES CAN BE PICKED AND SHOW THEIR SELECTION",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_pick.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_view.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "Morpheas's view lit from every side",
+   "text": "Asked: \"in viewport add ambient lighting so i can see the model from all sides, for example the asset i have loaded is too dark in the bottom to see it\". - The view's ambient light came from its sky alone, whose ground half is near black: anything facing down was dark. Now an even ambient colour is mixed in (the sky 45%), the sky's ground lighter, and a soft light from below (no shadow).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS'S VIEW LIT FROM EVERY SIDE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "mesh_view.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "45%",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Viewport view modes: Rendered, Solid, Wireframe",
+   "text": "The right-click menu's View has Rendered view / Solid view / Wireframe view (the one on lit); the old overlay toggle is now \"Wireframe on top\" (menu and toolbar). - Rendered: as before.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "VIEWPORT VIEW MODES: RENDERED, SOLID, WIREFRAME",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "mesh_view.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "me_screen.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ct_pick.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "Edit mode turns smoothly (8 -> 60 fps)",
+   "text": "Each object's edges kept as world polylines till the cage or its place changes (CurveTools.edge_polys - shared by drawing and hover picking); while the camera moves the 3D cage lines stay as built, remade at most every 250 ms and once it stops; the wireframe mode's see-through cage drawn by the GPU too (the same lines, no depth test, far side kept).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "EDIT MODE TURNS SMOOTHLY (8 -> 60 FPS)",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_pick.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_view.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "40 ms",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "80 ms",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "60 ms",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "250 ms",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/mesh/curve/ct_base.gd",
+    "kind": "modified",
+    "explanation": "Changed: Auto select is Edit mode's default.",
+    "hunks": [
+     {
+      "diff": "@@ -51,7 +51,7 @@ ## objects' \n ## objects' (ec_parts: the nodes) vertices, edges or faces, by ec_kind (0 / 1 / 2 - keys 1 / 2 / 3; 3 Auto: a vertex,\n ## else an edge, else the face under the mouse).\n var ec_edit := false\n-var ec_kind := 0\n+var ec_kind := 3   # (Auto select: the default - the user's call, 2026-12-11)\n var ec_parts: Array = []\n var tool := \"\"                     # (unused: no sketch tools)\n var placed := PackedVector3Array()",
+      "added": 1,
+      "removed": 1,
+      "title": "## objects'",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_pick.gd",
+    "kind": "modified",
+    "explanation": "Changed: Curved faces can be picked and show their selection; Viewport view modes: Rendered, Solid, Wireframe; Edit mode turns smoothly (8 -> 60 fps).",
+    "hunks": [
+     {
+      "diff": "@@ -182,8 +182,35 @@ ## \"Hide edges behind geometry\" on \n ## \"Hide edges behind geometry\" on (ct_view's occlude_on - its meta read here): the shown geometry that can hide what's\n ## behind it from picking - every visible mesh of the edited objects and their neighbours - as [node, TriangleMesh]\n ## (each mesh's made once, kept on it while its bounds stay). Off: [] (everything pickable, as drawn - see-through).\n+## Object `n`'s edges as world points along their curves ({Vector2i edge: PackedVector3Array}; a straight one: its two\n+## ends) - worked out once and kept (ct's meta \"epolys\") till its cage, its edges' shapes or its place change: drawing\n+## and hover picking want them every frame while the view turns (1,140 curved edges were ~40 ms a frame). Ask once\n+## per object per frame (the key hashes its points and edges).\n+func edge_polys(n: Node3D, o: Dictionary, wp: PackedVector3Array, g: Transform3D) -> Dictionary:\n+\tvar all: Dictionary = get_meta(\"epolys\") if has_meta(\"epolys\") else {}\n+\tvar id := n.get_instance_id()\n+\tvar key := hash([wp, g, o.get(\"e\", {}), o.get(\"level\", 0)])\n+\tvar c: Array = all.get(id, [])\n+\tif not c.is_empty() and int(c[0]) == key:\n+\t\treturn c[1]\n+\tvar d := {}\n+\tvar es: Dictionary = o[\"e\"]\n+\tfor k: Vector2i in ECO.edges(o):\n+\t\td[k] = PackedVector3Array([wp[k.x], wp[k.y]]) if not es.has(k) else edge_world(o, k.x, k.y, g)\n+\tif all.size() > 64:\n+\t\tall.clear()\n+\tall[id] = [key, d]\n+\tset_meta(\"epolys\", all)\n+\treturn d\n+\n+\n+## The viewport in its wireframe mode (mesh_view.view_mode): nothing solid - Edit mode sees and picks through.\n+func _xray() -> bool:\n+\treturn ed != null and ed.view != null and ed.view.has_method(\"view_mode\") and str(ed.view.call(\"view_mode\")) == \"wireframe\"\n+\n+\n func _occluders() -> Array:\n-\tif not bool(get_meta(\"occlude_on\", true)):\n+\tif not bool(get_meta(\"occlude_on\", true)) or _xray():\n \t\treturn []\n \tvar out: Array = []\n \tvar seen := {}",
+      "added": 28,
+      "removed": 1,
+      "title": "## \"Hide edges behind geometry\" on",
+      "note": "+28 -1 lines."
+     },
+     {
+      "diff": "@@ -236,7 +263,11 @@ func _facing\n \tvar cam: Camera3D = ed.view.cam\n \tvar eye := cam.global_position\n \tvar out := {}\n+\tvar xray := _xray()   # (the viewport's wireframe mode: no surfaces - every face seen, its back too)\n \tfor fi in f.size() / 4:\n+\t\tif xray:\n+\t\t\tout[fi] = true\n+\t\t\tcontinue\n \t\tvar a := wp[f[fi * 4]]\n \t\tvar b := wp[f[fi * 4 + 1]]\n \t\tvar c := wp[f[fi * 4 + 2]]",
+      "added": 4,
+      "removed": 0,
+      "title": "func _facing",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -247,6 +278,34 @@ func _facing\n \t\tif nn.dot(to) > 0.0:\n \t\t\tout[fi] = true\n \treturn out\n+\n+\n+## Face `fi` of `o` as a grid of world points over its patch ((n + 1) x (n + 1) - Coons from its four edges as they\n+## curve): what it covers on screen, from any side - its outline alone folds over itself seen edge-on (2026-12-12).\n+static func face_grid(o: Dictionary, fi: int, t: Transform3D, n := 6) -> Array:\n+\tvar f: PackedInt32Array = o[\"f\"]\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tvar c: Array = []\n+\tvar es: Array = []\n+\tfor j in 4:\n+\t\tvar a := f[fi * 4 + j]\n+\t\tvar b := f[fi * 4 + (j + 1) % 4]\n+\t\tc.append(p[a])\n+\t\tes.append([ECC.of(o, a, b), p[a], p[b]])\n+\tvar E := func(j: int, s: float) -> Vector3:\n+\t\treturn ECC.point(es[j][0], es[j][1], es[j][2], s)\n+\tvar rows: Array = []\n+\tfor vi in n + 1:\n+\t\tvar v := float(vi) / n\n+\t\tvar row := PackedVector3Array()\n+\t\tfor ui in n + 1:\n+\t\t\tvar u := float(ui) / n\n+\t\t\tvar q: Vector3 = (1.0 - v) * (E.call(0, u) as Vector3) + v * (E.call(2, 1.0 - u) as Vector3) \\\n+\t\t\t\t+ (1.0 - u) * (E.call(3, 1.0 - v) as Vector3) + u * (E.call(1, v) as Vector3) \\\n+\t\t\t\t- ((1.0 - u) * (1.0 - v) * (c[0] as Vector3) + u * (1.0 - v) * (c[1] as Vector3) + u * v * (c[2] as Vector3) + (1.0 - u) * v * (c[3] as Vector3))\n+\t\t\trow.append(t * q)\n+\t\trows.append(row)\n+\treturn rows\n \n \n ## Edge a-b of `o` as world points along it (SAMPLES + 1; a straight one: its two ends).",
+      "added": 28,
+      "removed": 0,
+      "title": "func _facing",
+      "note": "+28 -0 lines."
+     },
+     {
+      "diff": "@@ -292,10 +351,11 @@ func edit_hit\n \t\t\tif not best.is_empty():\n \t\t\t\treturn best\n \t\tif kind == 1 or kind == 3:\n+\t\t\tvar polys := edge_polys(n, o, wp, n.global_transform)\n \t\t\tfor k: Vector2i in ECO.edges(o):\n \t\t\t\tif not facing.is_empty() and not (seen.has(k.x) and seen.has(k.y)):\n \t\t\t\t\tcontinue\n-\t\t\t\tvar pts := edge_world(o, k.x, k.y, n.global_transform)\n+\t\t\t\tvar pts: PackedVector3Array = polys[k]\n \t\t\t\tfor s in pts.size() - 1:\n \t\t\t\t\tif view.behind(pts[s]) or view.behind(pts[s + 1]):\n \t\t\t\t\t\tcontinue",
+      "added": 2,
+      "removed": 1,
+      "title": "func edit_hit",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -310,20 +370,41 @@ func edit_hit\n \t\t\t\treturn best\n \t\tif kind == 2 or kind == 3:\n \t\t\tvar eye: Vector3 = view.cam.global_position\n+\t\t\tvar others: Array = occ.filter(func(e: Array) -> bool: return e[0] != n)   # (its own surface: the nearest face wins below)\n+\t\t\tvar xf := n.global_transform\n \t\t\tfor fi in f.size() / 4:\n \t\t\t\tif not facing.is_empty() and not facing.has(fi):\n \t\t\t\t\tcontinue\n-\t\t\t\tvar quad := PackedVector2Array()\n-\t\t\t\tvar mid := Vector3.ZERO\n+\t\t\t\t# (the face as drawn: the grid over its curved patch - a click in any of its little triangles; its middle the\n+\t\t\t\t# patch's own: a quarter of a 4-arc ring has its corners' middle inside the jar - never picked, 2026-12-12)\n+\t\t\t\tvar gr := face_grid(o, fi, xf, 4)\n \t\t\t\tvar ok := true\n-\t\t\t\tfor j in 4:\n-\t\t\t\t\tvar w := wp[f[fi * 4 + j]]\n-\t\t\t\t\tif view.behind(w):\n-\t\t\t\t\t\tok = false\n+\t\t\t\tvar inside := false\n+\t\t\t\tvar sg: Array = []\n+\t\t\t\tfor row: PackedVector3Array in gr:\n+\t\t\t\t\tvar r2 := PackedVector2Array()\n+\t\t\t\t\tfor w in row:\n+\t\t\t\t\t\tif view.behind(w):\n+\t\t\t\t\t\t\tok = false\n+\t\t\t\t\t\t\tbreak\n+\t\t\t\t\t\tr2.append(view.project(w))\n+\t\t\t\t\tif not ok:\n \t\t\t\t\t\tbreak\n-\t\t\t\t\tquad.append(view.project(w))\n-\t\t\t\t\tmid += w * 0.25\n-\t\t\t\tif not ok or not Geometry2D.is_point_in_polygon(at, quad) or _occluded(mid, occ):\n+\t\t\t\t\tsg.append(r2)\n+\t\t\t\tif ok:\n+\t\t\t\t\tfor vi in sg.size() - 1:\n+\t\t\t\t\t\tfor ui in (sg[0] as PackedVector2Array).size() - 1:\n+\t\t\t\t\t\t\tvar a2: Vector2 = sg[vi][ui]\n+\t\t\t\t\t\t\tvar b2: Vector2 = sg[vi][ui + 1]\n+\t\t\t\t\t\t\tvar c2: Vector2 = sg[vi + 1][ui + 1]\n+\t\t\t\t\t\t\tvar d2: Vector2 = sg[vi + 1][ui]\n+\t\t\t\t\t\t\tif Geometry2D.point_is_inside_triangle(at, a2, b2, c2) or Geometry2D.point_is_inside_triangle(at, a2, c2, d2):\n+\t\t\t\t\t\t\t\tinside = true\n+\t\t\t\t\t\t\t\tbreak\n+\t\t\t\t\t\tif inside:\n+\t\t\t\t\t\t\tbreak\n+\t\t\t\tvar mid: Vector3 = gr[2][2]\n+\t\t\t\tif not ok or not inside or _occluded(mid, others):\n \t\t\t\t\tcontinue\n \t\t\t\tvar d := eye.distance_to(mid) + 1e6   # (behind any vertex or edge hit: those won above)\n \t\t\t\tif d < best_d:",
+      "added": 30,
+      "removed": 9,
+      "title": "func edit_hit",
+      "note": "+30 -9 lines."
+     }
+    ],
+    "added": 92,
+    "removed": 11
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Curved faces can be picked and show their selection; Viewport view modes: Rendered, Solid, Wireframe; Edit mode turns smoothly (8 -> 60 fps).",
+    "hunks": [
+     {
+      "diff": "@@ -139,23 +139,41 @@ func _draw_cage\n \tfor fi in (s[\"f\"] as PackedInt32Array):\n \t\tif fi * 4 + 3 >= f.size():\n \t\t\tcontinue\n-\t\tvar q := PackedVector2Array()\n+\t\tvar gr := face_grid(o, fi, n.global_transform, 6)   # (the grid over its curved patch: whole from any side - its outline\n+\t\tvar sg: Array = []                                   # folds over itself seen edge-on, 2026-12-12)\n \t\tvar ok := true\n-\t\tfor j in 4:\n-\t\t\tvar pi := f[fi * 4 + j]\n-\t\t\tif behind[pi] == 1:\n-\t\t\t\tok = false\n+\t\tfor row: PackedVector3Array in gr:\n+\t\t\tvar r2 := PackedVector2Array()\n+\t\t\tfor w in row:\n+\t\t\t\tif view.behind(w):\n+\t\t\t\t\tok = false\n+\t\t\t\t\tbreak\n+\t\t\t\tr2.append(view.project(w))\n+\t\t\tif not ok:\n \t\t\t\tbreak\n-\t\t\tq.append(scr[pi])\n-\t\tif ok and Geometry2D.triangulate_polygon(q).size() > 0:\n-\t\t\tlayer.draw_colored_polygon(q, CagePrefs.face_tint())   # (Settings > Editor)\n+\t\t\tsg.append(r2)\n+\t\tif not ok:\n+\t\t\tcontinue\n+\t\tvar tint: Color = CagePrefs.face_tint()   # (Settings > Editor)\n+\t\tvar tris := PackedVector2Array()\n+\t\tfor vi in sg.size() - 1:\n+\t\t\tfor ui in (sg[0] as PackedVector2Array).size() - 1:\n+\t\t\t\ttris.append_array([sg[vi][ui], sg[vi][ui + 1], sg[vi + 1][ui + 1], sg[vi][ui], sg[vi + 1][ui + 1], sg[vi + 1][ui]])\n+\t\tvar idx := PackedInt32Array()\n+\t\tfor i in tris.size():\n+\t\t\tidx.append(i)\n+\t\tvar cols := PackedColorArray()\n+\t\tcols.resize(tris.size())\n+\t\tcols.fill(tint)\n+\t\tRenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), idx, tris, cols)\n \tvar sel_e := {}\n \tfor k in (s[\"e\"] as Array):\n \t\tsel_e[k] = true\n \tvar g := n.global_transform\n-\tvar occ := occlude_on()\n+\tvar occ := occlude_on() or _xray()   # (the cage as lines in the view's world - drawn by the GPU; see-through in the wireframe mode)\n \tif occ:\n \t\t_occ_build(n, o, wp, sel_e, sp, g)\n+\tvar polys: Dictionary = edge_polys(n, o, wp, g)   # (cached: the 3D overlay above asked the same)\n \tfor k: Vector2i in ECO.edges(o):\n \t\tif behind[k.x] == 1 or behind[k.y] == 1:\n \t\t\tcontinue",
+      "added": 27,
+      "removed": 9,
+      "title": "func _draw_cage",
+      "note": "+27 -9 lines."
+     },
+     {
+      "diff": "@@ -170,7 +188,7 @@ func _draw_cage\n \t\tif r == null:\n \t\t\tlayer.draw_line(scr[k.x], scr[k.y], col, w, true)\n \t\telse:\n-\t\t\tvar pts := edge_world(o, k.x, k.y, g)\n+\t\t\tvar pts: PackedVector3Array = polys[k]\n \t\t\tvar line := PackedVector2Array()\n \t\t\tfor p in pts:\n \t\t\t\tif view.behind(p):",
+      "added": 1,
+      "removed": 1,
+      "title": "func _draw_cage",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -197,7 +215,7 @@ # --- edges hidden by the geometry \n \n ## Whether Edit mode's cage is hidden behind the geometry (the toolbar's toggle; on unless turned off).\n func occlude_on() -> bool:\n-\treturn bool(get_meta(\"occlude_on\", true))\n+\treturn bool(get_meta(\"occlude_on\", true)) and not _xray()   # (the viewport's wireframe mode: see-through)\n \n \n func set_occlude(on: bool) -> void:",
+      "added": 1,
+      "removed": 1,
+      "title": "# --- edges hidden by the geometry",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -237,7 +255,8 @@ func _occ_build\n \tvar nm := \"o%d\" % n.get_instance_id()\n \tvar show_pts := ec_kind == 0 or ec_kind == 3\n \tvar cam: Vector3 = ed.view.cam.global_position\n-\tvar key := hash([wp, g, sel_e.keys(), sp.keys(), show_pts, (o[\"e\"] as Dictionary).size(), 6, cam.snapped(Vector3.ONE * 0.01), CagePrefs.version()])\n+\tvar xr := _xray()   # (the viewport's wireframe mode: the far side too, drawn through everything)\n+\tvar key := hash([wp, g, sel_e.keys(), sp.keys(), show_pts, (o[\"e\"] as Dictionary).size(), 6, cam.snapped(Vector3.ONE * 0.01), CagePrefs.version(), xr])\n \tvar ecol: Color = CagePrefs.value(\"edge_color\")\n \tvar ew := float(CagePrefs.value(\"edge_width\"))\n \t# (wider than a pixel: each segment a strip facing the camera, as wide on screen as asked - GPU lines are 1 px)",
+      "added": 2,
+      "removed": 1,
+      "title": "func _occ_build",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -246,6 +265,20 @@ func _occ_build\n \tvar mi := root.get_node_or_null(nm) as MeshInstance3D\n \tif mi and int(mi.get_meta(\"key\", 0)) == key:\n \t\tmi.visible = n.is_visible_in_tree()\n+\t\treturn\n+\t# (the view turning: only the camera changed - the lines kept as built (their width / far side a hair off for a\n+\t# moment), made again at most every 250 ms and once it stops; rebuilding them each frame was ~20 ms a frame)\n+\tvar cage_key := hash([wp, g, sel_e.keys(), sp.keys(), show_pts, (o[\"e\"] as Dictionary).size(), CagePrefs.version(), xr])\n+\tif mi and int(mi.get_meta(\"cage_key\", 0)) == cage_key and Time.get_ticks_msec() - int(mi.get_meta(\"built\", 0)) < 250:\n+\t\tmi.visible = n.is_visible_in_tree()\n+\t\tif not mi.has_meta(\"settle\"):\n+\t\t\tmi.set_meta(\"settle\", true)\n+\t\t\tvar lay := layer\n+\t\t\tget_tree().create_timer(0.3).timeout.connect(func():\n+\t\t\t\tif is_instance_valid(mi):\n+\t\t\t\t\tmi.remove_meta(\"settle\")\n+\t\t\t\tif is_instance_valid(lay):\n+\t\t\t\t\tlay.queue_redraw())\n \t\treturn\n \tif mi == null:\n \t\tmi = MeshInstance3D.new()",
+      "added": 14,
+      "removed": 0,
+      "title": "func _occ_build",
+      "note": "+14 -0 lines."
+     },
+     {
+      "diff": "@@ -272,15 +305,16 @@ func _occ_build\n \tvar lines := PackedVector3Array()\n \tvar ln := PackedVector3Array()\n \tvar lc := PackedColorArray()\n+\tvar polys := edge_polys(n, o, wp, g)\n \tfor k: Vector2i in ECO.edges(o):\n \t\tif sel_e.has(k) or (sp.has(k.x) and sp.has(k.y)):\n \t\t\tcontinue\n \t\tvar r: Variant = (o[\"e\"] as Dictionary).get(k)\n-\t\tvar pts: PackedVector3Array = PackedVector3Array([wp[k.x], wp[k.y]]) if r == null else edge_world(o, k.x, k.y, g)\n+\t\tvar pts: PackedVector3Array = polys[k]\n \t\tvar na := nrm[k.x]\n \t\tvar nb := nrm[k.y]\n \t\tvar mid := (wp[k.x] + wp[k.y]) * 0.5\n-\t\tif (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:\n+\t\tif not xr and (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:\n \t\t\tcontinue   # (its surface faces away: the far side, hidden even where nothing covers it)\n \t\tvar last := maxi(1, pts.size() - 1)\n \t\tfor i in pts.size() - 1:",
+      "added": 3,
+      "removed": 2,
+      "title": "func _occ_build",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -311,14 +345,14 @@ func _occ_build\n \t\ta[Mesh.ARRAY_NORMAL] = ln\n \t\ta[Mesh.ARRAY_COLOR] = lc\n \t\tam.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES if strip else Mesh.PRIMITIVE_LINES, a)\n-\t\tvar lm := _occ_mat(false)\n+\t\tvar lm := _occ_mat(false, xr)\n \t\tam.surface_set_material(am.get_surface_count() - 1, lm)\n \tif show_pts:\n \t\tvar pts := PackedVector3Array()\n \t\tvar pn := PackedVector3Array()\n \t\tvar pc := PackedColorArray()\n \t\tfor i in wp.size():\n-\t\t\tif not sp.has(i) and nrm[i].dot((cam - wp[i]).normalized()) >= -0.02:\n+\t\t\tif not sp.has(i) and (xr or nrm[i].dot((cam - wp[i]).normalized()) >= -0.02):\n \t\t\t\tpts.append(wp[i] + nrm[i] * lift)\n \t\t\t\tpn.append(nrm[i])\n \t\t\t\tpc.append(CagePrefs.value(\"vertex_color\"))",
+      "added": 2,
+      "removed": 2,
+      "title": "func _occ_build",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -329,18 +363,21 @@ func _occ_build\n \t\t\ta[Mesh.ARRAY_NORMAL] = pn\n \t\t\ta[Mesh.ARRAY_COLOR] = pc\n \t\t\tam.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)\n-\t\t\tvar pm := _occ_mat(true)\n+\t\t\tvar pm := _occ_mat(true, xr)\n \t\t\tam.surface_set_material(am.get_surface_count() - 1, pm)\n \tmi.mesh = am\n \tmi.set_meta(\"key\", key)\n+\tmi.set_meta(\"cage_key\", cage_key)\n+\tmi.set_meta(\"built\", Time.get_ticks_msec())\n \tmi.visible = n.is_visible_in_tree()\n \tif ed.view:\n \t\ted.view.request()\n \n \n ## The overlay's material: unshaded, its vertex colours, depth-tested (a points' one: the Vertex size setting).\n-static func _occ_mat(points: bool) -> StandardMaterial3D:\n+static func _occ_mat(points: bool, xray := false) -> StandardMaterial3D:\n \tvar m := StandardMaterial3D.new()\n+\tm.no_depth_test = xray   # (the wireframe mode's: seen through)\n \tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED\n \tm.vertex_color_use_as_albedo = true\n \tm.vertex_color_is_srgb = true   # (the colours as picked - else read as linear: the saturated green came out pastel)",
+      "added": 5,
+      "removed": 2,
+      "title": "func _occ_build",
+      "note": "+5 -2 lines."
+     },
+     {
+      "diff": "@@ -359,7 +396,7 @@ func _occ_prune\n \tvar root := _occ_root() if ed and ed.view else null\n \tif root == null:\n \t\treturn\n-\tvar off := not occlude_on()\n+\tvar off := not occlude_on() and not _xray()\n \tfor c in root.get_children():\n \t\tif off or not keep.has(int(str(c.name).trim_prefix(\"o\"))):\n \t\t\troot.remove_child(c)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _occ_prune",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 56,
+    "removed": 19
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Viewport view modes: Rendered, Solid, Wireframe.",
+    "hunks": [
+     {
+      "diff": "@@ -25,7 +25,7 @@ ## Merge & delete's order \n \t[\"Rig\", [\"T-pose\", \"Hide weapons\", \"Show weapons\", \"Auto-bind\", \"Bind to bone\", \"Unbind\", \"ECurve object from bone\", \"ECurve objects from\"]],\n \t[\"Object\", [\"Rename\", \"Hide / show\", \"Revert\"]],\n \t[\"Asset\", [\"Edit asset\", \"Target\", \"Capture mouse\"]],\n-\t[\"View\", [\"Frame\", \"Front view\", \"Side view\", \"Top view\", \"Perspective / orthographic\", \"Wireframe\", \"Hide edges\", \"Show triangles\", \"Show faces\"]],\n+\t[\"View\", [\"Frame\", \"Front view\", \"Side view\", \"Top view\", \"Perspective / orthographic\", \"Rendered\", \"Solid\", \"Wireframe\", \"Hide edges\", \"Show triangles\", \"Show faces\"]],\n ]\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## Merge & delete's order",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -192,7 +192,10 @@ static func groups\n \t\t_it(\"m_side\", \"Side view\", \"ec_view_side\", \"From the right side.\", Callable(ed.get(\"view\"), \"set_view\").bind(\"side\"), true),\n \t\t_it(\"m_top\", \"Top view\", \"ec_view_top\", \"From above.\", Callable(ed.get(\"view\"), \"set_view\").bind(\"top\"), true),\n \t\t_it(\"m_ortho\", \"Perspective / orthographic\", \"ec_ortho\", \"Flat or in perspective.\", Callable(load(PATH), \"_toggle_ortho\").bind(ed), true),\n-\t\t(_m(ed, \"m_cv_wire\", \"Wireframe\", \"ec_wire\", \"The mesh's lines drawn over the model (lit when on).\", \"toggle_wire\") + [bool(ed.call(\"wire_on\"))]) if ed.has_method(\"wire_on\") and ed.has_method(\"toggle_wire\") else [],\n+\t\t_view_mode_item(ed, \"visible\", \"Rendered view\", \"rendered\", \"The model with its materials and lights (lit when on).\"),\n+\t\t_view_mode_item(ed, \"m_cv_ol_solid\", \"Solid view\", \"solid\", \"The model's shape alone: white surfaces under the lights (lit when on).\"),\n+\t\t_view_mode_item(ed, \"m_cv_wire\", \"Wireframe view\", \"wireframe\", \"Only the mesh's lines, seen through - no surfaces (lit when on).\"),\n+\t\t(_m(ed, \"m_cv_wire\", \"Wireframe on top\", \"ec_wire\", \"The mesh's lines drawn over the model (lit when on).\", \"toggle_wire\") + [bool(ed.get_meta(\"wire_on\", false))]) if ed.has_method(\"wire_on\") and ed.has_method(\"toggle_wire\") else [],\n \t\t(_it(\"m_cv_wire\", \"Hide edges behind the geometry\", \"\", \"Edit mode's edges and vertices hidden where the geometry covers them (lit when on); off - drawn over everything.\",\n \t\t\tCallable(ct, \"set_occlude\").bind(not bool(ct.call(\"occlude_on\"))), true) + [bool(ct.call(\"occlude_on\"))]) if ct != null and ct.has_method(\"occlude_on\") else [],\n \t])",
+      "added": 4,
+      "removed": 1,
+      "title": "static func groups",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -255,6 +258,28 @@ static func _toggle_shown\n \t\tif ed.has_method(\"_fill_parts\"):\n \t\t\ted.call(\"_fill_parts\")\n \t\ted.get(\"view\").call(\"request\")\n+\n+\n+## A viewport shading mode's item (lit when it's the one on); none without a view that has them.\n+static func _view_mode_item(ed: Control, icon: String, name: String, mode: String, tip: String) -> Array:\n+\tvar v: Object = ed.get(\"view\")\n+\tif v == null or not v.has_method(\"set_view_mode\"):\n+\t\treturn []\n+\treturn _it(icon, name, \"\", tip, Callable(load(PATH), \"_set_view_mode\").bind(ed, mode), true) + [str(v.call(\"view_mode\")) == mode]\n+\n+\n+## The viewport's shading set, and Edit mode's cage drawn again for it (the wireframe mode's is see-through).\n+static func _set_view_mode(ed: Control, mode: String) -> void:\n+\ted.get(\"view\").call(\"set_view_mode\", mode)\n+\tvar ct: Object = ed.get(\"curve_tools\")\n+\tif ct != null:\n+\t\tif ct.has_method(\"_occ_prune\"):\n+\t\t\tct.call(\"_occ_prune\", {})   # (the cage's hidden-behind overlays made again as the mode wants)\n+\t\tvar l: Variant = ct.get(\"layer\")\n+\t\tif l is CanvasItem:\n+\t\t\t(l as CanvasItem).queue_redraw()\n+\tif ed.has_method(\"_say\"):\n+\t\ted.call(\"_say\", \"View: %s.\" % mode)\n \n \n static func _toggle_ortho(ed: Control) -> void:",
+      "added": 22,
+      "removed": 0,
+      "title": "static func _toggle_shown",
+      "note": "+22 -0 lines."
+     }
+    ],
+    "added": 27,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/mesh/mesh_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's view lit from every side; Viewport view modes: Rendered, Solid, Wireframe.",
+    "hunks": [
+     {
+      "diff": "@@ -152,6 +152,7 @@ func _build_world\n \trim.rotation_degrees = Vector3(-10, 200, 0)\n \trim.light_energy = 0.6\n \tsv.add_child(rim)\n+\t_light_all_round(sv)\n \tcam = Camera3D.new()\n \tcam.near = 0.01\n \tcam.far = 500.0",
+      "added": 1,
+      "removed": 0,
+      "title": "func _build_world",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -329,8 +330,131 @@ static func ground_material\n \treturn _ground_mat\n \n \n+const LIT_V := 1   # (the all-round lighting's version: a view made before it is lit again - live, 2026-12-12)\n+\n+\n+## The model seen from every side (the user, 2026-12-12: \"too dark in the bottom to see it\"): an even ambient light mixed\n+## into the sky's (whose ground half is near black), the sky's ground lighter, a soft light from below. Static: on a\n+## view being made and on one already open (request() - its meta \"lit\").\n+static func _light_all_round(v: SubViewport) -> void:\n+\tfor c in v.get_children():\n+\t\tif c is WorldEnvironment and (c as WorldEnvironment).environment:\n+\t\t\tvar env: Environment = (c as WorldEnvironment).environment\n+\t\t\tenv.ambient_light_source = Environment.AMBIENT_SOURCE_SKY\n+\t\t\tenv.ambient_light_color = Color(0.58, 0.6, 0.66)\n+\t\t\tenv.ambient_light_sky_contribution = 0.45   # (the rest the even colour: the same from every side)\n+\t\t\tenv.ambient_light_energy = 1.0\n+\t\t\tif env.sky and env.sky.sky_material is ProceduralSkyMaterial:\n+\t\t\t\tvar sm: ProceduralSkyMaterial = env.sky.sky_material\n+\t\t\t\tsm.ground_bottom_color = Color(0.22, 0.22, 0.24)\n+\t\t\t\tsm.ground_horizon_color = Color(0.34, 0.32, 0.3)\n+\tvar under := v.get_node_or_null(\"Under\") as DirectionalLight3D\n+\tif under == null:\n+\t\tunder = DirectionalLight3D.new()\n+\t\tunder.name = \"Under\"\n+\t\tv.add_child(under)\n+\tunder.rotation_degrees = Vector3(70, 30, 0)   # (from below, a little aside: up the bottom)\n+\tunder.light_energy = 0.35\n+\tunder.light_color = Color(0.85, 0.88, 0.95)\n+\tunder.shadow_enabled = false\n+\tv.set_meta(\"lit\", LIT_V)\n+\n+\n+## The viewport's shading (the right-click menu's View): \"rendered\" - the materials and lights; \"solid\" - white\n+## surfaces under the same lights; \"wireframe\" - only the mesh's quad lines, seen through (the surfaces hidden\n+## from the camera). Kept in a meta on the SubViewport (hot reload safe).\n+const WIRE_ONLY := 1 << 19   # (the render layer the overlays and the grid also draw on: the wireframe mode's camera sees only it)\n+\n+\n+func view_mode() -> String:\n+\treturn str(sv.get_meta(\"view_mode\", \"rendered\")) if sv else \"rendered\"\n+\n+\n+func set_view_mode(mode: String) -> void:\n+\tif sv == null:\n+\t\treturn\n+\tsv.set_meta(\"view_mode\", mode)\n+\t_apply_view_mode()\n+\trequest()\n+\n+\n+func _apply_view_mode() -> void:\n+\tvar mode := view_mode()\n+\tif sv.debug_draw != Viewport.DEBUG_DRAW_DISABLED:\n+\t\tsv.debug_draw = Viewport.DEBUG_DRAW_DISABLED   # (solid isn't the lighting debug draw: it would whiten the cage and overlays too)\n+\tif cam:\n+\t\tvar cm := WIRE_ONLY if mode != \"rendered\" else 0xFFFFF\n+\t\tif cam.cull_mask != cm:\n+\t\t\tcam.cull_mask = cm\n+\tvar gr := sv.get_node_or_null(\"Ground\") as Node3D\n+\tif gr and gr.has_meta(\"solid_hid\"):   # (an older version hid it in solid)\n+\t\tgr.remove_meta(\"solid_hid\")\n+\t\tgr.visible = true\n+\tif mode != \"rendered\":   # (everything but the model - overlays, the grid, Edit mode's cage - joined to the layer the camera sees)\n+\t\tfor c in sv.find_children(\"*\", \"VisualInstance3D\", true, false):\n+\t\t\tif world and (c == world or world.is_ancestor_of(c)):\n+\t\t\t\tcontinue\n+\t\t\tvar vi := c as VisualInstance3D\n+\t\t\tvar want := not (mode == \"wireframe\" and vi.name == \"Ground\")\n+\t\t\tif want and not (vi.layers & WIRE_ONLY):\n+\t\t\t\tvi.layers |= WIRE_ONLY\n+\t\t\telif not want and (vi.layers & WIRE_ONLY):\n+\t\t\t\tvi.layers &= ~WIRE_ONLY\n+\t_solid_copies(mode == \"solid\")\n+\n+\n+## Solid mode's model: a plain white copy of each visible part (sharing its mesh; its place and selection outline\n+## followed) on the layer the camera sees - the parts themselves and their materials untouched.\n+func _solid_copies(on: bool) -> void:\n+\tvar holder := sv.get_node_or_null(\"SolidCopies\") as Node3D\n+\tif not on:\n+\t\tif holder:\n+\t\t\tholder.queue_free()\n+\t\t\tholder.name = \"SolidCopiesGone\"\n+\t\treturn\n+\tif holder == null:\n+\t\tholder = Node3D.new()\n+\t\tholder.name = \"SolidCopies\"\n+\t\tsv.add_child(holder)\n+\tvar mat: StandardMaterial3D = holder.get_meta(\"mat\") if holder.has_meta(\"mat\") else null\n+\tif mat == null:\n+\t\tmat = StandardMaterial3D.new()\n+\t\tmat.albedo_color = Color(0.78, 0.78, 0.8)\n+\t\tmat.roughness = 0.65\n+\t\tmat.cull_mode = BaseMaterial3D.CULL_DISABLED\n+\t\tholder.set_meta(\"mat\", mat)\n+\tvar keep := {}\n+\tif world:\n+\t\tfor p in world.find_children(\"*\", \"MeshInstance3D\", true, false):\n+\t\t\tvar mi := p as MeshInstance3D\n+\t\t\tif mi.mesh == null or not mi.is_visible_in_tree():\n+\t\t\t\tcontinue\n+\t\t\tvar k := \"c%d\" % mi.get_instance_id()\n+\t\t\tkeep[k] = true\n+\t\t\tvar c := holder.get_node_or_null(k) as MeshInstance3D\n+\t\t\tif c == null:\n+\t\t\t\tc = MeshInstance3D.new()\n+\t\t\t\tc.name = k\n+\t\t\t\tc.layers = WIRE_ONLY\n+\t\t\t\tc.material_override = mat\n+\t\t\t\tholder.add_child(c)\n+\t\t\tif c.mesh != mi.mesh:\n+\t\t\t\tc.mesh = mi.mesh\n+\t\t\tif c.global_transform != mi.global_transform:\n+\t\t\t\tc.global_transform = mi.global_transform\n+\t\t\tif c.material_overlay != mi.material_overlay:\n+\t\t\t\tc.material_overlay = mi.material_overlay   # (the selection's outline)\n+\tfor c in holder.get_children():\n+\t\tif not keep.has(str(c.name)):\n+\t\t\tc.queue_free()\n+\n+\n ## Draw a frame (the scene changed).\n func request() -> void:\n+\tif sv and int(sv.get_meta(\"lit\", 0)) != LIT_V:\n+\t\t_light_all_round(sv)\n+\tif sv and sv.has_meta(\"view_mode\"):\n+\t\t_apply_view_mode()\n \tif not _off and sv:\n \t\tsv.render_target_update_mode = SubViewport.UPDATE_ONCE\n \tqueue_redraw()",
+      "added": 123,
+      "removed": 0,
+      "title": "static func ground_material",
+      "note": "+123 -0 lines."
+     }
+    ],
+    "added": 124,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_screen.gd",
+    "kind": "modified",
+    "explanation": "Changed: Viewport view modes: Rendered, Solid, Wireframe.",
+    "hunks": [
+     {
+      "diff": "@@ -438,7 +438,7 @@ func _preview_button\n \n \n func _wire_button() -> Button:\n-\tvar b := _small(\"Wireframe\", EditorIcons.tip(\"Wireframe\", Keybinds.ref(\"ec_wire\"), \"The ECurve objects' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\\nor folded patch at a glance. Edges behind a surface stay hidden.\"), toggle_wire)\n+\tvar b := _small(\"Wireframe on top\", EditorIcons.tip(\"Wireframe on top\", Keybinds.ref(\"ec_wire\"), \"The ECurve objects' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\\nor folded patch at a glance. Edges behind a surface stay hidden.\"), toggle_wire)\n \tb.name = \"Wireframe\"\n \tb.toggle_mode = true\n \tb.button_pressed = wire_on()",
+      "added": 1,
+      "removed": 1,
+      "title": "func _preview_button",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -475,17 +475,17 @@ func _ensure_wire_button\n \n ## The wireframe over the parts on (a meta - hot reload safe).\n func wire_on() -> bool:\n-\treturn bool(get_meta(\"wire_on\", false))\n+\treturn bool(get_meta(\"wire_on\", false)) or (view != null and view.has_method(\"view_mode\") and str(view.call(\"view_mode\")) == \"wireframe\")   # (the viewport's wireframe mode draws only it)\n \n \n func toggle_wire() -> void:\n-\tset_meta(\"wire_on\", not wire_on())\n+\tset_meta(\"wire_on\", not bool(get_meta(\"wire_on\", false)))\n \tvar b = _tool_btn(\"Wireframe\")\n \tif b is Button:\n \t\t(b as Button).set_pressed_no_signal(wire_on())\n \tset_meta(\"wire_sig\", 0)\n \tupdate_wire()\n-\t_say(\"Wireframe \" + (\"on\" if wire_on() else \"off\") + \".\")\n+\t_say(\"Wireframe on top \" + (\"on\" if bool(get_meta(\"wire_on\", false)) else \"off\") + \".\")\n \n \n ## (each frame, cheap) The wireframe drawn again when a part, its mesh or its place changed.",
+      "added": 3,
+      "removed": 3,
+      "title": "func _ensure_wire_button",
+      "note": "+3 -3 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's view lit from every side.",
+    "hunks": [
+     {
+      "diff": "@@ -767,6 +767,8 @@ func _load_bar\n \t\t\t\tif secs * 1000.0 - told >= 300.0:   # (the main thread's own work - the scene's objects made, the pieces placed)\n \t\t\t\t\tfin.append(_step_line([\"Putting it in the scene\", secs * 1000.0 - told]))\n \t\t\t\t_bar_lines(box, fin)\n+\t\t\t\tif model and model.ed and model.ed.has_method(\"show_stats\"):\n+\t\t\t\t\tmodel.ed.show_stats()   # (the view's counts: the scene's objects as they are now in, 2026-12-12)\n \t\t\t\tvar bar0: ProgressBar = box.get_node(\"Inner/Col/Row/Bar\")\n \t\t\t\tbar0.indeterminate = false\n \t\t\t\tbar0.max_value = 1.0",
+      "added": 2,
+      "removed": 0,
+      "title": "func _load_bar",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_adapters_world.gd",
+    "kind": "modified",
+    "explanation": "Changed: Clean quads when Morpheas opens a look made of triangles; Sea ships open as their own cages.",
+    "hunks": [
+     {
+      "diff": "@@ -1647,6 +1647,16 @@ static func _sea_ship\n \t\tsf.append(e)\n \t\ttris += (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3\n \tvar deck: Dictionary = d[\"deck\"]\n+\tvar PE: GDScript = load(\"res://scripts/world/models/props_ec.gd\")\n+\tvar rc: Dictionary = d.get(\"recs\", {})\n+\tif MorpheasAdapters.cage_wanted() and PE.is_rec(rc.get(\"hull\")):   # (the cages the look laid - its own quads, not its mesh's)\n+\t\tvar ents: Array = [[\"body\", \"Hull\", rc[\"hull\"]], [\"part:sail\", \"Sail\", rc[\"sail\" if str(c[\"params\"].get(\"sail\", \"set\")) == \"set\" else \"furled\"]],\n+\t\t\t[\"part:lamps\", \"Lanterns\", rc[\"lamps\"]]]\n+\t\tfor k in (rc.get(\"oars\", []) as Array).size():\n+\t\t\tents.append([\"part:oars_\" + [\"port\", \"starboard\"][k], \"Oars \" + [\"port\", \"starboard\"][k], rc[\"oars\"][k]])\n+\t\tvar em: Dictionary = PE.model(\"sea_ship_\" + kind, ents)\n+\t\tif not (em.get(\"layers\", []) as Array).is_empty():\n+\t\t\treturn {\"model\": em, \"size\": float(deck[\"len\"]) * 0.7, \"note\": \"%s: %.0f m (waterline at 0)\" % [kind, float(deck[\"len\"])]}\n \tif MorpheasAdapters.cage_wanted():\n \t\tvar tm := _cages_of(sf, \"sea_ship_\" + kind)\n \t\tif not tm.is_empty():",
+      "added": 10,
+      "removed": 0,
+      "title": "static func _sea_ship",
+      "note": "+10 -0 lines."
+     },
+     {
+      "diff": "@@ -1781,19 +1791,38 @@ static func _cages_of\n \t\t\t\tfor i in ns.size():\n \t\t\t\t\tns[i] = (nb * ns[i]).normalized()\n \t\t\t\ta[Mesh.ARRAY_NORMAL] = ns\n+\t\tvar weld := PackedInt32Array()\n \t\tif a[Mesh.ARRAY_INDEX] == null:\n \t\t\tvar ix := PackedInt32Array()\n \t\t\tfor i in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():\n \t\t\t\tix.append(i)\n \t\t\ta[Mesh.ARRAY_INDEX] = ix\n+\t\t\tweld = _weld_of(a[Mesh.ARRAY_VERTEX])   # (each triangle its own corners: paired into quads by place, 2026-12-11)\n \t\tvar lid := str(f.get(\"layer\", f.get(\"part\", nm))).validate_node_name().replace(\"#\", \"_\")\n \t\tvar oid := \"%s.%d\" % [nm.validate_node_name(), seen[nm]] if int(seen[nm]) > 1 else nm.validate_node_name()\n \t\tvar o := {\"name\": oid, \"threads\": false, \"game\": false, \"layer_of\": func(_p: String) -> String: return \"part:\" + lid,\n \t\t\t\"object_of\": func(_p: String) -> String: return oid}\n \t\tif mat_of.is_valid():\n \t\t\to[\"mat_of\"] = mat_of\n+\t\tif not weld.is_empty():\n+\t\t\to[\"weld\"] = weld\n \t\tobjs.append_array((TE.cages(a, [], o) as Dictionary)[\"objects\"])\n \treturn TE.call(\"model\", objs, name) if not objs.is_empty() else {}\n+\n+\n+## Each vertex of `vs` -> the id of its place (welded on a 0.1 mm grid): a non-indexed mesh's shared corners found.\n+static func _weld_of(vs: PackedVector3Array) -> PackedInt32Array:\n+\tvar ids := {}\n+\tvar w := PackedInt32Array()\n+\tw.resize(vs.size())\n+\tfor i in vs.size():\n+\t\tvar k := Vector3i((vs[i] * 1e4).round())\n+\t\tvar id: int = ids.get(k, -1)\n+\t\tif id < 0:\n+\t\t\tid = ids.size()\n+\t\t\tids[k] = id\n+\t\tw[i] = id\n+\treturn w\n \n \n ## Surfaces `sf` joined into one a key `key` (Callable(surface) -> name) gives: their arrays appended (vertices, normals, colours, indices).",
+      "added": 19,
+      "removed": 0,
+      "title": "static func _cages_of",
+      "note": "+19 -0 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_code.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas builds the look's file as it is on disk.",
+    "hunks": [
+     {
+      "diff": "@@ -342,7 +342,15 @@ func edit\n \n \n func text_of(path: String) -> String:\n-\treturn (docs[path] as Doc).edit.text if docs.has(path) else FileAccess.get_file_as_string(EditTarget.read_path(path))\n+\tif not docs.has(path):\n+\t\treturn FileAccess.get_file_as_string(EditTarget.read_path(path))\n+\tvar d: Doc = docs[path]\n+\tif d.edit.text == d.saved_text:   # (unedited here: the file as it's now on disk - edited outside the game since it\n+\t\tvar disk := FileAccess.get_file_as_string(EditTarget.read_path(path))   # was opened, 2026-12-11; the main thread's)\n+\t\tif disk != \"\" and disk != d.saved_text:\n+\t\t\td.saved_text = disk\n+\t\t\td.edit.text = disk\n+\treturn d.edit.text\n \n \n func is_dirty(path: String) -> bool:",
+      "added": 9,
+      "removed": 1,
+      "title": "func edit",
+      "note": "+9 -1 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_preview_warm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Asset browser previews of ECurve looks.",
+    "hunks": [
+     {
+      "diff": "@@ -18,7 +18,7 @@ ##   w.icon\n const NAME := \"AssetPreviews\"\n const LOG := \"user://cache/previews.log\"\n const MeshThumbs := preload(\"res://scripts/editor/mesh/mesh_thumbs.gd\")\n-const NONE := \".none2\"     # the \"nothing to picture\" marker's ending - raised when markers were written by a build that failed (2: primitive meshes)\n+const NONE := \".none3\"     # the \"nothing to picture\" marker's ending - raised when markers were written by a build that failed (2: primitive meshes; 3: ECurve-model looks, 2026-12-11)\n const MAKERS := 2          # turntables drawn at once: one builds (a worker) while the other's drawn - the builds take turns\n                            # anyway (MorpheasBuild.lock): two workers at the most, the machine left free\n const ICON := 96           # the pictures kept in memory (the browser's icons are 88 px)",
+      "added": 1,
+      "removed": 1,
+      "title": "##   w.icon",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_thumbs.gd",
+    "kind": "modified",
+    "explanation": "Changed: Asset browser previews of ECurve looks.",
+    "hunks": [
+     {
+      "diff": "@@ -178,6 +178,11 @@ static func make\n \t\troot.add_child(mi)\n \tif r.get(\"node\") is Node3D:\n \t\troot.add_child(r[\"node\"])\n+\tvar ecm: Variant = r.get(\"model\")\n+\tif ecm is Dictionary and str((ecm as Dictionary).get(\"format\", \"\")) == \"ecm\":   # (a look ported to ECurve objects: its\n+\t\tvar MECM: Script = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\")   # model is the build - meshed here, laid\n+\t\tvar e := str(ctx[\"emp\"])                                                 # out as the viewport lays it, 2026-12-11)\n+\t\tMECM.build(root, ecm, MECM.premesh(ecm), e if e != \"\" else \"minoa\")\n \tif root.get_child_count() == 0:\n \t\troot.free()\n \t\treturn null",
+      "added": 5,
+      "removed": 0,
+      "title": "static func make",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/town_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed: Clean quads when Morpheas opens a look made of triangles.",
+    "hunks": [
+     {
+      "diff": "@@ -199,7 +199,12 @@ static func record\n \t\t\tvar ha := ka == k0 or ka == k1 or ka == k2\n \t\t\tvar hb := kb == k0 or kb == k1 or kb == k2\n \t\t\tvar hc := kc == k0 or kc == k1 or kc == k2\n-\t\t\tif int(ha) + int(hb) + int(hc) == 2:\n+\t\t\tvar pair := int(ha) + int(hb) + int(hc) == 2\n+\t\t\tif pair and has_w:   # (joined by place, not by index: only two halves of one face - never over a crease)\n+\t\t\t\tvar nt1 := (V[b] - V[a]).cross(V[c] - V[a])\n+\t\t\t\tvar nt2 := (V[x1] - V[x0]).cross(V[x2] - V[x0])\n+\t\t\t\tpair = nt1.length_squared() > 0.0 and nt2.length_squared() > 0.0 and nt1.normalized().dot(nt2.normalized()) > 0.9\n+\t\t\tif pair:\n \t\t\t\tvar other := x0\n \t\t\t\tif k0 == ka or k0 == kb or k0 == kc:\n \t\t\t\t\tother = x1 if not (k1 == ka or k1 == kb or k1 == kc) else x2",
+      "added": 6,
+      "removed": 1,
+      "title": "static func record",
+      "note": "+6 -1 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/looks/sea_ship_look.gd",
+    "kind": "modified",
+    "explanation": "Changed: The sea ships' bulwarks face the deck; Sea ships open as their own cages; Sea ships: a third of the faces, curved and smooth.",
+    "hunks": [
+     {
+      "diff": "@@ -31,9 +31,9 @@ ## the sail's width and drop, the gangway's place \n \t\"barge\": {\"len\": 10.5, \"beam\": 2.6, \"draft\": 0.45, \"deck\": 0.3, \"rail\": 0.28, \"rise_bow\": 0.3, \"rise_stern\": 0.25, \"full\": 0.42,\n \t\t\"mast_z\": 0.0, \"mast_h\": 0.0, \"sail_w\": 0.0, \"sail_h\": 0.0, \"gang_z\": 0.0, \"oars\": 4},\n }\n-const SECTIONS := 28             # along the hull\n-const ROUND := 9                 # round the bilge (a side), keel to the waterline\n-const UPPER := 3                 # up the topsides, the waterline to the sheer\n+const SECTIONS := 10             # along the hull - few: the cage's edges are curves through them (2026-12-11, was 28)\n+const ROUND := 3                 # round the bilge (a side), keel to the waterline - few: the cage's edges curve (2026-12-11, was 9)\n+const UPPER_T := [0.68, 1.0]     # up the topsides, the waterline to the sheer: each ring's share of the way (the last row the wale)\n const RAIL_W := 0.14             # m: the bulwark's thickness\n \n ",
+      "added": 3,
+      "removed": 3,
+      "title": "## the sail's width and drop, the gangway's place",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -64,22 +64,27 @@ static func make\n \t\t_sail(sail, furled, K, kind)\n \t_fittings(m, lamps, K, kind, deck, rng)\n \tvar oars: Array = []\n+\tvar oar_recs: Array = []\n \tif int(K[\"oars\"]) > 0:\n \t\tfor side: float in [-1.0, 1.0]:\n \t\t\tvar om := _mesher()\n \t\t\t_oars(om, K, side)\n \t\t\toars.append(om.arrays())\n+\t\t\toar_recs.append(om)\n \tdeck[\"kind\"] = kind\n \tdeck[\"len\"] = K[\"len\"]\n \tdeck[\"beam\"] = K[\"beam\"]\n \tdeck[\"draft\"] = K[\"draft\"]\n \tdeck[\"mast\"] = Vector3(0, float(K[\"deck\"]) + float(K[\"mast_h\"]), float(K[\"mast_z\"]))\n-\treturn {\"hull\": m.arrays(), \"sail\": sail.arrays(), \"furled\": furled.arrays(), \"lamps\": lamps.arrays(), \"oars\": oars, \"deck\": deck}\n+\treturn {\"hull\": m.arrays(), \"sail\": sail.arrays(), \"furled\": furled.arrays(), \"lamps\": lamps.arrays(), \"oars\": oars, \"deck\": deck,\n+\t\t\"recs\": {\"hull\": m, \"sail\": sail, \"furled\": furled, \"lamps\": lamps, \"oars\": oar_recs}}   # (the quad cages as laid - Morpheas's model)\n \n \n ## A mesher: a spline-cage recorder (ShipKit.ec_rec) - the same arrays out, made of quad cages.\n static func _mesher() -> EmpireKit.Mesher:\n-\treturn ShipKit.ec_rec()\n+\tvar r := ShipKit.ec_rec()\n+\tr.set_meta(\"ring\", 4)   # (round things in 4 arcs: the fewest edges a circle needs - 2026-12-11)\n+\treturn r\n \n \n # --- The hull ------------------------------------------------------------------------------",
+      "added": 7,
+      "removed": 2,
+      "title": "static func make",
+      "note": "+7 -2 lines."
+     },
+     {
+      "diff": "@@ -116,8 +121,7 @@ static func _hull\n \t\tfor j in ROUND + 1:\n \t\t\tvar a := float(j) / ROUND * PI * 0.5\n \t\t\tring.append(Vector3(maxf(w * pow(sin(a), 0.75), 0.02 if j > 0 else 0.0), -d * pow(cos(a), 1.25), z))\n-\t\tfor j in range(1, UPPER + 1):\n-\t\t\tvar t := float(j) / UPPER\n+\t\tfor t: float in UPPER_T:\n \t\t\tring.append(Vector3(w * (1.0 + 0.07 * t), top * t, z))\n \t\trings.append(ring)\n \tvar J: int = (rings[0] as Array).size()",
+      "added": 1,
+      "removed": 2,
+      "title": "static func _hull",
+      "note": "+1 -2 lines."
+     },
+     {
+      "diff": "@@ -127,6 +131,8 @@ static func _hull\n \t\t\tvar p: Vector3 = rings[clampi(i, 0, SECTIONS)][clampi(j, 0, J - 1)]\n \t\t\treturn Vector3(p.x * side, p.y, p.z)\n \t\tvar N := func(i: int, j: int) -> Vector3:\n+\t\t\tif j == 0:\n+\t\t\t\treturn Vector3.DOWN   # (the keel: both sides' one normal - smooth across, no crease)\n \t\t\tvar du: Vector3 = P.call(i + 1, j) - P.call(i - 1, j)\n \t\t\tvar dv: Vector3 = P.call(i, j + 1) - P.call(i, j - 1)\n \t\t\tvar n := du.cross(dv)",
+      "added": 2,
+      "removed": 0,
+      "title": "static func _hull",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -145,6 +151,17 @@ static func _hull\n \t\t\t\tif j == wl_j - 1 and absf(float(i) / SECTIONS - 0.5) < 0.36:\n \t\t\t\t\tzone = EmpireKit.IRON\n \t\t\t\tm.quad_n(P.call(i, j), P.call(i + 1, j), P.call(i + 1, j + 1), P.call(i, j + 1), N.call(i, j), N.call(i + 1, j), N.call(i + 1, j + 1), N.call(i, j + 1), zone)\n+\t\tif m.has_method(\"_curve\"):   # (a cage: its skin's edges curves through the grid - Catmull-Rom along and round - not\n+\t\t\tvar o: Dictionary = m.call(\"_obj\")   # straight lines between the points; no creases - 2026-12-12)\n+\t\t\to[\"smooth\"] = true\n+\t\t\tvar Q := func(i: int, j: int) -> Vector3:\n+\t\t\t\treturn P.call(i, j) if i >= 0 and i <= SECTIONS and j >= 0 and j < J else Vector3.INF\n+\t\t\tfor i in SECTIONS + 1:\n+\t\t\t\tfor j in J:\n+\t\t\t\t\tif i < SECTIONS:\n+\t\t\t\t\t\tm.call(\"_curve\", o, P.call(i, j), P.call(i + 1, j), Q.call(i - 1, j), Q.call(i + 2, j))\n+\t\t\t\t\tif j < J - 1:\n+\t\t\t\t\t\tm.call(\"_curve\", o, P.call(i, j), P.call(i, j + 1), Q.call(i, j - 1), Q.call(i, j + 2))\n \t# The deck: flat at its height, from where the hull's that wide to where it narrows away.\n \tvar dy := float(K[\"deck\"])\n \tvar half_tab: Array = []",
+      "added": 11,
+      "removed": 0,
+      "title": "static func _hull",
+      "note": "+11 -0 lines."
+     },
+     {
+      "diff": "@@ -169,7 +186,7 @@ static func _hull\n \t\tvar z := float(half_tab[e][0])\n \t\tvar w := float(half_tab[e][1])\n \t\tvar out := -1.0 if e == i0 else 1.0\n-\t\tm.quad(Vector3(-w, dy, z), Vector3(w, dy, z), Vector3(w, sheer(K, float(e) / SECTIONS) - 0.05, z), Vector3(-w, sheer(K, float(e) / SECTIONS) - 0.05, z), EmpireKit.WOOD, Vector3(0, dy + 0.5, z - out))\n+\t\tm.quad(Vector3(-w, dy, z), Vector3(w, dy, z), Vector3(w, sheer(K, float(e) / SECTIONS) - 0.05, z), Vector3(-w, sheer(K, float(e) / SECTIONS) - 0.05, z), EmpireKit.WOOD, Vector3(0, dy + 0.5, z + out))   # (facing the deck: behind it the hull's end)\n \t# The bulwark's inside (wood, its own skin a rail's thickness in) and the cap rail over both.\n \tfor side: float in [1.0, -1.0]:\n \t\tfor i in range(i0, i1):",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _hull",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -181,7 +198,7 @@ static func _hull\n \t\t\tvar wb := float(half_tab[i + 1][1]) * side\n \t\t\tvar ta := sheer(K, ua)\n \t\t\tvar tb := sheer(K, ub)\n-\t\t\tm.quad(Vector3(wa, dy, za), Vector3(wb, dy, zb), Vector3(wb, tb, zb), Vector3(wa, ta, za), EmpireKit.WOOD, Vector3(0, dy + 0.5, (za + zb) * 0.5))\n+\t\t\tm.quad(Vector3(wa, dy, za), Vector3(wb, dy, zb), Vector3(wb, tb, zb), Vector3(wa, ta, za), EmpireKit.WOOD, Vector3(side * 100.0, dy + 0.5, (za + zb) * 0.5))   # (facing the deck: behind it the planking)\n \t\t\tvar oa := _beam_at(rings[i], ta) * side\n \t\t\tvar ob := _beam_at(rings[i + 1], tb) * side\n \t\t\tm.quad(Vector3(wa, ta, za), Vector3(wb, tb, zb), Vector3(ob, tb, zb), Vector3(oa, ta, za), EmpireKit.WOOD, Vector3(0, ta - 1.0, (za + zb) * 0.5))",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _hull",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -224,10 +241,68 @@ # --- Stem, stern, ornaments -------------------------------\n # --- Stem, stern, ornaments ----------------------------------------------------------------\n \n static func _curve(m: EmpireKit.Mesher, pts: Array, r0: float, r1: float, zone: int) -> void:\n+\tif m.has_method(\"_arcs\"):\n+\t\tvar rs: Array = []\n+\t\tfor k in pts.size():\n+\t\t\trs.append(lerpf(r0, r1, float(k) / (pts.size() - 1)))\n+\t\t_tube(m, pts, rs, [zone])\n+\t\treturn\n \tfor k in pts.size() - 1:\n \t\tvar t0 := float(k) / (pts.size() - 1)\n \t\tvar t1 := float(k + 1) / (pts.size() - 1)\n \t\tm.cyl(pts[k], pts[k + 1], lerpf(r0, r1, t0), lerpf(r0, r1, t1), zone, 8, k == 0 or k == pts.size() - 2)\n+\n+\n+## (A cage) One smooth tube through `pts` (radius `rs[k]` at each): rings of the recorder's count, their edges arcs, the\n+## edges along curves through the rings (Catmull-Rom), its ends capped - one welded piece, no creases at its joints.\n+## `zones`: each band's (the last repeats).\n+static func _tube(m: EmpireKit.Mesher, pts: Array, rs: Array, zones: Array) -> void:\n+\tvar n := int(m.get_meta(\"ring\", 8))\n+\tvar cnt := pts.size()\n+\tif cnt < 2:\n+\t\treturn\n+\tm.call(\"ec_group\")\n+\tvar tans: Array = []\n+\tfor k in cnt:\n+\t\ttans.append(((pts[mini(k + 1, cnt - 1)] as Vector3) - pts[maxi(k - 1, 0)]).normalized())\n+\tvar t0: Vector3 = tans[0]\n+\tvar side := t0.cross(Vector3.UP if absf(t0.y) < 0.9 else Vector3.RIGHT).normalized()\n+\tvar rings: Array = []\n+\tvar norms: Array = []\n+\tvar frames: Array = []\n+\tfor k in cnt:\n+\t\tvar t: Vector3 = tans[k]\n+\t\tside = (side - t * side.dot(t)).normalized()   # (carried along: no twist)\n+\t\tvar up := t.cross(side)\n+\t\tvar ds: float = ((pts[mini(k + 1, cnt - 1)] as Vector3) - pts[maxi(k - 1, 0)]).length()\n+\t\tvar dr := float(rs[mini(k + 1, cnt - 1)]) - float(rs[maxi(k - 1, 0)])\n+\t\tvar ring: Array = []\n+\t\tvar nr: Array = []\n+\t\tfor i in n:\n+\t\t\tvar a := TAU * i / n\n+\t\t\tvar dd := side * cos(a) + up * sin(a)\n+\t\t\tring.append((pts[k] as Vector3) + dd * float(rs[k]))\n+\t\t\tnr.append((dd * ds - t * dr).normalized())\n+\t\trings.append(ring)\n+\t\tnorms.append(nr)\n+\t\tframes.append([side, up])\n+\tfor k in cnt - 1:\n+\t\tvar zone: int = zones[mini(k, zones.size() - 1)]\n+\t\tfor i in n:\n+\t\t\tvar j := (i + 1) % n\n+\t\t\tm.quad_n(rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i], norms[k][i], norms[k][j], norms[k + 1][j], norms[k + 1][i], zone)\n+\tif float(rs[0]) > 1e-5:\n+\t\tm.call(\"ec_cap\", rings[0], zones[0], -(tans[0] as Vector3))\n+\tif float(rs[cnt - 1]) > 1e-5:\n+\t\tm.call(\"ec_cap\", rings[cnt - 1], zones[zones.size() - 1], tans[cnt - 1])\n+\tvar o: Dictionary = m.call(\"_obj\")\n+\to[\"smooth\"] = true\n+\tfor k in cnt:\n+\t\tm.call(\"_arcs\", rings[k], pts[k], float(rs[k]), frames[k][0], frames[k][1], 0.0)\n+\t\tfor i in n:\n+\t\t\tif k < cnt - 1:\n+\t\t\t\tm.call(\"_curve\", o, rings[k][i], rings[k + 1][i], rings[k - 1][i] if k > 0 else Vector3.INF, rings[k + 2][i] if k + 2 < cnt else Vector3.INF)\n+\tm.call(\"ec_group\")\n \n \n static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, empire: String) -> void:",
+      "added": 58,
+      "removed": 0,
+      "title": "# --- Stem, stern, ornaments -------------------------------",
+      "note": "+58 -0 lines."
+     },
+     {
+      "diff": "@@ -240,19 +315,28 @@ static func _stem_and_stern\n \t# The stem: up from the forefoot and curving forward; a merchantman's ends in a scroll, a galley's\n \t# stands over its ram, a boat's is a plain post.\n \tvar stem: Array = []\n-\tfor k in 9:\n-\t\tvar t := float(k) / 8.0\n+\tfor k in 5:   # (few points: the cage's edges curve between them - 2026-12-11, was 9)\n+\t\tvar t := float(k) / 4.0\n \t\tvar a := t * (1.9 if kind == \"merchant\" else 1.3)\n \t\tstem.append(Vector3(0, -float(K[\"draft\"]) * 0.8 * (1.0 - t) + (tb + 1.2 * s) * sin(a * 0.85) * (1.0 if t > 0.0 else 0.0), zb - 0.3 * s - sin(a) * 1.1 * s + (0.6 * s * t * t if kind == \"merchant\" else 0.0)))\n \t_curve(m, stem, 0.24 * s, 0.13 * s, EmpireKit.WOOD)\n \tif kind == \"merchant\":\n \t\tvar c: Vector3 = stem[stem.size() - 1]\n-\t\tfor k in 7:   # (the scroll at its head: a spiral turned back in)\n-\t\t\tvar a0 := float(k) / 6.0 * PI * 1.6\n-\t\t\tvar a1 := float(k + 1) / 6.0 * PI * 1.6\n-\t\t\tvar r0 := 0.55 * s * (1.0 - float(k) / 9.0)\n-\t\t\tvar r1 := 0.55 * s * (1.0 - float(k + 1) / 9.0)\n+\t\tfor k in (4 if not m.has_method(\"_arcs\") else 0):   # (the scroll at its head: a spiral turned back in - 4 pieces, was 7)\n+\t\t\tvar a0 := float(k) / 4.0 * PI * 1.6 * 7.0 / 6.0\n+\t\t\tvar a1 := float(k + 1) / 4.0 * PI * 1.6 * 7.0 / 6.0\n+\t\t\tvar r0 := 0.55 * s * (1.0 - float(k) / 4.0 * 7.0 / 9.0)\n+\t\t\tvar r1 := 0.55 * s * (1.0 - float(k + 1) / 4.0 * 7.0 / 9.0)\n \t\t\tm.cyl(c + Vector3(0, r0 * sin(a0), -r0 * (1.0 - cos(a0))), c + Vector3(0, r1 * sin(a1), -r1 * (1.0 - cos(a1))), 0.12 * s, 0.1 * s, EmpireKit.GOLD, 8)\n+\t\tif m.has_method(\"_arcs\"):   # (a cage: the scroll one tube along its spiral)\n+\t\t\tvar sp: Array = []\n+\t\t\tvar sr: Array = []\n+\t\t\tfor k in 5:\n+\t\t\t\tvar a := float(k) / 4.0 * PI * 1.6 * 7.0 / 6.0\n+\t\t\t\tvar r := 0.55 * s * (1.0 - float(k) / 4.0 * 7.0 / 9.0)\n+\t\t\t\tsp.append(c + Vector3(0, r * sin(a), -r * (1.0 - cos(a))))\n+\t\t\t\tsr.append(lerpf(0.12 * s, 0.1 * s, float(k) / 4.0))\n+\t\t\t_tube(m, sp, sr, [EmpireKit.GOLD])\n \tif kind == \"ferry\":\n \t\t# The ram: a bronze beak at the waterline, three fins.\n \t\tvar tip := Vector3(0, -0.15, zb - 2.6 * s)",
+      "added": 16,
+      "removed": 7,
+      "title": "static func _stem_and_stern",
+      "note": "+16 -7 lines."
+     },
+     {
+      "diff": "@@ -264,8 +348,8 @@ static func _stem_and_stern\n \t# the fan of the stern ornament (its blades), a boat's a short post.\n \tvar post: Array = []\n \tvar reach := 3.2 * s if kind == \"merchant\" else (2.6 * s if kind == \"ferry\" else 0.7 * s)\n-\tfor k in 11:\n-\t\tvar t := float(k) / 10.0\n+\tfor k in 6:   # (was 11)\n+\t\tvar t := float(k) / 5.0\n \t\tvar a := t * (2.6 if kind == \"merchant\" else 1.6)\n \t\tpost.append(Vector3(0, -float(K[\"draft\"]) * 0.6 * (1.0 - t) + (ts + reach) * sin(a * 0.6) * minf(1.0, t * 3.0), zs + 0.2 * s + sin(a) * 0.9 * s - (t * t * 0.9 * s if kind == \"merchant\" else 0.0)))\n \t_curve(m, post, 0.26 * s, 0.12 * s, EmpireKit.WOOD)",
+      "added": 2,
+      "removed": 2,
+      "title": "static func _stem_and_stern",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -273,7 +357,7 @@ static func _stem_and_stern\n \tif kind == \"merchant\":\n \t\tm.cyl(head, head + Vector3(0, -0.2, -0.75) * s, 0.2 * s, 0.07 * s, EmpireKit.GOLD, 8)   # (the goose's head)\n \telif kind == \"ferry\":\n-\t\tvar base: Vector3 = post[6]\n+\t\tvar base: Vector3 = post[roundi((post.size() - 1) * 0.6)]\n \t\tfor f in 5:   # (the fan: its blades spread from the post's head)\n \t\t\tvar a := -0.55 + f * 0.275\n \t\t\tm.cyl(base, base + Vector3(0, cos(a), sin(a) + 0.15) * 2.0 * s, 0.09 * s, 0.05 * s, EmpireKit.GOLD, 6)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _stem_and_stern",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -338,31 +422,35 @@ static func _sail\n \tvar h := float(K[\"sail_h\"])\n \tvar top := dy + mh - 0.7\n \tvar zone := EmpireKit.CLOTH if kind == \"ferry\" else EmpireKit.LEATHER\n-\tvar NX := 10\n-\tvar NY := 8\n+\tvar NX := 4   # (a curved cage: the corners' normals bend its edges - 2026-12-11, was a 10 x 8 grid of flat faces)\n+\tvar NY := 3\n+\tvar S := func(u: float, v: float) -> Vector3:\n+\t\tvar x := (u - 0.5) * w * (1.0 + 0.06 * v)\n+\t\tvar belly := sin(PI * u) * sin(PI * minf(v * 1.1, 1.0)) * h * 0.12 + v * v * h * 0.05\n+\t\treturn Vector3(x, top - v * h, mz - belly)\n+\tvar Nf := func(u: float, v: float) -> Vector3:   # (the sail's normal there - facing aft, +z)\n+\t\tvar e := 1e-3\n+\t\tvar n: Vector3 = ((S.call(u + e, v) as Vector3) - S.call(u - e, v)).cross((S.call(u, v + e) as Vector3) - S.call(u, v - e))\n+\t\treturn (-n if n.z < 0.0 else n).normalized()\n \tvar pts: Array = []\n \tfor j in NY + 1:\n \t\tvar row: Array = []\n-\t\tvar v := float(j) / NY\n \t\tfor i in NX + 1:\n-\t\t\tvar u := float(i) / NX\n-\t\t\tvar x := (u - 0.5) * w * (1.0 + 0.06 * v)\n-\t\t\tvar belly := sin(PI * u) * sin(PI * minf(v * 1.1, 1.0)) * h * 0.12 + v * v * h * 0.05\n-\t\t\trow.append(Vector3(x, top - v * h, mz - belly))\n+\t\t\trow.append(S.call(float(i) / NX, float(j) / NY))\n \t\tpts.append(row)\n \tfor j in NY:\n \t\tfor i in NX:\n-\t\t\tvar a: Vector3 = pts[j][i]\n-\t\t\tvar b: Vector3 = pts[j][i + 1]\n-\t\t\tvar c: Vector3 = pts[j + 1][i + 1]\n-\t\t\tvar d: Vector3 = pts[j + 1][i]\n-\t\t\tvar n := (b - a).cross(d - a).normalized()\n-\t\t\tvar mid := (a + b + c + d) * 0.25\n-\t\t\tvar o := n * 0.025   # (both faces, a hair apart: the sail seen from either side - each its own face's way)\n-\t\t\tm.quad(a - o, b - o, c - o, d - o, zone, mid + n * 0.2, 0.6 if kind == \"ferry\" else 0.0)\n-\t\t\tm.quad(a + o, b + o, c + o, d + o, zone, mid - n * 0.2, 0.6 if kind == \"ferry\" else 0.0)\n+\t\t\tvar uv := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]\n+\t\t\tvar q: Array = []\n+\t\t\tvar nq: Array = []\n+\t\t\tfor c: Array in uv:\n+\t\t\t\tq.append(S.call(float(c[0]) / NX, float(c[1]) / NY))\n+\t\t\t\tnq.append(Nf.call(float(c[0]) / NX, float(c[1]) / NY))\n+\t\t\tfor sd: float in [1.0, -1.0]:   # (both faces, a hair apart: the sail seen from either side - each its own face's way)\n+\t\t\t\tvar o: Array = nq.map(func(n): return n * 0.025 * sd)\n+\t\t\t\tm.quad_n(q[0] + o[0], q[1] + o[1], q[2] + o[2], q[3] + o[3], nq[0] * sd, nq[1] * sd, nq[2] * sd, nq[3] * sd, zone, 0.6 if kind == \"ferry\" else 0.0)\n \t# The emblem: on its face, where the belly's deepest.\n-\tvar em: Vector3 = pts[NY / 2][NX / 2]\n+\tvar em: Vector3 = S.call(0.5, 0.5)\n \tvar er := minf(w, h) * 0.26\n \tm.disc(em + Vector3(0, 0, -0.08), Vector3(0, 0, -1), Vector3.UP, er, EmpireKit.ROUNDEL, 28)\n \tm.disc(em + Vector3(0, 0, 0.08), Vector3(0, 0, 1), Vector3.UP, er, EmpireKit.ROUNDEL, 28)",
+      "added": 21,
+      "removed": 17,
+      "title": "static func _sail",
+      "note": "+21 -17 lines."
+     },
+     {
+      "diff": "@@ -413,7 +501,7 @@ static func _fittings\n \t\t\tfor k in 6:\n \t\t\t\tvar at := Vector3(-1.9 + (k % 2) * 3.8, dy, -1.6 + (k / 2) * 1.35)\n \t\t\t\tif absf(at.x) < deck_half(deck, at.z) - 0.6:\n-\t\t\t\t\tEmpireKit.crate(m, at, Vector3(1.1, 0.8, 1.1), k % 3 == 0, rng.randf_range(-0.2, 0.2))\n+\t\t\t\t\tEmpireKit.crate(m, at, Vector3(1.1, 0.8, 1.1), k % 3 == 0, rng.randf_range(-0.2, 0.2), 0.0)   # (plain: no corner posts - 2026-12-11)\n \t\t\t\t\tcargo.append(at + Vector3(0, 0.8, 0))\n \t\t\tseats.append([Vector3(-cw + 0.45, dy, z1 - 4.9), Vector3(1, 0, 0)])   # (a bench by the cabin's door: to rest)\n \t\t\tseats.append([Vector3(cw - 0.45, dy, z1 - 4.9), Vector3(-1, 0, 0)])",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _fittings",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -456,7 +544,7 @@ static func _fittings\n \t\t\tfor k in 4:   # (baggage forward of the boarding steps)\n \t\t\t\tvar at := Vector3(-1.2 + (k % 2) * 2.4, dy, gz - 2.2 - (k / 2) * 1.0)\n \t\t\t\tif absf(at.x) < deck_half(deck, at.z) - 0.55:\n-\t\t\t\t\tEmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.8), k == 1, rng.randf_range(-0.3, 0.3))\n+\t\t\t\t\tEmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.8), k == 1, rng.randf_range(-0.3, 0.3), 0.0)\n \t\t\t\t\tcargo.append(at + Vector3(0, 0.6, 0))\n \t\t\tcrew.append_array([Vector3(0, dy, z1 - 0.7), Vector3(0.9, dy, float(K[\"mast_z\"]) + 1.0), Vector3(-0.9, dy, z0 + 3.0)])\n \t\t\"fisher\":",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _fittings",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -483,7 +571,7 @@ static func _fittings\n \t\t\t\tvar at := Vector3(-0.55 + (k % 2) * 1.1, dy, 1.4 + (k / 2) * 0.75)\n \t\t\t\tif absf(at.x) < deck_half(deck, at.z) - 0.5:\n \t\t\t\t\tif k % 3 == 0:\n-\t\t\t\t\t\tEmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.7), false, rng.randf_range(-0.2, 0.2))\n+\t\t\t\t\t\tEmpireKit.crate(m, at, Vector3(0.8, 0.6, 0.7), false, rng.randf_range(-0.2, 0.2), 0.0)\n \t\t\t\t\telse:\n \t\t\t\t\t\tm.cyl(at + Vector3(0, 0.3, -0.35), at + Vector3(0, 0.3, 0.35), 0.32, 0.32, EmpireKit.LEATHER, 9)   # (a bale)\n \t\t\t\t\tcargo.append(at + Vector3(0, 0.6, 0))",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _fittings",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -506,9 +594,13 @@ static func _fittings\n \n \n static func _amphora(m: EmpireKit.Mesher, at: Vector3, h: float) -> void:\n-\tvar prof := [[0.0, 0.03], [0.12, 0.14], [0.45, 0.24], [0.72, 0.2], [0.82, 0.08], [0.98, 0.07], [1.0, 0.1]]\n+\tvar prof := [[0.0, 0.03], [0.45, 0.24], [0.82, 0.08], [1.0, 0.1]]   # (foot, belly, neck, lip - the curved edges between)\n+\tif m.has_method(\"_arcs\"):   # (a cage: one smooth lathe - its bands share their rings)\n+\t\t_tube(m, prof.map(func(q): return at + Vector3(0, float(q[0]) * h, 0)), prof.map(func(q): return float(q[1]) * h),\n+\t\t\t[EmpireKit.LEATHER, EmpireKit.LEATHER, EmpireKit.ACCENT])\n+\t\treturn\n \tfor k in prof.size() - 1:\n-\t\tm.cyl(at + Vector3(0, float(prof[k][0]) * h, 0), at + Vector3(0, float(prof[k + 1][0]) * h, 0), float(prof[k][1]) * h, float(prof[k + 1][1]) * h, EmpireKit.LEATHER if k < 3 else EmpireKit.ACCENT, 9, false)\n+\t\tm.cyl(at + Vector3(0, float(prof[k][0]) * h, 0), at + Vector3(0, float(prof[k + 1][0]) * h, 0), float(prof[k][1]) * h, float(prof[k + 1][1]) * h, EmpireKit.LEATHER if k < 2 else EmpireKit.ACCENT, 9, false)\n \n \n ## A side's oars (`side` -1 port, 1 starboard): looms out over the gunwale through their tholes,",
+      "added": 6,
+      "removed": 2,
+      "title": "static func _fittings",
+      "note": "+6 -2 lines."
+     }
+    ],
+    "added": 133,
+    "removed": 41
+   },
+   {
+    "path": "scripts/world/models/empire_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sea ships: a third of the faces, curved and smooth.",
+    "hunks": [
+     {
+      "diff": "@@ -1020,8 +1020,8 @@ static func crate\n \tvar b := Basis(Vector3.UP, yaw)\n \tvar xf := Transform3D(b, at + Vector3(0, size.y * 0.5, 0))\n \tm.box(size, xf, ACCENT if red else MAIN)\n-\t# (steel edges)\n-\tfor sx in [-1.0, 1.0]:\n+\t# (steel edges - none at edge 0: a plain crate, the fewest faces)\n+\tfor sx in ([-1.0, 1.0] if edge > 0.0 else []):\n \t\tfor sz in [-1.0, 1.0]:\n \t\t\tm.box(Vector3(edge, size.y + 0.02, edge), Transform3D(b, xf * Vector3(sx * size.x * 0.5, 0, sz * size.z * 0.5)), STEEL)\n \tvar r := minf(size.y, size.z) * mark",
+      "added": 2,
+      "removed": 2,
+      "title": "static func crate",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/models/ship_cage.gd",
+    "kind": "modified",
+    "explanation": "Changed: Sea ships: a third of the faces, curved and smooth.",
+    "hunks": [
+     {
+      "diff": "@@ -76,17 +76,18 @@ class Rec extends \"res://scripts/world/models/ship_ec.gd\".Re\n \t\tvar side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()\n \t\tvar up := ax.cross(side)\n \t\tvar L := a.distance_to(b)\n+\t\tvar rn := int(get_meta(\"ring\", RING))   # (a look's own count - meta \"ring\": 4 arcs are a circle too, 2026-12-11)\n \t\tvar ra_p: Array = []\n \t\tvar rb_p: Array = []\n \t\tvar ns: Array = []\n-\t\tfor i in RING:\n-\t\t\tvar t := TAU * i / RING + phase\n+\t\tfor i in rn:\n+\t\t\tvar t := TAU * i / rn + phase\n \t\t\tvar dd := side * cos(t) + up * sin(t)\n \t\t\tra_p.append(a + dd * ra)\n \t\t\trb_p.append(b + dd * rb)\n \t\t\tns.append((dd * L - ax * (rb - ra)).normalized())\n-\t\tfor i in RING:\n-\t\t\tvar j := (i + 1) % RING\n+\t\tfor i in rn:\n+\t\t\tvar j := (i + 1) % rn\n \t\t\tquad_n(ra_p[i], ra_p[j], rb_p[j], rb_p[i], ns[i], ns[j], ns[j], ns[i], zone)\n \t\tif caps:\n \t\t\tif ra > 1e-5:",
+      "added": 5,
+      "removed": 4,
+      "title": "class Rec extends \"res://scripts/world/models/ship_ec.gd\".Re",
+      "note": "+5 -4 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 4
+   }
+  ]
+ }
+}

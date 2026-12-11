@@ -76,17 +76,18 @@ class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
 		var side := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
 		var up := ax.cross(side)
 		var L := a.distance_to(b)
+		var rn := int(get_meta("ring", RING))   # (a look's own count - meta "ring": 4 arcs are a circle too, 2026-12-11)
 		var ra_p: Array = []
 		var rb_p: Array = []
 		var ns: Array = []
-		for i in RING:
-			var t := TAU * i / RING + phase
+		for i in rn:
+			var t := TAU * i / rn + phase
 			var dd := side * cos(t) + up * sin(t)
 			ra_p.append(a + dd * ra)
 			rb_p.append(b + dd * rb)
 			ns.append((dd * L - ax * (rb - ra)).normalized())
-		for i in RING:
-			var j := (i + 1) % RING
+		for i in rn:
+			var j := (i + 1) % rn
 			quad_n(ra_p[i], ra_p[j], rb_p[j], rb_p[i], ns[i], ns[j], ns[j], ns[i], zone)
 		if caps:
 			if ra > 1e-5:

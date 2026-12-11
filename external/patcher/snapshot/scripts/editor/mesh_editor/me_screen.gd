@@ -438,7 +438,7 @@ func _preview_button() -> Button:
 
 
 func _wire_button() -> Button:
-	var b := _small("Wireframe", EditorIcons.tip("Wireframe", Keybinds.ref("ec_wire"), "The ECurve objects' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\nor folded patch at a glance. Edges behind a surface stay hidden."), toggle_wire)
+	var b := _small("Wireframe on top", EditorIcons.tip("Wireframe on top", Keybinds.ref("ec_wire"), "The ECurve objects' edges drawn over them (in object mode too): every quad as a quad (its two triangles'\nshared edge left out), every lone triangle as one - to see the mesh's shape and spot a stretched\nor folded patch at a glance. Edges behind a surface stay hidden."), toggle_wire)
 	b.name = "Wireframe"
 	b.toggle_mode = true
 	b.button_pressed = wire_on()
@@ -475,17 +475,17 @@ func _ensure_wire_button() -> void:
 
 ## The wireframe over the parts on (a meta - hot reload safe).
 func wire_on() -> bool:
-	return bool(get_meta("wire_on", false))
+	return bool(get_meta("wire_on", false)) or (view != null and view.has_method("view_mode") and str(view.call("view_mode")) == "wireframe")   # (the viewport's wireframe mode draws only it)
 
 
 func toggle_wire() -> void:
-	set_meta("wire_on", not wire_on())
+	set_meta("wire_on", not bool(get_meta("wire_on", false)))
 	var b = _tool_btn("Wireframe")
 	if b is Button:
 		(b as Button).set_pressed_no_signal(wire_on())
 	set_meta("wire_sig", 0)
 	update_wire()
-	_say("Wireframe " + ("on" if wire_on() else "off") + ".")
+	_say("Wireframe on top " + ("on" if bool(get_meta("wire_on", false)) else "off") + ".")
 
 
 ## (each frame, cheap) The wireframe drawn again when a part, its mesh or its place changed.

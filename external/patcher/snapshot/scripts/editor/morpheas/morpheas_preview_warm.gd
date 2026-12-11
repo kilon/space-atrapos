@@ -18,7 +18,7 @@ signal pictured(key: String, tex: Texture2D)   # a picture in (made or read)
 const NAME := "AssetPreviews"
 const LOG := "user://cache/previews.log"
 const MeshThumbs := preload("res://scripts/editor/mesh/mesh_thumbs.gd")
-const NONE := ".none2"     # the "nothing to picture" marker's ending - raised when markers were written by a build that failed (2: primitive meshes)
+const NONE := ".none3"     # the "nothing to picture" marker's ending - raised when markers were written by a build that failed (2: primitive meshes; 3: ECurve-model looks, 2026-12-11)
 const MAKERS := 2          # turntables drawn at once: one builds (a worker) while the other's drawn - the builds take turns
                            # anyway (MorpheasBuild.lock): two workers at the most, the machine left free
 const ICON := 96           # the pictures kept in memory (the browser's icons are 88 px)

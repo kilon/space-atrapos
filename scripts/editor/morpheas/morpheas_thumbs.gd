@@ -178,6 +178,11 @@ static func make(a: Dictionary, emp: Variant, set: Dictionary, part := "") -> Va
 		root.add_child(mi)
 	if r.get("node") is Node3D:
 		root.add_child(r["node"])
+	var ecm: Variant = r.get("model")
+	if ecm is Dictionary and str((ecm as Dictionary).get("format", "")) == "ecm":   # (a look ported to ECurve objects: its
+		var MECM: Script = load("res://scripts/editor/morpheas/morpheas_ecm.gd")   # model is the build - meshed here, laid
+		var e := str(ctx["emp"])                                                 # out as the viewport lays it, 2026-12-11)
+		MECM.build(root, ecm, MECM.premesh(ecm), e if e != "" else "minoa")
 	if root.get_child_count() == 0:
 		root.free()
 		return null

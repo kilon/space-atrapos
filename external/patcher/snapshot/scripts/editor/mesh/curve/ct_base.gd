@@ -51,7 +51,7 @@ var sel: Array = []                # (unused - the old curves' selection)
 ## objects' (ec_parts: the nodes) vertices, edges or faces, by ec_kind (0 / 1 / 2 - keys 1 / 2 / 3; 3 Auto: a vertex,
 ## else an edge, else the face under the mouse).
 var ec_edit := false
-var ec_kind := 0
+var ec_kind := 3   # (Auto select: the default - the user's call, 2026-12-11)
 var ec_parts: Array = []
 var tool := ""                     # (unused: no sketch tools)
 var placed := PackedVector3Array()
