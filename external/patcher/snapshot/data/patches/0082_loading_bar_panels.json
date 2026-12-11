@@ -1,0 +1,183 @@
+{
+ "id": "0082",
+ "title": "The loading steps, a line each",
+ "date": "2026-12-11",
+ "summary": "Morpheas's loading bar is now two panels stacked in the viewport's lower-left corner, with the same border as the right-click menus: the asset, the step it is on and the bar on top, and below it a panel of its own listing every step done, one under another, each with its time - compiling, running the generator, its parts, making the spline cages, putting it in the scene.",
+ "steps": [
+  {
+   "title": "Morpheas's loading bar: the steps one under another, in a panel of...",
+   "text": "Asked (the user): \"put one info line bellow another, in its own panel, use as border similar to the right click menu\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS'S LOADING BAR: THE STEPS ONE UNDER ANOTH...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "empire_hulls.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "1 files changed: morpheas.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "1 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "1 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's loading bar: the steps one under another, in a panel of their own.",
+    "hunks": [
+     {
+      "diff": "@@ -742,7 +742,7 @@ func _load_bar\n \tif view == null or not is_instance_valid(view):\n \t\treturn\n \tvar box: Control = view.get_node_or_null(\"LoadBar\")\n-\tif box and not box.has_meta(\"v2\"):   # (a bar made by older code: one line only, no padding - made again)\n+\tif box and not box.has_meta(\"v3\"):   # (a bar made by older code - one panel, the steps on one line: made again)\n \t\tbox.free()\n \t\tbox = null\n \tvar q: int = view._queue.size()",
+      "added": 1,
+      "removed": 1,
+      "title": "func _load_bar",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -761,11 +761,10 @@ func _load_bar\n \t\t\t\tvar told := 0.0\n \t\t\t\tfor e: Array in (box.get_meta(\"log\", []) as Array):\n \t\t\t\t\ttold += float(e[1])\n-\t\t\t\tfor e: Array in (box.get_meta(\"log\", []) as Array).slice(-5):\n-\t\t\t\t\tfin.append(\"%s %s\" % [str(e[0]).to_lower(), (\"%.1f s\" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else \"%d ms\" % int(e[1])])\n+\t\t\t\t\tfin.append(_step_line(e))\n \t\t\t\tif secs * 1000.0 - told >= 300.0:   # (the main thread's own work - the scene's objects made, the pieces placed)\n-\t\t\t\t\tfin.append(\"putting it in the scene %.1f s\" % (secs - told / 1000.0))\n-\t\t\t\t(box.get_node(\"Col/Detail\") as Label).text = \", \".join(fin)\n+\t\t\t\t\tfin.append(_step_line([\"Putting it in the scene\", secs * 1000.0 - told]))\n+\t\t\t\t_bar_lines(box, fin)\n \t\t\t\tvar bar0: ProgressBar = box.get_node(\"Col/Row/Bar\")\n \t\t\t\tbar0.indeterminate = false\n \t\t\t\tbar0.max_value = 1.0",
+      "added": 3,
+      "removed": 4,
+      "title": "func _load_bar",
+      "note": "+3 -4 lines."
+     },
+     {
+      "diff": "@@ -786,7 +785,6 @@ func _load_bar\n \tbox.modulate.a = 1.0\n \tvar bar: ProgressBar = box.get_node(\"Col/Row/Bar\")\n \tvar lab: Label = box.get_node(\"Col/Row/Text\")\n-\tvar det: Label = box.get_node(\"Col/Detail\")\n \tvar text := \"Waiting to build\"\n \tvar frac := -1.0\n \tvar stage_s := 0.0",
+      "added": 0,
+      "removed": 1,
+      "title": "func _load_bar",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -811,10 +809,10 @@ func _load_bar\n \t\tbar.max_value = 1.0\n \t\tbar.value = frac\n \tlab.text = \"%s - %s%s\" % [_bar_name(), text, \"  %.1f s\" % stage_s if stage_s >= 0.5 else \"\"]\n-\tvar done: Array = []\n-\tfor e: Array in log.slice(maxi(log.size() - 4, 0)):\n-\t\tdone.append(\"%s %s\" % [str(e[0]).to_lower(), (\"%.1f s\" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else \"%d ms\" % int(e[1])])\n-\tdet.text = (\"done: \" + \", \".join(done)) if not done.is_empty() else \"total %.1f s\" % ((now - int(box.get_meta(\"t0\", now))) / 1000.0)\n+\tvar lines: Array = []\n+\tfor e: Array in log:\n+\t\tlines.append(_step_line(e))\n+\t_bar_lines(box, lines)\n \tbox.visible = true\n \n ",
+      "added": 4,
+      "removed": 4,
+      "title": "func _load_bar",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -824,34 +822,63 @@ func _bar_name\n \treturn t if t != \"\" else str(adapter.get(\"label\", \"asset\"))\n \n \n+## A finished step as an info line: its name, its time.\n+static func _step_line(e: Array) -> String:\n+\tvar ms := float(e[1])\n+\treturn \"%s   %s\" % [str(e[0]), (\"%.1f s\" % (ms / 1000.0)) if ms >= 1000.0 else \"%d ms\" % int(ms)]\n+\n+\n+## The info panel's lines, one under another (labels made / dropped to match); the panel hidden while there are none.\n+func _bar_lines(box: Control, lines: Array) -> void:\n+\tvar holder: Control = box.get_node(\"Info/Lines\")\n+\twhile holder.get_child_count() < lines.size():\n+\t\tvar l := UI.label(\"\", 14, UI.TEXT_DIM)\n+\t\tl.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t\tholder.add_child(l)\n+\twhile holder.get_child_count() > lines.size():\n+\t\tvar c := holder.get_child(holder.get_child_count() - 1)\n+\t\tholder.remove_child(c)\n+\t\tc.queue_free()\n+\tfor i in lines.size():\n+\t\t(holder.get_child(i) as Label).text = str(lines[i])\n+\t(box.get_node(\"Info\") as Control).visible = not lines.is_empty()\n+\n+\n+## The menus' border (NeonTheme's PopupMenu panel) with room inside.\n+static func _bar_style() -> StyleBox:\n+\tvar sb := NeonTheme.box(Color(NeonTheme.CYAN, 0.7), Color(NeonTheme.BG, 0.97), 1, 6, 6)\n+\tsb.content_margin_left = 12.0\n+\tsb.content_margin_right = 12.0\n+\tsb.content_margin_top = 6.0\n+\tsb.content_margin_bottom = 6.0\n+\treturn sb\n+\n+\n+## The loading bar: two panels stacked - the asset, its step and the bar; under it, the info panel (a line a step).\n+## Node paths kept from the first one: Col/Row/Text, Col/Row/Bar.\n func _make_load_bar() -> Control:\n-\tvar box := PanelContainer.new()\n+\tvar box := VBoxContainer.new()\n \tbox.name = \"LoadBar\"\n-\tbox.set_meta(\"v2\", true)\n+\tbox.set_meta(\"v3\", true)\n \tbox.mouse_filter = Control.MOUSE_FILTER_IGNORE\n \tbox.anchor_left = 0.0\n \tbox.anchor_right = 0.0\n \tbox.anchor_top = 1.0\n \tbox.anchor_bottom = 1.0\n \tbox.grow_vertical = Control.GROW_DIRECTION_BEGIN\n-\tvar sb := UI.panel_style(NeonTheme.CYAN)\n-\tsb.content_margin_left = 14.0\n-\tsb.content_margin_right = 14.0\n-\tsb.content_margin_top = 8.0\n-\tsb.content_margin_bottom = 8.0\n-\tbox.add_theme_stylebox_override(\"panel\", sb)\n \tbox.offset_left = 12.0\n \tbox.offset_bottom = -12.0\n-\tvar col := VBoxContainer.new()\n-\tcol.name = \"Col\"\n-\tcol.mouse_filter = Control.MOUSE_FILTER_IGNORE\n-\tcol.add_theme_constant_override(\"separation\", 4)\n-\tbox.add_child(col)\n+\tbox.add_theme_constant_override(\"separation\", 6)\n+\tvar top := PanelContainer.new()\n+\ttop.name = \"Col\"\n+\ttop.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\ttop.add_theme_stylebox_override(\"panel\", _bar_style())\n+\tbox.add_child(top)\n \tvar row := HBoxContainer.new()\n \trow.name = \"Row\"\n \trow.mouse_filter = Control.MOUSE_FILTER_IGNORE\n \trow.add_theme_constant_override(\"separation\", 10)\n-\tcol.add_child(row)\n+\ttop.add_child(row)\n \tvar lab := UI.label(\"\", 14, NeonTheme.TEXT)\n \tlab.name = \"Text\"\n \tlab.custom_minimum_size = Vector2(380, 0)",
+      "added": 43,
+      "removed": 14,
+      "title": "func _bar_name",
+      "note": "+43 -14 lines."
+     },
+     {
+      "diff": "@@ -863,9 +890,17 @@ func _make_load_bar\n \tbar.custom_minimum_size = Vector2(240, 10)\n \tbar.size_flags_vertical = Control.SIZE_SHRINK_CENTER\n \trow.add_child(bar)\n-\tvar det := UI.label(\"\", 14, UI.TEXT_DIM)\n-\tdet.name = \"Detail\"\n-\tcol.add_child(det)\n+\tvar info := PanelContainer.new()\n+\tinfo.name = \"Info\"\n+\tinfo.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tinfo.add_theme_stylebox_override(\"panel\", _bar_style())\n+\tinfo.visible = false\n+\tbox.add_child(info)\n+\tvar lines := VBoxContainer.new()\n+\tlines.name = \"Lines\"\n+\tlines.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tlines.add_theme_constant_override(\"separation\", 2)\n+\tinfo.add_child(lines)\n \treturn box\n \n ",
+      "added": 11,
+      "removed": 3,
+      "title": "func _make_load_bar",
+      "note": "+11 -3 lines."
+     }
+    ],
+    "added": 62,
+    "removed": 27
+   }
+  ]
+ }
+}

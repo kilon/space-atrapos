@@ -742,7 +742,7 @@ func _load_bar() -> void:
 	if view == null or not is_instance_valid(view):
 		return
 	var box: Control = view.get_node_or_null("LoadBar")
-	if box and not box.has_meta("v2"):   # (a bar made by older code: one line only, no padding - made again)
+	if box and not box.has_meta("v3"):   # (a bar made by older code - one panel, the steps on one line: made again)
 		box.free()
 		box = null
 	var q: int = view._queue.size()
@@ -761,11 +761,10 @@ func _load_bar() -> void:
 				var told := 0.0
 				for e: Array in (box.get_meta("log", []) as Array):
 					told += float(e[1])
-				for e: Array in (box.get_meta("log", []) as Array).slice(-5):
-					fin.append("%s %s" % [str(e[0]).to_lower(), ("%.1f s" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else "%d ms" % int(e[1])])
+					fin.append(_step_line(e))
 				if secs * 1000.0 - told >= 300.0:   # (the main thread's own work - the scene's objects made, the pieces placed)
-					fin.append("putting it in the scene %.1f s" % (secs - told / 1000.0))
-				(box.get_node("Col/Detail") as Label).text = ", ".join(fin)
+					fin.append(_step_line(["Putting it in the scene", secs * 1000.0 - told]))
+				_bar_lines(box, fin)
 				var bar0: ProgressBar = box.get_node("Col/Row/Bar")
 				bar0.indeterminate = false
 				bar0.max_value = 1.0
@@ -786,7 +785,6 @@ func _load_bar() -> void:
 	box.modulate.a = 1.0
 	var bar: ProgressBar = box.get_node("Col/Row/Bar")
 	var lab: Label = box.get_node("Col/Row/Text")
-	var det: Label = box.get_node("Col/Detail")
 	var text := "Waiting to build"
 	var frac := -1.0
 	var stage_s := 0.0
@@ -811,10 +809,10 @@ func _load_bar() -> void:
 		bar.max_value = 1.0
 		bar.value = frac
 	lab.text = "%s - %s%s" % [_bar_name(), text, "  %.1f s" % stage_s if stage_s >= 0.5 else ""]
-	var done: Array = []
-	for e: Array in log.slice(maxi(log.size() - 4, 0)):
-		done.append("%s %s" % [str(e[0]).to_lower(), ("%.1f s" % (float(e[1]) / 1000.0)) if float(e[1]) >= 1000.0 else "%d ms" % int(e[1])])
-	det.text = ("done: " + ", ".join(done)) if not done.is_empty() else "total %.1f s" % ((now - int(box.get_meta("t0", now))) / 1000.0)
+	var lines: Array = []
+	for e: Array in log:
+		lines.append(_step_line(e))
+	_bar_lines(box, lines)
 	box.visible = true
 
 
@@ -824,34 +822,63 @@ func _bar_name() -> String:
 	return t if t != "" else str(adapter.get("label", "asset"))
 
 
+## A finished step as an info line: its name, its time.
+static func _step_line(e: Array) -> String:
+	var ms := float(e[1])
+	return "%s   %s" % [str(e[0]), ("%.1f s" % (ms / 1000.0)) if ms >= 1000.0 else "%d ms" % int(ms)]
+
+
+## The info panel's lines, one under another (labels made / dropped to match); the panel hidden while there are none.
+func _bar_lines(box: Control, lines: Array) -> void:
+	var holder: Control = box.get_node("Info/Lines")
+	while holder.get_child_count() < lines.size():
+		var l := UI.label("", 14, UI.TEXT_DIM)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(l)
+	while holder.get_child_count() > lines.size():
+		var c := holder.get_child(holder.get_child_count() - 1)
+		holder.remove_child(c)
+		c.queue_free()
+	for i in lines.size():
+		(holder.get_child(i) as Label).text = str(lines[i])
+	(box.get_node("Info") as Control).visible = not lines.is_empty()
+
+
+## The menus' border (NeonTheme's PopupMenu panel) with room inside.
+static func _bar_style() -> StyleBox:
+	var sb := NeonTheme.box(Color(NeonTheme.CYAN, 0.7), Color(NeonTheme.BG, 0.97), 1, 6, 6)
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	return sb
+
+
+## The loading bar: two panels stacked - the asset, its step and the bar; under it, the info panel (a line a step).
+## Node paths kept from the first one: Col/Row/Text, Col/Row/Bar.
 func _make_load_bar() -> Control:
-	var box := PanelContainer.new()
+	var box := VBoxContainer.new()
 	box.name = "LoadBar"
-	box.set_meta("v2", true)
+	box.set_meta("v3", true)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.anchor_left = 0.0
 	box.anchor_right = 0.0
 	box.anchor_top = 1.0
 	box.anchor_bottom = 1.0
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var sb := UI.panel_style(NeonTheme.CYAN)
-	sb.content_margin_left = 14.0
-	sb.content_margin_right = 14.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 8.0
-	box.add_theme_stylebox_override("panel", sb)
 	box.offset_left = 12.0
 	box.offset_bottom = -12.0
-	var col := VBoxContainer.new()
-	col.name = "Col"
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 4)
-	box.add_child(col)
+	box.add_theme_constant_override("separation", 6)
+	var top := PanelContainer.new()
+	top.name = "Col"
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_stylebox_override("panel", _bar_style())
+	box.add_child(top)
 	var row := HBoxContainer.new()
 	row.name = "Row"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 10)
-	col.add_child(row)
+	top.add_child(row)
 	var lab := UI.label("", 14, NeonTheme.TEXT)
 	lab.name = "Text"
 	lab.custom_minimum_size = Vector2(380, 0)
@@ -863,9 +890,17 @@ func _make_load_bar() -> Control:
 	bar.custom_minimum_size = Vector2(240, 10)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(bar)
-	var det := UI.label("", 14, UI.TEXT_DIM)
-	det.name = "Detail"
-	col.add_child(det)
+	var info := PanelContainer.new()
+	info.name = "Info"
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_theme_stylebox_override("panel", _bar_style())
+	info.visible = false
+	box.add_child(info)
+	var lines := VBoxContainer.new()
+	lines.name = "Lines"
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 2)
+	info.add_child(lines)
 	return box
 
 
