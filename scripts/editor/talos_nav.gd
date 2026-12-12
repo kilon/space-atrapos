@@ -28,12 +28,14 @@ const TOOLS := [
 	"",
 	["anim", "Animation", "anim", "{key:talos_anim}", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game."],
 	["fx", "Effects", "effects", "{key:talos_fx}", "The effects editor: the game's particle effects (explosions, dust, sparks, impacts) - their emitters,\ncolours over life, sizes, speeds - played as you change them. Saves into the game."],
+	"",
+	["proteas", "Proteas", "proteas", "{key:talos_proteas}", "Proteas: the game's code in Proteas, a Smalltalk that compiles to GDScript line for line - every script\nshown in it (GDScript a button away), new ones as .cpc files, run and debugged in the game\n(breakpoints, steps, the stack). Saves into the game and reloads it live."],
 ]
 ## The pages the talos_* actions Ctrl+1... go to (by default): Morpheas, Animation, Effects.
-const PAGES := ["morpheas", "anim", "fx"]
-const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "menu": MENU}
+const PAGES := ["morpheas", "anim", "fx", "proteas"]
+const SCENES := {"morpheas": "res://scenes/editor/morpheas.tscn", "fx": "res://scenes/editor/fx_editor.tscn", "anim": "res://scenes/editor/anim_editor.tscn", "proteas": "res://scenes/editor/proteas_editor.tscn", "menu": MENU}
 ## The tools with scenes of their own (the host builds each the first time it's opened).
-const TOOL_IDS := ["morpheas", "anim", "fx"]
+const TOOL_IDS := ["morpheas", "anim", "fx", "proteas"]
 ## Ids that name a part of a tool: "mesh" (F6, and what opened the ECurves editor before it was a part of
 ## Morpheas) - Morpheas, modelling.
 const ALIASES := {"mesh": "morpheas"}
@@ -309,7 +311,7 @@ static func header(title: String, note: String, accent: Color) -> Array:
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 		t.add_theme_color_override(st, accent)
 	t.add_theme_constant_override("h_separation", 8)
-	t.tooltip_text = EditorIcons.tip("Switch tool", "{key:talos_morpheas} / {key:talos_anim} / {key:talos_fx} / {key:talos_mesh}", "Talos's tools: pick one to go there (each keeps what it has open).")
+	t.tooltip_text = EditorIcons.tip("Switch tool", "{key:talos_morpheas} / {key:talos_anim} / {key:talos_fx} / {key:talos_mesh} / {key:talos_proteas}", "Talos's tools: pick one to go there (each keeps what it has open).")
 	var arrow := TextureRect.new()
 	arrow.name = "Arrow"
 	arrow.texture = big_icon("down", 20)
@@ -533,7 +535,7 @@ static func _go_from(n: Node, id: String) -> void:
 ## Ctrl+digit isn't a room or a zoom here).
 class Keys extends Node:
 	## The tools' actions (Keybinds, group Talos) and where each goes.
-	const TOOL_KEYS := {"talos_morpheas": "morpheas", "talos_fx": "fx", "talos_mesh": "mesh", "talos_anim": "anim"}
+	const TOOL_KEYS := {"talos_morpheas": "morpheas", "talos_fx": "fx", "talos_mesh": "mesh", "talos_anim": "anim", "talos_proteas": "proteas"}
 	var go: Callable
 	var current := ""
 

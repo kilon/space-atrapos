@@ -1,7 +1,10 @@
 extends RefCounted
 ## Knife (K; Shift+K right through - the user, 2026-12-10: "add a knife tool as well for all select modes but the knife
 ## tools only produces quad faces, no ngons or triangles, generate those quads automatically, bring back the old workflow
-## for the knife tool"): a cut along points placed on the surface, the faces it crosses split - into quads only.
+## for the knife tool"; 2026-12-12: "the knife tools restrictions are lifted now it can draw triangles and ngons"): a cut
+## along points placed on the surface, the faces it crosses split - the shape drawn any, the result stored as quads only.
+## A closed shape (a triangle, any n-gon): the path's last point is its first again (the same node); a path may cross
+## itself; points may lie in faces, on edges, on vertices; a piece along an existing edge is simply nothing to cut.
 ##   run(o, sel, {path: [point...], eye: Vector3 (optional, object space), through: bool}) -> {o, sel, error}
 ##   A point: {v: int} a vertex | {e: Vector2i, t: float} on edge e, at arc-length share t from e.x | {f: int, uv: Vector2}
 ##   inside face f (its Coons patch: u along side 0, v along side 3). Each may carry its own `eye` (where it was placed
@@ -23,13 +26,21 @@ extends RefCounted
 ##     does, till it meets the cut again, an open rim, or comes round. No face left with 5 corners, no T-junction.
 ##  4. New points inside a face sit on its surface (its Coons patch where the grid lines cross); new edges inside it
 ##     follow the surface (a curve through the patch - a line on a flat face); the cut edges are split, their shape kept.
+##  5. A face the grid rules can't honour - a loop or two turns inside it, three cut lines meeting, cut lines crossing, a
+##     turn with no point on any side, a pin with no room - is filled generally (knife_fill.gd): its patch (uv) cut by the
+##     segments into regions (a planar arrangement, self-crossings included; loops and ends bridged to the sides), a
+##     4-corner region stays a quad, odd regions paired along shared edges (a point at the edge's middle - or on the face's
+##     side, which the evening-up carries to the neighbour face), every even one a fan or an inset ring of quads.
+##     The cut's lines are edges of the result; inner points sit on the Coons patch.
 ## Refused: points off the object, a cut that can't get from one point to the next across the surface, one that changes
-## nothing (along an edge, corner to corner), or one that would run on without end (over MAX_POINTS new points).
+## nothing (along an edge, corner to corner), or one that would run on without end (over MAX_POINTS new points) - never
+## for the shape drawn.
 ## The new selection: the cut's points. No class_name (loaded by path - ct_base.op_script).
 
 const U := preload("res://scripts/editor/ecurve/ops/op_util.gd")
 const ECO := U.ECO
 const ECC := U.ECC
+const FILL := preload("res://scripts/editor/ecurve/ops/knife_fill.gd")
 const K := U.K
 ## Samples along an edge looking for the plane's crossings.
 const STEPS := 16
@@ -51,7 +62,8 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 	var cut := {"nodes": {}, "on_edge": {}, "inner": {}, "segs": {}, "n": 0, "tol": _tol(o)}
 	var keys: Array = []
 	for i in path.size():
-		var k := _click(o, cut, path[i], i)
+		# (the first point again - closing the shape: the same point, not a second one beside it)
+		var k: String = keys[0] if i > 0 and path[i] is Dictionary and _same_spec(path[i], path[0]) else _click(o, cut, path[i], i)
 		if k == "":
 			return U.fail(o, sel, "Knife: point %d isn't on the object" % (i + 1))
 		keys.append(k)
@@ -120,6 +132,12 @@ static func _proj(s: int, uv: Vector2) -> float:
 		2:
 			return 1.0 - uv.x
 	return 1.0 - uv.y
+
+
+static func _same_spec(a: Dictionary, b: Dictionary) -> bool:
+	if a.has("f") and b.has("f"):
+		return int(a["f"]) == int(b["f"]) and (a.get("uv", Vector2(0.5, 0.5)) as Vector2).distance_to(b.get("uv", Vector2(0.5, 0.5))) < 1e-4
+	return false
 
 
 static func _tol(o: Dictionary) -> float:
@@ -249,6 +267,11 @@ static func _piece(o: Dictionary, cut: Dictionary, ka: String, kb: String, eye: 
 		n = (A - (eye as Vector3)).cross(B - (eye as Vector3))
 	else:
 		n = (B - A).cross(_normal_at(o, na) + _normal_at(o, nb))
+	if str(na["k"]) == "i" and str(nb["k"]) == "i" and int(na["f"]) == int(nb["f"]):
+		# (two points in one face: the cut between them is that segment - no plane to find, however close they are)
+		var kk := "%d|%s|%s" % [int(na["f"]), ka if ka < kb else kb, kb if ka < kb else ka]
+		cut["segs"][kk] = [int(na["f"]), ka, kb]
+		return ""
 	if n.length() < 1e-12:
 		return "Knife: points %d and %d are in line with the view - turn it a little" % [i + 1, i + 2]
 	n = n.normalized()
@@ -320,6 +343,8 @@ static func _piece(o: Dictionary, cut: Dictionary, ka: String, kb: String, eye: 
 			for run: Array in _clip(o, cut, fi, a, b, wedge, holds, near):
 				segs.append([fi, run[0], run[1]])
 	if segs.is_empty():
+		if _along_edge(o, na, nb):
+			return ""   # (a piece of a shape drawn along an existing edge: nothing to cut there)
 		return "" if through else "Knife: no way across the surface from point %d to point %d (along an edge? across a gap?)" % [i + 1, i + 2]
 	if not through:
 		# (only the piece joined to the points placed: the surface they're on)
@@ -346,6 +371,22 @@ static func _piece(o: Dictionary, cut: Dictionary, ka: String, kb: String, eye: 
 		var key := "%d|%s|%s" % [s[0], a if a < b else b, b if a < b else a]
 		cut["segs"][key] = s
 	return ""
+
+
+## Both nodes on one existing edge (or a vertex pair joined by one): the piece between them runs along it.
+static func _along_edge(o: Dictionary, na: Dictionary, nb: Dictionary) -> bool:
+	var ef: Dictionary = ECO.adj(o)["edge_faces"]
+	var ka := str(na["k"])
+	var kb := str(nb["k"])
+	if ka == "v" and kb == "v":
+		return ef.has(ECO.ekey(int(na["i"]), int(nb["i"])))
+	if ka == "e" and kb == "e":
+		return na["e"] == nb["e"]
+	if ka == "e" and kb == "v":
+		return (na["e"] as Vector2i).x == int(nb["i"]) or (na["e"] as Vector2i).y == int(nb["i"])
+	if ka == "v" and kb == "e":
+		return (nb["e"] as Vector2i).x == int(na["i"]) or (nb["e"] as Vector2i).y == int(na["i"])
+	return false
 
 
 ## Shares along edge k (from k.x) where the plane (normal n through A) crosses it - not at its ends (those are the
@@ -460,6 +501,7 @@ static func _resolve(o: Dictionary, sel: Dictionary, cut: Dictionary) -> Diction
 		if str(nd["k"]) == "e":
 			_add_x(elist, nd["e"], float(nd["x"]))
 	# (an end inside a face: points on the face's other sides through it - it'll be a corner of the grid there)
+	var gen := _structural(o, cut)   # faces the grid rules can't honour: filled generally (knife_fill.gd)
 	var pins := {}   # face -> [[target uv, uv, key]...]
 	var bends := {}  # face -> [[uv, key]...] (a placed point the cut runs through: a corner turn's inner point)
 	for key: String in deg:
@@ -467,6 +509,8 @@ static func _resolve(o: Dictionary, sel: Dictionary, cut: Dictionary) -> Diction
 		if str(nd["k"]) != "i":
 			continue
 		var fi := int(nd["f"])
+		if gen.has(fi):
+			continue
 		var uv: Vector2 = nd["uv"]
 		if int(deg[key]) != 1:
 			if not bends.has(fi):
@@ -506,37 +550,83 @@ static func _resolve(o: Dictionary, sel: Dictionary, cut: Dictionary) -> Diction
 		if not queued.has(fi):
 			queued[fi] = true
 			queue.append(fi)
+	for fi in gen:
+		if not queued.has(fi):
+			queued[fi] = true
+			queue.append(fi)
 	var touched := queued.duplicate()
 	var added := 0
-	while not queue.is_empty():
-		var fi: int = queue.pop_back()
-		queued.erase(fi)
-		var sd := _sides(f, fi, elist)
-		var cnt := [(sd[0] as Array).size(), (sd[1] as Array).size(), (sd[2] as Array).size(), (sd[3] as Array).size()]
-		if cnt[0] == cnt[2] and cnt[1] == cnt[3]:
-			continue
-		if _corner(cnt) >= 0 and not pins.has(fi):
-			continue
-		for s in 2:
-			if cnt[s] == cnt[s + 2]:
+	var rounds := 0
+	while true:
+		while not queue.is_empty():
+			var fi: int = queue.pop_back()
+			queued.erase(fi)
+			if gen.has(fi):
 				continue
-			var big := s if cnt[s] > cnt[s + 2] else s + 2
-			var small := s + 2 if big == s else s
-			var bl := _common(sd[big], big)
-			var sl := _common(sd[small], small)
-			for val: float in _fill(bl, sl):
-				var xs: float = val if small < 2 else 1.0 - val
-				var k := ECO.ekey(f[fi * 4 + small], f[fi * 4 + (small + 1) % 4])
-				_add_x(elist, k, xs if f[fi * 4 + small] == k.x else 1.0 - xs)
+			var sd := _sides(f, fi, elist)
+			var cnt := [(sd[0] as Array).size(), (sd[1] as Array).size(), (sd[2] as Array).size(), (sd[3] as Array).size()]
+			if cnt[0] == cnt[2] and cnt[1] == cnt[3]:
+				continue
+			if _corner(cnt) >= 0 and not pins.has(fi):
+				continue
+			for s in 2:
+				if cnt[s] == cnt[s + 2]:
+					continue
+				var big := s if cnt[s] > cnt[s + 2] else s + 2
+				var small := s + 2 if big == s else s
+				var bl := _common(sd[big], big)
+				var sl := _common(sd[small], small)
+				for val: float in _fill(bl, sl):
+					var xs: float = val if small < 2 else 1.0 - val
+					var k := ECO.ekey(f[fi * 4 + small], f[fi * 4 + (small + 1) % 4])
+					_add_x(elist, k, xs if f[fi * 4 + small] == k.x else 1.0 - xs)
+					added += 1
+					for g in (ef.get(k, PackedInt32Array()) as PackedInt32Array):
+						touched[g] = true
+						if g != fi and not queued.has(g):
+							queued[g] = true
+							queue.append(g)
+			if added > MAX_POINTS:
+				return U.fail(o, sel, "Knife: refused - the cut would run on without end (over %d new points)" % MAX_POINTS)
+		# (a face the grid can't honour - a pin with no room, a corner turn with a pin: filled generally from now on)
+		var more := false
+		for fi: int in touched.keys():
+			if gen.has(fi):
+				continue
+			var sd := _sides(f, fi, elist)
+			var cnt := [(sd[0] as Array).size(), (sd[1] as Array).size(), (sd[2] as Array).size(), (sd[3] as Array).size()]
+			var np := (pins.get(fi, []) as Array).size()
+			var bad := false
+			if cnt[0] == cnt[2] and cnt[1] == cnt[3]:
+				bad = np > (cnt[0] as int) * (cnt[1] as int)
+			else:
+				bad = not (_corner(cnt) >= 0 and np == 0 and (bends.get(fi, []) as Array).size() <= 1)
+			if bad:
+				gen[fi] = true
+				more = true
+		# (each general face planned: the points it asks of its sides, carried to the faces across them)
+		for fi: int in gen.keys():
+			touched[fi] = true
+			var pl := _plan_face(o, cut, fi, _sides(f, fi, elist))
+			if pl.has("error"):
+				return U.fail(o, sel, "Knife: refused - face %d: %s" % [fi, pl["error"]])
+			for nd: Array in pl.get("need", []):
+				var k := ECO.ekey(f[fi * 4 + int(nd[0])], f[fi * 4 + (int(nd[0]) + 1) % 4])
+				var xs: float = nd[1]
+				_add_x(elist, k, xs if f[fi * 4 + int(nd[0])] == k.x else 1.0 - xs)
 				added += 1
+				more = true
 				for g in (ef.get(k, PackedInt32Array()) as PackedInt32Array):
 					touched[g] = true
-					if g != fi and not queued.has(g):
+					if not queued.has(g):
 						queued[g] = true
 						queue.append(g)
-		if added > MAX_POINTS:
-			return U.fail(o, sel, "Knife: refused - the cut would run on without end (over %d new points)" % MAX_POINTS)
-	return _build(o, sel, cut, elist, touched, pins, bends)
+		rounds += 1
+		if (not more and queue.is_empty()) or rounds > 200 or added > MAX_POINTS:
+			break
+	if added > MAX_POINTS:
+		return U.fail(o, sel, "Knife: refused - the cut would run on without end (over %d new points)" % MAX_POINTS)
+	return _build(o, sel, cut, elist, touched, pins, bends, gen)
 
 
 static func _add_x(elist: Dictionary, k: Vector2i, x: float) -> void:
@@ -642,9 +732,118 @@ static func _fill(bl: Array, sl: Array) -> Array:
 	return out
 
 
+# --- faces the grid rules can't honour: the general fill ----------------------------------------------------------------
+
+## Node `key`'s (u, v) on face fi (a vertex node: its corner; an edge node: its share on that side).
+static func _node_uv(o: Dictionary, cut: Dictionary, fi: int, key: String) -> Vector2:
+	var nd: Dictionary = cut["nodes"][key]
+	var f: PackedInt32Array = o["f"]
+	match str(nd["k"]):
+		"i":
+			return nd["uv"]
+		"v":
+			for j in 4:
+				if f[fi * 4 + j] == int(nd["i"]):
+					return CUV[j]
+		"e":
+			var s := _side_of_edge(f, fi, nd["e"])
+			if s >= 0:
+				var x: float = nd["x"]
+				return side_uv(s, x if f[fi * 4 + s] == (nd["e"] as Vector2i).x else 1.0 - x)
+	return Vector2(0.5, 0.5)
+
+
+## The faces whose cut the grid rules can't honour by structure: a loop or two turns inside the face, a point where
+## three cut lines meet, cut lines crossing each other there (a path that crosses itself).
+static func _structural(o: Dictionary, cut: Dictionary) -> Dictionary:
+	var by := {}   # face -> its segments
+	for s: Array in (cut["segs"] as Dictionary).values():
+		if not by.has(int(s[0])):
+			by[int(s[0])] = []
+		(by[int(s[0])] as Array).append(s)
+	var out := {}
+	for fi: int in by:
+		var segs: Array = by[fi]
+		var deg := {}
+		for s: Array in segs:
+			for kk: String in [s[1], s[2]]:
+				deg[kk] = int(deg.get(kk, 0)) + 1
+		var bends := 0
+		for kk: String in deg:
+			if str(cut["nodes"][kk]["k"]) == "i":
+				if int(deg[kk]) >= 3:
+					out[fi] = true
+				elif int(deg[kk]) == 2:
+					bends += 1
+		var enodes := 0
+		for kk: String in deg:
+			enodes += 1 if str(cut["nodes"][kk]["k"]) == "e" else 0
+		if bends >= 2 or (bends >= 1 and enodes == 0):
+			out[fi] = true   # (a loop, two turns - or a turn with no point on any side: no grid to turn in)
+		for i in segs.size():
+			for j in range(i + 1, segs.size()):
+				var a: Array = segs[i]
+				var b: Array = segs[j]
+				if a[1] == b[1] or a[1] == b[2] or a[2] == b[1] or a[2] == b[2]:
+					continue
+				var h := FILL._xseg(_node_uv(o, cut, fi, a[1]), _node_uv(o, cut, fi, a[2]), _node_uv(o, cut, fi, b[1]), _node_uv(o, cut, fi, b[2]))
+				if not h.is_empty():
+					out[fi] = true
+	return out
+
+
+## Face fi's general plan (knife_fill.gd) from its sides' points `sd` (_sides): the plan's result - its ring points are the sides
+## points in order (corner 0 first), as _face lays them out.
+static func _plan_face(o: Dictionary, cut: Dictionary, fi: int, sd: Array) -> Dictionary:
+	var f: PackedInt32Array = o["f"]
+	var ring: Array = []
+	var base: Array = []
+	for s in 4:
+		base.append(ring.size())
+		ring.append({"uv": CUV[s], "side": s, "share": 0.0})
+		for x: float in sd[s]:
+			ring.append({"uv": side_uv(s, x), "side": s, "share": x})
+	var R := ring.size()
+	var inner: Array = []
+	var ids := {}
+	var segs: Array = []
+	for sg: Array in (cut["segs"] as Dictionary).values():
+		if int(sg[0]) != fi:
+			continue
+		var pair: Array = []
+		for kk: String in [sg[1], sg[2]]:
+			var nd: Dictionary = cut["nodes"][kk]
+			var id := -1
+			match str(nd["k"]):
+				"v":
+					for j in 4:
+						if f[fi * 4 + j] == int(nd["i"]):
+							id = base[j]
+				"e":
+					var s := _side_of_edge(f, fi, nd["e"])
+					if s >= 0:
+						var x: float = nd["x"]
+						var xs := x if f[fi * 4 + s] == (nd["e"] as Vector2i).x else 1.0 - x
+						var bd := 1e9
+						for r in R:
+							if int(ring[r]["side"]) == s and absf(float(ring[r]["share"]) - xs) < bd:
+								bd = absf(float(ring[r]["share"]) - xs)
+								id = r
+				"i":
+					if not ids.has(kk):
+						ids[kk] = R + inner.size()
+						inner.append({"uv": nd["uv"], "key": kk})
+					id = ids[kk]
+			if id < 0:
+				return {"error": "a cut point isn't on the face"}
+			pair.append(id)
+		segs.append(pair)
+	return FILL.plan(ring, inner, segs)
+
+
 ## The cage made: the edges split at their new points, each touched face made into its quads.
 static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dictionary, touched: Dictionary, pins: Dictionary,
-		bends: Dictionary) -> Dictionary:
+		bends: Dictionary, gen: Dictionary) -> Dictionary:
 	var w := ECO.copy(o)
 	var f0: PackedInt32Array = o["f"]
 	var ids := {}   # edge key -> its points, k.x first, k.y last
@@ -674,7 +873,7 @@ static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dicti
 	var gone := {}
 	var made := {}   # node key -> point
 	for fi: int in touched:
-		var r := _face(o, w, fi, ids, elist, pins.get(fi, []), bends.get(fi, []), made)
+		var r := _face(o, w, fi, ids, elist, pins.get(fi, []), bends.get(fi, []), made, cut, gen.has(fi))
 		if r != "":
 			return U.fail(o, sel, r)
 		gone[fi] = true
@@ -727,7 +926,7 @@ static func _add_pt(w: Dictionary, at: Vector3, a: int, b: int, x: float) -> int
 ## Face fi (of `o`) made into its quads in `w`: a grid when its opposite sides have as many points, else a corner turn's
 ## 3 quads. "" - done; else why not.
 static func _face(o: Dictionary, w: Dictionary, fi: int, ids: Dictionary, elist: Dictionary, pins: Array, bends: Array,
-		made: Dictionary) -> String:
+		made: Dictionary, cut: Dictionary, general := false) -> String:
 	var f: PackedInt32Array = o["f"]
 	var c := f.slice(fi * 4, fi * 4 + 4)
 	var spts: Array = []   # each side's points, corner s first, corner s + 1 last
@@ -756,7 +955,28 @@ static func _face(o: Dictionary, w: Dictionary, fi: int, ids: Dictionary, elist:
 			uv[l[q]] = side_uv(s, float(sxs[s][q]))
 			mask[l[q]] = int(mask.get(l[q], 0)) | (1 << s)
 	var quads: Array = []
-	if cnt[0] == cnt[2] and cnt[1] == cnt[3]:
+	if general:
+		var pl := _plan_face(o, cut, fi, _sides(f, fi, elist))
+		if pl.has("error") or not pl.has("quads"):
+			return "Knife: refused - face %d: %s" % [fi, pl.get("error", "its cut changed while it was laid out")]
+		var rid: Array = []
+		for s in 4:
+			for q in (spts[s] as PackedInt32Array).size() - 1:
+				rid.append((spts[s] as PackedInt32Array)[q])
+		var pid: Array = []
+		for vd: Dictionary in pl["verts"]:
+			if int(vd["ring"]) >= 0:
+				pid.append(rid[int(vd["ring"])])
+			else:
+				var np := _add_pt(w, coons(o, fi, vd["uv"]), c[0], c[0], 0.0)
+				uv[np] = vd["uv"]
+				mask[np] = 0
+				if str(vd["key"]) != "":
+					made[str(vd["key"])] = np
+				pid.append(np)
+		for q: Array in pl["quads"]:
+			quads.append([pid[q[0]], pid[q[1]], pid[q[2]], pid[q[3]]])
+	elif cnt[0] == cnt[2] and cnt[1] == cnt[3]:
 		var nu: int = cnt[0] + 1   # (quads along u)
 		var nv: int = cnt[1] + 1
 		var bot: PackedInt32Array = spts[0]

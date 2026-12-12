@@ -978,7 +978,11 @@ func apply_eco(n: MeshInstance3D, o: Dictionary, name: String, new_sel: Variant 
 # old gestures - K starts it (Shift+K: right through - the back cut too), a left click places a point on the surface
 # (snapped onto a vertex, an edge's middle, anywhere along an edge, a face's middle; Ctrl: where it's clicked), the cut
 # to come drawn on to the mouse, Backspace takes the last point back, Enter / Space (or a double-click) cuts, a right
-# click / Esc stops. In every select mode. The cut: ops/knife.gd (quads only - the golden rule), one undo step.
+# click / Esc stops. In every select mode. The cut: ops/knife.gd, one undo step. Since 2026-12-12 it draws ANY shape
+# (the user: "the knife tools restrictions are lifted now it can draw triangles and ngons") and stores it as quads (the
+# golden rule): a click on the first placed point again (3 points or more) closes the path - a triangle, any n-gon, the
+# meta's "closed" - then Enter / Space / a double-click cuts; paths may cross themselves and points may lie inside faces,
+# on edges, on vertices, across several faces; Backspace opens a closed path again.
 # Its state: the meta "knife" (the pointer a knife meanwhile - MeshEditor.knife_cursor): {through, node, clicks:
 # [{node, spec, pos (object space), eye (object space), kind}], snap (knife_point's under the mouse), mouse}.
 
@@ -991,7 +995,7 @@ func begin_knife(through := false) -> void:
 		cancel_op()
 	set_meta("knife", {"through": through, "node": null, "clicks": [], "snap": {}, "mouse": ed._mouse})
 	_knife_hint()
-	ed._say("Knife%s: click points across the surface - Enter or Space cuts, Backspace takes one back, right-click or Esc stops." % (" (through)" if through else ""))
+	ed._say("Knife%s: click points across the surface (the first again closes a shape: a triangle, any n-gon) - Enter or Space cuts, Backspace takes one back, right-click or Esc stops." % (" (through)" if through else ""))
 	if layer:
 		layer.queue_redraw()
 
@@ -1000,8 +1004,9 @@ func _knife_hint() -> void:
 	if ed == null or ed.view == null or not has_meta("knife"):
 		return
 	var kn: Dictionary = get_meta("knife")
-	ed.view.hint = "Knife%s  %d point%s   (click: a point - Ctrl: no snapping · Enter / Space: cut · Backspace: back · right-click / Esc: stop)" % [
-		" through" if bool(kn["through"]) else "", (kn["clicks"] as Array).size(), "" if (kn["clicks"] as Array).size() == 1 else "s"]
+	ed.view.hint = "Knife%s  %d point%s%s   (click: a point - the first again closes a shape - Ctrl: no snapping · Enter / Space: cut · Backspace: back · right-click / Esc: stop)" % [
+		" through" if bool(kn["through"]) else "", (kn["clicks"] as Array).size(), "" if (kn["clicks"] as Array).size() == 1 else "s",
+		" (closed)" if kn.get("closed", false) else ""]
 
 
 func knife_stop() -> void:
@@ -1018,6 +1023,7 @@ func knife_back() -> void:
 		return
 	var kn: Dictionary = get_meta("knife")
 	var cl: Array = kn["clicks"]
+	kn.erase("closed")
 	if not cl.is_empty():
 		cl.pop_back()
 	if cl.is_empty():
@@ -1102,6 +1108,19 @@ func _knife_input(e: InputEvent) -> bool:
 	return true
 
 
+## Whether screen point `at` is on the knife's first placed point (within 12 px) - a click there closes the path.
+func knife_on_first(at: Vector2) -> bool:
+	if not has_meta("knife") or ed == null or ed.view == null:
+		return false
+	var kn: Dictionary = get_meta("knife")
+	var n: Variant = kn["node"]
+	var cl: Array = kn["clicks"]
+	if n == null or not is_instance_valid(n) or cl.size() < 3:
+		return false
+	var w: Vector3 = (n as Node3D).global_transform * (cl[0]["pos"] as Vector3)
+	return not ed.view.behind(w) and ed.view.project(w).distance_to(at) < 12.0
+
+
 ## A point placed where `at` is (`snap`: onto what's near).
 func knife_click(at: Vector2, snap := true) -> void:
 	if not has_meta("knife"):
@@ -1116,6 +1135,23 @@ func knife_click(at: Vector2, snap := true) -> void:
 		return
 	kn["node"] = c["node"]
 	var cl: Array = kn["clicks"]
+	if kn.get("closed", false):
+		ed._say("Knife: the shape is closed - Enter or Space cuts, Backspace opens it again.")
+		return
+	if cl.size() >= 3 and knife_on_first(at):
+		# (the first point again: the path closes - a triangle, any n-gon)
+		var first: Dictionary = cl[0]
+		var cc := c.duplicate()
+		cc["spec"] = (first["spec"] as Dictionary).duplicate()
+		cc["pos"] = first["pos"]
+		cc["kind"] = first["kind"]
+		cl.append(cc)
+		kn["closed"] = true
+		ed._say("Knife: closed - Enter or Space cuts (Backspace opens it).")
+		_knife_hint()
+		if layer:
+			layer.queue_redraw()
+		return
 	if not cl.is_empty() and (cl[cl.size() - 1]["spec"] as Dictionary) == (c["spec"] as Dictionary):
 		return   # (the same point again)
 	cl.append(c)

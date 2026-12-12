@@ -31,6 +31,8 @@ const BOOKS := [
 		"blurb": "What each version of the game brought, patch by patch."},
 	{"id": "talos", "title": "Talos Manual", "icon": "docs", "file": "res://data/docs/editor.md",
 		"blurb": "The game's editor: data, sprites, meshes, animation - and mods."},
+	{"id": "proteas", "title": "Proteas", "icon": "proteas", "file": "res://data/docs/proteas.md",
+		"blurb": "The game's own Smalltalk: the language, its editor and debugger, the REPL and the Game API."},
 	{"id": "devnotes", "title": "Developer Notes", "icon": "pencil", "file": "res://data/docs/devnotes.md",
 		"blurb": "Reports on the game's state: what to improve, Morpheas's state, its review, changing the characters."},
 ]

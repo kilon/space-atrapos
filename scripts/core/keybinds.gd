@@ -131,6 +131,15 @@ const ACTIONS := [
 	["talos_fx", "Talos", "Go to Effects", ["k:Ctrl+3", "k:F4", ""]],
 	["talos_mesh", "Talos", "Go to Morpheas's modelling (ECurves)", ["k:F6", "", ""]],
 	["talos_anim", "Talos", "Go to Animation", ["k:Ctrl+2", "k:F7", ""]],
+	["talos_proteas", "Talos", "Go to Proteas (the game's code)", ["k:Ctrl+4", "", ""]],
+	# --- Talos: Proteas ---
+	["proteas_run", "Talos - Proteas", "Run the script (its run / main)", ["k:F5", "", ""]],
+	["proteas_debug", "Talos - Proteas", "Debug the script (stops at breakpoints)", ["k:Ctrl+F5", "", ""]],
+	["proteas_stop", "Talos - Proteas", "Stop the debugged run", ["k:Shift+F5", "", ""]],
+	["proteas_continue", "Talos - Proteas", "Continue (a stopped run)", ["k:F9", "", ""]],
+	["proteas_step_over", "Talos - Proteas", "Step over", ["k:F10", "", ""]],
+	["proteas_step_into", "Talos - Proteas", "Step into", ["k:F11", "", ""]],
+	["proteas_step_out", "Talos - Proteas", "Step out", ["k:Shift+F11", "", ""]],
 	# --- Talos: Animation ---
 	["anim_play", "Talos - Animation", "Play / pause", ["k:Space", "", ""]],
 	["anim_frame_prev", "Talos - Animation", "Previous frame", ["k:Left", "", ""]],

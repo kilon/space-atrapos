@@ -17,7 +17,7 @@ var tools := {}
 var current := ""
 ## The tooltips' (the game's one, PinTips) say over Talos: their docs link follows the tool showing.
 var tips: PinTips.Scope
-const DOCS := {"morpheas": "morpheas", "mesh": "mesh", "anim": "anim", "fx": "fx"}
+const DOCS := {"morpheas": "morpheas", "mesh": "mesh", "anim": "anim", "fx": "fx", "proteas": "proteas"}
 var _sky: CanvasLayer
 var _dim: ColorRect
 ## Opened over a running game (SaveGame.open_talos): in a CanvasLayer of

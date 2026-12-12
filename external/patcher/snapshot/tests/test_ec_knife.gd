@@ -105,6 +105,82 @@ func test_closed_loop_round_a_tube() -> void:
 	_ok(KN.run(t, _sel(), {"path": path}), n * 2, "a closed loop round a tube")
 
 
+func _f(fi: int, u: float, v: float) -> Dictionary:
+	return {"f": fi, "uv": Vector2(u, v)}
+
+
+## 2026-12-12: the knife draws any shape, the result stored as quads.
+func test_closed_triangle_inside_a_face() -> void:
+	var o := _strip(1)
+	var path := [_f(0, 0.25, 0.25), _f(0, 0.75, 0.3), _f(0, 0.5, 0.75), _f(0, 0.25, 0.25)]
+	var r := KN.run(o, _sel(), {"path": path})
+	var c := _ok(r, -1, "a triangle closed inside one face")
+	check(ECO.face_count(c) > 3 and ECO.face_count(c) < 40, "a sensible number of quads (%d)" % ECO.face_count(c))
+	check((c["p"] as PackedVector3Array).size() >= 4 + 3, "the triangle's points are in")
+
+
+func test_pentagon_across_faces() -> void:
+	var o := _strip(3)
+	var path := [_f(0, 0.6, 0.3), _f(1, 0.5, 0.15), _f(2, 0.5, 0.5), _f(1, 0.4, 0.85), _f(0, 0.5, 0.7), _f(0, 0.6, 0.3)]
+	var r := KN.run(o, _sel(), {"path": path})
+	var c := _ok(r, -1, "a pentagon across three faces")
+	check(ECO.face_count(c) > 3, "faces made (%d)" % ECO.face_count(c))
+	var q := _strip(2)
+	var r2 := KN.run(q, _sel(), {"path": [_f(0, 0.5, 0.2), _f(1, 0.4, 0.2), _f(1, 0.5, 0.8), _f(0, 0.6, 0.8), _f(0, 0.5, 0.2)]})
+	_ok(r2, -1, "a quad shape across two faces")
+
+
+func test_figure_eight() -> void:
+	var o := _strip(1)
+	var path := [_f(0, 0.2, 0.2), _f(0, 0.8, 0.8), _f(0, 0.8, 0.2), _f(0, 0.2, 0.8), _f(0, 0.2, 0.2)]
+	var c := _ok(KN.run(o, _sel(), {"path": path}), -1, "a self-crossing figure eight")
+	check(ECO.face_count(c) > 4, "the crossing splits the face (%d)" % ECO.face_count(c))
+
+
+func test_closed_loop_through_vertices() -> void:
+	var o := _strip(2)
+	# vertex 0 to 3 through a point inside face 0, back along its edges (nothing to cut there)
+	var c := _ok(KN.run(o, _sel(), {"path": [{"v": 0}, _f(0, 0.6, 0.5), {"v": 3}, {"v": 2}, {"v": 0}]}), -1, "a loop through vertices")
+	check(ECO.face_count(c) >= 2, "cut (%d)" % ECO.face_count(c))
+	# a triangle across a box's corner, in through edges
+	var b := _box()
+	var top := -1
+	for fi in ECO.face_count(b):
+		if K._newell_of(b, fi).normalized().y > 0.9:
+			top = fi
+	var rb := KN.run(b, _sel(), {"path": [_f(top, 0.3, 0.3), _f(top, 0.7, 0.35), _f(top, 0.5, 0.7), _f(top, 0.3, 0.3)]})
+	_ok(rb, -1, "a triangle on a box's face")
+
+
+## Shapes drawn at random - closed n-gons and open paths of points in faces: never refused for their shape, always valid quads.
+func test_random_shapes() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var bad := 0
+	var made := 0
+	for round in 150:
+		var o := _strip(3) if round % 2 == 0 else _box()
+		var nf := ECO.face_count(o)
+		var f0 := rng.randi() % nf
+		var path: Array = []
+		var np := 3 + rng.randi() % 5
+		for i in np:
+			var fi := f0 if (rng.randf() < 0.6 or round % 2 == 1) else (f0 + rng.randi() % 2) % nf
+			path.append(_f(fi, rng.randf_range(0.1, 0.9), rng.randf_range(0.1, 0.9)))
+		if round % 3 != 0:
+			path.append(path[0])
+		var r := KN.run(o, _sel(), {"path": path})
+		var err := str(r["error"])
+		if err != "":
+			bad += 1
+			print("  random shape %d refused: %s  %s" % [round, err, path])
+			continue
+		made += 1
+		check_eq(ECO.validate(r["o"]), "", "random shape %d valid" % round)
+		check_eq((r["o"]["f"] as PackedInt32Array).size() % 4, 0, "random shape %d quads" % round)
+	check(bad == 0, "no shape refused (%d of 150), %d cut" % [bad, made])
+
+
 func test_knife_through() -> void:
 	var o := ECO.make("two")
 	for z in [1.0, -1.0]:

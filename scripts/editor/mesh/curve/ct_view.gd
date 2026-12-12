@@ -85,13 +85,23 @@ func _draw_knife() -> void:
 	if pts.size() >= 2:
 		layer.draw_polyline(pts, Color(0, 0, 0, 0.6), 5.0, true)
 		layer.draw_polyline(pts, KNIFE_COL, 2.5, true)
+	var closed: bool = kn.get("closed", false)
 	var nxt := Vector2(-1, -1)
-	if not sn.is_empty() and not view.behind(sn["world"]):
+	if closed:
+		pass   # (closed: the path already runs back to its first point)
+	elif not sn.is_empty() and not view.behind(sn["world"]):
 		nxt = view.project(sn["world"])
 	elif kn.has("mouse"):
 		nxt = kn["mouse"]
 	if not pts.is_empty() and nxt.x >= 0.0:
+		var on_first: bool = pts.size() >= 3 and bool(call("knife_on_first", nxt))
+		if on_first:
+			nxt = pts[0]
+			layer.draw_arc(nxt, 11.0, 0.0, TAU, 24, KNIFE_HL, 2.5)
 		layer.draw_dashed_line(pts[pts.size() - 1], nxt, KNIFE_COL, 2.0, 8.0)
+		# (the closing segment to come: from the mouse back to the first point)
+		if pts.size() >= 2 and not on_first:
+			layer.draw_dashed_line(nxt, pts[0], Color(KNIFE_COL, 0.35), 1.5, 8.0)
 	if not sn.is_empty() and nxt.x >= 0.0:
 		pts.append(nxt)
 		kinds.append(str(sn["kind"]))

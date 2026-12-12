@@ -131,7 +131,7 @@ static func knife_cursor() -> Texture2D:
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "knobs", "generated", "parts"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "proteas", "code", "step_over", "step_into", "step_out", "knobs", "generated", "parts"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -311,6 +311,17 @@ static func layers_of(name: String) -> Array:
 		"bones":   # a bone: a shaft, two knuckles at each end
 			layers = [_l([[5, 15], [15, 5]], 2.8), _c(Vector2(3.4, 14.6), 2.1), _c(Vector2(5.4, 16.6), 2.1), _c(Vector2(14.6, 3.4), 2.1), _c(Vector2(16.6, 5.4), 2.1),
 				_c(Vector2(10, 10), 1.4, GOLD)]
+		"proteas":   # Proteas: a shape-shifter's spiral (the sea god) over code's brackets
+			layers = [_l([[5, 4], [2, 10], [5, 16]], 1.8, BLUE), _l([[15, 4], [18, 10], [15, 16]], 1.8, BLUE),
+				_l(_bez([10, 10], [12.5, 10], [12.5, 6.5], [10, 6.5]) + _bez([10, 6.5], [6.5, 6.5], [6.5, 13.5], [10, 13.5]) + _bez([10, 13.5], [14.5, 13.5], [14.5, 4.5], [10, 4.5]), 1.6, GOLD)]
+		"code":   # GDScript: brackets round a line of text
+			layers = [_l([[6, 4], [2.5, 10], [6, 16]], 1.8), _l([[14, 4], [17.5, 10], [14, 16]], 1.8), _l([[11.5, 4], [8.5, 16]], 1.6, GOLD)]
+		"step_over":   # an arc over a line's dot
+			layers = [_l(_bez([3, 12], [4, 3], [14, 3], [16, 10]), 1.8), _f([[13, 9], [18.5, 9], [16, 13.5]], GOLD), _c(Vector2(10, 16), 2.0, GOLD)]
+		"step_into":   # an arrow down into the line's dot
+			layers = [_l([[10, 2], [10, 10]], 2.0), _f([[6, 9], [14, 9], [10, 14]], GOLD), _c(Vector2(10, 17), 1.8, GOLD)]
+		"step_out":   # an arrow up out of the line's dot
+			layers = [_l([[10, 9], [10, 16]], 2.0), _f([[6, 9], [14, 9], [10, 4]], GOLD), _c(Vector2(10, 2.2), 1.6, GOLD)]
 		"debug":   # a bug: its head, its body split down the back, six legs
 			layers = _gl([[3, 8], [6.5, 10]], 1.2) + _gl([[17, 8], [13.5, 10]], 1.2) + _gl([[2.5, 13], [6, 13]], 1.2) + _gl([[17.5, 13], [14, 13]], 1.2) \
 				+ _gl([[3.5, 18], [6.5, 15.5]], 1.2) + _gl([[16.5, 18], [13.5, 15.5]], 1.2) + _gl([[8, 3.5], [6.5, 1.5]], 1.0) + _gl([[12, 3.5], [13.5, 1.5]], 1.0) \

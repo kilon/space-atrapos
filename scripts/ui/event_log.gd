@@ -1,12 +1,13 @@
 class_name GameLog
 extends PanelContainer
-## The console (bottom left of the HUD): two tabs, picked by their icons at its
+## The console (bottom left of the HUD): three tabs, picked by their icons at its
 ## top - the EVENT LOG (anything in the game posts to it with the static
 ## helpers, e.g. GameLog.post("Docked at Helios Dock"); rapid repeated events -
 ## damage, loot - merged per second into one line) and the LOADING console
 ## (LoadBar: what's loaded, unloaded and made, the memory pool, the work's
 ## progress bar and the memory map). The loading tab's icon shows the progress
-## while you're on the log. L hides the console.
+## while you're on the log. The third, PROTEAS, is the REPL of the game's own Smalltalk (ProteasConsole -
+## scripts/ui/proteas_console.gd: made when missing, by path). L hides the console.
 
 const MAX_LINES := 100
 const MERGE_WINDOW := 1.0  # seconds
@@ -171,7 +172,40 @@ func _apply_min() -> void:
 			b.add_theme_color_override(c, Color.WHITE)
 	_text.visible = tab == "events" and not m
 	_load_bar.visible = tab == "loading" and not m
+	_proteas_page().visible = tab == "proteas" and not m
 	_fit()
+
+
+## The Proteas tab's page (the REPL) and its icon - made when missing (live reload: a console from before them).
+func _proteas_page() -> Control:
+	var v := _text.get_parent()
+	var page := v.get_node_or_null("ProteasConsole") as Control
+	if page:
+		return page
+	page = load("res://scripts/ui/proteas_console.gd").new()
+	page.name = "ProteasConsole"
+	page.visible = false
+	v.add_child(page)
+	var head := _title.get_parent() as HBoxContainer
+	var b := Button.new()
+	b.name = "ProteasTab"
+	b.toggle_mode = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(30, 24)
+	EditorIcons.dress_tab(b, "proteas", EditorIcons.tip("Proteas", "", "The REPL: the game's own Smalltalk, run as you type it (Enter). Game help\nlists what Game can do; the Archive's Proteas book teaches the language."))
+	for c in ["icon_normal_color", "icon_pressed_color", "icon_hover_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	var on := NeonTheme.box(Color(NeonTheme.CYAN, 0.6), Color(NeonTheme.CYAN, 0.16), 1, 4, 4)
+	var hover := NeonTheme.box(Color(NeonTheme.CYAN, 0.3), Color(NeonTheme.CYAN, 0.08), 1, 4, 4)
+	b.add_theme_stylebox_override("pressed", on)
+	b.add_theme_stylebox_override("hover_pressed", on)
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	b.add_theme_stylebox_override("hover", hover)
+	b.pressed.connect(show_tab.bind("proteas"))
+	head.add_child(b)
+	head.move_child(b, _title.get_index())
+	_tabs["proteas"] = b
+	return page
 
 
 # --- Console -------------------------------------------------------------------
@@ -253,13 +287,17 @@ func _built_ahead() -> bool:
 
 ## Shows a tab: "events" (the event log) or "loading" (the loading console).
 func show_tab(which: String) -> void:
-	tab = which if which in ["events", "loading"] else "events"
+	var pt := _proteas_page()
+	tab = which if which in ["events", "loading", "proteas"] else "events"
 	_text.visible = tab == "events" and not minimised()
 	_load_bar.visible = tab == "loading" and not minimised()
+	pt.visible = tab == "proteas" and not minimised()
+	if tab == "proteas":
+		pt.call("focus")
 	for t in _tabs:
 		(_tabs[t] as Button).button_pressed = t == tab
 		(_tabs[t] as Button).modulate = Color.WHITE if t == tab else Color(1, 1, 1, 0.5)
-	_title.text = ("EVENT LOG" if tab == "events" else "LOADING") + "   (L to hide)"
+	_title.text = {"events": "EVENT LOG", "loading": "LOADING", "proteas": "PROTEAS"}[tab] + "   (L to hide)"
 	if tab == "events":
 		_scroll_to_end.call_deferred()
 	else:
@@ -279,7 +317,7 @@ var _busy_was := false
 var _share_was := -1.0
 
 func _process(delta: float) -> void:
-	if _title and _title.get_parent().get_node_or_null("MinButton") == null:   # (made when missing - a console from before it)
+	if _title and (_title.get_parent().get_node_or_null("MinButton") == null or _title.get_parent().get_node_or_null("ProteasTab") == null):   # (made when missing - a console from before it)
 		_apply_min()
 	if _load_bar and (_load_bar.busy != _busy_was or _load_bar._share != _share_was):
 		_busy_was = _load_bar.busy

@@ -101,6 +101,7 @@ const FIXED := {
 	"scripts/core/keybinds.gd": "the bindings themselves",
 	"scripts/ui/main_menu.gd": "Esc cancels listening for a new key",
 	"scripts/ui/file_browser.gd": "Esc cancels the dialog",
+	"scripts/ui/proteas_console.gd": "the REPL's input line: Enter runs it, Up / Down walk its history, Esc leaves it",
 	"scripts/editor/anim_editor.gd": "Enter / Esc confirm or cancel a pose being made",
 	"scripts/editor/mesh_editor/me_input.gd": "a knife cut's / a move's Enter, Space, Esc, Backspace; a spherize's typed 0-9",
 	"scripts/editor/mesh/curve/ct_ops.gd": "a sketch's / a typed size's Enter, Esc, Backspace",
