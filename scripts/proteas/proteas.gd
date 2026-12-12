@@ -21,16 +21,30 @@ const EXT := "cpc"
 ## (tests: why statements were kept as GDScript - [{l0, pt, error, gd}])
 static var why: Array = []
 static var collect_why := false
+static var _klass := "Script"
 
 
-static func to_pt(gd_src: String) -> Dictionary:
+## The name methods are written under (Klass >> f): the script's class_name, else its file's name in CamelCase.
+static func klass_of(items: Array, path := "") -> String:
+	for it: Dictionary in items:
+		if it["k"] == "classname":
+			return str(it["n"])
+	if path != "":
+		var b := path.get_file().get_basename().to_pascal_case()
+		if b.is_valid_identifier():
+			return b
+	return "Script"
+
+
+static func to_pt(gd_src: String, path := "") -> Dictionary:
 	var src := gd_src.replace("\r\n", "\n")
 	var r: Dictionary = GD.parse(src)
 	var lines := src.split("\n")
 	var items: Array = r["items"]
+	_klass = klass_of(items, path)
 	_hoist(items)
 	items = _verify(items, lines, "decl")
-	var text: String = OUT.pt(items, src.ends_with("\n"))
+	var text: String = OUT.pt(items, src.ends_with("\n"), _klass)
 	# the whole file once more (a statement checked alone may still differ among the others)
 	var back := to_gd(text)
 	if back["error"] != "" or not same_code(back["text"], src):
@@ -50,7 +64,7 @@ static func to_pt(gd_src: String) -> Dictionary:
 					break
 			if why_text == "":
 				why_text = "%d lines, %d back" % [a.size(), b.size()]
-		return {"text": OUT.pt(all_raw, src.ends_with("\n")), "raw": ls.size(), "error": "kept as GDScript: " + why_text}
+		return {"text": OUT.pt(all_raw, src.ends_with("\n"), _klass), "raw": ls.size(), "error": "kept as GDScript: " + why_text}
 	return {"text": text, "raw": _count_raw(items), "error": ""}
 
 
@@ -165,7 +179,7 @@ static func _verify(items: Array, lines: PackedStringArray, ctx: String) -> Arra
 
 
 static func _ok(group: Array, lines: PackedStringArray, ctx: String) -> bool:
-	var pt_text: String = OUT.pt(group, false)
+	var pt_text: String = OUT.pt(group, false, _klass)
 	var r: Dictionary = READ.parse(pt_text, ctx == "code")
 	var it: Dictionary = group[0]
 	if r["error"] != "":
@@ -183,14 +197,87 @@ static func _ok(group: Array, lines: PackedStringArray, ctx: String) -> bool:
 ## Two GDScripts the same token for token - comments, line breaks and indentation included; spaces inside a line and
 ## the quotes a string is written with don't count.
 static func same_code(a: String, b: String) -> bool:
-	var ka := _keys(LEX.gd(a))
-	var kb := _keys(LEX.gd(b))
+	var ka := _keys(_compound(LEX.gd(a)))
+	var kb := _keys(_compound(LEX.gd(b)))
 	return ka == kb
+
+
+## x = x op e written x op= e (the same code: Proteas has one way, x := x op e) - where nothing in e binds looser than op.
+static func _compound(toks: Array) -> Array:
+	var BIN: Dictionary = OUT.PH.BIN
+	var out: Array = []
+	var j := 0
+	while j < toks.size():
+		var t: Dictionary = toks[j]
+		out.append(t)
+		j += 1
+		if not (t["t"] == "nl" or (t["t"] == "op" and t["v"] == ";")):
+			continue
+		# the target: names, dots, [...] - up to an = at this line's start
+		var k := j
+		var d := 0
+		while k < toks.size():
+			var u: Dictionary = toks[k]
+			if u["t"] == "op" and u["v"] in ["[", "("]:
+				d += 1
+			elif u["t"] == "op" and u["v"] in ["]", ")"]:
+				d -= 1
+			elif d == 0 and not (u["t"] in ["n", "str", "num"] or (u["t"] == "op" and u["v"] == ".")):
+				break
+			if u["t"] == "nl" or (u["t"] == "n" and u["v"] in ["var", "const", "if", "for", "while", "return", "func", "match", "elif", "else"]):
+				k = -1
+				break
+			k += 1
+		if k <= j or k >= toks.size() or not (toks[k]["t"] == "op" and toks[k]["v"] == "="):
+			continue
+		var n := k - j
+		if k + 1 + n >= toks.size():
+			continue
+		var same := true
+		for q in n:
+			var a2: Dictionary = toks[j + q]
+			var b2: Dictionary = toks[k + 1 + q]
+			if a2["t"] != b2["t"] or str(a2["v"]) != str(b2["v"]):
+				same = false
+				break
+		var op_t: Dictionary = toks[k + 1 + n]
+		if not same or op_t["t"] != "op" or not (op_t["v"] in ["+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>"]):
+			continue
+		var P: int = BIN[op_t["v"]]
+		var r := k + 2 + n
+		var d2 := 0
+		var ok := true
+		while r < toks.size():
+			var u2: Dictionary = toks[r]
+			if u2["t"] == "eof" or (u2["t"] == "nl" and d2 == 0 and not u2["bs"]) or (d2 == 0 and u2["t"] == "op" and u2["v"] == ";"):
+				break
+			if u2["t"] == "op" and u2["v"] in ["(", "[", "{"]:
+				d2 += 1
+			elif u2["t"] == "op" and u2["v"] in [")", "]", "}"]:
+				d2 -= 1
+			elif d2 == 0:
+				var o := str(u2["v"])
+				if u2["t"] == "n" and o == "not" and r + 1 < toks.size() and toks[r + 1]["t"] == "n" and toks[r + 1]["v"] == "in":
+					o = "not in"
+				if (u2["t"] == "op" or (u2["t"] == "n" and o in ["and", "or", "in", "not in", "is"])) and BIN.has(o) \
+						and int(BIN[o]) <= P and not (o == "-" and r > 0 and not LEX._closes(toks[r - 1])):
+					ok = false
+				if u2["t"] == "n" and o == "if":
+					ok = false
+			r += 1
+		if not ok:
+			continue
+		for q in n:
+			out.append(toks[j + q])
+		out.append({"t": "op", "v": str(op_t["v"]) + "=", "l": op_t["l"], "sp": true})
+		j = k + 2 + n
+	return out
 
 
 static func _keys(toks: Array) -> PackedStringArray:
 	var out := PackedStringArray()
-	for t: Dictionary in toks:
+	for j in toks.size():
+		var t: Dictionary = toks[j]
 		match t["t"]:
 			"nl":
 				out.append("nl|" + str(t["ws"]) + ("\\" if t["bs"] else ""))
@@ -199,13 +286,23 @@ static func _keys(toks: Array) -> PackedStringArray:
 			"str":
 				var v: String = t["v"]
 				var q: String = t["q"]
-				if q == "'":
-					v = v.replace("\\'", "'")
-				elif q == "\"":
-					v = v.replace("\\\"", "\"")
-				out.append("str|" + str(t["p"]) + ("3" if q.length() == 3 else "1") + "|" + v)
+				v = v.replace("\\\"", "\"") if q.contains("\"") else v.replace("\\'", "'")
+				out.append("str|" + str(t["p"]) + "|" + v)
 			"eof":
 				pass
+			"op":
+				var o: String = t["v"]
+				# (the same code: && and, || or, ! not; a comma before a closing bracket, a ; ending a line)
+				if o == "," or o == ";":
+					var k := j + 1
+					while k < toks.size() and (toks[k]["t"] == "cm" or (toks[k]["t"] == "nl" and o == ",")):
+						k += 1
+					var nx: Dictionary = toks[mini(k, toks.size() - 1)]
+					if o == "," and nx["t"] == "op" and nx["v"] in [")", "]", "}"]:
+						continue
+					if o == ";" and (nx["t"] in ["nl", "eof", "cm"] or toks[j + 1]["t"] in ["nl", "eof", "cm"]):
+						continue
+				out.append({"&&": "n|and", "||": "n|or", "!": "n|not"}.get(o, "op|" + o))
 			_:
 				out.append(str(t["t"]) + "|" + str(t["v"]))
 	# (a file's trailing line breaks don't count)

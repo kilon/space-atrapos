@@ -23,14 +23,19 @@ func test_syntax_round_trips() -> void:
 
 
 func test_proteas_reads_as_documented() -> void:
-	var r: Dictionary = P.to_gd("f: a with: b <int> ^<int> [\n\t| c := a + b |\n\tc > 2 ifTrue: [ ^c ] ifFalse: [ ^0 ] ]\n")
+	var r: Dictionary = P.to_gd("Script >> f: a with: b [ <arg: #b type: #int> <returns: #int>\n\t| c | c := a + b.\n\tc > 2 ifTrue: [ ^c ] ifFalse: [ ^0 ] ]\n")
 	check(r["error"] == "", str(r["error"]))
 	var t: String = r["text"]
 	check(t.contains("func f(a, b: int) -> int:"), t)
 	check(t.contains("var c := a + b"), t)
 	check(t.contains("if c > 2:"), t)
 	# keyword names after the first are the reader's: GDScript passes the arguments in order
-	var r2: Dictionary = P.to_gd("go [ Game give: 'ore' count: 5 ]\n")
+	var r3: Dictionary = P.to_gd("Script >> h: a [\n\t| d \":any\" | d := a size + (a at: 0) * 2.\n\ta not ifTrue: [ ^self ].\n\t((a includes: 3) and: [a isKindOf: Array]) ifTrue: [ self print: #done ].\n\t(self) position: Vector3 ZERO.\n\ta at: 1 put: a x negated.\n\t^{'k' -> [:v | v * 2]} asDictionary ]\n")
+	check(r3["error"] == "", str(r3["error"]))
+	var t3: String = r3["text"]
+	for want in ["var d = (a.size() + a[0]) * 2", "if not a:", "return", "self.position = Vector3.ZERO", "a[1] = -a.x", "if 3 in a and a is Array:", "print(&\"done\")", "return {\"k\": func(v): return v * 2}"]:
+		check(t3.contains(want), want + " in:\n" + t3)
+	var r2: Dictionary = P.to_gd("Script >> go [ Game give: 'ore' count: 5 ]\n")
 	check(str(r2["text"]).contains("Game.give(\"ore\", 5)"), str(r2["text"]))
 
 
@@ -50,7 +55,7 @@ func test_cpc_compiles_beside() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var path := dir.path_join("hello.cpc")
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string("<extends: RefCounted>\n\nrun ^<int> [\n\t^6 * 7 ]\n")
+	f.store_string("<extends: #RefCounted>\n\nHello >> run [ <returns: #int>\n\t^6 * 7 ]\n")
 	f.close()
 	var r: Dictionary = P.compile_cpc(path)
 	check(r["error"] == "", str(r["error"]))
@@ -64,11 +69,11 @@ func test_repl() -> void:
 	R.env.clear()
 	var a: Dictionary = await R.eval("3 + 4")
 	check(a["ok"] and a["value"] == 7, str(a))
-	var b: Dictionary = await R.eval("| x := 10 |\nx * 2")
+	var b: Dictionary = await R.eval("| x | x := 10.\nx * 2")
 	check(b["ok"] and b["value"] == 20, str(b))
 	var c: Dictionary = await R.eval("x := x + 1.\nx")
 	check(c["ok"] and c["value"] == 11, "a workspace variable lasts: " + str(c))
-	var d: Dictionary = await R.eval("{1. 2. 3} map: [:v | ^v * x]")
+	var d: Dictionary = await R.eval("{1. 2. 3} map: [:v | v * x]")
 	check(d["ok"] and d["value"] == [11, 22, 33], str(d))
 	var e: Dictionary = await R.eval("1 +")
 	check(not e["ok"] and e["error"] != "", "an error said: " + str(e))
@@ -76,31 +81,103 @@ func test_repl() -> void:
 	check(g["ok"] and str(g["value"]).contains("Game credits"), "the Game API answers")
 
 
-func test_blocks() -> void:
-	var E: GDScript = load("res://scripts/editor/proteas_editor.gd")
-	var b: Array = E.blocks_of("<extends: Node>\n\n| a := 1 |\n| b := 2 |\n\n\"# does f\"\nf [\n\t^a ]\n\ng: x [\n\t^x ]\n")
-	check(b.size() == 4, "class, state, f, g: " + str(b))
-	check(str(b[1][2]) == "State" and int(b[1][0]) == 2 and int(b[1][1]) == 3, str(b[1]))
-	check(str(b[2][2]) == "f" and int(b[2][0]) == 5 and int(b[2][1]) == 7, "the comment above with its method: " + str(b[2]))
-	check(str(b[3][2]) == "g:", str(b[3]))
-
-
-func test_editor_and_console_open() -> void:
+func _browser() -> Control:
 	var ed: Control = (load("res://scenes/editor/proteas_editor.tscn") as PackedScene).instantiate()
 	tree.root.add_child(ed)
+	return ed
+
+
+func test_browser_opens_and_picks() -> void:
+	var ed := _browser()
 	await tree.process_frame
-	ed.call("open_file", "res://scripts/proteas/pt_game.gd")
+	ed.call("pick_package", "res://scripts/proteas")
+	ed.call("pick_class", "res://scripts/proteas/pt_game.gd", [])
+	var cur: Dictionary = ed.get("_cur")
+	check((cur["methods"] as Array).size() > 5, "the class's methods found")
+	check(not (ed.call("pane_text") as String).is_empty(), "a class shows its definition")
+	var name: String = (cur["methods"] as Array)[0]["n"]
+	ed.call("pick_protocol", "-- all --")
+	check(ed.call("pane_text") == "", "a protocol shows nothing till a method is picked")
+	ed.call("pick_method", name)
+	var m: Dictionary = ed.get("_meth")
+	var lines: PackedStringArray = (ed.get("_pt_text") as String).split("\n")
+	var want := "\n".join(lines.slice(int(m["l0"]), int(m["l1"]) + 1))
+	check(ed.call("pane_text") == want, "a method shows its lines")
+	check(want.contains(name), "and they are the method's")
 	var g: Array = ed.call("gd_now")
-	check(str(g[1]) == "", "the view compiles: " + str(g[1]))
+	check(str(g[1]) == "", "the file still compiles: " + str(g[1]))
 	check(P.same_code(str(g[0]), FileAccess.get_file_as_string("res://scripts/proteas/pt_game.gd")), "and gives the file back")
-	check((ed.get("_blocks") as Array).size() > 10, "blocks found")
+	ed.set("dirty", false)
 	ed.queue_free()
 	var con: Control = load("res://scripts/ui/proteas_console.gd").new()
 	tree.root.add_child(con)
 	await con.call("run", "6 * 7")
-	var lines: Array = con.get_script().get("lines")
-	check(str(lines[-1]).contains("42"), "the REPL answers: " + str(lines[-1]))
+	var cl: Array = con.get_script().get("lines")
+	check(str(cl[-1]).contains("42"), "the REPL answers: " + str(cl[-1]))
 	con.queue_free()
+
+
+func test_browser_splice() -> void:
+	var E: GDScript = load("res://scripts/editor/proteas_editor.gd")
+	var text := "a\nb\nc\nd\ne"
+	var r: Dictionary = E.splice(text, [[1, 2]], ["b", "c"], ["b", "X", "Y", "c2"])
+	check(r["error"] == "" and r["text"] == "a\nb\nX\nY\nc2\nd\ne", "a longer method: " + str(r))
+	r = E.splice(text, [[1, 2]], ["b", "c"], ["c"])
+	check(r["text"] == "a\nc\nd\ne", "a shorter one: " + str(r))
+	r = E.splice(text, [[2, 1]], [], ["new"])
+	check(r["text"] == "a\nb\nnew\nc\nd\ne", "an insertion: " + str(r))
+	r = E.splice(text, [[0, 0], [3, 4]], ["a", "d", "e"], ["a", "d", "E"])
+	check(r["text"] == "a\nb\nc\nd\nE", "the second part of a definition: " + str(r))
+	r = E.splice(text, [[0, 0], [3, 4]], ["a", "d", "e"], ["Z", "d", "E"])
+	check(r["error"] != "", "an edit across two parts refused")
+	# the model: sections, sides and the comment above a method
+	var m: Dictionary = E.model_of("extends Node\n## A class.\nvar a := 1\n\n\n# --- Part one ---\n\n## does f\nfunc f():\n\tpass\n\n\nstatic func g():\n\tpass\n\n\nclass In:\n\tfunc h():\n\t\tpass\n")
+	check(m["comment"] == "A class.", str(m["comment"]))
+	var f: Dictionary = (m["methods"] as Array)[0]
+	check(f["n"] == "f" and f["sec"] == "Part one" and int(f["l0"]) == 7 and int(f["l1"]) == 9, "f with its comment: " + str(f))
+	check((m["methods"] as Array)[1]["static"] == true, "g is static")
+	check((m["subs"] as Array).size() == 1 and (m["subs"][0]["methods"] as Array).size() == 1, "the inner class and its method")
+	var segs: Array = E.definition_segs(m, "extends Node\n## A class.\nvar a := 1\n\n\n# --- Part one ---\n\n## does f\nfunc f():\n\tpass\n\n\nstatic func g():\n\tpass\n\n\nclass In:\n\tfunc h():\n\t\tpass\n".split("\n"))
+	check(not segs.is_empty() and int(segs[0][0]) == 0, "a definition: " + str(segs))
+
+
+func test_browser_edit_saves_whole_file() -> void:
+	var ed := _browser()
+	await tree.process_frame
+	var dir := "user://proteas_test_browser"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var p := dir.path_join("sample.gd")
+	var f := FileAccess.open(p, FileAccess.WRITE)
+	f.store_string("extends RefCounted\n\n\nfunc one() -> int:\n\treturn 1\n\n\nfunc two() -> int:\n\treturn 2\n")
+	f.close()
+	ed.call("open_file", p)
+	ed.call("pick_method", "one")
+	var t: String = ed.call("pane_text")
+	var code: CodeEdit = ed.get("_code")
+	code.text = t + "\n" + t.replace("one", "extra").replace("1", "3")
+	code.text_changed.emit()
+	check(ed.get("dirty") == true, "an edit makes it dirty")
+	var g: Array = ed.call("gd_now")
+	check(str(g[1]) == "", "the whole file compiles with the edit: " + str(g[1]))
+	check(str(g[0]).contains("func extra") and str(g[0]).contains("func two"), "the edit is in the whole file, the rest kept:\n" + str(g[0]))
+	ed.set("dirty", false)
+	ed.queue_free()
+
+
+func test_browser_searches() -> void:
+	var ed := _browser()
+	await tree.process_frame
+	ed.call("load_sources")
+	var imp: Array = ed.call("implementors_of", "open_file")
+	check(imp.any(func(h): return str(h[0]).ends_with("proteas_editor.gd")), "implementors of open_file: " + str(imp.size()))
+	var snd: Array = ed.call("senders_of", "open_file")
+	check(snd.any(func(h): return str(h[2]).contains("open_file(")), "senders of open_file: " + str(snd.size()))
+	check(not snd.any(func(h): return str(h[2]).begins_with("func open_file(")), "its own definition is not a sender")
+	var refs: Array = ed.call("references_to", "ProteasNotAClass", "res://scripts/proteas/pt_game.gd")
+	check(refs.any(func(h): return str(h[2]).contains("pt_game.gd")), "references by path: " + str(refs.size()))
+	var h: Dictionary = ed.call("hierarchy_of", "res://scripts/proteas/pt_game.gd")
+	check(str(h["chain"][0][0]) == "Object", "the chain starts at Object: " + str(h["chain"]))
+	ed.queue_free()
 
 
 func test_book() -> void:
@@ -139,7 +216,7 @@ func test_codebase_sample() -> void:
 	var raw := 0
 	for k in range(0, files.size(), 25):
 		var src := FileAccess.get_file_as_string(files[k])
-		var r: Dictionary = P.to_pt(src)
+		var r: Dictionary = P.to_pt(src, files[k])
 		check(r["error"] == "", "%s converts: %s" % [files[k], r["error"]])
 		var back: Dictionary = P.to_gd(r["text"])
 		check(back["error"] == "" and P.same_code(back["text"], src), "%s compiles back the same" % files[k])

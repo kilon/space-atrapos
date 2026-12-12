@@ -1,26 +1,25 @@
 extends RefCounted
-## Proteas read into the tree pt_out.gd prints (the same one pt_gd.gd reads GDScript into). No class_name.
-##   parse(src, code := false) -> {items, error}   (code: statements - the REPL's - not a class's declarations)
+## Proteas (Pharo's syntax) read into the tree pt_ph.gd prints (the one pt_gd.gd reads GDScript into). No class_name.
+##   parse(src, code := false) -> {items, error, line}   (code: statements - the REPL's - not a class's declarations)
 ## Statements end with a full stop (or a closing bracket); line breaks inside one are kept (pre / cpre / opre) so the
-## GDScript printed from it has the same lines. `...` lines are GDScript kept as they are.
+## GDScript printed from it has the same lines. Brackets Pharo needs are dropped (GDScript's printer adds the ones its
+## precedence needs); others stay GDScript's; ((x)) - GDScript's own round what Pharo brackets anyway.
 
-const RESERVED := ["and", "or", "not", "in", "is", "as", "if", "else", "when", "await"]
-const BIN := {
-	"or": 2, "||": 2, "and": 4, "&&": 4, "in": 8, "not in": 8,
-	"<": 10, ">": 10, "==": 10, "!=": 10, "<=": 10, ">=": 10,
-	"|": 12, "^": 14, "&": 16, "<<": 18, ">>": 18, "+": 20, "-": 20, "*": 22, "/": 22, "%": 22,
-	"**": 26, "is": 28, "is not": 28, "as": 28,
-}
-const PREFIX := {"not": 6, "!": 6, "-": 24, "+": 24, "~": 24, "await": 30}
-const ASSIGN := [":=", "+=", "-=", "*=", "/=", "%=", "**=", "&=", "|=", "^=", "<<=", ">>="]
-const BUILTIN := preload("res://scripts/proteas/pt_out.gd").BUILTIN
+const PH := preload("res://scripts/proteas/pt_ph.gd")
+const BUILTIN := PH.BUILTIN
+const OPS := {"+": "+", "-": "-", "*": "*", "/": "/", "%": "%", "**": "**", "<": "<", ">": ">", "<=": "<=",
+	">=": ">=", "=": "==", "==": "==", "~=": "!=", "<<": "<<", ">>": ">>", "->": "->"}
+const KWOP := {"and": "and", "or": "or", "bitAnd": "&", "bitOr": "|", "bitXor": "^", "includes": "in",
+	"excludes": "not in", "isKindOf": "is", "isNotKindOf": "is not", "as": "as"}
+const UNOP := {"not": "not", "negated": "-", "bitInvert": "~", "await": "await"}
+const COMPOUND := ["+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>"]
 
 var T: Array = []
 var i := 0
 var pend: Array = []
 var err := ""
 var err_line := -1
-var no_bar := false     # (inside | ... |: a | ends it)
+var no_assoc := false   # (a match's patterns: -> ends them)
 
 
 static func parse(src: String, code := false) -> Dictionary:
@@ -30,7 +29,51 @@ static func parse(src: String, code := false) -> Dictionary:
 	var items: Array = p.items("code" if code else "decl", false)
 	if p.err == "" and p.tk()["t"] != "eof":
 		p.fail("unexpected '%s'" % p.tk()["v"])
+	if p.err == "":
+		clean(items)
 	return {"items": items, "error": p.err, "line": p.err_line}
+
+
+## One expression (the REPL's echo).
+static func parse_expr(src: String) -> Dictionary:
+	var p = load("res://scripts/proteas/pt_read.gd").new()
+	p.T = load("res://scripts/proteas/pt_lex.gd").pt(src)
+	p.i = 1
+	var e: Dictionary = p.kwexpr()
+	if p.err == "" and p.tk()["t"] != "eof":
+		p.fail("unexpected '%s'" % p.tk()["v"])
+	if p.err == "":
+		clean(e)
+	return {"e": e, "error": p.err}
+
+
+## The reader's marks gone (keys starting _), the blocks that are GDScript lambdas given their return.
+static func clean(x: Variant) -> void:
+	if x is Dictionary:
+		var d: Dictionary = x
+		if d.get("k", "") == "lambda" and d.has("_raw"):
+			var body: Array = d["body"]
+			for j in range(body.size() - 1, -1, -1):
+				var s: Dictionary = body[j]
+				if s["k"] in ["blank", "cmt"]:
+					continue
+				if not s.has("_dot"):
+					if s["k"] == "expr":
+						s["k"] = "ret"
+					elif s["k"] == "pass" and s.has("_nil"):
+						s["k"] = "ret"
+						s["e"] = {"k": "name", "v": "null"}
+				break
+		for key in d.keys():
+			if str(key).begins_with("_"):
+				d.erase(key)
+		for v in d.values():
+			if v is Dictionary or v is Array:
+				clean(v)
+	elif x is Array:
+		for v in x:
+			if v is Dictionary or v is Array:
+				clean(v)
 
 
 func tk(o := 0) -> Dictionary:
@@ -80,15 +123,20 @@ func line_ws(j: int) -> Variant:
 	return null
 
 
-## The line breaks (and their comments) here - always taken: inside a statement a line break is only a break.
+func at_end() -> bool:
+	var t := tk()
+	return t["t"] in ["nl", "eof", "cm"] or (t["t"] == "op" and t["v"] in [".", "]", ")"])
+
+
+## The line breaks (and their comments) here.
 func soft() -> void:
 	while true:
 		var t := tk()
 		if t["t"] == "nl":
-			pend.append({"c": null, "ws": t["ws"], "bs": t.get("bs", false)})
+			pend.append({"c": null, "ws": t["ws"], "bs": false})
 			adv()
 		elif t["t"] == "cm" and tk(1)["t"] == "nl":
-			pend.append({"c": t["v"], "ws": tk(1)["ws"], "bs": tk(1).get("bs", false)})
+			pend.append({"c": t["v"], "ws": tk(1)["ws"], "bs": false})
 			adv()
 			adv()
 		else:
@@ -114,21 +162,26 @@ func take() -> Array:
 	return p
 
 
-## A message sent to `e`: the line breaks before `e` go before the message (it starts where `e` does).
-func send_to(e: Dictionary, n: String) -> Dictionary:
-	var pre: Array = e.get("pre", [])
-	var r := e
-	if not pre.is_empty():
-		r = e.duplicate()
-		r.erase("pre")
-	var c := builtin({"k": "call", "recv": recv_of(r), "n": n, "args": [], "trail": false})
-	return put(c, pre)
-
-
 func put(node: Dictionary, pre: Array) -> Dictionary:
 	if not pre.is_empty():
 		node["pre"] = pre + (node.get("pre", []) as Array)
 	return node
+
+
+## `e`'s line breaks moved onto `node` (it stands where `e` started).
+func moved(node: Dictionary, e: Dictionary) -> Dictionary:
+	if e.has("pre") and node != e:
+		var pre: Array = e["pre"]
+		e.erase("pre")
+		put(node, pre)
+	return node
+
+
+## Brackets Pharo needs here (where it wants level `R` - pt_ph.gd's plevel) dropped.
+func unwrap(x: Dictionary, R: int) -> Dictionary:
+	if x.get("k", "") == "paren" and x.has("_p") and not x.has("_kept") and not x.has("cpre") and PH.plevel(x["e"]) < R:
+		return put(x["e"], x.get("pre", []))
+	return x
 
 
 # --- statements -----------------------------------------------------------------------------------------------------
@@ -156,13 +209,6 @@ func items(ctx: String, closer: bool) -> Array:
 			if tk()["t"] == "nl":
 				adv()
 			continue
-		if t["t"] == "esc":
-			var r := {"k": "raw", "lines": [str(w if w != null else "") + str(t["v"])], "ws": w if w != null else ""}
-			if w == null:
-				r["same"] = true
-			out.append(r)
-			adv()
-			continue
 		var st := stmt(ctx)
 		if err != "":
 			break
@@ -170,436 +216,550 @@ func items(ctx: String, closer: bool) -> Array:
 			st["same"] = true
 		else:
 			st["ws"] = w
+			if st["k"] == "raw":
+				st["lines"][0] = str(w) + str(st["lines"][0])
 		if is_op("."):
 			adv()
-		# its line's comment
+			st["_dot"] = true
 		if tk()["t"] == "cm" and tk(1)["t"] in ["nl", "eof"]:
 			st["tc"] = adv()["v"]
 		out.append(st)
 	return out
 
 
-## [ statements ] - the body (the "[" read here): {body, inline, hc, close_ws}.
-func block(ctx := "code") -> Dictionary:
-	var out := {"body": [], "inline": false}
+## [ statements ] - a body (the "[" read here): {body, inline, hc}; `prag`: the pragmas on its first line read first.
+func block(ctx := "code", prag := false) -> Dictionary:
+	var out := {"body": [], "inline": false, "prag": []}
 	expect_op("[")
+	while prag and is_op("<") and tk(1)["t"] in ["n", "kw"] and err == "":
+		out["prag"].append(pragma())
 	if tk()["t"] == "cm" and tk(1)["t"] == "nl":
 		out["hc"] = adv()["v"]
 	out["inline"] = tk()["t"] != "nl"
 	out["body"] = items(ctx, true)
-	out["close_ws"] = line_ws(i)
 	expect_op("]")
-	# a comment ending the line after the bracket: the block's last statement's
-	if tk()["t"] == "cm" and tk(1)["t"] in ["nl", "eof"]:
-		var body: Array = out["body"]
-		for j in range(body.size() - 1, -1, -1):
-			if not (body[j]["k"] in ["blank", "cmt", "raw"]):
-				if not body[j].has("tc"):
-					body[j]["tc"] = adv()["v"]
-				break
+	if not prag:
+		out.erase("prag")
 	return out
 
 
 func stmt(ctx: String) -> Dictionary:
 	var annos: Array = []
-	while is_op("<") and err == "":
-		var a := pragma()
-		if a.has("k"):
-			return a
-		annos.append(a)
-		if tk()["t"] in ["nl", "eof", "cm"]:
-			return {"k": "anno", "annos": annos}
-	if ctx == "acc" and annos.is_empty():
-		var t0 := tk()
-		if (t0["t"] == "kw" and t0["v"] == "set") or (t0["t"] == "n" and t0["v"] == "get" and is_op("[", 1)):
-			adv()
-			var ac := {"k": "acc", "n": t0["v"], "p": null, "ptype": null}
-			if t0["t"] == "kw":
-				ac["p"] = adv()["v"]
-				if is_op("<"):
-					ac["ptype"] = type_text()
-			ac.merge(block("code"))
-			return ac
-	var st := false
-	if is_n("static"):
-		adv()
-		st = true
-	if is_op("|"):
-		var d := decl()
-		d["static"] = st
-		d["annos"] = annos
-		return d
-	var t := tk()
-	if t["t"] == "n":
-		match t["v"]:
-			"const":
-				adv()
-				var c := {"k": "const", "n": adv()["v"], "type": null, "op": "", "v": null}
-				if is_op("<"):
-					c["type"] = type_text()
-				if is_op(":=") or is_op("="):
-					c["op"] = adv()["v"]
-					c["v"] = kwexpr()
-				else:
-					fail("a const needs a value")
-				return c
-			"signal":
-				adv()
-				if tk()["t"] == "n":
-					var s := {"k": "signal", "n": adv()["v"], "params": null}
-					if is_op("(") and is_op(")", 1):
-						adv()
-						adv()
-						s["params"] = []
-					return s
-				if tk()["t"] == "kw":
-					var head := method_head()
-					return {"k": "signal", "n": head["n"], "params": head["params"]}
-				fail("a signal needs a name")
+	var fl := {}
+	while is_op("<") and tk(1)["t"] in ["n", "kw"] and err == "":
+		var r := pragma()
+		if err != "":
+			return {}
+		match r["kind"]:
+			"stmt":
+				if not annos.is_empty() or not fl.is_empty():
+					fail("a pragma before " + str(r["node"]["k"]))
+				return r["node"]
+			"flag":
+				fl.merge(r["flag"])
+			"anno":
+				annos.append(r["anno"])
+			_:
+				fail("that pragma belongs in a method")
 				return {}
-			"enum":
-				adv()
-				var en := {"k": "enum", "n": ""}
-				if tk()["t"] == "n":
-					en["n"] = adv()["v"]
-				en.merge(enum_items())
-				return en
-			"class":
-				if tk(1)["t"] == "n" and is_op("[", 2):
-					adv()
-					var cl := {"k": "class", "n": adv()["v"], "ext": null}
-					cl.merge(block("decl"))
-					return cl
-	# a subclass: X subclass: #Name [
-	var dots := 0
-	var by_path: bool = t["t"] == "str" and t.get("p", "") == ""   # 'res://x.gd'.Inner subclass: #Name [
-	while (t["t"] == "n" or by_path) and is_op(".", 1 + dots * 2) and tk(2 + dots * 2)["t"] == "n":
-		dots += 1
-	if ctx == "decl" and (t["t"] == "n" or by_path) and is_kw("subclass", 1 + dots * 2) and tk(2 + dots * 2)["t"] == "sym":
-		var path: String = str(adv()["v"]).replace("''", "'")
-		var ext: String = "" if by_path else path
-		while is_op(".") and tk(1)["t"] == "n":
-			adv()
-			ext += "." + adv()["v"]
-		adv()
-		var cl2 := {"k": "class", "n": adv()["v"], "ext": ext}
-		if by_path:
-			cl2["path"] = path
-		cl2.merge(block("decl"))
-		return cl2
-	if ctx == "decl" and (t["t"] == "n" or t["t"] == "kw"):
-		var f := method_head()
-		f["k"] = "func"
-		f["static"] = st
-		f["annos"] = annos
-		f["abstract"] = false
-		if is_op("["):
-			f.merge(block("code"))
-		else:
-			f["abstract"] = true
-		return f
-	if not annos.is_empty() or st:
+		if at_end():
+			if not fl.is_empty():
+				fail("a declaration's pragma without one")
+			return {"k": "anno", "annos": annos}
+	if is_op("|"):
+		return decl(annos, fl)
+	if not fl.is_empty():
+		fail("a declaration's pragma without one")
+		return {}
+	if ctx in ["decl", "acc"] and tk()["t"] == "n" and (is_op(">>", 1) or (is_n("class", 1) and is_op(">>", 2))):
+		return method(annos, ctx)
+	if not annos.is_empty():
 		fail("a pragma before a statement")
 		return {}
+	if ctx == "decl" and tk()["t"] == "n":
+		var save := i
+		var r2 := binary()
+		if err == "" and is_kw("subclass") and tk(1)["t"] == "sym" and is_op("[", 2):
+			adv()
+			var cl := {"k": "class", "n": adv()["v"], "ext": null}
+			if not (r2["k"] == "name" and r2["v"] == "null"):
+				cl["ext"] = type_of(r2)
+			cl.merge(block("decl"))
+			return cl
+		i = save
+		pend = []
+		err = ""
 	if is_op("^"):
 		adv()
-		if is_op(".") or is_op("]") or tk()["t"] in ["nl", "eof", "cm"]:
+		if at_end():
 			return {"k": "ret", "e": null}
-		return {"k": "ret", "e": kwexpr()}
-	if t["t"] == "n" and t["v"] in ["pass", "break", "continue", "breakpoint"] and (tk(1)["t"] in ["nl", "eof", "cm"] or is_op(".", 1) or is_op("]", 1)):
-		adv()
-		return {"k": t["v"]}
+		var e0 := kwexpr()
+		if bare(e0) and not e0.has("pre"):
+			return {"k": "ret", "e": null}   # ^self: GDScript's bare return
+		return {"k": "ret", "e": e0}
 	var e := kwexpr(true)
+	if err != "":
+		return {}
 	if e.has("_stmt"):
 		e.erase("_stmt")
 		return e
-	if tk()["t"] == "op" and tk()["v"] in ASSIGN:
-		var op: String = adv()["v"]
-		return {"k": "assign", "t": e, "op": "=" if op == ":=" else op, "v": kwexpr()}
+	if e["k"] == "_ctl":
+		return {"k": e["v"]}
+	if is_op(":="):
+		adv()
+		return assign(e, kwexpr())
+	if e["k"] == "name" and e["v"] == "null" and not e.has("pre"):
+		return {"k": "pass", "_nil": true}
 	return {"k": "expr", "e": e}
 
 
-## < name > / < name: a with: b > - an annotation; <class_name: X extends: Y> / <extends: X> - the class's own.
+## x := x + e reads as GDScript's x += e.
+func assign(t: Dictionary, v: Dictionary) -> Dictionary:
+	if not (t["k"] in ["name", "field", "sub"]):
+		fail("can't assign to that")
+	var op := "="
+	if v["k"] == "bin" and v["op"] in COMPOUND and not v.has("opre") and not v.has("pre") and not v["l"].has("pre"):
+		var OUT = load("res://scripts/proteas/pt_out.gd")
+		if OUT.expr_text(v["l"], "gd") == OUT.expr_text(t, "gd"):
+			op = str(v["op"]) + "="
+			v = v["r"]
+	return {"k": "assign", "t": t, "op": op, "v": v}
+
+
+## A pragma: {kind: anno, anno} - an annotation; {kind: flag, flag} - a declaration's (static, const, its setter /
+## getter); {kind: stmt, node} - a statement of its own (class_name, extends, signal, enum, a GDScript line); a
+## method's {kind: arg / returns}.
 func pragma() -> Dictionary:
 	adv()
 	var t := adv()
 	var n: String = t["v"]
-	if t["t"] == "kw" and n == "class_name":
-		var cn := {"k": "classname", "n": adv()["v"], "ext": null}
-		if is_kw("extends"):
-			adv()
-			cn["ext"] = type_text_bare()
+	if t["t"] == "n":
 		expect_op(">")
-		return cn
-	if t["t"] == "kw" and n == "extends":
-		if tk()["t"] == "str":
-			var s := adv()
-			expect_op(">")
-			return {"k": "extends", "v": null, "path": str(s["v"]).replace("''", "'")}
-		var ex := {"k": "extends", "v": type_text_bare()}
-		expect_op(">")
-		return ex
-	var a := {"n": n, "args": null}
-	if t["t"] == "kw":
-		a["args"] = {"args": [], "trail": false}
-		if not is_op(">"):
-			a["args"]["args"].append(operand(binary(10)))
-			while is_kw("with") and err == "":
+		if n in ["static", "const"]:
+			return {"kind": "flag", "flag": {n: true}}
+		return {"kind": "anno", "anno": {"n": n, "args": null}}
+	var out: Dictionary
+	match n:
+		"class_name":
+			var cn := {"k": "classname", "n": sym_v(), "ext": null}
+			if is_kw("extends"):
 				adv()
-				a["args"]["args"].append(operand(binary(10)))
+				cn["ext"] = sym_v()
+			out = {"kind": "stmt", "node": cn}
+		"extends":
+			if tk()["t"] == "str":
+				out = {"kind": "stmt", "node": {"k": "extends", "v": null, "path": adv()["v"]}}
+			else:
+				out = {"kind": "stmt", "node": {"k": "extends", "v": sym_v()}}
+		"signal":
+			var sg := {"k": "signal", "n": sym_v(), "params": null}
+			if is_kw("args"):
+				adv()
+				sg["params"] = []
+				expect_op("#(")
+				while tk()["t"] == "str" and err == "":
+					var parts := str(adv()["v"]).split(":", true, 1)
+					sg["params"].append({"n": parts[0], "type": parts[1] if parts.size() > 1 else null, "op": "", "v": null})
+				expect_op(")")
+			out = {"kind": "stmt", "node": sg}
+		"enum":
+			var en := {"k": "enum", "n": "", "items": [], "trail": false}
+			if is_n("nil"):
+				adv()
+			else:
+				en["n"] = sym_v()
+			if not is_kw("values"):
+				fail("an enum's values: missing")
+				return {}
+			adv()
+			expect_op("#(")
+			while err == "":
+				soft()
+				if is_op(")"):
+					break
+				var pre := take()
+				if is_op("#("):
+					adv()
+					var k := put({"k": "name", "v": sym_v()}, pre)
+					var v := unwrap(unary(), 3)
+					expect_op(")")
+					en["items"].append([k, v, "="])
+				else:
+					en["items"].append([put({"k": "name", "v": sym_v()}, pre), null, ""])
+			var cp := take()
+			if not cp.is_empty():
+				en["cpre"] = cp
+			expect_op(")")
+			out = {"kind": "stmt", "node": en}
+		"gdscript":
+			if tk()["t"] != "str":
+				fail("<gdscript: '...'> wants a string")
+				return {}
+			out = {"kind": "stmt", "node": {"k": "raw", "lines": [adv()["v"]]}}
+		"setter", "getter":
+			var names: Array = [[n.substr(0, 3), sym_v()]]
+			while (is_kw("setter") or is_kw("getter")) and err == "":
+				names.append([str(adv()["v"]).substr(0, 3), sym_v()])
+			out = {"kind": "flag", "flag": {"acc_names": names}}
+		"arg":
+			var a := {"n": sym_v(), "type": null, "op": "", "v": null}
+			if is_kw("type"):
+				adv()
+				a["type"] = sym_v()
+			if is_kw("default") or is_kw("infer"):
+				a["op"] = "=" if adv()["v"] == "default" else ":="
+				a["v"] = unwrap(unary(), 3)
+			out = {"kind": "arg", "arg": a}
+		"returns":
+			out = {"kind": "returns", "t": sym_v()}
+		_:
+			var an := {"n": n, "args": {"args": [], "trail": false}}
+			if not is_op(">"):
+				an["args"]["args"].append(unwrap(unary(), 3))
+				while is_kw("with") and err == "":
+					adv()
+					an["args"]["args"].append(unwrap(unary(), 3))
+			out = {"kind": "anno", "anno": an}
 	expect_op(">")
-	return a
+	return out
 
 
-## | name <T> := value |
-func decl() -> Dictionary:
+func sym_v() -> String:
+	var t := tk()
+	if t["t"] == "sym":
+		adv()
+		return t["v"]
+	fail("expected a #symbol but found '%s'" % t["v"])
+	return ""
+
+
+## | x ":T" | x := value  (":any": GDScript's untyped =) - with its accessors [ Klass >> x: v [ <setter> ... ] ].
+func decl(annos: Array, fl: Dictionary) -> Dictionary:
 	adv()
-	var d := {"k": "var", "n": adv()["v"], "type": null, "op": "", "v": null}
-	if is_op("<"):
-		d["type"] = type_text()
-	if is_op(":=") or is_op("="):
-		d["op"] = adv()["v"]
-		var nb := no_bar
-		no_bar = true
-		d["v"] = kwexpr()
-		no_bar = nb
-	soft()
-	if not take().is_empty():
-		fail("a line break before |")
+	if tk()["t"] != "n":
+		fail("a declaration needs a name")
+		return {}
+	var n: String = adv()["v"]
+	var d := {"k": "const" if fl.get("const", false) else "var", "n": n, "type": null, "op": "", "v": null}
+	var any := false
+	if tk()["t"] == "cm" and str(tk()["v"]).begins_with(":"):
+		var tt: String = str(adv()["v"]).substr(1)
+		if tt == "any":
+			any = true
+		else:
+			d["type"] = tt
 	expect_op("|")
-	if (is_kw("set") or is_kw("get")) and tk(1)["t"] == "sym":   # | x | set: #f get: #g
-		var names: Array = []
-		while (is_kw("set") or is_kw("get")) and tk(1)["t"] == "sym":
-			var kind: String = adv()["v"]
-			names.append([kind, adv()["v"]])
-		d["acc_names"] = names
-	elif is_op("["):   # | x | [ set: v [ ... ] get [ ... ] ]
+	if d["k"] == "var":
+		d["static"] = fl.get("static", false)
+		d["annos"] = annos
+		if fl.has("acc_names"):
+			d["acc_names"] = fl["acc_names"]
+	if is_n(n) and is_op(":=", 1):
+		adv()
+		adv()
+		d["op"] = "=" if d["type"] != null or any else ":="
+		d["v"] = kwexpr()
+	elif any:
+		fail("\":any\" without a value")
+	if d["k"] == "const" and d["op"] == "":
+		fail("a const needs a value")
+	if d["k"] == "var" and is_op("["):
 		d.merge(block("acc"))
 	return d
 
 
-## <T> - a type's text.
-func type_text() -> String:
-	expect_op("<")
-	var s := type_text_bare()
-	expect_op(">")
-	return s
-
-
-func type_text_bare() -> String:
-	var s: String = adv()["v"]
-	while is_op(".") and tk(1)["t"] == "n":
+## Klass >> name: a with: b [ <pragmas> statements ] - a method (a property's accessor in its block).
+func method(annos: Array, ctx: String) -> Dictionary:
+	adv()
+	var st := false
+	if is_n("class"):
 		adv()
-		s += "." + adv()["v"]
-	if is_op("["):
-		adv()
-		var parts: Array = []
-		while not is_op("]") and tk()["t"] != "eof" and err == "":
-			parts.append(type_text_bare())
-			if is_op(","):
-				adv()
-		expect_op("]")
-		s += "[" + ", ".join(parts) + "]"
-	return s
-
-
-## name / name: a <T> := d with: b ... [^<T>] - a method's (a signal's) head: {n, params, ret}.
-func method_head() -> Dictionary:
-	var out := {"n": "", "params": [], "ret": null}
+		st = true
+	adv()   # >>
+	var head := {"n": "", "params": []}
 	if tk()["t"] == "n":
-		out["n"] = adv()["v"]
+		head["n"] = adv()["v"]
 	else:
-		out["n"] = tk()["v"]
 		var first := true
-		while tk()["t"] == "kw" and err == "":
+		while err == "":
+			var pre: Array = []
+			if tk()["t"] != "kw":
+				if first or peek_past()["t"] != "kw":
+					break
+				soft()
+				pre = take()
 			var k: String = adv()["v"]
-			if not first and k != "with":
-				fail("a method's parameters after the first are with:")
-				break
+			if first:
+				head["n"] = k
 			first = false
 			soft()
-			var pre := take()
+			pre += take()
+			if tk()["t"] != "n":
+				fail("a parameter's name")
+				return {}
 			var p := {"n": adv()["v"], "type": null, "op": "", "v": null}
 			if not pre.is_empty():
 				p["pre"] = pre
-			if is_op("<"):
-				p["type"] = type_text()
-			if is_op(":=") or is_op("="):
-				p["op"] = adv()["v"]
-				p["v"] = operand(binary(14))
-			out["params"].append(p)
-	if is_op("^") and is_op("<", 1):
-		adv()
-		out["ret"] = type_text()
-	return out
+			head["params"].append(p)
+	var b := block("code", true)
+	var ret: Variant = null
+	var kind := ""
+	for pr: Dictionary in b["prag"]:
+		match pr.get("kind", ""):
+			"anno":
+				var an: Dictionary = pr["anno"]
+				if an["n"] in ["setter", "getter"] and an["args"] == null:
+					kind = an["n"]
+				else:
+					annos.append(an)
+			"arg":
+				var a: Dictionary = pr["arg"]
+				for p2: Dictionary in head["params"]:
+					if p2["n"] == a["n"]:
+						p2["type"] = a["type"]
+						p2["op"] = a["op"]
+						p2["v"] = a["v"]
+			"returns":
+				ret = pr["t"]
+			_:
+				fail("that pragma in a method")
+	b.erase("prag")
+	if ctx == "acc":
+		var ps: Array = head["params"]
+		var ac := {"k": "acc", "n": "set" if kind == "setter" or (kind == "" and not ps.is_empty()) else "get",
+			"p": ps[0]["n"] if not ps.is_empty() else null, "ptype": ps[0]["type"] if not ps.is_empty() else null}
+		ac.merge(b)
+		return ac
+	var code := false
+	for s: Dictionary in b["body"]:
+		if not (s["k"] in ["blank", "cmt"]):
+			code = true
+	var f := {"k": "func", "n": head["n"], "params": head["params"], "ret": ret, "static": st, "annos": annos,
+		"abstract": not code}
+	f.merge(b)
+	return f
 
 
-func enum_items() -> Dictionary:
-	var node := {"items": [], "trail": false}
-	expect_op("{")
-	while err == "":
-		soft()
-		if is_op("}"):
-			break
-		var k := put({"k": "name", "v": adv()["v"]}, take())
-		var v = null
-		var sep := ""
-		if is_op("="):
-			adv()
-			sep = "="
-			v = binary(0)
-		node["items"].append([k, v, sep])
-		soft()
-		if is_op("."):
-			adv()
-			soft()
-			if is_op("}"):
-				node["trail"] = true
-				break
-			continue
-		break
-	var cp := take()
-	if not cp.is_empty():
-		node["cpre"] = cp
-	expect_op("}")
-	return node
+## A type written as an expression (Bar, Outer Inner) - its text.
+func type_of(e: Dictionary) -> String:
+	if e["k"] == "name":
+		return e["v"]
+	if e["k"] == "field":
+		return type_of(e["e"]) + "." + str(e["n"])
+	fail("a type")
+	return ""
 
 
 # --- expressions ----------------------------------------------------------------------------------------------------
 
-## A keyword message (or what's under it). `top`: a statement's - its control messages (ifTrue: whileTrue: do: match:)
-## become the statements.
+## A keyword message (or what's under it). `top`: a statement's - ifTrue: whileTrue: do: match: become statements,
+## at:put: and setters assignments.
 func kwexpr(top := false) -> Dictionary:
 	soft()
 	var pre := take()
-	if tk()["t"] == "kw":   # no receiver: self's (or a global function)
-		var n: String = tk()["v"]
-		var c := {"k": "call", "recv": null, "n": n, "args": [], "trail": false}
-		kw_args(c)
-		return put(c, pre)
-	var recv := binary(0)
-	recv = put(recv, pre)
-	if tk()["t"] != "kw" or err != "":
+	var recv := put(binary(), pre)
+	if err != "":
 		return recv
-	var k: String = tk()["v"]
-	if top:
-		match k:
-			"ifTrue":
-				return if_chain(recv)
-			"whileTrue":
-				return while_loop(recv)
-			"do":
-				if is_op("[", 1) and is_op(":", 2):
-					return for_loop(recv)
-			"match":
-				return match_block(recv)
-	var call := send_to(recv, k)
-	kw_args(call)
-	return call
-
-
-## The keyword parts and their arguments (the first keyword is the method's name, the rest with:).
-func kw_args(c: Dictionary) -> void:
-	var first := true
-	while tk()["t"] == "kw" and err == "":
-		adv()   # (the keywords after the first name its arguments for the reader: GDScript passes them in order)
-		first = false
-		c["args"].append(operand(binary(0)))
-	# the break before the call's closing (GDScript's ")")
 	var nx := peek_past()
-	if nx["t"] in ["eof"] or (nx["t"] == "op" and nx["v"] in [".", ")", "]", "}"]) and not (nx["t"] == "op" and nx["v"] == "." and false):
+	if nx["t"] != "kw":
+		if recv["k"] == "call":
+			_cpre(recv)
+		return recv
+	var kpre: Array = []
+	if nx != tk():
+		soft()
+		kpre = take()
+	recv = unwrap(recv, 2)
+	if top and is_kw("match") and kpre.is_empty():
+		adv()
+		return match_block(recv)
+	var parts: Array = []
+	while err == "":
+		var t := tk()
+		adv()
+		soft()
+		var apre := take()
+		var a := unwrap(put(binary(), apre), 2)
+		parts.append({"k": t["v"], "pre": kpre, "a": a})
+		kpre = []
+		var nx2 := peek_past()
+		if nx2["t"] != "kw":
+			break
+		if nx2 != tk():
+			soft()
+			kpre = take()
+	if err != "":
+		return recv
+	var e := build_kw(recv, parts, top)
+	if e.get("k", "") == "call":
+		_cpre(e)
+	return e
+
+
+## The line breaks before what closes a call (GDScript's ")").
+func _cpre(c: Dictionary) -> void:
+	var nx := peek_past()
+	if nx != tk() and (nx["t"] == "eof" or (nx["t"] == "op" and nx["v"] in [".", ")"])):
 		soft()
 		var cp := take()
 		if not cp.is_empty():
 			c["cpre"] = cp
 
 
-## A receiver as GDScript has it: self - none (f()); (self) - self (self.f()); (a keyword message) - the message.
-func recv_of(r: Dictionary) -> Variant:
-	if r["k"] == "name" and r["v"] == "self" and not r.has("pre"):
-		return null
-	if r["k"] == "paren" and r.get("syn", false) and not r.has("cpre"):
-		return r["e"]
-	return r
+func bare(e: Dictionary) -> bool:
+	return e.get("k", "") == "name" and e["v"] == "self" and e.has("_bare")
 
 
-## Vector3 new: 1 with: 2 -> Vector3(1, 2) (a built-in type's constructor).
-func builtin(c: Dictionary) -> Dictionary:
-	var r: Variant = c["recv"]
-	if c["n"] == "new" and r is Dictionary and r["k"] == "name" and r["v"] in BUILTIN:
-		c["recv"] = null
-		c["n"] = r["v"]
-	return c
+func build_kw(recv: Dictionary, parts: Array, top: bool) -> Dictionary:
+	var ks: Array = []
+	var args: Array = []
+	for p: Dictionary in parts:
+		ks.append(p["k"])
+		args.append(p["a"])
+	var sel := ":".join(ks)
+	var a0: Dictionary = args[0]
+	var opre: Array = parts[0]["pre"]
+	if top and ks[0] == "ifTrue":
+		return if_stmt(recv, parts)
+	if top and sel == "whileTrue":
+		var wl := {"k": "while", "c": block_expr(recv), "_stmt": true}
+		wl.merge(blk(a0))
+		return wl
+	if top and sel == "do" and a0["k"] == "lambda" and a0.has("_raw") and (a0["params"] as Array).size() == 1:
+		var fr := {"k": "for", "v": a0["params"][0]["n"], "type": a0["params"][0]["type"], "it": recv, "_stmt": true}
+		fr.merge(blk(a0, true))
+		return fr
+	if KWOP.has(sel):
+		var op: String = KWOP[sel]
+		var node: Dictionary
+		match sel:
+			"and", "or":
+				node = {"k": "bin", "op": op, "l": recv, "r": block_expr(a0)}
+			"includes", "excludes":
+				node = {"k": "bin", "op": op, "l": a0, "r": recv}
+			"isKindOf", "isNotKindOf", "as":
+				node = {"k": "bin", "op": op, "l": recv, "r": moved({"k": "name", "v": type_of(a0)}, a0)}
+			_:
+				node = {"k": "bin", "op": op, "l": recv, "r": a0}
+		if not opre.is_empty():
+			node["opre"] = opre
+		return node
+	if sel == "ifTrue:ifFalse":
+		return {"k": "tern", "a": block_expr(a0), "c": recv, "b": block_expr(args[1]), "ipre": opre,
+			"epre": parts[1]["pre"]}
+	if sel == "at":
+		return {"k": "sub", "e": recv, "i": a0}
+	if sel == "at:put":
+		if not top:
+			fail("at:put: is a statement")
+		var s := assign({"k": "sub", "e": recv, "i": a0}, args[1])
+		s["_stmt"] = true
+		return s
+	if ks[0] == "perform":
+		if not (a0["k"] == "str" and a0["p"] == "&"):
+			fail("perform: wants a #symbol")
+			return {}
+		for j in range(1, ks.size()):
+			if ks[j] != "with":
+				fail("perform: then with:")
+		var pc := {"k": "call", "recv": null if bare(recv) else recv, "n": a0["v"], "args": args.slice(1),
+			"trail": false, "_forced": true}
+		return moved(pc, recv) if bare(recv) else pc
+	if sel == "instVarNamed":
+		return {"k": "field", "e": recv, "n": sym_of(a0), "_forced": true}
+	if sel == "instVarNamed:put":
+		if not top:
+			fail("instVarNamed:put: is a statement")
+		var s2 := assign({"k": "field", "e": recv, "n": sym_of(a0)}, args[1])
+		s2["_stmt"] = true
+		return s2
+	if sel in ["childNode", "uniqueNode"] and bare(recv) and a0["k"] == "str" and a0["p"] == "":
+		var nv: String = ("$" if sel == "childNode" else "%") + str(a0["v"]).replace("\\\"", "\"")
+		return moved({"k": "node", "v": nv, "_forced": true}, recv)
+	if recv["k"] == "name" and str(recv["v"]) in BUILTIN and not recv.has("_bare") and ks[0] == "new":
+		return moved({"k": "call", "recv": null, "n": recv["v"], "args": args, "trail": false}, recv)
+	if top and not bare(recv) and ks.size() == 1 and PH.field_of(recv, ks[0]) and not (ks[0] in PH.RESERVED):
+		var s3 := assign({"k": "field", "e": recv, "n": ks[0]}, a0)
+		s3["_stmt"] = true
+		return s3
+	if ks[0] in PH.RESERVED:
+		fail("%s: is Proteas's own (a method of that name: perform: #%s)" % [ks[0], ks[0]])
+	var c := {"k": "call", "recv": null if bare(recv) else recv, "n": ks[0], "args": args, "trail": false}
+	return moved(c, recv) if bare(recv) else c
 
 
-## An operand as GDScript has it: (a keyword message) - the message (the parentheses were Proteas's).
-func operand(e: Dictionary) -> Dictionary:
-	if e["k"] == "paren" and e.get("syn", false) and not e.has("cpre"):
-		return put((e["e"] as Dictionary), e.get("pre", []))
-	return e
+func sym_of(e: Dictionary) -> String:
+	if e["k"] == "str" and e["p"] == "&":
+		return e["v"]
+	fail("a #symbol")
+	return ""
 
 
-## `e` without its line breaks.
-func _bare(e: Dictionary) -> Dictionary:
-	if not e.has("pre"):
-		return e
-	var r := e.duplicate()
-	r.erase("pre")
-	return r
+## [ statements ] as a statement's body: {body, inline, hc}. (`params`: a do: block's.)
+func blk(lam: Dictionary, params := false) -> Dictionary:
+	if lam.get("k", "") != "lambda" or not lam.has("_raw") or (not params and not (lam["params"] as Array).is_empty()) \
+			or lam["ret"] != null:
+		fail("a [ block ] here")
+		return {"body": []}
+	var out := {"body": lam["body"], "inline": lam["inline"], "_close_ws": lam.get("_close_ws")}
+	if lam.has("hc"):
+		out["hc"] = lam["hc"]
+	return out
 
 
-func if_chain(cond: Dictionary) -> Dictionary:
+## [ an expression ] - its expression.
+func block_expr(lam: Dictionary) -> Dictionary:
+	if lam.get("k", "") != "lambda" or not lam.has("_raw") or not (lam["params"] as Array).is_empty():
+		fail("a [ block ] here")
+		return {"k": "name", "v": "?"}
+	var code: Array = []
+	for s: Dictionary in lam["body"]:
+		if not (s["k"] in ["blank", "cmt"]):
+			code.append(s)
+	if code.size() != 1 or (lam["body"] as Array).size() != 1 or (lam.has("hc") and lam["inline"]):
+		fail("one expression in the [ block ]")
+		return {"k": "name", "v": "?"}
+	var s0: Dictionary = code[0]
+	if s0["k"] == "expr" or (s0["k"] == "ret" and s0["e"] != null):
+		# [ on its own line: the line break before the expression
+		if not lam["inline"] and not s0.has("tc"):
+			return put(s0["e"], [{"c": lam.get("hc"), "ws": s0.get("ws", ""), "bs": false}])
+		return s0["e"]
+	if s0["k"] == "pass" and s0.has("_nil"):
+		return {"k": "name", "v": "null"}
+	fail("an expression in the [ block ]")
+	return {"k": "name", "v": "?"}
+
+
+func if_stmt(cond: Dictionary, parts: Array) -> Dictionary:
 	var node := {"k": "if", "branches": [], "else": null, "_stmt": true}
-	adv()   # ifTrue:
-	var b := {"c": operand(cond), "ws": ""}
-	b.merge(block())
+	var b := {"c": cond, "ws": ""}
+	b.merge(blk(parts[0]["a"]))
+	var w: Variant = b.get("_close_ws")
 	node["branches"].append(b)
-	while is_kw("ifFalse") and err == "":
-		var w: Variant = b.get("close_ws")
-		adv()
-		if is_op("["):
-			var eb := {"ws": w if w != null else ""}
-			eb.merge(block())
-			node["else"] = eb
-			break
-		var c2 := operand(binary(0))
-		if not is_kw("ifTrue"):
-			fail("ifFalse: then a condition needs ifTrue:")
-			break
-		adv()
-		b = {"c": c2, "ws": w if w != null else ""}
-		b.merge(block())
-		node["branches"].append(b)
-	return node
-
-
-func while_loop(r: Dictionary) -> Dictionary:
-	adv()
-	if r["k"] != "lambda" or not (r["params"] as Array).is_empty() or (r["body"] as Array).size() != 1 or r["body"][0]["k"] != "expr":
-		fail("whileTrue: wants [a condition] before it")
-		return {}
-	var node := {"k": "while", "c": operand(r["body"][0]["e"]), "_stmt": true}
-	node.merge(block())
-	return node
-
-
-func for_loop(it: Dictionary) -> Dictionary:
-	adv()   # do:
-	expect_op("[")
-	expect_op(":")
-	var node := {"k": "for", "v": adv()["v"], "type": null, "it": operand(it), "_stmt": true}
-	if is_op("<"):
-		node["type"] = type_text()
-	expect_op("|")
-	i -= 1   # (block() reads the "[" - here the "|" stands in for it)
-	T[i] = {"t": "op", "v": "[", "l": T[i]["l"], "sp": T[i]["sp"]}
-	node.merge(block())
+	if parts.size() == 1:
+		return node
+	if parts.size() != 2 or parts[1]["k"] != "ifFalse":
+		fail("ifTrue: [ ] ifFalse: [ ]")
+		return node
+	var eb := blk(parts[1]["a"])
+	var code: Array = []
+	for s: Dictionary in eb["body"]:
+		if not (s["k"] in ["blank", "cmt"]):
+			code.append(s)
+	if code.size() == 1 and code[0]["k"] == "if" and code[0].get("same", false) and eb["body"].size() == 1:
+		var inner: Dictionary = code[0]
+		inner["branches"][0]["ws"] = w if w != null else ""
+		node["branches"].append_array(inner["branches"])
+		node["else"] = inner["else"]
+	else:
+		eb["ws"] = w if w != null else ""
+		node["else"] = eb
 	return node
 
 
 func match_block(e: Dictionary) -> Dictionary:
-	adv()   # match:
-	var node := {"k": "match", "e": operand(e), "branches": [], "_stmt": true}
+	var node := {"k": "match", "e": e, "branches": [], "_stmt": true}
 	expect_op("[")
 	if tk()["t"] == "cm" and tk(1)["t"] == "nl":
 		node["hc"] = adv()["v"]
@@ -624,109 +784,110 @@ func match_block(e: Dictionary) -> Dictionary:
 		var w: Variant = line_ws(i)
 		var b := {"pats": [], "guard": null, "ws": w if w != null else "", "lead": lead}
 		while err == "":
-			if is_n("var"):
-				adv()
-				b["pats"].append({"k": "pvar", "n": adv()["v"]})
-			elif is_op(".."):
-				adv()
-				b["pats"].append({"k": "rest"})
-			else:
-				b["pats"].append(binary(0))
+			no_assoc = true
+			b["pats"].append(unwrap(binary(), 2))
+			no_assoc = false
 			if is_op(","):
 				adv()
 				continue
 			break
 		if is_kw("when"):
 			adv()
-			b["guard"] = binary(0)
+			b["guard"] = block_expr(primary())
 		expect_op("->")
-		b.merge(block())
+		if not is_op("["):
+			fail("a branch's [ block ]")
+			break
+		b.merge(blk(lambda_lit()))
+		if is_op("."):
+			adv()
+		if tk()["t"] == "cm" and tk(1)["t"] in ["nl", "eof"]:
+			var bb: Array = b["body"]
+			if not bb.is_empty() and not bb[-1].has("tc"):
+				bb[-1]["tc"] = adv()["v"]
 		node["branches"].append(b)
 	expect_op("]")
 	return node
 
 
-func _bin_op() -> String:
-	var t := tk()
-	if t["t"] == "op" and BIN.has(t["v"]):
-		if t["v"] == "|" and no_bar:
-			var nx: Dictionary = tk(1)
-			if nx["t"] in ["nl", "eof", "cm", "esc"] or (nx["t"] == "op" and nx["v"] in [".", "]", "|", "["]) \
-					or (nx["t"] == "kw" and nx["v"] in ["set", "get"]):
-				return ""
-		if t["v"] in ["<", ">"] and false:
-			return ""
-		return t["v"]
-	if t["t"] == "n":
-		if t["v"] == "not" and is_n("in", 1):
-			return "not in"
-		if t["v"] == "is" and is_n("not", 1):
-			return "is not"
-		if t["v"] in ["and", "or", "in", "is", "as"]:
-			return t["v"]
-	return ""
+func _binop(t: Dictionary) -> bool:
+	return t["t"] == "op" and OPS.has(t["v"]) and not (no_assoc and t["v"] == "->")
 
 
-func binary(min_bp: int) -> Dictionary:
-	soft()
-	var pre := take()
-	var l := put(unary(), pre)
+## Binary messages, left to right.
+func binary() -> Dictionary:
+	var l := unary()
 	while err == "":
-		# a break before an operator: only when an operator follows it
 		var nx := peek_past()
-		if nx != tk():
-			var save := i
-			soft()
-			var op0 := _bin_op()
-			if op0 == "" or BIN[op0] <= min_bp:
-				i = save
-				pend = []
-				break
-		var op := _bin_op()
-		if op == "" or BIN[op] <= min_bp:
+		if not _binop(nx):
 			break
-		var opre := take()
-		adv()
-		if op in ["not in", "is not"]:
-			adv()
-		var r: Dictionary
-		if op in ["is", "is not", "as"]:
+		var opre: Array = []
+		if nx != tk():
 			soft()
-			var rp := take()
-			r = put({"k": "name", "v": type_text_bare()}, rp)
-		else:
-			r = binary(BIN[op] - (1 if op == "**" else 0))
-		var node := {"k": "bin", "op": op, "l": operand(l), "r": operand(r)}
+			opre = take()
+		var op: String = OPS[adv()["v"]]
+		soft()
+		var rp := take()
+		var r := unwrap(put(unary(), rp), 3)
+		l = unwrap(l, 2)
+		if op == "->":
+			l = moved({"k": "assoc", "l": l, "r": r}, l)
+			continue
+		var node := {"k": "bin", "op": op, "l": l, "r": r}
 		if not opre.is_empty():
 			node["opre"] = opre
 		l = node
-	# the if-else expression
-	if min_bp == 0 and err == "":
-		var nx2 := peek_past()
-		if nx2["t"] == "n" and nx2["v"] == "if":
-			soft()
-			var ipre := take()
-			adv()
-			var c := binary(0)
-			var nx3 := peek_past()
-			if not (nx3["t"] == "n" and nx3["v"] == "else"):
-				fail("if without else")
-				return l
-			soft()
-			var epre := take()
-			adv()
-			var b := binary(0)
-			return {"k": "tern", "a": operand(l), "c": operand(c), "b": operand(b), "ipre": ipre, "epre": epre}
 	return l
 
 
 func unary() -> Dictionary:
-	var t := tk()
-	if (t["t"] == "op" and t["v"] in ["-", "+", "!", "~"]) or (t["t"] == "n" and t["v"] in ["not", "await"]):
-		adv()
-		var e := binary(PREFIX[t["v"]])
-		return {"k": "un", "op": t["v"], "e": operand(e)}
-	return postfix(primary())
+	var e := primary()
+	while err == "" and tk()["t"] == "n":
+		e = unary_msg(unwrap(e, 3), adv()["v"])
+	return e
+
+
+func unary_msg(r: Dictionary, n: String) -> Dictionary:
+	if UNOP.has(n):
+		return moved({"k": "un", "op": UNOP[n], "e": r}, r)
+	if n == "asDictionary" and r["k"] == "arr":
+		var d := {"k": "dict", "items": [], "trail": r.get("trail", false)}
+		for it: Dictionary in r["items"]:
+			if it["k"] != "assoc":
+				fail("asDictionary wants {key -> value. ...}")
+				return d
+			d["items"].append([moved(it["l"], it), it["r"], ":"])
+		if r.has("cpre"):
+			d["cpre"] = r["cpre"]
+		return moved(d, r)
+	if n == "asNodePath" and r["k"] == "str" and r["p"] == "":
+		r["p"] = "^"
+		return r
+	if bare(r):
+		if n in ["halt", "break", "continue"]:
+			return {"k": "_ctl", "v": "breakpoint" if n == "halt" else n}
+		if n in PH.RESERVED:
+			fail("%s is Proteas's own (a method of that name: self perform: #%s)" % [n, n])
+		return moved({"k": "call", "recv": null, "n": n, "args": [], "trail": false}, r)
+	if n == "new" and r["k"] == "name" and str(r["v"]) in BUILTIN:
+		return moved({"k": "call", "recv": null, "n": r["v"], "args": [], "trail": false}, r)
+	if n in PH.RESERVED:
+		fail("%s is Proteas's own (a method of that name: perform: #%s)" % [n, n])
+	if PH.field_of(r, n):
+		return {"k": "field", "e": r, "n": n}
+	return {"k": "call", "recv": r, "n": n, "args": [], "trail": false}
+
+
+func gd_num(v: String) -> String:
+	var r := v.find("r")
+	if r > 0 and v.substr(0, r).is_valid_int():
+		var base := v.substr(0, r)
+		if base == "16":
+			return "0x" + v.substr(r + 1)
+		if base == "2":
+			return "0b" + v.substr(r + 1)
+		fail("numbers in base 16 or 2")
+	return v
 
 
 func primary() -> Dictionary:
@@ -734,42 +895,48 @@ func primary() -> Dictionary:
 	match t["t"]:
 		"num":
 			adv()
-			return {"k": "num", "v": t["v"]}
+			var v: String = t["v"]
+			if v.begins_with("-"):
+				return {"k": "un", "op": "-", "e": {"k": "num", "v": gd_num(v.substr(1))}}
+			return {"k": "num", "v": gd_num(v)}
 		"str":
 			adv()
-			return gd_string(t)
+			var s: String = t["v"]
+			return {"k": "str", "v": s.replace("\"", "\\\""), "q": "\"\"\"" if s.contains("\n") else "\"", "p": ""}
 		"sym":
 			adv()
 			return {"k": "str", "v": str(t["v"]).replace("\"", "\\\""), "q": "\"", "p": "&"}
-		"node":
-			adv()
-			return {"k": "node", "v": t["v"]}
 		"n":
 			adv()
+			if t["v"] == "self":
+				return {"k": "name", "v": "self", "_bare": true}
 			return {"k": "name", "v": "null" if t["v"] == "nil" else t["v"]}
 		"op":
 			match t["v"]:
 				"(":
 					adv()
-					var nb := no_bar
-					no_bar = false
+					var na := no_assoc
+					no_assoc = false
 					var e := kwexpr()
-					no_bar = nb
+					no_assoc = na
 					soft()
 					var cp := take()
 					expect_op(")")
-					var pn := {"k": "paren", "e": e}
-					if e.get("syn", false) and not e.has("cpre"):   # ((a f: x)): GDScript's own brackets round a keyword message
-						pn["e"] = put((e["e"] as Dictionary), e.get("pre", []))
-					elif (e["k"] == "call" and not (e["args"] as Array).is_empty()) or (e["k"] == "name" and e["v"] == "self" and not e.has("pre")):
-						pn["syn"] = true   # (a f: x): Proteas's brackets, gone in GDScript
+					if cp.is_empty():
+						if e.has("_forced"):
+							e.erase("_forced")
+							return e
+						if bare(e) and not e.has("pre"):
+							return {"k": "name", "v": "self"}
+						if e.get("k", "") == "paren" and e.has("_p") and not e.has("_kept"):
+							e["_kept"] = true   # ((x)): GDScript's brackets round what Pharo brackets anyway
+							return e
+					var pn := {"k": "paren", "e": e, "_p": true}
 					if not cp.is_empty():
 						pn["cpre"] = cp
 					return pn
 				"{":
 					return array_lit()
-				"#{":
-					return dict_lit()
 				"[":
 					return lambda_lit()
 	fail("unexpected '%s'" % t["v"])
@@ -777,47 +944,10 @@ func primary() -> Dictionary:
 	return {"k": "name", "v": "?"}
 
 
-## A Proteas string as GDScript's: '...' -> "...", s'...' -> '...', #'...' -> &"...", @'...' -> ^"...", '''...''' -> """...""".
-func gd_string(t: Dictionary) -> Dictionary:
-	var v: String = t["v"]
-	var p: String = t.get("p", "")
-	if t["q"] == "'''":
-		return {"k": "str", "v": v, "q": "\"\"\"", "p": {"#": "&", "@": "^"}.get(p, p)}
-	if p == "s":
-		return {"k": "str", "v": v.replace("''", "\\'"), "q": "'", "p": ""}
-	var gp: String = {"#": "&", "@": "^", "$": "$", "r": "r", "&": "&"}.get(p, "")
-	return {"k": "str", "v": v.replace("''", "'").replace("\"", "\\\""), "q": "\"", "p": gp}
-
-
-func postfix(e: Dictionary) -> Dictionary:
-	while err == "":
-		var t := tk()
-		if t["t"] == "op" and t["v"] == "." and not t["sp"] and tk(1)["t"] == "n" and not tk(1)["sp"]:
-			adv()
-			e = {"k": "field", "e": operand(e), "n": adv()["v"]}
-		elif t["t"] == "n" and not (t["v"] in RESERVED):
-			adv()
-			e = send_to(e, t["v"])
-		elif t["t"] == "op" and t["v"] == "[" and not t["sp"]:
-			adv()
-			var ix := kwexpr()
-			expect_op("]")
-			e = {"k": "sub", "e": operand(e), "i": ix}
-		else:
-			break
-	return e
-
-
 func array_lit() -> Dictionary:
-	var nb := no_bar
-	no_bar = false
-	var node := _array_lit()
-	no_bar = nb
-	return node
-
-
-func _array_lit() -> Dictionary:
 	var node := {"k": "arr", "items": [], "trail": false}
+	var na := no_assoc
+	no_assoc = false
 	expect_op("{")
 	while err == "":
 		soft()
@@ -833,6 +963,7 @@ func _array_lit() -> Dictionary:
 				break
 			continue
 		break
+	no_assoc = na
 	var cp := take()
 	if not cp.is_empty():
 		node["cpre"] = cp
@@ -840,76 +971,33 @@ func _array_lit() -> Dictionary:
 	return node
 
 
-func dict_lit() -> Dictionary:
-	var nb := no_bar
-	no_bar = false
-	var node := _dict_lit()
-	no_bar = nb
-	return node
-
-
-func _dict_lit() -> Dictionary:
-	var node := {"k": "dict", "items": [], "trail": false}
-	expect_op("#{")
-	while err == "":
-		soft()
-		if is_op("}"):
-			break
-		var k := operand(put(binary(0), take()))
-		var sep := ""
-		var v = null
-		if is_op("->"):
-			adv()
-			sep = ":"
-			v = kwexpr()
-		elif is_op("="):
-			adv()
-			sep = "="
-			v = kwexpr()
-		else:
-			fail("a dictionary entry needs -> and a value")
-		node["items"].append([k, v, sep])
-		soft()
-		if is_op("."):
-			adv()
-			soft()
-			if is_op("}"):
-				node["trail"] = true
-				break
-			continue
-		break
-	var cp := take()
-	if not cp.is_empty():
-		node["cpre"] = cp
-	expect_op("}")
-	return node
-
-
-## [:a :b <T> ^<R> | statements ] - a block (GDScript's lambda).
+## [:a ":int" | "->int" statements ] - a block: a GDScript lambda (its last statement without a full stop its return),
+## or a statement's body.
 func lambda_lit() -> Dictionary:
-	var node := {"k": "lambda", "params": [], "ret": null, "body": [], "inline": true, "name": ""}
-	var save := i
+	var node := {"k": "lambda", "params": [], "ret": null, "body": [], "inline": true, "name": "", "_raw": true}
+	var na := no_assoc
+	no_assoc = false
 	adv()
-	var has_head := false
-	while is_op(":") and err == "":
+	var head := false
+	while is_op(":") and tk(1)["t"] == "n" and err == "":
 		adv()
-		has_head = true
+		head = true
 		var p := {"n": adv()["v"], "type": null, "op": "", "v": null}
-		if is_op("<"):
-			p["type"] = type_text()
-		if is_op(":=") or is_op("="):
-			p["op"] = adv()["v"]
-			p["v"] = operand(binary(14))
+		if tk()["t"] == "cm" and str(tk()["v"]).begins_with(":") and tk(1)["t"] != "nl":
+			p["type"] = str(adv()["v"]).substr(1)
 		node["params"].append(p)
-	if is_op("^") and is_op("<", 1):
-		adv()
-		node["ret"] = type_text()
-		has_head = true
-	if has_head:
+	if not head and tk()["t"] == "cm" and str(tk()["v"]).begins_with("->") and is_op("|", 1):
+		node["ret"] = str(adv()["v"]).substr(2)
+		head = true
+	if head:
 		expect_op("|")
+	if node["ret"] == null and tk()["t"] == "cm" and str(tk()["v"]).begins_with("->"):
+		node["ret"] = str(adv()["v"]).substr(2)
 	if tk()["t"] == "cm" and tk(1)["t"] == "nl":
 		node["hc"] = adv()["v"]
 	node["inline"] = tk()["t"] != "nl"
 	node["body"] = items("code", true)
+	node["_close_ws"] = line_ws(i)
 	expect_op("]")
+	no_assoc = na
 	return node

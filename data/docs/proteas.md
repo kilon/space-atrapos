@@ -6,7 +6,7 @@ Proteas is the game's programming language: a Smalltalk that compiles to GDScrip
 
 ## pt-what | What Proteas is | keywords: Proteas, Smalltalk, GDScript, compile, line for line
 
-Proteas reads like Smalltalk - you send messages to objects - but every construct of it is a construct of GDScript, so nothing is lost either way:
+Proteas is written in Pharo's syntax - you send messages to objects - but every construct of it is a construct of GDScript, so nothing is lost either way:
 
 - `ship velocity length` is GDScript's `ship.velocity.length()`
 - `Game give: 'ore' count: 5` is `Game.give("ore", 5)`
@@ -25,66 +25,83 @@ Open the console's Proteas tab in the game and type:
 - `Game credits` - Enter: your credits.
 - `Game say: 'Hello from Proteas'` - a line in the event log.
 - `Game give: 'ore' count: 3` - three ore in your hold.
-- `| n := Game credits |` then on the next line `n * 2` - a variable that lasts between lines.
+- `| n | n := Game credits.` then on the next line `n * 2` - a variable that lasts between lines.
 - `Game help` - everything Game can do.
 
 # pt-language | The language
 
-Proteas is message sends, blocks and a few declarations. Operators (+ - * / % == != < > <= >= and or not in is as) are GDScript's, with GDScript's precedence.
+Proteas is written in Pharo's syntax - Pharo is a modern Smalltalk - so it reads like any Smalltalk: messages sent to objects, blocks in square brackets, statements ending with a full stop, comments in double quotes. Under it is GDScript, construct for construct.
 
-## pt-messages | Messages | keywords: message, send, unary, keyword, receiver, self, with
+## pt-messages | Messages | keywords: message, send, unary, binary, keyword, receiver, self, with, field, perform, instVarNamed, precedence, brackets
 
-A message is sent to a receiver by writing the receiver, then the message:
+A message is sent by writing its receiver, then the message. There are three kinds, and they bind in this order: unary first, then binary, then keyword.
 
-- **Unary** (no arguments): `list size` is `list.size()`.
-- **Keyword** (arguments): `list append: 5` is `list.append(5)`; `a f: x with: y` is `a.f(x, y)`. The names after the first keyword are for you, the reader - `Game give: 'ore' count: 5` and `Game give: 'ore' with: 5` compile alike, GDScript takes the arguments in order. The editor writes `with:`.
-- **To yourself**: a keyword message without a receiver is a call of your own method - `fire: 3` is `fire(3)`. A unary one needs `self` - `self reload` is `reload()`. `(self) reload` - the brackets kept - is GDScript's explicit `self.reload()`.
-- **Fields**: a dot with no spaces reads a field - `ship.velocity`, `pos.x`; `a[i]` indexes.
-- **Brackets**: a keyword message used inside another expression is put in brackets - `(a min: b) + 1`. Proteas's brackets aren't GDScript's: they vanish when it compiles. Brackets that GDScript itself had round such a message show doubled, `((a min: b))`.
-- **Constructors**: `Vector3 new: 1 with: 2 with: 3` is `Vector3(1, 2, 3)` (every built-in type: Vector2/3/4, Color, Rect2, Transform3D, Basis, Quaternion, AABB, the Packed arrays, int, float, str, bool...); `Foo new` is `Foo.new()`.
+- **Unary** (no arguments): `list size` is `list.size()`; they chain left to right: `ship velocity length` is `ship.velocity.length()`.
+- **Binary** (an operator): `a + b`, `a * b`, `a < b`, `a = b` (GDScript's `==`), `a ~= b` (`!=`), and `-  /  %  **  <=  >=  <<  >>`. Binary messages read **left to right, all alike**: `2 + 3 * 4` is 20, not 14 - write `2 + (3 * 4)` for 14. Proteas writes the brackets this needs; GDScript gets back the ones its own precedence needs.
+- **Keyword** (arguments): `list append: 5` is `list.append(5)`; `a f: x with: y` is `a.f(x, y)`. The names after the first keyword are for you, the reader: `Game give: 'ore' count: 5` and `Game give: 'ore' with: 5` compile alike (GDScript takes the arguments in order). Proteas writes `with:`. A keyword message inside another one goes in brackets: `(a min: b) max: c`.
+- **Yourself**: `self fire: 3` is `fire(3)`, `self reload` is `reload()` - a method of your own. `(self) reload` (self in brackets) is GDScript's explicit `self.reload()`. `super ready` is `super.ready()`.
+- **Fields or calls**: a unary message is a field when its name is one (a property of the game's or of Godot's, or a capitalised name like `Vector3 ZERO`), else a call: `ship position` is `ship.position`, `ship hull` is `ship.hull`, `list size` is `list.size()`. The list of field names is `data/proteas_fields.json`, made by tools/proteas_fields.gd. The other way round when you need it: `(a instVarNamed: #b)` is the field `a.b`, `(a perform: #b)` the call `a.b()`, and `(a perform: #b with: x)` is `a.b(x)`. Messages to `Game` are always calls.
+- **Setting a field** is a keyword message: `ship position: Vector3 ZERO.` is `ship.position = Vector3.ZERO`; `(self) speed: 2.` is `self.speed = 2`.
+- **Indexing**: `a at: i` is `a[i]`; `a at: i put: v.` is `a[i] = v`.
+- **Constructors**: `Vector3 new: 1 with: 2 with: 3` is `Vector3(1, 2, 3)` (every built-in type: Vector2/3/4, Color, Rect2, Transform3D, Basis, Quaternion, AABB, the Packed arrays, int, float, bool...); `Foo new` is `Foo.new()`.
 - **Statements** end with a full stop: `a := 1. b := 2.` A full stop before a closing bracket can be left out.
 
-## pt-values | Values | keywords: string, number, array, dictionary, symbol, nil, node path, comment
+## pt-operators | Logic and the other operators | keywords: and, or, not, in, is, as, bitAnd, bitOr, negated, await, ifTrue, if else
 
-- Strings in single quotes: `'hello'` - a quote inside one is doubled: `'it''s'`. A double quote inside needs nothing: `'say "hi"'`.
-- Three quotes for long text over several lines: a `'''` that ends its line starts one; `t'''` starts one anywhere.
-- Comments are in double quotes: `"a comment"` (GDScript's `# a comment`).
+GDScript's words become messages:
+
+- `a and: [b]`, `a or: [b]` - `a and b`, `a or b` (the second part in a block: it runs only when needed).
+- `a not` - `not a`; `x negated` - `-x`; `-5` is a number.
+- `list includes: x` - `x in list`; `list excludes: x` - `x not in list`.
+- `x isKindOf: Node3D` - `x is Node3D`; `x isNotKindOf: Node3D` - `x is not Node3D`; `x as: Node3D` - `x as Node3D`.
+- `a bitAnd: b`, `a bitOr: b`, `a bitXor: b`, `a bitInvert` - `a & b`, `a | b`, `a ^ b`, `~a`.
+- `signal await` - `await signal`: `self get_tree process_frame await.`
+- `c ifTrue: [a] ifFalse: [b]` used as a value - `a if c else b`.
+- `x := x + 1.` - Proteas has no `+=`: GDScript's `x += 1` shows this way (and compiles back to it).
+
+## pt-values | Values | keywords: string, number, array, dictionary, symbol, nil, node path, comment, hex
+
+- Strings in single quotes: `'hello'` - a quote inside one is doubled: `'it''s'`; a double quote needs nothing: `'say "hi"'`. A string may run over several lines. GDScript's escapes (`\n`, `\t`) are written as they are.
+- Comments in double quotes: `"a comment"` (GDScript's `# a comment`).
+- Numbers: `42`, `1.5`, `-3`, `1e-5`; hexadecimal `16rFF` (`0xFF`), binary `2r101` (`0b101`).
 - Arrays in curly brackets, the items separated by full stops: `{1. 2. 3}` is `[1, 2, 3]`.
-- Dictionaries: `#{'name' -> 'Ariadne'. 'age' -> 20}` is `{"name": "Ariadne", "age": 20}`.
-- Symbols (GDScript's StringNames): `#fire` is `&"fire"`; node paths: `@'Ship/Hull'` is `^"Ship/Hull"`; `$Hull` and `%Unique` as in GDScript.
+- Dictionaries: `{'name' -> 'Ariadne'. 'age' -> 20} asDictionary` is `{"name": "Ariadne", "age": 20}`; `{} asDictionary` is `{}`.
+- Symbols (GDScript's StringNames): `#fire` is `&"fire"` (`#'two words'`); node paths: `'Ship/Hull' asNodePath` is `^"Ship/Hull"`.
+- Nodes: `(self childNode: 'Hull')` is `$Hull`, `(self uniqueNode: 'Panel')` is `%Panel`.
 - `nil` is `null`; `true`, `false` as they are.
-- Assignment is `:=` (GDScript's `=`); `+=`, `-=` and the rest as in GDScript.
-- `^x` returns x (GDScript's `return x`); a bare `^` returns nothing.
+- Assignment is `:=`. `^x` returns x; `^self` returns from a method with nothing (GDScript's bare `return`) - `^(self)` returns the object itself.
 
-## pt-variables | Variables and declarations | keywords: var, variable, declaration, type, const, static, signal, enum, property, set, get
+## pt-variables | Variables and declarations | keywords: var, variable, declaration, type, any, const, static, signal, enum, property, setter, getter, pragma
 
-- A variable is declared between bars: `| speed := 2.0 |` (GDScript's `var speed := 2.0`); typed: `| speed <float> = 2.0 |`; several on a line: `| a := 1 | | b := 2 |`.
-- `static | count := 0 |` is a static variable; `const MAX := 10.` a constant.
-- A property with its own setter and getter: `| view <Control> | [` then, indented, `set: v [ view := v ]` and `get [ ^view ]`, then `]`. Or naming methods: `| e := true | set: #set_e`.
-- `signal hit: damage <int>.` declares a signal; `enum Mode {OFF. ON = 2}.` an enum.
+- A variable is declared between bars, then given its value: `| speed | speed := 2.0.` is `var speed := 2.0` (its type inferred). A type is a comment after the name: `| speed ":float" | speed := 2.0.` is `var speed: float = 2.0`; `":any"` keeps it untyped: `| speed ":any" | speed := 2.0.` is `var speed = 2.0`.
+- Declarations take pragmas - words in angle brackets - before them: `<const> | MAX | MAX := 10.` is `const MAX := 10`; `<static> | count | count := 0.` a static variable; `<export> | speed | speed := 2.0.` is `@export var speed := 2.0`.
+- A property with its own setter and getter: `| view ":Control" | [` then, indented, `Ship >> view: v [ <setter>` ... `]` and `Ship >> view [ <getter>` ... `]`, then `]`. Or naming methods: `<setter: #set_e getter: #get_e> | e | e := true.`
+- `<signal: #hit>` declares a signal; with its arguments `<signal: #hit args: #('damage:int' 'from')>`.
+- `<enum: #Mode values: #(#OFF #(#ON 2))>` is `enum Mode { OFF, ON = 2 }` (`nil` for an enum with no name).
 
-## pt-blocks | Blocks and control | keywords: block, lambda, ifTrue, ifFalse, whileTrue, do, match, when, loop, if, for, while
+## pt-blocks | Blocks and control | keywords: block, lambda, ifTrue, ifFalse, whileTrue, do, match, when, loop, if, elif, for, while, break, continue, halt
 
 A block is code in square brackets. Control is messages with blocks:
 
-- **If**: `x > 0 ifTrue: [ ... ].` - with an else: `x > 0 ifTrue: [ ... ] ifFalse: [ ... ].` - an elif is `ifFalse:` followed by another condition: `a ifTrue: [ ... ] ifFalse: b ifTrue: [ ... ] ifFalse: [ ... ].`
-- **For**: `list do: [:item | ... ].` (GDScript's `for item in list:`); typed: `list do: [:item <Node> | ... ].`
-- **While**: `[n > 0] whileTrue: [ n -= 1 ].`
-- **Match**: `x match: [ 1, 2 -> [ ... ]  _ -> [ ... ] ].` - patterns as GDScript's, a guard with `when:`.
-- **Blocks as values** (GDScript's lambdas): `[:a :b | ^a + b]` is `func(a, b): return a + b`; typed `[:a <int> ^<int> | ^a * 2]`. Pass them to methods: `list map: [:v | ^v * 2]`, `Game after: 2 do: [ Game say: 'later' ]`.
-- `pass`, `break`, `continue`, `breakpoint` as in GDScript; `await` too: `await (self get_tree create_timer: 1.0).timeout.`
+- **If**: `x > 0 ifTrue: [ ... ].` - with an else: `x > 0 ifTrue: [ ... ] ifFalse: [ ... ].` - an elif is an ifTrue: inside the ifFalse: block, on its first line: `a ifTrue: [ ... ] ifFalse: [ b ifTrue: [ ... ] ifFalse: [ ... ] ].`
+- **For**: `list do: [:item | ... ].` (GDScript's `for item in list:`); typed: `list do: [:item ":Node" | ... ].`
+- **While**: `[n > 0] whileTrue: [ n := n - 1 ].`
+- **Match**: `x match: [ 1, 2 -> [ ... ]. _ -> [ ... ] ].` - patterns as GDScript's, a guard with `when: [ condition ]` before the arrow.
+- `self break.`, `self continue.`, `self halt.` (a breakpoint), `nil.` (GDScript's `pass`).
+- **Blocks as values** (GDScript's lambdas): `[:a :b | a + b]` is `func(a, b): return a + b` - a block's last statement without a full stop is its value; with one it's only run. Typed: `[:a ":int" | "->int" a * 2]`. Pass them to methods: `list map: [:v | v * 2]`, `Game after: 2 do: [ Game say: 'later'. ]`.
 
-## pt-methods | Methods and classes | keywords: method, func, static, abstract, class, subclass, extends, class_name, pragma, annotation, export
+## pt-methods | Methods and classes | keywords: method, func, static, abstract, class, subclass, extends, class_name, pragma, annotation, export, arg, returns
 
-- A method is its selector and its block: `fire [ ... ]` is `func fire():`; with arguments `fire: n with: dir [ ... ]` is `func fire(n, dir):` - typed and with defaults: `fire: n <int> = 1 ^<void> [ ... ]` is `func fire(n: int = 1) -> void:`.
-- `static count [ ... ]` is a static method; a method with no block - `<abstract> shape ^<void>.` - an abstract one.
-- What a class is: pragmas at the top - `<extends: Node3D>`, `<class_name: Ship extends: Node3D>`, `<tool>`.
-- Annotations are pragmas too: `<export>`, `<export_range: 0 with: 10>`, `<onready>` - on the line before the declaration, or before it on its line.
-- Inner classes: `class Part [ ... ]`, or with a base: `Node3D subclass: #Part [ ... ]` (a base from a file: `'res://x.gd'.Inner subclass: #Part [ ... ]`).
+- Methods are written as Pharo's files write them: the class, `>>`, the selector and its block. `Ship >> fire [ ... ]` is `func fire():`; with arguments `Ship >> fire: n with: dir [ ... ]` is `func fire(n, dir):`. The class is the script's class_name, else its file's name.
+- The method's pragmas, on its first line, say what GDScript says in the signature: `<arg: #n type: #int default: 1>` (a typed argument with a default; `infer:` for GDScript's `:=`) and `<returns: #void>`.
+- `Ship class >> count [ ... ]` is a static method; `Ship >> shape [ <abstract> <returns: #void> ]` - an empty block - an abstract one.
+- What a script is: pragmas at its top - `<extends: #Node3D>` (`<extends: 'res://scripts/x.gd'>`), `<class_name: #Ship extends: #Node3D>`, `<tool>`.
+- Annotations are pragmas: `<export>`, `<export_range: 0 with: 10>`, `<onready>` - before a declaration, inside a method's first line, or on a line of their own.
+- Inner classes: `Node3D subclass: #Part [ ... ]`; `nil subclass: #Part [ ... ]` for one with no base.
 
-## pt-gdscript | GDScript inside Proteas | keywords: GDScript, raw, backtick, kept as GDScript
+## pt-gdscript | GDScript inside Proteas | keywords: GDScript, raw, gdscript pragma, kept as GDScript
 
-When a line of a .gd file can't be shown in Proteas exactly, it stays GDScript: the line is shown between backticks - a backtick, the GDScript, a backtick at the line's end. Proteas compiles such a line as it is. Every line of every script is checked when a file is opened: its Proteas, compiled again, must give its GDScript again token for token - otherwise it's shown as GDScript. So viewing a file in Proteas never changes what the code does. Less than one line in a hundred of the game's code is kept this way.
+When a line of a .gd file can't be shown in Proteas exactly, it stays GDScript: `<gdscript: '...'>` - the line in a string. Proteas compiles such a line as it is. Every line of every script is checked when a file is opened: its Proteas, compiled again, must give its GDScript again token for token - otherwise it's shown as GDScript. So viewing a file in Proteas never changes what the code does. About one line in two hundred of the game's code is kept this way (a method named like one of Proteas's own words, a few rare forms).
 
 # pt-tools | The tools
 
@@ -92,16 +109,20 @@ When a line of a .gd file can't be shown in Proteas exactly, it stays GDScript: 
 
 A .cpc file is a script written in Proteas. Saving one in Talos > Proteas also compiles it to the .gd beside it (the same name) - the file the game runs; the .cpc is listed in the editor in orange and its .gd hidden. Every other script of the game stays a .gd: shown in Proteas, and saved back as GDScript.
 
-New (the + button in Proteas's header) makes a .cpc in the folder picked on the left, with a run method to start from. From code: a .cpc is compiled by `P compile_cpc: path` (with `const P := preload("res://scripts/proteas/proteas.gd")`).
+New .cpc (in the browser's toolbar) makes a .cpc in the picked package, with a run method to start from. From code: a .cpc is compiled by `P compile_cpc: path` (with `const P := preload("res://scripts/proteas/proteas.gd")`).
 
-## pt-editor | The editor | keywords: Talos, Proteas, editor, blocks, panels, Save, GDScript, Run, New, scripts, Find a script
+## pt-editor | The System Browser | keywords: Talos, Proteas, editor, browser, System Browser, packages, classes, protocols, methods, Senders, Implementors, References, Hierarchy, Save, GDScript, Run, New
 
-Talos > Proteas (Ctrl+4): on the left every script of the game (Find a script filters them); in the middle the code, each block of it - a method with its comments, a class, the state, the constants - on a panel of its own in the look of Morpheas's right-click menu: the block's name in the label column on the left, the orange-to-blue gradient, the cut corners and lit brackets.
+Talos > Proteas (Ctrl+4) is a System Browser like Pharo's. Four panes run along the top. **Packages** are the folders under res://scripts. **Classes** are the scripts in the picked folder - .cpc files in colour, inner classes nested under their script; the Hierarchy toggle shows a class's superclasses (Godot's own classes too) and the game's scripts that extend it. **Protocols** are the code's own `# --- Name ---` section comments, plus "-- all --", instance variables, constants and signals; Class side keeps only the static methods. **Methods** lists the selectors.
 
-- **Save** (Ctrl+S): a .gd is written back as GDScript - the lines you didn't touch kept exactly as they were written, the lines you changed compiled; a .cpc is written and compiled to its .gd. Then the script is hot-reloaded into the running game: no restart.
-- **GDScript** (the brackets button): the GDScript this compiles to, read only; again: back to Proteas.
+Below the panes is the source: picking a method shows its lines and the comment above it; picking a class shows its definition - everything but its methods. The gutter shows the file's real line numbers.
+
+- **Save** (Ctrl+S): your edit goes back into the whole file where it came from. A .gd is written back as GDScript - the lines you didn't touch kept exactly as written, the ones you changed compiled; a .cpc is written and compiled to its .gd. Then the script is hot-reloaded into the running game: no restart. Leaving an edit unsaved asks first.
+- **Senders**, **Implementors**, **References**: who calls the picked method, who defines a method of that name, who uses the picked class; **Find class** and **Find method** with the search field. Results fill a list under the source - click one to go there.
+- **New method**, **Remove method** (asks first), **Comment** (the class's `##` lines), and the **Debugger** column.
+- **GDScript**: the GDScript this compiles to, read only; again: back to Proteas.
 - **Run** (F5): the script's run (or main) method called in the game; what it returns is printed under Output.
-- A script that doesn't compile isn't saved: the line and the error show in the header.
+- A script that doesn't compile isn't saved: the line and the error show.
 
 ## pt-debugger | The debugger | keywords: Debug, breakpoint, Continue, Step over, Step into, Step out, Stop, stack, locals, Output
 
@@ -122,7 +143,7 @@ The console (bottom left in the game) has three tabs: the event log, the loading
 - **Enter** runs what you typed; its value is printed under it in blue, an error in red. **Shift+Enter** starts a new line.
 - **Up / Down** bring back what you typed before.
 - **Esc** gives the keys back to the game.
-- A variable declared at the top - `| x := 10 |` - stays for the lines after it (the workspace): `x * 2` next time still knows x.
+- A variable declared at the top - `| x | x := 10.` - stays for the lines after it (the workspace): `x * 2` next time still knows x.
 - `Game show: value` prints a value here from anywhere - a block run later, a script.
 
 # pt-api | The Game API
@@ -163,25 +184,34 @@ Game is the game at a high level - in the REPL as it is, in a script with `const
 
 Each pair: Proteas, then the GDScript it is.
 
-- `a f` - `a.f()`
+- `a f` - `a.f()`;  `a b` (b a field) - `a.b`
 - `a f: x with: y` - `a.f(x, y)`
-- `f: x` - `f(x)`;  `self f` - `f()`;  `(self) f` - `self.f()`
+- `self f: x` - `f(x)`;  `self f` - `f()`;  `(self) f` - `self.f()`
+- `(a perform: #f)` - `a.f()`;  `(a instVarNamed: #b)` - `a.b`
 - `Vector3 new: 1 with: 2 with: 3` - `Vector3(1, 2, 3)`;  `Foo new` - `Foo.new()`
-- `x := 1.` - `x = 1`;  `^x.` - `return x`
-- `| x := 1 |` - `var x := 1`;  `| x <int> = 1 |` - `var x: int = 1`;  `static | x |` - `static var x`
-- `const X := 1.` - `const X := 1`
-- `{1. 2}` - `[1, 2]`;  `#{'a' -> 1}` - `{"a": 1}`
-- `'text'` - `"text"`;  `#name` - `&"name"`;  `@'path'` - `^"path"`;  `nil` - `null`
+- `x := 1.` - `x = 1`;  `x := x + 1.` - `x += 1`;  `a b: 1.` - `a.b = 1`
+- `a at: i` - `a[i]`;  `a at: i put: 1.` - `a[i] = 1`
+- `^x.` - `return x`;  `^self.` - `return`;  `nil.` - `pass`
+- `a = b`, `a ~= b` - `a == b`, `a != b`
+- `a and: [b]`, `a or: [b]`, `a not` - `a and b`, `a or b`, `not a`
+- `xs includes: x` - `x in xs`;  `x isKindOf: T` - `x is T`;  `x as: T` - `x as T`
+- `c ifTrue: [a] ifFalse: [b]` (a value) - `a if c else b`
+- `| x | x := 1.` - `var x := 1`;  `| x ":int" | x := 1.` - `var x: int = 1`;  `| x ":any" | x := 1.` - `var x = 1`
+- `<const> | X | X := 1.` - `const X := 1`;  `<static> | x |` - `static var x`
+- `{1. 2}` - `[1, 2]`;  `{'a' -> 1} asDictionary` - `{"a": 1}`
+- `'text'` - `"text"`;  `#name` - `&"name"`;  `'path' asNodePath` - `^"path"`;  `nil` - `null`
+- `(self childNode: 'Hull')` - `$Hull`;  `(self uniqueNode: 'Panel')` - `%Panel`
 - `"comment"` - `# comment`
 - `c ifTrue: [ ... ] ifFalse: [ ... ].` - `if c: ... else: ...`
 - `xs do: [:x | ... ].` - `for x in xs: ...`
 - `[c] whileTrue: [ ... ].` - `while c: ...`
 - `x match: [ 1 -> [ ... ] ].` - `match x: 1: ...`
-- `[:a | ^a * 2]` - `func(a): return a * 2`
-- `f: a with: b <int> = 2 ^<int> [ ... ]` - `func f(a, b: int = 2) -> int:`
-- `static f [ ... ]` - `static func f():`
-- `<export> | speed := 2.0 |` - `@export var speed := 2.0`
-- `<class_name: Ship extends: Node3D>` - `class_name Ship extends Node3D`
+- `[:a | a * 2]` - `func(a): return a * 2`
+- `Ship >> f: a with: b [ <arg: #b type: #int default: 2> <returns: #int>` - `func f(a, b: int = 2) -> int:`
+- `Ship class >> f [` - `static func f():`
+- `<export> | speed | speed := 2.0.` - `@export var speed := 2.0`
+- `<extends: #Node3D>` - `extends Node3D`;  `<class_name: #Ship extends: #Node3D>` - `class_name Ship extends Node3D`
 - `Node subclass: #Part [ ... ]` - `class Part extends Node: ...`
-- `signal hit: n <int>.` - `signal hit(n: int)`
-- `enum E {A. B = 2}.` - `enum E { A, B = 2 }`
+- `<signal: #hit args: #('n:int')>` - `signal hit(n: int)`
+- `<enum: #E values: #(#A #(#B 2))>` - `enum E { A, B = 2 }`
+- `<gdscript: '...'>` - a line kept as GDScript

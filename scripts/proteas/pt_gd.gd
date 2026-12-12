@@ -164,6 +164,9 @@ func stmts(indent: String, lam: bool) -> Array:
 		if tk()["t"] == "nl":
 			adv()
 		elif tk()["t"] == "eof":
+			for x3: Dictionary in st:
+				x3["l0"] = l0
+				x3["l1"] = int(tk()["l"])
 			break
 		elif lam and tk()["t"] == "op" and tk()["v"] in LAMBDA_END:
 			break

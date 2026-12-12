@@ -205,7 +205,9 @@ static func _prefix_pos(out: Array) -> bool:
 	return not _closes(t)
 
 
-## Proteas's tokens.
+## Proteas's tokens (Pharo's syntax): "..." comments (cm - "" a quote), '...' strings ('' a quote; lines may break
+## inside), #name / #'text' symbols (sym), numbers (16rFF, 2r101, -5 when nothing before it ends an operand), names,
+## name: keywords (kw), and the operators - := -> <= >= ~= ** << >> == #( and one character each else.
 static func pt(src: String) -> Array:
 	var out: Array = []
 	var s := src.replace("\r\n", "\n")
@@ -228,79 +230,46 @@ static func pt(src: String) -> Array:
 			i += 1 + w.length()
 			sp = false
 			continue
-		if c == "\\" and i + 1 < n and s[i + 1] == "\n":
-			var w3 := _ws_at(s, i + 2)
-			out.append({"t": "nl", "v": "", "l": line, "sp": sp, "ws": w3, "bs": true})
-			line += 1
-			i += 2 + w3.length()
-			sp = false
-			continue
-		if c == "`":   # GDScript as it is: `...` (to the line's last backtick)
-			var e0 := s.find("\n", i)
-			if e0 < 0:
-				e0 = n
-			var last := s.rfind("`", e0 - 1)
-			if last <= i:
-				last = e0
-			out.append(_tok("esc", s.substr(i + 1, last - i - 1), line, sp))
-			i = mini(last + 1, e0)
-			sp = false
-			continue
-		if c == "\"":
-			var e := _str_end(s, i + 1, "\"", false, true)
+		if c == "\"" or c == "'":
+			var e := _str_end(s, i + 1, c, false, true)
 			if e < 0:
 				e = n + 1
-			var txt := s.substr(i + 1, e - i - 2).replace("\"\"", "\"")
-			out.append(_tok("cm", txt, line, sp))
+			var txt := s.substr(i + 1, e - i - 2).replace(c + c, c)
+			out.append(_tok("cm" if c == "\"" else "str", txt, line, sp))
 			line += txt.count("\n")
 			i = mini(e, n)
 			sp = false
 			continue
-		if _is_digit(c):
-			var e2 := _num_end(s, i)
-			out.append(_tok("num", s.substr(i, e2 - i), line, sp))
-			i = e2
-			sp = false
-			continue
-		var pre := ""
-		var qi := i
-		if (c == "@" or c == "$" or c == "r" or c == "#" or c == "&" or c == "s") and i + 1 < n and s[i + 1] == "'" and not (c == "r" and out.size() > 0 and out[-1]["t"] == "n" and not sp):
-			pre = c
-			qi = i + 1
-		if (pre == "r" or pre == "s") and out.size() > 0 and out[-1]["t"] == "n" and not sp:
-			pre = ""
-			qi = i
-		if c == "t" and s.substr(i + 1, 3) == "'''" and not (out.size() > 0 and out[-1]["t"] == "n" and not sp):
-			pre = "t"   # t'''...''': three quotes whatever follows them
-			qi = i + 1
-		if pre != "" or c == "'":
-			var tri := s.substr(qi, 4) == "'''\n" or pre == "t"
-			if pre == "t":
-				pre = ""
-			var q := "'''" if tri else "'"
-			var e3 := _str_end(s, qi + q.length(), q, false, not tri)
-			if e3 < 0:
-				e3 = n
-			var raw := s.substr(qi + q.length(), e3 - q.length() - qi - q.length())
-			if pre == "#":
-				out.append({"t": "sym", "v": raw.replace("''", "'"), "l": line, "sp": sp, "q": "'"})
-			else:
-				out.append({"t": "str", "v": raw, "l": line, "sp": sp, "q": q, "p": pre})
-			line += raw.count("\n")
-			i = e3
+		if c == "#" and i + 1 < n and s[i + 1] == "'":
+			var e1 := _str_end(s, i + 2, "'", false, true)
+			if e1 < 0:
+				e1 = n + 1
+			out.append(_tok("sym", s.substr(i + 2, e1 - i - 3).replace("''", "'"), line, sp))
+			i = mini(e1, n)
 			sp = false
 			continue
 		if c == "#" and i + 1 < n and _is_name_start(s[i + 1]):
 			var j0 := i + 1
 			while j0 < n and _is_name_char(s[j0]):
 				j0 += 1
-			out.append({"t": "sym", "v": s.substr(i + 1, j0 - i - 1), "l": line, "sp": sp, "q": ""})
+			out.append(_tok("sym", s.substr(i + 1, j0 - i - 1), line, sp))
 			i = j0
 			sp = false
 			continue
-		if c == "#" and i + 1 < n and s[i + 1] == "{":
-			out.append(_tok("op", "#{", line, sp))
-			i += 2
+		var neg := c == "-" and i + 1 < n and _is_digit(s[i + 1]) and not (out.size() > 0 and _closes_pt(out[-1]))
+		if _is_digit(c) or neg:
+			var st := i + 1 if neg else i
+			var e2 := st
+			while e2 < n and (_is_digit(s[e2]) or s[e2] == "_"):
+				e2 += 1
+			if e2 + 1 < n and s[e2] == "r" and _is_name_char(s[e2 + 1]):
+				e2 += 1
+				while e2 < n and _is_name_char(s[e2]):
+					e2 += 1
+			else:
+				e2 = _num_end(s, st)
+			out.append(_tok("num", s.substr(i, e2 - i), line, sp))
+			i = e2
 			sp = false
 			continue
 		if _is_name_start(c):
@@ -316,30 +285,17 @@ static func pt(src: String) -> Array:
 				i = j
 			sp = false
 			continue
-		if c == "$" or (c == "%" and _prefix_pos(out) and i + 1 < n and _is_name_start(s[i + 1])):
-			var j2 := i + 1
-			while j2 < n and (_is_name_char(s[j2]) or s[j2] == "/" or (c == "$" and (s[j2] == "%" or s[j2] == "." and j2 + 1 < n and (s[j2 + 1] == "." or s[j2 + 1] == "/")))):
-				j2 += 1
-			out.append(_tok("node", s.substr(i, j2 - i), line, sp))
-			i = j2
-			sp = false
-			continue
-		var op := ""
-		for o in OPS3:
-			if s.substr(i, 3) == o:
+		var op := c
+		for o in [":=", "->", "<=", ">=", "~=", "**", "<<", ">>", "==", "#("]:
+			if s.substr(i, 2) == o:
 				op = o
 				break
-		if op == "":
-			for o2 in OPS2:
-				if s.substr(i, 2) == o2:
-					op = o2
-					break
-		if op == "" and OPS1.contains(c):
-			op = c
-		if op == "":
-			op = c
 		out.append(_tok("op", op, line, sp))
 		i += op.length()
 		sp = false
 	out.append({"t": "eof", "v": "", "l": line, "sp": false})
 	return out
+
+
+static func _closes_pt(t: Dictionary) -> bool:
+	return t["t"] in ["n", "num", "str"] or (t["t"] == "op" and t["v"] in [")", "]", "}"])
