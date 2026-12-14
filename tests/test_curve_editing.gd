@@ -240,6 +240,50 @@ func test_object_view_per_object() -> void:
 	await _done(ed)
 
 
+## Loft: a skin through the selected objects' open rims - three planes stacked (the middle one smaller) make an open
+## tube through their borders, in order of height whatever order they're picked; a new object, one undo step; closed
+## objects (boxes) refused.
+func test_loft_through_rims() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var a := await _add(ed, "plane")
+	var b := await _add(ed, "plane")
+	var c := await _add(ed, "plane")
+	a.position = Vector3(0, 0, 0)
+	b.position = Vector3(0, 2.5, 0)
+	c.position = Vector3(0, 1.2, 0)
+	c.scale = Vector3(0.5, 1, 0.5)
+	ed.select_parts([b, a, c])
+	var objs0: int = ct.eco_nodes().size()
+	var steps0 := _steps(ed)
+	check(ct.loft_objects(), "Loft ran")
+	check_eq(ct.eco_nodes().size(), objs0 + 1, "a new object")
+	var L: MeshInstance3D = ed.part
+	var o := ECO_of(L)
+	check(ECO.validate(o) == "", "valid (all quads)")
+	var rim: int = (ECO.rim_edges(ECO_of(a)) as Array).size()
+	check_eq(ECO.face_count(o), rim * 2, "a band of quads between each pair of sections (%d a band)" % rim)
+	check_eq((ECO.rim_edges(o) as Array).size(), rim * 2, "open at both ends")
+	var ys: Array = []
+	var mid_w := 0.0
+	for q in (o["p"] as PackedVector3Array):
+		var w: Vector3 = L.global_transform * q
+		if not ys.any(func(y): return absf(y - w.y) < 1e-3):
+			ys.append(w.y)
+		if absf(w.y - 1.2) < 1e-3:
+			mid_w = maxf(mid_w, absf(w.x))
+	ys.sort()
+	check(ys.size() == 3 and absf(ys[0]) < 1e-3 and absf(ys[1] - 1.2) < 1e-3 and absf(ys[2] - 2.5) < 1e-3, "through the three heights, in order (%s)" % str(ys))
+	check(mid_w < 0.3, "the small plane's rim in the middle (%.2f)" % mid_w)
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	ed.undo()
+	check_eq(ct.eco_nodes().size(), objs0, "undo: gone")
+	var bx := await _add(ed, "box")
+	ed.select_parts([a, bx])
+	check(not ct.loft_objects(), "a closed box: refused")
+	await _done(ed)
+
+
 func test_drag_moves_the_selection_one_step() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools

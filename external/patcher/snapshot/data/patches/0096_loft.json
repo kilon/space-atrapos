@@ -1,0 +1,333 @@
+{
+ "id": "0096",
+ "title": "Loft through objects",
+ "date": "2026-12-14",
+ "summary": "Morpheas can loft. Select two or more ECurve objects with open edges, such as planes, discs or open tube ends, choose Loft, and a smooth skin of quads runs through their rims as sections. It goes in order along the way they're spread, whatever order you picked them in, and is lined up so it doesn't twist. Its rails curve smoothly through every section, the sections stay as they were, and one undo removes the skin.",
+ "steps": [
+  {
+   "title": "Loft through objects",
+   "text": "Loft (the right-click menu's Add row, the toolbar, or an object's menu in Layers) skins quads through the selected ECurve objects' open rims: each object is a section - the border of a plane or disc, a tube's open end (the longest rim when it has several), its curved edges followed.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: LOFT THROUGH THE SELECTED OBJECTS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "loft.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "6 files changed: ec_actions.gd, loft.gd, editor_icons.gd, ct_ops.gd, ec_menu.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "loft.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "test_curve_editing.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "6 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "6 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Loft through the selected objects.",
+    "hunks": [
+     {
+      "diff": "@@ -64,6 +64,7 @@ static func entries\n \t\t_e(\"ec_duplicate\", \"Duplicate\", \"duplicate\", \"ec_duplicate\", \"duplicate_objects\", [], \"object_sel\", [\"toolbar\"], \"object\", \"A copy of the selected objects, moving with the mouse: click to put it down, Esc or right-click to leave it in place.\"),\n \t\t_e(\"ec_duplicate_linked\", \"Linked duplicate\", \"linked\", \"ec_duplicate_linked\", \"duplicate_objects\", [true, true], \"object_sel\", [\"toolbar\"], \"object\", \"A linked copy of the selected objects, moving with the mouse: linked copies share one shape - edit any of them and they all change (Layers marks them with a chain; Make single unlinks one).\"),\n \t\t_e(\"ec_join\", \"Join\", \"join\", \"ec_join\", \"join_objects\", [], \"object_multi\", [\"toolbar\", \"layers_object\"], \"object\", \"The selected ECurve objects merged into one - the one picked last takes the rest: their shapes, materials and paint, where they are.\"),\n+\t\t_e(\"ec_loft\", \"Loft\", \"loft\", \"\", \"loft_objects\", [], \"object_multi\", [\"toolbar\", \"layers_object\"], \"object\", \"A skin of quads through the selected objects' open rims (planes, discs, open tube ends) - each a section, in order along the way they're spread; a new object.\"),\n \t\t# --- Edit mode: extrude and cut\n \t\t_e(\"ec_extrude\", \"Extrude\", \"m_extrude\", \"ec_extrude\", \"begin_op_drag\", [\"extrude\"], \"faces\", [\"toolbar\"], \"edit\",\n \t\t\t\"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces.\"),",
+      "added": 1,
+      "removed": 0,
+      "title": "static func entries",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/loft.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas: Loft through the selected objects.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,188 @@ \n+extends RefCounted\n+## Loft (the right-click menu's Add row / an object's menu in Layers): a skin of quads through the selected ECurve\n+## objects' rims - each object one section: its open rim (the border of a plane or disc, a tube's open end; the longest\n+## when it has several), its curved edges followed. The sections are taken in order along the line they spread on,\n+## resampled to one count by arc length, each turned and run the same way as the one before (no twist), and skinned\n+## with the kit's loft - its rails smooth curves through them. The new object is open-ended (Grid fill closes an end).\n+##   run([[ECO, Transform3D object -> model]...], {count}) -> {o (the new ECO, in model space round its middle), at\n+##   (Vector3: that middle), error}\n+## Also the shared rim helpers: rims(o) (each rim a loop of point indices, in order) and section(o, xf) (the longest\n+## rim as a dense polyline in model space).\n+\n+const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")\n+const ECO := U.ECO\n+const ECC := U.ECC\n+const K := U.K\n+## Points sampled along each rim edge (its curve) before resampling.\n+const PER_EDGE := 8\n+const MAX_COUNT := 64\n+\n+\n+static func run(objs: Array, args := {}) -> Dictionary:\n+\tif objs.size() < 2:\n+\t\treturn {\"o\": {}, \"error\": \"select two or more ECurve objects with an open rim (planes, discs, open tubes)\"}\n+\tvar secs: Array = []\n+\tvar counts := 0\n+\tfor it in objs:\n+\t\tvar s: Dictionary = section(it[0], it[1])\n+\t\tif s.is_empty():\n+\t\t\treturn {\"o\": {}, \"error\": \"%s has no open rim to loft through (a closed object - a box, a sphere)\" % str((it[0] as Dictionary).get(\"name\", \"an object\"))}\n+\t\tsecs.append(s)\n+\t\tcounts = maxi(counts, int(s[\"n\"]))\n+\tvar n := int(args.get(\"count\", 0))\n+\tif n <= 0:\n+\t\tn = clampi(counts + counts % 2, 4, MAX_COUNT)\n+\t# in order along the line they spread on (their middles' main direction)\n+\tvar mids: Array = secs.map(func(s): return s[\"mid\"])\n+\tvar far := [0, 0]\n+\tvar best := -1.0\n+\tfor i in mids.size():\n+\t\tfor j in range(i + 1, mids.size()):\n+\t\t\tvar d: float = (mids[i] as Vector3).distance_squared_to(mids[j])\n+\t\t\tif d > best:\n+\t\t\t\tbest = d\n+\t\t\t\tfar = [i, j]\n+\tvar dir: Vector3 = ((mids[far[1]] as Vector3) - (mids[far[0]] as Vector3)).normalized()\n+\tif dir == Vector3.ZERO:\n+\t\treturn {\"o\": {}, \"error\": \"the objects' rims are all in one place - move them apart along the way the skin goes\"}\n+\tvar order: Array = range(secs.size())\n+\torder.sort_custom(func(a, b): return (mids[a] as Vector3).dot(dir) < (mids[b] as Vector3).dot(dir))\n+\tvar closed: bool = secs.all(func(s): return bool(s[\"closed\"]))\n+\tvar rings: Array = []\n+\tfor k in order:\n+\t\tvar r := resample(secs[k][\"pts\"], bool(secs[k][\"closed\"]) and closed, n)\n+\t\tif not rings.is_empty():\n+\t\t\tr = align(rings.back(), r, closed)\n+\t\trings.append(r)\n+\tvar at := Vector3.ZERO\n+\tvar cnt := 0\n+\tfor r: PackedVector3Array in rings:\n+\t\tfor q in r:\n+\t\t\tat += q\n+\t\t\tcnt += 1\n+\tat /= maxf(1.0, cnt)\n+\tvar local: Array = []\n+\tfor r: PackedVector3Array in rings:\n+\t\tvar l := PackedVector3Array()\n+\t\tfor q in r:\n+\t\t\tl.append(q - at)\n+\t\tlocal.append(l)\n+\tvar o: Dictionary = K.loft(str(args.get(\"id\", \"loft\")), local, {\"closed_ring\": closed, \"caps\": \"open\", \"rail_auto\": true})\n+\tK._unemit(o)\n+\tvar err := str(ECO.validate(o))\n+\tif err != \"\":\n+\t\treturn {\"o\": {}, \"error\": \"the skin isn't valid (%s)\" % err}\n+\treturn {\"o\": o, \"at\": at, \"error\": \"\"}\n+\n+\n+## The object's rims: each a loop (or a chain, for an odd rim) of point indices in order.\n+static func rims(o: Dictionary) -> Array:\n+\tvar es: Array = ECO.rim_edges(o)\n+\tif es.is_empty():\n+\t\treturn []\n+\tvar nb := {}\n+\tfor k: Vector2i in es:\n+\t\tfor pr in [[k.x, k.y], [k.y, k.x]]:\n+\t\t\tif not nb.has(pr[0]):\n+\t\t\t\tnb[pr[0]] = []\n+\t\t\tnb[pr[0]].append(pr[1])\n+\tvar seen := {}\n+\tvar out: Array = []\n+\tfor start in nb.keys():\n+\t\tif seen.has(start):\n+\t\t\tcontinue\n+\t\t# (a chain's end first, when there is one)\n+\t\tvar s0: int = start\n+\t\tvar loop := PackedInt32Array([s0])\n+\t\tseen[s0] = true\n+\t\tvar prev := -1\n+\t\tvar cur := s0\n+\t\twhile true:\n+\t\t\tvar nxt := -1\n+\t\t\tfor x in nb[cur]:\n+\t\t\t\tif x != prev and not seen.has(x):\n+\t\t\t\t\tnxt = x\n+\t\t\t\t\tbreak\n+\t\t\tif nxt < 0:\n+\t\t\t\tbreak\n+\t\t\tloop.append(nxt)\n+\t\t\tseen[nxt] = true\n+\t\t\tprev = cur\n+\t\t\tcur = nxt\n+\t\tout.append(loop)\n+\treturn out\n+\n+\n+## The longest rim of `o` as a polyline in model space (`xf`: object -> model): {pts, closed, n (its corner count), mid}\n+## - {} when it has none.\n+static func section(o: Dictionary, xf: Transform3D) -> Dictionary:\n+\tvar best: PackedInt32Array = PackedInt32Array()\n+\tvar best_len := -1.0\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tfor r: PackedInt32Array in rims(o):\n+\t\tvar l := 0.0\n+\t\tfor i in r.size():\n+\t\t\tl += p[r[i]].distance_to(p[r[(i + 1) % r.size()]])\n+\t\tif l > best_len:\n+\t\t\tbest_len = l\n+\t\t\tbest = r\n+\tif best.size() < 3:\n+\t\treturn {}\n+\tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n+\tvar closed := ef.has(ECO.ekey(best[best.size() - 1], best[0]))\n+\tvar pts := PackedVector3Array()\n+\tvar m := best.size() if closed else best.size() - 1\n+\tfor i in m:\n+\t\tvar a := best[i]\n+\t\tvar b := best[(i + 1) % best.size()]\n+\t\tvar poly: PackedVector3Array = ECC.polyline(ECC.of(o, a, b), p[a], p[b], PER_EDGE)\n+\t\tfor j in poly.size() - 1:   # (each edge's end is the next one's start)\n+\t\t\tpts.append(xf * poly[j])\n+\tif not closed:\n+\t\tpts.append(xf * p[best[best.size() - 1]])\n+\tvar mid := Vector3.ZERO\n+\tfor q in pts:\n+\t\tmid += q\n+\treturn {\"pts\": pts, \"closed\": closed, \"n\": best.size(), \"mid\": mid / maxf(1.0, pts.size())}\n+\n+\n+## `pts` (a loop when `closed`) as `n` points evenly spaced by arc length.\n+static func resample(pts: PackedVector3Array, closed: bool, n: int) -> PackedVector3Array:\n+\tvar segs := pts.size() if closed else pts.size() - 1\n+\tvar cum := PackedFloat32Array([0.0])\n+\tfor i in segs:\n+\t\tcum.append(cum[i] + pts[i].distance_to(pts[(i + 1) % pts.size()]))\n+\tvar total := cum[cum.size() - 1]\n+\tvar out := PackedVector3Array()\n+\tvar steps := n if closed else n - 1\n+\tvar j := 0\n+\tfor k in n:\n+\t\tvar x := total * k / maxf(1.0, steps)\n+\t\twhile j < segs - 1 and cum[j + 1] < x:\n+\t\t\tj += 1\n+\t\tvar l := cum[j + 1] - cum[j]\n+\t\tvar t := (x - cum[j]) / l if l > 1e-9 else 0.0\n+\t\tout.append(pts[j].lerp(pts[(j + 1) % pts.size()], clampf(t, 0.0, 1.0)))\n+\treturn out\n+\n+\n+## `cur` turned (its start) and run (its direction) to follow `prev` with the least twist.\n+static func align(prev: PackedVector3Array, cur: PackedVector3Array, closed: bool) -> PackedVector3Array:\n+\tvar n := cur.size()\n+\tvar best := cur\n+\tvar best_d := INF\n+\tfor rev in [false, true]:\n+\t\tvar c := cur.duplicate()\n+\t\tif rev:\n+\t\t\tc.reverse()\n+\t\tfor sh in (range(n) if closed else [0]):\n+\t\t\tvar d := 0.0\n+\t\t\tfor i in n:\n+\t\t\t\td += prev[i].distance_squared_to(c[(i + sh) % n])\n+\t\t\tif d < best_d:\n+\t\t\t\tbest_d = d\n+\t\t\t\tvar r := PackedVector3Array()\n+\t\t\t\tfor i in n:\n+\t\t\t\t\tr.append(c[(i + sh) % n])\n+\t\t\t\tbest = r\n+\treturn best",
+      "added": 188,
+      "removed": 0,
+      "title": "Lines 1,188",
+      "note": "+188 -0 lines."
+     }
+    ],
+    "added": 188,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/editor_icons.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Loft through the selected objects.",
+    "hunks": [
+     {
+      "diff": "@@ -27,6 +27,15 @@ static func _f\n \n static func _c(c: Vector2, r: float, col := W) -> Dictionary:\n \treturn {\"pts\": Icons.arc(c, r, 0, TAU, 20), \"fill\": col}\n+\n+\n+## An ellipse's outline (rx across, ry up) - a ring seen from the side.\n+static func _oval(c: Vector2, rx: float, ry: float, n := 16) -> PackedVector2Array:\n+\tvar out := PackedVector2Array()\n+\tfor i in n:\n+\t\tvar a := TAU * i / n\n+\t\tout.append(c + Vector2(cos(a) * rx, sin(a) * ry))\n+\treturn out\n \n \n static func _ring(c: Vector2, r: float, w := 1.6, col := W) -> Dictionary:",
+      "added": 9,
+      "removed": 0,
+      "title": "static func _f",
+      "note": "+9 -0 lines."
+     },
+     {
+      "diff": "@@ -131,7 +140,7 @@ static func knife_cursor\n \n \n ## Every icon's name (warm(): painted ahead, in the background).\n-const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"join\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n+const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"join\", \"loft\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n \n \n ## Paints every icon not yet on disk, on worker threads - at start-up, so no",
+      "added": 1,
+      "removed": 1,
+      "title": "static func knife_cursor",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -263,13 +272,18 @@ static func layers_of\n \t\t\t_f([[8, 16], [10, 12], [12, 16]], Color(1.0, 0.55, 0.15)), _f([[9, 16], [10, 14], [11, 16]], GOLD), _f([[2, 5], [18, 5], [18, 8], [2, 8]], Color(0.7, 0.75, 0.85))]\n \t\t\"fit_all\": layers = [_l([[2, 7], [2, 2], [7, 2]]), _l([[13, 2], [18, 2], [18, 7]]), _l([[18, 13], [18, 18], [13, 18]]), _l([[7, 18], [2, 18], [2, 13]]), _c(Vector2(7, 8), 1.6, BLUE), _c(Vector2(13, 12), 1.6, GOLD), _c(Vector2(10, 7), 1.2)]\n \t\t\"duplicate\": layers = [_l([[2, 6], [2, 18], [14, 18]], 1.6), _f([[6, 2], [18, 2], [18, 14], [6, 14]], BLUE)]\n-\t\t# Linked (a linked duplicate - copies sharing one shape): two chain links, interlocked.\n \t\t# Separate: a block of faces pulled off the object (the arrow) - grey left, blue piece right.\n \t\t\"separate\": layers = [_f([[2, 4], [9, 4], [9, 16], [2, 16]], Color(0.6, 0.64, 0.72)), _f([[12, 4], [18, 4], [18, 16], [12, 16]], BLUE),\n \t\t\t_l([[10, 10], [16.5, 10]], 1.8, GOLD), _f([[17, 10], [14, 7.5], [14, 12.5]], GOLD)]\n \t\t# Join: two blocks pushed together into one (the arrows meeting at the seam).\n \t\t\"join\": layers = [_f([[3, 5], [10, 5], [10, 15], [3, 15]], Color(0.6, 0.64, 0.72)), _f([[10, 5], [17, 5], [17, 15], [10, 15]], BLUE),\n \t\t\t_l([[10, 3], [10, 17]], 1.4, GOLD), _f([[1, 10], [4, 7.5], [4, 12.5]], GOLD), _f([[19, 10], [16, 7.5], [16, 12.5]], GOLD)]\n+\t\t# Loft: three section rings (ellipses) and the skin's rails through them.\n+\t\t\"loft\": layers = [_l([[3, 15], [7, 9.5], [9, 4]], 1.4, GOLD), _l([[17, 15], [14, 9.5], [12, 4]], 1.4, GOLD),\n+\t\t\t{\"pts\": _oval(Vector2(10, 15), 7.0, 2.4), \"stroke\": BLUE, \"width\": 1.8, \"closed\": true},\n+\t\t\t{\"pts\": _oval(Vector2(10.5, 9.5), 3.8, 1.4), \"stroke\": BLUE, \"width\": 1.6, \"closed\": true},\n+\t\t\t{\"pts\": _oval(Vector2(10.5, 4), 1.6, 0.7), \"stroke\": BLUE, \"width\": 1.4, \"closed\": true}]\n+\t\t# Linked (a linked duplicate - copies sharing one shape): two chain links, interlocked.\n \t\t\"linked\": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]\n \t\t\"rename\": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]\n \t\t\"key\": layers = [_f([[10, 2], [18, 10], [10, 18], [2, 10]], GOLD)]",
+      "added": 6,
+      "removed": 1,
+      "title": "static func layers_of",
+      "note": "+6 -1 lines."
+     }
+    ],
+    "added": 16,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Loft through the selected objects.",
+    "hunks": [
+     {
+      "diff": "@@ -476,6 +476,32 @@ func display_is\n \treturn objs.all(func(n): return D.mode_of(n) == mode)\n \n \n+## Loft: a skin of quads through the selected ECurve objects' open rims (ops/loft.gd) - a new object in the first one's\n+## layer, selected; the sections kept. One undo step.\n+func loft_objects() -> bool:\n+\tif ec_edit:\n+\t\tset_edit_mode(false)\n+\tvar objs := selected_ecos()\n+\tif objs.size() < 2:\n+\t\ted._say(\"Loft: select two or more ECurve objects with an open rim (planes, discs, open tubes).\")\n+\t\treturn false\n+\tvar ln: Node3D = (objs[0] as Node).get_parent()\n+\tvar inv: Transform3D = ln.global_transform.affine_inverse()\n+\tvar r: Dictionary = op_script(\"loft\").run(objs.map(func(n): return [eco_of(n), inv * (n as Node3D).global_transform]), {\"id\": fresh_id(\"loft\")})\n+\tif str(r.get(\"error\", \"\")) != \"\":\n+\t\ted._say(\"Loft: %s.\" % r[\"error\"])\n+\t\treturn false\n+\tvar o: Dictionary = r[\"o\"]\n+\to[\"id\"] = fresh_id(\"loft\")\n+\to[\"name\"] = o[\"id\"]\n+\tvar M: GDScript = load(MECM_PATH)\n+\tvar mi: MeshInstance3D = M.add_object(ln, o)\n+\tmi.position = r[\"at\"]\n+\t_added(\"Loft\", [mi])\n+\ted._say(\"Lofted through %d sections.\" % objs.size())\n+\treturn true\n+\n+\n ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.\n func revert_generated() -> void:\n \tvar M: GDScript = load(MECM_PATH)",
+      "added": 26,
+      "removed": 0,
+      "title": "func display_is",
+      "note": "+26 -0 lines."
+     }
+    ],
+    "added": 26,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Loft through the selected objects.",
+    "hunks": [
+     {
+      "diff": "@@ -16,7 +16,7 @@ ## Merge & delete's order \n const MENU_CATS := [\n \t[\"Select\", [\"Object mode\", \"Edit mode\", \"Auto select\", \"Vertex select\", \"Edge select\", \"Face select\", \"Select\", \"Invert selection\", \"Material island\"]],\n \t[\"Transform\", [\"Move\", \"Turn\", \"Scale\", \"Smart axis move\", \"Perspective move\", \"Show the gizmo\", \"Hide the gizmo\", \"Snap\"]],\n-\t[\"Add\", [\"Add \", \"Duplicate\", \"Linked duplicate\"]],\n+\t[\"Add\", [\"Add \", \"Duplicate\", \"Linked duplicate\", \"Loft\"]],\n \t[\"Extrude & cut\", [\"Extrude\", \"Inset\", \"Loop cut\", \"Knife\", \"Bevel\", \"Subdivide\", \"Bridge\", \"Grid fill\"]],\n \t[\"Merge & delete\", [\"Merge\", \"Weld\", \"Dissolve\", \"Collapse\", \"Separate\", \"Join\", \"Delete\"]],\n \t[\"Shape\", [\"Smooth \", \"Sharp \", \"Freestyle \", \"Smooth vertex\", \"Sharp vertex\", \"Freestyle vertex\", \"Spherize\", \"Curve deform\", \"Flatten\", \"Straight edge\", \"Arc edge\", \"Curve edge\", \"Auto-smooth\", \"Sharp edge\", \"Seam\"]],",
+      "added": 1,
+      "removed": 1,
+      "title": "## Merge & delete's order",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Loft through the selected objects.",
+    "hunks": [
+     {
+      "diff": "@@ -237,6 +237,50 @@ func test_object_view_per_object\n \tfor i in 3:\n \t\tawait tree.process_frame\n \tcheck(str(n.get_meta(\"ec_display\", \"\")) == \"wire\", \"undo twice: wireframe again\")\n+\tawait _done(ed)\n+\n+\n+## Loft: a skin through the selected objects' open rims - three planes stacked (the middle one smaller) make an open\n+## tube through their borders, in order of height whatever order they're picked; a new object, one undo step; closed\n+## objects (boxes) refused.\n+func test_loft_through_rims() -> void:\n+\tvar ed := await _editor()\n+\tvar ct = ed.curve_tools\n+\tvar a := await _add(ed, \"plane\")\n+\tvar b := await _add(ed, \"plane\")\n+\tvar c := await _add(ed, \"plane\")\n+\ta.position = Vector3(0, 0, 0)\n+\tb.position = Vector3(0, 2.5, 0)\n+\tc.position = Vector3(0, 1.2, 0)\n+\tc.scale = Vector3(0.5, 1, 0.5)\n+\ted.select_parts([b, a, c])\n+\tvar objs0: int = ct.eco_nodes().size()\n+\tvar steps0 := _steps(ed)\n+\tcheck(ct.loft_objects(), \"Loft ran\")\n+\tcheck_eq(ct.eco_nodes().size(), objs0 + 1, \"a new object\")\n+\tvar L: MeshInstance3D = ed.part\n+\tvar o := ECO_of(L)\n+\tcheck(ECO.validate(o) == \"\", \"valid (all quads)\")\n+\tvar rim: int = (ECO.rim_edges(ECO_of(a)) as Array).size()\n+\tcheck_eq(ECO.face_count(o), rim * 2, \"a band of quads between each pair of sections (%d a band)\" % rim)\n+\tcheck_eq((ECO.rim_edges(o) as Array).size(), rim * 2, \"open at both ends\")\n+\tvar ys: Array = []\n+\tvar mid_w := 0.0\n+\tfor q in (o[\"p\"] as PackedVector3Array):\n+\t\tvar w: Vector3 = L.global_transform * q\n+\t\tif not ys.any(func(y): return absf(y - w.y) < 1e-3):\n+\t\t\tys.append(w.y)\n+\t\tif absf(w.y - 1.2) < 1e-3:\n+\t\t\tmid_w = maxf(mid_w, absf(w.x))\n+\tys.sort()\n+\tcheck(ys.size() == 3 and absf(ys[0]) < 1e-3 and absf(ys[1] - 1.2) < 1e-3 and absf(ys[2] - 2.5) < 1e-3, \"through the three heights, in order (%s)\" % str(ys))\n+\tcheck(mid_w < 0.3, \"the small plane's rim in the middle (%.2f)\" % mid_w)\n+\tcheck_eq(_steps(ed), steps0 + 1, \"one undo step\")\n+\ted.undo()\n+\tcheck_eq(ct.eco_nodes().size(), objs0, \"undo: gone\")\n+\tvar bx := await _add(ed, \"box\")\n+\ted.select_parts([a, bx])\n+\tcheck(not ct.loft_objects(), \"a closed box: refused\")\n \tawait _done(ed)\n \n ",
+      "added": 44,
+      "removed": 0,
+      "title": "func test_object_view_per_object",
+      "note": "+44 -0 lines."
+     }
+    ],
+    "added": 44,
+    "removed": 0
+   }
+  ]
+ }
+}

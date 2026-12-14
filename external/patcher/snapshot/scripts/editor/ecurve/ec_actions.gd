@@ -64,6 +64,7 @@ static func entries() -> Array:
 		_e("ec_duplicate", "Duplicate", "duplicate", "ec_duplicate", "duplicate_objects", [], "object_sel", ["toolbar"], "object", "A copy of the selected objects, moving with the mouse: click to put it down, Esc or right-click to leave it in place."),
 		_e("ec_duplicate_linked", "Linked duplicate", "linked", "ec_duplicate_linked", "duplicate_objects", [true, true], "object_sel", ["toolbar"], "object", "A linked copy of the selected objects, moving with the mouse: linked copies share one shape - edit any of them and they all change (Layers marks them with a chain; Make single unlinks one)."),
 		_e("ec_join", "Join", "join", "ec_join", "join_objects", [], "object_multi", ["toolbar", "layers_object"], "object", "The selected ECurve objects merged into one - the one picked last takes the rest: their shapes, materials and paint, where they are."),
+		_e("ec_loft", "Loft", "loft", "", "loft_objects", [], "object_multi", ["toolbar", "layers_object"], "object", "A skin of quads through the selected objects' open rims (planes, discs, open tube ends) - each a section, in order along the way they're spread; a new object."),
 		# --- Edit mode: extrude and cut
 		_e("ec_extrude", "Extrude", "m_extrude", "ec_extrude", "begin_op_drag", ["extrude"], "faces", ["toolbar"], "edit",
 			"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces."),

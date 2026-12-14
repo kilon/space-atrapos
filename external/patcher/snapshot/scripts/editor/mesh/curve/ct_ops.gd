@@ -476,6 +476,32 @@ func display_is(mode: String) -> bool:
 	return objs.all(func(n): return D.mode_of(n) == mode)
 
 
+## Loft: a skin of quads through the selected ECurve objects' open rims (ops/loft.gd) - a new object in the first one's
+## layer, selected; the sections kept. One undo step.
+func loft_objects() -> bool:
+	if ec_edit:
+		set_edit_mode(false)
+	var objs := selected_ecos()
+	if objs.size() < 2:
+		ed._say("Loft: select two or more ECurve objects with an open rim (planes, discs, open tubes).")
+		return false
+	var ln: Node3D = (objs[0] as Node).get_parent()
+	var inv: Transform3D = ln.global_transform.affine_inverse()
+	var r: Dictionary = op_script("loft").run(objs.map(func(n): return [eco_of(n), inv * (n as Node3D).global_transform]), {"id": fresh_id("loft")})
+	if str(r.get("error", "")) != "":
+		ed._say("Loft: %s." % r["error"])
+		return false
+	var o: Dictionary = r["o"]
+	o["id"] = fresh_id("loft")
+	o["name"] = o["id"]
+	var M: GDScript = load(MECM_PATH)
+	var mi: MeshInstance3D = M.add_object(ln, o)
+	mi.position = r["at"]
+	_added("Loft", [mi])
+	ed._say("Lofted through %d sections." % objs.size())
+	return true
+
+
 ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.
 func revert_generated() -> void:
 	var M: GDScript = load(MECM_PATH)
