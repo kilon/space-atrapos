@@ -1225,6 +1225,7 @@ func _plain_key(k: InputEventKey) -> bool:
 	elif p.call("talos_new"): _ask_unsaved(func(): new_model())
 	elif p.call("ec_import"): _import()
 	elif p.call("ec_gizmo"): toggle_gizmo()
+	elif p.call("ec_screenshot"): load("res://scripts/editor/mesh/view_shot.gd").take(self)
 	elif p.call("ec_maximize"): set_maximized(not maximized)
 	elif p.call("ec_left_panel"): set_left_panel(not left_shown)
 	elif p.call("ec_right_panel"): set_right_panel(not right_shown)

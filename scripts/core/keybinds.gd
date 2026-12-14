@@ -253,6 +253,7 @@ const ACTIONS := [
 	["ec_right_panel", "Talos - ECurves", "Right panel on / off", ["k:Ctrl+BracketRight", "", ""]],
 	["ec_tpose", "Talos - ECurves", "T-pose on / off", ["k:Ctrl+T", "", ""]],
 	["ec_weapons", "Talos - ECurves", "Weapons shown / hidden", ["k:Ctrl+W", "", ""]],
+	["ec_screenshot", "Talos - ECurves", "Screenshot of the view (a picture saved)", ["k:Ctrl+F12", "", ""]],
 	["ec_wire", "Talos - ECurves", "Wireframe on / off", ["k:Ctrl+Shift+W", "", ""]],
 	# --- ECurves while an operation runs (moving, turning, scaling, a tool) ---
 	["ec_axis_x", "Talos - ECurves operation", "Along / round X (again: free)", ["k:X", "", ""]],

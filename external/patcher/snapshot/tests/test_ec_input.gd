@@ -277,3 +277,32 @@ func test_knife_gestures() -> void:
 	_key(ct, KEY_ESCAPE)
 	check(not ct.has_meta("knife") and ECO.face_count(ECO_of(n)) == faces0, "Esc: stopped, nothing cut")
 	await _done(ed)
+
+
+## The viewport's screenshot (TODO 13): the View row has it (Ctrl+F12 too); a shot is a new PNG in user://screenshots,
+## never over an older one (headless there's no picture: nothing saved, no error).
+func test_view_screenshot() -> void:
+	var ed := await _editor()
+	await _add(ed, "box")
+	ed.select_part(null)
+	_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))
+	_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))
+	await tree.process_frame
+	var m: Variant = ed.get("_menu")
+	var b: Button = (m as Node).find_child("Menu_Screenshot of the view", true, false) if m is PopupPanel else null
+	check(b != null, "the View row has Screenshot of the view")
+	check(Keybinds.keys_text("ec_screenshot") != "", "it has a key")
+	var VS: GDScript = load("res://scripts/editor/mesh/view_shot.gd")
+	var before := DirAccess.get_files_at(VS.DIR).size() if DirAccess.dir_exists_absolute(VS.DIR) else 0
+	var path: String = VS.take(ed)
+	if VS.grab(ed) != null:
+		check(path.begins_with(VS.DIR) and FileAccess.file_exists(path), "a shot saved (%s)" % path)
+		check(VS.next_path() != path, "the next shot gets a new name")
+		var img := Image.load_from_file(path)
+		check(img != null and img.get_width() > 0, "a picture in it")
+	else:
+		check_eq(path, "", "no picture to take: nothing saved")
+		check_eq(DirAccess.get_files_at(VS.DIR).size() if DirAccess.dir_exists_absolute(VS.DIR) else 0, before, "no file")
+	if m is PopupPanel:
+		(m as PopupPanel).hide()
+	await _done(ed)

@@ -26,7 +26,7 @@ const MENU_CATS := [
 	["Object", ["Rename", "Hide / show", "Revert"]],
 	["Object view", ["Object: "]],
 	["Asset", ["Edit asset", "Target", "Capture mouse"]],
-	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Rendered", "Solid", "Wireframe", "Hide edges", "Show triangles", "Show faces"]],
+	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Rendered", "Solid", "Wireframe", "Hide edges", "Show triangles", "Show faces", "Screenshot"]],
 ]
 
 
@@ -199,6 +199,8 @@ static func groups(ed: Control, at: Vector2) -> Array:
 		_view_mode_item(ed, "m_cv_ol_solid", "Solid view", "solid", "The model's shape alone: white surfaces under the lights (lit when on)."),
 		_view_mode_item(ed, "m_cv_wire", "Wireframe view", "wireframe", "Only the mesh's lines, seen through - no surfaces (lit when on)."),
 		(_m(ed, "m_cv_wire", "Wireframe on top", "ec_wire", "The mesh's lines drawn over the model (lit when on).", "toggle_wire") + [bool(ed.get_meta("wire_on", false))]) if ed.has_method("wire_on") and ed.has_method("toggle_wire") else [],
+		_it("screenshot", "Screenshot of the view", "ec_screenshot", "The view as it is now saved as a PNG picture (in the game's screenshots folder; its path is shown).",
+			Callable(load("res://scripts/editor/mesh/view_shot.gd"), "take").bind(ed), ed.get("view") != null),
 		(_it("m_cv_wire", "Hide edges behind the geometry", "", "Edit mode's edges and vertices hidden where the geometry covers them (lit when on); off - drawn over everything.",
 			Callable(ct, "set_occlude").bind(not bool(ct.call("occlude_on"))), true) + [bool(ct.call("occlude_on"))]) if ct != null and ct.has_method("occlude_on") else [],
 	])
