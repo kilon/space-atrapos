@@ -49,7 +49,10 @@ static func model_to_json(ecm: Dictionary) -> Dictionary:
 	var layers: Array = []
 	for l in ecm.get("layers", []):
 		layers.append(layer_to_json(l))
-	return {"format": "ecm", "v": V, "name": str(ecm.get("name", "")), "layers": layers, "guides": enc(ecm.get("guides", [])), "rig": enc(ecm.get("rig", {}))}
+	var out := {"format": "ecm", "v": V, "name": str(ecm.get("name", "")), "layers": layers, "guides": enc(ecm.get("guides", [])), "rig": enc(ecm.get("rig", {}))}
+	if not (ecm.get("notes", []) as Array).is_empty():
+		out["notes"] = enc(ecm["notes"])   # (Morpheas's annotations - editor/mesh/annotate.gd)
+	return out
 
 
 static func model_of_json(d: Dictionary) -> Dictionary:
@@ -59,7 +62,11 @@ static func model_of_json(d: Dictionary) -> Dictionary:
 			layers.append(layer_of_json(l))
 	var g: Variant = dec(d.get("guides", []))
 	var r: Variant = dec(d.get("rig", {}))
-	return {"format": "ecm", "v": V, "name": str(d.get("name", "")), "layers": layers, "guides": g if g is Array else [], "rig": r if r is Dictionary else {}}
+	var out := {"format": "ecm", "v": V, "name": str(d.get("name", "")), "layers": layers, "guides": g if g is Array else [], "rig": r if r is Dictionary else {}}
+	var nt: Variant = dec(d.get("notes", []))
+	if nt is Array and not (nt as Array).is_empty():
+		out["notes"] = nt
+	return out
 
 
 ## A layer (ECL) as JSON.

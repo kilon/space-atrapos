@@ -124,6 +124,7 @@ func _process(_dt: float) -> void:
 	if wire_on() or has_meta("wire_mi"):
 		update_wire()
 	load("res://scripts/editor/mesh/object_display.gd").update(self)   # (Object view: each ECurve object's own display)
+	load("res://scripts/editor/mesh/annotate.gd").update(self)   # (the annotations' strokes drawn again when changed)
 	if _tpose_task >= 0 and WorkerThreadPool.is_task_completed(_tpose_task):
 		WorkerThreadPool.wait_for_task_completion(_tpose_task)
 		_tpose_task = -1

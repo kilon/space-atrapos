@@ -1,0 +1,386 @@
+{
+ "id": "0099",
+ "title": "Annotations in the view",
+ "date": "2026-12-14",
+ "summary": "Morpheas has a pen for notes now. Turn on Annotate (Ctrl+Shift+D or the right-click menu's View row) and drag with the left button to draw over the model; drag with the right button to erase the strokes you cross, and press Esc to stop. Each stroke sits in 3D on a plane facing you where it began, so it stays on the part you marked as you turn the view. Strokes are drawn on top of everything, as wide as when you drew them, in a colour you pick (Recolour all changes the ones already drawn). Every stroke, erase and clear is one undo step, the notes are saved with the model, and the view's screenshots include them.",
+ "steps": [
+  {
+   "title": "Morpheas: annotations drawn in the view",
+   "text": "Annotate (Ctrl+Shift+D, or the right-click menu's View row - lit when on): a left-drag draws a stroke, a right-drag erases the strokes it crosses, Esc (or the key again) stops; the wheel still zooms.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: ANNOTATIONS DRAWN IN THE VIEW",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "annotate.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "8 files changed: keybinds.gd, editor_icons.gd, annotate.gd, ec_menu.gd, mesh_editor.gd, me_input.gd, ec_io.gd, test_ec_input.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "annotate.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "mesh_editor.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "me_input.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "8 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "8 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -253,6 +253,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"ec_right_panel\", \"Talos - ECurves\", \"Right panel on / off\", [\"k:Ctrl+BracketRight\", \"\", \"\"]],\n \t[\"ec_tpose\", \"Talos - ECurves\", \"T-pose on / off\", [\"k:Ctrl+T\", \"\", \"\"]],\n \t[\"ec_weapons\", \"Talos - ECurves\", \"Weapons shown / hidden\", [\"k:Ctrl+W\", \"\", \"\"]],\n+\t[\"ec_annotate\", \"Talos - ECurves\", \"Annotate on / off (draw notes in the view)\", [\"k:Ctrl+Shift+D\", \"\", \"\"]],\n \t[\"ec_screenshot\", \"Talos - ECurves\", \"Screenshot of the view (a picture saved)\", [\"k:Ctrl+F12\", \"\", \"\"]],\n \t[\"ec_wire\", \"Talos - ECurves\", \"Wireframe on / off\", [\"k:Ctrl+Shift+W\", \"\", \"\"]],\n \t# --- ECurves while an operation runs (moving, turning, scaling, a tool) ---",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/editor_icons.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -140,7 +140,7 @@ static func knife_cursor\n \n \n ## Every icon's name (warm(): painted ahead, in the background).\n-const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"join\", \"loft\", \"lathe\", \"screenshot\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n+const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"join\", \"loft\", \"lathe\", \"screenshot\", \"annotate\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n \n \n ## Paints every icon not yet on disk, on worker threads - at start-up, so no",
+      "added": 1,
+      "removed": 1,
+      "title": "static func knife_cursor",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -291,6 +291,9 @@ static func layers_of\n \t\t# Screenshot (the viewport saved as a picture): a camera - body, lens, the flash.\n \t\t\"screenshot\": layers = [_f([[2, 6], [6, 6], [8, 3], [12, 3], [14, 6], [18, 6], [18, 17], [2, 17]], W),\n \t\t\t{\"pts\": _oval(Vector2(10, 11.5), 3.8, 3.8), \"fill\": BLUE}, _c(Vector2(10, 11.5), 1.6, W), _c(Vector2(15.5, 8.5), 0.9, GOLD)]\n+\t\t# Annotate (notes drawn over the view): a pen and the squiggle it drew.\n+\t\t\"annotate\": layers = [_l([[2, 17], [5, 13], [8, 16], [11, 12]], 1.8, BLUE),\n+\t\t\t_f([[12, 11], [17, 3], [19, 5], [14, 13]], GOLD), _f([[12, 11], [14, 13], [11, 14]], W)]\n \t\t# Linked (a linked duplicate - copies sharing one shape): two chain links, interlocked.\n \t\t\"linked\": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]\n \t\t\"rename\": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]",
+      "added": 3,
+      "removed": 0,
+      "title": "static func layers_of",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/annotate.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,292 @@ \n+extends RefCounted\n+## Morpheas's annotations - notes drawn in the view with the mouse, like a pen over the model (TODO 14): Annotate on\n+## (Ctrl+Shift+D, the right-click menu's View row), a left-drag draws a stroke, a right-drag erases the strokes it\n+## touches, Esc (or the key again) stops. A stroke lies on the plane facing the camera through the surface point it\n+## starts on (else the view's centre) - it stays put in 3D as the view turns; it's drawn on top of everything, in a\n+## colour of your choosing, a ribbon as wide on screen as when drawn. Kept in the model (the ECM root's \"notes\"; saved\n+## with it - ec_io), one undo step a stroke, an erase, a clear. Loaded by path (no class_name); state in metas.\n+\n+const MECM := \"res://scripts/editor/morpheas/morpheas_ecm.gd\"\n+const COLOR := Color(0.25, 0.9, 1.0)\n+const WIDTH_PX := 3.0\n+const STEP_PX := 3.0   # (a point added each this many pixels the mouse moves)\n+const ERASE_PX := 10.0\n+\n+\n+static func is_on(ed: Node) -> bool:\n+\treturn ed != null and bool(ed.get_meta(\"annotate_on\", false))\n+\n+\n+static func set_on(ed: Node, on: bool) -> void:\n+\ted.set_meta(\"annotate_on\", on)\n+\ted.remove_meta(\"ann_draw\")\n+\ted.remove_meta(\"ann_erase\")\n+\ted.remove_meta(\"ann_erase_at\")\n+\tif ed.has_method(\"_say\"):\n+\t\ted.call(\"_say\", \"Annotate: left-drag draws, right-drag erases (Esc stops).\" if on else \"Annotate off.\")\n+\tvar v: Variant = ed.get(\"view\")\n+\tif v is CanvasItem:\n+\t\t(v as CanvasItem).queue_redraw()\n+\n+\n+static func toggle(ed: Node) -> void:\n+\tset_on(ed, not is_on(ed))\n+\n+\n+static func color_of(ed: Node) -> Color:\n+\treturn ed.get_meta(\"ann_color\", COLOR) if ed != null else COLOR\n+\n+\n+# --- The strokes: [{pts: PackedVector3Array, n: Vector3, w: float, c: html}] ---------------------------------------------\n+\n+## Where the strokes live: the ECM root's own record (saved with the model), else the editor (a generated asset: not saved).\n+static func strokes(ed: Node) -> Array:\n+\tvar r: Node3D = load(MECM).root_of(ed)\n+\tif r != null:\n+\t\treturn ((r.get_meta(load(MECM).ROOT_META, {}) as Dictionary).get(\"notes\", []) as Array).duplicate(true)\n+\treturn (ed.get_meta(\"ann_loose\", []) as Array).duplicate(true)\n+\n+\n+static func put(ed: Node, list: Array) -> void:\n+\tvar r: Node3D = load(MECM).root_of(ed)\n+\tif r != null:\n+\t\tvar own: Dictionary = (r.get_meta(load(MECM).ROOT_META, {}) as Dictionary).duplicate(true)\n+\t\tif list.is_empty():\n+\t\t\town.erase(\"notes\")\n+\t\telse:\n+\t\t\town[\"notes\"] = list.duplicate(true)\n+\t\tr.set_meta(load(MECM).ROOT_META, own)\n+\telse:\n+\t\ted.set_meta(\"ann_loose\", list.duplicate(true))\n+\ted.set_meta(\"ann_sig\", -1)   # (drawn again)\n+\n+\n+## `list` set as one undo step named `title`.\n+static func change(ed: Node, title: String, list: Array) -> void:\n+\tvar was := strokes(ed)\n+\tput(ed, list)\n+\tif ed.has_method(\"_push\"):\n+\t\ted.call(\"_push\", title, func(): put(ed, was), func(): put(ed, list))\n+\n+\n+static func clear(ed: Node) -> void:\n+\tif strokes(ed).is_empty():\n+\t\treturn\n+\tchange(ed, \"Clear annotations\", [])\n+\tif ed.has_method(\"_say\"):\n+\t\ted.call(\"_say\", \"Annotations cleared.\")\n+\n+\n+# --- The mouse ---------------------------------------------------------------------------------------------------------\n+\n+## A view event while annotating: true when it was the pen's (left: draw; right: erase). The wheel and the rest go on.\n+static func view_input(ed: Node, e: InputEvent) -> bool:\n+\tif not is_on(ed):\n+\t\treturn false\n+\tvar view: Node = ed.get(\"view\")\n+\tvar mb := e as InputEventMouseButton\n+\tif mb and mb.button_index == MOUSE_BUTTON_LEFT:\n+\t\tif mb.pressed:\n+\t\t\tvar first: Vector3 = ed.call(\"_zoom_point\", mb.position) if ed.has_method(\"_zoom_point\") else view.call(\"on_view_plane\", mb.position, view.get(\"target\"))\n+\t\t\tvar cam: Camera3D = view.get(\"cam\")\n+\t\t\tvar n := cam.global_basis.z\n+\t\t\tfirst += n * _px_size(view, first) * 2.0   # (a hair towards the camera: never inside the surface)\n+\t\t\ted.set_meta(\"ann_draw\", {\"pts\": PackedVector3Array([first]), \"n\": n, \"w\": WIDTH_PX * _px_size(view, first),\n+\t\t\t\t\"c\": color_of(ed).to_html(false), \"last\": mb.position})\n+\t\telif ed.has_meta(\"ann_draw\"):\n+\t\t\tvar d: Dictionary = ed.get_meta(\"ann_draw\")\n+\t\t\ted.remove_meta(\"ann_draw\")\n+\t\t\tvar pts: PackedVector3Array = d[\"pts\"]\n+\t\t\tif pts.size() == 1:\n+\t\t\t\tpts.append(pts[0] + (view.get(\"cam\") as Camera3D).global_basis.x * float(d[\"w\"]))   # (a click: a dot)\n+\t\t\td.erase(\"last\")\n+\t\t\td[\"pts\"] = pts\n+\t\t\tvar list := strokes(ed)\n+\t\t\tlist.append(d)\n+\t\t\tchange(ed, \"Annotate\", list)\n+\t\ted.set_meta(\"ann_sig\", -1)\n+\t\treturn true\n+\tif mb and mb.button_index == MOUSE_BUTTON_RIGHT:\n+\t\tif mb.pressed:\n+\t\t\ted.set_meta(\"ann_erase\", strokes(ed))\n+\t\t\ted.set_meta(\"ann_erase_at\", mb.position)\n+\t\t\t_erase_at(ed, mb.position, mb.position)\n+\t\telif ed.has_meta(\"ann_erase\"):\n+\t\t\tvar was: Array = ed.get_meta(\"ann_erase\")\n+\t\t\ted.remove_meta(\"ann_erase\")\n+\t\t\ted.remove_meta(\"ann_erase_at\")\n+\t\t\tvar now := strokes(ed)\n+\t\t\tif now.size() != was.size():\n+\t\t\t\tput(ed, was)\n+\t\t\t\tchange(ed, \"Erase annotations\", now)\n+\t\treturn true\n+\tvar mm := e as InputEventMouseMotion\n+\tif mm:\n+\t\tif ed.has_meta(\"ann_draw\"):\n+\t\t\tvar d: Dictionary = ed.get_meta(\"ann_draw\")\n+\t\t\tif (mm.position - (d[\"last\"] as Vector2)).length() >= STEP_PX:\n+\t\t\t\tvar pts: PackedVector3Array = d[\"pts\"]\n+\t\t\t\tvar p: Variant = view.call(\"on_plane\", mm.position, pts[0], d[\"n\"])\n+\t\t\t\tif p != null:\n+\t\t\t\t\tpts.append(p)\n+\t\t\t\t\td[\"pts\"] = pts\n+\t\t\t\t\td[\"last\"] = mm.position\n+\t\t\t\t\ted.set_meta(\"ann_draw\", d)\n+\t\t\t\t\ted.set_meta(\"ann_sig\", -1)\n+\t\t\treturn true\n+\t\tif ed.has_meta(\"ann_erase\"):\n+\t\t\t_erase_at(ed, ed.get_meta(\"ann_erase_at\", mm.position), mm.position)\n+\t\t\ted.set_meta(\"ann_erase_at\", mm.position)\n+\t\t\treturn true\n+\treturn false\n+\n+\n+## The strokes passing within ERASE_PX of the mouse's path from `from` to `at` on screen dropped (not yet an undo step:\n+## the right-drag's end makes one).\n+static func _erase_at(ed: Node, from: Vector2, at: Vector2) -> void:\n+\tvar view: Node = ed.get(\"view\")\n+\tvar list := strokes(ed)\n+\tvar keep: Array = []\n+\tfor s in list:\n+\t\tif not _near(view, s[\"pts\"], from, at):\n+\t\t\tkeep.append(s)\n+\tif keep.size() != list.size():\n+\t\tput(ed, keep)\n+\n+\n+static func _near(view: Node, pts: PackedVector3Array, from: Vector2, at: Vector2) -> bool:\n+\tvar prev := Vector2.INF\n+\tfor p in pts:\n+\t\tif bool(view.call(\"behind\", p)):\n+\t\t\tprev = Vector2.INF\n+\t\t\tcontinue\n+\t\tvar q: Vector2 = view.call(\"project\", p)\n+\t\tif Geometry2D.get_closest_point_to_segment(q, from, at).distance_to(q) <= ERASE_PX:\n+\t\t\treturn true\n+\t\tif prev != Vector2.INF:\n+\t\t\tvar cp := Geometry2D.get_closest_points_between_segments(from, at, prev, q)\n+\t\t\tif cp[0].distance_to(cp[1]) <= ERASE_PX:\n+\t\t\t\treturn true\n+\t\tprev = q\n+\treturn false\n+\n+\n+## The world size of a screen pixel at `p`.\n+static func _px_size(view: Node, p: Vector3) -> float:\n+\tvar cam: Camera3D = view.get(\"cam\")\n+\tvar sv: SubViewport = view.get(\"sv\")\n+\tvar h := float(maxi(sv.size.y, 1)) if sv else 600.0\n+\tif cam.projection == Camera3D.PROJECTION_ORTHOGONAL:\n+\t\treturn cam.size / h\n+\tvar depth := maxf((p - cam.global_position).dot(-cam.global_basis.z), cam.near)\n+\treturn 2.0 * depth * tan(deg_to_rad(cam.fov) * 0.5) / h\n+\n+\n+# --- Drawing -----------------------------------------------------------------------------------------------------------\n+\n+## The strokes' mesh made again when they've changed (called each frame by the editor: cheap when nothing has).\n+static func update(ed: Node) -> void:\n+\tif ed == null or not is_instance_valid(ed) or ed.get(\"view\") == null:\n+\t\treturn\n+\tvar sv: Node = (ed.get(\"view\") as Object).get(\"sv\")\n+\tif sv == null:\n+\t\treturn\n+\tvar list := strokes(ed)\n+\tif ed.has_meta(\"ann_draw\"):\n+\t\tlist.append(ed.get_meta(\"ann_draw\"))\n+\tvar mi := sv.get_node_or_null(\"Annotations\") as MeshInstance3D\n+\tif list.is_empty():\n+\t\tif mi:\n+\t\t\tmi.queue_free()\n+\t\ted.set_meta(\"ann_sig\", 0)\n+\t\treturn\n+\tvar sig := hash(list) ^ (1 if mi != null else 0)\n+\tif mi != null and int(ed.get_meta(\"ann_sig\", 0)) == sig:\n+\t\treturn\n+\ted.set_meta(\"ann_sig\", sig)\n+\tif mi == null:\n+\t\tmi = MeshInstance3D.new()\n+\t\tmi.name = \"Annotations\"\n+\t\tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n+\t\tvar m := StandardMaterial3D.new()\n+\t\tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED\n+\t\tm.vertex_color_use_as_albedo = true\n+\t\tm.no_depth_test = true\n+\t\tm.cull_mode = BaseMaterial3D.CULL_DISABLED\n+\t\tm.render_priority = 10\n+\t\tmi.material_override = m\n+\t\tsv.add_child(mi)\n+\tmi.mesh = ribbons(list)\n+\n+\n+## The strokes as ribbons of triangles in their planes (each as wide as it was drawn), vertex-coloured; null: none.\n+static func ribbons(list: Array) -> ArrayMesh:\n+\tvar v := PackedVector3Array()\n+\tvar c := PackedColorArray()\n+\tfor s in list:\n+\t\tvar pts: PackedVector3Array = s[\"pts\"]\n+\t\tif pts.size() < 2:\n+\t\t\tcontinue\n+\t\tvar n: Vector3 = s[\"n\"]\n+\t\tvar hw := float(s[\"w\"]) * 0.5\n+\t\tvar col := Color.html(str(s[\"c\"]))\n+\t\tfor i in pts.size() - 1:\n+\t\t\tvar a := pts[i]\n+\t\t\tvar b := pts[i + 1]\n+\t\t\tvar side := n.cross(b - a).normalized() * hw\n+\t\t\tif side == Vector3.ZERO:\n+\t\t\t\tcontinue\n+\t\t\tv.append_array([a - side, a + side, b + side, a - side, b + side, b - side])\n+\t\t\tfor k in 6:\n+\t\t\t\tc.append(col)\n+\t\tfor p in pts:   # (round joints: a small square at each point, turned 45\u00b0 - no gaps at the bends)\n+\t\t\tvar u := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized() * hw\n+\t\t\tvar w := n.cross(u).normalized() * hw\n+\t\t\tv.append_array([p + u, p + w, p - u, p + u, p - u, p - w])\n+\t\t\tfor k in 6:\n+\t\t\t\tc.append(col)\n+\tif v.is_empty():\n+\t\treturn null\n+\tvar arr := []\n+\tarr.resize(Mesh.ARRAY_MAX)\n+\tarr[Mesh.ARRAY_VERTEX] = v\n+\tarr[Mesh.ARRAY_COLOR] = c\n+\tvar m := ArrayMesh.new()\n+\tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)\n+\treturn m\n+\n+\n+# --- The colour --------------------------------------------------------------------------------------------------------\n+\n+## A colour picker for the next strokes (and the ones already drawn when \"Recolour all\" is pressed).\n+static func pick_color(ed: Control) -> void:\n+\tvar pop := PopupPanel.new()\n+\tpop.name = \"AnnotationColour\"\n+\tvar box := VBoxContainer.new()\n+\tpop.add_child(box)\n+\tvar lab := Label.new()\n+\tlab.text = \"Annotation colour\"\n+\tlab.add_theme_font_size_override(\"font_size\", 16)\n+\tbox.add_child(lab)\n+\tvar cp := ColorPicker.new()\n+\tcp.name = \"Picker\"\n+\tcp.color = color_of(ed)\n+\tcp.edit_alpha = false\n+\tcp.tooltip_text = \"The colour the next annotation strokes are drawn in.\"\n+\tcp.add_theme_font_size_override(\"font_size\", 14)\n+\tbox.add_child(cp)\n+\tvar all := Button.new()\n+\tall.text = \"Recolour all\"\n+\tall.tooltip_text = \"Every annotation stroke already drawn in this colour too (one undo step).\"\n+\tall.add_theme_font_size_override(\"font_size\", 14)\n+\tbox.add_child(all)\n+\tcp.color_changed.connect(func(col: Color): ed.set_meta(\"ann_color\", col))\n+\tall.pressed.connect(func():\n+\t\tvar list := strokes(ed)\n+\t\tfor s in list:\n+\t\t\ts[\"c\"] = color_of(ed).to_html(false)\n+\t\tchange(ed, \"Recolour annotations\", list)\n+\t\tpop.hide())\n+\tpop.popup_hide.connect(pop.queue_free)\n+\ted.add_child(pop)\n+\tpop.popup(Rect2i(Vector2i(ed.get_global_mouse_position()), Vector2i.ZERO))",
+      "added": 292,
+      "removed": 0,
+      "title": "Lines 1,292",
+      "note": "+292 -0 lines."
+     }
+    ],
+    "added": 292,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -26,7 +26,7 @@ ## Merge & delete's order \n \t[\"Object\", [\"Rename\", \"Hide / show\", \"Revert\"]],\n \t[\"Object view\", [\"Object: \"]],\n \t[\"Asset\", [\"Edit asset\", \"Target\", \"Capture mouse\"]],\n-\t[\"View\", [\"Frame\", \"Front view\", \"Side view\", \"Top view\", \"Perspective / orthographic\", \"Rendered\", \"Solid\", \"Wireframe\", \"Hide edges\", \"Show triangles\", \"Show faces\", \"Screenshot\"]],\n+\t[\"View\", [\"Frame\", \"Front view\", \"Side view\", \"Top view\", \"Perspective / orthographic\", \"Rendered\", \"Solid\", \"Wireframe\", \"Hide edges\", \"Show triangles\", \"Show faces\", \"Screenshot\", \"Annotat\"]],\n ]\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## Merge & delete's order",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -199,6 +199,12 @@ static func groups\n \t\t_view_mode_item(ed, \"m_cv_ol_solid\", \"Solid view\", \"solid\", \"The model's shape alone: white surfaces under the lights (lit when on).\"),\n \t\t_view_mode_item(ed, \"m_cv_wire\", \"Wireframe view\", \"wireframe\", \"Only the mesh's lines, seen through - no surfaces (lit when on).\"),\n \t\t(_m(ed, \"m_cv_wire\", \"Wireframe on top\", \"ec_wire\", \"The mesh's lines drawn over the model (lit when on).\", \"toggle_wire\") + [bool(ed.get_meta(\"wire_on\", false))]) if ed.has_method(\"wire_on\") and ed.has_method(\"toggle_wire\") else [],\n+\t\t_it(\"annotate\", \"Annotate\", \"ec_annotate\", \"Draw notes in the view with the mouse: left-drag draws, right-drag erases, Esc stops (lit when on). Saved with the model.\",\n+\t\t\tCallable(load(\"res://scripts/editor/mesh/annotate.gd\"), \"toggle\").bind(ed), ed.get(\"view\") != null) + [bool(ed.get_meta(\"annotate_on\", false))],\n+\t\t_it(\"paint\", \"Annotation colour\", \"\", \"The colour annotation strokes are drawn in - a colour picker (and Recolour all for the ones drawn).\",\n+\t\t\tCallable(load(\"res://scripts/editor/mesh/annotate.gd\"), \"pick_color\").bind(ed), ed.get(\"view\") != null),\n+\t\t_it(\"delete\", \"Annotations: clear\", \"\", \"Every annotation stroke removed (one undo step).\",\n+\t\t\tCallable(load(\"res://scripts/editor/mesh/annotate.gd\"), \"clear\").bind(ed), not load(\"res://scripts/editor/mesh/annotate.gd\").strokes(ed).is_empty()),\n \t\t_it(\"screenshot\", \"Screenshot of the view\", \"ec_screenshot\", \"The view as it is now saved as a PNG picture (in the game's screenshots folder; its path is shown).\",\n \t\t\tCallable(load(\"res://scripts/editor/mesh/view_shot.gd\"), \"take\").bind(ed), ed.get(\"view\") != null),\n \t\t(_it(\"m_cv_wire\", \"Hide edges behind the geometry\", \"\", \"Edit mode's edges and vertices hidden where the geometry covers them (lit when on); off - drawn over everything.\",",
+      "added": 6,
+      "removed": 0,
+      "title": "static func groups",
+      "note": "+6 -0 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh_editor.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -124,6 +124,7 @@ func _process\n \tif wire_on() or has_meta(\"wire_mi\"):\n \t\tupdate_wire()\n \tload(\"res://scripts/editor/mesh/object_display.gd\").update(self)   # (Object view: each ECurve object's own display)\n+\tload(\"res://scripts/editor/mesh/annotate.gd\").update(self)   # (the annotations' strokes drawn again when changed)\n \tif _tpose_task >= 0 and WorkerThreadPool.is_task_completed(_tpose_task):\n \t\tWorkerThreadPool.wait_for_task_completion(_tpose_task)\n \t\t_tpose_task = -1",
+      "added": 1,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -520,6 +520,9 @@ func _view_input\n \t\tview.accept_event()   # (a double-click in the view is the view's: never on to its panel - Morpheas's maximises it)\n \tif host and host.has_method(\"viewport_input\") and host.viewport_input(e):\n \t\tview.accept_event()   # (the host's first: Morpheas - a joint of the generator's skeleton picked or dragged)\n+\t\treturn\n+\tif load(\"res://scripts/editor/mesh/annotate.gd\").view_input(self, e):   # (Annotate: the pen draws and erases)\n+\t\tview.accept_event()\n \t\treturn\n \tif mesh_ops.view_input(e):   # (the loop cut's hover and click; Alt+click: a loop)\n \t\tview.accept_event()",
+      "added": 3,
+      "removed": 0,
+      "title": "func _view_input",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -1225,6 +1228,8 @@ func _plain_key\n \telif p.call(\"talos_new\"): _ask_unsaved(func(): new_model())\n \telif p.call(\"ec_import\"): _import()\n \telif p.call(\"ec_gizmo\"): toggle_gizmo()\n+\telif p.call(\"ec_annotate\"): load(\"res://scripts/editor/mesh/annotate.gd\").toggle(self)\n+\telif p.call(\"talos_back\") and load(\"res://scripts/editor/mesh/annotate.gd\").is_on(self): load(\"res://scripts/editor/mesh/annotate.gd\").set_on(self, false)\n \telif p.call(\"ec_screenshot\"): load(\"res://scripts/editor/mesh/view_shot.gd\").take(self)\n \telif p.call(\"ec_maximize\"): set_maximized(not maximized)\n \telif p.call(\"ec_left_panel\"): set_left_panel(not left_shown)",
+      "added": 2,
+      "removed": 0,
+      "title": "func _plain_key",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_io.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -49,7 +49,10 @@ static func model_to_json\n \tvar layers: Array = []\n \tfor l in ecm.get(\"layers\", []):\n \t\tlayers.append(layer_to_json(l))\n-\treturn {\"format\": \"ecm\", \"v\": V, \"name\": str(ecm.get(\"name\", \"\")), \"layers\": layers, \"guides\": enc(ecm.get(\"guides\", [])), \"rig\": enc(ecm.get(\"rig\", {}))}\n+\tvar out := {\"format\": \"ecm\", \"v\": V, \"name\": str(ecm.get(\"name\", \"\")), \"layers\": layers, \"guides\": enc(ecm.get(\"guides\", [])), \"rig\": enc(ecm.get(\"rig\", {}))}\n+\tif not (ecm.get(\"notes\", []) as Array).is_empty():\n+\t\tout[\"notes\"] = enc(ecm[\"notes\"])   # (Morpheas's annotations - editor/mesh/annotate.gd)\n+\treturn out\n \n \n static func model_of_json(d: Dictionary) -> Dictionary:",
+      "added": 4,
+      "removed": 1,
+      "title": "static func model_to_json",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -59,7 +62,11 @@ static func model_of_json\n \t\t\tlayers.append(layer_of_json(l))\n \tvar g: Variant = dec(d.get(\"guides\", []))\n \tvar r: Variant = dec(d.get(\"rig\", {}))\n-\treturn {\"format\": \"ecm\", \"v\": V, \"name\": str(d.get(\"name\", \"\")), \"layers\": layers, \"guides\": g if g is Array else [], \"rig\": r if r is Dictionary else {}}\n+\tvar out := {\"format\": \"ecm\", \"v\": V, \"name\": str(d.get(\"name\", \"\")), \"layers\": layers, \"guides\": g if g is Array else [], \"rig\": r if r is Dictionary else {}}\n+\tvar nt: Variant = dec(d.get(\"notes\", []))\n+\tif nt is Array and not (nt as Array).is_empty():\n+\t\tout[\"notes\"] = nt\n+\treturn out\n \n \n ## A layer (ECL) as JSON.",
+      "added": 5,
+      "removed": 1,
+      "title": "static func model_of_json",
+      "note": "+5 -1 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 2
+   },
+   {
+    "path": "tests/test_ec_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: annotations drawn in the view.",
+    "hunks": [
+     {
+      "diff": "@@ -6,6 +6,7 @@ ## had is mapped to an action or a place, or listed as remov\n ## had is mapped to an action or a place, or listed as removed.\n \n const A := preload(\"res://scripts/editor/ecurve/ec_actions.gd\")\n+const ECIO := preload(\"res://scripts/world/ecurve/ec_io.gd\")\n ## The old right-click menu's categories and tools (me_input.gd's MENU_CATS before 2026-12-10).\n const OLD_MENU := [\"Select\", \"Object mode\", \"Edit mesh\", \"Auto select\", \"Vertex select\", \"Edge select\", \"Face select\", \"Invert selection\",\n \t\"Material island\", \"Transform\", \"Move\", \"Turn\", \"Scale\", \"Smart axis move\", \"Perspective move\", \"Show the gizmo\", \"Hide the gizmo\",",
+      "added": 1,
+      "removed": 0,
+      "title": "## had is mapped to an action or a place, or listed as remov",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -306,3 +307,54 @@ func test_view_screenshot\n \tif m is PopupPanel:\n \t\t(m as PopupPanel).hide()\n \tawait _done(ed)\n+\n+\n+## Annotations (TODO 14): Annotate on, a left-drag draws a stroke (one undo step) lying in the view, drawn in the view's\n+## world; a right-drag over it erases it (one step); undo brings it back; the strokes are saved with the model.\n+func test_annotate_draws_erases_saves() -> void:\n+\tvar ed := await _editor()\n+\tawait _add(ed, \"box\")\n+\ted.select_part(null)\n+\tvar AN: GDScript = load(\"res://scripts/editor/mesh/annotate.gd\")\n+\tAN.set_on(ed, true)\n+\tcheck(AN.is_on(ed), \"Annotate on\")\n+\tvar steps0 := _steps(ed)\n+\tvar a := Vector2(200, 200)\n+\t_in(ed, _mouse_btn(a, true))\n+\tvar was := a\n+\tfor i in 12:\n+\t\tvar p := a + Vector2(10.0 * (i + 1), 4.0 * sin(i))\n+\t\t_in(ed, _motion(p, p - was))\n+\t\twas = p\n+\t_in(ed, _mouse_btn(was, false))\n+\tvar list: Array = AN.strokes(ed)\n+\tcheck_eq(list.size(), 1, \"one stroke drawn\")\n+\tcheck(list.size() == 1 and (list[0][\"pts\"] as PackedVector3Array).size() >= 10, \"its points (%d)\" % ((list[0][\"pts\"] as PackedVector3Array).size() if list.size() == 1 else 0))\n+\tcheck_eq(_steps(ed), steps0 + 1, \"one undo step\")\n+\tcheck(ed.curve_tools.op.is_empty() and ed.xf.is_empty() and ed.get(\"_drag\") == \"\", \"the drag drew - no move, no orbit\")\n+\tAN.update(ed)\n+\tvar mi := ed.view.sv.get_node_or_null(\"Annotations\") as MeshInstance3D\n+\tcheck(mi != null and mi.mesh != null and mi.mesh.get_surface_count() == 1, \"drawn in the view\")\n+\tif list.size() == 1:\n+\t\tvar q: Vector2 = ed.view.project((list[0][\"pts\"] as PackedVector3Array)[5])\n+\t\tcheck(q.distance_to(a + Vector2(60, 0)) < 12.0, \"where the mouse drew it (%s)\" % q)\n+\t# the model's record has it: saved and read back\n+\tvar ecm: Dictionary = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\").to_ecm(load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\").root_of(ed))\n+\tvar back := ECIO.model_of_json(JSON.parse_string(JSON.stringify(ECIO.model_to_json(ecm))))\n+\tcheck((back.get(\"notes\", []) as Array).size() == 1 and (back[\"notes\"][0][\"pts\"] as PackedVector3Array).size() == (list[0][\"pts\"] as PackedVector3Array).size(), \"saved with the model and read back\")\n+\t# a right-drag across it erases it - one step; undo: back\n+\t_in(ed, _mouse_btn(a + Vector2(60, -30), true, MOUSE_BUTTON_RIGHT))\n+\t_in(ed, _motion(a + Vector2(60, 30), Vector2(0, 60), MOUSE_BUTTON_MASK_RIGHT))\n+\t_in(ed, _mouse_btn(a + Vector2(60, 30), false, MOUSE_BUTTON_RIGHT))\n+\tcheck_eq((AN.strokes(ed) as Array).size(), 0, \"a right-drag across it: erased\")\n+\tcheck_eq(_steps(ed), steps0 + 2, \"one undo step\")\n+\tcheck(ed.get(\"_menu\") == null or not (ed.get(\"_menu\") as Window).visible, \"and no menu\")\n+\ted.undo()\n+\tcheck_eq((AN.strokes(ed) as Array).size(), 1, \"undo: the stroke back\")\n+\tAN.set_on(ed, false)\n+\tAN.clear(ed)\n+\tcheck_eq((AN.strokes(ed) as Array).size(), 0, \"cleared\")\n+\tAN.update(ed)\n+\tawait tree.process_frame\n+\tcheck(ed.view.sv.get_node_or_null(\"Annotations\") == null or ed.view.sv.get_node(\"Annotations\").is_queued_for_deletion(), \"nothing drawn\")\n+\tawait _done(ed)",
+      "added": 51,
+      "removed": 0,
+      "title": "func test_view_screenshot",
+      "note": "+51 -0 lines."
+     }
+    ],
+    "added": 52,
+    "removed": 0
+   }
+  ]
+ }
+}

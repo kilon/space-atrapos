@@ -6,6 +6,7 @@ extends "res://tests/curve_case.gd"
 ## had is mapped to an action or a place, or listed as removed.
 
 const A := preload("res://scripts/editor/ecurve/ec_actions.gd")
+const ECIO := preload("res://scripts/world/ecurve/ec_io.gd")
 ## The old right-click menu's categories and tools (me_input.gd's MENU_CATS before 2026-12-10).
 const OLD_MENU := ["Select", "Object mode", "Edit mesh", "Auto select", "Vertex select", "Edge select", "Face select", "Invert selection",
 	"Material island", "Transform", "Move", "Turn", "Scale", "Smart axis move", "Perspective move", "Show the gizmo", "Hide the gizmo",
@@ -305,4 +306,55 @@ func test_view_screenshot() -> void:
 		check_eq(DirAccess.get_files_at(VS.DIR).size() if DirAccess.dir_exists_absolute(VS.DIR) else 0, before, "no file")
 	if m is PopupPanel:
 		(m as PopupPanel).hide()
+	await _done(ed)
+
+
+## Annotations (TODO 14): Annotate on, a left-drag draws a stroke (one undo step) lying in the view, drawn in the view's
+## world; a right-drag over it erases it (one step); undo brings it back; the strokes are saved with the model.
+func test_annotate_draws_erases_saves() -> void:
+	var ed := await _editor()
+	await _add(ed, "box")
+	ed.select_part(null)
+	var AN: GDScript = load("res://scripts/editor/mesh/annotate.gd")
+	AN.set_on(ed, true)
+	check(AN.is_on(ed), "Annotate on")
+	var steps0 := _steps(ed)
+	var a := Vector2(200, 200)
+	_in(ed, _mouse_btn(a, true))
+	var was := a
+	for i in 12:
+		var p := a + Vector2(10.0 * (i + 1), 4.0 * sin(i))
+		_in(ed, _motion(p, p - was))
+		was = p
+	_in(ed, _mouse_btn(was, false))
+	var list: Array = AN.strokes(ed)
+	check_eq(list.size(), 1, "one stroke drawn")
+	check(list.size() == 1 and (list[0]["pts"] as PackedVector3Array).size() >= 10, "its points (%d)" % ((list[0]["pts"] as PackedVector3Array).size() if list.size() == 1 else 0))
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	check(ed.curve_tools.op.is_empty() and ed.xf.is_empty() and ed.get("_drag") == "", "the drag drew - no move, no orbit")
+	AN.update(ed)
+	var mi := ed.view.sv.get_node_or_null("Annotations") as MeshInstance3D
+	check(mi != null and mi.mesh != null and mi.mesh.get_surface_count() == 1, "drawn in the view")
+	if list.size() == 1:
+		var q: Vector2 = ed.view.project((list[0]["pts"] as PackedVector3Array)[5])
+		check(q.distance_to(a + Vector2(60, 0)) < 12.0, "where the mouse drew it (%s)" % q)
+	# the model's record has it: saved and read back
+	var ecm: Dictionary = load("res://scripts/editor/morpheas/morpheas_ecm.gd").to_ecm(load("res://scripts/editor/morpheas/morpheas_ecm.gd").root_of(ed))
+	var back := ECIO.model_of_json(JSON.parse_string(JSON.stringify(ECIO.model_to_json(ecm))))
+	check((back.get("notes", []) as Array).size() == 1 and (back["notes"][0]["pts"] as PackedVector3Array).size() == (list[0]["pts"] as PackedVector3Array).size(), "saved with the model and read back")
+	# a right-drag across it erases it - one step; undo: back
+	_in(ed, _mouse_btn(a + Vector2(60, -30), true, MOUSE_BUTTON_RIGHT))
+	_in(ed, _motion(a + Vector2(60, 30), Vector2(0, 60), MOUSE_BUTTON_MASK_RIGHT))
+	_in(ed, _mouse_btn(a + Vector2(60, 30), false, MOUSE_BUTTON_RIGHT))
+	check_eq((AN.strokes(ed) as Array).size(), 0, "a right-drag across it: erased")
+	check_eq(_steps(ed), steps0 + 2, "one undo step")
+	check(ed.get("_menu") == null or not (ed.get("_menu") as Window).visible, "and no menu")
+	ed.undo()
+	check_eq((AN.strokes(ed) as Array).size(), 1, "undo: the stroke back")
+	AN.set_on(ed, false)
+	AN.clear(ed)
+	check_eq((AN.strokes(ed) as Array).size(), 0, "cleared")
+	AN.update(ed)
+	await tree.process_frame
+	check(ed.view.sv.get_node_or_null("Annotations") == null or ed.view.sv.get_node("Annotations").is_queued_for_deletion(), "nothing drawn")
 	await _done(ed)

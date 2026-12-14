@@ -521,6 +521,9 @@ func _view_input(e: InputEvent) -> void:
 	if host and host.has_method("viewport_input") and host.viewport_input(e):
 		view.accept_event()   # (the host's first: Morpheas - a joint of the generator's skeleton picked or dragged)
 		return
+	if load("res://scripts/editor/mesh/annotate.gd").view_input(self, e):   # (Annotate: the pen draws and erases)
+		view.accept_event()
+		return
 	if mesh_ops.view_input(e):   # (the loop cut's hover and click; Alt+click: a loop)
 		view.accept_event()
 		return
@@ -1225,6 +1228,8 @@ func _plain_key(k: InputEventKey) -> bool:
 	elif p.call("talos_new"): _ask_unsaved(func(): new_model())
 	elif p.call("ec_import"): _import()
 	elif p.call("ec_gizmo"): toggle_gizmo()
+	elif p.call("ec_annotate"): load("res://scripts/editor/mesh/annotate.gd").toggle(self)
+	elif p.call("talos_back") and load("res://scripts/editor/mesh/annotate.gd").is_on(self): load("res://scripts/editor/mesh/annotate.gd").set_on(self, false)
 	elif p.call("ec_screenshot"): load("res://scripts/editor/mesh/view_shot.gd").take(self)
 	elif p.call("ec_maximize"): set_maximized(not maximized)
 	elif p.call("ec_left_panel"): set_left_panel(not left_shown)

@@ -26,7 +26,7 @@ const MENU_CATS := [
 	["Object", ["Rename", "Hide / show", "Revert"]],
 	["Object view", ["Object: "]],
 	["Asset", ["Edit asset", "Target", "Capture mouse"]],
-	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Rendered", "Solid", "Wireframe", "Hide edges", "Show triangles", "Show faces", "Screenshot"]],
+	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Rendered", "Solid", "Wireframe", "Hide edges", "Show triangles", "Show faces", "Screenshot", "Annotat"]],
 ]
 
 
@@ -199,6 +199,12 @@ static func groups(ed: Control, at: Vector2) -> Array:
 		_view_mode_item(ed, "m_cv_ol_solid", "Solid view", "solid", "The model's shape alone: white surfaces under the lights (lit when on)."),
 		_view_mode_item(ed, "m_cv_wire", "Wireframe view", "wireframe", "Only the mesh's lines, seen through - no surfaces (lit when on)."),
 		(_m(ed, "m_cv_wire", "Wireframe on top", "ec_wire", "The mesh's lines drawn over the model (lit when on).", "toggle_wire") + [bool(ed.get_meta("wire_on", false))]) if ed.has_method("wire_on") and ed.has_method("toggle_wire") else [],
+		_it("annotate", "Annotate", "ec_annotate", "Draw notes in the view with the mouse: left-drag draws, right-drag erases, Esc stops (lit when on). Saved with the model.",
+			Callable(load("res://scripts/editor/mesh/annotate.gd"), "toggle").bind(ed), ed.get("view") != null) + [bool(ed.get_meta("annotate_on", false))],
+		_it("paint", "Annotation colour", "", "The colour annotation strokes are drawn in - a colour picker (and Recolour all for the ones drawn).",
+			Callable(load("res://scripts/editor/mesh/annotate.gd"), "pick_color").bind(ed), ed.get("view") != null),
+		_it("delete", "Annotations: clear", "", "Every annotation stroke removed (one undo step).",
+			Callable(load("res://scripts/editor/mesh/annotate.gd"), "clear").bind(ed), not load("res://scripts/editor/mesh/annotate.gd").strokes(ed).is_empty()),
 		_it("screenshot", "Screenshot of the view", "ec_screenshot", "The view as it is now saved as a PNG picture (in the game's screenshots folder; its path is shown).",
 			Callable(load("res://scripts/editor/mesh/view_shot.gd"), "take").bind(ed), ed.get("view") != null),
 		(_it("m_cv_wire", "Hide edges behind the geometry", "", "Edit mode's edges and vertices hidden where the geometry covers them (lit when on); off - drawn over everything.",

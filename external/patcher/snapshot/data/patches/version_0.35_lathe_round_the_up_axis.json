@@ -3,10 +3,11 @@
  "id": "0.35",
  "title": "Lathe round the up axis",
  "date": "2026-12-14",
- "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098).",
+ "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099).",
  "patches": [
   "0097",
-  "0098"
+  "0098",
+  "0099"
  ],
  "steps": [
   {
@@ -85,6 +86,58 @@
       190
      ],
      "text": "Morpheas: a screenshot of the view",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The files",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "By the numbers",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    }
+   ]
+  },
+  {
+   "patch": "0099",
+   "title": "Patch 0099 - Annotations in the view",
+   "text": "Morpheas has a pen for notes now. Turn on Annotate (Ctrl+Shift+D or the right-click menu's View row) and drag with the left button to draw over the model; drag with the right button to erase the strokes you cross, and press Esc to stop.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0099\nAnnotations in the view",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Morpheas: annotations drawn in the",
      "color": "cyan",
      "size": 15,
      "delay": 0.3

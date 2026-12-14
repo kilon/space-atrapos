@@ -140,7 +140,7 @@ static func knife_cursor() -> Texture2D:
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "linked", "separate", "join", "loft", "lathe", "screenshot", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "proteas", "code", "step_over", "step_into", "step_out", "knobs", "generated", "parts"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "linked", "separate", "join", "loft", "lathe", "screenshot", "annotate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "proteas", "code", "step_over", "step_into", "step_out", "knobs", "generated", "parts"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -291,6 +291,9 @@ static func layers_of(name: String) -> Array:
 		# Screenshot (the viewport saved as a picture): a camera - body, lens, the flash.
 		"screenshot": layers = [_f([[2, 6], [6, 6], [8, 3], [12, 3], [14, 6], [18, 6], [18, 17], [2, 17]], W),
 			{"pts": _oval(Vector2(10, 11.5), 3.8, 3.8), "fill": BLUE}, _c(Vector2(10, 11.5), 1.6, W), _c(Vector2(15.5, 8.5), 0.9, GOLD)]
+		# Annotate (notes drawn over the view): a pen and the squiggle it drew.
+		"annotate": layers = [_l([[2, 17], [5, 13], [8, 16], [11, 12]], 1.8, BLUE),
+			_f([[12, 11], [17, 3], [19, 5], [14, 13]], GOLD), _f([[12, 11], [14, 13], [11, 14]], W)]
 		# Linked (a linked duplicate - copies sharing one shape): two chain links, interlocked.
 		"linked": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]
 		"rename": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]
