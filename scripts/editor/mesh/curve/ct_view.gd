@@ -491,7 +491,7 @@ const TOOL_GROUPS := [
 	["add", "Add", ["ec_add_box", "ec_add_sphere", "ec_add_tube", "ec_add_torus", "ec_add_plane"], "add"],
 	["extrude", "Extrude and cut", ["ec_extrude", "ec_inset", "ec_loop_cut", "ec_knife", "ec_bevel", "ec_subdivide"]],
 	["fill", "Fill", ["ec_bridge", "ec_grid_fill"]],
-	["merge", "Merge and delete", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_delete"]],
+	["merge", "Merge, separate and delete", ["ec_weld", "ec_dissolve_loop", "ec_collapse_ring", "ec_separate", "ec_delete"]],
 	["edge", "Edge shape", ["ec_edge_straight", "ec_edge_arc", "ec_edge_curve", "ec_edge_seam"]],
 	["vertex", "Smooth, sharp or Freestyle", ["ec_vertex_smooth", "ec_vertex_sharp", "ec_vertex_free"]],
 	["shape", "Shape and normals", ["ec_flip", "ec_spherize", "ec_flatten", "ec_mirror_apply"]],

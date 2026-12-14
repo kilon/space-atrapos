@@ -131,6 +131,66 @@ func delete_selection() -> void:
 		delete_objects()
 
 
+## Separate (P): Edit mode's selected faces (or the faces all round the picked vertices / edges) out of each edited
+## object into an object of their own - beside it in its layer, in the same place - one undo step. Edit mode stays on
+## what's left (as in Blender).
+func separate_selection() -> bool:
+	if not ec_edit:
+		ed._say("Separate: in Edit mode - pick the faces to take out first.")
+		return false
+	if not op.is_empty():
+		confirm_op()
+	var S: GDScript = op_script("separate")
+	var M: GDScript = load(MECM_PATH)
+	var changes: Array = []
+	var made: Array = []
+	var why := ""
+	for n: MeshInstance3D in edit_nodes():
+		if locked(n):
+			continue
+		var o := eco_of(n)
+		var s := sel_of(n)
+		var r: Dictionary = S.run(o, s, {})
+		if str(r.get("error", "")) != "" or not r.has("part"):
+			why = str(r.get("error", ""))
+			continue
+		var part: Dictionary = r["part"]
+		part["id"] = fresh_id(str(o.get("id", "object")).get_file().rstrip("0123456789") + "_")
+		part["name"] = "%s part" % str(o.get("name", o.get("id", "object")))
+		var c: MeshInstance3D = M.add_object(n.get_parent(), part)
+		c.transform = n.transform
+		made.append([c, n.get_parent(), c.get_index()])
+		changes.append([n, o, r["o"], s, r["sel"]])
+	if changes.is_empty():
+		ed._say("Separate: %s." % (why if why != "" else "nothing to take out"))
+		return false
+	var redo_st := changes.map(func(c): return [c[0], c[2], c[4]])
+	var undo_st := changes.map(func(c): return [c[0], c[1], c[3]])
+	_put_states(redo_st)
+	var out := func():
+		for w in made:
+			var q: Node = w[0]
+			if is_instance_valid(q) and q.get_parent():
+				q.get_parent().remove_child(q)
+		_put_states(undo_st)
+	var back := func():
+		for w in made:
+			var q: Node = w[0]
+			var par: Node = w[1]
+			if is_instance_valid(q) and is_instance_valid(par) and q.get_parent() == null:
+				par.add_child(q)
+				par.move_child(q, mini(int(w[2]), par.get_child_count() - 1))
+				q.owner = par.owner if par.owner else par
+		_put_states(redo_st)
+	ed._push("Separate", out, back)
+	ed.dirty = true
+	if ed.has_method("_update_ui"):
+		ed._update_ui()
+	_refresh_panel()
+	ed._say("Separated: %d new object%s." % [made.size(), "" if made.size() == 1 else "s"])
+	return true
+
+
 # --- objects (Object mode) ------------------------------------------------------------------------------------------
 
 ## A new ECurve object: primitive `kind` (ops/primitive.gd: box, sphere, tube, torus, plane) in the active layer, at

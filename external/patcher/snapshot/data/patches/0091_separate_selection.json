@@ -1,0 +1,365 @@
+{
+ "id": "0091",
+ "title": "Separate into a new object",
+ "date": "2026-12-14",
+ "summary": "In Morpheas's Edit mode, P (Separate) now pulls the selected faces out into an ECurve object of their own, staying in the same place, as in Blender. Picking vertices or edges takes every face they fully surround. Both objects keep their materials, paint and curved edges, Edit mode stays on what's left, and one undo puts it all back. It won't leave an empty object behind, or open up a positive or negative boolean object.",
+ "steps": [
+  {
+   "title": "Separate into a new object",
+   "text": "In Edit mode, Separate (P, the toolbar's Merge / separate / delete group, or the right-click menu's Merge & delete row) takes the selected faces - or, picking vertices or edges, every face whose four corners are all picked - out of each edited object into an ECurve object of its own: same layer, same place, an id of its own, named \"<name> part\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: SEPARATE THE SELECTION INTO A NEW OBJEC...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "separate.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "8 files changed: keybinds.gd, ec_actions.gd, separate.gd, editor_icons.gd, ct_ops.gd, ct_view.gd, ec_menu.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "separate.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "ct_view.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "8 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "8 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -210,6 +210,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"ec_add_box\", \"Talos - ECurves\", \"Add a box\", [\"k:Shift+A\", \"\", \"\"]],\n \t[\"ec_duplicate\", \"Talos - ECurves\", \"Duplicate\", [\"k:Shift+D\", \"\", \"\"]],\n \t[\"ec_duplicate_linked\", \"Talos - ECurves\", \"Linked duplicate\", [\"k:Alt+D\", \"\", \"\"]],\n+\t[\"ec_separate\", \"Talos - ECurves\", \"Separate the selection into a new object\", [\"k:P\", \"\", \"\"]],\n \t[\"ec_delete\", \"Talos - ECurves\", \"Delete\", [\"k:X\", \"k:Delete\", \"\"]],\n \t[\"ec_dissolve_loop\", \"Talos - ECurves\", \"Dissolve edge loop\", [\"k:Alt+X\", \"\", \"\"]],\n \t[\"ec_collapse_ring\", \"Talos - ECurves\", \"Collapse edge ring\", [\"k:Alt+C\", \"\", \"\"]],",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -85,6 +85,7 @@ static func entries\n \t\t_e(\"ec_select_ring\", \"Select ring\", \"m_sel_ring\", \"\", \"select_loop_ring\", [true], \"edges\", [\"edge_menu\"], \"edit\", \"The selected edges' edge rings selected (across the quads: each one's opposite side).\"),\n \t\t_e(\"ec_dissolve_loop\", \"Dissolve loop\", \"m_dissolve\", \"ec_dissolve_loop\", \"run_op\", [\"dissolve_loop\", {}], \"edges\", [\"toolbar\", \"edge_menu\"], \"edit\", \"The edge loop through the picked edge taken out; the quads either side joined.\"),\n \t\t_e(\"ec_collapse_ring\", \"Collapse ring\", \"m_sel_ring\", \"ec_collapse_ring\", \"run_op\", [\"collapse_ring\", {}], \"edges\", [\"toolbar\", \"edge_menu\"], \"edit\", \"The ring of quads across the picked edge taken out.\"),\n+\t\t_e(\"ec_separate\", \"Separate\", \"separate\", \"ec_separate\", \"separate_selection\", [], \"faces\", [\"toolbar\"], \"edit\", \"The selected faces (or the faces all round the picked vertices / edges) taken out into an object of their own, in the same place.\"),\n \t\t_e(\"ec_delete\", \"Delete\", \"delete\", \"ec_delete\", \"delete_selection\", [], \"any\", [\"toolbar\"], \"\", \"Edit mode: the selected faces (or those on the selected edges / vertices) removed. Object mode: the objects.\"),\n \t\t# --- Edit mode: the edges' shapes\n \t\t_e(\"ec_edge_straight\", \"Straight edge\", \"m_cv_line\", \"\", \"run_op\", [\"edge_shape\", {\"shape\": \"straight\"}], \"edges_any\", [\"toolbar\", \"edge_menu\"], \"edit\", \"The picked edges made straight lines.\"),",
+      "added": 1,
+      "removed": 0,
+      "title": "static func entries",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -150,7 +151,7 @@ ## \n \t\"Bridge edge\": \"ec_bridge\", \"Connect vertices\": \"removed\", \"Revolve\": \"removed\", \"Loft\": \"removed\", \"Sweep\": \"removed\",\n \t\"Pipe\": \"removed\", \"Fill\": \"ec_grid_fill\",\n \t\"Merge & delete\": \"ec_weld\", \"Merge\": \"ec_weld\", \"Auto merge\": \"removed\", \"Auto join\": \"removed\", \"Join edges\": \"removed\",\n-\t\"Separate vertices\": \"removed\", \"Dissolve\": \"ec_dissolve\", \"Delete\": \"ec_delete\",\n+\t\"Separate vertices\": \"ec_separate\", \"Dissolve\": \"ec_dissolve\", \"Delete\": \"ec_delete\",\n \t\"Booleans\": \"layers\", \"Union\": \"layers\", \"Difference\": \"layers\", \"Intersection\": \"layers\", \"Subtract edges\": \"removed\",\n \t\"Intersect edges\": \"removed\",\n \t\"Shape\": \"ec_edge_shape\", \"Spherize\": \"ec_spherize\", \"Curve deform\": \"removed\", \"Flatten\": \"ec_flatten\", \"Smooth vertex\": \"ec_vertex_smooth\",",
+      "added": 1,
+      "removed": 1,
+      "title": "##",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/separate.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,48 @@ \n+extends RefCounted\n+## Separate (P - Blender's \"Separate selection\"): the selected faces - or, picking vertices or edges, every face whose four\n+## corners are all picked - taken out of the object into an object of their own. Both keep the faces' materials, paint\n+## and edge shapes; points and edge records a side no longer uses go. Refused when nothing would be left behind, and on a\n+## positive or negative object when either side would be left open (a boolean operand must stay closed).\n+##   run(o, sel, {}) -> {o (what stays), part (the new object's ECO, no id yet), sel, error}\n+\n+const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")\n+const ECO := U.ECO\n+\n+\n+static func run(o: Dictionary, sel: Dictionary, _args := {}) -> Dictionary:\n+\tvar faces := U.faces_of(o, sel)\n+\tif faces.is_empty():\n+\t\treturn U.fail(o, sel, \"select faces (or the vertices / edges all round them) first\")\n+\tvar nf := ECO.face_count(o)\n+\tif faces.size() >= nf:\n+\t\treturn U.fail(o, sel, \"everything is selected - nothing would be left (that's the whole object)\")\n+\tvar take := {}\n+\tfor fi in faces:\n+\t\ttake[fi] = true\n+\tvar rest := {}\n+\tfor fi in nf:\n+\t\tif not take.has(fi):\n+\t\t\trest[fi] = true\n+\tvar stay := _without(o, take)\n+\tvar part := _without(o, rest)\n+\tif int(o.get(\"state\", 0)) != ECO.NEUTRAL and (not ECO.is_closed(stay) or not ECO.is_closed(part)):\n+\t\treturn U.fail(o, sel, \"refused - a %s object must stay closed (make it neutral first)\" % (\"positive\" if int(o[\"state\"]) == ECO.POSITIVE else \"negative\"))\n+\tpart.erase(\"gen\")\n+\tpart.erase(\"link\")\n+\tvar r := U.checked(stay, U.sel_empty(), o, sel, \"Separate\")\n+\tif str(r.get(\"error\", \"\")) != \"\":\n+\t\treturn r\n+\tvar bad := str(ECO.validate(part))\n+\tif bad != \"\":\n+\t\treturn U.fail(o, sel, \"the separated part isn't valid (%s)\" % bad)\n+\tr[\"part\"] = part\n+\treturn r\n+\n+\n+## `o` with the faces in `gone` taken out (and what only they used).\n+static func _without(o: Dictionary, gone: Dictionary) -> Dictionary:\n+\tvar w := ECO.copy(o)\n+\tU.remove_faces(w, gone)\n+\tU.drop_dead_edges(w)\n+\tU.compact(w)\n+\treturn w",
+      "added": 48,
+      "removed": 0,
+      "title": "Lines 1,48",
+      "note": "+48 -0 lines."
+     }
+    ],
+    "added": 48,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/editor_icons.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -131,7 +131,7 @@ static func knife_cursor\n \n \n ## Every icon's name (warm(): painted ahead, in the background).\n-const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n+const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n \n \n ## Paints every icon not yet on disk, on worker threads - at start-up, so no",
+      "added": 1,
+      "removed": 1,
+      "title": "static func knife_cursor",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -264,6 +264,9 @@ static func layers_of\n \t\t\"fit_all\": layers = [_l([[2, 7], [2, 2], [7, 2]]), _l([[13, 2], [18, 2], [18, 7]]), _l([[18, 13], [18, 18], [13, 18]]), _l([[7, 18], [2, 18], [2, 13]]), _c(Vector2(7, 8), 1.6, BLUE), _c(Vector2(13, 12), 1.6, GOLD), _c(Vector2(10, 7), 1.2)]\n \t\t\"duplicate\": layers = [_l([[2, 6], [2, 18], [14, 18]], 1.6), _f([[6, 2], [18, 2], [18, 14], [6, 14]], BLUE)]\n \t\t# Linked (a linked duplicate - copies sharing one shape): two chain links, interlocked.\n+\t\t# Separate: a block of faces pulled off the object (the arrow) - grey left, blue piece right.\n+\t\t\"separate\": layers = [_f([[2, 4], [9, 4], [9, 16], [2, 16]], Color(0.6, 0.64, 0.72)), _f([[12, 4], [18, 4], [18, 16], [12, 16]], BLUE),\n+\t\t\t_l([[10, 10], [16.5, 10]], 1.8, GOLD), _f([[17, 10], [14, 7.5], [14, 12.5]], GOLD)]\n \t\t\"linked\": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]\n \t\t\"rename\": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]\n \t\t\"key\": layers = [_f([[10, 2], [18, 10], [10, 18], [2, 10]], GOLD)]",
+      "added": 3,
+      "removed": 0,
+      "title": "static func layers_of",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -129,6 +129,66 @@ func delete_selection\n \t\trun_op(\"delete\", {})\n \telse:\n \t\tdelete_objects()\n+\n+\n+## Separate (P): Edit mode's selected faces (or the faces all round the picked vertices / edges) out of each edited\n+## object into an object of their own - beside it in its layer, in the same place - one undo step. Edit mode stays on\n+## what's left (as in Blender).\n+func separate_selection() -> bool:\n+\tif not ec_edit:\n+\t\ted._say(\"Separate: in Edit mode - pick the faces to take out first.\")\n+\t\treturn false\n+\tif not op.is_empty():\n+\t\tconfirm_op()\n+\tvar S: GDScript = op_script(\"separate\")\n+\tvar M: GDScript = load(MECM_PATH)\n+\tvar changes: Array = []\n+\tvar made: Array = []\n+\tvar why := \"\"\n+\tfor n: MeshInstance3D in edit_nodes():\n+\t\tif locked(n):\n+\t\t\tcontinue\n+\t\tvar o := eco_of(n)\n+\t\tvar s := sel_of(n)\n+\t\tvar r: Dictionary = S.run(o, s, {})\n+\t\tif str(r.get(\"error\", \"\")) != \"\" or not r.has(\"part\"):\n+\t\t\twhy = str(r.get(\"error\", \"\"))\n+\t\t\tcontinue\n+\t\tvar part: Dictionary = r[\"part\"]\n+\t\tpart[\"id\"] = fresh_id(str(o.get(\"id\", \"object\")).get_file().rstrip(\"0123456789\") + \"_\")\n+\t\tpart[\"name\"] = \"%s part\" % str(o.get(\"name\", o.get(\"id\", \"object\")))\n+\t\tvar c: MeshInstance3D = M.add_object(n.get_parent(), part)\n+\t\tc.transform = n.transform\n+\t\tmade.append([c, n.get_parent(), c.get_index()])\n+\t\tchanges.append([n, o, r[\"o\"], s, r[\"sel\"]])\n+\tif changes.is_empty():\n+\t\ted._say(\"Separate: %s.\" % (why if why != \"\" else \"nothing to take out\"))\n+\t\treturn false\n+\tvar redo_st := changes.map(func(c): return [c[0], c[2], c[4]])\n+\tvar undo_st := changes.map(func(c): return [c[0], c[1], c[3]])\n+\t_put_states(redo_st)\n+\tvar out := func():\n+\t\tfor w in made:\n+\t\t\tvar q: Node = w[0]\n+\t\t\tif is_instance_valid(q) and q.get_parent():\n+\t\t\t\tq.get_parent().remove_child(q)\n+\t\t_put_states(undo_st)\n+\tvar back := func():\n+\t\tfor w in made:\n+\t\t\tvar q: Node = w[0]\n+\t\t\tvar par: Node = w[1]\n+\t\t\tif is_instance_valid(q) and is_instance_valid(par) and q.get_parent() == null:\n+\t\t\t\tpar.add_child(q)\n+\t\t\t\tpar.move_child(q, mini(int(w[2]), par.get_child_count() - 1))\n+\t\t\t\tq.owner = par.owner if par.owner else par\n+\t\t_put_states(redo_st)\n+\ted._push(\"Separate\", out, back)\n+\ted.dirty = true\n+\tif ed.has_method(\"_update_ui\"):\n+\t\ted._update_ui()\n+\t_refresh_panel()\n+\ted._say(\"Separated: %d new object%s.\" % [made.size(), \"\" if made.size() == 1 else \"s\"])\n+\treturn true\n \n \n # --- objects (Object mode) ------------------------------------------------------------------------------------------",
+      "added": 60,
+      "removed": 0,
+      "title": "func delete_selection",
+      "note": "+60 -0 lines."
+     }
+    ],
+    "added": 60,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -491,7 +491,7 @@ ## The toolbar's tools grouped by kind - [name, title, the r\n \t[\"add\", \"Add\", [\"ec_add_box\", \"ec_add_sphere\", \"ec_add_tube\", \"ec_add_torus\", \"ec_add_plane\"], \"add\"],\n \t[\"extrude\", \"Extrude and cut\", [\"ec_extrude\", \"ec_inset\", \"ec_loop_cut\", \"ec_knife\", \"ec_bevel\", \"ec_subdivide\"]],\n \t[\"fill\", \"Fill\", [\"ec_bridge\", \"ec_grid_fill\"]],\n-\t[\"merge\", \"Merge and delete\", [\"ec_weld\", \"ec_dissolve_loop\", \"ec_collapse_ring\", \"ec_delete\"]],\n+\t[\"merge\", \"Merge, separate and delete\", [\"ec_weld\", \"ec_dissolve_loop\", \"ec_collapse_ring\", \"ec_separate\", \"ec_delete\"]],\n \t[\"edge\", \"Edge shape\", [\"ec_edge_straight\", \"ec_edge_arc\", \"ec_edge_curve\", \"ec_edge_seam\"]],\n \t[\"vertex\", \"Smooth, sharp or Freestyle\", [\"ec_vertex_smooth\", \"ec_vertex_sharp\", \"ec_vertex_free\"]],\n \t[\"shape\", \"Shape and normals\", [\"ec_flip\", \"ec_spherize\", \"ec_flatten\", \"ec_mirror_apply\"]],",
+      "added": 1,
+      "removed": 1,
+      "title": "## The toolbar's tools grouped by kind - [name, title, the r",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -12,13 +12,13 @@ ## member `_menu` \n \n ## The categories of operations, in order: [name, the tools' names in it (a name matches by its start)]. In none: \"Other\".\n ## Merge & delete's order (the user, 2026-12-10: \"rename weld to merge and the order should be delete, dissolve and merge\").\n-const MERGE_ORDER := [\"Delete\", \"Dissolve\", \"Collapse\", \"Merge\"]\n+const MERGE_ORDER := [\"Delete\", \"Dissolve\", \"Collapse\", \"Merge\", \"Separate\"]\n const MENU_CATS := [\n \t[\"Select\", [\"Object mode\", \"Edit mode\", \"Auto select\", \"Vertex select\", \"Edge select\", \"Face select\", \"Select\", \"Invert selection\", \"Material island\"]],\n \t[\"Transform\", [\"Move\", \"Turn\", \"Scale\", \"Smart axis move\", \"Perspective move\", \"Show the gizmo\", \"Hide the gizmo\", \"Snap\"]],\n-\t[\"Add\", [\"Add \", \"Duplicate\"]],\n+\t[\"Add\", [\"Add \", \"Duplicate\", \"Linked duplicate\"]],\n \t[\"Extrude & cut\", [\"Extrude\", \"Inset\", \"Loop cut\", \"Knife\", \"Bevel\", \"Subdivide\", \"Bridge\", \"Grid fill\"]],\n-\t[\"Merge & delete\", [\"Merge\", \"Weld\", \"Dissolve\", \"Collapse\", \"Delete\"]],\n+\t[\"Merge & delete\", [\"Merge\", \"Weld\", \"Dissolve\", \"Collapse\", \"Separate\", \"Delete\"]],\n \t[\"Shape\", [\"Smooth \", \"Sharp \", \"Freestyle \", \"Smooth vertex\", \"Sharp vertex\", \"Freestyle vertex\", \"Spherize\", \"Curve deform\", \"Flatten\", \"Straight edge\", \"Arc edge\", \"Curve edge\", \"Auto-smooth\", \"Sharp edge\", \"Seam\"]],\n \t[\"Normals\", [\"Flip normals\", \"Recalculate normals\"]],\n \t[\"Symmetry\", [\"Symmetry\", \"Symmetrize\", \"Apply mirror\", \"Proportional editing\", \"Falloff\", \"Connected only\"]],",
+      "added": 3,
+      "removed": 3,
+      "title": "## member `_menu`",
+      "note": "+3 -3 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 3
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Separate the selection into a new object (P).",
+    "hunks": [
+     {
+      "diff": "@@ -77,6 +77,53 @@ func test_linked_duplicate_shares_the_shape\n \t\tct.put_eco(n, o3)\n \t\tMECM.check(ed)\n \t\tcheck(ECO_of(d)[\"p\"] == before, \"unlinked: the original's edits no longer reach it\")\n+\tawait _done(ed)\n+\n+\n+## Separate (P): the selected faces - or the faces all round the picked vertices - out into an object of their own, in\n+## the same place, the rest staying in Edit mode; one undo step; everything selected or a positive object left open: refused.\n+func test_separate_selection() -> void:\n+\tvar ed := await _editor()\n+\tvar ct = ed.curve_tools\n+\tvar n := await _add(ed, \"box\")\n+\tn.position += Vector3(1, 0, 0)\n+\t_edit(ed, n, 2)\n+\tct.set_sel(n, {\"p\": PackedInt32Array(), \"e\": [], \"f\": PackedInt32Array([0, 1])})\n+\tvar steps0 := _steps(ed)\n+\tvar objs0: int = MECM.objects(MECM.layer_of(n)).size()\n+\tcheck(ct.separate_selection(), \"Separate ran\")\n+\tvar objs: Array = MECM.objects(MECM.layer_of(n))\n+\tcheck_eq(objs.size(), objs0 + 1, \"a new object in the layer\")\n+\tvar part: MeshInstance3D = objs.filter(func(q): return q != n and str(ECO_of(q).get(\"name\", \"\")).ends_with(\"part\")).front()\n+\tcheck_eq(ECO.face_count(ECO_of(n)), 4, \"4 faces stay\")\n+\tcheck_eq(ECO.face_count(ECO_of(part)), 2, \"2 faces taken out\")\n+\tcheck(ECO.validate(ECO_of(part)) == \"\" and ECO.validate(ECO_of(n)) == \"\", \"both valid (all quads)\")\n+\tcheck(part.transform.is_equal_approx(n.transform) and str(ECO_of(part)[\"id\"]) != str(ECO_of(n)[\"id\"]), \"in the same place, an id of its own\")\n+\tcheck(ct.ec_edit and not part in ct.edit_nodes(), \"Edit mode stays on what's left\")\n+\tcheck_eq(_steps(ed), steps0 + 1, \"one undo step\")\n+\ted.undo()\n+\tcheck(ECO.face_count(ECO_of(n)) == 6 and not part.is_inside_tree(), \"undo: the box whole, the part gone\")\n+\ted.redo()\n+\tcheck(ECO.face_count(ECO_of(n)) == 4 and part.is_inside_tree(), \"redo: separated again\")\n+\ted.undo()\n+\t# by vertices: the faces all round them (a box's top face's 4 corners: the top face only)\n+\tvar o := ECO_of(n)\n+\tvar top := PackedInt32Array()\n+\tvar f: PackedInt32Array = o[\"f\"]\n+\tvar best := -INF\n+\tfor fi in ECO.face_count(o):\n+\t\tvar y := 0.0\n+\t\tfor k in 4:\n+\t\t\ty += (o[\"p\"] as PackedVector3Array)[f[fi * 4 + k]].y\n+\t\tif y > best:\n+\t\t\tbest = y\n+\t\t\ttop = f.slice(fi * 4, fi * 4 + 4)\n+\t_edit(ed, n, 0)\n+\tct.set_sel(n, {\"p\": top, \"e\": [], \"f\": PackedInt32Array()})\n+\tcheck(ct.separate_selection() and ECO.face_count(ECO_of(n)) == 5, \"four picked vertices: their face taken out\")\n+\ted.undo()\n+\tct.set_sel(n, {\"p\": PackedInt32Array(), \"e\": [], \"f\": PackedInt32Array([0, 1, 2, 3, 4, 5])})\n+\tcheck(not ct.separate_selection() and ECO.face_count(ECO_of(n)) == 6, \"everything selected: refused\")\n \tawait _done(ed)\n \n ",
+      "added": 47,
+      "removed": 0,
+      "title": "func test_linked_duplicate_shares_the_shape",
+      "note": "+47 -0 lines."
+     }
+    ],
+    "added": 47,
+    "removed": 0
+   }
+  ]
+ }
+}

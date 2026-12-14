@@ -80,6 +80,53 @@ func test_linked_duplicate_shares_the_shape() -> void:
 	await _done(ed)
 
 
+## Separate (P): the selected faces - or the faces all round the picked vertices - out into an object of their own, in
+## the same place, the rest staying in Edit mode; one undo step; everything selected or a positive object left open: refused.
+func test_separate_selection() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	n.position += Vector3(1, 0, 0)
+	_edit(ed, n, 2)
+	ct.set_sel(n, {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array([0, 1])})
+	var steps0 := _steps(ed)
+	var objs0: int = MECM.objects(MECM.layer_of(n)).size()
+	check(ct.separate_selection(), "Separate ran")
+	var objs: Array = MECM.objects(MECM.layer_of(n))
+	check_eq(objs.size(), objs0 + 1, "a new object in the layer")
+	var part: MeshInstance3D = objs.filter(func(q): return q != n and str(ECO_of(q).get("name", "")).ends_with("part")).front()
+	check_eq(ECO.face_count(ECO_of(n)), 4, "4 faces stay")
+	check_eq(ECO.face_count(ECO_of(part)), 2, "2 faces taken out")
+	check(ECO.validate(ECO_of(part)) == "" and ECO.validate(ECO_of(n)) == "", "both valid (all quads)")
+	check(part.transform.is_equal_approx(n.transform) and str(ECO_of(part)["id"]) != str(ECO_of(n)["id"]), "in the same place, an id of its own")
+	check(ct.ec_edit and not part in ct.edit_nodes(), "Edit mode stays on what's left")
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	ed.undo()
+	check(ECO.face_count(ECO_of(n)) == 6 and not part.is_inside_tree(), "undo: the box whole, the part gone")
+	ed.redo()
+	check(ECO.face_count(ECO_of(n)) == 4 and part.is_inside_tree(), "redo: separated again")
+	ed.undo()
+	# by vertices: the faces all round them (a box's top face's 4 corners: the top face only)
+	var o := ECO_of(n)
+	var top := PackedInt32Array()
+	var f: PackedInt32Array = o["f"]
+	var best := -INF
+	for fi in ECO.face_count(o):
+		var y := 0.0
+		for k in 4:
+			y += (o["p"] as PackedVector3Array)[f[fi * 4 + k]].y
+		if y > best:
+			best = y
+			top = f.slice(fi * 4, fi * 4 + 4)
+	_edit(ed, n, 0)
+	ct.set_sel(n, {"p": top, "e": [], "f": PackedInt32Array()})
+	check(ct.separate_selection() and ECO.face_count(ECO_of(n)) == 5, "four picked vertices: their face taken out")
+	ed.undo()
+	ct.set_sel(n, {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array([0, 1, 2, 3, 4, 5])})
+	check(not ct.separate_selection() and ECO.face_count(ECO_of(n)) == 6, "everything selected: refused")
+	await _done(ed)
+
+
 func test_drag_moves_the_selection_one_step() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools

@@ -85,6 +85,7 @@ static func entries() -> Array:
 		_e("ec_select_ring", "Select ring", "m_sel_ring", "", "select_loop_ring", [true], "edges", ["edge_menu"], "edit", "The selected edges' edge rings selected (across the quads: each one's opposite side)."),
 		_e("ec_dissolve_loop", "Dissolve loop", "m_dissolve", "ec_dissolve_loop", "run_op", ["dissolve_loop", {}], "edges", ["toolbar", "edge_menu"], "edit", "The edge loop through the picked edge taken out; the quads either side joined."),
 		_e("ec_collapse_ring", "Collapse ring", "m_sel_ring", "ec_collapse_ring", "run_op", ["collapse_ring", {}], "edges", ["toolbar", "edge_menu"], "edit", "The ring of quads across the picked edge taken out."),
+		_e("ec_separate", "Separate", "separate", "ec_separate", "separate_selection", [], "faces", ["toolbar"], "edit", "The selected faces (or the faces all round the picked vertices / edges) taken out into an object of their own, in the same place."),
 		_e("ec_delete", "Delete", "delete", "ec_delete", "delete_selection", [], "any", ["toolbar"], "", "Edit mode: the selected faces (or those on the selected edges / vertices) removed. Object mode: the objects."),
 		# --- Edit mode: the edges' shapes
 		_e("ec_edge_straight", "Straight edge", "m_cv_line", "", "run_op", ["edge_shape", {"shape": "straight"}], "edges_any", ["toolbar", "edge_menu"], "edit", "The picked edges made straight lines."),
@@ -150,7 +151,7 @@ const FORMER := {
 	"Bridge edge": "ec_bridge", "Connect vertices": "removed", "Revolve": "removed", "Loft": "removed", "Sweep": "removed",
 	"Pipe": "removed", "Fill": "ec_grid_fill",
 	"Merge & delete": "ec_weld", "Merge": "ec_weld", "Auto merge": "removed", "Auto join": "removed", "Join edges": "removed",
-	"Separate vertices": "removed", "Dissolve": "ec_dissolve", "Delete": "ec_delete",
+	"Separate vertices": "ec_separate", "Dissolve": "ec_dissolve", "Delete": "ec_delete",
 	"Booleans": "layers", "Union": "layers", "Difference": "layers", "Intersection": "layers", "Subtract edges": "removed",
 	"Intersect edges": "removed",
 	"Shape": "ec_edge_shape", "Spherize": "ec_spherize", "Curve deform": "removed", "Flatten": "ec_flatten", "Smooth vertex": "ec_vertex_smooth",

@@ -210,6 +210,7 @@ const ACTIONS := [
 	["ec_add_box", "Talos - ECurves", "Add a box", ["k:Shift+A", "", ""]],
 	["ec_duplicate", "Talos - ECurves", "Duplicate", ["k:Shift+D", "", ""]],
 	["ec_duplicate_linked", "Talos - ECurves", "Linked duplicate", ["k:Alt+D", "", ""]],
+	["ec_separate", "Talos - ECurves", "Separate the selection into a new object", ["k:P", "", ""]],
 	["ec_delete", "Talos - ECurves", "Delete", ["k:X", "k:Delete", ""]],
 	["ec_dissolve_loop", "Talos - ECurves", "Dissolve edge loop", ["k:Alt+X", "", ""]],
 	["ec_collapse_ring", "Talos - ECurves", "Collapse edge ring", ["k:Alt+C", "", ""]],
