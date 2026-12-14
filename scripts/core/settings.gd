@@ -256,6 +256,7 @@ func _ready() -> void:
 	load_settings()
 	apply()
 	apply_volumes()
+	load("res://scripts/ui/neon_cursor.gd").use(true)   # (the game's own cursor everywhere: title, Talos, settings, the game)
 	# The neon GUI look (see NeonTheme), merged into Godot's default theme:
 	# every Control falls back to it - including those under CanvasLayers
 	# (HUD, panels) and popup windows (menus, dropdowns, tooltips), which a

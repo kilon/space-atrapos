@@ -58,7 +58,8 @@ func became_overlay() -> void:
 func _ready() -> void:
 	add_to_group("talos_host")
 	NeonTheme.set_empire("")
-	Galaxy.active = false
+	if not has_meta("doc_view"):   # (a copy pictured in the docs - DocGui: the game left as it is)
+		Galaxy.active = false
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	# (the host itself takes no mouse: over the Library - a world, not a Control -
 	# a full-screen STOP here swallowed every press and drag meant for its view)

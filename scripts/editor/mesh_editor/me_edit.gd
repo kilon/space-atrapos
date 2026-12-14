@@ -1114,7 +1114,7 @@ func knife_cursor() -> void:
 	if on:
 		Input.set_custom_mouse_cursor(EditorIcons.knife_cursor(), Input.CURSOR_ARROW, EditorIcons.KNIFE_TIP)
 	else:
-		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+		load("res://scripts/ui/neon_cursor.gd").use(true)   # (the game's cursor back)
 
 
 func knife_cancel() -> void:

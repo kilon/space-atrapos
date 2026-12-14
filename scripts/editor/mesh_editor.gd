@@ -26,7 +26,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if bool(get_meta("knife_cursor", false)):
-		Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)   # (closed with the knife on: the pointer back)
+		load("res://scripts/ui/neon_cursor.gd").use(true)   # (closed with the knife on: the game's pointer back)
 	for e in (get_meta("tip_models", {}) as Dictionary).values():
 		if int(e[0]) >= 0:
 			WorkerThreadPool.wait_for_task_completion(int(e[0]))   # (a model read for a tooltip: never left running)

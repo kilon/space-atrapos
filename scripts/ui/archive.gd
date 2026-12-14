@@ -216,7 +216,9 @@ static func open(owner: Node, book_id := "guide", page_id := "") -> Archive:
 		page_id = book_id + "/" + page_id
 	for w in tree.get_nodes_in_group("archive_window"):
 		var a: Archive = w.archive
-		if page_id != "":
+		if page_id != "" and page_id == a._current:
+			a._show(page_id)   # (opened again on its page: drawn anew - a book edited since shows as it is now)
+		elif page_id != "":
 			a.show_page(page_id)
 		else:
 			a.open_book(book_id)
@@ -450,7 +452,8 @@ func page(pid: String, full := true) -> Dictionary:
 			return {}
 		var ch := EditorDocs.chapter_of(id)
 		return {"title": ("Chapter " + EditorDocs.numbered(id)) if id.begins_with("ch:") else EditorDocs.numbered(id),
-			"chapter": (b + "/" + ch) if ch != "" else "", "body": EditorDocs.body(id) if full else "", "entry": {}, "text": EditorDocs.text_of(id)}
+			"chapter": (b + "/" + ch) if ch != "" else "", "body": EditorDocs.body(id) if full else "", "entry": {}, "text": EditorDocs.text_of(id),
+			"blocks": EditorDocs.blocks(id) if full else []}
 	match b:
 		"encyclopedia":
 			_enc_categories()
@@ -630,7 +633,7 @@ func _show(pid: String) -> void:
 	var b := _book(pid.get_slice("/", 0))
 	if pg.is_empty():
 		_title.text = "Not found"
-		_text.text = "[color=#8fa3b8]This page isn't in the Archive (%s).[/color]" % pid
+		_page_body({"body": "[color=#8fa3b8]This page isn't in the Archive (%s).[/color]" % pid})
 		_crumb.text = ""
 		_foot.text = ""
 		_pic_box.hide()
@@ -647,8 +650,7 @@ func _show(pid: String) -> void:
 	_pic_box.visible = not e.is_empty()
 	if not e.is_empty():
 		_pic.show_entry(e)
-	_text.text = str(pg["body"])
-	_text.scroll_to_line(0)
+	_page_body(pg)
 	# The pages before and after (in the book's reading order).
 	var order := []
 	for ch in contents(pid.get_slice("/", 0)):
@@ -663,6 +665,40 @@ func _show(pid: String) -> void:
 	if i >= 0 and i < order.size() - 1:
 		nav.append("[url=doc:%s]%s  ▶[/url]" % [order[i + 1], _short(order[i + 1])])
 	_foot.text = "[color=#3a4a5c]────────────────────────────────[/color]\n[color=#7fd6ff]%s[/color]" % "          ".join(nav) if not nav.is_empty() else ""
+
+
+## The page's text: one label - or, with live examples in it, the "Blocks" column (text, example, text... - DocBlocks).
+func _page_body(pg: Dictionary) -> void:
+	const DocBlocks := preload("res://scripts/ui/doc_blocks.gd")
+	DocBlocks.style(_text, 17)
+	var blocks: Array = pg.get("blocks", [])
+	var live := blocks.any(func(b: Dictionary) -> bool: return not b.has("bb"))
+	var scroll := _text.get_parent().get_node_or_null("Blocks") as ScrollContainer
+	if live and scroll == null:
+		scroll = ScrollContainer.new()
+		scroll.name = "Blocks"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+		scroll.size_flags_vertical = SIZE_EXPAND_FILL
+		scroll.custom_minimum_size = _text.custom_minimum_size
+		var col := VBoxContainer.new()
+		col.name = "Column"
+		col.size_flags_horizontal = SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 14)
+		scroll.add_child(col)
+		_text.get_parent().add_child(scroll)
+		_text.get_parent().move_child(scroll, _text.get_index() + 1)
+	_text.visible = not live
+	if scroll:
+		scroll.visible = live
+	if live:
+		DocBlocks.fill(scroll.get_node("Column") as VBoxContainer, blocks, _on_link)
+		scroll.scroll_vertical = 0
+	else:
+		if scroll:
+			DocBlocks.fill(scroll.get_node("Column") as VBoxContainer, [], Callable())
+		_text.text = str(pg["body"])
+		_text.scroll_to_line(0)
 
 
 func _short(pid: String) -> String:

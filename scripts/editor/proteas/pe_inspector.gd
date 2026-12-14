@@ -162,9 +162,23 @@ func _show_value(it: TreeItem, v: Variant, t: int) -> void:
 		it.set_text(1, "true" if v else "false")
 	else:
 		it.set_cell_mode(1, TreeItem.CELL_MODE_STRING)
-		it.set_text(1, MorpheasDebugPanel.brief(v) if typeof(v) in SKIP_TYPES else var_to_str(v).left(300))
-		it.set_editable(1, not typeof(v) in SKIP_TYPES and t != TYPE_NIL)
-	it.set_tooltip_text(1, str(v).left(600))
+		var whole := typeof(v) in SKIP_TYPES or typeof(v) >= TYPE_DICTIONARY
+		it.set_text(1, shown(v))
+		it.set_editable(1, not whole and t != TYPE_NIL)
+	it.set_tooltip_text(1, shown(v))
+
+
+## A value as one short line - never written out whole: a collection (an Array, a Dictionary, a packed array) is its
+## type and size (one of the game's can be huge or hold itself - writing it out froze the game), an object its brief.
+static func shown(v: Variant) -> String:
+	var t := typeof(v)
+	if t in SKIP_TYPES:
+		return MorpheasDebugPanel.brief(v)
+	if t == TYPE_DICTIONARY:
+		return "Dictionary (%d)" % (v as Dictionary).size()
+	if t >= TYPE_ARRAY:
+		return "%s (%d)" % [type_string(t), v.size()]
+	return var_to_str(v).left(300)
 
 
 func _edited() -> void:

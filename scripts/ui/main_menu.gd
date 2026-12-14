@@ -117,7 +117,7 @@ func _ready() -> void:
 		main_buttons.add_child(cont)
 		main_buttons.move_child(cont, %StartButton.get_index())
 
-	if not overlay:
+	if not overlay and not has_meta("doc_view"):   # (a copy shown in the docs - DocGui: the game left as it is)
 		Galaxy.active = false   # no game running behind the title screen
 		_warm_talos.call_deferred()
 	if overlay:
@@ -127,13 +127,14 @@ func _ready() -> void:
 		$Dim.show()
 
 	_apply_look()
-	if not overlay:
+	if not overlay and not has_meta("doc_view"):
 		_refresh_load_button()   # (the Esc menu: when it opens - open())
 		# The title screen: the game's first-use drawing (shaders, a station's
 		# labels, particles) done here, one thing a frame, unseen - not in the
 		# first frame of a new game (Warmup: once a run).
 		_start_warmup()   # (the GPU's first-use work, at the title)
 		ProcArt.load_scenes(LATER_SCENES)   # (the game's scenes, behind the menu - no loading screen)
+
 		# The corners: what's at work in the background (lower left), the version and the work to do (right).
 		_work = TitleWork.new()
 		add_child(_work)
@@ -150,7 +151,8 @@ func _ready() -> void:
 	for r in _resolutions:
 		resolution_option.add_item("%d × %d" % [r.x, r.y])
 
-	Keybinds.register_menu(self)   # (WASD / D-pad move between the buttons)
+	if not has_meta("doc_view"):
+		Keybinds.register_menu(self)   # (WASD / D-pad move between the buttons)
 	Settings.text_scale_changed.connect(_apply_text_size)
 	# The Esc menu in a game: its settings pages built (and its text sized)
 	# the first time it opens, not with every scene - a jump, a landing.

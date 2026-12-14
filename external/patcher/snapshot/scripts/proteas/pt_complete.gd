@@ -31,8 +31,17 @@ static func options(before: String) -> Dictionary:
 	var all := members(chain)
 	var low := prefix.to_lower()
 	var items: Array = all.filter(func(it): return low == "" or str(it[0]).to_lower().begins_with(low))
-	items.sort_custom(func(a, b): return str(a[0]).naturalnocasecmp_to(str(b[0])) < 0)
+	items.sort_custom(func(a, b): return _rank(a, prefix) < _rank(b, prefix) or _rank(a, prefix) == _rank(b, prefix) and str(a[0]).naturalnocasecmp_to(str(b[0])) < 0)
 	return {"prefix": prefix, "items": items.slice(0, MOST)}
+
+
+## Which come first ("ga": Game before Galaxy): the case typed, then Game, then your workspace's variables, the rest.
+static func _rank(it: Array, prefix: String) -> int:
+	var n := str(it[0])
+	var r := 0 if prefix != "" and n.begins_with(prefix) else 10
+	if n == "Game":
+		return r
+	return r + (1 if it[1] == "var" else 2)
 
 
 ## [name, kind] of what can follow `chain` + "." ("" chain: what can start a name).

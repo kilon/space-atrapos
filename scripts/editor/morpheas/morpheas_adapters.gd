@@ -211,7 +211,22 @@ static func _ec_look(s: GDScript, c: Dictionary) -> Dictionary:
 ## Whether an asset opens as the family's own spline cages (every family is built as cages in the game since S1-S8; the
 ## Engine meta "morpheas_auto_cage" false keeps the generator's plain parts - the tests of the generic preview).
 static func cage_wanted() -> bool:
+	if Engine.has_meta("plain_threads") and (Engine.get_meta("plain_threads") as Dictionary).has(OS.get_thread_caller_id()):
+		return false   # (a build for the docs: the game's look)
 	return bool(Engine.get_meta("morpheas_auto_cage", true))
+
+
+## Builds on thread `tid` give the game's plain look, not the cages (`on`), while it builds (DocWarm's worker).
+static func plain_thread(tid: int, on: bool) -> void:
+	_plain_lock.lock()
+	var d: Dictionary = Engine.get_meta("plain_threads", {}).duplicate()
+	if on:
+		d[tid] = true
+	else:
+		d.erase(tid)
+	Engine.set_meta("plain_threads", d)
+	_plain_lock.unlock()
+static var _plain_lock := Mutex.new()
 
 
 ## A look's own ECurve model (its result `d` key "model", made by its family's cage recorder) as the asset's result - the

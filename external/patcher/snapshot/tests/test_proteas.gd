@@ -217,3 +217,21 @@ func _scan(dir: String, bad: Array) -> void:
 				bad.append("%s (%s)" % [dir.path_join(f), w])
 	for d in DirAccess.get_directories_at(dir):
 		_scan(dir.path_join(d), bad)
+
+
+## The Object Inspector never writes a value out whole: a collection that holds itself (or a huge one) is its type and
+## size - writing it out froze the game (2026-12-14).
+func test_inspector_shows_collections_short() -> void:
+	var I: GDScript = load("res://scripts/editor/proteas/pe_inspector.gd")
+	var a: Array = [1, 2]
+	a.append(a)
+	var d := {"x": 1}
+	d["self"] = d
+	var t0 := Time.get_ticks_msec()
+	check_eq(I.shown(a), "Array (3)", "an array holding itself: its size")
+	check_eq(I.shown(d), "Dictionary (2)", "a dictionary holding itself: its size")
+	check_eq(I.shown(PackedVector3Array([Vector3.ONE])), "PackedVector3Array (1)", "a packed array: its size")
+	check_eq(I.shown(Vector3(1, 2, 3)), "Vector3(1, 2, 3)", "a plain value written out")
+	check(Time.get_ticks_msec() - t0 < 100, "at once")
+	a.clear()
+	d.clear()

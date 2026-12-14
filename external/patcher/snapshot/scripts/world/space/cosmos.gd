@@ -135,13 +135,24 @@ func _build_game_hud() -> void:
 		hud2d.mining_panel.visible = false
 	await _stage()
 	# Bottom right, icons (each its key over it): the Automaton's inventory, the map (as M), the tutorial (its book in the Archive).
-	var icons := [["InventoryButton", "ui_cargo", "Inventory", "{key:computer}", "Your inventory, your toolbar and your automaton's equipment.", func(): open_computer(0)],
-		["MapButton", "planets", "Map", "{key:sector_map}", "The map: the world you're on or near, as a globe - else the system you're in.", open_map_here],
-		["TutorialButton", "help", "Guide", "{key:help}", "The pilot's guide - how to play, every screen and system; the tutorial beside it in the Automaton's Archive.", open_guide]]
-	for i in icons.size():
-		var ic: Array = icons[i]
-		var right := -16.0 - (icons.size() - 1 - i) * 56.0
-		_hud_icon(ic[0], ic[1], EditorIcons.tip(ic[2], ic[3], ic[4]), str(ic[3]), Rect2(right - 48.0, -64.0, 48.0, 48.0), ic[5])
+	var acts := {"InventoryButton": func(): open_computer(0), "MapButton": open_map_here, "TutorialButton": open_guide}
+	for i in HUD_ICONS.size():
+		var ic: Array = HUD_ICONS[i]
+		hud_icon(hud2d, ic[0], ic[1], EditorIcons.tip(ic[2], ic[3], ic[4]), str(ic[3]), hud_icon_rect(i), acts[ic[0]])
+	if not Keybinds.changed.is_connected(_hud_keys):
+		Keybinds.changed.connect(_hud_keys)   # (rebound in Settings > Controls: the key over the icon follows)
+
+
+## The HUD's bottom-right icons: [node name, icon, title, key, tooltip] (also what the docs' HUD screen - DocHud - shows).
+const HUD_ICONS := [["InventoryButton", "ui_cargo", "Inventory", "{key:computer}", "Your inventory, your toolbar and your automaton's equipment."],
+	["MapButton", "planets", "Map", "{key:sector_map}", "The map: the world you're on or near, as a globe - else the system you're in."],
+	["TutorialButton", "help", "Guide", "{key:help}", "The pilot's guide - how to play, every screen and system; the tutorial beside it in the Automaton's Archive."]]
+
+
+## Icon `i`'s place: its offsets from the HUD's bottom right corner.
+static func hud_icon_rect(i: int) -> Rect2:
+	var right := -16.0 - (HUD_ICONS.size() - 1 - i) * 56.0
+	return Rect2(right - 48.0, -64.0, 48.0, 48.0)
 
 
 ## The keys over the HUD's icons, as bound now.
@@ -180,7 +191,7 @@ func on_station() -> bool:
 
 
 ## An icon button at the HUD's bottom right (`r`: its offsets from that corner), its key written over it.
-func _hud_icon(id: String, icon: String, tip: String, key: String, r: Rect2, act: Callable) -> void:
+static func hud_icon(hud: Node, id: String, icon: String, tip: String, key: String, r: Rect2, act: Callable) -> void:
 	var b := Button.new()
 	b.name = id
 	EditorIcons.dress(b, icon, tip)
@@ -192,15 +203,13 @@ func _hud_icon(id: String, icon: String, tip: String, key: String, r: Rect2, act
 	b.pressed.connect(act)
 	b.text = ""
 	b.expand_icon = true
-	hud2d.add_child(b)
+	hud.add_child(b)
 	if key == "":
 		return
 	var l := Label.new()
 	l.name = id + "Key"
 	l.set_meta("keyref", key)
 	l.text = Keybinds.fill(key).get_slice(" / ", 0)
-	if not Keybinds.changed.is_connected(_hud_keys):
-		Keybinds.changed.connect(_hud_keys)   # (rebound in Settings > Controls: the key over the icon follows)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", 15)
 	l.add_theme_color_override("font_color", NeonTheme.CYAN)
@@ -212,7 +221,7 @@ func _hud_icon(id: String, icon: String, tip: String, key: String, r: Rect2, act
 	l.offset_right = r.end.x + 8.0
 	l.offset_top = r.position.y - 24.0
 	l.offset_bottom = r.position.y - 2.0
-	hud2d.add_child(l)
+	hud.add_child(l)
 
 
 ## The Automaton open on its MAP tab's map `sub` (0 the planet's, 1 the solar system's, 2 the galaxy's).
@@ -305,7 +314,7 @@ func set_free_mouse(on: bool) -> void:
 			walker.trigger = false
 	elif _may_capture():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	load("res://scripts/ui/neon_cursor.gd").use(on)   # (the free mouse: the game's own cursor, the HUD's look)
+	load("res://scripts/ui/neon_cursor.gd").use(true)   # (the game's own cursor, the HUD's look - everywhere)
 	hud.flash("Mouse free - right click with the left held captures it again" if on else "Mouse captured")
 
 

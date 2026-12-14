@@ -53,9 +53,25 @@ static func book() -> String:
 	return _file
 
 
+## When each book was read (its file's modified time): a book edited since is read again - live, no restart.
+static var _read_at := {}
+static var _checked_ms := -100000
+
+
 static func _load() -> void:
+	var now := Time.get_ticks_msec()
+	if not _sections.is_empty() and now - _checked_ms > 1000:
+		_checked_ms = now
+		if FileAccess.get_modified_time(_file) != int(_read_at.get(_file, 0)):
+			_sections = {}
+			_order = []
+			_chapters = []
+			_chapter_of = {}
+			_keywords = []
+			_books.erase(_file)
 	if not _sections.is_empty():
 		return
+	_read_at[_file] = FileAccess.get_modified_time(_file)
 	var text := FileAccess.get_file_as_string(_file)
 	var id := ""
 	var body := PackedStringArray()
@@ -171,27 +187,111 @@ static func topic(tip_title: String) -> String:
 	return ""
 
 
-## Markdown subset -> BBCode.
+## A paragraph's first line, indented (book style: four spaces, the user's).
+const INDENT := "    "
+## The page's text: lines 1.5 apart (RichTextLabel's line_separation at this share of the font size - Archive, DocBlocks).
+const LINE_GAP := 0.5
+
+
+## Markdown subset -> BBCode. A plain line is a paragraph: justified (its words spread evenly over each line, the last
+## line left as it ends), its first line indented; "- " lines a list (its items' wrapped lines hang under the text, not
+## the bullet).
 static func to_bbcode(md: String) -> String:
 	var out := PackedStringArray()
+	var listing := false
+	for line in md.split("\n"):
+		var l := inline(line)
+		if line.begins_with("- "):
+			if not listing:
+				out.append("[ul bullet=•]" + l.substr(2))
+				listing = true
+			else:
+				out[-1] += "\n" + l.substr(2)
+			continue
+		if listing:
+			out[-1] += "[/ul]"
+			listing = false
+		if line.strip_edges() == "":
+			out.append("")
+		elif line.begins_with("[") and line.ends_with("]") and not line.contains("]("):
+			out.append(l)   # (a line of BBCode of its own - a table, a heading made by code: as it is)
+		else:
+			out.append("[p align=fill]" + INDENT + l + "[/p]")
+	if listing:
+		out[-1] += "[/ul]"
+	return "\n".join(out)
+
+
+## A line's inline marks: `code`, **bold**, [links](doc:id).
+static func inline(line: String) -> String:
 	var re_b := RegEx.create_from_string("\\*\\*(.+?)\\*\\*")
 	var re_c := RegEx.create_from_string("`([^`]+)`")
-	var re_l := RegEx.create_from_string("\\[([^\\]]+)\\]\\((doc:[a-z0-9-]+)\\)")
+	var re_l := RegEx.create_from_string("\\[([^\\]]+)\\]\\((doc:[a-z0-9:/_-]+)\\)")
+	# Code spans first, their brackets shown literally.
+	var l := ""
+	var last := 0
+	for m in re_c.search_all(line):
+		l += line.substr(last, m.get_start() - last)
+		l += "[color=#ffd27a][code]" + m.get_string(1).replace("[", "[lb]") + "[/code][/color]"
+		last = m.get_end()
+	l += line.substr(last)
+	l = re_b.sub(l, "[b]$1[/b]", true)
+	l = re_l.sub(l, "[color=#7fd6ff][url=$2]$1[/url][/color]", true)
+	return l
+
+
+## A page as blocks for DocBlocks: [{bb: BBCode}, {ex: kind, args, caption} (a live example line "::kind args | caption"),
+## {code, lang, caption} (a fenced block - "proteas" runs)...]; a page with no examples is one {bb}.
+static func blocks(id: String) -> Array:
+	_load()
+	if id.begins_with("ch:"):
+		return [{"bb": body(id)}]
+	if not _sections.has(id):
+		return []
+	return blocks_of(str(_sections[id][1]))
+
+
+static func blocks_of(md: String) -> Array:
+	var out: Array = []
+	var text := PackedStringArray()
+	var fence := ""
+	var code := PackedStringArray()
 	for line in md.split("\n"):
-		# Code spans first, their brackets shown literally.
-		var l := ""
-		var last := 0
-		for m in re_c.search_all(line):
-			l += line.substr(last, m.get_start() - last)
-			l += "[color=#ffd27a][code]" + m.get_string(1).replace("[", "[lb]") + "[/code][/color]"
-			last = m.get_end()
-		l += line.substr(last)
-		l = re_b.sub(l, "[b]$1[/b]", true)
-		l = re_l.sub(l, "[color=#7fd6ff][url=$2]$1[/url][/color]", true)
-		if l.begins_with("- "):
-			l = "  •  " + l.substr(2)
-		out.append(l)
-	return "\n".join(out)
+		if fence != "":
+			if line.strip_edges() == "```":
+				out.append({"code": "\n".join(code), "lang": fence.trim_prefix("```").strip_edges(), "caption": ""})
+				fence = ""
+				code = PackedStringArray()
+			else:
+				code.append(line)
+			continue
+		if line.begins_with("```"):
+			_text_block(out, text)
+			fence = line + " "
+			continue
+		if line.begins_with("::"):
+			_text_block(out, text)
+			var parts := line.substr(2).split("|", true, 1)
+			var words := parts[0].strip_edges().split(" ", false)
+			if words.is_empty():
+				continue
+			out.append({"ex": words[0], "args": Array(words.slice(1)), "caption": parts[1].strip_edges() if parts.size() > 1 else ""})
+			continue
+		if line.begins_with("~ ") and not out.is_empty() and out[-1].has("code"):
+			out[-1]["caption"] = line.substr(2).strip_edges()   # (a caption under a code block)
+			continue
+		text.append(line)
+	if fence != "":
+		out.append({"code": "\n".join(code), "lang": fence.trim_prefix("```").strip_edges(), "caption": ""})
+	_text_block(out, text)
+	return out
+
+
+static func _text_block(out: Array, text: PackedStringArray) -> void:
+	var t := "\n".join(text).strip_edges()
+	text.clear()
+	if t != "":
+		out.append({"bb": to_bbcode(t)})
 
 
 static func body(id: String) -> String:

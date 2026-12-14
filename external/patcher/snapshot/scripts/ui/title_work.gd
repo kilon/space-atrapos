@@ -2,7 +2,7 @@ class_name TitleWork
 extends VBoxContainer
 ## The title screen's lower-left corner: what's being loaded or made in the background, a bar for each - the
 ## pictures (ProcArt), the game's scenes, the characters (made by code - Characters), the models and scripts a game needs (CosmosWarm's loads), the 3D drawn once
-## for its shaders (CosmosWarm: what it's on now) and Talos's code. Read ten times a second; gone when nothing is.
+## for its shaders (CosmosWarm: what it's on now), Talos's code and the Archive's 3D examples (DocWarm). Read ten times a second; gone when nothing is.
 
 const HZ := 10.0
 const CHARACTERS := preload("res://scripts/world/models/android/characters.gd")   # (the characters being made: Stage3D.warm)
@@ -58,6 +58,10 @@ func jobs() -> Array:
 		var p: Dictionary = w.progress()
 		if int(p.total) > 0:
 			out.append(["warm", "Preparing 3D: %s" % p.now if str(p.now) != "" else "Preparing 3D", int(p.done), int(p.total)])
+	var dw := get_node_or_null("/root/DocWarm")   # (the Archive's 3D examples, built once and kept - DocWarm)
+	if dw != null and dw.has_method("busy") and dw.call("busy"):
+		var dp: Vector2i = dw.call("progress")
+		out.append(["docs", "Building the Archive's examples", dp.x, dp.y])
 	var paths: Array = TALOS.duplicate()
 	paths.append(TalosNav.SCENES.get("morpheas", ""))
 	var t_in := 0

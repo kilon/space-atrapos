@@ -150,7 +150,7 @@ func play(lines: Array, on_done := Callable(), as_preview := false) -> void:
 	# the cursor would stay hidden - so steering ends and the cursor shows.
 	get_tree().call_group("steering", "release_steering")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+	load("res://scripts/ui/neon_cursor.gd").use(true)   # (the game's cursor - in case something changed it)
 	show()
 	_show_line()
 
