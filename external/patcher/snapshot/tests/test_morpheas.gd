@@ -2162,6 +2162,13 @@ func test_layers_tool() -> void:
 	L.select_layer(body)
 	await tree.process_frame
 	check(ed.selected_parts().size() == objs.size(), "a layer clicked: its objects selected")
+	# the right-click menus: an object's and a layer's, filled without an error, their usable entries enabled
+	for n in [post, body]:
+		var pm: PopupMenu = L.menu_for(n)
+		var on := 0
+		for i in pm.get_item_count():
+			on += 0 if pm.is_item_disabled(i) else 1
+		check(pm.get_item_count() >= 5 and on >= 3, "%s's right-click menu: %d entries, %d enabled" % [n.name, pm.get_item_count(), on])
 	# a state from the drop-down: the layer's booleans worked out live
 	L.set_state([shell], 1)
 	L.set_state([post], 2)

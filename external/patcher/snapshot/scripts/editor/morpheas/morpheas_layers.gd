@@ -1193,23 +1193,23 @@ func _ctx(n: Node) -> Dictionary:
 ## The menus' entries (design §4.6's format): [id, label, icon, keybind action, callable(ctx), enabled(ctx), place].
 func actions() -> Array:
 	var out: Array = [
-		["ec_layer_select", "Select its objects", "select", "", func(c): select_layer(c["layer"]), func(c): not MECM.objects(c["layer"]).is_empty(), "layers_layer"],
-		["ec_layer_rename", "Rename", "rename", "", func(c): _start_rename(row_of(c["layer"])), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
-		["ec_layer_hide", "Hide / show", "visible", "", func(c): set_shown(c["layer"], not (c["layer"] as Node3D).visible), func(c): true, "layers_layer"],
-		["ec_layer_solo", "Solo", "visible", "", func(c): solo(c["layer"]), func(c): true, "layers_layer"],
-		["ec_layer_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_layer(c["layer"]), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
-		["ec_layer_merge_down", "Merge into the layer below", "down", "", func(c): merge_down(c["layer"]), func(c): _below(c["layer"]) != null, "layers_layer"],
-		["ec_layer_delete", "Delete (with its objects)", "delete", "", func(c): delete_layer(c["layer"]), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
-		["ec_layer_new", "New layer", "add", "", func(c): new_layer(c["layer"] if not MECM.is_ref_layer(c["layer"]) else null), func(c): true, "layers_layer"],
-		["ec_layer_new_sub", "New sub-layer", "add", "", func(c): new_sub_layer(c["layer"]), func(c): not MECM.is_ref_layer(c["layer"]), "layers_layer"],
-		["ec_obj_new_layer", "New layer from the selection", "layers", "", func(c): new_layer_from(c["objects"]), func(c): not (c["objects"] as Array).is_empty(), "layers_object"],
-		["ec_obj_move_to", "Move to layer", "forward", "", func(_c): pass, func(c): MECM.tree_layers(root()).size() > 1, "layers_object"],
-		["ec_obj_hide", "Hide / show", "visible", "", func(c): toggle_objects(c["objects"]), func(c): true, "layers_object"],
-		["ec_obj_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_objects(c["objects"]), func(c): true, "layers_object"],
-		["ec_obj_delete", "Delete", "delete", "", func(c): delete_objects(c["objects"]), func(c): true, "layers_object"],
-		["ec_obj_revert", "Revert to generated", "m_revert", "", func(c): revert(c["objects"]), func(c): (c["objects"] as Array).any(func(q): return _edited(q)), "layers_object"],
-		["ec_obj_edges", "Select its edges", "m_edge", "", func(c): select_edges(c["node"]), func(c): true, "layers_object"],
-		["ec_obj_rename", "Rename", "rename", "", func(c): _start_rename(row_of(c["node"])), func(c): true, "layers_object"],
+		["ec_layer_select", "Select its objects", "select", "", func(c): select_layer(c["layer"]), func(c): return not MECM.objects(c["layer"]).is_empty(), "layers_layer"],
+		["ec_layer_rename", "Rename", "rename", "", func(c): _start_rename(row_of(c["layer"])), func(c): return not MECM.is_ref_layer(c["layer"]), "layers_layer"],
+		["ec_layer_hide", "Hide / show", "visible", "", func(c): set_shown(c["layer"], not (c["layer"] as Node3D).visible), func(c): return true, "layers_layer"],
+		["ec_layer_solo", "Solo", "visible", "", func(c): solo(c["layer"]), func(c): return true, "layers_layer"],
+		["ec_layer_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_layer(c["layer"]), func(c): return not MECM.is_ref_layer(c["layer"]), "layers_layer"],
+		["ec_layer_merge_down", "Merge into the layer below", "down", "", func(c): merge_down(c["layer"]), func(c): return _below(c["layer"]) != null, "layers_layer"],
+		["ec_layer_delete", "Delete (with its objects)", "delete", "", func(c): delete_layer(c["layer"]), func(c): return not MECM.is_ref_layer(c["layer"]), "layers_layer"],
+		["ec_layer_new", "New layer", "add", "", func(c): new_layer(c["layer"] if not MECM.is_ref_layer(c["layer"]) else null), func(c): return true, "layers_layer"],
+		["ec_layer_new_sub", "New sub-layer", "add", "", func(c): new_sub_layer(c["layer"]), func(c): return not MECM.is_ref_layer(c["layer"]), "layers_layer"],
+		["ec_obj_new_layer", "New layer from the selection", "layers", "", func(c): new_layer_from(c["objects"]), func(c): return not (c["objects"] as Array).is_empty(), "layers_object"],
+		["ec_obj_move_to", "Move to layer", "forward", "", func(_c): pass, func(c): return MECM.tree_layers(root()).size() > 1, "layers_object"],
+		["ec_obj_hide", "Hide / show", "visible", "", func(c): toggle_objects(c["objects"]), func(c): return true, "layers_object"],
+		["ec_obj_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_objects(c["objects"]), func(c): return true, "layers_object"],
+		["ec_obj_delete", "Delete", "delete", "", func(c): delete_objects(c["objects"]), func(c): return true, "layers_object"],
+		["ec_obj_revert", "Revert to generated", "m_revert", "", func(c): revert(c["objects"]), func(c): return (c["objects"] as Array).any(func(q): return _edited(q)), "layers_object"],
+		["ec_obj_edges", "Select its edges", "m_edge", "", func(c): select_edges(c["node"]), func(c): return true, "layers_object"],
+		["ec_obj_rename", "Rename", "rename", "", func(c): _start_rename(row_of(c["node"])), func(c): return true, "layers_object"],
 	]
 	# (the action registry's own entries for these places - track E's - join them, by id)
 	if ResourceLoader.exists(ACTIONS):
@@ -1267,7 +1267,7 @@ func menu_for(n: Node) -> PopupMenu:
 		var a: Array = acts[i]
 		var ok: bool = false
 		if a[5] is Callable:
-			ok = bool((a[5] as Callable).call(c))
+			ok = (a[5] as Callable).call(c) == true   # (a lambda that forgot its `return` gives null: off, not a crash)
 		if MECM.is_reference(n) or MECM.is_ref_layer(c["layer"]):
 			ok = ok and str(a[0]) in ["ec_layer_select", "ec_layer_hide", "ec_layer_solo", "ec_layer_new"]
 		var ic: Texture2D = EditorIcons.get_icon(str(a[2]))

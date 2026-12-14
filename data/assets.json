@@ -7,6 +7,15 @@
    "category": "Custom",
    "script": "res://scripts/world/assets/waystone.gd",
    "about": "A carved boundary stele: plinth, banded shaft, capital and lamp, in an empire's look."
+  },
+  {
+   "id": "empire_ships_custom",
+   "label": "Empire ships custom",
+   "category": "Ships",
+   "script": "res://scripts/world/assets/empire_ships_custom.gd",
+   "kit": "res://scripts/world/assets/empire_ships_custom_kit.gd",
+   "from": "ship",
+   "about": "A copy of Empire ships (Morpheas)."
   }
  ]
 }
