@@ -185,7 +185,8 @@ static func groups(ed: Control, at: Vector2) -> Array:
 	gs.append([
 		_m(ed, "m_move_smart", "Smart axis move", "", "Dragging the selection moves it along its own axis the drag goes.", "set_move_mode", ["smart"], str(ed.get("move_mode")) != "smart"),
 		_m(ed, "m_move_persp", "Perspective move", "", "Dragging the selection moves it over the plane you're looking at, snapping to its axes.", "set_move_mode", ["perspective"], str(ed.get("move_mode")) != "perspective"),
-		_m(ed, "m_gizmo", "Hide the gizmo" if bool(ed.get("gizmo_on")) else "Show the gizmo", "ec_gizmo", "The move / turn / scale handles on the selection.", "toggle_gizmo"),
+		(_m(ed, "m_gizmo", "Hide the gizmo" if bool(ed.get("gizmo_on")) else "Show the gizmo", "ec_gizmo", "The move / turn / scale handles on the selection (lit when on).", "toggle_gizmo")
+			+ [bool(ed.get("gizmo_on"))]) if ed.has_method("toggle_gizmo") else [],
 		_m(ed, "m_frame", "Frame selected", "ec_frame_selected", "Centres the view on the selection.", "frame_selected"),
 		_m(ed, "m_frame_all", "Frame all", "ec_frame_all", "The whole model in view.", "frame_all"),
 		_it("m_front", "Front view", "ec_view_front", "From the front.", Callable(ed.get("view"), "set_view").bind("front"), true),

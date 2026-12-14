@@ -125,6 +125,24 @@ func test_right_click_menu_and_cancel() -> void:
 		check(ct.eco_nodes().size() == 2, "its Add a box: a second box")
 		check(ECO.face_count(ECO_of(n)) == faces, "the first as it was")
 		m.hide()
+	# the gizmo's item: lit (a pressed toggle) while the gizmo is shown, plain when it isn't
+	for on in [true, false]:
+		if bool(ed.gizmo_on) != on:
+			ed.toggle_gizmo()
+		await tree.process_frame
+		_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))
+		_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))
+		await tree.process_frame
+		var gm: PopupPanel = shown.call()
+		var gb: Button = null
+		if gm:
+			for b in gm.find_children("Menu_*", "Button", true, false):
+				if str(b.name).contains("gizmo"):
+					gb = b
+		check(gb != null and gb.button_pressed == on, "gizmo %s: its menu button %s (%s)" % ["on" if on else "off", "lit" if on else "plain", gb.name if gb else "none"])
+		if gm:
+			gm.hide()
+		await tree.process_frame
 	# Object mode: a move cancelled by a right-click - no menu
 	ed.select_part(n)
 	var x0: Transform3D = n.global_transform

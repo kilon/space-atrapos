@@ -1,0 +1,177 @@
+{
+ "id": "0093",
+ "title": "The Gizmo button lights up when on",
+ "date": "2026-12-14",
+ "summary": "In Morpheas's right-click menu, the Gizmo button now lights up like a pressed toggle while the gizmo is shown, and goes plain when it's hidden. Before, it looked the same either way, so the only way to tell was to look for the handles in the view. It matches the menu's other switches, Wireframe on top and Hide edges behind the geometry.",
+ "steps": [
+  {
+   "title": "The Gizmo button lights up when on",
+   "text": "The toolbar's own Gizmo toggle is off the bar (the right-click menu holds it - no twins), and the menu's Gizmo item looked the same on and off. It now lights up as a pressed toggle while the gizmo is shown - like Wireframe on top and Hide edges behind the geometry already did - and goes plain when it's hidden. Files: scripts/editor/mesh/ec_menu.gd, tests/test_ec_input.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: THE GIZMO BUTTON SHOWS WHEN THE GIZMO I...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_ec_input.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "2 files changed: ec_menu.gd, test_ec_input.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_ec_input.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "2 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "2 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: the Gizmo button shows when the gizmo is on.",
+    "hunks": [
+     {
+      "diff": "@@ -185,7 +185,8 @@ static func groups\n \tgs.append([\n \t\t_m(ed, \"m_move_smart\", \"Smart axis move\", \"\", \"Dragging the selection moves it along its own axis the drag goes.\", \"set_move_mode\", [\"smart\"], str(ed.get(\"move_mode\")) != \"smart\"),\n \t\t_m(ed, \"m_move_persp\", \"Perspective move\", \"\", \"Dragging the selection moves it over the plane you're looking at, snapping to its axes.\", \"set_move_mode\", [\"perspective\"], str(ed.get(\"move_mode\")) != \"perspective\"),\n-\t\t_m(ed, \"m_gizmo\", \"Hide the gizmo\" if bool(ed.get(\"gizmo_on\")) else \"Show the gizmo\", \"ec_gizmo\", \"The move / turn / scale handles on the selection.\", \"toggle_gizmo\"),\n+\t\t(_m(ed, \"m_gizmo\", \"Hide the gizmo\" if bool(ed.get(\"gizmo_on\")) else \"Show the gizmo\", \"ec_gizmo\", \"The move / turn / scale handles on the selection (lit when on).\", \"toggle_gizmo\")\n+\t\t\t+ [bool(ed.get(\"gizmo_on\"))]) if ed.has_method(\"toggle_gizmo\") else [],\n \t\t_m(ed, \"m_frame\", \"Frame selected\", \"ec_frame_selected\", \"Centres the view on the selection.\", \"frame_selected\"),\n \t\t_m(ed, \"m_frame_all\", \"Frame all\", \"ec_frame_all\", \"The whole model in view.\", \"frame_all\"),\n \t\t_it(\"m_front\", \"Front view\", \"ec_view_front\", \"From the front.\", Callable(ed.get(\"view\"), \"set_view\").bind(\"front\"), true),",
+      "added": 2,
+      "removed": 1,
+      "title": "static func groups",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_ec_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: the Gizmo button shows when the gizmo is on.",
+    "hunks": [
+     {
+      "diff": "@@ -125,6 +125,24 @@ func test_right_click_menu_and_cancel\n \t\tcheck(ct.eco_nodes().size() == 2, \"its Add a box: a second box\")\n \t\tcheck(ECO.face_count(ECO_of(n)) == faces, \"the first as it was\")\n \t\tm.hide()\n+\t# the gizmo's item: lit (a pressed toggle) while the gizmo is shown, plain when it isn't\n+\tfor on in [true, false]:\n+\t\tif bool(ed.gizmo_on) != on:\n+\t\t\ted.toggle_gizmo()\n+\t\tawait tree.process_frame\n+\t\t_in(ed, _mouse_btn(Vector2(5, 5), true, MOUSE_BUTTON_RIGHT))\n+\t\t_in(ed, _mouse_btn(Vector2(5, 5), false, MOUSE_BUTTON_RIGHT))\n+\t\tawait tree.process_frame\n+\t\tvar gm: PopupPanel = shown.call()\n+\t\tvar gb: Button = null\n+\t\tif gm:\n+\t\t\tfor b in gm.find_children(\"Menu_*\", \"Button\", true, false):\n+\t\t\t\tif str(b.name).contains(\"gizmo\"):\n+\t\t\t\t\tgb = b\n+\t\tcheck(gb != null and gb.button_pressed == on, \"gizmo %s: its menu button %s (%s)\" % [\"on\" if on else \"off\", \"lit\" if on else \"plain\", gb.name if gb else \"none\"])\n+\t\tif gm:\n+\t\t\tgm.hide()\n+\t\tawait tree.process_frame\n \t# Object mode: a move cancelled by a right-click - no menu\n \ted.select_part(n)\n \tvar x0: Transform3D = n.global_transform",
+      "added": 18,
+      "removed": 0,
+      "title": "func test_right_click_menu_and_cancel",
+      "note": "+18 -0 lines."
+     }
+    ],
+    "added": 18,
+    "removed": 0
+   }
+  ]
+ }
+}
