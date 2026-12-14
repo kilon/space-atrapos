@@ -1,0 +1,282 @@
+{
+ "id": "0104",
+ "title": "The Proteas console completes as you type",
+ "date": "2026-12-14",
+ "summary": "The Proteas console now completes names as you type. After a dot, or two letters into a name, a list shows what fits: Game's functions and objects after Game., an object's members after Game.Player. or Game.Player.Ship., the members of your own workspace variables and of the engine's singletons, and with no dot your variables, Game, the engine's classes and the language's words. Enter or Tab picks one and Ctrl+Space asks for the list; while it's up, Enter, the arrows and Esc work the list instead of running, browsing the history or leaving the console. The Archive's REPL page explains it, along with the ~ key.",
+ "steps": [
+  {
+   "title": "The Proteas console completes names as you type",
+   "text": "The console's Proteas tab offers a list of what fits as you type - after a dot, or two letters into a name (Ctrl+ Space asks for it): after Game. Game's functions and its objects, after Game.Player.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE PROTEAS CONSOLE COMPLETES NAMES AS YOU TYPE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "pt_complete.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "proteas_console.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "proteas.md",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "test_proteas_console.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "4 files changed: proteas.md, pt_complete.gd, proteas_console.gd, test_proteas_console.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "proteas.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "pt_complete.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "proteas_console.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "test_proteas_console.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "4 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "4 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/proteas.md",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console completes names as you type.",
+    "hunks": [
+     {
+      "diff": "@@ -90,13 +90,14 @@ ## pt-debugger | Messages and the debugger | keywords: Messa\n - From a stop: **Run** (F9) goes on, **Step over** (F8), **Trace into** (Shift+F7), **Run until return** (Shift+F8), **Run to cursor** (Shift+F4 - also starts a run that stops at the caret's line), **Pause** stops a running unit at its next statement, **Program reset** (Ctrl+F2) ends it.\n - Every key can be changed in Settings > Controls (\"Talos - Proteas\").\n \n-## pt-repl | The REPL | keywords: REPL, console, Proteas tab, Enter, history, workspace, variables\n+## pt-repl | The REPL | keywords: REPL, console, Proteas tab, Enter, history, workspace, variables, tilde, completion, auto-complete\n \n-The console (bottom left in the game) has three tabs: the event log, the loading console and **Proteas**. Click its icon and type GDScript:\n+The console (bottom left in the game) has three tabs: the event log, the loading console and **Proteas**. Click its icon, or press **~** (the key under Esc) to open it ready to type - it grows to twice its width and three times its height while you type, and every key is its own - and type GDScript:\n \n - **Enter** runs what you typed; the last line's value, if it's an expression, is printed under it in blue, an error in red. **Shift+Enter** starts a new line.\n - **Up / Down** bring back what you typed before.\n - **Esc** gives the keys back to the game.\n+- **Names complete as you type**: after a dot, or two letters into a name, a list shows what fits - Game's functions and objects (`Game.`, `Game.Player.`), your workspace variables and their members, the engine's classes; **Enter** or **Tab** picks one, **Ctrl+Space** asks for the list.\n - A `var` at the top level - `var x := 10` - stays for the runs after it (the workspace): `x * 2` next time still knows x.\n - Blocks work as in a script: `for i in 3:` then the indented lines under it.\n - `Game.show(value)` prints a value here from anywhere - a function run later, a unit.",
+      "added": 3,
+      "removed": 2,
+      "title": "## pt-debugger | Messages and the debugger | keywords: Messa",
+      "note": "+3 -2 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 2
+   },
+   {
+    "path": "scripts/proteas/pt_complete.gd",
+    "kind": "new",
+    "explanation": "New: The Proteas console completes names as you type.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,117 @@ \n+extends RefCounted\n+## Auto-completion for the console's Proteas tab (TODO Proteas 4): what can follow the text before the caret.\n+##   options(before) -> {prefix, items: [[name, kind]...]}   kind: \"func\", \"var\", \"class\", \"keyword\"\n+## After `Game.`: Game's functions and objects; after `Game.Player.` (any chain of Game's objects): that class's\n+## members (the IDE's Code Insight - editor/proteas/pe_code.gd); after a workspace variable (`var p = ...` from an earlier\n+## line) or an engine singleton / class: its members, read off the live value; with no dot: the workspace's variables,\n+## Game, the engine's classes and singletons, the language's words. No class_name (load by path).\n+\n+const PE := \"res://scripts/editor/proteas/pe_code.gd\"\n+const RUN := \"res://scripts/proteas/pt_run.gd\"\n+const MOST := 80\n+const WORDS := [\"var\", \"const\", \"func\", \"if\", \"elif\", \"else\", \"for\", \"while\", \"match\", \"return\", \"pass\", \"break\",\n+\t\"continue\", \"await\", \"and\", \"or\", \"not\", \"in\", \"is\", \"as\", \"true\", \"false\", \"null\", \"self\", \"super\", \"load\",\n+\t\"preload\", \"print\", \"range\", \"len\", \"str\", \"int\", \"float\", \"bool\", \"Vector2\", \"Vector3\", \"Color\", \"Array\",\n+\t\"Dictionary\", \"Transform3D\", \"Basis\", \"Quaternion\", \"PackedVector3Array\", \"PackedFloat32Array\", \"INF\", \"PI\", \"TAU\"]\n+const SINGLETONS := [\"Galaxy\", \"Settings\", \"SaveGame\", \"Keybinds\", \"LiveLink\", \"Fleets\", \"People\", \"Sfx\", \"Music\",\n+\t\"Input\", \"Engine\", \"OS\", \"Time\", \"ProjectSettings\", \"ResourceLoader\", \"ClassDB\", \"RenderingServer\", \"DisplayServer\"]\n+\n+\n+static func options(before: String) -> Dictionary:\n+\tvar re := RegEx.create_from_string(\"((?:[A-Za-z_][A-Za-z_0-9]*\\\\.)*)([A-Za-z_][A-Za-z_0-9]*)?$\")\n+\tvar m := re.search(before)\n+\tvar chain := \"\"\n+\tvar prefix := \"\"\n+\tif m:\n+\t\tchain = m.get_string(1).trim_suffix(\".\")\n+\t\tprefix = m.get_string(2)\n+\t# (inside a string or after a non-name: nothing)\n+\tif before.count(\"\\\"\") % 2 == 1:\n+\t\treturn {\"prefix\": prefix, \"items\": []}\n+\tvar all := members(chain)\n+\tvar low := prefix.to_lower()\n+\tvar items: Array = all.filter(func(it): return low == \"\" or str(it[0]).to_lower().begins_with(low))\n+\titems.sort_custom(func(a, b): return str(a[0]).naturalnocasecmp_to(str(b[0])) < 0)\n+\treturn {\"prefix\": prefix, \"items\": items.slice(0, MOST)}\n+\n+\n+## [name, kind] of what can follow `chain` + \".\" (\"\" chain: what can start a name).\n+static func members(chain: String) -> Array:\n+\tvar PC: GDScript = load(PE)\n+\tif chain == \"\":\n+\t\tvar out: Array = [[\"Game\", \"class\"]]\n+\t\tfor k in (load(RUN) as GDScript).get(\"env\").keys():\n+\t\t\tout.append([str(k), \"var\"])\n+\t\tfor s in SINGLETONS:\n+\t\t\tout.append([s, \"class\"])\n+\t\tfor w in WORDS:\n+\t\t\tout.append([w, \"keyword\"])\n+\t\treturn out\n+\tif chain == \"Game\":\n+\t\tvar out: Array = []\n+\t\tfor f in PC.game_api():\n+\t\t\tout.append([f[\"name\"], \"func\"])\n+\t\tfor k in (load(\"res://scripts/proteas/pt_game.gd\") as GDScript).get_script_constant_map().get(\"OBJECTS\", {}):\n+\t\t\tout.append([k, \"var\"])\n+\t\treturn out\n+\tif chain.begins_with(\"Game.\"):\n+\t\tvar cls: String = PC.api_class(chain)\n+\t\treturn PC.api_members(cls) if cls != \"\" else []\n+\tvar parts := chain.split(\".\")\n+\tvar env: Dictionary = (load(RUN) as GDScript).get(\"env\")\n+\tvar v: Variant = null\n+\tif env.has(parts[0]):\n+\t\tv = env[parts[0]]\n+\telif parts[0] in SINGLETONS and Engine.has_singleton(parts[0]):\n+\t\tv = Engine.get_singleton(parts[0])\n+\telif parts[0] in SINGLETONS and Engine.get_main_loop() is SceneTree and (Engine.get_main_loop() as SceneTree).root.has_node(parts[0]):\n+\t\tv = (Engine.get_main_loop() as SceneTree).root.get_node(parts[0])\n+\telif parts.size() == 1 and ClassDB.class_exists(parts[0]):\n+\t\treturn _class_members(parts[0], true)\n+\telse:\n+\t\treturn []\n+\tfor i in range(1, parts.size()):\n+\t\tif not v is Object or not (parts[i] in v):\n+\t\t\treturn []\n+\t\tv = (v as Object).get(parts[i])\n+\treturn of_value(v)\n+\n+\n+## [name, kind] of a value's members: an API object's documented ones, a script's, its engine class's.\n+static func of_value(v: Variant) -> Array:\n+\tif not v is Object or v == null:\n+\t\treturn []\n+\tvar o := v as Object\n+\tvar out: Array = []\n+\tvar s: Script = o.get_script()\n+\tif s is GDScript and (s as GDScript).get_script_constant_map().has(\"HELP\") and str((s as GDScript).resource_path).begins_with(\"res://scripts/proteas/api/\"):\n+\t\tvar cls := (s as GDScript).resource_path.get_file().get_basename()\n+\t\treturn (load(PE) as GDScript).api_members(cls)\n+\tif s:\n+\t\tfor m: Dictionary in s.get_script_method_list():\n+\t\t\tif not str(m[\"name\"]).begins_with(\"_\"):\n+\t\t\t\tout.append([str(m[\"name\"]), \"func\"])\n+\t\tfor p: Dictionary in s.get_script_property_list():\n+\t\t\tif not str(p[\"name\"]).begins_with(\"_\") and int(p[\"usage\"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:\n+\t\t\t\tout.append([str(p[\"name\"]), \"var\"])\n+\tout.append_array(_class_members(o.get_class(), false))\n+\tvar seen := {}\n+\treturn out.filter(func(it):\n+\t\tif seen.has(it[0]):\n+\t\t\treturn false\n+\t\tseen[it[0]] = true\n+\t\treturn true)\n+\n+\n+static func _class_members(cls: String, statics_too: bool) -> Array:\n+\tvar out: Array = []\n+\tfor m: Dictionary in ClassDB.class_get_method_list(cls):\n+\t\tif not str(m[\"name\"]).begins_with(\"_\"):\n+\t\t\tout.append([str(m[\"name\"]), \"func\"])\n+\tfor p: Dictionary in ClassDB.class_get_property_list(cls):\n+\t\tif not int(p[\"usage\"]) & (PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP) and not str(p[\"name\"]).begins_with(\"_\") and not str(p[\"name\"]).contains(\"/\"):\n+\t\t\tout.append([str(p[\"name\"]), \"var\"])\n+\tif statics_too:\n+\t\tfor c in ClassDB.class_get_integer_constant_list(cls, true):\n+\t\t\tout.append([str(c), \"var\"])\n+\treturn out",
+      "added": 117,
+      "removed": 0,
+      "title": "Lines 1,117",
+      "note": "+117 -0 lines."
+     }
+    ],
+    "added": 117,
+    "removed": 0
+   },
+   {
+    "path": "scripts/ui/proteas_console.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console completes names as you type.",
+    "hunks": [
+     {
+      "diff": "@@ -34,7 +34,7 @@ func _ready\n \t_in.name = \"Input\"\n \t_in.custom_minimum_size.y = 34\n \t_in.placeholder_text = \"Proteas\"\n-\t_in.tooltip_text = \"Proteas (GDScript), run as you type it: Enter runs it, Shift+Enter a new line, Up / Down what you typed before,\\nEsc gives the keys back to the game. A var at the top lasts to the next run; Game.help() lists what Game can do.\"\n+\t_in.tooltip_text = \"Proteas (GDScript), run as you type it: Enter runs it, Shift+Enter a new line, Up / Down what you typed before,\\nEsc gives the keys back to the game. Names complete as you type\\n(a list after a dot or two letters: Enter or Tab picks). A var at the top lasts to the next run; Game.help() lists what Game can do.\"\n \t_in.scroll_fit_content_height = true\n \t_in.add_theme_font_override(\"font\", NeonTheme.code_font())\n \t_in.add_theme_font_size_override(\"font_size\", 14)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _ready",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -50,6 +50,7 @@ func _ready\n \n func focus() -> void:\n \tif _in:\n+\t\t_ensure_completion()\n \t\t_in.grab_focus()\n \n ",
+      "added": 1,
+      "removed": 0,
+      "title": "func _ready",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -78,6 +79,9 @@ func _key\n \tvar k := e as InputEventKey\n \tif k == null or not k.pressed:\n \t\treturn\n+\t_ensure_completion()\n+\tif completing() and k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_UP, KEY_DOWN, KEY_TAB, KEY_ESCAPE, KEY_PAGEUP, KEY_PAGEDOWN]:\n+\t\treturn   # (the completion list's: pick, move through it, close it)\n \tif k.keycode == KEY_ESCAPE:\n \t\t_in.release_focus()\n \t\taccept_event()",
+      "added": 3,
+      "removed": 0,
+      "title": "func _key",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -100,6 +104,49 @@ func _key\n \t\t\t_in.text = \"\"\n \t\telse:\n \t\t\t_in.text = str(history[_at])\n+\n+\n+# --- Auto-completion (scripts/proteas/pt_complete.gd) -------------------------------------------------------------------\n+\n+const COMPLETE := \"res://scripts/proteas/pt_complete.gd\"\n+\n+\n+## The input's completion turned on (here, not in _ready: a console from before it - live reload - gets it too).\n+func _ensure_completion() -> void:\n+\tif _in == null or _in.has_meta(\"completion\"):\n+\t\treturn\n+\t_in.set_meta(\"completion\", true)\n+\t_in.code_completion_enabled = true\n+\t_in.code_completion_prefixes = [\".\"]\n+\t_in.code_completion_requested.connect(_complete)\n+\t_in.text_changed.connect(_maybe_complete)\n+\n+\n+## Whether the completion list is up.\n+func completing() -> bool:\n+\treturn _in != null and _in.has_meta(\"completion\") and not _in.get_code_completion_options().is_empty()\n+\n+\n+## As you type a name (two letters in) or a dot: the list of what fits.\n+func _maybe_complete() -> void:\n+\tvar line := _in.get_line(_in.get_caret_line()).substr(0, _in.get_caret_column())\n+\tvar m := RegEx.create_from_string(\"([A-Za-z_][A-Za-z_0-9]*)$\").search(line)\n+\tif line.ends_with(\".\") or (m and m.get_string(1).length() >= 2 and not m.get_string(1)[0].is_valid_int()):\n+\t\t_in.request_code_completion()\n+\n+\n+## The list filled: what can follow the text before the caret (Game's API and objects, your variables, the engine's).\n+func _complete() -> void:\n+\tvar before := \"\"\n+\tfor i in _in.get_caret_line():\n+\t\tbefore += _in.get_line(i) + \"\\n\"\n+\tbefore += _in.get_line(_in.get_caret_line()).substr(0, _in.get_caret_column())\n+\tvar o: Dictionary = load(COMPLETE).options(before)\n+\tvar kinds := {\"func\": CodeEdit.KIND_FUNCTION, \"var\": CodeEdit.KIND_MEMBER, \"class\": CodeEdit.KIND_CLASS, \"keyword\": CodeEdit.KIND_PLAIN_TEXT}\n+\tfor it in o[\"items\"]:\n+\t\tvar n := str(it[0])\n+\t\t_in.add_code_completion_option(kinds.get(it[1], CodeEdit.KIND_PLAIN_TEXT), n, n + (\"(\" if it[1] == \"func\" else \"\"))\n+\t_in.update_code_completion_options(false)\n \n \n func _shown(v: Variant) -> void:",
+      "added": 43,
+      "removed": 0,
+      "title": "func _key",
+      "note": "+43 -0 lines."
+     }
+    ],
+    "added": 48,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_proteas_console.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console completes names as you type.",
+    "hunks": [
+     {
+      "diff": "@@ -56,3 +56,40 @@ func test_tilde_opens_big_esc_shrinks\n \tGameLog.tab = was_tab\n \thud.queue_free()\n \tawait tree.process_frame\n+\n+\n+## Auto-completion (TODO Proteas 4): after Game. its API and objects, after Game.Player. its members, after a workspace\n+## variable its value's members, with no dot your variables and Game; the console's list filled from it.\n+func test_completion() -> void:\n+\tvar C: GDScript = load(\"res://scripts/proteas/pt_complete.gd\")\n+\tvar names := func(before: String) -> Array: return (C.options(before)[\"items\"] as Array).map(func(i): return i[0])\n+\tcheck(\"credits\" in names.call(\"Game.\") and \"Player\" in names.call(\"Game.\"), \"Game.: its functions and objects\")\n+\tcheck_eq(names.call(\"Game.cr\"), [\"credits\"], \"Game.cr: credits alone\")\n+\tcheck(\"Credits\" in names.call(\"Game.Player.\") and \"Give\" in names.call(\"Game.Player.\"), \"Game.Player.: TPlayer's members\")\n+\tcheck(\"Repair\" in names.call(\"Game.Player.Ship.\"), \"Game.Player.Ship.: TShip's members\")\n+\tvar R: GDScript = load(\"res://scripts/proteas/pt_run.gd\")\n+\tR.env.clear()\n+\tvar r: Dictionary = await R.eval(\"var node = Node3D.new()\")\n+\tcheck(r[\"ok\"], \"a workspace variable (%s)\" % str(r))\n+\tcheck(\"node\" in names.call(\"no\"), \"a workspace variable offered\")\n+\tcheck(\"global_position\" in names.call(\"node.glo\"), \"its value's members (Node3D's)\")\n+\tcheck(\"Game\" in names.call(\"Ga\"), \"Game offered\")\n+\tcheck(names.call(\"Game.say(\\\"Ga\").is_empty(), \"nothing inside a string\")\n+\tif R.env.get(\"node\") is Node:\n+\t\t(R.env[\"node\"] as Node).free()\n+\tR.env.clear()\n+\t# the console fills its list from it\n+\tvar made := await _console()\n+\tvar log: GameLog = made[1]\n+\tlog.open_console()\n+\tawait tree.process_frame\n+\tvar pt: Node = log.find_child(\"ProteasConsole\", true, false)\n+\tvar inp: CodeEdit = pt.get(\"_in\")\n+\tinp.text = \"Game.Pla\"\n+\tinp.set_caret_column(8)\n+\tpt.call(\"_complete\")\n+\tvar opts: Array = inp.get_code_completion_options().map(func(o): return o[\"display_text\"])\n+\tcheck(\"Planet\" in opts and \"Planets\" in opts and \"Player\" in opts, \"the console's list: %s\" % str(opts))\n+\tinp.release_focus()\n+\t(made[0] as Node).queue_free()\n+\tawait tree.process_frame",
+      "added": 37,
+      "removed": 0,
+      "title": "func test_tilde_opens_big_esc_shrinks",
+      "note": "+37 -0 lines."
+     }
+    ],
+    "added": 37,
+    "removed": 0
+   }
+  ]
+ }
+}

@@ -90,13 +90,14 @@ The inspector looks at the running game.
 - From a stop: **Run** (F9) goes on, **Step over** (F8), **Trace into** (Shift+F7), **Run until return** (Shift+F8), **Run to cursor** (Shift+F4 - also starts a run that stops at the caret's line), **Pause** stops a running unit at its next statement, **Program reset** (Ctrl+F2) ends it.
 - Every key can be changed in Settings > Controls ("Talos - Proteas").
 
-## pt-repl | The REPL | keywords: REPL, console, Proteas tab, Enter, history, workspace, variables
+## pt-repl | The REPL | keywords: REPL, console, Proteas tab, Enter, history, workspace, variables, tilde, completion, auto-complete
 
-The console (bottom left in the game) has three tabs: the event log, the loading console and **Proteas**. Click its icon and type GDScript:
+The console (bottom left in the game) has three tabs: the event log, the loading console and **Proteas**. Click its icon, or press **~** (the key under Esc) to open it ready to type - it grows to twice its width and three times its height while you type, and every key is its own - and type GDScript:
 
 - **Enter** runs what you typed; the last line's value, if it's an expression, is printed under it in blue, an error in red. **Shift+Enter** starts a new line.
 - **Up / Down** bring back what you typed before.
 - **Esc** gives the keys back to the game.
+- **Names complete as you type**: after a dot, or two letters into a name, a list shows what fits - Game's functions and objects (`Game.`, `Game.Player.`), your workspace variables and their members, the engine's classes; **Enter** or **Tab** picks one, **Ctrl+Space** asks for the list.
 - A `var` at the top level - `var x := 10` - stays for the runs after it (the workspace): `x * 2` next time still knows x.
 - Blocks work as in a script: `for i in 3:` then the indented lines under it.
 - `Game.show(value)` prints a value here from anywhere - a function run later, a unit.

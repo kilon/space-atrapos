@@ -34,7 +34,7 @@ func _ready() -> void:
 	_in.name = "Input"
 	_in.custom_minimum_size.y = 34
 	_in.placeholder_text = "Proteas"
-	_in.tooltip_text = "Proteas (GDScript), run as you type it: Enter runs it, Shift+Enter a new line, Up / Down what you typed before,\nEsc gives the keys back to the game. A var at the top lasts to the next run; Game.help() lists what Game can do."
+	_in.tooltip_text = "Proteas (GDScript), run as you type it: Enter runs it, Shift+Enter a new line, Up / Down what you typed before,\nEsc gives the keys back to the game. Names complete as you type\n(a list after a dot or two letters: Enter or Tab picks). A var at the top lasts to the next run; Game.help() lists what Game can do."
 	_in.scroll_fit_content_height = true
 	_in.add_theme_font_override("font", NeonTheme.code_font())
 	_in.add_theme_font_size_override("font_size", 14)
@@ -50,6 +50,7 @@ func _ready() -> void:
 
 func focus() -> void:
 	if _in:
+		_ensure_completion()
 		_in.grab_focus()
 
 
@@ -78,6 +79,9 @@ func _key(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed:
 		return
+	_ensure_completion()
+	if completing() and k.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_UP, KEY_DOWN, KEY_TAB, KEY_ESCAPE, KEY_PAGEUP, KEY_PAGEDOWN]:
+		return   # (the completion list's: pick, move through it, close it)
 	if k.keycode == KEY_ESCAPE:
 		_in.release_focus()
 		accept_event()
@@ -100,6 +104,49 @@ func _key(e: InputEvent) -> void:
 			_in.text = ""
 		else:
 			_in.text = str(history[_at])
+
+
+# --- Auto-completion (scripts/proteas/pt_complete.gd) -------------------------------------------------------------------
+
+const COMPLETE := "res://scripts/proteas/pt_complete.gd"
+
+
+## The input's completion turned on (here, not in _ready: a console from before it - live reload - gets it too).
+func _ensure_completion() -> void:
+	if _in == null or _in.has_meta("completion"):
+		return
+	_in.set_meta("completion", true)
+	_in.code_completion_enabled = true
+	_in.code_completion_prefixes = ["."]
+	_in.code_completion_requested.connect(_complete)
+	_in.text_changed.connect(_maybe_complete)
+
+
+## Whether the completion list is up.
+func completing() -> bool:
+	return _in != null and _in.has_meta("completion") and not _in.get_code_completion_options().is_empty()
+
+
+## As you type a name (two letters in) or a dot: the list of what fits.
+func _maybe_complete() -> void:
+	var line := _in.get_line(_in.get_caret_line()).substr(0, _in.get_caret_column())
+	var m := RegEx.create_from_string("([A-Za-z_][A-Za-z_0-9]*)$").search(line)
+	if line.ends_with(".") or (m and m.get_string(1).length() >= 2 and not m.get_string(1)[0].is_valid_int()):
+		_in.request_code_completion()
+
+
+## The list filled: what can follow the text before the caret (Game's API and objects, your variables, the engine's).
+func _complete() -> void:
+	var before := ""
+	for i in _in.get_caret_line():
+		before += _in.get_line(i) + "\n"
+	before += _in.get_line(_in.get_caret_line()).substr(0, _in.get_caret_column())
+	var o: Dictionary = load(COMPLETE).options(before)
+	var kinds := {"func": CodeEdit.KIND_FUNCTION, "var": CodeEdit.KIND_MEMBER, "class": CodeEdit.KIND_CLASS, "keyword": CodeEdit.KIND_PLAIN_TEXT}
+	for it in o["items"]:
+		var n := str(it[0])
+		_in.add_code_completion_option(kinds.get(it[1], CodeEdit.KIND_PLAIN_TEXT), n, n + ("(" if it[1] == "func" else ""))
+	_in.update_code_completion_options(false)
 
 
 func _shown(v: Variant) -> void:

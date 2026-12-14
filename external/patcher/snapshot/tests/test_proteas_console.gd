@@ -56,3 +56,40 @@ func test_tilde_opens_big_esc_shrinks() -> void:
 	GameLog.tab = was_tab
 	hud.queue_free()
 	await tree.process_frame
+
+
+## Auto-completion (TODO Proteas 4): after Game. its API and objects, after Game.Player. its members, after a workspace
+## variable its value's members, with no dot your variables and Game; the console's list filled from it.
+func test_completion() -> void:
+	var C: GDScript = load("res://scripts/proteas/pt_complete.gd")
+	var names := func(before: String) -> Array: return (C.options(before)["items"] as Array).map(func(i): return i[0])
+	check("credits" in names.call("Game.") and "Player" in names.call("Game."), "Game.: its functions and objects")
+	check_eq(names.call("Game.cr"), ["credits"], "Game.cr: credits alone")
+	check("Credits" in names.call("Game.Player.") and "Give" in names.call("Game.Player."), "Game.Player.: TPlayer's members")
+	check("Repair" in names.call("Game.Player.Ship."), "Game.Player.Ship.: TShip's members")
+	var R: GDScript = load("res://scripts/proteas/pt_run.gd")
+	R.env.clear()
+	var r: Dictionary = await R.eval("var node = Node3D.new()")
+	check(r["ok"], "a workspace variable (%s)" % str(r))
+	check("node" in names.call("no"), "a workspace variable offered")
+	check("global_position" in names.call("node.glo"), "its value's members (Node3D's)")
+	check("Game" in names.call("Ga"), "Game offered")
+	check(names.call("Game.say(\"Ga").is_empty(), "nothing inside a string")
+	if R.env.get("node") is Node:
+		(R.env["node"] as Node).free()
+	R.env.clear()
+	# the console fills its list from it
+	var made := await _console()
+	var log: GameLog = made[1]
+	log.open_console()
+	await tree.process_frame
+	var pt: Node = log.find_child("ProteasConsole", true, false)
+	var inp: CodeEdit = pt.get("_in")
+	inp.text = "Game.Pla"
+	inp.set_caret_column(8)
+	pt.call("_complete")
+	var opts: Array = inp.get_code_completion_options().map(func(o): return o["display_text"])
+	check("Planet" in opts and "Planets" in opts and "Player" in opts, "the console's list: %s" % str(opts))
+	inp.release_focus()
+	(made[0] as Node).queue_free()
+	await tree.process_frame
