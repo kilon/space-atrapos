@@ -24,6 +24,7 @@ const MENU_CATS := [
 	["Symmetry", ["Symmetry", "Symmetrize", "Apply mirror", "Proportional editing", "Falloff", "Connected only"]],
 	["Rig", ["T-pose", "Hide weapons", "Show weapons", "Auto-bind", "Bind to bone", "Unbind", "ECurve object from bone", "ECurve objects from"]],
 	["Object", ["Rename", "Hide / show", "Revert"]],
+	["Object view", ["Object: "]],
 	["Asset", ["Edit asset", "Target", "Capture mouse"]],
 	["View", ["Frame", "Front view", "Side view", "Top view", "Perspective / orthographic", "Rendered", "Solid", "Wireframe", "Hide edges", "Show triangles", "Show faces"]],
 ]
@@ -182,6 +183,7 @@ static func groups(ed: Control, at: Vector2) -> Array:
 			_m(ed, "unlock", "Unbind", "", "Lets the ECurve object go of the skeleton: it stays where it's drawn now.", "unbind_part", [], has and (part as Node).has_meta("bound_part")),
 		])
 		gs.append(_actions(ct, ["toolbar", "layers_object"], "object"))
+	gs.append(_object_view_items(ct))
 	gs.append([
 		_m(ed, "m_move_smart", "Smart axis move", "", "Dragging the selection moves it along its own axis the drag goes.", "set_move_mode", ["smart"], str(ed.get("move_mode")) != "smart"),
 		_m(ed, "m_move_persp", "Perspective move", "", "Dragging the selection moves it over the plane you're looking at, snapping to its axes.", "set_move_mode", ["perspective"], str(ed.get("move_mode")) != "perspective"),
@@ -262,6 +264,19 @@ static func _toggle_shown(ed: Control) -> void:
 
 
 ## A viewport shading mode's item (lit when it's the one on); none without a view that has them.
+## Object view's row: the selected ECurve objects drawn as wireframe, solid or rendered - each object its own, whatever
+## the view's shading (object_display.gd); the one they all are lit.
+static func _object_view_items(ct: Object) -> Array:
+	if ct == null or not ct.has_method("set_display") or not ct.has_method("selected_ecos") or (ct.call("selected_ecos") as Array).is_empty():
+		return []
+	var out: Array = []
+	for m in [["m_cv_wire", "wire", "Object: wireframe", "The selected objects drawn as their lines alone, seen through - the rest as the view shows them (lit when they are)."],
+			["m_cv_ol_solid", "solid", "Object: solid", "The selected objects drawn plain white under the lights - their shape alone (lit when they are)."],
+			["visible", "rendered", "Object: rendered", "The selected objects drawn with their materials, as the game shows them (lit when they are)."]]:
+		out.append(_it(m[0], m[2], "", m[3], Callable(ct, "set_display").bind(m[1]), true) + [bool(ct.call("display_is", m[1]))])
+	return out
+
+
 static func _view_mode_item(ed: Control, icon: String, name: String, mode: String, tip: String) -> Array:
 	var v: Object = ed.get("view")
 	if v == null or not v.has_method("set_view_mode"):

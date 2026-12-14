@@ -120,6 +120,8 @@ static func to_json(o: Dictionary) -> Dictionary:
 			out[k] = true
 	if str(o.get("link", "")) != "":
 		out["link"] = str(o["link"])   # (a linked duplicate's group: its members share one shape)
+	if str(o.get("display", "")) != "":
+		out["display"] = str(o["display"])   # (Morpheas's Object view: "solid" / "wire" - the editor's only)
 	return out
 
 
@@ -157,6 +159,8 @@ static func of_json(d: Dictionary) -> Dictionary:
 			o[k] = true
 	if str(d.get("link", "")) != "":
 		o["link"] = str(d["link"])
+	if str(d.get("display", "")) != "":
+		o["display"] = str(d["display"])
 	return o
 
 

@@ -527,72 +527,81 @@ func update_wire() -> void:
 	var pts := PackedVector3Array()
 	var idx := PackedInt32Array()
 	for p: MeshInstance3D in ps:
-		if not p.is_visible_in_tree() or p.mesh == null:
-			continue
-		var xf := p.global_transform
-		# (a converted part's painted copy has its triangles split at colour borders - the wire shows its edges' own)
-		var wm: Mesh = p.mesh.get_meta("paint_of") if p.mesh.has_meta("paint_of") and p.mesh.get_meta("paint_of") is Mesh else p.mesh
-		for si in wm.get_surface_count():
-			if LodKit.prim(wm, si) != Mesh.PRIMITIVE_TRIANGLES:
-				continue
-			var a := wm.surface_get_arrays(si)
-			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
-			# (points welded by place - a shaded mesh splits them at its sharp edges)
-			var weld := {}
-			var wid := PackedInt32Array()
-			wid.resize(vs.size())
-			for i in vs.size():
-				var k := Vector3i((vs[i] * 1e5).round())
-				if not weld.has(k):
-					weld[k] = pts.size()
-					pts.append(xf * vs[i])
-				wid[i] = weld[k]
-			var edges := {}   # "a,b" -> [triangles with it]
-			var tri_n := []
-			var tri_long := []
-			# (an ECurve object's mesh: each grid quad two triangles in a row (ec_mesher._indices) - the side the pair
-			# shares is its diagonal, never drawn: the wire shows the quads (the user, 2026-12-10))
-			var diag := {}
-			if p.has_meta("eco"):
-				for t in range(0, ix.size() - 5, 6):
-					var t0 := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]
-					var t1 := [wid[ix[t + 3]], wid[ix[t + 4]], wid[ix[t + 5]]]
-					var sh: Array = t0.filter(func(x): return x in t1)
-					if sh.size() == 2:
-						diag["%d,%d" % [mini(sh[0], sh[1]), maxi(sh[0], sh[1])]] = true
-			for t in range(0, ix.size(), 3):
-				var tr := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]
-				var n := (pts[tr[2]] - pts[tr[0]]).cross(pts[tr[1]] - pts[tr[0]])
-				tri_n.append(n.normalized() if n.length() > 1e-14 else Vector3.ZERO)
-				var lk := ""
-				var ll := -1.0
-				for j in 3:
-					var x: int = tr[j]
-					var y: int = tr[(j + 1) % 3]
-					var ek := "%d,%d" % [mini(x, y), maxi(x, y)]
-					if not edges.has(ek):
-						edges[ek] = []
-					edges[ek].append(t / 3)
-					var l := pts[x].distance_to(pts[y])
-					if l > ll:
-						ll = l
-						lk = ek
-				tri_long.append(lk)
-			for ek in edges:
-				if diag.has(ek):
-					continue
-				var ts: Array = edges[ek]
-				# (a quad's diagonal - the longest edge of both its flat-together triangles: not drawn; not for an ECurve
-				# object - its diagonals are known exactly, and the guess took real grid sides out)
-				if not p.has_meta("eco") and ts.size() == 2 and tri_long[ts[0]] == ek and tri_long[ts[1]] == ek and (tri_n[ts[0]] as Vector3).dot(tri_n[ts[1]]) > 0.85:
-					continue
-				var ab: PackedStringArray = (ek as String).split(",")
-				idx.append(int(ab[0]))
-				idx.append(int(ab[1]))
+		var pts_idx: Array = _part_wire(p, pts, idx)
+		pts = pts_idx[0]
+		idx = pts_idx[1]
 	_wire_mesh(mi, pts, idx)
 	mi.visible = true
 	view.request()
+
+
+## Part `p`'s mesh lines (its quads' sides - an ECurve object's grid diagonals left out) added to `pts` / `idx` (in the
+## view's space); [pts, idx] back. The wireframe on top's and the per-object Wire display's (object_display.gd).
+func _part_wire(p: MeshInstance3D, pts: PackedVector3Array, idx: PackedInt32Array) -> Array:
+	if not p.is_visible_in_tree() or p.mesh == null:
+		return [pts, idx]
+	var xf := p.global_transform
+	# (a converted part's painted copy has its triangles split at colour borders - the wire shows its edges' own)
+	var wm: Mesh = p.mesh.get_meta("paint_of") if p.mesh.has_meta("paint_of") and p.mesh.get_meta("paint_of") is Mesh else p.mesh
+	for si in wm.get_surface_count():
+		if LodKit.prim(wm, si) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var a := wm.surface_get_arrays(si)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))
+		# (points welded by place - a shaded mesh splits them at its sharp edges)
+		var weld := {}
+		var wid := PackedInt32Array()
+		wid.resize(vs.size())
+		for i in vs.size():
+			var k := Vector3i((vs[i] * 1e5).round())
+			if not weld.has(k):
+				weld[k] = pts.size()
+				pts.append(xf * vs[i])
+			wid[i] = weld[k]
+		var edges := {}   # "a,b" -> [triangles with it]
+		var tri_n := []
+		var tri_long := []
+		# (an ECurve object's mesh: each grid quad two triangles in a row (ec_mesher._indices) - the side the pair
+		# shares is its diagonal, never drawn: the wire shows the quads (the user, 2026-12-10))
+		var diag := {}
+		if p.has_meta("eco"):
+			for t in range(0, ix.size() - 5, 6):
+				var t0 := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]
+				var t1 := [wid[ix[t + 3]], wid[ix[t + 4]], wid[ix[t + 5]]]
+				var sh: Array = t0.filter(func(x): return x in t1)
+				if sh.size() == 2:
+					diag["%d,%d" % [mini(sh[0], sh[1]), maxi(sh[0], sh[1])]] = true
+		for t in range(0, ix.size(), 3):
+			var tr := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]
+			var n := (pts[tr[2]] - pts[tr[0]]).cross(pts[tr[1]] - pts[tr[0]])
+			tri_n.append(n.normalized() if n.length() > 1e-14 else Vector3.ZERO)
+			var lk := ""
+			var ll := -1.0
+			for j in 3:
+				var x: int = tr[j]
+				var y: int = tr[(j + 1) % 3]
+				var ek := "%d,%d" % [mini(x, y), maxi(x, y)]
+				if not edges.has(ek):
+					edges[ek] = []
+				edges[ek].append(t / 3)
+				var l := pts[x].distance_to(pts[y])
+				if l > ll:
+					ll = l
+					lk = ek
+			tri_long.append(lk)
+		for ek in edges:
+			if diag.has(ek):
+				continue
+			var ts: Array = edges[ek]
+			# (a quad's diagonal - the longest edge of both its flat-together triangles: not drawn; not for an ECurve
+			# object - its diagonals are known exactly, and the guess took real grid sides out)
+			if not p.has_meta("eco") and ts.size() == 2 and tri_long[ts[0]] == ek and tri_long[ts[1]] == ek and (tri_n[ts[0]] as Vector3).dot(tri_n[ts[1]]) > 0.85:
+				continue
+			var ab: PackedStringArray = (ek as String).split(",")
+			idx.append(int(ab[0]))
+			idx.append(int(ab[1]))
+	return [pts, idx]
 
 
 ## The wireframe's mesh: lines (a pixel), or - Settings > Editor's "Wireframe width" over a pixel - strips opened out

@@ -545,9 +545,17 @@ static func _mask(q: Variant, hide: bool) -> void:
 	if q == null or not is_instance_valid(q) or not q is VisualInstance3D:
 		return
 	var vi := q as VisualInstance3D
-	if vi.get_instance().is_valid():
-		RenderingServer.instance_set_layer_mask(vi.get_instance(), 0 if hide else vi.layers)
 	vi.set_meta("ec_masked", hide)
+	apply_mask(vi)
+
+
+## The object's own surface drawn or not: hidden under its layer's booleans (ec_masked), or drawn another way by its
+## per-object display (Object view: "solid" - a white copy, "wire" - its lines; object_display.gd sets ec_display).
+static func apply_mask(vi: VisualInstance3D) -> void:
+	if vi == null or not is_instance_valid(vi) or not vi.get_instance().is_valid():
+		return
+	var off := bool(vi.get_meta("ec_masked", false)) or str(vi.get_meta("ec_display", "")) in ["solid", "wire"]
+	RenderingServer.instance_set_layer_mask(vi.get_instance(), 0 if off else vi.layers)
 
 
 # --- Layer weights (shape keys) ----------------------------------------------------------------------

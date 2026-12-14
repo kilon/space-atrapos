@@ -385,6 +385,39 @@ func join_objects() -> bool:
 	return true
 
 
+## Object view: the selected ECurve objects drawn as `mode` - "rendered" (their materials), "solid" (white) or "wire"
+## (their lines) - whatever the view's own shading (object_display.gd). One undo step; saved with them (the editor's only).
+func set_display(mode: String) -> bool:
+	var objs := selected_ecos()
+	if objs.is_empty() or not mode in ["rendered", "solid", "wire"]:
+		return false
+	var changes: Array = []
+	for n: MeshInstance3D in objs:
+		var o := eco_of(n)
+		if str(o.get("display", "rendered") if str(o.get("display", "")) != "" else "rendered") == mode:
+			continue
+		var no := o.duplicate(true)
+		if mode == "rendered":
+			no.erase("display")
+		else:
+			no["display"] = mode
+		var s := sel_of(n) if ec_edit else {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array()}
+		changes.append([n, o, no, s, s])
+	if changes.is_empty():
+		return false
+	commit("Object view: %s" % mode, changes)
+	return true
+
+
+## Whether every selected ECurve object is drawn as `mode` (Object view's buttons lit).
+func display_is(mode: String) -> bool:
+	var objs := selected_ecos()
+	if objs.is_empty():
+		return false
+	var D: GDScript = load("res://scripts/editor/mesh/object_display.gd")
+	return objs.all(func(n): return D.mode_of(n) == mode)
+
+
 ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.
 func revert_generated() -> void:
 	var M: GDScript = load(MECM_PATH)

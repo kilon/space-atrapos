@@ -169,6 +169,47 @@ func test_join_objects() -> void:
 	await _done(ed)
 
 
+## Object view (the right-click menu's row): an object drawn as wireframe (its lines, an overlay), solid (a white copy) or
+## rendered - each object its own, its surface masked meanwhile; one undo step; saved with it; the row lit for the mode.
+func test_object_view_per_object() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	var other := await _add(ed, "box", Vector3(3, 0, 0))
+	ed.select_parts([n])
+	var steps0 := _steps(ed)
+	check(ct.set_display("wire"), "Object: wireframe")
+	for i in 3:
+		await tree.process_frame
+	var holder: Node = ed.view.sv.get_node_or_null("ObjectDisplay")
+	var w: MeshInstance3D = holder.get_node_or_null("Wire") if holder else null
+	check(w != null and w.visible and (w.mesh as ArrayMesh).get_surface_count() == 1, "its lines drawn (an overlay)")
+	check(str(n.get_meta("ec_display", "")) == "wire" and not other.has_meta("ec_display"), "its surface masked - the other object's not")
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	var IO: GDScript = load("res://scripts/world/ecurve/ec_io.gd")
+	check(str(IO.of_json(IO.to_json(ECO_of(n))).get("display", "")) == "wire", "saved with it")
+	var M: GDScript = load("res://scripts/editor/mesh/ec_menu.gd")
+	var row: Array = M._object_view_items(ct)
+	check(row.size() == 3 and bool(row[0][6]) and not bool(row[1][6]), "the menu's Object view row: wireframe lit")
+	check(M.cat("Object: wireframe") == "Object view", "in its own category")
+	ct.set_display("solid")
+	for i in 3:
+		await tree.process_frame
+	holder = ed.view.sv.get_node_or_null("ObjectDisplay")
+	check(holder != null and holder.get_node_or_null("s%d" % n.get_instance_id()) != null, "Object: solid - a white copy")
+	ct.set_display("rendered")
+	for i in 3:
+		await tree.process_frame
+	holder = ed.view.sv.get_node_or_null("ObjectDisplay")
+	check((holder == null or holder.is_queued_for_deletion()) and not n.has_meta("ec_display"), "Object: rendered - as the game draws it")
+	ed.undo()
+	ed.undo()
+	for i in 3:
+		await tree.process_frame
+	check(str(n.get_meta("ec_display", "")) == "wire", "undo twice: wireframe again")
+	await _done(ed)
+
+
 func test_drag_moves_the_selection_one_step() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools

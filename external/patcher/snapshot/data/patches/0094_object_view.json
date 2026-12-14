@@ -1,0 +1,372 @@
+{
+ "id": "0094",
+ "title": "Object view: each object its own shading",
+ "date": "2026-12-14",
+ "summary": "Morpheas's right-click menu has a new Object view row: draw just the selected objects as a wireframe, plain white solid, or fully rendered, whatever shading the rest of the view uses. A wireframe object shows only its quad lines, amber while selected, so you can see and model what's behind or inside it. It stays fully pickable and editable. The choice is undoable, saved with the object, and the row lights the mode the selection is in.",
+ "steps": [
+  {
+   "title": "Object view: each object its own shading",
+   "text": "The right-click menu has an Object view row (Object: wireframe / solid / rendered) whenever ECurve objects are selected: each selected object is drawn that way whatever the view's own shading - wireframe: only its quad lines (the grid's diagonals left out, seen as the Wireframe on top draws them; amber while selected); solid: a plain white copy under the same lights; rendered: its materials, as the game draws it.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: OBJECT VIEW - WIREFRAME, SOLID OR RENDE...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "object_display.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "mesh_editor.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "me_screen.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "8 files changed: ct_ops.gd, ec_menu.gd, object_display.gd, mesh_editor.gd, me_screen.gd, morpheas_ecm.gd, ec_io.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "object_display.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "mesh_editor.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "me_screen.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "8 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "8 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -385,6 +385,39 @@ func join_objects\n \treturn true\n \n \n+## Object view: the selected ECurve objects drawn as `mode` - \"rendered\" (their materials), \"solid\" (white) or \"wire\"\n+## (their lines) - whatever the view's own shading (object_display.gd). One undo step; saved with them (the editor's only).\n+func set_display(mode: String) -> bool:\n+\tvar objs := selected_ecos()\n+\tif objs.is_empty() or not mode in [\"rendered\", \"solid\", \"wire\"]:\n+\t\treturn false\n+\tvar changes: Array = []\n+\tfor n: MeshInstance3D in objs:\n+\t\tvar o := eco_of(n)\n+\t\tif str(o.get(\"display\", \"rendered\") if str(o.get(\"display\", \"\")) != \"\" else \"rendered\") == mode:\n+\t\t\tcontinue\n+\t\tvar no := o.duplicate(true)\n+\t\tif mode == \"rendered\":\n+\t\t\tno.erase(\"display\")\n+\t\telse:\n+\t\t\tno[\"display\"] = mode\n+\t\tvar s := sel_of(n) if ec_edit else {\"p\": PackedInt32Array(), \"e\": [], \"f\": PackedInt32Array()}\n+\t\tchanges.append([n, o, no, s, s])\n+\tif changes.is_empty():\n+\t\treturn false\n+\tcommit(\"Object view: %s\" % mode, changes)\n+\treturn true\n+\n+\n+## Whether every selected ECurve object is drawn as `mode` (Object view's buttons lit).\n+func display_is(mode: String) -> bool:\n+\tvar objs := selected_ecos()\n+\tif objs.is_empty():\n+\t\treturn false\n+\tvar D: GDScript = load(\"res://scripts/editor/mesh/object_display.gd\")\n+\treturn objs.all(func(n): return D.mode_of(n) == mode)\n+\n+\n ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.\n func revert_generated() -> void:\n \tvar M: GDScript = load(MECM_PATH)",
+      "added": 33,
+      "removed": 0,
+      "title": "func join_objects",
+      "note": "+33 -0 lines."
+     }
+    ],
+    "added": 33,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -24,6 +24,7 @@ ## Merge & delete's order \n \t[\"Symmetry\", [\"Symmetry\", \"Symmetrize\", \"Apply mirror\", \"Proportional editing\", \"Falloff\", \"Connected only\"]],\n \t[\"Rig\", [\"T-pose\", \"Hide weapons\", \"Show weapons\", \"Auto-bind\", \"Bind to bone\", \"Unbind\", \"ECurve object from bone\", \"ECurve objects from\"]],\n \t[\"Object\", [\"Rename\", \"Hide / show\", \"Revert\"]],\n+\t[\"Object view\", [\"Object: \"]],\n \t[\"Asset\", [\"Edit asset\", \"Target\", \"Capture mouse\"]],\n \t[\"View\", [\"Frame\", \"Front view\", \"Side view\", \"Top view\", \"Perspective / orthographic\", \"Rendered\", \"Solid\", \"Wireframe\", \"Hide edges\", \"Show triangles\", \"Show faces\"]],\n ]",
+      "added": 1,
+      "removed": 0,
+      "title": "## Merge & delete's order",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -182,6 +183,7 @@ static func groups\n \t\t\t_m(ed, \"unlock\", \"Unbind\", \"\", \"Lets the ECurve object go of the skeleton: it stays where it's drawn now.\", \"unbind_part\", [], has and (part as Node).has_meta(\"bound_part\")),\n \t\t])\n \t\tgs.append(_actions(ct, [\"toolbar\", \"layers_object\"], \"object\"))\n+\tgs.append(_object_view_items(ct))\n \tgs.append([\n \t\t_m(ed, \"m_move_smart\", \"Smart axis move\", \"\", \"Dragging the selection moves it along its own axis the drag goes.\", \"set_move_mode\", [\"smart\"], str(ed.get(\"move_mode\")) != \"smart\"),\n \t\t_m(ed, \"m_move_persp\", \"Perspective move\", \"\", \"Dragging the selection moves it over the plane you're looking at, snapping to its axes.\", \"set_move_mode\", [\"perspective\"], str(ed.get(\"move_mode\")) != \"perspective\"),",
+      "added": 1,
+      "removed": 0,
+      "title": "static func groups",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -262,6 +264,19 @@ static func _toggle_shown\n \n \n ## A viewport shading mode's item (lit when it's the one on); none without a view that has them.\n+## Object view's row: the selected ECurve objects drawn as wireframe, solid or rendered - each object its own, whatever\n+## the view's shading (object_display.gd); the one they all are lit.\n+static func _object_view_items(ct: Object) -> Array:\n+\tif ct == null or not ct.has_method(\"set_display\") or not ct.has_method(\"selected_ecos\") or (ct.call(\"selected_ecos\") as Array).is_empty():\n+\t\treturn []\n+\tvar out: Array = []\n+\tfor m in [[\"m_cv_wire\", \"wire\", \"Object: wireframe\", \"The selected objects drawn as their lines alone, seen through - the rest as the view shows them (lit when they are).\"],\n+\t\t\t[\"m_cv_ol_solid\", \"solid\", \"Object: solid\", \"The selected objects drawn plain white under the lights - their shape alone (lit when they are).\"],\n+\t\t\t[\"visible\", \"rendered\", \"Object: rendered\", \"The selected objects drawn with their materials, as the game shows them (lit when they are).\"]]:\n+\t\tout.append(_it(m[0], m[2], \"\", m[3], Callable(ct, \"set_display\").bind(m[1]), true) + [bool(ct.call(\"display_is\", m[1]))])\n+\treturn out\n+\n+\n static func _view_mode_item(ed: Control, icon: String, name: String, mode: String, tip: String) -> Array:\n \tvar v: Object = ed.get(\"view\")\n \tif v == null or not v.has_method(\"set_view_mode\"):",
+      "added": 13,
+      "removed": 0,
+      "title": "static func _toggle_shown",
+      "note": "+13 -0 lines."
+     }
+    ],
+    "added": 15,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/object_display.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,122 @@ \n+extends RefCounted\n+## Object view (the right-click menu's row - Blender's per-object \"Display as\"): how each ECurve object is drawn in the\n+## viewport, whatever the view's own shading - its ECO's \"display\": \"\" rendered (its materials; the default), \"solid\"\n+## (a plain white copy, under the same lights), \"wire\" (only its quad lines, seen through; its \"wire_color\" when it has\n+## one, the selected ones amber). Editor only: the game draws every object rendered. The object itself stays where it\n+## is (picked, selected, edited as ever) - only its surface is masked (morpheas_ecm.gd apply_mask).\n+## Each frame, cheap: rebuilt only when what it draws changed (a signature). No class name (live reload):\n+## `load(\"res://scripts/editor/mesh/object_display.gd\").update(ed)`.\n+\n+const MECM_PATH := \"res://scripts/editor/morpheas/morpheas_ecm.gd\"\n+const MODES := [\"rendered\", \"solid\", \"wire\"]\n+const WIRE := Color(0.9, 0.92, 1.0)\n+const WIRE_SELECTED := Color(1.0, 0.62, 0.2)\n+\n+\n+## An object's display (\"rendered\" / \"solid\" / \"wire\").\n+static func mode_of(n: Node) -> String:\n+\tvar o: Variant = n.get_meta(\"eco\", {}) if n != null and is_instance_valid(n) else {}\n+\tvar d := str((o as Dictionary).get(\"display\", \"\")) if o is Dictionary else \"\"\n+\treturn d if d in MODES else \"rendered\"\n+\n+\n+## Its wire colour (the default when it has none).\n+static func wire_color_of(n: Node) -> Color:\n+\tvar o: Variant = n.get_meta(\"eco\", {}) if n != null and is_instance_valid(n) else {}\n+\tvar c: Variant = (o as Dictionary).get(\"wire_color\") if o is Dictionary else null\n+\tif c is Color:\n+\t\treturn c\n+\tif c is String and Color.html_is_valid(c):\n+\t\treturn Color.html(c)\n+\treturn WIRE\n+\n+\n+static func update(ed: Node) -> void:\n+\tif ed == null or not is_instance_valid(ed) or ed.get(\"view\") == null or ed.get(\"model\") == null:\n+\t\treturn\n+\tvar view: Node = ed.get(\"view\")\n+\tvar sv: Node = view.get(\"sv\")\n+\tif sv == null:\n+\t\treturn\n+\tvar holder := sv.get_node_or_null(\"ObjectDisplay\") as Node3D\n+\tvar parts: Array = ed.call(\"parts\") if ed.has_method(\"parts\") else []\n+\tvar sel: Array = ed.call(\"selected_parts\") if ed.has_method(\"selected_parts\") else []\n+\tvar shown: Array = []   # [part, mode]\n+\tvar sig_parts: Array = []\n+\tfor p in parts:\n+\t\tif not (p is MeshInstance3D) or not p.has_meta(\"eco\"):\n+\t\t\tcontinue\n+\t\tvar m := mode_of(p)\n+\t\tvar was := str(p.get_meta(\"ec_display\", \"\"))\n+\t\tvar want := \"\" if m == \"rendered\" else m\n+\t\tif was != want:\n+\t\t\tif want == \"\":\n+\t\t\t\tp.remove_meta(\"ec_display\")\n+\t\t\telse:\n+\t\t\t\tp.set_meta(\"ec_display\", want)\n+\t\t\tload(MECM_PATH).apply_mask(p)\n+\t\tif want != \"\" and (p as Node3D).is_visible_in_tree() and (p as MeshInstance3D).mesh != null:\n+\t\t\tshown.append([p, want])\n+\t\t\tsig_parts.append([p.get_instance_id(), want, (p as MeshInstance3D).mesh.get_instance_id(), (p as Node3D).global_transform,\n+\t\t\t\twire_color_of(p), p in sel, (p as MeshInstance3D).material_overlay])\n+\tif shown.is_empty():\n+\t\tif holder:\n+\t\t\tholder.queue_free()\n+\t\t\tholder.name = \"ObjectDisplayGone\"\n+\t\t\tview.call(\"request\")\n+\t\treturn\n+\tvar sig := hash(sig_parts)\n+\tif holder and int(holder.get_meta(\"sig\", 0)) == sig:\n+\t\treturn\n+\tif holder == null:\n+\t\tholder = Node3D.new()\n+\t\tholder.name = \"ObjectDisplay\"\n+\t\tsv.add_child(holder)\n+\tholder.set_meta(\"sig\", sig)\n+\t# solid: a white copy each (sharing the mesh; the selection's outline kept)\n+\tvar mat: StandardMaterial3D = holder.get_meta(\"mat\") if holder.has_meta(\"mat\") else null\n+\tif mat == null:\n+\t\tmat = StandardMaterial3D.new()\n+\t\tmat.albedo_color = Color(0.78, 0.78, 0.8)\n+\t\tmat.roughness = 0.65\n+\t\tmat.cull_mode = BaseMaterial3D.CULL_DISABLED\n+\t\tholder.set_meta(\"mat\", mat)\n+\tvar keep := {\"Wire\": true}\n+\tvar pts := PackedVector3Array()\n+\tvar idx := PackedInt32Array()\n+\tvar col := PackedColorArray()\n+\tfor it in shown:\n+\t\tvar p: MeshInstance3D = it[0]\n+\t\tif it[1] == \"solid\":\n+\t\t\tvar k := \"s%d\" % p.get_instance_id()\n+\t\t\tkeep[k] = true\n+\t\t\tvar c := holder.get_node_or_null(k) as MeshInstance3D\n+\t\t\tif c == null:\n+\t\t\t\tc = MeshInstance3D.new()\n+\t\t\t\tc.name = k\n+\t\t\t\tc.material_override = mat\n+\t\t\t\tholder.add_child(c)\n+\t\t\tc.layers = p.layers\n+\t\t\tc.mesh = p.mesh\n+\t\t\tc.global_transform = p.global_transform\n+\t\t\tc.material_overlay = p.material_overlay\n+\t\telif ed.has_method(\"_part_wire\"):\n+\t\t\tvar n0 := pts.size()\n+\t\t\tvar r: Array = ed.call(\"_part_wire\", p, pts, idx)\n+\t\t\tpts = r[0]\n+\t\t\tidx = r[1]\n+\t\t\tvar tint := WIRE_SELECTED if p in sel else wire_color_of(p)\n+\t\t\tfor i in pts.size() - n0:\n+\t\t\t\tcol.append(tint)\n+\tfor c in holder.get_children():\n+\t\tif not keep.has(str(c.name)):\n+\t\t\tc.queue_free()\n+\tvar w := holder.get_node_or_null(\"Wire\") as MeshInstance3D\n+\tif w == null:\n+\t\tw = view.call(\"_overlay\", Color(1, 1, 1, 0.95), 0.0, true, 2)\n+\t\tw.name = \"Wire\"\n+\t\tw.get_parent().remove_child(w)\n+\t\tholder.add_child(w)\n+\tview.call(\"_surface\", w.mesh as ArrayMesh, Mesh.PRIMITIVE_LINES, pts, idx, col)\n+\tw.visible = not idx.is_empty()\n+\tview.call(\"request\")",
+      "added": 122,
+      "removed": 0,
+      "title": "Lines 1,122",
+      "note": "+122 -0 lines."
+     }
+    ],
+    "added": 122,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh_editor.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -123,6 +123,7 @@ func _process\n \t\tview.hook_cursor()   # (a view made before a live reload: given what it's missing)\n \tif wire_on() or has_meta(\"wire_mi\"):\n \t\tupdate_wire()\n+\tload(\"res://scripts/editor/mesh/object_display.gd\").update(self)   # (Object view: each ECurve object's own display)\n \tif _tpose_task >= 0 and WorkerThreadPool.is_task_completed(_tpose_task):\n \t\tWorkerThreadPool.wait_for_task_completion(_tpose_task)\n \t\t_tpose_task = -1",
+      "added": 1,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_screen.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -527,72 +527,81 @@ func update_wire\n \tvar pts := PackedVector3Array()\n \tvar idx := PackedInt32Array()\n \tfor p: MeshInstance3D in ps:\n-\t\tif not p.is_visible_in_tree() or p.mesh == null:\n-\t\t\tcontinue\n-\t\tvar xf := p.global_transform\n-\t\t# (a converted part's painted copy has its triangles split at colour borders - the wire shows its edges' own)\n-\t\tvar wm: Mesh = p.mesh.get_meta(\"paint_of\") if p.mesh.has_meta(\"paint_of\") and p.mesh.get_meta(\"paint_of\") is Mesh else p.mesh\n-\t\tfor si in wm.get_surface_count():\n-\t\t\tif LodKit.prim(wm, si) != Mesh.PRIMITIVE_TRIANGLES:\n-\t\t\t\tcontinue\n-\t\t\tvar a := wm.surface_get_arrays(si)\n-\t\t\tvar vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]\n-\t\t\tvar ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))\n-\t\t\t# (points welded by place - a shaded mesh splits them at its sharp edges)\n-\t\t\tvar weld := {}\n-\t\t\tvar wid := PackedInt32Array()\n-\t\t\twid.resize(vs.size())\n-\t\t\tfor i in vs.size():\n-\t\t\t\tvar k := Vector3i((vs[i] * 1e5).round())\n-\t\t\t\tif not weld.has(k):\n-\t\t\t\t\tweld[k] = pts.size()\n-\t\t\t\t\tpts.append(xf * vs[i])\n-\t\t\t\twid[i] = weld[k]\n-\t\t\tvar edges := {}   # \"a,b\" -> [triangles with it]\n-\t\t\tvar tri_n := []\n-\t\t\tvar tri_long := []\n-\t\t\t# (an ECurve object's mesh: each grid quad two triangles in a row (ec_mesher._indices) - the side the pair\n-\t\t\t# shares is its diagonal, never drawn: the wire shows the quads (the user, 2026-12-10))\n-\t\t\tvar diag := {}\n-\t\t\tif p.has_meta(\"eco\"):\n-\t\t\t\tfor t in range(0, ix.size() - 5, 6):\n-\t\t\t\t\tvar t0 := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]\n-\t\t\t\t\tvar t1 := [wid[ix[t + 3]], wid[ix[t + 4]], wid[ix[t + 5]]]\n-\t\t\t\t\tvar sh: Array = t0.filter(func(x): return x in t1)\n-\t\t\t\t\tif sh.size() == 2:\n-\t\t\t\t\t\tdiag[\"%d,%d\" % [mini(sh[0], sh[1]), maxi(sh[0], sh[1])]] = true\n-\t\t\tfor t in range(0, ix.size(), 3):\n-\t\t\t\tvar tr := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]\n-\t\t\t\tvar n := (pts[tr[2]] - pts[tr[0]]).cross(pts[tr[1]] - pts[tr[0]])\n-\t\t\t\ttri_n.append(n.normalized() if n.length() > 1e-14 else Vector3.ZERO)\n-\t\t\t\tvar lk := \"\"\n-\t\t\t\tvar ll := -1.0\n-\t\t\t\tfor j in 3:\n-\t\t\t\t\tvar x: int = tr[j]\n-\t\t\t\t\tvar y: int = tr[(j + 1) % 3]\n-\t\t\t\t\tvar ek := \"%d,%d\" % [mini(x, y), maxi(x, y)]\n-\t\t\t\t\tif not edges.has(ek):\n-\t\t\t\t\t\tedges[ek] = []\n-\t\t\t\t\tedges[ek].append(t / 3)\n-\t\t\t\t\tvar l := pts[x].distance_to(pts[y])\n-\t\t\t\t\tif l > ll:\n-\t\t\t\t\t\tll = l\n-\t\t\t\t\t\tlk = ek\n-\t\t\t\ttri_long.append(lk)\n-\t\t\tfor ek in edges:\n-\t\t\t\tif diag.has(ek):\n-\t\t\t\t\tcontinue\n-\t\t\t\tvar ts: Array = edges[ek]\n-\t\t\t\t# (a quad's diagonal - the longest edge of both its flat-together triangles: not drawn; not for an ECurve\n-\t\t\t\t# object - its diagonals are known exactly, and the guess took real grid sides out)\n-\t\t\t\tif not p.has_meta(\"eco\") and ts.size() == 2 and tri_long[ts[0]] == ek and tri_long[ts[1]] == ek and (tri_n[ts[0]] as Vector3).dot(tri_n[ts[1]]) > 0.85:\n-\t\t\t\t\tcontinue\n-\t\t\t\tvar ab: PackedStringArray = (ek as String).split(\",\")\n-\t\t\t\tidx.append(int(ab[0]))\n-\t\t\t\tidx.append(int(ab[1]))\n+\t\tvar pts_idx: Array = _part_wire(p, pts, idx)\n+\t\tpts = pts_idx[0]\n+\t\tidx = pts_idx[1]\n \t_wire_mesh(mi, pts, idx)\n \tmi.visible = true\n \tview.request()\n+\n+\n+## Part `p`'s mesh lines (its quads' sides - an ECurve object's grid diagonals left out) added to `pts` / `idx` (in the\n+## view's space); [pts, idx] back. The wireframe on top's and the per-object Wire display's (object_display.gd).\n+func _part_wire(p: MeshInstance3D, pts: PackedVector3Array, idx: PackedInt32Array) -> Array:\n+\tif not p.is_visible_in_tree() or p.mesh == null:\n+\t\treturn [pts, idx]\n+\tvar xf := p.global_transform\n+\t# (a converted part's painted copy has its triangles split at colour borders - the wire shows its edges' own)\n+\tvar wm: Mesh = p.mesh.get_meta(\"paint_of\") if p.mesh.has_meta(\"paint_of\") and p.mesh.get_meta(\"paint_of\") is Mesh else p.mesh\n+\tfor si in wm.get_surface_count():\n+\t\tif LodKit.prim(wm, si) != Mesh.PRIMITIVE_TRIANGLES:\n+\t\t\tcontinue\n+\t\tvar a := wm.surface_get_arrays(si)\n+\t\tvar vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]\n+\t\tvar ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(vs.size()))\n+\t\t# (points welded by place - a shaded mesh splits them at its sharp edges)\n+\t\tvar weld := {}\n+\t\tvar wid := PackedInt32Array()\n+\t\twid.resize(vs.size())\n+\t\tfor i in vs.size():\n+\t\t\tvar k := Vector3i((vs[i] * 1e5).round())\n+\t\t\tif not weld.has(k):\n+\t\t\t\tweld[k] = pts.size()\n+\t\t\t\tpts.append(xf * vs[i])\n+\t\t\twid[i] = weld[k]\n+\t\tvar edges := {}   # \"a,b\" -> [triangles with it]\n+\t\tvar tri_n := []\n+\t\tvar tri_long := []\n+\t\t# (an ECurve object's mesh: each grid quad two triangles in a row (ec_mesher._indices) - the side the pair\n+\t\t# shares is its diagonal, never drawn: the wire shows the quads (the user, 2026-12-10))\n+\t\tvar diag := {}\n+\t\tif p.has_meta(\"eco\"):\n+\t\t\tfor t in range(0, ix.size() - 5, 6):\n+\t\t\t\tvar t0 := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]\n+\t\t\t\tvar t1 := [wid[ix[t + 3]], wid[ix[t + 4]], wid[ix[t + 5]]]\n+\t\t\t\tvar sh: Array = t0.filter(func(x): return x in t1)\n+\t\t\t\tif sh.size() == 2:\n+\t\t\t\t\tdiag[\"%d,%d\" % [mini(sh[0], sh[1]), maxi(sh[0], sh[1])]] = true\n+\t\tfor t in range(0, ix.size(), 3):\n+\t\t\tvar tr := [wid[ix[t]], wid[ix[t + 1]], wid[ix[t + 2]]]\n+\t\t\tvar n := (pts[tr[2]] - pts[tr[0]]).cross(pts[tr[1]] - pts[tr[0]])\n+\t\t\ttri_n.append(n.normalized() if n.length() > 1e-14 else Vector3.ZERO)\n+\t\t\tvar lk := \"\"\n+\t\t\tvar ll := -1.0\n+\t\t\tfor j in 3:\n+\t\t\t\tvar x: int = tr[j]\n+\t\t\t\tvar y: int = tr[(j + 1) % 3]\n+\t\t\t\tvar ek := \"%d,%d\" % [mini(x, y), maxi(x, y)]\n+\t\t\t\tif not edges.has(ek):\n+\t\t\t\t\tedges[ek] = []\n+\t\t\t\tedges[ek].append(t / 3)\n+\t\t\t\tvar l := pts[x].distance_to(pts[y])\n+\t\t\t\tif l > ll:\n+\t\t\t\t\tll = l\n+\t\t\t\t\tlk = ek\n+\t\t\ttri_long.append(lk)\n+\t\tfor ek in edges:\n+\t\t\tif diag.has(ek):\n+\t\t\t\tcontinue\n+\t\t\tvar ts: Array = edges[ek]\n+\t\t\t# (a quad's diagonal - the longest edge of both its flat-together triangles: not drawn; not for an ECurve\n+\t\t\t# object - its diagonals are known exactly, and the guess took real grid sides out)\n+\t\t\tif not p.has_meta(\"eco\") and ts.size() == 2 and tri_long[ts[0]] == ek and tri_long[ts[1]] == ek and (tri_n[ts[0]] as Vector3).dot(tri_n[ts[1]]) > 0.85:\n+\t\t\t\tcontinue\n+\t\t\tvar ab: PackedStringArray = (ek as String).split(\",\")\n+\t\t\tidx.append(int(ab[0]))\n+\t\t\tidx.append(int(ab[1]))\n+\treturn [pts, idx]\n \n \n ## The wireframe's mesh: lines (a pixel), or - Settings > Editor's \"Wireframe width\" over a pixel - strips opened out",
+      "added": 72,
+      "removed": 63,
+      "title": "func update_wire",
+      "note": "+72 -63 lines."
+     }
+    ],
+    "added": 72,
+    "removed": 63
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -545,9 +545,17 @@ static func _mask\n \tif q == null or not is_instance_valid(q) or not q is VisualInstance3D:\n \t\treturn\n \tvar vi := q as VisualInstance3D\n-\tif vi.get_instance().is_valid():\n-\t\tRenderingServer.instance_set_layer_mask(vi.get_instance(), 0 if hide else vi.layers)\n \tvi.set_meta(\"ec_masked\", hide)\n+\tapply_mask(vi)\n+\n+\n+## The object's own surface drawn or not: hidden under its layer's booleans (ec_masked), or drawn another way by its\n+## per-object display (Object view: \"solid\" - a white copy, \"wire\" - its lines; object_display.gd sets ec_display).\n+static func apply_mask(vi: VisualInstance3D) -> void:\n+\tif vi == null or not is_instance_valid(vi) or not vi.get_instance().is_valid():\n+\t\treturn\n+\tvar off := bool(vi.get_meta(\"ec_masked\", false)) or str(vi.get_meta(\"ec_display\", \"\")) in [\"solid\", \"wire\"]\n+\tRenderingServer.instance_set_layer_mask(vi.get_instance(), 0 if off else vi.layers)\n \n \n # --- Layer weights (shape keys) ----------------------------------------------------------------------",
+      "added": 10,
+      "removed": 2,
+      "title": "static func _mask",
+      "note": "+10 -2 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/ecurve/ec_io.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -120,6 +120,8 @@ static func to_json\n \t\t\tout[k] = true\n \tif str(o.get(\"link\", \"\")) != \"\":\n \t\tout[\"link\"] = str(o[\"link\"])   # (a linked duplicate's group: its members share one shape)\n+\tif str(o.get(\"display\", \"\")) != \"\":\n+\t\tout[\"display\"] = str(o[\"display\"])   # (Morpheas's Object view: \"solid\" / \"wire\" - the editor's only)\n \treturn out\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func to_json",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -157,6 +159,8 @@ static func of_json\n \t\t\to[k] = true\n \tif str(d.get(\"link\", \"\")) != \"\":\n \t\to[\"link\"] = str(d[\"link\"])\n+\tif str(d.get(\"display\", \"\")) != \"\":\n+\t\to[\"display\"] = str(d[\"display\"])\n \treturn o\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func of_json",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Object view - wireframe, solid or rendered per object.",
+    "hunks": [
+     {
+      "diff": "@@ -166,6 +166,47 @@ func test_join_objects\n \tcheck(b.is_inside_tree() and ECO.face_count(ECO_of(a)) == 6, \"undo: two boxes again\")\n \ted.select_parts([a])\n \tcheck(not ct.join_objects(), \"one object: nothing to join\")\n+\tawait _done(ed)\n+\n+\n+## Object view (the right-click menu's row): an object drawn as wireframe (its lines, an overlay), solid (a white copy) or\n+## rendered - each object its own, its surface masked meanwhile; one undo step; saved with it; the row lit for the mode.\n+func test_object_view_per_object() -> void:\n+\tvar ed := await _editor()\n+\tvar ct = ed.curve_tools\n+\tvar n := await _add(ed, \"box\")\n+\tvar other := await _add(ed, \"box\", Vector3(3, 0, 0))\n+\ted.select_parts([n])\n+\tvar steps0 := _steps(ed)\n+\tcheck(ct.set_display(\"wire\"), \"Object: wireframe\")\n+\tfor i in 3:\n+\t\tawait tree.process_frame\n+\tvar holder: Node = ed.view.sv.get_node_or_null(\"ObjectDisplay\")\n+\tvar w: MeshInstance3D = holder.get_node_or_null(\"Wire\") if holder else null\n+\tcheck(w != null and w.visible and (w.mesh as ArrayMesh).get_surface_count() == 1, \"its lines drawn (an overlay)\")\n+\tcheck(str(n.get_meta(\"ec_display\", \"\")) == \"wire\" and not other.has_meta(\"ec_display\"), \"its surface masked - the other object's not\")\n+\tcheck_eq(_steps(ed), steps0 + 1, \"one undo step\")\n+\tvar IO: GDScript = load(\"res://scripts/world/ecurve/ec_io.gd\")\n+\tcheck(str(IO.of_json(IO.to_json(ECO_of(n))).get(\"display\", \"\")) == \"wire\", \"saved with it\")\n+\tvar M: GDScript = load(\"res://scripts/editor/mesh/ec_menu.gd\")\n+\tvar row: Array = M._object_view_items(ct)\n+\tcheck(row.size() == 3 and bool(row[0][6]) and not bool(row[1][6]), \"the menu's Object view row: wireframe lit\")\n+\tcheck(M.cat(\"Object: wireframe\") == \"Object view\", \"in its own category\")\n+\tct.set_display(\"solid\")\n+\tfor i in 3:\n+\t\tawait tree.process_frame\n+\tholder = ed.view.sv.get_node_or_null(\"ObjectDisplay\")\n+\tcheck(holder != null and holder.get_node_or_null(\"s%d\" % n.get_instance_id()) != null, \"Object: solid - a white copy\")\n+\tct.set_display(\"rendered\")\n+\tfor i in 3:\n+\t\tawait tree.process_frame\n+\tholder = ed.view.sv.get_node_or_null(\"ObjectDisplay\")\n+\tcheck((holder == null or holder.is_queued_for_deletion()) and not n.has_meta(\"ec_display\"), \"Object: rendered - as the game draws it\")\n+\ted.undo()\n+\ted.undo()\n+\tfor i in 3:\n+\t\tawait tree.process_frame\n+\tcheck(str(n.get_meta(\"ec_display\", \"\")) == \"wire\", \"undo twice: wireframe again\")\n \tawait _done(ed)\n \n ",
+      "added": 41,
+      "removed": 0,
+      "title": "func test_join_objects",
+      "note": "+41 -0 lines."
+     }
+    ],
+    "added": 41,
+    "removed": 0
+   }
+  ]
+ }
+}
