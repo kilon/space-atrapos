@@ -29,7 +29,7 @@ const TOOLS := [
 	["anim", "Animation", "anim", "{key:talos_anim}", "The animation editor: a character's clips on a timeline - pose its bones, key them,\nmake new clips. Saves into the game."],
 	["fx", "Effects", "effects", "{key:talos_fx}", "The effects editor: the game's particle effects (explosions, dust, sparks, impacts) - their emitters,\ncolours over life, sizes, speeds - played as you change them. Saves into the game."],
 	"",
-	["proteas", "Proteas", "proteas", "{key:talos_proteas}", "Proteas: the game's code in Proteas, a Smalltalk that compiles to GDScript line for line - every script\nshown in it (GDScript a button away), new ones as .cpc files, run and debugged in the game\n(breakpoints, steps, the stack). Saves into the game and reloads it live."],
+	["proteas", "Proteas", "proteas", "{key:talos_proteas}", "Proteas: the game's code - an IDE for Proteas, the game's own GDScript: a project manager, the\nstructure of each unit, tabbed editors with code insight, the Object Inspector over the running\ngame, run and debug (breakpoints, steps, the stack). Saves into the game and reloads it live."],
 ]
 ## The pages the talos_* actions Ctrl+1... go to (by default): Morpheas, Animation, Effects.
 const PAGES := ["morpheas", "anim", "fx", "proteas"]

@@ -1,7 +1,7 @@
 extends VBoxContainer
-## The console's third tab: Proteas's REPL (the game's own Smalltalk - the Archive's Proteas book). Type statements
-## below, Enter runs them (Shift+Enter: a new line; Up / Down: what you typed before) - their value printed under them;
-## `| x := 1 |` at the top keeps x for the lines after; Game is the game (Game help lists it all). Esc gives the keys
+## The console's third tab: Proteas's REPL (Proteas is the game's own GDScript - the Archive's Proteas book). Type GDScript
+## below, Enter runs it (Shift+Enter: a new line; Up / Down: what you typed before) - the last expression's value printed
+## under it; a `var x := 1` at the top keeps x for the lines after; Game is the game (Game.help() lists it all). Esc gives the keys
 ## back to the game. No class_name (made by GameLog by path: live reload).
 
 const RUN := "res://scripts/proteas/pt_run.gd"
@@ -34,7 +34,7 @@ func _ready() -> void:
 	_in.name = "Input"
 	_in.custom_minimum_size.y = 34
 	_in.placeholder_text = "Proteas"
-	_in.tooltip_text = "Proteas, run as you type it: Enter runs it, Shift+Enter a new line, Up / Down what you typed before,\nEsc gives the keys back to the game. Game help lists what Game can do."
+	_in.tooltip_text = "Proteas (GDScript), run as you type it: Enter runs it, Shift+Enter a new line, Up / Down what you typed before,\nEsc gives the keys back to the game. A var at the top lasts to the next run; Game.help() lists what Game can do."
 	_in.scroll_fit_content_height = true
 	_in.add_theme_font_override("font", NeonTheme.code_font())
 	_in.add_theme_font_size_override("font_size", 14)
@@ -42,7 +42,7 @@ func _ready() -> void:
 	_in.gui_input.connect(_key)
 	add_child(_in)
 	if lines.is_empty():
-		lines.append("[color=#c89060]Proteas - the game's Smalltalk. Try: Game credits   Game say: 'hello'   Game help[/color]")
+		lines.append("[color=#c89060]Proteas - the game's GDScript. Try: Game.credits()   Game.say(\"hello\")   var n := 5   Game.help()[/color]")
 	_out.append_text("\n".join(lines))
 
 
@@ -118,6 +118,6 @@ func run(code: String) -> void:
 
 static func _show(v: Variant) -> String:
 	if v is String:
-		return "'" + v + "'"
+		return "\"" + v + "\""
 	var t := str(v)
 	return t.substr(0, 2000) + ("…" if t.length() > 2000 else "")

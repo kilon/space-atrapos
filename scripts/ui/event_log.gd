@@ -192,7 +192,7 @@ func _proteas_page() -> Control:
 	b.toggle_mode = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(30, 24)
-	EditorIcons.dress_tab(b, "proteas", EditorIcons.tip("Proteas", "", "The REPL: the game's own Smalltalk, run as you type it (Enter). Game help\nlists what Game can do; the Archive's Proteas book teaches the language."))
+	EditorIcons.dress_tab(b, "proteas", EditorIcons.tip("Proteas", "", "The REPL: Proteas, the game's own GDScript, run as you type it (Enter). Game.help()\nlists what Game can do; the Archive's Proteas book teaches the language."))
 	for c in ["icon_normal_color", "icon_pressed_color", "icon_hover_color", "icon_hover_pressed_color", "icon_focus_color"]:
 		b.add_theme_color_override(c, Color.WHITE)
 	var on := NeonTheme.box(Color(NeonTheme.CYAN, 0.6), Color(NeonTheme.CYAN, 0.16), 1, 4, 4)

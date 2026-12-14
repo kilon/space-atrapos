@@ -45,7 +45,7 @@ var watch_dirs := _tree_of(["res://scripts", "res://shaders"]) + ["res://data"] 
 const SHEETS_DIR := "res://external/images"
 const SHEET_MATCH := "tile_sheet"
 var _cutting := {}                 # sheet -> Thread
-const WATCH_EXT := ["gd", "gdshader", "gdshaderinc", "png", "jpg", "json"]
+const WATCH_EXT := ["gd", "gdshader", "gdshaderinc", "png", "jpg", "json", "cpc"]   # (cpc: Proteas - compiled to its .gd)
 const PICTURE_EXT := ["png", "jpg"]
 var _new_files := {}               # (files the watcher saw appear)
 var _deferred := []                # (scripts to reload once no work runs on a worker - _busy)
@@ -413,7 +413,13 @@ func reload(paths: Array) -> Dictionary:
 	var pictures := []
 	for p in paths:
 		p = _res_path(str(p))
-		if p.ends_with(".gd"):
+		if p.ends_with(".cpc"):   # (Proteas's file: compiled to the .gd beside it, which is what reloads)
+			var c: Dictionary = load("res://scripts/proteas/proteas.gd").compile_cpc(p)
+			if str(c["error"]) != "":
+				failed.append(p)
+			elif not scripts.has(str(c["gd_path"])):
+				scripts.append(str(c["gd_path"]))
+		elif p.ends_with(".gd"):
 			scripts.append(p)
 		elif DATA_RELOAD.has(p):
 			if _talos_open():
