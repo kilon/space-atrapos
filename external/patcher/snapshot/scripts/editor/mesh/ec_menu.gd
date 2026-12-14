@@ -12,13 +12,13 @@ const ACTIONS := "res://scripts/editor/ecurve/ec_actions.gd"
 
 ## The categories of operations, in order: [name, the tools' names in it (a name matches by its start)]. In none: "Other".
 ## Merge & delete's order (the user, 2026-12-10: "rename weld to merge and the order should be delete, dissolve and merge").
-const MERGE_ORDER := ["Delete", "Dissolve", "Collapse", "Merge", "Separate"]
+const MERGE_ORDER := ["Delete", "Dissolve", "Collapse", "Merge", "Separate", "Join"]
 const MENU_CATS := [
 	["Select", ["Object mode", "Edit mode", "Auto select", "Vertex select", "Edge select", "Face select", "Select", "Invert selection", "Material island"]],
 	["Transform", ["Move", "Turn", "Scale", "Smart axis move", "Perspective move", "Show the gizmo", "Hide the gizmo", "Snap"]],
 	["Add", ["Add ", "Duplicate", "Linked duplicate"]],
 	["Extrude & cut", ["Extrude", "Inset", "Loop cut", "Knife", "Bevel", "Subdivide", "Bridge", "Grid fill"]],
-	["Merge & delete", ["Merge", "Weld", "Dissolve", "Collapse", "Separate", "Delete"]],
+	["Merge & delete", ["Merge", "Weld", "Dissolve", "Collapse", "Separate", "Join", "Delete"]],
 	["Shape", ["Smooth ", "Sharp ", "Freestyle ", "Smooth vertex", "Sharp vertex", "Freestyle vertex", "Spherize", "Curve deform", "Flatten", "Straight edge", "Arc edge", "Curve edge", "Auto-smooth", "Sharp edge", "Seam"]],
 	["Normals", ["Flip normals", "Recalculate normals"]],
 	["Symmetry", ["Symmetry", "Symmetrize", "Apply mirror", "Proportional editing", "Falloff", "Connected only"]],

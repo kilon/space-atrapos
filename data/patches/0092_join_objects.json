@@ -1,0 +1,381 @@
+{
+ "id": "0092",
+ "title": "Join objects into one",
+ "date": "2026-12-14",
+ "summary": "Morpheas can join objects, like Blender's Ctrl+J. Select two or more ECurve objects and the one picked last takes in the rest. Each one stays exactly where it was in the world, even if it was turned, scaled or mirrored, and its curved edges, materials, paint and UVs come along. The merged object keeps the active one's name, level, mirror and boolean state, and one undo brings every object back.",
+ "steps": [
+  {
+   "title": "Join objects into one",
+   "text": "Join (Ctrl+J in Object mode, the toolbar's Merge / separate / join / delete group, the right-click menu, or an object's menu in Layers) merges the selected ECurve objects into the active one - the one picked last, as in Blender.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: JOIN TWO OR MORE OBJECTS INTO ONE (CTRL+J)",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "join.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "9 files changed: keybinds.gd, ec_actions.gd, join.gd, editor_icons.gd, ct_ops.gd, ct_view.gd, ec_menu.gd, me_input.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "join.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "ct_view.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "9 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "9 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -211,6 +211,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"ec_duplicate\", \"Talos - ECurves\", \"Duplicate\", [\"k:Shift+D\", \"\", \"\"]],\n \t[\"ec_duplicate_linked\", \"Talos - ECurves\", \"Linked duplicate\", [\"k:Alt+D\", \"\", \"\"]],\n \t[\"ec_separate\", \"Talos - ECurves\", \"Separate the selection into a new object\", [\"k:P\", \"\", \"\"]],\n+\t[\"ec_join\", \"Talos - ECurves\", \"Join the selected objects into one\", [\"k:Ctrl+J\", \"\", \"\"]],\n \t[\"ec_delete\", \"Talos - ECurves\", \"Delete\", [\"k:X\", \"k:Delete\", \"\"]],\n \t[\"ec_dissolve_loop\", \"Talos - ECurves\", \"Dissolve edge loop\", [\"k:Alt+X\", \"\", \"\"]],\n \t[\"ec_collapse_ring\", \"Talos - ECurves\", \"Collapse edge ring\", [\"k:Alt+C\", \"\", \"\"]],",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -63,6 +63,7 @@ static func entries\n \t\t_e(\"ec_add_plane\", \"Add a plane\", \"m_plane\", \"\", \"add_primitive\", [\"plane\"], \"object\", [\"toolbar\"], \"object\", \"A new ECurve object: a flat grid of quads.\"),\n \t\t_e(\"ec_duplicate\", \"Duplicate\", \"duplicate\", \"ec_duplicate\", \"duplicate_objects\", [], \"object_sel\", [\"toolbar\"], \"object\", \"A copy of the selected objects, moving with the mouse: click to put it down, Esc or right-click to leave it in place.\"),\n \t\t_e(\"ec_duplicate_linked\", \"Linked duplicate\", \"linked\", \"ec_duplicate_linked\", \"duplicate_objects\", [true, true], \"object_sel\", [\"toolbar\"], \"object\", \"A linked copy of the selected objects, moving with the mouse: linked copies share one shape - edit any of them and they all change (Layers marks them with a chain; Make single unlinks one).\"),\n+\t\t_e(\"ec_join\", \"Join\", \"join\", \"ec_join\", \"join_objects\", [], \"object_multi\", [\"toolbar\", \"layers_object\"], \"object\", \"The selected ECurve objects merged into one - the one picked last takes the rest: their shapes, materials and paint, where they are.\"),\n \t\t# --- Edit mode: extrude and cut\n \t\t_e(\"ec_extrude\", \"Extrude\", \"m_extrude\", \"ec_extrude\", \"begin_op_drag\", [\"extrude\"], \"faces\", [\"toolbar\"], \"edit\",\n \t\t\t\"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces.\"),",
+      "added": 1,
+      "removed": 0,
+      "title": "static func entries",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/join.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,107 @@ \n+extends RefCounted\n+## Join (Ctrl+J - Blender's Join): ECurve objects merged into one - the active object's. Each other object's cage is\n+## brought into the active one's space (its place, turn and scale applied; a mirroring scale turns its faces back the\n+## right way), its own mirror made real first; its points, faces, curved edges, materials (slots matched by material\n+## id, new ones added), paint and UVs come along. The result keeps the active object's id, name, level, smoothing,\n+## mirror and state. Rigged objects join only when they share one bone list.\n+##   run(active ECO, [[other ECO, Transform3D other -> active space]...]) -> {o, error}\n+\n+const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")\n+const ECO := U.ECO\n+const K := U.K\n+\n+\n+static func run(active: Dictionary, others: Array) -> Dictionary:\n+\tif others.is_empty():\n+\t\treturn {\"o\": active, \"error\": \"select two or more ECurve objects (the active one takes the rest)\"}\n+\tvar parts: Array = [ECO.copy(active)]\n+\tfor it in others:\n+\t\tvar o: Dictionary = it[0]\n+\t\tif int(o.get(\"mirror\", 0)) != 0:\n+\t\t\to = ECO.mirrored(o)\n+\t\tvar xf: Transform3D = it[1]\n+\t\tvar w: Dictionary = ECO.moved(o, xf)\n+\t\tif xf.basis.determinant() < 0.0:\n+\t\t\tfor fi in ECO.face_count(w):\n+\t\t\t\tK._flip(w, fi)   # (a mirroring scale turned the faces inside out)\n+\t\tparts.append(w)\n+\t# bones: all alike or none\n+\tvar rigged := parts.filter(func(q): return q.get(\"wb\") is PackedInt32Array and (q[\"wb\"] as PackedInt32Array).size() > 0)\n+\tvar bones := PackedStringArray()\n+\tif not rigged.is_empty():\n+\t\tif rigged.size() != parts.size():\n+\t\t\treturn {\"o\": active, \"error\": \"some of them are bound to bones and some aren't - bind them all, or none\"}\n+\t\tbones = PackedStringArray(rigged[0].get(\"bones\", PackedStringArray()))\n+\t\tfor q in rigged:\n+\t\t\tif PackedStringArray(q.get(\"bones\", PackedStringArray())) != bones:\n+\t\t\t\treturn {\"o\": active, \"error\": \"they're bound to different skeletons\"}\n+\t# (faces with their own UVs first: the mesher reads UVs for a run of faces from the first)\n+\tvar with_uv := parts.filter(func(q): return q.get(\"fuv\") is PackedFloat32Array and (q[\"fuv\"] as PackedFloat32Array).size() >= ECO.face_count(q) * 8)\n+\tvar any_uv := not with_uv.is_empty()\n+\tvar order: Array = with_uv + parts.filter(func(q): return not q in with_uv)\n+\tvar any_fa := parts.any(func(q): return q.get(\"fa\") is PackedColorArray and (q[\"fa\"] as PackedColorArray).size() > 0)\n+\tvar out := ECO.copy(active)\n+\tvar p := PackedVector3Array()\n+\tvar pf := PackedByteArray()\n+\tvar f := PackedInt32Array()\n+\tvar fm := PackedInt32Array()\n+\tvar mats := PackedStringArray(active.get(\"mats\", PackedStringArray([\"default\"])))\n+\tvar fa := PackedColorArray()\n+\tvar fuv := PackedFloat32Array()\n+\tvar wb := PackedInt32Array()\n+\tvar ww := PackedFloat32Array()\n+\tvar e := {}\n+\tfor q: Dictionary in order:\n+\t\tvar base := p.size()\n+\t\tvar qp: PackedVector3Array = q[\"p\"]\n+\t\tvar qpf: PackedByteArray = q.get(\"pf\", PackedByteArray())\n+\t\tp.append_array(qp)\n+\t\tfor i in qp.size():\n+\t\t\tpf.append(qpf[i] if i < qpf.size() else 0)\n+\t\tvar qm := PackedStringArray(q.get(\"mats\", PackedStringArray([\"default\"])))\n+\t\tvar slot := PackedInt32Array()\n+\t\tfor m in qm:\n+\t\t\tvar at := mats.find(m)\n+\t\t\tif at < 0:\n+\t\t\t\tat = mats.size()\n+\t\t\t\tmats.append(m)\n+\t\t\tslot.append(at)\n+\t\tvar qf: PackedInt32Array = q[\"f\"]\n+\t\tvar qfm: PackedInt32Array = q.get(\"fm\", PackedInt32Array())\n+\t\tvar nq := qf.size() / 4\n+\t\tfor fi in nq:\n+\t\t\tfor k in 4:\n+\t\t\t\tf.append(base + qf[fi * 4 + k])\n+\t\t\tvar s := qfm[fi] if fi < qfm.size() else 0\n+\t\t\tfm.append(slot[s] if s >= 0 and s < slot.size() else 0)\n+\t\tif any_fa:\n+\t\t\tvar qa: PackedColorArray = q.get(\"fa\", PackedColorArray())\n+\t\t\tfor fi in nq:\n+\t\t\t\tfa.append(qa[fi] if fi < qa.size() else Color.WHITE)   # (the mesher's own default: no paint)\n+\t\tif any_uv and q in with_uv:\n+\t\t\tfuv.append_array((q[\"fuv\"] as PackedFloat32Array).slice(0, nq * 8))\n+\t\tif not rigged.is_empty():\n+\t\t\twb.append_array(q[\"wb\"])\n+\t\t\tww.append_array(q[\"ww\"])\n+\t\tfor kk: Vector2i in (q.get(\"e\", {}) as Dictionary):\n+\t\t\te[ECO.ekey(base + kk.x, base + kk.y)] = (q[\"e\"][kk] as Dictionary).duplicate(true)\n+\tout[\"p\"] = p\n+\tout[\"pf\"] = pf\n+\tout[\"f\"] = f\n+\tout[\"fm\"] = fm\n+\tout[\"mats\"] = mats\n+\tout[\"e\"] = e\n+\tout.erase(\"fa\")\n+\tout.erase(\"fuv\")\n+\tif any_fa:\n+\t\tout[\"fa\"] = fa\n+\tif any_uv:\n+\t\tout[\"fuv\"] = fuv\n+\tif not rigged.is_empty():\n+\t\tout[\"wb\"] = wb\n+\t\tout[\"ww\"] = ww\n+\t\tout[\"bones\"] = bones\n+\tvar err := str(ECO.validate(out))\n+\tif err != \"\":\n+\t\treturn {\"o\": active, \"error\": \"refused - %s\" % err}\n+\treturn {\"o\": out, \"error\": \"\"}",
+      "added": 107,
+      "removed": 0,
+      "title": "Lines 1,107",
+      "note": "+107 -0 lines."
+     }
+    ],
+    "added": 107,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/editor_icons.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -131,7 +131,7 @@ static func knife_cursor\n \n \n ## Every icon's name (warm(): painted ahead, in the background).\n-const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n+const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"join\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n \n \n ## Paints every icon not yet on disk, on worker threads - at start-up, so no",
+      "added": 1,
+      "removed": 1,
+      "title": "static func knife_cursor",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -267,6 +267,9 @@ static func layers_of\n \t\t# Separate: a block of faces pulled off the object (the arrow) - grey left, blue piece right.\n \t\t\"separate\": layers = [_f([[2, 4], [9, 4], [9, 16], [2, 16]], Color(0.6, 0.64, 0.72)), _f([[12, 4], [18, 4], [18, 16], [12, 16]], BLUE),\n \t\t\t_l([[10, 10], [16.5, 10]], 1.8, GOLD), _f([[17, 10], [14, 7.5], [14, 12.5]], GOLD)]\n+\t\t# Join: two blocks pushed together into one (the arrows meeting at the seam).\n+\t\t\"join\": layers = [_f([[3, 5], [10, 5], [10, 15], [3, 15]], Color(0.6, 0.64, 0.72)), _f([[10, 5], [17, 5], [17, 15], [10, 15]], BLUE),\n+\t\t\t_l([[10, 3], [10, 17]], 1.4, GOLD), _f([[1, 10], [4, 7.5], [4, 12.5]], GOLD), _f([[19, 10], [16, 7.5], [16, 12.5]], GOLD)]\n \t\t\"linked\": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]\n \t\t\"rename\": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]\n \t\t\"key\": layers = [_f([[10, 2], [18, 10], [10, 18], [2, 10]], GOLD)]",
+      "added": 3,
+      "removed": 0,
+      "title": "static func layers_of",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -28,6 +28,8 @@ func action_ok\n \t\t\treturn not ec_edit\n \t\t\"object_sel\":\n \t\t\treturn not ec_edit and not selected_ecos().is_empty()\n+\t\t\"object_multi\":\n+\t\t\treturn not ec_edit and selected_ecos().size() >= 2\n \t\t\"generated_sel\":\n \t\t\tif ec_edit:\n \t\t\t\treturn false",
+      "added": 2,
+      "removed": 0,
+      "title": "func action_ok",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -333,6 +335,56 @@ func delete_objects\n \t_refresh_panel()\n \n \n+## Join (Ctrl+J): the selected ECurve objects merged into the active one (the one picked last - ed.part) - the others'\n+## cages brought into its space, their materials, paint and edges along (ops/join.gd); the others removed. One undo step.\n+func join_objects() -> bool:\n+\tif ec_edit:\n+\t\tset_edit_mode(false)\n+\tvar objs := selected_ecos().filter(func(n): return not locked(n))\n+\tif objs.size() < 2:\n+\t\ted._say(\"Join: select two or more ECurve objects (the one picked last takes the rest).\")\n+\t\treturn false\n+\tvar act: MeshInstance3D = ed.part if ed.part in objs else objs.back()\n+\tvar others: Array = objs.filter(func(n): return n != act)\n+\tvar inv: Transform3D = act.global_transform.affine_inverse()\n+\tvar J: GDScript = op_script(\"join\")\n+\tvar r: Dictionary = J.run(eco_of(act), others.map(func(n): return [eco_of(n), inv * (n as Node3D).global_transform]))\n+\tif str(r.get(\"error\", \"\")) != \"\":\n+\t\ted._say(\"Join: %s.\" % r[\"error\"])\n+\t\treturn false\n+\tvar before := eco_of(act)\n+\tvar after: Dictionary = r[\"o\"]\n+\tvar where := others.map(func(n): return [n, (n as Node).get_parent(), (n as Node).get_index()])\n+\tvar out := func():\n+\t\tfor w in where:\n+\t\t\tvar n: Node = w[0]\n+\t\t\tif is_instance_valid(n) and n.get_parent():\n+\t\t\t\tn.get_parent().remove_child(n)\n+\t\tif is_instance_valid(act):\n+\t\t\tput_eco(act, after)\n+\t\t\ted.select_parts([act])\n+\tvar back := func():\n+\t\tfor i in range(where.size() - 1, -1, -1):\n+\t\t\tvar w: Array = where[i]\n+\t\t\tvar n: Node = w[0]\n+\t\t\tvar par: Node = w[1]\n+\t\t\tif is_instance_valid(n) and is_instance_valid(par) and n.get_parent() == null:\n+\t\t\t\tpar.add_child(n)\n+\t\t\t\tpar.move_child(n, mini(int(w[2]), par.get_child_count() - 1))\n+\t\t\t\tn.owner = par.owner if par.owner else par\n+\t\tif is_instance_valid(act):\n+\t\t\tput_eco(act, before)\n+\t\ted.select_parts(objs.filter(func(q): return is_instance_valid(q)))\n+\tout.call()\n+\ted._push(\"Join\", back, out)\n+\ted.dirty = true\n+\tif ed.has_method(\"_update_ui\"):\n+\t\ted._update_ui()\n+\t_refresh_panel()\n+\ted._say(\"Joined %d objects into %s.\" % [objs.size(), str(after.get(\"name\", act.name))])\n+\treturn true\n+\n+\n ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.\n func revert_generated() -> void:\n \tvar M: GDScript = load(MECM_PATH)",
+      "added": 50,
+      "removed": 0,
+      "title": "func delete_objects",
+      "note": "+50 -0 lines."
+     }
+    ],
+    "added": 52,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -491,7 +491,7 @@ ## The toolbar's tools grouped by kind - [name, title, the r\n \t[\"add\", \"Add\", [\"ec_add_box\", \"ec_add_sphere\", \"ec_add_tube\", \"ec_add_torus\", \"ec_add_plane\"], \"add\"],\n \t[\"extrude\", \"Extrude and cut\", [\"ec_extrude\", \"ec_inset\", \"ec_loop_cut\", \"ec_knife\", \"ec_bevel\", \"ec_subdivide\"]],\n \t[\"fill\", \"Fill\", [\"ec_bridge\", \"ec_grid_fill\"]],\n-\t[\"merge\", \"Merge, separate and delete\", [\"ec_weld\", \"ec_dissolve_loop\", \"ec_collapse_ring\", \"ec_separate\", \"ec_delete\"]],\n+\t[\"merge\", \"Merge, separate, join and delete\", [\"ec_weld\", \"ec_dissolve_loop\", \"ec_collapse_ring\", \"ec_separate\", \"ec_join\", \"ec_delete\"]],\n \t[\"edge\", \"Edge shape\", [\"ec_edge_straight\", \"ec_edge_arc\", \"ec_edge_curve\", \"ec_edge_seam\"]],\n \t[\"vertex\", \"Smooth, sharp or Freestyle\", [\"ec_vertex_smooth\", \"ec_vertex_sharp\", \"ec_vertex_free\"]],\n \t[\"shape\", \"Shape and normals\", [\"ec_flip\", \"ec_spherize\", \"ec_flatten\", \"ec_mirror_apply\"]],",
+      "added": 1,
+      "removed": 1,
+      "title": "## The toolbar's tools grouped by kind - [name, title, the r",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -12,13 +12,13 @@ ## member `_menu` \n \n ## The categories of operations, in order: [name, the tools' names in it (a name matches by its start)]. In none: \"Other\".\n ## Merge & delete's order (the user, 2026-12-10: \"rename weld to merge and the order should be delete, dissolve and merge\").\n-const MERGE_ORDER := [\"Delete\", \"Dissolve\", \"Collapse\", \"Merge\", \"Separate\"]\n+const MERGE_ORDER := [\"Delete\", \"Dissolve\", \"Collapse\", \"Merge\", \"Separate\", \"Join\"]\n const MENU_CATS := [\n \t[\"Select\", [\"Object mode\", \"Edit mode\", \"Auto select\", \"Vertex select\", \"Edge select\", \"Face select\", \"Select\", \"Invert selection\", \"Material island\"]],\n \t[\"Transform\", [\"Move\", \"Turn\", \"Scale\", \"Smart axis move\", \"Perspective move\", \"Show the gizmo\", \"Hide the gizmo\", \"Snap\"]],\n \t[\"Add\", [\"Add \", \"Duplicate\", \"Linked duplicate\"]],\n \t[\"Extrude & cut\", [\"Extrude\", \"Inset\", \"Loop cut\", \"Knife\", \"Bevel\", \"Subdivide\", \"Bridge\", \"Grid fill\"]],\n-\t[\"Merge & delete\", [\"Merge\", \"Weld\", \"Dissolve\", \"Collapse\", \"Separate\", \"Delete\"]],\n+\t[\"Merge & delete\", [\"Merge\", \"Weld\", \"Dissolve\", \"Collapse\", \"Separate\", \"Join\", \"Delete\"]],\n \t[\"Shape\", [\"Smooth \", \"Sharp \", \"Freestyle \", \"Smooth vertex\", \"Sharp vertex\", \"Freestyle vertex\", \"Spherize\", \"Curve deform\", \"Flatten\", \"Straight edge\", \"Arc edge\", \"Curve edge\", \"Auto-smooth\", \"Sharp edge\", \"Seam\"]],\n \t[\"Normals\", [\"Flip normals\", \"Recalculate normals\"]],\n \t[\"Symmetry\", [\"Symmetry\", \"Symmetrize\", \"Apply mirror\", \"Proportional editing\", \"Falloff\", \"Connected only\"]],",
+      "added": 2,
+      "removed": 2,
+      "title": "## member `_menu`",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -1278,6 +1278,7 @@ func _plain_key\n \telif p.call(\"ec_add_box\"):\n \t\tif not em and not curve_tools.ec_edit:\n \t\t\tcurve_tools.add_primitive(\"box\")   # (an ECurve object: 6 quads)\n+\telif p.call(\"ec_join\") and mode == \"object\" and curve_tools: curve_tools.join_objects()\n \telif p.call(\"ec_duplicate_linked\") and mode == \"object\" and curve_tools and curve_tools.is_eco(part): curve_tools.duplicate_objects(true, true)\n \telif p.call(\"ec_duplicate\") and mode == \"object\": duplicate_part()\n \telif p.call(\"ec_duplicate\") and em: mesh_ops.duplicate_selection()",
+      "added": 1,
+      "removed": 0,
+      "title": "func _plain_key",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Join two or more objects into one (Ctrl+J).",
+    "hunks": [
+     {
+      "diff": "@@ -124,6 +124,48 @@ func test_separate_selection\n \ted.undo()\n \tct.set_sel(n, {\"p\": PackedInt32Array(), \"e\": [], \"f\": PackedInt32Array([0, 1, 2, 3, 4, 5])})\n \tcheck(not ct.separate_selection() and ECO.face_count(ECO_of(n)) == 6, \"everything selected: refused\")\n+\tawait _done(ed)\n+\n+\n+## Join (Ctrl+J): the selected objects merged into the one picked last - the other's cage brought into its space (moved,\n+## turned, a mirroring scale's faces turned back), its materials along; the other removed; one undo step.\n+func test_join_objects() -> void:\n+\tvar ed := await _editor()\n+\tvar ct = ed.curve_tools\n+\tvar a := await _add(ed, \"box\")\n+\tvar b := await _add(ed, \"box\")\n+\tb.transform = Transform3D(Basis().rotated(Vector3.UP, 0.5).scaled(Vector3(-1, 1, 1)), Vector3(2.5, 0.3, -1))\n+\tvar ob := ECO_of(b).duplicate(true)\n+\tob[\"mats\"] = PackedStringArray([\"metal.brass\"])\n+\tct.put_eco(b, ob)\n+\tvar world_b: Array = []\n+\tfor q in (ECO_of(b)[\"p\"] as PackedVector3Array):\n+\t\tworld_b.append(b.global_transform * q)\n+\ted.select_parts([b, a])\n+\ted.part = a\n+\tvar steps0 := _steps(ed)\n+\tcheck(ct.join_objects(), \"Join ran\")\n+\tvar o := ECO_of(a)\n+\tcheck_eq(ECO.face_count(o), 12, \"12 faces in the active box\")\n+\tcheck(ECO.validate(o) == \"\", \"valid\")\n+\tcheck(not b.is_inside_tree(), \"the other object gone\")\n+\tvar pts: PackedVector3Array = o[\"p\"]\n+\tvar ok := true\n+\tfor w: Vector3 in world_b:\n+\t\tvar hit := false\n+\t\tfor q in pts:\n+\t\t\tif (a.global_transform * q).distance_to(w) < 1e-4:\n+\t\t\t\thit = true\n+\t\t\t\tbreak\n+\t\tok = ok and hit\n+\tcheck(ok, \"the other's points where they were in the world\")\n+\tcheck(\"metal.brass\" in Array(PackedStringArray(o[\"mats\"])), \"its material came along\")\n+\tcheck(ECO.is_closed(o), \"closed (the mirrored box's faces turned back right)\")\n+\tcheck_eq(_steps(ed), steps0 + 1, \"one undo step\")\n+\ted.undo()\n+\tcheck(b.is_inside_tree() and ECO.face_count(ECO_of(a)) == 6, \"undo: two boxes again\")\n+\ted.select_parts([a])\n+\tcheck(not ct.join_objects(), \"one object: nothing to join\")\n \tawait _done(ed)\n \n ",
+      "added": 42,
+      "removed": 0,
+      "title": "func test_separate_selection",
+      "note": "+42 -0 lines."
+     }
+    ],
+    "added": 42,
+    "removed": 0
+   }
+  ]
+ }
+}

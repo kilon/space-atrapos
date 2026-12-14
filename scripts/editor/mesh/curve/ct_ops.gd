@@ -28,6 +28,8 @@ func action_ok(when: String) -> bool:
 			return not ec_edit
 		"object_sel":
 			return not ec_edit and not selected_ecos().is_empty()
+		"object_multi":
+			return not ec_edit and selected_ecos().size() >= 2
 		"generated_sel":
 			if ec_edit:
 				return false
@@ -331,6 +333,56 @@ func delete_objects() -> void:
 	if ed.has_method("_update_ui"):
 		ed._update_ui()
 	_refresh_panel()
+
+
+## Join (Ctrl+J): the selected ECurve objects merged into the active one (the one picked last - ed.part) - the others'
+## cages brought into its space, their materials, paint and edges along (ops/join.gd); the others removed. One undo step.
+func join_objects() -> bool:
+	if ec_edit:
+		set_edit_mode(false)
+	var objs := selected_ecos().filter(func(n): return not locked(n))
+	if objs.size() < 2:
+		ed._say("Join: select two or more ECurve objects (the one picked last takes the rest).")
+		return false
+	var act: MeshInstance3D = ed.part if ed.part in objs else objs.back()
+	var others: Array = objs.filter(func(n): return n != act)
+	var inv: Transform3D = act.global_transform.affine_inverse()
+	var J: GDScript = op_script("join")
+	var r: Dictionary = J.run(eco_of(act), others.map(func(n): return [eco_of(n), inv * (n as Node3D).global_transform]))
+	if str(r.get("error", "")) != "":
+		ed._say("Join: %s." % r["error"])
+		return false
+	var before := eco_of(act)
+	var after: Dictionary = r["o"]
+	var where := others.map(func(n): return [n, (n as Node).get_parent(), (n as Node).get_index()])
+	var out := func():
+		for w in where:
+			var n: Node = w[0]
+			if is_instance_valid(n) and n.get_parent():
+				n.get_parent().remove_child(n)
+		if is_instance_valid(act):
+			put_eco(act, after)
+			ed.select_parts([act])
+	var back := func():
+		for i in range(where.size() - 1, -1, -1):
+			var w: Array = where[i]
+			var n: Node = w[0]
+			var par: Node = w[1]
+			if is_instance_valid(n) and is_instance_valid(par) and n.get_parent() == null:
+				par.add_child(n)
+				par.move_child(n, mini(int(w[2]), par.get_child_count() - 1))
+				n.owner = par.owner if par.owner else par
+		if is_instance_valid(act):
+			put_eco(act, before)
+		ed.select_parts(objs.filter(func(q): return is_instance_valid(q)))
+	out.call()
+	ed._push("Join", back, out)
+	ed.dirty = true
+	if ed.has_method("_update_ui"):
+		ed._update_ui()
+	_refresh_panel()
+	ed._say("Joined %d objects into %s." % [objs.size(), str(after.get("name", act.name))])
+	return true
 
 
 ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.

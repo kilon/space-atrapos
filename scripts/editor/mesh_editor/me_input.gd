@@ -1278,6 +1278,7 @@ func _plain_key(k: InputEventKey) -> bool:
 	elif p.call("ec_add_box"):
 		if not em and not curve_tools.ec_edit:
 			curve_tools.add_primitive("box")   # (an ECurve object: 6 quads)
+	elif p.call("ec_join") and mode == "object" and curve_tools: curve_tools.join_objects()
 	elif p.call("ec_duplicate_linked") and mode == "object" and curve_tools and curve_tools.is_eco(part): curve_tools.duplicate_objects(true, true)
 	elif p.call("ec_duplicate") and mode == "object": duplicate_part()
 	elif p.call("ec_duplicate") and em: mesh_ops.duplicate_selection()

@@ -131,7 +131,7 @@ static func knife_cursor() -> Texture2D:
 
 
 ## Every icon's name (warm(): painted ahead, in the background).
-const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "linked", "separate", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "proteas", "code", "step_over", "step_into", "step_out", "knobs", "generated", "parts"] + MESH_ICONS
+const NAMES := ["ui_industry", "ui_journal", "ui_cargo", "ui_tech", "ui_codex", "ui_guide", "ui_system", "ui_galaxy", "save", "reload", "undo", "redo", "paste", "gui", "back", "forward", "exit", "add", "up", "down", "delete", "play", "stop", "anim", "library", "zoo", "dialogue", "quest", "lore", "chat", "sprites", "characters", "ships", "stations", "planets", "nebulae", "suns", "buildings", "effects", "terrain", "building", "wall", "column", "npc", "prop", "erase", "enemy", "neutral", "asteroid", "tool", "buy", "sell", "sellall", "accept", "turnin", "abandon", "undock", "pledge", "repair", "remove", "apply", "paint", "close", "land", "next", "skip", "restart", "menu", "rating", "ship", "bake", "fit_all", "duplicate", "linked", "separate", "join", "rename", "key", "keypose", "keydel", "prevkey", "nextkey", "docs", "help", "patch", "mesh", "mod", "select", "node", "rect", "ellipse", "star_tool", "pen", "pencil", "text", "picker", "export", "open", "new", "grid", "visible", "eye_off", "lock", "unlock", "snap", "morpheas", "wrap", "pause", "wire", "ground", "bones", "debug", "proteas", "code", "step_over", "step_into", "step_out", "knobs", "generated", "parts"] + MESH_ICONS
 
 
 ## Paints every icon not yet on disk, on worker threads - at start-up, so no
@@ -267,6 +267,9 @@ static func layers_of(name: String) -> Array:
 		# Separate: a block of faces pulled off the object (the arrow) - grey left, blue piece right.
 		"separate": layers = [_f([[2, 4], [9, 4], [9, 16], [2, 16]], Color(0.6, 0.64, 0.72)), _f([[12, 4], [18, 4], [18, 16], [12, 16]], BLUE),
 			_l([[10, 10], [16.5, 10]], 1.8, GOLD), _f([[17, 10], [14, 7.5], [14, 12.5]], GOLD)]
+		# Join: two blocks pushed together into one (the arrows meeting at the seam).
+		"join": layers = [_f([[3, 5], [10, 5], [10, 15], [3, 15]], Color(0.6, 0.64, 0.72)), _f([[10, 5], [17, 5], [17, 15], [10, 15]], BLUE),
+			_l([[10, 3], [10, 17]], 1.4, GOLD), _f([[1, 10], [4, 7.5], [4, 12.5]], GOLD), _f([[19, 10], [16, 7.5], [16, 12.5]], GOLD)]
 		"linked": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]
 		"rename": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]
 		"key": layers = [_f([[10, 2], [18, 10], [10, 18], [2, 10]], GOLD)]

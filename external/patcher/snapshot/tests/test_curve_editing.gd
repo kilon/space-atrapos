@@ -127,6 +127,48 @@ func test_separate_selection() -> void:
 	await _done(ed)
 
 
+## Join (Ctrl+J): the selected objects merged into the one picked last - the other's cage brought into its space (moved,
+## turned, a mirroring scale's faces turned back), its materials along; the other removed; one undo step.
+func test_join_objects() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var a := await _add(ed, "box")
+	var b := await _add(ed, "box")
+	b.transform = Transform3D(Basis().rotated(Vector3.UP, 0.5).scaled(Vector3(-1, 1, 1)), Vector3(2.5, 0.3, -1))
+	var ob := ECO_of(b).duplicate(true)
+	ob["mats"] = PackedStringArray(["metal.brass"])
+	ct.put_eco(b, ob)
+	var world_b: Array = []
+	for q in (ECO_of(b)["p"] as PackedVector3Array):
+		world_b.append(b.global_transform * q)
+	ed.select_parts([b, a])
+	ed.part = a
+	var steps0 := _steps(ed)
+	check(ct.join_objects(), "Join ran")
+	var o := ECO_of(a)
+	check_eq(ECO.face_count(o), 12, "12 faces in the active box")
+	check(ECO.validate(o) == "", "valid")
+	check(not b.is_inside_tree(), "the other object gone")
+	var pts: PackedVector3Array = o["p"]
+	var ok := true
+	for w: Vector3 in world_b:
+		var hit := false
+		for q in pts:
+			if (a.global_transform * q).distance_to(w) < 1e-4:
+				hit = true
+				break
+		ok = ok and hit
+	check(ok, "the other's points where they were in the world")
+	check("metal.brass" in Array(PackedStringArray(o["mats"])), "its material came along")
+	check(ECO.is_closed(o), "closed (the mirrored box's faces turned back right)")
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	ed.undo()
+	check(b.is_inside_tree() and ECO.face_count(ECO_of(a)) == 6, "undo: two boxes again")
+	ed.select_parts([a])
+	check(not ct.join_objects(), "one object: nothing to join")
+	await _done(ed)
+
+
 func test_drag_moves_the_selection_one_step() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
