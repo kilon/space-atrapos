@@ -284,6 +284,42 @@ func test_loft_through_rims() -> void:
 	await _done(ed)
 
 
+## Lathe: an object's rim turned round the model's up axis - an upright plane beside the axis makes a closed ring (a
+## washer, all quads), one against the axis a closed solid (its poles capped); one undo step; a box refused.
+func test_lathe_profiles() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var a := await _add(ed, "plane")
+	a.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(2.0, 1.0, 0))   # (upright, in the XY plane, 1.5..2.5 out)
+	ed.select_parts([a])
+	var objs0: int = ct.eco_nodes().size()
+	var steps0 := _steps(ed)
+	check(ct.lathe_objects(), "Lathe ran")
+	check_eq(ct.eco_nodes().size(), objs0 + 1, "a new object")
+	var r: MeshInstance3D = ed.part
+	var o := ECO_of(r)
+	check(ECO.validate(o) == "" and ECO.is_closed(o), "a closed ring of quads")
+	var rmin := INF
+	var rmax := 0.0
+	for q in (o["p"] as PackedVector3Array):
+		var w: Vector3 = r.global_transform * q
+		var d := Vector2(w.x, w.z).length()
+		rmin = minf(rmin, d)
+		rmax = maxf(rmax, d)
+	check(absf(rmin - 1.5) < 0.05 and absf(rmax - 2.5) < 0.05, "round the axis, 1.5 to 2.5 out (%.2f - %.2f)" % [rmin, rmax])
+	check_eq(_steps(ed), steps0 + 1, "one undo step")
+	var b := await _add(ed, "plane")
+	b.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0.5, 1.0, 0))   # (0..1 out: a side on the axis)
+	ed.select_parts([b])
+	check(ct.lathe_objects(), "Lathe against the axis")
+	var o2 := ECO_of(ed.part)
+	check(ECO.validate(o2) == "" and ECO.is_closed(o2), "a closed solid (poles capped with quads)")
+	var bx := await _add(ed, "box")
+	ed.select_parts([bx])
+	check(not ct.lathe_objects(), "a closed box: refused")
+	await _done(ed)
+
+
 func test_drag_moves_the_selection_one_step() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools

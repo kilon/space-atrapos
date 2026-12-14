@@ -1,0 +1,65 @@
+{
+ "kind": "version",
+ "id": "0.35",
+ "title": "Lathe round the up axis",
+ "date": "2026-12-14",
+ "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097).",
+ "patches": [
+  "0097"
+ ],
+ "steps": [
+  {
+   "patch": "0097",
+   "title": "Patch 0097 - Lathe round the up axis",
+   "text": "Morpheas can lathe. Stand a plane or disc upright as a profile, choose Lathe, and its outline is turned a full circle round the model's up axis, making a new object of quads with truly round rings.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0097\nLathe round the up axis",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Lathe round the up axis",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The files",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "By the numbers",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    }
+   ]
+  }
+ ],
+ "open": true
+}

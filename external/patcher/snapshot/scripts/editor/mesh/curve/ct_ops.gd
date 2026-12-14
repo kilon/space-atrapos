@@ -502,6 +502,37 @@ func loft_objects() -> bool:
 	return true
 
 
+## Lathe: each selected ECurve object's rim turned a full circle round the model's up axis (ops/lathe.gd) - a new object
+## for each, in its layer, selected; the profiles kept. One undo step.
+func lathe_objects() -> bool:
+	if ec_edit:
+		set_edit_mode(false)
+	var objs := selected_ecos()
+	if objs.is_empty():
+		ed._say("Lathe: select ECurve objects with an open rim (a plane or a disc standing beside the up axis) first.")
+		return false
+	var M: GDScript = load(MECM_PATH)
+	var made: Array = []
+	var why := ""
+	for n: MeshInstance3D in objs:
+		var ln: Node3D = n.get_parent()
+		var r: Dictionary = op_script("lathe").run(eco_of(n), ln.global_transform.affine_inverse() * n.global_transform, {"id": fresh_id("lathe")})
+		if str(r.get("error", "")) != "":
+			why = str(r["error"])
+			continue
+		var o: Dictionary = r["o"]
+		o["id"] = fresh_id("lathe")
+		o["name"] = o["id"]
+		made.append(M.add_object(ln, o))
+	if made.is_empty():
+		ed._say("Lathe: %s." % why)
+		return false
+	_added("Lathe", made)
+	if why != "":
+		ed._say("Lathe - not every object: %s." % why)
+	return true
+
+
 ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.
 func revert_generated() -> void:
 	var M: GDScript = load(MECM_PATH)

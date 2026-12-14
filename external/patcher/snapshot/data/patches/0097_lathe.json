@@ -1,0 +1,326 @@
+{
+ "id": "0097",
+ "title": "Lathe round the up axis",
+ "date": "2026-12-14",
+ "summary": "Morpheas can lathe. Stand a plane or disc upright as a profile, choose Lathe, and its outline is turned a full circle round the model's up axis, making a new object of quads with truly round rings. A profile clear of the axis becomes a closed ring, like a torus or washer. One touching the axis becomes a closed solid, like a cylinder or sphere, with its poles neatly capped. The profile stays and one undo removes the result.",
+ "steps": [
+  {
+   "title": "Lathe round the up axis",
+   "text": "Lathe (the right-click menu's Add row, the toolbar, or an object's menu in Layers) turns each selected ECurve object's rim - its profile, curved edges followed - a full circle round the model's up axis (Y through its origin, like Blender's Spin round the 3D cursor), in 16 steps, its rings true arcs.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: LATHE A PROFILE ROUND THE UP AXIS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "lathe.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "6 files changed: ec_actions.gd, lathe.gd, editor_icons.gd, ct_ops.gd, ec_menu.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "lathe.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "test_curve_editing.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "6 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "6 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Lathe a profile round the up axis.",
+    "hunks": [
+     {
+      "diff": "@@ -65,6 +65,7 @@ static func entries\n \t\t_e(\"ec_duplicate_linked\", \"Linked duplicate\", \"linked\", \"ec_duplicate_linked\", \"duplicate_objects\", [true, true], \"object_sel\", [\"toolbar\"], \"object\", \"A linked copy of the selected objects, moving with the mouse: linked copies share one shape - edit any of them and they all change (Layers marks them with a chain; Make single unlinks one).\"),\n \t\t_e(\"ec_join\", \"Join\", \"join\", \"ec_join\", \"join_objects\", [], \"object_multi\", [\"toolbar\", \"layers_object\"], \"object\", \"The selected ECurve objects merged into one - the one picked last takes the rest: their shapes, materials and paint, where they are.\"),\n \t\t_e(\"ec_loft\", \"Loft\", \"loft\", \"\", \"loft_objects\", [], \"object_multi\", [\"toolbar\", \"layers_object\"], \"object\", \"A skin of quads through the selected objects' open rims (planes, discs, open tube ends) - each a section, in order along the way they're spread; a new object.\"),\n+\t\t_e(\"ec_lathe\", \"Lathe\", \"lathe\", \"\", \"lathe_objects\", [], \"object_sel\", [\"toolbar\", \"layers_object\"], \"object\", \"Each selected object's open rim turned a full circle round the model's up axis: a disc beside it - a ring; a profile against it - a solid. A new object each.\"),\n \t\t# --- Edit mode: extrude and cut\n \t\t_e(\"ec_extrude\", \"Extrude\", \"m_extrude\", \"ec_extrude\", \"begin_op_drag\", [\"extrude\"], \"faces\", [\"toolbar\"], \"edit\",\n \t\t\t\"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces.\"),",
+      "added": 1,
+      "removed": 0,
+      "title": "static func entries",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/lathe.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas: Lathe a profile round the up axis.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,83 @@ \n+extends RefCounted\n+## Lathe (the right-click menu's Add row / an object's menu in Layers): each selected ECurve object's rim - its profile -\n+## turned a full circle round the model's up axis (Y, through its origin: Blender's Spin round the 3D cursor), a new\n+## object of quads; its rings arcs. A profile clear of the axis makes a ring (a disc off the axis - a torus; a rectangle -\n+## a washer); one with a side along the axis makes a solid, its poles capped with quads (a rectangle against the axis -\n+## a cylinder, a half disc - a sphere). The profile's curved edges are followed (resampled by arc length).\n+##   run(ECO, Transform3D object -> model, {seg, id}) -> {o (in model space), error}\n+\n+const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")\n+const LOFT := preload(\"res://scripts/editor/ecurve/ops/loft.gd\")\n+const ECO := U.ECO\n+const K := U.K\n+const SEG := 16\n+const MAX_COUNT := 48\n+\n+\n+static func run(o: Dictionary, xf: Transform3D, args := {}) -> Dictionary:\n+\tvar s: Dictionary = LOFT.section(o, xf)\n+\tif s.is_empty():\n+\t\treturn {\"o\": {}, \"error\": \"%s has no open rim to turn (a closed object - a box, a sphere: use a plane or a disc as the profile)\" % str(o.get(\"name\", \"it\"))}\n+\tvar seg := maxi(4, int(args.get(\"seg\", SEG)) / 4 * 4)\n+\tvar id := str(args.get(\"id\", \"lathe\"))\n+\tvar n := clampi(int(s[\"n\"]) + int(s[\"n\"]) % 2, 4, MAX_COUNT)\n+\tvar pts: PackedVector3Array = LOFT.resample(s[\"pts\"], bool(s[\"closed\"]), n)\n+\tvar size := 0.0\n+\tfor q in pts:\n+\t\tsize = maxf(size, Vector2(q.x, q.z).length())\n+\tif size < 1e-4:\n+\t\treturn {\"o\": {}, \"error\": \"the profile lies on the axis - move it off the model's up axis\"}\n+\tvar eps := size * 0.02\n+\tvar on := PackedByteArray()\n+\tvar any_on := false\n+\tfor q in pts:\n+\t\tvar b := Vector2(q.x, q.z).length() < eps\n+\t\ton.append(1 if b else 0)\n+\t\tany_on = any_on or b\n+\tvar out: Dictionary\n+\tif not any_on or not bool(s[\"closed\"]):\n+\t\tout = _ring(id, pts, bool(s[\"closed\"]), seg)\n+\telse:\n+\t\t# the run of points on the axis cut out: the profile from one end of it round to the other, its ends on the axis\n+\t\tvar start := -1\n+\t\tfor i in n:\n+\t\t\tif on[i] and not on[(i + 1) % n]:\n+\t\t\t\tstart = i\n+\t\t\t\tbreak\n+\t\tif start < 0:\n+\t\t\treturn {\"o\": {}, \"error\": \"the whole profile lies on the axis\"}\n+\t\tvar prof := PackedVector3Array()\n+\t\tvar i := start\n+\t\tprof.append(Vector3(0, pts[i].y, 0))\n+\t\ti = (i + 1) % n\n+\t\twhile not on[i]:\n+\t\t\tprof.append(pts[i])\n+\t\t\ti = (i + 1) % n\n+\t\tprof.append(Vector3(0, pts[i].y, 0))\n+\t\tif prof.size() < 3:\n+\t\t\treturn {\"o\": {}, \"error\": \"too little of the profile off the axis\"}\n+\t\tout = K.revolve(id, prof, Vector3.UP, seg, {\"caps\": \"quad\"})\n+\t\tK._unemit(out)\n+\tvar err := str(ECO.validate(out))\n+\tif err != \"\":\n+\t\treturn {\"o\": {}, \"error\": \"the result isn't valid (%s)\" % err}\n+\treturn {\"o\": out, \"error\": \"\"}\n+\n+\n+## A profile off the axis turned round it: a ring of rings - each profile point's circle (arcs), bands between them (the\n+## last back to the first when the profile is a loop).\n+static func _ring(id: String, prof: PackedVector3Array, closed: bool, seg: int) -> Dictionary:\n+\tvar o := K._new(id)\n+\tvar rs: Array = []\n+\tfor q in prof:\n+\t\tvar r := PackedInt32Array()\n+\t\tfor j in seg:\n+\t\t\tr.append(K._add_point(o, Basis(Vector3.UP, TAU * j / seg) * q))\n+\t\tfor j in seg:\n+\t\t\tvar m := Basis(Vector3.UP, TAU * (j + 0.5) / seg) * q\n+\t\t\tECO.set_edge(o, r[j], r[(j + 1) % seg], ECO.ARC, PackedVector3Array([m]), 0)\n+\t\trs.append(r)\n+\tfor i in (rs.size() if closed else rs.size() - 1):\n+\t\tK._band(o, rs[i], rs[(i + 1) % rs.size()], true, func(_j: int) -> int: return 0)\n+\tK._outward(o)\n+\treturn o",
+      "added": 83,
+      "removed": 0,
+      "title": "Lines 1,83",
+      "note": "+83 -0 lines."
+     }
+    ],
+    "added": 83,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/editor_icons.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Lathe a profile round the up axis.",
+    "hunks": [
+     {
+      "diff": "@@ -140,7 +140,7 @@ static func knife_cursor\n \n \n ## Every icon's name (warm(): painted ahead, in the background).\n-const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"join\", \"loft\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n+const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"separate\", \"join\", \"loft\", \"lathe\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n \n \n ## Paints every icon not yet on disk, on worker threads - at start-up, so no",
+      "added": 1,
+      "removed": 1,
+      "title": "static func knife_cursor",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -283,6 +283,11 @@ static func layers_of\n \t\t\t{\"pts\": _oval(Vector2(10, 15), 7.0, 2.4), \"stroke\": BLUE, \"width\": 1.8, \"closed\": true},\n \t\t\t{\"pts\": _oval(Vector2(10.5, 9.5), 3.8, 1.4), \"stroke\": BLUE, \"width\": 1.6, \"closed\": true},\n \t\t\t{\"pts\": _oval(Vector2(10.5, 4), 1.6, 0.7), \"stroke\": BLUE, \"width\": 1.4, \"closed\": true}]\n+\t\t# Lathe: a profile (gold) beside the axis (dashed up the middle) and the ring it turns (blue ellipses).\n+\t\t\"lathe\": layers = [_l([[10, 1], [10, 4]], 1.2), _l([[10, 7], [10, 10]], 1.2), _l([[10, 13], [10, 16]], 1.2), _l([[10, 18.5], [10, 19.5]], 1.2),\n+\t\t\t{\"pts\": _oval(Vector2(10, 5), 7.5, 2.0), \"stroke\": BLUE, \"width\": 1.5, \"closed\": true},\n+\t\t\t{\"pts\": _oval(Vector2(10, 15), 7.5, 2.0), \"stroke\": BLUE, \"width\": 1.5, \"closed\": true},\n+\t\t\t_l([[15.5, 5], [17.5, 8], [17.5, 12], [15.5, 15]], 2.0, GOLD)]\n \t\t# Linked (a linked duplicate - copies sharing one shape): two chain links, interlocked.\n \t\t\"linked\": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]\n \t\t\"rename\": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]",
+      "added": 5,
+      "removed": 0,
+      "title": "static func layers_of",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Lathe a profile round the up axis.",
+    "hunks": [
+     {
+      "diff": "@@ -502,6 +502,37 @@ func loft_objects\n \treturn true\n \n \n+## Lathe: each selected ECurve object's rim turned a full circle round the model's up axis (ops/lathe.gd) - a new object\n+## for each, in its layer, selected; the profiles kept. One undo step.\n+func lathe_objects() -> bool:\n+\tif ec_edit:\n+\t\tset_edit_mode(false)\n+\tvar objs := selected_ecos()\n+\tif objs.is_empty():\n+\t\ted._say(\"Lathe: select ECurve objects with an open rim (a plane or a disc standing beside the up axis) first.\")\n+\t\treturn false\n+\tvar M: GDScript = load(MECM_PATH)\n+\tvar made: Array = []\n+\tvar why := \"\"\n+\tfor n: MeshInstance3D in objs:\n+\t\tvar ln: Node3D = n.get_parent()\n+\t\tvar r: Dictionary = op_script(\"lathe\").run(eco_of(n), ln.global_transform.affine_inverse() * n.global_transform, {\"id\": fresh_id(\"lathe\")})\n+\t\tif str(r.get(\"error\", \"\")) != \"\":\n+\t\t\twhy = str(r[\"error\"])\n+\t\t\tcontinue\n+\t\tvar o: Dictionary = r[\"o\"]\n+\t\to[\"id\"] = fresh_id(\"lathe\")\n+\t\to[\"name\"] = o[\"id\"]\n+\t\tmade.append(M.add_object(ln, o))\n+\tif made.is_empty():\n+\t\ted._say(\"Lathe: %s.\" % why)\n+\t\treturn false\n+\t_added(\"Lathe\", made)\n+\tif why != \"\":\n+\t\ted._say(\"Lathe - not every object: %s.\" % why)\n+\treturn true\n+\n+\n ## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.\n func revert_generated() -> void:\n \tvar M: GDScript = load(MECM_PATH)",
+      "added": 31,
+      "removed": 0,
+      "title": "func loft_objects",
+      "note": "+31 -0 lines."
+     }
+    ],
+    "added": 31,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Lathe a profile round the up axis.",
+    "hunks": [
+     {
+      "diff": "@@ -16,7 +16,7 @@ ## Merge & delete's order \n const MENU_CATS := [\n \t[\"Select\", [\"Object mode\", \"Edit mode\", \"Auto select\", \"Vertex select\", \"Edge select\", \"Face select\", \"Select\", \"Invert selection\", \"Material island\"]],\n \t[\"Transform\", [\"Move\", \"Turn\", \"Scale\", \"Smart axis move\", \"Perspective move\", \"Show the gizmo\", \"Hide the gizmo\", \"Snap\"]],\n-\t[\"Add\", [\"Add \", \"Duplicate\", \"Linked duplicate\", \"Loft\"]],\n+\t[\"Add\", [\"Add \", \"Duplicate\", \"Linked duplicate\", \"Loft\", \"Lathe\"]],\n \t[\"Extrude & cut\", [\"Extrude\", \"Inset\", \"Loop cut\", \"Knife\", \"Bevel\", \"Subdivide\", \"Bridge\", \"Grid fill\"]],\n \t[\"Merge & delete\", [\"Merge\", \"Weld\", \"Dissolve\", \"Collapse\", \"Separate\", \"Join\", \"Delete\"]],\n \t[\"Shape\", [\"Smooth \", \"Sharp \", \"Freestyle \", \"Smooth vertex\", \"Sharp vertex\", \"Freestyle vertex\", \"Spherize\", \"Curve deform\", \"Flatten\", \"Straight edge\", \"Arc edge\", \"Curve edge\", \"Auto-smooth\", \"Sharp edge\", \"Seam\"]],",
+      "added": 1,
+      "removed": 1,
+      "title": "## Merge & delete's order",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Lathe a profile round the up axis.",
+    "hunks": [
+     {
+      "diff": "@@ -284,6 +284,42 @@ func test_loft_through_rims\n \tawait _done(ed)\n \n \n+## Lathe: an object's rim turned round the model's up axis - an upright plane beside the axis makes a closed ring (a\n+## washer, all quads), one against the axis a closed solid (its poles capped); one undo step; a box refused.\n+func test_lathe_profiles() -> void:\n+\tvar ed := await _editor()\n+\tvar ct = ed.curve_tools\n+\tvar a := await _add(ed, \"plane\")\n+\ta.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(2.0, 1.0, 0))   # (upright, in the XY plane, 1.5..2.5 out)\n+\ted.select_parts([a])\n+\tvar objs0: int = ct.eco_nodes().size()\n+\tvar steps0 := _steps(ed)\n+\tcheck(ct.lathe_objects(), \"Lathe ran\")\n+\tcheck_eq(ct.eco_nodes().size(), objs0 + 1, \"a new object\")\n+\tvar r: MeshInstance3D = ed.part\n+\tvar o := ECO_of(r)\n+\tcheck(ECO.validate(o) == \"\" and ECO.is_closed(o), \"a closed ring of quads\")\n+\tvar rmin := INF\n+\tvar rmax := 0.0\n+\tfor q in (o[\"p\"] as PackedVector3Array):\n+\t\tvar w: Vector3 = r.global_transform * q\n+\t\tvar d := Vector2(w.x, w.z).length()\n+\t\trmin = minf(rmin, d)\n+\t\trmax = maxf(rmax, d)\n+\tcheck(absf(rmin - 1.5) < 0.05 and absf(rmax - 2.5) < 0.05, \"round the axis, 1.5 to 2.5 out (%.2f - %.2f)\" % [rmin, rmax])\n+\tcheck_eq(_steps(ed), steps0 + 1, \"one undo step\")\n+\tvar b := await _add(ed, \"plane\")\n+\tb.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0.5, 1.0, 0))   # (0..1 out: a side on the axis)\n+\ted.select_parts([b])\n+\tcheck(ct.lathe_objects(), \"Lathe against the axis\")\n+\tvar o2 := ECO_of(ed.part)\n+\tcheck(ECO.validate(o2) == \"\" and ECO.is_closed(o2), \"a closed solid (poles capped with quads)\")\n+\tvar bx := await _add(ed, \"box\")\n+\ted.select_parts([bx])\n+\tcheck(not ct.lathe_objects(), \"a closed box: refused\")\n+\tawait _done(ed)\n+\n+\n func test_drag_moves_the_selection_one_step() -> void:\n \tvar ed := await _editor()\n \tvar ct = ed.curve_tools",
+      "added": 36,
+      "removed": 0,
+      "title": "func test_loft_through_rims",
+      "note": "+36 -0 lines."
+     }
+    ],
+    "added": 36,
+    "removed": 0
+   }
+  ]
+ }
+}
