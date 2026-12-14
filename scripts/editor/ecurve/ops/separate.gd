@@ -1,6 +1,6 @@
 extends RefCounted
 ## Separate (P - Blender's "Separate selection"): the selected faces - or, picking vertices or edges, every face whose four
-## corners are all picked - taken out of the object into an object of their own. Both keep the faces' materials, paint
+## corners are all picked - taken out of the object into an object of their own (the knife's triangles and n-gons too). Both keep the faces' materials, paint
 ## and edge shapes; points and edge records a side no longer uses go. Refused when nothing would be left behind, and on a
 ## positive or negative object when either side would be left open (a boolean operand must stay closed).
 ##   run(o, sel, {}) -> {o (what stays), part (the new object's ECO, no id yet), sel, error}
@@ -10,10 +10,10 @@ const ECO := U.ECO
 
 
 static func run(o: Dictionary, sel: Dictionary, _args := {}) -> Dictionary:
-	var faces := U.faces_of(o, sel)
+	var faces := U.any_faces_of(o, sel)
 	if faces.is_empty():
 		return U.fail(o, sel, "select faces (or the vertices / edges all round them) first")
-	var nf := ECO.face_count(o)
+	var nf := ECO.all_faces(o)
 	if faces.size() >= nf:
 		return U.fail(o, sel, "everything is selected - nothing would be left (that's the whole object)")
 	var take := {}

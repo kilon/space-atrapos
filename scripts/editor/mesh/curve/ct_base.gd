@@ -98,7 +98,7 @@ static func is_layer(n: Variant) -> bool:
 
 ## Are ECOs `a` and `b` the same shape (points, faces, edges, materials, mirror)?
 static func same_eco(a: Dictionary, b: Dictionary) -> bool:
-	for k in ["p", "f", "e", "fm", "mirror", "mats"]:
+	for k in ["p", "f", "e", "fm", "mirror", "mats", "ng", "ngm"]:
 		if a.get(k) != b.get(k):
 			return false
 	return true

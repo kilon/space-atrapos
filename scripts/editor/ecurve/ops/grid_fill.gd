@@ -23,7 +23,7 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 		return U.fail(o, sel, "Grid fill: refused - %d points round the hole (an even count, 4 or more: loop cut to make it even)" % n)
 	var a := clampi(int(args.get("span", n / 4)), 1, n / 2 - 1)
 	var w := ECO.copy(o)
-	var slot := (w["fm"] as PackedInt32Array)[(ef[edges[0]] as PackedInt32Array)[0]]
+	var slot := ECO.face_slot(w, (ef[edges[0]] as PackedInt32Array)[0])
 	var made := K.cap(w, ring, a, n / 2 - a, slot)
 	if made.is_empty():
 		return U.fail(o, sel, "Grid fill: nothing made")

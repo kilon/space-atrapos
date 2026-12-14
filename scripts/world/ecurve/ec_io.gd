@@ -12,7 +12,7 @@ const V := 2
 ## Points kept to this (1e-5 m).
 const ROUND := 1e-5
 ## An object's optional keys and their kinds ("pv3" points, "i" ints, "f" floats, "c" colours, "s" strings).
-const OPTIONAL := {"fa": "c", "fuv": "f", "wb": "i", "ww": "f", "bones": "s"}
+const OPTIONAL := {"fa": "c", "fuv": "f", "wb": "i", "ww": "f", "bones": "s", "ng": "i", "ngc": "i", "ngm": "i"}
 
 
 ## The model at `path` (a res:// path is read from the mod's copy when it has one): the ECM, or {} - none there, or an

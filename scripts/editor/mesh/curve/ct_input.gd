@@ -979,10 +979,15 @@ func apply_eco(n: MeshInstance3D, o: Dictionary, name: String, new_sel: Variant 
 # (snapped onto a vertex, an edge's middle, anywhere along an edge, a face's middle; Ctrl: where it's clicked), the cut
 # to come drawn on to the mouse, Backspace takes the last point back, Enter / Space (or a double-click) cuts, a right
 # click / Esc stops. In every select mode. The cut: ops/knife.gd, one undo step. Since 2026-12-12 it draws ANY shape
-# (the user: "the knife tools restrictions are lifted now it can draw triangles and ngons") and stores it as quads (the
-# golden rule): a click on the first placed point again (3 points or more) closes the path - a triangle, any n-gon, the
-# meta's "closed" - then Enter / Space / a double-click cuts; paths may cross themselves and points may lie inside faces,
-# on edges, on vertices, across several faces; Backspace opens a closed path again.
+# (the user: "the knife tools restrictions are lifted now it can draw triangles and ngons"): a click on the first placed
+# point again (3 points or more) closes the path - a triangle, any n-gon, the meta's "closed" - then Enter / Space / a
+# double-click cuts; paths may cross themselves and points may lie inside faces, on edges, on vertices, across several
+# faces; Backspace opens a closed path again. Since 2026-12-14 it cuts as Blender's knife does (the user: "Knife tool
+# appears that is not working correctly and is still limited by the only quads rule, so it tries to generate quads, as i
+# said previously i want the knife to be able to make triangles and ngons" - the quads-only rule's one exception): only
+# the faces the path crosses are split, each into the faces the cut makes there - triangles, quads, n-gons (ECO ng /
+# ngc / ngm) - and a face beside it just gains the new points on its sides as corners; nothing is evened up or carried
+# round a ring. Points can be placed on the triangles and n-gons too (each one's patch: ec_ngon.gd).
 # Its state: the meta "knife" (the pointer a knife meanwhile - MeshEditor.knife_cursor): {through, node, clicks:
 # [{node, spec, pos (object space), eye (object space), kind}], snap (knife_point's under the mouse), mouse}.
 
@@ -1052,8 +1057,8 @@ func knife_confirm() -> void:
 		return
 	var no: Dictionary = r["o"]
 	apply_eco(n, no, "Knife", r.get("sel"))
-	ed._say("Knife: %d new vertices, %d faces (%d before) - all quads." % [(no["p"] as PackedVector3Array).size() - (o["p"] as PackedVector3Array).size(),
-		ECO.face_count(no), ECO.face_count(o)])
+	ed._say("Knife: %d new vertices, %d faces (%d before; %d triangles / n-gons)." % [(no["p"] as PackedVector3Array).size() - (o["p"] as PackedVector3Array).size(),
+		ECO.all_faces(no), ECO.all_faces(o), ECO.ngon_count(no)])
 
 
 ## The knife's keys: Esc stops, Enter / Space cut, Backspace takes a point back, K / Shift+K: through off / on. True: taken.
