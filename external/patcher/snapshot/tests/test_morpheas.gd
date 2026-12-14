@@ -626,6 +626,109 @@ func test_code_pane_embeds_proteas() -> void:
 	m.free()
 
 
+## The top bar's Tools toggle hides the Tools panel and shows it again; the panel's key or the switch closing it moves the
+## button too.
+func test_tools_toggle() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	await tree.process_frame
+	var b := m.find_child("ToolsToggle", true, false) as Button
+	check(b != null and b.toggle_mode and b.tooltip_text.begins_with("Tools"), "the Tools button on the top bar")
+	check(b != null and b.get_parent().name == "PreviewTools" and b.get_index() == 0, "first of the viewport's tools")
+	check(b.button_pressed and m.panels.is_shown("tools"), "down, the panel shown")
+	b.button_pressed = false
+	check(not m.panels.is_shown("tools"), "hidden by the button")
+	b.button_pressed = true
+	check(m.panels.is_shown("tools"), "shown again")
+	m.ecurves_panel("right", false)   # (the key's way)
+	await tree.process_frame
+	check(not b.button_pressed, "the key hid it: the button follows")
+	m.panels.open("tools", true)
+	await tree.process_frame
+	await tree.process_frame
+	check(b.button_pressed, "opened elsewhere: the button follows")
+	m.free()
+
+
+## The Code pane follows the selection: an ECurve object picked selects the statement that made it (in the asset's own
+## file), a layer the one that began it; the viewport keeps the focus; nothing recorded once the pane is closed.
+func test_code_pane_selects_the_maker() -> void:
+	var m := _open()
+	Engine.set_meta("morpheas_auto_cage", true)
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var ec_built := func() -> bool:
+		return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate" \
+			and MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty()
+	m.select("ec_crate")
+	check(await _wait(ec_built, 1200), "the crate built")
+	var EC_SRC: GDScript = load("res://scripts/world/ecurve/ec_src.gd")
+	var src := str(m.adapter["source"])
+	var pane: Control = m.toggle_code_pane(true)
+	var sync: Node = m.get_node_or_null("CodeSync")
+	check(sync != null, "the pane's follower made")
+	await tree.process_frame
+	check(EC_SRC.on, "recording while the pane shows")
+	m.request_build(0.0)   # (the build before the pane: made again, recording)
+	await tree.process_frame
+	check(await _wait(ec_built, 1200), "built again")
+	await _wait(func(): return not MECM.busy(m.model.ed), 600)
+	var ed: Control = m.model.ed
+	var objs: Array = []
+	for ln in MECM.tree_layers(MECM.root_of(ed)):
+		objs.append_array(MECM.objects(ln))
+	check(not objs.is_empty(), "the crate's objects in the scene")
+	var lid: Node = null
+	for ln in MECM.tree_layers(MECM.root_of(ed)):
+		if str(MECM.info(ln).get("id", "")) == "part:lid":
+			lid = ln
+	var text := FileAccess.get_file_as_string(src).split("\n")
+	if not objs.is_empty():
+		var o: Node = objs[0]
+		check(MECM.eco(o).get("src") is Array, "the object knows where it was made (%s)" % str(MECM.eco(o).get("src")).left(120))
+		var got: Array = sync.show_code({"kind": "object", "node": o})
+		check(got.size() == 3 and got[0] == src, "its code is in the asset's file (%s)" % str(got))
+		if got.size() == 3:
+			var c: CodeEdit = pane.code.edit()
+			check(c.has_selection() and c.get_selection_from_line() == int(got[1]) - 1 and c.get_selection_to_line() == int(got[2]) - 1, "the statement selected")
+			check("K." in text[int(got[1]) - 1] or "EcKit" in text[int(got[1]) - 1] or "(" in text[int(got[1]) - 1], "a maker's call: %s" % text[int(got[1]) - 1].strip_edges())
+			check(not pane.is_ancestor_of(tree.root.gui_get_focus_owner()) if tree.root.gui_get_focus_owner() else true, "the focus not taken")
+	check(lid != null, "the lid's layer")
+	if lid:
+		var got2: Array = sync.show_code({"kind": "layer", "node": lid})
+		check(got2.size() == 3 and text[int(got2[1]) - 1].contains("begin_layer"), "the lid's layer: its begin_layer (%s)" % str(got2))
+	# The other way: the caret on a function (its func line, focused by you) selects the objects it made.
+	var c2: CodeEdit = pane.code.edit()
+	pane.open_file(src)
+	var fl := -1
+	for i in c2.get_line_count():
+		if c2.get_line(i).begins_with("static func build("):
+			fl = i
+	check(fl >= 0, "the look's build function")
+	if fl >= 0:
+		var fn: Dictionary = sync.function_at(c2, fl, 15)
+		check(fn.get("name") == "build" and int(fn["to"]) > int(fn["from"]), "the function at the caret: build (%s)" % str(fn))
+		ed.select_part(null)
+		c2.grab_focus()
+		c2.set_caret_line(fl)
+		c2.set_caret_column(14)
+		sync._t = 1.0
+		sync._process(0.0)
+		check(ed.selected_parts().size() == objs.size(), "build made every object: all selected (%d of %d)" % [ed.selected_parts().size(), objs.size()])
+		c2.set_caret_line(0)
+		c2.set_caret_column(0)
+		sync._t = 1.0
+		sync._process(0.0)
+		check(ed.selected_parts().size() == objs.size(), "a line that's no function leaves the selection")
+		c2.release_focus()
+	m.toggle_code_pane(false)
+	await tree.process_frame
+	check(not EC_SRC.on, "nothing recorded with the pane closed")
+	check(not MECM.eco(objs[0]).is_empty() if not objs.is_empty() else true, "kept")
+	check(load("res://scripts/world/ecurve/ec_object.gd").make("x").get("src") == null, "a plain make carries no src")
+	Engine.set_meta("morpheas_auto_cage", false)
+	m.free()
+
+
 
 ## The top toolbar: every control of Morpheas's top in one bar - nothing above or beside it; every icon button the same
 ## square (its glyph the same size), the drop-downs one height and one width, the FPS counter's slot that height; the
@@ -1563,7 +1666,7 @@ func test_generator_controls_only_for_code_previews() -> void:
 		return c != null and c.is_visible_in_tree())
 	check(gone.is_empty(), "none of the old generator controls on the toolbar (%s)" % str(gone))
 	var ab := m.find_child("AssetBrowserButton", true, false) as Control
-	check(ab != null and ab.get_parent().name == "PreviewTools" and ab.get_index() == 0, "the asset browser's button first on the toolbar")
+	check(ab != null and ab.get_parent().name == "PreviewTools" and ab.get_index() == 1, "the asset browser's button first on the toolbar after the Tools panel's toggle")
 	var g := m.props_tab.find_child("GenKnobs", true, false) as Control
 	var knobs: int = (m.adapter.get("params", []) as Array).size()
 	check(g != null and m._params_box.get_child_count() == knobs * 2, "the generator's %d knobs in Properties' Generator section" % knobs)

@@ -1,0 +1,660 @@
+{
+ "id": "0107",
+ "title": "The code and the viewport point at each other",
+ "date": "2026-12-15",
+ "summary": "Morpheas's Code pane and its viewport now point at each other. Select an ECurve object or a layer and the pane selects the statement that made it; put the caret on a function and the viewport selects every object that function drew, directly or through what it calls - on any asset, from the store crate to a ship's hull. The code editor gains Peek Definition: right-click a name (or Alt+F12) and its definition opens in a box under the line, from whichever file it lives in, with Open to go there. And two panels can now be put away with a button: Proteas's Structure, and Morpheas's Tools panel, giving the code or the viewport the room.",
+ "steps": [
+  {
+   "title": "The Code pane follows the selection",
+   "text": "While Morpheas's Code pane is open, selecting an ECurve object (viewport or Layers tree) selects, in the pane, the whole statement that made it; a layer row selects the line that began the layer (its own, else its parent layer's, else its first object's).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE CODE PANE FOLLOWS THE SELECTION",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_src.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_code_sync.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_object.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_model.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "0.15 s",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  },
+  {
+   "title": "A function in the Code pane selects its objects",
+   "text": "The caret put by you (the pane's editor focused) on a function of the open file - its name where it's defined or called, its func line, its entry in the Structure - selects in the viewport every ECurve object made while that function ran: an object whose \"src\" (ec_src.gd's frames) has a frame in that file inside the function's lines (its func line to the last line indented under it).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A FUNCTION IN THE CODE PANE SELECTS ITS OBJECTS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_src.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_code_sync.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "test_morpheas.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "editor.md",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "Hide buttons: Proteas's Structure, Morpheas's Tools panel",
+   "text": "Proteas's speed bar has a Structure toggle (list icon, after Save all - \"StructureToggle\"): it hides the Structure view and shows it again; the left column goes with it when nothing else is in it (Morpheas's Code pane, where the Project Manager isn't), so the code takes the room. Also in View > Structure. Made if missing on an IDE made before it (live).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "HIDE BUTTONS: PROTEAS'S STRUCTURE, MORPHEAS'S TOO...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "pe_ide.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "proteas_editor.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "me_input.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "Peek Definition in the code editor",
+   "text": "The code editor (MorpheasCode - Proteas's IDE and Morpheas's Code pane) has \"Peek Definition\" in its right-click menu (enabled when the name under the caret has a definition), Alt+F12 (new key code_peek, Talos - Code) and Search > Peek definition.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PEEK DEFINITION IN THE CODE EDITOR",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "code_peek.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_code.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "pe_ide.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/editor.md",
+    "kind": "modified",
+    "explanation": "Changed: The Code pane follows the selection; A function in the Code pane selects its objects; Hide buttons: Proteas's Structure, Morpheas's Tools panel.",
+    "hunks": [
+     {
+      "diff": "@@ -50,8 +50,9 @@ # morpheas-ch | Morpheas\n Morpheas is where the game's assets are looked at and changed. Every asset is made by code, and Morpheas builds it live in one viewport; every 3D model is made of ECurve objects, and the same viewport edits them. This chapter walks the screen, the asset browser, the layers, the materials, the recipes that keep your changes, and the look scripts underneath.\n \n ## morpheas | Morpheas | keywords: Morpheas, Assets, asset browser, folders, Generated, inside, interior, Viewport, generated, base, layer, ECurves, Wireframe, Ground, Bones, Frame, Tools, Object, Layers, Materials, Properties, Generator, top toolbar, More, Local view, Global view, Sockets, Inside, Outside\n-Morpheas is the first tool in Talos and the one Talos opens on (**Ctrl+1**). Its screen is small: the **top toolbar** across the whole width, the **Tools** panel on the left, the **viewport** in the middle, and under the viewport a status line and, for things that move, a bar with Play, Pause and the speed. Between the panels run splitters you drag; double-click a panel's title and it fills Morpheas with the others hidden, double-click again and they return. A drag past a panel's least width **closes** that panel and carries on into the next one, so the panel you are widening can take the whole screen; drag back and what the drag closed opens again, last closed first. The panels' switches are in the toolbar's **More** menu, **Ctrl+[** and **Ctrl+]** show and hide the left and right panels, and **Ctrl+M** maximises the viewport.\n+Morpheas is the first tool in Talos and the one Talos opens on (**Ctrl+1**). Its screen is small: the **top toolbar** across the whole width, the **Tools** panel on the left, the **viewport** in the middle, and under the viewport a status line and, for things that move, a bar with Play, Pause and the speed. Between the panels run splitters you drag; double-click a panel's title and it fills Morpheas with the others hidden, double-click again and they return. A drag past a panel's least width **closes** that panel and carries on into the next one, so the panel you are widening can take the whole screen; drag back and what the drag closed opens again, last closed first. The **Tools** button, first of the viewport's tools on the top toolbar, hides the Tools panel and shows it again - hidden, the viewport takes its room. The panels' switches are in the toolbar's **More** menu, **Ctrl+[** and **Ctrl+]** show and hide the left and right panels, and **Ctrl+M** maximises the viewport.\n ::gui morpheas TopToolbar ToolTabs Stats | Morpheas: the top toolbar, the Tools panel on the left and the build's report under the viewport.\n+::gui morpheas ToolsToggle | The Tools button: the Tools panel hidden or shown.\n \n What you see in the viewport is one **scene**, and the scene is a model of **layers** of **ECurve objects** (see [Layers](doc:morpheas-layers) and [The ECurve object](doc:mesh-model)). When you open a generator - a ship, a station, a plant - its look script builds its model, the model is meshed on a worker thread, and the result appears as objects you can pick, move and reshape with every modelling tool. A look that gives plain meshes instead of an ECurve model appears as **reference** objects in a locked layer named **Reference**: shown, picked and inspected, never edited. Everything the game draws for that asset is drawn here the same way, with the game's own shaders and materials.\n ",
+      "added": 2,
+      "removed": 1,
+      "title": "# morpheas-ch | Morpheas",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -63,7 +64,7 @@ ## morpheas | Morpheas | keywords: Morpheas, Assets, asset b\n **The viewport** is one view for everything (see [The view](doc:mesh-view)): a photographic studio light, a floor grid and the dark **Ground** (a toolbar toggle; off, the asset floats as it would in space), the **Sockets** where parts mount, **Local view** and **Global view** (**Numpad /**: the selection alone, or everything), and **Bones** (**K**) for the skeleton of whatever has one. **Wireframe** (**Ctrl+Shift+W**) draws the quad lines over the model.\n ::gui morpheas Ground LocalView Bones | Ground, Local view and Bones on the top toolbar.\n \n-**The Code pane.** The **Code** button on the top toolbar (**Ctrl+Shift+E**) opens [Proteas](doc:proteas/pt-start), the game's own IDE, beside the viewport, with the code of the open asset in it - its look script. The pane is the whole editor of Proteas without the project manager, the object inspector and the run buttons: the menus, the source with its colours, folding, completion and find, the **Structure** of the file, and the **Messages** with the compile errors. Open another asset and the pane follows it. **Save** (**Ctrl+S** while the caret is in the pane) writes the file, and the asset is built again in the viewport at once, from the saved code; the splitter between the two is yours to drag, and the button closes the pane. Edits not yet saved are asked about when you leave Morpheas.\n+**The Code pane.** The **Code** button on the top toolbar (**Ctrl+Shift+E**) opens [Proteas](doc:proteas/pt-start), the game's own IDE, beside the viewport, with the code of the open asset in it - its look script. The pane is the whole editor of Proteas without the project manager, the object inspector and the run buttons: the menus, the source with its colours, folding, completion and find, the **Structure** of the file, and the **Messages** with the compile errors. Open another asset and the pane follows it. **Save** (**Ctrl+S** while the caret is in the pane) writes the file, and the asset is built again in the viewport at once, from the saved code; the splitter between the two is yours to drag, and the button closes the pane. Edits not yet saved are asked about when you leave Morpheas. While the pane is open, selecting an ECurve object or a layer - in the viewport or the **Layers** tree - selects, in the pane, the statement of the code that made it: the call that drew the object, the line that began the layer. The viewport keeps your keys. It works the other way too: put the caret on a function in the pane - its name where it's defined or called, its `func` line, or its entry in the **Structure** - and the viewport selects every object that function made, the ones it drew itself and the ones made by what it called.\n ::gui morpheas CodeButton | The Code button on the top toolbar.\n \n **The Tools panel** has five tabs and each is about what is selected: **Object** (the selected object's name, **location**, **rotation** and **scale**, and nothing else), **Layers** (the whole scene as a tree), **Materials** (what the selection wears), **Properties** (a generator's knobs - what it makes, its size, its kind - or the picked part's own) and **References** (the pictures the asset was designed from). They are explained under [Layers](doc:morpheas-layers), [Materials](doc:mesh-materials), [Properties](doc:morpheas-props) and [References](doc:morpheas-refs).",
+      "added": 1,
+      "removed": 1,
+      "title": "## morpheas | Morpheas | keywords: Morpheas, Assets, asset b",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 2
+   },
+   {
+    "path": "data/docs/proteas.md",
+    "kind": "modified",
+    "explanation": "Changed: Hide buttons: Proteas's Structure, Morpheas's Tools panel; Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -82,14 +82,15 @@ ## pt-ide | The IDE's layout | keywords: Talos, Proteas, IDE\n ## pt-ide | The IDE's layout | keywords: Talos, Proteas, IDE, menu, speed buttons, toolbar, Project Manager, Structure, Code Explorer, tabs, Messages, layout\n The IDE has these parts:\n \n-- **The menu bar**: File (New unit, Open, Save, Save all, Revert, Close), Edit (Undo, Redo, Cut, Copy, Paste, Select all, Toggle comment), Search (Find, Replace, Find in files, Go to line, Go to definition), View (show or hide the side panes, Word wrap), Project (Refresh the project, Check syntax, Compile all units) and Run.\n+- **The menu bar**: File (New unit, Open, Save, Save all, Revert, Close), Edit (Undo, Redo, Cut, Copy, Paste, Select all, Toggle comment), Search (Find, Replace, Find in files, Go to line, Go to definition, Peek definition), View (show or hide the side panes, Word wrap), Project (Refresh the project, Check syntax, Compile all units) and Run.\n ::gui proteas FileMenu EditMenu SearchMenu ViewMenu ProjectMenu RunMenu | The menu bar: File, Edit, Search, View, Project and Run.\n - **The speed buttons** under it: New unit, Open, Save, Save all; Run, Pause, Stop; Step over, Step into, Step out, Run to cursor, Toggle breakpoint.\n ::gui proteas Newunit Open Save Saveall Run Pause Stop Stepover Stepinto Stepout Runtocursor Togglebreakpoint | The speed buttons.\n - **The Project Manager** (left, top) lists every folder and script under `res://scripts`. `.cpc` units are in colour with Proteas's icon; a `.gd` made from one is dimmed. Double-click a file to open it; the folder picked is where New unit puts its file.\n ::gui proteas \"tip:Project Manager\" | The Project Manager.\n-- **The Structure view** (left, bottom) shows the open unit's class and what it extends, its signals, enums, constants, variables and functions, and its inner classes with theirs. Click one to go to it.\n+- **The Structure view** (left, bottom) shows the open unit's class and what it extends, its signals, enums, constants, variables and functions, and its inner classes with theirs. Click one to go to it. The **Structure** button on the speed bar (after Save all) hides it, giving the code the room, and shows it again.\n ::gui proteas Structure | The Structure view.\n+::gui proteas StructureToggle | The Structure button: the Structure hidden or shown.\n - **The source editor** (centre) has a tab for each unit, with an asterisk while it is unsaved.\n ::gui proteas Files WrapToggle | The tabs of the open units, and Word wrap.\n - **The Object Inspector** (right) and **the Messages and the debugger** (below the source) have pages of their own, below.",
+      "added": 3,
+      "removed": 2,
+      "title": "## pt-ide | The IDE's layout | keywords: Talos, Proteas, IDE",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -100,7 +101,7 @@ ## pt-editor | The source editor | keywords: editor, tabs, h\n ## pt-editor | The source editor | keywords: editor, tabs, highlighting, folding, line numbers, completion, Code Insight, parameters, hint, definition, Ctrl+click, F12, find, replace, find in files, comment\n The editor shows GDScript with its colours, line numbers, code folding, matching brackets, the current line lit, indent guides and several carets (**Alt+click**).\n \n-**Code Insight** is the completion that appears as you type: this unit's variables and functions, the project's classes, the engine's classes and, after a dot, their members (a local whose type is written or made with `.new()` is followed as well). After `Game.` it offers the Game API, and after `Game.Player.` the members of that class. **Ctrl+Space** asks for it at any time, and inside a call the line shows the function's parameters. **Go to definition** is **Ctrl+click** on a name, or **F12** with the caret on it, across all the project's scripts.\n+**Code Insight** is the completion that appears as you type: this unit's variables and functions, the project's classes, the engine's classes and, after a dot, their members (a local whose type is written or made with `.new()` is followed as well). After `Game.` it offers the Game API, and after `Game.Player.` the members of that class. **Ctrl+Space** asks for it at any time, and inside a call the line shows the function's parameters. **Go to definition** is **Ctrl+click** on a name, or **F12** with the caret on it, across all the project's scripts. **Peek Definition** - in the right-click menu on a name, or **Alt+F12** - shows the definition without leaving your place: a box opens under the line with the function whole (its `##` comments a scroll up), from whichever file it is in, its lines numbered as in that file. **Open** in the box goes there, **Esc** or the cross closes it.\n \n **Find** (**Ctrl+F**) and **Replace** (**Ctrl+H**) open a bar under the source, with regular expressions, case and whole words. **Find in files** (**Ctrl+Shift+F**) lists every line of the scripts with a text in it in the Messages; click one to go there. **Go to line** is **Ctrl+G**. **Ctrl+/** comments the lines or uncomments them, **Ctrl+Shift+D** duplicates them, and **Alt+Up** / **Alt+Down** move them.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## pt-editor | The source editor | keywords: editor, tabs, h",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 3
+   },
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -187,6 +187,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"code_lines_down\", \"Talos - Code\", \"Move the lines down\", [\"k:Alt+Down\", \"\", \"\"]],\n \t[\"code_wrap\", \"Talos - Code\", \"Word wrap on / off\", [\"k:Alt+Z\", \"\", \"\"]],\n \t[\"code_definition\", \"Talos - Code\", \"Go to the definition\", [\"k:F12\", \"\", \"\"]],\n+\t[\"code_peek\", \"Talos - Code\", \"Peek the definition (a box under the line)\", [\"k:Alt+F12\", \"\", \"\"]],\n \t[\"code_find_files\", \"Talos - Code\", \"Find in files\", [\"k:Ctrl+Shift+F\", \"\", \"\"]],\n \t[\"debug_continue\", \"Talos - Code\", \"Debugger: run / continue\", [\"k:F5\", \"\", \"\"]],\n \t[\"debug_stop\", \"Talos - Code\", \"Debugger: stop\", [\"k:Shift+F5\", \"\", \"\"]],",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Hide buttons: Proteas's Structure, Morpheas's Tools panel.",
+    "hunks": [
+     {
+      "diff": "@@ -1233,7 +1233,7 @@ func _plain_key\n \telif p.call(\"ec_screenshot\"): load(\"res://scripts/editor/mesh/view_shot.gd\").take(self)\n \telif p.call(\"ec_maximize\"): set_maximized(not maximized)\n \telif p.call(\"ec_left_panel\"): set_left_panel(not left_shown)\n-\telif p.call(\"ec_right_panel\"): set_right_panel(not right_shown)\n+\telif p.call(\"ec_right_panel\"): set_right_panel(not (host.panels.is_shown(\"tools\") if host != null and host.get(\"panels\") != null else right_shown))\n \telif p.call(\"ec_tpose\"): toggle_tpose()\n \telif p.call(\"ec_weapons\"): set_weapons(not weapons_shown)\n \telif p.call(\"ec_wire\"): toggle_wire()",
+      "added": 1,
+      "removed": 1,
+      "title": "func _plain_key",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/code_peek.gd",
+    "kind": "new",
+    "explanation": "New: Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,243 @@ \n+extends PanelContainer\n+## Peek Definition for the code editor (MorpheasCode - Proteas's IDE, Morpheas's Code pane): the right-click menu's \"Peek\n+## Definition\" (or Alt+F12, code_peek) on a name opens, under its line, a box with where that name is defined - a function\n+## whole (its ## comments above it, its body), else the definition's line and a few around it - from whichever file it's\n+## in. The box: its file and line, Open (goes there, as F12), the cross (Esc too). Read-only (Open to edit: an editable copy\n+## of a file open beside it would drift from it). It keeps under its line as the code scrolls; off screen, hidden.\n+## One a CodeEdit: its child \"Peek\". No class name: loaded by path.\n+##   load(\"res://scripts/editor/morpheas/code_peek.gd\").install(code, c)      # the menu item (once a CodeEdit)\n+##   load(\"res://scripts/editor/morpheas/code_peek.gd\").peek_at_caret(code, c)\n+\n+const SELF := \"res://scripts/editor/morpheas/code_peek.gd\"\n+const MENU_ID := 9100\n+const MAX_LINES := 14\n+const AROUND := 3\n+\n+var code: Object          # the MorpheasCode\n+var host: CodeEdit        # the editor it's under\n+var at_line := 0          # the host's line it's under (0-based)\n+var target := []          # [path, line]\n+var view: CodeEdit\n+\n+\n+## The right-click menu's item on `c` (once): enabled while the caret's word has a definition.\n+static func install(code: Object, c: CodeEdit) -> void:\n+\tif c.has_meta(\"peek_menu\"):\n+\t\treturn\n+\tc.set_meta(\"peek_menu\", true)\n+\tvar menu := c.get_menu()\n+\tmenu.add_separator()\n+\tmenu.add_item(\"Peek Definition\", MENU_ID)\n+\tvar idx := menu.get_item_index(MENU_ID)\n+\tmenu.set_item_tooltip(idx, EditorIcons.tip(\"Peek Definition\", Keybinds.ref(\"code_peek\"), \"The definition of the name under the caret in a box under its line - read it\\nwithout leaving your place (Open in the box goes there).\"))\n+\tmenu.id_pressed.connect(func(id): if id == MENU_ID: peek_at_caret(code, c))\n+\tmenu.about_to_popup.connect(func(): menu.set_item_disabled(menu.get_item_index(MENU_ID), find_at_caret(code, c).is_empty()))\n+\n+\n+## The caret's word: [word, line, col of its start] ([] none).\n+static func word_at_caret(c: CodeEdit) -> Array:\n+\tvar l := c.get_line(c.get_caret_line())\n+\tvar col := c.get_caret_column()\n+\tvar s := col\n+\twhile s > 0 and (l[s - 1] == \"_\" or l[s - 1].is_valid_identifier() or l[s - 1].is_valid_int()):\n+\t\ts -= 1\n+\tvar e := col\n+\twhile e < l.length() and (l[e] == \"_\" or l[e].is_valid_identifier() or l[e].is_valid_int()):\n+\t\te += 1\n+\treturn [] if e <= s else [l.substr(s, e - s), c.get_caret_line(), s]\n+\n+\n+## Where the caret's word is defined: [path, line] or [].\n+static func find_at_caret(code: Object, c: CodeEdit) -> Array:\n+\tvar w := word_at_caret(c)\n+\tif w.is_empty():\n+\t\treturn []\n+\tvar hit: Array = code.call(\"_definition\", str(code.get(\"current\")), c, w[0], w[1], w[2])\n+\tif hit.is_empty():   # (the index not ready yet - or not knowing it: a function, class or constant of this file)\n+\t\tvar re := RegEx.create_from_string(\"^\\\\s*(?:static\\\\s+)?(?:func|class|const|var|signal|enum)\\\\s+\" + str(w[0]) + \"\\\\b\")\n+\t\tfor i in c.get_line_count():\n+\t\t\tif re.search(c.get_line(i)):\n+\t\t\t\treturn [str(code.get(\"current\")), i + 1]\n+\treturn hit\n+\n+\n+## The box for the caret's word (one a host: a new peek replaces it). The box, or null (no definition).\n+static func peek_at_caret(code: Object, c: CodeEdit) -> Control:\n+\tvar hit := find_at_caret(code, c)\n+\tclose(c)\n+\tif hit.is_empty():\n+\t\treturn null\n+\tvar p: Control = (load(SELF) as GDScript).new()\n+\tp.name = \"Peek\"\n+\tp.set(\"code\", code)\n+\tp.set(\"host\", c)\n+\tp.set(\"at_line\", c.get_caret_line())\n+\tp.set(\"target\", hit)\n+\tc.add_child(p)\n+\treturn p\n+\n+\n+static func close(c: CodeEdit) -> void:\n+\tvar old := c.get_node_or_null(\"Peek\")\n+\tif old:\n+\t\tc.remove_child(old)\n+\t\told.queue_free()\n+\t\tc.grab_focus()\n+\n+\n+## What the box shows of `text` around 1-based `line`: [first line (1-based), the lines]. A function: from its ## comments\n+## to its body's last line; else AROUND lines either side.\n+static func excerpt(text: String, line: int) -> Array:\n+\tvar ls := text.split(\"\\n\")\n+\tvar i := clampi(line - 1, 0, maxi(ls.size() - 1, 0))\n+\tvar head := ls[i] if i < ls.size() else \"\"\n+\tvar st := head.strip_edges()\n+\tvar is_fn := st.begins_with(\"func \") or st.begins_with(\"static func \") or st.begins_with(\"class \")\n+\tvar a := i\n+\tvar b := i\n+\tif is_fn:\n+\t\twhile a > 0 and ls[a - 1].strip_edges().begins_with(\"##\"):\n+\t\t\ta -= 1\n+\t\tvar ind := head.length() - head.lstrip(\"\\t \").length()\n+\t\tfor l in range(i + 1, ls.size()):\n+\t\t\tvar t := ls[l]\n+\t\t\tvar s2 := t.strip_edges()\n+\t\t\tif s2 == \"\":\n+\t\t\t\tcontinue\n+\t\t\tif t.length() - t.lstrip(\"\\t \").length() <= ind and not s2.begins_with(\"#\"):\n+\t\t\t\tbreak\n+\t\t\tb = l\n+\telse:\n+\t\ta = maxi(0, i - AROUND)\n+\t\tb = mini(ls.size() - 1, i + AROUND)\n+\treturn [a + 1, ls.slice(a, b + 1)]\n+\n+\n+func _ready() -> void:\n+\tvar sb := StyleBoxFlat.new()\n+\tsb.bg_color = Color(0.05, 0.03, 0.012, 0.98)\n+\tsb.border_color = NeonTheme.CYAN\n+\tsb.set_border_width_all(1)\n+\tsb.border_width_top = 2\n+\tsb.set_corner_radius_all(3)\n+\tsb.set_content_margin_all(4)\n+\tadd_theme_stylebox_override(\"panel\", sb)\n+\tmouse_filter = MOUSE_FILTER_STOP\n+\tvar col := VBoxContainer.new()\n+\tcol.add_theme_constant_override(\"separation\", 2)\n+\tadd_child(col)\n+\tvar top := HBoxContainer.new()\n+\ttop.name = \"PeekBar\"\n+\tcol.add_child(top)\n+\tvar path := str(target[0])\n+\tvar ex := excerpt(str(code.call(\"text_of\", path)), int(target[1]))\n+\tvar where := UI.label(\"%s   line %d\" % [path.get_file(), int(target[1])], 15, NeonTheme.CYAN)\n+\twhere.size_flags_horizontal = SIZE_EXPAND_FILL\n+\twhere.tooltip_text = EditorIcons.tip(\"Where it's defined\", \"\", path)\n+\twhere.mouse_filter = MOUSE_FILTER_PASS\n+\ttop.add_child(where)\n+\tvar open := UI.button(\"\", func(): _open(), 14)\n+\topen.name = \"PeekOpen\"\n+\topen.focus_mode = FOCUS_NONE\n+\tEditorIcons.dress(open, \"open\", EditorIcons.tip(\"Open\", Keybinds.ref(\"code_definition\"), \"Goes to the definition (its file opened at its line) - the box closes.\"))\n+\ttop.add_child(open)\n+\tvar x := UI.button(\"\", func(): close(host), 14)\n+\tx.name = \"PeekClose\"\n+\tx.focus_mode = FOCUS_NONE\n+\tEditorIcons.dress(x, \"close\", EditorIcons.tip(\"Close\", \"Esc\", \"Closes the peek.\"))\n+\ttop.add_child(x)\n+\tview = CodeEdit.new()\n+\tview.name = \"PeekCode\"\n+\tview.editable = false\n+\tview.text = \"\\n\".join(ex[1])\n+\tview.size_flags_vertical = SIZE_EXPAND_FILL\n+\tview.gutters_draw_line_numbers = true\n+\tview.line_folding = false\n+\tview.highlight_current_line = false\n+\tview.scroll_past_end_of_file = false\n+\tview.context_menu_enabled = false\n+\tview.syntax_highlighter = code.call(\"_highlighter_for\", path)\n+\tview.delimiter_strings = host.delimiter_strings\n+\tview.delimiter_comments = host.delimiter_comments\n+\tview.add_theme_font_override(\"font\", host.get_theme_font(\"font\"))\n+\tview.add_theme_font_size_override(\"font_size\", host.get_theme_font_size(\"font_size\"))\n+\tfor k in [\"background_color\", \"font_color\", \"font_readonly_color\", \"line_number_color\", \"selection_color\"]:\n+\t\tif host.has_theme_color_override(k):\n+\t\t\tview.add_theme_color_override(k, host.get_theme_color(k))\n+\tview.add_theme_color_override(\"font_readonly_color\", NeonTheme.TEXT)\n+\tview.add_theme_color_override(\"background_color\", Color(0.02, 0.012, 0.005, 1.0))\n+\t# Line numbers as in the file: the gutter drawn from the excerpt's first line.\n+\tview.gutters_draw_line_numbers = false\n+\tview.add_gutter(0)\n+\tview.set_gutter_type(0, TextEdit.GUTTER_TYPE_STRING)\n+\tview.set_gutter_width(0, 48)\n+\tfor l in view.get_line_count():\n+\t\tview.set_line_gutter_text(l, 0, str(int(ex[0]) + l))\n+\t\tview.set_line_gutter_item_color(l, 0, Color(UI.TEXT_DIM, 0.6))\n+\tview.gui_input.connect(func(e): if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: close(host))\n+\tview.wrap_mode = host.wrap_mode   # (long lines wrapped as the editor wraps them)\n+\tview.autowrap_mode = host.autowrap_mode\n+\tcol.add_child(view)\n+\tcustom_minimum_size.y = 34 + host.get_line_height() * (mini(view.get_line_count(), MAX_LINES) + 0.6)\n+\thost.get_v_scroll_bar().value_changed.connect(func(_v): _place())\n+\thost.resized.connect(_place)\n+\t_place()\n+\t_fit.call_deferred()\n+\n+\n+## Once laid out: as tall as its lines as shown (wrapped ones counted), MAX_LINES at most - and the code scrolled so the\n+## box fits under its line (its line near the top when it wouldn't).\n+func _fit() -> void:\n+\tif view == null or host == null or not is_instance_valid(host) or not is_inside_tree():\n+\t\treturn\n+\tawait get_tree().process_frame\n+\tif not is_inside_tree() or not is_instance_valid(host):\n+\t\treturn   # (closed meanwhile)\n+\tvar shown := 0\n+\tfor l in view.get_line_count():\n+\t\tshown += view.get_line_wrap_count(l) + 1\n+\tset_meta(\"want_h\", 34 + host.get_line_height() * (mini(shown, MAX_LINES) + 0.6))\n+\tcustom_minimum_size.y = float(get_meta(\"want_h\"))\n+\t_place()\n+\tif position.y + custom_minimum_size.y > host.size.y:\n+\t\thost.set_line_as_first_visible(at_line)   # (its line at the top: the most room under it)\n+\t_place()\n+\tvar def := int(target[1]) - int(view.get_line_gutter_text(0, 0).to_int())   # (the definition's line in the box)\n+\tif def > 0 and def < view.get_line_count():\n+\t\tview.set_line_as_first_visible(def)   # (opened on the definition; its ## comments a scroll up)\n+\n+\n+func _process(_d: float) -> void:\n+\t_place()\n+\n+\n+## Under its line, the editor's width (past the gutters, short of the minimap); hidden while the line is off screen.\n+func _place() -> void:\n+\tif host == null or not is_instance_valid(host):\n+\t\treturn\n+\tvar r := host.get_rect_at_line_column(at_line, 0)\n+\tvar lh := host.get_line_height()\n+\tif r.position.y < 0 or at_line < host.get_first_visible_line() or at_line > host.get_last_full_visible_line():\n+\t\tvisible = false\n+\t\treturn\n+\tvisible = true\n+\tvar left := float(host.get_total_gutter_width())\n+\tvar right := float(host.minimap_width if host.minimap_draw else 0) + 14.0\n+\tposition = Vector2(left, r.position.y + lh * (host.get_line_wrap_count(at_line) + 1))\n+\t# As tall as it wants, but inside the editor (6 lines at least): the rest scrolls in the box.\n+\tvar want := float(get_meta(\"want_h\", custom_minimum_size.y))\n+\tcustom_minimum_size.y = clampf(host.size.y - position.y - 6.0, minf(want, 34.0 + lh * 6.0), want)\n+\tsize = Vector2(maxf(200.0, host.size.x - left - right), custom_minimum_size.y)\n+\n+\n+func _open() -> void:\n+\tvar t := target.duplicate()\n+\tvar h := host\n+\tclose(h)\n+\tcode.emit_signal(\"goto_requested\", str(t[0]), int(t[1]))\n+\n+\n+func _unhandled_key_input(e: InputEvent) -> void:\n+\tif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE and host and host.has_focus():\n+\t\tclose(host)\n+\t\tget_viewport().set_input_as_handled()",
+      "added": 243,
+      "removed": 0,
+      "title": "Lines 1,243",
+      "note": "+243 -0 lines."
+     }
+    ],
+    "added": 243,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Code pane follows the selection; A function in the Code pane selects its objects; Hide buttons: Proteas's Structure, Morpheas's Tools panel; Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -364,6 +364,7 @@ func _build_middle\n \tbar.add_child(row)\n \t# (since 2026-12-09 no seed, reroll, empire or knobs here - an entry of the asset browser is its empire and type,\n \t# its knobs in Tools > Properties)\n+\trow.add_child(_tools_toggle())\n \tvar ab := _icon(\"Assets\", \"generated\", Keybinds.ref(\"morpheas_assets\"), \"The asset browser: every asset in folders by category and empire - double-click one to open it.\", open_asset_browser)\n \tab.name = \"AssetBrowserButton\"\n \trow.add_child(ab)",
+      "added": 1,
+      "removed": 0,
+      "title": "func _build_middle",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -693,6 +694,16 @@ func _process\n \t\tload(BAR).apply(self)   # (one bar - a Morpheas laid out by older code: its code and debugger panels, Modifiers, gone)\n \tif _built and get_node_or_null(\"TopToolbarLink\") == null:\n \t\t_link()\n+\tif _built and panels:\n+\t\tvar tt := find_child(\"ToolsToggle\", true, false) as Button\n+\t\tif tt == null:   # (made if missing - a Morpheas made before it: first among the viewport's tools)\n+\t\t\tvar pt := find_child(\"PreviewTools\", true, false)\n+\t\t\tif pt:\n+\t\t\t\ttt = _tools_toggle()\n+\t\t\t\tpt.add_child(tt)\n+\t\t\t\tpt.move_child(tt, 0)\n+\t\tif tt and tt.button_pressed != panels.is_shown(\"tools\"):\n+\t\t\ttt.set_pressed_no_signal(panels.is_shown(\"tools\"))   # (its key or a divider dragged shut it: the button follows)\n \tif _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):\n \t\tWorkerThreadPool.wait_for_task_completion(_index_task)\n \t\t_index_task = -1",
+      "added": 10,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+10 -0 lines."
+     },
+     {
+      "diff": "@@ -1155,6 +1166,7 @@ func toggle_code_pane\n \t\thost.add_child(pane)\n \t\tpane.code.saved.connect(_code_pane_saved)\n \tpane.visible = true\n+\tload(\"res://scripts/editor/morpheas/morpheas_code_sync.gd\").of(self)   # (the selection's code selected in the pane)\n \t_code_pane_follow()\n \treturn pane\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "func toggle_code_pane",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1668,6 +1680,14 @@ func docs_section\n \treturn \"mesh\" if model.stage == \"model\" else DOCS\n \n \n+## The top bar's Tools toggle (\"ToolsToggle\"): the Tools panel (ECurves' tools, the inspector, layers, properties) shown or\n+## hidden - the viewport takes its room.\n+func _tools_toggle() -> Button:\n+\tvar b := _toggle(\"ToolsToggle\", \"Tools\", \"m_pane_tools\", Keybinds.ref(\"ec_right_panel\"), \"Shows or hides the Tools panel (the modelling tools, Layers, Properties, the inspector):\n+hidden, the viewport takes its room.\", true, func(on): panels.open(\"tools\", on))\n+\treturn b\n+\n+\n ## ECurves' panel keys (Ctrl+[ / Ctrl+] / Ctrl+M) on Morpheas's panels: the assets, the tools, the viewport.\n func ecurves_panel(kind: String, on: bool) -> void:\n \tmatch kind:",
+      "added": 8,
+      "removed": 0,
+      "title": "func docs_section",
+      "note": "+8 -0 lines."
+     },
+     {
+      "diff": "@@ -1675,6 +1695,9 @@ func ecurves_panel\n \t\t\tpass   # (no Assets panel since 2026-12-09: the asset browser - Ctrl+B, the toolbar's first button)\n \t\t\"right\":\n \t\t\tpanels.set_hidden(\"tools\", not on)\n+\t\t\tvar tt := find_child(\"ToolsToggle\", true, false) as Button\n+\t\t\tif tt:\n+\t\t\t\ttt.set_pressed_no_signal(panels.is_shown(\"tools\"))\n \t\t\"max\":\n \t\t\tif on:\n \t\t\t\tpanels.maximize(\"preview\")",
+      "added": 3,
+      "removed": 0,
+      "title": "func ecurves_panel",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 23,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_code.gd",
+    "kind": "modified",
+    "explanation": "Changed: Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -8,7 +8,7 @@ ## guides, a minimap, the current line lit, several carets \n ## guides, a minimap, the current line lit, several carets (Alt+click, Ctrl+D,\n ## Ctrl+Shift+Up/Down), completion (keywords, the engine's classes and their\n ## methods, this script's members, other scripts' classes and theirs: GdIndex),\n-## go to definition (Ctrl+click, F12 - across the project's scripts), comment\n+## go to definition (Ctrl+click, F12 - across the project's scripts), Peek Definition (right-click menu, Alt+F12 - code_peek.gd), comment\n ## toggle (Ctrl+/), duplicate (Ctrl+Shift+D) and move lines (Alt+Up/Down), undo /\n ## redo, breakpoints in the gutter (MorpheasDebug), the paused line lit, and the\n ## errors of the last compile marked in their own gutter and the first under it (no tooltips over the code). Ctrl+S saves (through EditTarget: the game, or the",
+      "added": 1,
+      "removed": 1,
+      "title": "## guides, a minimap, the current line lit, several carets",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -21,6 +21,7 @@ ## mod being made), Revert drops the edits.\n signal goto_requested(path: String, line: int)\n \n const ERR_GUTTER := 2\n+const PEEK := \"res://scripts/editor/morpheas/code_peek.gd\"\n const FONT_SIZE := 16\n \n var index: GdIndex",
+      "added": 1,
+      "removed": 0,
+      "title": "## mod being made), Revert drops the edits.",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -465,6 +466,7 @@ func _make_edit\n \tc.symbol_validate.connect(func(w): c.set_symbol_lookup_word_as_valid(not _definition(path, c, w, -1, -1).is_empty()))\n \tc.symbol_lookup.connect(func(w, l, col2): _goto_definition(path, c, w, l, col2))\n \tc.breakpoint_toggled.connect(func(line): _breakpoint_toggled(path, line))\n+\tload(PEEK).install(self, c)   # (the right-click menu's Peek Definition)\n \treturn c\n \n ",
+      "added": 1,
+      "removed": 0,
+      "title": "func _make_edit",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1101,6 +1103,12 @@ func key\n \tif Keybinds.pressed(k, \"code_definition\"):\n \t\tgoto_definition_at_caret()\n \t\treturn true\n+\tif Keybinds.pressed(k, \"code_peek\"):\n+\t\tload(PEEK).peek_at_caret(self, c)\n+\t\treturn true\n+\tif k.keycode == KEY_ESCAPE and c.get_node_or_null(\"Peek\") != null:\n+\t\tload(PEEK).close(c)\n+\t\treturn true\n \tif k.keycode == KEY_ESCAPE and _find_bar.visible:\n \t\t_find_bar.visible = false\n \t\t_search_lit()",
+      "added": 6,
+      "removed": 0,
+      "title": "func key",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -1115,6 +1123,8 @@ class Editor:\n \tvar owner_code: MorpheasCode\n \n \tfunc _draw() -> void:\n+\t\tif not has_meta(\"peek_menu\") and owner_code:   # (an editor made before Peek Definition: its menu item, once)\n+\t\t\t(func(): load(MorpheasCode.PEEK).install(owner_code, self)).call_deferred()\n \t\tvar first := get_first_visible_line()\n \t\tvar last := mini(get_last_full_visible_line() + 1, get_line_count() - 1)\n \t\tvar col := Color(1.0, 0.7, 0.35, 0.13)",
+      "added": 2,
+      "removed": 0,
+      "title": "class Editor:",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 11,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_code_sync.gd",
+    "kind": "new",
+    "explanation": "New: The Code pane follows the selection; A function in the Code pane selects its objects.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,276 @@ \n+extends Node\n+## Morpheas's Code pane following the selection (a node of Morpheas's, \"CodeSync\" - of(), made when the pane opens): an\n+## ECurve object or a layer selected in the viewport or the Layers tree selects, in the pane, the code that made it - the\n+## whole statement at the line its \"src\" names (ec_src.gd; the asset's own file preferred, else the innermost script\n+## outside the editor, opened in the pane). The selection's focus stays where it was (the viewport keeps its keys).\n+## While the pane shows, ec_src records (EC_SRC.on); a selection made before that (no \"src\") builds the asset again once.\n+## The other way too: the caret put on a function in the pane (its name where it's called or defined, its `func` line, its\n+## entry in the Structure) by you - the pane's editor focused - selects in the viewport every object made while that\n+## function ran (a frame of its \"src\" inside the function's lines).\n+## No class name: loaded by path.\n+##   load(\"res://scripts/editor/morpheas/morpheas_code_sync.gd\").of(morpheas)\n+\n+const SELF := \"res://scripts/editor/morpheas/morpheas_code_sync.gd\"\n+const EC_SRC := preload(\"res://scripts/world/ecurve/ec_src.gd\")\n+const MECM_PATH := \"res://scripts/editor/morpheas/morpheas_ecm.gd\"\n+const EVERY := 0.15\n+const MAX_LINES := 60\n+\n+var m: Control\n+var _t := 0.0\n+var _sig := \"\"\n+var _rebuilt := \"\"\n+\n+\n+## Morpheas `host`'s (made the first time).\n+static func of(host: Control) -> Node:\n+\tvar n := host.get_node_or_null(\"CodeSync\")\n+\tif n == null:\n+\t\tn = (load(SELF) as GDScript).new()\n+\t\tn.name = \"CodeSync\"\n+\t\thost.add_child(n)\n+\tn.m = host\n+\treturn n\n+\n+\n+func _process(delta: float) -> void:\n+\tvar pane := _pane()\n+\tvar showing := pane != null and pane.visible and m.is_visible_in_tree()\n+\tEC_SRC.on = showing\n+\tif not showing:\n+\t\t_sig = \"\"\n+\t\tset_meta(\"was_showing\", false)\n+\t\treturn\n+\tif not bool(get_meta(\"was_showing\", false)):\n+\t\tset_meta(\"was_showing\", true)   # (just shown: objects built while it was closed don't know their code - built again)\n+\t\t_rebuilt = \"\"\n+\t\tif not m._want and m._task < 0 and _unrecorded():\n+\t\t\tm.request_build(0.0)\n+\t_t += delta\n+\tif _t < EVERY:\n+\t\treturn\n+\t_t = 0.0\n+\t_reverse(pane)\n+\tvar pick := picked()\n+\tvar sig := str(pick.get(\"node\").get_instance_id()) + \"|\" + str(pick.get(\"kind\")) if pick.has(\"node\") else \"\"\n+\tif sig == _sig:\n+\t\treturn\n+\t_sig = sig\n+\tif sig != \"\":\n+\t\tshow_code(pick)\n+\n+\n+func _exit_tree() -> void:\n+\tEC_SRC.on = false\n+\n+\n+func _pane() -> Control:\n+\treturn m.find_child(\"CodePane\", true, false) as Control if m else null\n+\n+\n+## What's selected: {kind: \"layer\" | \"object\", node} - a layer row first in the Layers tree's selection, else the active\n+## object (the last picked). {} when nothing.\n+func picked() -> Dictionary:\n+\tvar lt := m.find_child(\"Layers\", true, false)\n+\tvar tree: Tree = lt.get(\"tree\") if lt and \"tree\" in lt else null\n+\tif tree:\n+\t\tvar it := tree.get_next_selected(null)\n+\t\tif it:\n+\t\t\tvar d: Variant = it.get_metadata(0)\n+\t\t\tif d is Dictionary and str(d.get(\"kind\", \"\")) == \"layer\" and is_instance_valid(d.get(\"node\")):\n+\t\t\t\treturn {\"kind\": \"layer\", \"node\": d[\"node\"]}\n+\tvar ed: Variant = m.model.ed if m.model else null\n+\tif ed == null or not is_instance_valid(ed):\n+\t\treturn {}\n+\tvar sel: Array = ed.selected_parts()\n+\tif sel.is_empty():\n+\t\treturn {}\n+\treturn {\"kind\": \"object\", \"node\": sel.back()}\n+\n+\n+## The \"src\" of a pick: an object's ECO's; a layer's own, else its parent layer's, else its first object's.\n+static func src_of(pick: Dictionary) -> Variant:\n+\tvar MECM: GDScript = load(MECM_PATH)\n+\tvar n: Node = pick.get(\"node\")\n+\tif n == null or not is_instance_valid(n):\n+\t\treturn null\n+\tif pick.get(\"kind\") == \"object\":\n+\t\treturn MECM.eco(n).get(\"src\")\n+\tvar ln: Node = n\n+\twhile ln != null:\n+\t\tvar s: Variant = MECM.info(ln).get(\"src\")\n+\t\tif s is Array and not (s as Array).is_empty():\n+\t\t\treturn s\n+\t\tln = MECM.parent_layer(ln)\n+\tfor o in MECM.objects(n):\n+\t\tvar s2: Variant = MECM.eco(o).get(\"src\")\n+\t\tif s2 is Array:\n+\t\t\treturn s2\n+\treturn null\n+\n+\n+## The code of `pick` selected in the pane. Its [path, first line, last line], or [] (not known).\n+func show_code(pick: Dictionary) -> Array:\n+\tvar pane := _pane()\n+\tvar src := str(m.adapter.get(\"source\", \"\"))\n+\tvar s: Variant = src_of(pick)\n+\tif not s is Array:\n+\t\tif _rebuilt != src and src != \"\":\n+\t\t\t_rebuilt = src   # (built before the pane was open: once again, recording)\n+\t\t\t_sig = \"\"\n+\t\t\tm.request_build(0.0)\n+\t\treturn []\n+\tvar f := EC_SRC.pick(s, src)\n+\tif f.is_empty() or (str(f[0]) != src and str(f[0]).begins_with(\"res://scripts/editor/\")):\n+\t\tfor g: Array in s:   # (the asset's file isn't in it: the innermost script outside the editor)\n+\t\t\tif not str(g[0]).begins_with(\"res://scripts/editor/\"):\n+\t\t\t\tf = g\n+\t\t\t\tbreak\n+\tif f.is_empty() or str(f[0]).begins_with(\"res://scripts/editor/\") or not FileAccess.file_exists(str(f[0])):\n+\t\treturn []\n+\tvar path := str(f[0])\n+\tif pane.current() != path:\n+\t\tpane.open_file(path)\n+\tvar c: CodeEdit = pane.code.edit()\n+\tif c == null:\n+\t\treturn []\n+\tvar a := clampi(int(f[1]) - 1, 0, c.get_line_count() - 1)\n+\tvar b := statement_end(c, a)\n+\tc.unfold_line(a)\n+\tc.deselect()\n+\tc.select(a, c.get_line(a).length() - c.get_line(a).lstrip(\"\\t \").length(), b, c.get_line(b).length())\n+\tc.set_caret_line(b, false)\n+\tc.set_caret_column(c.get_line(b).length(), false)\n+\tc.set_line_as_center_visible(a)\n+\treturn [path, a + 1, b + 1]\n+\n+\n+## The last line of the statement starting at line `a` (its brackets closed; strings and comments skipped).\n+static func statement_end(c: TextEdit, a: int) -> int:\n+\tvar depth := 0\n+\tvar l := a\n+\twhile l < c.get_line_count() and l < a + MAX_LINES:\n+\t\tvar t := c.get_line(l)\n+\t\tvar q := \"\"\n+\t\tvar i := 0\n+\t\twhile i < t.length():\n+\t\t\tvar ch := t[i]\n+\t\t\tif q != \"\":\n+\t\t\t\tif ch == \"\\\\\":\n+\t\t\t\t\ti += 1\n+\t\t\t\telif ch == q:\n+\t\t\t\t\tq = \"\"\n+\t\t\telif ch == \"\\\"\" or ch == \"'\":\n+\t\t\t\tq = ch\n+\t\t\telif ch == \"#\":\n+\t\t\t\tbreak\n+\t\t\telif ch in \"([{\":\n+\t\t\t\tdepth += 1\n+\t\t\telif ch in \")]}\":\n+\t\t\t\tdepth -= 1\n+\t\t\ti += 1\n+\t\tif depth <= 0:\n+\t\t\treturn l\n+\t\tl += 1\n+\treturn a\n+\n+\n+# --- The other way: the code's function -> its objects ---------------------------------------------------------------\n+\n+## The caret moved by you onto a function of the file in the pane: its objects selected in the viewport (once a place).\n+func _reverse(pane: Control) -> void:\n+\tvar c: CodeEdit = pane.code.edit() if pane.code else null\n+\tif c == null or not c.has_focus():\n+\t\treturn\n+\tvar path := str(pane.current())\n+\tvar key := \"%s|%d|%d\" % [path, c.get_caret_line(), c.get_caret_column()]\n+\tif key == str(get_meta(\"rev_key\", \"\")):\n+\t\treturn\n+\tset_meta(\"rev_key\", key)\n+\tvar fn := function_at(c, c.get_caret_line(), c.get_caret_column())\n+\tif fn.is_empty():\n+\t\treturn\n+\tselect_made_by(path, int(fn[\"from\"]), int(fn[\"to\"]))\n+\n+\n+## The function of file text `c` the caret at (line, col) names: the line a `func` line, else the word there a function\n+## defined in the file. {name, from, to} (1-based lines, its body included) or {}.\n+static func function_at(c: TextEdit, line: int, col: int) -> Dictionary:\n+\tvar re := RegEx.new()\n+\tre.compile(\"^\\\\s*(?:static\\\\s+)?func\\\\s+([A-Za-z_]\\\\w*)\")\n+\tvar m := re.search(c.get_line(line))\n+\tvar name := m.get_string(1) if m else \"\"\n+\tif name == \"\":\n+\t\tvar t := c.get_line(line)\n+\t\tvar a := clampi(col, 0, t.length())\n+\t\tvar b := a\n+\t\twhile a > 0 and _ident(t[a - 1]):\n+\t\t\ta -= 1\n+\t\twhile b < t.length() and _ident(t[b]):\n+\t\t\tb += 1\n+\t\tname = t.substr(a, b - a)\n+\t\tif name == \"\" or not _ident(name[0]) or name[0] in \"0123456789\":\n+\t\t\treturn {}\n+\tfor i in c.get_line_count():\n+\t\tvar d := re.search(c.get_line(i))\n+\t\tif d and d.get_string(1) == name:\n+\t\t\treturn {\"name\": name, \"from\": i + 1, \"to\": _body_end(c, i) + 1}\n+\treturn {}\n+\n+\n+static func _ident(ch: String) -> bool:\n+\treturn ch == \"_\" or (ch >= \"a\" and ch <= \"z\") or (ch >= \"A\" and ch <= \"Z\") or (ch >= \"0\" and ch <= \"9\")\n+\n+\n+## The last line of the function defined at line `i` (0-based): before the next line indented as little as its `func`.\n+static func _body_end(c: TextEdit, i: int) -> int:\n+\tvar head := c.get_line(i)\n+\tvar ind := head.length() - head.lstrip(\"\\t \").length()\n+\tvar last := i\n+\tfor l in range(i + 1, c.get_line_count()):\n+\t\tvar t := c.get_line(l)\n+\t\tvar st := t.strip_edges()\n+\t\tif st == \"\":\n+\t\t\tcontinue\n+\t\tif t.length() - t.lstrip(\"\\t \").length() <= ind and not st.begins_with(\"#\"):\n+\t\t\tbreak\n+\t\tlast = l\n+\treturn last\n+\n+\n+## Every object of the scene made while lines from..to of `path` ran selected in the viewport (the forward sync told\n+## it's yours, so it doesn't jump the code back). How many.\n+func select_made_by(path: String, from: int, to: int) -> int:\n+\tvar MECM: GDScript = load(MECM_PATH)\n+\tvar ed: Variant = m.model.ed if m.model else null\n+\tif ed == null or not is_instance_valid(ed) or MECM.root_of(ed) == null:\n+\t\treturn 0\n+\tvar hits: Array = []\n+\tfor ln in MECM.tree_layers(MECM.root_of(ed)):\n+\t\tfor o in MECM.objects(ln):\n+\t\t\tvar s: Variant = MECM.eco(o).get(\"src\")\n+\t\t\tif not s is Array:\n+\t\t\t\tcontinue\n+\t\t\tfor f: Array in s:\n+\t\t\t\tif str(f[0]) == path and int(f[1]) >= from and int(f[1]) <= to:\n+\t\t\t\t\thits.append(o)\n+\t\t\t\t\tbreak\n+\tif hits.is_empty():\n+\t\treturn 0\n+\ted.select_parts(hits)\n+\tvar pick := picked()\n+\t_sig = str(pick.get(\"node\").get_instance_id()) + \"|\" + str(pick.get(\"kind\")) if pick.has(\"node\") else \"\"\n+\treturn hits.size()\n+\n+\n+## Whether the scene has ECurve objects with no \"src\" (built while the pane was closed).\n+func _unrecorded() -> bool:\n+\tvar MECM: GDScript = load(MECM_PATH)\n+\tvar ed: Variant = m.model.ed if m.model else null\n+\tif ed == null or not is_instance_valid(ed) or MECM.root_of(ed) == null:\n+\t\treturn false\n+\tfor ln in MECM.tree_layers(MECM.root_of(ed)):\n+\t\tfor o in MECM.objects(ln):\n+\t\t\tif MECM.eco(o).has(\"p\") and not MECM.eco(o).has(\"src\"):\n+\t\t\t\treturn true\n+\treturn false",
+      "added": 276,
+      "removed": 0,
+      "title": "Lines 1,276",
+      "note": "+276 -0 lines."
+     }
+    ],
+    "added": 276,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/proteas/pe_ide.gd",
+    "kind": "modified",
+    "explanation": "Changed: Hide buttons: Proteas's Structure, Morpheas's Tools panel; Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -210,8 +210,10 @@ func _menus\n \t\t\t[\"Replace\", \"code_replace\", func(): code.open_find(true), \"Find and replace (regular expressions, case, whole words).\"],\n \t\t\t[\"Find in files\", \"proteas_find_files\", _find_files_ask, \"Every line of the game's scripts with a text in it - in the Messages.\"],\n \t\t\t[\"Go to line\", \"proteas_goto_line\", _goto_line_ask, \"Jumps to a line number.\"],\n-\t\t\t[\"Go to definition\", \"code_definition\", func(): code.goto_definition_at_caret(), \"Where the name under the caret is defined (Ctrl+click works too).\"]]],\n+\t\t\t[\"Go to definition\", \"code_definition\", func(): code.goto_definition_at_caret(), \"Where the name under the caret is defined (Ctrl+click works too).\"],\n+\t\t\t[\"Peek definition\", \"code_peek\", func(): load(\"res://scripts/editor/morpheas/code_peek.gd\").peek_at_caret(code, code.edit()), \"The definition of the name under the caret in a box under its line (the right-click menu has it too).\"]]],\n \t\t[\"View\", [[\"Project Manager / Structure\", \"\", func(): _left.visible = not _left.visible, \"Shows or hides the left column.\"],\n+\t\t\t[\"Structure\", \"\", func(): show_structure(not (structure.get_parent() as Control).visible), \"Shows or hides the Structure (the speed bar's Structure button).\"],\n \t\t\t[\"Object Inspector\", \"\", func(): _right.visible = not _right.visible, \"Shows or hides the inspector of the running game.\"],\n \t\t\t[\"Messages and debugger\", \"\", func(): bottom.visible = not bottom.visible, \"Shows or hides the panes under the source.\"],\n \t\t\t[\"Word wrap\", \"code_wrap\", func(): code.toggle_wrap(), \"Wraps long lines at the editor's edge.\"]]],",
+      "added": 3,
+      "removed": 1,
+      "title": "func _menus",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -286,7 +288,41 @@ func _speed_bar\n \t\tbar.add_child(btn)\n \tfor id in [\"Pause\", \"Stop\", \"Step over\", \"Step into\", \"Step out\"]:\n \t\t(_run_btns[id] as Button).disabled = true\n+\t_structure_toggle(bar)\n \treturn bar\n+\n+\n+## The speed bar's Structure toggle (after Save all; made if missing - an IDE made before it gets it too). The button.\n+func _structure_toggle(bar: Control) -> Button:\n+\tvar t := bar.get_node_or_null(\"StructureToggle\") as Button\n+\tif t:\n+\t\treturn t\n+\tt = UI.button(\"\", func(): pass, 14)\n+\tt.name = \"StructureToggle\"\n+\tt.toggle_mode = true\n+\tt.button_pressed = true\n+\tt.focus_mode = FOCUS_NONE\n+\tEditorIcons.dress(t, \"m_list\", EditorIcons.tip(\"Structure\", \"\", \"Shows or hides the Structure: the open unit's outline beside the code (more room for the code when hidden).\"))\n+\tt.toggled.connect(func(on): show_structure(on))\n+\tbar.add_child(t)\n+\tvar after := bar.get_node_or_null(\"Saveall\")\n+\tif after:\n+\t\tbar.move_child(t, after.get_index() + 1)\n+\treturn t\n+\n+\n+## The Structure shown or hidden (the left column with it when nothing else is in it); its toggle follows.\n+func show_structure(on: bool) -> void:\n+\tif structure == null:\n+\t\treturn\n+\t(structure.get_parent() as Control).visible = on\n+\tif _left:\n+\t\t_left.visible = _left.get_children().any(func(c): return (c as Control).visible)\n+\tvar t := find_child(\"StructureToggle\", true, false) as Button\n+\tif t and t.button_pressed != on:\n+\t\tt.set_pressed_no_signal(on)\n+\tif on:\n+\t\t_structure_soon(0.0)\n \n \n ## A one-line question under the speed buttons (a name, a line, a text to find).",
+      "added": 34,
+      "removed": 0,
+      "title": "func _speed_bar",
+      "note": "+34 -0 lines."
+     }
+    ],
+    "added": 37,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/proteas_editor.gd",
+    "kind": "modified",
+    "explanation": "Changed: Hide buttons: Proteas's Structure, Morpheas's Tools panel.",
+    "hunks": [
+     {
+      "diff": "@@ -167,6 +167,11 @@ func _bp_dict\n \n \n func _process(_delta: float) -> void:\n+\tif structure and not has_meta(\"structure_toggle\"):\n+\t\tset_meta(\"structure_toggle\", true)   # (the Structure toggle: made if missing - an IDE made before it)\n+\t\tvar sb := find_child(\"SpeedBar\", true, false)\n+\t\tif sb:\n+\t\t\t_structure_toggle(sb)\n \tif _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):\n \t\tWorkerThreadPool.wait_for_task_completion(_index_task)\n \t\t_index_task = -1",
+      "added": 5,
+      "removed": 0,
+      "title": "func _bp_dict",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_model.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Code pane follows the selection.",
+    "hunks": [
+     {
+      "diff": "@@ -19,6 +19,8 @@ ## coefficients): the highest key at 1 covers everything und\n ## coefficients): the highest key at 1 covers everything under it, each key moves the shape so far toward its own by\n ## its weight. The blend acts on cage points and edge controls; the mesher runs after.\n \n+## Where layers are made in the code (Morpheas's Code pane - ec_src.gd).\n+const EC_SRC := preload(\"res://scripts/world/ecurve/ec_src.gd\")\n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const ECC := preload(\"res://scripts/world/ecurve/ec_curve.gd\")\n const V := 2",
+      "added": 2,
+      "removed": 0,
+      "title": "## coefficients): the highest key at 1 covers everything und",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -43,6 +45,8 @@ static func layer\n \t\tl[\"weight\"] = float(opts[\"weight\"])\n \tif str(opts.get(\"parent\", \"\")) != \"\":\n \t\tl[\"parent\"] = str(opts[\"parent\"])\n+\tif EC_SRC.on:\n+\t\tEC_SRC.stamp(l)   # (Morpheas's Code pane open: where the code made it)\n \treturn l\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func layer",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_object.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Code pane follows the selection.",
+    "hunks": [
+     {
+      "diff": "@@ -20,6 +20,8 @@ ##      face_count..all_faces-1 n-gons \n ##      face_count..all_faces-1 n-gons (ring() gives any face's corners). The mesher splits each n-gon into quads round its\n ##      middle (ec_ngon.gd).\n \n+## Where objects are made in the code (Morpheas's Code pane - ec_src.gd).\n+const EC_SRC := preload(\"res://scripts/world/ecurve/ec_src.gd\")\n const NEUTRAL := 0\n const POSITIVE := 1\n const NEGATIVE := 2",
+      "added": 2,
+      "removed": 0,
+      "title": "##      face_count..all_faces-1 n-gons",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -51,9 +53,12 @@ # --- Making -----------------------------------------------\n \n ## A new, empty object: neutral, level 2, every edge a line.\n static func make(id: String, name := \"\", mats := PackedStringArray([\"default\"]), level := 2) -> Dictionary:\n-\treturn {\"id\": id, \"name\": name if name != \"\" else id.get_file(), \"state\": NEUTRAL, \"level\": clampi(level, 0, MAX_LEVEL), \"smooth\": false,\n+\tvar o := {\"id\": id, \"name\": name if name != \"\" else id.get_file(), \"state\": NEUTRAL, \"level\": clampi(level, 0, MAX_LEVEL), \"smooth\": false,\n \t\t\"xf\": Transform3D.IDENTITY, \"p\": PackedVector3Array(), \"pf\": PackedByteArray(), \"f\": PackedInt32Array(), \"fm\": PackedInt32Array(),\n \t\t\"mats\": PackedStringArray(mats), \"e\": {}, \"mirror\": 0, \"bone\": \"\", \"part\": \"\", \"tags\": PackedStringArray(), \"gen\": \"\"}\n+\tif EC_SRC.on:\n+\t\tEC_SRC.stamp(o)   # (Morpheas's Code pane open: where the code made it)\n+\treturn o\n \n \n ## A point added (its index).",
+      "added": 4,
+      "removed": 1,
+      "title": "# --- Making -----------------------------------------------",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/ecurve/ec_src.gd",
+    "kind": "new",
+    "explanation": "New: The Code pane follows the selection; A function in the Code pane selects its objects.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,40 @@ \n+extends RefCounted\n+## Where an ECurve object or layer was made in the code (for Morpheas's Code pane: selecting an object or a layer selects\n+## the code that made it). While `on` (Morpheas's Code pane open - only then: off, nothing is recorded and the game pays\n+## nothing), ECO.make and ECM.layer stamp their dictionary's \"src\": the script frames that called them, innermost first -\n+## [[path, line]...], the ECurve core's own frames left out (and a Morpheas trial copy's \"::morpheas\" dropped from its\n+## path: its lines are the file's). \"src\" is never saved (ec_io writes known keys) nor hashed (ECO.canonical).\n+## No class name: ec_object.gd / ec_model.gd preload it.\n+\n+const CORE := \"res://scripts/world/ecurve/\"\n+const DEPTH := 32   # (deep enough for a ship: its recorder, its kit, the hull functions, the look)\n+\n+## Recording (set on the main thread; the builds' workers only read it).\n+static var on := false\n+\n+\n+## `d` (an ECO or an ECL being made) stamped with where the code made it.\n+static func stamp(d: Dictionary) -> void:\n+\tvar out: Array = []\n+\tfor bt: ScriptBacktrace in Engine.capture_script_backtraces():\n+\t\tif bt.get_language_name() != \"GDScript\":\n+\t\t\tcontinue\n+\t\tfor i in bt.get_frame_count():\n+\t\t\tvar f := bt.get_frame_file(i)\n+\t\t\tif f.begins_with(CORE) or f == \"\":\n+\t\t\t\tcontinue\n+\t\t\tout.append([f.replace(\"::morpheas\", \"\"), bt.get_frame_line(i)])\n+\t\t\tif out.size() >= DEPTH:\n+\t\t\t\tbreak\n+\tif not out.is_empty():\n+\t\td[\"src\"] = out\n+\n+\n+## The frame of `src` to show for file `prefer`: its innermost frame in that file, else the innermost. [] when none.\n+static func pick(src: Variant, prefer := \"\") -> Array:\n+\tif not src is Array or (src as Array).is_empty():\n+\t\treturn []\n+\tfor f: Array in src:\n+\t\tif str(f[0]) == prefer:\n+\t\t\treturn f\n+\treturn src[0]",
+      "added": 40,
+      "removed": 0,
+      "title": "Lines 1,40",
+      "note": "+40 -0 lines."
+     }
+    ],
+    "added": 40,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -107,8 +107,9 @@ ## Held modifiers \n \t\"scripts/editor/mesh/curve/ct_ops.gd\": \"a sketch's / a typed size's Enter, Esc, Backspace\",\n \t\"scripts/editor/mesh/curve/ct_input.gd\": \"a running operation's / the knife's Enter, Space, Esc, Backspace; an axis lock's X / Y / Z\",\n \t\"scripts/editor/mesh/mesh_ops.gd\": \"an inset's typed width (digits, point, Backspace); a loop cut's Esc\",\n-\t\"scripts/editor/morpheas/morpheas_code.gd\": \"CodeEdit's own Ctrl edits blocked on a locked file; Esc closes the find bar\",\n+\t\"scripts/editor/morpheas/morpheas_code.gd\": \"CodeEdit's own Ctrl edits blocked on a locked file; Esc closes the find bar and the peek box\",\n \t\"scripts/editor/morpheas/morpheas_refs.gd\": \"Esc closes the reference picture\",\n+\t\"scripts/editor/morpheas/code_peek.gd\": \"Esc closes the peek box\",\n \t\"scripts/editor/morpheas/morpheas_asset_browser.gd\": \"Esc closes the browser\",\n \t\"scripts/editor/morpheas/morpheas_debug_panel.gd\": \"Delete on its own lists (watches, breakpoints)\",\n }",
+      "added": 2,
+      "removed": 1,
+      "title": "## Held modifiers",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Code pane follows the selection; A function in the Code pane selects its objects; Hide buttons: Proteas's Structure, Morpheas's Tools panel; Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -623,6 +623,109 @@ func test_code_pane_embeds_proteas\n \tm.toggle_code_pane(false)\n \tcheck(not pane.visible and not btn.button_pressed, \"the button closes it\")\n \tDirAccess.remove_absolute(scratch)\n+\tm.free()\n+\n+\n+## The top bar's Tools toggle hides the Tools panel and shows it again; the panel's key or the switch closing it moves the\n+## button too.\n+func test_tools_toggle() -> void:\n+\tvar m := _open()\n+\tcheck(await _built(m), \"built\")\n+\tawait tree.process_frame\n+\tvar b := m.find_child(\"ToolsToggle\", true, false) as Button\n+\tcheck(b != null and b.toggle_mode and b.tooltip_text.begins_with(\"Tools\"), \"the Tools button on the top bar\")\n+\tcheck(b != null and b.get_parent().name == \"PreviewTools\" and b.get_index() == 0, \"first of the viewport's tools\")\n+\tcheck(b.button_pressed and m.panels.is_shown(\"tools\"), \"down, the panel shown\")\n+\tb.button_pressed = false\n+\tcheck(not m.panels.is_shown(\"tools\"), \"hidden by the button\")\n+\tb.button_pressed = true\n+\tcheck(m.panels.is_shown(\"tools\"), \"shown again\")\n+\tm.ecurves_panel(\"right\", false)   # (the key's way)\n+\tawait tree.process_frame\n+\tcheck(not b.button_pressed, \"the key hid it: the button follows\")\n+\tm.panels.open(\"tools\", true)\n+\tawait tree.process_frame\n+\tawait tree.process_frame\n+\tcheck(b.button_pressed, \"opened elsewhere: the button follows\")\n+\tm.free()\n+\n+\n+## The Code pane follows the selection: an ECurve object picked selects the statement that made it (in the asset's own\n+## file), a layer the one that began it; the viewport keeps the focus; nothing recorded once the pane is closed.\n+func test_code_pane_selects_the_maker() -> void:\n+\tvar m := _open()\n+\tEngine.set_meta(\"morpheas_auto_cage\", true)\n+\tvar MECM: GDScript = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\")\n+\tvar ec_built := func() -> bool:\n+\t\treturn m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get(\"id\", \"\")) == \"ec_crate\" \\\n+\t\t\tand MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty()\n+\tm.select(\"ec_crate\")\n+\tcheck(await _wait(ec_built, 1200), \"the crate built\")\n+\tvar EC_SRC: GDScript = load(\"res://scripts/world/ecurve/ec_src.gd\")\n+\tvar src := str(m.adapter[\"source\"])\n+\tvar pane: Control = m.toggle_code_pane(true)\n+\tvar sync: Node = m.get_node_or_null(\"CodeSync\")\n+\tcheck(sync != null, \"the pane's follower made\")\n+\tawait tree.process_frame\n+\tcheck(EC_SRC.on, \"recording while the pane shows\")\n+\tm.request_build(0.0)   # (the build before the pane: made again, recording)\n+\tawait tree.process_frame\n+\tcheck(await _wait(ec_built, 1200), \"built again\")\n+\tawait _wait(func(): return not MECM.busy(m.model.ed), 600)\n+\tvar ed: Control = m.model.ed\n+\tvar objs: Array = []\n+\tfor ln in MECM.tree_layers(MECM.root_of(ed)):\n+\t\tobjs.append_array(MECM.objects(ln))\n+\tcheck(not objs.is_empty(), \"the crate's objects in the scene\")\n+\tvar lid: Node = null\n+\tfor ln in MECM.tree_layers(MECM.root_of(ed)):\n+\t\tif str(MECM.info(ln).get(\"id\", \"\")) == \"part:lid\":\n+\t\t\tlid = ln\n+\tvar text := FileAccess.get_file_as_string(src).split(\"\\n\")\n+\tif not objs.is_empty():\n+\t\tvar o: Node = objs[0]\n+\t\tcheck(MECM.eco(o).get(\"src\") is Array, \"the object knows where it was made (%s)\" % str(MECM.eco(o).get(\"src\")).left(120))\n+\t\tvar got: Array = sync.show_code({\"kind\": \"object\", \"node\": o})\n+\t\tcheck(got.size() == 3 and got[0] == src, \"its code is in the asset's file (%s)\" % str(got))\n+\t\tif got.size() == 3:\n+\t\t\tvar c: CodeEdit = pane.code.edit()\n+\t\t\tcheck(c.has_selection() and c.get_selection_from_line() == int(got[1]) - 1 and c.get_selection_to_line() == int(got[2]) - 1, \"the statement selected\")\n+\t\t\tcheck(\"K.\" in text[int(got[1]) - 1] or \"EcKit\" in text[int(got[1]) - 1] or \"(\" in text[int(got[1]) - 1], \"a maker's call: %s\" % text[int(got[1]) - 1].strip_edges())\n+\t\t\tcheck(not pane.is_ancestor_of(tree.root.gui_get_focus_owner()) if tree.root.gui_get_focus_owner() else true, \"the focus not taken\")\n+\tcheck(lid != null, \"the lid's layer\")\n+\tif lid:\n+\t\tvar got2: Array = sync.show_code({\"kind\": \"layer\", \"node\": lid})\n+\t\tcheck(got2.size() == 3 and text[int(got2[1]) - 1].contains(\"begin_layer\"), \"the lid's layer: its begin_layer (%s)\" % str(got2))\n+\t# The other way: the caret on a function (its func line, focused by you) selects the objects it made.\n+\tvar c2: CodeEdit = pane.code.edit()\n+\tpane.open_file(src)\n+\tvar fl := -1\n+\tfor i in c2.get_line_count():\n+\t\tif c2.get_line(i).begins_with(\"static func build(\"):\n+\t\t\tfl = i\n+\tcheck(fl >= 0, \"the look's build function\")\n+\tif fl >= 0:\n+\t\tvar fn: Dictionary = sync.function_at(c2, fl, 15)\n+\t\tcheck(fn.get(\"name\") == \"build\" and int(fn[\"to\"]) > int(fn[\"from\"]), \"the function at the caret: build (%s)\" % str(fn))\n+\t\ted.select_part(null)\n+\t\tc2.grab_focus()\n+\t\tc2.set_caret_line(fl)\n+\t\tc2.set_caret_column(14)\n+\t\tsync._t = 1.0\n+\t\tsync._process(0.0)\n+\t\tcheck(ed.selected_parts().size() == objs.size(), \"build made every object: all selected (%d of %d)\" % [ed.selected_parts().size(), objs.size()])\n+\t\tc2.set_caret_line(0)\n+\t\tc2.set_caret_column(0)\n+\t\tsync._t = 1.0\n+\t\tsync._process(0.0)\n+\t\tcheck(ed.selected_parts().size() == objs.size(), \"a line that's no function leaves the selection\")\n+\t\tc2.release_focus()\n+\tm.toggle_code_pane(false)\n+\tawait tree.process_frame\n+\tcheck(not EC_SRC.on, \"nothing recorded with the pane closed\")\n+\tcheck(not MECM.eco(objs[0]).is_empty() if not objs.is_empty() else true, \"kept\")\n+\tcheck(load(\"res://scripts/world/ecurve/ec_object.gd\").make(\"x\").get(\"src\") == null, \"a plain make carries no src\")\n+\tEngine.set_meta(\"morpheas_auto_cage\", false)\n \tm.free()\n \n ",
+      "added": 103,
+      "removed": 0,
+      "title": "func test_code_pane_embeds_proteas",
+      "note": "+103 -0 lines."
+     },
+     {
+      "diff": "@@ -1563,7 +1666,7 @@ func test_generator_controls_only_for_code_previews\n \t\treturn c != null and c.is_visible_in_tree())\n \tcheck(gone.is_empty(), \"none of the old generator controls on the toolbar (%s)\" % str(gone))\n \tvar ab := m.find_child(\"AssetBrowserButton\", true, false) as Control\n-\tcheck(ab != null and ab.get_parent().name == \"PreviewTools\" and ab.get_index() == 0, \"the asset browser's button first on the toolbar\")\n+\tcheck(ab != null and ab.get_parent().name == \"PreviewTools\" and ab.get_index() == 1, \"the asset browser's button first on the toolbar after the Tools panel's toggle\")\n \tvar g := m.props_tab.find_child(\"GenKnobs\", true, false) as Control\n \tvar knobs: int = (m.adapter.get(\"params\", []) as Array).size()\n \tcheck(g != null and m._params_box.get_child_count() == knobs * 2, \"the generator's %d knobs in Properties' Generator section\" % knobs)",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_generator_controls_only_for_code_previews",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 104,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_proteas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Hide buttons: Proteas's Structure, Morpheas's Tools panel; Peek Definition in the code editor.",
+    "hunks": [
+     {
+      "diff": "@@ -127,6 +127,91 @@ func test_ide_project_tabs_structure\n \tcon.queue_free()\n \n \n+## The speed bar's Structure button hides the Structure (and the left column, when it's alone there - Morpheas's pane)\n+## and shows it again.\n+func test_ide_structure_toggle() -> void:\n+\tvar ed := _ide()\n+\tawait tree.process_frame\n+\tvar t := ed.find_child(\"StructureToggle\", true, false) as Button\n+\tcheck(t != null and t.toggle_mode and t.button_pressed and t.tooltip_text.begins_with(\"Structure\"), \"the Structure button, down\")\n+\tvar sb := ed.find_child(\"SpeedBar\", true, false)\n+\tcheck(t != null and t.get_index() == sb.get_node(\"Saveall\").get_index() + 1, \"after Save all\")\n+\tvar box := (ed.get(\"structure\") as Tree).get_parent() as Control\n+\tt.button_pressed = false\n+\tcheck(not box.visible and ed.get(\"_left\").visible, \"hidden - the Project Manager kept\")\n+\tt.button_pressed = true\n+\tcheck(box.visible, \"shown again\")\n+\tawait _done(ed)\n+\tvar pane: Control = load(\"res://scripts/editor/proteas_editor.gd\").new()\n+\tpane.set_meta(\"embedded\", true)\n+\ttree.root.add_child(pane)\n+\tawait tree.process_frame\n+\tvar t2 := pane.find_child(\"StructureToggle\", true, false) as Button\n+\tt2.button_pressed = false\n+\tcheck(not (pane.get(\"_left\") as Control).visible, \"embedded: the left column goes with it\")\n+\tpane.call(\"show_structure\", true)\n+\tcheck((pane.get(\"_left\") as Control).visible and t2.button_pressed, \"and comes back, the button following\")\n+\tpane.queue_free()\n+\tawait tree.process_frame\n+\n+\n+## Peek Definition: the right-click menu's item (and Alt+F12) on a function's name opens a read-only box under the line with\n+## the function whole (its ## comments, its body); Open goes there; Esc closes it.\n+func test_ide_peek_definition() -> void:\n+\tvar ed := _ide()\n+\tawait tree.process_frame\n+\tvar code: MorpheasCode = ed.get(\"code\")\n+\ted.call(\"open_file\", \"res://scripts/proteas/pt_run.gd\")\n+\tawait tree.process_frame\n+\tvar c := code.edit()\n+\tvar PK: GDScript = load(\"res://scripts/editor/morpheas/code_peek.gd\")\n+\tvar menu := c.get_menu()\n+\tcheck(menu.get_item_index(PK.MENU_ID) >= 0, \"Peek Definition in the right-click menu\")\n+\tvar call_line := -1\n+\tfor i in c.get_line_count():\n+\t\tif c.get_line(i).contains(\"_compile(\") and not c.get_line(i).contains(\"func _compile\"):\n+\t\t\tcall_line = i\n+\t\t\tbreak\n+\tcheck(call_line >= 0, \"a call of _compile\")\n+\tc.set_caret_line(call_line)\n+\tc.set_caret_column(c.get_line(call_line).find(\"_compile(\") + 3)\n+\tvar hit: Array = PK.find_at_caret(code, c)\n+\tcheck(hit.size() == 2 and int(hit[1]) > 0 and c.get_line(int(hit[1]) - 1).contains(\"func _compile\"), \"its definition found (%s)\" % str(hit))\n+\tmenu.about_to_popup.emit()\n+\tcheck(not menu.is_item_disabled(menu.get_item_index(PK.MENU_ID)), \"enabled on a function's name\")\n+\tmenu.id_pressed.emit(PK.MENU_ID)\n+\tawait tree.process_frame\n+\tvar p := c.get_node_or_null(\"Peek\")\n+\tcheck(p != null, \"the peek box under the line\")\n+\tif p:\n+\t\tvar v := p.find_child(\"PeekCode\", true, false) as CodeEdit\n+\t\tcheck(v != null and not v.editable and v.get_line(0).strip_edges().begins_with(\"##\") or v.get_line(0).contains(\"func _compile\"), \"the function from its comments (%s)\" % v.get_line(0).left(60))\n+\t\tcheck(v.text.contains(\"func _compile\") and not v.text.contains(\"func _listen\"), \"the function whole, no more\")\n+\t\tvar fl := -1\n+\t\tfor i in v.get_line_count():\n+\t\t\tif v.get_line(i).contains(\"func _compile\"):\n+\t\t\t\tfl = i\n+\t\tcheck(fl >= 0 and v.get_line_gutter_text(fl, 0) == str(hit[1]), \"the file's line numbers (%s)\" % (v.get_line_gutter_text(fl, 0) if fl >= 0 else \"-\"))\n+\t\tcheck(p.position.y > c.get_rect_at_line_column(call_line, 0).position.y, \"under its line\")\n+\t\tvar got := []\n+\t\tcode.goto_requested.connect(func(pp, ll): got.append([pp, ll]), CONNECT_ONE_SHOT)\n+\t\t(p.find_child(\"PeekOpen\", true, false) as Button).pressed.emit()\n+\t\tcheck(got.size() == 1 and int(got[0][1]) == int(hit[1]), \"Open goes to it\")\n+\t\tawait tree.process_frame\n+\t\tcheck(c.get_node_or_null(\"Peek\") == null, \"and closes the box\")\n+\tc.set_caret_line(call_line)\n+\tc.set_caret_column(c.get_line(call_line).find(\"_compile(\") + 3)\n+\tPK.peek_at_caret(code, c)\n+\tvar esc := InputEventKey.new()\n+\tesc.keycode = KEY_ESCAPE\n+\tesc.pressed = true\n+\tcheck(code.key(esc) and c.get_node_or_null(\"Peek\") == null, \"Esc closes it\")\n+\tc.set_caret_line(0)\n+\tc.set_caret_column(0)\n+\tmenu.about_to_popup.emit()\n+\tawait _done(ed)\n+\n+\n func test_ide_new_unit_save_breakpoints() -> void:\n \tvar ed := _ide()\n \tawait tree.process_frame",
+      "added": 85,
+      "removed": 0,
+      "title": "func test_ide_project_tabs_structure",
+      "note": "+85 -0 lines."
+     }
+    ],
+    "added": 85,
+    "removed": 0
+   }
+  ]
+ }
+}

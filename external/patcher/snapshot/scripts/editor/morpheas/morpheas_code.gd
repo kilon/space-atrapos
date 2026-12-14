@@ -8,7 +8,7 @@ extends VBoxContainer
 ## guides, a minimap, the current line lit, several carets (Alt+click, Ctrl+D,
 ## Ctrl+Shift+Up/Down), completion (keywords, the engine's classes and their
 ## methods, this script's members, other scripts' classes and theirs: GdIndex),
-## go to definition (Ctrl+click, F12 - across the project's scripts), comment
+## go to definition (Ctrl+click, F12 - across the project's scripts), Peek Definition (right-click menu, Alt+F12 - code_peek.gd), comment
 ## toggle (Ctrl+/), duplicate (Ctrl+Shift+D) and move lines (Alt+Up/Down), undo /
 ## redo, breakpoints in the gutter (MorpheasDebug), the paused line lit, and the
 ## errors of the last compile marked in their own gutter and the first under it (no tooltips over the code). Ctrl+S saves (through EditTarget: the game, or the
@@ -21,6 +21,7 @@ signal breakpoints_changed(path: String)
 signal goto_requested(path: String, line: int)
 
 const ERR_GUTTER := 2
+const PEEK := "res://scripts/editor/morpheas/code_peek.gd"
 const FONT_SIZE := 16
 
 var index: GdIndex
@@ -465,6 +466,7 @@ func _make_edit(path: String) -> CodeEdit:
 	c.symbol_validate.connect(func(w): c.set_symbol_lookup_word_as_valid(not _definition(path, c, w, -1, -1).is_empty()))
 	c.symbol_lookup.connect(func(w, l, col2): _goto_definition(path, c, w, l, col2))
 	c.breakpoint_toggled.connect(func(line): _breakpoint_toggled(path, line))
+	load(PEEK).install(self, c)   # (the right-click menu's Peek Definition)
 	return c
 
 
@@ -1101,6 +1103,12 @@ func key(k: InputEventKey) -> bool:
 	if Keybinds.pressed(k, "code_definition"):
 		goto_definition_at_caret()
 		return true
+	if Keybinds.pressed(k, "code_peek"):
+		load(PEEK).peek_at_caret(self, c)
+		return true
+	if k.keycode == KEY_ESCAPE and c.get_node_or_null("Peek") != null:
+		load(PEEK).close(c)
+		return true
 	if k.keycode == KEY_ESCAPE and _find_bar.visible:
 		_find_bar.visible = false
 		_search_lit()
@@ -1115,6 +1123,8 @@ class Editor:
 	var owner_code: MorpheasCode
 
 	func _draw() -> void:
+		if not has_meta("peek_menu") and owner_code:   # (an editor made before Peek Definition: its menu item, once)
+			(func(): load(MorpheasCode.PEEK).install(owner_code, self)).call_deferred()
 		var first := get_first_visible_line()
 		var last := mini(get_last_full_visible_line() + 1, get_line_count() - 1)
 		var col := Color(1.0, 0.7, 0.35, 0.13)

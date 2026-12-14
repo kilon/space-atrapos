@@ -107,8 +107,9 @@ const FIXED := {
 	"scripts/editor/mesh/curve/ct_ops.gd": "a sketch's / a typed size's Enter, Esc, Backspace",
 	"scripts/editor/mesh/curve/ct_input.gd": "a running operation's / the knife's Enter, Space, Esc, Backspace; an axis lock's X / Y / Z",
 	"scripts/editor/mesh/mesh_ops.gd": "an inset's typed width (digits, point, Backspace); a loop cut's Esc",
-	"scripts/editor/morpheas/morpheas_code.gd": "CodeEdit's own Ctrl edits blocked on a locked file; Esc closes the find bar",
+	"scripts/editor/morpheas/morpheas_code.gd": "CodeEdit's own Ctrl edits blocked on a locked file; Esc closes the find bar and the peek box",
 	"scripts/editor/morpheas/morpheas_refs.gd": "Esc closes the reference picture",
+	"scripts/editor/morpheas/code_peek.gd": "Esc closes the peek box",
 	"scripts/editor/morpheas/morpheas_asset_browser.gd": "Esc closes the browser",
 	"scripts/editor/morpheas/morpheas_debug_panel.gd": "Delete on its own lists (watches, breakpoints)",
 }

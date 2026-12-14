@@ -82,14 +82,15 @@ Talos > Proteas (**Ctrl+4**) is an IDE laid out like Delphi's and Lazarus's: men
 ## pt-ide | The IDE's layout | keywords: Talos, Proteas, IDE, menu, speed buttons, toolbar, Project Manager, Structure, Code Explorer, tabs, Messages, layout
 The IDE has these parts:
 
-- **The menu bar**: File (New unit, Open, Save, Save all, Revert, Close), Edit (Undo, Redo, Cut, Copy, Paste, Select all, Toggle comment), Search (Find, Replace, Find in files, Go to line, Go to definition), View (show or hide the side panes, Word wrap), Project (Refresh the project, Check syntax, Compile all units) and Run.
+- **The menu bar**: File (New unit, Open, Save, Save all, Revert, Close), Edit (Undo, Redo, Cut, Copy, Paste, Select all, Toggle comment), Search (Find, Replace, Find in files, Go to line, Go to definition, Peek definition), View (show or hide the side panes, Word wrap), Project (Refresh the project, Check syntax, Compile all units) and Run.
 ::gui proteas FileMenu EditMenu SearchMenu ViewMenu ProjectMenu RunMenu | The menu bar: File, Edit, Search, View, Project and Run.
 - **The speed buttons** under it: New unit, Open, Save, Save all; Run, Pause, Stop; Step over, Step into, Step out, Run to cursor, Toggle breakpoint.
 ::gui proteas Newunit Open Save Saveall Run Pause Stop Stepover Stepinto Stepout Runtocursor Togglebreakpoint | The speed buttons.
 - **The Project Manager** (left, top) lists every folder and script under `res://scripts`. `.cpc` units are in colour with Proteas's icon; a `.gd` made from one is dimmed. Double-click a file to open it; the folder picked is where New unit puts its file.
 ::gui proteas "tip:Project Manager" | The Project Manager.
-- **The Structure view** (left, bottom) shows the open unit's class and what it extends, its signals, enums, constants, variables and functions, and its inner classes with theirs. Click one to go to it.
+- **The Structure view** (left, bottom) shows the open unit's class and what it extends, its signals, enums, constants, variables and functions, and its inner classes with theirs. Click one to go to it. The **Structure** button on the speed bar (after Save all) hides it, giving the code the room, and shows it again.
 ::gui proteas Structure | The Structure view.
+::gui proteas StructureToggle | The Structure button: the Structure hidden or shown.
 - **The source editor** (centre) has a tab for each unit, with an asterisk while it is unsaved.
 ::gui proteas Files WrapToggle | The tabs of the open units, and Word wrap.
 - **The Object Inspector** (right) and **the Messages and the debugger** (below the source) have pages of their own, below.
@@ -100,7 +101,7 @@ The IDE has these parts:
 ## pt-editor | The source editor | keywords: editor, tabs, highlighting, folding, line numbers, completion, Code Insight, parameters, hint, definition, Ctrl+click, F12, find, replace, find in files, comment
 The editor shows GDScript with its colours, line numbers, code folding, matching brackets, the current line lit, indent guides and several carets (**Alt+click**).
 
-**Code Insight** is the completion that appears as you type: this unit's variables and functions, the project's classes, the engine's classes and, after a dot, their members (a local whose type is written or made with `.new()` is followed as well). After `Game.` it offers the Game API, and after `Game.Player.` the members of that class. **Ctrl+Space** asks for it at any time, and inside a call the line shows the function's parameters. **Go to definition** is **Ctrl+click** on a name, or **F12** with the caret on it, across all the project's scripts.
+**Code Insight** is the completion that appears as you type: this unit's variables and functions, the project's classes, the engine's classes and, after a dot, their members (a local whose type is written or made with `.new()` is followed as well). After `Game.` it offers the Game API, and after `Game.Player.` the members of that class. **Ctrl+Space** asks for it at any time, and inside a call the line shows the function's parameters. **Go to definition** is **Ctrl+click** on a name, or **F12** with the caret on it, across all the project's scripts. **Peek Definition** - in the right-click menu on a name, or **Alt+F12** - shows the definition without leaving your place: a box opens under the line with the function whole (its `##` comments a scroll up), from whichever file it is in, its lines numbered as in that file. **Open** in the box goes there, **Esc** or the cross closes it.
 
 **Find** (**Ctrl+F**) and **Replace** (**Ctrl+H**) open a bar under the source, with regular expressions, case and whole words. **Find in files** (**Ctrl+Shift+F**) lists every line of the scripts with a text in it in the Messages; click one to go there. **Go to line** is **Ctrl+G**. **Ctrl+/** comments the lines or uncomments them, **Ctrl+Shift+D** duplicates them, and **Alt+Up** / **Alt+Down** move them.
 

@@ -19,6 +19,8 @@ extends RefCounted
 ## coefficients): the highest key at 1 covers everything under it, each key moves the shape so far toward its own by
 ## its weight. The blend acts on cage points and edge controls; the mesher runs after.
 
+## Where layers are made in the code (Morpheas's Code pane - ec_src.gd).
+const EC_SRC := preload("res://scripts/world/ecurve/ec_src.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECC := preload("res://scripts/world/ecurve/ec_curve.gd")
 const V := 2
@@ -43,6 +45,8 @@ static func layer(id: String, name := "", objects := [], opts := {}) -> Dictiona
 		l["weight"] = float(opts["weight"])
 	if str(opts.get("parent", "")) != "":
 		l["parent"] = str(opts["parent"])
+	if EC_SRC.on:
+		EC_SRC.stamp(l)   # (Morpheas's Code pane open: where the code made it)
 	return l
 
 

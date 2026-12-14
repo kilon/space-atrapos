@@ -167,6 +167,11 @@ func _bp_dict() -> Dictionary:
 
 
 func _process(_delta: float) -> void:
+	if structure and not has_meta("structure_toggle"):
+		set_meta("structure_toggle", true)   # (the Structure toggle: made if missing - an IDE made before it)
+		var sb := find_child("SpeedBar", true, false)
+		if sb:
+			_structure_toggle(sb)
 	if _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):
 		WorkerThreadPool.wait_for_task_completion(_index_task)
 		_index_task = -1

@@ -20,6 +20,8 @@ extends RefCounted
 ##      face_count..all_faces-1 n-gons (ring() gives any face's corners). The mesher splits each n-gon into quads round its
 ##      middle (ec_ngon.gd).
 
+## Where objects are made in the code (Morpheas's Code pane - ec_src.gd).
+const EC_SRC := preload("res://scripts/world/ecurve/ec_src.gd")
 const NEUTRAL := 0
 const POSITIVE := 1
 const NEGATIVE := 2
@@ -51,9 +53,12 @@ static var _adj_lock := Mutex.new()
 
 ## A new, empty object: neutral, level 2, every edge a line.
 static func make(id: String, name := "", mats := PackedStringArray(["default"]), level := 2) -> Dictionary:
-	return {"id": id, "name": name if name != "" else id.get_file(), "state": NEUTRAL, "level": clampi(level, 0, MAX_LEVEL), "smooth": false,
+	var o := {"id": id, "name": name if name != "" else id.get_file(), "state": NEUTRAL, "level": clampi(level, 0, MAX_LEVEL), "smooth": false,
 		"xf": Transform3D.IDENTITY, "p": PackedVector3Array(), "pf": PackedByteArray(), "f": PackedInt32Array(), "fm": PackedInt32Array(),
 		"mats": PackedStringArray(mats), "e": {}, "mirror": 0, "bone": "", "part": "", "tags": PackedStringArray(), "gen": ""}
+	if EC_SRC.on:
+		EC_SRC.stamp(o)   # (Morpheas's Code pane open: where the code made it)
+	return o
 
 
 ## A point added (its index).

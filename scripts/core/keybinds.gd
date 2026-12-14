@@ -187,6 +187,7 @@ const ACTIONS := [
 	["code_lines_down", "Talos - Code", "Move the lines down", ["k:Alt+Down", "", ""]],
 	["code_wrap", "Talos - Code", "Word wrap on / off", ["k:Alt+Z", "", ""]],
 	["code_definition", "Talos - Code", "Go to the definition", ["k:F12", "", ""]],
+	["code_peek", "Talos - Code", "Peek the definition (a box under the line)", ["k:Alt+F12", "", ""]],
 	["code_find_files", "Talos - Code", "Find in files", ["k:Ctrl+Shift+F", "", ""]],
 	["debug_continue", "Talos - Code", "Debugger: run / continue", ["k:F5", "", ""]],
 	["debug_stop", "Talos - Code", "Debugger: stop", ["k:Shift+F5", "", ""]],

@@ -1233,7 +1233,7 @@ func _plain_key(k: InputEventKey) -> bool:
 	elif p.call("ec_screenshot"): load("res://scripts/editor/mesh/view_shot.gd").take(self)
 	elif p.call("ec_maximize"): set_maximized(not maximized)
 	elif p.call("ec_left_panel"): set_left_panel(not left_shown)
-	elif p.call("ec_right_panel"): set_right_panel(not right_shown)
+	elif p.call("ec_right_panel"): set_right_panel(not (host.panels.is_shown("tools") if host != null and host.get("panels") != null else right_shown))
 	elif p.call("ec_tpose"): toggle_tpose()
 	elif p.call("ec_weapons"): set_weapons(not weapons_shown)
 	elif p.call("ec_wire"): toggle_wire()

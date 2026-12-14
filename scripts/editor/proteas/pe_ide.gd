@@ -210,8 +210,10 @@ func _menus() -> Array:
 			["Replace", "code_replace", func(): code.open_find(true), "Find and replace (regular expressions, case, whole words)."],
 			["Find in files", "proteas_find_files", _find_files_ask, "Every line of the game's scripts with a text in it - in the Messages."],
 			["Go to line", "proteas_goto_line", _goto_line_ask, "Jumps to a line number."],
-			["Go to definition", "code_definition", func(): code.goto_definition_at_caret(), "Where the name under the caret is defined (Ctrl+click works too)."]]],
+			["Go to definition", "code_definition", func(): code.goto_definition_at_caret(), "Where the name under the caret is defined (Ctrl+click works too)."],
+			["Peek definition", "code_peek", func(): load("res://scripts/editor/morpheas/code_peek.gd").peek_at_caret(code, code.edit()), "The definition of the name under the caret in a box under its line (the right-click menu has it too)."]]],
 		["View", [["Project Manager / Structure", "", func(): _left.visible = not _left.visible, "Shows or hides the left column."],
+			["Structure", "", func(): show_structure(not (structure.get_parent() as Control).visible), "Shows or hides the Structure (the speed bar's Structure button)."],
 			["Object Inspector", "", func(): _right.visible = not _right.visible, "Shows or hides the inspector of the running game."],
 			["Messages and debugger", "", func(): bottom.visible = not bottom.visible, "Shows or hides the panes under the source."],
 			["Word wrap", "code_wrap", func(): code.toggle_wrap(), "Wraps long lines at the editor's edge."]]],
@@ -286,7 +288,41 @@ func _speed_bar() -> Control:
 		bar.add_child(btn)
 	for id in ["Pause", "Stop", "Step over", "Step into", "Step out"]:
 		(_run_btns[id] as Button).disabled = true
+	_structure_toggle(bar)
 	return bar
+
+
+## The speed bar's Structure toggle (after Save all; made if missing - an IDE made before it gets it too). The button.
+func _structure_toggle(bar: Control) -> Button:
+	var t := bar.get_node_or_null("StructureToggle") as Button
+	if t:
+		return t
+	t = UI.button("", func(): pass, 14)
+	t.name = "StructureToggle"
+	t.toggle_mode = true
+	t.button_pressed = true
+	t.focus_mode = FOCUS_NONE
+	EditorIcons.dress(t, "m_list", EditorIcons.tip("Structure", "", "Shows or hides the Structure: the open unit's outline beside the code (more room for the code when hidden)."))
+	t.toggled.connect(func(on): show_structure(on))
+	bar.add_child(t)
+	var after := bar.get_node_or_null("Saveall")
+	if after:
+		bar.move_child(t, after.get_index() + 1)
+	return t
+
+
+## The Structure shown or hidden (the left column with it when nothing else is in it); its toggle follows.
+func show_structure(on: bool) -> void:
+	if structure == null:
+		return
+	(structure.get_parent() as Control).visible = on
+	if _left:
+		_left.visible = _left.get_children().any(func(c): return (c as Control).visible)
+	var t := find_child("StructureToggle", true, false) as Button
+	if t and t.button_pressed != on:
+		t.set_pressed_no_signal(on)
+	if on:
+		_structure_soon(0.0)
 
 
 ## A one-line question under the speed buttons (a name, a line, a text to find).

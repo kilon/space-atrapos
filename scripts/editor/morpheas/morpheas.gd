@@ -364,6 +364,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	bar.add_child(row)
 	# (since 2026-12-09 no seed, reroll, empire or knobs here - an entry of the asset browser is its empire and type,
 	# its knobs in Tools > Properties)
+	row.add_child(_tools_toggle())
 	var ab := _icon("Assets", "generated", Keybinds.ref("morpheas_assets"), "The asset browser: every asset in folders by category and empire - double-click one to open it.", open_asset_browser)
 	ab.name = "AssetBrowserButton"
 	row.add_child(ab)
@@ -693,6 +694,16 @@ func _process(delta: float) -> void:
 		load(BAR).apply(self)   # (one bar - a Morpheas laid out by older code: its code and debugger panels, Modifiers, gone)
 	if _built and get_node_or_null("TopToolbarLink") == null:
 		_link()
+	if _built and panels:
+		var tt := find_child("ToolsToggle", true, false) as Button
+		if tt == null:   # (made if missing - a Morpheas made before it: first among the viewport's tools)
+			var pt := find_child("PreviewTools", true, false)
+			if pt:
+				tt = _tools_toggle()
+				pt.add_child(tt)
+				pt.move_child(tt, 0)
+		if tt and tt.button_pressed != panels.is_shown("tools"):
+			tt.set_pressed_no_signal(panels.is_shown("tools"))   # (its key or a divider dragged shut it: the button follows)
 	if _index_task >= 0 and WorkerThreadPool.is_task_completed(_index_task):
 		WorkerThreadPool.wait_for_task_completion(_index_task)
 		_index_task = -1
@@ -1155,6 +1166,7 @@ func toggle_code_pane(on = null) -> Control:
 		host.add_child(pane)
 		pane.code.saved.connect(_code_pane_saved)
 	pane.visible = true
+	load("res://scripts/editor/morpheas/morpheas_code_sync.gd").of(self)   # (the selection's code selected in the pane)
 	_code_pane_follow()
 	return pane
 
@@ -1668,6 +1680,14 @@ func docs_section() -> String:
 	return "mesh" if model.stage == "model" else DOCS
 
 
+## The top bar's Tools toggle ("ToolsToggle"): the Tools panel (ECurves' tools, the inspector, layers, properties) shown or
+## hidden - the viewport takes its room.
+func _tools_toggle() -> Button:
+	var b := _toggle("ToolsToggle", "Tools", "m_pane_tools", Keybinds.ref("ec_right_panel"), "Shows or hides the Tools panel (the modelling tools, Layers, Properties, the inspector):
+hidden, the viewport takes its room.", true, func(on): panels.open("tools", on))
+	return b
+
+
 ## ECurves' panel keys (Ctrl+[ / Ctrl+] / Ctrl+M) on Morpheas's panels: the assets, the tools, the viewport.
 func ecurves_panel(kind: String, on: bool) -> void:
 	match kind:
@@ -1675,6 +1695,9 @@ func ecurves_panel(kind: String, on: bool) -> void:
 			pass   # (no Assets panel since 2026-12-09: the asset browser - Ctrl+B, the toolbar's first button)
 		"right":
 			panels.set_hidden("tools", not on)
+			var tt := find_child("ToolsToggle", true, false) as Button
+			if tt:
+				tt.set_pressed_no_signal(panels.is_shown("tools"))
 		"max":
 			if on:
 				panels.maximize("preview")

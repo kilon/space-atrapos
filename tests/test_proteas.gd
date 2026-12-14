@@ -127,6 +127,91 @@ func test_ide_project_tabs_structure() -> void:
 	con.queue_free()
 
 
+## The speed bar's Structure button hides the Structure (and the left column, when it's alone there - Morpheas's pane)
+## and shows it again.
+func test_ide_structure_toggle() -> void:
+	var ed := _ide()
+	await tree.process_frame
+	var t := ed.find_child("StructureToggle", true, false) as Button
+	check(t != null and t.toggle_mode and t.button_pressed and t.tooltip_text.begins_with("Structure"), "the Structure button, down")
+	var sb := ed.find_child("SpeedBar", true, false)
+	check(t != null and t.get_index() == sb.get_node("Saveall").get_index() + 1, "after Save all")
+	var box := (ed.get("structure") as Tree).get_parent() as Control
+	t.button_pressed = false
+	check(not box.visible and ed.get("_left").visible, "hidden - the Project Manager kept")
+	t.button_pressed = true
+	check(box.visible, "shown again")
+	await _done(ed)
+	var pane: Control = load("res://scripts/editor/proteas_editor.gd").new()
+	pane.set_meta("embedded", true)
+	tree.root.add_child(pane)
+	await tree.process_frame
+	var t2 := pane.find_child("StructureToggle", true, false) as Button
+	t2.button_pressed = false
+	check(not (pane.get("_left") as Control).visible, "embedded: the left column goes with it")
+	pane.call("show_structure", true)
+	check((pane.get("_left") as Control).visible and t2.button_pressed, "and comes back, the button following")
+	pane.queue_free()
+	await tree.process_frame
+
+
+## Peek Definition: the right-click menu's item (and Alt+F12) on a function's name opens a read-only box under the line with
+## the function whole (its ## comments, its body); Open goes there; Esc closes it.
+func test_ide_peek_definition() -> void:
+	var ed := _ide()
+	await tree.process_frame
+	var code: MorpheasCode = ed.get("code")
+	ed.call("open_file", "res://scripts/proteas/pt_run.gd")
+	await tree.process_frame
+	var c := code.edit()
+	var PK: GDScript = load("res://scripts/editor/morpheas/code_peek.gd")
+	var menu := c.get_menu()
+	check(menu.get_item_index(PK.MENU_ID) >= 0, "Peek Definition in the right-click menu")
+	var call_line := -1
+	for i in c.get_line_count():
+		if c.get_line(i).contains("_compile(") and not c.get_line(i).contains("func _compile"):
+			call_line = i
+			break
+	check(call_line >= 0, "a call of _compile")
+	c.set_caret_line(call_line)
+	c.set_caret_column(c.get_line(call_line).find("_compile(") + 3)
+	var hit: Array = PK.find_at_caret(code, c)
+	check(hit.size() == 2 and int(hit[1]) > 0 and c.get_line(int(hit[1]) - 1).contains("func _compile"), "its definition found (%s)" % str(hit))
+	menu.about_to_popup.emit()
+	check(not menu.is_item_disabled(menu.get_item_index(PK.MENU_ID)), "enabled on a function's name")
+	menu.id_pressed.emit(PK.MENU_ID)
+	await tree.process_frame
+	var p := c.get_node_or_null("Peek")
+	check(p != null, "the peek box under the line")
+	if p:
+		var v := p.find_child("PeekCode", true, false) as CodeEdit
+		check(v != null and not v.editable and v.get_line(0).strip_edges().begins_with("##") or v.get_line(0).contains("func _compile"), "the function from its comments (%s)" % v.get_line(0).left(60))
+		check(v.text.contains("func _compile") and not v.text.contains("func _listen"), "the function whole, no more")
+		var fl := -1
+		for i in v.get_line_count():
+			if v.get_line(i).contains("func _compile"):
+				fl = i
+		check(fl >= 0 and v.get_line_gutter_text(fl, 0) == str(hit[1]), "the file's line numbers (%s)" % (v.get_line_gutter_text(fl, 0) if fl >= 0 else "-"))
+		check(p.position.y > c.get_rect_at_line_column(call_line, 0).position.y, "under its line")
+		var got := []
+		code.goto_requested.connect(func(pp, ll): got.append([pp, ll]), CONNECT_ONE_SHOT)
+		(p.find_child("PeekOpen", true, false) as Button).pressed.emit()
+		check(got.size() == 1 and int(got[0][1]) == int(hit[1]), "Open goes to it")
+		await tree.process_frame
+		check(c.get_node_or_null("Peek") == null, "and closes the box")
+	c.set_caret_line(call_line)
+	c.set_caret_column(c.get_line(call_line).find("_compile(") + 3)
+	PK.peek_at_caret(code, c)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	check(code.key(esc) and c.get_node_or_null("Peek") == null, "Esc closes it")
+	c.set_caret_line(0)
+	c.set_caret_column(0)
+	menu.about_to_popup.emit()
+	await _done(ed)
+
+
 func test_ide_new_unit_save_breakpoints() -> void:
 	var ed := _ide()
 	await tree.process_frame
