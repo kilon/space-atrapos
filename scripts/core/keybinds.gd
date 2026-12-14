@@ -91,6 +91,7 @@ const ACTIONS := [
 	["quicksave", "Game", "Quicksave", ["k:F5", "", ""]],
 	["quickload", "Game", "Quickload", ["k:F9", "", ""]],
 	["talos", "Game", "Open Talos", ["k:F8", "", ""]],
+	["console", "Game", "Open the Proteas console and type in it (Esc gives the keys back)", ["k:QuoteLeft", "", ""]],
 	["live_edit", "Game", "Live Editor: edit anything while the game runs", ["k:F10", "", ""]],
 	["menu_bulk", "Menus", "Ten at a time (held with less / more)", ["k:Shift", "", ""]],
 	# --- Everywhere: one key wherever you are (the game, its menus, Talos) ---
@@ -253,7 +254,7 @@ const ACTIONS := [
 	["ec_right_panel", "Talos - ECurves", "Right panel on / off", ["k:Ctrl+BracketRight", "", ""]],
 	["ec_tpose", "Talos - ECurves", "T-pose on / off", ["k:Ctrl+T", "", ""]],
 	["ec_weapons", "Talos - ECurves", "Weapons shown / hidden", ["k:Ctrl+W", "", ""]],
-	["ec_annotate", "Talos - ECurves", "Annotate on / off (draw notes in the view)", ["k:Ctrl+Shift+D", "", ""]],
+	["ec_annotate", "Talos - ECurves", "Annotate on / off (draw notes in the view)", ["k:Ctrl+Alt+D", "", ""]],
 	["ec_screenshot", "Talos - ECurves", "Screenshot of the view (a picture saved)", ["k:Ctrl+F12", "", ""]],
 	["ec_wire", "Talos - ECurves", "Wireframe on / off", ["k:Ctrl+Shift+W", "", ""]],
 	# --- ECurves while an operation runs (moving, turning, scaling, a tool) ---
@@ -627,6 +628,15 @@ func _input(ev: InputEvent) -> void:
 		for k in _latch:
 			if k.ends_with(tail):
 				_latch[k] = false
+
+
+## Whether the keyboard is a text field's now (the Proteas console's input, a search box...): the game's held controls -
+## read straight from Input (thrust, walking) - ignore it then (the user: "all keyboard input should go to the console").
+func typing() -> bool:
+	if not is_inside_tree():
+		return false
+	var f := get_viewport().gui_get_focus_owner()
+	return (f is LineEdit or f is TextEdit) and f.is_visible_in_tree()
 
 
 ## The 1-9 toolbar slot this event presses (-1: none).

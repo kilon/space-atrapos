@@ -520,7 +520,7 @@ func _process(delta: float) -> void:
 		mv = drive.get("move", Vector2.ZERO)
 		running = bool(drive.get("run", false))
 		jump = bool(drive.get("jump", false))
-	elif control:
+	elif control and not Keybinds.typing():   # (typing in the console: the keys are its)
 		mv.x = float(Input.is_action_pressed("right")) - float(Input.is_action_pressed("left"))
 		mv.y = float(Input.is_action_pressed("forward")) - float(Input.is_action_pressed("back"))
 		mv.x += float(Input.is_action_pressed("use")) - float(Input.is_action_pressed("strafe_left"))   # (E / Q: strafing, as the ship's thrusters)
@@ -612,7 +612,7 @@ func _process(delta: float) -> void:
 			jet_fuel = minf(float(j[0]), jet_fuel + float(j[0]) / 1.5 * delta)
 	else:
 		_air_t += delta
-	var descend := (control and drive.is_empty() and Input.is_action_pressed("down")) or bool(drive.get("dive", false))
+	var descend := (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed("down")) or bool(drive.get("dive", false))
 	if swimming and not diving and descend and deck == null:
 		diving = true   # (under: F / Ctrl at the surface)
 	# (the top level: once fired it flies on - hovering when Space is let go - till you're down again)
@@ -1104,9 +1104,9 @@ func _seated() -> void:
 	var mv := Vector2.ZERO
 	if not drive.is_empty():
 		mv = drive.get("move", Vector2.ZERO)
-	elif control:
+	elif control and not Keybinds.typing():
 		mv = Vector2(float(Input.is_action_pressed("right")) - float(Input.is_action_pressed("left")), float(Input.is_action_pressed("forward")) - float(Input.is_action_pressed("back")))
-	if mv.length() > 0.3 or (control and drive.is_empty() and Input.is_action_pressed("up")):
+	if mv.length() > 0.3 or (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed("up")):
 		stand_up()
 
 

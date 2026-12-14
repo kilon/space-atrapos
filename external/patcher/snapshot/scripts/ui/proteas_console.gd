@@ -40,6 +40,8 @@ func _ready() -> void:
 	_in.add_theme_font_size_override("font_size", 14)
 	_in.syntax_highlighter = load(EDITOR).highlighter(false)
 	_in.gui_input.connect(_key)
+	_in.focus_entered.connect(_refit)
+	_in.focus_exited.connect(_refit)
 	add_child(_in)
 	if lines.is_empty():
 		lines.append("[color=#c89060]Proteas - the game's Smalltalk. Try: Game credits   Game say: 'hello'   Game help[/color]")
@@ -49,6 +51,27 @@ func _ready() -> void:
 func focus() -> void:
 	if _in:
 		_in.grab_focus()
+
+
+## Whether you're typing in it (the console is big then: GameLog._fit).
+func is_focused() -> bool:
+	return _in != null and _in.has_focus()
+
+
+## The console sized again: big while you type, its own size when you're done.
+func _refit() -> void:
+	var n: Node = get_parent()
+	while n != null and not n.has_method("_fit"):
+		n = n.get_parent()
+	if n != null:
+		n.call_deferred("_fit")
+
+
+## Typing: every key is the console's - none reaches the game's shortcuts or controls (the user: "all keyboard input
+## should go to the console"; the held controls read Input themselves - Keybinds.typing() stops them).
+func _shortcut_input(e: InputEvent) -> void:
+	if e is InputEventKey and is_focused():
+		get_viewport().set_input_as_handled()
 
 
 func _key(e: InputEvent) -> void:

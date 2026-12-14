@@ -1,0 +1,377 @@
+{
+ "id": "0101",
+ "title": "The Proteas console takes the keyboard",
+ "date": "2026-12-14",
+ "summary": "Typing in the Proteas console no longer flies your ship or walks you around. Press ~ (the key under Esc) and the console opens on its Proteas tab, ready to type, even if it was folded away or hidden. While you type it grows to twice its width and three times its height, and every key belongs to it: no game shortcut fires, and thrust and walking keys are ignored. Press Esc and the console shrinks back to its usual size, and the keyboard is the game's again. Morpheas's Annotate key also moved to Ctrl+Alt+D, because Ctrl+Shift+D was already Subdivide.",
+ "steps": [
+  {
+   "title": "The Proteas console: every key its own, big while you type, ~ opens it",
+   "text": "While the console's input has focus every key is its own - it swallows the keys no field took (no game shortcut sees them) and the ship's and the walker's held controls, read straight from Input, stop while a text field has the keyboard (new Keybinds.typing()).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE PROTEAS CONSOLE: EVERY KEY ITS OWN, BIG WHILE...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "proteas_console.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "event_log.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_ship.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "7 files changed: keybinds.gd, annotate.gd, event_log.gd, proteas_console.gd, cosmos_ship.gd, cosmos_walker.gd, test_proteas_console.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "annotate.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "event_log.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "proteas_console.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "cosmos_ship.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "cosmos_walker.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "7 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "7 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console: every key its own, big while you type, ~ opens it.",
+    "hunks": [
+     {
+      "diff": "@@ -91,6 +91,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"quicksave\", \"Game\", \"Quicksave\", [\"k:F5\", \"\", \"\"]],\n \t[\"quickload\", \"Game\", \"Quickload\", [\"k:F9\", \"\", \"\"]],\n \t[\"talos\", \"Game\", \"Open Talos\", [\"k:F8\", \"\", \"\"]],\n+\t[\"console\", \"Game\", \"Open the Proteas console and type in it (Esc gives the keys back)\", [\"k:QuoteLeft\", \"\", \"\"]],\n \t[\"live_edit\", \"Game\", \"Live Editor: edit anything while the game runs\", [\"k:F10\", \"\", \"\"]],\n \t[\"menu_bulk\", \"Menus\", \"Ten at a time (held with less / more)\", [\"k:Shift\", \"\", \"\"]],\n \t# --- Everywhere: one key wherever you are (the game, its menus, Talos) ---",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -253,7 +254,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"ec_right_panel\", \"Talos - ECurves\", \"Right panel on / off\", [\"k:Ctrl+BracketRight\", \"\", \"\"]],\n \t[\"ec_tpose\", \"Talos - ECurves\", \"T-pose on / off\", [\"k:Ctrl+T\", \"\", \"\"]],\n \t[\"ec_weapons\", \"Talos - ECurves\", \"Weapons shown / hidden\", [\"k:Ctrl+W\", \"\", \"\"]],\n-\t[\"ec_annotate\", \"Talos - ECurves\", \"Annotate on / off (draw notes in the view)\", [\"k:Ctrl+Shift+D\", \"\", \"\"]],\n+\t[\"ec_annotate\", \"Talos - ECurves\", \"Annotate on / off (draw notes in the view)\", [\"k:Ctrl+Alt+D\", \"\", \"\"]],\n \t[\"ec_screenshot\", \"Talos - ECurves\", \"Screenshot of the view (a picture saved)\", [\"k:Ctrl+F12\", \"\", \"\"]],\n \t[\"ec_wire\", \"Talos - ECurves\", \"Wireframe on / off\", [\"k:Ctrl+Shift+W\", \"\", \"\"]],\n \t# --- ECurves while an operation runs (moving, turning, scaling, a tool) ---",
+      "added": 1,
+      "removed": 1,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -629,6 +630,15 @@ func _input\n \t\t\t\t_latch[k] = false\n \n \n+## Whether the keyboard is a text field's now (the Proteas console's input, a search box...): the game's held controls -\n+## read straight from Input (thrust, walking) - ignore it then (the user: \"all keyboard input should go to the console\").\n+func typing() -> bool:\n+\tif not is_inside_tree():\n+\t\treturn false\n+\tvar f := get_viewport().gui_get_focus_owner()\n+\treturn (f is LineEdit or f is TextEdit) and f.is_visible_in_tree()\n+\n+\n ## The 1-9 toolbar slot this event presses (-1: none).\n func slot_pressed(ev: InputEvent) -> int:\n \tfor i in 9:",
+      "added": 9,
+      "removed": 0,
+      "title": "func _input",
+      "note": "+9 -0 lines."
+     }
+    ],
+    "added": 11,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/annotate.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console: every key its own, big while you type, ~ opens it.",
+    "hunks": [
+     {
+      "diff": "@@ -1,6 +1,6 @@ \n extends RefCounted\n ## Morpheas's annotations - notes drawn in the view with the mouse, like a pen over the model (TODO 14): Annotate on\n-## (Ctrl+Shift+D, the right-click menu's View row), a left-drag draws a stroke, a right-drag erases the strokes it\n+## (Ctrl+Alt+D, the right-click menu's View row), a left-drag draws a stroke, a right-drag erases the strokes it\n ## touches, Esc (or the key again) stops. A stroke lies on the plane facing the camera through the surface point it\n ## starts on (else the view's centre) - it stays put in 3D as the view turns; it's drawn on top of everything, in a\n ## colour of your choosing, a ribbon as wide on screen as when drawn. Kept in the model (the ECM root's \"notes\"; saved",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 1,6",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/ui/event_log.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console: every key its own, big while you type, ~ opens it.",
+    "hunks": [
+     {
+      "diff": "@@ -108,9 +108,14 @@ func _fit\n func _fit() -> void:\n \tvar w := _want.x\n \tvar hh := _want.y\n+\tvar big := typing_in()\n \tif minimised() and _title:   # (folded: just its header row - the tabs, its name, the button to open it again)\n \t\thh = maxf((_title.get_parent() as Control).get_combined_minimum_size().y, 24.0) + 12.0\n-\tif _bar and _bar.is_inside_tree() and _bar.size.x > 0.0:\n+\tif big:   # (typing in the Proteas console: twice as wide, three times as tall - over the toolbar, kept on screen)\n+\t\tvar vp := get_viewport_rect().size if is_inside_tree() else Vector2(1920, 1080)\n+\t\tw = minf(w * 2.0, vp.x - 32.0)\n+\t\thh = minf(hh * 3.0, vp.y - 48.0)\n+\telif _bar and _bar.is_inside_tree() and _bar.size.x > 0.0:\n \t\t# (in this control's parent's space: the bar's left edge)\n \t\tvar origin: float = (get_parent() as Control).get_global_rect().position.x if get_parent() is Control else 0.0\n \t\tvar left: float = _bar.get_global_rect().position.x - origin",
+      "added": 6,
+      "removed": 1,
+      "title": "func _fit",
+      "note": "+6 -1 lines."
+     },
+     {
+      "diff": "@@ -126,6 +131,29 @@ func _fit\n \toffset_bottom = -16\n \toffset_top = -16 - hh\n \tsize = Vector2(w, hh)\n+\n+\n+## Whether you're typing in the Proteas tab's console now.\n+func typing_in() -> bool:\n+\tif tab != \"proteas\" or minimised() or _title == null:\n+\t\treturn false\n+\tvar pt := _proteas_page()\n+\treturn pt != null and pt.has_method(\"is_focused\") and bool(pt.call(\"is_focused\"))\n+\n+\n+## The console opened on its Proteas tab, its input focused (the \"console\" key - ~): every key is the console's till Esc.\n+func open_console() -> void:\n+\tvisible = true\n+\tif minimised():\n+\t\tset_minimised(false)\n+\tshow_tab(\"proteas\")\n+\t_fit()\n+\n+\n+func _unhandled_key_input(e: InputEvent) -> void:\n+\tif Keybinds.pressed(e, \"console\") and not Keybinds.typing() and is_inside_tree():\n+\t\tget_viewport().set_input_as_handled()\n+\t\topen_console()\n \n \n ## The console folded down to its header (Engine meta \"event_log_min\": kept while the game runs - every scene's the same).",
+      "added": 23,
+      "removed": 0,
+      "title": "func _fit",
+      "note": "+23 -0 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 1
+   },
+   {
+    "path": "scripts/ui/proteas_console.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console: every key its own, big while you type, ~ opens it.",
+    "hunks": [
+     {
+      "diff": "@@ -40,6 +40,8 @@ func _ready\n \t_in.add_theme_font_size_override(\"font_size\", 14)\n \t_in.syntax_highlighter = load(EDITOR).highlighter(false)\n \t_in.gui_input.connect(_key)\n+\t_in.focus_entered.connect(_refit)\n+\t_in.focus_exited.connect(_refit)\n \tadd_child(_in)\n \tif lines.is_empty():\n \t\tlines.append(\"[color=#c89060]Proteas - the game's Smalltalk. Try: Game credits   Game say: 'hello'   Game help[/color]\")",
+      "added": 2,
+      "removed": 0,
+      "title": "func _ready",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -49,6 +51,27 @@ func focus\n func focus() -> void:\n \tif _in:\n \t\t_in.grab_focus()\n+\n+\n+## Whether you're typing in it (the console is big then: GameLog._fit).\n+func is_focused() -> bool:\n+\treturn _in != null and _in.has_focus()\n+\n+\n+## The console sized again: big while you type, its own size when you're done.\n+func _refit() -> void:\n+\tvar n: Node = get_parent()\n+\twhile n != null and not n.has_method(\"_fit\"):\n+\t\tn = n.get_parent()\n+\tif n != null:\n+\t\tn.call_deferred(\"_fit\")\n+\n+\n+## Typing: every key is the console's - none reaches the game's shortcuts or controls (the user: \"all keyboard input\n+## should go to the console\"; the held controls read Input themselves - Keybinds.typing() stops them).\n+func _shortcut_input(e: InputEvent) -> void:\n+\tif e is InputEventKey and is_focused():\n+\t\tget_viewport().set_input_as_handled()\n \n \n func _key(e: InputEvent) -> void:",
+      "added": 21,
+      "removed": 0,
+      "title": "func focus",
+      "note": "+21 -0 lines."
+     }
+    ],
+    "added": 23,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/player/cosmos_ship.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console: every key its own, big while you type, ~ opens it.",
+    "hunks": [
+     {
+      "diff": "@@ -373,7 +373,7 @@ func _read_input\n \t\tlift = float(drive.get(\"lift\", 0.0))\n \t\tstrafe = float(drive.get(\"strafe\", 0.0))\n \t\treturn\n-\tif not control:\n+\tif not control or Keybinds.typing():   # (typing in the console: the keys are its)\n \t\troll = 0.0\n \t\tboosting = false\n \t\tlift = 0.0",
+      "added": 1,
+      "removed": 1,
+      "title": "func _read_input",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/player/cosmos_walker.gd",
+    "kind": "modified",
+    "explanation": "Changed: The Proteas console: every key its own, big while you type, ~ opens it.",
+    "hunks": [
+     {
+      "diff": "@@ -520,7 +520,7 @@ func _process\n \t\tmv = drive.get(\"move\", Vector2.ZERO)\n \t\trunning = bool(drive.get(\"run\", false))\n \t\tjump = bool(drive.get(\"jump\", false))\n-\telif control:\n+\telif control and not Keybinds.typing():   # (typing in the console: the keys are its)\n \t\tmv.x = float(Input.is_action_pressed(\"right\")) - float(Input.is_action_pressed(\"left\"))\n \t\tmv.y = float(Input.is_action_pressed(\"forward\")) - float(Input.is_action_pressed(\"back\"))\n \t\tmv.x += float(Input.is_action_pressed(\"use\")) - float(Input.is_action_pressed(\"strafe_left\"))   # (E / Q: strafing, as the ship's thrusters)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -612,7 +612,7 @@ func _process\n \t\t\tjet_fuel = minf(float(j[0]), jet_fuel + float(j[0]) / 1.5 * delta)\n \telse:\n \t\t_air_t += delta\n-\tvar descend := (control and drive.is_empty() and Input.is_action_pressed(\"down\")) or bool(drive.get(\"dive\", false))\n+\tvar descend := (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed(\"down\")) or bool(drive.get(\"dive\", false))\n \tif swimming and not diving and descend and deck == null:\n \t\tdiving = true   # (under: F / Ctrl at the surface)\n \t# (the top level: once fired it flies on - hovering when Space is let go - till you're down again)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1104,9 +1104,9 @@ func _seated\n \tvar mv := Vector2.ZERO\n \tif not drive.is_empty():\n \t\tmv = drive.get(\"move\", Vector2.ZERO)\n-\telif control:\n+\telif control and not Keybinds.typing():\n \t\tmv = Vector2(float(Input.is_action_pressed(\"right\")) - float(Input.is_action_pressed(\"left\")), float(Input.is_action_pressed(\"forward\")) - float(Input.is_action_pressed(\"back\")))\n-\tif mv.length() > 0.3 or (control and drive.is_empty() and Input.is_action_pressed(\"up\")):\n+\tif mv.length() > 0.3 or (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed(\"up\")):\n \t\tstand_up()\n \n ",
+      "added": 2,
+      "removed": 2,
+      "title": "func _seated",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "tests/test_proteas_console.gd",
+    "kind": "new",
+    "explanation": "New: The Proteas console: every key its own, big while you type, ~ opens it.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,58 @@ \n+extends TestCase\n+## The in-game Proteas console (the console's Proteas tab): ~ opens it focused, twice as wide and three times as tall\n+## while you type; every key is its own then (no game shortcut, no held control); Esc gives the keys back and shrinks it.\n+\n+\n+func _console() -> Array:\n+\tvar hud := Control.new()\n+\thud.size = Vector2(1600, 900)\n+\ttree.root.add_child(hud)\n+\tvar log := GameLog.new()\n+\thud.add_child(log)\n+\tawait tree.process_frame\n+\tlog.place(Vector2(440, 220))\n+\treturn [hud, log]\n+\n+\n+static func _key(code: Key, uni := 0) -> InputEventKey:\n+\tvar k := InputEventKey.new()\n+\tk.keycode = code\n+\tk.physical_keycode = code\n+\tk.unicode = uni\n+\tk.pressed = true\n+\treturn k\n+\n+\n+func test_tilde_opens_big_esc_shrinks() -> void:\n+\tvar made := await _console()\n+\tvar hud: Control = made[0]\n+\tvar log: GameLog = made[1]\n+\tvar was_tab := GameLog.tab\n+\tGameLog.tab = \"events\"\n+\tlog.show_tab(\"events\")\n+\tawait tree.process_frame\n+\tvar small := log.size\n+\tcheck(Keybinds.keys_text(\"console\") != \"\", \"the console has a key\")\n+\t# ~ (the \"console\" key): the Proteas tab, its input focused, the console big\n+\tlog._unhandled_key_input(_key(KEY_QUOTELEFT, 96))\n+\tawait tree.process_frame\n+\tawait tree.process_frame\n+\tcheck_eq(GameLog.tab, \"proteas\", \"the Proteas tab shown\")\n+\tcheck(log.typing_in(), \"its input focused\")\n+\tcheck(Keybinds.typing(), \"the keyboard is a text field's (the held controls ignore it)\")\n+\tcheck(absf(log.size.x - small.x * 2.0) < 2.0 and absf(log.size.y - small.y * 3.0) < 2.0, \"twice as wide, three times as tall (%s from %s)\" % [log.size, small])\n+\t# typing: a key that would be the game's (L, a toolbar digit) goes nowhere but the console\n+\tvar pt: Node = log.find_child(\"ProteasConsole\", true, false)\n+\tvar k := _key(KEY_L, 108)\n+\tpt.call(\"_shortcut_input\", k)\n+\tcheck(tree.root.is_input_handled(), \"a key while typing: handled - no game shortcut sees it\")\n+\t# Esc: the keys back to the game, its own size again\n+\tvar esc := _key(KEY_ESCAPE)\n+\t(pt.get(\"_in\") as CodeEdit).gui_input.emit(esc)\n+\tawait tree.process_frame\n+\tawait tree.process_frame\n+\tcheck(not log.typing_in() and not Keybinds.typing(), \"Esc: not typing any more\")\n+\tcheck(absf(log.size.x - small.x) < 2.0 and absf(log.size.y - small.y) < 2.0, \"its own size again (%s)\" % log.size)\n+\tGameLog.tab = was_tab\n+\thud.queue_free()\n+\tawait tree.process_frame",
+      "added": 58,
+      "removed": 0,
+      "title": "Lines 1,58",
+      "note": "+58 -0 lines."
+     }
+    ],
+    "added": 58,
+    "removed": 0
+   }
+  ]
+ }
+}

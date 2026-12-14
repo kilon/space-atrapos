@@ -1,6 +1,6 @@
 extends RefCounted
 ## Morpheas's annotations - notes drawn in the view with the mouse, like a pen over the model (TODO 14): Annotate on
-## (Ctrl+Shift+D, the right-click menu's View row), a left-drag draws a stroke, a right-drag erases the strokes it
+## (Ctrl+Alt+D, the right-click menu's View row), a left-drag draws a stroke, a right-drag erases the strokes it
 ## touches, Esc (or the key again) stops. A stroke lies on the plane facing the camera through the surface point it
 ## starts on (else the view's centre) - it stays put in 3D as the view turns; it's drawn on top of everything, in a
 ## colour of your choosing, a ribbon as wide on screen as when drawn. Kept in the model (the ECM root's "notes"; saved

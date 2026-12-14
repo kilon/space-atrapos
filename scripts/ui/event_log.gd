@@ -108,9 +108,14 @@ func place(want: Vector2, bar: Control = null) -> void:
 func _fit() -> void:
 	var w := _want.x
 	var hh := _want.y
+	var big := typing_in()
 	if minimised() and _title:   # (folded: just its header row - the tabs, its name, the button to open it again)
 		hh = maxf((_title.get_parent() as Control).get_combined_minimum_size().y, 24.0) + 12.0
-	if _bar and _bar.is_inside_tree() and _bar.size.x > 0.0:
+	if big:   # (typing in the Proteas console: twice as wide, three times as tall - over the toolbar, kept on screen)
+		var vp := get_viewport_rect().size if is_inside_tree() else Vector2(1920, 1080)
+		w = minf(w * 2.0, vp.x - 32.0)
+		hh = minf(hh * 3.0, vp.y - 48.0)
+	elif _bar and _bar.is_inside_tree() and _bar.size.x > 0.0:
 		# (in this control's parent's space: the bar's left edge)
 		var origin: float = (get_parent() as Control).get_global_rect().position.x if get_parent() is Control else 0.0
 		var left: float = _bar.get_global_rect().position.x - origin
@@ -126,6 +131,29 @@ func _fit() -> void:
 	offset_bottom = -16
 	offset_top = -16 - hh
 	size = Vector2(w, hh)
+
+
+## Whether you're typing in the Proteas tab's console now.
+func typing_in() -> bool:
+	if tab != "proteas" or minimised() or _title == null:
+		return false
+	var pt := _proteas_page()
+	return pt != null and pt.has_method("is_focused") and bool(pt.call("is_focused"))
+
+
+## The console opened on its Proteas tab, its input focused (the "console" key - ~): every key is the console's till Esc.
+func open_console() -> void:
+	visible = true
+	if minimised():
+		set_minimised(false)
+	show_tab("proteas")
+	_fit()
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if Keybinds.pressed(e, "console") and not Keybinds.typing() and is_inside_tree():
+		get_viewport().set_input_as_handled()
+		open_console()
 
 
 ## The console folded down to its header (Engine meta "event_log_min": kept while the game runs - every scene's the same).

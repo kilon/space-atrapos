@@ -373,7 +373,7 @@ func _read_input(delta: float) -> void:
 		lift = float(drive.get("lift", 0.0))
 		strafe = float(drive.get("strafe", 0.0))
 		return
-	if not control:
+	if not control or Keybinds.typing():   # (typing in the console: the keys are its)
 		roll = 0.0
 		boosting = false
 		lift = 0.0
