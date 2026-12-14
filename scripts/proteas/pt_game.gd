@@ -81,7 +81,51 @@ static func help() -> String:
 	var lines: Array = []
 	for h: Array in HELP:
 		lines.append("%-30s %s" % [h[0], h[1]])
+	lines.append("")
+	lines.append("The game as objects (Delphi style - Game.api() lists their members):")
+	for k in OBJECTS:
+		lines.append("%-30s %s" % ["Game." + k, OBJECTS[k][1]])
 	return "\n".join(lines)
+
+
+# --- The game as objects (scripts/proteas/api/ - Delphi style: TPlayer, TShip, TPlanet...) ----------------------------
+
+## Game.<name> -> [its class's file in api/, what it is] (Code Insight completes them and their members).
+const OBJECTS := {
+	"Player": ["player", "you: TPlayer - Credits, Fuel, Cargo, Give(id, n), Reputation(e)..."],
+	"Ship": ["ship", "your ship: TShip - Hull, Shield, Position, Speed, Repair(), Damage(n)..."],
+	"Ships": ["ships", "the other ships here: TShips - Items, Count, Near(m), Nearest, OfEmpire(e)..."],
+	"Planet": ["planet", "the planet you're on or nearest: TPlanet - Radius, Sea, HeightAt(dir)..."],
+	"Planets": ["planets", "this system's planets and the recipe kitchen: TPlanets - Items, Make(template, variant, seed)..."],
+	"Missions": ["missions", "your missions and the offers where you're docked: TMissions - Active, Offers..."],
+	"NPCs": ["npcs", "the people about: TNpcs - Items, Citizens, Hostile, Near(m), Nearest..."],
+	"Universe": ["galaxy", "the star systems and the empires: TGalaxy - Current, Systems, System(id), Relation(a, b)..."],
+}
+const API := "res://scripts/proteas/api/api.gd"
+
+static var Player: Object:
+	get: return load(API).make("player")
+static var Ship: Object:
+	get: return load(API).make("ship", ship())
+static var Ships: Object:
+	get: return load(API).make("ships")
+static var Planet: Object:
+	get:
+		var n := planet()
+		return load(API).make("planet", n) if n else null
+static var Planets: Object:
+	get: return load(API).make("planets")
+static var Missions: Object:
+	get: return load(API).make("missions")
+static var NPCs: Object:
+	get: return load(API).make("npcs")
+static var Universe: Object:
+	get: return load(API).make("galaxy")
+
+
+## Every object's members, by class (TPlayer: Credits ...).
+static func api() -> String:
+	return load(API).help()
 
 
 # --- The world -------------------------------------------------------------------------------------------------------

@@ -1,0 +1,493 @@
+{
+ "id": "0103",
+ "title": "Proteas: the game as objects",
+ "date": "2026-12-14",
+ "summary": "Proteas can now reach the game as objects, the way Delphi does. Game.Player, Game.Ship, Game.Ships, Game.Planet, Game.Planets, Game.Missions, Game.NPCs and Game.Universe hand out T-classes whose properties read and set like fields and whose methods are verbs: Game.Player.Credits += 100, Game.Ship.Repair(), Game.Ships.Nearest.Damage(20), Game.Missions.Offers[0].Accept(). Procedural planets can be made from a recipe without flying there, and their ground answers at once: Game.Planets.Make(\"terran\", 0, 42).HeightAt(Vector3.UP). Code Insight completes the objects and their members, Game.api() lists every member, and the Archive's Proteas book has a page for this first draft of the API with what comes next.",
+ "steps": [
+  {
+   "title": "Proteas: the game as objects, Delphi style (a draft API)",
+   "text": "Game hands out the game as objects, Delphi's way: T-classes (TPlayer, TShip, TShips, TPlanet, TPlanets, TMission, TMissions, TNpc, TNpcs, TGalaxy, TSystem), PascalCase properties read and set like fields (Game.Player.Credits += 100, Game.Ship.Hull, Game.NPCs.Nearest.Health) and verbs for methods (Repair(), Accept(), Say(text)), each printing its state in the console (TShip('Minoan trader', trader, hull 80/80)).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PROTEAS: THE GAME AS OBJECTS, DELPHI STYLE (A DRA...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "api.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "player.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ship.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ships.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "16 files changed: proteas.md, pe_code.gd, api.gd, galaxy.gd, mission.gd, missions.gd, npc.gd, npcs.gd, planet.gd, planets.gd, player.gd, ship.gd, ships.gd, system.gd, pt_game.gd, test_proteas_api.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "proteas.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "pe_code.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "api.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "galaxy.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "mission.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "missions.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "16 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "16 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/proteas.md",
+    "kind": "modified",
+    "explanation": "Changed: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -132,3 +132,17 @@ ## pt-api-time | Time, talk and the rest | keywords: say, sh\n - `Game.shot(\"user://shots/\")` - a screenshot; `Game.save()` - the game saved.\n - `Game.run(\"res://scripts/proteas/units/my_unit.cpc\")` - a unit's run called.\n - `Game.setting(\"fov\")` - a setting; `Game.setting(\"fov\", 80)` - changed and applied.\n+\n+## pt-api-objects | The game as objects (Delphi style) | keywords: Delphi, object, property, TPlayer, TShip, TShips, TPlanet, TPlanets, TMission, TMissions, TNpc, TNpcs, TGalaxy, TSystem, Player, Ship, Ships, Planet, Planets, Missions, NPCs, Universe, Make, HeightAt, Credits\n+\n+Besides its functions, Game hands out the game as objects, the way Delphi does: classes named with a T (TPlayer, TShip, TPlanet...), properties you read and set as if they were fields, and methods named as verbs. Code Insight completes them after a dot, and `Game.api()` prints every member of every class. This API is a first draft: it will grow.\n+\n+- `Game.Player` (TPlayer): `Credits` and `Fuel` (0 to 1) you can set - `Game.Player.Credits += 100` - and `Cargo`, `CargoFree`, `Skills`, `Stamina`, `OnFoot`, `Position`; `Give(id, n)`, `Take(id, n)`, `Has(id)`, `Count(id)`, `Equip(id)`, `Reputation(empire)`, `ChangeReputation(empire, n)`.\n+- `Game.Ship` (TShip, yours): `Hull` and `Shield` you can set, `HullMax`, `ShieldMax`, `Position`, `Velocity`, `Speed`, `Name`, `Kind`, `Empire`; `Repair()`, `Damage(n)`, `DistanceTo(other)`.\n+- `Game.Ships` (TShips, the others here): `Count`, `Items`, `Item(i)`, `Near(metres)`, `Nearest`, `OfEmpire(e)`, `OfKind(k)` - each a TShip: `Game.Ships.Nearest.Damage(20)`.\n+- `Game.Planet` and `Game.Planets` (TPlanet, TPlanets): a planet's `Name`, `Kind`, `Template`, `Variation`, `Seed`, `Radius`, `Sea`, `Look`, `Position`; `HeightAt(direction)`, `SurfaceAt(direction)`, `Altitude(point)`, `Profile(n)`, `Highest(n)`. `Game.Planets.Make(\"terran\", 0, 42)` makes a planet from its recipe alone, without flying there - its ground answers at once: `Game.Planets.Make(\"terran\", 0, 42).HeightAt(Vector3.UP)`. `Game.Planets.Templates` lists the recipes.\n+- `Game.Missions` (TMissions): `Active`, `Count`, `DockedAt`, `Offers`, `OffersAt(station)`, `Find(text)` - each a TMission: `Title`, `Description`, `Kind`, `Empire`, `Reward`, `Progress`, `Active`, `CanTurnIn`; `Accept()`, `Abandon()`, `TurnIn()`.\n+- `Game.NPCs` (TNpcs): `Count`, `Items`, `Citizens`, `Hostile`, `Near(metres)`, `Nearest`, `OfRole(role)`, `Find(name)` - each a TNpc: `Name`, `Role`, `Model`, `Weapon`, `Health` (you can set it), `HealthMax`, `Dead`, `Position`; `Say(text)`, `Damage(n)`, `Heal()`.\n+- `Game.Universe` (TGalaxy): `Current`, `Systems`, `System(id)`, `Find(name)`, `Empires`, `EmpireName(e)`, `Relation(a, b)`, `AtWar(a, b)`, `Allied(a, b)`, `Owner(system)` - each system a TSystem: `Name`, `Owner`, `OwnerName`, `Star`, `Pirates`, `Neighbours`, `Planets`.\n+\n+Planned next: ships flown and spawned from code (`FlyTo`, `Spawn`), people sent somewhere (`WalkTo`, `Follow`), missions made from code, and planets regenerated in place from a new recipe.",
+      "added": 14,
+      "removed": 0,
+      "title": "## pt-api-time | Time, talk and the rest | keywords: say, sh",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/proteas/pe_code.gd",
+    "kind": "modified",
+    "explanation": "Changed: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -6,6 +6,7 @@ ## line). .cpc files are coloured and completed as the GDScr\n ## line). .cpc files are coloured and completed as the GDScript they are. No class_name (load by path).\n \n const GAME := \"res://scripts/proteas/pt_game.gd\"\n+const API_DIR := \"res://scripts/proteas/api/\"\n \n \n ## [name, kind] of what `chain` has - Game's functions for `Game`, else Morpheas's look-up (classes, typed locals).",
+      "added": 1,
+      "removed": 0,
+      "title": "## line). .cpc files are coloured and completed as the GDScr",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -14,8 +15,41 @@ func members_of\n \t\tvar out: Array = []\n \t\tfor m in game_api():\n \t\t\tout.append([m[\"name\"], \"func\"])\n+\t\tfor k in (load(GAME) as GDScript).get_script_constant_map().get(\"OBJECTS\", {}):\n+\t\t\tout.append([k, \"var\"])\n \t\treturn out\n+\tvar cls := api_class(chain)\n+\tif cls != \"\":\n+\t\treturn api_members(cls)\n \treturn super.members_of(path, text, chain, line)\n+\n+\n+## The Delphi-style object class a chain from Game is (\"player\" for Game.Player, \"ship\" for Game.Player.Ship; \"\" none).\n+static func api_class(chain: String) -> String:\n+\tvar parts := chain.split(\".\")\n+\tif parts.size() < 2 or parts[0] != \"Game\":\n+\t\treturn \"\"\n+\tvar objs: Dictionary = (load(GAME) as GDScript).get_script_constant_map().get(\"OBJECTS\", {})\n+\tif not objs.has(parts[1]):\n+\t\treturn \"\"\n+\tvar cls := str(objs[parts[1]][0])\n+\tfor i in range(2, parts.size()):\n+\t\tvar types: Dictionary = (load(API_DIR + cls + \".gd\") as GDScript).get_script_constant_map().get(\"TYPES\", {})\n+\t\tif not types.has(parts[i]):\n+\t\t\treturn \"\"\n+\t\tcls = str(types[parts[i]])\n+\treturn cls\n+\n+\n+## [name, kind] of an API class's members (its HELP: properties \"var\", methods \"func\").\n+static func api_members(cls: String) -> Array:\n+\tvar out: Array = []\n+\tfor h in (load(API_DIR + cls + \".gd\") as GDScript).get_script_constant_map().get(\"HELP\", []):\n+\t\tfor part in str(h[0]).split(\" / \"):\n+\t\t\tvar n := part.get_slice(\"(\", 0).strip_edges()\n+\t\t\tif n != \"\" and not out.any(func(x): return x[0] == n):\n+\t\t\t\tout.append([n, \"func\" if part.contains(\"(\") else \"var\"])\n+\treturn out\n \n \n ## The Game API: [{name, args: [names]}...] (its public static functions, in the file's order).",
+      "added": 33,
+      "removed": 0,
+      "title": "func members_of",
+      "note": "+33 -0 lines."
+     },
+     {
+      "diff": "@@ -76,6 +110,13 @@ func signature_of\n \t\t\tif m[\"name\"] == fname:\n \t\t\t\treturn \"%s(%s)\" % [fname, \", \".join(m[\"args\"])]\n \t\treturn \"\"\n+\tvar api := api_class(chain)\n+\tif api != \"\":\n+\t\tfor h in (load(API_DIR + api + \".gd\") as GDScript).get_script_constant_map().get(\"HELP\", []):\n+\t\t\tfor part in str(h[0]).split(\" / \"):\n+\t\t\t\tif part.get_slice(\"(\", 0).strip_edges() == fname and part.contains(\"(\"):\n+\t\t\t\t\treturn part.strip_edges()\n+\t\treturn \"\"\n \tvar t := _type_of(text, chain, at_line) if chain != \"\" else \"\"\n \tvar cls := t if t != \"\" else chain\n \tif cls != \"\" and ClassDB.class_exists(cls) and ClassDB.class_has_method(cls, fname):",
+      "added": 7,
+      "removed": 0,
+      "title": "func signature_of",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 41,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/api.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,51 @@ \n+extends RefCounted\n+## Proteas's game API, Delphi style (a draft - TODO Proteas 2): the game as objects with properties and methods, named\n+## the Delphi way (TPlayer, TShip, TPlanet, TMission, TNpc, TGalaxy; PascalCase properties you read and set - `Game.Player.\n+## Credits += 100` - and verbs for methods - `Game.Ship.Repair()`), easy to type in the console. Reached from Game\n+## (pt_game.gd): Game.Player, Game.Ship, Game.Ships, Game.Planet, Game.Planets, Game.Missions, Game.NPCs, Game.Universe (a TGalaxy).\n+## Each object wraps the game's own (a node or a record) and is made when asked for - cheap, never stored by the game.\n+## Safe off the main thread (a debugged script): changes wait for the main thread. No class_name: loaded by path.\n+##\n+## The classes (each file here one): player.gd TPlayer, ship.gd TShip, ships.gd TShips, planet.gd TPlanet, planets.gd\n+## TPlanets, mission.gd TMission, missions.gd TMissions, npc.gd TNpc, npcs.gd TNpcs, galaxy.gd TGalaxy + TSystem.\n+\n+const DIR := \"res://scripts/proteas/api/\"\n+const GAME := \"res://scripts/proteas/pt_game.gd\"\n+\n+\n+static func make(cls: String, arg: Variant = null) -> Object:\n+\tvar o: Object = load(DIR + cls + \".gd\").new()\n+\tif arg != null and o.has_method(\"_wrap\"):\n+\t\to.call(\"_wrap\", arg)\n+\treturn o\n+\n+\n+## `c` on the main thread (now when already there).\n+static func main(c: Callable) -> Variant:\n+\treturn load(GAME)._m(c)\n+\n+\n+static func world() -> Node:\n+\treturn load(GAME).world()\n+\n+\n+## The reference: every class's members as [class, member, what it is] (Game.Api() prints it; the docs list it).\n+static func members() -> Array:\n+\tvar out: Array = []\n+\tfor cls in [\"player\", \"ship\", \"ships\", \"planet\", \"planets\", \"mission\", \"missions\", \"npc\", \"npcs\", \"galaxy\", \"system\"]:\n+\t\tvar s: GDScript = load(DIR + cls + \".gd\")\n+\t\tvar help: Variant = s.get_script_constant_map().get(\"HELP\")\n+\t\tfor h in (help if help is Array else []):\n+\t\t\tout.append([str(s.get_script_constant_map().get(\"NAME\", cls)), h[0], h[1]])\n+\treturn out\n+\n+\n+static func help() -> String:\n+\tvar lines: Array = []\n+\tvar last := \"\"\n+\tfor r in members():\n+\t\tif r[0] != last:\n+\t\t\tlines.append(\"%s:\" % r[0])\n+\t\t\tlast = r[0]\n+\t\tlines.append(\"  %-26s %s\" % [r[1], r[2]])\n+\treturn \"\\n\".join(lines)",
+      "added": 51,
+      "removed": 0,
+      "title": "Lines 1,51",
+      "note": "+51 -0 lines."
+     }
+    ],
+    "added": 51,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/galaxy.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,48 @@ \n+extends RefCounted\n+## TGalaxy - the star systems, the empires and how they stand: Game.Universe.\n+const NAME := \"TGalaxy\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+## What a property gives, by class (Code Insight follows Game.Player.Ship.).\n+const TYPES := {\"Current\": \"system\"}\n+const HELP := [\n+\t[\"Current\", \"the system you're in (TSystem)\"],\n+\t[\"Systems\", \"every system (TSystem each)\"],\n+\t[\"System(id)\", \"one system by its id (TSystem)\"],\n+\t[\"Find(name)\", \"the system of that name (null: none)\"],\n+\t[\"Empires\", \"the empires' ids\"],\n+\t[\"EmpireName(e)\", \"an empire's full name\"],\n+\t[\"Relation(a, b)\", \"how two empires stand (-100 to 100)\"],\n+\t[\"AtWar(a, b) / Allied(a, b)\", \"whether they are\"],\n+\t[\"Owner(system)\", \"whose a system is\"],\n+]\n+\n+var Current: Object:\n+\tget: return System(str(load(load(A).GAME).system()))\n+var Systems: Array:\n+\tget: return Galaxy.systems.keys().map(func(id): return System(str(id)))\n+\n+func System(id: String) -> Object:\n+\treturn load(A).make(\"system\", id)\n+\n+func Find(name: String) -> Object:\n+\tfor id in Galaxy.systems:\n+\t\tif str(Galaxy.systems[id].get(\"name\", \"\")).to_lower() == name.to_lower():\n+\t\t\treturn System(str(id))\n+\treturn null\n+\n+var Empires: Array:\n+\tget: return Galaxy.EMPIRES.keys()\n+\n+func EmpireName(e: String) -> String:\n+\treturn Galaxy.empire_name(e)\n+func Relation(a: String, b: String) -> float:\n+\treturn Galaxy.relation(a, b)\n+func AtWar(a: String, b: String) -> bool:\n+\treturn Galaxy.at_war(a, b)\n+func Allied(a: String, b: String) -> bool:\n+\treturn Galaxy.allied(a, b)\n+func Owner(system: String) -> String:\n+\treturn Galaxy.owner_of(system)\n+\n+func _to_string() -> String:\n+\treturn \"TGalaxy(%d systems, you're in %s)\" % [Galaxy.systems.size(), Current.Name]",
+      "added": 48,
+      "removed": 0,
+      "title": "Lines 1,48",
+      "note": "+48 -0 lines."
+     }
+    ],
+    "added": 48,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/mission.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,57 @@ \n+extends RefCounted\n+## TMission - a mission: on offer at the station you're docked at, or one you've taken (Game.Missions).\n+const NAME := \"TMission\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+const HELP := [\n+\t[\"Title / Description\", \"what it's called and what it asks\"],\n+\t[\"Kind\", \"its type (deliver, bounty, patrol, rescue...)\"],\n+\t[\"Empire\", \"whose mission it is\"],\n+\t[\"Reward\", \"the drachmae it pays\"],\n+\t[\"Progress\", \"how far along it is, as text\"],\n+\t[\"Active\", \"true when it's one of yours\"],\n+\t[\"CanTurnIn\", \"true when it's done and you're where it's handed in\"],\n+\t[\"Record\", \"the mission's own record (a dictionary)\"],\n+\t[\"Accept()\", \"taken (true when it could be)\"],\n+\t[\"Abandon()\", \"dropped\"],\n+\t[\"TurnIn()\", \"handed in for its reward (when CanTurnIn)\"],\n+]\n+\n+var Record: Dictionary = {}\n+\n+func _wrap(m: Variant) -> void:\n+\tRecord = m if m is Dictionary else {}\n+\n+func _ms() -> Node:\n+\treturn CosmosGame.missions\n+\n+var Title: String:\n+\tget: return str(Record.get(\"title\", Record.get(\"name\", \"\")))\n+var Description: String:\n+\tget: return str(Record.get(\"desc\", \"\"))\n+var Kind: String:\n+\tget: return str(Record.get(\"type\", \"\"))\n+var Empire: String:\n+\tget: return str(Record.get(\"empire\", \"\"))\n+var Reward: int:\n+\tget: return int(Record.get(\"reward\", 0))\n+var Progress: String:\n+\tget: return str(_ms().progress_text(Record)) if _ms() else \"\"\n+var Active: bool:\n+\tget: return _ms() != null and (_ms().active as Array).has(Record)\n+var CanTurnIn: bool:\n+\tget: return _ms() != null and Active and bool(_ms().can_turn_in(Record, load(A).make(\"missions\").DockedAt))\n+\n+func Accept() -> bool:\n+\treturn bool(load(A).main(func(): return _ms() != null and not Active and bool(_ms().accept(Record))))\n+\n+func Abandon() -> void:\n+\tload(A).main(func(): if _ms() and Active: _ms().abandon(Record))\n+\n+func TurnIn() -> bool:\n+\treturn bool(load(A).main(func():\n+\t\tif not CanTurnIn: return false\n+\t\t_ms().turn_in(Record)\n+\t\treturn true))\n+\n+func _to_string() -> String:\n+\treturn \"TMission('%s', %s, %d drachmae%s)\" % [Title, Kind, Reward, \", active\" if Active else \"\"]",
+      "added": 57,
+      "removed": 0,
+      "title": "Lines 1,57",
+      "note": "+57 -0 lines."
+     }
+    ],
+    "added": 57,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/missions.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,47 @@ \n+extends RefCounted\n+## TMissions - your missions and the offers where you're docked: Game.Missions.\n+const NAME := \"TMissions\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+const HELP := [\n+\t[\"Active\", \"the missions you've taken (TMission each)\"],\n+\t[\"Count\", \"how many you've taken\"],\n+\t[\"DockedAt\", \"the station you're docked at (its name; \\\"\\\" in flight)\"],\n+\t[\"Offers\", \"the missions offered there (TMission each)\"],\n+\t[\"OffersAt(station)\", \"the missions offered at a station (by its name)\"],\n+\t[\"Find(text)\", \"your first mission whose title has that text (null: none)\"],\n+]\n+\n+func _ms() -> Node:\n+\treturn CosmosGame.missions\n+\n+var Active: Array:\n+\tget: return (_ms().active as Array).map(func(m): return load(A).make(\"mission\", m)) if _ms() else []\n+\n+var Count: int:\n+\tget: return (_ms().active as Array).size() if _ms() else 0\n+\n+var DockedAt: String:\n+\tget:\n+\t\tvar w: Node = load(A).world()\n+\t\tif w == null or not bool(w.get(\"docked\")) or w.get(\"dock_station\") == null: return \"\"\n+\t\treturn str((w.get(\"dock_station\").get(\"record\") as Dictionary).get(\"name\", \"\"))\n+\n+var Offers: Array:\n+\tget: return OffersAt(DockedAt) if DockedAt != \"\" else []\n+\n+func OffersAt(station: String) -> Array:\n+\tif _ms() == null or station == \"\": return []\n+\tvar w: Node = load(A).world()\n+\tvar emp := \"\"\n+\tif w and w.get(\"dock_station\") != null:\n+\t\temp = str((w.get(\"dock_station\").get(\"record\") as Dictionary).get(\"empire\", \"\"))\n+\treturn (_ms().offers_for(station, emp) as Array).map(func(m): return load(A).make(\"mission\", m))\n+\n+func Find(text: String) -> Object:\n+\tfor m in Active:\n+\t\tif m.Title.to_lower().contains(text.to_lower()):\n+\t\t\treturn m\n+\treturn null\n+\n+func _to_string() -> String:\n+\treturn \"TMissions(%d taken)\" % Count",
+      "added": 47,
+      "removed": 0,
+      "title": "Lines 1,47",
+      "note": "+47 -0 lines."
+     }
+    ],
+    "added": 47,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/npc.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,60 @@ \n+extends RefCounted\n+## TNpc - a person in the world: a townsperson, a guard, a pirate (Game.NPCs). Health read and set, Say, Damage.\n+const NAME := \"TNpc\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+const HELP := [\n+\t[\"Instance\", \"the person's node (CosmosNpc)\"],\n+\t[\"Exists\", \"false when they're gone\"],\n+\t[\"Name\", \"what they're called\"],\n+\t[\"Role\", \"citizen, guard, pirate, kilon...\"],\n+\t[\"Model\", \"the character they're made as (pirate, guard, athenian...)\"],\n+\t[\"Weapon\", \"what they carry (rifle, bow, axe - or \\\"\\\")\"],\n+\t[\"Health / HealthMax\", \"their health now (read / set) and full\"],\n+\t[\"Dead\", \"true when they've fallen\"],\n+\t[\"Position\", \"where they are (Vector3, metres)\"],\n+\t[\"DistanceTo(other)\", \"metres to a TNpc, a node or a Vector3\"],\n+\t[\"Say(text)\", \"a line said by them (in the event log)\"],\n+\t[\"Damage(amount)\", \"hurts them as a hit would\"],\n+\t[\"Heal()\", \"full health again\"],\n+]\n+\n+var Instance: Node3D\n+\n+func _wrap(n: Variant) -> void:\n+\tInstance = n if n is Node3D else null\n+\n+var Exists: bool:\n+\tget: return Instance != null and is_instance_valid(Instance) and Instance.is_inside_tree()\n+var Name: String:\n+\tget: return str(Instance.get(\"label\")) if Exists else \"\"\n+var Role: String:\n+\tget: return str(Instance.get(\"role\")) if Exists else \"\"\n+var Model: String:\n+\tget: return str(Instance.get(\"model_id\")) if Exists else \"\"\n+var Weapon: String:\n+\tget: return str(Instance.get(\"weapon\")) if Exists else \"\"\n+var Health: float:\n+\tget: return float(Instance.get(\"hp\")) if Exists else 0.0\n+\tset(v): load(A).main(func(): if Exists: Instance.set(\"hp\", clampf(v, 0.0, float(Instance.get(\"max_hp\")))))\n+var HealthMax: float:\n+\tget: return float(Instance.get(\"max_hp\")) if Exists else 0.0\n+var Dead: bool:\n+\tget: return Exists and bool(Instance.get(\"dead\"))\n+var Position: Vector3:\n+\tget: return Instance.global_position if Exists else Vector3.ZERO\n+\n+func DistanceTo(other: Variant) -> float:\n+\tvar p: Vector3 = other if other is Vector3 else (other.Position if other is Object and not other is Node3D else (other as Node3D).global_position)\n+\treturn Position.distance_to(p)\n+\n+func Say(text: String) -> void:\n+\tload(A).main(func(): GameLog.post(\"%s: %s\" % [Name, text], \"info\"))\n+\n+func Damage(amount: float) -> void:\n+\tload(A).main(func(): if Exists and Instance.has_method(\"hurt\"): Instance.hurt(amount, Instance.global_position))\n+\n+func Heal() -> void:\n+\tHealth = HealthMax\n+\n+func _to_string() -> String:\n+\treturn \"TNpc('%s', %s, health %d/%d)\" % [Name, Role, roundi(Health), roundi(HealthMax)] if Exists else \"TNpc(none)\"",
+      "added": 60,
+      "removed": 0,
+      "title": "Lines 1,60",
+      "note": "+60 -0 lines."
+     }
+    ],
+    "added": 60,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/npcs.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,58 @@ \n+extends RefCounted\n+## TNpcs - the people around: Game.NPCs (townsfolk, guards, pirates on the ground).\n+const NAME := \"TNpcs\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+## What a property gives, by class (Code Insight follows Game.Player.Ship.).\n+const TYPES := {\"Nearest\": \"npc\"}\n+const HELP := [\n+\t[\"Count\", \"how many people there are about\"],\n+\t[\"Items\", \"them all (TNpc each)\"],\n+\t[\"Citizens\", \"the towns' people\"],\n+\t[\"Hostile\", \"the pirates and others after you\"],\n+\t[\"Near(metres)\", \"those within that distance of you, nearest first\"],\n+\t[\"Nearest\", \"the nearest (a TNpc; Exists false when none)\"],\n+\t[\"OfRole(role)\", \"those of a role (citizen, guard, pirate...)\"],\n+\t[\"Find(name)\", \"the first whose name has that text (null: none)\"],\n+]\n+\n+func _nodes() -> Array:\n+\tvar w: Node = load(A).world()\n+\tif w == null: return []\n+\tvar out: Array = []\n+\tfor k in [\"npcs\", \"citizens\"]:\n+\t\tfor n in (w.get(k) if w.get(k) is Array else []):\n+\t\t\tif is_instance_valid(n) and not out.has(n):\n+\t\t\t\tout.append(n)\n+\treturn out\n+\n+var Count: int:\n+\tget: return _nodes().size()\n+var Items: Array:\n+\tget: return _nodes().map(func(n): return load(A).make(\"npc\", n))\n+var Citizens: Array:\n+\tget: return OfRole(\"citizen\")\n+var Hostile: Array:\n+\tget: return Items.filter(func(p): return p.Role == \"pirate\" and not p.Dead)\n+\n+func Near(metres: float) -> Array:\n+\tvar at: Vector3 = load(load(A).GAME).position()\n+\tvar l := Items.filter(func(p): return p.Position.distance_to(at) <= metres)\n+\tl.sort_custom(func(a, b): return a.Position.distance_to(at) < b.Position.distance_to(at))\n+\treturn l\n+\n+var Nearest: Object:\n+\tget:\n+\t\tvar l := Near(INF)\n+\t\treturn l[0] if not l.is_empty() else load(A).make(\"npc\", null)\n+\n+func OfRole(role: String) -> Array:\n+\treturn Items.filter(func(p): return p.Role == role)\n+\n+func Find(name: String) -> Object:\n+\tfor p in Items:\n+\t\tif p.Name.to_lower().contains(name.to_lower()):\n+\t\t\treturn p\n+\treturn null\n+\n+func _to_string() -> String:\n+\treturn \"TNpcs(%d about)\" % Count",
+      "added": 58,
+      "removed": 0,
+      "title": "Lines 1,58",
+      "note": "+58 -0 lines."
+     }
+    ],
+    "added": 58,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/planet.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,86 @@ \n+extends RefCounted\n+## TPlanet - a procedural planet: one of this system's (Game.Planet, Game.Planets.Items) or one made from its recipe\n+## alone (Game.Planets.Make(\"terran\", 0, 42)) - its ground's height anywhere, its sea, its look.\n+const NAME := \"TPlanet\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+const HELP := [\n+\t[\"Name / Id\", \"its name and record id\"],\n+\t[\"Kind\", \"planet, moon...\"],\n+\t[\"Template / Variation / Seed\", \"its recipe: the look's template and variant, the ground's seed\"],\n+\t[\"Radius\", \"metres\"],\n+\t[\"Sea\", \"none, water, ice or lava\"],\n+\t[\"Look\", \"its colours and the rest of its look (PlanetGen)\"],\n+\t[\"Instance\", \"its node (CosmosPlanet) - null for one made from a recipe\"],\n+\t[\"Position\", \"its centre (Vector3)\"],\n+\t[\"HeightAt(dir)\", \"the ground's height (metres above the radius) under a direction from the centre\"],\n+\t[\"SurfaceAt(dir)\", \"the ground's point there (Vector3, planet-local)\"],\n+\t[\"Altitude(point)\", \"how high a world point is over the ground under it\"],\n+\t[\"Profile(n)\", \"n heights round its equator (a quick look at its ground)\"],\n+\t[\"Highest(n)\", \"the highest of n samples over the sphere: [direction, height]\"],\n+]\n+\n+var Instance: Node3D\n+var Shape: Object   # (PlanetShape)\n+var Record: Dictionary = {}\n+\n+func _wrap(x: Variant) -> void:\n+\tif x is Node3D:\n+\t\tInstance = x\n+\t\tShape = x.get(\"shape\")\n+\t\tRecord = (x.get(\"rec\") as Dictionary) if x.get(\"rec\") is Dictionary else {}\n+\telif x is Dictionary:\n+\t\tRecord = x\n+\t\tShape = PlanetShape.new()\n+\t\tShape.setup(x, false)\n+\n+var Name: String:\n+\tget: return str(Record.get(\"name\", Record.get(\"id\", \"\")))\n+var Id: String:\n+\tget: return str(Record.get(\"id\", \"\"))\n+var Kind: String:\n+\tget: return str(Record.get(\"type\", \"moon\"))\n+var Template: String:\n+\tget: return str(Record.get(\"template\", \"\"))\n+var Variation: int:\n+\tget: return int(Record.get(\"variant\", 0))\n+var Seed: int:\n+\tget: return int(Record.get(\"seed\", 1))\n+var Radius: float:\n+\tget: return float(Shape.radius) if Shape else 0.0\n+var Sea: String:\n+\tget: return [\"none\", \"water\", \"ice\", \"lava\"][clampi(int(Shape.sea), 0, 3)] if Shape else \"none\"\n+var Look: Dictionary:\n+\tget: return (Shape.look as Dictionary).duplicate() if Shape else {}\n+var Position: Vector3:\n+\tget: return Instance.global_position if Instance and is_instance_valid(Instance) else Vector3.ZERO\n+\n+func HeightAt(dir: Vector3) -> float:\n+\treturn float(Shape.height(dir.normalized())) if Shape else 0.0\n+\n+func SurfaceAt(dir: Vector3) -> Vector3:\n+\treturn dir.normalized() * (Radius + HeightAt(dir))\n+\n+func Altitude(point: Vector3) -> float:\n+\tvar local := point - Position\n+\treturn local.length() - (Radius + HeightAt(local))\n+\n+func Profile(n := 36) -> PackedFloat32Array:\n+\tvar out := PackedFloat32Array()\n+\tfor i in n:\n+\t\tvar a := TAU * i / n\n+\t\tout.append(HeightAt(Vector3(cos(a), 0.0, sin(a))))\n+\treturn out\n+\n+func Highest(n := 2000) -> Array:\n+\tvar best := [Vector3.UP, -INF]\n+\tvar rng := RandomNumberGenerator.new()\n+\trng.seed = Seed\n+\tfor i in n:\n+\t\tvar d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()\n+\t\tvar h := HeightAt(d)\n+\t\tif h > float(best[1]):\n+\t\t\tbest = [d, h]\n+\treturn best\n+\n+func _to_string() -> String:\n+\treturn \"TPlanet('%s', %s %s, radius %d m, sea %s)\" % [Name, Template, Kind, roundi(Radius), Sea]",
+      "added": 86,
+      "removed": 0,
+      "title": "Lines 1,86",
+      "note": "+86 -0 lines."
+     }
+    ],
+    "added": 86,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/planets.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,47 @@ \n+extends RefCounted\n+## TPlanets - this system's planets (Game.Planets) and the recipe kitchen: Make a planet from a template, a variant and\n+## a seed, without flying there (its ground answers HeightAt at once).\n+const NAME := \"TPlanets\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+## What a property gives, by class (Code Insight follows Game.Player.Ship.).\n+const TYPES := {\"Current\": \"planet\"}\n+const HELP := [\n+\t[\"Count\", \"the planets of this system\"],\n+\t[\"Items\", \"them (TPlanet each)\"],\n+\t[\"Item(i)\", \"the i-th\"],\n+\t[\"Current\", \"the one you're on or nearest (TPlanet; null in deep space)\"],\n+\t[\"Find(name)\", \"the planet of that name here (null: none)\"],\n+\t[\"Templates\", \"the looks' templates a planet can be made of\"],\n+\t[\"Make(template, variant, seed, kind, size)\", \"a planet made from its recipe alone (TPlanet, no node)\"],\n+]\n+\n+var Count: int:\n+\tget: return load(load(A).GAME).planets().size()\n+\n+var Items: Array:\n+\tget: return load(load(A).GAME).planets().filter(func(n): return is_instance_valid(n)).map(func(n): return load(A).make(\"planet\", n))\n+\n+func Item(i: int) -> Object:\n+\tvar l := Items\n+\treturn l[i] if i >= 0 and i < l.size() else null\n+\n+var Current: Object:\n+\tget:\n+\t\tvar n: Node = load(load(A).GAME).planet()\n+\t\treturn load(A).make(\"planet\", n) if n else null\n+\n+func Find(name: String) -> Object:\n+\tfor p in Items:\n+\t\tif p.Name.to_lower() == name.to_lower():\n+\t\t\treturn p\n+\treturn null\n+\n+var Templates: Array:\n+\tget: return PlanetGen.TEMPLATES.keys() if \"TEMPLATES\" in PlanetGen else []\n+\n+func Make(template := \"terran\", variant := 0, seed := 1, kind := \"planet\", size := 900.0) -> Object:\n+\treturn load(A).make(\"planet\", {\"template\": template, \"variant\": variant, \"seed\": seed, \"type\": kind, \"size\": size,\n+\t\t\"name\": \"%s %d\" % [template.capitalize(), seed], \"id\": \"proteas_%s_%d\" % [template, seed]})\n+\n+func _to_string() -> String:\n+\treturn \"TPlanets(%d here)\" % Count",
+      "added": 47,
+      "removed": 0,
+      "title": "Lines 1,47",
+      "note": "+47 -0 lines."
+     }
+    ],
+    "added": 47,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/player.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,87 @@ \n+extends RefCounted\n+## TPlayer - you: Game.Player. Properties read and set (Credits, Fuel), the cargo, your reputation.\n+const NAME := \"TPlayer\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+## What a property gives, by class (Code Insight follows Game.Player.Ship.).\n+const TYPES := {\"Ship\": \"ship\"}\n+const HELP := [\n+\t[\"Credits\", \"your drachmae (read / set: Game.Player.Credits += 100)\"],\n+\t[\"Fuel\", \"the tank, 0 to 1 (read / set)\"],\n+\t[\"FuelMax\", \"the tank's size\"],\n+\t[\"Cargo\", \"your hold: {item id: count}\"],\n+\t[\"CargoFree\", \"room left in the hold\"],\n+\t[\"Stamina\", \"your stamina now\"],\n+\t[\"Skills\", \"your skills: {skill: level}\"],\n+\t[\"OnFoot\", \"true when you're walking\"],\n+\t[\"Position\", \"where you are (Vector3, metres)\"],\n+\t[\"Ship\", \"your ship (a TShip)\"],\n+\t[\"Count(id)\", \"how many of item id you hold\"],\n+\t[\"Give(id, n)\", \"n of an item into the hold (as much as fits) - the number taken\"],\n+\t[\"Take(id, n)\", \"n of an item out of the hold - true when you had them\"],\n+\t[\"Has(id)\", \"whether you hold at least one, or own that fitting\"],\n+\t[\"Equip(id)\", \"a fitting (a system) owned\"],\n+\t[\"Reputation(empire)\", \"your standing with an empire (-100 to 100)\"],\n+\t[\"ChangeReputation(empire, n)\", \"your standing changed by n\"],\n+]\n+\n+func _d() -> Node:\n+\treturn CosmosGame.data\n+\n+var Credits: int:\n+\tget: return int(_d().credits) if _d() else 0\n+\tset(v): load(A).main(func(): if _d(): _d().credits = maxi(0, v))\n+\n+var Fuel: float:\n+\tget: return float(_d().fuel_level()) / maxf(float(_d().fuel_max()), 0.001) if _d() else 0.0\n+\tset(v): load(A).main(func():\n+\t\tif _d():\n+\t\t\t_d().fuel = clampf(v, 0.0, 1.0) * float(_d().fuel_max())\n+\t\t\t_d().changed.emit())\n+\n+var FuelMax: float:\n+\tget: return float(_d().fuel_max()) if _d() else 0.0\n+\n+var Cargo: Dictionary:\n+\tget: return (_d().items as Dictionary).duplicate() if _d() else {}\n+\n+var CargoFree: int:\n+\tget: return int(_d().cargo_free()) if _d() else 0\n+\n+var Stamina: float:\n+\tget: return float(_d().stamina) if _d() else 0.0\n+\n+var Skills: Dictionary:\n+\tget: return (_d().skills as Dictionary).duplicate() if _d() else {}\n+\n+var OnFoot: bool:\n+\tget: return load(load(A).GAME).onFoot()\n+\n+var Position: Vector3:\n+\tget: return load(load(A).GAME).position()\n+\n+var Ship: Object:\n+\tget: return load(A).make(\"ship\", load(load(A).GAME).ship())\n+\n+func Count(id: String) -> int:\n+\treturn int(_d().count(id)) if _d() else 0\n+\n+func Give(id: String, n := 1) -> int:\n+\treturn load(load(A).GAME).give(id, n)\n+\n+func Take(id: String, n := 1) -> bool:\n+\treturn load(load(A).GAME).take(id, n)\n+\n+func Has(id: String) -> bool:\n+\treturn _d() != null and (int(_d().count(id)) > 0 or bool(_d().has_equipment(id)))\n+\n+func Equip(id: String) -> void:\n+\tload(A).main(func(): if _d(): _d().add_equipment(id))\n+\n+func Reputation(empire: String) -> float:\n+\treturn float(Galaxy.reputation.get(empire, 0.0)) if \"reputation\" in Galaxy else 0.0\n+\n+func ChangeReputation(empire: String, n: float) -> void:\n+\tload(A).main(func(): Galaxy.change_reputation(empire, n, \"Proteas\"))\n+\n+func _to_string() -> String:\n+\treturn \"TPlayer(%d drachmae, fuel %d%%, %d free in the hold)\" % [Credits, roundi(Fuel * 100.0), CargoFree]",
+      "added": 87,
+      "removed": 0,
+      "title": "Lines 1,87",
+      "note": "+87 -0 lines."
+     }
+    ],
+    "added": 87,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/ship.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,91 @@ \n+extends RefCounted\n+## TShip - a ship: yours (Game.Ship) or another's (Game.Ships.Items[0]). Hull and shield read and set, Repair, Damage.\n+const NAME := \"TShip\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+const HELP := [\n+\t[\"Instance\", \"the ship's node (CosmosShip / CosmosNpcShip)\"],\n+\t[\"Exists\", \"false when the ship is gone (or you have none here)\"],\n+\t[\"Name\", \"what it's called\"],\n+\t[\"IsPlayer\", \"true for yours\"],\n+\t[\"Kind\", \"trader, pirate, patrol, hauler... (yours: player)\"],\n+\t[\"Empire\", \"whose it is\"],\n+\t[\"Hull / HullMax\", \"its hull now (read / set) and full\"],\n+\t[\"Shield / ShieldMax\", \"its shield now (read / set) and full\"],\n+\t[\"Position\", \"where it is (Vector3, metres; read / set)\"],\n+\t[\"Velocity\", \"its velocity (Vector3, m/s)\"],\n+\t[\"Speed\", \"its speed (m/s)\"],\n+\t[\"DistanceTo(other)\", \"metres to a TShip, a node or a Vector3\"],\n+\t[\"Repair()\", \"hull and shield full again\"],\n+\t[\"Damage(amount)\", \"hurts it as a hit would (shield first)\"],\n+]\n+\n+var Instance: Node3D\n+\n+func _wrap(n: Variant) -> void:\n+\tInstance = n if n is Node3D else null\n+\n+var Exists: bool:\n+\tget: return Instance != null and is_instance_valid(Instance) and Instance.is_inside_tree()\n+\n+var IsPlayer: bool:\n+\tget: return Exists and Instance == load(load(A).GAME).ship()\n+\n+var Name: String:\n+\tget:\n+\t\tif not Exists: return \"\"\n+\t\tfor k in [\"ship_name\", \"label\", \"display_name\"]:\n+\t\t\tif k in Instance and str(Instance.get(k)) != \"\": return str(Instance.get(k))\n+\t\treturn str(Instance.name)\n+\n+var Kind: String:\n+\tget: return \"player\" if IsPlayer else (str(Instance.get(\"kind\")) if Exists and \"kind\" in Instance else \"\")\n+\n+var Empire: String:\n+\tget:\n+\t\tif not Exists: return \"\"\n+\t\tfor k in [\"empire\", \"emp\", \"owner\"]:\n+\t\t\tif k in Instance: return str(Instance.get(k))\n+\t\treturn \"\"\n+\n+var Hull: float:\n+\tget: return float(Instance.hull) if Exists else 0.0\n+\tset(v): load(A).main(func(): if Exists: Instance.hull = clampf(v, 0.0, float(Instance.max_hull)))\n+\n+var HullMax: float:\n+\tget: return float(Instance.max_hull) if Exists else 0.0\n+\n+var Shield: float:\n+\tget: return float(Instance.shield) if Exists else 0.0\n+\tset(v): load(A).main(func(): if Exists: Instance.shield = clampf(v, 0.0, float(Instance.max_shield)))\n+\n+var ShieldMax: float:\n+\tget: return float(Instance.max_shield) if Exists else 0.0\n+\n+var Position: Vector3:\n+\tget: return Instance.global_position if Exists else Vector3.ZERO\n+\tset(v): load(A).main(func(): if Exists and not IsPlayer: Instance.global_position = v)   # (yours flies there itself - no teleporting)\n+\n+var Velocity: Vector3:\n+\tget: return Instance.velocity if Exists and \"velocity\" in Instance else Vector3.ZERO\n+\n+var Speed: float:\n+\tget: return Velocity.length()\n+\n+func DistanceTo(other: Variant) -> float:\n+\tvar p: Vector3 = other if other is Vector3 else (other.Position if other is Object and \"Position\" in other and not other is Node3D else (other as Node3D).global_position)\n+\treturn Position.distance_to(p)\n+\n+func Repair() -> void:\n+\tload(A).main(func():\n+\t\tif Exists:\n+\t\t\tInstance.hull = Instance.max_hull\n+\t\t\tInstance.shield = Instance.max_shield)\n+\n+func Damage(amount: float) -> void:\n+\tload(A).main(func():\n+\t\tif Exists and Instance.has_method(\"hurt\"):\n+\t\t\tif IsPlayer: Instance.hurt(amount)\n+\t\t\telse: Instance.hurt(amount, Instance.global_position))\n+\n+func _to_string() -> String:\n+\treturn \"TShip('%s', %s, hull %d/%d)\" % [Name, Kind, roundi(Hull), roundi(HullMax)] if Exists else \"TShip(none)\"",
+      "added": 91,
+      "removed": 0,
+      "title": "Lines 1,91",
+      "note": "+91 -0 lines."
+     }
+    ],
+    "added": 91,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/ships.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,48 @@ \n+extends RefCounted\n+## TShips - the other ships in this system: Game.Ships (Items, Count, Near, OfEmpire, OfKind, Nearest).\n+const NAME := \"TShips\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+## What a property gives, by class (Code Insight follows Game.Player.Ship.).\n+const TYPES := {\"Nearest\": \"ship\"}\n+const HELP := [\n+\t[\"Count\", \"how many ships are here (not yours)\"],\n+\t[\"Items\", \"them all (TShip each)\"],\n+\t[\"Item(i)\", \"the i-th\"],\n+\t[\"Near(metres)\", \"those within that distance of you, nearest first\"],\n+\t[\"Nearest\", \"the nearest (a TShip; Exists false when none)\"],\n+\t[\"OfEmpire(e)\", \"those of empire e\"],\n+\t[\"OfKind(k)\", \"those of kind k (trader, pirate, patrol...)\"],\n+]\n+\n+func _nodes() -> Array:\n+\treturn load(load(A).GAME).ships().filter(func(n): return is_instance_valid(n))\n+\n+var Count: int:\n+\tget: return _nodes().size()\n+\n+var Items: Array:\n+\tget: return _nodes().map(func(n): return load(A).make(\"ship\", n))\n+\n+func Item(i: int) -> Object:\n+\tvar ns := _nodes()\n+\treturn load(A).make(\"ship\", ns[i] if i >= 0 and i < ns.size() else null)\n+\n+func Near(metres: float) -> Array:\n+\tvar at: Vector3 = load(load(A).GAME).position()\n+\tvar ns := _nodes().filter(func(n): return (n as Node3D).global_position.distance_to(at) <= metres)\n+\tns.sort_custom(func(a, b): return (a as Node3D).global_position.distance_to(at) < (b as Node3D).global_position.distance_to(at))\n+\treturn ns.map(func(n): return load(A).make(\"ship\", n))\n+\n+var Nearest: Object:\n+\tget:\n+\t\tvar l := Near(INF)\n+\t\treturn l[0] if not l.is_empty() else load(A).make(\"ship\", null)\n+\n+func OfEmpire(e: String) -> Array:\n+\treturn Items.filter(func(s): return s.Empire == e)\n+\n+func OfKind(k: String) -> Array:\n+\treturn Items.filter(func(s): return s.Kind == k)\n+\n+func _to_string() -> String:\n+\treturn \"TShips(%d here)\" % Count",
+      "added": 48,
+      "removed": 0,
+      "title": "Lines 1,48",
+      "note": "+48 -0 lines."
+     }
+    ],
+    "added": 48,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/api/system.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,38 @@ \n+extends RefCounted\n+## TSystem - a star system (Game.Universe.Current, Game.Universe.System(id)).\n+const NAME := \"TSystem\"\n+const A := \"res://scripts/proteas/api/api.gd\"\n+const HELP := [\n+\t[\"Id / Name\", \"its id and name\"],\n+\t[\"Owner / OwnerName\", \"the empire that holds it, and its full name\"],\n+\t[\"Star\", \"its star's kind\"],\n+\t[\"Pirates\", \"how thick with pirates it is (0 to 1)\"],\n+\t[\"Neighbours\", \"the systems its lanes lead to (TSystem each)\"],\n+\t[\"Planets\", \"its planets' records (dictionaries)\"],\n+\t[\"Record\", \"its own record (a dictionary)\"],\n+]\n+\n+var Id := \"\"\n+\n+func _wrap(id: Variant) -> void:\n+\tId = str(id)\n+\n+var Record: Dictionary:\n+\tget: return Galaxy.system(Id)\n+var Name: String:\n+\tget: return str(Record.get(\"name\", Id))\n+var Owner: String:\n+\tget: return Galaxy.owner_of(Id)\n+var OwnerName: String:\n+\tget: return Galaxy.empire_name(Owner)\n+var Star: String:\n+\tget: return str(Record.get(\"star\", \"\"))\n+var Pirates: float:\n+\tget: return float(Record.get(\"pirates\", 0.0))\n+var Neighbours: Array:\n+\tget: return Galaxy.neighbors(Id).map(func(n): return load(A).make(\"system\", n))\n+var Planets: Array:\n+\tget: return Galaxy.system_planets(Id)\n+\n+func _to_string() -> String:\n+\treturn \"TSystem('%s', %s)\" % [Name, OwnerName]",
+      "added": 38,
+      "removed": 0,
+      "title": "Lines 1,38",
+      "note": "+38 -0 lines."
+     }
+    ],
+    "added": 38,
+    "removed": 0
+   },
+   {
+    "path": "scripts/proteas/pt_game.gd",
+    "kind": "modified",
+    "explanation": "Changed: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -81,7 +81,51 @@ static func help\n \tvar lines: Array = []\n \tfor h: Array in HELP:\n \t\tlines.append(\"%-30s %s\" % [h[0], h[1]])\n+\tlines.append(\"\")\n+\tlines.append(\"The game as objects (Delphi style - Game.api() lists their members):\")\n+\tfor k in OBJECTS:\n+\t\tlines.append(\"%-30s %s\" % [\"Game.\" + k, OBJECTS[k][1]])\n \treturn \"\\n\".join(lines)\n+\n+\n+# --- The game as objects (scripts/proteas/api/ - Delphi style: TPlayer, TShip, TPlanet...) ----------------------------\n+\n+## Game.<name> -> [its class's file in api/, what it is] (Code Insight completes them and their members).\n+const OBJECTS := {\n+\t\"Player\": [\"player\", \"you: TPlayer - Credits, Fuel, Cargo, Give(id, n), Reputation(e)...\"],\n+\t\"Ship\": [\"ship\", \"your ship: TShip - Hull, Shield, Position, Speed, Repair(), Damage(n)...\"],\n+\t\"Ships\": [\"ships\", \"the other ships here: TShips - Items, Count, Near(m), Nearest, OfEmpire(e)...\"],\n+\t\"Planet\": [\"planet\", \"the planet you're on or nearest: TPlanet - Radius, Sea, HeightAt(dir)...\"],\n+\t\"Planets\": [\"planets\", \"this system's planets and the recipe kitchen: TPlanets - Items, Make(template, variant, seed)...\"],\n+\t\"Missions\": [\"missions\", \"your missions and the offers where you're docked: TMissions - Active, Offers...\"],\n+\t\"NPCs\": [\"npcs\", \"the people about: TNpcs - Items, Citizens, Hostile, Near(m), Nearest...\"],\n+\t\"Universe\": [\"galaxy\", \"the star systems and the empires: TGalaxy - Current, Systems, System(id), Relation(a, b)...\"],\n+}\n+const API := \"res://scripts/proteas/api/api.gd\"\n+\n+static var Player: Object:\n+\tget: return load(API).make(\"player\")\n+static var Ship: Object:\n+\tget: return load(API).make(\"ship\", ship())\n+static var Ships: Object:\n+\tget: return load(API).make(\"ships\")\n+static var Planet: Object:\n+\tget:\n+\t\tvar n := planet()\n+\t\treturn load(API).make(\"planet\", n) if n else null\n+static var Planets: Object:\n+\tget: return load(API).make(\"planets\")\n+static var Missions: Object:\n+\tget: return load(API).make(\"missions\")\n+static var NPCs: Object:\n+\tget: return load(API).make(\"npcs\")\n+static var Universe: Object:\n+\tget: return load(API).make(\"galaxy\")\n+\n+\n+## Every object's members, by class (TPlayer: Credits ...).\n+static func api() -> String:\n+\treturn load(API).help()\n \n \n # --- The world -------------------------------------------------------------------------------------------------------",
+      "added": 44,
+      "removed": 0,
+      "title": "static func help",
+      "note": "+44 -0 lines."
+     }
+    ],
+    "added": 44,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_proteas_api.gd",
+    "kind": "new",
+    "explanation": "New: Proteas: the game as objects, Delphi style (a draft API).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,85 @@ \n+extends TestCase\n+## Proteas's Delphi-style game API (scripts/proteas/api/): every class answers its documented members, properties read and\n+## set (Player.Credits, Fuel), a planet made from its recipe answers its ground, the galaxy's systems and empires.\n+\n+const A := \"res://scripts/proteas/api/api.gd\"\n+\n+\n+func test_every_class_documents_its_members() -> void:\n+\tvar rows: Array = load(A).members()\n+\tcheck(rows.size() > 80, \"the reference lists the members (%d)\" % rows.size())\n+\tfor cls in [\"player\", \"ship\", \"ships\", \"planet\", \"planets\", \"mission\", \"missions\", \"npc\", \"npcs\", \"galaxy\", \"system\"]:\n+\t\tvar o: Object = load(A).make(cls)\n+\t\tcheck(str(o).begins_with(\"T\"), \"%s prints as a T-class (%s)\" % [cls, str(o)])\n+\t\tvar help: Array = (load(load(A).DIR + cls + \".gd\") as GDScript).get_script_constant_map()[\"HELP\"]\n+\t\tfor h in help:\n+\t\t\t# each documented name (the first word, before \"(\" or \" /\") is a property or a method of the class\n+\t\t\tfor part in str(h[0]).split(\" / \"):\n+\t\t\t\tvar n := part.get_slice(\"(\", 0).strip_edges()\n+\t\t\t\tcheck(n in o or o.has_method(n), \"%s.%s exists\" % [cls, n])\n+\tcheck(str(load(A).help()).contains(\"TPlanet:\"), \"help() groups by class\")\n+\n+\n+func test_player_properties_read_and_set() -> void:\n+\tvar old: Node = CosmosGame.data\n+\tvar pd: Node = load(\"res://scripts/sim/player_data.gd\").new()\n+\ttree.root.add_child(pd)\n+\tCosmosGame.data = pd\n+\tvar p: Object = load(A).make(\"player\")\n+\tp.Credits = 500\n+\tcheck_eq(p.Credits, 500, \"Credits set\")\n+\tp.Credits += 25\n+\tcheck_eq(int(pd.credits), 525, \"Credits += 25 reaches the player's data\")\n+\tp.Fuel = 0.5\n+\tcheck(absf(p.Fuel - 0.5) < 0.01, \"Fuel set to half (%s)\" % p.Fuel)\n+\tp.Fuel = 1.0\n+\tcheck(absf(p.Fuel - 1.0) < 0.01, \"Fuel full\")\n+\tvar id: String = Items.ITEMS.keys()[0]\n+\tvar had: int = p.Count(id)\n+\tvar got: int = p.Give(id, 2)\n+\tcheck_eq(p.Count(id), had + got, \"Give adds to the hold\")\n+\tcheck(str(p).begins_with(\"TPlayer(525\"), \"prints its state (%s)\" % str(p))\n+\tCosmosGame.data = old\n+\tpd.queue_free()\n+\n+\n+func test_planet_from_its_recipe() -> void:\n+\tvar pl: Object = load(A).make(\"planets\").Make(\"terran\", 0, 42)\n+\tcheck(pl.Radius > 100.0, \"a radius (%s)\" % pl.Radius)\n+\tcheck_eq(pl.Template, \"terran\", \"its template\")\n+\tvar h: float = pl.HeightAt(Vector3.UP)\n+\tcheck_eq(pl.HeightAt(Vector3.UP), h, \"the same ground every time (deterministic)\")\n+\tcheck(pl.SurfaceAt(Vector3.UP).distance_to(Vector3.UP * (pl.Radius + h)) < 0.001, \"SurfaceAt: on the ground\")\n+\tcheck(absf(pl.Altitude(Vector3.UP * (pl.Radius + h + 10.0)) - 10.0) < 0.01, \"Altitude: 10 m over it\")\n+\tvar prof: PackedFloat32Array = pl.Profile(12)\n+\tcheck_eq(prof.size(), 12, \"a profile of 12 heights\")\n+\tcheck(float(pl.Highest(200)[1]) >= h, \"the highest sample is at least as high as one point\")\n+\tvar other: Object = load(A).make(\"planets\").Make(\"terran\", 0, 43)\n+\tcheck(other.HeightAt(Vector3.UP) != h or other.HeightAt(Vector3.RIGHT) != pl.HeightAt(Vector3.RIGHT), \"another seed: another ground\")\n+\n+\n+func test_galaxy() -> void:\n+\tGalaxy.new_game(false, true)\n+\tvar g: Object = load(A).make(\"galaxy\")\n+\tcheck(g.Systems.size() > 3, \"the systems (%d)\" % g.Systems.size())\n+\tvar s: Object = g.Systems[0]\n+\tcheck(s.Name != \"\" and s.Owner != \"\", \"a system's name and owner (%s)\" % str(s))\n+\tcheck(g.Find(s.Name) != null and g.Find(s.Name).Id == s.Id, \"Find by name\")\n+\tcheck(not s.Neighbours.is_empty(), \"its lanes lead somewhere\")\n+\tcheck(\"minoa\" in g.Empires and g.EmpireName(\"minoa\") != \"\", \"the empires\")\n+\n+\n+func test_from_the_console_and_code_insight() -> void:\n+\tvar R: GDScript = load(\"res://scripts/proteas/pt_run.gd\")\n+\tvar a: Dictionary = await R.eval(\"Game.Planets.Make(\\\"terran\\\", 0, 7).Radius\")\n+\tcheck(a[\"ok\"] and float(a[\"value\"]) > 100.0, \"the REPL reaches Game.Planets (%s)\" % str(a))\n+\tvar b: Dictionary = await R.eval(\"Game.Universe\")\n+\tcheck(b[\"ok\"] and str(b[\"value\"]).begins_with(\"TGalaxy\"), \"Game.Universe (%s)\" % str(b))\n+\tcheck(str(load(\"res://scripts/proteas/pt_game.gd\").help()).contains(\"Game.Player\"), \"Game.help() lists the objects\")\n+\tcheck(str(load(\"res://scripts/proteas/pt_game.gd\").api()).contains(\"TShip:\"), \"Game.api() lists their members\")\n+\tvar PC: GDScript = load(\"res://scripts/editor/proteas/pe_code.gd\")\n+\tcheck_eq(PC.api_class(\"Game.Player\"), \"player\", \"Game.Player is a TPlayer\")\n+\tcheck_eq(PC.api_class(\"Game.Player.Ship\"), \"ship\", \"Game.Player.Ship is a TShip\")\n+\tcheck_eq(PC.api_class(\"Game.Nope\"), \"\", \"not an object: none\")\n+\tvar names: Array = PC.api_members(\"player\").map(func(m): return m[0])\n+\tcheck(\"Credits\" in names and \"Give\" in names, \"TPlayer's members offered (%s)\" % str(names))",
+      "added": 85,
+      "removed": 0,
+      "title": "Lines 1,85",
+      "note": "+85 -0 lines."
+     }
+    ],
+    "added": 85,
+    "removed": 0
+   }
+  ]
+ }
+}

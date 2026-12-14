@@ -6,6 +6,7 @@ extends MorpheasCode
 ## line). .cpc files are coloured and completed as the GDScript they are. No class_name (load by path).
 
 const GAME := "res://scripts/proteas/pt_game.gd"
+const API_DIR := "res://scripts/proteas/api/"
 
 
 ## [name, kind] of what `chain` has - Game's functions for `Game`, else Morpheas's look-up (classes, typed locals).
@@ -14,8 +15,41 @@ func members_of(path: String, text: String, chain: String, line: int) -> Array:
 		var out: Array = []
 		for m in game_api():
 			out.append([m["name"], "func"])
+		for k in (load(GAME) as GDScript).get_script_constant_map().get("OBJECTS", {}):
+			out.append([k, "var"])
 		return out
+	var cls := api_class(chain)
+	if cls != "":
+		return api_members(cls)
 	return super.members_of(path, text, chain, line)
+
+
+## The Delphi-style object class a chain from Game is ("player" for Game.Player, "ship" for Game.Player.Ship; "" none).
+static func api_class(chain: String) -> String:
+	var parts := chain.split(".")
+	if parts.size() < 2 or parts[0] != "Game":
+		return ""
+	var objs: Dictionary = (load(GAME) as GDScript).get_script_constant_map().get("OBJECTS", {})
+	if not objs.has(parts[1]):
+		return ""
+	var cls := str(objs[parts[1]][0])
+	for i in range(2, parts.size()):
+		var types: Dictionary = (load(API_DIR + cls + ".gd") as GDScript).get_script_constant_map().get("TYPES", {})
+		if not types.has(parts[i]):
+			return ""
+		cls = str(types[parts[i]])
+	return cls
+
+
+## [name, kind] of an API class's members (its HELP: properties "var", methods "func").
+static func api_members(cls: String) -> Array:
+	var out: Array = []
+	for h in (load(API_DIR + cls + ".gd") as GDScript).get_script_constant_map().get("HELP", []):
+		for part in str(h[0]).split(" / "):
+			var n := part.get_slice("(", 0).strip_edges()
+			if n != "" and not out.any(func(x): return x[0] == n):
+				out.append([n, "func" if part.contains("(") else "var"])
+	return out
 
 
 ## The Game API: [{name, args: [names]}...] (its public static functions, in the file's order).
@@ -75,6 +109,13 @@ func signature_of(fname: String, chain: String, path: String, text: String, at_l
 		for m in game_api():
 			if m["name"] == fname:
 				return "%s(%s)" % [fname, ", ".join(m["args"])]
+		return ""
+	var api := api_class(chain)
+	if api != "":
+		for h in (load(API_DIR + api + ".gd") as GDScript).get_script_constant_map().get("HELP", []):
+			for part in str(h[0]).split(" / "):
+				if part.get_slice("(", 0).strip_edges() == fname and part.contains("("):
+					return part.strip_edges()
 		return ""
 	var t := _type_of(text, chain, at_line) if chain != "" else ""
 	var cls := t if t != "" else chain

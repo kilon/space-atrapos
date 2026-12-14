@@ -132,3 +132,17 @@ Game is the game at a high level - in the REPL as it is, in a unit with `const G
 - `Game.shot("user://shots/")` - a screenshot; `Game.save()` - the game saved.
 - `Game.run("res://scripts/proteas/units/my_unit.cpc")` - a unit's run called.
 - `Game.setting("fov")` - a setting; `Game.setting("fov", 80)` - changed and applied.
+
+## pt-api-objects | The game as objects (Delphi style) | keywords: Delphi, object, property, TPlayer, TShip, TShips, TPlanet, TPlanets, TMission, TMissions, TNpc, TNpcs, TGalaxy, TSystem, Player, Ship, Ships, Planet, Planets, Missions, NPCs, Universe, Make, HeightAt, Credits
+
+Besides its functions, Game hands out the game as objects, the way Delphi does: classes named with a T (TPlayer, TShip, TPlanet...), properties you read and set as if they were fields, and methods named as verbs. Code Insight completes them after a dot, and `Game.api()` prints every member of every class. This API is a first draft: it will grow.
+
+- `Game.Player` (TPlayer): `Credits` and `Fuel` (0 to 1) you can set - `Game.Player.Credits += 100` - and `Cargo`, `CargoFree`, `Skills`, `Stamina`, `OnFoot`, `Position`; `Give(id, n)`, `Take(id, n)`, `Has(id)`, `Count(id)`, `Equip(id)`, `Reputation(empire)`, `ChangeReputation(empire, n)`.
+- `Game.Ship` (TShip, yours): `Hull` and `Shield` you can set, `HullMax`, `ShieldMax`, `Position`, `Velocity`, `Speed`, `Name`, `Kind`, `Empire`; `Repair()`, `Damage(n)`, `DistanceTo(other)`.
+- `Game.Ships` (TShips, the others here): `Count`, `Items`, `Item(i)`, `Near(metres)`, `Nearest`, `OfEmpire(e)`, `OfKind(k)` - each a TShip: `Game.Ships.Nearest.Damage(20)`.
+- `Game.Planet` and `Game.Planets` (TPlanet, TPlanets): a planet's `Name`, `Kind`, `Template`, `Variation`, `Seed`, `Radius`, `Sea`, `Look`, `Position`; `HeightAt(direction)`, `SurfaceAt(direction)`, `Altitude(point)`, `Profile(n)`, `Highest(n)`. `Game.Planets.Make("terran", 0, 42)` makes a planet from its recipe alone, without flying there - its ground answers at once: `Game.Planets.Make("terran", 0, 42).HeightAt(Vector3.UP)`. `Game.Planets.Templates` lists the recipes.
+- `Game.Missions` (TMissions): `Active`, `Count`, `DockedAt`, `Offers`, `OffersAt(station)`, `Find(text)` - each a TMission: `Title`, `Description`, `Kind`, `Empire`, `Reward`, `Progress`, `Active`, `CanTurnIn`; `Accept()`, `Abandon()`, `TurnIn()`.
+- `Game.NPCs` (TNpcs): `Count`, `Items`, `Citizens`, `Hostile`, `Near(metres)`, `Nearest`, `OfRole(role)`, `Find(name)` - each a TNpc: `Name`, `Role`, `Model`, `Weapon`, `Health` (you can set it), `HealthMax`, `Dead`, `Position`; `Say(text)`, `Damage(n)`, `Heal()`.
+- `Game.Universe` (TGalaxy): `Current`, `Systems`, `System(id)`, `Find(name)`, `Empires`, `EmpireName(e)`, `Relation(a, b)`, `AtWar(a, b)`, `Allied(a, b)`, `Owner(system)` - each system a TSystem: `Name`, `Owner`, `OwnerName`, `Star`, `Pirates`, `Neighbours`, `Planets`.
+
+Planned next: ships flown and spawned from code (`FlyTo`, `Spawn`), people sent somewhere (`WalkTo`, `Follow`), missions made from code, and planets regenerated in place from a new recipe.
