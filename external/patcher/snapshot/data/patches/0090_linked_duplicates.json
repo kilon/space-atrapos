@@ -1,0 +1,409 @@
+{
+ "id": "0090",
+ "title": "Linked duplicates",
+ "date": "2026-12-14",
+ "summary": "Morpheas has linked duplicates, like Blender's Alt+D. A linked copy shares its original's shape: reshape any one of them, even mid-drag or through an undo, and every copy in the group takes the same shape a moment later. Each copy keeps its own place, name, mirror and boolean state. In the Layers tool linked objects wear a chain icon, the tooltip says how many share the shape, and Make single unlinks one while keeping the shape it has.",
+ "steps": [
+  {
+   "title": "Linked duplicates share one shape",
+   "text": "Linked duplicate (Alt+D, the toolbar in Object mode, or an object's menu in Layers) copies the selected ECurve objects like Duplicate - following the mouse - but the copy shares its original's shape: both carry one link id (saved with the object), and whenever any member of a link group changes shape - an edit, a live drag, an undo - the others take the same cage, edges, materials and level at Morpheas's next quar...",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: LINKED DUPLICATES (ALT+D), WITH THEIR O...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_layers.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_io.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "9 files changed: keybinds.gd, ec_actions.gd, editor_icons.gd, ct_ops.gd, me_input.gd, morpheas_ecm.gd, morpheas_layers.gd, ec_io.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "editor_icons.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "me_input.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "9 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "9 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -209,6 +209,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"ec_deselect_all\", \"Talos - ECurves\", \"Select none\", [\"k:Alt+A\", \"\", \"\"]],\n \t[\"ec_add_box\", \"Talos - ECurves\", \"Add a box\", [\"k:Shift+A\", \"\", \"\"]],\n \t[\"ec_duplicate\", \"Talos - ECurves\", \"Duplicate\", [\"k:Shift+D\", \"\", \"\"]],\n+\t[\"ec_duplicate_linked\", \"Talos - ECurves\", \"Linked duplicate\", [\"k:Alt+D\", \"\", \"\"]],\n \t[\"ec_delete\", \"Talos - ECurves\", \"Delete\", [\"k:X\", \"k:Delete\", \"\"]],\n \t[\"ec_dissolve_loop\", \"Talos - ECurves\", \"Dissolve edge loop\", [\"k:Alt+X\", \"\", \"\"]],\n \t[\"ec_collapse_ring\", \"Talos - ECurves\", \"Collapse edge ring\", [\"k:Alt+C\", \"\", \"\"]],",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -62,6 +62,7 @@ static func entries\n \t\t_e(\"ec_add_torus\", \"Add a torus\", \"m_torus\", \"\", \"add_primitive\", [\"torus\"], \"object\", [\"toolbar\"], \"object\", \"A new ECurve object: a torus of quads.\"),\n \t\t_e(\"ec_add_plane\", \"Add a plane\", \"m_plane\", \"\", \"add_primitive\", [\"plane\"], \"object\", [\"toolbar\"], \"object\", \"A new ECurve object: a flat grid of quads.\"),\n \t\t_e(\"ec_duplicate\", \"Duplicate\", \"duplicate\", \"ec_duplicate\", \"duplicate_objects\", [], \"object_sel\", [\"toolbar\"], \"object\", \"A copy of the selected objects, moving with the mouse: click to put it down, Esc or right-click to leave it in place.\"),\n+\t\t_e(\"ec_duplicate_linked\", \"Linked duplicate\", \"linked\", \"ec_duplicate_linked\", \"duplicate_objects\", [true, true], \"object_sel\", [\"toolbar\"], \"object\", \"A linked copy of the selected objects, moving with the mouse: linked copies share one shape - edit any of them and they all change (Layers marks them with a chain; Make single unlinks one).\"),\n \t\t# --- Edit mode: extrude and cut\n \t\t_e(\"ec_extrude\", \"Extrude\", \"m_extrude\", \"ec_extrude\", \"begin_op_drag\", [\"extrude\"], \"faces\", [\"toolbar\"], \"edit\",\n \t\t\t\"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces.\"),",
+      "added": 1,
+      "removed": 0,
+      "title": "static func entries",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/editor_icons.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -131,7 +131,7 @@ static func knife_cursor\n \n \n ## Every icon's name (warm(): painted ahead, in the background).\n-const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n+const NAMES := [\"ui_industry\", \"ui_journal\", \"ui_cargo\", \"ui_tech\", \"ui_codex\", \"ui_guide\", \"ui_system\", \"ui_galaxy\", \"save\", \"reload\", \"undo\", \"redo\", \"paste\", \"gui\", \"back\", \"forward\", \"exit\", \"add\", \"up\", \"down\", \"delete\", \"play\", \"stop\", \"anim\", \"library\", \"zoo\", \"dialogue\", \"quest\", \"lore\", \"chat\", \"sprites\", \"characters\", \"ships\", \"stations\", \"planets\", \"nebulae\", \"suns\", \"buildings\", \"effects\", \"terrain\", \"building\", \"wall\", \"column\", \"npc\", \"prop\", \"erase\", \"enemy\", \"neutral\", \"asteroid\", \"tool\", \"buy\", \"sell\", \"sellall\", \"accept\", \"turnin\", \"abandon\", \"undock\", \"pledge\", \"repair\", \"remove\", \"apply\", \"paint\", \"close\", \"land\", \"next\", \"skip\", \"restart\", \"menu\", \"rating\", \"ship\", \"bake\", \"fit_all\", \"duplicate\", \"linked\", \"rename\", \"key\", \"keypose\", \"keydel\", \"prevkey\", \"nextkey\", \"docs\", \"help\", \"patch\", \"mesh\", \"mod\", \"select\", \"node\", \"rect\", \"ellipse\", \"star_tool\", \"pen\", \"pencil\", \"text\", \"picker\", \"export\", \"open\", \"new\", \"grid\", \"visible\", \"eye_off\", \"lock\", \"unlock\", \"snap\", \"morpheas\", \"wrap\", \"pause\", \"wire\", \"ground\", \"bones\", \"debug\", \"proteas\", \"code\", \"step_over\", \"step_into\", \"step_out\", \"knobs\", \"generated\", \"parts\"] + MESH_ICONS\n \n \n ## Paints every icon not yet on disk, on worker threads - at start-up, so no",
+      "added": 1,
+      "removed": 1,
+      "title": "static func knife_cursor",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -263,6 +263,8 @@ static func layers_of\n \t\t\t_f([[8, 16], [10, 12], [12, 16]], Color(1.0, 0.55, 0.15)), _f([[9, 16], [10, 14], [11, 16]], GOLD), _f([[2, 5], [18, 5], [18, 8], [2, 8]], Color(0.7, 0.75, 0.85))]\n \t\t\"fit_all\": layers = [_l([[2, 7], [2, 2], [7, 2]]), _l([[13, 2], [18, 2], [18, 7]]), _l([[18, 13], [18, 18], [13, 18]]), _l([[7, 18], [2, 18], [2, 13]]), _c(Vector2(7, 8), 1.6, BLUE), _c(Vector2(13, 12), 1.6, GOLD), _c(Vector2(10, 7), 1.2)]\n \t\t\"duplicate\": layers = [_l([[2, 6], [2, 18], [14, 18]], 1.6), _f([[6, 2], [18, 2], [18, 14], [6, 14]], BLUE)]\n+\t\t# Linked (a linked duplicate - copies sharing one shape): two chain links, interlocked.\n+\t\t\"linked\": layers = [_ring(Vector2(7, 12.5), 4.6, 2.2, BLUE), _ring(Vector2(13, 7.5), 4.6, 2.2, GOLD), _l([[9.6, 9.6], [11.2, 11.0]], 2.2, BLUE)]\n \t\t\"rename\": layers = [_f([[3, 14], [13, 4], [16, 7], [6, 17], [2, 18]], GOLD), _l([[2, 19], [18, 19]], 1.4)]\n \t\t\"key\": layers = [_f([[10, 2], [18, 10], [10, 18], [2, 10]], GOLD)]\n \t\t\"keypose\": layers = [_f([[6, 4], [11, 9], [6, 14], [1, 9]], GOLD), _f([[14, 6], [19, 11], [14, 16], [9, 11]], GOLD)]",
+      "added": 2,
+      "removed": 0,
+      "title": "static func layers_of",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -208,23 +208,36 @@ func _added\n \n \n ## A copy of each selected ECurve object beside it (same layer, same place; a new id) - selected, one undo step; `grab`:\n-## then moved with the mouse (Blender's Shift+D).\n-func duplicate_objects(grab := true) -> void:\n+## then moved with the mouse (Blender's Shift+D). `linked` (Blender's Alt+D): the copy shares its original's shape - both\n+## carry one `link` id, and an edit to any of them is copied to the rest (morpheas_ecm.gd sync_links).\n+func duplicate_objects(grab := true, linked := false) -> void:\n \tvar made: Array = []\n \tvar M: GDScript = load(MECM_PATH)\n \tfor n: MeshInstance3D in selected_ecos():\n-\t\tvar o := ECO.copy(eco_of(n))\n-\t\to[\"id\"] = fresh_id(str(eco_of(n).get(\"id\", \"object\")).get_file().rstrip(\"0123456789\") + \"_\")\n+\t\tvar src := eco_of(n)\n+\t\tvar o := ECO.copy(src)\n+\t\to[\"id\"] = fresh_id(str(src.get(\"id\", \"object\")).get_file().rstrip(\"0123456789\") + \"_\")\n \t\to[\"name\"] = o[\"id\"]\n \t\to.erase(\"gen\")\n+\t\tif linked:\n+\t\t\tvar lk := str(src.get(\"link\", \"\"))\n+\t\t\tif lk == \"\":\n+\t\t\t\tlk = \"link_%s_%d\" % [str(src.get(\"id\", \"object\")).get_file(), randi() % 100000]\n+\t\t\t\tvar s2 := ECO.copy(src)\n+\t\t\t\ts2[\"link\"] = lk\n+\t\t\t\tn.set_meta(\"eco\", s2)   # (the original joins the link - its shape unchanged, no re-mesh)\n+\t\t\to[\"link\"] = lk\n+\t\telse:\n+\t\t\to.erase(\"link\")\n \t\tvar ln: Node3D = n.get_parent()\n \t\tvar c: MeshInstance3D = M.add_object(ln, o)\n \t\tc.transform = n.transform\n \t\tmade.append(c)\n+\tvar what := \"Linked duplicate\" if linked else \"Duplicate\"\n \tif made.is_empty():\n-\t\ted._say(\"Duplicate: select ECurve objects first.\")\n+\t\ted._say(\"%s: select ECurve objects first.\" % what)\n \t\treturn\n-\t_added(\"Duplicate\", made)\n+\t_added(what, made)\n \tif grab and ed.has_method(\"begin_transform\"):\n \t\ted.begin_transform(\"G\")   # (as in Blender: the copies follow the mouse - a click puts them down, Esc / right-click leaves them in place)\n ",
+      "added": 19,
+      "removed": 6,
+      "title": "func _added",
+      "note": "+19 -6 lines."
+     }
+    ],
+    "added": 19,
+    "removed": 6
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -1278,6 +1278,7 @@ func _plain_key\n \telif p.call(\"ec_add_box\"):\n \t\tif not em and not curve_tools.ec_edit:\n \t\t\tcurve_tools.add_primitive(\"box\")   # (an ECurve object: 6 quads)\n+\telif p.call(\"ec_duplicate_linked\") and mode == \"object\" and curve_tools and curve_tools.is_eco(part): curve_tools.duplicate_objects(true, true)\n \telif p.call(\"ec_duplicate\") and mode == \"object\": duplicate_part()\n \telif p.call(\"ec_duplicate\") and em: mesh_ops.duplicate_selection()\n \telif p.call(\"ec_delete\"):",
+      "added": 1,
+      "removed": 0,
+      "title": "func _plain_key",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -814,6 +814,7 @@ static func check\n \tvar started := 0\n \tvar vsigs := {}\n \tvar root0 := root_of(ed)\n+\tsync_links(root0)\n \tfor ln in tree_layers(root0).filter(func(q): return is_unit(q)):\n \t\tvar bsig: Array = []\n \t\tfor mi in unit_objects(ln):",
+      "added": 1,
+      "removed": 0,
+      "title": "static func check",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -844,6 +845,60 @@ static func check\n \t\tif has_booleans(ln) or bool_view(ln) != null:\n \t\t\tremesh_layer(ln)\n \t\t\tstarted += 1\n+\n+\n+## What linked duplicates share (Blender's Alt+D: one mesh): the cage, its edges, materials and level - each keeps its own\n+## id, name, place, mirror, state, eye and lock.\n+const LINK_SHAPE := [\"p\", \"pf\", \"f\", \"e\", \"fm\", \"mats\", \"fa\", \"fuv\", \"wb\", \"ww\", \"bones\", \"level\", \"smooth\"]\n+\n+\n+static func _link_hash(o: Dictionary) -> int:\n+\treturn hash(LINK_SHAPE.map(func(k): return o.get(k)))\n+\n+\n+## The objects under `root` by link id ({link: [objects]}; only links of two or more).\n+static func link_groups(root: Node3D) -> Dictionary:\n+\tvar out := {}\n+\tif root == null:\n+\t\treturn out\n+\tfor ln in tree_layers(root):\n+\t\tfor mi in objects(ln):\n+\t\t\tvar lk := str(eco(mi).get(\"link\", \"\"))\n+\t\t\tif lk != \"\":\n+\t\t\t\tif not out.has(lk):\n+\t\t\t\t\tout[lk] = []\n+\t\t\t\tout[lk].append(mi)\n+\tfor lk in out.keys():\n+\t\tif (out[lk] as Array).size() < 2:\n+\t\t\tout.erase(lk)\n+\treturn out\n+\n+\n+## Linked duplicates kept one shape: a member whose shape changed since the last look (an edit, a drag's live step, an\n+## undo) has it copied to the rest of its group - they re-mesh as any changed object does.\n+static func sync_links(root: Node3D) -> void:\n+\tvar gs := link_groups(root)\n+\tfor lk in gs:\n+\t\tvar g: Array = gs[lk]\n+\t\tvar src: Node = null\n+\t\tfor mi in g:\n+\t\t\tif int(mi.get_meta(\"ec_link_h\", 0)) != _link_hash(eco(mi)):\n+\t\t\t\tsrc = mi\n+\t\t\t\tbreak\n+\t\tif src == null:\n+\t\t\tcontinue\n+\t\tvar sh := eco(src)\n+\t\tvar hs := _link_hash(sh)\n+\t\tfor mi in g:\n+\t\t\tif mi != src and _link_hash(eco(mi)) != hs:\n+\t\t\t\tvar o: Dictionary = eco(mi).duplicate(true)\n+\t\t\t\tfor k in LINK_SHAPE:\n+\t\t\t\t\tif sh.has(k):\n+\t\t\t\t\t\to[k] = sh[k].duplicate(true) if (sh[k] is Dictionary or sh[k] is Array) else sh[k]\n+\t\t\t\t\telse:\n+\t\t\t\t\t\to.erase(k)\n+\t\t\t\tmi.set_meta(OBJ_META, o)\n+\t\t\tmi.set_meta(\"ec_link_h\", hs)\n \n \n ## Every job waited for (LiveLink before a hot reload, a test, Morpheas closing) and put in.",
+      "added": 54,
+      "removed": 0,
+      "title": "static func check",
+      "note": "+54 -0 lines."
+     }
+    ],
+    "added": 55,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_layers.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -382,7 +382,8 @@ func _object_row\n \tvar nm := str(o.get(\"name\", mi.name)) if not ref else str(mi.name)\n \tit.set_text(0, nm)\n \tit.set_metadata(0, {\"kind\": \"object\", \"node\": mi, \"id\": str(o.get(\"id\", \"\")), \"visible\": (mi as Node3D).visible, \"locked\": bool(o.get(\"locked\", false)), \"reference\": ref})\n-\tit.set_icon(0, EditorIcons.get_icon(\"m_cv_ol_mesh\" if ref else \"m_cv_ol_solid\"))\n+\tvar linked := not ref and _link_count(mi) > 1\n+\tit.set_icon(0, EditorIcons.get_icon(\"m_cv_ol_mesh\" if ref else (\"linked\" if linked else \"m_cv_ol_solid\")))\n \tit.set_icon_max_width(0, 20)\n \tit.add_button(0, EditorIcons.get_icon(\"visible\" if (mi as Node3D).visible else \"eye_off\"), 0, ref, \"\")\n \tit.add_button(0, EditorIcons.get_icon(\"lock\" if bool(o.get(\"locked\", false)) or ref else \"unlock\"), 1, ref, \"\")",
+      "added": 2,
+      "removed": 1,
+      "title": "func _object_row",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -408,7 +409,8 @@ func _object_row\n \tit.set_text_alignment(2, HORIZONTAL_ALIGNMENT_RIGHT)\n \tit.set_custom_color(2, m.ACCENT if ed else NeonTheme.TEXT_DIM)\n \tit.set_tooltip_text(2, \"Level %d: each face a %d x %d grid.%s\" % [int(o.get(\"level\", 2)), 1 << int(o.get(\"level\", 2)), 1 << int(o.get(\"level\", 2)), \" Edited: it differs from what its look made (Revert to generated puts it back).\" if ed else \"\"])\n-\tit.set_tooltip_text(0, EditorIcons.tip(nm, \"double-click: focus \u00b7 F2: rename\", \"An ECurve object%s.\" % (\" made by its look\" if str(o.get(\"gen\", \"\")) != \"\" else \" of yours\")))\n+\tit.set_tooltip_text(0, EditorIcons.tip(nm, \"double-click: focus \u00b7 F2: rename\", \"An ECurve object%s.%s\" % [\" made by its look\" if str(o.get(\"gen\", \"\")) != \"\" else \" of yours\",\n+\t\t(\" Linked: it shares its shape with %d other%s - edit one, they all change (Make single unlinks it).\" % [_link_count(mi) - 1, \"\" if _link_count(mi) == 2 else \"s\"]) if linked else \"\"]))\n \tif not (mi as Node3D).visible or bool(o.get(\"locked\", false)):\n \t\tit.set_custom_color(0, NeonTheme.TEXT_DIM)\n ",
+      "added": 2,
+      "removed": 1,
+      "title": "func _object_row",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -919,21 +921,54 @@ func delete_layer\n \n \n ## A copy of each object (in its own layer, a new id) - one undo step; the copies selected.\n-func duplicate_objects(objs: Array) -> Array:\n+func duplicate_objects(objs: Array, linked := false) -> Array:\n \tobjs = objs.filter(func(q): return MECM.is_object(q))\n \tvar made: Array = []\n \tif objs.is_empty():\n \t\treturn made\n-\t_change(\"Duplicate\", func():\n+\t_change(\"Linked duplicate\" if linked else \"Duplicate\", func():\n \t\tfor q: Node3D in objs:\n \t\t\tvar o := MECM.object_record(q)\n \t\t\to[\"id\"] = _free_id(str(o.get(\"id\", \"object\")))\n \t\t\to[\"gen\"] = \"\"\n+\t\t\tif linked:\n+\t\t\t\tvar lk := str(MECM.eco(q).get(\"link\", \"\"))\n+\t\t\t\tif lk == \"\":\n+\t\t\t\t\tlk = \"link_%s_%d\" % [str(MECM.eco(q).get(\"id\", \"object\")).get_file(), randi() % 100000]\n+\t\t\t\t\tMECM.set_eco(q, MECM.with(MECM.eco(q), {\"link\": lk}))\n+\t\t\t\to[\"link\"] = lk\n+\t\t\telse:\n+\t\t\t\to.erase(\"link\")\n \t\t\tmade.append(MECM.add_object(q.get_parent(), o)))\n \tvar e := _ed()\n \tif e:\n \t\te.select_parts(made)\n \treturn made\n+\n+\n+## Objects made single (Blender's Make Single User): out of their link group, keeping the shape they have - one undo step.\n+func unlink(objs: Array) -> void:\n+\tobjs = objs.filter(func(q): return MECM.is_object(q) and str(MECM.eco(q).get(\"link\", \"\")) != \"\")\n+\tif objs.is_empty():\n+\t\treturn\n+\t_change(\"Make single\", func():\n+\t\tfor q in objs:\n+\t\t\tvar o: Dictionary = MECM.with(MECM.eco(q), {})\n+\t\t\to.erase(\"link\")\n+\t\t\tMECM.set_eco(q, o))\n+\n+\n+## How many objects share `mi`'s shape (its link group's size; 1 - not linked).\n+func _link_count(mi: Node) -> int:\n+\tvar lk := str(MECM.eco(mi).get(\"link\", \"\"))\n+\tif lk == \"\":\n+\t\treturn 1\n+\tvar memo: Array = get_meta(\"link_memo\", [-1, {}])\n+\tif int(memo[0]) != Engine.get_process_frames():   # (worked out once a frame: a tree fill asks for every row)\n+\t\tmemo = [Engine.get_process_frames(), MECM.link_groups(root())]\n+\t\tset_meta(\"link_memo\", memo)\n+\tvar g: Array = (memo[1] as Dictionary).get(lk, [])\n+\treturn maxi(1, g.size())\n \n \n ## A copy of a layer and its objects (new ids), over it - one undo step.",
+      "added": 35,
+      "removed": 2,
+      "title": "func delete_layer",
+      "note": "+35 -2 lines."
+     },
+     {
+      "diff": "@@ -1241,6 +1276,8 @@ func actions\n \t\t[\"ec_obj_move_to\", \"Move to layer\", \"forward\", \"\", func(_c): pass, func(c): return MECM.tree_layers(root()).size() > 1, \"layers_object\"],\n \t\t[\"ec_obj_hide\", \"Hide / show\", \"visible\", \"\", func(c): toggle_objects(c[\"objects\"]), func(c): return true, \"layers_object\"],\n \t\t[\"ec_obj_duplicate\", \"Duplicate\", \"duplicate\", \"\", func(c): duplicate_objects(c[\"objects\"]), func(c): return true, \"layers_object\"],\n+\t\t[\"ec_obj_duplicate_linked\", \"Linked duplicate\", \"linked\", \"\", func(c): duplicate_objects(c[\"objects\"], true), func(c): return true, \"layers_object\"],\n+\t\t[\"ec_obj_unlink\", \"Make single (unlink)\", \"duplicate\", \"\", func(c): unlink(c[\"objects\"]), func(c): return (c[\"objects\"] as Array).any(func(q): return _link_count(q) > 1), \"layers_object\"],\n \t\t[\"ec_obj_delete\", \"Delete\", \"delete\", \"\", func(c): delete_objects(c[\"objects\"]), func(c): return true, \"layers_object\"],\n \t\t[\"ec_obj_revert\", \"Revert to generated\", \"m_revert\", \"\", func(c): revert(c[\"objects\"]), func(c): return (c[\"objects\"] as Array).any(func(q): return _edited(q)), \"layers_object\"],\n \t\t[\"ec_obj_edges\", \"Select its edges\", \"m_edge\", \"\", func(c): select_edges(c[\"node\"]), func(c): return true, \"layers_object\"],",
+      "added": 2,
+      "removed": 0,
+      "title": "func actions",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 41,
+    "removed": 4
+   },
+   {
+    "path": "scripts/world/ecurve/ec_io.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -118,6 +118,8 @@ static func to_json\n \tfor k in [\"hidden\", \"locked\"]:\n \t\tif bool(o.get(k, false)):\n \t\t\tout[k] = true\n+\tif str(o.get(\"link\", \"\")) != \"\":\n+\t\tout[\"link\"] = str(o[\"link\"])   # (a linked duplicate's group: its members share one shape)\n \treturn out\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func to_json",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -153,6 +155,8 @@ static func of_json\n \tfor k in [\"hidden\", \"locked\"]:\n \t\tif bool(d.get(k, false)):\n \t\t\to[k] = true\n+\tif str(d.get(\"link\", \"\")) != \"\":\n+\t\to[\"link\"] = str(d[\"link\"])\n \treturn o\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func of_json",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: linked duplicates (Alt+D), with their own icon in Layers.",
+    "hunks": [
+     {
+      "diff": "@@ -28,6 +28,55 @@ func test_objects_add_duplicate_delete\n \tcheck(n.is_inside_tree() and d.is_inside_tree(), \"undo: both back\")\n \ted.undo()\n \tcheck(not d.is_inside_tree(), \"undo again: the copy gone\")\n+\tawait _done(ed)\n+\n+\n+## Linked duplicates (Blender's Alt+D): the copy shares its original's shape - one link id; an edit to either is copied\n+## to the other at the next check (each keeps its own place and mirror); Layers marks them (a chain) and Make single\n+## unlinks one; the link is saved and read back.\n+func test_linked_duplicate_shares_the_shape() -> void:\n+\tvar ed := await _editor()\n+\tvar ct = ed.curve_tools\n+\tvar n := await _add(ed, \"box\")\n+\ted.select_part(n)\n+\tct.duplicate_objects(false, true)\n+\tvar d: MeshInstance3D = ed.part\n+\tvar lk := str(ECO_of(n).get(\"link\", \"\"))\n+\tcheck(d != n and lk != \"\" and str(ECO_of(d).get(\"link\", \"\")) == lk, \"Linked duplicate: both carry one link id (%s)\" % lk)\n+\tcheck(str(ECO_of(d)[\"id\"]) != str(ECO_of(n)[\"id\"]), \"ids of their own\")\n+\td.position += Vector3(3, 0, 0)\n+\tvar o: Dictionary = ECO_of(n).duplicate(true)\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tp[0] += Vector3(0, 0.4, 0)\n+\to[\"p\"] = p\n+\to[\"mirror\"] = 1\n+\tct.put_eco(n, o)\n+\tMECM.check(ed)\n+\tcheck((ECO_of(d)[\"p\"] as PackedVector3Array)[0].is_equal_approx(p[0]), \"an edit to the original: the copy's shape too\")\n+\tcheck(int(ECO_of(d).get(\"mirror\", 0)) == 0 and d.position.x > 2.0, \"each its own mirror and place\")\n+\tvar o2: Dictionary = ECO_of(d).duplicate(true)\n+\tvar p2: PackedVector3Array = o2[\"p\"]\n+\tp2[1] += Vector3(0.3, 0, 0)\n+\to2[\"p\"] = p2\n+\tct.put_eco(d, o2)\n+\tMECM.check(ed)\n+\tcheck((ECO_of(n)[\"p\"] as PackedVector3Array)[1].is_equal_approx(p2[1]), \"and the other way: the copy edited, the original follows\")\n+\tvar IO: GDScript = load(\"res://scripts/world/ecurve/ec_io.gd\")\n+\tcheck(str(IO.of_json(IO.to_json(ECO_of(d))).get(\"link\", \"\")) == lk, \"the link saved and read back\")\n+\tvar L: Node = ed.get_tree().root.find_child(\"Layers\", true, false)\n+\tcheck(L != null and L.has_method(\"unlink\"), \"the Layers tool there\")\n+\tif L != null and L.has_method(\"unlink\"):\n+\t\tcheck(L._link_count(n) == 2, \"Layers: a group of two\")\n+\t\tL.unlink([d])\n+\t\tcheck(str(ECO_of(d).get(\"link\", \"\")) == \"\", \"Make single: out of the group\")\n+\t\tvar before: PackedVector3Array = ECO_of(d)[\"p\"]\n+\t\tvar o3: Dictionary = ECO_of(n).duplicate(true)\n+\t\tvar p3: PackedVector3Array = o3[\"p\"]\n+\t\tp3[2] += Vector3(0, 0, 0.5)\n+\t\to3[\"p\"] = p3\n+\t\tct.put_eco(n, o3)\n+\t\tMECM.check(ed)\n+\t\tcheck(ECO_of(d)[\"p\"] == before, \"unlinked: the original's edits no longer reach it\")\n \tawait _done(ed)\n \n ",
+      "added": 49,
+      "removed": 0,
+      "title": "func test_objects_add_duplicate_delete",
+      "note": "+49 -0 lines."
+     }
+    ],
+    "added": 49,
+    "removed": 0
+   }
+  ]
+ }
+}

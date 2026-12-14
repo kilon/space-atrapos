@@ -118,6 +118,8 @@ static func to_json(o: Dictionary) -> Dictionary:
 	for k in ["hidden", "locked"]:
 		if bool(o.get(k, false)):
 			out[k] = true
+	if str(o.get("link", "")) != "":
+		out["link"] = str(o["link"])   # (a linked duplicate's group: its members share one shape)
 	return out
 
 
@@ -153,6 +155,8 @@ static func of_json(d: Dictionary) -> Dictionary:
 	for k in ["hidden", "locked"]:
 		if bool(d.get(k, false)):
 			o[k] = true
+	if str(d.get("link", "")) != "":
+		o["link"] = str(d["link"])
 	return o
 
 

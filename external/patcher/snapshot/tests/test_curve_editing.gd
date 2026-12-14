@@ -31,6 +31,55 @@ func test_objects_add_duplicate_delete() -> void:
 	await _done(ed)
 
 
+## Linked duplicates (Blender's Alt+D): the copy shares its original's shape - one link id; an edit to either is copied
+## to the other at the next check (each keeps its own place and mirror); Layers marks them (a chain) and Make single
+## unlinks one; the link is saved and read back.
+func test_linked_duplicate_shares_the_shape() -> void:
+	var ed := await _editor()
+	var ct = ed.curve_tools
+	var n := await _add(ed, "box")
+	ed.select_part(n)
+	ct.duplicate_objects(false, true)
+	var d: MeshInstance3D = ed.part
+	var lk := str(ECO_of(n).get("link", ""))
+	check(d != n and lk != "" and str(ECO_of(d).get("link", "")) == lk, "Linked duplicate: both carry one link id (%s)" % lk)
+	check(str(ECO_of(d)["id"]) != str(ECO_of(n)["id"]), "ids of their own")
+	d.position += Vector3(3, 0, 0)
+	var o: Dictionary = ECO_of(n).duplicate(true)
+	var p: PackedVector3Array = o["p"]
+	p[0] += Vector3(0, 0.4, 0)
+	o["p"] = p
+	o["mirror"] = 1
+	ct.put_eco(n, o)
+	MECM.check(ed)
+	check((ECO_of(d)["p"] as PackedVector3Array)[0].is_equal_approx(p[0]), "an edit to the original: the copy's shape too")
+	check(int(ECO_of(d).get("mirror", 0)) == 0 and d.position.x > 2.0, "each its own mirror and place")
+	var o2: Dictionary = ECO_of(d).duplicate(true)
+	var p2: PackedVector3Array = o2["p"]
+	p2[1] += Vector3(0.3, 0, 0)
+	o2["p"] = p2
+	ct.put_eco(d, o2)
+	MECM.check(ed)
+	check((ECO_of(n)["p"] as PackedVector3Array)[1].is_equal_approx(p2[1]), "and the other way: the copy edited, the original follows")
+	var IO: GDScript = load("res://scripts/world/ecurve/ec_io.gd")
+	check(str(IO.of_json(IO.to_json(ECO_of(d))).get("link", "")) == lk, "the link saved and read back")
+	var L: Node = ed.get_tree().root.find_child("Layers", true, false)
+	check(L != null and L.has_method("unlink"), "the Layers tool there")
+	if L != null and L.has_method("unlink"):
+		check(L._link_count(n) == 2, "Layers: a group of two")
+		L.unlink([d])
+		check(str(ECO_of(d).get("link", "")) == "", "Make single: out of the group")
+		var before: PackedVector3Array = ECO_of(d)["p"]
+		var o3: Dictionary = ECO_of(n).duplicate(true)
+		var p3: PackedVector3Array = o3["p"]
+		p3[2] += Vector3(0, 0, 0.5)
+		o3["p"] = p3
+		ct.put_eco(n, o3)
+		MECM.check(ed)
+		check(ECO_of(d)["p"] == before, "unlinked: the original's edits no longer reach it")
+	await _done(ed)
+
+
 func test_drag_moves_the_selection_one_step() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools

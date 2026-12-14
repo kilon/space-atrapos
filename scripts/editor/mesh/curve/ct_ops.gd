@@ -208,23 +208,36 @@ func _added(name: String, made: Array) -> void:
 
 
 ## A copy of each selected ECurve object beside it (same layer, same place; a new id) - selected, one undo step; `grab`:
-## then moved with the mouse (Blender's Shift+D).
-func duplicate_objects(grab := true) -> void:
+## then moved with the mouse (Blender's Shift+D). `linked` (Blender's Alt+D): the copy shares its original's shape - both
+## carry one `link` id, and an edit to any of them is copied to the rest (morpheas_ecm.gd sync_links).
+func duplicate_objects(grab := true, linked := false) -> void:
 	var made: Array = []
 	var M: GDScript = load(MECM_PATH)
 	for n: MeshInstance3D in selected_ecos():
-		var o := ECO.copy(eco_of(n))
-		o["id"] = fresh_id(str(eco_of(n).get("id", "object")).get_file().rstrip("0123456789") + "_")
+		var src := eco_of(n)
+		var o := ECO.copy(src)
+		o["id"] = fresh_id(str(src.get("id", "object")).get_file().rstrip("0123456789") + "_")
 		o["name"] = o["id"]
 		o.erase("gen")
+		if linked:
+			var lk := str(src.get("link", ""))
+			if lk == "":
+				lk = "link_%s_%d" % [str(src.get("id", "object")).get_file(), randi() % 100000]
+				var s2 := ECO.copy(src)
+				s2["link"] = lk
+				n.set_meta("eco", s2)   # (the original joins the link - its shape unchanged, no re-mesh)
+			o["link"] = lk
+		else:
+			o.erase("link")
 		var ln: Node3D = n.get_parent()
 		var c: MeshInstance3D = M.add_object(ln, o)
 		c.transform = n.transform
 		made.append(c)
+	var what := "Linked duplicate" if linked else "Duplicate"
 	if made.is_empty():
-		ed._say("Duplicate: select ECurve objects first.")
+		ed._say("%s: select ECurve objects first." % what)
 		return
-	_added("Duplicate", made)
+	_added(what, made)
 	if grab and ed.has_method("begin_transform"):
 		ed.begin_transform("G")   # (as in Blender: the copies follow the mouse - a click puts them down, Esc / right-click leaves them in place)
 

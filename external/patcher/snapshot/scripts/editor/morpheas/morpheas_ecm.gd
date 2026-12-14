@@ -814,6 +814,7 @@ static func check(ed: Node) -> void:
 	var started := 0
 	var vsigs := {}
 	var root0 := root_of(ed)
+	sync_links(root0)
 	for ln in tree_layers(root0).filter(func(q): return is_unit(q)):
 		var bsig: Array = []
 		for mi in unit_objects(ln):
@@ -844,6 +845,60 @@ static func check(ed: Node) -> void:
 		if has_booleans(ln) or bool_view(ln) != null:
 			remesh_layer(ln)
 			started += 1
+
+
+## What linked duplicates share (Blender's Alt+D: one mesh): the cage, its edges, materials and level - each keeps its own
+## id, name, place, mirror, state, eye and lock.
+const LINK_SHAPE := ["p", "pf", "f", "e", "fm", "mats", "fa", "fuv", "wb", "ww", "bones", "level", "smooth"]
+
+
+static func _link_hash(o: Dictionary) -> int:
+	return hash(LINK_SHAPE.map(func(k): return o.get(k)))
+
+
+## The objects under `root` by link id ({link: [objects]}; only links of two or more).
+static func link_groups(root: Node3D) -> Dictionary:
+	var out := {}
+	if root == null:
+		return out
+	for ln in tree_layers(root):
+		for mi in objects(ln):
+			var lk := str(eco(mi).get("link", ""))
+			if lk != "":
+				if not out.has(lk):
+					out[lk] = []
+				out[lk].append(mi)
+	for lk in out.keys():
+		if (out[lk] as Array).size() < 2:
+			out.erase(lk)
+	return out
+
+
+## Linked duplicates kept one shape: a member whose shape changed since the last look (an edit, a drag's live step, an
+## undo) has it copied to the rest of its group - they re-mesh as any changed object does.
+static func sync_links(root: Node3D) -> void:
+	var gs := link_groups(root)
+	for lk in gs:
+		var g: Array = gs[lk]
+		var src: Node = null
+		for mi in g:
+			if int(mi.get_meta("ec_link_h", 0)) != _link_hash(eco(mi)):
+				src = mi
+				break
+		if src == null:
+			continue
+		var sh := eco(src)
+		var hs := _link_hash(sh)
+		for mi in g:
+			if mi != src and _link_hash(eco(mi)) != hs:
+				var o: Dictionary = eco(mi).duplicate(true)
+				for k in LINK_SHAPE:
+					if sh.has(k):
+						o[k] = sh[k].duplicate(true) if (sh[k] is Dictionary or sh[k] is Array) else sh[k]
+					else:
+						o.erase(k)
+				mi.set_meta(OBJ_META, o)
+			mi.set_meta("ec_link_h", hs)
 
 
 ## Every job waited for (LiveLink before a hot reload, a test, Morpheas closing) and put in.

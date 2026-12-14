@@ -382,7 +382,8 @@ func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
 	var nm := str(o.get("name", mi.name)) if not ref else str(mi.name)
 	it.set_text(0, nm)
 	it.set_metadata(0, {"kind": "object", "node": mi, "id": str(o.get("id", "")), "visible": (mi as Node3D).visible, "locked": bool(o.get("locked", false)), "reference": ref})
-	it.set_icon(0, EditorIcons.get_icon("m_cv_ol_mesh" if ref else "m_cv_ol_solid"))
+	var linked := not ref and _link_count(mi) > 1
+	it.set_icon(0, EditorIcons.get_icon("m_cv_ol_mesh" if ref else ("linked" if linked else "m_cv_ol_solid")))
 	it.set_icon_max_width(0, 20)
 	it.add_button(0, EditorIcons.get_icon("visible" if (mi as Node3D).visible else "eye_off"), 0, ref, "")
 	it.add_button(0, EditorIcons.get_icon("lock" if bool(o.get("locked", false)) or ref else "unlock"), 1, ref, "")
@@ -408,7 +409,8 @@ func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
 	it.set_text_alignment(2, HORIZONTAL_ALIGNMENT_RIGHT)
 	it.set_custom_color(2, m.ACCENT if ed else NeonTheme.TEXT_DIM)
 	it.set_tooltip_text(2, "Level %d: each face a %d x %d grid.%s" % [int(o.get("level", 2)), 1 << int(o.get("level", 2)), 1 << int(o.get("level", 2)), " Edited: it differs from what its look made (Revert to generated puts it back)." if ed else ""])
-	it.set_tooltip_text(0, EditorIcons.tip(nm, "double-click: focus · F2: rename", "An ECurve object%s." % (" made by its look" if str(o.get("gen", "")) != "" else " of yours")))
+	it.set_tooltip_text(0, EditorIcons.tip(nm, "double-click: focus · F2: rename", "An ECurve object%s.%s" % [" made by its look" if str(o.get("gen", "")) != "" else " of yours",
+		(" Linked: it shares its shape with %d other%s - edit one, they all change (Make single unlinks it)." % [_link_count(mi) - 1, "" if _link_count(mi) == 2 else "s"]) if linked else ""]))
 	if not (mi as Node3D).visible or bool(o.get("locked", false)):
 		it.set_custom_color(0, NeonTheme.TEXT_DIM)
 
@@ -919,21 +921,54 @@ func delete_layer(ln: Node3D) -> void:
 
 
 ## A copy of each object (in its own layer, a new id) - one undo step; the copies selected.
-func duplicate_objects(objs: Array) -> Array:
+func duplicate_objects(objs: Array, linked := false) -> Array:
 	objs = objs.filter(func(q): return MECM.is_object(q))
 	var made: Array = []
 	if objs.is_empty():
 		return made
-	_change("Duplicate", func():
+	_change("Linked duplicate" if linked else "Duplicate", func():
 		for q: Node3D in objs:
 			var o := MECM.object_record(q)
 			o["id"] = _free_id(str(o.get("id", "object")))
 			o["gen"] = ""
+			if linked:
+				var lk := str(MECM.eco(q).get("link", ""))
+				if lk == "":
+					lk = "link_%s_%d" % [str(MECM.eco(q).get("id", "object")).get_file(), randi() % 100000]
+					MECM.set_eco(q, MECM.with(MECM.eco(q), {"link": lk}))
+				o["link"] = lk
+			else:
+				o.erase("link")
 			made.append(MECM.add_object(q.get_parent(), o)))
 	var e := _ed()
 	if e:
 		e.select_parts(made)
 	return made
+
+
+## Objects made single (Blender's Make Single User): out of their link group, keeping the shape they have - one undo step.
+func unlink(objs: Array) -> void:
+	objs = objs.filter(func(q): return MECM.is_object(q) and str(MECM.eco(q).get("link", "")) != "")
+	if objs.is_empty():
+		return
+	_change("Make single", func():
+		for q in objs:
+			var o: Dictionary = MECM.with(MECM.eco(q), {})
+			o.erase("link")
+			MECM.set_eco(q, o))
+
+
+## How many objects share `mi`'s shape (its link group's size; 1 - not linked).
+func _link_count(mi: Node) -> int:
+	var lk := str(MECM.eco(mi).get("link", ""))
+	if lk == "":
+		return 1
+	var memo: Array = get_meta("link_memo", [-1, {}])
+	if int(memo[0]) != Engine.get_process_frames():   # (worked out once a frame: a tree fill asks for every row)
+		memo = [Engine.get_process_frames(), MECM.link_groups(root())]
+		set_meta("link_memo", memo)
+	var g: Array = (memo[1] as Dictionary).get(lk, [])
+	return maxi(1, g.size())
 
 
 ## A copy of a layer and its objects (new ids), over it - one undo step.
@@ -1241,6 +1276,8 @@ func actions() -> Array:
 		["ec_obj_move_to", "Move to layer", "forward", "", func(_c): pass, func(c): return MECM.tree_layers(root()).size() > 1, "layers_object"],
 		["ec_obj_hide", "Hide / show", "visible", "", func(c): toggle_objects(c["objects"]), func(c): return true, "layers_object"],
 		["ec_obj_duplicate", "Duplicate", "duplicate", "", func(c): duplicate_objects(c["objects"]), func(c): return true, "layers_object"],
+		["ec_obj_duplicate_linked", "Linked duplicate", "linked", "", func(c): duplicate_objects(c["objects"], true), func(c): return true, "layers_object"],
+		["ec_obj_unlink", "Make single (unlink)", "duplicate", "", func(c): unlink(c["objects"]), func(c): return (c["objects"] as Array).any(func(q): return _link_count(q) > 1), "layers_object"],
 		["ec_obj_delete", "Delete", "delete", "", func(c): delete_objects(c["objects"]), func(c): return true, "layers_object"],
 		["ec_obj_revert", "Revert to generated", "m_revert", "", func(c): revert(c["objects"]), func(c): return (c["objects"] as Array).any(func(q): return _edited(q)), "layers_object"],
 		["ec_obj_edges", "Select its edges", "m_edge", "", func(c): select_edges(c["node"]), func(c): return true, "layers_object"],
