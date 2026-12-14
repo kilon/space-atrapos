@@ -589,6 +589,44 @@ func test_panels_switch_drag_and_maximise() -> void:
 	m.free()
 
 
+## The Code pane (Proteas's IDE embedded beside the viewport): the Code button shows it on the open asset's source, it
+## follows the asset, and saving a (scratch) copy there builds the asset again; never a real look file written.
+func test_code_pane_embeds_proteas() -> void:
+	var m := _open()
+	check(await _built(m), "built")
+	var btn := m.find_child("CodeButton", true, false) as Button
+	check(btn != null and btn.toggle_mode and btn.tooltip_text.begins_with("Code"), "the Code button on the toolbar")
+	check(m.find_child("CodePane", true, false) == null, "no pane until asked")
+	var src := str(m.adapter["source"])
+	var pane: Control = m.toggle_code_pane(true)
+	await tree.process_frame
+	check(pane != null and pane.visible and btn.button_pressed, "the pane shown, the button down")
+	check(pane.current() == src, "the asset's source is the file open in it (%s)" % pane.current())
+	check(pane.has_meta("embedded") and not (pane._left.get_child(0) as Control).visible, "compact: no Project Manager")
+	check(not pane.dirty and not m.dirty, "nothing unsaved")
+	# A scratch copy of the look as the asset's source (the real file is never written).
+	var scratch := "user://morpheas_code_pane/scratch_look.gd"
+	DirAccess.make_dir_recursive_absolute(scratch.get_base_dir())
+	var f := FileAccess.open(scratch, FileAccess.WRITE)
+	f.store_string(FileAccess.get_file_as_string(src))
+	f.close()
+	m.adapter["source"] = scratch
+	m._code_pane_follow()
+	check(pane.current() == scratch, "the pane follows the asset's source")
+	pane.code.edit().text += "\n# edited in the pane\n"
+	check(pane.dirty and m.dirty, "unsaved edits count for Morpheas's guard")
+	m._want = false
+	check(pane.save(), "saved from the pane")
+	check(m._want, "the asset builds again after the pane's save")
+	check(m.code.text_of(scratch).contains("# edited in the pane"), "Morpheas reads the saved text")
+	check(not pane.dirty, "clean after the save")
+	m.toggle_code_pane(false)
+	check(not pane.visible and not btn.button_pressed, "the button closes it")
+	DirAccess.remove_absolute(scratch)
+	m.free()
+
+
+
 ## The top toolbar: every control of Morpheas's top in one bar - nothing above or beside it; every icon button the same
 ## square (its glyph the same size), the drop-downs one height and one width, the FPS counter's slot that height; the
 ## mode drop-down on the left, the select modes and the gizmo beside it; More lists the least used and what doesn't fit.

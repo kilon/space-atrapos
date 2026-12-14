@@ -231,6 +231,10 @@ const KEYS := ["talos_save", "talos_new", "proteas_open", "proteas_save_all", "p
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or has_meta("talos_off"):
 		return
+	if has_meta("embedded"):   # (Morpheas's pane: its keys only while the focus is inside it)
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo == null or not is_ancestor_of(fo):
+			return
 	var k := event as InputEventKey
 	if k == null or not k.pressed:
 		return
@@ -249,6 +253,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _key(id: String) -> void:
+	if has_meta("embedded") and (id == "talos_new" or id.begins_with("proteas_run") or id in ["proteas_pause", "proteas_stop", "proteas_step_over", "proteas_step_into", "proteas_step_out", "proteas_to_cursor", "proteas_breakpoint"]):
+		return   # (Morpheas's Code pane: no runs here - Morpheas's builds are the debugger's)
 	match id:
 		"talos_save": save()
 		"talos_new": _new_unit_ask()

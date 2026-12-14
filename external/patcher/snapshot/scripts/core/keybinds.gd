@@ -200,6 +200,7 @@ const ACTIONS := [
 	["morpheas_assets", "Talos - Morpheas", "Asset browser", ["k:Ctrl+B", "", ""]],
 	["morpheas_local", "Talos - Morpheas", "Local / global view", ["k:Kp Divide", "", ""]],
 	["morpheas_bones", "Talos - Morpheas", "Bones on / off (a generated asset)", ["k:K", "", ""]],
+	["morpheas_code", "Talos - Morpheas", "Code pane (Proteas beside the viewport) on / off", ["k:Ctrl+Shift+E", "", ""]],
 	["morpheas_play", "Talos - Morpheas", "Play / pause its motion (a generated asset)", ["k:Space", "", ""]],
 	["tex_fit", "Talos - Morpheas", "Texture: fit it in the view", ["k:F", "", ""]],
 	["tex_tiling", "Talos - Morpheas", "Texture: tiled on / off", ["k:T", "", ""]],

@@ -1,0 +1,426 @@
+{
+ "id": "0106",
+ "title": "Proteas inside Morpheas: the Code pane",
+ "date": "2026-12-14",
+ "summary": "Proteas now opens inside Morpheas. The Code button on the top toolbar (beside Bones, or Ctrl+Shift+E) shows a compact Proteas IDE in a pane to the right of the viewport, opened on the asset's own code - its look script - and it follows you when you open another asset. The pane keeps what editing needs (the menus, Save, the code, its outline and the compile messages) and leaves the file list, the Object Inspector and the run and debug controls to Talos's own Proteas. Saving there compiles and hot-reloads the script, and the asset is built again in the viewport at once; unsaved code counts as unsaved work when you leave Morpheas.",
+ "steps": [
+  {
+   "title": "Proteas embeds inside Morpheas (the Code pane)",
+   "text": "A Code toggle on Morpheas's top toolbar (beside Bones; key morpheas_code, default Ctrl+Shift+E, Settings > Controls group \"Talos - Morpheas\") shows the real Proteas IDE in a pane right of the viewport (inside CodeSplit, a draggable splitter), opened on the open asset's source (the look script); opening another asset moves the pane to its file.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PROTEAS EMBEDS INSIDE MORPHEAS (THE CODE PANE)",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "pe_ide.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "proteas_editor.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "7 files changed: editor.md, proteas.md, keybinds.gd, morpheas.gd, pe_ide.gd, proteas_editor.gd, test_morpheas.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "editor.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "proteas.md",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "pe_ide.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "proteas_editor.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "7 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "7 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/editor.md",
+    "kind": "modified",
+    "explanation": "Changed: Proteas embeds inside Morpheas (the Code pane).",
+    "hunks": [
+     {
+      "diff": "@@ -34,7 +34,7 @@ ## shortcuts | Keyboard shortcuts | keywords: shortcuts, key\n \n **Morpheas, a generated asset.** The asset browser, local view, bones and motion keys belong to Morpheas itself; the framing keys are the modelling group's, shared with it.\n \n-::demo keys morpheas_assets morpheas_local morpheas_bones morpheas_play ec_frame_selected ec_frame_all | Morpheas: the asset browser, local view, the skeleton and the motion.\n+::demo keys morpheas_assets morpheas_local morpheas_bones morpheas_code morpheas_play ec_frame_selected ec_frame_all | Morpheas: the asset browser, local view, the skeleton and the motion.\n \n **Morpheas, modelling (ECurves).** The first board is the modes, the selecting and the three transforms; the second the tools that make and cut geometry; the third the view.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## shortcuts | Keyboard shortcuts | keywords: shortcuts, key",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -62,6 +62,9 @@ ## morpheas | Morpheas | keywords: Morpheas, Assets, asset b\n \n **The viewport** is one view for everything (see [The view](doc:mesh-view)): a photographic studio light, a floor grid and the dark **Ground** (a toolbar toggle; off, the asset floats as it would in space), the **Sockets** where parts mount, **Local view** and **Global view** (**Numpad /**: the selection alone, or everything), and **Bones** (**K**) for the skeleton of whatever has one. **Wireframe** (**Ctrl+Shift+W**) draws the quad lines over the model.\n ::gui morpheas Ground LocalView Bones | Ground, Local view and Bones on the top toolbar.\n+\n+**The Code pane.** The **Code** button on the top toolbar (**Ctrl+Shift+E**) opens [Proteas](doc:proteas/pt-start), the game's own IDE, beside the viewport, with the code of the open asset in it - its look script. The pane is the whole editor of Proteas without the project manager, the object inspector and the run buttons: the menus, the source with its colours, folding, completion and find, the **Structure** of the file, and the **Messages** with the compile errors. Open another asset and the pane follows it. **Save** (**Ctrl+S** while the caret is in the pane) writes the file, and the asset is built again in the viewport at once, from the saved code; the splitter between the two is yours to drag, and the button closes the pane. Edits not yet saved are asked about when you leave Morpheas.\n+::gui morpheas CodeButton | The Code button on the top toolbar.\n \n **The Tools panel** has five tabs and each is about what is selected: **Object** (the selected object's name, **location**, **rotation** and **scale**, and nothing else), **Layers** (the whole scene as a tree), **Materials** (what the selection wears), **Properties** (a generator's knobs - what it makes, its size, its kind - or the picked part's own) and **References** (the pictures the asset was designed from). They are explained under [Layers](doc:morpheas-layers), [Materials](doc:mesh-materials), [Properties](doc:morpheas-props) and [References](doc:morpheas-refs).\n ::gui morpheas:edit ToolTabs tip:Rename \"tip:Position X\" \"tip:Rotation X\" \"tip:Scale X\" | The Tools panel's tabs, and the Object tab: name, location, rotation and scale.",
+      "added": 3,
+      "removed": 0,
+      "title": "## morpheas | Morpheas | keywords: Morpheas, Assets, asset b",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "data/docs/proteas.md",
+    "kind": "modified",
+    "explanation": "Changed: Proteas embeds inside Morpheas (the Code pane).",
+    "hunks": [
+     {
+      "diff": "@@ -4,7 +4,7 @@ # pt-start | Getting started\n Proteas is the game's own programming language, and the tool you use to look into the game while it runs and to change it. It is a dialect of GDScript, the language the game itself is written in, so everything you know of GDScript works unchanged. This book explains the language and its files, the IDE in Talos, the console you can open in the game itself, and the Game API: the calls and objects through which code reads and drives the game. Every block of code here can be run from the page with its **Run** button, and you can edit it first.\n \n ## pt-what | What Proteas is | keywords: Proteas, GDScript, dialect, cpc, live coding, unit\n-Proteas is a **dialect** of GDScript: every GDScript is valid Proteas, so every script of the game can be read and edited in it, new scripts (called **units**) can be written in it, and the game can be driven from it while it runs. Its own files, `.cpc` (Cyclic Proteas Code), are made for live coding: save one and the running game takes the change at once, without a restart. Proteas may one day grow syntax of its own, closer to Python; it would be translated to GDScript in one place, and plain GDScript would stay valid.\n+Proteas is a **dialect** of GDScript: every GDScript is valid Proteas, so every script of the game can be read and edited in it, new scripts (called **units**) can be written in it, and the game can be driven from it while it runs. Its own files, `.cpc` (Cyclic Proteas Code), are made for live coding: save one and the running game takes the change at once, without a restart. Proteas may one day grow syntax of its own, closer to Python; it would be translated to GDScript in one place, and plain GDScript would stay valid. The same IDE also opens inside Morpheas, as its **Code** pane beside the viewport (**Ctrl+Shift+E**), on the code of the asset shown: saving there builds the asset again at once.\n \n The language gives you the whole of GDScript: `var`, `func`, `class`, `signal`, `if` / `elif` / `else`, `for`, `while`, `match`, lambdas, `await`, static typing and annotations. What Proteas adds is **Game**, the game's API: your credits, cargo and ship, the star systems, the planets, the missions, the people and the clock, as ordinary calls and objects. There are three places to use it: the console's Proteas tab (a REPL: type a line, press Enter, see the value), Talos > Proteas (an IDE with the Object Inspector and a debugger) and `.cpc` files edited anywhere, which the game compiles when they change.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "# pt-start | Getting started",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Proteas embeds inside Morpheas (the Code pane).",
+    "hunks": [
+     {
+      "diff": "@@ -200,6 +200,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"morpheas_assets\", \"Talos - Morpheas\", \"Asset browser\", [\"k:Ctrl+B\", \"\", \"\"]],\n \t[\"morpheas_local\", \"Talos - Morpheas\", \"Local / global view\", [\"k:Kp Divide\", \"\", \"\"]],\n \t[\"morpheas_bones\", \"Talos - Morpheas\", \"Bones on / off (a generated asset)\", [\"k:K\", \"\", \"\"]],\n+\t[\"morpheas_code\", \"Talos - Morpheas\", \"Code pane (Proteas beside the viewport) on / off\", [\"k:Ctrl+Shift+E\", \"\", \"\"]],\n \t[\"morpheas_play\", \"Talos - Morpheas\", \"Play / pause its motion (a generated asset)\", [\"k:Space\", \"\", \"\"]],\n \t[\"tex_fit\", \"Talos - Morpheas\", \"Texture: fit it in the view\", [\"k:F\", \"\", \"\"]],\n \t[\"tex_tiling\", \"Talos - Morpheas\", \"Texture: tiled on / off\", [\"k:T\", \"\", \"\"]],",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Proteas embeds inside Morpheas (the Code pane).",
+    "hunks": [
+     {
+      "diff": "@@ -42,7 +42,8 @@ ## \n var debug_on := false\n var dirty: bool:\n \tget:\n-\t\treturn (code != null and code.any_dirty()) or (model.ed != null and model.ed.dirty)\n+\t\tvar pane := find_child(\"CodePane\", true, false)\n+\t\treturn (code != null and code.any_dirty()) or (model.ed != null and model.ed.dirty) or (pane != null and bool(pane.get(\"dirty\")))\n \n var code: MorpheasCode\n var view: MorpheasView",
+      "added": 2,
+      "removed": 1,
+      "title": "##",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -367,6 +368,8 @@ func _build_middle\n \tab.name = \"AssetBrowserButton\"\n \trow.add_child(ab)\n \trow.add_child(_toggle(\"Ground\", \"Ground\", \"ground\", \"\", \"A dark floor under the scene (off: it floats, as in space).\", true, func(on): view.set_ground(on)))\n+\tvar cb := _toggle(\"CodeButton\", \"Code\", \"code\", Keybinds.ref(\"morpheas_code\"), \"Edit this asset's code in Proteas, beside the viewport: its look script opens in the real IDE (the code, its\\nStructure, the Messages). Saving compiles it and the asset builds again here at once; Ctrl+S saves while the caret is in\\nthe pane. Another asset opened: the pane follows it.\", false, func(on): toggle_code_pane(on))\n+\trow.add_child(cb)\n \trow.add_child(_toggle(\"Bones\", \"Show bones\", \"bones\", Keybinds.ref(\"morpheas_bones\"), \"Shows or hides the skeleton over what's in the viewport - a generator's build or a model of\\nyours (a character's rig): each bone to its parent, its joints. On a generator's build, click a\\njoint to pick its bone; drag the picked one to move it (in the code's BONES).\", true, func(on): view.set_bones(on)))\n \tvar gi := _icon(\"Add the generator here\", \"morpheas\", \"\", \"The generator's build added to this model: your ECurve objects stay, the build is its base from now\\non (a rebuild - the code, the seed, the knobs - replaces just that).\", func(): model.generate_into())\n \tgi.name = \"GenerateInto\"",
+      "added": 2,
+      "removed": 0,
+      "title": "func _build_middle",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -569,6 +572,7 @@ func select\n \t_frame_next = true\n \t_trace = {}\n \tcode.open_file(str(a[\"source\"]))\n+\t_code_pane_follow()\n \t_fill_empires()\n \t_fill_params()\n \tMorpheasDebug.clear_breakpoints()",
+      "added": 1,
+      "removed": 0,
+      "title": "func select",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1126,6 +1130,55 @@ func _refresh_custom_params\n \t_fill_params()\n \n \n+## The Code pane (Proteas's IDE embedded, beside the viewport): shown or hidden (made the first time; kept after, so its\n+## index task is never torn down mid-run). It opens the asset's source and follows the asset; saving there rebuilds the asset.\n+func toggle_code_pane(on = null) -> Control:\n+\tvar btn := find_child(\"CodeButton\", true, false) as Button\n+\tvar pane := find_child(\"CodePane\", true, false) as Control\n+\tif on == null:\n+\t\ton = pane == null or not pane.visible\n+\tif btn and btn.button_pressed != on:\n+\t\tbtn.set_pressed_no_signal(on)\n+\tif not on:\n+\t\tif pane:\n+\t\t\tpane.visible = false\n+\t\treturn pane\n+\tif pane == null:\n+\t\tpane = load(\"res://scripts/editor/proteas_editor.gd\").new()\n+\t\tpane.name = \"CodePane\"\n+\t\tpane.set_meta(\"embedded\", true)\n+\t\tpane.size_flags_horizontal = SIZE_EXPAND_FILL\n+\t\tpane.size_flags_vertical = SIZE_EXPAND_FILL\n+\t\tpane.size_flags_stretch_ratio = 0.9\n+\t\tpane.custom_minimum_size.x = 380\n+\t\tvar host := find_child(\"CodeSplit\", true, false)\n+\t\thost.add_child(pane)\n+\t\tpane.code.saved.connect(_code_pane_saved)\n+\tpane.visible = true\n+\t_code_pane_follow()\n+\treturn pane\n+\n+\n+## What was edited here (the asset's file, by the inspector's rewrites) is written first: the pane reads the file.\n+func _code_pane_follow() -> void:\n+\tvar pane := find_child(\"CodePane\", true, false)\n+\tif pane == null or not pane.visible:\n+\t\treturn\n+\tvar src := str(adapter.get(\"source\", \"\"))\n+\tif src == \"\" or not FileAccess.file_exists(src):\n+\t\treturn\n+\tif code.is_dirty(src) and EditTarget.writable():\n+\t\tcode.save(src)\n+\tpane.open_file(src)\n+\n+\n+## The pane saved a file: this copy of it reads the disk, and the asset builds again (as after an edit here).\n+func _code_pane_saved(path: String) -> void:\n+\tcode.text_of(path)\n+\tmats.saved(path)\n+\t_on_edited(path)\n+\n+\n func _on_edited(path: String) -> void:\n \t_say(\"\")\n \tmats.edited(path)",
+      "added": 49,
+      "removed": 0,
+      "title": "func _refresh_custom_params",
+      "note": "+49 -0 lines."
+     },
+     {
+      "diff": "@@ -1181,6 +1234,10 @@ func discard\n \n ## Asks about unsaved code (save / discard / stay), then `next`.\n func guard(next: Callable) -> void:\n+\tvar pane := find_child(\"CodePane\", true, false)\n+\tif pane != null and bool(pane.get(\"dirty\")):\n+\t\tpane.guard(func(): guard(next))   # (the Code pane's unsaved edits first: Proteas's own question)\n+\t\treturn\n \tvar then := func():\n \t\tif model.ed != null and model.ed.dirty:\n \t\t\tvar was: String = model.stage",
+      "added": 4,
+      "removed": 0,
+      "title": "func discard",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -1508,6 +1565,13 @@ func _input\n \tvar act := Callable()\n \tvar modelling := model.stage == \"model\"\n \tvar typing := f is LineEdit or f is TextEdit\n+\tif Keybinds.pressed(k, \"morpheas_code\"):\n+\t\tget_viewport().set_input_as_handled()\n+\t\ttoggle_code_pane()\n+\t\treturn\n+\tvar pn := find_child(\"CodePane\", true, false)\n+\tif pn != null and f != null and pn.is_ancestor_of(f):\n+\t\treturn   # (the pane's own keys: Proteas's)\n \tif Keybinds.pressed(k, \"talos_save\"):\n \t\tact = save if not modelling else Callable()   # (modelling: ECurves' Save, its own key)\n \telif Keybinds.pressed(k, \"talos_new\"):",
+      "added": 7,
+      "removed": 0,
+      "title": "func _input",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 65,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/proteas/pe_ide.gd",
+    "kind": "modified",
+    "explanation": "Changed: Proteas embeds inside Morpheas (the Code pane).",
+    "hunks": [
+     {
+      "diff": "@@ -52,23 +52,37 @@ func _ready\n func _ready() -> void:\n \tset_anchors_and_offsets_preset(PRESET_FULL_RECT)\n \t_build()\n-\tfill_project()\n+\tif not has_meta(\"embedded\"):\n+\t\tfill_project()\n \tvar ix := index\n \t_index_task = WorkerThreadPool.add_task(func(): ix.build(), false, \"proteas index\")\n \tvar first := \"res://scripts/proteas/pt_game.gd\"\n-\tif FileAccess.file_exists(first):\n+\tif FileAccess.file_exists(first) and not has_meta(\"embedded\"):\n \t\topen_file(first)\n \n \n # --- The screen ------------------------------------------------------------------------------------------------------\n \n func _build() -> void:\n-\tvar col := TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), \"proteas\", func(id): TalosNav.go(get_tree(), id, guard))\n-\tvar hd: Array = TalosNav.header(\"PROTEAS\", \"\", ACCENT)\n-\tvar header: HBoxContainer = hd[0]\n-\t_note = hd[1]\n-\theader.add_child(EditorIcons.docs_button(self, \"proteas\"))\n-\tcol.add_child(header)\n+\t# Embedded (Morpheas's Code pane: meta \"embedded\" set before it enters the tree): the same IDE without Talos's frame,\n+\t# the Project Manager, the Object Inspector, the run buttons and the debugger's panes - the code, the Structure, Messages.\n+\tvar emb := has_meta(\"embedded\")\n+\tvar col: VBoxContainer\n+\tif emb:\n+\t\tcol = VBoxContainer.new()\n+\t\tcol.set_anchors_and_offsets_preset(PRESET_FULL_RECT)\n+\t\tcol.add_theme_constant_override(\"separation\", 4)\n+\t\tadd_child(col)\n+\t\t_note = UI.label(\"\", 15, NeonTheme.TEXT_DIM)\n+\t\t_note.name = \"Note\"\n+\t\tcol.add_child(_note)\n+\telse:\n+\t\tcol = TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), \"proteas\", func(id): TalosNav.go(get_tree(), id, guard))\n+\t\tvar hd: Array = TalosNav.header(\"PROTEAS\", \"\", ACCENT)\n+\t\tvar header: HBoxContainer = hd[0]\n+\t\t_note = hd[1]\n+\t\theader.add_child(EditorIcons.docs_button(self, \"proteas\"))\n+\t\tcol.add_child(header)\n \tcol.add_child(_menu_bar())\n \tcol.add_child(_speed_bar())\n \tcol.add_child(_build_ask())",
+      "added": 22,
+      "removed": 8,
+      "title": "func _ready",
+      "note": "+22 -8 lines."
+     },
+     {
+      "diff": "@@ -79,7 +93,7 @@ func _build\n \t# left: the Project Manager over the Structure\n \tvar left := VSplitContainer.new()\n \tleft.name = \"Left\"\n-\tleft.custom_minimum_size.x = 250\n+\tleft.custom_minimum_size.x = 170 if emb else 250\n \t_left = left\n \tbody.add_child(left)\n \tproject = _tree(\"Project\", \"Project Manager\", \"Every folder and script under res://scripts: .cpc units (Proteas's own) in colour,\\nthe .gd made from one dimmed. Double-click a file to open it; a folder picked is where New unit goes.\")",
+      "added": 1,
+      "removed": 1,
+      "title": "func _build",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -88,6 +102,7 @@ func _build\n \t\tif it and str(it.get_metadata(0)).get_extension() in [\"gd\", P.EXT]:\n \t\t\topen_file(str(it.get_metadata(0))))\n \tleft.add_child(project.get_parent())\n+\tproject.get_parent().visible = not emb\n \tstructure = _tree(\"Structure\", \"Structure\", \"The open unit's outline (a Code Explorer): its class and inner classes, signals, constants,\\nvariables and functions - click one to go to it.\")\n \tstructure.item_selected.connect(func():\n \t\tvar it := structure.get_selected()",
+      "added": 1,
+      "removed": 0,
+      "title": "func _build",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -117,7 +132,8 @@ func _build\n \tcode.edited.connect(func(_p): _structure_soon(0.6))\n \tcode.saved.connect(_saved)\n \tcode.goto_requested.connect(func(p, l): open_file(p, l))\n-\tcode.breakpoints_changed.connect(func(_p): dbg.show_breakpoints(_bp_dict()))\n+\tif not emb:\n+\t\tcode.breakpoints_changed.connect(func(_p): dbg.show_breakpoints(_bp_dict()))\n \tcentre.add_child(code)\n \tbottom = TabContainer.new()\n \tbottom.name = \"Bottom\"",
+      "added": 2,
+      "removed": 1,
+      "title": "func _build",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -131,7 +147,7 @@ func _build\n \tmessages.tooltip_text = EditorIcons.tip(\"Messages\", \"\", \"Compile errors, search hits and what runs return, newest last. Click one with a place to go there.\")\n \tmessages.item_clicked.connect(func(i, _p, _b): _message_go(i))\n \tbottom.add_child(messages)\n-\tfor t: Array in dbg.tabs():\n+\tfor t: Array in ([] if emb else dbg.tabs()):\n \t\tvar c: Control = t[1]\n \t\tbottom.add_child(c)\n \tfor i in bottom.get_tab_count():",
+      "added": 1,
+      "removed": 1,
+      "title": "func _build",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -147,6 +163,17 @@ func _build\n \tinspector.connect(\"said\", func(t, k): say(t, RED if k == \"error\" else NeonTheme.TEXT))\n \t_right = inspector\n \tmid.add_child(inspector)\n+\tif emb:\n+\t\tinspector.visible = false\n+\t\tfor id in _run_btns:\n+\t\t\tif id != \"Save\" and id != \"Save all\":\n+\t\t\t\t(_run_btns[id] as Control).visible = false\n+\t\tvar rm := col.find_child(\"RunMenu\", true, false) as Control\n+\t\tif rm:\n+\t\t\trm.visible = false\n+\t\tfor n in [\"New unit\", \"Open\"]:\n+\t\t\tif _run_btns.has(n):\n+\t\t\t\t(_run_btns[n] as Control).visible = false\n \n \n func _tree(n: String, title: String, tip: String) -> Tree:",
+      "added": 11,
+      "removed": 0,
+      "title": "func _build",
+      "note": "+11 -0 lines."
+     },
+     {
+      "diff": "@@ -484,6 +511,8 @@ func _saved\n \n \n func fill_project_if_new(p: String, gd: String) -> void:\n+\tif has_meta(\"embedded\"):\n+\t\treturn\n \tvar known := project_files()\n \tif not known.has(p) or not known.has(gd):\n \t\tfill_project()",
+      "added": 2,
+      "removed": 0,
+      "title": "func _saved",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 40,
+    "removed": 11
+   },
+   {
+    "path": "scripts/editor/proteas_editor.gd",
+    "kind": "modified",
+    "explanation": "Changed: Proteas embeds inside Morpheas (the Code pane).",
+    "hunks": [
+     {
+      "diff": "@@ -231,6 +231,10 @@ func _input\n func _input(event: InputEvent) -> void:\n \tif not is_visible_in_tree() or has_meta(\"talos_off\"):\n \t\treturn\n+\tif has_meta(\"embedded\"):   # (Morpheas's pane: its keys only while the focus is inside it)\n+\t\tvar fo := get_viewport().gui_get_focus_owner()\n+\t\tif fo == null or not is_ancestor_of(fo):\n+\t\t\treturn\n \tvar k := event as InputEventKey\n \tif k == null or not k.pressed:\n \t\treturn",
+      "added": 4,
+      "removed": 0,
+      "title": "func _input",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -249,6 +253,8 @@ func _input\n \n \n func _key(id: String) -> void:\n+\tif has_meta(\"embedded\") and (id == \"talos_new\" or id.begins_with(\"proteas_run\") or id in [\"proteas_pause\", \"proteas_stop\", \"proteas_step_over\", \"proteas_step_into\", \"proteas_step_out\", \"proteas_to_cursor\", \"proteas_breakpoint\"]):\n+\t\treturn   # (Morpheas's Code pane: no runs here - Morpheas's builds are the debugger's)\n \tmatch id:\n \t\t\"talos_save\": save()\n \t\t\"talos_new\": _new_unit_ask()",
+      "added": 2,
+      "removed": 0,
+      "title": "func _input",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Proteas embeds inside Morpheas (the Code pane).",
+    "hunks": [
+     {
+      "diff": "@@ -587,6 +587,44 @@ func test_panels_switch_drag_and_maximise\n \tcheck(br != null and br.name == \"AssetBrowser\" and (br as Control).visible, \"Ctrl+B opens the asset browser\")\n \tload(\"res://scripts/editor/morpheas/morpheas_asset_browser.gd\").close(m)\n \tm.free()\n+\n+\n+## The Code pane (Proteas's IDE embedded beside the viewport): the Code button shows it on the open asset's source, it\n+## follows the asset, and saving a (scratch) copy there builds the asset again; never a real look file written.\n+func test_code_pane_embeds_proteas() -> void:\n+\tvar m := _open()\n+\tcheck(await _built(m), \"built\")\n+\tvar btn := m.find_child(\"CodeButton\", true, false) as Button\n+\tcheck(btn != null and btn.toggle_mode and btn.tooltip_text.begins_with(\"Code\"), \"the Code button on the toolbar\")\n+\tcheck(m.find_child(\"CodePane\", true, false) == null, \"no pane until asked\")\n+\tvar src := str(m.adapter[\"source\"])\n+\tvar pane: Control = m.toggle_code_pane(true)\n+\tawait tree.process_frame\n+\tcheck(pane != null and pane.visible and btn.button_pressed, \"the pane shown, the button down\")\n+\tcheck(pane.current() == src, \"the asset's source is the file open in it (%s)\" % pane.current())\n+\tcheck(pane.has_meta(\"embedded\") and not (pane._left.get_child(0) as Control).visible, \"compact: no Project Manager\")\n+\tcheck(not pane.dirty and not m.dirty, \"nothing unsaved\")\n+\t# A scratch copy of the look as the asset's source (the real file is never written).\n+\tvar scratch := \"user://morpheas_code_pane/scratch_look.gd\"\n+\tDirAccess.make_dir_recursive_absolute(scratch.get_base_dir())\n+\tvar f := FileAccess.open(scratch, FileAccess.WRITE)\n+\tf.store_string(FileAccess.get_file_as_string(src))\n+\tf.close()\n+\tm.adapter[\"source\"] = scratch\n+\tm._code_pane_follow()\n+\tcheck(pane.current() == scratch, \"the pane follows the asset's source\")\n+\tpane.code.edit().text += \"\\n# edited in the pane\\n\"\n+\tcheck(pane.dirty and m.dirty, \"unsaved edits count for Morpheas's guard\")\n+\tm._want = false\n+\tcheck(pane.save(), \"saved from the pane\")\n+\tcheck(m._want, \"the asset builds again after the pane's save\")\n+\tcheck(m.code.text_of(scratch).contains(\"# edited in the pane\"), \"Morpheas reads the saved text\")\n+\tcheck(not pane.dirty, \"clean after the save\")\n+\tm.toggle_code_pane(false)\n+\tcheck(not pane.visible and not btn.button_pressed, \"the button closes it\")\n+\tDirAccess.remove_absolute(scratch)\n+\tm.free()\n+\n \n \n ## The top toolbar: every control of Morpheas's top in one bar - nothing above or beside it; every icon button the same",
+      "added": 38,
+      "removed": 0,
+      "title": "func test_panels_switch_drag_and_maximise",
+      "note": "+38 -0 lines."
+     }
+    ],
+    "added": 38,
+    "removed": 0
+   }
+  ]
+ }
+}

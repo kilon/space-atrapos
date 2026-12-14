@@ -52,23 +52,37 @@ var _handlers: Array = []    # objects made to answer events (kept alive)
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_build()
-	fill_project()
+	if not has_meta("embedded"):
+		fill_project()
 	var ix := index
 	_index_task = WorkerThreadPool.add_task(func(): ix.build(), false, "proteas index")
 	var first := "res://scripts/proteas/pt_game.gd"
-	if FileAccess.file_exists(first):
+	if FileAccess.file_exists(first) and not has_meta("embedded"):
 		open_file(first)
 
 
 # --- The screen ------------------------------------------------------------------------------------------------------
 
 func _build() -> void:
-	var col := TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), "proteas", func(id): TalosNav.go(get_tree(), id, guard))
-	var hd: Array = TalosNav.header("PROTEAS", "", ACCENT)
-	var header: HBoxContainer = hd[0]
-	_note = hd[1]
-	header.add_child(EditorIcons.docs_button(self, "proteas"))
-	col.add_child(header)
+	# Embedded (Morpheas's Code pane: meta "embedded" set before it enters the tree): the same IDE without Talos's frame,
+	# the Project Manager, the Object Inspector, the run buttons and the debugger's panes - the code, the Structure, Messages.
+	var emb := has_meta("embedded")
+	var col: VBoxContainer
+	if emb:
+		col = VBoxContainer.new()
+		col.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		col.add_theme_constant_override("separation", 4)
+		add_child(col)
+		_note = UI.label("", 15, NeonTheme.TEXT_DIM)
+		_note.name = "Note"
+		col.add_child(_note)
+	else:
+		col = TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), "proteas", func(id): TalosNav.go(get_tree(), id, guard))
+		var hd: Array = TalosNav.header("PROTEAS", "", ACCENT)
+		var header: HBoxContainer = hd[0]
+		_note = hd[1]
+		header.add_child(EditorIcons.docs_button(self, "proteas"))
+		col.add_child(header)
 	col.add_child(_menu_bar())
 	col.add_child(_speed_bar())
 	col.add_child(_build_ask())
@@ -79,7 +93,7 @@ func _build() -> void:
 	# left: the Project Manager over the Structure
 	var left := VSplitContainer.new()
 	left.name = "Left"
-	left.custom_minimum_size.x = 250
+	left.custom_minimum_size.x = 170 if emb else 250
 	_left = left
 	body.add_child(left)
 	project = _tree("Project", "Project Manager", "Every folder and script under res://scripts: .cpc units (Proteas's own) in colour,\nthe .gd made from one dimmed. Double-click a file to open it; a folder picked is where New unit goes.")
@@ -88,6 +102,7 @@ func _build() -> void:
 		if it and str(it.get_metadata(0)).get_extension() in ["gd", P.EXT]:
 			open_file(str(it.get_metadata(0))))
 	left.add_child(project.get_parent())
+	project.get_parent().visible = not emb
 	structure = _tree("Structure", "Structure", "The open unit's outline (a Code Explorer): its class and inner classes, signals, constants,\nvariables and functions - click one to go to it.")
 	structure.item_selected.connect(func():
 		var it := structure.get_selected()
@@ -117,7 +132,8 @@ func _build() -> void:
 	code.edited.connect(func(_p): _structure_soon(0.6))
 	code.saved.connect(_saved)
 	code.goto_requested.connect(func(p, l): open_file(p, l))
-	code.breakpoints_changed.connect(func(_p): dbg.show_breakpoints(_bp_dict()))
+	if not emb:
+		code.breakpoints_changed.connect(func(_p): dbg.show_breakpoints(_bp_dict()))
 	centre.add_child(code)
 	bottom = TabContainer.new()
 	bottom.name = "Bottom"
@@ -131,7 +147,7 @@ func _build() -> void:
 	messages.tooltip_text = EditorIcons.tip("Messages", "", "Compile errors, search hits and what runs return, newest last. Click one with a place to go there.")
 	messages.item_clicked.connect(func(i, _p, _b): _message_go(i))
 	bottom.add_child(messages)
-	for t: Array in dbg.tabs():
+	for t: Array in ([] if emb else dbg.tabs()):
 		var c: Control = t[1]
 		bottom.add_child(c)
 	for i in bottom.get_tab_count():
@@ -147,6 +163,17 @@ func _build() -> void:
 	inspector.connect("said", func(t, k): say(t, RED if k == "error" else NeonTheme.TEXT))
 	_right = inspector
 	mid.add_child(inspector)
+	if emb:
+		inspector.visible = false
+		for id in _run_btns:
+			if id != "Save" and id != "Save all":
+				(_run_btns[id] as Control).visible = false
+		var rm := col.find_child("RunMenu", true, false) as Control
+		if rm:
+			rm.visible = false
+		for n in ["New unit", "Open"]:
+			if _run_btns.has(n):
+				(_run_btns[n] as Control).visible = false
 
 
 func _tree(n: String, title: String, tip: String) -> Tree:
@@ -484,6 +511,8 @@ func _saved(p: String) -> void:
 
 
 func fill_project_if_new(p: String, gd: String) -> void:
+	if has_meta("embedded"):
+		return
 	var known := project_files()
 	if not known.has(p) or not known.has(gd):
 		fill_project()

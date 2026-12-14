@@ -34,7 +34,7 @@ Every shortcut can be changed in **Settings > Controls** (the title screen's, or
 
 **Morpheas, a generated asset.** The asset browser, local view, bones and motion keys belong to Morpheas itself; the framing keys are the modelling group's, shared with it.
 
-::demo keys morpheas_assets morpheas_local morpheas_bones morpheas_play ec_frame_selected ec_frame_all | Morpheas: the asset browser, local view, the skeleton and the motion.
+::demo keys morpheas_assets morpheas_local morpheas_bones morpheas_code morpheas_play ec_frame_selected ec_frame_all | Morpheas: the asset browser, local view, the skeleton and the motion.
 
 **Morpheas, modelling (ECurves).** The first board is the modes, the selecting and the three transforms; the second the tools that make and cut geometry; the third the view.
 
@@ -62,6 +62,9 @@ What you see in the viewport is one **scene**, and the scene is a model of **lay
 
 **The viewport** is one view for everything (see [The view](doc:mesh-view)): a photographic studio light, a floor grid and the dark **Ground** (a toolbar toggle; off, the asset floats as it would in space), the **Sockets** where parts mount, **Local view** and **Global view** (**Numpad /**: the selection alone, or everything), and **Bones** (**K**) for the skeleton of whatever has one. **Wireframe** (**Ctrl+Shift+W**) draws the quad lines over the model.
 ::gui morpheas Ground LocalView Bones | Ground, Local view and Bones on the top toolbar.
+
+**The Code pane.** The **Code** button on the top toolbar (**Ctrl+Shift+E**) opens [Proteas](doc:proteas/pt-start), the game's own IDE, beside the viewport, with the code of the open asset in it - its look script. The pane is the whole editor of Proteas without the project manager, the object inspector and the run buttons: the menus, the source with its colours, folding, completion and find, the **Structure** of the file, and the **Messages** with the compile errors. Open another asset and the pane follows it. **Save** (**Ctrl+S** while the caret is in the pane) writes the file, and the asset is built again in the viewport at once, from the saved code; the splitter between the two is yours to drag, and the button closes the pane. Edits not yet saved are asked about when you leave Morpheas.
+::gui morpheas CodeButton | The Code button on the top toolbar.
 
 **The Tools panel** has five tabs and each is about what is selected: **Object** (the selected object's name, **location**, **rotation** and **scale**, and nothing else), **Layers** (the whole scene as a tree), **Materials** (what the selection wears), **Properties** (a generator's knobs - what it makes, its size, its kind - or the picked part's own) and **References** (the pictures the asset was designed from). They are explained under [Layers](doc:morpheas-layers), [Materials](doc:mesh-materials), [Properties](doc:morpheas-props) and [References](doc:morpheas-refs).
 ::gui morpheas:edit ToolTabs tip:Rename "tip:Position X" "tip:Rotation X" "tip:Scale X" | The Tools panel's tabs, and the Object tab: name, location, rotation and scale.

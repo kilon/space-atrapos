@@ -42,7 +42,8 @@ var params := {}
 var debug_on := false
 var dirty: bool:
 	get:
-		return (code != null and code.any_dirty()) or (model.ed != null and model.ed.dirty)
+		var pane := find_child("CodePane", true, false)
+		return (code != null and code.any_dirty()) or (model.ed != null and model.ed.dirty) or (pane != null and bool(pane.get("dirty")))
 
 var code: MorpheasCode
 var view: MorpheasView
@@ -367,6 +368,8 @@ func _build_middle(split: HSplitContainer) -> void:
 	ab.name = "AssetBrowserButton"
 	row.add_child(ab)
 	row.add_child(_toggle("Ground", "Ground", "ground", "", "A dark floor under the scene (off: it floats, as in space).", true, func(on): view.set_ground(on)))
+	var cb := _toggle("CodeButton", "Code", "code", Keybinds.ref("morpheas_code"), "Edit this asset's code in Proteas, beside the viewport: its look script opens in the real IDE (the code, its\nStructure, the Messages). Saving compiles it and the asset builds again here at once; Ctrl+S saves while the caret is in\nthe pane. Another asset opened: the pane follows it.", false, func(on): toggle_code_pane(on))
+	row.add_child(cb)
 	row.add_child(_toggle("Bones", "Show bones", "bones", Keybinds.ref("morpheas_bones"), "Shows or hides the skeleton over what's in the viewport - a generator's build or a model of\nyours (a character's rig): each bone to its parent, its joints. On a generator's build, click a\njoint to pick its bone; drag the picked one to move it (in the code's BONES).", true, func(on): view.set_bones(on)))
 	var gi := _icon("Add the generator here", "morpheas", "", "The generator's build added to this model: your ECurve objects stay, the build is its base from now\non (a rebuild - the code, the seed, the knobs - replaces just that).", func(): model.generate_into())
 	gi.name = "GenerateInto"
@@ -569,6 +572,7 @@ func select(id: String, set := {}, whose: Variant = null) -> void:
 	_frame_next = true
 	_trace = {}
 	code.open_file(str(a["source"]))
+	_code_pane_follow()
 	_fill_empires()
 	_fill_params()
 	MorpheasDebug.clear_breakpoints()
@@ -1126,6 +1130,55 @@ func _refresh_custom_params(s: Script) -> void:
 	_fill_params()
 
 
+## The Code pane (Proteas's IDE embedded, beside the viewport): shown or hidden (made the first time; kept after, so its
+## index task is never torn down mid-run). It opens the asset's source and follows the asset; saving there rebuilds the asset.
+func toggle_code_pane(on = null) -> Control:
+	var btn := find_child("CodeButton", true, false) as Button
+	var pane := find_child("CodePane", true, false) as Control
+	if on == null:
+		on = pane == null or not pane.visible
+	if btn and btn.button_pressed != on:
+		btn.set_pressed_no_signal(on)
+	if not on:
+		if pane:
+			pane.visible = false
+		return pane
+	if pane == null:
+		pane = load("res://scripts/editor/proteas_editor.gd").new()
+		pane.name = "CodePane"
+		pane.set_meta("embedded", true)
+		pane.size_flags_horizontal = SIZE_EXPAND_FILL
+		pane.size_flags_vertical = SIZE_EXPAND_FILL
+		pane.size_flags_stretch_ratio = 0.9
+		pane.custom_minimum_size.x = 380
+		var host := find_child("CodeSplit", true, false)
+		host.add_child(pane)
+		pane.code.saved.connect(_code_pane_saved)
+	pane.visible = true
+	_code_pane_follow()
+	return pane
+
+
+## What was edited here (the asset's file, by the inspector's rewrites) is written first: the pane reads the file.
+func _code_pane_follow() -> void:
+	var pane := find_child("CodePane", true, false)
+	if pane == null or not pane.visible:
+		return
+	var src := str(adapter.get("source", ""))
+	if src == "" or not FileAccess.file_exists(src):
+		return
+	if code.is_dirty(src) and EditTarget.writable():
+		code.save(src)
+	pane.open_file(src)
+
+
+## The pane saved a file: this copy of it reads the disk, and the asset builds again (as after an edit here).
+func _code_pane_saved(path: String) -> void:
+	code.text_of(path)
+	mats.saved(path)
+	_on_edited(path)
+
+
 func _on_edited(path: String) -> void:
 	_say("")
 	mats.edited(path)
@@ -1181,6 +1234,10 @@ func discard() -> void:
 
 ## Asks about unsaved code (save / discard / stay), then `next`.
 func guard(next: Callable) -> void:
+	var pane := find_child("CodePane", true, false)
+	if pane != null and bool(pane.get("dirty")):
+		pane.guard(func(): guard(next))   # (the Code pane's unsaved edits first: Proteas's own question)
+		return
 	var then := func():
 		if model.ed != null and model.ed.dirty:
 			var was: String = model.stage
@@ -1508,6 +1565,13 @@ func _input(event: InputEvent) -> void:
 	var act := Callable()
 	var modelling := model.stage == "model"
 	var typing := f is LineEdit or f is TextEdit
+	if Keybinds.pressed(k, "morpheas_code"):
+		get_viewport().set_input_as_handled()
+		toggle_code_pane()
+		return
+	var pn := find_child("CodePane", true, false)
+	if pn != null and f != null and pn.is_ancestor_of(f):
+		return   # (the pane's own keys: Proteas's)
 	if Keybinds.pressed(k, "talos_save"):
 		act = save if not modelling else Callable()   # (modelling: ECurves' Save, its own key)
 	elif Keybinds.pressed(k, "talos_new"):
