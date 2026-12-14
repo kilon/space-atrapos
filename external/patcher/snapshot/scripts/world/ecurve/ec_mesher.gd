@@ -12,6 +12,10 @@ extends RefCounted
 ##   to_mesh(surfaces) -> ArrayMesh (surface names = families; no materials: ec_build sets the palettes')
 ## Vertex data (the shared contract): UV metres along the face (or `fuv`), UV2 the face's 0..1, COLOR `fa`,
 ## CUSTOM0 (RGBA float) = (material number, level, face, 0), bones/weights 4 (rigid `bone`, else `wb`/`ww` bilinear).
+## N-gons (ng / ngc / ngm - the knife's triangles and n-gons, 2026-12-14): each split into quads round its centre
+## (ec_ngon.gd) before meshing - its sides' halves sampled from the whole edge's own samples (every other one the same
+## floats, the rest on the chords between: no crack against the quad across), their normals joined to that quad's;
+## CUSTOM0's face is the n-gon's face index (quads first, then n-gons), a surface's `faces` the split cage's.
 
 ## Bumped whenever the output changes for the same input: every cache key carries it (old meshes miss).
 const MESHER_V := 2
@@ -30,6 +34,7 @@ const CORNER := 1
 const _MAT_PATH := "res://scripts/world/ecurve/ec_materials.gd"
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECC := preload("res://scripts/world/ecurve/ec_curve.gd")
+const NG := preload("res://scripts/world/ecurve/ec_ngon.gd")
 
 
 # --- objects -------------------------------------------------------------------------------------------------------
@@ -42,11 +47,22 @@ static func mesh_object(o: Dictionary, opts := {}) -> Dictionary:
 	var oo := o
 	if int(o.get("mirror", 0)) != 0:
 		oo = mirrored(o)
+	var level := clampi(int(opts.get("level", oo.get("level", 2))), 0, LEVEL_MAX)
+	var n := 1 << level
+	var src := oo   # (the cage the edges' curves are read from: the n-gons' own)
+	var pre := {}    # (edges already sampled: the n-gons' half sides and spokes)
+	var fmap := PackedInt32Array()   # (each meshed face -> the face it shows: an n-gon's quads -> the n-gon)
+	var links: Array = []
+	var ngs := ECO.ngon_count(oo)
+	if ngs > 0:
+		var xp := _expand(oo, n)
+		oo = xp["o"]
+		pre = xp["pre"]
+		fmap = xp["fmap"]
+		links = xp["links"]
 	var pts: PackedVector3Array = oo.get("p", PackedVector3Array())
 	var fc: PackedInt32Array = oo.get("f", PackedInt32Array())
 	var nf := fc.size() / 4
-	var level := clampi(int(opts.get("level", oo.get("level", 2))), 0, LEVEL_MAX)
-	var n := 1 << level
 	var out := {"surfaces": [], "aabb": AABB(), "key": "", "open_edges": 0, "bones": PackedStringArray(),
 		"stats": {"faces": nf, "verts": 0, "tris": 0, "level": level, "us": 0}, "error": ""}
 	if nf == 0 or fc.size() % 4 != 0:
@@ -55,11 +71,14 @@ static func mesh_object(o: Dictionary, opts := {}) -> Dictionary:
 	var smooth: bool = bool(oo.get("smooth", false))
 	var adj := adjacency(oo)
 	out["open_edges"] = int(adj["open"])
+	if ngs > 0:
+		out["stats"]["faces"] = ECO.all_faces(src)
+		out["open_edges"] = ECO.rim_edges(src).size()
 	# (1) the edge table: n+1 samples a side, by arc length, from the edge's lower point to its higher
 	var tm := [Time.get_ticks_usec()]   # (the stages' times: stats.parts)
 	var etab := {}   # Vector2i -> [pos PackedVector3Array, tangent PackedVector3Array (d/dt, t 0..1), length]
 	for e: Vector2i in adj["edges"]:
-		etab[e] = edge_samples(oo, e.x, e.y, n, adj)
+		etab[e] = pre[e] if pre.has(e) else edge_samples(src, e.x, e.y, n, adj)
 	tm.append(Time.get_ticks_usec())
 	# (2) the faces' grids
 	var V := (n + 1) * (n + 1)
@@ -102,7 +121,10 @@ static func mesh_object(o: Dictionary, opts := {}) -> Dictionary:
 				def_num = number_of("default")
 			fnum[f] = def_num
 			fglass[f] = 1 if glass_tag else 0
-	var nrm := _normals(oo, fc, nf, n, du, dv, adj, fnum, fglass, bool(opts.get("split_material", true)))
+	var extra: Array = []   # (an n-gon's half sides' samples joined to the whole side's on the quad across)
+	for lk: Array in links:
+		_link_pairs(oo, fc, n, adj, lk, extra)
+	var nrm := _normals(oo, fc, nf, n, du, dv, adj, fnum, fglass, bool(opts.get("split_material", true)), extra)
 	tm.append(Time.get_ticks_usec())
 	# (4) the surfaces: opaque, then glass - each its own vertices (a face's grid), UVs, colours, CUSTOM0, weights
 	var xf: Transform3D = opts.get("xf", Transform3D())
@@ -204,7 +226,7 @@ static func mesh_object(o: Dictionary, opts := {}) -> Dictionary:
 					var k := (ob + g) * 4
 					c0[k] = fnum[f]
 					c0[k + 1] = level
-					c0[k + 2] = f
+					c0[k + 2] = fmap[f] if f < fmap.size() else f
 					c0[k + 3] = 0.0
 					if first:
 						aabb = AABB(w, Vector3.ZERO)
@@ -317,6 +339,140 @@ static func adjacency(o: Dictionary) -> Dictionary:
 		if (edges[k] as Array).size() == 1:
 			open += 1
 	return {"edges": edges, "nbr": nbr, "open": open}
+
+
+# --- n-gons --------------------------------------------------------------------------------------------------------
+
+## `o` (with n-gons) as a quads-only cage to mesh: each n-gon of k corners its k quads round its centre (ec_ngon.gd) -
+## new points for its sides' middles (shared by two n-gons on one edge) and its centre. {o, pre: {edge: samples} - the
+## half sides (from the whole edge's samples: even ones the very same, odd ones on the chord between) and the spokes
+## (lines), fmap: each face -> the face it shows, links: [[edge, middle point]...] - whole edges a quad still has}.
+static func _expand(o: Dictionary, n: int) -> Dictionary:
+	var gs := ECO.ngons(o)
+	var nq := ECO.face_count(o)
+	var ox := o.duplicate()
+	for k in ["ng", "ngc", "ngm"]:
+		ox.erase(k)
+	var p: PackedVector3Array = (o["p"] as PackedVector3Array).duplicate()
+	var pf: PackedByteArray = (o.get("pf", PackedByteArray()) as PackedByteArray).duplicate()
+	var f: PackedInt32Array = (o["f"] as PackedInt32Array).duplicate()
+	var fm: PackedInt32Array = (o.get("fm", PackedInt32Array()) as PackedInt32Array).duplicate()
+	var ngm: PackedInt32Array = o.get("ngm", PackedInt32Array())
+	var e: Dictionary = (o.get("e", {}) as Dictionary).duplicate()
+	var has_w := o.get("wb") is PackedInt32Array and o.get("ww") is PackedFloat32Array and (o["wb"] as PackedInt32Array).size() == p.size() * 4
+	var wb: PackedInt32Array = (o["wb"] as PackedInt32Array).duplicate() if has_w else PackedInt32Array()
+	var ww: PackedFloat32Array = (o["ww"] as PackedFloat32Array).duplicate() if has_w else PackedFloat32Array()
+	var fmap := PackedInt32Array()
+	for i in nq:
+		fmap.append(i)
+	var pre := {}
+	var mid_of := {}   # whole edge -> its middle point
+	var links: Array = []
+	var addp := func(at: Vector3, like: int) -> int:
+		p.append(at)
+		pf.append(0)
+		if has_w:
+			wb.append_array(wb.slice(like * 4, like * 4 + 4))
+			ww.append_array(ww.slice(like * 4, like * 4 + 4))
+		return p.size() - 1
+	for g in gs.size():
+		var c: PackedInt32Array = gs[g]
+		var k := c.size()
+		var ms := PackedInt32Array()
+		var mpos := PackedVector3Array()
+		for i in k:
+			var a := c[i]
+			var b := c[(i + 1) % k]
+			var key := _ek(a, b)
+			if not mid_of.has(key):
+				var whole := edge_samples(o, key.x, key.y, n)
+				var wp: PackedVector3Array = whole[0]
+				var wt: PackedVector3Array = whole[1]
+				var at: Vector3 = wp[n / 2] if n % 2 == 0 else wp[0].lerp(wp[n], 0.5)
+				var m: int = addp.call(at, key.x)
+				mid_of[key] = m
+				# (the halves: half-step h along the whole edge = sample h / 2, or the chord's middle between two)
+				var halves := [[_ek(key.x, m), 0], [_ek(key.y, m), n]]
+				for hv: Array in halves:
+					var hp := PackedVector3Array()
+					var ht := PackedVector3Array()
+					for j in n + 1:
+						var h: int = int(hv[1]) + j
+						if h % 2 == 0:
+							hp.append(wp[h / 2])
+							ht.append(wt[h / 2] * 0.5)
+						else:
+							hp.append(wp[(h - 1) / 2].lerp(wp[(h + 1) / 2], 0.5))
+							ht.append((wt[(h - 1) / 2] + wt[(h + 1) / 2]) * 0.25)
+					if int(hv[1]) != 0:   # (the second half: from key.y to the middle - its key's order)
+						hp.reverse()
+						ht.reverse()
+						for q in ht.size():
+							ht[q] = -ht[q]
+					hp[0] = p[(hv[0] as Vector2i).x]
+					hp[n] = p[(hv[0] as Vector2i).y]
+					pre[hv[0]] = [hp, ht, float(whole[2]) * 0.5]
+					var fl := int((e.get(key, {}) as Dictionary).get("s", 0)) & (SHARP | SEAM)
+					if fl != 0:
+						e[hv[0]] = {"k": ECC.LINE, "c": PackedVector3Array(), "s": fl}
+				links.append([key, m])
+			ms.append(mid_of[key])
+			mpos.append(p[mid_of[key]])
+		var ctr: int = addp.call(NG.centre_of(o, c, mpos), c[0])
+		for i in k:
+			var m0: int = ms[i]
+			var m1: int = ms[(i - 1 + k) % k]
+			f.append_array(PackedInt32Array([c[i], m0, ctr, m1]))
+			fm.append(ngm[g] if g < ngm.size() else 0)
+			fmap.append(nq + g)
+			for sp in [m0, m1]:
+				var sk := _ek(sp, ctr)
+				if not pre.has(sk):
+					var lp := PackedVector3Array()
+					var lt := PackedVector3Array()
+					for j in n + 1:
+						lp.append(p[sk.x].lerp(p[sk.y], float(j) / n))
+						lt.append(p[sk.y] - p[sk.x])
+					pre[sk] = [lp, lt, p[sk.x].distance_to(p[sk.y])]
+	ox["p"] = p
+	ox["pf"] = pf
+	ox["f"] = f
+	ox["fm"] = fm
+	ox["e"] = e
+	if has_w:
+		ox["wb"] = wb
+		ox["ww"] = ww
+	return {"o": ox, "pre": pre, "fmap": fmap, "links": links}
+
+
+## A whole edge a quad still has, beside an n-gon's two halves of it (link [edge, middle]): the grid pairs whose
+## normals are one ([face, grid, face, grid] into `extra`) - unless the edge is sharp or a seam.
+static func _link_pairs(o: Dictionary, fc: PackedInt32Array, n: int, adj: Dictionary, lk: Array, extra: Array) -> void:
+	var key: Vector2i = lk[0]
+	var m: int = lk[1]
+	var users: Array = adj["edges"].get(key, [])
+	if users.size() != 1:
+		return
+	if int(((o.get("e", {}) as Dictionary).get(key, {}) as Dictionary).get("s", 0)) & (SHARP | SEAM):
+		return
+	var pf: PackedByteArray = o.get("pf", PackedByteArray())
+	var h1 := _ek(key.x, m)
+	var h2 := _ek(key.y, m)
+	var u1: Array = adj["edges"].get(h1, [])
+	var u2: Array = adj["edges"].get(h2, [])
+	if u1.size() != 1 or u2.size() != 1:
+		return
+	for k in n + 1:
+		if k == 0 and key.x < pf.size() and pf[key.x] & CORNER:
+			continue
+		if k == n and key.y < pf.size() and pf[key.y] & CORNER:
+			continue
+		var ga := _grid_at(fc, users[0], key, k, n)
+		var h := 2 * k
+		if h <= n:   # (the first half, key.x -> middle: its own order)
+			extra.append([users[0][0], ga, u1[0][0], _grid_at(fc, u1[0], h1, h, n)])
+		if h >= n:   # (the second half, key.y -> middle in its own order)
+			extra.append([users[0][0], ga, u2[0][0], _grid_at(fc, u2[0], h2, n - (h - n), n)])
 
 
 # --- edge curves ---------------------------------------------------------------------------------------------------
@@ -707,7 +863,7 @@ static func _patch_cubic(fc: PackedInt32Array, f: int, n: int, etab: Dictionary,
 ## Every grid vertex's normal: dS/du x dS/dv, then averaged among the copies of one place that are joined by smooth
 ## edges (not sharp, not a seam, the same material and family) - along an edge, and round a point that isn't a corner.
 static func _normals(o: Dictionary, fc: PackedInt32Array, nf: int, n: int, du: PackedVector3Array, dv: PackedVector3Array,
-		adj: Dictionary, fnum: PackedInt32Array, fglass: PackedByteArray, split_mat: bool) -> PackedVector3Array:
+		adj: Dictionary, fnum: PackedInt32Array, fglass: PackedByteArray, split_mat: bool, extra := []) -> PackedVector3Array:
 	var V := (n + 1) * (n + 1)
 	var nrm := PackedVector3Array()
 	nrm.resize(nf * V)
@@ -742,6 +898,13 @@ static func _normals(o: Dictionary, fc: PackedInt32Array, nf: int, n: int, du: P
 			var gb := fb * V + _grid_at(fc, users[1], e, k, n)
 			_union(par, ga, gb)
 			joined = true
+	for pr: Array in extra:   # ([face a, grid a, face b, grid b]: n-gon sides - the caller checked flags and materials)
+		var fa: int = pr[0]
+		var fb: int = pr[2]
+		if fglass[fa] != fglass[fb] or (split_mat and fnum[fa] != fnum[fb]):
+			continue
+		_union(par, fa * V + int(pr[1]), fb * V + int(pr[3]))
+		joined = true
 	if not joined:
 		return nrm
 	var acc := {}

@@ -857,7 +857,7 @@ static func check(ed: Node) -> void:
 
 ## What linked duplicates share (Blender's Alt+D: one mesh): the cage, its edges, materials and level - each keeps its own
 ## id, name, place, mirror, state, eye and lock.
-const LINK_SHAPE := ["p", "pf", "f", "e", "fm", "mats", "fa", "fuv", "wb", "ww", "bones", "level", "smooth"]
+const LINK_SHAPE := ["p", "pf", "f", "e", "fm", "mats", "fa", "fuv", "wb", "ww", "bones", "level", "smooth", "ng", "ngc", "ngm"]
 
 
 static func _link_hash(o: Dictionary) -> int:

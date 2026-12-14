@@ -157,10 +157,13 @@ static func _faces_within(o: Dictionary, pts: PackedInt32Array) -> PackedInt32Ar
 	var on := {}
 	for i in pts:
 		on[i] = true
-	var f: PackedInt32Array = o["f"]
 	var out := PackedInt32Array()
-	for fi in f.size() / 4:
-		if on.has(f[fi * 4]) and on.has(f[fi * 4 + 1]) and on.has(f[fi * 4 + 2]) and on.has(f[fi * 4 + 3]):
+	var all := ECO.rings(o)   # (quads, then the knife's triangles and n-gons)
+	for fi in all.size():
+		var every := true
+		for q in (all[fi] as PackedInt32Array):
+			every = every and on.has(q)
+		if every:
 			out.append(fi)
 	return out
 
@@ -259,21 +262,24 @@ func _occluded(w: Vector3, occ: Array) -> bool:
 ## The faces of `n` turned towards the camera ({face: true}) - what's behind them isn't picked.
 func _facing(n: Node3D, wp: PackedVector3Array) -> Dictionary:
 	var o := eco_of(n)
-	var f: PackedInt32Array = o["f"]
 	var cam: Camera3D = ed.view.cam
 	var eye := cam.global_position
 	var out := {}
 	var xray := _xray()   # (the viewport's wireframe mode: no surfaces - every face seen, its back too)
-	for fi in f.size() / 4:
+	var all := ECO.rings(o)   # (quads, then the knife's triangles and n-gons)
+	for fi in all.size():
 		if xray:
 			out[fi] = true
 			continue
-		var a := wp[f[fi * 4]]
-		var b := wp[f[fi * 4 + 1]]
-		var c := wp[f[fi * 4 + 2]]
-		var d := wp[f[fi * 4 + 3]]
-		var nn := (c - a).cross(d - b)
-		var mid := (a + b + c + d) * 0.25
+		var c: PackedInt32Array = all[fi]
+		var nn := Vector3.ZERO   # (Newell's normal)
+		var mid := Vector3.ZERO
+		for j in c.size():
+			var a := wp[c[j]]
+			var b := wp[c[(j + 1) % c.size()]]
+			nn += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
+			mid += a
+		mid /= c.size()
 		var to := (eye - mid) if not cam.projection == Camera3D.PROJECTION_ORTHOGONAL else cam.global_basis.z
 		if nn.dot(to) > 0.0:
 			out[fi] = true
@@ -308,6 +314,13 @@ static func face_grid(o: Dictionary, fi: int, t: Transform3D, n := 6) -> Array:
 	return rows
 
 
+## Face `fi`'s grids over its patch: a quad's one (face_grid), an n-gon's one a sub-quad round its centre (ec_ngon.gd).
+static func face_grids(o: Dictionary, fi: int, t: Transform3D, n := 6) -> Array:
+	if fi < ECO.face_count(o):
+		return [face_grid(o, fi, t, n)]
+	return load("res://scripts/world/ecurve/ec_ngon.gd").grids(o, ECO.ring(o, fi), t, n)
+
+
 ## Edge a-b of `o` as world points along it (SAMPLES + 1; a straight one: its two ends).
 static func edge_world(o: Dictionary, a: int, b: int, t: Transform3D) -> PackedVector3Array:
 	var p: PackedVector3Array = o["p"]
@@ -335,11 +348,10 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 		var o := eco_of(n)
 		var wp := world_points(n)
 		var facing := _facing(n, wp)
-		var f: PackedInt32Array = o["f"]
 		var seen := {}   # (points / edges on a face turned to us)
 		for fi in facing:
-			for j in 4:
-				seen[f[fi * 4 + j]] = true
+			for q in ECO.ring(o, fi):
+				seen[q] = true
 		if kind == 0 or kind == 3:
 			for i in wp.size():
 				if view.behind(wp[i]) or (not facing.is_empty() and not seen.has(i)):
@@ -372,26 +384,29 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 			var eye: Vector3 = view.cam.global_position
 			var others: Array = occ.filter(func(e: Array) -> bool: return e[0] != n)   # (its own surface: the nearest face wins below)
 			var xf := n.global_transform
-			for fi in f.size() / 4:
+			for fi in ECO.all_faces(o):
 				if not facing.is_empty() and not facing.has(fi):
 					continue
 				# (the face as drawn: the grid over its curved patch - a click in any of its little triangles; its middle the
-				# patch's own: a quarter of a 4-arc ring has its corners' middle inside the jar - never picked, 2026-12-12)
-				var gr := face_grid(o, fi, xf, 4)
+				# patch's own: a quarter of a 4-arc ring has its corners' middle inside the jar - never picked, 2026-12-12;
+				# an n-gon: a grid for each of its sub-quads, its middle their shared corner)
+				var grs := face_grids(o, fi, xf, 4)
 				var ok := true
 				var inside := false
-				var sg: Array = []
-				for row: PackedVector3Array in gr:
-					var r2 := PackedVector2Array()
-					for w in row:
-						if view.behind(w):
-							ok = false
+				for gr: Array in grs:
+					var sg: Array = []
+					for row: PackedVector3Array in gr:
+						var r2 := PackedVector2Array()
+						for w in row:
+							if view.behind(w):
+								ok = false
+								break
+							r2.append(view.project(w))
+						if not ok:
 							break
-						r2.append(view.project(w))
+						sg.append(r2)
 					if not ok:
 						break
-					sg.append(r2)
-				if ok:
 					for vi in sg.size() - 1:
 						for ui in (sg[0] as PackedVector2Array).size() - 1:
 							var a2: Vector2 = sg[vi][ui]
@@ -403,7 +418,9 @@ func edit_hit(at: Vector2, kind := -1) -> Dictionary:
 								break
 						if inside:
 							break
-				var mid: Vector3 = gr[2][2]
+					if inside:
+						break
+				var mid: Vector3 = grs[0][2][2] if grs.size() == 1 else grs[0][4][4]
 				if not ok or not inside or _occluded(mid, others):
 					continue
 				var d := eye.distance_to(mid) + 1e6   # (behind any vertex or edge hit: those won above)
@@ -527,11 +544,10 @@ func box_select(r: Rect2, add := false) -> void:
 		var o := eco_of(n)
 		var wp := world_points(n)
 		var facing := _facing(n, wp)
-		var f: PackedInt32Array = o["f"]
 		var seen := {}
 		for fi in facing:
-			for j in 4:
-				seen[f[fi * 4 + j]] = true
+			for q in ECO.ring(o, fi):
+				seen[q] = true
 		var inside := {}
 		for i in wp.size():
 			if not view.behind(wp[i]) and r.has_point(view.project(wp[i])) and (facing.is_empty() or seen.has(i)) and not _occluded(wp[i], occ):
@@ -546,8 +562,12 @@ func box_select(r: Rect2, add := false) -> void:
 					if inside.has(k.x) and inside.has(k.y) and not E.has(k):
 						E.append(k)
 			2:
-				for fi in f.size() / 4:
-					if inside.has(f[fi * 4]) and inside.has(f[fi * 4 + 1]) and inside.has(f[fi * 4 + 2]) and inside.has(f[fi * 4 + 3]) and not fi in F:
+				var all := ECO.rings(o)
+				for fi in all.size():
+					var every := true
+					for q in (all[fi] as PackedInt32Array):
+						every = every and inside.has(q)
+					if every and not fi in F:
 						F.append(fi)
 			_:
 				for i in inside:
@@ -570,7 +590,7 @@ func edit_select_all(on: bool) -> void:
 					set_sel(n, {"p": PackedInt32Array(), "e": ECO.edges(o), "f": PackedInt32Array()})
 				2:
 					var F := PackedInt32Array()
-					for fi in ECO.face_count(o):
+					for fi in ECO.all_faces(o):
 						F.append(fi)
 					set_sel(n, {"p": PackedInt32Array(), "e": [], "f": F})
 				_:
@@ -583,7 +603,7 @@ func edit_select_all(on: bool) -> void:
 
 ## The selected faces of `n` (op_util faces_of: the selected ones, else those with every corner selected).
 func faces_selected(n: Node) -> PackedInt32Array:
-	return load(OPS + "op_util.gd").faces_of(eco_of(n), sel_of(n))
+	return load(OPS + "op_util.gd").any_faces_of(eco_of(n), sel_of(n))   # (the knife's triangles and n-gons too)
 
 
 func _after_select() -> void:

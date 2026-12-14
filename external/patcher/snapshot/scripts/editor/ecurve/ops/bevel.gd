@@ -22,6 +22,9 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 	for k: Vector2i in edges:
 		if (ef0[k] as PackedInt32Array).size() != 2:
 			return U.fail(o, sel, "Bevel: refused - edge %d-%d is on an open rim (bevel needs an edge between two faces)" % [k.x, k.y])
+		for fi in (ef0[k] as PackedInt32Array):
+			if fi >= ECO.face_count(o):
+				return U.fail(o, sel, "Bevel: refused - edge %d-%d is on a triangle or an n-gon (bevel works between quads)" % [k.x, k.y])
 	var w := ECO.copy(o)
 	var skipped := 0
 	var done_pts := PackedInt32Array()

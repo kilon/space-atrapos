@@ -257,7 +257,8 @@ func test_refusals() -> void:
 	check(str(run("dissolve_loop", b, _sel([], [ECO.side(b, 0, 0)]))["error"]) != "", "dissolve loop through poles: refused")
 
 
-## 500 random ops on random selections: never an n-gon, never an invalid cage.
+## 500 random ops on random selections: never an invalid cage, never an n-gon but the knife's (since 2026-12-14 it makes
+## triangles and n-gons; the quad ops leave those alone - the cage starts again when they pile up).
 func test_fuzz_never_an_ngon() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1210
@@ -314,8 +315,11 @@ func test_fuzz_never_an_ngon() -> void:
 		if err != "" or (nxt["f"] as PackedInt32Array).size() % 4 != 0:
 			check(false, "%d %s: an invalid cage (%s)" % [i, name, err])
 			return
+		if name != "knife" and ECO.ngon_count(nxt) > ECO.ngon_count(o):
+			check(false, "%d %s: an n-gon made by a quad op" % [i, name])
+			return
 		o = nxt
 		done += 1
-		if ECO.face_count(o) > 3000:
+		if ECO.face_count(o) > 3000 or ECO.ngon_count(o) > 4:
 			o = _box4()   # (kept small: the fuzz is about rules, not size)
 	check(done > 100, "fuzz: %d ops done, %d refused" % [done, refused])

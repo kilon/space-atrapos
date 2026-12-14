@@ -1,0 +1,1176 @@
+{
+ "id": "0100",
+ "title": "The knife cuts triangles and n-gons",
+ "date": "2026-12-14",
+ "summary": "The knife in Morpheas now cuts the way a modeller expects: only the faces your path crosses are split, along the line you drew, into triangles, quads or n-gons as the cut makes them. A straight cut across a face makes two faces, a cut across a corner leaves a triangle, and a closed shape drawn inside a face becomes a face of its own. The faces beside the cut just gain the new points as corners, so nothing runs on round the model as an unwanted loop cut. These triangles and n-gons can be cut again, picked, selected, deleted, separated, joined, given materials, saved and loaded, and they are meshed as smooth quads round their centre with no seams against the faces beside them. Everything else in ECurve modelling stays quads.",
+ "steps": [
+  {
+   "title": "The knife makes triangles and n-gons (Blender's knife)",
+   "text": "Asked (the user's TODO): \"Knife tool appears that is not working correctly and is still limited by the only quads rule, so it tries to generate quads, as i said previously i want the knife to be able to make triangles and ngons\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE KNIFE MAKES TRIANGLES AND N-GONS (BLENDER'S K...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_ngon.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_object.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_mesher.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_io.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "25 files changed: bevel.gd, delete.gd, dissolve.gd, dissolve_loop.gd, grid_fill.gd, join.gd, knife.gd, knife_fill.gd, op_util.gd, separate.gd, ct_base.gd, ct_input.gd, ct_pick.gd, ct_view.gd, ec_material_panel.gd, morpheas_ecm.gd, ec_io.gd, ec_kit.gd, ec_materials.gd, ec_mesher.gd, ec_ngon.gd, ec_object.gd, test_ec_input.gd, test_ec_knife.gd, test_ec_ops.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "bevel.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "delete.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "dissolve.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "dissolve_loop.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "grid_fill.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "join.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "25 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "25 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/ecurve/ops/bevel.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -22,6 +22,9 @@ static func run\n \tfor k: Vector2i in edges:\n \t\tif (ef0[k] as PackedInt32Array).size() != 2:\n \t\t\treturn U.fail(o, sel, \"Bevel: refused - edge %d-%d is on an open rim (bevel needs an edge between two faces)\" % [k.x, k.y])\n+\t\tfor fi in (ef0[k] as PackedInt32Array):\n+\t\t\tif fi >= ECO.face_count(o):\n+\t\t\t\treturn U.fail(o, sel, \"Bevel: refused - edge %d-%d is on a triangle or an n-gon (bevel works between quads)\" % [k.x, k.y])\n \tvar w := ECO.copy(o)\n \tvar skipped := 0\n \tvar done_pts := PackedInt32Array()",
+      "added": 3,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/delete.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -2,7 +2,7 @@ ## Delete \n ## Delete (X / Delete): faces taken out - the selected faces, else every face on a selected edge, else every face round\n ## a selected point; points and edge records nothing uses any more go with them. An open rim is fine on a neutral\n ## object; a positive or negative one must stay closed (refused). Whole quads only: no edge is ever dissolved out\n-## of a quad (two quads made one hexagon).\n+## of a quad (two quads made one hexagon). The knife's triangles and n-gons (face indices past the quads) go the same way.\n ##   run(o, sel, {}) -> {o, sel, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 1,
+      "removed": 1,
+      "title": "## Delete",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -15,7 +15,8 @@ static func run\n \tvar f: PackedInt32Array = o[\"f\"]\n \tif not (s[\"f\"] as PackedInt32Array).is_empty():\n \t\tfor fi in s[\"f\"]:\n-\t\t\tgone[fi] = true\n+\t\t\tif fi >= 0 and fi < ECO.all_faces(o):\n+\t\t\t\tgone[fi] = true\n \telif not (s[\"e\"] as Array).is_empty():\n \t\tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n \t\tfor k: Vector2i in s[\"e\"]:",
+      "added": 2,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -35,6 +36,6 @@ static func run\n \tU.remove_faces(w, gone)\n \tU.drop_dead_edges(w)\n \tU.compact(w)\n-\tif ECO.face_count(w) == 0:\n+\tif ECO.all_faces(w) == 0:\n \t\treturn U.ok(w, U.sel_empty())   # (everything gone: the caller removes the object)\n \treturn U.checked(w, U.sel_empty(), o, sel, \"Delete\")",
+      "added": 1,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 3
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/dissolve.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -27,7 +27,7 @@ static func run\n \t\t\"face\":\n \t\t\tvar s := U.sel_of(sel)\n \t\t\tvar picked := {}\n-\t\t\tfor fi in s[\"f\"]:\n+\t\t\tfor fi in U.quad_faces(o, s[\"f\"]):\n \t\t\t\tpicked[fi] = true\n \t\t\tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n \t\t\tvar inner := {}",
+      "added": 1,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/dissolve_loop.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -32,6 +32,8 @@ static func run\n \t\tvar fs: PackedInt32Array = ef.get(ECO.ekey(le.x, le.y), PackedInt32Array())\n \t\tif fs.size() != 2:\n \t\t\treturn U.fail(o, sel, \"Dissolve loop: refused - edge %d-%d is on an open rim\" % [le.x, le.y])\n+\t\tif fs[0] >= ECO.face_count(o) or fs[1] >= ECO.face_count(o):\n+\t\t\treturn U.fail(o, sel, \"Dissolve loop: refused - edge %d-%d is on a triangle or an n-gon\" % [le.x, le.y])\n \t\tfor fi in fs:\n \t\t\tloop_faces[fi] = true\n \tfor q in pts:",
+      "added": 2,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/grid_fill.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -23,7 +23,7 @@ static func run\n \t\treturn U.fail(o, sel, \"Grid fill: refused - %d points round the hole (an even count, 4 or more: loop cut to make it even)\" % n)\n \tvar a := clampi(int(args.get(\"span\", n / 4)), 1, n / 2 - 1)\n \tvar w := ECO.copy(o)\n-\tvar slot := (w[\"fm\"] as PackedInt32Array)[(ef[edges[0]] as PackedInt32Array)[0]]\n+\tvar slot := ECO.face_slot(w, (ef[edges[0]] as PackedInt32Array)[0])\n \tvar made := K.cap(w, ring, a, n / 2 - a, slot)\n \tif made.is_empty():\n \t\treturn U.fail(o, sel, \"Grid fill: nothing made\")",
+      "added": 1,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/join.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,7 +3,8 @@ ## brought into the active one's space \n ## brought into the active one's space (its place, turn and scale applied; a mirroring scale turns its faces back the\n ## right way), its own mirror made real first; its points, faces, curved edges, materials (slots matched by material\n ## id, new ones added), paint and UVs come along. The result keeps the active object's id, name, level, smoothing,\n-## mirror and state. Rigged objects join only when they share one bone list.\n+## mirror and state. Rigged objects join only when they share one bone list. The knife's triangles and n-gons come along\n+## (no paint or UVs of their own).\n ##   run(active ECO, [[other ECO, Transform3D other -> active space]...]) -> {o, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 2,
+      "removed": 1,
+      "title": "## brought into the active one's space",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -24,6 +25,13 @@ static func run\n \t\tif xf.basis.determinant() < 0.0:\n \t\t\tfor fi in ECO.face_count(w):\n \t\t\t\tK._flip(w, fi)   # (a mirroring scale turned the faces inside out)\n+\t\t\tif ECO.ngon_count(w) > 0:   # (the n-gons too: wound back, corner 0 kept)\n+\t\t\t\tvar ng := PackedInt32Array()\n+\t\t\t\tfor c: PackedInt32Array in ECO.ngons(w):\n+\t\t\t\t\tng.append(c[0])\n+\t\t\t\t\tfor q in range(c.size() - 1, 0, -1):\n+\t\t\t\t\t\tng.append(c[q])\n+\t\t\t\tw[\"ng\"] = ng\n \t\tparts.append(w)\n \t# bones: all alike or none\n \tvar rigged := parts.filter(func(q): return q.get(\"wb\") is PackedInt32Array and (q[\"wb\"] as PackedInt32Array).size() > 0)",
+      "added": 7,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+7 -0 lines."
+     },
+     {
+      "diff": "@@ -50,6 +58,9 @@ static func run\n \tvar fuv := PackedFloat32Array()\n \tvar wb := PackedInt32Array()\n \tvar ww := PackedFloat32Array()\n+\tvar ng := PackedInt32Array()\n+\tvar ngc := PackedInt32Array()\n+\tvar ngm := PackedInt32Array()\n \tvar e := {}\n \tfor q: Dictionary in order:\n \t\tvar base := p.size()",
+      "added": 3,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -74,6 +85,14 @@ static func run\n \t\t\t\tf.append(base + qf[fi * 4 + k])\n \t\t\tvar s := qfm[fi] if fi < qfm.size() else 0\n \t\t\tfm.append(slot[s] if s >= 0 and s < slot.size() else 0)\n+\t\tvar qgm: PackedInt32Array = q.get(\"ngm\", PackedInt32Array())\n+\t\tvar qgs := ECO.ngons(q)\n+\t\tfor g in qgs.size():\n+\t\t\tfor c in (qgs[g] as PackedInt32Array):\n+\t\t\t\tng.append(base + c)\n+\t\t\tngc.append((qgs[g] as PackedInt32Array).size())\n+\t\t\tvar sg := qgm[g] if g < qgm.size() else 0\n+\t\t\tngm.append(slot[sg] if sg >= 0 and sg < slot.size() else 0)\n \t\tif any_fa:\n \t\t\tvar qa: PackedColorArray = q.get(\"fa\", PackedColorArray())\n \t\t\tfor fi in nq:",
+      "added": 8,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+8 -0 lines."
+     },
+     {
+      "diff": "@@ -93,6 +112,12 @@ static func run\n \tout[\"e\"] = e\n \tout.erase(\"fa\")\n \tout.erase(\"fuv\")\n+\tfor k in [\"ng\", \"ngc\", \"ngm\"]:\n+\t\tout.erase(k)\n+\tif not ngc.is_empty():\n+\t\tout[\"ng\"] = ng\n+\t\tout[\"ngc\"] = ngc\n+\t\tout[\"ngm\"] = ngm\n \tif any_fa:\n \t\tout[\"fa\"] = fa\n \tif any_uv:",
+      "added": 6,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+6 -0 lines."
+     }
+    ],
+    "added": 26,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/knife.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -10,37 +10,31 @@ ##   inside face f \n ##   inside face f (its Coons patch: u along side 0, v along side 3). Each may carry its own `eye` (where it was placed\n ##   from): the cut to it lies in the plane through it, the point before and that eye - a straight line on the screen.\n ##   No eye: the plane through the two points along the surface's normal there.\n-## How the quads come (the golden rule - every face a quad):\n+## How the faces come (Blender's knife; 2026-12-14, the user: \"Knife tool ... is still limited by the only quads rule, so it\n+## tries to generate quads, as i said previously i want the knife to be able to make triangles and ngons\" - the quads-only\n+## rule's one exception: ECO ng / ngc / ngm, a face index past the quads an n-gon):\n ##  1. The cut between two points: the plane crossing every edge (a crossing - a new point on that edge, on its curve,\n ##     shared by both its faces), the crossings paired up in each face along the plane's line, kept between the two points\n ##     (the wedge of the eye's lines through them); a piece stopping inside a face - an end point there. Only the piece\n ##     joined to the points over the faces turned to the eye - the surface they were placed on - unless `through`: every\n-##     piece in the wedge, the back too.\n-##  2. Each face then has some new points on each side. Opposite sides with as many (n0 == n2, n1 == n3): a grid of\n-##     (n0 + 1) x (n1 + 1) quads - straight across: 2 quads; points on all four sides: 4 round a centre. One point on each\n-##     of two neighbouring sides only (the cut turning that corner): 3 quads round an inner point (the corner's quad and\n-##     one either side; the inner point a point placed there, else just inside the cut). The cut ending inside a face:\n-##     points on its other sides through the end - the end a corner of the grid (4 quads round it).\n-##  3. Anything else is evened up: a side with fewer points than its opposite gets the missing ones (at the same shares),\n-##     and each new point lands on the face across that edge too - so the cut carries on round its ring, as a loop cut\n-##     does, till it meets the cut again, an open rim, or comes round. No face left with 5 corners, no T-junction.\n-##  4. New points inside a face sit on its surface (its Coons patch where the grid lines cross); new edges inside it\n+##     piece in the wedge, the back too. Quads and n-gons alike (an n-gon's patch: ec_ngon.gd's domain).\n+##  2. Only the faces the cut crosses are split - along the cut, into whatever it makes: a cut side to side, two faces; one\n+##     across a corner, a triangle and a 5-gon; a closed shape inside a face, that shape (a triangle, any n-gon) and the\n+##     faces round it (each of its corners bridged to the nearest side point it sees - a face can't hold a hole); a path\n+##     crossing itself, split where it crosses (knife_fill.arrange: the planar arrangement's regions, kept as they come).\n+##     A face of 4 corners is a quad, any other an n-gon. Nothing is evened up and nothing runs on round a ring.\n+##  3. A face beside the cut whose edge got a new point just gains it as a corner (a quad becomes a 5-gon): no T-junction.\n+##  4. New points inside a face sit on its surface (a quad's Coons patch, an n-gon's sub-quads); new edges inside it\n ##     follow the surface (a curve through the patch - a line on a flat face); the cut edges are split, their shape kept.\n-##  5. A face the grid rules can't honour - a loop or two turns inside it, three cut lines meeting, cut lines crossing, a\n-##     turn with no point on any side, a pin with no room - is filled generally (knife_fill.gd): its patch (uv) cut by the\n-##     segments into regions (a planar arrangement, self-crossings included; loops and ends bridged to the sides), a\n-##     4-corner region stays a quad, odd regions paired along shared edges (a point at the edge's middle - or on the face's\n-##     side, which the evening-up carries to the neighbour face), every even one a fan or an inset ring of quads.\n-##     The cut's lines are edges of the result; inner points sit on the Coons patch.\n ## Refused: points off the object, a cut that can't get from one point to the next across the surface, one that changes\n-## nothing (along an edge, corner to corner), or one that would run on without end (over MAX_POINTS new points) - never\n-## for the shape drawn.\n+## nothing (along an edge) - never for the shape drawn.\n ## The new selection: the cut's points. No class_name (loaded by path - ct_base.op_script).\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")\n const ECO := U.ECO\n const ECC := U.ECC\n const FILL := preload(\"res://scripts/editor/ecurve/ops/knife_fill.gd\")\n+const NG := preload(\"res://scripts/world/ecurve/ec_ngon.gd\")\n const K := U.K\n ## Samples along an edge looking for the plane's crossings.\n const STEPS := 16",
+      "added": 13,
+      "removed": 19,
+      "title": "##   inside face f",
+      "note": "+13 -19 lines."
+     },
+     {
+      "diff": "@@ -57,7 +51,7 @@ static func run\n \tvar path: Array = args.get(\"path\", [])\n \tif path.size() < 2:\n \t\treturn U.fail(o, sel, \"Knife: place two points or more on the surface\")\n-\tif ECO.face_count(o) == 0:\n+\tif ECO.all_faces(o) == 0:\n \t\treturn U.fail(o, sel, \"Knife: nothing to cut\")\n \tvar cut := {\"nodes\": {}, \"on_edge\": {}, \"inner\": {}, \"segs\": {}, \"n\": 0, \"tol\": _tol(o)}\n \tvar keys: Array = []",
+      "added": 1,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -92,9 +86,12 @@ static func edge_at\n \treturn ECC.point(e, p[a], p[b], ECC.t_at(e, p[a], p[b], x))\n \n \n-## Face fi's Coons patch at (u, v): u along side 0 (corner 0 -> 1), v along side 3 (corner 0 -> 3) - as the mesher\n-## lays it out.\n+## Face fi's surface at domain point uv: a quad's Coons patch at (u, v) - u along side 0 (corner 0 -> 1), v along side 3\n+## (corner 0 -> 3), as the mesher lays it out; an n-gon's (fi past the quads) at that point of its regular polygon\n+## (ec_ngon.gd).\n static func coons(o: Dictionary, fi: int, uv: Vector2) -> Vector3:\n+\tif fi >= ECO.face_count(o):\n+\t\treturn NG.point(o, ECO.ring(o, fi), uv)\n \tvar f: PackedInt32Array = o[\"f\"]\n \tvar p: PackedVector3Array = o[\"p\"]\n \tvar c0 := f[fi * 4]",
+      "added": 5,
+      "removed": 2,
+      "title": "static func edge_at",
+      "note": "+5 -2 lines."
+     },
+     {
+      "diff": "@@ -132,6 +129,15 @@ static func _proj\n \t\t2:\n \t\t\treturn 1.0 - uv.x\n \treturn 1.0 - uv.y\n+\n+\n+## Domain point uv kept a little inside face fi's domain (a quad's square, an n-gon's polygon).\n+static func _inside(o: Dictionary, fi: int, uv: Vector2) -> Vector2:\n+\tif fi < ECO.face_count(o):\n+\t\treturn uv.clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))\n+\tvar k := ECO.ring(o, fi).size()\n+\tvar hit := NG.dom_sub(k, uv)\n+\treturn NG.sub_dom(k, int(hit[0]), (hit[1] as Vector2).clamp(Vector2(0.02, 0.02), Vector2(1.0, 1.0)))\n \n \n static func _same_spec(a: Dictionary, b: Dictionary) -> bool:",
+      "added": 9,
+      "removed": 0,
+      "title": "static func _proj",
+      "note": "+9 -0 lines."
+     },
+     {
+      "diff": "@@ -176,10 +182,10 @@ static func _click\n \t\treturn _enode(o, cut, e, t)\n \tif d.has(\"f\"):\n \t\tvar fi := int(d[\"f\"])\n-\t\tif fi < 0 or fi >= ECO.face_count(o):\n+\t\tif fi < 0 or fi >= ECO.all_faces(o):\n \t\t\treturn \"\"\n \t\tvar uv: Vector2 = d.get(\"uv\", Vector2(0.5, 0.5))\n-\t\tuv = uv.clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))\n+\t\tuv = _inside(o, fi, uv)\n \t\tvar key := \"c:%d\" % i\n \t\tcut[\"nodes\"][key] = {\"k\": \"i\", \"f\": fi, \"uv\": uv, \"pos\": coons(o, fi, uv), \"click\": true}\n \t\tif not (cut[\"inner\"] as Dictionary).has(fi):",
+      "added": 2,
+      "removed": 2,
+      "title": "static func _click",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -226,7 +232,7 @@ static func _inode\n \t\treturn best\n \tcut[\"n\"] = int(cut[\"n\"]) + 1\n \tvar key := \"i:%d\" % int(cut[\"n\"])\n-\tuv = uv.clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))\n+\tuv = _inside(o, fi, uv)\n \tcut[\"nodes\"][key] = {\"k\": \"i\", \"f\": fi, \"uv\": uv, \"pos\": coons(o, fi, uv)}\n \tif not (cut[\"inner\"] as Dictionary).has(fi):\n \t\tcut[\"inner\"][fi] = []",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _inode",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -288,7 +294,6 @@ static func _piece\n \t\tvar l2 := dir.length_squared()\n \t\treturn minf((x - A).dot(dir) / l2, (B - x).dot(dir) / l2)\n \tvar p: PackedVector3Array = o[\"p\"]\n-\tvar f: PackedInt32Array = o[\"f\"]\n \t# (where the plane crosses each edge: shares along it, from its key's first point)\n \tvar onp := {}\n \tfor v in p.size():",
+      "added": 0,
+      "removed": 1,
+      "title": "static func _piece",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -301,29 +306,31 @@ static func _piece\n \t\t\tcross[k] = xs\n \tvar near: Array = [ka, kb]\n \tvar segs: Array = []\n-\tfor fi in ECO.face_count(o):\n+\tfor fi in ECO.all_faces(o):\n \t\tif has_eye and not through and U.normal(o, fi).dot((eye as Vector3) - U.centre(o, fi)) <= 0.0:\n \t\t\tcontinue   # (seen from the eye, only the faces turned to it: the surface the points were placed on)\n-\t\tvar c := f.slice(fi * 4, fi * 4 + 4)\n+\t\tvar c := ECO.ring(o, fi)\n+\t\tvar nc := c.size()\n+\t\tvar dc := NG.dom_corners(nc)\n \t\tvar on_c: Array = []\n-\t\tfor s in 4:\n+\t\tfor s in nc:\n \t\t\tif onp.has(c[s]):\n \t\t\t\ton_c.append(s)\n-\t\tif on_c.size() >= 3:\n+\t\tif on_c.size() == nc or (nc == 4 and on_c.size() >= 3):\n \t\t\tcontinue   # (the face lies in the plane)\n \t\tvar skip := {}\n-\t\tif on_c.size() == 2 and (absi(int(on_c[0]) - int(on_c[1])) == 1 or absi(int(on_c[0]) - int(on_c[1])) == 3):\n+\t\tif on_c.size() == 2 and (absi(int(on_c[0]) - int(on_c[1])) == 1 or absi(int(on_c[0]) - int(on_c[1])) == nc - 1):\n \t\t\tskip[on_c[0]] = true   # (the cut along this face's side: nothing to cut here)\n \t\t\tskip[on_c[1]] = true\n \t\tvar items: Array = []   # [key, uv, pos]\n-\t\tfor s in 4:\n+\t\tfor s in nc:\n \t\t\tif onp.has(c[s]) and not skip.has(s):\n-\t\t\t\titems.append([_vnode(o, cut, c[s]), CUV[s], p[c[s]]])\n-\t\t\tvar k := ECO.ekey(c[s], c[(s + 1) % 4])\n+\t\t\t\titems.append([_vnode(o, cut, c[s]), dc[s], p[c[s]]])\n+\t\t\tvar k := ECO.ekey(c[s], c[(s + 1) % nc])\n \t\t\tfor x: float in cross.get(k, []):\n \t\t\t\tvar xs: float = x if c[s] == k.x else 1.0 - x\n \t\t\t\tvar key := _enode(o, cut, k, x)\n-\t\t\t\titems.append([key, side_uv(s, xs), cut[\"nodes\"][key][\"pos\"]])\n+\t\t\t\titems.append([key, NG.dom_side(nc, s, xs), cut[\"nodes\"][key][\"pos\"]])\n \t\tif items.size() < 2:\n \t\t\tcontinue\n \t\tvar nf := U.normal(o, fi)",
+      "added": 11,
+      "removed": 9,
+      "title": "static func _piece",
+      "note": "+11 -9 lines."
+     },
+     {
+      "diff": "@@ -482,151 +489,25 @@ static func _clip\n \treturn out\n \n \n-# --- the quads ------------------------------------------------------------------------------------------------------\n+# --- the faces ------------------------------------------------------------------------------------------------------\n \n+## The cut's segments made into faces: the edges split at their new points, the faces the cut crosses split along it,\n+## the faces beside it given the new points on their sides as corners.\n static func _resolve(o: Dictionary, sel: Dictionary, cut: Dictionary) -> Dictionary:\n \tvar nodes: Dictionary = cut[\"nodes\"]\n-\tvar f: PackedInt32Array = o[\"f\"]\n \tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n-\tvar deg := {}\n-\tvar partner := {}\n+\tvar elist := {}   # (every edge's new points: shares from its key's first point, ascending)\n+\tvar touched := {}\n \tfor s: Array in (cut[\"segs\"] as Dictionary).values():\n-\t\tfor pr in [[s[1], s[2]], [s[2], s[1]]]:\n-\t\t\tdeg[pr[0]] = int(deg.get(pr[0], 0)) + 1\n-\t\t\tpartner[pr[0]] = pr[1]\n-\t# (every edge's new points: shares from its key's first point, ascending)\n-\tvar elist := {}\n-\tfor key: String in deg:\n-\t\tvar nd: Dictionary = nodes[key]\n-\t\tif str(nd[\"k\"]) == \"e\":\n-\t\t\t_add_x(elist, nd[\"e\"], float(nd[\"x\"]))\n-\t# (an end inside a face: points on the face's other sides through it - it'll be a corner of the grid there)\n-\tvar gen := _structural(o, cut)   # faces the grid rules can't honour: filled generally (knife_fill.gd)\n-\tvar pins := {}   # face -> [[target uv, uv, key]...]\n-\tvar bends := {}  # face -> [[uv, key]...] (a placed point the cut runs through: a corner turn's inner point)\n-\tfor key: String in deg:\n-\t\tvar nd: Dictionary = nodes[key]\n-\t\tif str(nd[\"k\"]) != \"i\":\n-\t\t\tcontinue\n-\t\tvar fi := int(nd[\"f\"])\n-\t\tif gen.has(fi):\n-\t\t\tcontinue\n-\t\tvar uv: Vector2 = nd[\"uv\"]\n-\t\tif int(deg[key]) != 1:\n-\t\t\tif not bends.has(fi):\n-\t\t\t\tbends[fi] = []\n-\t\t\t(bends[fi] as Array).append([uv, key])\n-\t\t\tcontinue\n-\t\tvar pn: Dictionary = nodes[partner[key]]\n-\t\tvar sides := [0, 1, 2, 3]\n-\t\tvar target := uv\n-\t\tmatch str(pn[\"k\"]):\n-\t\t\t\"e\":\n-\t\t\t\tvar ps := _side_of_edge(f, fi, pn[\"e\"])\n-\t\t\t\tif ps >= 0:\n-\t\t\t\t\tsides.erase(ps)\n-\t\t\t\"i\":\n-\t\t\t\tvar puv: Vector2 = pn[\"uv\"]\n-\t\t\t\tif absf(puv.x - uv.x) >= absf(puv.y - uv.y):\n-\t\t\t\t\ttarget = Vector2(uv.x, (uv.y + puv.y) * 0.5)\n-\t\t\t\telse:\n-\t\t\t\t\ttarget = Vector2((uv.x + puv.x) * 0.5, uv.y)\n-\t\tfor s: int in sides:\n-\t\t\tvar k := ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])\n-\t\t\tvar xs := _proj(s, target)\n-\t\t\t_add_x(elist, k, xs if f[fi * 4 + s] == k.x else 1.0 - xs)\n-\t\tif not pins.has(fi):\n-\t\t\tpins[fi] = []\n-\t\t(pins[fi] as Array).append([target, uv, key])\n-\t# (evened up: each face's opposite sides with as many points - or a corner turn - the new ones carried on across)\n-\tvar queue: Array = []\n-\tvar queued := {}\n+\t\ttouched[int(s[0])] = true\n+\t\tfor key: String in [s[1], s[2]]:\n+\t\t\tvar nd: Dictionary = nodes[key]\n+\t\t\tif str(nd[\"k\"]) == \"e\":\n+\t\t\t\t_add_x(elist, nd[\"e\"], float(nd[\"x\"]))\n \tfor k: Vector2i in elist:\n \t\tfor fi in (ef.get(k, PackedInt32Array()) as PackedInt32Array):\n-\t\t\tif not queued.has(fi):\n-\t\t\t\tqueued[fi] = true\n-\t\t\t\tqueue.append(fi)\n-\tfor fi in pins:\n-\t\tif not queued.has(fi):\n-\t\t\tqueued[fi] = true\n-\t\t\tqueue.append(fi)\n-\tfor fi in gen:\n-\t\tif not queued.has(fi):\n-\t\t\tqueued[fi] = true\n-\t\t\tqueue.append(fi)\n-\tvar touched := queued.duplicate()\n-\tvar added := 0\n-\tvar rounds := 0\n-\twhile true:\n-\t\twhile not queue.is_empty():\n-\t\t\tvar fi: int = queue.pop_back()\n-\t\t\tqueued.erase(fi)\n-\t\t\tif gen.has(fi):\n-\t\t\t\tcontinue\n-\t\t\tvar sd := _sides(f, fi, elist)\n-\t\t\tvar cnt := [(sd[0] as Array).size(), (sd[1] as Array).size(), (sd[2] as Array).size(), (sd[3] as Array).size()]\n-\t\t\tif cnt[0] == cnt[2] and cnt[1] == cnt[3]:\n-\t\t\t\tcontinue\n-\t\t\tif _corner(cnt) >= 0 and not pins.has(fi):\n-\t\t\t\tcontinue\n-\t\t\tfor s in 2:\n-\t\t\t\tif cnt[s] == cnt[s + 2]:\n-\t\t\t\t\tcontinue\n-\t\t\t\tvar big := s if cnt[s] > cnt[s + 2] else s + 2\n-\t\t\t\tvar small := s + 2 if big == s else s\n-\t\t\t\tvar bl := _common(sd[big], big)\n-\t\t\t\tvar sl := _common(sd[small], small)\n-\t\t\t\tfor val: float in _fill(bl, sl):\n-\t\t\t\t\tvar xs: float = val if small < 2 else 1.0 - val\n-\t\t\t\t\tvar k := ECO.ekey(f[fi * 4 + small], f[fi * 4 + (small + 1) % 4])\n-\t\t\t\t\t_add_x(elist, k, xs if f[fi * 4 + small] == k.x else 1.0 - xs)\n-\t\t\t\t\tadded += 1\n-\t\t\t\t\tfor g in (ef.get(k, PackedInt32Array()) as PackedInt32Array):\n-\t\t\t\t\t\ttouched[g] = true\n-\t\t\t\t\t\tif g != fi and not queued.has(g):\n-\t\t\t\t\t\t\tqueued[g] = true\n-\t\t\t\t\t\t\tqueue.append(g)\n-\t\t\tif added > MAX_POINTS:\n-\t\t\t\treturn U.fail(o, sel, \"Knife: refused - the cut would run on without end (over %d new points)\" % MAX_POINTS)\n-\t\t# (a face the grid can't honour - a pin with no room, a corner turn with a pin: filled generally from now on)\n-\t\tvar more := false\n-\t\tfor fi: int in touched.keys():\n-\t\t\tif gen.has(fi):\n-\t\t\t\tcontinue\n-\t\t\tvar sd := _sides(f, fi, elist)\n-\t\t\tvar cnt := [(sd[0] as Array).size(), (sd[1] as Array).size(), (sd[2] as Array).size(), (sd[3] as Array).size()]\n-\t\t\tvar np := (pins.get(fi, []) as Array).size()\n-\t\t\tvar bad := false\n-\t\t\tif cnt[0] == cnt[2] and cnt[1] == cnt[3]:\n-\t\t\t\tbad = np > (cnt[0] as int) * (cnt[1] as int)\n-\t\t\telse:\n-\t\t\t\tbad = not (_corner(cnt) >= 0 and np == 0 and (bends.get(fi, []) as Array).size() <= 1)\n-\t\t\tif bad:\n-\t\t\t\tgen[fi] = true\n-\t\t\t\tmore = true\n-\t\t# (each general face planned: the points it asks of its sides, carried to the faces across them)\n-\t\tfor fi: int in gen.keys():\n \t\t\ttouched[fi] = true\n-\t\t\tvar pl := _plan_face(o, cut, fi, _sides(f, fi, elist))\n-\t\t\tif pl.has(\"error\"):\n-\t\t\t\treturn U.fail(o, sel, \"Knife: refused - face %d: %s\" % [fi, pl[\"error\"]])\n-\t\t\tfor nd: Array in pl.get(\"need\", []):\n-\t\t\t\tvar k := ECO.ekey(f[fi * 4 + int(nd[0])], f[fi * 4 + (int(nd[0]) + 1) % 4])\n-\t\t\t\tvar xs: float = nd[1]\n-\t\t\t\t_add_x(elist, k, xs if f[fi * 4 + int(nd[0])] == k.x else 1.0 - xs)\n-\t\t\t\tadded += 1\n-\t\t\t\tmore = true\n-\t\t\t\tfor g in (ef.get(k, PackedInt32Array()) as PackedInt32Array):\n-\t\t\t\t\ttouched[g] = true\n-\t\t\t\t\tif not queued.has(g):\n-\t\t\t\t\t\tqueued[g] = true\n-\t\t\t\t\t\tqueue.append(g)\n-\t\trounds += 1\n-\t\tif (not more and queue.is_empty()) or rounds > 200 or added > MAX_POINTS:\n-\t\t\tbreak\n-\tif added > MAX_POINTS:\n-\t\treturn U.fail(o, sel, \"Knife: refused - the cut would run on without end (over %d new points)\" % MAX_POINTS)\n-\treturn _build(o, sel, cut, elist, touched, pins, bends, gen)\n+\treturn _build(o, sel, cut, elist, touched)\n \n \n static func _add_x(elist: Dictionary, k: Vector2i, x: float) -> void:",
+      "added": 11,
+      "removed": 137,
+      "title": "static func _clip",
+      "note": "+11 -137 lines."
+     },
+     {
+      "diff": "@@ -640,212 +521,10 @@ static func _add_x\n \tl.sort()\n \n \n-static func _side_of_edge(f: PackedInt32Array, fi: int, k: Vector2i) -> int:\n-\tfor s in 4:\n-\t\tif ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4]) == k:\n-\t\t\treturn s\n-\treturn -1\n-\n-\n-## Face fi's sides' new points: [4 Arrays of shares from each side's first corner, ascending].\n-static func _sides(f: PackedInt32Array, fi: int, elist: Dictionary) -> Array:\n-\tvar out: Array = []\n-\tfor s in 4:\n-\t\tvar a := f[fi * 4 + s]\n-\t\tvar k := ECO.ekey(a, f[fi * 4 + (s + 1) % 4])\n-\t\tvar l: Array = []\n-\t\tfor x in elist.get(k, []):\n-\t\t\tl.append(float(x) if a == k.x else 1.0 - float(x))\n-\t\tl.sort()\n-\t\tout.append(l)\n-\treturn out\n-\n-\n-## The shares of side s in the face's common run (sides 0 and 2 both along u, 1 and 3 both along v), ascending.\n-static func _common(l: Array, s: int) -> Array:\n-\tvar out: Array = l.map(func(x): return float(x) if s < 2 else 1.0 - float(x))\n-\tout.sort()\n-\treturn out\n-\n-\n-## One point on each of two neighbouring sides, none on the others: the first of the two (else -1).\n-static func _corner(cnt: Array) -> int:\n-\tfor s in 4:\n-\t\tif cnt[s] == 1 and cnt[(s + 1) % 4] == 1 and cnt[(s + 2) % 4] == 0 and cnt[(s + 3) % 4] == 0:\n-\t\t\treturn s\n-\treturn -1\n-\n-\n-## The values to add to `sl` (fewer) so it matches `bl` point for point: those of bl no point of sl answers (matched\n-## in order, nearest), kept between their neighbours.\n-static func _fill(bl: Array, sl: Array) -> Array:\n-\tvar n := bl.size()\n-\tvar m := sl.size()\n-\t# (cost[i][j]: the first i of sl matched into the first j of bl)\n-\tvar cost: Array = []\n-\tfor i in m + 1:\n-\t\tvar row: Array = []\n-\t\trow.resize(n + 1)\n-\t\trow.fill(INF)\n-\t\tcost.append(row)\n-\tfor j in n + 1:\n-\t\tcost[0][j] = 0.0\n-\tfor i in range(1, m + 1):\n-\t\tfor j in range(i, n + 1):\n-\t\t\tvar skip: float = cost[i][j - 1]\n-\t\t\tvar take: float = cost[i - 1][j - 1] + absf(float(sl[i - 1]) - float(bl[j - 1]))\n-\t\t\tcost[i][j] = minf(skip, take)\n-\tvar matched := {}\n-\tvar i := m\n-\tvar j := n\n-\twhile i > 0 and j > 0:\n-\t\tif is_equal_approx(cost[i][j], cost[i][j - 1]) and j - 1 >= i:\n-\t\t\tj -= 1\n-\t\telse:\n-\t\t\tmatched[j - 1] = sl[i - 1]\n-\t\t\ti -= 1\n-\t\t\tj -= 1\n-\tvar fin: Array = []\n-\tfor q in n:\n-\t\tfin.append(matched.get(q, null))\n-\tvar out: Array = []\n-\tvar q := 0\n-\twhile q < n:\n-\t\tif fin[q] != null:\n-\t\t\tq += 1\n-\t\t\tcontinue\n-\t\tvar q0 := q\n-\t\twhile q < n and fin[q] == null:\n-\t\t\tq += 1\n-\t\tvar lo: float = fin[q0 - 1] if q0 > 0 else 0.0\n-\t\tvar hi: float = fin[q] if q < n else 1.0\n-\t\tvar ok := true\n-\t\tvar last := lo\n-\t\tfor r in range(q0, q):\n-\t\t\tvar v := float(bl[r])\n-\t\t\tok = ok and v > last + 0.01 and v < hi - 0.01\n-\t\t\tlast = v\n-\t\tfor r in range(q0, q):\n-\t\t\tvar v: float = float(bl[r]) if ok else lo + (hi - lo) * float(r - q0 + 1) / float(q - q0 + 1)\n-\t\t\tfin[r] = v\n-\t\t\tout.append(v)\n-\treturn out\n-\n-\n-# --- faces the grid rules can't honour: the general fill ----------------------------------------------------------------\n-\n-## Node `key`'s (u, v) on face fi (a vertex node: its corner; an edge node: its share on that side).\n-static func _node_uv(o: Dictionary, cut: Dictionary, fi: int, key: String) -> Vector2:\n-\tvar nd: Dictionary = cut[\"nodes\"][key]\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\tmatch str(nd[\"k\"]):\n-\t\t\"i\":\n-\t\t\treturn nd[\"uv\"]\n-\t\t\"v\":\n-\t\t\tfor j in 4:\n-\t\t\t\tif f[fi * 4 + j] == int(nd[\"i\"]):\n-\t\t\t\t\treturn CUV[j]\n-\t\t\"e\":\n-\t\t\tvar s := _side_of_edge(f, fi, nd[\"e\"])\n-\t\t\tif s >= 0:\n-\t\t\t\tvar x: float = nd[\"x\"]\n-\t\t\t\treturn side_uv(s, x if f[fi * 4 + s] == (nd[\"e\"] as Vector2i).x else 1.0 - x)\n-\treturn Vector2(0.5, 0.5)\n-\n-\n-## The faces whose cut the grid rules can't honour by structure: a loop or two turns inside the face, a point where\n-## three cut lines meet, cut lines crossing each other there (a path that crosses itself).\n-static func _structural(o: Dictionary, cut: Dictionary) -> Dictionary:\n-\tvar by := {}   # face -> its segments\n-\tfor s: Array in (cut[\"segs\"] as Dictionary).values():\n-\t\tif not by.has(int(s[0])):\n-\t\t\tby[int(s[0])] = []\n-\t\t(by[int(s[0])] as Array).append(s)\n-\tvar out := {}\n-\tfor fi: int in by:\n-\t\tvar segs: Array = by[fi]\n-\t\tvar deg := {}\n-\t\tfor s: Array in segs:\n-\t\t\tfor kk: String in [s[1], s[2]]:\n-\t\t\t\tdeg[kk] = int(deg.get(kk, 0)) + 1\n-\t\tvar bends := 0\n-\t\tfor kk: String in deg:\n-\t\t\tif str(cut[\"nodes\"][kk][\"k\"]) == \"i\":\n-\t\t\t\tif int(deg[kk]) >= 3:\n-\t\t\t\t\tout[fi] = true\n-\t\t\t\telif int(deg[kk]) == 2:\n-\t\t\t\t\tbends += 1\n-\t\tvar enodes := 0\n-\t\tfor kk: String in deg:\n-\t\t\tenodes += 1 if str(cut[\"nodes\"][kk][\"k\"]) == \"e\" else 0\n-\t\tif bends >= 2 or (bends >= 1 and enodes == 0):\n-\t\t\tout[fi] = true   # (a loop, two turns - or a turn with no point on any side: no grid to turn in)\n-\t\tfor i in segs.size():\n-\t\t\tfor j in range(i + 1, segs.size()):\n-\t\t\t\tvar a: Array = segs[i]\n-\t\t\t\tvar b: Array = segs[j]\n-\t\t\t\tif a[1] == b[1] or a[1] == b[2] or a[2] == b[1] or a[2] == b[2]:\n-\t\t\t\t\tcontinue\n-\t\t\t\tvar h := FILL._xseg(_node_uv(o, cut, fi, a[1]), _node_uv(o, cut, fi, a[2]), _node_uv(o, cut, fi, b[1]), _node_uv(o, cut, fi, b[2]))\n-\t\t\t\tif not h.is_empty():\n-\t\t\t\t\tout[fi] = true\n-\treturn out\n-\n-\n-## Face fi's general plan (knife_fill.gd) from its sides' points `sd` (_sides): the plan's result - its ring points are the sides\n-## points in order (corner 0 first), as _face lays them out.\n-static func _plan_face(o: Dictionary, cut: Dictionary, fi: int, sd: Array) -> Dictionary:\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\tvar ring: Array = []\n-\tvar base: Array = []\n-\tfor s in 4:\n-\t\tbase.append(ring.size())\n-\t\tring.append({\"uv\": CUV[s], \"side\": s, \"share\": 0.0})\n-\t\tfor x: float in sd[s]:\n-\t\t\tring.append({\"uv\": side_uv(s, x), \"side\": s, \"share\": x})\n-\tvar R := ring.size()\n-\tvar inner: Array = []\n-\tvar ids := {}\n-\tvar segs: Array = []\n-\tfor sg: Array in (cut[\"segs\"] as Dictionary).values():\n-\t\tif int(sg[0]) != fi:\n-\t\t\tcontinue\n-\t\tvar pair: Array = []\n-\t\tfor kk: String in [sg[1], sg[2]]:\n-\t\t\tvar nd: Dictionary = cut[\"nodes\"][kk]\n-\t\t\tvar id := -1\n-\t\t\tmatch str(nd[\"k\"]):\n-\t\t\t\t\"v\":\n-\t\t\t\t\tfor j in 4:\n-\t\t\t\t\t\tif f[fi * 4 + j] == int(nd[\"i\"]):\n-\t\t\t\t\t\t\tid = base[j]\n-\t\t\t\t\"e\":\n-\t\t\t\t\tvar s := _side_of_edge(f, fi, nd[\"e\"])\n-\t\t\t\t\tif s >= 0:\n-\t\t\t\t\t\tvar x: float = nd[\"x\"]\n-\t\t\t\t\t\tvar xs := x if f[fi * 4 + s] == (nd[\"e\"] as Vector2i).x else 1.0 - x\n-\t\t\t\t\t\tvar bd := 1e9\n-\t\t\t\t\t\tfor r in R:\n-\t\t\t\t\t\t\tif int(ring[r][\"side\"]) == s and absf(float(ring[r][\"share\"]) - xs) < bd:\n-\t\t\t\t\t\t\t\tbd = absf(float(ring[r][\"share\"]) - xs)\n-\t\t\t\t\t\t\t\tid = r\n-\t\t\t\t\"i\":\n-\t\t\t\t\tif not ids.has(kk):\n-\t\t\t\t\t\tids[kk] = R + inner.size()\n-\t\t\t\t\t\tinner.append({\"uv\": nd[\"uv\"], \"key\": kk})\n-\t\t\t\t\tid = ids[kk]\n-\t\t\tif id < 0:\n-\t\t\t\treturn {\"error\": \"a cut point isn't on the face\"}\n-\t\t\tpair.append(id)\n-\t\tsegs.append(pair)\n-\treturn FILL.plan(ring, inner, segs)\n-\n-\n-## The cage made: the edges split at their new points, each touched face made into its quads.\n-static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dictionary, touched: Dictionary, pins: Dictionary,\n-\t\tbends: Dictionary, gen: Dictionary) -> Dictionary:\n+## The cage made: the edges split at their new points, each touched face made into its new faces.\n+static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dictionary, touched: Dictionary) -> Dictionary:\n \tvar w := ECO.copy(o)\n-\tvar f0: PackedInt32Array = o[\"f\"]\n+\tvar nq0 := ECO.face_count(o)\n \tvar ids := {}   # edge key -> its points, k.x first, k.y last\n \tfor k: Vector2i in elist:\n \t\tvar xs: Array = elist[k]",
+      "added": 3,
+      "removed": 205,
+      "title": "static func _add_x",
+      "note": "+3 -205 lines."
+     },
+     {
+      "diff": "@@ -870,13 +549,23 @@ static func _build\n \t\tECO.set_edge(w, from, k.y, int(cur[\"k\"]), cur[\"c\"], int(cur[\"s\"]))\n \t\tlist.append(k.y)\n \t\tids[k] = list\n-\tvar gone := {}\n+\tvar by := {}   # face -> its segments\n+\tfor s: Array in (cut[\"segs\"] as Dictionary).values():\n+\t\tif not by.has(int(s[0])):\n+\t\t\tby[int(s[0])] = []\n+\t\t(by[int(s[0])] as Array).append(s)\n \tvar made := {}   # node key -> point\n-\tfor fi: int in touched:\n-\t\tvar r := _face(o, w, fi, ids, elist, pins.get(fi, []), bends.get(fi, []), made, cut, gen.has(fi))\n+\tvar keys: Array = touched.keys()\n+\tkeys.sort()\n+\tfor fi: int in keys:\n+\t\tvar r := _face(o, w, fi, ids, elist, by.get(fi, []), made, cut)\n \t\tif r != \"\":\n \t\t\treturn U.fail(o, sel, r)\n-\t\tgone[fi] = true\n+\t# (the old faces out: quads keep their indices, the old n-gons sit after the quads now in w)\n+\tvar gone := {}\n+\tvar nq := ECO.face_count(w)\n+\tfor fi: int in keys:\n+\t\tgone[fi if fi < nq0 else nq + (fi - nq0)] = true\n \tU.remove_faces(w, gone)\n \tU.drop_dead_edges(w)\n \t# (the new selection: the cut's points)",
+      "added": 14,
+      "removed": 4,
+      "title": "static func _build",
+      "note": "+14 -4 lines."
+     },
+     {
+      "diff": "@@ -901,7 +590,7 @@ static func _build\n \t\t\t\tid = int(made.get(key, -1))\n \t\tif id >= 0 and not pts.has(id):\n \t\t\tpts.append(id)\n-\tif f0.size() == (w[\"f\"] as PackedInt32Array).size() and (w[\"p\"] as PackedVector3Array).size() == (o[\"p\"] as PackedVector3Array).size():\n+\tif ECO.rings(w) == ECO.rings(o) and (w[\"p\"] as PackedVector3Array).size() == (o[\"p\"] as PackedVector3Array).size():\n \t\treturn U.fail(o, sel, \"Knife: nothing to cut\")\n \treturn U.checked(w, {\"p\": pts, \"e\": [], \"f\": PackedInt32Array()}, o, sel, \"Knife\")\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _build",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -923,17 +612,20 @@ static func _add_pt\n \treturn id\n \n \n-## Face fi (of `o`) made into its quads in `w`: a grid when its opposite sides have as many points, else a corner turn's\n-## 3 quads. \"\" - done; else why not.\n-static func _face(o: Dictionary, w: Dictionary, fi: int, ids: Dictionary, elist: Dictionary, pins: Array, bends: Array,\n-\t\tmade: Dictionary, cut: Dictionary, general := false) -> String:\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\tvar c := f.slice(fi * 4, fi * 4 + 4)\n-\tvar spts: Array = []   # each side's points, corner s first, corner s + 1 last\n-\tvar sxs: Array = []    # their shares from corner s\n-\tfor s in 4:\n+## Face fi (of `o`) made into its new faces in `w`: its ring (corners and the new points on its sides) cut by its\n+## segments `segs` into regions (knife_fill.arrange) - each a face of as many corners as it has; no segments: the ring\n+## alone (a face beside the cut, with new corners). \"\" - done; else why not.\n+static func _face(o: Dictionary, w: Dictionary, fi: int, ids: Dictionary, elist: Dictionary, segs: Array, made: Dictionary,\n+\t\tcut: Dictionary) -> String:\n+\tvar c := ECO.ring(o, fi)\n+\tvar nc := c.size()\n+\tvar ring: Array = []   # [{uv, mask, pid}] counter-clockwise from corner 0\n+\tvar base: Array = []   # each corner's place in it\n+\tvar uvs := {}          # point -> its domain point on this face\n+\tvar mask := {}         # point -> the sides it's on (bits)\n+\tfor s in nc:\n \t\tvar a := c[s]\n-\t\tvar k := ECO.ekey(a, c[(s + 1) % 4])\n+\t\tvar k := ECO.ekey(a, c[(s + 1) % nc])\n \t\tvar l: PackedInt32Array = ids.get(k, PackedInt32Array([k.x, k.y]))\n \t\tvar xs: Array = [0.0]\n \t\txs.append_array(elist.get(k, []))",
+      "added": 13,
+      "removed": 10,
+      "title": "static func _add_pt",
+      "note": "+13 -10 lines."
+     },
+     {
+      "diff": "@@ -943,155 +635,116 @@ static func _face\n \t\t\tl.reverse()\n \t\t\txs = xs.map(func(x): return 1.0 - float(x))\n \t\t\txs.reverse()\n-\t\tspts.append(l)\n-\t\tsxs.append(xs)\n-\tvar cnt := [(spts[0] as PackedInt32Array).size() - 2, (spts[1] as PackedInt32Array).size() - 2,\n-\t\t(spts[2] as PackedInt32Array).size() - 2, (spts[3] as PackedInt32Array).size() - 2]\n-\tvar uv := {}     # point -> its (u, v) on this face\n-\tvar mask := {}   # point -> the sides it's on (bits)\n-\tfor s in 4:\n-\t\tvar l: PackedInt32Array = spts[s]\n-\t\tfor q in l.size():\n-\t\t\tuv[l[q]] = side_uv(s, float(sxs[s][q]))\n-\t\t\tmask[l[q]] = int(mask.get(l[q], 0)) | (1 << s)\n-\tvar quads: Array = []\n-\tif general:\n-\t\tvar pl := _plan_face(o, cut, fi, _sides(f, fi, elist))\n-\t\tif pl.has(\"error\") or not pl.has(\"quads\"):\n-\t\t\treturn \"Knife: refused - face %d: %s\" % [fi, pl.get(\"error\", \"its cut changed while it was laid out\")]\n-\t\tvar rid: Array = []\n-\t\tfor s in 4:\n-\t\t\tfor q in (spts[s] as PackedInt32Array).size() - 1:\n-\t\t\t\trid.append((spts[s] as PackedInt32Array)[q])\n-\t\tvar pid: Array = []\n-\t\tfor vd: Dictionary in pl[\"verts\"]:\n-\t\t\tif int(vd[\"ring\"]) >= 0:\n-\t\t\t\tpid.append(rid[int(vd[\"ring\"])])\n-\t\t\telse:\n-\t\t\t\tvar np := _add_pt(w, coons(o, fi, vd[\"uv\"]), c[0], c[0], 0.0)\n-\t\t\t\tuv[np] = vd[\"uv\"]\n-\t\t\t\tmask[np] = 0\n-\t\t\t\tif str(vd[\"key\"]) != \"\":\n-\t\t\t\t\tmade[str(vd[\"key\"])] = np\n-\t\t\t\tpid.append(np)\n-\t\tfor q: Array in pl[\"quads\"]:\n-\t\t\tquads.append([pid[q[0]], pid[q[1]], pid[q[2]], pid[q[3]]])\n-\telif cnt[0] == cnt[2] and cnt[1] == cnt[3]:\n-\t\tvar nu: int = cnt[0] + 1   # (quads along u)\n-\t\tvar nv: int = cnt[1] + 1\n-\t\tvar bot: PackedInt32Array = spts[0]\n-\t\tvar top: PackedInt32Array = (spts[2] as PackedInt32Array).duplicate()\n-\t\ttop.reverse()\n-\t\tvar lef: PackedInt32Array = (spts[3] as PackedInt32Array).duplicate()\n-\t\tlef.reverse()\n-\t\tvar rig: PackedInt32Array = spts[1]\n-\t\tvar G: Array = []   # [i][j] -> point\n-\t\tvar GUV: Array = []\n-\t\tfor i in nu + 1:\n-\t\t\tvar col: Array = []\n-\t\t\tcol.resize(nv + 1)\n-\t\t\tvar cuv: Array = []\n-\t\t\tcuv.resize(nv + 1)\n-\t\t\tG.append(col)\n-\t\t\tGUV.append(cuv)\n-\t\tfor i in nu + 1:\n-\t\t\tG[i][0] = bot[i]\n-\t\t\tGUV[i][0] = uv[bot[i]]\n-\t\t\tG[i][nv] = top[i]\n-\t\t\tGUV[i][nv] = uv[top[i]]\n-\t\tfor j in nv + 1:\n-\t\t\tG[0][j] = lef[j]\n-\t\t\tGUV[0][j] = uv[lef[j]]\n-\t\t\tG[nu][j] = rig[j]\n-\t\t\tGUV[nu][j] = uv[rig[j]]\n-\t\tfor i in range(1, nu):\n-\t\t\tfor j in range(1, nv):\n-\t\t\t\tvar ub: float = (GUV[i][0] as Vector2).x\n-\t\t\t\tvar ut: float = (GUV[i][nv] as Vector2).x\n-\t\t\t\tvar vl: float = (GUV[0][j] as Vector2).y\n-\t\t\t\tvar vr: float = (GUV[nu][j] as Vector2).y\n-\t\t\t\tvar den := 1.0 - (ut - ub) * (vr - vl)\n-\t\t\t\tvar u := (ub + (ut - ub) * vl) / den if absf(den) > 1e-6 else (ub + ut) * 0.5\n-\t\t\t\tvar v := vl + (vr - vl) * u\n-\t\t\t\tGUV[i][j] = Vector2(u, v)\n-\t\t# (an end inside the face: the grid's inner point nearest it moved onto it)\n-\t\tvar pinned := {}\n-\t\tfor pn: Array in pins:\n-\t\t\tvar bi := -1\n-\t\t\tvar bj := -1\n-\t\t\tvar bd := INF\n-\t\t\tfor i in range(1, nu):\n-\t\t\t\tfor j in range(1, nv):\n-\t\t\t\t\tvar d := (GUV[i][j] as Vector2).distance_to(pn[0])\n-\t\t\t\t\tif d < bd and not pinned.has(Vector2i(i, j)):\n-\t\t\t\t\t\tbd = d\n-\t\t\t\t\t\tbi = i\n-\t\t\t\t\t\tbj = j\n-\t\t\tif bi >= 0:\n-\t\t\t\tpinned[Vector2i(bi, bj)] = pn[2]\n-\t\t\t\tGUV[bi][bj] = pn[1]\n-\t\tfor i in range(1, nu):\n-\t\t\tfor j in range(1, nv):\n-\t\t\t\tvar q := _add_pt(w, coons(o, fi, GUV[i][j]), c[0], c[0], 0.0)\n-\t\t\t\tG[i][j] = q\n-\t\t\t\tuv[q] = GUV[i][j]\n-\t\t\t\tmask[q] = 0\n-\t\t\t\tif pinned.has(Vector2i(i, j)):\n-\t\t\t\t\tmade[pinned[Vector2i(i, j)]] = q\n-\t\tfor i in nu:\n-\t\t\tfor j in nv:\n-\t\t\t\tquads.append([G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]])\n+\t\tbase.append(ring.size())\n+\t\tfor q in l.size() - 1:\n+\t\t\tvar d := NG.dom_side(nc, s, float(xs[q]))\n+\t\t\tvar bits := (1 << s) | ((1 << ((s - 1 + nc) % nc)) if q == 0 else 0)\n+\t\t\tring.append({\"uv\": d, \"mask\": bits, \"pid\": l[q], \"share\": float(xs[q]), \"side\": s})\n+\t\t\tuvs[l[q]] = d\n+\t\t\tmask[l[q]] = bits\n+\tvar polys: Array = []   # [PackedInt32Array points]\n+\tvar inner_ids := {}\n+\tif segs.is_empty():\n+\t\tvar one := PackedInt32Array()\n+\t\tfor r: Dictionary in ring:\n+\t\t\tone.append(int(r[\"pid\"]))\n+\t\tpolys.append(one)\n \telse:\n-\t\tvar s := _corner(cnt)\n-\t\tif s < 0 or not pins.is_empty():\n-\t\t\treturn \"Knife: refused - face %d can't be made quads (%d, %d, %d, %d points on its sides)\" % [fi, cnt[0], cnt[1], cnt[2], cnt[3]]\n-\t\tvar a := c[s]\n-\t\tvar b := c[(s + 1) % 4]\n-\t\tvar cc := c[(s + 2) % 4]\n-\t\tvar d := c[(s + 3) % 4]\n-\t\tvar P: int = (spts[s] as PackedInt32Array)[1]\n-\t\tvar Q: int = (spts[(s + 1) % 4] as PackedInt32Array)[1]\n-\t\tvar mid: Vector2 = ((uv[P] as Vector2) + (uv[Q] as Vector2)) * 0.5\n-\t\tvar muv: Vector2 = mid + (mid - (CUV[(s + 1) % 4] as Vector2)) * 0.35\n-\t\tvar bkey := \"\"\n-\t\tvar bd := 0.35\n-\t\tfor bn: Array in bends:\n-\t\t\tvar dd := (bn[0] as Vector2).distance_to(mid)\n-\t\t\tif dd < bd:\n-\t\t\t\tbd = dd\n-\t\t\t\tmuv = bn[0]\n-\t\t\t\tbkey = bn[1]\n-\t\tmuv = muv.clamp(Vector2(0.02, 0.02), Vector2(0.98, 0.98))\n-\t\tvar M := _add_pt(w, coons(o, fi, muv), c[0], c[0], 0.0)\n-\t\tuv[M] = muv\n-\t\tmask[M] = 0\n-\t\tif bkey != \"\":\n-\t\t\tmade[bkey] = M\n-\t\tquads = [[P, b, Q, M], [a, P, M, d], [M, Q, cc, d]]\n-\t# (the quads in, the face's own data on each; the new edges inside it along its surface)\n-\tvar slot := (o[\"fm\"] as PackedInt32Array)[fi]\n+\t\tvar R := ring.size()\n+\t\tvar inner: Array = []\n+\t\tvar local := {}\n+\t\tvar pairs: Array = []\n+\t\tfor sg: Array in segs:\n+\t\t\tvar pair: Array = []\n+\t\t\tfor kk: String in [sg[1], sg[2]]:\n+\t\t\t\tvar nd: Dictionary = cut[\"nodes\"][kk]\n+\t\t\t\tvar id := -1\n+\t\t\t\tmatch str(nd[\"k\"]):\n+\t\t\t\t\t\"v\":\n+\t\t\t\t\t\tvar j := Array(c).find(int(nd[\"i\"]))\n+\t\t\t\t\t\tif j >= 0:\n+\t\t\t\t\t\t\tid = base[j]\n+\t\t\t\t\t\"e\":\n+\t\t\t\t\t\tvar k: Vector2i = nd[\"e\"]\n+\t\t\t\t\t\tvar s := _side_of(c, k)\n+\t\t\t\t\t\tif s >= 0:\n+\t\t\t\t\t\t\tvar x: float = nd[\"x\"]\n+\t\t\t\t\t\t\tvar xs := x if c[s] == k.x else 1.0 - x\n+\t\t\t\t\t\t\tvar bd := 1e9\n+\t\t\t\t\t\t\tfor r in R:\n+\t\t\t\t\t\t\t\tif int(ring[r][\"side\"]) == s and absf(float(ring[r][\"share\"]) - xs) < bd:\n+\t\t\t\t\t\t\t\t\tbd = absf(float(ring[r][\"share\"]) - xs)\n+\t\t\t\t\t\t\t\t\tid = r\n+\t\t\t\t\t\"i\":\n+\t\t\t\t\t\tif not local.has(kk):\n+\t\t\t\t\t\t\tlocal[kk] = R + inner.size()\n+\t\t\t\t\t\t\tinner.append({\"uv\": nd[\"uv\"], \"key\": kk})\n+\t\t\t\t\t\tid = local[kk]\n+\t\t\t\tif id < 0:\n+\t\t\t\t\treturn \"Knife: refused - face %d: a cut point isn't on the face\" % fi\n+\t\t\t\tpair.append(id)\n+\t\t\tpairs.append(pair)\n+\t\tvar ar := FILL.arrange(ring, inner, pairs)\n+\t\tif ar.has(\"error\"):\n+\t\t\treturn \"Knife: refused - face %d: %s\" % [fi, ar[\"error\"]]\n+\t\tvar V: Array = ar[\"V\"]\n+\t\tvar vkeys: Array = ar[\"keys\"]\n+\t\tvar pid := {}\n+\t\tfor v in V.size():\n+\t\t\tif v < R:\n+\t\t\t\tpid[v] = int(ring[v][\"pid\"])\n+\t\tfor poly: Array in ar[\"regions\"]:\n+\t\t\tvar one := PackedInt32Array()\n+\t\t\tfor v: int in poly:\n+\t\t\t\tif not pid.has(v):\n+\t\t\t\t\tvar np := _add_pt(w, coons(o, fi, V[v]), c[0], c[0], 0.0)\n+\t\t\t\t\tpid[v] = np\n+\t\t\t\t\tuvs[np] = V[v]\n+\t\t\t\t\tmask[np] = 0\n+\t\t\t\t\tinner_ids[np] = true\n+\t\t\t\t\tif str(vkeys[v]) != \"\":\n+\t\t\t\t\t\tmade[str(vkeys[v])] = np\n+\t\t\t\tvar q: int = pid[v]\n+\t\t\t\tif one.is_empty() or (one[one.size() - 1] != q and one[0] != q):\n+\t\t\t\t\tone.append(q)\n+\t\t\tif one.size() >= 3:\n+\t\t\t\tpolys.append(one)\n+\t# (the faces in, the face's own data on each; the new edges inside it along its surface)\n+\tvar slot := ECO.face_slot(o, fi)\n \tvar fuv: Variant = o.get(\"fuv\")\n-\tfor qd: Array in quads:\n-\t\tvar nf := ECO.add_face(w, qd[0], qd[1], qd[2], qd[3], slot)\n-\t\tK._copy_fa(w, fi, nf)\n-\t\tif fuv is PackedFloat32Array and (fuv as PackedFloat32Array).size() >= fi * 8 + 8:\n-\t\t\tvar src: PackedFloat32Array = fuv\n-\t\t\tvar cuv := [Vector2(src[fi * 8], src[fi * 8 + 1]), Vector2(src[fi * 8 + 2], src[fi * 8 + 3]),\n-\t\t\t\tVector2(src[fi * 8 + 4], src[fi * 8 + 5]), Vector2(src[fi * 8 + 6], src[fi * 8 + 7])]\n-\t\t\tvar dst: PackedFloat32Array = w[\"fuv\"]\n-\t\t\tfor q in 4:\n-\t\t\t\tvar t: Vector2 = uv[qd[q]]\n-\t\t\t\tvar m: Vector2 = cuv[0] * ((1.0 - t.x) * (1.0 - t.y)) + cuv[1] * (t.x * (1.0 - t.y)) + cuv[2] * (t.x * t.y) + cuv[3] * ((1.0 - t.x) * t.y)\n-\t\t\t\tdst[nf * 8 + q * 2] = m.x\n-\t\t\t\tdst[nf * 8 + q * 2 + 1] = m.y\n-\t\t\tw[\"fuv\"] = dst\n-\t\tfor q in 4:\n-\t\t\tvar x: int = qd[q]\n-\t\t\tvar y: int = qd[(q + 1) % 4]\n-\t\t\tif int(mask[x]) & int(mask[y]):\n+\tvar quad := fi < ECO.face_count(o)\n+\tfor one: PackedInt32Array in polys:\n+\t\tvar nf := ECO.add_poly(w, one, slot)\n+\t\tif one.size() == 4 and quad:\n+\t\t\tK._copy_fa(w, fi, nf)\n+\t\t\tif fuv is PackedFloat32Array and (fuv as PackedFloat32Array).size() >= fi * 8 + 8:\n+\t\t\t\tvar src: PackedFloat32Array = fuv\n+\t\t\t\tvar cuv := [Vector2(src[fi * 8], src[fi * 8 + 1]), Vector2(src[fi * 8 + 2], src[fi * 8 + 3]),\n+\t\t\t\t\tVector2(src[fi * 8 + 4], src[fi * 8 + 5]), Vector2(src[fi * 8 + 6], src[fi * 8 + 7])]\n+\t\t\t\tvar dst: PackedFloat32Array = w[\"fuv\"]\n+\t\t\t\tfor q in 4:\n+\t\t\t\t\tvar t: Vector2 = uvs[one[q]]\n+\t\t\t\t\tvar m: Vector2 = cuv[0] * ((1.0 - t.x) * (1.0 - t.y)) + cuv[1] * (t.x * (1.0 - t.y)) + cuv[2] * (t.x * t.y) + cuv[3] * ((1.0 - t.x) * t.y)\n+\t\t\t\t\tdst[nf * 8 + q * 2] = m.x\n+\t\t\t\t\tdst[nf * 8 + q * 2 + 1] = m.y\n+\t\t\t\tw[\"fuv\"] = dst\n+\t\tfor q in one.size():\n+\t\t\tvar x: int = one[q]\n+\t\t\tvar y: int = one[(q + 1) % one.size()]\n+\t\t\tif int(mask.get(x, 0)) & int(mask.get(y, 0)):\n \t\t\t\tcontinue   # (on the face's side: the split edge, its shape kept)\n-\t\t\t_inner_edge(o, w, fi, x, y, uv[x], uv[y])\n+\t\t\tif ECO.ekey(x, y) in (w[\"e\"] as Dictionary):\n+\t\t\t\tcontinue   # (made already from the region on its other side)\n+\t\t\t_inner_edge(o, w, fi, x, y, uvs[x], uvs[y])\n \treturn \"\"\n+\n+\n+## Which side of ring `c` edge k is (-1: none).\n+static func _side_of(c: PackedInt32Array, k: Vector2i) -> int:\n+\tfor s in c.size():\n+\t\tif ECO.ekey(c[s], c[(s + 1) % c.size()]) == k:\n+\t\t\treturn s\n+\treturn -1\n \n \n ## The new edge x - y inside face fi along its surface: a curve through the patch's points at its thirds (a line when",
+      "added": 106,
+      "removed": 145,
+      "title": "static func _face",
+      "note": "+106 -145 lines."
+     }
+    ],
+    "added": 190,
+    "removed": 537
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/knife_fill.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -14,6 +14,8 @@ ## left, one on the face's side \n ## left, one on the face's side (the caller adds it and the knife's evening-up carries it to the neighbour face: no\n ## T-junction). Every even region of 6 or more: a fan of quads round a centre point inside, else an inset ring of quads\n ## and the same again inside it. Never a triangle, a 5-corner face or a zero-area quad. No class_name (loaded by path).\n+## Since 2026-12-14 the knife (knife.gd) uses only arrange() - the regions as they come, kept as triangles / quads /\n+## n-gons (the user: \"i want the knife to be able to make triangles and ngons\"); plan() (into quads) stays for reuse.\n \n \n static func _cross2(a: Vector2, b: Vector2) -> float:",
+      "added": 2,
+      "removed": 0,
+      "title": "## left, one on the face's side",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -200,7 +202,12 @@ static func _bridge\n \treturn false\n \n \n-static func plan(ring: Array, inner: Array, segs: Array) -> Dictionary:\n+## The face's patch cut by the segments into regions (the knife since 2026-12-14 keeps them as faces: triangles, quads,\n+## n-gons): the segments split where they cross, what's not joined to the boundary bridged to it, the regions read off.\n+## ring entries may carry `mask` (bits: the face's sides the point is on - else a unit square's sides are worked out from\n+## its uv). {error} or {V: [uv...] (ring first, inner next, crossings last), keys: [inner's key or \"\"...], R: ring size,\n+## regions: [[vertex numbers, counter-clockwise]...]}.\n+static func arrange(ring: Array, inner: Array, segs: Array) -> Dictionary:\n \tvar V: Array = []\n \tvar keys: Array = []\n \tfor r in ring:",
+      "added": 6,
+      "removed": 1,
+      "title": "static func _bridge",
+      "note": "+6 -1 lines."
+     },
+     {
+      "diff": "@@ -215,7 +222,7 @@ static func arrange\n \tfor sg in segs:\n \t\tvar a: int = sg[0]\n \t\tvar b: int = sg[1]\n-\t\tif a == b or (a < R and b < R and _same_side(V[a], V[b])):\n+\t\tif a == b or (a < R and b < R and (int(ring[a][\"mask\"]) & int(ring[b][\"mask\"]) != 0 if ring[a].has(\"mask\") and ring[b].has(\"mask\") else _same_side(V[a], V[b]))):\n \t\t\tcontinue\n \t\tif seen.has(_ek(a, b)):\n \t\t\tcontinue",
+      "added": 1,
+      "removed": 1,
+      "title": "static func arrange",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -349,6 +356,17 @@ static func arrange\n \t\t\t\tbreak\n \t\tif not bridged:\n \t\t\tbreak\n+\treturn {\"V\": V, \"keys\": keys, \"R\": R, \"regions\": regions}\n+\n+\n+static func plan(ring: Array, inner: Array, segs: Array) -> Dictionary:\n+\tvar ar := arrange(ring, inner, segs)\n+\tif ar.has(\"error\"):\n+\t\treturn ar\n+\tvar V: Array = ar[\"V\"]\n+\tvar keys: Array = ar[\"keys\"]\n+\tvar R: int = ar[\"R\"]\n+\tvar regions: Array = ar[\"regions\"]\n \tvar emap := {}\n \tfor ri in regions.size():\n \t\tvar poly: Array = regions[ri]",
+      "added": 11,
+      "removed": 0,
+      "title": "static func arrange",
+      "note": "+11 -0 lines."
+     }
+    ],
+    "added": 20,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/op_util.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -3,7 +3,9 @@ ## function on plain data: `run\n ## function on plain data: `run(o, sel, args) -> {o: a new ECO, sel: the new selection, error: \"\"}` - the object given\n ## is never changed (a deep copy is worked on), a refusal gives the object back as it was with `error` saying why.\n ## A selection: {p: PackedInt32Array points, e: Array of Vector2i(min, max) edges, f: PackedInt32Array faces}.\n-## Every op keeps every face a quad: its result passes ECO.validate or the op is refused.\n+## Every op keeps every face a quad: its result passes ECO.validate or the op is refused - but for the knife's triangles\n+## and n-gons (ECO ng / ngc / ngm, 2026-12-14): a face index past ECO.face_count is an n-gon (quads first); the quad ops\n+## leave n-gons alone (faces_of / quad_faces give them only quads), delete, separate and join carry them.\n ## No class name (live reload): `const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")`.\n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")",
+      "added": 3,
+      "removed": 1,
+      "title": "## function on plain data: `run",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -49,7 +51,7 @@ static func clean_sel\n static func clean_sel(o: Dictionary, sel: Dictionary) -> Dictionary:\n \tvar s := sel_of(sel)\n \tvar np := (o[\"p\"] as PackedVector3Array).size()\n-\tvar nf := ECO.face_count(o)\n+\tvar nf := ECO.all_faces(o)\n \tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n \tvar p := PackedInt32Array()\n \tfor i in s[\"p\"]:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func clean_sel",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -70,7 +72,7 @@ static func faces_of\n static func faces_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:\n \tvar s := sel_of(sel)\n \tif not (s[\"f\"] as PackedInt32Array).is_empty():\n-\t\treturn s[\"f\"]\n+\t\treturn quad_faces(o, s[\"f\"])\n \tvar out := PackedInt32Array()\n \tvar pts := {}\n \tfor i in s[\"p\"]:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func faces_of",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -83,6 +85,45 @@ static func faces_of\n \tvar f: PackedInt32Array = o[\"f\"]\n \tfor fi in f.size() / 4:\n \t\tif pts.has(f[fi * 4]) and pts.has(f[fi * 4 + 1]) and pts.has(f[fi * 4 + 2]) and pts.has(f[fi * 4 + 3]):\n+\t\t\tout.append(fi)\n+\treturn out\n+\n+\n+## Of `faces`, the quads only (an n-gon - a face index from ECO.face_count on - left out: the quad ops' faces).\n+static func quad_faces(o: Dictionary, faces: PackedInt32Array) -> PackedInt32Array:\n+\tvar nq := ECO.face_count(o)\n+\tvar out := PackedInt32Array()\n+\tfor fi in faces:\n+\t\tif fi >= 0 and fi < nq:\n+\t\t\tout.append(fi)\n+\treturn out\n+\n+\n+## Like faces_of, n-gons included (whose every corner is selected) - what delete and separate take.\n+static func any_faces_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:\n+\tvar s := sel_of(sel)\n+\tvar nall := ECO.all_faces(o)\n+\tif not (s[\"f\"] as PackedInt32Array).is_empty():\n+\t\tvar out0 := PackedInt32Array()\n+\t\tfor fi in s[\"f\"]:\n+\t\t\tif fi >= 0 and fi < nall:\n+\t\t\t\tout0.append(fi)\n+\t\treturn out0\n+\tvar pts := {}\n+\tfor i in s[\"p\"]:\n+\t\tpts[i] = true\n+\tfor k: Vector2i in s[\"e\"]:\n+\t\tpts[k.x] = true\n+\t\tpts[k.y] = true\n+\tvar out := PackedInt32Array()\n+\tif pts.is_empty():\n+\t\treturn out\n+\tvar all := ECO.rings(o)\n+\tfor fi in all.size():\n+\t\tvar every := true\n+\t\tfor q in (all[fi] as PackedInt32Array):\n+\t\t\tevery = every and pts.has(q)\n+\t\tif every:\n \t\t\tout.append(fi)\n \treturn out\n ",
+      "added": 39,
+      "removed": 0,
+      "title": "static func faces_of",
+      "note": "+39 -0 lines."
+     },
+     {
+      "diff": "@@ -120,10 +161,11 @@ static func edges_touched\n \t\tfor k: Vector2i in ef:\n \t\t\tif pts.has(k.x) and pts.has(k.y):\n \t\t\t\tseen[k] = true\n-\tvar f: PackedInt32Array = o[\"f\"]\n+\tvar nall := ECO.all_faces(o)\n \tfor fi in s[\"f\"]:\n-\t\tfor c in 4:\n-\t\t\tseen[ECO.ekey(f[fi * 4 + c], f[fi * 4 + (c + 1) % 4])] = true\n+\t\tif fi >= 0 and fi < nall:\n+\t\t\tfor k in ECO.face_edges(o, fi):\n+\t\t\t\tseen[k] = true\n \treturn seen.keys()\n \n ",
+      "added": 4,
+      "removed": 3,
+      "title": "static func edges_touched",
+      "note": "+4 -3 lines."
+     },
+     {
+      "diff": "@@ -136,10 +178,11 @@ static func points_of\n \tfor k: Vector2i in s[\"e\"]:\n \t\tseen[k.x] = true\n \t\tseen[k.y] = true\n-\tvar f: PackedInt32Array = o[\"f\"]\n+\tvar nall := ECO.all_faces(o)\n \tfor fi in s[\"f\"]:\n-\t\tfor c in 4:\n-\t\t\tseen[f[fi * 4 + c]] = true\n+\t\tif fi >= 0 and fi < nall:\n+\t\t\tfor q in ECO.ring(o, fi):\n+\t\t\t\tseen[q] = true\n \tvar out := PackedInt32Array()\n \tfor i in seen:\n \t\tout.append(int(i))",
+      "added": 4,
+      "removed": 3,
+      "title": "static func points_of",
+      "note": "+4 -3 lines."
+     },
+     {
+      "diff": "@@ -164,13 +207,22 @@ # --- geometry ---------------------------------------------\n \n ## Face `fi`'s normal (Newell; not normalised: its length twice the cage quad's area).\n static func normal(o: Dictionary, fi: int) -> Vector3:\n-\treturn K._newell_of(o, fi)\n+\tif fi < ECO.face_count(o):\n+\t\treturn K._newell_of(o, fi)\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tvar pts: Array = []\n+\tfor q in ECO.ring(o, fi):\n+\t\tpts.append(p[q])\n+\treturn K._newell(pts)\n \n \n static func centre(o: Dictionary, fi: int) -> Vector3:\n \tvar p: PackedVector3Array = o[\"p\"]\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\treturn (p[f[fi * 4]] + p[f[fi * 4 + 1]] + p[f[fi * 4 + 2]] + p[f[fi * 4 + 3]]) * 0.25\n+\tvar c := ECO.ring(o, fi)\n+\tvar s := Vector3.ZERO\n+\tfor q in c:\n+\t\ts += p[q]\n+\treturn s / maxf(c.size(), 1)\n \n \n ## Faces joined by edges grouped: [[face...]...].",
+      "added": 12,
+      "removed": 3,
+      "title": "# --- geometry ---------------------------------------------",
+      "note": "+12 -3 lines."
+     },
+     {
+      "diff": "@@ -237,16 +289,34 @@ static func remove_faces\n \t\to[\"fa\"] = nfa\n \tif has_uv:\n \t\to[\"fuv\"] = nfu\n+\t# (the n-gons: face indices nf.. - kept ones after the kept quads)\n+\tvar gs := ECO.ngons(o)\n+\tif not gs.is_empty():\n+\t\tvar ng := PackedInt32Array()\n+\t\tvar ngc := PackedInt32Array()\n+\t\tvar ngm := PackedInt32Array()\n+\t\tvar old_m: PackedInt32Array = o[\"ngm\"]\n+\t\tvar nq2 := nfm.size()\n+\t\tfor g in gs.size():\n+\t\t\tmap.append(-1)\n+\t\t\tif gone.has(nf + g):\n+\t\t\t\tcontinue\n+\t\t\tmap[nf + g] = nq2 + ngc.size()\n+\t\t\tng.append_array(gs[g])\n+\t\t\tngc.append((gs[g] as PackedInt32Array).size())\n+\t\t\tngm.append(old_m[g])\n+\t\to[\"ng\"] = ng\n+\t\to[\"ngc\"] = ngc\n+\t\to[\"ngm\"] = ngm\n \treturn map\n \n \n ## Edge records on pairs no face has any more dropped.\n static func drop_dead_edges(o: Dictionary) -> void:\n \tvar live := {}\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\tfor fi in f.size() / 4:\n-\t\tfor s in 4:\n-\t\t\tlive[ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])] = true\n+\tfor c: PackedInt32Array in ECO.rings(o):\n+\t\tfor s in c.size():\n+\t\t\tlive[ECO.ekey(c[s], c[(s + 1) % c.size()])] = true\n \tvar e: Dictionary = o[\"e\"]\n \tfor k in e.keys():\n \t\tif not live.has(k):",
+      "added": 22,
+      "removed": 4,
+      "title": "static func remove_faces",
+      "note": "+22 -4 lines."
+     },
+     {
+      "diff": "@@ -259,6 +329,8 @@ static func compact\n \tvar used := PackedByteArray()\n \tused.resize(np)\n \tfor i in (o[\"f\"] as PackedInt32Array):\n+\t\tused[i] = 1\n+\tfor i in (o.get(\"ng\", PackedInt32Array()) as PackedInt32Array):\n \t\tused[i] = 1\n \tvar map := PackedInt32Array()\n \tmap.resize(np)",
+      "added": 2,
+      "removed": 0,
+      "title": "static func compact",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -301,6 +373,12 @@ static func merge_points\n \t\tif to.has(f[i]):\n \t\t\tf[i] = to[f[i]]\n \to[\"f\"] = f\n+\tif o.get(\"ng\") is PackedInt32Array:\n+\t\tvar g: PackedInt32Array = o[\"ng\"]\n+\t\tfor i in g.size():\n+\t\t\tif to.has(g[i]):\n+\t\t\t\tg[i] = to[g[i]]\n+\t\to[\"ng\"] = g\n \tvar e: Dictionary = o[\"e\"]\n \tvar ne := {}\n \tfor k: Vector2i in e:",
+      "added": 6,
+      "removed": 0,
+      "title": "static func merge_points",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -329,14 +407,15 @@ static func ring\n static func ring(o: Dictionary, e: Vector2i) -> Dictionary:\n \tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n \tvar f: PackedInt32Array = o[\"f\"]\n+\tvar nq := ECO.face_count(o)\n \tvar dir := {ECO.ekey(e.x, e.y): e}\n \tvar faces := {}\n \tvar queue := [e]\n \twhile not queue.is_empty():\n \t\tvar x: Vector2i = queue.pop_back()\n \t\tfor fi in (ef.get(ECO.ekey(x.x, x.y), PackedInt32Array()) as PackedInt32Array):\n-\t\t\tif faces.has(fi):\n-\t\t\t\tcontinue\n+\t\t\tif faces.has(fi) or fi >= nq:\n+\t\t\t\tcontinue   # (an n-gon: the ring stops there)\n \t\t\tvar s := K._side_of(f, fi, x.x, x.y)\n \t\t\tif s < 0:\n \t\t\t\tcontinue",
+      "added": 3,
+      "removed": 2,
+      "title": "static func ring",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -417,7 +496,35 @@ static func cut_ring\n \t\tfor i in range(1, n + 1):\n \t\t\tvar nf := ECO.add_face(o, A[i], A[i + 1], D[i + 1], D[i], slot)\n \t\t\tK._copy_fa(o, fi, nf)\n+\tngon_split_edges(o, pts)   # (an n-gon on a cut edge gains the new points as corners: no T-junction)\n \treturn {\"pts\": pts, \"dir\": dir, \"faces\": faces}\n+\n+\n+## Every n-gon with a side in `pts` ({edge key: PackedInt32Array - its points end to end, either way}) given those\n+## points as corners along that side.\n+static func ngon_split_edges(o: Dictionary, pts: Dictionary) -> void:\n+\tvar gs := ECO.ngons(o)\n+\tif gs.is_empty() or pts.is_empty():\n+\t\treturn\n+\tvar ng := PackedInt32Array()\n+\tvar ngc := PackedInt32Array()\n+\tfor c: PackedInt32Array in gs:\n+\t\tvar r := PackedInt32Array()\n+\t\tfor i in c.size():\n+\t\t\tvar a := c[i]\n+\t\t\tvar b := c[(i + 1) % c.size()]\n+\t\t\tr.append(a)\n+\t\t\tvar k := ECO.ekey(a, b)\n+\t\t\tif pts.has(k):\n+\t\t\t\tvar l: PackedInt32Array = (pts[k] as PackedInt32Array).duplicate()\n+\t\t\t\tif l[0] != a:\n+\t\t\t\t\tl.reverse()\n+\t\t\t\tfor j in range(1, l.size() - 1):\n+\t\t\t\t\tr.append(l[j])\n+\t\tng.append_array(r)\n+\t\tngc.append(r.size())\n+\to[\"ng\"] = ng\n+\to[\"ngc\"] = ngc\n \n \n ## The edge loop through edge a -> b: {pts: PackedInt32Array in order, closed: bool} - walked with ECO.loop_next both",
+      "added": 28,
+      "removed": 0,
+      "title": "static func cut_ring",
+      "note": "+28 -0 lines."
+     }
+    ],
+    "added": 125,
+    "removed": 18
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/separate.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,6 +1,6 @@ \n extends RefCounted\n ## Separate (P - Blender's \"Separate selection\"): the selected faces - or, picking vertices or edges, every face whose four\n-## corners are all picked - taken out of the object into an object of their own. Both keep the faces' materials, paint\n+## corners are all picked - taken out of the object into an object of their own (the knife's triangles and n-gons too). Both keep the faces' materials, paint\n ## and edge shapes; points and edge records a side no longer uses go. Refused when nothing would be left behind, and on a\n ## positive or negative object when either side would be left open (a boolean operand must stay closed).\n ##   run(o, sel, {}) -> {o (what stays), part (the new object's ECO, no id yet), sel, error}",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 1,6",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -10,10 +10,10 @@ ##   run\n \n \n static func run(o: Dictionary, sel: Dictionary, _args := {}) -> Dictionary:\n-\tvar faces := U.faces_of(o, sel)\n+\tvar faces := U.any_faces_of(o, sel)\n \tif faces.is_empty():\n \t\treturn U.fail(o, sel, \"select faces (or the vertices / edges all round them) first\")\n-\tvar nf := ECO.face_count(o)\n+\tvar nf := ECO.all_faces(o)\n \tif faces.size() >= nf:\n \t\treturn U.fail(o, sel, \"everything is selected - nothing would be left (that's the whole object)\")\n \tvar take := {}",
+      "added": 2,
+      "removed": 2,
+      "title": "##   run",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 3
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_base.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -98,7 +98,7 @@ static func is_layer\n \n ## Are ECOs `a` and `b` the same shape (points, faces, edges, materials, mirror)?\n static func same_eco(a: Dictionary, b: Dictionary) -> bool:\n-\tfor k in [\"p\", \"f\", \"e\", \"fm\", \"mirror\", \"mats\"]:\n+\tfor k in [\"p\", \"f\", \"e\", \"fm\", \"mirror\", \"mats\", \"ng\", \"ngm\"]:\n \t\tif a.get(k) != b.get(k):\n \t\t\treturn false\n \treturn true",
+      "added": 1,
+      "removed": 1,
+      "title": "static func is_layer",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -979,10 +979,15 @@ # \n # (snapped onto a vertex, an edge's middle, anywhere along an edge, a face's middle; Ctrl: where it's clicked), the cut\n # to come drawn on to the mouse, Backspace takes the last point back, Enter / Space (or a double-click) cuts, a right\n # click / Esc stops. In every select mode. The cut: ops/knife.gd, one undo step. Since 2026-12-12 it draws ANY shape\n-# (the user: \"the knife tools restrictions are lifted now it can draw triangles and ngons\") and stores it as quads (the\n-# golden rule): a click on the first placed point again (3 points or more) closes the path - a triangle, any n-gon, the\n-# meta's \"closed\" - then Enter / Space / a double-click cuts; paths may cross themselves and points may lie inside faces,\n-# on edges, on vertices, across several faces; Backspace opens a closed path again.\n+# (the user: \"the knife tools restrictions are lifted now it can draw triangles and ngons\"): a click on the first placed\n+# point again (3 points or more) closes the path - a triangle, any n-gon, the meta's \"closed\" - then Enter / Space / a\n+# double-click cuts; paths may cross themselves and points may lie inside faces, on edges, on vertices, across several\n+# faces; Backspace opens a closed path again. Since 2026-12-14 it cuts as Blender's knife does (the user: \"Knife tool\n+# appears that is not working correctly and is still limited by the only quads rule, so it tries to generate quads, as i\n+# said previously i want the knife to be able to make triangles and ngons\" - the quads-only rule's one exception): only\n+# the faces the path crosses are split, each into the faces the cut makes there - triangles, quads, n-gons (ECO ng /\n+# ngc / ngm) - and a face beside it just gains the new points on its sides as corners; nothing is evened up or carried\n+# round a ring. Points can be placed on the triangles and n-gons too (each one's patch: ec_ngon.gd).\n # Its state: the meta \"knife\" (the pointer a knife meanwhile - MeshEditor.knife_cursor): {through, node, clicks:\n # [{node, spec, pos (object space), eye (object space), kind}], snap (knife_point's under the mouse), mouse}.\n ",
+      "added": 9,
+      "removed": 4,
+      "title": "#",
+      "note": "+9 -4 lines."
+     },
+     {
+      "diff": "@@ -1052,8 +1057,8 @@ func knife_confirm\n \t\treturn\n \tvar no: Dictionary = r[\"o\"]\n \tapply_eco(n, no, \"Knife\", r.get(\"sel\"))\n-\ted._say(\"Knife: %d new vertices, %d faces (%d before) - all quads.\" % [(no[\"p\"] as PackedVector3Array).size() - (o[\"p\"] as PackedVector3Array).size(),\n-\t\tECO.face_count(no), ECO.face_count(o)])\n+\ted._say(\"Knife: %d new vertices, %d faces (%d before; %d triangles / n-gons).\" % [(no[\"p\"] as PackedVector3Array).size() - (o[\"p\"] as PackedVector3Array).size(),\n+\t\tECO.all_faces(no), ECO.all_faces(o), ECO.ngon_count(no)])\n \n \n ## The knife's keys: Esc stops, Enter / Space cut, Backspace takes a point back, K / Shift+K: through off / on. True: taken.",
+      "added": 2,
+      "removed": 2,
+      "title": "func knife_confirm",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 11,
+    "removed": 6
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_pick.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -157,10 +157,13 @@ static func _faces_within\n \tvar on := {}\n \tfor i in pts:\n \t\ton[i] = true\n-\tvar f: PackedInt32Array = o[\"f\"]\n \tvar out := PackedInt32Array()\n-\tfor fi in f.size() / 4:\n-\t\tif on.has(f[fi * 4]) and on.has(f[fi * 4 + 1]) and on.has(f[fi * 4 + 2]) and on.has(f[fi * 4 + 3]):\n+\tvar all := ECO.rings(o)   # (quads, then the knife's triangles and n-gons)\n+\tfor fi in all.size():\n+\t\tvar every := true\n+\t\tfor q in (all[fi] as PackedInt32Array):\n+\t\t\tevery = every and on.has(q)\n+\t\tif every:\n \t\t\tout.append(fi)\n \treturn out\n ",
+      "added": 6,
+      "removed": 3,
+      "title": "static func _faces_within",
+      "note": "+6 -3 lines."
+     },
+     {
+      "diff": "@@ -259,21 +262,24 @@ ## The faces of `n` turned towards the camera \n ## The faces of `n` turned towards the camera ({face: true}) - what's behind them isn't picked.\n func _facing(n: Node3D, wp: PackedVector3Array) -> Dictionary:\n \tvar o := eco_of(n)\n-\tvar f: PackedInt32Array = o[\"f\"]\n \tvar cam: Camera3D = ed.view.cam\n \tvar eye := cam.global_position\n \tvar out := {}\n \tvar xray := _xray()   # (the viewport's wireframe mode: no surfaces - every face seen, its back too)\n-\tfor fi in f.size() / 4:\n+\tvar all := ECO.rings(o)   # (quads, then the knife's triangles and n-gons)\n+\tfor fi in all.size():\n \t\tif xray:\n \t\t\tout[fi] = true\n \t\t\tcontinue\n-\t\tvar a := wp[f[fi * 4]]\n-\t\tvar b := wp[f[fi * 4 + 1]]\n-\t\tvar c := wp[f[fi * 4 + 2]]\n-\t\tvar d := wp[f[fi * 4 + 3]]\n-\t\tvar nn := (c - a).cross(d - b)\n-\t\tvar mid := (a + b + c + d) * 0.25\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tvar nn := Vector3.ZERO   # (Newell's normal)\n+\t\tvar mid := Vector3.ZERO\n+\t\tfor j in c.size():\n+\t\t\tvar a := wp[c[j]]\n+\t\t\tvar b := wp[c[(j + 1) % c.size()]]\n+\t\t\tnn += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))\n+\t\t\tmid += a\n+\t\tmid /= c.size()\n \t\tvar to := (eye - mid) if not cam.projection == Camera3D.PROJECTION_ORTHOGONAL else cam.global_basis.z\n \t\tif nn.dot(to) > 0.0:\n \t\t\tout[fi] = true",
+      "added": 11,
+      "removed": 8,
+      "title": "## The faces of `n` turned towards the camera",
+      "note": "+11 -8 lines."
+     },
+     {
+      "diff": "@@ -308,6 +314,13 @@ static func face_grid\n \treturn rows\n \n \n+## Face `fi`'s grids over its patch: a quad's one (face_grid), an n-gon's one a sub-quad round its centre (ec_ngon.gd).\n+static func face_grids(o: Dictionary, fi: int, t: Transform3D, n := 6) -> Array:\n+\tif fi < ECO.face_count(o):\n+\t\treturn [face_grid(o, fi, t, n)]\n+\treturn load(\"res://scripts/world/ecurve/ec_ngon.gd\").grids(o, ECO.ring(o, fi), t, n)\n+\n+\n ## Edge a-b of `o` as world points along it (SAMPLES + 1; a straight one: its two ends).\n static func edge_world(o: Dictionary, a: int, b: int, t: Transform3D) -> PackedVector3Array:\n \tvar p: PackedVector3Array = o[\"p\"]",
+      "added": 7,
+      "removed": 0,
+      "title": "static func face_grid",
+      "note": "+7 -0 lines."
+     },
+     {
+      "diff": "@@ -335,11 +348,10 @@ func edit_hit\n \t\tvar o := eco_of(n)\n \t\tvar wp := world_points(n)\n \t\tvar facing := _facing(n, wp)\n-\t\tvar f: PackedInt32Array = o[\"f\"]\n \t\tvar seen := {}   # (points / edges on a face turned to us)\n \t\tfor fi in facing:\n-\t\t\tfor j in 4:\n-\t\t\t\tseen[f[fi * 4 + j]] = true\n+\t\t\tfor q in ECO.ring(o, fi):\n+\t\t\t\tseen[q] = true\n \t\tif kind == 0 or kind == 3:\n \t\t\tfor i in wp.size():\n \t\t\t\tif view.behind(wp[i]) or (not facing.is_empty() and not seen.has(i)):",
+      "added": 2,
+      "removed": 3,
+      "title": "func edit_hit",
+      "note": "+2 -3 lines."
+     },
+     {
+      "diff": "@@ -372,26 +384,29 @@ func edit_hit\n \t\t\tvar eye: Vector3 = view.cam.global_position\n \t\t\tvar others: Array = occ.filter(func(e: Array) -> bool: return e[0] != n)   # (its own surface: the nearest face wins below)\n \t\t\tvar xf := n.global_transform\n-\t\t\tfor fi in f.size() / 4:\n+\t\t\tfor fi in ECO.all_faces(o):\n \t\t\t\tif not facing.is_empty() and not facing.has(fi):\n \t\t\t\t\tcontinue\n \t\t\t\t# (the face as drawn: the grid over its curved patch - a click in any of its little triangles; its middle the\n-\t\t\t\t# patch's own: a quarter of a 4-arc ring has its corners' middle inside the jar - never picked, 2026-12-12)\n-\t\t\t\tvar gr := face_grid(o, fi, xf, 4)\n+\t\t\t\t# patch's own: a quarter of a 4-arc ring has its corners' middle inside the jar - never picked, 2026-12-12;\n+\t\t\t\t# an n-gon: a grid for each of its sub-quads, its middle their shared corner)\n+\t\t\t\tvar grs := face_grids(o, fi, xf, 4)\n \t\t\t\tvar ok := true\n \t\t\t\tvar inside := false\n-\t\t\t\tvar sg: Array = []\n-\t\t\t\tfor row: PackedVector3Array in gr:\n-\t\t\t\t\tvar r2 := PackedVector2Array()\n-\t\t\t\t\tfor w in row:\n-\t\t\t\t\t\tif view.behind(w):\n-\t\t\t\t\t\t\tok = false\n+\t\t\t\tfor gr: Array in grs:\n+\t\t\t\t\tvar sg: Array = []\n+\t\t\t\t\tfor row: PackedVector3Array in gr:\n+\t\t\t\t\t\tvar r2 := PackedVector2Array()\n+\t\t\t\t\t\tfor w in row:\n+\t\t\t\t\t\t\tif view.behind(w):\n+\t\t\t\t\t\t\t\tok = false\n+\t\t\t\t\t\t\t\tbreak\n+\t\t\t\t\t\t\tr2.append(view.project(w))\n+\t\t\t\t\t\tif not ok:\n \t\t\t\t\t\t\tbreak\n-\t\t\t\t\t\tr2.append(view.project(w))\n+\t\t\t\t\t\tsg.append(r2)\n \t\t\t\t\tif not ok:\n \t\t\t\t\t\tbreak\n-\t\t\t\t\tsg.append(r2)\n-\t\t\t\tif ok:\n \t\t\t\t\tfor vi in sg.size() - 1:\n \t\t\t\t\t\tfor ui in (sg[0] as PackedVector2Array).size() - 1:\n \t\t\t\t\t\t\tvar a2: Vector2 = sg[vi][ui]",
+      "added": 15,
+      "removed": 12,
+      "title": "func edit_hit",
+      "note": "+15 -12 lines."
+     },
+     {
+      "diff": "@@ -403,7 +418,9 @@ func edit_hit\n \t\t\t\t\t\t\t\tbreak\n \t\t\t\t\t\tif inside:\n \t\t\t\t\t\t\tbreak\n-\t\t\t\tvar mid: Vector3 = gr[2][2]\n+\t\t\t\t\tif inside:\n+\t\t\t\t\t\tbreak\n+\t\t\t\tvar mid: Vector3 = grs[0][2][2] if grs.size() == 1 else grs[0][4][4]\n \t\t\t\tif not ok or not inside or _occluded(mid, others):\n \t\t\t\t\tcontinue\n \t\t\t\tvar d := eye.distance_to(mid) + 1e6   # (behind any vertex or edge hit: those won above)",
+      "added": 3,
+      "removed": 1,
+      "title": "func edit_hit",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -527,11 +544,10 @@ func box_select\n \t\tvar o := eco_of(n)\n \t\tvar wp := world_points(n)\n \t\tvar facing := _facing(n, wp)\n-\t\tvar f: PackedInt32Array = o[\"f\"]\n \t\tvar seen := {}\n \t\tfor fi in facing:\n-\t\t\tfor j in 4:\n-\t\t\t\tseen[f[fi * 4 + j]] = true\n+\t\t\tfor q in ECO.ring(o, fi):\n+\t\t\t\tseen[q] = true\n \t\tvar inside := {}\n \t\tfor i in wp.size():\n \t\t\tif not view.behind(wp[i]) and r.has_point(view.project(wp[i])) and (facing.is_empty() or seen.has(i)) and not _occluded(wp[i], occ):",
+      "added": 2,
+      "removed": 3,
+      "title": "func box_select",
+      "note": "+2 -3 lines."
+     },
+     {
+      "diff": "@@ -546,8 +562,12 @@ func box_select\n \t\t\t\t\tif inside.has(k.x) and inside.has(k.y) and not E.has(k):\n \t\t\t\t\t\tE.append(k)\n \t\t\t2:\n-\t\t\t\tfor fi in f.size() / 4:\n-\t\t\t\t\tif inside.has(f[fi * 4]) and inside.has(f[fi * 4 + 1]) and inside.has(f[fi * 4 + 2]) and inside.has(f[fi * 4 + 3]) and not fi in F:\n+\t\t\t\tvar all := ECO.rings(o)\n+\t\t\t\tfor fi in all.size():\n+\t\t\t\t\tvar every := true\n+\t\t\t\t\tfor q in (all[fi] as PackedInt32Array):\n+\t\t\t\t\t\tevery = every and inside.has(q)\n+\t\t\t\t\tif every and not fi in F:\n \t\t\t\t\t\tF.append(fi)\n \t\t\t_:\n \t\t\t\tfor i in inside:",
+      "added": 6,
+      "removed": 2,
+      "title": "func box_select",
+      "note": "+6 -2 lines."
+     },
+     {
+      "diff": "@@ -570,7 +590,7 @@ func edit_select_all\n \t\t\t\t\tset_sel(n, {\"p\": PackedInt32Array(), \"e\": ECO.edges(o), \"f\": PackedInt32Array()})\n \t\t\t\t2:\n \t\t\t\t\tvar F := PackedInt32Array()\n-\t\t\t\t\tfor fi in ECO.face_count(o):\n+\t\t\t\t\tfor fi in ECO.all_faces(o):\n \t\t\t\t\t\tF.append(fi)\n \t\t\t\t\tset_sel(n, {\"p\": PackedInt32Array(), \"e\": [], \"f\": F})\n \t\t\t\t_:",
+      "added": 1,
+      "removed": 1,
+      "title": "func edit_select_all",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -583,7 +603,7 @@ func edit_select_all\n \n ## The selected faces of `n` (op_util faces_of: the selected ones, else those with every corner selected).\n func faces_selected(n: Node) -> PackedInt32Array:\n-\treturn load(OPS + \"op_util.gd\").faces_of(eco_of(n), sel_of(n))\n+\treturn load(OPS + \"op_util.gd\").any_faces_of(eco_of(n), sel_of(n))   # (the knife's triangles and n-gons too)\n \n \n func _after_select() -> void:",
+      "added": 1,
+      "removed": 1,
+      "title": "func edit_select_all",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 54,
+    "removed": 34
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -129,7 +129,6 @@ func _draw_cage\n \tvar o := eco_of(n)\n \tvar wp := world_points(n)\n \tvar facing := _facing(n, wp)\n-\tvar f: PackedInt32Array = o[\"f\"]\n \tvar s := sel_of(n)\n \tvar sp := {}\n \tfor i in sel_points(n):",
+      "added": 0,
+      "removed": 1,
+      "title": "func _draw_cage",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -147,35 +146,35 @@ func _draw_cage\n \t\tif behind[i] == 0:\n \t\t\tscr[i] = view.project(wp[i])\n \tfor fi in (s[\"f\"] as PackedInt32Array):\n-\t\tif fi * 4 + 3 >= f.size():\n-\t\t\tcontinue\n-\t\tvar gr := face_grid(o, fi, n.global_transform, 6)   # (the grid over its curved patch: whole from any side - its outline\n-\t\tvar sg: Array = []                                   # folds over itself seen edge-on, 2026-12-12)\n-\t\tvar ok := true\n-\t\tfor row: PackedVector3Array in gr:\n-\t\t\tvar r2 := PackedVector2Array()\n-\t\t\tfor w in row:\n-\t\t\t\tif view.behind(w):\n-\t\t\t\t\tok = false\n-\t\t\t\t\tbreak\n-\t\t\t\tr2.append(view.project(w))\n-\t\t\tif not ok:\n-\t\t\t\tbreak\n-\t\t\tsg.append(r2)\n-\t\tif not ok:\n+\t\tif fi >= ECO.all_faces(o):\n \t\t\tcontinue\n \t\tvar tint: Color = CagePrefs.face_tint()   # (Settings > Editor)\n-\t\tvar tris := PackedVector2Array()\n-\t\tfor vi in sg.size() - 1:\n-\t\t\tfor ui in (sg[0] as PackedVector2Array).size() - 1:\n-\t\t\t\ttris.append_array([sg[vi][ui], sg[vi][ui + 1], sg[vi + 1][ui + 1], sg[vi][ui], sg[vi + 1][ui + 1], sg[vi + 1][ui]])\n-\t\tvar idx := PackedInt32Array()\n-\t\tfor i in tris.size():\n-\t\t\tidx.append(i)\n-\t\tvar cols := PackedColorArray()\n-\t\tcols.resize(tris.size())\n-\t\tcols.fill(tint)\n-\t\tRenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), idx, tris, cols)\n+\t\tfor gr: Array in face_grids(o, fi, n.global_transform, 6):   # (the grid over its curved patch: whole from any\n+\t\t\tvar sg: Array = []                                         # side - its outline folds over itself seen edge-on,\n+\t\t\tvar ok := true                                             # 2026-12-12; an n-gon: one a sub-quad)\n+\t\t\tfor row: PackedVector3Array in gr:\n+\t\t\t\tvar r2 := PackedVector2Array()\n+\t\t\t\tfor w in row:\n+\t\t\t\t\tif view.behind(w):\n+\t\t\t\t\t\tok = false\n+\t\t\t\t\t\tbreak\n+\t\t\t\t\tr2.append(view.project(w))\n+\t\t\t\tif not ok:\n+\t\t\t\t\tbreak\n+\t\t\t\tsg.append(r2)\n+\t\t\tif not ok:\n+\t\t\t\tcontinue\n+\t\t\tvar tris := PackedVector2Array()\n+\t\t\tfor vi in sg.size() - 1:\n+\t\t\t\tfor ui in (sg[0] as PackedVector2Array).size() - 1:\n+\t\t\t\t\ttris.append_array([sg[vi][ui], sg[vi][ui + 1], sg[vi + 1][ui + 1], sg[vi][ui], sg[vi + 1][ui + 1], sg[vi + 1][ui]])\n+\t\t\tvar idx := PackedInt32Array()\n+\t\t\tfor q in tris.size():\n+\t\t\t\tidx.append(q)\n+\t\t\tvar cols := PackedColorArray()\n+\t\t\tcols.resize(tris.size())\n+\t\t\tcols.fill(tint)\n+\t\t\tRenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), idx, tris, cols)\n \tvar sel_e := {}\n \tfor k in (s[\"e\"] as Array):\n \t\tsel_e[k] = true",
+      "added": 27,
+      "removed": 27,
+      "title": "func _draw_cage",
+      "note": "+27 -27 lines."
+     },
+     {
+      "diff": "@@ -209,8 +208,8 @@ func _draw_cage\n \t\t\t\tlayer.draw_polyline(line, col, w, true)\n \tvar seen := {}\n \tfor fi in facing:\n-\t\tfor j in 4:\n-\t\t\tseen[f[int(fi) * 4 + j]] = true\n+\t\tfor q in ECO.ring(o, int(fi)):\n+\t\t\tseen[q] = true\n \tvar show_pts := ec_kind == 0 or ec_kind == 3\n \tfor i in wp.size():\n \t\tif behind[i] == 1:",
+      "added": 2,
+      "removed": 2,
+      "title": "func _draw_cage",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -298,15 +297,14 @@ func _occ_build\n \t# each point's normal (its quads' normals summed) and the lift off the surface: a hair of the object's size\n \tvar nrm := PackedVector3Array()\n \tnrm.resize(wp.size())\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\tfor fi in f.size() / 4:\n-\t\tvar q0 := wp[f[fi * 4]]\n-\t\tvar q1 := wp[f[fi * 4 + 1]]\n-\t\tvar q2 := wp[f[fi * 4 + 2]]\n-\t\tvar q3 := wp[f[fi * 4 + 3]]\n-\t\tvar fn := (q2 - q0).cross(q3 - q1)\n-\t\tfor j in 4:\n-\t\t\tnrm[f[fi * 4 + j]] += fn\n+\tfor c: PackedInt32Array in ECO.rings(o):   # (quads, then the knife's triangles and n-gons: Newell's normal)\n+\t\tvar fn := Vector3.ZERO\n+\t\tfor j in c.size():\n+\t\t\tvar a := wp[c[j]]\n+\t\t\tvar b := wp[c[(j + 1) % c.size()]]\n+\t\t\tfn += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))\n+\t\tfor j in c.size():\n+\t\t\tnrm[c[j]] += fn\n \tvar box := AABB(wp[0] if not wp.is_empty() else Vector3.ZERO, Vector3.ZERO)\n \tfor i in wp.size():\n \t\tnrm[i] = nrm[i].normalized()",
+      "added": 8,
+      "removed": 9,
+      "title": "func _occ_build",
+      "note": "+8 -9 lines."
+     },
+     {
+      "diff": "@@ -434,7 +432,7 @@ func stats_lines\n \tvar o := eco_of(n)\n \tvar pts := (o.get(\"p\", PackedVector3Array()) as PackedVector3Array).size()\n \tvar es := ECO.edges(o).size()\n-\tvar fs := ECO.face_count(o)\n+\tvar fs := ECO.all_faces(o)\n \tvar tris := 0\n \tvar m: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else null\n \tif m is ArrayMesh:",
+      "added": 1,
+      "removed": 1,
+      "title": "func stats_lines",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 38,
+    "removed": 40
+   },
+   {
+    "path": "scripts/editor/morpheas/ec_material_panel.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -977,6 +977,7 @@ static func _faces_by_material\n \tif mats.is_empty():\n \t\tmats.append(\"default\")\n \tvar fm := PackedInt32Array(eco.get(\"fm\", PackedInt32Array()))\n+\tfm.append_array(PackedInt32Array(eco.get(\"ngm\", PackedInt32Array())))   # (the knife's triangles and n-gons after the quads)\n \tvar out := {}\n \tfor f in fs:\n \t\tvar id := str(mats[clampi(fm[f] if f >= 0 and f < fm.size() else 0, 0, mats.size() - 1)])",
+      "added": 1,
+      "removed": 0,
+      "title": "static func _faces_by_material",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -857,7 +857,7 @@ static func check\n \n ## What linked duplicates share (Blender's Alt+D: one mesh): the cage, its edges, materials and level - each keeps its own\n ## id, name, place, mirror, state, eye and lock.\n-const LINK_SHAPE := [\"p\", \"pf\", \"f\", \"e\", \"fm\", \"mats\", \"fa\", \"fuv\", \"wb\", \"ww\", \"bones\", \"level\", \"smooth\"]\n+const LINK_SHAPE := [\"p\", \"pf\", \"f\", \"e\", \"fm\", \"mats\", \"fa\", \"fuv\", \"wb\", \"ww\", \"bones\", \"level\", \"smooth\", \"ng\", \"ngc\", \"ngm\"]\n \n \n static func _link_hash(o: Dictionary) -> int:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func check",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/ecurve/ec_io.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -12,7 +12,7 @@ ## Points kept to this \n ## Points kept to this (1e-5 m).\n const ROUND := 1e-5\n ## An object's optional keys and their kinds (\"pv3\" points, \"i\" ints, \"f\" floats, \"c\" colours, \"s\" strings).\n-const OPTIONAL := {\"fa\": \"c\", \"fuv\": \"f\", \"wb\": \"i\", \"ww\": \"f\", \"bones\": \"s\"}\n+const OPTIONAL := {\"fa\": \"c\", \"fuv\": \"f\", \"wb\": \"i\", \"ww\": \"f\", \"bones\": \"s\", \"ng\": \"i\", \"ngc\": \"i\", \"ngm\": \"i\"}\n \n \n ## The model at `path` (a res:// path is read from the mod's copy when it has one): the ECM, or {} - none there, or an",
+      "added": 1,
+      "removed": 1,
+      "title": "## Points kept to this",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/ecurve/ec_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -1182,6 +1182,10 @@ static func _compact\n \tused.resize(p.size())\n \tfor i in f:\n \t\tused[i] = 1\n+\tvar ng: Variant = o.get(\"ng\")\n+\tif ng is PackedInt32Array:\n+\t\tfor i in (ng as PackedInt32Array):\n+\t\t\tused[i] = 1\n \tif not used.has(0):\n \t\treturn\n \tvar map := PackedInt32Array()",
+      "added": 4,
+      "removed": 0,
+      "title": "static func _compact",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -1206,6 +1210,11 @@ static func _compact\n \t\t\tmap[i] = -1\n \tfor i in f.size():\n \t\tf[i] = map[f[i]]\n+\tif ng is PackedInt32Array:   # (the n-gons' corners renumbered too)\n+\t\tvar g: PackedInt32Array = ng\n+\t\tfor i in g.size():\n+\t\t\tg[i] = map[g[i]]\n+\t\to[\"ng\"] = g\n \tvar ne := {}\n \tvar e: Dictionary = o[\"e\"]\n \tfor k: Vector2i in e:",
+      "added": 5,
+      "removed": 0,
+      "title": "static func _compact",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_materials.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -1026,13 +1026,18 @@ static func assign_faces\n \tif slot < 0:\n \t\tmats.append(id)\n \t\tslot = mats.size() - 1\n+\tvar ngm := PackedInt32Array(o.get(\"ngm\", PackedInt32Array()))   # (the knife's triangles and n-gons: faces nf..)\n \tfor fi: Variant in faces:\n \t\tvar k := int(fi)\n \t\tif k >= 0 and k < nf:\n \t\t\tfm[k] = slot\n+\t\telif k >= nf and k - nf < ngm.size():\n+\t\t\tngm[k - nf] = slot\n \t# (slots in use, in order; the rest dropped)\n \tvar used := {}\n \tfor v in fm:\n+\t\tused[clampi(v, 0, mats.size() - 1)] = true\n+\tfor v in ngm:\n \t\tused[clampi(v, 0, mats.size() - 1)] = true\n \tvar remap := PackedInt32Array()\n \tremap.resize(mats.size())",
+      "added": 5,
+      "removed": 0,
+      "title": "static func assign_faces",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -1045,14 +1050,18 @@ static func assign_faces\n \t\t\tremap[s] = 0\n \tfor i in nf:\n \t\tfm[i] = remap[clampi(fm[i], 0, mats.size() - 1)]\n+\tfor i in ngm.size():\n+\t\tngm[i] = remap[clampi(ngm[i], 0, mats.size() - 1)]\n \to[\"fm\"] = fm\n+\tif o.has(\"ngm\"):\n+\t\to[\"ngm\"] = ngm\n \to[\"mats\"] = keep\n \treturn o\n \n \n ## Every face of `eco` given material `id`.\n static func assign_all(eco: Dictionary, id: String) -> Dictionary:\n-\tvar faces := range((eco.get(\"f\", PackedInt32Array()) as PackedInt32Array).size() / 4)\n+\tvar faces := range((eco.get(\"f\", PackedInt32Array()) as PackedInt32Array).size() / 4 + (eco.get(\"ngm\", PackedInt32Array()) as PackedInt32Array).size())\n \treturn assign_faces(eco, faces, id)\n \n ",
+      "added": 5,
+      "removed": 1,
+      "title": "static func assign_faces",
+      "note": "+5 -1 lines."
+     },
+     {
+      "diff": "@@ -1073,6 +1082,10 @@ static func faces_using\n \t\tvar s := fm[i] if i < fm.size() else 0\n \t\tif str(mats[clampi(s, 0, mats.size() - 1)]) == id:\n \t\t\tout.append(i)\n+\tvar ngm := PackedInt32Array(eco.get(\"ngm\", PackedInt32Array()))   # (the knife's triangles and n-gons: faces nf..)\n+\tfor g in ngm.size():\n+\t\tif str(mats[clampi(ngm[g], 0, mats.size() - 1)]) == id:\n+\t\t\tout.append(nf + g)\n \treturn out\n \n ",
+      "added": 4,
+      "removed": 0,
+      "title": "static func faces_using",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -1086,6 +1099,8 @@ static func used_ids\n \tvar seen := {}\n \tfor i in nf:\n \t\tseen[clampi(fm[i] if i < fm.size() else 0, 0, mats.size() - 1)] = true\n+\tfor v in PackedInt32Array(eco.get(\"ngm\", PackedInt32Array())):\n+\t\tseen[clampi(v, 0, mats.size() - 1)] = true\n \tvar out := PackedStringArray()\n \tfor s in mats.size():\n \t\tif seen.has(s):",
+      "added": 2,
+      "removed": 0,
+      "title": "static func used_ids",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 16,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/ecurve/ec_mesher.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -12,6 +12,10 @@ ##   to_mesh\n ##   to_mesh(surfaces) -> ArrayMesh (surface names = families; no materials: ec_build sets the palettes')\n ## Vertex data (the shared contract): UV metres along the face (or `fuv`), UV2 the face's 0..1, COLOR `fa`,\n ## CUSTOM0 (RGBA float) = (material number, level, face, 0), bones/weights 4 (rigid `bone`, else `wb`/`ww` bilinear).\n+## N-gons (ng / ngc / ngm - the knife's triangles and n-gons, 2026-12-14): each split into quads round its centre\n+## (ec_ngon.gd) before meshing - its sides' halves sampled from the whole edge's own samples (every other one the same\n+## floats, the rest on the chords between: no crack against the quad across), their normals joined to that quad's;\n+## CUSTOM0's face is the n-gon's face index (quads first, then n-gons), a surface's `faces` the split cage's.\n \n ## Bumped whenever the output changes for the same input: every cache key carries it (old meshes miss).\n const MESHER_V := 2",
+      "added": 4,
+      "removed": 0,
+      "title": "##   to_mesh",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -30,6 +34,7 @@ ## Point flags \n const _MAT_PATH := \"res://scripts/world/ecurve/ec_materials.gd\"\n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const ECC := preload(\"res://scripts/world/ecurve/ec_curve.gd\")\n+const NG := preload(\"res://scripts/world/ecurve/ec_ngon.gd\")\n \n \n # --- objects -------------------------------------------------------------------------------------------------------",
+      "added": 1,
+      "removed": 0,
+      "title": "## Point flags",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -42,11 +47,22 @@ static func mesh_object\n \tvar oo := o\n \tif int(o.get(\"mirror\", 0)) != 0:\n \t\too = mirrored(o)\n+\tvar level := clampi(int(opts.get(\"level\", oo.get(\"level\", 2))), 0, LEVEL_MAX)\n+\tvar n := 1 << level\n+\tvar src := oo   # (the cage the edges' curves are read from: the n-gons' own)\n+\tvar pre := {}    # (edges already sampled: the n-gons' half sides and spokes)\n+\tvar fmap := PackedInt32Array()   # (each meshed face -> the face it shows: an n-gon's quads -> the n-gon)\n+\tvar links: Array = []\n+\tvar ngs := ECO.ngon_count(oo)\n+\tif ngs > 0:\n+\t\tvar xp := _expand(oo, n)\n+\t\too = xp[\"o\"]\n+\t\tpre = xp[\"pre\"]\n+\t\tfmap = xp[\"fmap\"]\n+\t\tlinks = xp[\"links\"]\n \tvar pts: PackedVector3Array = oo.get(\"p\", PackedVector3Array())\n \tvar fc: PackedInt32Array = oo.get(\"f\", PackedInt32Array())\n \tvar nf := fc.size() / 4\n-\tvar level := clampi(int(opts.get(\"level\", oo.get(\"level\", 2))), 0, LEVEL_MAX)\n-\tvar n := 1 << level\n \tvar out := {\"surfaces\": [], \"aabb\": AABB(), \"key\": \"\", \"open_edges\": 0, \"bones\": PackedStringArray(),\n \t\t\"stats\": {\"faces\": nf, \"verts\": 0, \"tris\": 0, \"level\": level, \"us\": 0}, \"error\": \"\"}\n \tif nf == 0 or fc.size() % 4 != 0:",
+      "added": 13,
+      "removed": 2,
+      "title": "static func mesh_object",
+      "note": "+13 -2 lines."
+     },
+     {
+      "diff": "@@ -55,11 +71,14 @@ static func mesh_object\n \tvar smooth: bool = bool(oo.get(\"smooth\", false))\n \tvar adj := adjacency(oo)\n \tout[\"open_edges\"] = int(adj[\"open\"])\n+\tif ngs > 0:\n+\t\tout[\"stats\"][\"faces\"] = ECO.all_faces(src)\n+\t\tout[\"open_edges\"] = ECO.rim_edges(src).size()\n \t# (1) the edge table: n+1 samples a side, by arc length, from the edge's lower point to its higher\n \tvar tm := [Time.get_ticks_usec()]   # (the stages' times: stats.parts)\n \tvar etab := {}   # Vector2i -> [pos PackedVector3Array, tangent PackedVector3Array (d/dt, t 0..1), length]\n \tfor e: Vector2i in adj[\"edges\"]:\n-\t\tetab[e] = edge_samples(oo, e.x, e.y, n, adj)\n+\t\tetab[e] = pre[e] if pre.has(e) else edge_samples(src, e.x, e.y, n, adj)\n \ttm.append(Time.get_ticks_usec())\n \t# (2) the faces' grids\n \tvar V := (n + 1) * (n + 1)",
+      "added": 4,
+      "removed": 1,
+      "title": "static func mesh_object",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -102,7 +121,10 @@ static func mesh_object\n \t\t\t\tdef_num = number_of(\"default\")\n \t\t\tfnum[f] = def_num\n \t\t\tfglass[f] = 1 if glass_tag else 0\n-\tvar nrm := _normals(oo, fc, nf, n, du, dv, adj, fnum, fglass, bool(opts.get(\"split_material\", true)))\n+\tvar extra: Array = []   # (an n-gon's half sides' samples joined to the whole side's on the quad across)\n+\tfor lk: Array in links:\n+\t\t_link_pairs(oo, fc, n, adj, lk, extra)\n+\tvar nrm := _normals(oo, fc, nf, n, du, dv, adj, fnum, fglass, bool(opts.get(\"split_material\", true)), extra)\n \ttm.append(Time.get_ticks_usec())\n \t# (4) the surfaces: opaque, then glass - each its own vertices (a face's grid), UVs, colours, CUSTOM0, weights\n \tvar xf: Transform3D = opts.get(\"xf\", Transform3D())",
+      "added": 4,
+      "removed": 1,
+      "title": "static func mesh_object",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -204,7 +226,7 @@ static func mesh_object\n \t\t\t\t\tvar k := (ob + g) * 4\n \t\t\t\t\tc0[k] = fnum[f]\n \t\t\t\t\tc0[k + 1] = level\n-\t\t\t\t\tc0[k + 2] = f\n+\t\t\t\t\tc0[k + 2] = fmap[f] if f < fmap.size() else f\n \t\t\t\t\tc0[k + 3] = 0.0\n \t\t\t\t\tif first:\n \t\t\t\t\t\taabb = AABB(w, Vector3.ZERO)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func mesh_object",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -317,6 +339,140 @@ static func adjacency\n \t\tif (edges[k] as Array).size() == 1:\n \t\t\topen += 1\n \treturn {\"edges\": edges, \"nbr\": nbr, \"open\": open}\n+\n+\n+# --- n-gons --------------------------------------------------------------------------------------------------------\n+\n+## `o` (with n-gons) as a quads-only cage to mesh: each n-gon of k corners its k quads round its centre (ec_ngon.gd) -\n+## new points for its sides' middles (shared by two n-gons on one edge) and its centre. {o, pre: {edge: samples} - the\n+## half sides (from the whole edge's samples: even ones the very same, odd ones on the chord between) and the spokes\n+## (lines), fmap: each face -> the face it shows, links: [[edge, middle point]...] - whole edges a quad still has}.\n+static func _expand(o: Dictionary, n: int) -> Dictionary:\n+\tvar gs := ECO.ngons(o)\n+\tvar nq := ECO.face_count(o)\n+\tvar ox := o.duplicate()\n+\tfor k in [\"ng\", \"ngc\", \"ngm\"]:\n+\t\tox.erase(k)\n+\tvar p: PackedVector3Array = (o[\"p\"] as PackedVector3Array).duplicate()\n+\tvar pf: PackedByteArray = (o.get(\"pf\", PackedByteArray()) as PackedByteArray).duplicate()\n+\tvar f: PackedInt32Array = (o[\"f\"] as PackedInt32Array).duplicate()\n+\tvar fm: PackedInt32Array = (o.get(\"fm\", PackedInt32Array()) as PackedInt32Array).duplicate()\n+\tvar ngm: PackedInt32Array = o.get(\"ngm\", PackedInt32Array())\n+\tvar e: Dictionary = (o.get(\"e\", {}) as Dictionary).duplicate()\n+\tvar has_w := o.get(\"wb\") is PackedInt32Array and o.get(\"ww\") is PackedFloat32Array and (o[\"wb\"] as PackedInt32Array).size() == p.size() * 4\n+\tvar wb: PackedInt32Array = (o[\"wb\"] as PackedInt32Array).duplicate() if has_w else PackedInt32Array()\n+\tvar ww: PackedFloat32Array = (o[\"ww\"] as PackedFloat32Array).duplicate() if has_w else PackedFloat32Array()\n+\tvar fmap := PackedInt32Array()\n+\tfor i in nq:\n+\t\tfmap.append(i)\n+\tvar pre := {}\n+\tvar mid_of := {}   # whole edge -> its middle point\n+\tvar links: Array = []\n+\tvar addp := func(at: Vector3, like: int) -> int:\n+\t\tp.append(at)\n+\t\tpf.append(0)\n+\t\tif has_w:\n+\t\t\twb.append_array(wb.slice(like * 4, like * 4 + 4))\n+\t\t\tww.append_array(ww.slice(like * 4, like * 4 + 4))\n+\t\treturn p.size() - 1\n+\tfor g in gs.size():\n+\t\tvar c: PackedInt32Array = gs[g]\n+\t\tvar k := c.size()\n+\t\tvar ms := PackedInt32Array()\n+\t\tvar mpos := PackedVector3Array()\n+\t\tfor i in k:\n+\t\t\tvar a := c[i]\n+\t\t\tvar b := c[(i + 1) % k]\n+\t\t\tvar key := _ek(a, b)\n+\t\t\tif not mid_of.has(key):\n+\t\t\t\tvar whole := edge_samples(o, key.x, key.y, n)\n+\t\t\t\tvar wp: PackedVector3Array = whole[0]\n+\t\t\t\tvar wt: PackedVector3Array = whole[1]\n+\t\t\t\tvar at: Vector3 = wp[n / 2] if n % 2 == 0 else wp[0].lerp(wp[n], 0.5)\n+\t\t\t\tvar m: int = addp.call(at, key.x)\n+\t\t\t\tmid_of[key] = m\n+\t\t\t\t# (the halves: half-step h along the whole edge = sample h / 2, or the chord's middle between two)\n+\t\t\t\tvar halves := [[_ek(key.x, m), 0], [_ek(key.y, m), n]]\n+\t\t\t\tfor hv: Array in halves:\n+\t\t\t\t\tvar hp := PackedVector3Array()\n+\t\t\t\t\tvar ht := PackedVector3Array()\n+\t\t\t\t\tfor j in n + 1:\n+\t\t\t\t\t\tvar h: int = int(hv[1]) + j\n+\t\t\t\t\t\tif h % 2 == 0:\n+\t\t\t\t\t\t\thp.append(wp[h / 2])\n+\t\t\t\t\t\t\tht.append(wt[h / 2] * 0.5)\n+\t\t\t\t\t\telse:\n+\t\t\t\t\t\t\thp.append(wp[(h - 1) / 2].lerp(wp[(h + 1) / 2], 0.5))\n+\t\t\t\t\t\t\tht.append((wt[(h - 1) / 2] + wt[(h + 1) / 2]) * 0.25)\n+\t\t\t\t\tif int(hv[1]) != 0:   # (the second half: from key.y to the middle - its key's order)\n+\t\t\t\t\t\thp.reverse()\n+\t\t\t\t\t\tht.reverse()\n+\t\t\t\t\t\tfor q in ht.size():\n+\t\t\t\t\t\t\tht[q] = -ht[q]\n+\t\t\t\t\thp[0] = p[(hv[0] as Vector2i).x]\n+\t\t\t\t\thp[n] = p[(hv[0] as Vector2i).y]\n+\t\t\t\t\tpre[hv[0]] = [hp, ht, float(whole[2]) * 0.5]\n+\t\t\t\t\tvar fl := int((e.get(key, {}) as Dictionary).get(\"s\", 0)) & (SHARP | SEAM)\n+\t\t\t\t\tif fl != 0:\n+\t\t\t\t\t\te[hv[0]] = {\"k\": ECC.LINE, \"c\": PackedVector3Array(), \"s\": fl}\n+\t\t\t\tlinks.append([key, m])\n+\t\t\tms.append(mid_of[key])\n+\t\t\tmpos.append(p[mid_of[key]])\n+\t\tvar ctr: int = addp.call(NG.centre_of(o, c, mpos), c[0])\n+\t\tfor i in k:\n+\t\t\tvar m0: int = ms[i]\n+\t\t\tvar m1: int = ms[(i - 1 + k) % k]\n+\t\t\tf.append_array(PackedInt32Array([c[i], m0, ctr, m1]))\n+\t\t\tfm.append(ngm[g] if g < ngm.size() else 0)\n+\t\t\tfmap.append(nq + g)\n+\t\t\tfor sp in [m0, m1]:\n+\t\t\t\tvar sk := _ek(sp, ctr)\n+\t\t\t\tif not pre.has(sk):\n+\t\t\t\t\tvar lp := PackedVector3Array()\n+\t\t\t\t\tvar lt := PackedVector3Array()\n+\t\t\t\t\tfor j in n + 1:\n+\t\t\t\t\t\tlp.append(p[sk.x].lerp(p[sk.y], float(j) / n))\n+\t\t\t\t\t\tlt.append(p[sk.y] - p[sk.x])\n+\t\t\t\t\tpre[sk] = [lp, lt, p[sk.x].distance_to(p[sk.y])]\n+\tox[\"p\"] = p\n+\tox[\"pf\"] = pf\n+\tox[\"f\"] = f\n+\tox[\"fm\"] = fm\n+\tox[\"e\"] = e\n+\tif has_w:\n+\t\tox[\"wb\"] = wb\n+\t\tox[\"ww\"] = ww\n+\treturn {\"o\": ox, \"pre\": pre, \"fmap\": fmap, \"links\": links}\n+\n+\n+## A whole edge a quad still has, beside an n-gon's two halves of it (link [edge, middle]): the grid pairs whose\n+## normals are one ([face, grid, face, grid] into `extra`) - unless the edge is sharp or a seam.\n+static func _link_pairs(o: Dictionary, fc: PackedInt32Array, n: int, adj: Dictionary, lk: Array, extra: Array) -> void:\n+\tvar key: Vector2i = lk[0]\n+\tvar m: int = lk[1]\n+\tvar users: Array = adj[\"edges\"].get(key, [])\n+\tif users.size() != 1:\n+\t\treturn\n+\tif int(((o.get(\"e\", {}) as Dictionary).get(key, {}) as Dictionary).get(\"s\", 0)) & (SHARP | SEAM):\n+\t\treturn\n+\tvar pf: PackedByteArray = o.get(\"pf\", PackedByteArray())\n+\tvar h1 := _ek(key.x, m)\n+\tvar h2 := _ek(key.y, m)\n+\tvar u1: Array = adj[\"edges\"].get(h1, [])\n+\tvar u2: Array = adj[\"edges\"].get(h2, [])\n+\tif u1.size() != 1 or u2.size() != 1:\n+\t\treturn\n+\tfor k in n + 1:\n+\t\tif k == 0 and key.x < pf.size() and pf[key.x] & CORNER:\n+\t\t\tcontinue\n+\t\tif k == n and key.y < pf.size() and pf[key.y] & CORNER:\n+\t\t\tcontinue\n+\t\tvar ga := _grid_at(fc, users[0], key, k, n)\n+\t\tvar h := 2 * k\n+\t\tif h <= n:   # (the first half, key.x -> middle: its own order)\n+\t\t\textra.append([users[0][0], ga, u1[0][0], _grid_at(fc, u1[0], h1, h, n)])\n+\t\tif h >= n:   # (the second half, key.y -> middle in its own order)\n+\t\t\textra.append([users[0][0], ga, u2[0][0], _grid_at(fc, u2[0], h2, n - (h - n), n)])\n \n \n # --- edge curves ---------------------------------------------------------------------------------------------------",
+      "added": 134,
+      "removed": 0,
+      "title": "static func adjacency",
+      "note": "+134 -0 lines."
+     },
+     {
+      "diff": "@@ -707,7 +863,7 @@ ## Every grid vertex's normal: dS/du x dS/dv, then averaged \n ## Every grid vertex's normal: dS/du x dS/dv, then averaged among the copies of one place that are joined by smooth\n ## edges (not sharp, not a seam, the same material and family) - along an edge, and round a point that isn't a corner.\n static func _normals(o: Dictionary, fc: PackedInt32Array, nf: int, n: int, du: PackedVector3Array, dv: PackedVector3Array,\n-\t\tadj: Dictionary, fnum: PackedInt32Array, fglass: PackedByteArray, split_mat: bool) -> PackedVector3Array:\n+\t\tadj: Dictionary, fnum: PackedInt32Array, fglass: PackedByteArray, split_mat: bool, extra := []) -> PackedVector3Array:\n \tvar V := (n + 1) * (n + 1)\n \tvar nrm := PackedVector3Array()\n \tnrm.resize(nf * V)",
+      "added": 1,
+      "removed": 1,
+      "title": "## Every grid vertex's normal: dS/du x dS/dv, then averaged",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -742,6 +898,13 @@ static func _normals\n \t\t\tvar gb := fb * V + _grid_at(fc, users[1], e, k, n)\n \t\t\t_union(par, ga, gb)\n \t\t\tjoined = true\n+\tfor pr: Array in extra:   # ([face a, grid a, face b, grid b]: n-gon sides - the caller checked flags and materials)\n+\t\tvar fa: int = pr[0]\n+\t\tvar fb: int = pr[2]\n+\t\tif fglass[fa] != fglass[fb] or (split_mat and fnum[fa] != fnum[fb]):\n+\t\t\tcontinue\n+\t\t_union(par, fa * V + int(pr[1]), fb * V + int(pr[3]))\n+\t\tjoined = true\n \tif not joined:\n \t\treturn nrm\n \tvar acc := {}",
+      "added": 7,
+      "removed": 0,
+      "title": "static func _normals",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 169,
+    "removed": 6
+   },
+   {
+    "path": "scripts/world/ecurve/ec_ngon.gd",
+    "kind": "new",
+    "explanation": "New: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,164 @@ \n+extends RefCounted\n+## An ECurve object's n-gons (the knife's triangles and n-gons - ec_object.gd's ng / ngc / ngm; 2026-12-14, the user: \"i\n+## want the knife to be able to make triangles and ngons\"): the surface over a face of k corners. Split as Catmull-Clark\n+## does, into k quads round its middle: quad i is corner i, the middle of side i (corner i -> i+1, by arc length along\n+## the edge's curve), the face's centre, the middle of side i-1 - each a Coons patch over its two half edges (the cage's\n+## curves) and two straight spokes to the centre. The centre: the corners' average lifted by the sides' average bulge\n+## (each side's middle less its chord's), so a curved n-gon bulges with its edges. The mesher meshes these same quads\n+## (sampling the half edges from the whole edge's own samples - watertight with the quad across the edge).\n+## A face's 2D domain (the knife works in it): a quad's is its (u, v) square; an n-gon's a regular k-gon in the unit\n+## square (corner i at angle 2 pi i / k round (0.5, 0.5), radius 0.5) - its side i at share x the lerp of corners i and\n+## i+1, its centre (0.5, 0.5), each sub-quad the kite corner i / side i's middle / centre / side i-1's middle, mapped\n+## bilinearly to that sub-quad's (u, v).\n+## Plain data, any thread. No class name: `const NG := preload(\"res://scripts/world/ecurve/ec_ngon.gd\")`.\n+\n+const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n+const ECC := preload(\"res://scripts/world/ecurve/ec_curve.gd\")\n+\n+\n+## The point at arc-length share x along edge a -> b (on its curve).\n+static func edge_at(o: Dictionary, a: int, b: int, x: float) -> Vector3:\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tvar e := ECC.of(o, a, b)\n+\tif int(e[\"k\"]) == ECC.LINE:\n+\t\treturn p[a].lerp(p[b], x)\n+\treturn ECC.point(e, p[a], p[b], ECC.t_at(e, p[a], p[b], x))\n+\n+\n+## Edge a - b's middle (by arc length).\n+static func mid(o: Dictionary, a: int, b: int) -> Vector3:\n+\treturn edge_at(o, a, b, 0.5)\n+\n+\n+## The n-gon's centre from its corners `c` and its sides' middles `m` (m[i]: side i's).\n+static func centre_of(o: Dictionary, c: PackedInt32Array, m: PackedVector3Array) -> Vector3:\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tvar k := c.size()\n+\tvar avg := Vector3.ZERO\n+\tvar bulge := Vector3.ZERO\n+\tfor i in k:\n+\t\tavg += p[c[i]]\n+\t\tbulge += m[i] - (p[c[i]] + p[c[(i + 1) % k]]) * 0.5\n+\treturn (avg + bulge) / k\n+\n+\n+## The n-gon's sides' middles (side i: corner i -> i+1).\n+static func mids(o: Dictionary, c: PackedInt32Array) -> PackedVector3Array:\n+\tvar out := PackedVector3Array()\n+\tfor i in c.size():\n+\t\tout.append(mid(o, c[i], c[(i + 1) % c.size()]))\n+\treturn out\n+\n+\n+static func centre(o: Dictionary, c: PackedInt32Array) -> Vector3:\n+\treturn centre_of(o, c, mids(o, c))\n+\n+\n+## Sub-quad i's Coons patch at (u, v) (u from corner i along side i, v from corner i back along side i-1).\n+## `m`, `ctr`: mids() and centre_of() - pass them when evaluating many points.\n+static func sub_point(o: Dictionary, c: PackedInt32Array, i: int, uv: Vector2, m := PackedVector3Array(), ctr := Vector3.INF) -> Vector3:\n+\tvar k := c.size()\n+\tif m.is_empty():\n+\t\tm = mids(o, c)\n+\tif ctr == Vector3.INF:\n+\t\tctr = centre_of(o, c, m)\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tvar u := uv.x\n+\tvar v := uv.y\n+\tvar P0 := p[c[i]]\n+\tvar P1 := m[i]\n+\tvar P3 := m[(i - 1 + k) % k]\n+\tvar C0 := edge_at(o, c[i], c[(i + 1) % k], u * 0.5)\n+\tvar C1 := P3.lerp(ctr, u)\n+\tvar D0 := edge_at(o, c[i], c[(i - 1 + k) % k], v * 0.5)\n+\tvar D1 := P1.lerp(ctr, v)\n+\treturn C0 * (1.0 - v) + C1 * v + D0 * (1.0 - u) + D1 * u \\\n+\t\t- (P0 * ((1.0 - u) * (1.0 - v)) + P1 * (u * (1.0 - v)) + P3 * ((1.0 - u) * v) + ctr * (u * v))\n+\n+\n+# --- the domain -----------------------------------------------------------------------------------------------------\n+\n+## The domain's corners for a face of k corners (k == 4: the unit square, corner 0 at (0, 0) - a quad's (u, v)).\n+static func dom_corners(k: int) -> Array:\n+\tif k == 4:\n+\t\treturn [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]\n+\tvar out: Array = []\n+\tfor i in k:\n+\t\tvar a := TAU * i / k\n+\t\tout.append(Vector2(0.5 + 0.5 * cos(a), 0.5 + 0.5 * sin(a)))\n+\treturn out\n+\n+\n+## Side s's point at share x (from corner s) in the domain.\n+static func dom_side(k: int, s: int, x: float) -> Vector2:\n+\tvar dc := dom_corners(k)\n+\treturn (dc[s] as Vector2).lerp(dc[(s + 1) % k], x)\n+\n+\n+static func _cross2(a: Vector2, b: Vector2) -> float:\n+\treturn a.x * b.y - a.y * b.x\n+\n+\n+## Domain point d of an n-gon of k corners as [sub-quad i, (u, v)] (outside the polygon: clamped onto it).\n+static func dom_sub(k: int, d: Vector2) -> Array:\n+\tvar r := d - Vector2(0.5, 0.5)\n+\tvar ang := fposmod(r.angle(), TAU)\n+\tvar i := int(round(ang * k / TAU)) % k\n+\tvar dc := dom_corners(k)\n+\tvar a: Vector2 = dc[i]\n+\tvar b: Vector2 = ((dc[i] as Vector2) + (dc[(i + 1) % k] as Vector2)) * 0.5\n+\tvar cc := Vector2(0.5, 0.5)\n+\tvar dd: Vector2 = ((dc[i] as Vector2) + (dc[(i - 1 + k) % k] as Vector2)) * 0.5\n+\t# (the bilinear map a + e u + f v + g u v inverted)\n+\tvar e := b - a\n+\tvar f := dd - a\n+\tvar g := a - b + cc - dd\n+\tvar h := d - a\n+\tvar k2 := _cross2(g, f)\n+\tvar k1 := _cross2(e, f) + _cross2(h, g)\n+\tvar k0 := _cross2(h, e)\n+\tvar v := 0.0\n+\tif absf(k2) < 1e-9:\n+\t\tv = -k0 / k1 if absf(k1) > 1e-12 else 0.0\n+\telse:\n+\t\tvar w := k1 * k1 - 4.0 * k0 * k2\n+\t\tw = sqrt(maxf(w, 0.0))\n+\t\tv = (-k1 - w) / (2.0 * k2)\n+\t\tif v < -1e-4 or v > 1.0001:\n+\t\t\tv = (-k1 + w) / (2.0 * k2)\n+\tvar den := e + g * v\n+\tvar u := (h.x - f.x * v) / den.x if absf(den.x) > absf(den.y) else (h.y - f.y * v) / den.y if absf(den.y) > 1e-12 else 0.0\n+\treturn [i, Vector2(clampf(u, 0.0, 1.0), clampf(v, 0.0, 1.0))]\n+\n+\n+## Sub-quad i's (u, v) as a domain point (the bilinear map of its kite).\n+static func sub_dom(k: int, i: int, uv: Vector2) -> Vector2:\n+\tvar dc := dom_corners(k)\n+\tvar a: Vector2 = dc[i]\n+\tvar b: Vector2 = ((dc[i] as Vector2) + (dc[(i + 1) % k] as Vector2)) * 0.5\n+\tvar cc := Vector2(0.5, 0.5)\n+\tvar dd: Vector2 = ((dc[i] as Vector2) + (dc[(i - 1 + k) % k] as Vector2)) * 0.5\n+\treturn a * ((1.0 - uv.x) * (1.0 - uv.y)) + b * (uv.x * (1.0 - uv.y)) + cc * (uv.x * uv.y) + dd * ((1.0 - uv.x) * uv.y)\n+\n+\n+## The n-gon with corners `c` at domain point d, on its surface.\n+static func point(o: Dictionary, c: PackedInt32Array, d: Vector2) -> Vector3:\n+\tvar hit := dom_sub(c.size(), d)\n+\treturn sub_point(o, c, int(hit[0]), hit[1])\n+\n+\n+## The n-gon's sub-quads as grids of world points ((n + 1) x (n + 1) each, rows along v) - what the editor draws and\n+## picks it by.\n+static func grids(o: Dictionary, c: PackedInt32Array, t: Transform3D, n := 6) -> Array:\n+\tvar m := mids(o, c)\n+\tvar ctr := centre_of(o, c, m)\n+\tvar out: Array = []\n+\tfor i in c.size():\n+\t\tvar rows: Array = []\n+\t\tfor vi in n + 1:\n+\t\t\tvar row := PackedVector3Array()\n+\t\t\tfor ui in n + 1:\n+\t\t\t\trow.append(t * sub_point(o, c, i, Vector2(float(ui) / n, float(vi) / n), m, ctr))\n+\t\t\trows.append(row)\n+\t\tout.append(rows)\n+\treturn out",
+      "added": 164,
+      "removed": 0,
+      "title": "Lines 1,164",
+      "note": "+164 -0 lines."
+     }
+    ],
+    "added": 164,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_object.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -13,6 +13,12 @@ ##   mirror: bits MIRROR_X/Y/Z   bone: String   wb/ww \n ##   mirror: bits MIRROR_X/Y/Z   bone: String   wb/ww (optional): 4 bone indices / weights a point, bones: PackedStringArray\n ##   part: String   tags: PackedStringArray   gen: String (the asset a generator made it for)\n ##   hidden / locked: bool (optional; the Layers tool's eye and lock - contracts_changes.md)\n+##   ng / ngc / ngm (optional - the knife's n-gons, 2026-12-14, the user: \"i want the knife to be able to make triangles and\n+##      ngons\"): faces of 3 or 5+ corners, ng their corners one after another (counter-clockwise from outside, like f),\n+##      ngc each one's corner count, ngm each one's material slot. No paint or UVs of their own. Quads stay in f (every quad\n+##      op works on those alone); a face index counts the quads first, then the n-gons: 0..face_count-1 quads,\n+##      face_count..all_faces-1 n-gons (ring() gives any face's corners). The mesher splits each n-gon into quads round its\n+##      middle (ec_ngon.gd).\n \n const NEUTRAL := 0\n const POSITIVE := 1",
+      "added": 6,
+      "removed": 0,
+      "title": "##   mirror: bits MIRROR_X/Y/Z   bone: String   wb/ww",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -89,6 +95,80 @@ static func face\n \treturn (o[\"f\"] as PackedInt32Array).slice(fi * 4, fi * 4 + 4)\n \n \n+# --- N-gons (the knife's triangles and n-gons) ------------------------------------------------------------------\n+\n+## How many n-gons (faces of 3 or 5+ corners) the object has.\n+static func ngon_count(o: Dictionary) -> int:\n+\tvar c: Variant = o.get(\"ngc\")\n+\treturn (c as PackedInt32Array).size() if c is PackedInt32Array else 0\n+\n+\n+## Every face: the quads and the n-gons.\n+static func all_faces(o: Dictionary) -> int:\n+\treturn face_count(o) + ngon_count(o)\n+\n+\n+## The n-gons' corner lists, in order (n-gon g is face face_count(o) + g).\n+static func ngons(o: Dictionary) -> Array:\n+\tvar out: Array = []\n+\tif ngon_count(o) == 0:\n+\t\treturn out\n+\tvar ng: PackedInt32Array = o[\"ng\"]\n+\tvar at := 0\n+\tfor c in (o[\"ngc\"] as PackedInt32Array):\n+\t\tout.append(ng.slice(at, at + c))\n+\t\tat += c\n+\treturn out\n+\n+\n+## Any face's corners (a quad's 4, an n-gon's all), counter-clockwise from outside.\n+static func ring(o: Dictionary, fi: int) -> PackedInt32Array:\n+\tvar nq := face_count(o)\n+\tif fi < nq:\n+\t\treturn face(o, fi)\n+\tvar g := fi - nq\n+\tvar ngc: PackedInt32Array = o[\"ngc\"]\n+\tvar at := 0\n+\tfor i in g:\n+\t\tat += ngc[i]\n+\treturn (o[\"ng\"] as PackedInt32Array).slice(at, at + ngc[g])\n+\n+\n+## Any face's material slot.\n+static func face_slot(o: Dictionary, fi: int) -> int:\n+\tvar nq := face_count(o)\n+\tif fi < nq:\n+\t\treturn (o[\"fm\"] as PackedInt32Array)[fi]\n+\treturn (o[\"ngm\"] as PackedInt32Array)[fi - nq]\n+\n+\n+## A face of any corner count added (4: a quad in f; else an n-gon) - its face index (an n-gon's counts the quads\n+## first: added quads move every n-gon's index up by one).\n+static func add_poly(o: Dictionary, corners: PackedInt32Array, slot := 0) -> int:\n+\tif corners.size() == 4:\n+\t\treturn add_face(o, corners[0], corners[1], corners[2], corners[3], slot)\n+\tvar ng: PackedInt32Array = o.get(\"ng\", PackedInt32Array())\n+\tvar ngc: PackedInt32Array = o.get(\"ngc\", PackedInt32Array())\n+\tvar ngm: PackedInt32Array = o.get(\"ngm\", PackedInt32Array())\n+\tng.append_array(corners)\n+\tngc.append(corners.size())\n+\tngm.append(slot)\n+\to[\"ng\"] = ng\n+\to[\"ngc\"] = ngc\n+\to[\"ngm\"] = ngm\n+\treturn all_faces(o) - 1\n+\n+\n+## Every face's corners (quads, then n-gons) - what adjacency and checks walk.\n+static func rings(o: Dictionary) -> Array:\n+\tvar out: Array = []\n+\tvar f: PackedInt32Array = o[\"f\"]\n+\tfor fi in f.size() / 4:\n+\t\tout.append(f.slice(fi * 4, fi * 4 + 4))\n+\tout.append_array(ngons(o))\n+\treturn out\n+\n+\n ## A deep copy (safe to change).\n static func copy(o: Dictionary) -> Dictionary:\n \treturn o.duplicate(true)",
+      "added": 74,
+      "removed": 0,
+      "title": "static func face",
+      "note": "+74 -0 lines."
+     },
+     {
+      "diff": "@@ -130,12 +210,12 @@ static func side\n \treturn Vector2i(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])\n \n \n-## Face `fi`'s 4 edges' keys, in side order.\n+## Face `fi`'s edges' keys, in side order (a quad's 4, an n-gon's all).\n static func face_edges(o: Dictionary, fi: int) -> Array:\n \tvar out: Array = []\n-\tfor s in 4:\n-\t\tvar d := side(o, fi, s)\n-\t\tout.append(ekey(d.x, d.y))\n+\tvar c := ring(o, fi)\n+\tfor s in c.size():\n+\t\tout.append(ekey(c[s], c[(s + 1) % c.size()]))\n \treturn out\n \n ",
+      "added": 4,
+      "removed": 4,
+      "title": "static func side",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -152,7 +232,7 @@ static func adj\n static func adj(o: Dictionary) -> Dictionary:\n \tvar f: PackedInt32Array = o[\"f\"]\n \tvar np := (o[\"p\"] as PackedVector3Array).size()\n-\tvar h := hash([f, np])\n+\tvar h := hash([f, np, o.get(\"ng\"), o.get(\"ngc\")])\n \t_adj_lock.lock()\n \tvar hit: Variant = _adj.get(h)\n \t_adj_lock.unlock()",
+      "added": 1,
+      "removed": 1,
+      "title": "static func adj",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -166,10 +246,12 @@ static func adj\n \tfor i in np:\n \t\tpfa[i] = PackedInt32Array()\n \t\tpe[i] = PackedInt32Array()\n-\tfor fi in f.size() / 4:\n-\t\tfor s in 4:\n-\t\t\tvar a := f[fi * 4 + s]\n-\t\t\tvar b := f[fi * 4 + (s + 1) % 4]\n+\tvar all := rings(o)\n+\tfor fi in all.size():\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tfor s in c.size():\n+\t\t\tvar a := c[s]\n+\t\t\tvar b := c[(s + 1) % c.size()]\n \t\t\tif a < 0 or b < 0 or a >= np or b >= np:\n \t\t\t\tcontinue\n \t\t\tvar k := ekey(a, b)",
+      "added": 6,
+      "removed": 4,
+      "title": "static func adj",
+      "note": "+6 -4 lines."
+     },
+     {
+      "diff": "@@ -238,7 +320,7 @@ static func loop_next\n \n # --- Checking -------------------------------------------------------------------------------------\n \n-## What's wrong with `o` (\"\" - valid): its keys, faces of 4 distinct points, at most 2 faces an edge, faces wound alike,\n+## What's wrong with `o` (\"\" - valid): its keys, faces of 4 distinct points (n-gons: 3 or 5+), at most 2 faces an edge, faces wound alike,\n ## no zero-length edge, edge records on edges that exist and well formed, the per-face / per-point arrays' sizes; a\n ## positive or negative object closed (after its mirror).\n static func validate(o: Dictionary) -> String:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func loop_next",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -278,20 +360,40 @@ static func validate\n \t\treturn \"wb: %d for %d points (4 each)\" % [(o[\"wb\"] as PackedInt32Array).size(), np]\n \tif o.has(\"ww\") and o[\"ww\"] != null and (o[\"ww\"] as PackedFloat32Array).size() != np * 4:\n \t\treturn \"ww: %d for %d points (4 each)\" % [(o[\"ww\"] as PackedFloat32Array).size(), np]\n+\tvar ngn := ngon_count(o)\n+\tif ngn > 0 or o.get(\"ng\") != null or o.get(\"ngm\") != null:\n+\t\tif not o.get(\"ng\") is PackedInt32Array or not o.get(\"ngc\") is PackedInt32Array or not o.get(\"ngm\") is PackedInt32Array:\n+\t\t\treturn \"ng / ngc / ngm: all three, of the wrong type or missing\"\n+\t\tif (o[\"ngm\"] as PackedInt32Array).size() != ngn:\n+\t\t\treturn \"ngm: %d slots for %d n-gons\" % [(o[\"ngm\"] as PackedInt32Array).size(), ngn]\n+\t\tvar tot := 0\n+\t\tfor g in ngn:\n+\t\t\tvar cn := (o[\"ngc\"] as PackedInt32Array)[g]\n+\t\t\tif cn < 3 or cn == 4:\n+\t\t\t\treturn \"n-gon %d: %d corners (3, or 5 and more - a quad belongs in f)\" % [g, cn]\n+\t\t\ttot += cn\n+\t\t\tvar sl := (o[\"ngm\"] as PackedInt32Array)[g]\n+\t\t\tif sl < 0 or sl >= nm:\n+\t\t\t\treturn \"n-gon %d: material slot %d of %d\" % [g, sl, nm]\n+\t\tif tot != (o[\"ng\"] as PackedInt32Array).size():\n+\t\t\treturn \"ng: %d corners, the counts say %d\" % [(o[\"ng\"] as PackedInt32Array).size(), tot]\n \tvar directed := {}\n \tvar uses := {}\n-\tfor fi in nf:\n-\t\tfor s in 4:\n-\t\t\tvar a := f[fi * 4 + s]\n+\tvar all := rings(o)\n+\tfor fi in all.size():\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tvar cn := c.size()\n+\t\tfor s in cn:\n+\t\t\tvar a := c[s]\n \t\t\tif a < 0 or a >= np:\n \t\t\t\treturn \"face %d: point %d of %d\" % [fi, a, np]\n-\t\tfor s in 4:\n-\t\t\tfor t in range(s + 1, 4):\n-\t\t\t\tif f[fi * 4 + s] == f[fi * 4 + t]:\n+\t\tfor s in cn:\n+\t\t\tfor t in range(s + 1, cn):\n+\t\t\t\tif c[s] == c[t]:\n \t\t\t\t\treturn \"face %d: corners %d and %d are the same point\" % [fi, s, t]\n-\t\tfor s in 4:\n-\t\t\tvar a := f[fi * 4 + s]\n-\t\t\tvar b := f[fi * 4 + (s + 1) % 4]\n+\t\tfor s in cn:\n+\t\t\tvar a := c[s]\n+\t\t\tvar b := c[(s + 1) % cn]\n \t\t\tif p[a].distance_to(p[b]) < EPS:\n \t\t\t\treturn \"face %d: a zero-length edge %d-%d\" % [fi, a, b]\n \t\t\tvar dk := Vector2i(a, b)",
+      "added": 29,
+      "removed": 9,
+      "title": "static func validate",
+      "note": "+29 -9 lines."
+     },
+     {
+      "diff": "@@ -323,7 +425,7 @@ static func validate\n \t\t\treturn \"edge %d-%d: kind %d\" % [k.x, k.y, kind]\n \tif st != NEUTRAL:\n \t\tvar m := mirrored(o) if int(o.get(\"mirror\", 0)) != 0 else o\n-\t\tif nf == 0 or not is_closed(m):\n+\t\tif nf + ngn == 0 or not is_closed(m):\n \t\t\treturn \"a %s object must be closed (every edge on 2 faces)\" % (\"positive\" if st == POSITIVE else \"negative\")\n \treturn \"\"\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func validate",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -338,9 +440,12 @@ static func canonical\n \tfor k in ek:\n \t\tvar r: Dictionary = o[\"e\"][k]\n \t\tes.append([k, int(r.get(\"k\", 0)), r.get(\"c\", PackedVector3Array()), int(r.get(\"s\", 0))])\n-\treturn [o[\"p\"], o[\"pf\"], o[\"f\"], o[\"fm\"], PackedStringArray(o[\"mats\"]), es, int(o.get(\"level\", 2)), bool(o.get(\"smooth\", false)),\n+\tvar out: Array = [o[\"p\"], o[\"pf\"], o[\"f\"], o[\"fm\"], PackedStringArray(o[\"mats\"]), es, int(o.get(\"level\", 2)), bool(o.get(\"smooth\", false)),\n \t\tint(o.get(\"mirror\", 0)), str(o.get(\"bone\", \"\")), o.get(\"fa\"), o.get(\"fuv\"), o.get(\"wb\"), o.get(\"ww\"), o.get(\"bones\"),\n \t\tPackedStringArray(o.get(\"tags\", PackedStringArray()))]\n+\tif ngon_count(o) > 0:   # (n-gons only when there are some: every quad-only object's key stays as it was)\n+\t\tout.append_array([o[\"ng\"], o[\"ngc\"], o[\"ngm\"]])\n+\treturn out\n \n \n ## The object's key: md5 of its canonical bytes + the mesher's version (+ `salt`: the cache adds the material table's).",
+      "added": 4,
+      "removed": 1,
+      "title": "static func canonical",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -431,6 +536,26 @@ static func _mirror_axis\n \t\to[\"fa\"] = fa\n \tif has_uv:\n \t\to[\"fuv\"] = u\n+\tvar gs := ngons(o)\n+\tfor g in gs.size():\n+\t\tvar c: PackedInt32Array = gs[g]\n+\t\tvar all_on := true\n+\t\tfor q in c:\n+\t\t\tall_on = all_on and on[q] == 1\n+\t\tif all_on:\n+\t\t\tcontinue\n+\t\tvar r := PackedInt32Array([to[c[0]]])   # (wound the other way, corner 0 kept)\n+\t\tfor q in range(c.size() - 1, 0, -1):\n+\t\t\tr.append(to[c[q]])\n+\t\tvar ng: PackedInt32Array = o[\"ng\"]\n+\t\tvar ngc: PackedInt32Array = o[\"ngc\"]\n+\t\tvar ngm: PackedInt32Array = o[\"ngm\"]\n+\t\tng.append_array(r)\n+\t\tngc.append(r.size())\n+\t\tngm.append(ngm[g])\n+\t\to[\"ng\"] = ng\n+\t\to[\"ngc\"] = ngc\n+\t\to[\"ngm\"] = ngm\n \tvar e: Dictionary = o[\"e\"]\n \tfor k in e.keys():\n \t\tif on[k.x] and on[k.y]:",
+      "added": 20,
+      "removed": 0,
+      "title": "static func _mirror_axis",
+      "note": "+20 -0 lines."
+     },
+     {
+      "diff": "@@ -459,4 +584,4 @@ static func moved\n \n ## Whether a and b have the same cage: as many points, the same faces (layer weights blend such objects).\n static func same_cage(a: Dictionary, b: Dictionary) -> bool:\n-\treturn (a[\"p\"] as PackedVector3Array).size() == (b[\"p\"] as PackedVector3Array).size() and a[\"f\"] == b[\"f\"]\n+\treturn (a[\"p\"] as PackedVector3Array).size() == (b[\"p\"] as PackedVector3Array).size() and a[\"f\"] == b[\"f\"] and a.get(\"ng\") == b.get(\"ng\")",
+      "added": 1,
+      "removed": 1,
+      "title": "static func moved",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 147,
+    "removed": 22
+   },
+   {
+    "path": "tests/test_ec_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -239,7 +239,8 @@ func test_toolbar_from_the_registry\n \n \n ## The knife (K - in any select mode): clicks place points (snapped onto edges' middles), Backspace takes one back, Enter\n-## cuts - quads only, one undo step - and ends it; Esc stops it with nothing cut.\n+## cuts - Blender's way since 2026-12-14: the face crossed made 2, the 2 beside it 5-gons, one undo step - and ends it;\n+## Esc stops it with nothing cut.\n func test_knife_gestures() -> void:\n \tvar ed := await _editor()\n \tvar ct = ed.curve_tools",
+      "added": 2,
+      "removed": 1,
+      "title": "func test_toolbar_from_the_registry",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -268,11 +269,12 @@ func test_knife_gestures\n \t_key(ct, KEY_ENTER)\n \tcheck(not ct.has_meta(\"knife\"), \"Enter: cut, the knife ends\")\n \tvar o2 := ECO_of(n)\n-\tcheck_eq(ECO.validate(o2), \"\", \"valid, all quads\")\n-\tcheck_eq(ECO.face_count(o2), faces0 + 4, \"the face cut across, the cut carried round its ring\")\n+\tcheck_eq(ECO.validate(o2), \"\", \"valid\")\n+\tcheck_eq([ECO.face_count(o2), ECO.ngon_count(o2)], [faces0 - 1, 2], \"the face cut across into 2, the 2 beside it 5-gons - nothing round its ring\")\n+\tcheck(ECO.is_closed(o2), \"still closed\")\n \tcheck_eq(_steps(ed), steps0 + 1, \"one undo step\")\n \ted.undo()\n-\tcheck_eq(ECO.face_count(ECO_of(n)), faces0, \"undo: as before\")\n+\tcheck_eq([ECO.face_count(ECO_of(n)), ECO.ngon_count(ECO_of(n))], [faces0, 0], \"undo: as before\")\n \tA.run(\"ec_knife\", ct)\n \t_in(ed, _mouse_btn(mids[0], true))\n \t_key(ct, KEY_ESCAPE)",
+      "added": 4,
+      "removed": 3,
+      "title": "func test_knife_gestures",
+      "note": "+4 -3 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 4
+   },
+   {
+    "path": "tests/test_ec_knife.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -1,11 +1,15 @@ \n extends TestCase\n-## The ECurves knife (scripts/editor/ecurve/ops/knife.gd): every cut quads only (ECO.validate, 4 corners a face, no\n-## T-junction) - straight across, turning a corner, ending inside a face, across several faces, a closed loop round a\n-## tube, and right through (the back cut too).\n+## The ECurves knife (scripts/editor/ecurve/ops/knife.gd): since 2026-12-14 Blender's - only the faces the path crosses\n+## split, into triangles, quads and n-gons as the cut makes them (ECO ng / ngc / ngm), a neighbour gaining the new\n+## points as corners (no T-junction), nothing carried round a ring - straight across, turning a corner, ending inside a\n+## face, across several faces, a closed loop round a tube, a closed triangle inside a face, right through (the back cut\n+## too); the results valid, meshed, closed where they were, saved and loaded.\n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const K := preload(\"res://scripts/world/ecurve/ec_kit.gd\")\n const KN := preload(\"res://scripts/editor/ecurve/ops/knife.gd\")\n+const Mesher := preload(\"res://scripts/world/ecurve/ec_mesher.gd\")\n+const IO := preload(\"res://scripts/world/ecurve/ec_io.gd\")\n \n \n static func _sel() -> Dictionary:",
+      "added": 7,
+      "removed": 3,
+      "title": "Lines 1,15",
+      "note": "+7 -3 lines."
+     },
+     {
+      "diff": "@@ -16,10 +20,52 @@ func _ok\n \tcheck_eq(str(r[\"error\"]), \"\", what + \": cut\")\n \tvar o: Dictionary = r[\"o\"]\n \tcheck_eq(ECO.validate(o), \"\", what + \": valid\")\n-\tcheck_eq((o[\"f\"] as PackedInt32Array).size() % 4, 0, what + \": quads only\")\n+\tcheck_eq((o[\"f\"] as PackedInt32Array).size() % 4, 0, what + \": quads in f\")\n \tif faces >= 0:\n-\t\tcheck_eq(ECO.face_count(o), faces, what + \": faces\")\n+\t\tcheck_eq(ECO.all_faces(o), faces, what + \": faces\")\n \treturn o\n+\n+\n+## The corner counts of `o`'s faces, sorted.\n+static func _counts(o: Dictionary) -> Array:\n+\tvar out: Array = []\n+\tfor c: PackedInt32Array in ECO.rings(o):\n+\t\tout.append(c.size())\n+\tout.sort()\n+\treturn out\n+\n+\n+## `o` meshes, stays closed (when `closed`), and comes back the same from its JSON.\n+func _sound(o: Dictionary, closed: bool, what: String) -> void:\n+\tvar m := Mesher.mesh_object(o)\n+\tcheck_eq(str(m[\"error\"]), \"\", what + \": meshed\")\n+\tfor lv in [0, 3]:   # (the n-gons' half sides at every level; smooth too)\n+\t\tvar sm := ECO.copy(o)\n+\t\tsm[\"smooth\"] = true\n+\t\tcheck_eq(str(Mesher.mesh_object(sm, {\"level\": lv})[\"error\"]), \"\", what + \": meshed smooth at level %d\" % lv)\n+\tif ECO.ngon_count(o) > 0:   # (CUSTOM0's face: an n-gon's quads carry the n-gon's index)\n+\t\tvar top_face := 0\n+\t\tfor sf: Dictionary in m[\"surfaces\"]:\n+\t\t\tvar c0: PackedFloat32Array = (sf[\"arrays\"] as Array)[Mesh.ARRAY_CUSTOM0]\n+\t\t\tfor vi in c0.size() / 4:\n+\t\t\t\ttop_face = maxi(top_face, int(c0[vi * 4 + 2] + 0.5))\n+\t\tcheck_eq(top_face, ECO.all_faces(o) - 1, what + \": the mesh names the n-gons' faces\")\n+\tcheck(not (m[\"surfaces\"] as Array).is_empty(), what + \": a surface\")\n+\tif closed:\n+\t\tcheck(ECO.is_closed(o), what + \": still closed\")\n+\t\tcheck_eq(int(m[\"open_edges\"]), 0, what + \": no open edge in the mesh\")\n+\tvar back := IO.of_json(JSON.parse_string(JSON.stringify(IO.to_json(o))))\n+\tcheck_eq(back.get(\"ng\"), o.get(\"ng\"), what + \": n-gons saved and loaded\")\n+\tcheck_eq(back.get(\"ngc\"), o.get(\"ngc\"), what + \": n-gon sizes saved and loaded\")\n+\tcheck_eq(ECO.validate(back), \"\", what + \": valid after loading\")\n+\tcheck_eq(back.get(\"ngm\"), o.get(\"ngm\"), what + \": n-gon materials saved and loaded\")\n+\n+\n+static func _top(b: Dictionary) -> int:\n+\tfor fi in ECO.face_count(b):\n+\t\tif K._newell_of(b, fi).normalized().y > 0.9:\n+\t\t\treturn fi\n+\treturn -1\n \n \n ## A strip of n quads along x (z from 0 to 1, facing +Y, open all round).",
+      "added": 44,
+      "removed": 2,
+      "title": "func _ok",
+      "note": "+44 -2 lines."
+     },
+     {
+      "diff": "@@ -45,41 +91,61 @@ func test_straight_across_a_face\n \tvar c := _ok(r, 2, \"straight across one quad\")\n \tcheck(c[\"p\"].has(Vector3(0, 0, 0.5)) and c[\"p\"].has(Vector3(1, 0, 0.5)), \"the cut's points on the edges' middles\")\n \tcheck_eq((r[\"sel\"][\"p\"] as PackedInt32Array).size(), 2, \"the cut's points selected\")\n-\t# a box's top face cut straight across: the cut carries on round its ring (a loop round the box)\n+\t# a box's top face cut straight across, edge to opposite edge: 2 quads there, the 2 faces beside it 5-gons (each gains\n+\t# the new point), the rest as they were - nothing carried round the ring\n \tvar b := _box()\n-\tvar top := -1\n-\tfor fi in ECO.face_count(b):\n-\t\tif K._newell_of(b, fi).normalized().y > 0.9:\n-\t\t\ttop = fi\n+\tvar before := ECO.copy(b)\n+\tvar top := _top(b)\n \tvar e0 := ECO.side(b, top, 0)\n \tvar e2 := ECO.side(b, top, 2)\n-\tvar rb := KN.run(b, _sel(), {\"path\": [{\"e\": e0, \"t\": 0.5}, {\"e\": Vector2i(e2.y, e2.x), \"t\": 0.5}]})\n-\t_ok(rb, 10, \"a box's face cut across - round its ring\")\n+\tvar rb := KN.run(b, _sel(), {\"path\": [{\"e\": e0, \"t\": 0.5}, {\"e\": Vector2i(e2.y, e2.x), \"t\": 0.5}], \"eye\": Vector3(0, 10, 0)})\n+\tvar cb := _ok(rb, 7, \"a box's face cut across\")\n+\tcheck_eq(_counts(cb), [4, 4, 4, 4, 4, 5, 5], \"2 quads + 3 untouched quads + 2 five-gons\")\n+\tcheck_eq((cb[\"p\"] as PackedVector3Array).size(), 10, \"2 new points only\")\n+\tvar bottom := -1\n+\tfor fi in ECO.face_count(b):\n+\t\tif K._newell_of(b, fi).normalized().y < -0.9:\n+\t\t\tbottom = fi\n+\tvar kept := false\n+\tfor c4: PackedInt32Array in ECO.rings(cb):\n+\t\tkept = kept or c4 == ECO.face(b, bottom)\n+\tcheck(kept, \"the bottom face untouched (no loop round the box)\")\n+\tcheck(ECO.copy(b) == before, \"the object given is never changed (undo restores it)\")\n+\t_sound(cb, true, \"box cut across\")\n \n \n func test_turning_a_corner() -> void:\n \tvar o := _strip(1)\n-\t# from the side x = 0 (0 -> 1) to the side z = 1 (1 -> 3): the corner at point 1 cut off\n+\t# from the side x = 0 (0 -> 1) to the side z = 1 (1 -> 3): the corner at point 1 cut off - a triangle and a 5-gon\n \tvar r := KN.run(o, _sel(), {\"path\": [{\"e\": Vector2i(0, 1), \"t\": 0.5}, {\"e\": Vector2i(1, 3), \"t\": 0.5}]})\n-\t_ok(r, 3, \"a corner turned: 3 quads round an inner point\")\n-\t# a point placed inside on the way: it's the inner point\n+\tvar c := _ok(r, 2, \"a corner cut off\")\n+\tcheck_eq(_counts(c), [3, 5], \"a triangle and a 5-gon\")\n+\t# across a box's corner: the triangle, the top's 5-gon, both faces beside it 5-gons\n+\tvar b := _box()\n+\tvar top := _top(b)\n+\tvar e0 := ECO.side(b, top, 0)\n+\tvar e1 := ECO.side(b, top, 1)\n+\tvar cb := _ok(KN.run(b, _sel(), {\"path\": [{\"e\": e0, \"t\": 0.5}, {\"e\": e1, \"t\": 0.5}], \"eye\": Vector3(0, 10, 0)}), 7, \"a box's corner cut off\")\n+\tcheck_eq(_counts(cb), [3, 4, 4, 4, 5, 5, 5], \"a triangle, 3 quads, three 5-gons\")\n+\t_sound(cb, true, \"box corner\")\n+\t# a point placed inside on the way: a corner of the faces made\n \tvar r2 := KN.run(o, _sel(), {\"path\": [{\"e\": Vector2i(0, 1), \"t\": 0.5}, {\"f\": 0, \"uv\": Vector2(0.8, 0.2)}, {\"e\": Vector2i(1, 3), \"t\": 0.5}]})\n-\tvar c2 := _ok(r2, 3, \"a corner turned through a placed point\")\n-\tcheck((c2[\"p\"] as PackedVector3Array).size() == 7, \"the placed point the inner one (%d points)\" % (c2[\"p\"] as PackedVector3Array).size())\n+\tvar c2 := _ok(r2, 2, \"a corner turned through a placed point\")\n+\tcheck_eq(_counts(c2), [4, 6], \"a quad and a hexagon\")\n+\tcheck_eq((c2[\"p\"] as PackedVector3Array).size(), 7, \"the placed point is a corner\")\n \n \n func test_ending_inside_a_face() -> void:\n \tvar o := _strip(1)\n \tvar r := KN.run(o, _sel(), {\"path\": [{\"e\": Vector2i(0, 1), \"t\": 0.5}, {\"f\": 0, \"uv\": Vector2(0.5, 0.5)}]})\n-\tvar c := _ok(r, 4, \"ending mid-face: 4 quads round the end\")\n+\tvar c := _ok(r, -1, \"ending mid-face\")\n \tvar found := false\n \tfor q in (c[\"p\"] as PackedVector3Array):\n \t\tfound = found or q.distance_to(Vector3(0.5, 0, 0.5)) < 1e-4\n \tcheck(found, \"the end a point of the cage\")\n-\t# on a closed box: the points through the end carry on round their rings - still all quads\n \tvar b := _box()\n \tvar r2 := KN.run(b, _sel(), {\"path\": [{\"e\": ECO.side(b, 0, 0), \"t\": 0.5}, {\"f\": 0, \"uv\": Vector2(0.5, 0.5)}]})\n-\t_ok(r2, -1, \"ending mid-face on a box\")\n+\t_sound(_ok(r2, -1, \"ending mid-face on a box\"), true, \"box end inside\")\n \n \n func test_across_several_faces() -> void:",
+      "added": 35,
+      "removed": 15,
+      "title": "func test_straight_across_a_face",
+      "note": "+35 -15 lines."
+     },
+     {
+      "diff": "@@ -102,21 +168,43 @@ func test_closed_loop_round_a_tube\n \t\tpath.append({\"e\": k, \"t\": 0.5})\n \tpath.append(path[0])\n \tvar n := ECO.face_count(t)\n-\t_ok(KN.run(t, _sel(), {\"path\": path}), n * 2, \"a closed loop round a tube\")\n+\tvar c := _ok(KN.run(t, _sel(), {\"path\": path}), n * 2, \"a closed loop round a tube\")\n+\tcheck_eq(ECO.ngon_count(c), 0, \"each face cut side to side: quads\")\n \n \n func _f(fi: int, u: float, v: float) -> Dictionary:\n \treturn {\"f\": fi, \"uv\": Vector2(u, v)}\n \n \n-## 2026-12-12: the knife draws any shape, the result stored as quads.\n+## 2026-12-12: the knife draws any shape; 2026-12-14: kept as it's drawn (a triangle a triangle).\n func test_closed_triangle_inside_a_face() -> void:\n \tvar o := _strip(1)\n \tvar path := [_f(0, 0.25, 0.25), _f(0, 0.75, 0.3), _f(0, 0.5, 0.75), _f(0, 0.25, 0.25)]\n \tvar r := KN.run(o, _sel(), {\"path\": path})\n \tvar c := _ok(r, -1, \"a triangle closed inside one face\")\n-\tcheck(ECO.face_count(c) > 3 and ECO.face_count(c) < 40, \"a sensible number of quads (%d)\" % ECO.face_count(c))\n-\tcheck((c[\"p\"] as PackedVector3Array).size() >= 4 + 3, \"the triangle's points are in\")\n+\tcheck_eq((c[\"p\"] as PackedVector3Array).size(), 4 + 3, \"the triangle's 3 points only\")\n+\tvar tri := false\n+\tfor g: PackedInt32Array in ECO.ngons(c):\n+\t\ttri = tri or (g.size() == 3 and g[0] >= 4 and g[1] >= 4 and g[2] >= 4)\n+\tcheck(tri, \"the triangle is a face (%s)\" % str(_counts(c)))\n+\t# on a box: the same, the box still closed\n+\tvar b := _box()\n+\tvar top := _top(b)\n+\tvar cb := _ok(KN.run(b, _sel(), {\"path\": [_f(top, 0.3, 0.3), _f(top, 0.7, 0.35), _f(top, 0.5, 0.7), _f(top, 0.3, 0.3)]}), -1, \"a triangle on a box\")\n+\tcheck(_counts(cb).has(3), \"a triangle there\")\n+\t_sound(cb, true, \"box triangle\")\n+\t# and cut again: a cut across the faces the first made (n-gons cut too)\n+\tvar nt := ECO.all_faces(cb)\n+\tvar path2: Array = []\n+\tfor fi in range(ECO.face_count(cb), nt):\n+\t\tpath2 = [{\"f\": fi, \"uv\": Vector2(0.5, 0.5)}]\n+\t\tbreak\n+\tif not path2.is_empty():\n+\t\tvar e := ECO.side(cb, 0, 0)\n+\t\tpath2.push_front({\"e\": e, \"t\": 0.5})\n+\t\tvar r3 := KN.run(cb, _sel(), {\"path\": path2})\n+\t\tif str(r3[\"error\"]) == \"\":\n+\t\t\t_sound(_ok(r3, -1, \"a second cut\"), true, \"second cut\")\n \n \n func test_pentagon_across_faces() -> void:",
+      "added": 26,
+      "removed": 4,
+      "title": "func test_closed_loop_round_a_tube",
+      "note": "+26 -4 lines."
+     },
+     {
+      "diff": "@@ -124,7 +212,7 @@ func test_pentagon_across_faces\n \tvar path := [_f(0, 0.6, 0.3), _f(1, 0.5, 0.15), _f(2, 0.5, 0.5), _f(1, 0.4, 0.85), _f(0, 0.5, 0.7), _f(0, 0.6, 0.3)]\n \tvar r := KN.run(o, _sel(), {\"path\": path})\n \tvar c := _ok(r, -1, \"a pentagon across three faces\")\n-\tcheck(ECO.face_count(c) > 3, \"faces made (%d)\" % ECO.face_count(c))\n+\tcheck(ECO.all_faces(c) > 3, \"faces made (%d)\" % ECO.all_faces(c))\n \tvar q := _strip(2)\n \tvar r2 := KN.run(q, _sel(), {\"path\": [_f(0, 0.5, 0.2), _f(1, 0.4, 0.2), _f(1, 0.5, 0.8), _f(0, 0.6, 0.8), _f(0, 0.5, 0.2)]})\n \t_ok(r2, -1, \"a quad shape across two faces\")",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_pentagon_across_faces",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -134,14 +222,14 @@ func test_figure_eight\n \tvar o := _strip(1)\n \tvar path := [_f(0, 0.2, 0.2), _f(0, 0.8, 0.8), _f(0, 0.8, 0.2), _f(0, 0.2, 0.8), _f(0, 0.2, 0.2)]\n \tvar c := _ok(KN.run(o, _sel(), {\"path\": path}), -1, \"a self-crossing figure eight\")\n-\tcheck(ECO.face_count(c) > 4, \"the crossing splits the face (%d)\" % ECO.face_count(c))\n+\tcheck(ECO.all_faces(c) > 4, \"the crossing splits the face (%d)\" % ECO.all_faces(c))\n \n \n func test_closed_loop_through_vertices() -> void:\n \tvar o := _strip(2)\n \t# vertex 0 to 3 through a point inside face 0, back along its edges (nothing to cut there)\n \tvar c := _ok(KN.run(o, _sel(), {\"path\": [{\"v\": 0}, _f(0, 0.6, 0.5), {\"v\": 3}, {\"v\": 2}, {\"v\": 0}]}), -1, \"a loop through vertices\")\n-\tcheck(ECO.face_count(c) >= 2, \"cut (%d)\" % ECO.face_count(c))\n+\tcheck(ECO.all_faces(c) >= 2, \"cut (%d)\" % ECO.all_faces(c))\n \t# a triangle across a box's corner, in through edges\n \tvar b := _box()\n \tvar top := -1",
+      "added": 2,
+      "removed": 2,
+      "title": "func test_figure_eight",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -177,7 +265,9 @@ func test_random_shapes\n \t\t\tcontinue\n \t\tmade += 1\n \t\tcheck_eq(ECO.validate(r[\"o\"]), \"\", \"random shape %d valid\" % round)\n-\t\tcheck_eq((r[\"o\"][\"f\"] as PackedInt32Array).size() % 4, 0, \"random shape %d quads\" % round)\n+\t\tcheck_eq(str(Mesher.mesh_object(r[\"o\"])[\"error\"]), \"\", \"random shape %d meshed\" % round)\n+\t\tif round % 2 == 1:\n+\t\t\tcheck(ECO.is_closed(r[\"o\"]), \"random shape %d: the box still closed\" % round)\n \tcheck(bad == 0, \"no shape refused (%d of 150), %d cut\" % [bad, made])\n \n ",
+      "added": 3,
+      "removed": 1,
+      "title": "func test_random_shapes",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -196,9 +286,43 @@ func test_knife_through\n \t_ok(KN.run(o, _sel(), args), 4, \"through: the face behind cut too\")\n \n \n+## An n-gon's surface (ec_ngon.gd): its domain's corners are its corners, its sides' shares on its edges, the middle\n+## its centre - and the mesh along a side shared with a quad is that quad's (no crack).\n+func test_ngon_surface() -> void:\n+\tvar o := ECO.make(\"pent\")\n+\tfor i in 5:\n+\t\tvar a := TAU * i / 5.0\n+\t\tECO.add_point(o, Vector3(cos(a), 0.0, -sin(a)))\n+\tECO.add_point(o, Vector3(1.0, 0.0, -2.0))\n+\tECO.add_point(o, Vector3(2.0, 0.0, -1.0))\n+\tECO.add_poly(o, PackedInt32Array([0, 1, 2, 3, 4]))\n+\tECO.add_poly(o, PackedInt32Array([1, 0, 6, 5]))\n+\tcheck_eq(ECO.validate(o), \"\", \"a 5-gon beside a quad: valid\")\n+\tcheck_eq([ECO.face_count(o), ECO.ngon_count(o)], [1, 1], \"one quad, one n-gon\")\n+\tvar c := ECO.ring(o, 1)\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tvar NGS: GDScript = load(\"res://scripts/world/ecurve/ec_ngon.gd\")\n+\tvar dc: Array = NGS.dom_corners(5)\n+\tfor i in 5:\n+\t\tcheck((KN.coons(o, 1, dc[i]) as Vector3).distance_to(p[c[i]]) < 1e-4, \"corner %d on the surface\" % i)\n+\tcheck((KN.coons(o, 1, NGS.dom_side(5, 0, 0.25)) as Vector3).distance_to(p[c[0]].lerp(p[c[1]], 0.25)) < 1e-4, \"a side's share\")\n+\tcheck((KN.coons(o, 1, Vector2(0.5, 0.5)) as Vector3).distance_to(NGS.centre(o, c)) < 1e-4, \"the middle its centre\")\n+\tvar m := Mesher.mesh_object(o, {\"level\": 2})\n+\tcheck_eq(str(m[\"error\"]), \"\", \"meshed\")\n+\tcheck_eq(int(m[\"stats\"][\"faces\"]), 2, \"2 faces meshed\")\n+\tcheck_eq(int(m[\"open_edges\"]), 7, \"the open rim: 7 edges\")\n+\t# a cut across the 5-gon: an n-gon cut too\n+\tvar r := KN.run(o, _sel(), {\"path\": [{\"e\": Vector2i(1, 2), \"t\": 0.5}, {\"e\": Vector2i(3, 4), \"t\": 0.5}], \"eye\": Vector3(0, 10, 0)})\n+\tvar cut := _ok(r, 3, \"a 5-gon cut across\")\n+\tcheck_eq(_counts(cut), [4, 4, 5], \"a quad and a 5-gon from the 5-gon, the quad untouched\")\n+\n+\n func test_refusals() -> void:\n \tvar o := _strip(1)\n \tcheck(str(KN.run(o, _sel(), {\"path\": [{\"v\": 0}]})[\"error\"]) != \"\", \"one point: refused\")\n \tcheck(str(KN.run(o, _sel(), {\"path\": [{\"v\": 0}, {\"v\": 99}]})[\"error\"]) != \"\", \"a point off the object: refused\")\n+\tvar along := KN.run(o, _sel(), {\"path\": [{\"v\": 0}, {\"v\": 1}]})\n+\tcheck(str(along[\"error\"]) != \"\" and along[\"o\"] == o, \"along an edge: refused, the object given back\")\n+\t# corner to corner (since 2026-12-14): two triangles\n \tvar diag := KN.run(o, _sel(), {\"path\": [{\"v\": 0}, {\"v\": 3}]})\n-\tcheck(str(diag[\"error\"]) != \"\" and diag[\"o\"] == o, \"corner to corner: refused, the object given back\")\n+\tcheck_eq(_counts(_ok(diag, 2, \"corner to corner\")), [3, 3], \"two triangles\")",
+      "added": 35,
+      "removed": 1,
+      "title": "func test_knife_through",
+      "note": "+35 -1 lines."
+     }
+    ],
+    "added": 153,
+    "removed": 29
+   },
+   {
+    "path": "tests/test_ec_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife makes triangles and n-gons (Blender's knife).",
+    "hunks": [
+     {
+      "diff": "@@ -257,7 +257,8 @@ func test_refusals\n \tcheck(str(run(\"dissolve_loop\", b, _sel([], [ECO.side(b, 0, 0)]))[\"error\"]) != \"\", \"dissolve loop through poles: refused\")\n \n \n-## 500 random ops on random selections: never an n-gon, never an invalid cage.\n+## 500 random ops on random selections: never an invalid cage, never an n-gon but the knife's (since 2026-12-14 it makes\n+## triangles and n-gons; the quad ops leave those alone - the cage starts again when they pile up).\n func test_fuzz_never_an_ngon() -> void:\n \tvar rng := RandomNumberGenerator.new()\n \trng.seed = 1210",
+      "added": 2,
+      "removed": 1,
+      "title": "func test_refusals",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -314,8 +315,11 @@ func test_fuzz_never_an_ngon\n \t\tif err != \"\" or (nxt[\"f\"] as PackedInt32Array).size() % 4 != 0:\n \t\t\tcheck(false, \"%d %s: an invalid cage (%s)\" % [i, name, err])\n \t\t\treturn\n+\t\tif name != \"knife\" and ECO.ngon_count(nxt) > ECO.ngon_count(o):\n+\t\t\tcheck(false, \"%d %s: an n-gon made by a quad op\" % [i, name])\n+\t\t\treturn\n \t\to = nxt\n \t\tdone += 1\n-\t\tif ECO.face_count(o) > 3000:\n+\t\tif ECO.face_count(o) > 3000 or ECO.ngon_count(o) > 4:\n \t\t\to = _box4()   # (kept small: the fuzz is about rules, not size)\n \tcheck(done > 100, \"fuzz: %d ops done, %d refused\" % [done, refused])",
+      "added": 4,
+      "removed": 1,
+      "title": "func test_fuzz_never_an_ngon",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   }
+  ]
+ }
+}

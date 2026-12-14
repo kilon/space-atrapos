@@ -239,7 +239,8 @@ func test_toolbar_from_the_registry() -> void:
 
 
 ## The knife (K - in any select mode): clicks place points (snapped onto edges' middles), Backspace takes one back, Enter
-## cuts - quads only, one undo step - and ends it; Esc stops it with nothing cut.
+## cuts - Blender's way since 2026-12-14: the face crossed made 2, the 2 beside it 5-gons, one undo step - and ends it;
+## Esc stops it with nothing cut.
 func test_knife_gestures() -> void:
 	var ed := await _editor()
 	var ct = ed.curve_tools
@@ -268,11 +269,12 @@ func test_knife_gestures() -> void:
 	_key(ct, KEY_ENTER)
 	check(not ct.has_meta("knife"), "Enter: cut, the knife ends")
 	var o2 := ECO_of(n)
-	check_eq(ECO.validate(o2), "", "valid, all quads")
-	check_eq(ECO.face_count(o2), faces0 + 4, "the face cut across, the cut carried round its ring")
+	check_eq(ECO.validate(o2), "", "valid")
+	check_eq([ECO.face_count(o2), ECO.ngon_count(o2)], [faces0 - 1, 2], "the face cut across into 2, the 2 beside it 5-gons - nothing round its ring")
+	check(ECO.is_closed(o2), "still closed")
 	check_eq(_steps(ed), steps0 + 1, "one undo step")
 	ed.undo()
-	check_eq(ECO.face_count(ECO_of(n)), faces0, "undo: as before")
+	check_eq([ECO.face_count(ECO_of(n)), ECO.ngon_count(ECO_of(n))], [faces0, 0], "undo: as before")
 	A.run("ec_knife", ct)
 	_in(ed, _mouse_btn(mids[0], true))
 	_key(ct, KEY_ESCAPE)

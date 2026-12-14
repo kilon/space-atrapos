@@ -27,7 +27,7 @@ static func run(o: Dictionary, sel: Dictionary, _args := {}) -> Dictionary:
 		"face":
 			var s := U.sel_of(sel)
 			var picked := {}
-			for fi in s["f"]:
+			for fi in U.quad_faces(o, s["f"]):
 				picked[fi] = true
 			var ef: Dictionary = ECO.adj(o)["edge_faces"]
 			var inner := {}

@@ -32,6 +32,8 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 		var fs: PackedInt32Array = ef.get(ECO.ekey(le.x, le.y), PackedInt32Array())
 		if fs.size() != 2:
 			return U.fail(o, sel, "Dissolve loop: refused - edge %d-%d is on an open rim" % [le.x, le.y])
+		if fs[0] >= ECO.face_count(o) or fs[1] >= ECO.face_count(o):
+			return U.fail(o, sel, "Dissolve loop: refused - edge %d-%d is on a triangle or an n-gon" % [le.x, le.y])
 		for fi in fs:
 			loop_faces[fi] = true
 	for q in pts:

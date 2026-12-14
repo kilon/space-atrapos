@@ -13,6 +13,12 @@ extends RefCounted
 ##   mirror: bits MIRROR_X/Y/Z   bone: String   wb/ww (optional): 4 bone indices / weights a point, bones: PackedStringArray
 ##   part: String   tags: PackedStringArray   gen: String (the asset a generator made it for)
 ##   hidden / locked: bool (optional; the Layers tool's eye and lock - contracts_changes.md)
+##   ng / ngc / ngm (optional - the knife's n-gons, 2026-12-14, the user: "i want the knife to be able to make triangles and
+##      ngons"): faces of 3 or 5+ corners, ng their corners one after another (counter-clockwise from outside, like f),
+##      ngc each one's corner count, ngm each one's material slot. No paint or UVs of their own. Quads stay in f (every quad
+##      op works on those alone); a face index counts the quads first, then the n-gons: 0..face_count-1 quads,
+##      face_count..all_faces-1 n-gons (ring() gives any face's corners). The mesher splits each n-gon into quads round its
+##      middle (ec_ngon.gd).
 
 const NEUTRAL := 0
 const POSITIVE := 1
@@ -89,6 +95,80 @@ static func face(o: Dictionary, fi: int) -> PackedInt32Array:
 	return (o["f"] as PackedInt32Array).slice(fi * 4, fi * 4 + 4)
 
 
+# --- N-gons (the knife's triangles and n-gons) ------------------------------------------------------------------
+
+## How many n-gons (faces of 3 or 5+ corners) the object has.
+static func ngon_count(o: Dictionary) -> int:
+	var c: Variant = o.get("ngc")
+	return (c as PackedInt32Array).size() if c is PackedInt32Array else 0
+
+
+## Every face: the quads and the n-gons.
+static func all_faces(o: Dictionary) -> int:
+	return face_count(o) + ngon_count(o)
+
+
+## The n-gons' corner lists, in order (n-gon g is face face_count(o) + g).
+static func ngons(o: Dictionary) -> Array:
+	var out: Array = []
+	if ngon_count(o) == 0:
+		return out
+	var ng: PackedInt32Array = o["ng"]
+	var at := 0
+	for c in (o["ngc"] as PackedInt32Array):
+		out.append(ng.slice(at, at + c))
+		at += c
+	return out
+
+
+## Any face's corners (a quad's 4, an n-gon's all), counter-clockwise from outside.
+static func ring(o: Dictionary, fi: int) -> PackedInt32Array:
+	var nq := face_count(o)
+	if fi < nq:
+		return face(o, fi)
+	var g := fi - nq
+	var ngc: PackedInt32Array = o["ngc"]
+	var at := 0
+	for i in g:
+		at += ngc[i]
+	return (o["ng"] as PackedInt32Array).slice(at, at + ngc[g])
+
+
+## Any face's material slot.
+static func face_slot(o: Dictionary, fi: int) -> int:
+	var nq := face_count(o)
+	if fi < nq:
+		return (o["fm"] as PackedInt32Array)[fi]
+	return (o["ngm"] as PackedInt32Array)[fi - nq]
+
+
+## A face of any corner count added (4: a quad in f; else an n-gon) - its face index (an n-gon's counts the quads
+## first: added quads move every n-gon's index up by one).
+static func add_poly(o: Dictionary, corners: PackedInt32Array, slot := 0) -> int:
+	if corners.size() == 4:
+		return add_face(o, corners[0], corners[1], corners[2], corners[3], slot)
+	var ng: PackedInt32Array = o.get("ng", PackedInt32Array())
+	var ngc: PackedInt32Array = o.get("ngc", PackedInt32Array())
+	var ngm: PackedInt32Array = o.get("ngm", PackedInt32Array())
+	ng.append_array(corners)
+	ngc.append(corners.size())
+	ngm.append(slot)
+	o["ng"] = ng
+	o["ngc"] = ngc
+	o["ngm"] = ngm
+	return all_faces(o) - 1
+
+
+## Every face's corners (quads, then n-gons) - what adjacency and checks walk.
+static func rings(o: Dictionary) -> Array:
+	var out: Array = []
+	var f: PackedInt32Array = o["f"]
+	for fi in f.size() / 4:
+		out.append(f.slice(fi * 4, fi * 4 + 4))
+	out.append_array(ngons(o))
+	return out
+
+
 ## A deep copy (safe to change).
 static func copy(o: Dictionary) -> Dictionary:
 	return o.duplicate(true)
@@ -130,12 +210,12 @@ static func side(o: Dictionary, fi: int, s: int) -> Vector2i:
 	return Vector2i(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])
 
 
-## Face `fi`'s 4 edges' keys, in side order.
+## Face `fi`'s edges' keys, in side order (a quad's 4, an n-gon's all).
 static func face_edges(o: Dictionary, fi: int) -> Array:
 	var out: Array = []
-	for s in 4:
-		var d := side(o, fi, s)
-		out.append(ekey(d.x, d.y))
+	var c := ring(o, fi)
+	for s in c.size():
+		out.append(ekey(c[s], c[(s + 1) % c.size()]))
 	return out
 
 
@@ -152,7 +232,7 @@ static func edges(o: Dictionary) -> Array:
 static func adj(o: Dictionary) -> Dictionary:
 	var f: PackedInt32Array = o["f"]
 	var np := (o["p"] as PackedVector3Array).size()
-	var h := hash([f, np])
+	var h := hash([f, np, o.get("ng"), o.get("ngc")])
 	_adj_lock.lock()
 	var hit: Variant = _adj.get(h)
 	_adj_lock.unlock()
@@ -166,10 +246,12 @@ static func adj(o: Dictionary) -> Dictionary:
 	for i in np:
 		pfa[i] = PackedInt32Array()
 		pe[i] = PackedInt32Array()
-	for fi in f.size() / 4:
-		for s in 4:
-			var a := f[fi * 4 + s]
-			var b := f[fi * 4 + (s + 1) % 4]
+	var all := rings(o)
+	for fi in all.size():
+		var c: PackedInt32Array = all[fi]
+		for s in c.size():
+			var a := c[s]
+			var b := c[(s + 1) % c.size()]
 			if a < 0 or b < 0 or a >= np or b >= np:
 				continue
 			var k := ekey(a, b)
@@ -238,7 +320,7 @@ static func loop_next(o: Dictionary, a: int, b: int) -> int:
 
 # --- Checking -------------------------------------------------------------------------------------
 
-## What's wrong with `o` ("" - valid): its keys, faces of 4 distinct points, at most 2 faces an edge, faces wound alike,
+## What's wrong with `o` ("" - valid): its keys, faces of 4 distinct points (n-gons: 3 or 5+), at most 2 faces an edge, faces wound alike,
 ## no zero-length edge, edge records on edges that exist and well formed, the per-face / per-point arrays' sizes; a
 ## positive or negative object closed (after its mirror).
 static func validate(o: Dictionary) -> String:
@@ -278,20 +360,40 @@ static func validate(o: Dictionary) -> String:
 		return "wb: %d for %d points (4 each)" % [(o["wb"] as PackedInt32Array).size(), np]
 	if o.has("ww") and o["ww"] != null and (o["ww"] as PackedFloat32Array).size() != np * 4:
 		return "ww: %d for %d points (4 each)" % [(o["ww"] as PackedFloat32Array).size(), np]
+	var ngn := ngon_count(o)
+	if ngn > 0 or o.get("ng") != null or o.get("ngm") != null:
+		if not o.get("ng") is PackedInt32Array or not o.get("ngc") is PackedInt32Array or not o.get("ngm") is PackedInt32Array:
+			return "ng / ngc / ngm: all three, of the wrong type or missing"
+		if (o["ngm"] as PackedInt32Array).size() != ngn:
+			return "ngm: %d slots for %d n-gons" % [(o["ngm"] as PackedInt32Array).size(), ngn]
+		var tot := 0
+		for g in ngn:
+			var cn := (o["ngc"] as PackedInt32Array)[g]
+			if cn < 3 or cn == 4:
+				return "n-gon %d: %d corners (3, or 5 and more - a quad belongs in f)" % [g, cn]
+			tot += cn
+			var sl := (o["ngm"] as PackedInt32Array)[g]
+			if sl < 0 or sl >= nm:
+				return "n-gon %d: material slot %d of %d" % [g, sl, nm]
+		if tot != (o["ng"] as PackedInt32Array).size():
+			return "ng: %d corners, the counts say %d" % [(o["ng"] as PackedInt32Array).size(), tot]
 	var directed := {}
 	var uses := {}
-	for fi in nf:
-		for s in 4:
-			var a := f[fi * 4 + s]
+	var all := rings(o)
+	for fi in all.size():
+		var c: PackedInt32Array = all[fi]
+		var cn := c.size()
+		for s in cn:
+			var a := c[s]
 			if a < 0 or a >= np:
 				return "face %d: point %d of %d" % [fi, a, np]
-		for s in 4:
-			for t in range(s + 1, 4):
-				if f[fi * 4 + s] == f[fi * 4 + t]:
+		for s in cn:
+			for t in range(s + 1, cn):
+				if c[s] == c[t]:
 					return "face %d: corners %d and %d are the same point" % [fi, s, t]
-		for s in 4:
-			var a := f[fi * 4 + s]
-			var b := f[fi * 4 + (s + 1) % 4]
+		for s in cn:
+			var a := c[s]
+			var b := c[(s + 1) % cn]
 			if p[a].distance_to(p[b]) < EPS:
 				return "face %d: a zero-length edge %d-%d" % [fi, a, b]
 			var dk := Vector2i(a, b)
@@ -323,7 +425,7 @@ static func validate(o: Dictionary) -> String:
 			return "edge %d-%d: kind %d" % [k.x, k.y, kind]
 	if st != NEUTRAL:
 		var m := mirrored(o) if int(o.get("mirror", 0)) != 0 else o
-		if nf == 0 or not is_closed(m):
+		if nf + ngn == 0 or not is_closed(m):
 			return "a %s object must be closed (every edge on 2 faces)" % ("positive" if st == POSITIVE else "negative")
 	return ""
 
@@ -338,9 +440,12 @@ static func canonical(o: Dictionary) -> Array:
 	for k in ek:
 		var r: Dictionary = o["e"][k]
 		es.append([k, int(r.get("k", 0)), r.get("c", PackedVector3Array()), int(r.get("s", 0))])
-	return [o["p"], o["pf"], o["f"], o["fm"], PackedStringArray(o["mats"]), es, int(o.get("level", 2)), bool(o.get("smooth", false)),
+	var out: Array = [o["p"], o["pf"], o["f"], o["fm"], PackedStringArray(o["mats"]), es, int(o.get("level", 2)), bool(o.get("smooth", false)),
 		int(o.get("mirror", 0)), str(o.get("bone", "")), o.get("fa"), o.get("fuv"), o.get("wb"), o.get("ww"), o.get("bones"),
 		PackedStringArray(o.get("tags", PackedStringArray()))]
+	if ngon_count(o) > 0:   # (n-gons only when there are some: every quad-only object's key stays as it was)
+		out.append_array([o["ng"], o["ngc"], o["ngm"]])
+	return out
 
 
 ## The object's key: md5 of its canonical bytes + the mesher's version (+ `salt`: the cache adds the material table's).
@@ -431,6 +536,26 @@ static func _mirror_axis(o: Dictionary, ax: int) -> void:
 		o["fa"] = fa
 	if has_uv:
 		o["fuv"] = u
+	var gs := ngons(o)
+	for g in gs.size():
+		var c: PackedInt32Array = gs[g]
+		var all_on := true
+		for q in c:
+			all_on = all_on and on[q] == 1
+		if all_on:
+			continue
+		var r := PackedInt32Array([to[c[0]]])   # (wound the other way, corner 0 kept)
+		for q in range(c.size() - 1, 0, -1):
+			r.append(to[c[q]])
+		var ng: PackedInt32Array = o["ng"]
+		var ngc: PackedInt32Array = o["ngc"]
+		var ngm: PackedInt32Array = o["ngm"]
+		ng.append_array(r)
+		ngc.append(r.size())
+		ngm.append(ngm[g])
+		o["ng"] = ng
+		o["ngc"] = ngc
+		o["ngm"] = ngm
 	var e: Dictionary = o["e"]
 	for k in e.keys():
 		if on[k.x] and on[k.y]:
@@ -459,4 +584,4 @@ static func moved(o: Dictionary, t: Transform3D) -> Dictionary:
 
 ## Whether a and b have the same cage: as many points, the same faces (layer weights blend such objects).
 static func same_cage(a: Dictionary, b: Dictionary) -> bool:
-	return (a["p"] as PackedVector3Array).size() == (b["p"] as PackedVector3Array).size() and a["f"] == b["f"]
+	return (a["p"] as PackedVector3Array).size() == (b["p"] as PackedVector3Array).size() and a["f"] == b["f"] and a.get("ng") == b.get("ng")

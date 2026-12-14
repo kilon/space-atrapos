@@ -3,7 +3,9 @@ extends RefCounted
 ## function on plain data: `run(o, sel, args) -> {o: a new ECO, sel: the new selection, error: ""}` - the object given
 ## is never changed (a deep copy is worked on), a refusal gives the object back as it was with `error` saying why.
 ## A selection: {p: PackedInt32Array points, e: Array of Vector2i(min, max) edges, f: PackedInt32Array faces}.
-## Every op keeps every face a quad: its result passes ECO.validate or the op is refused.
+## Every op keeps every face a quad: its result passes ECO.validate or the op is refused - but for the knife's triangles
+## and n-gons (ECO ng / ngc / ngm, 2026-12-14): a face index past ECO.face_count is an n-gon (quads first); the quad ops
+## leave n-gons alone (faces_of / quad_faces give them only quads), delete, separate and join carry them.
 ## No class name (live reload): `const U := preload("res://scripts/editor/ecurve/ops/op_util.gd")`.
 
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
@@ -49,7 +51,7 @@ static func sel_of(sel: Variant) -> Dictionary:
 static func clean_sel(o: Dictionary, sel: Dictionary) -> Dictionary:
 	var s := sel_of(sel)
 	var np := (o["p"] as PackedVector3Array).size()
-	var nf := ECO.face_count(o)
+	var nf := ECO.all_faces(o)
 	var ef: Dictionary = ECO.adj(o)["edge_faces"]
 	var p := PackedInt32Array()
 	for i in s["p"]:
@@ -70,7 +72,7 @@ static func clean_sel(o: Dictionary, sel: Dictionary) -> Dictionary:
 static func faces_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:
 	var s := sel_of(sel)
 	if not (s["f"] as PackedInt32Array).is_empty():
-		return s["f"]
+		return quad_faces(o, s["f"])
 	var out := PackedInt32Array()
 	var pts := {}
 	for i in s["p"]:
@@ -83,6 +85,45 @@ static func faces_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:
 	var f: PackedInt32Array = o["f"]
 	for fi in f.size() / 4:
 		if pts.has(f[fi * 4]) and pts.has(f[fi * 4 + 1]) and pts.has(f[fi * 4 + 2]) and pts.has(f[fi * 4 + 3]):
+			out.append(fi)
+	return out
+
+
+## Of `faces`, the quads only (an n-gon - a face index from ECO.face_count on - left out: the quad ops' faces).
+static func quad_faces(o: Dictionary, faces: PackedInt32Array) -> PackedInt32Array:
+	var nq := ECO.face_count(o)
+	var out := PackedInt32Array()
+	for fi in faces:
+		if fi >= 0 and fi < nq:
+			out.append(fi)
+	return out
+
+
+## Like faces_of, n-gons included (whose every corner is selected) - what delete and separate take.
+static func any_faces_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:
+	var s := sel_of(sel)
+	var nall := ECO.all_faces(o)
+	if not (s["f"] as PackedInt32Array).is_empty():
+		var out0 := PackedInt32Array()
+		for fi in s["f"]:
+			if fi >= 0 and fi < nall:
+				out0.append(fi)
+		return out0
+	var pts := {}
+	for i in s["p"]:
+		pts[i] = true
+	for k: Vector2i in s["e"]:
+		pts[k.x] = true
+		pts[k.y] = true
+	var out := PackedInt32Array()
+	if pts.is_empty():
+		return out
+	var all := ECO.rings(o)
+	for fi in all.size():
+		var every := true
+		for q in (all[fi] as PackedInt32Array):
+			every = every and pts.has(q)
+		if every:
 			out.append(fi)
 	return out
 
@@ -120,10 +161,11 @@ static func edges_touched(o: Dictionary, sel: Dictionary) -> Array:
 		for k: Vector2i in ef:
 			if pts.has(k.x) and pts.has(k.y):
 				seen[k] = true
-	var f: PackedInt32Array = o["f"]
+	var nall := ECO.all_faces(o)
 	for fi in s["f"]:
-		for c in 4:
-			seen[ECO.ekey(f[fi * 4 + c], f[fi * 4 + (c + 1) % 4])] = true
+		if fi >= 0 and fi < nall:
+			for k in ECO.face_edges(o, fi):
+				seen[k] = true
 	return seen.keys()
 
 
@@ -136,10 +178,11 @@ static func points_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:
 	for k: Vector2i in s["e"]:
 		seen[k.x] = true
 		seen[k.y] = true
-	var f: PackedInt32Array = o["f"]
+	var nall := ECO.all_faces(o)
 	for fi in s["f"]:
-		for c in 4:
-			seen[f[fi * 4 + c]] = true
+		if fi >= 0 and fi < nall:
+			for q in ECO.ring(o, fi):
+				seen[q] = true
 	var out := PackedInt32Array()
 	for i in seen:
 		out.append(int(i))
@@ -164,13 +207,22 @@ static func faces_sel(o: Dictionary, faces: PackedInt32Array) -> Dictionary:
 
 ## Face `fi`'s normal (Newell; not normalised: its length twice the cage quad's area).
 static func normal(o: Dictionary, fi: int) -> Vector3:
-	return K._newell_of(o, fi)
+	if fi < ECO.face_count(o):
+		return K._newell_of(o, fi)
+	var p: PackedVector3Array = o["p"]
+	var pts: Array = []
+	for q in ECO.ring(o, fi):
+		pts.append(p[q])
+	return K._newell(pts)
 
 
 static func centre(o: Dictionary, fi: int) -> Vector3:
 	var p: PackedVector3Array = o["p"]
-	var f: PackedInt32Array = o["f"]
-	return (p[f[fi * 4]] + p[f[fi * 4 + 1]] + p[f[fi * 4 + 2]] + p[f[fi * 4 + 3]]) * 0.25
+	var c := ECO.ring(o, fi)
+	var s := Vector3.ZERO
+	for q in c:
+		s += p[q]
+	return s / maxf(c.size(), 1)
 
 
 ## Faces joined by edges grouped: [[face...]...].
@@ -237,16 +289,34 @@ static func remove_faces(o: Dictionary, gone: Dictionary) -> PackedInt32Array:
 		o["fa"] = nfa
 	if has_uv:
 		o["fuv"] = nfu
+	# (the n-gons: face indices nf.. - kept ones after the kept quads)
+	var gs := ECO.ngons(o)
+	if not gs.is_empty():
+		var ng := PackedInt32Array()
+		var ngc := PackedInt32Array()
+		var ngm := PackedInt32Array()
+		var old_m: PackedInt32Array = o["ngm"]
+		var nq2 := nfm.size()
+		for g in gs.size():
+			map.append(-1)
+			if gone.has(nf + g):
+				continue
+			map[nf + g] = nq2 + ngc.size()
+			ng.append_array(gs[g])
+			ngc.append((gs[g] as PackedInt32Array).size())
+			ngm.append(old_m[g])
+		o["ng"] = ng
+		o["ngc"] = ngc
+		o["ngm"] = ngm
 	return map
 
 
 ## Edge records on pairs no face has any more dropped.
 static func drop_dead_edges(o: Dictionary) -> void:
 	var live := {}
-	var f: PackedInt32Array = o["f"]
-	for fi in f.size() / 4:
-		for s in 4:
-			live[ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])] = true
+	for c: PackedInt32Array in ECO.rings(o):
+		for s in c.size():
+			live[ECO.ekey(c[s], c[(s + 1) % c.size()])] = true
 	var e: Dictionary = o["e"]
 	for k in e.keys():
 		if not live.has(k):
@@ -259,6 +329,8 @@ static func compact(o: Dictionary) -> PackedInt32Array:
 	var used := PackedByteArray()
 	used.resize(np)
 	for i in (o["f"] as PackedInt32Array):
+		used[i] = 1
+	for i in (o.get("ng", PackedInt32Array()) as PackedInt32Array):
 		used[i] = 1
 	var map := PackedInt32Array()
 	map.resize(np)
@@ -301,6 +373,12 @@ static func merge_points(o: Dictionary, to: Dictionary) -> void:
 		if to.has(f[i]):
 			f[i] = to[f[i]]
 	o["f"] = f
+	if o.get("ng") is PackedInt32Array:
+		var g: PackedInt32Array = o["ng"]
+		for i in g.size():
+			if to.has(g[i]):
+				g[i] = to[g[i]]
+		o["ng"] = g
 	var e: Dictionary = o["e"]
 	var ne := {}
 	for k: Vector2i in e:
@@ -329,14 +407,15 @@ static func merge_points(o: Dictionary, to: Dictionary) -> void:
 static func ring(o: Dictionary, e: Vector2i) -> Dictionary:
 	var ef: Dictionary = ECO.adj(o)["edge_faces"]
 	var f: PackedInt32Array = o["f"]
+	var nq := ECO.face_count(o)
 	var dir := {ECO.ekey(e.x, e.y): e}
 	var faces := {}
 	var queue := [e]
 	while not queue.is_empty():
 		var x: Vector2i = queue.pop_back()
 		for fi in (ef.get(ECO.ekey(x.x, x.y), PackedInt32Array()) as PackedInt32Array):
-			if faces.has(fi):
-				continue
+			if faces.has(fi) or fi >= nq:
+				continue   # (an n-gon: the ring stops there)
 			var s := K._side_of(f, fi, x.x, x.y)
 			if s < 0:
 				continue
@@ -417,7 +496,35 @@ static func cut_ring(o: Dictionary, e: Vector2i, ts: PackedFloat32Array) -> Dict
 		for i in range(1, n + 1):
 			var nf := ECO.add_face(o, A[i], A[i + 1], D[i + 1], D[i], slot)
 			K._copy_fa(o, fi, nf)
+	ngon_split_edges(o, pts)   # (an n-gon on a cut edge gains the new points as corners: no T-junction)
 	return {"pts": pts, "dir": dir, "faces": faces}
+
+
+## Every n-gon with a side in `pts` ({edge key: PackedInt32Array - its points end to end, either way}) given those
+## points as corners along that side.
+static func ngon_split_edges(o: Dictionary, pts: Dictionary) -> void:
+	var gs := ECO.ngons(o)
+	if gs.is_empty() or pts.is_empty():
+		return
+	var ng := PackedInt32Array()
+	var ngc := PackedInt32Array()
+	for c: PackedInt32Array in gs:
+		var r := PackedInt32Array()
+		for i in c.size():
+			var a := c[i]
+			var b := c[(i + 1) % c.size()]
+			r.append(a)
+			var k := ECO.ekey(a, b)
+			if pts.has(k):
+				var l: PackedInt32Array = (pts[k] as PackedInt32Array).duplicate()
+				if l[0] != a:
+					l.reverse()
+				for j in range(1, l.size() - 1):
+					r.append(l[j])
+		ng.append_array(r)
+		ngc.append(r.size())
+	o["ng"] = ng
+	o["ngc"] = ngc
 
 
 ## The edge loop through edge a -> b: {pts: PackedInt32Array in order, closed: bool} - walked with ECO.loop_next both

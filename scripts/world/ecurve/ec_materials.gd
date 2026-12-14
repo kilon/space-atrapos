@@ -1026,13 +1026,18 @@ static func assign_faces(eco: Dictionary, faces: Variant, id: String) -> Diction
 	if slot < 0:
 		mats.append(id)
 		slot = mats.size() - 1
+	var ngm := PackedInt32Array(o.get("ngm", PackedInt32Array()))   # (the knife's triangles and n-gons: faces nf..)
 	for fi: Variant in faces:
 		var k := int(fi)
 		if k >= 0 and k < nf:
 			fm[k] = slot
+		elif k >= nf and k - nf < ngm.size():
+			ngm[k - nf] = slot
 	# (slots in use, in order; the rest dropped)
 	var used := {}
 	for v in fm:
+		used[clampi(v, 0, mats.size() - 1)] = true
+	for v in ngm:
 		used[clampi(v, 0, mats.size() - 1)] = true
 	var remap := PackedInt32Array()
 	remap.resize(mats.size())
@@ -1045,14 +1050,18 @@ static func assign_faces(eco: Dictionary, faces: Variant, id: String) -> Diction
 			remap[s] = 0
 	for i in nf:
 		fm[i] = remap[clampi(fm[i], 0, mats.size() - 1)]
+	for i in ngm.size():
+		ngm[i] = remap[clampi(ngm[i], 0, mats.size() - 1)]
 	o["fm"] = fm
+	if o.has("ngm"):
+		o["ngm"] = ngm
 	o["mats"] = keep
 	return o
 
 
 ## Every face of `eco` given material `id`.
 static func assign_all(eco: Dictionary, id: String) -> Dictionary:
-	var faces := range((eco.get("f", PackedInt32Array()) as PackedInt32Array).size() / 4)
+	var faces := range((eco.get("f", PackedInt32Array()) as PackedInt32Array).size() / 4 + (eco.get("ngm", PackedInt32Array()) as PackedInt32Array).size())
 	return assign_faces(eco, faces, id)
 
 
@@ -1073,6 +1082,10 @@ static func faces_using(eco: Dictionary, id: String) -> PackedInt32Array:
 		var s := fm[i] if i < fm.size() else 0
 		if str(mats[clampi(s, 0, mats.size() - 1)]) == id:
 			out.append(i)
+	var ngm := PackedInt32Array(eco.get("ngm", PackedInt32Array()))   # (the knife's triangles and n-gons: faces nf..)
+	for g in ngm.size():
+		if str(mats[clampi(ngm[g], 0, mats.size() - 1)]) == id:
+			out.append(nf + g)
 	return out
 
 
@@ -1086,6 +1099,8 @@ static func used_ids(eco: Dictionary) -> PackedStringArray:
 	var seen := {}
 	for i in nf:
 		seen[clampi(fm[i] if i < fm.size() else 0, 0, mats.size() - 1)] = true
+	for v in PackedInt32Array(eco.get("ngm", PackedInt32Array())):
+		seen[clampi(v, 0, mats.size() - 1)] = true
 	var out := PackedStringArray()
 	for s in mats.size():
 		if seen.has(s):

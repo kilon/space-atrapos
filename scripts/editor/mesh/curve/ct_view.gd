@@ -129,7 +129,6 @@ func _draw_cage(n: MeshInstance3D) -> void:
 	var o := eco_of(n)
 	var wp := world_points(n)
 	var facing := _facing(n, wp)
-	var f: PackedInt32Array = o["f"]
 	var s := sel_of(n)
 	var sp := {}
 	for i in sel_points(n):
@@ -147,35 +146,35 @@ func _draw_cage(n: MeshInstance3D) -> void:
 		if behind[i] == 0:
 			scr[i] = view.project(wp[i])
 	for fi in (s["f"] as PackedInt32Array):
-		if fi * 4 + 3 >= f.size():
-			continue
-		var gr := face_grid(o, fi, n.global_transform, 6)   # (the grid over its curved patch: whole from any side - its outline
-		var sg: Array = []                                   # folds over itself seen edge-on, 2026-12-12)
-		var ok := true
-		for row: PackedVector3Array in gr:
-			var r2 := PackedVector2Array()
-			for w in row:
-				if view.behind(w):
-					ok = false
-					break
-				r2.append(view.project(w))
-			if not ok:
-				break
-			sg.append(r2)
-		if not ok:
+		if fi >= ECO.all_faces(o):
 			continue
 		var tint: Color = CagePrefs.face_tint()   # (Settings > Editor)
-		var tris := PackedVector2Array()
-		for vi in sg.size() - 1:
-			for ui in (sg[0] as PackedVector2Array).size() - 1:
-				tris.append_array([sg[vi][ui], sg[vi][ui + 1], sg[vi + 1][ui + 1], sg[vi][ui], sg[vi + 1][ui + 1], sg[vi + 1][ui]])
-		var idx := PackedInt32Array()
-		for i in tris.size():
-			idx.append(i)
-		var cols := PackedColorArray()
-		cols.resize(tris.size())
-		cols.fill(tint)
-		RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), idx, tris, cols)
+		for gr: Array in face_grids(o, fi, n.global_transform, 6):   # (the grid over its curved patch: whole from any
+			var sg: Array = []                                         # side - its outline folds over itself seen edge-on,
+			var ok := true                                             # 2026-12-12; an n-gon: one a sub-quad)
+			for row: PackedVector3Array in gr:
+				var r2 := PackedVector2Array()
+				for w in row:
+					if view.behind(w):
+						ok = false
+						break
+					r2.append(view.project(w))
+				if not ok:
+					break
+				sg.append(r2)
+			if not ok:
+				continue
+			var tris := PackedVector2Array()
+			for vi in sg.size() - 1:
+				for ui in (sg[0] as PackedVector2Array).size() - 1:
+					tris.append_array([sg[vi][ui], sg[vi][ui + 1], sg[vi + 1][ui + 1], sg[vi][ui], sg[vi + 1][ui + 1], sg[vi + 1][ui]])
+			var idx := PackedInt32Array()
+			for q in tris.size():
+				idx.append(q)
+			var cols := PackedColorArray()
+			cols.resize(tris.size())
+			cols.fill(tint)
+			RenderingServer.canvas_item_add_triangle_array(layer.get_canvas_item(), idx, tris, cols)
 	var sel_e := {}
 	for k in (s["e"] as Array):
 		sel_e[k] = true
@@ -209,8 +208,8 @@ func _draw_cage(n: MeshInstance3D) -> void:
 				layer.draw_polyline(line, col, w, true)
 	var seen := {}
 	for fi in facing:
-		for j in 4:
-			seen[f[int(fi) * 4 + j]] = true
+		for q in ECO.ring(o, int(fi)):
+			seen[q] = true
 	var show_pts := ec_kind == 0 or ec_kind == 3
 	for i in wp.size():
 		if behind[i] == 1:
@@ -298,15 +297,14 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 	# each point's normal (its quads' normals summed) and the lift off the surface: a hair of the object's size
 	var nrm := PackedVector3Array()
 	nrm.resize(wp.size())
-	var f: PackedInt32Array = o["f"]
-	for fi in f.size() / 4:
-		var q0 := wp[f[fi * 4]]
-		var q1 := wp[f[fi * 4 + 1]]
-		var q2 := wp[f[fi * 4 + 2]]
-		var q3 := wp[f[fi * 4 + 3]]
-		var fn := (q2 - q0).cross(q3 - q1)
-		for j in 4:
-			nrm[f[fi * 4 + j]] += fn
+	for c: PackedInt32Array in ECO.rings(o):   # (quads, then the knife's triangles and n-gons: Newell's normal)
+		var fn := Vector3.ZERO
+		for j in c.size():
+			var a := wp[c[j]]
+			var b := wp[c[(j + 1) % c.size()]]
+			fn += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
+		for j in c.size():
+			nrm[c[j]] += fn
 	var box := AABB(wp[0] if not wp.is_empty() else Vector3.ZERO, Vector3.ZERO)
 	for i in wp.size():
 		nrm[i] = nrm[i].normalized()
@@ -434,7 +432,7 @@ func stats_lines(n: Node) -> PackedStringArray:
 	var o := eco_of(n)
 	var pts := (o.get("p", PackedVector3Array()) as PackedVector3Array).size()
 	var es := ECO.edges(o).size()
-	var fs := ECO.face_count(o)
+	var fs := ECO.all_faces(o)
 	var tris := 0
 	var m: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else null
 	if m is ArrayMesh:

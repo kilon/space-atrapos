@@ -10,37 +10,31 @@ extends RefCounted
 ##   inside face f (its Coons patch: u along side 0, v along side 3). Each may carry its own `eye` (where it was placed
 ##   from): the cut to it lies in the plane through it, the point before and that eye - a straight line on the screen.
 ##   No eye: the plane through the two points along the surface's normal there.
-## How the quads come (the golden rule - every face a quad):
+## How the faces come (Blender's knife; 2026-12-14, the user: "Knife tool ... is still limited by the only quads rule, so it
+## tries to generate quads, as i said previously i want the knife to be able to make triangles and ngons" - the quads-only
+## rule's one exception: ECO ng / ngc / ngm, a face index past the quads an n-gon):
 ##  1. The cut between two points: the plane crossing every edge (a crossing - a new point on that edge, on its curve,
 ##     shared by both its faces), the crossings paired up in each face along the plane's line, kept between the two points
 ##     (the wedge of the eye's lines through them); a piece stopping inside a face - an end point there. Only the piece
 ##     joined to the points over the faces turned to the eye - the surface they were placed on - unless `through`: every
-##     piece in the wedge, the back too.
-##  2. Each face then has some new points on each side. Opposite sides with as many (n0 == n2, n1 == n3): a grid of
-##     (n0 + 1) x (n1 + 1) quads - straight across: 2 quads; points on all four sides: 4 round a centre. One point on each
-##     of two neighbouring sides only (the cut turning that corner): 3 quads round an inner point (the corner's quad and
-##     one either side; the inner point a point placed there, else just inside the cut). The cut ending inside a face:
-##     points on its other sides through the end - the end a corner of the grid (4 quads round it).
-##  3. Anything else is evened up: a side with fewer points than its opposite gets the missing ones (at the same shares),
-##     and each new point lands on the face across that edge too - so the cut carries on round its ring, as a loop cut
-##     does, till it meets the cut again, an open rim, or comes round. No face left with 5 corners, no T-junction.
-##  4. New points inside a face sit on its surface (its Coons patch where the grid lines cross); new edges inside it
+##     piece in the wedge, the back too. Quads and n-gons alike (an n-gon's patch: ec_ngon.gd's domain).
+##  2. Only the faces the cut crosses are split - along the cut, into whatever it makes: a cut side to side, two faces; one
+##     across a corner, a triangle and a 5-gon; a closed shape inside a face, that shape (a triangle, any n-gon) and the
+##     faces round it (each of its corners bridged to the nearest side point it sees - a face can't hold a hole); a path
+##     crossing itself, split where it crosses (knife_fill.arrange: the planar arrangement's regions, kept as they come).
+##     A face of 4 corners is a quad, any other an n-gon. Nothing is evened up and nothing runs on round a ring.
+##  3. A face beside the cut whose edge got a new point just gains it as a corner (a quad becomes a 5-gon): no T-junction.
+##  4. New points inside a face sit on its surface (a quad's Coons patch, an n-gon's sub-quads); new edges inside it
 ##     follow the surface (a curve through the patch - a line on a flat face); the cut edges are split, their shape kept.
-##  5. A face the grid rules can't honour - a loop or two turns inside it, three cut lines meeting, cut lines crossing, a
-##     turn with no point on any side, a pin with no room - is filled generally (knife_fill.gd): its patch (uv) cut by the
-##     segments into regions (a planar arrangement, self-crossings included; loops and ends bridged to the sides), a
-##     4-corner region stays a quad, odd regions paired along shared edges (a point at the edge's middle - or on the face's
-##     side, which the evening-up carries to the neighbour face), every even one a fan or an inset ring of quads.
-##     The cut's lines are edges of the result; inner points sit on the Coons patch.
 ## Refused: points off the object, a cut that can't get from one point to the next across the surface, one that changes
-## nothing (along an edge, corner to corner), or one that would run on without end (over MAX_POINTS new points) - never
-## for the shape drawn.
+## nothing (along an edge) - never for the shape drawn.
 ## The new selection: the cut's points. No class_name (loaded by path - ct_base.op_script).
 
 const U := preload("res://scripts/editor/ecurve/ops/op_util.gd")
 const ECO := U.ECO
 const ECC := U.ECC
 const FILL := preload("res://scripts/editor/ecurve/ops/knife_fill.gd")
+const NG := preload("res://scripts/world/ecurve/ec_ngon.gd")
 const K := U.K
 ## Samples along an edge looking for the plane's crossings.
 const STEPS := 16
@@ -57,7 +51,7 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 	var path: Array = args.get("path", [])
 	if path.size() < 2:
 		return U.fail(o, sel, "Knife: place two points or more on the surface")
-	if ECO.face_count(o) == 0:
+	if ECO.all_faces(o) == 0:
 		return U.fail(o, sel, "Knife: nothing to cut")
 	var cut := {"nodes": {}, "on_edge": {}, "inner": {}, "segs": {}, "n": 0, "tol": _tol(o)}
 	var keys: Array = []
@@ -92,9 +86,12 @@ static func edge_at(o: Dictionary, a: int, b: int, x: float) -> Vector3:
 	return ECC.point(e, p[a], p[b], ECC.t_at(e, p[a], p[b], x))
 
 
-## Face fi's Coons patch at (u, v): u along side 0 (corner 0 -> 1), v along side 3 (corner 0 -> 3) - as the mesher
-## lays it out.
+## Face fi's surface at domain point uv: a quad's Coons patch at (u, v) - u along side 0 (corner 0 -> 1), v along side 3
+## (corner 0 -> 3), as the mesher lays it out; an n-gon's (fi past the quads) at that point of its regular polygon
+## (ec_ngon.gd).
 static func coons(o: Dictionary, fi: int, uv: Vector2) -> Vector3:
+	if fi >= ECO.face_count(o):
+		return NG.point(o, ECO.ring(o, fi), uv)
 	var f: PackedInt32Array = o["f"]
 	var p: PackedVector3Array = o["p"]
 	var c0 := f[fi * 4]
@@ -132,6 +129,15 @@ static func _proj(s: int, uv: Vector2) -> float:
 		2:
 			return 1.0 - uv.x
 	return 1.0 - uv.y
+
+
+## Domain point uv kept a little inside face fi's domain (a quad's square, an n-gon's polygon).
+static func _inside(o: Dictionary, fi: int, uv: Vector2) -> Vector2:
+	if fi < ECO.face_count(o):
+		return uv.clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))
+	var k := ECO.ring(o, fi).size()
+	var hit := NG.dom_sub(k, uv)
+	return NG.sub_dom(k, int(hit[0]), (hit[1] as Vector2).clamp(Vector2(0.02, 0.02), Vector2(1.0, 1.0)))
 
 
 static func _same_spec(a: Dictionary, b: Dictionary) -> bool:
@@ -176,10 +182,10 @@ static func _click(o: Dictionary, cut: Dictionary, pt: Variant, i: int) -> Strin
 		return _enode(o, cut, e, t)
 	if d.has("f"):
 		var fi := int(d["f"])
-		if fi < 0 or fi >= ECO.face_count(o):
+		if fi < 0 or fi >= ECO.all_faces(o):
 			return ""
 		var uv: Vector2 = d.get("uv", Vector2(0.5, 0.5))
-		uv = uv.clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))
+		uv = _inside(o, fi, uv)
 		var key := "c:%d" % i
 		cut["nodes"][key] = {"k": "i", "f": fi, "uv": uv, "pos": coons(o, fi, uv), "click": true}
 		if not (cut["inner"] as Dictionary).has(fi):
@@ -226,7 +232,7 @@ static func _inode(o: Dictionary, cut: Dictionary, fi: int, uv: Vector2, near: A
 		return best
 	cut["n"] = int(cut["n"]) + 1
 	var key := "i:%d" % int(cut["n"])
-	uv = uv.clamp(Vector2(0.01, 0.01), Vector2(0.99, 0.99))
+	uv = _inside(o, fi, uv)
 	cut["nodes"][key] = {"k": "i", "f": fi, "uv": uv, "pos": coons(o, fi, uv)}
 	if not (cut["inner"] as Dictionary).has(fi):
 		cut["inner"][fi] = []
@@ -288,7 +294,6 @@ static func _piece(o: Dictionary, cut: Dictionary, ka: String, kb: String, eye: 
 		var l2 := dir.length_squared()
 		return minf((x - A).dot(dir) / l2, (B - x).dot(dir) / l2)
 	var p: PackedVector3Array = o["p"]
-	var f: PackedInt32Array = o["f"]
 	# (where the plane crosses each edge: shares along it, from its key's first point)
 	var onp := {}
 	for v in p.size():
@@ -301,29 +306,31 @@ static func _piece(o: Dictionary, cut: Dictionary, ka: String, kb: String, eye: 
 			cross[k] = xs
 	var near: Array = [ka, kb]
 	var segs: Array = []
-	for fi in ECO.face_count(o):
+	for fi in ECO.all_faces(o):
 		if has_eye and not through and U.normal(o, fi).dot((eye as Vector3) - U.centre(o, fi)) <= 0.0:
 			continue   # (seen from the eye, only the faces turned to it: the surface the points were placed on)
-		var c := f.slice(fi * 4, fi * 4 + 4)
+		var c := ECO.ring(o, fi)
+		var nc := c.size()
+		var dc := NG.dom_corners(nc)
 		var on_c: Array = []
-		for s in 4:
+		for s in nc:
 			if onp.has(c[s]):
 				on_c.append(s)
-		if on_c.size() >= 3:
+		if on_c.size() == nc or (nc == 4 and on_c.size() >= 3):
 			continue   # (the face lies in the plane)
 		var skip := {}
-		if on_c.size() == 2 and (absi(int(on_c[0]) - int(on_c[1])) == 1 or absi(int(on_c[0]) - int(on_c[1])) == 3):
+		if on_c.size() == 2 and (absi(int(on_c[0]) - int(on_c[1])) == 1 or absi(int(on_c[0]) - int(on_c[1])) == nc - 1):
 			skip[on_c[0]] = true   # (the cut along this face's side: nothing to cut here)
 			skip[on_c[1]] = true
 		var items: Array = []   # [key, uv, pos]
-		for s in 4:
+		for s in nc:
 			if onp.has(c[s]) and not skip.has(s):
-				items.append([_vnode(o, cut, c[s]), CUV[s], p[c[s]]])
-			var k := ECO.ekey(c[s], c[(s + 1) % 4])
+				items.append([_vnode(o, cut, c[s]), dc[s], p[c[s]]])
+			var k := ECO.ekey(c[s], c[(s + 1) % nc])
 			for x: float in cross.get(k, []):
 				var xs: float = x if c[s] == k.x else 1.0 - x
 				var key := _enode(o, cut, k, x)
-				items.append([key, side_uv(s, xs), cut["nodes"][key]["pos"]])
+				items.append([key, NG.dom_side(nc, s, xs), cut["nodes"][key]["pos"]])
 		if items.size() < 2:
 			continue
 		var nf := U.normal(o, fi)
@@ -482,151 +489,25 @@ static func _clip(o: Dictionary, cut: Dictionary, fi: int, a: Array, b: Array, w
 	return out
 
 
-# --- the quads ------------------------------------------------------------------------------------------------------
+# --- the faces ------------------------------------------------------------------------------------------------------
 
+## The cut's segments made into faces: the edges split at their new points, the faces the cut crosses split along it,
+## the faces beside it given the new points on their sides as corners.
 static func _resolve(o: Dictionary, sel: Dictionary, cut: Dictionary) -> Dictionary:
 	var nodes: Dictionary = cut["nodes"]
-	var f: PackedInt32Array = o["f"]
 	var ef: Dictionary = ECO.adj(o)["edge_faces"]
-	var deg := {}
-	var partner := {}
+	var elist := {}   # (every edge's new points: shares from its key's first point, ascending)
+	var touched := {}
 	for s: Array in (cut["segs"] as Dictionary).values():
-		for pr in [[s[1], s[2]], [s[2], s[1]]]:
-			deg[pr[0]] = int(deg.get(pr[0], 0)) + 1
-			partner[pr[0]] = pr[1]
-	# (every edge's new points: shares from its key's first point, ascending)
-	var elist := {}
-	for key: String in deg:
-		var nd: Dictionary = nodes[key]
-		if str(nd["k"]) == "e":
-			_add_x(elist, nd["e"], float(nd["x"]))
-	# (an end inside a face: points on the face's other sides through it - it'll be a corner of the grid there)
-	var gen := _structural(o, cut)   # faces the grid rules can't honour: filled generally (knife_fill.gd)
-	var pins := {}   # face -> [[target uv, uv, key]...]
-	var bends := {}  # face -> [[uv, key]...] (a placed point the cut runs through: a corner turn's inner point)
-	for key: String in deg:
-		var nd: Dictionary = nodes[key]
-		if str(nd["k"]) != "i":
-			continue
-		var fi := int(nd["f"])
-		if gen.has(fi):
-			continue
-		var uv: Vector2 = nd["uv"]
-		if int(deg[key]) != 1:
-			if not bends.has(fi):
-				bends[fi] = []
-			(bends[fi] as Array).append([uv, key])
-			continue
-		var pn: Dictionary = nodes[partner[key]]
-		var sides := [0, 1, 2, 3]
-		var target := uv
-		match str(pn["k"]):
-			"e":
-				var ps := _side_of_edge(f, fi, pn["e"])
-				if ps >= 0:
-					sides.erase(ps)
-			"i":
-				var puv: Vector2 = pn["uv"]
-				if absf(puv.x - uv.x) >= absf(puv.y - uv.y):
-					target = Vector2(uv.x, (uv.y + puv.y) * 0.5)
-				else:
-					target = Vector2((uv.x + puv.x) * 0.5, uv.y)
-		for s: int in sides:
-			var k := ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])
-			var xs := _proj(s, target)
-			_add_x(elist, k, xs if f[fi * 4 + s] == k.x else 1.0 - xs)
-		if not pins.has(fi):
-			pins[fi] = []
-		(pins[fi] as Array).append([target, uv, key])
-	# (evened up: each face's opposite sides with as many points - or a corner turn - the new ones carried on across)
-	var queue: Array = []
-	var queued := {}
+		touched[int(s[0])] = true
+		for key: String in [s[1], s[2]]:
+			var nd: Dictionary = nodes[key]
+			if str(nd["k"]) == "e":
+				_add_x(elist, nd["e"], float(nd["x"]))
 	for k: Vector2i in elist:
 		for fi in (ef.get(k, PackedInt32Array()) as PackedInt32Array):
-			if not queued.has(fi):
-				queued[fi] = true
-				queue.append(fi)
-	for fi in pins:
-		if not queued.has(fi):
-			queued[fi] = true
-			queue.append(fi)
-	for fi in gen:
-		if not queued.has(fi):
-			queued[fi] = true
-			queue.append(fi)
-	var touched := queued.duplicate()
-	var added := 0
-	var rounds := 0
-	while true:
-		while not queue.is_empty():
-			var fi: int = queue.pop_back()
-			queued.erase(fi)
-			if gen.has(fi):
-				continue
-			var sd := _sides(f, fi, elist)
-			var cnt := [(sd[0] as Array).size(), (sd[1] as Array).size(), (sd[2] as Array).size(), (sd[3] as Array).size()]
-			if cnt[0] == cnt[2] and cnt[1] == cnt[3]:
-				continue
-			if _corner(cnt) >= 0 and not pins.has(fi):
-				continue
-			for s in 2:
-				if cnt[s] == cnt[s + 2]:
-					continue
-				var big := s if cnt[s] > cnt[s + 2] else s + 2
-				var small := s + 2 if big == s else s
-				var bl := _common(sd[big], big)
-				var sl := _common(sd[small], small)
-				for val: float in _fill(bl, sl):
-					var xs: float = val if small < 2 else 1.0 - val
-					var k := ECO.ekey(f[fi * 4 + small], f[fi * 4 + (small + 1) % 4])
-					_add_x(elist, k, xs if f[fi * 4 + small] == k.x else 1.0 - xs)
-					added += 1
-					for g in (ef.get(k, PackedInt32Array()) as PackedInt32Array):
-						touched[g] = true
-						if g != fi and not queued.has(g):
-							queued[g] = true
-							queue.append(g)
-			if added > MAX_POINTS:
-				return U.fail(o, sel, "Knife: refused - the cut would run on without end (over %d new points)" % MAX_POINTS)
-		# (a face the grid can't honour - a pin with no room, a corner turn with a pin: filled generally from now on)
-		var more := false
-		for fi: int in touched.keys():
-			if gen.has(fi):
-				continue
-			var sd := _sides(f, fi, elist)
-			var cnt := [(sd[0] as Array).size(), (sd[1] as Array).size(), (sd[2] as Array).size(), (sd[3] as Array).size()]
-			var np := (pins.get(fi, []) as Array).size()
-			var bad := false
-			if cnt[0] == cnt[2] and cnt[1] == cnt[3]:
-				bad = np > (cnt[0] as int) * (cnt[1] as int)
-			else:
-				bad = not (_corner(cnt) >= 0 and np == 0 and (bends.get(fi, []) as Array).size() <= 1)
-			if bad:
-				gen[fi] = true
-				more = true
-		# (each general face planned: the points it asks of its sides, carried to the faces across them)
-		for fi: int in gen.keys():
 			touched[fi] = true
-			var pl := _plan_face(o, cut, fi, _sides(f, fi, elist))
-			if pl.has("error"):
-				return U.fail(o, sel, "Knife: refused - face %d: %s" % [fi, pl["error"]])
-			for nd: Array in pl.get("need", []):
-				var k := ECO.ekey(f[fi * 4 + int(nd[0])], f[fi * 4 + (int(nd[0]) + 1) % 4])
-				var xs: float = nd[1]
-				_add_x(elist, k, xs if f[fi * 4 + int(nd[0])] == k.x else 1.0 - xs)
-				added += 1
-				more = true
-				for g in (ef.get(k, PackedInt32Array()) as PackedInt32Array):
-					touched[g] = true
-					if not queued.has(g):
-						queued[g] = true
-						queue.append(g)
-		rounds += 1
-		if (not more and queue.is_empty()) or rounds > 200 or added > MAX_POINTS:
-			break
-	if added > MAX_POINTS:
-		return U.fail(o, sel, "Knife: refused - the cut would run on without end (over %d new points)" % MAX_POINTS)
-	return _build(o, sel, cut, elist, touched, pins, bends, gen)
+	return _build(o, sel, cut, elist, touched)
 
 
 static func _add_x(elist: Dictionary, k: Vector2i, x: float) -> void:
@@ -640,212 +521,10 @@ static func _add_x(elist: Dictionary, k: Vector2i, x: float) -> void:
 	l.sort()
 
 
-static func _side_of_edge(f: PackedInt32Array, fi: int, k: Vector2i) -> int:
-	for s in 4:
-		if ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4]) == k:
-			return s
-	return -1
-
-
-## Face fi's sides' new points: [4 Arrays of shares from each side's first corner, ascending].
-static func _sides(f: PackedInt32Array, fi: int, elist: Dictionary) -> Array:
-	var out: Array = []
-	for s in 4:
-		var a := f[fi * 4 + s]
-		var k := ECO.ekey(a, f[fi * 4 + (s + 1) % 4])
-		var l: Array = []
-		for x in elist.get(k, []):
-			l.append(float(x) if a == k.x else 1.0 - float(x))
-		l.sort()
-		out.append(l)
-	return out
-
-
-## The shares of side s in the face's common run (sides 0 and 2 both along u, 1 and 3 both along v), ascending.
-static func _common(l: Array, s: int) -> Array:
-	var out: Array = l.map(func(x): return float(x) if s < 2 else 1.0 - float(x))
-	out.sort()
-	return out
-
-
-## One point on each of two neighbouring sides, none on the others: the first of the two (else -1).
-static func _corner(cnt: Array) -> int:
-	for s in 4:
-		if cnt[s] == 1 and cnt[(s + 1) % 4] == 1 and cnt[(s + 2) % 4] == 0 and cnt[(s + 3) % 4] == 0:
-			return s
-	return -1
-
-
-## The values to add to `sl` (fewer) so it matches `bl` point for point: those of bl no point of sl answers (matched
-## in order, nearest), kept between their neighbours.
-static func _fill(bl: Array, sl: Array) -> Array:
-	var n := bl.size()
-	var m := sl.size()
-	# (cost[i][j]: the first i of sl matched into the first j of bl)
-	var cost: Array = []
-	for i in m + 1:
-		var row: Array = []
-		row.resize(n + 1)
-		row.fill(INF)
-		cost.append(row)
-	for j in n + 1:
-		cost[0][j] = 0.0
-	for i in range(1, m + 1):
-		for j in range(i, n + 1):
-			var skip: float = cost[i][j - 1]
-			var take: float = cost[i - 1][j - 1] + absf(float(sl[i - 1]) - float(bl[j - 1]))
-			cost[i][j] = minf(skip, take)
-	var matched := {}
-	var i := m
-	var j := n
-	while i > 0 and j > 0:
-		if is_equal_approx(cost[i][j], cost[i][j - 1]) and j - 1 >= i:
-			j -= 1
-		else:
-			matched[j - 1] = sl[i - 1]
-			i -= 1
-			j -= 1
-	var fin: Array = []
-	for q in n:
-		fin.append(matched.get(q, null))
-	var out: Array = []
-	var q := 0
-	while q < n:
-		if fin[q] != null:
-			q += 1
-			continue
-		var q0 := q
-		while q < n and fin[q] == null:
-			q += 1
-		var lo: float = fin[q0 - 1] if q0 > 0 else 0.0
-		var hi: float = fin[q] if q < n else 1.0
-		var ok := true
-		var last := lo
-		for r in range(q0, q):
-			var v := float(bl[r])
-			ok = ok and v > last + 0.01 and v < hi - 0.01
-			last = v
-		for r in range(q0, q):
-			var v: float = float(bl[r]) if ok else lo + (hi - lo) * float(r - q0 + 1) / float(q - q0 + 1)
-			fin[r] = v
-			out.append(v)
-	return out
-
-
-# --- faces the grid rules can't honour: the general fill ----------------------------------------------------------------
-
-## Node `key`'s (u, v) on face fi (a vertex node: its corner; an edge node: its share on that side).
-static func _node_uv(o: Dictionary, cut: Dictionary, fi: int, key: String) -> Vector2:
-	var nd: Dictionary = cut["nodes"][key]
-	var f: PackedInt32Array = o["f"]
-	match str(nd["k"]):
-		"i":
-			return nd["uv"]
-		"v":
-			for j in 4:
-				if f[fi * 4 + j] == int(nd["i"]):
-					return CUV[j]
-		"e":
-			var s := _side_of_edge(f, fi, nd["e"])
-			if s >= 0:
-				var x: float = nd["x"]
-				return side_uv(s, x if f[fi * 4 + s] == (nd["e"] as Vector2i).x else 1.0 - x)
-	return Vector2(0.5, 0.5)
-
-
-## The faces whose cut the grid rules can't honour by structure: a loop or two turns inside the face, a point where
-## three cut lines meet, cut lines crossing each other there (a path that crosses itself).
-static func _structural(o: Dictionary, cut: Dictionary) -> Dictionary:
-	var by := {}   # face -> its segments
-	for s: Array in (cut["segs"] as Dictionary).values():
-		if not by.has(int(s[0])):
-			by[int(s[0])] = []
-		(by[int(s[0])] as Array).append(s)
-	var out := {}
-	for fi: int in by:
-		var segs: Array = by[fi]
-		var deg := {}
-		for s: Array in segs:
-			for kk: String in [s[1], s[2]]:
-				deg[kk] = int(deg.get(kk, 0)) + 1
-		var bends := 0
-		for kk: String in deg:
-			if str(cut["nodes"][kk]["k"]) == "i":
-				if int(deg[kk]) >= 3:
-					out[fi] = true
-				elif int(deg[kk]) == 2:
-					bends += 1
-		var enodes := 0
-		for kk: String in deg:
-			enodes += 1 if str(cut["nodes"][kk]["k"]) == "e" else 0
-		if bends >= 2 or (bends >= 1 and enodes == 0):
-			out[fi] = true   # (a loop, two turns - or a turn with no point on any side: no grid to turn in)
-		for i in segs.size():
-			for j in range(i + 1, segs.size()):
-				var a: Array = segs[i]
-				var b: Array = segs[j]
-				if a[1] == b[1] or a[1] == b[2] or a[2] == b[1] or a[2] == b[2]:
-					continue
-				var h := FILL._xseg(_node_uv(o, cut, fi, a[1]), _node_uv(o, cut, fi, a[2]), _node_uv(o, cut, fi, b[1]), _node_uv(o, cut, fi, b[2]))
-				if not h.is_empty():
-					out[fi] = true
-	return out
-
-
-## Face fi's general plan (knife_fill.gd) from its sides' points `sd` (_sides): the plan's result - its ring points are the sides
-## points in order (corner 0 first), as _face lays them out.
-static func _plan_face(o: Dictionary, cut: Dictionary, fi: int, sd: Array) -> Dictionary:
-	var f: PackedInt32Array = o["f"]
-	var ring: Array = []
-	var base: Array = []
-	for s in 4:
-		base.append(ring.size())
-		ring.append({"uv": CUV[s], "side": s, "share": 0.0})
-		for x: float in sd[s]:
-			ring.append({"uv": side_uv(s, x), "side": s, "share": x})
-	var R := ring.size()
-	var inner: Array = []
-	var ids := {}
-	var segs: Array = []
-	for sg: Array in (cut["segs"] as Dictionary).values():
-		if int(sg[0]) != fi:
-			continue
-		var pair: Array = []
-		for kk: String in [sg[1], sg[2]]:
-			var nd: Dictionary = cut["nodes"][kk]
-			var id := -1
-			match str(nd["k"]):
-				"v":
-					for j in 4:
-						if f[fi * 4 + j] == int(nd["i"]):
-							id = base[j]
-				"e":
-					var s := _side_of_edge(f, fi, nd["e"])
-					if s >= 0:
-						var x: float = nd["x"]
-						var xs := x if f[fi * 4 + s] == (nd["e"] as Vector2i).x else 1.0 - x
-						var bd := 1e9
-						for r in R:
-							if int(ring[r]["side"]) == s and absf(float(ring[r]["share"]) - xs) < bd:
-								bd = absf(float(ring[r]["share"]) - xs)
-								id = r
-				"i":
-					if not ids.has(kk):
-						ids[kk] = R + inner.size()
-						inner.append({"uv": nd["uv"], "key": kk})
-					id = ids[kk]
-			if id < 0:
-				return {"error": "a cut point isn't on the face"}
-			pair.append(id)
-		segs.append(pair)
-	return FILL.plan(ring, inner, segs)
-
-
-## The cage made: the edges split at their new points, each touched face made into its quads.
-static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dictionary, touched: Dictionary, pins: Dictionary,
-		bends: Dictionary, gen: Dictionary) -> Dictionary:
+## The cage made: the edges split at their new points, each touched face made into its new faces.
+static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dictionary, touched: Dictionary) -> Dictionary:
 	var w := ECO.copy(o)
-	var f0: PackedInt32Array = o["f"]
+	var nq0 := ECO.face_count(o)
 	var ids := {}   # edge key -> its points, k.x first, k.y last
 	for k: Vector2i in elist:
 		var xs: Array = elist[k]
@@ -870,13 +549,23 @@ static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dicti
 		ECO.set_edge(w, from, k.y, int(cur["k"]), cur["c"], int(cur["s"]))
 		list.append(k.y)
 		ids[k] = list
-	var gone := {}
+	var by := {}   # face -> its segments
+	for s: Array in (cut["segs"] as Dictionary).values():
+		if not by.has(int(s[0])):
+			by[int(s[0])] = []
+		(by[int(s[0])] as Array).append(s)
 	var made := {}   # node key -> point
-	for fi: int in touched:
-		var r := _face(o, w, fi, ids, elist, pins.get(fi, []), bends.get(fi, []), made, cut, gen.has(fi))
+	var keys: Array = touched.keys()
+	keys.sort()
+	for fi: int in keys:
+		var r := _face(o, w, fi, ids, elist, by.get(fi, []), made, cut)
 		if r != "":
 			return U.fail(o, sel, r)
-		gone[fi] = true
+	# (the old faces out: quads keep their indices, the old n-gons sit after the quads now in w)
+	var gone := {}
+	var nq := ECO.face_count(w)
+	for fi: int in keys:
+		gone[fi if fi < nq0 else nq + (fi - nq0)] = true
 	U.remove_faces(w, gone)
 	U.drop_dead_edges(w)
 	# (the new selection: the cut's points)
@@ -901,7 +590,7 @@ static func _build(o: Dictionary, sel: Dictionary, cut: Dictionary, elist: Dicti
 				id = int(made.get(key, -1))
 		if id >= 0 and not pts.has(id):
 			pts.append(id)
-	if f0.size() == (w["f"] as PackedInt32Array).size() and (w["p"] as PackedVector3Array).size() == (o["p"] as PackedVector3Array).size():
+	if ECO.rings(w) == ECO.rings(o) and (w["p"] as PackedVector3Array).size() == (o["p"] as PackedVector3Array).size():
 		return U.fail(o, sel, "Knife: nothing to cut")
 	return U.checked(w, {"p": pts, "e": [], "f": PackedInt32Array()}, o, sel, "Knife")
 
@@ -923,17 +612,20 @@ static func _add_pt(w: Dictionary, at: Vector3, a: int, b: int, x: float) -> int
 	return id
 
 
-## Face fi (of `o`) made into its quads in `w`: a grid when its opposite sides have as many points, else a corner turn's
-## 3 quads. "" - done; else why not.
-static func _face(o: Dictionary, w: Dictionary, fi: int, ids: Dictionary, elist: Dictionary, pins: Array, bends: Array,
-		made: Dictionary, cut: Dictionary, general := false) -> String:
-	var f: PackedInt32Array = o["f"]
-	var c := f.slice(fi * 4, fi * 4 + 4)
-	var spts: Array = []   # each side's points, corner s first, corner s + 1 last
-	var sxs: Array = []    # their shares from corner s
-	for s in 4:
+## Face fi (of `o`) made into its new faces in `w`: its ring (corners and the new points on its sides) cut by its
+## segments `segs` into regions (knife_fill.arrange) - each a face of as many corners as it has; no segments: the ring
+## alone (a face beside the cut, with new corners). "" - done; else why not.
+static func _face(o: Dictionary, w: Dictionary, fi: int, ids: Dictionary, elist: Dictionary, segs: Array, made: Dictionary,
+		cut: Dictionary) -> String:
+	var c := ECO.ring(o, fi)
+	var nc := c.size()
+	var ring: Array = []   # [{uv, mask, pid}] counter-clockwise from corner 0
+	var base: Array = []   # each corner's place in it
+	var uvs := {}          # point -> its domain point on this face
+	var mask := {}         # point -> the sides it's on (bits)
+	for s in nc:
 		var a := c[s]
-		var k := ECO.ekey(a, c[(s + 1) % 4])
+		var k := ECO.ekey(a, c[(s + 1) % nc])
 		var l: PackedInt32Array = ids.get(k, PackedInt32Array([k.x, k.y]))
 		var xs: Array = [0.0]
 		xs.append_array(elist.get(k, []))
@@ -943,155 +635,116 @@ static func _face(o: Dictionary, w: Dictionary, fi: int, ids: Dictionary, elist:
 			l.reverse()
 			xs = xs.map(func(x): return 1.0 - float(x))
 			xs.reverse()
-		spts.append(l)
-		sxs.append(xs)
-	var cnt := [(spts[0] as PackedInt32Array).size() - 2, (spts[1] as PackedInt32Array).size() - 2,
-		(spts[2] as PackedInt32Array).size() - 2, (spts[3] as PackedInt32Array).size() - 2]
-	var uv := {}     # point -> its (u, v) on this face
-	var mask := {}   # point -> the sides it's on (bits)
-	for s in 4:
-		var l: PackedInt32Array = spts[s]
-		for q in l.size():
-			uv[l[q]] = side_uv(s, float(sxs[s][q]))
-			mask[l[q]] = int(mask.get(l[q], 0)) | (1 << s)
-	var quads: Array = []
-	if general:
-		var pl := _plan_face(o, cut, fi, _sides(f, fi, elist))
-		if pl.has("error") or not pl.has("quads"):
-			return "Knife: refused - face %d: %s" % [fi, pl.get("error", "its cut changed while it was laid out")]
-		var rid: Array = []
-		for s in 4:
-			for q in (spts[s] as PackedInt32Array).size() - 1:
-				rid.append((spts[s] as PackedInt32Array)[q])
-		var pid: Array = []
-		for vd: Dictionary in pl["verts"]:
-			if int(vd["ring"]) >= 0:
-				pid.append(rid[int(vd["ring"])])
-			else:
-				var np := _add_pt(w, coons(o, fi, vd["uv"]), c[0], c[0], 0.0)
-				uv[np] = vd["uv"]
-				mask[np] = 0
-				if str(vd["key"]) != "":
-					made[str(vd["key"])] = np
-				pid.append(np)
-		for q: Array in pl["quads"]:
-			quads.append([pid[q[0]], pid[q[1]], pid[q[2]], pid[q[3]]])
-	elif cnt[0] == cnt[2] and cnt[1] == cnt[3]:
-		var nu: int = cnt[0] + 1   # (quads along u)
-		var nv: int = cnt[1] + 1
-		var bot: PackedInt32Array = spts[0]
-		var top: PackedInt32Array = (spts[2] as PackedInt32Array).duplicate()
-		top.reverse()
-		var lef: PackedInt32Array = (spts[3] as PackedInt32Array).duplicate()
-		lef.reverse()
-		var rig: PackedInt32Array = spts[1]
-		var G: Array = []   # [i][j] -> point
-		var GUV: Array = []
-		for i in nu + 1:
-			var col: Array = []
-			col.resize(nv + 1)
-			var cuv: Array = []
-			cuv.resize(nv + 1)
-			G.append(col)
-			GUV.append(cuv)
-		for i in nu + 1:
-			G[i][0] = bot[i]
-			GUV[i][0] = uv[bot[i]]
-			G[i][nv] = top[i]
-			GUV[i][nv] = uv[top[i]]
-		for j in nv + 1:
-			G[0][j] = lef[j]
-			GUV[0][j] = uv[lef[j]]
-			G[nu][j] = rig[j]
-			GUV[nu][j] = uv[rig[j]]
-		for i in range(1, nu):
-			for j in range(1, nv):
-				var ub: float = (GUV[i][0] as Vector2).x
-				var ut: float = (GUV[i][nv] as Vector2).x
-				var vl: float = (GUV[0][j] as Vector2).y
-				var vr: float = (GUV[nu][j] as Vector2).y
-				var den := 1.0 - (ut - ub) * (vr - vl)
-				var u := (ub + (ut - ub) * vl) / den if absf(den) > 1e-6 else (ub + ut) * 0.5
-				var v := vl + (vr - vl) * u
-				GUV[i][j] = Vector2(u, v)
-		# (an end inside the face: the grid's inner point nearest it moved onto it)
-		var pinned := {}
-		for pn: Array in pins:
-			var bi := -1
-			var bj := -1
-			var bd := INF
-			for i in range(1, nu):
-				for j in range(1, nv):
-					var d := (GUV[i][j] as Vector2).distance_to(pn[0])
-					if d < bd and not pinned.has(Vector2i(i, j)):
-						bd = d
-						bi = i
-						bj = j
-			if bi >= 0:
-				pinned[Vector2i(bi, bj)] = pn[2]
-				GUV[bi][bj] = pn[1]
-		for i in range(1, nu):
-			for j in range(1, nv):
-				var q := _add_pt(w, coons(o, fi, GUV[i][j]), c[0], c[0], 0.0)
-				G[i][j] = q
-				uv[q] = GUV[i][j]
-				mask[q] = 0
-				if pinned.has(Vector2i(i, j)):
-					made[pinned[Vector2i(i, j)]] = q
-		for i in nu:
-			for j in nv:
-				quads.append([G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]])
+		base.append(ring.size())
+		for q in l.size() - 1:
+			var d := NG.dom_side(nc, s, float(xs[q]))
+			var bits := (1 << s) | ((1 << ((s - 1 + nc) % nc)) if q == 0 else 0)
+			ring.append({"uv": d, "mask": bits, "pid": l[q], "share": float(xs[q]), "side": s})
+			uvs[l[q]] = d
+			mask[l[q]] = bits
+	var polys: Array = []   # [PackedInt32Array points]
+	var inner_ids := {}
+	if segs.is_empty():
+		var one := PackedInt32Array()
+		for r: Dictionary in ring:
+			one.append(int(r["pid"]))
+		polys.append(one)
 	else:
-		var s := _corner(cnt)
-		if s < 0 or not pins.is_empty():
-			return "Knife: refused - face %d can't be made quads (%d, %d, %d, %d points on its sides)" % [fi, cnt[0], cnt[1], cnt[2], cnt[3]]
-		var a := c[s]
-		var b := c[(s + 1) % 4]
-		var cc := c[(s + 2) % 4]
-		var d := c[(s + 3) % 4]
-		var P: int = (spts[s] as PackedInt32Array)[1]
-		var Q: int = (spts[(s + 1) % 4] as PackedInt32Array)[1]
-		var mid: Vector2 = ((uv[P] as Vector2) + (uv[Q] as Vector2)) * 0.5
-		var muv: Vector2 = mid + (mid - (CUV[(s + 1) % 4] as Vector2)) * 0.35
-		var bkey := ""
-		var bd := 0.35
-		for bn: Array in bends:
-			var dd := (bn[0] as Vector2).distance_to(mid)
-			if dd < bd:
-				bd = dd
-				muv = bn[0]
-				bkey = bn[1]
-		muv = muv.clamp(Vector2(0.02, 0.02), Vector2(0.98, 0.98))
-		var M := _add_pt(w, coons(o, fi, muv), c[0], c[0], 0.0)
-		uv[M] = muv
-		mask[M] = 0
-		if bkey != "":
-			made[bkey] = M
-		quads = [[P, b, Q, M], [a, P, M, d], [M, Q, cc, d]]
-	# (the quads in, the face's own data on each; the new edges inside it along its surface)
-	var slot := (o["fm"] as PackedInt32Array)[fi]
+		var R := ring.size()
+		var inner: Array = []
+		var local := {}
+		var pairs: Array = []
+		for sg: Array in segs:
+			var pair: Array = []
+			for kk: String in [sg[1], sg[2]]:
+				var nd: Dictionary = cut["nodes"][kk]
+				var id := -1
+				match str(nd["k"]):
+					"v":
+						var j := Array(c).find(int(nd["i"]))
+						if j >= 0:
+							id = base[j]
+					"e":
+						var k: Vector2i = nd["e"]
+						var s := _side_of(c, k)
+						if s >= 0:
+							var x: float = nd["x"]
+							var xs := x if c[s] == k.x else 1.0 - x
+							var bd := 1e9
+							for r in R:
+								if int(ring[r]["side"]) == s and absf(float(ring[r]["share"]) - xs) < bd:
+									bd = absf(float(ring[r]["share"]) - xs)
+									id = r
+					"i":
+						if not local.has(kk):
+							local[kk] = R + inner.size()
+							inner.append({"uv": nd["uv"], "key": kk})
+						id = local[kk]
+				if id < 0:
+					return "Knife: refused - face %d: a cut point isn't on the face" % fi
+				pair.append(id)
+			pairs.append(pair)
+		var ar := FILL.arrange(ring, inner, pairs)
+		if ar.has("error"):
+			return "Knife: refused - face %d: %s" % [fi, ar["error"]]
+		var V: Array = ar["V"]
+		var vkeys: Array = ar["keys"]
+		var pid := {}
+		for v in V.size():
+			if v < R:
+				pid[v] = int(ring[v]["pid"])
+		for poly: Array in ar["regions"]:
+			var one := PackedInt32Array()
+			for v: int in poly:
+				if not pid.has(v):
+					var np := _add_pt(w, coons(o, fi, V[v]), c[0], c[0], 0.0)
+					pid[v] = np
+					uvs[np] = V[v]
+					mask[np] = 0
+					inner_ids[np] = true
+					if str(vkeys[v]) != "":
+						made[str(vkeys[v])] = np
+				var q: int = pid[v]
+				if one.is_empty() or (one[one.size() - 1] != q and one[0] != q):
+					one.append(q)
+			if one.size() >= 3:
+				polys.append(one)
+	# (the faces in, the face's own data on each; the new edges inside it along its surface)
+	var slot := ECO.face_slot(o, fi)
 	var fuv: Variant = o.get("fuv")
-	for qd: Array in quads:
-		var nf := ECO.add_face(w, qd[0], qd[1], qd[2], qd[3], slot)
-		K._copy_fa(w, fi, nf)
-		if fuv is PackedFloat32Array and (fuv as PackedFloat32Array).size() >= fi * 8 + 8:
-			var src: PackedFloat32Array = fuv
-			var cuv := [Vector2(src[fi * 8], src[fi * 8 + 1]), Vector2(src[fi * 8 + 2], src[fi * 8 + 3]),
-				Vector2(src[fi * 8 + 4], src[fi * 8 + 5]), Vector2(src[fi * 8 + 6], src[fi * 8 + 7])]
-			var dst: PackedFloat32Array = w["fuv"]
-			for q in 4:
-				var t: Vector2 = uv[qd[q]]
-				var m: Vector2 = cuv[0] * ((1.0 - t.x) * (1.0 - t.y)) + cuv[1] * (t.x * (1.0 - t.y)) + cuv[2] * (t.x * t.y) + cuv[3] * ((1.0 - t.x) * t.y)
-				dst[nf * 8 + q * 2] = m.x
-				dst[nf * 8 + q * 2 + 1] = m.y
-			w["fuv"] = dst
-		for q in 4:
-			var x: int = qd[q]
-			var y: int = qd[(q + 1) % 4]
-			if int(mask[x]) & int(mask[y]):
+	var quad := fi < ECO.face_count(o)
+	for one: PackedInt32Array in polys:
+		var nf := ECO.add_poly(w, one, slot)
+		if one.size() == 4 and quad:
+			K._copy_fa(w, fi, nf)
+			if fuv is PackedFloat32Array and (fuv as PackedFloat32Array).size() >= fi * 8 + 8:
+				var src: PackedFloat32Array = fuv
+				var cuv := [Vector2(src[fi * 8], src[fi * 8 + 1]), Vector2(src[fi * 8 + 2], src[fi * 8 + 3]),
+					Vector2(src[fi * 8 + 4], src[fi * 8 + 5]), Vector2(src[fi * 8 + 6], src[fi * 8 + 7])]
+				var dst: PackedFloat32Array = w["fuv"]
+				for q in 4:
+					var t: Vector2 = uvs[one[q]]
+					var m: Vector2 = cuv[0] * ((1.0 - t.x) * (1.0 - t.y)) + cuv[1] * (t.x * (1.0 - t.y)) + cuv[2] * (t.x * t.y) + cuv[3] * ((1.0 - t.x) * t.y)
+					dst[nf * 8 + q * 2] = m.x
+					dst[nf * 8 + q * 2 + 1] = m.y
+				w["fuv"] = dst
+		for q in one.size():
+			var x: int = one[q]
+			var y: int = one[(q + 1) % one.size()]
+			if int(mask.get(x, 0)) & int(mask.get(y, 0)):
 				continue   # (on the face's side: the split edge, its shape kept)
-			_inner_edge(o, w, fi, x, y, uv[x], uv[y])
+			if ECO.ekey(x, y) in (w["e"] as Dictionary):
+				continue   # (made already from the region on its other side)
+			_inner_edge(o, w, fi, x, y, uvs[x], uvs[y])
 	return ""
+
+
+## Which side of ring `c` edge k is (-1: none).
+static func _side_of(c: PackedInt32Array, k: Vector2i) -> int:
+	for s in c.size():
+		if ECO.ekey(c[s], c[(s + 1) % c.size()]) == k:
+			return s
+	return -1
 
 
 ## The new edge x - y inside face fi along its surface: a curve through the patch's points at its thirds (a line when

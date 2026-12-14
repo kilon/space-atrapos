@@ -977,6 +977,7 @@ static func _faces_by_material(eco: Dictionary, fs: PackedInt32Array) -> Diction
 	if mats.is_empty():
 		mats.append("default")
 	var fm := PackedInt32Array(eco.get("fm", PackedInt32Array()))
+	fm.append_array(PackedInt32Array(eco.get("ngm", PackedInt32Array())))   # (the knife's triangles and n-gons after the quads)
 	var out := {}
 	for f in fs:
 		var id := str(mats[clampi(fm[f] if f >= 0 and f < fm.size() else 0, 0, mats.size() - 1)])

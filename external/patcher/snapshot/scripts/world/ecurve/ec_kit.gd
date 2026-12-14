@@ -1182,6 +1182,10 @@ static func _compact(o: Dictionary) -> void:
 	used.resize(p.size())
 	for i in f:
 		used[i] = 1
+	var ng: Variant = o.get("ng")
+	if ng is PackedInt32Array:
+		for i in (ng as PackedInt32Array):
+			used[i] = 1
 	if not used.has(0):
 		return
 	var map := PackedInt32Array()
@@ -1206,6 +1210,11 @@ static func _compact(o: Dictionary) -> void:
 			map[i] = -1
 	for i in f.size():
 		f[i] = map[f[i]]
+	if ng is PackedInt32Array:   # (the n-gons' corners renumbered too)
+		var g: PackedInt32Array = ng
+		for i in g.size():
+			g[i] = map[g[i]]
+		o["ng"] = g
 	var ne := {}
 	var e: Dictionary = o["e"]
 	for k: Vector2i in e:

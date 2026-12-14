@@ -14,6 +14,8 @@ extends RefCounted
 ## left, one on the face's side (the caller adds it and the knife's evening-up carries it to the neighbour face: no
 ## T-junction). Every even region of 6 or more: a fan of quads round a centre point inside, else an inset ring of quads
 ## and the same again inside it. Never a triangle, a 5-corner face or a zero-area quad. No class_name (loaded by path).
+## Since 2026-12-14 the knife (knife.gd) uses only arrange() - the regions as they come, kept as triangles / quads /
+## n-gons (the user: "i want the knife to be able to make triangles and ngons"); plan() (into quads) stays for reuse.
 
 
 static func _cross2(a: Vector2, b: Vector2) -> float:
@@ -200,7 +202,12 @@ static func _bridge(V: Array, E: Array, v: int, cands: Array) -> bool:
 	return false
 
 
-static func plan(ring: Array, inner: Array, segs: Array) -> Dictionary:
+## The face's patch cut by the segments into regions (the knife since 2026-12-14 keeps them as faces: triangles, quads,
+## n-gons): the segments split where they cross, what's not joined to the boundary bridged to it, the regions read off.
+## ring entries may carry `mask` (bits: the face's sides the point is on - else a unit square's sides are worked out from
+## its uv). {error} or {V: [uv...] (ring first, inner next, crossings last), keys: [inner's key or ""...], R: ring size,
+## regions: [[vertex numbers, counter-clockwise]...]}.
+static func arrange(ring: Array, inner: Array, segs: Array) -> Dictionary:
 	var V: Array = []
 	var keys: Array = []
 	for r in ring:
@@ -215,7 +222,7 @@ static func plan(ring: Array, inner: Array, segs: Array) -> Dictionary:
 	for sg in segs:
 		var a: int = sg[0]
 		var b: int = sg[1]
-		if a == b or (a < R and b < R and _same_side(V[a], V[b])):
+		if a == b or (a < R and b < R and (int(ring[a]["mask"]) & int(ring[b]["mask"]) != 0 if ring[a].has("mask") and ring[b].has("mask") else _same_side(V[a], V[b]))):
 			continue
 		if seen.has(_ek(a, b)):
 			continue
@@ -349,6 +356,17 @@ static func plan(ring: Array, inner: Array, segs: Array) -> Dictionary:
 				break
 		if not bridged:
 			break
+	return {"V": V, "keys": keys, "R": R, "regions": regions}
+
+
+static func plan(ring: Array, inner: Array, segs: Array) -> Dictionary:
+	var ar := arrange(ring, inner, segs)
+	if ar.has("error"):
+		return ar
+	var V: Array = ar["V"]
+	var keys: Array = ar["keys"]
+	var R: int = ar["R"]
+	var regions: Array = ar["regions"]
 	var emap := {}
 	for ri in regions.size():
 		var poly: Array = regions[ri]
