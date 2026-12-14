@@ -18,6 +18,9 @@ func test_objects_add_duplicate_delete() -> void:
 	var d: MeshInstance3D = ed.part
 	check(d != n and ct.is_eco(d) and str(ECO_of(d)["id"]) != str(ECO_of(n)["id"]), "Duplicate: a copy with an id of its own")
 	check(d.transform.is_equal_approx(n.transform), "in the same place")
+	check(str(ed.xf.get("kind", "")) == "G" and d in ed.xf.get("nodes", []) and not n in ed.xf.get("nodes", []), "Blender's Shift+D: the copy follows the mouse (a move begun on it)")
+	ed._cancel_xf()
+	check(d.is_inside_tree() and d.transform.is_equal_approx(n.transform), "the move cancelled: the copy stays, in place")
 	ed.select_parts([n, d])
 	ct.delete_objects()
 	check(not n.is_inside_tree() and not d.is_inside_tree(), "Delete: both gone")

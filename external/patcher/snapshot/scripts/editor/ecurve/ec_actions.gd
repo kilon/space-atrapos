@@ -61,7 +61,7 @@ static func entries() -> Array:
 		_e("ec_add_tube", "Add a tube", "m_cylinder", "", "add_primitive", ["tube"], "object", ["toolbar"], "object", "A new ECurve object: a cylinder with quad caps."),
 		_e("ec_add_torus", "Add a torus", "m_torus", "", "add_primitive", ["torus"], "object", ["toolbar"], "object", "A new ECurve object: a torus of quads."),
 		_e("ec_add_plane", "Add a plane", "m_plane", "", "add_primitive", ["plane"], "object", ["toolbar"], "object", "A new ECurve object: a flat grid of quads."),
-		_e("ec_duplicate", "Duplicate", "duplicate", "ec_duplicate", "duplicate_objects", [], "object_sel", ["toolbar"], "object", "A copy of the selected objects, in place."),
+		_e("ec_duplicate", "Duplicate", "duplicate", "ec_duplicate", "duplicate_objects", [], "object_sel", ["toolbar"], "object", "A copy of the selected objects, moving with the mouse: click to put it down, Esc or right-click to leave it in place."),
 		# --- Edit mode: extrude and cut
 		_e("ec_extrude", "Extrude", "m_extrude", "ec_extrude", "begin_op_drag", ["extrude"], "faces", ["toolbar"], "edit",
 			"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces."),

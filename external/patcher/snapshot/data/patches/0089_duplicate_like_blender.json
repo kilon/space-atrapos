@@ -1,0 +1,226 @@
+{
+ "id": "0089",
+ "title": "Duplicate, and move it",
+ "date": "2026-12-14",
+ "summary": "Duplicate in Morpheas now works like Blender's Shift+D. The copies of the selected ECurve objects follow the mouse straight away: a click puts them down, and Esc or a right-click leaves them on top of the originals. X, Y or Z keeps the move to one axis, as in any move. The toolbar's Duplicate does the same, and the Layers menu's Duplicate still copies in place.",
+ "steps": [
+  {
+   "title": "Duplicate, and move it",
+   "text": "Duplicate (Shift+D, or the toolbar's Duplicate in Object mode) still copies the selected ECurve objects - same layer, new ids, one undo step - and now, as in Blender, the copies follow the mouse straight away: a click puts them down, Esc or a right-click leaves them where the originals are. The Layers menu's Duplicate stays a copy in place.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: DUPLICATE LIKE BLENDER (SHIFT+D)",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "test_curve_editing.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "3 files changed: ec_actions.gd, ct_ops.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "test_curve_editing.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "3 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "3 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Duplicate like Blender (Shift+D).",
+    "hunks": [
+     {
+      "diff": "@@ -61,7 +61,7 @@ static func entries\n \t\t_e(\"ec_add_tube\", \"Add a tube\", \"m_cylinder\", \"\", \"add_primitive\", [\"tube\"], \"object\", [\"toolbar\"], \"object\", \"A new ECurve object: a cylinder with quad caps.\"),\n \t\t_e(\"ec_add_torus\", \"Add a torus\", \"m_torus\", \"\", \"add_primitive\", [\"torus\"], \"object\", [\"toolbar\"], \"object\", \"A new ECurve object: a torus of quads.\"),\n \t\t_e(\"ec_add_plane\", \"Add a plane\", \"m_plane\", \"\", \"add_primitive\", [\"plane\"], \"object\", [\"toolbar\"], \"object\", \"A new ECurve object: a flat grid of quads.\"),\n-\t\t_e(\"ec_duplicate\", \"Duplicate\", \"duplicate\", \"ec_duplicate\", \"duplicate_objects\", [], \"object_sel\", [\"toolbar\"], \"object\", \"A copy of the selected objects, in place.\"),\n+\t\t_e(\"ec_duplicate\", \"Duplicate\", \"duplicate\", \"ec_duplicate\", \"duplicate_objects\", [], \"object_sel\", [\"toolbar\"], \"object\", \"A copy of the selected objects, moving with the mouse: click to put it down, Esc or right-click to leave it in place.\"),\n \t\t# --- Edit mode: extrude and cut\n \t\t_e(\"ec_extrude\", \"Extrude\", \"m_extrude\", \"ec_extrude\", \"begin_op_drag\", [\"extrude\"], \"faces\", [\"toolbar\"], \"edit\",\n \t\t\t\"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces.\"),",
+      "added": 1,
+      "removed": 1,
+      "title": "static func entries",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Duplicate like Blender (Shift+D).",
+    "hunks": [
+     {
+      "diff": "@@ -207,8 +207,9 @@ func _added\n \t_refresh_panel()\n \n \n-## A copy of each selected ECurve object beside it (same layer, same place; a new id) - selected, one undo step.\n-func duplicate_objects() -> void:\n+## A copy of each selected ECurve object beside it (same layer, same place; a new id) - selected, one undo step; `grab`:\n+## then moved with the mouse (Blender's Shift+D).\n+func duplicate_objects(grab := true) -> void:\n \tvar made: Array = []\n \tvar M: GDScript = load(MECM_PATH)\n \tfor n: MeshInstance3D in selected_ecos():",
+      "added": 3,
+      "removed": 2,
+      "title": "func _added",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -224,6 +225,8 @@ func duplicate_objects\n \t\ted._say(\"Duplicate: select ECurve objects first.\")\n \t\treturn\n \t_added(\"Duplicate\", made)\n+\tif grab and ed.has_method(\"begin_transform\"):\n+\t\ted.begin_transform(\"G\")   # (as in Blender: the copies follow the mouse - a click puts them down, Esc / right-click leaves them in place)\n \n \n ## The selected ECurve objects removed - one undo step (undo puts them back where they were).",
+      "added": 2,
+      "removed": 0,
+      "title": "func duplicate_objects",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 2
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: Duplicate like Blender (Shift+D).",
+    "hunks": [
+     {
+      "diff": "@@ -18,6 +18,9 @@ func test_objects_add_duplicate_delete\n \tvar d: MeshInstance3D = ed.part\n \tcheck(d != n and ct.is_eco(d) and str(ECO_of(d)[\"id\"]) != str(ECO_of(n)[\"id\"]), \"Duplicate: a copy with an id of its own\")\n \tcheck(d.transform.is_equal_approx(n.transform), \"in the same place\")\n+\tcheck(str(ed.xf.get(\"kind\", \"\")) == \"G\" and d in ed.xf.get(\"nodes\", []) and not n in ed.xf.get(\"nodes\", []), \"Blender's Shift+D: the copy follows the mouse (a move begun on it)\")\n+\ted._cancel_xf()\n+\tcheck(d.is_inside_tree() and d.transform.is_equal_approx(n.transform), \"the move cancelled: the copy stays, in place\")\n \ted.select_parts([n, d])\n \tct.delete_objects()\n \tcheck(not n.is_inside_tree() and not d.is_inside_tree(), \"Delete: both gone\")",
+      "added": 3,
+      "removed": 0,
+      "title": "func test_objects_add_duplicate_delete",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   }
+  ]
+ }
+}

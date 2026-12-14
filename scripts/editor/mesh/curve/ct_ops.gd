@@ -207,8 +207,9 @@ func _added(name: String, made: Array) -> void:
 	_refresh_panel()
 
 
-## A copy of each selected ECurve object beside it (same layer, same place; a new id) - selected, one undo step.
-func duplicate_objects() -> void:
+## A copy of each selected ECurve object beside it (same layer, same place; a new id) - selected, one undo step; `grab`:
+## then moved with the mouse (Blender's Shift+D).
+func duplicate_objects(grab := true) -> void:
 	var made: Array = []
 	var M: GDScript = load(MECM_PATH)
 	for n: MeshInstance3D in selected_ecos():
@@ -224,6 +225,8 @@ func duplicate_objects() -> void:
 		ed._say("Duplicate: select ECurve objects first.")
 		return
 	_added("Duplicate", made)
+	if grab and ed.has_method("begin_transform"):
+		ed.begin_transform("G")   # (as in Blender: the copies follow the mouse - a click puts them down, Esc / right-click leaves them in place)
 
 
 ## The selected ECurve objects removed - one undo step (undo puts them back where they were).
