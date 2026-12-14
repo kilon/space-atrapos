@@ -702,6 +702,41 @@ func set_props(objs: Array, changes: Dictionary, title := "Properties") -> void:
 			MECM.set_eco(q, MECM.with(MECM.eco(q), changes)))
 
 
+## Mirror axis `k` (0 X, 1 Y, 2 Z) turned on or off on `objs` - one undo step. An object mirrors across its own origin
+## (its pivot); a generated part's origin is the model's (its cage made in the model's space), so the first axis turned
+## on moves the origin to the middle of the object's cage first (the shape stays where it is - Blender's Origin to
+## Geometry): the mirror goes across the object's middle, where the gizmo stands, on every axis.
+func set_mirror(objs: Array, k: int, on: bool) -> void:
+	objs = objs.filter(func(q): return MECM.is_object(q))
+	if objs.is_empty():
+		return
+	_change("Mirror %s" % "XYZ"[k], func():
+		for q: Node3D in objs:
+			var o: Dictionary = MECM.eco(q)
+			var bits := int(o.get("mirror", 0))
+			var nb := (bits | (1 << k)) if on else (bits & ~(1 << k))
+			if nb == bits:
+				continue
+			var o2: Dictionary = MECM.with(o, {"mirror": nb})
+			if bits == 0:
+				var c := cage_centre(o)
+				if c.length() > 1e-5:
+					o2 = ECO.moved(o2, Transform3D(Basis(), -c))
+					q.transform.origin = q.transform * c
+			MECM.set_eco(q, o2))
+
+
+## The middle of ECO `o`'s cage (its points' box), in the object's space.
+static func cage_centre(o: Dictionary) -> Vector3:
+	var p: PackedVector3Array = o.get("p", PackedVector3Array())
+	if p.is_empty():
+		return Vector3.ZERO
+	var bb := AABB(p[0], Vector3.ZERO)
+	for v in p:
+		bb = bb.expand(v)
+	return bb.get_center()
+
+
 ## Layer `ln`'s record `changes` (part, pivot) - one undo step.
 func set_layer_props(ln: Node3D, changes: Dictionary, title := "Layer") -> void:
 	if not MECM.is_layer(ln) or MECM.is_ref_layer(ln):
@@ -1646,9 +1681,7 @@ func _fill_props() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 14)
 		b.button_pressed = (bits & (1 << k)) != 0
-		b.toggled.connect(func(on):
-			var now := int(MECM.eco(selected_objects().back()).get("mirror", 0)) if not selected_objects().is_empty() else 0
-			set_props(selected_objects(), {"mirror": (now | (1 << k)) if on else (now & ~(1 << k))}, "Mirror %s" % "XYZ"[k]))
+		b.toggled.connect(func(on): set_mirror(selected_objects(), k, on))
 		mr.add_child(b)
 	grid.add_child(mr)
 	var rigged: bool = not (_root_ecm().get("rig", {}) as Dictionary).is_empty() or objs.any(func(q): return str(MECM.eco(q).get("bone", "")) != "")

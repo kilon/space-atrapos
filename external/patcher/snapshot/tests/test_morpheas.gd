@@ -2169,6 +2169,29 @@ func test_layers_tool() -> void:
 		for i in pm.get_item_count():
 			on += 0 if pm.is_item_disabled(i) else 1
 		check(pm.get_item_count() >= 5 and on >= 3, "%s's right-click menu: %d entries, %d enabled" % [n.name, pm.get_item_count(), on])
+	# Mirror (X / Y / Z alike): across the object's middle - a generated part's origin (the model's) moved there first, the
+	# shape staying put; one undo step
+	var rd: MeshInstance3D = null
+	for l in [asset] + MECM.tree_layers(asset):
+		for q in MECM.objects(l):
+			if str(MECM.eco(q).get("name", "")).begins_with("roundel") and L.cage_centre(MECM.eco(q)).length() > 0.1:
+				rd = q
+	check(rd != null, "a part whose origin isn't at its middle (a roundel)")
+	if rd:
+		var was_xf: Transform3D = rd.transform
+		var mid: Vector3 = rd.transform * L.cage_centre(MECM.eco(rd))
+		for k in 3:
+			L.set_mirror([rd], k, true)
+			var o: Dictionary = MECM.eco(rd)
+			check(int(o["mirror"]) == 1 << k and rd.position.distance_to(mid) < 1e-4 and L.cage_centre(o).length() < 1e-4,
+				"Mirror %s: the origin at the part's middle (%s), the cage around it" % ["XYZ"[k], rd.position])
+			var w: Dictionary = ECO_mirrored(o)
+			var bb := AABB()
+			for v in (w["p"] as PackedVector3Array):
+				bb = AABB(v, Vector3.ZERO) if bb.size == Vector3.ZERO and bb.position == Vector3.ZERO else bb.expand(v)
+			check((rd.transform * bb.get_center()).distance_to(mid) < 1e-3, "Mirror %s: the mirrored part stays round its middle" % "XYZ"[k])
+			ed.undo()
+			check(int(MECM.eco(rd).get("mirror", 0)) == 0 and rd.transform.is_equal_approx(was_xf), "undo: no mirror, the origin back")
 	# a state from the drop-down: the layer's booleans worked out live
 	L.set_state([shell], 1)
 	L.set_state([post], 2)
@@ -2235,6 +2258,10 @@ func test_layers_tool() -> void:
 	check(int(ECM_find(MECM.to_ecm(MECM.root_of(ed)), sid).get("level", -1)) != 4, "back as generated")
 	ed.dirty = false
 	m.free()
+
+
+func ECO_mirrored(o: Dictionary) -> Dictionary:
+	return load("res://scripts/world/ecurve/ec_object.gd").mirrored(o)
 
 
 func ECM_find(ecm: Dictionary, id: String) -> Dictionary:
