@@ -409,6 +409,64 @@ func set_display(mode: String) -> bool:
 	return true
 
 
+## Object view's wire colour: the colour picker for the selected objects' lines (their Wireframe display) - shown live as
+## it's dragged (no undo steps meanwhile), one undo step when it closes. `c` alpha 0: back to the default colour.
+func pick_wire_color() -> void:
+	var objs := selected_ecos()
+	if objs.is_empty():
+		ed._say("Wire colour: select ECurve objects first.")
+		return
+	var was := {}
+	for n in objs:
+		was[n] = eco_of(n)
+	var D: GDScript = load("res://scripts/editor/mesh/object_display.gd")
+	var pop := PopupPanel.new()
+	pop.name = "WireColour"
+	var box := VBoxContainer.new()
+	pop.add_child(box)
+	var lab := Label.new()
+	lab.text = "Wire colour"
+	lab.add_theme_font_size_override("font_size", 16)
+	box.add_child(lab)
+	var cp := ColorPicker.new()
+	cp.name = "Picker"
+	cp.color = D.wire_color_of(objs.back())
+	cp.edit_alpha = false
+	cp.tooltip_text = "The colour the selected objects' lines are drawn in when they're shown as a wireframe (Object view)."
+	cp.add_theme_font_size_override("font_size", 14)
+	box.add_child(cp)
+	var reset := Button.new()
+	reset.text = "Default colour"
+	reset.tooltip_text = "Back to the wireframe's own colour."
+	reset.add_theme_font_size_override("font_size", 14)
+	box.add_child(reset)
+	cp.color_changed.connect(func(c: Color):
+		for n in objs:
+			if is_instance_valid(n):
+				var o: Dictionary = eco_of(n).duplicate(true)
+				o["wire_color"] = c.to_html(false)
+				n.set_meta("eco", o))   # (a look only: no re-mesh)
+	reset.pressed.connect(func():
+		for n in objs:
+			if is_instance_valid(n):
+				var o: Dictionary = eco_of(n).duplicate(true)
+				o.erase("wire_color")
+				n.set_meta("eco", o)
+		pop.hide())
+	pop.popup_hide.connect(func():
+		var changes: Array = []
+		for n in objs:
+			if is_instance_valid(n) and str(eco_of(n).get("wire_color", "")) != str((was[n] as Dictionary).get("wire_color", "")):
+				var s := sel_of(n) if ec_edit else {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array()}
+				changes.append([n, was[n], eco_of(n), s, s])
+		if not changes.is_empty():
+			commit("Wire colour", changes)
+		pop.queue_free())
+	ed.add_child(pop)
+	pop.popup(Rect2i(Vector2i(ed.get_global_mouse_position()), Vector2i.ZERO))
+	set_meta("wire_pop", pop)
+
+
 ## Whether every selected ECurve object is drawn as `mode` (Object view's buttons lit).
 func display_is(mode: String) -> bool:
 	var objs := selected_ecos()

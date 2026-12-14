@@ -1,0 +1,268 @@
+{
+ "id": "0095",
+ "title": "A wire colour for each object",
+ "date": "2026-12-14",
+ "summary": "Morpheas's Object view row has a wire colour button. It opens a colour picker for the selected objects' lines when they're drawn as a wireframe, and the colour shows on them live as you drag. One undo step is made when the picker closes, and Default colour puts the usual one back. The colour is saved with the object, so a scene of wireframe parts can be told apart at a glance.",
+ "steps": [
+  {
+   "title": "A wire colour for each object",
+   "text": "Object view has \"Object: wire colour\": a colour picker by the mouse for the selected ECurve objects' lines when they're drawn as a wireframe - shown on them live while it's dragged (no re-mesh, no undo steps meanwhile), one undo step when it closes; \"Default colour\" puts the wireframe's own back.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS: A WIRE COLOUR FOR EACH OBJECT (OBJECT V...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_io.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "test_curve_editing.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "4 files changed: ct_ops.gd, ec_menu.gd, ec_io.gd, test_curve_editing.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_io.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "test_curve_editing.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "4 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "4 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: a wire colour for each object (Object view).",
+    "hunks": [
+     {
+      "diff": "@@ -409,6 +409,64 @@ func set_display\n \treturn true\n \n \n+## Object view's wire colour: the colour picker for the selected objects' lines (their Wireframe display) - shown live as\n+## it's dragged (no undo steps meanwhile), one undo step when it closes. `c` alpha 0: back to the default colour.\n+func pick_wire_color() -> void:\n+\tvar objs := selected_ecos()\n+\tif objs.is_empty():\n+\t\ted._say(\"Wire colour: select ECurve objects first.\")\n+\t\treturn\n+\tvar was := {}\n+\tfor n in objs:\n+\t\twas[n] = eco_of(n)\n+\tvar D: GDScript = load(\"res://scripts/editor/mesh/object_display.gd\")\n+\tvar pop := PopupPanel.new()\n+\tpop.name = \"WireColour\"\n+\tvar box := VBoxContainer.new()\n+\tpop.add_child(box)\n+\tvar lab := Label.new()\n+\tlab.text = \"Wire colour\"\n+\tlab.add_theme_font_size_override(\"font_size\", 16)\n+\tbox.add_child(lab)\n+\tvar cp := ColorPicker.new()\n+\tcp.name = \"Picker\"\n+\tcp.color = D.wire_color_of(objs.back())\n+\tcp.edit_alpha = false\n+\tcp.tooltip_text = \"The colour the selected objects' lines are drawn in when they're shown as a wireframe (Object view).\"\n+\tcp.add_theme_font_size_override(\"font_size\", 14)\n+\tbox.add_child(cp)\n+\tvar reset := Button.new()\n+\treset.text = \"Default colour\"\n+\treset.tooltip_text = \"Back to the wireframe's own colour.\"\n+\treset.add_theme_font_size_override(\"font_size\", 14)\n+\tbox.add_child(reset)\n+\tcp.color_changed.connect(func(c: Color):\n+\t\tfor n in objs:\n+\t\t\tif is_instance_valid(n):\n+\t\t\t\tvar o: Dictionary = eco_of(n).duplicate(true)\n+\t\t\t\to[\"wire_color\"] = c.to_html(false)\n+\t\t\t\tn.set_meta(\"eco\", o))   # (a look only: no re-mesh)\n+\treset.pressed.connect(func():\n+\t\tfor n in objs:\n+\t\t\tif is_instance_valid(n):\n+\t\t\t\tvar o: Dictionary = eco_of(n).duplicate(true)\n+\t\t\t\to.erase(\"wire_color\")\n+\t\t\t\tn.set_meta(\"eco\", o)\n+\t\tpop.hide())\n+\tpop.popup_hide.connect(func():\n+\t\tvar changes: Array = []\n+\t\tfor n in objs:\n+\t\t\tif is_instance_valid(n) and str(eco_of(n).get(\"wire_color\", \"\")) != str((was[n] as Dictionary).get(\"wire_color\", \"\")):\n+\t\t\t\tvar s := sel_of(n) if ec_edit else {\"p\": PackedInt32Array(), \"e\": [], \"f\": PackedInt32Array()}\n+\t\t\t\tchanges.append([n, was[n], eco_of(n), s, s])\n+\t\tif not changes.is_empty():\n+\t\t\tcommit(\"Wire colour\", changes)\n+\t\tpop.queue_free())\n+\ted.add_child(pop)\n+\tpop.popup(Rect2i(Vector2i(ed.get_global_mouse_position()), Vector2i.ZERO))\n+\tset_meta(\"wire_pop\", pop)\n+\n+\n ## Whether every selected ECurve object is drawn as `mode` (Object view's buttons lit).\n func display_is(mode: String) -> bool:\n \tvar objs := selected_ecos()",
+      "added": 58,
+      "removed": 0,
+      "title": "func set_display",
+      "note": "+58 -0 lines."
+     }
+    ],
+    "added": 58,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: a wire colour for each object (Object view).",
+    "hunks": [
+     {
+      "diff": "@@ -274,6 +274,9 @@ static func _object_view_items\n \t\t\t[\"m_cv_ol_solid\", \"solid\", \"Object: solid\", \"The selected objects drawn plain white under the lights - their shape alone (lit when they are).\"],\n \t\t\t[\"visible\", \"rendered\", \"Object: rendered\", \"The selected objects drawn with their materials, as the game shows them (lit when they are).\"]]:\n \t\tout.append(_it(m[0], m[2], \"\", m[3], Callable(ct, \"set_display\").bind(m[1]), true) + [bool(ct.call(\"display_is\", m[1]))])\n+\tif ct.has_method(\"pick_wire_color\"):\n+\t\tout.append(_it(\"paint\", \"Object: wire colour\", \"\", \"The colour of the selected objects' lines when they're drawn as a wireframe - a colour picker, shown live.\",\n+\t\t\tCallable(ct, \"pick_wire_color\"), true))\n \treturn out\n \n ",
+      "added": 3,
+      "removed": 0,
+      "title": "static func _object_view_items",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_io.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: a wire colour for each object (Object view).",
+    "hunks": [
+     {
+      "diff": "@@ -122,6 +122,8 @@ static func to_json\n \t\tout[\"link\"] = str(o[\"link\"])   # (a linked duplicate's group: its members share one shape)\n \tif str(o.get(\"display\", \"\")) != \"\":\n \t\tout[\"display\"] = str(o[\"display\"])   # (Morpheas's Object view: \"solid\" / \"wire\" - the editor's only)\n+\tif str(o.get(\"wire_color\", \"\")) != \"\":\n+\t\tout[\"wire_color\"] = str(o[\"wire_color\"])   # (its lines' colour in the Wireframe display - html)\n \treturn out\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func to_json",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -161,6 +163,8 @@ static func of_json\n \t\to[\"link\"] = str(d[\"link\"])\n \tif str(d.get(\"display\", \"\")) != \"\":\n \t\to[\"display\"] = str(d[\"display\"])\n+\tif str(d.get(\"wire_color\", \"\")) != \"\":\n+\t\to[\"wire_color\"] = str(d[\"wire_color\"])\n \treturn o\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func of_json",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_curve_editing.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas: a wire colour for each object (Object view).",
+    "hunks": [
+     {
+      "diff": "@@ -190,7 +190,37 @@ func test_object_view_per_object\n \tcheck(str(IO.of_json(IO.to_json(ECO_of(n))).get(\"display\", \"\")) == \"wire\", \"saved with it\")\n \tvar M: GDScript = load(\"res://scripts/editor/mesh/ec_menu.gd\")\n \tvar row: Array = M._object_view_items(ct)\n-\tcheck(row.size() == 3 and bool(row[0][6]) and not bool(row[1][6]), \"the menu's Object view row: wireframe lit\")\n+\tcheck(row.size() == 4 and bool(row[0][6]) and not bool(row[1][6]), \"the menu's Object view row: wireframe lit, a wire colour button\")\n+\t# the wire colour: the picker live (the lines redrawn in it), one undo step when it closes\n+\tvar col_of := func() -> Color:\n+\t\tvar wm: MeshInstance3D = ed.view.sv.get_node(\"ObjectDisplay/Wire\")\n+\t\tvar a: Array = (wm.mesh as ArrayMesh).surface_get_arrays(0)\n+\t\treturn (a[Mesh.ARRAY_COLOR] as PackedColorArray)[0]\n+\ted.select_part(null)\n+\tfor i in 2:\n+\t\tawait tree.process_frame\n+\tcheck(not (col_of.call() as Color).is_equal_approx(Color(0.2, 1.0, 0.3)), \"before: the default colour\")\n+\ted.select_parts([n])\n+\tvar s1 := _steps(ed)\n+\tct.pick_wire_color()\n+\tvar pop: PopupPanel = ct.get_meta(\"wire_pop\")\n+\tvar cp: ColorPicker = pop.find_child(\"Picker\", true, false)\n+\tcheck(cp != null and cp.tooltip_text != \"\", \"a colour picker (with its tooltip)\")\n+\tcp.color = Color(0.2, 1.0, 0.3)\n+\tcp.color_changed.emit(cp.color)\n+\tcheck(str(ECO_of(n).get(\"wire_color\", \"\")) == Color(0.2, 1.0, 0.3).to_html(false), \"shown live on the object\")\n+\tpop.hide()\n+\tawait tree.process_frame\n+\tcheck_eq(_steps(ed), s1 + 1, \"one undo step when it closes\")\n+\ted.select_part(null)\n+\tfor i in 3:\n+\t\tawait tree.process_frame\n+\tvar got: Color = col_of.call()\n+\tcheck(absf(got.r - 0.2) < 0.01 and absf(got.g - 1.0) < 0.01 and absf(got.b - 0.3) < 0.01, \"its lines drawn in the colour (%s)\" % got)\n+\tcheck(str(IO.of_json(IO.to_json(ECO_of(n))).get(\"wire_color\", \"\")) != \"\", \"the colour saved\")\n+\ted.undo()\n+\tcheck(str(ECO_of(n).get(\"wire_color\", \"\")) == \"\", \"undo: the default colour again\")\n+\ted.select_parts([n])\n \tcheck(M.cat(\"Object: wireframe\") == \"Object view\", \"in its own category\")\n \tct.set_display(\"solid\")\n \tfor i in 3:",
+      "added": 31,
+      "removed": 1,
+      "title": "func test_object_view_per_object",
+      "note": "+31 -1 lines."
+     }
+    ],
+    "added": 31,
+    "removed": 1
+   }
+  ]
+ }
+}

@@ -274,6 +274,9 @@ static func _object_view_items(ct: Object) -> Array:
 			["m_cv_ol_solid", "solid", "Object: solid", "The selected objects drawn plain white under the lights - their shape alone (lit when they are)."],
 			["visible", "rendered", "Object: rendered", "The selected objects drawn with their materials, as the game shows them (lit when they are)."]]:
 		out.append(_it(m[0], m[2], "", m[3], Callable(ct, "set_display").bind(m[1]), true) + [bool(ct.call("display_is", m[1]))])
+	if ct.has_method("pick_wire_color"):
+		out.append(_it("paint", "Object: wire colour", "", "The colour of the selected objects' lines when they're drawn as a wireframe - a colour picker, shown live.",
+			Callable(ct, "pick_wire_color"), true))
 	return out
 
 

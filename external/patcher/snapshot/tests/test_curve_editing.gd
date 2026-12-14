@@ -190,7 +190,37 @@ func test_object_view_per_object() -> void:
 	check(str(IO.of_json(IO.to_json(ECO_of(n))).get("display", "")) == "wire", "saved with it")
 	var M: GDScript = load("res://scripts/editor/mesh/ec_menu.gd")
 	var row: Array = M._object_view_items(ct)
-	check(row.size() == 3 and bool(row[0][6]) and not bool(row[1][6]), "the menu's Object view row: wireframe lit")
+	check(row.size() == 4 and bool(row[0][6]) and not bool(row[1][6]), "the menu's Object view row: wireframe lit, a wire colour button")
+	# the wire colour: the picker live (the lines redrawn in it), one undo step when it closes
+	var col_of := func() -> Color:
+		var wm: MeshInstance3D = ed.view.sv.get_node("ObjectDisplay/Wire")
+		var a: Array = (wm.mesh as ArrayMesh).surface_get_arrays(0)
+		return (a[Mesh.ARRAY_COLOR] as PackedColorArray)[0]
+	ed.select_part(null)
+	for i in 2:
+		await tree.process_frame
+	check(not (col_of.call() as Color).is_equal_approx(Color(0.2, 1.0, 0.3)), "before: the default colour")
+	ed.select_parts([n])
+	var s1 := _steps(ed)
+	ct.pick_wire_color()
+	var pop: PopupPanel = ct.get_meta("wire_pop")
+	var cp: ColorPicker = pop.find_child("Picker", true, false)
+	check(cp != null and cp.tooltip_text != "", "a colour picker (with its tooltip)")
+	cp.color = Color(0.2, 1.0, 0.3)
+	cp.color_changed.emit(cp.color)
+	check(str(ECO_of(n).get("wire_color", "")) == Color(0.2, 1.0, 0.3).to_html(false), "shown live on the object")
+	pop.hide()
+	await tree.process_frame
+	check_eq(_steps(ed), s1 + 1, "one undo step when it closes")
+	ed.select_part(null)
+	for i in 3:
+		await tree.process_frame
+	var got: Color = col_of.call()
+	check(absf(got.r - 0.2) < 0.01 and absf(got.g - 1.0) < 0.01 and absf(got.b - 0.3) < 0.01, "its lines drawn in the colour (%s)" % got)
+	check(str(IO.of_json(IO.to_json(ECO_of(n))).get("wire_color", "")) != "", "the colour saved")
+	ed.undo()
+	check(str(ECO_of(n).get("wire_color", "")) == "", "undo: the default colour again")
+	ed.select_parts([n])
 	check(M.cat("Object: wireframe") == "Object view", "in its own category")
 	ct.set_display("solid")
 	for i in 3:

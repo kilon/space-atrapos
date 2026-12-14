@@ -122,6 +122,8 @@ static func to_json(o: Dictionary) -> Dictionary:
 		out["link"] = str(o["link"])   # (a linked duplicate's group: its members share one shape)
 	if str(o.get("display", "")) != "":
 		out["display"] = str(o["display"])   # (Morpheas's Object view: "solid" / "wire" - the editor's only)
+	if str(o.get("wire_color", "")) != "":
+		out["wire_color"] = str(o["wire_color"])   # (its lines' colour in the Wireframe display - html)
 	return out
 
 
@@ -161,6 +163,8 @@ static func of_json(d: Dictionary) -> Dictionary:
 		o["link"] = str(d["link"])
 	if str(d.get("display", "")) != "":
 		o["display"] = str(d["display"])
+	if str(d.get("wire_color", "")) != "":
+		o["wire_color"] = str(d["wire_color"])
 	return o
 
 
