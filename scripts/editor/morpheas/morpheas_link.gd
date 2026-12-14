@@ -4,7 +4,7 @@ extends Node
 ## - each frame while Morpheas shows, the toolbar's tools kept to one line (morpheas_bar.gd tick());
 ## - the FPS counter docked in the toolbar's slot while Morpheas shows (back in its corner otherwise);
 ## - the toolbar's More menu (more_fill / more_pressed).
-## (It was the link to Proteas, the code editor, until Proteas was taken out of Talos: its node "ProteasLink" renamed.)
+## (It was once the link to Proteas, the code editor: its old node "ProteasLink" renamed.)
 ## No class name: loaded by path.
 ##   load("res://scripts/editor/morpheas/morpheas_link.gd").of(morpheas)
 

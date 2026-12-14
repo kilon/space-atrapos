@@ -3,13 +3,14 @@
  "id": "0.35",
  "title": "Lathe round the up axis",
  "date": "2026-12-14",
- "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101).",
+ "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101). Then proteas: the game's GDScript, with an IDE (patch 0102).",
  "patches": [
   "0097",
   "0098",
   "0099",
   "0100",
-  "0101"
+  "0101",
+  "0102"
  ],
  "steps": [
   {
@@ -244,6 +245,58 @@
       190
      ],
      "text": "The Proteas console: every key its",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The files",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "By the numbers",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    }
+   ]
+  },
+  {
+   "patch": "0102",
+   "title": "Patch 0102 - Proteas: the game's GDScript, with an IDE",
+   "text": "Proteas is now the game's own GDScript. The Smalltalk syntax and its class browser are gone, so anything written in GDScript runs as Proteas, in the console's Proteas tab or in your own .cpc units.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0102\nProteas: the game's GDScript, with an IDE",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Proteas 1: Proteas becomes the gam",
      "color": "cyan",
      "size": 15,
      "delay": 0.3
