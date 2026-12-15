@@ -116,6 +116,10 @@ func _boot_shaders() -> void:
 ## (its entries - static, holding calls bound to this - outlived it at exit:
 ## the game crashed as it closed, a double free).
 func _exit_tree() -> void:
+	var gs: int = Engine.get_meta("warm_gs_task", -1)   # (the title's game-script warm-up: a load on a worker - collected
+	if gs >= 0:   # like every other task, never left in the pool at exit)
+		Engine.remove_meta("warm_gs_task")
+		WorkerThreadPool.wait_for_task_completion(gs)
 	AssetPool.reset()
 	# (the builds kept for the whole run - the empires' ship designs, your hull and its rooms, the noise,
 	# the planets' maps - collected: a task left in the pool at exit was freed after its script went,

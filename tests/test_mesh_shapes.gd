@@ -156,7 +156,8 @@ func test_browser() -> void:
 	var br = ed.shape_tools.browser
 	check((ed.get_meta("prims") as Control).visible and not ed._models_box.visible, "the Primitives tab")
 	var pl: ItemList = (ed.get_meta("prims") as Node).find_child("Primitives", true, false)
-	check(pl != null and pl.item_count == 6, "the ECurve primitives (%d)" % (pl.item_count if pl else -1))
+	var n_prims: int = (load("res://scripts/editor/mesh/curve/ct_ops.gd") as GDScript).get_script_constant_map()["CURVE_PRIMS"].size()
+	check(pl != null and pl.item_count == n_prims, "the ECurve primitives (%d of %d - quads only since 0070)" % [pl.item_count if pl else -1, n_prims])
 	br.set_cat("")
 	check_eq(br.list.item_count, 120, "all 120 shapes")
 	check(br.list.get_item_tooltip(0) != "", "each with a tooltip")

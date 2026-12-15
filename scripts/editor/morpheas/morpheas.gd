@@ -683,6 +683,8 @@ func _process(delta: float) -> void:
 		_add_tutorial_button()   # (the tutorial's button: made if missing - a Morpheas made before it too)
 	if _built and not has_meta("refs_tab"):
 		_add_refs_tab()   # (Tools > References: made if missing - a Morpheas made before it too)
+	if _built and (not has_meta("gen_tab") or _generator_stale()):
+		_add_generator_tab()   # (Tools > Generator: made if missing - or again, made by older code)
 	if _built and not has_meta("layout_0209b"):
 		set_meta("layout_0209b", true)
 		TalosNav.heal_title(self)   # (the switcher made before it was a title-sized button with icons)
@@ -749,8 +751,8 @@ func _process(delta: float) -> void:
 ## The viewport's loading bar (lower left - the user, 2026-12-11: "a progress bar in the lower left corner of the viewport
 ## when you load an asset"): while an asset builds on a worker (a moving bar - how long a generator takes isn't known),
 ## then while its pieces come into the scene one a frame (done / all). A child of the view (made if missing: live reload).
-const HOLD_MS := 6000   # the loading bar kept this long when done, everything shown
-const FADE_MS := 6000.0   # then faded out over this
+const HOLD_MS := 0   # the loading bar kept this long when done (the user, 2026-12-15: "fade out immediately")
+const FADE_MS := 2000.0   # then faded out over this ("in a 2 second duration")
 
 
 func _load_bar() -> void:
@@ -769,7 +771,7 @@ func _load_bar() -> void:
 	if not building and q == 0:
 		if box and box.visible:
 			if int(box.get_meta("hide_at", 0)) == 0:
-				box.set_meta("hide_at", now + HOLD_MS)   # (the user, 2026-12-11: all of it kept 6 s, then 6 s fading out)
+				box.set_meta("hide_at", now + HOLD_MS)   # (done: its report shown as it fades - at once, over 2 s since 2026-12-15)
 				var secs := (now - int(box.get_meta("t0", now))) / 1000.0
 				(box.get_node("Inner/Col/Row/Text") as Label).text = "%s loaded in %.1f s" % [_bar_name(), secs]
 				if _out.get("plock") is Mutex:
@@ -1816,6 +1818,8 @@ func _props_heal() -> void:
 
 ## (a build's base in) The asset made of spline cages: its cages made again from the new knobs, the old parts out.
 func _cage_after_build(_root: Node3D) -> void:
+	if is_instance_valid(view.root) and view.root.has_meta("ec_cage_made"):
+		return   # (the cages came with the build's model, made and named on its worker - MorpheasCage.prepare)
 	var top := _cage_top()
 	if top == null and (str(adapter.get("id", "")) != "ship" or not Engine.get_meta("morpheas_auto_cage", true)):
 		return   # (Engine meta "morpheas_auto_cage" off: the generator's parts kept - the tests of the generic preview)   # (the empires' ships are made of spline cages whenever they're built - the user, 2026-12-10: "why my
@@ -2105,6 +2109,38 @@ func _add_refs_tab() -> void:
 	tabs.set_tab_tooltip(ti, EditorIcons.tip("References", "", "The pictures this asset was designed from (its reference sheets): click one to see it over\nthe viewport, beside the model. Add your own - kept with the asset (data/asset_refs.json)."))
 	tabs.set_tab_icon(ti, EditorIcons.get_icon("m_ref_image"))
 	tabs.set_tab_title(ti, "")
+
+
+## Tools > Generator (morpheas_generator.gd, loaded by path): the open asset's code with its seed, empire, knobs and
+## properties as inputs, Randomize, and Generate (a new asset calling that code). Made once, after the panels.
+## A Generator tab made by older code (no Store as asset): taken off, to be made again from the code as it is.
+func _generator_stale() -> bool:
+	var tabs := find_child("ToolTabs", true, false) as TabContainer
+	var g := tabs.get_node_or_null("Generator") if tabs else null
+	if g == null or g.find_child("GenStore", true, false) != null:
+		return false
+	var was := tabs.current_tab == g.get_index()
+	tabs.remove_child(g)
+	g.queue_free()
+	set_meta("gen_tab_current", was)
+	return true
+
+
+func _add_generator_tab() -> void:
+	set_meta("gen_tab", true)
+	var tabs := find_child("ToolTabs", true, false) as TabContainer
+	if tabs == null or tabs.get_node_or_null("Generator") != null:
+		return
+	var g: Control = load("res://scripts/editor/morpheas/morpheas_generator.gd").new()
+	g.setup(self)
+	tabs.add_child(g)
+	var ti := g.get_index()
+	tabs.set_tab_tooltip(ti, EditorIcons.tip("Generator", "", "The open asset's code with its inputs: the seed, the empire, every knob and property.\nChange them and the viewport shows the result; Randomize rolls them all; Generate makes the new asset\n(each Generate replaces the last until it's stored); Store as asset keeps it as an asset of its own."))
+	tabs.set_tab_icon(ti, EditorIcons.get_icon("generated"))
+	tabs.set_tab_title(ti, "")
+	if bool(get_meta("gen_tab_current", false)):
+		remove_meta("gen_tab_current")
+		tabs.current_tab = ti
 
 
 ## The top toolbar's helper (made if missing): the tools kept in one line, the FPS counter in the bar, More's list.

@@ -1159,6 +1159,7 @@ func test_rig_edit_rebuilds_with_the_animation_running() -> void:
 
 
 func test_breakpoint_inside_rig_step() -> void:
+	Engine.set_meta("morpheas_auto_cage", false)   # (the fox's plain build - its rig steps while it's made; as a cage it doesn't)
 	var a := MorpheasAdapters.find(MorpheasAdapters.all(), "fox")
 	var path := str(a["source"])
 	var src := FileAccess.get_file_as_string(path)
@@ -1574,7 +1575,8 @@ func test_tools_tabs_materials_and_tab_key() -> void:
 	await tree.process_frame
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
 	var refs := tabs.get_node_or_null("References")   # (the reference pictures: added after the panels - _add_refs_tab)
-	check(tabs.get_tab_count() == (5 if refs != null else 4) and (refs == null or refs.get_index() == 4) and tabs.get_child(2) is MorpheasMaterialTab and tabs.get_child(3) is MorpheasPropsTab and tabs.get_node_or_null("Modifiers") == null \
+	var gen := tabs.get_node_or_null("Generator")   # (Tools > Generator: made the same way)
+	check(tabs.get_tab_count() == 4 + (1 if refs != null else 0) + (1 if gen != null else 0) and (refs == null or refs.get_index() == 4) and tabs.get_child(2) is MorpheasMaterialTab and tabs.get_child(3) is MorpheasPropsTab and tabs.get_node_or_null("Modifiers") == null \
 		and m.steps_panel.get_parent().name == "KeptOutOfSight", "Object, Layers, Materials, Properties (no Modifiers: the recipe's steps out of sight)")
 	for i in 4:
 		check(tabs.get_tab_title(i) == "" and tabs.get_tab_icon(i) != null and tabs.get_tab_tooltip(i) != "", "tab %d: an icon, its name in its tooltip" % i)
@@ -1984,7 +1986,7 @@ func test_inside_outside_on_the_toolbar() -> void:
 	m.select("ship", {"size": "trader"}, "athens")
 	await tree.process_frame
 	b = m.find_child("InsideOutside", true, false) as Button
-	check(b != null and b.visible and b.get_parent().name == "PreviewTools" and b.get_index() == 1 and not b.button_pressed, "a ship: Go inside on the toolbar, after Assets")
+	check(b != null and b.visible and b.get_parent().name == "PreviewTools" and b.get_index() == m.find_child("AssetBrowserButton", true, false).get_index() + 1 and not b.button_pressed, "a ship: Go inside on the toolbar, after Assets")
 	check(m.view.get_node_or_null("InsideOutside") == null, "nothing floating over the view")
 	b.pressed.emit()
 	await tree.process_frame
@@ -2001,6 +2003,56 @@ func test_inside_outside_on_the_toolbar() -> void:
 ## the scene back (one you'd hidden stays hidden); another asset, or the object gone: back to global by itself.
 ## A ship opened in Morpheas becomes spline cages by itself (the user, 2026-12-10: "why my playtest still shows the
 ## engine with the old ecurve layout?"): the cage asset's top layer, its ECurve objects, none of the generator's old parts.
+func test_light_until_edited() -> void:
+	var m := _open()
+	Engine.set_meta("morpheas_auto_cage", true)
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var ec_built := func() -> bool:
+		return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate" \
+			and MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty()
+	m.select("ec_crate")
+	check(await _wait(ec_built, 1200), "the crate built")
+	await _wait(func(): return not MECM.busy(m.model.ed), 600)
+	var ed: Control = m.model.ed
+	var objs: Array = []
+	for ln in MECM.tree_layers(MECM.root_of(ed)):
+		objs.append_array(MECM.objects(ln))
+	check(objs.size() >= 2, "the crate's objects")
+	var tris := func(mi: MeshInstance3D) -> int:
+		var n := 0
+		for i in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(i)
+			n += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if a[Mesh.ARRAY_INDEX] != null else 0
+		return n
+	var pick: MeshInstance3D = null
+	for o: MeshInstance3D in objs:
+		check(MECM.is_light(o), "%s loaded light" % o.name)
+		if pick == null and int(MECM.eco(o).get("level", 2)) > 1:
+			pick = o
+	check(pick != null, "an object above the game's level")
+	if pick == null:
+		m.free()
+		return
+	var before := hash(MECM.eco(pick))
+	var light_tris: int = tris.call(pick)
+	var full := MECM._mesh_of(MECM.eco(pick)) as ArrayMesh
+	var full_tris := 0
+	for i in full.get_surface_count():
+		full_tris += (full.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	check(light_tris > 0 and light_tris < full_tris, "light mesh has fewer triangles (%d < %d)" % [light_tris, full_tris])
+	ed.select_parts([pick])
+	ed.curve_tools.set_edit_mode(true, [pick])
+	check(not MECM.is_light(pick), "the edited object is full")
+	check(await _wait(func(): return not MECM.busy(ed), 600), "its job done")
+	check(tris.call(pick) == full_tris, "meshed at its own level (%d)" % tris.call(pick))
+	for o: MeshInstance3D in objs:
+		if o != pick:
+			check(MECM.is_light(o), "%s stays light" % o.name)
+	check(hash(MECM.eco(pick)) == before, "the ECO data the same")
+	Engine.set_meta("morpheas_auto_cage", false)
+	m.free()
+
+
 func test_ship_opens_as_cages() -> void:
 	var m := _open()
 	Engine.set_meta("morpheas_auto_cage", true)
@@ -2443,8 +2495,97 @@ func test_unported_look_is_reference() -> void:
 			faces += (o["f"] as PackedInt32Array).size() / 4
 			for v: Vector3 in o["p"]:
 				pts[Vector3i(((q as Node3D).transform * v * 1e3).round())] = true
-		check(pts.size() <= nv.size() + nv.size() / 2, "a spline cage, not the mesh copied (%d points for the mesh's %d; %d quads)" % [pts.size(), nv.size(), faces])
+		# (the exact conversion since 2026-12-10 - morpheas_exact.gd: every point of the mesh a cage point, two triangles in
+		# a row one quad, a lone triangle three quads round its middle - so the cage has the mesh's points and more)
+		var kept := 0
+		for k in nv:
+			if pts.has(k):
+				kept += 1
+		check(kept >= int(nv.size() * 0.95) and faces > 0, "an exact cage of quads: the mesh's points kept (%d of %d; %d points, %d quads)" % [kept, nv.size(), pts.size(), faces])
 		check(not is_instance_valid(ref) or ref.is_queued_for_deletion() or ref.get_parent() == null, "the reference taken out (its converted twin has its own copy)")
 	ed.curve_tools.set_edit_mode(false)
 	ed.dirty = false
+	m.free()
+
+
+## Tools > Generator: the open asset's code with its seed, knobs and properties as inputs (the viewport the preview),
+## Randomize, and Generate - a new asset calling that code with them fixed (into a mod here, never the game).
+func test_generator_tool() -> void:
+	var m := _open()
+	Engine.set_meta("morpheas_auto_cage", true)
+	m.select("ec_crate")
+	check(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate", 1200), "the crate built")
+	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
+	check(await _wait(func(): return tabs.get_node_or_null("Generator") != null, 300), "the Generator tab is made")
+	var g: Control = tabs.get_node_or_null("Generator")
+	if g == null:
+		m.free()
+		return
+	for n in ["GenSeed", "GenDice", "GenRandomize", "GenName", "GenGenerate", "GenStore", "GenRows"]:
+		check(g.find_child(n, true, false) != null, n + " is there")
+	var sb := g.find_child("GenSeed", true, false) as SpinBox
+	await _wait(func(): return sb.value == float(m.seed), 60)
+	check(int(sb.value) == m.seed, "the seed shown is Morpheas's")
+	check(str((g.find_child("GenName", true, false) as LineEdit).text).begins_with(str(m.adapter["label"])), "the name starts as the asset's")
+	# A seed and a knob set: Morpheas's own values, a build.
+	sb.value = 4242
+	check(m.seed == 4242, "the seed set Morpheas's")
+	check(m._want or m._task >= 0, "a build asked for")
+	check(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 1200), "built at that seed")
+	var rows := g.find_child("GenRows", true, false)
+	var ctl: Dictionary = g._ctl
+	check(not ctl.is_empty(), "knobs / properties listed (%d)" % ctl.size())
+	if not ctl.is_empty():
+		var k: String = str(ctl.keys()[0])
+		var e: Dictionary = ctl[k]
+		var c: Control = e["c"]
+		var before: Variant = m.params.get(k)
+		if c is SpinBox:
+			var d: Array = e["d"]
+			var nv := float(d[3]) if float(before) < float(d[3]) - 0.001 else float(d[2])
+			(c as SpinBox).value = nv
+			check(not is_equal_approx(float(m.params.get(k)), float(before)), "%s set in Morpheas's params" % k)
+		elif c is OptionButton and (c as OptionButton).item_count > 1:
+			(c as OptionButton).item_selected.emit(((c as OptionButton).selected + 1) % (c as OptionButton).item_count)
+			check(m.params.get(k) != before, "%s set in Morpheas's params" % k)
+	# Randomize: a new seed, values within their ranges, one build.
+	var s0: int = m.seed
+	g._randomize()
+	check(m.seed != s0, "randomized")
+	check(m._want or m._task >= 0, "Randomize asked for a build")
+	for k: String in g._ctl:
+		var d: Array = g._ctl[k]["d"]
+		var v: Variant = m.params.get(k)
+		if d.size() >= 4 and (d[2] is int or d[2] is float) and (v is float or v is int):
+			check(float(v) >= float(d[2]) - 0.001 and float(v) <= float(d[3]) + 0.001, "%s rolled within its range (%s)" % [k, str(v)])
+	check(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 1200), "built the randomized one")
+	# Generate keeps nothing; Store as asset writes (into a mod, never the game's folder).
+	_mod = Mods.create("morpheas generator test")
+	EditTarget.mod_id = _mod
+	var reg := EditTarget.read_path(CustomAssets.REGISTRY)
+	var store_btn := g.find_child("GenStore", true, false) as Button
+	var gen_btn := g.find_child("GenGenerate", true, false) as Button
+	check(store_btn != null and gen_btn != null and store_btn.text == "Store as asset" and store_btn.disabled, "Store as asset is off before a Generate")
+	var seed: int = m.seed
+	(g.find_child("GenName", true, false) as LineEdit).text = "Gen Test Crate"
+	gen_btn.pressed.emit()
+	check(not store_btn.disabled, "Store as asset on after Generate")
+	check(CustomAssets.info("gen_test_crate", EditTarget.read_path(CustomAssets.REGISTRY)).is_empty() and not FileAccess.file_exists(EditTarget.write_path("res://scripts/world/assets/gen_test_crate.gd")), "Generate stored nothing")
+	store_btn.pressed.emit()
+	var info := CustomAssets.info("gen_test_crate", EditTarget.read_path(CustomAssets.REGISTRY))
+	check(not info.is_empty(), "Store as asset listed it in the mod's registry")
+	check(str(info.get("from", "")) == "ec_crate", "from the original")
+	check(store_btn.disabled, "a second Store without a Generate is off")
+	check(not FileAccess.file_exists("res://scripts/world/assets/gen_test_crate.gd"), "not written into the game")
+	var path := EditTarget.read_path(str(info.get("script", "")))
+	var text := FileAccess.get_file_as_string(path)
+	check(text.contains("const FROM") and text.contains("const SEED := %d" % seed) and text.contains("const PARAMS"), "the script calls the original's code with the seed fixed")
+	gen_btn.pressed.emit()   # (a new generated asset: the stored one untouched)
+	check(FileAccess.get_file_as_string(path) == text and not CustomAssets.info("gen_test_crate", EditTarget.read_path(CustomAssets.REGISTRY)).is_empty(), "Generate after a store leaves the stored files")
+	var c := MorpheasCompile.compile("res://scripts/world/assets/gen_test_crate.gd", text)
+	check(c["ok"], "it compiles (%s)" % str(c.get("errors")))
+	if c["ok"]:
+		var made := CustomAssets.make(c["script"], 0)
+		check(not made.has("error") and not (made["surfaces"] as Array).is_empty(), "it builds (%s)" % str(made.get("error", "")))
+	MorpheasNew.unregister("gen_test_crate")
 	m.free()

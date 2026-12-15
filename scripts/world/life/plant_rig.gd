@@ -27,7 +27,7 @@ const BIG_LEAF := 1.0           # m: a leaf piece this long gets a bone of its o
 const WIND := 0.5               # the clip's wind (0 calm .. 1 a gale)
 const LOOP_S := 6.0             # the clip's length (s)
 const FPS := 30.0
-const KEY_FRAMES := 2           # a key every this many frames
+const FRAMES_A_KEY := 2           # a key every this many frames
 const RIG_PATH := "Rig/Skeleton3D"
 const LABELS := {"tree": ["Trunk", "Branch"], "spire": ["Trunk", "Branch"], "bush": ["Stem", "Branch"], "grass": ["Reed", "Blade"],
 	"flower": ["Stem", "Branch"], "crystal": ["Crystal", "Facet"], "fungus": ["Stem", "Branch"], "cactus": ["Body", "Arm"]}
@@ -584,12 +584,12 @@ static func wind_clip(bones: Array, stiff: float, sway: float) -> Animation:
 	var rest: Array = []   # rest rotations (world)
 	for b: Dictionary in bones:
 		rest.append(_basis_along((b["tail"] as Vector3) - (b["head"] as Vector3)))
-	var frames := int(LOOP_S * FPS) / KEY_FRAMES
+	var frames := int(LOOP_S * FPS) / FRAMES_A_KEY
 	var absq: Array = []   # per bone, per key: the world turn
 	for i in bones.size():
 		absq.append([])
 	for f in frames:
-		var t := float(f * KEY_FRAMES) / FPS
+		var t := float(f * FRAMES_A_KEY) / FPS
 		for i in bones.size():
 			var b: Dictionary = bones[i]
 			var h: Vector3 = b["head"]
@@ -618,7 +618,7 @@ static func wind_clip(bones: Array, stiff: float, sway: float) -> Animation:
 			var qp: Quaternion = absq[pr][f] if pr > 0 else Quaternion.IDENTITY
 			var rl: Basis = (rest[pr] as Basis).inverse() * rb   # (the bone's rest, local: a pose is its whole local turn)
 			var ql := rl * (rb.inverse() * Basis(qp.inverse() * qa) * rb)   # (local = rest^-1 * parentTurn^-1 * turn * rest)
-			a.rotation_track_insert_key(tr, float(f * KEY_FRAMES) / FPS, ql.get_rotation_quaternion())
+			a.rotation_track_insert_key(tr, float(f * FRAMES_A_KEY) / FPS, ql.get_rotation_quaternion())
 	return a
 
 

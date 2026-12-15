@@ -57,6 +57,45 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 """
 
 
+## Morpheas's Generator: an asset made by a game generator's code with its inputs fixed (no copy of the code).
+const GENERATED_OF_CODE := """extends RefCounted
+## {LABEL}: generated from {FROM_LABEL} (seed {SEED}) by Morpheas's Generator - the game's code ({SOURCE}),
+## called with these inputs fixed; the knobs are PARAMS (their defaults the chosen values), BAKED the properties.
+
+const FROM := "{FROM}"
+const SOURCE := "{SOURCE}"
+const SEED := {SEED}
+const BAKED := {BAKED}
+const PARAMS := {PARAMS}
+
+
+static func build(seed: int, params: Dictionary) -> Dictionary:
+	var p: Dictionary = BAKED.duplicate()
+	p.merge(params, true)
+	return MorpheasAdapters.run(FROM, load(SOURCE), {"seed": SEED if seed == 0 else seed, "emp": str(p.get("empire", "")), "params": p})
+"""
+
+## The same over one of your own assets: its script's build, called with these inputs fixed.
+const GENERATED_OF_ASSET := """extends RefCounted
+## {LABEL}: generated from {FROM_LABEL} (seed {SEED}) by Morpheas's Generator - that asset's code ({SOURCE}),
+## called with these inputs fixed; the knobs are PARAMS (their defaults the chosen values), BAKED the properties.
+
+const FROM := "{FROM}"
+const SOURCE := "{SOURCE}"
+const SEED := {SEED}
+const BAKED := {BAKED}
+const PARAMS := {PARAMS}
+
+
+static func build(seed: int, params: Dictionary) -> Dictionary:
+	var base: Script = load(SOURCE)
+	var p: Dictionary = CustomAssets.defaults(base)
+	p.merge(BAKED, true)
+	p.merge(params, true)
+	return base.call("build", SEED if seed == 0 else seed, p)
+"""
+
+
 ## A recipe's modifier (Morpheas's Steps: New modifier): it gets the asset's parts and gives them back.
 const MODIFIER_TEMPLATE := """extends RefCounted
 ## {LABEL}: a modifier - a step of an asset's recipe (Morpheas's Steps). modify() runs on a worker with
@@ -256,6 +295,47 @@ static func duplicate_adapter(a: Dictionary, label: String, emp := "", params :=
 	if not register(entry):
 		return {"error": "couldn't write the registry (data/assets.json)"}
 	return {"id": id, "path": path, "kit": kit}
+
+
+## A new asset of the same type as `a` made by its code with these inputs fixed (Morpheas's Generator): no copy of
+## the code - the script calls the original's (`FROM` / `SOURCE`; one of yours: its script) with `seed`, the empire
+## and every knob and property as given ({id, path} or {error}). Its PARAMS are the knobs at the chosen values, so
+## Morpheas shows them and the game builds exactly this; the properties travel in BAKED.
+static func generate_asset(a: Dictionary, label: String, seed: int, emp: String, params: Dictionary) -> Dictionary:
+	if not EditTarget.writable():
+		return {"error": "nowhere to save (an exported game: make a mod)"}
+	if a.is_empty() or label.strip_edges() == "":
+		return {"error": "no asset open, or no name"}
+	var mine: bool = a.get("custom", false)
+	var id := free_id(id_for(label))
+	var path := CustomAssets.DIR + id + ".gd"
+	var p := {}
+	var knobs := {}
+	var es: Array = a.get("empires", [])
+	if not es.is_empty():
+		p["empire"] = [emp, es]
+		knobs["empire"] = true
+	for d in a.get("params", []):
+		var v: Variant = params.get(d[0], d[1])
+		p[d[0]] = [v, d[2]] if d.size() == 3 and d[2] is Array else ([v, d[2], d[3]] if d.size() >= 4 else [v])
+		knobs[str(d[0])] = true
+	var baked := {}
+	for k in params:
+		if not knobs.has(str(k)) and (params[k] is int or params[k] is float or params[k] is bool or params[k] is String or params[k] is Color \
+				or params[k] is Vector2 or params[k] is Vector3 or params[k] is Array or params[k] is Dictionary):
+			baked[k] = params[k]
+	var base_from := str(a["asset"]) if mine else str(a["id"])
+	var base_src := str(a.get("script", a["source"])) if mine else str(a["source"])
+	var text := (GENERATED_OF_ASSET if mine else GENERATED_OF_CODE).replace("{LABEL}", label.strip_edges()).replace("{FROM_LABEL}", str(a["label"])) \
+		.replace("{FROM}", base_from).replace("{SOURCE}", base_src).replace("{SEED}", str(seed)) \
+		.replace("{BAKED}", var_to_str(baked)).replace("{PARAMS}", var_to_str(p))
+	if not _write(path, text):
+		return {"error": "couldn't write " + path}
+	var entry := {"id": id, "label": label.strip_edges(), "category": str(a.get("category", "Custom")), "script": path,
+		"from": base_from, "about": "Generated from %s (seed %d) - Morpheas's Generator." % [str(a["label"]), seed]}
+	if not register(entry):
+		return {"error": "couldn't write the registry (data/assets.json)"}
+	return {"id": id, "path": path}
 
 
 ## A copy of one of your own assets (its script, and its kit if it has one).

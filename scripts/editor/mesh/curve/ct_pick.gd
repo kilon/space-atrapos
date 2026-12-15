@@ -80,6 +80,10 @@ func set_edit_mode(on: bool, parts: Array = []) -> void:
 				else "Pick an ECurve object first: Edit mode (Tab) edits its vertices, edges and faces.")
 			_sync_mode_ui()
 			return
+		var MECf: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+		for p in ps:   # (loaded light - drawn as the game draws it: only these are made full ECurve objects, on a worker)
+			if p is MeshInstance3D:
+				MECf.make_full(p)
 		ec_parts = ps.map(func(p): return (p as Object).get_instance_id())
 		ec_edit = true
 		clear_sel()

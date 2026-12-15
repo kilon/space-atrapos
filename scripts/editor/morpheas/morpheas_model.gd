@@ -784,7 +784,13 @@ func after_rebuild() -> void:
 		var ecm: Dictionary = Recipes.apply_ecm(gen, rec) if not rec.is_empty() else load("res://scripts/world/ecurve/ec_model.gd").copy(gen)
 		r.set_meta(MECM.GEN_META, gen)
 		r.set_meta(MECM.ASSET_META, str(m.adapter.get("id", "")))
-		MECM.build(r, ecm, pend.get("meshes", {}), m.emp if str(m.emp) != "" else "minoa")
+		var made_cages := bool(ecm.get("cage_made", false))
+		ecm.erase("cage_made")
+		MECM.build(r, ecm, pend.get("meshes", {}), m.emp if str(m.emp) != "" else "minoa", bool(pend.get("light", false)))
+		if made_cages:
+			r.set_meta("ec_cage_made", true)   # (the ship's spline cages made on the build's worker: no second design - morpheas.gd _cage_after_build)
+		else:
+			r.remove_meta("ec_cage_made")
 	elif r.get_children().any(func(c): return c.has_meta(PART_META)):
 		MECM.mark_reference(r)
 	ed._fill_parts()

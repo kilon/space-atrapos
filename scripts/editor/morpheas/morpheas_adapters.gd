@@ -252,8 +252,11 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 	var v := clampi(int(str(c["params"].get("design", "1"))) - 1, 0, int(k.get("VARIANTS", 2)) - 1)   # (each empire's designs: a picker, not the seed)
 	var vals: Dictionary = AssetProps.values(s, c["params"])
 	if cage_wanted():   # (opens as the ship's spline cages - ShipKit's recorder: a layer the body, each moving part, the glass)
-		var cz: Dictionary = s.call("design", emp, big, v, reach, vals)
+		var cz: Dictionary = s.call("design", emp, big, v, reach, vals, true)   # (in parts: the cages' own design - MorpheasCage.design)
 		if cz.get("ecm") is Dictionary:
+			var MCg: GDScript = load("res://scripts/editor/morpheas/morpheas_cage.gd")
+			MCg.prepare(cz["ecm"], MCg.title_of(emp, c["params"]))
+			cz["ecm"]["cage_made"] = true
 			return {"model": cz["ecm"], "size": reach, "note": "design %d - %.0f m long, %d moving parts" % [v + 1, reach * 2.0, (cz["parts"] as Array).size()]}
 	vals["fit_try"] = true   # (the reference: the plain triangle build, exact - what Tab turns into a spline cage; the game's ships are cages)
 	var dz: Dictionary = s.call("design", emp, big, v, reach, vals, true)

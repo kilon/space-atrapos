@@ -1,0 +1,845 @@
+{
+ "id": "0108",
+ "title": "The Generator, and assets that open light",
+ "date": "2026-12-15",
+ "summary": "Morpheas gains a Generator: a Tools tab that takes the open asset's own code and lays out everything it uses - the seed, the empire, every knob and property - so you can roll new variations of it. Randomize picks a fresh seed and values, Generate shows the result in the viewport without saving anything (each Generate replaces the last), and Store as asset keeps the one you like as a new asset of the same kind, calling the original code with those settings fixed. Assets also open much faster: their objects are meshed the way the game draws them, and an object becomes a full ECurve object only when you take it into Edit mode - the hauler's meshing went from 2.5 s to 0.9 s, and the ship's separate cage step is gone. The viewport's loading bar now fades the moment a build is done, gone two seconds later, and the test suite's findings were fixed on the way.",
+ "steps": [
+  {
+   "title": "Morpheas's Generator: new assets from an asset's code",
+   "text": "A new Tools tab, Generator (made if missing, like References): the open asset's label and code file, the seed (spin box + dice), the empire (when it has looks), every knob and every property as a row (Morpheas's own m.seed / m.emp / m.params - a change rebuilds the viewport, the Properties tab follows; it follows Morpheas too when another asset opens), Randomize (a new seed and a random value for each knob and pro...",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS'S GENERATOR: NEW ASSETS FROM AN ASSET'S...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "assets.json",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "editor.md",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_generator.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The viewport's loading bars fade at once, over 2 s",
+   "text": "Morpheas's loading bar (the viewport's lower left: the asset, its steps' times) starts fading the moment the build is done and is gone 2 s later - it was kept 6 s, then faded over 6 s (HOLD_MS 0, FADE_MS 2000). Measured on the hauler: opacity 0.79 at 0.34 s, 0.28 at 1.4 s, 0.05 at 1.8 s, hidden at 2.35 s. Files: scripts/editor/morpheas/morpheas.gd (HOLD_MS, FADE_MS).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE VIEWPORT'S LOADING BARS FADE AT ONCE, OVER 2 S",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "2 s",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "6 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "6 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "0.34 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "1.4 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Assets open light: full ECurve objects only in Edit mode",
+   "text": "A build's objects are meshed as the game draws them (the object's level, at most ship_cage.GAME_LEVEL - 4x fewer triangles) and marked with the meta ec_light; the loading step is \"Meshing it as the game draws it\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "ASSETS OPEN LIGHT: AN OBJECT BECOMES A FULL ECURV...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "editor.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "morpheas_build.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "morpheas_view.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "2.5 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "0.9 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Fixes found by the test suite",
+   "text": "The title's game-script warm-up loads at low priority (a long job: urgent ones - shader compiles - keep a thread; test_bg_jobs) and is collected at exit like every other worker task (ProcArt._exit_tree). A plant-rig constant renamed (KEY_FRAMES -> FRAMES_A_KEY: the keybind check mistook it for a key).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "FIXES FOUND BY THE TEST SUITE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_warm.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "proc_art.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "plant_rig.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "test_morpheas.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/editor.md",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's Generator: new assets from an asset's code; Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -54,7 +54,7 @@ ## morpheas | Morpheas | keywords: Morpheas, Assets, asset b\n ::gui morpheas TopToolbar ToolTabs Stats | Morpheas: the top toolbar, the Tools panel on the left and the build's report under the viewport.\n ::gui morpheas ToolsToggle | The Tools button: the Tools panel hidden or shown.\n \n-What you see in the viewport is one **scene**, and the scene is a model of **layers** of **ECurve objects** (see [Layers](doc:morpheas-layers) and [The ECurve object](doc:mesh-model)). When you open a generator - a ship, a station, a plant - its look script builds its model, the model is meshed on a worker thread, and the result appears as objects you can pick, move and reshape with every modelling tool. A look that gives plain meshes instead of an ECurve model appears as **reference** objects in a locked layer named **Reference**: shown, picked and inspected, never edited. Everything the game draws for that asset is drawn here the same way, with the game's own shaders and materials.\n+What you see in the viewport is one **scene**, and the scene is a model of **layers** of **ECurve objects** (see [Layers](doc:morpheas-layers) and [The ECurve object](doc:mesh-model)). When you open a generator - a ship, a station, a plant - its look script builds its model, the model is meshed on a worker thread **as the game draws it** (the light form: the same objects, at the game's own, lower subdivision level), and the result appears as objects you can pick and move at once. An object becomes a full ECurve object - meshed at its own level, ready for every modelling tool - only when you put it into Edit mode (**Tab**) or change its shape; the objects you never touch stay light, which is what makes a big asset open fast. A look that gives plain meshes instead of an ECurve model appears as **reference** objects in a locked layer named **Reference**: shown, picked and inspected, never edited. Everything the game draws for that asset is drawn here the same way, with the game's own shaders and materials.\n \n ::asset ec_crate emp=athens | A store crate, an asset made entirely of ECurve objects: a shell, four steel posts, two roundels and a lid that is its own layer. Pick any piece and press **Tab** to edit it.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## morpheas | Morpheas | keywords: Morpheas, Assets, asset b",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -67,7 +67,7 @@ ## morpheas | Morpheas | keywords: Morpheas, Assets, asset b\n **The Code pane.** The **Code** button on the top toolbar (**Ctrl+Shift+E**) opens [Proteas](doc:proteas/pt-start), the game's own IDE, beside the viewport, with the code of the open asset in it - its look script. The pane is the whole editor of Proteas without the project manager, the object inspector and the run buttons: the menus, the source with its colours, folding, completion and find, the **Structure** of the file, and the **Messages** with the compile errors. Open another asset and the pane follows it. **Save** (**Ctrl+S** while the caret is in the pane) writes the file, and the asset is built again in the viewport at once, from the saved code; the splitter between the two is yours to drag, and the button closes the pane. Edits not yet saved are asked about when you leave Morpheas. While the pane is open, selecting an ECurve object or a layer - in the viewport or the **Layers** tree - selects, in the pane, the statement of the code that made it: the call that drew the object, the line that began the layer. The viewport keeps your keys. It works the other way too: put the caret on a function in the pane - its name where it's defined or called, its `func` line, or its entry in the **Structure** - and the viewport selects every object that function made, the ones it drew itself and the ones made by what it called.\n ::gui morpheas CodeButton | The Code button on the top toolbar.\n \n-**The Tools panel** has five tabs and each is about what is selected: **Object** (the selected object's name, **location**, **rotation** and **scale**, and nothing else), **Layers** (the whole scene as a tree), **Materials** (what the selection wears), **Properties** (a generator's knobs - what it makes, its size, its kind - or the picked part's own) and **References** (the pictures the asset was designed from). They are explained under [Layers](doc:morpheas-layers), [Materials](doc:mesh-materials), [Properties](doc:morpheas-props) and [References](doc:morpheas-refs).\n+**The Tools panel** has six tabs and each is about what is selected: **Object** (the selected object's name, **location**, **rotation** and **scale**, and nothing else), **Layers** (the whole scene as a tree), **Materials** (what the selection wears), **Properties** (a generator's knobs - what it makes, its size, its kind - or the picked part's own) **References** (the pictures the asset was designed from) and **Generator** (the asset's code with its inputs). They are explained under [Layers](doc:morpheas-layers), [Materials](doc:mesh-materials), [Properties](doc:morpheas-props) and [References](doc:morpheas-refs) and [Generator](doc:morpheas-generator).\n ::gui morpheas:edit ToolTabs tip:Rename \"tip:Position X\" \"tip:Rotation X\" \"tip:Scale X\" | The Tools panel's tabs, and the Object tab: name, location, rotation and scale.\n \n ## morpheas-bar | The top toolbar | keywords: top toolbar, TopToolbar, mode, Object mode, Edit mode, Vertex, Edge, Face, Auto select, Gizmo, Undo, Redo, More, FPS, Revert, Save, New asset, Duplicate as new asset",
+      "added": 1,
+      "removed": 1,
+      "title": "## morpheas | Morpheas | keywords: Morpheas, Assets, asset b",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -134,6 +134,11 @@ ## morpheas-refs | References: the pictures an asset was des\n **Click** a thumbnail and the picture appears over the viewport's upper right, under a title bar with its file name and **Close** (**Esc**). **Drag** it to move it - it snaps to the viewport's four corners and its sides' middles - and size it by the handles at its corners and sides. **Double-click** makes it fill the viewport (again: back). Inside its frame the wheel zooms the picture, a middle-drag pans it and a middle click shows it whole. **Crop** (its tool row) makes the handles crop the picture instead of sizing the frame; the **slider** sets its opacity (lower: the model shows through); **Behind** draws it behind the model in the 3D view instead of over it.\n \n **Add reference picture** takes one from anywhere on this computer (png, jpg, webp) and keeps it as a reference of this asset - in the look shown now if the asset has looks. A picture from outside the game's folder is copied into `external/images` first. **Remove reference picture** takes the picked one off the list (the file is not touched). The list lives in `data/asset_refs.json`: an entry's id, then its groups - \"\" for every look, an empire (`minoa`, `athens`, `sparta`...) or `knob=value` (`kind=cetus`) - each a list of files. These are the asset's own design pictures; the [reference images](doc:mesh-refs) of the modeller are pictures laid in the view to model over.\n+\n+## morpheas-generator | Generator: new assets from an asset's code | keywords: Generator, Randomize, Generate, Store as asset, seed, knobs, properties, new asset\n+The **Generator** tab (the cube-and-spark icon in the Tools panel) takes the code of the asset open in Morpheas and gives you everything that code reads as an input: the **seed**, the **empire** (when the asset has looks), every **knob** of its generator and every **property** it declares. Change any of them and the viewport rebuilds - it is the live preview; the Properties tab follows. The head shows which asset and which code file is generating.\n+\n+**Randomize** rolls a new seed and a random value for every knob and property, each inside its range or among its options (the empire too), and rebuilds once - keep pressing it until something is what you want. The dice beside the seed only roll the seed. **Generate** makes a generated asset from the inputs as they are and shows it in the viewport - nothing is saved, and the next Generate replaces it. **Store as asset** (greyed until something is generated, and again after storing) writes the last generated asset under the name beside it (by default the asset's name and the seed) as an asset of the same type: its script does not copy the code, it calls the original's with the seed, empire, knobs and properties you chose fixed, so a later improvement of the code improves the stored asset as well. It is listed in `data/assets.json` in the asset's own category and in the asset browser; a Generate after it never touches it. Storing from one of your own assets wraps that asset's script the same way.\n \n ## morpheas-assets | Your own assets | keywords: New asset, Duplicate as new asset, Spawn in game, data/assets.json, CustomAssets, PARAMS, build\n **New asset** (**Ctrl+N**) writes a generator of your own from a template into `scripts/world/assets/` and lists it in `data/assets.json`, through the place Talos saves to (the game's folder, or the mod you are making). The contract is two things: a `const PARAMS` with the knobs, and a `static func build(seed, params)` that runs on a worker thread and returns plain mesh arrays, `{\"surfaces\": [{\"arrays\": ..., \"material\": \"hull:athens\"}], \"size\": 6.0}`. Materials are by name - plain, stone, metal, glow, glass, or an empire's hull, station or town look (`hull:sparta`). The template builds a twisted spire with the empires' kit, and the sample **Waystone** a carved stele.",
+      "added": 5,
+      "removed": 0,
+      "title": "## morpheas-refs | References: the pictures an asset was des",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 2
+   },
+   {
+    "path": "scripts/core/proc_art.gd",
+    "kind": "modified",
+    "explanation": "Changed: Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,450 @@ \n+extends Node\n+## Autoload \"ProcArt\": the game's background loading at the title - the scenes (load_scenes), the characters\n+## (Stage3D.warm) - and its sprite loader (data/sprites/<key>.png: loaded on background threads, kept in the\n+## memory pool). Since 2026-12-07 there are no sprites: the ships and the people are drawn from their 3D models\n+## (scripts/ui/asset_view.gd - a 3D view, or a model drawn once into a texture), so the loader finds nothing to load\n+## and the title waits only for the scenes and the characters. (A picture dropped in data/sprites - a mod's - still\n+## loads: get_tex / sprite.)\n+\n+signal baked\n+## Emitted when art was reloaded.\n+signal art_changed\n+signal progress_changed(value: float, label: String)\n+\n+const SPRITES := \"res://data/sprites/\"\n+\n+var progress := 0.0\n+var stage := \"\"\n+var ready_done := false\n+## The main scenes the loading screen loaded, kept loaded for the whole game\n+## (else they're dropped with the loading screen, and the first landing loads\n+## the planet surface's scene again: a 0.4 s freeze as you click Land).\n+var scenes := {}\n+var scenes_done := true   # (false only while load_scenes is at work)\n+\n+## The game's scenes still to load after the title screen opened (load_scenes):\n+## one after another in the background (parallel loads of scenes sharing\n+## dependencies can race).\n+var _scene_queue: Array = []\n+var scenes_total := 0   # (load_scenes's last list: the title's work bar - TitleWork)\n+\n+\n+## The title screen opens as soon as its own scene is in (the loading screen);\n+## the sprites (_load_all, already going) and these scenes come in behind it.\n+func load_scenes(paths: Array) -> void:\n+\t_scene_queue = paths.filter(func(p): return not scenes.has(p))\n+\tscenes_total = _scene_queue.size()\n+\tscenes_done = _scene_queue.is_empty()\n+\twhile not _scene_queue.is_empty():\n+\t\tvar p: String = _scene_queue[0]\n+\t\tResourceLoader.load_threaded_request(p, \"\", false)\n+\t\twhile true:\n+\t\t\tvar st := ResourceLoader.load_threaded_get_status(p)\n+\t\t\tif st == ResourceLoader.THREAD_LOAD_LOADED:\n+\t\t\t\tscenes[p] = ResourceLoader.load_threaded_get(p)\n+\t\t\t\tbreak\n+\t\t\tif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:\n+\t\t\t\tpush_warning(\"Background load failed, loading normally: \" + p)\n+\t\t\t\tscenes[p] = load(p)\n+\t\t\t\tbreak\n+\t\t\tawait get_tree().process_frame\n+\t\t_scene_queue.pop_front()\n+\tscenes_done = true\n+\n+\n+## Everything the game needs in (the sprites and the scenes): starting a game,\n+## attract mode and Talos wait for it.\n+func all_ready() -> bool:\n+\treturn ready_done and scenes_done\n+\n+\n+## Waits until all_ready(); `on_progress` (0..1, stage text) is called each frame meanwhile.\n+func wait_ready(on_progress := Callable()) -> void:\n+\twhile not all_ready():\n+\t\tif on_progress.is_valid():\n+\t\t\ton_progress.call(overall(), stage if not ready_done else \"Loading scenes\")\n+\t\tawait get_tree().process_frame\n+\n+\n+## How far the background loading is (0..1): the sprites most of it.\n+func overall() -> float:\n+\tvar art := 1.0 if ready_done else progress\n+\treturn art * 0.9 + (1.0 if scenes_done else 0.0) * 0.1\n+var _tex := {}\n+var _images := {}\n+var _loading := false\n+\n+\n+func _ready() -> void:\n+\tprocess_mode = Node.PROCESS_MODE_ALWAYS   # (loading on while the game's paused: menus, the veil)\n+\tEditorIcons.warm()   # (every GUI icon painted ahead, on worker threads)\n+\t_load_all()\n+\t_boot_shaders()\n+\n+\n+## The 3D world's big shaders compiled while the game starts (under its splash), not in a frame of play: each one's\n+## first material was its whole compile - 15 to 110 ms (the towns' buildings) - and on a worker it held the main\n+## thread as long. Kept for the run (a shader's compiled form lives while it's used).\n+const BOOT_SHADERS := [\"building\", \"creature\", \"aeromanta\", \"leaf_flora\", \"road\", \"rock\", \"empire\", \"monster\", \"mammoth\",\n+\t\"terrain\", \"underwater_life\", \"fox\", \"flora\", \"water_surface\", \"dragonfly\", \"cave\", \"dragonfly_wing\", \"cave_water\",\n+\t\"sky_whale\", \"kraken\", \"canopy\", \"deposit\", \"water\"]\n+\n+\n+func _boot_shaders() -> void:\n+\tif DisplayServer.get_name() == \"headless\" or Settings.on_web() or Engine.has_meta(\"boot_shaders\"):\n+\t\treturn\n+\tvar keep: Array = []\n+\tvar paths: Array = []\n+\tfor n: String in BOOT_SHADERS:\n+\t\tpaths.append(\"res://shaders/world/%s.gdshader\" % n)\n+\tfor f: String in DirAccess.get_files_at(\"res://shaders/world\"):   # (then every other world shader: the air under water, the\n+\t\tf = f.trim_suffix(\".remap\")                                     # giants' insides, the shield... - each a hitch at the title)\n+\t\tif f.ends_with(\".gdshader\") and not \"res://shaders/world/\" + f in paths:\n+\t\t\tpaths.append(\"res://shaders/world/\" + f)\n+\tpaths += [\"res://shaders/pbr_vc.gdshader\", \"res://shaders/outline.gdshader\", \"res://shaders/outline_mark.gdshader\"]\n+\tfor path: String in paths:\n+\t\tif ResourceLoader.exists(path):\n+\t\t\tvar m := ShaderMaterial.new()\n+\t\t\tm.shader = load(path)\n+\t\t\tkeep.append(m)\n+\tkeep.append(EmpireKit.cut_mat(EmpireKit.make_mat(\"hull\", \"minoa\")))   # (the hulls' cutaway shader compiled: a material of its own -\n+\t# never mat()'s shared one, cached here before the noise exists: every Minoan hull drawn grey, without its paint)\n+\tEngine.set_meta(\"boot_shaders\", keep)\n+\n+\n+## Quitting: the memory pool emptied while what it points at still exists\n+## (its entries - static, holding calls bound to this - outlived it at exit:\n+## the game crashed as it closed, a double free).\n+func _exit_tree() -> void:\n+\tvar gs: int = Engine.get_meta(\"warm_gs_task\", -1)   # (the title's game-script warm-up: a load on a worker - collected\n+\tif gs >= 0:   # like every other task, never left in the pool at exit)\n+\t\tEngine.remove_meta(\"warm_gs_task\")\n+\t\tWorkerThreadPool.wait_for_task_completion(gs)\n+\tAssetPool.reset()\n+\t# (the builds kept for the whole run - the empires' ship designs, your hull and its rooms, the noise,\n+\t# the planets' maps - collected: a task left in the pool at exit was freed after its script went,\n+\t# and the game crashed as it closed)\n+\tEmpireHulls.finish()\n+\tCosmosShip.finish_tasks()\n+\tCosmosShipInterior.finish_tasks()\n+\tCosmos.finish_tasks()\n+\tPlanetMapPage.finish_tasks()\n+\tLodKit.finish_tasks()\n+\tCosmosHullGrid.finish_tasks()\n+\tJobs.finish_dropped()   # (the jobs let go - a town's build, its owner gone - still running)\n+\n+\n+## Every sprite loaded at start-up: [key, path, label].\n+func bake_jobs() -> Array:\n+\tvar out := []\n+\tif not DirAccess.dir_exists_absolute(SPRITES):\n+\t\treturn out   # (none: the ships and people are 3D - AssetView)\n+\t# (ResourceLoader's listing: in an exported game the folder holds the\n+\t# imported pictures, not the PNGs - DirAccess found next to none there)\n+\tfor f in ResourceLoader.list_directory(SPRITES):\n+\t\tif f.ends_with(\".png\"):\n+\t\t\tvar key := f.get_basename()\n+\t\t\tout.append([key, SPRITES + f, _label(key)])\n+\treturn out\n+\n+\n+static func _label(key: String) -> String:\n+\treturn \"Pictures: \" + key.replace(\"_\", \" \")\n+\n+\n+## Sprites being loaded at once (IN_FLIGHT), and the main thread's time a frame for taking\n+## them in (making each one's texture): loading all 1000+ at once froze a\n+## browser tab for seconds at a time.\n+var IN_FLIGHT := 3 if OS.has_feature(\"web\") else 8   # (a browser froze with more at once; a desktop takes them in its stride)\n+const TAKE_BUDGET_US := 3000\n+\n+var _queue: Array = []       # keys still to load, in order\n+var _urgent: Array = []      # keys asked for (get_tex) before they're in: first\n+var _flight := {}            # key -> path, loading now\n+var _ph := {}                # key -> the placeholder handed out for it (ImageTexture), real picture to come\n+var _sizes := {}             # (unused since the sprites went, 2026-12-07 - kept till a publish: live reload)\n+var _meta := {}              # (unused, as _sizes)\n+## Every placeholder drawn (the real pictures load only after: _load_all).\n+var placeholders_done := false\n+\n+\n+var _labels := {}\n+var _total := 1.0\n+\n+\n+## Every frame (for the whole game - pictures asked for later come in too):\n+## a few sprites loading at once, the asked-for ones first; the ones done taken\n+## in within the time budget.\n+## In a browser: loaded on the main thread, a few a frame within this budget\n+## (the threaded loader there handed each texture back to the main thread in\n+## stalls of 1-2 s, and took the worker threads a planet's making needs).\n+const WEB_BUDGET_US := 8000\n+const WEB_GAME_BUDGET_US := 1500   # (in the 3D game: the pictures asked for)\n+var _web := OS.has_feature(\"web\")\n+\n+\n+## What was built from placeholder images (the ground's pieces and atlases, the\n+## buildings' walls, floors and roofs) made again from the real pictures as\n+## they come in: checked a few times a second while pictures arrive.\n+const REFRESH_EVERY := 0.3\n+var _refresh_at := 0.0\n+var _refreshed_serial := 0\n+\n+func _refresh_built() -> void:\n+\t_refreshed_serial = real_serial\n+\tpass\n+\n+\n+func _process(_delta: float) -> void:\n+\tif real_serial != _refreshed_serial and Time.get_ticks_msec() / 1000.0 >= _refresh_at:\n+\t\t_refresh_at = Time.get_ticks_msec() / 1000.0 + REFRESH_EVERY\n+\t\t_refresh_built()\n+\tif not placeholders_done or (_queue.is_empty() and _urgent.is_empty() and _flight.is_empty()):\n+\t\treturn   # (the placeholders all first)\n+\tif _web:\n+\t\tvar t0 := Time.get_ticks_usec()\n+\t\t# (In the 3D game only the pictures asked for (urgent) - their placeholders shown a frame or\n+\t\t# two meanwhile; the rest wait for the title: there each load is the main thread's\n+\t\t# (decoded here), and 8 ms of them a frame held the game at ~40 FPS for ~20 s.)\n+\t\tvar cs := get_tree().current_scene\n+\t\tvar in_game := cs != null and cs.has_method(\"build_settled\")\n+\t\tif in_game and _urgent.is_empty():\n+\t\t\treturn\n+\t\tvar budget := WEB_GAME_BUDGET_US if in_game else WEB_BUDGET_US\n+\t\twhile (not _urgent.is_empty() or (not _queue.is_empty() and not in_game)) and Time.get_ticks_usec() - t0 < budget:\n+\t\t\tvar key: String = _urgent.pop_front() if not _urgent.is_empty() else _queue.pop_front()\n+\t\t\tif _tex.has(key) and not _ph.has(key):\n+\t\t\t\tcontinue\n+\t\t\t_queue.erase(key)\n+\t\t\t_take(key, load(path_of(key)))\n+\t\t\tstage = _labels.get(key, key)\n+\t\tif _loading:\n+\t\t\tvar left := _queue.size() + _urgent.size()\n+\t\t\tprogress = 0.9 * (_total - left) / _total\n+\t\t\tprogress_changed.emit(progress, stage)\n+\t\treturn\n+\twhile _flight.size() < IN_FLIGHT and (not _urgent.is_empty() or not _queue.is_empty()):\n+\t\tvar key: String = _urgent.pop_front() if not _urgent.is_empty() else _queue.pop_front()\n+\t\tif _flight.has(key) or (_tex.has(key) and not _ph.has(key)):\n+\t\t\tcontinue\n+\t\t_queue.erase(key)\n+\t\tif DisplayServer.get_name() == \"headless\":\n+\t\t\t# (No screen - the tests, exports: loaded here, on the main thread. The headless\n+\t\t\t# renderer's texture table isn't thread-safe: loader threads making textures at once\n+\t\t\t# corrupted it, and later tests failed with \"already initialized RID\" at random.)\n+\t\t\t_take(key, ResourceLoader.load(path_of(key), \"Texture2D\"))\n+\t\t\tcontinue\n+\t\t_flight[key] = path_of(key)\n+\t\tResourceLoader.load_threaded_request(_flight[key], \"Texture2D\", false)\n+\tvar t0 := Time.get_ticks_usec()\n+\tfor key in _flight.keys():\n+\t\tif Time.get_ticks_usec() - t0 > TAKE_BUDGET_US:\n+\t\t\tbreak\n+\t\tvar st := ResourceLoader.load_threaded_get_status(_flight[key])\n+\t\tif st == ResourceLoader.THREAD_LOAD_LOADED:\n+\t\t\t_take(key, ResourceLoader.load_threaded_get(_flight[key]))\n+\t\t\t_flight.erase(key)\n+\t\t\tstage = _labels.get(key, key)\n+\t\telif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:\n+\t\t\tpush_warning(\"Sprite failed to load: \" + str(_flight[key]))\n+\t\t\t_flight.erase(key)\n+\tif _loading:\n+\t\tvar left := _queue.size() + _urgent.size() + _flight.size()\n+\t\tprogress = 0.9 * (_total - left) / _total\n+\t\tprogress_changed.emit(progress, stage)\n+\n+\n+func _load_all() -> void:\n+\t_loading = true\n+\tvar jobs := bake_jobs()\n+\tvar labels := {}\n+\tfor j in jobs:\n+\t\tlabels[j[0]] = j[2]\n+\t\tif not _tex.has(j[0]) or _ph.has(j[0]):\n+\t\t\t_queue.append(j[0])\n+\t_labels = labels\n+\t_total = maxf(1.0, jobs.size())\n+\tAssetPool.set_need(0)   # (no sprites to keep room for: the pool unbounded - nothing unloaded)\n+\tplaceholders_done = true\n+\tset_process(true)\n+\twhile not _queue.is_empty() or not _urgent.is_empty() or not _flight.is_empty():\n+\t\tawait get_tree().process_frame\n+\tstage = \"Characters: 3D models\"\n+\tprogress_changed.emit(progress, stage)\n+\tawait Stage3D.warm(get_tree())           # (loaded, made, their shaders compiled - unseen)\n+\tprogress = 1.0\n+\tstage = \"Ready\"\n+\t_loading = false\n+\tready_done = true\n+\tbaked.emit()\n+\n+\n+## A sprite's texture - always the real picture (one not in yet is loaded now,\n+## and fills in a placeholder handed out for it): for anything that reads its\n+## pixels or bakes it into something (atlases, tile caches). Drawing it as it\n+## is: sprite().\n+func get_tex(key: String) -> Texture2D:\n+\tif _tex.has(key) and not _ph.has(key):\n+\t\tAssetPool.touch(key)\n+\t\treturn _tex[key]\n+\tvar p := path_of(key)\n+\tif p == \"\" or not ResourceLoader.exists(p):\n+\t\treturn null\n+\tvar real: Texture2D = load(p)\n+\t_take(key, real)\n+\treturn _tex.get(key)\n+\n+\n+## Sprites whose keys start with any of `prefixes` loaded next (a planet\n+## about to be landed on: its tiles and creatures).\n+func prefetch(prefixes: Array) -> void:\n+\t# (in the order of `prefixes`: the first ones first)\n+\tfor p in prefixes:\n+\t\tvar first: Array = []\n+\t\tfor k in _queue:\n+\t\t\tif str(k).begins_with(p):\n+\t\t\t\tfirst.append(k)\n+\t\tfor k in first:\n+\t\t\t_queue.erase(k)\n+\t\t\tif not k in _urgent:\n+\t\t\t\t_urgent.append(k)\n+\t\tif not _loading:   # (the pool unloaded some: back they come)\n+\t\t\tfor k in _labels:\n+\t\t\t\tif str(k).begins_with(p) and not _tex.has(k) and not k in _urgent and not _flight.has(k):\n+\t\t\t\t\t_urgent.append(k)\n+\n+\n+## Waits (frames go on) until every sprite whose key starts with one of\n+## `prefixes` is in - loaded first (prefetch): for what must have the real\n+## pictures (a planet's surface baking its tiles) without loading them on the\n+## spot (a browser froze seconds for a dozen).\n+func ensure(prefixes: Array) -> void:\n+\tprefetch(prefixes)\n+\twhile true:\n+\t\tvar pending := false\n+\t\tfor k in _urgent + _flight.keys() + _ph.keys():\n+\t\t\tfor p in prefixes:\n+\t\t\t\tif str(k).begins_with(p):\n+\t\t\t\t\tpending = true\n+\t\t\t\t\tbreak\n+\t\t\tif pending:\n+\t\t\t\tbreak\n+\t\tif not pending:\n+\t\t\treturn\n+\t\tawait get_tree().process_frame\n+\n+\n+## Any sprite starting with one of `prefixes` still to load (not waiting for it).\n+func pending(prefixes: Array) -> bool:\n+\tif _queue.is_empty() and _urgent.is_empty() and _flight.is_empty():\n+\t\treturn false\n+\tfor k in _queue + _urgent + _flight.keys():\n+\t\tfor p in prefixes:\n+\t\t\tif str(k).begins_with(p):\n+\t\t\t\treturn true\n+\treturn false\n+\n+\n+## How many sprites are in, of how many (the loading bar).\n+func counts() -> Vector2i:\n+\treturn Vector2i(int(_total) - (_queue.size() + _urgent.size() + _flight.size()), int(_total))\n+\n+\n+## A sprite to draw (none in yet: loaded now - get_tex).\n+func sprite(key: String) -> Texture2D:\n+\tif _tex.has(key):\n+\t\tAssetPool.touch(key)\n+\t\treturn _tex[key]\n+\treturn get_tex(key)\n+\n+\n+## Is its real picture in (not a placeholder)?\n+func is_in(key: String) -> bool:\n+\treturn _tex.has(key) and not _ph.has(key)\n+\n+\n+## Counts the real pictures arriving: whatever was built from placeholder\n+## images (the ground's tiles, the buildings' walls and floors) is redone when\n+## this moves on and its pictures are in (TerrainTiles / MinoanTiles.refresh).\n+var real_serial := 0\n+var _ph_img := {}            # (unused since the placeholders went - kept till a publish: live reload)\n+\n+\n+## The real picture in: a placeholder handed out for it takes it on (its RID stays).\n+func _take(key: String, tex: Texture2D) -> void:\n+\tif tex == null:\n+\t\treturn\n+\treal_serial += 1\n+\t_ph_img.erase(key)\n+\tif _ph.has(key):\n+\t\tvar img := tex.get_image()\n+\t\tif img:\n+\t\t\t(_ph[key] as ImageTexture).set_image(img)\n+\t\t_ph.erase(key)\n+\telse:\n+\t\t_tex[key] = tex\n+\tAssetPool.add(key, tex.get_width() * tex.get_height() * 4, _unload.bind(key), _held.bind(key), false, _labels.get(key, key))\n+\n+\n+## The pool unloads it (it ran out of room): asked for again, it comes back\n+## (a placeholder meanwhile).\n+func _unload(key: String) -> void:\n+\t_tex.erase(key)\n+\n+\n+## Something besides ProcArt holds it (a sprite on screen, an atlas): it stays.\n+func _held(key: String) -> bool:\n+\tvar t: RefCounted = _tex.get(key)\n+\treturn t != null and t.get_reference_count() > 2   # (the dictionary's and this one's)\n+\n+\n+## The PNG behind a key.\n+func path_of(key: String) -> String:\n+\treturn SPRITES + key + \".png\"\n+\n+\n+func has_sprite(key: String) -> bool:\n+\treturn ResourceLoader.exists(path_of(key))\n+\n+\n+## A sprite as an Image (for building textures from tile pieces).\n+func get_image(key: String) -> Image:\n+\tif not _images.has(key):\n+\t\tvar t: Texture2D = get_tex(key)\n+\t\t# Headless (tests, tools) has no GPU copy to read back: use the PNG.\n+\t\tvar img: Image = t.get_image() if t and DisplayServer.get_name() != \"headless\" else null\n+\t\tif img == null and has_sprite(key):\n+\t\t\t# No GPU copy to read back (headless runs): the PNG itself.\n+\t\t\timg = Image.load_from_file(ProjectSettings.globalize_path(path_of(key)))\n+\t\tif img:\n+\t\t\timg.decompress()\n+\t\t\tAssetPool.add(\"image:\" + key, img.get_data_size(), func(): _images.erase(key), _image_held.bind(key), false, \"Picture data: \" + key)\n+\t\t_images[key] = img\n+\tAssetPool.touch(\"image:\" + key)\n+\treturn _images[key]\n+\n+\n+func _image_held(key: String) -> bool:\n+\tvar i: RefCounted = _images.get(key)\n+\treturn i != null and i.get_reference_count() > 2\n+\n+\n+## Pixel position of a sprite's anchor (its centre).\n+func origin(key: String) -> Vector2:\n+\tvar t := get_tex(key)\n+\treturn t.get_size() / 2.0 if t else Vector2.ZERO\n+\n+\n+## Re-reads every sprite (after tools/extract_sprites.py ran).\n+func rebake() -> void:\n+\tif _loading:\n+\t\treturn\n+\tfor k in _tex:\n+\t\tAssetPool.forget(k)\n+\tfor k in _images:\n+\t\tAssetPool.forget(\"image:\" + k)\n+\t_tex.clear()\n+\t_images.clear()\n+\tready_done = false\n+\tawait _load_all()\n+\tart_changed.emit()",
+      "added": 450,
+      "removed": 0,
+      "title": "Lines 1,450",
+      "note": "+450 -0 lines."
+     }
+    ],
+    "added": 450,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_pick.gd",
+    "kind": "modified",
+    "explanation": "Changed: Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -80,6 +80,10 @@ func set_edit_mode\n \t\t\t\telse \"Pick an ECurve object first: Edit mode (Tab) edits its vertices, edges and faces.\")\n \t\t\t_sync_mode_ui()\n \t\t\treturn\n+\t\tvar MECf: GDScript = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\")\n+\t\tfor p in ps:   # (loaded light - drawn as the game draws it: only these are made full ECurve objects, on a worker)\n+\t\t\tif p is MeshInstance3D:\n+\t\t\t\tMECf.make_full(p)\n \t\tec_parts = ps.map(func(p): return (p as Object).get_instance_id())\n \t\tec_edit = true\n \t\tclear_sel()",
+      "added": 4,
+      "removed": 0,
+      "title": "func set_edit_mode",
+      "note": "+4 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's Generator: new assets from an asset's code.",
+    "hunks": [
+     {
+      "diff": "@@ -454,8 +454,8 @@ ## What the view's stats show changed \n ## What the view's stats show changed (the cage, the meshing, the selection): a signature.\n func stats_sig() -> int:\n \tvar n: Variant = ed.get(\"part\") if ed else null\n-\tif not (n is Node) or not is_instance_valid(n) or not is_eco(n):\n-\t\treturn 0\n+\tif n == null or not is_instance_valid(n) or not (n is Node) or not is_eco(n):\n+\t\treturn 0   # (validity first: `is` on a freed object is an error - a part freed under the selection, e.g. by a rebuild)\n \tvar m: Mesh = (n as MeshInstance3D).mesh\n \treturn hash([n.get_instance_id(), ec_edit, hash(eco_of(n).get(\"f\")), (eco_of(n).get(\"p\") as PackedVector3Array).size(),\n \t\tm.get_rid() if m else RID(), str(sel_of(n))])",
+      "added": 2,
+      "removed": 2,
+      "title": "## What the view's stats show changed",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's Generator: new assets from an asset's code; The viewport's loading bars fade at once, over 2 s; Assets open light: an object becomes a full ECurve object only in Edit mode; Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -683,6 +683,8 @@ func _process\n \t\t_add_tutorial_button()   # (the tutorial's button: made if missing - a Morpheas made before it too)\n \tif _built and not has_meta(\"refs_tab\"):\n \t\t_add_refs_tab()   # (Tools > References: made if missing - a Morpheas made before it too)\n+\tif _built and (not has_meta(\"gen_tab\") or _generator_stale()):\n+\t\t_add_generator_tab()   # (Tools > Generator: made if missing - or again, made by older code)\n \tif _built and not has_meta(\"layout_0209b\"):\n \t\tset_meta(\"layout_0209b\", true)\n \t\tTalosNav.heal_title(self)   # (the switcher made before it was a title-sized button with icons)",
+      "added": 2,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -749,8 +751,8 @@ ## The viewport's loading bar \n ## The viewport's loading bar (lower left - the user, 2026-12-11: \"a progress bar in the lower left corner of the viewport\n ## when you load an asset\"): while an asset builds on a worker (a moving bar - how long a generator takes isn't known),\n ## then while its pieces come into the scene one a frame (done / all). A child of the view (made if missing: live reload).\n-const HOLD_MS := 6000   # the loading bar kept this long when done, everything shown\n-const FADE_MS := 6000.0   # then faded out over this\n+const HOLD_MS := 0   # the loading bar kept this long when done (the user, 2026-12-15: \"fade out immediately\")\n+const FADE_MS := 2000.0   # then faded out over this (\"in a 2 second duration\")\n \n \n func _load_bar() -> void:",
+      "added": 2,
+      "removed": 2,
+      "title": "## The viewport's loading bar",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -769,7 +771,7 @@ func _load_bar\n \tif not building and q == 0:\n \t\tif box and box.visible:\n \t\t\tif int(box.get_meta(\"hide_at\", 0)) == 0:\n-\t\t\t\tbox.set_meta(\"hide_at\", now + HOLD_MS)   # (the user, 2026-12-11: all of it kept 6 s, then 6 s fading out)\n+\t\t\t\tbox.set_meta(\"hide_at\", now + HOLD_MS)   # (done: its report shown as it fades - at once, over 2 s since 2026-12-15)\n \t\t\t\tvar secs := (now - int(box.get_meta(\"t0\", now))) / 1000.0\n \t\t\t\t(box.get_node(\"Inner/Col/Row/Text\") as Label).text = \"%s loaded in %.1f s\" % [_bar_name(), secs]\n \t\t\t\tif _out.get(\"plock\") is Mutex:",
+      "added": 1,
+      "removed": 1,
+      "title": "func _load_bar",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1816,6 +1818,8 @@ func _props_heal\n \n ## (a build's base in) The asset made of spline cages: its cages made again from the new knobs, the old parts out.\n func _cage_after_build(_root: Node3D) -> void:\n+\tif is_instance_valid(view.root) and view.root.has_meta(\"ec_cage_made\"):\n+\t\treturn   # (the cages came with the build's model, made and named on its worker - MorpheasCage.prepare)\n \tvar top := _cage_top()\n \tif top == null and (str(adapter.get(\"id\", \"\")) != \"ship\" or not Engine.get_meta(\"morpheas_auto_cage\", true)):\n \t\treturn   # (Engine meta \"morpheas_auto_cage\" off: the generator's parts kept - the tests of the generic preview)   # (the empires' ships are made of spline cages whenever they're built - the user, 2026-12-10: \"why my",
+      "added": 2,
+      "removed": 0,
+      "title": "func _props_heal",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -2107,6 +2111,38 @@ func _add_refs_tab\n \ttabs.set_tab_title(ti, \"\")\n \n \n+## Tools > Generator (morpheas_generator.gd, loaded by path): the open asset's code with its seed, empire, knobs and\n+## properties as inputs, Randomize, and Generate (a new asset calling that code). Made once, after the panels.\n+## A Generator tab made by older code (no Store as asset): taken off, to be made again from the code as it is.\n+func _generator_stale() -> bool:\n+\tvar tabs := find_child(\"ToolTabs\", true, false) as TabContainer\n+\tvar g := tabs.get_node_or_null(\"Generator\") if tabs else null\n+\tif g == null or g.find_child(\"GenStore\", true, false) != null:\n+\t\treturn false\n+\tvar was := tabs.current_tab == g.get_index()\n+\ttabs.remove_child(g)\n+\tg.queue_free()\n+\tset_meta(\"gen_tab_current\", was)\n+\treturn true\n+\n+\n+func _add_generator_tab() -> void:\n+\tset_meta(\"gen_tab\", true)\n+\tvar tabs := find_child(\"ToolTabs\", true, false) as TabContainer\n+\tif tabs == null or tabs.get_node_or_null(\"Generator\") != null:\n+\t\treturn\n+\tvar g: Control = load(\"res://scripts/editor/morpheas/morpheas_generator.gd\").new()\n+\tg.setup(self)\n+\ttabs.add_child(g)\n+\tvar ti := g.get_index()\n+\ttabs.set_tab_tooltip(ti, EditorIcons.tip(\"Generator\", \"\", \"The open asset's code with its inputs: the seed, the empire, every knob and property.\\nChange them and the viewport shows the result; Randomize rolls them all; Generate makes the new asset\\n(each Generate replaces the last until it's stored); Store as asset keeps it as an asset of its own.\"))\n+\ttabs.set_tab_icon(ti, EditorIcons.get_icon(\"generated\"))\n+\ttabs.set_tab_title(ti, \"\")\n+\tif bool(get_meta(\"gen_tab_current\", false)):\n+\t\tremove_meta(\"gen_tab_current\")\n+\t\ttabs.current_tab = ti\n+\n+\n ## The top toolbar's helper (made if missing): the tools kept in one line, the FPS counter in the bar, More's list.\n func _link() -> Node:\n \treturn load(LINK).of(self)",
+      "added": 32,
+      "removed": 0,
+      "title": "func _add_refs_tab",
+      "note": "+32 -0 lines."
+     }
+    ],
+    "added": 39,
+    "removed": 3
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_adapters.gd",
+    "kind": "modified",
+    "explanation": "Changed: Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -252,8 +252,11 @@ static func _ship\n \tvar v := clampi(int(str(c[\"params\"].get(\"design\", \"1\"))) - 1, 0, int(k.get(\"VARIANTS\", 2)) - 1)   # (each empire's designs: a picker, not the seed)\n \tvar vals: Dictionary = AssetProps.values(s, c[\"params\"])\n \tif cage_wanted():   # (opens as the ship's spline cages - ShipKit's recorder: a layer the body, each moving part, the glass)\n-\t\tvar cz: Dictionary = s.call(\"design\", emp, big, v, reach, vals)\n+\t\tvar cz: Dictionary = s.call(\"design\", emp, big, v, reach, vals, true)   # (in parts: the cages' own design - MorpheasCage.design)\n \t\tif cz.get(\"ecm\") is Dictionary:\n+\t\t\tvar MCg: GDScript = load(\"res://scripts/editor/morpheas/morpheas_cage.gd\")\n+\t\t\tMCg.prepare(cz[\"ecm\"], MCg.title_of(emp, c[\"params\"]))\n+\t\t\tcz[\"ecm\"][\"cage_made\"] = true\n \t\t\treturn {\"model\": cz[\"ecm\"], \"size\": reach, \"note\": \"design %d - %.0f m long, %d moving parts\" % [v + 1, reach * 2.0, (cz[\"parts\"] as Array).size()]}\n \tvals[\"fit_try\"] = true   # (the reference: the plain triangle build, exact - what Tab turns into a spline cage; the game's ships are cages)\n \tvar dz: Dictionary = s.call(\"design\", emp, big, v, reach, vals, true)",
+      "added": 4,
+      "removed": 1,
+      "title": "static func _ship",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_build.gd",
+    "kind": "modified",
+    "explanation": "Changed: Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -85,7 +85,8 @@ static func _work\n \tif res.get(\"model\") is Dictionary and str((res[\"model\"] as Dictionary).get(\"format\", \"\")) == \"ecm\":\n \t\t# (a ported look: its ECurve model is the scene - every object meshed here, by its key: morpheas_ecm.gd)\n \t\tres[\"ecm_meshes\"] = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\").premesh(res[\"model\"],\n-\t\t\tfunc(i: int, n: int) -> void: stage(out, \"Meshing ECurve objects: %d / %d\" % [i + 1, n], float(i) / maxf(n, 1)))\n+\t\t\tfunc(i: int, n: int) -> void: stage(out, \"Meshing it as the game draws it: %d / %d\" % [i + 1, n], float(i) / maxf(n, 1)), true)\n+\t\tres[\"ecm_light\"] = true   # (light: Edit mode makes an object a full ECurve object - MECM.make_full)\n \t\tstage(out, \"Placing it in the scene\")\n \t\tout[\"result\"] = res\n \t\treturn",
+      "added": 2,
+      "removed": 1,
+      "title": "static func _work",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_cage.gd",
+    "kind": "modified",
+    "explanation": "Changed: Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -26,6 +26,27 @@ static func design\n \tvar v := clampi(int(str(params.get(\"design\", \"1\"))) - 1, 0, int(k.get(\"VARIANTS\", 2)) - 1)\n \tvar dz: Dictionary = s.call(\"design\", emp, big, v, reach, AssetProps.values(s, params), true)\n \treturn dz\n+\n+\n+## design()'s \"ecm\" named and grouped as the scene has it (pure data - also run on the build's worker): each layer and object\n+## named by its part's label (`labels`: {part: name} - the references' own), the objects smoothed, grouped under `title`.\n+static func prepare(ecm: Dictionary, title: String, labels := {}) -> void:\n+\tfor l: Dictionary in ecm.get(\"layers\", []):\n+\t\tvar part := \"hull\" if str(l[\"id\"]) == \"body\" else str(l[\"id\"]).trim_prefix(\"part:\")\n+\t\tvar lab := str(labels.get(part, AssetParts.label_of((load(HULLS) as GDScript).get_script_constant_map().get(\"PARTS\", []), part)))\n+\t\tl[\"name\"] = lab\n+\t\tvar os: Array = l.get(\"objects\", [])\n+\t\tfor o: Dictionary in os:\n+\t\t\to[\"name\"] = lab if os.size() == 1 else \"%s %s\" % [lab, str(o.get(\"name\", \"\"))]\n+\t\t\to[\"gen\"] = \"\"\n+\t\t\tsmooth_auto(o)\n+\tECM.group_by_kind(ecm, title)\n+\n+\n+## The title the ships' cages are grouped under (an empire's size class).\n+static func title_of(emp: String, params: Dictionary) -> String:\n+\treturn \"%s ships - %s\" % [{\"minoa\": \"Minoan\", \"athens\": \"Athenian\", \"sparta\": \"Spartan\", \"mycenae\": \"Mycenaean\", \"ionia\": \"Ionian\",\n+\t\t\"cyclades\": \"Cycladic\", \"pirates\": \"Pirate\"}.get(emp, str(emp).capitalize()), str(params.get(\"size\", \"small\")).capitalize()]\n \n \n ## The scene's ship (editor `ed` - the ECurves editor; its model holds the reference) made of the cages of `ecm`",
+      "added": 21,
+      "removed": 0,
+      "title": "static func design",
+      "note": "+21 -0 lines."
+     },
+     {
+      "diff": "@@ -72,15 +93,7 @@ static func replace\n \t\t\tif ln.get_parent():\n \t\t\t\tln.get_parent().remove_child(ln)\n \t\t\tln.queue_free()\n-\tfor l: Dictionary in ecm.get(\"layers\", []):\n-\t\tvar part := \"hull\" if str(l[\"id\"]) == \"body\" else str(l[\"id\"]).trim_prefix(\"part:\")\n-\t\tvar lab := str(labels.get(part, AssetParts.label_of((load(HULLS) as GDScript).get_script_constant_map().get(\"PARTS\", []), part)))\n-\t\tl[\"name\"] = lab\n-\t\tvar os: Array = l.get(\"objects\", [])\n-\t\tfor o: Dictionary in os:\n-\t\t\to[\"name\"] = lab if os.size() == 1 else \"%s %s\" % [lab, str(o.get(\"name\", \"\"))]\n-\t\t\to[\"gen\"] = \"\"\n-\tECM.group_by_kind(ecm, title)\n+\tprepare(ecm, title, labels)\n \tvar have := {}   # (ids the scene's own layers already use - your \"Body\": the new ones renamed, never filed under them)\n \tfor ln in MECM.tree_layers(r):\n \t\tif is_instance_valid(ln) and not ln.is_queued_for_deletion():",
+      "added": 1,
+      "removed": 9,
+      "title": "static func replace",
+      "note": "+1 -9 lines."
+     },
+     {
+      "diff": "@@ -100,8 +113,6 @@ static func replace\n \t\t\tl[\"parent\"] = ren.get(str(l[\"parent\"]), str(l[\"parent\"]))\n \tvar made: Array = []\n \tfor l: Dictionary in ecm.get(\"layers\", []):\n-\t\tfor o: Dictionary in l.get(\"objects\", []):\n-\t\t\tsmooth_auto(o)\n \t\tvar ln := MECM.add_layer(r, l)\n \t\tfor o: Dictionary in l.get(\"objects\", []):\n \t\t\tmade.append(MECM.add_object(ln, o))",
+      "added": 0,
+      "removed": 2,
+      "title": "static func replace",
+      "note": "+0 -2 lines."
+     }
+    ],
+    "added": 22,
+    "removed": 11
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -29,6 +29,9 @@ ## `const MECM := preload\n const LAYER_META := \"ec_layer\"\n const OBJ_META := \"eco\"\n const KEY_META := \"eco_key\"\n+## An object node drawn as the game draws it (its mesh at ship_cage.GAME_LEVEL at most): not yet made a full ECurve object -\n+## that is done when it enters Edit mode (make_full) or an edit re-meshes it.\n+const LIGHT_META := \"ec_light\"\n const REF_META := \"ec_reference\"\n ## A layer's boolean result: a MeshInstance3D child of the layer, never an object (ed.parts() leaves it out).\n const VIEW_META := \"ec_view\"",
+      "added": 3,
+      "removed": 0,
+      "title": "## `const MECM := preload",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -275,11 +278,19 @@ ## object and its layer re-meshed on a worker.\n ## object and its layer re-meshed on a worker.\n static func set_eco(mi: MeshInstance3D, o: Dictionary) -> void:\n \tmi.set_meta(OBJ_META, o)\n+\tif mi.has_meta(LIGHT_META) and not _same_shape(o, mi):\n+\t\tmi.remove_meta(LIGHT_META)   # (an edited object is a full ECurve object from now on)\n \t_follow(mi, o)\n \tremesh(mi)\n \tvar l := unit_of(layer_of(mi)) if layer_of(mi) else null\n \tif l != null:\n \t\tl.remove_meta(\"ec_bool_sig\")   # (its booleans worked out again at the next check)\n+\n+\n+## Whether `o` draws the same as what object node `mi` shows (only its place, name, eye... changed: LINK_SHAPE's fields alike).\n+static func _same_shape(o: Dictionary, mi: Node) -> bool:\n+\tvar k := str(mi.get_meta(KEY_META, \"\"))\n+\treturn k != \"\" and key_of(o, true) == k\n \n \n static func _follow(mi: MeshInstance3D, o: Dictionary) -> void:",
+      "added": 8,
+      "removed": 0,
+      "title": "## object and its layer re-meshed on a worker.",
+      "note": "+8 -0 lines."
+     },
+     {
+      "diff": "@@ -305,7 +316,7 @@ ## The layers of `ecm` put under `root` \n ## The layers of `ecm` put under `root` (its old layers gone - freed: call it on a fresh root or a rebuild's), each object\n ## a MeshInstance3D: its mesh from `meshes` ({key: Mesh} - made on the build's worker) or the cache, else made on a\n ## worker (poll). `palette`: the materials' (an empire's - ec_materials.palette_mat).\n-static func build(root: Node3D, ecm: Dictionary, meshes := {}, palette := \"minoa\") -> void:\n+static func build(root: Node3D, ecm: Dictionary, meshes := {}, palette := \"minoa\", light := false) -> void:\n \tvar own: Dictionary = ecm.duplicate()\n \town.erase(\"layers\")\n \troot.set_meta(ROOT_META, own)",
+      "added": 1,
+      "removed": 1,
+      "title": "## The layers of `ecm` put under `root`",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -317,7 +328,7 @@ static func build\n \tfor l: Dictionary in ecm.get(\"layers\", []):\n \t\tvar ln := add_layer(root, l)\n \t\tfor o: Dictionary in l.get(\"objects\", []):\n-\t\t\tadd_object(ln, o, meshes)\n+\t\t\tadd_object(ln, o, meshes, light)\n \n \n ## A layer node for ECL `l` (its objects not added) at the top of `root`.",
+      "added": 1,
+      "removed": 1,
+      "title": "static func build",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -342,18 +353,20 @@ static func add_layer\n \n \n ## An object node for ECO `o` in layer `ln` (its mesh: `meshes`' or the cache's for its key, else made on a worker).\n-static func add_object(ln: Node3D, o: Dictionary, meshes := {}) -> MeshInstance3D:\n-\treturn _add_object_as(ln, o, MeshInstance3D.new(), meshes)\n+static func add_object(ln: Node3D, o: Dictionary, meshes := {}, light := false) -> MeshInstance3D:\n+\treturn _add_object_as(ln, o, MeshInstance3D.new(), meshes, light)\n \n \n-static func _add_object_as(ln: Node3D, o: Dictionary, mi: MeshInstance3D, meshes := {}) -> MeshInstance3D:\n+static func _add_object_as(ln: Node3D, o: Dictionary, mi: MeshInstance3D, meshes := {}, light := false) -> MeshInstance3D:\n+\tif light:\n+\t\tmi.set_meta(LIGHT_META, true)\n \tmi.name = str(o.get(\"name\", o.get(\"id\", \"Object\"))).validate_node_name()\n \tmi.transform = o.get(\"xf\", Transform3D.IDENTITY)\n \tmi.set_meta(OBJ_META, o)\n \tln.add_child(mi, true)\n \tmi.owner = ln.owner\n \t_follow(mi, o)\n-\tvar k := key_of(o)\n+\tvar k := key_of(o, light)\n \tvar m: Variant = meshes.get(k)\n \tif m == null:\n \t\tm = Cache.peek(k)",
+      "added": 6,
+      "removed": 4,
+      "title": "static func add_layer",
+      "note": "+6 -4 lines."
+     },
+     {
+      "diff": "@@ -417,16 +430,39 @@ # --- Meshing ----------------------------------------------\n # --- Meshing -----------------------------------------------------------------------------------------\n \n ## The mesh key of ECO `o` as an object node draws it (its own space).\n-static func key_of(o: Dictionary) -> String:\n+## `light`: as the game draws it (light_level), not at the object's own subdivision level.\n+static func key_of(o: Dictionary, light := false) -> String:\n \tif not o.has(\"p\"):\n \t\treturn \"\"\n-\treturn Mesher.key(o, _opts(o))\n+\treturn Mesher.key(o, _opts(o, light))\n \n \n-static func _opts(o: Dictionary) -> Dictionary:\n+static func _opts(o: Dictionary, light := false) -> Dictionary:\n \tvar oo := Mesher.object_opts(o)\n \too.erase(\"xf\")\n+\tif light:\n+\t\too[\"level\"] = light_level(o)\n \treturn oo\n+\n+\n+## The level an object is drawn at while light: its own, at most the game's (ship_cage.GAME_LEVEL: 4x fewer triangles).\n+static func light_level(o: Dictionary) -> int:\n+\tvar gl: int = (load(\"res://scripts/world/models/ship_cage.gd\") as GDScript).get_script_constant_map()[\"GAME_LEVEL\"]\n+\treturn mini(int(o.get(\"level\", 2)), gl)\n+\n+\n+static func is_light(mi: Node) -> bool:\n+\treturn mi != null and bool(mi.get_meta(LIGHT_META, false))\n+\n+\n+## Object node `mi` made a full ECurve object: its mesh at its own level (on a worker), the light mark gone. Returns whether\n+## it was light.\n+static func make_full(mi: MeshInstance3D) -> bool:\n+\tif not is_light(mi):\n+\t\treturn false\n+\tmi.remove_meta(LIGHT_META)\n+\tremesh(mi)\n+\treturn true\n \n \n ## The jobs running for editor `ed` ([{task, out, kind, node, key}]).",
+      "added": 26,
+      "removed": 3,
+      "title": "# --- Meshing ----------------------------------------------",
+      "note": "+26 -3 lines."
+     },
+     {
+      "diff": "@@ -457,7 +493,8 @@ static func remesh\n \t\t_mask(mi, true)   # (a layer weight leaves it out: its drawing hidden, still there to pick)\n \t\treturn\n \t_mask(mi, bool(mi.get_meta(\"ec_operand_hidden\", false)))\n-\tvar k := key_of(o)\n+\tvar lt := is_light(mi)\n+\tvar k := key_of(o, lt)\n \tif k == \"\" or (str(mi.get_meta(KEY_META, \"\")) == k and mi.mesh != null and mi.mesh.get_surface_count() > 0):\n \t\treturn\n \tvar hit: Resource = Cache.peek(k)",
+      "added": 2,
+      "removed": 1,
+      "title": "static func remesh",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -466,7 +503,7 @@ static func remesh\n \t\treturn\n \tvar ed := _ed_of(mi)\n \tif ed == null or not mi.is_inside_tree():\n-\t\t_put_mesh(mi, Cache.get_or_build(k, func() -> Resource: return _mesh_of(o)), k)\n+\t\t_put_mesh(mi, Cache.get_or_build(k, func() -> Resource: return _mesh_of(o, lt)), k)\n \t\treturn\n \tvar js := _jobs(ed)\n \tfor j: Dictionary in js:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func remesh",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -474,14 +511,14 @@ static func remesh\n \t\t\treturn   # (on its way - or an older shape's: when that's done, _finish meshes what it is by then. One job an\n \t\t\t# object at a time: a drag's preview and the check never both mesh it)\n \tvar out := {}\n-\tvar task := WorkerThreadPool.add_task(func(): out[\"mesh\"] = Cache.get_or_build(k, func() -> Resource: return _mesh_of(o)), false, \"ECurve object\")\n+\tvar task := WorkerThreadPool.add_task(func(): out[\"mesh\"] = Cache.get_or_build(k, func() -> Resource: return _mesh_of(o, lt)), false, \"ECurve object\")\n \tjs.append({\"task\": task, \"out\": out, \"kind\": \"object\", \"node\": mi, \"key\": k})\n \n \n ## (Worker) ECO `o` meshed in its own space.\n-static func _mesh_of(o: Dictionary) -> Resource:\n+static func _mesh_of(o: Dictionary, light := false) -> Resource:\n \to = ECO.copy(o)   # (the mesher may fill in what it works out - on its own copy: the object's key stays)\n-\tvar r := Mesher.mesh_object(o, _opts(o))\n+\tvar r := Mesher.mesh_object(o, _opts(o, light))\n \treturn Mesher.to_mesh(r.get(\"surfaces\", []))\n \n ",
+      "added": 3,
+      "removed": 3,
+      "title": "static func remesh",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -807,7 +844,7 @@ static func _finish\n \tif j[\"kind\"] == \"object\":\n \t\tvar mi := n as MeshInstance3D\n \t\tvar o := shown_eco(mi)\n-\t\tif out.get(\"mesh\") is Mesh and not o.is_empty() and key_of(o) == str(j[\"key\"]):\n+\t\tif out.get(\"mesh\") is Mesh and not o.is_empty() and key_of(o, is_light(mi)) == str(j[\"key\"]):\n \t\t\t_put_mesh(mi, out[\"mesh\"], str(j[\"key\"]))\n \t\telif not o.is_empty():\n \t\t\tif out.get(\"mesh\") is Mesh:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _finish",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -846,7 +883,7 @@ static func check\n \t\t\treturn\n \t\tln.set_meta(\"ec_bool_sig\", s)\n \t\tfor mi in unit_objects(ln):\n-\t\t\tvar k := key_of(shown_eco(mi)) if not shown_eco(mi).is_empty() else \"\"\n+\t\t\tvar k := key_of(shown_eco(mi), is_light(mi)) if not shown_eco(mi).is_empty() else \"\"\n \t\t\tif k == \"\" or str(mi.get_meta(KEY_META, \"\")) != k or bool(mi.get_meta(\"ec_masked\", false)) != bool(mi.get_meta(\"ec_operand_hidden\", false)):\n \t\t\t\tremesh(mi)\n \t\t\t\tstarted += 1",
+      "added": 1,
+      "removed": 1,
+      "title": "static func check",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1186,10 +1223,10 @@ # --- A build's model meshed on its worker -----------------\n \n ## (Worker) Every object of `ecm` meshed (or found in the cache) by its key, in parallel: {key: Mesh} - what build() puts\n ## on the nodes at once.\n-static func premesh(ecm: Dictionary, on_step := Callable()) -> Dictionary:\n+static func premesh(ecm: Dictionary, on_step := Callable(), light := false) -> Dictionary:\n \tvar todo := {}\n \tfor o: Dictionary in ECM.objects(ecm):\n-\t\tvar k := key_of(o)\n+\t\tvar k := key_of(o, light)\n \t\tif k != \"\" and not todo.has(k):\n \t\t\ttodo[k] = o\n \tvar ks: Array = todo.keys()",
+      "added": 2,
+      "removed": 2,
+      "title": "# --- A build's model meshed on its worker -----------------",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -1197,7 +1234,7 @@ static func premesh\n \tgot.resize(ks.size())\n \tvar one := func(i: int) -> void:\n \t\tvar o: Dictionary = todo[ks[i]]\n-\t\tgot[i] = Cache.get_or_build(ks[i], func() -> Resource: return _mesh_of(o))\n+\t\tgot[i] = Cache.get_or_build(ks[i], func() -> Resource: return _mesh_of(o, light))\n \t# (one by one, on the build's own thread: the mesher's LODs wait on tasks of their own - a group of meshings each\n \t# waiting on more tasks, inside a build task, could fill the pool and hang)\n \tfor i in ks.size():",
+      "added": 1,
+      "removed": 1,
+      "title": "static func premesh",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 56,
+    "removed": 19
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_generator.gd",
+    "kind": "new",
+    "explanation": "New: Morpheas's Generator: new assets from an asset's code.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,356 @@ \n+extends ScrollContainer\n+## Morpheas's Generator tab (Tools, the cube-and-spark icon): the open asset's code with its inputs in your hands - the seed,\n+## the empire, every knob (its generator's PARAMS) and every property (its PROPS). Each change sets Morpheas's own values\n+## (m.seed, m.emp, m.params) and rebuilds: the viewport is the live preview. Randomize rolls them all within their ranges\n+## (one rebuild); Generate writes a NEW asset of the same type whose script calls this code with these inputs fixed\n+## (MorpheasNew.generate_asset: no copy of the code), lists it, and opens it.\n+## No class name (loaded by path: a hot reload over a running Morpheas); Morpheas makes the tab if missing.\n+\n+const POLL := 0.25          # (s between looks at what Morpheas holds - the asset, its values)\n+\n+var m: Control\n+var _box: VBoxContainer\n+var _head: Label\n+var _seed: SpinBox\n+var _emp: OptionButton\n+var _emp_row: Control\n+var _rows: VBoxContainer\n+var _name: LineEdit\n+var _ctl := {}              # key -> {\"c\": the control, \"d\": its row (a knob's / a property's), \"prop\": bool}\n+var _shape := \"\"            # (the rows shown: made again only when the asset or its schema changes)\n+var _vals := \"\"             # (the values shown: the controls follow Morpheas's when they change)\n+var _typed := false         # (a name typed: the default \"<label> <seed>\" stays off it)\n+var _clock := 0.0\n+\n+\n+func setup(morpheas: Control) -> void:\n+\tm = morpheas\n+\tname = \"Generator\"\n+\thorizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED\n+\tsize_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\tsize_flags_vertical = Control.SIZE_EXPAND_FILL\n+\t_box = VBoxContainer.new()\n+\t_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\t_box.add_theme_constant_override(\"separation\", 4)\n+\tadd_child(_box)\n+\t_box.add_child(EditorIcons.tipped(UI.section(\"GENERATOR\"), EditorIcons.tip(\"Generator\", \"\", \"The open asset's code with its inputs: seed, empire, every knob and property.\\nChange them and the viewport shows the result; Generate keeps it as a new asset.\")))\n+\t_head = UI.label(\"\", 14, NeonTheme.TEXT_DIM)\n+\t_head.name = \"GenHead\"\n+\t_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\n+\t_box.add_child(_head)\n+\t# the seed and its dice\n+\tvar sr := HBoxContainer.new()\n+\tsr.add_theme_constant_override(\"separation\", 4)\n+\tvar sl := UI.label(\"Seed\", 14, NeonTheme.TEXT)\n+\tsl.custom_minimum_size.x = 120\n+\tsl.tooltip_text = EditorIcons.tip(\"Seed\", \"\", \"The number the code's randomness starts from: the same seed and inputs, the same asset.\")\n+\tsl.mouse_filter = Control.MOUSE_FILTER_STOP\n+\tsr.add_child(sl)\n+\t_seed = SpinBox.new()\n+\t_seed.name = \"GenSeed\"\n+\t_seed.min_value = 0\n+\t_seed.max_value = 999999999\n+\t_seed.step = 1\n+\t_seed.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\t_seed.tooltip_text = EditorIcons.tip(\"Seed\", \"\", \"The number the code's randomness starts from: the same seed and inputs, the same asset.\")\n+\t_seed.value_changed.connect(func(x: float): _set_seed(int(x)))\n+\tsr.add_child(_seed)\n+\tvar dice := UI.button(\"\", func(): _set_seed(randi() % 1000000), 14)\n+\tdice.name = \"GenDice\"\n+\tdice.focus_mode = Control.FOCUS_NONE\n+\tEditorIcons.small(dice, \"generated\", EditorIcons.tip(\"New seed\", \"\", \"A new random seed, everything else as it is.\"))\n+\tsr.add_child(dice)\n+\t_box.add_child(sr)\n+\t# the empire\n+\tvar er := HBoxContainer.new()\n+\ter.add_theme_constant_override(\"separation\", 4)\n+\tvar el := UI.label(\"Empire\", 14, NeonTheme.TEXT)\n+\tel.custom_minimum_size.x = 120\n+\ter.add_child(el)\n+\t_emp = OptionButton.new()\n+\t_emp.name = \"GenEmpire\"\n+\t_emp.focus_mode = Control.FOCUS_NONE\n+\t_emp.add_theme_font_size_override(\"font_size\", 14)\n+\t_emp.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\t_emp.tooltip_text = EditorIcons.tip(\"Empire\", \"\", \"Whose look the asset has (its ships, stations and towns are each empire's own).\")\n+\t_emp.item_selected.connect(func(i: int):\n+\t\tm.emp = str(_emp.get_item_metadata(i))\n+\t\tm._fill_empires()\n+\t\tm.request_build(0.1)\n+\t\t_vals = \"\")\n+\ter.add_child(_emp)\n+\t_emp_row = er\n+\t_box.add_child(er)\n+\t# the knobs and properties\n+\t_rows = VBoxContainer.new()\n+\t_rows.name = \"GenRows\"\n+\t_rows.add_theme_constant_override(\"separation\", 2)\n+\t_box.add_child(_rows)\n+\t# randomize, name, generate\n+\tvar rb: Button = m._btn(\"Randomize\", \"generated\", \"\", \"A new seed and a random value for every knob and property, each within its range or its options\\n(the empire too, if the asset has looks): one rebuild. Keep rolling until it's what you want.\", _randomize, \"Randomize\")\n+\trb.name = \"GenRandomize\"\n+\t_box.add_child(rb)\n+\tvar gb: Button = m._btn(\"Generate\", \"generated\", \"\", \"Makes a generated asset of the same type from the seed, empire, knobs and properties shown and puts it in the\\nviewport. Nothing is saved: the next Generate replaces it, unless you stored it with Store as asset.\", generate, \"Generate\")\n+\tgb.name = \"GenGenerate\"\n+\t_box.add_child(gb)\n+\tvar sr2 := HBoxContainer.new()\n+\tsr2.add_theme_constant_override(\"separation\", 4)\n+\t_name = LineEdit.new()\n+\t_name.name = \"GenName\"\n+\t_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\t_name.add_theme_font_size_override(\"font_size\", 14)\n+\t_name.tooltip_text = EditorIcons.tip(\"Name\", \"Enter\", \"The stored asset's name (its file and id are made from it). Left alone it is the asset's name and the seed.\")\n+\t_name.text_changed.connect(func(_t): _typed = true)\n+\t_name.text_submitted.connect(func(_t): store())\n+\tsr2.add_child(_name)\n+\tvar st: Button = m._btn(\"Store as asset\", \"save\", \"\", \"Writes the last generated asset as an asset of the same type - its script calls this asset's code with the\\ninputs it was generated with fixed (no copy of the code) - and lists it in data/assets.json.\", store, \"Store as asset\")\n+\tst.name = \"GenStore\"\n+\tst.disabled = true\n+\tsr2.add_child(st)\n+\t_box.add_child(sr2)\n+\t_refresh(true)\n+\n+\n+func _process(delta: float) -> void:\n+\t_clock += delta\n+\tif _clock < POLL or m == null or not is_instance_valid(m) or not is_visible_in_tree():\n+\t\treturn\n+\t_clock = 0.0\n+\t_refresh(false)\n+\n+\n+# --- What is shown ----------------------------------------------------------------------\n+\n+func _knobs() -> Array:\n+\treturn m.adapter.get(\"params\", [])\n+\n+\n+func _props() -> Array:\n+\tvar out: Array = []\n+\tvar knobs := {}\n+\tfor d in _knobs():\n+\t\tknobs[str(d[0])] = true\n+\tfor e in AssetProps.flat(m.prop_schema):\n+\t\tvar d: Array = e[1]\n+\t\tif d.size() >= 3 and not knobs.has(str(d[0])):\n+\t\t\tout.append(d)\n+\treturn out\n+\n+\n+func _refresh(force: bool) -> void:\n+\tvar shape := \"%s|%s|%d|%s\" % [str(m.adapter.get(\"id\", \"\")), var_to_str(_knobs()), m.prop_schema.size(), var_to_str((m.adapter.get(\"empires\", []) as Array))]\n+\tif force or shape != _shape:\n+\t\t_shape = shape\n+\t\t_build()\n+\t\t_vals = \"\"\n+\tvar vals := \"%d|%s|%s\" % [m.seed, str(m.emp), var_to_str(m.params)]\n+\tif vals == _vals:\n+\t\treturn\n+\t_vals = vals\n+\t_seed.set_value_no_signal(m.seed)\n+\tvar es: Array = m.adapter.get(\"empires\", [])\n+\tfor i in _emp.item_count:\n+\t\tif str(_emp.get_item_metadata(i)) == str(m.emp):\n+\t\t\t_emp.select(i)\n+\tfor k in _ctl:\n+\t\t_show(k)\n+\tif not _typed:\n+\t\t_name.text = \"%s %d\" % [str(m.adapter.get(\"label\", \"\")), m.seed]\n+\n+\n+func _build() -> void:\n+\tfor c in _rows.get_children():\n+\t\t_rows.remove_child(c)\n+\t\tc.queue_free()\n+\t_ctl.clear()\n+\tvar a: Dictionary = m.adapter\n+\t_head.text = \"%s - made by %s\" % [str(a.get(\"label\", \"no asset\")), str(a.get(\"source\", \"\"))] if not a.is_empty() else \"No asset open.\"\n+\t_head.tooltip_text = EditorIcons.tip(str(a.get(\"label\", \"\")), \"\", \"The asset open in Morpheas and the code file that generates it.\")\n+\t_head.mouse_filter = Control.MOUSE_FILTER_STOP\n+\tvar es: Array = a.get(\"empires\", [])\n+\t_emp_row.visible = not es.is_empty()\n+\t_emp.clear()\n+\tfor e in es:\n+\t\t_emp.add_item(str(e).capitalize() if str(e) != \"\" else \"Independents\")\n+\t\t_emp.set_item_metadata(_emp.item_count - 1, str(e))\n+\t_typed = false\n+\tfor d in _knobs():\n+\t\t_rows.add_child(_row(d, false))\n+\tvar pr := _props()\n+\tif not pr.is_empty():\n+\t\tvar t := UI.label(\"Properties\", 14, NeonTheme.TEXT_DIM)\n+\t\tt.tooltip_text = EditorIcons.tip(\"Properties\", \"\", \"What the asset is like (its PROPS): kept in the generated asset as they are.\")\n+\t\tt.mouse_filter = Control.MOUSE_FILTER_STOP\n+\t\t_rows.add_child(t)\n+\t\tfor d in pr:\n+\t\t\t_rows.add_child(_row(d, true))\n+\n+\n+## A knob's or property's row: its name and a control for its kind.\n+func _row(d: Array, prop: bool) -> Control:\n+\tvar k := str(d[0])\n+\tvar tip := EditorIcons.tip(k.capitalize(), \"\", \"The %s \\\"%s\\\": set it and the viewport rebuilds; Generate keeps it.\" % [\"property\" if prop else \"generator's knob\", k])\n+\tvar row := HBoxContainer.new()\n+\trow.name = (\"Prop_\" if prop else \"Knob_\") + k.validate_node_name()\n+\trow.add_theme_constant_override(\"separation\", 4)\n+\tvar l := UI.label(k.capitalize(), 14, NeonTheme.TEXT)\n+\tl.custom_minimum_size.x = 120\n+\tl.clip_text = true\n+\tl.tooltip_text = tip\n+\tl.mouse_filter = Control.MOUSE_FILTER_STOP\n+\trow.add_child(l)\n+\tvar v: Variant = m.params.get(k, d[1])\n+\tvar c: Control\n+\tif d.size() >= 3 and d[2] is Array:\n+\t\tvar o := OptionButton.new()\n+\t\to.focus_mode = Control.FOCUS_NONE\n+\t\to.add_theme_font_size_override(\"font_size\", 14)\n+\t\tfor x in d[2]:\n+\t\t\to.add_item(str(x))\n+\t\t\to.set_item_metadata(o.item_count - 1, x)\n+\t\to.item_selected.connect(func(i: int):\n+\t\t\t_put(k, i if prop else o.get_item_metadata(i), prop))\n+\t\tc = o\n+\telif d[1] is Color:\n+\t\tvar cp := ColorPickerButton.new()\n+\t\tcp.custom_minimum_size = Vector2(44, 28)\n+\t\tcp.color_changed.connect(func(col: Color): _put(k, col, prop))\n+\t\tc = cp\n+\telif d[1] is bool:\n+\t\tvar cb := CheckBox.new()\n+\t\tcb.focus_mode = Control.FOCUS_NONE\n+\t\tcb.toggled.connect(func(on: bool): _put(k, on, prop))\n+\t\tc = cb\n+\telse:\n+\t\tvar sb := SpinBox.new()\n+\t\tvar has_range := d.size() >= 4 and (d[2] is int or d[2] is float)\n+\t\tsb.min_value = float(d[2]) if has_range else -100000.0\n+\t\tsb.max_value = float(d[3]) if has_range else 100000.0\n+\t\tvar whole: bool = d[1] is int\n+\t\tsb.step = 1.0 if whole else 0.001   # (fine: a value never snaps off its default)\n+\t\tsb.value_changed.connect(func(x: float): _put(k, int(x) if whole else x, prop))\n+\t\tc = sb\n+\tc.name = \"Value\"\n+\tc.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\tc.tooltip_text = tip\n+\trow.add_child(c)\n+\t_ctl[k] = {\"c\": c, \"d\": d, \"prop\": prop}\n+\treturn row\n+\n+\n+## Control `k` shown at Morpheas's value (no signal).\n+func _show(k: String) -> void:\n+\tvar e: Dictionary = _ctl[k]\n+\tvar d: Array = e[\"d\"]\n+\tvar c: Control = e[\"c\"]\n+\tvar v: Variant = m.params.get(k, d[1])\n+\tif c is OptionButton:\n+\t\tvar o := c as OptionButton\n+\t\tif e[\"prop\"]:\n+\t\t\to.select(clampi(int(v), 0, maxi(o.item_count - 1, 0)))\n+\t\telse:\n+\t\t\tfor i in o.item_count:\n+\t\t\t\tif o.get_item_metadata(i) == v:\n+\t\t\t\t\to.select(i)\n+\telif c is ColorPickerButton:\n+\t\t(c as ColorPickerButton).color = v if v is Color else d[1]\n+\telif c is CheckBox:\n+\t\t(c as CheckBox).set_pressed_no_signal(bool(v))\n+\telif c is SpinBox and (v is float or v is int):\n+\t\t(c as SpinBox).set_value_no_signal(float(v))\n+\n+\n+# --- Changes ----------------------------------------------------------------------------\n+\n+func _set_seed(s: int) -> void:\n+\tm.seed = s\n+\tm.request_build(0.1)\n+\t_vals = \"\"\n+\t_refresh(false)\n+\n+\n+## A value of a knob (or property) set: Morpheas's own values - the other tabs follow.\n+func _put(k: String, v: Variant, prop: bool, build := true) -> void:\n+\tif prop and not m.adapter.get(\"custom\", false):\n+\t\tif build:\n+\t\t\tm._on_param_edited(k, v)   # (as the Properties tab does it: kept for what shares them)\n+\t\telse:\n+\t\t\tm.params[k] = v\n+\telif build:\n+\t\tm._set_param(k, v)\n+\telse:\n+\t\tm.params[k] = v\n+\t_vals = \"\"\n+\n+\n+## A new seed, a random value for every knob and property, the empire too: one rebuild.\n+func _randomize() -> void:\n+\tm.seed = randi() % 1000000\n+\tvar es: Array = m.adapter.get(\"empires\", [])\n+\tif not es.is_empty():\n+\t\tm.emp = str(es[randi() % es.size()])\n+\t\tm._fill_empires()\n+\tfor k in _ctl:\n+\t\tvar e: Dictionary = _ctl[k]\n+\t\tm.params[k] = _roll(e[\"d\"], bool(e[\"prop\"]))\n+\t\tif e[\"prop\"] and not m.adapter.get(\"custom\", false):\n+\t\t\t_put(k, m.params[k], true, false)\n+\tm._fill_params()\n+\tm._props_ctx = \"?\"\n+\tm.inspect.refresh(m.params, m.adapter.get(\"params\", []), m._consts)\n+\tm.request_build(0.05)\n+\t_vals = \"\"\n+\t_refresh(false)\n+\tm._say(\"randomized: seed %d\" % m.seed)\n+\n+\n+func _roll(d: Array, prop: bool) -> Variant:\n+\tif d.size() >= 3 and d[2] is Array:\n+\t\tvar opts: Array = d[2]\n+\t\tif opts.is_empty():\n+\t\t\treturn d[1]\n+\t\treturn randi() % opts.size() if prop else opts[randi() % opts.size()]\n+\tif d[1] is bool:\n+\t\treturn randf() < 0.5\n+\tif d[1] is Color:\n+\t\treturn Color.from_hsv(randf(), randf_range(0.3, 0.9), randf_range(0.5, 1.0))\n+\tif d.size() >= 4 and (d[2] is int or d[2] is float):\n+\t\tif d[1] is int:\n+\t\t\treturn randi_range(int(d[2]), int(d[3]))\n+\t\treturn snappedf(randf_range(float(d[2]), float(d[3])), 0.001)\n+\treturn d[1]\n+\n+\n+## The generated asset (a meta: {a, seed, emp, params} of the last Generate, unsaved; absent when none or stored).\n+func _store_btn() -> Button:\n+\treturn find_child(\"GenStore\", true, false) as Button\n+\n+\n+## The inputs shown, built in the viewport - nothing saved; it replaces the last generated one (unless stored).\n+func generate() -> void:\n+\tif m.adapter.is_empty():\n+\t\treturn\n+\tset_meta(\"generated\", {\"a\": m.adapter, \"seed\": m.seed, \"emp\": str(m.emp), \"params\": m.params.duplicate(true)})\n+\tm.request_build(0.0)\n+\t_store_btn().disabled = false\n+\tm._say(\"generated (seed %d) - not saved: Generate again replaces it, Store as asset keeps it\" % m.seed)\n+\n+\n+## Stores the last generated asset: its wrapper script and registry entry. Listed, not opened (the scene stays).\n+func store() -> void:\n+\tif not has_meta(\"generated\"):\n+\t\treturn\n+\tvar g: Dictionary = get_meta(\"generated\")\n+\tvar a: Dictionary = g[\"a\"]\n+\tvar label := _name.text.strip_edges()\n+\tif label == \"\":\n+\t\tlabel = \"%s %d\" % [str(a.get(\"label\", \"Asset\")), int(g[\"seed\"])]\n+\tvar r := MorpheasNew.generate_asset(a, label, int(g[\"seed\"]), str(g[\"emp\"]), g[\"params\"])\n+\tif r.has(\"error\"):\n+\t\tm._say(\"store: \" + str(r[\"error\"]))\n+\t\treturn\n+\tremove_meta(\"generated\")\n+\t_store_btn().disabled = true\n+\t_typed = false\n+\tm.reload_adapters()\n+\tm._say(\"stored as asset %s: %s (listed in the asset browser)\" % [r[\"id\"], r[\"path\"]])",
+      "added": 356,
+      "removed": 0,
+      "title": "Lines 1,356",
+      "note": "+356 -0 lines."
+     }
+    ],
+    "added": 356,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_model.gd",
+    "kind": "modified",
+    "explanation": "Changed: Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -784,7 +784,13 @@ func after_rebuild\n \t\tvar ecm: Dictionary = Recipes.apply_ecm(gen, rec) if not rec.is_empty() else load(\"res://scripts/world/ecurve/ec_model.gd\").copy(gen)\n \t\tr.set_meta(MECM.GEN_META, gen)\n \t\tr.set_meta(MECM.ASSET_META, str(m.adapter.get(\"id\", \"\")))\n-\t\tMECM.build(r, ecm, pend.get(\"meshes\", {}), m.emp if str(m.emp) != \"\" else \"minoa\")\n+\t\tvar made_cages := bool(ecm.get(\"cage_made\", false))\n+\t\tecm.erase(\"cage_made\")\n+\t\tMECM.build(r, ecm, pend.get(\"meshes\", {}), m.emp if str(m.emp) != \"\" else \"minoa\", bool(pend.get(\"light\", false)))\n+\t\tif made_cages:\n+\t\t\tr.set_meta(\"ec_cage_made\", true)   # (the ship's spline cages made on the build's worker: no second design - morpheas.gd _cage_after_build)\n+\t\telse:\n+\t\t\tr.remove_meta(\"ec_cage_made\")\n \telif r.get_children().any(func(c): return c.has_meta(PART_META)):\n \t\tMECM.mark_reference(r)\n \ted._fill_parts()",
+      "added": 7,
+      "removed": 1,
+      "title": "func after_rebuild",
+      "note": "+7 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_new.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's Generator: new assets from an asset's code.",
+    "hunks": [
+     {
+      "diff": "@@ -54,6 +54,45 @@ ## this \n \n static func build(seed: int, params: Dictionary) -> Dictionary:\n \treturn MorpheasAdapters.run(FROM, KIT, {\"seed\": seed, \"emp\": str(params.get(\"empire\", \"\")), \"params\": params})\n+\"\"\"\n+\n+\n+## Morpheas's Generator: an asset made by a game generator's code with its inputs fixed (no copy of the code).\n+const GENERATED_OF_CODE := \"\"\"extends RefCounted\n+## {LABEL}: generated from {FROM_LABEL} (seed {SEED}) by Morpheas's Generator - the game's code ({SOURCE}),\n+## called with these inputs fixed; the knobs are PARAMS (their defaults the chosen values), BAKED the properties.\n+\n+const FROM := \"{FROM}\"\n+const SOURCE := \"{SOURCE}\"\n+const SEED := {SEED}\n+const BAKED := {BAKED}\n+const PARAMS := {PARAMS}\n+\n+\n+static func build(seed: int, params: Dictionary) -> Dictionary:\n+\tvar p: Dictionary = BAKED.duplicate()\n+\tp.merge(params, true)\n+\treturn MorpheasAdapters.run(FROM, load(SOURCE), {\"seed\": SEED if seed == 0 else seed, \"emp\": str(p.get(\"empire\", \"\")), \"params\": p})\n+\"\"\"\n+\n+## The same over one of your own assets: its script's build, called with these inputs fixed.\n+const GENERATED_OF_ASSET := \"\"\"extends RefCounted\n+## {LABEL}: generated from {FROM_LABEL} (seed {SEED}) by Morpheas's Generator - that asset's code ({SOURCE}),\n+## called with these inputs fixed; the knobs are PARAMS (their defaults the chosen values), BAKED the properties.\n+\n+const FROM := \"{FROM}\"\n+const SOURCE := \"{SOURCE}\"\n+const SEED := {SEED}\n+const BAKED := {BAKED}\n+const PARAMS := {PARAMS}\n+\n+\n+static func build(seed: int, params: Dictionary) -> Dictionary:\n+\tvar base: Script = load(SOURCE)\n+\tvar p: Dictionary = CustomAssets.defaults(base)\n+\tp.merge(BAKED, true)\n+\tp.merge(params, true)\n+\treturn base.call(\"build\", SEED if seed == 0 else seed, p)\n \"\"\"\n \n ",
+      "added": 39,
+      "removed": 0,
+      "title": "## this",
+      "note": "+39 -0 lines."
+     },
+     {
+      "diff": "@@ -258,6 +297,47 @@ static func duplicate_adapter\n \treturn {\"id\": id, \"path\": path, \"kit\": kit}\n \n \n+## A new asset of the same type as `a` made by its code with these inputs fixed (Morpheas's Generator): no copy of\n+## the code - the script calls the original's (`FROM` / `SOURCE`; one of yours: its script) with `seed`, the empire\n+## and every knob and property as given ({id, path} or {error}). Its PARAMS are the knobs at the chosen values, so\n+## Morpheas shows them and the game builds exactly this; the properties travel in BAKED.\n+static func generate_asset(a: Dictionary, label: String, seed: int, emp: String, params: Dictionary) -> Dictionary:\n+\tif not EditTarget.writable():\n+\t\treturn {\"error\": \"nowhere to save (an exported game: make a mod)\"}\n+\tif a.is_empty() or label.strip_edges() == \"\":\n+\t\treturn {\"error\": \"no asset open, or no name\"}\n+\tvar mine: bool = a.get(\"custom\", false)\n+\tvar id := free_id(id_for(label))\n+\tvar path := CustomAssets.DIR + id + \".gd\"\n+\tvar p := {}\n+\tvar knobs := {}\n+\tvar es: Array = a.get(\"empires\", [])\n+\tif not es.is_empty():\n+\t\tp[\"empire\"] = [emp, es]\n+\t\tknobs[\"empire\"] = true\n+\tfor d in a.get(\"params\", []):\n+\t\tvar v: Variant = params.get(d[0], d[1])\n+\t\tp[d[0]] = [v, d[2]] if d.size() == 3 and d[2] is Array else ([v, d[2], d[3]] if d.size() >= 4 else [v])\n+\t\tknobs[str(d[0])] = true\n+\tvar baked := {}\n+\tfor k in params:\n+\t\tif not knobs.has(str(k)) and (params[k] is int or params[k] is float or params[k] is bool or params[k] is String or params[k] is Color \\\n+\t\t\t\tor params[k] is Vector2 or params[k] is Vector3 or params[k] is Array or params[k] is Dictionary):\n+\t\t\tbaked[k] = params[k]\n+\tvar base_from := str(a[\"asset\"]) if mine else str(a[\"id\"])\n+\tvar base_src := str(a.get(\"script\", a[\"source\"])) if mine else str(a[\"source\"])\n+\tvar text := (GENERATED_OF_ASSET if mine else GENERATED_OF_CODE).replace(\"{LABEL}\", label.strip_edges()).replace(\"{FROM_LABEL}\", str(a[\"label\"])) \\\n+\t\t.replace(\"{FROM}\", base_from).replace(\"{SOURCE}\", base_src).replace(\"{SEED}\", str(seed)) \\\n+\t\t.replace(\"{BAKED}\", var_to_str(baked)).replace(\"{PARAMS}\", var_to_str(p))\n+\tif not _write(path, text):\n+\t\treturn {\"error\": \"couldn't write \" + path}\n+\tvar entry := {\"id\": id, \"label\": label.strip_edges(), \"category\": str(a.get(\"category\", \"Custom\")), \"script\": path,\n+\t\t\"from\": base_from, \"about\": \"Generated from %s (seed %d) - Morpheas's Generator.\" % [str(a[\"label\"]), seed]}\n+\tif not register(entry):\n+\t\treturn {\"error\": \"couldn't write the registry (data/assets.json)\"}\n+\treturn {\"id\": id, \"path\": path}\n+\n+\n ## A copy of one of your own assets (its script, and its kit if it has one).\n static func duplicate_asset(a: Dictionary, label: String) -> Dictionary:\n \tvar info := CustomAssets.info(str(a.get(\"asset\", \"\")), EditTarget.read_path(CustomAssets.REGISTRY))",
+      "added": 41,
+      "removed": 0,
+      "title": "static func duplicate_adapter",
+      "note": "+41 -0 lines."
+     }
+    ],
+    "added": 80,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Assets open light: an object becomes a full ECurve object only in Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -271,7 +271,7 @@ func show_result\n \t_cages = r.get(\"cages\", {})\n \tif r.get(\"model\") is Dictionary and str((r[\"model\"] as Dictionary).get(\"format\", \"\")) == \"ecm\":\n \t\t# (a ported look: its ECurve model is the scene - MorpheasModel.after_rebuild makes its layers and objects)\n-\t\troot.set_meta(\"ec_pending\", {\"model\": r[\"model\"], \"meshes\": r.get(\"ecm_meshes\", {})})\n+\t\troot.set_meta(\"ec_pending\", {\"model\": r[\"model\"], \"meshes\": r.get(\"ecm_meshes\", {}), \"light\": bool(r.get(\"ecm_light\", false))})\n \tif r.get(\"node\") is Node3D:\n \t\tvar n: Node3D = r[\"node\"]\n \t\t_mark(n)",
+      "added": 1,
+      "removed": 1,
+      "title": "func show_result",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/plant_rig.gd",
+    "kind": "modified",
+    "explanation": "Changed: Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -27,7 +27,7 @@ ## No class_name: load by path.\n const WIND := 0.5               # the clip's wind (0 calm .. 1 a gale)\n const LOOP_S := 6.0             # the clip's length (s)\n const FPS := 30.0\n-const KEY_FRAMES := 2           # a key every this many frames\n+const FRAMES_A_KEY := 2           # a key every this many frames\n const RIG_PATH := \"Rig/Skeleton3D\"\n const LABELS := {\"tree\": [\"Trunk\", \"Branch\"], \"spire\": [\"Trunk\", \"Branch\"], \"bush\": [\"Stem\", \"Branch\"], \"grass\": [\"Reed\", \"Blade\"],\n \t\"flower\": [\"Stem\", \"Branch\"], \"crystal\": [\"Crystal\", \"Facet\"], \"fungus\": [\"Stem\", \"Branch\"], \"cactus\": [\"Body\", \"Arm\"]}",
+      "added": 1,
+      "removed": 1,
+      "title": "## No class_name: load by path.",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -584,12 +584,12 @@ static func wind_clip\n \tvar rest: Array = []   # rest rotations (world)\n \tfor b: Dictionary in bones:\n \t\trest.append(_basis_along((b[\"tail\"] as Vector3) - (b[\"head\"] as Vector3)))\n-\tvar frames := int(LOOP_S * FPS) / KEY_FRAMES\n+\tvar frames := int(LOOP_S * FPS) / FRAMES_A_KEY\n \tvar absq: Array = []   # per bone, per key: the world turn\n \tfor i in bones.size():\n \t\tabsq.append([])\n \tfor f in frames:\n-\t\tvar t := float(f * KEY_FRAMES) / FPS\n+\t\tvar t := float(f * FRAMES_A_KEY) / FPS\n \t\tfor i in bones.size():\n \t\t\tvar b: Dictionary = bones[i]\n \t\t\tvar h: Vector3 = b[\"head\"]",
+      "added": 2,
+      "removed": 2,
+      "title": "static func wind_clip",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -618,7 +618,7 @@ static func wind_clip\n \t\t\tvar qp: Quaternion = absq[pr][f] if pr > 0 else Quaternion.IDENTITY\n \t\t\tvar rl: Basis = (rest[pr] as Basis).inverse() * rb   # (the bone's rest, local: a pose is its whole local turn)\n \t\t\tvar ql := rl * (rb.inverse() * Basis(qp.inverse() * qa) * rb)   # (local = rest^-1 * parentTurn^-1 * turn * rest)\n-\t\t\ta.rotation_track_insert_key(tr, float(f * KEY_FRAMES) / FPS, ql.get_rotation_quaternion())\n+\t\t\ta.rotation_track_insert_key(tr, float(f * FRAMES_A_KEY) / FPS, ql.get_rotation_quaternion())\n \treturn a\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func wind_clip",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "scripts/world/models/cosmos_warm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -481,6 +481,7 @@ static func _game_scripts\n \t\tif not WorkerThreadPool.is_task_completed(task):\n \t\t\treturn false\n \t\tWorkerThreadPool.wait_for_task_completion(task)\n+\t\tEngine.remove_meta(\"warm_gs_task\")   # (collected: ProcArt's exit waits only for one under way)\n \t\t_pre[cur] = load(cur)   # (in the cache now: instant)\n \t\tEngine.set_meta(\"warm_gs_cur\", \"\")\n \twhile i < GAME_SCRIPTS.size():",
+      "added": 1,
+      "removed": 0,
+      "title": "static func _game_scripts",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -492,7 +493,7 @@ static func _game_scripts\n \t\t\t_pre[path] = load(path)\n \t\t\tcontinue\n \t\tEngine.set_meta(\"warm_gs_cur\", path)\n-\t\tEngine.set_meta(\"warm_gs_task\", WorkerThreadPool.add_task(func(): load(path), true, \"game script\"))\n+\t\tEngine.set_meta(\"warm_gs_task\", WorkerThreadPool.add_task(func(): load(path), false, \"game script\"))   # (low priority: a long job - urgent ones (shader compiles) keep a thread)\n \t\tbreak\n \tEngine.set_meta(\"warm_gs_i\", i)\n \tif i >= GAME_SCRIPTS.size() and Engine.get_meta(\"warm_gs_cur\", \"\") == \"\":",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _game_scripts",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -110,6 +110,8 @@ ## Held modifiers \n \t\"scripts/editor/morpheas/morpheas_code.gd\": \"CodeEdit's own Ctrl edits blocked on a locked file; Esc closes the find bar and the peek box\",\n \t\"scripts/editor/morpheas/morpheas_refs.gd\": \"Esc closes the reference picture\",\n \t\"scripts/editor/morpheas/code_peek.gd\": \"Esc closes the peek box\",\n+\t\"scripts/world/game/asset_pick.gd\": \"Esc closes the asset menu (the mouse captured again)\",\n+\t\"scripts/world/space/cosmos.gd\": \"Esc closes the asset menu before the game's own Esc\",\n \t\"scripts/editor/morpheas/morpheas_asset_browser.gd\": \"Esc closes the browser\",\n \t\"scripts/editor/morpheas/morpheas_debug_panel.gd\": \"Delete on its own lists (watches, breakpoints)\",\n }",
+      "added": 2,
+      "removed": 0,
+      "title": "## Held modifiers",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_mesh_shapes.gd",
+    "kind": "modified",
+    "explanation": "Changed: Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -156,7 +156,8 @@ func test_browser\n \tvar br = ed.shape_tools.browser\n \tcheck((ed.get_meta(\"prims\") as Control).visible and not ed._models_box.visible, \"the Primitives tab\")\n \tvar pl: ItemList = (ed.get_meta(\"prims\") as Node).find_child(\"Primitives\", true, false)\n-\tcheck(pl != null and pl.item_count == 6, \"the ECurve primitives (%d)\" % (pl.item_count if pl else -1))\n+\tvar n_prims: int = (load(\"res://scripts/editor/mesh/curve/ct_ops.gd\") as GDScript).get_script_constant_map()[\"CURVE_PRIMS\"].size()\n+\tcheck(pl != null and pl.item_count == n_prims, \"the ECurve primitives (%d of %d - quads only since 0070)\" % [pl.item_count if pl else -1, n_prims])\n \tbr.set_cat(\"\")\n \tcheck_eq(br.list.item_count, 120, \"all 120 shapes\")\n \tcheck(br.list.get_item_tooltip(0) != \"\", \"each with a tooltip\")",
+      "added": 2,
+      "removed": 1,
+      "title": "func test_browser",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_mods.gd",
+    "kind": "modified",
+    "explanation": "Changed: Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -142,6 +142,6 @@ func test_mods_screen_and_patch_notes\n \t\tif t is Array:\n \t\t\tids.append(t[0])\n \tcheck(not \"svg\" in ids and not \"patcher\" in ids, \"Talos: no SVG editor, no Versions\")\n-\tcheck(ids == [\"morpheas\", \"anim\", \"fx\"], \"Talos: Morpheas (with its modelling, ECurves), the animation editor and the effects editor - nothing else (%s)\" % str(ids))\n+\tcheck(ids == [\"morpheas\", \"anim\", \"fx\", \"proteas\"], \"Talos: Morpheas (with its modelling, ECurves), the animation editor, the effects editor and Proteas (since 0102) - nothing else (%s)\" % str(ids))\n \tcheck(not ResourceLoader.exists(\"res://scripts/editor/svg_editor.gd\"), \"the SVG editor gone\")\n \t_cleanup([id])",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_mods_screen_and_patch_notes",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas's Generator: new assets from an asset's code; Assets open light: an object becomes a full ECurve object only in Edit mode; Fixes found by the test suite.",
+    "hunks": [
+     {
+      "diff": "@@ -1159,6 +1159,7 @@ func test_rig_edit_rebuilds_with_the_animation_running\n \n \n func test_breakpoint_inside_rig_step() -> void:\n+\tEngine.set_meta(\"morpheas_auto_cage\", false)   # (the fox's plain build - its rig steps while it's made; as a cage it doesn't)\n \tvar a := MorpheasAdapters.find(MorpheasAdapters.all(), \"fox\")\n \tvar path := str(a[\"source\"])\n \tvar src := FileAccess.get_file_as_string(path)",
+      "added": 1,
+      "removed": 0,
+      "title": "func test_rig_edit_rebuilds_with_the_animation_running",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1574,7 +1575,8 @@ func test_tools_tabs_materials_and_tab_key\n \tawait tree.process_frame\n \tvar tabs := m.find_child(\"ToolTabs\", true, false) as TabContainer\n \tvar refs := tabs.get_node_or_null(\"References\")   # (the reference pictures: added after the panels - _add_refs_tab)\n-\tcheck(tabs.get_tab_count() == (5 if refs != null else 4) and (refs == null or refs.get_index() == 4) and tabs.get_child(2) is MorpheasMaterialTab and tabs.get_child(3) is MorpheasPropsTab and tabs.get_node_or_null(\"Modifiers\") == null \\\n+\tvar gen := tabs.get_node_or_null(\"Generator\")   # (Tools > Generator: made the same way)\n+\tcheck(tabs.get_tab_count() == 4 + (1 if refs != null else 0) + (1 if gen != null else 0) and (refs == null or refs.get_index() == 4) and tabs.get_child(2) is MorpheasMaterialTab and tabs.get_child(3) is MorpheasPropsTab and tabs.get_node_or_null(\"Modifiers\") == null \\\n \t\tand m.steps_panel.get_parent().name == \"KeptOutOfSight\", \"Object, Layers, Materials, Properties (no Modifiers: the recipe's steps out of sight)\")\n \tfor i in 4:\n \t\tcheck(tabs.get_tab_title(i) == \"\" and tabs.get_tab_icon(i) != null and tabs.get_tab_tooltip(i) != \"\", \"tab %d: an icon, its name in its tooltip\" % i)",
+      "added": 2,
+      "removed": 1,
+      "title": "func test_tools_tabs_materials_and_tab_key",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -1984,7 +1986,7 @@ func test_inside_outside_on_the_toolbar\n \tm.select(\"ship\", {\"size\": \"trader\"}, \"athens\")\n \tawait tree.process_frame\n \tb = m.find_child(\"InsideOutside\", true, false) as Button\n-\tcheck(b != null and b.visible and b.get_parent().name == \"PreviewTools\" and b.get_index() == 1 and not b.button_pressed, \"a ship: Go inside on the toolbar, after Assets\")\n+\tcheck(b != null and b.visible and b.get_parent().name == \"PreviewTools\" and b.get_index() == m.find_child(\"AssetBrowserButton\", true, false).get_index() + 1 and not b.button_pressed, \"a ship: Go inside on the toolbar, after Assets\")\n \tcheck(m.view.get_node_or_null(\"InsideOutside\") == null, \"nothing floating over the view\")\n \tb.pressed.emit()\n \tawait tree.process_frame",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_inside_outside_on_the_toolbar",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -2001,6 +2003,56 @@ ## the scene back \n ## the scene back (one you'd hidden stays hidden); another asset, or the object gone: back to global by itself.\n ## A ship opened in Morpheas becomes spline cages by itself (the user, 2026-12-10: \"why my playtest still shows the\n ## engine with the old ecurve layout?\"): the cage asset's top layer, its ECurve objects, none of the generator's old parts.\n+func test_light_until_edited() -> void:\n+\tvar m := _open()\n+\tEngine.set_meta(\"morpheas_auto_cage\", true)\n+\tvar MECM: GDScript = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\")\n+\tvar ec_built := func() -> bool:\n+\t\treturn m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get(\"id\", \"\")) == \"ec_crate\" \\\n+\t\t\tand MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty()\n+\tm.select(\"ec_crate\")\n+\tcheck(await _wait(ec_built, 1200), \"the crate built\")\n+\tawait _wait(func(): return not MECM.busy(m.model.ed), 600)\n+\tvar ed: Control = m.model.ed\n+\tvar objs: Array = []\n+\tfor ln in MECM.tree_layers(MECM.root_of(ed)):\n+\t\tobjs.append_array(MECM.objects(ln))\n+\tcheck(objs.size() >= 2, \"the crate's objects\")\n+\tvar tris := func(mi: MeshInstance3D) -> int:\n+\t\tvar n := 0\n+\t\tfor i in mi.mesh.get_surface_count():\n+\t\t\tvar a := mi.mesh.surface_get_arrays(i)\n+\t\t\tn += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if a[Mesh.ARRAY_INDEX] != null else 0\n+\t\treturn n\n+\tvar pick: MeshInstance3D = null\n+\tfor o: MeshInstance3D in objs:\n+\t\tcheck(MECM.is_light(o), \"%s loaded light\" % o.name)\n+\t\tif pick == null and int(MECM.eco(o).get(\"level\", 2)) > 1:\n+\t\t\tpick = o\n+\tcheck(pick != null, \"an object above the game's level\")\n+\tif pick == null:\n+\t\tm.free()\n+\t\treturn\n+\tvar before := hash(MECM.eco(pick))\n+\tvar light_tris: int = tris.call(pick)\n+\tvar full := MECM._mesh_of(MECM.eco(pick)) as ArrayMesh\n+\tvar full_tris := 0\n+\tfor i in full.get_surface_count():\n+\t\tfull_tris += (full.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3\n+\tcheck(light_tris > 0 and light_tris < full_tris, \"light mesh has fewer triangles (%d < %d)\" % [light_tris, full_tris])\n+\ted.select_parts([pick])\n+\ted.curve_tools.set_edit_mode(true, [pick])\n+\tcheck(not MECM.is_light(pick), \"the edited object is full\")\n+\tcheck(await _wait(func(): return not MECM.busy(ed), 600), \"its job done\")\n+\tcheck(tris.call(pick) == full_tris, \"meshed at its own level (%d)\" % tris.call(pick))\n+\tfor o: MeshInstance3D in objs:\n+\t\tif o != pick:\n+\t\t\tcheck(MECM.is_light(o), \"%s stays light\" % o.name)\n+\tcheck(hash(MECM.eco(pick)) == before, \"the ECO data the same\")\n+\tEngine.set_meta(\"morpheas_auto_cage\", false)\n+\tm.free()\n+\n+\n func test_ship_opens_as_cages() -> void:\n \tvar m := _open()\n \tEngine.set_meta(\"morpheas_auto_cage\", true)",
+      "added": 50,
+      "removed": 0,
+      "title": "## the scene back",
+      "note": "+50 -0 lines."
+     },
+     {
+      "diff": "@@ -2443,8 +2495,97 @@ func test_unported_look_is_reference\n \t\t\tfaces += (o[\"f\"] as PackedInt32Array).size() / 4\n \t\t\tfor v: Vector3 in o[\"p\"]:\n \t\t\t\tpts[Vector3i(((q as Node3D).transform * v * 1e3).round())] = true\n-\t\tcheck(pts.size() <= nv.size() + nv.size() / 2, \"a spline cage, not the mesh copied (%d points for the mesh's %d; %d quads)\" % [pts.size(), nv.size(), faces])\n+\t\t# (the exact conversion since 2026-12-10 - morpheas_exact.gd: every point of the mesh a cage point, two triangles in\n+\t\t# a row one quad, a lone triangle three quads round its middle - so the cage has the mesh's points and more)\n+\t\tvar kept := 0\n+\t\tfor k in nv:\n+\t\t\tif pts.has(k):\n+\t\t\t\tkept += 1\n+\t\tcheck(kept >= int(nv.size() * 0.95) and faces > 0, \"an exact cage of quads: the mesh's points kept (%d of %d; %d points, %d quads)\" % [kept, nv.size(), pts.size(), faces])\n \t\tcheck(not is_instance_valid(ref) or ref.is_queued_for_deletion() or ref.get_parent() == null, \"the reference taken out (its converted twin has its own copy)\")\n \ted.curve_tools.set_edit_mode(false)\n \ted.dirty = false\n \tm.free()\n+\n+\n+## Tools > Generator: the open asset's code with its seed, knobs and properties as inputs (the viewport the preview),\n+## Randomize, and Generate - a new asset calling that code with them fixed (into a mod here, never the game).\n+func test_generator_tool() -> void:\n+\tvar m := _open()\n+\tEngine.set_meta(\"morpheas_auto_cage\", true)\n+\tm.select(\"ec_crate\")\n+\tcheck(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get(\"id\", \"\")) == \"ec_crate\", 1200), \"the crate built\")\n+\tvar tabs := m.find_child(\"ToolTabs\", true, false) as TabContainer\n+\tcheck(await _wait(func(): return tabs.get_node_or_null(\"Generator\") != null, 300), \"the Generator tab is made\")\n+\tvar g: Control = tabs.get_node_or_null(\"Generator\")\n+\tif g == null:\n+\t\tm.free()\n+\t\treturn\n+\tfor n in [\"GenSeed\", \"GenDice\", \"GenRandomize\", \"GenName\", \"GenGenerate\", \"GenStore\", \"GenRows\"]:\n+\t\tcheck(g.find_child(n, true, false) != null, n + \" is there\")\n+\tvar sb := g.find_child(\"GenSeed\", true, false) as SpinBox\n+\tawait _wait(func(): return sb.value == float(m.seed), 60)\n+\tcheck(int(sb.value) == m.seed, \"the seed shown is Morpheas's\")\n+\tcheck(str((g.find_child(\"GenName\", true, false) as LineEdit).text).begins_with(str(m.adapter[\"label\"])), \"the name starts as the asset's\")\n+\t# A seed and a knob set: Morpheas's own values, a build.\n+\tsb.value = 4242\n+\tcheck(m.seed == 4242, \"the seed set Morpheas's\")\n+\tcheck(m._want or m._task >= 0, \"a build asked for\")\n+\tcheck(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 1200), \"built at that seed\")\n+\tvar rows := g.find_child(\"GenRows\", true, false)\n+\tvar ctl: Dictionary = g._ctl\n+\tcheck(not ctl.is_empty(), \"knobs / properties listed (%d)\" % ctl.size())\n+\tif not ctl.is_empty():\n+\t\tvar k: String = str(ctl.keys()[0])\n+\t\tvar e: Dictionary = ctl[k]\n+\t\tvar c: Control = e[\"c\"]\n+\t\tvar before: Variant = m.params.get(k)\n+\t\tif c is SpinBox:\n+\t\t\tvar d: Array = e[\"d\"]\n+\t\t\tvar nv := float(d[3]) if float(before) < float(d[3]) - 0.001 else float(d[2])\n+\t\t\t(c as SpinBox).value = nv\n+\t\t\tcheck(not is_equal_approx(float(m.params.get(k)), float(before)), \"%s set in Morpheas's params\" % k)\n+\t\telif c is OptionButton and (c as OptionButton).item_count > 1:\n+\t\t\t(c as OptionButton).item_selected.emit(((c as OptionButton).selected + 1) % (c as OptionButton).item_count)\n+\t\t\tcheck(m.params.get(k) != before, \"%s set in Morpheas's params\" % k)\n+\t# Randomize: a new seed, values within their ranges, one build.\n+\tvar s0: int = m.seed\n+\tg._randomize()\n+\tcheck(m.seed != s0, \"randomized\")\n+\tcheck(m._want or m._task >= 0, \"Randomize asked for a build\")\n+\tfor k: String in g._ctl:\n+\t\tvar d: Array = g._ctl[k][\"d\"]\n+\t\tvar v: Variant = m.params.get(k)\n+\t\tif d.size() >= 4 and (d[2] is int or d[2] is float) and (v is float or v is int):\n+\t\t\tcheck(float(v) >= float(d[2]) - 0.001 and float(v) <= float(d[3]) + 0.001, \"%s rolled within its range (%s)\" % [k, str(v)])\n+\tcheck(await _wait(func(): return m._task < 0 and not m._want and not m.view.busy(), 1200), \"built the randomized one\")\n+\t# Generate keeps nothing; Store as asset writes (into a mod, never the game's folder).\n+\t_mod = Mods.create(\"morpheas generator test\")\n+\tEditTarget.mod_id = _mod\n+\tvar reg := EditTarget.read_path(CustomAssets.REGISTRY)\n+\tvar store_btn := g.find_child(\"GenStore\", true, false) as Button\n+\tvar gen_btn := g.find_child(\"GenGenerate\", true, false) as Button\n+\tcheck(store_btn != null and gen_btn != null and store_btn.text == \"Store as asset\" and store_btn.disabled, \"Store as asset is off before a Generate\")\n+\tvar seed: int = m.seed\n+\t(g.find_child(\"GenName\", true, false) as LineEdit).text = \"Gen Test Crate\"\n+\tgen_btn.pressed.emit()\n+\tcheck(not store_btn.disabled, \"Store as asset on after Generate\")\n+\tcheck(CustomAssets.info(\"gen_test_crate\", EditTarget.read_path(CustomAssets.REGISTRY)).is_empty() and not FileAccess.file_exists(EditTarget.write_path(\"res://scripts/world/assets/gen_test_crate.gd\")), \"Generate stored nothing\")\n+\tstore_btn.pressed.emit()\n+\tvar info := CustomAssets.info(\"gen_test_crate\", EditTarget.read_path(CustomAssets.REGISTRY))\n+\tcheck(not info.is_empty(), \"Store as asset listed it in the mod's registry\")\n+\tcheck(str(info.get(\"from\", \"\")) == \"ec_crate\", \"from the original\")\n+\tcheck(store_btn.disabled, \"a second Store without a Generate is off\")\n+\tcheck(not FileAccess.file_exists(\"res://scripts/world/assets/gen_test_crate.gd\"), \"not written into the game\")\n+\tvar path := EditTarget.read_path(str(info.get(\"script\", \"\")))\n+\tvar text := FileAccess.get_file_as_string(path)\n+\tcheck(text.contains(\"const FROM\") and text.contains(\"const SEED := %d\" % seed) and text.contains(\"const PARAMS\"), \"the script calls the original's code with the seed fixed\")\n+\tgen_btn.pressed.emit()   # (a new generated asset: the stored one untouched)\n+\tcheck(FileAccess.get_file_as_string(path) == text and not CustomAssets.info(\"gen_test_crate\", EditTarget.read_path(CustomAssets.REGISTRY)).is_empty(), \"Generate after a store leaves the stored files\")\n+\tvar c := MorpheasCompile.compile(\"res://scripts/world/assets/gen_test_crate.gd\", text)\n+\tcheck(c[\"ok\"], \"it compiles (%s)\" % str(c.get(\"errors\")))\n+\tif c[\"ok\"]:\n+\t\tvar made := CustomAssets.make(c[\"script\"], 0)\n+\t\tcheck(not made.has(\"error\") and not (made[\"surfaces\"] as Array).is_empty(), \"it builds (%s)\" % str(made.get(\"error\", \"\")))\n+\tMorpheasNew.unregister(\"gen_test_crate\")\n+\tm.free()",
+      "added": 90,
+      "removed": 1,
+      "title": "func test_unported_look_is_reference",
+      "note": "+90 -1 lines."
+     }
+    ],
+    "added": 144,
+    "removed": 3
+   }
+  ]
+ }
+}

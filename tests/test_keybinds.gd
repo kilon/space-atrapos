@@ -110,6 +110,8 @@ const FIXED := {
 	"scripts/editor/morpheas/morpheas_code.gd": "CodeEdit's own Ctrl edits blocked on a locked file; Esc closes the find bar and the peek box",
 	"scripts/editor/morpheas/morpheas_refs.gd": "Esc closes the reference picture",
 	"scripts/editor/morpheas/code_peek.gd": "Esc closes the peek box",
+	"scripts/world/game/asset_pick.gd": "Esc closes the asset menu (the mouse captured again)",
+	"scripts/world/space/cosmos.gd": "Esc closes the asset menu before the game's own Esc",
 	"scripts/editor/morpheas/morpheas_asset_browser.gd": "Esc closes the browser",
 	"scripts/editor/morpheas/morpheas_debug_panel.gd": "Delete on its own lists (watches, breakpoints)",
 }

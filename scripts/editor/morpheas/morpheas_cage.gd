@@ -28,6 +28,27 @@ static func design(c: Dictionary) -> Dictionary:
 	return dz
 
 
+## design()'s "ecm" named and grouped as the scene has it (pure data - also run on the build's worker): each layer and object
+## named by its part's label (`labels`: {part: name} - the references' own), the objects smoothed, grouped under `title`.
+static func prepare(ecm: Dictionary, title: String, labels := {}) -> void:
+	for l: Dictionary in ecm.get("layers", []):
+		var part := "hull" if str(l["id"]) == "body" else str(l["id"]).trim_prefix("part:")
+		var lab := str(labels.get(part, AssetParts.label_of((load(HULLS) as GDScript).get_script_constant_map().get("PARTS", []), part)))
+		l["name"] = lab
+		var os: Array = l.get("objects", [])
+		for o: Dictionary in os:
+			o["name"] = lab if os.size() == 1 else "%s %s" % [lab, str(o.get("name", ""))]
+			o["gen"] = ""
+			smooth_auto(o)
+	ECM.group_by_kind(ecm, title)
+
+
+## The title the ships' cages are grouped under (an empire's size class).
+static func title_of(emp: String, params: Dictionary) -> String:
+	return "%s ships - %s" % [{"minoa": "Minoan", "athens": "Athenian", "sparta": "Spartan", "mycenae": "Mycenaean", "ionia": "Ionian",
+		"cyclades": "Cycladic", "pirates": "Pirate"}.get(emp, str(emp).capitalize()), str(params.get("size", "small")).capitalize()]
+
+
 ## The scene's ship (editor `ed` - the ECurves editor; its model holds the reference) made of the cages of `ecm`
 ## (design()'s "ecm"), titled `title`: the references and older conversions out, the new layers in. Their nodes.
 static func replace(ed: Node, ecm: Dictionary, title: String) -> Array:
@@ -72,15 +93,7 @@ static func replace(ed: Node, ecm: Dictionary, title: String) -> Array:
 			if ln.get_parent():
 				ln.get_parent().remove_child(ln)
 			ln.queue_free()
-	for l: Dictionary in ecm.get("layers", []):
-		var part := "hull" if str(l["id"]) == "body" else str(l["id"]).trim_prefix("part:")
-		var lab := str(labels.get(part, AssetParts.label_of((load(HULLS) as GDScript).get_script_constant_map().get("PARTS", []), part)))
-		l["name"] = lab
-		var os: Array = l.get("objects", [])
-		for o: Dictionary in os:
-			o["name"] = lab if os.size() == 1 else "%s %s" % [lab, str(o.get("name", ""))]
-			o["gen"] = ""
-	ECM.group_by_kind(ecm, title)
+	prepare(ecm, title, labels)
 	var have := {}   # (ids the scene's own layers already use - your "Body": the new ones renamed, never filed under them)
 	for ln in MECM.tree_layers(r):
 		if is_instance_valid(ln) and not ln.is_queued_for_deletion():
@@ -100,8 +113,6 @@ static func replace(ed: Node, ecm: Dictionary, title: String) -> Array:
 			l["parent"] = ren.get(str(l["parent"]), str(l["parent"]))
 	var made: Array = []
 	for l: Dictionary in ecm.get("layers", []):
-		for o: Dictionary in l.get("objects", []):
-			smooth_auto(o)
 		var ln := MECM.add_layer(r, l)
 		for o: Dictionary in l.get("objects", []):
 			made.append(MECM.add_object(ln, o))

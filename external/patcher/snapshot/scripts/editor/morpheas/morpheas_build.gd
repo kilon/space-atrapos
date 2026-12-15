@@ -85,7 +85,8 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 	if res.get("model") is Dictionary and str((res["model"] as Dictionary).get("format", "")) == "ecm":
 		# (a ported look: its ECurve model is the scene - every object meshed here, by its key: morpheas_ecm.gd)
 		res["ecm_meshes"] = load("res://scripts/editor/morpheas/morpheas_ecm.gd").premesh(res["model"],
-			func(i: int, n: int) -> void: stage(out, "Meshing ECurve objects: %d / %d" % [i + 1, n], float(i) / maxf(n, 1)))
+			func(i: int, n: int) -> void: stage(out, "Meshing it as the game draws it: %d / %d" % [i + 1, n], float(i) / maxf(n, 1)), true)
+		res["ecm_light"] = true   # (light: Edit mode makes an object a full ECurve object - MECM.make_full)
 		stage(out, "Placing it in the scene")
 		out["result"] = res
 		return

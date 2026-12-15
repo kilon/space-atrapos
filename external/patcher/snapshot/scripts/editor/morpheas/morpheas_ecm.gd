@@ -29,6 +29,9 @@ const ASSET_META := "ec_asset"
 const LAYER_META := "ec_layer"
 const OBJ_META := "eco"
 const KEY_META := "eco_key"
+## An object node drawn as the game draws it (its mesh at ship_cage.GAME_LEVEL at most): not yet made a full ECurve object -
+## that is done when it enters Edit mode (make_full) or an edit re-meshes it.
+const LIGHT_META := "ec_light"
 const REF_META := "ec_reference"
 ## A layer's boolean result: a MeshInstance3D child of the layer, never an object (ed.parts() leaves it out).
 const VIEW_META := "ec_view"
@@ -275,11 +278,19 @@ static func eco(mi: Node) -> Dictionary:
 ## object and its layer re-meshed on a worker.
 static func set_eco(mi: MeshInstance3D, o: Dictionary) -> void:
 	mi.set_meta(OBJ_META, o)
+	if mi.has_meta(LIGHT_META) and not _same_shape(o, mi):
+		mi.remove_meta(LIGHT_META)   # (an edited object is a full ECurve object from now on)
 	_follow(mi, o)
 	remesh(mi)
 	var l := unit_of(layer_of(mi)) if layer_of(mi) else null
 	if l != null:
 		l.remove_meta("ec_bool_sig")   # (its booleans worked out again at the next check)
+
+
+## Whether `o` draws the same as what object node `mi` shows (only its place, name, eye... changed: LINK_SHAPE's fields alike).
+static func _same_shape(o: Dictionary, mi: Node) -> bool:
+	var k := str(mi.get_meta(KEY_META, ""))
+	return k != "" and key_of(o, true) == k
 
 
 static func _follow(mi: MeshInstance3D, o: Dictionary) -> void:
@@ -305,7 +316,7 @@ static func with(o: Dictionary, changes: Dictionary) -> Dictionary:
 ## The layers of `ecm` put under `root` (its old layers gone - freed: call it on a fresh root or a rebuild's), each object
 ## a MeshInstance3D: its mesh from `meshes` ({key: Mesh} - made on the build's worker) or the cache, else made on a
 ## worker (poll). `palette`: the materials' (an empire's - ec_materials.palette_mat).
-static func build(root: Node3D, ecm: Dictionary, meshes := {}, palette := "minoa") -> void:
+static func build(root: Node3D, ecm: Dictionary, meshes := {}, palette := "minoa", light := false) -> void:
 	var own: Dictionary = ecm.duplicate()
 	own.erase("layers")
 	root.set_meta(ROOT_META, own)
@@ -317,7 +328,7 @@ static func build(root: Node3D, ecm: Dictionary, meshes := {}, palette := "minoa
 	for l: Dictionary in ecm.get("layers", []):
 		var ln := add_layer(root, l)
 		for o: Dictionary in l.get("objects", []):
-			add_object(ln, o, meshes)
+			add_object(ln, o, meshes, light)
 
 
 ## A layer node for ECL `l` (its objects not added) at the top of `root`.
@@ -342,18 +353,20 @@ static func add_layer(root: Node3D, l: Dictionary) -> Node3D:
 
 
 ## An object node for ECO `o` in layer `ln` (its mesh: `meshes`' or the cache's for its key, else made on a worker).
-static func add_object(ln: Node3D, o: Dictionary, meshes := {}) -> MeshInstance3D:
-	return _add_object_as(ln, o, MeshInstance3D.new(), meshes)
+static func add_object(ln: Node3D, o: Dictionary, meshes := {}, light := false) -> MeshInstance3D:
+	return _add_object_as(ln, o, MeshInstance3D.new(), meshes, light)
 
 
-static func _add_object_as(ln: Node3D, o: Dictionary, mi: MeshInstance3D, meshes := {}) -> MeshInstance3D:
+static func _add_object_as(ln: Node3D, o: Dictionary, mi: MeshInstance3D, meshes := {}, light := false) -> MeshInstance3D:
+	if light:
+		mi.set_meta(LIGHT_META, true)
 	mi.name = str(o.get("name", o.get("id", "Object"))).validate_node_name()
 	mi.transform = o.get("xf", Transform3D.IDENTITY)
 	mi.set_meta(OBJ_META, o)
 	ln.add_child(mi, true)
 	mi.owner = ln.owner
 	_follow(mi, o)
-	var k := key_of(o)
+	var k := key_of(o, light)
 	var m: Variant = meshes.get(k)
 	if m == null:
 		m = Cache.peek(k)
@@ -417,16 +430,39 @@ static func object_record(mi: Node3D) -> Dictionary:
 # --- Meshing -----------------------------------------------------------------------------------------
 
 ## The mesh key of ECO `o` as an object node draws it (its own space).
-static func key_of(o: Dictionary) -> String:
+## `light`: as the game draws it (light_level), not at the object's own subdivision level.
+static func key_of(o: Dictionary, light := false) -> String:
 	if not o.has("p"):
 		return ""
-	return Mesher.key(o, _opts(o))
+	return Mesher.key(o, _opts(o, light))
 
 
-static func _opts(o: Dictionary) -> Dictionary:
+static func _opts(o: Dictionary, light := false) -> Dictionary:
 	var oo := Mesher.object_opts(o)
 	oo.erase("xf")
+	if light:
+		oo["level"] = light_level(o)
 	return oo
+
+
+## The level an object is drawn at while light: its own, at most the game's (ship_cage.GAME_LEVEL: 4x fewer triangles).
+static func light_level(o: Dictionary) -> int:
+	var gl: int = (load("res://scripts/world/models/ship_cage.gd") as GDScript).get_script_constant_map()["GAME_LEVEL"]
+	return mini(int(o.get("level", 2)), gl)
+
+
+static func is_light(mi: Node) -> bool:
+	return mi != null and bool(mi.get_meta(LIGHT_META, false))
+
+
+## Object node `mi` made a full ECurve object: its mesh at its own level (on a worker), the light mark gone. Returns whether
+## it was light.
+static func make_full(mi: MeshInstance3D) -> bool:
+	if not is_light(mi):
+		return false
+	mi.remove_meta(LIGHT_META)
+	remesh(mi)
+	return true
 
 
 ## The jobs running for editor `ed` ([{task, out, kind, node, key}]).
@@ -457,7 +493,8 @@ static func remesh(mi: MeshInstance3D) -> void:
 		_mask(mi, true)   # (a layer weight leaves it out: its drawing hidden, still there to pick)
 		return
 	_mask(mi, bool(mi.get_meta("ec_operand_hidden", false)))
-	var k := key_of(o)
+	var lt := is_light(mi)
+	var k := key_of(o, lt)
 	if k == "" or (str(mi.get_meta(KEY_META, "")) == k and mi.mesh != null and mi.mesh.get_surface_count() > 0):
 		return
 	var hit: Resource = Cache.peek(k)
@@ -466,7 +503,7 @@ static func remesh(mi: MeshInstance3D) -> void:
 		return
 	var ed := _ed_of(mi)
 	if ed == null or not mi.is_inside_tree():
-		_put_mesh(mi, Cache.get_or_build(k, func() -> Resource: return _mesh_of(o)), k)
+		_put_mesh(mi, Cache.get_or_build(k, func() -> Resource: return _mesh_of(o, lt)), k)
 		return
 	var js := _jobs(ed)
 	for j: Dictionary in js:
@@ -474,14 +511,14 @@ static func remesh(mi: MeshInstance3D) -> void:
 			return   # (on its way - or an older shape's: when that's done, _finish meshes what it is by then. One job an
 			# object at a time: a drag's preview and the check never both mesh it)
 	var out := {}
-	var task := WorkerThreadPool.add_task(func(): out["mesh"] = Cache.get_or_build(k, func() -> Resource: return _mesh_of(o)), false, "ECurve object")
+	var task := WorkerThreadPool.add_task(func(): out["mesh"] = Cache.get_or_build(k, func() -> Resource: return _mesh_of(o, lt)), false, "ECurve object")
 	js.append({"task": task, "out": out, "kind": "object", "node": mi, "key": k})
 
 
 ## (Worker) ECO `o` meshed in its own space.
-static func _mesh_of(o: Dictionary) -> Resource:
+static func _mesh_of(o: Dictionary, light := false) -> Resource:
 	o = ECO.copy(o)   # (the mesher may fill in what it works out - on its own copy: the object's key stays)
-	var r := Mesher.mesh_object(o, _opts(o))
+	var r := Mesher.mesh_object(o, _opts(o, light))
 	return Mesher.to_mesh(r.get("surfaces", []))
 
 
@@ -807,7 +844,7 @@ static func _finish(j: Dictionary) -> void:
 	if j["kind"] == "object":
 		var mi := n as MeshInstance3D
 		var o := shown_eco(mi)
-		if out.get("mesh") is Mesh and not o.is_empty() and key_of(o) == str(j["key"]):
+		if out.get("mesh") is Mesh and not o.is_empty() and key_of(o, is_light(mi)) == str(j["key"]):
 			_put_mesh(mi, out["mesh"], str(j["key"]))
 		elif not o.is_empty():
 			if out.get("mesh") is Mesh:
@@ -846,7 +883,7 @@ static func check(ed: Node) -> void:
 			return
 		ln.set_meta("ec_bool_sig", s)
 		for mi in unit_objects(ln):
-			var k := key_of(shown_eco(mi)) if not shown_eco(mi).is_empty() else ""
+			var k := key_of(shown_eco(mi), is_light(mi)) if not shown_eco(mi).is_empty() else ""
 			if k == "" or str(mi.get_meta(KEY_META, "")) != k or bool(mi.get_meta("ec_masked", false)) != bool(mi.get_meta("ec_operand_hidden", false)):
 				remesh(mi)
 				started += 1
@@ -1186,10 +1223,10 @@ static func _adopt_one(r: Node3D, ln: Node3D, o: Dictionary, made: Array, src: D
 
 ## (Worker) Every object of `ecm` meshed (or found in the cache) by its key, in parallel: {key: Mesh} - what build() puts
 ## on the nodes at once.
-static func premesh(ecm: Dictionary, on_step := Callable()) -> Dictionary:
+static func premesh(ecm: Dictionary, on_step := Callable(), light := false) -> Dictionary:
 	var todo := {}
 	for o: Dictionary in ECM.objects(ecm):
-		var k := key_of(o)
+		var k := key_of(o, light)
 		if k != "" and not todo.has(k):
 			todo[k] = o
 	var ks: Array = todo.keys()
@@ -1197,7 +1234,7 @@ static func premesh(ecm: Dictionary, on_step := Callable()) -> Dictionary:
 	got.resize(ks.size())
 	var one := func(i: int) -> void:
 		var o: Dictionary = todo[ks[i]]
-		got[i] = Cache.get_or_build(ks[i], func() -> Resource: return _mesh_of(o))
+		got[i] = Cache.get_or_build(ks[i], func() -> Resource: return _mesh_of(o, light))
 	# (one by one, on the build's own thread: the mesher's LODs wait on tasks of their own - a group of meshings each
 	# waiting on more tasks, inside a build task, could fill the pool and hang)
 	for i in ks.size():

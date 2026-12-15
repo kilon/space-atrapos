@@ -481,6 +481,7 @@ static func _game_scripts() -> bool:
 		if not WorkerThreadPool.is_task_completed(task):
 			return false
 		WorkerThreadPool.wait_for_task_completion(task)
+		Engine.remove_meta("warm_gs_task")   # (collected: ProcArt's exit waits only for one under way)
 		_pre[cur] = load(cur)   # (in the cache now: instant)
 		Engine.set_meta("warm_gs_cur", "")
 	while i < GAME_SCRIPTS.size():
@@ -492,7 +493,7 @@ static func _game_scripts() -> bool:
 			_pre[path] = load(path)
 			continue
 		Engine.set_meta("warm_gs_cur", path)
-		Engine.set_meta("warm_gs_task", WorkerThreadPool.add_task(func(): load(path), true, "game script"))
+		Engine.set_meta("warm_gs_task", WorkerThreadPool.add_task(func(): load(path), false, "game script"))   # (low priority: a long job - urgent ones (shader compiles) keep a thread)
 		break
 	Engine.set_meta("warm_gs_i", i)
 	if i >= GAME_SCRIPTS.size() and Engine.get_meta("warm_gs_cur", "") == "":

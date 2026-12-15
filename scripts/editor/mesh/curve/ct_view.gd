@@ -454,8 +454,8 @@ func stats_lines(n: Node) -> PackedStringArray:
 ## What the view's stats show changed (the cage, the meshing, the selection): a signature.
 func stats_sig() -> int:
 	var n: Variant = ed.get("part") if ed else null
-	if not (n is Node) or not is_instance_valid(n) or not is_eco(n):
-		return 0
+	if n == null or not is_instance_valid(n) or not (n is Node) or not is_eco(n):
+		return 0   # (validity first: `is` on a freed object is an error - a part freed under the selection, e.g. by a rebuild)
 	var m: Mesh = (n as MeshInstance3D).mesh
 	return hash([n.get_instance_id(), ec_edit, hash(eco_of(n).get("f")), (eco_of(n).get("p") as PackedVector3Array).size(),
 		m.get_rid() if m else RID(), str(sel_of(n))])
