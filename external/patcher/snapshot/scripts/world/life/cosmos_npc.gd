@@ -12,6 +12,7 @@ extends Node3D
 ## spots, pausing, turning to look at you when you come close.
 
 const SIGHT := 48.0
+const TACT := preload("res://scripts/world/life/npc_tactics.gd")   # (how the enemies fight: cover, retreat, healing, surround, ambush)
 const SPEED := 3.0
 const FIRE_EVERY := 1.15
 const DAMAGE := 7.0
@@ -316,12 +317,13 @@ func hurt(dmg: float, _from: Vector3) -> void:
 		if cosmos and cosmos.has_method("minotaur_yields"):
 			cosmos.minotaur_yields(self)
 		return
+	var armed := (_clip.begins_with("gun") or _clip in ["fire", "raise"]) and _anim != null and _anim.has_animation("gun_hit")   # (the rifle in hand: kept in it)
 	if not (role == "minotaur" and MINOTAUR.on_hurt(self)):   # (he doesn't stagger - on his throne, he rises)
-		_play("hit", true)
+		_play("gun_hit" if armed else "hit", true)
 	_t = 0.0
 	if hp <= 0.0:
 		dead = true
-		_play("ko", true)
+		_play("gun_ko" if armed and _anim.has_animation("gun_ko") else "ko", true)   # (shot down: the rifle falls from his hands)
 		if cosmos:
 			cosmos.npc_died(self)
 
@@ -362,6 +364,10 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	if ride != null:   # (a local pilot off to his hired ship: across the field, up its ramp, to its pilot's seat)
+		if role == "pirate" and _crew >= 2 and not has_meta("band_board") and is_instance_valid(ride):   # (the raid over, not freed: out again)
+			var sh := ride
+			disembark(sh)
+			return
 		if _crew == 4:
 			_lazy_step(delta)   # (seated: a child of its insides, carried with it - only its clip to pose)
 			return
@@ -373,7 +379,8 @@ func _process(delta: float) -> void:
 		return
 	if _off in [1, 4]:   # (a landing field's pilot on his ship's ramp: down it, or back up it)
 		if not is_instance_valid(off_ship):
-			_off = 2 if _off == 1 else 5
+			_off = (0 if role == "pirate" else 2) if _off == 1 else 5
+			process_priority = 0
 			return
 		var d := _lazy_step(delta)
 		if d >= 0.0:
@@ -394,6 +401,8 @@ func _process(delta: float) -> void:
 	if in_cave:
 		_cave_fight(delta)
 		return
+	if role == "pirate" and TACT.planet_step(self, delta):   # (the pirates: bands, cover, retreat, healing, ambush - npc_tactics.gd)
+		return
 	var u := up()
 	var me := planet.to_local(global_position)   # (planet-local, as its camp: the world turns)
 	var player: Node3D = cosmos.walker if cosmos else null
@@ -403,7 +412,7 @@ func _process(delta: float) -> void:
 		to = player.global_position - global_position
 		pd = to.length()
 	var move := Vector3.ZERO
-	var busy := _anim != null and _clip in ["hit", "fire"] and _anim.is_playing()
+	var busy := _anim != null and _clip in ["hit", "gun_hit", "fire"] and _anim.is_playing()
 	if pd < SIGHT:
 		var flat := to - u * to.dot(u)
 		facing = flat.normalized()
@@ -497,10 +506,18 @@ func _citizen(delta: float) -> void:
 		to.y = 0.0
 		facing = to.normalized() if to.length() > 0.1 else facing
 		_fire -= delta
+		var tz: Dictionary = TACT.act(self, delta, [_foe]) if role == "guard" else {}   # (a guard: cover, retreat to a house's doorway, surround - npc_tactics.gd)
+		var tmove := Vector3.ZERO
+		if not tz.is_empty() and tz["mode"] != "idle":
+			var tw: Vector3 = town.global_basis.inverse() * (tz["move"] as Vector3)
+			tmove = Vector3(tw.x, 0.0, tw.z)
+			if tmove.length() > 0.01:
+				tmove = tmove.normalized()
+		var fire_ok: bool = tz.is_empty() or tz["mode"] == "idle" or bool(tz["fire"])
 		var kw := kit_weapon()   # (a kit's weapon: its reach, pace and blow - Gear.weapon_stats; {} its own)
 		if weapon == "axe":
 			if to.length() > float(kw.get("reach", 1.6)) + 0.4:
-				move = to.normalized()
+				move = tmove if tmove != Vector3.ZERO else to.normalized()
 				speed = 4.5
 				_play("run")
 			elif _fire <= 0.0:
@@ -508,7 +525,18 @@ func _citizen(delta: float) -> void:
 				_foe.hurt(18.0 * float(kw.get("damage", 36.0)) / 36.0, global_position)
 				_play(str(kw.get("clip", "cross")) if _anim and _anim.has_animation(str(kw.get("clip", "cross"))) else "cross", true)
 		else:
-			if _fire <= 0.0:
+			if tmove != Vector3.ZERO:   # (moving to cover, a doorway, back from the foe)
+				move = tmove
+				speed = float(tz["speed"])
+				if tz["mode"] in ["retreat", "room"]:
+					facing = tmove
+			var gclip := str(tz["clip"]) if not tz.is_empty() and tz["mode"] != "idle" else "gun_idle"
+			var gg: Array = TACT.gait(self, gclip, move, speed, facing, Vector3.UP, not tz.is_empty() and tz["mode"] in ["cover", "ring", "ambush", "room"])   # (the gait by the way it moves against the way it faces: the feet planted)
+			gclip = gg[0]
+			speed = gg[1]
+			if _clip == "fire" and _anim and _anim.is_playing():
+				move = Vector3.ZERO   # (the shot: planted)
+			if _fire <= 0.0 and fire_ok:
 				_fire = (1.0 if weapon == "rifle" else 1.6) * _rng.randf_range(0.85, 1.2) * clampf(float(kw.get("interval", 0.22)) / 0.22, 0.6, 3.0)
 				var muzzle := global_position + up() * 1.35 + (town.global_basis * facing) * 0.7
 				var aim: Vector3 = _foe.global_position + (_foe.up() if _foe.has_method("up") else Vector3.UP) * 0.8 - muzzle
@@ -519,7 +547,9 @@ func _citizen(delta: float) -> void:
 					b.tint = kw["color"]
 				_play("fire", true)
 			elif not (_clip == "fire" and _anim and _anim.is_playing()):
-				_play("gun_idle")
+				_play(gclip)
+				if _anim and TACT.GAIT.has(gclip):
+					_anim.speed_scale = float(gg[2])
 	elif role in ["captain", "warden"] and _off == 3 and (not is_instance_valid(off_ship) or (not (off_ship.get("hire") as Dictionary).is_empty() and off_ship.call("hire_state") != "wait")):
 		_off = 2   # (his ship gone without him: one of the town's people a while yet)
 		off_ship = null
@@ -702,6 +732,49 @@ func board_ride(s: Node3D) -> void:
 		_dl = Vector3.INF   # (where he is by it: taken on his first step)
 
 
+## A pirate off to board the ship `s` (its band's raid: band_mode "roam", meta "band_board"): the crew's walk - round its hull
+## to the ramp's foot, up the ramp, in at its door and a few steps along the deck. Aboard, meta "boarded" goes true (the
+## director frees it then). Called by npc_tactics.planet_step; the walk stops, and it walks back out (disembark), if its
+## band_board meta is taken away.
+func board_pirate(s: Node3D) -> void:
+	if ride == s or not is_instance_valid(s):
+		return
+	if s.has_method("make_interior"):
+		s.call("make_interior")
+	remove_meta("boarded")
+	ride = s
+	process_priority = 4
+	_crew = 1
+	_dl = Vector3.INF
+
+
+## A pirate coming off the ship `s` (the director lands its band): put inside it at its door, it walks down the ramp to the
+## foot and a step past it (the crew's walk of a landing field's pilot, _walk_ramp), then is the planet's again (tactics,
+## its band metas). Meta "disembarking" while on the ramp; "disembarked" true once at the foot.
+func disembark(s: Node3D) -> void:
+	if not is_instance_valid(s):
+		return
+	var par := get_parent()
+	if par and cosmos and cosmos.get("world") and par != cosmos.world and par is CosmosNpcInterior:
+		reparent(cosmos.world, true)
+	ride = null
+	_crew = 0
+	remove_meta("boarded")
+	set_meta("disembarking", true)
+	remove_meta("disembarked")
+	off_ship = s
+	process_priority = 4
+	_off = 1
+	var e := _ramp_ends(s)
+	_off_path = [e[1], e[2], e[3]]
+	_dl = e[0]
+	if is_inside_tree():
+		global_position = s.to_global(_dl)
+	if _anim:
+		_anim.active = true
+	visible = true
+
+
 ## Seated at the consoles (or at the controls of a cabin with no seat).
 func seated() -> bool:
 	return _crew == 4
@@ -734,6 +807,11 @@ func _to_ride(delta: float) -> void:
 	if _crew >= 5:
 		_on_deck(inn, delta)   # (a trespasser aboard: to him, facing him, his arm taken and out down the ramp - or fired on)
 		return
+	if role == "pirate" and _crew == 1 and not has_meta("band_board"):   # (the raid called off before he got there)
+		ride = null
+		_crew = 0
+		process_priority = 0
+		return
 	if _crew == 1:   # (across the field, round its hull, to the foot of its ramp - in its space: carried with its world as it turns)
 		var foot: Vector3 = inn.foot if inn and inn.built else Vector3(0, -float(ride.call("rest_height")), 0)
 		if _dl == Vector3.INF:
@@ -760,6 +838,11 @@ func _to_ride(delta: float) -> void:
 		while not _path.is_empty() and Vector2(_dl.x - _path[0].x, _dl.z - _path[0].z).length() < 0.05:
 			_path.pop_front()
 		if _path.is_empty():
+			if role == "pirate":   # (a few steps in along the deck: aboard - the director frees him now)
+				_crew = 4
+				_play("guard")
+				set_meta("boarded", true)
+				return
 			if _seek != null:   # (in at its door, a trespasser aboard: to him)
 				_crew = 5
 				_seek_t = 0.0
@@ -818,7 +901,9 @@ func _aboard(inn: CosmosNpcInterior) -> void:
 	# (his way: in through the door at the ramp's top, along the middle of the deck - its
 	# doorways all on it - to behind the pilot's seat, round its left side, beside it)
 	_path = [Vector3(0, 0, inn.z_aft - 0.6)]
-	if _seek != null:
+	if role == "pirate":
+		_path.append(Vector3(0, 0, maxf(inn.z_aft - 3.0, inn.z_fore + 1.0)))
+	elif _seek != null:
 		pass   # (to the trespasser from the door: _on_deck)
 	elif inn.pilot_pos == Vector3.INF:
 		_path.append(Vector3(0, 0, inn.z_fore + 1.2))
@@ -1294,10 +1379,32 @@ func _dungeon_fight(delta: float) -> void:
 	elif d < (30.0 if big else 22.0):
 		facing = to.normalized() if d > 0.1 else facing
 		var hit_at := 1.7 * scale_k * (1.5 if role == "minotaur" else 1.0)
+		var tz: Dictionary = TACT.foe_intent(self, delta, me, d)   # (slots round you, cover behind its pillars, a retreat when low)
+		var tmove := Vector3.ZERO
+		if not tz.is_empty() and (d > 3.0 or tz["mode"] in ["retreat", "room"]):
+			var tw: Vector3 = dungeon.global_basis.inverse() * (tz["move"] as Vector3)
+			tmove = Vector3(tw.x, 0.0, tw.z)
+			var g = (get_meta("tac") as Dictionary).get("goal") if tz["mode"] == "melee" and has_meta("tac") else null
+			if g is Vector3:   # (its slot round you in the rock or another room: straight for you - the way through)
+				var gl := dungeon.to_local(g)
+				var me_l := _tl + to
+				if not dungeon.inside(Vector3(gl.x, 1.0, gl.z)) or Vector2i(floori(gl.x / CosmosDungeon.CELL), floori(gl.z / CosmosDungeon.CELL)) != Vector2i(floori(me_l.x / CosmosDungeon.CELL), floori(me_l.z / CosmosDungeon.CELL)):
+					tmove = to
+		if not tz.is_empty() and tz["mode"] in ["retreat", "room"]:
+			facing = tmove.normalized() if tmove.length() > 0.01 else facing
 		if d > hit_at:
-			move = facing
+			var use_t: bool = not tz.is_empty() and (d > 3.0 or tz["mode"] in ["retreat", "room"])
+			move = (tmove.normalized() if tmove.length() > 0.01 else Vector3.ZERO) if use_t else facing
+			if move != Vector3.ZERO and (tz.is_empty() or not tz["mode"] in ["retreat", "room"]) and dungeon.has_method("way_to"):
+				var tgt := _tl + to   # (you in another room: through its doorways to you, not into the wall between)
+				var wp: Vector3 = dungeon.way_to(_tl, tgt)
+				if wp.distance_to(tgt) > 0.5:
+					var wv := Vector3(wp.x - _tl.x, 0.0, wp.z - _tl.z)
+					if wv.length() > 0.1:
+						move = wv.normalized()
+						facing = move
 			speed = 3.9 if demon else (4.4 if role == "minotaur" else (3.6 if role == "guardian" else 3.3))
-			if demon and d > 5.0 and _fire <= 0.0:
+			if demon and d > 5.0 and _fire <= 0.0 and (tz.is_empty() or tz["fire"]):
 				_fire = _rng.randf_range(2.2, 3.2)
 				var muzzle := global_position + up() * 1.6 * scale_k + (dungeon.global_basis * facing) * 0.6 * scale_k
 				var aim: Vector3 = me.global_position + me.up() * 1.0 - muzzle
@@ -1316,6 +1423,13 @@ func _dungeon_fight(delta: float) -> void:
 	elif not busy:
 		_play("guard")
 	_tl += move * speed * delta
+	var gap := dungeon.global_basis.inverse() * TACT.spacing(self, 0.9 * scale_k)   # (a body apart from its packmates)
+	_tl += Vector3(gap.x, 0.0, gap.z)
+	if d < INF:   # (never shoved into you by the pack: a body's width off)
+		var me_l := _tl - move * speed * delta - Vector3(gap.x, 0.0, gap.z) + to
+		var off := Vector3(_tl.x - me_l.x, 0.0, _tl.z - me_l.z)
+		if off.length() < 0.8 * scale_k:
+			_tl += (off.normalized() if off.length() > 0.01 else -to.normalized()) * (0.8 * scale_k - off.length())
 	_tl += dungeon.push(_tl, 0.4 * scale_k)
 	_tl.y = dungeon.floor_top(_tl + Vector3(0, 0.05, 0))   # (up a step at most, like you)
 	global_position = dungeon.to_global(_tl)
@@ -1355,10 +1469,17 @@ func _cave_fight(delta: float) -> void:
 	var busy := _anim != null and _clip in ["jab", "cross", "hook", "hit"] and _anim.is_playing()
 	if d < (30.0 if scale_k > 1.5 else 22.0):
 		facing = to.normalized() if d > 0.1 else facing
+		var tz: Dictionary = TACT.foe_intent(self, delta, me, d)
+		var tmove := Vector3.ZERO
+		if not tz.is_empty() and (d > 3.0 or tz["mode"] in ["retreat", "room"]):
+			tmove = (tz["move"] as Vector3) - u * (tz["move"] as Vector3).dot(u)
+		if not tz.is_empty() and tz["mode"] in ["retreat", "room"] and tmove.length() > 0.01:
+			facing = tmove.normalized()
 		if d > 1.7 * scale_k:
-			move = facing
+			var use_t: bool = not tz.is_empty() and (d > 3.0 or tz["mode"] in ["retreat", "room"])
+			move = (tmove.normalized() if tmove.length() > 0.01 else Vector3.ZERO) if use_t else facing
 			speed = 3.9 if demon else 3.3
-			if demon and d > 5.0 and _fire <= 0.0:
+			if demon and d > 5.0 and _fire <= 0.0 and (tz.is_empty() or tz["fire"]):
 				_fire = _rng.randf_range(2.2, 3.2)
 				var muzzle := global_position + u * 1.6 * scale_k + facing * 0.6 * scale_k
 				var b := CosmosBolt.fire(cosmos, muzzle, me.global_position + me.up() * 1.0 - muzzle, "enemy", 12.0 * (2.0 if scale_k > 1.5 else 1.0))
@@ -1378,6 +1499,13 @@ func _cave_fight(delta: float) -> void:
 	var sh := planet.shape
 	var local := planet.to_local(global_position) + planet.dir_local(move * speed * delta)   # (planet-local: the carved ground's frame)
 	var ul := local.normalized()
+	var gap := planet.dir_local(TACT.spacing(self, 0.9 * scale_k))   # (a body apart from its packmates)
+	local += gap - ul * gap.dot(ul)
+	if d < INF:   # (never shoved into you by the pack: a body's width off)
+		var off := local - planet.to_local(me.global_position)
+		off -= ul * off.dot(ul)
+		if off.length() < 0.8 * scale_k and off.length() > 0.01:
+			local += off.normalized() * (0.8 * scale_k - off.length())
 	for hgt: float in [0.55, 1.5]:   # (its walls: the knees and the head kept out of them, along the ground)
 		var pt: Vector3 = local + ul * hgt * scale_k
 		var mv: Vector3 = sh.push_out(pt, 0.4 * scale_k) - pt
@@ -1515,6 +1643,13 @@ func _walk_ramp(delta: float) -> void:
 		global_basis = Basis.looking_at(off_ship.global_basis * flat.normalized(), off_ship.global_basis.y)
 	_play("run" if _off_hurry else "walk")
 	if not _off_path.is_empty():
+		return
+	if role == "pirate":   # (a pirate off its ship: the planet's frame again)
+		_off = 0
+		off_ship = null
+		process_priority = 0
+		remove_meta("disembarking")
+		set_meta("disembarked", true)
 		return
 	if _off == 1:   # (off it: one of the town's people a while)
 		_off = 2

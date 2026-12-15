@@ -98,7 +98,9 @@ func _life() -> void:
 			c.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
 			creatures.append(c)
 	# Pirate camps nearby: their props, and their guards turned out.
-	for camp in camps_of(pl):
+	var camps := camps_of(pl)
+	for ci in camps.size():
+		var camp: Array = camps[ci]
 		var cp: Vector3 = camp[0]
 		var dist := cp.distance_to(here)
 		if dist < CAMP_NEAR * 3.0 and camp[1] == null:
@@ -106,73 +108,13 @@ func _life() -> void:
 		elif dist > CAMP_NEAR * 4.0 and camp[1] != null:
 			(camp[1] as Node3D).queue_free()
 			camp[1] = null
-		if dist < CAMP_NEAR and int(camp[2]) < 3:
-			# (its guards turn out one a tick - a model each: not all in one frame)
-			for i in [int(camp[2])]:
-				camp[2] = int(camp[2]) + 1
-				var npc := CosmosNpc.new()
-				npc.cosmos = self
-				npc.setup(pl, cp, hash([cp, i]))
-				world.add_child(npc)
-				var u := cp.normalized()
-				var off := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, i * 2.1) * 6.0
-				var d := (cp + off).normalized()
-				npc.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
-				npcs.append(npc)
-		elif dist > CAMP_NEAR * 2.0 and int(camp[2]) > 0:
-			camp[2] = 0   # (out of range: its guards stood down; they come out again)
+		(load("res://scripts/world/life/pirate_director.gd") as GDScript).call("of", self).camp_tick(pl, ci, camp, here)   # (its people out, its bands driven - the PirateDirector)
 
 
-## A pirate camp's props: a tent, crates, a mast with a red light, a glowing fire
-## (no light of its own: a point light is another set of shaders for everything near it).
+## A pirate camp (PirateDirector.build_camp): small - a palisade, tents, a shack, crates, a mast with a red light, a glowing fire
+## (no light of its own: a point light is another set of shaders for everything near it) - and its lord's ship landed.
 func _build_camp(pl: CosmosPlanet, at: Vector3) -> Node3D:
-	var n := Node3D.new()
-	n.name = "PirateCamp"
-	n.add_to_group("cam_solid")
-	n.set_meta("cam_reach", 20.0)
-	pl.add_child(n)   # (on its world: moves with it)
-	var u := at.normalized()
-	var fwd := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
-	n.transform = Transform3D(Basis.looking_at(fwd, u), at)   # (planet-local: its child)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(at)
-	var cloth := CosmosStation._mat(Color(0.45, 0.12, 0.1), 0.0, 0.9)
-	var metal := CosmosStation._mat(Color(0.3, 0.3, 0.32), 0.6, 0.5)
-	var wood := CosmosStation._mat(Color(0.4, 0.3, 0.2), 0.0, 0.9)
-	var tent := MeshInstance3D.new()
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.05
-	tm.bottom_radius = 3.2
-	tm.height = 3.2
-	tm.radial_segments = 6
-	tent.mesh = tm
-	tent.material_override = cloth
-	tent.position = Vector3(4, 1.5, 0)
-	n.add_child(tent)
-	for i in rng.randi_range(4, 8):
-		var crate := MeshInstance3D.new()
-		var s := rng.randf_range(0.7, 1.3)
-		crate.mesh = CosmosStation._box(Vector3(s, s, s))
-		crate.material_override = wood if i % 2 else metal
-		crate.position = Vector3(rng.randf_range(-6, 0), s * 0.45, rng.randf_range(-5, 5))
-		crate.rotation.y = rng.randf() * TAU
-		n.add_child(crate)
-	var mast := MeshInstance3D.new()
-	mast.mesh = CosmosStation._cyl(0.12, 0.12, 8.0, 6)
-	mast.material_override = metal
-	mast.position = Vector3(-3, 4, -4)
-	n.add_child(mast)
-	var lamp := MeshInstance3D.new()
-	lamp.mesh = CosmosStation._sphere(0.35)
-	lamp.material_override = CosmosStation._mat(Color(1, 0.2, 0.1), 0.0, 0.5, Color(1.0, 0.15, 0.08) * 8.0)
-	lamp.position = Vector3(-3, 8.2, -4)
-	n.add_child(lamp)
-	var fire := MeshInstance3D.new()
-	fire.mesh = CosmosStation._sphere(0.6)
-	fire.material_override = CosmosStation._mat(Color(1, 0.5, 0.1), 0.0, 0.5, Color(1.0, 0.45, 0.1) * 5.0)
-	fire.position = Vector3(0, 0.2, 2)
-	n.add_child(fire)
-	return n
+	return (load("res://scripts/world/life/pirate_director.gd") as GDScript).call("build_camp", self, pl, at)
 
 
 ## The thing under the sights (on foot), the point aimed at, and how far.
@@ -320,15 +262,19 @@ func _safe_note() -> void:
 
 ## A foe alive within SAFE_FOE_R m of world point `p`: the dungeons' dead and their master, pirates, a warden turned on
 ## you, a predator.
-func _foe_near(p: Vector3) -> bool:
+func _foe_near(p: Vector3, r := SAFE_FOE_R) -> bool:
 	for n in npcs:
-		if is_instance_valid(n) and not n.dead and n.global_position.distance_to(p) < SAFE_FOE_R:
-			if n.role in ["pirate", "minotaur", "skeleton", "demon", "guardian"] or (n.role == "warden" and n.get("_hostile")):
-				return true
+		if _is_foe(n) and n.global_position.distance_to(p) < r:
+			return true
 	for c in creatures:
-		if is_instance_valid(c) and not c.dead and c.global_position.distance_to(p) < SAFE_FOE_R and str(c.kind.get("temper", "")) == "predator":
+		if is_instance_valid(c) and not c.dead and c.global_position.distance_to(p) < r and str(c.kind.get("temper", "")) == "predator":
 			return true
 	return false
+
+
+## One of the people who'd kill you (alive): the dungeons' dead and their master, pirates, a warden turned on you.
+func _is_foe(n: Variant) -> bool:
+	return is_instance_valid(n) and not n.dead and (n.role in ["pirate", "minotaur", "skeleton", "demon", "guardian"] or (n.role == "warden" and n.get("_hostile")))
 
 
 ## The safe spot near where you went down (world space), or Vector3.INF: the newest from SAFE_BEFORE ms before, on this
@@ -342,17 +288,153 @@ func _safe_spot() -> Vector3:
 		if str(e[1]) != str(w.planet.name) or down_at - int(e[0]) < SAFE_BEFORE:
 			continue
 		var at: Vector3 = w.planet.to_global(e[2] as Vector3)
-		if not _foe_near(at):
+		if at.distance_to(w.global_position) > SAFE_MAX:
+			continue   # (where you stood safe, but too far back: open ground near instead)
+		if not _foe_near(at, SAFE_WAKE_R):
 			w.set_meta("safe_trail", trail.slice(0, i + 1))   # (what came after it: where things went wrong)
 			return at
 	return Vector3.INF
 
 
-## Downed on foot: the ship's drones set you down whole, near where you fell - where you last stood safe (_safe_spot);
-## with none, back at your bed, a town's field or your ship.
+const SAFE_WAKE_R := 60.0     # m: where you wake, no foe this near (out of a pirate's sight - SIGHT 48 m)
+const SAFE_RINGS := [35.0, 60.0, 90.0, 130.0, 180.0, 240.0, 300.0]   # m from where you fell: the open spot's search
+const SAFE_MAX := 300.0      # m: you never wake further than this from where you fell (on open ground)
+
+
+## Open ground near where you went down (world space) - or Vector3.INF: the nearest of a few rings round `at` (the far
+## side from the foes first) that's dry, gentle, outside any town or camp (their cleared ground), not dug, with no foe
+## within SAFE_WAKE_R (with foes all about: the spot furthest from them). Never a town, never further than SAFE_MAX.
+## Downed under the ground at `lp` (planet-local): the nearest cave's or dungeon's mouth (within MOUTH_R), on the
+## ground (global) - or INF.
+func _mouth_over(pl: CosmosPlanet, lp: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var bd := 600.0   # m (MOUTH_R: a deep cave's far end still near its mouth; past it a bed, a town's field)
+	for e in dungeons_of(pl):
+		var dir: Vector3 = e[0]["dir"]
+		var at := dir * (pl.radius + pl.shape.height(dir))
+		var d := at.distance_to(lp)
+		if d < bd:
+			bd = d
+			best = pl.to_global(at)
+	return best
+
+
+func _open_spot_near(pl: CosmosPlanet, at: Vector3) -> Vector3:
+	var d0 := pl.to_local(at).normalized()
+	var away := Vector3.ZERO   # (from the foes near: the side to look first)
+	for n in npcs:
+		if _is_foe(n) and n.global_position.distance_to(at) < 150.0:
+			away += at - n.global_position
+	var t := d0.cross(Vector3.UP if absf(d0.y) < 0.9 else Vector3.RIGHT).normalized()
+	var a0 := 0.0
+	if away.length() > 0.01:
+		var al := (pl.global_basis.inverse() * away).normalized()
+		a0 = atan2(al.dot(d0.cross(t)), al.dot(t))
+	var best := Vector3.INF
+	var best_d := -1.0
+	for r: float in SAFE_RINGS:
+		for k in 12:
+			var ang := a0 + floorf((k + 1) * 0.5) * (1.0 if k % 2 else -1.0) * TAU / 12.0   # (straight away first, then either side)
+			var dir := t.rotated(d0, ang)
+			var d := (d0 * pl.radius + dir * r).normalized()
+			var h := pl.shape.height(d)
+			if pl.shape.sea > 0 and h < 1.0 or pl.shape.cleared(d) or pl.shape.carved_near(d * (pl.radius + h)):
+				continue   # (not the sea, not a town's or a camp's ground, not a cave's mouth)
+			var side := dir.cross(d).normalized()
+			if absf(pl.shape.height((d * pl.radius + side * 4.0).normalized()) - h) > 2.0 or absf(pl.shape.height((d * pl.radius + dir * 4.0).normalized()) - h) > 2.0:
+				continue   # (gentle ground: not a cliff's face)
+			var p := pl.to_global(d * (pl.radius + h + 0.05))
+			if _foe_near(p, SAFE_WAKE_R):
+				var fd := _foe_dist(p)
+				if fd > best_d:   # (foes all about: the spot furthest from them, still near)
+					best_d = fd
+					best = p
+				continue
+			return p
+	return best
+
+
+## The nearest foe's distance from world point `p` (INF: none about).
+func _foe_dist(p: Vector3) -> float:
+	var best := INF
+	for n in npcs:
+		if _is_foe(n):
+			best = minf(best, n.global_position.distance_to(p))
+	return best
+
+
+const ROB_SHARE := 0.25      # of each stack you carry, taken when you fall (a stack of one: that chance of it)
+const ROB_R := 60.0          # m: the foes this near you when you fall share it (ROB_THIEVES at most, the nearest)
+const ROB_THIEVES := 3
+
+
+## You fell on a planet: a share of what you carry (ROB_SHARE of each stack - never a story item, never what's on your
+## toolbar) taken by the foes about you, shared among the nearest (meta "stolen" on each; a pirate's kept on his People
+## record too, so he still has it when you meet him again) - kill them and it drops with their loot (CosmosLoot.
+## contents_for). With no foe near (a fall, a beast), it lies in a pouch where you fell. What was taken: the event log.
+func _robbed() -> void:
+	var w := walker
+	var data: Node = CosmosGame.data
+	if w == null or w.planet == null or w.deck != null or data == null:
+		return
+	var keep := {}
+	for k in ["toolbar_foot"]:
+		var tb = data.get(k)
+		if tb is Array:
+			for id in tb:
+				keep[str(id)] = true
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var taken := {}
+	for id in (data.items as Dictionary).keys():
+		var n := int(data.items[id])
+		if n <= 0 or keep.has(str(id)) or str(Items.info(id).get("kind", "")) == "quest":
+			continue
+		var k := floori(n * ROB_SHARE)
+		if rng.randf() < n * ROB_SHARE - k:
+			k += 1   # (the fraction left by chance: a stack of one goes a quarter of the time)
+		if k > 0 and data.remove_item(id, k):
+			taken[id] = k
+	if taken.is_empty():
+		return
+	var thieves: Array = []
+	for n in npcs:
+		if _is_foe(n) and n.global_position.distance_to(w.global_position) < ROB_R:
+			thieves.append(n)
+	thieves.sort_custom(func(a, b): return a.global_position.distance_squared_to(w.global_position) < b.global_position.distance_squared_to(w.global_position))
+	thieves = thieves.slice(0, ROB_THIEVES)
+	var names: Array = []
+	for id in taken:
+		names.append("%d %s" % [int(taken[id]), Items.display_name(id)])
+	if thieves.is_empty():
+		var loot := CosmosLoot.of(self)
+		loot.drop(w.planet, w.global_position, w.up(), "your dropped gear", taken, 1800.0, 1.25, w.planet)   # (half an hour to come back for it)
+		GameLog.post("You dropped %s where you fell" % ", ".join(names), "bad")
+		return
+	var i := 0
+	for id in taken:   # (the stacks dealt round the thieves)
+		var t: Node = thieves[i % thieves.size()]
+		i += 1
+		var st: Dictionary = t.get_meta("stolen", {})
+		st[id] = int(st.get(id, 0)) + int(taken[id])
+		t.set_meta("stolen", st)
+		var pid := str(t.get_meta("person", ""))
+		if pid != "" and has_node("/root/People"):
+			var rec: Dictionary = People.person(pid)
+			if not rec.is_empty():
+				rec["stolen"] = st.duplicate()
+	var who := str(thieves[0].get("label")) if str(thieves[0].get("label")) != "" else "the foes"
+	GameLog.post("Robbed as you fell: %s - taken by %s%s. %s" % [", ".join(names), who,
+		" and %d more" % (thieves.size() - 1) if thieves.size() > 1 else "",
+		"Kill them to get it back" if thieves.size() > 1 else "Kill the thief to get it back"], "bad")
+
+
+## Downed on foot: the ship's drones set you down whole, near where you fell - where you last stood safe (_safe_spot), or
+## open ground near with no foe about (_open_spot_near); only with neither, back at your bed, a town's field or your ship.
 func walker_downed() -> void:
 	if walker and is_instance_valid(walker):
 		walker.set_meta("downed_ms", Time.get_ticks_msec())
+		_robbed()
 	if hud:
 		hud.flash("Downed! Your ship's drones are bringing you back...", 3.0)
 	get_tree().create_timer(2.5, false).timeout.connect(func():
@@ -365,6 +447,16 @@ func walker_downed() -> void:
 		var near := _safe_spot() if walker.deck == null else Vector3.INF
 		if near != Vector3.INF:   # (where you last stood safe, a little way back)
 			walker.revive(near + (near - pl.global_position).normalized() * 0.3)
+			_shift_origin(true)
+			if hud:
+				hud.flash("Your drones set you down nearby", 2.5)
+			return
+		var from := walker.global_position
+		if walker.deck == null and pl.shape.carved_near(pl.to_local(from)):
+			from = _mouth_over(pl, pl.to_local(from))   # (under the ground - a cave's, a dungeon's: out by its mouth)
+		var open := _open_spot_near(pl, from) if walker.deck == null and from != Vector3.INF else Vector3.INF
+		if open != Vector3.INF:   # (no safe spot behind you: open ground near, away from the foes - never a town)
+			walker.revive(pl.to_global(pl.to_local(open).normalized() * (pl.radius + walker.floor_at(pl.to_local(open)) + 0.05)))
 			_shift_origin(true)
 			if hud:
 				hud.flash("Your drones set you down nearby", 2.5)

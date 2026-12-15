@@ -133,6 +133,8 @@ The left button fires your ship's weapons: the ones fitted on its hardpoints, wh
 
 ::asset char_pirate | And a pirate on foot, as you may meet one at a camp.
 
+**On foot, enemies fight as a group.** Gunmen take cover behind rocks, hulls, walls and rises, duck down, and step out to fire; when you flank them they look for another. Bands spread round their target instead of lining up, and melee fighters close in from several sides. A band that spots you first may lie in ambush, crouched out of sight, and open fire together when you come close or one of them is hit. Under about a third of their health they break off - into a house and its doorway in a town, else to cover or back to their lead - and return once healed; away from the fighting a band's medic kneels by a wounded friend and mends them. Pirates attack townsfolk and travellers too, not only you, while the armed citizens and guards fight back the same way.
+
 ::demo keys attack target slot_1 slot_2 slot_3 | Fire and target.
 
 ## t-monsters | The old monsters | keywords: monsters, lair, bio-signature, Leviathan, Cetus, Charybdis, Skylla, Hydra, Cerberus, Chimera, Echidna, Minotaur, orbs

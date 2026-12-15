@@ -32,7 +32,7 @@ const WAGE := {"bartender": 40, "officer": 60, "guard": 50, "dock": 40, "carrier
 const JOB_NAMES := {"bartender": "bartender", "officer": "harbour officer", "guard": "port guard", "dock": "dock worker",
 	"carrier": "cargo hand", "crew": "crew", "captain": "captain", "navy": "sailor", "": "at home",
 	"farmer": "farmer", "fisher": "fisher", "potter": "potter", "smith": "smith", "weaver": "weaver", "scribe": "scribe",
-	"priest": "priest", "merchant": "merchant", "builder": "builder"}
+	"priest": "priest", "merchant": "merchant", "builder": "builder", "pirate": "pirate"}
 ## A town's trades.
 const TOWN_JOBS := ["farmer", "farmer", "fisher", "potter", "smith", "weaver", "scribe", "priest", "merchant", "builder"]
 const GIVEN := ["Alkmene", "Ariston", "Damon", "Eudora", "Glaukos", "Hermione", "Iason", "Kallias", "Lysandra", "Melitta", "Nikias",
@@ -75,6 +75,7 @@ func reset() -> void:
 		Jobs.drop(Jobs.add(func(): old.clear(), false, "people freed"))   # (only let go: anyone else holding them keeps them whole)
 	remove_meta("docked_idx")
 	remove_meta("own_st")
+	remove_meta("pirate_camps")
 	_known_traders = {}
 	populated = false
 	_rng.seed = 7
@@ -241,6 +242,8 @@ func job_name(p: Dictionary) -> String:
 		return ""
 	if float(p["age"]) < ADULT:
 		return "child"
+	if p["job"] == "pirate":
+		return load("res://scripts/sim/pirate_empire.gd").rank_name(p)   # (lord of the world, captain, raider)
 	return str(JOB_NAMES.get(p["job"], p["job"]))
 
 
@@ -365,6 +368,11 @@ func _process(delta: float) -> void:
 		_at[p["id"]] = Galaxy.time
 		_live(p, dt)
 	_cursor = end
+	var pt: float = float(get_meta("pirates_t", 0.0)) + delta
+	if pt > 15.0 and has_meta("pirate_camps"):
+		load("res://scripts/sim/pirate_empire.gd").tick_world(pt)   # (the camps out of your sight raid by the numbers)
+		pt = 0.0
+	set_meta("pirates_t", pt)
 
 
 func _live(p: Dictionary, dt: float) -> void:
@@ -377,6 +385,8 @@ func _live(p: Dictionary, dt: float) -> void:
 		return
 	if float(p["age"]) < ADULT:
 		return
+	if p["job"] == "pirate":
+		return   # (the Sea Peoples' own: their camp's ways - PirateEmpire - not a wage, a partner or a berth)
 	p["money"] = int(p["money"]) + int(float(WAGE.get(p["job"], 0)) * dt / DAY) - int(12.0 * dt / DAY)
 	var mates := _group(_key(p))
 	# Friends: of the people they work and live with.
@@ -517,6 +527,8 @@ func _die(p: Dictionary, why: String) -> void:
 		var q: Dictionary = persons.get(par, {})
 		if not q.is_empty() and q["alive"]:
 			_log(q, "Lost a child, %s" % full_name(p))
+	if p["job"] == "pirate":
+		load("res://scripts/sim/pirate_empire.gd").fell(p, why)   # (the camp's places filled, its lord's death felt)
 	if p["job"] == "captain":   # (the ship to its first mate - or laid up)
 		var crew := crew_of(str(p["at"]))
 		crew.erase(p["id"])
@@ -653,6 +665,8 @@ func story(id: String) -> Array:
 		return []
 	var lines: Array = []
 	var place := ""
+	if p["job"] == "pirate":
+		return load("res://scripts/sim/pirate_empire.gd").story_lines(p)
 	if p["job"] in ["crew", "captain"]:
 		var r: Dictionary = Galaxy.traders.get(str(p["at"]), {})
 		if not r.is_empty():
@@ -697,7 +711,8 @@ func story(id: String) -> Array:
 # --- Saved -------------------------------------------------------------------------------
 
 func get_save_data() -> Dictionary:
-	return {"next": _next, "persons": persons, "fleets": _fleet_size, "populated": populated, "start": _start_n}
+	return {"next": _next, "persons": persons, "fleets": _fleet_size, "populated": populated, "start": _start_n,
+		"camps": get_meta("pirate_camps", {})}
 
 
 func load_save_data(d: Dictionary) -> void:
@@ -709,6 +724,8 @@ func load_save_data(d: Dictionary) -> void:
 	_next = int(d.get("next", persons.size() + 1))
 	_fleet_size = d.get("fleets", {})
 	_start_n = int(d.get("start", persons.size()))
+	if d.get("camps") is Dictionary:   # (the pirates' camps: a save from before them has none - made when you first near one)
+		set_meta("pirate_camps", d["camps"])
 	for id in persons:   # (JSON: numbers come back as floats; lists as untyped arrays)
 		var p: Dictionary = persons[id]
 		for k in ["kids", "parents", "friends", "log"]:

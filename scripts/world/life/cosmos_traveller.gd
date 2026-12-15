@@ -151,7 +151,7 @@ func _think(delta: float) -> void:
 	var move := Vector3.ZERO
 	var spd := speed
 	var clip := ""
-	var busy := _anim != null and _clip in ["hit", "fire", "cross"] and _anim.is_playing()
+	var busy := _anim != null and _clip in ["hit", "gun_hit", "fire", "cross"] and _anim.is_playing()
 	if threat:
 		var to := threat.global_position - global_position
 		var flat := to - u * to.dot(u)

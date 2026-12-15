@@ -28,6 +28,7 @@ static func step(cam: Camera3D, w: Node3D, pitch: float, delta: float) -> void:
 	var k := float(w.get_meta("gun_k", 0.0)) if w.get("arms") != null and not (w.has_method("melee") and w.melee()) else 1.0
 	var show := kind != "" and k > 0.02 and pitch > DOWN and not bool(w.get("swimming")) and not bool(w.get("diving"))
 	holder.visible = show
+	_body_gun(w, not show)   # (the body's own shrunk away while the copy shows: one weapon in view, never two)
 	if not show:
 		return
 	var arms: Object = w.get("arms")
@@ -48,6 +49,26 @@ static func off(cam: Camera3D) -> void:
 	var holder := cam.get_node_or_null("FPGun") as Node3D
 	if holder:
 		holder.visible = false
+	var w = cam.get("walker")
+	if w != null and is_instance_valid(w):
+		_body_gun(w, true)
+
+
+## The body's own weapon (its "gun" bone - the rifle's bones and the other weapons' pieces ride it) shown, or shrunk
+## to nothing (like the head through your eyes); a pose scale - the clips never key it.
+static func _body_gun(w: Node3D, on: bool) -> void:
+	var got = w.get_meta("fp_gun_sk") if w.has_meta("fp_gun_sk") else null   # (found once, again after it's remade)
+	if got == null or not is_instance_valid(got) or not w.is_ancestor_of(got):
+		got = w.find_child("Skeleton3D", true, false)
+		if got == null:
+			return
+		w.set_meta("fp_gun_sk", got)
+	var sk: Skeleton3D = got
+	var b := sk.find_bone("gun")
+	if b >= 0:
+		var s := Vector3.ONE if on else Vector3.ONE * 0.001
+		if sk.get_bone_pose_scale(b) != s:
+			sk.set_bone_pose_scale(b, s)
 
 
 ## The weapon in hand: "rifle" (the gear merged into the body), another weapon's kind (EquipmentLook's), or "".

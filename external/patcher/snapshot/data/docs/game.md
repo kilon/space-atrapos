@@ -378,6 +378,8 @@ Game.Universe.Empires
 ## empire-looks | The empires' stations | keywords: Mycenae, Ionia, Cyclades, Sea Peoples, empire style
 Each empire builds in its own way, and the stations show it. **Mycenae** raises a citadel of great stone blocks round a beehive dome, with gold rosette shields on its arms. **Ionia** builds an armillary: a slim marble ring, a lapis dome with gold rings turned round it, and arms ending in volutes. The **Cyclades**, the oldest seafarers of the Aegean, build a spiral of white marble winding out from a dome with a marble figure on it, and favour white marble and black obsidian, folded-arm figurines, spirals and longboats. The **Sea Peoples**, the pirates, have a broken ring of dark iron with bone spikes and a skull.
 
+**Pirate camps.** On many worlds the Sea Peoples keep small camps on dry, gentle ground away from the towns: a palisade with a gate, a few tents and a shack, crates, a mast with a red lamp, a fire, and their lord's ship set down in the middle, legs out and ramp down. Every pirate in a camp is a person with a name, a rank (the camp's **lord**, its **captains**, its **raiders**), a ship, a count of kills, a price on their head and a story you can ask about. When one falls a raider steps into the captain's place and a captain into the lord's; a lord's death shakes the camp, and raids won make a camp richer, larger and its system more dangerous. Groups of three to five set out from the camp to hunt travellers, townsfolk at the edges and you, and go home again; far from your eyes the same raids are settled by the numbers.
+
 ::asset station emp=mycenae | A Mycenaean station.
 
 ::asset station emp=ionia | An Ionian station.

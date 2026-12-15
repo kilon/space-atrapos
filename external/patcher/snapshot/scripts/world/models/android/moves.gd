@@ -280,8 +280,20 @@ func walk(n: int, o: Dictionary = {}) -> Array:
 			p["twist"] = 4.0 * c
 			var g: Array = p["gun"]
 			var g1: Vector3 = g[1]
-			p["gun"] = [g[0], Vector3(g1.x, g1.y, g1.z + 0.01 * cos(2 * TAU * u)), g[2], g[3], g[4]]
+			p["gun"] = [g[0], Vector3(g1.x, g1.y, g1.z + float(o.get("gbob", 0.01)) * cos(2 * TAU * u)), g[2], g[3], g[4]]
+		if o.has("aim"):   # (walking with the rifle at the shoulder: the chest steadied on the sights, knees soft)
+			var pv: Vector3 = p["pelvis"]
+			p["pelvis"] = Vector3(pv.x * 0.6, pv.y, pv.z + float(o.get("pz", 0.0)))
+			p["pyaw"] = float(o.get("pyaw0", 0.0)) - 3.0 * c
+			p["twist"] = float(o.get("twist0", 0.0)) + 2.5 * c   # (the hips swing, the chest hardly: the muzzle steady)
+			p["proll"] = 1.5 * s2
+			p["lean"] = float(o.get("lean", 6.0))
+			p["hpitch"] = float(o.get("hpitch", 3.0))
+			p["kneeL"] = Vector3(0.12, 1.0, 0.1)
+			p["kneeR"] = Vector3(-0.12, 1.0, 0.1)
 		out.append(full(p))
+	if o.get("reverse", false):   # (backwards: the same steps played back - the toes down first, the heel after)
+		out.reverse()
 	return out
 
 
@@ -324,6 +336,58 @@ func run(n: int, o: Dictionary = {}) -> Array:
 			var g: Array = p["gun"]
 			var g1: Vector3 = g[1]
 			p["gun"] = [g[0], Vector3(g1.x, g1.y, g1.z + 0.018 * cos(2 * TAU * u)), g[2], g[3], g[4]]
+		out.append(full(p))
+	return out
+
+
+## A side-step with the rifle up (`sgn` 1: to its left, -1: to its right), `n` frames a cycle, `D` m a cycle: step and close -
+## the leading foot steps out (a lift, the toes first), the weight follows, the trailing foot closes up to it - never
+## crossing; the hips dip as the stance widens and sway over the foot that bears the weight, the chest kept on the sights.
+func strafe(n: int, sgn: float, aim: Dictionary, D := 0.5) -> Array:
+	var lead_w := 0.40     # (the cycle's share each foot is in the air)
+	var narrow := 0.17     # m between the ankles when closed up
+	var raw := []          # [lead, trail] along the way it goes, the root's frame, before centring
+	var mid := 0.0
+	for i in n:
+		var u := i / float(n)
+		var sl := clampf(u / lead_w, 0.0, 1.0)
+		var st := clampf((u - 0.5) / lead_w, 0.0, 1.0)
+		var lead := D * (sl * sl * (3.0 - 2.0 * sl)) - D * u
+		var trail := D * (st * st * (3.0 - 2.0 * st)) - D * u
+		raw.append([lead, trail, sl, st])
+		mid += (lead + trail) * 0.5
+	mid /= n
+	var out := []
+	var lk := "footL" if sgn > 0.0 else "footR"
+	var tk := "footR" if sgn > 0.0 else "footL"
+	for i in n:
+		var r: Array = raw[i]
+		var lead: float = r[0] - mid + narrow * 0.5
+		var trail: float = r[1] - mid - narrow * 0.5
+		var gap := lead - trail - narrow   # (0 closed up .. D wide)
+		var sl: float = r[2]
+		var st: float = r[3]
+		var lift_l := 0.075 * sin(PI * sl) if sl > 0.0 and sl < 1.0 else 0.0
+		var lift_t := 0.06 * sin(PI * st) if st > 0.0 and st < 1.0 else 0.0
+		var w_lead := 0.5
+		if sl > 0.0 and sl < 1.0:
+			w_lead = 0.15 + 0.35 * sl   # (in the air: the weight on the trailing foot, moving over)
+		elif st > 0.0 and st < 1.0:
+			w_lead = 0.85 - 0.35 * st   # (the trailing foot up: all on the leading one)
+		elif sl >= 1.0 and st <= 0.0:
+			w_lead = 0.7
+		var hip_x := lerpf(trail, lead, w_lead) * 0.35   # (the hips over the foot that bears)
+		var p := P(aim, {
+			"pelvis": Vector3(sgn * hip_x, 0.0, -0.085 - 0.07 * gap / D + 0.012 * (lift_l + lift_t) / 0.075),
+			"pyaw": -12.0, "twist": 2.0, "proll": sgn * 4.0 * (w_lead - 0.5), "lean": 8.0, "hpitch": 3.0,
+			lk: ["w", Vector3(sgn * lead, 0.04, lift_l)], tk: ["w", Vector3(sgn * trail, -0.05, lift_t)],
+			"fpitch" + lk.right(1): 16.0 * sin(PI * sl) if sl < 1.0 else 0.0,
+			"fpitch" + tk.right(1): 12.0 * sin(PI * st) if st < 1.0 and st > 0.0 else 0.0,
+			"fyawL": 10.0, "fyawR": 22.0,
+			"kneeL": Vector3(0.35, 1.0, 0.0), "kneeR": Vector3(-0.35, 1.0, 0.0)})
+		var g: Array = p["gun"]
+		var g1: Vector3 = g[1]
+		p["gun"] = [g[0], Vector3(g1.x, g1.y, g1.z + 0.004 * sin(4.0 * PI * i / n)), g[2], g[3], g[4]]
 		out.append(full(p))
 	return out
 
@@ -938,6 +1002,17 @@ func cast_summon() -> Array:
 	return K([[0, G], [6, kneel], [9, kneel], [12, pulse, "o"], [17, kneel], [19, kneel], [24, G, "o"]])
 
 
+## Tactics: kneeling by a wounded ally, a hand held out over them, pulsing (the medic's heal).
+func heal_() -> Array:
+	var kneel := P(G, {"pelvis": Vector3(0.0, 0.06, -0.50), "pyaw": -16.0, "lean": 30.0, "hpitch": 8.0,
+			"footL": ["w", Vector3(0.12, 0.30, 0)], "fyawL": -5.0, "kneeL": Vector3(0.2, 1.0, 0.0),
+			"footR": ["w", Vector3(-0.13, -0.34, 0.10)], "fpitchR": 75.0, "fyawR": 5.0, "kneeR": Vector3(-0.1, 1.0, -0.5),
+			"handR": ["w", Vector3(-0.12, 0.52, 0.10)], "gripR": 0.0, "wristR": -70.0, "elbowR": Vector3(-1.0, -0.2, 0.2),
+			"handL": ["c", Vector3(0.20, 0.26, -0.44)], "gripL": 1.0})
+	var pulse := P(kneel, {"pelvis": Vector3(0.0, 0.06, -0.47), "lean": 26.0, "hpitch": -6.0, "handR": ["w", Vector3(-0.12, 0.52, 0.16)]})
+	return K([[0, kneel], [10, pulse, "io"], [20, kneel, "io"], [24, kneel]])
+
+
 # ------------------------------------------------------------------ taking it
 
 func hit_() -> Array:
@@ -955,6 +1030,11 @@ func block() -> Array:
 
 
 func ko(guard = null) -> Array:
+	return K(ko_keys(guard))
+
+
+## ko()'s key poses ([frame, pose, ease]...): the reel, the fall, flat out, the settle.
+func ko_keys(guard = null) -> Array:
 	if guard == null:
 		guard = G
 	var reel := P(guard, {"pelvis": Vector3(0.0, -0.14, -0.10), "pyaw": -20.0, "lean": -28.0, "hpitch": -22.0,
@@ -972,7 +1052,7 @@ func ko(guard = null) -> Array:
 			"handL": ["c", Vector3(0.50, -0.02, -0.20)], "handR": ["c", Vector3(-0.46, -0.02, -0.32)], "elbowL": Vector3(1, -0.2, 0),
 			"elbowR": Vector3(-1, -0.2, 0), "gripL": 0.3, "gripR": 0.3, "gun": null})
 	var settle := P(flat, {"pelvis": Vector3(0.0, -0.80, -0.80), "footL": ["p", Vector3(0.14, 0.08, -0.84)]})
-	return K([[0, guard], [4, reel, "snap"], [8, fall_, "i"], [12, flat, "i"], [14, settle, "o"], [17, flat], [20, flat]])
+	return [[0, guard], [4, reel, "snap"], [8, fall_, "i"], [12, flat, "i"], [14, settle, "o"], [17, flat], [20, flat]]
 
 
 ## Asleep on his back (a bed's, a bunk's - the ships' crews': ShipCrew), laid out flat - his pelvis over the root (on
@@ -1557,6 +1637,63 @@ func draw_clips(skin: String) -> Dictionary:
 	return {"draw": {"poses": draw, "gun": true}, "holster": {"poses": holster, "gun": true}}
 
 
+## The rifle at low ready (running, closing in: both hands on it, the stock under the arm, the muzzle down ahead).
+const READY := ["c", Vector3(-0.16, 0.30, -0.31), Vector3(0.12, 1.0, -0.55), Vector3(0.0, 0.48, 0.88), "both"]
+
+
+## A horizontal butt-stroke (in close, from the aim): the rifle drawn back to the right hip with the hips coiled, then
+## the hips and chest uncoil and the right hand drives the butt round at the head (the muzzle swinging back past the
+## left shoulder), a step in with the left foot; the recovery back to the aim. "hit" frame 8.
+func gun_butt(aim: Dictionary) -> Array:
+	var wind := P(aim, {"gun": ["c", Vector3(-0.26, 0.10, -0.30), Vector3(0.30, 0.90, 0.30), Vector3(-0.10, -0.30, 0.95), "both"],
+			"pelvis": Vector3(0.0, -0.04, -0.10), "pyaw": -40.0, "twist": -22.0, "lean": 5.0, "hpitch": 4.0,
+			"footR": ["w", Vector3(-0.15, -0.22, 0)], "fyawR": 38.0, "kneeL": Vector3(0.3, 1.0, 0.0), "kneeR": Vector3(-0.3, 1.0, 0.0)})
+	var strike := P(aim, {"gun": ["c", Vector3(-0.05, 0.50, -0.05), Vector3(0.55, -0.80, 0.25), Vector3(-0.15, 0.20, 0.97), "both"],
+			"pelvis": Vector3(0.02, 0.10, -0.12), "pyaw": -4.0, "twist": 24.0, "lean": 13.0, "hpitch": 0.0,
+			"footL": ["w", Vector3(0.13, 0.36, 0)], "fyawL": -4.0, "footR": ["w", Vector3(-0.15, -0.20, 0)], "fyawR": 34.0,
+			"fpitchR": 12.0, "kneeL": Vector3(0.3, 1.0, 0.0), "kneeR": Vector3(-0.3, 1.0, 0.0)})
+	var follow := P(strike, {"gun": ["c", Vector3(0.02, 0.44, -0.10), Vector3(0.70, -0.68, 0.18), Vector3(-0.10, 0.15, 0.98), "both"],
+			"twist": 30.0, "pyaw": 2.0, "lean": 12.0})
+	return K([[0, aim], [5, wind, "o"], [8, strike, "i"], [10, strike], [13, follow, "o"], [22, aim, "io"]])
+
+
+## A front kick with the rifle held at low ready (a shove off: the right knee up, the heel driven out at the belly, the
+## chest back over the standing leg), then the foot down and the aim again. "hit" frame 6.
+func gun_kick(aim: Dictionary) -> Array:
+	var chamber := P(aim, {"gun": READY, "pelvis": Vector3(0.02, 0.05, -0.05), "pyaw": -10.0, "twist": 6.0, "ppitch": -12.0, "lean": 10.0,
+			"footL": ["w", Vector3(0.10, 0.04, 0)], "fyawL": 6.0,
+			"footR": ["p", Vector3(-0.03, 0.11, -0.535)], "kneeR": Vector3(0.0, 1.0, 0.8), "fpitchR": 40.0})
+	var hit := P(chamber, {"pelvis": Vector3(0.02, 0.10, -0.04), "pyaw": 2.0, "ppitch": -24.0, "lean": 6.0,
+			"footR": ["p", Vector3(-0.02, 0.74, -0.40)], "kneeR": Vector3(0.0, 0.6, 1.0), "fpitchR": -50.0})
+	var back := P(hit, {"ppitch": -18.0, "lean": 8.0, "footR": ["p", Vector3(-0.03, 0.48, -0.50)], "kneeR": Vector3(0.0, 0.8, 1.0),
+			"fpitchR": -10.0})
+	return K([[0, aim], [4, chamber], [6, hit, "i"], [8, hit], [9, back], [11, chamber], [17, aim, "o"]])
+
+
+## Hit with the rifle in hand: the shoulders knocked back and round, the rifle pulled in to the chest (both hands kept
+## on it), a half step back - then the sights again.
+func gun_hit(aim: Dictionary) -> Array:
+	var back := P(aim, {"gun": ["c", Vector3(-0.20, 0.18, -0.38), Vector3(0.35, 0.80, -0.45), Vector3(0.0, 0.49, 0.87), "both"],
+			"pelvis": Vector3(0.02, -0.10, -0.12), "pyaw": -38.0, "twist": -14.0, "lean": -16.0, "hpitch": -14.0, "htilt": 9.0,
+			"footL": ["w", Vector3(0.12, 0.08, 0)], "fpitchL": -12.0})
+	return K([[0, aim], [2, back, "snap"], [5, back], [12, aim, "o"]])
+
+
+## Shot down with the rifle in hand: the reel (the left hand lets go, the muzzle drops), the fall (the right hand lets go:
+## the rifle tumbles free), flat out - the rifle on its side on the ground by him.
+func gun_ko(aim: Dictionary) -> Array:
+	var keys := ko_keys(aim)
+	var guns := [null,
+		["c", Vector3(-0.30, 0.10, -0.45), Vector3(0.20, 0.60, -0.80), Vector3(0.0, 0.80, 0.60), "right"],
+		["w", Vector3(-0.45, 0.25, 0.45), Vector3(0.70, 0.50, -0.50), Vector3(0.30, 0.40, 0.86), "none"],
+		["w", Vector3(-0.50, 0.32, 0.035), Vector3(0.92, 0.39, 0.0), Vector3(-0.39, 0.92, 0.0), "none"]]
+	for i in keys.size():
+		var g = guns[mini(i, 3)]
+		if g != null:
+			keys[i] = [keys[i][0], P(keys[i][1], {"gun": g}), keys[i][2] if keys[i].size() > 2 else "io"]
+	return K(keys)
+
+
 func gun_clips(skin: String) -> Dictionary:
 	var g: Dictionary = GUNS.get(skin, GUNS["automaton"])
 	var idle := full(g["idle"])
@@ -1566,10 +1703,24 @@ func gun_clips(skin: String) -> Dictionary:
 	var g2: Vector3 = ga[2]
 	var rec := P(aim, {"gun": [ga[0], Vector3(g1.x, g1.y - 0.045, g1.z + 0.008), Vector3(g2.x, g2.y, 0.07), ga[3], ga[4]],
 			"lean": aim["lean"] - 3})
+	var low := P(idle, {"pelvis": Vector3(0.0, -0.02, -0.34), "lean": 14.0, "hpitch": -6.0,
+			"footL": ["w", Vector3(0.10, 0.10, 0)], "footR": ["w", Vector3(-0.11, -0.10, 0.02)]})   # (tactics: crouched behind cover, the gun up)
 	return {
+		"gun_crouch": {"poses": breathe(low, 24, {"arms": 0.0}), "loop": true, "gun": true},
 		"gun_idle": {"poses": breathe(idle, 24, {"arms": 0.0}), "loop": true, "gun": true},
 		"gun_walk": {"poses": walk(30, {"gun": g["idle"]}), "loop": true, "gun": true},
-		"gun_run": {"poses": run(24, {"gun": g["idle"]}), "loop": true, "gun": true},
+		"gun_run": {"poses": run(24, {"gun": {"gun": READY}}), "loop": true, "gun": true},
+		"gun_aim": {"poses": breathe(aim, 24, {"arms": 0.0, "amp": 0.004}), "loop": true, "gun": true},
+		"gun_advance": {"poses": walk(26, {"gun": aim, "aim": true, "L": 0.70, "pz": -0.06, "pyaw0": -12.0, "twist0": 2.0,
+				"lean": 7.0, "gbob": 0.003}), "loop": true, "gun": true},
+		"gun_back": {"poses": walk(28, {"gun": aim, "aim": true, "L": 0.50, "pz": -0.05, "pyaw0": -12.0, "twist0": 2.0,
+				"lean": 3.0, "gbob": 0.003, "reverse": true}), "loop": true, "gun": true},
+		"gun_strafe_l": {"poses": strafe(16, 1.0, aim), "loop": true, "gun": true},
+		"gun_strafe_r": {"poses": strafe(16, -1.0, aim), "loop": true, "gun": true},
+		"gun_butt": {"poses": gun_butt(aim), "gun": true, "marks": {"hit": 8}},
+		"gun_kick": {"poses": gun_kick(aim), "gun": true, "marks": {"hit": 6}},
+		"gun_hit": {"poses": gun_hit(aim), "gun": true},
+		"gun_ko": {"poses": gun_ko(aim), "gun": true},
 		"raise": {"poses": K([[0, idle], [6, aim, "o"]]), "gun": true},
 		"fire": {"poses": K([[0, aim], [1, rec, "l"], [2, rec], [5, aim, "o"]]), "gun": true, "marks": {"hit": 0}},
 	}
@@ -1585,6 +1736,9 @@ func clips(skin := "automaton") -> Dictionary:
 	var c := {
 		"idle": {"poses": breathe(idle_base, 24), "loop": true},
 		"guard": {"poses": bounce(GUARD, 16), "loop": true},
+		"crouch": {"poses": breathe(P(idle_base, {"pelvis": Vector3(0.0, -0.02, -0.34), "lean": 18.0, "hpitch": -8.0,
+				"footL": ["w", Vector3(0.10, 0.10, 0)], "footR": ["w", Vector3(-0.11, -0.10, 0.02)]}), 24), "loop": true},
+		"heal": {"poses": heal_(), "loop": true},
 		"walk": {"poses": walk(30, walk_o), "loop": true},
 		"run": {"poses": run(24), "loop": true},
 		"jab": {"poses": jab(), "marks": {"hit": 3}},
@@ -1638,8 +1792,6 @@ func clips(skin := "automaton") -> Dictionary:
 			"side": {"poses": side(), "marks": {"hit": 7}},
 			"sweep": {"poses": sweep(), "marks": {"hit": 8}},
 		}, true)
-		c.erase("idle")
-		c.erase("run")
 	else:
 		c["side"] = {"poses": side(), "marks": {"hit": 7}}
 	if skin == "minotaur":
@@ -1655,8 +1807,6 @@ func clips(skin := "automaton") -> Dictionary:
 	if STOW.has(skin):
 		stow(c, skin)
 		c.merge(draw_clips(skin), true)
-	if skin == "pirate":
-		c.erase("gun_run")
 	for name in c:
 		var cl: Dictionary = c[name]
 		if not cl.has("loop"):

@@ -98,7 +98,7 @@ func drop_for(body: Node3D) -> Dictionary:
 	var side := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized()
 	at += side * 0.5
 	var g = body.get("goods")
-	var big: bool = body.has_meta("goods") or (g is Dictionary and not (g as Dictionary).is_empty())
+	var big: bool = body.has_meta("goods") or (g is Dictionary and not (g as Dictionary).is_empty()) or not (body.get_meta("stolen", {}) as Dictionary).is_empty()
 	return drop(parent, at, up, title_of(body), contents_for(body, _rng), LAST, 1.6 if big else 1.25, pl)
 
 
@@ -244,6 +244,14 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 	if carried is Dictionary:
 		for id in carried:
 			add.call(str(id), int(carried[id]))
+	var stolen = body.get_meta("stolen", {})   # (what it took off you when you fell - yours again, with its own loot)
+	if stolen is Dictionary and not (stolen as Dictionary).is_empty():
+		for id in stolen:
+			add.call(str(id), int(stolen[id]))
+		body.set_meta("stolen", {})
+		var pid := str(body.get_meta("person", ""))
+		if pid != "" and Engine.get_main_loop().root.has_node("People"):
+			(People.person(pid) as Dictionary).erase("stolen")
 	if body is CosmosCreature:
 		var k: Dictionary = (body as CosmosCreature).kind
 		var size := float(k.get("size", 1.0)) * float(k.get("scale", 1.0))

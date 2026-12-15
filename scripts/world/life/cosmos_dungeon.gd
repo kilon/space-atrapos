@@ -288,6 +288,43 @@ func indoors(_p: Vector3) -> bool:
 	return true
 
 
+## The way from local `from` to local `to` through its rooms (its dead coming for you from another room): where to
+## head now - the doorway of this room on the way (its rooms are a tree: one way between any two), past it down the
+## corridor to the next room's middle; `to` itself in the same room (or the Labyrinth: the Minotaur's own way).
+func way_to(from: Vector3, to: Vector3) -> Vector3:
+	if maze:
+		return to
+	if not has_meta("route_L"):   # (its plan: the rooms' cells and the tree's links - laid out once, kept)
+		set_meta("route_L", layout(int(site.get("seed", 0))))
+	var L: Dictionary = get_meta("route_L")
+	var rects: Dictionary = L["rects"]
+	var a := Vector2i(floori(from.x / CELL), floori(from.z / CELL))
+	var b := Vector2i(floori(to.x / CELL), floori(to.z / CELL))
+	if a == b or not rects.has(a) or not rects.has(b):
+		return to
+	var par: Dictionary = L["parent"]
+	var up_b: Array = [b]   # (b's line back to the entrance)
+	while par.has(up_b[-1]):
+		up_b.append(par[up_b[-1]])
+	var nxt: Vector2i = par.get(a, a)   # (up towards the entrance - unless b is down this room's branch)
+	var i := up_b.find(a)
+	if i > 0:
+		nxt = up_b[i - 1]
+	if nxt == a:
+		return to
+	var r: Rect2 = rects[a]
+	var ca := r.get_center()
+	var dn := Vector2(nxt - a)
+	if r.grow(0.3).has_point(Vector2(from.x, from.z)):   # (in the room: to its doorway on that side, a step past it)
+		var edge := ca + dn * (absf(dn.x) * r.size.x + absf(dn.y) * r.size.y) * 0.5 + dn * 1.5
+		return Vector3(edge.x, from.y, edge.y)
+	var rel := Vector2(from.x, from.z) - ca
+	if rel.dot(dn) > 0.0 and absf(rel.dot(Vector2(dn.y, -dn.x))) < 1.5:   # (in that corridor: along it to the next room)
+		var cn: Vector2 = (rects[nxt] as Rect2).get_center()
+		return Vector3(cn.x, from.y, cn.y)
+	return Vector3(ca.x, from.y, ca.y)   # (in another corridor off this room: back into it first)
+
+
 ## Whether local `p` is in its rooms, its corridors or its doorway (in its ground: under its roof).
 func inside(p: Vector3) -> bool:
 	if p.y < -1.0 or p.y > (MAZE_H if maze else H) + 0.5:

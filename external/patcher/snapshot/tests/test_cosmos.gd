@@ -526,7 +526,7 @@ func test_plants_grow_on_the_ground() -> void:
 	var plants := 0
 	for mi in pl.get_children():
 		for mm in mi.get_children():
-			if mm is MultiMeshInstance3D and mm.material_override and (mm.material_override as ShaderMaterial).shader.resource_path.ends_with("flora.gdshader"):
+			if mm is MultiMeshInstance3D and mm.material_override is ShaderMaterial and (mm.material_override as ShaderMaterial).shader and (mm.material_override as ShaderMaterial).shader.resource_path.ends_with("flora.gdshader"):
 				plants += (mm as MultiMeshInstance3D).multimesh.instance_count
 	check(plants > 100, "the ground round you is planted (%d plants)" % plants)
 	# The same design every time (seeded).
@@ -794,28 +794,51 @@ func test_pirate_camps_fight_back() -> void:
 	var cp: Vector3 = camps[0][0]
 	var d := cp.normalized()
 	var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
-	var at := (cp + t * 30.0).normalized()
+	# (from the ramp's side: the camp's landed ship stands between you and the camp from the other)
+	var at := (cp - t * 30.0).normalized()
 	w.global_position = pl.to_global(at * (pl.radius + w.floor_at(at * pl.radius) + 0.05))
 	for k in 3:
 		c._life()
+	w.global_position = pl.to_global(at * (pl.radius + w.floor_at(at * pl.radius) + 0.05))   # (on the camp's levelled ground, made
+	# with the camp: the walker's own frame - which keeps it on the ground - isn't run here)
 	check(c.npcs.size() == 3, "its guards turn out (%d)" % c.npcs.size())
 	check(camps[0][1] != null, "the camp itself: tent, crates, mast")
 	w.shield = 0.0   # (the blows on the hull, not the shield)
 	var hp0 := w.hp
-	for k in 300:
+	for k in 600:   # (20 s: they take cover first, then step out to fire)
 		for n in c.npcs:
 			n._process(1.0 / 30.0)
 		for b in c.world.get_children():
 			if b is CosmosBolt:
 				b._process(1.0 / 30.0)
 	check(w.hp < hp0, "they shoot at you (%.0f -> %.0f)" % [hp0, w.hp])
-	# Downed: back at the ship, whole.
+	# Downed: back on its feet, whole - close by, on open ground out of the pirates' sight (never a town, nor the camp).
+	var fell := pl.to_local(w.global_position)   # (the planet's frame: setting you down shifts the world's origin)
+	var data: Node = CosmosGame.data
+	data.add_item("game_meat", 8)
+	var meat0: int = data.count("game_meat")
 	w.hurt(500.0)
 	check(w.downed, "downed")
 	c.walker_downed()
 	await tree.create_timer(2.8).timeout
 	check(not w.downed and w.hp == CosmosWalker.MAX_HP, "back on its feet, whole")
-	check(w.global_position.distance_to(c.ship.interior.to_global(c.ship.interior.ramp_foot())) < 6.0, "by the foot of the ship's ramp")
+	var woke := pl.to_local(w.global_position).distance_to(fell)
+	check(woke > 20.0 and woke < 400.0, "set down close by (%.0f m from where it fell)" % woke)
+	var wd := pl.to_local(w.global_position).normalized()
+	check(not pl.shape.cleared(wd), "on open ground - no town's, no camp's")
+	check(not c._foe_near(w.global_position, 48.0), "no pirate in sight of it")
+	# Robbed as it fell: a share of what it carried taken by the pirates about it - won back by killing them.
+	check(data.count("game_meat") < meat0, "a share of its meat taken (%d of %d left)" % [data.count("game_meat"), meat0])
+	var thief: Node = null
+	for n in c.npcs:
+		if is_instance_valid(n) and int((n.get_meta("stolen", {}) as Dictionary).get("game_meat", 0)) > 0:
+			thief = n
+	check(thief != null, "a pirate carries it off")
+	if thief:
+		var took: int = int(thief.get_meta("stolen")["game_meat"])
+		check_eq(data.count("game_meat") + took, meat0, "what's gone is what he took")
+		var got: Dictionary = CosmosLoot.contents_for(thief, RandomNumberGenerator.new())
+		check(int(got.get("game_meat", 0)) >= took, "killed, he drops it with his own loot (%d)" % int(got.get("game_meat", 0)))
 	c.queue_free()
 	await _frames(2)
 
@@ -1718,6 +1741,8 @@ func test_caves_and_dungeons() -> void:
 	var over := sh.height(room_mid.normalized()) - (room_mid.length() - pl.radius)
 	check(sh.density(room_mid) > 0.0 and over > CosmosDungeon.H, "its rooms carved in the ground, %.0f m of it over them" % over)
 	check(sh.density(xf * Vector3(sr.position.x + 1.0, 2.0, sr.position.y - 3.0)) < 0.0, "rock round its rooms")   # (by its corner: a corridor may leave from its middle)
+	var out_by: Vector3 = c._mouth_over(pl, room_mid)   # (downed in it: you wake outside by its mouth - not a town's field)
+	check(out_by != Vector3.INF and pl.to_local(out_by).distance_to(dg["mouth"]) < 5.0, "downed in its rooms: woken by its mouth")
 	# Coming near: built in the ground under its gateway, its dead in it.
 	var key := c._chest_key(pl, site)
 	for k in patience(300):   # (a wait: longer under load)
@@ -1786,7 +1811,10 @@ func test_caves_and_dungeons() -> void:
 	check(c._chest_key(pl, site) in CosmosGame.extra.get("looted", []), "its chest stays looted (in the save)")
 	check(c.terminal_here().is_empty(), "an open chest offers nothing")
 	# Far off: put away, its dead with it.
-	c._dungeon_life(pl, mouth.normalized() * (pl.radius + 3000.0) + mouth.cross(Vector3.UP).normalized() * 3000.0)
+	var far_at: Vector3 = mouth.normalized() * (pl.radius + 3000.0) + mouth.cross(Vector3.UP).normalized() * 3000.0
+	w.global_position = pl.to_global(far_at)   # (you too: the world's own round, in the frame awaited, mustn't wake it again round you)
+	c.dungeon = null
+	c._dungeon_life(pl, far_at)
 	await _frames(1)
 	check(not c._dungeon_live.has(key) and not is_instance_valid(d) and dead.all(func(x): return not is_instance_valid(x)), "far off: put away, its dead with it")
 	c.queue_free()

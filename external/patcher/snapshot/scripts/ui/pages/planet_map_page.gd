@@ -520,7 +520,7 @@ func gather() -> Dictionary:
 			for i in cs.size():
 				var d: Vector3 = (cs[i][0] as Vector3).normalized()
 				if fog.explored(d):
-					out["camp:%d" % i] = {"kind": "camp", "name": "Pirate camp", "dir": d, "pos": on_globe(sh, d, 0.15), "r": 10.0, "color": CAMP_COL}
+					out["camp:%d" % i] = {"kind": "camp", "name": (load("res://scripts/sim/pirate_empire.gd").camp_name(str((node.get("rec") as Dictionary).get("id", "")), i) if People.populated else "Pirate camp"), "dir": d, "pos": on_globe(sh, d, 0.15), "r": 10.0, "color": CAMP_COL}
 	if c and node:
 		var pl := node as Node3D
 		if c.ship and is_instance_valid(c.ship):
