@@ -121,6 +121,11 @@ static func quit_when_quiet(tree: SceneTree, code := 0, cap_s := 15.0) -> void:
 		return
 	tree.set_meta("quitting", true)
 	var t0 := Time.get_ticks_msec()
+	# (gone from your screen at once, silent - the rest of the exit no longer yours to watch; and the world paused: running
+	# on, it kept making new work - streaming, LODs, life - so the pool was never quiet and the exit waited its whole cap)
+	tree.root.get_window().mode = Window.MODE_MINIMIZED
+	AudioServer.set_bus_mute(0, true)
+	tree.paused = true
 	var from := 1
 	while Time.get_ticks_msec() - t0 < cap_s * 1000.0:
 		var top := WorkerThreadPool.add_task(func(): pass, true, "quit sweep")
@@ -141,6 +146,7 @@ static func quit_when_quiet(tree: SceneTree, code := 0, cap_s := 15.0) -> void:
 			break
 		th.wait_to_finish()
 		from = top + 1
+	print("quit: background work finished after %d ms" % (Time.get_ticks_msec() - t0))   # (how long the exit waited for it)
 	Engine.print_error_messages = false   # (the exit's own waits now meet tasks collected above: "Invalid Task ID", muted)
 	tree.quit(code)
 

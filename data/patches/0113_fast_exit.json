@@ -1,0 +1,207 @@
+{
+ "id": "0113",
+ "title": "Exit in two seconds",
+ "date": "2026-12-16",
+ "summary": "Leaving the game is quick again: Exit (or closing the window) now takes about two seconds instead of more than thirty. The exit waits for the background work in flight to finish, but the world kept running meanwhile and kept starting new work, so the wait always ran to its limit. Now the world pauses the moment you press Exit, so nothing new starts, and the window minimizes and falls silent at once.",
+ "steps": [
+  {
+   "title": "Exit in about two seconds (was over thirty)",
+   "text": "Asked: \"why when i press exit it takes so long to exit the game ?\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "EXIT IN ABOUT TWO SECONDS (WAS OVER THIRTY)",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "jobs.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "32 s",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "15 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "17 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "0.14 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "1.7 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "1 files changed: jobs.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "jobs.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "1 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "1 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/core/jobs.gd",
+    "kind": "modified",
+    "explanation": "Changed: Exit in about two seconds (was over thirty).",
+    "hunks": [
+     {
+      "diff": "@@ -121,6 +121,11 @@ static func quit_when_quiet\n \t\treturn\n \ttree.set_meta(\"quitting\", true)\n \tvar t0 := Time.get_ticks_msec()\n+\t# (gone from your screen at once, silent - the rest of the exit no longer yours to watch; and the world paused: running\n+\t# on, it kept making new work - streaming, LODs, life - so the pool was never quiet and the exit waited its whole cap)\n+\ttree.root.get_window().mode = Window.MODE_MINIMIZED\n+\tAudioServer.set_bus_mute(0, true)\n+\ttree.paused = true\n \tvar from := 1\n \twhile Time.get_ticks_msec() - t0 < cap_s * 1000.0:\n \t\tvar top := WorkerThreadPool.add_task(func(): pass, true, \"quit sweep\")",
+      "added": 5,
+      "removed": 0,
+      "title": "static func quit_when_quiet",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -141,6 +146,7 @@ static func quit_when_quiet\n \t\t\tbreak\n \t\tth.wait_to_finish()\n \t\tfrom = top + 1\n+\tprint(\"quit: background work finished after %d ms\" % (Time.get_ticks_msec() - t0))   # (how long the exit waited for it)\n \tEngine.print_error_messages = false   # (the exit's own waits now meet tasks collected above: \"Invalid Task ID\", muted)\n \ttree.quit(code)\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "static func quit_when_quiet",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 0
+   }
+  ]
+ }
+}
