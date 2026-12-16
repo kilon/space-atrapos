@@ -291,10 +291,12 @@ func _process(_delta: float) -> void:
 					print("CosmosWarm free %s: %.1f ms" % [info, (Time.get_ticks_usec() - tf) / 1000.0])
 		return
 	var pq: Array = get_meta("post_q", [])
-	if not pq.is_empty():
-		var pf: Callable = pq.pop_front()
-		if pf.is_valid():
-			pf.call()
+	if not pq.is_empty():   # (the main thread's share of what was made: as many as fit in a few ms a frame - one a frame
+		var tq := Time.get_ticks_usec()   # was 5 s of the title for the townspeople's clips alone)
+		while not pq.is_empty() and Time.get_ticks_usec() - tq < 6000:
+			var pf: Callable = pq.pop_front()
+			if pf.is_valid():
+				pf.call()
 		return
 	if _job >= 0:   # (one on a worker: its holder put in when it's done)
 		if not WorkerThreadPool.is_task_completed(_job):
@@ -850,6 +852,7 @@ func _ecurve() -> void:
 	var mesh: ArrayMesh = MESHER.to_mesh(MESHER.mesh_object(o)["surfaces"])
 	_put(mesh, MAT.palette_mat("minoa", "hull"), Vector3(-0.3, 0.7, 0), true)
 	_put(mesh, MAT.palette_mat("minoa", "glass"), Vector3(0.3, 0.7, 0))
+	_put(mesh, MAT.palette_mat("pirates", "hull"), Vector3(0.0, 0.7, 0.3))   # (the pirate camps' props - pirate_camp_look.gd - wear it)
 	ShipInteriorLook.lift_gate_made(2.0, 1.05)   # (a cage with rounds: the mesher's first-use set-up here, not in the ship's build)
 	ShipInteriorLook.lift_platform_made(2.0, 2.0, 1.0)
 	CosmosStation.gun_meshes()   # (the stations' guns: kept for the run - else the first station's finish made them, 280 ms in a loading frame)
@@ -1026,7 +1029,8 @@ func _exit_tree() -> void:
 	if _merge_task >= 0:   # (worker tasks always waited for)
 		WorkerThreadPool.wait_for_task_completion(_merge_task)
 		_merge_task = -1
-	load("res://scripts/world/models/equip_rig.gd").finish(true)   # (the equipment's looks: EquipRig.warm)
+	load("res://scripts/world/models/equip_rig.gd").finish(false)   # (the equipment's looks: EquipRig.warm - taken if done, never waited
+	# for here: the game takes them when it's done - EquipRig.look_of - and the quit waits for it, Settings)
 
 
 func _walker() -> void:

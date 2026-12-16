@@ -1220,23 +1220,35 @@ func test_towns_palaces_and_people() -> void:
 	var sides := {}
 	for dx in [1.0, -1.0]:   # (along it, either way: the sideways clip, its way)
 		w.drive = {"move": Vector2(dx, 0)}
-		for k in 15:
+		for k in 25:
 			w.heading = -t.global_basis.x
 			w._process(1.0 / 30.0)
-		sides[dx] = [w._clip, w._anim.speed_scale if w._anim else 0.0]
-	check(sides[1.0][0] == "climb_side" and sides[-1.0][0] == "climb_side", "along the wall: climbing sideways (%s)" % str(sides))
-	check(sides[1.0][1] * sides[-1.0][1] < 0.0, "one way forwards, the other backwards")
+		var hd: Vector3 = w.get_meta("crawl_up", Vector3.ZERO)
+		sides[dx] = [w._clip, snappedf(hd.dot(w.heading.cross(w.up()).normalized() * dx), 0.01)]
+	check(sides[1.0][0] == "climb" and sides[-1.0][0] == "climb", "along the wall: climbing sideways (%s)" % str(sides))
+	check(sides[1.0][1] > 0.7 and sides[-1.0][1] > 0.7, "the head leading, either way along it (%s)" % str(sides))
 	w.drive = {"move": Vector2(0, 1)}
 	var y0 := t.to_local(w.global_position).y
 	var anim_climb := false
+	var on_top := false
 	for k in 600:
 		w.heading = -t.global_basis.x
 		w._process(1.0 / 30.0)
 		anim_climb = anim_climb or w._clip == "climb"
-		if not w.climbing and w.on_ground and t.to_local(w.global_position).y > y0 + 2.0:
+		var cn: Vector3 = w.get_meta("crawl_n", Vector3.ZERO)
+		if w.climbing and cn.dot(w.up()) > 0.68 and t.to_local(w.global_position).y > y0 + 1.0:
+			on_top = true   # (round onto the roof - still crawling: only Space lets go)
+			for k2 in 10:
+				w._process(1.0 / 30.0)
 			break
+	check(on_top and w.climbing, "round the wall's top onto the wing's roof, still holding on")
+	w.drive = {"move": Vector2.ZERO, "jump": true}
+	w._process(1.0 / 30.0)
+	w.drive = {}
+	for k in 5:
+		w._process(1.0 / 30.0)
 	var roof := t.to_local(w.global_position)
-	check(roof.y > y0 + 2.0 and w.on_ground and not w.climbing, "climbed up the wall onto the wing's roof (%.1f m up, on the ground %s)" % [roof.y - y0, w.on_ground])
+	check(roof.y > y0 + 2.0 and w.on_ground and not w.climbing, "Space: up on your feet on the wing's roof (%.1f m up, on the ground %s)" % [roof.y - y0, w.on_ground])
 	check(anim_climb, "climbing it hand over hand (the climb clip)")
 	w.drive = {"move": Vector2(0, 1)}
 	w.climbing = false
@@ -1283,7 +1295,7 @@ func test_towns_palaces_and_people() -> void:
 			if t.indoors(tl) and (tl - (win["face"] as Vector3)).dot(-side) > 0.9:
 				went_in = true
 		check(not went_in, "past a window, not in through it")
-		check(high > 2.5, "on up the wall past it (%.1f m)" % high)
+		check(high > 2.5, "on up the wall past it (%.1f m; climbing %s, normal up %.2f, %s)" % [high, w.climbing, (w.get_meta("crawl_n", Vector3.ZERO) as Vector3).dot(w.up()), str(w.get_meta("crawl_end", ""))])
 		w.climbing = false
 		w.drive = {"move": Vector2(0, 1)}
 	# In through a doorway: the west wing's, off the court, into its rooms (indoors).

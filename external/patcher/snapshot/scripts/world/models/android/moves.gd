@@ -392,6 +392,67 @@ func strafe(n: int, sgn: float, aim: Dictionary, D := 0.5) -> Array:
 	return out
 
 
+# ------------------------------------------------------------------ crouched, lying flat
+
+## A walk's poses crouched (sneaking): the hips low, the chest bent over the knees, the head up - the feet where they were.
+func crouched(poses: Array) -> Array:
+	var out := []
+	for p0: Dictionary in poses:
+		var p := p0.duplicate()
+		var pv: Vector3 = p["pelvis"]
+		p["pelvis"] = Vector3(pv.x, pv.y - 0.06, pv.z - 0.30)
+		p["lean"] = float(p.get("lean", 0.0)) + 16.0
+		p["hpitch"] = float(p.get("hpitch", 0.0)) - 10.0
+		p["kneeL"] = Vector3(0.3, 1.0, 0.0)
+		p["kneeR"] = Vector3(-0.3, 1.0, 0.0)
+		out.append(full(p))
+	return out
+
+
+## Lying flat on its front (prone): the body along the ground, up on its forearms - the hands before the head - the head
+## raised to look ahead, the legs out behind, toes down.
+func _prone(o: Dictionary = {}) -> Dictionary:
+	var p := {"pelvis": Vector3(0.0, -0.42, -0.80), "ppitch": 88.0, "pyaw": 0.0, "proll": 0.0, "lean": -14.0, "twist": 0.0,
+			"hpitch": -48.0,
+			"footL": ["p", Vector3(0.15, 0.02, -0.86)], "fpitchL": 78.0, "fyawL": 6.0, "kneeL": Vector3(0.3, 0.0, -1.0),
+			"footR": ["p", Vector3(-0.15, 0.02, -0.86)], "fpitchR": 78.0, "fyawR": 6.0, "kneeR": Vector3(-0.3, 0.0, -1.0),
+			"handL": ["c", Vector3(0.12, 0.24, 0.30)], "elbowL": Vector3(1.0, 0.6, -0.3), "wristL": 0.0, "gripL": 0.4,
+			"handR": ["c", Vector3(-0.12, 0.24, 0.30)], "elbowR": Vector3(-1.0, 0.6, -0.3), "wristR": 0.0, "gripR": 0.4}
+	return P(p, o)
+
+
+func prone_idle(n := 48) -> Array:
+	var out := []
+	for i in n:
+		var s := sin(TAU * i / n)
+		var p := full(_prone())
+		p["lean"] = float(p["lean"]) + 1.2 * s   # (its back rising and falling)
+		p["hyaw"] = 6.0 * sin(TAU * i / n * 0.5)   # (looking about, slowly)
+		out.append(p)
+	return out
+
+
+## The crawl on its belly: each forearm reaching forward in turn and pulling, the knee on the same side drawn up and
+## pushing; the hips rocking with it.
+func prone_crawl(n := 40) -> Array:
+	var out := []
+	for i in n:
+		var u := i / float(n)
+		var a := TAU * u
+		var c := cos(a)
+		var p := full(_prone({"pyaw": 7.0 * c, "proll": 4.0 * c, "twist": -6.0 * c}))
+		for sd in [["L", 1.0, 0.0], ["R", -1.0, PI]]:
+			var k: String = sd[0]
+			var sx: float = sd[1]
+			var w := cos(a + float(sd[2]))   # (1: this side reaching, -1: pulled back)
+			p["hand" + k] = ["c", Vector3(sx * (0.16 + 0.04 * w), 0.24 - 0.04 * maxf(w, 0.0), 0.30 + 0.12 * w)]
+			var draw := maxf(-w, 0.0)   # (the knee drawn up while this arm pulls)
+			p["foot" + k] = ["p", Vector3(sx * (0.15 + 0.18 * draw), 0.02 + 0.04 * draw, -0.86 + 0.30 * draw)]
+			p["knee" + k] = Vector3(sx * (0.3 + 0.7 * draw), 0.0, -1.0)
+		out.append(p)
+	return out
+
+
 # ------------------------------------------------------------------ martial arts
 
 func jab() -> Array:
@@ -1707,6 +1768,8 @@ func gun_clips(skin: String) -> Dictionary:
 			"footL": ["w", Vector3(0.10, 0.10, 0)], "footR": ["w", Vector3(-0.11, -0.10, 0.02)]})   # (tactics: crouched behind cover, the gun up)
 	return {
 		"gun_crouch": {"poses": breathe(low, 24, {"arms": 0.0}), "loop": true, "gun": true},
+		"gun_crouch_walk": {"poses": crouched(walk(34, {"gun": g["idle"], "L": 0.46})), "loop": true, "gun": true},
+		"gun_crouch_still": {"poses": crouched(breathe(P(idle, {"footL": ["w", Vector3(0.13, 0.08, 0)], "footR": ["w", Vector3(-0.13, -0.08, 0)]}), 24, {"arms": 0.0})), "loop": true, "gun": true},
 		"gun_idle": {"poses": breathe(idle, 24, {"arms": 0.0}), "loop": true, "gun": true},
 		"gun_walk": {"poses": walk(30, {"gun": g["idle"]}), "loop": true, "gun": true},
 		"gun_run": {"poses": run(24, {"gun": {"gun": READY}}), "loop": true, "gun": true},
@@ -1740,6 +1803,10 @@ func clips(skin := "automaton") -> Dictionary:
 				"footL": ["w", Vector3(0.10, 0.10, 0)], "footR": ["w", Vector3(-0.11, -0.10, 0.02)]}), 24), "loop": true},
 		"heal": {"poses": heal_(), "loop": true},
 		"walk": {"poses": walk(30, walk_o), "loop": true},
+		"crouch_walk": {"poses": crouched(walk(34, P(walk_o, {"L": 0.46, "arm": 0.08}))), "loop": true},
+		"crouch_still": {"poses": crouched(breathe(P(idle_base, {"footL": ["w", Vector3(0.13, 0.08, 0)], "footR": ["w", Vector3(-0.13, -0.08, 0)]}), 24)), "loop": true},
+		"prone": {"poses": prone_idle(), "loop": true},
+		"prone_crawl": {"poses": prone_crawl(), "loop": true},
 		"run": {"poses": run(24), "loop": true},
 		"jab": {"poses": jab(), "marks": {"hit": 3}},
 		"cross": {"poses": cross(), "marks": {"hit": 5}},

@@ -398,6 +398,13 @@ static func compile_one(path: String, text: String, map: Array = []) -> Array:
 	return [sh, []]
 
 
+## The logger let go (at quit: a script logger still in place when the scripts are freed crashes the exit).
+static func uninstall_logger() -> void:
+	if _logger != null:
+		OS.remove_logger(_logger)
+		_logger = null
+
+
 static func install_logger() -> void:
 	if _logger == null:
 		_logger = Capture.new()

@@ -95,7 +95,7 @@ func _ready() -> void:
 	if port > 0:
 		start(port)
 	elif project_run:
-		OS.add_logger(_Log.new(self))
+		_add_log()
 		set_process(true)
 	if project_run:
 		_start_watch()
@@ -103,6 +103,13 @@ func _ready() -> void:
 		set_process(false)
 	if project_run:
 		_resume = _read_resume()
+
+
+## The game's log sent to the connected tools too (one logger, kept in a meta - removed at exit).
+func _add_log() -> void:
+	if not has_meta("log"):
+		set_meta("log", _Log.new(self))
+		OS.add_logger(get_meta("log"))
 
 
 func start(p: int) -> Error:
@@ -115,7 +122,7 @@ func start(p: int) -> Error:
 	port = p
 	enabled = true
 	set_process(true)
-	OS.add_logger(_Log.new(self))
+	_add_log()
 	print("LiveLink: listening on 127.0.0.1:%d" % p)
 	return OK
 
@@ -1055,6 +1062,9 @@ func _stop_watch() -> void:
 
 func _exit_tree() -> void:
 	_stop_watch()
+	if has_meta("log"):   # (the engine's last words at quit would reach a logger whose node is gone: a crash at exit)
+		OS.remove_logger(get_meta("log"))
+		remove_meta("log")
 	if _importer != null:
 		_importer.wait_to_finish()
 

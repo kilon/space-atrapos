@@ -578,8 +578,12 @@ func scan() -> void:
 	for e in cosmos.dungeons_of(pl):
 		var site: Dictionary = e[0]
 		places.append([(site["dir"] as Vector3) * (pl.radius + pl.shape.height(site["dir"])), "%s (%s)" % [site.get("name", "?"), site.get("kind", "cave")], "cave"])
-	for camp in cosmos.camps_of(pl):
-		places.append([camp[0], "Pirate camp", "foe"])
+	var cps: Array = cosmos.camps_of(pl)
+	for ci in cps.size():
+		places.append([cps[ci][0], "Pirate camp", "foe"])
+		if People.populated and pl.to_global(cps[ci][0] as Vector3).distance_to(me) < SCAN_FAR:   # (scanned: found - on the compass from now on)
+			var PE: GDScript = load("res://scripts/sim/pirate_empire.gd")
+			PE.camp(PE.key_of(str(pl.rec.get("id", "")), ci), str(pl.rec.get("system", "")), str(pl.rec.get("name", "")))["found"] = true
 	for lr in cosmos.lairs:
 		if is_instance_valid(lr) and lr.global_position.distance_to(me) < SCAN_FAR:
 			places.append([pl.to_local(lr.global_position), "Bio-signature", "foe"])

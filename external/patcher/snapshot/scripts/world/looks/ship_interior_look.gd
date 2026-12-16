@@ -1714,8 +1714,7 @@ static func _container_copy(m: EmpireKit.Mesher, xf: Transform3D, seed := 0) -> 
 ## vertices' colours: EmpireKit's) - else null.
 static func _container_own(seed := 0) -> Variant:
 	var sc: GDScript = CONTAINER_LOOK
-	var out: Variant = sc.call("build", seed, {})
-	var mesh: Variant = out.get("mesh") if out is Dictionary else null
+	var mesh: Variant = sc.call("mesh_of", seed)   # (never waited for: its cage made on a worker - the stand-in meanwhile, swapped later)
 	if not (mesh is Mesh) or (mesh as Mesh).get_surface_count() != 1:
 		return null
 	var a := (mesh as Mesh).surface_get_arrays(0)

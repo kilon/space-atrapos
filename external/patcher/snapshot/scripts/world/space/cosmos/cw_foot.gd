@@ -273,6 +273,21 @@ func _ramp_crossing() -> void:
 	elif inside.ramp_down and aft < -0.2 and absf(l.x) < float(inside.ramp_half_w()) and l.z > inside.foot_z() - 0.9 and l.z < inside.foot_z() + 0.5 and absf(l.y - inside.ramp_end_y) < 0.8:
 		walker.set_deck(inside)
 		inside.stack_cargo(_cargo_units())
+	elif inside.ramp_down and absf(l.x) < float(inside.ramp_half_w()) - 0.05 and l.z < inside.foot_z() and inside.on_ramp(Vector3(0.0, l.y, l.z)) \
+			and walker.velocity.dot(walker.up()) <= 0.5 and l.y > float(inside.floor_y(Vector3(0.0, l.y, l.z))) - 0.45 \
+			and l.y < float(inside.floor_y(Vector3(0.0, l.y, l.z))) + 0.6:
+		walker.set_deck(inside)   # (onto it from its side: stepped up where it's low, jumped onto where it's high)
+		inside.stack_cargo(_cargo_units())
+
+
+## (CosmosWalker) Off a ramp over its side edge - no rail there: down onto the world's ground (or the port's floor).
+func off_ramp_side(w: CosmosWalker) -> void:
+	var pl := planet_below(w.global_position, 60.0)
+	if pl:
+		w.planet = pl
+		w.set_deck(null)
+	elif hangar and is_instance_valid(hangar) and w.deck != hangar:
+		w.set_deck(hangar)
 
 
 ## Up a trader's ramp into its insides (CosmosNpcInterior) from the port's
@@ -413,8 +428,8 @@ func _npc_bumps(w: CosmosWalker) -> void:
 		if absf(l.x) >= hw or l.z < inn.z_aft - 0.5 or l.z > inn.foot.z + 0.3:
 			continue
 		var f := inn.floor_y(Vector3(0, inn.sill, clampf(l.z, inn.z_aft, inn.foot.z)))
-		if l.y > f - 0.7 or l.y + 1.9 < f - 1.0:
-			continue   # (on it, about to step on - or well under its high end)
+		if l.y > f - 0.7 or l.y + 1.9 < f - 0.25:
+			continue   # (on it, about to step on - or under its high end, the head clear of its underside)
 		l.x = hw * (1.0 if l.x >= 0.0 else -1.0)   # (out to its nearer side)
 		w.global_position = inn.to_global(l)
 

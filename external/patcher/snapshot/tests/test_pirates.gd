@@ -56,8 +56,74 @@ func test_promotion_on_death() -> void:
 	var log: String = str((People.person(str(c["lord"]))["log"] as Array)[-1][1])
 	check(log.contains("lord"), "the log says so: %s" % log)
 	check(pe.members("camp:t:1").size() >= 3, "the camp goes on")
+	var n0: int = pe.members("camp:t:1").size()
 	pe.folk("camp:t:1")
-	check(pe.members("camp:t:1").size() >= int(c["size"]) - 1, "the gaps refilled")
+	check_eq(pe.members("camp:t:1").size(), n0, "nobody joins straight after a fight")
+	var t0 := Galaxy.time
+	Galaxy.time += pe.FIGHT_QUIET + 1.0
+	c["wealth"] = 1000
+	pe.folk("camp:t:1")
+	check_eq(pe.members("camp:t:1").size(), int(c["size"]), "the gaps refilled once it's quiet")
+	Galaxy.time = t0
+	People.reset()
+
+
+## Reinforcements come slowly, cost the camp, only by ship (flagged arriving), never mid-fight; a camp killed off is abandoned
+## with its hoard left, and settled again much later.
+func test_reinforcements_and_abandonment() -> void:
+	_fresh()
+	var pe: GDScript = load(PE)
+	var t0 := Galaxy.time
+	var key := "camp:t:9"
+	var ids: Array = pe.folk(key, "atrapos", "T")
+	var c: Dictionary = pe.camp(key)
+	c["size"] = ids.size()
+	for i in 4:   # (four raiders fall)
+		People._die(People.person(ids[-1 - i]), "Killed by an offworlder")
+	check_eq(pe.members(key).size(), ids.size() - 4, "four dead")
+	pe.folk(key)
+	check_eq(pe.members(key).size(), ids.size() - 4, "nobody while the fight's fresh")
+	Galaxy.time += pe.FIGHT_QUIET - 10.0
+	pe.fighting(key)   # (still fighting)
+	Galaxy.time += 20.0
+	pe.folk(key)
+	check_eq(pe.members(key).size(), ids.size() - 4, "nobody while they're fighting")
+	Galaxy.time += pe.FIGHT_QUIET + 1.0
+	c["wealth"] = pe.RECRUIT_COST * 3 + 10
+	pe.folk(key)
+	var now: Array = pe.members(key)
+	check_eq(now.size(), ids.size() - 1, "a shipload of what they can pay for (3)")
+	check(int(c["wealth"]) < pe.RECRUIT_COST, "paid for (%d left)" % int(c["wealth"]))
+	var coming := now.filter(func(i): return People.person(i).has("arriving"))
+	check_eq(coming.size(), 3, "the recruits are on their way by ship")
+	c["wealth"] = 5000
+	pe.folk(key)
+	check_eq(pe.members(key).size(), ids.size() - 1, "one ship a while, not one a tick")
+	Galaxy.time += pe.RECRUIT_EVERY + 1.0
+	pe.folk(key)
+	check_eq(pe.members(key).size(), ids.size(), "the next ship, a while later")
+	pe.landed_unseen(key)
+	check(pe.members(key).all(func(i): return not People.person(i).has("arriving")), "landed out of sight: home")
+	# Wiped out: abandoned, its hoard left, nobody comes - till much later.
+	for id in pe.members(key):
+		People._die(People.person(id), "Killed by an offworlder")
+	c["wealth"] = 700   # (each lord's fall halves it: what's left of the hoard)
+	pe.folk(key)
+	check(pe.abandoned(key), "abandoned")
+	check(int(c.get("hoard", 0)) > 0 and int(c["wealth"]) == 0, "its hoard left behind (%d)" % int(c.get("hoard", 0)))
+	check(pe.camp_name("t", 9).begins_with("Abandoned"), "named so: %s" % pe.camp_name("t", 9))
+	Galaxy.time += pe.RECRUIT_EVERY * 5.0
+	check(pe.folk(key).is_empty(), "nobody refills an abandoned camp")
+	var back := false
+	for i in 12:
+		Galaxy.time += pe.RESETTLE_AFTER
+		if not pe.folk(key).is_empty():
+			back = true
+			break
+	check(back and not pe.abandoned(key), "settled again, much later")
+	var lord: Dictionary = People.person(str(c["lord"]))
+	check(not lord.is_empty() and lord["alive"] and lord.has("arriving"), "a new lord, coming by ship")
+	Galaxy.time = t0
 	People.reset()
 
 
@@ -125,6 +191,67 @@ func test_two_ships_do_not_overlap() -> void:
 				check(not (f as Rect2).has_point(p), "prop off the hulls")
 			for rp in ramps:
 				check(not (rp as Rect2).has_point(p), "prop off the ramps")
+
+
+## Every camp: no landed ship (its feet rect without the 1.5 m margin the layout keeps) within 3 m of a building or tent's footprint,
+## every building inside the palisade, the big ones off the gate's way in.
+func test_ships_clear_of_buildings() -> void:
+	var pe: GDScript = load(PE)
+	var worst := 99.0
+	var camps := 0
+	var masts := 0
+	var shacks := 0
+	for seed in 14:
+		for halves in [[10.0], [14.0, 12.0, 16.0], [22.0], [8.0, 8.0]]:
+			var lay: Dictionary = pe.layout(seed * 5 + 2, 3 + seed % 7, halves, 6.0, 2.5)
+			var cen := Vector2(lay["centre"].x, lay["centre"].z)
+			var rad: float = float(lay["radius"]) - cen.length()
+			var gate := Vector2(lay["gate"].x, lay["gate"].z)
+			var tag := "seed %d %s" % [seed, str(halves)]
+			camps += 1
+			for o0: Dictionary in lay["props"]:
+				if o0["kind"] == "mast":
+					masts += 1
+				if o0["kind"] == "shack":
+					shacks += 1
+			var hulls: Array = []
+			for f: Rect2 in lay["feet"]:
+				hulls.append(f.grow(-1.5))
+			for o: Dictionary in lay["props"]:
+				var c := Vector2(o["pos"].x, o["pos"].z)
+				var pts: Array = []   # (footprint samples: point, clearance radius)
+				if o.has("rect"):
+					var h: Vector2 = o["rect"]
+					var yw: float = o["yaw"]
+					for i in 7:
+						for j in 5:
+							var lx := -h.x + h.x * 2.0 * i / 6.0
+							var lz := -h.y + h.y * 2.0 * j / 4.0
+							pts.append([c + Vector2(lx * cos(yw) + lz * sin(yw), -lx * sin(yw) + lz * cos(yw)), 0.0])
+				else:
+					pts.append([c, float(o["r"]) * (0.8 if str(o["kind"]) in ["tent", "rock"] else 0.5)])
+				for pr: Array in pts:
+					var q: Vector2 = pr[0]
+					if str(o["kind"]) in ["mast", "shack", "lean_to", "tent"]:
+						for hr: Rect2 in hulls:
+							var dx := maxf(maxf(hr.position.x - q.x, q.x - hr.end.x), 0.0)
+							var dz := maxf(maxf(hr.position.y - q.y, q.y - hr.end.y), 0.0)
+							var dist := sqrt(dx * dx + dz * dz) - float(pr[1])
+							worst = minf(worst, dist)
+							check(dist >= 2.9, "%s: %s %.1f m from a hull (>= 3)" % [tag, o["kind"], dist])
+					if o.has("rect"):
+						check(q.distance_to(cen) <= rad - 1.0, "%s: %s inside the palisade" % [tag, o["kind"]])
+						var ab := cen - gate
+						var k := clampf((q - gate).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+						check(q.distance_to(gate + ab * k) >= 4.9, "%s: %s off the gate's way in" % [tag, o["kind"]])
+	check(masts * 10 >= camps * 8, "the lord's compound found a place in %d of %d camps" % [masts, camps])
+	print("shacks placed: %d in %d camps" % [shacks, camps])
+	check(shacks * 10 >= camps * 5, "a shack found a place in %d of %d camps" % [shacks, camps])
+	_dump_min(worst)
+
+
+func _dump_min(w: float) -> void:
+	print("closest building-to-hull gap: %.1f m" % w)
 
 
 func test_old_saves_load() -> void:
@@ -323,6 +450,61 @@ func test_camp_ship_landed_and_bands_driven() -> void:
 	c.queue_free()
 	await tree.process_frame
 	People.reset()
+
+
+## A camp's ship comes by itself: down outside the palisade, ramp out, waits, lifts off and is gone (a camp at strength gets
+## such a visit now and then; one below strength gets its recruits off the same ship).
+func test_ship_visits_land_and_leave() -> void:
+	_fresh()
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var pl := w.planet
+	var camps := c.camps_of(pl)
+	var cp: Vector3 = camps[0][0]
+	var d := cp.normalized()
+	var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	var at := (cp + t * 40.0).normalized()
+	w.global_position = pl.to_global(at * (pl.radius + w.floor_at(at * pl.radius) + 0.05))
+	var node: Node3D = null
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < patience(30000):
+		c._life()
+		await tree.process_frame
+		node = camps[0][1]
+		if node != null and int(node.get_meta("ships_made", 0)) >= (node.get_meta("designs", []) as Array).size() and not (node.get_meta("designs", []) as Array).is_empty():
+			break
+	check(node != null, "the camp is built")
+	if node == null:
+		return
+	var dir: Node = c.get_node("PirateDirector")
+	var key := str(camps[0][3])
+	var pe: GDScript = load(PE)
+	var rec: Dictionary = pe.camp(key)
+	rec["fight_t"] = -999.0
+	(dir.get_meta("st") as Dictionary).get_or_add("visit", {})[key] = 0.0   # (due)
+	dir._visit_tick(pl, key, rec)
+	var arr: Dictionary = (dir.get_meta("st") as Dictionary).get("arrive", {})
+	check(arr.has(key), "a ship was sent to the camp")
+	if not arr.has(key):
+		return
+	var sh: Node3D = arr[key]["ship"]
+	check_eq(str(sh.get_meta("cs")["state"]), "in", "it comes in from the sky")
+	var saw := {}
+	for k in 4000:
+		Galaxy.time += 0.1
+		if not is_instance_valid(sh):
+			break
+		sh._process(0.1)
+		dir._arrival(pl, key, cp)
+		if is_instance_valid(sh) and sh.has_meta("cs"):
+			saw[str(sh.get_meta("cs")["state"])] = true
+		if is_instance_valid(sh) and str(sh.get_meta("cs")["state"]) == "down" and sh._ramp_k > 0.99:
+			saw["ramp"] = true
+	check(saw.has("in") and saw.has("down") and saw.has("ramp") and saw.has("up"), "landed, ramp down, lifted (%s)" % str(saw.keys()))
+	check(not is_instance_valid(sh) or sh.is_queued_for_deletion() or not sh.visible, "and gone")
+	People.reset()
+	c.queue_free()
+	await tree.process_frame
 
 
 func pe_camp(npc) -> Dictionary:

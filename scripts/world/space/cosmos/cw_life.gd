@@ -444,6 +444,8 @@ func walker_downed() -> void:
 		if pl == null:
 			walker.revive(walker.global_position)
 			return
+		if walker.deck is CosmosNpcInterior and str(walker.deck.get("emp")) == "pirates":
+			walker.set_deck(null)   # (downed aboard a pirate ship: the drones carry you out of it, never back among its crew)
 		var near := _safe_spot() if walker.deck == null else Vector3.INF
 		if near != Vector3.INF:   # (where you last stood safe, a little way back)
 			walker.revive(near + (near - pl.global_position).normalized() * 0.3)

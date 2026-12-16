@@ -405,7 +405,21 @@ func _container_mmi() -> MultiMeshInstance3D:
 	mmi.material_override = EmpireKit.mat("inside")
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
+	_container_later(mmi)
 	return mmi
+
+
+## (Loading) The port's container's cage still being made on a worker: the stand-in drawn till it's in, then swapped.
+func _container_later(mmi: MultiMeshInstance3D) -> void:
+	var pec: GDScript = load("res://scripts/world/models/props_ec.gd")
+	if not pec.call("use_ec") or pec.call("ready", "container|ec0"):
+		return
+	while is_instance_valid(mmi) and is_inside_tree() and not pec.call("ready", "container|ec0"):
+		await get_tree().create_timer(0.5).timeout
+	if is_instance_valid(mmi) and is_inside_tree():
+		var own: Variant = ShipInteriorLook._container_own()
+		if own is Mesh:
+			mmi.multimesh.mesh = own
 
 
 # --- The walker's deck --------------------------------------------------------

@@ -34,7 +34,8 @@ APP = os.path.join("godot", "app_userdata", "Space Atrapos")
 HANG_S = 300   # a process past this is hung (a deadlock): killed, its tests failed with where it stopped - the run goes on
 GREEN = os.path.join(WORK, "green.json")       # the tree a whole run last passed on (--if-changed skips a run on it)
 LAST_FAILED = os.path.join(WORK, "last_failed.json")   # the last run's failures (--failed runs only those)
-GROUP = {"test_surface": 2, "test_play": 2, "test_paths": 1}   # tests per process for the slow files (default 4)
+SLOW = {"test_every_adapter_builds_headless": 600}   # tests that take more than HANG_S on a busy machine (alone: ~150 s)
+GROUP = {"test_surface": 2, "test_play": 2, "test_paths": 1, "test_morpheas": 1, "test_cosmos": 2, "test_hull_grid": 2}   # tests per process for the slow files (default 4)
 
 
 def tests_in(path):
@@ -78,7 +79,7 @@ def characters_baked():
 
 def main():
     args = sys.argv[1:]
-    jobs_n = min(16, max(2, (os.cpu_count() or 4) // 2))
+    jobs_n = min(6, max(2, (os.cpu_count() or 4) // 2))   # (6 at most: at 12 the load hit 27 and processes "hung after their tests")
     if "-j" in args:
         i = args.index("-j")
         jobs_n = int(args[i + 1])
@@ -135,7 +136,7 @@ def main():
         t1 = time.time()
         try:
             p = subprocess.run(["godot", "--headless", "--path", ROOT, "-s", "tests/run_tests.gd", "--", stem, ",".join(names)],
-                               env=env, capture_output=True, text=True, timeout=HANG_S)
+                               env=env, capture_output=True, text=True, timeout=max([HANG_S] + [SLOW.get(n, 0) for n in names]))
             out = p.stdout + p.stderr
         except subprocess.TimeoutExpired as e:   # (hung: killed - what it printed says where it stopped)
             dec = lambda b: b.decode(errors="replace") if isinstance(b, bytes) else (b or "")

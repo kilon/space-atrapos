@@ -160,10 +160,13 @@ func _process(delta: float) -> void:
 		_life_t = 0.0
 		CosmosWarm.tick_loads()   # (the later background loads asked for and taken in)
 		EmpireHulls.pump()   # (a browser: the ships' designs, one at a time)
+		_tt("loads, hulls (2 Hz)")
 		_life()
+		_tt("life (2 Hz)")
 		_towns_tick()
+		_tt("towns (2 Hz)")
 		_lairs_tick()
-		_tt("life, towns, lairs (2 Hz)")
+		_tt("lairs (2 Hz)")
 	for list in _towns.values():
 		for t in list:
 			if t != null and (not t.built or t.has_meta("remake")):   # (and one made again in place: CosmosTown.remake)

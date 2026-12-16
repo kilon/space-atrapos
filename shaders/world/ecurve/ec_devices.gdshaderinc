@@ -112,6 +112,22 @@ float ecd_device(vec2 p, int em) {
 		skull *= 1.0 - ecd_seg(p, vec2(0.0, -0.02), vec2(0.0, -0.1), 0.035);
 		skull *= 1.0 - step(abs(fract(p.x * 7.0) - 0.5), 0.1) * step(p.y, -0.22) * step(-0.36, p.y);
 		ink = max(bones * (1.0 - step(dot(c * 0.9, c * 0.9), 1.0)), skull);
+	} else if (em == 8) {
+		// (a skull in a double ring with eight spikes - the raiders' banner)
+		float r = length(p);
+		float a = atan(p.y, p.x);
+		float ring = max(ecd_ring(p, 0.78, 0.04), ecd_ring(p, 0.69, 0.022));
+		float spike = step(0.78, r) * step(r, 0.78 + 0.22 * pow(abs(cos(a * 4.0)), 18.0));
+		spike = max(spike, step(0.78, r) * step(r, 1.0 + 0.0) * step(abs(p.x), 0.04) * step(p.y, 0.0));
+		vec2 s = p * 1.12;
+		vec2 q = vec2(abs(s.x), s.y);
+		vec2 c = (s - vec2(0.0, 0.14)) / vec2(0.36, 0.33);
+		float skull = step(dot(c, c), 1.0);
+		skull = max(skull, step(abs(s.x), 0.2) * step(-0.36, s.y) * step(s.y, 0.0));
+		skull *= 1.0 - step(length((q - vec2(0.15, 0.12)) / vec2(0.1, 0.11)), 1.0);
+		skull *= 1.0 - ecd_seg(s, vec2(0.0, -0.02), vec2(0.0, -0.1), 0.035);
+		skull *= 1.0 - step(abs(fract(s.x * 7.0) - 0.5), 0.1) * step(s.y, -0.22) * step(-0.36, s.y);
+		ink = max(max(ring, spike), skull);
 	} else {
 		// (a plain star of eight points)
 		float r = length(p);
@@ -147,6 +163,10 @@ float ecd_banner(vec2 uv, int em) {
 	}
 	float wave = step(0.8, uv.y) * step(uv.y, 0.92) * step(abs(uv.y - 0.86 - 0.035 * sin(uv.x * 25.0)), 0.025);
 	float edge = step(uv.x, 0.04) + step(0.96, uv.x) + step(0.97, uv.y) + step(uv.y, 0.02);
+	if (em == 8) {   // (the raiders' banner: bare cloth round the device, no band)
+		wave = 0.0;
+		edge = 0.0;
+	}
 	return clamp(ink + wave + edge, 0.0, 1.0);
 }
 

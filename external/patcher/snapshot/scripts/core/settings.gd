@@ -248,10 +248,13 @@ func reset_crt() -> void:
 
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false   # (closing the window quits once the workers are quiet: _notification)
 	load("res://scripts/core/game_clock.gd").ensure(self)   # (the shaders' game_time: stops with a pause)
 	load("res://scripts/ui/wheel_scrolls.gd").ensure(self)   # (the mouse wheel scrolls panels - never changes a number field or a slider)
 	if bot_arg() and DisplayServer.get_name() != "headless":
 		_bot_window()
+	if Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("--load-probe=")):   # (tools/load_time.py: how long loading takes)
+		get_tree().root.add_child.call_deferred(load("res://scripts/core/load_probe.gd").new())
 	reset_crt()
 	load_settings()
 	apply()
@@ -382,11 +385,32 @@ func reset_to_defaults() -> void:
 	text_scale_changed.emit()
 
 
+## The window closed: quit once every task in flight has finished (Jobs.quit_when_quiet - else the exit could hang
+## or crash).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Jobs.quit_when_quiet(get_tree())
+
+
 func _exit_tree() -> void:
 	if _save_queued:  # quitting right after moving a slider
 		save_settings()
 	Icons.wait_all()   # (painting tasks still running at exit: waited for)
-	ECurveKit.wait_all()   # (the looks' ECurve meshes warmed on workers - a task never waited for aborts the quit)
+	Jobs.wait_all()   # (and every background job's task, done or not, collected)
+	if ResourceLoader.has_cached("res://scripts/world/models/equip_rig.gd"):
+		load("res://scripts/world/models/equip_rig.gd").finish(true)   # (its looks' worker, if still at work: waited for)
+	if ResourceLoader.has_cached("res://scripts/world/models/ecurve_kit.gd"):   # (by path: named, it compiled the whole world before the title)
+		load("res://scripts/world/models/ecurve_kit.gd").wait_all()   # (the looks' ECurve meshes warmed on workers - a task never waited for aborts the quit)
+	# Script loggers removed: the engine's errors while it shuts down went to loggers whose scripts were
+	# already freed - the exit hung or crashed after Talos opened on Morpheas.
+	for pair in [["res://scripts/editor/morpheas/morpheas_shader.gd", "uninstall_logger"],
+			["res://scripts/editor/morpheas/morpheas_debug.gd", "uninstall_logger"], ["res://scripts/proteas/pt_run.gd", "unhook"]]:
+		if ResourceLoader.has_cached(pair[0]):
+			load(pair[0]).call(pair[1])
+	Jobs.sweep_pool()   # (last: any task still in the pool, made anywhere, collected - else the exit hung or crashed)
+	for k in Engine.get_meta_list():   # (what's kept on the Engine - the stations' meshes, the palaces' plans... - let go
+		Engine.remove_meta(k)          # now: freed after the renderer had gone, they crashed the exit)
+	Engine.print_error_messages = false   # (the engine's own shutdown then waits on tasks collected above: "Invalid Task ID")
 
 
 # --- Display ---------------------------------------------------------------------

@@ -412,6 +412,15 @@ func _space3d() -> void:
 	c.walker.drive = {"fire": true}
 	for i in 4:
 		c._life()
+	var t0 := Time.get_ticks_msec()   # (the camp as you'd find it walking up: its props set out and its ships down - built on the approach, not timed here)
+	while Time.get_ticks_msec() - t0 < 20000:
+		var busy := false
+		for n in root.get_tree().get_nodes_in_group("pirate_camp"):
+			if int(n.get_meta("props_busy", 0)) != 0 or int(n.get_meta("ships_pending", 0)) > 0:
+				busy = true
+		if not busy:
+			break
+		await process_frame
 	for i in 60:
 		await process_frame
 	await _measure("3d space: a fight at a pirate camp")

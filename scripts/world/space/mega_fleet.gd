@@ -280,6 +280,8 @@ func _foes(m: Node3D, delta: float) -> void:
 	var out: Array = []
 	for x in cosmos.npc_ships:
 		if is_instance_valid(x) and not x.dead and x.kind in ["pirate", "invader"] and x.global_position.distance_to(m.global_position) < FIGHT:
+			if x.has_meta("cs") or x.has_meta("camp_node"):
+				continue   # (a pirate camp's ships - landed on their world, or setting down and lifting off there - aren't raiders in space)
 			out.append(x)
 	s["foes"] = out
 

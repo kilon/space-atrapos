@@ -71,7 +71,7 @@ const PARAMS := {
 	"plaster": ["scale", "spall", "depth", "rough", "style"],
 	"wood": ["scale", "rings", "rough"],
 	"flame": ["flicker", "speed", "beacon", "tone", "strength"],
-	"screen": ["rings", "grid", "sweep"]}
+	"screen": ["rings", "grid", "sweep", "style"]}
 ## A new layer's parameters (the "Add layer" menu; a param missing from a definition reads as its default here).
 const DEFAULTS := {
 	"solid": {"rough": 0.6, "metal": 0.0, "emit": 0.0},
@@ -92,7 +92,7 @@ const DEFAULTS := {
 	"plaster": {"scale": 1.0, "spall": 1.0, "depth": 1.0, "rough": 0.95, "style": 0.0},
 	"wood": {"scale": 1.0, "rings": 9.0, "rough": 0.4},
 	"flame": {"flicker": 1.0, "speed": 1.0, "beacon": 0.0, "tone": 0.0, "strength": 3.2},
-	"screen": {"rings": 4.0, "grid": 1.0, "sweep": 1.0}}
+	"screen": {"rings": 4.0, "grid": 1.0, "sweep": 1.0, "style": 0.0}}
 ## A new layer's colours and channels by kind (A, B; the channels it writes).
 const KIND_LOOK := {
 	"solid": ["p:main", Color(0, 0, 0), ["albedo", "rough", "metal"]],
@@ -270,6 +270,8 @@ static func builtin(id: String) -> Dictionary:
 		return _nature(id)
 	if id.begins_with("creature.") or id.begins_with("monster."):
 		return _creature(id)
+	if id.begins_with("pirate."):
+		return _pirate(id)
 	return material(id, [])
 
 
@@ -390,6 +392,98 @@ static func _empire(id: String) -> Dictionary:
 			return material(id, [], "glass", {"albedo": Color(0.25, 0.32, 0.36), "rough": 0.05, "metal": 0.6, "alpha": 0.28})
 		"empire.canopy":
 			return material(id, [], "glass", {"albedo": Color(0.2, 0.3, 0.38), "rough": 0.04, "metal": 0.5, "alpha": 0.55})
+	return material(id, [])
+
+
+## pirate.* (the pirate camps' props - pirate_camp_look.gd): salvaged timber, hide and sailcloth, rope, stone, scorched
+## wood, embers and flame (lit by their own glow - no light), the lamp, rust, bronze. Literal colours (not palette slots).
+static func _pirate(id: String) -> Dictionary:
+	match id:
+		"pirate.wood":
+			return material(id, [solid(Color(0.44, 0.31, 0.2), 0.8), layer("wood", {"scale": 3.0, "rings": 9.0, "rough": 0.8}, {"color": Color(0.5, 0.36, 0.23), "color2": Color(0.3, 0.2, 0.12)}),
+				_mottle(1.1, 0.4, 0.6), _rough_noise(2.3, 0.9)], "opaque", {"albedo": Color(0.44, 0.31, 0.2), "rough": 0.82})
+		"pirate.plank":
+			return material(id, [solid(Color(0.5, 0.45, 0.37), 0.9), layer("wood", {"scale": 3.5, "rings": 6.0, "rough": 0.9}, {"color": Color(0.56, 0.5, 0.41), "color2": Color(0.3, 0.26, 0.2)}),
+				_mottle(0.7, 0.36, 0.62), _grime_low()], "opaque", {"albedo": Color(0.5, 0.45, 0.37), "rough": 0.9})
+		"pirate.hide":
+			return material(id, [solid(Color(0.4, 0.29, 0.19), 0.85), _mottle(2.6, 0.32, 0.66, 2), _rough_noise(5.0, 0.95)], "opaque", {"albedo": Color(0.4, 0.29, 0.19), "rough": 0.88})
+		"pirate.dyed":
+			return material(id, [solid(Color(0.5, 0.17, 0.11), 0.85), _mottle(3.1, 0.34, 0.64, 2), _rough_noise(5.0, 0.95)], "opaque", {"albedo": Color(0.5, 0.17, 0.11), "rough": 0.88})
+		"pirate.canvas":
+			return material(id, [solid(Color(0.74, 0.67, 0.52), 0.92), _mottle(7.0, 0.38, 0.62, 2), layer("grid", {"spacing": 0.045, "width": 0.004, "depth": 0.001, "coord": 0.0, "tone": 1.0},
+				{"blend": "multiply", "color": _lin(0.8), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.74, 0.67, 0.52), "rough": 0.93})
+		"pirate.rope":
+			return material(id, [solid(Color(0.6, 0.48, 0.3), 0.95), _mottle(14.0, 0.3, 0.7), layer("stripes", {"width": 0.018, "gap": 0.018, "angle": 55.0, "coord": 0.0},
+				{"blend": "multiply", "color": _lin(0.7), "channels": ["albedo"]})], "opaque", {"albedo": Color(0.6, 0.48, 0.3), "rough": 0.95})
+		"pirate.stone":
+			return material(id, [solid(Color(0.4, 0.38, 0.34), 0.95), _mottle(1.3, 0.3, 0.7, 2), layer("noise", {"scale": 11.0, "octaves": 1.0, "lo": 0.55, "hi": 0.7},
+				{"blend": "multiply", "color": _lin(0.6), "color2": _lin(1.0), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.4, 0.38, 0.34), "rough": 0.95})
+		"pirate.char":
+			return material(id, [solid(Color(0.07, 0.06, 0.05), 0.95), _mottle(3.0, 0.3, 0.7, 2)], "opaque", {"albedo": Color(0.07, 0.06, 0.05), "rough": 0.95})
+		"pirate.dark":
+			return material(id, [solid(Color(0.03, 0.025, 0.02), 1.0)], "opaque", {"albedo": Color(0.03, 0.025, 0.02), "rough": 1.0})
+		"pirate.rust":
+			return material(id, [solid(Color(0.32, 0.2, 0.13), 0.6, 0.55), _mottle(1.6, 0.3, 0.7, 2), _rough_noise(3.0, 0.85)], "opaque", {"albedo": Color(0.32, 0.2, 0.13), "rough": 0.65, "metal": 0.55})
+		"pirate.bronze":
+			return material(id, [solid(Color(0.72, 0.5, 0.24), 0.34, 0.92), _mottle(2.0, 0.35, 0.62), _rough_noise(1.5, 0.5)], "opaque", {"albedo": Color(0.72, 0.5, 0.24), "rough": 0.34, "metal": 0.92})
+		"pirate.flag":
+			return material(id, [solid(Color(0.5, 0.07, 0.05), 0.85), _mottle(5.0, 0.34, 0.64, 2), _grime_low()], "opaque", {"albedo": Color(0.5, 0.07, 0.05), "rough": 0.88})
+		"pirate.lamp":
+			return material(id, [solid(Color(1.0, 0.1, 0.04), 0.3, 0.0, 7.0)], "opaque", {"albedo": Color(1.0, 0.1, 0.04), "rough": 0.3, "emit": 7.0, "emit_color": Color(1.0, 0.1, 0.04)})
+		"pirate.ember":
+			return material(id, [layer("flame", {"flicker": 1.0, "speed": 0.6, "strength": 2.6}, {"color": Color(1.0, 0.26, 0.04)})], "opaque", {"albedo": Color(0.2, 0.08, 0.04), "rough": 1.0})
+		"pirate.flame":
+			return material(id, [layer("flame", {"flicker": 1.0, "speed": 1.4, "strength": 3.6}, {"color": Color(1.0, 0.55, 0.12)})], "opaque", {"albedo": Color(0.3, 0.15, 0.05), "rough": 1.0})
+		"pirate.stew":
+			return material(id, [solid(Color(0.22, 0.12, 0.06), 0.35), _mottle(9.0, 0.3, 0.7)], "opaque", {"albedo": Color(0.22, 0.12, 0.06), "rough": 0.35})
+		"pirate.beam":
+			return material(id, [solid(Color(1.0, 0.55, 0.15), 0.3, 0.0, 5.0)], "opaque", {"albedo": Color(1.0, 0.55, 0.15), "rough": 0.3, "emit": 5.0, "emit_color": Color(1.0, 0.55, 0.15)})
+		"pirate.panel":
+			return material(id, [solid(Color(0.6, 0.62, 0.64), 0.45, 0.55), _mottle(1.4, 0.32, 0.68, 2), _rough_noise(2.0, 0.8), _grime_low()], "opaque", {"albedo": Color(0.6, 0.62, 0.64), "rough": 0.5, "metal": 0.55})
+		"pirate.hazard":
+			return material(id, [solid(Color(0.85, 0.62, 0.05), 0.5, 0.2), layer("stripes", {"width": 0.07, "gap": 0.07, "angle": 45.0, "coord": 0.0},
+				{"blend": "multiply", "color": _lin(0.06), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.85, 0.62, 0.05), "rough": 0.5, "metal": 0.2})
+		"pirate.screen":
+			return material(id, [solid(Color(0.1, 0.8, 1.0), 0.2, 0.0, 4.0)], "opaque", {"albedo": Color(0.1, 0.8, 1.0), "rough": 0.2, "emit": 4.0, "emit_color": Color(0.1, 0.8, 1.0)})
+		"pirate.core":
+			return material(id, [solid(Color(0.6, 0.85, 1.0), 0.2, 0.0, 7.0)], "opaque", {"albedo": Color(0.6, 0.85, 1.0), "rough": 0.2, "emit": 7.0, "emit_color": Color(0.55, 0.8, 1.0)})
+		"pirate.lantern":
+			return material(id, [layer("flame", {"flicker": 0.5, "speed": 0.6, "strength": 2.2}, {"color": Color(1.0, 0.6, 0.22)})], "opaque", {"albedo": Color(0.25, 0.14, 0.06), "rough": 1.0})
+		# (the rebuilt camp, 2026-12-15: red sailcloth, the skull banner, rusted steel, concrete, chain-link, glass, gunmetal)
+		"pirate.canvas_red":
+			return material(id, [solid(Color(0.5, 0.1, 0.07), 0.92), _mottle(4.0, 0.34, 0.68, 3), layer("grid", {"spacing": 0.04, "width": 0.004, "depth": 0.001, "coord": 0.0, "tone": 1.0},
+				{"blend": "multiply", "color": _lin(0.78), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.5, 0.1, 0.07), "rough": 0.93})
+		"pirate.banner":
+			return material(id, [layer("emblem", {"index": 8.0, "size": 0.82, "style": 1.0, "coord": 1.0, "rough": 0.9}, {"color": Color(0.9, 0.82, 0.66), "color2": Color(0.45, 0.07, 0.05)}),
+				_mottle(5.0, 0.34, 0.64, 2), _grime_low()], "opaque", {"albedo": Color(0.45, 0.07, 0.05), "rough": 0.9}, {"sway": true})
+		"pirate.steel":
+			var rl := solid(Color(0.42, 0.2, 0.08), 0.8, 0.25)
+			rl["mask"] = mask("noise", 0.58, 0.72)
+			rl["opacity"] = 0.85
+			return material(id, [solid(Color(0.12, 0.105, 0.095), 0.5, 0.75), _mottle(7.0, 0.4, 0.62, 2), rl,
+				layer("wear", {"grime": 1.0, "chips": 0.5, "streaks": 2.0, "scale": 1.0}, {"color": _lin(0.6), "color2": Color(0.4, 0.25, 0.14)}), _rough_noise(3.0, 0.85)],
+				"opaque", {"albedo": Color(0.12, 0.105, 0.095), "rough": 0.55, "metal": 0.75})
+		"pirate.concrete":
+			return material(id, [solid(Color(0.52, 0.47, 0.4), 0.9), _mottle(2.2, 0.32, 0.68, 3), layer("noise", {"scale": 14.0, "octaves": 1.0, "lo": 0.5, "hi": 0.7},
+				{"blend": "multiply", "color": _lin(0.6), "color2": _lin(1.0), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.52, 0.47, 0.4), "rough": 0.9})
+		"pirate.concrete_red":
+			return material(id, [solid(Color(0.52, 0.47, 0.4), 0.9), layer("stripes", {"width": 0.3, "gap": 0.42, "angle": 40.0, "coord": 0.0},
+				{"blend": "multiply", "color": Color(0.85, 0.2, 0.14), "channels": ["albedo"]}), _mottle(2.2, 0.32, 0.68, 3), _grime_low()],
+				"opaque", {"albedo": Color(0.52, 0.47, 0.4), "rough": 0.9})
+		"pirate.mesh":
+			return material(id, [solid(Color(0.1, 0.085, 0.075), 0.6, 0.7), layer("grid", {"spacing": 0.045, "width": 0.006, "depth": 0.002, "coord": 0.0, "tone": 1.0},
+				{"blend": "multiply", "color": _lin(2.4), "channels": ["albedo"]}), _mottle(3.0, 0.4, 0.62)], "opaque", {"albedo": Color(0.1, 0.085, 0.075), "rough": 0.6, "metal": 0.7})
+		"pirate.glass":
+			return material(id, [solid(Color(0.16, 0.22, 0.27), 0.14, 0.6), _mottle(1.8, 0.32, 0.68, 2), _grime_low()], "opaque", {"albedo": Color(0.16, 0.22, 0.27), "rough": 0.16, "metal": 0.6})
+		"pirate.display":
+			return material(id, [layer("screen", {"rings": 4.0, "grid": 1.0, "sweep": 1.0, "style": 1.0}, {"color": Color(0.25, 0.8, 1.0), "channels": ["albedo", "rough", "emit"]})],
+				"opaque", {"albedo": Color(0.02, 0.04, 0.06), "rough": 0.1})
+		"pirate.display_amber":
+			return material(id, [layer("screen", {"rings": 4.0, "grid": 1.0, "sweep": 1.0, "style": 1.0}, {"color": Color(1.0, 0.55, 0.15), "channels": ["albedo", "rough", "emit"]})],
+				"opaque", {"albedo": Color(0.05, 0.03, 0.02), "rough": 0.1})
+		"pirate.gunmetal":
+			return material(id, [solid(Color(0.24, 0.24, 0.23), 0.55, 0.6), _mottle(1.5, 0.34, 0.66, 2), layer("noise", {"scale": 5.0, "octaves": 2.0, "lo": 0.55, "hi": 0.8},
+				{"blend": "multiply", "color": _lin(0.55), "color2": _lin(1.0), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.24, 0.24, 0.23), "rough": 0.58, "metal": 0.6})
 	return material(id, [])
 
 

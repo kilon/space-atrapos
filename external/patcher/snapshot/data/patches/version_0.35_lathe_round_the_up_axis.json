@@ -3,7 +3,7 @@
  "id": "0.35",
  "title": "Lathe round the up axis",
  "date": "2026-12-14",
- "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101). Then proteas: the game's GDScript, with an IDE (patch 0102). Then proteas: the game as objects (patch 0103). Then the Proteas console completes as you type (patch 0104). Then living docs: the game shows itself (patch 0105). Then proteas inside Morpheas: the Code pane (patch 0106). Then the code and the viewport point at each other (patch 0107). Then the Generator, and assets that open light (patch 0108). Then pirates on the worlds, and how they fight (patch 0109).",
+ "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101). Then proteas: the game's GDScript, with an IDE (patch 0102). Then proteas: the game as objects (patch 0103). Then the Proteas console completes as you type (patch 0104). Then living docs: the game shows itself (patch 0105). Then proteas inside Morpheas: the Code pane (patch 0106). Then the code and the viewport point at each other (patch 0107). Then the Generator, and assets that open light (patch 0108). Then pirates on the worlds, and how they fight (patch 0109). Then pirate camps to storm, and faster loading (patch 0110).",
  "patches": [
   "0097",
   "0098",
@@ -17,7 +17,8 @@
   "0106",
   "0107",
   "0108",
-  "0109"
+  "0109",
+  "0110"
  ],
  "steps": [
   {
@@ -800,6 +801,102 @@
       430
      ],
      "text": "... and 1 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0110",
+   "title": "Patch 0110 - Pirate camps to storm, and faster loading",
+   "text": "Pirate camps are now places you can storm: built from detailed sci-fi pieces on their own levelled ground, behind a palisade with a gate, with solid walls and roomy buildings that everyone collides with. Their crews defend them and their ships, call reinforcements only by ship (paid for, never mid-fight), fight you aboard those ships, and a camp can be wiped out for good; camps you have found go on the compass.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0110\nPirate camps to storm, and faster loading",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Pirate camps: reinforcements only ",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "Pirate camps keep their ground and",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "Pirate ships' crews fight you aboa",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "Pirate camps built from detailed E",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      340
+     ],
+     "text": "Pirate camps: on their ground, a g",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      340
+     ],
+     "text": "Everyone collides with the camps; ",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      430
+     ],
+     "text": "... and 6 more steps",
      "size": 15,
      "color": "dim",
      "align": "center"

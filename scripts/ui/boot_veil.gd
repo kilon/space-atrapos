@@ -84,6 +84,7 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	var jobs: Array = work.jobs() if work != null and is_instance_valid(work) and work.has_method("jobs") else []
+	jobs = jobs.filter(func(j): return str(j[0]) != "talos")   # (Talos - the editor - goes on loading behind the title: a game needs none of it)
 	var now := {}
 	for j: Array in jobs:
 		var total := float(j[3])

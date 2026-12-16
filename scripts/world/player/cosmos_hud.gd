@@ -1602,6 +1602,11 @@ func compass_marks() -> Array:
 					col = WARN
 			out.append([brg, kind, col, false, at.distance_to(p)])
 			names.append(name)
+	for m: Array in _camp_marks():   # (the pirate camps you've found on the world you're on or over)
+		var brg := bearing(fr, (m[0] as Vector3) - at)
+		if brg >= 0.0 and out.size() < COMPASS_MARKS:
+			out.append([brg, "camp", m[2], false, at.distance_to(m[0])])
+			names.append(str(m[1]))
 	for m: Array in CosmosSea.marks(cosmos):   # (the harbours near you: their anchors)
 		var brg := bearing(fr, (m[0] as Vector3) - at)
 		if brg >= 0.0 and out.size() < COMPASS_MARKS:
@@ -1624,6 +1629,28 @@ func compass_marks() -> Array:
 		mk.append(CompassIcons.cell(CompassIcons.index(mk[1])))
 		mk.append(mk[2] if mk[3] else Color(mk[2], 0.8))
 		mk.append(str(names[i]))
+	return out
+
+
+## The pirate camps found (come near or scanned - their record's "found") on the world you're on or over:
+## [where (global), name, colour] - red while held, dim once abandoned.
+func _camp_marks() -> Array:
+	var out: Array = []
+	if not People.populated or not cosmos.has_method("life_planet"):
+		return out
+	var pl: CosmosPlanet = cosmos.life_planet()
+	if pl == null or not is_instance_valid(pl):
+		return out
+	var PE: GDScript = load("res://scripts/sim/pirate_empire.gd")
+	var all: Dictionary = PE.camps()
+	var cps: Array = cosmos.camps_of(pl)
+	var pid := str(pl.rec.get("id", ""))
+	for i in cps.size():
+		var rec: Dictionary = all.get(PE.key_of(pid, i), {})
+		if not bool(rec.get("found", false)):
+			continue
+		var gone: bool = PE.abandoned(PE.key_of(pid, i))
+		out.append([pl.to_global(cps[i][0] as Vector3), PE.camp_name(pid, i), DIM if gone else WARN])
 	return out
 
 

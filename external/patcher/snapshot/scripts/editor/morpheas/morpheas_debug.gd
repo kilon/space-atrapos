@@ -348,6 +348,13 @@ static func evaluate(text: String, locals: Dictionary, obj: Object) -> Array:
 
 # --- Output: the build thread's prints and errors -----------------------------------
 
+## The logger let go (at quit: a script logger still in place when the scripts are freed crashes the exit).
+static func uninstall_logger() -> void:
+	if _logger != null:
+		OS.remove_logger(_logger)
+		_logger = null
+
+
 static func install_logger() -> void:
 	if _logger == null:
 		_logger = Capture.new()

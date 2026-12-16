@@ -1476,19 +1476,35 @@ func destroy_station(station_id: String) -> void:
 ## Traders based at a station that's gone, or bound for it: another station
 ## (in its system if one's left) - a docked one is lost with it.
 func _rehome_traders(station_id: String, system_id: String) -> void:
-	var sys_left: Array = systems.get(system_id, {}).get("stations", [])
+	_rehome_many({station_id: system_id})
+
+
+## _rehome_traders for many gone stations ({station: its system}) in one pass
+## over the traders.
+func _rehome_many(gone: Dictionary) -> void:
+	if gone.is_empty():
+		return
+	var all: Array = []   # (every station's id - made once, only when needed: a copy per trader was most of a 1.2 s frame)
 	for id in traders.keys():
 		var r: Dictionary = traders[id]
-		if r.get("station", "") == station_id and r["state"] == "docked" and not r.get("live", false):
+		var st := str(r.get("station", ""))
+		var de := str(r.get("dest", ""))
+		var hit := st if gone.has(st) else (de if gone.has(de) else "")
+		if hit == "":
+			continue
+		if gone.has(st) and r["state"] == "docked" and not r.get("live", false):
 			traders.erase(id)
 			continue
 		if stations.is_empty():
 			continue
-		var other: String = sys_left[_rng.randi() % sys_left.size()] if not sys_left.is_empty() else stations.keys()[_rng.randi() % stations.size()]
-		if r.get("station", "") == station_id:
-			r["station"] = other
-		if r.get("dest", "") == station_id:
-			r["dest"] = other
+		for k in ["station", "dest"]:
+			var was := str(r.get(k, ""))
+			if not gone.has(was):
+				continue
+			var sys_left: Array = systems.get(gone[was], {}).get("stations", [])
+			if sys_left.is_empty() and all.is_empty():
+				all = stations.keys()
+			r[k] = sys_left[_rng.randi() % sys_left.size()] if not sys_left.is_empty() else all[_rng.randi() % all.size()]
 
 
 func visit_station(station_id: String) -> void:
@@ -2859,7 +2875,11 @@ func get_save_data() -> Dictionary:
 
 
 func load_save_data(d: Dictionary) -> void:
-	new_game(false)
+	if d.has("stocks") and d.has("traders"):   # (the economy's warm-up skipped: its stocks and traders are the save's -
+		_new_game_begin(false)                 # 60 ticks, 2.7 s of a frame, all overwritten below; and not
+		Fleets.reset()                         # _new_game_end: its prices and people are made again below)
+	else:
+		new_game(false)
 	news = []
 	if d.is_empty():
 		return
@@ -2933,20 +2953,30 @@ func load_save_data(d: Dictionary) -> void:
 	for pair in d.get("health", []):
 		if stations.has(pair[0]):
 			stations[pair[0]]["health"] = float(pair[1])
+	var fell := {}   # (station: its system - their traders moved on in one pass, as when each fell: 149 passes took 0.7 s)
 	for sid in d.get("destroyed", []):
 		if stations.has(sid):
 			var sys_id: String = stations[sid]["system"]
 			systems[sys_id]["stations"].erase(sid)
 			stations.erase(sid)
-			_rehome_traders(sid, sys_id)   # (its traders moved on, as when it fell)
+			fell[sid] = sys_id
 		destroyed_stations.append(sid)
+	_rehome_many(fell)
 	# (and any trader still pointing at a station that's gone - saves made
 	# before this was done)
+	var rehomed := {}   # (each gone station's traders moved once - a call per trader scanned them all again)
+	var known := {}   # (has_market per id, asked once)
 	for id in traders.keys():
-		var r: Dictionary = traders[id]
+		var r: Dictionary = traders.get(id, {})
 		for k in ["station", "dest"]:
-			if str(r.get(k, "")) != "" and not has_market(str(r[k])):
-				_rehome_traders(str(r[k]), str(r.get("system", "")))
+			var gone := str(r.get(k, ""))
+			if gone == "" or rehomed.has(gone):
+				continue
+			if not known.has(gone):
+				known[gone] = has_market(gone)
+			if not known[gone]:
+				rehomed[gone] = true
+				_rehome_traders(gone, str(r.get("system", "")))
 	for sid in d.get("visited", []):
 		visited[sid] = true
 	for sid in d.get("seen", []):
@@ -2966,7 +2996,7 @@ func load_save_data(d: Dictionary) -> void:
 	sell_n = {}
 	for sid in stations:
 		_stock_goods(stations[sid])   # (saves from before the 126 goods: added)
-		cache_prices(sid)   # (the loaded stocks' prices)
+		_note_prices(sid)   # (the loaded stocks' prices - the market's trend from them)
 	for id in CityPorts.ports():
 		cache_prices(str(id))   # (the cities' ports' too)
 	for pair in d.get("control", []):

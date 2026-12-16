@@ -69,6 +69,8 @@ const ACTIONS := [
 	["attack", "Ship and on foot", "Fire / use what's in reach / reel in (held)", ["m:Left", "", ""]],
 	["ship_call", "Ship and on foot", "Dismiss / recall your ship (on foot)", ["k:B", "", ""]],
 	["tool", "Ship and on foot", "Rifle / terrain digger (on foot)", ["k:V", "", ""]],
+	["crouch", "On foot", "Crouch / stand up", ["k:C", "", ""]],
+	["prone", "On foot", "Lie flat / stand up", ["k:X", "", ""]],
 	["scan", "Ship and on foot", "Scanner: deposits and places round you (on foot)", ["k:Z", "", ""]],
 	["drop", "Ship and on foot", "Set down / pick up a package (on foot)", ["k:H", "", ""]],
 	["build_menu", "Ship and on foot", "Builder: its pieces, tier, style and paint (on foot)", ["k:N", "", ""]],

@@ -216,7 +216,8 @@ func _follow_eyes(delta: float, u: Vector3, h: Vector3, look: Vector3) -> void:
 	global_position = pos
 	look_at(pos + look * 10.0, u if absf(look.dot(u)) < 0.98 else h)
 	load("res://scripts/world/player/fp_gun.gd").step(self, walker, asin(clampf(look.dot(u), -1.0, 1.0)), delta)   # (the weapon in your hands, in view)
-	_fov = lerpf(_fov, FOOT_FP_FOV, 1.0 - exp(-delta * 3.0))
+	var ads := smoothstep(0.0, 1.0, float(walker.get_meta("ads_k", 0.0)))   # (down the sights: the view drawn in)
+	_fov = lerpf(_fov, FOOT_FP_FOV - 28.0 * ads, 1.0 - exp(-delta * (3.0 + 9.0 * ads)))
 	fov = _fov
 	_q = global_basis.get_rotation_quaternion()
 
@@ -308,7 +309,11 @@ func _follow_walker(delta: float) -> void:
 	var u: Vector3 = walker.up()
 	var h: Vector3 = walker.heading
 	var right := h.cross(u).normalized()
-	var pivot: Vector3 = walker.global_position + u * (1.55 + _step_lag(delta))
+	var sh := {"crouch": 1.05, "prone": 0.6}.get(str(walker.get_meta("stance", "stand")), 1.55) as float   # (crouched, lying flat: lower)
+	var ph := float(get_meta("pivot_h", sh))
+	ph = lerpf(ph, sh, 1.0 - exp(-delta * 8.0))
+	set_meta("pivot_h", ph)
+	var pivot: Vector3 = walker.global_position + u * (ph + _step_lag(delta))
 	# Where it looks comes from the pitch itself (the sky too, when the ground
 	# holds the camera up behind you); it sits back along that line, over the shoulder.
 	var look := (h * cos(_pitch) - u * sin(_pitch)).normalized()
@@ -321,7 +326,8 @@ func _follow_walker(delta: float) -> void:
 	near = 0.25
 	var fz := lerpf(float(get_meta("foot_zoom_s", foot_zoom)), foot_zoom, 1.0 - exp(-delta * 9.0))   # (the wheel's steps glided through)
 	set_meta("foot_zoom_s", fz)
-	var pos := pivot - look * 4.6 * fz + right * 0.55 * minf(fz, 1.5)
+	var ads := smoothstep(0.0, 1.0, float(walker.get_meta("ads_k", 0.0)))   # (aiming over the shoulder: in close to it)
+	var pos := pivot - look * lerpf(4.6 * fz, minf(1.7, 4.6 * fz), ads) + right * lerpf(0.55 * minf(fz, 1.5), 0.6, ads)
 	var far := pos.distance_to(pivot)
 	if cosmos and cosmos.has_method("aboard_cam") and cosmos.aboard_deck() != null:
 		pos = cosmos.aboard_cam(pivot, pos)   # (aboard a ship: in its rooms - drawn in along the line to you, never sideways)
@@ -337,7 +343,7 @@ func _follow_walker(delta: float) -> void:
 		pos = pivot + (pos - pivot) * (eased / r)
 	global_position = pos
 	look_at(pos + look * 10.0 + right * 0.05, u if absf(look.dot(u)) < 0.98 else h)
-	_fov = lerpf(_fov, 68.0, 1.0 - exp(-delta * 3.0))
+	_fov = lerpf(_fov, 68.0 - 18.0 * ads, 1.0 - exp(-delta * (3.0 + 6.0 * ads)))
 	fov = _fov
 	_q = global_basis.get_rotation_quaternion()
 

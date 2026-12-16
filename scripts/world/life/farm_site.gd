@@ -209,7 +209,19 @@ func _start(dt: float) -> void:
 	var emp := str(site.get("empire", ""))
 	var out := {}
 	_out = out
-	_job = Jobs.add(func(): out.merge(make(sh, s, towns, pts, cold, soil, emp)), false, "farmland")
+	_job = Jobs.add(func(): out.merge(_made(sh, s, towns, pts, cold, soil, emp)), false, "farmland")
+
+
+## (A worker's) make()'s result - read back if made before for this world, city and roads with this code (town_cache.gd).
+static func _made(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, cold: bool, soil: Color, emp: String) -> Dictionary:
+	var TC: GDScript = load("res://scripts/world/life/town_cache.gd")
+	var path: String = TC.path_for("farmland", [sh._cont.seed, sh.radius, sh.kind, sh.sea, sh.look, s, towns, roads, cold, soil, emp])
+	var got = TC.read_var(path)
+	if got is Dictionary and (got as Dictionary).has("fields"):
+		return got
+	var r := make(sh, s, towns, roads, cold, soil, emp)
+	TC.write_var(path, r)
+	return r
 
 
 ## (A worker's) the city's farmland made: {plan, fields [{far, near, trees}], buildings [{arrays, solids, doors,

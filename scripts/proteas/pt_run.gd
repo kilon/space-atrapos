@@ -252,6 +252,13 @@ static func _compile(gd: String) -> Array:
 	return [s, "", -1]
 
 
+## The logger let go (at quit: a script logger still in place when the scripts are freed crashes the exit).
+static func unhook() -> void:
+	if _catch != null:
+		OS.remove_logger(_catch)
+		_catch = null
+
+
 ## Errors said while listening (on this thread): [[text, line]...] - when it stops.
 static func _listen(on: bool) -> Array:
 	if _catch == null:

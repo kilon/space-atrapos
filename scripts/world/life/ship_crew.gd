@@ -153,6 +153,9 @@ func _make_one() -> void:
 	x.name = "Crewman%d" % i
 	x.set_meta("crew_of", emp if emp != "" else "minoa")
 	x.set_meta("crew_home", str(m["home"]))
+	if emp == "pirates":   # (a pirate ship's: armed, and your shots find them - group "bolt_foe")
+		x.weapon = "rifle"
+		x.add_to_group("bolt_foe")
 	add_child(x)
 	if x.get("_anim"):
 		Stage3D.loop_clips(x._anim, x.model_id, ["console", "stool", "sleep"])
@@ -254,6 +257,8 @@ func step(delta: float) -> void:
 		if _make_t <= 0.0:
 			_make_t = MAKE_EVERY
 			_make_one()
+	if _fight(delta):
+		return   # (a pirate ship's crew, you aboard: at you, not at their rounds)
 	for i in members.size():
 		var m: Dictionary = members[i]
 		var x: CosmosNpc = m["npc"]
@@ -316,6 +321,96 @@ func _at_post(m: Dictionary) -> void:
 	var f: Vector3 = q[2]
 	x.transform = Transform3D(Basis.looking_at(f, Vector3.UP), at)
 	x.call("_play", str(q[3]) if x._anim and x._anim.has_animation(str(q[3])) else "idle")
+
+
+# --- A pirate ship's crew: they fight you aboard -------------------------------------------------
+
+const FIGHT_SEE := 14.0       # m: on your deck and in the open this near, they fire
+const FIGHT_CLOSE := 2.5      # m: no nearer than this (they shoot, they don't hug)
+const FIGHT_SPEED := 2.6      # m/s after you along the decks
+const FIGHT_DMG := 6.0        # a bolt's
+const FIGHT_EVERY := [1.4, 2.2]   # s between shots (three of them: about 9 a second at you - a fight, not an execution)
+
+## You aboard a pirate ship (its crew's empire "pirates"), on your feet: every one of them comes for you - along the
+## decks and the stairs (deck_path), rifle up; on your deck with an open line to you, he stops and fires. You gone (or
+## down), they go back to their stations. True while they fight (their rounds wait). State in each one's meta "crew_fight".
+func _fight(delta: float) -> bool:
+	if emp != "pirates" or inn == null or not is_instance_valid(inn):
+		return false
+	var c := _cosmos(inn)
+	var w = c.get("walker") if c != null else null
+	var on: bool = w != null and is_instance_valid(w) and w.get("deck") == inn and w.get("downed") != true
+	if not on:
+		if has_meta("fighting"):
+			remove_meta("fighting")
+			for i in members.size():
+				_stand_down(i)
+		return false
+	set_meta("fighting", true)
+	var wl: Vector3 = inn.to_local(w.global_position)
+	for m: Dictionary in members:
+		var x = m["npc"]
+		if x == null or not is_instance_valid(x) or x.dead:
+			continue
+		_fight_one(m, x, w, wl, c, delta)
+	return true
+
+
+func _fight_one(m: Dictionary, x: CosmosNpc, w: Node3D, wl: Vector3, c: Node, delta: float) -> void:
+	var f: Dictionary = x.get_meta("crew_fight", {})
+	if f.is_empty():
+		f = {"cd": _rng.randf_range(1.0, 1.8), "path": [], "pt": 0.0, "open": false}   # (a moment to see you and raise his rifle)
+		x.set_meta("crew_fight", f)
+		_spark_off(x)
+		m["legs"] = []
+	f["cd"] = float(f["cd"]) - delta
+	f["pt"] = float(f["pt"]) - delta
+	var me: Vector3 = x.position
+	if float(f["pt"]) <= 0.0:   # (his way to you worked out twice a second)
+		f["pt"] = 0.5
+		var p: Array = _path(me, wl)
+		f["path"] = p
+		f["open"] = absf(wl.y - me.y) < 1.6 and p.size() <= 2   # (the same deck, nothing between: a straight line)
+	var to := Vector3(wl.x - me.x, 0, wl.z - me.z)
+	var flat := to.length()
+	if absf(wl.y - me.y) < 1.6 and flat < FIGHT_CLOSE * 1.6:
+		f["open"] = true   # (at arm's length on your deck: he sees you - and stops, never walking into you)
+	if bool(f["open"]) and flat < FIGHT_SEE:
+		if flat > 0.05:
+			x.transform = Transform3D(Basis.looking_at(to.normalized(), Vector3.UP), me)
+		if flat > FIGHT_CLOSE * 2.0 and float(f["cd"]) > 0.4 and flat < FIGHT_SEE:
+			_walk(x, [wl], delta, INF, FIGHT_SPEED * 0.5, "gun_advance")   # (closing in between his shots)
+			x.transform = Transform3D(Basis.looking_at(to.normalized(), Vector3.UP), x.position)
+		elif float(f["cd"]) > 0.0 and not (x._clip == "fire" and x._anim and x._anim.is_playing()):
+			x.call("_play", "gun_aim" if x._anim and x._anim.has_animation("gun_aim") else "gun_idle")
+		if float(f["cd"]) <= 0.0:
+			f["cd"] = _rng.randf_range(FIGHT_EVERY[0], FIGHT_EVERY[1])
+			var muzzle := x.global_position + x.global_basis.y * 1.35 - x.global_basis.z * 0.7
+			var aim: Vector3 = w.global_position + w.global_basis.y * 1.1 - muzzle
+			CosmosBolt.fire(c, muzzle, aim, "enemy", FIGHT_DMG)
+			x.call("_play", "fire", true)
+		return
+	if (f["path"] as Array).is_empty():
+		f["pt"] = 0.0
+		return
+	_walk(x, f["path"], delta, INF, FIGHT_SPEED, "gun_run" if flat > 8.0 else "gun_walk")
+
+
+## The fight over (you off the ship, or down): back to his station.
+func _stand_down(i: int) -> void:
+	var m: Dictionary = members[i]
+	var x = m["npc"]
+	if x == null or not is_instance_valid(x) or x.dead or not x.has_meta("crew_fight"):
+		return
+	x.remove_meta("crew_fight")
+	var p := int(m["post"])
+	if p < 0:
+		return
+	m["post"] = -1   # (no way out of the post he left: from where he stands)
+	m["legs"] = _legs_to(m, p)
+	m["post"] = p
+	m["leg"] = 0
+	m["sub"] = ""
 
 
 # --- The way between: legs walked, the lift ridden ------------------------------------------
@@ -401,7 +496,7 @@ func _go(m: Dictionary, delta: float) -> void:
 
 
 ## A step along `pts` (popped as he passes them) - false once there.
-func _walk(x: CosmosNpc, pts: Array, delta: float, y := INF) -> bool:
+func _walk(x: CosmosNpc, pts: Array, delta: float, y := INF, spd := SPEED, clip := "walk") -> bool:
 	var at: Vector3 = x.position
 	while not pts.is_empty() and Vector2(at.x - pts[0].x, at.z - pts[0].z).length() < 0.05:
 		pts.pop_front()
@@ -409,11 +504,11 @@ func _walk(x: CosmosNpc, pts: Array, delta: float, y := INF) -> bool:
 		return false
 	var to: Vector3 = pts[0] - at
 	to.y = 0.0
-	var st := to.normalized() * minf(SPEED * delta, to.length())
+	var st := to.normalized() * minf(spd * delta, to.length())
 	at += st
 	at.y = y if y != INF else float(inn.call("floor_y", at))
 	x.transform = Transform3D(Basis.looking_at(st.normalized(), Vector3.UP) if st.length() > 0.0001 else x.transform.basis, at)
-	x.call("_play", "walk")
+	x.call("_play", clip if x._anim and x._anim.has_animation(clip) else "walk")
 	return true
 
 
@@ -545,7 +640,7 @@ static func prompt(c: Node) -> Array:
 	if crew != null:
 		for m: Dictionary in crew.get("members"):
 			var x: CosmosNpc = m["npc"]
-			if x != null and is_instance_valid(x) and x.position.distance_to(l) < 2.2:
+			if x != null and is_instance_valid(x) and not x.dead and not x.has_meta("crew_fight") and x.position.distance_to(l) < 2.2:
 				return ["Talk to the %s" % str(TITLES.get(str(m["home"]), "deckhand")), "crew:%d" % x.get_instance_id()]
 	var lf: Array = n.call("lift_w")
 	if lf.is_empty():

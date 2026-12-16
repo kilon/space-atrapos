@@ -504,6 +504,20 @@ func setup(pl: CosmosPlanet, s: Dictionary) -> void:
 
 
 
+## (On its worker) The town's build: read back from the cache if it was built before with this code (town_cache.gd -
+## a fraction of the time), else made and kept there.
+static func _made(kind: String, seed: int, empire: String, stop: Array, cold: bool, hot: bool, river: bool) -> Dictionary:
+	var TC: GDScript = load("res://scripts/world/life/town_cache.gd")
+	var path: String = TC.path_of(kind, seed, empire, cold, hot, river)
+	var got: Dictionary = TC.read(path)
+	if not got.is_empty():
+		return got
+	var r := _make(kind, seed, empire, stop, cold, hot, river)
+	if not stop[0] and not r.is_empty():
+		TC.write(path, r)
+	return r
+
+
 ## A town builder: town_ec.gd's Rec (its faces' parts kept - the cages' objects and layers).
 static func new_builder() -> Builder:
 	return (load(TOWN_EC) as GDScript).get_script_constant_map()["Rec"].new()
@@ -524,7 +538,7 @@ func want(on: bool) -> void:
 		_out = out
 		_task = Jobs.add(func():
 			if not stop[0]:
-				out.merge(_make(kind, seed, empire, stop, cold, hot, river)), false, "town")
+				out.merge(_made(kind, seed, empire, stop, cold, hot, river)), false, "town")
 	elif not on and built:
 		if has_meta("remake"):   # (a making again let go with it)
 			if (get_meta("remake") as Dictionary).has("task"):

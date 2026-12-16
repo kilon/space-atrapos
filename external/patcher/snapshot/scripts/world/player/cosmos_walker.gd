@@ -38,13 +38,21 @@ const BODY_R := 0.45
 const CLIPS := {"idle": "idle", "walk": "walk", "run": "run", "air": "fall", "jump": "jump", "jet": "jet", "down": "ko",
 	"gun_idle": "gun_idle", "gun_walk": "gun_walk", "gun_run": "gun_run", "sit": "sit", "stool": "stool",
 	"carry": "carry", "carry_idle": "carry_idle", "put_down": "put_down", "pick_up": "pick_up",
-	"swim": "swim", "swim_idle": "swim_idle", "dive": "dive", "dive_idle": "dive_idle", "climb": "climb", "climb_side": "climb_side", "slide": "slide"}
+	"swim": "swim", "swim_idle": "swim_idle", "dive": "dive", "dive_idle": "dive_idle", "climb": "climb", "climb_side": "climb_side", "slide": "slide",
+	"crouch_idle": "crouch_still", "crouch_walk": "crouch_walk", "gun_crouch_idle": "gun_crouch_still", "gun_crouch_walk": "gun_crouch_walk",
+	"prone": "prone", "prone_crawl": "prone_crawl"}
+## Stances (C: crouch, X: lying flat - again: up; Space: up): slower, no running - and far harder for enemies to make
+## out (NpcTactics.STANCE_SEEN), lower behind cover. Lying flat the rifle's put away. The meta "stance": stand / crouch / prone.
+const CROUCH_SPEED := 1.6       # m/s crouched
+const PRONE_SPEED := 0.65       # m/s crawling
 ## Climbing: Space against a wall (a building's, a boulder's, what you've built,
 ## a dug pit's) takes hold of it - W / S up and down it, A / D along it, Space
 ## again jumps off; over its top you pull yourself up onto it. Ground too
 ## steep to walk (a cliff, a canyon's wall: steeper than STEEP) you climb up,
 ## facing it - and slide down on your feet, facing down it, faster as you go.
 const CLIMB := 1.2              # m/s up or down (the "climb" clip's stride a second - moves.py CLIMB_STRIDE)
+const CRAWL := "res://scripts/world/player/climb_crawl.gd"   # (climbing: the crawl over a surface)
+const CLIMB_PROBE := "res://scripts/world/player/climb_probe.gd"
 const CLIMB_SIDE := CLIMB * 0.6 # m/s along a wall (the "climb_side" clip's - moves.py CLIMB_SIDE_STRIDE)
 const STEEP := 1.1              # the ground's rise a metre (~48 degrees): steeper is climbed
 const WALL_HOLD := 0.2          # s without touching the wall: let go (or over the top)
@@ -240,6 +248,9 @@ func floor_at(local: Vector3) -> float:
 		h = maxf(h, cosmos.town_floor(planet, local))   # (a town's steps and roofs)
 		h = maxf(h, _rock_top(local))                   # (a boulder climbed)
 		h = maxf(h, cosmos.hull_floor(planet, local))   # (a landed ship's back, a wing - jetted up onto)
+		var pdr := cosmos.get_node_or_null("PirateDirector")
+		if pdr and pdr.has_method("floor_top"):
+			h = maxf(h, pdr.floor_top(planet, local))   # (a pirate camp's palisade's top, a hab's roof - climbed onto)
 	h = maxf(h, CosmosRoads.deck_floor(planet, local))   # (a bridge's deck, over the water)
 	h = maxf(h, CosmosSea.floor_at(planet, local))       # (a harbour's quays and piers)
 	if planet.shape.sea == 1:   # (the sea, a lake, a river: its surface - the highest over the ground here)
@@ -365,6 +376,13 @@ func _rock_top(local: Vector3) -> float:
 		if fl >= rr * 0.85:
 			continue
 		var top: float = ((rk[0] as Vector3) + u * float(rk[2]) * sqrt(1.0 - pow(fl / rr, 2.0))).length() - planet.radius
+		var shaped = (load(CLIMB_PROBE) as GDScript).call("_xf_of", planet, rk)   # (a boulder as it's shaped: its top where it is)
+		if shaped != null:
+			var o := local + u * (float(rk[2]) * 2.0 + 1.0)
+			var td: float = (load(CLIMB_PROBE) as GDScript).call("_rock_t", shaped, o, -u, float(rk[2]) * 3.0 + 1.0)
+			if td == INF:
+				continue
+			top = (o - u * td).length() - planet.radius
 		if top <= feet + 0.7:
 			best = maxf(best, top)
 	return best
@@ -505,6 +523,11 @@ func _process(delta: float) -> void:
 			cosmos.walker_fire(self)   # (from the rifle's muzzle, raised and aimed - not till it is)
 			if arms:
 				arms.play("fire", 0.0, 0.0)   # (its recoil)
+	var ads := _ads_held(carrying)   # (the right button held: down the sights - raised, the view drawn in, slower)
+	if ads:
+		aim_req = true
+		_gun_t = maxf(_gun_t, 0.6)
+	set_meta("ads_k", move_toward(float(get_meta("ads_k", 0.0)), 1.0 if ads else 0.0, delta * 6.0))
 	if melee():
 		_strike_step(delta)
 	else:
@@ -542,6 +565,10 @@ func _process(delta: float) -> void:
 	if carrying:
 		running = false   # (a package in both hands: walking)
 	mv = mv.limit_length(1.0)
+	var stance := _stance_step(jump)
+	if stance != "stand":
+		running = false
+		jump = false   # (Space stood you up: no jump with it)
 	# (forward held on the ground: the pace building from a walk to a run over STRIDE_UP s, kept
 	# while it's held; stopped, or forward let go - back to a walk)
 	var striding := mv.y > 0.5 and not swimming and not carrying and not climbing and deck == null
@@ -558,6 +585,11 @@ func _process(delta: float) -> void:
 	elif on_ground:   # (off it a moment - a bump, a hop: kept, not grown)
 		stride_t = minf(stride_t + delta * road_k, STRIDE_UP)
 	var top := (RUN if running else lerpf(WALK, RUN, smoothstep(0.0, STRIDE_UP, stride_t))) * (0.45 if swimming else road_k) * (1.0 + float(fx.get("speed_mult", 0.0)))
+	top *= lerpf(1.0, 0.55, float(get_meta("ads_k", 0.0)))   # (down the sights: a slow, steady walk)
+	if stance == "crouch":
+		top = minf(top, CROUCH_SPEED)
+	elif stance == "prone":
+		top = minf(top, PRONE_SPEED)
 	swim_t = minf(swim_t + delta, SWIM_UP) if (swimming or diving) and mv.y > 0.5 and deck == null else 0.0
 	var swim_k := 1.0 if running else smoothstep(0.0, SWIM_UP, swim_t)   # (the stroke building: gentle to a fast crawl)
 	if swimming and not diving:
@@ -566,17 +598,26 @@ func _process(delta: float) -> void:
 	_water_step(delta)
 	top *= _wade_k   # (wading: the water holds your legs back)
 	_jump_was = jump
+	if not jump and has_meta("hold_jump"):
+		remove_meta("hold_jump")   # (Space let up after letting go of a climb: jumps again)
 	_wall_t += delta
 	var into := -_wall
 	var reach_in := (heading * mv.y + right * mv.x).dot(into)   # (how much you press into the wall)
-	if climbing and (_wall_t > WALL_HOLD or deck != null or swimming or carrying or (on_ground and reach_in <= 0.0)):
-		climbing = false   # (let go: over the top, down at its foot, or off it)
-		if _wall_t > WALL_HOLD and reach_in > 0.0 and not on_ground:
-			velocity = into * 1.6 + u * maxf(velocity.dot(u), 1.6)   # (over the top: pulled up onto it)
-	elif not climbing and jump_press and _wall_t < 0.15 and reach_in > 0.3 and deck == null and not swimming and not carrying and _hands == "":
-		climbing = true    # (Space against a wall: hold on)
-		jump = false
-		jump_press = false
+	if climbing and (deck != null or swimming or carrying or planet == null):
+		climbing = false   # (aboard, in the water, hands full: let go)
+	if has_meta("crawl_cd"):
+		set_meta("crawl_cd", clampf(float(get_meta("crawl_cd")) - delta, 0.0, 1.0))
+	if not climbing and deck == null and planet and not swimming and not carrying and _hands == "" and not jetting \
+			and float(get_meta("crawl_cd", 0.0)) <= 0.0:
+		# Holding on (ClimbCrawl): Space against a wall - or in the air (a jump at it, a fall past it) pressing toward one.
+		var gw := heading * mv.y + right * mv.x
+		var gdir := into if _wall_t < 0.15 and reach_in > 0.3 else (gw.normalized() if gw.length() > 0.3 else Vector3.ZERO)
+		if gdir != Vector3.ZERO and ((jump_press and (_wall_t < 0.15 or gw.length() > 0.3)) or (not on_ground and (_air_t > 0.25 or velocity.dot(u) > 1.0) and gw.length() > 0.3 and not _flying)):
+			if (load(CRAWL) as GDScript).call("grab", self, gdir, _wall_t < 0.15):   # (knee-high walls only when against one)
+				climbing = true
+				on_ground = false
+				jump = false
+				jump_press = false
 	_steep = Vector3.ZERO
 	if deck == null and planet and on_ground and not swimming and not climbing and mv.length() > 0.05:
 		_steep = _rise(u, right)
@@ -618,7 +659,7 @@ func _process(delta: float) -> void:
 	# (the top level: once fired it flies on - hovering when Space is let go - till you're down again)
 	var free_fly := unlimited and deck == null and planet != null   # (the top level's free flight: out in the open - aboard, in a port, they lift you as the others do)
 	_flying = _flying and free_fly and not on_ground and not swimming
-	jetting = not swimming and not on_ground and not climbing and _air_t > JET_DELAY and (jump or _flying) and (unlimited or jet_fuel > 0.0)
+	jetting = not swimming and not on_ground and not climbing and _air_t > JET_DELAY and (jump or _flying) and (unlimited or jet_fuel > 0.0) and not has_meta("hold_jump")
 	if jetting and free_fly:
 		_flying = true
 	if jetting:
@@ -640,32 +681,32 @@ func _process(delta: float) -> void:
 			flat = flat.move_toward((down * SLIDE + across * 2.0) * along, SLIDE_ACCEL * along * delta)
 		else:   # (up it, or across: climbed, a metre and a bit a second)
 			flat = flat.limit_length(CLIMB / _steep.length() + 0.15)
-	if climbing:   # (on the wall: up and down it, along it; pressed to it - walker_bumps holds you out)
-		var along := into.cross(u)
-		vert = CLIMB * clampf(reach_in * 1.4, -1.0, 1.0) if absf(reach_in) > 0.2 else 0.0   # (towards it: up; away: down)
-		flat = into * 0.8 + along * (heading * mv.y + right * mv.x).dot(along) * CLIMB_SIDE
-		if jump_press:     # (Space: off it - a push back and up)
-			climbing = false
-			flat = _wall * 3.5
-			vert = JUMP * 0.7
-		elif deck == null:
-			var lp := planet.to_local(global_position)
-			var ahead := lp + planet.dir_local(into) * (BODY_R + 0.35)
-			var feet := lp.length() - planet.radius
-			var roofed := _covered(planet.to_global(ahead.normalized() * (planet.radius + feet + 0.2)))
-			if roofed and _wall_t > 0.02:
-				# (a window, a doorway in the wall: under its lintel - held on its frame, climbing on past it, not in)
-				_wall_t = 0.0
-				flat = along * (heading * mv.y + right * mv.x).dot(along) * CLIMB_SIDE
-			# (a ledge just ahead within a step of the feet, above the floor below, open to the sky - its top: pulled up onto it)
-			var ledge := floor_at(ahead.normalized() * (planet.radius + feet)) if vert > 0.0 and not roofed else -INF
-			if ledge > feet - 0.05 and ledge > floor_at(lp.normalized() * (planet.radius + feet)) + 0.3:
-				global_position = planet.to_global(ahead.normalized() * (planet.radius + ledge))
-				climbing = false
-				flat = into * 0.5
+	if climbing:   # (on the surface - ClimbCrawl: laid along it, moved over it, round its corners and onto its top; Space off it)
+		var cc: GDScript = load(CRAWL)
+		if jump_press:
+			cc.call("let_go", self, true)
+			flat = velocity - u * velocity.dot(u)
+			vert = velocity.dot(u)
+		else:   # (only Space lets go)
+			var got: Dictionary = cc.call("step", self, delta, heading * mv.y + right * mv.x, running)
+			if got.has("stand"):
+				cc.call("stand", self, got["stand"])
+				flat = Vector3.ZERO
 				vert = 0.0
-				on_ground = true
-	elif jump and (on_ground or swimming) and vert <= 0.5:
+			elif got.has("lost"):
+				cc.call("let_go", self, false)
+				flat = velocity - u * velocity.dot(u)
+				vert = velocity.dot(u)
+			else:
+				var cv: Vector3 = got["v"]
+				flat = cv - u * cv.dot(u)
+				vert = cv.dot(u)
+				var cn: Vector3 = get_meta("crawl_n", Vector3.ZERO)
+				var ch := cn - u * cn.dot(u)
+				if ch.length() > 0.3:
+					_wall = ch.normalized()   # (facing it: the camera, the walker's own frame)
+				_wall_t = 0.0
+	elif jump and (on_ground or swimming) and vert <= 0.5 and not has_meta("hold_jump"):
 		vert = JUMP * (0.6 if swimming else 1.0)
 		on_ground = false
 		_air_t = 0.0
@@ -704,6 +745,11 @@ func _process(delta: float) -> void:
 	# The ground (or the hangar's deck, within its walls).
 	var was_ground := on_ground
 	var fall_v := -velocity.dot(u)
+	if deck and cosmos and cosmos.has_method("off_ramp_side"):
+		var rl := deck.to_local(global_position)
+		var rhw := _ramp_hw(deck, rl)
+		if rhw > 0.0 and absf(rl.x) > rhw:
+			cosmos.off_ramp_side(self)   # (over a ramp's side edge: off it, falling to the ground below)
 	if deck:
 		var hl := deck.to_local(global_position)
 		var fy: float = deck.floor_y(hl)
@@ -721,7 +767,10 @@ func _process(delta: float) -> void:
 			hl.y = roof
 			if velocity.dot(u) > 0.0:
 				velocity -= u * velocity.dot(u)
-		hl = deck.confine(hl, 0.45)
+		var kept: Vector3 = deck.confine(hl, 0.45)
+		if _ramp_hw(deck, hl) > 0.0:
+			kept.x = hl.x   # (on a ramp: across all its width - its edges no wall; past one, off it - above)
+		hl = kept
 		global_position = deck.to_global(hl)
 		_dl = hl
 		swimming = false
@@ -735,7 +784,9 @@ func _process(delta: float) -> void:
 		if diving and (not swimming or (r >= planet.radius + wl - SWIM_DEPTH and velocity.dot(u) >= 0.0)):
 			diving = false   # (back up at swimming depth, or into the shallows: afloat again)
 			stand = planet.radius + floor_at(local)
-		if r < stand or (r <= stand + 0.02 and velocity.dot(u) <= 0.0) \
+		if climbing:
+			on_ground = false   # (held on to a surface - ClimbCrawl keeps the body off it; it says when you stand)
+		elif r < stand or (r <= stand + 0.02 and velocity.dot(u) <= 0.0) \
 				or (_steep != Vector3.ZERO and was_ground and r < stand + maxf(0.8, (velocity - u * velocity.dot(u)).length() * _steep.length() * delta * 1.5) and velocity.dot(u) <= 0.0) \
 				or (was_ground and r < stand + 0.55 and velocity.dot(u) <= 0.0 and not climbing):   # (down a stair, off a kerb: walked down it, feet on each step - never a drop through the air)   # (not while rising: a jump's first frames at a high frame rate are within the 2 cm; climbing down a cliff: kept on it)
 			global_position = planet.global_position + u * stand
@@ -753,8 +804,8 @@ func _process(delta: float) -> void:
 	_jet_sound(delta)
 	if deck == null and not on_ground and cosmos and alt > 200.0:
 		_nearer_world()
-	if cosmos:
-		cosmos.walker_bumps(self)
+	if cosmos and not climbing:
+		cosmos.walker_bumps(self)   # (climbing: the crawl's rays hold the body off what it's on)
 	# Face the way it goes; stand along the local up.
 	var go := velocity - u * velocity.dot(u)
 	if climbing or (_steep != Vector3.ZERO and not sliding):
@@ -789,10 +840,8 @@ func _process(delta: float) -> void:
 			_play("walk" if stroke else "idle", speed / WALK)
 	elif sliding:
 		_play("slide" if _anim and _anim.has_animation("slide") else "run", 1.0)
-	elif climbing and absf(velocity.dot(u.cross(facing))) > maxf(absf(velocity.dot(u)), 0.15) and _anim and _anim.has_animation("climb_side"):
-		_play("climb_side", velocity.dot(u.cross(facing)) / CLIMB_SIDE)   # (along the wall: to its left forwards, to its right backwards)
 	elif climbing or _steep != Vector3.ZERO:
-		var rate := velocity.dot(u) / CLIMB if climbing else go.dot(_steep) / CLIMB   # (the holds keep still: up forwards, down backwards)
+		var rate := velocity.length() / CLIMB if climbing else go.dot(_steep) / CLIMB   # (climbing: the head leads - always the clip forwards)   # (the holds keep still: up forwards, down backwards)
 		if _anim and _anim.has_animation("climb"):
 			_play("climb", rate)
 		else:
@@ -804,6 +853,10 @@ func _process(delta: float) -> void:
 			_play("carry_idle" if _anim.has_animation("carry_idle") else "idle")
 	elif not on_ground and not swimming:
 		_play("jet" if jetting else ("jump" if _air_t < 0.42 and velocity.dot(u) > 0.0 else "air"))
+	elif str(get_meta("stance", "stand")) == "prone":
+		_play("prone_crawl" if speed > 0.12 else "prone", 1.0)
+	elif str(get_meta("stance", "stand")) == "crouch":
+		_play(gun + ("crouch_walk" if speed > 0.2 else "crouch_idle"), speed / CROUCH_SPEED)
 	elif speed > (WALK + RUN) * 0.5 - 0.5:
 		_still_t = 0.0
 		_play(gun + "run", speed / RUN)
@@ -877,11 +930,29 @@ func _hands_step(delta: float) -> bool:
 ## raised to aim while shooting (the chest pitched to where the shots go), lowered to
 ## carry a moment after, folded back down to the hip when it's no longer wanted, then shrunk out of sight - each
 ## over the legs' walk or stand (ArmsLayer), each move eased in and out of.
+## Aiming down the sights: the right button held (alone - with the left it's the mouse's own chord) by you, on foot
+## with a gun out (not a blade, hands free, not climbing, swimming or seated) and the mouse yours.
+func _ads_held(carrying: bool) -> bool:
+	if carrying or _hands != "" or melee() or climbing or swimming or diving:
+		return false
+	if not drive.is_empty():
+		return bool(drive.get("ads", false))   # (tests: {ads = true})
+	if not control or carrying or _hands != "" or melee() or climbing or swimming or diving:
+		return false
+	if cosmos == null or bool(cosmos.get("free_mouse")) or bool(cosmos.get_meta("toggle_chord", false)):
+		return false
+	if not cosmos.has_method("mouse_steers") or not cosmos.mouse_steers():
+		return false
+	if ToolbarUse.held(cosmos) != "" and str(ToolbarUse.held(cosmos)).begins_with("tool:"):
+		return false
+	return Input.is_action_pressed("free_mouse")
+
+
 func _gun_step(delta: float, aim_req: bool) -> void:
 	_shot_t += delta
 	if arms == null:
 		return
-	var want := _gun_t > 0.0 and not carrying and _hands == "" and not swimming and not diving and seat.is_empty()
+	var want := _gun_t > 0.0 and not carrying and _hands == "" and not swimming and not diving and seat.is_empty() and str(get_meta("stance", "stand")) != "prone"
 	var w_to := 0.0
 	match gun_state:
 		"slung":
@@ -964,7 +1035,27 @@ func _play(kind: String, rate := 1.0) -> void:
 		_anim.speed_scale = clampf(rate, -1.6, 1.6)   # (stopped on the wall: still, holding on)
 		return
 	_anim.speed_scale = clampf(rate, 0.5, 1.6) if kind.ends_with("walk") or kind.ends_with("run") or kind == "carry" or kind == "swim" or kind == "dive" \
-		else (Stage3D.IDLE_RATE if clip.ends_with("idle") else 1.0)   # (standing: the idle's breathing at a quarter speed - the user's call)
+		else (Stage3D.IDLE_RATE if clip.ends_with("idle") or kind.ends_with("_idle") else 1.0)   # (standing: the idle's breathing at a quarter speed - the user's call)
+
+
+## C / X (Cosmos's keys): crouched, or lying flat - the same again, up.
+func stance_toggle(to: String) -> void:
+	var st := str(get_meta("stance", "stand"))
+	set_meta("stance", "stand" if st == to else to)
+
+
+## The stance kept, or given up: standing again in the water, on a wall, in the air, carrying, in a seat, downed - or Space.
+func _stance_step(jump: bool) -> String:
+	var st := str(get_meta("stance", "stand"))
+	if st == "stand":
+		return st
+	if swimming or diving or climbing or carrying or downed or jetting or not seat.is_empty() or (not on_ground and _air_t > 0.4):
+		st = "stand"
+	elif jump:
+		st = "stand"
+		set_meta("jump_spent", true)   # (Space held on: no jump as you rise - till it's let go)
+	set_meta("stance", st)
+	return st
 
 
 ## Clip `clip` played as it is (not one of CLIPS' kinds - the meta "pose_clip"'s: fishing's cast, wait and reel),
@@ -1247,7 +1338,36 @@ func _thrust_step(delta: float, go: Vector3) -> void:
 		cur = lerpf(cur, lean, 1.0 - exp(-delta * 4.0))
 		_model.set_meta("lean", cur)
 		var b := Basis(Vector3.RIGHT, -cur) * Basis(Vector3.UP, PI)
-		_model.transform = Transform3D(b, Vector3(0, 1.0, 0) - b * Vector3(0, 1.0, 0) + Vector3(0, _step_ease(delta), 0))
+		var crawl: Transform3D = (load(CRAWL) as GDScript).call("model_pose", self, delta)   # (climbing: laid along the surface)
+		_model.transform = crawl * Transform3D(b, Vector3(0, 1.0, 0) - b * Vector3(0, 1.0, 0) + Vector3(0, _step_ease(delta), 0))
+		_climb_ik()
+
+
+## A ramp's half width if deck-local `l` is on its outer part (past the hull's door - over the ground), else 0.
+func _ramp_hw(d: Node3D, l: Vector3) -> float:
+	if not d.has_method("on_ramp"):
+		return 0.0
+	var hw := 0.0
+	if d.has_method("ramp_half_w"):
+		hw = float(d.call("ramp_half_w"))
+	elif d.get("ramp_hw") != null:
+		hw = float(d.get("ramp_hw"))
+	if hw <= 0.0 or not d.on_ramp(Vector3(0.0, l.y, l.z)):
+		return 0.0
+	return hw
+
+
+## The hands and feet put on the surface while climbing (ClimbIK, the skeleton's last modifier - made when missing).
+func _climb_ik() -> void:
+	if arms == null or not is_instance_valid(arms):
+		return
+	var sk := arms.get_parent()
+	if sk == null or sk.get_node_or_null("ClimbIK") != null:
+		return
+	var ik: Node = (load("res://scripts/world/player/climb_ik.gd") as GDScript).new()
+	ik.name = "ClimbIK"
+	ik.set_meta("walker", self)
+	sk.add_child(ik)
 
 
 ## The body eased over a stair's steps: the feet taken up (or down) a step in one frame, the model left a little behind

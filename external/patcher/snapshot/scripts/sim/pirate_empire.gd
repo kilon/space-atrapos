@@ -18,6 +18,11 @@ const SIZE_MIN := 4
 const SIZE_MAX := 9
 const RAID_EVERY := 90.0          # s of galaxy time: an unwatched camp's band tries a raid this often (by a chance)
 const BOUNTY_PER_KILL := 150
+const RECRUIT_EVERY := 150.0      # s of galaxy time between a camp's recruiting ships (one shipload at most each time)
+const RECRUIT_COST := 60          # dr of the camp's wealth a recruit costs (a poor camp stays thin)
+const SHIP_LOAD := 4              # recruits a ship brings at once
+const FIGHT_QUIET := 90.0         # s: nobody joins a camp that has fought this lately (clearing it clears it)
+const RESETTLE_AFTER := 3600.0    # s: a wiped-out camp lies abandoned at least this long before the Sea Peoples settle it again
 const NICKS := ["the Gull", "Red-Hand", "Saltbeard", "One-Eye", "the Kite", "Black Anchor", "the Weasel", "Ironhide", "Sharktooth",
 	"the Limp", "Cutter", "the Whisper", "Gorgon", "Hook", "the Jackal", "Dry-Tongue"]
 const SHIPS := ["traced_pirate_reaver", "traced_pirate_bonescythe", "traced_pirate_corsair", "traced_pirate_ribcage", "traced_pirate_banner",
@@ -62,9 +67,9 @@ static func camp(key: String, system := "", world := "") -> Dictionary:
 ## The camp's alive pirates (ids), the lord first, then captains, then raiders (the most kills first).
 static func members(key: String) -> Array:
 	var out: Array = []
-	for id in People.persons:
-		var p: Dictionary = People.persons[id]
-		if p["alive"] and p["job"] == "pirate" and str(p["home"]) == key:
+	for id in People._group(key):   # (People's own index of the living by home - kept on every move and death: no scan of everyone)
+		var p: Dictionary = People.persons.get(id, {})
+		if not p.is_empty() and p["alive"] and p["job"] == "pirate" and str(p["home"]) == key:
 			out.append(id)
 	out.sort_custom(func(a, b): return _rank_ord(People.persons[a]) < _rank_ord(People.persons[b]) \
 		or (_rank_ord(People.persons[a]) == _rank_ord(People.persons[b]) and int(People.persons[a]["kills"]) > int(People.persons[b]["kills"])))
@@ -80,7 +85,7 @@ static func _rank_ord(p: Dictionary) -> int:
 static func folk(key: String, system := "", world := "") -> Array:
 	var c := camp(key, system, world)
 	var ids := members(key)
-	if ids.is_empty() and int(c["raids"]) == 0 and str(c["lord"]) == "":
+	if ids.is_empty() and int(c["raids"]) == 0 and int(c["lost"]) == 0 and str(c["lord"]) == "" and float(c.get("abandoned", -1.0)) < 0.0:
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([key, "folk"])
 		for i in int(c["size"]):
@@ -91,12 +96,13 @@ static func folk(key: String, system := "", world := "") -> Array:
 		_rivalries(c, r)
 		ids = members(key)
 	else:
-		_refill(c, ids)
+		_reinforce(c, ids)
 		ids = members(key)
 	return ids
 
 
 static func _recruit(c: Dictionary, rank: String, r: RandomNumberGenerator, age: float) -> Dictionary:
+	Engine.remove_meta("pe_idx")   # (a new person: the index of tick_world's turn is made again)
 	var p: Dictionary = People._new("pirates", str(c["key"]), "pirate", str(c["key"]), age)
 	p["rank"] = rank
 	p["kills"] = 0 if rank == RAIDER else r.randi_range(1, 6)
@@ -132,19 +138,87 @@ static func _rivalries(c: Dictionary, r: RandomNumberGenerator) -> void:
 			People._log(p, "Carries a scar from a raid gone wrong")
 
 
-static func _refill(c: Dictionary, ids: Array) -> void:
-	if ids.is_empty() and int(c["wealth"]) < 50:
-		return   # (a dead camp: nobody comes)
-	var r := RandomNumberGenerator.new()
-	r.seed = hash([c["key"], c["raids"], c["lost"], ids.size()])
-	var n := 0
-	while ids.size() + n < int(c["size"]) and n < 3:
-		n += 1
-		var p := _recruit(c, RAIDER, r, r.randf_range(19.0, 40.0))
-		People._log(p, "Joined %s's camp, after the last losses" % ("the" if str(c["lord"]) == "" else People.full_name(People.person(str(c["lord"])))))
-		ids.append(p["id"])
+## Reinforcements: a camp's gaps filled only by recruits who come by ship (flagged "arriving" - PirateDirector lands their
+## ship outside the palisade and they walk in down its ramp; out of your sight they land unseen), a shipload at most every
+## RECRUIT_EVERY, each paid from the camp's wealth, and none while the camp is fighting. A camp with nobody left is
+## abandoned (its hoard left lying); after RESETTLE_AFTER the Sea Peoples may send a new lord and crew to it.
+static func _reinforce(c: Dictionary, ids: Array) -> void:
+	var now := Galaxy.time
+	if ids.is_empty():
+		if float(c.get("abandoned", -1.0)) < 0.0:
+			c["abandoned"] = now
+			c["hoard"] = int(c["wealth"])   # (left where it lay: PirateDirector drops it for whoever comes)
+			c["wealth"] = 0
+			c["lord"] = ""
+			_activity(c, -0.05)
+			_news(c, "The pirate camp on %s is wiped out and abandoned" % _where(c))
+		elif now - float(c["abandoned"]) >= RESETTLE_AFTER:
+			var r := RandomNumberGenerator.new()
+			r.seed = hash([c["key"], "settle", int(c["abandoned"])])
+			if r.randf() < 0.5:
+				c["abandoned"] = now - RESETTLE_AFTER * 0.5   # (not this time: asked again in half the wait)
+				return
+			_resettle(c, r)
+		return
 	if str(c["lord"]) == "" or not People.person(str(c["lord"])).get("alive", false):
 		_promote(c)
+	if now < float(c.get("next_recruit", 0.0)) or now - float(c.get("fight_t", -999.0)) < FIGHT_QUIET:
+		return
+	var gap := int(c["size"]) - ids.size()
+	if gap <= 0:
+		return
+	c["next_recruit"] = now + RECRUIT_EVERY
+	var n := mini(mini(gap, SHIP_LOAD), int(c["wealth"]) / RECRUIT_COST)
+	if n <= 0:
+		return   # (too poor to pay anyone: thin it stays)
+	c["wealth"] = int(c["wealth"]) - n * RECRUIT_COST
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([c["key"], c["raids"], c["lost"], ids.size(), int(now)])
+	var lord := People.person(str(c["lord"]))
+	for i in n:
+		var p := _recruit(c, RAIDER, r, r.randf_range(19.0, 40.0))
+		p["arriving"] = now
+		People._log(p, "Paid to join %s's camp; came in on a ship" % (People.full_name(lord) if not lord.is_empty() else "the"))
+		ids.append(p["id"])
+
+
+## A new lord and crew for an abandoned camp, all arriving by ship.
+static func _resettle(c: Dictionary, r: RandomNumberGenerator) -> void:
+	c["abandoned"] = -1.0
+	c["wealth"] = 250 + r.randi_range(0, 200)
+	c["size"] = SIZE_MIN + 1
+	c["next_recruit"] = Galaxy.time + RECRUIT_EVERY
+	c["fight_t"] = -999.0
+	for i in int(c["size"]):
+		var rank := LORD if i == 0 else (CAPTAIN if i <= 1 else RAIDER)
+		var p := _recruit(c, rank, r, r.randf_range(22.0, 50.0))
+		p["arriving"] = Galaxy.time
+		if rank == LORD:
+			c["lord"] = p["id"]
+			People._log(p, "Came to settle the abandoned camp on %s" % _where(c))
+	_rivalries(c, r)
+	_news(c, "The Sea Peoples have settled the old camp on %s again" % _where(c))
+
+
+## A camp fought (a member hurt, in a fight, or dead): no recruits till it's been quiet a while.
+static func fighting(key: String) -> void:
+	var c: Dictionary = camps().get(key, {})
+	if not c.is_empty():
+		c["fight_t"] = Galaxy.time
+
+
+static func abandoned(key: String) -> bool:
+	return float(camps().get(key, {}).get("abandoned", -1.0)) >= 0.0
+
+
+## Whoever is still flagged as on the way (no one watched them land): landed, home.
+static func landed_unseen(key: String) -> void:
+	for id in members(key):
+		People.persons[id].erase("arriving")
+
+
+static func _where(c: Dictionary) -> String:
+	return str(c.get("world", "")) if str(c.get("world", "")) != "" else "the world"
 
 
 ## Who is lord of the world: the camp's lord, "" none.
@@ -166,6 +240,8 @@ static func ships_of(key: String) -> Array:
 
 
 static func camp_name(planet_id: String, i: int) -> String:
+	if abandoned(key_of(planet_id, i)):
+		return "Abandoned pirate camp"
 	var l := lord_of(key_of(planet_id, i))
 	return "Pirate camp of %s" % People.full_name(l) if not l.is_empty() and l["alive"] else "Pirate camp"
 
@@ -188,6 +264,7 @@ static func fell(p: Dictionary, why: String) -> void:
 	if c.is_empty():
 		return
 	c["lost"] = int(c["lost"]) + 1
+	c["fight_t"] = Galaxy.time
 	c["wealth"] = maxi(0, int(c["wealth"]) - 40)
 	var rk := str(p.get("rank", RAIDER))
 	_news(c, "%s of the Sea Peoples is dead: %s" % [title_of(p), why.to_lower()] if rk != RAIDER else "A raider of the Sea Peoples, %s %s, is dead" % [p["n"], p["f"]])
@@ -366,12 +443,18 @@ static func tick_world(dt: float) -> void:
 		if float(c["t"]) < RAID_EVERY:
 			continue
 		c["t"] = 0.0
+		Engine.set_meta("pe_idx_on", true)   # (members() reads one index of the pirates built once for this camp's turn)
+		Engine.remove_meta("pe_idx")
+		landed_unseen(str(key))   # (their ships came down out of anyone's sight)
 		folk(str(key))
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([key, int(Galaxy.time)])
 		if r.randf() < 0.6:
 			abstract_raid(str(key), r)
-		folk(str(key))   # (the gaps filled)
+		folk(str(key))   # (the gaps filled, as far as the time, the wealth and the quiet allow)
+		Engine.remove_meta("pe_idx_on")
+		Engine.remove_meta("pe_idx")
+		return   # (one camp a call: the others' turns come on the next frames, never all in one)
 
 
 ## A pirate's life told: for People.story.
@@ -430,21 +513,52 @@ static func _layout(seed: int, size: int, hs: Array, ramp_len: float, ramp_hw: f
 		x += hw + 8.0
 	var centre := Vector2(0, ship_z * 0.2 + half * 0.4)
 	var rad := maxf(half * 1.3 + 12.0, span * 0.5 + 12.0)
+	rad = maxf(rad, 56.0)   # (room for the lord's compound, 36 m wide, and the big stall buildings)
 	var props: Array = []
 	var tries := 0
+	var to_ship0: Vector2 = Vector2(ships[0]["pos"].x, ships[0]["pos"].z) - centre
+	var ga0 := (to_ship0.angle() + PI) if to_ship0.length() > 0.5 else 0.0
+	var gate_pt := centre + Vector2(cos(ga0), sin(ga0)) * rad
+	# the lord's compound first, on a stream of its own: its back to the palisade off to a side of the gate, its front toward the middle
+	var rm := RandomNumberGenerator.new()
+	rm.seed = seed ^ 0x6d617374
+	var mast_ok := false
+	for da in [70.0, -70.0, 90.0, -90.0, 50.0, -50.0, 110.0, -110.0, 130.0, -130.0, 30.0, -30.0]:
+		for dd in [16.0, 18.0, 20.0, 23.0, 27.0]:
+			if mast_ok:
+				break
+			var da_f: float = da
+			var dd_f: float = dd
+			var an: float = ga0 + deg_to_rad(da_f + rm.randf_range(-6.0, 6.0))
+			var pc: Vector2 = centre + Vector2(cos(an), sin(an)) * (rad - dd_f)
+			var dir: Vector2 = (centre - pc).normalized()
+			var yw := atan2(dir.x, dir.y)
+			if _rect_free(pc, yw, MAST_HALF, ramps, feet, props, centre, rad, gate_pt):
+				props.append({"kind": "mast", "pos": Vector3(pc.x, 0, pc.y), "r": 26.0, "yaw": yw, "rect": MAST_HALF})
+				mast_ok = true
 	var want := [["tent", 1 + size / 4, 3.4], ["shack", 1 + size / 5, 2.8], ["crate", 4 + size / 2, 0.9], ["rock", 3, 1.6]]
 	for w in want:
 		var n := 0
+		tries = 0   # (a budget of tries for each kind: the big buildings' many misses mustn't starve the crates)
 		while n < int(w[1]) and tries < 800:
 			tries += 1
 			var a := r.randf() * TAU
 			var d := r.randf_range(7.0, rad - 4.0)
 			var p := Vector2(cos(a), sin(a)) * d + centre
-			if _hits(p, float(w[2]) + 1.0, ramps, feet, props):
+			var yaw0 := r.randf() * TAU
+			if w[0] == "shack":   # (a stall building, 18 x 10 m: its front toward the camp's middle)
+				var dirs := (centre - p).normalized()
+				yaw0 = atan2(dirs.x, dirs.y) + r.randf_range(-0.5, 0.5)
+				if not _rect_free(p, yaw0, SHACK_HALF, ramps, feet, props, centre, rad, gate_pt):
+					continue
+				props.append({"kind": w[0], "pos": Vector3(p.x, 0, p.y), "r": 14.0, "yaw": yaw0, "rect": SHACK_HALF})
+				n += 1
 				continue
-			props.append({"kind": w[0], "pos": Vector3(p.x, 0, p.y), "r": float(w[2]), "yaw": r.randf() * TAU})
+			if _hits(p, float(w[2]) + 1.6, ramps, feet, props):
+				continue
+			props.append({"kind": w[0], "pos": Vector3(p.x, 0, p.y), "r": float(w[2]), "yaw": yaw0})
 			n += 1
-	for k in ["fire", "mast"]:
+	for k in ["fire"]:
 		var placed := false
 		while not placed and tries < 1200:
 			tries += 1
@@ -453,19 +567,66 @@ static func _layout(seed: int, size: int, hs: Array, ramp_len: float, ramp_hw: f
 			if not _hits(p, 1.5, ramps, feet, props):
 				props.append({"kind": k, "pos": Vector3(p.x, 0, p.y), "r": 1.0, "yaw": 0.0})
 				placed = true
+	# the lived-in extras (a weapon rack, a tarp lean-to, a loot pile, a barrel cluster): from a stream of their own, after the
+	# rest, so the props above and the camp's size and ground never change with them
+	var rx := RandomNumberGenerator.new()
+	rx.seed = seed ^ 0x51ab7
+	var extra := [["rack", 1 + size / 6, 1.5], ["lean_to", size / 6, 2.4], ["loot", 1 + size / 7, 1.3], ["barrels", 1 + size / 5, 1.1]]
+	var xtries := 0
+	for w in extra:
+		var n := 0
+		while n < int(w[1]) and xtries < 600:
+			xtries += 1
+			var a := rx.randf() * TAU
+			var d := rx.randf_range(6.0, rad - 4.0)
+			var p := Vector2(cos(a), sin(a)) * d + centre
+			var yaw1 := rx.randf() * TAU
+			if w[0] == "lean_to":   # (an 11 m stall: its front toward the middle)
+				var dirl := (centre - p).normalized()
+				yaw1 = atan2(dirl.x, dirl.y) + rx.randf_range(-0.4, 0.4)
+				if not _rect_free(p, yaw1, LEAN_HALF, ramps, feet, props, centre, rad, gate_pt):
+					continue
+				props.append({"kind": w[0], "pos": Vector3(p.x, 0, p.y), "r": 8.0, "yaw": yaw1, "rect": LEAN_HALF})
+				n += 1
+				continue
+			if _hits(p, float(w[2]) + 1.6, ramps, feet, props):
+				continue
+			props.append({"kind": w[0], "pos": Vector3(p.x, 0, p.y), "r": float(w[2]), "yaw": yaw1})
+			n += 1
+	# the sci-fi lamp posts: along the palisade's inside, and either side of the gate's way in
+	var lamp_pts: Array = []
+	var nlp := int(TAU * (rad - 2.8) / 16.0)
+	for i in nlp:
+		var la := TAU * float(i) / nlp + 0.2
+		lamp_pts.append(centre + Vector2(cos(la), sin(la)) * (rad - 2.8))
+	var way := centre - gate_pt
+	var wayn := way.normalized()
+	var wside := Vector2(-wayn.y, wayn.x)
+	for k in range(1, int(way.length() / 12.0)):
+		for sd in [-1.0, 1.0]:
+			var sdf: float = sd
+			lamp_pts.append(gate_pt + wayn * (k * 12.0 - 3.0) + wside * sdf * 5.0)
+	for q: Vector2 in lamp_pts:
+		if q.distance_to(gate_pt) < 5.0 or q.distance_to(centre) > rad - 1.5 or _hits(q, 1.3, ramps, feet, props):
+			continue
+		var dl := (centre - q).normalized()
+		props.append({"kind": "lamp_post", "pos": Vector3(q.x, 0, q.y), "r": 0.6, "yaw": atan2(-dl.y, dl.x)})
 	var posts: Array = []
 	var n_posts := int(TAU * rad / 2.6)
+	var to_ship: Vector2 = Vector2(ships[0]["pos"].x, ships[0]["pos"].z) - centre
+	var ga := (to_ship.angle() + PI) if to_ship.length() > 0.5 else 0.0   # (the main gate: across the camp from the lord's ship)
+	var main_gate := centre + Vector2(cos(ga), sin(ga)) * rad
 	for i in n_posts:
 		var a := TAU * float(i) / n_posts
 		var p := centre + Vector2(cos(a), sin(a)) * rad
-		var gate := false
+		var gate := absf(angle_difference(a, ga)) * rad < 2.6   # (a gap of two or three posts' room: the gate's leaves close it)
 		for rp in ramps:
 			if (rp as Rect2).grow(3.0).has_point(p):
 				gate = true
 		if not gate:
 			posts.append(Vector3(p.x, 0, p.y))
 	return {"ship": ships[0]["pos"], "ship_yaw": 0.0, "ships": ships, "ramp": ramps[0], "ramps": ramps, "feet": feet, "props": props,
-		"posts": posts, "radius": rad + centre.length()}
+		"posts": posts, "centre": Vector3(centre.x, 0, centre.y), "radius": rad + centre.length(), "gate": Vector3(main_gate.x, 0, main_gate.y)}
 
 
 static func _hits(p: Vector2, rr: float, ramps: Array, feet: Array, props: Array) -> bool:
@@ -476,6 +637,41 @@ static func _hits(p: Vector2, rr: float, ramps: Array, feet: Array, props: Array
 		if (f as Rect2).grow(rr).has_point(p):
 			return true
 	for o in props:
-		if Vector2(o["pos"].x, o["pos"].z).distance_to(p) < float(o["r"]) + rr:
+		if o.has("rect"):
+			var q := p - Vector2(o["pos"].x, o["pos"].z)   # (into the piece's frame: x right, z its front; yaw turns a point as Vector3.rotated(UP, yaw))
+			var yw: float = o["yaw"]
+			var lx := q.x * cos(yw) - q.y * sin(yw)
+			var lz := q.x * sin(yw) + q.y * cos(yw)
+			var h: Vector2 = o["rect"]
+			if maxf(absf(lx) - h.x, 0.0) ** 2 + maxf(absf(lz) - h.y, 0.0) ** 2 < rr * rr:
+				return true
+		elif Vector2(o["pos"].x, o["pos"].z).distance_to(p) < float(o["r"]) + rr:
 			return true
 	return false
+
+
+const MAST_HALF := Vector2(24.8, 8.8)    # (the lord's compound's ground, half extents in its frame: x across, z front)
+const SHACK_HALF := Vector2(13.6, 7.8)
+const LEAN_HALF := Vector2(8.0, 5.6)
+
+
+## Whether an oriented rectangle (centre c, yaw, half extents) lies inside the palisade, clear of the ramps, the ships' ground, the
+## other props and the gate's way in: sampled every 2 m.
+static func _rect_free(c: Vector2, yaw: float, half: Vector2, ramps: Array, feet: Array, props: Array, centre: Vector2, rad: float, gate_pt: Vector2) -> bool:
+	var nx := maxi(2, int(ceil(half.x * 2.0 / 2.0)))
+	var nz := maxi(2, int(ceil(half.y * 2.0 / 2.0)))
+	for i in nx + 1:
+		for j in nz + 1:
+			var lx := -half.x + half.x * 2.0 * i / nx
+			var lz := -half.y + half.y * 2.0 * j / nz
+			var w := c + Vector2(lx * cos(yaw) + lz * sin(yaw), -lx * sin(yaw) + lz * cos(yaw))
+			if w.distance_to(centre) > rad - 1.5:
+				return false
+			if _hits(w, 1.6, ramps, feet, props):
+				return false
+			# (the way in: a corridor 8 m wide from the gate to the middle)
+			var ab := centre - gate_pt
+			var k := clampf((w - gate_pt).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+			if w.distance_to(gate_pt + ab * k) < 5.0:
+				return false
+	return true

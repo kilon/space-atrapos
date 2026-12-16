@@ -44,7 +44,7 @@ func _ready() -> void:
 	%LoadButton.pressed.connect(_on_load)
 	%SettingsButton.pressed.connect(_open_settings)
 	%QuitToMenuButton.pressed.connect(_on_quit_to_menu)
-	%ExitButton.pressed.connect(get_tree().quit)
+	%ExitButton.pressed.connect(func(): Jobs.quit_when_quiet(get_tree()))   # (every task in flight finished first)
 	if Settings.on_web():
 		%ExitButton.visible = false   # (a browser tab: closed by the browser, not the game)
 		resolution_option.get_parent().visible = false   # (the Resolution row: the page sets the size)
@@ -328,7 +328,7 @@ func _on_start() -> void:
 func _on_space3d(continue_save := false) -> void:
 	Cosmos.arrive_from = ""
 	if continue_save:
-		LoadVeil.change_to(Cosmos.SCENE, "Continue", func(_progress): CosmosGame.begin(true), "Loading your save", true)
+		LoadVeil.change_to(Cosmos.SCENE, "Continue", func(_progress): await CosmosGame.begin_later(), "Loading your save", true)
 	else:
 		LoadVeil.change_to(Cosmos.SCENE, "New game", func(progress):
 			await Galaxy.new_game_async(progress, true)
@@ -1078,7 +1078,7 @@ var _listen_slot := 0
 ## The Controls page's make-up: a page made before it (its groups side by side, every row built) is made again.
 const CONTROLS_V := 2
 ## The groups shown open at first (the game's own); the rest - Talos's tools, Patch Notes... - folded.
-const CONTROLS_OPEN := ["Menus", "Ship and on foot", "Game", "Mouse", "Toolbar", "Everywhere", "Maps"]
+const CONTROLS_OPEN := ["Menus", "Ship and on foot", "On foot", "Game", "Mouse", "Toolbar", "Everywhere", "Maps"]
 
 
 ## The page: a filter on top, then every group of Keybinds.ACTIONS - a heading that folds it (its rows made

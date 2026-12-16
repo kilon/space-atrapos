@@ -10,6 +10,7 @@ extends RefCounted
 const LOW := Vector3(0.27, -0.28, -0.6)      # (held: low and to the right)
 const RAISED := Vector3(0.18, -0.21, -0.55) # (aiming: up towards the sightline)
 const KICK := 0.035                         # m it jumps back a shot
+const ADS_EYE := 0.30                       # m from the eye to the sight's back, aiming down it
 const DOWN := -0.55                         # rad: looking further down than this - the body's own in view, this one gone
 
 
@@ -28,20 +29,89 @@ static func step(cam: Camera3D, w: Node3D, pitch: float, delta: float) -> void:
 	var k := float(w.get_meta("gun_k", 0.0)) if w.get("arms") != null and not (w.has_method("melee") and w.melee()) else 1.0
 	var show := kind != "" and k > 0.02 and pitch > DOWN and not bool(w.get("swimming")) and not bool(w.get("diving"))
 	holder.visible = show
-	_body_gun(w, not show)   # (the body's own shrunk away while the copy shows: one weapon in view, never two)
+	var ahead := pitch > DOWN and not bool(w.get("swimming")) and not bool(w.get("diving"))
+	_body_gun(w, not ahead)   # (looking ahead the body's own is shrunk away - drawn, held, put away: only the copy's ever in view, never two)
 	if not show:
+		_arms(holder, w)   # (the hands hidden with it)
 		return
 	var arms: Object = w.get("arms")
 	var aim := float(arms.get("aim_k")) if arms != null else 0.0
 	var shot := float(w.get("_shot_t")) if w.get("_shot_t") != null else 9.0
 	var kick := maxf(0.0, 1.0 - shot / 0.12)
 	var at := LOW.lerp(RAISED, aim) + Vector3(0, 0, KICK * kick)
-	var b := _frame() * Basis(Vector3.RIGHT, -0.12 * kick)   # (the barrel ahead, its top up; a shot tips it)
+	var ads := smoothstep(0.0, 1.0, float(w.get_meta("ads_k", 0.0)))
+	if ads > 0.0:   # (down the sights - the right button held: its sight line on the view's centre, close to the eye)
+		var sight: Vector3 = holder.get_meta("sight", Vector3(0.0, 0.0, 0.08))   # (gun space: x across, y along, z up)
+		at = at.lerp(Vector3(-sight.x, -sight.z, -ADS_EYE + sight.y) + Vector3(0, 0, KICK * kick * 0.6), ads)
+	var b := _frame() * Basis(Vector3.RIGHT, -0.12 * kick * (1.0 - ads * 0.6))   # (the barrel ahead, its top up; a shot tips it)
 	var s := smoothstep(0.0, 1.0, k)
 	var was: Transform3D = holder.get_meta("at", Transform3D(b, at))
 	var t := Transform3D(b, was.origin.lerp(at, 1.0 - exp(-delta * 18.0)))
 	holder.set_meta("at", t)
 	holder.transform = Transform3D(t.basis.scaled(Vector3.ONE * maxf(s, 0.001)), t.origin)
+	_arms(holder, w)
+
+
+## The hands on it: the camera's "FPView" - a copy of the automaton (fp_arms.gd: only its arms left) where your body
+## is, turned up and down with your look - its hands reached onto this copy of the weapon as the body's grip its own.
+## Made when missing (and the walker's FPCopy with it); shown with the weapon.
+static func _arms(holder: Node3D, w: Node3D) -> void:
+	var cam := holder.get_parent() as Node3D
+	var view := cam.get_node_or_null("FPView") as Node3D
+	var sk = w.get_meta("fp_gun_sk") if w.has_meta("fp_gun_sk") else null
+	if sk == null or not is_instance_valid(sk) or not w.has_method("up"):
+		if view:
+			view.visible = false
+		return
+	var cp := (sk as Node).get_node_or_null("FPCopy")
+	if cp == null:
+		cp = (load("res://scripts/world/player/fp_copy.gd") as GDScript).new()
+		cp.name = "FPCopy"
+		(sk as Node).add_child(cp)
+	elif cp.get_index() != (sk as Node).get_child_count() - 1:
+		(sk as Node).move_child(cp, -1)   # (the last modifier: the pose as drawn)
+	if view == null:
+		if not Stage3D._scenes.has("player") or Stage3D._scenes["player"] == null:
+			return   # (the body's own made first - never built here, on the main thread)
+		view = (Stage3D._scenes["player"] as PackedScene).instantiate()
+		view.name = "FPView"
+		cam.add_child(view)
+		CosmosModels.apply(view, "player", [], ["gear:rifle"])   # (the weapon's the copy's own - the arms only here)
+		var ap := view.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if ap:
+			ap.stop()
+			ap.active = false
+		for mi in view.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			(mi as MeshInstance3D).extra_cull_margin = 2.0
+		var vs := view.find_children("*", "Skeleton3D", true, false)
+		if vs.is_empty():
+			return
+		var m: Node = (load("res://scripts/world/player/fp_arms.gd") as GDScript).new()
+		m.name = "FPArms"
+		m.set_meta("src", cp)
+		(vs[0] as Node).add_child(m)
+		view.set_meta("sk", vs[0])
+	var vsk = view.get_meta("sk", null)
+	if vsk == null or not is_instance_valid(vsk):
+		return
+	view.visible = holder.visible
+	if not view.visible:
+		return
+	var u: Vector3 = w.up()
+	var h: Vector3 = w.get("heading") if w.get("heading") != null else -w.global_basis.z
+	h = (h - u * h.dot(u)).normalized()
+	var level := Transform3D(Basis.looking_at(h, u), cam.global_position)   # (the camera without its pitch)
+	var body: Transform3D = level.affine_inverse() * (sk as Node3D).global_transform   # (your skeleton, as seen level from your eyes)
+	var rel := Transform3D.IDENTITY   # (the copy's skeleton in it - its rig's nodes)
+	var n: Node = vsk
+	while n != view and n != null:
+		rel = (n as Node3D).transform * rel
+		n = n.get_parent()
+	var vk := body   # (as a child of the camera: turned up and down with your look)
+	view.transform = vk * rel.affine_inverse()
+	var gun := Transform3D(holder.transform.basis.orthonormalized(), holder.transform.origin)
+	(vsk as Node).get_node("FPArms").set_meta("grip", vk.affine_inverse() * gun)
 
 
 ## Hidden (out of your eyes, in the ship).
@@ -49,6 +119,9 @@ static func off(cam: Camera3D) -> void:
 	var holder := cam.get_node_or_null("FPGun") as Node3D
 	if holder:
 		holder.visible = false
+	var fv := cam.get_node_or_null("FPView") as Node3D
+	if fv:
+		fv.visible = false
 	var w = cam.get("walker")
 	if w != null and is_instance_valid(w):
 		_body_gun(w, true)
@@ -57,6 +130,9 @@ static func off(cam: Camera3D) -> void:
 ## The body's own weapon (its "gun" bone - the rifle's bones and the other weapons' pieces ride it) shown, or shrunk
 ## to nothing (like the head through your eyes); a pose scale - the clips never key it.
 static func _body_gun(w: Node3D, on: bool) -> void:
+	var arms = w.get("arms")   # (the arms layer sizes the gun bone every frame from the draw - told to keep it hidden too)
+	if arms is Object and is_instance_valid(arms) and bool(arms.get_meta("fp_hide", false)) != (not on):
+		arms.set_meta("fp_hide", not on)
 	var got = w.get_meta("fp_gun_sk") if w.has_meta("fp_gun_sk") else null   # (found once, again after it's remade)
 	if got == null or not is_instance_valid(got) or not w.is_ancestor_of(got):
 		got = w.find_child("Skeleton3D", true, false)
@@ -111,6 +187,7 @@ static func _build(holder: Node3D, kind: String, w: Node3D) -> void:
 				for i in mats.size():
 					mi.set_surface_override_material(i, mats[i])
 			r.free()
+			_sight(holder)
 			return
 		return
 	var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
@@ -124,6 +201,22 @@ static func _build(holder: Node3D, kind: String, w: Node3D) -> void:
 	var mi := _piece(holder, mesh)
 	var body := w.find_child("Body", true, false) as MeshInstance3D
 	mi.material_override = body.get_surface_override_material(0) if body and body.get_surface_override_material(0) else rig.material()
+	_sight(holder)
+
+
+## Its sight line (gun space - x across, y along the barrel, z up): over the middle of its top, at its back third - meta
+## "sight" (aiming down it: this on the view's centre).
+static func _sight(holder: Node3D) -> void:
+	var box := AABB()
+	var first := true
+	for c in holder.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			var bb: AABB = (c as MeshInstance3D).transform * (c as MeshInstance3D).mesh.get_aabb()
+			box = bb if first else box.merge(bb)
+			first = false
+	if first:
+		return
+	holder.set_meta("sight", Vector3(box.get_center().x, box.position.y + box.size.y * 0.3, box.end.z + 0.03))
 
 
 static func _piece(holder: Node3D, mesh: Mesh) -> MeshInstance3D:

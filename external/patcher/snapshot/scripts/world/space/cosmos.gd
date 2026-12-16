@@ -61,6 +61,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif Keybinds.pressed(event, "tool"):
 			if walker and walker.deck == null and deposits:
 				deposits.toggle_digger()
+		elif Keybinds.pressed(event, "crouch"):
+			if walker and walker.has_method("stance_toggle"):
+				walker.stance_toggle("crouch")
+		elif Keybinds.pressed(event, "prone"):
+			if walker and walker.has_method("stance_toggle"):
+				walker.stance_toggle("prone")
 		elif Keybinds.pressed(event, "ship_call"):
 			if walker and walker.deck == null:
 				ship_call()

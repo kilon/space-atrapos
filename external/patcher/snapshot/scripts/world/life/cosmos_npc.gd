@@ -270,8 +270,8 @@ func _ready() -> void:
 			var own_gun: bool = str((get_meta("kit", {}) as Dictionary).get("weapon", "")) == ""
 			dress(model, id, str(town.site["empire"]), ("" if not own_gun else (weapon if weapon != "" else "rifle")))   # (a kit's weapon in place of its own)
 			_tl = town.to_local(global_position) if is_inside_tree() else Vector3.ZERO
-		elif has_meta("crew_of"):   # (a ship's crew - ShipCrew: its empire's dress, unarmed)
-			dress(model, id, str(get_meta("crew_of")), "")
+		elif has_meta("crew_of"):   # (a ship's crew - ShipCrew: its empire's dress, unarmed - a pirate ship's, armed)
+			dress(model, id, str(get_meta("crew_of")), weapon if str(get_meta("crew_of")) == "pirates" else "")
 		else:
 			CosmosModels.apply(model, id, [], ["bone:gun"] if has_meta("kit") and id == "pirate" else [])   # (two draws: its parts merged, colours in the vertices; a kit's gun in place of its own)
 		_equip(model, id)
@@ -300,6 +300,9 @@ func spin_local() -> bool:
 func up() -> Vector3:
 	if dungeon:
 		return dungeon.global_basis.y
+	if planet == null:   # (a ship's crew: its insides' up)
+		var par := get_parent()
+		return (par as Node3D).global_basis.y if par is Node3D else Vector3.UP
 	return (global_position - planet.global_position).normalized()
 
 
@@ -411,6 +414,14 @@ func _process(delta: float) -> void:
 	if player and not player.get("downed"):
 		to = player.global_position - global_position
 		pd = to.length()
+		if pd < SIGHT:   # (seen? - its stance, and what's between: looked at a few times a second, kept a while once seen)
+			var now := Time.get_ticks_msec()
+			if now - int(get_meta("sees_ms", 0)) > 400:
+				set_meta("sees_ms", now)
+				if TACT.sees(self, player, SIGHT):
+					set_meta("seen_ms", now)
+			if now - int(get_meta("seen_ms", -100000)) > int(TACT.RECALL * 1000.0):
+				pd = INF
 	var move := Vector3.ZERO
 	var busy := _anim != null and _clip in ["hit", "gun_hit", "fire"] and _anim.is_playing()
 	if pd < SIGHT:

@@ -233,9 +233,21 @@ func _light_bridges() -> void:
 
 
 static func _network_job(sh: PlanetShape, towns: Array, holder: Dictionary) -> void:
+	# (the same world, towns and water as before, with this code: read back - town_cache.gd - not laid out again)
+	var TC: GDScript = load("res://scripts/world/life/town_cache.gd")
+	var wv: int = int(sh.water.stats.get("v", 0)) if sh.water else -1
+	var path: String = TC.path_for("roads", [sh._cont.seed, sh.radius, sh.kind, sh.sea, sh.look, towns, wv, sh.water.stats.get("rivers", 0) if sh.water else 0])
+	var got = TC.read_var(path)
+	if got is Dictionary and (got as Dictionary).has("r"):
+		holder["r"] = got["r"]
+		holder["h"] = got["h"]
+		holder["d"] = got["d"]
+		return
 	holder["r"] = network(sh, towns)
 	holder["h"] = way_hash(holder["r"], sh.radius)   # (and where they run: on_way)
 	holder["d"] = Bridges.index(holder["r"], sh.radius)   # (its bridges': deck_probe)
+	if not _quit:
+		TC.write_var(path, {"r": holder["r"], "h": holder["h"], "d": holder["d"]})
 
 
 func _poll_jobs() -> void:

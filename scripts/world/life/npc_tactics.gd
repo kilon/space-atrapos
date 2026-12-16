@@ -143,6 +143,47 @@ static func foes_for(n: Node) -> Array:
 	return out
 
 
+## Seeing: how far off each stance is made out (x the reach), and where its eyes - its head - are over its feet.
+const STANCE_SEEN := {"stand": 1.0, "crouch": 0.55, "prone": 0.3}
+const STANCE_EYE := {"stand": 1.5, "crouch": 0.95, "prone": 0.35}
+const RECALL := 4.0   # s a target gone out of sight is still known (where it went to cover)
+
+
+## How far off `x` is made out by someone whose sight reaches `reach`: less crouched, far less lying flat (meta "stance").
+static func seen_reach(x: Node, reach: float) -> float:
+	return reach * float(STANCE_SEEN.get(str(x.get_meta("stance", "stand")), 1.0))
+
+
+## Does `n` see `x`: within its reach (x's stance shortening it) and a clear line from its eyes to x's head - no
+## building, palisade, prop, boulder, trunk, hull or rise of the ground between.
+static func sees(n: Node3D, x: Node3D, reach: float) -> bool:
+	if not alive(x):
+		return false
+	if n.global_position.distance_to(x.global_position) > seen_reach(x, reach):
+		return false
+	var nu: Vector3 = n.up() if n.has_method("up") else Vector3.UP
+	var xu: Vector3 = x.up() if x.has_method("up") else nu
+	var eye := n.global_position + nu * 1.6
+	var head := x.global_position + xu * float(STANCE_EYE.get(str(x.get_meta("stance", "stand")), 1.4))
+	return not blocked(n, eye, head)
+
+
+## The nearest of `list` that `n` sees within `reach` (the three nearest in reach looked at - a line each).
+static func nearest_seen(n: Node3D, list: Array, reach: float) -> Node3D:
+	var near: Array = []
+	for x in list:
+		if not alive(x):
+			continue
+		var d := (x as Node3D).global_position.distance_to(n.global_position)
+		if d < seen_reach(x, reach):
+			near.append([d, x])
+	near.sort_custom(func(p, q): return p[0] < q[0])
+	for i in mini(near.size(), 3):
+		if sees(n, near[i][1], reach):
+			return near[i][1]
+	return null
+
+
 static func nearest(n: Node3D, list: Array, reach: float) -> Node3D:
 	var best: Node3D = null
 	var bd := reach * reach
@@ -247,11 +288,14 @@ static func blocked(n: Node, a: Vector3, b: Vector3, rocks: Array = []) -> bool:
 			if pl.shape.density(al.lerp(bl, f)) < 0.0:
 				return true
 		return false
-	for f in [0.25, 0.5, 0.75]:
-		var q := al.lerp(bl, f)
-		var h := maxf(pl.shape.height(pl.dir_local(q.normalized())), 0.0)
+	var ns := clampi(ceili(L / 2.0), 3, 16)   # (the ground's rise between: a sample every ~2 m - a knoll, a ridge's crest)
+	for i in range(1, ns):
+		var q := al.lerp(bl, float(i) / ns)
+		var h := maxf(pl.shape.height(q.normalized()), 0.0)   # (q is the planet's own frame already)
 		if q.length() < pl.radius + h + 0.35:
 			return true
+	if c and (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", c, a, dir, L) < L:
+		return true   # (a camp's palisade and tents, a town's or a farm's buildings, a harbour, trunks and boulders: what a shot would strike)
 	if c and c.has_method("town_at"):
 		var t: CosmosTown = c.town_at(pl, a.lerp(b, 0.5))
 		if t:
@@ -383,9 +427,25 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 			gs["alerted"] = true   # (one of them shot: the ambush is sprung)
 	st["hp_prev"] = hp
 	var mode_band := str(n.get_meta("band_mode", "camp"))
-	var tgt: Node3D = st.get("target") if is_instance_valid(st.get("target")) and alive(st.get("target")) else null
-	if tgt == null or tgt.global_position.distance_to(n.global_position) > SIGHT * 1.1:
+	var tgt: Node3D = st.get("target") if is_instance_valid(st.get("target")) and alive(st.get("target")) \
+			and st.get("target").get("deck") == null and st.get("target").get("downed") != true else null   # (you gone aboard a ship, or down: not shot at through its hull)
+	var given := bool(st.get("given", false))
+	if tgt != null and given:
+		if tgt.global_position.distance_to(n.global_position) > SIGHT * 1.1:
+			tgt = null
+	elif tgt != null:   # (kept while it's seen - or for RECALL s once it's gone out of sight: where it went)
+		if sees(n, tgt, SIGHT * 1.1):
+			st["seen_t"] = t
+		elif t - float(st.get("seen_t", -99.0)) > RECALL:
+			tgt = null
+	if tgt == null and given:
 		tgt = nearest(n, foes, SIGHT)
+	elif tgt == null:
+		tgt = nearest_seen(n, foes, SIGHT)
+		if tgt == null and t - float(st.get("hurt_t", -99.0)) < 1.0:
+			tgt = nearest(n, foes, SIGHT)   # (shot at: it turns on the nearest foe, seen or not - the shot gave it away)
+		if tgt:
+			st["seen_t"] = t
 	var hunt: Node = n.get_meta("band_target") if n.has_meta("band_target") else null
 	if tgt == null and mode_band == "hunt" and alive(hunt):
 		st["hunt_far"] = true   # (the band's quarry, out of sight: on toward it)
@@ -932,6 +992,7 @@ static func _shoot(n: Node3D, tgt: Node3D, u: Vector3) -> float:
 static func foe_intent(n: Node3D, delta: float, tgt: Node3D, d: float) -> Dictionary:
 	if str(n.get("role")) not in ["skeleton", "demon", "guardian"] or float(n.get("scale_k")) > 1.5 or n.get("yielded"):
 		return {}
+	st_of(n)["given"] = true   # (the dungeon's own fight chose its target: no sight test - NpcTactics.sees is the camps' and the bands')
 	var it := act(n, delta, [tgt] if tgt and d < 22.0 else [])
 	if it["mode"] == "idle" or it["mode"] == "rest" or not alive(st_of(n).get("target")):
 		return {}

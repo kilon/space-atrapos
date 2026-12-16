@@ -6,8 +6,8 @@ extends RefCounted
 ## game and it's where it would have been). The 3D world flies it (scripts/world/space/mega_fleet.gd).
 ## A script of its own, no class name: loaded by path.
 
-const HOLD := 420.0            # s over a world
-const TRAVEL := 300.0          # s between two
+const HOLD := 120.0            # s over a world (a short call: it spends most of its time under way, round the whole system)
+const TRAVEL := 360.0          # s between two
 const LEG := HOLD + TRAVEL
 ## Each empire's ships' names (not the story's people, nor its stations', towns' or ships' classes').
 const NAMES := {

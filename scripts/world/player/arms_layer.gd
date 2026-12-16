@@ -234,7 +234,8 @@ func _pose_now() -> void:
 	if gb >= 0:
 		gun_pose = sk.get_bone_global_pose(gb)   # (as posed - the skeleton's own pose drops the modifiers' after the frame)
 		has_gun_pose = true
-		sk.set_bone_pose_scale(gb, Vector3.ONE * clampf(float(get_meta("gun_scale", 1.0)), GUN_HIDDEN, 1.0))   # (after reading its pose: the muzzle and barrel the rifle's full size)
+		var gs := GUN_HIDDEN if bool(get_meta("fp_hide", false)) else clampf(float(get_meta("gun_scale", 1.0)), GUN_HIDDEN, 1.0)   # (through your eyes, looking ahead: FpGun's copy alone - never two)
+		sk.set_bone_pose_scale(gb, Vector3.ONE * gs)   # (after reading its pose: the muzzle and barrel the rifle's full size)
 
 
 ## The chest turned up / down round its own middle (the arms with it), and the rifle -

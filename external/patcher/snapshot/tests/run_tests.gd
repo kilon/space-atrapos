@@ -110,4 +110,4 @@ func _run() -> void:
 	for f in failed:
 		print("  failed: " + f)
 	OS.remove_logger(catcher)
-	quit(0 if failed.is_empty() else 1)
+	load("res://scripts/core/jobs.gd").quit_when_quiet(self, 0 if failed.is_empty() else 1)   # (every task in flight finished first: else the exit could hang)

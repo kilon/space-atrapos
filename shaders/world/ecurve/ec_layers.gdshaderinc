@@ -652,6 +652,29 @@ EcSurface ec_surface(int row, vec3 obj, vec3 nrm, vec2 uv, vec2 uv2, vec4 aux, f
 			col = lamp;
 			em = lamp * (pb.x > 0.0 ? pb.x : 3.2) * lit;
 			rt = 0.3;
+		} else if (kind == 19 && pa.w > 0.5) {   // screen, style 1: a lit display - header, bars, a map with a sweep, text lines
+			vec2 u = uv2;
+			float tt = game_time;
+			float gl = smoothstep(0.05, 0.0, min(abs(fract(u.x * 24.0) - 0.5), abs(fract(u.y * 12.0) - 0.5)) - 0.46);
+			float head = step(0.9, u.y) * (0.55 + 0.3 * step(0.5, fract(u.x * 7.0)));
+			float bid = floor((u.x - 0.05) / 0.04);
+			float bh = 0.12 + 0.55 * abs(sin(bid * 1.7 + tt * (0.3 + 0.4 * fract(bid * 0.37))));
+			float inb = step(0.05, u.x) * step(u.x, 0.45) * step(0.08, u.y);
+			float bars = inb * step(u.y, 0.08 + bh) * step(fract((u.x - 0.05) / 0.04), 0.72);
+			vec2 mq = (u - vec2(0.73, 0.46)) * vec2(1.9, 1.0) * 2.0;
+			float mr = length(mq);
+			float mp = step(mr, 0.95) * (smoothstep(0.05, 0.0, abs(fract(mr * 3.0) - 0.5) - 0.45) * 0.6
+				+ pow(max(0.0, cos(atan(mq.y, mq.x) - tt * 1.1)), 20.0) * 0.9
+				+ step(0.9, fract(sin(dot(floor(mq * 7.0), vec2(12.9, 78.2))) * 4375.0)) * 0.6);
+			float ln = floor(u.y * 14.0);
+			float lw = fract(sin(ln * 91.7) * 4375.0) * 0.28 + 0.06;
+			float lines = step(0.52, u.x) * step(u.x, 0.52 + lw) * step(fract(u.y * 14.0), 0.4) * step(u.y, 0.78) * step(0.05, u.y) * step(u.y, 0.2 + 0.0)
+				+ step(0.03, u.x) * step(u.x, 0.03 + lw * 0.8) * step(fract(u.y * 14.0), 0.4) * step(0.8, u.y) * step(u.y, 0.88);
+			float flick = 0.94 + 0.06 * sin(tt * 37.0 + u.y * 6.0);
+			col = vec3(0.01, 0.03, 0.05);
+			em = ca * (0.22 + 0.25 * gl + head + bars * 0.9 + mp + lines * 0.8) * flick;
+			rt = 0.1;
+			mt = 0.0;
 		} else if (kind == 19) {   // screen (a radar): rings, grid, sweep
 			vec2 q = uv2 * 2.0 - 1.0;
 			float rr = length(q);

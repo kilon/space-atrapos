@@ -200,20 +200,25 @@ func _apply_min() -> void:
 			b.add_theme_color_override(c, Color.WHITE)
 	_text.visible = tab == "events" and not m
 	_load_bar.visible = tab == "loading" and not m
-	_proteas_page().visible = tab == "proteas" and not m
+	var pp := _proteas_page()
+	if pp:
+		pp.visible = tab == "proteas" and not m
 	_fit()
 
 
-## The Proteas tab's page (the REPL) and its icon - made when missing (live reload: a console from before them).
-func _proteas_page() -> Control:
+## The Proteas tab's page (the REPL) and its icon - the icon made when missing (live reload: a console from before
+## them), the page only when `make` (its tab first opened: its code editor's making is 1.7 s - never in a game's load);
+## null till then.
+func _proteas_page(make := false) -> Control:
 	var v := _text.get_parent()
 	var page := v.get_node_or_null("ProteasConsole") as Control
-	if page:
+	if page == null and make:
+		page = load("res://scripts/ui/proteas_console.gd").new()
+		page.name = "ProteasConsole"
+		page.visible = false
+		v.add_child(page)
+	if _tabs.has("proteas"):
 		return page
-	page = load("res://scripts/ui/proteas_console.gd").new()
-	page.name = "ProteasConsole"
-	page.visible = false
-	v.add_child(page)
 	var head := _title.get_parent() as HBoxContainer
 	var b := Button.new()
 	b.name = "ProteasTab"
@@ -315,12 +320,13 @@ func _built_ahead() -> bool:
 
 ## Shows a tab: "events" (the event log) or "loading" (the loading console).
 func show_tab(which: String) -> void:
-	var pt := _proteas_page()
 	tab = which if which in ["events", "loading", "proteas"] else "events"
+	var pt := _proteas_page(tab == "proteas")
 	_text.visible = tab == "events" and not minimised()
 	_load_bar.visible = tab == "loading" and not minimised()
-	pt.visible = tab == "proteas" and not minimised()
-	if tab == "proteas":
+	if pt:
+		pt.visible = tab == "proteas" and not minimised()
+	if tab == "proteas" and pt:
 		pt.call("focus")
 	for t in _tabs:
 		(_tabs[t] as Button).button_pressed = t == tab

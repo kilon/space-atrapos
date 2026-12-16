@@ -48,19 +48,37 @@ static func begin(continue_save: bool) -> void:
 	from_save = false
 	Cosmos._placed_from_save = false
 	if continue_save:
-		var parsed := SaveGame.read_save(-1)
-		if not parsed.is_empty():
-			state = parsed.get("state", {})
-			if state.has("galaxy"):
-				Galaxy.load_save_data(state["galaxy"])
-			if state.has("player"):
-				data.load_save_data(state["player"])
-			if state.has("missions"):
-				missions.load_save_data(state["missions"])
-			if state.has("quest"):
-				quest.load_save_data(state["quest"])
-			extra = state.get("cosmos3d", {}).duplicate(true)
-			from_save = true
+		_begin_with(SaveGame.read_save(-1))
+	started = true
+
+
+## begin(true) with the save read and parsed on a worker (0.7 s that were the
+## loading frame's): a coroutine - the loading veil's prepare awaits it.
+static func begin_later() -> void:
+	var slot := SaveGame.latest_slot()
+	var out := {}
+	var task := WorkerThreadPool.add_task(func(): out["p"] = SaveGame.read_save(slot))
+	var tree := Engine.get_main_loop() as SceneTree
+	while not WorkerThreadPool.is_task_completed(task):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	begin(false)
+	_begin_with(out.get("p", {}))
+
+
+static func _begin_with(parsed: Dictionary) -> void:
+	if not parsed.is_empty():
+		state = parsed.get("state", {})
+		if state.has("galaxy"):
+			Galaxy.load_save_data(state["galaxy"])
+		if state.has("player"):
+			data.load_save_data(state["player"])
+		if state.has("missions"):
+			missions.load_save_data(state["missions"])
+		if state.has("quest"):
+			quest.load_save_data(state["quest"])
+		extra = state.get("cosmos3d", {}).duplicate(true)
+		from_save = true
 	started = true
 
 

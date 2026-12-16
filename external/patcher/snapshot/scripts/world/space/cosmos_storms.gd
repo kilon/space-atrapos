@@ -27,6 +27,7 @@ const TWISTER_SHIP_DPS := 30.0  # ... off a ship flying through it
 const SHIP_PULL := 45.0         # m/s2: a ship flying low by one, at the funnel's wall
 const HURT_S := 0.5             # s between its hits
 const CYCLONE_PUSH := 5.0       # m/s at the eyewall (you walk at 3.4, run at 8)
+const GALE_FELT := 0.4         # the cyclone's wind (0..1) from which it pushes you on foot
 const CYCLONE_SHIP := 7.0       # m/s2: a ship low in it, at the eyewall
 
 var fx: CosmosWeatherFx
@@ -210,7 +211,9 @@ func _winds(delta: float, pl: CosmosPlanet, now: Dictionary) -> Vector3:
 		var wd: Vector3 = pl.global_basis * (now.get("wind_dir", Vector3.ZERO) as Vector3)
 		var gust := 0.8 + 0.2 * sin(Galaxy.time * 0.9) * sin(Galaxy.time * 0.37 + 1.3)
 		if open and not walker.swimming and not walker.diving:
-			wind += wd * gale * gust * CYCLONE_PUSH
+			# (only a real gale moves you on foot - none in a cyclone's outer winds, up to the full push at its eyewall;
+			# a breeze never walks you off by itself)
+			wind += wd * smoothstep(GALE_FELT, 1.0, gale) * gust * CYCLONE_PUSH
 		elif flying and float(now.get("alt", 0.0)) < pl.shape.top() * 2.0:
 			ship.velocity += wd * gale * gust * CYCLONE_SHIP * delta
 	var tw: Dictionary = now.get("twister", {})

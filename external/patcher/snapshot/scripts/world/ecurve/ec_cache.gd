@@ -88,14 +88,52 @@ static func get_or_build(key: String, fn: Callable) -> Resource:
 
 
 ## `res` kept under `key`: in memory, and (disk) in the user cache.
+## Off the main thread the file is written by the main thread, a couple a frame (_save_some): saving a mesh reads it
+## back from the renderer, and a worker asking the renderer waits for the main thread - which, waiting on that worker
+## (a node leaving the tree, its task still running), never came: the game froze.
 static func put(key: String, res: Resource, disk := true) -> void:
 	_remember(key, res)
-	if disk:
-		var at := path_user(key)
-		DirAccess.make_dir_recursive_absolute(at.get_base_dir())
-		var tmp := at.get_basename() + ".%d.tmp.res" % OS.get_thread_caller_id()
-		if ResourceSaver.save(res, tmp, ResourceSaver.FLAG_COMPRESS) == OK:
-			DirAccess.rename_absolute(tmp, at)   # (whole or not at all: a reader never meets half a file)
+	if not disk:
+		return
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_save(key, res)
+		return
+	_lock.lock()
+	_to_save.append([key, res])
+	_lock.unlock()
+	_hook_saves.call_deferred()
+
+
+static var _to_save: Array = []   # [key, res] for the main thread to write
+
+
+static func _save(key: String, res: Resource) -> void:
+	var at := path_user(key)
+	DirAccess.make_dir_recursive_absolute(at.get_base_dir())
+	var tmp := at.get_basename() + ".%d.tmp.res" % OS.get_thread_caller_id()
+	if ResourceSaver.save(res, tmp, ResourceSaver.FLAG_COMPRESS) == OK:
+		DirAccess.rename_absolute(tmp, at)   # (whole or not at all: a reader never meets half a file)
+
+
+static func _hook_saves() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree and not tree.process_frame.is_connected(_save_some):
+		tree.process_frame.connect(_save_some)
+
+
+## (Each frame, the main thread) The files waiting written - within ~3 ms.
+static func _save_some() -> void:
+	var until := Time.get_ticks_usec() + 3000
+	while Time.get_ticks_usec() < until:
+		_lock.lock()
+		var one: Array = _to_save.pop_front() if not _to_save.is_empty() else []
+		_lock.unlock()
+		if one.is_empty():
+			var tree := Engine.get_main_loop() as SceneTree
+			if tree and tree.process_frame.is_connected(_save_some):
+				tree.process_frame.disconnect(_save_some)
+			return
+		_save(one[0], one[1])
 
 
 static func _remember(key: String, res: Resource) -> void:

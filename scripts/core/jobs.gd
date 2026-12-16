@@ -79,6 +79,72 @@ static func finish_dropped() -> void:
 		wait(id)
 
 
+## Every job started, waited for and let go (quitting: a task the pool still holds at exit - done or not -
+## is freed after the scripts are, its captured state with it: the exit crashed or hung).
+static func wait_all() -> void:
+	_queue.clear()
+	_dropped.clear()
+	var said := Engine.print_error_messages
+	Engine.print_error_messages = false   # (a task already collected another way: no task, its complaint muted)
+	for id in _jobs.keys():
+		var t := int(_jobs[id].get("task", -1))
+		if t >= 0:
+			WorkerThreadPool.wait_for_task_completion(t)
+	Engine.print_error_messages = said
+	_jobs.clear()
+	_running = -1
+
+
+## Quitting, last of all: every pool task still held - running, or done and never collected, made anywhere (a
+## mesh's LOD chain, a cage, a threaded step no one tracks) - waited for. One left in the pool when the engine shuts
+## down is freed after the scripts it calls: the exit hung (one still running) or crashed (one done). Task ids count
+## up from 1: the newest `span` looked at (an id already collected is no task - the engine's complaint muted).
+static func sweep_pool(span := 20000) -> int:
+	var top := WorkerThreadPool.add_task(func(): pass, true, "exit sweep")
+	WorkerThreadPool.wait_for_task_completion(top)
+	var said := Engine.print_error_messages
+	Engine.print_error_messages = false
+	var n := 0
+	for id in range(maxi(1, top - span), top):
+		if WorkerThreadPool.wait_for_task_completion(id) == OK:
+			n += 1
+	Engine.print_error_messages = said
+	return n
+
+
+## Quits once the pool is quiet: every recent task (made anywhere) collected first by a helper thread while this
+## one goes on running frames - a task that needs the main thread (a load it waits on) finishes too. Quitting with
+## one still running hung the exit (shutting down, the main thread never came back to it); with one done but never
+## collected, the exit crashed. At most `cap_s` seconds, then quits anyway.
+static func quit_when_quiet(tree: SceneTree, code := 0, cap_s := 15.0) -> void:
+	if tree.has_meta("quitting"):
+		return
+	tree.set_meta("quitting", true)
+	var t0 := Time.get_ticks_msec()
+	var from := 1
+	while Time.get_ticks_msec() - t0 < cap_s * 1000.0:
+		var top := WorkerThreadPool.add_task(func(): pass, true, "quit sweep")
+		WorkerThreadPool.wait_for_task_completion(top)
+		if top == from:
+			break   # (nothing made since the last sweep: quiet)
+		var lo := maxi(from, top - 20000)
+		var th := Thread.new()
+		th.start(func():
+			var said := Engine.print_error_messages
+			Engine.print_error_messages = false   # (an id already collected is no task: the engine's complaint muted)
+			for id in range(lo, top):
+				WorkerThreadPool.wait_for_task_completion(id)
+			Engine.print_error_messages = said)
+		while th.is_alive() and Time.get_ticks_msec() - t0 < cap_s * 1000.0:
+			await tree.process_frame
+		if th.is_alive():
+			break
+		th.wait_to_finish()
+		from = top + 1
+	Engine.print_error_messages = false   # (the exit's own waits now meet tasks collected above: "Invalid Task ID", muted)
+	tree.quit(code)
+
+
 ## Whether any job is running on a worker now (LiveLink holds a script reload till none is: code changed under a
 ## running job corrupts memory).
 static func busy() -> bool:

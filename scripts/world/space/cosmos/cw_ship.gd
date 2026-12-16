@@ -382,6 +382,9 @@ func walker_bumps(w: CosmosWalker) -> void:
 	CosmosSea.push_walker(w)   # (a harbour's buildings, its stacked cargo)
 	if deposits and deposits.planet == w.planet:
 		deposits.push(w)
+	var pd := get_node_or_null("PirateDirector")   # (a pirate camp's palisade, its gates, its tents and shacks)
+	if pd and pd.has_method("push_walker"):
+		pd.push_walker(w)
 	var lw := w.planet.to_local(w.global_position)   # (its ground in its own frame: `ul` your up there)
 	var ul := w.planet.dir_local(u)
 	if not in_dg and w.planet.shape.carved_near(lw):

@@ -37,6 +37,9 @@ static func warm(model: Node) -> void:
 	dress(model, "player", ["buckler_field", "bronze_helmet"], null, null)
 	if _warm_task >= 0 or _looks.size() > 8:
 		return
+	if load(PEC).call("use_ec"):
+		return   # (the cages: warm_cages makes every look on workers, a job each - this task made them all again, one after
+		         # another, and the title's end waited 15 s for it)
 	var got := _warm_got
 	var kinds: Array = Gear.FOOT.keys().filter(func(k): return LOOK.has_look(str(k)))
 	var wearers: Array = LOOK.FIT.keys()
