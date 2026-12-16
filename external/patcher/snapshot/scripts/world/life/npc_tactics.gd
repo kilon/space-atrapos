@@ -14,6 +14,15 @@ extends RefCounted
 ##   SURROUND  a group takes slots round its target (slot_point): melee closes from several sides, gunmen hold the ring.
 ##   AMBUSH    a roaming / hunting band that sees a target first goes down behind cover and waits; all open fire
 ##             together when it's close, when one of them is hurt, or after AMBUSH_MAX seconds.
+##   PRESS     a foe gone behind cover isn't forgotten: the group shares where it was last seen (MEMORY s) and closes in
+##             on it by bounds - half of them move (PRESS_STEP m nearer, each on its own angle, fanned out to both sides,
+##             so the cover stops covering), the other half hold crouched, aimed at the spot, and fire the moment it shows;
+##             then they swap (BOUND_T s). Seen again: the fight as before.
+##   FORMATION in a fight they take cover at different angles round the foe (pick_cover's `taken`), and while one of
+##             them runs to new cover the others peek and fire to cover it.
+##   GRENADES  a pirate whose foe has been out of sight a while behind cover (pressing, or in cover itself) lobs a shock
+##             grenade at where it was last seen - over the cover - never where its own people stand; one thrower a
+##             group at a time (NADE_GROUP_CD), NADES each (shock_grenade.gd: the blast, then the electric field).
 ## Thinking is paced (THINK s, staggered); the cover search is budgeted (one a frame in the whole world).
 
 const THINK := 0.4
@@ -31,6 +40,15 @@ const COVER_RANGE := 30.0
 const RING_R := 18.0
 const NOT_FOES := ["pirate", "skeleton", "demon", "minotaur", "guardian", "kilon"]
 const FIRE_CLIPS := ["fire"]
+const NADE := "res://scripts/world/life/shock_grenade.gd"
+const NADES := 2             # a pirate's grenades
+const NADE_MIN := 7.0        # m: not at its own feet...
+const NADE_MAX := 26.0       # ...nor past a throw
+const NADE_HIDDEN := 1.5     # s the foe's been out of sight before one's thrown
+const NADE_CD := 14.0        # s between one pirate's throws
+const NADE_GROUP_CD := 7.0   # s between the group's
+const NADE_RELEASE := 13.0 / 30.0   # (gun_throw's "release" mark)
+const NADE_CLIP_T := 28.0 / 30.0
 
 
 # --- State ---------------------------------------------------------------------------------
@@ -97,6 +115,30 @@ static func spacing(n: Node3D, r := 0.9) -> Vector3:
 	return out
 
 
+## The world points the state keeps (cover, peek spot, goals, where the foe was last seen).
+const POS_KEYS := ["goal", "cover", "peek", "press_goal", "lk"]
+
+
+## A world moves under its people: in the game's frame a spot on a planet's ground goes ~50 m a second (its orbit,
+## the floating origin), so a point kept from one think to the next would be metres off. Each state remembers the
+## planet's transform its points were taken in ("xf"); here they're carried to where that ground is now.
+static func rebase(d: Dictionary, keys: Array, pl: Node3D) -> void:
+	var now_xf: Transform3D = pl.global_transform
+	if d.has("xf") and d.get("xf_of") == pl.get_instance_id():
+		var old: Transform3D = d["xf"]
+		if not old.is_equal_approx(now_xf):
+			var fix := now_xf * old.affine_inverse()
+			for k in keys:
+				var v = d.get(k)
+				if v is Vector3 and (v as Vector3).is_finite():
+					d[k] = fix * (v as Vector3)
+			var nd = d.get("nade")
+			if nd is Dictionary and (nd as Dictionary).get("at") is Vector3:
+				nd["at"] = fix * (nd["at"] as Vector3)
+	d["xf"] = now_xf
+	d["xf_of"] = pl.get_instance_id()
+
+
 static func now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
@@ -135,6 +177,8 @@ static func foes_for(n: Node) -> Array:
 	for x in (c.get("npcs") as Array):
 		if x == n or not alive(x) or str(x.get("role")) in NOT_FOES or x.get("dungeon") != null or x.get("in_cave"):
 			continue
+		if str(n.get("role")) == "posse" and str(x.get("role")) != "pirate":
+			continue   # (an empire's bounty hunters: after you - and the pirates - never the townsfolk)
 		if x.get("friendly") == false or (x.has_meta("band") and str(x.get_meta("band")) != "" and x.get("role") == "pirate"):
 			continue
 		if x.get("_off") == 5 or x.get("ride") != null:
@@ -147,6 +191,11 @@ static func foes_for(n: Node) -> Array:
 const STANCE_SEEN := {"stand": 1.0, "crouch": 0.55, "prone": 0.3}
 const STANCE_EYE := {"stand": 1.5, "crouch": 0.95, "prone": 0.35}
 const RECALL := 4.0   # s a target gone out of sight is still known (where it went to cover)
+const MEMORY := 45.0      # s the group remembers where a foe was last seen (and presses in on it)
+const PRESS_STEP := 6.0   # m nearer a bound
+const PRESS_MIN := 7.0    # m: as near as a bound goes - then on to the spot itself
+const BOUND_T := 3.5      # s a bound: the movers move, the others cover them - then they swap
+const COVER_APART := 0.45 # rad: allies' covers at least this far apart round the foe (a formation, not a queue)
 
 
 ## How far off `x` is made out by someone whose sight reaches `reach`: less crouched, far less lying flat (meta "stance").
@@ -216,7 +265,7 @@ static func slot_point(target: Vector3, up: Vector3, idx: int, count: int, radiu
 ## The cover from `cands` (world points): one the foe's line is blocked at (chest height), with a peek point beside it the
 ## line is open from. `blocked` is Callable(a, b) -> bool for the line a-b. {} when none. Scored by the walk to it and by how
 ## near `want` m from the foe it is; `away` > 0 asks the far ones (a retreat).
-static func pick_cover(cands: Array, me: Vector3, foe: Vector3, up: Vector3, blocked: Callable, want := 18.0, away := 0.0) -> Dictionary:
+static func pick_cover(cands: Array, me: Vector3, foe: Vector3, up: Vector3, blocked: Callable, want := 18.0, away := 0.0, taken: Array = []) -> Dictionary:
 	var best := {}
 	var bs := INF
 	var eye := up * 1.3
@@ -239,6 +288,11 @@ static func pick_cover(cands: Array, me: Vector3, foe: Vector3, up: Vector3, blo
 		var score := me.distance_to(c) + absf(c.distance_to(foe) - want) * 0.5
 		if away > 0.0:
 			score = me.distance_to(c) - c.distance_to(foe) * away
+		for tk: Vector3 in taken:   # (an ally's cover on much the same line to the foe, or beside it: elsewhere, round the foe)
+			var a := flat(c - foe, up)
+			var b := flat(tk - foe, up)
+			if c.distance_to(tk) < 3.0 or (a.length() > 0.1 and b.length() > 0.1 and a.angle_to(b) < COVER_APART):
+				score += 12.0
 		if score < bs:
 			bs = score
 			best = {"pos": c, "peek": peek}
@@ -454,12 +508,18 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 	st["target"] = tgt
 	if tgt:
 		st["fight_t"] = t
+		if float(st.get("seen_t", -99.0)) == t or sees(n, tgt, SIGHT * 1.1):   # (seen now: told to the whole group)
+			gs["lk"] = tgt.global_position
+			gs["lk_t"] = t
+			gs["foe"] = tgt.get_instance_id()
 	var fighting := tgt != null
 	var was_ret: bool = st.get("retreat", false)
 	var ret := retreating_now(hp, mx, was_ret)
 	st["retreat"] = ret
 	st["room"] = null
 	var me := n.global_position
+	if tgt == null and not given and not ret and _press(n, st, gs, group, up, t):
+		return   # (a foe gone behind cover: not forgotten - closed in on, by bounds)
 	if tgt == null:
 		st["peek_out"] = false
 		st["cover"] = null
@@ -572,20 +632,88 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 	st["goal"] = slot_point(foe_p, up, idx, group.size(), RING_R + (idx % 2) * 4.0, base)
 
 
+## A foe the group saw (gs "lk", within MEMORY s) but none of them sees now: pressed in on. False when there's none to
+## press (forgotten, gone aboard, down, far off). Bounding overwatch: by turns (BOUND_T) half the group moves - each to its
+## own angle round the last-seen spot, PRESS_STEP m nearer, fanned out to both sides so the cover stops covering - while
+## the other half holds, crouched, aimed at it (they think twice as often: the foe peeking out is fired at at once).
+static func _press(n: Node3D, st: Dictionary, gs: Dictionary, group: Array, up: Vector3, t: float) -> bool:
+	if not gs.has("lk") or t - float(gs.get("lk_t", -99.0)) > MEMORY:
+		return false
+	var foe = instance_from_id(int(gs.get("foe", 0)))
+	if foe == null or not alive(foe) or foe.get("deck") != null or foe.get("downed") == true:
+		gs.erase("lk")
+		return false
+	var lk: Vector3 = gs["lk"]
+	var me := n.global_position
+	var dnow := flat(me - lk, up).length()
+	if dnow > SIGHT * 2.5:
+		return false
+	var cnt := group.size()
+	var idx := maxi(group.find(n), 0)
+	if t - float(gs.get("bound_t", -99.0)) > BOUND_T:
+		gs["bound_t"] = t
+		gs["phase"] = 1 - int(gs.get("phase", 0))
+	var phase := int(gs.get("phase", 0))
+	var moving := phase == 0 if cnt == 1 else idx % 2 == phase
+	# the approach: from where the group stands; each its own angle off it, both sides by turns, wider down the list
+	var cen := Vector3.ZERO
+	for m in group:
+		cen += (m as Node3D).global_position
+	cen /= maxf(cnt, 1)
+	var base := flat(cen - lk, up)
+	if base.length() < 0.5:
+		base = flat(me - lk, up)
+	if base.length() < 0.01:
+		base = up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD)
+	var side := -1.0 if idx % 2 == 0 else 1.0
+	if cnt == 1:
+		side = -1.0 if n.get_instance_id() % 2 == 0 else 1.0
+	var spread := deg_to_rad(35.0 + 20.0 * float((idx / 2) % 3))
+	var dir := base.normalized().rotated(up, side * spread)
+	var r := maxf(PRESS_MIN, dnow - PRESS_STEP)
+	if dnow <= PRESS_MIN + 1.0 and moving:
+		r = 1.5   # (close and still not seen: on round to the spot itself - it's moved)
+	if not st.has("press_goal") or bool(st.get("press_move", false)) != moving or int(st.get("press_phase_t", -1)) != int(float(gs["bound_t"]) * 10.0):
+		st["press_goal"] = lk + dir * r   # (a new bound: its next point - kept till the next, not chased about)
+		st["press_phase_t"] = int(float(gs["bound_t"]) * 10.0)
+	st["mode"] = "press"
+	st["goal"] = st["press_goal"]
+	st["lk"] = lk
+	st["press_move"] = moving
+	st["cover"] = null
+	st["peek_out"] = false
+	if not moving:
+		st["think"] = THINK * 0.5   # (on watch: quick to see the foe show)
+	return true
+
+
+## Where the group's others are taking cover (world points) - a formation spreads round the foe rather than queueing.
+static func _allies_cover(n: Node3D) -> Array:
+	var out: Array = []
+	for m in group_of(n):
+		if m != n and st_of(m).get("cover") != null:
+			out.append(st_of(m)["cover"])
+	return out
+
+
 static func _to_cover(n: Node3D, st: Dictionary, foe_p: Vector3, up: Vector3, want: float) -> void:
 	var pl: CosmosPlanet = n.get("planet")
 	var cv := {}
+	var taken := _allies_cover(n)
 	if n.has_meta("tac_blocked"):
 		var cands: Array = n.get_meta("tac_cands") if n.has_meta("tac_cands") else []
-		cv = pick_cover(cands, n.global_position, foe_p, up, n.get_meta("tac_blocked"), want)
+		cv = pick_cover(cands, n.global_position, foe_p, up, n.get_meta("tac_blocked"), want, 0.0, taken)
 	elif (pl or is_instance_valid(n.get("dungeon"))) and budget_ok(n):
 		var rocks: Array = pl.rocks_near(pl.to_local(n.global_position), 40.0, "tac") if pl and not is_instance_valid(n.get("dungeon")) else []
-		cv = pick_cover(cover_candidates(n, foe_p, up, rocks), n.global_position, foe_p, up, func(a, b): return blocked(n, a, b, rocks), want)
+		cv = pick_cover(cover_candidates(n, foe_p, up, rocks), n.global_position, foe_p, up, func(a, b): return blocked(n, a, b, rocks), want, 0.0, taken)
 	elif st.get("cover") != null:
 		return   # (no budget this frame: keeps the one it has)
 	if cv.is_empty():
 		st["cover"] = null
 		return
+	if st.get("cover") != cv["pos"] and n.global_position.distance_to(cv["pos"]) > 3.0:
+		var c: Node = n.get("cosmos")
+		group_state(c if c else n, gid_of(n))["cover_fire_until"] = now() + 2.5   # (on the move to it: the others cover it)
 	st["cover"] = cv["pos"]
 	st["peek"] = cv["peek"]
 	st["goal"] = cv["pos"]
@@ -636,6 +764,10 @@ static func _room_for(n: Node3D, foe_p: Vector3) -> Variant:
 static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 	var st := st_of(n)
 	var up := _up(n)
+	var pl0 = n.get("planet")
+	if pl0 != null and is_instance_valid(pl0):   # (the points kept are world points: carried along as the world moves)
+		rebase(st, POS_KEYS, pl0)
+		rebase(group_state(n.get("cosmos") if n.get("cosmos") else n, gid_of(n)), ["lk"], pl0)
 	st["think"] = float(st["think"]) - delta
 	if float(st["think"]) <= 0.0:
 		_think(n, st, up, foes)
@@ -656,6 +788,8 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 			if st["peek_t"] <= 0.0:
 				st["peek_out"] = not st.get("peek_out", false)
 				st["peek_t"] = randf_range(1.2, 2.0) if st["peek_out"] else randf_range(1.0, 2.4)
+			if now() < float(gs.get("cover_fire_until", 0.0)) and flat(cover - me, up).length() < 0.7:
+				st["peek_out"] = true   # (an ally on the move: out to fire, covering it)
 			goal = st["peek"] if st.get("peek_out", false) else cover
 			out["face"] = to_foe
 			var at := flat(goal - me, up).length() < 0.7
@@ -673,6 +807,15 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 			out["fire"] = ambush_fire_ok(dist, gs["alerted"]) and at2
 			if st.get("cover") == null:
 				goal = Vector3.INF
+		"press":   # (closing in on where the foe went to cover: by bounds, carefully, aimed at the spot)
+			var lk: Vector3 = st.get("lk", me)
+			out["face"] = flat(lk - me, up)
+			if st.get("press_move", false):
+				out["clip"] = "gun_walk"
+				out["speed"] = 2.0
+			else:
+				goal = Vector3.INF
+				out["clip"] = _crouch(n)
 		"melee":
 			out["face"] = to_foe
 			out["speed"] = 4.5
@@ -711,6 +854,8 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 				out["face"] = g
 			if out["speed"] == 3.0:
 				out["speed"] = 2.2 if mode in ["cover", "ring"] else 3.0
+		elif mode == "press" and st.get("press_move", false):
+			out["clip"] = _crouch(n)   # (there: down, on watch, till the next bound)
 		elif mode == "heal" or mode == "idle":
 			pass
 	return out
@@ -899,7 +1044,7 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 	if move.length() < 0.01 and mode in ["retreat", "room"]:
 		clip = _crouch(n)
 	# the gait: the clip by the way it moves against the way it faces, its pace matched (the feet planted)
-	var aiming: bool = tgt != null and mode in ["cover", "ring", "ambush", "room"] and not (it["face"] as Vector3).is_zero_approx()
+	var aiming: bool = (tgt != null and mode in ["cover", "ring", "ambush", "room"] or mode == "press") and not (it["face"] as Vector3).is_zero_approx()
 	var ga := gait(n, clip, move, speed, facing, u, aiming)
 	clip = ga[0]
 	speed = ga[1]
@@ -927,6 +1072,13 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 			if is_instance_valid(t2) and not t2.get("dead") and not t2.get("downed") and n.global_position.distance_to((t2 as Node3D).global_position) < CLOSE_R + 0.8:
 				t2.call("hurt", float(sk["dmg"]), n.global_position)
 			st.erase("strike")
+	# a shock grenade over the cover the foe hides behind - let go on the throw clip's own frame
+	if st.has("nade"):
+		_nade_step(n, st, delta, pl, c, u)
+		move = Vector3.ZERO
+	elif not busy and not st.has("strike") and str(n.get("role")) == "pirate" and _nade_wanted(n, st, delta, c, u):
+		_nade_start(n, st, c)
+		move = Vector3.ZERO
 	if mode == "melee" and tgt and not busy and float(st["fire_t"]) <= 0.0 and n.global_position.distance_to(tgt.global_position) < 2.3:
 		st["fire_t"] = 1.2
 		tgt.call("hurt", 12.0, n.global_position)
@@ -964,6 +1116,87 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 
 ## A pirate's shot at `tgt`: you - a real bolt; anyone else - a harmless bolt for the look and a hit by chance with the
 ## weapon's damage. Returns the pause till the next.
+## Whether `n` throws a grenade now: in a fight (pressing, or in cover) at a foe the group last saw NADE_HIDDEN s or
+## more ago, NADE_MIN..NADE_MAX m off, no packmate near where it would land, its own and the group's cooldowns over,
+## one left - and then only now and again (a chance a second), so they don't all come at once.
+static func _nade_wanted(n: Node3D, st: Dictionary, delta: float, c: Node, u: Vector3) -> bool:
+	if str(st.get("mode", "")) not in ["press", "cover"] or int(n.get_meta("nades", NADES)) <= 0:
+		return false
+	var t := now()
+	if t < float(st.get("nade_cd", 0.0)) or randf() > delta * 0.6:
+		return false
+	var gs := group_state(c, gid_of(n))
+	if not gs.has("lk") or t - float(gs.get("lk_t", -99.0)) > MEMORY or t < float(gs.get("nade_t", 0.0)):
+		return false
+	if t - float(st.get("seen_t", -99.0)) < NADE_HIDDEN or t - float(gs.get("lk_t", -99.0)) < NADE_HIDDEN * 0.5:
+		return false   # (seen now: shot at, not bombed)
+	var foe = instance_from_id(int(gs.get("foe", 0))) if int(gs.get("foe", 0)) != 0 else null
+	if foe == null or not alive(foe) or foe.get("deck") != null or foe.get("downed") == true:
+		return false
+	var lk: Vector3 = gs["lk"]
+	var d := flat(lk - n.global_position, u).length()
+	if d < NADE_MIN or d > NADE_MAX:
+		return false
+	var r: float = load(NADE).FIELD_R + 1.5
+	for m in group_of(n):
+		if alive(m) and (m as Node3D).global_position.distance_to(lk) < r:
+			return false   # (never onto its own people)
+	return true
+
+
+static func _nade_start(n: Node3D, st: Dictionary, c: Node) -> void:
+	var gs := group_state(c, gid_of(n))
+	var t := now()
+	gs["nade_t"] = t + NADE_GROUP_CD
+	st["nade_cd"] = t + NADE_CD * randf_range(0.8, 1.3)
+	n.set_meta("nades", int(n.get_meta("nades", NADES)) - 1)
+	st["nade"] = {"t": NADE_RELEASE, "end": NADE_CLIP_T, "at": gs["lk"], "out": false}
+	st["busy_t"] = NADE_CLIP_T
+	st["fire_t"] = maxf(float(st["fire_t"]), NADE_CLIP_T + 0.3)
+	if _has(n, "gun_throw"):
+		n.call("_play", "gun_throw", true)
+	var h := _held_nade(n)
+	if h:
+		h.visible = true
+
+
+static func _nade_step(n: Node3D, st: Dictionary, delta: float, pl: Node3D, c: Node, u: Vector3) -> void:
+	var nd: Dictionary = st["nade"]
+	nd["t"] = float(nd["t"]) - delta
+	nd["end"] = float(nd["end"]) - delta
+	var at: Vector3 = nd["at"]
+	var to := flat(at - n.global_position, u)
+	if to.length() > 0.5:
+		n.set("facing", to.normalized())
+	if not nd["out"] and float(nd["t"]) <= 0.0:
+		nd["out"] = true
+		var h := _held_nade(n)
+		var from := h.global_position if h and h.is_inside_tree() else n.global_position + u * 1.75 + to.normalized() * 0.3
+		if h:
+			h.visible = false
+		load(NADE).throw(c, pl, from, at, 0.5 + to.length() * 0.045)
+	if float(nd["end"]) <= 0.0:
+		st.erase("nade")
+
+
+## The grenade in the pirate's left hand (a BoneAttachment3D on "hand.L", made when missing; hidden but for a throw).
+static func _held_nade(n: Node3D) -> Node3D:
+	var sk := n.find_child("Skeleton3D", true, false) as Skeleton3D
+	if sk == null or sk.find_bone("hand.L") < 0:
+		return null
+	var ba := sk.get_node_or_null("NadeHand") as Node3D
+	if ba == null:
+		ba = BoneAttachment3D.new()
+		ba.name = "NadeHand"
+		(ba as BoneAttachment3D).bone_name = "hand.L"
+		sk.add_child(ba)
+		var mi: MeshInstance3D = load(NADE).model()
+		mi.position += Vector3(0, 0.09, 0.02)   # (in the palm)
+		ba.add_child(mi)
+		ba.visible = false
+	return ba
+
+
 static func _shoot(n: Node3D, tgt: Node3D, u: Vector3) -> float:
 	var c: Node = n.get("cosmos")
 	var facing: Vector3 = n.get("facing")

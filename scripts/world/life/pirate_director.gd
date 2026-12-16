@@ -98,6 +98,7 @@ const PROPS_PER_FRAME := 3
 static func _dress_camp(c: Node, pl: CosmosPlanet, n: Node3D, lay: Dictionary, h0: float) -> void:
 	var L: GDScript = load(LOOK)
 	var sig: String = _props_sig(pl)
+	load("res://scripts/world/life/shock_grenade.gd").warm()   # (their shock grenades' look, built on a worker before the first throw)
 	if n.get_script() == null:   # (a camp made before the camera's script: given it live)
 		n.set_script(load("res://scripts/world/life/pirate_camp_cam.gd"))
 	n.set_meta("cam_reach", 80.0)
@@ -186,6 +187,7 @@ static func _dress_camp(c: Node, pl: CosmosPlanet, n: Node3D, lay: Dictionary, h
 				return
 	n.set_meta("solids", solids)
 	_dress_palisade(pl, n, lay, h0, root, mat)
+	camp_bodies(n)
 	n.set_meta("props_busy", 0)
 
 
@@ -322,13 +324,25 @@ func _props_heal(n) -> void:
 	if key != "":   # (its layout worked out again - the same plan, the same draws: a layout made newer since gets in)
 		var rec: Dictionary = load(PE).camp(key, str(pl.rec.get("system", "")), str(pl.rec.get("name", "")))
 		n.set_meta("layout", _plan(key, rec)["lay"])
+		_reslot(pl, n, h0)
 	_dress_camp(_cosmos(), pl, n, n.get_meta("layout"), h0)
+
+
+## The camp's own ships moved to their slots in its layout (laid out again - the pads added: every slot may have moved).
+func _reslot(pl: CosmosPlanet, n: Node3D, h0: float) -> void:
+	var lays: Array = (n.get_meta("layout") as Dictionary)["ships"]
+	for sh in n.get_meta("ships", []):
+		if not is_instance_valid(sh) or not sh.has_meta("slot") or int(sh.get_meta("slot")) >= lays.size():
+			continue
+		var sl: Dictionary = lays[int(sh.get_meta("slot"))]
+		var lp: Vector3 = sl["pos"]
+		sh.set_meta("camp_xf", Transform3D(Basis.from_euler(Vector3(0, float(sl["yaw"]), 0)), lp + Vector3(0, sh.rest_height() + _ground(pl, n, lp, h0), 0)))
 
 
 ## What a camp's props stand by: the look's signature and the camps' ground on its world (set again - a camp's flats - and
 ## they're placed again on it).
 static func _props_sig(pl) -> String:
-	return "%s|%s" % [(load(LOOK) as GDScript).signature(), str(pl.get_meta("camp_ground", "")) if pl is Node else ""]
+	return "%s|%s|%s" % [(load(LOOK) as GDScript).signature(), str(pl.get_meta("camp_ground", "")) if pl is Node else "", PLAN_V]
 
 
 const NOT_SOLID := ["fire", "loot", "stakes", "gatepost", "gate"]   # (walked over or round by hand: the fire, loot on the ground)
@@ -342,8 +356,8 @@ func push_walker(w) -> void:
 	if w == null or w.planet == null:
 		return
 	for n in get_tree().get_nodes_in_group("pirate_camp"):
-		if is_instance_valid(n) and n.is_inside_tree() and n.get_parent() == w.planet:
-			_push_body(n, w, CosmosWalker.BODY_R, 0.0)
+		if is_instance_valid(n) and n.is_inside_tree() and n.get_parent() == w.planet and not n.get_meta("bodies_made", false):
+			_push_body(n, w, CosmosWalker.BODY_R, 0.0)   # (a camp not yet in Collide: its own boxes; else walker_bumps' Collide.push)
 
 
 const SLIDE := 1.6   # m/s: someone pressed against the palisade works along it to the gate
@@ -352,6 +366,104 @@ const SLIDE := 1.6   # m/s: someone pressed against the palisade works along it 
 ## Everyone else the same - the people (the camp's own too) and the creatures near a camp, after they've moved (the
 ## director's frame runs last: process_priority). Whoever presses on the palisade slides along it toward the gate, so the
 ## camp's people come and go through it.
+const COLLIDE := "res://scripts/world/collide/collide.gd"
+
+
+## A camp's collisions as Jolt bodies in its world's Collide (the hybrid - collide.gd): its props' boxes (the walls, legs,
+## decks, treads of the big ones, a box round each small one) as one body, the palisade's walls as another, each gate leaf
+## a body of its own (moved as it slides - _gates_sync). Dropped with the camp. Made again when its props are.
+static func camp_bodies(n: Node3D) -> void:
+	var pl := n.get_parent()
+	var col = load(COLLIDE).of(pl)
+	if col == null:
+		return
+	var pre := "camp:%s/" % str(n.get_meta("camp_key", n.name))
+	col.drop_prefix(pre)
+	var xf := n.transform
+	var props := []
+	for bx: Array in n.get_meta("solids", []):
+		if bx.size() < 5:
+			continue
+		var c2: Vector2 = bx[0]
+		var hf: Vector2 = bx[2]
+		var y0 := float(bx[3])
+		var y1 := float(bx[4])
+		var local := Transform3D(Basis(Vector3.UP, float(bx[1])), Vector3(c2.x, (y0 + y1) * 0.5, c2.y))
+		props.append([col.box(Vector3(hf.x * 2.0, maxf(0.1, y1 - y0), hf.y * 2.0)), xf * local])
+	col.put(pre + "props", props)
+	var walls := []
+	var ws: Array = n.get_meta("walls", [])
+	var wy: Array = of_any(n)._walls_y(n) if of_any(n) else []
+	for i in ws.size():
+		var a: Vector2 = ws[i][0]
+		var b: Vector2 = ws[i][1]
+		var y := float(wy[i]) if i < wy.size() else 0.0
+		var x := Vector3(b.x - a.x, 0, b.y - a.y)
+		var ln := x.length()
+		if ln < 0.01:
+			continue
+		x /= ln
+		var local := Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), Vector3((a.x + b.x) * 0.5, y + WALL_TOP * 0.5, (a.y + b.y) * 0.5))
+		walls.append([col.box(Vector3(ln + WALL_HALF, WALL_TOP, WALL_HALF * 2.0)), xf * local])
+	col.put(pre + "walls", walls)
+	var gates := n.get_node_or_null("Props/Gates")
+	if gates:
+		var j := 0
+		for g: Dictionary in gates.get_meta("gates", []):
+			for lf: Array in g["leaves"]:
+				if is_instance_valid(lf[0]):
+					col.put(pre + "gate%d" % j, [[col.box(_leaf_size(lf[0])), xf * _leaf_xf(lf[0])]])
+				j += 1
+	n.set_meta("bodies_made", true)
+	if not n.tree_exiting.is_connected(_camp_gone.bind(n, pre)):
+		n.tree_exiting.connect(_camp_gone.bind(n, pre))
+
+
+static func _camp_gone(n: Node3D, pre: String) -> void:
+	var col = (n.get_parent().get_node_or_null("Collide") if n.get_parent() else null)
+	if col:
+		col.drop_prefix(pre)
+
+
+## A gate leaf's box: as wide as the leaf is stretched, its height, plate-thick; its frame without the stretch.
+static func _leaf_size(m: Node3D) -> Vector3:
+	var L: GDScript = load(LOOK)
+	return Vector3(float(L.GATE_LEN) * m.transform.basis.x.length(), float(L.GATE_H), 0.3)
+
+
+static func _leaf_xf(m: Node3D) -> Transform3D:
+	var t := m.transform
+	var b := t.basis.orthonormalized()
+	return Transform3D(b, t.origin + b.y * float((load(LOOK) as GDScript).GATE_H) * 0.5)
+
+
+## The gate leaves' bodies where the leaves stand now (they slide open and shut).
+func _gates_sync(n: Node3D) -> void:
+	var gates := n.get_node_or_null("Props/Gates")
+	var col := n.get_parent().get_node_or_null("Collide") if n.get_parent() else null
+	if gates == null or col == null:
+		return
+	var pre := "camp:%s/" % str(n.get_meta("camp_key", n.name))
+	var j := 0
+	for g: Dictionary in gates.get_meta("gates", []):
+		var k := float(g.get("k", 0.0))
+		for lf: Array in g["leaves"]:
+			var key := pre + "gate%d" % j
+			j += 1
+			if not is_instance_valid(lf[0]) or float(g.get("k_body", -1.0)) == k:
+				continue
+			col.move(key, [n.transform * _leaf_xf(lf[0])])
+		g["k_body"] = k
+
+
+## The director (any - a static's way to _walls_y).
+static func of_any(n: Node) -> Node:
+	var c := n
+	while c != null and not c.has_method("walker_bumps"):
+		c = c.get_parent()
+	return c.get_node_or_null("PirateDirector") if c else null
+
+
 func _push_people(delta: float) -> void:
 	var camps := get_tree().get_nodes_in_group("pirate_camp")
 	if camps.is_empty():
@@ -366,6 +478,9 @@ func _push_people(delta: float) -> void:
 		if not is_instance_valid(n) or not n.is_inside_tree():
 			continue
 		var pl = n.get_parent()
+		if not n.get_meta("bodies_made", false) and int(n.get_meta("props_busy", 1)) == 0:
+			camp_bodies(n)   # (a camp dressed before the bodies were: given them)
+		_gates_sync(n)
 		var reach := float((n.get_meta("layout", {}) as Dictionary).get("radius", 30.0)) + 6.0
 		var cg: Vector3 = (n as Node3D).global_position
 		for l: Array in lists:
@@ -384,6 +499,26 @@ func _push_body(n: Node3D, b: Node3D, r: float, slide: float) -> void:
 	var lp: Vector3 = n.to_local(b.global_position)
 	var lay: Dictionary = n.get_meta("layout", {})
 	if Vector2(lp.x, lp.z).length() > float(lay.get("radius", 30.0)) + 6.0 or absf(lp.y) > 10.0:
+		return
+	var col := n.get_parent().get_node_or_null("Collide")
+	if col and n.get_meta("bodies_made", false):   # (the hybrid: the camp's parts are Jolt bodies - one native query)
+		var pl := n.get_parent() as Node3D
+		var fl := pl.to_local(b.global_position)
+		var mv: Vector3 = col.push(fl, r)
+		if mv == Vector3.ZERO:
+			return
+		if slide > 0.0 and lay.has("gate"):   # (pressed on the palisade: round the ring, the short way, to the gate)
+			var q := n.to_local(pl.to_global(fl + mv))
+			var cen := Vector2(float(lay["centre"].x), float(lay["centre"].z))
+			var g: Vector3 = lay["gate"]
+			var rel := Vector2(q.x, q.z) - cen
+			if rel.length() > float(lay.get("radius", 30.0)) * 0.7:   # (out by the wall, not among the tents)
+				var turn := angle_difference(rel.angle(), (Vector2(g.x, g.z) - cen).angle())
+				if absf(turn) > 0.01:
+					var p2 := Vector2(q.x, q.z) + rel.orthogonal().normalized() * (-signf(turn)) * minf(SLIDE * slide, absf(turn) * rel.length())
+					b.global_position = n.to_global(Vector3(p2.x, q.y, p2.y))
+					return
+		b.global_position = pl.to_global(fl + mv)
 		return
 	var p := Vector2(lp.x, lp.z)
 	var p0 := p
@@ -635,13 +770,13 @@ static func _plan_cached(key: String, rec: Dictionary) -> bool:
 	if not rec.has("plan_ships"):
 		return false
 	var cache: Dictionary = Engine.get_meta("pirate_plans", {})
-	return cache.has(key) and str(cache[key]["sig"]) == str([int(rec["size"]), rec["plan_ships"]])
+	return cache.has(key) and str(cache[key]["sig"]) == str([int(rec["size"]), rec["plan_ships"], PLAN_V])
 
 
 static func _plan_of(key: String, rec: Dictionary, designs: Array) -> Dictionary:
 	var cache: Dictionary = Engine.get_meta("pirate_plans", {})
 	Engine.set_meta("pirate_plans", cache)
-	var sig := str([int(rec["size"]), designs])
+	var sig := str([int(rec["size"]), designs, PLAN_V])
 	if cache.has(key) and str(cache[key]["sig"]) == sig:
 		return (cache[key]["plan"] as Dictionary).duplicate(true)
 	var plan := _plan_made(key, rec, designs)
@@ -658,8 +793,46 @@ static func _plan_made(key: String, rec: Dictionary, designs: Array) -> Dictiona
 			ok.append(dsg)
 	if halves.is_empty():
 		halves = [12.0]
-	var lay: Dictionary = load(PE).layout(hash(key), int(rec["size"]), halves, maxf(6.0, float(halves[0]) * 0.4), 2.5)
+	# (PADS more slots in the row, each for the camp's biggest hull: where its visitors - recruits' ships, a counterattack's -
+	# land inside the palisade; the layout drops them first if the camp would grow too big - then they land outside)
+	var big: float = halves.max()
+	var lay: Dictionary = {}
+	for k in range(PADS, 0, -1):   # (as many pads as keep the camp under PAD_MAX_R)
+		var all := halves.duplicate()
+		for i in k:
+			all.append(big)
+		var l: Dictionary = load(PE)._layout(hash(key), int(rec["size"]), all, maxf(6.0, float(halves[0]) * 0.4), 2.5)
+		if float(l["radius"]) <= PAD_MAX_R:
+			lay = l
+			break
+	if lay.is_empty():
+		lay = load(PE).layout(hash(key), int(rec["size"]), halves, maxf(6.0, float(halves[0]) * 0.4), 2.5)
+	var slots: Array = lay["ships"]
+	lay["pads"] = slots.slice(halves.size())
+	lay["ships"] = slots.slice(0, halves.size())
 	return {"lay": lay, "ok": ok.slice(0, (lay["ships"] as Array).size())}
+
+
+const PADS := 2                  # landing pads inside a camp for its visitors
+const PAD_MAX_R := 95.0         # m: a camp with its pads at most this big (else fewer pads; none - the visitors land outside)
+const PLAN_V := "pads3"          # (the layouts' version: a camp laid out before is laid out again)
+
+
+## A free pad inside the camp for a visitor of half length `half` (camp-local {pos, yaw, h, pad}); {} none free / too small.
+func _pad_spot(pl: CosmosPlanet, n: Node3D, half: float) -> Dictionary:
+	var pads: Array = (n.get_meta("layout") as Dictionary).get("pads", [])
+	var taken := {}
+	for s in _cosmos().npc_ships:
+		if is_instance_valid(s) and s.get_meta("camp_node", null) == n and s.has_meta("pad"):
+			taken[int(s.get_meta("pad"))] = true
+	var h0 := pl.shape.height(n.transform.origin.normalized())
+	for i in pads.size():
+		var sl: Dictionary = pads[i]
+		if taken.has(i) or float(sl.get("half", 0.0)) + 0.01 < half:
+			continue
+		var lp: Vector3 = sl["pos"]
+		return {"pos": lp, "yaw": float(sl["yaw"]), "h": _ground(pl, n, lp, h0), "pad": i}
+	return {}
 
 
 const GROUND_MARGIN := 8.0       # m: the camp's cleared, level ground reaches this far past its palisade
@@ -722,8 +895,11 @@ static func cos_to_m(c: float, radius: float) -> float:
 
 ## How far the ground at camp-local `lp` lies above the camp's own (m).
 static func _ground(pl: CosmosPlanet, n: Node3D, lp: Vector3, h0: float) -> float:
+	# (the ground's point there in the camp's own frame - its y: the camp is level (a plane), the world round; the radial
+	# height over the camp's own (height - h0) would add the sphere's bow to the plane's own - things standing off it)
 	var d: Vector3 = (n.transform * lp).normalized()
-	return clampf(pl.shape.height(d) - h0, -3.0, 3.0)
+	var g: Vector3 = n.transform.affine_inverse() * (d * (pl.radius + pl.shape.height(d)))
+	return clampf(g.y, -3.0, 3.0)
 
 
 ## A landed camp ship's each frame (CosmosNpcShip's traffic hook): held to its place in the camp, legs out, ramp down.
@@ -763,6 +939,11 @@ func fly(s: CosmosNpcShip, delta: float) -> void:
 				cs["state"] = "away"
 				cs["t"] = 0.0
 		"away":
+			if s.has_meta("fled_until") and Galaxy.time > float(s.get_meta("fled_until")):   # (fled the shooting: back down on its spot)
+				s.remove_meta("fled_until")
+				cs["state"] = "in"
+				cs["t"] = 0.0
+				return
 			if s.has_meta("visitor"):   # (a recruits' ship, unloaded and gone: no spot of its own to keep)
 				s.set("traffic", null)
 				_cosmos().npc_ships.erase(s)
@@ -786,6 +967,377 @@ func fly(s: CosmosNpcShip, delta: float) -> void:
 			s.global_transform = rest
 			s._gear_step(1.0, 1.0, delta)
 			s._engines_glow(0.0)
+			_unload_storm(s, n, cs, delta)
+			_alarm(s, n, cs)
+
+
+# --- A landed ship's crew hears the shooting ---------------------------------------------------------------------------
+const HEAR := 70.0          # m: a shot this near a landed camp ship is heard aboard
+const HEARD_FRESH := 1500   # ms: a shot this recent
+const STORM_AFTER := [165.0, 195.0]   # s of the game's clock: a ship that fled is back this long after - and not alone
+const STORM_SHIPS := 2       # ships with it, of the camp's designs, landed outside the palisade
+const STORM_TROOPS := 4      # pirates down each one's ramp (the one that fled: one fewer - its crew)
+const STORM_GAP := 0.8       # s between one down the ramp and the next
+const STORM_STAY := 12.0     # s on the ground once unloaded, then off again (the ones that came with it)
+const STORM_HUNT_R := 200.0  # m from the camp you must be for the troops to come out hunting you - else they settle in it
+const STORM_SETTLE_R := 320.0  # m: hunting, they give it up and settle in the camp once you're this far (or down)
+
+## (A landed camp ship, each frame) A shot heard near it, it does one of two things, once (meta "alarm"): its crew rush
+## out down the ramp, armed, to fight (pirates of the planet from then on - tactics, the camp's); or it takes off and
+## goes, back on its spot a while later. Never with you aboard (its crew fight you there - ship_crew._fight).
+func _alarm(s: Node3D, n: Node3D, cs: Dictionary) -> void:
+	if s.has_meta("visitor") or (s.has_meta("alarm") and Galaxy.time - float(s.get_meta("alarm")) < 300.0):
+		return   # (one alarm a few minutes: its crew already out)
+	var c := _cosmos()
+	var gf: Array = c.get_meta("gunfire", [])
+	if gf.is_empty() or Time.get_ticks_msec() - int(gf[2]) > HEARD_FRESH:
+		return
+	var pl: Node3D = n.get_parent()
+	if pl == null or pl.get_instance_id() != int(gf[0]):
+		return
+	if (pl.to_local(s.global_position) as Vector3).distance_to(gf[1]) > HEAR + float(s.get("reach")):
+		return
+	var w = c.get("walker")
+	var inn: Node3D = s.get("interior")
+	if w != null and inn != null and w.get("deck") == inn:
+		return
+	var crew: Node = inn.get_node_or_null("Crew") if inn else null
+	var men: Array = []
+	if crew:
+		for m: Dictionary in crew.get("members"):
+			if m.get("npc") != null and is_instance_valid(m["npc"]) and not m["npc"].dead:
+				men.append(m)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([s.get_instance_id(), int(gf[2])])
+	if not men.is_empty() and r.randf() < 0.5:
+		s.set_meta("alarm", Galaxy.time)
+		var foot := _foot_of(pl, s)
+		var k := 0
+		for m: Dictionary in men:
+			var x: CosmosNpc = m["npc"]
+			m["npc"] = null   # (the crew's no more: the planet's)
+			x.remove_meta("crew_fight")
+			x.reparent(c.world, true)
+			x.role = "pirate"
+			x.camp = foot
+			x.cosmos = c
+			x.set_meta("camp", str(n.get_meta("camp_key", "")))
+			x.set_meta("band", "")
+			x.set_meta("band_mode", "camp")
+			x.set_meta("band_goal", foot)
+			x.set_meta("band_target", null)
+			x.set_meta("band_lead", false)
+			x.remove_meta("crew_of")
+			c.npcs.append(x)
+			get_tree().create_timer(0.6 * k, false).timeout.connect(func():   # (one after another down the ramp)
+				if is_instance_valid(x) and is_instance_valid(s):
+					x.planet = pl   # (the planet's from now: till then he waits aboard, still - planet null)
+					x.disembark(s))
+			k += 1
+	else:
+		s.set_meta("alarm", Galaxy.time - 300.0)   # (fled: free to again once it's back down)
+		var back := Galaxy.time + r.randf_range(STORM_AFTER[0], STORM_AFTER[1])
+		s.set_meta("fled_until", back)   # (back with the others: the counterattack)
+		s.set_meta("storm_troops", STORM_TROOPS - 1)
+		cs["state"] = "up"
+		cs["t"] = 0.0
+		var key := str(n.get_meta("camp_key", ""))
+		var storms: Dictionary = _st().get_or_add("storm", {})
+		if not storms.has(key):
+			storms[key] = {"t": back, "pl": pl}
+
+
+# --- The counterattack: the ship that fled comes back with others, and they storm the camp -----------------------------
+
+## (Each second) A counterattack due (st "storm"[camp key] = {t, pl}): STORM_SHIPS ships of the camp's designs sent in to
+## land outside its palisade (the one that fled lands on its own spot at the same time - its "fled_until").
+func _storm_tick() -> void:
+	_storm_settle()
+	var storms: Dictionary = _st().get("storm", {})
+	for key in storms.keys():
+		var e: Dictionary = storms[key]
+		if Galaxy.time < float(e["t"]):
+			continue
+		var pl = e.get("pl")
+		storms.erase(key)
+		if pl == null or not is_instance_valid(pl):
+			continue
+		var n: Node3D = null
+		for ch in pl.get_children():
+			if ch.has_meta("camp_key") and str(ch.get_meta("camp_key")) == key:
+				n = ch
+		if n == null or (n.get_meta("designs", []) as Array).is_empty():
+			continue
+		var designs: Array = n.get_meta("designs")
+		# (as many of them as the camp has room for are its own from now on - replenished: People's records, kept)
+		var fled: Array = (_st().get_or_add("panic_pids", {}) as Dictionary).get(key, [])   # (those who fled with it come back first)
+		_st()["panic_pids"].erase(key)
+		fled = fled.filter(func(i): return People.person(str(i)).get("alive", false))
+		(_st().get_or_add("storm_pids", {}) as Dictionary)[key] = fled + load(PE).storm_recruits(key, STORM_SHIPS * STORM_TROOPS + STORM_TROOPS - 1)
+		for i in STORM_SHIPS:
+			var id := str(designs[(i + 1) % designs.size()])
+			if not CosmosHull.ready_design(id):
+				id = str(designs[0])
+				if not CosmosHull.ready_design(id):
+					continue
+			var spot := _storm_spot(pl, n, float(ShipDesigns.hull_of(id)["reach"]), i)
+			if spot.is_empty():
+				continue
+			var c := _cosmos()
+			var sh := CosmosNpcShip.new()
+			sh.setup("pirate", c, hash([key, "storm", i, int(Galaxy.time)]), "pirates", "", id)
+			sh.set("traffic", self)
+			sh.label = "Pirate %s" % load(PE).ship_name(id)
+			sh.name = "StormShip"
+			c.world.add_child(sh)
+			c.npc_ships.append(sh)
+			sh._make_gear()
+			var lp: Vector3 = spot["pos"]
+			var lx := Transform3D(Basis.from_euler(Vector3(0, float(spot["yaw"]), 0)), lp + Vector3(0, sh.rest_height() + float(spot["h"]), 0))
+			sh.set_meta("camp_node", n)
+			sh.set_meta("camp_xf", lx)
+			if spot.has("pad"):
+				sh.set_meta("pad", int(spot["pad"]))   # (on a pad inside the camp: kept for it)
+			sh.set_meta("visitor", key)   # (not the camp's: gone for good once it's flown off)
+			sh.set_meta("alarm", Galaxy.time + 9999.0)   # (it came to fight: never flees)
+			sh.set_meta("storm_troops", STORM_TROOPS)
+			sh.set_meta("cs", {"state": "in", "t": 0.0})
+			sh.global_transform = n.global_transform * lx
+		var c2 := _cosmos()
+		if c2.get("hud") and c2.walker and is_instance_valid(c2.walker) and c2.walker.get("planet") == pl \
+				and c2.walker.global_position.distance_to(n.global_position) < 600.0:
+			c2.hud.flash("Pirate ships inbound", 3.0)
+		GameLog.post("Pirate ships are coming back to their camp", "warn")
+
+
+## The `skip`th spot (0 the first) outside the palisade where a ship of half length `half` sets down - as _visitor_spot,
+## each a different way round the camp. {} none.
+func _storm_spot(pl: CosmosPlanet, n: Node3D, half: float, skip: int) -> Dictionary:
+	var pad := _pad_spot(pl, n, half)   # (inside the camp, on a free pad - the ship before it already set on its own)
+	if not pad.is_empty():
+		return pad
+	var lay: Dictionary = n.get_meta("layout")
+	var rr := float(lay["radius"]) + half * 0.95 + 6.0
+	var h0 := pl.shape.height(n.transform.origin.normalized())
+	var found := 0
+	for a in [0.9, -0.9, 2.2, -2.2, 0.0, PI, 1.55, -1.55]:
+		var dv := Vector3(sin(a), 0, cos(a))
+		var ok := true
+		var hs := 0.0
+		for f in [-1.0, 0.0, 1.0]:
+			var d: Vector3 = (n.transform * (dv * (rr + f * half * 0.8))).normalized()
+			var h := pl.shape.height(d)
+			if h < 0.5:
+				ok = false
+			hs += h
+		if ok:
+			if found == skip:
+				return {"pos": dv * rr, "yaw": a + PI, "h": hs / 3.0 - h0}
+			found += 1
+	return {}
+
+
+## (A ship down on its spot, each frame) Its stormers out, one after another down the ramp once it's all the way down -
+## a band of their own ("storm:<camp>") hunting you, the camp their home after (its centre their goal, you gone). A
+## ship that came with them lifts and goes STORM_STAY s after the last one's out.
+func _unload_storm(s: Node3D, n: Node3D, cs: Dictionary, delta: float) -> void:
+	var left := int(s.get_meta("storm_troops", 0))
+	if left <= 0:
+		if s.has_meta("storm_done") and s.has_meta("visitor") and Galaxy.time - float(s.get_meta("storm_done")) > STORM_STAY:
+			s.remove_meta("storm_done")
+			cs["state"] = "up"
+			cs["t"] = 0.0
+		return
+	if float(s.get("_ramp_k")) < 0.95:
+		return   # (the ramp still coming down)
+	var t := float(s.get_meta("storm_gap", 0.0)) - delta
+	if t > 0.0:
+		s.set_meta("storm_gap", t)
+		return
+	s.set_meta("storm_gap", STORM_GAP)
+	var pl: CosmosPlanet = n.get_parent()
+	var key := str(n.get_meta("camp_key", ""))
+	var c := _cosmos()
+	var cp: Vector3 = n.transform.origin
+	var npc := CosmosNpc.new()
+	npc.cosmos = c
+	npc.setup(pl, cp, hash([s.get_instance_id(), left, int(Galaxy.time)]))
+	var pids: Array = (_st().get_or_add("storm_pids", {}) as Dictionary).get(key, [])
+	if not pids.is_empty():   # (one of the camp's new men - or one who fled with the ship: his record, his name, the camp's)
+		var pid := str(pids.pop_front())
+		var p: Dictionary = People.person(pid)
+		if not p.is_empty():
+			p.erase("arriving")
+			p["away"] = false
+			npc.pid = pid
+			npc.label = load(PE).title_of(p)
+			npc.set_meta("person", pid)
+			_st()["npc"][pid] = npc
+	var band := "storm:" + key
+	npc.set_meta("camp", key)
+	if _storm_hunts(pl, n):   # (you're about: out to find you)
+		npc.set_meta("band", band)
+		npc.set_meta("band_mode", "hunt")
+		npc.set_meta("band_goal", cp)
+		npc.set_meta("band_target", c.get("walker"))
+		npc.set_meta("band_lead", not _st().get("storm_lead", {}).has(band) or not is_instance_valid(_st()["storm_lead"][band]))
+		if npc.get_meta("band_lead"):
+			(_st().get_or_add("storm_lead", {}) as Dictionary)[band] = npc
+	else:   # (you're not: down the ramp, into the camp - its people again)
+		_settle(npc, cp)
+	c.world.add_child(npc)
+	c.npcs.append(npc)
+	npc.disembark(s)
+	left -= 1
+	s.set_meta("storm_troops", left)
+	if left <= 0:
+		s.remove_meta("storm_troops")
+		s.set_meta("storm_done", Galaxy.time)
+
+
+## The camp's last men panic (each second): a camp in a fight (its fight_t within PANIC_FIGHT s) down to PANIC_LEFT or
+## fewer of its pirates, with a ship of its own landed, runs for it - each up its ramp (CosmosNpc.board_pirate: band_board,
+## roam) and aboard (gone: People's "away", their ids kept for the way back); all aboard or PANIC_T s up, it lifts off and
+## goes - and comes back STORM_AFTER on with the counterattack (_storm_tick), the ones who fled first down the ramps.
+## State: st "panic"[key] = {ship, t, men: [npc], pids: [], back}.
+const PANIC_LEFT := 2
+const PANIC_FIGHT := 45.0
+const PANIC_T := 30.0
+
+
+func _panic_tick() -> void:
+	var c := _cosmos()
+	var w = c.get("walker") if c else null
+	if w == null or not is_instance_valid(w) or w.get("planet") == null:
+		return
+	var pl: Node3D = w.get("planet")
+	var st := _st()
+	var panics: Dictionary = st.get_or_add("panic", {})
+	for n in pl.get_children():
+		if not n.has_meta("camp_key"):
+			continue
+		var key := str(n.get_meta("camp_key"))
+		if panics.has(key):
+			_panic_run(key, panics[key], pl, n)
+			continue
+		var rec: Dictionary = load(PE).camps().get(key, {})
+		if rec.is_empty() or Galaxy.time - float(rec.get("fight_t", -9999.0)) > PANIC_FIGHT or (st.get("storm", {}) as Dictionary).has(key):
+			continue
+		var men: Array = []
+		for x in c.npcs:
+			if is_instance_valid(x) and not x.dead and x.planet == pl and str(x.get_meta("camp", "")) == key and x.role == "pirate" \
+					and x.ride == null and x.get("_off") == 0:
+				men.append(x)
+		if men.is_empty() or men.size() > PANIC_LEFT:
+			continue
+		var ship: Node3D = null
+		var bd := INF
+		for sh in n.get_meta("ships", []):
+			if is_instance_valid(sh) and not sh.has_meta("visitor") and str((sh.get_meta("cs", {"state": "down"}) as Dictionary).get("state", "down")) == "down":
+				var d: float = (sh as Node3D).global_position.distance_to((men[0] as Node3D).global_position)
+				if d < bd:
+					bd = d
+					ship = sh
+		if ship == null:
+			continue   # (no ship to run to: they fight it out)
+		var back := Galaxy.time + randf_range(STORM_AFTER[0], STORM_AFTER[1])
+		panics[key] = {"ship": ship, "t": PANIC_T, "men": men, "pids": [], "back": back}
+		for x in men:
+			x.set_meta("band", "")
+			x.set_meta("band_mode", "roam")
+			x.set_meta("band_goal", _foot_of(pl, ship))
+			x.set_meta("band_board", ship)
+			x.set_meta("band_target", null)
+			x.set_meta("band_lead", false)
+			x.set_meta("panic", true)   # (running, not walking: CosmosNpc._to_ride)
+		var hud = c.get("hud")
+		if hud and (w as Node3D).global_position.distance_to(n.global_position) < 600.0:
+			hud.flash("The pirates break and run for their ship", 3.0)
+		GameLog.post("The last pirates of the camp run for their ship - they'll be back with more", "warn")
+
+
+func _panic_run(key: String, e: Dictionary, pl: Node3D, n: Node3D) -> void:
+	var ship = e["ship"]
+	e["t"] = float(e["t"]) - 1.0
+	var keep: Array = []
+	for x in (e["men"] as Array):
+		if not is_instance_valid(x) or x.dead:
+			continue
+		if bool(x.get_meta("boarded", false)):   # (up the ramp and in: aboard, gone with it)
+			var pid := str(x.get_meta("person", ""))
+			var p: Dictionary = People.person(pid)
+			if not p.is_empty():
+				p["away"] = true
+				p["away_until"] = float(e["back"]) + 120.0
+				(e["pids"] as Array).append(pid)
+			_st()["npc"].erase(pid)
+			_cosmos().npcs.erase(x)
+			x.queue_free()
+			continue
+		keep.append(x)
+	e["men"] = keep
+	if not is_instance_valid(ship):
+		_st()["panic"].erase(key)
+		return
+	if keep.is_empty() or float(e["t"]) <= 0.0:
+		for x in keep:   # (not there in time: left behind)
+			x.remove_meta("band_board")
+			x.remove_meta("panic")
+			x.set_meta("band_mode", "camp")
+		_st()["panic"].erase(key)
+		if (e["pids"] as Array).is_empty() and not keep.is_empty():
+			return   # (nobody made it aboard: no flight)
+		var cs: Dictionary = ship.get_meta("cs", {"state": "down", "t": 0.0})
+		ship.set_meta("cs", cs)
+		cs["state"] = "up"
+		cs["t"] = 0.0
+		ship.set_meta("alarm", Galaxy.time)   # (no second alarm on the way out)
+		ship.set_meta("fled_until", float(e["back"]))
+		ship.set_meta("storm_troops", maxi(STORM_TROOPS - 1, (e["pids"] as Array).size()))
+		(_st().get_or_add("panic_pids", {}) as Dictionary)[key] = e["pids"]
+		var storms: Dictionary = _st().get_or_add("storm", {})
+		if not storms.has(key):
+			storms[key] = {"t": float(e["back"]), "pl": pl}
+
+
+## Whether a storm's troops come out hunting you: you're on foot on this world, alive, within STORM_HUNT_R of the camp.
+func _storm_hunts(pl: Node3D, n: Node3D) -> bool:
+	var w = _cosmos().get("walker")
+	return w != null and is_instance_valid(w) and w.get("planet") == pl and not w.get("downed") and w.get("deck") == null \
+		and (w as Node3D).global_position.distance_to(n.global_position) < STORM_HUNT_R
+
+
+## One of a storm's troops (or a hunt given up) made the camp's: pacing about it, fighting what comes near.
+static func _settle(npc: Node, cp: Vector3) -> void:
+	npc.set_meta("band", "")
+	npc.set_meta("band_mode", "camp")
+	npc.set_meta("band_goal", cp)
+	npc.set_meta("band_target", null)
+	npc.set_meta("band_lead", false)
+	npc.set("camp", cp)
+
+
+## Every 2 s: the storm troops still hunting you, with you down, gone off the world or far from their camp (and no
+## fight on), settle in their camp - it's theirs now (the named ones its recruits; People's records keep them).
+func _storm_settle() -> void:
+	var st := _st()
+	st["settle_t"] = float(st.get("settle_t", 0.0)) - get_process_delta_time()
+	if float(st["settle_t"]) > 0.0:
+		return
+	st["settle_t"] = 2.0
+	var c := _cosmos()
+	if c == null:
+		return
+	var w = c.get("walker")
+	for x in c.npcs:
+		if not is_instance_valid(x) or x.dead or not str(x.get_meta("band", "")).begins_with("storm:"):
+			continue
+		var cp: Vector3 = x.camp
+		var gone: bool = w == null or not is_instance_valid(w) or w.get("downed") or w.get("planet") != x.planet \
+			or (w as Node3D).global_position.distance_to(x.planet.to_global(cp)) > STORM_SETTLE_R
+		var fighting := str((x.get_meta("tac", {}) as Dictionary).get("mode", "idle")) != "idle"
+		if gone and not fighting:
+			_settle(x, cp)
 
 
 ## One ship a tick at most (the director's _process): the next of a camp's designs, once its worker has made it, set down
@@ -1073,6 +1625,8 @@ func _send_ship(pl: CosmosPlanet, key: String, pids: Array) -> void:
 	var lx := Transform3D(Basis.from_euler(Vector3(0, float(spot["yaw"]), 0)), lp + Vector3(0, sh.rest_height() + float(spot["h"]), 0))
 	sh.set_meta("camp_node", n)
 	sh.set_meta("camp_xf", lx)
+	if spot.has("pad"):
+		sh.set_meta("pad", int(spot["pad"]))   # (on a pad inside the camp: kept for it)
 	sh.set_meta("visitor", key)
 	sh.set_meta("cs", {"state": "in", "t": 0.0})
 	sh.global_transform = n.global_transform * lx
@@ -1082,6 +1636,9 @@ func _send_ship(pl: CosmosPlanet, key: String, pids: Array) -> void:
 ## Where a recruits' ship of half length `half` sets down: just outside the palisade, on land, its stern (the ramp) to the
 ## camp - camp-local {pos, yaw, h (the ground's height over the camp's)}; {} if the camp is ringed by sea.
 func _visitor_spot(pl: CosmosPlanet, n: Node3D, half: float) -> Dictionary:
+	var pad := _pad_spot(pl, n, half)   # (inside the camp, on a pad of its own, when one's free)
+	if not pad.is_empty():
+		return pad
 	var lay: Dictionary = n.get_meta("layout")
 	var rr := float(lay["radius"]) + half * 0.95 + 6.0
 	var h0 := pl.shape.height(n.transform.origin.normalized())
@@ -1138,6 +1695,8 @@ func _process(delta: float) -> void:
 	var dt: float = st["t"]
 	st["t"] = 0.0
 	_mourn()
+	_storm_tick()
+	_panic_tick()
 	for bid in st["bands"].keys():
 		_band(bid, st["bands"][bid], dt)
 

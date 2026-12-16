@@ -182,6 +182,29 @@ static func _reinforce(c: Dictionary, ids: Array) -> void:
 		ids.append(p["id"])
 
 
+## The counterattack's men (PirateDirector: a ship that fled comes back with others, and they storm the camp): up to `n`
+## new raiders of the camp `key` - its gaps filled (at least 3, the camp at most SIZE_MAX), free (the Sea Peoples send
+## them), flagged "arriving" (the director lands them down the ramps). Their ids; [] for none (a camp gone, or full).
+static func storm_recruits(key: String, n: int) -> Array:
+	var c: Dictionary = camps().get(key, {})
+	if c.is_empty() or float(c.get("abandoned", -1.0)) >= 0.0:
+		return []
+	var ids := members(key)
+	var k := mini(n, mini(maxi(int(c["size"]) - ids.size(), 3), SIZE_MAX - ids.size()))
+	if k <= 0:
+		return []
+	c["size"] = clampi(maxi(int(c["size"]), ids.size() + k), SIZE_MIN, SIZE_MAX)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([key, "storm", int(Galaxy.time)])
+	var out: Array = []
+	for i in k:
+		var p := _recruit(c, RAIDER, r, r.randf_range(19.0, 40.0))
+		p["arriving"] = Galaxy.time
+		People._log(p, "Came with the ships that stormed back to the camp on %s" % _where(c))
+		out.append(p["id"])
+	return out
+
+
 ## A new lord and crew for an abandoned camp, all arriving by ship.
 static func _resettle(c: Dictionary, r: RandomNumberGenerator) -> void:
 	c["abandoned"] = -1.0

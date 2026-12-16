@@ -51,7 +51,8 @@ func test_every_kind_builds() -> void:
 					var hf: Vector2 = sb[1]
 					check(gb.has_point(Vector3(c.x - hf.x, float(sb[2]) + 0.01, c.y - hf.y)) and gb.has_point(Vector3(c.x + hf.x, float(sb[3]) - 0.01, c.y + hf.y)),
 						"%s: a solid box lies inside the drawn piece %s" % [tag, sb])
-				check(bb.position.y > -0.9 and bb.position.y < 0.2, "%s: stands on the ground (y0 %.2f)" % [tag, bb.position.y])
+				var deep: float = float(load(LOOK).FOOT_DEEP) if kind in ["stakes", "gatepost"] else 0.0   # (the palisade's footings: sunk into the ground)
+				check(bb.position.y > -0.9 - deep and bb.position.y < 0.2, "%s: stands on the ground (y0 %.2f)" % [tag, bb.position.y])
 	check(MAT.number_of("pirate.wood") < 4096, "pirate.* ids are in the game's table")
 
 
@@ -82,3 +83,12 @@ func _dump(line: String) -> void:
 	var f := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
 	f.seek_end()
 	f.store_line(line)
+
+
+## The awnings are solid (the user walked through one on a slope): a stair of thin boxes down each, wide as the cloth.
+func test_awnings_are_solid() -> void:
+	var look: GDScript = load("res://scripts/world/looks/pirate_camp_look.gd")
+	var out: Dictionary = look.build(5, {"kind": "mast", "variant": 0})
+	var high := (out.get("solids", []) as Array).filter(func(sb: Array) -> bool:
+		return float(sb[2]) > 3.0 and float(sb[3]) - float(sb[2]) < 1.5 and (sb[1] as Vector2).x > 4.0)
+	check(high.size() >= 12, "the lord's building: thin wide boxes up under its awnings (%d)" % high.size())

@@ -85,7 +85,7 @@ const FOOT := {
 	"plasma_pistol": {"slot": "weapon", "class": "pistol", "name": "Plasma Pistol", "price": 640, "damage": 21.0, "interval": 0.32, "range": 380.0,
 		"type": "heat", "color": Color(1.0, 0.45, 0.18), "desc": "A heavy sidearm: searing plasma close in."},
 	"marksman_rifle": {"slot": "weapon", "class": "rifle", "name": "Marksman Rifle", "price": 1300, "damage": 56.0, "interval": 0.95, "range": 1150.0,
-		"type": "energy", "color": Color(0.7, 1.0, 0.55), "desc": "A long, scoped rifle: one hard shot at a time, the farthest reach."},
+		"type": "energy", "color": Color(0.7, 1.0, 0.55), "scope": 4.0, "desc": "A long, scoped rifle: one hard shot at a time, the farthest reach."},
 	"labrys": {"slot": "weapon", "class": "axe", "melee": true, "clip": "hook", "name": "Labrys", "price": 480, "damage": 36.0, "interval": 0.8,
 		"reach": 2.3, "arc": 150.0, "range": 2.3, "type": "kinetic", "color": Color(1.0, 0.75, 0.4),
 		"desc": "The double axe: a wide, heavy sweep that catches everyone in front of you."},

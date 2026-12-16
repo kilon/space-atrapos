@@ -20,6 +20,7 @@ const VARIANTS := {"tent": 3, "shack": 3, "crate": 5, "barrels": 2, "rock": 3, "
 	"loot": 2, "stakes": 2, "gatepost": 1, "gate": 1, "lamp_post": 2}
 const JOBS_AT_ONCE := 2
 const STAKE_LEN := 2.7                  # m: one palisade segment's length
+const FOOT_DEEP := 1.5                  # m the palisade's footings and posts go down into the ground (the far ground, drawn coarser, dips)
 const GATE_LEN := 3.0                   # m: a gate leaf's width as made (stretched to half its gap)
 const GATE_H := 2.7                     # m: its height
 const SELF := "res://scripts/world/looks/pirate_camp_look.gd"
@@ -767,7 +768,7 @@ static func _stair(a: Vector3, b: Vector3, w: float) -> void:
 
 ## A cloth awning slung from its high edge (centre a) to its low edge (centre b), `w` across (along `wd`): it sags along its
 ## slope and belly-wise, the low edge ragged, rags and a fringe hanging from it.
-static func _awning(rng: RandomNumberGenerator, a: Vector3, b: Vector3, wd: Vector3, w: float, sag: float, belly := 0.18) -> void:
+static func _awning(rng: RandomNumberGenerator, a: Vector3, b: Vector3, wd: Vector3, w: float, sag: float, belly := 0.18, sol: Variant = null) -> void:
 	var rows := 6
 	var cols := 6
 	var secs := []
@@ -791,6 +792,19 @@ static func _awning(rng: RandomNumberGenerator, a: Vector3, b: Vector3, wd: Vect
 		top.append_array(bot)
 		secs.append(top)
 	K.loft("awning", secs, {"mats": _m([CANR]), "level": 0, "caps": "quad"})
+	if sol is Array:   # (solid: a thin flat box a row of the cloth - a stair of them down its slope, each step under a
+		               #  walker's STEP, so it's a sloped roof you bump into and can stand on, never walked through)
+		for i in rows:
+			var c0 := a.lerp(b, float(i) / rows) + Vector3.DOWN * sag * 4.0 * (float(i) / rows) * (1.0 - float(i) / rows)
+			var c1 := a.lerp(b, float(i + 1) / rows) + Vector3.DOWN * sag * 4.0 * (float(i + 1) / rows) * (1.0 - float(i + 1) / rows)
+			var lo := Vector2(INF, INF)
+			var hi := Vector2(-INF, -INF)
+			for q: Vector3 in [c0 - wd * w * 0.5, c0 + wd * w * 0.5, c1 - wd * w * 0.5, c1 + wd * w * 0.5]:
+				lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.z))
+				hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.z))
+			var y1 := maxf(c0.y, c1.y) + th
+			var y0 := minf(minf(c0.y, c1.y) - belly, y1 - 0.15)
+			sol.append([(lo + hi) * 0.5, (hi - lo) * 0.5, y0, y1])
 	# the rags: strips hanging from the low edge
 	var low := b + Vector3.DOWN * sag * 0.0
 	var dir := (b - a)
@@ -954,8 +968,8 @@ static func _stakes(rng: RandomNumberGenerator, len: float, v: int) -> Vector3:
 	var x1 := len * 0.5
 	var xm := (x0 + x1) * 0.5
 	var fh := 0.9
-	# the footing and its red stripes
-	K.box("footing", Vector3(len, fh, 0.56), Transform3D(Basis(), Vector3(xm, fh * 0.5, 0)), {"mats": _m([CONC]), "level": 0})
+	# the footing and its red stripes (sunk FOOT_DEEP into the ground: no gap under it where the ground's drawn lower)
+	K.box("footing", Vector3(len, fh + FOOT_DEEP, 0.56), Transform3D(Basis(), Vector3(xm, (fh - FOOT_DEEP) * 0.5, 0)), {"mats": _m([CONC]), "level": 0})
 	for sz in [-1.0, 1.0]:
 		K.box("stripes", Vector3(len - 0.8, 0.56, 0.03), Transform3D(Basis(), Vector3(xm + 0.2, 0.48, sz * 0.285)), {"mats": _m([CONCR]), "level": 0})
 	K.box("cap", Vector3(len, 0.08, 0.62), Transform3D(Basis(), Vector3(xm, fh + 0.02, 0)), {"mats": _m([STEELR]), "level": 0})
@@ -970,7 +984,7 @@ static func _stakes(rng: RandomNumberGenerator, len: float, v: int) -> Vector3:
 		K.box("stud", Vector3(0.1, top - fh - 0.1, 0.15), Transform3D(Basis(), Vector3(x, (top + fh) * 0.5, 0)), {"mats": _m([GUN]), "level": 0})
 	pipe(Vector3(x0 + 0.5, 1.4, 0.1), Vector3(x1 - 0.3, 1.1, 0.1), 0.015, CHAR)   # (a cable drooping across the mesh)
 	# the post at the -x end: a stepped concrete base, the steel shaft, the head
-	K.box("post_base", Vector3(0.62, 0.55, 0.74), Transform3D(Basis(), Vector3(x0, 0.28, 0)), {"mats": _m([CONC]), "level": 0})
+	K.box("post_base", Vector3(0.62, 0.55 + FOOT_DEEP, 0.74), Transform3D(Basis(), Vector3(x0, (0.55 - FOOT_DEEP) * 0.5, 0)), {"mats": _m([CONC]), "level": 0})
 	K.box("post_base2", Vector3(0.46, 0.5, 0.6), Transform3D(Basis(), Vector3(x0, 0.8, 0)), {"mats": _m([CONC]), "level": 0})
 	K.box("post_dial", Vector3(0.1, 0.2, 0.02), Transform3D(Basis(), Vector3(x0, 0.52, 0.38)), {"mats": _m([BEAM]), "level": 0})
 	K.box("shaft", Vector3(0.34, 1.6, 0.44), Transform3D(Basis(), Vector3(x0, 1.55, 0)), {"mats": _m([STEELR]), "level": 0})
@@ -1042,7 +1056,7 @@ static func _gate(rng: RandomNumberGenerator) -> Vector3:
 ## with big amber windows, an antenna spike and a smaller mast. +z faces out of the camp.
 static func _gatepost(rng: RandomNumberGenerator) -> Vector3:
 	var H := 4.0
-	K.box("foot", Vector3(0.9, 0.5, 0.9), Transform3D(Basis(), Vector3(0, 0.25, 0)), {"mats": _m([CONC]), "level": 0})
+	K.box("foot", Vector3(0.9, 0.5 + FOOT_DEEP, 0.9), Transform3D(Basis(), Vector3(0, (0.5 - FOOT_DEEP) * 0.5, 0)), {"mats": _m([CONC]), "level": 0})
 	K.box("foot2", Vector3(0.7, 0.8, 0.7), Transform3D(Basis(), Vector3(0, 0.9, 0)), {"mats": _m([CONC]), "level": 0})
 	for sz in [-1.0, 1.0]:
 		K.box("foot_stripes", Vector3(0.6, 0.5, 0.02), Transform3D(Basis(), Vector3(0, 0.25, sz * 0.455)), {"mats": _m([CONCR]), "level": 0})
@@ -1490,11 +1504,11 @@ static func _mast(rng: RandomNumberGenerator, sol: Array) -> Vector3:
 			_sb(sol, "tall_post", Vector3(s * (xc + 0.5), 4.2, zz), Vector3(0.3, 8.4, 0.3), STEELR)
 			pipe(Vector3(s * (xc + 0.5), 8.3, zz), Vector3(s * (xc + 3.5), 0.0, zz + (1.2 if zz > 0.0 else -1.2)), 0.02, ROPE)
 		_pennant(rng, Vector3(s * (xc + 0.5), 8.4, -6.0), 2.4, Vector3.RIGHT if s < 0.0 else Vector3.LEFT)
-		_awning(rng, Vector3(s * 7.3, 11.0, 0.0), Vector3(s * (xc + 0.5), 7.6, 0.0), Vector3(0, 0, 1), 13.0, 1.3, 0.6)
+		_awning(rng, Vector3(s * 7.3, 11.0, 0.0), Vector3(s * (xc + 0.5), 7.6, 0.0), Vector3(0, 0, 1), 13.0, 1.3, 0.6, sol)
 		for k in 5:
 			var px: float = s * (8.5 + k * 3.7)
 			_sb(sol, "awn_post", Vector3(px, 1.9, 6.0), Vector3(0.2, 3.8, 0.2), STEELR)
-		_awning(rng, Vector3(s * 15.6, 4.8, 1.6), Vector3(s * 15.6, 3.7, 6.1), Vector3.RIGHT, 16.4, 0.35, 0.28)
+		_awning(rng, Vector3(s * 15.6, 4.8, 1.6), Vector3(s * 15.6, 3.7, 6.1), Vector3.RIGHT, 16.4, 0.35, 0.28, sol)
 		pipe(Vector3(s * 7.4, 3.8, 6.0), Vector3(s * 23.0, 3.8, 6.0), 0.05)
 		# crates along the wing fronts, against the stalls' counters (the walk line z ~ 4 stays clear)
 		_crate_s(sol, Vector3(s * 9.0, 0.0, 2.8), Vector3(1.6, 1.1, 1.1))
@@ -1587,7 +1601,7 @@ static func _shack(rng: RandomNumberGenerator, sol: Array, rr: float, v: int) ->
 		for k in 5:
 			var px: float = -hw + 1.8 + k * (W - 3.6) / 4.0
 			_sb(sol, "awn_post", Vector3(px, 1.7, zf + 3.6), Vector3(0.18, 3.4, 0.18), STEELR)
-		_awning(rng, Vector3(0, yr - 0.5, zf + 2.0), Vector3(0, 3.1, zf + 3.7), Vector3.RIGHT, W + 0.6, 0.4, 0.32)
+		_awning(rng, Vector3(0, yr - 0.5, zf + 2.0), Vector3(0, 3.1, zf + 3.7), Vector3.RIGHT, W + 0.6, 0.4, 0.32, sol)
 		for sd in [-1.0, 1.0]:
 			var sf: float = sd
 			_pennant(rng, Vector3(sf * (hw + 0.1), yr + 0.06, zb - 0.3), 2.2, Vector3.RIGHT if sf < 0.0 else Vector3.LEFT)
@@ -1613,7 +1627,7 @@ static func _lean_to(rng: RandomNumberGenerator, sol: Array, v: int) -> Vector3:
 	_wall_z(sol, hw + 0.05, -3.4, 1.0, 0.2, 3.4, [])
 	_light(sol, Vector3(-2.5, 3.2, -1.2), 2.2, 11.0)
 	_light(sol, Vector3(2.5, 3.2, -1.2), 2.2, 11.0)
-	_awning(rng, Vector3(0, 3.1, 2.4), Vector3(0, 2.6, 4.6), Vector3.RIGHT, W * 0.8, 0.25, 0.2)
+	_awning(rng, Vector3(0, 3.1, 2.4), Vector3(0, 2.6, 4.6), Vector3.RIGHT, W * 0.8, 0.25, 0.2, sol)
 	for si in 2:
 		var s: float = -1.0 if si == 0 else 1.0
 		_sb(sol, "awn_post", Vector3(s * hw * 0.8, 1.3, 4.5), Vector3(0.16, 2.6, 0.16), STEELR)

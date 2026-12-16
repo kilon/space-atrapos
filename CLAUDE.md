@@ -28,6 +28,15 @@ memory.total --format=csv,noheader`, `free -g`, `uptime`, `pgrep -af -i "rivals|
   (every brief repeats this rule), no second game world loaded when a check can be made another way.
 - This outranks every other instruction here (publish targets, optimise, speed): a slower task, never a frozen PC.
 
+## Godot's features first (a rule - always)
+
+Since 2026-12-16 (the user: "use godot features as much as possible as long as is performance friendly, otherwise implement
+own solutions"): before writing a system of our own, use what Godot has (physics / Jolt queries and shapes, navigation,
+animation, particles, LOD, occlusion, UI controls, resource loading...) when it's performance-friendly here - spherical
+planets, the floating origin, procedural content built on workers, live reload, the frame-rate bar. Write our own only
+where Godot's would be slower, heavier to build or load, or can't fit (e.g. the procedural ground's collision) - and say
+why in a comment. Moving an existing custom system onto a Godot feature: ask before a big rewrite.
+
 ## Claude's memory and settings: in the game folder (synced to every machine)
 
 Since 2026-12-06 (the user: "make sure windows has full access to all the rules and configurations i made with

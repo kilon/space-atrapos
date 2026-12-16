@@ -46,7 +46,7 @@ static func eval(src: String) -> Dictionary:
 ## The REPL's snippet as the body of its run(): each top-level `var x := e` becomes `__env["x"] = e` (the workspace),
 ## every use of a workspace name reads __env, and the last top-level statement, an expression, is returned. Same lines.
 static func workspace_code(src: String) -> String:
-	src = src.replace("\r\n", "\n")
+	src = close_brackets(src.replace("\r\n", "\n"))
 	var toks := tokens(src)
 	var names := {}
 	for k in env:
@@ -104,6 +104,45 @@ static func workspace_code(src: String) -> String:
 		else:
 			var e: int = int(toks[k - 1]["end"])
 			edits.append([int(t["at"]), e, target + " = null"])
+	var cuts := shortcuts()
+	var own := declared(toks)
+	# a statement that is only a function's name (collisions, Game.collisions, Ship.Repair): called - () put after it
+	for s: int in starts:
+		var k := s
+		var chain: Array = []
+		while k < toks.size():
+			var u: Dictionary = toks[k]
+			if u["t"] == "nl" or u["t"] == "cm" or (u["t"] == "op" and u["v"] == ";"):
+				break
+			chain.append(u)
+			k += 1
+		if chain.size() % 2 == 0 or chain.is_empty():
+			continue
+		var parts: Array = []
+		var ok := true
+		for ci in chain.size():
+			var u: Dictionary = chain[ci]
+			if ci % 2 == 0 and u["t"] == "n":
+				parts.append(str(u["v"]))
+			elif ci % 2 == 1 and u["t"] == "op" and u["v"] == ".":
+				pass
+			else:
+				ok = false
+				break
+		if ok and not names.has(parts[0]) and _callable_chain(parts, cuts):
+			var last: Dictionary = chain[-1]
+			edits.append([int(last["end"]), int(last["end"]), "()"])
+	# a bare name of Game's (credits(), Player) or of one of its objects (Hull, Repair()): Game.(Object.) put before it
+	for i in toks.size():
+		var t: Dictionary = toks[i]
+		var nm := str(t["v"])
+		if t["t"] != "n" or not cuts.has(nm) or names.has(nm) or own.has(nm):
+			continue
+		if i > 0 and ((toks[i - 1]["t"] == "op" and toks[i - 1]["v"] == ".") or (toks[i - 1]["t"] == "n" and toks[i - 1]["v"] in ["var", "const", "for", "func", "signal", "class", "enum"])):
+			continue
+		if i + 1 < toks.size() and toks[i + 1]["t"] == "op" and toks[i + 1]["v"] == ":":
+			continue   # (a dictionary's key: {Hull: 1})
+		edits.append([int(t["at"]), int(t["end"]), str(cuts[nm][0]) + nm])
 	# every use of a workspace name
 	for i in toks.size():
 		var t: Dictionary = toks[i]
@@ -140,6 +179,130 @@ static func workspace_code(src: String) -> String:
 	for e in edits:
 		out = out.substr(0, int(e[0])) + str(e[2]) + out.substr(int(e[1]))
 	return out
+
+
+## The console's shortcuts, name -> [what goes before it, a function]: every function and object of Game ("credits" ->
+## "Game.") and the members of Game's objects that only one of them has ("Hull" -> "Game.Ship.", "Give" -> "Game.Player."). A name
+## the engine has (a class, a singleton, an autoload) or GDScript has is left out: that one stays its own.
+const SHORT_OBJECTS := ["Player", "Ship", "Planet", "Universe", "Missions", "NPCs", "Ships", "Planets"]
+const SHORT_CLASS := {"Player": "player", "Ship": "ship", "Planet": "planet", "Universe": "galaxy", "Missions": "missions",
+	"NPCs": "npcs", "Ships": "ships", "Planets": "planets"}
+const GD_NAMES := ["var", "const", "func", "if", "elif", "else", "for", "while", "match", "return", "pass", "break",
+	"continue", "await", "and", "or", "not", "in", "is", "as", "true", "false", "null", "self", "super", "load",
+	"preload", "print", "range", "len", "str", "int", "float", "bool", "signal", "class", "enum", "static", "extends",
+	"assert", "breakpoint", "when", "type_exists", "typeof", "is_instance_valid", "print_debug", "push_error",
+	"push_warning", "char", "convert", "inst_to_dict", "dict_to_inst", "get_stack", "print_stack", "weakref", "range",
+	"min", "max", "clamp", "abs", "sign", "floor", "ceil", "round", "sqrt", "pow", "sin", "cos", "lerp", "randf", "randi",
+	"seed", "hash", "Color", "INF", "NAN", "PI", "TAU"]
+
+
+static func shortcuts() -> Dictionary:
+	var gs: GDScript = load("res://scripts/proteas/pt_game.gd")
+	var out := {}
+	for m: Dictionary in gs.get_script_method_list():
+		var n := str(m["name"])
+		if not n.begins_with("_"):
+			out[n] = ["Game.", true]
+	for k in gs.get_script_constant_map().get("OBJECTS", {}):
+		out[str(k)] = ["Game.", false]
+	var seen := {}   # (a member's name -> its object; "" when two have it)
+	for o: String in SHORT_OBJECTS:
+		var api := _api_names(str(SHORT_CLASS[o]))
+		for n: String in api:
+			seen[n] = [o if not seen.has(n) or seen[n][0] == o else "", api[n]]
+	for n: String in seen:
+		if seen[n][0] != "" and not out.has(n):
+			out[n] = ["Game.%s." % seen[n][0], seen[n][1]]
+	var tree := Engine.get_main_loop() as SceneTree
+	var globals := {}
+	for g: Dictionary in ProjectSettings.get_global_class_list():
+		globals[str(g["class"])] = true
+	for n: String in out.keys():
+		if n in GD_NAMES or ClassDB.class_exists(n) or Engine.has_singleton(n) or globals.has(n) \
+				or (tree != null and tree.root.has_node(NodePath(n))):
+			out.erase(n)
+	return out
+
+
+## Whether `parts` (a.b.c) names a function of Game's API: Game.f, Game.Object.Method, or the same without the
+## Game. / Object. a shortcut lets you drop.
+static func _callable_chain(parts: Array, cuts: Dictionary) -> bool:
+	if parts.size() == 1:
+		return cuts.has(parts[0]) and bool(cuts[parts[0]][1])
+	if parts[0] != "Game":
+		if not (cuts.has(parts[0]) and str(cuts[parts[0]][0]) == "Game."):
+			return false
+		parts = ["Game"] + parts
+	var gs: GDScript = load("res://scripts/proteas/pt_game.gd")
+	if parts.size() == 2:
+		return gs.get_script_method_list().any(func(m): return str(m["name"]) == parts[1])
+	if parts.size() == 3 and SHORT_CLASS.has(parts[1]):
+		return bool(_api_names(str(SHORT_CLASS[parts[1]])).get(parts[2], false))
+	return false
+
+
+## An API class's members (api/<cls>.gd), name -> a method: its PascalCase properties and methods (the API's style -
+## helpers are lower case or _).
+static func _api_names(cls: String) -> Dictionary:
+	var cs: GDScript = load("res://scripts/proteas/api/" + cls + ".gd")
+	var out := {}
+	for p: Dictionary in cs.get_script_property_list():
+		var n := str(p["name"])
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and n != "" and n[0] >= "A" and n[0] <= "Z":
+			out[n] = false
+	for m: Dictionary in cs.get_script_method_list():
+		var n := str(m["name"])
+		if n != "" and n[0] >= "A" and n[0] <= "Z":
+			out[n] = true
+	return out
+
+
+## Brackets left open at the end closed, in order (`collisions(` -> `collisions()`, `say("hi"` -> `say("hi")`).
+static func close_brackets(src: String) -> String:
+	var open: Array = []
+	for t: Dictionary in tokens(src):
+		if t["t"] != "op":
+			continue
+		if t["v"] in ["(", "[", "{"]:
+			open.append(t["v"])
+		elif t["v"] in [")", "]", "}"] and not open.is_empty():
+			open.pop_back()
+	var close := {"(": ")", "[": "]", "{": "}"}
+	while not open.is_empty():
+		src += close[open.pop_back()]
+	return src
+
+
+## The names a snippet makes its own: after var / const / for / func / signal / class / enum, and a func's (or a
+## lambda's) parameters - a shortcut never stands for them.
+static func declared(toks: Array) -> Dictionary:
+	var own := {}
+	for i in toks.size():
+		var t: Dictionary = toks[i]
+		if t["t"] != "n" or not t["v"] in ["var", "const", "for", "func", "signal", "class", "enum"]:
+			continue
+		if i + 1 < toks.size() and toks[i + 1]["t"] == "n":
+			own[str(toks[i + 1]["v"])] = true
+		if t["v"] != "func":
+			continue
+		var k := i + 1
+		while k < toks.size() and not (toks[k]["t"] == "op" and toks[k]["v"] == "("):
+			if toks[k]["t"] == "nl":
+				break
+			k += 1
+		var d := 0
+		while k < toks.size():
+			var u: Dictionary = toks[k]
+			if u["t"] == "op" and u["v"] in ["(", "[", "{"]:
+				d += 1
+			elif u["t"] == "op" and u["v"] in [")", "]", "}"]:
+				d -= 1
+				if d == 0:
+					break
+			elif d == 1 and u["t"] == "n" and toks[k - 1]["t"] == "op" and toks[k - 1]["v"] in ["(", ","]:
+				own[str(u["v"])] = true
+			k += 1
+	return own
 
 
 ## GDScript's tokens, enough to read statements: {t (n name, num, str, op, cm comment, nl), v, at, end (offsets), col

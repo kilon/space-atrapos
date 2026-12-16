@@ -622,6 +622,12 @@ func _draw_foot(vs: Vector2, c: Vector2) -> void:
 		for i in 6:
 			var m := 30.0 + i * 22.0
 			draw_rect(Rect2(Vector2.ZERO, vs).grow(-m), Color(1, 0.1, 0.05, k * (1.0 - i / 6.0) * 0.35), false, 22.0)
+	var wk: Node = cosmos.walker if cosmos else null
+	if wk and Time.get_ticks_msec() / 1000.0 < float(wk.get_meta("shock_until", 0.0)):   # (electrocuted: the edge flickers blue)
+		var kb := randf_range(0.4, 1.0)
+		for i in 5:
+			var m2 := 20.0 + i * 26.0
+			draw_rect(Rect2(Vector2.ZERO, vs).grow(-m2), Color(0.35, 0.7, 1.0, kb * (1.0 - i / 5.0) * 0.4), false, 18.0)
 	if note != "":
 		var nw := _font.get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 		_text(Vector2(c.x - nw * 0.5, 150), note, 26, WARN)

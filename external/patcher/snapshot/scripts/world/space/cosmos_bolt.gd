@@ -46,6 +46,10 @@ static func fire(c: Node, from: Vector3, dir: Vector3, who: String, dmg: float, 
 		b.tint = col
 	c.world.add_child(b)
 	b.global_position = from
+	var w = c.get("walker")
+	if who == "player" and not in_space and w != null and is_instance_valid(w) and w.get("planet") != null:   # (heard: your gunshot on your world - where and when, planet-local - pirate_director's ships)
+		var pl: Node3D = w.get("planet")
+		c.set_meta("gunfire", [pl.get_instance_id(), pl.to_local(from), Time.get_ticks_msec()])
 	return b
 
 

@@ -17,6 +17,7 @@ var _at := -1   # (walking the history: -1 not)
 
 
 func _ready() -> void:
+	load_history()
 	name = "ProteasConsole"
 	set_meta("no_tip", true)   # (no tooltips anywhere in the console)
 	size_flags_vertical = SIZE_EXPAND_FILL
@@ -84,6 +85,9 @@ func _key(e: InputEvent) -> void:
 	if k == null or not k.pressed:
 		return
 	_ensure_completion()
+	if completing() and k.keycode in [KEY_UP, KEY_DOWN] and not _pager().get_meta("browsing", false):
+		_pager().hide()   # (the list opened by itself as you typed: the arrows are the history's, the fish shell's way -
+		                  #  only a list opened with Tab takes them)
 	if completing() and _pager_key(k):
 		accept_event()
 		return
@@ -292,6 +296,7 @@ func _tab() -> void:
 		_put(common, pre.length())   # (what they share - in their case: "ga" -> "Ga")
 	else:
 		_complete()
+		_pager().set_meta("browsing", true)   # (opened with Tab: the arrows walk it)
 
 
 func _before_caret() -> String:
@@ -318,7 +323,7 @@ func _walk(dir: int) -> void:
 	var cur := _in.text
 	while i >= 0 and i < history.size():
 		var h := str(history[i])
-		if h.contains(find) and h != cur:
+		if (find == "" or h.contains(find)) and h != cur and history.rfind(h) == i:   # (nothing typed: every line - "".contains is false)   # (each line once: its newest place)
 			_at = i
 			_set_text(h)
 			return
@@ -334,6 +339,8 @@ func _complete() -> void:
 	var o: Dictionary = load(COMPLETE).options(_before_caret())
 	var p := _pager()
 	var was := p.get_item_text(p.get_selected_items()[0]) if p.visible and not p.get_selected_items().is_empty() else ""
+	if not p.visible:
+		p.set_meta("browsing", false)   # (newly opened: by typing, till Tab says otherwise)
 	p.clear()
 	for it in o["items"]:
 		var n := str(it[0])
@@ -409,6 +416,7 @@ func _pager_key(k: InputEventKey) -> bool:
 	var go := 0
 	match k.keycode:
 		KEY_TAB:
+			p.set_meta("browsing", true)
 			if not k.shift_pressed:
 				_pick(at)   # (Tab completes: the name chosen, written in its own case)
 				return true
@@ -470,7 +478,7 @@ static func _esc(t: String) -> String:
 
 
 func run(code: String) -> void:
-	history.append(code)
+	remember(code)
 	say("[color=#ffb060]> [/color]" + _esc(code.replace("\n", "\n  ")))
 	var game: GDScript = load("res://scripts/proteas/pt_game.gd")
 	game.set("out", _shown)
@@ -489,3 +497,46 @@ static func _show(v: Variant) -> String:
 		return "\"" + v + "\""
 	var t := str(v)
 	return t.substr(0, 2000) + ("…" if t.length() > 2000 else "")
+
+
+# --- The history kept between sessions (the fish shell's way: a file, each line once - a repeat moves to the newest).
+# One JSON string a line (an entry may hold several lines). ------------------------------------------------------------
+const HISTORY_FILE := "user://proteas_history.txt"
+const HISTORY_MAX := 1000
+
+
+## The file's lines put before this session's (once a run - an Engine meta, so a live reload doesn't read it again).
+static func load_history() -> void:
+	if Engine.has_meta("proteas_history_read"):
+		return
+	Engine.set_meta("proteas_history_read", true)
+	var f := FileAccess.open(HISTORY_FILE, FileAccess.READ)
+	if f == null:
+		return
+	var old: Array = []
+	while not f.eof_reached():
+		var l := f.get_line()
+		if l == "":
+			continue
+		var v: Variant = JSON.parse_string(l)
+		if v is String and v != "":
+			old.erase(v)
+			old.append(v)
+	for h in history:
+		old.erase(h)
+		old.append(h)
+	history.assign(old.slice(maxi(0, old.size() - HISTORY_MAX)))
+
+
+## A line run: the newest in the history (an earlier copy dropped) and in the file.
+static func remember(code: String) -> void:
+	load_history()
+	history.erase(code)
+	history.append(code)
+	if history.size() > HISTORY_MAX:
+		history.assign(history.slice(history.size() - HISTORY_MAX))
+	var f := FileAccess.open(HISTORY_FILE, FileAccess.WRITE)
+	if f == null:
+		return
+	for h in history:
+		f.store_line(JSON.stringify(h))

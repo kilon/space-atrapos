@@ -1755,6 +1755,54 @@ func gun_ko(aim: Dictionary) -> Array:
 	return K(keys)
 
 
+## The rifle held down in the right hand alone (a throw, a shock): the muzzle at the ground ahead.
+const ONE_HAND := ["c", Vector3(-0.30, 0.10, -0.66), Vector3(0.10, 0.42, -1.0), Vector3(0.0, 1.0, 0.4), "right"]
+
+
+## A grenade lobbed overhand with the left hand, the rifle let down into the right: the left hand takes it from the belt,
+## the chest coils (left shoulder back, the weight on the back foot, the arm cocked behind the head), then the step in
+## and the whip of the arm up and over - let go high in front ("release" frame 13) - the follow-through, the aim again.
+func gun_throw(aim: Dictionary) -> Array:
+	var take := P(aim, {"gun": ONE_HAND, "pyaw": -8.0, "twist": 4.0, "lean": 6.0,
+			"handL": ["c", Vector3(0.20, 0.08, -0.62)], "elbowL": Vector3(0.8, -0.6, -0.2), "gripL": 0.9})
+	var wind := P(take, {"pelvis": Vector3(0.02, -0.08, -0.10), "pyaw": 26.0, "twist": 22.0, "lean": -8.0, "hpitch": -6.0,
+			"footL": ["w", Vector3(0.12, 0.10, 0)], "fyawL": 10.0, "footR": ["w", Vector3(-0.15, -0.20, 0)], "fyawR": 30.0,
+			"handL": ["w", Vector3(0.34, -0.36, 1.62)], "elbowL": Vector3(1.0, -0.4, 0.2), "wristL": -40.0, "gripL": 0.9})
+	var throw_ := P(take, {"pelvis": Vector3(0.0, 0.14, -0.12), "pyaw": -18.0, "twist": -16.0, "lean": 16.0, "hpitch": 4.0,
+			"footL": ["w", Vector3(0.12, 0.40, 0)], "fyawL": -6.0, "footR": ["w", Vector3(-0.15, -0.22, 0.03)], "fpitchR": 26.0, "fyawR": 26.0,
+			"handL": ["w", Vector3(0.10, 0.62, 1.66)], "elbowL": Vector3(1.0, -0.5, -0.2), "wristL": 30.0, "gripL": 0.0})
+	var follow := P(throw_, {"pelvis": Vector3(0.0, 0.16, -0.16), "lean": 22.0,
+			"handL": ["w", Vector3(-0.08, 0.52, 0.98)], "elbowL": Vector3(1.0, -0.6, 0.0), "wristL": 10.0})
+	return K([[0, aim], [5, take, "io"], [10, wind, "o"], [12, wind], [13, throw_, "i"], [16, follow, "o"], [28, aim, "io"]])
+
+
+## Electrocuted: knees buckling, the arms flung out and rigid, fingers splayed, the head and chest jerking - a fast,
+## uneven tremble (a loop of short jolts). `gun`: the rifle kept clenched in the right hand.
+func shocked(base: Dictionary, gun: Variant = null) -> Array:
+	var keys := []
+	var n := 10
+	for i in n + 1:
+		var a := float(i % n)
+		var j1 := sin(a * 2.7) * 0.5 + sin(a * 5.3) * 0.5
+		var j2 := cos(a * 3.9) * 0.6 + sin(a * 1.7) * 0.4
+		var p := {"pelvis": Vector3(0.0, -0.03, -0.10 + 0.02 * j2), "lean": 10.0 + 7.0 * j1, "twist": 6.0 * j2, "hpitch": -12.0 + 10.0 * j2,
+			"htilt": 9.0 * j1, "pyaw": 4.0 * j1,
+			"footL": ["w", Vector3(0.17, 0.04, 0)], "fyawL": 18.0, "footR": ["w", Vector3(-0.17, -0.04, 0)], "fyawR": 18.0,
+			"kneeL": Vector3(0.6, 1.0, 0.0), "kneeR": Vector3(-0.6, 1.0, 0.0),
+			"handL": ["c", Vector3(0.52 + 0.04 * j2, 0.18 + 0.05 * j1, -0.22 + 0.06 * j1)], "elbowL": Vector3(1.0, -0.2, -0.4),
+			"wristL": 30.0 * j2, "gripL": 0.0 if i % 2 == 0 else 0.35}
+		if gun != null:
+			p["gun"] = gun
+			p["gripR"] = 1.0
+		else:
+			p["handR"] = ["c", Vector3(-0.52 - 0.04 * j1, 0.16 + 0.05 * j2, -0.24 + 0.06 * j2)]
+			p["elbowR"] = Vector3(-1.0, -0.2, -0.4)
+			p["wristR"] = 30.0 * j1
+			p["gripR"] = 0.35 if i % 2 == 0 else 0.0
+		keys.append([i * 2, P(base, p), "l"])
+	return K(keys)
+
+
 func gun_clips(skin: String) -> Dictionary:
 	var g: Dictionary = GUNS.get(skin, GUNS["automaton"])
 	var idle := full(g["idle"])
@@ -1784,6 +1832,8 @@ func gun_clips(skin: String) -> Dictionary:
 		"gun_kick": {"poses": gun_kick(aim), "gun": true, "marks": {"hit": 6}},
 		"gun_hit": {"poses": gun_hit(aim), "gun": true},
 		"gun_ko": {"poses": gun_ko(aim), "gun": true},
+		"gun_throw": {"poses": gun_throw(aim), "gun": true, "marks": {"release": 13}},
+		"gun_shocked": {"poses": shocked(idle, ONE_HAND), "loop": true, "gun": true},
 		"raise": {"poses": K([[0, idle], [6, aim, "o"]]), "gun": true},
 		"fire": {"poses": K([[0, aim], [1, rec, "l"], [2, rec], [5, aim, "o"]]), "gun": true, "marks": {"hit": 0}},
 	}
@@ -1817,6 +1867,7 @@ func clips(skin := "automaton") -> Dictionary:
 		"hit": {"poses": hit_()},
 		"block": {"poses": block()},
 		"ko": {"poses": ko()},
+		"shocked": {"poses": shocked(idle_base), "loop": true},
 		"sit": {"poses": seated(on_seat(SIT, skin), 90), "loop": true},
 		"stool": {"poses": seated(on_seat(STOOL, skin), 90), "loop": true},
 		"carry": {"poses": carry(30), "loop": true},

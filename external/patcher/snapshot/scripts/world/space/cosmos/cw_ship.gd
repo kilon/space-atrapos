@@ -404,14 +404,10 @@ func walker_bumps(w: CosmosWalker) -> void:
 				w.velocity -= u * w.velocity.dot(u)
 		w.global_position = w.planet.to_global(lw)
 	var local := w.planet.to_local(w.global_position)
-	for rk in w.planet.rocks_near(local, 3.0, "walker"):   # (its last answer while fresh)
-		var c: Vector3 = rk[0]
-		var d := local - c
-		var flat := d - ul * d.dot(ul)
-		var need: float = rk[1] + CosmosWalker.BODY_R
-		# (low ones you step over; tall ones block)
-		if float(rk[2]) > 0.5 and flat.length() < need and d.dot(ul) < float(rk[2]) and flat.length() > 0.001:
-			w.global_position += w.planet.dir_world(flat.normalized() * (need - flat.length()))
+	var col = load("res://scripts/world/collide/collide.gd").of(w.planet)   # (the hybrid: boulders, trunks, a camp's parts - Jolt bodies, one native query)
+	var mv: Vector3 = col.push(local, CosmosWalker.BODY_R)
+	if mv != Vector3.ZERO:
+		w.global_position = w.planet.to_global(local + mv)
 	var held := w.global_position - held_at
 	w.note_wall(held - u * held.dot(u))
 	if underwater and (w.swimming or w.diving):   # (the sea floor's boulders and corals: solid to a diver)

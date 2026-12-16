@@ -1,32 +1,16 @@
 {
- "command": "publish",
- "start": 1797371422.6935093,
+ "command": "publish change",
+ "start": 1797422418.1035662,
  "phases": [
   {
-   "name": "tests: whole suite",
-   "start": 1797371422.7148464,
-   "end": 1797373836.3885474,
+   "name": "draft",
+   "start": 1797422421.1102731,
+   "end": 1797422428.2087607,
    "notes": []
   },
   {
-   "name": "fix: exit crash + failures",
-   "start": 1797373836.3885474,
-   "end": 1797381323.5338042,
-   "notes": [
-    "exit hang/crash (owed fix #1) found and fixed: ~75 min"
-   ]
-  },
-  {
-   "name": "frame rate",
-   "start": 1797381323.5338042,
-   "end": 1797384516.5724063,
-   "notes": [
-    "frame rate: camp regression traced with --timed - pirate_empire.members scanned all People every 2 Hz tick (~26 ms), push over all camp boxes; tour waits for the camp's dressing"
-   ]
-  },
-  {
-   "name": "publish change",
-   "start": 1797384516.5724063,
+   "name": "publish",
+   "start": 1797422428.2087607,
    "end": null,
    "notes": []
   }

@@ -347,7 +347,8 @@ func test_camp_ship_landed_and_bands_driven() -> void:
 		hmin = minf(hmin, hh)
 		hmax = maxf(hmax, hh)
 	check_eq(bad, 0, "no plant grows within the camp's radius (cleared)")
-	check(hmax - hmin < 0.6, "the ground under the camp is level (spread %.2f m)" % (hmax - hmin))
+	var bow := rad * rad / (2.0 * pl.radius)   # (a plane, not the sphere: its edge stands this much higher - level all the same)
+	check(hmax - hmin < 0.6 + bow, "the ground under the camp is level (spread %.2f m, the plane's bow %.2f)" % [hmax - hmin, bow])
 	var pirates: Array = c.npcs.filter(func(n): return is_instance_valid(n) and n.has_meta("person"))
 	check(pirates.size() >= 5, "its people are out (%d)" % pirates.size())
 	var banded := 0
@@ -447,6 +448,25 @@ func test_camp_ship_landed_and_bands_driven() -> void:
 				dir.fly(ship, 1.0)
 			check(ship.global_position.distance_to(rest) < 0.5 and ship.visible, "on its own spot again")
 			check(ship._gear_k > 0.99 and ship._ramp_k > 0.99, "legs out, ramp down again")
+	# --- What stands in the camp stands on its ground - at its edge too (the camp's level frame against the round world)
+	if node:
+		var h0n := pl.shape.height(node.position.normalized())
+		for lp: Vector3 in [Vector3(0, 0, 0), Vector3(40, 0, 10), Vector3(-60, 0, -30), Vector3(10, 0, 85)]:
+			var y: float = dir._ground(pl, node, lp, h0n)
+			var on: Vector3 = node.transform * Vector3(lp.x, y, lp.z)
+			var gap: float = on.length() - (pl.radius + pl.shape.height(on.normalized()))
+			check(absf(gap) < 0.08, "on the ground at %s (off by %.2f m)" % [lp, gap])
+	# --- A storm's troops: out hunting you when you're near the camp, else settled in it (its people again)
+	if node:
+		var wk: Node3D = c.walker
+		var near: bool = wk.global_position.distance_to(node.global_position) < dir.STORM_HUNT_R and not wk.get("downed") and wk.get("deck") == null
+		check_eq(dir._storm_hunts(pl, node), near, "hunting only with you near the camp")
+		var x := CosmosNpc.new()
+		x.set_meta("band", "storm:k")
+		x.set_meta("band_mode", "hunt")
+		dir._settle(x, cp)
+		check(str(x.get_meta("band_mode")) == "camp" and str(x.get_meta("band")) == "" and x.camp == cp, "settled: the camp's, pacing about it")
+		x.free()
 	c.queue_free()
 	await tree.process_frame
 	People.reset()

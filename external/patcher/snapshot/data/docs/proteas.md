@@ -149,13 +149,20 @@ total
 
 **Completion, the fish shell's way.** As you type, the rest of what you probably mean shows **greyed** after the cursor: the newest line you ran that starts with what you have typed, else the first name that fits. **→** or **End** (also **Ctrl+F** or **Ctrl+E**) takes all of it, and **Alt+→** (also **Alt+F** or **Ctrl+→**) takes one word of it.
 
-Case does not matter, and it fixes itself as you type: a name that fits only in another case is written in that case at once (`g` becomes `G` for Game, and `Game.Player.cre` becomes `Game.Player.Cre`), unless a name fits in the case you typed (`Game.cre` stays for `credits`) or the name is new, as after `var`, `const`, `func` or `for`, where it is left as you type it.
+Case does not matter, and it fixes itself as you type: a name that fits only in another case is written in that case at once (`ga` becomes `Ga` for Game, and `Game.Player.cre` becomes `Game.Player.Cre`), unless a name fits in the case you typed (`Game.cre` stays for `credits`) or the name is new, as after `var`, `const`, `func` or `for`, where it is left as you type it.
 
-As you type a name, or after a dot, a **list** of what fits opens above the line, always inside the window, with 12 rows before it scrolls. **Tab** takes the chosen name: **↓** and **↑** choose (and **Page Up** / **Page Down** a page), **Shift+Tab** chooses the one before, **Enter** or **→** also take it, and **Esc** closes the list. With no list, Tab completes the one name that fits, or the part all those that fit share, always written in the name's own case (`ga` and Tab: `Game`). The names are Game's functions and objects (`Game.`, `Game.Player.`), your workspace variables and their members, and the engine's classes. This is how the key handler tells the keys apart:
+As you type a name, or after a dot, a **list** of what fits opens above the line, always inside the window, with 12 rows before it scrolls. **Tab** takes the chosen name, and once you have pressed Tab, **↓** and **↑** choose (before that they walk the history) (and **Page Up** / **Page Down** a page), **Shift+Tab** chooses the one before, **Enter** or **→** also take it, and **Esc** closes the list. With no list, Tab completes the one name that fits, or the part all those that fit share, always written in the name's own case (`ga` and Tab: `Game`). The names are Game's functions and objects (`Game.`, `Game.Player.`), your workspace variables and their members, and the engine's classes. This is how the key handler tells the keys apart:
 
 ::source res://scripts/ui/proteas_console.gd _fish_key | The suggestion's keys: take all, take a word, or Tab.
 
-**Up** and **Down** bring back what you typed before; type part of a line first and they walk only the lines holding it.
+**Up** and **Down** bring back what you typed before; type part of a line first and they walk only the lines holding it. Each line comes once, and the history is kept between games (`user://proteas_history.txt`, the newest 1000 lines).
+
+**Shortcuts.** The console lets you leave out `Game.`: `collisions()`, `say("hello")`, `Player.Credits += 100` and `Ship.Repair()` are `Game.collisions()` and so on. A member that only one of Game's objects has needs no object either: `Hull` is `Game.Ship.Hull`, `Give("ore", 5)` is `Game.Player.Give("ore", 5)` and `Hostile` is `Game.NPCs.Hostile`; a name several objects share, such as `Count` or `Position`, still needs its object. A line that is only a function's name runs it, so `collisions`, `collisions()` and `Game.collisions` all do the same, and brackets left open at the end are closed for you (`collisions(`, `say("hi"`). Your own names come first: a `var`, a function or a parameter called `credits` is yours, and the engine's names (`print`, `Settings`, `Vector3`) stay the engine's. The shortcuts are the console's alone; in a unit write `Game.` as usual.
+
+```proteas
+credits
+```
+~ Game.credits(), written the short way.
 
 # pt-api | The Game API
 Game is the game at a high level: in the REPL as it is, in a unit with `const Game := preload("res://scripts/proteas/pt_game.gd")`. Every function is safe from any thread. It comes in two shapes: plain functions (`Game.credits()`) and the Delphi-style objects (`Game.Player.Credits`), which you can mix freely. `Game.help()` lists the functions, and `Game.api()` the members of every object.
@@ -205,6 +212,7 @@ Game.playing()
 - `Game.after(3, func(): Game.say("later"))` runs the function once, 3 seconds on; `Game.every(1, func(): ...)` runs it every second. Both return a handle: `Game.cancel(handle)` stops one, and `Game.cancelAll()` all of them.
 - `Game.shot("user://shots/")` takes a screenshot, `Game.save()` saves the game, and `Game.run("res://scripts/proteas/units/my_unit.cpc")` runs a unit.
 - `Game.setting("fov")` reads a setting, and `Game.setting("fov", 80)` changes it and applies it.
+- `Game.collisions()` shows the collision shapes near you - the boulders, trunks and the camps' walls and parts you and the people are held out by - and again hides them; `Game.collisions(true)` / `(false)` sets it.
 
 The timers are small enough to read in full:
 

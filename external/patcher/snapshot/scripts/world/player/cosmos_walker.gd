@@ -246,11 +246,10 @@ func floor_at(local: Vector3) -> float:
 	var h := dgf if dgf > -INF else (planet.shape.floor_below(local) if planet.shape.carved_near(local) else planet.shape.height(local.normalized()))   # (in a dungeon: its floor; dug: the voxels' floor - a pit's, a tunnel's)
 	if cosmos:
 		h = maxf(h, cosmos.town_floor(planet, local))   # (a town's steps and roofs)
-		h = maxf(h, _rock_top(local))                   # (a boulder climbed)
 		h = maxf(h, cosmos.hull_floor(planet, local))   # (a landed ship's back, a wing - jetted up onto)
-		var pdr := cosmos.get_node_or_null("PirateDirector")
-		if pdr and pdr.has_method("floor_top"):
-			h = maxf(h, pdr.floor_top(planet, local))   # (a pirate camp's palisade's top, a hab's roof - climbed onto)
+		var col := planet.get_node_or_null("Collide")   # (the hybrid's bodies: a boulder's top, a camp's roofs, treads, palisade - climbed onto)
+		if col:
+			h = maxf(h, col.floor_top(local, planet.radius))
 	h = maxf(h, CosmosRoads.deck_floor(planet, local))   # (a bridge's deck, over the water)
 	h = maxf(h, CosmosSea.floor_at(planet, local))       # (a harbour's quays and piers)
 	if planet.shape.sea == 1:   # (the sea, a lake, a river: its surface - the highest over the ground here)
@@ -413,6 +412,7 @@ func hurt(dmg: float, _from: Variant = null) -> void:
 		hp = 0.0
 		downed = true
 		_play("down")
+		load("res://scripts/world/life/ragdoll.gd").fall(self, planet, _from, dmg)   # (falling as a body where it can)
 		if cosmos:
 			cosmos.walker_downed()
 
@@ -430,6 +430,7 @@ func burn(dmg: float) -> void:
 		hp = 0.0
 		downed = true
 		_play("down")
+		load("res://scripts/world/life/ragdoll.gd").fall(self, planet, null, dmg)
 		if cosmos:
 			cosmos.walker_downed()
 
@@ -586,6 +587,9 @@ func _process(delta: float) -> void:
 		stride_t = minf(stride_t + delta * road_k, STRIDE_UP)
 	var top := (RUN if running else lerpf(WALK, RUN, smoothstep(0.0, STRIDE_UP, stride_t))) * (0.45 if swimming else road_k) * (1.0 + float(fx.get("speed_mult", 0.0)))
 	top *= lerpf(1.0, 0.55, float(get_meta("ads_k", 0.0)))   # (down the sights: a slow, steady walk)
+	var shocked := Time.get_ticks_msec() / 1000.0 < float(get_meta("shock_until", 0.0))   # (a shock grenade's field: shock_grenade.gd)
+	if shocked:
+		top *= 0.3   # (electrocuted: the legs barely answer)
 	if stance == "crouch":
 		top = minf(top, CROUCH_SPEED)
 	elif stance == "prone":
@@ -827,7 +831,9 @@ func _process(delta: float) -> void:
 	var speed := go.length()
 	var gun := "gun_" if (gun_state in ["carry", "aiming", "holstering"] if arms else _gun_t > 0.0) else ""
 	_thrust_step(delta, go)
-	if has_meta("pose_clip") and on_ground and speed < 0.6 and _anim and _anim.has_animation(str(get_meta("pose_clip"))):
+	if shocked and on_ground and not swimming and not diving and _anim and _anim.has_animation(gun + "shocked"):
+		_play(gun + "shocked")   # (electrocuted: the tremble - shock_grenade.gd)
+	elif has_meta("pose_clip") and on_ground and speed < 0.6 and _anim and _anim.has_animation(str(get_meta("pose_clip"))):
 		_pose_play(str(get_meta("pose_clip")))   # (a clip someone else asks for while you stand: fishing's - cosmos_fishing.gd)
 	elif _hands_step(delta):
 		pass   # (setting a package down or picking one up)
@@ -943,8 +949,9 @@ func _ads_held(carrying: bool) -> bool:
 		return false
 	if not cosmos.has_method("mouse_steers") or not cosmos.mouse_steers():
 		return false
-	if ToolbarUse.held(cosmos) != "" and str(ToolbarUse.held(cosmos)).begins_with("tool:"):
-		return false
+	var tool := str(ToolbarUse.held(cosmos))
+	if tool.begins_with("tool:") and tool != "tool:rifle":
+		return false   # (the scanner, the digger, the mining beam in hand: no sights - the rifle is a toolbar tool too, "tool:rifle")
 	return Input.is_action_pressed("free_mouse")
 
 
@@ -1025,7 +1032,7 @@ const BLENDS := {"jump": 0.12, "jet": 0.25, "air": 0.3, "gun_idle": 0.22, "gun_w
 func _play(kind: String, rate := 1.0) -> void:
 	if _anim == null:
 		return
-	var clip: String = CLIPS[kind]
+	var clip: String = CLIPS.get(kind, kind)   # (a clip not in the table: by its own name - "shocked")
 	if not _anim.has_animation(clip):
 		return
 	if clip != _clip:
@@ -1637,6 +1644,7 @@ func _strike_step(delta: float) -> void:
 
 ## Back on its feet (beside the ship), whole.
 func revive(at: Vector3) -> void:
+	load("res://scripts/world/life/ragdoll.gd").stop(self)   # (up from where it lay: the animation back)
 	downed = false
 	hp = max_hp()
 	shield = max_shield

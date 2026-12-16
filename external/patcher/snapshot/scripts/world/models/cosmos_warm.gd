@@ -765,6 +765,13 @@ func _engine() -> void:
 	var m2 := _shader("res://shaders/world/engine.gdshader")
 	m2.set_shader_parameter("glow", false)
 	_put(CylinderMesh.new(), m2, Vector3(-0.5, 0.5, 0)).set_instance_shader_parameter("level", 1.0)
+	var arc := ImmediateMesh.new()   # (the shock grenades' arcs: vertex-coloured, added - shock_grenade.gd)
+	arc.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in [Vector3(0, 0, 0), Vector3(0.1, 0, 0), Vector3(0, 0.1, 0)]:
+		arc.surface_set_color(Color(0.8, 0.9, 1.0))
+		arc.surface_add_vertex(v)
+	arc.surface_end()
+	_put(arc, load("res://scripts/world/life/shock_grenade.gd").arc_material(), Vector3(0.5, -0.5, 0))
 
 
 ## The particle effects' materials (Fx: data/effects.json), as their emitters draw them

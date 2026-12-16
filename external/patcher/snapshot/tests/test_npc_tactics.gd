@@ -321,3 +321,112 @@ func test_pirate_disembarks_down_the_ramp() -> void:
 	check(not n.has_meta("disembarking"), "no longer on the ramp")
 	var ends := n._ramp_ends(sh)
 	check(n.global_position.distance_to(sh.to_global(ends[3])) < 0.5, "at the ramp's foot (a step past)")
+
+
+func _sees_none(_a: Vector3, _b: Vector3) -> bool:
+	return true
+
+
+func _sees_all(_a: Vector3, _b: Vector3) -> bool:
+	return false
+
+
+## A formation: the nearest cover is beside an ally's - the one further round the foe is taken instead (and without the
+## ally, the nearest).
+var _covers: Array = []
+
+
+func _at_covers(_a: Vector3, b: Vector3) -> bool:
+	for c: Vector3 in _covers:
+		if b.distance_to(c + Vector3.UP * 1.3) < 0.3:
+			return true
+	return false
+
+
+func test_cover_spreads_round_the_foe() -> void:
+	var up := Vector3.UP
+	var foe := Vector3(-15, 0, 0)
+	_covers = [Vector3(8, 0, 0), Vector3(0, 0, 12)]
+	var alone := TACT.pick_cover(_covers, Vector3(6, 0, 4), foe, up, Callable(self, "_at_covers"))
+	check(not alone.is_empty() and alone["pos"] == Vector3(8, 0, 0), "alone: the nearest (%s)" % str(alone.get("pos")))
+	var cv := TACT.pick_cover(_covers, Vector3(6, 0, 4), foe, up, Callable(self, "_at_covers"), 18.0, 0.0, [Vector3(8, 0, 0.6)])
+	check(not cv.is_empty() and cv["pos"] == Vector3(0, 0, 12), "an ally there: the one round the foe (%s)" % str(cv.get("pos")))
+
+
+## A foe gone behind cover isn't forgotten: the band presses in on where it was last seen, on two sides, by bounds - one
+## moving while the other holds.
+func test_lost_foe_is_pressed_from_angles() -> void:
+	var c := _world()
+	var foe := _npc(c, Vector3(-15, 0, 0), "guard")
+	var a := _npc(c, Vector3(10, 0, 4), "pirate", "b9")
+	var b := _npc(c, Vector3(10, 0, -4), "pirate", "b9")
+	for n in [a, b]:
+		n.set_meta("band_mode", "camp")
+		n.set_meta("tac_blocked", Callable(self, "_sees_all"))
+		n.set_meta("tac_cands", [])
+		_tick(n, [foe])
+	check(TACT.st_of(a).get("target") == foe, "seen: the foe's its target")
+	for n in [a, b]:   # (the foe gone behind cover - long past RECALL)
+		n.set_meta("tac_blocked", Callable(self, "_sees_none"))
+		TACT.st_of(n)["seen_t"] = TACT.now() - 10.0
+		TACT.st_of(n)["think"] = 0.0
+		TACT.act(n, 0.1, [foe])
+	var sa := TACT.st_of(a)
+	var sb := TACT.st_of(b)
+	check(sa["mode"] == "press" and sb["mode"] == "press", "not forgotten - pressed in on (%s, %s)" % [sa["mode"], sb["mode"]])
+	check(bool(sa["press_move"]) != bool(sb["press_move"]), "one moves while the other covers it")
+	var mover: CosmosNpc = a if sa["press_move"] else b
+	var g: Vector3 = TACT.st_of(mover)["goal"]
+	check(g.distance_to(Vector3(-15, 0, 0)) < mover.global_position.distance_to(Vector3(-15, 0, 0)) - 3.0, "the mover closes in (%s)" % str(g))
+	var line := (Vector3(10, 0, 0) - Vector3(-15, 0, 0)).normalized()
+	var off := ((g - Vector3(-15, 0, 0)).normalized()).angle_to(line)
+	check(off > deg_to_rad(25.0), "...at an angle off the straight line (%.0f deg)" % rad_to_deg(off))
+	var it := TACT.act(mover, 0.1, [foe])
+	check(it["mode"] == "press" and not it["fire"] and (it["move"] as Vector3).length() > 0.1, "it moves carefully, not firing blind")
+
+
+func test_grenade_at_a_hidden_foe() -> void:
+	var c := _world()
+	var foe := _npc(c, Vector3(-12, 0, 0), "guard")
+	var a := _npc(c, Vector3(6, 0, 4), "pirate", "b8")
+	var b := _npc(c, Vector3(6, 0, -4), "pirate", "b8")
+	for n in [a, b]:
+		n.set_meta("band_mode", "camp")
+		n.set_meta("tac_blocked", Callable(self, "_sees_all"))
+		n.set_meta("tac_cands", [])
+		_tick(n, [foe])
+	var sa := TACT.st_of(a)
+	sa["mode"] = "cover"
+	check(not TACT._nade_wanted(a, sa, 1000.0, c, Vector3.UP), "seen now: shot at, not bombed")
+	var gs := TACT.group_state(c, TACT.gid_of(a))
+	sa["seen_t"] = TACT.now() - 10.0
+	gs["lk_t"] = TACT.now() - 5.0
+	check(TACT._nade_wanted(a, sa, 1000.0, c, Vector3.UP), "hidden behind cover a while: a grenade at where it was last seen")
+	b.global_position = Vector3(-10, 0, 1)
+	check(not TACT._nade_wanted(a, sa, 1000.0, c, Vector3.UP), "...never onto one of its own")
+	b.global_position = Vector3(6, 0, -4)
+	TACT._nade_start(a, sa, c)
+	check(sa.has("nade") and int(a.get_meta("nades")) == TACT.NADES - 1, "thrown: one fewer")
+	var sb := TACT.st_of(b)
+	sb["mode"] = "cover"
+	sb["seen_t"] = TACT.now() - 10.0
+	check(not TACT._nade_wanted(b, sb, 1000.0, c, Vector3.UP), "one thrower a group at a time")
+	gs["nade_t"] = 0.0
+	b.set_meta("nades", 0)
+	check(not TACT._nade_wanted(b, sb, 1000.0, c, Vector3.UP), "none left: none thrown")
+
+
+func test_kept_points_move_with_the_world() -> void:
+	var pl := Node3D.new()
+	tree.root.add_child(pl)
+	_nodes.append(pl)
+	var st := {"goal": Vector3(10, 0, 0), "cover": Vector3(0, 0, 5), "lk": Vector3.INF, "nade": {"at": Vector3(1, 0, 0)}}
+	TACT.rebase(st, TACT.POS_KEYS, pl)   # (the first: just remembers the frame)
+	check(st["goal"] == Vector3(10, 0, 0), "first sight: nothing moved")
+	pl.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(100, 0, 0))   # (the world on in its orbit, turned)
+	TACT.rebase(st, TACT.POS_KEYS, pl)
+	var want: Vector3 = pl.global_transform * Vector3(10, 0, 0)
+	check((st["goal"] as Vector3).distance_to(want) < 0.001, "the goal carried with the ground (%s)" % st["goal"])
+	check((st["cover"] as Vector3).distance_to(pl.global_transform * Vector3(0, 0, 5)) < 0.001, "...the cover too")
+	check((st["nade"]["at"] as Vector3).distance_to(pl.global_transform * Vector3(1, 0, 0)) < 0.001, "...and where a grenade goes")
+	check(st["lk"] == Vector3.INF, "none kept: left alone")

@@ -50,6 +50,7 @@ const HELP := [
 	["Game.run(path)", "a .cpc / .gd script's run (or main) called - what it returns"],
 	["Game.setting(key)", "a setting's value (Settings: master_volume, fov...)"],
 	["Game.setting(key, v)", "a setting changed (and applied)"],
+	["Game.collisions()", "the collision shapes near you shown or hidden (true / false to set it)"],
 ]
 
 ## after: / every: handles still running: id -> {t, every, cb, left}
@@ -136,10 +137,10 @@ static func world() -> Node:
 		if t == null:
 			return null
 		var cs := t.current_scene
-		if cs and cs.has_method("enter_site"):
+		if cs and cs.has_method("walker_bumps"):
 			return cs
 		for c in t.root.get_children():
-			if c.has_method("enter_site"):
+			if c.has_method("walker_bumps"):
 				return c
 		return null)
 
@@ -409,6 +410,25 @@ static func save() -> bool:
 static func run(path: String) -> Variant:
 	var R: GDScript = load("res://scripts/proteas/pt_run.gd")
 	return R.run_file(path)
+
+
+## The collision view: the world's collision shapes near you drawn (Godot's own debug meshes of the Jolt shapes the
+## walker and the people are held out by - scripts/world/collide/collide.gd). `on`: null toggles it. True when it's on after.
+static func collisions(on: Variant = null) -> bool:
+	return _m(func():
+		var want: bool = not bool(Engine.get_meta("collide_view", false)) if on == null else bool(on)
+		Engine.set_meta("collide_view", want)
+		var w := world()
+		if w:
+			var old := w.get_node_or_null("CollisionView")   # (the first view - sampled; gone)
+			if old:
+				old.queue_free()
+			var wk = w.get("walker")
+			var pl = wk.get("planet") if wk else null
+			var col: Node = pl.get_node_or_null("Collide") if pl is Node else null
+			if col:   # (drawn now - paused too: the view's own refresh runs with the game)
+				col.call("_view", wk)
+		return want)
 
 
 static func setting(key: String, to: Variant = null) -> Variant:

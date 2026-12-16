@@ -270,6 +270,8 @@ func _ready() -> void:
 			var own_gun: bool = str((get_meta("kit", {}) as Dictionary).get("weapon", "")) == ""
 			dress(model, id, str(town.site["empire"]), ("" if not own_gun else (weapon if weapon != "" else "rifle")))   # (a kit's weapon in place of its own)
 			_tl = town.to_local(global_position) if is_inside_tree() else Vector3.ZERO
+		elif has_meta("posse"):   # (an empire's bounty hunters - bounty.gd: its dress, its kit's gun or its own rifle)
+			dress(model, id, str(get_meta("posse")), weapon if str((get_meta("kit", {}) as Dictionary).get("weapon", "")) == "" else "")
 		elif has_meta("crew_of"):   # (a ship's crew - ShipCrew: its empire's dress, unarmed - a pirate ship's, armed)
 			dress(model, id, str(get_meta("crew_of")), weapon if str(get_meta("crew_of")) == "pirates" else "")
 		else:
@@ -327,6 +329,7 @@ func hurt(dmg: float, _from: Vector3) -> void:
 	if hp <= 0.0:
 		dead = true
 		_play("gun_ko" if armed and _anim.has_animation("gun_ko") else "ko", true)   # (shot down: the rifle falls from his hands)
+		load("res://scripts/world/life/ragdoll.gd").fall(self, planet, _from, dmg)   # (a body falling - the clip where it can't)
 		if cosmos:
 			cosmos.npc_died(self)
 
@@ -363,7 +366,7 @@ func _process(delta: float) -> void:
 		return
 	if dead:
 		_dead_t += delta
-		if _dead_t > 6.0:
+		if _dead_t > 14.0:   # (lying where it fell a while)
 			queue_free()
 		return
 	if ride != null:   # (a local pilot off to his hired ship: across the field, up its ramp, to its pilot's seat)
@@ -393,6 +396,8 @@ func _process(delta: float) -> void:
 		return
 	if _off == 5:
 		return   # (back aboard: gone with it)
+	if has_meta("alerting") and load("res://scripts/world/life/bounty.gd").run_step(self, delta):   # (a witness of your kill, running to raise the alarm - bounty.gd)
+		return
 	if town:
 		var d := _lazy_step(delta)
 		if d >= 0.0:
@@ -404,7 +409,7 @@ func _process(delta: float) -> void:
 	if in_cave:
 		_cave_fight(delta)
 		return
-	if role == "pirate" and TACT.planet_step(self, delta):   # (the pirates: bands, cover, retreat, healing, ambush - npc_tactics.gd)
+	if role in ["pirate", "posse"] and TACT.planet_step(self, delta):   # (the pirates: bands, cover, retreat, healing, ambush - npc_tactics.gd)
 		return
 	var u := up()
 	var me := planet.to_local(global_position)   # (planet-local, as its camp: the world turns)
@@ -509,6 +514,9 @@ func _citizen(delta: float) -> void:
 		if CosmosLandingField.hostile_town(town) and me and me.get("deck") == null and not me.get("downed") \
 				and me.global_position.distance_to(global_position) < 45.0:
 			_foe = me   # (a trespasser come back after the warning: shot on sight)
+		elif me and me.get("deck") == null and not me.get("downed") and me.global_position.distance_to(global_position) < 45.0 \
+				and load("res://scripts/world/life/bounty.gd").wanted(cosmos, str(town.site["empire"])) and TACT.sees(self, me, 45.0):
+			_foe = me   # (a price on your head here: shot on sight - bounty.gd)
 	if role == "warden" and _hostile and _scan <= 0.0 and _off == 2:
 		_scan = 0.4
 		_foe = me if me and me.get("deck") == null and not me.get("downed") and me.global_position.distance_to(global_position) < 45.0 else null
@@ -812,7 +820,8 @@ func _to_ride(delta: float) -> void:
 	if _anim and not visible:
 		visible = true
 		_anim.active = true
-	var hurry: bool = cosmos != null and cosmos.walker != null and cosmos.walker.get("deck") == inn and _crew <= 2 and _seek == null
+	var hurry: bool = (cosmos != null and cosmos.walker != null and cosmos.walker.get("deck") == inn and _crew <= 2 and _seek == null) \
+		or (has_meta("panic") and _crew <= 2)   # (a pirate fleeing its camp: running for the ship - pirate_director._panic_tick)
 	var speed := CREW_RUN if hurry else CREW_SPEED
 	var clip := "carry" if _box else ("run" if hurry else "walk")
 	if _crew >= 5:
@@ -1538,8 +1547,8 @@ func _nearest_foe(reach: float) -> Node3D:
 		for x in list:
 			if not is_instance_valid(x) or x.get("dead") or x == self:
 				continue
-			if x.get("friendly"):
-				continue   # (roads: the travellers - CosmosTraveller - aren't the town's foes; their raiders are)
+			if x.get("friendly") or x.get("role") == "posse":
+				continue   # (an empire's bounty hunters: not the town's foes either; roads: the travellers - CosmosTraveller - aren't the town's foes; their raiders are)
 			if x is CosmosCreature and (x as CosmosCreature).kind.get("temper") != "predator":
 				continue
 			var d: float = x.global_position.distance_to(global_position)

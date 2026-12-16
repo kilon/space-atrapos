@@ -217,7 +217,11 @@ func _follow_eyes(delta: float, u: Vector3, h: Vector3, look: Vector3) -> void:
 	look_at(pos + look * 10.0, u if absf(look.dot(u)) < 0.98 else h)
 	load("res://scripts/world/player/fp_gun.gd").step(self, walker, asin(clampf(look.dot(u), -1.0, 1.0)), delta)   # (the weapon in your hands, in view)
 	var ads := smoothstep(0.0, 1.0, float(walker.get_meta("ads_k", 0.0)))   # (down the sights: the view drawn in)
-	_fov = lerpf(_fov, FOOT_FP_FOV - 28.0 * ads, 1.0 - exp(-delta * (3.0 + 9.0 * ads)))
+	var want := FOOT_FP_FOV - 28.0 * ads
+	var scoped: float = load("res://scripts/world/player/scope_view.gd").step(self, walker, ads, FOOT_FP_FOV - 28.0)   # (a scoped gun: through its lens)
+	if scoped > 0.0:
+		want = scoped
+	_fov = lerpf(_fov, want, 1.0 - exp(-delta * (3.0 + 9.0 * ads)))
 	fov = _fov
 	_q = global_basis.get_rotation_quaternion()
 
@@ -323,6 +327,9 @@ func _follow_walker(delta: float) -> void:
 	if has_meta("fp_off"):
 		remove_meta("fp_off")
 		_show_head(true)
+	var sv := get_node_or_null("ScopeView") as CanvasLayer
+	if sv and sv.visible:
+		sv.visible = false   # (out of your eyes: no scope's picture)
 	near = 0.25
 	var fz := lerpf(float(get_meta("foot_zoom_s", foot_zoom)), foot_zoom, 1.0 - exp(-delta * 9.0))   # (the wheel's steps glided through)
 	set_meta("foot_zoom_s", fz)

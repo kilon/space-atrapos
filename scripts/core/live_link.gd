@@ -290,10 +290,10 @@ func _err(msg: String) -> Dictionary:
 ## The game scene (Main) - the current scene, or wherever a script put it.
 func main() -> Node:
 	var cs := get_tree().current_scene
-	if cs and cs.has_method("enter_site"):
+	if cs and cs.has_method("walker_bumps"):
 		return cs
 	for c in get_tree().root.get_children():
-		if c.has_method("enter_site"):
+		if c.has_method("walker_bumps"):
 			return c
 	return null
 

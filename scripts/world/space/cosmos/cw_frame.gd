@@ -87,6 +87,10 @@ func _process(delta: float) -> void:
 	if not light.light_color.is_equal_approx(sun_col):
 		light.light_color = sun_col
 	light.shadow_enabled = not inside_ship and not hall   # (the hull would shade it all; in a port, its roof)
+	# (by night: the moons' light - moonlight.gd; it casts the shadows then, the sun's off)
+	var moon_e: float = load("res://scripts/world/space/moonlight.gd").step(self, lp, day, not inside_ship and not hall and dungeon == null, bool(ss["on"]))
+	if moon_e > 0.05 and day < 0.1 and bool(ss["on"]):
+		light.shadow_enabled = false
 	_tt("light")
 	_god_rays(lp, wnow, inside_ship or hall)
 	_tt("god rays")
@@ -116,6 +120,7 @@ func _process(delta: float) -> void:
 			var near := 1.0 - smoothstep(0.2, 1.0, alt / ((lp.atmo_radius - lp.radius) if air else 1500.0))
 			var night := AMBIENT_OUT.lerp(AMBIENT_NIGHT, near * (1.0 if air else 0.6))
 			amb = night.lerp(AMBIENT_SKY, day * near) if air else night.lerp(AMBIENT_OUT, day)
+			amb += Color(0.72, 0.8, 1.0) * moon_e * 0.35   # (a moon up: the night's shade lit by it too - moonlight.gd AMBIENT_K)
 			if air:   # (twilight: the sky's light in the shade warm and rosy)
 				var e := (focus().global_position - lp.global_position).normalized().dot(lp.sun_dir)
 				amb = amb.lerp(AMBIENT_DUSK, exp(-pow((e - 0.03) / 0.16, 2.0)) * near * 0.7)

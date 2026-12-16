@@ -51,6 +51,8 @@ static func members(chain: String) -> Array:
 		var out: Array = [["Game", "class"]]
 		for k in (load(RUN) as GDScript).get("env").keys():
 			out.append([str(k), "var"])
+		for k: String in (load(RUN) as GDScript).call("shortcuts"):   # (Game's names without Game.: credits(), Hull)
+			out.append([k, "func" if (load(RUN) as GDScript).call("shortcuts")[k][1] else "var"])
 		for s in SINGLETONS:
 			out.append([s, "class"])
 		for w in WORDS:

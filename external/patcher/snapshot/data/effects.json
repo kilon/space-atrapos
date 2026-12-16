@@ -53,5 +53,36 @@
 			{"name": "spray", "material": "smoke", "amount": 8, "lifetime": 0.9, "lifetime_random": 0.4, "explosiveness": 0.85, "shape": "ring", "size": 0.45, "spread": 35.0, "velocity": [1.2, 2.6], "radial": [0.6, 1.6], "gravity": [0.0, -6.0, 0.0], "damping": [1.5, 3.0], "scale": [0.45, 0.8], "scale_curve": [[0.0, 0.4], [1.0, 1.7]], "spin": [-40.0, 40.0], "colors": [[0.0, "#ffffff00"], [0.1, "#f4f8ffb0"], [0.6, "#e8f0f660"], [1.0, "#ffffff00"]], "emissive": 1.0, "tinted": false},
 			{"name": "drops", "material": "spark", "mesh": "streak", "amount": 12, "lifetime": 0.6, "lifetime_random": 0.4, "explosiveness": 0.9, "spread": 45.0, "velocity": [2.0, 4.5], "gravity": [0.0, -9.8, 0.0], "damping": [0.2, 0.6], "scale": [0.05, 0.1], "colors": [[0.0, "#ffffffd0"], [1.0, "#e0ecff00"]], "emissive": 0.6, "tinted": false}
 		]
+	},
+	"grenade_blast": {
+		"about": "A pirate's shock grenade going off (shock_grenade.gd): a blue-white flash, a flat shockwave ring on the ground, crackling sparks, a puff of ozone smoke and bits of its casing. Made for a 4.5 m blast (scale 1); turned with its up the ground's.",
+		"duration": 0.6,
+		"light": {"color": "#8cc8ffff", "energy": 10.0, "range": 14.0, "life": 0.5},
+		"emitters": [
+			{"name": "flash", "material": "glow", "amount": 1, "lifetime": 0.3, "explosiveness": 1.0, "velocity": [0.0, 0.0], "scale": [7.0, 7.0], "scale_curve": [[0.0, 0.5], [0.15, 1.0], [1.0, 0.2]], "colors": [[0.0, "#f4fbffff"], [0.4, "#8fd0ffc0"], [1.0, "#2060ff00"]], "emissive": 3.0, "angle": [0.0, 0.0]},
+			{"name": "ring", "material": "ring", "amount": 1, "lifetime": 0.45, "explosiveness": 1.0, "velocity": [0.0, 0.0], "scale": [9.0, 9.0], "scale_curve": [[0.0, 0.08], [1.0, 1.0]], "colors": [[0.0, "#c0e6ffe0"], [0.5, "#6ab4ff80"], [1.0, "#2050ff00"]], "emissive": 3.0, "angle": [0.0, 0.0]},
+			{"name": "sparks", "material": "spark", "mesh": "streak", "amount": 60, "lifetime": 0.6, "lifetime_random": 0.5, "explosiveness": 1.0, "spread": 180.0, "velocity": [12.0, 30.0], "damping": [10.0, 18.0], "gravity": [0.0, -6.0, 0.0], "scale": [0.4, 0.9], "scale_curve": [[0.0, 1.0], [1.0, 0.2]], "colors": [[0.0, "#eef8ffff"], [0.45, "#70baffff"], [1.0, "#2050ff00"]], "emissive": 6.0},
+			{"name": "smoke", "material": "smoke", "amount": 10, "lifetime": 2.2, "lifetime_random": 0.3, "explosiveness": 0.9, "delay": 0.05, "shape": "sphere", "size": 0.6, "spread": 180.0, "velocity": [1.0, 3.0], "damping": [1.0, 2.0], "gravity": [0.0, 0.6, 0.0], "scale": [1.5, 2.8], "scale_curve": [[0.0, 0.5], [1.0, 1.6]], "spin": [-15.0, 15.0], "colors": [[0.0, "#3a404800"], [0.15, "#353b44a0"], [1.0, "#20242a00"]], "emissive": 1.0, "tinted": false},
+			{"name": "casing", "material": "debris", "mesh": "shard", "amount": 8, "lifetime": 1.2, "lifetime_random": 0.3, "explosiveness": 1.0, "spread": 70.0, "velocity": [5.0, 12.0], "gravity": [0.0, -11.0, 0.0], "scale": [0.04, 0.08], "spin": [-720.0, 720.0], "colors": [[0.0, "#9fd4ffff"], [0.3, "#55606aff"], [1.0, "#3a4048ff"]], "emissive": 1.0, "tinted": false}
+		]
+	},
+	"shock_field": {
+		"about": "The electric field a shock grenade leaves for a few seconds (shock_grenade.gd): arcs crackling over the ground in a 3.6 m ring and through the air inside it, a faint blue dome of glow and rings pulsing out. Spawned (not attached): its looping emitters stop after the duration. The arcs themselves (jagged bolts) are the grenade's own mesh.",
+		"duration": 2.8,
+		"emitters": [
+			{"name": "ground arcs", "material": "spark", "mesh": "streak", "one_shot": false, "amount": 40, "lifetime": 0.18, "explosiveness": 0.0, "shape": "ring", "size": 3.2, "spread": 70.0, "velocity": [2.0, 6.0], "damping": [20.0, 30.0], "scale": [0.5, 1.1], "colors": [[0.0, "#f4fbffff"], [0.5, "#8cc8ffff"], [1.0, "#3070ff00"]], "emissive": 7.0},
+			{"name": "crackle", "material": "spark", "mesh": "streak", "one_shot": false, "amount": 50, "lifetime": 0.12, "explosiveness": 0.0, "shape": "sphere", "size": 3.0, "spread": 180.0, "velocity": [4.0, 10.0], "scale": [0.4, 0.9], "colors": [[0.0, "#ffffffff"], [0.4, "#a8d8ffff"], [1.0, "#3070ff00"]], "emissive": 6.0},
+			{"name": "dome", "material": "glow", "one_shot": false, "amount": 6, "lifetime": 0.5, "explosiveness": 0.0, "shape": "sphere", "size": 1.5, "velocity": [0.0, 0.3], "scale": [3.0, 5.0], "colors": [[0.0, "#4aa0ff00"], [0.3, "#4aa0ff30"], [1.0, "#2060ff00"]], "emissive": 2.0},
+			{"name": "pulse", "material": "ring", "one_shot": false, "amount": 3, "lifetime": 0.6, "explosiveness": 0.0, "velocity": [0.0, 0.0], "scale": [7.0, 7.0], "scale_curve": [[0.0, 0.3], [1.0, 1.0]], "colors": [[0.0, "#7cc4ff90"], [1.0, "#3070ff00"]], "emissive": 3.0, "angle": [0.0, 0.0]}
+		]
+	},
+	"shock_hit": {
+		"about": "Someone electrocuted in a shock grenade's field (shock_grenade.gd, a tick a quarter second): sparks crawling over the body and a blue flicker.",
+		"duration": 0.3,
+		"light": {"color": "#8cc8ffff", "energy": 3.0, "range": 4.0, "life": 0.25},
+		"emitters": [
+			{"name": "sparks", "material": "spark", "mesh": "streak", "amount": 14, "lifetime": 0.2, "lifetime_random": 0.4, "explosiveness": 0.8, "shape": "sphere", "size": 0.5, "spread": 180.0, "velocity": [2.0, 6.0], "scale": [0.2, 0.45], "colors": [[0.0, "#ffffffff"], [0.5, "#9fd4ffff"], [1.0, "#3070ff00"]], "emissive": 6.0},
+			{"name": "glow", "material": "glow", "amount": 2, "lifetime": 0.25, "explosiveness": 1.0, "velocity": [0.0, 0.0], "scale": [1.2, 1.8], "colors": [[0.0, "#9fd4ff80"], [1.0, "#3070ff00"]], "emissive": 2.0}
+		]
 	}
 }

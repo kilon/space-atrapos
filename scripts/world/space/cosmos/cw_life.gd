@@ -215,6 +215,7 @@ func creature_died(c: CosmosCreature) -> void:
 
 func npc_died(n: CosmosNpc) -> void:
 	CosmosLoot.of(self).drop_for(n)
+	load("res://scripts/world/life/bounty.gd").of(self).on_kill(n)   # (seen? - a witness runs for help: a price on your head)
 	kills += 1
 	_kill_xp(n)
 	if hud:

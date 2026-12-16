@@ -37,6 +37,33 @@ func test_repl() -> void:
 	check(str(R.workspace_code("var q: int = 3\nq")).contains("__env[\"q\"] = 3"), "a typed var: the workspace's")
 
 
+
+## Shortcuts: Game's names (and its objects' members only one has) without Game.; a bare function called; open
+## brackets closed.
+func test_shortcuts() -> void:
+	var R: GDScript = load("res://scripts/proteas/pt_run.gd")
+	R.env.clear()
+	var W := func(src: String) -> String: return str(R.workspace_code(src))
+	check_eq(W.call("collisions()"), "return Game.collisions()", "collisions(): Game's")
+	check_eq(W.call("collisions"), "return Game.collisions()", "collisions: called")
+	check_eq(W.call("collisions("), "return Game.collisions()", "collisions(: closed")
+	check_eq(W.call("Game.collisions"), "return Game.collisions()", "Game.collisions: called")
+	check_eq(W.call("Game.collisions()"), "return Game.collisions()", "Game.collisions(): as it was")
+	check_eq(W.call("say(\"hi\""), "return Game.say(\"hi\")", "say(\"hi\": closed")
+	check_eq(W.call("Player.Credits += 5"), "Game.Player.Credits += 5", "an object without Game.")
+	check_eq(W.call("Hull"), "return Game.Ship.Hull", "a member only the ship has")
+	check_eq(W.call("Repair"), "return Game.Ship.Repair()", "a method only the ship has: called")
+	check_eq(W.call("Ship.Repair"), "return Game.Ship.Repair()", "Ship.Repair: called")
+	check(not W.call("Count").contains("Game."), "a member several have: left (%s)" % W.call("Count"))
+	check_eq(W.call("var credits := 3\ncredits"), "__env[\"credits\"] = 3\nreturn __env[\"credits\"]", "your own name wins")
+	check_eq(W.call("[1].map(func(say): return say)"), "return [1].map(func(say): return say)", "a parameter wins")
+	check_eq(W.call("print(Vector3.UP)"), "return print(Vector3.UP)", "the engine's names stay")
+	check(not R.shortcuts().has("Settings") and not R.shortcuts().has("print"), "an autoload / GDScript's names: never shortcuts")
+	var r: Dictionary = await R.eval("credits")
+	check(r["ok"] and r["value"] is int, "credits runs: " + str(r))
+	R.env.clear()
+
+
 func test_game_help_is_gdscript() -> void:
 	var G: GDScript = load("res://scripts/proteas/pt_game.gd")
 	for h: Array in G.HELP:

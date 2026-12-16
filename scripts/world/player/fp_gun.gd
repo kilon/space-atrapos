@@ -26,6 +26,9 @@ static func step(cam: Camera3D, w: Node3D, pitch: float, delta: float) -> void:
 		cam.add_child(holder)
 	if str(holder.get_meta("kind", "")) != kind:
 		_build(holder, kind, w)
+	elif kind != "" and holder.get_child_count() == 0 and Time.get_ticks_msec() - int(holder.get_meta("retry_ms", 0)) > 500:
+		holder.set_meta("retry_ms", Time.get_ticks_msec())   # (built before its look was made - a worker's: empty - made again once it's there)
+		_build(holder, kind, w)
 	var k := float(w.get_meta("gun_k", 0.0)) if w.get("arms") != null and not (w.has_method("melee") and w.melee()) else 1.0
 	var show := kind != "" and k > 0.02 and pitch > DOWN and not bool(w.get("swimming")) and not bool(w.get("diving"))
 	holder.visible = show
@@ -195,7 +198,13 @@ static func _build(holder: Node3D, kind: String, w: Node3D) -> void:
 	var mesh := ArrayMesh.new()
 	for part: Dictionary in look.get("parts", []):
 		if str(part["bone"]) == "gun" and not bool(part.get("field", false)):
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part["arrays"])
+			var arr: Array = part["arrays"]
+			var fmt := 0   # (an ECurve look's per-face material data rides CUSTOM0 - its format must be named, or the surface is refused)
+			if arr.size() > Mesh.ARRAY_CUSTOM0 and arr[Mesh.ARRAY_CUSTOM0] != null:
+				fmt |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+			if arr.size() > Mesh.ARRAY_CUSTOM1 and arr[Mesh.ARRAY_CUSTOM1] != null:
+				fmt |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
 	if mesh.get_surface_count() == 0:
 		return
 	var mi := _piece(holder, mesh)
