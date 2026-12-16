@@ -342,8 +342,8 @@ func walker_bumps(w: CosmosWalker) -> void:
 	if w.deck == null or w.deck == hangar:
 		_npc_bumps(w)
 		_hull_bumps(w)   # (landed ships' hulls - yours too: solid as they're shaped)
-		for x in creatures:   # (a mammoth's legs: pillars you walk between)
-			if is_instance_valid(x) and x.reach > 4.0:
+		for x in creatures:   # (a mammoth's legs: pillars you walk between; a dinosaur's, and its bulk)
+			if is_instance_valid(x) and x.reach > 3.0:
 				x.push_walker(w, CosmosWalker.BODY_R)
 	if (ship.state == "landed" or ship.state == "landing") and ship.interior:
 		# (outside: the landing legs are solid; the hull itself - _hull_bumps)
@@ -408,6 +408,12 @@ func walker_bumps(w: CosmosWalker) -> void:
 	var mv: Vector3 = col.push(local, CosmosWalker.BODY_R)
 	if mv != Vector3.ZERO:
 		w.global_position = w.planet.to_global(local + mv)
+	if w.velocity.dot(u) > 0.0 and col.has_method("ceiling"):   # (going up under a roof - a camp's, a build's: the head stops under it)
+		var lc := w.planet.to_local(w.global_position)
+		var top: float = col.ceiling(lc, 1.95)
+		if top < 1.9:
+			w.global_position = w.planet.to_global(lc - lc.normalized() * (1.9 - top))
+			w.velocity -= u * w.velocity.dot(u)
 	var held := w.global_position - held_at
 	w.note_wall(held - u * held.dot(u))
 	if underwater and (w.swimming or w.diving):   # (the sea floor's boulders and corals: solid to a diver)

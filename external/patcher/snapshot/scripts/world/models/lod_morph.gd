@@ -70,6 +70,7 @@ static func chain(arrays: Array, stop: Array = []) -> Dictionary:
 
 const CACHE_FORMAT := 1       # (the cache's files: a new number when the chain's make-up changes)
 const CACHE_DIR := "user://cache/lod"
+const CJ := preload("res://scripts/core/cache_janitor.gd")   # (the caches' janitor: what's read stamped, kept)
 const CACHE_MEM := 64 * 1048576   # bytes of chains kept in memory (the oldest dropped)
 static var _mem := {}            # key -> chain (without its test-only parts)
 static var _mem_order: Array = []
@@ -92,6 +93,7 @@ static func cached(arrays: Array, stop: Array = []) -> Dictionary:
 		return have
 	var path := CACHE_DIR.path_join(key + ".bin")
 	if FileAccess.file_exists(path):
+		CJ.touch(path)
 		var v: Variant = _read(path)
 		if v is Dictionary and int((v as Dictionary).get("v", -1)) == CACHE_FORMAT:
 			var d: Dictionary = v

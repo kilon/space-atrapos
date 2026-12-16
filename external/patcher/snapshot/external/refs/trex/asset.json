@@ -1,0 +1,15 @@
+{
+ "asset": "trex",
+ "refs": {
+  "left": "refs/trex_left.png@0,0,1510,724",
+  "front": "refs/trex_front.png@1474,0,372,724",
+  "top": "refs/trex_sheet_clean.png@1850,0,320,724"
+ },
+ "front": "-z",
+ "palette": "",
+ "seed": 0,
+ "params": {},
+ "height": 5.0,
+ "views": [],
+ "look": "trex"
+}

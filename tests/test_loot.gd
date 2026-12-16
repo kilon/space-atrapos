@@ -1,7 +1,7 @@
 extends TestCase
 ## Loot (CosmosLoot): every enemy, person and animal that dies drops loot by
 ## its body - what's in it by what it was - and walking up to it you take it
-## into your inventory (what fits), the event log noting it; gone after a while.
+## into your inventory (what fits), the event log noting it; it never goes - kept in the save, laid again where it lay.
 
 
 class FakeCosmos:
@@ -10,6 +10,9 @@ class FakeCosmos:
 	var hud = null
 	var creatures: Array = []
 	var npcs: Array = []
+	var planet: Node3D = null
+	func life_planet():
+		return planet
 
 
 class FakeWalker:
@@ -93,7 +96,7 @@ func test_people_leave_their_kind_of_loot() -> void:
 		n.free()
 
 
-func test_a_body_drops_a_pouch_once_and_you_take_it() -> void:
+func test_a_body_drops_its_things_once_and_you_take_them() -> void:
 	var fc := FakeCosmos.new()
 	tree.root.add_child(fc)
 	var holder := Node3D.new()
@@ -106,7 +109,11 @@ func test_a_body_drops_a_pouch_once_and_you_take_it() -> void:
 	var data := _data()
 	var cr0: int = data.credits
 	var e := loot.drop(holder, Vector3(10, 0, 0), Vector3.UP, "pirate", {"credits": 40, "rifle_charges": 2})
-	check(loot.drops.size() == 1 and is_instance_valid(e["node"]), "a pouch on the ground")
+	check(loot.drops.size() == 1 and is_instance_valid(e["node"]), "the loot on the ground")
+	var things: Array = (e["node"] as Node).get_children().filter(func(x): return x is MeshInstance3D)
+	check_eq(things.size(), 2, "each kind of thing as itself (coins, a cell)")
+	check(things.all(func(x): return str(x.get_meta("loot_shape", "")) in ["coins", "cell"]), "their shapes: %s" % str(things.map(func(x): return x.get_meta("loot_shape", ""))))
+	check(not (e["node"] as Node).find_children("*", "Sprite3D", true, false).size(), "no picture over it")
 	w.global_position = Vector3(30, 0, 0)
 	check(CosmosLoot.prompt(fc).is_empty(), "no prompt from afar")
 	w.global_position = Vector3(11, 0, 0)
@@ -117,7 +124,7 @@ func test_a_body_drops_a_pouch_once_and_you_take_it() -> void:
 	check_eq(data.credits - cr0, 40, "the drachmas yours")
 	check_eq(data.count("rifle_charges") - n0, 2, "the rifle charges yours")
 	await tree.process_frame
-	check(loot.drops.is_empty(), "the pouch gone once emptied")
+	check(loot.drops.is_empty(), "gone once taken")
 	# Bodies found by themselves (a dead creature in the list): dropped once only.
 	var c := CosmosCreature.new()
 	c.kind = CosmosFauna.species("goat", _rng())
@@ -129,30 +136,93 @@ func test_a_body_drops_a_pouch_once_and_you_take_it() -> void:
 	loot._scan = 0.0
 	loot._process(0.01)
 	check_eq(loot.drops.size(), 0, "a body with no world under it: none (no planet)")
-	# They last LAST seconds.
+	# It never goes (the user's call: loot stays on the ground forever).
 	loot.drop(holder, Vector3.ZERO, Vector3.UP, "goat", {"game_meat": 1}, 1.0)
-	loot._process(0.5)
-	check_eq(loot.drops.size(), 1, "still there")
-	loot._process(0.6)
-	check_eq(loot.drops.size(), 0, "gone when its time's up")
+	for k in 40:
+		loot._process(60.0)
+	check_eq(loot.drops.size(), 1, "still there after forty minutes")
 	fc.queue_free()
 	await tree.process_frame
 
 
-func test_the_pouch_mesh_faces_out() -> void:
-	var m := CosmosLoot.mesh()
-	check(m == CosmosLoot.mesh(), "one mesh, shared")
-	check(m.get_surface_count() == 1, "one surface")
-	var arr := m.surface_get_arrays(0)
-	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-	check(v.size() < 1200, "small (%d vertices - the spline cage at the game's level)" % v.size())
-	var nm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-	var bad := 0
-	for k in range(0, idx.size(), 3):   # (each triangle wound as its vertices' normals face: clockwise front faces)
-		var p0 := v[idx[k]]
-		var nrm := (v[idx[k + 1]] - p0).cross(v[idx[k + 2]] - p0)
-		if nrm.length() > 1e-9 and nrm.dot(nm[idx[k]] + nm[idx[k + 1]] + nm[idx[k + 2]]) > 0.0:
-			bad += 1
-	check(bad * 50 < idx.size() / 3, "every triangle wound to face out (clockwise front faces): %d of %d off" % [bad, idx.size() / 3])
+## Loot on a world is kept in the save and laid down again where it lay when you come back; what you take is gone from
+## it.
+func test_loot_kept_on_its_world_for_good() -> void:
+	var saved_extra := CosmosGame.extra
+	CosmosGame.extra = {}
+	var fc := FakeCosmos.new()
+	tree.root.add_child(fc)
+	var pl := CosmosPlanet.new()
+	pl.rec = {"id": "test_world"}
+	fc.add_child(pl)
+	pl.position = Vector3(100, 0, 0)
+	var loot := CosmosLoot.of(fc)
+	loot.drop(pl, Vector3(103, 1, 2), Vector3.UP, "pirate", {"credits": 30, "wine": 2}, 1.0, 1.0, pl)
+	loot.scatter(pl, Vector3(95, 0, 0), Vector3.UP, "goat", {"game_meat": 1, "raw_hide": 1}, pl)
+	check_eq(CosmosLoot.records("test_world").size(), 3, "every drop on the world in the save")
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(CosmosGame.extra))   # (as a save writes and reads it)
+	# the world let go (you left), then loaded again - the save's loot laid down where it lay
+	pl.free()
+	loot._process(0.01)
+	check(loot.drops.is_empty(), "gone with its world")
+	CosmosGame.extra = snap
+	var pl2 := CosmosPlanet.new()
+	pl2.rec = {"id": "test_world"}
+	fc.add_child(pl2)
+	pl2.position = Vector3(-50, 0, 0)   # (the world elsewhere now: the loot where it lay on it)
+	fc.planet = pl2
+	loot._scan = 0.0
+	loot._process(0.01)
+	check_eq(loot.drops.size(), 3, "laid again on its return")
+	var found := false
+	for e in loot.drops:
+		if (e["contents"] as Dictionary).has("wine"):
+			found = (e["node"] as Node3D).global_position.distance_to(Vector3(-47, 1, 2)) < 0.01
+	check(found, "where it lay on the world")
+	loot._scan = 0.0
+	loot._process(0.01)
+	check_eq(loot.drops.size(), 3, "laid once, not again")
+	_data()
+	var e0: Dictionary = loot.drops.filter(func(x): return (x["contents"] as Dictionary).has("wine"))[0]
+	loot.give(e0, true)
+	check_eq(CosmosLoot.records("test_world").size(), 2, "what you took gone from the save")
+	fc.queue_free()
+	CosmosGame.extra = saved_extra
+	await tree.process_frame
+
+
+## Each thing's model (CosmosLoot.item_mesh: made on a worker, shared) faces out and is small; an item's material its own.
+func test_the_things_meshes_face_out() -> void:
+	var L: GDScript = load(CosmosLoot.ITEMS_LOOK)
+	CosmosLoot.warm_items()
+	for sh: String in L.get("SHAPES"):
+		var m: Mesh = null
+		var t0 := Time.get_ticks_msec()
+		while m == null and Time.get_ticks_msec() - t0 < patience(20000):
+			m = CosmosLoot.item_mesh(sh)
+			if m == null:
+				await tree.process_frame
+		check(m != null, "%s: made" % sh)
+		if m == null:
+			continue
+		check(m == CosmosLoot.item_mesh(sh), "%s: one mesh, shared" % sh)
+		var bad := 0
+		var tris := 0
+		var verts := 0
+		for si in m.get_surface_count():
+			var arr := m.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var nm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			verts += v.size()
+			for k in range(0, idx.size(), 3):   # (each triangle wound as its vertices' normals face: clockwise front faces)
+				var p0 := v[idx[k]]
+				var nrm := (v[idx[k + 1]] - p0).cross(v[idx[k + 2]] - p0)
+				tris += 1
+				if nrm.length() > 1e-12 and nrm.dot(nm[idx[k]] + nm[idx[k + 1]] + nm[idx[k + 2]]) > 0.0:
+					bad += 1
+		check(bad * 20 < tris, "%s: its triangles wound to face out: %d of %d off" % [sh, bad, tris])
+		check(verts < 12000, "%s: small (%d vertices)" % [sh, verts])
+	check(CosmosLoot.item_material("wine") == CosmosLoot.item_material("wine"), "an item's material shared")
+	check(CosmosLoot.item_material("wine") != CosmosLoot.item_material("honey"), "each item its own colours")
 

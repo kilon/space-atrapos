@@ -103,8 +103,6 @@ static func warm() -> void:
 		soon("container|ec%d" % st, func(): return CL.call("_make", st))
 	for red: bool in [false, true]:
 		soon("crate|ec%s" % red, func(): return crate(red))
-	var LT: GDScript = load("res://scripts/world/looks/loot_look.gd")
-	soon("loot|ec", func(): return LT.call("build"))
 	var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
 	if rig.has_method("warm_cages"):
 		rig.call("warm_cages")

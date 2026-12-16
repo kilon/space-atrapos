@@ -1,0 +1,15 @@
+{
+ "asset": "triceratops",
+ "refs": {
+  "left": "refs/triceratops_sheet.png@0,0,1005,887",
+  "front": "refs/triceratops_sheet.png@955,0,450,887",
+  "top": "refs/triceratops_sheet.png@1415,0,359,887:rot180"
+ },
+ "front": "-z",
+ "palette": "",
+ "seed": 0,
+ "params": {},
+ "height": 4.3,
+ "views": [],
+ "look": "triceratops"
+}

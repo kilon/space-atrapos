@@ -3,7 +3,7 @@
  "id": "0.35",
  "title": "Lathe round the up axis",
  "date": "2026-12-14",
- "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101). Then proteas: the game's GDScript, with an IDE (patch 0102). Then proteas: the game as objects (patch 0103). Then the Proteas console completes as you type (patch 0104). Then living docs: the game shows itself (patch 0105). Then proteas inside Morpheas: the Code pane (patch 0106). Then the code and the viewport point at each other (patch 0107). Then the Generator, and assets that open light (patch 0108). Then pirates on the worlds, and how they fight (patch 0109). Then pirate camps to storm, and faster loading (patch 0110). Then bounties, ragdolls and loot that comes to you (patch 0111).",
+ "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101). Then proteas: the game's GDScript, with an IDE (patch 0102). Then proteas: the game as objects (patch 0103). Then the Proteas console completes as you type (patch 0104). Then living docs: the game shows itself (patch 0105). Then proteas inside Morpheas: the Code pane (patch 0106). Then the code and the viewport point at each other (patch 0107). Then the Generator, and assets that open light (patch 0108). Then pirates on the worlds, and how they fight (patch 0109). Then pirate camps to storm, and faster loading (patch 0110). Then bounties, ragdolls and loot that comes to you (patch 0111). Then dinosaurs, real loot and salvaged ships (patch 0112).",
  "patches": [
   "0097",
   "0098",
@@ -19,7 +19,8 @@
   "0108",
   "0109",
   "0110",
-  "0111"
+  "0111",
+  "0112"
  ],
  "steps": [
   {
@@ -983,6 +984,102 @@
       340
      ],
      "text": "Collision view, awnings, ragdolls",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
+    },
+    {
+     "t": "text",
+     "at": [
+      500,
+      430
+     ],
+     "text": "... and 6 more steps",
+     "size": 15,
+     "color": "dim",
+     "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0112",
+   "title": "Patch 0112 - Dinosaurs, real loot and salvaged ships",
+   "text": "Two dinosaurs come to the forest worlds: a triceratops, sculpted by hand from its reference and grazing in herds at its real size, and a fully animated tyrannosaur that hunts alone. Loot is now the things themselves - 33 small 3D models, from coins and haunches of meat to amphorae, ingots, pistols and scrolls - twice their size, floating, turning slowly and outlined in light by kind (gold money, red weapons, green food, cyan ores, violet technology, orange relics); it never expires and stays in your save, and it flies to you from 3.5 m.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0112\nDinosaurs, real loot and salvaged ships",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Assets made from reference picture",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "Precise tracing; the triceratops r",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "The triceratops, sculpted by hand",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "The triceratops alive in the game",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      340
+     ],
+     "text": "The tyrannosaur, fully animated",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      340
+     ],
+     "text": "Pirates' animations no longer free",
      "color": "blue",
      "size": 15,
      "delay": 1.05

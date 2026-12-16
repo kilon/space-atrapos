@@ -1143,8 +1143,10 @@ static func _stair_s(sol: Array, a: Vector3, b: Vector3, w: float) -> void:
 			pipe(q - Vector3(0, 0.15, 0), q + Vector3(0, 0.95, 0), 0.025)
 
 
-## A glass lean-to roof from the high edge (centre a) to the low (b), w across, panes about 1.5 m.
-static func _glass_roof_n(a: Vector3, b: Vector3, w: float) -> void:
+## A glass lean-to roof from the high edge (centre a) to the low (b), w across, panes about 1.5 m. Solid (`sol` given):
+## a stair of thin flat boxes down its slope, like the awning's - each step under a walker's STEP, so it's a roof you
+## stand on and bump into, never sink through (2026-12-16: you sank into the stalls' roofs).
+static func _glass_roof_n(a: Vector3, b: Vector3, w: float, sol = null) -> void:
 	var wd := Vector3.RIGHT
 	var nrm := (b - a).normalized().cross(wd).normalized()
 	if nrm.y < 0.0:
@@ -1159,6 +1161,18 @@ static func _glass_roof_n(a: Vector3, b: Vector3, w: float) -> void:
 		bar("rafter", a + wd * x, b + wd * x, 0.06, 0.08, GUN)
 	bar("purlin", a - wd * w * 0.5, a + wd * w * 0.5, 0.08, 0.1, STEELR)
 	bar("lip", b - wd * w * 0.5, b + wd * w * 0.5, 0.08, 0.12, STEELR)
+	if sol is Array:
+		var rows := maxi(2, int(ceil(Vector2(b.x - a.x, b.z - a.z).length() / 0.6)))
+		for i in rows:
+			var c0 := a.lerp(b, float(i) / rows)
+			var c1 := a.lerp(b, float(i + 1) / rows)
+			var lo := Vector2(INF, INF)
+			var hi := Vector2(-INF, -INF)
+			for q: Vector3 in [c0 - wd * w * 0.5, c0 + wd * w * 0.5, c1 - wd * w * 0.5, c1 + wd * w * 0.5]:
+				lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.z))
+				hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.z))
+			var y1 := maxf(c0.y, c1.y) + 0.08
+			sol.append([(lo + hi) * 0.5, (hi - lo) * 0.5, y1 - 0.2, y1])
 
 
 ## A long stall under a glass roof: a back wall carrying big displays, posts and braces, a counter with desk monitors, amber strip
@@ -1183,7 +1197,7 @@ static func _stall_block(rng: RandomNumberGenerator, sol: Array, x0: float, x1: 
 		hbox("post_foot", Vector3(x, 0.06, zf), Vector3(0.4, 0.12, 0.4), CONC)
 	bar("header", Vector3(x0, Hf + 0.05, zf), Vector3(x1, Hf + 0.05, zf), 0.18, 0.2, GUN)
 	bar("topbar", Vector3(x0, H + 0.1, zb + 0.15), Vector3(x1, H + 0.1, zb + 0.15), 0.18, 0.2, GUN)
-	_glass_roof_n(Vector3(xm, H + 0.05, zb + 0.2), Vector3(xm, Hf + 0.1, zf + 0.5), W)
+	_glass_roof_n(Vector3(xm, H + 0.05, zb + 0.2), Vector3(xm, Hf + 0.1, zf + 0.5), W, sol)
 	for i in np:
 		var cx := x0 + W * (i + 0.5) / np
 		strip(Vector3(cx - 0.8, Hf - 0.18, zf - 0.35), Vector3(cx + 0.8, Hf - 0.18, zf - 0.35), BEAM, 0.07)
@@ -1560,7 +1574,7 @@ static func _shack(rng: RandomNumberGenerator, sol: Array, rr: float, v: int) ->
 		_monitor(Vector3(cx - 1.0, 1.5, zf + 0.7), Vector3.BACK, 0.45, 0.3)
 		for k in 4:
 			K.box("cpanel", Vector3(1.0, 0.6, 0.03), Transform3D(Basis(), Vector3(cx - 1.65 + k * 1.1, 0.5, zf + 1.12)), {"mats": _m([STEELR if k % 2 == 0 else CONC]), "level": 0})
-		_glass_roof_n(Vector3(cx, H - 0.1, zf + 0.2), Vector3(cx, 3.2, zf + 1.7), 5.0)
+		_glass_roof_n(Vector3(cx, H - 0.1, zf + 0.2), Vector3(cx, 3.2, zf + 1.7), 5.0, sol)
 		for px in [cx - 2.4, cx + 2.4]:
 			var pf: float = px
 			_sb(sol, "roof_post", Vector3(pf, 1.6, zf + 1.65), Vector3(0.16, 3.2, 0.16), STEELR)

@@ -12,8 +12,13 @@ varying vec4 v_aux;
 
 void vertex() {
 	v_row = int(CUSTOM0.x + 0.5);
+#ifdef EC_REST
+	v_obj = CUSTOM1.xyz;   // (a skinned mesh: where the vertex is at rest - ec_material_rest.gdshader)
+	v_nrm = CUSTOM2.xyz;
+#else
 	v_obj = VERTEX;
 	v_nrm = NORMAL;
+#endif
 	v_aux = COLOR;
 	int fl = ec_flags(v_row);
 	if ((fl & 1) != 0 && sway > 0.0) {

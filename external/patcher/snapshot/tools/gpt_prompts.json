@@ -1,0 +1,30 @@
+{
+ "sheet": {
+  "import": "",
+  "prompt": "Create a model reference sheet of {subject} for building an accurate 3D model. {details}Three views side by side on one image, left to right: the left side (facing left), the front (facing the viewer), and the top (seen from straight above, head toward the top). True orthographic projection - no perspective at all - every view at exactly the same scale, standing on the same ground line, the views not touching or overlapping each other. A neutral standing pose, all limbs visible, mouth closed, nothing cut off by the frame. Photoreal, highly detailed anatomy: real skin folds, wrinkles, scales or plates, eyes, nostrils, nails, every surface detail clearly readable. Even, soft, neutral studio lighting, no dramatic shadows, no cast shadow on the ground. Plain pure white background. No text, no labels, no grid, no scale bars. Wide landscape image."
+ },
+ "lines": {
+  "import": "python3 tools/ref_compare.py inks {asset} {image}",
+  "prompt": "Draw tracing lines ON TOP of the attached image. This is for 3D modelling, so precision matters more than looks. The image shows {subject} in these views: {views}. Keep the image itself exactly as it is: same size, same framing, same position and shape of everything. Do not redraw, restyle, recolour, move, crop, zoom or improve the {kind} or the background. Only add thin lines (2-3 px), drawn exactly over the features, on every view in the image. Use only these pure colours, one per kind of feature: Magenta #FF00FF: each eye - a closed line along the eyelid opening, and a second closed line round the bony socket around it. Red #FF0000: the mouth line along its whole length, and a closed line round each nostril. Green #00FF00: every skin fold and wrinkle (neck folds, the wrinkle bands round knees, ankles and elbows, folds on flank, belly, face and back) - one line along the deepest, darkest part of each crease, following its exact curve. Blue #0000FF: a closed line round each nail, claw or hoof on every visible toe. Yellow #FFFF00: each foot - a line where the foot meets the leg (the ankle crease), and the line between each toe. Cyan #00FFFF: the edges of crests, frills, plates or spines where they meet the body, and a closed line round each knob or spike on their rims. Rules: lines only - no fills, no labels, no text, no arrows, no glow or soft edges; draw only on the {kind}, never on the background; trace only what is really visible in each view, invent nothing hidden. Output a PNG at the same resolution."
+ },
+ "parts": {
+  "import": "",
+  "prompt": "Make a copy of the attached image at exactly the same size and framing, {subject} in exactly the same pose and outline, with each body part filled with one flat solid colour - no shading, no texture, no outlines, no labels, no text; the white background stays white. The boundaries between colours follow the real anatomical seams. Head and beak/jaw #FF0000; frill or crest #FF8000; horns #FFFF00; neck #00FF80; torso #0080FF; tail #8000FF; front left leg #FF00FF; front right leg #FF0080; back left leg #00FFFF; back right leg #0000FF; feet below the ankle #804000; nails and claws #FFFFFF. Do this on every view in the image. Output a PNG at the same resolution."
+ },
+ "depth": {
+  "import": "",
+  "prompt": "Make a depth map of the attached image of {subject} ({views}): exactly the same size, framing and outline, in greyscale - nearest to the viewer white, farthest black, the background pure black. Smooth and continuous: no texture, no lighting, no shadows, no outlines, only distance. Small forms (eye sockets, skin folds, nostrils, toes) show their true relief. Do this on every view in the image. Output a PNG at the same resolution."
+ },
+ "albedo": {
+  "import": "",
+  "prompt": "Make a copy of the attached image at exactly the same size, framing and outline of {subject} ({views}) showing only the skin's own colours: no lighting, no shadows, no highlights, no ambient occlusion - as if lit perfectly evenly from every side. Keep every colour, stripe, spot and pattern exactly where it is. Background white. Output a PNG at the same resolution."
+ },
+ "ortho": {
+  "import": "",
+  "prompt": "Redraw this exact {kind} ({subject}) (same anatomy, proportions, colours and pattern) as a model turnaround sheet in true orthographic projection - no perspective at all - four views side by side at exactly the same scale, all standing on the same ground line: left side, front, back, top. Plain white background, even flat lighting, no cast shadows."
+ },
+ "closeups": {
+  "import": "",
+  "prompt": "Using the attached reference sheet of {subject}, make one wide image with three photoreal close-ups side by side, each of the same {kind} exactly as in the sheet (same anatomy, colours, pattern): 1) the eye and the area round it, 2) a front foot seen from the front, 3) the mouth and nostril seen from the side. {closeup_extra}On each close-up draw thin (2-3 px) tracing lines in pure colours: magenta #FF00FF closed lines round the eyelid opening and round the bony socket; red #FF0000 along the mouth line and round each nostril; green #00FF00 along every skin fold and wrinkle; blue #0000FF closed lines round each nail or claw; yellow #FFFF00 at the ankle crease and between the toes; cyan #00FFFF along the edges of crests, frills or plates. Lines only - no labels, no text, no arrows. Plain white background."
+ }
+}

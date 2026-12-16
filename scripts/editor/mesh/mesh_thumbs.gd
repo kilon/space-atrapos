@@ -11,6 +11,7 @@ signal made(key: String, tex: Texture2D)
 const SIZE := 128
 const FRAMES := 24
 const DIR := "user://cache/mesh_thumbs/"
+const CJ := preload("res://scripts/core/cache_janitor.gd")   # (the caches' janitor: what's read stamped, kept)
 const VERSION := 2
 
 var _mem := {}            # key -> Array of AtlasTexture (the turntable)
@@ -115,6 +116,7 @@ func frames(key: String, file := "") -> Array:
 	if not _reading.has(key):
 		var disk := _disk(key, file)
 		if FileAccess.file_exists(disk):
+			CJ.touch(disk)
 			_reading[key] = disk
 			_read_queue.append(key)
 	return []

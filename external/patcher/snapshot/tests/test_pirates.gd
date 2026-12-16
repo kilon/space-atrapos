@@ -527,6 +527,83 @@ func test_ship_visits_land_and_leave() -> void:
 	await tree.process_frame
 
 
+## An abandoned camp's ships are salvaged: a pirate ship lands, its man comes down the ramp and boards an abandoned one,
+## which flies off the world for good (its slot in the camp's record - not landed again); out of sight they go unseen.
+func test_abandoned_ships_salvaged() -> void:
+	_fresh()
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var pl := w.planet
+	var camps := c.camps_of(pl)
+	var cp: Vector3 = camps[0][0]
+	var d := cp.normalized()
+	var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	var at := (cp + t * 40.0).normalized()
+	w.global_position = pl.to_global(at * (pl.radius + w.floor_at(at * pl.radius) + 0.05))
+	var node: Node3D = null
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < patience(30000):
+		c._life()
+		await tree.process_frame
+		node = camps[0][1]
+		if node != null and int(node.get_meta("ships_made", 0)) >= (node.get_meta("designs", []) as Array).size() and not (node.get_meta("designs", []) as Array).is_empty():
+			break
+	check(node != null and not (node.get_meta("ships", []) as Array).is_empty(), "the camp is built, its ships landed")
+	if node == null or (node.get_meta("ships", []) as Array).is_empty():
+		return
+	var dir: Node = c.get_node("PirateDirector")
+	var key := str(camps[0][3])
+	var pe: GDScript = load(PE)
+	var rec: Dictionary = pe.camp(key)
+	rec["abandoned"] = Galaxy.time   # (its people all dead)
+	var before: int = dir._abandoned_ships(node).size()
+	check(before > 0, "its ships stand abandoned")
+	(dir.get_meta("st") as Dictionary).get_or_add("salvage", {})[key] = {"next": 0.0}   # (due)
+	var claimed: Node3D = null
+	var salvager: Node3D = null
+	for k in 3000:
+		Galaxy.time += 0.1
+		if k % 4 == 0:
+			await tree.process_frame   # (frames for the man's model - made on a worker that needs the main thread)
+		dir._salvage_tick(pl, key, rec, node)
+		var e: Dictionary = (dir.get_meta("st") as Dictionary)["salvage"][key]
+		if e.get("ship") != null and is_instance_valid(e["ship"]):
+			salvager = e["ship"]
+		if is_instance_valid(salvager):
+			salvager._process(0.1)
+		var man = e.get("man")
+		if man != null and is_instance_valid(man) and not man.has_meta("boarded"):
+			check(man.get_meta("band_board", null) != null, "the salvager's man sets off to board an abandoned ship")
+			man.set_meta("boarded", true)   # (his walk up the ramp: CosmosNpc.board_pirate - the tactics' own, tested there)
+		for sh in node.get_meta("ships", []):
+			if is_instance_valid(sh) and sh.has_meta("claimed"):
+				claimed = sh
+		if claimed != null:
+			break
+	check(claimed != null, "an abandoned ship is claimed")
+	if claimed == null:
+		return
+	check(salvager != null, "a salvager came down for it")
+	for k in 400:
+		Galaxy.time += 0.1
+		if not is_instance_valid(claimed) or claimed.is_queued_for_deletion():
+			break
+		claimed._process(0.1)
+	check(not is_instance_valid(claimed) or claimed.is_queued_for_deletion(), "and flown off the world for good")
+	check_eq((rec.get("claimed", []) as Array).size(), 1, "its slot kept in the camp's record")
+	check_eq(dir._abandoned_ships(node).size(), before - 1, "one fewer standing")
+	node.set_meta("heal_ms", -999999)
+	dir._ships_heal(node)
+	check_eq(dir._abandoned_ships(node).size(), before - 1, "not landed again by the camp's heal")
+	Galaxy.time += dir.SALVAGE_UNSEEN + 1.0   # (long abandoned, you far off)
+	dir._salvage_unseen(key, rec, node)
+	await tree.process_frame
+	check_eq(dir._abandoned_ships(node).size(), 0, "the rest taken unseen")
+	People.reset()
+	c.queue_free()
+	await tree.process_frame
+
+
 func pe_camp(npc) -> Dictionary:
 	return (load(PE) as GDScript).camp(str(npc.get_meta("camp")))
 
@@ -553,3 +630,39 @@ func _on_foot(c: Cosmos) -> CosmosWalker:
 		c.ship._process(1.0 / 30.0)
 	c.disembark()
 	return c.walker
+
+
+## A pirate's clips keep playing in a fight (npc_tactics thinks every frame and never poses them by hand): one posed by
+## hand - left so by its time far away, or so from Stage3D - is handed back to its AnimationPlayer, its clip moving on.
+func test_fighting_pirates_clips_never_freeze() -> void:
+	_fresh()
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var pl := w.planet
+	var camps := c.camps_of(pl)
+	var cp: Vector3 = camps[0][0]
+	var d := cp.normalized()
+	var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+	var at := (cp + t * 40.0).normalized()
+	w.global_position = pl.to_global(at * (pl.radius + w.floor_at(at * pl.radius) + 0.05))
+	var pir: Array = []
+	var t0 := Time.get_ticks_msec()
+	while pir.is_empty() and Time.get_ticks_msec() - t0 < patience(20000):
+		c._life()
+		await tree.process_frame
+		for n in c.npcs:
+			if is_instance_valid(n) and n.role == "pirate" and not n.dead and n._anim != null and n.planet != null and n.ride == null:
+				pir.append(n)
+	check(not pir.is_empty(), "the camp's pirates out")
+	for k in 2:
+		for n in pir:
+			n._anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+			n._anim_manual = k == 0   # (posed by hand: left so far away - or fresh from Stage3D, the flag never set)
+			n.global_position = w.global_position + (n.global_position - w.global_position).limit_length(20.0)
+		for f in 5:
+			await tree.process_frame
+		var posed := 0
+		for n in pir:
+			if is_instance_valid(n) and not n.dead and n._anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+				posed += 1
+		check_eq(posed, 0, "near you, every pirate's clips played by its AnimationPlayer (%s)" % ("left posed from far" if k == 0 else "fresh from Stage3D"))

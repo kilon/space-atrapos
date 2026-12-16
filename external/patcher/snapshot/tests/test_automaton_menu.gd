@@ -42,6 +42,43 @@ func test_inventory_page_is_yours() -> void:
 	pd.free()
 
 
+## Right-click a stack: its menu - "Delete item" empties the slot, the things gone for good (the rest kept).
+func test_delete_a_stack_from_its_menu() -> void:
+	var pd := _data()
+	var before: int = pd.count("iron_ore")
+	pd.add_item("iron_ore", 30)
+	pd.add_item("medicine", 2)
+	var page: Control = load("res://scripts/ui/pages/inventory_page.gd").new()
+	page.data = pd
+	tree.root.add_child(page)
+	page.refresh()
+	var ore: Array = page.find_children("*", "", true, false).filter(func(n): return n.get("payload") is Dictionary and n.payload.get("src") == "hold" and n.payload.get("id") == "iron_ore")
+	check(not ore.is_empty(), "the ore's stack in a slot")
+	if ore.is_empty():
+		return
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.pressed = true
+	(ore[0] as Control).gui_input.emit(ev)
+	var menu: Array = page.find_children("*", "PopupMenu", true, false)
+	check_eq(menu.size(), 1, "a right-click opens its menu")
+	if menu.is_empty():
+		return
+	var pm: PopupMenu = menu[0]
+	var at := -1
+	for i in pm.item_count:
+		if pm.get_item_text(i).begins_with("Delete item"):
+			at = i
+	check(at >= 0, "with Delete item in it")
+	pm.id_pressed.emit(pm.get_item_id(at))
+	check_eq(pd.count("iron_ore"), maxi(0, before + 30 - 100) if before + 30 > 100 else 0, "the stack destroyed")
+	check_eq(pd.count("medicine"), 2, "the rest kept")
+	var left: Array = page.find_children("*", "", true, false).filter(func(n): return n.get("payload") is Dictionary and n.payload.get("src") == "hold" and n.payload.get("id") == "iron_ore")
+	check(left.is_empty() or before + 30 > 100, "its slot empty")
+	page.queue_free()
+	pd.free()
+
+
 func test_one_inventory_and_no_research_in_saves() -> void:
 	var pd := _data()
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(pd.get_save_data()))

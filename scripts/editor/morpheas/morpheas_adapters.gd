@@ -61,6 +61,12 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 		{"id": "mammoth", "label": "Mushroom mammoth", "category": "Fauna", "source": "res://scripts/world/life/cosmos_mammoth.gd",
 			"about": "The mushroom mammoth's own model (CosmosMammoth: its body, the fungus on its back, mammoth.gdshader's skin) on its skeleton (BONES), moved by its Rig.",
 			"empires": [], "params": _beast_params("mykelephas"), "build": _beast.bind("mykelephas")},
+		{"id": "trex_rig", "label": "Tyrannosaur in motion", "category": "Fauna", "source": "res://scripts/world/life/cosmos_trex.gd",
+			"about": "The tyrannosaur as the game moves it (cosmos_trex.gd): its look's one skinned mesh on its skeleton (BONES), posed by its Rig - the walk and run on planted feet, its acts standing about, and a button for each move: the roar, the bite (and low, at a man), the prey shaken, the stomp, the tail whip.",
+			"empires": [], "params": _beast_params("trex"), "build": _beast.bind("trex")},
+		{"id": "triceratops_rig", "label": "Triceratops in motion", "category": "Fauna", "source": "res://scripts/world/life/cosmos_triceratops.gd",
+			"about": "The triceratops as the game moves it (cosmos_triceratops.gd): its look's one skinned mesh on its skeleton (BONES), posed by its Rig - the walk and trot on planted feet, browsing, looking round, pawing the ground, and a button for its bellow and its horns' blow.",
+			"empires": [], "params": _beast_params("triceratops"), "build": _beast.bind("triceratops")},
 		{"id": "fox", "label": "Fox", "category": "Fauna", "source": "res://scripts/world/life/cosmos_fox.gd",
 			"about": "The fox's own model (CosmosFox) on its skeleton (BONES), moved by its Rig.",
 			"empires": [], "params": _beast_params("fox"), "build": _beast.bind("fox")},
@@ -748,7 +754,13 @@ static func _fauna(s: GDScript, c: Dictionary) -> Dictionary:
 	rng.seed = int(c["seed"])
 	var id := str(c["params"].get("species", "goat"))
 	var k: Dictionary = s.call("shaped", id, rng, AssetProps.values(s, c["params"]))   # (its properties and its parts' - the kit's)
-	if MorpheasAdapters.cage_wanted() and str(k.get("model", "")) != "":   # (a species with a model of its own: that model's cages)
+	if MorpheasAdapters.cage_wanted() and CosmosCreature.RIGGED.has(str(k.get("model", ""))):   # (a dinosaur: its look's ECurve objects, each point on its bones)
+		var ds: GDScript = load(CosmosCreature.RIGGED[str(k["model"])])
+		var dm: Dictionary = (load("res://scripts/world/life/dino_kit.gd") as GDScript).bound_model(load(str(ds.LOOK)), ds.BONES, ds.bones_of)
+		var der := MorpheasAdaptersWorld._ecm_result(dm, 12.0, str(k.get("name", id)))
+		if not der.is_empty():
+			return der
+	elif MorpheasAdapters.cage_wanted() and str(k.get("model", "")) != "":   # (a species with a model of its own: that model's cages)
 		var ms: GDScript = load("res://scripts/world/life/cosmos_%s.gd" % str(k["model"]))
 		var bc := {"seed": c["seed"], "emp": "", "params": {"c1": k.get("c1", CosmosFauna.SPECIES[id][8]), "c2": k.get("c2", CosmosFauna.SPECIES[id][9])}}
 		var br := _beast(ms, bc, id)
@@ -858,6 +870,14 @@ static func _beast(s: GDScript, c: Dictionary, species: String) -> Dictionary:
 		lift.add_child(sk)
 		var rig: Object = s.call("rig", sk, int(c["seed"]))
 		var acts: Array = {"mykelephas": ["stand", "graze", "look", "fan", "rest", "dust"], "fox": ["stand", "look", "sniff", "sit", "pounce"]}.get(species, [])
+		var rig_consts: Dictionary = (rig.get_script() as Script).get_script_constant_map()
+		if acts.is_empty() and rig_consts.get("ACTS") is Array:
+			acts = rig_consts["ACTS"]   # (a dinosaur's: its Rig's own list)
+		var moves: Array = [["call_out", "Trumpet"]] if rig.has_method("call_out") else []
+		if s.get_script_constant_map().get("MOVES") is Array:   # (its moves, a button each: the tyrannosaur's roar, bites, stomp, tail whip)
+			moves = []
+			for mv: Array in s.get_script_constant_map()["MOVES"]:
+				moves.append([str(mv[0]), str(mv[1])])
 		var defs: Array = [["speed", 0.0, 0.0, snappedf(run * 1.5, 0.1)], ["size", size, 0.05, 40.0], ["idle", true], ["alarm", false]]
 		if "act" in rig and not acts.is_empty():
 			defs.append(["act", "(any)", ["(any)"] + acts])
@@ -870,7 +890,7 @@ static func _beast(s: GDScript, c: Dictionary, species: String) -> Dictionary:
 		out["node"] = lift
 		out["note"] = "%d bones" % sk.get_bone_count()
 		out["anim"] = {"kind": "rig", "rig": rig, "skeleton": sk, "skin": s.call("skin"), "lift": lift, "inputs": defs, "bones_const": true,
-			"actions": [["call_out", "Trumpet"]] if rig.has_method("call_out") else [],
+			"actions": moves,
 			"tips": {"speed": "Its speed (m/s) - Rig.step's v: it walks %.1f, runs %.1f." % [float(sp.get("walk", 1.0)), run],
 				"size": "Metres a unit of its model (Rig.step's size: the gait's scale) - the species' own by default.",
 				"idle": "Standing about: it does its acts.", "alarm": "Upset (Rig.step's alarm): fleeing or charging.",

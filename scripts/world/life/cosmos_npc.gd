@@ -346,7 +346,7 @@ func _lazy_step(delta: float) -> float:
 	_lazy_dt += delta
 	var f: Node3D = cosmos.focus() if cosmos and cosmos.has_method("focus") else null
 	var far: bool = f != null and f.global_position.distance_squared_to(global_position) > LAZY_FAR * LAZY_FAR
-	if _anim and far != _anim_manual:   # (its animation too: far, posed a frame in three)
+	if _anim and (far != _anim_manual or (_anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL) != far):   # (its animation too: far, posed a frame in three - the player's own mode checked, not only the flag: a model comes from Stage3D posed by hand)
 		_anim_manual = far
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if far else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 	if far:
@@ -360,11 +360,21 @@ func _lazy_step(delta: float) -> float:
 	return d
 
 
+## Its clips played every frame by the AnimationPlayer itself - for what thinks every frame and never calls
+## _lazy_step (the pirates' fights - npc_tactics, a dungeon's or a cave's, the alarm run, the fall): posed by hand
+## there, nothing would advance them - the clip frozen on its first frame.
+func _anim_live() -> void:
+	if _anim and _anim.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE:
+		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	_anim_manual = false
+
+
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	if planet == null:
 		return
 	if dead:
+		_anim_live()
 		_dead_t += delta
 		if _dead_t > 14.0:   # (lying where it fell a while)
 			queue_free()
@@ -396,6 +406,8 @@ func _process(delta: float) -> void:
 		return
 	if _off == 5:
 		return   # (back aboard: gone with it)
+	if has_meta("alerting"):
+		_anim_live()
 	if has_meta("alerting") and load("res://scripts/world/life/bounty.gd").run_step(self, delta):   # (a witness of your kill, running to raise the alarm - bounty.gd)
 		return
 	if town:
@@ -403,6 +415,7 @@ func _process(delta: float) -> void:
 		if d >= 0.0:
 			_citizen(d)
 		return
+	_anim_live()   # (everything below thinks every frame)
 	if dungeon:
 		_dungeon_fight(delta)
 		return

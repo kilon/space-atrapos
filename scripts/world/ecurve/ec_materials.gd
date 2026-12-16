@@ -169,9 +169,11 @@ static func number_of(id: String) -> int:
 	_lock.lock()
 	_load()
 	var n := int(_ids.get(id, -1))
+	var grown := false
 	if n < 0:
 		_merge_game_ids()   # (the game's file grown since it was read - a running game's live reload: its ids first)
 		n = int(_ids.get(id, -1))
+		grown = n >= 0
 	if n < 0:
 		n = USER_FROM
 		while _names.has(n):
@@ -180,8 +182,8 @@ static func number_of(id: String) -> int:
 		_names[n] = id
 		_save_user()
 	_lock.unlock()
-	if _image != null and n >= _image.get_height():
-		(func(): _rebuild()).call_deferred()   # (a row past the table's end: the table made taller, on the main thread)
+	if _image != null and (n >= _image.get_height() or grown):
+		(func(): _rebuild()).call_deferred()   # (a row past the table's end - or a game id new since the table was made, its row never written: the table made again, on the main thread)
 	return n
 
 
@@ -272,6 +274,41 @@ static func builtin(id: String) -> Dictionary:
 		return _creature(id)
 	if id.begins_with("pirate."):
 		return _pirate(id)
+	if id.begins_with("loot."):
+		return _loot(id)
+	return material(id, [])
+
+
+## loot.* (loot_items_look.gd - what the dead leave, each thing its own model): raw meat, its fat, bone, fired clay,
+## papyrus, wicker; and the item's own colours (the material made for it - CosmosLoot.item_material: its palette's main
+## and accent its picture's two colours) painted, as metal, as a gem's glossy glow, as a glowing part. (loot.leather /
+## cord / bronze: the old pouch's, gone 2026-12-16 - their numbers kept, never reused.)
+static func _loot(id: String) -> Dictionary:
+	match id:
+		"loot.meat":
+			return material(id, [solid(Color(0.5, 0.1, 0.08), 0.42), _mottle(9.0, 0.34, 0.66, 2), layer("noise", {"scale": 22.0, "octaves": 1.0, "lo": 0.55, "hi": 0.75},
+				{"blend": "multiply", "color": _lin(0.7), "color2": _lin(1.0), "channels": ["albedo"]})], "opaque", {"albedo": Color(0.5, 0.1, 0.08), "rough": 0.42})
+		"loot.fat":
+			return material(id, [solid(Color(0.8, 0.66, 0.5), 0.5), _mottle(6.0, 0.42, 0.58)], "opaque", {"albedo": Color(0.8, 0.66, 0.5), "rough": 0.5})
+		"loot.bone":
+			return material(id, [solid(Color(0.82, 0.76, 0.62), 0.62), _mottle(5.0, 0.4, 0.6, 2), _rough_noise(4.0, 0.8)], "opaque", {"albedo": Color(0.82, 0.76, 0.62), "rough": 0.62})
+		"loot.clay":
+			return material(id, [solid(Color(0.66, 0.38, 0.22), 0.82), _mottle(3.0, 0.4, 0.6, 2)], "opaque", {"albedo": Color(0.66, 0.38, 0.22), "rough": 0.82})
+		"loot.paper":
+			return material(id, [solid(Color(0.86, 0.79, 0.6), 0.9), _mottle(8.0, 0.4, 0.6, 2)], "opaque", {"albedo": Color(0.86, 0.79, 0.6), "rough": 0.9})
+		"loot.wicker":
+			return material(id, [solid(Color(0.62, 0.48, 0.28), 0.88), layer("grid", {"spacing": 0.02, "width": 0.004, "depth": 0.002, "coord": 0.0, "tone": 1.0},
+				{"blend": "multiply", "color": _lin(0.6), "channels": ["albedo"]})], "opaque", {"albedo": Color(0.62, 0.48, 0.28), "rough": 0.88})
+		"loot.tint":
+			return material(id, [solid("p:main", 0.6), _mottle(4.0, 0.44, 0.56, 2)], "opaque", {"albedo": "p:main", "rough": 0.6})
+		"loot.tint2":
+			return material(id, [solid("p:accent", 0.6), _mottle(4.0, 0.44, 0.56, 2)], "opaque", {"albedo": "p:accent", "rough": 0.6})
+		"loot.tint_metal":
+			return material(id, [solid("p:main", 0.32, 0.85), _mottle(2.0, 0.42, 0.58), _rough_noise(2.0, 0.5)], "opaque", {"albedo": "p:main", "rough": 0.32, "metal": 0.85})
+		"loot.gem":
+			return material(id, [solid("p:main", 0.08, 0.1, 0.6)], "opaque", {"albedo": "p:main", "rough": 0.08, "metal": 0.1, "emit": 0.6})
+		"loot.glow":
+			return material(id, [solid("p:accent", 0.3, 0.0, 3.0)], "opaque", {"albedo": "p:accent", "rough": 0.3, "emit": 3.0})
 	return material(id, [])
 
 
@@ -283,12 +320,144 @@ static func _creature(id: String) -> Dictionary:
 		"creature.mammoth": [0.45, 0.9, 0.0], "creature.dragonfly": [0.55, 0.35, 0.0], "creature.aeromanta": [0.55, 0.5, 0.0],
 		"creature.sky_whale": [0.5, 0.6, 0.0], "creature.arachne": [0.4, 0.55, 0.0], "creature.fish": [0.55, 0.35, 0.0],
 		"creature.kraken": [0.45, 0.45, 0.0], "creature.glowworm": [0.7, 0.4, 1.0], "monster.skin": [0.5, 0.55, 0.0]}
+	if id.begins_with("creature.trike_"):
+		return _trike(id)
+	if id.begins_with("creature.trex_"):
+		return _trex(id)
 	if not LOOK.has(id):
 		return material(id, [])
 	var l: Array = LOOK[id]
 	var fl := {"sway": true} if id == "monster.skin" else {}
 	return material(id, [_mottle(4.0, 0.45, 0.58)], "opaque", {"albedo": _lin(float(l[0])), "rough": float(l[1]),
 		"emit": float(l[2])}, fl)
+
+
+## creature.trike_* (triceratops_look.gd): thick reptile hide - pebbled scales from 3D cell noise (darker in the gaps, a
+## relief the light catches), big soft patches of rust and charcoal, a pale belly and legs by height (the model's own
+## metres: the belly at 1.1, the back at 3.6); the frill's rust and dark fields; ivory horn, dark keratin, the eye.
+static func _trike(id: String) -> Dictionary:
+	const EARTH := Color(0.37, 0.285, 0.19)
+	const RUST := Color(0.70, 0.37, 0.12)
+	const CHAR := Color(0.13, 0.10, 0.085)
+	const UNDER := Color(0.43, 0.345, 0.245)
+	const IVORY := Color(0.76, 0.67, 0.50)
+	var scales := layer("noise", {"type": 1.0, "scale": 14.0, "octaves": 2.0, "lo": 0.1, "hi": 0.8},
+		{"blend": "overlay", "color": _lin(0.74), "color2": _lin(0.16), "channels": ["albedo", "height"]})
+	var plates := layer("noise", {"type": 1.0, "scale": 3.4, "octaves": 1.0, "lo": 0.45, "hi": 1.0},
+		{"blend": "overlay", "color": _lin(0.52), "color2": _lin(0.22), "channels": ["albedo", "height"]})
+	if id == "creature.trike_hide" or id == "creature.trike_face":
+		var hide := id == "creature.trike_hide"
+		var rust := solid(RUST, 0.85)
+		rust["mask"] = mask("noise", 1.3, 0.57)
+		rust["opacity"] = 0.6 if hide else 0.4
+		var dark := solid(CHAR, 0.9)
+		dark["mask"] = mask("noise", 0.8, 0.52)
+		dark["opacity"] = 0.55
+		# (the back's markings end where the flank turns under: the belly and the legs earth-brown, a shade lighter)
+		var under := solid(UNDER, 0.9)
+		under["mask"] = mask("gradient", 2.7, 1.7) if hide else mask("gradient", 2.6, 2.1)
+		under["opacity"] = 0.92 if hide else 0.3
+		# (the back's colour in broad soft zones under the finer patches)
+		var zone := solid(RUST, 0.85)
+		zone["mask"] = mask("noise", 0.38, 0.5)
+		zone["opacity"] = 0.4 if hide else 0.22
+		return material(id, [solid(EARTH, 0.88), zone, rust, dark, under, plates, scales,
+			_rough_noise(5.0, 0.97)], "opaque", {"albedo": EARTH, "rough": 0.88})
+	if id == "creature.trike_rust" or id == "creature.trike_dark":
+		var ground := RUST if id == "creature.trike_rust" else Color(0.24, 0.165, 0.115)
+		var other := solid(CHAR if id == "creature.trike_rust" else RUST, 0.85)
+		other["mask"] = mask("noise", 1.8, 0.56)
+		other["opacity"] = 0.7
+		return material(id, [solid(ground, 0.85), other, _mottle(2.4, 0.38, 0.62, 3), plates, scales, _rough_noise(5.0, 0.95)],
+			"opaque", {"albedo": ground, "rough": 0.85})
+	if id == "creature.trike_horn" or id == "creature.trike_knob":
+		var c := IVORY if id == "creature.trike_horn" else Color(0.72, 0.62, 0.45)
+		var stain := solid(Color(0.36, 0.27, 0.19), 0.7)
+		stain["mask"] = mask("noise", 0.6, 0.5)
+		stain["opacity"] = 0.22
+		return material(id, [solid(c, 0.5), stain, _mottle(1.4, 0.40, 0.60, 3), _mottle(22.0, 0.45, 0.55, 1), _rough_noise(7.0, 0.7)], "opaque",
+			{"albedo": c, "rough": 0.5})
+	const PLAIN := {"creature.trike_beak": [Color(0.20, 0.155, 0.12), 0.42], "creature.trike_nail": [Color(0.21, 0.17, 0.14), 0.62],
+		"creature.trike_eye": [Color(0.10, 0.055, 0.02), 0.12], "creature.trike_hole": [Color(0.035, 0.025, 0.02), 0.9]}
+	if PLAIN.has(id):
+		var c2: Color = PLAIN[id][0]
+		return material(id, [solid(c2, float(PLAIN[id][1])), _mottle(8.0, 0.42, 0.58, 2)], "opaque", {"albedo": c2,
+			"rough": float(PLAIN[id][1])})
+	return material(id, [])
+
+
+## creature.trex_* (trex_look.gd): a great theropod's hide - olive-brown and bronze, darker over the back (the faces
+## turned up), sandy under the belly, throat and tail (the faces turned down), dark stripes down the flanks and across
+## the tail (the stripes layer's bands along the body: bent and pinched by noise, never ruled), the legs darker toward
+## the feet; pebbled scales and larger plates from cell noise. The head mottled; charcoal claws, ivory teeth, a golden eye.
+static func _trex(id: String) -> Dictionary:
+	const OLIVE := Color(0.53, 0.405, 0.225)
+	const BRONZE := Color(0.60, 0.40, 0.17)
+	const BACK := Color(0.215, 0.175, 0.105)
+	const STRIPE := Color(0.13, 0.10, 0.065)
+	const BELLY := Color(0.74, 0.625, 0.445)
+	const LEG := Color(0.33, 0.25, 0.15)
+	var scales := layer("noise", {"type": 1.0, "scale": 15.0, "octaves": 2.0, "lo": 0.1, "hi": 0.8},
+		{"blend": "overlay", "color": _lin(0.70), "color2": _lin(0.26), "channels": ["albedo", "height"]})
+	var plates := layer("noise", {"type": 1.0, "scale": 4.2, "octaves": 1.0, "lo": 0.45, "hi": 1.0},
+		{"blend": "overlay", "color": _lin(0.52), "color2": _lin(0.33), "channels": ["albedo", "height"]})
+	if id == "creature.trex_hide":
+		var zone := solid(BRONZE, 0.85)
+		zone["mask"] = mask("noise", 0.7, 0.5)
+		zone["opacity"] = 0.5
+		var back := solid(BACK, 0.9)
+		back["mask"] = mask("solid", 0.55, 0.4)
+		back["opacity"] = 0.6
+		var stripes := layer("stripes", {"width": 0.17, "gap": 0.31, "angle": 9.0, "soft": 0.035, "coord": 5.0},
+			{"color": STRIPE, "opacity": 0.8, "channels": ["albedo"], "mask": mask("solid", -0.22, 0.34)})
+		var belly := solid(BELLY, 0.9)
+		belly["mask"] = mask("solid", -0.32, 0.36, true)
+		belly["opacity"] = 0.9
+		var low := solid(LEG, 0.9)
+		low["mask"] = mask("gradient", 2.0, 1.35)
+		low["opacity"] = 0.74
+		return material(id, [solid(OLIVE, 0.88), zone, back, stripes, belly, low, plates, scales], "opaque",
+			{"albedo": OLIVE, "rough": 0.88})
+	if id == "creature.trex_face" or id == "creature.trex_pale":
+		var ground := OLIVE if id == "creature.trex_face" else Color(0.55, 0.45, 0.28)
+		var zone2 := solid(BRONZE, 0.85)
+		zone2["mask"] = mask("noise", 1.6, 0.5)
+		zone2["opacity"] = 0.5
+		var dark := solid(BACK, 0.9)
+		dark["mask"] = mask("noise", 1.0, 0.56)
+		dark["opacity"] = 0.45
+		var top := solid(BACK, 0.9)
+		top["mask"] = mask("solid", 0.55, 0.4)
+		top["opacity"] = 0.6 if id == "creature.trex_face" else 0.0
+		var under := solid(BELLY, 0.9)
+		under["mask"] = mask("solid", -0.3, 0.36, true)
+		under["opacity"] = 0.8
+		var fine := layer("noise", {"type": 1.0, "scale": 22.0, "octaves": 2.0, "lo": 0.1, "hi": 0.8},
+			{"blend": "overlay", "color": _lin(0.72), "color2": _lin(0.17), "channels": ["albedo", "height"]})
+		var bumps := layer("noise", {"type": 1.0, "scale": 7.0, "octaves": 1.0, "lo": 0.4, "hi": 1.0},
+			{"blend": "overlay", "color": _lin(0.53), "color2": _lin(0.22), "channels": ["albedo", "height"]})
+		return material(id, [solid(ground, 0.86), zone2, dark, top, under, bumps, fine, _rough_noise(6.0, 0.95)], "opaque",
+			{"albedo": ground, "rough": 0.86})
+	if id == "creature.trex_scute" or id == "creature.trex_brow":
+		var c := Color(0.31, 0.25, 0.155) if id == "creature.trex_scute" else Color(0.36, 0.25, 0.15)
+		var worn := solid(Color(0.40, 0.32, 0.20), 0.7)
+		worn["mask"] = mask("solid", 0.75, 0.2)
+		worn["opacity"] = 0.3
+		return material(id, [solid(c, 0.72), worn, _mottle(3.0, 0.38, 0.62, 2), _mottle(18.0, 0.42, 0.58, 1), _rough_noise(6.0, 0.9)],
+			"opaque", {"albedo": c, "rough": 0.72})
+	if id == "creature.trex_tooth":
+		var stain := solid(Color(0.50, 0.38, 0.22), 0.5)
+		stain["mask"] = mask("noise", 2.5, 0.5)
+		stain["opacity"] = 0.3
+		return material(id, [solid(Color(0.70, 0.63, 0.47), 0.42), stain], "opaque", {"albedo": Color(0.70, 0.63, 0.47), "rough": 0.42})
+	const PLAIN := {"creature.trex_claw": [Color(0.075, 0.068, 0.062), 0.36], "creature.trex_eye": [Color(0.66, 0.42, 0.09), 0.08],
+		"creature.trex_pupil": [Color(0.012, 0.01, 0.008), 0.05], "creature.trex_mouth": [Color(0.11, 0.035, 0.032), 0.95],
+		"creature.trex_hole": [Color(0.035, 0.025, 0.02), 0.9]}
+	if PLAIN.has(id):
+		var c2: Color = PLAIN[id][0]
+		return material(id, [solid(c2, float(PLAIN[id][1])), _mottle(9.0, 0.43, 0.57, 2)], "opaque", {"albedo": c2,
+			"rough": float(PLAIN[id][1])})
+	return material(id, [])
 
 
 ## nature.* / flora.* (track D5 - nature_ec.gd, flora_ec.gd): rocks, ice, ore, crystals, the veins' hologram; bark,

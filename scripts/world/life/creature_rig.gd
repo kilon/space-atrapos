@@ -166,6 +166,8 @@ static func hints_for(aid: String, params: Dictionary, seed: int) -> Dictionary:
 			h["own"] = "res://scripts/world/life/cosmos_fox.gd"
 		"mammoth":
 			h["own"] = "res://scripts/world/life/cosmos_mammoth.gd"
+	if CosmosCreature.RIGGED.has(str(k.get("model", ""))):   # (a dinosaur: its own skeleton and Rig)
+		h["own"] = CosmosCreature.RIGGED[str(k["model"])]
 	return h
 
 
@@ -936,6 +938,33 @@ static func _own_clips(bones: Array, h: Dictionary) -> Dictionary:
 		if frames.size() < 4:
 			continue
 		out[str(spec[0])] = _recorded(bones, frames)
+	# Its moves (the script's MOVES: [method, name, seconds] - a dinosaur's roar, bite, stomp...): each called on a
+	# settled rig and recorded through.
+	var moves: Variant = sc.get_script_constant_map().get("MOVES")
+	if moves is Array:
+		for mv: Array in moves:
+			var sk2: Skeleton3D = sc.call("skeleton")
+			var rig2: Variant = sc.call("rig", sk2, 1)
+			var dt2 := 1.0 / FPS
+			var size2 := float(h.get("size", 1.0))
+			for i in 60:
+				rig2.step(dt2, 0.0, size2, false, true)
+			if not rig2.has_method(str(mv[0])):
+				sk2.free()
+				continue
+			rig2.call(str(mv[0]))
+			var frames2: Array = []
+			for i in int(float(mv[2]) * FPS) + 6:
+				rig2.step(dt2, 0.0, size2, false, true)
+				var rot2: Array = []
+				var pos2: Array = []
+				for bi in sk2.get_bone_count():
+					rot2.append(sk2.get_bone_pose_rotation(bi))
+					pos2.append(sk2.get_bone_pose_position(bi))
+				frames2.append([rot2, pos2])
+			sk2.free()
+			if frames2.size() >= 4:
+				out[str(mv[0])] = _recorded(bones, frames2)
 	return out
 
 

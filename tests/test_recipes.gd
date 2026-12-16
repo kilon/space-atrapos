@@ -65,8 +65,6 @@ func test_no_guide_no_layer_is_identical() -> void:
 	var r0: Array = CosmosRocks._rock_mesh(5)
 	var r1: Array = CosmosRocks.rock_mesh(5)
 	check((r0[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] == (r1[0] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], "no rock layer: the same rock")
-	var arr: Array = LootLook.build()["arrays"]
-	check(Recipes.apply_merged("loot", arr, 0) == arr, "no loot layer: the pouch as built")
 	MorpheasGuides.begin({})
 	var b3: Array = EmpireHulls.build("athens", false, 0)
 	check(MorpheasGuides.end() == ["outline"] and hash(b3[0][Mesh.ARRAY_VERTEX]) == int(plain["athens|0|0"]), "a build with guides but no \"outline\": the same hull (it asked for one)")
@@ -208,8 +206,6 @@ func test_recipe_registered_for_a_generator() -> void:
 	check(int(Recipes.for_asset("ship").get("states", {}).get("hull/skin", 0)) == 1 and Recipes.for_asset("rock").is_empty(), "found for the ships, not the rocks")
 	check(not Recipes.has_layers("ship"), "no surface-level layer step")
 	check(hash(EmpireHulls.build("sparta", true, 1)[0][Mesh.ARRAY_VERTEX]) == hash(plain[0][Mesh.ARRAY_VERTEX]), "the hull as before")
-	var arr: Array = LootLook.build()["arrays"]
-	check(Recipes.apply_merged("loot", arr, 0) == arr, "the pouch as built")
 	Recipes.use_registry(Recipes.LAYERS_REGISTRY)
 
 

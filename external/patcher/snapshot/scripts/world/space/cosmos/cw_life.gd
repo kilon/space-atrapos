@@ -81,7 +81,7 @@ func _life() -> void:
 		var t := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, _life_rng.randf() * TAU)
 		var at := (here + t * _life_rng.randf_range(LIFE_NEAR, LIFE_FAR)).normalized()
 		var n := _life_rng.randi_range(2, 4) if k["herd"] else 1
-		var apart := maxf(4.0, float(k["size"]) * float(k["scale"]) * 2.6)   # (a herd of giants: room between them)
+		var apart := maxf(4.0, float(k.get("apart", float(k["size"]) * float(k["scale"]) * 2.6)))   # (a herd of giants: room between them)
 		for i in n:
 			var d := (at * pl.radius + t.rotated(u, i * 1.7) * i * apart).normalized()
 			if pl.shape.sea > 0 and pl.shape.height(d) < 0.5:
@@ -207,6 +207,8 @@ func walker_strike(w: CosmosWalker) -> int:
 
 func creature_died(c: CosmosCreature) -> void:
 	CosmosLoot.of(self).drop_for(c)   # (what it leaves: a pouch by the body)
+	if c.has_meta("beast_kill") and not c.has_meta("player_hit"):
+		return   # (a tyrannosaur's prey: not your kill)
 	kills += 1
 	_kill_xp(c)
 	if hud:
@@ -215,6 +217,8 @@ func creature_died(c: CosmosCreature) -> void:
 
 func npc_died(n: CosmosNpc) -> void:
 	CosmosLoot.of(self).drop_for(n)
+	if n.has_meta("beast_kill") and not n.has_meta("player_hit"):
+		return   # (a tyrannosaur's prey: not your kill - no price on your head for it)
 	load("res://scripts/world/life/bounty.gd").of(self).on_kill(n)   # (seen? - a witness runs for help: a price on your head)
 	kills += 1
 	_kill_xp(n)

@@ -27,6 +27,8 @@ const KIND_ICONS := {"solid": "paint", "gradient": "knobs", "noise": "terrain", 
 const CHOICES := {"coord": ["UV (m)", "Face 0..1", "Object plane"], "mode": ["Linear", "Radial"],
 	"type": ["Fbm", "Cellular", "Ridged", "Value"]}
 const GRADIENT_COORDS := ["UV (m)", "Face 0..1", "Object plane", "Height", "Object X", "Object Z"]
+## (stripes: 3 / 4 / 5 are an animal's bands across the object's height / x / z - bent and pinched by noise)
+const STRIPE_COORDS := ["UV (m)", "Face 0..1", "Object plane", "Bands by height", "Bands along X", "Bands along Z"]
 const STYLES := {"emblem": ["Roundel", "Banner"], "ashlar": ["Courses", "Great blocks", "Town stone", "Town walls"],
 	"plaster": ["Always", "Town walls"]}
 const EMBLEMS := ["Palette's", "Triskelion", "Owl", "Lambda", "Rosette", "Lyre", "Spiral", "Skull", "Star"]
@@ -698,7 +700,7 @@ func _layer_card(d: Dictionary, i: int) -> Control:
 
 func _choices(kind: String, pn: String) -> Array:
 	if pn == "coord":
-		return GRADIENT_COORDS if kind == "gradient" else CHOICES["coord"]
+		return GRADIENT_COORDS if kind == "gradient" else (STRIPE_COORDS if kind == "stripes" else CHOICES["coord"])
 	if pn == "style" and STYLES.has(kind):
 		return STYLES[kind]
 	if pn == "index" and kind == "emblem":

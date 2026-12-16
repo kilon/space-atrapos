@@ -1296,7 +1296,7 @@ func snapshot() -> Dictionary:
 	}
 	if m == null:
 		return out
-	var ship: Node2D = m.get("ship")
+	var ship = m.get("ship")
 	if ship:
 		out["ship"] = {
 			"pos": ship.global_position,
@@ -1318,7 +1318,7 @@ func snapshot() -> Dictionary:
 			"type": e.get("type_id") if e.get("type_id") != null else e.get_script().resource_path.get_file() if e.get_script() else e.get_class(),
 			"hull": e.get("hull"), "max_hull": e.get("max_hull"),
 			"pos": e.global_position,
-			"dist": e.global_position.distance_to(ship.global_position) if ship else 0.0,
+			"dist": e.global_position.distance_to(ship.global_position) if ship and typeof(e.global_position) == typeof(ship.global_position) else 0.0,
 		})
 	foes.sort_custom(func(a, b): return a["dist"] < b["dist"])
 	out["enemies"] = foes

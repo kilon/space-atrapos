@@ -207,6 +207,21 @@ func floor_top(feet: Vector3, rad: float) -> float:
 	return (hit["position"] as Vector3).length() - rad
 
 
+## (Going up - a jump, the jet) How far over `feet` (planet-local) the underside of something above is, if it's within
+## `head` of them - a roof, a deck, a beam: the head stops under it; else INF. A ray up the body from the knees (push()
+## is sideways only: a flat roof met from under it has nothing to the side to push - you went up through it).
+func ceiling(feet: Vector3, head: float) -> float:
+	if bodies.is_empty():
+		return INF
+	var up := feet.normalized()
+	var st := PhysicsServer3D.space_get_direct_state(_space())
+	var q := PhysicsRayQueryParameters3D.create(feet + up * 0.5, feet + up * head, 1)
+	var hit := st.intersect_ray(q)
+	if hit.is_empty() or (hit["normal"] as Vector3).dot(up) > -0.5:
+		return INF   # (nothing - or a side, not an underside: a wall, push()'s)
+	return ((hit["position"] as Vector3) - feet).dot(up)
+
+
 func _probe_shape(r: float, height: float) -> Shape3D:
 	var k := "q%.2f/%.2f" % [r, height]
 	if not _shapes.has(k):

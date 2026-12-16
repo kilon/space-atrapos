@@ -823,7 +823,7 @@ func _pad_spot(pl: CosmosPlanet, n: Node3D, half: float) -> Dictionary:
 	var pads: Array = (n.get_meta("layout") as Dictionary).get("pads", [])
 	var taken := {}
 	for s in _cosmos().npc_ships:
-		if is_instance_valid(s) and s.get_meta("camp_node", null) == n and s.has_meta("pad"):
+		if is_instance_valid(s) and (s.get_meta("camp_node") if s.has_meta("camp_node") else null) == n and s.has_meta("pad"):
 			taken[int(s.get_meta("pad"))] = true
 	var h0 := pl.shape.height(n.transform.origin.normalized())
 	for i in pads.size():
@@ -904,7 +904,7 @@ static func _ground(pl: CosmosPlanet, n: Node3D, lp: Vector3, h0: float) -> floa
 
 ## A landed camp ship's each frame (CosmosNpcShip's traffic hook): held to its place in the camp, legs out, ramp down.
 func fly(s: CosmosNpcShip, delta: float) -> void:
-	var n = s.get_meta("camp_node", null)
+	var n = (s.get_meta("camp_node") if s.has_meta("camp_node") else null)
 	if n == null or not is_instance_valid(n) or n.is_queued_for_deletion():
 		s.set("traffic", null)
 		_cosmos().npc_ships.erase(s)
@@ -939,6 +939,15 @@ func fly(s: CosmosNpcShip, delta: float) -> void:
 				cs["state"] = "away"
 				cs["t"] = 0.0
 		"away":
+			if s.has_meta("claimed"):   # (an abandoned ship salvaged: flown off the world - gone for good)
+				var ships: Array = n.get_meta("ships", [])
+				ships.erase(s)
+				if (n.get_meta("ship") if n.has_meta("ship") else null) == s:
+					n.remove_meta("ship")
+				s.set("traffic", null)
+				_cosmos().npc_ships.erase(s)
+				s.queue_free()
+				return
 			if s.has_meta("fled_until") and Galaxy.time > float(s.get_meta("fled_until")):   # (fled the shooting: back down on its spot)
 				s.remove_meta("fled_until")
 				cs["state"] = "in"
@@ -964,11 +973,34 @@ func fly(s: CosmosNpcShip, delta: float) -> void:
 				cs["t"] = 0.0
 		_:
 			s.visible = true
+			if _keep_grounded(s, n):
+				rest = n.global_transform * (s.get_meta("camp_xf") as Transform3D)
 			s.global_transform = rest
 			s._gear_step(1.0, 1.0, delta)
 			s._engines_glow(0.0)
 			_unload_storm(s, n, cs, delta)
 			_alarm(s, n, cs)
+
+
+## (A landed camp ship, about once a second) Its height over the camp kept on the ground as it is now: a spot worked out
+## before the camp levelled its ground (or its legs' length known) left it standing in the ground or over it - the ground
+## read again under it (cheap: one height), and its legs' rest height again. A ship on a pad keeps the pad's. True if moved.
+func _keep_grounded(s: Node3D, n: Node3D) -> bool:
+	var now := Time.get_ticks_msec()
+	if now - int(s.get_meta("settle_ms", 0)) < 1000 or s.has_meta("pad") or not s.has_meta("slot"):
+		return false
+	s.set_meta("settle_ms", now)
+	var pl = n.get_parent()
+	if not (pl is CosmosPlanet):
+		return false
+	var lx: Transform3D = s.get_meta("camp_xf")
+	var lp := Vector3(lx.origin.x, 0.0, lx.origin.z)
+	var y: float = s.rest_height() + _ground(pl, n, lp, 0.0)
+	if absf(y - lx.origin.y) < 0.05:
+		return false
+	lx.origin.y = y
+	s.set_meta("camp_xf", lx)
+	return true
 
 
 # --- A landed ship's crew hears the shooting ---------------------------------------------------------------------------
@@ -1355,6 +1387,10 @@ func _pump_ships() -> void:
 		if made >= designs.size():
 			camps.remove_at(i)
 			continue
+		if _claimed_of(str(n.get_meta("camp_key", ""))).has(made):   # (taken off by salvagers: not there)
+			n.set_meta("ships_made", made + 1)
+			n.set_meta("ships_pending", designs.size() - made - 1)
+			return
 		var id := str(designs[made])
 		if not CosmosHull.ready_design(id):
 			n.set_meta("ships_pending", designs.size() - made)
@@ -1420,13 +1456,14 @@ func _ships_heal(n) -> void:
 						best = j
 				sh.set_meta("slot", best)
 			have[int(sh.get_meta("slot"))] = true
-	if keep.size() >= designs.size():
+	var gone := _claimed_of(str(n.get_meta("camp_key", "")))
+	if keep.size() + gone.size() >= designs.size():
 		return
 	n.set_meta("ships", keep)
-	if not is_instance_valid(n.get_meta("ship", null)):
+	if not is_instance_valid((n.get_meta("ship") if n.has_meta("ship") else null)):
 		n.remove_meta("ship")
 	for i in designs.size():
-		if not have.has(i) and (keep.size() < designs.size()):
+		if not have.has(i) and not gone.has(i) and (keep.size() < designs.size()):
 			if CosmosHull.ready_design(str(designs[i])):
 				n.set_meta("heal_ms", Time.get_ticks_msec())
 				_land_ship(n, str(designs[i]), i)
@@ -1455,6 +1492,8 @@ func camp_tick(pl: CosmosPlanet, i: int, camp: Array, here: Vector3) -> void:
 		rec0["plan_ships"] = ((camp[1] as Node).get_meta("designs") as Array).duplicate()   # (the plan the standing camp was built on: its ground follows it)
 	_ships_heal(camp[1])
 	_props_heal(camp[1])
+	if pe.abandoned(key) and dist > SPAWN_R:
+		_salvage_unseen(key, rec0, camp[1])
 	ensure_ground(pl, c.camps_of(pl), here)   # (their ground cleared and levelled - every camp of the world at once; healed if wiped)
 	if dist > c.CAMP_NEAR * 3.0:
 		return
@@ -1477,6 +1516,7 @@ func camp_tick(pl: CosmosPlanet, i: int, camp: Array, here: Vector3) -> void:
 	var ids: Array = pe.folk(key, str(pl.rec.get("system", "")), str(pl.rec.get("name", "")))
 	if pe.abandoned(key):
 		_hoard(pl, cp, rec, dist)
+		_salvage_tick(pl, key, rec, camp[1])
 		return
 	if arr.is_empty():
 		var coming: Array = ids.filter(func(i): return People.persons[i].has("arriving"))
@@ -1665,6 +1705,178 @@ func _fight_watch(key: String) -> void:
 				and str((n.get_meta("tac") as Dictionary).get("mode", "idle")) in ["cover", "ring", "ambush", "melee", "retreat", "room"]:
 			load(PE).fighting(key)
 			return
+
+
+# --- Salvage: an abandoned camp's ships claimed ---------------------------------------------------
+
+const SALVAGE_FIRST := 35.0     # s (the game's clock) after you're near an abandoned camp with ships standing: the first salvager
+const SALVAGE_EVERY := 70.0     # s between one salvager and the next (and after one that failed)
+const SALVAGE_WAIT := 100.0     # s a landed salvager waits for its man to get aboard the abandoned ship, then gives it up
+const SALVAGE_UNSEEN := 900.0   # s abandoned, out of your sight: its ships taken off unseen
+
+## The slots of the camp `key`'s ships salvaged (the camp's record, "claimed" - kept in the save; a resettled camp's cleared).
+func _claimed_of(key: String) -> Array:
+	var out: Array = []
+	for i in (load(PE).camps().get(key, {}) as Dictionary).get("claimed", []):
+		out.append(int(i))
+	return out
+
+
+## The camp `n`'s ships standing abandoned (on their legs, nobody claiming them yet).
+func _abandoned_ships(n: Node3D) -> Array:
+	var out: Array = []
+	if n == null or not is_instance_valid(n):
+		return out
+	for sh in n.get_meta("ships", []):
+		if is_instance_valid(sh) and not sh.has_meta("visitor") and not sh.has_meta("claimed") and sh.has_meta("slot") \
+				and str((sh.get_meta("cs", {"state": "down"}) as Dictionary).get("state", "down")) == "down":
+			out.append(sh)
+	return out
+
+
+## (An abandoned camp, you near) Pirates come for the ships its dead left standing: a salvager lands outside the palisade
+## (its stern to the camp, like a recruits' ship), one man comes down its ramp, walks to an abandoned ship and up its ramp
+## (CosmosNpc.board_pirate - the tactics' band_board) - and that ship lifts and flies off the world for good (fly: "claimed",
+## its slot in the camp's record); the salvager follows it. Then the next, till none's left. Its state: st "salvage"[key]
+## {next, ship, target, man, t}.
+func _salvage_tick(pl: CosmosPlanet, key: String, rec: Dictionary, n) -> void:
+	if n == null or not is_instance_valid(n) or not (n as Node3D).is_inside_tree() or (n.get_meta("designs", []) as Array).is_empty():
+		return
+	var all: Dictionary = _st().get_or_add("salvage", {})
+	var e: Dictionary = all.get_or_add(key, {"next": Galaxy.time + SALVAGE_FIRST})
+	var now := Galaxy.time
+	var sh = e.get("ship", null)
+	if sh == null:
+		if now < float(e["next"]) or _abandoned_ships(n).is_empty():
+			return
+		var id := str((n.get_meta("designs") as Array)[0])
+		if not CosmosHull.ready_design(id):
+			return   # (its build on a worker: asked next tick)
+		var spot := _visitor_spot(pl, n, float(ShipDesigns.hull_of(id)["reach"]))
+		if spot.is_empty():
+			e["next"] = now + SALVAGE_EVERY
+			return
+		var c := _cosmos()
+		sh = CosmosNpcShip.new()
+		sh.setup("pirate", c, hash([key, "salvage", int(now)]), "pirates", "", id)
+		sh.set("traffic", self)
+		sh.label = "Pirate salvager %s" % load(PE).ship_name(id)
+		sh.name = "SalvageShip"
+		c.world.add_child(sh)
+		c.npc_ships.append(sh)
+		sh._make_gear()
+		var lp: Vector3 = spot["pos"]
+		sh.set_meta("camp_node", n)
+		sh.set_meta("camp_xf", Transform3D(Basis.from_euler(Vector3(0, float(spot["yaw"]), 0)), lp + Vector3(0, sh.rest_height() + float(spot["h"]), 0)))
+		if spot.has("pad"):
+			sh.set_meta("pad", int(spot["pad"]))
+		sh.set_meta("visitor", key)   # (no spot of its own: freed once away)
+		sh.set_meta("alarm", now)     # (no crew to rush out of it)
+		sh.set_meta("cs", {"state": "in", "t": 0.0})
+		sh.global_transform = n.global_transform * (sh.get_meta("camp_xf") as Transform3D)
+		e["ship"] = sh
+		e["t"] = now
+		return
+	if not is_instance_valid(sh):
+		_salvage_end(e, null, now)
+		return
+	var cs: Dictionary = sh.get_meta("cs", {})
+	if str(cs.get("state", "")) != "down":
+		return   # (coming down - or lifting off, done)
+	var man = e.get("man", null)
+	if man == null:
+		if sh._ramp_k < 0.95:
+			return
+		var left := _abandoned_ships(n)
+		if left.is_empty():
+			_salvage_end(e, sh, now)
+			return
+		var target: Node3D = left[0]
+		for x in left:
+			if (x as Node3D).global_position.distance_to(sh.global_position) < target.global_position.distance_to(sh.global_position):
+				target = x
+		var c := _cosmos()
+		var k0: int = c.npcs.size()
+		_spawn(pl, (n as Node3D).position, "", key, "", 0, {"foot": _foot_of(pl, sh), "ship": sh})
+		if c.npcs.size() <= k0:
+			return
+		man = c.npcs[c.npcs.size() - 1]
+		man.label = "Pirate salvager"
+		man.set_meta("salvager", true)
+		man.set_meta("band_mode", "roam")
+		man.set_meta("band_goal", _foot_of(pl, target))
+		man.set_meta("band_board", target)
+		man.set_meta("band_target", null)
+		e["man"] = man
+		e["target"] = target
+		e["t"] = now
+		return
+	var target = e.get("target", null)
+	if not is_instance_valid(man) or man.dead or target == null or not is_instance_valid(target):
+		if is_instance_valid(man) and not man.dead:
+			man.remove_meta("band_board")
+			man.set_meta("band_mode", "camp")
+		_salvage_end(e, sh, now)   # (its man shot down - or the ship gone: off it goes, another time)
+		return
+	var w0 = _cosmos().get("walker")
+	if bool(man.get_meta("boarded", false)) and w0 != null and is_instance_valid(w0) and w0.get("deck") != null \
+			and (w0 as Node3D).global_position.distance_to(target.global_position) < float(target.get("reach")) + 5.0:
+		return   # (you aboard it: it waits - never flown off with you in it)
+	if bool(man.get_meta("boarded", false)):
+		_cosmos().npcs.erase(man)
+		man.queue_free()   # (up the ramp and in: aboard it)
+		target.set_meta("claimed", true)
+		target.set_meta("alarm", now)
+		var tcs: Dictionary = target.get_meta("cs", {"state": "down", "t": 0.0})
+		target.set_meta("cs", tcs)
+		tcs["state"] = "up"
+		tcs["t"] = 0.0
+		var cl: Array = rec.get_or_add("claimed", [])
+		cl.append(int(target.get_meta("slot")))
+		var hud = _cosmos().get("hud")
+		if hud and w0 and is_instance_valid(w0) and (w0 as Node3D).global_position.distance_to(target.global_position) < 600.0:
+			hud.flash("Pirates claim an abandoned ship and fly it off", 3.0)   # (the flash goes to the log too)
+		else:
+			GameLog.post("Pirates claim an abandoned ship at the old camp and fly it off", "warn")
+		_salvage_end(e, sh, now + 6.0)   # (it lifts a few seconds after)
+		return
+	if man.get("ride") == null and str(man.get_meta("band_mode", "")) != "roam":
+		man.set_meta("band_mode", "roam")   # (shaken off it by a fight: back to the ship)
+		man.set_meta("band_board", target)
+		man.set_meta("band_goal", _foot_of(pl, target))
+	if now - float(e["t"]) > SALVAGE_WAIT:
+		man.remove_meta("band_board")
+		man.set_meta("band_mode", "camp")
+		_salvage_end(e, sh, now)
+
+
+## A salvage over: its ship off again (lifting `at` the game's clock... at once - the state's own round), the next one later.
+func _salvage_end(e: Dictionary, sh, at: float) -> void:
+	if sh != null and is_instance_valid(sh):
+		var cs: Dictionary = sh.get_meta("cs", {"state": "down", "t": 0.0})
+		sh.set_meta("cs", cs)
+		cs["state"] = "up"
+		cs["t"] = minf(0.0, Galaxy.time - at)   # (a few seconds' wait first when `at` is ahead)
+	e.erase("ship")
+	e.erase("man")
+	e.erase("target")
+	e["next"] = Galaxy.time + SALVAGE_EVERY
+
+
+## (An abandoned camp out of your sight) Its ships taken off unseen once it's lain abandoned SALVAGE_UNSEEN.
+func _salvage_unseen(key: String, rec: Dictionary, n) -> void:
+	var since := float(rec.get("abandoned", -1.0))
+	if since < 0.0 or Galaxy.time - since < SALVAGE_UNSEEN or n == null or not is_instance_valid(n):
+		return
+	for sh in _abandoned_ships(n):
+		var cl: Array = rec.get_or_add("claimed", [])
+		cl.append(int(sh.get_meta("slot")))
+		(n.get_meta("ships", []) as Array).erase(sh)
+		if (n.get_meta("ship") if n.has_meta("ship") else null) == sh:
+			n.remove_meta("ship")
+		sh.set("traffic", null)
+		_cosmos().npc_ships.erase(sh)
+		sh.queue_free()
 
 
 ## An abandoned camp's hoard, lying where they kept it, for whoever comes (once).

@@ -20,6 +20,7 @@ const SRC := "res://scripts/world/models/android/"
 const BUILD := SRC + "build.gd"
 const EC := SRC + "ec/char_ec.gd"   # (the ECurve quad cages)
 const CACHE := "user://cache/characters/"
+const CJ := preload("res://scripts/core/cache_janitor.gd")   # (the caches' janitor: what's read stamped, kept)
 const BAKED := "res://art/characters/"
 const CURRENT := "current.txt"   # (in BAKED: the signature the bake was made for - an exported game's)
 ## The characters (art ids - the automaton is "player") and the gear (build.gd GEAR: gear -> who carries it - its
@@ -170,6 +171,8 @@ static func cached(id: String) -> String:
 	for home in [BAKED, CACHE]:
 		var dir: String = home + signature() + "/"
 		if FileAccess.file_exists(dir + id + ".scn") and FileAccess.file_exists(dir + id + ".json"):
+			CJ.touch(dir + id + ".scn")
+			CJ.touch(dir + id + ".json")
 			return dir + id + ".scn"
 	return ""
 

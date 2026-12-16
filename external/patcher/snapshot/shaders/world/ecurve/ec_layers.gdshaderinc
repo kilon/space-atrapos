@@ -480,14 +480,27 @@ EcSurface ec_surface(int row, vec3 obj, vec3 nrm, vec2 uv, vec2 uv2, vec4 aux, f
 			rt = pb.y;
 			mt = pb.z;
 		} else if (kind == 6) {   // stripes: width, gap, angle, soft | coord, rough, metal
-			vec2 q = ec_coord(int(pb.x + 0.5), uv, uv2, obj, nrm);
-			float e = int(pb.x + 0.5) == 1 ? max(px2, 1e-4) : aa;
-			float an = radians(pa.z);
-			float x = dot(q, vec2(cos(an), sin(an)));
+			int sc = int(pb.x + 0.5);
+			float e = sc == 1 ? max(px2, 1e-4) : aa;
 			float per = max(pa.x + pa.y, 1e-4);
+			float x;
+			float wide = pa.x;
+			if (sc >= 3) {
+				// coord 3 / 4 / 5: bands across the object's y / x / z (m), leaning `angle` degrees with height - an
+				// animal's stripes: a low noise bends each one, another swells and pinches it (never ruled lines)
+				x = (sc == 3 ? obj.y : (sc == 4 ? obj.x : obj.z)) + (sc == 3 ? obj.z : obj.y) * tan(radians(pa.z));
+				x += (ec_noise(0, obj, 0.4 / per, 2, px) - 0.5) * per * 0.8;
+				wide *= 0.5 + ec_noise(0, obj + vec3(7.3, 1.9, 4.1), 0.8 / per, 2, px);
+			} else {
+				vec2 q = ec_coord(sc, uv, uv2, obj, nrm);
+				float an = radians(pa.z);
+				x = dot(q, vec2(cos(an), sin(an)));
+			}
 			float m = fract(x / per) * per;
 			float sw = pa.w + e;
-			cov = smoothstep(-sw, sw, m) * (1.0 - smoothstep(pa.x - sw, pa.x + sw, m)) + (1.0 - smoothstep(-sw, sw, m - per));
+			// (a stripe from 0 to `wide` of each period; the next one's soft leading edge reaching back over this period's end -
+			// it read `m - per`, which is under -sw nearly everywhere: the whole face was covered, no stripes at all)
+			cov = smoothstep(-sw, sw, m) * (1.0 - smoothstep(wide - sw, wide + sw, m)) + (1.0 - smoothstep(-sw, sw, per - m));
 			cov = clamp(cov, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.6, e / per));   // (finer than a pixel: gone)
 			val = cov;
 			rt = pb.y;

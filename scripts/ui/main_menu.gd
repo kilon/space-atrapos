@@ -37,6 +37,7 @@ var _was_paused := false
 
 func _ready() -> void:
 	Mods.started()   # (the title screen reached: this start's mods are fine)
+	load("res://scripts/core/cache_janitor.gd").start()   # (the game's caches cleaned of what's no longer used - a worker, once a day)
 	if get_tree().current_scene == self:
 		NeonTheme.set_empire("")   # title screen: the neutral neon look
 	%StartButton.pressed.connect(_on_start)

@@ -24,6 +24,7 @@ static func paint(w: int, h: int, layers: Array, density := DENSITY) -> ImageTex
 	# second - loading it back, a fraction of a millisecond).
 	var key := _key(w, h, layers, density)
 	if FileAccess.file_exists(key):
+		CJ.touch(key)
 		var cached := Image.load_from_file(key)
 		if cached != null and cached.get_width() == w * density and cached.get_height() == h * density:
 			return _texture(cached, w, h)
@@ -72,6 +73,7 @@ static func wait_all() -> void:
 
 
 const CACHE_DIR := "user://cache/icons/"
+const CJ := preload("res://scripts/core/cache_janitor.gd")   # (the caches' janitor: what's read stamped, kept)
 const VERSION := 2   # (raise it if the painter changes how things look)
 
 

@@ -199,6 +199,8 @@ func _ready() -> void:
 	CosmosAeromanta.start()
 	CosmosFox.start()
 	CosmosMammoth.start()
+	for dino: String in CosmosCreature.RIGGED.values():   # (the dinosaurs' skinned meshes: on workers now)
+		(load(dino) as GDScript).start()
 	if not OS.has_feature("web"):   # (in a browser: started by the game, when it needs them - not sharing the threads with the first loads)
 		CosmosShip.start_hull()                 # (your ship's hull and rooms: made on workers now)
 		CosmosShipInterior.start_dress()
@@ -1099,6 +1101,22 @@ func _creature() -> void:
 	mam.material_override = CosmosMammoth.material(Color(0.45, 0.4, 0.38), Color(0.75, 0.2, 0.15))
 	mam_sk.add_child(mam)
 	mam.skeleton = NodePath("..")
+	# The dinosaurs' own models (cosmos_triceratops.gd, cosmos_trex.gd): the ECurve materials' rest shader on skinned
+	# meshes, the shared meshes made now.
+	var dn := 0
+	for dino: String in CosmosCreature.RIGGED.values():
+		var ds: GDScript = load(dino)
+		var d_sk: Skeleton3D = ds.skeleton()
+		d_sk.position = Vector3(-0.2 + 0.5 * dn, -0.6, 0.8)
+		d_sk.scale = Vector3.ONE * 0.06
+		_dest.add_child(d_sk)
+		var d_mi := MeshInstance3D.new()
+		d_mi.mesh = ds.mesh()
+		d_mi.skin = ds.skin()
+		d_mi.material_override = ds.material()
+		d_sk.add_child(d_mi)
+		d_mi.skeleton = NodePath("..")
+		dn += 1
 
 
 func _pirate() -> void:
@@ -1251,9 +1269,12 @@ func _roads() -> void:
 	_dest.add_child(ommi)
 
 
-## The loot of the dead (CosmosLoot: the pouch).
+## The loot of the dead (CosmosLoot: each thing as itself - its models started on the workers; their material the ECurve
+## materials' shader, drawn here with an item's colours).
 func _loot() -> void:
-	_put(CosmosLoot.mesh(), CosmosLoot.material(), Vector3(0.8, -0.6, 0))
+	CosmosLoot.warm_items()
+	var lm0 := _put(BoxMesh.new(), CosmosLoot.item_material("credits"), Vector3(0.8, -0.6, 0))
+	lm0.material_overlay = CosmosLoot.glow_material()   # (its glow too)
 	var FL: GDScript = load("res://scripts/world/looks/fish_look.gd")   # (a catch's model and the float: the fish material; the fishing line's)
 	_put(FL.float_mesh(), FL.material(), Vector3(0.6, -0.6, 0))
 	var lm := ImmediateMesh.new()

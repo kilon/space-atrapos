@@ -208,6 +208,7 @@ static func storm_recruits(key: String, n: int) -> Array:
 ## A new lord and crew for an abandoned camp, all arriving by ship.
 static func _resettle(c: Dictionary, r: RandomNumberGenerator) -> void:
 	c["abandoned"] = -1.0
+	c.erase("claimed")   # (the old crew's ships salvaged: the new crew's own come down - PirateDirector._ships_heal)
 	c["wealth"] = 250 + r.randi_range(0, 200)
 	c["size"] = SIZE_MIN + 1
 	c["next_recruit"] = Galaxy.time + RECRUIT_EVERY

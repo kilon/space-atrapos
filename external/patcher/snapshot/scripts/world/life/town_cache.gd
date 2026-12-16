@@ -8,6 +8,7 @@ extends RefCounted
 ## and patch. Older signatures' folders are cleared. Read and written on the town's worker. Loaded by path (live code).
 
 const ROOT := "user://cache/towns/"
+const CJ := preload("res://scripts/core/cache_janitor.gd")   # (the caches' janitor: what's read stamped, kept)
 const FORMAT := 1
 
 static var _sig := ""
@@ -23,6 +24,7 @@ static func path_of(kind: String, seed: int, empire: String, cold: bool, hot: bo
 static func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
+	CJ.touch(path)
 	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return {}
@@ -84,6 +86,7 @@ static func path_for(what: String, parts: Array) -> String:
 static func read_var(path: String):
 	if not FileAccess.file_exists(path):
 		return null
+	CJ.touch(path)
 	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return null

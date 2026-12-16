@@ -1,0 +1,5 @@
+- pass 001 2026-12-16T17:52:08: left iou 0.921 aspect 1.006, front iou 0.815 aspect 0.906, top iou 0.923 aspect 0.892; 4844 faces - first sculpt
+- pass 002 2026-12-16T18:02:59: left iou 0.927 aspect 1.006, front iou 0.696 aspect 1.040, top iou 0.902 aspect 1.019; 5580 faces - pear body, head reshaped, stripes, scutes, stance
+- pass 003 2026-12-16T18:03:57: left iou 0.927 aspect 1.006, front iou 0.840 aspect 0.958, top iou 0.894 aspect 0.946; 5580 faces - legs in to the front view's stance
+- pass 004 2026-12-16T18:07:56: left iou 0.910 aspect 1.012, front iou 0.874 aspect 0.913, top iou 0.880 aspect 0.892; 5856 faces - box skull, crown, mouth floor, legs in
+- pass 005 2026-12-16T18:09:12: left iou 0.926 aspect 1.012, front iou 0.864 aspect 0.913, top iou 0.886 aspect 0.892; 5856 faces - belly, back line, legs shaped, arm, far leg forward

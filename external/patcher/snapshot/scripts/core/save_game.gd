@@ -146,7 +146,7 @@ func save_game(state: Dictionary, slot := -1) -> bool:
 	if file == null:
 		push_error("Could not write save: %s" % error_string(FileAccess.get_open_error()))
 		return false
-	file.store_string(JSON.stringify(data, "\t"))
+	file.store_string(JSON.stringify(data))   # (no indentation: a third smaller, faster - read back the same)
 	if slot <= SLOTS:
 		current_slot = slot
 	return true
@@ -221,7 +221,7 @@ func save_in_background(state: Dictionary, slot: int) -> void:
 		var f := FileAccess.open(path + ".part", FileAccess.WRITE)
 		if f == null:
 			return
-		f.store_string(JSON.stringify(data, "\t"))
+		f.store_string(JSON.stringify(data))
 		f.close()
 		DirAccess.rename_absolute(path + ".part", path)))
 
@@ -307,6 +307,8 @@ func queue_load(slot := -1) -> bool:
 	if data.is_empty():
 		return false
 	pending = data["state"]
+	if slot == LIVE:
+		DirAccess.remove_absolute(slot_path(LIVE))   # (a live restart's copy, back in the game: no use any more - 30 MB)
 	if slot <= SLOTS:
 		current_slot = slot
 	return true

@@ -47,6 +47,20 @@ func test_a_box_wall_and_floor() -> void:
 	col.get_parent().queue_free()
 
 
+## A roof met from under it (a jump, the jet): its underside found within the head's reach - push() alone (sideways)
+## let you through a flat one; a wall beside you is no ceiling, nor a roof out of reach.
+func test_a_roof_from_under() -> void:
+	var col := _col()
+	var at := Vector3(0, R, 0)
+	col.put("camp:x/props", [[col.box(Vector3(6, 0.2, 6)), Transform3D(Basis(), at + Vector3(0, 3.6, 0))],
+		[col.box(Vector3(0.3, 3, 4)), Transform3D(Basis(), at + Vector3(10, 1.5, 0))]])
+	check(col.ceiling(at, 1.95) == INF, "standing under it, out of reach: no ceiling")
+	var c: float = col.ceiling(at + Vector3(0, 1.8, 0), 1.95)
+	check(absf(c - 1.7) < 0.03, "jumped up under it: its underside over the feet (%.2f)" % c)
+	check(col.ceiling(at + Vector3(9.7, 0, 0), 1.95) == INF, "a wall beside you: no ceiling")
+	col.get_parent().queue_free()
+
+
 ## The view's ships: a hull grid's skin cells (inside, beside the outside) - a solid 4x4x4 block in a 6x6x6 grid: its
 ## 56 outer cells, not its 8 inner ones; gathered in slices (a layer range at a time) the same as at once.
 func test_hull_view_skin() -> void:

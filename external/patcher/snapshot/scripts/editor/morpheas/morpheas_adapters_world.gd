@@ -161,6 +161,12 @@ static func _list() -> Array:
 		{"id": "sky_whale", "label": "Sky whales", "category": "Fauna", "source": "res://scripts/world/looks/sky_whale_look.gd",
 			"about": "A sky whale of the gas giants (SkyWhaleLook): the body, its wings and flukes, the dorsal fins or sail, the glowing tentacles - one mesh swaying and lit in its shader.",
 			"empires": [], "params": [["species", "Cloud leviathan", ["Cloud leviathan", "Lantern whale", "Veil drifter"]], ["length", 240.0, 100.0, 400.0]], "build": _sky_whale},
+		{"id": "triceratops", "label": "Triceratops", "category": "Fauna", "source": "res://scripts/world/looks/triceratops_look.gd",
+			"about": "A triceratops sculpted as ECurve objects: one skin from the neck to the tail's tip, the skull and its hooked beak, the lower jaw, the thick frill with its ribs and knobbed rim, three horns, sunk eyes, four legs with toes and nails - scaled hide in rust, charcoal and tan.",
+			"empires": [], "params": [], "build": MorpheasAdapters._ec_look},
+		{"id": "trex", "label": "Tyrannosaur", "category": "Fauna", "source": "res://scripts/world/looks/trex_look.gd",
+			"about": "A tyrannosaur sculpted as ECurve objects, 12 m long at its real size: one skin from the neck to the tail's fine tip, the deep boxed skull over its narrower lower jaw, the mouth a little open on its rows of teeth, brow ridges and deep-set golden eyes, rows of raised scutes down the head, neck and back, skin rolls at the neck and joints, two great legs on three clawed toes, the little two-fingered arms - a scaled hide in olive and bronze, dark stripes down the flanks and tail, a pale belly.",
+			"empires": [], "params": [], "build": MorpheasAdapters._ec_look},
 		{"id": "fish", "label": "Fish, sharks and shellfish", "category": "Fauna", "source": "res://scripts/world/looks/fish_look.gd",
 			"about": "What bites on a fishing line (FishLook, Fish's species): the fish, sharks, morays, octopuses, squid, crabs and lobsters of the Greek waters - each true to the real animal, at its real size - as the catch's reveal shows it.",
 			"empires": [], "params": [["species", "tsipoura", load("res://scripts/sim/fish.gd").SPECIES.keys()], ["size", 0.5, 0.0, 1.0]], "build": _fish},
@@ -191,9 +197,9 @@ static func _list() -> Array:
 			"about": "A solar storm on a world without air (SolarStormLook): the horizon's glow and curtains, the stream's streaks round you, glints on the ground, the static on your eyes.",
 			"empires": [], "params": [], "build": _solar_storm},
 		# --- Items ---
-		{"id": "loot", "label": "Loot pouch", "category": "Items", "source": "res://scripts/world/looks/loot_look.gd",
-			"about": "The pouch the dead drop (LootLook): a lathed leather sack tied with cord, a bronze clasp that glints.",
-			"empires": [], "params": [], "build": _loot},
+		{"id": "loot", "label": "Loot", "category": "Items", "source": "res://scripts/world/looks/loot_items_look.gd",
+			"about": "What the dead drop, each thing as itself (loot_items_look.gd): coins, a haunch of meat, a rolled hide, bones, ore, crystals, jars, amphorae, vials, canisters, coils, boards, bales, a basket of grain, ingots, a blade, a figurine, a shield, scrolls, herbs, a tablet, a scale, a lyre, a fish, an orb, a crate, energy cells, a pistol, a helmet, an armour plate, scrap, rubble - each item in its own two colours in the game (here the palette's). Pick the thing with shape.",
+			"empires": [], "params": [["shape", "coins", load("res://scripts/world/looks/loot_items_look.gd").SHAPES]], "build": MorpheasAdapters._ec_look},
 		# --- Minerals ---
 		{"id": "deposits", "label": "Mineral deposits", "category": "Minerals", "source": "res://scripts/world/looks/deposits_look.gd",
 			"about": "The outcrops on a world's ground (DepositsLook): a crystal cluster or an ore boulder, in its mineral's tint, metal and glow.",
@@ -442,25 +448,6 @@ static func _twister(s: GDScript, c: Dictionary) -> Dictionary:
 static func _solar_storm(s: GDScript, c: Dictionary) -> Dictionary:
 	var root: Node3D = s.call("build", int(c["seed"]), {"noise": Cosmos.noise_ready(), "screen": false, "props": AssetProps.values(s, c["params"])})
 	return {"node": root, "size": 30.0, "note": "the sky's glow, the stream, the glints, the static (a panel here; in the game over the whole view)"}
-
-
-# --- Items -------------------------------------------------------------------------------
-
-static func _loot(s: GDScript, c: Dictionary) -> Dictionary:
-	var d: Dictionary = s.call("build", int(c["seed"]), AssetProps.values(s, c["params"]))
-	# (its parts: the sack's vertices, then the clasp's - AssetParts)
-	var cm := MorpheasAdapters.model_result(d, 0.35)
-	if not cm.is_empty():
-		return cm
-	var arr: Array = d["arrays"]
-	var own := PackedInt32Array()
-	own.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
-	for i in own.size():
-		own[i] = 0 if i < int(d["clasp_from"]) else 1
-	var cut := MorpheasAdapters.split_by_vertex(arr, own, 2)
-	var mat := func(): return s.call("material")
-	return {"surfaces": [{"arrays": cut[0], "material": mat, "name": "Sack", "part": "sack"}, {"arrays": cut[1], "material": mat, "name": "Clasp", "part": "clasp"}],
-		"size": 0.35, "joints": [["sack", "clasp", d["joint"], d["out"], Vector3.UP]]}
 
 
 static func _equipment(s: GDScript, c: Dictionary, item: String) -> Dictionary:

@@ -113,6 +113,7 @@ func _process(delta: float) -> void:
 	if planet == null:
 		return
 	if dead:
+		_anim_live()   # (its fall played out, wherever it was)
 		_dead_t += delta
 		if _dead_t > 8.0:
 			queue_free()

@@ -87,13 +87,14 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 		reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 		_new_goal()
 		return
-	if str(k.get("model", "")) in ["fox", "mammoth"]:
+	if str(k.get("model", "")) in ["fox", "mammoth"] or RIGGED.has(str(k.get("model", ""))):
 		_fox_build(k)
 		reach = maxf(b.z, b.x) * 0.55 * s + 0.2
-		if _rig is CosmosMammoth.Rig:
-			reach = 1.1 * s   # (its bulk: shots, bites - a towering beast)
+		if _giant():
+			var dino := not (_rig is CosmosMammoth.Rig)   # (a dinosaur: its model's own measures, in metres)
+			reach = float(_rigged().REACH) * s if dino else 1.1 * s   # (its bulk: shots, bites - a towering beast)
 			add_to_group("cam_solid")   # (the camera stops short of it - cam_hit)
-			set_meta("cam_reach", 2.2 * s)
+			set_meta("cam_reach", float(_rigged().CAM_REACH) * s if dino else 2.2 * s)
 		_new_goal()
 		return
 	if str(k.get("model", "")) == "aeromanta":
@@ -144,9 +145,23 @@ func _fly_attach() -> void:
 	_fly.set_surface_override_material(1, _wmat)
 
 
-## The model class of a rigged animal (kind "model"): CosmosFox, CosmosMammoth.
+## The rigged animals whose model is a script loaded by path (no class name - live code): the dinosaurs, ECurve looks
+## on skeletons (DinoKit).
+const RIGGED := {"triceratops": "res://scripts/world/life/cosmos_triceratops.gd", "trex": "res://scripts/world/life/cosmos_trex.gd"}
+const RAMPAGE := "res://scripts/world/life/rampage.gd"   # (a species' "rampage": it goes for everything alive near it - the tyrannosaur)
+
+
+## The model class of a rigged animal (kind "model"): CosmosFox, CosmosMammoth, a dinosaur's (RIGGED).
 func _rigged() -> GDScript:
-	return CosmosMammoth if str(kind.get("model", "")) == "mammoth" else CosmosFox
+	var id := str(kind.get("model", ""))
+	if RIGGED.has(id):
+		return load(RIGGED[id])
+	return CosmosMammoth if id == "mammoth" else CosmosFox
+
+
+## A towering beast (a mushroom mammoth, a dinosaur): the camera, the walker and shots mind its bulk.
+func _giant() -> bool:
+	return _rig is CosmosMammoth.Rig or (_rig != null and _rig.get("giant") == true)
 
 
 ## A red fox, a mushroom mammoth: one skinned mesh (one surface) shared by all of
@@ -159,7 +174,7 @@ func _fox_build(k: Dictionary) -> void:
 	var sk: Skeleton3D = m.skeleton()
 	_body.add_child(sk)
 	_fox = MeshInstance3D.new()
-	_fox.visibility_range_end = 480.0 if m == CosmosMammoth else 220.0   # (a mammoth towers: seen as far as animals live)
+	_fox.visibility_range_end = 480.0 if m == CosmosMammoth or RIGGED.has(str(k.get("model", ""))) else 220.0   # (a mammoth, a dinosaur tower: seen as far as animals live)
 	sk.add_child(_fox)
 	_fox.skeleton = NodePath("..")
 	_fox.skin = m.skin()
@@ -181,22 +196,39 @@ func _fox_attach() -> void:
 
 ## The camera's ray o + dir * s (s up to `limit`) against a mammoth's bulk: where it enters, or `limit`.
 func cam_hit(o: Vector3, dir: Vector3, limit: float) -> float:
-	if not (_rig is CosmosMammoth.Rig) or dead:
+	if not _giant() or dead:
 		return limit
 	var inv := global_transform.affine_inverse()
-	var hit := CosmosMammoth.ray_hit(inv * o, inv.basis * dir, limit, float(kind["size"]) * float(kind["scale"]))
+	var hit: float = _rigged().ray_hit(inv * o, inv.basis * dir, limit, float(kind["size"]) * float(kind["scale"]))
 	return minf(hit, limit)
 
 
 ## Keeps the walker `w` out of a mammoth's legs - pillars you walk between and under it.
 func push_walker(w: Node3D, body_r: float) -> void:
-	if not (_rig is CosmosMammoth.Rig) or dead or _fox == null:
+	if not _giant() or dead or _fox == null:
 		return
 	if w.global_position.distance_squared_to(global_position) > reach * reach * 4.0:
 		return
 	var sk := _fox.get_parent() as Skeleton3D
 	var u := up()
-	var need := 0.17 * float(kind["size"]) * float(kind["scale"]) + body_r
+	if not (_rig is CosmosMammoth.Rig):   # (a dinosaur's body hangs low: out of its bulk too, where it's at your height)
+		var sz := float(kind["size"]) * float(kind["scale"])
+		var inv := global_transform.affine_inverse()
+		var wl := inv * w.global_position
+		for e: Array in _rigged().BULK:
+			var c: Vector3 = (e[0] as Vector3) * sz
+			var r: Vector3 = (e[1] as Vector3) * sz
+			var hy := clampf(1.0 - absf(wl.y + 0.9 - c.y) / (r.y + 0.9), 0.0, 1.0)   # (the bulk's girth at your height)
+			if hy <= 0.0:
+				continue
+			var k := sqrt(1.0 - (1.0 - hy) * (1.0 - hy))
+			var q := Vector2((wl.x - c.x) / (r.x * k + body_r), (wl.z - c.z) / (r.z * k + body_r))
+			if q.length() < 1.0 and q.length() > 0.01:
+				var out := q.normalized()
+				wl = Vector3(c.x + out.x * (r.x * k + body_r), wl.y, c.z + out.y * (r.z * k + body_r))
+				w.global_position = global_transform * wl
+	var leg_r: Variant = _rig.get("leg_r")   # (a dinosaur's own leg; a mammoth's)
+	var need := (float(leg_r) if leg_r != null else 0.17) * float(kind["size"]) * float(kind["scale"]) + body_r
 	for c: Vector3 in (_rig.feet as Dictionary).values():
 		var d := w.global_position - sk.global_transform * c
 		d -= u * d.dot(u)
@@ -284,7 +316,7 @@ const SHUN_AHEAD := 18.0    # (m ahead looked at)
 
 
 func _shuns() -> bool:
-	return str(kind.get("model", "")) == "mammoth"
+	return str(kind.get("model", "")) == "mammoth" or bool(kind.get("shun", false))
 
 
 ## Ground planet-local `local` a mushroom mammoth keeps off: a mountain's (high or steep) or by a town or harbour.
@@ -362,10 +394,17 @@ func hurt(dmg: float, from: Vector3) -> void:
 		if cosmos:
 			cosmos.creature_died(self)
 		return
-	if kind["temper"] == "predator":
-		state = "hunt"
+	if kind.get("rampage", false):   # (a tyrannosaur: what hurt it comes first - Rampage)
+		(load(RAMPAGE) as GDScript).hurt_from(self, from)
+	elif kind["temper"] == "predator":
+		var foe: Variant = get_meta("foe", null)   # (a beast far greater than it went for it: it runs)
+		if is_instance_valid(foe) and float(foe.get("max_hp")) > max_hp * 3.0:
+			state = "flee"
+			_t = 6.0
+		else:
+			state = "hunt"
 	elif kind["temper"] == "calm":   # (a mammoth: it turns on you and trumpets, then strides off - or, hurt badly, charges)
-		if _rig is CosmosMammoth.Rig and (_rig.trumpet < 0.0):
+		if _rig != null and _rig.has_method("call_out") and float(_rig.get("trumpet")) < 0.0:
 			_rig.call_out()
 		if state != "hunt":
 			if hp < max_hp * 0.5:
@@ -409,6 +448,10 @@ func _process(delta: float) -> void:
 		_ray_attach()
 	if _fox_wait and _rigged().is_ready():
 		_fox_attach()
+	elif _fox != null and RIGGED.has(str(kind.get("model", ""))):   # (a dinosaur whose look was edited: its mesh made again - live)
+		var cur: ArrayMesh = _rigged().current()
+		if cur != null and _fox.mesh != cur:
+			_fox.mesh = cur
 	if _dragon_due():   # (a drakaina built before its look changed: built again, here and now - live)
 		_restyle()
 	if _kit and CreatureLook.ready(_kit):
@@ -446,12 +489,26 @@ func _process(delta: float) -> void:
 	if player and not player.get("downed"):
 		to_player = player.global_position - global_position
 		pd = to_player.length()
+	if has_meta("foe"):   # (a beast went for it - a tyrannosaur: that's what it flees from or turns on, not you)
+		var foe: Variant = get_meta("foe")
+		if is_instance_valid(foe) and foe is Node3D and not foe.get("dead") and (foe as Node3D).global_position.distance_to(global_position) < 90.0:
+			player = foe
+			to_player = (foe as Node3D).global_position - global_position
+			pd = to_player.length()
+		else:
+			remove_meta("foe")
 	var sight: float = SIGHT[kind["temper"]] * (1.4 if kind["monster"] else 1.0)
 	var calm: bool = kind["temper"] == "calm"
 	if calm and state == "hunt":
 		sight = 30.0   # (charging you: as far as it follows)
 	var want := Vector3.ZERO
 	var speed := 0.0
+	var ramp := bool(kind.get("rampage", false))
+	if ramp:   # (a tyrannosaur: while there's prey Rampage drives it - its state "rampage"; with none it wanders as below)
+		var rw: Array = (load(RAMPAGE) as GDScript).step(self, delta, u)
+		if not rw.is_empty():
+			want = rw[0]
+			speed = rw[1]
 	match state:
 		"wander", "idle":
 			_t -= delta
@@ -472,7 +529,7 @@ func _process(delta: float) -> void:
 							if _shunned(me + planet.dir_local(want) * SHUN_AHEAD):
 								_new_goal()
 						set_meta("shun_t", lt)
-			if pd < sight:
+			if pd < sight and not ramp:
 				state = "hunt" if kind["temper"] == "predator" else "flee"
 				_t = 6.0
 		"flee":
@@ -502,8 +559,13 @@ func _process(delta: float) -> void:
 					facing = want
 					if _bite_cd <= 0.0:
 						_bite_cd = 1.2
-						player.hurt(float(kind["bite"]), self)
+						if player is CosmosCreature:   # (the beast that went for it: a blow from where it stands)
+							player.hurt(float(kind["bite"]), global_position)
+						else:
+							player.hurt(float(kind["bite"]), self)
 						_head.position.z -= 0.15
+						if _rig != null and _rig.has_method("attack"):   # (a dinosaur's blow: its own move)
+							_rig.attack()
 	if not _fly:   # (animals keep out of towns: in one or near its edge - out, a hunt given up there)
 		var out := _town_out(me)
 		if out != Vector3.ZERO:
@@ -579,7 +641,7 @@ func _process(delta: float) -> void:
 		_ray_motion(delta, flat, d)
 		return
 	if _rig:
-		_rig.step(delta, flat.length(), float(kind["size"]) * float(kind["scale"]), state == "idle", state == "flee" or state == "hunt")
+		_rig.step(delta, flat.length(), float(kind["size"]) * float(kind["scale"]), state == "idle", state == "flee" or state == "hunt" or state == "rampage")
 		_body.position.y = _rig.leap_height()
 		CLIPS.apply_skeleton(self, delta, flat.length())
 		return
@@ -599,6 +661,8 @@ func _gait(delta: float, v: float) -> void:
 	var reach_m := 2.0 * (float(kind["leg_len"]) + b.y * 0.35) * size * sin(_swing)
 	_phase += delta * (clampf(v * PI / maxf(reach_m, 0.05), 2.0, 26.0) if v > 0.05 and not _legs.is_empty() else 2.0 + v * 2.2 / maxf(size, 0.5))
 	for l in _legs:
+		if not is_instance_valid(l[0]):
+			continue   # (its model being made again / the world going: the old legs freed)
 		var s := sin(_phase + l[1]) * _swing
 		if l.size() > 3 and float(l[3]) != 0.0:   # (splayed - an insect's: swung about its hip, fore and aft)
 			(l[0] as Node3D).rotation.y = float(l[3]) * s * 0.9

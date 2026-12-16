@@ -1,7 +1,7 @@
 extends TestCase
 ## The vehicles and props as spline cages (props_ec.gd - tracks D4 / S6; always on, the switch is gone; PEC.old(fn) is
 ## the stand-in built with the plain mesher, the reference here): the hover barge and its stop, the farm vehicles, the cargo loader, the cargo arm, the container, the crate,
-## the equipment and the weapons, the loot pouch, the waystone (and CustomAssets' {"model"} contract) - each made as
+## the equipment and the weapons, the waystone (and CustomAssets' {"model"} contract) - each made as
 ## valid quad cages, every object neutral, its layers the ones it declares (LAYERS), and every contract the game reads
 ## (keys, sizes, decks, parts, bones, joints, the meshes' bounds and format) as the old build gives it.
 
@@ -14,7 +14,6 @@ const ARM := "res://scripts/world/looks/cargo_arm_look.gd"
 const BOX := "res://scripts/world/looks/container_look.gd"
 const EQUIP := "res://scripts/world/looks/equipment_look.gd"
 const WEAPON := "res://scripts/world/looks/weapon_look.gd"
-const LOOT := "res://scripts/world/looks/loot_look.gd"
 const STONE := "res://scripts/world/assets/waystone.gd"
 
 
@@ -234,15 +233,6 @@ func test_weapons() -> void:
 		check(layers.size() == pieces.size(), "%s: a layer a piece (%s / %s)" % [item, layers, pieces])
 
 
-func test_loot() -> void:
-	for p in [{}, {"clasp_shape": 2, "pin": 0.03, "segments": 15, "wear": 0.5}, {"clasp_shape": 1, "slump": 0.2, "dye": 2}]:
-		var b := _pair(LOOT, 0, p, "loot %s" % str(p))
-		check(int(b[1]["clasp_from"]) > 0 and int(b[1]["clasp_from"]) < (b[1]["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
-			"loot: the clasp's vertices after the sack's")
-		check(str(b[1]["model"]["layers"][1]["id"]) == "part:clasp", "loot: the clasp a layer")
-		check(_front(b[1]["arrays"]) > 0.95, "loot: its triangles all turned out (%.3f, the stand-in %.3f)" % [_front(b[1]["arrays"]), _front(b[0]["arrays"])])
-
-
 ## The share of triangles whose winding agrees with their normals (Godot's clockwise fronts).
 func _front(a: Array) -> float:
 	var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -292,7 +282,7 @@ class _ModelOnly extends RefCounted:
 
 func test_bench() -> void:
 	var cases := [[BARGE, {}], [FARM, {"kind": "harvester"}], [LOADER, {}], [ARM, {"h": 2.3}], [BOX, {}],
-		[EQUIP, {"item": "crested_helmet"}], [WEAPON, {"item": "marksman_rifle"}], [LOOT, {"wear": 0.1}], [STONE, {"_split": true}]]
+		[EQUIP, {"item": "crested_helmet"}], [WEAPON, {"item": "marksman_rifle"}], [STONE, {"_split": true}]]
 	var lines: Array = []
 	for c: Array in cases:
 		var t := [0, 0]

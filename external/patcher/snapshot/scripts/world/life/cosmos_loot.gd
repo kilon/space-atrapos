@@ -1,9 +1,12 @@
 class_name CosmosLoot
 extends Node3D
 ## What the dead leave behind (the 3D game): every enemy, person and animal
-## that dies drops its loot by its body - a leather pouch tied with cord, its
-## bronze clasp glinting now and then (one small mesh, shared; loot.gdshader) -
-## its contents by what it was (contents_for):
+## that dies drops its loot by its body - each thing as itself (coins, a haunch,
+## a rolled hide, bones, ore, a jar, a blade...: loot_items_look.gd, a model a
+## shape, shared, built on workers; each item's two colours its own material -
+## item_mesh / item_material; each hovering a hand over the ground, turning slowly,
+## its rim glowing in its own colour - _float, loot_glow.gdshader) - its contents by
+## what it was (contents_for):
 ##   animals - game meat, raw hides, bones; the alien ones (the worlds' own
 ##     designs, the glowing, the insects) cybernetic matter, a monster's titan
 ##     bones and void crystals; a caravan's pack animal its load too;
@@ -14,8 +17,11 @@ extends Node3D
 ##     courier's letters, a pilgrim's incense, a guard's charges and pay.
 ## Walk up to it and take it (the prompt "Loot the ...": Cosmos.terminal_here ->
 ## prompt(); use_terminal "loot" -> take()): into your inventory, what fits, the
-## event log noting it; what doesn't fit stays in it. Gone after LAST s (a road's
-## wreck - CosmosCaravans - after LAST_WRECK). Nothing of it saved.
+## event log noting it; what doesn't fit stays in it. It never goes (the user's call,
+## 2026-12-16: loot stays on the ground forever): every drop on a world is kept in the
+## save (CosmosGame.extra "loot": world id -> [{at (planet-local), up, title, contents}])
+## and laid down again where it lay whenever you come back to that world (_restore).
+## (LAST / LAST_WRECK: no longer used.)
 ## It finds the dead itself (the creatures' and npcs' lists, a few times a
 ## second); Cosmos.creature_died / npc_died may call drop_for too (once a body).
 
@@ -23,7 +29,13 @@ const REACH := 2.3              # m: close enough to take it
 const LAST := 240.0             # s it lies there
 const LAST_WRECK := 900.0       # (a caravan's remains, robbed out of your sight)
 const LOOT_CLASS := "res://scripts/world/life/cosmos_loot.gd"
-const SHADER := preload("res://shaders/world/loot.gdshader")
+const ITEMS_LOOK := "res://scripts/world/looks/loot_items_look.gd"
+const GLOW_SHADER := "res://shaders/world/loot_glow.gdshader"
+const HOVER := 0.32              # m over the ground each thing floats
+const ITEM_SCALE := 2.0          # the things drawn twice their modelled size (2026-12-16, the user's call: seen better)
+const BOB := 0.04                # m up and down
+const SPIN := 0.6                # rad/s it turns
+const FLOAT_NEAR := 90.0         # m: further off, not moved (seen too small to tell)
 
 static var _mesh: ArrayMesh
 static var _mat: ShaderMaterial
@@ -61,6 +73,8 @@ func _process(delta: float) -> void:
 	_scan -= delta
 	if _scan <= 0.0:
 		_scan = 0.2
+		_fill()
+		_restore()
 		if cosmos:
 			for list in [cosmos.get("creatures"), cosmos.get("npcs")]:
 				if list == null:
@@ -69,13 +83,10 @@ func _process(delta: float) -> void:
 					if is_instance_valid(x) and x.get("dead") and not x.has_meta("loot_dropped"):
 						drop_for(x)
 	_pieces(delta)
+	_float(delta)
 	var i := 0
-	while i < drops.size():
-		var e: Dictionary = drops[i]
-		e["t"] = float(e["t"]) - delta
-		if float(e["t"]) <= 0.0 or not is_instance_valid(e["node"]):
-			if is_instance_valid(e["node"]):
-				(e["node"] as Node).queue_free()
+	while i < drops.size():   # (never timed out: gone only with its world - unloaded; kept in the save, laid again on return)
+		if not is_instance_valid(drops[i]["node"]):
 			drops.remove_at(i)
 		else:
 			i += 1
@@ -103,27 +114,190 @@ func drop_for(body: Node3D) -> Dictionary:
 	return scatter(parent, at, up, title_of(body), contents_for(body, _rng), pl)
 
 
-## A pouch of `contents` at `at` (global) on `parent` (it moves with it).
+## `contents` lying at `at` (global) on `parent` (they move with it): each kind of thing as itself (a model of its
+## own - _thing), a few round the spot (no more than THINGS of them shown).
+const THINGS := 6
 func drop(parent: Node3D, at: Vector3, up: Vector3, title: String, contents: Dictionary, last := LAST, size := 1.0, pl: CosmosPlanet = null) -> Dictionary:
-	var mi := MeshInstance3D.new()
-	mi.name = "Loot"
-	mi.mesh = mesh()
-	mi.material_override = material()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 160.0
-	parent.add_child(mi)
+	var root := Node3D.new()
+	root.name = "Loot"
+	parent.add_child(root)
 	var f := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized().rotated(up, _rng.randf() * TAU)
-	mi.global_transform = Transform3D(Basis.looking_at(f, up).scaled(Vector3.ONE * size), at)
-	var e := {"node": mi, "contents": contents, "title": title, "t": last, "pl": pl}
+	root.global_transform = Transform3D(Basis.looking_at(f, up).scaled(Vector3.ONE * size), at)
+	var ids := contents.keys()
+	var shown := mini(ids.size(), THINGS)
+	for k in shown:
+		var off := Vector3.ZERO
+		if shown > 1:
+			var a := TAU * k / shown
+			off = Vector3(cos(a), 0.0, sin(a)) * 0.22 * ITEM_SCALE
+		_thing(root, str(ids[k]), off)
+	var e := {"node": root, "contents": contents, "title": title, "t": last, "pl": pl}
+	if pl != null and is_instance_valid(pl):   # (kept in the save: it stays there for good)
+		var lp: Vector3 = pl.to_local(at)
+		var lu: Vector3 = (pl.global_basis.inverse() * up).normalized()
+		var rec := {"at": [lp.x, lp.y, lp.z], "up": [lu.x, lu.y, lu.z], "title": title, "contents": contents, "size": size}
+		records(pid_of(pl)).append(rec)
+		e["rec"] = rec
 	drops.append(e)
 	return e
 
 
-## The loot of the dead as pieces (one a kind of thing in it): each a small pouch with the thing's own picture floating over
-## it (Items.icon_texture - a billboard), popped out of the body to fall round it; you near (MAGNET_R), each with room for
+## The world's id (its record's - as the save keeps it).
+static func pid_of(pl: CosmosPlanet) -> String:
+	return str(pl.rec.get("id", pl.name))
+
+
+## World `pid`'s loot in the save (CosmosGame.extra "loot"): [{at, up, title, contents, size}] - the live drops' own.
+static func records(pid: String) -> Array:
+	var all: Dictionary = CosmosGame.extra.get("loot", {})
+	if not CosmosGame.extra.has("loot"):
+		CosmosGame.extra["loot"] = all
+	if not all.has(pid):
+		all[pid] = []
+	return all[pid]
+
+
+## (A few times a second) The world you're on (or low over): its loot in the save laid down where it lay, once each time
+## the world is loaded (meta "loot_shown": the world node it was laid on) - a few dozen a tick, the rest next. The live
+## drops' places kept in their records (a piece that fell, rolled, was pulled toward you and dropped).
+func _restore() -> void:
+	for e in drops:
+		if e.has("rec") and is_instance_valid(e["node"]) and is_instance_valid(e.get("pl")):
+			var lp: Vector3 = (e["pl"] as Node3D).to_local((e["node"] as Node3D).global_position)
+			(e["rec"] as Dictionary)["at"] = [lp.x, lp.y, lp.z]
+	if cosmos == null or not cosmos.has_method("life_planet"):
+		return
+	var pl: CosmosPlanet = cosmos.life_planet()
+	if pl == null or not is_instance_valid(pl) or not pl.is_inside_tree():
+		return
+	var key := "%s|%d" % [pid_of(pl), pl.get_instance_id()]
+	if str(get_meta("loot_shown", "")) == key:
+		return
+	var recs := records(pid_of(pl))
+	var live: Array = []
+	for e in drops:
+		if e.has("rec"):
+			live.append(e["rec"])
+	var made := 0
+	for rec: Dictionary in recs.duplicate():
+		if live.any(func(r): return is_same(r, rec)):   # (by identity, not contents: two drops alike are two)
+			continue
+		var c: Dictionary = rec.get("contents", {})
+		if c.is_empty():
+			recs.erase(rec)
+			continue
+		if made >= 40:
+			return   # (the rest next tick: the key not set yet)
+		made += 1
+		var a: Array = rec.get("at", [0, 0, 0])
+		var u: Array = rec.get("up", [0, 1, 0])
+		var up: Vector3 = (pl.global_basis * Vector3(float(u[0]), float(u[1]), float(u[2]))).normalized()
+		var at: Vector3 = pl.to_global(Vector3(float(a[0]), float(a[1]), float(a[2])))
+		var e := drop(pl, at, up, str(rec.get("title", "loot")), c, LAST, float(rec.get("size", 1.0)), null)   # (no new record: this one's)
+		e["pl"] = pl
+		e["rec"] = rec
+		live.append(rec)
+		if c.size() == 1:   # (a piece: it comes to you as it did)
+			e["piece"] = true
+			e["base_l"] = pl.to_local(at)
+			e["vel"] = Vector3.ZERO
+			e["up_l"] = (pl.global_basis.inverse() * up).normalized()
+			e["full"] = false
+	set_meta("loot_shown", key)
+
+
+## Item `id` as a thing lying on `root` at `off` (root's space): its shape's model (filled in once its worker has made
+## it - _fill), its own colours.
+func _thing(root: Node3D, id: String, off: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Thing"
+	var shape := str((load(ITEMS_LOOK) as GDScript).call("shape_of", id))
+	mi.set_meta("loot_shape", shape)
+	mi.mesh = item_mesh(shape)
+	mi.material_override = item_material(id)
+	mi.material_overlay = glow_material()   # (its outline glowing in its kind's colour)
+	mi.set_meta("loot_id", id)
+	mi.set_instance_shader_parameter("glow_color", (load(ITEMS_LOOK) as GDScript).call("glow_of", id))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 160.0
+	root.add_child(mi)
+	mi.set_meta("float_at", off)
+	mi.set_meta("float_phase", _rng.randf() * TAU)
+	mi.transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * ITEM_SCALE), off + Vector3.UP * HOVER)
+	return mi
+
+
+
+## (Each frame) The things near you hovering over the ground, bobbing, turning slowly (_thing's metas: where it lies,
+## its own beat).
+func _float(delta: float) -> void:
+	var f: Node3D = null
+	if cosmos and cosmos.has_method("focus"):
+		f = cosmos.focus()
+	elif cosmos and cosmos.get("walker") is Node3D:
+		f = cosmos.get("walker")
+	var t := Time.get_ticks_msec() * 0.001
+	for e in drops:
+		var n: Variant = e["node"]
+		if not is_instance_valid(n):
+			continue
+		if f != null and (n as Node3D).global_position.distance_squared_to(f.global_position) > FLOAT_NEAR * FLOAT_NEAR:
+			continue
+		for c in (n as Node).get_children():
+			if not c.has_meta("float_at"):
+				continue
+			var mi := c as Node3D
+			mi.rotation.y = wrapf(mi.rotation.y + SPIN * delta, -PI, PI)
+			mi.position = (c.get_meta("float_at") as Vector3) + Vector3.UP * (HOVER + sin(t * 1.7 + float(c.get_meta("float_phase"))) * BOB)
+
+
+## The glow's material (one for every thing: its colour an instance uniform).
+static func glow_material() -> ShaderMaterial:
+	if Engine.has_meta("loot_glow_mat"):
+		return Engine.get_meta("loot_glow_mat")
+	var m := ShaderMaterial.new()
+	m.shader = load(GLOW_SHADER)
+	Engine.set_meta("loot_glow_mat", m)
+	return m
+
+
+## (A few times a second) The things lying whose model wasn't made yet, given it once it is.
+func _fill() -> void:
+	for e in drops:
+		var n: Variant = e["node"]
+		if not is_instance_valid(n):
+			continue
+		var ids: Array = (e["contents"] as Dictionary).keys()
+		var k := 0
+		for c in (n as Node).get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).mesh == null and c.has_meta("loot_shape"):
+				(c as MeshInstance3D).mesh = item_mesh(str(c.get_meta("loot_shape")))
+			if c is MeshInstance3D and c.has_meta("loot_shape") and not c.has_meta("float_at"):   # (laid before things floated: made to)
+				var mi := c as MeshInstance3D
+				mi.set_meta("float_at", mi.position)
+				mi.set_meta("float_phase", _rng.randf() * TAU)
+				mi.material_overlay = glow_material()
+				mi.set_meta("loot_id", str(ids[mini(k, ids.size() - 1)]) if not ids.is_empty() else "")
+			if c is MeshInstance3D and c.has_meta("loot_shape"):   # (twice the size now; its outline in its kind's colour)
+				var mi2 := c as MeshInstance3D
+				if absf(mi2.scale.x - ITEM_SCALE) > 0.01:
+					mi2.scale = Vector3.ONE * ITEM_SCALE
+					mi2.set_meta("float_at", (mi2.get_meta("float_at") as Vector3) * ITEM_SCALE)
+				var hh := mi2.get_node_or_null("Halo")   # (a halo, made before the outline: gone)
+				if hh:
+					hh.free()
+				if not mi2.has_meta("glow_kind"):   # (its outline in its kind's colour)
+					var lid := str(mi2.get_meta("loot_id", str(ids[mini(k, ids.size() - 1)]) if not ids.is_empty() else ""))
+					mi2.set_meta("glow_kind", true)
+					mi2.set_instance_shader_parameter("glow_color", (load(ITEMS_LOOK) as GDScript).call("glow_of", lid))
+			k += 1
+
+
+## The loot of the dead as pieces (one a kind of thing in it): each the thing itself (_thing - its own model), popped out
+## of the body to fall round it; you near (MAGNET_R), each with room for
 ## it in your inventory flies to you and is yours at a touch (COLLECT_R) - the event log noting it. Left lying: still
 ## looted by hand (near / take), gone after LAST s. Returns the first piece's entry.
-const MAGNET_R := 7.0
+const MAGNET_R := 3.5           # m: near enough that it flies to you (halved 2026-12-16, the user's call)
 const COLLECT_R := 0.8
 const PULL := 16.0            # m/s at most, flying to you
 const PIECE_SIZE := 0.55
@@ -138,20 +312,9 @@ func scatter(parent: Node3D, at: Vector3, up: Vector3, title: String, contents: 
 		var n := int(contents[id])
 		if n <= 0:
 			continue
-		var e := drop(parent, at, up, title, {id: n}, LAST, PIECE_SIZE, pl)
-		var node: MeshInstance3D = e["node"]
+		var e := drop(parent, at, up, title, {id: n}, LAST, 1.0, pl)
+		var node: Node3D = e["node"]
 		node.name = "LootPiece"
-		var tex: Texture2D = Items.icon_texture(id) if id != "credits" else Items.icon_texture("credits")
-		if tex:
-			var sp := Sprite3D.new()
-			sp.texture = tex
-			sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			sp.shaded = false
-			sp.pixel_size = 0.34 / maxf(1.0, float(tex.get_height())) / PIECE_SIZE
-			sp.position = Vector3(0, 0.75, 0)
-			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			sp.visibility_range_end = 60.0
-			node.add_child(sp)
 		var dir := side.rotated(up, TAU * float(k) / maxf(1.0, float(ids.size())) + _rng.randf() * 0.6)
 		e["piece"] = true
 		e["base"] = at   # (global then: kept as the parent's local - the ground it falls back to)
@@ -299,6 +462,12 @@ func give(e: Dictionary, quiet := false) -> String:
 		if is_instance_valid(e["node"]):
 			(e["node"] as Node).queue_free()
 		drops.erase(e)
+		if e.has("rec") and is_instance_valid(e.get("pl")):
+			var recs := records(pid_of(e["pl"]))
+			for k in recs.size():   # (taken: gone from the save too - this record, by identity)
+				if is_same(recs[k], e["rec"]):
+					recs.remove_at(k)
+					break
 	return text
 
 
@@ -447,21 +616,51 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 
 # --- Its look ------------------------------------------------------------------------------
 
-## The pouch (shared): LootLook's (its look - edited in Morpheas).
-static func mesh() -> ArrayMesh:
-	if _mesh:
-		return _mesh
-	var PE: GDScript = load("res://scripts/world/models/props_ec.gd")   # (its spline cage made on a worker at the title - props_ec.warm - or waited for now)
-	var built: Dictionary = PE.call("soon_now", "loot|ec", func(): return LootLook.build())
-	var arr: Array = Recipes.apply_merged("loot", built["arrays"], 0, "Pouch", "loot")   # (generator layers: Recipes - none, as built)
-	_mesh = ArrayMesh.new()
-	_mesh.set_meta("ec", true)
-	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	LodKit.later(_mesh, [arr])   # (its levels of detail - LodKit)
-	return _mesh
+## A shape's model (loot_items_look.gd's SHAPES; shared): built on a worker the first time it's asked for - null till
+## it's in (_fill gives it then). Engine meta "loot_item_meshes": shape -> {job} / {mesh}.
+static func item_mesh(shape: String) -> Mesh:
+	var all: Dictionary = Engine.get_meta("loot_item_meshes") if Engine.has_meta("loot_item_meshes") else {}
+	if not Engine.has_meta("loot_item_meshes"):
+		Engine.set_meta("loot_item_meshes", all)
+	var st: Dictionary = all.get(shape, {})
+	if st.has("mesh"):
+		return st["mesh"]
+	var ECB: GDScript = load("res://scripts/world/ecurve/ec_build.gd")
+	if not st.has("job"):
+		st["job"] = ECB.call("build", load(ITEMS_LOOK), 1, {"shape": shape}, {}, {"asset": "loot_items", "threads": false})
+		all[shape] = st
+		return null
+	if not ECB.call("done", st["job"]):
+		return null
+	var job: Dictionary = st["job"]
+	st["mesh"] = (job["result"] as Dictionary).get("body") if str(job["state"]) == "done" else null
+	if st["mesh"] == null:
+		push_error("CosmosLoot: the %s didn't build: %s" % [shape, job["error"]])
+		st["mesh"] = BoxMesh.new()
+		(st["mesh"] as BoxMesh).size = Vector3(0.15, 0.1, 0.15)
+	st.erase("job")
+	return st["mesh"]
 
 
-static func material() -> ShaderMaterial:
-	if _mat == null:
-		_mat = LootLook.material()
-	return _mat
+## (The title - CosmosWarm; tests) Every shape's model started on the workers, so none is made when the first body
+## falls.
+static func warm_items() -> void:
+	for sh: String in (load(ITEMS_LOOK) as GDScript).get("SHAPES"):
+		item_mesh(sh)
+
+
+## Item `id`'s material (one an item, shared): the ECurve materials' shader, its palette's main and accent the item's
+## two colours (its picture's - loot_items_look.colours_of), the rest the Minoans' (gold, steel); clean (no wear).
+static func item_material(id: String) -> ShaderMaterial:
+	var all: Dictionary = Engine.get_meta("loot_item_mats") if Engine.has_meta("loot_item_mats") else {}
+	if not Engine.has_meta("loot_item_mats"):
+		Engine.set_meta("loot_item_mats", all)
+	if all.has(id):
+		return all[id]
+	var cs: Array = (load(ITEMS_LOOK) as GDScript).call("colours_of", id)
+	var m: ShaderMaterial = load("res://scripts/world/ecurve/ec_materials.gd").call("make_palette", "minoa", "hull")
+	m.set_shader_parameter("p_main", cs[0])
+	m.set_shader_parameter("p_accent", cs[1])
+	m.set_shader_parameter("wear", 0.0)
+	all[id] = m
+	return m

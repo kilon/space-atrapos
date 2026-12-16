@@ -74,6 +74,8 @@ const SPECIES := {
 	"snake": ["serpent", "Aesculapian snake", 26, 22, 30, "predator", 15, 7, Color(0.35, 0.32, 0.15), Color(0.85, 0.75, 0.3), 1, {}],
 	"tigrokeros": ["hoof", "striped tigrokeros", 76, 42, 160, "grazer", 35, 7, Color(0.9, 0.55, 0.2), Color(0.12, 0.1, 0.08), 1, {"horns": 2, "horn_kind": "prong", "horn_len": 1.6, "ears": 0.2, "herd": true}],
 	"mykelephas": ["heavy", "mushroom mammoth", 780, 60, 150, "calm", 600, 35, Color(0.45, 0.4, 0.38), Color(0.75, 0.2, 0.15), 2, {"cap": 1.0, "snout": 0.9, "horns": 2, "leg_len": 0.9, "herd": true, "model": "mammoth"}],   # (towering - 14 m; calm: it lets you walk among them)
+	"triceratops": ["heavy", "triceratops", 80, 48, 190, "calm", 650, 40, Color(0.37, 0.285, 0.19), Color(0.70, 0.37, 0.12), 2, {"metres": 1.0, "apart": 14.0, "body": Vector3(2.5, 2.5, 6.0), "leg_len": 1.2, "herd": true, "shun": true, "model": "triceratops"}],   # (real size: 8 m long - its model's own metres; calm: it lets you walk among them - and levels its horns when hurt)
+	"trex": ["heavy", "tyrannosaur", 80, 66, 225, "predator", 1600, 70, Color(0.53, 0.405, 0.225), Color(0.13, 0.10, 0.065), 2, {"metres": 1.0, "apart": 60.0, "body": Vector3(2.6, 3.0, 9.0), "leg_len": 2.0, "shun": true, "monster": true, "rampage": true, "model": "trex"}],   # (real size: 12 m long, 5 m tall - its model's own metres; a rampage: it goes for everything alive near it - you, the animals, the people - with its bite, its feet and its tail)
 	"selas": ["hoof", "glowing selas stag", 116, 44, 175, "grazer", 40, 9, Color(0.88, 0.92, 0.95), Color(0.4, 0.9, 1.0), 2, {"antlers": 1.2, "ears": 0.22, "glow": 1.5, "spot_size": 0.8}],
 	"capslug": ["grub", "capped slug", 66, 12, 12, "grazer", 50, 0, Color(0.5, 0.35, 0.55), Color(0.9, 0.6, 0.3), 2, {"cap": 0.85, "eye_stalks": 1.1, "wet": 1.0, "spot_size": 1.3}],
 	"toad": ["small", "bubble toad", 40, 40, 170, "skittish", 12, 0, Color(0.35, 0.55, 0.25), Color(0.9, 0.85, 0.4), 2, {"neck": 0.0, "leg_len": 0.25, "tail": 0.0, "torso": "toad", "body": Vector3(0.66, 0.46, 0.76), "head": 0.42, "head_shape": Vector3(1.3, 0.78, 0.95), "head_y": -0.12, "snout": 0.12, "muzzle": "serpent", "eye_size": 1.1, "eye_up": 0.24, "bubble": 1.0, "wet": 1.0, "coat": "hide", "spot_size": 0.7, "iris": Color(0.85, 0.6, 0.15), "pupil": 1}],
@@ -124,11 +126,14 @@ const SPECIES := {
 	"fumaroletitan": ["heavy", "fumarole titan", 220, 22, 165, "predator", 560, 36, Color(0.22, 0.2, 0.2), Color(1.0, 0.55, 0.2), 1, {"glow": 1.2, "horns": 2, "horn_len": 1.2, "horn_fat": 1.5, "coat": "rock", "monster": true, "vents": 5, "vent_size": 1.0, "molten": 1.0, "horn_c": Color(0.14, 0.12, 0.12), "own": {"chest": 0.5, "thighs": 0.45, "back_spines": 4}}],
 }
 const SETS := {
-	"fo": ["goat", "sheep", "deer", "donkey", "hare", "fox", "tortoise", "owl", "eagle", "wolf", "boar", "snake", "tigrokeros", "mykelephas",
+	"fo": ["goat", "sheep", "deer", "donkey", "hare", "fox", "tortoise", "owl", "eagle", "wolf", "boar", "snake", "tigrokeros", "triceratops",
 		"selas", "capslug", "toad", "pangolin", "aeromanta", "jelly", "harpyx", "hoplorhino", "mantis", "drakaina", "scarab", "rhinobeetle",
 		"pillbug", "leafbug", "moth", "firefly", "dragonfly", "spider", "centipede", "phasma", "mykospider", "grub"],
 	"ic": ["icestag", "shardcrawler", "icehare", "starcrawler", "frostray", "wisp", "frostbeast", "frostwolf", "strider", "scuttler", "bubblespider", "icewyrm"],
 	"vo": ["magmabehemoth", "cinderstalker", "obsidianmantis", "bloater", "lavaserpent", "ventcrab", "pyrohound", "ashwraith", "basaltgolem", "emberqueen", "cratermaw", "fumaroletitan"]}
+## A set's great beast: [species, the share of its worlds that have one] - on a roll of its own after the world's
+## species are picked, so the worlds keep the animals they had (the forest worlds' tyrannosaur).
+const APEX := {"fo": ["trex", 0.3]}
 ## The 2D game's tempers -> the 3D creature's (how it behaves).
 const TEMPERS := {"calm": "calm", "grazer": "grazer", "skittish": "skittish", "predator": "predator", "slow": "grazer", "bird": "skittish", "soar": "skittish", "drift": "grazer"}
 
@@ -142,6 +147,8 @@ static func species(id: String, rng: RandomNumberGenerator, plan := "") -> Dicti
 	var b: Vector3 = k["body"]
 	var height_m := float(sp[2]) / 55.0
 	var size := height_m / maxf(float(k["leg_len"]) + b.y + float(k.get("alt", 0.0)) * 0.0, 0.3)
+	if k.has("metres"):   # (a model made in metres - a dinosaur: its true size)
+		size = float(k["metres"])
 	var mon := bool(k.get("monster", false))
 	k.merge({"name": sp[1], "id": id, "temper": TEMPERS.get(sp[5], "grazer"), "temper2d": sp[5], "size": size, "monster": mon,
 		"horns": int(k.get("horns", 0)), "crest": bool(k.get("crest", false)),
@@ -217,6 +224,11 @@ static func design(shape: PlanetShape, seed: int, type: String) -> Array:
 		var out: Array = []
 		for i in pick:
 			out.append(species(i, rng))
+		if APEX.has(set):
+			var arng := RandomNumberGenerator.new()
+			arng.seed = seed * 131 + 71
+			if arng.randf() < float(APEX[set][1]):
+				out.append(species(str(APEX[set][0]), arng))
 		return out
 	var n: int = COUNT_BY_TYPE.get(type, 2)
 	var L := shape.look

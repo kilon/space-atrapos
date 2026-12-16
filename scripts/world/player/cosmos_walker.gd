@@ -116,7 +116,8 @@ var gun_state := "slung"
 var arms: ArmsLayer = null
 var _shot_t := 9.0              # (since the last shot)
 var _aim_flat := Vector3.ZERO   # (to where the shots go, along the ground)
-const DRAW_SPEED := 1.1         # (the draw and the holster a little brisker than authored: ~0.95 s - the rifle unfolding piece by piece)
+const DRAW_SPEED := 2.2         # (the draw and the holster twice as brisk as they were - 2026-12-16, the user's call: ~0.5 s, the rifle unfolding piece by piece)
+const GUN_KEEP := 60.0          # (s the rifle stays out after the last shot - the user's call, 2026-12-16; then holstered)
 const GUN_POP := 0.16           # (s: the rifle shrinking to nothing once it's folded at the hip, growing back as it's drawn - no box on the hip, 2026-12-06)
 var _since_hit := 99.0
 var _anim: AnimationPlayer
@@ -508,19 +509,20 @@ func _process(delta: float) -> void:
 	var dep: CosmosDeposits = cosmos.deposits if cosmos and deck == null else null
 	var aim_req := false
 	if dep and dep.planet == planet and cosmos.walker == self and dep.step(delta, firing):   # (not in the frame it's let go - boarded, freed)
-		_gun_t = 3.0   # (the mining beam on a deposit: the rifle holds its fire)
+		_gun_t = maxf(_gun_t, 3.0)   # (the mining beam on a deposit: the rifle holds its fire)
 		aim_req = true
 	elif firing and melee():   # (a labrys, a spear: a blow, not a shot)
-		_gun_t = 2.5
+		_gun_t = maxf(_gun_t, 2.5)
 		if _cool <= 0.0 and cosmos and not swimming and not diving and not climbing:
 			_cool = float(weapon()["interval"]) * maxf(0.25, 1.0 + float(fx.get("fire_rate_mult", 0.0)))
 			_strike_start()
 	elif firing:
-		_gun_t = 3.0
+		_gun_t = maxf(_gun_t, 3.0)
 		aim_req = true
 		if _cool <= 0.0 and cosmos and (arms == null or (gun_state == "aiming" and arms.weight > 0.85 and arms.blended())):
 			_cool = FIRE_EVERY * float(weapon()["interval"]) / RIFLE_INTERVAL * maxf(0.25, 1.0 + float(fx.get("fire_rate_mult", 0.0)))
 			_shot_t = 0.0
+			_gun_t = GUN_KEEP   # (out for a minute after the last shot)
 			cosmos.walker_fire(self)   # (from the rifle's muzzle, raised and aimed - not till it is)
 			if arms:
 				arms.play("fire", 0.0, 0.0)   # (its recoil)

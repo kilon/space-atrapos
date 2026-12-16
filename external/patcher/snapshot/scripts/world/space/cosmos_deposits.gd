@@ -151,6 +151,31 @@ func _process(delta: float) -> void:
 		var sd := int(shape.look.get("seed", 0.0) * 1000.0)
 		var mix: Dictionary = MIX.get(str(planet.rec.get("type", "")), MIX[""])
 		_task = WorkerThreadPool.add_task(func(): out.append_array(_find(shape, r, sd, mix, local, dug.duplicate())), false, "deposits")
+	_reground()
+
+
+## (About once a second) Each deposit kept on its ground as the ground is now: ground changed under one since it was
+## placed (a camp's or a town's ground levelled, flats, a carve) left it hovering or buried - its height read again (one
+## height a deposit, a few dozen at most); one on ground cleared since (a camp's, a town's) goes, as _find would skip it.
+func _reground() -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(get_meta("ground_ms", 0)) < 1000:
+		return
+	set_meta("ground_ms", now)
+	var shape: PlanetShape = planet.shape
+	for k in deps.keys():
+		var dep: Dictionary = deps[k]
+		var up: Vector3 = dep["up"]
+		if shape.cleared(up):
+			(dep["node"] as Node).queue_free()
+			deps.erase(k)
+			if focus == dep:
+				focus = {}
+			continue
+		var r: float = planet.radius + shape.height(up)
+		if absf((dep["at"] as Vector3).length() - r) > 0.05:
+			dep["at"] = up * r
+			_shape_of(dep)
 
 
 func _pid() -> String:

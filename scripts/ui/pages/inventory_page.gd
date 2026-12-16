@@ -4,7 +4,8 @@ extends HBoxContainer
 ## automaton's 9 slots: drag anything usable onto a slot - gear equipped or
 ## not, the automaton's tools, supplies - or hover it and press 1-9; drag a
 ## slot off the bar, or right-click it, to empty it) and the automaton's
-## equipment (LoadoutPanel). Click gear in the inventory to equip it.
+## equipment (LoadoutPanel). Click gear in the inventory to equip it; right-click a
+## stack for its menu (equip it; delete it - the slot emptied, the things gone).
 
 var data: Node
 var ship: Node2D
@@ -84,10 +85,36 @@ func refresh() -> void:
 			slot.hovered.connect(_show_details)
 			slot.mouse_exited.connect(func(): _hovered = "")
 			slot.clicked.connect(_on_item_clicked)
+			slot.gui_input.connect(_slot_input.bind(slot, str(st[0]), int(st[1])))
 			slot.payload = {"src": "hold", "index": i, "id": st[0]}
 		slot.accepts = func(d): return d.get("src") == "hold" or _loadout.is_mine(d)
 		slot.on_drop = _drop_on_slot.bind(i)
 		_grid.add_child(slot)
+
+
+## A stack right-clicked: its menu by the mouse (UI.context_menu) - equip it (gear), delete it (its slot emptied: the
+## things destroyed; a main quest item can't be).
+func _slot_input(event: InputEvent, slot: Control, id: String, n: int) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT):
+		return
+	slot.accept_event()
+	var items: Array = []
+	if Gear.side(id) == "foot":
+		items.append(["Equip", func(): _on_item_clicked(id)])
+	if str(Items.info(id).get("kind", "")) != "quest":
+		items.append(["Delete item  (%s ×%d)" % [Items.display_name(id), n], func(): _delete(id, n)])
+	if not items.is_empty():
+		UI.context_menu(self, get_viewport().get_mouse_position(), items, Items.display_name(id).to_upper())
+
+
+## A stack deleted: `n` of `id` gone for good, its slot empty.
+func _delete(id: String, n: int) -> void:
+	n = mini(n, data.count(id))
+	if n > 0 and data.remove_item(id, n):
+		GameLog.post("Destroyed %d %s" % [n, Items.display_name(id)], "warn")
+		if _hovered == id:
+			_details.text = ""
+	refresh()
 
 
 ## What clicking a stack does.

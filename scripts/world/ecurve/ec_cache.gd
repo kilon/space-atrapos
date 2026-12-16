@@ -12,6 +12,7 @@ extends RefCounted
 
 const BAKED := "res://art/ecurves/"
 const USER := "user://cache/ecurves/"
+const CJ := preload("res://scripts/core/cache_janitor.gd")   # (the caches' janitor: what's read stamped, kept)
 const MEM_N := 192   # (meshes held in memory, least recently used dropped first)
 
 static var _mem := {}          # key -> Resource (insertion order = use order: a hit is moved to the end)
@@ -46,6 +47,7 @@ static func peek(key: String) -> Resource:
 			continue
 		var r := ResourceLoader.load(at, "", ResourceLoader.CACHE_MODE_IGNORE)
 		if r != null:
+			CJ.touch(at)
 			_remember(key, r)
 			_lock.lock()
 			hits["baked" if at.begins_with(BAKED) else "user"] += 1
