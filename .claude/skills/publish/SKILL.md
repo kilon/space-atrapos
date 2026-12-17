@@ -1,9 +1,11 @@
 ---
 name: publish
-description: "publish" - everything - optimise (the whole test suite + frame rate), "publish change" (patch entry, commit, push), then "publish game" (builds, itch.io + GitHub release), timed phase by phase. Use when the user says "publish".
+description: "publish" - everything - optimise (the whole test suite + loading times, memory and frame rate), "publish change" (patch entry, commit, push), then "publish game" (builds, itch.io + GitHub release), timed phase by phase. Use when the user says "publish".
 ---
 
-Target: about 20 minutes. Timed throughout (CLAUDE.md "Commands": the timing rule and "Fast publishes").
+Target: about 20 minutes. Timed throughout (CLAUDE.md "Commands": the timing rule and "Fast publishes"); the report shows
+`publish_timer.py report 20 publish` (history). The user may say pause / stop at any moment: `python3 tools/load_guard.py
+pause` at once (resume: `resume`; stop: pause, TaskStop, kill my Godots, timer note + end) - CLAUDE.md "optimise".
 0. `python3 tools/publish_timer.py start "publish"`.
    **The next-publish list**: read `external/patcher/next_publish.md` and do its items first (each its own `phase`),
    then strike them off there.
@@ -21,7 +23,9 @@ Target: about 20 minutes. Timed throughout (CLAUDE.md "Commands": the timing rul
 1. `phase "tests: whole suite"` - `python3 tools/test.py --if-changed` (run in the background; a hung process is killed
    after 5 min). Failures: fix (its own `phase "fix: ..."`; tell the user it holds things up), then `python3 tools/test.py
    --failed` and the touched files' tests only - never the whole suite again.
-2. `phase "frame rate"` - the machine cleared (step 0) and nvidia-smi quiet, `python3 tools/fps_test.py > ~/space-atrapos-builds/fps/p<id>.log`
+2. `phase "loading + memory"` - the machine cleared (step 0), `python3 tools/load_test.py --if-changed` (it appends its report to ~/space-atrapos-builds/perf/p<id>.log itself; external/reports/optimise_log.md read first)
+   (start, New game, Continue, Morpheas - times and RAM / VRAM against CLAUDE.md "Performance"'s bars and the baseline).
+   Then `phase "frame rate"` - nvidia-smi quiet, `python3 tools/fps_test.py --if-changed > ~/space-atrapos-builds/fps/p<id>.log`
    (whole log kept). Misses: re-run that scenario alone once; compare with the previous ~/space-atrapos-builds/fps/p*.log -
    in the last release too: report, don't fix here.
 3. `phase "publish change"` - the publish-change skill's steps (patch.py draft / polish summary / patch.py publish).

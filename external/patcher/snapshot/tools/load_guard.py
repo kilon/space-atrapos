@@ -21,6 +21,8 @@ Not gaming: full speed. Always reniced to 19 / idle I/O.
     python3 tools/load_guard.py gaming    # exit 0 if the user is gaming now (for hooks and scripts)
     python3 tools/load_guard.py run       # the loop itself, in the foreground
     python3 tools/load_guard.py stop
+    python3 tools/load_guard.py pause     # the user's pause: ALL my Godots stopped (held) till resume; the timer books it
+    python3 tools/load_guard.py resume
 
 State: ~/.cache/space-atrapos-guard/state.json; log: guard.log beside it.
 """
@@ -47,6 +49,13 @@ DIR = os.path.expanduser("~/.cache/space-atrapos-guard")
 STATE = os.path.join(DIR, "state.json")
 LOG = os.path.join(DIR, "guard.log")
 PIDF = os.path.join(DIR, "guard.pid")
+HOLDS = os.path.join(DIR, "holds.log")   # "<start> <end>" a line: every hold of my measurements (perf_sig.held_during)
+# A measurement of mine (fps_test's tour, load_test's game): with the user gaming its numbers are worthless and it takes
+# the GPU they play on - so it's PAUSED whole (not slowed) as their game starts and let go when it's closed (RESUME_S
+# later); the run sees the hold (holds.log) and says its numbers are void. (The user, 2026-12-17: "this autopause should
+# happen automatically, and it should also resume automatically when I close the window of the game".)
+MEASURE_PAT = re.compile(r"fps_tour\.gd|--live=6073|--measure")
+HOLD = os.path.join(DIR, "hold")   # present: every Godot of mine held stopped (the user's pause - `pause` / `resume`)
 
 GAME_PAT = re.compile(r"reaper SteamLaunch|gamescope|proton waitforexitandrun|\.exe\b", re.I)
 GAME_SKIP = re.compile(r"steamwebhelper|services\.exe|winedevice|explorer\.exe|rundll32|plugplay|svchost|tabtip|conhost", re.I)
@@ -191,6 +200,8 @@ def loop() -> None:
         pass
     my: list = []
     heads: set = set()
+    meas: set = set()
+    held_since = 0.0
     duty = 1.0
     hduty = 1.0
     gaming_now = ""
@@ -225,6 +236,7 @@ def loop() -> None:
                         pass
                 my = new
                 heads = {p for p, c in procs if p in set(new) and "--headless" in c}
+                meas = {p for p, c in procs if p in set(new) and MEASURE_PAT.search(c)}
                 last_scan = now
             if now - last_check >= CHECK_S:
                 why = gaming(procs)
@@ -266,9 +278,30 @@ def loop() -> None:
                       "checked_at": time.strftime("%H:%M:%S"), "every_s": CHECK_S})
                 log(f"duty {duty:.2f} headless {hduty:.2f} gpu {gpu[0]:.0f}% vram {gpu[1]:.2f} idle {idle:.2f} fps {fps} mine {len(my)}") if why and my else None
                 last_check = now
+            if os.path.exists(HOLD):   # (the user's pause: all of mine stopped till `resume` - new ones too, within 2 s)
+                _signal(my, signal.SIGSTOP)
+                time.sleep(SLICE_S)
+                if not os.path.exists(HOLD):
+                    _signal(my, signal.SIGCONT)
+                    log("resumed by the user")
+                continue
+            hold_meas = bool(meas) and (bool(gaming_now) or (free_since and now - free_since < RESUME_S and held_since > 0))
+            if hold_meas:
+                _signal(list(meas), signal.SIGSTOP)
+                if not held_since:
+                    held_since = now
+                    log("measurements PAUSED (the user's game: %s)" % gaming_now[:60])
+                    _timer("pause")
+            elif held_since:
+                _signal(list(meas), signal.SIGCONT)
+                with open(HOLDS, "a") as fh:
+                    fh.write("%.1f %.1f\n" % (held_since, now))
+                log("measurements resumed (the game's closed) - held %.0f s, their numbers void" % (now - held_since))
+                held_since = 0.0
+                _timer("resume")
             # (one slice: each set runs its share of it, then waits stopped till the slice ends)
-            win = [p for p in my if p not in heads]
-            hd = [p for p in my if p in heads]
+            win = [p for p in my if p not in heads and not (hold_meas and p in meas)]
+            hd = [p for p in my if p in heads and not (hold_meas and p in meas)]
             plan = sorted([(duty if win and duty < 0.999 else 1.0, win), (hduty if hd and hduty < 0.999 else 1.0, hd)], key=lambda x: x[0])
             if plan[0][0] >= 0.999:
                 time.sleep(SLICE_S)
@@ -285,7 +318,19 @@ def loop() -> None:
             time.sleep(max(0.0, SLICE_S - t))
             _signal(stopped, signal.SIGCONT)
     finally:
+        if held_since:
+            with open(HOLDS, "a") as fh:
+                fh.write("%.1f %.1f\n" % (held_since, time.time()))
         _signal(my, signal.SIGCONT)
+
+
+def _timer(a: str) -> None:
+    """The timed run (publish_timer.py, if one is running) books the hold as the user's time."""
+    try:
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "publish_timer.py"), a],
+                       capture_output=True, timeout=10)
+    except Exception:
+        pass
 
 
 def main() -> None:
@@ -308,6 +353,32 @@ def main() -> None:
         if p:
             os.kill(p, signal.SIGTERM)
         print("stopped" if p else "not running")
+    elif a in ("pause", "resume"):
+        # The user takes the machine back (or returns it): every Godot of mine stopped / let go at once - the guard holds
+        # them (and any new one) while the file is there; the timed run (publish_timer) books the gap as the user's.
+        if a == "pause":
+            open(HOLD, "w").write(str(time.time()))
+            if not running():
+                main_args = [sys.executable, os.path.abspath(__file__), "run"]
+                subprocess.Popen(["nice", "-n", "5"] + main_args, start_new_session=True, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+            _signal([p for p, c in _procs() if mine(c)], signal.SIGSTOP)
+            log("PAUSED by the user")
+        else:
+            if os.path.exists(HOLD):
+                try:
+                    t = float(open(HOLD).read().strip())
+                    with open(HOLDS, "a") as fh:
+                        fh.write("%.1f %.1f\n" % (t, time.time()))
+                except ValueError:
+                    pass
+                os.remove(HOLD)
+            _signal([p for p, c in _procs() if mine(c)], signal.SIGCONT)
+            log("resumed by the user")
+        timer = os.path.join(os.path.dirname(os.path.abspath(__file__)), "publish_timer.py")
+        subprocess.run([sys.executable, timer, a], capture_output=True, timeout=10)
+        print(("paused: %d Godot process(es) of mine held" if a == "pause" else "resumed: %d Godot process(es) of mine running")
+              % len([p for p, c in _procs() if mine(c)]))
     elif a == "gaming":
         why = gaming(_procs())
         print(why or "free")

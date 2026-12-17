@@ -1014,11 +1014,12 @@ const FIGHTERS := {"fo": "wolf", "ic": "frostwolf", "vo": "pyrohound"}
 
 # --- Loading: every change of scene and every first opening -----------------
 
-## A transition (`action`, then frames until `done` is true, and 20 more): its
-## longest frame must stay under LOAD_MS - the game never freezes, whatever
-## loads (a new game, a jump, landing, taking off, docking, Talos, the
-## computers, the Archive). Judged on that alone (not the frame rate).
-const LOAD_MS := 33.4
+## A transition (`action`, then frames until `done` is true, and 20 more). Under a loading screen the frame rate
+## is NOT judged (2026-12-17, the user: "when there's a loading screen, I don't really care so much about how many
+## frames per second I'm getting"): only a freeze fails it - a frame over LOAD_MS (the veil's animation visibly
+## stopping); its time is the loading time (judged by tools/load_test.py's bars). Frames over 33 ms are still listed,
+## for reference.
+const LOAD_MS := 250.0
 func _watch(name: String, action: Callable, done: Callable, timeout := 30.0) -> void:
 	if _filter != "" and not name.contains(_filter) and not _filter.contains("loading"):
 		return

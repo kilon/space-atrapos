@@ -26,6 +26,15 @@ memory.total --format=csv,noheader`, `free -g`, `uptime`, `pgrep -af -i "rivals|
   (MangoHud's log in ~/.cache/mangohud-logs, when it writes one) or else by the GPU / CPU left spare. Keep it running.
 - While they game, still choose the light way: tests `-j 2` at most under `nice -n 19 ionice -c3`, ONE agent at a time
   (every brief repeats this rule), no second game world loaded when a check can be made another way.
+- **Measurements pause by themselves; everything else slows** (since 2026-12-17, the user: "every time I open Marvel
+  Rivals, or I play any game on Steam, or I do anything that really takes a lot of GPU power ... this autopause should
+  happen automatically, and it should also resume automatically when I close the window"): the guard PAUSES my
+  measurements whole - fps_test's tour, load_test's game (MEASURE_PAT) - the moment a game or another program working the
+  GPU hard (40 %+) appears, and lets them go 30 s after it's gone (books the gap on the running publish_timer, writes
+  holds.log); a run that was held says VOID and is re-run (only the scenario it was in). fps_test / load_test don't
+  even start while the user games: they wait and start on their own once it's been closed 30 s. Light work (tests,
+  code, bakes) goes on slowed, as above. The user's own "pause" (`load_guard.py pause` - the "optimise" command) holds
+  ALL of it.
 - This outranks every other instruction here (publish targets, optimise, speed): a slower task, never a frozen PC.
 
 ## Godot's features first (a rule - always)
@@ -144,7 +153,31 @@ reload <paths>`, then `live.py log` - "restart needed" there means the rule was 
 - Then verify it in the user's game (port 6070): a screenshot (`live.py shot`) or a state read - and say what was
   reloaded.
 
-## Frame rate: fast enough, nothing loads in the foreground
+## Performance: fast, snappy and light - frame rate, loading, memory (the optimise pass)
+
+Since 2026-12-17 (the user: "It's not just frames per second that I want optimization. I want the entire experience to
+feel snappy and fast and pretty light as well" - loading times "when the game starts and also when the game loads a new
+game", "the use of memory", "anything to do with performance"): **every "optimise" (and so every "publish" / "publish
+game") measures and improves all of it**, not only the frame rate:
+- **Loading times** - `python3 tools/load_test.py` (a real window, its own user data, a quiet machine): the start to the
+  title ready (the menu answering), New game to in control on foot, Continue (a save) to in control, a jump / landing to
+  settled, Talos and Morpheas opened, an asset opened in Morpheas. Each against its bar and its baseline
+  (tests/perf_baseline.json); the slowest steps profiled (what runs on the main thread, what waits on what) and cut -
+  work moved to workers, done once and cached, done lazily (only when first needed) or dropped.
+- **Memory** - the same run reads the process's RAM (RSS) and the GPU's memory (VRAM, nvidia-smi) at the title, in game,
+  in Morpheas, and back at the title after a game (a leak: memory not given back); against the bars and the baseline;
+  the biggest users found (textures, meshes, caches never emptied, resources kept by nothing) and cut.
+- **Snappiness** - nothing that answers your input waits on a load: menus, tabs, panels and buttons respond in the same
+  frame; a slow action shows its progress at once.
+- **The frame rate** - the bar below.
+The bars (this machine - RTX 2070 Super, 1920x1080; set 2026-12-17, only ever tightened): the title ready within 5 s of
+the start (shaders kept from before), New game in control within 15 s, Continue within 10 s, Morpheas open within 2 s;
+RAM under 3 GB in game, VRAM under 3 GB in game, back at the title within 15 % of the first title's. A step 25 % worse
+than its baseline is a regression to fix (or explain) in the same pass. Report each number beside its bar and the last
+run's (`load_test.py` writes ~/space-atrapos-builds/perf/p<patch>.log); store a new baseline after a real gain
+(`--save-baseline`).
+
+### Frame rate: fast enough, nothing loads in the foreground
 
 **Only on "optimise" - or "publish" / "publish game", which run it first (never "publish change")** (since 2026-12-05, the user: "do not run FPS optimisations unless i request it with command
 \"optimise\""): no frame-rate tests (fps_test.py), profiling or optimisation passes unless the user says "optimise" -
@@ -153,7 +186,10 @@ then measure and fix against the bar below. Otherwise write code with the habits
 Since 2026-11-30 the bar is "fast enough", not 600 FPS (the user: "i dont care about the FPS limit, instead
 make sure that the game runs fast enough"). On this machine (RTX 2070 Super, 1920x1080) every scenario of
 `python3 tools/fps_test.py` (a real window; `3d`, `loading`, `talos`, `title` to filter) must average 120 FPS or
-more (2026-12-06, the user: "lower minimum limit for FPS for optimise to 120 FPS" - after 240, then 180, were tried), with 95% of frames within 16.7 ms (60 fps), no frame over 50 ms, and no loading-step frame over 33 ms. Being under 3/4
+more (2026-12-06, the user: "lower minimum limit for FPS for optimise to 120 FPS" - after 240, then 180, were tried), with 95% of frames within 16.7 ms (60 fps), no frame over 50 ms. **Not under a loading screen** (since
+2026-12-17, the user: "when there's a loading screen, I don't really care so much about how many frames per second I'm
+getting"): a loading step's frame rate isn't judged - only its time (the loading bars above) and no freeze (a frame over
+250 ms, the veil's animation stopping); everything played outside a loading screen keeps the full bar. Being under 3/4
 of the baseline (tests/fps_baseline.json) is a warning to look at, not a failure. Don't chase percentages above the
 bar. Load everything in the background and never freeze. On "optimise", run the test after anything that adds per-frame work,
 nodes, drawing or loading. Measure on a quiet machine: the user's playtest window open roughly halves the numbers,
@@ -245,7 +281,7 @@ in about 20 minutes (suite ~12, frame rate ~5, patch < 1, builds + itch + GitHub
 - the whole suite once: `python3 tools/test.py --if-changed` (skipped when it already passed on this very tree); after a
   fix only `python3 tools/test.py --failed` plus the touched files' tests - never a second whole run; a hung process is
   killed after 5 minutes and named (never a 15-minute wait);
-- fps_test once, its full log kept in ~/space-atrapos-builds/fps/p<patch>.log (never piped through head/tail); a miss is
+- load_test once (loading + memory, ~/space-atrapos-builds/perf/p<patch>.log) and fps_test once, its full log kept in ~/space-atrapos-builds/fps/p<patch>.log (never piped through head/tail); a miss is
   re-run once alone (`fps_test.py <filter>`); whether it was there before is read from the last publish's log - no
   worktree of the old release; a miss already in the last release is reported, not fixed inside the publish;
 - a real bug found: fix it, but tell the user at once that it holds the publish up;
@@ -271,9 +307,31 @@ in about 20 minutes (suite ~12, frame rate ~5, patch < 1, builds + itch + GitHub
   golden rule). The steps: the publish skills' step 0. One-off items for the next publish: external/patcher/next_publish.md.
 - **"publish"** - everything: "optimise" (tests + frame rate, failures fixed), "publish change", then "publish game"
   (builds, itch.io, the GitHub release).
-- **"optimise"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every
-  scenario against the bar ("Frame rate" below), the slow ones profiled and fixed; report each. Never without it - or
+- **"optimise"** - the whole test suite (`python3 tools/test.py`, failures fixed), then performance as a whole ("Performance"
+  below - since 2026-12-17 not just the frame rate): the loading times and memory (`python3 tools/load_test.py`) and the
+  frame rate (`python3 tools/fps_test.py`), on a quiet machine - nothing else on the GPU; every number against its bar
+  and baseline, the slow and heavy ones profiled and fixed; report each. Never without it - or
   "publish" / "publish game", which run it first.
+  **Every optimise is timed and kept** (since 2026-12-17, the user: "keep track of every time optimization takes place
+  ... how much time it really takes" - it ran ~2 h against a 20-minute aim): `publish_timer.py start "optimise"` first (a
+  "publish" times it as its phases), a `phase` each step (suite, each fix, load_test, fps_test, each perf fix), `end`
+  last; the report gives its table AND the history - `python3 tools/publish_timer.py report 20 optimise` (and `publish`):
+  this run beside the ones before, what grew, what to cut. The aim stays ~20 minutes of working time.
+  **The user can pause or stop it at any moment** (the user: "make sure that I can stop or pause the optimization at any
+  point if I want to ... play a game or just play with my playtest"): "pause" / "wait" / "I need the PC" -> at once
+  `python3 tools/load_guard.py pause` (every Godot of mine stopped and held, new ones too; the timer books a "paused"
+  phase; test.py's hang clock stops) and nothing heavy started till "resume" / "continue" -> `load_guard.py resume`.
+  "stop" -> pause first, then end it: TaskStop my background tasks, kill my Godots (by pid), `publish_timer.py note
+  "stopped by the user"` + `end`, and report what was done and what's left. A fps_test / load_test scenario that ran
+  across a pause is void - run it again after resuming.
+  **Never redo what's done** (since 2026-12-17, the user: "make sure that in the next optimization you don't redo this if
+  it's not really necessary ... do things that will allow the optimization process to take less time without
+  compromising on the frame per second limitation" - 120 FPS for the entire game stays): `fps_test.py --if-changed`,
+  `load_test.py --if-changed` and `test.py --if-changed` skip a run whose inputs (tools/perf_sig.py: the game's code,
+  shaders, scenes, data, assets) are the very ones it last passed on; a miss re-run only alone (its scenario's filter);
+  `external/reports/optimise_log.md` read first and written last - each pass's numbers, what was fixed, what was looked at
+  and found not worth it (never investigated again unless what it depends on changed). Re-measure in full anyway when
+  the engine, the drivers, the renderer settings or the machine changed, or a check looks wrong.
 - **"new version"** - since 2026-12-03 a version holds exactly 24 patches (the user's rule): the 25th starts the next
   version by itself (`patch.py baseline` - VERSION_SIZE; id + 0.01, named after its first patch, `"open": true`, the old
   one closed). So "new version" (the user's words, maybe a name) gives the open version - the one being filled - its

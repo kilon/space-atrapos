@@ -6,7 +6,10 @@ gets at the end of every one (CLAUDE.md "Commands": the timing rule).
     python3 tools/publish_timer.py phase "tests: whole suite" # the phase before ends, this one starts
     python3 tools/publish_timer.py note "1 flaky test retried" # a remark on the current phase
     python3 tools/publish_timer.py end                       # the last phase ends; the report is printed
-    python3 tools/publish_timer.py report [N]                # the run's report again (or the last N runs' totals)
+    python3 tools/publish_timer.py pause                     # the user took the machine back: a "paused" phase
+    python3 tools/publish_timer.py resume                    # back to the phase that was running
+    python3 tools/publish_timer.py report [N [command]]      # the run's report again (or the last N runs' totals,
+                                                             #  e.g. `report 20 optimise`: every optimise's time)
 
 Every run is kept in external/patcher/publish_times.jsonl (one line a run: its command, start, phases with their
 seconds and notes) - to compare one publish with the ones before it. Time between phases that no phase claimed shows
@@ -56,7 +59,10 @@ def report(run):
         prev = p.get("end") or t1
     if t1 - prev > 5:
         print("  %-44s %10s  %4.1f%%" % ("(unaccounted)", hms(t1 - prev), 100 * (t1 - prev) / max(total, 1)))
+    paused = sum(((p.get("end") or t1) - p["start"]) for p in run["phases"] if p.get("paused"))
     print("  %-44s %10s" % ("total", hms(total)))
+    if paused:
+        print("  %-44s %10s" % ("working (total less the user's pauses)", hms(total - paused)))
 
 
 def main():
@@ -79,6 +85,27 @@ def main():
         if run["phases"]:
             run["phases"][-1].setdefault("notes", []).append(" ".join(a[1:]))
         save(run)
+    elif a[0] == "pause":
+        if not os.path.exists(CUR):
+            return
+        run = load()
+        last = run["phases"][-1] if run["phases"] else None
+        if last and last.get("paused") and last.get("end") is None:
+            return
+        close_phase(run, now)
+        run["phases"].append({"name": "paused (the user's time)", "start": now, "end": None, "notes": [], "paused": True,
+                              "was": last["name"] if last else ""})
+        save(run)
+    elif a[0] == "resume":
+        if not os.path.exists(CUR):
+            return
+        run = load()
+        last = run["phases"][-1] if run["phases"] else None
+        if not (last and last.get("paused") and last.get("end") is None):
+            return
+        close_phase(run, now)
+        run["phases"].append({"name": last.get("was") or "resumed", "start": now, "end": None, "notes": []})
+        save(run)
     elif a[0] == "end":
         run = load()
         close_phase(run, now)
@@ -89,9 +116,13 @@ def main():
         report(run)
     elif a[0] == "report":
         if len(a) > 1 and os.path.exists(LOG):
-            for l in open(LOG).readlines()[-int(a[1]):]:
-                r = json.loads(l)
-                print("%s  %-16s %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(r["start"])), r["command"], hms(r["end"] - r["start"])))
+            runs = [json.loads(l) for l in open(LOG) if l.strip()]
+            if len(a) > 2:
+                runs = [r for r in runs if r["command"] == " ".join(a[2:])]
+            for r in runs[-int(a[1]):]:
+                paused = sum(p["end"] - p["start"] for p in r["phases"] if p.get("paused") and p.get("end"))
+                print("%s  %-16s %12s%s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(r["start"])), r["command"],
+                                            hms(r["end"] - r["start"]), ("   (working %s)" % hms(r["end"] - r["start"] - paused)) if paused else ""))
         else:
             report(load() if os.path.exists(CUR) else json.loads(open(LOG).readlines()[-1]))
 

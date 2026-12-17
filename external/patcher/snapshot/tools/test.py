@@ -31,6 +31,34 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.expanduser("~/.cache/space-atrapos-tests")
 BASE = os.path.join(WORK, "base")
 APP = os.path.join("godot", "app_userdata", "Space Atrapos")
+HOLD = os.path.expanduser("~/.cache/space-atrapos-guard/hold")   # (load_guard.py pause: the user's pause)
+
+
+def run_held(cmd, env, limit):
+    """subprocess.run(capture, timeout=limit) whose clock stops while the user has paused my work (load_guard.py pause
+    holds every Godot of mine stopped) - a long pause never makes a test look hung."""
+    p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    chunks = []
+    import threading
+    th = threading.Thread(target=lambda: chunks.append(p.stdout.read()), daemon=True)
+    th.start()
+    ran = 0.0
+    while True:
+        try:
+            p.wait(timeout=1.0)
+            break
+        except subprocess.TimeoutExpired:
+            if not os.path.exists(HOLD):
+                ran += 1.0
+            if ran > limit:
+                p.kill()
+                p.wait()
+                th.join(5)
+                raise subprocess.TimeoutExpired(cmd, limit, output="".join(chunks))
+    th.join(10)
+    return "".join(chunks)
+
+
 HANG_S = 300   # a process past this is hung (a deadlock): killed, its tests failed with where it stopped - the run goes on
 GREEN = os.path.join(WORK, "green.json")       # the tree a whole run last passed on (--if-changed skips a run on it)
 LAST_FAILED = os.path.join(WORK, "last_failed.json")   # the last run's failures (--failed runs only those)
@@ -135,9 +163,8 @@ def main():
         env = dict(os.environ, XDG_DATA_HOME=home, TESTS_PARALLEL="1")   # (TestCase.patience: longer waits)
         t1 = time.time()
         try:
-            p = subprocess.run(["godot", "--headless", "--path", ROOT, "-s", "tests/run_tests.gd", "--", stem, ",".join(names)],
-                               env=env, capture_output=True, text=True, timeout=max([HANG_S] + [SLOW.get(n, 0) for n in names]))
-            out = p.stdout + p.stderr
+            out = run_held(["godot", "--headless", "--path", ROOT, "-s", "tests/run_tests.gd", "--", stem, ",".join(names)],
+                           env, max([HANG_S] + [SLOW.get(n, 0) for n in names]))
         except subprocess.TimeoutExpired as e:   # (hung: killed - what it printed says where it stopped)
             dec = lambda b: b.decode(errors="replace") if isinstance(b, bytes) else (b or "")
             out = dec(e.stdout) + dec(e.stderr) + "\nHUNG: killed after %d s (a deadlock? the last test started above)\n" % HANG_S

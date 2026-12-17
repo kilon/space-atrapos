@@ -536,9 +536,17 @@ func want(on: bool) -> void:
 		var stop := _stop
 		var out := {}   # (the worker's: into this, not into the town - it may be gone first: _exit_tree lets the job go)
 		_out = out
+		# (under a loading screen: high priority - a thread at once, not queued behind the world's other builds on the few
+		# low-priority threads: a first new game's city waited ~20 s for one, building in 4; optimise 2026-12-17)
+		var urgent := is_inside_tree() and get_tree().root.has_node("LoadVeil")
+		var nm := str(name)
+		var asked := Time.get_ticks_msec()
 		_task = Jobs.add(func():
+			var t0 := Time.get_ticks_msec()
 			if not stop[0]:
-				out.merge(_made(kind, seed, empire, stop, cold, hot, river)), false, "town")
+				out.merge(_made(kind, seed, empire, stop, cold, hot, river))
+			if OS.has_environment("ATRAPOS_WARM_LOG"):   # (how long it waited for a thread, how long it took)
+				print("town %s (%s): waited %d ms for a thread, built in %d ms" % [nm, kind, t0 - asked, Time.get_ticks_msec() - t0]), urgent, "town")
 	elif not on and built:
 		if has_meta("remake"):   # (a making again let go with it)
 			if (get_meta("remake") as Dictionary).has("task"):

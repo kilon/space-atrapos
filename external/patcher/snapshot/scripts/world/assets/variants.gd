@@ -338,6 +338,20 @@ static func pick(entry: String, params: Dictionary, seed: int, kind_params: Vari
 	return {"id": int(got["id"]), "name": str(got["name"]), "recipe": recipe(entry, str(got["recipe"])), "params": got["params"]}
 
 
+## Every variant of the kind that's In game (pick's form - {id, name, recipe, params}; the Original not among them): what a
+## pick could return besides the Original - for warming them all ahead (EmpireHulls.ready: a ship's meshes made before
+## it's placed, never waited for on the main thread).
+static func in_game(entry: String, params: Dictionary, kind_params: Variant = null) -> Array:
+	var kind := kind_of(params, kind_params)
+	if not FileAccess.file_exists(_read_path(kind_path(entry, kind))):
+		return []
+	var out: Array = []
+	for v: Dictionary in list(entry, kind)["variants"]:
+		if str(v["state"]) == "game" and float(v["weight"]) > 0.0:
+			out.append({"id": int(v["id"]), "name": str(v["name"]), "recipe": recipe(entry, str(v["recipe"])), "params": v["params"]})
+	return out
+
+
 ## `params` with variant `v`'s own params over them (never the kind's: those say what it is).
 static func params_with(params: Dictionary, v: Dictionary, kind_params: Variant = null) -> Dictionary:
 	var vp: Dictionary = v.get("params", {})

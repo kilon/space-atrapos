@@ -3,8 +3,8 @@
 no frame cap) - every area and way of playing, a few seconds each - and fails
 if any scenario isn't fast enough (the user's bar, 2026-12-06):
 an average under 120 FPS, 95% of its frames slower than 16.7 ms (60 fps), a stutter
-(a frame over 50 ms), or a loading step (a change of scene, a first opening) with a
-frame over 33 ms. A scenario under 3/4 of its baseline frame rate
+(a frame over 50 ms), or a loading step (a change of scene, a first opening, under its
+loading screen - whose frame rate isn't judged, the user 2026-12-17) freezing (a frame over 250 ms). A scenario under 3/4 of its baseline frame rate
 (tests/fps_baseline.json - this machine's numbers: an RTX 2070 Super, 1920x1080)
 is reported as a warning, not a failure.
 Run it after anything that changes what runs each frame.
@@ -23,6 +23,8 @@ Run it after anything that changes what runs each frame.
     python3 tools/fps_test.py --cold          # a first launch: no compiled shaders kept from the last run
                                               # (by default they are, as for a player who has played
                                               # before - and the exports bake them in: shader_baker)
+    python3 tools/fps_test.py --if-changed    # the whole tour, unless it passed on this very game already
+                                              # (tools/perf_sig.py: the game's code, shaders, scenes, data)
     python3 tools/fps_test.py --save-baseline # store this run as the baseline (after a speed-up,
                                               # or on another machine)
     python3 tools/fps_test.py space --shots   # + a screenshot of each scenario (fps/shots/)
@@ -38,6 +40,7 @@ Exit code 1 if anything was too slow (or the tour failed); slower than its basel
 import os
 import shutil
 import subprocess
+import time
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -99,6 +102,19 @@ def main():
     cold = "--cold" in args
     if cold:
         args.remove("--cold")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import perf_sig
+    whole = not [a for a in args if not a.startswith("--")] and not cores and not extra
+    if "--if-changed" in args:   # (the whole tour, unless it already passed on this very game: perf_sig)
+        args.remove("--if-changed")
+        when = perf_sig.passed("fps") if whole else ""
+        if when:
+            print("the frame-rate tour passed on this very game already (%s) - not run again" % when)
+            sys.exit(0)
+    if "--force" in args:
+        args.remove("--force")
+    else:
+        perf_sig.wait_till_free("the frame-rate tour")   # (never next to the user's game - and it'd be void anyway)
     shutil.rmtree(DATA, ignore_errors=True)
     if os.path.isdir(BASE):
         shutil.copytree(BASE, DATA, symlinks=True)
@@ -125,7 +141,12 @@ def main():
         # A machine with fewer cores: the game on that many of this one's (one
         # thread each), told it has that many (BgWork: its background threads).
         cmd = ["taskset", "-c", "0-%d" % (cores - 1)] + cmd + ["--cores=%d" % cores]
+    t_run = time.time()
     p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=1800)
+    if perf_sig.held_during(t_run, time.time()):   # (paused for the user's game: the numbers are void)
+        print(p.stdout)
+        print("\nVOID: the tour was paused part of the way (the user's game or their pause) - run it again")
+        sys.exit(3)
     for c in CACHES:   # (kept for the next run)
         if os.path.isdir(os.path.join(DATA, APP, c)):
             shutil.rmtree(os.path.join(SHADERS, c), ignore_errors=True)
@@ -154,6 +175,8 @@ def main():
         # (Slower than the baseline: a warning only - the bar is "fast enough", 2026-11-30.)
         if not cores:
             compare_baseline(out, save="--save-baseline" in sys.argv[1:])
+        if p.returncode == 0 and whole and not cold:
+            perf_sig.mark("fps")
         sys.exit(p.returncode)
     sys.exit(p.returncode or 1)
 

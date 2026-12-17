@@ -1,0 +1,794 @@
+{
+ "id": "0121",
+ "title": "Faster starts: the title at once, New game twice as fast",
+ "date": "2026-12-17",
+ "summary": "The game gets you playing much sooner. The title's menu now answers as soon as it appears - about 12 s after launch instead of 22 - while its warm-up carries on in the corner. New game no longer freezes for seconds waiting on a landing field's ship (ships flying your In-game variants were never made ahead): with your towns built before it now takes about 12.6 s instead of 15 to 31, and a first-ever game's loading screen waits only for the town you start in, not the whole world - about 25 s instead of 32. Morpheas's Save also stops rewriting an asset's code you didn't change, so the running game no longer reloads it for nothing.",
+ "steps": [
+  {
+   "title": "Morpheas Save no longer rewrites unchanged code (optimise pass)",
+   "text": "Found by the optimise pass's test suite (a test failing only beside another one): Morpheas's Save (Ctrl+S) always rewrote the asset's look script, even when its code wasn't touched. Every watcher then reloaded it - the running game's hot reload (the look and everything preloading it rebuilt), other Morpheas windows, parallel test processes (a reload mid-run broke a test with \"Could not find script ec_kit.gd\").",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MORPHEAS SAVE NO LONGER REWRITES UNCHANGED CODE (...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_kit.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "test_pirate_moves.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "The title answers at once (optimise pass: start-up)",
+   "text": "Asked: the menu usable as soon as the title shows (the user's choice from the optimise findings). - The start-up loading screen (boot_veil.gd) waited for all the title's background warm-up - characters, pictures, \"Preparing 3D: ...\" - before letting clicks through: the menu answered ~22 s after launch.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE TITLE ANSWERS AT ONCE (OPTIMISE PASS: START-UP)",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "boot_veil.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "22 s",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "0.35 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "21.5 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "11.6 s",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  },
+  {
+   "title": "New game twice as fast: no more waiting on ship variants (optimise...",
+   "text": "Asked: the optimise pass's next target - New game took 32.5 s to play (the bar: 15 s).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "NEW GAME TWICE AS FAST: NO MORE WAITING ON SHIP V...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_landing_field.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "empire_hulls.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "variants.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "jobs.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "32.5 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "15 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "A first new game: the loading screen waits for your town alone (opt...",
+   "text": "Asked: both ways to shorten a first-ever new game - its towns built faster, and the loading screen lifting once your own town is in (the rest coming in behind as you play). - The loading screen (\"Raising the city\") waited for every background job in the world - towns, farmland, roads, stations - up to 20 s. Now, by a town, it waits for the nearest one only; elsewhere as before.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A FIRST NEW GAME: THE LOADING SCREEN WAITS FOR YO...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "load_veil.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cosmos_town.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "20 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "19 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "4 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "14 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -26,6 +26,15 @@ ## GOLDEN RULE \n   (MangoHud's log in ~/.cache/mangohud-logs, when it writes one) or else by the GPU / CPU left spare. Keep it running.\n - While they game, still choose the light way: tests `-j 2` at most under `nice -n 19 ionice -c3`, ONE agent at a time\n   (every brief repeats this rule), no second game world loaded when a check can be made another way.\n+- **Measurements pause by themselves; everything else slows** (since 2026-12-17, the user: \"every time I open Marvel\n+  Rivals, or I play any game on Steam, or I do anything that really takes a lot of GPU power ... this autopause should\n+  happen automatically, and it should also resume automatically when I close the window\"): the guard PAUSES my\n+  measurements whole - fps_test's tour, load_test's game (MEASURE_PAT) - the moment a game or another program working the\n+  GPU hard (40 %+) appears, and lets them go 30 s after it's gone (books the gap on the running publish_timer, writes\n+  holds.log); a run that was held says VOID and is re-run (only the scenario it was in). fps_test / load_test don't\n+  even start while the user games: they wait and start on their own once it's been closed 30 s. Light work (tests,\n+  code, bakes) goes on slowed, as above. The user's own \"pause\" (`load_guard.py pause` - the \"optimise\" command) holds\n+  ALL of it.\n - This outranks every other instruction here (publish targets, optimise, speed): a slower task, never a frozen PC.\n \n ## Godot's features first (a rule - always)",
+      "added": 9,
+      "removed": 0,
+      "title": "## GOLDEN RULE",
+      "note": "+9 -0 lines."
+     },
+     {
+      "diff": "@@ -144,7 +153,31 @@ ## Live coding: every feature reloads into the running game \n - Then verify it in the user's game (port 6070): a screenshot (`live.py shot`) or a state read - and say what was\n   reloaded.\n \n-## Frame rate: fast enough, nothing loads in the foreground\n+## Performance: fast, snappy and light - frame rate, loading, memory (the optimise pass)\n+\n+Since 2026-12-17 (the user: \"It's not just frames per second that I want optimization. I want the entire experience to\n+feel snappy and fast and pretty light as well\" - loading times \"when the game starts and also when the game loads a new\n+game\", \"the use of memory\", \"anything to do with performance\"): **every \"optimise\" (and so every \"publish\" / \"publish\n+game\") measures and improves all of it**, not only the frame rate:\n+- **Loading times** - `python3 tools/load_test.py` (a real window, its own user data, a quiet machine): the start to the\n+  title ready (the menu answering), New game to in control on foot, Continue (a save) to in control, a jump / landing to\n+  settled, Talos and Morpheas opened, an asset opened in Morpheas. Each against its bar and its baseline\n+  (tests/perf_baseline.json); the slowest steps profiled (what runs on the main thread, what waits on what) and cut -\n+  work moved to workers, done once and cached, done lazily (only when first needed) or dropped.\n+- **Memory** - the same run reads the process's RAM (RSS) and the GPU's memory (VRAM, nvidia-smi) at the title, in game,\n+  in Morpheas, and back at the title after a game (a leak: memory not given back); against the bars and the baseline;\n+  the biggest users found (textures, meshes, caches never emptied, resources kept by nothing) and cut.\n+- **Snappiness** - nothing that answers your input waits on a load: menus, tabs, panels and buttons respond in the same\n+  frame; a slow action shows its progress at once.\n+- **The frame rate** - the bar below.\n+The bars (this machine - RTX 2070 Super, 1920x1080; set 2026-12-17, only ever tightened): the title ready within 5 s of\n+the start (shaders kept from before), New game in control within 15 s, Continue within 10 s, Morpheas open within 2 s;\n+RAM under 3 GB in game, VRAM under 3 GB in game, back at the title within 15 % of the first title's. A step 25 % worse\n+than its baseline is a regression to fix (or explain) in the same pass. Report each number beside its bar and the last\n+run's (`load_test.py` writes ~/space-atrapos-builds/perf/p<patch>.log); store a new baseline after a real gain\n+(`--save-baseline`).\n+\n+### Frame rate: fast enough, nothing loads in the foreground\n \n **Only on \"optimise\" - or \"publish\" / \"publish game\", which run it first (never \"publish change\")** (since 2026-12-05, the user: \"do not run FPS optimisations unless i request it with command\n \\\"optimise\\\"\"): no frame-rate tests (fps_test.py), profiling or optimisation passes unless the user says \"optimise\" -",
+      "added": 25,
+      "removed": 1,
+      "title": "## Live coding: every feature reloads into the running game",
+      "note": "+25 -1 lines."
+     },
+     {
+      "diff": "@@ -153,7 +186,10 @@ ## Performance: fast, snappy and light - frame rate, loading\n Since 2026-11-30 the bar is \"fast enough\", not 600 FPS (the user: \"i dont care about the FPS limit, instead\n make sure that the game runs fast enough\"). On this machine (RTX 2070 Super, 1920x1080) every scenario of\n `python3 tools/fps_test.py` (a real window; `3d`, `loading`, `talos`, `title` to filter) must average 120 FPS or\n-more (2026-12-06, the user: \"lower minimum limit for FPS for optimise to 120 FPS\" - after 240, then 180, were tried), with 95% of frames within 16.7 ms (60 fps), no frame over 50 ms, and no loading-step frame over 33 ms. Being under 3/4\n+more (2026-12-06, the user: \"lower minimum limit for FPS for optimise to 120 FPS\" - after 240, then 180, were tried), with 95% of frames within 16.7 ms (60 fps), no frame over 50 ms. **Not under a loading screen** (since\n+2026-12-17, the user: \"when there's a loading screen, I don't really care so much about how many frames per second I'm\n+getting\"): a loading step's frame rate isn't judged - only its time (the loading bars above) and no freeze (a frame over\n+250 ms, the veil's animation stopping); everything played outside a loading screen keeps the full bar. Being under 3/4\n of the baseline (tests/fps_baseline.json) is a warning to look at, not a failure. Don't chase percentages above the\n bar. Load everything in the background and never freeze. On \"optimise\", run the test after anything that adds per-frame work,\n nodes, drawing or loading. Measure on a quiet machine: the user's playtest window open roughly halves the numbers,",
+      "added": 4,
+      "removed": 1,
+      "title": "## Performance: fast, snappy and light - frame rate, loading",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -245,7 +281,7 @@ ## Commands: publish change, publish game, publish, new vers\n - the whole suite once: `python3 tools/test.py --if-changed` (skipped when it already passed on this very tree); after a\n   fix only `python3 tools/test.py --failed` plus the touched files' tests - never a second whole run; a hung process is\n   killed after 5 minutes and named (never a 15-minute wait);\n-- fps_test once, its full log kept in ~/space-atrapos-builds/fps/p<patch>.log (never piped through head/tail); a miss is\n+- load_test once (loading + memory, ~/space-atrapos-builds/perf/p<patch>.log) and fps_test once, its full log kept in ~/space-atrapos-builds/fps/p<patch>.log (never piped through head/tail); a miss is\n   re-run once alone (`fps_test.py <filter>`); whether it was there before is read from the last publish's log - no\n   worktree of the old release; a miss already in the last release is reported, not fixed inside the publish;\n - a real bug found: fix it, but tell the user at once that it holds the publish up;",
+      "added": 1,
+      "removed": 1,
+      "title": "## Commands: publish change, publish game, publish, new vers",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -271,9 +307,31 @@ ## Commands: publish change, publish game, publish, new vers\n   golden rule). The steps: the publish skills' step 0. One-off items for the next publish: external/patcher/next_publish.md.\n - **\"publish\"** - everything: \"optimise\" (tests + frame rate, failures fixed), \"publish change\", then \"publish game\"\n   (builds, itch.io, the GitHub release).\n-- **\"optimise\"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every\n-  scenario against the bar (\"Frame rate\" below), the slow ones profiled and fixed; report each. Never without it - or\n+- **\"optimise\"** - the whole test suite (`python3 tools/test.py`, failures fixed), then performance as a whole (\"Performance\"\n+  below - since 2026-12-17 not just the frame rate): the loading times and memory (`python3 tools/load_test.py`) and the\n+  frame rate (`python3 tools/fps_test.py`), on a quiet machine - nothing else on the GPU; every number against its bar\n+  and baseline, the slow and heavy ones profiled and fixed; report each. Never without it - or\n   \"publish\" / \"publish game\", which run it first.\n+  **Every optimise is timed and kept** (since 2026-12-17, the user: \"keep track of every time optimization takes place\n+  ... how much time it really takes\" - it ran ~2 h against a 20-minute aim): `publish_timer.py start \"optimise\"` first (a\n+  \"publish\" times it as its phases), a `phase` each step (suite, each fix, load_test, fps_test, each perf fix), `end`\n+  last; the report gives its table AND the history - `python3 tools/publish_timer.py report 20 optimise` (and `publish`):\n+  this run beside the ones before, what grew, what to cut. The aim stays ~20 minutes of working time.\n+  **The user can pause or stop it at any moment** (the user: \"make sure that I can stop or pause the optimization at any\n+  point if I want to ... play a game or just play with my playtest\"): \"pause\" / \"wait\" / \"I need the PC\" -> at once\n+  `python3 tools/load_guard.py pause` (every Godot of mine stopped and held, new ones too; the timer books a \"paused\"\n+  phase; test.py's hang clock stops) and nothing heavy started till \"resume\" / \"continue\" -> `load_guard.py resume`.\n+  \"stop\" -> pause first, then end it: TaskStop my background tasks, kill my Godots (by pid), `publish_timer.py note\n+  \"stopped by the user\"` + `end`, and report what was done and what's left. A fps_test / load_test scenario that ran\n+  across a pause is void - run it again after resuming.\n+  **Never redo what's done** (since 2026-12-17, the user: \"make sure that in the next optimization you don't redo this if\n+  it's not really necessary ... do things that will allow the optimization process to take less time without\n+  compromising on the frame per second limitation\" - 120 FPS for the entire game stays): `fps_test.py --if-changed`,\n+  `load_test.py --if-changed` and `test.py --if-changed` skip a run whose inputs (tools/perf_sig.py: the game's code,\n+  shaders, scenes, data, assets) are the very ones it last passed on; a miss re-run only alone (its scenario's filter);\n+  `external/reports/optimise_log.md` read first and written last - each pass's numbers, what was fixed, what was looked at\n+  and found not worth it (never investigated again unless what it depends on changed). Re-measure in full anyway when\n+  the engine, the drivers, the renderer settings or the machine changed, or a check looks wrong.\n - **\"new version\"** - since 2026-12-03 a version holds exactly 24 patches (the user's rule): the 25th starts the next\n   version by itself (`patch.py baseline` - VERSION_SIZE; id + 0.01, named after its first patch, `\"open\": true`, the old\n   one closed). So \"new version\" (the user's words, maybe a name) gives the open version - the one being filled - its",
+      "added": 24,
+      "removed": 2,
+      "title": "## Commands: publish change, publish game, publish, new vers",
+      "note": "+24 -2 lines."
+     }
+    ],
+    "added": 63,
+    "removed": 5
+   },
+   {
+    "path": "scripts/core/jobs.gd",
+    "kind": "modified",
+    "explanation": "Changed: New game twice as fast: no more waiting on ship variants (optimise pass: loading).",
+    "hunks": [
+     {
+      "diff": "@@ -161,6 +161,16 @@ static func busy\n \treturn false\n \n \n+## The names of the jobs at work now (busy()'s: for the logs - what a loading screen waits on).\n+static func busy_names() -> Array:\n+\tvar out: Array = []\n+\tfor id in _jobs:\n+\t\tvar t := int(_jobs[id][\"task\"])\n+\t\tif t >= 0 and not WorkerThreadPool.is_task_completed(t):\n+\t\t\tout.append(str(_jobs[id].get(\"name\", \"?\")))\n+\treturn out\n+\n+\n ## Done (as WorkerThreadPool.is_task_completed) - collect it with wait().\n static func done(id: int) -> bool:\n \tvar j = _jobs.get(id)",
+      "added": 10,
+      "removed": 0,
+      "title": "static func busy",
+      "note": "+10 -0 lines."
+     },
+     {
+      "diff": "@@ -180,7 +190,9 @@ static func wait\n \tvar t0 := Time.get_ticks_usec()\n \tWorkerThreadPool.wait_for_task_completion(int(j[\"task\"]))\n \tif _log and Time.get_ticks_usec() - t0 > 5000:\n-\t\tprint(\"Jobs.wait %s: %.1f ms\" % [j.get(\"name\", \"?\"), (Time.get_ticks_usec() - t0) / 1000.0])\n+\t\tvar st := get_stack()   # (who waited: the caller's file and line - the long waits found without guessing)\n+\t\tvar by := \", \".join(st.slice(1, 8).map(func(f): return \"%s:%d %s\" % [str(f[\"source\"]).get_file(), int(f[\"line\"]), str(f[\"function\"])]))\n+\t\tprint(\"Jobs.wait %s: %.1f ms  (by %s)\" % [j.get(\"name\", \"?\"), (Time.get_ticks_usec() - t0) / 1000.0, by])\n \t_jobs.erase(id)\n \tif _running == id:\n \t\t_running = -1",
+      "added": 3,
+      "removed": 1,
+      "title": "static func wait",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 13,
+    "removed": 1
+   },
+   {
+    "path": "scripts/core/load_veil.gd",
+    "kind": "modified",
+    "explanation": "Changed: New game twice as fast: no more waiting on ship variants (optimise pass: loading); A first new game: the loading screen waits for your town alone (optimise pass: loading).",
+    "hunks": [
+     {
+      "diff": "@@ -168,6 +168,10 @@ func _process\n \t\t\t\tif not has_meta(\"built_at\"):\n \t\t\t\t\tset_meta(\"built_at\", _t)\n \t\t\t\tvar more := _more_to_load()\n+\t\t\t\tif more != \"\" and OS.has_environment(\"ATRAPOS_WARM_LOG\") and int(_t * 2.0) != int(get_meta(\"logged_h\", -1)):\n+\t\t\t\t\tset_meta(\"logged_h\", int(_t * 2.0))\n+\t\t\t\t\tvar yt := _your_town()\n+\t\t\t\t\tprint(\"LoadVeil at %.1f s: %s (your town: %s, built %s)\" % [_t, more, str(yt.name) if yt else \"-\", str(yt.call(\"is_built\")) if yt else \"-\"])\n \t\t\t\tif more != \"\" and _t - float(get_meta(\"built_at\")) < EXTRA_WAIT:\n \t\t\t\t\tdone = false\n \t\t\t\t\t_stage.text = more",
+      "added": 4,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -201,12 +205,42 @@ func _place\n \treturn [Galaxy.current_system, \"\"]\n \n \n+## The town you're in or by (the nearest within its own reach + 400 m of the camera), else null.\n+func _your_town() -> Node3D:\n+\tvar s := watch if watch != null else get_tree().current_scene\n+\tvar cam := get_viewport().get_camera_3d()\n+\tif s == null or cam == null:\n+\t\treturn null\n+\tvar tw = s.get(\"_towns\")\n+\tif not tw is Dictionary:\n+\t\treturn null\n+\tvar best: Node3D = null\n+\tvar bd := INF\n+\tfor list in (tw as Dictionary).values():\n+\t\tfor t in list:\n+\t\t\tif t == null or not is_instance_valid(t) or not t.is_inside_tree() or not t.has_method(\"is_built\"):\n+\t\t\t\tcontinue\n+\t\t\tvar d := cam.global_position.distance_to(t.global_position)\n+\t\t\tvar reach := float((t.get(\"site\") as Dictionary).get(\"r\", 200.0)) + 400.0 if t.get(\"site\") is Dictionary else 600.0\n+\t\t\tif d < reach and d < bd:\n+\t\t\t\tbd = d\n+\t\t\t\tbest = t\n+\treturn best\n+\n+\n ## Shown (a game's start): what's left to make before you play - the economy's warm-up, the background builds (towns,\n ## stations, ships: Jobs), the warm-up's draws (CosmosWarm). Waited for up to EXTRA_WAIT s after the world's built.\n func _more_to_load() -> String:\n \tif Galaxy.get_meta(\"warming\", false):\n \t\treturn \"Opening the markets\"\n-\tif Jobs.busy():\n+\tvar yours := _your_town()   # (by a town: only it waited for - the rest of the world's builds come in behind, as you play;\n+\tif yours != null:           # the user's call, 2026-12-17 - before, every job: a first new game waited the 20 s cap)\n+\t\tif not yours.call(\"is_built\"):\n+\t\t\treturn \"Raising the city\"\n+\telif Jobs.busy():\n+\t\tif OS.has_environment(\"ATRAPOS_WARM_LOG\") and int(_t) != int(get_meta(\"logged_s\", -1)):   # (what it waits on, once a second)\n+\t\t\tset_meta(\"logged_s\", int(_t))\n+\t\t\tprint(\"LoadVeil waits on jobs at %.1f s: %s\" % [_t, str(Jobs.busy_names())])\n \t\treturn \"Raising the city\"\n \tvar w := get_tree().root.get_node_or_null(\"CosmosWarm\")\n \tif w != null and w.has_method(\"progress\") and int(w.progress().get(\"total\", 0)) > 0:",
+      "added": 31,
+      "removed": 1,
+      "title": "func _place",
+      "note": "+31 -1 lines."
+     }
+    ],
+    "added": 35,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas Save no longer rewrites unchanged code (optimise pass).",
+    "hunks": [
+     {
+      "diff": "@@ -1172,7 +1172,9 @@ func save\n \tif not EditTarget.writable():\n \t\t_say(\"can't save here (an exported game)\")\n \t\treturn false\n-\tvar ok := code.save()\n+\t# (the asset's code written only when it was edited: an unchanged file rewritten made every watcher - the game's hot\n+\t# reload, other Morpheas windows, parallel tests - reload the look and everything that preloads it)\n+\tvar ok := code.save() if code.is_dirty(code.current) else true\n \tif not ok:\n \t\t_say(\"couldn't save\")\n \tvar vt: Node = load(\"res://scripts/editor/morpheas/morpheas_variants.gd\").ensure(self)",
+      "added": 3,
+      "removed": 1,
+      "title": "func save",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/ui/boot_veil.gd",
+    "kind": "modified",
+    "explanation": "Changed: The title answers at once (optimise pass: start-up).",
+    "hunks": [
+     {
+      "diff": "@@ -3,12 +3,16 @@ ## pictures and tips \n ## pictures and tips (load_backdrop.gd) behind one bar - every bar of the title's background work merged (TitleWork.jobs:\n ## the pictures, the game's scenes, the characters made, the models and scripts, the 3D drawn once for its shaders, Talos),\n ## each kind an equal share, a kind done counting whole; the bar never goes back. The line under it: what's at work now.\n-## It lifts once nothing's at work for a moment (or after MAX_WAIT): the title then has it all in - a game starts sooner.\n+## Since 2026-12-17 it lifts AT ONCE - the title's first frames drawn under it (LIFT) - and the warm-up carries on behind\n+## the menu, its bars in the title's lower-left corner (the user: the menu answering as soon as the title shows; before,\n+## it waited for all the warm-up - ~11 s more). A game started before the warm-up's through waits for the rest under its\n+## own loading screen (Cosmos._build: CosmosWarm.loads_done).\n ## Keys and clicks stop here meanwhile.\n \n const MAX_WAIT := 180.0   # s at the most\n const QUIET := 1.0        # s with nothing at work before it lifts\n-const MIN_SHOW := 2.0     # s at the least (no flash)\n+const MIN_SHOW := 2.0     # s at the least (no flash) - (the old wait for the warm-up; unused since LIFT)\n+const LIFT := 0.35        # s: the title's first frames drawn under it, then it lifts\n \n var work: Node            # the title's TitleWork (its jobs())\n var _seen := {}           # job key -> its last fraction done",
+      "added": 6,
+      "removed": 2,
+      "title": "## pictures and tips",
+      "note": "+6 -2 lines."
+     },
+     {
+      "diff": "@@ -108,7 +112,7 @@ func _process\n \t\t_stage.text = \"%s  \u00b7  %d / %d\" % [j[1], int(j[2]), int(j[3])] if int(j[3]) > 0 and str(j[0]) != \"talos\" else str(j[1])\n \t_shown = maxf(_shown, move_toward(_shown, target, delta * 1.5))\n \t_bar.value = _shown\n-\tif (_quiet >= QUIET and _t >= MIN_SHOW) or _t >= MAX_WAIT:\n+\tif _t >= LIFT or _t >= MAX_WAIT:\n \t\t_closing = true\n \t\t_bar.value = 1.0\n \t\tvar tw := create_tween()",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/assets/variants.gd",
+    "kind": "modified",
+    "explanation": "Changed: New game twice as fast: no more waiting on ship variants (optimise pass: loading).",
+    "hunks": [
+     {
+      "diff": "@@ -338,6 +338,20 @@ static func pick\n \treturn {\"id\": int(got[\"id\"]), \"name\": str(got[\"name\"]), \"recipe\": recipe(entry, str(got[\"recipe\"])), \"params\": got[\"params\"]}\n \n \n+## Every variant of the kind that's In game (pick's form - {id, name, recipe, params}; the Original not among them): what a\n+## pick could return besides the Original - for warming them all ahead (EmpireHulls.ready: a ship's meshes made before\n+## it's placed, never waited for on the main thread).\n+static func in_game(entry: String, params: Dictionary, kind_params: Variant = null) -> Array:\n+\tvar kind := kind_of(params, kind_params)\n+\tif not FileAccess.file_exists(_read_path(kind_path(entry, kind))):\n+\t\treturn []\n+\tvar out: Array = []\n+\tfor v: Dictionary in list(entry, kind)[\"variants\"]:\n+\t\tif str(v[\"state\"]) == \"game\" and float(v[\"weight\"]) > 0.0:\n+\t\t\tout.append({\"id\": int(v[\"id\"]), \"name\": str(v[\"name\"]), \"recipe\": recipe(entry, str(v[\"recipe\"])), \"params\": v[\"params\"]})\n+\treturn out\n+\n+\n ## `params` with variant `v`'s own params over them (never the kind's: those say what it is).\n static func params_with(params: Dictionary, v: Dictionary, kind_params: Variant = null) -> Dictionary:\n \tvar vp: Dictionary = v.get(\"params\", {})",
+      "added": 14,
+      "removed": 0,
+      "title": "static func pick",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/cosmos_landing_field.gd",
+    "kind": "modified",
+    "explanation": "Changed: New game twice as fast: no more waiting on ship variants (optimise pass: loading).",
+    "hunks": [
+     {
+      "diff": "@@ -249,8 +249,10 @@ func tick\n \t\t\t\t\tcontinue\n \t\t\tif not s[\"busy\"] or now < float(s[\"arrive\"]) or now >= float(s[\"gone\"]):\n \t\t\t\tcontinue\n-\t\t\tif not (CosmosHull.ready_design(str(s[\"design\"])) if s.has(\"design\") else CosmosHull.ready(str(s[\"hull\"]), str(s[\"empire\"]))):\n-\t\t\t\tcontinue   # (its design still being made: next time)\n+\t\t\tvar dz := _design_of(s)\n+\t\t\tif not (CosmosHull.ready_design(dz) if dz != \"\" else CosmosHull.ready(str(s[\"hull\"]), str(s[\"empire\"]))):\n+\t\t\t\tcontinue   # (its design still being made: next time - the very design setup() will fly, else the main\n+\t\t\t\t# thread waited for its meshes: 3-6 s frozen on a new game's loading screen, optimise 2026-12-17)\n \t\t\tif _blocked(town, p):\n \t\t\t\t_take(key, int(s[\"c\"]))   # (your ship's on it: this round it goes elsewhere)\n \t\t\t\tcontinue",
+      "added": 4,
+      "removed": 2,
+      "title": "func tick",
+      "note": "+4 -2 lines."
+     },
+     {
+      "diff": "@@ -293,6 +295,16 @@ func _take\n \tvar taken: Dictionary = CosmosGame.extra.get(\"pads_taken\", {})\n \ttaken[key] = c\n \tCosmosGame.extra[\"pads_taken\"] = taken\n+\n+\n+## The design a round's ship flies: its own, else the one CosmosNpcShip.setup picks for its hull (the same seed, the\n+## same pick - checked ready before it's launched).\n+func _design_of(s: Dictionary) -> String:\n+\tif str(s.get(\"design\", \"\")) != \"\" and ShipDesigns.types().has(str(s[\"design\"])):\n+\t\treturn str(s[\"design\"])\n+\tvar rng := RandomNumberGenerator.new()\n+\trng.seed = int(s[\"seed\"])\n+\treturn CosmosNpcShip.design_for(\"trader\", str(s[\"empire\"]), rng, str(s[\"hull\"]))\n \n \n ## A pad's ship flown: in the sky on its way down, down on it, or on its way up - where its round has it now.",
+      "added": 10,
+      "removed": 0,
+      "title": "func _take",
+      "note": "+10 -0 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/life/cosmos_town.gd",
+    "kind": "modified",
+    "explanation": "Changed: A first new game: the loading screen waits for your town alone (optimise pass: loading).",
+    "hunks": [
+     {
+      "diff": "@@ -536,9 +536,17 @@ func want\n \t\tvar stop := _stop\n \t\tvar out := {}   # (the worker's: into this, not into the town - it may be gone first: _exit_tree lets the job go)\n \t\t_out = out\n+\t\t# (under a loading screen: high priority - a thread at once, not queued behind the world's other builds on the few\n+\t\t# low-priority threads: a first new game's city waited ~20 s for one, building in 4; optimise 2026-12-17)\n+\t\tvar urgent := is_inside_tree() and get_tree().root.has_node(\"LoadVeil\")\n+\t\tvar nm := str(name)\n+\t\tvar asked := Time.get_ticks_msec()\n \t\t_task = Jobs.add(func():\n+\t\t\tvar t0 := Time.get_ticks_msec()\n \t\t\tif not stop[0]:\n-\t\t\t\tout.merge(_made(kind, seed, empire, stop, cold, hot, river)), false, \"town\")\n+\t\t\t\tout.merge(_made(kind, seed, empire, stop, cold, hot, river))\n+\t\t\tif OS.has_environment(\"ATRAPOS_WARM_LOG\"):   # (how long it waited for a thread, how long it took)\n+\t\t\t\tprint(\"town %s (%s): waited %d ms for a thread, built in %d ms\" % [nm, kind, t0 - asked, Time.get_ticks_msec() - t0]), urgent, \"town\")\n \telif not on and built:\n \t\tif has_meta(\"remake\"):   # (a making again let go with it)\n \t\t\tif (get_meta(\"remake\") as Dictionary).has(\"task\"):",
+      "added": 9,
+      "removed": 1,
+      "title": "func want",
+      "note": "+9 -1 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/models/empire_hulls.gd",
+    "kind": "modified",
+    "explanation": "Changed: New game twice as fast: no more waiting on ship variants (optimise pass: loading).",
+    "hunks": [
+     {
+      "diff": "@@ -452,6 +452,12 @@ static func ready\n \t\tvar e := _start(emp, big, v, reach)\n \t\tif int(e[\"task\"]) >= 0 and not Jobs.done(int(e[\"task\"])):\n \t\t\tok = false\n+\t\t# (its In-game variants too - place() may pick one: unwarmed, the main thread waited 3-6 s for its meshes)\n+\t\tvar k := kind_of(emp, big, v, reach)\n+\t\tfor vr: Dictionary in load(\"res://scripts/world/assets/variants.gd\").in_game(\"empire_hulls\", k, [\"emp\", \"size\", \"design\"]):\n+\t\t\tvar ev := _start(emp, big, v, reach, vr)\n+\t\t\tif int(ev[\"task\"]) >= 0 and not Jobs.done(int(ev[\"task\"])):\n+\t\t\t\tok = false\n \treturn ok\n \n ",
+      "added": 6,
+      "removed": 0,
+      "title": "static func ready",
+      "note": "+6 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 0
+   },
+   {
+    "path": "tests/fps_tour.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1014,11 +1014,12 @@ # --- Planet surfaces --------------------------------------\n \n # --- Loading: every change of scene and every first opening -----------------\n \n-## A transition (`action`, then frames until `done` is true, and 20 more): its\n-## longest frame must stay under LOAD_MS - the game never freezes, whatever\n-## loads (a new game, a jump, landing, taking off, docking, Talos, the\n-## computers, the Archive). Judged on that alone (not the frame rate).\n-const LOAD_MS := 33.4\n+## A transition (`action`, then frames until `done` is true, and 20 more). Under a loading screen the frame rate\n+## is NOT judged (2026-12-17, the user: \"when there's a loading screen, I don't really care so much about how many\n+## frames per second I'm getting\"): only a freeze fails it - a frame over LOAD_MS (the veil's animation visibly\n+## stopping); its time is the loading time (judged by tools/load_test.py's bars). Frames over 33 ms are still listed,\n+## for reference.\n+const LOAD_MS := 250.0\n func _watch(name: String, action: Callable, done: Callable, timeout := 30.0) -> void:\n \tif _filter != \"\" and not name.contains(_filter) and not _filter.contains(\"loading\"):\n \t\treturn",
+      "added": 6,
+      "removed": 5,
+      "title": "# --- Planet surfaces --------------------------------------",
+      "note": "+6 -5 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 5
+   },
+   {
+    "path": "tests/perf_baseline.json",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,19 @@ \n+{\n+\t\"back to the title: ready\": 0.89,\n+\t\"continue: in control\": 23.14,\n+\t\"jump: settled\": 4.12,\n+\t\"morpheas: an asset open\": 0.1,\n+\t\"morpheas: open\": 1.68,\n+\t\"new game: in control\": 32.42,\n+\t\"ram: in game\": 4845.25,\n+\t\"ram: morpheas\": 6783.43,\n+\t\"ram: title\": 2457.8,\n+\t\"ram: title after a game\": 5088.34,\n+\t\"start: title ready\": 12.02,\n+\t\"start: title shown\": 9.56,\n+\t\"talos: open\": 2.25,\n+\t\"vram: in game\": 865.78,\n+\t\"vram: morpheas\": 746.61,\n+\t\"vram: title\": 313.86,\n+\t\"vram: title after a game\": 561.72\n+}",
+      "added": 19,
+      "removed": 0,
+      "title": "Lines 1,19",
+      "note": "+19 -0 lines."
+     }
+    ],
+    "added": 19,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_pirate_moves.gd",
+    "kind": "modified",
+    "explanation": "Changed: Morpheas Save no longer rewrites unchanged code (optimise pass).",
+    "hunks": [
+     {
+      "diff": "@@ -102,18 +102,23 @@ func test_the_gait_follows_the_way_it_moves\n \tvar up := Vector3.UP\n \tvar f := Vector3(0, 0, -1)   # (facing ahead)\n \tvar left := up.cross(f)\n+\t# (calm - nothing noticed: only a walk, however fast it's asked to go - 0116)\n+\tvar jt: float = T.jitter(n)   # (each its own pace: speeds and rates scaled by it - 0116)\n+\tvar calm: Array = T.gait(n, \"gun_walk\", f, 4.4, f, up, false)\n+\tcheck(calm[0] == \"gun_walk\" and float(calm[1]) <= T.CALM_V * jt + 0.001, \"calm: walks, never runs (%s)\" % str(calm))\n+\tn.set_meta(\"tac\", {\"aw\": \"alert\"})   # (alert from here on: its full gaits)\n \tvar g: Array = T.gait(n, \"gun_walk\", f, 1.4, f, up, true)\n-\tcheck(g[0] == \"gun_advance\" and absf(float(g[2]) - 1.4 / 1.39) < 0.02, \"aiming, going ahead: the advance at its pace (%s)\" % str(g))\n+\tcheck(g[0] == \"gun_advance\" and absf(float(g[2]) - 1.4 * jt / 1.39) < 0.02, \"aiming, going ahead: the advance at its pace (%s)\" % str(g))\n \tg = T.gait(n, \"gun_walk\", f, 3.0, f, up, true)\n-\tcheck(g[0] == \"gun_advance\" and float(g[1]) <= T.ADVANCE_MAX + 0.001, \"aiming, hurrying ahead: still on the sights, held to a steady pace (%s)\" % str(g))\n+\tcheck(g[0] == \"gun_advance\" and float(g[1]) <= T.ADVANCE_MAX * jt + 0.001, \"aiming, hurrying ahead: still on the sights, held to a steady pace (%s)\" % str(g))\n \tg = T.gait(n, \"gun_walk\", left, 2.2, f, up, true)\n-\tcheck(g[0] == \"gun_strafe_l\" and float(g[1]) <= T.SIDE_MAX + 0.001, \"aiming, going to its left: the side-step left, slowed (%s)\" % str(g))\n+\tcheck(g[0] == \"gun_strafe_l\" and float(g[1]) <= T.SIDE_MAX * jt + 0.001, \"aiming, going to its left: the side-step left, slowed (%s)\" % str(g))\n \tg = T.gait(n, \"gun_walk\", -left, 2.2, f, up, true)\n \tcheck(g[0] == \"gun_strafe_r\", \"to its right: the side-step right (%s)\" % str(g))\n \tg = T.gait(n, \"gun_walk\", -f, 2.2, f, up, true)\n-\tcheck(g[0] == \"gun_back\" and float(g[1]) <= T.BACK_MAX + 0.001, \"backing off: the backpedal, slowed (%s)\" % str(g))\n+\tcheck(g[0] == \"gun_back\" and float(g[1]) <= T.BACK_MAX * jt + 0.001, \"backing off: the backpedal, slowed (%s)\" % str(g))\n \tg = T.gait(n, \"gun_walk\", f, 4.4, f, up, false)\n-\tcheck(g[0] == \"gun_run\" and absf(float(g[2]) - 4.4 / 2.99) < 0.02, \"running: the combat run at its pace (%s)\" % str(g))\n+\tcheck(g[0] == \"gun_run\" and absf(float(g[2]) - 4.4 * jt / 2.99) < 0.02, \"running: the combat run at its pace (%s)\" % str(g))\n \tg = T.gait(n, \"walk\", f, 1.2, f, up, false)\n \tcheck(g[0] == \"gun_walk\", \"walking about: the rifle carried (%s)\" % str(g))\n \tg = T.gait(n, \"guard\", Vector3.ZERO, 0.0, f, up, false)",
+      "added": 10,
+      "removed": 5,
+      "title": "func test_the_gait_follows_the_way_it_moves",
+      "note": "+10 -5 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 5
+   },
+   {
+    "path": "tools/fps_test.py",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,8 +3,8 @@ \n no frame cap) - every area and way of playing, a few seconds each - and fails\n if any scenario isn't fast enough (the user's bar, 2026-12-06):\n an average under 120 FPS, 95% of its frames slower than 16.7 ms (60 fps), a stutter\n-(a frame over 50 ms), or a loading step (a change of scene, a first opening) with a\n-frame over 33 ms. A scenario under 3/4 of its baseline frame rate\n+(a frame over 50 ms), or a loading step (a change of scene, a first opening, under its\n+loading screen - whose frame rate isn't judged, the user 2026-12-17) freezing (a frame over 250 ms). A scenario under 3/4 of its baseline frame rate\n (tests/fps_baseline.json - this machine's numbers: an RTX 2070 Super, 1920x1080)\n is reported as a warning, not a failure.\n Run it after anything that changes what runs each frame.",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 3,8",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -23,6 +23,8 @@ \n     python3 tools/fps_test.py --cold          # a first launch: no compiled shaders kept from the last run\n                                               # (by default they are, as for a player who has played\n                                               # before - and the exports bake them in: shader_baker)\n+    python3 tools/fps_test.py --if-changed    # the whole tour, unless it passed on this very game already\n+                                              # (tools/perf_sig.py: the game's code, shaders, scenes, data)\n     python3 tools/fps_test.py --save-baseline # store this run as the baseline (after a speed-up,\n                                               # or on another machine)\n     python3 tools/fps_test.py space --shots   # + a screenshot of each scenario (fps/shots/)",
+      "added": 2,
+      "removed": 0,
+      "title": "Lines 23,8",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -38,6 +40,7 @@ \n import os\n import shutil\n import subprocess\n+import time\n import sys\n \n ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))",
+      "added": 1,
+      "removed": 0,
+      "title": "Lines 40,7",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -99,6 +102,19 @@ # of mine that never takes the focus - Settings' own NO_FOCU\n     cold = \"--cold\" in args\n     if cold:\n         args.remove(\"--cold\")\n+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n+    import perf_sig\n+    whole = not [a for a in args if not a.startswith(\"--\")] and not cores and not extra\n+    if \"--if-changed\" in args:   # (the whole tour, unless it already passed on this very game: perf_sig)\n+        args.remove(\"--if-changed\")\n+        when = perf_sig.passed(\"fps\") if whole else \"\"\n+        if when:\n+            print(\"the frame-rate tour passed on this very game already (%s) - not run again\" % when)\n+            sys.exit(0)\n+    if \"--force\" in args:\n+        args.remove(\"--force\")\n+    else:\n+        perf_sig.wait_till_free(\"the frame-rate tour\")   # (never next to the user's game - and it'd be void anyway)\n     shutil.rmtree(DATA, ignore_errors=True)\n     if os.path.isdir(BASE):\n         shutil.copytree(BASE, DATA, symlinks=True)",
+      "added": 13,
+      "removed": 0,
+      "title": "# of mine that never takes the focus - Settings' own NO_FOCU",
+      "note": "+13 -0 lines."
+     },
+     {
+      "diff": "@@ -125,7 +141,12 @@ # of mine that never takes the focus - Settings' own NO_FOCU\n         # A machine with fewer cores: the game on that many of this one's (one\n         # thread each), told it has that many (BgWork: its background threads).\n         cmd = [\"taskset\", \"-c\", \"0-%d\" % (cores - 1)] + cmd + [\"--cores=%d\" % cores]\n+    t_run = time.time()\n     p = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=1800)\n+    if perf_sig.held_during(t_run, time.time()):   # (paused for the user's game: the numbers are void)\n+        print(p.stdout)\n+        print(\"\\nVOID: the tour was paused part of the way (the user's game or their pause) - run it again\")\n+        sys.exit(3)\n     for c in CACHES:   # (kept for the next run)\n         if os.path.isdir(os.path.join(DATA, APP, c)):\n             shutil.rmtree(os.path.join(SHADERS, c), ignore_errors=True)",
+      "added": 5,
+      "removed": 0,
+      "title": "# of mine that never takes the focus - Settings' own NO_FOCU",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -154,6 +175,8 @@ # of mine that never takes the focus - Settings' own NO_FOCU\n         # (Slower than the baseline: a warning only - the bar is \"fast enough\", 2026-11-30.)\n         if not cores:\n             compare_baseline(out, save=\"--save-baseline\" in sys.argv[1:])\n+        if p.returncode == 0 and whole and not cold:\n+            perf_sig.mark(\"fps\")\n         sys.exit(p.returncode)\n     sys.exit(p.returncode or 1)\n ",
+      "added": 2,
+      "removed": 0,
+      "title": "# of mine that never takes the focus - Settings' own NO_FOCU",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 25,
+    "removed": 2
+   },
+   {
+    "path": "tools/load_guard.py",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -21,6 +21,8 @@ \n     python3 tools/load_guard.py gaming    # exit 0 if the user is gaming now (for hooks and scripts)\n     python3 tools/load_guard.py run       # the loop itself, in the foreground\n     python3 tools/load_guard.py stop\n+    python3 tools/load_guard.py pause     # the user's pause: ALL my Godots stopped (held) till resume; the timer books it\n+    python3 tools/load_guard.py resume\n \n State: ~/.cache/space-atrapos-guard/state.json; log: guard.log beside it.\n \"\"\"",
+      "added": 2,
+      "removed": 0,
+      "title": "Lines 21,8",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -47,6 +49,13 @@ \n STATE = os.path.join(DIR, \"state.json\")\n LOG = os.path.join(DIR, \"guard.log\")\n PIDF = os.path.join(DIR, \"guard.pid\")\n+HOLDS = os.path.join(DIR, \"holds.log\")   # \"<start> <end>\" a line: every hold of my measurements (perf_sig.held_during)\n+# A measurement of mine (fps_test's tour, load_test's game): with the user gaming its numbers are worthless and it takes\n+# the GPU they play on - so it's PAUSED whole (not slowed) as their game starts and let go when it's closed (RESUME_S\n+# later); the run sees the hold (holds.log) and says its numbers are void. (The user, 2026-12-17: \"this autopause should\n+# happen automatically, and it should also resume automatically when I close the window of the game\".)\n+MEASURE_PAT = re.compile(r\"fps_tour\\.gd|--live=6073|--measure\")\n+HOLD = os.path.join(DIR, \"hold\")   # present: every Godot of mine held stopped (the user's pause - `pause` / `resume`)\n \n GAME_PAT = re.compile(r\"reaper SteamLaunch|gamescope|proton waitforexitandrun|\\.exe\\b\", re.I)\n GAME_SKIP = re.compile(r\"steamwebhelper|services\\.exe|winedevice|explorer\\.exe|rundll32|plugplay|svchost|tabtip|conhost\", re.I)",
+      "added": 7,
+      "removed": 0,
+      "title": "Lines 49,13",
+      "note": "+7 -0 lines."
+     },
+     {
+      "diff": "@@ -191,6 +200,8 @@ # happen automatically, and it should also resume automatica\n         pass\n     my: list = []\n     heads: set = set()\n+    meas: set = set()\n+    held_since = 0.0\n     duty = 1.0\n     hduty = 1.0\n     gaming_now = \"\"",
+      "added": 2,
+      "removed": 0,
+      "title": "# happen automatically, and it should also resume automatica",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -225,6 +236,7 @@ # happen automatically, and it should also resume automatica\n                         pass\n                 my = new\n                 heads = {p for p, c in procs if p in set(new) and \"--headless\" in c}\n+                meas = {p for p, c in procs if p in set(new) and MEASURE_PAT.search(c)}\n                 last_scan = now\n             if now - last_check >= CHECK_S:\n                 why = gaming(procs)",
+      "added": 1,
+      "removed": 0,
+      "title": "# happen automatically, and it should also resume automatica",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -266,9 +278,30 @@ # happen automatically, and it should also resume automatica\n                       \"checked_at\": time.strftime(\"%H:%M:%S\"), \"every_s\": CHECK_S})\n                 log(f\"duty {duty:.2f} headless {hduty:.2f} gpu {gpu[0]:.0f}% vram {gpu[1]:.2f} idle {idle:.2f} fps {fps} mine {len(my)}\") if why and my else None\n                 last_check = now\n+            if os.path.exists(HOLD):   # (the user's pause: all of mine stopped till `resume` - new ones too, within 2 s)\n+                _signal(my, signal.SIGSTOP)\n+                time.sleep(SLICE_S)\n+                if not os.path.exists(HOLD):\n+                    _signal(my, signal.SIGCONT)\n+                    log(\"resumed by the user\")\n+                continue\n+            hold_meas = bool(meas) and (bool(gaming_now) or (free_since and now - free_since < RESUME_S and held_since > 0))\n+            if hold_meas:\n+                _signal(list(meas), signal.SIGSTOP)\n+                if not held_since:\n+                    held_since = now\n+                    log(\"measurements PAUSED (the user's game: %s)\" % gaming_now[:60])\n+                    _timer(\"pause\")\n+            elif held_since:\n+                _signal(list(meas), signal.SIGCONT)\n+                with open(HOLDS, \"a\") as fh:\n+                    fh.write(\"%.1f %.1f\\n\" % (held_since, now))\n+                log(\"measurements resumed (the game's closed) - held %.0f s, their numbers void\" % (now - held_since))\n+                held_since = 0.0\n+                _timer(\"resume\")\n             # (one slice: each set runs its share of it, then waits stopped till the slice ends)\n-            win = [p for p in my if p not in heads]\n-            hd = [p for p in my if p in heads]\n+            win = [p for p in my if p not in heads and not (hold_meas and p in meas)]\n+            hd = [p for p in my if p in heads and not (hold_meas and p in meas)]\n             plan = sorted([(duty if win and duty < 0.999 else 1.0, win), (hduty if hd and hduty < 0.999 else 1.0, hd)], key=lambda x: x[0])\n             if plan[0][0] >= 0.999:\n                 time.sleep(SLICE_S)",
+      "added": 23,
+      "removed": 2,
+      "title": "# happen automatically, and it should also resume automatica",
+      "note": "+23 -2 lines."
+     },
+     {
+      "diff": "@@ -285,7 +318,19 @@ # happen automatically, and it should also resume automatica\n             time.sleep(max(0.0, SLICE_S - t))\n             _signal(stopped, signal.SIGCONT)\n     finally:\n+        if held_since:\n+            with open(HOLDS, \"a\") as fh:\n+                fh.write(\"%.1f %.1f\\n\" % (held_since, time.time()))\n         _signal(my, signal.SIGCONT)\n+\n+\n+def _timer(a: str) -> None:\n+    \"\"\"The timed run (publish_timer.py, if one is running) books the hold as the user's time.\"\"\"\n+    try:\n+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), \"publish_timer.py\"), a],\n+                       capture_output=True, timeout=10)\n+    except Exception:\n+        pass\n \n \n def main() -> None:",
+      "added": 12,
+      "removed": 0,
+      "title": "# happen automatically, and it should also resume automatica",
+      "note": "+12 -0 lines."
+     },
+     {
+      "diff": "@@ -308,6 +353,32 @@ # happen automatically, and it should also resume automatica\n         if p:\n             os.kill(p, signal.SIGTERM)\n         print(\"stopped\" if p else \"not running\")\n+    elif a in (\"pause\", \"resume\"):\n+        # The user takes the machine back (or returns it): every Godot of mine stopped / let go at once - the guard holds\n+        # them (and any new one) while the file is there; the timed run (publish_timer) books the gap as the user's.\n+        if a == \"pause\":\n+            open(HOLD, \"w\").write(str(time.time()))\n+            if not running():\n+                main_args = [sys.executable, os.path.abspath(__file__), \"run\"]\n+                subprocess.Popen([\"nice\", \"-n\", \"5\"] + main_args, start_new_session=True, stdout=subprocess.DEVNULL,\n+                                 stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)\n+            _signal([p for p, c in _procs() if mine(c)], signal.SIGSTOP)\n+            log(\"PAUSED by the user\")\n+        else:\n+            if os.path.exists(HOLD):\n+                try:\n+                    t = float(open(HOLD).read().strip())\n+                    with open(HOLDS, \"a\") as fh:\n+                        fh.write(\"%.1f %.1f\\n\" % (t, time.time()))\n+                except ValueError:\n+                    pass\n+                os.remove(HOLD)\n+            _signal([p for p, c in _procs() if mine(c)], signal.SIGCONT)\n+            log(\"resumed by the user\")\n+        timer = os.path.join(os.path.dirname(os.path.abspath(__file__)), \"publish_timer.py\")\n+        subprocess.run([sys.executable, timer, a], capture_output=True, timeout=10)\n+        print((\"paused: %d Godot process(es) of mine held\" if a == \"pause\" else \"resumed: %d Godot process(es) of mine running\")\n+              % len([p for p, c in _procs() if mine(c)]))\n     elif a == \"gaming\":\n         why = gaming(_procs())\n         print(why or \"free\")",
+      "added": 26,
+      "removed": 0,
+      "title": "# happen automatically, and it should also resume automatica",
+      "note": "+26 -0 lines."
+     }
+    ],
+    "added": 73,
+    "removed": 2
+   },
+   {
+    "path": "tools/load_test.py",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,277 @@ \n+#!/usr/bin/env python3\n+\"\"\"The loading and memory test (CLAUDE.md \"Performance\": the optimise pass - since 2026-12-17 not just the frame rate).\n+\n+Starts the game for real - its normal start, not a test script: `godot --path . -- --bot --mute --live=PORT` (my window:\n+upper-left, no focus, muted; its own user data: a copy of the tests' base + the kept compiled shaders, as fps_test) -\n+and drives it over LiveLink, timing what a player waits for and reading its memory at each stage:\n+\n+    start -> title shown -> title ready (the boot veil gone: the menu answers)\n+    New game -> in control on foot (Cosmos built and settled, no loading veil)\n+    a hyperdrive jump -> settled\n+    back to the title -> ready\n+    Continue (a save made in the game above) -> in control\n+    Talos opened, Morpheas opened, an asset opened in Morpheas (its build done)\n+Memory: the process's RAM (VmRSS) and Godot's video memory (RENDER_VIDEO_MEM_USED) at the title, in game, back at the\n+title after a game (a leak: not given back), in Morpheas.\n+\n+    python3 tools/load_test.py                    # all of it (~2 min); the report -> ~/space-atrapos-builds/perf/p<patch>.log\n+    python3 tools/load_test.py --save-baseline    # this run's numbers become tests/perf_baseline.json\n+    python3 tools/load_test.py --cold             # a first launch: no compiled shaders kept\n+    python3 tools/load_test.py --if-changed       # unless it passed on this very game already (tools/perf_sig.py)\n+    python3 tools/load_test.py --force            # even while the user's gaming (the golden rule: don't)\n+\n+Judged against the bars (BARS - this machine, set 2026-12-17) and the baseline: 25 % worse than the baseline is a\n+regression. Exit 1 if a bar is missed. A run across the user's pause (load_guard.py pause) is void: run it again.\n+\"\"\"\n+import json\n+import os\n+import shutil\n+import socket\n+import subprocess\n+import sys\n+import time\n+\n+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n+WORK = os.path.expanduser(\"~/.cache/space-atrapos-tests\")\n+SHADERS = os.path.join(WORK, \"fps_shaders\")\n+CACHES = (\"shader_cache\", \"vulkan\")\n+BASE = os.path.join(WORK, \"base\")\n+DATA = os.path.join(WORK, \"load\")\n+APP = os.path.join(\"godot\", \"app_userdata\", \"Space Atrapos\")\n+PORT = 6073\n+BASELINE = os.path.join(ROOT, \"tests\", \"perf_baseline.json\")\n+OUT_DIR = os.path.expanduser(\"~/space-atrapos-builds/perf\")\n+HOLD = os.path.expanduser(\"~/.cache/space-atrapos-guard/hold\")\n+REGRESS = 1.25\n+# (seconds; MB) - the bars (CLAUDE.md \"Performance\"); None: measured, not judged\n+BARS = {\n+    \"start: title ready\": 5.0,\n+    \"new game: in control\": 15.0,\n+    \"jump: settled\": None,\n+    \"back to the title: ready\": None,\n+    \"continue: in control\": 10.0,\n+    \"talos: open\": None,\n+    \"morpheas: open\": 2.0,\n+    \"morpheas: an asset open\": None,\n+    \"ram: in game\": 3072,\n+    \"vram: in game\": 3072,\n+}\n+TITLE = \"tree.current_scene != null and tree.current_scene.name == 'MainMenu'\"\n+TITLE_READY = TITLE + \" and tree.root.find_child('BootVeil', true, false) == null and tree.root.get_node_or_null('LoadVeil') == null\"\n+IN_GAME = (\"tree.current_scene != null and tree.current_scene.name == 'Cosmos' and tree.current_scene.build_settled()\"\n+           \" and tree.root.get_node_or_null('LoadVeil') == null\")\n+\n+\n+def ask(req, timeout=20.0):\n+    s = socket.create_connection((\"127.0.0.1\", PORT), timeout=timeout)\n+    s.sendall((json.dumps(req) + \"\\n\").encode())\n+    buf = b\"\"\n+    s.settimeout(timeout)\n+    while not buf.endswith(b\"\\n\"):\n+        c = s.recv(65536)\n+        if not c:\n+            break\n+        buf += c\n+    s.close()\n+    return json.loads(buf.decode()) if buf else {\"ok\": False, \"error\": \"no reply\"}\n+\n+\n+def ev(code):\n+    r = ask({\"cmd\": \"eval\", \"expr\": code})\n+    return r.get(\"result\") if r.get(\"ok\") else None\n+\n+\n+def run(code):\n+    r = ask({\"cmd\": \"run\", \"code\": code}, timeout=60.0)\n+    if not r.get(\"ok\"):\n+        raise RuntimeError(\"run failed: %s\" % r.get(\"error\"))\n+    return r.get(\"result\")\n+\n+\n+def wait(cond, limit, every=0.5):\n+    \"\"\"Seconds until `cond` (a LiveLink expression) is true; None past `limit` (the user's pause not counted).\"\"\"\n+    t0 = time.time()\n+    held = 0.0\n+    while True:\n+        if os.path.exists(HOLD):\n+            h0 = time.time()\n+            while os.path.exists(HOLD):\n+                time.sleep(0.5)\n+            held += time.time() - h0\n+            print(\"  (paused by the user - this run's numbers are void: run it again)\")\n+        try:\n+            if ev(cond):\n+                return time.time() - t0 - held\n+        except OSError:\n+            pass\n+        if time.time() - t0 - held > limit:\n+            return None\n+        time.sleep(every)\n+\n+\n+def rss_mb(pid):\n+    try:\n+        for line in open(\"/proc/%d/status\" % pid):\n+            if line.startswith(\"VmRSS:\"):\n+                return int(line.split()[1]) / 1024.0\n+    except OSError:\n+        pass\n+    return None\n+\n+\n+def vram_mb():\n+    v = run(\"return Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)\")\n+    return float(v) / 1048576.0 if v is not None else None\n+\n+\n+def patch_id():\n+    ids = [f[:4] for f in os.listdir(os.path.join(ROOT, \"data\", \"patches\")) if f[:4].isdigit()]\n+    return max(ids) if ids else \"0000\"\n+\n+\n+def main():\n+    args = sys.argv[1:]\n+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\n+    import perf_sig\n+    if \"--if-changed\" in args and \"--cold\" not in args:\n+        when = perf_sig.passed(\"load\")\n+        if when:\n+            print(\"the loading and memory test passed on this very game already (%s) - not run again\" % when)\n+            sys.exit(0)\n+    if \"--force\" not in args:\n+        perf_sig.wait_till_free(\"the loading and memory test\")\n+    shutil.rmtree(DATA, ignore_errors=True)\n+    if os.path.isdir(BASE):\n+        shutil.copytree(BASE, DATA, symlinks=True)\n+    app = os.path.join(DATA, APP)\n+    os.makedirs(app, exist_ok=True)\n+    for c in CACHES:\n+        if \"--cold\" not in args and os.path.isdir(os.path.join(SHADERS, c)):\n+            shutil.copytree(os.path.join(SHADERS, c), os.path.join(app, c), symlinks=True)\n+    with open(os.path.join(app, \"bot_override.cfg\"), \"w\") as fh:\n+        fh.write(\"[display]\\n\\nwindow/size/mode=1\\n\")\n+    with open(os.path.join(app, \"settings.cfg\"), \"w\") as fh:\n+        fh.write(\"[audio]\\n\\nmaster=0.0\\n\")\n+    log = open(os.path.join(DATA, \"game.log\"), \"w\")\n+    t0 = time.time()\n+    p = subprocess.Popen([\"godot\", \"--path\", ROOT, \"--position\", \"0,30\", \"--resolution\", \"1920x1080\", \"--\",\n+                          \"--bot\", \"--mute\", \"--live=%d\" % PORT], env=dict(os.environ, XDG_DATA_HOME=DATA),\n+                         stdout=log, stderr=subprocess.STDOUT, start_new_session=True)\n+    times, mem, lines = {}, {}, []\n+\n+    def out(s):\n+        print(s)\n+        lines.append(s)\n+\n+    def step(name, cond, limit):\n+        t = wait(cond, limit)\n+        times[name] = t\n+        out(\"  %-30s %s\" % (name, \"%6.2f s\" % t if t is not None else \"  never (over %d s)\" % limit))\n+        if t is None:\n+            raise RuntimeError(name + \" never finished\")\n+        return t\n+\n+    def sample(name):\n+        time.sleep(3.0)   # (settled: what loads behind is in)\n+        mem[\"ram: \" + name] = rss_mb(p.pid)\n+        mem[\"vram: \" + name] = vram_mb()\n+        out(\"  %-30s RAM %6.0f MB   VRAM %6.0f MB\" % (\"memory: \" + name, mem[\"ram: \" + name] or -1, mem[\"vram: \" + name] or -1))\n+\n+    ok = True\n+    try:\n+        for _ in range(600):   # (LiveLink listening)\n+            try:\n+                socket.create_connection((\"127.0.0.1\", PORT), timeout=0.2).close()\n+                break\n+            except OSError:\n+                if p.poll() is not None:\n+                    raise RuntimeError(\"the game quit at its start - see %s\" % log.name)\n+                time.sleep(0.05)\n+        out(\"Loading and memory - patch %s, %s\" % (patch_id(), time.strftime(\"%Y-%m-%d %H:%M\")))\n+        out(\"  %-30s %6.2f s\" % (\"start: LiveLink up\", time.time() - t0))\n+        t = wait(TITLE, 60)\n+        times[\"start: title shown\"] = None if t is None else time.time() - t0 - (wait(TITLE, 1) or 0)\n+        t = wait(TITLE_READY, 200)\n+        times[\"start: title ready\"] = time.time() - t0 if t is not None else None\n+        out(\"  %-30s %s\" % (\"start: title ready\", \"%6.2f s\" % times[\"start: title ready\"] if t is not None else \"never\"))\n+        wait(\"CosmosWarm.done\", 30)   # (a player reads the title a moment: its warm-up in)\n+        sample(\"title\")\n+        run(\"tree.current_scene._on_space3d(false)\")\n+        step(\"new game: in control\", IN_GAME, 90)\n+        sample(\"in game\")\n+        run(\"SaveGame.save_game(tree.current_scene.get_save_data(), 1)\")\n+        old = ev(\"tree.current_scene.get_instance_id()\")\n+        run(\"var c = tree.current_scene\\nvar d = str(Galaxy.stars_within(c.system_id, 30.0)[0][0])\\nc.jump(d)\")\n+        step(\"jump: settled\", IN_GAME + \" and tree.current_scene.get_instance_id() != %d\" % old, 60)\n+        run(\"tree.paused = false\\ntree.change_scene_to_file('res://scenes/ui/main_menu.tscn')\")\n+        step(\"back to the title: ready\", TITLE_READY, 30)\n+        sample(\"title after a game\")\n+        run(\"tree.current_scene._on_space3d(true)\")\n+        step(\"continue: in control\", IN_GAME, 60)\n+        run(\"tree.paused = false\\ntree.change_scene_to_file('res://scenes/ui/main_menu.tscn')\")\n+        wait(TITLE_READY, 30)\n+        time.sleep(1.0)\n+        run(\"tree.current_scene._open_talos_when_ready()\")\n+        step(\"talos: open\", \"tree.current_scene != null and tree.current_scene.has_method('show_tool')\", 30)\n+        run(\"tree.current_scene.show_tool('morpheas')\")\n+        step(\"morpheas: open\", \"tree.current_scene.tools.has('morpheas') and tree.current_scene.tools['morpheas'].is_visible_in_tree()\"\n+             \" and tree.current_scene.tools['morpheas']._task < 0\", 30)\n+        run(\"tree.current_scene.tools['morpheas'].select('crate')\")\n+        time.sleep(0.1)\n+        t = wait(\"tree.current_scene.tools['morpheas']._task < 0\", 30)\n+        times[\"morpheas: an asset open\"] = None if t is None else t + 0.1\n+        out(\"  %-30s %s\" % (\"morpheas: an asset open\", \"%6.2f s\" % times[\"morpheas: an asset open\"] if t is not None else \"never\"))\n+        sample(\"morpheas\")\n+    except Exception as e:\n+        out(\"  FAILED: %s\" % e)\n+        ok = False\n+    finally:\n+        try:\n+            ask({\"cmd\": \"run\", \"code\": \"tree.quit()\"}, timeout=3)\n+        except Exception:\n+            pass\n+        try:\n+            p.wait(timeout=15)\n+        except subprocess.TimeoutExpired:\n+            p.kill()\n+    if perf_sig.held_during(t0, time.time()):\n+        out(\"  VOID: paused part of the way (the user's game or their pause) - run it again\")\n+        ok = False\n+    # (judged)\n+    nums = dict(times)\n+    nums.update(mem)\n+    base = json.load(open(BASELINE)) if os.path.exists(BASELINE) else {}\n+    out(\"\\n  %-30s %10s %10s %10s  %s\" % (\"\", \"now\", \"bar\", \"baseline\", \"\"))\n+    for k, v in nums.items():\n+        if v is None:\n+            continue\n+        unit = \" MB\" if k.startswith((\"ram\", \"vram\")) else \" s\"\n+        bar = BARS.get(k)\n+        b = base.get(k)\n+        verdict = \"\"\n+        if bar is not None and v > bar:\n+            verdict = \"OVER THE BAR\"\n+            ok = False\n+        elif b and v > b * REGRESS and v - b > (0.3 if unit == \" s\" else 100):\n+            verdict = \"regression (+%d%%)\" % round(100 * (v / b - 1))\n+        fmt = (lambda x: \"%.2f%s\" % (x, unit)) if unit == \" s\" else (lambda x: \"%.0f%s\" % (x, unit))\n+        out(\"  %-30s %10s %10s %10s  %s\" % (k, fmt(v), fmt(bar) if bar is not None else \"-\", fmt(b) if b else \"-\", verdict))\n+    t1, t2 = mem.get(\"ram: title\"), mem.get(\"ram: title after a game\")\n+    if t1 and t2:\n+        leak = t2 / t1 - 1\n+        out(\"  %-30s %+9.0f%% %10s  %s\" % (\"ram: title after a game vs first\", 100 * leak, \"+15%\", \"LEAK?\" if leak > 0.15 else \"\"))\n+        if leak > 0.15:\n+            ok = False\n+    if \"--save-baseline\" in args and all(v is not None for v in nums.values()):\n+        json.dump({k: round(v, 2) for k, v in nums.items()}, open(BASELINE, \"w\"), indent=\"\\t\", sort_keys=True)\n+        out(\"Saved as the baseline (%s).\" % BASELINE)\n+    os.makedirs(OUT_DIR, exist_ok=True)\n+    with open(os.path.join(OUT_DIR, \"p%s.log\" % patch_id()), \"a\") as fh:\n+        fh.write(\"\\n\".join(lines) + \"\\n\\n\")\n+    if ok and \"--cold\" not in args:\n+        perf_sig.mark(\"load\")\n+    sys.exit(0 if ok else 1)\n+\n+\n+if __name__ == \"__main__\":\n+    main()",
+      "added": 277,
+      "removed": 0,
+      "title": "Lines 1,277",
+      "note": "+277 -0 lines."
+     }
+    ],
+    "added": 277,
+    "removed": 0
+   },
+   {
+    "path": "tools/perf_sig.py",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,104 @@ \n+#!/usr/bin/env python3\n+\"\"\"What the game runs, as one hash - for \"don't measure again what hasn't changed\" (CLAUDE.md \"optimise\", the user\n+2026-12-17: \"make sure that in the next optimization you don't redo this if it's not really necessary\").\n+\n+fps_test.py / load_test.py --if-changed: skipped when their last full passing run was on the same signature (the same\n+game code, shaders, scenes, data, assets, project settings - tests, tools, docs, patches and external/ don't count).\n+\n+    python3 tools/perf_sig.py            # the signature now\n+\"\"\"\n+import hashlib\n+import json\n+import os\n+import subprocess\n+\n+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n+PATHS = [\"scripts\", \"shaders\", \"scenes\", \"data\", \"assets\", \"art\", \"project.godot\", \"export_presets.cfg\"]\n+SKIP = (\"data/patches/\", \"data/docs/\")\n+GREEN = os.path.expanduser(\"~/.cache/space-atrapos-tests/perf_green.json\")\n+\n+\n+def _git(*a, text=False):\n+    return subprocess.run([\"git\", *a], cwd=ROOT, capture_output=True, text=text).stdout\n+\n+\n+def signature() -> str:\n+    h = hashlib.md5()\n+    for p in PATHS:   # (committed: each path's tree id at HEAD)\n+        h.update(_git(\"rev-parse\", \"HEAD:\" + p))\n+    for line in _git(\"diff\", \"HEAD\", \"--name-only\", \"--\", *PATHS, text=True).split(\"\\n\") + \\\n+            _git(\"ls-files\", \"--others\", \"--exclude-standard\", \"--\", *PATHS, text=True).split(\"\\n\"):\n+        if not line or line.startswith(SKIP):\n+            continue\n+        h.update(line.encode())\n+        try:\n+            h.update(open(os.path.join(ROOT, line), \"rb\").read())\n+        except OSError:\n+            h.update(b\"(gone)\")\n+    return h.hexdigest()\n+\n+\n+GUARD = os.path.expanduser(\"~/.cache/space-atrapos-guard\")\n+\n+\n+def held_during(t0: float, t1: float) -> bool:\n+    \"\"\"Whether my measurements were paused (the user's game, or their pause) at any time between t0 and t1 - its\n+    numbers are void then (load_guard.py writes holds.log; a hold still on: state.json / the hold file).\"\"\"\n+    try:\n+        for line in open(os.path.join(GUARD, \"holds.log\")):\n+            a, b = (float(x) for x in line.split())\n+            if a < t1 and b > t0:\n+                return True\n+    except (OSError, ValueError):\n+        pass\n+    return os.path.exists(os.path.join(GUARD, \"hold\"))\n+\n+\n+def wait_till_free(what: str) -> None:\n+    \"\"\"Before a measurement: while the user games (load_guard.py gaming), wait - checked every 10 s - and start once\n+    their game's been closed for 30 s (the golden rule; a measurement next to a game is worthless anyway).\"\"\"\n+    import sys\n+    import time\n+    guard = os.path.join(ROOT, \"tools\", \"load_guard.py\")\n+    free_for = 0\n+    said = False\n+    while True:\n+        g = subprocess.run([sys.executable, guard, \"gaming\"], capture_output=True, text=True)\n+        hold = os.path.exists(os.path.join(GUARD, \"hold\"))\n+        if g.returncode == 0 or hold:\n+            free_for = 0\n+            if not said:\n+                print(\"%s waits: %s - it starts by itself once that's over\" % (what, \"paused by the user\" if hold else \"the user is gaming (%s)\" % g.stdout.strip()[:80]), flush=True)\n+                said = True\n+        else:\n+            if not said:\n+                return\n+            free_for += 10\n+            if free_for >= 30:\n+                print(\"%s: free again - starting\" % what, flush=True)\n+                return\n+        time.sleep(10)\n+\n+\n+def passed(kind: str):\n+    \"\"\"When `kind` (\"fps\" / \"load\") last passed on this very signature, else \"\".\"\"\"\n+    try:\n+        g = json.load(open(GREEN)).get(kind, {})\n+    except (OSError, ValueError):\n+        return \"\"\n+    return g.get(\"when\", \"\") if g.get(\"sig\") == signature() else \"\"\n+\n+\n+def mark(kind: str) -> None:\n+    try:\n+        g = json.load(open(GREEN))\n+    except (OSError, ValueError):\n+        g = {}\n+    import time\n+    g[kind] = {\"sig\": signature(), \"when\": time.strftime(\"%Y-%m-%d %H:%M\")}\n+    os.makedirs(os.path.dirname(GREEN), exist_ok=True)\n+    json.dump(g, open(GREEN, \"w\"), indent=1)\n+\n+\n+if __name__ == \"__main__\":\n+    print(signature())",
+      "added": 104,
+      "removed": 0,
+      "title": "Lines 1,104",
+      "note": "+104 -0 lines."
+     }
+    ],
+    "added": 104,
+    "removed": 0
+   },
+   {
+    "path": "tools/publish_timer.py",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -6,7 +6,10 @@ \n     python3 tools/publish_timer.py phase \"tests: whole suite\" # the phase before ends, this one starts\n     python3 tools/publish_timer.py note \"1 flaky test retried\" # a remark on the current phase\n     python3 tools/publish_timer.py end                       # the last phase ends; the report is printed\n-    python3 tools/publish_timer.py report [N]                # the run's report again (or the last N runs' totals)\n+    python3 tools/publish_timer.py pause                     # the user took the machine back: a \"paused\" phase\n+    python3 tools/publish_timer.py resume                    # back to the phase that was running\n+    python3 tools/publish_timer.py report [N [command]]      # the run's report again (or the last N runs' totals,\n+                                                             #  e.g. `report 20 optimise`: every optimise's time)\n \n Every run is kept in external/patcher/publish_times.jsonl (one line a run: its command, start, phases with their\n seconds and notes) - to compare one publish with the ones before it. Time between phases that no phase claimed shows",
+      "added": 4,
+      "removed": 1,
+      "title": "Lines 6,10",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -56,7 +59,10 @@ \n         prev = p.get(\"end\") or t1\n     if t1 - prev > 5:\n         print(\"  %-44s %10s  %4.1f%%\" % (\"(unaccounted)\", hms(t1 - prev), 100 * (t1 - prev) / max(total, 1)))\n+    paused = sum(((p.get(\"end\") or t1) - p[\"start\"]) for p in run[\"phases\"] if p.get(\"paused\"))\n     print(\"  %-44s %10s\" % (\"total\", hms(total)))\n+    if paused:\n+        print(\"  %-44s %10s\" % (\"working (total less the user's pauses)\", hms(total - paused)))\n \n \n def main():",
+      "added": 3,
+      "removed": 0,
+      "title": "Lines 59,10",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -79,6 +85,27 @@ \n         if run[\"phases\"]:\n             run[\"phases\"][-1].setdefault(\"notes\", []).append(\" \".join(a[1:]))\n         save(run)\n+    elif a[0] == \"pause\":\n+        if not os.path.exists(CUR):\n+            return\n+        run = load()\n+        last = run[\"phases\"][-1] if run[\"phases\"] else None\n+        if last and last.get(\"paused\") and last.get(\"end\") is None:\n+            return\n+        close_phase(run, now)\n+        run[\"phases\"].append({\"name\": \"paused (the user's time)\", \"start\": now, \"end\": None, \"notes\": [], \"paused\": True,\n+                              \"was\": last[\"name\"] if last else \"\"})\n+        save(run)\n+    elif a[0] == \"resume\":\n+        if not os.path.exists(CUR):\n+            return\n+        run = load()\n+        last = run[\"phases\"][-1] if run[\"phases\"] else None\n+        if not (last and last.get(\"paused\") and last.get(\"end\") is None):\n+            return\n+        close_phase(run, now)\n+        run[\"phases\"].append({\"name\": last.get(\"was\") or \"resumed\", \"start\": now, \"end\": None, \"notes\": []})\n+        save(run)\n     elif a[0] == \"end\":\n         run = load()\n         close_phase(run, now)",
+      "added": 21,
+      "removed": 0,
+      "title": "Lines 85,27",
+      "note": "+21 -0 lines."
+     },
+     {
+      "diff": "@@ -89,9 +116,13 @@ \n         report(run)\n     elif a[0] == \"report\":\n         if len(a) > 1 and os.path.exists(LOG):\n-            for l in open(LOG).readlines()[-int(a[1]):]:\n-                r = json.loads(l)\n-                print(\"%s  %-16s %s\" % (time.strftime(\"%Y-%m-%d %H:%M\", time.localtime(r[\"start\"])), r[\"command\"], hms(r[\"end\"] - r[\"start\"])))\n+            runs = [json.loads(l) for l in open(LOG) if l.strip()]\n+            if len(a) > 2:\n+                runs = [r for r in runs if r[\"command\"] == \" \".join(a[2:])]\n+            for r in runs[-int(a[1]):]:\n+                paused = sum(p[\"end\"] - p[\"start\"] for p in r[\"phases\"] if p.get(\"paused\") and p.get(\"end\"))\n+                print(\"%s  %-16s %12s%s\" % (time.strftime(\"%Y-%m-%d %H:%M\", time.localtime(r[\"start\"])), r[\"command\"],\n+                                            hms(r[\"end\"] - r[\"start\"]), (\"   (working %s)\" % hms(r[\"end\"] - r[\"start\"] - paused)) if paused else \"\"))\n         else:\n             report(load() if os.path.exists(CUR) else json.loads(open(LOG).readlines()[-1]))\n ",
+      "added": 7,
+      "removed": 3,
+      "title": "Lines 116,13",
+      "note": "+7 -3 lines."
+     }
+    ],
+    "added": 35,
+    "removed": 4
+   },
+   {
+    "path": "tools/test.py",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -31,6 +31,34 @@ \n WORK = os.path.expanduser(\"~/.cache/space-atrapos-tests\")\n BASE = os.path.join(WORK, \"base\")\n APP = os.path.join(\"godot\", \"app_userdata\", \"Space Atrapos\")\n+HOLD = os.path.expanduser(\"~/.cache/space-atrapos-guard/hold\")   # (load_guard.py pause: the user's pause)\n+\n+\n+def run_held(cmd, env, limit):\n+    \"\"\"subprocess.run(capture, timeout=limit) whose clock stops while the user has paused my work (load_guard.py pause\n+    holds every Godot of mine stopped) - a long pause never makes a test look hung.\"\"\"\n+    p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)\n+    chunks = []\n+    import threading\n+    th = threading.Thread(target=lambda: chunks.append(p.stdout.read()), daemon=True)\n+    th.start()\n+    ran = 0.0\n+    while True:\n+        try:\n+            p.wait(timeout=1.0)\n+            break\n+        except subprocess.TimeoutExpired:\n+            if not os.path.exists(HOLD):\n+                ran += 1.0\n+            if ran > limit:\n+                p.kill()\n+                p.wait()\n+                th.join(5)\n+                raise subprocess.TimeoutExpired(cmd, limit, output=\"\".join(chunks))\n+    th.join(10)\n+    return \"\".join(chunks)\n+\n+\n HANG_S = 300   # a process past this is hung (a deadlock): killed, its tests failed with where it stopped - the run goes on\n GREEN = os.path.join(WORK, \"green.json\")       # the tree a whole run last passed on (--if-changed skips a run on it)\n LAST_FAILED = os.path.join(WORK, \"last_failed.json\")   # the last run's failures (--failed runs only those)",
+      "added": 28,
+      "removed": 0,
+      "title": "Lines 31,34",
+      "note": "+28 -0 lines."
+     },
+     {
+      "diff": "@@ -135,9 +163,8 @@ # The headless \n         env = dict(os.environ, XDG_DATA_HOME=home, TESTS_PARALLEL=\"1\")   # (TestCase.patience: longer waits)\n         t1 = time.time()\n         try:\n-            p = subprocess.run([\"godot\", \"--headless\", \"--path\", ROOT, \"-s\", \"tests/run_tests.gd\", \"--\", stem, \",\".join(names)],\n-                               env=env, capture_output=True, text=True, timeout=max([HANG_S] + [SLOW.get(n, 0) for n in names]))\n-            out = p.stdout + p.stderr\n+            out = run_held([\"godot\", \"--headless\", \"--path\", ROOT, \"-s\", \"tests/run_tests.gd\", \"--\", stem, \",\".join(names)],\n+                           env, max([HANG_S] + [SLOW.get(n, 0) for n in names]))\n         except subprocess.TimeoutExpired as e:   # (hung: killed - what it printed says where it stopped)\n             dec = lambda b: b.decode(errors=\"replace\") if isinstance(b, bytes) else (b or \"\")\n             out = dec(e.stdout) + dec(e.stderr) + \"\\nHUNG: killed after %d s (a deadlock? the last test started above)\\n\" % HANG_S",
+      "added": 2,
+      "removed": 3,
+      "title": "# The headless",
+      "note": "+2 -3 lines."
+     }
+    ],
+    "added": 30,
+    "removed": 3
+   }
+  ]
+ }
+}

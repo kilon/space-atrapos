@@ -161,6 +161,16 @@ static func busy() -> bool:
 	return false
 
 
+## The names of the jobs at work now (busy()'s: for the logs - what a loading screen waits on).
+static func busy_names() -> Array:
+	var out: Array = []
+	for id in _jobs:
+		var t := int(_jobs[id]["task"])
+		if t >= 0 and not WorkerThreadPool.is_task_completed(t):
+			out.append(str(_jobs[id].get("name", "?")))
+	return out
+
+
 ## Done (as WorkerThreadPool.is_task_completed) - collect it with wait().
 static func done(id: int) -> bool:
 	var j = _jobs.get(id)
@@ -180,7 +190,9 @@ static func wait(id: int) -> void:
 	var t0 := Time.get_ticks_usec()
 	WorkerThreadPool.wait_for_task_completion(int(j["task"]))
 	if _log and Time.get_ticks_usec() - t0 > 5000:
-		print("Jobs.wait %s: %.1f ms" % [j.get("name", "?"), (Time.get_ticks_usec() - t0) / 1000.0])
+		var st := get_stack()   # (who waited: the caller's file and line - the long waits found without guessing)
+		var by := ", ".join(st.slice(1, 8).map(func(f): return "%s:%d %s" % [str(f["source"]).get_file(), int(f["line"]), str(f["function"])]))
+		print("Jobs.wait %s: %.1f ms  (by %s)" % [j.get("name", "?"), (Time.get_ticks_usec() - t0) / 1000.0, by])
 	_jobs.erase(id)
 	if _running == id:
 		_running = -1

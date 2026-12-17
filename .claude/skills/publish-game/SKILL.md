@@ -22,7 +22,8 @@ publish-game-github-releases memories:
    comes back where they were.
 0. Optimise first (CLAUDE.md "Commands": "publish game" and "publish" run it - "publish change" doesn't): the whole test
    suite (`python3 tools/test.py --if-changed`, test_patcher included; failures fixed, then only
-   `--failed` + the touched files' tests) and `python3 tools/fps_test.py`
+   `--failed` + the touched files' tests), `python3 tools/load_test.py --if-changed` (loading times + memory, log kept whole:
+   > ~/space-atrapos-builds/perf/p<id>.log - CLAUDE.md "Performance") and `python3 tools/fps_test.py --if-changed`
    (log kept whole: > ~/space-atrapos-builds/fps/p<id>.log) on a quiet machine (cleared as in 0a - nothing else on the GPU; only a game the user is playing is left, then say so), every scenario against the bar,
    the slow ones fixed. Fixes made: publish them as a change first (the publish-change skill) so the build has them.
 1. The version: the open version file's id (data/patches/version_*.json, "open": true) and the newest patch id.

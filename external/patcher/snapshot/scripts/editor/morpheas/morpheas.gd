@@ -1172,7 +1172,9 @@ func save() -> bool:
 	if not EditTarget.writable():
 		_say("can't save here (an exported game)")
 		return false
-	var ok := code.save()
+	# (the asset's code written only when it was edited: an unchanged file rewritten made every watcher - the game's hot
+	# reload, other Morpheas windows, parallel tests - reload the look and everything that preloads it)
+	var ok := code.save() if code.is_dirty(code.current) else true
 	if not ok:
 		_say("couldn't save")
 	var vt: Node = load("res://scripts/editor/morpheas/morpheas_variants.gd").ensure(self)

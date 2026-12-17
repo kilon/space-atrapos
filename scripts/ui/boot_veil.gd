@@ -3,12 +3,16 @@ extends CanvasLayer
 ## pictures and tips (load_backdrop.gd) behind one bar - every bar of the title's background work merged (TitleWork.jobs:
 ## the pictures, the game's scenes, the characters made, the models and scripts, the 3D drawn once for its shaders, Talos),
 ## each kind an equal share, a kind done counting whole; the bar never goes back. The line under it: what's at work now.
-## It lifts once nothing's at work for a moment (or after MAX_WAIT): the title then has it all in - a game starts sooner.
+## Since 2026-12-17 it lifts AT ONCE - the title's first frames drawn under it (LIFT) - and the warm-up carries on behind
+## the menu, its bars in the title's lower-left corner (the user: the menu answering as soon as the title shows; before,
+## it waited for all the warm-up - ~11 s more). A game started before the warm-up's through waits for the rest under its
+## own loading screen (Cosmos._build: CosmosWarm.loads_done).
 ## Keys and clicks stop here meanwhile.
 
 const MAX_WAIT := 180.0   # s at the most
 const QUIET := 1.0        # s with nothing at work before it lifts
-const MIN_SHOW := 2.0     # s at the least (no flash)
+const MIN_SHOW := 2.0     # s at the least (no flash) - (the old wait for the warm-up; unused since LIFT)
+const LIFT := 0.35        # s: the title's first frames drawn under it, then it lifts
 
 var work: Node            # the title's TitleWork (its jobs())
 var _seen := {}           # job key -> its last fraction done
@@ -108,7 +112,7 @@ func _process(delta: float) -> void:
 		_stage.text = "%s  ·  %d / %d" % [j[1], int(j[2]), int(j[3])] if int(j[3]) > 0 and str(j[0]) != "talos" else str(j[1])
 	_shown = maxf(_shown, move_toward(_shown, target, delta * 1.5))
 	_bar.value = _shown
-	if (_quiet >= QUIET and _t >= MIN_SHOW) or _t >= MAX_WAIT:
+	if _t >= LIFT or _t >= MAX_WAIT:
 		_closing = true
 		_bar.value = 1.0
 		var tw := create_tween()

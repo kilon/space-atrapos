@@ -452,6 +452,12 @@ static func ready(empire: String, kind: String, reach := -1.0, variant := -1) ->
 		var e := _start(emp, big, v, reach)
 		if int(e["task"]) >= 0 and not Jobs.done(int(e["task"])):
 			ok = false
+		# (its In-game variants too - place() may pick one: unwarmed, the main thread waited 3-6 s for its meshes)
+		var k := kind_of(emp, big, v, reach)
+		for vr: Dictionary in load("res://scripts/world/assets/variants.gd").in_game("empire_hulls", k, ["emp", "size", "design"]):
+			var ev := _start(emp, big, v, reach, vr)
+			if int(ev["task"]) >= 0 and not Jobs.done(int(ev["task"])):
+				ok = false
 	return ok
 
 

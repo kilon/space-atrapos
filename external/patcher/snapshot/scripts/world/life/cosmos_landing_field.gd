@@ -249,8 +249,10 @@ func tick() -> void:
 					continue
 			if not s["busy"] or now < float(s["arrive"]) or now >= float(s["gone"]):
 				continue
-			if not (CosmosHull.ready_design(str(s["design"])) if s.has("design") else CosmosHull.ready(str(s["hull"]), str(s["empire"]))):
-				continue   # (its design still being made: next time)
+			var dz := _design_of(s)
+			if not (CosmosHull.ready_design(dz) if dz != "" else CosmosHull.ready(str(s["hull"]), str(s["empire"]))):
+				continue   # (its design still being made: next time - the very design setup() will fly, else the main
+				# thread waited for its meshes: 3-6 s frozen on a new game's loading screen, optimise 2026-12-17)
 			if _blocked(town, p):
 				_take(key, int(s["c"]))   # (your ship's on it: this round it goes elsewhere)
 				continue
@@ -293,6 +295,16 @@ func _take(key: String, c: int) -> void:
 	var taken: Dictionary = CosmosGame.extra.get("pads_taken", {})
 	taken[key] = c
 	CosmosGame.extra["pads_taken"] = taken
+
+
+## The design a round's ship flies: its own, else the one CosmosNpcShip.setup picks for its hull (the same seed, the
+## same pick - checked ready before it's launched).
+func _design_of(s: Dictionary) -> String:
+	if str(s.get("design", "")) != "" and ShipDesigns.types().has(str(s["design"])):
+		return str(s["design"])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(s["seed"])
+	return CosmosNpcShip.design_for("trader", str(s["empire"]), rng, str(s["hull"]))
 
 
 ## A pad's ship flown: in the sky on its way down, down on it, or on its way up - where its round has it now.

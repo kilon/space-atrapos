@@ -168,6 +168,10 @@ func _process(delta: float) -> void:
 				if not has_meta("built_at"):
 					set_meta("built_at", _t)
 				var more := _more_to_load()
+				if more != "" and OS.has_environment("ATRAPOS_WARM_LOG") and int(_t * 2.0) != int(get_meta("logged_h", -1)):
+					set_meta("logged_h", int(_t * 2.0))
+					var yt := _your_town()
+					print("LoadVeil at %.1f s: %s (your town: %s, built %s)" % [_t, more, str(yt.name) if yt else "-", str(yt.call("is_built")) if yt else "-"])
 				if more != "" and _t - float(get_meta("built_at")) < EXTRA_WAIT:
 					done = false
 					_stage.text = more
@@ -201,12 +205,42 @@ func _place(new_game: bool) -> Array:
 	return [Galaxy.current_system, ""]
 
 
+## The town you're in or by (the nearest within its own reach + 400 m of the camera), else null.
+func _your_town() -> Node3D:
+	var s := watch if watch != null else get_tree().current_scene
+	var cam := get_viewport().get_camera_3d()
+	if s == null or cam == null:
+		return null
+	var tw = s.get("_towns")
+	if not tw is Dictionary:
+		return null
+	var best: Node3D = null
+	var bd := INF
+	for list in (tw as Dictionary).values():
+		for t in list:
+			if t == null or not is_instance_valid(t) or not t.is_inside_tree() or not t.has_method("is_built"):
+				continue
+			var d := cam.global_position.distance_to(t.global_position)
+			var reach := float((t.get("site") as Dictionary).get("r", 200.0)) + 400.0 if t.get("site") is Dictionary else 600.0
+			if d < reach and d < bd:
+				bd = d
+				best = t
+	return best
+
+
 ## Shown (a game's start): what's left to make before you play - the economy's warm-up, the background builds (towns,
 ## stations, ships: Jobs), the warm-up's draws (CosmosWarm). Waited for up to EXTRA_WAIT s after the world's built.
 func _more_to_load() -> String:
 	if Galaxy.get_meta("warming", false):
 		return "Opening the markets"
-	if Jobs.busy():
+	var yours := _your_town()   # (by a town: only it waited for - the rest of the world's builds come in behind, as you play;
+	if yours != null:           # the user's call, 2026-12-17 - before, every job: a first new game waited the 20 s cap)
+		if not yours.call("is_built"):
+			return "Raising the city"
+	elif Jobs.busy():
+		if OS.has_environment("ATRAPOS_WARM_LOG") and int(_t) != int(get_meta("logged_s", -1)):   # (what it waits on, once a second)
+			set_meta("logged_s", int(_t))
+			print("LoadVeil waits on jobs at %.1f s: %s" % [_t, str(Jobs.busy_names())])
 		return "Raising the city"
 	var w := get_tree().root.get_node_or_null("CosmosWarm")
 	if w != null and w.has_method("progress") and int(w.progress().get("total", 0)) > 0:
