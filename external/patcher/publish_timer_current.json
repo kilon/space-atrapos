@@ -1,18 +1,10 @@
 {
  "command": "publish change",
- "start": 1797536931.0762296,
+ "start": 1797545193.3184023,
  "phases": [
   {
-   "name": "draft",
-   "start": 1797536934.266409,
-   "end": 1797537383.1795182,
-   "notes": [
-    "a freed-part check in the new Object tab found by the tests: fixed before publishing"
-   ]
-  },
-  {
-   "name": "publish",
-   "start": 1797537383.1795182,
+   "name": "patch publish",
+   "start": 1797545203.0889544,
    "end": null,
    "notes": []
   }

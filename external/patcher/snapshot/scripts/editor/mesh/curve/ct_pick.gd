@@ -60,6 +60,24 @@ func set_edit_mode(on: bool, parts: Array = []) -> void:
 			ed.enter_edit()   # (a mesh object: its own Edit mode)
 			_sync_mode_ui()
 			return
+		var MO: GDScript = load("res://scripts/editor/morpheas/morpheas_mesh_obj.gd")
+		var meshes := ps.filter(func(p): return MO.is_mesh_node(p))
+		if not meshes.is_empty():   # (a mesh object of the Layers tool: the mesh editor's Edit mode on its polygons)
+			var n: MeshInstance3D = meshes[0]
+			if locked(n):
+				ed._say("%s is locked (the Layers tool's lock): unlock it to edit it." % n.name)
+				_sync_mode_ui()
+				return
+			var o := eco_of(n)
+			var mat: Material = n.material_override if n.material_override else (n.get_surface_override_material(0) if n.mesh and n.mesh.get_surface_count() > 0 else null)
+			if mat == null and n.mesh and n.mesh.get_surface_count() > 0:
+				mat = n.mesh.surface_get_material(0)
+			n.set_meta(MO.EDITING, {"o": o, "mesh": n.mesh})
+			n.mesh = MO.edit_mesh_of(o, mat)
+			ed.select_parts([n])
+			ed.enter_edit(true)
+			_sync_mode_ui()
+			return
 		var refs := ps.filter(func(p): return not is_eco(p))
 		ps = ps.filter(func(p): return is_eco(p) and not locked(p))
 		if ps.is_empty() and not refs.is_empty():   # (a look's reference meshes: made exact ECurve objects, then edited)

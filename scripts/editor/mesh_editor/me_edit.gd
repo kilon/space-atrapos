@@ -68,6 +68,9 @@ func _leave_edit(keep := true) -> void:
 	knife_cancel()
 	_wait_tm()
 	var p := part
+	if p != null and p.has_meta("mesh_obj_editing"):
+		_leave_mesh_obj(p, keep)
+		return
 	var before := _part_mesh_before
 	if em.unused:   # (points dissolved: the vertices nothing uses dropped from the mesh kept)
 		em.compact()
@@ -109,6 +112,31 @@ func _leave_edit(keep := true) -> void:
 	_place_ghosts()
 	_update_ui()
 	_say("Object mode.")
+
+
+## A mesh object of the Layers tool (morpheas_mesh_obj.gd) out of Edit mode: its polygons as edited written back to it
+## - one undo step (CurveTools.apply_eco), re-meshed (its mirror, subdivision and shading on them again).
+func _leave_mesh_obj(p: MeshInstance3D, keep: bool) -> void:
+	var MO: GDScript = load("res://scripts/editor/morpheas/morpheas_mesh_obj.gd")
+	var st: Dictionary = p.get_meta(MO.EDITING)
+	p.remove_meta(MO.EDITING)
+	var o0: Dictionary = st["o"]
+	var changed := keep and not _eundo.is_empty()
+	if em.unused:
+		em.compact()
+	var o1: Dictionary = MO.from_edit(em, o0) if changed else {}
+	em = null
+	_em_tm = null
+	_eundo.clear()
+	_eredo.clear()
+	mode = "object"
+	view.show_overlays(null, Transform3D(), 0, sel_p, sel_e, sel_t)
+	p.mesh = st["mesh"]   # (as it was drawn: re-meshed below when it changed)
+	if changed and curve_tools:
+		curve_tools.apply_eco(p, o1, "Edit " + str(p.name))
+	_place_ghosts()
+	_update_ui()
+	_say("Object mode." if not changed else "Object mode: %s's mesh kept (%d faces)." % [p.name, (o1["f"] as PackedInt32Array).size() / 4 + (o1.get("ngc", PackedInt32Array()) as PackedInt32Array).size()])
 
 
 func set_kind(k: int) -> void:

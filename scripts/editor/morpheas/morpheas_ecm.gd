@@ -45,6 +45,11 @@ const JOBS_MAX := 24
 
 # --- What's what ------------------------------------------------------------------------------------
 
+## Mesh objects (morpheas_mesh_obj.gd): ECurve objects whose cage is a plain polygon mesh.
+static func MO() -> GDScript:
+	return load("res://scripts/editor/morpheas/morpheas_mesh_obj.gd")
+
+
 static func is_layer(n: Variant) -> bool:
 	return n is Node3D and is_instance_valid(n) and (n as Node).has_meta(LAYER_META)
 

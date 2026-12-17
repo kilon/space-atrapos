@@ -91,7 +91,7 @@ func _kind_head(ct: Object) -> void:
 	var kind := ""
 	if is_instance_valid(p) and p is Node:   # (validity first: a part freed a moment ago can't even be asked its type)
 		if (p as Node).has_meta("eco"):
-			kind = "ECURVE"
+			kind = "MESH" if load("res://scripts/editor/morpheas/morpheas_mesh_obj.gd").is_mesh_node(p) else "ECURVE"
 		elif (p as Node).has_meta("ec_reference") or (p as Node).has_meta("morpheas_part"):
 			kind = "PROCEDURAL"
 	if lab:
@@ -100,7 +100,8 @@ func _kind_head(ct: Object) -> void:
 			lab.text = t
 			lab.tooltip_text = EditorIcons.tip("Object" + (" - " + kind.to_lower() if kind != "" else ""), "",
 				{"PROCEDURAL": "A part as the asset's code makes it (a plain mesh). Tab: made an ECurve object to edit.",
-				"ECURVE": "An ECurve object - its vertices, edges and faces edited in Edit mode (Tab)."}.get(kind, "The selected object's name, where it is (location), how it's turned (rotation) and its size (scale)."))
+				"ECURVE": "An ECurve object - its vertices, edges and faces edited in Edit mode (Tab).",
+				"MESH": "A mesh object - its polygons edited as a mesh in Edit mode (Tab): extrude, inset, bevel, loop cut... Level subdivides it, Smooth shades it smooth."}.get(kind, "The selected object's name, where it is (location), how it's turned (rotation) and its size (scale)."))
 	var b := head.get_node_or_null("ToCode") as Button
 	if b == null:
 		b = Button.new()
@@ -117,6 +118,22 @@ func _kind_head(ct: Object) -> void:
 		head.add_child(b)
 		head.move_child(b, mini(1, head.get_child_count() - 1))
 	b.visible = ct != null and ct.has_method("action_ok") and bool(ct.action_ok("code_sel"))
+	var bm := head.get_node_or_null("ToMesh") as Button   # (Convert to mesh - the right-click menus' too)
+	if bm == null:
+		bm = Button.new()
+		bm.name = "ToMesh"
+		bm.text = "Convert to mesh"
+		bm.icon = EditorIcons.get_icon("m_to_mesh")
+		bm.focus_mode = Control.FOCUS_NONE
+		bm.add_theme_font_size_override("font_size", 14)
+		bm.tooltip_text = EditorIcons.tip("Convert to mesh", "", "The selected objects - a part as the code makes it, an ECurve object - made mesh objects: their polygons as they're drawn now, edited as a mesh (Tab). The same as the right-click menus' Convert to mesh; undo brings them back.")
+		bm.pressed.connect(func():
+			var c := _ct()
+			if c:
+				c.to_mesh())
+		head.add_child(bm)
+		head.move_child(bm, mini(b.get_index() + 1, head.get_child_count() - 1))
+	bm.visible = ct != null and ct.has_method("action_ok") and bool(ct.action_ok("mesh_sel"))
 
 
 ## The buttons as the selected objects are (lit: the view they all have; none lit - a mix, or nothing picked).

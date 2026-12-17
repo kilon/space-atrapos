@@ -1,0 +1,598 @@
+{
+ "id": "0125",
+ "title": "Mesh objects, still plants and the rifle's slot",
+ "date": "2026-12-18",
+ "summary": "Morpheas gets mesh objects: any part made by code or any ECurve object can be converted to a mesh object from the viewport's or the Layers' right-click menu, the toolbar or the Object tab. Tab then edits its polygons with the mesh tools (extrude, inset, fillet, loop cut, dissolve, merge and more), and its Layers row keeps Mirror, Smooth shading and a subdivision Level from 0 to 4 that rounds it while keeping its hard edges. GLB, glTF and OBJ files can be imported as mesh objects, the selected objects exported on their own as a .glb, and mesh objects have their own icon in Layers. In the game, low plants, bushes and flowers no longer blink in and out as you walk or run, and with the rifle on two slots, pressing a slot's key lights that slot.",
+ "steps": [
+  {
+   "title": "Plants no longer blink in and out as you move",
+   "text": "Asked: walking or running, low plants, bushes and flowers kept appearing and disappearing (\"something wrong with the load system or level of detail system ... fix that when it comes to dense vegetation\").",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PLANTS NO LONGER BLINK IN AND OUT AS YOU MOVE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_planet.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_cosmos.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "10 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "6 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "50 m",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "33 m",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The toolbar lights the slot you pressed for the rifle",
+   "text": "The toolbar remembers which slot the weapon in hand was picked from (a meta, live) and lights that one; with none picked yet, as before (the worn weapon's own slot). Hot-reloaded into the running game. Files: scripts/ui/toolbar.gd, tests/test_cosmos.gd (test_tool_in_hand_and_the_scanners_click).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE TOOLBAR LIGHTS THE SLOT YOU PRESSED FOR THE R...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "toolbar.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_cosmos.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "Mesh objects in Morpheas",
+   "text": "A mesh object: an object of the Layers tool like an ECurve object, tagged \"mesh\" - its cage is its mesh (quads, plus triangles and n-gons, straight edges), so layers, recipes, booleans, Mirror / Smooth / Level all work on it. Converted exactly from what's drawn: points welded, triangle pairs made quads, the shading's breaks kept as hard edges.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MESH OBJECTS IN MORPHEAS: CONVERT, EDIT AS A MESH...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_subd.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_mesh_obj.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_mesher.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -65,6 +65,12 @@ static func entries\n \t\t_e(\"ec_duplicate_linked\", \"Linked duplicate\", \"linked\", \"ec_duplicate_linked\", \"duplicate_objects\", [true, true], \"object_sel\", [\"toolbar\"], \"object\", \"A linked copy of the selected objects, moving with the mouse: linked copies share one shape - edit any of them and they all change (Layers marks them with a chain; Make single unlinks one).\"),\n \t\t_e(\"ec_to_code\", \"Convert back to procedural mesh\", \"m_revert\", \"\", \"to_code\", [], \"code_sel\", [\"toolbar\", \"layers_object\"], \"object\",\n \t\t\t\"The selected ECurve objects made from the code's parts given back as the code makes them - every edit on them dropped, the ECurve objects gone. Undo brings them back.\"),\n+\t\t_e(\"ec_to_mesh\", \"Convert to mesh\", \"m_to_mesh\", \"\", \"to_mesh\", [], \"mesh_sel\", [\"toolbar\", \"layers_object\"], \"object\",\n+\t\t\t\"The selected objects - a part as the code makes it, an ECurve object - made mesh objects: their polygons as they're drawn now, edited as a mesh (Tab: extrude, inset, bevel, loop cut...); Level subdivides it, Smooth shades it smooth. Undo brings them back.\"),\n+\t\t_e(\"ec_import_mesh\", \"Import meshes\", \"open\", \"\", \"import_meshes\", [], \"object\", [\"toolbar\", \"layers_layer\"], \"object\",\n+\t\t\t\"A model file (glb, gltf, obj) added to the asset as mesh objects - each of its meshes one, in the active layer, placed as in the file.\"),\n+\t\t_e(\"ec_export_glb\", \"Export selected as GLB\", \"export\", \"\", \"export_selected\", [], \"part_sel\", [\"toolbar\", \"layers_object\"], \"object\",\n+\t\t\t\"The selected objects saved as one glTF binary (.glb), as they look now - mesh objects, ECurve objects or the code's parts.\"),\n \t\t_e(\"ec_join\", \"Join\", \"join\", \"ec_join\", \"join_objects\", [], \"object_multi\", [\"toolbar\", \"layers_object\"], \"object\", \"The selected ECurve objects merged into one - the one picked last takes the rest: their shapes, materials and paint, where they are.\"),\n \t\t_e(\"ec_loft\", \"Loft\", \"loft\", \"\", \"loft_objects\", [], \"object_multi\", [\"toolbar\", \"layers_object\"], \"object\", \"A skin of quads through the selected objects' open rims (planes, discs, open tube ends) - each a section, in order along the way they're spread; a new object.\"),\n \t\t_e(\"ec_lathe\", \"Lathe\", \"lathe\", \"\", \"lathe_objects\", [], \"object_sel\", [\"toolbar\", \"layers_object\"], \"object\", \"Each selected object's open rim turned a full circle round the model's up axis: a disc beside it - a ring; a profile against it - a solid. A new object each.\"),",
+      "added": 6,
+      "removed": 0,
+      "title": "static func entries",
+      "note": "+6 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -30,6 +30,14 @@ func action_ok\n \t\t\treturn not ec_edit and not selected_ecos().is_empty()\n \t\t\"object_multi\":\n \t\t\treturn not ec_edit and selected_ecos().size() >= 2\n+\t\t\"mesh_sel\":   # (Convert to mesh: a plain part of the code's, or an ECurve object not a mesh object yet)\n+\t\t\tif ec_edit:\n+\t\t\t\treturn false\n+\t\t\tvar MO: GDScript = load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")\n+\t\t\tvar M: GDScript = load(MECM_PATH)\n+\t\t\treturn ed.selected_parts().any(func(p): return (is_eco(p) and not MO.is_mesh_node(p)) or (not is_eco(p) and M.is_reference(p)))\n+\t\t\"part_sel\":   # (Export selected: anything drawn)\n+\t\t\treturn not ec_edit and ed.selected_parts().any(func(p): return p is MeshInstance3D and (p as MeshInstance3D).mesh != null)\n \t\t\"code_sel\":\n \t\t\treturn not ec_edit and selected_ecos().any(func(n): return bool(load(MECM_PATH).is_code_twin(n)))\n \t\t\"generated_sel\":",
+      "added": 8,
+      "removed": 0,
+      "title": "func action_ok",
+      "note": "+8 -0 lines."
+     },
+     {
+      "diff": "@@ -537,6 +545,157 @@ func to_code\n \treturn n > 0\n \n \n+## Convert to mesh: each selected object - a part as the code makes it (made an object first, as Tab does), an ECurve\n+## object - a mesh object (morpheas_mesh_obj.gd) in its place: its mesh as it's drawn now, its polygons the cage, level 0;\n+## in its layer, name and state. One undo step.\n+func to_mesh() -> bool:\n+\tif ec_edit:\n+\t\tset_edit_mode(false)\n+\tvar MO: GDScript = load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")\n+\tvar M: GDScript = load(MECM_PATH)\n+\tvar plain: Array = ed.selected_parts().filter(func(p): return not is_eco(p) and M.is_reference(p))\n+\tvar objs: Array = selected_ecos().filter(func(n): return not MO.is_mesh_node(n))\n+\tif not plain.is_empty():\n+\t\tobjs += M.adopt(ed, plain)\n+\tM.settle(ed)   # (their meshes in: what's converted is what's drawn)\n+\tvar changes: Array = []\n+\tfor n: MeshInstance3D in objs:\n+\t\tif not is_instance_valid(n) or locked(n) or n.mesh == null:\n+\t\t\tcontinue\n+\t\tvar o := eco_of(n)\n+\t\tvar no: Dictionary = MO.convert_node(n, o)\n+\t\tif (no[\"f\"] as PackedInt32Array).is_empty() and (no.get(\"ngc\", PackedInt32Array()) as PackedInt32Array).is_empty():\n+\t\t\tcontinue\n+\t\tchanges.append([n, o, no, {}, {}])\n+\tif changes.is_empty():\n+\t\ted._say(\"Convert to mesh: pick an ECurve object or a part of the code's first.\")\n+\t\treturn false\n+\tcommit(\"Convert to mesh\", changes)\n+\ted.select_parts(changes.map(func(c): return c[0]))\n+\t_refresh_panel()\n+\tvar faces := 0\n+\tfor c: Array in changes:\n+\t\tfaces += (c[2][\"f\"] as PackedInt32Array).size() / 4 + (c[2].get(\"ngc\", PackedInt32Array()) as PackedInt32Array).size()\n+\ted._say(\"Converted to mesh: %d object%s, %d faces - Tab edits its vertices, edges and faces as a mesh.\" % [changes.size(), \"\" if changes.size() == 1 else \"s\", faces])\n+\treturn true\n+\n+\n+\n+## Import a model file (glb / gltf / obj) as mesh objects (morpheas_mesh_obj.gd): each of its meshes one, placed as in the\n+## file, into the active layer - added to the asset (Import from disk replaces the whole model). Selected, one undo step.\n+func import_meshes() -> void:\n+\tvar fd := FileDialog.new()\n+\tfd.file_mode = FileDialog.FILE_MODE_OPEN_FILE\n+\tfd.access = FileDialog.ACCESS_FILESYSTEM\n+\tfd.filters = PackedStringArray([\"*.glb, *.gltf, *.obj ; 3D models\"])\n+\tfd.title = \"Import meshes\"\n+\tfd.use_native_dialog = true\n+\ted.add_child(fd)\n+\tfd.file_selected.connect(func(f: String):\n+\t\tfd.queue_free()\n+\t\timport_mesh_file(f))\n+\tfd.canceled.connect(fd.queue_free)\n+\tfd.popup_centered_ratio(0.6)\n+\n+\n+## The file's meshes as mesh objects in the active layer (import_meshes; the tests call it straight). The count made.\n+func import_mesh_file(f: String) -> int:\n+\tif ec_edit:\n+\t\tset_edit_mode(false)\n+\tvar root: Node3D = load(\"res://scripts/editor/mesh/mesh_io.gd\").read(f)\n+\tif root == null:\n+\t\ted._say(\"Couldn't read %s.\" % f)\n+\t\treturn 0\n+\tvar MO: GDScript = load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")\n+\tvar M: GDScript = load(MECM_PATH)\n+\tvar ln: Node3D = M.active_layer(ed)\n+\tif ln == null:\n+\t\troot.free()\n+\t\ted._say(\"Import meshes: no layer to put them in.\")\n+\t\treturn 0\n+\tvar found: Array = []\n+\t_meshes_in(root, Transform3D.IDENTITY, found)\n+\tvar made: Array = []\n+\tfor e: Array in found:\n+\t\tvar mi: MeshInstance3D = e[0]\n+\t\tvar mats := PackedStringArray()\n+\t\tfor si in mi.mesh.get_surface_count():\n+\t\t\tmats.append(\"default\")\n+\t\tvar id := fresh_id(str(mi.name).to_snake_case().validate_node_name().rstrip(\"0123456789\") + \"_\")\n+\t\tvar o: Dictionary = MO.from_mesh(mi.mesh, {\"id\": id, \"name\": id, \"mats\": mats, \"xf\": e[1]})\n+\t\tif (o[\"f\"] as PackedInt32Array).is_empty() and (o.get(\"ngc\", PackedInt32Array()) as PackedInt32Array).is_empty():\n+\t\t\tcontinue\n+\t\tmade.append(M.add_object(ln, o))\n+\troot.free()\n+\tif made.is_empty():\n+\t\ted._say(\"Import meshes: no meshes of triangles in %s.\" % f.get_file())\n+\t\treturn 0\n+\t_added(\"Import meshes\", made)\n+\ted._say(\"Imported %d mesh object%s from %s - Tab edits one as a mesh.\" % [made.size(), \"\" if made.size() == 1 else \"s\", f.get_file()])\n+\treturn made.size()\n+\n+\n+func _meshes_in(n: Node, xf: Transform3D, out: Array) -> void:\n+\tvar t := xf * (n as Node3D).transform if n is Node3D else xf\n+\tif n is MeshInstance3D and (n as MeshInstance3D).mesh != null:\n+\t\tout.append([n, t])\n+\tfor c in n.get_children():\n+\t\t_meshes_in(c, t, out)\n+\n+\n+## The selected objects (any part drawn: mesh objects, ECurve objects, the code's parts) saved as one glTF binary, as they\n+## look now, placed as in the asset.\n+func export_selected() -> void:\n+\tvar parts: Array = ed.selected_parts().filter(func(p): return p is MeshInstance3D and (p as MeshInstance3D).mesh != null)\n+\tif parts.is_empty():\n+\t\ted._say(\"Export selected: select the objects to export first.\")\n+\t\treturn\n+\tvar fd := FileDialog.new()\n+\tfd.file_mode = FileDialog.FILE_MODE_SAVE_FILE\n+\tfd.access = FileDialog.ACCESS_FILESYSTEM\n+\tfd.filters = PackedStringArray([\"*.glb ; glTF binary\"])\n+\tfd.title = \"Export selected as GLB\"\n+\tfd.current_file = str((parts[0] as Node).name).to_snake_case() + \".glb\"\n+\tfd.use_native_dialog = true\n+\ted.add_child(fd)\n+\tfd.file_selected.connect(func(f: String):\n+\t\tfd.queue_free()\n+\t\texport_parts(parts, f if f.get_extension().to_lower() in [\"glb\", \"gltf\"] else f + \".glb\"))\n+\tfd.canceled.connect(fd.queue_free)\n+\tfd.popup_centered_ratio(0.6)\n+\n+\n+## `parts` (MeshInstance3Ds) written to `f` (glb): copies of their meshes and materials, each where it's drawn relative to\n+## the model. OK or the error.\n+func export_parts(parts: Array, f: String) -> int:\n+\tvar root := Node3D.new()\n+\troot.name = f.get_file().get_basename().validate_node_name()\n+\tvar model: Node3D = ed.model\n+\tvar inv := model.global_transform.affine_inverse() if model and model.is_inside_tree() else Transform3D.IDENTITY\n+\tvar names := {}\n+\tfor p: MeshInstance3D in parts:\n+\t\tif not is_instance_valid(p) or p.mesh == null:\n+\t\t\tcontinue\n+\t\tvar mi := MeshInstance3D.new()\n+\t\tvar nm := str(p.name)\n+\t\twhile names.has(nm):\n+\t\t\tnm += \"_\"\n+\t\tnames[nm] = true\n+\t\tmi.name = nm\n+\t\tmi.mesh = p.mesh\n+\t\tmi.material_override = p.material_override\n+\t\tfor si in p.mesh.get_surface_count():\n+\t\t\tif p.get_surface_override_material(si):\n+\t\t\t\tmi.set_surface_override_material(si, p.get_surface_override_material(si))\n+\t\tmi.transform = inv * p.global_transform if p.is_inside_tree() else p.transform\n+\t\troot.add_child(mi)\n+\t\tmi.owner = root\n+\tvar err: int = load(\"res://scripts/editor/mesh/mesh_io.gd\").write(root, f)\n+\troot.free()\n+\ted._say((\"Exported %d object%s to %s.\" % [parts.size(), \"\" if parts.size() == 1 else \"s\", f]) if err == OK else \"Couldn't write %s (%s).\" % [f, error_string(err)])\n+\treturn err\n+\n+\n ## Loft: a skin of quads through the selected ECurve objects' open rims (ops/loft.gd) - a new object in the first one's\n ## layer, selected; the sections kept. One undo step.\n func loft_objects() -> bool:",
+      "added": 151,
+      "removed": 0,
+      "title": "func to_code",
+      "note": "+151 -0 lines."
+     }
+    ],
+    "added": 159,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_pick.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -58,6 +58,24 @@ func set_edit_mode\n \t\t\tps = [ed.part]\n \t\tif ps.size() == 1 and not is_eco(ps[0]) and ed.is_mesh_object(ps[0]):\n \t\t\ted.enter_edit()   # (a mesh object: its own Edit mode)\n+\t\t\t_sync_mode_ui()\n+\t\t\treturn\n+\t\tvar MO: GDScript = load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")\n+\t\tvar meshes := ps.filter(func(p): return MO.is_mesh_node(p))\n+\t\tif not meshes.is_empty():   # (a mesh object of the Layers tool: the mesh editor's Edit mode on its polygons)\n+\t\t\tvar n: MeshInstance3D = meshes[0]\n+\t\t\tif locked(n):\n+\t\t\t\ted._say(\"%s is locked (the Layers tool's lock): unlock it to edit it.\" % n.name)\n+\t\t\t\t_sync_mode_ui()\n+\t\t\t\treturn\n+\t\t\tvar o := eco_of(n)\n+\t\t\tvar mat: Material = n.material_override if n.material_override else (n.get_surface_override_material(0) if n.mesh and n.mesh.get_surface_count() > 0 else null)\n+\t\t\tif mat == null and n.mesh and n.mesh.get_surface_count() > 0:\n+\t\t\t\tmat = n.mesh.surface_get_material(0)\n+\t\t\tn.set_meta(MO.EDITING, {\"o\": o, \"mesh\": n.mesh})\n+\t\t\tn.mesh = MO.edit_mesh_of(o, mat)\n+\t\t\ted.select_parts([n])\n+\t\t\ted.enter_edit(true)\n \t\t\t_sync_mode_ui()\n \t\t\treturn\n \t\tvar refs := ps.filter(func(p): return not is_eco(p))",
+      "added": 18,
+      "removed": 0,
+      "title": "func set_edit_mode",
+      "note": "+18 -0 lines."
+     }
+    ],
+    "added": 18,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve_icons.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -7,7 +7,7 @@ ## the curve in gold, the solid it makes in amber, white poi\n \t\"m_cv_offset\", \"m_cv_fillet\", \"m_cv_join\", \"m_cv_bridge\", \"m_cv_reverse\", \"m_cv_close\", \"m_cv_extrude\",\n \t\"m_cv_revolve\", \"m_cv_loft\", \"m_cv_sweep\", \"m_cv_pipe\", \"m_cv_fill\", \"m_cv_plane\", \"m_cv_pt_separate\", \"m_cv_pt_merge\",\n \t\"m_cv_pt_extrude\", \"m_cv_pt_subdivide\", \"m_cv_pt_connect\", \"m_cv_pt_delete\", \"m_cv_patch_finer\", \"m_cv_patch_coarser\", \"m_cv_merge\",\n-\t\"m_cv_ol_collection\", \"m_cv_ol_solid\", \"m_cv_ol_ecurve\", \"m_cv_ol_mesh\", \"m_cv_ol_edge\", \"m_cv_ol_step\", \"m_cv_ol_sel\", \"m_cv_ol_sel_off\"]\n+\t\"m_cv_ol_collection\", \"m_cv_ol_solid\", \"m_cv_ol_ecurve\", \"m_cv_ol_meshobj\", \"m_cv_ol_mesh\", \"m_cv_ol_edge\", \"m_cv_ol_step\", \"m_cv_ol_sel\", \"m_cv_ol_sel_off\"]\n \n \n static func _pts(arr: PackedVector2Array) -> Array:",
+      "added": 1,
+      "removed": 1,
+      "title": "## the curve in gold, the solid it makes in amber, white poi",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -74,6 +74,14 @@ static func layers\n \t\t\treturn [E._f(patch, Color(E.BLUE, 0.35))] + E._gl(patch + [patch[0]], 1.5, E.BLUE) \\\n \t\t\t\t+ E._gl(_bez(Vector2(3.6, 10.2), Vector2(8, 6.5), Vector2(12, 13), Vector2(16.4, 9.8)), 1.3, E.GOLD) \\\n \t\t\t\t+ [_dot(3, 5), _dot(17, 3), _dot(16, 17), _dot(4, 15.5)]\n+\t\t\"m_cv_ol_meshobj\":   # a mesh object (morpheas_mesh_obj.gd): a box of straight-edged polygons, its corners its vertices\n+\t\t\tvar o := Color(0.95, 0.62, 0.25)\n+\t\t\tvar front := [[3, 7], [12, 7], [12, 17], [3, 17]]\n+\t\t\tvar top := [[3, 7], [8, 3], [17, 3], [12, 7]]\n+\t\t\tvar side := [[12, 7], [17, 3], [17, 13], [12, 17]]\n+\t\t\treturn [E._f(front, Color(o, 0.35)), E._f(top, Color(o, 0.55)), E._f(side, Color(o, 0.2))] \\\n+\t\t\t\t+ E._gl(front + [front[0]], 1.4, o) + E._gl([[3, 7], [8, 3], [17, 3], [17, 13], [12, 17]], 1.4, o) + E._gl([[12, 7], [17, 3]], 1.4, o) \\\n+\t\t\t\t+ E._gl([[7.5, 7], [7.5, 17]], 1.0, Color(o, 0.8)) + [_dot(3, 7), _dot(12, 7), _dot(12, 17), _dot(3, 17), _dot(8, 3), _dot(17, 3), _dot(17, 13)]\n \t\t\"m_cv_ol_mesh\":   # a plain mesh: a green triangle, no vertices of its own to edit\n \t\t\tvar g := Color(0.45, 0.85, 0.45)\n \t\t\treturn [E._f([[3, 4], [17, 4], [10, 16.5]], Color(g, 0.3))] + E._gl([[3, 4], [17, 4], [10, 16.5]], 1.5, g, true)",
+      "added": 8,
+      "removed": 0,
+      "title": "static func layers",
+      "note": "+8 -0 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_edit.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -68,6 +68,9 @@ func _leave_edit\n \tknife_cancel()\n \t_wait_tm()\n \tvar p := part\n+\tif p != null and p.has_meta(\"mesh_obj_editing\"):\n+\t\t_leave_mesh_obj(p, keep)\n+\t\treturn\n \tvar before := _part_mesh_before\n \tif em.unused:   # (points dissolved: the vertices nothing uses dropped from the mesh kept)\n \t\tem.compact()",
+      "added": 3,
+      "removed": 0,
+      "title": "func _leave_edit",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -109,6 +112,31 @@ func _leave_edit\n \t_place_ghosts()\n \t_update_ui()\n \t_say(\"Object mode.\")\n+\n+\n+## A mesh object of the Layers tool (morpheas_mesh_obj.gd) out of Edit mode: its polygons as edited written back to it\n+## - one undo step (CurveTools.apply_eco), re-meshed (its mirror, subdivision and shading on them again).\n+func _leave_mesh_obj(p: MeshInstance3D, keep: bool) -> void:\n+\tvar MO: GDScript = load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")\n+\tvar st: Dictionary = p.get_meta(MO.EDITING)\n+\tp.remove_meta(MO.EDITING)\n+\tvar o0: Dictionary = st[\"o\"]\n+\tvar changed := keep and not _eundo.is_empty()\n+\tif em.unused:\n+\t\tem.compact()\n+\tvar o1: Dictionary = MO.from_edit(em, o0) if changed else {}\n+\tem = null\n+\t_em_tm = null\n+\t_eundo.clear()\n+\t_eredo.clear()\n+\tmode = \"object\"\n+\tview.show_overlays(null, Transform3D(), 0, sel_p, sel_e, sel_t)\n+\tp.mesh = st[\"mesh\"]   # (as it was drawn: re-meshed below when it changed)\n+\tif changed and curve_tools:\n+\t\tcurve_tools.apply_eco(p, o1, \"Edit \" + str(p.name))\n+\t_place_ghosts()\n+\t_update_ui()\n+\t_say(\"Object mode.\" if not changed else \"Object mode: %s's mesh kept (%d faces).\" % [p.name, (o1[\"f\"] as PackedInt32Array).size() / 4 + (o1.get(\"ngc\", PackedInt32Array()) as PackedInt32Array).size()])\n \n \n func set_kind(k: int) -> void:",
+      "added": 25,
+      "removed": 0,
+      "title": "func _leave_edit",
+      "note": "+25 -0 lines."
+     }
+    ],
+    "added": 28,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -44,6 +44,11 @@ ## Jobs started a check \n \n \n # --- What's what ------------------------------------------------------------------------------------\n+\n+## Mesh objects (morpheas_mesh_obj.gd): ECurve objects whose cage is a plain polygon mesh.\n+static func MO() -> GDScript:\n+\treturn load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")\n+\n \n static func is_layer(n: Variant) -> bool:\n \treturn n is Node3D and is_instance_valid(n) and (n as Node).has_meta(LAYER_META)",
+      "added": 5,
+      "removed": 0,
+      "title": "## Jobs started a check",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_layers.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -391,7 +391,8 @@ func _object_row\n \tit.set_text(0, nm)\n \tit.set_metadata(0, {\"kind\": \"object\", \"node\": mi, \"id\": str(o.get(\"id\", \"\")), \"visible\": (mi as Node3D).visible, \"locked\": bool(o.get(\"locked\", false)), \"reference\": ref})\n \tvar linked := not ref and _link_count(mi) > 1\n-\tit.set_icon(0, EditorIcons.get_icon(\"m_cv_ol_mesh\" if ref else (\"linked\" if linked else \"m_cv_ol_ecurve\")))\n+\tvar mesh_obj: bool = not ref and MECM.MO().is_mesh(o)   # (a mesh object - morpheas_mesh_obj.gd: its own icon)\n+\tit.set_icon(0, EditorIcons.get_icon(\"m_cv_ol_mesh\" if ref else (\"linked\" if linked else (\"m_cv_ol_meshobj\" if mesh_obj else \"m_cv_ol_ecurve\"))))\n \tit.set_icon_max_width(0, 20)\n \tit.add_button(0, EditorIcons.get_icon(\"visible\" if (mi as Node3D).visible else \"eye_off\"), 0, ref, \"\")\n \tit.add_button(0, EditorIcons.get_icon(\"lock\" if bool(o.get(\"locked\", false)) or ref else \"unlock\"), 1, ref, \"\")",
+      "added": 2,
+      "removed": 1,
+      "title": "func _object_row",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_mesh_obj.gd",
+    "kind": "new",
+    "explanation": "New: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,389 @@ \n+extends RefCounted\n+## Mesh objects in Morpheas (2026-12-17, the user: \"convert a procedural object to a mesh object, or an eCurve object to a\n+## mesh object ... in edit mode its own right-click menu ... all the known tools that go with mesh editing\"): an object of\n+## the Layers tool like an ECurve object - the same ECO, tagged \"mesh\" (MESH_TAG) - whose cage IS its mesh: its polygons\n+## (quads in `f`, triangles and n-gons in `ng`), every edge straight, level 0 as converted. So the layers keep it, the\n+## recipe saves it, booleans take it and its Layers row has the same Mirror / Smooth / Level: Level its subdivision\n+## (0..4, the ECurve mesher's smooth patches when Smooth is on), Smooth its shading (off: every face flat - ec_mesher.gd).\n+## Edit mode (Tab) is the mesh editor's own (MeshEditor.enter_edit - EditMesh: extrude, inset, fillet, loop cut, merge,\n+## dissolve...) on its polygons as a plain mesh (edit_mesh_of: the faces kept exactly), written back when it's left\n+## (from_edit). No class name (live reload): `load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")`.\n+\n+const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n+const MESH_TAG := \"mesh\"\n+## Node meta while a mesh object is in the mesh editor's Edit mode: its ECO as it went in.\n+const EDITING := \"mesh_obj_editing\"\n+const WELD := 1e4   # (points welded at 0.1 mm)\n+\n+\n+static func is_mesh(o: Dictionary) -> bool:\n+\treturn MESH_TAG in PackedStringArray(o.get(\"tags\", PackedStringArray()))\n+\n+\n+## Node `n` an object of the Layers tool that's a mesh object.\n+static func is_mesh_node(n: Variant) -> bool:\n+\tif n == null or not is_instance_valid(n) or not n is MeshInstance3D:\n+\t\treturn false\n+\tif not (n as Node).has_meta(\"eco\"):   # (get_meta with a null default still errs)\n+\t\treturn false\n+\tvar o: Variant = (n as Node).get_meta(\"eco\")\n+\treturn o is Dictionary and is_mesh(o)\n+\n+\n+static func tagged(o: Dictionary) -> Dictionary:\n+\tvar t := PackedStringArray(o.get(\"tags\", PackedStringArray()))\n+\tif not MESH_TAG in t:\n+\t\tt.append(MESH_TAG)\n+\to[\"tags\"] = t\n+\treturn o\n+\n+\n+## A mesh object (an ECO tagged \"mesh\") from `m`'s triangle surfaces (in the object's own space): its points welded,\n+## two triangles across their longest side one quad, the rest triangles; edges where the shading breaks (two normals at\n+## a point) marked sharp; each face's material slot by `slot_of(surface, first vertex's CUSTOM0)` - the ECurve mesher's\n+## face index there (-1: none) - else its surface's. `base`: the object it replaces (id, name, state, place, mats...).\n+static func from_mesh(m: Mesh, base: Dictionary, slot_of := Callable()) -> Dictionary:\n+\tvar MX: GDScript = load(\"res://scripts/editor/morpheas/morpheas_exact.gd\")\n+\tvar o := ECO.make(str(base.get(\"id\", \"mesh\")), str(base.get(\"name\", \"\")), PackedStringArray(base.get(\"mats\", PackedStringArray([\"default\"]))), 0)\n+\tfor k in [\"state\", \"xf\", \"part\", \"gen\", \"bone\", \"hidden\", \"locked\", \"display\", \"wire_color\", \"link\"]:\n+\t\tif base.has(k):\n+\t\t\to[k] = base[k]\n+\to[\"tags\"] = PackedStringArray(base.get(\"tags\", PackedStringArray()))\n+\ttagged(o)\n+\to[\"smooth\"] = true   # (its shading as it was: the breaks kept as sharp edges)\n+\to[\"level\"] = 0\n+\to[\"mirror\"] = 0\n+\tif (o[\"mats\"] as PackedStringArray).is_empty():\n+\t\to[\"mats\"] = PackedStringArray([\"default\"])\n+\tvar P := PackedVector3Array()\n+\tvar at := {}\n+\tvar F := PackedInt32Array()\n+\tvar FM := PackedInt32Array()\n+\tvar FUV := PackedFloat32Array()\n+\tvar NG := PackedInt32Array()\n+\tvar NGC := PackedInt32Array()\n+\tvar NGM := PackedInt32Array()\n+\tvar any_uv := false\n+\tvar by_edge := {}   # welded Vector2i -> [[vertex at min, vertex at max, surface]...] (the shading's breaks)\n+\tvar nrms: Array = []\n+\tif m == null:\n+\t\treturn o\n+\tfor si in m.get_surface_count():\n+\t\tif m is ArrayMesh and (m as ArrayMesh).surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:\n+\t\t\tcontinue\n+\t\tvar a: Array = m.surface_get_arrays(si)\n+\t\tif a[Mesh.ARRAY_VERTEX] == null:\n+\t\t\tcontinue\n+\t\tvar V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]\n+\t\tvar N: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] is PackedVector3Array else PackedVector3Array()\n+\t\tvar UV: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] is PackedVector2Array else PackedVector2Array()\n+\t\tvar C0: Variant = a[Mesh.ARRAY_CUSTOM0]\n+\t\tvar I := PackedInt32Array()\n+\t\tif a[Mesh.ARRAY_INDEX] is PackedInt32Array and not (a[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():\n+\t\t\tI = a[Mesh.ARRAY_INDEX]\n+\t\telse:\n+\t\t\tfor i in V.size() - V.size() % 3:\n+\t\t\t\tI.append(i)\n+\t\tnrms.append(N)\n+\t\tvar W := PackedInt32Array()   # vertex -> point\n+\t\tW.resize(V.size())\n+\t\tfor i in V.size():\n+\t\t\tvar key := Vector3i((V[i] * WELD).round())\n+\t\t\tvar id: int = at.get(key, -1)\n+\t\t\tif id < 0:\n+\t\t\t\tid = P.size()\n+\t\t\t\tat[key] = id\n+\t\t\t\tP.append(V[i])\n+\t\t\tW[i] = id\n+\t\tvar pr: Array = MX.paired(_arrs(V, I))\n+\t\tvar firsts: PackedInt32Array = pr[0]\n+\t\tvar used := {}\n+\t\tvar k := 0\n+\t\twhile k < firsts.size():\n+\t\t\tvar t1 := firsts[k] / 3\n+\t\t\tvar t2 := -1\n+\t\t\tif k + 1 < firsts.size():\n+\t\t\t\tvar c := firsts[k + 1] / 3\n+\t\t\t\tif _shares(W, I, t1, c):\n+\t\t\t\t\tt2 = c\n+\t\t\tk += 2 if t2 >= 0 else 1\n+\t\t\tused[t1] = true\n+\t\t\tvar slot := _slot(slot_of, si, C0, I[t1 * 3])\n+\t\t\tvar corners: PackedInt32Array   # (vertex ids, Godot's order: clockwise from outside)\n+\t\t\tif t2 >= 0:\n+\t\t\t\tused[t2] = true\n+\t\t\t\tcorners = _quad(W, I, t1, t2)\n+\t\t\telse:\n+\t\t\t\tcorners = PackedInt32Array([I[t1 * 3], I[t1 * 3 + 1], I[t1 * 3 + 2]])\n+\t\t\tcorners.reverse()   # (an ECO's faces counter-clockwise from outside)\n+\t\t\tvar n := corners.size()\n+\t\t\tfor q in n:\n+\t\t\t\tvar va := corners[q]\n+\t\t\t\tvar vb := corners[(q + 1) % n]\n+\t\t\t\tvar ek := ECO.ekey(W[va], W[vb])\n+\t\t\t\tvar lo := va if W[va] == ek.x else vb\n+\t\t\t\tvar hi := vb if lo == va else va\n+\t\t\t\tby_edge.get_or_add(ek, []).append([lo, hi, nrms.size() - 1])\n+\t\t\tif n == 4:\n+\t\t\t\tfor q in 4:\n+\t\t\t\t\tF.append(W[corners[q]])\n+\t\t\t\tFM.append(slot)\n+\t\t\t\tfor q in 4:\n+\t\t\t\t\tvar uv: Vector2 = UV[corners[q]] if corners[q] < UV.size() else Vector2.ZERO\n+\t\t\t\t\tFUV.append(uv.x)\n+\t\t\t\t\tFUV.append(uv.y)\n+\t\t\t\tany_uv = any_uv or not UV.is_empty()\n+\t\t\telse:\n+\t\t\t\tfor q in n:\n+\t\t\t\t\tNG.append(W[corners[q]])\n+\t\t\t\tNGC.append(n)\n+\t\t\t\tNGM.append(slot)\n+\t\tfor t in I.size() / 3:   # (any the pairing left out - none, normally)\n+\t\t\tif not used.has(t) and W[I[t * 3]] != W[I[t * 3 + 1]] and W[I[t * 3 + 1]] != W[I[t * 3 + 2]] and W[I[t * 3]] != W[I[t * 3 + 2]]:\n+\t\t\t\tfor q in [2, 1, 0]:\n+\t\t\t\t\tNG.append(W[I[t * 3 + q]])\n+\t\t\t\tNGC.append(3)\n+\t\t\t\tNGM.append(_slot(slot_of, si, C0, I[t * 3]))\n+\to[\"p\"] = P\n+\tvar pf := PackedByteArray()\n+\tpf.resize(P.size())\n+\to[\"pf\"] = pf\n+\to[\"f\"] = F\n+\to[\"fm\"] = FM\n+\tif any_uv:\n+\t\to[\"fuv\"] = FUV\n+\tif not NGC.is_empty():\n+\t\to[\"ng\"] = NG\n+\t\to[\"ngc\"] = NGC\n+\t\to[\"ngm\"] = NGM\n+\tvar e := {}\n+\tfor ek: Vector2i in by_edge:   # (the shading broken along it: sharp)\n+\t\tvar uses: Array = by_edge[ek]\n+\t\tif uses.size() != 2:\n+\t\t\tcontinue\n+\t\tvar na: PackedVector3Array = nrms[int(uses[0][2])]\n+\t\tvar nb: PackedVector3Array = nrms[int(uses[1][2])]\n+\t\tif na.is_empty() or nb.is_empty():\n+\t\t\tcontinue\n+\t\tvar x0: Vector3 = na[int(uses[0][0])] if int(uses[0][0]) < na.size() else Vector3.ZERO\n+\t\tvar x1: Vector3 = nb[int(uses[1][0])] if int(uses[1][0]) < nb.size() else Vector3.ZERO\n+\t\tvar y0: Vector3 = na[int(uses[0][1])] if int(uses[0][1]) < na.size() else Vector3.ZERO\n+\t\tvar y1: Vector3 = nb[int(uses[1][1])] if int(uses[1][1]) < nb.size() else Vector3.ZERO\n+\t\tif x0.dot(x1) < 0.995 or y0.dot(y1) < 0.995:\n+\t\t\te[ek] = {\"k\": ECO.LINE, \"c\": PackedVector3Array(), \"s\": ECO.SHARP}\n+\to[\"e\"] = e\n+\treturn o\n+\n+\n+static func _arrs(V: PackedVector3Array, I: PackedInt32Array) -> Array:\n+\tvar a := []\n+\ta.resize(Mesh.ARRAY_MAX)\n+\ta[Mesh.ARRAY_VERTEX] = V\n+\ta[Mesh.ARRAY_INDEX] = I\n+\treturn a\n+\n+\n+static func _slot(slot_of: Callable, si: int, c0: Variant, v: int) -> int:\n+\tvar face := -1\n+\tif c0 is PackedFloat32Array and (c0 as PackedFloat32Array).size() > v * 4 + 2:\n+\t\tface = int((c0 as PackedFloat32Array)[v * 4 + 2])\n+\tif slot_of.is_valid():\n+\t\treturn int(slot_of.call(si, face))\n+\treturn 0\n+\n+\n+## Triangles t1 and t2 share a side (by welded point).\n+static func _shares(W: PackedInt32Array, I: PackedInt32Array, t1: int, t2: int) -> bool:\n+\tvar n := 0\n+\tfor i in 3:\n+\t\tfor j in 3:\n+\t\t\tif W[I[t1 * 3 + i]] == W[I[t2 * 3 + j]]:\n+\t\t\t\tn += 1\n+\treturn n == 2\n+\n+\n+## The quad of triangles t1 and t2 (sharing a side), its corners in their order round it.\n+static func _quad(W: PackedInt32Array, I: PackedInt32Array, t1: int, t2: int) -> PackedInt32Array:\n+\tfor e in 3:\n+\t\tvar a := I[t1 * 3 + e]\n+\t\tvar b := I[t1 * 3 + (e + 1) % 3]\n+\t\tvar c := I[t1 * 3 + (e + 2) % 3]\n+\t\tvar wa := W[a]\n+\t\tvar wb := W[b]\n+\t\tvar other := -1\n+\t\tvar hits := 0\n+\t\tfor j in 3:\n+\t\t\tvar v := I[t2 * 3 + j]\n+\t\t\tif W[v] == wa or W[v] == wb:\n+\t\t\t\thits += 1\n+\t\t\telse:\n+\t\t\t\tother = v\n+\t\tif hits == 2 and other >= 0:\n+\t\t\treturn PackedInt32Array([a, other, b, c])\n+\treturn PackedInt32Array([I[t1 * 3], I[t1 * 3 + 1], I[t1 * 3 + 2]])\n+\n+\n+## Mesh object `o`'s polygons as a plain mesh for the mesh editor's Edit mode (no mirror, no subdivision - the base):\n+## a surface a material slot, every face fanned into triangles and kept as one face (EditMesh._keep_faces); `mat`\n+## each surface's material.\n+static func edit_mesh_of(o: Dictionary, mat: Material = null) -> ArrayMesh:\n+\tvar P: PackedVector3Array = o.get(\"p\", PackedVector3Array())\n+\tvar polys: Array = []   # [corners (counter-clockwise from outside), slot, uvs]\n+\tvar F: PackedInt32Array = o.get(\"f\", PackedInt32Array())\n+\tvar FM: PackedInt32Array = o.get(\"fm\", PackedInt32Array())\n+\tvar FUV: PackedFloat32Array = o.get(\"fuv\", PackedFloat32Array())\n+\tfor q in F.size() / 4:\n+\t\tvar uv := PackedVector2Array()\n+\t\tif FUV.size() >= (q + 1) * 8:\n+\t\t\tfor c in 4:\n+\t\t\t\tuv.append(Vector2(FUV[q * 8 + c * 2], FUV[q * 8 + c * 2 + 1]))\n+\t\tpolys.append([F.slice(q * 4, q * 4 + 4), FM[q] if q < FM.size() else 0, uv])\n+\tvar NG: PackedInt32Array = o.get(\"ng\", PackedInt32Array())\n+\tvar NGC: PackedInt32Array = o.get(\"ngc\", PackedInt32Array())\n+\tvar NGM: PackedInt32Array = o.get(\"ngm\", PackedInt32Array())\n+\tvar s := 0\n+\tfor i in NGC.size():\n+\t\tpolys.append([NG.slice(s, s + NGC[i]), NGM[i] if i < NGM.size() else 0, PackedVector2Array()])\n+\t\ts += NGC[i]\n+\tvar by_slot := {}\n+\tfor pg: Array in polys:\n+\t\tby_slot.get_or_add(int(pg[1]), []).append(pg)\n+\tvar m := ArrayMesh.new()\n+\tvar faces: Array = []\n+\tvar slots: Array = by_slot.keys()\n+\tslots.sort()\n+\tfor sl in slots:\n+\t\tvar V := PackedVector3Array()\n+\t\tvar N := PackedVector3Array()\n+\t\tvar UV := PackedVector2Array()\n+\t\tvar I := PackedInt32Array()\n+\t\tvar fid := PackedInt32Array()\n+\t\tvar fi := 0\n+\t\tfor pg: Array in by_slot[sl]:\n+\t\t\tvar cs: PackedInt32Array = pg[0]\n+\t\t\tvar uvs: PackedVector2Array = pg[2]\n+\t\t\tvar n := cs.size()\n+\t\t\tvar nrm := Vector3.ZERO   # (Newell's: the polygon's normal, outward)\n+\t\t\tfor q in n:\n+\t\t\t\tvar p0: Vector3 = P[cs[q]]\n+\t\t\t\tvar p1: Vector3 = P[cs[(q + 1) % n]]\n+\t\t\t\tnrm += Vector3((p0.y - p1.y) * (p0.z + p1.z), (p0.z - p1.z) * (p0.x + p1.x), (p0.x - p1.x) * (p0.y + p1.y))\n+\t\t\tnrm = nrm.normalized()\n+\t\t\tvar v0 := V.size()\n+\t\t\tfor q in n:\n+\t\t\t\tV.append(P[cs[q]])\n+\t\t\t\tN.append(nrm)\n+\t\t\t\tUV.append(uvs[q] if q < uvs.size() else Vector2.ZERO)\n+\t\t\tfor q in range(1, n - 1):   # (a fan, wound as Godot draws a face from outside: clockwise)\n+\t\t\t\tI.append_array([v0, v0 + q + 1, v0 + q])\n+\t\t\t\tfid.append(fi)\n+\t\t\tfi += 1\n+\t\tvar arr := []\n+\t\tarr.resize(Mesh.ARRAY_MAX)\n+\t\tarr[Mesh.ARRAY_VERTEX] = V\n+\t\tarr[Mesh.ARRAY_NORMAL] = N\n+\t\tarr[Mesh.ARRAY_TEX_UV] = UV\n+\t\tarr[Mesh.ARRAY_INDEX] = I\n+\t\tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)\n+\t\tm.surface_set_name(m.get_surface_count() - 1, \"slot%d\" % int(sl))\n+\t\tif mat:\n+\t\t\tm.surface_set_material(m.get_surface_count() - 1, mat)\n+\t\tfaces.append(fid)\n+\t(load(\"res://scripts/editor/mesh/edit_mesh.gd\") as GDScript).call(\"_keep_faces\", m, faces)\n+\treturn m\n+\n+\n+## Mesh object `base` with the mesh editor's edit `em` (EditMesh) written back: its faces' outlines (a face's triangles'\n+## way round), their surfaces' slots (by name \"slot<n>\"; a surface it made itself: 0); sharp edges where they were.\n+static func from_edit(em: RefCounted, base: Dictionary) -> Dictionary:\n+\tvar o := ECO.copy(base)\n+\tvar pts: PackedVector3Array = em.get(\"points\")\n+\tvar tris: PackedInt32Array = em.get(\"tris\")\n+\tvar tri_face: PackedInt32Array = em.get(\"tri_face\")\n+\tvar tri_surf: PackedInt32Array = em.get(\"tri_surf\")\n+\tvar surfs: Array = em.get(\"surfs\")\n+\tvar remap := {}   # point -> new index (only the points faces use)\n+\tvar P := PackedVector3Array()\n+\tvar F := PackedInt32Array()\n+\tvar FM := PackedInt32Array()\n+\tvar NG := PackedInt32Array()\n+\tvar NGC := PackedInt32Array()\n+\tvar NGM := PackedInt32Array()\n+\tvar done := {}\n+\tfor t in tris.size() / 3:\n+\t\tvar fc := tri_face[t] if t < tri_face.size() else -1\n+\t\tif fc >= 0 and done.has(fc):\n+\t\t\tcontinue\n+\t\tif fc >= 0:\n+\t\t\tdone[fc] = true\n+\t\tvar loop: PackedInt32Array = em.call(\"poly_loop\", t) if fc >= 0 else PackedInt32Array()\n+\t\tif loop.size() < 3:\n+\t\t\tloop = PackedInt32Array([tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]])\n+\t\tloop.reverse()   # (Godot's way round -> an ECO's)\n+\t\tvar cs := PackedInt32Array()\n+\t\tfor p in loop:\n+\t\t\tif not remap.has(p):\n+\t\t\t\tremap[p] = P.size()\n+\t\t\t\tP.append(pts[p])\n+\t\t\tcs.append(int(remap[p]))\n+\t\tvar slot := 0\n+\t\tvar si := tri_surf[t] if t < tri_surf.size() else 0\n+\t\tif si < surfs.size():\n+\t\t\tvar nm := str((surfs[si] as Object).get(\"name\"))\n+\t\t\tif nm.begins_with(\"slot\") and nm.substr(4).is_valid_int():\n+\t\t\t\tslot = int(nm.substr(4))\n+\t\tif cs.size() == 4:\n+\t\t\tF.append_array(cs)\n+\t\t\tFM.append(slot)\n+\t\telse:\n+\t\t\tNG.append_array(cs)\n+\t\t\tNGC.append(cs.size())\n+\t\t\tNGM.append(slot)\n+\t# (sharp edges kept where both ends are still there: by place)\n+\tvar sharp := {}\n+\tvar oldp: PackedVector3Array = base.get(\"p\", PackedVector3Array())\n+\tfor ek: Vector2i in (base.get(\"e\", {}) as Dictionary):\n+\t\tif ek.x < oldp.size() and ek.y < oldp.size():\n+\t\t\tsharp[[Vector3i((oldp[ek.x] * WELD).round()), Vector3i((oldp[ek.y] * WELD).round())]] = base[\"e\"][ek]\n+\tvar where := {}\n+\tfor i in P.size():\n+\t\twhere[Vector3i((P[i] * WELD).round())] = i\n+\tvar e := {}\n+\tfor k: Array in sharp:\n+\t\tif where.has(k[0]) and where.has(k[1]):\n+\t\t\te[ECO.ekey(int(where[k[0]]), int(where[k[1]]))] = sharp[k]\n+\to[\"p\"] = P\n+\tvar pf := PackedByteArray()\n+\tpf.resize(P.size())\n+\to[\"pf\"] = pf\n+\to[\"f\"] = F\n+\to[\"fm\"] = FM\n+\to.erase(\"fuv\")   # (its UVs: the mesher's own from here - the editor's moved points would stretch the old ones)\n+\to.erase(\"fa\")\n+\tif NGC.is_empty():\n+\t\to.erase(\"ng\")\n+\t\to.erase(\"ngc\")\n+\t\to.erase(\"ngm\")\n+\telse:\n+\t\to[\"ng\"] = NG\n+\t\to[\"ngc\"] = NGC\n+\t\to[\"ngm\"] = NGM\n+\to[\"e\"] = e\n+\ttagged(o)\n+\treturn o\n+\n+\n+## Object node `mi`'s mesh as a mesh object's ECO (`o`: its ECO now - {} a plain part's): the ECurve mesher's faces'\n+## material slots kept (CUSTOM0's face index), a plain mesh's one material.\n+static func convert_node(mi: MeshInstance3D, o: Dictionary) -> Dictionary:\n+\tvar fm: PackedInt32Array = o.get(\"fm\", PackedInt32Array())\n+\tvar ngm: PackedInt32Array = o.get(\"ngm\", PackedInt32Array())\n+\tvar nq := (o.get(\"f\", PackedInt32Array()) as PackedInt32Array).size() / 4\n+\tvar slot_of := func(_si: int, face: int) -> int:\n+\t\tif face < 0:\n+\t\t\treturn 0\n+\t\tif face < nq:\n+\t\t\treturn fm[face] if face < fm.size() else 0\n+\t\treturn ngm[face - nq] if face - nq < ngm.size() else 0\n+\tvar base := o if not o.is_empty() else {\"id\": str(mi.name).to_snake_case(), \"name\": str(mi.name)}\n+\treturn from_mesh(mi.mesh, base, slot_of)",
+      "added": 389,
+      "removed": 0,
+      "title": "Lines 1,389",
+      "note": "+389 -0 lines."
+     }
+    ],
+    "added": 389,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_object_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -91,7 +91,7 @@ func _kind_head\n \tvar kind := \"\"\n \tif is_instance_valid(p) and p is Node:   # (validity first: a part freed a moment ago can't even be asked its type)\n \t\tif (p as Node).has_meta(\"eco\"):\n-\t\t\tkind = \"ECURVE\"\n+\t\t\tkind = \"MESH\" if load(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\").is_mesh_node(p) else \"ECURVE\"\n \t\telif (p as Node).has_meta(\"ec_reference\") or (p as Node).has_meta(\"morpheas_part\"):\n \t\t\tkind = \"PROCEDURAL\"\n \tif lab:",
+      "added": 1,
+      "removed": 1,
+      "title": "func _kind_head",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -100,7 +100,8 @@ func _kind_head\n \t\t\tlab.text = t\n \t\t\tlab.tooltip_text = EditorIcons.tip(\"Object\" + (\" - \" + kind.to_lower() if kind != \"\" else \"\"), \"\",\n \t\t\t\t{\"PROCEDURAL\": \"A part as the asset's code makes it (a plain mesh). Tab: made an ECurve object to edit.\",\n-\t\t\t\t\"ECURVE\": \"An ECurve object - its vertices, edges and faces edited in Edit mode (Tab).\"}.get(kind, \"The selected object's name, where it is (location), how it's turned (rotation) and its size (scale).\"))\n+\t\t\t\t\"ECURVE\": \"An ECurve object - its vertices, edges and faces edited in Edit mode (Tab).\",\n+\t\t\t\t\"MESH\": \"A mesh object - its polygons edited as a mesh in Edit mode (Tab): extrude, inset, bevel, loop cut... Level subdivides it, Smooth shades it smooth.\"}.get(kind, \"The selected object's name, where it is (location), how it's turned (rotation) and its size (scale).\"))\n \tvar b := head.get_node_or_null(\"ToCode\") as Button\n \tif b == null:\n \t\tb = Button.new()",
+      "added": 2,
+      "removed": 1,
+      "title": "func _kind_head",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -117,6 +118,22 @@ func _kind_head\n \t\thead.add_child(b)\n \t\thead.move_child(b, mini(1, head.get_child_count() - 1))\n \tb.visible = ct != null and ct.has_method(\"action_ok\") and bool(ct.action_ok(\"code_sel\"))\n+\tvar bm := head.get_node_or_null(\"ToMesh\") as Button   # (Convert to mesh - the right-click menus' too)\n+\tif bm == null:\n+\t\tbm = Button.new()\n+\t\tbm.name = \"ToMesh\"\n+\t\tbm.text = \"Convert to mesh\"\n+\t\tbm.icon = EditorIcons.get_icon(\"m_to_mesh\")\n+\t\tbm.focus_mode = Control.FOCUS_NONE\n+\t\tbm.add_theme_font_size_override(\"font_size\", 14)\n+\t\tbm.tooltip_text = EditorIcons.tip(\"Convert to mesh\", \"\", \"The selected objects - a part as the code makes it, an ECurve object - made mesh objects: their polygons as they're drawn now, edited as a mesh (Tab). The same as the right-click menus' Convert to mesh; undo brings them back.\")\n+\t\tbm.pressed.connect(func():\n+\t\t\tvar c := _ct()\n+\t\t\tif c:\n+\t\t\t\tc.to_mesh())\n+\t\thead.add_child(bm)\n+\t\thead.move_child(bm, mini(b.get_index() + 1, head.get_child_count() - 1))\n+\tbm.visible = ct != null and ct.has_method(\"action_ok\") and bool(ct.action_ok(\"mesh_sel\"))\n \n \n ## The buttons as the selected objects are (lit: the view they all have; none lit - a mix, or nothing picked).",
+      "added": 16,
+      "removed": 0,
+      "title": "func _kind_head",
+      "note": "+16 -0 lines."
+     }
+    ],
+    "added": 19,
+    "removed": 2
+   },
+   {
+    "path": "scripts/ui/toolbar.gd",
+    "kind": "modified",
+    "explanation": "Changed: The toolbar lights the slot you pressed for the rifle.",
+    "hunks": [
+     {
+      "diff": "@@ -126,6 +126,8 @@ func press\n \t\tslot_pressed.emit(i)\n \t\treturn\n \tvar said := ToolbarUse.use(cos, data, str(slot[\"id\"]), foot)\n+\tif foot and _is_rifle(str(slot[\"id\"])):\n+\t\tset_meta(\"rifle_slot\", i)   # (the weapon in hand lit on the slot you picked it from - it can be on two)\n \tvar hud: Variant = cos.get(\"hud\")\n \tif said != \"\" and hud is Node and hud.has_method(\"flash\"):\n \t\thud.flash(said)",
+      "added": 2,
+      "removed": 0,
+      "title": "func press",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -301,13 +303,35 @@ func _lit\n \t\t\"gear\", \"ship_gear\":\n \t\t\tvar on := Inventory.toolbar_equipped(data, slot[\"id\"], foot)\n \t\t\tif on and foot and Gear.slot_of(str(slot[\"id\"])) == \"weapon\":   # (the weapon worn: lit while it's in hand - one lit slot)\n-\t\t\t\treturn ToolbarUse.held(_cosmos()) == Inventory.TOOL_RIFLE\n+\t\t\t\tif ToolbarUse.held(_cosmos()) != Inventory.TOOL_RIFLE:\n+\t\t\t\t\treturn false\n+\t\t\t\tvar rs := _rifle_slot()\n+\t\t\t\treturn rs < 0 or str(slot_at(rs)[\"id\"]) == str(slot[\"id\"])\n \t\t\treturn on\n-\t\t\"tool\":   # (the tool in the automaton's hands; the weapon out: lit here only if the worn weapon has no slot of its own)\n+\t\t\"tool\":   # (the tool in the automaton's hands; the weapon out: lit on the slot it was picked from, else here only if the worn weapon has no slot of its own)\n \t\t\tif not foot or ToolbarUse.held(_cosmos()) != slot[\"id\"]:\n \t\t\t\treturn false\n-\t\t\treturn slot[\"id\"] != Inventory.TOOL_RIFLE or not bar().has(str(data.loadout.get(\"weapon\", \"\")))\n+\t\t\tif slot[\"id\"] != Inventory.TOOL_RIFLE:\n+\t\t\t\treturn true\n+\t\t\tvar rs := _rifle_slot()\n+\t\t\tif rs >= 0:\n+\t\t\t\treturn str(slot_at(rs)[\"id\"]) == Inventory.TOOL_RIFLE\n+\t\t\treturn not bar().has(str(data.loadout.get(\"weapon\", \"\")))\n \treturn false\n+\n+\n+## The weapon in hand's slots: \"tool:rifle\" and the worn weapon's own.\n+func _is_rifle(id: String) -> bool:\n+\treturn id == Inventory.TOOL_RIFLE or data.get(\"loadout\") is Dictionary and id != \"\" and id == str(data.loadout.get(\"weapon\", \"\"))\n+\n+\n+## The slot the weapon in hand was last picked from (-1: none, or it's not there any more).\n+func _rifle_slot() -> int:\n+\tvar i := int(get_meta(\"rifle_slot\", -1))\n+\tif i < 0 or i >= bar().size():\n+\t\treturn -1\n+\tvar s := slot_at(i)\n+\treturn i if not s.is_empty() and _is_rifle(str(s[\"id\"])) else -1\n \n \n ## The picture a slot shows: the weapon out (\"tool:rifle\") as the weapon worn - what you'll fire; the rest their own.",
+      "added": 25,
+      "removed": 3,
+      "title": "func _lit",
+      "note": "+25 -3 lines."
+     }
+    ],
+    "added": 27,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/ecurve/ec_mesher.gd",
+    "kind": "modified",
+    "explanation": "Changed: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -48,6 +48,12 @@ static func mesh_object\n \tif int(o.get(\"mirror\", 0)) != 0:\n \t\too = mirrored(o)\n \tvar level := clampi(int(opts.get(\"level\", oo.get(\"level\", 2))), 0, LEVEL_MAX)\n+\tif \"mesh\" in PackedStringArray(o.get(\"tags\", PackedStringArray())):   # (a mesh object - Morpheas's morpheas_mesh_obj.gd)\n+\t\tif not bool(o.get(\"smooth\", false)):\n+\t\t\too = _flat(oo)   # (Smooth off: flat shaded, every face its own normal; its level a plain grid on each)\n+\t\telif level > 0:\n+\t\t\too = (load(\"res://scripts/world/ecurve/ec_subd.gd\") as GDScript).call(\"catmull_clark\", oo, level)   # (Smooth on: its level Catmull-Clark's)\n+\t\t\tlevel = 0\n \tvar n := 1 << level\n \tvar src := oo   # (the cage the edges' curves are read from: the n-gons' own)\n \tvar pre := {}    # (edges already sampled: the n-gons' half sides and spokes)",
+      "added": 6,
+      "removed": 0,
+      "title": "static func mesh_object",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -1135,6 +1141,29 @@ static func mesh_model\n \n \n ## The options mesh_object gets for object `o` in a layer (its place in the layer).\n+## `o` (a copy) with every side of every face a sharp edge: no normal averaged across any.\n+static func _flat(o: Dictionary) -> Dictionary:\n+\tvar c := ECO.copy(o)\n+\tvar e: Dictionary = c[\"e\"]\n+\tvar F: PackedInt32Array = c.get(\"f\", PackedInt32Array())\n+\tvar rings: Array = []\n+\tfor q in F.size() / 4:\n+\t\trings.append(F.slice(q * 4, q * 4 + 4))\n+\tvar NG: PackedInt32Array = c.get(\"ng\", PackedInt32Array())\n+\tvar NGC: PackedInt32Array = c.get(\"ngc\", PackedInt32Array())\n+\tvar s := 0\n+\tfor n in NGC:\n+\t\trings.append(NG.slice(s, s + n))\n+\t\ts += n\n+\tfor r: PackedInt32Array in rings:\n+\t\tfor i in r.size():\n+\t\t\tvar k := ECO.ekey(r[i], r[(i + 1) % r.size()])\n+\t\t\tvar was: Dictionary = e.get(k, {\"k\": ECO.LINE, \"c\": PackedVector3Array(), \"s\": 0})\n+\t\t\te[k] = {\"k\": int(was.get(\"k\", 0)), \"c\": was.get(\"c\", PackedVector3Array()), \"s\": int(was.get(\"s\", 0)) | ECO.SHARP}\n+\tc[\"e\"] = e\n+\treturn c\n+\n+\n static func object_opts(o: Dictionary, opts := {}) -> Dictionary:\n \tvar oo := {\"xf\": o.get(\"xf\", Transform3D())}\n \tif o.has(\"split_material\"):   # (an object's own word: false - its normals smooth across its paint, a ship's skin)",
+      "added": 23,
+      "removed": 0,
+      "title": "static func mesh_model",
+      "note": "+23 -0 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_subd.gd",
+    "kind": "new",
+    "explanation": "New: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,175 @@ \n+extends RefCounted\n+## Catmull-Clark subdivision of a mesh object's polygons (Morpheas's mesh objects - morpheas_mesh_obj.gd: an ECO tagged\n+## \"mesh\", its cage a plain polygon mesh; the mesher subdivides it here when Smooth is on, `level` times - Blender's\n+## Subdivision Surface): each face split into quads round its middle, every point moved to the smooth surface's place.\n+## Sharp edges (and open rims) are creases: their new points on the line, a point on two of them slides along them, on\n+## more stays a corner. Faces keep their material slot; quads and n-gons in, quads out. Any thread. No class name:\n+## `const SUBD := preload(\"res://scripts/world/ecurve/ec_subd.gd\")`.\n+\n+const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n+\n+\n+## `o` subdivided `levels` times (a copy: level 0, n-gons gone, every face a quad).\n+static func catmull_clark(o: Dictionary, levels: int) -> Dictionary:\n+\tvar P: PackedVector3Array = o.get(\"p\", PackedVector3Array())\n+\tvar faces: Array = []   # PackedInt32Array corners\n+\tvar slots := PackedInt32Array()\n+\tvar F: PackedInt32Array = o.get(\"f\", PackedInt32Array())\n+\tvar FM: PackedInt32Array = o.get(\"fm\", PackedInt32Array())\n+\tfor q in F.size() / 4:\n+\t\tfaces.append(F.slice(q * 4, q * 4 + 4))\n+\t\tslots.append(FM[q] if q < FM.size() else 0)\n+\tvar NG: PackedInt32Array = o.get(\"ng\", PackedInt32Array())\n+\tvar NGC: PackedInt32Array = o.get(\"ngc\", PackedInt32Array())\n+\tvar NGM: PackedInt32Array = o.get(\"ngm\", PackedInt32Array())\n+\tvar s := 0\n+\tfor i in NGC.size():\n+\t\tfaces.append(NG.slice(s, s + NGC[i]))\n+\t\tslots.append(NGM[i] if i < NGM.size() else 0)\n+\t\ts += NGC[i]\n+\tvar sharp := {}\n+\tfor k: Vector2i in (o.get(\"e\", {}) as Dictionary):\n+\t\tif int((o[\"e\"][k] as Dictionary).get(\"s\", 0)) & ECO.SHARP:\n+\t\t\tsharp[k] = true\n+\tfor _l in levels:\n+\t\tvar r := _step(P, faces, slots, sharp)\n+\t\tP = r[0]\n+\t\tfaces = r[1]\n+\t\tslots = r[2]\n+\t\tsharp = r[3]\n+\tvar out := ECO.copy(o)\n+\tout[\"p\"] = P\n+\tvar pf := PackedByteArray()\n+\tpf.resize(P.size())\n+\tout[\"pf\"] = pf\n+\tvar nf := PackedInt32Array()\n+\tfor c: PackedInt32Array in faces:\n+\t\tnf.append_array(c)\n+\tout[\"f\"] = nf\n+\tout[\"fm\"] = slots\n+\tout.erase(\"ng\")\n+\tout.erase(\"ngc\")\n+\tout.erase(\"ngm\")\n+\tout.erase(\"fuv\")\n+\tout.erase(\"fa\")\n+\tvar e := {}\n+\tfor k: Vector2i in sharp:\n+\t\te[k] = {\"k\": ECO.LINE, \"c\": PackedVector3Array(), \"s\": ECO.SHARP}\n+\tout[\"e\"] = e\n+\tout[\"level\"] = 0\n+\treturn out\n+\n+\n+## One step: [points, faces (quads), their slots, sharp edges].\n+static func _step(P: PackedVector3Array, faces: Array, slots: PackedInt32Array, sharp: Dictionary) -> Array:\n+\tvar np := P.size()\n+\tvar nf := faces.size()\n+\t# face points\n+\tvar fp := PackedVector3Array()\n+\tfp.resize(nf)\n+\tfor f in nf:\n+\t\tvar c: PackedInt32Array = faces[f]\n+\t\tvar sum := Vector3.ZERO\n+\t\tfor v in c:\n+\t\t\tsum += P[v]\n+\t\tfp[f] = sum / c.size()\n+\t# edges: key -> index; their faces\n+\tvar eidx := {}\n+\tvar ekeys: Array = []\n+\tvar efaces: Array = []\n+\tfor f in nf:\n+\t\tvar c: PackedInt32Array = faces[f]\n+\t\tfor i in c.size():\n+\t\t\tvar k := ECO.ekey(c[i], c[(i + 1) % c.size()])\n+\t\t\tvar ei: int = eidx.get(k, -1)\n+\t\t\tif ei < 0:\n+\t\t\t\tei = ekeys.size()\n+\t\t\t\teidx[k] = ei\n+\t\t\t\tekeys.append(k)\n+\t\t\t\tefaces.append([])\n+\t\t\t(efaces[ei] as Array).append(f)\n+\tvar ne := ekeys.size()\n+\tvar crease := PackedByteArray()\n+\tcrease.resize(ne)\n+\tvar ep := PackedVector3Array()\n+\tep.resize(ne)\n+\tfor ei in ne:\n+\t\tvar k: Vector2i = ekeys[ei]\n+\t\tvar fs: Array = efaces[ei]\n+\t\tvar mid := (P[k.x] + P[k.y]) * 0.5\n+\t\tif fs.size() != 2 or sharp.has(k):\n+\t\t\tcrease[ei] = 1\n+\t\t\tep[ei] = mid\n+\t\telse:\n+\t\t\tep[ei] = (P[k.x] + P[k.y] + fp[fs[0]] + fp[fs[1]]) * 0.25\n+\t# per point: its faces, its edges\n+\tvar vf: Array = []\n+\tvar ve: Array = []\n+\tvf.resize(np)\n+\tve.resize(np)\n+\tfor v in np:\n+\t\tvf[v] = []\n+\t\tve[v] = []\n+\tfor f in nf:\n+\t\tfor v in (faces[f] as PackedInt32Array):\n+\t\t\t(vf[v] as Array).append(f)\n+\tfor ei in ne:\n+\t\tvar k: Vector2i = ekeys[ei]\n+\t\t(ve[k.x] as Array).append(ei)\n+\t\t(ve[k.y] as Array).append(ei)\n+\tvar vp := PackedVector3Array()\n+\tvp.resize(np)\n+\tfor v in np:\n+\t\tvar es: Array = ve[v]\n+\t\tvar n := es.size()\n+\t\tif n == 0:\n+\t\t\tvp[v] = P[v]\n+\t\t\tcontinue\n+\t\tvar cr: Array = []\n+\t\tfor ei: int in es:\n+\t\t\tif crease[ei]:\n+\t\t\t\tcr.append(ei)\n+\t\tif cr.size() > 2:\n+\t\t\tvp[v] = P[v]   # (a corner)\n+\t\telif cr.size() == 2:\n+\t\t\tvar a: Vector2i = ekeys[cr[0]]\n+\t\t\tvar b: Vector2i = ekeys[cr[1]]\n+\t\t\tvar pa := P[a.y if a.x == v else a.x]\n+\t\t\tvar pb := P[b.y if b.x == v else b.x]\n+\t\t\tvp[v] = (P[v] * 6.0 + pa + pb) / 8.0\n+\t\telse:\n+\t\t\tvar fs: Array = vf[v]\n+\t\t\tvar favg := Vector3.ZERO\n+\t\t\tfor f in fs:\n+\t\t\t\tfavg += fp[f]\n+\t\t\tfavg /= maxi(fs.size(), 1)\n+\t\t\tvar ravg := Vector3.ZERO\n+\t\t\tfor ei in es:\n+\t\t\t\tvar k: Vector2i = ekeys[ei]\n+\t\t\t\travg += (P[k.x] + P[k.y]) * 0.5\n+\t\t\travg /= n\n+\t\t\tvp[v] = (favg + ravg * 2.0 + P[v] * (n - 3)) / n\n+\t# new points: the old ones moved, then the edges', then the faces'\n+\tvar out := PackedVector3Array()\n+\tout.append_array(vp)\n+\tout.append_array(ep)\n+\tout.append_array(fp)\n+\tvar nfaces: Array = []\n+\tvar nslots := PackedInt32Array()\n+\tvar nsharp := {}\n+\tfor f in nf:\n+\t\tvar c: PackedInt32Array = faces[f]\n+\t\tvar m := c.size()\n+\t\tvar fi := np + ne + f\n+\t\tfor i in m:\n+\t\t\tvar v := c[i]\n+\t\t\tvar e_next: int = np + int(eidx[ECO.ekey(v, c[(i + 1) % m])])\n+\t\t\tvar e_prev: int = np + int(eidx[ECO.ekey(c[(i - 1 + m) % m], v)])\n+\t\t\tnfaces.append(PackedInt32Array([v, e_next, fi, e_prev]))\n+\t\t\tnslots.append(slots[f] if f < slots.size() else 0)\n+\tfor ei in ne:\n+\t\tif crease[ei] and sharp.has(ekeys[ei]):\n+\t\t\tvar k: Vector2i = ekeys[ei]\n+\t\t\tnsharp[ECO.ekey(k.x, np + ei)] = true\n+\t\t\tnsharp[ECO.ekey(np + ei, k.y)] = true\n+\treturn [out, nfaces, nslots, nsharp]",
+      "added": 175,
+      "removed": 0,
+      "title": "Lines 1,175",
+      "note": "+175 -0 lines."
+     }
+    ],
+    "added": 175,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/space/cosmos_planet.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants no longer blink in and out as you move.",
+    "hunks": [
+     {
+      "diff": "@@ -1031,6 +1031,7 @@ ## pick, the same as the gathering's: nothing pops when the \n const NF_STEP := [4.0, 24.0]    # m: gathered again after the camera's moved this far - the near and mid levels, the far and low ones\n const NF_CAST_M := 50.0         # m: the plants casting shadows (near and mid levels: solid ones)\n const NF_SECTORS := 8           # (each group split by its bearing from the camera: the ones behind it culled)\n+const NF_BUDGET_US := 700       # (a frame's main-thread time for a gathering's buffers at least: in within a few frames)\n var _nf: Node3D\n var _nf_mmi := {}               # group key -> MultiMeshInstance3D\n var _nf_groups: Array = []      # [key, species, mesh, lo x, hi x, cast, near only, far only, tier]",
+      "added": 1,
+      "removed": 0,
+      "title": "## pick, the same as the gathering's: nothing pops when the",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1068,8 +1069,40 @@ func _nf_setup\n \t\t\t\t_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, false, false, false, tier])\n \n \n+## The near field's eye (a meta: live state on a live planet) - the planet-local point the\n+## stands' levels are picked from (flora.gdshaderinc nf_eye): where the last near gathering\n+## was, moved there once all its groups are in. The groups hold their plants for it (and\n+## where the camera can get to before the next is in: the margins), so every plant is in\n+## the group drawing it whatever the gathering's lag - the camera's own distance picked\n+## them before, and a plant whose level changed before its new group was in was in none: it\n+## blinked out (bushes and trees, walking or running). Also the camera's speed (fast to\n+## rise, slow to fall) and how long a gathering takes to be in (s).\n+func _nf_eye_state() -> Dictionary:\n+\tif not has_meta(\"nf_eye\"):\n+\t\tset_meta(\"nf_eye\", {\"eye\": Vector3.INF, \"next\": Vector3.INF, \"speed\": 0.0, \"lat\": 0.35, \"t0\": 0,\n+\t\t\t\"cam\": Vector3.INF, \"t\": 0})\n+\treturn get_meta(\"nf_eye\")\n+\n+\n+## (Each frame) The eye to the shader, in the world (the planet turns and the origin moves).\n+func _nf_eye_send() -> void:\n+\tif _leaf_mat == null or not has_meta(\"nf_eye\"):\n+\t\treturn\n+\tvar eye: Vector3 = (get_meta(\"nf_eye\") as Dictionary)[\"eye\"]\n+\tif eye.x < INF:\n+\t\t_leaf_mat.set_shader_parameter(\"nf_eye\", to_global(eye))\n+\n+\n ## (Each LOD visit) Gather the near field again if the camera's moved or the patches changed.\n func _nf_check(cam: Vector3) -> void:\n+\tvar es := _nf_eye_state()\n+\tvar now_s := Time.get_ticks_msec()\n+\tvar last: Vector3 = es[\"cam\"]\n+\tvar dts := (now_s - int(es[\"t\"])) / 1000.0\n+\tif last.x < INF and dts > 0.0:   # (the camera's speed: a run's start counted at once, a stop let go over a second or two)\n+\t\tes[\"speed\"] = maxf(minf(cam.distance_to(last) / maxf(dts, 0.016), 300.0), float(es[\"speed\"]) * exp(-dts / 1.5))   # (a jump - set down, boarded: not a speed)\n+\tes[\"cam\"] = cam\n+\tes[\"t\"] = now_s\n \tif not flora_ready or _flora_lods.is_empty() or _nf_task != -1 or _nf_busy:\n \t\treturn\n \tvar dt: float = Settings.detail",
+      "added": 32,
+      "removed": 0,
+      "title": "func _nf_setup",
+      "note": "+32 -0 lines."
+     },
+     {
+      "diff": "@@ -1084,14 +1117,19 @@ func _nf_check\n \tvar now := Time.get_ticks_msec()\n \tvar due: Array = [false, false]\n \tvar margin: Array = [0.0, 0.0]\n+\tvar eye: Vector3 = es[\"eye\"]\n+\tvar lag := cam.distance_to(eye) if eye.x < INF else 0.0\n \tfor t in 2:\n \t\tvar moved: float = cam.distance_to(_nf_at[t])\n \t\t# (the far tier's gathering is the bulk: for the patches changing, at most every 0.4 s)\n \t\tdue[t] = moved >= float(NF_STEP[t]) or bool(_nf_dirt[t]) and (t == 0 or now - int(_nf_t[t]) > 400)\n \t\tif not due[t]:\n \t\t\tcontinue\n-\t\tvar speed: float = moved / maxf((now - int(_nf_t[t])) / 1000.0, 0.05) if (_nf_at[t] as Vector3).x < INF else 0.0\n-\t\tmargin[t] = clampf(float(NF_STEP[t]) + speed * 0.35, float(NF_STEP[t]), 250.0)   # (fast: a wider margin - it moves further before the next)\n+\t\t# (the plants a group can be asked for until the next gathering is in: their levels picked from the\n+\t\t# eye (_nf_eye_state) - where the last near gathering was till this one's in, then here: as far as\n+\t\t# the eye is from here; the far tier's till its next is in - the eye moving on meanwhile: as far as\n+\t\t# the camera goes at its speed in a gathering's time too)\n+\t\tmargin[t] = float(NF_STEP[t]) + lag + (minf(float(es[\"speed\"]) * float(es[\"lat\"]) * 1.5, 60.0) if t == 1 else 0.0)\n \t\t_nf_t[t] = now\n \t\t_nf_at[t] = cam\n \t\t_nf_dirt[t] = false",
+      "added": 7,
+      "removed": 2,
+      "title": "func _nf_check",
+      "note": "+7 -2 lines."
+     },
+     {
+      "diff": "@@ -1116,6 +1154,8 @@ func _nf_check\n \t\telse:\n \t\t\tstack.append_array(q.kids)\n \t_nf_tiers = due\n+\tes[\"t0\"] = now\n+\tes[\"next\"] = cam if due[0] else Vector3.INF\n \t_nf_task = WorkerThreadPool.add_task(_nf_build.bind(snap, cam, margin, due, _nf_detail), true, \"planet plants near\")\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "func _nf_check",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -1196,9 +1236,11 @@ func _nf_build\n \t_nf_res = res\n \n \n-## (Each frame) The gathered field in: each group's MultiMesh given its plants - as\n-## many as the frame's budget allows, the rest the next frames (a group's buffer\n-## swapped whole: a plant in two groups for a frame at most).\n+## (Each frame) The gathered field in: each group's plants sent to a hidden twin of its\n+## MultiMesh - as many as the frame's budget allows, the rest the next frames - and once\n+## all are in, every twin shown in its place in one frame (meta \"nf_back\": key -> the hidden\n+## twin). Sent straight to the shown ones over a few frames, a plant moving to another group\n+## (its sector, the shadow casters' 50 m) was in neither between the two: it blinked.\n func _nf_collect() -> void:\n \tif _nf_task != -1 and WorkerThreadPool.is_task_completed(_nf_task):\n \t\tWorkerThreadPool.wait_for_task_completion(_nf_task)",
+      "added": 5,
+      "removed": 3,
+      "title": "func _nf_build",
+      "note": "+5 -3 lines."
+     },
+     {
+      "diff": "@@ -1213,9 +1255,19 @@ func _nf_collect\n \t\t_nf = Node3D.new()\n \t\t_nf.name = \"PlantsNear\"\n \t\tadd_child(_nf)\n+\tif not has_meta(\"nf_back\"):\n+\t\tset_meta(\"nf_back\", {})\n+\t\tset_meta(\"nf_flip\", [])\n+\tvar back: Dictionary = get_meta(\"nf_back\")\n+\tvar flip: Array = get_meta(\"nf_flip\")   # [key, shown] - the groups changed by this gathering\n \tvar total := _nf_groups.size() * NF_SECTORS\n+\t# (its own share of the frame, whatever the ground's meshes took of theirs - and only the buffers\n+\t# sent counted: with the ground's budget spent it went on one of its few hundred groups a frame,\n+\t# most of them empty - a gathering seconds in, the plants meanwhile drawn by none: they blinked)\n+\tvar until := maxi(deadline_us, Time.get_ticks_usec() + NF_BUDGET_US)\n+\tvar sent := 0\n \twhile _nf_i < total:\n-\t\tif Time.get_ticks_usec() > deadline_us and _nf_i > 0:\n+\t\tif sent > 0 and Time.get_ticks_usec() > until:\n \t\t\treturn\n \t\tvar key := _nf_i\n \t\t_nf_i += 1",
+      "added": 11,
+      "removed": 1,
+      "title": "func _nf_collect",
+      "note": "+11 -1 lines."
+     },
+     {
+      "diff": "@@ -1225,34 +1277,61 @@ func _nf_collect\n \t\tvar e: Array = _nf_apply.get(key, [])\n \t\tvar mmi: MultiMeshInstance3D = _nf_mmi.get(key)\n \t\tif e.is_empty():\n-\t\t\tif mmi:\n-\t\t\t\tmmi.visible = false\n+\t\t\tif mmi and mmi.visible:\n+\t\t\t\tflip.append([key, false])\n \t\t\t_nf_hash.erase(key)\n \t\t\tcontinue\n \t\tif mmi and mmi.visible and int(_nf_hash.get(key, 0)) == int(e[2]):\n \t\t\tcontinue   # (the same plants: nothing sent)\n \t\t_nf_hash[key] = e[2]\n \t\tvar buf: PackedFloat32Array = e[0]\n-\t\tif mmi == null:\n+\t\tvar tw: MultiMeshInstance3D = back.get(key)\n+\t\tif tw == null or not is_instance_valid(tw):\n \t\t\tvar mm := MultiMesh.new()\n \t\t\tmm.transform_format = MultiMesh.TRANSFORM_3D\n \t\t\tmm.use_custom_data = true\n \t\t\tMMC.prep(mm)\n \t\t\tmm.mesh = g[2]\n-\t\t\tmmi = MultiMeshInstance3D.new()\n-\t\t\tmmi.multimesh = mm\n-\t\t\tmmi.material_override = _leaf_mat\n-\t\t\tmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(g[5]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n-\t\t\t_nf.add_child(mmi)\n-\t\t\t_nf_mmi[key] = mmi\n-\t\tvar m := mmi.multimesh\n+\t\t\ttw = MultiMeshInstance3D.new()\n+\t\t\ttw.multimesh = mm\n+\t\t\ttw.material_override = _leaf_mat\n+\t\t\ttw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(g[5]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n+\t\t\ttw.visible = false\n+\t\t\t_nf.add_child(tw)\n+\t\t\tback[key] = tw\n+\t\tvar m := tw.multimesh\n \t\tif m.instance_count != buf.size() / 16:\n \t\t\tm.instance_count = buf.size() / 16\n \t\tm.buffer = MMC.buffer(buf)\n \t\tm.custom_aabb = e[1]\n-\t\tmmi.visible = true\n+\t\tflip.append([key, true])\n+\t\tsent += 1\n+\tfor f: Array in flip:   # (all in: shown together)\n+\t\tvar key: int = f[0]\n+\t\tvar front: MultiMeshInstance3D = _nf_mmi.get(key)\n+\t\tif f[1]:\n+\t\t\tvar tw: MultiMeshInstance3D = back[key]\n+\t\t\ttw.visible = true\n+\t\t\t_nf_mmi[key] = tw\n+\t\t\tif front:\n+\t\t\t\tfront.visible = false\n+\t\t\t\tback[key] = front\n+\t\t\telse:\n+\t\t\t\tback.erase(key)\n+\t\telif front:\n+\t\t\tfront.visible = false\n+\tflip.clear()\n \t_nf_busy = false\n \t_nf_apply = {}\n+\tvar es := _nf_eye_state()   # (all its groups in: the eye moves to where it was gathered)\n+\tvar meas := (Time.get_ticks_msec() - int(es[\"t0\"])) / 1000.0\n+\tes[\"lat\"] = clampf(maxf(meas, lerpf(float(es[\"lat\"]), meas, 0.3)), 0.1, 3.0)\n+\tvar nx: Vector3 = es[\"next\"]\n+\tif nx.x < INF:\n+\t\tes[\"eye\"] = nx\n+\t\tes[\"next\"] = Vector3.INF\n+\t\t_leaf_mat.set_shader_parameter(\"nf_eye_on\", true)\n+\t\t_nf_eye_send()\n \n \n ## Called by Cosmos a few times a second: the camera's planet-local position.",
+      "added": 38,
+      "removed": 11,
+      "title": "func _nf_collect",
+      "note": "+38 -11 lines."
+     },
+     {
+      "diff": "@@ -1443,7 +1522,9 @@ func _collect\n \t\t\tvar solid: bool = float(flora[k][\"solid\"]) > 0.0\n \t\t\tfmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if solid and p.level >= max_level else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (shadows: the near trees')\n \t\t\t# (draw distances: the small plants only near - their patches' draw calls go)\n-\t\t\tfmi.visibility_range_end = float(flora[k].get(\"range\", 0.0))   # (each species' own: CosmosFlora - grass and flowers fade out before it)\n+\t\t\t# (Godot measures it to the MultiMesh's centre - the patch's middle: as far again as its plants\n+\t\t\t# reach from there, or the near side's flowers were cut while still in sight, a patch at a time)\n+\t\t\tfmi.visibility_range_end = float(flora[k].get(\"range\", 0.0)) + maxf(p.rad, 0.0)   # (each species' own: CosmosFlora - grass and flowers fade out before it)\n \t\t\tmi.add_child(fmi)\n \t\tp.flora_buf = {}\n \t\tif p.again:",
+      "added": 3,
+      "removed": 1,
+      "title": "func _collect",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -1453,6 +1534,7 @@ func _collect\n \t\t\t_want_stands(p)\n \t_stands_collect()\n \t_nf_collect()\n+\t_nf_eye_send()\n \n \n func _visit(p: Patch) -> void:",
+      "added": 1,
+      "removed": 0,
+      "title": "func _collect",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 100,
+    "removed": 18
+   },
+   {
+    "path": "shaders/world/flora.gdshaderinc",
+    "kind": "modified",
+    "explanation": "Changed: Plants no longer blink in and out as you move.",
+    "hunks": [
+     {
+      "diff": "@@ -76,6 +76,12 @@ \n // The Detail setting (Settings.detail: the error allowed on screen, px): the\n // distances divided by it - CosmosPlanet sets it, as FloraLods.detail.\n uniform float lod_detail = 1.0;\n+// The near field's eye (CosmosPlanet._nf_eye_state, in the world): a stand's level is picked\n+// from there, not from the camera - where its plants were last handed to their meshes, so the\n+// mesh it picks always has it (from the camera, a plant whose level changed before the camera's\n+// new gathering was in was drawn by none: it blinked). Its parts still come and go by the camera.\n+uniform vec3 nf_eye = vec3(0.0);\n+uniform bool nf_eye_on = false;\n float level_of(float x) {\n \tfor (int k = 8; k > 0; k--) {\n \t\tif (x >= LK[k]) {",
+      "added": 6,
+      "removed": 0,
+      "title": "Lines 76,12",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -237,7 +243,7 @@ \n \t\tfloat lo = floor(q / 16.0 + 0.01);\n \t\tfloat hi = q - lo * 16.0;\n \t\tfloat x = dist * lod_detail / max(ic.x, 0.05);\n-\t\tfloat lv = level_of(x);\n+\t\tfloat lv = level_of(nf_eye_on ? distance(at, nf_eye) * lod_detail / max(ic.x, 0.05) : x);\n \t\tfloat fade = 1.0 - smoothstep(ic.y * 0.8, ic.y, dist);\n \t\tgone = lv < lo || lv > hi || fade <= 0.0;\n \t\tshrink = fade;",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 243,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_cosmos.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants no longer blink in and out as you move; The toolbar lights the slot you pressed for the rifle.",
+    "hunks": [
+     {
+      "diff": "@@ -532,6 +532,86 @@ func test_plants_grow_on_the_ground\n \t# The same design every time (seeded).\n \tvar again := CosmosFlora.design(pl.shape, int(pl.rec[\"seed\"]), str(pl.rec[\"type\"]))\n \tcheck_eq(again.size(), pl.flora.size(), \"the same species on a second look\")\n+\tc.queue_free()\n+\tawait _frames(2)\n+\n+\n+## Running through the plants: no tree or bush blinks out - one drawn (in the near field's\n+## group for the level its eye picks: CosmosPlanet._nf_eye_state - the shader's pick) is still\n+## drawn a moment later while it's well in reach; the meadows' flowers drawn as far as they\n+## reach from their patch's nearest side.\n+func test_plants_never_blink_while_moving() -> void:\n+\tvar c := await _cosmos()\n+\tvar w := _on_foot(c)\n+\tvar pl := w.planet\n+\tvar t0 := Time.get_ticks_msec()\n+\twhile (not pl.flora_ready or pl.deepest() < pl.max_level or not pl.has_meta(\"nf_eye\")\n+\t\t\tor ((pl.get_meta(\"nf_eye\") as Dictionary)[\"eye\"] as Vector3).x == INF) and Time.get_ticks_msec() - t0 < patience(25000):\n+\t\tawait tree.process_frame\n+\tif pl._flora_lods.all(func(l): return l.is_empty()):\n+\t\tcheck(true, \"(no trees or bushes on this world)\")\n+\t\tc.queue_free()\n+\t\tawait _frames(2)\n+\t\treturn\n+\tvar cut := 0\n+\tfor mi in pl.get_children():\n+\t\tfor fm in mi.get_children():\n+\t\t\tif fm is MultiMeshInstance3D and fm.material_override == pl._flora_mat and fm.visibility_range_end > 0.0:\n+\t\t\t\tvar k := pl._flora_meshes.find((fm as MultiMeshInstance3D).multimesh.mesh)\n+\t\t\t\tif k >= 0 and fm.visibility_range_end < float(pl.flora[k].get(\"range\", 0.0)) + 1.0:\n+\t\t\t\t\tcut += 1\n+\tcheck_eq(cut, 0, \"the grass and flowers drawn beyond their reach from their patch's middle\")\n+\tw.drive = {\"move\": Vector2(0.0, 1.0), \"run\": true}\n+\tvar drawn := {}   # (the plants drawn at the last look: species, direction)\n+\tvar blinks := 0\n+\tvar checked := 0\n+\tfor step in 30:\n+\t\tawait _frames(5)\n+\t\tvar eye: Vector3 = (pl.get_meta(\"nf_eye\") as Dictionary)[\"eye\"]\n+\t\tvar have := {}\n+\t\tfor key in pl._nf_mmi:\n+\t\t\tvar mmi: MultiMeshInstance3D = pl._nf_mmi[key]\n+\t\t\tif not mmi.visible:\n+\t\t\t\tcontinue\n+\t\t\tvar buf := mmi.multimesh.buffer\n+\t\t\tfor i in range(0, mmi.multimesh.instance_count * 16, 16):\n+\t\t\t\tvar dn := Vector3(buf[i + 3], buf[i + 7], buf[i + 11]).normalized() * 20000.0\n+\t\t\t\thave[Vector4i(key / CosmosPlanet.NF_SECTORS, roundi(dn.x), roundi(dn.y), roundi(dn.z))] = true\n+\t\tvar cam := pl.to_local(c.cam.global_position)\n+\t\tvar now := {}\n+\t\tvar st: Array = pl._roots.duplicate()\n+\t\twhile not st.is_empty():\n+\t\t\tvar q = st.pop_back()\n+\t\t\tif q.centre.distance_to(cam) > 300.0 + q.size:\n+\t\t\t\tcontinue\n+\t\t\tif not q.shown:\n+\t\t\t\tst.append_array(q.kids)\n+\t\t\t\tcontinue\n+\t\t\tfor k in q.stand_bufs:\n+\t\t\t\tif not k is int:\n+\t\t\t\t\tcontinue\n+\t\t\t\tvar b: PackedFloat32Array = q.stand_bufs[k][0]\n+\t\t\t\tfor i in range(0, b.size(), 16):\n+\t\t\t\t\tvar p: Vector3 = Vector3(b[i + 3], b[i + 7], b[i + 11]) + q.centre\n+\t\t\t\t\tif p.distance_to(cam) > b[i + 13] * 0.75:\n+\t\t\t\t\t\tcontinue\n+\t\t\t\t\tvar x: float = p.distance_to(eye) * Settings.detail / maxf(b[i + 12], 0.05)\n+\t\t\t\t\tif x >= FloraLods.LOD_K[FloraLods.IMP] - 0.5:\n+\t\t\t\t\t\tcontinue   # (an impostor: its patch's)\n+\t\t\t\t\tvar pn := p.normalized() * 20000.0\n+\t\t\t\t\tvar id := Vector4i(k, roundi(pn.x), roundi(pn.y), roundi(pn.z))\n+\t\t\t\t\tfor g: Array in pl._nf_groups:   # (a solid species' band twice: the near ones casting shadows, the rest not)\n+\t\t\t\t\t\tif int(g[1]) == k and x >= float(g[3]) and x < float(g[4]) and have.has(Vector4i(g[0], id.y, id.z, id.w)):\n+\t\t\t\t\t\t\tnow[id] = true\n+\t\t\t\t\t\t\tbreak\n+\t\t\t\t\tif drawn.has(id):\n+\t\t\t\t\t\tchecked += 1\n+\t\t\t\t\t\tif not now.has(id):\n+\t\t\t\t\t\t\tblinks += 1\n+\t\tdrawn = now\n+\tw.drive = {}\n+\tcheck(checked > 200, \"plants followed on the way (%d)\" % checked)\n+\tcheck_eq(blinks, 0, \"plants drawn a moment before gone from their level's group (of %d followed)\" % checked)\n \tc.queue_free()\n \tawait _frames(2)\n ",
+      "added": 80,
+      "removed": 0,
+      "title": "func test_plants_grow_on_the_ground",
+      "note": "+80 -0 lines."
+     },
+     {
+      "diff": "@@ -3293,6 +3373,23 @@ func test_tool_in_hand_and_the_scanners_click\n \tToolbarUse.use(c, d, \"tool:digger\", true)\n \tToolbarUse.use(c, d, \"tool:digger\", true)\n \tcheck_eq(ToolbarUse.held(c), \"tool:rifle\", \"the digger put away: the rifle back in hand\")\n+\t# The weapon in hand on two slots (the worn rifle's own and \"tool:rifle\"): lit on the one pressed.\n+\tvar bar: Control = c.hud2d.toolbar\n+\tbar.foot = true\n+\tvar gun := \"gear:laser_rifle:0\"\n+\td.loadout[\"weapon\"] = gun\n+\td.toolbar_foot = [gun, \"tool:beam\", \"\", \"\", \"\", \"tool:rifle\", \"\", \"\", \"\"]\n+\tvar lit := func() -> Array:\n+\t\tvar on := []\n+\t\tfor i in 9:\n+\t\t\tvar s: Dictionary = bar.slot_at(i)\n+\t\t\tif not s.is_empty() and bar._lit(s):\n+\t\t\t\ton.append(i + 1)\n+\t\treturn on\n+\tbar.press(5)\n+\tcheck_eq(lit.call(), [6], \"6 pressed: slot 6 lit\")\n+\tbar.press(0)\n+\tcheck_eq(lit.call(), [1], \"1 pressed: slot 1 lit\")\n \tc.queue_free()\n \tawait _frames(2)\n ",
+      "added": 17,
+      "removed": 0,
+      "title": "func test_tool_in_hand_and_the_scanners_click",
+      "note": "+17 -0 lines."
+     }
+    ],
+    "added": 97,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_mesh_obj.gd",
+    "kind": "new",
+    "explanation": "New: Mesh objects in Morpheas: convert, edit as a mesh, subdivide, GLB in and out.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,109 @@ \n+extends TestCase\n+## Mesh objects (morpheas_mesh_obj.gd - the user, 2026-12-17: \"convert a procedural object to a mesh object, or an eCurve\n+## object to a mesh object\", edited with the mesh tools, a subdivision level, smooth shading, mirror): a drawn mesh made\n+## one exactly (its polygons, its hard edges), edited as a plain mesh and written back, meshed flat or smooth, subdivided.\n+\n+const MO := preload(\"res://scripts/editor/morpheas/morpheas_mesh_obj.gd\")\n+const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n+const MESHER := preload(\"res://scripts/world/ecurve/ec_mesher.gd\")\n+const EM := preload(\"res://scripts/editor/mesh/edit_mesh.gd\")\n+\n+\n+func _box_mesh() -> ArrayMesh:\n+\tvar b := BoxMesh.new()   # (a plain mesh: 6 faces, hard edges - what a look draws)\n+\tvar m := ArrayMesh.new()\n+\tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b.get_mesh_arrays())\n+\treturn m\n+\n+\n+func _faces(o: Dictionary) -> int:\n+\treturn (o[\"f\"] as PackedInt32Array).size() / 4 + (o.get(\"ngc\", PackedInt32Array()) as PackedInt32Array).size()\n+\n+\n+func test_a_mesh_made_a_mesh_object_exactly() -> void:\n+\tvar o := MO.from_mesh(_box_mesh(), {\"id\": \"box\", \"name\": \"Box\"})\n+\tcheck(MO.is_mesh(o), \"tagged a mesh object\")\n+\tcheck_eq(_faces(o), 6, \"a box: 6 faces\")\n+\tcheck_eq((o[\"f\"] as PackedInt32Array).size() / 4, 6, \"all quads\")\n+\tcheck_eq((o[\"p\"] as PackedVector3Array).size(), 8, \"8 corners (welded)\")\n+\tcheck_eq((o[\"e\"] as Dictionary).size(), 12, \"its 12 hard edges sharp\")\n+\tcheck_eq(int(o[\"level\"]), 0, \"level 0: the mesh is the cage\")\n+\tvar r: Dictionary = MESHER.mesh_object(o, {\"lods\": false})\n+\tcheck_eq(str(r[\"error\"]), \"\", \"meshed\")\n+\tvar tris := 0\n+\tfor sf: Dictionary in r[\"surfaces\"]:\n+\t\ttris += ((sf[\"arrays\"] as Array)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3\n+\tcheck_eq(tris, 12, \"drawn as 12 triangles\")\n+\n+\n+func test_edit_round_trip_keeps_the_polygons() -> void:\n+\tvar o := MO.from_mesh(_box_mesh(), {\"id\": \"box\", \"name\": \"Box\"})\n+\tvar m := MO.edit_mesh_of(o)\n+\tvar em = EM.from_mesh(m)\n+\tcheck_eq(int(em.poly_count()), 6, \"the mesh editor sees its 6 faces\")\n+\tcheck_eq((em.points as PackedVector3Array).size(), 8, \"and its 8 points\")\n+\tvar back := MO.from_edit(em, o)\n+\tcheck_eq(_faces(back), 6, \"written back: 6 faces\")\n+\tcheck_eq((back[\"f\"] as PackedInt32Array).size() / 4, 6, \"quads still\")\n+\tcheck_eq((back[\"e\"] as Dictionary).size(), 12, \"its sharp edges kept\")\n+\t# an edit: a face extruded - more faces written back\n+\tvar tsel := PackedByteArray()\n+\ttsel.resize(em.tri_count())\n+\tfor t in em.poly_tris(0):\n+\t\ttsel[t] = 1\n+\tem.extrude(tsel)\n+\tem.derive()\n+\tvar ext := MO.from_edit(em, o)\n+\tcheck_eq(_faces(ext), 10, \"a face extruded: 4 sides more\")\n+\n+\n+func test_smooth_level_and_flat_shading() -> void:\n+\tvar o := MO.from_mesh(_box_mesh(), {\"id\": \"box\", \"name\": \"Box\"})\n+\to[\"e\"] = {}   # (no hard edges)\n+\to[\"smooth\"] = false\n+\tvar flat: Dictionary = MESHER.mesh_object(o, {\"lods\": false})\n+\tvar n0: PackedVector3Array = (flat[\"surfaces\"][0][\"arrays\"] as Array)[Mesh.ARRAY_NORMAL]\n+\tvar axis := 0\n+\tfor nv in n0:\n+\t\tif absf(absf(nv.x) - 1.0) < 1e-3 or absf(absf(nv.y) - 1.0) < 1e-3 or absf(absf(nv.z) - 1.0) < 1e-3:\n+\t\t\taxis += 1\n+\tcheck_eq(axis, n0.size(), \"Smooth off: every normal its face's (flat)\")\n+\to[\"smooth\"] = true\n+\to[\"level\"] = 2\n+\tvar sm: Dictionary = MESHER.mesh_object(o, {\"lods\": false})\n+\tvar tris := 0\n+\tfor sf: Dictionary in sm[\"surfaces\"]:\n+\t\ttris += ((sf[\"arrays\"] as Array)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3\n+\tcheck_eq(tris, 6 * 16 * 2, \"level 2: each face a 4 x 4 grid\")\n+\tvar V: PackedVector3Array = (sm[\"surfaces\"][0][\"arrays\"] as Array)[Mesh.ARRAY_VERTEX]\n+\tvar far := 0.0\n+\tfor v in V:\n+\t\tfar = maxf(far, v.length())\n+\tcheck(far < Vector3(0.5, 0.5, 0.5).length() - 0.01, \"smooth and subdivided: the corners rounded in (%.3f)\" % far)\n+\n+\n+## Export selected / Import meshes (ct_ops.gd export_parts / import_mesh_file): a glb written from a drawn part and read\n+## back is the same mesh object - 6 quads, 8 corners, where it was.\n+func test_glb_out_and_back_in() -> void:\n+\tvar root := Node3D.new()\n+\tvar mi := MeshInstance3D.new()\n+\tmi.name = \"Crate\"\n+\tmi.mesh = _box_mesh()\n+\tmi.position = Vector3(2, 0, 0)\n+\troot.add_child(mi)\n+\tmi.owner = root\n+\tvar f := \"user://test_mesh_obj.glb\"\n+\tvar MIO: GDScript = load(\"res://scripts/editor/mesh/mesh_io.gd\")\n+\tcheck_eq(MIO.write(root, ProjectSettings.globalize_path(f)), OK, \"written\")\n+\troot.free()\n+\tvar back: Node3D = MIO.read(ProjectSettings.globalize_path(f))\n+\tcheck(back != null, \"read back\")\n+\tvar found: Array = back.find_children(\"*\", \"MeshInstance3D\", true, false)\n+\tcheck_eq(found.size(), 1, \"one mesh in it\")\n+\tvar m: MeshInstance3D = found[0]\n+\tvar o := MO.from_mesh(m.mesh, {\"id\": \"crate\", \"name\": \"crate\", \"xf\": m.transform})\n+\tcheck_eq(_faces(o), 6, \"6 faces\")\n+\tcheck_eq((o[\"p\"] as PackedVector3Array).size(), 8, \"8 corners\")\n+\tcheck((o[\"xf\"] as Transform3D).origin.is_equal_approx(Vector3(2, 0, 0)), \"where it was\")\n+\tback.free()\n+\tDirAccess.remove_absolute(ProjectSettings.globalize_path(f))",
+      "added": 109,
+      "removed": 0,
+      "title": "Lines 1,109",
+      "note": "+109 -0 lines."
+     }
+    ],
+    "added": 109,
+    "removed": 0
+   }
+  ]
+ }
+}

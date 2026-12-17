@@ -30,6 +30,14 @@ func action_ok(when: String) -> bool:
 			return not ec_edit and not selected_ecos().is_empty()
 		"object_multi":
 			return not ec_edit and selected_ecos().size() >= 2
+		"mesh_sel":   # (Convert to mesh: a plain part of the code's, or an ECurve object not a mesh object yet)
+			if ec_edit:
+				return false
+			var MO: GDScript = load("res://scripts/editor/morpheas/morpheas_mesh_obj.gd")
+			var M: GDScript = load(MECM_PATH)
+			return ed.selected_parts().any(func(p): return (is_eco(p) and not MO.is_mesh_node(p)) or (not is_eco(p) and M.is_reference(p)))
+		"part_sel":   # (Export selected: anything drawn)
+			return not ec_edit and ed.selected_parts().any(func(p): return p is MeshInstance3D and (p as MeshInstance3D).mesh != null)
 		"code_sel":
 			return not ec_edit and selected_ecos().any(func(n): return bool(load(MECM_PATH).is_code_twin(n)))
 		"generated_sel":
@@ -535,6 +543,157 @@ func to_code() -> bool:
 	var n: int = load(MECM_PATH).to_code(ed, selected_ecos())
 	ed._say("Back to procedural mesh: %d part%s as its code makes %s." % [n, "" if n == 1 else "s", "it" if n == 1 else "them"] if n > 0 else "Convert back to procedural mesh: pick ECurve objects made from the code's parts.")
 	return n > 0
+
+
+## Convert to mesh: each selected object - a part as the code makes it (made an object first, as Tab does), an ECurve
+## object - a mesh object (morpheas_mesh_obj.gd) in its place: its mesh as it's drawn now, its polygons the cage, level 0;
+## in its layer, name and state. One undo step.
+func to_mesh() -> bool:
+	if ec_edit:
+		set_edit_mode(false)
+	var MO: GDScript = load("res://scripts/editor/morpheas/morpheas_mesh_obj.gd")
+	var M: GDScript = load(MECM_PATH)
+	var plain: Array = ed.selected_parts().filter(func(p): return not is_eco(p) and M.is_reference(p))
+	var objs: Array = selected_ecos().filter(func(n): return not MO.is_mesh_node(n))
+	if not plain.is_empty():
+		objs += M.adopt(ed, plain)
+	M.settle(ed)   # (their meshes in: what's converted is what's drawn)
+	var changes: Array = []
+	for n: MeshInstance3D in objs:
+		if not is_instance_valid(n) or locked(n) or n.mesh == null:
+			continue
+		var o := eco_of(n)
+		var no: Dictionary = MO.convert_node(n, o)
+		if (no["f"] as PackedInt32Array).is_empty() and (no.get("ngc", PackedInt32Array()) as PackedInt32Array).is_empty():
+			continue
+		changes.append([n, o, no, {}, {}])
+	if changes.is_empty():
+		ed._say("Convert to mesh: pick an ECurve object or a part of the code's first.")
+		return false
+	commit("Convert to mesh", changes)
+	ed.select_parts(changes.map(func(c): return c[0]))
+	_refresh_panel()
+	var faces := 0
+	for c: Array in changes:
+		faces += (c[2]["f"] as PackedInt32Array).size() / 4 + (c[2].get("ngc", PackedInt32Array()) as PackedInt32Array).size()
+	ed._say("Converted to mesh: %d object%s, %d faces - Tab edits its vertices, edges and faces as a mesh." % [changes.size(), "" if changes.size() == 1 else "s", faces])
+	return true
+
+
+
+## Import a model file (glb / gltf / obj) as mesh objects (morpheas_mesh_obj.gd): each of its meshes one, placed as in the
+## file, into the active layer - added to the asset (Import from disk replaces the whole model). Selected, one undo step.
+func import_meshes() -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.filters = PackedStringArray(["*.glb, *.gltf, *.obj ; 3D models"])
+	fd.title = "Import meshes"
+	fd.use_native_dialog = true
+	ed.add_child(fd)
+	fd.file_selected.connect(func(f: String):
+		fd.queue_free()
+		import_mesh_file(f))
+	fd.canceled.connect(fd.queue_free)
+	fd.popup_centered_ratio(0.6)
+
+
+## The file's meshes as mesh objects in the active layer (import_meshes; the tests call it straight). The count made.
+func import_mesh_file(f: String) -> int:
+	if ec_edit:
+		set_edit_mode(false)
+	var root: Node3D = load("res://scripts/editor/mesh/mesh_io.gd").read(f)
+	if root == null:
+		ed._say("Couldn't read %s." % f)
+		return 0
+	var MO: GDScript = load("res://scripts/editor/morpheas/morpheas_mesh_obj.gd")
+	var M: GDScript = load(MECM_PATH)
+	var ln: Node3D = M.active_layer(ed)
+	if ln == null:
+		root.free()
+		ed._say("Import meshes: no layer to put them in.")
+		return 0
+	var found: Array = []
+	_meshes_in(root, Transform3D.IDENTITY, found)
+	var made: Array = []
+	for e: Array in found:
+		var mi: MeshInstance3D = e[0]
+		var mats := PackedStringArray()
+		for si in mi.mesh.get_surface_count():
+			mats.append("default")
+		var id := fresh_id(str(mi.name).to_snake_case().validate_node_name().rstrip("0123456789") + "_")
+		var o: Dictionary = MO.from_mesh(mi.mesh, {"id": id, "name": id, "mats": mats, "xf": e[1]})
+		if (o["f"] as PackedInt32Array).is_empty() and (o.get("ngc", PackedInt32Array()) as PackedInt32Array).is_empty():
+			continue
+		made.append(M.add_object(ln, o))
+	root.free()
+	if made.is_empty():
+		ed._say("Import meshes: no meshes of triangles in %s." % f.get_file())
+		return 0
+	_added("Import meshes", made)
+	ed._say("Imported %d mesh object%s from %s - Tab edits one as a mesh." % [made.size(), "" if made.size() == 1 else "s", f.get_file()])
+	return made.size()
+
+
+func _meshes_in(n: Node, xf: Transform3D, out: Array) -> void:
+	var t := xf * (n as Node3D).transform if n is Node3D else xf
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		out.append([n, t])
+	for c in n.get_children():
+		_meshes_in(c, t, out)
+
+
+## The selected objects (any part drawn: mesh objects, ECurve objects, the code's parts) saved as one glTF binary, as they
+## look now, placed as in the asset.
+func export_selected() -> void:
+	var parts: Array = ed.selected_parts().filter(func(p): return p is MeshInstance3D and (p as MeshInstance3D).mesh != null)
+	if parts.is_empty():
+		ed._say("Export selected: select the objects to export first.")
+		return
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.filters = PackedStringArray(["*.glb ; glTF binary"])
+	fd.title = "Export selected as GLB"
+	fd.current_file = str((parts[0] as Node).name).to_snake_case() + ".glb"
+	fd.use_native_dialog = true
+	ed.add_child(fd)
+	fd.file_selected.connect(func(f: String):
+		fd.queue_free()
+		export_parts(parts, f if f.get_extension().to_lower() in ["glb", "gltf"] else f + ".glb"))
+	fd.canceled.connect(fd.queue_free)
+	fd.popup_centered_ratio(0.6)
+
+
+## `parts` (MeshInstance3Ds) written to `f` (glb): copies of their meshes and materials, each where it's drawn relative to
+## the model. OK or the error.
+func export_parts(parts: Array, f: String) -> int:
+	var root := Node3D.new()
+	root.name = f.get_file().get_basename().validate_node_name()
+	var model: Node3D = ed.model
+	var inv := model.global_transform.affine_inverse() if model and model.is_inside_tree() else Transform3D.IDENTITY
+	var names := {}
+	for p: MeshInstance3D in parts:
+		if not is_instance_valid(p) or p.mesh == null:
+			continue
+		var mi := MeshInstance3D.new()
+		var nm := str(p.name)
+		while names.has(nm):
+			nm += "_"
+		names[nm] = true
+		mi.name = nm
+		mi.mesh = p.mesh
+		mi.material_override = p.material_override
+		for si in p.mesh.get_surface_count():
+			if p.get_surface_override_material(si):
+				mi.set_surface_override_material(si, p.get_surface_override_material(si))
+		mi.transform = inv * p.global_transform if p.is_inside_tree() else p.transform
+		root.add_child(mi)
+		mi.owner = root
+	var err: int = load("res://scripts/editor/mesh/mesh_io.gd").write(root, f)
+	root.free()
+	ed._say(("Exported %d object%s to %s." % [parts.size(), "" if parts.size() == 1 else "s", f]) if err == OK else "Couldn't write %s (%s)." % [f, error_string(err)])
+	return err
 
 
 ## Loft: a skin of quads through the selected ECurve objects' open rims (ops/loft.gd) - a new object in the first one's

@@ -126,6 +126,8 @@ func press(i: int) -> void:
 		slot_pressed.emit(i)
 		return
 	var said := ToolbarUse.use(cos, data, str(slot["id"]), foot)
+	if foot and _is_rifle(str(slot["id"])):
+		set_meta("rifle_slot", i)   # (the weapon in hand lit on the slot you picked it from - it can be on two)
 	var hud: Variant = cos.get("hud")
 	if said != "" and hud is Node and hud.has_method("flash"):
 		hud.flash(said)
@@ -301,13 +303,35 @@ func _lit(slot: Dictionary) -> bool:
 		"gear", "ship_gear":
 			var on := Inventory.toolbar_equipped(data, slot["id"], foot)
 			if on and foot and Gear.slot_of(str(slot["id"])) == "weapon":   # (the weapon worn: lit while it's in hand - one lit slot)
-				return ToolbarUse.held(_cosmos()) == Inventory.TOOL_RIFLE
+				if ToolbarUse.held(_cosmos()) != Inventory.TOOL_RIFLE:
+					return false
+				var rs := _rifle_slot()
+				return rs < 0 or str(slot_at(rs)["id"]) == str(slot["id"])
 			return on
-		"tool":   # (the tool in the automaton's hands; the weapon out: lit here only if the worn weapon has no slot of its own)
+		"tool":   # (the tool in the automaton's hands; the weapon out: lit on the slot it was picked from, else here only if the worn weapon has no slot of its own)
 			if not foot or ToolbarUse.held(_cosmos()) != slot["id"]:
 				return false
-			return slot["id"] != Inventory.TOOL_RIFLE or not bar().has(str(data.loadout.get("weapon", "")))
+			if slot["id"] != Inventory.TOOL_RIFLE:
+				return true
+			var rs := _rifle_slot()
+			if rs >= 0:
+				return str(slot_at(rs)["id"]) == Inventory.TOOL_RIFLE
+			return not bar().has(str(data.loadout.get("weapon", "")))
 	return false
+
+
+## The weapon in hand's slots: "tool:rifle" and the worn weapon's own.
+func _is_rifle(id: String) -> bool:
+	return id == Inventory.TOOL_RIFLE or data.get("loadout") is Dictionary and id != "" and id == str(data.loadout.get("weapon", ""))
+
+
+## The slot the weapon in hand was last picked from (-1: none, or it's not there any more).
+func _rifle_slot() -> int:
+	var i := int(get_meta("rifle_slot", -1))
+	if i < 0 or i >= bar().size():
+		return -1
+	var s := slot_at(i)
+	return i if not s.is_empty() and _is_rifle(str(s["id"])) else -1
 
 
 ## The picture a slot shows: the weapon out ("tool:rifle") as the weapon worn - what you'll fire; the rest their own.

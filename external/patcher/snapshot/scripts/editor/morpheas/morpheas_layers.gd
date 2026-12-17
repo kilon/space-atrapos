@@ -391,7 +391,8 @@ func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
 	it.set_text(0, nm)
 	it.set_metadata(0, {"kind": "object", "node": mi, "id": str(o.get("id", "")), "visible": (mi as Node3D).visible, "locked": bool(o.get("locked", false)), "reference": ref})
 	var linked := not ref and _link_count(mi) > 1
-	it.set_icon(0, EditorIcons.get_icon("m_cv_ol_mesh" if ref else ("linked" if linked else "m_cv_ol_ecurve")))
+	var mesh_obj: bool = not ref and MECM.MO().is_mesh(o)   # (a mesh object - morpheas_mesh_obj.gd: its own icon)
+	it.set_icon(0, EditorIcons.get_icon("m_cv_ol_mesh" if ref else ("linked" if linked else ("m_cv_ol_meshobj" if mesh_obj else "m_cv_ol_ecurve"))))
 	it.set_icon_max_width(0, 20)
 	it.add_button(0, EditorIcons.get_icon("visible" if (mi as Node3D).visible else "eye_off"), 0, ref, "")
 	it.add_button(0, EditorIcons.get_icon("lock" if bool(o.get("locked", false)) or ref else "unlock"), 1, ref, "")

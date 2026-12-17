@@ -76,6 +76,12 @@ const float W_B = 2.0;
 // The Detail setting (Settings.detail: the error allowed on screen, px): the
 // distances divided by it - CosmosPlanet sets it, as FloraLods.detail.
 uniform float lod_detail = 1.0;
+// The near field's eye (CosmosPlanet._nf_eye_state, in the world): a stand's level is picked
+// from there, not from the camera - where its plants were last handed to their meshes, so the
+// mesh it picks always has it (from the camera, a plant whose level changed before the camera's
+// new gathering was in was drawn by none: it blinked). Its parts still come and go by the camera.
+uniform vec3 nf_eye = vec3(0.0);
+uniform bool nf_eye_on = false;
 float level_of(float x) {
 	for (int k = 8; k > 0; k--) {
 		if (x >= LK[k]) {
@@ -237,7 +243,7 @@ void vertex() {
 		float lo = floor(q / 16.0 + 0.01);
 		float hi = q - lo * 16.0;
 		float x = dist * lod_detail / max(ic.x, 0.05);
-		float lv = level_of(x);
+		float lv = level_of(nf_eye_on ? distance(at, nf_eye) * lod_detail / max(ic.x, 0.05) : x);
 		float fade = 1.0 - smoothstep(ic.y * 0.8, ic.y, dist);
 		gone = lv < lo || lv > hi || fade <= 0.0;
 		shrink = fade;

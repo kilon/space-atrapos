@@ -48,6 +48,12 @@ static func mesh_object(o: Dictionary, opts := {}) -> Dictionary:
 	if int(o.get("mirror", 0)) != 0:
 		oo = mirrored(o)
 	var level := clampi(int(opts.get("level", oo.get("level", 2))), 0, LEVEL_MAX)
+	if "mesh" in PackedStringArray(o.get("tags", PackedStringArray())):   # (a mesh object - Morpheas's morpheas_mesh_obj.gd)
+		if not bool(o.get("smooth", false)):
+			oo = _flat(oo)   # (Smooth off: flat shaded, every face its own normal; its level a plain grid on each)
+		elif level > 0:
+			oo = (load("res://scripts/world/ecurve/ec_subd.gd") as GDScript).call("catmull_clark", oo, level)   # (Smooth on: its level Catmull-Clark's)
+			level = 0
 	var n := 1 << level
 	var src := oo   # (the cage the edges' curves are read from: the n-gons' own)
 	var pre := {}    # (edges already sampled: the n-gons' half sides and spokes)
@@ -1135,6 +1141,29 @@ static func mesh_model(ecm: Dictionary, opts := {}) -> Dictionary:
 
 
 ## The options mesh_object gets for object `o` in a layer (its place in the layer).
+## `o` (a copy) with every side of every face a sharp edge: no normal averaged across any.
+static func _flat(o: Dictionary) -> Dictionary:
+	var c := ECO.copy(o)
+	var e: Dictionary = c["e"]
+	var F: PackedInt32Array = c.get("f", PackedInt32Array())
+	var rings: Array = []
+	for q in F.size() / 4:
+		rings.append(F.slice(q * 4, q * 4 + 4))
+	var NG: PackedInt32Array = c.get("ng", PackedInt32Array())
+	var NGC: PackedInt32Array = c.get("ngc", PackedInt32Array())
+	var s := 0
+	for n in NGC:
+		rings.append(NG.slice(s, s + n))
+		s += n
+	for r: PackedInt32Array in rings:
+		for i in r.size():
+			var k := ECO.ekey(r[i], r[(i + 1) % r.size()])
+			var was: Dictionary = e.get(k, {"k": ECO.LINE, "c": PackedVector3Array(), "s": 0})
+			e[k] = {"k": int(was.get("k", 0)), "c": was.get("c", PackedVector3Array()), "s": int(was.get("s", 0)) | ECO.SHARP}
+	c["e"] = e
+	return c
+
+
 static func object_opts(o: Dictionary, opts := {}) -> Dictionary:
 	var oo := {"xf": o.get("xf", Transform3D())}
 	if o.has("split_material"):   # (an object's own word: false - its normals smooth across its paint, a ship's skin)

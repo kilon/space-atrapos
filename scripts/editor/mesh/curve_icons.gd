@@ -7,7 +7,7 @@ const NAMES := ["m_cv_line", "m_cv_wire", "m_cv_spline", "m_cv_pt_smooth", "m_cv
 	"m_cv_offset", "m_cv_fillet", "m_cv_join", "m_cv_bridge", "m_cv_reverse", "m_cv_close", "m_cv_extrude",
 	"m_cv_revolve", "m_cv_loft", "m_cv_sweep", "m_cv_pipe", "m_cv_fill", "m_cv_plane", "m_cv_pt_separate", "m_cv_pt_merge",
 	"m_cv_pt_extrude", "m_cv_pt_subdivide", "m_cv_pt_connect", "m_cv_pt_delete", "m_cv_patch_finer", "m_cv_patch_coarser", "m_cv_merge",
-	"m_cv_ol_collection", "m_cv_ol_solid", "m_cv_ol_ecurve", "m_cv_ol_mesh", "m_cv_ol_edge", "m_cv_ol_step", "m_cv_ol_sel", "m_cv_ol_sel_off"]
+	"m_cv_ol_collection", "m_cv_ol_solid", "m_cv_ol_ecurve", "m_cv_ol_meshobj", "m_cv_ol_mesh", "m_cv_ol_edge", "m_cv_ol_step", "m_cv_ol_sel", "m_cv_ol_sel_off"]
 
 
 static func _pts(arr: PackedVector2Array) -> Array:
@@ -74,6 +74,14 @@ static func layers(name: String) -> Array:
 			return [E._f(patch, Color(E.BLUE, 0.35))] + E._gl(patch + [patch[0]], 1.5, E.BLUE) \
 				+ E._gl(_bez(Vector2(3.6, 10.2), Vector2(8, 6.5), Vector2(12, 13), Vector2(16.4, 9.8)), 1.3, E.GOLD) \
 				+ [_dot(3, 5), _dot(17, 3), _dot(16, 17), _dot(4, 15.5)]
+		"m_cv_ol_meshobj":   # a mesh object (morpheas_mesh_obj.gd): a box of straight-edged polygons, its corners its vertices
+			var o := Color(0.95, 0.62, 0.25)
+			var front := [[3, 7], [12, 7], [12, 17], [3, 17]]
+			var top := [[3, 7], [8, 3], [17, 3], [12, 7]]
+			var side := [[12, 7], [17, 3], [17, 13], [12, 17]]
+			return [E._f(front, Color(o, 0.35)), E._f(top, Color(o, 0.55)), E._f(side, Color(o, 0.2))] \
+				+ E._gl(front + [front[0]], 1.4, o) + E._gl([[3, 7], [8, 3], [17, 3], [17, 13], [12, 17]], 1.4, o) + E._gl([[12, 7], [17, 3]], 1.4, o) \
+				+ E._gl([[7.5, 7], [7.5, 17]], 1.0, Color(o, 0.8)) + [_dot(3, 7), _dot(12, 7), _dot(12, 17), _dot(3, 17), _dot(8, 3), _dot(17, 3), _dot(17, 13)]
 		"m_cv_ol_mesh":   # a plain mesh: a green triangle, no vertices of its own to edit
 			var g := Color(0.45, 0.85, 0.45)
 			return [E._f([[3, 4], [17, 4], [10, 16.5]], Color(g, 0.3))] + E._gl([[3, 4], [17, 4], [10, 16.5]], 1.5, g, true)

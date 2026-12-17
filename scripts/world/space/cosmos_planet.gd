@@ -1031,6 +1031,7 @@ func _stands_draw(p: Patch, res: Dictionary) -> void:
 const NF_STEP := [4.0, 24.0]    # m: gathered again after the camera's moved this far - the near and mid levels, the far and low ones
 const NF_CAST_M := 50.0         # m: the plants casting shadows (near and mid levels: solid ones)
 const NF_SECTORS := 8           # (each group split by its bearing from the camera: the ones behind it culled)
+const NF_BUDGET_US := 700       # (a frame's main-thread time for a gathering's buffers at least: in within a few frames)
 var _nf: Node3D
 var _nf_mmi := {}               # group key -> MultiMeshInstance3D
 var _nf_groups: Array = []      # [key, species, mesh, lo x, hi x, cast, near only, far only, tier]
@@ -1068,8 +1069,40 @@ func _nf_setup() -> void:
 				_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, false, false, false, tier])
 
 
+## The near field's eye (a meta: live state on a live planet) - the planet-local point the
+## stands' levels are picked from (flora.gdshaderinc nf_eye): where the last near gathering
+## was, moved there once all its groups are in. The groups hold their plants for it (and
+## where the camera can get to before the next is in: the margins), so every plant is in
+## the group drawing it whatever the gathering's lag - the camera's own distance picked
+## them before, and a plant whose level changed before its new group was in was in none: it
+## blinked out (bushes and trees, walking or running). Also the camera's speed (fast to
+## rise, slow to fall) and how long a gathering takes to be in (s).
+func _nf_eye_state() -> Dictionary:
+	if not has_meta("nf_eye"):
+		set_meta("nf_eye", {"eye": Vector3.INF, "next": Vector3.INF, "speed": 0.0, "lat": 0.35, "t0": 0,
+			"cam": Vector3.INF, "t": 0})
+	return get_meta("nf_eye")
+
+
+## (Each frame) The eye to the shader, in the world (the planet turns and the origin moves).
+func _nf_eye_send() -> void:
+	if _leaf_mat == null or not has_meta("nf_eye"):
+		return
+	var eye: Vector3 = (get_meta("nf_eye") as Dictionary)["eye"]
+	if eye.x < INF:
+		_leaf_mat.set_shader_parameter("nf_eye", to_global(eye))
+
+
 ## (Each LOD visit) Gather the near field again if the camera's moved or the patches changed.
 func _nf_check(cam: Vector3) -> void:
+	var es := _nf_eye_state()
+	var now_s := Time.get_ticks_msec()
+	var last: Vector3 = es["cam"]
+	var dts := (now_s - int(es["t"])) / 1000.0
+	if last.x < INF and dts > 0.0:   # (the camera's speed: a run's start counted at once, a stop let go over a second or two)
+		es["speed"] = maxf(minf(cam.distance_to(last) / maxf(dts, 0.016), 300.0), float(es["speed"]) * exp(-dts / 1.5))   # (a jump - set down, boarded: not a speed)
+	es["cam"] = cam
+	es["t"] = now_s
 	if not flora_ready or _flora_lods.is_empty() or _nf_task != -1 or _nf_busy:
 		return
 	var dt: float = Settings.detail
@@ -1084,14 +1117,19 @@ func _nf_check(cam: Vector3) -> void:
 	var now := Time.get_ticks_msec()
 	var due: Array = [false, false]
 	var margin: Array = [0.0, 0.0]
+	var eye: Vector3 = es["eye"]
+	var lag := cam.distance_to(eye) if eye.x < INF else 0.0
 	for t in 2:
 		var moved: float = cam.distance_to(_nf_at[t])
 		# (the far tier's gathering is the bulk: for the patches changing, at most every 0.4 s)
 		due[t] = moved >= float(NF_STEP[t]) or bool(_nf_dirt[t]) and (t == 0 or now - int(_nf_t[t]) > 400)
 		if not due[t]:
 			continue
-		var speed: float = moved / maxf((now - int(_nf_t[t])) / 1000.0, 0.05) if (_nf_at[t] as Vector3).x < INF else 0.0
-		margin[t] = clampf(float(NF_STEP[t]) + speed * 0.35, float(NF_STEP[t]), 250.0)   # (fast: a wider margin - it moves further before the next)
+		# (the plants a group can be asked for until the next gathering is in: their levels picked from the
+		# eye (_nf_eye_state) - where the last near gathering was till this one's in, then here: as far as
+		# the eye is from here; the far tier's till its next is in - the eye moving on meanwhile: as far as
+		# the camera goes at its speed in a gathering's time too)
+		margin[t] = float(NF_STEP[t]) + lag + (minf(float(es["speed"]) * float(es["lat"]) * 1.5, 60.0) if t == 1 else 0.0)
 		_nf_t[t] = now
 		_nf_at[t] = cam
 		_nf_dirt[t] = false
@@ -1116,6 +1154,8 @@ func _nf_check(cam: Vector3) -> void:
 		else:
 			stack.append_array(q.kids)
 	_nf_tiers = due
+	es["t0"] = now
+	es["next"] = cam if due[0] else Vector3.INF
 	_nf_task = WorkerThreadPool.add_task(_nf_build.bind(snap, cam, margin, due, _nf_detail), true, "planet plants near")
 
 
@@ -1196,9 +1236,11 @@ func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array, det: float
 	_nf_res = res
 
 
-## (Each frame) The gathered field in: each group's MultiMesh given its plants - as
-## many as the frame's budget allows, the rest the next frames (a group's buffer
-## swapped whole: a plant in two groups for a frame at most).
+## (Each frame) The gathered field in: each group's plants sent to a hidden twin of its
+## MultiMesh - as many as the frame's budget allows, the rest the next frames - and once
+## all are in, every twin shown in its place in one frame (meta "nf_back": key -> the hidden
+## twin). Sent straight to the shown ones over a few frames, a plant moving to another group
+## (its sector, the shadow casters' 50 m) was in neither between the two: it blinked.
 func _nf_collect() -> void:
 	if _nf_task != -1 and WorkerThreadPool.is_task_completed(_nf_task):
 		WorkerThreadPool.wait_for_task_completion(_nf_task)
@@ -1213,9 +1255,19 @@ func _nf_collect() -> void:
 		_nf = Node3D.new()
 		_nf.name = "PlantsNear"
 		add_child(_nf)
+	if not has_meta("nf_back"):
+		set_meta("nf_back", {})
+		set_meta("nf_flip", [])
+	var back: Dictionary = get_meta("nf_back")
+	var flip: Array = get_meta("nf_flip")   # [key, shown] - the groups changed by this gathering
 	var total := _nf_groups.size() * NF_SECTORS
+	# (its own share of the frame, whatever the ground's meshes took of theirs - and only the buffers
+	# sent counted: with the ground's budget spent it went on one of its few hundred groups a frame,
+	# most of them empty - a gathering seconds in, the plants meanwhile drawn by none: they blinked)
+	var until := maxi(deadline_us, Time.get_ticks_usec() + NF_BUDGET_US)
+	var sent := 0
 	while _nf_i < total:
-		if Time.get_ticks_usec() > deadline_us and _nf_i > 0:
+		if sent > 0 and Time.get_ticks_usec() > until:
 			return
 		var key := _nf_i
 		_nf_i += 1
@@ -1225,34 +1277,61 @@ func _nf_collect() -> void:
 		var e: Array = _nf_apply.get(key, [])
 		var mmi: MultiMeshInstance3D = _nf_mmi.get(key)
 		if e.is_empty():
-			if mmi:
-				mmi.visible = false
+			if mmi and mmi.visible:
+				flip.append([key, false])
 			_nf_hash.erase(key)
 			continue
 		if mmi and mmi.visible and int(_nf_hash.get(key, 0)) == int(e[2]):
 			continue   # (the same plants: nothing sent)
 		_nf_hash[key] = e[2]
 		var buf: PackedFloat32Array = e[0]
-		if mmi == null:
+		var tw: MultiMeshInstance3D = back.get(key)
+		if tw == null or not is_instance_valid(tw):
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
 			MMC.prep(mm)
 			mm.mesh = g[2]
-			mmi = MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.material_override = _leaf_mat
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(g[5]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_nf.add_child(mmi)
-			_nf_mmi[key] = mmi
-		var m := mmi.multimesh
+			tw = MultiMeshInstance3D.new()
+			tw.multimesh = mm
+			tw.material_override = _leaf_mat
+			tw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(g[5]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tw.visible = false
+			_nf.add_child(tw)
+			back[key] = tw
+		var m := tw.multimesh
 		if m.instance_count != buf.size() / 16:
 			m.instance_count = buf.size() / 16
 		m.buffer = MMC.buffer(buf)
 		m.custom_aabb = e[1]
-		mmi.visible = true
+		flip.append([key, true])
+		sent += 1
+	for f: Array in flip:   # (all in: shown together)
+		var key: int = f[0]
+		var front: MultiMeshInstance3D = _nf_mmi.get(key)
+		if f[1]:
+			var tw: MultiMeshInstance3D = back[key]
+			tw.visible = true
+			_nf_mmi[key] = tw
+			if front:
+				front.visible = false
+				back[key] = front
+			else:
+				back.erase(key)
+		elif front:
+			front.visible = false
+	flip.clear()
 	_nf_busy = false
 	_nf_apply = {}
+	var es := _nf_eye_state()   # (all its groups in: the eye moves to where it was gathered)
+	var meas := (Time.get_ticks_msec() - int(es["t0"])) / 1000.0
+	es["lat"] = clampf(maxf(meas, lerpf(float(es["lat"]), meas, 0.3)), 0.1, 3.0)
+	var nx: Vector3 = es["next"]
+	if nx.x < INF:
+		es["eye"] = nx
+		es["next"] = Vector3.INF
+		_leaf_mat.set_shader_parameter("nf_eye_on", true)
+		_nf_eye_send()
 
 
 ## Called by Cosmos a few times a second: the camera's planet-local position.
@@ -1443,7 +1522,9 @@ func _collect() -> void:
 			var solid: bool = float(flora[k]["solid"]) > 0.0
 			fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if solid and p.level >= max_level else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (shadows: the near trees')
 			# (draw distances: the small plants only near - their patches' draw calls go)
-			fmi.visibility_range_end = float(flora[k].get("range", 0.0))   # (each species' own: CosmosFlora - grass and flowers fade out before it)
+			# (Godot measures it to the MultiMesh's centre - the patch's middle: as far again as its plants
+			# reach from there, or the near side's flowers were cut while still in sight, a patch at a time)
+			fmi.visibility_range_end = float(flora[k].get("range", 0.0)) + maxf(p.rad, 0.0)   # (each species' own: CosmosFlora - grass and flowers fade out before it)
 			mi.add_child(fmi)
 		p.flora_buf = {}
 		if p.again:
@@ -1453,6 +1534,7 @@ func _collect() -> void:
 			_want_stands(p)
 	_stands_collect()
 	_nf_collect()
+	_nf_eye_send()
 
 
 func _visit(p: Patch) -> void:

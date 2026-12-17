@@ -536,6 +536,86 @@ func test_plants_grow_on_the_ground() -> void:
 	await _frames(2)
 
 
+## Running through the plants: no tree or bush blinks out - one drawn (in the near field's
+## group for the level its eye picks: CosmosPlanet._nf_eye_state - the shader's pick) is still
+## drawn a moment later while it's well in reach; the meadows' flowers drawn as far as they
+## reach from their patch's nearest side.
+func test_plants_never_blink_while_moving() -> void:
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var pl := w.planet
+	var t0 := Time.get_ticks_msec()
+	while (not pl.flora_ready or pl.deepest() < pl.max_level or not pl.has_meta("nf_eye")
+			or ((pl.get_meta("nf_eye") as Dictionary)["eye"] as Vector3).x == INF) and Time.get_ticks_msec() - t0 < patience(25000):
+		await tree.process_frame
+	if pl._flora_lods.all(func(l): return l.is_empty()):
+		check(true, "(no trees or bushes on this world)")
+		c.queue_free()
+		await _frames(2)
+		return
+	var cut := 0
+	for mi in pl.get_children():
+		for fm in mi.get_children():
+			if fm is MultiMeshInstance3D and fm.material_override == pl._flora_mat and fm.visibility_range_end > 0.0:
+				var k := pl._flora_meshes.find((fm as MultiMeshInstance3D).multimesh.mesh)
+				if k >= 0 and fm.visibility_range_end < float(pl.flora[k].get("range", 0.0)) + 1.0:
+					cut += 1
+	check_eq(cut, 0, "the grass and flowers drawn beyond their reach from their patch's middle")
+	w.drive = {"move": Vector2(0.0, 1.0), "run": true}
+	var drawn := {}   # (the plants drawn at the last look: species, direction)
+	var blinks := 0
+	var checked := 0
+	for step in 30:
+		await _frames(5)
+		var eye: Vector3 = (pl.get_meta("nf_eye") as Dictionary)["eye"]
+		var have := {}
+		for key in pl._nf_mmi:
+			var mmi: MultiMeshInstance3D = pl._nf_mmi[key]
+			if not mmi.visible:
+				continue
+			var buf := mmi.multimesh.buffer
+			for i in range(0, mmi.multimesh.instance_count * 16, 16):
+				var dn := Vector3(buf[i + 3], buf[i + 7], buf[i + 11]).normalized() * 20000.0
+				have[Vector4i(key / CosmosPlanet.NF_SECTORS, roundi(dn.x), roundi(dn.y), roundi(dn.z))] = true
+		var cam := pl.to_local(c.cam.global_position)
+		var now := {}
+		var st: Array = pl._roots.duplicate()
+		while not st.is_empty():
+			var q = st.pop_back()
+			if q.centre.distance_to(cam) > 300.0 + q.size:
+				continue
+			if not q.shown:
+				st.append_array(q.kids)
+				continue
+			for k in q.stand_bufs:
+				if not k is int:
+					continue
+				var b: PackedFloat32Array = q.stand_bufs[k][0]
+				for i in range(0, b.size(), 16):
+					var p: Vector3 = Vector3(b[i + 3], b[i + 7], b[i + 11]) + q.centre
+					if p.distance_to(cam) > b[i + 13] * 0.75:
+						continue
+					var x: float = p.distance_to(eye) * Settings.detail / maxf(b[i + 12], 0.05)
+					if x >= FloraLods.LOD_K[FloraLods.IMP] - 0.5:
+						continue   # (an impostor: its patch's)
+					var pn := p.normalized() * 20000.0
+					var id := Vector4i(k, roundi(pn.x), roundi(pn.y), roundi(pn.z))
+					for g: Array in pl._nf_groups:   # (a solid species' band twice: the near ones casting shadows, the rest not)
+						if int(g[1]) == k and x >= float(g[3]) and x < float(g[4]) and have.has(Vector4i(g[0], id.y, id.z, id.w)):
+							now[id] = true
+							break
+					if drawn.has(id):
+						checked += 1
+						if not now.has(id):
+							blinks += 1
+		drawn = now
+	w.drive = {}
+	check(checked > 200, "plants followed on the way (%d)" % checked)
+	check_eq(blinks, 0, "plants drawn a moment before gone from their level's group (of %d followed)" % checked)
+	c.queue_free()
+	await _frames(2)
+
+
 func test_npc_ship_hulls_are_solid() -> void:
 	var c := await _cosmos()
 	var w := _on_foot(c)
@@ -3293,6 +3373,23 @@ func test_tool_in_hand_and_the_scanners_click() -> void:
 	ToolbarUse.use(c, d, "tool:digger", true)
 	ToolbarUse.use(c, d, "tool:digger", true)
 	check_eq(ToolbarUse.held(c), "tool:rifle", "the digger put away: the rifle back in hand")
+	# The weapon in hand on two slots (the worn rifle's own and "tool:rifle"): lit on the one pressed.
+	var bar: Control = c.hud2d.toolbar
+	bar.foot = true
+	var gun := "gear:laser_rifle:0"
+	d.loadout["weapon"] = gun
+	d.toolbar_foot = [gun, "tool:beam", "", "", "", "tool:rifle", "", "", ""]
+	var lit := func() -> Array:
+		var on := []
+		for i in 9:
+			var s: Dictionary = bar.slot_at(i)
+			if not s.is_empty() and bar._lit(s):
+				on.append(i + 1)
+		return on
+	bar.press(5)
+	check_eq(lit.call(), [6], "6 pressed: slot 6 lit")
+	bar.press(0)
+	check_eq(lit.call(), [1], "1 pressed: slot 1 lit")
 	c.queue_free()
 	await _frames(2)
 
