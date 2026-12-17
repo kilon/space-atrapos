@@ -56,7 +56,7 @@ var prop_group := ""                # (whose properties: assets sharing them sha
 ## changed on one is changed on the other), put in when either is picked.
 static var shared_props := {}
 var parts: MorpheasParts            # (the Parts tab: parts added, made again, snapped)
-var curves: MorpheasCurves          # (a part's shape curves: Tab on a part - its Edit mode)
+var curves = null                    # (unused since 2026-12-17 - the shape curves removed; kept for live reload till a restart)
 var _gen_thumbs: MorpheasThumbs     # (the Generated and Parts tabs' turntables: gen_thumbs())
 var _props_ctx := ""                # (what the Properties tab shows: "" the asset, else a part)
 var _props_node: Node3D             # (a part on its own the Properties tab shows: its changes made on it)
@@ -672,6 +672,8 @@ func _process(delta: float) -> void:
 		TalosNav.heal_title(self)   # (the switcher made before it was a title-sized button with icons)
 	if _built and not has_meta("layout_0209"):
 		_heal_layout()   # (a Morpheas made before the 2026-12-09 layout - one with unsaved work LiveLink didn't rebuild)
+	if _built and (not has_meta("object_view") or not is_instance_valid(get_meta("object_view"))):
+		_add_object_view()   # (Tools > Object's View section: made if missing - a Morpheas made before it too)
 	if _built and get_node_or_null("LocalView") == null:
 		local_view()   # (the local view and its toolbar toggle: made if missing)
 	if _built and str(get_meta("layout_bar", "")) != load(BAR).VERSION:
@@ -704,11 +706,6 @@ func _process(delta: float) -> void:
 		_make_parts()   # (hot reloaded over a Morpheas made before parts)
 	if parts:
 		parts.poll()
-	if curves == null and parts:
-		curves = MorpheasCurves.new()   # (hot reloaded over a Morpheas made before the shape curves)
-		curves.setup(self)
-	if curves:
-		curves.poll()
 	_props_context()
 	mats.poll()
 	model.poll()
@@ -999,7 +996,12 @@ func _finish_build(out: Dictionary) -> void:
 		_shown_src = str(out["src"])
 		_shown_anim = r.get("anim", {})
 		mats.built(r, adapter)
-		if view.placed():
+		if view.placed() and not _frame_next and _in_place_ok():
+			view.base_info = model.info_now()
+			if not view.update_in_place(r):   # (a knob turned: only the parts it changed made again)
+				model.before_rebuild()
+				view.show_result(r, false)
+		elif view.placed():
 			model.before_rebuild()
 			view.show_result(r, _frame_next)   # (the scene's base replaced: your layer kept)
 			_frame_next = false
@@ -1009,6 +1011,26 @@ func _finish_build(out: Dictionary) -> void:
 		var pj := _pending_jump
 		_pending_jump = {}
 		_resolve_jump.call_deferred(pj)
+
+
+## Whether the next build of the shown asset can go in place, part by part (MorpheasView.update_in_place): the same
+## asset shown as its code makes it, no ECurve object in the scene (one would need its cages made again: the whole path,
+## which keeps your edits).
+func _in_place_ok() -> bool:
+	var r: Node3D = view.root if view else null
+	if r == null or not is_instance_valid(r) or str(r.get_meta("morpheas_built", "")) != str(adapter.get("id", "")) or not r.has_meta("ec_code_src"):
+		return false
+	if str((r.get_meta("ec_code_src") as Dictionary).get("emp", "")) != str(emp):
+		return false
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var er: Node3D = MECM.root_of(model.ed) if model and model.ed else null
+	if er != null and er != r:
+		for l in MECM.tree_layers(er):
+			if not MECM.objects(l).is_empty():
+				return false
+		if not (er.get_meta(MECM.TWINS, []) as Array).is_empty():
+			return false
+	return true
 
 
 ## A build held back (the scene wasn't the generator's yet) shown, now that it is.
@@ -1027,8 +1049,6 @@ var _held: Array = []
 
 ## (ECurves' view, before ECurves) A joint of the generator's skeleton picked or dragged: taken.
 func viewport_input(e: InputEvent) -> bool:
-	if curves and curves.view_input(e):   # (a part's shape curves open: their points first)
-		return true
 	return view != null and view.view_input(e)
 
 
@@ -1511,7 +1531,7 @@ func _input(event: InputEvent) -> void:
 	if Keybinds.pressed(k, "ec_edit_mode") and not (f is LineEdit or f is TextEdit) and model.ed:
 		# (Tab: Object / Edit mode - before the GUI takes it to move the focus)
 		get_viewport().set_input_as_handled()
-		model.ed.curve_tools.toggle_edit_mode()   # (a generated asset's part: its shape curves - part_edit_mode)
+		model.ed.curve_tools.toggle_edit_mode()   # (a part made by code: made ECurve objects, then edited - morpheas_ecm.gd adopt)
 		return
 	# (the keys: Keybinds' actions - Settings > Controls)
 	var act := Callable()
@@ -1710,6 +1730,23 @@ func _object_tab(side: Control) -> Control:
 		grid.name = "TransformGrid"
 		head.add_child(grid)
 	return sc
+
+
+## Tools > Object's View section (morpheas_object_view.gd): under the selection's name, place, turn and size.
+func _add_object_view() -> void:
+	var box := find_child("ObjectBox", true, false)
+	if box == null or model == null or model.get("ed") == null:
+		set_meta("object_view", self)   # (no Object tab: nothing to add - not looked for again each frame)
+		return
+	var ov := box.get_node_or_null("ObjectView")
+	if ov == null:
+		ov = load("res://scripts/editor/morpheas/morpheas_object_view.gd").new()
+		ov.call("setup", self)
+		var head := box.get_node_or_null("Transform")
+		box.add_child(ov)
+		if head:
+			box.move_child(ov, head.get_index() + 1)
+	set_meta("object_view", ov)
 
 
 ## Tools > Layers: the scene's layers and their ECurve objects (scripts/editor/morpheas/morpheas_layers.gd).
@@ -2058,8 +2095,6 @@ func _make_parts() -> void:
 	parts = MorpheasParts.new()
 	parts.setup(self, model.ed)
 	parts.build_tab()
-	curves = MorpheasCurves.new()
-	curves.setup(self)
 
 
 ## The Properties tab shows what's selected: one part (or its pieces) - that part's own properties and its shape
@@ -2141,15 +2176,6 @@ func _on_prop_changed(k: String, v: Variant) -> void:
 	_on_param_edited(k, v)
 
 
-## (ECurves: a double-click on part `p` - into its Edit mode) A generated asset's part: its shape curves opened
-## (MorpheasCurves) - true; else false (ECurves' own Edit mode).
-func part_edit_mode(p: Node) -> bool:
-	if curves == null or not p.has_meta("asset_cage"):
-		return false
-	model.ed.select_part(p)
-	if curves.on:
-		curves.close()
-	return curves.open(p)
 
 
 ## The generated assets' and their parts' turntables (made the first time they're wanted).
@@ -2175,8 +2201,8 @@ func revert_all() -> void:
 func _cage_revert() -> bool:
 	const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
 	var ed: Node = model.ed if model else null
-	var r: Node3D = MECM.ensure_root(ed) if ed else null
-	if r == null:
+	var r: Node3D = MECM.root_of(ed) if ed else null
+	if r == null or r.has_meta(MECM.CODE_SRC):   # (an asset shown as its code makes it: MorpheasModel.revert_asset)
 		return false
 	var top: Node = null
 	for ln in MECM.tree_layers(r):

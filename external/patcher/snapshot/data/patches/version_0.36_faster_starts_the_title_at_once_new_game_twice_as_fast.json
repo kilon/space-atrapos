@@ -3,11 +3,12 @@
  "id": "0.36",
  "title": "Faster starts: the title at once, New game twice as fast",
  "date": "2026-12-17",
- "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123).",
+ "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124).",
  "patches": [
   "0121",
   "0122",
-  "0123"
+  "0123",
+  "0124"
  ],
  "steps": [
   {
@@ -174,6 +175,91 @@
      "color": "purple",
      "size": 15,
      "delay": 0.6
+    }
+   ]
+  },
+  {
+   "patch": "0124",
+   "title": "Patch 0124 - ECurves only when you change them",
+   "text": "Morpheas now keeps ECurve objects only for what you actually change. Tab on a part always opens ECurves' Edit mode and turns that one part into a single ECurve object, listed in Layers exactly where the part was; leave Edit mode without changing it and it goes back to the plain part, so nothing unused is stored.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0124\nECurves only when you change them",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Tab on a part always opens ECurves",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "Shape curves and the Shapes librar",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "One part, one ECurve object, only ",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "Edit mode: every vertex you can se",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      340
+     ],
+     "text": "Tooltips, Object view, back to pro",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      340
+     ],
+     "text": "A property turned remakes only the",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
     }
    ]
   }

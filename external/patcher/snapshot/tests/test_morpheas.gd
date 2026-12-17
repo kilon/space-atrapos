@@ -920,7 +920,7 @@ func test_modelling_is_part_of_morpheas() -> void:
 	await _built(m)   # (the asset opened above built through: the checks below read it)
 	var mc := m.find_child("ModelCats", true, false)
 	check(mc is OptionButton and (mc as OptionButton).item_count == ed.MODEL_CATS.size(), "the models' categories a drop-down")
-	check(m.find_child("ShapeCats", true, false) is OptionButton and m.find_child("MaterialGroups", true, false) is OptionButton, "the shapes' and the materials' too")
+	check(m.find_child("MaterialGroups", true, false) is OptionButton, "the materials' too")   # (the Shapes library's categories: gone since 2026-12-17)
 	check(m.find_children("Cat_*", "Button", true, false).filter(func(b): return not b is OptionButton).is_empty() and m.find_children("GenCat_*", "", true, false).is_empty(), "no rows of category buttons left")
 	var tt := m.find_child("ToolTabs", true, false) as TabContainer
 	var names: Array = []
@@ -2347,6 +2347,7 @@ func test_layers_tool() -> void:
 	check(m.find_child("Sockets", true, false) == null and m.view.get("_socks") == null, "no Sockets switch, no snapping points drawn")
 	var r: Node3D = MECM.root_of(ed)
 	check(r != null and r.has_meta(MECM.GEN_META), "the scene is the look's ECurve model")
+	r.remove_meta(MECM.CODE_SRC)   # (a code-made asset's layers stay out of sight - its converted objects shown in "Made by code": test_morpheas_code_parts; here the tool on a model's own layers)
 	var tops: Array = MECM.layers(ed).filter(func(l): return not MECM.is_ref_layer(l))   # (Made by code - emptied by the Tabs - aside)
 	check(tops.size() == 1 and str(MECM.info(tops[0])["id"]) == "asset" and str(MECM.info(tops[0])["name"]) != "asset", "one top layer, named after the asset (%s)" % str(MECM.info(tops[0])["name"]))
 	var asset: Node3D = tops[0]
@@ -2658,4 +2659,25 @@ func test_generator_tool() -> void:
 		var made := CustomAssets.make(c["script"], 0)
 		check(not made.has("error") and not (made["surfaces"] as Array).is_empty(), "it builds (%s)" % str(made.get("error", "")))
 	MorpheasNew.unregister("gen_test_crate")
+	m.free()
+
+
+## A property turned rebuilds only the parts it changes (the user, 2026-12-17: "only the object that is affected by
+## that specific property"): the engines' size - the two engines made again, every other part the very same node.
+func test_property_rebuilds_only_its_parts() -> void:
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var m := _open()
+	check(await _built(m), "built")
+	m.select("ship")
+	var ready := func(): return m._task < 0 and not m._want and str(m.adapter.get("id", "")) == "ship" and not m.view.busy() and m.view.placed() and m.view.root.has_meta(MECM.CODE_SRC)
+	check(await _wait(ready, 900), "the ship built")
+	var before := {}
+	for c in m.view.root.get_children():
+		before[c.get_instance_id()] = str(c.name)
+	m._on_param_edited("engine_size", 1.25)
+	check(await _wait(func(): return m.view.has_meta("in_place_last") and ready.call(), 900), "rebuilt in place")
+	var changed: Array = m.view.root.get_children().filter(func(c): return not before.has(c.get_instance_id()))
+	check(changed.size() == 2 and changed.all(func(c): return str(c.get_meta("asset_part", "")).begins_with("engines")), "only the engines made again (%s)" % str(changed.map(func(c): return c.name)))
+	check(m.view.root.get_child_count() == before.size(), "every other part kept (%d)" % m.view.root.get_child_count())
+	check(changed.all(func(c): return before.values().has(str(c.name))), "named as they were")
 	m.free()

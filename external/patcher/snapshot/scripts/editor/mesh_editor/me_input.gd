@@ -197,10 +197,8 @@ func _double_click_mode(e: InputEvent) -> bool:
 		return false
 	if p == null:
 		return false
-	if host and host.has_method("part_edit_mode") and host.part_edit_mode(p):
-		return true   # (a generated asset's part: its own Edit mode - Morpheas)
-	if not ct.is_eco(p) and not is_mesh_object(p):
-		return false   # (a reference mesh: selected, never edited)
+	if not ct.is_eco(p) and not is_mesh_object(p) and not p.has_meta("ec_reference"):
+		return false   # (nothing to edit)
 	select_part(p)
 	ct.set_edit_mode(true)
 	return true

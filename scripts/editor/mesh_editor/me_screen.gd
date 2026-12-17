@@ -18,9 +18,6 @@ func _build() -> void:
 		add_child(col)
 	else:
 		col = TalosNav.wrap(UI.modal(self, ACCENT, Vector2.ZERO, true), "mesh", func(id): TalosNav.go(get_tree(), id, guard))
-	shape_tools = ShapeTools.new()
-	add_child(shape_tools)
-	shape_tools.setup(self)
 	mods = MeshMods.new()
 	mods.name = "MeshMods"
 	add_child(mods)
@@ -79,7 +76,7 @@ func _build() -> void:
 	view.tooltip_text = ""
 	view.clip_contents = true   # (its lines - an axis, the gizmo, the knife - kept inside the view)
 	view.gui_input.connect(_view_input)
-	view.set_drag_forwarding(Callable(), _can_drop_shape, _drop_shape)   # (a shape dragged in from the Shapes tab)
+	view.set_drag_forwarding(Callable(), _can_drop_shape, _drop_shape)   # (a primitive, an ECurve object or a material dragged in)
 	view.mouse_exited.connect(func():
 		_mouse = view.size * 0.5
 		if _focus != Vector3.INF and _drag == "" and xf.is_empty():
@@ -234,8 +231,6 @@ func _build_left() -> Control:
 	_files.item_activated.connect(func(i): open(str(_files.get_item_metadata(i))))
 	_files.set_drag_forwarding(_drag_model, Callable(), Callable())   # (an ECurve object dragged into the view: added there)
 	_models_box.add_child(_files)
-	shape_tools.browser.visible = false
-	left.add_child(shape_tools.browser)
 	var prims: Control = load("res://scripts/editor/mesh/primitive_browser.gd").new()
 	prims.name = "PrimitiveBrowser"
 	prims.visible = false
@@ -772,7 +767,6 @@ func _build_right() -> Control:
 	ops.add_child(_btn("Duplicate", "duplicate", Keybinds.ref("ec_duplicate"), "A copy of the selected ECurve object (beside it in the ECurve objects list).", duplicate_part))
 	ops.add_child(_btn("Delete ECurve object", "delete", "X / Delete", "Removes the selected ECurve object.", delete_part))
 	_build_bind(box)
-	shape_tools.build_right(box)
 
 
 	_edit_box = VBoxContainer.new()
@@ -933,7 +927,6 @@ func update_side_panel() -> void:
 		"EDGES": curve_pick,
 		"SKETCH": drawing,
 		"ECURVE OBJECTS FROM EDGES": false,
-		"SHAPE": has_part and mode == "object" and part.has_meta("mesh_shape"),
 		"MATERIAL": has_part,
 		"REFERENCE IMAGES": nothing,
 		"ON THE MESH": false,

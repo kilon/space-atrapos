@@ -74,7 +74,7 @@ var _sock_sig := 0
 var base_info := {}
 ## The build's parts' sockets ({part id: [socket...]}, the asset's space - AssetParts.finish).
 var _sockets := {}
-var _cages := {}        # (the build's parts' shape curves: AssetParts' cages)
+var _cages := {}        # (unused since 2026-12-17 - the shape curves removed; kept for live reload till a restart)
 
 static var _mats := {}
 
@@ -268,7 +268,6 @@ func show_result(r: Dictionary, frame_it: bool) -> void:
 	root.name = ("%s (generated)" % label).validate_node_name() if label != "" else "Generated"
 	_t_show = Time.get_ticks_usec()
 	_sockets = r.get("sockets", {})
-	_cages = r.get("cages", {})
 	root.remove_meta("ec_code_model")
 	if r.get("code_model") is Dictionary:   # (a look written as cages, shown plain: its cages kept for Tab - morpheas_ecm.gd adopt_code)
 		root.set_meta("ec_code_model", r["code_model"])
@@ -281,19 +280,11 @@ func show_result(r: Dictionary, frame_it: bool) -> void:
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):   # (its parts' sockets, in each one's space)
 			if mi.has_meta("asset_part"):
 				mi.set_meta("asset_sockets", AssetParts.local_sockets(_sockets.get(str(mi.get_meta("asset_part")), []), n.transform * AssetParts._to_root(mi, n)))
-				if _cages.has(str(mi.get_meta("asset_part"))):   # (its shape curves' cage, its space: Tab edits them - MorpheasCurves)
-					mi.set_meta("asset_cage", AssetParts.local_cage(_cages[str(mi.get_meta("asset_part"))], n.transform * AssetParts._to_root(mi, n)))
 		root.add_child(n)
 	var an: Dictionary = r.get("anim", {})
 	if an.get("skeleton") is Skeleton3D and an.get("skin") is Skin:
 		_skin_to = {"sk": an["skeleton"], "skin": an["skin"]}
-	var si := 0
-	for sf: Dictionary in r.get("surfaces", []):
-		var off := 0
-		for pc: Dictionary in sf.get("pieces", []):
-			_queue.append({"sf": sf, "si": si, "piece": pc, "off": off})
-			off += int(pc.get("tris", 0))
-		si += 1
+	_queue.append_array(_pieces_of(r))
 	for l: Array in r.get("lights", []):   # (an interior's lamps, as the game lights it: seen here and in a preview of it)
 		var o := OmniLight3D.new()
 		o.name = "Lamp"
@@ -312,6 +303,118 @@ func show_result(r: Dictionary, frame_it: bool) -> void:
 			stand_in(r["eye"][0], r["eye"][1])   # (an interior: you inside it, looking round from there)
 	if _queue.is_empty():
 		_done_showing()
+
+
+## A build's pieces as the queue takes them, each with its key (part, name, piece - the same piece found again in the
+## next build).
+static func _pieces_of(r: Dictionary) -> Array:
+	var out: Array = []
+	var seen := {}
+	var si := 0
+	for sf: Dictionary in r.get("surfaces", []):
+		var off := 0
+		var k := 0
+		for pc: Dictionary in sf.get("pieces", []):
+			var key := "%s|%s|%d" % [str(sf.get("part", "")), str(sf.get("name", "")), k]
+			var n := int(seen.get(key, 0))
+			seen[key] = n + 1
+			if n > 0:
+				key += "#%d" % n
+			out.append({"sf": sf, "si": si, "piece": pc, "off": off, "key": key})
+			off += int(pc.get("tris", 0))
+			k += 1
+		si += 1
+	return out
+
+
+## What a piece is made of: its geometry, material, place and drawing (equal: the very same part).
+static func _piece_sig(q: Dictionary) -> int:
+	var sf: Dictionary = q["sf"]
+	var pc: Dictionary = q["piece"]
+	var geo: Variant = pc["sig"] if pc.has("sig") else pc.get("arrays") if pc.get("arrays") is Array else (pc.get("mesh") as Object).get_instance_id() if pc.get("mesh") is Object else null
+	return hash([geo, str(sf.get("material", "plain")), sf.get("scale", 1.0), sf.get("xform"), sf.get("custom"), sf.get("instance", {}),
+		sf.get("locked", false), sf.get("see_through", false), str(sf.get("in_game", "")), str(sf.get("part", "")), int(q["si"])])
+
+
+## (a knob turned - the user, 2026-12-17: "I don't want for the properties when they change to recreate the entire
+## asset ... only the object that is affected by that specific property") The new build `r` put in place of the shown
+## one piece by piece: a piece made just as before kept as it is (its node, selection, view), a changed one replaced
+## where it stood, new ones added, gone ones taken out. False (nothing done - the caller shows it whole): a build that
+## isn't parts alone, or parts from before this was kept.
+func update_in_place(r: Dictionary) -> bool:
+	if not placed() or not _queue.is_empty() or r.get("node") is Node or r.get("model") is Dictionary or not (r.get("lights", []) as Array).is_empty():
+		return false
+	var an: Dictionary = r.get("anim", {})
+	if an.get("skeleton") is Skeleton3D:
+		return false
+	var have := {}
+	for c in root.get_children():
+		if not c.has_meta(PART_META):
+			continue
+		if not c is MeshInstance3D or not c.has_meta("mv_key"):
+			return false
+		have[str(c.get_meta("mv_key"))] = c
+	var want := _pieces_of(r)
+	var keys := {}
+	for q in want:
+		keys[str(q["key"])] = q
+	_sockets = r.get("sockets", {})
+	root.set_meta(BASE_META, base_info.duplicate(true))
+	var saved := base_info.duplicate(true)
+	saved["params"] = var_to_str(base_info.get("params", {}))
+	root.set_meta("extras", {"atrapos_group": true, "morpheas_base": saved})
+	root.remove_meta("ec_code_model")
+	if r.get("code_model") is Dictionary:
+		root.set_meta("ec_code_model", r["code_model"])
+	var sel: Array = ed.selected_parts() if ed and ed.has_method("selected_parts") else []
+	var gone: Array = []
+	var resel: Array = []
+	var names: Array = []   # [new node, the old one's name] - the replacement named as it was (once the old is out)
+	var n_new := 0
+	var top := 0.0
+	for c in root.get_children():
+		top = maxf(top, float(c.get_meta("ec_code_order", 0.0)))
+	for k in have:
+		var old: MeshInstance3D = have[k]
+		if keys.has(k) and int(old.get_meta("mv_sig", 0)) == _piece_sig(keys[k]):
+			keys.erase(k)   # (made just as before: kept)
+			continue
+		gone.append(old)
+		if keys.has(k):   # (changed: the new one where it stood)
+			var at := old.get_index()
+			_add_piece(keys[k])
+			var nn: Node = root.get_child(root.get_child_count() - 1)
+			root.move_child(nn, at)
+			nn.set_meta("ec_code_order", old.get_meta("ec_code_order", 0.0))
+			nn.set_meta("ec_reference", true)
+			names.append([nn, str(old.name)])
+			if old in sel:
+				resel.append(nn)
+			keys.erase(k)
+			n_new += 1
+	for k in keys:   # (new pieces)
+		_add_piece(keys[k])
+		var nn: Node = root.get_child(root.get_child_count() - 1)
+		top += 1.0
+		nn.set_meta("ec_code_order", top)
+		nn.set_meta("ec_reference", true)
+		n_new += 1
+	for old in gone:
+		root.remove_child(old)
+	for nm in names:
+		(nm[0] as Node).name = str(nm[1])
+	parts = parts.filter(func(p): return is_instance_valid(p["node"]) and not p["node"] in gone)
+	if ed and ed.has_method("base_parts_gone") and not gone.is_empty():
+		ed.base_parts_gone(gone)
+	for old in gone:
+		old.queue_free()
+	if not resel.is_empty() and ed and ed.has_method("select_parts"):
+		ed.select_parts(sel.filter(func(x): return is_instance_valid(x) and not x in gone) + resel)
+	radius = maxf(float(r.get("size", 0.0)), 0.5)
+	set_meta("in_place_last", [have.size(), gone.size(), n_new])   # (the last update: [pieces before, replaced or gone, made] - tests, the status)
+	_t_show = Time.get_ticks_usec()
+	_done_showing()
+	return true
 
 
 ## Every node of a node-built asset marked the generator's.
@@ -410,9 +513,10 @@ func _add_piece(q: Dictionary) -> void:
 	if sf.has("part"):   # (a part of the asset: its properties in the Properties tab, its sockets to snap to)
 		mi.set_meta("asset_part", str(sf["part"]))
 		mi.set_meta("asset_sockets", AssetParts.local_sockets(_sockets.get(str(sf["part"]), []), mi.transform))
-		if _cages.has(str(sf["part"])):   # (its shape curves' cage, its space: Tab edits them - MorpheasCurves)
-			mi.set_meta("asset_cage", AssetParts.local_cage(_cages[str(sf["part"])], mi.transform))
 	mi.set_meta("morpheas_surface", int(q["si"]))
+	if q.has("key"):   # (which piece of the build it is and what it was made of: a knob changed - only the changed ones replaced, update_in_place)
+		mi.set_meta("mv_key", str(q["key"]))
+		mi.set_meta("mv_sig", _piece_sig(q))
 	mi.set_meta("morpheas_mat_key", Recipes.mat_kind(sf.get("material", "plain")))   # (its kind: found again after a reroll - Recipes.match_paths)
 	mi.set_meta(PART_META, true)
 	if sf.get("locked", false):
@@ -912,7 +1016,7 @@ func pick(at: Vector2) -> Dictionary:
 			continue   # (freed - a reference part taken out by its ECurve copy)
 		var node: GeometryInstance3D = nv
 		var tm: TriangleMesh = part.get("tm")
-		if not node.is_visible_in_tree() or (ed and ed.has_method("local_out") and ed.local_out(node)):
+		if not node.is_inside_tree() or not node.is_visible_in_tree() or (ed and ed.has_method("local_out") and ed.local_out(node)):   # (out of the scene: a plain piece Tab set aside)
 			i += 1
 			continue   # (hidden - by you or a local view)
 		var inv := node.global_transform.affine_inverse()

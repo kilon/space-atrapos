@@ -10,7 +10,6 @@ const FileBrowser := preload("res://scripts/ui/file_browser.gd")
 const EditMesh := preload("res://scripts/editor/mesh/edit_mesh.gd")
 const MeshView := preload("res://scripts/editor/mesh/mesh_view.gd")
 const MeshIO := preload("res://scripts/editor/mesh/mesh_io.gd")
-const ShapeTools := preload("res://scripts/editor/mesh/shape_tools.gd")
 const MaterialTools := preload("res://scripts/editor/mesh/material_tools.gd")
 const MeshOps := preload("res://scripts/editor/mesh/mesh_ops.gd")
 const DeformTools := preload("res://scripts/editor/mesh/deform_tools.gd")
@@ -91,8 +90,8 @@ var _tpose_btn: Button
 var sel_parts: Array = []
 ## The part that was selected when another was right-clicked (a boolean's A).
 var _menu_prev: MeshInstance3D
-## The shape library, its browser and panel, the booleans (mesh/shape_tools.gd).
-var shape_tools: ShapeTools
+## (unused since 2026-12-17 - the Shapes library removed; kept till a restart: live reload)
+var shape_tools = null
 var mods: MeshMods   # (the solids' modifier stacks: booleans, mirrors - mesh_mods.gd; Morpheas's Modifiers tab)
 var mat_tools: MaterialTools
 ## Duplicate, merge by distance, inset, loop cut, select loop / ring (mesh/mesh_ops.gd).

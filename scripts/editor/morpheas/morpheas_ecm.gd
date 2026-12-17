@@ -128,7 +128,7 @@ static func active_layer(ed: Node) -> Node3D:
 	if ed == null or not is_instance_valid(ed) or ed.get("model") == null:
 		return null
 	var want := str((ed.model as Node).get_meta("ec_active_layer", ""))
-	var ls: Array = layers(ed).filter(func(l): return not is_ref_layer(l))
+	var ls: Array = layers(ed).filter(func(l): return not is_ref_layer(l) and not panel_hidden(l))
 	for l in ls:
 		if str((l as Node).name) == want:
 			return l
@@ -139,7 +139,12 @@ static func active_layer(ed: Node) -> Node3D:
 		if not is_ref_layer(l) and r != null and r.is_ancestor_of(l):
 			return l
 	if r != null and r.has_meta(CODE_SRC):   # (the model made by a Tab - only the code's layers: your objects get one of their own)
-		return add_layer(r, ECM.layer("body", "Body"))
+		var lid := "layer"
+		var k := 2
+		while not generated_layer(r, lid).is_empty() or tree_layers(r).any(func(x): return str(info(x).get("id", "")) == lid):
+			lid = "layer_%d" % k
+			k += 1
+		return add_layer(r, ECM.layer(lid, "Layer"))
 	return null
 
 
@@ -1034,6 +1039,7 @@ static func recipe_of(root: Node3D) -> Dictionary:
 	var r := {"format": 2, "asset": str(root.get_meta(ASSET_META, "")), "overrides": {}, "added": [], "states": {}, "levels": {}, "mats": {},
 		"layers": {}, "weights": {}}
 	var seen := {}
+	var unused := _unused_twins(root)   # (parts Tab converted, left as they were: not yours to keep - revert_unused)
 	var lns: Array = tree_layers(root)
 	var order_gen: Array = (g.get("layers", []) as Array).map(func(l): return str(l.get("id", "")))
 	var order_now: Array = []
@@ -1043,9 +1049,12 @@ static func recipe_of(root: Node3D) -> Dictionary:
 		order_now.append(lid)
 		var gl := ECM.find_layer(g, lid)
 		if gl.is_empty():
-			if objects(ln).is_empty() and sublayers(ln).is_empty():
+			if objects(ln).filter(func(x): return not unused.has(str(eco(x).get("id", "")))).is_empty() and sublayers(ln).is_empty():
 				continue   # (an empty layer of yours - the one made for new objects: nothing to keep)
-			r["added"].append(layer_record(ln))
+			var lr := layer_record(ln)
+			if lr.get("objects") is Array:
+				lr["objects"] = (lr["objects"] as Array).filter(func(x): return not (x is Dictionary and unused.has(str(x.get("id", "")))))
+			r["added"].append(lr)
 			for mi in objects(ln):
 				seen[str(eco(mi).get("id", ""))] = true
 			continue
@@ -1068,6 +1077,8 @@ static func recipe_of(root: Node3D) -> Dictionary:
 			var o := object_record(mi)
 			var oid := str(o.get("id", ""))
 			seen[oid] = true
+			if unused.has(oid):
+				continue
 			var go := ECM.find(g, oid)
 			var gobj: Dictionary = go.get("object", {})
 			if go.is_empty():
@@ -1094,7 +1105,7 @@ static func recipe_of(root: Node3D) -> Dictionary:
 	var conv: Dictionary = root.get_meta(CONVERTED, {})
 	for go in ECM.objects(g):
 		var oid := str(go.get("id", ""))
-		if not seen.has(oid) and (not mixed or conv.has(oid)):
+		if not seen.has(oid) and (not mixed or conv.has(oid)) and not unused.has(oid):
 			r["overrides"][oid] = null
 	if order_now != order_gen.filter(func(x): return x in order_now) or order_now.size() != order_gen.filter(func(x): return x in order_now).size() + (r["added"] as Array).filter(func(l): return not str(l.get("id", "")) in order_gen).size():
 		for i in order_now.size():
@@ -1163,12 +1174,292 @@ static func adopt(ed: Node, refs: Array) -> Array:
 	var r := ensure_root(ed)
 	if r == null:
 		return []
-	var by_code := adopt_code(r, refs)   # (the code's own cages for the parts picked - only those parts: the rest stay plain)
+	var stash := {}
+	var by_code := adopt_code(r, refs, {}, stash)   # (the code's own cages for the parts picked - only those parts: the rest stay plain)
 	refs = refs.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion() and x.is_inside_tree())
-	if refs.is_empty():
-		return by_code
-	var exact := _adopt_exact(ed, r, refs)
+	var exact := _adopt_exact(ed, r, refs, stash) if not refs.is_empty() else []
+	_twins_add(ed, r, stash)
 	return by_code + exact
+
+
+# --- Twins: a part converted on Tab and left as it was goes back to plain -------------------------------
+# (the user, 2026-12-17: "when I go to edit mode and you convert to e-curves, and I don't change anything, and then go
+# back to object mode, delete the e-curves completely ... Only store e-curves that have modified the mesh". Tab sets the
+# part's plain pieces aside - out of the scene, kept (never hidden: _drop_ref's reason) - and notes what its new ECurve
+# objects were; leaving Edit mode (revert_unused) gives every part whose objects are all as they were made its plain
+# pieces back and deletes the objects.)
+
+const TWINS := "ec_twins"   # (on the model's root) [{key, objs, sigs, plain: [[node, parent, index, owner]], ids, mark}]
+
+
+static func _twin_sig(mi: Node) -> Array:
+	var l := layer_of(mi)
+	return [eco(mi).hash(), (mi as Node3D).transform, (mi as Node3D).visible, l.get_instance_id() if l else 0]
+
+
+static func _twins_add(ed: Node, r: Node3D, stash: Dictionary) -> void:
+	var tw: Array = r.get_meta(TWINS, [])
+	var u: Variant = ed.get("_undo")
+	var mark: Variant = (u as Array).back() if u is Array and not (u as Array).is_empty() else null
+	for k in stash:
+		var e: Dictionary = stash[k]
+		var objs: Array = (e.get("objs", []) as Array).filter(func(x): return is_instance_valid(x))
+		if objs.is_empty() or (e.get("plain", []) as Array).is_empty():
+			for q in e.get("plain", []):   # (nothing made for it: its pieces back where they were)
+				_put_back(q)
+			continue
+		tw.append({"key": k, "objs": objs, "sigs": objs.map(func(x): return _twin_sig(x)), "plain": e["plain"],
+			"ids": e.get("ids", objs.map(func(x): return str(eco(x).get("id", "")))), "mark": mark})
+	r.set_meta(TWINS, tw)
+
+
+## A plain piece set aside by Tab ([node, parent, index, owner]) put back in its place.
+static func _put_back(q: Array) -> Node:
+	var n: Node = q[0]
+	var par: Node = q[1]
+	if not is_instance_valid(n):
+		return null
+	if not is_instance_valid(par) or par.is_queued_for_deletion():
+		n.free()
+		return null
+	if n.get_parent() == null:
+		par.add_child(n)
+		par.move_child(n, mini(int(q[2]), par.get_child_count() - 1))
+		if is_instance_valid(q[3]) and (q[3] as Node).is_ancestor_of(n):
+			n.owner = q[3]
+	return n
+
+
+## (leaving Edit mode) Every part converted on Tab whose ECurve objects are all as they were made: the objects deleted,
+## its plain pieces back. The plain nodes put back.
+static func revert_unused(ed: Node) -> Array:
+	var r := root_of(ed)
+	if r == null or not r.has_meta(TWINS):
+		return []
+	var keep: Array = []
+	var back: Array = []
+	var gone: Array = []
+	for e: Dictionary in r.get_meta(TWINS):
+		var objs: Array = e["objs"]
+		var same := objs.all(func(x): return is_instance_valid(x) and not (x as Node).is_queued_for_deletion() and (x as Node).get_parent() != null)
+		for i in objs.size():
+			if same and _twin_sig(objs[i]) != e["sigs"][i]:
+				same = false
+		if not same:
+			keep.append(e)   # (edited: kept as ECurve objects - its plain pieces kept aside still: Convert back to procedural mesh, to_code)
+			continue
+		gone.append(e)
+	if gone.is_empty():
+		return []
+	var conv: Dictionary = r.get_meta(CONVERTED, {}).duplicate()
+	var layers := {}
+	for e: Dictionary in gone:
+		for x in e["objs"]:
+			var l := layer_of(x)
+			if l:
+				layers[l] = true
+			x.get_parent().remove_child(x)
+			x.queue_free()
+		for id in e["ids"]:
+			conv.erase(id)
+		for q in e["plain"]:
+			var n := _put_back(q)
+			if n:
+				back.append(n)
+	r.set_meta(CONVERTED, conv)
+	for l in layers:   # (the layers they made, left empty: out)
+		while l is Node3D and is_instance_valid(l) and is_layer(l) and not is_ref_layer(l) and l != r and objects(l).filter(func(x): return not x.is_queued_for_deletion()).is_empty() and sublayers(l).is_empty():
+			var p: Node = l.get_parent()
+			p.remove_child(l)
+			l.queue_free()
+			l = p
+	r.set_meta(TWINS, keep)
+	_trim_undo(ed, gone, keep)
+	return back
+
+
+## The undo steps made since the reverted parts were converted (steps on objects no longer there) dropped - only when no
+## part kept was converted in the same while.
+static func _trim_undo(ed: Node, gone: Array, kept: Array) -> void:
+	var u: Variant = ed.get("_undo")
+	if not u is Array:
+		return
+	var at := -1
+	for e in gone:
+		var m: Variant = e["mark"]
+		var i := 0 if m == null else (u as Array).find_custom(func(x): return is_same(x, m)) + 1
+		if m != null and i == 0:
+			i = -1   # (its mark rolled off the stack: nothing to trim safely)
+		if i >= 0 and (at < 0 or i < at):
+			at = i
+	if at < 0 or at >= (u as Array).size():
+		return
+	for e in kept:   # (a part kept that was converted after that point: its steps stay)
+		var m: Variant = e["mark"]
+		if m == null or (u as Array).find_custom(func(x): return is_same(x, m)) + 1 >= at:
+			return
+	(u as Array).resize(at)
+	var rd: Variant = ed.get("_redo")
+	if rd is Array:
+		(rd as Array).clear()
+
+
+## The ids of the objects of parts Tab converted that are still as they were made (theirs and the ones joined into them).
+static func _unused_twins(r: Node) -> Dictionary:
+	var out := {}
+	for e: Dictionary in r.get_meta(TWINS, []):
+		var objs: Array = e["objs"]
+		var same := objs.all(func(x): return is_instance_valid(x) and not (x as Node).is_queued_for_deletion() and (x as Node).get_parent() != null)
+		for i in objs.size():
+			if same and _twin_sig(objs[i]) != e["sigs"][i]:
+				same = false
+		if same:
+			for x in objs:
+				out[str(eco(x).get("id", ""))] = true
+			for id in e["ids"]:
+				out[str(id)] = true
+	return out
+
+
+## Whether ECurve object `n` is a part made by code converted (Tab, or put back by a rebuild with your edits).
+static func is_code_twin(n: Node) -> bool:
+	if not is_object(n):
+		return false
+	var r := _root_above(n)
+	if r == null or not r.has_meta(CODE_SRC):
+		return false
+	var id := str(eco(n).get("id", ""))
+	return n.has_meta(CODE_AT) or (r.get_meta(CONVERTED, {}) as Dictionary).has(id)
+
+
+## (Convert back to procedural mesh - the user, 2026-12-17: "discard any eCurve object, any eCurve editing ... revert it
+## back to its procedural mesh ... also in the case when the eCurve object has actually edits") ECurve objects `nodes`
+## that are code parts given back as their code makes them, every edit dropped: a part converted since the last build -
+## its plain piece put back, one undo step; one put back by a build (your saved edits) - the asset built again without
+## that part's edits. How many parts.
+static func to_code(ed: Node, nodes: Array) -> int:
+	var r := root_of(ed)
+	if r == null or not r.has_meta(CODE_SRC):
+		return 0
+	nodes = nodes.filter(func(x): return is_instance_valid(x) and is_code_twin(x))
+	var tw: Array = r.get_meta(TWINS, [])
+	var hit: Array = tw.filter(func(e): return (e["objs"] as Array).any(func(x): return x in nodes))
+	var rest: Array = nodes.filter(func(x): return not hit.any(func(e): return x in (e["objs"] as Array)))
+	var n := hit.size()
+	if not hit.is_empty():
+		var objs: Array = []
+		var where: Array = []
+		for e in hit:
+			for x in e["objs"]:
+				if is_instance_valid(x) and (x as Node).get_parent() != null:
+					objs.append(x)
+					where.append([x, (x as Node).get_parent(), (x as Node).get_index(), (x as Node).owner])
+		var plain: Array = []
+		for e in hit:
+			plain.append_array(e["plain"])
+		var ids: Array = []
+		for e in hit:
+			ids.append_array(e["ids"])
+		var do_it := func():
+			for w in where:
+				if is_instance_valid(w[0]) and (w[0] as Node).get_parent():
+					(w[0] as Node).get_parent().remove_child(w[0])
+			for q in plain:
+				_put_back(q)
+			var c: Dictionary = r.get_meta(CONVERTED, {}).duplicate()
+			for id in ids:
+				c.erase(id)
+			r.set_meta(CONVERTED, c)
+			r.set_meta(TWINS, (r.get_meta(TWINS, []) as Array).filter(func(e): return not hit.any(func(h): return is_same(h, e))))
+			if ed.has_method("select_parts"):
+				ed.select_parts(plain.map(func(q): return q[0]).filter(func(x): return is_instance_valid(x)))
+		var undo_it := func():
+			for q in plain:
+				if is_instance_valid(q[0]) and (q[0] as Node).get_parent():
+					(q[0] as Node).get_parent().remove_child(q[0])
+			for w in where:
+				if is_instance_valid(w[0]) and is_instance_valid(w[1]) and (w[0] as Node).get_parent() == null:
+					(w[1] as Node).add_child(w[0])
+					(w[1] as Node).move_child(w[0], mini(int(w[2]), (w[1] as Node).get_child_count() - 1))
+					(w[0] as Node).owner = w[3] if is_instance_valid(w[3]) else null
+			var c: Dictionary = r.get_meta(CONVERTED, {}).duplicate()
+			for id in ids:
+				c[id] = true
+			r.set_meta(CONVERTED, c)
+			r.set_meta(TWINS, (r.get_meta(TWINS, []) as Array) + hit)
+			if ed.has_method("select_parts"):
+				ed.select_parts(objs.filter(func(x): return is_instance_valid(x)))
+		if ed.has_method("_do"):
+			ed._do("Convert back to procedural mesh", do_it, undo_it, objs)
+		else:
+			do_it.call()
+	if not rest.is_empty():
+		n += _to_code_rebuild(ed, r, rest)
+	return n
+
+
+## Code parts `rest` put back by a build (no plain piece kept): the asset built again with your recipe less their edits.
+static func _to_code_rebuild(ed: Node, r: Node3D, rest: Array) -> int:
+	var rec := recipe_of(r)
+	var gen: Dictionary = r.get_meta(GEN_META, {})
+	var ids := {}
+	for x in rest:
+		var id := str(eco(x).get("id", ""))
+		ids[id] = true
+		var h := ECM.find(gen, id)
+		var part := str((h.get("object", {}) as Dictionary).get("part", "")) if not h.is_empty() else ""
+		if part != "" and not id.begins_with("converted/"):
+			for o: Dictionary in ECM.objects(gen):   # (the part's every cage - the ones joined into it too)
+				if str(o.get("part", "")) == part:
+					ids[str(o.get("id", ""))] = true
+	for k in ["overrides", "states", "levels", "mats"]:
+		var d: Dictionary = rec.get(k, {})
+		for id in ids:
+			d.erase(id)
+	for l in rec.get("added", []):
+		if l is Dictionary and l.get("objects") is Array:
+			l["objects"] = (l["objects"] as Array).filter(func(o): return not (o is Dictionary and ids.has(str(o.get("id", "")))))
+	rec["added"] = (rec.get("added", []) as Array).filter(func(l): return not (l is Dictionary and (l.get("objects", []) as Array).is_empty() and not (rec.get("layers", {}) as Dictionary).has(str(l.get("id", "")))))
+	var mdl: Node = ed.get("model")
+	var mo: Variant = _morpheas_of(ed)
+	if mdl == null or mo == null:
+		return 0
+	mdl.set_meta("ec_recipe_load", rec)
+	mo.request_build(0.0)
+	return rest.size()
+
+
+static func _morpheas_of(ed: Node) -> Variant:
+	var q: Node = ed
+	while q != null:
+		if q.has_method("request_build") and q.get("model") != null:
+			return q
+		q = q.get_parent()
+	return null
+
+
+## Parts set aside by Tab and still waiting (a rebuild or the model's root going): their plain pieces freed.
+static func free_twins(r: Node) -> void:
+	if r == null or not is_instance_valid(r) or not r.has_meta(TWINS):
+		return
+	for e: Dictionary in r.get_meta(TWINS):
+		for q in e["plain"]:
+			if is_instance_valid(q[0]) and (q[0] as Node).get_parent() == null:
+				(q[0] as Node).free()
+	r.remove_meta(TWINS)
+
+
+## A plain piece set aside for part `key` in `stash` (out of the scene, kept) - null stash: taken out for good.
+static func _set_aside(mi: Node, key: String, stash: Variant) -> void:
+	if not stash is Dictionary:
+		_drop_ref(mi)
+		return
+	if mi == null or not is_instance_valid(mi) or mi.is_queued_for_deletion() or mi.get_parent() == null:
+		return
+	var e: Dictionary = (stash as Dictionary).get_or_add(key, {"objs": [], "plain": []})
+	var par := mi.get_parent()
+	(e["plain"] as Array).append([mi, par, mi.get_index(), mi.owner])
+	par.remove_child(mi)
 
 
 # --- Made by code: the asset's own objects, ECurves only for what you edit -----------------------------
@@ -1193,6 +1484,43 @@ static func code_scene(coll: Node3D, src: Dictionary) -> void:
 	set_layer_info(coll, {"name": "Made by code", "locked": false})
 	coll.remove_meta("no_select")
 	coll.set_meta(CODE_SRC, src)
+	var i := 0
+	for mi in coll.find_children("*", "MeshInstance3D", true, false):   # (each piece's place: a converted part shown there - panel_twins)
+		mi.set_meta(CODE_ORDER, float(i))
+		i += 1
+
+
+const CODE_ORDER := "ec_code_order"   # (a plain piece) its place among the code's parts
+const CODE_AT := "ec_code_at"         # (an ECurve object Tab made of a part) {order, name}: the place and the name of the piece it stands for
+
+
+## (Layers) A layer of a code-made asset's model kept out of sight: the code's own layers (and "Converted") hold the
+## objects Tab made, shown in "Made by code" where their parts were (the user, 2026-12-17: "don't mess with its layers
+## ... I want to replace the old object ... and still be in the same layer, in the same sub-layer").
+static func panel_hidden(l: Node) -> bool:
+	var r := _root_above(l)
+	if r == null or not r.has_meta(CODE_SRC) or not is_layer(l) or is_ref_layer(l):
+		return false
+	var id := str(info(l).get("id", ""))
+	return id == "converted" or not generated_layer(r, id).is_empty()
+
+
+## (Layers) The ECurve objects Tab made of `coll`'s parts that are shown in its place (in a hidden layer still).
+static func panel_twins(ed: Node) -> Array:
+	var r := root_of(ed)
+	var out: Array = []
+	if r == null or not r.has_meta(CODE_SRC):
+		return out
+	for l in tree_layers(r):
+		if panel_hidden(l):
+			for o in objects(l):
+				if o.has_meta(CODE_AT):
+					out.append(o)
+	return out
+
+
+static func _code_at(mi: Node) -> Dictionary:
+	return {"order": float(mi.get_meta(CODE_ORDER, 0.0)), "name": str(mi.name)}
 
 
 ## The asset's model as its code makes it with ECurve cages (`coll`'s CODE_MODEL, built now when missing - the look run
@@ -1228,7 +1556,7 @@ static func code_coll(mi: Node) -> Node3D:
 ## (Tab) Plain parts `refs` that the code has cages for made those ECurve objects in model root `root` - each part's
 ## every object, in its own layer (made from the model's), the part's plain pieces taken out. `refs` keeps the ones it
 ## couldn't (in place). `from`: the model with your recipe on it (readopt). The new nodes.
-static func adopt_code(root: Node3D, refs: Array, from: Dictionary = {}) -> Array:
+static func adopt_code(root: Node3D, refs: Array, from: Dictionary = {}, stash: Variant = null) -> Array:
 	var parts := {}
 	var coll: Node3D = null
 	for mi in refs:
@@ -1243,9 +1571,16 @@ static func adopt_code(root: Node3D, refs: Array, from: Dictionary = {}) -> Arra
 	if not root.has_meta(GEN_META) or not root.has_meta(CODE_SRC):
 		_tie(root, coll, gen)
 	var src: Dictionary = from if not from.is_empty() else gen
+	var at := {}   # part key -> its first plain piece's place
+	for mi in coll.find_children("*", "MeshInstance3D", true, false):
+		var pk := str(mi.get_meta("asset_part", ""))
+		if is_reference(mi) and parts.has(pk) and (not at.has(pk) or float(mi.get_meta(CODE_ORDER, 0.0)) < float(at[pk]["order"])):
+			at[pk] = _code_at(mi)
 	var done: Dictionary = root.get_meta(CONVERTED, {}).duplicate()
 	var made: Array = []
 	var got := {}
+	var groups := {}   # part key -> its objects made
+	var ids := {}      # part key -> their generated ids
 	for L: Dictionary in gen.get("layers", []):
 		for o: Dictionary in L.get("objects", []):
 			var p := str(o.get("part", ""))
@@ -1263,15 +1598,66 @@ static func adopt_code(root: Node3D, refs: Array, from: Dictionary = {}) -> Arra
 			var ln := _gen_layer(root, src, str(src["layers"][int(h["layer"])].get("id", "")))
 			if ln == null:
 				continue
-			made.append(add_object(ln, ECO.copy(h["object"]), {}, true))   # (light - drawn as the game draws it; the one you edit made full: ct_pick)
+			var nn := add_object(ln, ECO.copy(h["object"]), {}, true)   # (light - drawn as the game draws it; the one you edit made full: ct_pick)
+			var pk2 := p if parts.has(p) else key
+			if at.has(pk2):
+				nn.set_meta(CODE_AT, {"order": float(at[pk2]["order"]), "name": str(at[pk2]["name"])})
+			made.append(nn)
+			groups.get_or_add(pk2, []).append(nn)
+			(ids.get_or_add(pk2, []) as Array).append(oid)
 	root.set_meta(CONVERTED, done)
+	for pk in groups:   # (one object made by code, one ECurve object - the user, 2026-12-17: "One object that's procedural should always convert to 1 eCurve object")
+		var one := _join_part(root, groups[pk], str(at[pk]["name"]) if at.has(pk) else "")
+		for x in groups[pk]:
+			if x != one:
+				made.erase(x)
+		groups[pk] = [one]
+		if stash is Dictionary:
+			var se: Dictionary = (stash as Dictionary).get_or_add(pk, {"objs": [], "plain": []})
+			se["objs"] = [one]
+			se["ids"] = ids[pk]
 	if got.is_empty():
 		return []
 	for mi in coll.find_children("*", "MeshInstance3D", true, false):   # (the part's every plain piece out: never both drawn)
 		if is_reference(mi) and got.has(str(mi.get_meta("asset_part", ""))):
 			refs.erase(mi)
-			_drop_ref(mi)
+			_set_aside(mi, str(mi.get_meta("asset_part", "")), stash)
 	return made
+
+
+## A part's ECurve objects `objs` (made of its code's cages - one a material, a moving piece...) joined into the first
+## (ops/join.gd - Join's own: cages brought into its place, materials matched), named `name` (the plain part's); the
+## others taken out (their ids stay converted: the recipe gives the first the joined cage, the rest taken away). A part
+## whose objects add or cut (a layer's booleans) stays as they are. The one object.
+static func _join_part(root: Node3D, objs: Array, name: String) -> Node:
+	var one: Node = objs[0]
+	var o := eco(one).duplicate()
+	if objs.size() > 1 and not objs.any(func(x): return int(eco(x).get("state", 0)) != 0):
+		var inv := _to_root(one, root).affine_inverse()
+		var J: GDScript = load("res://scripts/editor/ecurve/ops/join.gd")
+		var r: Dictionary = J.run(eco(one), objs.slice(1).map(func(x): return [eco(x), inv * _to_root(x, root)]))
+		if str(r.get("error", "")) == "":
+			o = (r["o"] as Dictionary).duplicate()
+			for x in objs.slice(1):
+				x.get_parent().remove_child(x)
+				x.queue_free()
+	if name != "" and objs.size() > 1:
+		o["name"] = name
+		one.name = name.validate_node_name()
+	if o != eco(one):
+		set_eco(one, o)
+	return one
+
+
+## Node `n`'s transform in `root`'s space (in the tree or not).
+static func _to_root(n: Node, root: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var q := n
+	while q != null and q != root:
+		if q is Node3D:
+			t = (q as Node3D).transform * t
+		q = q.get_parent()
+	return t
 
 
 ## (after a rebuild shown as its code makes it - collection `coll`) Recipe `rec` - your edits kept over a knob turned, or
@@ -1399,7 +1785,7 @@ static func plain_of_model(res: Dictionary, palette: String, asset: String, titl
 
 
 ## (Tab on a look's reference meshes the code has no cage for) Each mesh converted exactly.
-static func _adopt_exact(ed: Node, r: Node3D, refs: Array) -> Array:
+static func _adopt_exact(ed: Node, r: Node3D, refs: Array, stash: Variant = null) -> Array:
 	var ln: Node3D = null
 	for c in tree_layers(r):
 		if str(info(c).get("id", "")) == "converted":
@@ -1413,6 +1799,7 @@ static func _adopt_exact(ed: Node, r: Node3D, refs: Array) -> Array:
 			continue
 		var xf: Transform3D = r.global_transform.affine_inverse() * (mi as Node3D).global_transform if (mi as Node3D).is_inside_tree() and r.is_inside_tree() else (mi as Node3D).transform
 		var sm: Mesh = (mi as MeshInstance3D).mesh
+		var n0 := made.size()
 		for si in sm.get_surface_count():   # (an object a surface: its material, its channels kept - _as_source)
 			if sm is ArrayMesh and (sm as ArrayMesh).surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
 				continue
@@ -1430,7 +1817,16 @@ static func _adopt_exact(ed: Node, r: Node3D, refs: Array) -> Array:
 				MX.economise(o)   # (a spline cage: the fewest points that keep the shape - smooth runs, real corners kept)
 				_adopt_one(r, ln, o, made, {"mesh": placed, "material": mat, "overlay": mi.get_meta("outline_was") if mi.has_meta("outline_was") else (mi as MeshInstance3D).material_overlay,
 					"shadow": (mi as MeshInstance3D).cast_shadow})
-		_drop_ref(mi)   # (the user: "remove the old version ... so we dont have such conflict" - the converted object has its own copy)
+		var xk := "x:%d" % mi.get_instance_id()
+		if made.size() - n0 > 1:   # (a surface an object, a piece of one: joined - one object made by code, one ECurve object)
+			var mine := made.slice(n0)
+			var one := _join_part(r, mine, str(mi.name))
+			made = made.slice(0, n0) + [one]
+		if mi.has_meta(CODE_ORDER) and made.size() > n0:
+			(made[n0] as Node).set_meta(CODE_AT, {"order": float(mi.get_meta(CODE_ORDER)), "name": str(mi.name)})
+		if stash is Dictionary:
+			(stash as Dictionary).get_or_add(xk, {"objs": [], "plain": []})["objs"] = made.slice(n0)
+		_set_aside(mi, xk, stash)   # (the user: "remove the old version ... so we dont have such conflict" - the converted object has its own copy)
 	return made
 
 

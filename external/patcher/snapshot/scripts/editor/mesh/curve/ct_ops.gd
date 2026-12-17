@@ -30,6 +30,8 @@ func action_ok(when: String) -> bool:
 			return not ec_edit and not selected_ecos().is_empty()
 		"object_multi":
 			return not ec_edit and selected_ecos().size() >= 2
+		"code_sel":
+			return not ec_edit and selected_ecos().any(func(n): return bool(load(MECM_PATH).is_code_twin(n)))
 		"generated_sel":
 			if ec_edit:
 				return false
@@ -388,14 +390,25 @@ func join_objects() -> bool:
 ## Object view: the selected ECurve objects drawn as `mode` - "rendered" (their materials), "solid" (white) or "wire"
 ## (their lines) - whatever the view's own shading (object_display.gd). One undo step; saved with them (the editor's only).
 func set_display(mode: String) -> bool:
-	var objs := selected_ecos()
+	var objs := view_targets()
 	if objs.is_empty() or not mode in ["rendered", "solid", "wire"]:
 		return false
+	var D: GDScript = load("res://scripts/editor/mesh/object_display.gd")
 	var changes: Array = []
+	var plain: Array = []   # [node, before, after] - parts made by code: their view on themselves
 	for n: MeshInstance3D in objs:
-		var o := eco_of(n)
-		if str(o.get("display", "rendered") if str(o.get("display", "")) != "" else "rendered") == mode:
+		if D.mode_of(n) == mode:
 			continue
+		if not n.has_meta("eco"):
+			var was: Dictionary = n.get_meta(D.PLAIN, {})
+			var now: Dictionary = was.duplicate()
+			if mode == "rendered":
+				now.erase("display")
+			else:
+				now["display"] = mode
+			plain.append([n, was, now])
+			continue
+		var o := eco_of(n)
 		var no := o.duplicate(true)
 		if mode == "rendered":
 			no.erase("display")
@@ -403,23 +416,57 @@ func set_display(mode: String) -> bool:
 			no["display"] = mode
 		var s := sel_of(n) if ec_edit else {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array()}
 		changes.append([n, o, no, s, s])
-	if changes.is_empty():
+	if changes.is_empty() and plain.is_empty():
 		return false
-	commit("Object view: %s" % mode, changes)
+	if not changes.is_empty():
+		commit("Object view: %s" % mode, changes)
+	if not plain.is_empty():
+		ed._do("Object view: %s" % mode, _plain_view.bind(plain, 2), _plain_view.bind(plain, 1))
+	ed.view.request()
 	return true
+
+
+## Parts made by code: each one's view set to its record's [before 1 / after 2].
+static func _plain_view(plain: Array, k: int) -> void:
+	var D: GDScript = load("res://scripts/editor/mesh/object_display.gd")
+	for it in plain:
+		var n: Node = it[0]
+		if not is_instance_valid(n):
+			continue
+		if (it[k] as Dictionary).is_empty():
+			n.remove_meta(D.PLAIN)
+		else:
+			n.set_meta(D.PLAIN, it[k])
+
+
+## The objects Object view works on: the selected ECurve objects and parts made by code (a plain mesh each).
+func view_targets() -> Array:
+	return ed.selected_parts().filter(func(n): return n is MeshInstance3D and is_instance_valid(n) and (n.has_meta("eco") or n.has_meta("ec_reference") or n.has_meta("morpheas_part")))
 
 
 ## Object view's wire colour: the colour picker for the selected objects' lines (their Wireframe display) - shown live as
 ## it's dragged (no undo steps meanwhile), one undo step when it closes. `c` alpha 0: back to the default colour.
 func pick_wire_color() -> void:
-	var objs := selected_ecos()
+	var objs := view_targets()
 	if objs.is_empty():
-		ed._say("Wire colour: select ECurve objects first.")
+		ed._say("Wire colour: select objects first.")
 		return
+	var D: GDScript = load("res://scripts/editor/mesh/object_display.gd")
 	var was := {}
 	for n in objs:
-		was[n] = eco_of(n)
-	var D: GDScript = load("res://scripts/editor/mesh/object_display.gd")
+		was[n] = eco_of(n) if n.has_meta("eco") else (n.get_meta(D.PLAIN, {}) as Dictionary).duplicate()
+	var put := func(n: Node, c: Variant) -> void:   # (a colour, or null: the default)
+		var o: Dictionary = (eco_of(n) if n.has_meta("eco") else n.get_meta(D.PLAIN, {})).duplicate(true)
+		if c == null:
+			o.erase("wire_color")
+		else:
+			o["wire_color"] = (c as Color).to_html(false)
+		if n.has_meta("eco"):
+			n.set_meta("eco", o)   # (a look only: no re-mesh)
+		elif o.is_empty():
+			n.remove_meta(D.PLAIN)
+		else:
+			n.set_meta(D.PLAIN, o)
 	var pop := PopupPanel.new()
 	pop.name = "WireColour"
 	var box := VBoxContainer.new()
@@ -443,37 +490,51 @@ func pick_wire_color() -> void:
 	cp.color_changed.connect(func(c: Color):
 		for n in objs:
 			if is_instance_valid(n):
-				var o: Dictionary = eco_of(n).duplicate(true)
-				o["wire_color"] = c.to_html(false)
-				n.set_meta("eco", o))   # (a look only: no re-mesh)
+				put.call(n, c))
 	reset.pressed.connect(func():
 		for n in objs:
 			if is_instance_valid(n):
-				var o: Dictionary = eco_of(n).duplicate(true)
-				o.erase("wire_color")
-				n.set_meta("eco", o)
+				put.call(n, null)
 		pop.hide())
 	pop.popup_hide.connect(func():
 		var changes: Array = []
+		var plain: Array = []
 		for n in objs:
-			if is_instance_valid(n) and str(eco_of(n).get("wire_color", "")) != str((was[n] as Dictionary).get("wire_color", "")):
+			if not is_instance_valid(n):
+				continue
+			var now: Dictionary = eco_of(n) if n.has_meta("eco") else n.get_meta(D.PLAIN, {})
+			if str(now.get("wire_color", "")) == str((was[n] as Dictionary).get("wire_color", "")):
+				continue
+			if n.has_meta("eco"):
 				var s := sel_of(n) if ec_edit else {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array()}
-				changes.append([n, was[n], eco_of(n), s, s])
+				changes.append([n, was[n], now, s, s])
+			else:
+				plain.append([n, was[n], now.duplicate()])
 		if not changes.is_empty():
 			commit("Wire colour", changes)
+		if not plain.is_empty():
+			ed._push("Wire colour", _plain_view.bind(plain, 1), _plain_view.bind(plain, 2))
 		pop.queue_free())
 	ed.add_child(pop)
 	pop.popup(Rect2i(Vector2i(ed.get_global_mouse_position()), Vector2i.ZERO))
 	set_meta("wire_pop", pop)
 
 
-## Whether every selected ECurve object is drawn as `mode` (Object view's buttons lit).
+## Whether every selected object is drawn as `mode` (Object view's buttons lit).
 func display_is(mode: String) -> bool:
-	var objs := selected_ecos()
+	var objs := view_targets()
 	if objs.is_empty():
 		return false
 	var D: GDScript = load("res://scripts/editor/mesh/object_display.gd")
 	return objs.all(func(n): return D.mode_of(n) == mode)
+
+
+## Convert back to procedural mesh: the selected ECurve objects that are parts made by code given back as their code
+## makes them, every edit on them dropped (morpheas_ecm.gd to_code).
+func to_code() -> bool:
+	var n: int = load(MECM_PATH).to_code(ed, selected_ecos())
+	ed._say("Back to procedural mesh: %d part%s as its code makes %s." % [n, "" if n == 1 else "s", "it" if n == 1 else "them"] if n > 0 else "Convert back to procedural mesh: pick ECurve objects made from the code's parts.")
+	return n > 0
 
 
 ## Loft: a skin of quads through the selected ECurve objects' open rims (ops/loft.gd) - a new object in the first one's

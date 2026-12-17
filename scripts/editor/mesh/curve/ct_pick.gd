@@ -24,15 +24,6 @@ func edit_nodes() -> Array:
 
 
 func toggle_edit_mode() -> void:
-	# (a generated asset's part with shape curves - Morpheas's MorpheasCurves: Tab opens / closes them, not ECurves' Edit mode)
-	var host: Variant = ed.get("host") if ed else null
-	var cv: Variant = host.get("curves") if host is Object and is_instance_valid(host) else null
-	if cv is Object and is_instance_valid(cv) and bool((cv as Object).get("on")):
-		(cv as Object).call("close")
-		return
-	if not ec_edit and ed.mode != "edit" and ed.part != null and is_instance_valid(ed.part) and ed.part.has_meta("asset_cage") \
-			and host is Object and (host as Object).has_method("part_edit_mode") and bool((host as Object).call("part_edit_mode", ed.part)):
-		return
 	set_edit_mode(not (ec_edit or ed.mode == "edit"))
 
 
@@ -54,6 +45,10 @@ func set_edit_mode(on: bool, parts: Array = []) -> void:
 		ec_parts = []
 		clear_sel()
 		_drag = {}
+		# (parts Tab converted and left as they were: their ECurve objects deleted, the plain part back - the user, 2026-12-17:
+		# "Only store e-curves that have modified the mesh")
+		var back: Array = load("res://scripts/editor/morpheas/morpheas_ecm.gd").revert_unused(ed)
+		was = was.filter(func(x): return is_instance_valid(x) and not (x as Node).is_queued_for_deletion()) + back
 		if not was.is_empty():
 			ed.select_parts(was)
 		ed._say("Object mode: a click picks an ECurve object whole - Tab edits its vertices, edges and faces.")

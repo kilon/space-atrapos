@@ -237,7 +237,7 @@ func test_tab_builds_with_tooltips() -> void:
 	await tree.process_frame
 	await tree.process_frame
 	var br = ed.mat_tools.browser
-	check(br.visible and not ed._models_box.visible and not ed.shape_tools.browser.visible, "the Materials tab shows")
+	check(br.visible and not ed._models_box.visible, "the Materials tab shows")
 	check(br.list.item_count > 50, "its balls (%d)" % br.list.item_count)
 	br.set_group("preset")
 	check_eq(br.list.item_count, MeshIO_presets(), "a group's")

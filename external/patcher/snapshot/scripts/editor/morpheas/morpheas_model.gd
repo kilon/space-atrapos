@@ -618,6 +618,7 @@ func unlink_ecurves() -> void:
 	if tabbed != null and tabbed != r and tabbed.has_meta(MECM.CODE_SRC):
 		if not ed.model.has_meta("ec_recipe_keep") and tabbed.has_meta(MECM.GEN_META) and str(r.get_meta("ec_kind_key", "")) == kind_key():
 			ed.model.set_meta("ec_recipe_keep", MECM.recipe_of(tabbed))   # (put back on the new build's parts: readopt)
+		MECM.free_twins(tabbed)   # (plain pieces Tab set aside: the build they were from is going)
 		var tl: Array = tabbed.get_children().filter(func(c): return MECM.is_layer(c))
 		ed.base_parts_gone(tl)
 		for c in tl:
@@ -827,7 +828,22 @@ func after_rebuild() -> void:
 func revert_asset() -> int:
 	var MECM: GDScript = load(MECM_PATH)
 	var r: Node3D = ecm_root()
-	if ed == null or r == null or not r.has_meta(MECM.GEN_META):
+	if ed == null or r == null:
+		return 0
+	if r.has_meta(MECM.CODE_SRC):   # (an asset shown as its code makes it: every part Tab made ECurves made plain again - a build with no recipe)
+		var n_conv := 0
+		for l in MECM.tree_layers(r):
+			n_conv += MECM.objects(l).size()
+		if n_conv == 0:
+			return 0
+		var ct: Variant = ed.get("curve_tools")
+		if ct != null and ct.get("ec_edit"):
+			ct.set_edit_mode(false)
+		ed.select_parts([])
+		ed.model.set_meta("ec_recipe_load", {})
+		m.request_build(0.0)
+		return n_conv
+	if not r.has_meta(MECM.GEN_META):
 		return 0
 	var rec: Dictionary = MECM.recipe_of(r)
 	var n := 0

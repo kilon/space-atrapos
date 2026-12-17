@@ -7,7 +7,7 @@ const NAMES := ["m_cv_line", "m_cv_wire", "m_cv_spline", "m_cv_pt_smooth", "m_cv
 	"m_cv_offset", "m_cv_fillet", "m_cv_join", "m_cv_bridge", "m_cv_reverse", "m_cv_close", "m_cv_extrude",
 	"m_cv_revolve", "m_cv_loft", "m_cv_sweep", "m_cv_pipe", "m_cv_fill", "m_cv_plane", "m_cv_pt_separate", "m_cv_pt_merge",
 	"m_cv_pt_extrude", "m_cv_pt_subdivide", "m_cv_pt_connect", "m_cv_pt_delete", "m_cv_patch_finer", "m_cv_patch_coarser", "m_cv_merge",
-	"m_cv_ol_collection", "m_cv_ol_solid", "m_cv_ol_mesh", "m_cv_ol_edge", "m_cv_ol_step", "m_cv_ol_sel", "m_cv_ol_sel_off"]
+	"m_cv_ol_collection", "m_cv_ol_solid", "m_cv_ol_ecurve", "m_cv_ol_mesh", "m_cv_ol_edge", "m_cv_ol_step", "m_cv_ol_sel", "m_cv_ol_sel_off"]
 
 
 static func _pts(arr: PackedVector2Array) -> Array:
@@ -64,6 +64,16 @@ static func layers(name: String) -> Array:
 		"m_cv_ol_solid":   # a solid made of edges: an amber triangle, its corners its vertices
 			return [E._f([[3, 4], [17, 4], [10, 16.5]], Color(E.BLUE, 0.35))] + E._gl([[3, 4], [17, 4], [10, 16.5]], 1.5, E.BLUE, true) \
 				+ [_dot(3, 4), _dot(17, 4), _dot(10, 16.5)]
+		"m_cv_ol_ecurve":   # an ECurve object: a curved patch - its four sides curves, one curve across it, its corners
+			# its vertices (the user, 2026-12-17: "an icon that shows a curve instead of a triangle" - a plain mesh keeps the triangle)
+			var top := _bez(Vector2(3, 5), Vector2(8, 1.5), Vector2(12, 6), Vector2(17, 3))
+			var right := _bez(Vector2(17, 3), Vector2(19, 8), Vector2(14, 12), Vector2(16, 17))
+			var bottom := _bez(Vector2(16, 17), Vector2(11, 19), Vector2(8, 13.5), Vector2(4, 15.5))
+			var left := _bez(Vector2(4, 15.5), Vector2(1.5, 11), Vector2(6, 9), Vector2(3, 5))
+			var patch: Array = top + right.slice(1) + bottom.slice(1) + left.slice(1, -1)
+			return [E._f(patch, Color(E.BLUE, 0.35))] + E._gl(patch + [patch[0]], 1.5, E.BLUE) \
+				+ E._gl(_bez(Vector2(3.6, 10.2), Vector2(8, 6.5), Vector2(12, 13), Vector2(16.4, 9.8)), 1.3, E.GOLD) \
+				+ [_dot(3, 5), _dot(17, 3), _dot(16, 17), _dot(4, 15.5)]
 		"m_cv_ol_mesh":   # a plain mesh: a green triangle, no vertices of its own to edit
 			var g := Color(0.45, 0.85, 0.45)
 			return [E._f([[3, 4], [17, 4], [10, 16.5]], Color(g, 0.3))] + E._gl([[3, 4], [17, 4], [10, 16.5]], 1.5, g, true)

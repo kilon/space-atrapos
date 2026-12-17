@@ -72,9 +72,16 @@ func kind() -> Dictionary:
 	return load(V).kind_of(p, kp)
 
 
+## An asset open that its code makes (shown as the code makes it - no ECurve object needed: since 2026-12-17 the scene
+## has none till a part is edited - the user: "the variants tab should never be empty when there is an asset loaded").
 func generated() -> bool:
-	var root: Node3D = load(MECM).root_of(m.model.ed) if m and m.model and m.model.ed else null
-	return root != null and root.has_meta(load(MECM).GEN_META)
+	if m == null or m.get("adapter") == null or (m.adapter as Dictionary).is_empty():
+		return false
+	var root: Node3D = load(MECM).root_of(m.model.ed) if m.model and m.model.ed else null
+	if root != null and root.has_meta(load(MECM).GEN_META):
+		return true
+	var v: Variant = m.get("view")
+	return v != null and is_instance_valid(v.get("root")) and (v.root as Node).has_meta(load(MECM).CODE_SRC)
 
 
 ## The edits on the scene now (a recipe; {} - none).

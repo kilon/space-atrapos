@@ -275,7 +275,7 @@ static func _toggle_shown(ed: Control) -> void:
 ## Object view's row: the selected ECurve objects drawn as wireframe, solid or rendered - each object its own, whatever
 ## the view's shading (object_display.gd); the one they all are lit.
 static func _object_view_items(ct: Object) -> Array:
-	if ct == null or not ct.has_method("set_display") or not ct.has_method("selected_ecos") or (ct.call("selected_ecos") as Array).is_empty():
+	if ct == null or not ct.has_method("set_display") or not ct.has_method("view_targets") or (ct.call("view_targets") as Array).is_empty():
 		return []
 	var out: Array = []
 	for m in [["m_cv_wire", "wire", "Object: wireframe", "The selected objects drawn as their lines alone, seen through - the rest as the view shows them (lit when they are)."],

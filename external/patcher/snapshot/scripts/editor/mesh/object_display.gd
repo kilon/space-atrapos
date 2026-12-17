@@ -13,16 +13,27 @@ const WIRE := Color(0.9, 0.92, 1.0)
 const WIRE_SELECTED := Color(1.0, 0.62, 0.2)
 
 
+## A plain part's (made by code - no ECO) view: {display, wire_color} on it, the editor's only (never saved).
+const PLAIN := "obj_display"
+
+
+## What an object's view is read from: its ECO, or a plain part's own meta.
+static func _rec(n: Node) -> Variant:
+	if n == null or not is_instance_valid(n):
+		return {}
+	return n.get_meta("eco") if n.has_meta("eco") else n.get_meta(PLAIN, {})
+
+
 ## An object's display ("rendered" / "solid" / "wire").
 static func mode_of(n: Node) -> String:
-	var o: Variant = n.get_meta("eco", {}) if n != null and is_instance_valid(n) else {}
+	var o: Variant = _rec(n)
 	var d := str((o as Dictionary).get("display", "")) if o is Dictionary else ""
 	return d if d in MODES else "rendered"
 
 
 ## Its wire colour (the default when it has none).
 static func wire_color_of(n: Node) -> Color:
-	var o: Variant = n.get_meta("eco", {}) if n != null and is_instance_valid(n) else {}
+	var o: Variant = _rec(n)
 	var c: Variant = (o as Dictionary).get("wire_color") if o is Dictionary else null
 	if c is Color:
 		return c
@@ -44,7 +55,7 @@ static func update(ed: Node) -> void:
 	var shown: Array = []   # [part, mode]
 	var sig_parts: Array = []
 	for p in parts:
-		if not (p is MeshInstance3D) or not p.has_meta("eco"):
+		if not (p is MeshInstance3D) or not (p.has_meta("eco") or p.has_meta(PLAIN)):
 			continue
 		var m := mode_of(p)
 		var was := str(p.get_meta("ec_display", ""))

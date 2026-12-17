@@ -103,10 +103,7 @@ static func values(s: Script, params: Dictionary) -> Dictionary:
 	var out := values_of(full(s), params)
 	for k in params:   # (a part instance's shape and warp - "wings#L.twist": its kind's row)
 		var key := str(k)
-		if key.ends_with("." + AssetParts.CAGE_KEY):   # (a part's shape curves: its cage's offsets, as they are)
-			if not AssetParts.cage_of(params, key.trim_suffix("." + AssetParts.CAGE_KEY)).is_empty():
-				out[key] = params[k]
-		elif "#" in key and "." in key:
+		if "#" in key and "." in key:
 			var row := _generic_row(key.get_slice(".", 1))
 			if not row.is_empty():
 				out[key] = clean(row, params[k])

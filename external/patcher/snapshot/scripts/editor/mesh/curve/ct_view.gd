@@ -297,14 +297,27 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 	# each point's normal (its quads' normals summed) and the lift off the surface: a hair of the object's size
 	var nrm := PackedVector3Array()
 	nrm.resize(wp.size())
+	# (a point or an edge is on the far side only when every face it's on faces away - not by its faces' normals
+	# summed: at a fold a big face turned away outweighed two small ones facing you, and a point in plain sight went
+	# undrawn till picked; what's covered is the depth test's)
+	var pfront := PackedByteArray()
+	pfront.resize(wp.size())
+	var efront := {}
 	for c: PackedInt32Array in ECO.rings(o):   # (quads, then the knife's triangles and n-gons: Newell's normal)
 		var fn := Vector3.ZERO
+		var mid := Vector3.ZERO
 		for j in c.size():
 			var a := wp[c[j]]
 			var b := wp[c[(j + 1) % c.size()]]
 			fn += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
+			mid += a
+		mid /= maxf(1.0, c.size())
+		var faces_me := fn.dot(cam - mid) >= -0.02 * fn.length() * (cam - mid).length()
 		for j in c.size():
 			nrm[c[j]] += fn
+			if faces_me:
+				pfront[c[j]] = 1
+				efront[ECO.ekey(c[j], c[(j + 1) % c.size()])] = true
 	var box := AABB(wp[0] if not wp.is_empty() else Vector3.ZERO, Vector3.ZERO)
 	for i in wp.size():
 		nrm[i] = nrm[i].normalized()
@@ -322,8 +335,8 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 		var na := nrm[k.x]
 		var nb := nrm[k.y]
 		var mid := (wp[k.x] + wp[k.y]) * 0.5
-		if not xr and (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:
-			continue   # (its surface faces away: the far side, hidden even where nothing covers it)
+		if not xr and not efront.has(k) and (na + nb).normalized().dot((cam - mid).normalized()) < -0.02:
+			continue   # (every face it's on faces away: the far side, hidden even where nothing covers it)
 		var last := maxi(1, pts.size() - 1)
 		for i in pts.size() - 1:
 			var n0 := na.lerp(nb, float(i) / last).normalized()
@@ -360,7 +373,7 @@ func _occ_build(n: MeshInstance3D, o: Dictionary, wp: PackedVector3Array, sel_e:
 		var pn := PackedVector3Array()
 		var pc := PackedColorArray()
 		for i in wp.size():
-			if not sp.has(i) and (xr or nrm[i].dot((cam - wp[i]).normalized()) >= -0.02):
+			if not sp.has(i) and (xr or pfront[i] == 1 or nrm[i].dot((cam - wp[i]).normalized()) >= -0.02):
 				pts.append(wp[i] + nrm[i] * lift)
 				pn.append(nrm[i])
 				pc.append(CagePrefs.value("vertex_color"))

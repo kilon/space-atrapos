@@ -204,7 +204,7 @@ static func make(s: Script, build: Callable, ctx: Dictionary, part: String) -> D
 		(n as Node).call_deferred("free")   # (made on this worker, never in the tree: freed on the main thread)
 	if am.get_surface_count() == 0:
 		return {"error": "the asset made no %s" % part}
-	return {"mesh": am, "custom": custom, "sockets": (r.get("sockets", {}) as Dictionary).get(part, []), "cage": (r.get("cages", {}) as Dictionary).get(part, {}), "label": AssetParts.label_of(AssetParts.of(s), part), "id": part}
+	return {"mesh": am, "custom": custom, "sockets": (r.get("sockets", {}) as Dictionary).get(part, []), "label": AssetParts.label_of(AssetParts.of(s), part), "id": part}
 
 
 ## The instance of a build `r` that `want` names: itself, or the first of that kind (or of that kind's entity).
@@ -257,8 +257,6 @@ func _remade(node: Node3D, r: Dictionary, undoable := true) -> void:
 	var ref: Dictionary = node.get_meta("asset_ref")
 	var olds: Array = node.get_meta("asset_sockets", [])
 	var news: Array = r["sockets"]
-	if not (r.get("cage", {}) as Dictionary).is_empty():
-		node.set_meta("asset_cage", r["cage"])   # (its mesh in the asset's space: the cage as the build has it)
 	if not undoable:
 		mi.mesh = new
 		node.set_meta("asset_sockets", news)
@@ -285,8 +283,6 @@ func _put_new(r: Dictionary, ref: Dictionary, part: String, at: Vector3) -> void
 	mi.set_meta("asset_part", part)
 	mi.set_meta("asset_ref", ref)
 	mi.set_meta("asset_sockets", r["sockets"])
-	if not (r.get("cage", {}) as Dictionary).is_empty():
-		mi.set_meta("asset_cage", r["cage"])   # (its shape curves: Tab - MorpheasCurves)
 	# (where it goes: its plug - where it joins - at the point it's dropped; none: its middle, standing there)
 	var plug := Vector3.INF
 	for sk: Dictionary in r["sockets"]:

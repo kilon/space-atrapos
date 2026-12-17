@@ -138,7 +138,6 @@ static func finish(r: Dictionary, parts: Array, vals: Dictionary) -> void:
 	# pins] - parents first: its parent's motion first (riding it when they share a skin, else carried by where its
 	# joint went), then its own shaping, pinned where it meets its parent)
 	var motion := {}
-	var cages := {}  # part id -> its shape curves' cage (cage_points)
 	var jat := {}    # child id -> its joint's point now
 	for id: String in order:
 		var mine := pieces.filter(func(q): return q["part"] == id)
@@ -166,12 +165,6 @@ static func finish(r: Dictionary, parts: Array, vals: Dictionary) -> void:
 				fr = _frame(jat[id], j[3], j[4])
 				mirror = j.size() > 5 and bool(j[5])
 			var ext := _extent(mine, fr, mirror)
-			# (its shape curves' cage, where the editor draws it: its frame, its extent, its shaping)
-			var cx := _cage_ext(mine, fr, ext)   # (the curves' own box: about the part's middle, not its joint)
-			var sl := _slices(mine, fr, cx, mirror)
-			cages[id] = {"frame": fr, "ext": ext, "cext": cx, "g": g, "mirror": mirror, "grid": sl["grid"], "rings": sl["rings"]}
-			if g.has("_cage"):
-				g["_cext"] = cx
 			if not g.is_empty():
 				var pins := _pins(seam.get(id, []), ext)
 				var op := ["warp", fr, ext, g, mirror, pins]
@@ -198,7 +191,6 @@ static func finish(r: Dictionary, parts: Array, vals: Dictionary) -> void:
 		socks[str(jj[0])].append(mount)
 		socks[str(jj[1])].append(plug)
 	r["sockets"] = socks
-	r["cages"] = cages
 
 
 ## A point moved as a part's motion moved its pieces.
@@ -322,10 +314,6 @@ static func _generic_vals(id: String, vals: Dictionary) -> Dictionary:
 			out[str(d[0])] = v
 			if v != def:
 				moved = true
-	var cv := cage_of(vals, id)
-	if not cv.is_empty():
-		out["_cage"] = cv
-		moved = true
 	return out if moved else {}
 
 
@@ -455,8 +443,6 @@ static func _warp(p: Vector3, ext: Array, g: Dictionary, mirror: bool, n: Vector
 	if flip:
 		p.z = -p.z
 		n.z = -n.z
-	if g.has("_cage"):   # (its shape curves first: the shape they make is then sized, tapered, bent...)
-		p += cage_move(p, g["_cext"], g["_cage"])
 	var z0: float = ext[0]
 	var L: float = float(ext[1]) - z0
 	var W: float = ext[2]
@@ -609,304 +595,6 @@ static func after_build(s: Script, r: Variant, params: Dictionary) -> void:
 	var parts := of(s)
 	if not parts.is_empty():
 		finish(r, parts, AssetProps.values(s, params))
-
-
-# --- Shape curves: each part's cage ------------------------------------------------------------------
-
-## Every part's shape curves (ECurves-like, edited in Morpheas: Tab on a part): rings round it along its length -
-## RINGS of SIDES points each, on the box of its extent in its joint's frame - whose points, moved, move the part's
-## skin smoothly with them (a cage: what's near a point follows it; between them, smoothly), before its shape and
-## warp, pinned at its seam like them: its topology, its materials untouched. Values "<part>.curves": a flat array,
-## each point's offset (x, y, z) as much of its extent (width, height, length) - grown with the part; [] - none.
-const CAGE_KEY := "curves"
-const RINGS := 4
-const SIDES := 8
-const GZ := (RINGS - 1) * 4 + 1   # (the guides: stations along it - a ring every 4th)
-const GA := SIDES * 4             # (and points round each - a curve's point every 4th)
-
-
-## Part `id`'s cage offsets in `vals` (PackedFloat32Array of RINGS x SIDES x 3; empty - none, or all at rest).
-static func cage_of(vals: Dictionary, id: String) -> PackedFloat32Array:
-	var v: Variant = vals.get(id + "." + CAGE_KEY)
-	if not (v is Array or v is PackedFloat32Array or v is PackedFloat64Array) or v.size() != RINGS * SIDES * 3:
-		return PackedFloat32Array()
-	var out := PackedFloat32Array(v)
-	for f in out:
-		if f != 0.0:
-			return out
-	return PackedFloat32Array()
-
-
-## The curves' box of a part (its frame): [z min, z max, half width, half height, middle x, middle y] - about its
-## own middle (a wing's joint is at its root's edge: round the joint they'd reach as far again past it).
-static func _cage_ext(mine: Array, fr: Transform3D, ext: Array) -> Array:
-	var inv := fr.affine_inverse()
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for q in mine:
-		for a: Array in q["arrays"]:
-			for v: Vector3 in a[Mesh.ARRAY_VERTEX]:
-				var p := inv * v
-				lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
-				hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
-	if lo.x > hi.x:
-		return [ext[0], ext[1], ext[2], ext[3], 0.0, 0.0]
-	return [ext[0], ext[1], maxf((hi.x - lo.x) * 0.5, 1e-3), maxf((hi.y - lo.y) * 0.5, 1e-3), (hi.x + lo.x) * 0.5, (hi.y + lo.y) * 0.5]
-
-
-static func _mid(ext: Array) -> Vector2:
-	return Vector2(float(ext[4]), float(ext[5])) if ext.size() > 5 else Vector2.ZERO
-
-
-## The cage's points at rest (the part's frame): ring i at its length's i/(RINGS-1), point k round it.
-static func cage_rest(ext: Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var m := _mid(ext)
-	for i in RINGS:
-		var z := lerpf(float(ext[0]), float(ext[1]), float(i) / float(RINGS - 1))
-		for k in SIDES:
-			var a := TAU * float(k) / float(SIDES)
-			out.append(Vector3(m.x + float(ext[2]) * cos(a), m.y + float(ext[3]) * sin(a), z))
-	return out
-
-
-## Point `i`'s offset (the frame's metres) of offsets `off` on extent `ext`.
-static func cage_off(off: PackedFloat32Array, ext: Array, i: int) -> Vector3:
-	if off.is_empty():
-		return Vector3.ZERO
-	return Vector3(off[i * 3] * float(ext[2]), off[i * 3 + 1] * float(ext[3]), off[i * 3 + 2] * (float(ext[1]) - float(ext[0])))
-
-
-## How far the cage `off` moves point `p` (the part's frame): its place along the rings and round them, the points
-## near it weighed by smooth curves (Catmull-Rom: through each point; round - a closed loop).
-static func cage_move(p: Vector3, ext: Array, off: PackedFloat32Array) -> Vector3:
-	var L := float(ext[1]) - float(ext[0])
-	var u := clampf((p.z - float(ext[0])) / L, 0.0, 1.0) * float(RINGS - 1)
-	var m := _mid(ext)
-	var a := atan2((p.y - m.y) / float(ext[3]), (p.x - m.x) / float(ext[2]))
-	var v := fposmod(a / TAU * float(SIDES), float(SIDES))
-	var iu := mini(int(floor(u)), RINGS - 2)
-	var iv := int(floor(v))
-	var wu := _cr(u - float(iu))
-	var wv := _cr(v - float(iv))
-	var out := Vector3.ZERO
-	for a2 in 4:
-		var ri := clampi(iu - 1 + a2, 0, RINGS - 1)
-		if wu[a2] == 0.0:
-			continue
-		for b in 4:
-			var k := posmod(iv - 1 + b, SIDES)
-			var w: float = wu[a2] * wv[b]
-			if w != 0.0:
-				out += cage_off(off, ext, ri * SIDES + k) * w
-	return out
-
-
-## Catmull-Rom's four weights at t (0..1 between the middle two).
-static func _cr(t: float) -> PackedFloat32Array:
-	var t2 := t * t
-	var t3 := t2 * t
-	return PackedFloat32Array([0.5 * (-t3 + 2.0 * t2 - t), 0.5 * (3.0 * t3 - 5.0 * t2 + 2.0), 0.5 * (-3.0 * t3 + 4.0 * t2 + t), 0.5 * (t3 - t2)])
-
-
-## The part's skin as guides (its frame): cut across at GZ stations along it - each cut's outline where the plane
-## meets its triangles ("rings": each station's segments, point pairs - exactly on its skin, whatever its shape: a
-## crescent's two arms, a hollow), and round each cut GA points ("grid": where a ray from the part's middle that way
-## last leaves the outline; NAN - it meets none: a gap, not bridged).
-static func _slices(mine: Array, fr: Transform3D, ext: Array, mirror: bool) -> Dictionary:
-	var inv := fr.affine_inverse()
-	var z0: float = ext[0]
-	var L: float = float(ext[1]) - z0
-	var rings: Array = []
-	for iz in GZ:
-		rings.append(PackedVector3Array())
-	for q in mine:
-		for a: Array in q["arrays"]:
-			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-			var lv := PackedVector3Array()
-			lv.resize(vs.size())
-			for i in vs.size():
-				var p := inv * vs[i]
-				if mirror:
-					p.z = absf(p.z)
-				lv[i] = p
-			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] is PackedInt32Array and not (a[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty() else PackedInt32Array()
-			var n := idx.size() if not idx.is_empty() else lv.size()
-			for t in range(0, n - 2, 3):
-				var p0 := lv[idx[t] if not idx.is_empty() else t]
-				var p1 := lv[idx[t + 1] if not idx.is_empty() else t + 1]
-				var p2 := lv[idx[t + 2] if not idx.is_empty() else t + 2]
-				var lo := minf(p0.z, minf(p1.z, p2.z))
-				var hi := maxf(p0.z, maxf(p1.z, p2.z))
-				if hi <= lo:
-					continue
-				var s0 := maxi(ceili((lo - z0) / L * float(GZ - 1)), 0)
-				var s1 := mini(floori((hi - z0) / L * float(GZ - 1)), GZ - 1)
-				for iz in range(s0, s1 + 1):
-					var zs := z0 + L * float(iz) / float(GZ - 1)
-					var hits := PackedVector3Array()
-					for e in [[p0, p1], [p1, p2], [p2, p0]]:
-						var ea: Vector3 = e[0]
-						var eb: Vector3 = e[1]
-						if (ea.z - zs) * (eb.z - zs) <= 0.0 and ea.z != eb.z:
-							hits.append(ea.lerp(eb, (zs - ea.z) / (eb.z - ea.z)))
-					if hits.size() >= 2:
-						rings[iz].append(hits[0])
-						rings[iz].append(hits[1])
-	var W: float = ext[2]
-	var H: float = ext[3]
-	var mid := _mid(ext)
-	var grid := PackedVector3Array()
-	grid.resize(GZ * GA)
-	grid.fill(Vector3(NAN, NAN, NAN))
-	for iz in GZ:
-		var seg: PackedVector3Array = rings[iz]
-		for ia in GA:
-			var an := TAU * float(ia) / float(GA)
-			var d := Vector2(cos(an), sin(an))
-			var best := -1.0
-			var at := Vector3.ZERO
-			for k in range(0, seg.size(), 2):   # (the ray, in the box's proportions, against each segment)
-				var u := Vector2((seg[k].x - mid.x) / W, (seg[k].y - mid.y) / H)
-				var v := Vector2((seg[k + 1].x - mid.x) / W, (seg[k + 1].y - mid.y) / H)
-				var e := v - u
-				var den := d.x * e.y - d.y * e.x
-				if absf(den) < 1e-9:
-					continue
-				var t := (u.x * e.y - u.y * e.x) / den
-				var f := (u.x * d.y - u.y * d.x) / den
-				if t > best and f >= 0.0 and f <= 1.0:
-					best = t
-					at = seg[k].lerp(seg[k + 1], f)
-			if best >= 0.0:
-				grid[iz * GA + ia] = at
-	var keep: Array = []   # (only the stations with points: the rings drawn)
-	for iz in GZ:
-		keep.append(rings[iz] if iz % 4 == 0 else PackedVector3Array())
-	return {"rings": keep, "grid": grid}
-
-
-static func _ok(p: Vector3) -> bool:
-	return not is_nan(p.x)
-
-
-## Point `i` of the cage at rest (its frame): on the part's skin - its cut's point that way, or the nearest round it;
-## NAN - its cut is empty (no point to show). Without guides: on its box.
-static func _rest_of(c: Dictionary, i: int) -> Vector3:
-	var gr: PackedVector3Array = c.get("grid", PackedVector3Array())
-	if gr.size() != GZ * GA:
-		return cage_rest(_cx(c))[i]
-	var iz := (i / SIDES) * 4
-	var ia := (i % SIDES) * 4
-	for d in GA / 2 + 1:
-		for sgn in [1, -1]:
-			var p := gr[iz * GA + posmod(ia + d * sgn, GA)]
-			if _ok(p):
-				return p
-	return Vector3(NAN, NAN, NAN)
-
-
-## A point `p` of the part at rest (its frame) where it shows: moved by the curves, shaped on, in the asset's space.
-static func _shown(c: Dictionary, g: Dictionary, off: PackedFloat32Array, p: Vector3) -> Vector3:
-	if not off.is_empty():
-		p += cage_move(p, _cx(c), off)
-	return (c["frame"] as Transform3D) * (_warp(p, c["ext"], g, false, Vector3.ZERO) if not g.is_empty() else p)
-
-
-## Cage `c` (a build's r["cages"][id]: frame, ext, g, mirror, grid) with offsets `off`: its points where they show -
-## on the part's skin as it's shaped (the asset's space).
-static func cage_points(c: Dictionary, off: PackedFloat32Array) -> PackedVector3Array:
-	var g := _plain(c)
-	var out := PackedVector3Array()
-	for i in RINGS * SIDES:
-		out.append(_shown(c, g, off, _rest_of(c, i)))
-	return out
-
-
-## The rings drawn on the part (the asset's space): each cut's outline - point pairs - as the curves move it.
-static func ring_points(c: Dictionary, off: PackedFloat32Array) -> Array:
-	var g := _plain(c)
-	var out: Array = []
-	for seg: PackedVector3Array in c.get("rings", []):
-		var o := PackedVector3Array()
-		o.resize(seg.size())
-		for k in seg.size():
-			o[k] = _shown(c, g, off, seg[k])
-		out.append(o)
-	return out
-
-
-## The guides drawn on the part (GZ x GA points, the asset's space): its skin's rings and lines as the curves move it.
-static func guide_points(c: Dictionary, off: PackedFloat32Array) -> PackedVector3Array:
-	var gr: PackedVector3Array = c.get("grid", PackedVector3Array())
-	var g := _plain(c)
-	var out := PackedVector3Array()
-	for p in gr:
-		out.append(_shown(c, g, off, p))
-	return out
-
-
-## Point `i` of cage `c` dragged by `d` (the asset's space): its offsets now - the drag undone through the part's
-## shaping (its Jacobian there), so the point follows the mouse.
-static func cage_drag(c: Dictionary, off: PackedFloat32Array, i: int, d: Vector3) -> PackedFloat32Array:
-	var out := off.duplicate() if not off.is_empty() else _zeros()
-	var ext: Array = c["ext"]
-	var fr: Transform3D = c["frame"]
-	var ld := fr.basis.inverse() * d
-	var r0 := _rest_of(c, i)
-	if not _ok(r0):
-		return out
-	# (its point needn't be the control's very own place - the skin's there: how much of it moves that point)
-	var unit := _zeros()
-	unit[i * 3] = 1.0
-	var w := cage_move(r0, _cx(c), unit).x / float(_cx(c)[2])
-	if absf(w) > 0.2:
-		ld /= w
-	var g := _plain(c)
-	if not g.is_empty():
-		var p0 := _rest_of(c, i)
-		var p := p0 + cage_move(p0, _cx(c), out)
-		var e := 1e-3 * maxf(float(ext[1]) - float(ext[0]), 0.01)
-		var q := _warp(p, ext, g, false, Vector3.ZERO)
-		var jb := Basis((_warp(p + Vector3(e, 0, 0), ext, g, false, Vector3.ZERO) - q) / e, (_warp(p + Vector3(0, e, 0), ext, g, false, Vector3.ZERO) - q) / e, (_warp(p + Vector3(0, 0, e), ext, g, false, Vector3.ZERO) - q) / e)
-		if absf(jb.determinant()) > 1e-9:
-			ld = jb.inverse() * ld
-	var cx := _cx(c)   # (the offsets: as much of the curves' box)
-	out[i * 3] += ld.x / float(cx[2])
-	out[i * 3 + 1] += ld.y / float(cx[3])
-	out[i * 3 + 2] += ld.z / (float(cx[1]) - float(cx[0]))
-	return out
-
-
-## A cage's curves' box (its "cext"; one made before it had one: its extent).
-static func _cx(c: Dictionary) -> Array:
-	return c.get("cext", c["ext"])
-
-
-## A cage's shaping without its curves (the points are where the curves put them; the rest shapes them on).
-static func _plain(c: Dictionary) -> Dictionary:
-	var g: Dictionary = (c.get("g", {}) as Dictionary).duplicate()
-	g.erase("_cage")
-	if g.is_empty():
-		return g
-	for row: Array in GENERIC:
-		for d: Array in row[1]:
-			if float(g.get(str(d[0]), d[1])) != float(d[1]):
-				return g
-	return {}
-
-
-static func _zeros() -> PackedFloat32Array:
-	var z := PackedFloat32Array()
-	z.resize(RINGS * SIDES * 3)
-	return z
-
-
-## Cage `c` in the space of a node placed at `xf` in the asset.
-static func local_cage(c: Dictionary, xf: Transform3D) -> Dictionary:
-	var e := c.duplicate()
-	e["frame"] = xf.affine_inverse() * (c["frame"] as Transform3D)
-	return e
 
 
 # --- Snapping ---------------------------------------------------------------------------------------

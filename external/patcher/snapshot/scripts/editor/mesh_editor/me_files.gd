@@ -281,10 +281,7 @@ func write_to(res_path: String) -> int:
 	curve_tools.rebase_edges()   # (baked solids: their edges as they are now - opened again as saved)
 	for p: MeshInstance3D in parts():   # (a part's shape recipe kept in the glb's extras)
 		var ex: Dictionary = p.get_meta("extras", {}).duplicate()
-		if p.has_meta("mesh_shape"):
-			ex["atrapos_shape"] = p.get_meta("mesh_shape")
-		else:
-			ex.erase("atrapos_shape")
+		ex.erase("atrapos_shape")   # (the Shapes library's recipes: gone since 2026-12-17)
 		if p.has_meta("curve_solid"):   # (a solid made from curves: its recipe, made again from them when opened)
 			ex["atrapos_curves"] = p.get_meta("curve_solid")
 		else:
@@ -586,8 +583,6 @@ func _update_ui() -> void:
 	if curve_tools:
 		curve_tools._refresh_panel()
 	_outline_part()
-	if shape_tools and shape_tools.panel:
-		shape_tools.refresh()
 	if mat_tools:
 		mat_tools.refresh_model()
 	_sync_gizmo()
@@ -658,7 +653,6 @@ func set_left_tab(t: String) -> void:
 			(extra[k] as Control).visible = t == k   # (a host's tab: Morpheas's generators)
 	for k in _view_btns:
 		(_view_btns[k] as Button).visible = t == "models" or (extra.has(t) and (extra[t] as Node).has_meta("list_view"))
-	shape_tools.browser.visible = false   # (the old shape library: the primitives' tab shows ECurve primitives)
 	if has_meta("prims") and is_instance_valid(get_meta("prims")):
 		(get_meta("prims") as Control).visible = t == "shapes"
 	mat_tools.browser.visible = t == "materials"
@@ -684,13 +678,8 @@ func boolean(op: String, a: MeshInstance3D = null, b: MeshInstance3D = null, now
 	return mods.boolean(a, b, op, now)
 
 
-## Adds shape `id` of the library as a part, now (the browser makes it on a worker).
-func add_shape_now(id: String, at := Vector3.INF) -> MeshInstance3D:
-	return shape_tools.add_shape_now(id, at)
-
-
 func _can_drop_shape(at: Vector2, data: Variant) -> bool:
-	var ok: bool = data is Dictionary and (data.has("mesh_shape") or data.has("ecurve_prim") or data.has("mesh_prim") or data.has("ecurve_model"))
+	var ok: bool = data is Dictionary and (data.has("ecurve_prim") or data.has("mesh_prim") or data.has("ecurve_model"))
 	if ok:
 		_drop_marker(at, data)   # (where it will land, shown while it's dragged)
 	return ok or mat_tools.can_drop(data)
@@ -711,7 +700,7 @@ func _drop_marker(at: Vector2, data: Dictionary) -> void:
 	if mk == null or not is_instance_valid(mk):
 		mk = _make_drop_marker()
 		set_meta("drop_marker", mk)
-	var hit: Array = shape_tools.drop_hit(at)
+	var hit: Array = drop_hit(at)
 	var p: Vector3 = hit[0]
 	var n: Vector3 = hit[1]
 	var ring := mk.get_node("Ring") as MeshInstance3D
@@ -865,20 +854,59 @@ func _drop_shape(at: Vector2, data: Variant) -> void:
 		mat_tools.drop(at, data)
 		return
 	if (data as Dictionary).has("ecurve_prim"):
-		curve_tools.add_curve_primitive(str(data["ecurve_prim"]), shape_tools.drop_point(at))
+		curve_tools.add_curve_primitive(str(data["ecurve_prim"]), drop_point(at))
 		return
 	if (data as Dictionary).has("mesh_prim"):
-		add_primitive(str(data["mesh_prim"]), shape_tools.drop_point(at))
+		add_primitive(str(data["mesh_prim"]), drop_point(at))
 		return
 	if (data as Dictionary).has("ecurve_model"):
 		var pre := _take_drop_read(str(data["ecurve_model"]))
 		if pre != null:
-			_add_read_model(pre, str(data["ecurve_model"]), shape_tools.drop_point(at))   # (read while it was dragged)
+			_add_read_model(pre, str(data["ecurve_model"]), drop_point(at))   # (read while it was dragged)
 		else:
-			add_model_into(str(data["ecurve_model"]), shape_tools.drop_point(at))
+			add_model_into(str(data["ecurve_model"]), drop_point(at))
 		_drop_marker_end()
 		return
-	shape_tools.add_shape(str(data["mesh_shape"]), shape_tools.drop_point(at))
+
+
+## Where something dropped at `at` (the view's point) goes: the surface under the mouse, else
+## the ground (y = 0), else in front of the camera.
+func drop_point(at: Vector2) -> Vector3:
+	return drop_hit(at)[0]
+
+
+## Where a drop at `at` lands: [the point (the nearest solid under it, else the ground, else ahead of the
+## camera), the surface's normal there].
+func drop_hit(at: Vector2) -> Array:
+	var r: Array = view.ray(at)
+	var o: Vector3 = r[0]
+	var d: Vector3 = (r[1] as Vector3).normalized()
+	var best := INF
+	var hit := Vector3.INF
+	var nrm := Vector3.UP
+	for p: MeshInstance3D in parts():
+		if not p.is_visible_in_tree() or p.mesh == null:
+			continue
+		var tm := p.mesh.generate_triangle_mesh()   # (cached by the mesh)
+		if tm == null:
+			continue
+		var inv := p.global_transform.affine_inverse()
+		var h := tm.intersect_ray(inv * o, (inv.basis * d).normalized())
+		if h.is_empty():
+			continue
+		var w: Vector3 = p.global_transform * (h["position"] as Vector3)
+		if w.distance_to(o) < best:
+			best = w.distance_to(o)
+			hit = w
+			nrm = (p.global_transform.basis.inverse().transposed() * (h["normal"] as Vector3)).normalized()
+	if hit != Vector3.INF:
+		if nrm.dot(d) > 0.0:
+			nrm = -nrm   # (the side facing the camera)
+		return [hit, nrm]
+	var g = Plane(Vector3.UP, 0.0).intersects_ray(o, d)
+	if g != null:
+		return [g, Vector3.UP]
+	return [o + d * 3.0, -d]
 
 
 ## ECurve object `res_path` added into the open one at `at` (model space; INF - the middle): its parts in a

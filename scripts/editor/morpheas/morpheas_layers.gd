@@ -28,7 +28,7 @@ const ACTIONS := "res://scripts/editor/ecurve/ec_actions.gd"
 ## This tab's layout: a tab built with an older one (or none) builds itself again.
 const LAYOUT_V := 5
 const STATES := ["Neutral", "Positive", "Negative"]
-const STATE_ICONS := ["m_cv_ol_solid", "m_union", "m_difference"]
+const STATE_ICONS := ["m_cv_ol_ecurve", "m_union", "m_difference"]
 const RED := Color(1.0, 0.36, 0.32)
 ## How often the tree is checked against the scene (s).
 const CHECK_EVERY := 0.25
@@ -246,7 +246,8 @@ func _show() -> void:
 	tree.clear()
 	var top := tree.create_item()
 	var e := _ed()
-	var lns := layer_nodes().filter(func(l): return not (MECM.is_ref_layer(l) and MECM.objects(l).is_empty()))   # (Made by code, every part made ECurves: no row)
+	var twins: Array = MECM.panel_twins(e)   # (ECurve objects Tab made of the code's parts: shown in "Made by code" where the parts were)
+	var lns := layer_nodes().filter(func(l): return not MECM.panel_hidden(l) and not (MECM.is_ref_layer(l) and MECM.objects(l).is_empty() and not (l.has_meta(MECM.CODE_SRC) and not twins.is_empty())))
 	var n_obj := 0
 	var eye_on := EditorIcons.get_icon("visible")
 	var eye_off := EditorIcons.get_icon("eye_off")
@@ -313,6 +314,11 @@ func _layer_row(top: TreeItem, ln: Node3D, sel: Array) -> int:
 		it.set_text(1, "reference")
 		it.set_custom_color(1, NeonTheme.TEXT_DIM)
 	if ref:
+		if ln.has_meta(MECM.CODE_SRC):
+			var tw: Array = MECM.panel_twins(_ed())
+			objs = objs + tw
+			objs.sort_custom(func(a, b): return _code_place(a)["order"] < _code_place(b)["order"])
+			n_all += tw.size()
 		_ref_groups(it, objs, sel)
 		return n_all
 	for i in objs.size():
@@ -348,7 +354,7 @@ func _ref_groups(it: TreeItem, objs: Array, sel: Array) -> void:
 	if not tree.item_collapsed.is_connected(_ref_fold):
 		tree.item_collapsed.connect(_ref_fold)
 	for mi in objs:
-		var gp: PackedStringArray = ECMs.group_path(str(mi.name))
+		var gp: PackedStringArray = ECMs.group_path(str(_code_place(mi)["name"]))
 		var at := it
 		var path := ""
 		for g in gp:
@@ -366,9 +372,16 @@ func _ref_groups(it: TreeItem, objs: Array, sel: Array) -> void:
 				rows[path] = [r, 0]
 			rows[path][1] += 1
 			at = rows[path][0]
-		_object_row(at, mi, true, sel)
+		_object_row(at, mi, MECM.is_reference(mi), sel)
 	for path in rows:
 		(rows[path][0] as TreeItem).set_suffix(0, str(rows[path][1]))
+
+
+## A row's place in "Made by code": a plain piece's own, an ECurve object Tab made - the piece's it stands for.
+func _code_place(mi: Node) -> Dictionary:
+	if mi.has_meta(MECM.CODE_AT):
+		return mi.get_meta(MECM.CODE_AT)
+	return {"order": float(mi.get_meta(MECM.CODE_ORDER, 0.0)), "name": str(mi.name)}
 
 
 func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
@@ -378,7 +391,7 @@ func _object_row(parent: TreeItem, mi: Node, ref: bool, sel: Array) -> void:
 	it.set_text(0, nm)
 	it.set_metadata(0, {"kind": "object", "node": mi, "id": str(o.get("id", "")), "visible": (mi as Node3D).visible, "locked": bool(o.get("locked", false)), "reference": ref})
 	var linked := not ref and _link_count(mi) > 1
-	it.set_icon(0, EditorIcons.get_icon("m_cv_ol_mesh" if ref else ("linked" if linked else "m_cv_ol_solid")))
+	it.set_icon(0, EditorIcons.get_icon("m_cv_ol_mesh" if ref else ("linked" if linked else "m_cv_ol_ecurve")))
 	it.set_icon_max_width(0, 20)
 	it.add_button(0, EditorIcons.get_icon("visible" if (mi as Node3D).visible else "eye_off"), 0, ref, "")
 	it.add_button(0, EditorIcons.get_icon("lock" if bool(o.get("locked", false)) or ref else "unlock"), 1, ref, "")
@@ -1651,6 +1664,7 @@ func _fill_props() -> void:
 				set_layer_props(ln, {"pivot": p2}, "Layer pivot"))
 			row.add_child(sb)
 		grid.add_child(row)
+		_tip_grid(grid)
 		return
 	var o := MECM.eco(objs.back())
 	var many := objs.size() > 1
@@ -1725,6 +1739,40 @@ func _fill_props() -> void:
 		bn.add_theme_font_size_override("font_size", 14)
 		bn.text_submitted.connect(func(t): set_props(selected_objects(), {"bone": t.strip_edges()}, "Bone"))
 		grid.add_child(bn)
+	_tip_grid(grid)
+
+
+## The properties under the layers: what each is, on its name and on its field (the user, 2026-12-17: "none of those
+## elements have any tooltip").
+const PROP_TIPS := {
+	"Layer": ["Layer name", "The layer's name, as the list shows it. Enter: renamed."],
+	"Part": ["Part", "The ship or asset part this layer is - what moves, swaps or is hidden as one (a door, a leg, a wing). Enter: set."],
+	"Pivot": ["Pivot", "The point the layer turns about, X Y Z in metres - a door's hinge, a leg's joint."],
+	"Name": ["Name", "The ECurve object's name, as the list shows it. Enter: renamed (one object picked)."],
+	"State": ["State", "How the object takes part in its layer: Neutral - drawn as it is; Positive - added to the layer's other objects; Negative - cut out of them (booleans)."],
+	"Level": ["Level", "Subdivision: each quad face drawn as a 2^level grid - 0 the cage's own faces (flat, fastest), higher smoother and heavier. Let go: set."],
+	"Smooth": ["Smooth", "On: the surface shaded smooth across its faces; off: each face lit on its own except where the edges are curves."],
+	"Mirror": ["Mirror", "X, Y, Z: the object mirrored across that axis of its own - what you edit on one side is made on the other too."],
+	"Bone": ["Bone", "The bone of the character's skeleton this object moves with. Enter: set."],
+}
+
+
+func _tip_grid(grid: GridContainer) -> void:
+	var kids := grid.get_children()
+	for i in range(0, kids.size() - 1, 2):
+		var l := kids[i] as Label
+		if l == null or not PROP_TIPS.has(l.text):
+			continue
+		var t: Array = PROP_TIPS[l.text]
+		var tip := EditorIcons.tip(str(t[0]), "", str(t[1]))
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+		l.tooltip_text = tip
+		var c := kids[i + 1] as Control
+		if c.tooltip_text == "":
+			c.tooltip_text = tip
+		for q in c.get_children():   # (the level's slider, the mirror's X Y Z)
+			if q is Control and (q as Control).tooltip_text == "":
+				(q as Control).tooltip_text = tip if not (q is Button) else EditorIcons.tip("Mirror " + (q as Button).text, "", "The object mirrored across its own %s axis." % (q as Button).text)
 
 
 func _root_ecm() -> Dictionary:

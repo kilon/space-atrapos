@@ -76,10 +76,8 @@ func _set_model(root: Node3D, res_path: String) -> void:
 	sel_parts = []
 	_menu_prev = null
 	_outlined_more = []
-	for p in model.find_children("*", "MeshInstance3D", true, false):   # (parts made from shapes: their recipes back)
+	for p in model.find_children("*", "MeshInstance3D", true, false):   # (parts made from curves: their curves back)
 		var ex = p.get_meta("extras", {})
-		if ex is Dictionary and ex.get("atrapos_shape") is Dictionary:
-			p.set_meta("mesh_shape", ex["atrapos_shape"])
 		if ex is Dictionary and ex.get("atrapos_curves") is Dictionary:
 			p.set_meta("curve_solid", ex["atrapos_curves"])
 			if ex.get("atrapos_ecurve") is Dictionary:
