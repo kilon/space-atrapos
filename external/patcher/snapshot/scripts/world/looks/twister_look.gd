@@ -177,7 +177,8 @@ static func build(seed: int, params: Dictionary) -> Node3D:
 	gp.visibility_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 700, 800))
 	gp.emitting = true
 	root.add_child(gp)
-	root.set_meta("ec_model", FX.model_of(root, "Twister"))
+	if (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):   # (the ECurve model only for Morpheas - never kept in the game, the user 2026-12-17)
+		root.set_meta("ec_model", FX.model_of(root, "Twister"))
 	root.set_meta("mat", m)
 	root.set_meta("pm", pm)
 	root.set_meta("mote", mote)

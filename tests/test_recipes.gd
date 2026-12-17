@@ -90,7 +90,9 @@ func test_reroll_keeps_the_layer() -> void:
 	var m := _open()
 	check(await _settled(m), "built")
 	m.select("ec_crate")
-	var ready := func(): return m._task < 0 and not m._want and MECM.root_of(m.model.ed) != null and not MECM.busy(m.model.ed)
+	var ready := func():
+		_tab_all(m)
+		return m._task < 0 and not m._want and MECM.root_of(m.model.ed) != null and not MECM.busy(m.model.ed)
 	check(await _wait(ready, 900), "the crate built")
 	var ed: Control = m.model.ed
 	var by_id := func(id: String) -> Node3D:
@@ -135,3 +137,13 @@ func test_reroll_keeps_the_layer() -> void:
 	check(is_equal_approx(float(MECM.info(by_id.call("part:lid")).get("weight", 1.0)), 0.4), "the lid's weight kept")
 	ed.dirty = false
 	m.free()
+
+
+## (an asset opens as its code makes it since 2026-12-17) Every plain part made ECurve objects - Tab on all of it.
+func _tab_all(m: Control) -> void:
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	if m._task >= 0 or m._want or m.view.busy() or not m.view.placed():
+		return
+	var refs: Array = m.view.root.find_children("*", "MeshInstance3D", true, false).filter(func(q): return MECM.is_reference(q))
+	if not refs.is_empty():
+		MECM.adopt(m.model.ed, refs)

@@ -408,11 +408,13 @@ class _Lamps:
 		var ec: Variant = get_meta("ec", false)
 		if ec is Object:   # (cages: the same quads, meshed - their lamp colour as below, no index)
 			arr = (ec as EmpireKit.Mesher).arrays().duplicate()
+		if ec is Object and arr.size() == Mesh.ARRAY_MAX and arr[Mesh.ARRAY_VERTEX] is PackedVector3Array and not (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 			var cs := PackedColorArray()
 			cs.resize((arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
 			cs.fill(Color(14.0 / 255.0, 0.0, 0.0))
 			arr[Mesh.ARRAY_COLOR] = cs
 			return arr
+		arr = []   # (the plain build: its own quads)
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = verts
 		arr[Mesh.ARRAY_NORMAL] = norms

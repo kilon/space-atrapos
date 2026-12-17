@@ -115,7 +115,7 @@ var _shown_anim := {}
 
 
 func _ready() -> void:
-	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)   # (Morpheas builds every asset as ECurve cages; the game only an edited one's - ec_edited.gd)
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", false)   # (no ECurves without a reason - the user, 2026-12-17: an asset opens as its code makes it; Tab makes the picked part's ECurve objects - morpheas_ecm.gd adopt_code; an edited asset builds with cages: MorpheasModel.wants_cages)
 	add_to_group("live_settle")   # (LiveLink waits for its workers before a hot reload - live_settle)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	MorpheasDebug.install_logger()
@@ -951,7 +951,8 @@ func _start_build(trace := false) -> void:
 	var ctx := {"seed": seed, "emp": emp, "params": params.duplicate(true), "anim": view.anim.ctx_for(str(adapter["id"]))}
 	var build: Callable = adapter["build"]
 	var out := {"src": src, "path": path, "trace": trace, "debug": debug, "adapter": str(adapter["id"]), "t0": Time.get_ticks_usec(),
-		"plock": Mutex.new(), "stage": "", "stage_t": Time.get_ticks_usec(), "frac": -1.0, "log": []}   # (the loading bar's channel: MorpheasBuild.stage)
+		"plock": Mutex.new(), "stage": "", "stage_t": Time.get_ticks_usec(), "frac": -1.0, "log": [],
+		"title": model.current_name() if model else ""}   # (the loading bar's channel: MorpheasBuild.stage)
 	_out = out
 	_task = WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, path, src, debug, build, ctx), false, "morpheas build")
 	_say("building...")
@@ -1758,8 +1759,8 @@ func _cage_after_build(_root: Node3D) -> void:
 	if is_instance_valid(view.root) and view.root.has_meta("ec_cage_made"):
 		return   # (the cages came with the build's model, made and named on its worker - MorpheasCage.prepare)
 	var top := _cage_top()
-	if top == null and (str(adapter.get("id", "")) != "ship" or not Engine.get_meta("morpheas_auto_cage", true)):
-		return   # (Engine meta "morpheas_auto_cage" off: the generator's parts kept - the tests of the generic preview)   # (the empires' ships are made of spline cages whenever they're built - the user, 2026-12-10: "why my
+	if top == null:
+		return   # (no ECurves without a reason - the user, 2026-12-17: the ship opens as its code makes it; Tab makes a part's)   # (Engine meta "morpheas_auto_cage" off: the generator's parts kept - the tests of the generic preview)   # (the empires' ships are made of spline cages whenever they're built - the user, 2026-12-10: "why my
 		# playtest still shows the engine with the old ecurve layout?"; the other assets as their tracks come)
 	var title := str((load("res://scripts/editor/morpheas/morpheas_ecm.gd") as GDScript).call("info", top).get("name", "")) if top else \
 		"%s ships - %s" % [{"minoa": "Minoan", "athens": "Athenian", "sparta": "Spartan", "mycenae": "Mycenaean", "ionia": "Ionian",
@@ -1795,9 +1796,9 @@ func _cage_top() -> Node:
 	const MECM := preload("res://scripts/editor/morpheas/morpheas_ecm.gd")
 	if str(adapter.get("id", "")) != "ship":
 		return null   # (only the ships are made of spline cages in Morpheas yet - every ported look's top layer is "asset" too)
-	var r: Node3D = MECM.ensure_root(model.ed) if model and model.ed else null
-	if r == null:
-		return null
+	var r: Node3D = MECM.root_of(model.ed) if model and model.ed else null
+	if r == null or r.has_meta(MECM.CODE_SRC):
+		return null   # (parts made ECurves by Tab: only those - never the whole ship)
 	for ln in MECM.tree_layers(r):
 		if str(MECM.info(ln).get("id", "")) == "asset" and MECM.parent_layer(ln) == null:
 			return ln

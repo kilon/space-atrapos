@@ -125,6 +125,7 @@ func test_morpheas_saves_a_variant_the_game_builds() -> void:
 	tree.root.add_child(m)
 	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
 	var built := func() -> bool:
+		_tab_all(m)
 		return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate" \
 			and MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty() and not MECM.busy(m.model.ed)
 	m.select("ec_crate")
@@ -178,6 +179,7 @@ func test_morpheas_new_asset_starts_clean() -> void:
 	tree.root.add_child(m)
 	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
 	var built := func(id: String) -> bool:
+		_tab_all(m)
 		return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == id \
 			and MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty() and not MECM.busy(m.model.ed) \
 			and str(MECM.root_of(m.model.ed).get_meta(MECM.ASSET_META, "")) == id
@@ -259,3 +261,13 @@ func test_ship_variants() -> void:
 		sizes[str(EH.kind_of(EH._emp(str(h["emp"])), big, int(h["variant"]), float(h["reach"]), str(h["kind"]))["size"])] = true
 	check(not sizes.has("small") and not sizes.has("big") and sizes.size() >= 6, "every game ship named by its class (%s)" % str(sizes.keys()))
 	_done()
+
+
+## (an asset opens as its code makes it since 2026-12-17) Every plain part made ECurve objects - Tab on all of it.
+func _tab_all(m: Control) -> void:
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	if m._task >= 0 or m._want or m.view.busy() or not m.view.placed():
+		return
+	var refs: Array = m.view.root.find_children("*", "MeshInstance3D", true, false).filter(func(q): return MECM.is_reference(q))
+	if not refs.is_empty():
+		MECM.adopt(m.model.ed, refs)

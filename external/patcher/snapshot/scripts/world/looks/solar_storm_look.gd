@@ -191,7 +191,8 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 	root.set_meta("sky_k", float(P.get("sky_strength", 1.0)))
 	root.set_meta("static_k", float(P.get("static_strength", 1.0)))
 	pose(root, {"k": 1.0, "on_eyes": 1.0})
-	root.set_meta("ec_model", FX.model_of(root, "Solar storm"))
+	if (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):   # (the ECurve model only for Morpheas - never kept in the game, the user 2026-12-17)
+		root.set_meta("ec_model", FX.model_of(root, "Solar storm"))
 	return root
 
 

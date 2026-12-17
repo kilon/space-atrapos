@@ -223,7 +223,7 @@ static func _ec_look(s: GDScript, c: Dictionary) -> Dictionary:
 static func cage_wanted() -> bool:
 	if Engine.has_meta("plain_threads") and (Engine.get_meta("plain_threads") as Dictionary).has(OS.get_thread_caller_id()):
 		return false   # (a build for the docs: the game's look)
-	return bool(Engine.get_meta("morpheas_auto_cage", true))
+	return bool(Engine.get_meta("morpheas_auto_cage", true)) and bool(load("res://scripts/world/ecurve/ec_edited.gd").cages())   # (only with a reason: an edited asset)
 
 
 ## Builds on thread `tid` give the game's plain look, not the cages (`on`), while it builds (DocWarm's worker).

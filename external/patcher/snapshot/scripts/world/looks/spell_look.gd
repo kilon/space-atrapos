@@ -41,7 +41,8 @@ static func build(seed_n: int, _params := {}) -> Node3D:
 	dome.material_override = dome_mat()
 	dome.scale = Vector3.ONE * 2.4
 	root.add_child(dome)
-	root.set_meta("ec_model", FX.model_of(root, "Spells"))
+	if (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):   # (the ECurve model only for Morpheas's Tab - never kept in the game)
+		root.set_meta("ec_model", FX.model_of(root, "Spells"))
 	return root
 
 

@@ -3,10 +3,11 @@
  "id": "0.36",
  "title": "Faster starts: the title at once, New game twice as fast",
  "date": "2026-12-17",
- "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122).",
+ "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123).",
  "patches": [
   "0121",
-  "0122"
+  "0122",
+  "0123"
  ],
  "steps": [
   {
@@ -118,6 +119,58 @@
       265
      ],
      "text": "The files",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    }
+   ]
+  },
+  {
+   "patch": "0123",
+   "title": "Patch 0123 - ECurves only where you edit",
+   "text": "Nothing is an ECurve object any more without a reason. Morpheas opens every asset exactly as the game builds it, straight from its code: its parts - a ship's hull, wings and engines, a creature's head and legs - are plain objects in a layer called Made by code.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0123\nECurves only where you edit",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "No ECurves without a reason: Morph",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The files",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "By the numbers",
      "color": "purple",
      "size": 15,
      "delay": 0.6

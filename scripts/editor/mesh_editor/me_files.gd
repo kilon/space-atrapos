@@ -513,7 +513,14 @@ func show_stats() -> void:
 			shown = path.get_file() if path != "" else "New model"
 		elif path != "":
 			shown += "   (%s)" % path.get_file()
-		lines.append(shown + "   %d ECurve object%s" % [ps.size(), "" if ps.size() == 1 else "s"])
+		var n_ec := ps.filter(func(q): return q is Node and (q as Node).has_meta("eco")).size()   # (made by code - plain - until Tab: not ECurve objects)
+		var n_code := ps.size() - n_ec
+		var counts: Array = []
+		if n_code > 0:
+			counts.append("%d object%s made by code" % [n_code, "" if n_code == 1 else "s"])
+		if n_ec > 0 or n_code == 0:
+			counts.append("%d ECurve object%s" % [n_ec, "" if n_ec == 1 else "s"])
+		lines.append(shown + "   " + ", ".join(counts))
 		lines.append("Vertices  %d   Triangles  %d" % [nv, nt])
 		if part and not ec_lines.is_empty():
 			lines.append(ec_lines[0])   # (an ECurve object: its cage's points and faces, its meshing's triangles)

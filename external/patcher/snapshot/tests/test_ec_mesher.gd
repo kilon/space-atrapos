@@ -559,7 +559,7 @@ func test_build_entry() -> void:
 	var arm_node := node.get_node_or_null("arm") if node else null
 	check(arm_node != null and arm_node.get_meta("ec_layer", "") == "part:arm", "the part's pivot node, with its layer id")
 	check(arm_node != null and arm_node.position == Vector3(1, 0.5, 0), "placed by its layer's xf")
-	check(node != null and node.has_meta("ec_model"), "the model kept in a meta")
+	check(node != null and not node.has_meta("ec_model"), "the game keeps meshes, not the ECurve model (the user, 2026-12-17)")
 	holder.queue_free()
 	# a look that isn't an ECurve one
 	var bad: Dictionary = ECB.run(func(_s, _p): return {"surfaces": []}, 0, {}, {})

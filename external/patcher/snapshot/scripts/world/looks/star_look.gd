@@ -82,7 +82,8 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Star"
 	dress(root, params)
-	root.set_meta("ec_model", FX.model_of(root, "Star"))
+	if (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):   # (the ECurve model only for Morpheas - never kept in the game, the user 2026-12-17)
+		root.set_meta("ec_model", FX.model_of(root, "Star"))
 	return root
 
 

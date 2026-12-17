@@ -152,7 +152,8 @@ static func nodes(job_or_result: Dictionary, parent: Node = null, opts := {}) ->
 	root.name = str(opts.get("name", (res["model"] as Dictionary).get("name", "ECurveModel"))).validate_node_name()
 	if root.name == "":
 		root.name = "ECurveModel"
-	root.set_meta("ec_model", res["model"])
+	if bool(load("res://scripts/world/ecurve/ec_edited.gd").cages()):   # (the model kept only where ECurves are wanted - Morpheas; the game keeps meshes, the user 2026-12-17)
+		root.set_meta("ec_model", res["model"])
 	root.set_meta("ec_extras", res["extras"])
 	if parent != null:
 		parent.add_child(root)

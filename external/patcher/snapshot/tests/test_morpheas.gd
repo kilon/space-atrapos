@@ -312,6 +312,14 @@ func test_trace_finds_the_line() -> void:
 
 # --- The screen --------------------------------------------------------------------------
 
+## (an asset opens as its code makes it since 2026-12-17) Every plain part made ECurve objects - Tab on all of it.
+func _tab_all(m: Control) -> void:
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var refs: Array = m.view.root.find_children("*", "MeshInstance3D", true, false).filter(func(q): return MECM.is_reference(q))
+	if not refs.is_empty():
+		MECM.adopt(m.model.ed, refs)
+
+
 func _open(all_panels := true) -> Control:
 	Engine.set_meta("morpheas_auto_cage", false)   # (the generated parts kept: the ship's cages tested in test_ship_opens_as_cages)
 	var m: Control = load(SCENE).instantiate()
@@ -657,6 +665,8 @@ func test_code_pane_selects_the_maker() -> void:
 	Engine.set_meta("morpheas_auto_cage", true)
 	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
 	var ec_built := func() -> bool:
+		if m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate":
+			_tab_all(m)   # (it opens as its code makes it: Tab makes its ECurve objects)
 		return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate" \
 			and MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty()
 	m.select("ec_crate")
@@ -1284,9 +1294,10 @@ func test_weapons_their_own_entries() -> void:
 		var a := MorpheasAdapters.find(all, id)
 		if a.is_empty():
 			continue
-		var r: Dictionary = (a["build"] as Callable).call(load(str(a["source"])), {"seed": 1, "emp": "", "params": MorpheasAdapters.defaults(a)})
-		# (an ECurve model since 2026-12-11 - quad cages, Object / Edit mode; its skeleton and clips are not in it: tests/test_morpheas_items_ec.gd)
-		check(r.get("model") is Dictionary and not (r["model"] as Dictionary).get("layers", []).is_empty(), "%s: opens as an ECurve model" % id)
+		var c := {"seed": 1, "emp": "", "params": MorpheasAdapters.defaults(a)}
+		# (opens as its code makes it; its ECurve model made for Tab - quad cages: tests/test_morpheas_items_ec.gd)
+		var r: Dictionary = load("res://scripts/world/ecurve/ec_edited.gd").with_cages(func(): return (a["build"] as Callable).call(load(str(a["source"])), c))
+		check(r.get("model") is Dictionary and not (r["model"] as Dictionary).get("layers", []).is_empty(), "%s: its code's ECurve model, for Tab" % id)
 
 
 # --- Materials, shaders and textures ---------------------------------------------------------
@@ -2010,6 +2021,8 @@ func test_light_until_edited() -> void:
 	Engine.set_meta("morpheas_auto_cage", true)
 	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
 	var ec_built := func() -> bool:
+		if m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate":
+			_tab_all(m)   # (it opens as its code makes it: Tab makes its ECurve objects)
 		return m._task < 0 and not m._want and not m.view.busy() and str(m.adapter.get("id", "")) == "ec_crate" \
 			and MECM.root_of(m.model.ed) != null and not MECM.tree_layers(MECM.root_of(m.model.ed)).is_empty()
 	m.select("ec_crate")
@@ -2055,15 +2068,19 @@ func test_light_until_edited() -> void:
 	m.free()
 
 
-func test_ship_opens_as_cages() -> void:
+## (the user, 2026-12-17: no ECurves without a reason) The ship opens as its code makes it - plain parts, no ECurve
+## object; Tab on one makes that part's (tests/test_morpheas_code_parts.gd).
+func test_ship_opens_plain() -> void:
 	var m := _open()
 	Engine.set_meta("morpheas_auto_cage", true)
 	m.select("ship")
-	var ok: bool = await _wait(func(): return m._task < 0 and not m._want and str(m.last.get("note", "")).contains("moving parts"), 3000)
-	check(ok, "the ship built as a model (%s)" % str(m.last).left(120))
-	check(not str(m.last.get("note", "")).contains("triangles"), "not the plain parts (tests/test_morpheas_ships_ec.gd checks the cages)")
+	var ok: bool = await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and str(m.last.get("note", "")).contains("moving parts"), 3000)
+	check(ok, "the ship built (%s)" % str(m.last).left(120))
+	check(str(m.last.get("note", "")).contains("triangles"), "its plain parts, as its code makes them")
 	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
-	await _wait(func(): return not MECM.busy(m.model.ed), 1800)   # (its objects meshed before it closes)
+	var r: Node3D = MECM.root_of(m.model.ed)
+	check(r == null or MECM.tree_layers(r).all(func(l): return MECM.objects(l).is_empty()), "no ECurve object")
+	check(MECM.layers(m.model.ed).any(func(l): return MECM.is_ref_layer(l) and not MECM.objects(l).is_empty()), "its parts in Made by code")
 	Engine.set_meta("morpheas_auto_cage", false)
 	m.free()
 
@@ -2319,8 +2336,10 @@ func test_layers_tool() -> void:
 	var m := _open()
 	check(await _built(m), "built")
 	m.select("ec_crate")
-	var ready := func(): return m._task < 0 and not m._want and MECM.root_of(m.model.ed) != null and not MECM.busy(m.model.ed)
+	var ready := func(): return m._task < 0 and not m._want and str(m.adapter.get("id", "")) == "ec_crate" and not m.view.busy() and m.view.placed() and m.view.root.has_meta(MECM.CODE_SRC)
 	check(await _wait(ready, 900), "the crate built")
+	_tab_all(m)   # (it opens as its code makes it: Tab on every part)
+	await _wait(func(): return not MECM.busy(m.model.ed), 600)
 	await tree.process_frame
 	var ed: Control = m.model.ed
 	var L: Node = m.find_child("Layers", true, false)
@@ -2328,7 +2347,7 @@ func test_layers_tool() -> void:
 	check(m.find_child("Sockets", true, false) == null and m.view.get("_socks") == null, "no Sockets switch, no snapping points drawn")
 	var r: Node3D = MECM.root_of(ed)
 	check(r != null and r.has_meta(MECM.GEN_META), "the scene is the look's ECurve model")
-	var tops: Array = MECM.layers(ed)
+	var tops: Array = MECM.layers(ed).filter(func(l): return not MECM.is_ref_layer(l))   # (Made by code - emptied by the Tabs - aside)
 	check(tops.size() == 1 and str(MECM.info(tops[0])["id"]) == "asset" and str(MECM.info(tops[0])["name"]) != "asset", "one top layer, named after the asset (%s)" % str(MECM.info(tops[0])["name"]))
 	var asset: Node3D = tops[0]
 	var ls: Array = MECM.sublayers(asset)
@@ -2522,7 +2541,7 @@ func test_unported_look_is_reference() -> void:
 	check(await _built(m), "the asteroid built")
 	await tree.process_frame
 	var ls: Array = MECM.layers(m.model.ed)
-	check(ls.size() == 1 and MECM.is_ref_layer(ls[0]) and MECM.info(ls[0])["locked"], "one locked Reference layer")
+	check(ls.size() == 1 and MECM.is_ref_layer(ls[0]) and str(MECM.info(ls[0])["name"]) == "Made by code", "one layer: Made by code")
 	check(not MECM.objects(ls[0]).is_empty() and MECM.objects(ls[0]).all(func(q): return MECM.is_reference(q)), "its meshes reference objects")
 	# Tab on a reference mesh: made a spline cage of ECurve objects (morpheas_exact.gd), in Edit mode
 	var ed: Control = m.model.ed

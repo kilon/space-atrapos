@@ -358,7 +358,8 @@ static func _ec_rock(seed: int, p := {}) -> Array:
 	var o: Dictionary = N.sphere_cage("body/rock", N.ROCK_BASE, k, N.ROCK_LEVEL, eval)
 	var made: Array = N.mesh(o)
 	var m: ArrayMesh = made[0]
-	m.set_meta("ec_model", N.model("rock", [o], "rock"))
+	if (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):   # (the ECurve model only for Morpheas - never kept in the game, the user 2026-12-17)
+		m.set_meta("ec_model", N.model("rock", [o], "rock"))
 	return [N.call("chain", m), n, sc]
 
 

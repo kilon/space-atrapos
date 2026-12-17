@@ -614,6 +614,17 @@ func unlink_ecurves() -> void:
 	elif r.has_meta(MECM.GEN_META) and _same_build(r):
 		ed.model.set_meta("ec_recipe_keep", MECM.recipe_of(r))   # (the same asset and kind rebuilt - a knob turned: your edits kept;
 		# another asset or kind loaded starts from scratch - nothing of yours carried over)
+	var tabbed: Node3D = MECM.root_of(ed)   # (the ECurve objects Tab made of the code's parts - their own model root: morpheas_ecm.gd adopt_code)
+	if tabbed != null and tabbed != r and tabbed.has_meta(MECM.CODE_SRC):
+		if not ed.model.has_meta("ec_recipe_keep") and tabbed.has_meta(MECM.GEN_META) and str(r.get_meta("ec_kind_key", "")) == kind_key():
+			ed.model.set_meta("ec_recipe_keep", MECM.recipe_of(tabbed))   # (put back on the new build's parts: readopt)
+		var tl: Array = tabbed.get_children().filter(func(c): return MECM.is_layer(c))
+		ed.base_parts_gone(tl)
+		for c in tl:
+			tabbed.remove_child(c)
+			c.queue_free()
+		tabbed.get_parent().remove_child(tabbed)
+		tabbed.queue_free()
 	var gone: Array = r.get_children().filter(func(c): return MECM.is_layer(c))
 	if not gone.is_empty():
 		ed.base_parts_gone(gone)
@@ -795,7 +806,15 @@ func after_rebuild() -> void:
 		else:
 			r.remove_meta("ec_cage_made")
 	elif r.get_children().any(func(c): return c.has_meta(PART_META)):
-		MECM.mark_reference(r)
+		# (as its code makes it - the user, 2026-12-17: no ECurves till a part's edited: Tab on one makes its ECurve objects -
+		# morpheas_ecm.gd adopt_code)
+		r.set_meta("ec_kind_key", kind_key())
+		MECM.code_scene(r, {"id": str(m.adapter.get("id", "")), "seed": m.seed, "emp": m.emp, "params": (m.params as Dictionary).duplicate(true),
+			"title": current_name()})
+		var keep: Dictionary = ed.model.get_meta("ec_recipe_keep", {})   # (your edits - kept over a knob turned, or a recipe / variant loaded:
+		ed.model.remove_meta("ec_recipe_keep")                             # only the parts they touch made ECurve objects again)
+		if not Recipes.is_empty(keep):
+			MECM.readopt(MECM.ensure_root(ed), r, keep)
 	ed._fill_parts()
 	_pick_again()
 	base_changed.emit(v.root)

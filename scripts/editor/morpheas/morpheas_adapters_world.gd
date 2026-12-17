@@ -354,7 +354,7 @@ static func _hangar(s: GDScript, c: Dictionary) -> Dictionary:
 	var holes := [[0.0, CosmosStation.PAD_SMALL * float(vals.get("pad_small", 1.0))]]
 	if MorpheasAdapters.cage_wanted():   # (its spline cages: the port built whole - its generator records the rooms, walls and terminals as quads)
 		var whole: Object = s.call("build", int(c["seed"]), {"emp": emp, "pd": pd, "pw": pw, "holes": holes, "props": vals})
-		var hm := _ecm_result(whole.get_meta("ec_model", null) if whole != null else null, float(whole.get("W")) if whole != null and whole.get("W") != null else 120.0, "a station's port")
+		var hm := _ecm_result(whole.get_meta("ec_model") if whole != null and whole.has_meta("ec_model") else null, float(whole.get("W")) if whole != null and whole.get("W") != null else 120.0, "a station's port")
 		_drop(whole)
 		if not hm.is_empty():
 			_drop(stn)
@@ -890,7 +890,7 @@ static func _trader_interior(s: GDScript, c: Dictionary) -> Dictionary:
 	if out.is_empty():
 		return {"error": "this hull's too slight for any room"}
 	if out.get("mesh") is Mesh:
-		var tm := _ecm_result((out["mesh"] as Mesh).get_meta("ec_model", null), reach * 0.9, "%d decks, %d rooms" % [(out.get("decks", []) as Array).size() + 1, (out["rooms"] as Array).size()])
+		var tm := _ecm_result((out["mesh"] as Mesh).get_meta("ec_model") if (out["mesh"] as Mesh).has_meta("ec_model") else null, reach * 0.9, "%d decks, %d rooms" % [(out.get("decks", []) as Array).size() + 1, (out["rooms"] as Array).size()])
 		if not tm.is_empty():
 			return tm
 	var ds: Array = out.get("decks", [])   # (its decks over the lower one: cut over the top one - the ones under seen through its stairwells)
@@ -1509,7 +1509,7 @@ static func _container(s: GDScript, c: Dictionary) -> Dictionary:
 ## A station node's spline cages: the model its generator recorded (meta "ec_model" - StRec's quad cages, a layer a module),
 ## else its parts (each a mesh of its own, tagged) converted. Frees the node when it gives one; {} otherwise.
 static func station_model(n: Node3D, c: Dictionary) -> Dictionary:
-	var m: Variant = n.get_meta("ec_model", null)
+	var m: Variant = n.get_meta("ec_model") if n.has_meta("ec_model") else null
 	var tm: Dictionary = {}
 	if m is Dictionary and str((m as Dictionary).get("format", "")) == "ecm" and not (m as Dictionary).get("layers", []).is_empty():
 		tm = m

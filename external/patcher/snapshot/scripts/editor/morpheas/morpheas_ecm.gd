@@ -138,6 +138,8 @@ static func active_layer(ed: Node) -> Node3D:
 	for l in layers(ed):
 		if not is_ref_layer(l) and r != null and r.is_ancestor_of(l):
 			return l
+	if r != null and r.has_meta(CODE_SRC):   # (the model made by a Tab - only the code's layers: your objects get one of their own)
+		return add_layer(r, ECM.layer("body", "Body"))
 	return null
 
 
@@ -1041,6 +1043,8 @@ static func recipe_of(root: Node3D) -> Dictionary:
 		order_now.append(lid)
 		var gl := ECM.find_layer(g, lid)
 		if gl.is_empty():
+			if objects(ln).is_empty() and sublayers(ln).is_empty():
+				continue   # (an empty layer of yours - the one made for new objects: nothing to keep)
 			r["added"].append(layer_record(ln))
 			for mi in objects(ln):
 				seen[str(eco(mi).get("id", ""))] = true
@@ -1086,9 +1090,11 @@ static func recipe_of(root: Node3D) -> Dictionary:
 			var al: Dictionary = gl.duplicate()
 			al["objects"] = mine
 			r["added"].append(al)
+	var mixed := root.has_meta(CODE_SRC)   # (an asset shown as its code makes it: only the objects made ECurves so far are yours to drop)
+	var conv: Dictionary = root.get_meta(CONVERTED, {})
 	for go in ECM.objects(g):
 		var oid := str(go.get("id", ""))
-		if not seen.has(oid):
+		if not seen.has(oid) and (not mixed or conv.has(oid)):
 			r["overrides"][oid] = null
 	if order_now != order_gen.filter(func(x): return x in order_now) or order_now.size() != order_gen.filter(func(x): return x in order_now).size() + (r["added"] as Array).filter(func(l): return not str(l.get("id", "")) in order_gen).size():
 		for i in order_now.size():
@@ -1157,6 +1163,243 @@ static func adopt(ed: Node, refs: Array) -> Array:
 	var r := ensure_root(ed)
 	if r == null:
 		return []
+	var by_code := adopt_code(r, refs)   # (the code's own cages for the parts picked - only those parts: the rest stay plain)
+	refs = refs.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion() and x.is_inside_tree())
+	if refs.is_empty():
+		return by_code
+	var exact := _adopt_exact(ed, r, refs)
+	return by_code + exact
+
+
+# --- Made by code: the asset's own objects, ECurves only for what you edit -----------------------------
+# (the user, 2026-12-17: "the conversion happens only when a specific object of that asset enters edit mode ... only
+# that object, not the entire asset, is converted to e-curves ... The rest of the asset is not affected". An asset opens
+# in Morpheas as its code makes it - plain meshes, a part an object: the build's collection a reference layer "Made by
+# code" (meta CODE_SRC: how to build its cages). Tab on one (adopt) makes that part's ECurve objects from the code's own
+# cages - the look built with cages on, once, kept on the collection (CODE_MODEL) - in the scene's ECurve model
+# (ensure_root: its layers as the code's), the plain part taken out. A part the code has no cage for: converted exactly
+# (_adopt_exact). Only converted objects are the recipe's business (CONVERTED: recipe_of); a rebuild puts your edited
+# parts back alone (readopt).)
+
+const CODE_MODEL := "ec_code_model"   # (on the build's collection) the asset's ECurve model as its code makes it
+const CODE_SRC := "ec_code_src"       # {id, seed, emp, params, title}: how to build it (on the collection; copied on the model's root)
+const CONVERTED := "ec_converted"     # (on the model's root) {object id: true} - the generated objects made ECurve objects so far
+
+
+## The build's collection `coll` (a plain build: its parts as its code makes them) made the reference layer "Made by
+## code"; `src` - how its cages are built when a part is edited.
+static func code_scene(coll: Node3D, src: Dictionary) -> void:
+	mark_reference(coll)
+	set_layer_info(coll, {"name": "Made by code", "locked": false})
+	coll.remove_meta("no_select")
+	coll.set_meta(CODE_SRC, src)
+
+
+## The asset's model as its code makes it with ECurve cages (`coll`'s CODE_MODEL, built now when missing - the look run
+## once with cages on, this thread only): {} when its code makes none.
+static func code_model(coll: Node3D) -> Dictionary:
+	if coll.has_meta(CODE_MODEL):
+		return coll.get_meta(CODE_MODEL)
+	var src: Dictionary = coll.get_meta(CODE_SRC, {})
+	var a := MorpheasAdapters.find(MorpheasAdapters.all(), str(src.get("id", "")))
+	var out := {}
+	if not a.is_empty() and a.get("build") is Callable:
+		var ctx := {"seed": int(src.get("seed", 0)), "emp": str(src.get("emp", "")), "params": (src.get("params", {}) as Dictionary).duplicate(true)}
+		var res: Variant = load("res://scripts/world/ecurve/ec_edited.gd").with_cages(func(): return (a["build"] as Callable).call(load(str(a["source"])), ctx))
+		if res is Dictionary and (res as Dictionary).get("model") is Dictionary and str((res["model"] as Dictionary).get("format", "")) == "ecm":
+			out = res["model"]
+			out.erase("cage_made")
+			stamp_gen(out, str(src.get("id", "")))
+			ECM.group_by_kind(out, str(src.get("title", "")))
+	coll.set_meta(CODE_MODEL, out)
+	return out
+
+
+## The collection plain part `mi` is in (its reference layer with CODE_SRC) - null: none.
+static func code_coll(mi: Node) -> Node3D:
+	var q := mi
+	while q != null:
+		if q.has_meta(CODE_SRC):
+			return q
+		q = q.get_parent()
+	return null
+
+
+## (Tab) Plain parts `refs` that the code has cages for made those ECurve objects in model root `root` - each part's
+## every object, in its own layer (made from the model's), the part's plain pieces taken out. `refs` keeps the ones it
+## couldn't (in place). `from`: the model with your recipe on it (readopt). The new nodes.
+static func adopt_code(root: Node3D, refs: Array, from: Dictionary = {}) -> Array:
+	var parts := {}
+	var coll: Node3D = null
+	for mi in refs:
+		if is_reference(mi) and mi.has_meta("asset_part") and str(mi.get_meta("asset_part")) not in ["", "?"] and code_coll(mi) != null:
+			parts[str(mi.get_meta("asset_part"))] = true
+			coll = code_coll(mi)
+	if parts.is_empty() or coll == null:
+		return []
+	var gen := code_model(coll)
+	if gen.is_empty():
+		return []
+	if not root.has_meta(GEN_META) or not root.has_meta(CODE_SRC):
+		_tie(root, coll, gen)
+	var src: Dictionary = from if not from.is_empty() else gen
+	var done: Dictionary = root.get_meta(CONVERTED, {}).duplicate()
+	var made: Array = []
+	var got := {}
+	for L: Dictionary in gen.get("layers", []):
+		for o: Dictionary in L.get("objects", []):
+			var p := str(o.get("part", ""))
+			var oid := str(o.get("id", ""))
+			var key := "ec:" + oid
+			if not parts.has(key):
+				key = "ecl:" + str(ECM.unit_of(gen, str(L.get("id", ""))))   # (a layer with booleans: shown as one part)
+			if not (parts.has(p) or parts.has(key)) or done.has(oid):
+				continue
+			done[oid] = true
+			got[p if parts.has(p) else key] = true
+			var h := ECM.find(src, oid)
+			if h.is_empty():
+				continue   # (taken away by your recipe)
+			var ln := _gen_layer(root, src, str(src["layers"][int(h["layer"])].get("id", "")))
+			if ln == null:
+				continue
+			made.append(add_object(ln, ECO.copy(h["object"]), {}, true))   # (light - drawn as the game draws it; the one you edit made full: ct_pick)
+	root.set_meta(CONVERTED, done)
+	if got.is_empty():
+		return []
+	for mi in coll.find_children("*", "MeshInstance3D", true, false):   # (the part's every plain piece out: never both drawn)
+		if is_reference(mi) and got.has(str(mi.get_meta("asset_part", ""))):
+			refs.erase(mi)
+			_drop_ref(mi)
+	return made
+
+
+## (after a rebuild shown as its code makes it - collection `coll`) Recipe `rec` - your edits kept over a knob turned, or
+## a recipe / variant loaded - put back in model root `root`: the parts its objects belong to made ECurve objects again
+## (with your changes), your own layers and objects added; every other part stays plain.
+static func readopt(root: Node3D, coll: Node3D, rec: Dictionary) -> void:
+	var gen := code_model(coll)
+	if gen.is_empty():
+		return
+	var applied: Dictionary = Recipes.apply_ecm(gen, rec)
+	var ids := {}
+	for k in ["overrides", "states", "levels", "mats"]:
+		for id in rec.get(k, {}):
+			ids[str(id)] = true
+	var lids := {}
+	for k in ["layers", "weights"]:   # (a layer's own edits - its eye, lock, order, weight: its objects made ECurves again, the layer with them)
+		for lid in rec.get(k, {}):
+			lids[str(lid)] = true
+	for L: Dictionary in gen.get("layers", []):
+		var under := false
+		var q := str(L.get("id", ""))
+		while q != "" and not under:
+			under = lids.has(q)
+			q = str(ECM.find_layer(gen, q).get("parent", ""))
+		if under:
+			for o: Dictionary in L.get("objects", []):
+				ids[str(o.get("id", ""))] = true
+	for l in rec.get("added", []):   # (generated objects moved into another layer: their parts too)
+		for o in (l.get("objects", []) if l is Dictionary else []):
+			if o is Dictionary and not ECM.find(gen, str(o.get("id", ""))).is_empty():
+				ids[str(o.get("id", ""))] = true
+	var shown := {}
+	for mi in coll.find_children("*", "MeshInstance3D", true, false):
+		if is_reference(mi) and mi.has_meta("asset_part"):
+			shown[str(mi.get_meta("asset_part"))] = mi
+	var refs: Array = []
+	for L: Dictionary in gen.get("layers", []):
+		for o: Dictionary in L.get("objects", []):
+			var oid := str(o.get("id", ""))
+			if not ids.has(oid):
+				continue
+			for k in ["ec:" + oid, str(o.get("part", "")), "ecl:" + str(ECM.unit_of(gen, str(L.get("id", ""))))]:
+				if shown.has(k) and not shown[k] in refs:
+					refs.append(shown[k])
+					break
+	if not root.has_meta(GEN_META):
+		_tie(root, coll, gen)
+	adopt_code(root, refs, applied)
+	for L: Dictionary in applied.get("layers", []):   # (your own layers and objects)
+		var lid := str(L.get("id", ""))
+		var mine: Array = (L.get("objects", []) as Array).filter(func(o): return ECM.find(gen, str(o.get("id", ""))).is_empty())
+		if mine.is_empty():
+			continue
+		var ln := _gen_layer(root, applied, lid)
+		for o: Dictionary in mine:
+			if ln != null:
+				add_object(ln, ECO.copy(o), {}, true)
+
+
+## Model root `root` made the code's asset's (`gen` its generated model): the empty layer a new root starts with
+## (ensure_root's "body" - the code's own layers come in by id) taken out.
+static func _tie(root: Node3D, coll: Node3D, gen: Dictionary) -> void:
+	root.set_meta(GEN_META, gen)
+	root.set_meta(ASSET_META, str((coll.get_meta(CODE_SRC) as Dictionary).get("id", "")))
+	root.set_meta(CODE_SRC, coll.get_meta(CODE_SRC))
+	for c in root.get_children():
+		if is_layer(c) and objects(c).is_empty() and sublayers(c).is_empty():
+			root.remove_child(c)
+			c.queue_free()
+
+
+## The generated layer `lid` in the scene (made from `gen`'s record, its parents first, when missing).
+static func _gen_layer(root: Node3D, gen: Dictionary, lid: String) -> Node3D:
+	for c in tree_layers(root):
+		if str(info(c).get("id", "")) == lid:
+			return c
+	var gl := ECM.find_layer(gen, lid)
+	if gl.is_empty():
+		return null
+	if str(gl.get("parent", "")) != "" and _gen_layer(root, gen, str(gl["parent"])) == null:
+		return null
+	var l: Dictionary = gl.duplicate()
+	l["objects"] = []
+	var ln := add_layer(root, l)
+	var order: Array = (gen.get("layers", []) as Array).map(func(x): return str(x.get("id", "")))
+	var me := order.find(lid)
+	for c in ln.get_parent().get_children():   # (in the code's order among the ones made so far: no order change in the recipe)
+		if c != ln and is_layer(c) and not is_ref_layer(c) and order.find(str(info(c).get("id", ""))) > me:
+			ln.get_parent().move_child(ln, c.get_index())
+			break
+	return ln
+
+
+## (Morpheas's build worker) A look that gives an ECurve model, shown as its code makes it: every object (a layer with
+## booleans: the layer, worked out as the game does) meshed into a plain part "ec:<object id>" / "ecl:<layer id>" - no
+## ECurve object in the scene until one is edited. `res` changed in place: "surfaces" in, "model" out (kept as
+## "code_model" - the cages Tab takes the part's from).
+static func plain_of_model(res: Dictionary, palette: String, asset: String, title: String) -> void:
+	var model: Dictionary = res["model"]
+	res.erase("model")
+	model.erase("cage_made")
+	stamp_gen(model, asset)
+	ECM.group_by_kind(model, title)
+	res["code_model"] = model
+	var MS: Script = load(MATS)
+	var MX: GDScript = load("res://scripts/editor/morpheas/morpheas_exact.gd")
+	var pal := palette if palette != "" else "minoa"
+	var sf: Array = []
+	for L: Dictionary in ECM.flatten(model):
+		var objs: Array = L["objects"]
+		var bools := objs.any(func(o): return int(o.get("state", 0)) != 0)
+		var units: Array = [[L, "ecl:" + str(L["id"]), str(L.get("name", L["id"]))]] if bools else objs.map(func(o): return [o, "ec:" + str(o.get("id", "")), str(o.get("name", o.get("id", "")))])
+		for u: Array in units:
+			var m: ArrayMesh = Mesher.to_mesh(Mesher.mesh_layer(u[0])["surfaces"] if bools else Mesher.mesh_object(ECO.copy(u[0]), _opts(u[0], true)).get("surfaces", []))
+			if m == null:
+				continue
+			var xf: Transform3D = L["xf"] if bools else (L["xf"] as Transform3D) * (u[0].get("xf", Transform3D.IDENTITY) as Transform3D)
+			for s in m.get_surface_count():
+				var one := ArrayMesh.new()
+				one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(s), [], {}, MX.keep_format(m, s))
+				var fam := m.surface_get_name(s)
+				var mat: Material = MS.palette_mat(pal, "glass" if fam == Mesher.GLASS else "hull") if MS != null and MS.can_instantiate() else null
+				sf.append({"mesh": one, "material": mat, "name": str(u[2]) + ("" if m.get_surface_count() == 1 else " " + fam), "part": u[1], "xform": xf})
+	res["surfaces"] = sf
+
+
+## (Tab on a look's reference meshes the code has no cage for) Each mesh converted exactly.
+static func _adopt_exact(ed: Node, r: Node3D, refs: Array) -> Array:
 	var ln: Node3D = null
 	for c in tree_layers(r):
 		if str(info(c).get("id", "")) == "converted":

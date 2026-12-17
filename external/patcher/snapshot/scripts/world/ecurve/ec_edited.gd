@@ -2,7 +2,8 @@ extends RefCounted
 ## Whether an asset is built as ECurve cages (the user, 2026-12-17: ECurve objects are Morpheas's editing helper only -
 ## "there is no reason to use eCurves in game unless you have to"). In the GAME every asset made by code is built
 ## straight from its code's plain mesher; cages are made only
-##   - while Morpheas is open (its viewport, previews and editing: it sets the Engine meta "ec_cages"), or
+##   - for Morpheas's Tab (morpheas_ecm.gd code_model: the look built once with cages, this thread only - Morpheas opens
+##     every asset plain, the user 2026-12-17: "the conversion happens only when a specific object ... enters edit mode"), or
 ##   - inside `with_cages(fn)` (this thread only): an asset the user EDITED in Morpheas - a recipe saved for it
 ##     (Recipes.for_asset - ec_build.gd applies it) or an In-game variant (variants.gd pick / in_game, id > 0) -
 ##     the one place the game still needs a cage, to lay the edits on.

@@ -269,6 +269,9 @@ func show_result(r: Dictionary, frame_it: bool) -> void:
 	_t_show = Time.get_ticks_usec()
 	_sockets = r.get("sockets", {})
 	_cages = r.get("cages", {})
+	root.remove_meta("ec_code_model")
+	if r.get("code_model") is Dictionary:   # (a look written as cages, shown plain: its cages kept for Tab - morpheas_ecm.gd adopt_code)
+		root.set_meta("ec_code_model", r["code_model"])
 	if r.get("model") is Dictionary and str((r["model"] as Dictionary).get("format", "")) == "ecm":
 		# (a ported look: its ECurve model is the scene - MorpheasModel.after_rebuild makes its layers and objects)
 		root.set_meta("ec_pending", {"model": r["model"], "meshes": r.get("ecm_meshes", {}), "light": bool(r.get("ecm_light", false))})

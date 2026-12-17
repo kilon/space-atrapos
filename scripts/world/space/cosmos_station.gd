@@ -497,7 +497,8 @@ func finish() -> void:
 		var gi := MeshInstance3D.new()
 		gi.name = "Windows"
 		gi.mesh = ec.commit()
-		gi.set_meta("ec_model", SEC.model("Windows", [[ec, {"glass": true}]]))
+		if SEC.is_rec(ec):   # (the ECurve model only for Morpheas - never kept in the game, the user 2026-12-17)
+			gi.set_meta("ec_model", SEC.model("Windows", [[ec, {"glass": true}]]))
 		var gm := EmpireKit.glass().duplicate() as StandardMaterial3D
 		gm.cull_mode = BaseMaterial3D.CULL_DISABLED   # (seen from inside the rooms too)
 		gi.material_override = gm
@@ -1928,7 +1929,8 @@ func _bake() -> void:
 			mi.set_meta("asset_part", id)
 			mi.set_meta("keep", true)
 			add_child(mi)
-		set_meta("ec_model", SEC.model(name, by.values()))
+		if (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):   # (the ECurve model only for Morpheas - never kept in the game, the user 2026-12-17)
+			set_meta("ec_model", SEC.model(name, by.values()))
 		return
 	var hold := {}   # (EC: the cage's model, for the node's meta "ec_model" - SEC)
 	set_meta("ec_hold", hold)

@@ -335,7 +335,8 @@ static func _ec_holo(list: Array, p := {}) -> ArrayMesh:
 	cage[Mesh.ARRAY_VERTEX] = lv
 	cage[Mesh.ARRAY_COLOR] = lc
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, cage)
-	mesh.set_meta("ec_model", N.call("model", "veins", objs, "veins"))
+	if (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):   # (the ECurve model only for Morpheas's Tab - never kept in the game, the user 2026-12-17)
+		mesh.set_meta("ec_model", N.call("model", "veins", objs, "veins"))
 	if not p.is_empty():
 		mesh.set_meta("chain_from", from)
 	return mesh

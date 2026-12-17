@@ -246,7 +246,7 @@ func _show() -> void:
 	tree.clear()
 	var top := tree.create_item()
 	var e := _ed()
-	var lns := layer_nodes()
+	var lns := layer_nodes().filter(func(l): return not (MECM.is_ref_layer(l) and MECM.objects(l).is_empty()))   # (Made by code, every part made ECurves: no row)
 	var n_obj := 0
 	var eye_on := EditorIcons.get_icon("visible")
 	var eye_off := EditorIcons.get_icon("eye_off")

@@ -25,7 +25,7 @@ const OWN_CAGES := ["res://scripts/world/life/cosmos_flora.gd", "res://scripts/w
 
 static func work(out: Dictionary, path: String, src: String, debug: bool, build: Callable, ctx: Dictionary) -> void:
 	lock.lock()
-	_work(out, path, src, debug, build, ctx)
+	_work(out, path, src, debug, build, ctx)   # (as its code makes it: ECurves only for a part you edit - Tab; your edits' parts made again after - MorpheasModel.after_rebuild)
 	stage(out, "")   # (the last step logged with its time - the loading bar's list complete)
 	lock.unlock()
 
@@ -80,6 +80,12 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 		return
 	stage(out, "Its parts and sockets")
 	AssetParts.after_build(c["script"], res, ctx.get("params", {}))   # (its parts: their shared properties, their sockets)
+	if res.get("model") is Dictionary and str((res["model"] as Dictionary).get("format", "")) == "ecm" \
+			and not bool(load("res://scripts/world/ecurve/ec_edited.gd").cages()):
+		# (a look whose code is written as cages, nothing edited: shown as its code makes it - plain parts, no ECurve object
+		# till one's edited: morpheas_ecm.gd plain_of_model)
+		stage(out, "Meshing it as the game draws it")
+		load("res://scripts/editor/morpheas/morpheas_ecm.gd").plain_of_model(res, str(ctx.get("emp", "")), str(out.get("adapter", "")), str(out.get("title", "")))
 	if res.get("model") is Dictionary and str((res["model"] as Dictionary).get("format", "")) == "ecm":
 		# (a ported look: its ECurve model is the scene - every object meshed here, by its key: morpheas_ecm.gd)
 		res["ecm_meshes"] = load("res://scripts/editor/morpheas/morpheas_ecm.gd").premesh(res["model"],
