@@ -1051,6 +1051,9 @@ func _on_shown(ms: float) -> void:
 	inspect.refresh(params, adapter.get("params", []), _consts)
 	if view.reselect_bone():
 		inspect.select_bone(view.bone_sk, view.bone)
+	var vt := find_child("ToolTabs", true, false)
+	if vt and vt.has_node("Variants"):
+		vt.get_node("Variants").call("refresh")   # (a build done: the tab shows this asset's kind and variants - once, not on the stats' tick)
 	_show_stats()
 	_say("")
 
@@ -1058,9 +1061,6 @@ func _on_shown(ms: float) -> void:
 func _show_stats() -> void:
 	if view == null or _stats == null:
 		return
-	var vt := find_child("ToolTabs", true, false)
-	if vt and vt.has_node("Variants"):
-		vt.get_node("Variants").call("refresh")   # (a build done: the tab shows this asset's kind and variants)
 	var s := view.stats()
 	var t := "%s tris · %s verts" % [_num(int(s["tris"])), _num(int(s["verts"]))]
 	var tip := "%s triangles, %s vertices, %d surfaces" % [_num(int(s["tris"])), _num(int(s["verts"])), int(s["surfaces"])]

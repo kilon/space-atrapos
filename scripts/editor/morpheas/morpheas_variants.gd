@@ -4,7 +4,8 @@ extends VBoxContainer
 ## The list is the kind shown (the entry plus its kind params: an Athenian fighter): the Original (the code as it is)
 ## and your variants. Each variant holds its own edits (a recipe of its own, saved as "v<id>" - never shown), its own
 ## knob values, In game or Stored, and a weight (several In game mix by weight: each copy in the world picks one).
-## Buttons: New (from the Original), Save, Save as, Duplicate, Rename (the name box - or Enter in it), Delete.
+## Buttons: New (from the Original), Save, Save as (asks for a name), Duplicate, Delete; renaming is the Name box itself
+## (Enter, or leaving it - no Rename button: the user, 2026-12-17).
 ## Morpheas's Save (Ctrl+S) on a generated asset is this tab's Save. Made when missing by Morpheas (`ensure`); no
 ## class_name (live code).
 
@@ -29,7 +30,7 @@ static func ensure(morpheas: Node) -> Node:
 	if tabs == null:
 		return null
 	var t := tabs.get_node_or_null("Variants")
-	if t != null and not ("_name" in t):   # (the older two-section tab: made again)
+	if t != null and (not ("_name" in t) or int(t.get_meta("layout_v", 0)) != 2):   # (a tab made by older code: made again)
 		tabs.remove_child(t)
 		t.queue_free()
 		t = null
@@ -95,6 +96,7 @@ static func _own(id: int) -> String:
 
 func _build() -> void:
 	add_theme_constant_override("separation", 6)
+	set_meta("layout_v", 2)   # (ensure: a tab of an older layout made again - live code)
 	visibility_changed.connect(func(): if is_visible_in_tree(): refresh())   # (shown: up to date)
 	_head = _label("", true)
 	_head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -112,8 +114,9 @@ func _build() -> void:
 	_name = LineEdit.new()
 	_name.add_theme_font_size_override("font_size", FS)
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name.tooltip_text = "The variant's name. Type a new one and press Enter (or Rename) to rename it."
+	_name.tooltip_text = "The variant's name. Type a new one: Enter (or clicking away) renames it."
 	_name.text_submitted.connect(func(_t): _rename())
+	_name.focus_exited.connect(_rename)   # (left with a new name typed: renamed - nothing to do if it's the same)
 	g.add_child(_name)
 	g.add_child(_label("In game"))
 	_ingame = CheckButton.new()
@@ -134,10 +137,9 @@ func _build() -> void:
 	add_child(_row([
 		_button("New", "A new variant from the Original (the code's own objects).", _new),
 		_button("Save", "Saves the variant picked: your edits and its knobs. On the Original: a new variant.", save_main),
-		_button("Save as", "Your edits and knobs as a new variant.", _save_as)]))
+		_button("Save as", "Your edits and knobs as a new variant - asks for its name.", _save_as_ask)]))
 	add_child(_row([
 		_button("Duplicate", "A copy of the variant picked (Stored).", _duplicate),
-		_button("Rename", "Renames the variant picked to the name typed above.", _rename),
 		_button("Delete", "Deletes the variant picked (press twice).", _delete)]))
 	_note = _label("")
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -211,6 +213,12 @@ func _state_text(v: Dictionary) -> String:
 	return ("In game x%s" % str(snappedf(float(v["weight"]), 0.1))) if str(v["state"]) == "game" else "Stored"
 
 
+## (An action - a pick, New, Save as, Duplicate, Delete) the box let go: the variant picked now's name in it.
+func _shown_name() -> void:
+	if _name and _name.has_focus():
+		_name.release_focus()
+
+
 func _show(l: Dictionary) -> void:
 	var v: Dictionary = l["original"] if _sel == 0 else load(V).find(l, _sel)
 	if v.is_empty():
@@ -220,7 +228,9 @@ func _show(l: Dictionary) -> void:
 	_weight.set_block_signals(true)
 	_ingame.button_pressed = str(v["state"]) == "game"
 	_weight.value = float(v["weight"])
-	_name.text = "Original" if _sel == 0 else str(v["name"])
+	var nm := "Original" if _sel == 0 else str(v["name"])
+	if not _name.has_focus() and _name.text != nm:   # (never under your typing: the caret and what you typed kept)
+		_name.text = nm
 	_name.editable = _sel != 0
 	_ingame.set_block_signals(false)
 	_weight.set_block_signals(false)
@@ -264,6 +274,7 @@ func _saved_scene() -> void:
 
 ## Variant `id` shown: its knobs set, its edits loaded (0: the Original - the code's own objects).
 func _pick(id: int) -> void:
+	_shown_name()
 	_sel = id
 	var l := _list_now()
 	_show(l)
@@ -290,6 +301,7 @@ func _set_field(key: String, value: Variant) -> void:
 
 
 func _new() -> void:
+	_shown_name()
 	var l := _list_now()
 	var id: int = load(V).add(l, "", "", {})
 	load(V).save_list(l)
@@ -324,9 +336,51 @@ func save_main() -> void:
 	_say("Saved %s." % v["name"])
 
 
-func _save_as() -> void:
+## Save as: a small panel asking for the new variant's name (the one shown's + " copy"; Enter / Save, Esc / Cancel).
+func _save_as_ask() -> void:
 	var l := _list_now()
-	var id: int = load(V).add(l, "", "", _own_params())
+	var v: Dictionary = load(V).find(l, _sel) if _sel != 0 else {}
+	var fill := (str(v["name"]) + " copy") if not v.is_empty() else str(m.adapter.get("label", "Variant")) + " variant"
+	var pp := PopupPanel.new()
+	pp.name = "VariantNameDialog"
+	pp.theme = NeonTheme.build()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	pp.add_child(box)
+	box.add_child(_label("Save as a new variant", true))
+	var le := LineEdit.new()
+	le.text = fill
+	le.custom_minimum_size.x = 360
+	le.add_theme_font_size_override("font_size", 16)
+	le.tooltip_text = "The new variant's name."
+	box.add_child(le)
+	var row := HBoxContainer.new()
+	var ok := func():
+		var t := le.text.strip_edges()
+		pp.hide()
+		pp.queue_free()
+		if t != "":
+			_save_as.call_deferred(t)   # (after the panel's gone: the box's name shown, not the focus it gives back)
+	var cancel := func():
+		pp.hide()
+		pp.queue_free()
+	le.text_submitted.connect(func(_t): ok.call())
+	var bs := _button("Save", "Saves your edits and knobs as a new variant with this name.", ok)
+	var bc := _button("Cancel", "Saves nothing.", cancel)
+	row.add_child(bs)
+	row.add_child(bc)
+	box.add_child(row)
+	pp.popup_hide.connect(func(): if is_instance_valid(pp): pp.queue_free())
+	add_child(pp)
+	pp.popup_centered()
+	le.grab_focus()
+	le.select_all()
+
+
+func _save_as(nm := "") -> void:
+	_shown_name()
+	var l := _list_now()
+	var id: int = load(V).add(l, nm, "", _own_params())
 	var v: Dictionary = load(V).find(l, id)
 	v["recipe"] = _own(id)
 	load(V).save_recipe(entry(), _own(id), edits())
@@ -338,6 +392,7 @@ func _save_as() -> void:
 
 
 func _duplicate() -> void:
+	_shown_name()
 	if _sel == 0:
 		_say("The Original is the code itself: New makes a variant from it.")
 		return
@@ -355,12 +410,9 @@ func _duplicate() -> void:
 
 func _rename() -> void:
 	var to := _name.text.strip_edges()
-	if _sel == 0:
-		_say("The Original can't be renamed.")
-		return
 	var l := _list_now()
-	if to == "" or to == str(load(V).find(l, _sel).get("name", "")):
-		return
+	if _sel == 0 or to == "" or to == str(load(V).find(l, _sel).get("name", "")):
+		return   # (nothing typed - or the Original: not renamed, its box isn't editable)
 	load(V).rename_variant(l, _sel, to)
 	load(V).save_list(l)
 	refresh()
@@ -368,6 +420,7 @@ func _rename() -> void:
 
 
 func _delete() -> void:
+	_shown_name()
 	if _sel == 0:
 		_say("The Original is the code itself: it can't be deleted (switch In game off to keep it out of the game).")
 		return

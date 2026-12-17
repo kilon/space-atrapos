@@ -20,9 +20,25 @@
 		},
 		{
 			"id": 2,
-			"name": "Variant 2",
+			"name": "test1",
 			"params": {},
 			"recipe": "v2",
+			"state": "stored",
+			"weight": 1.0
+		},
+		{
+			"id": 3,
+			"name": "test2",
+			"params": {},
+			"recipe": "v3",
+			"state": "stored",
+			"weight": 1.0
+		},
+		{
+			"id": 4,
+			"name": "test 3",
+			"params": {},
+			"recipe": "v4",
 			"state": "stored",
 			"weight": 1.0
 		}

@@ -2426,6 +2426,55 @@ func test_layers_tool() -> void:
 	check(MECM.parent_layer(posts) == null and MECM.layers(ed).has(posts), "un-nested: a top layer")
 	ed.undo()
 	check(MECM.parent_layer(posts) == body, "undo: nested again")
+	# the same by drag and drop on the tree's rows (the user, 2026-12-17: objects, layers and sub-layers dragged into
+	# other layers and sub-layers) - dropped on a row's middle: into that layer; on its top edge: beside it
+	var row_at := func(n: Node, edge := false) -> Variant:
+		var up_l: Node = MECM.parent_layer(n) if MECM.is_layer(n) else MECM.layer_of(n)
+		while up_l != null:
+			up_l.set_meta("ec_folded", false)   # (its layers unfolded - as their fold arrows do)
+			up_l = MECM.parent_layer(up_l)
+		L.set("_t_check", 0.0)
+		await tree.create_timer(0.6).timeout   # (the tree catches up every quarter second)
+		var it: TreeItem = L.tree.get_root()
+		while it:
+			var md: Variant = it.get_metadata(0)
+			if md is Dictionary and md.get("node") == n:
+				L.tree.scroll_to_item(it)
+				await tree.process_frame
+				var rr: Rect2 = L.tree.get_item_area_rect(it)
+				# (moved down the row as a pointer would, till the tree shows a drop into it - or, `edge`, above it)
+				L.tree.drop_mode_flags = Tree.DROP_MODE_INBETWEEN | Tree.DROP_MODE_ON_ITEM
+				for dy in range(int(rr.position.y) - 8, int(rr.end.y) + 8):
+					var p: Vector2 = Vector2(rr.size.x * 0.4, dy) - L.tree.get_scroll()   # (on its name - not its indent, left of it, where only beside is offered)
+					if L.tree.get_item_at_position(p) == it and L.tree.get_drop_section_at_position(p) == (-1 if edge else 0):
+						return p
+				return null
+			it = it.get_next_visible() if it.get_next_visible() else it.get_next_in_tree()
+		return null
+	var tt := L.get_parent() as TabContainer
+	tt.current_tab = L.get_index()   # (the Layers tab shown: dragging is done on it)
+	var why := {}
+	var dnd := func(data: Dictionary, at: Variant) -> bool:
+		why["at"] = at
+		if at == null or not L._can_drop(at, data):
+			why["can"] = false
+			return false
+		var hit: TreeItem = L.tree.get_item_at_position(at)
+		why["on"] = hit.get_text(0) if hit else null
+		why["sec"] = L.tree.get_drop_section_at_position(at)
+		L._drop(at, data)
+		return true
+	check(await dnd.call({"kind": "layers", "node": posts}, await row_at.call(ls[1])) and MECM.parent_layer(posts) == ls[1], "dragged onto the lid's layer: nested in it %s %s" % [str(why), MECM.info(MECM.parent_layer(posts)).get("id", "") if MECM.parent_layer(posts) else "top"])
+	ed.undo()
+	check(await dnd.call({"kind": "objects", "nodes": [post]}, await row_at.call(ls[1])) and MECM.layer_of(post) == ls[1], "an object dragged onto a layer: in it")
+	ed.undo()
+	var other: Node3D = MECM.tree_layers(MECM.root_of(ed)).filter(func(x): return x != posts and MECM.parent_layer(x) == body and not MECM.is_ref_layer(x)).front() if MECM.tree_layers(MECM.root_of(ed)).any(func(x): return x != posts and MECM.parent_layer(x) == body) else null
+	if other != null:
+		check(await dnd.call({"kind": "layers", "node": posts}, await row_at.call(other)) and MECM.parent_layer(posts) == other, "a sub-layer dragged onto a sibling sub-layer: nested a level deeper %s %s in %s" % [str(why), MECM.info(other).get("id", ""), MECM.info(MECM.parent_layer(posts)).get("id", "") if MECM.parent_layer(posts) else "top"])
+		ed.undo()
+	check(await dnd.call({"kind": "layers", "node": posts}, await row_at.call(ls[1], true)) and MECM.parent_layer(posts) == MECM.parent_layer(ls[1]), "dropped on a row's top edge: beside that layer")
+	ed.undo()
+	check(MECM.parent_layer(posts) == body, "undo: back in the body")
 	# the weight
 	L.set_weight(ls[1], 0.5)
 	await tree.process_frame
