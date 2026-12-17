@@ -1,0 +1,177 @@
+{
+ "id": "0118",
+ "title": "Animals' young no longer lost",
+ "date": "2026-12-17",
+ "summary": "Animals breed as often as they should again. A mating pair stands together for a while before the young come, and whichever of the two finished first ended it for both. When that was the male, the female never had her litter or laid her eggs, so at random a world's animals bred less than they should have. Now the young always come, whichever of the pair is done first. The test for the free mouse now checks right Ctrl and a right click, and that the old left-button chord no longer frees it.",
+ "steps": [
+  {
+   "title": "Animals' young no longer lost when the male is done courting first",
+   "text": "A pair stands together a while before the young come; whichever of the two finished first ended it for both - when it was the male, the female never bore her litter or laid her clutch (at random: a world's animals bred less than they should). Now the young are always hers, whoever's done first.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "ANIMALS' YOUNG NO LONGER LOST WHEN THE MALE IS DO...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "brood.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_cosmos.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "2 files changed: brood.gd, test_cosmos.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "brood.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_cosmos.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "2 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "2 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/world/life/brood.gd",
+    "kind": "modified",
+    "explanation": "Changed: Animals' young no longer lost when the male is done courting first.",
+    "hunks": [
+     {
+      "diff": "@@ -215,9 +215,8 @@ static func _courting\n \tc._t = maxf(c._t, 1.0)\n \tct -= dt\n \tc.set_meta(\"court_t\", ct)\n-\tif ct <= 0.0:\n-\t\tif str(c.get_meta(\"sex\")) == \"f\":\n-\t\t\t_young(c)\n+\tif ct <= 0.0:   # (whichever of the two is done first: the young are hers - the male done first left them unborn)\n+\t\t_young(c if str(c.get_meta(\"sex\")) == \"f\" else o)\n \t\t_part(c, true)\n \n ",
+      "added": 2,
+      "removed": 3,
+      "title": "static func _courting",
+      "note": "+2 -3 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 3
+   },
+   {
+    "path": "tests/test_cosmos.gd",
+    "kind": "modified",
+    "explanation": "Changed: Animals' young no longer lost when the male is done courting first.",
+    "hunks": [
+     {
+      "diff": "@@ -3305,24 +3305,37 @@ func test_right_click_frees_and_captures_the_mouse\n \tvar press := InputEventMouseButton.new()\n \tpress.button_index = MOUSE_BUTTON_RIGHT\n \tpress.pressed = true\n-\tpress.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT   # (the left held)\n+\tpress.button_mask = MOUSE_BUTTON_MASK_RIGHT\n+\tpress.ctrl_pressed = true   # (right Ctrl held: the chord since 2026-12-17)\n \tvar up := press.duplicate() as InputEventMouseButton\n \tup.pressed = false\n-\tup.button_mask = MOUSE_BUTTON_MASK_LEFT\n+\tup.button_mask = 0\n \tvar lone := press.duplicate() as InputEventMouseButton\n-\tlone.button_mask = MOUSE_BUTTON_MASK_RIGHT\n+\tlone.ctrl_pressed = false\n \tvar lone_up := up.duplicate() as InputEventMouseButton\n-\tlone_up.button_mask = 0\n+\tlone_up.ctrl_pressed = false\n+\tvar rctrl := InputEventKey.new()\n+\trctrl.keycode = KEY_CTRL\n+\trctrl.location = KEY_LOCATION_RIGHT\n+\trctrl.pressed = true\n+\tvar left_held := lone.duplicate() as InputEventMouseButton\n+\tleft_held.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT\n+\tvar left_up := lone_up.duplicate() as InputEventMouseButton\n+\tleft_up.button_mask = MOUSE_BUTTON_MASK_LEFT\n+\tc._toggle_click(left_held)\n+\tc._toggle_click(left_up)\n+\tcheck(not c.free_mouse, \"left held + a right click (the old chord): the mouse still captured\")\n+\tc._input(rctrl)\n \tcheck(c._toggle_click(lone) and c._toggle_click(lone_up), \"the right button alone: taken\")\n \tcheck(not c.free_mouse, \"a right click alone: the mouse still captured\")\n \tcheck(c._toggle_click(press) and c._toggle_click(up), \"the right button: the free mouse's\")\n-\tcheck(c.free_mouse, \"left held + a right click: the mouse free\")\n+\tcheck(c.free_mouse, \"right Ctrl + a right click: the mouse free\")\n \tc._toggle_click(lone)\n \tc._toggle_click(lone_up)\n \tcheck(c.free_mouse, \"a right click alone, nothing picked: still free\")\n \tc._toggle_click(press)\n \tc._toggle_click(up)\n-\tcheck(not c.free_mouse, \"left held + a right click again: captured\")\n+\tcheck(not c.free_mouse, \"right Ctrl + a right click again: captured\")\n \tc._toggle_click(press)\n \tvar mv := InputEventMouseMotion.new()\n \tmv.relative = Vector2(40, 0)",
+      "added": 19,
+      "removed": 6,
+      "title": "func test_right_click_frees_and_captures_the_mouse",
+      "note": "+19 -6 lines."
+     }
+    ],
+    "added": 19,
+    "removed": 6
+   }
+  ]
+ }
+}

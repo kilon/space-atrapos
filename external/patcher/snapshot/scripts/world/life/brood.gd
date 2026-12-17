@@ -215,9 +215,8 @@ static func _courting(c: Node, dt: float) -> void:
 	c._t = maxf(c._t, 1.0)
 	ct -= dt
 	c.set_meta("court_t", ct)
-	if ct <= 0.0:
-		if str(c.get_meta("sex")) == "f":
-			_young(c)
+	if ct <= 0.0:   # (whichever of the two is done first: the young are hers - the male done first left them unborn)
+		_young(c if str(c.get_meta("sex")) == "f" else o)
 		_part(c, true)
 
 

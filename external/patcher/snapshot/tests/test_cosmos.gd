@@ -3305,24 +3305,37 @@ func test_right_click_frees_and_captures_the_mouse() -> void:
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_RIGHT
 	press.pressed = true
-	press.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT   # (the left held)
+	press.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	press.ctrl_pressed = true   # (right Ctrl held: the chord since 2026-12-17)
 	var up := press.duplicate() as InputEventMouseButton
 	up.pressed = false
-	up.button_mask = MOUSE_BUTTON_MASK_LEFT
+	up.button_mask = 0
 	var lone := press.duplicate() as InputEventMouseButton
-	lone.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	lone.ctrl_pressed = false
 	var lone_up := up.duplicate() as InputEventMouseButton
-	lone_up.button_mask = 0
+	lone_up.ctrl_pressed = false
+	var rctrl := InputEventKey.new()
+	rctrl.keycode = KEY_CTRL
+	rctrl.location = KEY_LOCATION_RIGHT
+	rctrl.pressed = true
+	var left_held := lone.duplicate() as InputEventMouseButton
+	left_held.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
+	var left_up := lone_up.duplicate() as InputEventMouseButton
+	left_up.button_mask = MOUSE_BUTTON_MASK_LEFT
+	c._toggle_click(left_held)
+	c._toggle_click(left_up)
+	check(not c.free_mouse, "left held + a right click (the old chord): the mouse still captured")
+	c._input(rctrl)
 	check(c._toggle_click(lone) and c._toggle_click(lone_up), "the right button alone: taken")
 	check(not c.free_mouse, "a right click alone: the mouse still captured")
 	check(c._toggle_click(press) and c._toggle_click(up), "the right button: the free mouse's")
-	check(c.free_mouse, "left held + a right click: the mouse free")
+	check(c.free_mouse, "right Ctrl + a right click: the mouse free")
 	c._toggle_click(lone)
 	c._toggle_click(lone_up)
 	check(c.free_mouse, "a right click alone, nothing picked: still free")
 	c._toggle_click(press)
 	c._toggle_click(up)
-	check(not c.free_mouse, "left held + a right click again: captured")
+	check(not c.free_mouse, "right Ctrl + a right click again: captured")
 	c._toggle_click(press)
 	var mv := InputEventMouseMotion.new()
 	mv.relative = Vector2(40, 0)
