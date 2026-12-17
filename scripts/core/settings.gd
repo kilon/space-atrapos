@@ -81,6 +81,31 @@ var autosave_events := true
 ## a multiple of each world's own day - 1: its own, 16-24 min (day and night each at
 ## most 12 min where its towns are); 0: no turning (a place's hour comes only from
 ## its world going round its star). Changed in play: the worlds go on from where they are.
+# The mouse on foot: how fast it turns the view, how much a quicker hand turns it further (acceleration), how smoothly the
+# turn is laid on - each for the normal view and for a scope (blended as the scope comes up); and the vertical inverted.
+# Kept as metas ("mouse_<id>"), read by CosmosCam - live code. id -> [label, default, min, max, step, tooltip]; a step of
+# 0: a switch.
+const MOUSE := {
+	"look_speed": ["Look speed", 1.0, 0.1, 3.0, 0.05, "How far the mouse turns the view (100% = the default)."],
+	"look_accel": ["Look acceleration", 0.0, 0.0, 2.0, 0.05, "How much more a quick flick turns the view than a slow move (0% = none: the same for every speed)."],
+	"look_smooth": ["Look smoothing", 0.0, 0.0, 1.0, 0.05, "How smoothly the turn is laid on (0% = at once, more = gliding but a little behind your hand)."],
+	"scope_speed": ["Scope speed", 1.0, 0.1, 3.0, 0.05, "Through a scope: how far the mouse turns the view, on top of the zoom's own slowing (100% = the default)."],
+	"scope_accel": ["Scope acceleration", 0.0, 0.0, 2.0, 0.05, "Through a scope: how much more a quick flick turns the view than a slow move."],
+	"scope_smooth": ["Scope smoothing", 0.6, 0.0, 1.0, 0.05, "Through a scope: how smoothly the turn is laid on (0% = at once)."],
+	"invert_y": ["Invert vertical", 0.0, 0.0, 1.0, 0.0, "Mouse forward looks down, back looks up."],
+}
+
+func mouse(id: String) -> float:
+	return float(get_meta("mouse_" + id, MOUSE[id][1])) if MOUSE.has(id) else 0.0
+
+func set_mouse(id: String, v: float) -> void:
+	if not MOUSE.has(id):
+		return
+	var spec: Array = MOUSE[id]
+	set_meta("mouse_" + id, clampf(v, float(spec[2]), float(spec[3])))
+	_queue_save()
+
+
 const DAY_LENGTHS := [[0.4, "Short (about 8 min)"], [0.6, "About 12 min"], [1.0, "Each world's own (16-24 min)"],
 	[2.0, "About 40 min"], [3.0, "About 1 hour"], [6.0, "About 2 hours"], [0.0, "No turning"]]
 const DAY_LENGTH_DEFAULT := 1.0
@@ -378,6 +403,8 @@ func reset_to_defaults() -> void:
 	autosave_minutes = AUTOSAVE_DEFAULT
 	autosave_events = true
 	day_length = DAY_LENGTH_DEFAULT
+	for k in MOUSE:
+		set_meta("mouse_" + k, MOUSE[k][1])
 	reset_crt()
 	apply_volumes()
 	apply()
@@ -639,6 +666,8 @@ func save_settings() -> void:
 	cfg.set_value("game", "autosave_minutes", autosave_minutes)
 	cfg.set_value("game", "autosave_events", autosave_events)
 	cfg.set_value("game", "day_length", day_length)
+	for k in MOUSE:
+		cfg.set_value("mouse", k, mouse(k))
 	cfg.set_value("crt", "on", crt_on)
 	cfg.set_value("crt", "attract", crt_attract)
 	for k in crt:
@@ -682,6 +711,8 @@ func load_settings() -> void:
 	if not autosave_minutes in AUTOSAVE_CHOICES:
 		autosave_minutes = AUTOSAVE_DEFAULT
 	autosave_events = bool(cfg.get_value("game", "autosave_events", true))
+	for k in MOUSE:
+		set_meta("mouse_" + k, clampf(float(cfg.get_value("mouse", k, MOUSE[k][1])), float(MOUSE[k][2]), float(MOUSE[k][3])))
 	day_length = float(cfg.get_value("game", "day_length", DAY_LENGTH_DEFAULT))
 	if not DAY_LENGTHS.any(func(d): return is_equal_approx(float(d[0]), day_length)):
 		day_length = DAY_LENGTH_DEFAULT

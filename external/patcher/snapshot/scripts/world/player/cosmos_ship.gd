@@ -186,6 +186,9 @@ func hurt(dmg: float, _from: Variant = null) -> void:
 	hull -= dmg - sh
 	if cosmos and cosmos.hud:
 		cosmos.hud.hit_flash = 0.4
+	if _from != null and cosmos and cosmos.hud:   # (where it came from: a marker round the screen's middle)
+		var src: Vector3 = _from if _from is Vector3 else ((_from as Node3D).global_position if _from is Node3D and is_instance_valid(_from) else global_position)
+		load("res://scripts/world/player/hit_dirs.gd").add(cosmos.hud, src, self)
 	if cruise != 0:
 		_drop_cruise(MAX_SPEED)   # (hit: knocked out of the Hyperion drive)
 	if hull <= 0.0 and cosmos:

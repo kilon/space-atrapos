@@ -5,10 +5,12 @@ extends RefCounted
 ##
 ## Every pirate of a camp is a People record: job "pirate", a rank (lord - the world's lord, one a camp: its master;
 ## captain; raider), a home "camp:<key>", a ship of their own (the camp's landed ships), kills, a bounty on their head,
-## and a story log. A camp is a record too: its wealth, its size (how many it keeps), its raids and losses. The camp's
+## and a story log - and their own drachmas ("money": carried on them, dropped where they fall - CosmosLoot). A camp is a
+## record too: its size (how many it keeps), its raids and losses - no purse of its own: its means are what its people
+## carry between them (purse; recruits paid out of them, the richest first; the user, 2026-12-17). The camp's
 ## people go on living with People's tick; those not near you are simulated as numbers (`tick_world` - raids by their
 ## odds, logged), those near you are real NPCs (PirateDirector). Raids won raise the system's pirate activity and the
-## camp's wealth and size; losses lower them; a fallen captain's place goes to a raider, a fallen lord's to a captain
+## raiders' purses (and so the camp's size); losses lower them; a fallen captain's place goes to a raider, a fallen lord's to a captain
 ## (and the camp is shaken).
 
 const LORD := "lord"
@@ -19,15 +21,16 @@ const SIZE_MAX := 9
 const RAID_EVERY := 90.0          # s of galaxy time: an unwatched camp's band tries a raid this often (by a chance)
 const BOUNTY_PER_KILL := 150
 const RECRUIT_EVERY := 150.0      # s of galaxy time between a camp's recruiting ships (one shipload at most each time)
-const RECRUIT_COST := 60          # dr of the camp's wealth a recruit costs (a poor camp stays thin)
+const RECRUIT_COST := 60          # dr a recruit costs, paid out of the camp's people's purses (a poor camp stays thin)
 const SHIP_LOAD := 4              # recruits a ship brings at once
 const FIGHT_QUIET := 90.0         # s: nobody joins a camp that has fought this lately (clearing it clears it)
-const RESETTLE_AFTER := 3600.0    # s: a wiped-out camp lies abandoned at least this long before the Sea Peoples settle it again
+const RESETTLE_AFTER := 360.0     # s: a wiped-out camp lies abandoned at least this long (6 min; was an hour - the user, 2026-12-17) before the Sea Peoples settle it again
 const NICKS := ["the Gull", "Red-Hand", "Saltbeard", "One-Eye", "the Kite", "Black Anchor", "the Weasel", "Ironhide", "Sharktooth",
 	"the Limp", "Cutter", "the Whisper", "Gorgon", "Hook", "the Jackal", "Dry-Tongue"]
 const SHIPS := ["traced_pirate_reaver", "traced_pirate_bonescythe", "traced_pirate_corsair", "traced_pirate_ribcage", "traced_pirate_banner",
 	"traced_pirate_maw", "traced_pirate_twinaxe", "traced_pirate_scythe", "traced_pirate_skullbarge"]   # (ShipDesigns ids, the smaller ones: they fit a camp)
 const PATH := "res://scripts/sim/pirate_empire.gd"
+const STASH := "res://scripts/world/life/camp_stash.gd"
 
 
 static func ship_name(id: String) -> String:
@@ -46,7 +49,8 @@ static func key_of(planet_id: String, i: int) -> String:
 	return "camp:%s:%d" % [planet_id, i]
 
 
-## The camp record of `key` (made the first time): a planet's, in a system, its wealth, its size and its ships (design ids).
+## The camp record of `key` (made the first time): a planet's, in a system, its size and its ships (design ids). ("wealth": unused since 2026-12-17 - the money is the
+## people's own - still drawn, so the camps' sizes come out as they always did.)
 static func camp(key: String, system := "", world := "") -> Dictionary:
 	var all := camps()
 	if not all.has(key):
@@ -74,6 +78,27 @@ static func members(key: String) -> Array:
 	out.sort_custom(func(a, b): return _rank_ord(People.persons[a]) < _rank_ord(People.persons[b]) \
 		or (_rank_ord(People.persons[a]) == _rank_ord(People.persons[b]) and int(People.persons[a]["kills"]) > int(People.persons[b]["kills"])))
 	return out
+
+
+## The camp's means: the drachmas its people `ids` carry between them (a camp has no purse of its own).
+static func purse_of(ids: Array) -> int:
+	var t := 0
+	for id in ids:
+		t += maxi(0, int(People.persons.get(id, {}).get("money", 0)))
+	return t
+
+
+## `amount` paid out of the purses of `ids`, the richest first (the lord, a captain...) - as far as they go.
+static func _pay(ids: Array, amount: int) -> void:
+	var rich := ids.duplicate()
+	rich.sort_custom(func(a, b): return int(People.persons[a]["money"]) > int(People.persons[b]["money"]))
+	for id in rich:
+		if amount <= 0:
+			return
+		var p: Dictionary = People.persons[id]
+		var take := mini(amount, maxi(0, int(p["money"])))
+		p["money"] = int(p["money"]) - take
+		amount -= take
 
 
 static func _rank_ord(p: Dictionary) -> int:
@@ -140,15 +165,13 @@ static func _rivalries(c: Dictionary, r: RandomNumberGenerator) -> void:
 
 ## Reinforcements: a camp's gaps filled only by recruits who come by ship (flagged "arriving" - PirateDirector lands their
 ## ship outside the palisade and they walk in down its ramp; out of your sight they land unseen), a shipload at most every
-## RECRUIT_EVERY, each paid from the camp's wealth, and none while the camp is fighting. A camp with nobody left is
-## abandoned (its hoard left lying); after RESETTLE_AFTER the Sea Peoples may send a new lord and crew to it.
+## RECRUIT_EVERY, each paid out of its people's purses, and none while the camp is fighting. A camp with nobody left is
+## abandoned; after RESETTLE_AFTER the Sea Peoples may send a new lord and crew to it.
 static func _reinforce(c: Dictionary, ids: Array) -> void:
 	var now := Galaxy.time
 	if ids.is_empty():
 		if float(c.get("abandoned", -1.0)) < 0.0:
-			c["abandoned"] = now
-			c["hoard"] = int(c["wealth"])   # (left where it lay: PirateDirector drops it for whoever comes)
-			c["wealth"] = 0
+			c["abandoned"] = now   # (no hoard: each one's drachmas were on him where he fell)
 			c["lord"] = ""
 			_activity(c, -0.05)
 			_news(c, "The pirate camp on %s is wiped out and abandoned" % _where(c))
@@ -168,13 +191,14 @@ static func _reinforce(c: Dictionary, ids: Array) -> void:
 	if gap <= 0:
 		return
 	c["next_recruit"] = now + RECRUIT_EVERY
-	var n := mini(mini(gap, SHIP_LOAD), int(c["wealth"]) / RECRUIT_COST)
+	var n := mini(mini(gap, SHIP_LOAD), purse_of(ids) / RECRUIT_COST)
 	if n <= 0:
 		return   # (too poor to pay anyone: thin it stays)
-	c["wealth"] = int(c["wealth"]) - n * RECRUIT_COST
+	_pay(ids, n * RECRUIT_COST)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([c["key"], c["raids"], c["lost"], ids.size(), int(now)])
 	var lord := People.person(str(c["lord"]))
+	load(STASH).bring(c, n, r)   # (they bring the camp's crates a share of loot)
 	for i in n:
 		var p := _recruit(c, RAIDER, r, r.randf_range(19.0, 40.0))
 		p["arriving"] = now
@@ -196,6 +220,7 @@ static func storm_recruits(key: String, n: int) -> Array:
 	c["size"] = clampi(maxi(int(c["size"]), ids.size() + k), SIZE_MIN, SIZE_MAX)
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([key, "storm", int(Galaxy.time)])
+	load(STASH).bring(c, k, r)
 	var out: Array = []
 	for i in k:
 		var p := _recruit(c, RAIDER, r, r.randf_range(19.0, 40.0))
@@ -209,10 +234,10 @@ static func storm_recruits(key: String, n: int) -> Array:
 static func _resettle(c: Dictionary, r: RandomNumberGenerator) -> void:
 	c["abandoned"] = -1.0
 	c.erase("claimed")   # (the old crew's ships salvaged: the new crew's own come down - PirateDirector._ships_heal)
-	c["wealth"] = 250 + r.randi_range(0, 200)
 	c["size"] = SIZE_MIN + 1
 	c["next_recruit"] = Galaxy.time + RECRUIT_EVERY
 	c["fight_t"] = -999.0
+	load(STASH).fresh(c, r)   # (the new crew's own loot in the crates)
 	for i in int(c["size"]):
 		var rank := LORD if i == 0 else (CAPTAIN if i <= 1 else RAIDER)
 		var p := _recruit(c, rank, r, r.randf_range(22.0, 50.0))
@@ -289,12 +314,10 @@ static func fell(p: Dictionary, why: String) -> void:
 		return
 	c["lost"] = int(c["lost"]) + 1
 	c["fight_t"] = Galaxy.time
-	c["wealth"] = maxi(0, int(c["wealth"]) - 40)
 	var rk := str(p.get("rank", RAIDER))
 	_news(c, "%s of the Sea Peoples is dead: %s" % [title_of(p), why.to_lower()] if rk != RAIDER else "A raider of the Sea Peoples, %s %s, is dead" % [p["n"], p["f"]])
 	_activity(c, -0.01)
 	if rk == LORD:
-		c["wealth"] = int(c["wealth"]) / 2   # (the lord's death shakes the camp: half its hoard goes with the quarrel)
 		c["lord"] = ""
 		_promote(c)
 		_news(c, "The camp on %s is shaken: its lord is dead" % (str(c.get("world", "")) if str(c.get("world", "")) != "" else "the world"))
@@ -358,9 +381,9 @@ static func kill_credit(person_id: String, who: String) -> void:
 	p["kills"] = int(p["kills"]) + 1
 	p["bounty"] = int(p["bounty"]) + BOUNTY_PER_KILL
 	People._log(p, "Killed %s" % who)
+	p["money"] = int(p["money"]) + 60   # (what the dead carried: his now)
 	var c: Dictionary = camps().get(str(p["home"]), {})
 	if not c.is_empty():
-		c["wealth"] = int(c["wealth"]) + 60
 		_grow(c)
 		_activity(c, 0.005)
 
@@ -374,10 +397,11 @@ static func _activity(c: Dictionary, d: float) -> void:
 
 
 static func _grow(c: Dictionary) -> void:
-	if int(c["wealth"]) > 400 + 250 * (int(c["size"]) - 5) and int(c["size"]) < SIZE_MAX:
+	var w := purse_of(members(str(c["key"])))   # (its people's drachmas between them)
+	if w > 400 + 250 * (int(c["size"]) - 5) and int(c["size"]) < SIZE_MAX:
 		c["size"] = int(c["size"]) + 1
 		_news(c, "The pirate camp on %s grows" % (str(c.get("world", "")) if str(c.get("world", "")) != "" else "the world"))
-	elif int(c["wealth"]) < 80 * (int(c["size"]) - 4) and int(c["size"]) > SIZE_MIN:
+	elif w < 80 * (int(c["size"]) - 4) and int(c["size"]) > SIZE_MIN:
 		c["size"] = int(c["size"]) - 1
 
 
@@ -389,7 +413,7 @@ static func _news(c: Dictionary, text: String) -> void:
 # --- Raids by the numbers (a band far from anyone's eyes) -----------------------------------
 
 ## A band of 3-6 of the camp's raiders (the lord stays) falls on someone out of your sight: by the odds - the band's strength
-## (its kills, the camp's wealth) against a target's - the loot, the dead, the logs, the system's activity. Returns
+## (its kills) against a target's - the loot, the dead, the logs, the system's activity. Returns
 ## {"won": bool, "dead": [ids], "loot": int, "band": [ids]}; {} when the camp has no band to send.
 static func abstract_raid(key: String, r: RandomNumberGenerator, band: Array = []) -> Dictionary:
 	var c: Dictionary = camps().get(key, {})
@@ -414,7 +438,6 @@ static func abstract_raid(key: String, r: RandomNumberGenerator, band: Array = [
 	if won:
 		var loot := r.randi_range(80, 320)
 		out["loot"] = loot
-		c["wealth"] = int(c["wealth"]) + loot
 		var lead: Dictionary = People.persons[band[0]]
 		for id in band:
 			var p: Dictionary = People.persons[id]
@@ -427,9 +450,9 @@ static func abstract_raid(key: String, r: RandomNumberGenerator, band: Array = [
 		_grow(c)
 		_news(c, "Sea Peoples raiders fell on %s on %s" % [target, where])
 	else:
-		c["wealth"] = maxi(0, int(c["wealth"]) - r.randi_range(30, 120))
 		for id in band:
 			var p: Dictionary = People.persons[id]
+			p["money"] = maxi(0, int(p["money"]) - r.randi_range(10, 40))   # (driven off: what they spent and lost)
 			if r.randf() < 0.35:
 				(out["dead"] as Array).append(id)
 			else:
@@ -446,11 +469,15 @@ static func add_loot(key: String, credits: int, what: String, lead_id: String) -
 	var c: Dictionary = camps().get(key, {})
 	if c.is_empty():
 		return
-	c["wealth"] = int(c["wealth"]) + credits
 	c["raids"] = int(c["raids"]) + 1
 	var lead: Dictionary = People.person(lead_id)
+	var rest := credits
 	if not lead.is_empty() and lead["alive"]:
 		lead["money"] = int(lead["money"]) + credits / 4
+		rest -= credits / 4
+	var ids := members(key)   # (the rest shared out among the camp: in their purses)
+	for id in ids:
+		People.persons[id]["money"] = int(People.persons[id]["money"]) + rest / ids.size()
 		People._log(lead, "Led a raid on %s: %d dr of loot" % [what, credits])
 	_activity(c, 0.01)
 	_grow(c)
@@ -475,7 +502,7 @@ static func tick_world(dt: float) -> void:
 		r.seed = hash([key, int(Galaxy.time)])
 		if r.randf() < 0.6:
 			abstract_raid(str(key), r)
-		folk(str(key))   # (the gaps filled, as far as the time, the wealth and the quiet allow)
+		folk(str(key))   # (the gaps filled, as far as the time, their purses and the quiet allow)
 		Engine.remove_meta("pe_idx_on")
 		Engine.remove_meta("pe_idx")
 		return   # (one camp a call: the others' turns come on the next frames, never all in one)

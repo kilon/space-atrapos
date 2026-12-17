@@ -223,6 +223,8 @@ func _shoot(t: Node3D, dist: float) -> void:
 	var spread := 0.01 + dist * 0.0005
 	aim = aim.normalized() + Vector3(_rng.randfn(0, spread), _rng.randfn(0, spread), _rng.randfn(0, spread))
 	var at_you: bool = cosmos != null and t == cosmos.walker
+	if not load("res://scripts/sim/ammo.gd").npc_shoot(self):
+		return   # (reloading, or out of rounds)
 	if friendly and not at_you:
 		var b := CosmosBolt.fire(cosmos, muzzle, aim, "player", GUARD_DAMAGE if weapon == "rifle" else 22.0)
 		if b:

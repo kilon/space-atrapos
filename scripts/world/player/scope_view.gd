@@ -6,6 +6,7 @@ extends RefCounted
 ## tube round a round lens, a fine crosshair with heavy posts at its ends, a red dot in the middle, the glass's tint.
 ## A CanvasLayer of the camera's ("ScopeView", made when missing) - drawn by one canvas shader (Godot's own).
 
+const BUILT_IN_ZOOM := 2.0   # (the automaton's rifle's own scope - the laser, pulse, plasma, rail, cryo rifles' model)
 const MOD_ZOOM := 2.5        # (a gun with the Long Scope mod)
 const IN_FROM := 0.7         # ads_k from which the scope's picture fades in...
 const LAYER := -1            # (over the world, under every layer of the HUD)
@@ -49,6 +50,9 @@ static func zoom_of(w: Node3D) -> float:
 	var lo: Dictionary = w.loadout()
 	var kind := Gear.kind_of(str(lo.get("weapon", "")))
 	var z := float((Gear.FOOT.get(kind, {}) as Dictionary).get("scope", 0.0))
+	if z <= 0.0 and kind != "" and Gear.FOOT.has(kind) and not bool(Gear.FOOT[kind].get("melee", false)) \
+			and not load("res://scripts/world/models/equip_rig.gd").LOOK.has_look(kind):
+		z = BUILT_IN_ZOOM   # (worn as the automaton's own rifle - its model has a scope on its rail: looked through)
 	if kind != "" and not bool((Gear.FOOT.get(kind, {}) as Dictionary).get("melee", false)):
 		for slot in ["mod1", "mod2"]:
 			if Gear.kind_of(str(lo.get(slot, ""))) == "scope":

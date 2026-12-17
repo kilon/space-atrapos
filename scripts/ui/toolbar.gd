@@ -54,7 +54,7 @@ func bar() -> Array:
 func _signature() -> String:
 	if ship == null or data == null:
 		return ""
-	var parts := PackedStringArray([str(_hover), str(foot)])
+	var parts := PackedStringArray([str(_hover), str(foot), str(data.loadout.get("weapon", "")) if data.get("loadout") is Dictionary else ""])
 	for i in Inventory.TOOLBAR_SLOTS:
 		var slot := slot_at(i)
 		if slot.is_empty():
@@ -240,11 +240,12 @@ func _draw() -> void:
 
 		# Icon (the baked texture when there is one: a draw call).
 		var usable := owned and _has_supply(slot)
-		var tex := Items.icon_texture(id, not usable)
+		var pic := _picture(id)
+		var tex := Items.icon_texture(pic, not usable)
 		if tex:
 			draw_texture_rect(tex, r.grow(-16), false)
 		else:
-			Items.draw_icon(self, id, r.grow(-16), not usable)
+			Items.draw_icon(self, pic, r.grow(-16), not usable)
 
 		# Cooldown overlay (systems): dark curtain shrinking upward + seconds.
 		if slot["type"] == "system":
@@ -298,10 +299,22 @@ func _lit(slot: Dictionary) -> bool:
 		"weapon":
 			return _owned(slot) and not data.weapons_off.has(slot["id"])
 		"gear", "ship_gear":
-			return Inventory.toolbar_equipped(data, slot["id"], foot)
-		"tool":   # (the tool in the automaton's hands)
-			return foot and ToolbarUse.held(_cosmos()) == slot["id"]
+			var on := Inventory.toolbar_equipped(data, slot["id"], foot)
+			if on and foot and Gear.slot_of(str(slot["id"])) == "weapon":   # (the weapon worn: lit while it's in hand - one lit slot)
+				return ToolbarUse.held(_cosmos()) == Inventory.TOOL_RIFLE
+			return on
+		"tool":   # (the tool in the automaton's hands; the weapon out: lit here only if the worn weapon has no slot of its own)
+			if not foot or ToolbarUse.held(_cosmos()) != slot["id"]:
+				return false
+			return slot["id"] != Inventory.TOOL_RIFLE or not bar().has(str(data.loadout.get("weapon", "")))
 	return false
+
+
+## The picture a slot shows: the weapon out ("tool:rifle") as the weapon worn - what you'll fire; the rest their own.
+func _picture(id: String) -> String:
+	if id == Inventory.TOOL_RIFLE and foot and data.get("loadout") is Dictionary and str(data.loadout.get("weapon", "")) != "":
+		return str(data.loadout["weapon"])
+	return id
 
 
 ## Bought: a weapon kind fitted, a system installed (the rest: always).

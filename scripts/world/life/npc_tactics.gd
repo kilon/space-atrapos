@@ -44,6 +44,7 @@ const FIRE_CLIPS := ["fire"]
 const NADE := "res://scripts/world/life/shock_grenade.gd"
 const AWARE := "res://scripts/world/life/npc_awareness.gd"
 const PD := "res://scripts/world/life/pirate_director.gd"
+const MEDIC := "res://scripts/world/life/npc_medic.gd"
 const NADES := 2             # a pirate's grenades
 const NADE_MIN := 7.0        # m: not at its own feet...
 const NADE_MAX := 26.0       # ...nor past a throw
@@ -549,6 +550,20 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 			gs["foe"] = tgt.get_instance_id()
 	var w_you: Node = c.get("walker") if c else null
 	(load(AWARE) as GDScript).think(n, st, tgt, tgt != null and float(st.get("seen_t", -99.0)) == t, gs, t, c, w_you != null and foes.has(w_you))   # (neutral / alert / attack: npc_awareness)
+	# its own care: a medkit when badly hurt; a medic's beam on the worst-hurt ally near (fighting or not - npc_medic)
+	var MD: GDScript = load(MEDIC)
+	MD.ensure(n)
+	if MD.medkit_due(n, hp, mx):
+		MD.use_medkit(n, st)
+		hp = float(n.get("hp"))
+	if n.get_meta("medic", false):
+		var pat: Node3D = MD.patient(n)
+		if pat != null:
+			st["mode"] = "beam"
+			st["beam"] = pat
+			st["goal"] = pat.global_position
+			return
+	st["beam"] = null
 	var fighting := tgt != null
 	var was_ret: bool = st.get("retreat", false)
 	var ret := retreating_now(hp, mx, was_ret)
@@ -820,6 +835,8 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 	if st.get("goal") != null and mode not in ["idle"]:
 		goal = st["goal"]
 	var gs := group_state(n.get("cosmos") if n.get("cosmos") else n, gid_of(n))
+	if mode != "beam" and n.get_node_or_null("HealBeam") != null:
+		(load(MEDIC) as GDScript).beam_off(n)
 	var to_foe := flat(tgt.global_position - me, up) if tgt else Vector3.ZERO
 	var dist := to_foe.length()
 	match mode:
@@ -886,6 +903,26 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 			if t_healing(n):
 				goal = Vector3.INF
 				out["clip"] = "crouch" if _has(n, "crouch") else "idle"
+		"beam":   # (a medic: the healing gun's beam on its ally, closing to BEAM_HOLD m, facing it)
+			var pat: Node3D = st.get("beam") if alive(st.get("beam")) else null
+			var MD: GDScript = load(MEDIC)
+			if pat == null:
+				st["mode"] = "idle"
+				MD.beam_off(n)
+			else:
+				var to := flat(pat.global_position - me, up)
+				out["face"] = to
+				out["clip"] = "gun_aim" if _has(n, "gun_aim") else "gun_idle"
+				if to.length() > MD.BEAM_HOLD:
+					goal = pat.global_position
+					out["clip"] = "gun_walk"
+					out["speed"] = 3.2
+				else:
+					goal = Vector3.INF
+				if to.length() < MD.BEAM_REACH:
+					MD.beam(n, pat, delta, up)
+				else:
+					MD.beam_off(n)
 		"heal":
 			var ally: Node3D = st.get("heal") if alive(st.get("heal")) else null
 			if ally == null:
@@ -998,6 +1035,11 @@ static func _heal(n: Node3D, ally: Node3D, delta: float) -> void:
 	ally.set_meta("healed_t", now())
 	var st := st_of(ally)
 	st["hp_prev"] = float(ally.get("hp"))
+	heal_glow(ally)
+
+
+## The mended one's green glow, a moment (made the first time; faded by its own timer).
+static func heal_glow(ally: Node) -> void:
 	var fx: MeshInstance3D = ally.get_node_or_null("HealFx")
 	if fx == null:
 		fx = MeshInstance3D.new()
@@ -1280,6 +1322,8 @@ static func _held_nade(n: Node3D) -> Node3D:
 
 
 static func _shoot(n: Node3D, tgt: Node3D, u: Vector3) -> float:
+	if not load("res://scripts/sim/ammo.gd").npc_shoot(n):
+		return 0.4   # (no round: reloading, or dry - ammo.gd)
 	var c: Node = n.get("cosmos")
 	var facing: Vector3 = n.get("facing")
 	var muzzle := n.global_position + u * 1.35 + facing * 0.7

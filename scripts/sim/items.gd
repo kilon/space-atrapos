@@ -86,6 +86,10 @@ const BASE_ITEMS := {
 		"name": "Missile", "kind": "ammo", "value": 10, "price": 20,
 		"desc": "Homing missile for the Missile Launcher.",
 	},
+	"field_medkit": {
+		"name": "Field Medkit", "kind": "consumable", "value": 45, "price": 90,
+		"desc": "A fighter's injector of nano-sutures and stims. On foot: 100 health at once, then 25 a second for 4 seconds. Fighters carry one or two and use them when badly hurt - what's left is on their bodies.",
+	},
 	"energy_drink": {
 		"name": "Energy Drink", "kind": "consumable", "value": 12, "price": 25,
 		"desc": "A fizzing can of honeyed ambrosia-cola. On foot, gives the automaton back 60 stamina (the green ring) - click it in the field inventory or put it on the toolbar.",
@@ -313,8 +317,8 @@ static var _icon_baking := false
 class IconDraw extends Control:
 	var id := ""
 	var dim := false
-	func _draw() -> void:
-		Items.draw_icon(self, id, Rect2(Vector2.ZERO, size), dim)
+	func _draw() -> void:   # (by path, not by the class's name: the script hot-reloads - a static call to Items here broke its reload)
+		load("res://scripts/sim/items.gd").call("draw_icon", self, id, Rect2(Vector2.ZERO, size), dim)
 
 
 static func icon_texture(id: String, dim := false) -> Texture2D:
@@ -719,6 +723,10 @@ static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> 
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.8) * s, c + Vector2(0.5, 0.15) * s, c + Vector2(0.35, 0.6) * s,
 				c + Vector2(0, 0.72) * s, c + Vector2(-0.35, 0.6) * s, c + Vector2(-0.5, 0.15) * s]), Color(0.3, 0.65, 1.0, a))
 			ci.draw_circle(c + Vector2(-0.15, 0.25) * s, s * 0.12, Color(0.85, 0.95, 1.0, a))
+		"field_medkit":
+			ci.draw_rect(Rect2(c - Vector2(0.62, 0.5) * s, Vector2(1.24, 1.0) * s), Color(0.25, 0.75, 0.4, a))
+			ci.draw_rect(Rect2(c - Vector2(0.12, 0.36) * s, Vector2(0.24, 0.72) * s), Color(0.95, 0.97, 0.95, a))
+			ci.draw_rect(Rect2(c - Vector2(0.36, 0.12) * s, Vector2(0.72, 0.24) * s), Color(0.95, 0.97, 0.95, a))
 		"medicine":
 			ci.draw_rect(Rect2(c - Vector2(0.62, 0.45) * s, Vector2(1.24, 0.9) * s), Color(0.92, 0.94, 0.96, a))
 			ci.draw_rect(Rect2(c - Vector2(0.1, 0.32) * s, Vector2(0.2, 0.64) * s), Color(0.9, 0.2, 0.2, a))

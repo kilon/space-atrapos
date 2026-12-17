@@ -34,7 +34,7 @@ const TOOLS := {
 }
 ## Usable on foot from a toolbar slot besides gear, tools and food (Stamina):
 ## medicine heals the automaton.
-const FOOT_USABLE := ["medicine"]
+const FOOT_USABLE := ["medicine", "field_medkit"]
 
 
 static func is_tool_id(id: String) -> bool:

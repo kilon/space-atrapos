@@ -517,6 +517,12 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 	if carried is Dictionary:
 		for id in carried:
 			add.call(str(id), int(carried[id]))
+	var am: Dictionary = load("res://scripts/sim/ammo.gd").npc_loot(body)   # (the rounds it didn't fire)
+	for id in am:
+		add.call(str(id), int(am[id]))
+	if int(body.get_meta("medkits", 0)) > 0:   # (the medkits it didn't use - npc_medic)
+		add.call("field_medkit", int(body.get_meta("medkits")))
+		body.set_meta("medkits", 0)
 	var stolen = body.get_meta("stolen", {})   # (what it took off you when you fell - yours again, with its own loot)
 	if stolen is Dictionary and not (stolen as Dictionary).is_empty():
 		for id in stolen:
@@ -556,9 +562,21 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 				pieces.append(str(kit["weapon"]))
 			if not pieces.is_empty():
 				add.call(str(pieces[rng.randi() % pieces.size()]), 1)
+		# (their own drachmas: someone of People carries their purse - a pirate all of it, anyone else a part of their
+		# savings; the nameless their role's handful below. The user: "each npc carries a certain amount of dracmas")
+		var pid := str(body.get_meta("person", ""))
+		var purse := -1
+		if pid != "" and Engine.get_main_loop().root.has_node("People"):
+			var p: Dictionary = People.person(pid)
+			if not p.is_empty() and p.has("money"):
+				var m := maxi(0, int(p["money"]))
+				purse = m if role in ["pirate", "raider"] else mini(m, maxi(5, roundi(m * rng.randf_range(0.1, 0.3))))
+				p["money"] = m - purse   # (taken off the body: not theirs to drop twice)
+				add.call("credits", purse)
 		match role:
 			"pirate", "raider":
-				add.call("credits", rng.randi_range(20, 120))
+				if purse < 0:
+					add.call("credits", rng.randi_range(20, 120))
 				add.call("rifle_charges", rng.randi_range(1, 3))
 				if rng.randf() < 0.5:
 					add.call(["scrap_electronics", "targeting_scopes", "capacitors"][rng.randi() % 3], 1)
@@ -584,7 +602,8 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 					if rng.randf() < 0.5:
 						add.call("relic_shards", 1)
 			"guard":
-				add.call("credits", rng.randi_range(10, 60))
+				if purse < 0:
+					add.call("credits", rng.randi_range(10, 60))
 				if weapon == "rifle":
 					add.call("rifle_charges", rng.randi_range(1, 2))
 				elif weapon == "bow":
@@ -592,19 +611,23 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 				if rng.randf() < 0.15:
 					add.call("bronze_shields", 1)
 			"trader":
-				add.call("credits", rng.randi_range(40, 160))
+				if purse < 0:
+					add.call("credits", rng.randi_range(40, 160))
 			"courier":
-				add.call("credits", rng.randi_range(20, 80))
+				if purse < 0:
+					add.call("credits", rng.randi_range(20, 80))
 				add.call("papyrus", 1)
 				if rng.randf() < 0.3:
 					add.call("star_maps", 1)
 			"pilgrim":
-				add.call("credits", rng.randi_range(5, 30))
+				if purse < 0:
+					add.call("credits", rng.randi_range(5, 30))
 				add.call("incense", rng.randi_range(1, 2))
 				if rng.randf() < 0.25:
 					add.call("statuettes", 1)
 			_:
-				add.call("credits", rng.randi_range(15, 90))
+				if purse < 0:
+					add.call("credits", rng.randi_range(15, 90))
 				if rng.randf() < 0.4:
 					add.call(["wine", "olive_oil", "figs", "honey"][rng.randi() % 4], 1)
 	for id in out.keys():   # (only what the catalogue knows)

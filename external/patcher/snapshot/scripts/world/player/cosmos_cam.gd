@@ -49,9 +49,16 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if walker:
 		if event is InputEventMouseMotion and (cosmos.mouse_steers() if cosmos else Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):
-			var u: Vector3 = walker.up()
-			walker.heading = walker.heading.rotated(u, -event.relative.x * 0.004).normalized()
-			_pitch = clampf(_pitch + event.relative.y * 0.003, -1.35, 1.25)   # (up to ~77 degrees up: the sky)
+			# (drawn in - down the sights, a scope - the mouse turns the view less, by the field: the same feel on screen at
+			# every zoom; then the player's speed and acceleration (Settings.MOUSE: the normal view's and the scope's,
+			# blended as the scope comes up); the turn is kept and laid on in _look_ease, as smoothly as they set)
+			var zk := clampf(fov / (FOOT_FP_FOV if first_person(true) else 68.0), 0.08, 1.0)
+			var sk := _scope_k()
+			var spd := lerpf(Settings.mouse("look_speed"), Settings.mouse("scope_speed"), sk)
+			var acc := lerpf(Settings.mouse("look_accel"), Settings.mouse("scope_accel"), sk)
+			var gain := spd * (1.0 + acc * minf((event as InputEventMouseMotion).velocity.length() / 1000.0, 3.0))
+			var iy := -1.0 if Settings.mouse("invert_y") > 0.5 else 1.0
+			set_meta("look_pend", (get_meta("look_pend", Vector2.ZERO) as Vector2) + Vector2(-event.relative.x * 0.004, event.relative.y * 0.003 * iy) * zk * gain)
 		elif event is InputEventMouseButton and event.pressed:
 			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 				if foot_zoom <= FOOT_ZOOM_MIN + 0.001:
@@ -87,6 +94,32 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look.y = clampf(_look.y, -1.2, 1.2)
 
 
+## The mouse's turn on foot (meta "look_pend", gathered by _unhandled_input): all of it at once, or - through a scope,
+## where a twitch of the hand is metres downrange - eased on over a few frames, so the picture glides.
+func _look_ease(delta: float) -> void:
+	if not has_meta("look_pend"):
+		return
+	var pend: Vector2 = get_meta("look_pend")
+	if walker == null or not is_instance_valid(walker) or pend.length_squared() < 1e-12:
+		set_meta("look_pend", Vector2.ZERO)
+		return
+	var sm := lerpf(Settings.mouse("look_smooth"), Settings.mouse("scope_smooth"), _scope_k())
+	var step := pend if sm <= 0.001 else pend * (1.0 - exp(-delta * lerpf(40.0, 5.0, sm)))   # (smoothing 0: at once; 1: a slow glide)
+	var u: Vector3 = walker.up()
+	walker.heading = walker.heading.rotated(u, step.x).normalized()
+	_pitch = clampf(_pitch + step.y, -1.35, 1.25)   # (up to ~77 degrees up: the sky)
+	set_meta("look_pend", pend - step)
+
+
+## How far into a scope's picture you are (0: not aiming a scoped gun, 1: eye to it).
+func _scope_k() -> float:
+	if walker == null or not is_instance_valid(walker):
+		return 0.0
+	var SV: GDScript = load("res://scripts/world/player/scope_view.gd")
+	var ads := smoothstep(0.0, 1.0, float(walker.get_meta("ads_k", 0.0)))
+	return smoothstep(SV.IN_FROM, 1.0, ads) if ads > SV.IN_FROM and SV.zoom_of(walker) > 1.0 else 0.0
+
+
 ## The builder out (on foot): the middle button turns its piece instead.
 func _builder_out() -> bool:
 	var b = cosmos.get("builds") if cosmos else null
@@ -94,6 +127,7 @@ func _builder_out() -> bool:
 
 
 func _process(delta: float) -> void:
+	_look_ease(minf(delta, 0.05))
 	follow(minf(delta, 0.05))
 	_shaken(minf(delta, 0.05))
 	_hull_watch(delta)

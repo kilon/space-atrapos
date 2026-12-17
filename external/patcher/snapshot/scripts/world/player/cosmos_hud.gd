@@ -81,6 +81,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if Engine.get_process_frames() % 20 == 0 and cosmos and cosmos.get("hud2d"):   # (the minimap: made when missing)
 		load("res://scripts/world/player/flight_minimap.gd").ensure(cosmos.hud2d, cosmos)
+	if Engine.get_process_frames() % 20 == 5 and cosmos and not has_node("AmmoPanel"):   # (the ammo panel, bottom right: made when missing)
+		load("res://scripts/world/player/ammo_panel.gd").ensure(self, cosmos)
 	if Engine.get_process_frames() % 20 == 10 and cosmos and not has_node("NavList"):   # (the navigation list, left: made when missing)
 		var nl: Control = load("res://scripts/world/player/nav_list.gd").new()
 		nl.name = "NavList"

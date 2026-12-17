@@ -409,6 +409,9 @@ func hurt(dmg: float, _from: Variant = null) -> void:
 	hp -= dmg
 	if cosmos and cosmos.hud:
 		cosmos.hud.hit_flash = 0.5
+	if _from != null and cosmos and cosmos.hud:   # (where it came from: a marker round the screen's middle)
+		var src: Vector3 = _from if _from is Vector3 else ((_from as Node3D).global_position if _from is Node3D and is_instance_valid(_from) else global_position)
+		load("res://scripts/world/player/hit_dirs.gd").add(cosmos.hud, src, self)
 	if hp <= 0.0:
 		hp = 0.0
 		downed = true
@@ -519,7 +522,10 @@ func _process(delta: float) -> void:
 	elif firing:
 		_gun_t = maxf(_gun_t, 3.0)
 		aim_req = true
-		if _cool <= 0.0 and cosmos and (arms == null or (gun_state == "aiming" and arms.weight > 0.85 and arms.blended())):
+		if _cool <= 0.0 and cosmos and (arms == null or (gun_state == "aiming" and arms.weight > 0.85 and arms.blended())) \
+				and not load("res://scripts/sim/ammo.gd").shoot(CosmosGame.data, self):
+			_cool = 0.25   # (no round: the magazine empty - reloading - or none left; nothing fires)
+		elif _cool <= 0.0 and cosmos and (arms == null or (gun_state == "aiming" and arms.weight > 0.85 and arms.blended())):
 			_cool = FIRE_EVERY * float(weapon()["interval"]) / RIFLE_INTERVAL * maxf(0.25, 1.0 + float(fx.get("fire_rate_mult", 0.0)))
 			_shot_t = 0.0
 			_gun_t = GUN_KEEP   # (out for a minute after the last shot)

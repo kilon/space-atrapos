@@ -345,6 +345,9 @@ func _posse(c: Node, pl: Node3D, side: String, lk: Vector3, i: int) -> Node3D:
 	npc.name = "Posse"
 	npc.set_meta("posse", side)
 	npc.label = "%s bounty hunter" % str(Galaxy.EMPIRES.get(side, {}).get("short", "Empire"))
+	if i % 3 == 2:   # (a posse has its medic: npc_medic)
+		npc.set_meta("medic", true)
+		npc.label += " (medic)"
 	c.world.add_child(npc)
 	npc.global_position = pl.to_global(npc.camp)
 	(c.get("npcs") as Array).append(npc)

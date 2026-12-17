@@ -311,8 +311,13 @@ func up() -> Vector3:
 func hurt(dmg: float, _from: Vector3) -> void:
 	if dead or yielded:
 		return
+	var MD: GDScript = load("res://scripts/world/life/npc_medic.gd")
+	MD.ensure(self)   # (a fighter: its personal shield and medkits - npc_medic)
 	if has_meta("armour_soak"):
+		var es0: float = EQUIP_NODE.charge_of(self) if has_meta("es_max") else 0.0
 		dmg = EQUIP_NODE.absorb(self, dmg)   # (its energy shield first, then its armour's share)
+		if es0 > 0.0:
+			MD.shield_fx(self, EQUIP_NODE.charge_of(self) <= 0.01)
 	hp -= dmg
 	if role == "minotaur" and hp <= max_hp * MINOTAUR_YIELD:   # (beaten to his knees: he yields)
 		hp = max_hp * MINOTAUR_YIELD
@@ -465,8 +470,9 @@ func _process(delta: float) -> void:
 			aim = aim.normalized() + Vector3(_rng.randfn(0, spread), _rng.randfn(0, spread), _rng.randfn(0, spread))
 			var kw := kit_weapon()   # (its kit's gun: its blow and pace)
 			_fire *= clampf(float(kw.get("interval", 0.22)) / 0.22, 0.6, 3.0)
-			CosmosBolt.fire(cosmos, muzzle, aim, "enemy", DAMAGE * float(kw.get("damage", 14.0)) / 14.0)
-			_play("fire", true)
+			if load("res://scripts/sim/ammo.gd").npc_shoot(self):   # (a round out of its magazine - none while reloading or dry)
+				CosmosBolt.fire(cosmos, muzzle, aim, "enemy", DAMAGE * float(kw.get("damage", 14.0)) / 14.0)
+				_play("fire", true)
 		elif not busy:
 			_play("gun_walk" if move.length() > 0.3 else "gun_idle")
 	else:
@@ -568,7 +574,9 @@ func _citizen(delta: float) -> void:
 			speed = gg[1]
 			if _clip == "fire" and _anim and _anim.is_playing():
 				move = Vector3.ZERO   # (the shot: planted)
-			if _fire <= 0.0 and fire_ok:
+			if _fire <= 0.0 and fire_ok and not load("res://scripts/sim/ammo.gd").npc_shoot(self):
+				_fire = 0.4   # (reloading, or dry: no round)
+			elif _fire <= 0.0 and fire_ok:
 				_fire = (1.0 if weapon == "rifle" else 1.6) * _rng.randf_range(0.85, 1.2) * clampf(float(kw.get("interval", 0.22)) / 0.22, 0.6, 3.0)
 				var muzzle := global_position + up() * 1.35 + (town.global_basis * facing) * 0.7
 				var aim: Vector3 = _foe.global_position + (_foe.up() if _foe.has_method("up") else Vector3.UP) * 0.8 - muzzle

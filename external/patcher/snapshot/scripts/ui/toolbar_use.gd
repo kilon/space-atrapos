@@ -106,6 +106,7 @@ static func _gear(cosmos: Node, data: Node, id: String) -> String:
 	if data.loadout.values().has(id):
 		if Gear.slot_of(id) == "weapon":
 			_rifle_out(cosmos)
+			_held = Inventory.TOOL_RIFLE   # (its slot picked: the weapon in hand - not the beam or the scanner)
 		return Gear.title(id)
 	var slot := Gear.slot_for(data.loadout, id)
 	var from_carried := int(data.carried.get(id, 0)) > 0
@@ -117,6 +118,7 @@ static func _gear(cosmos: Node, data: Node, id: String) -> String:
 		return "No room to take off the %s" % Gear.title(str(data.loadout.get(slot, "")))
 	if slot == "weapon":
 		_rifle_out(cosmos)
+		_held = Inventory.TOOL_RIFLE
 	data.changed.emit()
 	return "Equipped %s" % Gear.title(id)
 
@@ -134,10 +136,13 @@ static func _foot_supply(cosmos: Node, data: Node, id: String) -> String:
 			return "Stamina full"
 		data.stamina = minf(Stamina.MAX, data.stamina + food)
 	else:
-		var heal := 60.0
+		var MD: GDScript = load("res://scripts/world/life/npc_medic.gd")
+		var heal: float = MD.MEDKIT_HEAL if id == "field_medkit" else 60.0
 		if w == null or float(w.hp) >= float(w.max_hp()) - 0.5:
 			return "Health full"
 		w.hp = minf(float(w.max_hp()), float(w.hp) + heal)
+		if id == "field_medkit":   # (then 25 a second for 4 s)
+			MD.mend_over(w, MD.MEDKIT_HOT, MD.MEDKIT_SECS)
 	Inventory.take(inv, id, 1)
 	data.changed.emit()
 	return "%s used" % name

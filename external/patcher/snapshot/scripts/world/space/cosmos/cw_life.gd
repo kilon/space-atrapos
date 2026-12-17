@@ -867,6 +867,9 @@ func terminal_here() -> Array:
 		return []
 	if not cave_chest_here().is_empty():
 		return ["Open the chest", "cave_chest"]
+	var csp: Array = load("res://scripts/world/life/camp_stash.gd").prompt(self)   # (a pirate camp's crate in reach: its stash)
+	if not csp.is_empty():
+		return csp
 	var lp := CosmosLoot.prompt(self)   # (the loot of the dead in reach)
 	if not lp.is_empty():
 		return lp
@@ -932,6 +935,8 @@ func use_terminal(t: Array) -> void:
 		sandbox.drop_or_pick()
 	elif id == "loot":
 		CosmosLoot.of(self).take()
+	elif id.begins_with("stash"):
+		load("res://scripts/world/life/camp_stash.gd").open(self, id)
 	elif id.begins_with("sit:") and hangar and walker:
 		var st: Dictionary = hangar.seats[int(id.trim_prefix("sit:"))]
 		walker.sit(st, hangar.sit_point(st))

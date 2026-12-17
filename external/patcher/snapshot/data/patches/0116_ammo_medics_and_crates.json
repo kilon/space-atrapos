@@ -1,0 +1,1432 @@
+{
+ "id": "0116",
+ "title": "Ammo, medics and pirate crates",
+ "date": "2026-12-17",
+ "summary": "Fights on foot now have to be supplied. Every gun has its own ammunition and magazine and reloads from your pack, and a new panel in the bottom-right corner shows your gun from the side with its rounds and the magazines you have left. Enemies wear personal shields that shimmer when hit, carry Field Medkits and use them, and every team brings medics who keep a green healing beam on their worst-hurt ally. They can run dry too, and whatever rounds and medkits they didn't use drop with them. Pirates carry their own drachmas instead of sharing a camp purse, and a camp keeps its loot in crates you can open, which its recruits slowly fill again. A wiped-out camp is settled again ten times sooner. Aiming through a scope is smooth, with mouse speed, acceleration and smoothing settings for normal and scoped views. A red marker shows which way each hit came from. The toolbar lights a single weapon slot and shows the gun you're actually holding, and the automaton's rifle has a working scope.",
+ "steps": [
+  {
+   "title": "Smooth aim through a scope",
+   "text": "Settings > Controls has a MOUSE (on foot) section: look speed, look acceleration, look smoothing, and the same three for a scope (blended in as the scope comes up), plus invert vertical - sliders with a value and a reset each, applied at once, saved in settings.cfg's [mouse]; Reset to defaults resets them. Acceleration: a quicker hand turns further (up to 1 + accel x 3 at 3000 px/s).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SMOOTH AIM THROUGH A SCOPE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_cam.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "settings.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "main_menu.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "game.md",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "60%",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  },
+  {
+   "title": "Where the hit came from",
+   "text": "Hit_dirs.gd (new, no class_name) - a red arc on a ring round the screen's middle with an arrowhead pointing out toward the shooter, for every hit with a source (bullets, blows, grenades, bites), on foot (round you: ahead at the top, behind at the bottom - it turns with the view) and in your ship (the screen's own way). Held 0.45 s, faded over 1.1 s; hits from about the same way share one marker.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "WHERE THE HIT CAME FROM",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "hit_dirs.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cosmos_walker.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "cosmos_ship.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "game.md",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "0.45 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "1.1 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Wiped-out camps settled again ten times sooner",
+   "text": "Asked: \"make the resettle 10 times faster\". A camp with nobody left lies abandoned at least 6 minutes of game time (was an hour) before the Sea Peoples may send a new lord and crew (an even chance; else asked again in half the wait) - down their ships' ramps as before. File: scripts/sim/pirate_empire.gd (RESETTLE_AFTER 3600 -> 360).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "WIPED-OUT CAMPS SETTLED AGAIN TEN TIMES SOONER",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "pirate_empire.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "Drachmas on the pirates, loot in the camp's crates",
+   "text": "A camp has no purse - its means are its people's own drachmas (PirateEmpire.purse_of): recruits are paid out of them, the richest first; raid loot goes into the raiders' purses; a death costs the camp nothing but the man (his purse is on him); camp size follows its people's purses. No camp hoard dropped when it's wiped out.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "DRACHMAS ON THE PIRATES AND IN THE CAMP'S CRATES...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "camp_stash.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "pirate_empire.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "cosmos_loot.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "pirate_director.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "30%",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  },
+  {
+   "title": "The toolbar's weapon slots and the rifle's scope",
+   "text": "Asked: \"my toolbar is bugged, it has selected two slots at the same time and it only displays one weapon when i fire that sometimes is not the one i selected\" - \"also even though the weapon has a scope i have not scope view\".",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE TOOLBAR'S WEAPON SLOTS; THE AUTOMATON'S RIFLE...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "toolbar.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "toolbar_use.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "scope_view.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Personal shields, medkits and medics",
+   "text": "Every fighter (pirates, raiders, guards, posses) wears a personal shield (30, back at 10/s after a pause) that takes hits first, a fresnel shimmer showing where it's struck (npc_shield.gdshader, an instance uniform tweened out over 0.35 s).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PERSONAL SHIELDS, MEDKITS AND MEDICS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "npc_shield.gdshader",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "npc_medic.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "npc_tactics.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_npc.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "0.35 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "4 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Ammunition, magazines and the ammo panel",
+   "text": "8 guns, 8 ammo items (5 new: pulse cells, rail slugs, cryo cartridges, bolt rounds, plasma cells; rifle charges, plasma canisters and ammunition were trade goods already). Magazines: laser 30, pulse 36, plasma 20, rail 6, cryo 24, bolt pistol 12, plasma pistol 10, marksman 5; reloads 1.2-2.4 s, automatic when the magazine empties, from the field inventory then the hold.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "AMMUNITION: EVERY GUN ITS OWN, MAGAZINES, RELOADS...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ammo.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ammo_panel.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "cosmos_hud.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_walker.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "2.4 s",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/game.md",
+    "kind": "modified",
+    "explanation": "Changed: Smooth aim through a scope; Where the hit came from; Drachmas on the pirates and in the camp's crates, not a camp purse; Personal shields, medkits and medics; Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -54,7 +54,7 @@ ## settings | Settings | keywords: Anti-aliasing, Detail, Da\n **Settings** (the title screen and the Esc menu) groups the game's options. **Display** holds the window mode and size and **Anti-aliasing**: off, FXAA, MSAA 2x, 4x or 8x, or TAA with MSAA 2x, which is the steadiest for a starfield. MSAA 2x is the default, a smooth edge for a small cost. **Detail** sets how far things keep their finer shapes: it is the error the game allows on screen in pixels (0.5, 1, 2 or 4; 1 at first), so a finer value costs frames and a coarser one saves them. Text sizes, the volumes of music, effects and voices, and the FPS counter (on while the game runs from its folder, off in the builds players get) follow.\n ::gui settings:0 AntialiasRow DetailRow CrtRow FpsRow | Settings > Display: Anti-aliasing, Detail, the CRT filter and the FPS counter.\n \n-Under **Game** you find the autosave choices and the **Day length**: each world turns on its own axis with a day of 16 to 24 minutes, and this setting scales it (about 8 minutes, 12 minutes, the world's own, about 40 minutes, 1 hour, 2 hours, or no turning at all). A change takes effect at once, and the worlds go on from where they are. **Controls** is where every key, mouse button and gamepad button is rebound; see [Controls](doc:controls).\n+Under **Game** you find the autosave choices and the **Day length**: each world turns on its own axis with a day of 16 to 24 minutes, and this setting scales it (about 8 minutes, 12 minutes, the world's own, about 40 minutes, 1 hour, 2 hours, or no turning at all). A change takes effect at once, and the worlds go on from where they are. **Controls** is where every key, mouse button and gamepad button is rebound; see [Controls](doc:controls). At its top, **Mouse (on foot)** sets how fast the mouse turns the view, how much a quick flick adds (acceleration) and how smoothly the turn glides, once for the normal view and once for a scope, and can invert the vertical.\n ::gui settings:4 \"tip:How often the game saves\" \"tip:Also autosave\" \"tip:How long a day\" | Settings > Game: the autosave choices and the Day length.\n ::gui settings:3 ControlsFind \"Reset all keys\" | Settings > Controls: the finder, and the button that puts every key back.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## settings | Settings | keywords: Anti-aliasing, Detail, Da",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -84,7 +84,7 @@ ## controls | Controls\n \n ::demo keys stand_up ship_call land tool scan drop build_menu build_rotate build_mode build_snap lock | Landing, standing up and the hands.\n \n-**The camera.** The wheel moves it in and out and a middle click puts it back; in your ship, hold the right button to look round. Wheel in past the nearest distance and you are in **first person**: in the ship, in the pilot's seat raised over the nose with the view out through the bridge's glass and small displays low before you (hold the right button to look round the cockpit); on foot, through your own eyes with your weapon low at your right in your hands once it is drawn and the shots going where you look. On foot, hold the right button to **aim down the sights**: the weapon comes up to your eye, the view draws in and you walk slowly and steadily; over the shoulder the camera moves in close. A gun with a scope (its own or a scope mod) puts your eye to the scope in either view, drawn in by its zoom.\n+**The camera.** The wheel moves it in and out and a middle click puts it back; in your ship, hold the right button to look round. Wheel in past the nearest distance and you are in **first person**: in the ship, in the pilot's seat raised over the nose with the view out through the bridge's glass and small displays low before you (hold the right button to look round the cockpit); on foot, through your own eyes with your weapon low at your right in your hands once it is drawn and the shots going where you look. On foot, hold the right button to **aim down the sights**: the weapon comes up to your eye, the view draws in and you walk slowly and steadily; over the shoulder the camera moves in close. When you are hit, a red arc with an arrow appears round the middle of the screen, pointing the way the shot came from; it turns as you turn and fades after a second or so (in your ship too). A gun with a scope (its own or a scope mod) puts your eye to the scope in either view, drawn in by its zoom.\n \n **The free mouse.** Hold the left button and right-click and the cursor appears. Click something to pick it (it glows, and clicking the same spot again picks the next thing there); a station, planet or ship becomes your target too. Hold the left button and drag to steer or turn your view just as the captured mouse does. A right click on the picked thing opens its menu (**Edit asset** opens it in Morpheas, **Target**, **Capture mouse**) and a right click anywhere else lets it go. Left held plus a right click again captures the mouse, as do **Esc** with something picked and the menu's **Capture mouse**. With the builder in hand its own clicks stay yours, and Alt+Tab lets the mouse go as well.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## controls | Controls",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -380,7 +380,7 @@ ## empire-looks | The empires' stations | keywords: Mycenae,\n ## empire-looks | The empires' stations | keywords: Mycenae, Ionia, Cyclades, Sea Peoples, empire style\n Each empire builds in its own way, and the stations show it. **Mycenae** raises a citadel of great stone blocks round a beehive dome, with gold rosette shields on its arms. **Ionia** builds an armillary: a slim marble ring, a lapis dome with gold rings turned round it, and arms ending in volutes. The **Cyclades**, the oldest seafarers of the Aegean, build a spiral of white marble winding out from a dome with a marble figure on it, and favour white marble and black obsidian, folded-arm figurines, spirals and longboats. The **Sea Peoples**, the pirates, have a broken ring of dark iron with bone spikes and a skull.\n \n-**Pirate camps.** On many worlds the Sea Peoples keep small camps on dry, gentle ground away from the towns: a palisade with a gate, a few tents and a shack, crates, a mast with a red lamp, a fire, and their lord's ship set down in the middle, legs out and ramp down. Every pirate in a camp is a person with a name, a rank (the camp's **lord**, its **captains**, its **raiders**), a ship, a count of kills, a price on their head and a story you can ask about. Ships come and go: now and then a pirate ship drops out of the sky outside the palisade, lets its ramp down and, a little later, lifts off again; when a camp has lost people, the ship brings recruits, who walk down the ramp and join its crew, and the camp slowly fills back up to its strength (a camp that has just been in a fight gets no one). When one falls a raider steps into the captain's place and a captain into the lord's; a lord's death shakes the camp, and raids won make a camp richer, larger and its system more dangerous. Groups of three to five set out from the camp to hunt travellers, townsfolk at the edges and you, and go home again; far from your eyes the same raids are settled by the numbers. A camp's palisade has several gates with sliding leaves, and everyone goes in and out through them. Three of a camp's pirates always stay inside as its garrison, holding the gates in a fight, and two walk a patrol round the outside of the wall.\n+**Pirate camps.** On many worlds the Sea Peoples keep small camps on dry, gentle ground away from the towns: a palisade with a gate, a few tents and a shack, crates, a mast with a red lamp, a fire, and their lord's ship set down in the middle, legs out and ramp down. Every pirate in a camp is a person with a name, a rank (the camp's **lord**, its **captains**, its **raiders**), a ship, a count of kills, a price on their head and a story you can ask about. Ships come and go: now and then a pirate ship drops out of the sky outside the palisade, lets its ramp down and, a little later, lifts off again; when a camp has lost people, the ship brings recruits, who walk down the ramp and join its crew, and the camp slowly fills back up to its strength (a camp that has just been in a fight gets no one). When one falls a raider steps into the captain's place and a captain into the lord's; a lord's death shakes the camp, and raids won make a camp richer, larger and its system more dangerous. Groups of three to five set out from the camp to hunt travellers, townsfolk at the edges and you, and go home again; far from your eyes the same raids are settled by the numbers. A camp's palisade has several gates with sliding leaves, and everyone goes in and out through them. Every pirate carries his own drachmas, which you find on him when he falls. A camp keeps its loot in its crates: walk up to one and click to open it, and drachmas, rifle charges, salvage and goods come out. Each shipload of recruits brings more, so the crates fill back up slowly. Three of a camp's pirates always stay inside as its garrison, holding the gates in a fight, and two walk a patrol round the outside of the wall. Pirates and armed guards wear **personal shields**, which glow where your shots strike and have to be broken before they bleed. Each carries a medkit or two and uses one when badly hurt. Every fourth pirate, and one in three of a posse, is a **medic**: he holds back from the fight and keeps a green healing beam on the worst-hurt ally near him, one at a time, but he still shoots back when you are close. Their guns use ammunition like yours: they reload, they can run dry, and what they didn't fire, and any medkit they didn't use, is on their bodies when they fall.\n \n **What they know of you.** An enemy is **neutral** until it notices something. Your **gunshot** is heard about 150 m off, a bullet striking near one is heard too, and your **footsteps** carry about 16 m running, 8 m walking, a couple of metres crouched and not at all lying prone. Then it turns **alert**: a **yellow** glow pulses round its outline for a few seconds, and it goes, rifle up, to where the sound came from and searches round it, looking about. If it **sees** you it goes to **attack**, shown by a **red** glow, and the fight begins. Lose it and it is alert again, searching where it last saw you, for a couple of minutes after the last thing it noticed, then it settles back to neutral (a soft white glow). A comrade fighting nearby puts the others on their guard. Only an enemy that has fully seen you can run to raise a **bounty** on you: a body found or a shot heard is never enough. When a camp in a fight is down to its last few pirates, they break and run up the ramp of a ship of theirs, take off, and come back a few minutes later with more. Every pirate comes and goes from a ship by its ramp; none appear from nowhere.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## empire-looks | The empires' stations | keywords: Mycenae,",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -541,7 +541,7 @@ ## planets | On the surface | keywords: Land on, Take off\n \n ::asset planet type=ocean | An ocean world from afar: the same planet is the ground you land on.\n \n-**On foot**, **W A S D** walk where the camera looks, **Shift** runs, **Space** jumps, and held after a jump the **jet thrusters** in your soles fire; the mouse looks round. Shallows are waded, the deeper the slower, and deep water is swum, head above the water and riding the waves in a front crawl: like the walk, holding forward builds a gentle stroke up to a fast crawl over about ten seconds (**Shift**: fast at once). **F / Ctrl** dives under with a breaststroke, **Space** brings you back up, and between the two you drift slowly up. The **left button** fires your rifle, which unfolds from your hip and folds back into its holster when you stop, and the sights show what they are on. A **shield** wraps your automaton like a ship's: it takes the blows first (the ring round your health), flickers where it is hit and comes back a few seconds after the last. Out of health, your ship's drones bring you back beside it. Where you fell stays **marked**: a red beam of light rises from the spot and a marker over it reads **Where you fell** with how far it is, held to the edge of the screen when the spot is behind you; the compass bar shows it too, as a red marker. Anything you dropped lies there. The mark is kept in your save and goes when you walk back to the spot or fall somewhere else. **On a road or a street you walk and run faster**, by about a third.\n+**On foot**, **W A S D** walk where the camera looks, **Shift** runs, **Space** jumps, and held after a jump the **jet thrusters** in your soles fire; the mouse looks round. Shallows are waded, the deeper the slower, and deep water is swum, head above the water and riding the waves in a front crawl: like the walk, holding forward builds a gentle stroke up to a fast crawl over about ten seconds (**Shift**: fast at once). **F / Ctrl** dives under with a breaststroke, **Space** brings you back up, and between the two you drift slowly up. The **left button** fires your rifle, which unfolds from your hip and folds back into its holster when you stop, and the sights show what they are on. Every gun takes its own **ammunition**: rifle charges for the Laser Rifle, pulse cells for the Pulse Carbine, plasma canisters for the Plasma Rifle, rail slugs for the Rail Rifle, cryo cartridges for the Cryo Rifle, bolt rounds and plasma cells for the pistols. A shot takes one round out of the magazine (30 for the laser, 6 for the rail rifle), and an empty magazine reloads by itself from the rounds in your pack, which takes a second or two, during which nothing fires. The **ammo panel** in the bottom-right corner shows your gun from the side, the rounds in its magazine out of a full one, how many magazines you have left, and a bar while it reloads. Rounds are found on the fallen and in pirate crates, and rifle charges, plasma canisters and ammunition are also sold at markets. Blades and bows take none. A **Field Medkit** restores 100 health at once and 25 a second for four more seconds: use it from the toolbar. A **shield** wraps your automaton like a ship's: it takes the blows first (the ring round your health), flickers where it is hit and comes back a few seconds after the last. Out of health, your ship's drones bring you back beside it. Where you fell stays **marked**: a red beam of light rises from the spot and a marker over it reads **Where you fell** with how far it is, held to the edge of the screen when the spot is behind you; the compass bar shows it too, as a red marker. Anything you dropped lies there. The mark is kept in your save and goes when you walk back to the spot or fall somewhere else. **On a road or a street you walk and run faster**, by about a third.\n \n ::demo keys forward left back right boost up down attack | Walking, jumping and diving.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## planets | On the surface | keywords: Land on, Take off",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 4
+   },
+   {
+    "path": "scripts/core/settings.gd",
+    "kind": "modified",
+    "explanation": "Changed: Smooth aim through a scope.",
+    "hunks": [
+     {
+      "diff": "@@ -81,6 +81,31 @@ ## a multiple of each world's own day - 1: its own, 16-24 mi\n ## a multiple of each world's own day - 1: its own, 16-24 min (day and night each at\n ## most 12 min where its towns are); 0: no turning (a place's hour comes only from\n ## its world going round its star). Changed in play: the worlds go on from where they are.\n+# The mouse on foot: how fast it turns the view, how much a quicker hand turns it further (acceleration), how smoothly the\n+# turn is laid on - each for the normal view and for a scope (blended as the scope comes up); and the vertical inverted.\n+# Kept as metas (\"mouse_<id>\"), read by CosmosCam - live code. id -> [label, default, min, max, step, tooltip]; a step of\n+# 0: a switch.\n+const MOUSE := {\n+\t\"look_speed\": [\"Look speed\", 1.0, 0.1, 3.0, 0.05, \"How far the mouse turns the view (100% = the default).\"],\n+\t\"look_accel\": [\"Look acceleration\", 0.0, 0.0, 2.0, 0.05, \"How much more a quick flick turns the view than a slow move (0% = none: the same for every speed).\"],\n+\t\"look_smooth\": [\"Look smoothing\", 0.0, 0.0, 1.0, 0.05, \"How smoothly the turn is laid on (0% = at once, more = gliding but a little behind your hand).\"],\n+\t\"scope_speed\": [\"Scope speed\", 1.0, 0.1, 3.0, 0.05, \"Through a scope: how far the mouse turns the view, on top of the zoom's own slowing (100% = the default).\"],\n+\t\"scope_accel\": [\"Scope acceleration\", 0.0, 0.0, 2.0, 0.05, \"Through a scope: how much more a quick flick turns the view than a slow move.\"],\n+\t\"scope_smooth\": [\"Scope smoothing\", 0.6, 0.0, 1.0, 0.05, \"Through a scope: how smoothly the turn is laid on (0% = at once).\"],\n+\t\"invert_y\": [\"Invert vertical\", 0.0, 0.0, 1.0, 0.0, \"Mouse forward looks down, back looks up.\"],\n+}\n+\n+func mouse(id: String) -> float:\n+\treturn float(get_meta(\"mouse_\" + id, MOUSE[id][1])) if MOUSE.has(id) else 0.0\n+\n+func set_mouse(id: String, v: float) -> void:\n+\tif not MOUSE.has(id):\n+\t\treturn\n+\tvar spec: Array = MOUSE[id]\n+\tset_meta(\"mouse_\" + id, clampf(v, float(spec[2]), float(spec[3])))\n+\t_queue_save()\n+\n+\n const DAY_LENGTHS := [[0.4, \"Short (about 8 min)\"], [0.6, \"About 12 min\"], [1.0, \"Each world's own (16-24 min)\"],\n \t[2.0, \"About 40 min\"], [3.0, \"About 1 hour\"], [6.0, \"About 2 hours\"], [0.0, \"No turning\"]]\n const DAY_LENGTH_DEFAULT := 1.0",
+      "added": 25,
+      "removed": 0,
+      "title": "## a multiple of each world's own day - 1: its own, 16-24 mi",
+      "note": "+25 -0 lines."
+     },
+     {
+      "diff": "@@ -378,6 +403,8 @@ func reset_to_defaults\n \tautosave_minutes = AUTOSAVE_DEFAULT\n \tautosave_events = true\n \tday_length = DAY_LENGTH_DEFAULT\n+\tfor k in MOUSE:\n+\t\tset_meta(\"mouse_\" + k, MOUSE[k][1])\n \treset_crt()\n \tapply_volumes()\n \tapply()",
+      "added": 2,
+      "removed": 0,
+      "title": "func reset_to_defaults",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -639,6 +666,8 @@ func save_settings\n \tcfg.set_value(\"game\", \"autosave_minutes\", autosave_minutes)\n \tcfg.set_value(\"game\", \"autosave_events\", autosave_events)\n \tcfg.set_value(\"game\", \"day_length\", day_length)\n+\tfor k in MOUSE:\n+\t\tcfg.set_value(\"mouse\", k, mouse(k))\n \tcfg.set_value(\"crt\", \"on\", crt_on)\n \tcfg.set_value(\"crt\", \"attract\", crt_attract)\n \tfor k in crt:",
+      "added": 2,
+      "removed": 0,
+      "title": "func save_settings",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -682,6 +711,8 @@ func load_settings\n \tif not autosave_minutes in AUTOSAVE_CHOICES:\n \t\tautosave_minutes = AUTOSAVE_DEFAULT\n \tautosave_events = bool(cfg.get_value(\"game\", \"autosave_events\", true))\n+\tfor k in MOUSE:\n+\t\tset_meta(\"mouse_\" + k, clampf(float(cfg.get_value(\"mouse\", k, MOUSE[k][1])), float(MOUSE[k][2]), float(MOUSE[k][3])))\n \tday_length = float(cfg.get_value(\"game\", \"day_length\", DAY_LENGTH_DEFAULT))\n \tif not DAY_LENGTHS.any(func(d): return is_equal_approx(float(d[0]), day_length)):\n \t\tday_length = DAY_LENGTH_DEFAULT",
+      "added": 2,
+      "removed": 0,
+      "title": "func load_settings",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 31,
+    "removed": 0
+   },
+   {
+    "path": "scripts/sim/ammo.gd",
+    "kind": "new",
+    "explanation": "New: Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,214 @@ \n+extends RefCounted\n+## Ammunition (the user, 2026-12-17: \"npcs and player guns use ammo, npcs carry that ammo for the gun they are using and\n+## consume it, if they die they drop it as loot for whatever remains, each weapon used difirent kind of ammo\"):\n+## - each gun kind its own ammo item, a magazine of so many rounds and a reload time (OF); a round is one item;\n+## - you: the rounds in your field inventory (then the hold) are your reserve; the magazine in the gun (PlayerData meta\n+##   \"ammo\": {\"mags\": {weapon id: rounds}}, saved) empties a round a shot and is reloaded from the reserve by itself when\n+##   it's empty (RELOAD s; nothing fires meanwhile); shown by the ammo panel (ammo_panel.gd, bottom right);\n+## - NPCs: a fighter carries rounds for its own gun (metas \"ammo_id\", \"ammo\" reserve, \"mag\"), fires them, reloads, and\n+##   runs dry; what's left is on its body as loot (CosmosLoot).\n+## Melee weapons and bows take none. No class_name: loaded by path (live code).\n+\n+## gun kind -> [ammo item, rounds a magazine, reload s]\n+const OF := {\n+\t\"laser_rifle\": [\"rifle_charges\", 30, 1.6],\n+\t\"pulse_carbine\": [\"pulse_cells\", 36, 1.5],\n+\t\"plasma_rifle\": [\"plasma_canisters\", 20, 2.0],\n+\t\"rail_rifle\": [\"rail_slugs\", 6, 2.4],\n+\t\"cryo_rifle\": [\"cryo_cartridges\", 24, 1.8],\n+\t\"bolt_pistol\": [\"bolt_rounds\", 12, 1.2],\n+\t\"plasma_pistol\": [\"plasma_cells\", 10, 1.3],\n+\t\"marksman_rifle\": [\"ammunition\", 5, 2.2],\n+}\n+const DEFAULT_KIND := \"laser_rifle\"   # (a gun with no kind of its own - an NPC's plain \"rifle\": the laser rifle's)\n+## The new ammo items (the others - rifle charges, plasma canisters, ammunition - are trade goods already).\n+const NEW_ITEMS := {\n+\t\"pulse_cells\": {\"name\": \"Pulse Cells\", \"kind\": \"ammo\", \"value\": 2, \"price\": 4,\n+\t\t\"desc\": \"Stacked capacitor cells for the Pulse Carbine: one a shot, 36 a magazine.\"},\n+\t\"rail_slugs\": {\"name\": \"Rail Slugs\", \"kind\": \"ammo\", \"value\": 6, \"price\": 12,\n+\t\t\"desc\": \"Ferrous slugs for the Rail Rifle: one a shot, 6 a magazine.\"},\n+\t\"cryo_cartridges\": {\"name\": \"Cryo Cartridges\", \"kind\": \"ammo\", \"value\": 3, \"price\": 6,\n+\t\t\"desc\": \"Supercooled gas cartridges for the Cryo Rifle: one a shot, 24 a magazine.\"},\n+\t\"bolt_rounds\": {\"name\": \"Bolt Rounds\", \"kind\": \"ammo\", \"value\": 2, \"price\": 3,\n+\t\t\"desc\": \"Short energy bolts for the Bolt Pistol: one a shot, 12 a magazine.\"},\n+\t\"plasma_cells\": {\"name\": \"Plasma Cells\", \"kind\": \"ammo\", \"value\": 3, \"price\": 5,\n+\t\t\"desc\": \"Small plasma cells for the Plasma Pistol: one a shot, 10 a magazine.\"},\n+}\n+const NPC_MAGS := [3, 6]       # magazines a fighter carries (besides the one in its gun)\n+const START_MAGS := 4          # magazines of your gun's ammo you're given the first time (a game from before ammo)\n+\n+\n+## The new items in the catalogue (a game running since before them: added live).\n+static func register() -> void:\n+\tfor id in NEW_ITEMS:\n+\t\tif not Items.ITEMS.has(id):\n+\t\t\tItems.ITEMS[id] = NEW_ITEMS[id]\n+\n+\n+## A gun's [ammo id, magazine, reload s] by its gear id or kind ([] - none: melee, a bow, not a gun).\n+static func spec(weapon: String) -> Array:\n+\tvar kind := Gear.kind_of(weapon) if weapon.contains(\":\") else weapon\n+\tif kind == \"rifle\" or kind == \"\":\n+\t\tkind = DEFAULT_KIND\n+\tif not OF.has(kind):\n+\t\treturn []\n+\treturn OF[kind]\n+\n+\n+# --- You ---------------------------------------------------------------------------------------------------------------\n+\n+static func _state(data: Node) -> Dictionary:\n+\tif not data.has_meta(\"ammo\"):\n+\t\tdata.set_meta(\"ammo\", {\"mags\": {}})\n+\treturn data.get_meta(\"ammo\")\n+\n+\n+## Your rounds of `ammo_id` not in the gun (the field inventory's, then the hold's).\n+static func reserve(data: Node, ammo_id: String) -> int:\n+\treturn int(data.carried.get(ammo_id, 0)) + int(data.items.get(ammo_id, 0))\n+\n+\n+static func _take(data: Node, ammo_id: String, n: int) -> int:\n+\tvar got := 0\n+\tfor inv: Dictionary in [data.carried, data.items]:\n+\t\tvar k := mini(n - got, int(inv.get(ammo_id, 0)))\n+\t\tif k > 0:\n+\t\t\tInventory.take(inv, ammo_id, k)\n+\t\t\tgot += k\n+\treturn got\n+\n+\n+## The worn gun's id (\"\" - none, or not a gun).\n+static func gun_of(data: Node) -> String:\n+\tif data == null or not data.get(\"loadout\") is Dictionary:\n+\t\treturn \"\"\n+\tvar wid := str(data.loadout.get(\"weapon\", \"\"))\n+\treturn wid if not spec(wid).is_empty() else \"\"\n+\n+\n+## The rounds in your gun's magazine (its first look: a full one, out of the reserve).\n+static func loaded(data: Node, wid: String) -> int:\n+\tvar mags: Dictionary = _state(data)[\"mags\"]\n+\tif not mags.has(wid):\n+\t\tvar sp := spec(wid)\n+\t\tif sp.is_empty():\n+\t\t\treturn 0\n+\t\tif not bool(_state(data).get(\"seeded\", false)):   # (a game from before ammo: a few magazines to start with)\n+\t\t\t_state(data)[\"seeded\"] = true\n+\t\t\tdata.carried[str(sp[0])] = int(data.carried.get(str(sp[0]), 0)) + int(sp[1]) * START_MAGS\n+\t\tmags[wid] = _take(data, str(sp[0]), int(sp[1]))\n+\treturn int(mags[wid])\n+\n+\n+## A shot from your gun: a round out of its magazine (true) - or none (false: empty, or reloading; an empty magazine\n+## starts its reload from the reserve). `w`: the walker (its \"reload\" meta: [weapon id, ends at s]).\n+static func shoot(data: Node, w: Node) -> bool:\n+\tregister()\n+\tvar wid := gun_of(data)\n+\tif wid == \"\":\n+\t\treturn true   # (not a gun - a labrys, a spear, a bow: no ammo)\n+\ttick(data, w)\n+\tif reloading(w):\n+\t\treturn false\n+\tvar n := loaded(data, wid)\n+\tif n <= 0:\n+\t\t_start_reload(data, w, wid)\n+\t\treturn false\n+\t(_state(data)[\"mags\"] as Dictionary)[wid] = n - 1\n+\tif n - 1 <= 0:\n+\t\t_start_reload(data, w, wid)\n+\treturn true\n+\n+\n+static func reloading(w: Node) -> bool:\n+\treturn w != null and w.has_meta(\"reload\") and Time.get_ticks_msec() / 1000.0 < float((w.get_meta(\"reload\") as Array)[1])\n+\n+\n+## How far the reload is (0..1; -1 not reloading).\n+static func reload_k(w: Node) -> float:\n+\tif w == null or not w.has_meta(\"reload\"):\n+\t\treturn -1.0\n+\tvar r: Array = w.get_meta(\"reload\")\n+\tvar sp := spec(str(r[0]))\n+\tvar t := float(sp[2]) if not sp.is_empty() else 1.5\n+\treturn clampf(1.0 - (float(r[1]) - Time.get_ticks_msec() / 1000.0) / t, 0.0, 1.0)\n+\n+\n+static func _start_reload(data: Node, w: Node, wid: String) -> void:\n+\tvar sp := spec(wid)\n+\tif sp.is_empty() or reserve(data, str(sp[0])) <= 0 or w == null or reloading(w):\n+\t\treturn\n+\tw.set_meta(\"reload\", [wid, Time.get_ticks_msec() / 1000.0 + float(sp[2])])\n+\n+\n+## Each frame (the ammo panel's): a reload that's done fills the magazine.\n+static func tick(data: Node, w: Node) -> void:\n+\tif w == null or not w.has_meta(\"reload\"):\n+\t\treturn\n+\tvar r: Array = w.get_meta(\"reload\")\n+\tif Time.get_ticks_msec() / 1000.0 < float(r[1]):\n+\t\treturn\n+\tw.remove_meta(\"reload\")\n+\tvar wid := str(r[0])\n+\tvar sp := spec(wid)\n+\tif sp.is_empty() or wid != gun_of(data):\n+\t\treturn\n+\tvar mags: Dictionary = _state(data)[\"mags\"]\n+\tvar have := int(mags.get(wid, 0))\n+\tmags[wid] = have + _take(data, str(sp[0]), int(sp[1]) - have)\n+\n+\n+# --- NPCs --------------------------------------------------------------------------------------------------------------\n+\n+## A fighter's rounds for its own gun (made the first time: a magazine in it and NPC_MAGS more).\n+static func npc_ensure(n: Node) -> void:\n+\tif n.has_meta(\"ammo_id\") or str(n.get(\"weapon\")) not in [\"rifle\", \"pistol\"]:\n+\t\treturn\n+\tvar kw := str((n.get_meta(\"kit\", {}) as Dictionary).get(\"weapon\", \"\"))\n+\tvar sp := spec(kw if kw != \"\" else \"rifle\")\n+\tif sp.is_empty():\n+\t\treturn\n+\tvar mags := NPC_MAGS[0] + int(hash(n.get_instance_id()) % (NPC_MAGS[1] - NPC_MAGS[0] + 1))\n+\tn.set_meta(\"ammo_id\", str(sp[0]))\n+\tn.set_meta(\"mag_size\", int(sp[1]))\n+\tn.set_meta(\"mag\", int(sp[1]))\n+\tn.set_meta(\"ammo\", int(sp[1]) * mags)\n+\tn.set_meta(\"reload_s\", float(sp[2]))\n+\n+\n+## An NPC's shot: a round out (true), or none - reloading, or dry (false).\n+static func npc_shoot(n: Node) -> bool:\n+\tregister()\n+\tnpc_ensure(n)\n+\tif not n.has_meta(\"ammo_id\"):\n+\t\treturn true   # (a bow, a labrys, a beast: no ammo)\n+\tvar now := Time.get_ticks_msec() / 1000.0\n+\tif now < float(n.get_meta(\"reload_at\", 0.0)):\n+\t\treturn false\n+\tvar m := int(n.get_meta(\"mag\", 0))\n+\tif m <= 0:\n+\t\tvar res := int(n.get_meta(\"ammo\", 0))\n+\t\tif res <= 0:\n+\t\t\treturn false   # (dry)\n+\t\tvar k := mini(res, int(n.get_meta(\"mag_size\", 30)))\n+\t\tn.set_meta(\"ammo\", res - k)\n+\t\tn.set_meta(\"mag\", k)\n+\t\tn.set_meta(\"reload_at\", now + float(n.get_meta(\"reload_s\", 1.6)))\n+\t\treturn false\n+\tn.set_meta(\"mag\", m - 1)\n+\treturn true\n+\n+\n+## Out of rounds altogether.\n+static func npc_dry(n: Node) -> bool:\n+\treturn n.has_meta(\"ammo_id\") and int(n.get_meta(\"mag\", 0)) <= 0 and int(n.get_meta(\"ammo\", 0)) <= 0\n+\n+\n+## What's left on a body: {ammo id: rounds} ({} none) - taken off it.\n+static func npc_loot(n: Node) -> Dictionary:\n+\tif not n.has_meta(\"ammo_id\"):\n+\t\treturn {}\n+\tvar left := int(n.get_meta(\"mag\", 0)) + int(n.get_meta(\"ammo\", 0))\n+\tn.set_meta(\"mag\", 0)\n+\tn.set_meta(\"ammo\", 0)\n+\treturn {str(n.get_meta(\"ammo_id\")): left} if left > 0 else {}",
+      "added": 214,
+      "removed": 0,
+      "title": "Lines 1,214",
+      "note": "+214 -0 lines."
+     }
+    ],
+    "added": 214,
+    "removed": 0
+   },
+   {
+    "path": "scripts/sim/inventory.gd",
+    "kind": "modified",
+    "explanation": "Changed: Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -34,7 +34,7 @@ ## is TOOL_RIFLE.\n }\n ## Usable on foot from a toolbar slot besides gear, tools and food (Stamina):\n ## medicine heals the automaton.\n-const FOOT_USABLE := [\"medicine\"]\n+const FOOT_USABLE := [\"medicine\", \"field_medkit\"]\n \n \n static func is_tool_id(id: String) -> bool:",
+      "added": 1,
+      "removed": 1,
+      "title": "## is TOOL_RIFLE.",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/sim/items.gd",
+    "kind": "modified",
+    "explanation": "Changed: Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -85,6 +85,10 @@ ## value = what a station pays; price = what a station charg\n \t\"missile\": {\n \t\t\"name\": \"Missile\", \"kind\": \"ammo\", \"value\": 10, \"price\": 20,\n \t\t\"desc\": \"Homing missile for the Missile Launcher.\",\n+\t},\n+\t\"field_medkit\": {\n+\t\t\"name\": \"Field Medkit\", \"kind\": \"consumable\", \"value\": 45, \"price\": 90,\n+\t\t\"desc\": \"A fighter's injector of nano-sutures and stims. On foot: 100 health at once, then 25 a second for 4 seconds. Fighters carry one or two and use them when badly hurt - what's left is on their bodies.\",\n \t},\n \t\"energy_drink\": {\n \t\t\"name\": \"Energy Drink\", \"kind\": \"consumable\", \"value\": 12, \"price\": 25,",
+      "added": 4,
+      "removed": 0,
+      "title": "## value = what a station pays; price = what a station charg",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -313,8 +317,8 @@ class IconDraw extends Control:\n class IconDraw extends Control:\n \tvar id := \"\"\n \tvar dim := false\n-\tfunc _draw() -> void:\n-\t\tItems.draw_icon(self, id, Rect2(Vector2.ZERO, size), dim)\n+\tfunc _draw() -> void:   # (by path, not by the class's name: the script hot-reloads - a static call to Items here broke its reload)\n+\t\tload(\"res://scripts/sim/items.gd\").call(\"draw_icon\", self, id, Rect2(Vector2.ZERO, size), dim)\n \n \n static func icon_texture(id: String, dim := false) -> Texture2D:",
+      "added": 2,
+      "removed": 2,
+      "title": "class IconDraw extends Control:",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -719,6 +723,10 @@ static func draw_icon\n \t\t\tci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.8) * s, c + Vector2(0.5, 0.15) * s, c + Vector2(0.35, 0.6) * s,\n \t\t\t\tc + Vector2(0, 0.72) * s, c + Vector2(-0.35, 0.6) * s, c + Vector2(-0.5, 0.15) * s]), Color(0.3, 0.65, 1.0, a))\n \t\t\tci.draw_circle(c + Vector2(-0.15, 0.25) * s, s * 0.12, Color(0.85, 0.95, 1.0, a))\n+\t\t\"field_medkit\":\n+\t\t\tci.draw_rect(Rect2(c - Vector2(0.62, 0.5) * s, Vector2(1.24, 1.0) * s), Color(0.25, 0.75, 0.4, a))\n+\t\t\tci.draw_rect(Rect2(c - Vector2(0.12, 0.36) * s, Vector2(0.24, 0.72) * s), Color(0.95, 0.97, 0.95, a))\n+\t\t\tci.draw_rect(Rect2(c - Vector2(0.36, 0.12) * s, Vector2(0.72, 0.24) * s), Color(0.95, 0.97, 0.95, a))\n \t\t\"medicine\":\n \t\t\tci.draw_rect(Rect2(c - Vector2(0.62, 0.45) * s, Vector2(1.24, 0.9) * s), Color(0.92, 0.94, 0.96, a))\n \t\t\tci.draw_rect(Rect2(c - Vector2(0.1, 0.32) * s, Vector2(0.2, 0.64) * s), Color(0.9, 0.2, 0.2, a))",
+      "added": 4,
+      "removed": 0,
+      "title": "static func draw_icon",
+      "note": "+4 -0 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 2
+   },
+   {
+    "path": "scripts/sim/pirate_empire.gd",
+    "kind": "modified",
+    "explanation": "Changed: Wiped-out camps settled again ten times sooner; Drachmas on the pirates and in the camp's crates, not a camp purse.",
+    "hunks": [
+     {
+      "diff": "@@ -5,10 +5,12 @@ ## People's meta \"pirate_camps\", saved with them).\n ##\n ## Every pirate of a camp is a People record: job \"pirate\", a rank (lord - the world's lord, one a camp: its master;\n ## captain; raider), a home \"camp:<key>\", a ship of their own (the camp's landed ships), kills, a bounty on their head,\n-## and a story log. A camp is a record too: its wealth, its size (how many it keeps), its raids and losses. The camp's\n+## and a story log - and their own drachmas (\"money\": carried on them, dropped where they fall - CosmosLoot). A camp is a\n+## record too: its size (how many it keeps), its raids and losses - no purse of its own: its means are what its people\n+## carry between them (purse; recruits paid out of them, the richest first; the user, 2026-12-17). The camp's\n ## people go on living with People's tick; those not near you are simulated as numbers (`tick_world` - raids by their\n ## odds, logged), those near you are real NPCs (PirateDirector). Raids won raise the system's pirate activity and the\n-## camp's wealth and size; losses lower them; a fallen captain's place goes to a raider, a fallen lord's to a captain\n+## raiders' purses (and so the camp's size); losses lower them; a fallen captain's place goes to a raider, a fallen lord's to a captain\n ## (and the camp is shaken).\n \n const LORD := \"lord\"",
+      "added": 4,
+      "removed": 2,
+      "title": "## People's meta \"pirate_camps\", saved with them).",
+      "note": "+4 -2 lines."
+     },
+     {
+      "diff": "@@ -19,15 +21,16 @@ ## \n const RAID_EVERY := 90.0          # s of galaxy time: an unwatched camp's band tries a raid this often (by a chance)\n const BOUNTY_PER_KILL := 150\n const RECRUIT_EVERY := 150.0      # s of galaxy time between a camp's recruiting ships (one shipload at most each time)\n-const RECRUIT_COST := 60          # dr of the camp's wealth a recruit costs (a poor camp stays thin)\n+const RECRUIT_COST := 60          # dr a recruit costs, paid out of the camp's people's purses (a poor camp stays thin)\n const SHIP_LOAD := 4              # recruits a ship brings at once\n const FIGHT_QUIET := 90.0         # s: nobody joins a camp that has fought this lately (clearing it clears it)\n-const RESETTLE_AFTER := 3600.0    # s: a wiped-out camp lies abandoned at least this long before the Sea Peoples settle it again\n+const RESETTLE_AFTER := 360.0     # s: a wiped-out camp lies abandoned at least this long (6 min; was an hour - the user, 2026-12-17) before the Sea Peoples settle it again\n const NICKS := [\"the Gull\", \"Red-Hand\", \"Saltbeard\", \"One-Eye\", \"the Kite\", \"Black Anchor\", \"the Weasel\", \"Ironhide\", \"Sharktooth\",\n \t\"the Limp\", \"Cutter\", \"the Whisper\", \"Gorgon\", \"Hook\", \"the Jackal\", \"Dry-Tongue\"]\n const SHIPS := [\"traced_pirate_reaver\", \"traced_pirate_bonescythe\", \"traced_pirate_corsair\", \"traced_pirate_ribcage\", \"traced_pirate_banner\",\n \t\"traced_pirate_maw\", \"traced_pirate_twinaxe\", \"traced_pirate_scythe\", \"traced_pirate_skullbarge\"]   # (ShipDesigns ids, the smaller ones: they fit a camp)\n const PATH := \"res://scripts/sim/pirate_empire.gd\"\n+const STASH := \"res://scripts/world/life/camp_stash.gd\"\n \n \n static func ship_name(id: String) -> String:",
+      "added": 3,
+      "removed": 2,
+      "title": "##",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -46,7 +49,8 @@ static func key_of\n \treturn \"camp:%s:%d\" % [planet_id, i]\n \n \n-## The camp record of `key` (made the first time): a planet's, in a system, its wealth, its size and its ships (design ids).\n+## The camp record of `key` (made the first time): a planet's, in a system, its size and its ships (design ids). (\"wealth\": unused since 2026-12-17 - the money is the\n+## people's own - still drawn, so the camps' sizes come out as they always did.)\n static func camp(key: String, system := \"\", world := \"\") -> Dictionary:\n \tvar all := camps()\n \tif not all.has(key):",
+      "added": 2,
+      "removed": 1,
+      "title": "static func key_of",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -74,6 +78,27 @@ static func members\n \tout.sort_custom(func(a, b): return _rank_ord(People.persons[a]) < _rank_ord(People.persons[b]) \\\n \t\tor (_rank_ord(People.persons[a]) == _rank_ord(People.persons[b]) and int(People.persons[a][\"kills\"]) > int(People.persons[b][\"kills\"])))\n \treturn out\n+\n+\n+## The camp's means: the drachmas its people `ids` carry between them (a camp has no purse of its own).\n+static func purse_of(ids: Array) -> int:\n+\tvar t := 0\n+\tfor id in ids:\n+\t\tt += maxi(0, int(People.persons.get(id, {}).get(\"money\", 0)))\n+\treturn t\n+\n+\n+## `amount` paid out of the purses of `ids`, the richest first (the lord, a captain...) - as far as they go.\n+static func _pay(ids: Array, amount: int) -> void:\n+\tvar rich := ids.duplicate()\n+\trich.sort_custom(func(a, b): return int(People.persons[a][\"money\"]) > int(People.persons[b][\"money\"]))\n+\tfor id in rich:\n+\t\tif amount <= 0:\n+\t\t\treturn\n+\t\tvar p: Dictionary = People.persons[id]\n+\t\tvar take := mini(amount, maxi(0, int(p[\"money\"])))\n+\t\tp[\"money\"] = int(p[\"money\"]) - take\n+\t\tamount -= take\n \n \n static func _rank_ord(p: Dictionary) -> int:",
+      "added": 21,
+      "removed": 0,
+      "title": "static func members",
+      "note": "+21 -0 lines."
+     },
+     {
+      "diff": "@@ -140,15 +165,13 @@ static func _rivalries\n \n ## Reinforcements: a camp's gaps filled only by recruits who come by ship (flagged \"arriving\" - PirateDirector lands their\n ## ship outside the palisade and they walk in down its ramp; out of your sight they land unseen), a shipload at most every\n-## RECRUIT_EVERY, each paid from the camp's wealth, and none while the camp is fighting. A camp with nobody left is\n-## abandoned (its hoard left lying); after RESETTLE_AFTER the Sea Peoples may send a new lord and crew to it.\n+## RECRUIT_EVERY, each paid out of its people's purses, and none while the camp is fighting. A camp with nobody left is\n+## abandoned; after RESETTLE_AFTER the Sea Peoples may send a new lord and crew to it.\n static func _reinforce(c: Dictionary, ids: Array) -> void:\n \tvar now := Galaxy.time\n \tif ids.is_empty():\n \t\tif float(c.get(\"abandoned\", -1.0)) < 0.0:\n-\t\t\tc[\"abandoned\"] = now\n-\t\t\tc[\"hoard\"] = int(c[\"wealth\"])   # (left where it lay: PirateDirector drops it for whoever comes)\n-\t\t\tc[\"wealth\"] = 0\n+\t\t\tc[\"abandoned\"] = now   # (no hoard: each one's drachmas were on him where he fell)\n \t\t\tc[\"lord\"] = \"\"\n \t\t\t_activity(c, -0.05)\n \t\t\t_news(c, \"The pirate camp on %s is wiped out and abandoned\" % _where(c))",
+      "added": 3,
+      "removed": 5,
+      "title": "static func _rivalries",
+      "note": "+3 -5 lines."
+     },
+     {
+      "diff": "@@ -168,13 +191,14 @@ static func _reinforce\n \tif gap <= 0:\n \t\treturn\n \tc[\"next_recruit\"] = now + RECRUIT_EVERY\n-\tvar n := mini(mini(gap, SHIP_LOAD), int(c[\"wealth\"]) / RECRUIT_COST)\n+\tvar n := mini(mini(gap, SHIP_LOAD), purse_of(ids) / RECRUIT_COST)\n \tif n <= 0:\n \t\treturn   # (too poor to pay anyone: thin it stays)\n-\tc[\"wealth\"] = int(c[\"wealth\"]) - n * RECRUIT_COST\n+\t_pay(ids, n * RECRUIT_COST)\n \tvar r := RandomNumberGenerator.new()\n \tr.seed = hash([c[\"key\"], c[\"raids\"], c[\"lost\"], ids.size(), int(now)])\n \tvar lord := People.person(str(c[\"lord\"]))\n+\tload(STASH).bring(c, n, r)   # (they bring the camp's crates a share of loot)\n \tfor i in n:\n \t\tvar p := _recruit(c, RAIDER, r, r.randf_range(19.0, 40.0))\n \t\tp[\"arriving\"] = now",
+      "added": 3,
+      "removed": 2,
+      "title": "static func _reinforce",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -196,6 +220,7 @@ static func storm_recruits\n \tc[\"size\"] = clampi(maxi(int(c[\"size\"]), ids.size() + k), SIZE_MIN, SIZE_MAX)\n \tvar r := RandomNumberGenerator.new()\n \tr.seed = hash([key, \"storm\", int(Galaxy.time)])\n+\tload(STASH).bring(c, k, r)\n \tvar out: Array = []\n \tfor i in k:\n \t\tvar p := _recruit(c, RAIDER, r, r.randf_range(19.0, 40.0))",
+      "added": 1,
+      "removed": 0,
+      "title": "static func storm_recruits",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -209,10 +234,10 @@ static func _resettle\n static func _resettle(c: Dictionary, r: RandomNumberGenerator) -> void:\n \tc[\"abandoned\"] = -1.0\n \tc.erase(\"claimed\")   # (the old crew's ships salvaged: the new crew's own come down - PirateDirector._ships_heal)\n-\tc[\"wealth\"] = 250 + r.randi_range(0, 200)\n \tc[\"size\"] = SIZE_MIN + 1\n \tc[\"next_recruit\"] = Galaxy.time + RECRUIT_EVERY\n \tc[\"fight_t\"] = -999.0\n+\tload(STASH).fresh(c, r)   # (the new crew's own loot in the crates)\n \tfor i in int(c[\"size\"]):\n \t\tvar rank := LORD if i == 0 else (CAPTAIN if i <= 1 else RAIDER)\n \t\tvar p := _recruit(c, rank, r, r.randf_range(22.0, 50.0))",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _resettle",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -289,12 +314,10 @@ static func fell\n \t\treturn\n \tc[\"lost\"] = int(c[\"lost\"]) + 1\n \tc[\"fight_t\"] = Galaxy.time\n-\tc[\"wealth\"] = maxi(0, int(c[\"wealth\"]) - 40)\n \tvar rk := str(p.get(\"rank\", RAIDER))\n \t_news(c, \"%s of the Sea Peoples is dead: %s\" % [title_of(p), why.to_lower()] if rk != RAIDER else \"A raider of the Sea Peoples, %s %s, is dead\" % [p[\"n\"], p[\"f\"]])\n \t_activity(c, -0.01)\n \tif rk == LORD:\n-\t\tc[\"wealth\"] = int(c[\"wealth\"]) / 2   # (the lord's death shakes the camp: half its hoard goes with the quarrel)\n \t\tc[\"lord\"] = \"\"\n \t\t_promote(c)\n \t\t_news(c, \"The camp on %s is shaken: its lord is dead\" % (str(c.get(\"world\", \"\")) if str(c.get(\"world\", \"\")) != \"\" else \"the world\"))",
+      "added": 0,
+      "removed": 2,
+      "title": "static func fell",
+      "note": "+0 -2 lines."
+     },
+     {
+      "diff": "@@ -358,9 +381,9 @@ static func kill_credit\n \tp[\"kills\"] = int(p[\"kills\"]) + 1\n \tp[\"bounty\"] = int(p[\"bounty\"]) + BOUNTY_PER_KILL\n \tPeople._log(p, \"Killed %s\" % who)\n+\tp[\"money\"] = int(p[\"money\"]) + 60   # (what the dead carried: his now)\n \tvar c: Dictionary = camps().get(str(p[\"home\"]), {})\n \tif not c.is_empty():\n-\t\tc[\"wealth\"] = int(c[\"wealth\"]) + 60\n \t\t_grow(c)\n \t\t_activity(c, 0.005)\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func kill_credit",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -374,10 +397,11 @@ static func _activity\n \n \n static func _grow(c: Dictionary) -> void:\n-\tif int(c[\"wealth\"]) > 400 + 250 * (int(c[\"size\"]) - 5) and int(c[\"size\"]) < SIZE_MAX:\n+\tvar w := purse_of(members(str(c[\"key\"])))   # (its people's drachmas between them)\n+\tif w > 400 + 250 * (int(c[\"size\"]) - 5) and int(c[\"size\"]) < SIZE_MAX:\n \t\tc[\"size\"] = int(c[\"size\"]) + 1\n \t\t_news(c, \"The pirate camp on %s grows\" % (str(c.get(\"world\", \"\")) if str(c.get(\"world\", \"\")) != \"\" else \"the world\"))\n-\telif int(c[\"wealth\"]) < 80 * (int(c[\"size\"]) - 4) and int(c[\"size\"]) > SIZE_MIN:\n+\telif w < 80 * (int(c[\"size\"]) - 4) and int(c[\"size\"]) > SIZE_MIN:\n \t\tc[\"size\"] = int(c[\"size\"]) - 1\n \n ",
+      "added": 3,
+      "removed": 2,
+      "title": "static func _activity",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -389,7 +413,7 @@ # --- Raids by the numbers \n # --- Raids by the numbers (a band far from anyone's eyes) -----------------------------------\n \n ## A band of 3-6 of the camp's raiders (the lord stays) falls on someone out of your sight: by the odds - the band's strength\n-## (its kills, the camp's wealth) against a target's - the loot, the dead, the logs, the system's activity. Returns\n+## (its kills) against a target's - the loot, the dead, the logs, the system's activity. Returns\n ## {\"won\": bool, \"dead\": [ids], \"loot\": int, \"band\": [ids]}; {} when the camp has no band to send.\n static func abstract_raid(key: String, r: RandomNumberGenerator, band: Array = []) -> Dictionary:\n \tvar c: Dictionary = camps().get(key, {})",
+      "added": 1,
+      "removed": 1,
+      "title": "# --- Raids by the numbers",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -414,7 +438,6 @@ static func abstract_raid\n \tif won:\n \t\tvar loot := r.randi_range(80, 320)\n \t\tout[\"loot\"] = loot\n-\t\tc[\"wealth\"] = int(c[\"wealth\"]) + loot\n \t\tvar lead: Dictionary = People.persons[band[0]]\n \t\tfor id in band:\n \t\t\tvar p: Dictionary = People.persons[id]",
+      "added": 0,
+      "removed": 1,
+      "title": "static func abstract_raid",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -427,9 +450,9 @@ static func abstract_raid\n \t\t_grow(c)\n \t\t_news(c, \"Sea Peoples raiders fell on %s on %s\" % [target, where])\n \telse:\n-\t\tc[\"wealth\"] = maxi(0, int(c[\"wealth\"]) - r.randi_range(30, 120))\n \t\tfor id in band:\n \t\t\tvar p: Dictionary = People.persons[id]\n+\t\t\tp[\"money\"] = maxi(0, int(p[\"money\"]) - r.randi_range(10, 40))   # (driven off: what they spent and lost)\n \t\t\tif r.randf() < 0.35:\n \t\t\t\t(out[\"dead\"] as Array).append(id)\n \t\t\telse:",
+      "added": 1,
+      "removed": 1,
+      "title": "static func abstract_raid",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -446,11 +469,15 @@ static func add_loot\n \tvar c: Dictionary = camps().get(key, {})\n \tif c.is_empty():\n \t\treturn\n-\tc[\"wealth\"] = int(c[\"wealth\"]) + credits\n \tc[\"raids\"] = int(c[\"raids\"]) + 1\n \tvar lead: Dictionary = People.person(lead_id)\n+\tvar rest := credits\n \tif not lead.is_empty() and lead[\"alive\"]:\n \t\tlead[\"money\"] = int(lead[\"money\"]) + credits / 4\n+\t\trest -= credits / 4\n+\tvar ids := members(key)   # (the rest shared out among the camp: in their purses)\n+\tfor id in ids:\n+\t\tPeople.persons[id][\"money\"] = int(People.persons[id][\"money\"]) + rest / ids.size()\n \t\tPeople._log(lead, \"Led a raid on %s: %d dr of loot\" % [what, credits])\n \t_activity(c, 0.01)\n \t_grow(c)",
+      "added": 5,
+      "removed": 1,
+      "title": "static func add_loot",
+      "note": "+5 -1 lines."
+     },
+     {
+      "diff": "@@ -475,7 +502,7 @@ static func tick_world\n \t\tr.seed = hash([key, int(Galaxy.time)])\n \t\tif r.randf() < 0.6:\n \t\t\tabstract_raid(str(key), r)\n-\t\tfolk(str(key))   # (the gaps filled, as far as the time, the wealth and the quiet allow)\n+\t\tfolk(str(key))   # (the gaps filled, as far as the time, their purses and the quiet allow)\n \t\tEngine.remove_meta(\"pe_idx_on\")\n \t\tEngine.remove_meta(\"pe_idx\")\n \t\treturn   # (one camp a call: the others' turns come on the next frames, never all in one)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func tick_world",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 50,
+    "removed": 23
+   },
+   {
+    "path": "scripts/sim/player_data.gd",
+    "kind": "modified",
+    "explanation": "Changed: Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -250,7 +250,8 @@ func get_save_data\n \t\t\"toolbar\": toolbar, \"toolbar_foot\": toolbar_foot, \"layout_hold\": layout_hold, \"layout_carried\": layout_carried, \"loadout\": loadout,\n \t\t\"fuel\": fuel, \"stamina\": stamina, \"skills\": skills, \"upgrades\": upgrades, \"industry\": industry,\n \t\t\"recipes\": get_meta(\"recipes\") if has_meta(\"recipes\") else {\"made\": {}},   # (the recipes made - recipes.gd: a meta, so a running game takes it live)\n-\t\t\"fishing\": get_meta(\"fishing\") if has_meta(\"fishing\") else {\"log\": {}, \"xp\": 0}}   # (the fishing log and experience - fish.gd: a meta too)\n+\t\t\"fishing\": get_meta(\"fishing\") if has_meta(\"fishing\") else {\"log\": {}, \"xp\": 0},   # (the fishing log and experience - fish.gd: a meta too)\n+\t\t\"ammo\": get_meta(\"ammo\") if has_meta(\"ammo\") else {\"mags\": {}}}   # (the rounds in your guns' magazines - ammo.gd: a meta)   # (the fishing log and experience - fish.gd: a meta too)\n \n \n func load_save_data(data: Dictionary) -> void:",
+      "added": 2,
+      "removed": 1,
+      "title": "func get_save_data",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -259,7 +260,11 @@ func load_save_data\n \tstamina = Stamina.of(data)\n \tskills = Skills.clean(data.get(\"skills\"))\n \tset_meta(\"recipes\", load(\"res://scripts/sim/recipes.gd\").clean(data.get(\"recipes\")))   # (an older save: none made)\n-\tset_meta(\"fishing\", load(\"res://scripts/sim/fish.gd\").clean(data.get(\"fishing\")))   # (an older save: nothing caught yet)\n+\tset_meta(\"fishing\", load(\"res://scripts/sim/fish.gd\").clean(data.get(\"fishing\")))\n+\tif data.get(\"ammo\") is Dictionary and (data[\"ammo\"] as Dictionary).get(\"mags\") is Dictionary:   # (an older save: none - a start of magazines given)\n+\t\tset_meta(\"ammo\", (data[\"ammo\"] as Dictionary).duplicate(true))\n+\telif has_meta(\"ammo\"):\n+\t\tremove_meta(\"ammo\")   # (an older save: nothing caught yet)\n \t# (an older save's \"condition\" - the parts' faults of the repair system that's gone - isn't read)\n \tindustry = {}\n \tvar ind = data.get(\"industry\", {})",
+      "added": 5,
+      "removed": 1,
+      "title": "func load_save_data",
+      "note": "+5 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 2
+   },
+   {
+    "path": "scripts/ui/main_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Smooth aim through a scope.",
+    "hunks": [
+     {
+      "diff": "@@ -1077,7 +1077,7 @@ ## group show in red.\n \n \n ## The Controls page's make-up: a page made before it (its groups side by side, every row built) is made again.\n-const CONTROLS_V := 2\n+const CONTROLS_V := 3\n ## The groups shown open at first (the game's own); the rest - Talos's tools, Patch Notes... - folded.\n const CONTROLS_OPEN := [\"Menus\", \"Ship and on foot\", \"On foot\", \"Game\", \"Mouse\", \"Toolbar\", \"Everywhere\", \"Maps\"]\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## group show in red.",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1109,6 +1109,7 @@ func _build_controls\n \tall.pressed.connect(func(): Keybinds.reset(); _sync_controls())\n \ttop.add_child(all)\n \tbox.add_child(top)\n+\tbox.add_child(_mouse_rows())\n \t# The filter: the actions whose name, group or key has the words typed (their groups opened).\n \tvar fr := VBoxContainer.new()\n \tfr.name = \"ControlsFilter\"",
+      "added": 1,
+      "removed": 0,
+      "title": "func _build_controls",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1173,6 +1174,63 @@ func _build_controls\n \t_show_controls_groups()\n \t_sync_controls()\n \treturn box\n+\n+\n+## The mouse on foot (Settings.MOUSE): speed, acceleration and smoothing for the normal view and for a scope, and the\n+## vertical inverted - a slider each (a switch for the last), its value and a reset; applied at once.\n+func _mouse_rows() -> VBoxContainer:\n+\tvar mb := VBoxContainer.new()\n+\tmb.name = \"MouseLook\"\n+\tmb.add_theme_constant_override(\"separation\", 4)\n+\tvar head := UI.label(\"MOUSE (on foot)\", 18, NeonTheme.HEAD)\n+\tmb.add_child(head)\n+\tfor id in Settings.MOUSE:\n+\t\tvar spec: Array = Settings.MOUSE[id]\n+\t\tvar r := HBoxContainer.new()\n+\t\tr.add_theme_constant_override(\"separation\", 12)\n+\t\tvar lb := UI.label(str(spec[0]), 18)\n+\t\tlb.custom_minimum_size = Vector2(220, 0)\n+\t\tlb.tooltip_text = str(spec[5])\n+\t\tlb.mouse_filter = Control.MOUSE_FILTER_PASS\n+\t\tr.add_child(lb)\n+\t\tif float(spec[4]) <= 0.0:   # (a switch)\n+\t\t\tvar cb := CheckBox.new()\n+\t\t\tcb.button_pressed = Settings.mouse(id) > 0.5\n+\t\t\tcb.tooltip_text = str(spec[5])\n+\t\t\tcb.toggled.connect(func(on: bool): Settings.set_mouse(id, 1.0 if on else 0.0))\n+\t\t\tr.add_child(cb)\n+\t\t\tmb.add_child(r)\n+\t\t\tcontinue\n+\t\tvar sl := HSlider.new()\n+\t\tsl.min_value = float(spec[2]) * 100.0\n+\t\tsl.max_value = float(spec[3]) * 100.0\n+\t\tsl.step = float(spec[4]) * 100.0\n+\t\tsl.custom_minimum_size = Vector2(240, 28)\n+\t\tsl.size_flags_horizontal = Control.SIZE_EXPAND_FILL\n+\t\tsl.size_flags_vertical = Control.SIZE_SHRINK_CENTER\n+\t\tsl.tooltip_text = str(spec[5])\n+\t\tr.add_child(sl)\n+\t\tvar val := UI.label(\"\", 18)\n+\t\tval.custom_minimum_size = Vector2(70, 0)\n+\t\tval.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT\n+\t\tr.add_child(val)\n+\t\tvar rs := Button.new()\n+\t\trs.icon = UI.reset_icon()\n+\t\trs.tooltip_text = \"Reset to default (%d%%)\" % roundi(float(spec[1]) * 100.0)\n+\t\trs.custom_minimum_size = Vector2(40, 32)\n+\t\trs.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER\n+\t\trs.focus_mode = Control.FOCUS_NONE\n+\t\trs.pressed.connect(func(): sl.value = float(spec[1]) * 100.0)\n+\t\tr.add_child(rs)\n+\t\tsl.value = Settings.mouse(id) * 100.0\n+\t\tval.text = \"%d%%\" % roundi(sl.value)\n+\t\trs.disabled = is_equal_approx(sl.value, float(spec[1]) * 100.0)\n+\t\tsl.value_changed.connect(func(v: float):\n+\t\t\tval.text = \"%d%%\" % roundi(v)\n+\t\t\trs.disabled = is_equal_approx(v, float(spec[1]) * 100.0)\n+\t\t\tSettings.set_mouse(id, v / 100.0))\n+\t\tmb.add_child(r)\n+\treturn mb\n \n \n ## The page itself (none yet: null - a meta: the menu lives through a hot reload).",
+      "added": 57,
+      "removed": 0,
+      "title": "func _build_controls",
+      "note": "+57 -0 lines."
+     }
+    ],
+    "added": 59,
+    "removed": 1
+   },
+   {
+    "path": "scripts/ui/toolbar.gd",
+    "kind": "modified",
+    "explanation": "Changed: The toolbar's weapon slots; the automaton's rifle has its scope.",
+    "hunks": [
+     {
+      "diff": "@@ -54,7 +54,7 @@ func _signature\n func _signature() -> String:\n \tif ship == null or data == null:\n \t\treturn \"\"\n-\tvar parts := PackedStringArray([str(_hover), str(foot)])\n+\tvar parts := PackedStringArray([str(_hover), str(foot), str(data.loadout.get(\"weapon\", \"\")) if data.get(\"loadout\") is Dictionary else \"\"])\n \tfor i in Inventory.TOOLBAR_SLOTS:\n \t\tvar slot := slot_at(i)\n \t\tif slot.is_empty():",
+      "added": 1,
+      "removed": 1,
+      "title": "func _signature",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -240,11 +240,12 @@ func _draw\n \n \t\t# Icon (the baked texture when there is one: a draw call).\n \t\tvar usable := owned and _has_supply(slot)\n-\t\tvar tex := Items.icon_texture(id, not usable)\n+\t\tvar pic := _picture(id)\n+\t\tvar tex := Items.icon_texture(pic, not usable)\n \t\tif tex:\n \t\t\tdraw_texture_rect(tex, r.grow(-16), false)\n \t\telse:\n-\t\t\tItems.draw_icon(self, id, r.grow(-16), not usable)\n+\t\t\tItems.draw_icon(self, pic, r.grow(-16), not usable)\n \n \t\t# Cooldown overlay (systems): dark curtain shrinking upward + seconds.\n \t\tif slot[\"type\"] == \"system\":",
+      "added": 3,
+      "removed": 2,
+      "title": "func _draw",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -298,10 +299,22 @@ func _lit\n \t\t\"weapon\":\n \t\t\treturn _owned(slot) and not data.weapons_off.has(slot[\"id\"])\n \t\t\"gear\", \"ship_gear\":\n-\t\t\treturn Inventory.toolbar_equipped(data, slot[\"id\"], foot)\n-\t\t\"tool\":   # (the tool in the automaton's hands)\n-\t\t\treturn foot and ToolbarUse.held(_cosmos()) == slot[\"id\"]\n+\t\t\tvar on := Inventory.toolbar_equipped(data, slot[\"id\"], foot)\n+\t\t\tif on and foot and Gear.slot_of(str(slot[\"id\"])) == \"weapon\":   # (the weapon worn: lit while it's in hand - one lit slot)\n+\t\t\t\treturn ToolbarUse.held(_cosmos()) == Inventory.TOOL_RIFLE\n+\t\t\treturn on\n+\t\t\"tool\":   # (the tool in the automaton's hands; the weapon out: lit here only if the worn weapon has no slot of its own)\n+\t\t\tif not foot or ToolbarUse.held(_cosmos()) != slot[\"id\"]:\n+\t\t\t\treturn false\n+\t\t\treturn slot[\"id\"] != Inventory.TOOL_RIFLE or not bar().has(str(data.loadout.get(\"weapon\", \"\")))\n \treturn false\n+\n+\n+## The picture a slot shows: the weapon out (\"tool:rifle\") as the weapon worn - what you'll fire; the rest their own.\n+func _picture(id: String) -> String:\n+\tif id == Inventory.TOOL_RIFLE and foot and data.get(\"loadout\") is Dictionary and str(data.loadout.get(\"weapon\", \"\")) != \"\":\n+\t\treturn str(data.loadout[\"weapon\"])\n+\treturn id\n \n \n ## Bought: a weapon kind fitted, a system installed (the rest: always).",
+      "added": 15,
+      "removed": 3,
+      "title": "func _lit",
+      "note": "+15 -3 lines."
+     }
+    ],
+    "added": 19,
+    "removed": 6
+   },
+   {
+    "path": "scripts/ui/toolbar_use.gd",
+    "kind": "modified",
+    "explanation": "Changed: The toolbar's weapon slots; the automaton's rifle has its scope; Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -106,6 +106,7 @@ static func _gear\n \tif data.loadout.values().has(id):\n \t\tif Gear.slot_of(id) == \"weapon\":\n \t\t\t_rifle_out(cosmos)\n+\t\t\t_held = Inventory.TOOL_RIFLE   # (its slot picked: the weapon in hand - not the beam or the scanner)\n \t\treturn Gear.title(id)\n \tvar slot := Gear.slot_for(data.loadout, id)\n \tvar from_carried := int(data.carried.get(id, 0)) > 0",
+      "added": 1,
+      "removed": 0,
+      "title": "static func _gear",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -117,6 +118,7 @@ static func _gear\n \t\treturn \"No room to take off the %s\" % Gear.title(str(data.loadout.get(slot, \"\")))\n \tif slot == \"weapon\":\n \t\t_rifle_out(cosmos)\n+\t\t_held = Inventory.TOOL_RIFLE\n \tdata.changed.emit()\n \treturn \"Equipped %s\" % Gear.title(id)\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "static func _gear",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -134,10 +136,13 @@ static func _foot_supply\n \t\t\treturn \"Stamina full\"\n \t\tdata.stamina = minf(Stamina.MAX, data.stamina + food)\n \telse:\n-\t\tvar heal := 60.0\n+\t\tvar MD: GDScript = load(\"res://scripts/world/life/npc_medic.gd\")\n+\t\tvar heal: float = MD.MEDKIT_HEAL if id == \"field_medkit\" else 60.0\n \t\tif w == null or float(w.hp) >= float(w.max_hp()) - 0.5:\n \t\t\treturn \"Health full\"\n \t\tw.hp = minf(float(w.max_hp()), float(w.hp) + heal)\n+\t\tif id == \"field_medkit\":   # (then 25 a second for 4 s)\n+\t\t\tMD.mend_over(w, MD.MEDKIT_HOT, MD.MEDKIT_SECS)\n \tInventory.take(inv, id, 1)\n \tdata.changed.emit()\n \treturn \"%s used\" % name",
+      "added": 4,
+      "removed": 1,
+      "title": "static func _foot_supply",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/bounty.gd",
+    "kind": "modified",
+    "explanation": "Changed: Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -345,6 +345,9 @@ func _posse\n \tnpc.name = \"Posse\"\n \tnpc.set_meta(\"posse\", side)\n \tnpc.label = \"%s bounty hunter\" % str(Galaxy.EMPIRES.get(side, {}).get(\"short\", \"Empire\"))\n+\tif i % 3 == 2:   # (a posse has its medic: npc_medic)\n+\t\tnpc.set_meta(\"medic\", true)\n+\t\tnpc.label += \" (medic)\"\n \tc.world.add_child(npc)\n \tnpc.global_position = pl.to_global(npc.camp)\n \t(c.get(\"npcs\") as Array).append(npc)",
+      "added": 3,
+      "removed": 0,
+      "title": "func _posse",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/camp_stash.gd",
+    "kind": "new",
+    "explanation": "New: Drachmas on the pirates and in the camp's crates, not a camp purse.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,113 @@ \n+extends RefCounted\n+## A pirate camp's stash: its crates hold its loot - drachmas, rifle charges, salvage, trade goods (the camp record's\n+## \"stash\": item id -> how many, \"credits\" the drachmas). Stand at one of the camp's crates and click: the stash comes out\n+## of it as loot (CosmosLoot) and the stash is empty. Reinforcements refill it slowly - each recruit brings a share\n+## (PirateEmpire calls bring()); a camp settled again starts with a fresh one. The user, 2026-12-17: \"the camp has loot\n+## crates with loot inside that can be looted including dracmas, that loot is slowly replenished by reinforcements\".\n+## No class_name: loaded by path (live code). Called from Cosmos.terminal_here / use_terminal (cw_life.gd).\n+\n+const REACH := 2.4                 # m from a crate's middle (flat, camp-local): within reach\n+const START_CREDITS := [150, 400]  # a camp's first stash's drachmas (also a camp settled again)\n+const PER_RECRUIT := [25, 70]      # drachmas each recruit brings\n+const CAP_CREDITS := 900           # a stash holds at most this many drachmas...\n+const CAP_ITEMS := 14              # ...and this many things\n+const GOODS := [\"scrap_electronics\", \"capacitors\", \"targeting_scopes\", \"iron_ore\", \"copper_ore\", \"wine\", \"olive_oil\", \"figs\"]\n+const PE := \"res://scripts/sim/pirate_empire.gd\"\n+\n+\n+## The stash of camp record `c` (made the first time: a starting stash from the camp's key).\n+static func of(c: Dictionary) -> Dictionary:\n+\tif not c.has(\"stash\"):\n+\t\tvar r := RandomNumberGenerator.new()\n+\t\tr.seed = hash([str(c.get(\"key\", \"\")), \"stash\"])\n+\t\tc[\"stash\"] = {}\n+\t\t_fill(c[\"stash\"], r, r.randi_range(START_CREDITS[0], START_CREDITS[1]), 3 + r.randi_range(0, 3))\n+\treturn c[\"stash\"]\n+\n+\n+## Reinforcements in (`n` recruits): the stash refilled by their share, up to its caps.\n+static func bring(c: Dictionary, n: int, r: RandomNumberGenerator) -> void:\n+\tvar st := of(c)\n+\tfor i in n:\n+\t\t_fill(st, r, r.randi_range(PER_RECRUIT[0], PER_RECRUIT[1]), 1 if r.randf() < 0.7 else 0)\n+\n+\n+## A camp settled again: a fresh stash.\n+static func fresh(c: Dictionary, r: RandomNumberGenerator) -> void:\n+\tc[\"stash\"] = {}\n+\t_fill(c[\"stash\"], r, r.randi_range(START_CREDITS[0], START_CREDITS[1]), 3 + r.randi_range(0, 3))\n+\n+\n+static func _fill(st: Dictionary, r: RandomNumberGenerator, credits: int, things: int) -> void:\n+\tst[\"credits\"] = mini(CAP_CREDITS, int(st.get(\"credits\", 0)) + credits)\n+\tfor k in things:\n+\t\tvar n := 0\n+\t\tfor id in st:\n+\t\t\tif id != \"credits\":\n+\t\t\t\tn += int(st[id])\n+\t\tif n >= CAP_ITEMS:\n+\t\t\treturn\n+\t\tvar id: String = \"rifle_charges\" if r.randf() < 0.4 else GOODS[r.randi() % GOODS.size()]\n+\t\tif Items.exists(id):\n+\t\t\tst[id] = int(st.get(id, 0)) + (r.randi_range(1, 3) if id == \"rifle_charges\" else 1)\n+\n+\n+## The camp crate in your reach: [camp node, camp record, crate's camp-local point] - or [].\n+static func _crate_near(cosmos: Node) -> Array:\n+\tvar w = cosmos.get(\"walker\")\n+\tif w == null or not is_instance_valid(w) or w.get(\"deck\") != null or w.get(\"planet\") == null:\n+\t\treturn []\n+\tvar pl: Node = w.get(\"planet\")\n+\tfor cn in cosmos.get_tree().get_nodes_in_group(\"pirate_camp\"):\n+\t\tif not is_instance_valid(cn) or cn.get_parent() != pl:\n+\t\t\tcontinue\n+\t\tvar lay: Dictionary = cn.get_meta(\"layout\", {})\n+\t\tvar lp: Vector3 = (cn as Node3D).to_local((w as Node3D).global_position)\n+\t\tif Vector2(lp.x, lp.z).length() > float(lay.get(\"radius\", 60.0)) + 4.0 or absf(lp.y) > 8.0:\n+\t\t\tcontinue\n+\t\tfor o: Dictionary in lay.get(\"props\", []):\n+\t\t\tif str(o.get(\"kind\", \"\")) != \"crate\":\n+\t\t\t\tcontinue\n+\t\t\tvar p: Vector3 = o[\"pos\"]\n+\t\t\tif Vector2(lp.x - p.x, lp.z - p.z).length() < REACH:\n+\t\t\t\tvar key := str(cn.get_meta(\"camp_key\", \"\"))\n+\t\t\t\tvar c: Dictionary = (load(PE) as GDScript).camps().get(key, {})\n+\t\t\t\tif c.is_empty():\n+\t\t\t\t\treturn []\n+\t\t\t\treturn [cn, c, Vector3(p.x, lp.y, p.z)]\n+\treturn []\n+\n+\n+## Cosmos.terminal_here's: a camp crate in reach - \"Open the crate\" (or that it's empty).\n+static func prompt(cosmos: Node) -> Array:\n+\tvar cr := _crate_near(cosmos)\n+\tif cr.is_empty():\n+\t\treturn []\n+\tvar st := of(cr[1])\n+\tvar any := false\n+\tfor id in st:\n+\t\tif int(st[id]) > 0:\n+\t\t\tany = true\n+\treturn [\"Open the pirates' crate\", \"stash\"] if any else [\"The crate is empty\", \"stash_empty\"]\n+\n+\n+## Cosmos.use_terminal's: the crate opened - its stash out as loot beside it, the stash emptied.\n+static func open(cosmos: Node, id: String) -> void:\n+\tif id != \"stash\":\n+\t\treturn\n+\tvar cr := _crate_near(cosmos)\n+\tif cr.is_empty():\n+\t\treturn\n+\tvar st := of(cr[1])\n+\tvar out := {}\n+\tfor k in st:\n+\t\tif int(st[k]) > 0:\n+\t\t\tout[k] = int(st[k])\n+\tif out.is_empty():\n+\t\treturn\n+\tcr[1][\"stash\"] = {}\n+\tvar cn: Node3D = cr[0]\n+\tvar pl: CosmosPlanet = cn.get_parent()\n+\tvar at: Vector3 = cn.to_global(cr[2])\n+\tvar up := pl.dir_world(pl.to_local(at).normalized()) if pl.has_method(\"dir_world\") else cn.global_basis.y\n+\tCosmosLoot.of(cosmos).drop(pl, at + up * 0.9, up, \"the pirates' crate\", out, CosmosLoot.LAST, 1.0, pl)",
+      "added": 113,
+      "removed": 0,
+      "title": "Lines 1,113",
+      "note": "+113 -0 lines."
+     }
+    ],
+    "added": 113,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/cosmos_loot.gd",
+    "kind": "modified",
+    "explanation": "Changed: Drachmas on the pirates and in the camp's crates, not a camp purse; Personal shields, medkits and medics; Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -517,6 +517,12 @@ static func contents_for\n \tif carried is Dictionary:\n \t\tfor id in carried:\n \t\t\tadd.call(str(id), int(carried[id]))\n+\tvar am: Dictionary = load(\"res://scripts/sim/ammo.gd\").npc_loot(body)   # (the rounds it didn't fire)\n+\tfor id in am:\n+\t\tadd.call(str(id), int(am[id]))\n+\tif int(body.get_meta(\"medkits\", 0)) > 0:   # (the medkits it didn't use - npc_medic)\n+\t\tadd.call(\"field_medkit\", int(body.get_meta(\"medkits\")))\n+\t\tbody.set_meta(\"medkits\", 0)\n \tvar stolen = body.get_meta(\"stolen\", {})   # (what it took off you when you fell - yours again, with its own loot)\n \tif stolen is Dictionary and not (stolen as Dictionary).is_empty():\n \t\tfor id in stolen:",
+      "added": 6,
+      "removed": 0,
+      "title": "static func contents_for",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -556,9 +562,21 @@ static func contents_for\n \t\t\t\tpieces.append(str(kit[\"weapon\"]))\n \t\t\tif not pieces.is_empty():\n \t\t\t\tadd.call(str(pieces[rng.randi() % pieces.size()]), 1)\n+\t\t# (their own drachmas: someone of People carries their purse - a pirate all of it, anyone else a part of their\n+\t\t# savings; the nameless their role's handful below. The user: \"each npc carries a certain amount of dracmas\")\n+\t\tvar pid := str(body.get_meta(\"person\", \"\"))\n+\t\tvar purse := -1\n+\t\tif pid != \"\" and Engine.get_main_loop().root.has_node(\"People\"):\n+\t\t\tvar p: Dictionary = People.person(pid)\n+\t\t\tif not p.is_empty() and p.has(\"money\"):\n+\t\t\t\tvar m := maxi(0, int(p[\"money\"]))\n+\t\t\t\tpurse = m if role in [\"pirate\", \"raider\"] else mini(m, maxi(5, roundi(m * rng.randf_range(0.1, 0.3))))\n+\t\t\t\tp[\"money\"] = m - purse   # (taken off the body: not theirs to drop twice)\n+\t\t\t\tadd.call(\"credits\", purse)\n \t\tmatch role:\n \t\t\t\"pirate\", \"raider\":\n-\t\t\t\tadd.call(\"credits\", rng.randi_range(20, 120))\n+\t\t\t\tif purse < 0:\n+\t\t\t\t\tadd.call(\"credits\", rng.randi_range(20, 120))\n \t\t\t\tadd.call(\"rifle_charges\", rng.randi_range(1, 3))\n \t\t\t\tif rng.randf() < 0.5:\n \t\t\t\t\tadd.call([\"scrap_electronics\", \"targeting_scopes\", \"capacitors\"][rng.randi() % 3], 1)",
+      "added": 13,
+      "removed": 1,
+      "title": "static func contents_for",
+      "note": "+13 -1 lines."
+     },
+     {
+      "diff": "@@ -584,7 +602,8 @@ static func contents_for\n \t\t\t\t\tif rng.randf() < 0.5:\n \t\t\t\t\t\tadd.call(\"relic_shards\", 1)\n \t\t\t\"guard\":\n-\t\t\t\tadd.call(\"credits\", rng.randi_range(10, 60))\n+\t\t\t\tif purse < 0:\n+\t\t\t\t\tadd.call(\"credits\", rng.randi_range(10, 60))\n \t\t\t\tif weapon == \"rifle\":\n \t\t\t\t\tadd.call(\"rifle_charges\", rng.randi_range(1, 2))\n \t\t\t\telif weapon == \"bow\":",
+      "added": 2,
+      "removed": 1,
+      "title": "static func contents_for",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -592,19 +611,23 @@ static func contents_for\n \t\t\t\tif rng.randf() < 0.15:\n \t\t\t\t\tadd.call(\"bronze_shields\", 1)\n \t\t\t\"trader\":\n-\t\t\t\tadd.call(\"credits\", rng.randi_range(40, 160))\n+\t\t\t\tif purse < 0:\n+\t\t\t\t\tadd.call(\"credits\", rng.randi_range(40, 160))\n \t\t\t\"courier\":\n-\t\t\t\tadd.call(\"credits\", rng.randi_range(20, 80))\n+\t\t\t\tif purse < 0:\n+\t\t\t\t\tadd.call(\"credits\", rng.randi_range(20, 80))\n \t\t\t\tadd.call(\"papyrus\", 1)\n \t\t\t\tif rng.randf() < 0.3:\n \t\t\t\t\tadd.call(\"star_maps\", 1)\n \t\t\t\"pilgrim\":\n-\t\t\t\tadd.call(\"credits\", rng.randi_range(5, 30))\n+\t\t\t\tif purse < 0:\n+\t\t\t\t\tadd.call(\"credits\", rng.randi_range(5, 30))\n \t\t\t\tadd.call(\"incense\", rng.randi_range(1, 2))\n \t\t\t\tif rng.randf() < 0.25:\n \t\t\t\t\tadd.call(\"statuettes\", 1)\n \t\t\t_:\n-\t\t\t\tadd.call(\"credits\", rng.randi_range(15, 90))\n+\t\t\t\tif purse < 0:\n+\t\t\t\t\tadd.call(\"credits\", rng.randi_range(15, 90))\n \t\t\t\tif rng.randf() < 0.4:\n \t\t\t\t\tadd.call([\"wine\", \"olive_oil\", \"figs\", \"honey\"][rng.randi() % 4], 1)\n \tfor id in out.keys():   # (only what the catalogue knows)",
+      "added": 8,
+      "removed": 4,
+      "title": "static func contents_for",
+      "note": "+8 -4 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 6
+   },
+   {
+    "path": "scripts/world/life/cosmos_npc.gd",
+    "kind": "modified",
+    "explanation": "Changed: Personal shields, medkits and medics; Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -311,8 +311,13 @@ func hurt\n func hurt(dmg: float, _from: Vector3) -> void:\n \tif dead or yielded:\n \t\treturn\n+\tvar MD: GDScript = load(\"res://scripts/world/life/npc_medic.gd\")\n+\tMD.ensure(self)   # (a fighter: its personal shield and medkits - npc_medic)\n \tif has_meta(\"armour_soak\"):\n+\t\tvar es0: float = EQUIP_NODE.charge_of(self) if has_meta(\"es_max\") else 0.0\n \t\tdmg = EQUIP_NODE.absorb(self, dmg)   # (its energy shield first, then its armour's share)\n+\t\tif es0 > 0.0:\n+\t\t\tMD.shield_fx(self, EQUIP_NODE.charge_of(self) <= 0.01)\n \thp -= dmg\n \tif role == \"minotaur\" and hp <= max_hp * MINOTAUR_YIELD:   # (beaten to his knees: he yields)\n \t\thp = max_hp * MINOTAUR_YIELD",
+      "added": 5,
+      "removed": 0,
+      "title": "func hurt",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -465,8 +470,9 @@ func _process\n \t\t\taim = aim.normalized() + Vector3(_rng.randfn(0, spread), _rng.randfn(0, spread), _rng.randfn(0, spread))\n \t\t\tvar kw := kit_weapon()   # (its kit's gun: its blow and pace)\n \t\t\t_fire *= clampf(float(kw.get(\"interval\", 0.22)) / 0.22, 0.6, 3.0)\n-\t\t\tCosmosBolt.fire(cosmos, muzzle, aim, \"enemy\", DAMAGE * float(kw.get(\"damage\", 14.0)) / 14.0)\n-\t\t\t_play(\"fire\", true)\n+\t\t\tif load(\"res://scripts/sim/ammo.gd\").npc_shoot(self):   # (a round out of its magazine - none while reloading or dry)\n+\t\t\t\tCosmosBolt.fire(cosmos, muzzle, aim, \"enemy\", DAMAGE * float(kw.get(\"damage\", 14.0)) / 14.0)\n+\t\t\t\t_play(\"fire\", true)\n \t\telif not busy:\n \t\t\t_play(\"gun_walk\" if move.length() > 0.3 else \"gun_idle\")\n \telse:",
+      "added": 3,
+      "removed": 2,
+      "title": "func _process",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -568,7 +574,9 @@ func _citizen\n \t\t\tspeed = gg[1]\n \t\t\tif _clip == \"fire\" and _anim and _anim.is_playing():\n \t\t\t\tmove = Vector3.ZERO   # (the shot: planted)\n-\t\t\tif _fire <= 0.0 and fire_ok:\n+\t\t\tif _fire <= 0.0 and fire_ok and not load(\"res://scripts/sim/ammo.gd\").npc_shoot(self):\n+\t\t\t\t_fire = 0.4   # (reloading, or dry: no round)\n+\t\t\telif _fire <= 0.0 and fire_ok:\n \t\t\t\t_fire = (1.0 if weapon == \"rifle\" else 1.6) * _rng.randf_range(0.85, 1.2) * clampf(float(kw.get(\"interval\", 0.22)) / 0.22, 0.6, 3.0)\n \t\t\t\tvar muzzle := global_position + up() * 1.35 + (town.global_basis * facing) * 0.7\n \t\t\t\tvar aim: Vector3 = _foe.global_position + (_foe.up() if _foe.has_method(\"up\") else Vector3.UP) * 0.8 - muzzle",
+      "added": 3,
+      "removed": 1,
+      "title": "func _citizen",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 11,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/life/cosmos_traveller.gd",
+    "kind": "modified",
+    "explanation": "Changed: Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -223,6 +223,8 @@ func _shoot\n \tvar spread := 0.01 + dist * 0.0005\n \taim = aim.normalized() + Vector3(_rng.randfn(0, spread), _rng.randfn(0, spread), _rng.randfn(0, spread))\n \tvar at_you: bool = cosmos != null and t == cosmos.walker\n+\tif not load(\"res://scripts/sim/ammo.gd\").npc_shoot(self):\n+\t\treturn   # (reloading, or out of rounds)\n \tif friendly and not at_you:\n \t\tvar b := CosmosBolt.fire(cosmos, muzzle, aim, \"player\", GUARD_DAMAGE if weapon == \"rifle\" else 22.0)\n \t\tif b:",
+      "added": 2,
+      "removed": 0,
+      "title": "func _shoot",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/npc_medic.gd",
+    "kind": "new",
+    "explanation": "New: Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,201 @@ \n+extends RefCounted\n+## The fighters' own care (the user, 2026-12-17):\n+## - a personal shield on every armed fighter (pirates, guards, posses): it takes hits before health, flares blue when it\n+##   does, and charges back a few seconds after the last hit (EquipNode's \"es\" metas - the same as an armour's field);\n+## - field medkits (the item \"field_medkit\"): a fighter carries one or two and uses one when badly hurt - 100 health at\n+##   once, then 25 a second for 4 s; those not used are on the body as loot, the same for you (ToolbarUse);\n+## - medics (meta \"medic\"): their healing gun's green beam on one hurt ally at a time, 25 health a second, from up to\n+##   BEAM_REACH m - a medic shoots you only when nobody near needs mending. Several a band (every fourth of a camp).\n+## No class_name: loaded by path (live code). Called by CosmosNpc (hurt), npc_tactics (_think / act) and the director.\n+\n+const SHIELD := 30.0          # a fighter's personal shield (on top of any its armour gives)\n+const SHIELD_REGEN := 10.0    # a second, from 3 s after the last hit (EquipNode.charge_of)\n+const MEDKIT_HEAL := 100.0    # health at once...\n+const MEDKIT_HOT := 25.0      # ...then this a second...\n+const MEDKIT_SECS := 4.0      # ...for this long\n+const MEDKIT_BELOW := 0.4     # (a fighter under this share of its health uses one)\n+const BEAM_RATE := 25.0       # health a second\n+const BEAM_REACH := 22.0      # m\n+const BEAM_HOLD := 12.0       # m: a medic closes in to about this far\n+const MEND_BELOW := 0.95      # (an ally under this share of its health is worth the beam)\n+const FIGHTERS := [\"pirate\", \"raider\", \"guard\", \"posse\"]\n+const BEAM_COL := Color(0.25, 1.0, 0.45)\n+\n+\n+## Its shield and medkits, the first time it's hurt or thinks (a fighter armed before this was: given them now).\n+static func ensure(n: Node) -> void:\n+\tif not Items.ITEMS.has(\"field_medkit\") and Items.BASE_ITEMS.has(\"field_medkit\"):   # (a game running since before the item was: added live)\n+\t\tItems.ITEMS[\"field_medkit\"] = Items.BASE_ITEMS[\"field_medkit\"]\n+\tif n.has_meta(\"care\") or str(n.get(\"weapon\")) == \"\" or not str(n.get(\"role\")) in FIGHTERS:\n+\t\treturn\n+\tn.set_meta(\"care\", true)\n+\tif not n.has_meta(\"es_max\"):\n+\t\tn.set_meta(\"es_max\", SHIELD)\n+\t\tn.set_meta(\"es\", SHIELD)\n+\t\tn.set_meta(\"es_regen\", SHIELD_REGEN)\n+\telif not n.has_meta(\"es_regen\"):\n+\t\tn.set_meta(\"es_regen\", SHIELD_REGEN)\n+\tif not n.has_meta(\"armour_soak\"):\n+\t\tn.set_meta(\"armour_soak\", 0.0)\n+\tif not n.has_meta(\"medkits\"):\n+\t\tn.set_meta(\"medkits\", 1 + (hash(n.get_instance_id()) % 2))\n+\n+\n+## Health back over time: `rate` a second for `secs` (a Tween on the body - nothing kept per frame).\n+static func mend_over(n: Node, rate: float, secs: float) -> void:\n+\tif not is_instance_valid(n) or not n.is_inside_tree():\n+\t\treturn\n+\tvar last := [0.0]\n+\tvar tw := n.create_tween()\n+\ttw.tween_method(func(t: float) -> void:\n+\t\tif not is_instance_valid(n) or n.get(\"dead\") or n.get(\"downed\"):\n+\t\t\treturn\n+\t\tvar mx: float = float(n.call(\"max_hp\")) if n.has_method(\"max_hp\") else float(n.get(\"max_hp\"))\n+\t\tn.set(\"hp\", minf(mx, float(n.get(\"hp\")) + rate * (t - last[0])))\n+\t\tlast[0] = t, 0.0, secs, secs)\n+\n+\n+## A fighter badly hurt with a medkit left: it uses one (true).\n+static func medkit_due(n: Node3D, hp: float, mx: float) -> bool:\n+\treturn int(n.get_meta(\"medkits\", 0)) > 0 and hp < mx * MEDKIT_BELOW and hp > 0.0 and not n.get(\"dead\")\n+\n+\n+static func use_medkit(n: Node3D, st: Dictionary) -> void:\n+\tn.set_meta(\"medkits\", int(n.get_meta(\"medkits\", 0)) - 1)\n+\tn.set(\"hp\", minf(float(n.get(\"max_hp\")), float(n.get(\"hp\")) + MEDKIT_HEAL))\n+\tmend_over(n, MEDKIT_HOT, MEDKIT_SECS)\n+\tst[\"hp_prev\"] = float(n.get(\"hp\"))   # (healed, not hurt)\n+\tst[\"busy_t\"] = 0.6\n+\tif n.has_method(\"_play\"):\n+\t\tn.call(\"_play\", \"heal\" if n.get(\"_anim\") != null and (n.get(\"_anim\") as AnimationPlayer).has_animation(\"heal\") else \"gun_idle\", true)\n+\t_glow(n)\n+\n+\n+## The hurt ally a medic mends: the worst off of its side within BEAM_REACH * 1.5 (null: none).\n+static func patient(n: Node3D) -> Node3D:\n+\tvar c: Node = n.get(\"cosmos\")\n+\tif c == null:\n+\t\treturn null\n+\tvar side := _side(n)\n+\tvar best: Node3D = null\n+\tvar bf := MEND_BELOW\n+\tvar me := n.global_position\n+\tfor x in (c.get(\"npcs\") as Array):\n+\t\tif x == n or not is_instance_valid(x) or x.get(\"dead\") or _side(x) != side or x.get(\"planet\") != n.get(\"planet\"):\n+\t\t\tcontinue\n+\t\tif (x as Node3D).global_position.distance_squared_to(me) > BEAM_REACH * BEAM_REACH * 2.25:\n+\t\t\tcontinue\n+\t\tvar f := float(x.get(\"hp\")) / maxf(float(x.get(\"max_hp\")), 1.0)\n+\t\tif f < bf:\n+\t\t\tbf = f\n+\t\t\tbest = x\n+\treturn best\n+\n+\n+static func _side(x: Node) -> String:\n+\tvar r := str(x.get(\"role\"))\n+\treturn \"pirates\" if r in [\"pirate\", \"raider\"] else r\n+\n+\n+## One frame of the beam: the ally mended BEAM_RATE a second, the green beam drawn from the medic's gun to its chest.\n+static func beam(n: Node3D, ally: Node3D, delta: float, up: Vector3) -> void:\n+\tvar mx := float(ally.get(\"max_hp\"))\n+\tally.set(\"hp\", minf(mx, float(ally.get(\"hp\")) + BEAM_RATE * delta))\n+\tvar ast: Dictionary = ally.get_meta(\"tac\") if ally.has_meta(\"tac\") else {}\n+\tif not ast.is_empty():\n+\t\tast[\"hp_prev\"] = float(ally.get(\"hp\"))   # (mended, not hurt)\n+\tally.set_meta(\"healed_t\", Time.get_ticks_msec() / 1000.0)\n+\tvar a: Vector3 = n.global_position + up * 1.3 + (n.global_basis.z * 0.55)\n+\tvar b: Vector3 = ally.global_position + up * 1.1\n+\tvar bm := n.get_node_or_null(\"HealBeam\") as MeshInstance3D\n+\tif bm == null:\n+\t\tbm = MeshInstance3D.new()\n+\t\tbm.name = \"HealBeam\"\n+\t\tvar cm := CylinderMesh.new()\n+\t\tcm.top_radius = 0.035\n+\t\tcm.bottom_radius = 0.035\n+\t\tcm.height = 1.0\n+\t\tcm.radial_segments = 6\n+\t\tcm.rings = 1\n+\t\tbm.mesh = cm\n+\t\tbm.material_override = _beam_mat()\n+\t\tbm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n+\t\tbm.top_level = true\n+\t\tn.add_child(bm)\n+\tvar d := b - a\n+\tvar L := d.length()\n+\tif L < 0.1:\n+\t\tbm.visible = false\n+\t\treturn\n+\tvar y := d / L\n+\tvar x := y.cross(up).normalized() if absf(y.dot(up)) < 0.98 else y.cross(Vector3.RIGHT).normalized()\n+\tvar z := x.cross(y)\n+\tvar w := 1.0 + 0.25 * sin(Time.get_ticks_msec() * 0.02)\n+\tbm.global_transform = Transform3D(Basis(x * w, y * L, z * w), (a + b) * 0.5)\n+\tbm.visible = true\n+\t_glow(ally)\n+\n+\n+static func beam_off(n: Node) -> void:\n+\tvar bm := n.get_node_or_null(\"HealBeam\") as Node3D\n+\tif bm and bm.visible:\n+\t\tbm.visible = false\n+\n+\n+static func _beam_mat() -> Material:\n+\tif Engine.has_meta(\"heal_beam_mat\"):\n+\t\treturn Engine.get_meta(\"heal_beam_mat\")\n+\tvar m := StandardMaterial3D.new()\n+\tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED\n+\tm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD\n+\tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA\n+\tm.albedo_color = Color(BEAM_COL, 0.85)\n+\tm.cull_mode = BaseMaterial3D.CULL_DISABLED\n+\tEngine.set_meta(\"heal_beam_mat\", m)\n+\treturn m\n+\n+\n+## The mended one's green glow (npc_tactics' HealFx: shown a moment, faded by its own timer).\n+static func _glow(x: Node) -> void:\n+\tvar T: GDScript = load(\"res://scripts/world/life/npc_tactics.gd\")\n+\tif T.has_method(\"heal_glow\"):\n+\t\tT.heal_glow(x)\n+\n+\n+## A hit its shield took: a blue flare over it (a sphere about its body, faded in a third of a second; `broke`: brighter).\n+static func shield_fx(n: Node3D, broke: bool) -> void:\n+\tif n.find_child(\"EquipField\", true, false) != null:\n+\t\treturn   # (its armour's own field shows it)\n+\tvar fx := n.get_node_or_null(\"ShieldFx\") as MeshInstance3D\n+\tif fx == null:\n+\t\tfx = MeshInstance3D.new()\n+\t\tfx.name = \"ShieldFx\"\n+\t\tvar sm := SphereMesh.new()\n+\t\tsm.radius = 0.75\n+\t\tsm.height = 2.1\n+\t\tsm.radial_segments = 16\n+\t\tsm.rings = 8\n+\t\tfx.mesh = sm\n+\t\tfx.material_override = _shield_mat()\n+\t\tfx.position = Vector3(0, 1.0, 0)\n+\t\tfx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n+\t\tn.add_child(fx)\n+\tfx.visible = true\n+\tvar k0 := 1.6 if broke else 1.0\n+\tfx.set_instance_shader_parameter(\"k\", k0)\n+\tvar tw := fx.create_tween()\n+\ttw.tween_method(func(k: float) -> void:\n+\t\tif is_instance_valid(fx):\n+\t\t\tfx.set_instance_shader_parameter(\"k\", k), k0, 0.0, 0.35)\n+\ttw.tween_callback(func() -> void:\n+\t\tif is_instance_valid(fx):\n+\t\t\tfx.visible = false)\n+\n+\n+static func _shield_mat() -> Material:\n+\tif Engine.has_meta(\"npc_shield_mat\"):\n+\t\treturn Engine.get_meta(\"npc_shield_mat\")\n+\tvar m := ShaderMaterial.new()\n+\tm.shader = load(\"res://shaders/world/npc_shield.gdshader\")\n+\tEngine.set_meta(\"npc_shield_mat\", m)\n+\treturn m",
+      "added": 201,
+      "removed": 0,
+      "title": "Lines 1,201",
+      "note": "+201 -0 lines."
+     }
+    ],
+    "added": 201,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/npc_tactics.gd",
+    "kind": "modified",
+    "explanation": "Changed: Personal shields, medkits and medics; Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -44,6 +44,7 @@ ## Thinking is paced \n const NADE := \"res://scripts/world/life/shock_grenade.gd\"\n const AWARE := \"res://scripts/world/life/npc_awareness.gd\"\n const PD := \"res://scripts/world/life/pirate_director.gd\"\n+const MEDIC := \"res://scripts/world/life/npc_medic.gd\"\n const NADES := 2             # a pirate's grenades\n const NADE_MIN := 7.0        # m: not at its own feet...\n const NADE_MAX := 26.0       # ...nor past a throw",
+      "added": 1,
+      "removed": 0,
+      "title": "## Thinking is paced",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -549,6 +550,20 @@ static func _think\n \t\t\tgs[\"foe\"] = tgt.get_instance_id()\n \tvar w_you: Node = c.get(\"walker\") if c else null\n \t(load(AWARE) as GDScript).think(n, st, tgt, tgt != null and float(st.get(\"seen_t\", -99.0)) == t, gs, t, c, w_you != null and foes.has(w_you))   # (neutral / alert / attack: npc_awareness)\n+\t# its own care: a medkit when badly hurt; a medic's beam on the worst-hurt ally near (fighting or not - npc_medic)\n+\tvar MD: GDScript = load(MEDIC)\n+\tMD.ensure(n)\n+\tif MD.medkit_due(n, hp, mx):\n+\t\tMD.use_medkit(n, st)\n+\t\thp = float(n.get(\"hp\"))\n+\tif n.get_meta(\"medic\", false):\n+\t\tvar pat: Node3D = MD.patient(n)\n+\t\tif pat != null:\n+\t\t\tst[\"mode\"] = \"beam\"\n+\t\t\tst[\"beam\"] = pat\n+\t\t\tst[\"goal\"] = pat.global_position\n+\t\t\treturn\n+\tst[\"beam\"] = null\n \tvar fighting := tgt != null\n \tvar was_ret: bool = st.get(\"retreat\", false)\n \tvar ret := retreating_now(hp, mx, was_ret)",
+      "added": 14,
+      "removed": 0,
+      "title": "static func _think",
+      "note": "+14 -0 lines."
+     },
+     {
+      "diff": "@@ -820,6 +835,8 @@ static func act\n \tif st.get(\"goal\") != null and mode not in [\"idle\"]:\n \t\tgoal = st[\"goal\"]\n \tvar gs := group_state(n.get(\"cosmos\") if n.get(\"cosmos\") else n, gid_of(n))\n+\tif mode != \"beam\" and n.get_node_or_null(\"HealBeam\") != null:\n+\t\t(load(MEDIC) as GDScript).beam_off(n)\n \tvar to_foe := flat(tgt.global_position - me, up) if tgt else Vector3.ZERO\n \tvar dist := to_foe.length()\n \tmatch mode:",
+      "added": 2,
+      "removed": 0,
+      "title": "static func act",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -886,6 +903,26 @@ static func act\n \t\t\tif t_healing(n):\n \t\t\t\tgoal = Vector3.INF\n \t\t\t\tout[\"clip\"] = \"crouch\" if _has(n, \"crouch\") else \"idle\"\n+\t\t\"beam\":   # (a medic: the healing gun's beam on its ally, closing to BEAM_HOLD m, facing it)\n+\t\t\tvar pat: Node3D = st.get(\"beam\") if alive(st.get(\"beam\")) else null\n+\t\t\tvar MD: GDScript = load(MEDIC)\n+\t\t\tif pat == null:\n+\t\t\t\tst[\"mode\"] = \"idle\"\n+\t\t\t\tMD.beam_off(n)\n+\t\t\telse:\n+\t\t\t\tvar to := flat(pat.global_position - me, up)\n+\t\t\t\tout[\"face\"] = to\n+\t\t\t\tout[\"clip\"] = \"gun_aim\" if _has(n, \"gun_aim\") else \"gun_idle\"\n+\t\t\t\tif to.length() > MD.BEAM_HOLD:\n+\t\t\t\t\tgoal = pat.global_position\n+\t\t\t\t\tout[\"clip\"] = \"gun_walk\"\n+\t\t\t\t\tout[\"speed\"] = 3.2\n+\t\t\t\telse:\n+\t\t\t\t\tgoal = Vector3.INF\n+\t\t\t\tif to.length() < MD.BEAM_REACH:\n+\t\t\t\t\tMD.beam(n, pat, delta, up)\n+\t\t\t\telse:\n+\t\t\t\t\tMD.beam_off(n)\n \t\t\"heal\":\n \t\t\tvar ally: Node3D = st.get(\"heal\") if alive(st.get(\"heal\")) else null\n \t\t\tif ally == null:",
+      "added": 20,
+      "removed": 0,
+      "title": "static func act",
+      "note": "+20 -0 lines."
+     },
+     {
+      "diff": "@@ -998,6 +1035,11 @@ static func _heal\n \tally.set_meta(\"healed_t\", now())\n \tvar st := st_of(ally)\n \tst[\"hp_prev\"] = float(ally.get(\"hp\"))\n+\theal_glow(ally)\n+\n+\n+## The mended one's green glow, a moment (made the first time; faded by its own timer).\n+static func heal_glow(ally: Node) -> void:\n \tvar fx: MeshInstance3D = ally.get_node_or_null(\"HealFx\")\n \tif fx == null:\n \t\tfx = MeshInstance3D.new()",
+      "added": 5,
+      "removed": 0,
+      "title": "static func _heal",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -1280,6 +1322,8 @@ static func _held_nade\n \n \n static func _shoot(n: Node3D, tgt: Node3D, u: Vector3) -> float:\n+\tif not load(\"res://scripts/sim/ammo.gd\").npc_shoot(n):\n+\t\treturn 0.4   # (no round: reloading, or dry - ammo.gd)\n \tvar c: Node = n.get(\"cosmos\")\n \tvar facing: Vector3 = n.get(\"facing\")\n \tvar muzzle := n.global_position + u * 1.35 + facing * 0.7",
+      "added": 2,
+      "removed": 0,
+      "title": "static func _held_nade",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 44,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/pirate_director.gd",
+    "kind": "modified",
+    "explanation": "Changed: Drachmas on the pirates and in the camp's crates, not a camp purse; Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -1684,7 +1684,6 @@ func camp_tick\n \t_fight_watch(key)\n \tvar ids: Array = pe.folk(key, str(pl.rec.get(\"system\", \"\")), str(pl.rec.get(\"name\", \"\")))\n \tif pe.abandoned(key):\n-\t\t_hoard(pl, cp, rec, dist)\n \t\t_salvage_tick(pl, key, rec, camp[1])\n \t\treturn\n \tif arr.is_empty():",
+      "added": 0,
+      "removed": 1,
+      "title": "func camp_tick",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -1745,6 +1744,9 @@ func _spawn\n \tnpc.set_meta(\"band_goal\", cp)\n \tnpc.set_meta(\"band_target\", null)\n \tnpc.set_meta(\"band_lead\", false)\n+\tif k % 4 == 3:   # (every fourth of a camp a medic: his healing gun on his mates - npc_medic)\n+\t\tnpc.set_meta(\"medic\", true)\n+\t\tnpc.label += \" (medic)\"\n \tif band == \"\" and k < GUARDS:\n \t\tnpc.set_meta(\"garrison\", true)   # (the camp's own guard: never drawn off it - route holds them inside the palisade)\n \telif band == \"\" and k < GUARDS + PATROLS:",
+      "added": 3,
+      "removed": 0,
+      "title": "func _spawn",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -2186,17 +2188,6 @@ func _salvage_unseen\n \t\tsh.queue_free()\n \n \n-## An abandoned camp's hoard, lying where they kept it, for whoever comes (once).\n-func _hoard(pl: CosmosPlanet, cp: Vector3, rec: Dictionary, dist: float) -> void:\n-\tvar dr := int(rec.get(\"hoard\", 0))\n-\tif dr <= 0 or dist > 150.0:\n-\t\treturn\n-\trec[\"hoard\"] = 0\n-\tvar d := cp.normalized()\n-\tvar at := pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))\n-\tCosmosLoot.of(_cosmos()).drop(pl, at, pl.dir_world(d), \"the pirates' hoard\", {\"credits\": dr}, 3600.0, 1.6, pl)\n-\n-\n # --- Bands --------------------------------------------------------------------------------------\n \n func _process(delta: float) -> void:",
+      "added": 0,
+      "removed": 11,
+      "title": "func _salvage_unseen",
+      "note": "+0 -11 lines."
+     },
+     {
+      "diff": "@@ -2461,7 +2452,7 @@ func _pick_goal\n \n \n ## A hunt's prey down: if it was the caravan's last, or a town's edge defender, the band loots - the goods in its members' meta\n-## \"goods\" (CosmosLoot drops them on death), the camp's wealth up, the lead's log.\n+## \"goods\" (CosmosLoot drops them on death), the camp's people's purses up, the lead's log.\n func _raid_won(b: Dictionary, live: Array, pl: CosmosPlanet, c: Node) -> void:\n \tvar prey: Dictionary = b.get(\"prey\", {})\n \tvar goods := {}",
+      "added": 1,
+      "removed": 1,
+      "title": "func _pick_goal",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 13
+   },
+   {
+    "path": "scripts/world/player/ammo_panel.gd",
+    "kind": "new",
+    "explanation": "New: Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,162 @@ \n+extends Control\n+## The ammo panel, bottom right on foot (the user, 2026-12-17: \"in the bottom right corner add a side preview of the gun\n+## the player is using along with the bullets per magazina and how many magazine are available\"): the worn gun seen from\n+## its side (its own meshes - FPGun's copy, fp_gun.gd - in a little SubViewport world of its own, drawn once when the gun\n+## changes, never per frame), the rounds in its magazine out of a full one, the magazines left in the reserve (and the\n+## rounds), the ammo's name, and a bar while it reloads. Each frame it ticks ammo.gd (a finished reload fills the\n+## magazine). Hidden with no gun worn (a blade, a bow) or off foot. A child \"AmmoPanel\" of the HUD made when missing by\n+## ensure() (CosmosHud._process). No class_name: loaded by path (live code).\n+\n+const AMMO := \"res://scripts/sim/ammo.gd\"\n+const FP_GUN := \"res://scripts/world/player/fp_gun.gd\"\n+const W := 340.0\n+const H := 104.0\n+const ABOVE := 104.0        # px over the window's bottom: clear of the corner icons and their keys\n+const PIC := Vector2i(300, 112)   # the picture's pixels (drawn at half: crisp)\n+\n+\n+static func ensure(hud: Control, cosmos: Node) -> void:\n+\tif hud == null or hud.has_node(\"AmmoPanel\"):\n+\t\treturn\n+\tvar p := Control.new()\n+\tp.set_script(load(\"res://scripts/world/player/ammo_panel.gd\"))\n+\tp.name = \"AmmoPanel\"\n+\tp.set_meta(\"cosmos\", cosmos)\n+\tp.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\tp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)\n+\tp.offset_left = -16.0 - W\n+\tp.offset_right = -16.0\n+\tp.offset_top = -ABOVE - H\n+\tp.offset_bottom = -ABOVE\n+\thud.add_child(p)\n+\n+\n+func _walker() -> Node3D:\n+\tvar c = get_meta(\"cosmos\", null)\n+\tif c == null or not is_instance_valid(c):\n+\t\treturn null\n+\tvar w = c.get(\"walker\")\n+\treturn w if w != null and is_instance_valid(w) and (w as Node3D).is_inside_tree() else null\n+\n+\n+func _process(_delta: float) -> void:\n+\tvar w := _walker()\n+\tvar data: Node = CosmosGame.data\n+\tvar A: GDScript = load(AMMO)\n+\tvar wid: String = A.gun_of(data) if w and data else \"\"\n+\tvisible = wid != \"\"\n+\tif not visible:\n+\t\treturn\n+\tA.register()\n+\tA.tick(data, w)\n+\t_picture(w)\n+\tvar sp: Array = A.spec(wid)\n+\tvar st := [A.loaded(data, wid), int(sp[1]), A.reserve(data, str(sp[0])), str(sp[0]), A.reload_k(w) if A.reloading(w) else -1.0]\n+\tif st != get_meta(\"shown\", []):\n+\t\tset_meta(\"shown\", st)\n+\t\tqueue_redraw()\n+\n+\n+## The gun's side view: a SubViewport of its own world - the copy rebuilt (and drawn once) when the gun changes.\n+func _picture(w: Node3D) -> void:\n+\tvar kind: String = load(FP_GUN).weapon_of(w)\n+\tvar vp := get_node_or_null(\"Pic\") as SubViewport\n+\tif vp == null:\n+\t\tvp = SubViewport.new()\n+\t\tvp.name = \"Pic\"\n+\t\tvp.size = PIC\n+\t\tvp.transparent_bg = true\n+\t\tvp.own_world_3d = true\n+\t\tvp.msaa_3d = Viewport.MSAA_4X\n+\t\tvp.render_target_update_mode = SubViewport.UPDATE_DISABLED\n+\t\tvar env := WorldEnvironment.new()\n+\t\tvar e := Environment.new()\n+\t\te.background_mode = Environment.BG_CLEAR_COLOR\n+\t\te.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR\n+\t\te.ambient_light_color = Color(0.75, 0.7, 0.65)\n+\t\te.ambient_light_energy = 0.9\n+\t\te.tonemap_mode = Environment.TONE_MAPPER_FILMIC\n+\t\tenv.environment = e\n+\t\tvp.add_child(env)\n+\t\tvar key := DirectionalLight3D.new()\n+\t\tkey.light_energy = 1.6\n+\t\tvp.add_child(key)\n+\t\tkey.look_at_from_position(Vector3(3, 1.5, 3), Vector3.ZERO, Vector3.UP)\n+\t\tvar rim := DirectionalLight3D.new()\n+\t\trim.light_energy = 0.7\n+\t\trim.light_color = Color(1.0, 0.75, 0.5)\n+\t\tvp.add_child(rim)\n+\t\trim.look_at_from_position(Vector3(-2, 1, -3), Vector3.ZERO, Vector3.UP)\n+\t\tvar cam := Camera3D.new()\n+\t\tcam.name = \"Cam\"\n+\t\tcam.projection = Camera3D.PROJECTION_ORTHOGONAL\n+\t\tcam.current = true\n+\t\tvp.add_child(cam)\n+\t\tvar holder := Node3D.new()\n+\t\tholder.name = \"Gun\"\n+\t\tholder.basis = Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0))   # (gun space: barrel +Y to the right, top +Z up)\n+\t\tvp.add_child(holder)\n+\t\tadd_child(vp)\n+\tvar holder := vp.get_node(\"Gun\") as Node3D\n+\tvar empty := holder.get_child_count() == 0\n+\tif str(holder.get_meta(\"kind\", \"-\")) == kind and not (empty and Time.get_ticks_msec() - int(holder.get_meta(\"tried\", 0)) > 600):\n+\t\treturn\n+\tholder.set_meta(\"tried\", Time.get_ticks_msec())\n+\tfor c in holder.get_children():\n+\t\tholder.remove_child(c)\n+\t\tc.queue_free()\n+\tload(FP_GUN)._build(holder, kind, w)\n+\tholder.set_meta(\"kind\", kind)\n+\tvar box := AABB()\n+\tvar first := true\n+\tfor c in holder.get_children():\n+\t\tif c is MeshInstance3D and (c as MeshInstance3D).mesh:\n+\t\t\tvar bb: AABB = holder.transform * (c as MeshInstance3D).transform * (c as MeshInstance3D).mesh.get_aabb()\n+\t\t\tbox = bb if first else box.merge(bb)\n+\t\t\tfirst = false\n+\tif first:\n+\t\treturn\n+\tvar cam := vp.get_node(\"Cam\") as Camera3D\n+\tvar mid := box.get_center()\n+\tcam.global_transform = Transform3D(Basis.IDENTITY, mid + Vector3(0, 0, box.size.z + 2.0))   # (looking at its left side)\n+\tcam.size = maxf(box.size.y * 1.15, box.size.x * 1.1 * float(PIC.y) / float(PIC.x))\n+\tcam.far = box.size.z + 5.0\n+\tvp.render_target_update_mode = SubViewport.UPDATE_ONCE\n+\tqueue_redraw.call_deferred()\n+\n+\n+func _draw() -> void:\n+\tvar st: Array = get_meta(\"shown\", [])\n+\tif st.size() < 5:\n+\t\treturn\n+\tvar r := Rect2(Vector2.ZERO, size)\n+\tdraw_rect(r, Color(NeonTheme.BG, 0.78))\n+\tdraw_rect(r, Color(NeonTheme.CYAN, 0.55), false, 1.5)\n+\tvar vp := get_node_or_null(\"Pic\") as SubViewport\n+\tif vp:\n+\t\tdraw_texture_rect(vp.get_texture(), Rect2(Vector2(8, (H - PIC.y * 0.5) * 0.5), Vector2(PIC) * 0.5), false)\n+\tvar inmag := int(st[0])\n+\tvar mag := int(st[1])\n+\tvar res := int(st[2])\n+\tvar f := NeonTheme.heavy_font()\n+\tvar b := NeonTheme.body_font()\n+\tvar x := 170.0\n+\tvar low := inmag <= maxi(1, mag / 5)\n+\tvar big := str(inmag)\n+\tdraw_string(f, Vector2(x, 44), big, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 0.35, 0.25) if low else NeonTheme.TEXT)\n+\tvar bw := f.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x\n+\tdraw_string(b, Vector2(x + bw + 6, 44), \"/ %d\" % mag, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, NeonTheme.TEXT_DIM)\n+\tvar mags := ceili(float(res) / float(maxi(1, mag)))\n+\tvar line := \"%d magazine%s (%d)\" % [mags, \"\" if mags == 1 else \"s\", res] if res > 0 else \"No spare rounds\"\n+\tdraw_string(b, Vector2(x, 68), line, HORIZONTAL_ALIGNMENT_LEFT, W - x - 8, 16, NeonTheme.TEXT if res > 0 else Color(1, 0.35, 0.25))\n+\tdraw_string(b, Vector2(x, 90), Items.display_name(str(st[3])), HORIZONTAL_ALIGNMENT_LEFT, W - x - 8, 14, NeonTheme.TEXT_DIM)\n+\tvar k := float(st[4])\n+\tif k >= 0.0:\n+\t\tdraw_string(b, Vector2(8, H - 10), \"Reloading\", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, NeonTheme.CYAN)\n+\t\tvar bar := Rect2(84, H - 18, 72, 6)\n+\t\tdraw_rect(bar, Color(NeonTheme.CYAN, 0.25))\n+\t\tdraw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), NeonTheme.CYAN)\n+\n+\n+func _ready() -> void:\n+\tset_process(true)",
+      "added": 162,
+      "removed": 0,
+      "title": "Lines 1,162",
+      "note": "+162 -0 lines."
+     }
+    ],
+    "added": 162,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/player/cosmos_cam.gd",
+    "kind": "modified",
+    "explanation": "Changed: Smooth aim through a scope.",
+    "hunks": [
+     {
+      "diff": "@@ -49,9 +49,16 @@ func _unhandled_input\n func _unhandled_input(event: InputEvent) -> void:\n \tif walker:\n \t\tif event is InputEventMouseMotion and (cosmos.mouse_steers() if cosmos else Input.mouse_mode == Input.MOUSE_MODE_CAPTURED):\n-\t\t\tvar u: Vector3 = walker.up()\n-\t\t\twalker.heading = walker.heading.rotated(u, -event.relative.x * 0.004).normalized()\n-\t\t\t_pitch = clampf(_pitch + event.relative.y * 0.003, -1.35, 1.25)   # (up to ~77 degrees up: the sky)\n+\t\t\t# (drawn in - down the sights, a scope - the mouse turns the view less, by the field: the same feel on screen at\n+\t\t\t# every zoom; then the player's speed and acceleration (Settings.MOUSE: the normal view's and the scope's,\n+\t\t\t# blended as the scope comes up); the turn is kept and laid on in _look_ease, as smoothly as they set)\n+\t\t\tvar zk := clampf(fov / (FOOT_FP_FOV if first_person(true) else 68.0), 0.08, 1.0)\n+\t\t\tvar sk := _scope_k()\n+\t\t\tvar spd := lerpf(Settings.mouse(\"look_speed\"), Settings.mouse(\"scope_speed\"), sk)\n+\t\t\tvar acc := lerpf(Settings.mouse(\"look_accel\"), Settings.mouse(\"scope_accel\"), sk)\n+\t\t\tvar gain := spd * (1.0 + acc * minf((event as InputEventMouseMotion).velocity.length() / 1000.0, 3.0))\n+\t\t\tvar iy := -1.0 if Settings.mouse(\"invert_y\") > 0.5 else 1.0\n+\t\t\tset_meta(\"look_pend\", (get_meta(\"look_pend\", Vector2.ZERO) as Vector2) + Vector2(-event.relative.x * 0.004, event.relative.y * 0.003 * iy) * zk * gain)\n \t\telif event is InputEventMouseButton and event.pressed:\n \t\t\tif event.button_index == MOUSE_BUTTON_WHEEL_UP:\n \t\t\t\tif foot_zoom <= FOOT_ZOOM_MIN + 0.001:",
+      "added": 10,
+      "removed": 3,
+      "title": "func _unhandled_input",
+      "note": "+10 -3 lines."
+     },
+     {
+      "diff": "@@ -87,6 +94,32 @@ func _unhandled_input\n \t\t_look.y = clampf(_look.y, -1.2, 1.2)\n \n \n+## The mouse's turn on foot (meta \"look_pend\", gathered by _unhandled_input): all of it at once, or - through a scope,\n+## where a twitch of the hand is metres downrange - eased on over a few frames, so the picture glides.\n+func _look_ease(delta: float) -> void:\n+\tif not has_meta(\"look_pend\"):\n+\t\treturn\n+\tvar pend: Vector2 = get_meta(\"look_pend\")\n+\tif walker == null or not is_instance_valid(walker) or pend.length_squared() < 1e-12:\n+\t\tset_meta(\"look_pend\", Vector2.ZERO)\n+\t\treturn\n+\tvar sm := lerpf(Settings.mouse(\"look_smooth\"), Settings.mouse(\"scope_smooth\"), _scope_k())\n+\tvar step := pend if sm <= 0.001 else pend * (1.0 - exp(-delta * lerpf(40.0, 5.0, sm)))   # (smoothing 0: at once; 1: a slow glide)\n+\tvar u: Vector3 = walker.up()\n+\twalker.heading = walker.heading.rotated(u, step.x).normalized()\n+\t_pitch = clampf(_pitch + step.y, -1.35, 1.25)   # (up to ~77 degrees up: the sky)\n+\tset_meta(\"look_pend\", pend - step)\n+\n+\n+## How far into a scope's picture you are (0: not aiming a scoped gun, 1: eye to it).\n+func _scope_k() -> float:\n+\tif walker == null or not is_instance_valid(walker):\n+\t\treturn 0.0\n+\tvar SV: GDScript = load(\"res://scripts/world/player/scope_view.gd\")\n+\tvar ads := smoothstep(0.0, 1.0, float(walker.get_meta(\"ads_k\", 0.0)))\n+\treturn smoothstep(SV.IN_FROM, 1.0, ads) if ads > SV.IN_FROM and SV.zoom_of(walker) > 1.0 else 0.0\n+\n+\n ## The builder out (on foot): the middle button turns its piece instead.\n func _builder_out() -> bool:\n \tvar b = cosmos.get(\"builds\") if cosmos else null",
+      "added": 26,
+      "removed": 0,
+      "title": "func _unhandled_input",
+      "note": "+26 -0 lines."
+     },
+     {
+      "diff": "@@ -94,6 +127,7 @@ func _builder_out\n \n \n func _process(delta: float) -> void:\n+\t_look_ease(minf(delta, 0.05))\n \tfollow(minf(delta, 0.05))\n \t_shaken(minf(delta, 0.05))\n \t_hull_watch(delta)",
+      "added": 1,
+      "removed": 0,
+      "title": "func _builder_out",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 37,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/player/cosmos_hud.gd",
+    "kind": "modified",
+    "explanation": "Changed: Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -81,6 +81,8 @@ func _process\n \t\tqueue_redraw()\n \tif Engine.get_process_frames() % 20 == 0 and cosmos and cosmos.get(\"hud2d\"):   # (the minimap: made when missing)\n \t\tload(\"res://scripts/world/player/flight_minimap.gd\").ensure(cosmos.hud2d, cosmos)\n+\tif Engine.get_process_frames() % 20 == 5 and cosmos and not has_node(\"AmmoPanel\"):   # (the ammo panel, bottom right: made when missing)\n+\t\tload(\"res://scripts/world/player/ammo_panel.gd\").ensure(self, cosmos)\n \tif Engine.get_process_frames() % 20 == 10 and cosmos and not has_node(\"NavList\"):   # (the navigation list, left: made when missing)\n \t\tvar nl: Control = load(\"res://scripts/world/player/nav_list.gd\").new()\n \t\tnl.name = \"NavList\"",
+      "added": 2,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/player/cosmos_ship.gd",
+    "kind": "modified",
+    "explanation": "Changed: Where the hit came from.",
+    "hunks": [
+     {
+      "diff": "@@ -186,6 +186,9 @@ func hurt\n \thull -= dmg - sh\n \tif cosmos and cosmos.hud:\n \t\tcosmos.hud.hit_flash = 0.4\n+\tif _from != null and cosmos and cosmos.hud:   # (where it came from: a marker round the screen's middle)\n+\t\tvar src: Vector3 = _from if _from is Vector3 else ((_from as Node3D).global_position if _from is Node3D and is_instance_valid(_from) else global_position)\n+\t\tload(\"res://scripts/world/player/hit_dirs.gd\").add(cosmos.hud, src, self)\n \tif cruise != 0:\n \t\t_drop_cruise(MAX_SPEED)   # (hit: knocked out of the Hyperion drive)\n \tif hull <= 0.0 and cosmos:",
+      "added": 3,
+      "removed": 0,
+      "title": "func hurt",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/player/cosmos_walker.gd",
+    "kind": "modified",
+    "explanation": "Changed: Where the hit came from; Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -409,6 +409,9 @@ func hurt\n \thp -= dmg\n \tif cosmos and cosmos.hud:\n \t\tcosmos.hud.hit_flash = 0.5\n+\tif _from != null and cosmos and cosmos.hud:   # (where it came from: a marker round the screen's middle)\n+\t\tvar src: Vector3 = _from if _from is Vector3 else ((_from as Node3D).global_position if _from is Node3D and is_instance_valid(_from) else global_position)\n+\t\tload(\"res://scripts/world/player/hit_dirs.gd\").add(cosmos.hud, src, self)\n \tif hp <= 0.0:\n \t\thp = 0.0\n \t\tdowned = true",
+      "added": 3,
+      "removed": 0,
+      "title": "func hurt",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -519,7 +522,10 @@ func _process\n \telif firing:\n \t\t_gun_t = maxf(_gun_t, 3.0)\n \t\taim_req = true\n-\t\tif _cool <= 0.0 and cosmos and (arms == null or (gun_state == \"aiming\" and arms.weight > 0.85 and arms.blended())):\n+\t\tif _cool <= 0.0 and cosmos and (arms == null or (gun_state == \"aiming\" and arms.weight > 0.85 and arms.blended())) \\\n+\t\t\t\tand not load(\"res://scripts/sim/ammo.gd\").shoot(CosmosGame.data, self):\n+\t\t\t_cool = 0.25   # (no round: the magazine empty - reloading - or none left; nothing fires)\n+\t\telif _cool <= 0.0 and cosmos and (arms == null or (gun_state == \"aiming\" and arms.weight > 0.85 and arms.blended())):\n \t\t\t_cool = FIRE_EVERY * float(weapon()[\"interval\"]) / RIFLE_INTERVAL * maxf(0.25, 1.0 + float(fx.get(\"fire_rate_mult\", 0.0)))\n \t\t\t_shot_t = 0.0\n \t\t\t_gun_t = GUN_KEEP   # (out for a minute after the last shot)",
+      "added": 4,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/player/hit_dirs.gd",
+    "kind": "new",
+    "explanation": "New: Where the hit came from.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,94 @@ \n+extends Control\n+## Where a hit came from: a red marker round the middle of the screen for each - an arc on a ring with an arrowhead\n+## pointing out toward the shooter - turning with the view as you turn (the hit's way kept, the camera's read each frame),\n+## held a moment, then faded. Hits from about the same way share one marker (refreshed). Made when missing as a child\n+## \"HitDirs\" of the HUD (CosmosHud) by add() - called from CosmosWalker.hurt and CosmosShip.hurt. No class_name: loaded\n+## by path (live code).\n+\n+const HOLD := 0.45          # s at full strength...\n+const FADE := 1.1           # ...then faded over this long\n+const SAME := 0.35          # rad: a new hit this near an old one's way refreshes it\n+const RING := 0.16          # of the screen's shorter side: the ring's radius\n+const SPAN := 0.42          # rad: an arc's length round the ring\n+const RED := Color(1.0, 0.18, 0.12)\n+\n+\n+## A hit on `who` (the walker or your ship) from world point `from`.\n+static func add(hud: Node, from: Vector3, who: Node3D) -> void:\n+\tif hud == null or not is_instance_valid(hud) or who == null:\n+\t\treturn\n+\tvar n := hud.get_node_or_null(\"HitDirs\") as Control\n+\tif n == null:\n+\t\tn = Control.new()\n+\t\tn.set_script(load(\"res://scripts/world/player/hit_dirs.gd\"))\n+\t\tn.name = \"HitDirs\"\n+\t\tn.mouse_filter = Control.MOUSE_FILTER_IGNORE\n+\t\tn.set_anchors_preset(Control.PRESET_FULL_RECT)\n+\t\thud.add_child(n)\n+\tvar off := from - who.global_position   # (the way: kept relative - the floating origin moves the world, not this)\n+\tif off.length_squared() < 0.01:\n+\t\treturn\n+\tvar hits: Array = n.get_meta(\"hits\", [])\n+\tvar now := Time.get_ticks_msec()\n+\tfor h: Array in hits:\n+\t\tif (h[0] as Vector3).normalized().angle_to(off.normalized()) < SAME:\n+\t\t\th[0] = off\n+\t\t\th[1] = now\n+\t\t\tn.set_meta(\"hits\", hits)\n+\t\t\treturn\n+\thits.append([off, now])\n+\tn.set_meta(\"hits\", hits)\n+\tn.queue_redraw()\n+\n+\n+func _process(_delta: float) -> void:\n+\tvar hits: Array = get_meta(\"hits\", [])\n+\tif hits.is_empty():\n+\t\treturn\n+\tvar now := Time.get_ticks_msec()\n+\thits = hits.filter(func(h): return (now - int(h[1])) * 0.001 < HOLD + FADE)\n+\tset_meta(\"hits\", hits)\n+\tqueue_redraw()\n+\n+\n+func _draw() -> void:\n+\tvar hits: Array = get_meta(\"hits\", [])\n+\tvar cam := get_viewport().get_camera_3d()\n+\tif hits.is_empty() or cam == null:\n+\t\treturn\n+\tvar c := get_parent()\n+\tvar cosmos = c.get(\"cosmos\") if c else null\n+\tvar w = cosmos.get(\"walker\") if cosmos else null\n+\tvar on_foot: bool = w != null and is_instance_valid(w) and (w as Node3D).is_visible_in_tree() and w.get(\"planet\") != null\n+\tvar up: Vector3 = (w as Node3D).global_basis.y if on_foot else cam.global_basis.y\n+\tvar fwd := -cam.global_basis.z if on_foot else cam.global_basis.y   # (on foot: round you, ahead at the top; in the ship: the screen's own way, up at the top)\n+\tfwd = (fwd - up * fwd.dot(up))\n+\tif fwd.length_squared() < 1e-6:\n+\t\tfwd = cam.global_basis.y\n+\tfwd = fwd.normalized()\n+\tvar right := fwd.cross(up).normalized()\n+\tvar vs := size\n+\tvar mid := vs * 0.5\n+\tvar R := minf(vs.x, vs.y) * RING\n+\tvar now := Time.get_ticks_msec()\n+\tfor h: Array in hits:\n+\t\tvar t := (now - int(h[1])) * 0.001\n+\t\tvar k := 1.0 if t < HOLD else clampf(1.0 - (t - HOLD) / FADE, 0.0, 1.0)\n+\t\tif k <= 0.0:\n+\t\t\tcontinue\n+\t\tvar d: Vector3 = h[0]\n+\t\tvar ang := atan2(d.dot(right), d.dot(fwd)) if on_foot else atan2(d.dot(cam.global_basis.x), d.dot(cam.global_basis.y))   # (0: the top of the ring)\n+\t\tvar col := Color(RED, 0.85 * k)\n+\t\tvar pts := PackedVector2Array()\n+\t\tfor i in 13:\n+\t\t\tvar a := ang - SPAN * 0.5 + SPAN * float(i) / 12.0\n+\t\t\tpts.append(mid + Vector2(sin(a), -cos(a)) * R)\n+\t\tdraw_polyline(pts, Color(0, 0, 0, 0.35 * k), 13.0, true)   # (a dark edge: read over a bright sky)\n+\t\tdraw_polyline(pts, col, 8.0, true)\n+\t\tvar dir := Vector2(sin(ang), -cos(ang))\n+\t\tvar side := Vector2(-dir.y, dir.x)\n+\t\tvar tip := mid + dir * (R + 32.0)\n+\t\tvar base := mid + dir * (R + 8.0)\n+\t\tvar tri := PackedVector2Array([tip, base + side * 16.0, base - side * 16.0])\n+\t\tdraw_colored_polygon(tri, col)\n+\t\tdraw_polyline(PackedVector2Array([tip, base + side * 16.0, base - side * 16.0, tip]), Color(0, 0, 0, 0.35 * k), 2.0, true)",
+      "added": 94,
+      "removed": 0,
+      "title": "Lines 1,94",
+      "note": "+94 -0 lines."
+     }
+    ],
+    "added": 94,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/player/scope_view.gd",
+    "kind": "modified",
+    "explanation": "Changed: The toolbar's weapon slots; the automaton's rifle has its scope.",
+    "hunks": [
+     {
+      "diff": "@@ -6,6 +6,7 @@ ## tube round a round lens, a fine crosshair with heavy post\n ## tube round a round lens, a fine crosshair with heavy posts at its ends, a red dot in the middle, the glass's tint.\n ## A CanvasLayer of the camera's (\"ScopeView\", made when missing) - drawn by one canvas shader (Godot's own).\n \n+const BUILT_IN_ZOOM := 2.0   # (the automaton's rifle's own scope - the laser, pulse, plasma, rail, cryo rifles' model)\n const MOD_ZOOM := 2.5        # (a gun with the Long Scope mod)\n const IN_FROM := 0.7         # ads_k from which the scope's picture fades in...\n const LAYER := -1            # (over the world, under every layer of the HUD)",
+      "added": 1,
+      "removed": 0,
+      "title": "## tube round a round lens, a fine crosshair with heavy post",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -49,6 +50,9 @@ static func zoom_of\n \tvar lo: Dictionary = w.loadout()\n \tvar kind := Gear.kind_of(str(lo.get(\"weapon\", \"\")))\n \tvar z := float((Gear.FOOT.get(kind, {}) as Dictionary).get(\"scope\", 0.0))\n+\tif z <= 0.0 and kind != \"\" and Gear.FOOT.has(kind) and not bool(Gear.FOOT[kind].get(\"melee\", false)) \\\n+\t\t\tand not load(\"res://scripts/world/models/equip_rig.gd\").LOOK.has_look(kind):\n+\t\tz = BUILT_IN_ZOOM   # (worn as the automaton's own rifle - its model has a scope on its rail: looked through)\n \tif kind != \"\" and not bool((Gear.FOOT.get(kind, {}) as Dictionary).get(\"melee\", false)):\n \t\tfor slot in [\"mod1\", \"mod2\"]:\n \t\t\tif Gear.kind_of(str(lo.get(slot, \"\"))) == \"scope\":",
+      "added": 3,
+      "removed": 0,
+      "title": "static func zoom_of",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_life.gd",
+    "kind": "modified",
+    "explanation": "Changed: Drachmas on the pirates and in the camp's crates, not a camp purse.",
+    "hunks": [
+     {
+      "diff": "@@ -867,6 +867,9 @@ func terminal_here\n \t\treturn []\n \tif not cave_chest_here().is_empty():\n \t\treturn [\"Open the chest\", \"cave_chest\"]\n+\tvar csp: Array = load(\"res://scripts/world/life/camp_stash.gd\").prompt(self)   # (a pirate camp's crate in reach: its stash)\n+\tif not csp.is_empty():\n+\t\treturn csp\n \tvar lp := CosmosLoot.prompt(self)   # (the loot of the dead in reach)\n \tif not lp.is_empty():\n \t\treturn lp",
+      "added": 3,
+      "removed": 0,
+      "title": "func terminal_here",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -932,6 +935,8 @@ func use_terminal\n \t\tsandbox.drop_or_pick()\n \telif id == \"loot\":\n \t\tCosmosLoot.of(self).take()\n+\telif id.begins_with(\"stash\"):\n+\t\tload(\"res://scripts/world/life/camp_stash.gd\").open(self, id)\n \telif id.begins_with(\"sit:\") and hangar and walker:\n \t\tvar st: Dictionary = hangar.seats[int(id.trim_prefix(\"sit:\"))]\n \t\twalker.sit(st, hangar.sit_point(st))",
+      "added": 2,
+      "removed": 0,
+      "title": "func use_terminal",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "shaders/world/npc_shield.gdshader",
+    "kind": "new",
+    "explanation": "New: Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,14 @@ \n+shader_type spatial;\n+// A fighter's personal shield flaring as it takes a hit (npc_medic.gd): a blue rim about its body, additive, faded by the\n+// instance's \"k\" (1 a hit, more when it breaks, 0 gone).\n+render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled;\n+\n+instance uniform float k = 0.0;\n+uniform vec3 tint : source_color = vec3(0.35, 0.7, 1.0);\n+\n+void fragment() {\n+\tfloat rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);\n+\tfloat hex = 0.85 + 0.15 * sin(UV.x * 90.0) * sin(UV.y * 50.0);\n+\tALBEDO = tint;\n+\tALPHA = clamp(k * (rim * 0.9 + 0.08) * hex, 0.0, 1.0);\n+}",
+      "added": 14,
+      "removed": 0,
+      "title": "Lines 1,14",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ammo.gd",
+    "kind": "new",
+    "explanation": "New: Ammunition: every gun its own, magazines, reloads, the ammo panel.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,117 @@ \n+extends TestCase\n+## Ammo (scripts/sim/ammo.gd): each gun its own ammo and magazine; your shots empty the magazine and it reloads from\n+## the reserve; NPC fighters carry rounds for their gun, run dry, and leave what's left as loot. The ammo panel\n+## (ammo_panel.gd) shows it bottom right.\n+\n+const AMMO := \"res://scripts/sim/ammo.gd\"\n+\n+\n+class FakeWalker:\n+\textends Node3D\n+\n+\n+class FakeNpc:\n+\textends Node3D\n+\tvar weapon := \"rifle\"\n+\n+\n+func _data() -> Node:\n+\tvar d: Node = load(\"res://scripts/sim/player_data.gd\").new()\n+\td.loadout[\"weapon\"] = \"gear:laser_rifle:0\"\n+\treturn d\n+\n+\n+func test_every_gun_its_own_ammo() -> void:\n+\tvar A: GDScript = load(AMMO)\n+\tA.register()\n+\tvar seen := {}\n+\tfor kind in A.OF:\n+\t\tvar sp: Array = A.OF[kind]\n+\t\tcheck(Items.exists(str(sp[0])), \"%s's ammo %s is an item\" % [kind, sp[0]])\n+\t\tcheck(not seen.has(sp[0]), \"%s's ammo is its own\" % kind)\n+\t\tseen[sp[0]] = true\n+\t\tcheck(int(sp[1]) > 0 and float(sp[2]) > 0.0, \"%s has a magazine and a reload\" % kind)\n+\tcheck(A.spec(\"rifle\") == A.OF[A.DEFAULT_KIND], \"a plain rifle takes the default gun's ammo\")\n+\tcheck(A.spec(\"labrys\").is_empty(), \"a blade takes none\")\n+\n+\n+func test_your_magazine_empties_and_reloads() -> void:\n+\tvar A: GDScript = load(AMMO)\n+\tvar d := _data()\n+\tvar wid: String = A.gun_of(d)\n+\tcheck(wid == \"gear:laser_rifle:0\", \"the worn laser rifle is a gun\")\n+\tvar w := FakeWalker.new()\n+\tvar sp: Array = A.spec(wid)\n+\tvar mag := int(sp[1])\n+\tcheck(A.loaded(d, wid) == mag, \"the first look: a full magazine\")\n+\tvar res0: int = A.reserve(d, str(sp[0]))\n+\tcheck(res0 == mag * (A.START_MAGS - 1), \"the rest of the starting magazines in reserve (%d)\" % res0)\n+\tvar fired := 0\n+\tfor i in mag:\n+\t\tfired += 1 if A.shoot(d, w) else 0\n+\tcheck(fired == mag, \"a magazine's shots fire (%d)\" % fired)\n+\tcheck(A.loaded(d, wid) == 0, \"the magazine empty\")\n+\tcheck(A.reloading(w), \"an empty magazine reloads by itself\")\n+\tcheck(not A.shoot(d, w), \"nothing fires while reloading\")\n+\tw.set_meta(\"reload\", [wid, 0.0])   # (the reload's time up)\n+\tA.tick(d, w)\n+\tcheck(A.loaded(d, wid) == mag, \"reloaded: a full magazine\")\n+\tcheck(A.reserve(d, str(sp[0])) == res0 - mag, \"out of the reserve\")\n+\td.carried.erase(str(sp[0]))\n+\td.items.erase(str(sp[0]))\n+\tfor i in mag:\n+\t\tA.shoot(d, w)\n+\tw.set_meta(\"reload\", [wid, 0.0])\n+\tA.tick(d, w)\n+\tcheck(not A.shoot(d, w), \"no rounds left: dry\")\n+\tw.free()\n+\td.free()\n+\n+\n+func test_npcs_carry_fire_and_drop_rounds() -> void:\n+\tvar A: GDScript = load(AMMO)\n+\tvar n := FakeNpc.new()\n+\tcheck(A.npc_shoot(n), \"a fighter fires\")\n+\tvar mag := int(n.get_meta(\"mag_size\"))\n+\tcheck(int(n.get_meta(\"mag\")) == mag - 1, \"a round out of its magazine\")\n+\tcheck(int(n.get_meta(\"ammo\")) >= mag * A.NPC_MAGS[0], \"spare magazines carried\")\n+\tvar left := int(n.get_meta(\"mag\")) + int(n.get_meta(\"ammo\"))\n+\tvar loot: Dictionary = A.npc_loot(n)\n+\tcheck(int(loot.get(str(n.get_meta(\"ammo_id\")), 0)) == left, \"what's left is loot: %s\" % str(loot))\n+\tcheck(not A.npc_shoot(n), \"dry: no shot\")\n+\tcheck(A.npc_dry(n), \"known dry\")\n+\tvar bow := FakeNpc.new()\n+\tbow.weapon = \"bow\"\n+\tcheck(A.npc_shoot(bow), \"a bow takes no ammo\")\n+\tn.free()\n+\tbow.free()\n+\n+\n+class FakeCosmos:\n+\textends Node\n+\tvar walker: Node3D = null\n+\n+\n+func test_ammo_panel_shows_the_worn_gun() -> void:\n+\tvar old: Node = CosmosGame.data\n+\tCosmosGame.data = _data()\n+\tvar hud := Control.new()\n+\tvar c := FakeCosmos.new()\n+\tc.walker = FakeWalker.new()\n+\thud.add_child(c)\n+\thud.add_child(c.walker)\n+\ttree.root.add_child(hud)\n+\tload(\"res://scripts/world/player/ammo_panel.gd\").ensure(hud, c)\n+\tvar p := hud.get_node_or_null(\"AmmoPanel\") as Control\n+\tcheck(p != null, \"the panel made\")\n+\tp._process(0.016)\n+\tcheck(p.visible, \"shown with a gun worn\")\n+\tvar st: Array = p.get_meta(\"shown\", [])\n+\tcheck(st.size() == 5 and int(st[1]) == 30, \"magazine of the laser rifle shown: %s\" % str(st))\n+\tcheck(p.has_node(\"Pic\"), \"the gun's side picture viewport made\")\n+\tCosmosGame.data.loadout[\"weapon\"] = \"\"\n+\tp._process(0.016)\n+\tcheck(not p.visible, \"hidden with no gun\")\n+\thud.queue_free()\n+\tCosmosGame.data.free()\n+\tCosmosGame.data = old",
+      "added": 117,
+      "removed": 0,
+      "title": "Lines 1,117",
+      "note": "+117 -0 lines."
+     }
+    ],
+    "added": 117,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_camp_stash.gd",
+    "kind": "new",
+    "explanation": "New: Drachmas on the pirates and in the camp's crates, not a camp purse.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,46 @@ \n+extends TestCase\n+## A pirate camp's stash (camp_stash.gd): a starting stash with drachmas, refilled by reinforcements up to its caps,\n+## a fresh one when the camp's settled again; the recruits bring it in (PirateEmpire).\n+\n+const S := \"res://scripts/world/life/camp_stash.gd\"\n+const PE := \"res://scripts/sim/pirate_empire.gd\"\n+\n+\n+func test_stash_filled_and_capped() -> void:\n+\tvar st: GDScript = load(S)\n+\tvar c := {\"key\": \"camp:s:1\"}\n+\tvar a: Dictionary = st.of(c)\n+\tcheck(int(a.get(\"credits\", 0)) >= st.START_CREDITS[0], \"drachmas in the crates (%s)\" % str(a))\n+\tcheck_eq(str(st.of(c)), str(a), \"the same stash after\")\n+\tvar r := RandomNumberGenerator.new()\n+\tr.seed = 4\n+\tvar c0 := int(a[\"credits\"])\n+\tst.bring(c, 2, r)\n+\tcheck(int(st.of(c)[\"credits\"]) > c0, \"two recruits bring more\")\n+\tst.bring(c, 200, r)\n+\tvar items := 0\n+\tfor id in st.of(c):\n+\t\tif id != \"credits\":\n+\t\t\titems += int(st.of(c)[id])\n+\t\t\tcheck(Items.exists(id), \"%s is an item\" % id)\n+\tcheck(int(st.of(c)[\"credits\"]) <= st.CAP_CREDITS, \"drachmas capped\")\n+\tcheck(items <= st.CAP_ITEMS + 3, \"things capped (%d)\" % items)\n+\tc[\"stash\"] = {}\n+\tst.fresh(c, r)\n+\tcheck(int(st.of(c)[\"credits\"]) >= st.START_CREDITS[0], \"a fresh stash for a camp settled again\")\n+\n+\n+func test_recruits_refill_the_crates() -> void:\n+\tPeople.reset()\n+\tvar pe: GDScript = load(PE)\n+\tvar key := \"camp:s:2\"\n+\tvar ids: Array = pe.folk(key, \"atrapos\", \"T\")\n+\tvar c: Dictionary = pe.camp(key)\n+\tc[\"stash\"] = {}\n+\tfor i in 3:\n+\t\tPeople._die(People.person(ids[-1 - i]), \"Killed by an offworlder\")\n+\tGalaxy.time += pe.FIGHT_QUIET + 1.0\n+\tPeople.person(pe.members(key)[0])[\"money\"] = 5000\n+\tpe.folk(key)\n+\tcheck(int((c.get(\"stash\", {}) as Dictionary).get(\"credits\", 0)) > 0, \"the recruits brought loot to the crates (%s)\" % str(c.get(\"stash\")))\n+\tPeople.reset()",
+      "added": 46,
+      "removed": 0,
+      "title": "Lines 1,46",
+      "note": "+46 -0 lines."
+     }
+    ],
+    "added": 46,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_loot.gd",
+    "kind": "modified",
+    "explanation": "Changed: Drachmas on the pirates and in the camp's crates, not a camp purse.",
+    "hunks": [
+     {
+      "diff": "@@ -68,6 +68,25 @@ func test_people_leave_their_kind_of_loot\n \tcheck(int(pg.get(\"rifle_charges\", 0)) >= 1, \"a pirate: rifle charges\")\n \tcheck_eq(CosmosLoot.title_of(pirate), \"pirate\", \"named\")\n \tpirate.free()\n+\t# Someone of People: their own purse - a pirate all of it, once (taken off the body), anyone else a part of it.\n+\tvar pe: GDScript = load(\"res://scripts/sim/pirate_empire.gd\")\n+\tvar ids: Array = pe.folk(\"camp:loot:1\", \"atrapos\", \"T\")\n+\tvar pp: Dictionary = People.person(ids[0])\n+\tpp[\"money\"] = 345\n+\tvar named := CosmosNpc.new()\n+\tnamed.set_meta(\"person\", str(ids[0]))\n+\tvar ng := CosmosLoot.contents_for(named, rng)\n+\tcheck_eq(int(ng.get(\"credits\", 0)), 345, \"a named pirate: his own purse (%s)\" % str(ng))\n+\tcheck_eq(int(pp[\"money\"]), 0, \"taken off him: not dropped twice\")\n+\tnamed.free()\n+\tvar folk := CosmosNpc.new()\n+\tfolk.role = \"guard\"\n+\tfolk.set_meta(\"person\", str(ids[1]))\n+\tPeople.person(ids[1])[\"money\"] = 1000\n+\tvar fg := CosmosLoot.contents_for(folk, rng)\n+\tcheck(int(fg.get(\"credits\", 0)) >= 100 and int(fg.get(\"credits\", 0)) <= 300, \"someone else: a part of their savings (%s)\" % str(fg))\n+\tfolk.free()\n+\tPeople.reset()\n \tvar sk := CosmosNpc.new()\n \tsk._as_foe(5, \"skeleton\", false)\n \tvar sg := CosmosLoot.contents_for(sk, rng)",
+      "added": 19,
+      "removed": 0,
+      "title": "func test_people_leave_their_kind_of_loot",
+      "note": "+19 -0 lines."
+     }
+    ],
+    "added": 19,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_npc_medic.gd",
+    "kind": "new",
+    "explanation": "New: Personal shields, medkits and medics.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,63 @@ \n+extends TestCase\n+## Fighters' care (npc_medic.gd): a personal shield and medkits on every armed fighter, a medkit used when badly hurt\n+## (100 at once, then 25 a second for 4 s), the medic's beam on the worst-hurt ally (25 a second), what's left as loot.\n+\n+const MD := \"res://scripts/world/life/npc_medic.gd\"\n+\n+\n+func _cosmos() -> Node:\n+\tvar g := GDScript.new()\n+\tg.source_code = \"extends Node3D\\nvar npcs: Array = []\\n\"\n+\tg.reload()\n+\tvar c := Node3D.new()\n+\tc.set_script(g)\n+\ttree.root.add_child(c)\n+\treturn c\n+\n+\n+func _fighter(c: Node, at: Vector3) -> CosmosNpc:\n+\tvar n := CosmosNpc.new()\n+\tn.role = \"pirate\"\n+\tn.weapon = \"rifle\"\n+\tn.max_hp = 200.0\n+\tn.hp = 200.0\n+\tn.cosmos = c\n+\tc.add_child(n)\n+\tn.global_position = at\n+\tc.npcs.append(n)\n+\treturn n\n+\n+\n+func test_shield_medkits_and_the_beam() -> void:\n+\tvar M: GDScript = load(MD)\n+\tvar c := _cosmos()\n+\tvar a := _fighter(c, Vector3.ZERO)\n+\tM.ensure(a)\n+\tcheck(float(a.get_meta(\"es_max\", 0.0)) >= M.SHIELD, \"a personal shield\")\n+\tcheck(int(a.get_meta(\"medkits\", 0)) >= 1, \"a medkit or two\")\n+\tcheck(Items.exists(\"field_medkit\"), \"the medkit is an item\")\n+\ta.hurt(20.0, Vector3(5, 0, 0))\n+\tcheck(is_equal_approx(a.hp, 200.0), \"the shield took the first hit (hp %.1f)\" % a.hp)\n+\ta.hp = 50.0\n+\tcheck(M.medkit_due(a, a.hp, a.max_hp), \"badly hurt: a medkit due\")\n+\tvar k0 := int(a.get_meta(\"medkits\"))\n+\tM.use_medkit(a, {})\n+\tcheck(is_equal_approx(a.hp, 150.0), \"100 at once (%.1f)\" % a.hp)\n+\tcheck_eq(int(a.get_meta(\"medkits\")), k0 - 1, \"one used\")\n+\tawait tree.create_timer(1.0).timeout\n+\tcheck(a.hp > 165.0 and a.hp < 185.0, \"then about 25 a second (%.1f after 1 s)\" % a.hp)\n+\tvar medic := _fighter(c, Vector3(6, 0, 0))\n+\tmedic.set_meta(\"medic\", true)\n+\tvar b := _fighter(c, Vector3(10, 0, 0))\n+\tb.hp = 60.0\n+\tcheck(M.patient(medic) == b, \"the medic picks the worst hurt\")\n+\tvar h0 := b.hp\n+\tfor i in 10:\n+\t\tM.beam(medic, b, 0.1, Vector3.UP)\n+\tcheck(absf(b.hp - h0 - 25.0) < 0.5, \"the beam: 25 a second (%.1f)\" % (b.hp - h0))\n+\tcheck(medic.get_node_or_null(\"HealBeam\") != null and (medic.get_node(\"HealBeam\") as Node3D).visible, \"the green beam drawn\")\n+\tM.beam_off(medic)\n+\tcheck(not (medic.get_node(\"HealBeam\") as Node3D).visible, \"and put away\")\n+\tvar loot := CosmosLoot.contents_for(a, RandomNumberGenerator.new())\n+\tcheck(int(loot.get(\"field_medkit\", 0)) == k0 - 1 or k0 - 1 == 0, \"the medkits left are loot (%s)\" % str(loot))\n+\tc.queue_free()",
+      "added": 63,
+      "removed": 0,
+      "title": "Lines 1,63",
+      "note": "+63 -0 lines."
+     }
+    ],
+    "added": 63,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_pirates.gd",
+    "kind": "modified",
+    "explanation": "Changed: Drachmas on the pirates and in the camp's crates, not a camp purse.",
+    "hunks": [
+     {
+      "diff": "@@ -42,14 +42,13 @@ func test_promotion_on_death\n \t\tif People.person(id)[\"rank\"] == \"captain\":\n \t\t\tcap = id\n \t\t\tbreak\n-\tvar wealth := int(c[\"wealth\"])\n \tvar raider: String = ids[-1]\n \tcheck_eq(People.person(raider)[\"rank\"], \"raider\", \"last is a raider\")\n \tPeople._die(People.person(cap), \"Killed in a raid\")\n \tcheck(not People.person(cap)[\"alive\"], \"the captain is dead\")\n \tvar caps := ids.filter(func(i): return People.person(i)[\"alive\"] and People.person(i)[\"rank\"] == \"captain\")\n \tcheck(not caps.is_empty(), \"a raider took the captain's place\")\n-\tcheck(int(c[\"wealth\"]) < wealth, \"the loss costs the camp\")\n+\tcheck_eq(pe.purse_of(pe.members(\"camp:t:1\")), pe.members(\"camp:t:1\").reduce(func(a, i): return a + maxi(0, int(People.person(i)[\"money\"])), 0), \"the camp's means are its people's purses\")\n \tPeople._die(People.person(lord), \"Killed by an offworlder\")\n \tcheck(str(c[\"lord\"]) != \"\" and str(c[\"lord\"]) != lord and People.person(str(c[\"lord\"]))[\"rank\"] == \"lord\", \"a new lord\")\n \tcheck(People.person(str(c[\"lord\"]))[\"alive\"], \"the new lord lives\")",
+      "added": 1,
+      "removed": 2,
+      "title": "func test_promotion_on_death",
+      "note": "+1 -2 lines."
+     },
+     {
+      "diff": "@@ -61,7 +60,7 @@ func test_promotion_on_death\n \tcheck_eq(pe.members(\"camp:t:1\").size(), n0, \"nobody joins straight after a fight\")\n \tvar t0 := Galaxy.time\n \tGalaxy.time += pe.FIGHT_QUIET + 1.0\n-\tc[\"wealth\"] = 1000\n+\tPeople.person(str(c[\"lord\"]))[\"money\"] = 1000\n \tpe.folk(\"camp:t:1\")\n \tcheck_eq(pe.members(\"camp:t:1\").size(), int(c[\"size\"]), \"the gaps refilled once it's quiet\")\n \tGalaxy.time = t0",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_promotion_on_death",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -69,7 +68,7 @@ func test_promotion_on_death\n \n \n ## Reinforcements come slowly, cost the camp, only by ship (flagged arriving), never mid-fight; a camp killed off is abandoned\n-## with its hoard left, and settled again much later.\n+## (no camp hoard: the money was its people's), and settled again later.\n func test_reinforcements_and_abandonment() -> void:\n \t_fresh()\n \tvar pe: GDScript = load(PE)",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_promotion_on_death",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -89,14 +88,17 @@ func test_reinforcements_and_abandonment\n \tpe.folk(key)\n \tcheck_eq(pe.members(key).size(), ids.size() - 4, \"nobody while they're fighting\")\n \tGalaxy.time += pe.FIGHT_QUIET + 1.0\n-\tc[\"wealth\"] = pe.RECRUIT_COST * 3 + 10\n+\tvar old: Array = pe.members(key)\n+\tfor i in old:   # (their purses: enough between them for three)\n+\t\tPeople.person(i)[\"money\"] = 0\n+\tPeople.person(old[0])[\"money\"] = pe.RECRUIT_COST * 3 + 10\n \tpe.folk(key)\n \tvar now: Array = pe.members(key)\n \tcheck_eq(now.size(), ids.size() - 1, \"a shipload of what they can pay for (3)\")\n-\tcheck(int(c[\"wealth\"]) < pe.RECRUIT_COST, \"paid for (%d left)\" % int(c[\"wealth\"]))\n+\tcheck(pe.purse_of(old) < pe.RECRUIT_COST, \"paid for out of their purses (%d left)\" % pe.purse_of(old))\n \tvar coming := now.filter(func(i): return People.person(i).has(\"arriving\"))\n \tcheck_eq(coming.size(), 3, \"the recruits are on their way by ship\")\n-\tc[\"wealth\"] = 5000\n+\tPeople.person(pe.members(key)[0])[\"money\"] = 5000\n \tpe.folk(key)\n \tcheck_eq(pe.members(key).size(), ids.size() - 1, \"one ship a while, not one a tick\")\n \tGalaxy.time += pe.RECRUIT_EVERY + 1.0",
+      "added": 6,
+      "removed": 3,
+      "title": "func test_reinforcements_and_abandonment",
+      "note": "+6 -3 lines."
+     },
+     {
+      "diff": "@@ -104,15 +106,14 @@ func test_reinforcements_and_abandonment\n \tcheck_eq(pe.members(key).size(), ids.size(), \"the next ship, a while later\")\n \tpe.landed_unseen(key)\n \tcheck(pe.members(key).all(func(i): return not People.person(i).has(\"arriving\")), \"landed out of sight: home\")\n-\t# Wiped out: abandoned, its hoard left, nobody comes - till much later.\n+\t# Wiped out: abandoned, nobody comes - till later.\n \tfor id in pe.members(key):\n \t\tPeople._die(People.person(id), \"Killed by an offworlder\")\n-\tc[\"wealth\"] = 700   # (each lord's fall halves it: what's left of the hoard)\n \tpe.folk(key)\n \tcheck(pe.abandoned(key), \"abandoned\")\n-\tcheck(int(c.get(\"hoard\", 0)) > 0 and int(c[\"wealth\"]) == 0, \"its hoard left behind (%d)\" % int(c.get(\"hoard\", 0)))\n+\tcheck(int(c.get(\"hoard\", 0)) == 0, \"no camp hoard: the drachmas were on its people\")\n \tcheck(pe.camp_name(\"t\", 9).begins_with(\"Abandoned\"), \"named so: %s\" % pe.camp_name(\"t\", 9))\n-\tGalaxy.time += pe.RECRUIT_EVERY * 5.0\n+\tGalaxy.time += pe.RESETTLE_AFTER * 0.9\n \tcheck(pe.folk(key).is_empty(), \"nobody refills an abandoned camp\")\n \tvar back := false\n \tfor i in 12:",
+      "added": 3,
+      "removed": 4,
+      "title": "func test_reinforcements_and_abandonment",
+      "note": "+3 -4 lines."
+     },
+     {
+      "diff": "@@ -136,16 +137,16 @@ func test_raids_by_numbers\n \tr.seed = 3\n \tvar won := 0\n \tfor i in 12:\n-\t\tvar w0 := int(c[\"wealth\"])\n+\t\tvar w0: int = pe.purse_of(pe.members(\"camp:t:2\"))\n \t\tvar res: Dictionary = pe.abstract_raid(\"camp:t:2\", r)\n \t\tif res.is_empty():\n \t\t\tpe.folk(\"camp:t:2\")\n \t\t\tcontinue\n \t\tif res[\"won\"]:\n \t\t\twon += 1\n-\t\t\tcheck(int(c[\"wealth\"]) > w0, \"a won raid brings loot\")\n+\t\t\tcheck(pe.purse_of(pe.members(\"camp:t:2\")) > w0, \"a won raid fills the raiders' purses\")\n \t\telse:\n-\t\t\tcheck(int(c[\"wealth\"]) <= w0, \"a lost raid costs\")\n+\t\t\tcheck(pe.purse_of(pe.members(\"camp:t:2\")) <= w0, \"a lost raid costs them\")\n \t\tpe.folk(\"camp:t:2\")\n \tcheck(int(c[\"raids\"]) > 0, \"raids counted (%d)\" % int(c[\"raids\"]))\n \tvar any_log := false",
+      "added": 3,
+      "removed": 3,
+      "title": "func test_raids_by_numbers",
+      "note": "+3 -3 lines."
+     },
+     {
+      "diff": "@@ -396,13 +397,14 @@ func test_camp_ship_landed_and_bands_driven\n \t\tcheck(lead.get_meta(\"band_target\", null) == victim, \"band_target is the caravan's guard\")\n \t\tcheck_eq(str(lead.get_meta(\"band_mode\")), \"hunt\", \"band_mode hunt on the member\")\n \t\tvictim.dead = true\n-\t\tvar w0 := int(pe_camp(lead)[\"wealth\"])\n+\t\tvar pe2: GDScript = load(PE)\n+\t\tvar w0: int = pe2.purse_of(pe2.members(str(pe_camp(lead)[\"key\"])))\n \t\tdir._band(bid, b, 1.0)\n \t\tvar loot_goods := 0\n \t\tfor n in live_pirates:\n \t\t\tloot_goods += int((n.get_meta(\"goods\", {}) as Dictionary).get(\"grain\", 0))\n \t\tcheck(loot_goods >= 12, \"the caravan's grain is carried by the band as goods (%d)\" % loot_goods)\n-\t\tcheck(int(pe_camp(lead)[\"wealth\"]) > w0, \"the camp is richer for the raid\")\n+\t\tcheck(pe2.purse_of(pe2.members(str(pe_camp(lead)[\"key\"]))) > w0, \"its people's purses are fuller for the raid\")\n \t\tvictim.queue_free()\n \t\t# the town's edge: an armed townsman near the lead - the band hunts him (band_mode hunt, band_target set)\n \t\tvar guard := CosmosNpc.new()",
+      "added": 3,
+      "removed": 2,
+      "title": "func test_camp_ship_landed_and_bands_driven",
+      "note": "+3 -2 lines."
+     }
+    ],
+    "added": 18,
+    "removed": 16
+   }
+  ]
+ }
+}

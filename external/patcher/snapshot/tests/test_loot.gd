@@ -68,6 +68,25 @@ func test_people_leave_their_kind_of_loot() -> void:
 	check(int(pg.get("rifle_charges", 0)) >= 1, "a pirate: rifle charges")
 	check_eq(CosmosLoot.title_of(pirate), "pirate", "named")
 	pirate.free()
+	# Someone of People: their own purse - a pirate all of it, once (taken off the body), anyone else a part of it.
+	var pe: GDScript = load("res://scripts/sim/pirate_empire.gd")
+	var ids: Array = pe.folk("camp:loot:1", "atrapos", "T")
+	var pp: Dictionary = People.person(ids[0])
+	pp["money"] = 345
+	var named := CosmosNpc.new()
+	named.set_meta("person", str(ids[0]))
+	var ng := CosmosLoot.contents_for(named, rng)
+	check_eq(int(ng.get("credits", 0)), 345, "a named pirate: his own purse (%s)" % str(ng))
+	check_eq(int(pp["money"]), 0, "taken off him: not dropped twice")
+	named.free()
+	var folk := CosmosNpc.new()
+	folk.role = "guard"
+	folk.set_meta("person", str(ids[1]))
+	People.person(ids[1])["money"] = 1000
+	var fg := CosmosLoot.contents_for(folk, rng)
+	check(int(fg.get("credits", 0)) >= 100 and int(fg.get("credits", 0)) <= 300, "someone else: a part of their savings (%s)" % str(fg))
+	folk.free()
+	People.reset()
 	var sk := CosmosNpc.new()
 	sk._as_foe(5, "skeleton", false)
 	var sg := CosmosLoot.contents_for(sk, rng)

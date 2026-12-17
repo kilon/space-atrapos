@@ -42,14 +42,13 @@ func test_promotion_on_death() -> void:
 		if People.person(id)["rank"] == "captain":
 			cap = id
 			break
-	var wealth := int(c["wealth"])
 	var raider: String = ids[-1]
 	check_eq(People.person(raider)["rank"], "raider", "last is a raider")
 	People._die(People.person(cap), "Killed in a raid")
 	check(not People.person(cap)["alive"], "the captain is dead")
 	var caps := ids.filter(func(i): return People.person(i)["alive"] and People.person(i)["rank"] == "captain")
 	check(not caps.is_empty(), "a raider took the captain's place")
-	check(int(c["wealth"]) < wealth, "the loss costs the camp")
+	check_eq(pe.purse_of(pe.members("camp:t:1")), pe.members("camp:t:1").reduce(func(a, i): return a + maxi(0, int(People.person(i)["money"])), 0), "the camp's means are its people's purses")
 	People._die(People.person(lord), "Killed by an offworlder")
 	check(str(c["lord"]) != "" and str(c["lord"]) != lord and People.person(str(c["lord"]))["rank"] == "lord", "a new lord")
 	check(People.person(str(c["lord"]))["alive"], "the new lord lives")
@@ -61,7 +60,7 @@ func test_promotion_on_death() -> void:
 	check_eq(pe.members("camp:t:1").size(), n0, "nobody joins straight after a fight")
 	var t0 := Galaxy.time
 	Galaxy.time += pe.FIGHT_QUIET + 1.0
-	c["wealth"] = 1000
+	People.person(str(c["lord"]))["money"] = 1000
 	pe.folk("camp:t:1")
 	check_eq(pe.members("camp:t:1").size(), int(c["size"]), "the gaps refilled once it's quiet")
 	Galaxy.time = t0
@@ -69,7 +68,7 @@ func test_promotion_on_death() -> void:
 
 
 ## Reinforcements come slowly, cost the camp, only by ship (flagged arriving), never mid-fight; a camp killed off is abandoned
-## with its hoard left, and settled again much later.
+## (no camp hoard: the money was its people's), and settled again later.
 func test_reinforcements_and_abandonment() -> void:
 	_fresh()
 	var pe: GDScript = load(PE)
@@ -89,14 +88,17 @@ func test_reinforcements_and_abandonment() -> void:
 	pe.folk(key)
 	check_eq(pe.members(key).size(), ids.size() - 4, "nobody while they're fighting")
 	Galaxy.time += pe.FIGHT_QUIET + 1.0
-	c["wealth"] = pe.RECRUIT_COST * 3 + 10
+	var old: Array = pe.members(key)
+	for i in old:   # (their purses: enough between them for three)
+		People.person(i)["money"] = 0
+	People.person(old[0])["money"] = pe.RECRUIT_COST * 3 + 10
 	pe.folk(key)
 	var now: Array = pe.members(key)
 	check_eq(now.size(), ids.size() - 1, "a shipload of what they can pay for (3)")
-	check(int(c["wealth"]) < pe.RECRUIT_COST, "paid for (%d left)" % int(c["wealth"]))
+	check(pe.purse_of(old) < pe.RECRUIT_COST, "paid for out of their purses (%d left)" % pe.purse_of(old))
 	var coming := now.filter(func(i): return People.person(i).has("arriving"))
 	check_eq(coming.size(), 3, "the recruits are on their way by ship")
-	c["wealth"] = 5000
+	People.person(pe.members(key)[0])["money"] = 5000
 	pe.folk(key)
 	check_eq(pe.members(key).size(), ids.size() - 1, "one ship a while, not one a tick")
 	Galaxy.time += pe.RECRUIT_EVERY + 1.0
@@ -104,15 +106,14 @@ func test_reinforcements_and_abandonment() -> void:
 	check_eq(pe.members(key).size(), ids.size(), "the next ship, a while later")
 	pe.landed_unseen(key)
 	check(pe.members(key).all(func(i): return not People.person(i).has("arriving")), "landed out of sight: home")
-	# Wiped out: abandoned, its hoard left, nobody comes - till much later.
+	# Wiped out: abandoned, nobody comes - till later.
 	for id in pe.members(key):
 		People._die(People.person(id), "Killed by an offworlder")
-	c["wealth"] = 700   # (each lord's fall halves it: what's left of the hoard)
 	pe.folk(key)
 	check(pe.abandoned(key), "abandoned")
-	check(int(c.get("hoard", 0)) > 0 and int(c["wealth"]) == 0, "its hoard left behind (%d)" % int(c.get("hoard", 0)))
+	check(int(c.get("hoard", 0)) == 0, "no camp hoard: the drachmas were on its people")
 	check(pe.camp_name("t", 9).begins_with("Abandoned"), "named so: %s" % pe.camp_name("t", 9))
-	Galaxy.time += pe.RECRUIT_EVERY * 5.0
+	Galaxy.time += pe.RESETTLE_AFTER * 0.9
 	check(pe.folk(key).is_empty(), "nobody refills an abandoned camp")
 	var back := false
 	for i in 12:
@@ -136,16 +137,16 @@ func test_raids_by_numbers() -> void:
 	r.seed = 3
 	var won := 0
 	for i in 12:
-		var w0 := int(c["wealth"])
+		var w0: int = pe.purse_of(pe.members("camp:t:2"))
 		var res: Dictionary = pe.abstract_raid("camp:t:2", r)
 		if res.is_empty():
 			pe.folk("camp:t:2")
 			continue
 		if res["won"]:
 			won += 1
-			check(int(c["wealth"]) > w0, "a won raid brings loot")
+			check(pe.purse_of(pe.members("camp:t:2")) > w0, "a won raid fills the raiders' purses")
 		else:
-			check(int(c["wealth"]) <= w0, "a lost raid costs")
+			check(pe.purse_of(pe.members("camp:t:2")) <= w0, "a lost raid costs them")
 		pe.folk("camp:t:2")
 	check(int(c["raids"]) > 0, "raids counted (%d)" % int(c["raids"]))
 	var any_log := false
@@ -396,13 +397,14 @@ func test_camp_ship_landed_and_bands_driven() -> void:
 		check(lead.get_meta("band_target", null) == victim, "band_target is the caravan's guard")
 		check_eq(str(lead.get_meta("band_mode")), "hunt", "band_mode hunt on the member")
 		victim.dead = true
-		var w0 := int(pe_camp(lead)["wealth"])
+		var pe2: GDScript = load(PE)
+		var w0: int = pe2.purse_of(pe2.members(str(pe_camp(lead)["key"])))
 		dir._band(bid, b, 1.0)
 		var loot_goods := 0
 		for n in live_pirates:
 			loot_goods += int((n.get_meta("goods", {}) as Dictionary).get("grain", 0))
 		check(loot_goods >= 12, "the caravan's grain is carried by the band as goods (%d)" % loot_goods)
-		check(int(pe_camp(lead)["wealth"]) > w0, "the camp is richer for the raid")
+		check(pe2.purse_of(pe2.members(str(pe_camp(lead)["key"]))) > w0, "its people's purses are fuller for the raid")
 		victim.queue_free()
 		# the town's edge: an armed townsman near the lead - the band hunts him (band_mode hunt, band_target set)
 		var guard := CosmosNpc.new()

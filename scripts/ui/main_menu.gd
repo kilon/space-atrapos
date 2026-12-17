@@ -1077,7 +1077,7 @@ var _listen_slot := 0
 
 
 ## The Controls page's make-up: a page made before it (its groups side by side, every row built) is made again.
-const CONTROLS_V := 2
+const CONTROLS_V := 3
 ## The groups shown open at first (the game's own); the rest - Talos's tools, Patch Notes... - folded.
 const CONTROLS_OPEN := ["Menus", "Ship and on foot", "On foot", "Game", "Mouse", "Toolbar", "Everywhere", "Maps"]
 
@@ -1109,6 +1109,7 @@ func _build_controls() -> VBoxContainer:
 	all.pressed.connect(func(): Keybinds.reset(); _sync_controls())
 	top.add_child(all)
 	box.add_child(top)
+	box.add_child(_mouse_rows())
 	# The filter: the actions whose name, group or key has the words typed (their groups opened).
 	var fr := VBoxContainer.new()
 	fr.name = "ControlsFilter"
@@ -1173,6 +1174,63 @@ func _build_controls() -> VBoxContainer:
 	_show_controls_groups()
 	_sync_controls()
 	return box
+
+
+## The mouse on foot (Settings.MOUSE): speed, acceleration and smoothing for the normal view and for a scope, and the
+## vertical inverted - a slider each (a switch for the last), its value and a reset; applied at once.
+func _mouse_rows() -> VBoxContainer:
+	var mb := VBoxContainer.new()
+	mb.name = "MouseLook"
+	mb.add_theme_constant_override("separation", 4)
+	var head := UI.label("MOUSE (on foot)", 18, NeonTheme.HEAD)
+	mb.add_child(head)
+	for id in Settings.MOUSE:
+		var spec: Array = Settings.MOUSE[id]
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 12)
+		var lb := UI.label(str(spec[0]), 18)
+		lb.custom_minimum_size = Vector2(220, 0)
+		lb.tooltip_text = str(spec[5])
+		lb.mouse_filter = Control.MOUSE_FILTER_PASS
+		r.add_child(lb)
+		if float(spec[4]) <= 0.0:   # (a switch)
+			var cb := CheckBox.new()
+			cb.button_pressed = Settings.mouse(id) > 0.5
+			cb.tooltip_text = str(spec[5])
+			cb.toggled.connect(func(on: bool): Settings.set_mouse(id, 1.0 if on else 0.0))
+			r.add_child(cb)
+			mb.add_child(r)
+			continue
+		var sl := HSlider.new()
+		sl.min_value = float(spec[2]) * 100.0
+		sl.max_value = float(spec[3]) * 100.0
+		sl.step = float(spec[4]) * 100.0
+		sl.custom_minimum_size = Vector2(240, 28)
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.tooltip_text = str(spec[5])
+		r.add_child(sl)
+		var val := UI.label("", 18)
+		val.custom_minimum_size = Vector2(70, 0)
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r.add_child(val)
+		var rs := Button.new()
+		rs.icon = UI.reset_icon()
+		rs.tooltip_text = "Reset to default (%d%%)" % roundi(float(spec[1]) * 100.0)
+		rs.custom_minimum_size = Vector2(40, 32)
+		rs.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rs.focus_mode = Control.FOCUS_NONE
+		rs.pressed.connect(func(): sl.value = float(spec[1]) * 100.0)
+		r.add_child(rs)
+		sl.value = Settings.mouse(id) * 100.0
+		val.text = "%d%%" % roundi(sl.value)
+		rs.disabled = is_equal_approx(sl.value, float(spec[1]) * 100.0)
+		sl.value_changed.connect(func(v: float):
+			val.text = "%d%%" % roundi(v)
+			rs.disabled = is_equal_approx(v, float(spec[1]) * 100.0)
+			Settings.set_mouse(id, v / 100.0))
+		mb.add_child(r)
+	return mb
 
 
 ## The page itself (none yet: null - a meta: the menu lives through a hot reload).

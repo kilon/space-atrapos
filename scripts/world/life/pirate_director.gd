@@ -1684,7 +1684,6 @@ func camp_tick(pl: CosmosPlanet, i: int, camp: Array, here: Vector3) -> void:
 	_fight_watch(key)
 	var ids: Array = pe.folk(key, str(pl.rec.get("system", "")), str(pl.rec.get("name", "")))
 	if pe.abandoned(key):
-		_hoard(pl, cp, rec, dist)
 		_salvage_tick(pl, key, rec, camp[1])
 		return
 	if arr.is_empty():
@@ -1745,6 +1744,9 @@ func _spawn(pl: CosmosPlanet, cp: Vector3, pid: String, key: String, band: Strin
 	npc.set_meta("band_goal", cp)
 	npc.set_meta("band_target", null)
 	npc.set_meta("band_lead", false)
+	if k % 4 == 3:   # (every fourth of a camp a medic: his healing gun on his mates - npc_medic)
+		npc.set_meta("medic", true)
+		npc.label += " (medic)"
 	if band == "" and k < GUARDS:
 		npc.set_meta("garrison", true)   # (the camp's own guard: never drawn off it - route holds them inside the palisade)
 	elif band == "" and k < GUARDS + PATROLS:
@@ -2186,17 +2188,6 @@ func _salvage_unseen(key: String, rec: Dictionary, n) -> void:
 		sh.queue_free()
 
 
-## An abandoned camp's hoard, lying where they kept it, for whoever comes (once).
-func _hoard(pl: CosmosPlanet, cp: Vector3, rec: Dictionary, dist: float) -> void:
-	var dr := int(rec.get("hoard", 0))
-	if dr <= 0 or dist > 150.0:
-		return
-	rec["hoard"] = 0
-	var d := cp.normalized()
-	var at := pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
-	CosmosLoot.of(_cosmos()).drop(pl, at, pl.dir_world(d), "the pirates' hoard", {"credits": dr}, 3600.0, 1.6, pl)
-
-
 # --- Bands --------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -2461,7 +2452,7 @@ func _pick_goal(pl: CosmosPlanet, camp_pos: Vector3, c: Node, b: Dictionary, for
 
 
 ## A hunt's prey down: if it was the caravan's last, or a town's edge defender, the band loots - the goods in its members' meta
-## "goods" (CosmosLoot drops them on death), the camp's wealth up, the lead's log.
+## "goods" (CosmosLoot drops them on death), the camp's people's purses up, the lead's log.
 func _raid_won(b: Dictionary, live: Array, pl: CosmosPlanet, c: Node) -> void:
 	var prey: Dictionary = b.get("prey", {})
 	var goods := {}
