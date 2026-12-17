@@ -12,6 +12,11 @@ const THRUST := preload("res://scripts/world/models/ship_thrusters.gd")
 const TUNNEL := preload("res://scripts/world/space/hyper_tunnel.gd")
 
 
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _arrays(v: Variant) -> Array:
 	if v is Mesh:
 		return (v as Mesh).surface_get_arrays(0)

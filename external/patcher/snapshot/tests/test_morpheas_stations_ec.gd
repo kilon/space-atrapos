@@ -5,6 +5,11 @@ extends TestCase
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _model(id: String, over := {}, emp := "minoa") -> Dictionary:
 	var a := MorpheasAdapters.find(MorpheasAdapters.all_builtin(), id)
 	check(not a.is_empty(), "%s: an entry" % id)

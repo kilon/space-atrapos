@@ -13,6 +13,11 @@ const EMPIRES := ["minoa", "athens", "sparta", "mycenae", "ionia", "cyclades"]
 
 
 ## Both builds of a town: [the plain builder's, the cages'].
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _both(kind: String, seed: int, emp: String) -> Array:
 	var old := CosmosTown._make(kind, seed, emp, [false], false, false, false, true, false)
 	var ec := CosmosTown._make(kind, seed, emp)

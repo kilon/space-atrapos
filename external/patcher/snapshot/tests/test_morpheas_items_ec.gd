@@ -9,6 +9,11 @@ const IDS := ["armour_aegis_field", "armour_bronze_helmet", "armour_bronze_vambr
 	"weapon_minoan_quiver", "weapon_minoan_rifle", "weapon_minotaur_labrys", "weapon_pirate_rifle", "weapon_rifle"]
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func test_every_item_is_a_model() -> void:
 	for id: String in IDS:
 		var a := MorpheasAdapters.find(MorpheasAdapters.all_builtin(), id)

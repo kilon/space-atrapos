@@ -18,6 +18,11 @@ const STONE := "res://scripts/world/assets/waystone.gd"
 
 
 ## `look`'s build both ways: [old, ec].
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _both(path: String, seed := 0, params := {}) -> Array:
 	var old: Dictionary = PEC.old(func(): return load(path).call("build", seed, params.duplicate(true)))
 	var ec: Dictionary = load(path).call("build", seed, params.duplicate(true))

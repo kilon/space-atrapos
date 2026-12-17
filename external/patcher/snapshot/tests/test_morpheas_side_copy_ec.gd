@@ -3,6 +3,11 @@ extends TestCase
 ## family records cages as its ECurve model - plants and armour too, whose recorders are the game script's own.
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func test_side_copy_builds_open_as_models() -> void:
 	var want := ["flora", "armour_bronze_helmet", "armour_aegis_field", "farmland", "ship", "fauna", "char_player"]
 	for a in MorpheasAdapters.all():

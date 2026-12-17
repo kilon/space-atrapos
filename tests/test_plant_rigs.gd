@@ -7,6 +7,11 @@ const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const PR := preload("res://scripts/world/life/plant_rig.gd")
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func test_every_species_has_parts_and_a_rig() -> void:
 	var n := 0
 	for sp in CosmosFlora.KIND_OF.keys():

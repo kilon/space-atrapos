@@ -6,6 +6,11 @@ extends TestCase
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _raw(id: String, params := {}) -> Dictionary:
 	var a := MorpheasAdapters.find(MorpheasAdapters.all(), id)
 	var p := MorpheasAdapters.defaults(a)

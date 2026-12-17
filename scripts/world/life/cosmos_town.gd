@@ -512,7 +512,9 @@ static func _made(kind: String, seed: int, empire: String, stop: Array, cold: bo
 	var got: Dictionary = TC.read(path)
 	if not got.is_empty():
 		return got
-	var r := _make(kind, seed, empire, stop, cold, hot, river)
+	# (the game's town: plain meshes straight from the builder - ECurve objects only in Morpheas, the user 2026-12-17;
+	# the game applies no ECurve edits to towns, and the cages were 14 s of a first city's 19 s build)
+	var r := _make(kind, seed, empire, stop, cold, hot, river, true, false)
 	if not stop[0] and not r.is_empty():
 		TC.write(path, r)
 	return r
@@ -577,7 +579,7 @@ func remake() -> void:
 	var out := {}
 	set_meta("remake", {"out": out, "task": Jobs.add(func():
 		if not stop[0]:
-			out.merge(_make(kind, seed, empire, stop, cold, hot, river)), false, "town again")})
+			out.merge(_make(kind, seed, empire, stop, cold, hot, river, true, false)), false, "town again")})   # (plain: as _made)
 
 
 ## Is its world's ground under it dug as deep as its canals now want (TownPlaces.DIG - PlanetShape's flats: a world

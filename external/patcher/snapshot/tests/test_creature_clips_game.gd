@@ -9,6 +9,11 @@ var _mod := ""
 var _ids: Array = []
 
 
+
+## (The game builds plain meshes; the clips are baked from Morpheas's rig of the cages - ec_edited.gd: on.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func teardown() -> void:
 	EditTarget.mod_id = ""
 	for id in _ids:

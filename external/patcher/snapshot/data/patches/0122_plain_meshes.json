@@ -1,0 +1,1000 @@
+{
+ "id": "0122",
+ "title": "The game builds from code: no ECurves unless edited",
+ "date": "2026-12-17",
+ "summary": "ECurve objects are now Morpheas's editing helper only: the game builds every code-made asset straight from its code, and turns to ECurves only for what you've edited - a ship flying one of your In-game variants. Towns, stations, ships, creatures and monsters, plants, props and the harbour, farm, temple and dungeon looks all skip the cages they never used in play: a city builds in 3 s instead of 19, every monster kind in 0.2 s instead of 7.5, the ships with half the triangles. A first-ever new game is playable about 12 s after the click (32 s this morning). Rocks, effects and characters stay on ECurves for now.",
+ "steps": [
+  {
+   "title": "Towns built straight from their code: a first new game in 11 s",
+   "text": "Asked (the user): ECurve objects are Morpheas's helper for editing - \"there is no reason to use eCurves in game unless you have to\"; the game should always take the fastest, lightest way. Applies to every asset made by code (towns first; the other families follow). - The game's towns were recorded as ECurve cages and meshed through them on every build, though the game applies no ECurve edits to towns.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "TOWNS BUILT STRAIGHT FROM THEIR CODE: A FIRST NEW...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_town.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "19.5 s",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "3.1 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "14.4 s",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "32.4 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "11.0 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The game builds plain meshes: ECurve cages only for Morpheas and ed...",
+   "text": "Asked (the user): ECurve objects are Morpheas's editing helper only - in the game every asset made by code is built straight from its code's plain mesher, unless it was edited in Morpheas (a saved recipe or an In-game variant). Towns went first (a first city 19.5 s -> 3.1 s); now the other families.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE GAME BUILDS PLAIN MESHES: ECURVE CAGES ONLY F...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_edited.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "props_ec.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "station_ec.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "19.5 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "3.1 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "38 files changed: CLAUDE.md, morpheas.gd, empire_ships_custom_kit.gd, ec_edited.gd, cosmos_flora.gd, cosmos_town.gd, creature_ec.gd, town_ec.gd, empire_hulls.gd, props_ec.gd, ship_kit.gd, station_ec.gd, test_creature_clips_game.gd, test_creature_rigs.gd, test_ec_characters.gd, test_ec_creatures.gd, test_ec_edited.gd, test_ec_effects.gd, test_ec_nature.gd, test_ec_props.gd, test_ec_ships.gd, t....",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "CLAUDE.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "empire_ships_custom_kit.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ec_edited.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "cosmos_flora.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "cosmos_town.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -81,6 +81,9 @@ ## Code layout\n   consts at the top, one static entry point (`build(seed, params)`, the game calls the same functions), helpers below; no\n   AI, placement, saving or per-frame work (the game class keeps those and calls the look). Entries: morpheas_adapters.gd,\n   morpheas_adapters_world.gd (stand-ins for what a look needs of the game: a flat or hilly PlanetShape, a ship).\n+  **Since 2026-12-17 the GAME builds plain meshes straight from the code; ECurve objects are made only when an asset is\n+  opened in Morpheas, and used in the game only for assets with saved edits or In-game variants** (the user: ECurves are\n+  for editing in Morpheas - a first city's cages cost 14 s of its 19 s build).\n   **Since 2026-12-10 (the golden rule) every asset but terrain is being rebuilt as ECurve objects of quad faces** - the plan:\n   external/reports/ecurve_quads/design.md; the core in scripts/world/ecurve/ (ec_object / ec_curve / ec_model / ec_io - the\n   data; ec_mesher - each quad a Coons patch at the object's one subdivision level; ec_bool - layer booleans; ec_cache;",
+      "added": 3,
+      "removed": 0,
+      "title": "## Code layout",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -115,6 +115,7 @@ ## The modelling focus asked for before Morpheas is opened s\n \n \n func _ready() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)   # (Morpheas builds every asset as ECurve cages; the game only an edited one's - ec_edited.gd)\n \tadd_to_group(\"live_settle\")   # (LiveLink waits for its workers before a hot reload - live_settle)\n \tset_anchors_and_offsets_preset(PRESET_FULL_RECT)\n \tMorpheasDebug.install_logger()",
+      "added": 1,
+      "removed": 0,
+      "title": "## The modelling focus asked for before Morpheas is opened s",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -191,6 +192,7 @@ func live_settle\n \n \n func _exit_tree() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", false)\n \tMorpheasDebug.cancel_build()   # (a paused build let go: every hook off)\n \tmats.stop()\n \tmodel.stop()",
+      "added": 1,
+      "removed": 0,
+      "title": "func live_settle",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/assets/empire_ships_custom_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -292,7 +292,8 @@ static func _key\n static func _key(emp: String, big: bool, v: int, reach := -1.0) -> String:\n \tif reach < 0.0:\n \t\treach = BIG if big else SMALL\n-\treturn \"%s|%d|%d|%d|cage\" % [emp, int(big), v, roundi(reach * 10.0)]   # (\"cage\": a running game's older, triangle-mesh entries are passed over)\n+\tvar mode := \"cage\" if bool(load(\"res://scripts/world/ecurve/ec_edited.gd\").cages()) else \"plain\"   # (never one served for the other)\n+\treturn \"%s|%d|%d|%d|%s\" % [emp, int(big), v, roundi(reach * 10.0), mode]   # (\"cage\": a running game's older, triangle-mesh entries are passed over)\n \n \n ## The designs made again from here (yours too: its cached hull dropped, made again when next asked) - after a change",
+      "added": 2,
+      "removed": 1,
+      "title": "static func _key",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -514,7 +515,7 @@ static func design\n \n ## (design) The design's hull, its parts, its layout - its bridge not yet planned.\n static func _design(emp: String, big: bool, v: int, reach: float, props := {}, split := false) -> Dictionary:\n-\tif big and not props.has(\"hatch_fit\") and not props.has(\"fit_try\"):\n+\tif big and not props.has(\"hatch_fit\") and not props.has(\"fit_try\") and load(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"cages\"):   # (plain meshers: the one build fits its hatch itself)\n \t\treturn _ec_fitted(emp, v, reach, props, split)\n \tvar d := ShipKit.Design.new()\n \td.props = props",
+      "added": 1,
+      "removed": 1,
+      "title": "static func design",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/ecurve/ec_edited.gd",
+    "kind": "new",
+    "explanation": "New: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,53 @@ \n+extends RefCounted\n+## Whether an asset is built as ECurve cages (the user, 2026-12-17: ECurve objects are Morpheas's editing helper only -\n+## \"there is no reason to use eCurves in game unless you have to\"). In the GAME every asset made by code is built\n+## straight from its code's plain mesher; cages are made only\n+##   - while Morpheas is open (its viewport, previews and editing: it sets the Engine meta \"ec_cages\"), or\n+##   - inside `with_cages(fn)` (this thread only): an asset the user EDITED in Morpheas - a recipe saved for it\n+##     (Recipes.for_asset - ec_build.gd applies it) or an In-game variant (variants.gd pick / in_game, id > 0) -\n+##     the one place the game still needs a cage, to lay the edits on.\n+## Looks AUTHORED as ECurves (ec_kit / ECB.run, no plain path) never ask. Plain data; any thread. No class_name (loaded by\n+## path - live code).\n+\n+const META := \"ec_cages\"\n+\n+static var _on := {}      # thread id -> depth: with_cages() running there\n+static var _lock := Mutex.new()\n+\n+\n+## Whether what's built on this thread now is made as cages.\n+static func cages() -> bool:\n+\tif Engine.has_meta(META):\n+\t\treturn true\n+\t_lock.lock()\n+\tvar on := _on.has(OS.get_thread_caller_id())\n+\t_lock.unlock()\n+\treturn on\n+\n+\n+## `fn`'s result with cages on, on this thread only while it runs (the game's edited assets: a variant's, a recipe's).\n+static func with_cages(fn: Callable) -> Variant:\n+\tvar id := OS.get_thread_caller_id()\n+\t_lock.lock()\n+\t_on[id] = int(_on.get(id, 0)) + 1\n+\t_lock.unlock()\n+\tvar v: Variant = fn.call()\n+\t_lock.lock()\n+\t_on[id] = int(_on[id]) - 1\n+\tif int(_on[id]) <= 0:\n+\t\t_on.erase(id)\n+\t_lock.unlock()\n+\treturn v\n+\n+\n+## Cages on / off for everything (Morpheas's _ready / _exit_tree; the tests of the cages).\n+static func set_all(on: bool) -> void:\n+\tif on:\n+\t\tEngine.set_meta(META, true)\n+\telif Engine.has_meta(META):\n+\t\tEngine.remove_meta(META)\n+\n+\n+## A cache key's tail: \"|ec\" when cages are made now, so plain and cage builds never serve one another.\n+static func tag() -> String:\n+\treturn \"|ec\" if cages() else \"\"",
+      "added": 53,
+      "removed": 0,
+      "title": "Lines 1,53",
+      "note": "+53 -0 lines."
+     }
+    ],
+    "added": 53,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/cosmos_flora.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -453,7 +453,9 @@ static func _make\n \n \n ## A plant's builder: flora_ec.gd's FRec - a CosmosFlora.M that keeps its faces as a quad cage.\n-static func _new_m() -> M:\n+static func _new_m(track := false) -> M:\n+\tif not track and not (load(\"res://scripts/world/ecurve/ec_edited.gd\") as GDScript).call(\"cages\"):\n+\t\treturn M.new()   # (the game: the plain builder - the quad cage is recorded only in Morpheas / for an edited plant, ec_edited.gd)\n \tvar r: RefCounted = (load(\"res://scripts/world/life/flora_ec.gd\") as GDScript).get(\"FRec\").new()\n \tif r is M:\n \t\treturn r",
+      "added": 3,
+      "removed": 1,
+      "title": "static func _make",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/cosmos_town.gd",
+    "kind": "modified",
+    "explanation": "Changed: Towns built straight from their code: a first new game in 11 s.",
+    "hunks": [
+     {
+      "diff": "@@ -512,7 +512,9 @@ static func _made\n \tvar got: Dictionary = TC.read(path)\n \tif not got.is_empty():\n \t\treturn got\n-\tvar r := _make(kind, seed, empire, stop, cold, hot, river)\n+\t# (the game's town: plain meshes straight from the builder - ECurve objects only in Morpheas, the user 2026-12-17;\n+\t# the game applies no ECurve edits to towns, and the cages were 14 s of a first city's 19 s build)\n+\tvar r := _make(kind, seed, empire, stop, cold, hot, river, true, false)\n \tif not stop[0] and not r.is_empty():\n \t\tTC.write(path, r)\n \treturn r",
+      "added": 3,
+      "removed": 1,
+      "title": "static func _made",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -577,7 +579,7 @@ func remake\n \tvar out := {}\n \tset_meta(\"remake\", {\"out\": out, \"task\": Jobs.add(func():\n \t\tif not stop[0]:\n-\t\t\tout.merge(_make(kind, seed, empire, stop, cold, hot, river)), false, \"town again\")})\n+\t\t\tout.merge(_make(kind, seed, empire, stop, cold, hot, river, true, false)), false, \"town again\")})   # (plain: as _made)\n \n \n ## Is its world's ground under it dug as deep as its canals now want (TownPlaces.DIG - PlanetShape's flats: a world",
+      "added": 1,
+      "removed": 1,
+      "title": "func remake",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/life/creature_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -23,6 +23,7 @@ ## sources), normals the mesher's \n ## sources), normals the mesher's (a grid's smooth surface; `melt`: the kit's turned normals carried over as a delta).\n ## Plain data; any thread (the meshing on the worker pool). No class_name (loaded by path - live code).\n \n+const EDITED := preload(\"res://scripts/world/ecurve/ec_edited.gd\")\n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const ECM := preload(\"res://scripts/world/ecurve/ec_model.gd\")\n const MESH := preload(\"res://scripts/world/ecurve/ec_mesher.gd\")",
+      "added": 1,
+      "removed": 0,
+      "title": "## sources), normals the mesher's",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -232,6 +233,8 @@ ##   name: the objects' names' stem; level: the grids' \n ##   name: the objects' names' stem; level: the grids' (LEVEL); tol: TOL.\n ## Returns {arrays, objects: [ECO...] (each its \"part\"), marks: [[first vertex, part id]...] of the output, stats}.\n static func to_cages(arr: Array, opts := {}) -> Dictionary:\n+\tif not EDITED.cages():   # (the game: the kit's own mesh as it is - no cages; ECurve objects only in Morpheas, ec_edited.gd)\n+\t\treturn _plain(arr, opts)\n \tvar t0 := Time.get_ticks_usec()\n \tvar V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]\n \tvar nv := V.size()",
+      "added": 2,
+      "removed": 0,
+      "title": "##   name: the objects' names' stem; level: the grids'",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -453,6 +456,23 @@ static func to_cages\n \tstats[\"tris\"] = (out[\"arrays\"][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3\n \tstats[\"us\"] = Time.get_ticks_usec() - t0\n \treturn {\"arrays\": out[\"arrays\"], \"objects\": clean, \"marks\": out[\"marks\"], \"stats\": stats}\n+\n+\n+## The game's route (no cages): the kit's arrays as built (indexed), no objects, its marks (or the one part).\n+static func _plain(arr: Array, opts: Dictionary) -> Dictionary:\n+\tvar a := arr\n+\tif not (arr[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty()):\n+\t\ta = arr.duplicate()\n+\t\tvar nv := (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()\n+\t\tvar idx := PackedInt32Array()\n+\t\tidx.resize(nv - nv % 3)\n+\t\tfor i in idx.size():\n+\t\t\tidx[i] = i\n+\t\ta[Mesh.ARRAY_INDEX] = idx\n+\tvar marks: Array = opts.get(\"marks\", [])\n+\tif marks.is_empty():\n+\t\tmarks = [[0, str(opts.get(\"part\", \"body\"))]]\n+\treturn {\"arrays\": a, \"objects\": [], \"marks\": marks, \"stats\": {}}\n \n \n ## An object without its recording keys (those starting \"_\").",
+      "added": 17,
+      "removed": 0,
+      "title": "static func to_cages",
+      "note": "+17 -0 lines."
+     }
+    ],
+    "added": 20,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/town_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -994,6 +994,8 @@ static func look_arrays\n static func look_arrays(a: Array, ecm_out := {}, name := \"building\") -> Array:\n \tif a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():\n \t\treturn a\n+\tif not (load(\"res://scripts/world/ecurve/ec_edited.gd\") as GDScript).call(\"cages\"):\n+\t\treturn a   # (the game: the builder's own arrays - ECurve cages only in Morpheas, ec_edited.gd)\n \tvar r := of_arrays(a, [], {\"name\": name, \"threads\": false, \"layer_of\": func(_p: String) -> String: return \"body\",\n \t\t\"object_of\": func(_p: String) -> String: return \"body/\" + name})\n \tecm_out.merge(r[\"ecm\"], true)",
+      "added": 2,
+      "removed": 0,
+      "title": "static func look_arrays",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -1003,8 +1005,8 @@ ## \n ## (dungeon_look - a dungeon's halls / torches) A builder's `mesh()` as ECurve cages meshed (the same layout, LodKit's\n ## morphing levels as Builder.mesh).\n static func builder_mesh(b: Object, name := \"dungeon\") -> ArrayMesh:\n-\tif (b.get(\"verts\") as PackedVector3Array).is_empty():\n-\t\treturn b.call(\"mesh\")\n+\tif (b.get(\"verts\") as PackedVector3Array).is_empty() or not (load(\"res://scripts/world/ecurve/ec_edited.gd\") as GDScript).call(\"cages\"):\n+\t\treturn b.call(\"mesh\")   # (the game: the builder's own mesh - cages only in Morpheas)\n \tvar a := []\n \ta.resize(Mesh.ARRAY_MAX)\n \ta[Mesh.ARRAY_VERTEX] = b.get(\"verts\")",
+      "added": 2,
+      "removed": 2,
+      "title": "##",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/models/empire_hulls.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -291,7 +291,9 @@ static func _key\n static func _key(emp: String, big: bool, v: int, reach := -1.0, vid := 0) -> String:\n \tif reach < 0.0:\n \t\treach = BIG if big else SMALL\n-\treturn \"%s|%d|%d|%d|cage%s\" % [emp, int(big), v, roundi(reach * 10.0), \"\" if vid == 0 else \"|v%d\" % vid]\n+\t# (plain in the game, cages in Morpheas or for a variant - never one served for the other: ec_edited.gd)\n+\tvar mode := \"cage\" if vid != 0 or bool(load(\"res://scripts/world/ecurve/ec_edited.gd\").cages()) else \"plain\"\n+\treturn \"%s|%d|%d|%d|%s%s\" % [emp, int(big), v, roundi(reach * 10.0), mode, \"\" if vid == 0 else \"|v%d\" % vid]\n \n \n ## The kind Morpheas names a ship by (its \"ship\" entry's kind: empire, size, design) - its variants'",
+      "added": 3,
+      "removed": 1,
+      "title": "static func _key",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -543,6 +545,9 @@ ## A design, `reach` its half length \n ## A design, `reach` its half length (m): ShipKit.finish's - its meshes' arrays as it flies and landed, its\n ## moving parts, its layout.\n static func design(emp: String, big: bool, v: int, reach: float, props := {}, split := false) -> Dictionary:\n+\tvar E: GDScript = load(\"res://scripts/world/ecurve/ec_edited.gd\")\n+\tif props.has(\"recipe\") and not E.call(\"cages\"):   # (an In-game variant's recipe is laid on the code's cages - the one thing the game makes them for; the rest plain)\n+\t\treturn E.call(\"with_cages\", func(): return design(emp, big, v, reach, props, split))\n \tvar out := _design(emp, big, v, reach, props, split)\n \t_bridge(out)\n \treturn out",
+      "added": 3,
+      "removed": 0,
+      "title": "## A design, `reach` its half length",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -550,7 +555,7 @@ static func design\n \n ## (design) The design's hull, its parts, its layout - its bridge not yet planned.\n static func _design(emp: String, big: bool, v: int, reach: float, props := {}, split := false) -> Dictionary:\n-\tif big and not props.has(\"hatch_fit\") and not props.has(\"fit_try\"):\n+\tif big and not props.has(\"hatch_fit\") and not props.has(\"fit_try\") and load(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"cages\"):   # (plain meshers: the one build fits its hatch itself)\n \t\treturn _ec_fitted(emp, v, reach, props, split)\n \tvar d := ShipKit.Design.new()\n \td.props = props",
+      "added": 1,
+      "removed": 1,
+      "title": "static func design",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/models/props_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -22,6 +22,7 @@ ## kept. Plain data; any thread. No class_name \n const MESH := preload(\"res://scripts/world/ecurve/ec_mesher.gd\")\n const EQL := preload(\"res://scripts/world/looks/equipment_look.gd\")\n \n+const EDITED := preload(\"res://scripts/world/ecurve/ec_edited.gd\")\n const GAME_LEVEL := 1   # (ship_cage.GAME_LEVEL)\n const SEC := preload(\"res://scripts/world/models/station_ec.gd\")\n ## Faces an object holds before the next group starts another (whole groups - a box, a cylinder - never split): each",
+      "added": 1,
+      "removed": 0,
+      "title": "## kept. Plain data; any thread. No class_name",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -39,7 +40,7 @@ static func use_ec\n \t_lock.lock()\n \tvar off := _off.has(OS.get_thread_caller_id())\n \t_lock.unlock()\n-\treturn not off\n+\treturn not off and EDITED.cages()   # (the game's props are plain meshes - ECurve cages only in Morpheas, the user 2026-12-17: ec_edited.gd)\n \n \n ## `fn`'s result built with the plain mesher (on this thread only, while it runs): the stand-in drawn while a cage isn't",
+      "added": 1,
+      "removed": 1,
+      "title": "static func use_ec",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/models/ship_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -48,6 +48,8 @@ static func ec\n \n ## A recorder (ship_cage.gd's Rec): an EmpireKit.Mesher drawing ECurve quads.\n static func ec_rec(glass := false) -> EmpireKit.Mesher:\n+\tif not load(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"cages\"):   # (the game: the plain Mesher - ECurve cages only in Morpheas / an edited asset, ec_edited.gd)\n+\t\treturn EmpireKit.Mesher.new()\n \tvar cage: GDScript = load(CAGE)\n \tvar r: EmpireKit.Mesher = cage.get_script_constant_map()[\"Rec\"].new(glass)\n \tr.set_meta(\"mesh_level\", cage.get_script_constant_map()[\"GAME_LEVEL\"])   # (the game's meshes: ship_cage.GAME_LEVEL)",
+      "added": 2,
+      "removed": 0,
+      "title": "static func ec",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -175,6 +177,8 @@ class Design:\n \t## (Made as spline cages: its meshers ship_cage.gd's recorders; its meta \"ec\". An inner class naming ShipKit breaks\n \t## its hot reload, so the path is spelled out.)\n \tfunc _init() -> void:\n+\t\tif not load(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"cages\"):\n+\t\t\treturn   # (the game's ship: the plain meshers above, no meta \"ec\" - ECurve cages only in Morpheas / an edited asset: ec_edited.gd)\n \t\tvar rec: GDScript = load(\"res://scripts/world/models/ship_cage.gd\")\n \t\tcore = rec.get_script_constant_map()[\"Rec\"].new(false)\n \t\tglass = rec.get_script_constant_map()[\"Rec\"].new(true)",
+      "added": 2,
+      "removed": 0,
+      "title": "class Design:",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/models/station_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -14,6 +14,7 @@ ## Plain data; any thread. No class_name \n \n const SHIP_EC := preload(\"res://scripts/world/models/ship_ec.gd\")\n const CAGE := preload(\"res://scripts/world/models/ship_cage.gd\")\n+const EDITED := preload(\"res://scripts/world/ecurve/ec_edited.gd\")\n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const ECM := preload(\"res://scripts/world/ecurve/ec_model.gd\")\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "## Plain data; any thread. No class_name",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -34,7 +35,7 @@ ## A Mesher for part `part` \n ## A Mesher for part `part` (\"body\" / \"hull\" / \"\": the body layer): a cage recorder - the plain Mesher only when `ec` is false\n ## (a split build: Morpheas's pieces cut by triangle).\n static func mesher(part := \"body\", glass := false, ec: Variant = null) -> EmpireKit.Mesher:\n-\tif ec != null and not bool(ec):\n+\tif ec != null and not bool(ec) or not EDITED.cages():   # (the game: the plain Mesher - cages only in Morpheas / an edited asset, ec_edited.gd)\n \t\treturn EmpireKit.Mesher.new()\n \tvar r: EmpireKit.Mesher = StRec.new(glass)\n \tr.set_meta(\"mesh_level\", CAGE.GAME_LEVEL)   # (the game's meshes: LodKit decimates them from there)",
+      "added": 1,
+      "removed": 1,
+      "title": "## A Mesher for part `part`",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -169,6 +170,7 @@ static func cached\n static func cached(key: String, make: Callable) -> Mesh:\n \tif OS.get_thread_caller_id() != OS.get_main_thread_id():\n \t\treturn make.call()\n+\tkey += EDITED.tag()\n \tvar cache: Dictionary = Engine.get_meta(\"station_ec_meshes\", {})\n \tif not cache.has(key):\n \t\tif cache.size() > 2000:",
+      "added": 1,
+      "removed": 0,
+      "title": "static func cached",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -179,6 +181,7 @@ static func cached\n \n \n static func _kept(key: String, make: Callable) -> Mesh:\n+\tkey += EDITED.tag()   # (plain and cage builds never serve one another)\n \tvar main := OS.get_thread_caller_id() == OS.get_main_thread_id()\n \tif main:\n \t\tvar cache: Dictionary = Engine.get_meta(\"station_ec_meshes\", {})",
+      "added": 1,
+      "removed": 0,
+      "title": "static func cached",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "tests/test_creature_clips_game.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -8,6 +8,11 @@ ## a saved clip \n var _mod := \"\"\n var _ids: Array = []\n \n+\n+\n+## (The game builds plain meshes; the clips are baked from Morpheas's rig of the cages - ec_edited.gd: on.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func teardown() -> void:\n \tEditTarget.mod_id = \"\"",
+      "added": 5,
+      "removed": 0,
+      "title": "## a saved clip",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_creature_rigs.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -7,6 +7,11 @@ ## them and the scene builds with a Skeleton3D, a skinned Bo\n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const CR := preload(\"res://scripts/world/life/creature_rig.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _check_entry(id: String) -> Dictionary:\n \tvar d: Dictionary = CR.build(id)",
+      "added": 5,
+      "removed": 0,
+      "title": "## them and the scene builds with a Skeleton3D, a skinned Bo",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_characters.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -14,6 +14,11 @@ ## skeleton, the Minotaur) and gear \n \n var _made := {}   # id -> the build\n \n+\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _build(id: String) -> Dictionary:\n \tif not _made.has(id):",
+      "added": 5,
+      "removed": 0,
+      "title": "## skeleton, the Minotaur) and gear",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_creatures.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -9,6 +9,11 @@ ## contract: the channels, the bones, the parts' names, the \n \n \n ## Every object valid, quads, neutral, its weights (if any) summing to 1: \"\" or what's wrong.\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n+\n func _cages_ok(objs: Array, tag: String) -> String:\n \tvar bad: Array = []\n \tfor e: Variant in objs:",
+      "added": 5,
+      "removed": 0,
+      "title": "## contract: the channels, the bones, the parts' names, the",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_edited.gd",
+    "kind": "new",
+    "explanation": "New: The game builds plain meshes: ECurve cages only for Morpheas and edited assets.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,45 @@ \n+extends TestCase\n+## The game builds plain meshes; ECurve cages only in Morpheas and for edited assets (ec_edited.gd, the user 2026-12-17).\n+\n+const E := preload(\"res://scripts/world/ecurve/ec_edited.gd\")\n+const SEC := preload(\"res://scripts/world/models/station_ec.gd\")\n+const CEC := preload(\"res://scripts/world/life/creature_ec.gd\")\n+\n+\n+func setup() -> void:\n+\tE.set_all(false)\n+\n+\n+func teardown() -> void:\n+\tE.set_all(false)\n+\n+\n+func test_switch() -> void:\n+\tcheck(not E.cages(), \"off by default (the game)\")\n+\tcheck_eq(E.tag(), \"\", \"no cache tag\")\n+\tvar inside: Variant = E.with_cages(func(): return E.cages())\n+\tcheck(inside, \"with_cages: on inside\")\n+\tcheck(not E.cages(), \"with_cages: off again after\")\n+\tE.set_all(true)\n+\tcheck(E.cages(), \"set_all(true): Morpheas\")\n+\tcheck_eq(E.tag(), \"|ec\", \"cage tag\")\n+\n+\n+func test_game_is_plain() -> void:\n+\tcheck(not SEC.is_rec(SEC.mesher(\"body\")), \"a station's mesher: the plain Mesher\")\n+\tvar d := ShipKit.Design.new()\n+\tcheck(not d.has_meta(\"ec\"), \"a ship design: plain meshers\")\n+\tvar out := EmpireHulls.design(\"athens\", false, 0, 20.0)\n+\tcheck(not out.has(\"ecm\") and not (out[\"full\"][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty(), \"a ship: plain arrays, no cage model\")\n+\tvar arr: Array = []\n+\tarr.resize(Mesh.ARRAY_MAX)\n+\tarr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])\n+\tvar r := CEC.to_cages(arr, {})\n+\tcheck((r[\"objects\"] as Array).is_empty() and (r[\"arrays\"][Mesh.ARRAY_INDEX] as PackedInt32Array).size() == 3, \"a creature kit: its own arrays, no cages\")\n+\n+\n+func test_edited_is_cages() -> void:\n+\tvar made: Variant = E.with_cages(func(): return SEC.is_rec(SEC.mesher(\"body\")))\n+\tcheck(made, \"an edited asset (with_cages): the cage recorder\")\n+\tvar d: Variant = E.with_cages(func(): return ShipKit.Design.new())\n+\tcheck((d as Object).has_meta(\"ec\"), \"an edited ship: cage recorders\")",
+      "added": 45,
+      "removed": 0,
+      "title": "Lines 1,45",
+      "note": "+45 -0 lines."
+     }
+    ],
+    "added": 45,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_effects.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -11,6 +11,11 @@ ## bounds as the old mesh; the cages have few points \n const THRUST := preload(\"res://scripts/world/models/ship_thrusters.gd\")\n const TUNNEL := preload(\"res://scripts/world/space/hyper_tunnel.gd\")\n \n+\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _arrays(v: Variant) -> Array:\n \tif v is Mesh:",
+      "added": 5,
+      "removed": 0,
+      "title": "## bounds as the old mesh; the cages have few points",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_nature.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -9,6 +9,11 @@ ## game's contracts \n \n \n ## Every object of `ecm` valid, quads, neutral, in a declared layer: the faces.\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n+\n func _cage_ok(ecm: Dictionary, tag: String) -> int:\n \tvar faces := 0\n \tvar bad: Array = []",
+      "added": 5,
+      "removed": 0,
+      "title": "## game's contracts",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_props.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -18,6 +18,11 @@ ## \n \n \n ## `look`'s build both ways: [old, ec].\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n+\n func _both(path: String, seed := 0, params := {}) -> Array:\n \tvar old: Dictionary = PEC.old(func(): return load(path).call(\"build\", seed, params.duplicate(true)))\n \tvar ec: Dictionary = load(path).call(\"build\", seed, params.duplicate(true))",
+      "added": 5,
+      "removed": 0,
+      "title": "##",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_ships.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -9,6 +9,11 @@ ## solid, box) as the old builds give them, the parts posed.\n const SEC := preload(\"res://scripts/world/models/ship_ec.gd\")\n const EMPIRES := [\"athens\", \"sparta\", \"minoa\", \"mycenae\", \"ionia\", \"cyclades\", \"pirates\", \"\"]\n \n+\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func teardown() -> void:\n \tEmpireHulls.finish()",
+      "added": 5,
+      "removed": 0,
+      "title": "## solid, box) as the old builds give them, the parts posed.",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_stations.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -10,6 +10,11 @@ ## rooms, walks, blocks, seats, doors, lifts) the same as th\n \n \n ## Every object of `ecm` valid, quads, neutral; its layers declared: [layers, objects, faces].\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n+\n func _cage_ok(ecm: Dictionary, tag: String) -> Array:\n \tvar objs := 0\n \tvar faces := 0",
+      "added": 5,
+      "removed": 0,
+      "title": "## rooms, walks, blocks, seats, doors, lifts) the same as th",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ec_towns.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -13,6 +13,11 @@ ## depot) and the dungeons.\n \n \n ## Both builds of a town: [the plain builder's, the cages'].\n+\n+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n+\n func _both(kind: String, seed: int, emp: String) -> Array:\n \tvar old := CosmosTown._make(kind, seed, emp, [false], false, false, false, true, false)\n \tvar ec := CosmosTown._make(kind, seed, emp)",
+      "added": 5,
+      "removed": 0,
+      "title": "## depot) and the dungeons.",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_characters_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,11 @@ ## Every character's Morpheas entry opens as an ECurve model\n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func test_every_character_is_a_model() -> void:\n \tvar n := 0",
+      "added": 5,
+      "removed": 0,
+      "title": "## Every character's Morpheas entry opens as an ECurve model",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_creatures_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -5,6 +5,11 @@ ## aeromanta, dragonfly, fish, kraken, sky whales, Arachne.\n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _model(id: String, over := {}) -> Dictionary:\n \tvar a := MorpheasAdapters.find(MorpheasAdapters.all_builtin(), id)",
+      "added": 5,
+      "removed": 0,
+      "title": "## aeromanta, dragonfly, fish, kraken, sky whales, Arachne.",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -12,6 +12,11 @@ ## unported look's meshes are reference objects. Plain nodes\n \n \n ## (the meshes kept by the cache let go before the engine closes: static, they'd outlive the renderer)\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n+\n func teardown() -> void:\n \tload(\"res://scripts/world/ecurve/ec_cache.gd\").clear(true)\n ",
+      "added": 5,
+      "removed": 0,
+      "title": "## unported look's meshes are reference objects. Plain nodes",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_family_cages.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -5,6 +5,11 @@ ## \"morpheas_auto_cage\" off they give the plain parts as bef\n \n const ECM := preload(\"res://scripts/world/ecurve/ec_model.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _raw(id: String, params := {}) -> Dictionary:\n \tvar a := MorpheasAdapters.find(MorpheasAdapters.all(), id)",
+      "added": 5,
+      "removed": 0,
+      "title": "## \"morpheas_auto_cage\" off they give the plain parts as bef",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_items_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -8,6 +8,11 @@ ## work on them: the armour, the arms \n \t\"arm_marksman_rifle\", \"arm_plasma_pistol\", \"arm_storm_labrys\", \"weapon_fishing_rod\", \"weapon_minoan_axe\", \"weapon_minoan_bow\",\n \t\"weapon_minoan_quiver\", \"weapon_minoan_rifle\", \"weapon_minotaur_labrys\", \"weapon_pirate_rifle\", \"weapon_rifle\"]\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func test_every_item_is_a_model() -> void:\n \tfor id: String in IDS:",
+      "added": 5,
+      "removed": 0,
+      "title": "## work on them: the armour, the arms",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_nature_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -4,6 +4,11 @@ ## species \n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _model(id: String, over := {}) -> Dictionary:\n \tvar a := MorpheasAdapters.find(MorpheasAdapters.all_builtin(), id)",
+      "added": 5,
+      "removed": 0,
+      "title": "## species",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_ships_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -4,6 +4,11 @@ ## \n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _model(id: String, over := {}, emp := \"minoa\") -> Dictionary:\n \tvar a := MorpheasAdapters.find(MorpheasAdapters.all_builtin(), id)",
+      "added": 5,
+      "removed": 0,
+      "title": "##",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_side_copy_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -2,6 +2,11 @@ ## Morpheas's real build route \n ## Morpheas's real build route (MorpheasBuild.work: the look's script compiled on the side) opens every entry whose\n ## family records cages as its ECurve model - plants and armour too, whose recorders are the game script's own.\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func test_side_copy_builds_open_as_models() -> void:\n \tvar want := [\"flora\", \"armour_bronze_helmet\", \"armour_aegis_field\", \"farmland\", \"ship\", \"fauna\", \"char_player\"]",
+      "added": 5,
+      "removed": 0,
+      "title": "## Morpheas's real build route",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_stations_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -4,6 +4,11 @@ ## \n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _model(id: String, over := {}, emp := \"minoa\") -> Dictionary:\n \tvar a := MorpheasAdapters.find(MorpheasAdapters.all_builtin(), id)",
+      "added": 5,
+      "removed": 0,
+      "title": "##",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_morpheas_towns_ec.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -4,6 +4,11 @@ ## part and crop), farm warehouses, harbour, landing field, \n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _model(id: String, over := {}, emp := \"minoa\") -> Dictionary:\n \tvar a := MorpheasAdapters.find(MorpheasAdapters.all_builtin(), id)",
+      "added": 5,
+      "removed": 0,
+      "title": "## part and crop), farm warehouses, harbour, landing field,",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_plant_clips_game.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -9,6 +9,11 @@ ## texture, the game's meshes carrying the species' row, a c\n var _mod := \"\"\n var _ids: Array = []\n \n+\n+\n+## (The game builds plain meshes; the clips are baked from Morpheas's rig of the cages - ec_edited.gd: on.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func teardown() -> void:\n \tEditTarget.mod_id = \"\"",
+      "added": 5,
+      "removed": 0,
+      "title": "## texture, the game's meshes carrying the species' row, a c",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_plant_rigs.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -6,6 +6,11 @@ ## skeleton, skinned parts and a looping \"wind\" clip.\n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const PR := preload(\"res://scripts/world/life/plant_rig.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func test_every_species_has_parts_and_a_rig() -> void:\n \tvar n := 0",
+      "added": 5,
+      "removed": 0,
+      "title": "## skeleton, skinned parts and a looping \"wind\" clip.",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_recipes.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -5,6 +5,11 @@ ## generator; a reroll keeping what was changed.\n \n const SCENE := \"res://scenes/editor/morpheas.tscn\"\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func teardown() -> void:\n \tRecipes.use_registry(Recipes.LAYERS_REGISTRY)",
+      "added": 5,
+      "removed": 0,
+      "title": "## generator; a reroll keeping what was changed.",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_track_g.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -23,6 +23,11 @@ class FakePlanet extends Node:\n \tvar _flora_lods: Array = []\n \tvar _flora_meshes: Array = []\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func teardown() -> void:\n \tEditTarget.mod_id = \"\"",
+      "added": 5,
+      "removed": 0,
+      "title": "class FakePlanet extends Node:",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_variants.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -8,6 +8,11 @@ ## weighted pick \n const CRATE := \"res://scripts/world/looks/ec_crate_look.gd\"\n const ECM := preload(\"res://scripts/world/ecurve/ec_model.gd\")\n \n+\n+\n+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)\n+func setup() -> void:\n+\tload(\"res://scripts/world/ecurve/ec_edited.gd\").call(\"set_all\", true)\n \n func _dir() -> String:\n \tvar d := \"user://test_variants_%d/\" % Time.get_ticks_usec()",
+      "added": 5,
+      "removed": 0,
+      "title": "## weighted pick",
+      "note": "+5 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 0
+   }
+  ]
+ }
+}

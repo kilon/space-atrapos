@@ -24,6 +24,11 @@ class FakePlanet extends Node:
 	var _flora_meshes: Array = []
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func teardown() -> void:
 	EditTarget.mod_id = ""
 	for id in _ids:

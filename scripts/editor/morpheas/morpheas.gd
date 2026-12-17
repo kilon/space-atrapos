@@ -115,6 +115,7 @@ var _shown_anim := {}
 
 
 func _ready() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)   # (Morpheas builds every asset as ECurve cages; the game only an edited one's - ec_edited.gd)
 	add_to_group("live_settle")   # (LiveLink waits for its workers before a hot reload - live_settle)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	MorpheasDebug.install_logger()
@@ -191,6 +192,7 @@ func live_settle() -> void:
 
 
 func _exit_tree() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", false)
 	MorpheasDebug.cancel_build()   # (a paused build let go: every hook off)
 	mats.stop()
 	model.stop()

@@ -81,6 +81,9 @@ write new memories there** (external/claude/README.md: linking it so it loads by
   consts at the top, one static entry point (`build(seed, params)`, the game calls the same functions), helpers below; no
   AI, placement, saving or per-frame work (the game class keeps those and calls the look). Entries: morpheas_adapters.gd,
   morpheas_adapters_world.gd (stand-ins for what a look needs of the game: a flat or hilly PlanetShape, a ship).
+  **Since 2026-12-17 the GAME builds plain meshes straight from the code; ECurve objects are made only when an asset is
+  opened in Morpheas, and used in the game only for assets with saved edits or In-game variants** (the user: ECurves are
+  for editing in Morpheas - a first city's cages cost 14 s of its 19 s build).
   **Since 2026-12-10 (the golden rule) every asset but terrain is being rebuilt as ECurve objects of quad faces** - the plan:
   external/reports/ecurve_quads/design.md; the core in scripts/world/ecurve/ (ec_object / ec_curve / ec_model / ec_io - the
   data; ec_mesher - each quad a Coons patch at the object's one subdivision level; ec_bool - layer booleans; ec_cache;

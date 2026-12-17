@@ -10,6 +10,11 @@ const SEC := preload("res://scripts/world/models/ship_ec.gd")
 const EMPIRES := ["athens", "sparta", "minoa", "mycenae", "ionia", "cyclades", "pirates", ""]
 
 
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func teardown() -> void:
 	EmpireHulls.finish()
 

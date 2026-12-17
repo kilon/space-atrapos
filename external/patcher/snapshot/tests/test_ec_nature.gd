@@ -9,6 +9,11 @@ const NEC := preload("res://scripts/world/models/nature_ec.gd")
 
 
 ## Every object of `ecm` valid, quads, neutral, in a declared layer: the faces.
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _cage_ok(ecm: Dictionary, tag: String) -> int:
 	var faces := 0
 	var bad: Array = []

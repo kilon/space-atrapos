@@ -10,6 +10,11 @@ const EMPIRES := ["athens", "sparta", "minoa", "mycenae", "ionia", "cyclades", "
 
 
 ## Every object of `ecm` valid, quads, neutral; its layers declared: [layers, objects, faces].
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _cage_ok(ecm: Dictionary, tag: String) -> Array:
 	var objs := 0
 	var faces := 0

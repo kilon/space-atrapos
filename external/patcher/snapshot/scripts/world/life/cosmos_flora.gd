@@ -453,7 +453,9 @@ static func _make(dname: String, seed: int, lod: int, sp: Dictionary, L: Diction
 
 
 ## A plant's builder: flora_ec.gd's FRec - a CosmosFlora.M that keeps its faces as a quad cage.
-static func _new_m() -> M:
+static func _new_m(track := false) -> M:
+	if not track and not (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):
+		return M.new()   # (the game: the plain builder - the quad cage is recorded only in Morpheas / for an edited plant, ec_edited.gd)
 	var r: RefCounted = (load("res://scripts/world/life/flora_ec.gd") as GDScript).get("FRec").new()
 	if r is M:
 		return r

@@ -22,6 +22,7 @@ const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
 const EQL := preload("res://scripts/world/looks/equipment_look.gd")
 
+const EDITED := preload("res://scripts/world/ecurve/ec_edited.gd")
 const GAME_LEVEL := 1   # (ship_cage.GAME_LEVEL)
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 ## Faces an object holds before the next group starts another (whole groups - a box, a cylinder - never split): each
@@ -39,7 +40,7 @@ static func use_ec() -> bool:
 	_lock.lock()
 	var off := _off.has(OS.get_thread_caller_id())
 	_lock.unlock()
-	return not off
+	return not off and EDITED.cages()   # (the game's props are plain meshes - ECurve cages only in Morpheas, the user 2026-12-17: ec_edited.gd)
 
 
 ## `fn`'s result built with the plain mesher (on this thread only, while it runs): the stand-in drawn while a cage isn't

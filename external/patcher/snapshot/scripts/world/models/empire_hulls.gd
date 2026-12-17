@@ -291,7 +291,9 @@ static var _cache := {}        # key -> {task, out: [the design - ShipKit.finish
 static func _key(emp: String, big: bool, v: int, reach := -1.0, vid := 0) -> String:
 	if reach < 0.0:
 		reach = BIG if big else SMALL
-	return "%s|%d|%d|%d|cage%s" % [emp, int(big), v, roundi(reach * 10.0), "" if vid == 0 else "|v%d" % vid]
+	# (plain in the game, cages in Morpheas or for a variant - never one served for the other: ec_edited.gd)
+	var mode := "cage" if vid != 0 or bool(load("res://scripts/world/ecurve/ec_edited.gd").cages()) else "plain"
+	return "%s|%d|%d|%d|%s%s" % [emp, int(big), v, roundi(reach * 10.0), mode, "" if vid == 0 else "|v%d" % vid]
 
 
 ## The kind Morpheas names a ship by (its "ship" entry's kind: empire, size, design) - its variants'
@@ -543,6 +545,9 @@ static func build(emp: String, big: bool, v: int) -> Array:
 ## A design, `reach` its half length (m): ShipKit.finish's - its meshes' arrays as it flies and landed, its
 ## moving parts, its layout.
 static func design(emp: String, big: bool, v: int, reach: float, props := {}, split := false) -> Dictionary:
+	var E: GDScript = load("res://scripts/world/ecurve/ec_edited.gd")
+	if props.has("recipe") and not E.call("cages"):   # (an In-game variant's recipe is laid on the code's cages - the one thing the game makes them for; the rest plain)
+		return E.call("with_cages", func(): return design(emp, big, v, reach, props, split))
 	var out := _design(emp, big, v, reach, props, split)
 	_bridge(out)
 	return out
@@ -550,7 +555,7 @@ static func design(emp: String, big: bool, v: int, reach: float, props := {}, sp
 
 ## (design) The design's hull, its parts, its layout - its bridge not yet planned.
 static func _design(emp: String, big: bool, v: int, reach: float, props := {}, split := false) -> Dictionary:
-	if big and not props.has("hatch_fit") and not props.has("fit_try"):
+	if big and not props.has("hatch_fit") and not props.has("fit_try") and load("res://scripts/world/ecurve/ec_edited.gd").call("cages"):   # (plain meshers: the one build fits its hatch itself)
 		return _ec_fitted(emp, v, reach, props, split)
 	var d := ShipKit.Design.new()
 	d.props = props

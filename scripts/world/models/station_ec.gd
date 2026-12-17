@@ -14,6 +14,7 @@ extends RefCounted
 
 const SHIP_EC := preload("res://scripts/world/models/ship_ec.gd")
 const CAGE := preload("res://scripts/world/models/ship_cage.gd")
+const EDITED := preload("res://scripts/world/ecurve/ec_edited.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 
@@ -34,7 +35,7 @@ const LAYERS := [["body", "Body"], ["glass", "Glass"],
 ## A Mesher for part `part` ("body" / "hull" / "": the body layer): a cage recorder - the plain Mesher only when `ec` is false
 ## (a split build: Morpheas's pieces cut by triangle).
 static func mesher(part := "body", glass := false, ec: Variant = null) -> EmpireKit.Mesher:
-	if ec != null and not bool(ec):
+	if ec != null and not bool(ec) or not EDITED.cages():   # (the game: the plain Mesher - cages only in Morpheas / an edited asset, ec_edited.gd)
 		return EmpireKit.Mesher.new()
 	var r: EmpireKit.Mesher = StRec.new(glass)
 	r.set_meta("mesh_level", CAGE.GAME_LEVEL)   # (the game's meshes: LodKit decimates them from there)
@@ -169,6 +170,7 @@ static func quad_mesh(size: Vector2) -> Mesh:
 static func cached(key: String, make: Callable) -> Mesh:
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		return make.call()
+	key += EDITED.tag()
 	var cache: Dictionary = Engine.get_meta("station_ec_meshes", {})
 	if not cache.has(key):
 		if cache.size() > 2000:
@@ -179,6 +181,7 @@ static func cached(key: String, make: Callable) -> Mesh:
 
 
 static func _kept(key: String, make: Callable) -> Mesh:
+	key += EDITED.tag()   # (plain and cage builds never serve one another)
 	var main := OS.get_thread_caller_id() == OS.get_main_thread_id()
 	if main:
 		var cache: Dictionary = Engine.get_meta("station_ec_meshes", {})

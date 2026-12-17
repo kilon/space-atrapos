@@ -48,6 +48,8 @@ static func ec() -> GDScript:
 
 ## A recorder (ship_cage.gd's Rec): an EmpireKit.Mesher drawing ECurve quads.
 static func ec_rec(glass := false) -> EmpireKit.Mesher:
+	if not load("res://scripts/world/ecurve/ec_edited.gd").call("cages"):   # (the game: the plain Mesher - ECurve cages only in Morpheas / an edited asset, ec_edited.gd)
+		return EmpireKit.Mesher.new()
 	var cage: GDScript = load(CAGE)
 	var r: EmpireKit.Mesher = cage.get_script_constant_map()["Rec"].new(glass)
 	r.set_meta("mesh_level", cage.get_script_constant_map()["GAME_LEVEL"])   # (the game's meshes: ship_cage.GAME_LEVEL)
@@ -175,6 +177,8 @@ class Design:
 	## (Made as spline cages: its meshers ship_cage.gd's recorders; its meta "ec". An inner class naming ShipKit breaks
 	## its hot reload, so the path is spelled out.)
 	func _init() -> void:
+		if not load("res://scripts/world/ecurve/ec_edited.gd").call("cages"):
+			return   # (the game's ship: the plain meshers above, no meta "ec" - ECurve cages only in Morpheas / an edited asset: ec_edited.gd)
 		var rec: GDScript = load("res://scripts/world/models/ship_cage.gd")
 		core = rec.get_script_constant_map()["Rec"].new(false)
 		glass = rec.get_script_constant_map()["Rec"].new(true)

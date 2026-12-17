@@ -292,7 +292,8 @@ static var _cache := {}        # key -> {task, out: [the design - ShipKit.finish
 static func _key(emp: String, big: bool, v: int, reach := -1.0) -> String:
 	if reach < 0.0:
 		reach = BIG if big else SMALL
-	return "%s|%d|%d|%d|cage" % [emp, int(big), v, roundi(reach * 10.0)]   # ("cage": a running game's older, triangle-mesh entries are passed over)
+	var mode := "cage" if bool(load("res://scripts/world/ecurve/ec_edited.gd").cages()) else "plain"   # (never one served for the other)
+	return "%s|%d|%d|%d|%s" % [emp, int(big), v, roundi(reach * 10.0), mode]   # ("cage": a running game's older, triangle-mesh entries are passed over)
 
 
 ## The designs made again from here (yours too: its cached hull dropped, made again when next asked) - after a change
@@ -514,7 +515,7 @@ static func design(emp: String, big: bool, v: int, reach: float, props := {}, sp
 
 ## (design) The design's hull, its parts, its layout - its bridge not yet planned.
 static func _design(emp: String, big: bool, v: int, reach: float, props := {}, split := false) -> Dictionary:
-	if big and not props.has("hatch_fit") and not props.has("fit_try"):
+	if big and not props.has("hatch_fit") and not props.has("fit_try") and load("res://scripts/world/ecurve/ec_edited.gd").call("cages"):   # (plain meshers: the one build fits its hatch itself)
 		return _ec_fitted(emp, v, reach, props, split)
 	var d := ShipKit.Design.new()
 	d.props = props

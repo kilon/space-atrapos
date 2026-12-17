@@ -8,6 +8,11 @@ const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const CR := preload("res://scripts/world/life/creature_rig.gd")
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _check_entry(id: String) -> Dictionary:
 	var d: Dictionary = CR.build(id)
 	check(not d.is_empty(), "%s: a rig" % id)

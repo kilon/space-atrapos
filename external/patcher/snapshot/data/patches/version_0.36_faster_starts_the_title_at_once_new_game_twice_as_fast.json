@@ -3,9 +3,10 @@
  "id": "0.36",
  "title": "Faster starts: the title at once, New game twice as fast",
  "date": "2026-12-17",
- "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121).",
+ "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122).",
  "patches": [
-  "0121"
+  "0121",
+  "0122"
  ],
  "steps": [
   {
@@ -68,6 +69,58 @@
      "color": "gold",
      "size": 15,
      "delay": 0.75
+    }
+   ]
+  },
+  {
+   "patch": "0122",
+   "title": "Patch 0122 - The game builds from code: no ECurves unless edited",
+   "text": "ECurve objects are now Morpheas's editing helper only: the game builds every code-made asset straight from its code, and turns to ECurves only for what you've edited - a ship flying one of your In-game variants. Towns, stations, ships, creatures and monsters, plants, props and the harbour, farm, temple and dungeon looks all skip the cages they never used in play: a city builds in 3 s instead of 19, every monster kind in 0.2 s instead of 7.5, the ships with half the triangles.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0122\nThe game builds from code: no ECurves unless edited",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Towns built straight from their co",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The game builds plain meshes: ECur",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "The files",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
     }
    ]
   }

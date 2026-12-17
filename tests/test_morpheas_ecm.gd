@@ -12,6 +12,11 @@ const CRATE := "res://scripts/world/looks/ec_crate_look.gd"
 
 
 ## (the meshes kept by the cache let go before the engine closes: static, they'd outlive the renderer)
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func teardown() -> void:
 	load("res://scripts/world/ecurve/ec_cache.gd").clear(true)
 

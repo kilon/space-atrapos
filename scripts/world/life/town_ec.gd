@@ -994,6 +994,8 @@ static func of_arrays(a: Array, runs: Array = [], opts := {}) -> Dictionary:
 static func look_arrays(a: Array, ecm_out := {}, name := "building") -> Array:
 	if a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		return a
+	if not (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):
+		return a   # (the game: the builder's own arrays - ECurve cages only in Morpheas, ec_edited.gd)
 	var r := of_arrays(a, [], {"name": name, "threads": false, "layer_of": func(_p: String) -> String: return "body",
 		"object_of": func(_p: String) -> String: return "body/" + name})
 	ecm_out.merge(r["ecm"], true)
@@ -1003,8 +1005,8 @@ static func look_arrays(a: Array, ecm_out := {}, name := "building") -> Array:
 ## (dungeon_look - a dungeon's halls / torches) A builder's `mesh()` as ECurve cages meshed (the same layout, LodKit's
 ## morphing levels as Builder.mesh).
 static func builder_mesh(b: Object, name := "dungeon") -> ArrayMesh:
-	if (b.get("verts") as PackedVector3Array).is_empty():
-		return b.call("mesh")
+	if (b.get("verts") as PackedVector3Array).is_empty() or not (load("res://scripts/world/ecurve/ec_edited.gd") as GDScript).call("cages"):
+		return b.call("mesh")   # (the game: the builder's own mesh - cages only in Morpheas)
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = b.get("verts")

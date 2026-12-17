@@ -9,6 +9,11 @@ const CEC := preload("res://scripts/world/life/creature_ec.gd")
 
 
 ## Every object valid, quads, neutral, its weights (if any) summing to 1: "" or what's wrong.
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _cages_ok(objs: Array, tag: String) -> String:
 	var bad: Array = []
 	for e: Variant in objs:

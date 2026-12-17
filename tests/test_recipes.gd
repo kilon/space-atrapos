@@ -6,6 +6,11 @@ extends TestCase
 const SCENE := "res://scenes/editor/morpheas.tscn"
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func teardown() -> void:
 	Recipes.use_registry(Recipes.LAYERS_REGISTRY)
 	EditTarget.mod_id = ""

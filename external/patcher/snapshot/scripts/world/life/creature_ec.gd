@@ -23,6 +23,7 @@ extends RefCounted
 ## sources), normals the mesher's (a grid's smooth surface; `melt`: the kit's turned normals carried over as a delta).
 ## Plain data; any thread (the meshing on the worker pool). No class_name (loaded by path - live code).
 
+const EDITED := preload("res://scripts/world/ecurve/ec_edited.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
@@ -232,6 +233,8 @@ static func bone_names(table: Array) -> PackedStringArray:
 ##   name: the objects' names' stem; level: the grids' (LEVEL); tol: TOL.
 ## Returns {arrays, objects: [ECO...] (each its "part"), marks: [[first vertex, part id]...] of the output, stats}.
 static func to_cages(arr: Array, opts := {}) -> Dictionary:
+	if not EDITED.cages():   # (the game: the kit's own mesh as it is - no cages; ECurve objects only in Morpheas, ec_edited.gd)
+		return _plain(arr, opts)
 	var t0 := Time.get_ticks_usec()
 	var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var nv := V.size()
@@ -453,6 +456,23 @@ static func to_cages(arr: Array, opts := {}) -> Dictionary:
 	stats["tris"] = (out["arrays"][Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	stats["us"] = Time.get_ticks_usec() - t0
 	return {"arrays": out["arrays"], "objects": clean, "marks": out["marks"], "stats": stats}
+
+
+## The game's route (no cages): the kit's arrays as built (indexed), no objects, its marks (or the one part).
+static func _plain(arr: Array, opts: Dictionary) -> Dictionary:
+	var a := arr
+	if not (arr[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty()):
+		a = arr.duplicate()
+		var nv := (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var idx := PackedInt32Array()
+		idx.resize(nv - nv % 3)
+		for i in idx.size():
+			idx[i] = i
+		a[Mesh.ARRAY_INDEX] = idx
+	var marks: Array = opts.get("marks", [])
+	if marks.is_empty():
+		marks = [[0, str(opts.get("part", "body"))]]
+	return {"arrays": a, "objects": [], "marks": marks, "stats": {}}
 
 
 ## An object without its recording keys (those starting "_").

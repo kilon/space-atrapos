@@ -9,6 +9,11 @@ const CRATE := "res://scripts/world/looks/ec_crate_look.gd"
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 
 
+
+## (The game builds plain meshes; Morpheas, ECurve cages - ec_edited.gd: on, as Morpheas does when it opens.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _dir() -> String:
 	var d := "user://test_variants_%d/" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(d)

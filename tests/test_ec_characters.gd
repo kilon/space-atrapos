@@ -15,6 +15,11 @@ const SOME := ["player", "pirate", "minoan", "skeleton", "minotaur", "rifle", "m
 var _made := {}   # id -> the build
 
 
+
+## (The game builds plain meshes; these tests are of the cages - ec_edited.gd: on, as in Morpheas.)
+func setup() -> void:
+	load("res://scripts/world/ecurve/ec_edited.gd").call("set_all", true)
+
 func _build(id: String) -> Dictionary:
 	if not _made.has(id):
 		_made[id] = B.build_gear(id) if B.GEAR.has(id) else B.build(id)
