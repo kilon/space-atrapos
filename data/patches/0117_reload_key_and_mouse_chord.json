@@ -1,0 +1,368 @@
+{
+ "id": "0117",
+ "title": "R reloads, ammo from your pack, right Ctrl frees the mouse",
+ "date": "2026-12-17",
+ "summary": "Press R on foot to reload your gun whenever you like; in the ship R still fires the thrusters up, and on foot it no longer makes you jump. Guns now take their rounds only from your inventory, never from the ship's hold, so when none are left the gun runs dry once its magazine is empty. Freeing the mouse cursor, and capturing it again, is now right Ctrl plus a right click instead of holding the left button and right-clicking. A right click alone still opens a picked thing's menu while the cursor is free.",
+ "steps": [
+  {
+   "title": "R reloads; ammo only from your inventory; right Ctrl + right click...",
+   "text": "A new key action \"Reload the gun\" (On foot, R) tops the magazine up from your rounds now (ammo.reload_now); R stays the ship's up-thrust key (the ship's and the walker's groups don't clash, like C) - on foot R no longer jumps. Your gun's reserve is your inventory's rounds alone - the ship's hold is never drawn on; none there and the gun runs dry.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "R RELOADS; AMMO ONLY FROM YOUR INVENTORY; RIGHT C...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cosmos_walker.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ammo.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The files",
+   "text": "6 files changed: game.md, keybinds.gd, ammo.gd, cosmos_walker.gd, cosmos.gd, test_ammo.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE FILES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "game.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "keybinds.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ammo.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_walker.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "cosmos.gd",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "test_ammo.gd",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "By the numbers",
+   "text": "6 files changed, 1 logged changes.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BY THE NUMBERS",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "6 files",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "1 changes",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "data/docs/game.md",
+    "kind": "modified",
+    "explanation": "Changed: R reloads; ammo only from your inventory; right Ctrl + right click frees the mouse.",
+    "hunks": [
+     {
+      "diff": "@@ -86,7 +86,7 @@ ## controls | Controls\n \n **The camera.** The wheel moves it in and out and a middle click puts it back; in your ship, hold the right button to look round. Wheel in past the nearest distance and you are in **first person**: in the ship, in the pilot's seat raised over the nose with the view out through the bridge's glass and small displays low before you (hold the right button to look round the cockpit); on foot, through your own eyes with your weapon low at your right in your hands once it is drawn and the shots going where you look. On foot, hold the right button to **aim down the sights**: the weapon comes up to your eye, the view draws in and you walk slowly and steadily; over the shoulder the camera moves in close. When you are hit, a red arc with an arrow appears round the middle of the screen, pointing the way the shot came from; it turns as you turn and fades after a second or so (in your ship too). A gun with a scope (its own or a scope mod) puts your eye to the scope in either view, drawn in by its zoom.\n \n-**The free mouse.** Hold the left button and right-click and the cursor appears. Click something to pick it (it glows, and clicking the same spot again picks the next thing there); a station, planet or ship becomes your target too. Hold the left button and drag to steer or turn your view just as the captured mouse does. A right click on the picked thing opens its menu (**Edit asset** opens it in Morpheas, **Target**, **Capture mouse**) and a right click anywhere else lets it go. Left held plus a right click again captures the mouse, as do **Esc** with something picked and the menu's **Capture mouse**. With the builder in hand its own clicks stay yours, and Alt+Tab lets the mouse go as well.\n+**The free mouse.** Hold **right Ctrl** and right-click and the cursor appears. Click something to pick it (it glows, and clicking the same spot again picks the next thing there); a station, planet or ship becomes your target too. Hold the left button and drag to steer or turn your view just as the captured mouse does. A right click on the picked thing opens its menu (**Edit asset** opens it in Morpheas, **Target**, **Capture mouse**) and a right click anywhere else lets it go. Right Ctrl plus a right click again captures the mouse, as do **Esc** with something picked and the menu's **Capture mouse**. With the builder in hand its own clicks stay yours, and Alt+Tab lets the mouse go as well.\n \n **Windows and menus.** **Tab** or **I** opens the [Automaton](doc:computer), **M** the maps (**G** the galaxy), **Esc** closes the open window and otherwise opens the menu, **F1** this guide and **F2** shows or hides the tutorial's panel. **P** pauses the game where it stands with no menu (**Paused** shows in the upper left, and **P** again lets it run on). In menus **W A S D** or the arrows move between buttons, **Enter** or **Space** presses one and **Q / E** switch tabs. **F5** quicksaves, **F9** quickloads, **F8** opens Talos, **F10** the Live Editor and the key left of **1** (the back-quote) the Proteas console.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## controls | Controls",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -541,7 +541,7 @@ ## planets | On the surface | keywords: Land on, Take off\n \n ::asset planet type=ocean | An ocean world from afar: the same planet is the ground you land on.\n \n-**On foot**, **W A S D** walk where the camera looks, **Shift** runs, **Space** jumps, and held after a jump the **jet thrusters** in your soles fire; the mouse looks round. Shallows are waded, the deeper the slower, and deep water is swum, head above the water and riding the waves in a front crawl: like the walk, holding forward builds a gentle stroke up to a fast crawl over about ten seconds (**Shift**: fast at once). **F / Ctrl** dives under with a breaststroke, **Space** brings you back up, and between the two you drift slowly up. The **left button** fires your rifle, which unfolds from your hip and folds back into its holster when you stop, and the sights show what they are on. Every gun takes its own **ammunition**: rifle charges for the Laser Rifle, pulse cells for the Pulse Carbine, plasma canisters for the Plasma Rifle, rail slugs for the Rail Rifle, cryo cartridges for the Cryo Rifle, bolt rounds and plasma cells for the pistols. A shot takes one round out of the magazine (30 for the laser, 6 for the rail rifle), and an empty magazine reloads by itself from the rounds in your pack, which takes a second or two, during which nothing fires. The **ammo panel** in the bottom-right corner shows your gun from the side, the rounds in its magazine out of a full one, how many magazines you have left, and a bar while it reloads. Rounds are found on the fallen and in pirate crates, and rifle charges, plasma canisters and ammunition are also sold at markets. Blades and bows take none. A **Field Medkit** restores 100 health at once and 25 a second for four more seconds: use it from the toolbar. A **shield** wraps your automaton like a ship's: it takes the blows first (the ring round your health), flickers where it is hit and comes back a few seconds after the last. Out of health, your ship's drones bring you back beside it. Where you fell stays **marked**: a red beam of light rises from the spot and a marker over it reads **Where you fell** with how far it is, held to the edge of the screen when the spot is behind you; the compass bar shows it too, as a red marker. Anything you dropped lies there. The mark is kept in your save and goes when you walk back to the spot or fall somewhere else. **On a road or a street you walk and run faster**, by about a third.\n+**On foot**, **W A S D** walk where the camera looks, **Shift** runs, **Space** jumps, and held after a jump the **jet thrusters** in your soles fire; the mouse looks round. Shallows are waded, the deeper the slower, and deep water is swum, head above the water and riding the waves in a front crawl: like the walk, holding forward builds a gentle stroke up to a fast crawl over about ten seconds (**Shift**: fast at once). **F / Ctrl** dives under with a breaststroke, **Space** brings you back up, and between the two you drift slowly up. The **left button** fires your rifle, which unfolds from your hip and folds back into its holster when you stop, and the sights show what they are on. Every gun takes its own **ammunition**: rifle charges for the Laser Rifle, pulse cells for the Pulse Carbine, plasma canisters for the Plasma Rifle, rail slugs for the Rail Rifle, cryo cartridges for the Cryo Rifle, bolt rounds and plasma cells for the pistols. A shot takes one round out of the magazine (30 for the laser, 6 for the rail rifle), and an empty magazine reloads by itself from the rounds in your inventory (press **R** to reload sooner). Rounds left in the ship's hold don't count: with none in your inventory the gun runs dry once its magazine is empty. A reload takes a second or two, and nothing fires meanwhile. The **ammo panel** in the bottom-right corner shows your gun from the side, the rounds in its magazine out of a full one, how many magazines you have left, and a bar while it reloads. Rounds are found on the fallen and in pirate crates, and rifle charges, plasma canisters and ammunition are also sold at markets. Blades and bows take none. A **Field Medkit** restores 100 health at once and 25 a second for four more seconds: use it from the toolbar. A **shield** wraps your automaton like a ship's: it takes the blows first (the ring round your health), flickers where it is hit and comes back a few seconds after the last. Out of health, your ship's drones bring you back beside it. Where you fell stays **marked**: a red beam of light rises from the spot and a marker over it reads **Where you fell** with how far it is, held to the edge of the screen when the spot is behind you; the compass bar shows it too, as a red marker. Anything you dropped lies there. The mark is kept in your save and goes when you walk back to the spot or fall somewhere else. **On a road or a street you walk and run faster**, by about a third.\n \n ::demo keys forward left back right boost up down attack | Walking, jumping and diving.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## planets | On the surface | keywords: Land on, Take off",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/core/keybinds.gd",
+    "kind": "modified",
+    "explanation": "Changed: R reloads; ammo only from your inventory; right Ctrl + right click frees the mouse.",
+    "hunks": [
+     {
+      "diff": "@@ -71,6 +71,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"tool\", \"Ship and on foot\", \"Rifle / terrain digger (on foot)\", [\"k:V\", \"\", \"\"]],\n \t[\"crouch\", \"On foot\", \"Crouch / stand up\", [\"k:C\", \"\", \"\"]],\n \t[\"prone\", \"On foot\", \"Lie flat / stand up\", [\"k:X\", \"\", \"\"]],\n+\t[\"reload\", \"On foot\", \"Reload the gun\", [\"k:R\", \"\", \"\"]],\n \t[\"scan\", \"Ship and on foot\", \"Scanner: deposits and places round you (on foot)\", [\"k:Z\", \"\", \"\"]],\n \t[\"drop\", \"Ship and on foot\", \"Set down / pick up a package (on foot)\", [\"k:H\", \"\", \"\"]],\n \t[\"build_menu\", \"Ship and on foot\", \"Builder: its pieces, tier, style and paint (on foot)\", [\"k:N\", \"\", \"\"]],",
+      "added": 1,
+      "removed": 0,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -79,7 +80,7 @@ ## [id, group, label, [key 1, key 2, pad]]\n \t[\"build_snap\", \"Ship and on foot\", \"Builder: snapping on / off\", [\"k:Shift+P\", \"\", \"\"]],\n \t[\"lock\", \"Ship and on foot\", \"Lock / unlock a door or gate you built (on foot)\", [\"k:Y\", \"\", \"\"]],\n \t[\"tutor\", \"Game\", \"Show / hide the tutorial's panel\", [\"k:F2\", \"\", \"\"]],\n-\t[\"free_mouse\", \"Mouse\", \"Free the mouse (the cursor) / capture it again: this button clicked while the left one is held (alone, freed: a picked asset's menu; a drag turns the camera)\", [\"m:Right\", \"\", \"\"]],\n+\t[\"free_mouse\", \"Mouse\", \"Free the mouse (the cursor) / capture it again: this button clicked while right Ctrl is held (alone, freed: a picked asset's menu; a drag turns the camera)\", [\"m:Right\", \"\", \"\"]],\n \t[\"pointer\", \"Mouse\", \"Free mouse: select (click), steer and look (hold and drag)\", [\"m:Left\", \"\", \"\"]],\n \t[\"slot_1\", \"Toolbar\", \"Slot 1\", [\"k:1\", \"\", \"\"]],\n \t[\"slot_2\", \"Toolbar\", \"Slot 2\", [\"k:2\", \"\", \"\"]],",
+      "added": 1,
+      "removed": 1,
+      "title": "## [id, group, label, [key 1, key 2, pad]]",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 1
+   },
+   {
+    "path": "scripts/sim/ammo.gd",
+    "kind": "modified",
+    "explanation": "Changed: R reloads; ammo only from your inventory; right Ctrl + right click frees the mouse.",
+    "hunks": [
+     {
+      "diff": "@@ -2,9 +2,9 @@ ## Ammunition \n ## Ammunition (the user, 2026-12-17: \"npcs and player guns use ammo, npcs carry that ammo for the gun they are using and\n ## consume it, if they die they drop it as loot for whatever remains, each weapon used difirent kind of ammo\"):\n ## - each gun kind its own ammo item, a magazine of so many rounds and a reload time (OF); a round is one item;\n-## - you: the rounds in your field inventory (then the hold) are your reserve; the magazine in the gun (PlayerData meta\n+## - you: the rounds in your inventory (never the ship's hold) are your reserve; the magazine in the gun (PlayerData meta\n ##   \"ammo\": {\"mags\": {weapon id: rounds}}, saved) empties a round a shot and is reloaded from the reserve by itself when\n-##   it's empty (RELOAD s; nothing fires meanwhile); shown by the ammo panel (ammo_panel.gd, bottom right);\n+##   it's empty or on R (its reload time; nothing fires meanwhile) - out of the inventory alone: none there, the gun runs dry; shown by the ammo panel (ammo_panel.gd, bottom right);\n ## - NPCs: a fighter carries rounds for its own gun (metas \"ammo_id\", \"ammo\" reserve, \"mag\"), fires them, reloads, and\n ##   runs dry; what's left is on its body as loot (CosmosLoot).\n ## Melee weapons and bows take none. No class_name: loaded by path (live code).",
+      "added": 2,
+      "removed": 2,
+      "title": "## Ammunition",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -63,14 +63,15 @@ static func _state\n \treturn data.get_meta(\"ammo\")\n \n \n-## Your rounds of `ammo_id` not in the gun (the field inventory's, then the hold's).\n+## Your rounds of `ammo_id` not in the gun: the ones in your inventory (the user, 2026-12-17: \"weapons consume ammo\n+## located in the inventory of none exists then the weapon will run out of bullets\") - never the ship's hold.\n static func reserve(data: Node, ammo_id: String) -> int:\n-\treturn int(data.carried.get(ammo_id, 0)) + int(data.items.get(ammo_id, 0))\n+\treturn int(data.carried.get(ammo_id, 0))\n \n \n static func _take(data: Node, ammo_id: String, n: int) -> int:\n \tvar got := 0\n-\tfor inv: Dictionary in [data.carried, data.items]:\n+\tfor inv: Dictionary in [data.carried]:\n \t\tvar k := mini(n - got, int(inv.get(ammo_id, 0)))\n \t\tif k > 0:\n \t\t\tInventory.take(inv, ammo_id, k)",
+      "added": 4,
+      "removed": 3,
+      "title": "static func _state",
+      "note": "+4 -3 lines."
+     },
+     {
+      "diff": "@@ -118,6 +119,20 @@ static func shoot\n \tif n - 1 <= 0:\n \t\t_start_reload(data, w, wid)\n \treturn true\n+\n+\n+## R (the \"reload\" key): the magazine topped up from the reserve now - false when it's full, already reloading, not a\n+## gun, or nothing's left to load.\n+static func reload_now(data: Node, w: Node) -> bool:\n+\tregister()\n+\tvar wid := gun_of(data)\n+\tif wid == \"\" or w == null or reloading(w):\n+\t\treturn false\n+\tvar sp := spec(wid)\n+\tif loaded(data, wid) >= int(sp[1]):\n+\t\treturn false\n+\t_start_reload(data, w, wid)\n+\treturn reloading(w)\n \n \n static func reloading(w: Node) -> bool:",
+      "added": 14,
+      "removed": 0,
+      "title": "static func shoot",
+      "note": "+14 -0 lines."
+     }
+    ],
+    "added": 20,
+    "removed": 5
+   },
+   {
+    "path": "scripts/world/player/cosmos_walker.gd",
+    "kind": "modified",
+    "explanation": "Changed: R reloads; ammo only from your inventory; right Ctrl + right click frees the mouse.",
+    "hunks": [
+     {
+      "diff": "@@ -509,6 +509,8 @@ func _process\n \tif cosmos and deck == null and ToolbarUse.held(cosmos) == \"tool:build\" and cosmos.get(\"builds\"):   # (the builder in hand: a click places a piece)\n \t\tcosmos.builds.trigger(firing)\n \t\tfiring = false\n+\tif cosmos and cosmos.walker == self and not Keybinds.typing() and InputMap.has_action(\"reload\") and Input.is_action_just_pressed(\"reload\"):\n+\t\tload(\"res://scripts/sim/ammo.gd\").reload_now(CosmosGame.data, self)   # (R: a fresh magazine now, from the pack)\n \tvar dep: CosmosDeposits = cosmos.deposits if cosmos and deck == null else null\n \tvar aim_req := false\n \tif dep and dep.planet == planet and cosmos.walker == self and dep.step(delta, firing):   # (not in the frame it's let go - boarded, freed)",
+      "added": 2,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -560,7 +562,7 @@ func _process\n \t\tif joy.length() > 0.2:\n \t\t\tmv = joy\n \t\trunning = Input.is_action_pressed(\"boost\") or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)\n-\t\tjump = Input.is_action_pressed(\"up\") or Input.is_joy_button_pressed(0, JOY_BUTTON_A)\n+\t\tjump = (Input.is_action_pressed(\"up\") and not (InputMap.has_action(\"reload\") and Input.is_action_pressed(\"reload\"))) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)   # (R reloads on foot - the ship's up-thrust key, not a jump)\n \t\tif has_meta(\"jump_spent\"):   # (Space still down from closing a talk or a menu: not a jump - till it's let go)\n \t\t\tif jump:\n \t\t\t\tjump = false",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1212,7 +1214,7 @@ func _seated\n \t\tmv = drive.get(\"move\", Vector2.ZERO)\n \telif control and not Keybinds.typing():\n \t\tmv = Vector2(float(Input.is_action_pressed(\"right\")) - float(Input.is_action_pressed(\"left\")), float(Input.is_action_pressed(\"forward\")) - float(Input.is_action_pressed(\"back\")))\n-\tif mv.length() > 0.3 or (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed(\"up\")):\n+\tif mv.length() > 0.3 or (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed(\"up\") and not (InputMap.has_action(\"reload\") and Input.is_action_pressed(\"reload\"))):\n \t\tstand_up()\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _seated",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos.gd",
+    "kind": "modified",
+    "explanation": "Changed: R reloads; ammo only from your inventory; right Ctrl + right click frees the mouse.",
+    "hunks": [
+     {
+      "diff": "@@ -330,6 +330,9 @@ func mouse_steers\n \n \n func _input(event: InputEvent) -> void:\n+\tif event is InputEventKey and (event as InputEventKey).keycode == KEY_CTRL and not event.echo \\\n+\t\t\tand (event as InputEventKey).location == KEY_LOCATION_RIGHT:\n+\t\tset_meta(\"rctrl\", event.pressed)   # (right Ctrl held: its right click frees / captures the mouse)\n \tif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and has_meta(\"asset_pick\") \\\n \t\t\tand load(\"res://scripts/world/game/asset_pick.gd\").escape(self):\n \t\tget_viewport().set_input_as_handled()   # (Esc drops the pick - it doesn't open the menu as well)",
+      "added": 3,
+      "removed": 0,
+      "title": "func mouse_steers",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -347,9 +350,11 @@ ## The mouse freed / captured again by a right click while t\n ## The mouse freed / captured again by a right click while the left button is held (the user, 2026-12-11: \"remove the\n ## right click for releasing and capturing the mouse and instead use right click while left click is pressed\"); a right\n ## click alone is the pick's (free: its menu, or dropping it) - captured, nothing.\n+## Since 2026-12-17 the chord is right Ctrl + a right click (the user: \"capturing and uncapturing the mouse is now\n+## assigned to right ctrl + right clcik\") - not the left button held.\n func _toggle_click(event: InputEventMouseButton) -> bool:\n-\tif event.pressed and Keybinds.pressed(event, \"free_mouse\"):\n-\t\tvar chord := (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)\n+\tif event.pressed and InputMap.has_action(\"free_mouse\") and event.is_action_pressed(\"free_mouse\", false, false):   # (loose: Ctrl held too)\n+\t\tvar chord := bool(get_meta(\"rctrl\", false)) and event.ctrl_pressed\n \t\tif chord and not free_mouse and walker and builds and builds.tool_out():\n \t\t\treturn false   # (the builder in hand: its own clicks - the mouse stays yours)\n \t\t_toggle_held = true",
+      "added": 4,
+      "removed": 2,
+      "title": "## The mouse freed / captured again by a right click while t",
+      "note": "+4 -2 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 2
+   },
+   {
+    "path": "tests/test_ammo.gd",
+    "kind": "modified",
+    "explanation": "Changed: R reloads; ammo only from your inventory; right Ctrl + right click frees the mouse.",
+    "hunks": [
+     {
+      "diff": "@@ -58,12 +58,13 @@ func test_your_magazine_empties_and_reloads\n \tcheck(A.loaded(d, wid) == mag, \"reloaded: a full magazine\")\n \tcheck(A.reserve(d, str(sp[0])) == res0 - mag, \"out of the reserve\")\n \td.carried.erase(str(sp[0]))\n-\td.items.erase(str(sp[0]))\n+\td.items[str(sp[0])] = 50   # (rounds in the ship's hold: never drawn on)\n \tfor i in mag:\n \t\tA.shoot(d, w)\n \tw.set_meta(\"reload\", [wid, 0.0])\n \tA.tick(d, w)\n-\tcheck(not A.shoot(d, w), \"no rounds left: dry\")\n+\tcheck(not A.shoot(d, w), \"none in the inventory: dry (the hold's don't count)\")\n+\tcheck(int(d.items[str(sp[0])]) == 50, \"the hold's rounds untouched\")\n \tw.free()\n \td.free()\n ",
+      "added": 3,
+      "removed": 2,
+      "title": "func test_your_magazine_empties_and_reloads",
+      "note": "+3 -2 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 2
+   }
+  ]
+ }
+}

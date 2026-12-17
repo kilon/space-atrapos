@@ -509,6 +509,8 @@ func _process(delta: float) -> void:
 	if cosmos and deck == null and ToolbarUse.held(cosmos) == "tool:build" and cosmos.get("builds"):   # (the builder in hand: a click places a piece)
 		cosmos.builds.trigger(firing)
 		firing = false
+	if cosmos and cosmos.walker == self and not Keybinds.typing() and InputMap.has_action("reload") and Input.is_action_just_pressed("reload"):
+		load("res://scripts/sim/ammo.gd").reload_now(CosmosGame.data, self)   # (R: a fresh magazine now, from the pack)
 	var dep: CosmosDeposits = cosmos.deposits if cosmos and deck == null else null
 	var aim_req := false
 	if dep and dep.planet == planet and cosmos.walker == self and dep.step(delta, firing):   # (not in the frame it's let go - boarded, freed)
@@ -560,7 +562,7 @@ func _process(delta: float) -> void:
 		if joy.length() > 0.2:
 			mv = joy
 		running = Input.is_action_pressed("boost") or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
-		jump = Input.is_action_pressed("up") or Input.is_joy_button_pressed(0, JOY_BUTTON_A)
+		jump = (Input.is_action_pressed("up") and not (InputMap.has_action("reload") and Input.is_action_pressed("reload"))) or Input.is_joy_button_pressed(0, JOY_BUTTON_A)   # (R reloads on foot - the ship's up-thrust key, not a jump)
 		if has_meta("jump_spent"):   # (Space still down from closing a talk or a menu: not a jump - till it's let go)
 			if jump:
 				jump = false
@@ -1212,7 +1214,7 @@ func _seated() -> void:
 		mv = drive.get("move", Vector2.ZERO)
 	elif control and not Keybinds.typing():
 		mv = Vector2(float(Input.is_action_pressed("right")) - float(Input.is_action_pressed("left")), float(Input.is_action_pressed("forward")) - float(Input.is_action_pressed("back")))
-	if mv.length() > 0.3 or (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed("up")):
+	if mv.length() > 0.3 or (control and drive.is_empty() and not Keybinds.typing() and Input.is_action_pressed("up") and not (InputMap.has_action("reload") and Input.is_action_pressed("reload"))):
 		stand_up()
 
 

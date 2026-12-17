@@ -2,9 +2,9 @@ extends RefCounted
 ## Ammunition (the user, 2026-12-17: "npcs and player guns use ammo, npcs carry that ammo for the gun they are using and
 ## consume it, if they die they drop it as loot for whatever remains, each weapon used difirent kind of ammo"):
 ## - each gun kind its own ammo item, a magazine of so many rounds and a reload time (OF); a round is one item;
-## - you: the rounds in your field inventory (then the hold) are your reserve; the magazine in the gun (PlayerData meta
+## - you: the rounds in your inventory (never the ship's hold) are your reserve; the magazine in the gun (PlayerData meta
 ##   "ammo": {"mags": {weapon id: rounds}}, saved) empties a round a shot and is reloaded from the reserve by itself when
-##   it's empty (RELOAD s; nothing fires meanwhile); shown by the ammo panel (ammo_panel.gd, bottom right);
+##   it's empty or on R (its reload time; nothing fires meanwhile) - out of the inventory alone: none there, the gun runs dry; shown by the ammo panel (ammo_panel.gd, bottom right);
 ## - NPCs: a fighter carries rounds for its own gun (metas "ammo_id", "ammo" reserve, "mag"), fires them, reloads, and
 ##   runs dry; what's left is on its body as loot (CosmosLoot).
 ## Melee weapons and bows take none. No class_name: loaded by path (live code).
@@ -63,14 +63,15 @@ static func _state(data: Node) -> Dictionary:
 	return data.get_meta("ammo")
 
 
-## Your rounds of `ammo_id` not in the gun (the field inventory's, then the hold's).
+## Your rounds of `ammo_id` not in the gun: the ones in your inventory (the user, 2026-12-17: "weapons consume ammo
+## located in the inventory of none exists then the weapon will run out of bullets") - never the ship's hold.
 static func reserve(data: Node, ammo_id: String) -> int:
-	return int(data.carried.get(ammo_id, 0)) + int(data.items.get(ammo_id, 0))
+	return int(data.carried.get(ammo_id, 0))
 
 
 static func _take(data: Node, ammo_id: String, n: int) -> int:
 	var got := 0
-	for inv: Dictionary in [data.carried, data.items]:
+	for inv: Dictionary in [data.carried]:
 		var k := mini(n - got, int(inv.get(ammo_id, 0)))
 		if k > 0:
 			Inventory.take(inv, ammo_id, k)
@@ -118,6 +119,20 @@ static func shoot(data: Node, w: Node) -> bool:
 	if n - 1 <= 0:
 		_start_reload(data, w, wid)
 	return true
+
+
+## R (the "reload" key): the magazine topped up from the reserve now - false when it's full, already reloading, not a
+## gun, or nothing's left to load.
+static func reload_now(data: Node, w: Node) -> bool:
+	register()
+	var wid := gun_of(data)
+	if wid == "" or w == null or reloading(w):
+		return false
+	var sp := spec(wid)
+	if loaded(data, wid) >= int(sp[1]):
+		return false
+	_start_reload(data, w, wid)
+	return reloading(w)
 
 
 static func reloading(w: Node) -> bool:

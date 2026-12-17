@@ -58,12 +58,13 @@ func test_your_magazine_empties_and_reloads() -> void:
 	check(A.loaded(d, wid) == mag, "reloaded: a full magazine")
 	check(A.reserve(d, str(sp[0])) == res0 - mag, "out of the reserve")
 	d.carried.erase(str(sp[0]))
-	d.items.erase(str(sp[0]))
+	d.items[str(sp[0])] = 50   # (rounds in the ship's hold: never drawn on)
 	for i in mag:
 		A.shoot(d, w)
 	w.set_meta("reload", [wid, 0.0])
 	A.tick(d, w)
-	check(not A.shoot(d, w), "no rounds left: dry")
+	check(not A.shoot(d, w), "none in the inventory: dry (the hold's don't count)")
+	check(int(d.items[str(sp[0])]) == 50, "the hold's rounds untouched")
 	w.free()
 	d.free()
 

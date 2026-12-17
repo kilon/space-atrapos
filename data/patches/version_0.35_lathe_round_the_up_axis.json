@@ -3,7 +3,7 @@
  "id": "0.35",
  "title": "Lathe round the up axis",
  "date": "2026-12-14",
- "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101). Then proteas: the game's GDScript, with an IDE (patch 0102). Then proteas: the game as objects (patch 0103). Then the Proteas console completes as you type (patch 0104). Then living docs: the game shows itself (patch 0105). Then proteas inside Morpheas: the Code pane (patch 0106). Then the code and the viewport point at each other (patch 0107). Then the Generator, and assets that open light (patch 0108). Then pirates on the worlds, and how they fight (patch 0109). Then pirate camps to storm, and faster loading (patch 0110). Then bounties, ragdolls and loot that comes to you (patch 0111). Then dinosaurs, real loot and salvaged ships (patch 0112). Then exit in two seconds (patch 0113). Then life in the rivers, a bigger inventory and balanced empires (patch 0114). Then enemies who notice you, real bullets and camp gates (patch 0115). Then ammo, medics and pirate crates (patch 0116).",
+ "summary": "Version 0.35 follows version 0.34. It starts with lathe round the up axis (patch 0097). Then a screenshot of the view (patch 0098). Then annotations in the view (patch 0099). Then the knife cuts triangles and n-gons (patch 0100). Then the Proteas console takes the keyboard (patch 0101). Then proteas: the game's GDScript, with an IDE (patch 0102). Then proteas: the game as objects (patch 0103). Then the Proteas console completes as you type (patch 0104). Then living docs: the game shows itself (patch 0105). Then proteas inside Morpheas: the Code pane (patch 0106). Then the code and the viewport point at each other (patch 0107). Then the Generator, and assets that open light (patch 0108). Then pirates on the worlds, and how they fight (patch 0109). Then pirate camps to storm, and faster loading (patch 0110). Then bounties, ragdolls and loot that comes to you (patch 0111). Then dinosaurs, real loot and salvaged ships (patch 0112). Then exit in two seconds (patch 0113). Then life in the rivers, a bigger inventory and balanced empires (patch 0114). Then enemies who notice you, real bullets and camp gates (patch 0115). Then ammo, medics and pirate crates (patch 0116). Then r reloads, ammo from your pack, right Ctrl frees the mouse (patch 0117).",
  "patches": [
   "0097",
   "0098",
@@ -24,7 +24,8 @@
   "0113",
   "0114",
   "0115",
-  "0116"
+  "0116",
+  "0117"
  ],
  "steps": [
   {
@@ -1427,6 +1428,58 @@
      "size": 15,
      "color": "dim",
      "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0117",
+   "title": "Patch 0117 - R reloads, ammo from your pack, right Ctrl frees the mouse",
+   "text": "Press R on foot to reload your gun whenever you like; in the ship R still fires the thrusters up, and on foot it no longer makes you jump. Guns now take their rounds only from your inventory, never from the ship's hold, so when none are left the gun runs dry once its magazine is empty.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0117\nR reloads, ammo from your pack, right Ctrl frees the mouse",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "R reloads; ammo only from your inv",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The files",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "By the numbers",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
     }
    ]
   }

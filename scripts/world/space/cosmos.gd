@@ -330,6 +330,9 @@ func mouse_steers() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).keycode == KEY_CTRL and not event.echo \
+			and (event as InputEventKey).location == KEY_LOCATION_RIGHT:
+		set_meta("rctrl", event.pressed)   # (right Ctrl held: its right click frees / captures the mouse)
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and has_meta("asset_pick") \
 			and load("res://scripts/world/game/asset_pick.gd").escape(self):
 		get_viewport().set_input_as_handled()   # (Esc drops the pick - it doesn't open the menu as well)
@@ -347,9 +350,11 @@ func _input(event: InputEvent) -> void:
 ## The mouse freed / captured again by a right click while the left button is held (the user, 2026-12-11: "remove the
 ## right click for releasing and capturing the mouse and instead use right click while left click is pressed"); a right
 ## click alone is the pick's (free: its menu, or dropping it) - captured, nothing.
+## Since 2026-12-17 the chord is right Ctrl + a right click (the user: "capturing and uncapturing the mouse is now
+## assigned to right ctrl + right clcik") - not the left button held.
 func _toggle_click(event: InputEventMouseButton) -> bool:
-	if event.pressed and Keybinds.pressed(event, "free_mouse"):
-		var chord := (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if event.pressed and InputMap.has_action("free_mouse") and event.is_action_pressed("free_mouse", false, false):   # (loose: Ctrl held too)
+		var chord := bool(get_meta("rctrl", false)) and event.ctrl_pressed
 		if chord and not free_mouse and walker and builds and builds.tool_out():
 			return false   # (the builder in hand: its own clicks - the mouse stays yours)
 		_toggle_held = true
