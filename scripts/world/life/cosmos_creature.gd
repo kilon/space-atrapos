@@ -397,7 +397,7 @@ func hurt(dmg: float, from: Vector3) -> void:
 	if kind.get("rampage", false):   # (a tyrannosaur: what hurt it comes first - Rampage)
 		(load(RAMPAGE) as GDScript).hurt_from(self, from)
 	elif kind["temper"] == "predator":
-		var foe: Variant = get_meta("foe", null)   # (a beast far greater than it went for it: it runs)
+		var foe: Variant = get_meta("foe") if has_meta("foe") else null   # (a beast far greater than it went for it: it runs)
 		if is_instance_valid(foe) and float(foe.get("max_hp")) > max_hp * 3.0:
 			state = "flee"
 			_t = 6.0
@@ -418,6 +418,69 @@ func hurt(dmg: float, from: Vector3) -> void:
 	else:
 		state = "flee"
 		_t = 6.0
+
+
+## A hunter's hunger (eco.gd: the world's numbers; here the ones near you): unfed, now and then it looks round for an
+## animal it eats (eco.gd eats) nearer than you - that its "foe" (hunted below, as one that went for it), and the prey
+## told so (it runs from it). A kill: it stands over it and eats (meta "eat_t"), then it's fed a while (meta "fed_ms").
+const PREY_LOOK := 1.0     # s between looks round
+const BROOD := "res://scripts/world/life/brood.gd"
+const PREY_SIGHT := 45.0   # m: how far it picks out prey
+const EAT_S := 10.0        # s over a kill
+const FED_S := 120.0       # s fed after (real time)
+
+
+func _prey_look(delta: float, you_at: float) -> void:
+	if has_meta("eat_t"):   # (eating: it stays over the kill)
+		var et := float(get_meta("eat_t")) - delta
+		if et <= 0.0:
+			remove_meta("eat_t")
+		else:
+			set_meta("eat_t", et)
+			if state != "hunt":
+				state = "idle"
+				_t = maxf(_t, et)
+		return
+	if has_meta("foe") or Time.get_ticks_msec() < int(get_meta("fed_ms", 0)):
+		return
+	var lt := float(get_meta("prey_t", 0.0)) - delta
+	if lt > 0.0:
+		set_meta("prey_t", lt)
+		return
+	set_meta("prey_t", PREY_LOOK)
+	if cosmos == null or not ("creatures" in cosmos):
+		return
+	var eco: GDScript = load("res://scripts/world/life/eco.gd")
+	var best: Node3D = null
+	var bd := minf(PREY_SIGHT, you_at)   # (you nearer: you're what it goes for)
+	for x in cosmos.creatures:
+		if not is_instance_valid(x) or x == self or x.dead or x.planet != planet:
+			continue
+		var d: float = (x as Node3D).global_position.distance_to(global_position)
+		if x.has_meta("age"):   # (the young: the easier prey - gone for first)
+			d *= lerpf(0.5, 1.0, clampf(float(x.get_meta("age")), 0.0, 1.0))
+		if d < bd and eco.eats(kind, x.kind):
+			bd = d
+			best = x
+	if best != null:
+		set_meta("foe", best)
+		state = "hunt"
+		_t = 10.0
+		if not best.has_meta("foe"):
+			best.set_meta("foe", self)   # (it sees the hunter coming: runs from it - or, a giant, turns on it)
+
+
+func _feed(prey: Node3D) -> void:
+	remove_meta("foe")
+	set_meta("eat_t", EAT_S)
+	set_meta("fed_ms", Time.get_ticks_msec() + int((EAT_S + FED_S) * 1000.0))
+	state = "idle"
+	_t = EAT_S
+	var to := prey.global_position - global_position
+	var u := up()
+	to -= u * to.dot(u)
+	if to.length() > 0.01:
+		facing = to.normalized()
 
 
 ## Far from you (LAZY_FAR m) it thinks one frame in three - the time it
@@ -477,6 +540,8 @@ func _process(delta: float) -> void:
 	if ld < 0.0:
 		return
 	delta = ld
+	var brood: GDScript = load(BROOD)
+	brood.tick(self, delta)   # (its life: growing up; a mate, the young - brood.gd)
 	if _hurt > 0.0 or _flash_on:   # (its hit flash: set only while it shows)
 		_hurt = maxf(0.0, _hurt - delta)
 		_mat.set_shader_parameter("flash", _hurt * 4.0)
@@ -489,6 +554,8 @@ func _process(delta: float) -> void:
 	if player and not player.get("downed"):
 		to_player = player.global_position - global_position
 		pd = to_player.length()
+	if kind["temper"] == "predator" and not kind.get("rampage", false):
+		_prey_look(delta, pd)   # (a hunter: hungry, it goes for an animal it eats near it - its meta "foe" below)
 	if has_meta("foe"):   # (a beast went for it - a tyrannosaur: that's what it flees from or turns on, not you)
 		var foe: Variant = get_meta("foe")
 		if is_instance_valid(foe) and foe is Node3D and not foe.get("dead") and (foe as Node3D).global_position.distance_to(global_position) < 90.0:
@@ -559,10 +626,13 @@ func _process(delta: float) -> void:
 					facing = want
 					if _bite_cd <= 0.0:
 						_bite_cd = 1.2
-						if player is CosmosCreature:   # (the beast that went for it: a blow from where it stands)
-							player.hurt(float(kind["bite"]), global_position)
+						if player is CosmosCreature:   # (the beast that went for it - or its prey: a blow from where it stands)
+							player.set_meta("beast_kill", true)   # (if it dies of this: not your kill)
+							player.hurt(float(kind["bite"]) * brood.strength_at(brood.age_of(self)), global_position)
+							if player.dead:
+								_feed(player)
 						else:
-							player.hurt(float(kind["bite"]), self)
+							player.hurt(float(kind["bite"]) * brood.strength_at(brood.age_of(self)), self)   # (the young bite weaker)
 						_head.position.z -= 0.15
 						if _rig != null and _rig.has_method("attack"):   # (a dinosaur's blow: its own move)
 							_rig.attack()
@@ -593,6 +663,7 @@ func _process(delta: float) -> void:
 			want = facing
 		if state != "flee":
 			speed = maxf(speed, 2.2)
+	speed *= brood.pace_at(brood.age_of(self))   # (the young: slower)
 	var flat := velocity - u * velocity.dot(u)
 	flat = flat.move_toward(want * speed, (30.0 if _fly else 10.0) * delta)
 	velocity = flat
@@ -633,7 +704,7 @@ func _process(delta: float) -> void:
 	facing = (facing - d * facing.dot(d)).normalized()
 	if facing.length() < 0.5:
 		facing = d.cross(Vector3.RIGHT).normalized()
-	global_basis = Basis.looking_at(facing, d)
+	global_basis = Basis.looking_at(facing, d) * Basis.from_scale(Vector3.ONE * brood.size_of(self))   # (its size: a newborn tiny, grown full - brood.gd)
 	if _fly:
 		_fly_motion(delta, flat, d)
 		return

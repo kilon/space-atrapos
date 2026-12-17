@@ -120,7 +120,7 @@ Stations are kilometres across, with numbered landing pads at the ends of their 
 ## t-trading | Trading | keywords: trade, market, prices, supply, production, goods, hold, cargo, traders, drachmas
 Every station has a live **Market**. Stations produce some goods and need others, and prices follow supply: cheap where goods are made, dear where they are scarce. Production chains link the stations: a station short of its inputs (shown in red) slows down, and pays more for them. System states and wars shift demand too; weapons, fuel and medicine sell high in wartime.
 
-NPC traders fly the same routes with their own cargo and money, and so can you. The size of your hold depends on your ship and its cargo racks. Buy where it is cheap, fly to where it is dear, sell; your standing with the station's empire also changes the prices a little (better standing, better prices).
+NPC traders fly the same routes with their own cargo and money, and so can you. Your inventory opens more slots with upgrades: the workshop's Inventory slot upgrade and cargo racks, one slot each. Buy where it is cheap, fly to where it is dear, sell; your standing with the station's empire also changes the prices a little (better standing, better prices).
 
 ::asset ship emp=athens size=trader | A trader of Athens, the kind that flies these routes.
 

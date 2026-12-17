@@ -19,8 +19,8 @@ const MODULES := {
 		"desc": "Extra shield capacity."},
 	"hull_reinforcement": {"slot": "internal", "name": "Hull Reinforcement", "price": 500, "effects": {"max_hull": 35.0},
 		"desc": "Bulkheads and armour plating: more hull."},
-	"cargo_rack": {"slot": "internal", "name": "Cargo Rack", "price": 350, "effects": {"cargo": 40.0},
-		"desc": "More room for trade goods."},
+	"cargo_rack": {"slot": "internal", "name": "Cargo Rack", "price": 350, "effects": {"cargo": 4.0},
+		"desc": "An inventory slot more (a better rating: more)."},
 	"thruster_upgrade": {"slot": "internal", "name": "Enhanced Thrusters", "price": 900, "effects": {"speed_mult": 0.06, "handling_mult": 0.06},
 		"desc": "Faster and more agile."},
 	"shield_cell_bank": {"slot": "internal", "name": "Shield Cell Bank", "price": 700, "effects": {"shield_regen_mult": 0.25},
@@ -371,11 +371,13 @@ static func module_effect(data: Node, key: String) -> float:
 	return total
 
 
-## The hold's size in slots: the class's, Cargo Racks' extra - from
-## Inventory.PLAYER_SLOTS to Inventory.SHIP_SLOTS.
+## Your inventory's open slots: Inventory.SLOTS_BASE (its top four rows), one more an upgrade - the workshop's Inventory
+## slot levels, a Cargo Rack's (RACK_UNITS_PER_SLOT a slot) - up to Inventory.SLOTS_MAX (the user's, 2026-12-17: "only
+## top 4 rows are available ... until player unlocks relevant upgrades that unlock 1 new slot per upgrade"). The
+## ship's class no longer sizes it (CLASS_HOLD: its prices only).
 static func cargo_capacity(data: Node) -> int:
-	return clampi(int(stats(data.ship_class)["cargo"]) + int((module_effect(data, "cargo") + Upgrades.mod(data.get("upgrades"), "ship", "cargo")) / RACK_UNITS_PER_SLOT),
-		Inventory.PLAYER_SLOTS, Inventory.SHIP_SLOTS)
+	return clampi(Inventory.SLOTS_BASE + int((module_effect(data, "cargo") + Upgrades.mod(data.get("upgrades"), "ship", "cargo")) / RACK_UNITS_PER_SLOT + 0.001),
+		Inventory.SLOTS_BASE, Inventory.SLOTS_MAX)
 
 
 static func used_slots(data: Node, slot: String) -> int:

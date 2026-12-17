@@ -744,6 +744,138 @@ func test_animals_live_flee_hunt_and_die() -> void:
 
 
 
+## The world's animals as numbers (eco.gd): a hunter near its prey goes for it, the prey runs, the kill is one fewer of
+## its kind on the world (not your kill) and the hunter stands over it eating, then fed a while.
+func test_hunters_kill_and_eat_animals() -> void:
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var eco: GDScript = load("res://scripts/world/life/eco.gd")
+	var rng := RandomNumberGenerator.new()
+	var wolf_k := CosmosFauna.species("wolf", rng)
+	var goat_k := CosmosFauna.species("goat", rng)
+	var kinds: Array = c.fauna_of(w.planet)
+	kinds.append_array([wolf_k, goat_k])   # (this world's fauna with them - the numbers keep them)
+	var n: Dictionary = eco.numbers(w.planet, kinds)
+	check(float(n.get("goat", 0.0)) > 10.0 and float(n.get("wolf", 0.0)) >= 1.0, "the world has its numbers (%s)" % str(n))
+	var u := w.up()
+	var side := w.heading.cross(u)
+	var mk := func(k: Dictionary, at: Vector3) -> CosmosCreature:
+		var x := CosmosCreature.new()
+		x.cosmos = c
+		x.setup(k, w.planet, 3)
+		c.world.add_child(x)
+		x.global_position = at
+		c.creatures.append(x)
+		return x
+	var far := Vector3.ZERO   # (away from you - you'd be what it goes for - and out of the towns: animals keep out)
+	for a in 16:
+		for r: float in [120.0, 200.0, 300.0]:
+			var p: Vector3 = w.global_position + side.rotated(u, TAU * a / 16.0) * r
+			var lp: Vector3 = w.planet.to_local(p)
+			if far == Vector3.ZERO and c.town_keep_out(w.planet, lp, 80.0) == Vector3.ZERO and w.planet.shape.height(lp.normalized()) > 1.0:
+				far = w.planet.to_global(lp.normalized() * (w.planet.radius + w.planet.shape.height(lp.normalized())))
+	check(far != Vector3.ZERO, "a spot out of the towns")
+	var goat: CosmosCreature = mk.call(goat_k, far)
+	var wolf: CosmosCreature = mk.call(wolf_k, far - w.heading * 8.0)
+	goat.hp = 5.0   # (one bite)
+	var g0 := float(eco.numbers(w.planet, kinds)["goat"])
+	var kills0: int = c.kills
+	for i in 30:
+		wolf._process(1.0 / 30.0)
+	check(wolf.has_meta("foe") and wolf.get_meta("foe") == goat, "the wolf picks out the goat")
+	check(goat.has_meta("foe") and goat.get_meta("foe") == wolf, "the goat sees it coming")
+	for i in 30:
+		goat._process(1.0 / 30.0)
+	check(goat.state == "flee", "and runs (%s)" % goat.state)
+	for i in 600:   # (the goat let stand: the chase's end)
+		wolf._process(1.0 / 30.0)
+		if goat.dead:
+			break
+	check(goat.dead, "the wolf runs the goat down (%s, %.1f m)" % [wolf.state, wolf.global_position.distance_to(goat.global_position)])
+	check_eq(c.kills, kills0, "not your kill")
+	check(float(eco.numbers(w.planet, kinds)["goat"]) <= g0 - 0.99, "one goat fewer on the world (%.1f -> %.1f)" % [g0, float(eco.numbers(w.planet, kinds)["goat"])])
+	check(wolf.has_meta("eat_t") and wolf.state == "idle", "it stands over the kill, eating")
+	check(wolf.has_meta("fed_ms") and not wolf.has_meta("foe"), "fed: it hunts no more for a while")
+	c.queue_free()
+	await _frames(2)
+
+
+## Animals are born (brood.gd): a female and a male meet and court, then she bears live young beside her (a goat) or
+## lays a clutch that hatches (a snake); the young are tiny and weak and grow in size and strength to full grown.
+func test_animals_mate_and_young_grow() -> void:
+	var c := await _cosmos()
+	var w := _on_foot(c)
+	var B: GDScript = load("res://scripts/world/life/brood.gd")
+	var rng := RandomNumberGenerator.new()
+	var kinds: Array = c.fauna_of(w.planet)
+	var goat_k := CosmosFauna.species("goat", rng)
+	var snake_k := CosmosFauna.species("snake", rng)
+	var hare_k := CosmosFauna.species("hare", rng)
+	kinds.append_array([goat_k, snake_k, hare_k])
+	var eco: GDScript = load("res://scripts/world/life/eco.gd")
+	eco.numbers(w.planet, kinds)
+	var st: Dictionary = CosmosGame.extra["eco"][eco.key_of(w.planet)]
+	st["n"]["goat"] = 20.0   # (room for young on this world)
+	st["n"]["snake"] = 0.0   # (a hunter's world holds few: room for some)
+	var u := w.up()
+	var spot := Vector3.ZERO
+	for a in 16:
+		for r: float in [120.0, 200.0, 300.0]:
+			var lp: Vector3 = w.planet.to_local(w.global_position + w.heading.cross(u).rotated(u, TAU * a / 16.0) * r)
+			if spot == Vector3.ZERO and c.town_keep_out(w.planet, lp, 80.0) == Vector3.ZERO and w.planet.shape.height(lp.normalized()) > 1.0:
+				spot = w.planet.to_global(lp.normalized() * (w.planet.radius + w.planet.shape.height(lp.normalized())))
+	for e: Array in [[goat_k, false], [snake_k, true]]:
+		var k: Dictionary = e[0]
+		var before := c.creatures.size()
+		var f: CosmosCreature = B.spawn(c, k, w.planet, spot, 1.0, "f")
+		var m: CosmosCreature = B.spawn(c, k, w.planet, spot + w.heading * 6.0, 1.0, "m")
+		var n0 := float(eco.numbers(w.planet, kinds)[k["id"]])
+		var eggs0 := float(st["e"].get(k["id"], 0.0))
+		var met := false
+		for i in 900:
+			f._process(1.0 / 30.0)
+			m._process(1.0 / 30.0)
+			met = met or f.has_meta("mate")
+			if f.has_meta("rest_ms"):
+				break
+		check(met, "%s: she finds him" % k["id"])
+		check(f.has_meta("rest_ms") and m.has_meta("rest_ms"), "%s: they mate" % k["id"])
+		if e[1]:
+			var clutch: Node = null
+			for ch in w.planet.get_children():
+				if str(ch.name).begins_with("Eggs") and ch.get("kind") == k:
+					clutch = ch
+			check(clutch != null and float(st["e"].get(k["id"], 0.0)) > eggs0, "%s: she lays a clutch of eggs" % k["id"])
+			if clutch:
+				Galaxy.time += B.hatch_s(k) + 1.0
+				clutch._check = 0.0
+				clutch._process(0.1)
+				check(clutch.is_queued_for_deletion(), "%s: they hatch" % k["id"])
+		var young: Array = c.creatures.slice(before).filter(func(x): return is_instance_valid(x) and B.age_of(x) < 0.1)
+		check(young.size() >= 1, "%s: young born (%d)" % [k["id"], young.size()])
+		check(float(eco.numbers(w.planet, kinds)[k["id"]]) > n0 - 0.01, "%s: counted on the world" % k["id"])
+		if young.size() >= 1:
+			var b: CosmosCreature = young[0]
+			check(B.size_of(b) < 0.3 and b.max_hp < f.max_hp * 0.25, "%s: tiny and weak (size %.2f, %.0f of %.0f hp)" % [k["id"], B.size_of(b), b.max_hp, f.max_hp])
+			check(b.global_position.distance_to(f.global_position) < 10.0, "%s: beside its mother" % k["id"])
+			# (time passes: it grows)
+			var s0: float = B.size_of(b)
+			var hp0: float = b.max_hp
+			Galaxy.time += B.grow_s(k) * 0.5
+			b.set_meta("brood_t", 0.0)
+			for i in 3:   # (away from you it thinks one frame in three)
+				b._process(1.0 / 30.0)
+			check(B.size_of(b) > s0 + 0.3 and b.max_hp > hp0 * 2.0, "%s: half grown - bigger, stronger (size %.2f, %.0f hp)" % [k["id"], B.size_of(b), b.max_hp])
+			check(absf(b.global_basis.get_scale().x - B.size_of(b)) < 0.05, "%s: its body that size (%.2f)" % [k["id"], b.global_basis.get_scale().x])
+			Galaxy.time += B.grow_s(k)
+			b.set_meta("brood_t", 0.0)
+			for i in 3:
+				b._process(1.0 / 30.0)
+			check(is_equal_approx(B.age_of(b), 1.0) and is_equal_approx(b.max_hp, float(k["hp"])), "%s: full grown" % k["id"])
+	c.queue_free()
+	await _frames(2)
+
+
 ## The mushroom mammoths: towering and calm - they let you walk up and among
 ## them (no running off), their legs are pillars you're kept out of, the camera
 ## stops short of their bulk.
@@ -824,6 +956,26 @@ func test_pirate_camps_fight_back() -> void:
 	check(not w.downed and w.hp == CosmosWalker.MAX_HP, "back on its feet, whole")
 	var woke := pl.to_local(w.global_position).distance_to(fell)
 	check(woke > 20.0 and woke < 400.0, "set down close by (%.0f m from where it fell)" % woke)
+	# (where it fell: marked - kept in the save, a beam there, the HUD's marker - till it walks back to it)
+	var rec: Dictionary = CosmosGame.extra.get("death_at", {})
+	var a: Array = rec.get("at", [0, 0, 0])
+	check(str(rec.get("planet", "")) == str(pl.rec.get("name", "")) and Vector3(a[0], a[1], a[2]).distance_to(fell) < 3.0, "where it fell kept (%s)" % str(rec))
+	c._life()
+	var mark: Control = c.hud.get_node_or_null("DeathMarker")
+	check(mark != null, "the HUD's marker")
+	if mark:
+		mark._process(0.1)
+		check(pl.get_node_or_null("DeathBeam") != null, "a beam of light over the spot")
+		await tree.process_frame   # (drawn: its marker, how far)
+		var on_bar: Array = c.hud.compass_marks().filter(func(m: Array) -> bool: return m[1] == "fallen")
+		check(on_bar.size() == 1 and absf(float(on_bar[0][4]) - woke) < 10.0, "on the compass too (%s)" % str(on_bar))
+		var woke_l := pl.to_local(w.global_position)
+		w.global_position = pl.to_global(Vector3(a[0], a[1], a[2]))
+		mark._process(0.1)
+		check(not CosmosGame.extra.has("death_at") and mark.is_queued_for_deletion(), "back where it fell: the mark gone")
+		await tree.process_frame
+		check(pl.get_node_or_null("DeathBeam") == null, "and its beam")
+		w.global_position = pl.to_global(woke_l)   # (back where the drones set it down: the checks below)
 	var wd := pl.to_local(w.global_position).normalized()
 	check(not pl.shape.cleared(wd), "on open ground - no town's, no camp's")
 	check(not c._foe_near(w.global_position, 48.0), "no pirate in sight of it")

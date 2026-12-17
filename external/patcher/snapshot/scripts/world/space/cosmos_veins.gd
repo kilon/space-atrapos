@@ -43,8 +43,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if _task != -1:   # (let go, not waited for: a wait here, the Cosmos freed, could stall the frame for good behind the
+		Jobs.drop(_task)   # pool's queued work - the job writes only into the array it captured)
 		_task = -1
 	if _sent_mat and is_instance_valid(_sent_mat):
 		_sent_mat.set_shader_parameter("vein_n", 0)
@@ -82,8 +82,8 @@ func _process(delta: float) -> void:
 	if local.distance_to(_sent_at) > 25.0:
 		_send(local)   # (walked on: the nearest veins again)
 	_check -= delta
-	if _task != -1 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
+	if _task != -1 and Jobs.done(_task):
+		Jobs.wait(_task)
 		_task = -1
 		_place(_found, local)
 		_send(local)
@@ -98,7 +98,7 @@ func _process(delta: float) -> void:
 		var sd := int(shape.look.get("seed", 0.0) * 1000.0) + 7
 		var mix: Dictionary = CosmosDeposits.MIX.get(str(planet.rec.get("type", "")), CosmosDeposits.MIX[""])
 		var dd := dug.duplicate()
-		_task = WorkerThreadPool.add_task(func(): out.append_array(_find(shape, r, sd, mix, local, dd)), false, "veins")
+		_task = Jobs.add(func(): out.append_array(_find(shape, r, sd, mix, local, dd)), false, "veins")
 
 
 ## (Worker) The veins within NEAR of `local`: [key, points, radius, mineral, units, max].

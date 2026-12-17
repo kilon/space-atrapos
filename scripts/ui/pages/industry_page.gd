@@ -258,7 +258,7 @@ func _kits() -> void:
 			if Industry.kit_fits(k, data.upgrades, _kit_body, st["id"]):
 				kit = k
 		var h := HBoxContainer.new()
-		var l := UI.label("%s · %s  %d/%d" % [Parts.info(_kit_body, st["part"])["name"], st["name"], lvl, Upgrades.MAX_LEVEL], 13, Color.WHITE if lvl < Upgrades.MAX_LEVEL else UI.TEXT_DIM)
+		var l := UI.label("%s · %s  %d/%d" % [Parts.info(_kit_body, st["part"])["name"], st["name"], lvl, Upgrades.top(st["id"])], 13, Color.WHITE if lvl < Upgrades.top(st["id"]) else UI.TEXT_DIM)
 		l.size_flags_horizontal = SIZE_EXPAND_FILL
 		l.clip_text = true
 		h.add_child(l)
@@ -270,7 +270,7 @@ func _kits() -> void:
 			refresh(), 12)
 		b.disabled = kit == "" or data.count(kit) <= 0
 		if kit == "":
-			b.tooltip_text = "%s: at its best - no kit raises it further." % st["name"] if lvl >= Upgrades.MAX_LEVEL else "%s: no kit fits it." % st["name"]
+			b.tooltip_text = "%s: at its best - no kit raises it further." % st["name"] if lvl >= Upgrades.top(st["id"]) else "%s: no kit fits it." % st["name"]
 		else:
 			b.tooltip_text = "Fits an %s (you have %d): %s up to level %d." % [Items.display_name(kit), data.count(kit), str(st["name"]).to_lower(), lvl + 1]
 		b.custom_minimum_size = Vector2(90, 0)

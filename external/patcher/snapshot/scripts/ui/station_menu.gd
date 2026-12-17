@@ -432,7 +432,7 @@ func _page_upgrades() -> void:
 		b.tooltip_text = "Upgrades for your ship's parts: hull, engines, systems." if w == "ship" else "Upgrades for your automaton's parts: its body, limbs and systems."
 		b.custom_minimum_size = Vector2(160, 36)
 		top.add_child(b)
-	top.add_child(UI.note("Every part carries stats you can raise, %d levels each. Upgrade Kits made by your ship's fabricator fit them too." % Upgrades.MAX_LEVEL, 14, 900))
+	top.add_child(UI.note("Every part carries stats you can raise, %d levels each (the inventory's slots: one a level, 64 of them). Upgrade Kits made by your ship's fabricator fit them too." % Upgrades.MAX_LEVEL, 14, 900))
 	_content.add_child(top)
 	var parts: Array = Upgrades.STATS[_up_body].keys()
 	if not _up_part in parts:
@@ -460,20 +460,32 @@ func _page_upgrades() -> void:
 		var nm := UI.label(st["name"], 17, Color.WHITE)
 		nm.size_flags_horizontal = SIZE_EXPAND_FILL
 		h.add_child(nm)
-		h.add_child(UI.label("level %d / %d" % [lvl, Upgrades.MAX_LEVEL], 15, UI.GOLD if lvl > 0 else UI.TEXT_DIM))
+		var most := Upgrades.top(st["id"])
+		h.add_child(UI.label("level %d / %d" % [lvl, most], 15, UI.GOLD if lvl > 0 else UI.TEXT_DIM))
 		v.add_child(h)
 		var pips := HBoxContainer.new()
-		for k in Upgrades.MAX_LEVEL:
-			var pip := ColorRect.new()
-			pip.custom_minimum_size = Vector2(34, 8)
-			pip.color = NeonTheme.HEAD if k < lvl else Color(1, 1, 1, 0.12)
-			pips.add_child(pip)
+		if most <= 10:
+			for k in most:
+				var pip := ColorRect.new()
+				pip.custom_minimum_size = Vector2(34, 8)
+				pip.color = NeonTheme.HEAD if k < lvl else Color(1, 1, 1, 0.12)
+				pips.add_child(pip)
+		else:   # (many levels - the inventory's slots: one bar, filled as far as it's raised)
+			var bar := ColorRect.new()
+			bar.custom_minimum_size = Vector2(34.0 * 5.0 * lvl / most, 8)
+			bar.color = NeonTheme.HEAD
+			var rest := ColorRect.new()
+			rest.custom_minimum_size = Vector2(34.0 * 5.0 * (most - lvl) / most, 8)
+			rest.color = Color(1, 1, 1, 0.12)
+			pips.add_theme_constant_override("separation", 0)
+			pips.add_child(bar)
+			pips.add_child(rest)
 		v.add_child(pips)
-		v.add_child(UI.label("now %s  ·  next level %s" % [Upgrades.words(st, float(st["per"]) * lvl), Upgrades.words(st, float(st["per"]) * (lvl + 1))] if lvl < Upgrades.MAX_LEVEL else "now %s  ·  at its best" % Upgrades.words(st, float(st["per"]) * lvl), 14, UI.TEXT_DIM))
+		v.add_child(UI.label("now %s  ·  next level %s" % [Upgrades.words(st, float(st["per"]) * lvl), Upgrades.words(st, float(st["per"]) * (lvl + 1))] if lvl < most else "now %s  ·  at its best" % Upgrades.words(st, float(st["per"]) * lvl), 14, UI.TEXT_DIM))
 		var b := EditorIcons.action(UI.button("", _buy_upgrade.bind(_up_body, st["id"], price), 15), "rating", "%d" % price,
 			EditorIcons.tip("Upgrade %s" % str(st["name"]).to_lower(), "", "Level %d: %s for %d drachmas." % [lvl + 1, Upgrades.words(st, float(st["per"]) * (lvl + 1)), price]))
-		b.text = "Upgrade  ·  %d dr" % price if lvl < Upgrades.MAX_LEVEL else "At its best"
-		b.disabled = lvl >= Upgrades.MAX_LEVEL or data.credits < price
+		b.text = "Upgrade  ·  %d dr" % price if lvl < most else "At its best"
+		b.disabled = lvl >= most or data.credits < price
 		v.add_child(b)
 		grid.add_child(card)
 

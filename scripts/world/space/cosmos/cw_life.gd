@@ -48,6 +48,8 @@ func camps_of(pl: CosmosPlanet) -> Array:
 
 func _life() -> void:
 	_safe_note()
+	load("res://scripts/world/player/death_marker.gd").ensure(self)   # (a fall on record: its mark on the HUD - after a load too)
+	load("res://scripts/world/life/fresh_life.gd").ensure(self)   # (the rivers' and lakes' plants, stones, fish, frogs - FreshLife)
 	creatures = creatures.filter(func(x): return is_instance_valid(x))
 	npcs = npcs.filter(func(x): return is_instance_valid(x))
 	var pl := life_planet()
@@ -73,14 +75,21 @@ func _life() -> void:
 	for x: CosmosCreature in creatures:
 		if is_instance_valid(x) and not x.dead and x.global_position.distance_to(f.global_position) < LIFE_GONE:
 			alive += 1
+	# (who you meet: drawn from the world's numbers - eco.gd: the more of a kind live on it, the likelier; none left, none)
+	var eco: GDScript = load("res://scripts/world/life/eco.gd")
+	var about := {}
 	if alive < cap and not kinds.is_empty():
-		var k: Dictionary = kinds[_life_rng.randi() % kinds.size()]
-		if k["temper"] == "predator" and _life_rng.randf() < (0.6 if k["monster"] else 0.35):
-			k = kinds[0]
+		for x: CosmosCreature in creatures:
+			if is_instance_valid(x) and not x.dead and x.planet == pl:
+				about[eco.kid(x.kind)] = int(about.get(eco.kid(x.kind), 0)) + 1
+	var k: Dictionary = eco.pick(pl, kinds, about, _life_rng) if alive < cap and not kinds.is_empty() else {}
+	if not k.is_empty():
 		var u := here.normalized()
 		var t := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, _life_rng.randf() * TAU)
 		var at := (here + t * _life_rng.randf_range(LIFE_NEAR, LIFE_FAR)).normalized()
-		var n := _life_rng.randi_range(2, 4) if k["herd"] else 1
+		var n := mini(_life_rng.randi_range(2, 4) if k["herd"] else 1, eco.left(pl, kinds, k, about))
+		var brood: GDScript = load("res://scripts/world/life/brood.gd")
+		var mother0: CosmosCreature = null
 		var apart := maxf(4.0, float(k.get("apart", float(k["size"]) * float(k["scale"]) * 2.6)))   # (a herd of giants: room between them)
 		for i in n:
 			var d := (at * pl.radius + t.rotated(u, i * 1.7) * i * apart).normalized()
@@ -96,6 +105,13 @@ func _life() -> void:
 				continue
 			world.add_child(c)
 			c.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
+			# (female or male; young as many of its kind are - a herd's first a grown female, its young with her)
+			var young: bool = i > 0 and _life_rng.randf() < eco.young_share(pl, kinds, k) * 1.5
+			brood.begin(c, "f" if i == 0 and n > 1 else "", _life_rng.randf_range(0.05, 0.9) if young else 1.0, _life_rng)
+			if young and mother0 != null:
+				c.set_meta("mother", mother0)
+			if i == 0:
+				mother0 = c
 			creatures.append(c)
 	# Pirate camps nearby: their props, and their guards turned out.
 	var camps := camps_of(pl)
@@ -207,6 +223,8 @@ func walker_strike(w: CosmosWalker) -> int:
 
 func creature_died(c: CosmosCreature) -> void:
 	CosmosLoot.of(self).drop_for(c)   # (what it leaves: a pouch by the body)
+	if c.planet != null:   # (one fewer of its kind on its world - eco.gd)
+		load("res://scripts/world/life/eco.gd").died(c.planet, c.kind, c.has_meta("age") and float(c.get_meta("age")) < 1.0)
 	if c.has_meta("beast_kill") and not c.has_meta("player_hit"):
 		return   # (a tyrannosaur's prey: not your kill)
 	kills += 1
@@ -439,6 +457,7 @@ func _robbed() -> void:
 func walker_downed() -> void:
 	if walker and is_instance_valid(walker):
 		walker.set_meta("downed_ms", Time.get_ticks_msec())
+		load("res://scripts/world/player/death_marker.gd").fell(self, walker)   # (where you fell: marked till you're back there)
 		_robbed()
 	if hud:
 		hud.flash("Downed! Your ship's drones are bringing you back...", 3.0)

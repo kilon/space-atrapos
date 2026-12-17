@@ -15,7 +15,7 @@ func test_tabs_without_tech_or_industry() -> void:
 	var tabs: Array = M.TABS
 	check(not tabs.has("TECH TREE") and not tabs.has("INDUSTRY"), "no tech tree, no industry tab (%s)" % ", ".join(tabs))
 	var shown: Array = M.SHOWN.map(func(i): return tabs[i])
-	check_eq(shown, ["INVENTORY", "RECIPES", "SPELLS", "MAP", "ARCHIVE"], "the tabs you see, 1-5 (the recipes unlock things in the tech tree's place)")
+	check_eq(shown, ["INVENTORY", "CHARACTER", "RECIPES", "SPELLS", "MAP", "ARCHIVE"], "the tabs you see, 1-6 (the recipes unlock things in the tech tree's place; your attributes as bars)")
 	check(not tabs.has("REPAIR"), "no repair bay")
 	check(not FileAccess.file_exists("res://scripts/sim/tech.gd") and not FileAccess.file_exists("res://scripts/ui/pages/tech_page.gd"), "the tech tree's gone")
 
@@ -38,6 +38,33 @@ func test_inventory_page_is_yours() -> void:
 	check(slots.all(func(n): return n.payload["which"] == "foot"), "the on-foot toolbar only")
 	var held := page.find_children("*", "", true, false).filter(func(n): return n.get("payload") is Dictionary and n.payload.get("src") == "hold")
 	check(held.size() >= 2, "your things in the inventory (%d stacks)" % held.size())
+	# (twelve rows of eight, a scroll bar; the top four open, the rest greyed - an upgrade opens one each)
+	var grid: GridContainer = page.get("_grid")
+	check(grid.get_child_count() == Inventory.SLOTS_MAX and grid.columns == 8 and grid.get_parent() is ScrollContainer, "96 slots, 8 across, scrolling (%d)" % grid.get_child_count())
+	var cap := Shipyard.cargo_capacity(pd)
+	check_eq(cap, Inventory.SLOTS_BASE, "32 open at first")
+	check(grid.get_child(31).modulate == Color.WHITE and grid.get_child(32).modulate != Color.WHITE, "the 33rd greyed")
+	check(not page.find_children("*", "", true, false).any(func(n): return n.get("payload") is Dictionary and n.payload.get("src") == "tool"), "no TOOLS row")
+	Upgrades.raise(pd.upgrades, "ship", "fuel:cargo")
+	Upgrades.raise(pd.upgrades, "ship", "fuel:cargo")
+	check_eq(Shipyard.cargo_capacity(pd), Inventory.SLOTS_BASE + 2, "two upgrades: two slots more")
+	check(Upgrades.top("fuel:cargo") == 64 and Upgrades.price("ship", "fuel:cargo", 63) > 0, "64 of them to buy")
+	page.queue_free()
+	pd.free()
+
+
+## The CHARACTER tab: every attribute a coloured bar, its number in it.
+func test_character_tab_bars() -> void:
+	var pd := _data()
+	var page: Control = load("res://scripts/ui/pages/character_page.gd").new()
+	page.data = pd
+	tree.root.add_child(page)
+	page.refresh()
+	var bars: Array = page.find_children("*", "Control", true, false).filter(func(n): return n.has_meta("text"))
+	check_eq(bars.size(), 8 + Gear.DAMAGE_TYPES.size(), "a bar each: weapon, health, shield, accuracy, healing, speed, resistances")
+	var hp: Array = bars.filter(func(b): return str(b.get_meta("text")) == "100")
+	check(not hp.is_empty() and absf(float(hp[0].get_meta("v")) - 100.0 / 300.0) < 0.01, "health 100: a third of its bar")
+	await tree.process_frame
 	page.queue_free()
 	pd.free()
 

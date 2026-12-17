@@ -2517,7 +2517,7 @@ func _diplomacy_tick() -> void:
 	# Wars move borders: a system next to the enemy may change hands.
 	for x in MAJOR:
 		for y in MAJOR:
-			if x < y and at_war(x, y) and _rng.randf() < 0.35:
+			if x < y and at_war(x, y) and _rng.randf() < BATTLE_CHANCE:
 				_border_battle(x, y)
 	_guests_tick()
 	_recover_reputation((_diplo_last - time) / -60.0 if _diplo_last > 0.0 else 1.0)
@@ -2582,6 +2582,36 @@ func _transfer(sys_id: String, from: String, to: String) -> void:
 			stations[sid]["empire"] = to
 
 
+## Conquest is slow and balanced (2026-12-17, the user: empires of about equal size that slowly win and lose
+## systems over ~30 hours of play): a border battle a diplomacy tick (~100 s) comes up only this often for a war pair,
+## and every way a system can change hands (battle, undermining, invasion) must pass conquest_succeeds - a rubber band:
+## the bigger the attacker against the defender the likelier it fails (overreach), a shrinking empire holds hard, and
+## none is conquered below MIN_HELD systems.
+const BATTLE_CHANCE := 0.015
+const MIN_HELD := 7
+
+
+func systems_held(e: String) -> int:
+	var n := 0
+	for id in systems:
+		if systems[id]["owner"] == e:
+			n += 1
+	return n
+
+
+func conquest_succeeds(attacker: String, defender: String, pace := 1.0) -> bool:
+	if defender in MAJOR:
+		var d := systems_held(defender)
+		if d <= MIN_HELD:
+			return false
+		var a := maxi(systems_held(attacker), 1) if attacker in MAJOR else d
+		var p := 0.5 * pow(float(d) / float(a), 2.5) * pace
+		if defender == HOME_EMPIRE:
+			p *= 0.7   # (the Minoans' strong defence: their garrisons, fleets and the thalassocracy's harbours)
+		return _rng.randf() < clampf(p, 0.03, 0.85)
+	return true
+
+
 func _border_battle(x: String, y: String) -> void:
 	var attacker := x if _rng.randf() < 0.5 else y
 	var defender := y if attacker == x else x
@@ -2598,6 +2628,9 @@ func _border_battle(x: String, y: String) -> void:
 	var target: String = options[_rng.randi() % options.size()]
 	# Capitals hold out longer.
 	if target in ["kyros", "nyx", "naxos"] and _rng.randf() < 0.75:
+		_post("The %s assault on %s was repelled by the %s." % [EMPIRES[attacker]["short"], systems[target]["name"], empire_name(defender)], "news")
+		return
+	if not conquest_succeeds(attacker, defender):
 		_post("The %s assault on %s was repelled by the %s." % [EMPIRES[attacker]["short"], systems[target]["name"], empire_name(defender)], "news")
 		return
 	systems[target]["owner"] = attacker
@@ -2658,7 +2691,9 @@ func _control_cycle() -> void:
 				best = e
 				best_v = sys["undermine"][e]
 		sys["control"] = clampf(sys["control"] + 8.0 - best_v, 0.0, 100.0)
-		if sys["control"] <= 0.0 and best != "":
+		if sys["control"] <= 0.0 and best != "" and not conquest_succeeds(best, o, 0.5):
+			sys["control"] = 45.0   # (the defenders rally)
+		elif sys["control"] <= 0.0 and best != "":
 			sys["owner"] = best
 			_transfer(id, o, best)
 			sys["control"] = 35.0

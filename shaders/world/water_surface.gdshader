@@ -114,6 +114,13 @@ void fragment() {
 	if (body == 0 && near_r > 0.0 && length(v_obj - near_c) < near_r * 0.9) {
 		discard;   // (the near grid's)
 	}
+	float lake_edge = 1.0;
+	if (body == 2 && v_uv.y > 0.5) {   // (a lake's edge: where its field crosses its shore's line - smooth, not its cells' stairs)
+		if (v_uv.x < 0.0) {
+			discard;
+		}
+		lake_edge = smoothstep(0.0, 0.06, v_uv.x);
+	}
 	// The ground's frame here (planet-local), and the water's slope - its waves, its ripples.
 	vec3 t1 = normalize(cross(up, abs(up.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
 	vec3 t2 = cross(up, t1);
@@ -195,8 +202,15 @@ void fragment() {
 
 	// What's under it: the screen behind, bent by the waves (not to what stands in front of it).
 	vec4 vf = view_at(SCREEN_UV, INV_PROJECTION_MATRIX);
-	float toward = clamp((length(vf.xyz) - dist) * 0.3, 0.0, 1.0);
-	vec2 bend = (NORMAL.xy - upv.xy) * 0.07 * toward / (1.0 + dist * 0.03);
+	// (bent as light is: the floor seen shifted by the water's thickness along the view x its surface's tilt (x0.25: the
+	// water's index), that shift in metres made the screen's by the projection at this distance - shallow water over
+	// sand hardly moves it (no zigzags in the sand), deep water wobbles; capped where the view runs long under it)
+	float thick = clamp(length(vf.xyz) - dist, 0.0, 6.0);
+	vec2 bend = (NORMAL.xy - upv.xy) * thick * 0.25 * vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * 0.5 / max(dist, 0.5);
+	float bl = length(bend);
+	if (bl > 0.02) {
+		bend *= 0.02 / bl;
+	}
 	vec2 uv2 = SCREEN_UV + bend;
 	vec4 vf2 = view_at(uv2, INV_PROJECTION_MATRIX);
 	if (vf2.w > 0.5 && length(vf2.xyz) < dist) {
@@ -265,9 +279,9 @@ void fragment() {
 	ALBEDO = vec3(0.9, 0.93, 0.95) * foam;
 	EMISSION = col * (1.0 - foam) + foam * (sky_top.rgb * 0.25 + sky_low.rgb * 0.15) * (0.08 + 0.92 * day);   // (foam: the sky's light on it too)
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	ALPHA = v_col.a;
+	ALPHA = v_col.a * lake_edge;
 #else
-	ALPHA = v_col.a * clamp(max(1.0 - (trans.r + trans.g + trans.b) / 3.0, fres) + foam, 0.0, 1.0) * edge;
+	ALPHA = v_col.a * clamp(max(1.0 - (trans.r + trans.g + trans.b) / 3.0, fres) + foam, 0.0, 1.0) * edge * lake_edge;
 #endif
 }
 

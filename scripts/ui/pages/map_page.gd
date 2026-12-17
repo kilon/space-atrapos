@@ -885,7 +885,8 @@ class SolarView extends Map3DView:
 
 	## Which way it's heading, on the screen.
 	func _screen_dir(o: Dictionary) -> Vector2:
-		var n: Node3D = o.get("node")
+		var raw: Variant = o.get("node")
+		var n: Node3D = raw if is_instance_valid(raw) else null   # (a ship gone meanwhile: typed, it'd be an error a frame)
 		var v := Vector3.ZERO
 		if is_instance_valid(n):
 			var vel: Variant = n.get("velocity")

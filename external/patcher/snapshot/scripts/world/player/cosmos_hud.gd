@@ -1565,6 +1565,14 @@ func compass_marks() -> Array:
 	var fr := compass_frame(at)
 	var out := []
 	var names := []   # (each mark's name: shown under the heading when it's lined up)
+	var fm: Node = get_node_or_null("DeathMarker")   # (where you fell - death_marker.gd: first, never crowded off)
+	var fw: Array = fm.call("_where") if fm != null and fm.has_method("_where") else []
+	if not fw.is_empty():
+		var fp: Vector3 = (fw[0] as Node3D).to_global(fw[1] as Vector3)
+		var brg := bearing(fr, fp - at)
+		if brg >= 0.0:
+			out.append([brg, "fallen", Color(1.0, 0.32, 0.25), false, at.distance_to(fp)])
+			names.append("Where you fell")
 	for b: Node3D in cosmos.bodies():
 		if out.size() >= COMPASS_MARKS:
 			break

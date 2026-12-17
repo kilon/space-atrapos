@@ -36,6 +36,6 @@ func test_looks_open_as_cages() -> void:
 
 func test_plain_parts_when_asked() -> void:
 	Engine.set_meta("morpheas_auto_cage", false)
-	for id in ["loot", "container", "river_barges", "monster"]:
+	for id in ["container", "river_barges", "monster"]:   # (not the loot: its items are ECurve looks always - 0112)
 		var r: Dictionary = _raw(id)
 		check(r.has("surfaces") and not r.has("model"), "%s: the generator's parts" % id)

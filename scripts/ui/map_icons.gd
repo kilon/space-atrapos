@@ -12,7 +12,7 @@ class_name MapIcons
 ## Every kind glyph() draws (anything else: a dot).
 const KINDS := ["star", "planet", "moon", "gas", "ringed", "station", "asteroid", "rock", "signal", "lair", "trader", "pirate",
 	"monster", "ship", "you", "village", "city", "temple", "cave", "dungeon", "camp", "mountain", "ore", "vein", "creature", "package",
-	"port", "quest", "warning"]
+	"port", "quest", "warning", "fallen"]
 const WEIGHT := 0.19   # the line's width, a share of the size
 
 ## (Stations, planets: the GUI's second colour, steel blue - NeonTheme.INFO. The name is older.)
@@ -178,6 +178,9 @@ static func glyph(ci: CanvasItem, at: Vector2, s: float, col: Color, kind: Strin
 			line.call([[-0.78, -0.66], [0.78, -0.66], [0.78, 0.7], [-0.78, 0.7]], true)
 			line.call([[0.0, -0.66], [0.0, 0.7]], false, 0.75)
 			line.call([[-0.78, 0.02], [0.78, 0.02]], false, 0.75)
+		"fallen":   # where you fell: a marker pointing down at a line of ground
+			fill.call([[-0.62, -0.72], [0.62, -0.72], [0.0, 0.3]])
+			line.call([[-0.8, 0.72], [0.8, 0.72]])
 		"port":     # a harbour: an anchor - its ring, shank, stock and flukes
 			ci.draw_arc(P.call(0.0, -0.74), s * 0.18, 0, TAU, 12, col, w * 0.8, true)
 			line.call([[0.0, -0.54], [0.0, 0.88]])

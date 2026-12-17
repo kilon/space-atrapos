@@ -11,6 +11,9 @@ extends RefCounted
 
 const MAX_LEVEL := 5
 const PRICE_GROWTH := 1.7
+## Stats with levels of their own: [most levels, price growth a level] - an inventory slot a level, 64 of them (the
+## inventory's locked rows: Inventory.SLOTS_BASE open, up to Inventory.SLOTS_MAX - the user's, 2026-12-17).
+const OWN := {"fuel:cargo": [64, 1.04]}
 
 ## body -> part -> [[stat key, name, per level, base price, how it shows ("%", "+", "-%", "s")]]
 const STATS := {
@@ -24,7 +27,7 @@ const STATS := {
 			["resist_energy", "Energy resistance", 0.03, 800, "%"], ["resist_beam", "Beam resistance", 0.03, 800, "%"]],
 		"thrusters": [["handling_mult", "Handling", 0.05, 800, "%"], ["evasion", "Evasion", 0.02, 1000, "%"]],
 		"engines": [["speed_mult", "Top speed", 0.04, 1000, "%"], ["fuel_efficiency", "Fuel efficiency", 0.06, 700, "%"], ["jump_range", "Hyperdrive range", 1.5, 1100, "ly"]],
-		"fuel": [["fuel_capacity", "Fuel tank", 15.0, 600, "+"], ["cargo", "Hold space", 4.0, 900, "slot"]],
+		"fuel": [["fuel_capacity", "Fuel tank", 15.0, 600, "+"], ["cargo", "Inventory slot", 4.0, 900, "slot"]],
 		"plating": [["max_hull", "Hull strength", 15.0, 900, "+"], ["hull_taken_mult", "Armour", -0.03, 1000, "-%"],
 			["resist_kinetic", "Kinetic resistance", 0.03, 800, "%"], ["resist_explosive", "Explosive resistance", 0.03, 800, "%"],
 			["resist_heat", "Heat resistance", 0.03, 700, "%"], ["resist_cold", "Cold resistance", 0.03, 700, "%"],
@@ -70,12 +73,17 @@ static func level(ups: Variant, which: String, id: String) -> int:
 	return int(ups[which].get(id, 0))
 
 
+## The most levels stat `id` has (MAX_LEVEL, else its own - OWN).
+static func top(id: String) -> int:
+	return int(OWN[id][0]) if OWN.has(id) else MAX_LEVEL
+
+
 ## The price of its next level (0 at the top).
 static func price(which: String, id: String, lvl: int) -> int:
 	var st := find(which, id)
-	if st.is_empty() or lvl >= MAX_LEVEL:
+	if st.is_empty() or lvl >= top(id):
 		return 0
-	return snappedi(roundi(float(st["price"]) * pow(PRICE_GROWTH, lvl)), 10)
+	return snappedi(roundi(float(st["price"]) * pow(float(OWN[id][1]) if OWN.has(id) else PRICE_GROWTH, lvl)), 10)
 
 
 ## Raises a stat a level (the levels in `ups`, made if missing). False at the top.
@@ -85,7 +93,7 @@ static func raise(ups: Dictionary, which: String, id: String) -> bool:
 	if not ups.get(which) is Dictionary:
 		ups[which] = {}
 	var l := int(ups[which].get(id, 0))
-	if l >= MAX_LEVEL:
+	if l >= top(id):
 		return false
 	ups[which][id] = l + 1
 	return true

@@ -168,7 +168,7 @@ static func tick(data: Node, delta: float, rng: RandomNumberGenerator) -> Array:
 static func kit_fits(kit: String, ups: Dictionary, which: String, id: String) -> bool:
 	var l := Upgrades.level(ups, which, id)
 	var band: Array = KITS.get(kit, [9, 9])
-	return l >= int(band[0]) and l <= int(band[1]) and l < Upgrades.MAX_LEVEL
+	return l >= int(band[0]) and l <= int(band[1]) and l < Upgrades.top(id)
 
 
 ## Fits a kit: the stat a level up, the kit used. False if it doesn't fit.

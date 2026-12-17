@@ -86,8 +86,10 @@ func test_in_the_forest_worlds_at_real_size() -> void:
 		var ids := kinds.map(func(k): return str(k["id"]))
 		if ids.has("trex"):
 			with += 1
-			check_eq(str(ids[ids.size() - 1]), "trex", "world %d: the tyrannosaur beside its other animals" % seed)
-			check(ids.size() == 8, "world %d: its seven species and the tyrannosaur (%d)" % [seed, ids.size()])
+			var at := ids.find("trex")
+			check(at >= 7, "world %d: the tyrannosaur beside its other animals (at %d)" % [seed, at])
+			check(ids.has("triceratops"), "world %d: and its prey, the triceratops" % seed)
+			check(ids.size() == 8 or (ids.size() == 9 and ids[8] == "triceratops"), "world %d: its seven species, the tyrannosaur (and its triceratops) (%d)" % [seed, ids.size()])
 		else:
 			check(ids.size() == 7, "world %d: its seven species (%d)" % [seed, ids.size()])
 	check(with > 35 and with < 90, "about three forest worlds in ten have a tyrannosaur (%d of 200)" % with)

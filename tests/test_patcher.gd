@@ -113,6 +113,10 @@ func test_patcher() -> void:
 				check(adds == int(h["added"]) and rems == int(h["removed"]), "%s: %s line counts match the diff" % [patch["id"], fl["path"]])
 				for bu in h.get("bubbles", []):
 					check(str(bu.get("text", "")) != "" and p.bubble_line(lines, bu) > 0, "%s: %s - a bubble points at a line of its hunk (%s)" % [patch["id"], fl["path"], bu.get("at", "")])
+	var shown: Array = published.filter(func(x): return x["review"]["files"].size() >= 2)   # (the newest with two files or more: a one-file patch has no second file to show)
+	if not shown.is_empty():
+		published.erase(shown[0])
+		published.push_front(shown[0])
 	var first: int = p.patches.find(published[0])
 	p.show_patch(first)
 	p._tabs.current_tab = 1

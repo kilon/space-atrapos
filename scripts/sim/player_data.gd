@@ -276,7 +276,7 @@ func load_save_data(data: Dictionary) -> void:
 				upgrades[w] = {}
 				for id in ups[w]:
 					if not Upgrades.find(w, str(id)).is_empty():
-						upgrades[w][str(id)] = clampi(int(ups[w][id]), 0, Upgrades.MAX_LEVEL)
+						upgrades[w][str(id)] = clampi(int(ups[w][id]), 0, Upgrades.top(str(id)))
 	var d := data.duplicate(true)
 	loadout = Gear.DEFAULT_LOADOUT.duplicate()
 	var lo = d.get("loadout")

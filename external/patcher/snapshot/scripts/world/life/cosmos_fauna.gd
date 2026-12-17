@@ -133,7 +133,11 @@ const SETS := {
 	"vo": ["magmabehemoth", "cinderstalker", "obsidianmantis", "bloater", "lavaserpent", "ventcrab", "pyrohound", "ashwraith", "basaltgolem", "emberqueen", "cratermaw", "fumaroletitan"]}
 ## A set's great beast: [species, the share of its worlds that have one] - on a roll of its own after the world's
 ## species are picked, so the worlds keep the animals they had (the forest worlds' tyrannosaur).
+## Each kind of animal is its own kind of world's: the "fo" set the earth-like ones' (green land, seas - "ocean"),
+## "ic" the ice worlds', "vo" the volcanic ones' - the dinosaurs only on the earth-like.
 const APEX := {"fo": ["trex", 0.3]}
+## A great beast's prey, on its world with it.
+const APEX_PREY := {"trex": "triceratops"}
 ## The 2D game's tempers -> the 3D creature's (how it behaves).
 const TEMPERS := {"calm": "calm", "grazer": "grazer", "skittish": "skittish", "predator": "predator", "slow": "grazer", "bird": "skittish", "soar": "skittish", "drift": "grazer"}
 
@@ -229,6 +233,9 @@ static func design(shape: PlanetShape, seed: int, type: String) -> Array:
 			arng.seed = seed * 131 + 71
 			if arng.randf() < float(APEX[set][1]):
 				out.append(species(str(APEX[set][0]), arng))
+				var prey: String = APEX_PREY.get(str(APEX[set][0]), "")   # (its prey with it: a tyrannosaur's world has its triceratops)
+				if prey != "" and not out.any(func(k): return str(k.get("id", "")) == prey):
+					out.append(species(prey, arng))
 		return out
 	var n: int = COUNT_BY_TYPE.get(type, 2)
 	var L := shape.look

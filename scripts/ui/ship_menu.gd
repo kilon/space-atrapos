@@ -10,7 +10,7 @@ extends Control
 ## (Main.close_menus_on_hit). GALAXY_TAB is kept (its index: other code opens
 ## tabs by number) - it opens the MAP tab on its Galaxy map.
 
-const TABS := ["INVENTORY", "MAP", "GALAXY", "QUEST", "ARCHIVE", "RECIPES", "SPELLS"]
+const TABS := ["INVENTORY", "MAP", "GALAXY", "QUEST", "ARCHIVE", "RECIPES", "SPELLS", "CHARACTER"]
 const INVENTORY_TAB := 0
 const MAP_TAB := 1
 const GALAXY_TAB := 2
@@ -18,6 +18,7 @@ const QUEST_TAB := 3
 const ARCHIVE_TAB := 4
 const RECIPES_TAB := 5
 const SPELLS_TAB := 6
+const CHARACTER_TAB := 7   # (your automaton's attributes as bars: character_page.gd)
 ## (No tech tree - the recipes unlock things now; no industry tab - refining and making are the ship's own devices: DeviceMenu.)
 const PAGES := [
 	preload("res://scripts/ui/pages/inventory_page.gd"),
@@ -27,11 +28,12 @@ const PAGES := [
 	preload("res://scripts/ui/archive.gd"),
 	preload("res://scripts/ui/pages/recipes_page.gd"),
 	preload("res://scripts/ui/pages/skill_book_page.gd"),
+	preload("res://scripts/ui/pages/character_page.gd"),
 ]
 
 ## The tabs shown, in their order on the bar (the hidden ones' indices kept: older callers, saves' terminals) - 1-5
 ## pick these.
-const SHOWN := [INVENTORY_TAB, RECIPES_TAB, SPELLS_TAB, MAP_TAB, ARCHIVE_TAB]
+const SHOWN := [INVENTORY_TAB, CHARACTER_TAB, RECIPES_TAB, SPELLS_TAB, MAP_TAB, ARCHIVE_TAB]
 
 var data: Node
 var ship: Node2D
@@ -75,7 +77,8 @@ func _build() -> void:
 		["ui_journal", "The main quest's journal: chapters, the current objective and what happened so far."],
 		["ui_codex", "The Archive: every book of the game in one place - the pilot's guide, the tutorial, the encyclopedia of what you've discovered, the controls, the versions and the Talos manual. Search them all at once."],
 		["ui_tech", "The recipes: spells to learn, weapons and armour sets to make, from the materials you carry."],
-		["ui_guide", "The Spell Book: your spells, their ranks - skill points raise them."]]
+		["ui_guide", "The Spell Book: your spells, their ranks - skill points raise them."],
+		["characters", "Your automaton's attributes as it's equipped: damage, rate of fire, reach, health, shield, accuracy, healing, speed and every resistance."]]
 	for i in _bar.get_child_count():
 		var tb := _bar.get_child(i)
 		tb.set_meta("tab", i)

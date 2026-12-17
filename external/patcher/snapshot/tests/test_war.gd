@@ -41,6 +41,8 @@ func test_invasion_burns_destroys_and_captures() -> void:
 			burned = true
 		if Galaxy.owner_of(target) == "sparta":
 			break
+		if f["mission"] == "defend":   # (thrown back - conquest is slow and balanced: it presses on)
+			f["mission"] = "invade"
 	check(burned, "a station burned (below %d)" % Galaxy.DAMAGED)
 	check(not Galaxy.stations.has(first), "and then was destroyed")
 	check(first in Galaxy.destroyed_stations, "for good")
@@ -118,3 +120,67 @@ func test_reputation_grows_slowly() -> void:
 	check(is_equal_approx(Galaxy.reputation["athens"], 1.0), "a gain of 10 counts 1 (%.2f)" % Galaxy.reputation["athens"])
 	Galaxy.change_reputation("athens", -5.0)
 	check(is_equal_approx(Galaxy.reputation["athens"], -4.0), "a loss counts in full (%.2f)" % Galaxy.reputation["athens"])
+
+
+## The map drifts slowly and stays balanced over ~30 hours of play (Galaxy.time is real seconds): 18 hours of the war
+## code on fresh galaxies over a few seeds - nobody wiped out or running away with it, and it does change.
+func test_thirty_hours_balanced_drift() -> void:
+	var marks := [0, 5, 10, 20, 30]
+	var kinds := {}
+	var count_news := func(text: String, kind: String) -> void:
+		var k := "battle" if "captured it" in text else ("undermined" if "POWER SHIFT" in text else ("invasion" if "CONQUEST" in text else ""))
+		if k != "":
+			kinds[k] = kinds.get(k, 0) + 1
+	Galaxy.news_posted.connect(count_news)
+	var hours := int(OS.get_environment("SIM_HOURS")) if OS.get_environment("SIM_HOURS") != "" else 30
+	var seeds := [1, 2, 3] if hours >= 30 else [1]
+	for sd in seeds:
+		Galaxy.new_game(false)
+		Galaxy._rng.seed = sd
+		Fleets._rng.seed = sd
+		var start := {}
+		for id in Galaxy.systems:
+			start[id] = Galaxy.systems[id]["owner"]
+		kinds.clear()
+		var changes := 0
+		var prev := start.duplicate()
+		var t := 0.0
+		var diplo := 100.0
+		var cyc := Galaxy.CYCLE
+		var report := []
+		var hour := 0
+		while hour <= hours:
+			if hour in marks or hour == hours:
+				var row := []
+				for e in Galaxy.MAJOR:
+					row.append("%s %d" % [e, Galaxy.systems_held(e)])
+				report.append("%dh: %s" % [hour, ", ".join(row)])
+			for i in 720:   # an hour in 5 s fleet ticks
+				Fleets._tick()
+				t += 5.0
+				diplo -= 5.0
+				cyc -= 5.0
+				if diplo <= 0.0:
+					diplo = 100.0
+					Galaxy._diplomacy_tick()
+				if cyc <= 0.0:
+					cyc = Galaxy.CYCLE
+					Galaxy._control_cycle()
+			for id in Galaxy.systems:
+				if Galaxy.systems[id]["owner"] != prev[id]:
+					changes += 1
+					prev[id] = Galaxy.systems[id]["owner"]
+			hour += 1
+		changes = 0
+		for k in kinds:
+			changes += kinds[k]
+		print("seed %d: %d hand-overs %s in %d h\n  %s" % [sd, changes, str(kinds), hours, "\n  ".join(report)])
+		var lo := 999
+		var hi := 0
+		for e in Galaxy.MAJOR:
+			lo = mini(lo, Galaxy.systems_held(e))
+			hi = maxi(hi, Galaxy.systems_held(e))
+		check(lo >= Galaxy.MIN_HELD, "seed %d: nobody wiped out (smallest %d)" % [sd, lo])
+		check(hi <= 30, "seed %d: nobody runs away with it (largest %d)" % [sd, hi])
+		check(changes >= 6, "seed %d: the borders change (%d hand-overs)" % [sd, changes])
+		check(changes <= 110, "seed %d: ... but slowly (%d hand-overs)" % [sd, changes])

@@ -1023,7 +1023,9 @@ func _lake_ground(li: int, m: float, J: float, h: float) -> float:
 	var L := _lk_level[li]
 	var deep := _lk_depth[li] * (0.3 + 0.7 * smoothstep(1.0, maxf(2.0, _lk_bmax[li]), J))
 	var T := L + LIP * smoothstep(0.5, 0.3, m) - deep * smoothstep(0.5, 0.85, m)
-	var g := lerpf(maxf(h, T), minf(h, T), smoothstep(0.42, 0.56, m))
+	# (inside its shore: its bed one smooth bowl, T - the land cut down to it or filled up to it - sloping evenly from the
+	# shore to its depth; not the land's own hollows under it, a steep wall down from its lip to them)
+	var g := lerpf(maxf(h, T), T, smoothstep(0.42, 0.56, m))
 	return lerpf(h, g, smoothstep(0.08, 0.3, m))
 
 
@@ -1195,10 +1197,14 @@ func carve(d: Vector3, h: float) -> float:
 	if pts.is_empty() and _lc_hash.is_empty():
 		return h
 	var key := _qkey(d, _hm)   # (both hashes: the same cells)
+	var inside := 0.0
 	if not _lc_hash.is_empty():
 		var lf := _lake_field(d, key)
 		if lf.z >= 0.0 and lf.x > 0.08:
 			h = _lake_ground(int(lf.z), lf.x, lf.y, h)
+			inside = smoothstep(0.46, 0.6, lf.x)   # (in a lake: its bowl, not a river's bed through it - no sandbars, no grooves)
+	if inside >= 1.0:
+		return h
 	if pts.is_empty():
 		return h
 	var p := d * radius
@@ -1232,7 +1238,7 @@ func carve(d: Vector3, h: float) -> float:
 			var tb := lerpf(s + LIP, h, smoothstep(1.0, 1.0 + bank / w, x))
 			v = tb if h > tb else lerpf(tb, h, smoothstep(s - 0.2, s - 1.5, h))
 		out = minf(out, v)
-	return out if touched else h
+	return lerpf(out, h, inside) if touched else h
 
 
 ## The water's surface at `d` (m above the radius) where a lake or a river is

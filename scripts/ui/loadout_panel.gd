@@ -11,7 +11,7 @@ extends VBoxContainer
 ## what the loadout gives you.
 ##   var p := LoadoutPanel.new(); p.setup(loadout, inv, cap, src, on_change)
 
-const SLOT := 52.0
+const SLOT := 104.0   # (doubled 2026-12-17 with the inventory's: the user's "double the size for slots")
 
 var lo: Dictionary            # the loadout {slot: gear item id}
 var inv: Dictionary           # where gear comes from / goes back to
@@ -94,8 +94,9 @@ func refresh() -> void:
 	if not fill:   # (the Automaton's own page: no how-to line - the tutorial's)
 		add_child(UI.note(HINT, 14, 420))
 	_stats = UI.label(summary(lo), 14, UI.TEXT_DIM)
-	if fill:
+	if fill:   # (the Automaton's page: no stats line - its CHARACTER tab shows them as bars, 2026-12-17)
 		_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_stats.visible = false
 	_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_stats.custom_minimum_size = Vector2(420, 0)
 	add_child(_stats)

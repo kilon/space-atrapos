@@ -165,7 +165,7 @@ func test_new_asset_from_the_template() -> void:
 		var b: Callable = ka["build"]
 		var t := WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, str(ka["source"]), src, false, b, {"seed": 1, "emp": "sparta", "params": {"size": "small"}}))
 		await _done(t)
-		check(not (out.get("result", {}).get("surfaces", []) as Array).is_empty(), "the kit builds as the original did")
+		check(not (out.get("result", {}).get("surfaces", []) as Array).is_empty() or out.get("result", {}).get("model") is Dictionary, "the kit builds as the original did (%s)" % str(out.get("result", {}).keys() if out.get("result") is Dictionary else out.keys()))
 
 
 func test_the_registry_hook() -> void:

@@ -11,6 +11,7 @@ extends RefCounted
 
 const SHADER := preload("res://shaders/world/water_surface.gdshader")
 const NEAR_R := 420.0            # m: the near grid's reach
+const OVER_LO := 0.1               # a lake's field: its water reaches no further over low ground (a river's banks) than this
 
 ## Morpheas's properties (AssetProps) - the game makes its waters without (each at its default: as the game has them).
 const PROPS := [
@@ -228,7 +229,7 @@ static func make(shape: PlanetShape, stop: Array = [false], P: Dictionary = {}) 
 	for li in w.lakes.size():
 		if stop[0]:
 			return []
-		out.append(["lake", _lake(w, li, stop, P), (w.lakes[li]["dir"] as Vector3) * R, li])
+		out.append(["lake", _lake(w, li, stop, P, shape), (w.lakes[li]["dir"] as Vector3) * R, li])
 	return out
 
 
@@ -295,7 +296,7 @@ static func _ribbon(w: PlanetWater, run: Array, lo: int, hi: int, P: Dictionary 
 
 ## A lake's water: a grid on its plane round its middle, kept where it's the lake's (its
 ## field over its shore's line, out to under its lip), at its level.
-static func _lake(w: PlanetWater, li: int, stop: Array = [false], P: Dictionary = {}) -> Array:
+static func _lake(w: PlanetWater, li: int, stop: Array = [false], P: Dictionary = {}, shape: PlanetShape = null) -> Array:
 	var L: Dictionary = w.lakes[li]
 	var c: Vector3 = L["dir"]
 	var reach := float(L["reach"]) * float(P.get("lake_reach", 1.0))
@@ -321,16 +322,26 @@ static func _lake(w: PlanetWater, li: int, stop: Array = [false], P: Dictionary 
 		for i in G:
 			var d := (c * R + t1 * (-reach + i * sp) + t2 * (-reach + j * sp)).normalized()
 			dirs[j * G + i] = d
-			m[j * G + i] = w.lake_mask(d, li)
+			var mk := w.lake_mask(d, li)
+			# (out past its shore's line, where the ground still lies under its water - a river leaving it has cut its lip
+			# down to the river's banks: the lake's water over it too, fading out further off (OVER_LO .. +0.06), not a
+			# bare wet bed beside the water. Where the ground is over the water, it hides the edge as ever.)
+			if shape != null and mk > OVER_LO and mk < shore and shape.height(d) < lv - 0.03:
+				mk = maxf(mk, shore + (mk - OVER_LO) - 0.06)
+			m[j * G + i] = mk
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uvs := PackedVector2Array()
 	var idx := PackedInt32Array()
 	var at := {}
+	# (its edge: not the cells' stairs - a cell kept when any corner is the lake's, each vertex its field over the shore's
+	# line in UV.x (UV.y 1: a lake's), the shader cutting the water where that crosses 0 and fading it just inside: a
+	# smooth line where the edge shows - over a river leaving it, its lip cut by the river's channel)
 	for j in n:
 		for i in n:
 			var k := j * G + i
-			if m[k] < shore or m[k + 1] < shore or m[k + G] < shore or m[k + G + 1] < shore:
+			if maxf(maxf(m[k], m[k + 1]), maxf(m[k + G], m[k + G + 1])) < shore:
 				continue
 			var q := []
 			for kk in [k, k + 1, k + G, k + G + 1]:
@@ -342,6 +353,7 @@ static func _lake(w: PlanetWater, li: int, stop: Array = [false], P: Dictionary 
 					verts.append(vp)
 					norms.append(dirs[kk])
 					cols.append(lc)
+					uvs.append(Vector2(m[kk] - shore, 1.0))
 				q.append(at[kk])
 			idx.append_array([q[0], q[1], q[2], q[1], q[3], q[2]])
 	_wind(verts, idx)
@@ -350,6 +362,7 @@ static func _lake(w: PlanetWater, li: int, stop: Array = [false], P: Dictionary 
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
 	return arr
 

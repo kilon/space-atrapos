@@ -37,6 +37,9 @@ const SIEGE_DAMAGE := 0.6
 const MEND := 0.4
 ## An invasion's fleets wait at most this long for each other at the staging system.
 const GATHER_TIME := 120.0
+## The chance a tick that an empire at war with another starts an invasion (slow, balanced conquest - Galaxy.conquest_succeeds):
+## about one every 25 minutes of a war.
+const INVASION_CHANCE := 0.003
 ## How far (gate jumps) a distress call reaches, and how many fleets answer it.
 const DISTRESS_JUMPS := 4
 const DISTRESS_ANSWER := 2
@@ -136,13 +139,13 @@ func _staff() -> void:
 		var defenders := mine.filter(func(f): return f["mission"] == "defend").size()
 		if defenders < ceili(own.size() / 3.0):
 			var at: String = own[_rng.randi() % own.size()]
-			_new_fleet(e, "defend", at, _rng.randi_range(MIN_SIZE, 8), [])
+			_new_fleet(e, "defend", at, _rng.randi_range(MIN_SIZE + (2 if e == Galaxy.HOME_EMPIRE else 0), 8 + (2 if e == Galaxy.HOME_EMPIRE else 0)), [])
 		for o in Galaxy.MAJOR:
 			if o == e or not Galaxy.at_war(e, o):
 				continue
 			if mine.any(func(f): return f["mission"] == "invade" and Galaxy.owner_of(f["target"]) == o):
 				continue
-			if _rng.randf() > 0.25:
+			if _rng.randf() > INVASION_CHANCE:
 				continue   # (not every tick: invasions gather)
 			# An enemy system next to ours.
 			var fronts := []
@@ -351,6 +354,9 @@ func _capture(sys_id: String, f: Dictionary) -> void:
 		f["mission"] = "defend"
 		return
 	if Galaxy.system(sys_id)["stations"].any(func(sid): return Galaxy.station_owner(sid) == owner):
+		return
+	if not Galaxy.conquest_succeeds(f["empire"], owner):   # (slow, balanced conquest: the invasion is thrown back)
+		f["mission"] = "defend"
 		return
 	Galaxy.systems[sys_id]["owner"] = f["empire"]
 	Galaxy.systems[sys_id]["control"] = 40.0

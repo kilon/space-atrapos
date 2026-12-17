@@ -1,7 +1,7 @@
 class_name Inventory
 ## Slot inventories: every item stacks up to STACK in a slot (250 iron ore
-## take 3 slots). Your ship's hold has its class's slots (Shipyard.CLASS_HOLD;
-## Cargo Racks add more), up to SHIP_SLOTS (Shipyard.cargo_capacity); on a planet you carry PLAYER_SLOTS slots of your
+## take 3 slots). Your inventory has SLOTS_MAX slots, SLOTS_BASE of them open and one more opened by each upgrade
+## (Shipyard.cargo_capacity); on a planet you carry PLAYER_SLOTS slots of your
 ## own (player "carried": {id: n}, saved) - what you pick up there goes to you,
 ## and you move it to and from your ship at the ship (TransferPanel). Both
 ## toolbars (in space and on foot) have TOOLBAR_SLOTS slots you fill yourself:
@@ -12,6 +12,9 @@ class_name Inventory
 const STACK := 100
 const SHIP_SLOTS := 120          # the most any ship can have (Shipyard.CLASS_HOLD sets each class's)
 const PLAYER_SLOTS := 12
+const SLOTS_ROW := 8             # your inventory's slots a row (its page: inventory_page.gd)
+const SLOTS_BASE := 32           # ...open from the start: its top four rows
+const SLOTS_MAX := 96            # ...all twelve rows: the rest locked till upgrades open them, one a slot (Shipyard.cargo_capacity)
 const TOOLBAR_SLOTS := 9
 ## The toolbars as a new pilot has them: the ship's weapons and systems; on
 ## foot an empty bar - you put there what you want ("" = an empty slot).
