@@ -16,7 +16,7 @@ extends CosmosNpc
 
 const RAIDER_DAMAGE := 8.0
 const GUARD_DAMAGE := 14.0
-const BOLT_SPEED := 150.0       # (CosmosBolt.SPEED: when a raider's shot lands)
+const BOLT_SPEED := 880.0       # (CosmosBolt.GUN's rifle: when a raider's shot lands)
 
 var friendly := true            # (a raider's false)
 var group: Dictionary = {}      # its caravan's (CosmosCaravans)
@@ -225,6 +225,8 @@ func _shoot(t: Node3D, dist: float) -> void:
 	var at_you: bool = cosmos != null and t == cosmos.walker
 	if friendly and not at_you:
 		var b := CosmosBolt.fire(cosmos, muzzle, aim, "player", GUARD_DAMAGE if weapon == "rifle" else 22.0)
+		if b:
+			b.gun(weapon)
 		if weapon == "bow" and b:
 			b.tint = Color(0.4, 0.95, 1.0)
 	else:

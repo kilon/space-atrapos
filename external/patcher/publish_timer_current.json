@@ -1,36 +1,10 @@
 {
- "command": "publish",
- "start": 1797461346.2286007,
+ "command": "publish change",
+ "start": 1797494231.755149,
  "phases": [
   {
-   "name": "tests: whole suite",
-   "start": 1797461346.2481399,
-   "end": 1797463666.5953722,
-   "notes": []
-  },
-  {
-   "name": "fix: suite failures",
-   "start": 1797463666.5953722,
-   "end": 1797468603.4788826,
-   "notes": [
-    "test_pirates: teardown hang traced to blocking exit waits (FreshLife, Veins fixed); an intermittent one remains in older code (underwater/planet) under parallel load"
-   ]
-  },
-  {
-   "name": "frame rate",
-   "start": 1797468603.4788826,
-   "end": 1797469856.68558,
-   "notes": []
-  },
-  {
-   "name": "tests: patcher + morpheas re-run",
-   "start": 1797469856.68558,
-   "end": 1797469897.5884871,
-   "notes": []
-  },
-  {
-   "name": "publish change",
-   "start": 1797469897.5884871,
+   "name": "patch publish",
+   "start": 1797494242.2161856,
    "end": null,
    "notes": []
   }

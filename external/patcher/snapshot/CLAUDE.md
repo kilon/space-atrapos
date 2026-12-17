@@ -101,7 +101,7 @@ write new memories there** (external/claude/README.md: linking it so it loads by
   (the game's HUD and menus - NeonTheme) and one typeface (Atrapos Sans, made by tools/make_font.py) - code alone (the code editors) in Hack, a typeface made
   for code (NeonTheme.code_font; assets/fonts/Hack-LICENSE.txt); text
   never under 14 px (Settings.MIN_FONT - the helpers clamp; tests/test_fonts.gd); no helper text (the tutorial's icon); walk in and out of ships
-  through doors, no teleporting; the camera never clips.
+  through doors, no teleporting; NPCs too - every one boards and leaves a ship up / down its ramp, never appearing or vanishing out of thin air (the user, 2026-12-17); the camera never clips.
 
 ## Windows: mine upper-left, the user's playtests lower-left (a rule - always)
 
@@ -265,6 +265,10 @@ in about 20 minutes (suite ~12, frame rate ~5, patch < 1, builds + itch + GitHub
   **No web version, ever** (a rule since 2026-12-07, the user: "make a new rule to no longer provide a web version at
   all"): no Web export, no web zip, no web probe, nothing for the browser on itch (the project is "Downloadable") or in
   the GitHub release. The game's web code paths (Settings.on_web, the Web preset) stay unless the user asks.
+- **Clearing the machine** (since 2026-12-17, the user: "the permission to close my playtest or any window i have open that is
+  interfering with the publish process"): "publish" and "publish game" close the user's playtest (saved first) and any of
+  their windows taking the GPU / CPU before the suite and the first fps_test - no asking; a game they're playing stays (the
+  golden rule). The steps: the publish skills' step 0. One-off items for the next publish: external/patcher/next_publish.md.
 - **"publish"** - everything: "optimise" (tests + frame rate, failures fixed), "publish change", then "publish game"
   (builds, itch.io, the GitHub release).
 - **"optimise"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every

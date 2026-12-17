@@ -46,8 +46,10 @@ func _who_near(gates: Array) -> void:
 	var npcs = c.get("npcs") if c else null
 	if npcs is Array:
 		var cp := camp.global_position
+		var lay: Dictionary = camp.get_meta("layout", {})
+		var reach := float(lay.get("radius", 50.0)) + NEAR + 4.0   # (out to the gates of a big camp too - its wall 80 m and more out)
 		for p in npcs:
-			if p != null and is_instance_valid(p) and (p as Node3D).global_position.distance_squared_to(cp) < 3600.0:
+			if p != null and is_instance_valid(p) and (p as Node3D).global_position.distance_squared_to(cp) < reach * reach:
 				who.append(camp.to_local((p as Node3D).global_position))
 	for g: Dictionary in gates:
 		var gc: Vector3 = g["c"]

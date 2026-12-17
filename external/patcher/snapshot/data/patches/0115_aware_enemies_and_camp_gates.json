@@ -1,0 +1,1063 @@
+{
+ "id": "0115",
+ "title": "Enemies who notice you, real bullets and camp gates",
+ "date": "2026-12-17",
+ "summary": "Bullets now fly like real ones: each gun has its own muzzle speed, from 300 m/s for a plasma pistol to 2000 m/s for the rail rifle. Air drag slows them, gravity pulls them down over long shots, and they hit softer as they slow. Enemies now have three states, shown by a brief glow: calm, alert (yellow) when they hear a shot, a bullet landing nearby or your footsteps, and attack (red) once they see you. Alert enemies walk over to search the spot and stay wary for about two minutes after losing you. You get a bounty only when an enemy has actually seen you. Enemies walk until something puts them on alert. Pirate reinforcements fly off in any ship nobody owns. Every camp's palisade now has several gates with sliding leaves, and everyone uses them, which fixes pirates getting stuck on the fence (a big camp's gates never opened for anyone on foot). Three pirates always stay inside a camp as its garrison, and two patrol outside the wall. People no longer walk through each other, and each walks and idles at their own slightly different rhythm. A scoped gun now gives you its scope sights in the view from behind as well. Loot also keeps turning at any distance.",
+ "steps": [
+  {
+   "title": "Bullets that fly like real ones",
+   "text": "Every shot on a world is now ballistic (CosmosBolt.ballistic / _fly): each gun has a muzzle speed and drag after a real firearm of its kind (Gear's \"muzzle\" / \"drag\": Laser Rifle 900 m/s, Pulse Carbine 760, Plasma Rifle 620, Rail Rifle 2000, Cryo Rifle 820, Bolt Pistol 370, Plasma Pistol 300, Marksman Rifle 850); quadratic air drag (speed after x m = muzzle e^(-drag x): a rifle's 900 m/s is ~520 at 500 m), the wor...",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "BULLETS THAT FLY LIKE REAL ONES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_bolt.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "gear.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "cw_life.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_npc.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "150 m/s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "1.4 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Enemies that hear, search and see you",
+   "text": "Npc_awareness.gd (new, no class_name): NEUTRAL / ALERT / ATTACK in npc_tactics' \"tac\" state, run from its paced think. Heard: your shot within 150 m (CosmosBolt's \"gunfire\"), a bullet striking within 18 m (new \"bolt_struck\" from CosmosBolt._impact), your footsteps (16 m running, 8 m walking, 2.5 m crouched, prone none); a comrade fighting within 35 m.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "ENEMIES THAT HEAR, SEARCH AND SEE YOU",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "npc_awareness.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "aware_overlay.gdshader",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "npc_tactics.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "bounty.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "3 s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "150 m",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Reinforcements take the ships nobody owns; loot turns at any distance",
+   "text": "A manned camp keeps a ship for each living lord and captain (their pship); a standing ship whose owner is dead is unclaimed. Each reinforcement down a ramp (a storm's troops, recruits) takes the nearest unclaimed one nobody's gone for: walks to it and up its ramp (board_pirate), and it lifts and flies off (slot \"claimed\" - never landed again); he's away 10 minutes, then home by ship.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "REINFORCEMENTS TAKE THE SHIPS NOBODY OWNS; LOOT T...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "pirate_director.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cosmos_loot.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "90 m",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "160 m",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "160 m",
+     "size": 18,
+     "delay": 0.9
+    }
+   ]
+  },
+  {
+   "title": "Enemies walk till they notice something",
+   "text": "Asked: \"there is no need for npcs to run unless they detect something\". Calm movement (a band's march, going home, to a wounded ally, to a ship to claim) used 3 m/s, which the gait shows as a run. Now npc_tactics.gait caps an NPC that has noticed nothing (npc_awareness NEUTRAL) at CALM_V 1.7 m/s - a walk; alert or fighting, or the camp's last men running for their ship, as before.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "ENEMIES WALK TILL THEY NOTICE SOMETHING",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "npc_tactics.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "3 m/s",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "1.7 m/s",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Camp gates, garrison, patrols; no overlaps",
+   "text": "Each camp's palisade has up to three side gates as well as the main one (pirate_empire._layout: about a quarter and a half round from it, each where its way, 8 m either side of the wall, is clear of props, ships and ramps), each with sliding leaves that open for whoever comes near.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "CAMP GATES, THE GARRISON AND PATROLS; NO ONE WALK...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "pirate_gate.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "pirate_empire.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "pirate_director.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "npc_tactics.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "8 m",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "14 m",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Scope sights from the view behind as well",
+   "text": "Aiming a scoped gun (a scope of its own, or a scope mod) in the view from behind, the scope's picture fades in over the view and, once it's mostly dark, the eye goes to the scope - the same zoomed sights as first person; let go and you're back behind your shoulder. Guns without a scope aim over the shoulder as before. File: scripts/world/player/cosmos_cam.gd.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SCOPE SIGHTS FROM THE VIEW BEHIND AS WELL",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_cam.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -101,7 +101,7 @@ ## Code layout\n   (the game's HUD and menus - NeonTheme) and one typeface (Atrapos Sans, made by tools/make_font.py) - code alone (the code editors) in Hack, a typeface made\n   for code (NeonTheme.code_font; assets/fonts/Hack-LICENSE.txt); text\n   never under 14 px (Settings.MIN_FONT - the helpers clamp; tests/test_fonts.gd); no helper text (the tutorial's icon); walk in and out of ships\n-  through doors, no teleporting; the camera never clips.\n+  through doors, no teleporting; NPCs too - every one boards and leaves a ship up / down its ramp, never appearing or vanishing out of thin air (the user, 2026-12-17); the camera never clips.\n \n ## Windows: mine upper-left, the user's playtests lower-left (a rule - always)\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## Code layout",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -265,6 +265,10 @@ ## Commands: publish change, publish game, publish, new vers\n   **No web version, ever** (a rule since 2026-12-07, the user: \"make a new rule to no longer provide a web version at\n   all\"): no Web export, no web zip, no web probe, nothing for the browser on itch (the project is \"Downloadable\") or in\n   the GitHub release. The game's web code paths (Settings.on_web, the Web preset) stay unless the user asks.\n+- **Clearing the machine** (since 2026-12-17, the user: \"the permission to close my playtest or any window i have open that is\n+  interfering with the publish process\"): \"publish\" and \"publish game\" close the user's playtest (saved first) and any of\n+  their windows taking the GPU / CPU before the suite and the first fps_test - no asking; a game they're playing stays (the\n+  golden rule). The steps: the publish skills' step 0. One-off items for the next publish: external/patcher/next_publish.md.\n - **\"publish\"** - everything: \"optimise\" (tests + frame rate, failures fixed), \"publish change\", then \"publish game\"\n   (builds, itch.io, the GitHub release).\n - **\"optimise\"** - the whole test suite (`python3 tools/test.py`, failures fixed) and the frame rate: `python3 tools/fps_test.py` (a quiet machine - nothing else on the GPU), every",
+      "added": 4,
+      "removed": 0,
+      "title": "## Commands: publish change, publish game, publish, new vers",
+      "note": "+4 -0 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "data/docs/game.md",
+    "kind": "modified",
+    "explanation": "Changed: Bullets that fly like real ones; Enemies that hear, search and see you; Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -84,7 +84,7 @@ ## controls | Controls\n \n ::demo keys stand_up ship_call land tool scan drop build_menu build_rotate build_mode build_snap lock | Landing, standing up and the hands.\n \n-**The camera.** The wheel moves it in and out and a middle click puts it back; in your ship, hold the right button to look round. Wheel in past the nearest distance and you are in **first person**: in the ship, in the pilot's seat raised over the nose with the view out through the bridge's glass and small displays low before you (hold the right button to look round the cockpit); on foot, through your own eyes with your weapon low at your right in your hands once it is drawn and the shots going where you look. On foot, hold the right button to **aim down the sights**: the weapon comes up to your eye, the view draws in and you walk slowly and steadily; over the shoulder the camera moves in close.\n+**The camera.** The wheel moves it in and out and a middle click puts it back; in your ship, hold the right button to look round. Wheel in past the nearest distance and you are in **first person**: in the ship, in the pilot's seat raised over the nose with the view out through the bridge's glass and small displays low before you (hold the right button to look round the cockpit); on foot, through your own eyes with your weapon low at your right in your hands once it is drawn and the shots going where you look. On foot, hold the right button to **aim down the sights**: the weapon comes up to your eye, the view draws in and you walk slowly and steadily; over the shoulder the camera moves in close. A gun with a scope (its own or a scope mod) puts your eye to the scope in either view, drawn in by its zoom.\n \n **The free mouse.** Hold the left button and right-click and the cursor appears. Click something to pick it (it glows, and clicking the same spot again picks the next thing there); a station, planet or ship becomes your target too. Hold the left button and drag to steer or turn your view just as the captured mouse does. A right click on the picked thing opens its menu (**Edit asset** opens it in Morpheas, **Target**, **Capture mouse**) and a right click anywhere else lets it go. Left held plus a right click again captures the mouse, as do **Esc** with something picked and the menu's **Capture mouse**. With the builder in hand its own clicks stay yours, and Alt+Tab lets the mouse go as well.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## controls | Controls",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -335,6 +335,8 @@ ## gear | Gear: equipment for your ship and your automaton |\n \n Besides the rifles there are **pistols** (the Bolt Pistol and the Plasma Pistol: quick and short-ranged), the **Marksman Rifle** (slow, hard-hitting, far-reaching) and weapons for close quarters: the **labrys** (the double axe: Labrys, Storm Labrys) and the **spear** (Dory Spear, Lightning Spear). A labrys or spear is swung or thrust with the fire button, the axe hitting harder and sweeping wider and the spear reaching further and striking faster, and whatever is in reach in front of you is hit.\n \n+On a world every shot flies like a **real bullet**. It leaves the barrel at its gun's **muzzle speed**: a rifle about 900 m/s, the Pulse Carbine 760, the Marksman Rifle 850, a pistol 300 to 370, and the Rail Rifle's slug 2000. The **air slows it** as it goes, a pistol's shot faster than a rifle's, and **gravity pulls it down**, so on a long shot you aim a little high: a rifle's shot drops about half a metre over 300 m and several metres at the Marksman Rifle's full reach. It **hits with the energy it has left**, so a far hit does less damage than a near one, and it flies until it has carried its gun's range. People's guns fly the same way (a rifle's, a pistol's, a bow's arrow at about 95 m/s); a demon's fire is a spell, not a bullet, and flies straight and slow. In space, ships' guns are unchanged.\n+\n ::asset weapon_rifle | The automaton's laser rifle.\n \n Armour is in pieces, each worn where you see it on the automaton: **helmets** (Bronze, Crested, Visor), **vambraces** (Bronze, Plated) for more health and resistance, and **energy shields** on the left arm (the Buckler Field and the larger Aegis Field), a shimmering field that takes hits until it is spent and then recharges. Three **sets** give a bonus when every piece is worn: the **Hoplite** (more health and kinetic resistance), the **Myrmidon** (more damage, explosive resistance and a stronger shield) and the **Argonaut** (speed, heat and cold resistance, faster healing), and the loadout's summary names a set worn whole. The people you meet are armed and armoured the same way by their empire (Spartans with spears under crested helmets, the palace guards with labryses, pirates with pistols), and their armour and shields take their share of your hits.",
+      "added": 2,
+      "removed": 0,
+      "title": "## gear | Gear: equipment for your ship and your automaton |",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -378,7 +380,9 @@ ## empire-looks | The empires' stations | keywords: Mycenae,\n ## empire-looks | The empires' stations | keywords: Mycenae, Ionia, Cyclades, Sea Peoples, empire style\n Each empire builds in its own way, and the stations show it. **Mycenae** raises a citadel of great stone blocks round a beehive dome, with gold rosette shields on its arms. **Ionia** builds an armillary: a slim marble ring, a lapis dome with gold rings turned round it, and arms ending in volutes. The **Cyclades**, the oldest seafarers of the Aegean, build a spiral of white marble winding out from a dome with a marble figure on it, and favour white marble and black obsidian, folded-arm figurines, spirals and longboats. The **Sea Peoples**, the pirates, have a broken ring of dark iron with bone spikes and a skull.\n \n-**Pirate camps.** On many worlds the Sea Peoples keep small camps on dry, gentle ground away from the towns: a palisade with a gate, a few tents and a shack, crates, a mast with a red lamp, a fire, and their lord's ship set down in the middle, legs out and ramp down. Every pirate in a camp is a person with a name, a rank (the camp's **lord**, its **captains**, its **raiders**), a ship, a count of kills, a price on their head and a story you can ask about. Ships come and go: now and then a pirate ship drops out of the sky outside the palisade, lets its ramp down and, a little later, lifts off again; when a camp has lost people, the ship brings recruits, who walk down the ramp and join its crew, and the camp slowly fills back up to its strength (a camp that has just been in a fight gets no one). When one falls a raider steps into the captain's place and a captain into the lord's; a lord's death shakes the camp, and raids won make a camp richer, larger and its system more dangerous. Groups of three to five set out from the camp to hunt travellers, townsfolk at the edges and you, and go home again; far from your eyes the same raids are settled by the numbers.\n+**Pirate camps.** On many worlds the Sea Peoples keep small camps on dry, gentle ground away from the towns: a palisade with a gate, a few tents and a shack, crates, a mast with a red lamp, a fire, and their lord's ship set down in the middle, legs out and ramp down. Every pirate in a camp is a person with a name, a rank (the camp's **lord**, its **captains**, its **raiders**), a ship, a count of kills, a price on their head and a story you can ask about. Ships come and go: now and then a pirate ship drops out of the sky outside the palisade, lets its ramp down and, a little later, lifts off again; when a camp has lost people, the ship brings recruits, who walk down the ramp and join its crew, and the camp slowly fills back up to its strength (a camp that has just been in a fight gets no one). When one falls a raider steps into the captain's place and a captain into the lord's; a lord's death shakes the camp, and raids won make a camp richer, larger and its system more dangerous. Groups of three to five set out from the camp to hunt travellers, townsfolk at the edges and you, and go home again; far from your eyes the same raids are settled by the numbers. A camp's palisade has several gates with sliding leaves, and everyone goes in and out through them. Three of a camp's pirates always stay inside as its garrison, holding the gates in a fight, and two walk a patrol round the outside of the wall.\n+\n+**What they know of you.** An enemy is **neutral** until it notices something. Your **gunshot** is heard about 150 m off, a bullet striking near one is heard too, and your **footsteps** carry about 16 m running, 8 m walking, a couple of metres crouched and not at all lying prone. Then it turns **alert**: a **yellow** glow pulses round its outline for a few seconds, and it goes, rifle up, to where the sound came from and searches round it, looking about. If it **sees** you it goes to **attack**, shown by a **red** glow, and the fight begins. Lose it and it is alert again, searching where it last saw you, for a couple of minutes after the last thing it noticed, then it settles back to neutral (a soft white glow). A comrade fighting nearby puts the others on their guard. Only an enemy that has fully seen you can run to raise a **bounty** on you: a body found or a shot heard is never enough. When a camp in a fight is down to its last few pirates, they break and run up the ramp of a ship of theirs, take off, and come back a few minutes later with more. Every pirate comes and goes from a ship by its ramp; none appear from nowhere.\n \n ::asset station emp=mycenae | A Mycenaean station.\n ",
+      "added": 3,
+      "removed": 1,
+      "title": "## empire-looks | The empires' stations | keywords: Mycenae,",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 2
+   },
+   {
+    "path": "scripts/sim/gear.gd",
+    "kind": "modified",
+    "explanation": "Changed: Bullets that fly like real ones.",
+    "hunks": [
+     {
+      "diff": "@@ -67,24 +67,27 @@ ## range_mult, regen_mult, speed_mult, overcharge_mult, resi\n ## range_mult, regen_mult, speed_mult, overcharge_mult, resist_<type>, accuracy,\n ## shield_capacity (flat: the energy shield's), shield_regen_mult (its recharge).\n ## Weapons: \"class\" - \"rifle\" (none given: the rifles), \"pistol\" (fast, short reach), or melee: \"axe\" / \"spear\"\n+## (\"muzzle\": its shot's speed leaving the barrel, m/s; \"drag\": how fast the air slows it, per metre - its speed after x m is\n+## muzzle * e^(-drag * x) - each after a real firearm of its kind (an assault rifle ~900 m/s, a pistol ~370, a sniper's ~850\n+## and slow to lose it, a railgun's slug ~2000); \"range\" how far the shot carries. CosmosBolt.ballistic flies them.)\n ## (\"melee\": swung or thrust up close - \"reach\" in metres, \"arc\" the degrees in front it sweeps, \"clip\" the\n ## automaton's blow it's swung with; \"range\" then its reach too). Their looks: EquipmentLook (the models on the body).\n const FOOT := {\n-\t\"laser_rifle\": {\"slot\": \"weapon\", \"name\": \"Laser Rifle\", \"price\": 300, \"damage\": 14.0, \"interval\": 0.22, \"range\": 700.0,\n+\t\"laser_rifle\": {\"slot\": \"weapon\", \"name\": \"Laser Rifle\", \"price\": 300, \"damage\": 14.0, \"interval\": 0.22, \"range\": 700.0, \"muzzle\": 900.0, \"drag\": 0.0011,\n \t\t\"type\": \"energy\", \"color\": Color(1.0, 0.55, 0.2), \"desc\": \"The automaton's standard rifle: quick laser bolts.\"},\n-\t\"pulse_carbine\": {\"slot\": \"weapon\", \"name\": \"Pulse Carbine\", \"price\": 500, \"damage\": 8.0, \"interval\": 0.11, \"range\": 560.0,\n+\t\"pulse_carbine\": {\"slot\": \"weapon\", \"name\": \"Pulse Carbine\", \"price\": 500, \"damage\": 8.0, \"interval\": 0.11, \"range\": 560.0, \"muzzle\": 760.0, \"drag\": 0.0014,\n \t\t\"type\": \"energy\", \"color\": Color(0.4, 0.9, 1.0), \"desc\": \"A storm of light bolts, close in.\"},\n-\t\"plasma_rifle\": {\"slot\": \"weapon\", \"name\": \"Plasma Rifle\", \"price\": 800, \"damage\": 26.0, \"interval\": 0.38, \"range\": 650.0,\n+\t\"plasma_rifle\": {\"slot\": \"weapon\", \"name\": \"Plasma Rifle\", \"price\": 800, \"damage\": 26.0, \"interval\": 0.38, \"range\": 650.0, \"muzzle\": 620.0, \"drag\": 0.0016,\n \t\t\"type\": \"heat\", \"color\": Color(1.0, 0.35, 0.15), \"desc\": \"Slow, searing plasma: heat damage.\"},\n-\t\"rail_rifle\": {\"slot\": \"weapon\", \"name\": \"Rail Rifle\", \"price\": 1100, \"damage\": 44.0, \"interval\": 0.7, \"range\": 950.0,\n+\t\"rail_rifle\": {\"slot\": \"weapon\", \"name\": \"Rail Rifle\", \"price\": 1100, \"damage\": 44.0, \"interval\": 0.7, \"range\": 950.0, \"muzzle\": 2000.0, \"drag\": 0.0004,\n \t\t\"type\": \"kinetic\", \"color\": Color(0.85, 0.9, 1.0), \"desc\": \"A magnetic slug: the longest reach, the heaviest hit.\"},\n-\t\"cryo_rifle\": {\"slot\": \"weapon\", \"name\": \"Cryo Rifle\", \"price\": 900, \"damage\": 18.0, \"interval\": 0.28, \"range\": 680.0,\n+\t\"cryo_rifle\": {\"slot\": \"weapon\", \"name\": \"Cryo Rifle\", \"price\": 900, \"damage\": 18.0, \"interval\": 0.28, \"range\": 680.0, \"muzzle\": 820.0, \"drag\": 0.0012,\n \t\t\"type\": \"cold\", \"color\": Color(0.6, 0.85, 1.0), \"desc\": \"Freezing bolts: cold damage.\"},\n-\t\"bolt_pistol\": {\"slot\": \"weapon\", \"class\": \"pistol\", \"name\": \"Bolt Pistol\", \"price\": 260, \"damage\": 10.0, \"interval\": 0.15, \"range\": 420.0,\n+\t\"bolt_pistol\": {\"slot\": \"weapon\", \"class\": \"pistol\", \"name\": \"Bolt Pistol\", \"price\": 260, \"damage\": 10.0, \"interval\": 0.15, \"range\": 420.0, \"muzzle\": 370.0, \"drag\": 0.0022,\n \t\t\"type\": \"energy\", \"color\": Color(1.0, 0.78, 0.35), \"desc\": \"A sidearm: quick light bolts, short reach.\"},\n-\t\"plasma_pistol\": {\"slot\": \"weapon\", \"class\": \"pistol\", \"name\": \"Plasma Pistol\", \"price\": 640, \"damage\": 21.0, \"interval\": 0.32, \"range\": 380.0,\n+\t\"plasma_pistol\": {\"slot\": \"weapon\", \"class\": \"pistol\", \"name\": \"Plasma Pistol\", \"price\": 640, \"damage\": 21.0, \"interval\": 0.32, \"range\": 380.0, \"muzzle\": 300.0, \"drag\": 0.0024,\n \t\t\"type\": \"heat\", \"color\": Color(1.0, 0.45, 0.18), \"desc\": \"A heavy sidearm: searing plasma close in.\"},\n-\t\"marksman_rifle\": {\"slot\": \"weapon\", \"class\": \"rifle\", \"name\": \"Marksman Rifle\", \"price\": 1300, \"damage\": 56.0, \"interval\": 0.95, \"range\": 1150.0,\n+\t\"marksman_rifle\": {\"slot\": \"weapon\", \"class\": \"rifle\", \"name\": \"Marksman Rifle\", \"price\": 1300, \"damage\": 56.0, \"interval\": 0.95, \"range\": 1150.0, \"muzzle\": 850.0, \"drag\": 0.0008,\n \t\t\"type\": \"energy\", \"color\": Color(0.7, 1.0, 0.55), \"scope\": 4.0, \"desc\": \"A long, scoped rifle: one hard shot at a time, the farthest reach.\"},\n \t\"labrys\": {\"slot\": \"weapon\", \"class\": \"axe\", \"melee\": true, \"clip\": \"hook\", \"name\": \"Labrys\", \"price\": 480, \"damage\": 36.0, \"interval\": 0.8,\n \t\t\"reach\": 2.3, \"arc\": 150.0, \"range\": 2.3, \"type\": \"kinetic\", \"color\": Color(1.0, 0.75, 0.4),",
+      "added": 11,
+      "removed": 8,
+      "title": "## range_mult, regen_mult, speed_mult, overcharge_mult, resi",
+      "note": "+11 -8 lines."
+     },
+     {
+      "diff": "@@ -251,7 +254,7 @@ static func weapon_stats\n \treturn {\"damage\": float(e[\"damage\"]) * WEAPON_MULT[quality(id)], \"interval\": float(e[\"interval\"]),\n \t\t\"range\": float(e[\"range\"]), \"type\": str(e[\"type\"]), \"color\": e[\"color\"], \"class\": str(e.get(\"class\", \"rifle\")),\n \t\t\"melee\": bool(e.get(\"melee\", false)), \"reach\": float(e.get(\"reach\", 0.0)), \"arc\": float(e.get(\"arc\", 0.0)),\n-\t\t\"clip\": str(e.get(\"clip\", \"\"))}\n+\t\t\"clip\": str(e.get(\"clip\", \"\")), \"muzzle\": float(e.get(\"muzzle\", 0.0)), \"drag\": float(e.get(\"drag\", 0.0))}\n \n \n ## The gear kind of an item id (\"\" if it isn't gear).",
+      "added": 1,
+      "removed": 1,
+      "title": "static func weapon_stats",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 12,
+    "removed": 9
+   },
+   {
+    "path": "scripts/sim/pirate_empire.gd",
+    "kind": "modified",
+    "explanation": "Changed: Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -640,17 +640,41 @@ static func _layout\n \tvar to_ship: Vector2 = Vector2(ships[0][\"pos\"].x, ships[0][\"pos\"].z) - centre\n \tvar ga := (to_ship.angle() + PI) if to_ship.length() > 0.5 else 0.0   # (the main gate: across the camp from the lord's ship)\n \tvar main_gate := centre + Vector2(cos(ga), sin(ga)) * rad\n+\tvar gas: Array = [ga]   # (the side gates: about a quarter and a half round from the main one - each where its way in and\n+\t# out, 8 m deep either side of the wall, is clear of the props, the ships and their ramps; none where none is)\n+\tfor wq in [PI * 0.5, -PI * 0.5, PI]:\n+\t\tfor off in [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.5, -0.5]:\n+\t\t\tvar a1: float = ga + float(wq) + float(off)\n+\t\t\tvar dr := Vector2(cos(a1), sin(a1))\n+\t\t\tvar clear := true\n+\t\t\tfor dd in [-8.0, -5.0, -2.5, 2.5, 5.0]:\n+\t\t\t\tif _hits(centre + dr * (rad + float(dd)), 2.2, ramps, feet, props):\n+\t\t\t\t\tclear = false\n+\t\t\t\t\tbreak\n+\t\t\tfor g0 in gas:\n+\t\t\t\tif absf(angle_difference(a1, float(g0))) * rad < 20.0:\n+\t\t\t\t\tclear = false\n+\t\t\tif clear:\n+\t\t\t\tgas.append(a1)\n+\t\t\t\tbreak\n+\tvar gate_pts: Array = []\n+\tfor g1 in gas:\n+\t\tgate_pts.append(Vector3(centre.x + cos(float(g1)) * rad, 0, centre.y + sin(float(g1)) * rad))\n \tfor i in n_posts:\n \t\tvar a := TAU * float(i) / n_posts\n \t\tvar p := centre + Vector2(cos(a), sin(a)) * rad\n-\t\tvar gate := absf(angle_difference(a, ga)) * rad < 2.6   # (a gap of two or three posts' room: the gate's leaves close it)\n+\t\tvar gate := false   # (a gap of two or three posts' room at each gate: its leaves close it)\n+\t\tfor g1 in gas:\n+\t\t\tif absf(angle_difference(a, float(g1))) * rad < 2.6:\n+\t\t\t\tgate = true\n \t\tfor rp in ramps:\n \t\t\tif (rp as Rect2).grow(3.0).has_point(p):\n \t\t\t\tgate = true\n \t\tif not gate:\n \t\t\tposts.append(Vector3(p.x, 0, p.y))\n \treturn {\"ship\": ships[0][\"pos\"], \"ship_yaw\": 0.0, \"ships\": ships, \"ramp\": ramps[0], \"ramps\": ramps, \"feet\": feet, \"props\": props,\n-\t\t\"posts\": posts, \"centre\": Vector3(centre.x, 0, centre.y), \"radius\": rad + centre.length(), \"gate\": Vector3(main_gate.x, 0, main_gate.y)}\n+\t\t\"posts\": posts, \"centre\": Vector3(centre.x, 0, centre.y), \"radius\": rad + centre.length(), \"gate\": Vector3(main_gate.x, 0, main_gate.y),\n+\t\t\"gates\": gate_pts, \"ring\": rad}\n \n \n static func _hits(p: Vector2, rr: float, ramps: Array, feet: Array, props: Array) -> bool:",
+      "added": 26,
+      "removed": 2,
+      "title": "static func _layout",
+      "note": "+26 -2 lines."
+     }
+    ],
+    "added": 26,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/life/bounty.gd",
+    "kind": "modified",
+    "explanation": "Changed: Enemies that hear, search and see you; Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -4,7 +4,8 @@ ## variables: it hot-reloads into the running game).\n ## variables: it hot-reloads into the running game).\n ##\n ##   WITNESS   you kill one of a side's people (a pirate; an empire's townsperson or guard - Cosmos.npc_died, your hit:\n-##             meta \"player_hit\"): the nearest of the same side who was close enough to see it runs off to raise the\n+##             meta \"player_hit\"): the nearest of the same side who has fully detected YOU (sees you now, or is in\n+##             npc_awareness's ATTACK - alert alone, a body found or a shot heard, is never enough) runs off to raise the\n ##             alarm (meta \"alerting\": CosmosNpc._process hands it to run_step - away from you, at a run). Got clear\n ##             (ALERT_SAFE m off and out of your sight ALERT_HIDDEN s, or ALERT_MAX s alive): the bounty is posted.\n ##             Shot down before that: nothing posted.",
+      "added": 2,
+      "removed": 1,
+      "title": "## variables: it hot-reloads into the running game).",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -101,7 +102,8 @@ func on_kill\n \t\tif x.get(\"ride\") != null or int(x.get(\"_off\")) == 5 or x.get(\"dungeon\") != null or x.get(\"in_cave\"):\n \t\t\tcontinue\n \t\tvar d: float = (x as Node3D).global_position.distance_to((dead as Node3D).global_position)\n-\t\tif d < bd and (d < 20.0 or TACT.sees(x, w, WITNESS_R) or TACT.sees(x, dead, WITNESS_R)):\n+\t\tvar knows_you: bool = x.has_meta(\"tac\") and str((x.get_meta(\"tac\") as Dictionary).get(\"aw\", \"\")) == \"attack\"   # (fully detected you: npc_awareness's ATTACK)\n+\t\tif d < bd and (knows_you or TACT.sees(x, w, WITNESS_R)):   # (only one who has seen YOU - a body found, a shot heard, alert alone: no bounty)\n \t\t\tbd = d\n \t\t\tbest = x\n \tif (st[\"wanted\"] as Dictionary).has(side):",
+      "added": 2,
+      "removed": 1,
+      "title": "func on_kill",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -260,7 +262,7 @@ func _hunt\n \t\tfor x in (c.get(\"npcs\") as Array):\n \t\t\tif hunters.size() >= HUNTERS:\n \t\t\t\tbreak\n-\t\t\tif not TACT.alive(x) or str(x.get(\"role\")) != \"pirate\" or x.get(\"planet\") != pl or x in hunters or x.has_meta(\"alerting\"):\n+\t\t\tif not TACT.alive(x) or str(x.get(\"role\")) != \"pirate\" or x.get(\"planet\") != pl or x in hunters or x.has_meta(\"alerting\") or x.get_meta(\"garrison\", false):\n \t\t\t\tcontinue\n \t\t\tif x.get(\"ride\") != null or int(x.get(\"_off\")) != 0 or x.get(\"dungeon\") != null or x.get(\"in_cave\") or x.has_meta(\"crew_of\"):\n \t\t\t\tcontinue   # (not a ship's crew at its posts)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _hunt",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/life/cosmos_loot.gd",
+    "kind": "modified",
+    "explanation": "Changed: Reinforcements take the ships nobody owns; loot turns at any distance.",
+    "hunks": [
+     {
+      "diff": "@@ -35,7 +35,8 @@ ## second); Cosmos.creature_died / npc_died may call drop_fo\n const ITEM_SCALE := 2.0          # the things drawn twice their modelled size (2026-12-16, the user's call: seen better)\n const BOB := 0.04                # m up and down\n const SPIN := 0.6                # rad/s it turns\n-const FLOAT_NEAR := 90.0         # m: further off, not moved (seen too small to tell)\n+const FLOAT_NEAR := 160.0        # m: as far as it's drawn (SEEN) - all you can see turns and bobs (the user, 2026-12-17)\n+const SEEN := 160.0              # m: drawn within this (visibility_range_end)\n \n static var _mesh: ArrayMesh\n static var _mat: ShaderMaterial",
+      "added": 2,
+      "removed": 1,
+      "title": "## second); Cosmos.creature_died / npc_died may call drop_fo",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -219,7 +220,7 @@ func _thing\n \tmi.set_meta(\"loot_id\", id)\n \tmi.set_instance_shader_parameter(\"glow_color\", (load(ITEMS_LOOK) as GDScript).call(\"glow_of\", id))\n \tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n-\tmi.visibility_range_end = 160.0\n+\tmi.visibility_range_end = SEEN\n \troot.add_child(mi)\n \tmi.set_meta(\"float_at\", off)\n \tmi.set_meta(\"float_phase\", _rng.randf() * TAU)",
+      "added": 1,
+      "removed": 1,
+      "title": "func _thing",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/life/cosmos_npc.gd",
+    "kind": "modified",
+    "explanation": "Changed: Bullets that fly like real ones; Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -573,6 +573,7 @@ func _citizen\n \t\t\t\tvar muzzle := global_position + up() * 1.35 + (town.global_basis * facing) * 0.7\n \t\t\t\tvar aim: Vector3 = _foe.global_position + (_foe.up() if _foe.has_method(\"up\") else Vector3.UP) * 0.8 - muzzle\n \t\t\t\tvar b := CosmosBolt.fire(cosmos, muzzle, aim, \"enemy\" if _foe == me else \"player\", ((8.0 if _foe == me else 14.0) if weapon == \"rifle\" else 22.0) * float(kw.get(\"damage\", 14.0)) / 14.0)\n+\t\t\t\tb.gun(weapon)   # (its gun's flight: a rifle's, a pistol's, an arrow's)\n \t\t\t\tif weapon == \"bow\":\n \t\t\t\t\tb.tint = Color(0.4, 0.95, 1.0)\n \t\t\t\telif kw.has(\"color\"):",
+      "added": 1,
+      "removed": 0,
+      "title": "func _citizen",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1443,6 +1444,7 @@ func _dungeon_fight\n \t\t\t\tvar aim: Vector3 = me.global_position + me.up() * 1.0 - muzzle\n \t\t\t\tvar b := CosmosBolt.fire(cosmos, muzzle, aim, \"enemy\", 12.0 * (2.0 if scale_k > 1.5 else 1.0) * dmg_k)\n \t\t\t\tb.tint = Color(1.0, 0.45, 0.1)\n+\t\t\t\tb.spell()   # (fire, not a bullet)\n \t\t\t\t_play(\"cross\", true)\n \t\t\telif not busy:\n \t\t\t\t_play(\"run\")",
+      "added": 1,
+      "removed": 0,
+      "title": "func _dungeon_fight",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1517,6 +1519,7 @@ func _cave_fight\n \t\t\t\tvar muzzle := global_position + u * 1.6 * scale_k + facing * 0.6 * scale_k\n \t\t\t\tvar b := CosmosBolt.fire(cosmos, muzzle, me.global_position + me.up() * 1.0 - muzzle, \"enemy\", 12.0 * (2.0 if scale_k > 1.5 else 1.0))\n \t\t\t\tb.tint = Color(1.0, 0.45, 0.1)\n+\t\t\t\tb.spell()   # (fire, not a bullet)\n \t\t\t\t_play(\"cross\", true)\n \t\t\telif not busy:\n \t\t\t\t_play(\"run\")",
+      "added": 1,
+      "removed": 0,
+      "title": "func _cave_fight",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1575,11 +1578,16 @@ func _play\n \tif _anim == null or not _anim.has_animation(clip):\n \t\treturn\n \tif clip != _clip or restart:\n-\t\t_anim.play(clip, 0.3)   # (cross-faded a third of a second: no jump to the new pose)\n+\t\tvar jt := TACT.jitter(self)   # (each their own rhythm: no two in step - npc_tactics.jitter)\n+\t\t_anim.play(clip, 0.3 * jt)   # (cross-faded about a third of a second: no jump to the new pose)\n \t\tif restart:\n \t\t\t_anim.seek(0.0, true)\n+\t\telse:\n+\t\t\tvar a := _anim.get_animation(clip)\n+\t\t\tif a and a.loop_mode != Animation.LOOP_NONE and a.length > 0.0:\n+\t\t\t\t_anim.seek(randf() * a.length, false)   # (a loop - a walk, an idle - taken up anywhere in it, never all on one beat)\n \t\t_clip = clip\n-\t\t_anim.speed_scale = Stage3D.IDLE_RATE if clip.ends_with(\"idle\") else 1.0   # (standing: the idle at a quarter speed - the user's call)\n+\t\t_anim.speed_scale = (Stage3D.IDLE_RATE if clip.ends_with(\"idle\") else 1.0) * jt   # (standing: the idle at a quarter speed - the user's call)\n \n \n # --- A landing field's pilot (CosmosLandingField) ---------------------------------------",
+      "added": 7,
+      "removed": 2,
+      "title": "func _play",
+      "note": "+7 -2 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/life/cosmos_traveller.gd",
+    "kind": "modified",
+    "explanation": "Changed: Bullets that fly like real ones.",
+    "hunks": [
+     {
+      "diff": "@@ -16,7 +16,7 @@ ## \n \n const RAIDER_DAMAGE := 8.0\n const GUARD_DAMAGE := 14.0\n-const BOLT_SPEED := 150.0       # (CosmosBolt.SPEED: when a raider's shot lands)\n+const BOLT_SPEED := 880.0       # (CosmosBolt.GUN's rifle: when a raider's shot lands)\n \n var friendly := true            # (a raider's false)\n var group: Dictionary = {}      # its caravan's (CosmosCaravans)",
+      "added": 1,
+      "removed": 1,
+      "title": "##",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -225,6 +225,8 @@ func _shoot\n \tvar at_you: bool = cosmos != null and t == cosmos.walker\n \tif friendly and not at_you:\n \t\tvar b := CosmosBolt.fire(cosmos, muzzle, aim, \"player\", GUARD_DAMAGE if weapon == \"rifle\" else 22.0)\n+\t\tif b:\n+\t\t\tb.gun(weapon)\n \t\tif weapon == \"bow\" and b:\n \t\t\tb.tint = Color(0.4, 0.95, 1.0)\n \telse:",
+      "added": 2,
+      "removed": 0,
+      "title": "func _shoot",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/npc_awareness.gd",
+    "kind": "new",
+    "explanation": "New: Enemies that hear, search and see you.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,159 @@ \n+extends RefCounted\n+## What an enemy knows of you (the user's, 2026-12-17): NEUTRAL, ALERT or ATTACK - no class_name: loaded by path.\n+##   NEUTRAL  its own business (a camp's pacing, a band's march).\n+##   ALERT    it heard something - your shot (HEAR_SHOT m), a bullet striking near it (HEAR_HIT m), your footsteps (STEPS:\n+##            running carries furthest, crouching hardly, prone not at all) - or lost sight of you, or a comrade near it is\n+##            fighting: it goes to where the sound came from and searches round it (SEARCH_R m, a new spot every few\n+##            seconds, looking about), for ALERT_HOLD s after the last thing it noticed, then back to NEUTRAL.\n+##   ATTACK   it sees you (npc_tactics' own sight: a clear line, your stance): the fight as before. Out of sight: ALERT,\n+##            at where you were last seen.\n+## Each change of state shown on the person for FLASH s - an overlay glow on its outline (material_overlay: yellow for\n+## alert, red for attack, a soft white back to neutral) pulsing slowly and fading out, then taken off: nothing drawn\n+## while it holds a state. One shared material a colour; the pulse is the shader's (TIME), the fade one instance\n+## parameter driven by a Tween (Godot's own) - no per-frame code of ours.\n+## Its state lives in npc_tactics' \"tac\" Dictionary (\"aw\", \"aw_t\", \"aw_spot\"); called from npc_tactics._think (paced).\n+\n+const NEUTRAL := \"neutral\"\n+const ALERT := \"alert\"\n+const ATTACK := \"attack\"\n+const ALERT_HOLD := 120.0      # s alert after the last thing it noticed\n+const HEAR_SHOT := 150.0       # m: a gunshot is heard this far\n+const HEAR_HIT := 18.0         # m: a bullet striking this near (a far shot's crack and thud)\n+const HEARD_FRESH := 1.2       # s: a sound this recent is heard (thinking is paced)\n+const STEPS := {\"run\": 16.0, \"walk\": 8.0, \"crouch\": 2.5, \"prone\": 0.0}   # m: your footsteps heard this far\n+const RUN_SPEED := 4.5         # m/s: faster than this you're running\n+const STILL := 0.6             # m/s: slower than this you make no sound\n+const SHARE_R := 35.0          # m: a comrade fighting this near puts it on alert\n+const SEARCH_R := 9.0          # m round the spot it searches\n+const SEARCH_STEP := 5.0       # s at a spot before the next\n+const FLASH := 3.0             # s the overlay shows\n+const COLORS := {NEUTRAL: Color(0.85, 0.92, 1.0), ALERT: Color(1.0, 0.82, 0.1), ATTACK: Color(1.0, 0.12, 0.08)}\n+const SHADER := \"res://shaders/world/aware_overlay.gdshader\"\n+\n+static var _mats := {}\n+\n+\n+## The state now (NEUTRAL when never set).\n+static func state(st: Dictionary) -> String:\n+\treturn str(st.get(\"aw\", NEUTRAL))\n+\n+\n+## (npc_tactics._think, every THINK s) What it noticed since: sees `tgt` now (`seen`), heard you, or a comrade fighting -\n+## its state moved on and shown. `foe_you`: you're one of its foes (a town's guard you haven't crossed isn't wary of you).\n+static func think(n: Node3D, st: Dictionary, tgt: Node3D, seen: bool, gs: Dictionary, t: float, c: Node, foe_you: bool) -> void:\n+\tvar was := state(st)\n+\tif tgt != null and seen:\n+\t\tst[\"aw_t\"] = t\n+\t\t_to_state(n, st, ATTACK)\n+\t\treturn\n+\tif tgt != null:   # (fighting what it can't see this moment - shot from cover, the tactics' memory: pressing, recall)\n+\t\tif was == NEUTRAL:\n+\t\t\tst[\"aw_spot\"] = tgt.global_position\n+\t\t\tst[\"aw_t\"] = t\n+\t\t\t_to_state(n, st, ALERT)\n+\t\treturn\n+\tif was == ATTACK:   # (lost sight of you: wary, where you were last seen)\n+\t\tst[\"aw_spot\"] = gs.get(\"lk\", n.global_position)\n+\t\tst[\"aw_t\"] = t\n+\t\tst.erase(\"search_goal\")\n+\t\t_to_state(n, st, ALERT)\n+\t\treturn\n+\tvar heard := _heard(n, c, foe_you) if c != null else Vector3.INF\n+\tif heard == Vector3.INF and t - float(gs.get(\"lk_t\", -99.0)) < 2.0 and gs.has(\"lk\") and (gs[\"lk\"] as Vector3).distance_to(n.global_position) < SHARE_R:\n+\t\theard = gs[\"lk\"]   # (a comrade near it is fighting: on its guard too)\n+\tif heard != Vector3.INF:\n+\t\tst[\"aw_spot\"] = heard\n+\t\tst[\"aw_t\"] = t\n+\t\tif was != ALERT:\n+\t\t\tst.erase(\"search_goal\")\n+\t\t_to_state(n, st, ALERT)\n+\t\treturn\n+\tif was == ALERT and t - float(st.get(\"aw_t\", t)) > ALERT_HOLD:\n+\t\tst.erase(\"aw_spot\")\n+\t\tst.erase(\"search_goal\")\n+\t\t_to_state(n, st, NEUTRAL)\n+\n+\n+## Where it heard you from (world), else Vector3.INF: your shot, a bullet striking near, your footsteps.\n+static func _heard(n: Node3D, c: Node, foe_you: bool) -> Vector3:\n+\tif not foe_you:\n+\t\treturn Vector3.INF\n+\tvar me := n.global_position\n+\tvar ms := Time.get_ticks_msec()\n+\tvar w = c.get(\"walker\")\n+\tvar pl = n.get(\"planet\")\n+\tif pl is Node3D and is_instance_valid(pl):\n+\t\tvar gf = c.get_meta(\"gunfire\") if c.has_meta(\"gunfire\") else null   # ([planet id, planet-local muzzle, msec]: CosmosBolt.fire)\n+\t\tif gf is Array and int(gf[0]) == pl.get_instance_id() and ms - int(gf[2]) < HEARD_FRESH * 1000.0:\n+\t\t\tvar at: Vector3 = (pl as Node3D).to_global(gf[1])\n+\t\t\tif at.distance_to(me) < HEAR_SHOT:\n+\t\t\t\treturn at\n+\t\tvar hit = c.get_meta(\"bolt_struck\") if c.has_meta(\"bolt_struck\") else null   # ([planet id, planet-local point, msec]: CosmosBolt._impact)\n+\t\tif hit is Array and int(hit[0]) == pl.get_instance_id() and ms - int(hit[2]) < HEARD_FRESH * 1000.0:\n+\t\t\tvar hp: Vector3 = (pl as Node3D).to_global(hit[1])\n+\t\t\tif hp.distance_to(me) < HEAR_HIT:\n+\t\t\t\treturn hp\n+\tif w != null and is_instance_valid(w) and w.get(\"deck\") == null and w.get(\"planet\") == pl:\n+\t\tvar sp: float = (w.get(\"velocity\") as Vector3).length()\n+\t\tif sp > STILL:\n+\t\t\tvar stance := str(w.get_meta(\"stance\", \"stand\"))\n+\t\t\tvar r: float = STEPS.get(stance, 0.0) if stance != \"stand\" else (STEPS[\"run\"] if sp > RUN_SPEED else STEPS[\"walk\"])\n+\t\t\tif (w as Node3D).global_position.distance_to(me) < r:\n+\t\t\t\treturn (w as Node3D).global_position\n+\treturn Vector3.INF\n+\n+\n+static func _to_state(n: Node3D, st: Dictionary, to: String) -> void:\n+\tif state(st) == to:\n+\t\treturn\n+\tst[\"aw\"] = to\n+\tflash(n, to)\n+\n+\n+## Where it searches next (world), the tactics' \"search\" mode: round the spot it heard, a new place every SEARCH_STEP s.\n+static func search_goal(n: Node3D, st: Dictionary, up: Vector3, t: float) -> Vector3:\n+\tvar spot: Vector3 = st.get(\"aw_spot\", n.global_position)\n+\tif not st.has(\"search_goal\") or t > float(st.get(\"search_next\", 0.0)):\n+\t\tvar side := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized().rotated(up, randf() * TAU)\n+\t\tst[\"search_goal\"] = spot + side * (randf() * SEARCH_R if st.has(\"search_goal\") else 0.0)   # (first to the spot itself)\n+\t\tst[\"search_next\"] = t + SEARCH_STEP * randf_range(0.8, 1.4)\n+\treturn st[\"search_goal\"]\n+\n+\n+## The change of state shown: the overlay on every mesh of its body, pulsing, fading out over FLASH s, then taken off.\n+static func flash(n: Node3D, to: String) -> void:\n+\tif not is_instance_valid(n) or not n.is_inside_tree():\n+\t\treturn\n+\tvar mat := _mat(to)\n+\tvar meshes: Array = []\n+\tfor m in n.find_children(\"*\", \"MeshInstance3D\", true, false):\n+\t\tif (m as MeshInstance3D).visible:\n+\t\t\tmeshes.append(m)\n+\tif meshes.is_empty():\n+\t\treturn\n+\tif n.has_meta(\"aw_tween\"):\n+\t\tvar old = n.get_meta(\"aw_tween\")\n+\t\tif old is Tween and (old as Tween).is_valid():\n+\t\t\t(old as Tween).kill()\n+\tfor m: MeshInstance3D in meshes:\n+\t\tm.material_overlay = mat\n+\t\tm.set_instance_shader_parameter(\"aw_k\", 1.0)\n+\tvar tw := n.create_tween()\n+\ttw.tween_method(func(k: float) -> void:\n+\t\tfor m in meshes:\n+\t\t\tif is_instance_valid(m):\n+\t\t\t\t(m as MeshInstance3D).set_instance_shader_parameter(\"aw_k\", k), 1.0, 0.0, FLASH).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)\n+\ttw.tween_callback(func() -> void:\n+\t\tfor m in meshes:\n+\t\t\tif is_instance_valid(m) and (m as MeshInstance3D).material_overlay == mat:\n+\t\t\t\t(m as MeshInstance3D).material_overlay = null)\n+\tn.set_meta(\"aw_tween\", tw)\n+\n+\n+static func _mat(to: String) -> ShaderMaterial:\n+\tif not _mats.has(to):\n+\t\tvar m := ShaderMaterial.new()\n+\t\tm.shader = load(SHADER)\n+\t\tm.set_shader_parameter(\"tint\", COLORS[to])\n+\t\t_mats[to] = m\n+\treturn _mats[to]",
+      "added": 159,
+      "removed": 0,
+      "title": "Lines 1,159",
+      "note": "+159 -0 lines."
+     }
+    ],
+    "added": 159,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/npc_tactics.gd",
+    "kind": "modified",
+    "explanation": "Changed: Enemies that hear, search and see you; Enemies walk till they notice something; Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -27,6 +27,7 @@ ## Thinking is paced \n \n const THINK := 0.4\n const SIGHT := 48.0\n+const CALM_V := 1.7       # m/s: the most it moves while it has noticed nothing (a walk - npc_awareness)\n const RETREAT_HP := 0.3\n const HEALED_HP := 0.7\n const AMBUSH_CLOSE := 16.0",
+      "added": 1,
+      "removed": 0,
+      "title": "## Thinking is paced",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -41,6 +42,8 @@ ## Thinking is paced \n const NOT_FOES := [\"pirate\", \"skeleton\", \"demon\", \"minotaur\", \"guardian\", \"kilon\"]\n const FIRE_CLIPS := [\"fire\"]\n const NADE := \"res://scripts/world/life/shock_grenade.gd\"\n+const AWARE := \"res://scripts/world/life/npc_awareness.gd\"\n+const PD := \"res://scripts/world/life/pirate_director.gd\"\n const NADES := 2             # a pirate's grenades\n const NADE_MIN := 7.0        # m: not at its own feet...\n const NADE_MAX := 26.0       # ...nor past a throw",
+      "added": 2,
+      "removed": 0,
+      "title": "## Thinking is paced",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -86,37 +89,69 @@ static func gid_of\n \treturn \"n%d\" % n.get_instance_id()\n \n \n-## (World space) A nudge out of its packmates' way - none of a group stood in one another (a slot each, a body apart):\n-## away from each closer than `r` m. The groups' lists shared (the cosmos meta \"tac_space\", made again twice a second).\n+## (World space) A nudge out of the way of anyone near - no two people stood in one another, a formation's members, a band\n+## and strangers alike: away from each closer than `r` m. Everyone filed by SPACE_CELL m cells of their own world (planet-\n+## or dungeon-local - the floating origin moves the world's frame), made again twice a second (the cosmos meta \"tac_space\");\n+## a look reads its own cell and the ones round it.\n+const SPACE_CELL := 6.0\n+\n+static func _space_frame(x: Node) -> Node3D:\n+\tvar f = x.get(\"dungeon\")\n+\tif f == null or not is_instance_valid(f):\n+\t\tf = x.get(\"planet\")\n+\treturn f if f != null and is_instance_valid(f) else null\n+\n+\n static func spacing(n: Node3D, r := 0.9) -> Vector3:\n \tvar c: Node = n.get(\"cosmos\")\n \tif c == null:\n \t\treturn Vector3.ZERO\n \tvar sp: Dictionary = c.get_meta(\"tac_space\") if c.has_meta(\"tac_space\") else {}\n-\tif now() - float(sp.get(\"t\", -9.0)) > 0.5:\n-\t\tvar lists := {}\n+\tif now() - float(sp.get(\"t\", -9.0)) > 0.5 or not sp.has(\"cells\"):\n+\t\tvar cells := {}\n \t\tfor x in (c.get(\"npcs\") as Array):\n-\t\t\tif alive(x):\n-\t\t\t\tvar g := gid_of(x)\n-\t\t\t\tif not lists.has(g):\n-\t\t\t\t\tlists[g] = []\n-\t\t\t\tlists[g].append(x)\n-\t\tsp = {\"t\": now(), \"lists\": lists}\n+\t\t\tif not alive(x):\n+\t\t\t\tcontinue\n+\t\t\tvar f := _space_frame(x)\n+\t\t\tif f == null:\n+\t\t\t\tcontinue\n+\t\t\tvar fk := f.get_instance_id()\n+\t\t\tif not cells.has(fk):\n+\t\t\t\tcells[fk] = {}\n+\t\t\tvar k := Vector3i((f.to_local((x as Node3D).global_position) / SPACE_CELL).floor())\n+\t\t\tif not cells[fk].has(k):\n+\t\t\t\tcells[fk][k] = []\n+\t\t\tcells[fk][k].append(x)\n+\t\tsp = {\"t\": now(), \"cells\": cells}\n \t\tc.set_meta(\"tac_space\", sp)\n+\tvar f0 := _space_frame(n)\n+\tif f0 == null:\n+\t\treturn Vector3.ZERO\n+\tvar mine: Dictionary = (sp[\"cells\"] as Dictionary).get(f0.get_instance_id(), {})\n \tvar out := Vector3.ZERO\n \tvar p := n.global_position\n-\tfor x in (sp[\"lists\"] as Dictionary).get(gid_of(n), []):\n-\t\tif x == n or not is_instance_valid(x):\n-\t\t\tcontinue\n-\t\tvar v: Vector3 = p - (x as Node3D).global_position\n-\t\tvar dd := v.length()\n-\t\tif dd < r:\n-\t\t\tout += (v / dd if dd > 0.01 else Vector3(cos(n.get_instance_id()), 0.0, sin(n.get_instance_id()))) * (r - dd) * 0.5\n+\tvar k0 := Vector3i((f0.to_local(p) / SPACE_CELL).floor())\n+\tfor dx in 3:\n+\t\tfor dy in 3:\n+\t\t\tfor dz in 3:\n+\t\t\t\tfor x in mine.get(k0 + Vector3i(dx - 1, dy - 1, dz - 1), []):\n+\t\t\t\t\tif x == n or not is_instance_valid(x):\n+\t\t\t\t\t\tcontinue\n+\t\t\t\t\tvar v: Vector3 = p - (x as Node3D).global_position\n+\t\t\t\t\tvar dd := v.length()\n+\t\t\t\t\tif dd < r:\n+\t\t\t\t\t\tout += (v / dd if dd > 0.01 else Vector3(cos(n.get_instance_id()), 0.0, sin(n.get_instance_id()))) * (r - dd) * 0.5\n \treturn out\n \n \n+## A person's own pace and rhythm (0.92..1.08, the same for them always): no two walk or stand quite alike - their gait's\n+## pace and clip rate, their idle's, their cross-fades.\n+static func jitter(n: Object) -> float:\n+\treturn 0.92 + 0.16 * float(posmod(int(n.get_instance_id()) * 2654435761, 1000)) / 1000.0\n+\n+\n ## The world points the state keeps (cover, peek spot, goals, where the foe was last seen).\n-const POS_KEYS := [\"goal\", \"cover\", \"peek\", \"press_goal\", \"lk\"]\n+const POS_KEYS := [\"goal\", \"cover\", \"peek\", \"press_goal\", \"lk\", \"aw_spot\", \"search_goal\"]\n \n \n ## A world moves under its people: in the game's frame a spot on a planet's ground goes ~50 m a second (its orbit,",
+      "added": 50,
+      "removed": 18,
+      "title": "static func gid_of",
+      "note": "+50 -18 lines."
+     },
+     {
+      "diff": "@@ -512,6 +547,8 @@ static func _think\n \t\t\tgs[\"lk\"] = tgt.global_position\n \t\t\tgs[\"lk_t\"] = t\n \t\t\tgs[\"foe\"] = tgt.get_instance_id()\n+\tvar w_you: Node = c.get(\"walker\") if c else null\n+\t(load(AWARE) as GDScript).think(n, st, tgt, tgt != null and float(st.get(\"seen_t\", -99.0)) == t, gs, t, c, w_you != null and foes.has(w_you))   # (neutral / alert / attack: npc_awareness)\n \tvar fighting := tgt != null\n \tvar was_ret: bool = st.get(\"retreat\", false)\n \tvar ret := retreating_now(hp, mx, was_ret)",
+      "added": 2,
+      "removed": 0,
+      "title": "static func _think",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -555,6 +592,10 @@ static func _think\n \t\tif ret:\n \t\t\tst[\"mode\"] = \"rest\"   # (wounded and out of sight of the foe: waits to be healed, near its lead)\n \t\t\tst[\"goal\"] = _rally(n, group)\n+\t\t\treturn\n+\t\tif (load(AWARE) as GDScript).state(st) == \"alert\" and not given:   # (heard something, or lost you: searching round it)\n+\t\t\tst[\"mode\"] = \"search\"\n+\t\t\tst[\"goal\"] = (load(AWARE) as GDScript).search_goal(n, st, up, t)\n \t\t\treturn\n \t\tst[\"mode\"] = \"idle\"\n \t\treturn",
+      "added": 4,
+      "removed": 0,
+      "title": "static func _think",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -816,6 +857,19 @@ static func act\n \t\t\telse:\n \t\t\t\tgoal = Vector3.INF\n \t\t\t\tout[\"clip\"] = _crouch(n)\n+\t\t\"search\":   # (alert: walking, rifle up, to where it heard something - then about it, looking round)\n+\t\t\tvar at3 := flat(goal - me, up).length() < 1.2\n+\t\t\tout[\"clip\"] = \"gun_idle\" if at3 else \"gun_walk\"\n+\t\t\tout[\"speed\"] = 2.2\n+\t\t\tif at3:\n+\t\t\t\tgoal = Vector3.INF\n+\t\t\t\tvar spin := float(st.get(\"look_t\", 0.0)) - delta\n+\t\t\t\tif spin <= 0.0:\n+\t\t\t\t\tspin = randf_range(1.2, 2.4)\n+\t\t\t\t\tst[\"look_dir\"] = (n.global_basis.z.rotated(up, randf_range(-2.0, 2.0)))\n+\t\t\t\tst[\"look_t\"] = spin\n+\t\t\t\tout[\"face\"] = flat(Vector3(st.get(\"look_dir\", n.global_basis.z)), up)\n+\t\t\tst[\"goal\"] = (load(AWARE) as GDScript).search_goal(n, st, up, now())\n \t\t\"melee\":\n \t\t\tout[\"face\"] = to_foe\n \t\t\tout[\"speed\"] = 4.5",
+      "added": 13,
+      "removed": 0,
+      "title": "static func act",
+      "note": "+13 -0 lines."
+     },
+     {
+      "diff": "@@ -858,6 +912,7 @@ static func act\n \t\t\tout[\"clip\"] = _crouch(n)   # (there: down, on watch, till the next bound)\n \t\telif mode == \"heal\" or mode == \"idle\":\n \t\t\tpass\n+\tout[\"goal\"] = goal\n \treturn out\n \n ",
+      "added": 1,
+      "removed": 0,
+      "title": "static func act",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -887,6 +942,9 @@ static func gait\n static func gait(n: Node, clip: String, move: Vector3, speed: float, facing: Vector3, up: Vector3, aiming: bool) -> Array:\n \tvar armed := _has(n, \"gun_aim\") and (str(n.get(\"role\")) == \"pirate\" or str(n.get(\"weapon\")) in [\"rifle\", \"bow\"])\n \tvar v := move.length() * speed\n+\tif v > CALM_V and _calm(n):   # (nothing noticed: it walks - a run only once it's alert or fighting; the user, 2026-12-17)\n+\t\tspeed *= CALM_V / v\n+\t\tv = CALM_V\n \tif not (clip in GAIT or clip in [\"gun_idle\", \"guard\", \"idle\", \"gun_aim\"]):\n \t\treturn [clip, speed, 1.0]\n \tif v < 0.15:   # (standing: on the sights, or easy)",
+      "added": 3,
+      "removed": 0,
+      "title": "static func gait",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -913,7 +971,15 @@ static func gait\n \t\tc = \"walk\" if v < 2.2 else \"run\"\n \tif not _has(n, c) or not GAIT.has(c):\n \t\treturn [clip, speed, 1.0]\n-\treturn [c, v / maxf(move.length(), 0.001), clampf(v / float(GAIT[c]), 0.55, 1.7)]\n+\tvar jt := jitter(n)   # (each its own pace: the feet still planted - the clip's rate follows the pace)\n+\treturn [c, v * jt / maxf(move.length(), 0.001), clampf(v * jt / float(GAIT[c]), 0.55, 1.7)]\n+\n+\n+## Calm: nothing noticed (npc_awareness NEUTRAL) and not running for its ship (the camp's panic).\n+static func _calm(n: Node) -> bool:\n+\tif n.has_meta(\"panic\"):\n+\t\treturn false\n+\treturn str((n.get_meta(\"tac\") as Dictionary).get(\"aw\", \"neutral\")) == \"neutral\" if n.has_meta(\"tac\") else true\n \n \n static func _has(n: Node, clip: String) -> bool:",
+      "added": 9,
+      "removed": 1,
+      "title": "static func gait",
+      "note": "+9 -1 lines."
+     },
+     {
+      "diff": "@@ -1000,10 +1066,15 @@ static func planet_step\n \tst[\"busy_t\"] = float(st.get(\"busy_t\", 0.0)) - delta\n \tvar busy: bool = float(st[\"busy_t\"]) > 0.0 or (n.get(\"_anim\") != null and str(n.get(\"_clip\")) in [\"hit\", \"gun_hit\"] and (n.get(\"_anim\") as AnimationPlayer).is_playing())\n \tvar tgt: Node3D = st.get(\"target\") if alive(st.get(\"target\")) else null\n+\tvar rgoal: Vector3 = it.get(\"goal\", Vector3.INF)   # (where it's going: the camps' gates route the way there)\n \tif mode == \"idle\":\n \t\tvar bm := str(n.get_meta(\"band_mode\", \"camp\"))\n \t\tvar goal := Vector3.INF\n-\t\tif bm in [\"roam\", \"return\", \"hunt\"] and n.has_meta(\"band_goal\"):\n+\t\tif bm == \"camp\" and n.has_meta(\"patrol\") and str(n.get_meta(\"band\", \"\")) == \"\":   # (the round outside the palisade)\n+\t\t\tgoal = (load(PD) as GDScript).patrol_goal(n)\n+\t\tif goal != Vector3.INF:\n+\t\t\tpass\n+\t\telif bm in [\"roam\", \"return\", \"hunt\"] and n.has_meta(\"band_goal\"):\n \t\t\tgoal = pl.to_global(n.get_meta(\"band_goal\"))\n \t\t\tvar group := group_of(n)\n \t\t\tif not n.get_meta(\"band_lead\", false):",
+      "added": 6,
+      "removed": 1,
+      "title": "static func planet_step",
+      "note": "+6 -1 lines."
+     },
+     {
+      "diff": "@@ -1022,6 +1093,7 @@ static func planet_step\n \t\t\t\tn.set(\"_goal\", n.get(\"camp\") + pl.dir_local(tt) * randf_range(3.0, 14.0))\n \t\t\tn.set(\"_t\", t)\n \t\t\tgoal = pl.to_global(n.get(\"_goal\"))\n+\t\t\trgoal = goal\n \t\t\tvar g0 := flat(goal - n.global_position, u)\n \t\t\tif g0.length() > 1.0:\n \t\t\t\tmove = g0.normalized() * 0.6",
+      "added": 1,
+      "removed": 0,
+      "title": "static func planet_step",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1031,6 +1103,7 @@ static func planet_step\n \t\t\t\tclip = \"guard\"\n \t\t\tgoal = Vector3.INF\n \t\tif goal != Vector3.INF:\n+\t\t\trgoal = goal\n \t\t\tvar g := flat(goal - n.global_position, u)\n \t\t\tif g.length() > 2.0:\n \t\t\t\tmove = g.normalized() * (1.0 if g.length() > 14.0 else 0.6)",
+      "added": 1,
+      "removed": 0,
+      "title": "static func planet_step",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1041,6 +1114,13 @@ static func planet_step\n \t\t\t\tclip = \"guard\"\n \telif not (it[\"face\"] as Vector3).is_zero_approx():\n \t\tfacing = n.get(\"_turn\").step(facing, it[\"face\"], u, delta) if n.get(\"_turn\") else (it[\"face\"] as Vector3).normalized()\n+\tif move.length() > 0.01:   # (through a camp's gates, never into its palisade)\n+\t\tvar m0 := move\n+\t\tmove = (load(PD) as GDScript).route(n, move, rgoal)\n+\t\tif mode == \"idle\" and move != m0:\n+\t\t\tfacing = move.normalized() if move.length() > 0.01 else facing\n+\t\t\tif move.length() <= 0.01:\n+\t\t\t\tclip = \"guard\"\n \tif move.length() < 0.01 and mode in [\"retreat\", \"room\"]:\n \t\tclip = _crouch(n)\n \t# the gait: the clip by the way it moves against the way it faces, its pace matched (the feet planted)",
+      "added": 7,
+      "removed": 0,
+      "title": "static func planet_step",
+      "note": "+7 -0 lines."
+     },
+     {
+      "diff": "@@ -1094,6 +1174,8 @@ static func planet_step\n \t# moving\n \tif move.length() > 0.01:\n \t\tn.global_position += move * speed * delta\n+\tvar sk = n.get(\"scale_k\")\n+\tn.global_position += spacing(n, 1.0 * (float(sk) if sk != null else 1.0))   # (a body apart from anyone near: no one walks in another)\n \tvar local := n.global_position - pl.global_position\n \tvar d := local.normalized()\n \tn.global_position = pl.global_position + d * (pl.radius + maxf(pl.shape.height(pl.dir_local(d)), 0.0))",
+      "added": 2,
+      "removed": 0,
+      "title": "static func planet_step",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 102,
+    "removed": 20
+   },
+   {
+    "path": "scripts/world/life/pirate_director.gd",
+    "kind": "modified",
+    "explanation": "Changed: Enemies that hear, search and see you; Reinforcements take the ships nobody owns; loot turns at any distance; Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -253,9 +253,8 @@ static func _dress_palisade\n \t\tsolids.append([Vector2(g.x, g.z), 0.0, Vector2(0.5, 0.5), -0.5, 4.7])\n \tn.set_meta(\"solids\", solids)\n \tn.set_meta(\"walls\", walls)\n-\tvar main := []   # (the leaves only in the main gate: the other gaps are the landed ships' ramps')\n-\tif lay.has(\"gate\"):\n-\t\tvar mg: Vector3 = lay[\"gate\"]\n+\tvar main := []   # (the leaves in the gates - the main one and the side ones: the other gaps are the landed ships' ramps')\n+\tfor mg: Vector3 in _gates_of(lay):\n \t\tfor gap: Array in gaps:\n \t\t\tif (((gap[0] as Vector3) + (gap[1] as Vector3)) * 0.5).distance_to(mg) < 4.0:\n \t\t\t\tmain.append(gap)",
+      "added": 2,
+      "removed": 3,
+      "title": "static func _dress_palisade",
+      "note": "+2 -3 lines."
+     },
+     {
+      "diff": "@@ -507,11 +506,11 @@ func _push_body\n \t\tvar mv: Vector3 = col.push(fl, r)\n \t\tif mv == Vector3.ZERO:\n \t\t\treturn\n-\t\tif slide > 0.0 and lay.has(\"gate\"):   # (pressed on the palisade: round the ring, the short way, to the gate)\n+\t\tif slide > 0.0 and lay.has(\"gate\"):   # (pressed on the palisade: round the ring, the short way, to the nearest gate)\n \t\t\tvar q := n.to_local(pl.to_global(fl + mv))\n \t\t\tvar cen := Vector2(float(lay[\"centre\"].x), float(lay[\"centre\"].z))\n-\t\t\tvar g: Vector3 = lay[\"gate\"]\n \t\t\tvar rel := Vector2(q.x, q.z) - cen\n+\t\t\tvar g: Vector3 = _gate_near(lay, rel.angle())\n \t\t\tif rel.length() > float(lay.get(\"radius\", 30.0)) * 0.7:   # (out by the wall, not among the tents)\n \t\t\t\tvar turn := angle_difference(rel.angle(), (Vector2(g.x, g.z) - cen).angle())\n \t\t\t\tif absf(turn) > 0.01:",
+      "added": 2,
+      "removed": 2,
+      "title": "func _push_body",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -554,15 +553,184 @@ func _push_body\n \t\tif bx.size() > 4 and (ey > float(bx[4]) - 0.15 or ey + 1.8 < float(bx[3]) or float(bx[4]) - ey <= 0.5):\n \t\t\tcontinue   # (stood on its top, under it, or its top is only a step up: a stair's tread, a kerb - floor_top lifts you onto it)\n \t\tp = _out_box(p, bx[0], float(bx[1]), bx[2], r)\n-\tif walled and slide > 0.0 and lay.has(\"gate\"):   # (round the ring, the short way, to the gate)\n+\tif walled and slide > 0.0 and lay.has(\"gate\"):   # (round the ring, the short way, to the nearest gate)\n \t\tvar cen := Vector2(float(lay[\"centre\"].x), float(lay[\"centre\"].z))\n-\t\tvar g: Vector3 = lay[\"gate\"]\n \t\tvar rel := p - cen\n+\t\tvar g: Vector3 = _gate_near(lay, rel.angle())\n \t\tvar turn := angle_difference(rel.angle(), (Vector2(g.x, g.z) - cen).angle())\n \t\tif absf(turn) > 0.01:\n \t\t\tp += rel.orthogonal().normalized() * (-signf(turn)) * minf(SLIDE * slide, absf(turn) * rel.length())\n \tif p != p0:\n \t\tb.global_position = n.to_global(Vector3(p.x, lp.y, p.y))\n+\n+\n+# --- Gates, patrols, the garrison ----------------------------------------------------------------------------------------\n+# Our own routing, not a NavigationMesh: the camps stand on spherical procedural ground built on workers and the palisade is\n+# one ring with a few gaps - a navmesh baked per camp (and again as its ground heals) would cost far more than the few lines\n+# of ring geometry below, run per walker only near a camp.\n+\n+const GATE_HALF := 2.4     # m either side of a gate's middle: its way through (the gap is wider, its posts inside it)\n+const GATE_IN := 3.5       # m either side of the wall: a gate's two waypoints (the leaves open from NEAR 6.5)\n+const ROUTE_NEAR := 30.0   # m past the wall: farther off, no camp is in the way\n+const PATROLS := 2         # pirates of a camp out on the round (after the GUARDS)\n+const PATROL_OUT := 14.0   # m outside the wall: the round\n+const PATROL_PTS := 10\n+\n+\n+## The layout's gates (camp-local, flat): the main one and the side ones (an older layout: the main one alone).\n+static func _gates_of(lay: Dictionary) -> Array:\n+\tif lay.has(\"gates\"):\n+\t\treturn lay[\"gates\"]\n+\treturn [lay[\"gate\"]] if lay.has(\"gate\") else []\n+\n+\n+## The gate nearest round the ring to angle `ang` (about the layout's centre).\n+static func _gate_near(lay: Dictionary, ang: float) -> Vector3:\n+\tvar cen := Vector2(float(lay[\"centre\"].x), float(lay[\"centre\"].z))\n+\tvar best: Vector3 = lay[\"gate\"]\n+\tvar bd := INF\n+\tfor g: Vector3 in _gates_of(lay):\n+\t\tvar d := absf(angle_difference(ang, (Vector2(g.x, g.z) - cen).angle()))\n+\t\tif d < bd:\n+\t\t\tbd = d\n+\t\t\tbest = g\n+\treturn best\n+\n+\n+## The camps in the scene (one look a frame, shared).\n+static func _camp_nodes(tree: SceneTree) -> Array:\n+\tvar f := Engine.get_process_frames()\n+\tvar cache: Array = Engine.get_meta(\"pirate_camps_f\", [-1, []])\n+\tif int(cache[0]) != f:\n+\t\tcache = [f, tree.get_nodes_in_group(\"pirate_camp\")]\n+\t\tEngine.set_meta(\"pirate_camps_f\", cache)\n+\treturn cache[1]\n+\n+\n+## Someone on foot near a camp, moving `move` (world, its length the pace) toward `goal` (world; INF: on along `move`):\n+## the way turned so it goes through a gate - never into the palisade. Into or out of the camp: to the gate nearest the\n+## way, its near side, through, its far side, on; outside, a line through the camp walked round it instead. A garrison\n+## man is held inside: a goal past the wall becomes the inside of the gate nearest it (he holds it, firing out).\n+static func route(n: Node3D, move: Vector3, goal: Vector3) -> Vector3:\n+\tif move.length_squared() < 1e-6 or not n.is_inside_tree():\n+\t\treturn move\n+\tvar me := n.global_position\n+\tvar pl = n.get(\"planet\")\n+\tfor cn in _camp_nodes(n.get_tree()):\n+\t\tif not is_instance_valid(cn) or cn.get_parent() != pl:\n+\t\t\tcontinue\n+\t\tvar lay: Dictionary = cn.get_meta(\"layout\", {})\n+\t\tif not lay.has(\"ring\"):\n+\t\t\tcontinue   # (laid out before the gates: the palisade's slide alone)\n+\t\tvar R := float(lay[\"ring\"])\n+\t\tvar cen := Vector2(float(lay[\"centre\"].x), float(lay[\"centre\"].z))\n+\t\tvar lp := (cn as Node3D).to_local(me)\n+\t\tvar p := Vector2(lp.x, lp.z) - cen\n+\t\tif p.length() > R + ROUTE_NEAR or absf(lp.y) > 12.0:\n+\t\t\tcontinue\n+\t\tvar bi := (cn as Node3D).global_basis.inverse()\n+\t\tvar lm: Vector3 = bi * move\n+\t\tvar q := p + Vector2(lm.x, lm.z).normalized() * 25.0\n+\t\tif goal != Vector3.INF:\n+\t\t\tvar lg := (cn as Node3D).to_local(goal)\n+\t\t\tq = Vector2(lg.x, lg.z) - cen\n+\t\tvar held := false\n+\t\tif n.get_meta(\"garrison\", false) and q.length() > R - 1.5:\n+\t\t\tvar gi: Vector3 = _gate_near(lay, q.angle())\n+\t\t\tq = (Vector2(gi.x, gi.z) - cen).normalized() * (R - GATE_IN)\n+\t\t\theld = true\n+\t\tvar gang: Array = []\n+\t\tfor g: Vector3 in _gates_of(lay):\n+\t\t\tgang.append((Vector2(g.x, g.z) - cen).angle())\n+\t\tvar t := _route_2d(p, q, R, gang)\n+\t\tif not held and t.is_equal_approx(q):\n+\t\t\treturn move\n+\t\tvar d := t - p\n+\t\tif d.length() < 0.6:\n+\t\t\treturn Vector3.ZERO   # (there: holding)\n+\t\tvar w: Vector3 = (cn as Node3D).global_basis * Vector3(d.x, 0.0, d.y)\n+\t\treturn w.normalized() * move.length()\n+\treturn move\n+\n+\n+## The next point on the way from p to q (both about the ring's centre, flat) for a ring wall of radius R with gates at\n+## the angles `gang`.\n+static func _route_2d(p: Vector2, q: Vector2, R: float, gang: Array) -> Vector2:\n+\tvar inp := p.length() < R\n+\tvar inq := q.length() < R\n+\tif inp and inq:\n+\t\treturn q   # (inside, the ring's convex: straight)\n+\tif not inp and not inq:\n+\t\treturn _around(p, q, R)\n+\tif gang.is_empty():\n+\t\treturn q\n+\tvar ap := p.angle()\n+\tvar aq := q.angle()\n+\tvar g := float(gang[0])\n+\tvar bd := INF\n+\tfor a in gang:\n+\t\tvar dd := absf(angle_difference(ap, float(a))) + absf(angle_difference(float(a), aq))\n+\t\tif dd < bd:\n+\t\t\tbd = dd\n+\t\t\tg = float(a)\n+\tvar dir := Vector2.from_angle(g)\n+\tvar near_pt := dir * (R - GATE_IN if inp else R + GATE_IN)\n+\tvar far_pt := dir * (R + GATE_IN if inp else R - GATE_IN)\n+\tvar along := p.dot(dir)\n+\tif absf(along - R) <= GATE_IN + 0.3 and absf(p.cross(dir)) < GATE_HALF:   # (in the gateway, or before it: straight through)\n+\t\treturn far_pt if p.distance_to(far_pt) > 0.8 else q\n+\tif p.distance_to(near_pt) < 1.0:\n+\t\treturn far_pt\n+\treturn near_pt if inp else _around(p, near_pt, R)\n+\n+\n+## Outside the ring: toward t, or - the line through the camp - a step round the wall the short way.\n+static func _around(p: Vector2, t: Vector2, R: float) -> Vector2:\n+\tvar ab := t - p\n+\tvar k := clampf(-p.dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)\n+\tif (p + ab * k).length() >= R + 1.0:\n+\t\treturn t\n+\tvar rr := R + GATE_IN + 2.0\n+\tvar rp := p.length()\n+\tif rp < rr - 0.5:\n+\t\treturn p.normalized() * rr   # (off the stakes first)\n+\tvar a := p.angle()\n+\tvar d := angle_difference(a, t.angle())\n+\t# (then round, steps short enough that each chord keeps 2 m off the stakes: never pressed on them)\n+\treturn Vector2.from_angle(a + signf(d) * minf(absf(d), 2.0 * acos(clampf((R + 2.0) / rp, -1.0, 1.0)))) * rp\n+\n+\n+## A patrol's next point (world; INF: no camp to walk round): PATROL_PTS round its camp PATROL_OUT outside the wall, each\n+## patrol its own way round (meta \"patrol\": its number) - out through a gate, round, in again when called home.\n+static func patrol_goal(n: Node3D) -> Vector3:\n+\tvar key := str(n.get_meta(\"camp\", \"\"))\n+\tfor cn in _camp_nodes(n.get_tree()):\n+\t\tif not is_instance_valid(cn) or str(cn.get_meta(\"camp_key\", \"\")) != key or cn.get_parent() != n.get(\"planet\"):\n+\t\t\tcontinue\n+\t\tvar lay: Dictionary = cn.get_meta(\"layout\", {})\n+\t\tif not lay.has(\"ring\"):\n+\t\t\treturn Vector3.INF\n+\t\tvar cen := Vector2(float(lay[\"centre\"].x), float(lay[\"centre\"].z))\n+\t\tvar i := int(n.get_meta(\"patrol_i\", -1))\n+\t\tvar way := 1 if int(n.get_meta(\"patrol\", 0)) % 2 == 0 else -1\n+\t\tvar rr := float(lay[\"ring\"]) + PATROL_OUT\n+\t\tvar lp := (cn as Node3D).to_local(n.global_position)\n+\t\tif i < 0:   # (the point nearest first)\n+\t\t\ti = posmod(roundi((Vector2(lp.x, lp.z) - cen).angle() / TAU * PATROL_PTS) + way, PATROL_PTS)\n+\t\tvar a := TAU * float(i) / PATROL_PTS\n+\t\tvar pt := cen + Vector2.from_angle(a) * rr\n+\t\tif Vector2(lp.x, lp.z).distance_to(pt) < 3.0:\n+\t\t\ti = posmod(i + way, PATROL_PTS)\n+\t\t\ta = TAU * float(i) / PATROL_PTS\n+\t\t\tpt = cen + Vector2.from_angle(a) * rr\n+\t\tn.set_meta(\"patrol_i\", i)\n+\t\tvar pl = n.get(\"planet\")\n+\t\tvar w := (cn as Node3D).to_global(Vector3(pt.x, 0.0, pt.y))\n+\t\tif pl is CosmosPlanet:   # (on the ground there)\n+\t\t\tvar dd := ((w - pl.global_position) as Vector3).normalized()\n+\t\t\tw = pl.global_position + dd * (pl.radius + maxf(pl.shape.height(pl.dir_local(dd)), 0.0))\n+\t\treturn w\n+\treturn Vector3.INF\n \n \n const WALL_TOP := 2.9   # m: the palisade's stakes' height (a shot over it flies on)",
+      "added": 171,
+      "removed": 2,
+      "title": "func _push_body",
+      "note": "+171 -2 lines."
+     },
+     {
+      "diff": "@@ -815,7 +983,7 @@ static func _plan_made\n \n const PADS := 2                  # landing pads inside a camp for its visitors\n const PAD_MAX_R := 95.0         # m: a camp with its pads at most this big (else fewer pads; none - the visitors land outside)\n-const PLAN_V := \"pads3\"          # (the layouts' version: a camp laid out before is laid out again)\n+const PLAN_V := \"gates5\"         # (the layouts' version: a camp laid out before is laid out again)\n \n \n ## A free pad inside the camp for a visitor of half length `half` (camp-local {pos, yaw, h, pad}); {} none free / too small.",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _plan_made",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1220,6 +1388,7 @@ func _unload_storm\n \tc.world.add_child(npc)\n \tc.npcs.append(npc)\n \tnpc.disembark(s)\n+\t_maybe_claim(npc, key, n)   # (an unclaimed ship of the camp's standing: he takes it and flies it off)\n \tleft -= 1\n \ts.set_meta(\"storm_troops\", left)\n \tif left <= 0:",
+      "added": 1,
+      "removed": 0,
+      "title": "func _unload_storm",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1228,7 +1397,7 @@ func _unload_storm\n \n \n ## The camp's last men panic (each second): a camp in a fight (its fight_t within PANIC_FIGHT s) down to PANIC_LEFT or\n-## fewer of its pirates, with a ship of its own landed, runs for it - each up its ramp (CosmosNpc.board_pirate: band_board,\n+## fewer of its pirates (a quarter of its size, a big camp), with a ship of its own landed, runs for it - each up its ramp (CosmosNpc.board_pirate: band_board,\n ## roam) and aboard (gone: People's \"away\", their ids kept for the way back); all aboard or PANIC_T s up, it lifts off and\n ## goes - and comes back STORM_AFTER on with the counterattack (_storm_tick), the ones who fled first down the ramps.\n ## State: st \"panic\"[key] = {ship, t, men: [npc], pids: [], back}.",
+      "added": 1,
+      "removed": 1,
+      "title": "func _unload_storm",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1260,7 +1429,7 @@ func _panic_tick\n \t\t\tif is_instance_valid(x) and not x.dead and x.planet == pl and str(x.get_meta(\"camp\", \"\")) == key and x.role == \"pirate\" \\\n \t\t\t\t\tand x.ride == null and x.get(\"_off\") == 0:\n \t\t\t\tmen.append(x)\n-\t\tif men.is_empty() or men.size() > PANIC_LEFT:\n+\t\tif men.is_empty() or men.size() > maxi(PANIC_LEFT, int(rec.get(\"size\", 0)) / 4):   # (a few left: two, or a quarter of a big camp)\n \t\t\tcontinue\n \t\tvar ship: Node3D = null\n \t\tvar bd := INF",
+      "added": 1,
+      "removed": 1,
+      "title": "func _panic_tick",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1524,17 +1693,29 @@ func camp_tick\n \t\t\t_send_ship(pl, key, coming)\n \t\telse:\n \t\t\t_visit_tick(pl, key, rec)\n+\tvar pat := PATROLS if ids.size() >= GUARDS + PATROLS + 2 else 0   # (a round only where a band of two still goes raiding)\n \tfor k in ids.size():   # (one a tick: a model each, not all in one frame)\n \t\tvar pid: String = ids[k]\n \t\tif People.persons[pid].has(\"arriving\"):\n \t\t\tcontinue   # (on their way by ship: they come down its ramp when it lands)\n \t\tvar have = st[\"npc\"].get(pid)\n+\t\tif is_instance_valid(have) and str(have.get_meta(\"band\", \"x\")) == \"\" and not have.has_meta(\"garrison\") and not have.has_meta(\"patrol\"):\n+\t\t\tif k < GUARDS:   # (one turned out before the garrison and the round were: given his part)\n+\t\t\t\thave.set_meta(\"garrison\", true)\n+\t\t\telif k < GUARDS + pat:\n+\t\t\t\thave.set_meta(\"patrol\", k - GUARDS)\n \t\tif bool(People.persons[pid].get(\"away\", false)) and Galaxy.time > float(People.persons[pid].get(\"away_until\", 0.0)):\n-\t\t\tPeople.persons[pid][\"away\"] = false   # (their ship never came back to this camp's ground: home again)\n+\t\t\tPeople.persons[pid][\"away\"] = false   # (their ship never came back to this camp's ground: home again - by ship, down\n+\t\t\tPeople.persons[pid][\"arriving\"] = true   # its ramp like any recruit (_send_ship), never out of thin air)\n+\t\t\tcontinue\n \t\tif is_instance_valid(have) or bool(People.persons[pid].get(\"away\", false)):\n \t\t\tcontinue\n-\t\tvar band := \"\" if k < GUARDS else \"%s#%d\" % [key, (k - GUARDS) / BAND_MAX]\n-\t\t_spawn(pl, cp, pid, key, band, k, arr if pid in arr.get(\"pids\", []) and arr.has(\"foot\") else {})\n+\t\tvar band := \"\" if k < GUARDS + pat else \"%s#%d\" % [key, (k - GUARDS - pat) / BAND_MAX]\n+\t\tvar via: Dictionary = arr if pid in arr.get(\"pids\", []) and arr.has(\"foot\") else {}\n+\t\tvar k0: int = c.npcs.size()\n+\t\t_spawn(pl, cp, pid, key, band, k, via)\n+\t\tif not via.is_empty() and c.npcs.size() > k0:   # (a recruit down the ramp: an unclaimed ship of the camp's - his to fly off)\n+\t\t\t_maybe_claim(c.npcs[c.npcs.size() - 1], key, camp[1])\n \t\treturn\n \n ",
+      "added": 15,
+      "removed": 3,
+      "title": "func camp_tick",
+      "note": "+15 -3 lines."
+     },
+     {
+      "diff": "@@ -1564,6 +1745,10 @@ func _spawn\n \tnpc.set_meta(\"band_goal\", cp)\n \tnpc.set_meta(\"band_target\", null)\n \tnpc.set_meta(\"band_lead\", false)\n+\tif band == \"\" and k < GUARDS:\n+\t\tnpc.set_meta(\"garrison\", true)   # (the camp's own guard: never drawn off it - route holds them inside the palisade)\n+\telif band == \"\" and k < GUARDS + PATROLS:\n+\t\tnpc.set_meta(\"patrol\", k - GUARDS)   # (out round the camp - patrol_goal)\n \tc.world.add_child(npc)\n \tvar u := cp.normalized()\n \tvar off := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, k * 2.1) * (6.0 + float(k % 3) * 3.0)",
+      "added": 4,
+      "removed": 0,
+      "title": "func _spawn",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -1702,9 +1887,131 @@ func _fight_watch\n \tfor pid in _st()[\"npc\"]:\n \t\tvar n = _st()[\"npc\"][pid]\n \t\tif is_instance_valid(n) and str(n.get_meta(\"camp\", \"\")) == key and n.has_meta(\"tac\") \\\n-\t\t\t\tand str((n.get_meta(\"tac\") as Dictionary).get(\"mode\", \"idle\")) in [\"cover\", \"ring\", \"ambush\", \"melee\", \"retreat\", \"room\"]:\n+\t\t\t\tand str((n.get_meta(\"tac\") as Dictionary).get(\"mode\", \"idle\")) in [\"cover\", \"ring\", \"ambush\", \"melee\", \"retreat\", \"room\", \"press\"]:\n \t\t\tload(PE).fighting(key)\n \t\t\treturn\n+\n+\n+# --- Claims: the reinforcements take the ships nobody owns ------------------------------------------\n+\n+## (The user's, 2026-12-17: \"when reinforcement arrive some npc if they find abandoned spaceships they collect them and leave\n+## with them, so that no spaceships remains unclaimed\".) A camp still manned keeps a ship for each living lord and captain\n+## (their \"pship\", PirateEmpire.ships_of); one standing whose owner is dead is unclaimed. Each reinforcement coming down a\n+## ramp (a storm's troops, recruits) takes one, if there is one nobody's gone for yet: he walks to it and up its ramp\n+## (CosmosNpc.board_pirate - band_board, roam: never vanishing), and it lifts and flies off with him (its slot \"claimed\":\n+## never landed again); he's away from the camp a while, then home by ship like anyone. Shot down on the way, or not\n+## there in CLAIM_WAIT s: the ship's free for the next. Never flown off with you aboard. State: st \"claims\" [{man, ship, key}].\n+const CLAIM_WAIT := 120.0      # s to get aboard\n+const CLAIM_AWAY := 600.0      # s he's away with it before he's back (by ship)\n+\n+\n+## The camp `n`'s (key `key`) standing ships nobody living owns, nobody's gone for.\n+func _unclaimed_ships(key: String, n) -> Array:\n+\tvar out: Array = []\n+\tif n == null or not is_instance_valid(n) or load(PE).abandoned(key):\n+\t\treturn out   # (an abandoned camp's: the salvagers')\n+\tvar owned := {}\n+\tfor id in load(PE).members(key):\n+\t\tvar p: Dictionary = People.persons[id]\n+\t\tif str(p.get(\"rank\", \"\")) != \"raider\" and str(p.get(\"pship\", \"\")) != \"\" and bool(p.get(\"alive\", true)):\n+\t\t\towned[str(p[\"pship\"])] = int(owned.get(str(p[\"pship\"]), 0)) + 1\n+\tvar designs: Array = n.get_meta(\"designs\", [])\n+\tvar fleeing := {}\n+\tfor e in (_st().get(\"panic\", {}) as Dictionary).values():\n+\t\tif is_instance_valid(e.get(\"ship\")):\n+\t\t\tfleeing[e[\"ship\"]] = true\n+\tfor sh in _abandoned_ships(n):\n+\t\tif fleeing.has(sh) or sh.has_meta(\"claim_by\"):\n+\t\t\tcontinue\n+\t\tvar slot := int(sh.get_meta(\"slot\"))\n+\t\tvar d := str(designs[slot]) if slot >= 0 and slot < designs.size() else \"\"\n+\t\tif int(owned.get(d, 0)) > 0:\n+\t\t\towned[d] = int(owned[d]) - 1   # (its owner alive: his)\n+\t\telse:\n+\t\t\tout.append(sh)\n+\treturn out\n+\n+\n+## A reinforcement `man` just down a ramp at camp `key`: the nearest unclaimed ship his to take, if any.\n+func _maybe_claim(man: Node3D, key: String, n) -> void:\n+\tif not is_instance_valid(man) or man.get_meta(\"garrison\", false):\n+\t\treturn\n+\tvar left := _unclaimed_ships(key, n)\n+\tif left.is_empty():\n+\t\treturn\n+\tvar target: Node3D = left[0]\n+\tfor x in left:\n+\t\tif (x as Node3D).global_position.distance_to(man.global_position) < target.global_position.distance_to(man.global_position):\n+\t\t\ttarget = x\n+\tvar pl: Node3D = (n as Node3D).get_parent()\n+\tman.set_meta(\"band\", \"\")\n+\tman.set_meta(\"band_lead\", false)\n+\tman.set_meta(\"band_mode\", \"roam\")\n+\tman.set_meta(\"band_goal\", _foot_of(pl, target))\n+\tman.set_meta(\"band_board\", target)\n+\tman.set_meta(\"band_target\", null)\n+\tman.set_meta(\"claimer\", true)\n+\ttarget.set_meta(\"claim_by\", man)\n+\t(_st().get_or_add(\"claims\", []) as Array).append({\"man\": man, \"ship\": target, \"key\": key, \"t\": Galaxy.time})\n+\n+\n+## (Each second) The claims under way: aboard - it flies off; failed - the ship free again.\n+func _claims_tick() -> void:\n+\tvar list: Array = _st().get(\"claims\", [])\n+\tif list.is_empty():\n+\t\treturn\n+\tvar now := Galaxy.time\n+\tvar keep: Array = []\n+\tfor e: Dictionary in list:\n+\t\tvar man = e[\"man\"]\n+\t\tvar sh = e[\"ship\"]\n+\t\tif sh == null or not is_instance_valid(sh):\n+\t\t\tcontinue\n+\t\tvar gone_man: bool = man == null or not is_instance_valid(man) or man.dead\n+\t\tif gone_man or (now - float(e[\"t\"]) > CLAIM_WAIT and not bool(man.get_meta(\"boarded\", false))):\n+\t\t\tsh.remove_meta(\"claim_by\")\n+\t\t\tif not gone_man:\n+\t\t\t\tman.remove_meta(\"band_board\")\n+\t\t\t\tman.remove_meta(\"claimer\")\n+\t\t\t\tman.set_meta(\"band_mode\", \"camp\")\n+\t\t\tcontinue\n+\t\tvar w0 = _cosmos().get(\"walker\")\n+\t\tvar you_in: bool = w0 != null and is_instance_valid(w0) and w0.get(\"deck\") != null \\\n+\t\t\t\tand (w0 as Node3D).global_position.distance_to((sh as Node3D).global_position) < float(sh.get(\"reach\")) + 5.0\n+\t\tif bool(man.get_meta(\"boarded\", false)):\n+\t\t\tif you_in:\n+\t\t\t\tkeep.append(e)   # (you aboard it: it waits - never flown off with you in it)\n+\t\t\t\tcontinue\n+\t\t\tvar pid := str(man.get_meta(\"person\", \"\"))\n+\t\t\tvar p: Dictionary = People.person(pid)\n+\t\t\tif not p.is_empty():\n+\t\t\t\tp[\"away\"] = true   # (off with the ship: back a while later, by ship - camp_tick)\n+\t\t\t\tp[\"away_until\"] = now + CLAIM_AWAY\n+\t\t\tif pid != \"\":\n+\t\t\t\t_st()[\"npc\"].erase(pid)\n+\t\t\t_cosmos().npcs.erase(man)\n+\t\t\tman.queue_free()   # (up the ramp and in: aboard it)\n+\t\t\tsh.remove_meta(\"claim_by\")\n+\t\t\tsh.set_meta(\"claimed\", true)\n+\t\t\tsh.set_meta(\"alarm\", now)\n+\t\t\tvar tcs: Dictionary = sh.get_meta(\"cs\", {\"state\": \"down\", \"t\": 0.0})\n+\t\t\tsh.set_meta(\"cs\", tcs)\n+\t\t\ttcs[\"state\"] = \"up\"\n+\t\t\ttcs[\"t\"] = 0.0\n+\t\t\tvar rec: Dictionary = load(PE).camps().get(str(e[\"key\"]), {})\n+\t\t\tif not rec.is_empty():\n+\t\t\t\t(rec.get_or_add(\"claimed\", []) as Array).append(int(sh.get_meta(\"slot\")))\n+\t\t\tvar hud = _cosmos().get(\"hud\")\n+\t\t\tif hud and w0 and is_instance_valid(w0) and (w0 as Node3D).global_position.distance_to((sh as Node3D).global_position) < 600.0:\n+\t\t\t\thud.flash(\"A pirate takes an unclaimed ship and flies it off\", 3.0)\n+\t\t\telse:\n+\t\t\t\tGameLog.post(\"A pirate takes an unclaimed ship from the camp and flies it off\", \"warn\")\n+\t\t\tcontinue\n+\t\tif man.get(\"ride\") == null and str(man.get_meta(\"band_mode\", \"\")) != \"roam\":\n+\t\t\tman.set_meta(\"band_mode\", \"roam\")   # (shaken off it by a fight: back to the ship)\n+\t\t\tman.set_meta(\"band_board\", sh)\n+\t\tkeep.append(e)\n+\t_st()[\"claims\"] = keep\n \n \n # --- Salvage: an abandoned camp's ships claimed ---------------------------------------------------",
+      "added": 123,
+      "removed": 1,
+      "title": "func _fight_watch",
+      "note": "+123 -1 lines."
+     },
+     {
+      "diff": "@@ -1909,6 +2216,7 @@ func _process\n \t_mourn()\n \t_storm_tick()\n \t_panic_tick()\n+\t_claims_tick()\n \tfor bid in st[\"bands\"].keys():\n \t\t_band(bid, st[\"bands\"][bid], dt)\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 322,
+    "removed": 14
+   },
+   {
+    "path": "scripts/world/life/pirate_gate.gd",
+    "kind": "modified",
+    "explanation": "Changed: Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -46,8 +46,10 @@ func _who_near\n \tvar npcs = c.get(\"npcs\") if c else null\n \tif npcs is Array:\n \t\tvar cp := camp.global_position\n+\t\tvar lay: Dictionary = camp.get_meta(\"layout\", {})\n+\t\tvar reach := float(lay.get(\"radius\", 50.0)) + NEAR + 4.0   # (out to the gates of a big camp too - its wall 80 m and more out)\n \t\tfor p in npcs:\n-\t\t\tif p != null and is_instance_valid(p) and (p as Node3D).global_position.distance_squared_to(cp) < 3600.0:\n+\t\t\tif p != null and is_instance_valid(p) and (p as Node3D).global_position.distance_squared_to(cp) < reach * reach:\n \t\t\t\twho.append(camp.to_local((p as Node3D).global_position))\n \tfor g: Dictionary in gates:\n \t\tvar gc: Vector3 = g[\"c\"]",
+      "added": 3,
+      "removed": 1,
+      "title": "func _who_near",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/player/cosmos_cam.gd",
+    "kind": "modified",
+    "explanation": "Changed: Scope sights from the view behind as well.",
+    "hunks": [
+     {
+      "diff": "@@ -321,15 +321,24 @@ func _follow_walker\n \t# Where it looks comes from the pitch itself (the sky too, when the ground\n \t# holds the camera up behind you); it sits back along that line, over the shoulder.\n \tvar look := (h * cos(_pitch) - u * sin(_pitch)).normalized()\n-\tif first_person(true):\n+\t# A scoped gun aimed in the view from behind: the scope's picture fades in over it and, once it's mostly dark, the eye\n+\t# goes to the scope - the same sights as first person (the user: \"scope sights work regardless of ... camera view\")\n+\tvar SV: GDScript = load(\"res://scripts/world/player/scope_view.gd\")\n+\tvar ads0 := smoothstep(0.0, 1.0, float(walker.get_meta(\"ads_k\", 0.0)))\n+\tvar sk0: float = smoothstep(SV.IN_FROM, 1.0, ads0) if ads0 > SV.IN_FROM and SV.zoom_of(walker) > 1.0 else 0.0\n+\tif first_person(true) or sk0 > 0.5:\n \t\t_follow_eyes(delta, u, h, look)\n \t\treturn\n \tif has_meta(\"fp_off\"):\n \t\tremove_meta(\"fp_off\")\n \t\t_show_head(true)\n-\tvar sv := get_node_or_null(\"ScopeView\") as CanvasLayer\n-\tif sv and sv.visible:\n-\t\tsv.visible = false   # (out of your eyes: no scope's picture)\n+\tvar scoped_tp := -1.0\n+\tif sk0 > 0.0:\n+\t\tscoped_tp = SV.step(self, walker, ads0, 50.0)   # (fading in: the lens over the view from behind)\n+\telse:\n+\t\tvar sv := get_node_or_null(\"ScopeView\") as CanvasLayer\n+\t\tif sv and sv.visible:\n+\t\t\tsv.visible = false   # (not aiming a scope: no scope's picture)\n \tnear = 0.25\n \tvar fz := lerpf(float(get_meta(\"foot_zoom_s\", foot_zoom)), foot_zoom, 1.0 - exp(-delta * 9.0))   # (the wheel's steps glided through)\n \tset_meta(\"foot_zoom_s\", fz)",
+      "added": 13,
+      "removed": 4,
+      "title": "func _follow_walker",
+      "note": "+13 -4 lines."
+     },
+     {
+      "diff": "@@ -350,7 +359,7 @@ func _follow_walker\n \t\tpos = pivot + (pos - pivot) * (eased / r)\n \tglobal_position = pos\n \tlook_at(pos + look * 10.0 + right * 0.05, u if absf(look.dot(u)) < 0.98 else h)\n-\t_fov = lerpf(_fov, 68.0 - 18.0 * ads, 1.0 - exp(-delta * (3.0 + 6.0 * ads)))\n+\t_fov = lerpf(_fov, scoped_tp if scoped_tp > 0.0 else 68.0 - 18.0 * ads, 1.0 - exp(-delta * (3.0 + 6.0 * ads)))\n \tfov = _fov\n \t_q = global_basis.get_rotation_quaternion()\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _follow_walker",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 5
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_life.gd",
+    "kind": "modified",
+    "explanation": "Changed: Bullets that fly like real ones.",
+    "hunks": [
+     {
+      "diff": "@@ -176,7 +176,7 @@ func aim\n \n \n ## The walker's gun: a bolt from the muzzle at what the sights are on - its weapon's (the loadout's: Gear), its\n-## damage and reach scaled from the rifle's (BOLT_DAMAGE, LIFE), its mods' too; a gun of its own (a pistol, the\n+## damage scaled from the rifle's (BOLT_DAMAGE), flown as a bullet (its muzzle speed, drag and range - CosmosBolt.ballistic), its mods' too; a gun of its own (a pistol, the\n ## marksman rifle) in its own colour.\n func walker_fire(w: CosmosWalker) -> void:\n \tvar a := aim()",
+      "added": 1,
+      "removed": 1,
+      "title": "func aim",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -185,7 +185,10 @@ func walker_fire\n \tvar fx: Dictionary = w.get_meta(\"equip_fx\", {})\n \tvar dmg := CosmosWalker.BOLT_DAMAGE * float(st[\"damage\"]) / CosmosWalker.RIFLE_DAMAGE * (1.0 + float(fx.get(\"damage_mult\", 0.0)))\n \tvar b := CosmosBolt.fire(self, muzzle, (a[1] as Vector3) - muzzle, \"player\", dmg)\n-\tb.life = CosmosBolt.LIFE * float(st[\"range\"]) / 700.0 * (1.0 + float(fx.get(\"range_mult\", 0.0)))\n+\tvar gun: Array = CosmosBolt.GUN[\"pistol\" if str(st.get(\"class\", \"rifle\")) == \"pistol\" else \"rifle\"]   # (a gun with no numbers of its own: its class's)\n+\tb.ballistic((a[1] as Vector3) - muzzle, float(st.get(\"muzzle\", gun[0])) if float(st.get(\"muzzle\", 0.0)) > 0.0 else gun[0],\n+\t\tfloat(st.get(\"drag\", gun[1])) if float(st.get(\"drag\", 0.0)) > 0.0 else gun[1],\n+\t\tfloat(st[\"range\"]) * (1.0 + float(fx.get(\"range_mult\", 0.0))))   # (a bullet's flight: its muzzle speed, the air's drag, carried its range)\n \tif w._rifle_hidden():\n \t\tb.tint = st[\"color\"]\n ",
+      "added": 4,
+      "removed": 1,
+      "title": "func walker_fire",
+      "note": "+4 -1 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos_bolt.gd",
+    "kind": "modified",
+    "explanation": "Changed: Bullets that fly like real ones; Enemies that hear, search and see you.",
+    "hunks": [
+     {
+      "diff": "@@ -1,11 +1,22 @@ \n class_name CosmosBolt\n extends Node3D\n-## A rifle bolt on a planet in the 3D game: a streak of light flying straight,\n-## hitting the first creature, pirate or walker (whoever it's aimed at: `side`\n-## \"player\" hits animals and pirates, \"enemy\" hits you) in its way, or the\n-## ground. Checked as a segment each frame - no tunnelling at 150 m/s.\n+## A rifle bolt on a planet in the 3D game: a tracer's glow, hitting the first\n+## creature, pirate or walker (whoever it's aimed at: `side` \"player\" hits animals\n+## and pirates, \"enemy\" hits you) in its way, or the ground. Checked as a segment\n+## each frame - no tunnelling at any speed.\n+## On a planet a shot flies as a real bullet does (the user's, 2026-12-17: \"make bullet in game to have realistic numbers\n+## and mechanics\"): it leaves the barrel at its gun's muzzle speed (a rifle ~900 m/s, a pistol ~370 - Gear's \"muzzle\"),\n+## the air slows it (quadratic drag: its speed after x m is muzzle * e^(-drag * x)), the world's gravity pulls it down\n+## (towards the planet's centre - a long shot drops: aim high), and it hits with the energy it has left (damage times\n+## (speed / muzzle)^2, never under a fifth). It flies till it's carried its gun's range, slowed under SLOWEST, or BALLISTIC_LIFE.\n+## In space and the monsters' orbs: straight, as before. (Its state in metas - live bolts hot-reload.)\n \n-const SPEED := 150.0\n+const SPEED := 150.0              # (no longer a planet's shot's: those are ballistic - GUN, Gear's \"muzzle\")\n+const GUN := {\"rifle\": [880.0, 0.0011, 900.0], \"pistol\": [370.0, 0.0022, 420.0], \"bow\": [95.0, 0.0012, 260.0]}   # muzzle m/s, drag 1/m, range m - the people's guns (a bow: an arrow's)\n+const BALLISTIC_LIFE := 6.0       # s at most\n+const SLOWEST := 90.0             # m/s: slower than this it's spent - dropped (or under SPENT of its muzzle speed: an arrow)\n+const SPENT := 0.3\n+const LEAST_HIT := 0.2            # a spent shot's damage never under this share\n const LIFE := 1.4\n const SPACE_SPEED := 900.0       # (ships' lasers in space)\n const PULSE_SPEED := 2600.0      # (yours: fast, on top of your ship's own speed - easy to land on a raider)",
+      "added": 16,
+      "removed": 5,
+      "title": "Lines 1,22",
+      "note": "+16 -5 lines."
+     },
+     {
+      "diff": "@@ -44,6 +55,9 @@ static func fire\n \tif speed > 0.0:\n \t\tb.orb = true\n \t\tb.tint = col\n+\telif not in_space and who != \"station\" and who != \"invader\":   # (on a planet: a bullet's flight - a rifle's, unless told)\n+\t\tvar g: Array = GUN[\"rifle\"]\n+\t\tb.ballistic(dir, g[0], g[1], g[2])\n \tc.world.add_child(b)\n \tb.global_position = from\n \tvar w = c.get(\"walker\")",
+      "added": 3,
+      "removed": 0,
+      "title": "static func fire",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -85,12 +99,69 @@ func _ready\n \tlook_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.95 else Vector3.RIGHT)\n \n \n+## A bullet's flight (on a planet): `muzzle` m/s along `dir`, `drag` per metre, carried at most `reach` m. Called by fire()\n+## (a rifle's); again by a gun of its own (the walker's: Gear's numbers; an NPC's pistol: gun()). Its state one Dictionary\n+## (meta \"ball\", changed in place each frame - one lookup, nothing written back: cheap however many fly).\n+func ballistic(dir: Vector3, muzzle: float, drag: float, reach: float) -> void:\n+\tvelocity = dir.normalized() * muzzle\n+\tvar pl = get_meta(\"ball\")[\"pl\"] if has_meta(\"ball\") else null\n+\tset_meta(\"ball\", {\"v0\": muzzle, \"k\": drag, \"reach\": reach, \"dmg0\": damage, \"gone\": 0.0,\n+\t\t\"slow\": minf(SLOWEST, muzzle * SPENT), \"pl\": pl})\n+\n+\n+## An NPC's gun by its class (\"rifle\", \"pistol\", \"bow\"): its muzzle speed, drag and range.\n+func gun(kind: String) -> CosmosBolt:\n+\tif has_meta(\"ball\"):\n+\t\tvar g: Array = GUN.get(kind, GUN[\"rifle\"])\n+\t\tballistic(velocity, g[0], g[1], g[2])\n+\treturn self\n+\n+\n+## Not a bullet: a spell's fire (a demon's) - straight and slow, at SPEED, as before.\n+func spell() -> CosmosBolt:\n+\tif has_meta(\"ball\"):\n+\t\tremove_meta(\"ball\")\n+\tvelocity = velocity.normalized() * SPEED\n+\treturn self\n+\n+\n+## This frame's flight of a bullet: drag and gravity on its velocity, the segment it covers (from where it is), its\n+## damage what its speed has left; Vector3.INF when it's spent (carried its range, too slow). A few multiplies: no\n+## lookups but its own Dictionary, the world found once.\n+func _fly(a: Vector3, delta: float) -> Vector3:\n+\tvar st: Dictionary = get_meta(\"ball\")\n+\tvar v0 := velocity\n+\tvar s := v0.length()\n+\tvar v := v0 / (1.0 + float(st[\"k\"]) * s * delta)   # (quadratic drag, stepped implicitly: never turns it round)\n+\tvar pl = st[\"pl\"]\n+\tif pl == null:   # (its world: once)\n+\t\tpl = cosmos.planet_below(a, 200.0) if cosmos != null and cosmos.has_method(\"planet_below\") else null\n+\t\tst[\"pl\"] = pl if pl != null else false\n+\tif pl is Node3D and is_instance_valid(pl):\n+\t\tv += (pl.global_position - a).normalized() * (CosmosWalker.GRAVITY * delta)   # (the world's pull: the shot drops)\n+\tvelocity = v\n+\tvar b := a + (v0 + v) * (0.5 * delta)\n+\tvar gone: float = float(st[\"gone\"]) + a.distance_to(b)\n+\tst[\"gone\"] = gone\n+\tvar sv := v.length()\n+\tvar r := sv / float(st[\"v0\"])\n+\tdamage = float(st[\"dmg0\"]) * maxf(r * r, LEAST_HIT)   # (the energy left)\n+\tif gone > float(st[\"reach\"]) or sv < float(st[\"slow\"]):\n+\t\treturn Vector3.INF\n+\treturn b\n+\n+\n func _process(delta: float) -> void:\n \tdelta = minf(delta, 0.05)\n \t_t += delta\n \tvar a := global_position\n \tvar b := a + velocity * delta\n-\tif _t > (12.0 if orb else (life if life > 0.0 else (SPACE_LIFE if space else LIFE))):\n+\tif has_meta(\"ball\"):   # (a bullet: drag, gravity, its range)\n+\t\tb = _fly(a, delta)\n+\t\tif b == Vector3.INF or _t > BALLISTIC_LIFE:\n+\t\t\tqueue_free()\n+\t\t\treturn\n+\telif _t > (12.0 if orb else (life if life > 0.0 else (SPACE_LIFE if space else LIFE))):\n \t\tqueue_free()\n \t\treturn\n \tif step(a, b):",
+      "added": 58,
+      "removed": 1,
+      "title": "func _ready",
+      "note": "+58 -1 lines."
+     },
+     {
+      "diff": "@@ -116,6 +187,10 @@ func _impact\n \t\tfx = Fx.spawn(\"bolt_hit_ground\", cosmos.world, at, 1.0, Fx.basis_up((up + back).normalized()))\n \tif fx:\n \t\tfx.set_tint(col.lerp(Color.WHITE, 0.3))\n+\tif side == \"player\" and not space and cosmos.get(\"walker\") != null:   # (heard where it struck: npc_awareness - [planet id, planet-local, msec])\n+\t\tvar pw = cosmos.walker.get(\"planet\") if is_instance_valid(cosmos.walker) else null\n+\t\tif pw is Node3D:\n+\t\t\tcosmos.set_meta(\"bolt_struck\", [pw.get_instance_id(), (pw as Node3D).to_local(at), Time.get_ticks_msec()])\n \n \n ## The segment a -> b this frame: true if it hit something (and dealt it).",
+      "added": 4,
+      "removed": 0,
+      "title": "func _impact",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -123,7 +198,15 @@ func step\n \tif cosmos == null:\n \t\treturn false\n \tvar targets: Array = []\n-\tif side == \"player\":\n+\tvar shared := not space and (side == \"player\" or side == \"enemy\")   # (a world's shots: their targets gathered once a frame, for all of them)\n+\tvar key := \"bolt_targets_\" + side\n+\tif shared:\n+\t\tvar got = cosmos.get_meta(key) if cosmos.has_meta(key) else null\n+\t\tif got is Array and int(got[0]) == Engine.get_process_frames():\n+\t\t\ttargets = got[1]\n+\tif not targets.is_empty():\n+\t\tpass\n+\telif side == \"player\":\n \t\tif space:\n \t\t\ttargets.append_array(cosmos.npc_ships)\n \t\t\tfor m in cosmos.monsters:   # (along their bodies)",
+      "added": 9,
+      "removed": 1,
+      "title": "func step",
+      "note": "+9 -1 lines."
+     },
+     {
+      "diff": "@@ -150,8 +233,10 @@ func step\n \t\ttargets.append(cosmos.ship)\n \telif cosmos.walker:\n \t\ttargets.append(cosmos.walker)\n-\tif side == \"player\":   # (what else your shots can hit - group \"bolt_foe\": the giant squid, the wrecks' sharks)\n+\tif side == \"player\" and not (shared and cosmos.has_meta(key) and int(cosmos.get_meta(key)[0]) == Engine.get_process_frames()):   # (what else your shots can hit - group \"bolt_foe\": the giant squid, the wrecks' sharks)\n \t\ttargets.append_array(cosmos.get_tree().get_nodes_in_group(\"bolt_foe\"))\n+\tif shared:\n+\t\tcosmos.set_meta(key, [Engine.get_process_frames(), targets])\n \tvar seg := b - a\n \tvar L := seg.length()\n \tvar dir := seg / maxf(L, 0.0001)",
+      "added": 3,
+      "removed": 1,
+      "title": "func step",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 93,
+    "removed": 8
+   },
+   {
+    "path": "shaders/world/aware_overlay.gdshader",
+    "kind": "new",
+    "explanation": "New: Enemies that hear, search and see you.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,16 @@ \n+// An enemy's awareness shown (npc_awareness.gd): an overlay over its body's own surfaces (material_overlay) - a glow\n+// strongest at its outline (the rim, where the surface turns away from you) with a faint fill, pulsing slowly, faded out\n+// by aw_k (1 -> 0 over the flash, a Tween's). Added over the scene, unshaded: one shared material a colour.\n+shader_type spatial;\n+render_mode unshaded, blend_add, depth_draw_never, cull_back, fog_disabled, shadows_disabled;\n+\n+uniform vec4 tint : source_color = vec4(1.0, 0.8, 0.1, 1.0);\n+uniform float pulse_hz = 1.1;      // slow blinks a second\n+instance uniform float aw_k = 0.0;\n+\n+void fragment() {\n+\tfloat rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);\n+\trim = rim * rim * rim;\n+\tfloat pulse = 0.55 + 0.45 * sin(TIME * 6.2831853 * pulse_hz);\n+\tALBEDO = tint.rgb * (rim * 2.2 + 0.12) * pulse * aw_k;\n+}",
+      "added": 16,
+      "removed": 0,
+      "title": "Lines 1,16",
+      "note": "+16 -0 lines."
+     }
+    ],
+    "added": 16,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_ballistics.gd",
+    "kind": "new",
+    "explanation": "New: Bullets that fly like real ones.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,81 @@ \n+extends TestCase\n+## Shots on a planet fly as real bullets (CosmosBolt.ballistic / _fly): the gun's muzzle speed, the air's drag, the\n+## world's gravity, damage from the energy left, carried their range. (No world loaded: the flight stepped by hand.)\n+\n+\n+func _bolt(muzzle: float, drag: float, reach: float, planet: Node3D = null) -> CosmosBolt:\n+\tvar b := CosmosBolt.new()\n+\tb.damage = 20.0\n+\tb.ballistic(Vector3(1, 0, 0), muzzle, drag, reach)\n+\tb.get_meta(\"ball\")[\"pl\"] = planet if planet != null else false\n+\treturn b\n+\n+\n+## Flies `b` from `at` till it's carried `dist` m (or is spent): [where, time taken, spent?].\n+func _fly_to(b: CosmosBolt, at: Vector3, dist: float, dt := 1.0 / 120.0) -> Array:\n+\tvar t := 0.0\n+\tvar start := at\n+\twhile start.distance_to(at) < dist and t < 10.0:\n+\t\tvar nx: Vector3 = b._fly(at, dt)\n+\t\tt += dt\n+\t\tif nx == Vector3.INF:\n+\t\t\treturn [at, t, true]\n+\t\tat = nx\n+\treturn [at, t, false]\n+\n+\n+func test_rifle_and_pistol_speeds() -> void:\n+\tvar rifle: Dictionary = Gear.FOOT[\"laser_rifle\"]\n+\tvar pistol: Dictionary = Gear.FOOT[\"bolt_pistol\"]\n+\tcheck(float(rifle[\"muzzle\"]) >= 700.0 and float(rifle[\"muzzle\"]) <= 1000.0, \"a rifle's muzzle speed is a real rifle's (%.0f m/s)\" % float(rifle[\"muzzle\"]))\n+\tcheck(float(pistol[\"muzzle\"]) >= 250.0 and float(pistol[\"muzzle\"]) <= 450.0, \"a pistol's is a real pistol's (%.0f m/s)\" % float(pistol[\"muzzle\"]))\n+\tcheck(float(Gear.FOOT[\"rail_rifle\"][\"muzzle\"]) > float(rifle[\"muzzle\"]), \"the railgun's slug the fastest\")\n+\tfor id in Gear.FOOT:\n+\t\tvar e: Dictionary = Gear.FOOT[id]\n+\t\tif e.get(\"slot\", \"\") == \"weapon\" and not bool(e.get(\"melee\", false)):\n+\t\t\tcheck(float(e.get(\"muzzle\", 0.0)) > 0.0 and float(e.get(\"drag\", 0.0)) > 0.0, \"%s: muzzle speed and drag\" % id)\n+\tcheck(Gear.weapon_stats(\"x\").has(\"muzzle\"), \"the walker's weapon stats carry them\")\n+\n+\n+func test_drag_slows_it_as_a_bullet() -> void:\n+\tvar b := _bolt(900.0, 0.0011, 2000.0)\n+\tvar r := _fly_to(b, Vector3.ZERO, 500.0)\n+\tvar want := 900.0 * exp(-0.0011 * 500.0)   # (quadratic drag: v(x) = v0 e^(-k x))\n+\tvar v := b.velocity.length()\n+\tcheck(absf(v - want) / want < 0.05, \"after 500 m it's slowed to %.0f m/s (a bullet's %.0f)\" % [v, want])\n+\tcheck(float(r[1]) > 500.0 / 900.0, \"and took longer than at its muzzle speed (%.2f s)\" % float(r[1]))\n+\tcheck(b.damage < 20.0 and absf(b.damage - 20.0 * pow(v / 900.0, 2.0)) < 0.5, \"hitting with the energy it has left (%.1f of 20)\" % b.damage)\n+\tb.free()\n+\n+\n+func test_gravity_drops_it() -> void:\n+\tvar pl := Node3D.new()\n+\ttree.root.add_child(pl)\n+\tpl.global_position = Vector3(0, -3000.0, 0)   # (a world below: its pull straight down)\n+\tvar b := _bolt(900.0, 0.0011, 2000.0, pl)\n+\tvar r := _fly_to(b, Vector3.ZERO, 300.0)\n+\tvar at: Vector3 = r[0]\n+\tvar t: float = r[1]\n+\tvar want := 0.5 * CosmosWalker.GRAVITY * t * t\n+\tcheck(at.y < -0.1 and absf(-at.y - want) / want < 0.15, \"at 300 m it has dropped %.2f m (gravity's %.2f)\" % [-at.y, want])\n+\tb.free()\n+\tpl.free()\n+\n+\n+func test_it_carries_its_range_then_is_gone() -> void:\n+\tvar b := _bolt(370.0, 0.0022, 400.0)\n+\tvar r := _fly_to(b, Vector3.ZERO, 5000.0)\n+\tcheck(bool(r[2]), \"spent\")\n+\tcheck(absf((r[0] as Vector3).length() - 400.0) < 10.0, \"after its range (%.0f m)\" % (r[0] as Vector3).length())\n+\tb.free()\n+\tvar arrow := _bolt(95.0, 0.0012, 5000.0)\n+\tvar ra := _fly_to(arrow, Vector3.ZERO, 50.0)\n+\tcheck(not bool(ra[2]), \"an arrow, slow from the start, still flies\")\n+\tarrow.free()\n+\n+\n+func test_spell_flies_straight() -> void:\n+\tvar b := _bolt(900.0, 0.0011, 2000.0)\n+\tb.spell()\n+\tcheck(not b.has_meta(\"ball\") and is_equal_approx(b.velocity.length(), CosmosBolt.SPEED), \"a demon's fire: straight, at its own slow speed\")\n+\tb.free()",
+      "added": 81,
+      "removed": 0,
+      "title": "Lines 1,81",
+      "note": "+81 -0 lines."
+     }
+    ],
+    "added": 81,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_camp_gates.gd",
+    "kind": "new",
+    "explanation": "New: Camp gates, the garrison and patrols; no one walks in another; each their own rhythm.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,64 @@ \n+extends TestCase\n+## The pirate camps' gates: a palisade with side gates as well as the main one, and the way in or out of a camp always\n+## through one (pirate_director.route / _route_2d) - never into the stakes. Also each person's own rhythm (npc_tactics.jitter).\n+\n+const PD := \"res://scripts/world/life/pirate_director.gd\"\n+const TACT := \"res://scripts/world/life/npc_tactics.gd\"\n+\n+\n+func test_layout_has_side_gates() -> void:\n+\tvar lay: Dictionary = load(\"res://scripts/sim/pirate_empire.gd\").layout(1234, 12, [14.0, 10.0])\n+\tcheck(lay.has(\"gates\") and (lay[\"gates\"] as Array).size() >= 2, \"gates besides the main one: %d\" % (lay.get(\"gates\", []) as Array).size())\n+\tcheck(lay.has(\"ring\") and float(lay[\"ring\"]) > 20.0, \"the wall's radius kept\")\n+\tvar cen := Vector2(lay[\"centre\"].x, lay[\"centre\"].z)\n+\tfor g: Vector3 in lay[\"gates\"]:   # (a gap in the posts at each gate)\n+\t\tvar gp := Vector2(g.x, g.z)\n+\t\tvar near := 99.0\n+\t\tfor p: Vector3 in lay[\"posts\"]:\n+\t\t\tnear = minf(near, Vector2(p.x, p.z).distance_to(gp))\n+\t\tcheck(near > 2.0, \"no post in the gate at %s (nearest %.1f m)\" % [gp - cen, near])\n+\n+\n+## Walks p toward q a step at a time on the routed way: it must get there, crossing the wall only at a gate.\n+func _walk(p: Vector2, q: Vector2, R: float, gang: Array) -> Array:\n+\tvar D: GDScript = load(PD)\n+\tvar bad := 0\n+\tfor i in 4000:\n+\t\tvar t: Vector2 = D._route_2d(p, q, R, gang)\n+\t\tvar d := t - p\n+\t\tif d.length() < 0.05 and t.is_equal_approx(q):\n+\t\t\tbreak\n+\t\tvar np := p + d.normalized() * minf(0.25, d.length())\n+\t\tif (p.length() < R) != (np.length() < R):   # (through the wall's line: a gate's there?)\n+\t\t\tvar ok := false\n+\t\t\tfor a in gang:\n+\t\t\t\tif absf(angle_difference(np.angle(), float(a))) * R < 2.6:   # (GATE_HALF 2.4 m either side; the gap's wider)\n+\t\t\t\t\tok = true\n+\t\t\tif not ok:\n+\t\t\t\tbad += 1\n+\t\tp = np\n+\treturn [p, bad]\n+\n+\n+func test_ways_go_through_gates() -> void:\n+\tvar R := 40.0\n+\tvar gang := [0.0, PI * 0.5, PI, -PI * 0.5]\n+\tvar cases := [[Vector2(10, 5), Vector2(-20, 70)], [Vector2(-30, -10), Vector2(60, 30)], [Vector2(70, 5), Vector2(-5, 3)],\n+\t\t[Vector2(55, 30), Vector2(-60, -25)], [Vector2(0, 0), Vector2(0.5, -90)]]\n+\tfor cs in cases:\n+\t\tvar r := _walk(cs[0], cs[1], R, gang)\n+\t\tcheck((r[0] as Vector2).distance_to(cs[1]) < 1.0, \"%s -> %s: got there (%s)\" % [cs[0], cs[1], r[0]])\n+\t\tcheck_eq(int(r[1]), 0, \"%s -> %s: never through the stakes\" % [cs[0], cs[1]])\n+\n+\n+func test_rhythm_per_person() -> void:\n+\tvar T: GDScript = load(TACT)\n+\tvar seen := {}\n+\tfor i in 12:\n+\t\tvar o := Node.new()\n+\t\tvar j := float(T.jitter(o))\n+\t\tcheck(j >= 0.92 and j <= 1.08, \"within 0.92..1.08: %.3f\" % j)\n+\t\tcheck_eq(T.jitter(o), j, \"the same for the same person\")\n+\t\tseen[snappedf(j, 0.01)] = true\n+\t\to.free()\n+\tcheck(seen.size() > 3, \"not all alike: %d values\" % seen.size())",
+      "added": 64,
+      "removed": 0,
+      "title": "Lines 1,64",
+      "note": "+64 -0 lines."
+     }
+    ],
+    "added": 64,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_npc_awareness.gd",
+    "kind": "new",
+    "explanation": "New: Enemies that hear, search and see you.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,48 @@ \n+extends TestCase\n+## Enemies' awareness (npc_awareness.gd): neutral -> alert (heard / lost you) -> attack (sees you) -> alert -> neutral,\n+## each change shown as an overlay that is taken off after its flash.\n+\n+const AW := \"res://scripts/world/life/npc_awareness.gd\"\n+\n+\n+func _npc() -> Node3D:\n+\tvar n := Node3D.new()\n+\tvar mi := MeshInstance3D.new()\n+\tmi.mesh = BoxMesh.new()\n+\tn.add_child(mi)\n+\ttree.root.add_child(n)\n+\treturn n\n+\n+\n+func test_states_and_their_overlays() -> void:\n+\tvar A: GDScript = load(AW)\n+\tvar n := _npc()\n+\tvar foe := Node3D.new()\n+\ttree.root.add_child(foe)\n+\tfoe.global_position = Vector3(20, 0, 0)\n+\tvar st := {}\n+\tvar gs := {}\n+\tcheck_eq(A.state(st), \"neutral\", \"neutral at first\")\n+\tA.think(n, st, foe, true, gs, 10.0, null, true)\n+\tcheck_eq(A.state(st), \"attack\", \"sees you: attack\")\n+\tvar mi: MeshInstance3D = n.get_child(0)\n+\tcheck(mi.material_overlay != null and is_equal_approx((mi.material_overlay as ShaderMaterial).get_shader_parameter(\"tint\").r, 1.0), \"shown: the red overlay on its body\")\n+\tgs[\"lk\"] = Vector3(18, 0, 0)\n+\tA.think(n, st, null, false, gs, 12.0, null, true)\n+\tcheck_eq(A.state(st), \"alert\", \"lost sight of you: alert\")\n+\tcheck((st[\"aw_spot\"] as Vector3).is_equal_approx(Vector3(18, 0, 0)), \"searching where you were last seen\")\n+\tvar g: Vector3 = A.search_goal(n, st, Vector3.UP, 12.0)\n+\tcheck(g.is_equal_approx(Vector3(18, 0, 0)), \"to the spot itself first\")\n+\tA.think(n, st, null, false, gs, 12.0 + A.ALERT_HOLD * 0.5, null, true)\n+\tcheck_eq(A.state(st), \"alert\", \"still alert a minute on\")\n+\tA.think(n, st, null, false, gs, 12.0 + A.ALERT_HOLD + 1.0, null, true)\n+\tcheck_eq(A.state(st), \"neutral\", \"back to neutral a couple of minutes on\")\n+\tvar t0 := Time.get_ticks_msec()\n+\twhile mi.material_overlay != null and Time.get_ticks_msec() - t0 < patience(6000):\n+\t\tawait tree.process_frame\n+\tcheck(mi.material_overlay == null, \"the overlay taken off after its flash: nothing drawn while it holds a state\")\n+\tvar st2 := {}\n+\tA.think(n, st2, foe, false, {}, 1.0, null, true)\n+\tcheck_eq(A.state(st2), \"alert\", \"shot at by one it can't see: alert, not attack\")\n+\tn.free()\n+\tfoe.free()",
+      "added": 48,
+      "removed": 0,
+      "title": "Lines 1,48",
+      "note": "+48 -0 lines."
+     }
+    ],
+    "added": 48,
+    "removed": 0
+   }
+  ]
+ }
+}

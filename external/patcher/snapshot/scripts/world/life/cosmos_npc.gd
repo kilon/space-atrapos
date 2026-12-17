@@ -573,6 +573,7 @@ func _citizen(delta: float) -> void:
 				var muzzle := global_position + up() * 1.35 + (town.global_basis * facing) * 0.7
 				var aim: Vector3 = _foe.global_position + (_foe.up() if _foe.has_method("up") else Vector3.UP) * 0.8 - muzzle
 				var b := CosmosBolt.fire(cosmos, muzzle, aim, "enemy" if _foe == me else "player", ((8.0 if _foe == me else 14.0) if weapon == "rifle" else 22.0) * float(kw.get("damage", 14.0)) / 14.0)
+				b.gun(weapon)   # (its gun's flight: a rifle's, a pistol's, an arrow's)
 				if weapon == "bow":
 					b.tint = Color(0.4, 0.95, 1.0)
 				elif kw.has("color"):
@@ -1443,6 +1444,7 @@ func _dungeon_fight(delta: float) -> void:
 				var aim: Vector3 = me.global_position + me.up() * 1.0 - muzzle
 				var b := CosmosBolt.fire(cosmos, muzzle, aim, "enemy", 12.0 * (2.0 if scale_k > 1.5 else 1.0) * dmg_k)
 				b.tint = Color(1.0, 0.45, 0.1)
+				b.spell()   # (fire, not a bullet)
 				_play("cross", true)
 			elif not busy:
 				_play("run")
@@ -1517,6 +1519,7 @@ func _cave_fight(delta: float) -> void:
 				var muzzle := global_position + u * 1.6 * scale_k + facing * 0.6 * scale_k
 				var b := CosmosBolt.fire(cosmos, muzzle, me.global_position + me.up() * 1.0 - muzzle, "enemy", 12.0 * (2.0 if scale_k > 1.5 else 1.0))
 				b.tint = Color(1.0, 0.45, 0.1)
+				b.spell()   # (fire, not a bullet)
 				_play("cross", true)
 			elif not busy:
 				_play("run")
@@ -1575,11 +1578,16 @@ func _play(clip: String, restart := false) -> void:
 	if _anim == null or not _anim.has_animation(clip):
 		return
 	if clip != _clip or restart:
-		_anim.play(clip, 0.3)   # (cross-faded a third of a second: no jump to the new pose)
+		var jt := TACT.jitter(self)   # (each their own rhythm: no two in step - npc_tactics.jitter)
+		_anim.play(clip, 0.3 * jt)   # (cross-faded about a third of a second: no jump to the new pose)
 		if restart:
 			_anim.seek(0.0, true)
+		else:
+			var a := _anim.get_animation(clip)
+			if a and a.loop_mode != Animation.LOOP_NONE and a.length > 0.0:
+				_anim.seek(randf() * a.length, false)   # (a loop - a walk, an idle - taken up anywhere in it, never all on one beat)
 		_clip = clip
-		_anim.speed_scale = Stage3D.IDLE_RATE if clip.ends_with("idle") else 1.0   # (standing: the idle at a quarter speed - the user's call)
+		_anim.speed_scale = (Stage3D.IDLE_RATE if clip.ends_with("idle") else 1.0) * jt   # (standing: the idle at a quarter speed - the user's call)
 
 
 # --- A landing field's pilot (CosmosLandingField) ---------------------------------------

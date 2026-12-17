@@ -321,15 +321,24 @@ func _follow_walker(delta: float) -> void:
 	# Where it looks comes from the pitch itself (the sky too, when the ground
 	# holds the camera up behind you); it sits back along that line, over the shoulder.
 	var look := (h * cos(_pitch) - u * sin(_pitch)).normalized()
-	if first_person(true):
+	# A scoped gun aimed in the view from behind: the scope's picture fades in over it and, once it's mostly dark, the eye
+	# goes to the scope - the same sights as first person (the user: "scope sights work regardless of ... camera view")
+	var SV: GDScript = load("res://scripts/world/player/scope_view.gd")
+	var ads0 := smoothstep(0.0, 1.0, float(walker.get_meta("ads_k", 0.0)))
+	var sk0: float = smoothstep(SV.IN_FROM, 1.0, ads0) if ads0 > SV.IN_FROM and SV.zoom_of(walker) > 1.0 else 0.0
+	if first_person(true) or sk0 > 0.5:
 		_follow_eyes(delta, u, h, look)
 		return
 	if has_meta("fp_off"):
 		remove_meta("fp_off")
 		_show_head(true)
-	var sv := get_node_or_null("ScopeView") as CanvasLayer
-	if sv and sv.visible:
-		sv.visible = false   # (out of your eyes: no scope's picture)
+	var scoped_tp := -1.0
+	if sk0 > 0.0:
+		scoped_tp = SV.step(self, walker, ads0, 50.0)   # (fading in: the lens over the view from behind)
+	else:
+		var sv := get_node_or_null("ScopeView") as CanvasLayer
+		if sv and sv.visible:
+			sv.visible = false   # (not aiming a scope: no scope's picture)
 	near = 0.25
 	var fz := lerpf(float(get_meta("foot_zoom_s", foot_zoom)), foot_zoom, 1.0 - exp(-delta * 9.0))   # (the wheel's steps glided through)
 	set_meta("foot_zoom_s", fz)
@@ -350,7 +359,7 @@ func _follow_walker(delta: float) -> void:
 		pos = pivot + (pos - pivot) * (eased / r)
 	global_position = pos
 	look_at(pos + look * 10.0 + right * 0.05, u if absf(look.dot(u)) < 0.98 else h)
-	_fov = lerpf(_fov, 68.0 - 18.0 * ads, 1.0 - exp(-delta * (3.0 + 6.0 * ads)))
+	_fov = lerpf(_fov, scoped_tp if scoped_tp > 0.0 else 68.0 - 18.0 * ads, 1.0 - exp(-delta * (3.0 + 6.0 * ads)))
 	fov = _fov
 	_q = global_basis.get_rotation_quaternion()
 

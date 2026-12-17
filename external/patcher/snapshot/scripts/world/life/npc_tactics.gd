@@ -27,6 +27,7 @@ extends RefCounted
 
 const THINK := 0.4
 const SIGHT := 48.0
+const CALM_V := 1.7       # m/s: the most it moves while it has noticed nothing (a walk - npc_awareness)
 const RETREAT_HP := 0.3
 const HEALED_HP := 0.7
 const AMBUSH_CLOSE := 16.0
@@ -41,6 +42,8 @@ const RING_R := 18.0
 const NOT_FOES := ["pirate", "skeleton", "demon", "minotaur", "guardian", "kilon"]
 const FIRE_CLIPS := ["fire"]
 const NADE := "res://scripts/world/life/shock_grenade.gd"
+const AWARE := "res://scripts/world/life/npc_awareness.gd"
+const PD := "res://scripts/world/life/pirate_director.gd"
 const NADES := 2             # a pirate's grenades
 const NADE_MIN := 7.0        # m: not at its own feet...
 const NADE_MAX := 26.0       # ...nor past a throw
@@ -86,37 +89,69 @@ static func gid_of(n: Node) -> String:
 	return "n%d" % n.get_instance_id()
 
 
-## (World space) A nudge out of its packmates' way - none of a group stood in one another (a slot each, a body apart):
-## away from each closer than `r` m. The groups' lists shared (the cosmos meta "tac_space", made again twice a second).
+## (World space) A nudge out of the way of anyone near - no two people stood in one another, a formation's members, a band
+## and strangers alike: away from each closer than `r` m. Everyone filed by SPACE_CELL m cells of their own world (planet-
+## or dungeon-local - the floating origin moves the world's frame), made again twice a second (the cosmos meta "tac_space");
+## a look reads its own cell and the ones round it.
+const SPACE_CELL := 6.0
+
+static func _space_frame(x: Node) -> Node3D:
+	var f = x.get("dungeon")
+	if f == null or not is_instance_valid(f):
+		f = x.get("planet")
+	return f if f != null and is_instance_valid(f) else null
+
+
 static func spacing(n: Node3D, r := 0.9) -> Vector3:
 	var c: Node = n.get("cosmos")
 	if c == null:
 		return Vector3.ZERO
 	var sp: Dictionary = c.get_meta("tac_space") if c.has_meta("tac_space") else {}
-	if now() - float(sp.get("t", -9.0)) > 0.5:
-		var lists := {}
+	if now() - float(sp.get("t", -9.0)) > 0.5 or not sp.has("cells"):
+		var cells := {}
 		for x in (c.get("npcs") as Array):
-			if alive(x):
-				var g := gid_of(x)
-				if not lists.has(g):
-					lists[g] = []
-				lists[g].append(x)
-		sp = {"t": now(), "lists": lists}
+			if not alive(x):
+				continue
+			var f := _space_frame(x)
+			if f == null:
+				continue
+			var fk := f.get_instance_id()
+			if not cells.has(fk):
+				cells[fk] = {}
+			var k := Vector3i((f.to_local((x as Node3D).global_position) / SPACE_CELL).floor())
+			if not cells[fk].has(k):
+				cells[fk][k] = []
+			cells[fk][k].append(x)
+		sp = {"t": now(), "cells": cells}
 		c.set_meta("tac_space", sp)
+	var f0 := _space_frame(n)
+	if f0 == null:
+		return Vector3.ZERO
+	var mine: Dictionary = (sp["cells"] as Dictionary).get(f0.get_instance_id(), {})
 	var out := Vector3.ZERO
 	var p := n.global_position
-	for x in (sp["lists"] as Dictionary).get(gid_of(n), []):
-		if x == n or not is_instance_valid(x):
-			continue
-		var v: Vector3 = p - (x as Node3D).global_position
-		var dd := v.length()
-		if dd < r:
-			out += (v / dd if dd > 0.01 else Vector3(cos(n.get_instance_id()), 0.0, sin(n.get_instance_id()))) * (r - dd) * 0.5
+	var k0 := Vector3i((f0.to_local(p) / SPACE_CELL).floor())
+	for dx in 3:
+		for dy in 3:
+			for dz in 3:
+				for x in mine.get(k0 + Vector3i(dx - 1, dy - 1, dz - 1), []):
+					if x == n or not is_instance_valid(x):
+						continue
+					var v: Vector3 = p - (x as Node3D).global_position
+					var dd := v.length()
+					if dd < r:
+						out += (v / dd if dd > 0.01 else Vector3(cos(n.get_instance_id()), 0.0, sin(n.get_instance_id()))) * (r - dd) * 0.5
 	return out
 
 
+## A person's own pace and rhythm (0.92..1.08, the same for them always): no two walk or stand quite alike - their gait's
+## pace and clip rate, their idle's, their cross-fades.
+static func jitter(n: Object) -> float:
+	return 0.92 + 0.16 * float(posmod(int(n.get_instance_id()) * 2654435761, 1000)) / 1000.0
+
+
 ## The world points the state keeps (cover, peek spot, goals, where the foe was last seen).
-const POS_KEYS := ["goal", "cover", "peek", "press_goal", "lk"]
+const POS_KEYS := ["goal", "cover", "peek", "press_goal", "lk", "aw_spot", "search_goal"]
 
 
 ## A world moves under its people: in the game's frame a spot on a planet's ground goes ~50 m a second (its orbit,
@@ -512,6 +547,8 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 			gs["lk"] = tgt.global_position
 			gs["lk_t"] = t
 			gs["foe"] = tgt.get_instance_id()
+	var w_you: Node = c.get("walker") if c else null
+	(load(AWARE) as GDScript).think(n, st, tgt, tgt != null and float(st.get("seen_t", -99.0)) == t, gs, t, c, w_you != null and foes.has(w_you))   # (neutral / alert / attack: npc_awareness)
 	var fighting := tgt != null
 	var was_ret: bool = st.get("retreat", false)
 	var ret := retreating_now(hp, mx, was_ret)
@@ -555,6 +592,10 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 		if ret:
 			st["mode"] = "rest"   # (wounded and out of sight of the foe: waits to be healed, near its lead)
 			st["goal"] = _rally(n, group)
+			return
+		if (load(AWARE) as GDScript).state(st) == "alert" and not given:   # (heard something, or lost you: searching round it)
+			st["mode"] = "search"
+			st["goal"] = (load(AWARE) as GDScript).search_goal(n, st, up, t)
 			return
 		st["mode"] = "idle"
 		return
@@ -816,6 +857,19 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 			else:
 				goal = Vector3.INF
 				out["clip"] = _crouch(n)
+		"search":   # (alert: walking, rifle up, to where it heard something - then about it, looking round)
+			var at3 := flat(goal - me, up).length() < 1.2
+			out["clip"] = "gun_idle" if at3 else "gun_walk"
+			out["speed"] = 2.2
+			if at3:
+				goal = Vector3.INF
+				var spin := float(st.get("look_t", 0.0)) - delta
+				if spin <= 0.0:
+					spin = randf_range(1.2, 2.4)
+					st["look_dir"] = (n.global_basis.z.rotated(up, randf_range(-2.0, 2.0)))
+				st["look_t"] = spin
+				out["face"] = flat(Vector3(st.get("look_dir", n.global_basis.z)), up)
+			st["goal"] = (load(AWARE) as GDScript).search_goal(n, st, up, now())
 		"melee":
 			out["face"] = to_foe
 			out["speed"] = 4.5
@@ -858,6 +912,7 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 			out["clip"] = _crouch(n)   # (there: down, on watch, till the next bound)
 		elif mode == "heal" or mode == "idle":
 			pass
+	out["goal"] = goal
 	return out
 
 
@@ -887,6 +942,9 @@ const KICK_DMG := 12.0
 static func gait(n: Node, clip: String, move: Vector3, speed: float, facing: Vector3, up: Vector3, aiming: bool) -> Array:
 	var armed := _has(n, "gun_aim") and (str(n.get("role")) == "pirate" or str(n.get("weapon")) in ["rifle", "bow"])
 	var v := move.length() * speed
+	if v > CALM_V and _calm(n):   # (nothing noticed: it walks - a run only once it's alert or fighting; the user, 2026-12-17)
+		speed *= CALM_V / v
+		v = CALM_V
 	if not (clip in GAIT or clip in ["gun_idle", "guard", "idle", "gun_aim"]):
 		return [clip, speed, 1.0]
 	if v < 0.15:   # (standing: on the sights, or easy)
@@ -913,7 +971,15 @@ static func gait(n: Node, clip: String, move: Vector3, speed: float, facing: Vec
 		c = "walk" if v < 2.2 else "run"
 	if not _has(n, c) or not GAIT.has(c):
 		return [clip, speed, 1.0]
-	return [c, v / maxf(move.length(), 0.001), clampf(v / float(GAIT[c]), 0.55, 1.7)]
+	var jt := jitter(n)   # (each its own pace: the feet still planted - the clip's rate follows the pace)
+	return [c, v * jt / maxf(move.length(), 0.001), clampf(v * jt / float(GAIT[c]), 0.55, 1.7)]
+
+
+## Calm: nothing noticed (npc_awareness NEUTRAL) and not running for its ship (the camp's panic).
+static func _calm(n: Node) -> bool:
+	if n.has_meta("panic"):
+		return false
+	return str((n.get_meta("tac") as Dictionary).get("aw", "neutral")) == "neutral" if n.has_meta("tac") else true
 
 
 static func _has(n: Node, clip: String) -> bool:
@@ -1000,10 +1066,15 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 	st["busy_t"] = float(st.get("busy_t", 0.0)) - delta
 	var busy: bool = float(st["busy_t"]) > 0.0 or (n.get("_anim") != null and str(n.get("_clip")) in ["hit", "gun_hit"] and (n.get("_anim") as AnimationPlayer).is_playing())
 	var tgt: Node3D = st.get("target") if alive(st.get("target")) else null
+	var rgoal: Vector3 = it.get("goal", Vector3.INF)   # (where it's going: the camps' gates route the way there)
 	if mode == "idle":
 		var bm := str(n.get_meta("band_mode", "camp"))
 		var goal := Vector3.INF
-		if bm in ["roam", "return", "hunt"] and n.has_meta("band_goal"):
+		if bm == "camp" and n.has_meta("patrol") and str(n.get_meta("band", "")) == "":   # (the round outside the palisade)
+			goal = (load(PD) as GDScript).patrol_goal(n)
+		if goal != Vector3.INF:
+			pass
+		elif bm in ["roam", "return", "hunt"] and n.has_meta("band_goal"):
 			goal = pl.to_global(n.get_meta("band_goal"))
 			var group := group_of(n)
 			if not n.get_meta("band_lead", false):
@@ -1022,6 +1093,7 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 				n.set("_goal", n.get("camp") + pl.dir_local(tt) * randf_range(3.0, 14.0))
 			n.set("_t", t)
 			goal = pl.to_global(n.get("_goal"))
+			rgoal = goal
 			var g0 := flat(goal - n.global_position, u)
 			if g0.length() > 1.0:
 				move = g0.normalized() * 0.6
@@ -1031,6 +1103,7 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 				clip = "guard"
 			goal = Vector3.INF
 		if goal != Vector3.INF:
+			rgoal = goal
 			var g := flat(goal - n.global_position, u)
 			if g.length() > 2.0:
 				move = g.normalized() * (1.0 if g.length() > 14.0 else 0.6)
@@ -1041,6 +1114,13 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 				clip = "guard"
 	elif not (it["face"] as Vector3).is_zero_approx():
 		facing = n.get("_turn").step(facing, it["face"], u, delta) if n.get("_turn") else (it["face"] as Vector3).normalized()
+	if move.length() > 0.01:   # (through a camp's gates, never into its palisade)
+		var m0 := move
+		move = (load(PD) as GDScript).route(n, move, rgoal)
+		if mode == "idle" and move != m0:
+			facing = move.normalized() if move.length() > 0.01 else facing
+			if move.length() <= 0.01:
+				clip = "guard"
 	if move.length() < 0.01 and mode in ["retreat", "room"]:
 		clip = _crouch(n)
 	# the gait: the clip by the way it moves against the way it faces, its pace matched (the feet planted)
@@ -1094,6 +1174,8 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 	# moving
 	if move.length() > 0.01:
 		n.global_position += move * speed * delta
+	var sk = n.get("scale_k")
+	n.global_position += spacing(n, 1.0 * (float(sk) if sk != null else 1.0))   # (a body apart from anyone near: no one walks in another)
 	var local := n.global_position - pl.global_position
 	var d := local.normalized()
 	n.global_position = pl.global_position + d * (pl.radius + maxf(pl.shape.height(pl.dir_local(d)), 0.0))

@@ -1,11 +1,22 @@
 class_name CosmosBolt
 extends Node3D
-## A rifle bolt on a planet in the 3D game: a streak of light flying straight,
-## hitting the first creature, pirate or walker (whoever it's aimed at: `side`
-## "player" hits animals and pirates, "enemy" hits you) in its way, or the
-## ground. Checked as a segment each frame - no tunnelling at 150 m/s.
+## A rifle bolt on a planet in the 3D game: a tracer's glow, hitting the first
+## creature, pirate or walker (whoever it's aimed at: `side` "player" hits animals
+## and pirates, "enemy" hits you) in its way, or the ground. Checked as a segment
+## each frame - no tunnelling at any speed.
+## On a planet a shot flies as a real bullet does (the user's, 2026-12-17: "make bullet in game to have realistic numbers
+## and mechanics"): it leaves the barrel at its gun's muzzle speed (a rifle ~900 m/s, a pistol ~370 - Gear's "muzzle"),
+## the air slows it (quadratic drag: its speed after x m is muzzle * e^(-drag * x)), the world's gravity pulls it down
+## (towards the planet's centre - a long shot drops: aim high), and it hits with the energy it has left (damage times
+## (speed / muzzle)^2, never under a fifth). It flies till it's carried its gun's range, slowed under SLOWEST, or BALLISTIC_LIFE.
+## In space and the monsters' orbs: straight, as before. (Its state in metas - live bolts hot-reload.)
 
-const SPEED := 150.0
+const SPEED := 150.0              # (no longer a planet's shot's: those are ballistic - GUN, Gear's "muzzle")
+const GUN := {"rifle": [880.0, 0.0011, 900.0], "pistol": [370.0, 0.0022, 420.0], "bow": [95.0, 0.0012, 260.0]}   # muzzle m/s, drag 1/m, range m - the people's guns (a bow: an arrow's)
+const BALLISTIC_LIFE := 6.0       # s at most
+const SLOWEST := 90.0             # m/s: slower than this it's spent - dropped (or under SPENT of its muzzle speed: an arrow)
+const SPENT := 0.3
+const LEAST_HIT := 0.2            # a spent shot's damage never under this share
 const LIFE := 1.4
 const SPACE_SPEED := 900.0       # (ships' lasers in space)
 const PULSE_SPEED := 2600.0      # (yours: fast, on top of your ship's own speed - easy to land on a raider)
@@ -44,6 +55,9 @@ static func fire(c: Node, from: Vector3, dir: Vector3, who: String, dmg: float, 
 	if speed > 0.0:
 		b.orb = true
 		b.tint = col
+	elif not in_space and who != "station" and who != "invader":   # (on a planet: a bullet's flight - a rifle's, unless told)
+		var g: Array = GUN["rifle"]
+		b.ballistic(dir, g[0], g[1], g[2])
 	c.world.add_child(b)
 	b.global_position = from
 	var w = c.get("walker")
@@ -85,12 +99,69 @@ func _ready() -> void:
 	look_at(global_position + velocity, Vector3.UP if absf(velocity.normalized().y) < 0.95 else Vector3.RIGHT)
 
 
+## A bullet's flight (on a planet): `muzzle` m/s along `dir`, `drag` per metre, carried at most `reach` m. Called by fire()
+## (a rifle's); again by a gun of its own (the walker's: Gear's numbers; an NPC's pistol: gun()). Its state one Dictionary
+## (meta "ball", changed in place each frame - one lookup, nothing written back: cheap however many fly).
+func ballistic(dir: Vector3, muzzle: float, drag: float, reach: float) -> void:
+	velocity = dir.normalized() * muzzle
+	var pl = get_meta("ball")["pl"] if has_meta("ball") else null
+	set_meta("ball", {"v0": muzzle, "k": drag, "reach": reach, "dmg0": damage, "gone": 0.0,
+		"slow": minf(SLOWEST, muzzle * SPENT), "pl": pl})
+
+
+## An NPC's gun by its class ("rifle", "pistol", "bow"): its muzzle speed, drag and range.
+func gun(kind: String) -> CosmosBolt:
+	if has_meta("ball"):
+		var g: Array = GUN.get(kind, GUN["rifle"])
+		ballistic(velocity, g[0], g[1], g[2])
+	return self
+
+
+## Not a bullet: a spell's fire (a demon's) - straight and slow, at SPEED, as before.
+func spell() -> CosmosBolt:
+	if has_meta("ball"):
+		remove_meta("ball")
+	velocity = velocity.normalized() * SPEED
+	return self
+
+
+## This frame's flight of a bullet: drag and gravity on its velocity, the segment it covers (from where it is), its
+## damage what its speed has left; Vector3.INF when it's spent (carried its range, too slow). A few multiplies: no
+## lookups but its own Dictionary, the world found once.
+func _fly(a: Vector3, delta: float) -> Vector3:
+	var st: Dictionary = get_meta("ball")
+	var v0 := velocity
+	var s := v0.length()
+	var v := v0 / (1.0 + float(st["k"]) * s * delta)   # (quadratic drag, stepped implicitly: never turns it round)
+	var pl = st["pl"]
+	if pl == null:   # (its world: once)
+		pl = cosmos.planet_below(a, 200.0) if cosmos != null and cosmos.has_method("planet_below") else null
+		st["pl"] = pl if pl != null else false
+	if pl is Node3D and is_instance_valid(pl):
+		v += (pl.global_position - a).normalized() * (CosmosWalker.GRAVITY * delta)   # (the world's pull: the shot drops)
+	velocity = v
+	var b := a + (v0 + v) * (0.5 * delta)
+	var gone: float = float(st["gone"]) + a.distance_to(b)
+	st["gone"] = gone
+	var sv := v.length()
+	var r := sv / float(st["v0"])
+	damage = float(st["dmg0"]) * maxf(r * r, LEAST_HIT)   # (the energy left)
+	if gone > float(st["reach"]) or sv < float(st["slow"]):
+		return Vector3.INF
+	return b
+
+
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_t += delta
 	var a := global_position
 	var b := a + velocity * delta
-	if _t > (12.0 if orb else (life if life > 0.0 else (SPACE_LIFE if space else LIFE))):
+	if has_meta("ball"):   # (a bullet: drag, gravity, its range)
+		b = _fly(a, delta)
+		if b == Vector3.INF or _t > BALLISTIC_LIFE:
+			queue_free()
+			return
+	elif _t > (12.0 if orb else (life if life > 0.0 else (SPACE_LIFE if space else LIFE))):
 		queue_free()
 		return
 	if step(a, b):
@@ -116,6 +187,10 @@ func _impact(at: Vector3) -> void:
 		fx = Fx.spawn("bolt_hit_ground", cosmos.world, at, 1.0, Fx.basis_up((up + back).normalized()))
 	if fx:
 		fx.set_tint(col.lerp(Color.WHITE, 0.3))
+	if side == "player" and not space and cosmos.get("walker") != null:   # (heard where it struck: npc_awareness - [planet id, planet-local, msec])
+		var pw = cosmos.walker.get("planet") if is_instance_valid(cosmos.walker) else null
+		if pw is Node3D:
+			cosmos.set_meta("bolt_struck", [pw.get_instance_id(), (pw as Node3D).to_local(at), Time.get_ticks_msec()])
 
 
 ## The segment a -> b this frame: true if it hit something (and dealt it).
@@ -123,7 +198,15 @@ func step(a: Vector3, b: Vector3) -> bool:
 	if cosmos == null:
 		return false
 	var targets: Array = []
-	if side == "player":
+	var shared := not space and (side == "player" or side == "enemy")   # (a world's shots: their targets gathered once a frame, for all of them)
+	var key := "bolt_targets_" + side
+	if shared:
+		var got = cosmos.get_meta(key) if cosmos.has_meta(key) else null
+		if got is Array and int(got[0]) == Engine.get_process_frames():
+			targets = got[1]
+	if not targets.is_empty():
+		pass
+	elif side == "player":
 		if space:
 			targets.append_array(cosmos.npc_ships)
 			for m in cosmos.monsters:   # (along their bodies)
@@ -150,8 +233,10 @@ func step(a: Vector3, b: Vector3) -> bool:
 		targets.append(cosmos.ship)
 	elif cosmos.walker:
 		targets.append(cosmos.walker)
-	if side == "player":   # (what else your shots can hit - group "bolt_foe": the giant squid, the wrecks' sharks)
+	if side == "player" and not (shared and cosmos.has_meta(key) and int(cosmos.get_meta(key)[0]) == Engine.get_process_frames()):   # (what else your shots can hit - group "bolt_foe": the giant squid, the wrecks' sharks)
 		targets.append_array(cosmos.get_tree().get_nodes_in_group("bolt_foe"))
+	if shared:
+		cosmos.set_meta(key, [Engine.get_process_frames(), targets])
 	var seg := b - a
 	var L := seg.length()
 	var dir := seg / maxf(L, 0.0001)

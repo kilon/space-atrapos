@@ -1,0 +1,20 @@
+# To do at the next "publish" / "publish game" (the user, 2026-12-17: "add those two for the next publish")
+
+Do these first (each its own publish_timer phase), then strike them off here.
+
+1. [ ] Clear the machine BEFORE the first test / fps_test run - the user's playtest and any window of theirs taking the GPU
+   or CPU (standing permission; the skills' step 0). At 0114 the first fps run was made with their playtest open
+   (title 37 fps, on foot 64 fps - noise) and had to be redone: 21 min instead of ~7. (A standing step now - this item is
+   ticked when the next publish has done it.)
+2. [ ] Convert the old blocking exit waits so the test_pirates teardown hang can't come back (0114: 1 h 22 min of the
+   publish went on it). Pattern (as FreshLife / CosmosVeins at 0114): the work a Jobs job (`Jobs.add`), polled with
+   `Jobs.done` + `Jobs.wait`, writing only into what it captured (a holder Dictionary / Array, never `self`); on
+   `_exit_tree` / `_drop`: `Jobs.drop(id)`, never `WorkerThreadPool.wait_for_task_completion`. Long scans on the
+   high-priority lane. Still blocking:
+   - scripts/world/life/cosmos_underwater.gd `_drop` (design / area / water tasks, patches) - seen hanging
+   - scripts/world/space/cosmos_planet.gd `_exit_tree` - seen hanging (can't hot-reload: memory hot-reload-worker-crash -
+     do it with the user's game closed)
+   - cosmos_deposits.gd, cosmos_waters.gd (ford task), cosmos_rocks.gd (carved), cosmos_ring_fields.gd, mega_city.gd,
+     megaship.gd (skin_task), cosmos_hangar.gd, cosmos_fishing.gd (rod task), world/assets/custom_assets.gd
+   Check: `python3 tools/test.py test_pirates` twice with no hang, and two parallel copies of the group
+   (camp_ship_landed, ship_visits_land, abandoned_ships, fighting_pirates_clips) - `timeout -s SEGV` prints where a hang sits.

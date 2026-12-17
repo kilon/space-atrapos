@@ -4,7 +4,8 @@ extends Node
 ## variables: it hot-reloads into the running game).
 ##
 ##   WITNESS   you kill one of a side's people (a pirate; an empire's townsperson or guard - Cosmos.npc_died, your hit:
-##             meta "player_hit"): the nearest of the same side who was close enough to see it runs off to raise the
+##             meta "player_hit"): the nearest of the same side who has fully detected YOU (sees you now, or is in
+##             npc_awareness's ATTACK - alert alone, a body found or a shot heard, is never enough) runs off to raise the
 ##             alarm (meta "alerting": CosmosNpc._process hands it to run_step - away from you, at a run). Got clear
 ##             (ALERT_SAFE m off and out of your sight ALERT_HIDDEN s, or ALERT_MAX s alive): the bounty is posted.
 ##             Shot down before that: nothing posted.
@@ -101,7 +102,8 @@ func on_kill(dead: Node) -> void:
 		if x.get("ride") != null or int(x.get("_off")) == 5 or x.get("dungeon") != null or x.get("in_cave"):
 			continue
 		var d: float = (x as Node3D).global_position.distance_to((dead as Node3D).global_position)
-		if d < bd and (d < 20.0 or TACT.sees(x, w, WITNESS_R) or TACT.sees(x, dead, WITNESS_R)):
+		var knows_you: bool = x.has_meta("tac") and str((x.get_meta("tac") as Dictionary).get("aw", "")) == "attack"   # (fully detected you: npc_awareness's ATTACK)
+		if d < bd and (knows_you or TACT.sees(x, w, WITNESS_R)):   # (only one who has seen YOU - a body found, a shot heard, alert alone: no bounty)
 			bd = d
 			best = x
 	if (st["wanted"] as Dictionary).has(side):
@@ -260,7 +262,7 @@ func _hunt(c: Node, w: Node3D, side: String) -> void:
 		for x in (c.get("npcs") as Array):
 			if hunters.size() >= HUNTERS:
 				break
-			if not TACT.alive(x) or str(x.get("role")) != "pirate" or x.get("planet") != pl or x in hunters or x.has_meta("alerting"):
+			if not TACT.alive(x) or str(x.get("role")) != "pirate" or x.get("planet") != pl or x in hunters or x.has_meta("alerting") or x.get_meta("garrison", false):
 				continue
 			if x.get("ride") != null or int(x.get("_off")) != 0 or x.get("dungeon") != null or x.get("in_cave") or x.has_meta("crew_of"):
 				continue   # (not a ship's crew at its posts)

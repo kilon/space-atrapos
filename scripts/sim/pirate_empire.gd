@@ -640,17 +640,41 @@ static func _layout(seed: int, size: int, hs: Array, ramp_len: float, ramp_hw: f
 	var to_ship: Vector2 = Vector2(ships[0]["pos"].x, ships[0]["pos"].z) - centre
 	var ga := (to_ship.angle() + PI) if to_ship.length() > 0.5 else 0.0   # (the main gate: across the camp from the lord's ship)
 	var main_gate := centre + Vector2(cos(ga), sin(ga)) * rad
+	var gas: Array = [ga]   # (the side gates: about a quarter and a half round from the main one - each where its way in and
+	# out, 8 m deep either side of the wall, is clear of the props, the ships and their ramps; none where none is)
+	for wq in [PI * 0.5, -PI * 0.5, PI]:
+		for off in [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.5, -0.5]:
+			var a1: float = ga + float(wq) + float(off)
+			var dr := Vector2(cos(a1), sin(a1))
+			var clear := true
+			for dd in [-8.0, -5.0, -2.5, 2.5, 5.0]:
+				if _hits(centre + dr * (rad + float(dd)), 2.2, ramps, feet, props):
+					clear = false
+					break
+			for g0 in gas:
+				if absf(angle_difference(a1, float(g0))) * rad < 20.0:
+					clear = false
+			if clear:
+				gas.append(a1)
+				break
+	var gate_pts: Array = []
+	for g1 in gas:
+		gate_pts.append(Vector3(centre.x + cos(float(g1)) * rad, 0, centre.y + sin(float(g1)) * rad))
 	for i in n_posts:
 		var a := TAU * float(i) / n_posts
 		var p := centre + Vector2(cos(a), sin(a)) * rad
-		var gate := absf(angle_difference(a, ga)) * rad < 2.6   # (a gap of two or three posts' room: the gate's leaves close it)
+		var gate := false   # (a gap of two or three posts' room at each gate: its leaves close it)
+		for g1 in gas:
+			if absf(angle_difference(a, float(g1))) * rad < 2.6:
+				gate = true
 		for rp in ramps:
 			if (rp as Rect2).grow(3.0).has_point(p):
 				gate = true
 		if not gate:
 			posts.append(Vector3(p.x, 0, p.y))
 	return {"ship": ships[0]["pos"], "ship_yaw": 0.0, "ships": ships, "ramp": ramps[0], "ramps": ramps, "feet": feet, "props": props,
-		"posts": posts, "centre": Vector3(centre.x, 0, centre.y), "radius": rad + centre.length(), "gate": Vector3(main_gate.x, 0, main_gate.y)}
+		"posts": posts, "centre": Vector3(centre.x, 0, centre.y), "radius": rad + centre.length(), "gate": Vector3(main_gate.x, 0, main_gate.y),
+		"gates": gate_pts, "ring": rad}
 
 
 static func _hits(p: Vector2, rr: float, ramps: Array, feet: Array, props: Array) -> bool:

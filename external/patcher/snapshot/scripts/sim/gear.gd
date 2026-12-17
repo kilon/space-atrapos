@@ -67,24 +67,27 @@ const AREA_OF_SLOT := {"weapon": "Right arm", "mod1": "Right hand", "mod2": "Lef
 ## range_mult, regen_mult, speed_mult, overcharge_mult, resist_<type>, accuracy,
 ## shield_capacity (flat: the energy shield's), shield_regen_mult (its recharge).
 ## Weapons: "class" - "rifle" (none given: the rifles), "pistol" (fast, short reach), or melee: "axe" / "spear"
+## ("muzzle": its shot's speed leaving the barrel, m/s; "drag": how fast the air slows it, per metre - its speed after x m is
+## muzzle * e^(-drag * x) - each after a real firearm of its kind (an assault rifle ~900 m/s, a pistol ~370, a sniper's ~850
+## and slow to lose it, a railgun's slug ~2000); "range" how far the shot carries. CosmosBolt.ballistic flies them.)
 ## ("melee": swung or thrust up close - "reach" in metres, "arc" the degrees in front it sweeps, "clip" the
 ## automaton's blow it's swung with; "range" then its reach too). Their looks: EquipmentLook (the models on the body).
 const FOOT := {
-	"laser_rifle": {"slot": "weapon", "name": "Laser Rifle", "price": 300, "damage": 14.0, "interval": 0.22, "range": 700.0,
+	"laser_rifle": {"slot": "weapon", "name": "Laser Rifle", "price": 300, "damage": 14.0, "interval": 0.22, "range": 700.0, "muzzle": 900.0, "drag": 0.0011,
 		"type": "energy", "color": Color(1.0, 0.55, 0.2), "desc": "The automaton's standard rifle: quick laser bolts."},
-	"pulse_carbine": {"slot": "weapon", "name": "Pulse Carbine", "price": 500, "damage": 8.0, "interval": 0.11, "range": 560.0,
+	"pulse_carbine": {"slot": "weapon", "name": "Pulse Carbine", "price": 500, "damage": 8.0, "interval": 0.11, "range": 560.0, "muzzle": 760.0, "drag": 0.0014,
 		"type": "energy", "color": Color(0.4, 0.9, 1.0), "desc": "A storm of light bolts, close in."},
-	"plasma_rifle": {"slot": "weapon", "name": "Plasma Rifle", "price": 800, "damage": 26.0, "interval": 0.38, "range": 650.0,
+	"plasma_rifle": {"slot": "weapon", "name": "Plasma Rifle", "price": 800, "damage": 26.0, "interval": 0.38, "range": 650.0, "muzzle": 620.0, "drag": 0.0016,
 		"type": "heat", "color": Color(1.0, 0.35, 0.15), "desc": "Slow, searing plasma: heat damage."},
-	"rail_rifle": {"slot": "weapon", "name": "Rail Rifle", "price": 1100, "damage": 44.0, "interval": 0.7, "range": 950.0,
+	"rail_rifle": {"slot": "weapon", "name": "Rail Rifle", "price": 1100, "damage": 44.0, "interval": 0.7, "range": 950.0, "muzzle": 2000.0, "drag": 0.0004,
 		"type": "kinetic", "color": Color(0.85, 0.9, 1.0), "desc": "A magnetic slug: the longest reach, the heaviest hit."},
-	"cryo_rifle": {"slot": "weapon", "name": "Cryo Rifle", "price": 900, "damage": 18.0, "interval": 0.28, "range": 680.0,
+	"cryo_rifle": {"slot": "weapon", "name": "Cryo Rifle", "price": 900, "damage": 18.0, "interval": 0.28, "range": 680.0, "muzzle": 820.0, "drag": 0.0012,
 		"type": "cold", "color": Color(0.6, 0.85, 1.0), "desc": "Freezing bolts: cold damage."},
-	"bolt_pistol": {"slot": "weapon", "class": "pistol", "name": "Bolt Pistol", "price": 260, "damage": 10.0, "interval": 0.15, "range": 420.0,
+	"bolt_pistol": {"slot": "weapon", "class": "pistol", "name": "Bolt Pistol", "price": 260, "damage": 10.0, "interval": 0.15, "range": 420.0, "muzzle": 370.0, "drag": 0.0022,
 		"type": "energy", "color": Color(1.0, 0.78, 0.35), "desc": "A sidearm: quick light bolts, short reach."},
-	"plasma_pistol": {"slot": "weapon", "class": "pistol", "name": "Plasma Pistol", "price": 640, "damage": 21.0, "interval": 0.32, "range": 380.0,
+	"plasma_pistol": {"slot": "weapon", "class": "pistol", "name": "Plasma Pistol", "price": 640, "damage": 21.0, "interval": 0.32, "range": 380.0, "muzzle": 300.0, "drag": 0.0024,
 		"type": "heat", "color": Color(1.0, 0.45, 0.18), "desc": "A heavy sidearm: searing plasma close in."},
-	"marksman_rifle": {"slot": "weapon", "class": "rifle", "name": "Marksman Rifle", "price": 1300, "damage": 56.0, "interval": 0.95, "range": 1150.0,
+	"marksman_rifle": {"slot": "weapon", "class": "rifle", "name": "Marksman Rifle", "price": 1300, "damage": 56.0, "interval": 0.95, "range": 1150.0, "muzzle": 850.0, "drag": 0.0008,
 		"type": "energy", "color": Color(0.7, 1.0, 0.55), "scope": 4.0, "desc": "A long, scoped rifle: one hard shot at a time, the farthest reach."},
 	"labrys": {"slot": "weapon", "class": "axe", "melee": true, "clip": "hook", "name": "Labrys", "price": 480, "damage": 36.0, "interval": 0.8,
 		"reach": 2.3, "arc": 150.0, "range": 2.3, "type": "kinetic", "color": Color(1.0, 0.75, 0.4),
@@ -251,7 +254,7 @@ static func weapon_stats(id: String) -> Dictionary:
 	return {"damage": float(e["damage"]) * WEAPON_MULT[quality(id)], "interval": float(e["interval"]),
 		"range": float(e["range"]), "type": str(e["type"]), "color": e["color"], "class": str(e.get("class", "rifle")),
 		"melee": bool(e.get("melee", false)), "reach": float(e.get("reach", 0.0)), "arc": float(e.get("arc", 0.0)),
-		"clip": str(e.get("clip", ""))}
+		"clip": str(e.get("clip", "")), "muzzle": float(e.get("muzzle", 0.0)), "drag": float(e.get("drag", 0.0))}
 
 
 ## The gear kind of an item id ("" if it isn't gear).

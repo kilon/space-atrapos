@@ -176,7 +176,7 @@ func aim() -> Array:
 
 
 ## The walker's gun: a bolt from the muzzle at what the sights are on - its weapon's (the loadout's: Gear), its
-## damage and reach scaled from the rifle's (BOLT_DAMAGE, LIFE), its mods' too; a gun of its own (a pistol, the
+## damage scaled from the rifle's (BOLT_DAMAGE), flown as a bullet (its muzzle speed, drag and range - CosmosBolt.ballistic), its mods' too; a gun of its own (a pistol, the
 ## marksman rifle) in its own colour.
 func walker_fire(w: CosmosWalker) -> void:
 	var a := aim()
@@ -185,7 +185,10 @@ func walker_fire(w: CosmosWalker) -> void:
 	var fx: Dictionary = w.get_meta("equip_fx", {})
 	var dmg := CosmosWalker.BOLT_DAMAGE * float(st["damage"]) / CosmosWalker.RIFLE_DAMAGE * (1.0 + float(fx.get("damage_mult", 0.0)))
 	var b := CosmosBolt.fire(self, muzzle, (a[1] as Vector3) - muzzle, "player", dmg)
-	b.life = CosmosBolt.LIFE * float(st["range"]) / 700.0 * (1.0 + float(fx.get("range_mult", 0.0)))
+	var gun: Array = CosmosBolt.GUN["pistol" if str(st.get("class", "rifle")) == "pistol" else "rifle"]   # (a gun with no numbers of its own: its class's)
+	b.ballistic((a[1] as Vector3) - muzzle, float(st.get("muzzle", gun[0])) if float(st.get("muzzle", 0.0)) > 0.0 else gun[0],
+		float(st.get("drag", gun[1])) if float(st.get("drag", 0.0)) > 0.0 else gun[1],
+		float(st["range"]) * (1.0 + float(fx.get("range_mult", 0.0))))   # (a bullet's flight: its muzzle speed, the air's drag, carried its range)
 	if w._rifle_hidden():
 		b.tint = st["color"]
 

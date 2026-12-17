@@ -35,7 +35,8 @@ const HOVER := 0.32              # m over the ground each thing floats
 const ITEM_SCALE := 2.0          # the things drawn twice their modelled size (2026-12-16, the user's call: seen better)
 const BOB := 0.04                # m up and down
 const SPIN := 0.6                # rad/s it turns
-const FLOAT_NEAR := 90.0         # m: further off, not moved (seen too small to tell)
+const FLOAT_NEAR := 160.0        # m: as far as it's drawn (SEEN) - all you can see turns and bobs (the user, 2026-12-17)
+const SEEN := 160.0              # m: drawn within this (visibility_range_end)
 
 static var _mesh: ArrayMesh
 static var _mat: ShaderMaterial
@@ -219,7 +220,7 @@ func _thing(root: Node3D, id: String, off: Vector3) -> MeshInstance3D:
 	mi.set_meta("loot_id", id)
 	mi.set_instance_shader_parameter("glow_color", (load(ITEMS_LOOK) as GDScript).call("glow_of", id))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 160.0
+	mi.visibility_range_end = SEEN
 	root.add_child(mi)
 	mi.set_meta("float_at", off)
 	mi.set_meta("float_phase", _rng.randf() * TAU)
