@@ -1024,37 +1024,60 @@ static func door_ring(ring: Array, dw: float, y0: float, y1: float, z: float) ->
 static func model(d: Object, name := "ship") -> Dictionary:
 	var layers := {}
 	var order: Array = []
-	var taken := {}
-	var put := func(lid: String, lname: String, o: Dictionary, opts: Dictionary) -> void:
+	for w: Array in walk(d):
+		var r: Rec = w[0]
+		var o0: Dictionary = r.objs[int(w[1])]
+		r._finalize(o0)
+		var o := Rec.clean(o0)
+		var lid: String = w[2]
 		if not layers.has(lid):
-			var o2 := opts.duplicate()
+			var o2: Dictionary = (w[4] as Dictionary).duplicate()
 			if not o2.has("part"):
 				o2["part"] = "" if lid == "body" or lid == "glass" else lid.trim_prefix("part:")
-			layers[lid] = ECM.layer(lid, lname, [], o2)
+			layers[lid] = ECM.layer(lid, str(w[3]), [], o2)
 			order.append(lid)
-		var id := str(o["id"])
+		o["id"] = str(w[5])
+		o["state"] = ECO.NEUTRAL
+		(layers[lid]["objects"] as Array).append(o)
+	var ls: Array = []
+	for lid in order:
+		ls.append(layers[lid])
+	return ECM.make(name, ls)
+
+
+## Every drawn object of design `d` as the model names it: [[recorder, index in its objs, layer id, layer name, layer
+## opts, object id]...] - model() gathers the ECM by it and apply_recipe() finds a recipe's objects by it (the same ids
+## Morpheas shows: a variant made there meets the game's objects).
+static func walk(d: Object) -> Array:
+	var out: Array = []
+	var taken := {}
+	var put := func(r: Rec, oi: int, lid: String, lname: String, id: String, opts: Dictionary) -> void:
 		if taken.has(id):
 			var k := 2
 			while taken.has("%s.%d" % [id, k]):
 				k += 1
 			id = "%s.%d" % [id, k]
 		taken[id] = true
-		o["id"] = id
-		o["state"] = ECO.NEUTRAL
-		(layers[lid]["objects"] as Array).append(o)
+		out.append([r, oi, lid, lname, opts, id])
+	var drawn := func(r: Rec) -> Array:
+		var idx: Array = []
+		for oi in r.objs.size():
+			if not (r.objs[oi]["f"] as PackedInt32Array).is_empty():
+				idx.append(oi)
+		return idx
 	var recs: Array = [d.core]
 	if d.has_meta("ec_frame"):
 		recs.append(d.get_meta("ec_frame"))
 	for r: Rec in recs:
-		for o: Dictionary in r.ec_objects():
-			var pid := str(o["part"])
+		for oi: int in drawn.call(r):
+			var o: Dictionary = r.objs[oi]
+			var pid := str(o.get("_part", ""))
 			if pid == "hull" or pid == "":
-				put.call("body", "Hull", o, {})
+				put.call(r, oi, "body", "Hull", str(o["id"]), {})
 			else:
-				put.call("part:" + pid, pid, o, {})
-	for o: Dictionary in (d.glass as Rec).ec_objects():
-		o["id"] = "glass/" + str(o["id"]).get_file()
-		put.call("glass", "Glass", o, {"part": ""})
+				put.call(r, oi, "part:" + pid, pid, str(o["id"]), {})
+	for oi: int in drawn.call(d.glass as Rec):
+		put.call(d.glass, oi, "glass", "Glass", "glass/" + str((d.glass as Rec).objs[oi]["id"]).get_file(), {"part": ""})
 	var f0: Array = ShipKit.frames(d.parts, {})
 	var lids: Array = []
 	var count := {}
@@ -1073,13 +1096,59 @@ static func model(d: Object, name := "ship") -> Dictionary:
 		var par := int(p["parent"])
 		var pivot := {"at": p["at"], "moves": p["moves"], "parent": lids[par] if par >= 0 and par < i else ""}
 		for r: Rec in [p["skin"], p["m"]]:
-			for o: Dictionary in r.ec_objects():
-				o["id"] = inst + "/" + str(o["id"]).get_file()
-				put.call(lids[i], str(p["name"]), o, {"part": inst, "pivot": pivot, "xf": f0[i]})
-	var ls: Array = []
-	for lid in order:
-		ls.append(layers[lid])
-	return ECM.make(name, ls)
+			for oi: int in drawn.call(r):
+				put.call(r, oi, lids[i], str(p["name"]), inst + "/" + str(r.objs[oi]["id"]).get_file(), {"part": inst, "pivot": pivot, "xf": f0[i]})
+	return out
+
+
+## A variant's recipe (Recipes format 2 - scripts/world/assets/variants.gd) laid on design `d`'s recorders before they're
+## meshed (ShipKit.finish): an object it deletes is drawn no more, one it edits is drawn as edited (its cage whole, in
+## the part's space), the objects of layers it adds are drawn with the layer of the same id (a new one: the body). The
+## code's own build is untouched - the recipe is on top of it.
+static func apply_recipe(d: Object, r: Dictionary) -> void:
+	if r.is_empty():
+		return
+	var ov: Dictionary = r.get("overrides", {}) if r.get("overrides") is Dictionary else {}
+	var by_layer := {}   # layer id -> a recorder of it (where added objects go)
+	for w: Array in walk(d):
+		var rec: Rec = w[0]
+		if not by_layer.has(str(w[2])):
+			by_layer[str(w[2])] = rec
+		var id := str(w[5])
+		if not ov.has(id):
+			continue
+		var o: Dictionary = rec.objs[int(w[1])]
+		if ov[id] == null:
+			o["f"] = PackedInt32Array()   # (deleted: drawn no more - meshing and the model pass empty objects by)
+			continue
+		rec.objs[int(w[1])] = _as_rec_obj(ov[id], o)
+	for al in r.get("added", []):
+		if not al is Dictionary:
+			continue
+		var lid := str(al.get("id", ""))
+		var rec: Rec = by_layer.get(lid, d.core)
+		for o in al.get("objects", []):
+			if o is Dictionary:
+				rec.objs.append(_as_rec_obj(o, {"_part": rec.part}))
+	for oid in r.get("levels", {}):
+		for w: Array in walk(d):
+			if str(w[5]) == str(oid):
+				(w[0] as Rec).objs[int(w[1])]["level"] = clampi(int(r["levels"][oid]), 0, ECO.MAX_LEVEL)
+
+
+## An ECurve object from a recipe as a recorder's (its part kept from `was`; finished - no recording left to do).
+static func _as_rec_obj(o: Dictionary, was: Dictionary) -> Dictionary:
+	var n: Dictionary = (o as Dictionary).duplicate(true)
+	n.erase("part")
+	n["_part"] = str(was.get("_part", "hull"))
+	n["_done"] = true
+	n["_fn"] = PackedVector3Array()
+	n["_sg"] = PackedInt32Array()
+	n["_dir"] = {}
+	n["_slots"] = {}
+	if not n.has("split_material"):
+		n["split_material"] = false
+	return n
 
 
 ## A design's numbers (the report's): objects, faces, points, split triangles, caps, discs.

@@ -55,14 +55,6 @@ static func trial_source(src: String, rewrite := true) -> String:
 	return "\n".join(lines)
 
 
-## The class_name a source declares ("" none).
-static func class_of(src: String) -> String:
-	for l in src.split("\n"):
-		if l.begins_with("class_name "):
-			return l.trim_prefix("class_name ").strip_edges().split(" ")[0]
-	return ""
-
-
 static func _note(line: int, msg: String) -> void:
 	_lock.lock()
 	_errs.append([line, msg])

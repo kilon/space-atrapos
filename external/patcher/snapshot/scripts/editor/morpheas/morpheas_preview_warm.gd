@@ -333,14 +333,3 @@ func _note(t: String) -> void:
 		f.store_line("%d %s" % [Time.get_ticks_msec() - _t0, t])
 
 
-## How much the pictures on disk take (bytes) - the report's.
-func disk_size() -> int:
-	var d := DirAccess.open(MeshThumbs.DIR)
-	if d == null:
-		return 0
-	var n := 0
-	for f in d.get_files():
-		var fa := FileAccess.open(MeshThumbs.DIR + f, FileAccess.READ)
-		if fa:
-			n += fa.get_length()
-	return n

@@ -13,15 +13,14 @@ extends RefCounted
 var screen                            # Morpheas (morpheas.gd: untyped - its members)
 var live := MorpheasShader.new()
 var textures: MorpheasTextures
-var _toggle: Button
 var _swap_task := -1
 var _swap_out := {}
 var _swap_for := {}                   # {target, surface, kind, name}
 var _kept: Array = []                 # the swapped-in procedural textures' viewports
 
 
-## Wired: the 2D preview beside the 3D one in `box` (after the view), its toggle in `row`.
-func attach(m, box: Control, row: Control) -> void:
+## Wired: the 2D preview beside the 3D one in `box` (after the view).
+func attach(m, box: Control) -> void:
 	screen = m
 	textures = MorpheasTextures.new()
 	textures.name = "Textures2D"
@@ -32,12 +31,6 @@ func attach(m, box: Control, row: Control) -> void:
 	box.move_child(textures, m.model.ed.get_index() + 1)   # (in the viewport's place while it's shown)
 	textures.back_to_3d.connect(func(): show_2d(false))
 	textures.open_shader.connect(open_shader)
-	_toggle = UI.button("", func(): show_2d(not textures.visible), 14)
-	_toggle.name = "Toggle2D"
-	_toggle.focus_mode = Control.FOCUS_NONE
-	_toggle.toggle_mode = true
-	EditorIcons.small(_toggle, "sprites", EditorIcons.tip("2D preview", "", "The textures in 2D (a texture generator's, or one opened from the inspector) - or back to 3D."))
-	row.add_child(_toggle)
 	live.code = m.code
 	live.roots = func(): return [m.view.root] + textures.roots()
 	live.say = func(t): m._say(t)
@@ -55,7 +48,6 @@ func show_2d(on: bool) -> void:
 	ed.visible = not on   # (the viewport - ECurves' - not drawn behind it)
 	if ed.view:
 		ed.view.set_off(on)
-	_toggle.set_pressed_no_signal(on)
 
 
 # --- Hooks (morpheas.gd) ---------------------------------------------------------------------

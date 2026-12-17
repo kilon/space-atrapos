@@ -991,15 +991,6 @@ func _show_errors() -> void:
 	_errors.text = "Line %d: %s%s" % [int(d.errors[0][0]), str(d.errors[0][1]), ("   (+%d more)" % (d.errors.size() - 1)) if d.errors.size() > 1 else ""]
 
 
-func error_at(path: String, line: int) -> String:
-	if not docs.has(path):
-		return ""
-	for e in (docs[path] as Doc).errors:
-		if int(e[0]) == line:
-			return str(e[1])
-	return ""
-
-
 ## A breakpoint set in the gutter: kept on a statement (moved down to the next one).
 func _breakpoint_toggled(path: String, line: int) -> void:
 	var d: Doc = docs[path]

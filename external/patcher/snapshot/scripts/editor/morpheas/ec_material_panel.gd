@@ -1031,17 +1031,6 @@ func _full() -> bool:
 	return true
 
 
-func open_full(id: String) -> void:
-	pick(id)
-	set_meta("mat_full", true)
-	set_meta("focus_sig", "")
-
-
-func close_full() -> void:
-	set_meta("mat_full", false)
-	set_meta("focus_sig", "")
-
-
 func _focus_build(p: MeshInstance3D) -> void:
 	var fv: VBoxContainer = get_node_or_null("Focus")
 	if fv == null:

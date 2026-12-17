@@ -23,14 +23,13 @@ func open(res_path: String) -> void:
 	_ask_unsaved(func(): _open(res_path))
 
 
-func _open(res_path: String, v := -1) -> void:
+func _open(res_path: String) -> void:
 	if _task >= 0:
 		return
 	if res_path.ends_with(".ecm.json"):
-		open_now(res_path, v)   # (an ECurve model: plain data - built here, its objects meshed on workers)
+		open_now(res_path)   # (an ECurve model: plain data - built here, its objects meshed on workers)
 		return
-	_pending_variant = _variant_to_open(res_path, v)
-	var file := _model_source(res_path, _pending_variant)
+	var file := _model_source(res_path)
 	loading = true
 	_say("Opening %s..." % res_path)
 	_task_out = []
@@ -39,14 +38,13 @@ func _open(res_path: String, v := -1) -> void:
 
 
 ## The same, on this thread (tests, and the Mod Editor when it must have it now).
-func open_now(res_path: String, v := -1) -> bool:
+func open_now(res_path: String) -> bool:
 	if res_path.ends_with(".ecm.json"):
 		var root := Node3D.new()
 		root.name = "Model"
 		_set_model(root, res_path)   # (its ECM built into it once it's in the view - CurveTools._open_ecm)
 		return true
-	_pending_variant = _variant_to_open(res_path, v)
-	var n := MeshIO.read(_model_source(res_path, _pending_variant))
+	var n := MeshIO.read(_model_source(res_path))
 	if n == null:
 		_say("Couldn't read %s." % res_path)
 		return false
@@ -57,9 +55,6 @@ func open_now(res_path: String, v := -1) -> bool:
 
 
 func _set_model(root: Node3D, res_path: String) -> void:
-	variant = _pending_variant
-	_pending_variant = 0
-	_refresh_variants(res_path)
 	if mode == "edit":
 		_leave_edit(false)
 	_cancel_xf()
@@ -94,7 +89,7 @@ func _set_model(root: Node3D, res_path: String) -> void:
 			p.set_meta("morpheas_part", true)   # (a generator's part, saved: a plain mesh still)
 		if ex is Dictionary and bool(ex.get("mesh_object", false)) and not p.has_meta("curve_solid"):
 			p.set_meta(MESH_OBJECT, true)   # (a mesh object, saved: one still - not made an ECurve object)
-	mods.model_opened(model, _model_source(res_path, variant))   # (the solids' modifier stacks, their own meshes, the hidden operands)
+	mods.model_opened(model, _model_source(res_path))   # (the solids' modifier stacks, their own meshes, the hidden operands)
 	ModelLooks.dress(res_path, model)   # (a model of the game's: in the materials the game dresses it in)
 	for g in model.get_children():   # (a generator's base, saved: its collection knows the generator again)
 		var gx = g.get_meta("extras", {})

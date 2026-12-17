@@ -19,10 +19,7 @@ extends RefCounted
 ## bays, wings that fold up for the ground - the moving parts posed by ShipRig - and room inside for its
 ## rooms (TraderInteriorLook fits them in its fuselage, a boarding bay at the door).
 ## Each is made on a worker (`warm`) once a size and shared by every ship that wears it: in flight one mesh
-## (+ its glass), landed its body and its parts. Its fuselage follows a hand-drawn outline when Morpheas
-## gives one (the guide "outline": the ship seen from above, metres at its nominal size - each section's
-## half width read off it; none: as always). Recipes registered as layers of "ship" (Recipes.apply) go on
-## every design made.
+## (+ its glass), landed its body and its parts.
 
 const SMALL := 13.0            # the half length (m) Morpheas shows a small design at - a big one
 const BIG := 40.0
@@ -363,52 +360,12 @@ static func _start(emp: String, big: bool, v: int, reach: float) -> Dictionary:
 	var entry := {"task": -1, "out": [], "full": null}
 	_cache[k] = entry
 	var out: Array = entry["out"]
-	entry["task"] = Jobs.add(func(): out.append(_made(emp, big, v, reach)), false, "ship design")
+	entry["task"] = Jobs.add(func(): out.append(design(emp, big, v, reach)), false, "ship design")
 	return entry
 
 
-## (A worker) A design with the recipes registered as layers of "ship" applied (none: as built).
-static func _made(emp: String, big: bool, v: int, reach: float) -> Dictionary:
-	var dz := design(emp, big, v, reach)
-	if Recipes.has_layers("ship"):
-		var a := _layered([dz["full"], dz["glass"]], emp, big, v)
-		var b := _layered([dz["core"], dz["glass"]], emp, big, v)
-		dz["full"] = a[0]
-		dz["core"] = b[0]
-		dz["glass"] = a[1]
-		dz["extra"] = a[2]
-	return dz
-
-
-## A design ([hull, glass]) with the recipes registered as layers of "ship" applied (Recipes.apply - none:
-## as built): the hull and its glass back as they were named, the parts the layers add after them
-## ([arrays, material]...).
-static func _layered(b: Array, emp: String, big: bool, v: int) -> Array:
-	if not Recipes.has_layers("ship"):
-		return b
-	var parts := Recipes.apply("ship", [{"arrays": b[0], "material": "hull:" + emp, "name": "Hull"}, {"arrays": b[1], "material": "glass", "name": "Glass"}],
-		v, {"emp": emp, "big": big})
-	var hull: Array = []
-	var glass: Array = []
-	var extra: Array = []
-	for p in parts:
-		match str(p.get("path", "")):
-			"Hull":
-				hull.append(p)
-			"Glass":
-				glass.append(p)
-			_:
-				extra.append([Recipes.arrays_of([p]), p.get("material", "plain")])
-	var none := []
-	none.resize(Mesh.ARRAY_MAX)
-	none[Mesh.ARRAY_VERTEX] = PackedVector3Array()
-	var h: Array = Recipes.arrays_of(hull) if not hull.is_empty() else b[0]   # (the hull hidden by a layer: kept - a ship has a body)
-	return [h, Recipes.arrays_of(glass) if not glass.is_empty() else none, extra]
-
-
 ## A design's meshes (waited for if it isn't made): its cache entry - "full" (the ship as it flies), "core"
-## (its body without what moves), "glass", "parts" ([{name, mesh, at, parent, moves}]), "extra" (a layer's
-## parts: [mesh, material]), "lay", "box".
+## (its body without what moves), "glass", "parts" ([{name, mesh, at, parent, moves}]), "lay", "box".
 static func _meshes(emp: String, big: bool, v: int, reach: float) -> Dictionary:
 	var e := _start(emp, big, v, reach)
 	if int(e["task"]) >= 0:
@@ -417,14 +374,6 @@ static func _meshes(emp: String, big: bool, v: int, reach: float) -> Dictionary:
 	if e["full"] == null:
 		var dz: Dictionary = e["out"][0]
 		var solid_id := "ship:" + _key(emp, big, v, reach)
-		var extra: Array = []
-		for x in dz.get("extra", []):   # (a layer's parts: their meshes and materials)
-			if (x[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-				continue
-			var xm := ArrayMesh.new()
-			xm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, x[0])
-			extra.append([xm, MorpheasAdapters.material(x[1])])
-		e["extra"] = extra
 		for key in ["full", "core"]:
 			var m := ArrayMesh.new()
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dz[key])
@@ -511,12 +460,6 @@ static func place(root: Node3D, empire: String, kind: String, reach: float, seed
 		gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(gl)
 	cockpit(holder, e.get("cockpit"), emp)
-	for x in e["extra"]:   # (the parts a generator layer added - Recipes)
-		var xi := MeshInstance3D.new()
-		xi.name = "Layer%d" % holder.get_child_count()
-		xi.mesh = x[0]
-		xi.material_override = x[1]
-		holder.add_child(xi)
 	ShipRig.attach(holder, body, e)
 	var out: Array = []
 	for en: Array in e["lay"]["engines"]:
@@ -669,40 +612,18 @@ static func _tf(t: float) -> float:
 ## A small ship's sections (unit space): `w`, `hh` scale its width and height, `et` / `eb` how square its
 ## upper and lower halves are, `nose` how far its cabin starts behind its tip.
 static func _small(w := 1.0, hh := 1.0, et := 3.2, eb := 3.0) -> Array:
-	return _outlined(false, [[-1.0, 0.012 * w, 0.0, -0.022 * hh, -0.01, 2.2, 2.2], [-0.9, 0.042 * w, 0.03 * hh, -0.05 * hh, -0.01, 2.4, 2.4],
+	return [[-1.0, 0.012 * w, 0.0, -0.022 * hh, -0.01, 2.2, 2.2], [-0.9, 0.042 * w, 0.03 * hh, -0.05 * hh, -0.01, 2.4, 2.4],
 		[-0.7, 0.088 * w, 0.088 * hh, -0.092 * hh, 0.0, et, eb], [-0.42, 0.126 * w, 0.134 * hh, -0.114 * hh, 0.01, et, eb],
 		[0.1, 0.142 * w, 0.138 * hh, -0.118 * hh, 0.01, et, eb], [0.55, 0.13 * w, 0.132 * hh, -0.114 * hh, 0.01, et, eb],
-		[0.8, 0.1 * w, 0.12 * hh, -0.108 * hh, 0.01, et, eb]])
+		[0.8, 0.1 * w, 0.12 * hh, -0.108 * hh, 0.01, et, eb]]
 
 
 ## A big ship's.
 static func _big(w := 1.0, hh := 1.0, et := 3.2, eb := 3.0) -> Array:
-	return _outlined(true, [[-1.0, 0.02 * w, 0.01 * hh, -0.03 * hh, -0.01, 2.2, 2.2], [-0.9, 0.08 * w, 0.062 * hh, -0.072 * hh, -0.01, 2.6, 2.6],
+	return [[-1.0, 0.02 * w, 0.01 * hh, -0.03 * hh, -0.01, 2.2, 2.2], [-0.9, 0.08 * w, 0.062 * hh, -0.072 * hh, -0.01, 2.6, 2.6],
 		[-0.72, 0.15 * w, 0.116 * hh, -0.106 * hh, 0.0, et, eb], [-0.4, 0.2 * w, 0.15 * hh, -0.126 * hh, 0.01, et, eb],
 		[0.3, 0.22 * w, 0.156 * hh, -0.13 * hh, 0.01, et, eb], [0.62, 0.2 * w, 0.142 * hh, -0.126 * hh, 0.01, et, eb],
-		[0.8, 0.16 * w, 0.128 * hh, -0.116 * hh, 0.01, et, eb]])
-
-
-## The sections' half widths from a hand-drawn outline (Morpheas's guide "outline": the ship from above, in
-## metres at its nominal size - the curve's widest point across at each section's z). No outline (the game,
-## always): the sections as they are.
-static func _outlined(big: bool, secs: Array) -> Array:
-	var g := MorpheasGuides.curve("outline")
-	if g.is_empty():
-		return secs
-	var s := BIG if big else SMALL
-	var pts: PackedVector3Array = g.get("points", PackedVector3Array())
-	for sec: Array in secs:
-		var z := float(sec[0]) * s
-		var hw := -1.0
-		for i in range(1, pts.size()):
-			var a := pts[i - 1]
-			var b := pts[i]
-			if (a.z - z) * (b.z - z) <= 0.0 and absf(b.z - a.z) > 1e-6:
-				hw = maxf(hw, absf(lerpf(a.x, b.x, (z - a.z) / (b.z - a.z))))
-		if hw > 0.0:
-			sec[1] = maxf(hw / s, 0.002)
-	return secs
+		[0.8, 0.16 * w, 0.128 * hh, -0.116 * hh, 0.01, et, eb]]
 
 
 ## The stern's doorway for sections `secs`: [half width, height, sill] (m) - a narrow one on a small ship
@@ -1291,7 +1212,7 @@ static func _body_of(d: ShipKit.Design, kind: String, w := 1.0, hh := 1.0, nose 
 			if float(sec[0]) > -0.6:
 				sec[2] = float(sec[2]) * STAND_S / d.S
 				sec[3] = float(sec[3]) * STAND_S / d.S
-	return _outlined(d.big, secs)
+	return secs
 
 
 ## The fuselage of a body of kind `kind` (ShipKit.fuselage, its options as the kind has them: faceted, or smooth) - a flat

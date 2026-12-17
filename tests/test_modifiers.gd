@@ -183,8 +183,6 @@ func test_no_modifiers_tool() -> void:
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
 	check(tabs != null and ["Object", "Layers", "Materials", "Properties"].all(func(n): return tabs.get_node_or_null(n) != null), "the tool tabs (Object, Layers, Materials, Properties...)")
 	check(tabs.get_node_or_null("Modifiers") == null and m.find_child("ModifierStack", true, false) == null, "no Modifiers tab")
-	var st: Node = m.get("steps_panel")
-	check(st != null and st.get_parent().name == "KeptOutOfSight", "the recipe's steps out of sight")
 	var src := FileAccess.get_file_as_string("res://scripts/editor/mesh_editor/me_input.gd")
 	check(not src.contains("(modifier)\"") and not src.contains("\"Mirror across \""), "the right-click menu offers no modifier")
 	await _done(ed)

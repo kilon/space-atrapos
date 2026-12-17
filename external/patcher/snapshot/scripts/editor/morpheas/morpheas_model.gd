@@ -592,26 +592,11 @@ func base_parts() -> Array:
 	return ed.parts().filter(func(p): return is_base(p)) if ed else []
 
 
-## The layer: ECurves' parts that aren't the generator's.
-func layer_parts() -> Array:
-	return ed.parts().filter(func(p): return not is_base(p)) if ed else []
-
-
-## (older callers) The format-1 record of what was done to the base parts: gone with them (2026-12-10) - always empty.
-func layer_info() -> Dictionary:
-	return {}
-
-
 # --- A ported look's ECurve model: the scene -----------------------------------------------------
 
 ## The scene's ECurve model's root (null: none - a look not ported shows reference objects; nothing open).
 func ecm_root() -> Node3D:
 	return load(MECM_PATH).root_of(ed) if ed else null
-
-
-## (kept for older callers) Nothing to link: a ported look's objects are the scene's own (after_rebuild).
-func link_ecurves() -> void:
-	pass
 
 
 ## (a new build's coming - MorpheasView.clearing) The scene's ECurve model: what you changed on the look's objects kept
@@ -623,8 +608,12 @@ func unlink_ecurves() -> void:
 		return
 	MECM.drop(ed)   # (the jobs of the scene going: let go - waiting here could hang on a worker needing this thread)
 	var r: Node3D = v.root
-	if r.has_meta(MECM.GEN_META):
-		ed.model.set_meta("ec_recipe_keep", MECM.recipe_of(r))
+	if ed.model.has_meta("ec_recipe_load"):   # (a recipe or variant picked in Tools > Variants: it, not what's on the scene now)
+		ed.model.set_meta("ec_recipe_keep", ed.model.get_meta("ec_recipe_load"))
+		ed.model.remove_meta("ec_recipe_load")
+	elif r.has_meta(MECM.GEN_META) and _same_build(r):
+		ed.model.set_meta("ec_recipe_keep", MECM.recipe_of(r))   # (the same asset and kind rebuilt - a knob turned: your edits kept;
+		# another asset or kind loaded starts from scratch - nothing of yours carried over)
 	var gone: Array = r.get_children().filter(func(c): return MECM.is_layer(c))
 	if not gone.is_empty():
 		ed.base_parts_gone(gone)
@@ -637,6 +626,25 @@ func unlink_ecurves() -> void:
 		c.queue_free()
 	for k in [MECM.ROOT_META, MECM.GEN_META, MECM.ASSET_META, MECM.LAYER_META]:
 		r.remove_meta(k)
+
+
+## Which asset and kind is picked now - the entry and the knobs that say what it is (Tools > Variants' kind: a ship's
+## empire, size and design): edits carry over a rebuild only within the same.
+func kind_key() -> String:
+	var id := str(m.adapter.get("id", "")) if m else ""
+	var vt: Node = m.find_child("ToolTabs", true, false) if m else null
+	vt = vt.get_node_or_null("Variants") if vt else null
+	if vt != null and vt.has_method("kind"):
+		return id + "|" + str(load("res://scripts/world/assets/variants.gd").slug(vt.call("kind")))
+	return id
+
+
+## Whether the build on `r` is of the asset and kind picked now (built before the kind was noted: the asset alone).
+func _same_build(r: Node3D) -> bool:
+	var built := str(r.get_meta("ec_kind_key", ""))
+	if built != "":
+		return built == kind_key()
+	return str(r.get_meta(load(MECM_PATH).ASSET_META, "")) == str(m.adapter.get("id", ""))
 
 
 ## The open scene is the picked generator's (its base there - the collection, if no build is in yet).
@@ -756,12 +764,6 @@ func _pick_again() -> void:
 		ed.select_parts(got)
 
 
-## (older callers) Nothing to record: format-1 layer records are gone - the scene's recipe is worked out from it
-## (morpheas_ecm.gd recipe_of).
-func record_layer() -> void:
-	pass
-
-
 ## (the build's base is in) A ported look's ECurve model made the scene (MorpheasView left it in meta "ec_pending"): your
 ## recipe (the scene's before the rebuild, or the file's) applied to the look's model, its layers and objects put under
 ## the base root (morpheas_ecm.gd build - every object neutral unless the look says so). A look not ported: its meshes
@@ -784,6 +786,7 @@ func after_rebuild() -> void:
 		var ecm: Dictionary = Recipes.apply_ecm(gen, rec) if not rec.is_empty() else load("res://scripts/world/ecurve/ec_model.gd").copy(gen)
 		r.set_meta(MECM.GEN_META, gen)
 		r.set_meta(MECM.ASSET_META, str(m.adapter.get("id", "")))
+		r.set_meta("ec_kind_key", kind_key())   # (what this build is: unlink_ecurves keeps your edits only for the same)
 		var made_cages := bool(ecm.get("cage_made", false))
 		ecm.erase("cage_made")
 		MECM.build(r, ecm, pend.get("meshes", {}), m.emp if str(m.emp) != "" else "minoa", bool(pend.get("light", false)))

@@ -335,14 +335,6 @@ static func _rounded(k: PackedVector3Array, radii: PackedFloat32Array, closed: b
 	return out
 
 
-static func plane_of(mode: String, cam_basis := Basis()) -> Dictionary:
-	match mode:
-		"front": return _plane(Vector3.ZERO, Vector3.BACK, Vector3.RIGHT)
-		"side": return _plane(Vector3.ZERO, Vector3.RIGHT, Vector3.BACK * -1.0)
-		"view": return _plane(Vector3.ZERO, cam_basis.z, cam_basis.x)
-	return _plane(Vector3.ZERO, Vector3.UP, Vector3.RIGHT)
-
-
 static func _plane(o: Vector3, n: Vector3, u: Vector3) -> Dictionary:
 	n = n.normalized()
 	u = (u - n * u.dot(n))
@@ -356,14 +348,6 @@ static func spec_ids(spec: Dictionary) -> Array:
 	if int(spec.get("axis", -1)) >= 0:
 		out.append(spec["axis"])
 	return out
-
-
-## The step at `path` (keys "a" / "b" down a boolean's sides) of recipe `spec`.
-static func node_at(spec: Dictionary, path: Array) -> Dictionary:
-	var n := spec
-	for k in path:
-		n = n.get(k, {})
-	return n
 
 
 ## Recipe `spec` with the step at `path` replaced by `node` (a new copy).
@@ -383,21 +367,6 @@ static func is_group(n: Node) -> bool:
 		return true
 	var ex = n.get_meta("extras", {})
 	return ex is Dictionary and bool(ex.get("atrapos_group", false))
-
-
-## The mesh `p` shows, as its edges made it: a painted one (ct_mesh_ops: its zones' borders cut finer - more
-## triangles) gives the one it was painted from, the same triangles as the stored mesh, corner by corner.
-static func shown_mesh(p: MeshInstance3D) -> Mesh:
-	if p.mesh != null and p.mesh.has_meta("paint_of"):
-		var m: Variant = p.mesh.get_meta("paint_of")
-		if m is Mesh:
-			return m
-	return p.mesh
-
-
-## Does mesh `m` carry vertex colours (a generator's paint: the empire hull shader reads its zones from them)?
-static func _has_colors(m: Mesh) -> bool:
-	return m != null and m.get_surface_count() > 0 and (LodKit.fmt(m, 0) & Mesh.ARRAY_FORMAT_COLOR) != 0
 
 
 ## Every edge id recipe `spec` is made from - the edges of its booleans' other sides too (into `out`).
@@ -680,221 +649,6 @@ static func _tidy(f: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## The solid between edge loops: loops [[bottom curve, top curve]...] (the first the outline, the rest
-## holes); `ext`: each end pushed out that much further (a cutter's).
-static func loft_piece(loops: Array, ext := 0.0) -> ArrayMesh:
-	if loops.is_empty():
-		return null
-	var b := Shapes.B.new()
-	var rings := []   # [bottom points, top points] each loop, matched point for point
-	for L in loops:
-		var sb := sample(L[0])
-		var st := sample(L[1])
-		if sb.size() < 3 or st.size() < 3:
-			return null
-		var m := maxi(sb.size(), st.size())
-		if sb.size() != m:
-			sb = _resample_loop(sb, m)
-		if st.size() != m:
-			st = _resample_loop(st, m)
-		rings.append([sb, _matched(sb, st, (L[0].get("n", Vector3.UP) as Vector3).normalized())])
-	var up := (_middle(rings[0][1]) - _middle(rings[0][0]))
-	var n: Vector3 = (loops[0][0].get("n", Vector3.UP) as Vector3).normalized()
-	if up.dot(n) < 0.0:
-		n = -n
-	if ext > 0.0:
-		for r in rings:
-			var lb: PackedVector3Array = r[0]
-			var lt: PackedVector3Array = r[1]
-			for i in lb.size():
-				lb[i] -= n * ext
-				lt[i] += n * ext
-			r[0] = lb
-			r[1] = lt
-	var outer_b: PackedVector3Array
-	var outer_t: PackedVector3Array
-	var holes_b := []
-	var holes_t := []
-	for li in rings.size():
-		var sb: PackedVector3Array = rings[li][0]
-		var st: PackedVector3Array = rings[li][1]
-		var hole := li > 0
-		if (_winding(sb, n) < 0.0) != hole:   # (the outline turning left about up, its holes right: walls face out)
-			sb.reverse()
-			st.reverse()
-		var P := []
-		for i in sb.size():
-			P.append(PackedVector3Array([sb[i], st[i]]))
-		P.append(P[0])
-		b.sheet(P, _creases(sb, true), PackedInt32Array(), true)
-		if hole:
-			holes_b.append(sb)
-			holes_t.append(st)
-		else:
-			outer_b = sb
-			outer_t = st
-	var u := (outer_b[1] - outer_b[0]).normalized()
-	cap(b, keyhole(outer_b, holes_b), -n, u)
-	cap(b, keyhole(outer_t, holes_t), n, u)
-	return _commit(b, true)
-
-
-## Top loop `st` matched to bottom loop `sb` point for point: going round the same way, starting where
-## it lines up best (each wall runs straight up, not twisted - however the two curves were drawn).
-static func _matched(sb: PackedVector3Array, st: PackedVector3Array, n: Vector3) -> PackedVector3Array:
-	var out := st.duplicate()
-	if (_winding(sb, n) < 0.0) != (_winding(out, n) < 0.0):
-		out.reverse()
-	var m := out.size()
-	var cb := _middle(sb)
-	var ct := _middle(out)
-	var best := 0
-	var best_d := INF
-	for off in m:
-		var d := 0.0
-		for i in m:
-			var a := sb[i] - cb
-			var b := out[(i + off) % m] - ct
-			d += (a - n * a.dot(n)).distance_squared_to(b - n * b.dot(n))
-			if d >= best_d:
-				break
-		if d < best_d:
-			best_d = d
-			best = off
-	var r := PackedVector3Array()
-	for i in m:
-		r.append(out[(i + best) % m])
-	return r
-
-
-## A closed loop of points resampled to `m` points spread evenly along it.
-static func _resample_loop(s: PackedVector3Array, m: int) -> PackedVector3Array:
-	var lens := PackedFloat32Array([0.0])
-	for i in s.size():
-		lens.append(lens[i] + s[i].distance_to(s[(i + 1) % s.size()]))
-	var total := lens[lens.size() - 1]
-	var out := PackedVector3Array()
-	var k := 0
-	for j in m:
-		var d := total * j / m
-		while k < s.size() - 1 and lens[k + 1] < d:
-			k += 1
-		var w := (d - lens[k]) / maxf(lens[k + 1] - lens[k], 1e-9)
-		out.append(s[k].lerp(s[(k + 1) % s.size()], w))
-	return out
-
-
-## A baked solid's mesh: its curves at their levels (each curve's plane up its height; outlines
-## adding, holes - "cut" - taking away), the levels stacked: each level's walls, and its floor and
-## roof only where the level below / above doesn't cover it - one closed solid, no booleans.
-static func baked_mesh(spec: Dictionary, cs: Array) -> ArrayMesh:
-	if cs.is_empty():
-		return null
-	var n: Vector3 = (cs[0].get("n", Vector3.UP) as Vector3).normalized()
-	var u := _any_perp(n)
-	var v := n.cross(u)
-	var roles: Dictionary = spec.get("roles", {}) if spec.get("roles") is Dictionary else {}
-	var per: Dictionary = spec.get("per", {}) if spec.get("per") is Dictionary else {}
-	var prs := []   # each curve: its outline, the heights it spans, adds or cuts
-	for c: Dictionary in cs:
-		var s := sample(c)
-		if s.size() < 3 or not c.get("closed", false):
-			continue
-		var f := PackedVector2Array()
-		var off := PackedFloat32Array()   # (each point's height off the curve's plane - a point lifted or lowered)
-		var s0 := _plane_height(s, n)
-		for q in s:
-			f.append(Vector2(q.dot(u), q.dot(v)))
-			off.append(q.dot(n) - s0)
-		if Geometry2D.is_polygon_clockwise(f):
-			f.reverse()
-			off.reverse()
-		var id := str(int(c.get("id", -1)))
-		var h := float((per.get(id, {}) as Dictionary).get("value", spec.get("value", 0.0)))
-		if absf(h) < 1e-6:
-			continue
-		prs.append({"f": f, "off": off, "lo": minf(s0, s0 + h), "hi": maxf(s0, s0 + h), "cut": str(roles.get(id, "add")) == "cut"})
-	# the levels: between each two heights where one starts or ends (the same curves at work: one level)
-	var hs := []
-	for pr: Dictionary in prs:
-		for t in [pr["lo"], pr["hi"]]:
-			if not hs.any(func(q): return absf(q - t) < 1e-6):
-				hs.append(t)
-	hs.sort()
-	var levels := []
-	for i in range(hs.size() - 1):
-		var mid := (float(hs[i]) + float(hs[i + 1])) * 0.5
-		var key := []
-		for k in prs.size():
-			if prs[k]["lo"] < mid and mid < prs[k]["hi"]:
-				key.append(k)
-		if not levels.is_empty() and levels.back()["key"] == key:
-			levels.back()["hi"] = hs[i + 1]
-			continue
-		levels.append({"lo": hs[i], "hi": hs[i + 1], "key": key})
-	for L: Dictionary in levels:
-		var adds := []
-		var cuts := []
-		for k in L["key"]:
-			(cuts if prs[k]["cut"] else adds).append({"o": prs[k]["f"], "h": []})
-		L["r"] = _rs_sub(_rs_union([], adds), cuts)
-	levels = levels.filter(func(L): return not (L["r"] as Array).is_empty())
-	var b := Shapes.B.new()
-	var to3 := func(f: PackedVector2Array, t: float) -> PackedVector3Array:
-		var o := PackedVector3Array()
-		for q in f:
-			o.append(u * q.x + v * q.y + n * t)
-		return o
-	for i in levels.size():
-		var L: Dictionary = levels[i]
-		var lo: float = L["lo"]
-		var hi: float = L["hi"]
-		var h := hi - lo
-		for r: Dictionary in L["r"]:   # (walls: the outline facing out, its holes in)
-			var loops: Array = [[to3.call(r["o"], lo), false]]
-			for hl in r["h"]:
-				loops.append([to3.call(hl, lo), true])
-			for lp in loops:
-				var loop: PackedVector3Array = lp[0]
-				if (_winding(loop, n) < 0.0) != bool(lp[1]):
-					loop.reverse()
-				var P := []
-				for q in loop:
-					P.append(PackedVector3Array([q, q + n * h]))
-				P.append(P[0])
-				b.sheet(P, _creases(loop, true), PackedInt32Array(), true)
-		var below: Array = levels[i - 1]["r"] if i > 0 and absf(float(levels[i - 1]["hi"]) - lo) < 1e-5 else []
-		var above: Array = levels[i + 1]["r"] if i + 1 < levels.size() and absf(float(levels[i + 1]["lo"]) - hi) < 1e-5 else []
-		for side in [[_rs_sub(L["r"], below), lo, -n], [_rs_sub(L["r"], above), hi, n]]:
-			for r: Dictionary in side[0]:
-				var outer: PackedVector3Array = to3.call(r["o"], side[1])
-				if _winding(outer, n) < 0.0:
-					outer.reverse()
-				var holes := []
-				for hl in r["h"]:
-					var h3: PackedVector3Array = to3.call(hl, side[1])
-					if _winding(h3, n) > 0.0:
-						h3.reverse()
-					holes.append(h3)
-				cap(b, keyhole(outer, holes), side[2], u)
-	var m := _commit(b, true)
-	var lifted := false
-	for pr: Dictionary in prs:
-		for o in (pr["off"] as PackedFloat32Array):
-			if absf(o) > 1e-6:
-				lifted = true
-	return _lifted(m, prs, n, u, v) if m != null and lifted else m
-
-
-## The curve's height on its plane (most of its points': one point lifted doesn't move the plane).
-static func _plane_height(s: PackedVector3Array, n: Vector3) -> float:
-	var hs := []
-	for q in s:
-		hs.append(q.dot(n))
-	hs.sort()
-	return hs[hs.size() / 2]
-
-
 ## A baked solid's mesh with its curves' lifted points: every point of it on a curve's edge (in the
 ## heights that curve's extrusion spans) moved up / down as much as the curve is there - its walls
 ## follow the point, the faces beside it tilt to meet it. Shaded again.
@@ -1035,12 +789,6 @@ static func default_axis(c: Dictionary) -> Array:
 		var k0: Vector3 = (c["ctrl"] as PackedVector3Array)[0]
 		return [Vector3(0, k0.y, 0), Vector3.RIGHT, -1]
 	return [Vector3.ZERO, Vector3.UP, -1]
-
-
-## What a solid's mesh is made from, as text (the same text: no need to make it again).
-## A recipe holding the baked solid whose net is `net`.
-static func _holds_spec(spec: Dictionary, net: int) -> bool:
-	return str(spec.get("kind", "")) == "edges" and int(spec.get("net", 0)) == net
 
 
 ## A builder's mesh, turned outward (a closed one by its volume's sign).
@@ -1594,85 +1342,3 @@ static func from_json(arr: Variant) -> Array:
 	return out
 
 
-## A baked solid's curves as they were baked (its spec's c0: {id: curve's json}): {id: curve}.
-static func _c0_curves(c0: Dictionary) -> Dictionary:
-	var old := {}
-	for k in c0:
-		var cs := from_json([c0[k]])
-		if not cs.is_empty():
-			old[int(k)] = cs[0]
-	return old
-
-
-static func _rs_key(r: Dictionary) -> PackedVector2Array:
-	if (r["h"] as Array).is_empty():
-		return r["o"]
-	var o3 := PackedVector3Array()
-	for q: Vector2 in r["o"]:
-		o3.append(Vector3(q.x, q.y, 0))
-	var hs := []
-	for hl: PackedVector2Array in r["h"]:
-		var h3 := PackedVector3Array()
-		for q in hl:
-			h3.append(Vector3(q.x, q.y, 0))
-		hs.append(h3)
-	var out := PackedVector2Array()
-	for q in keyhole(o3, hs):
-		out.append(Vector2(q.x, q.y))
-	return out
-
-
-static func _rs_group(ps: Array) -> Array:
-	var outs := []
-	var holes := []
-	for p: PackedVector2Array in ps:
-		if p.size() < 3 or _sliver(p):
-			continue
-		if Geometry2D.is_polygon_clockwise(p):
-			holes.append(p)
-		else:
-			outs.append({"o": p, "h": [], "a": absf(_area2(p))})
-	for hl: PackedVector2Array in holes:
-		var best := -1
-		for i in outs.size():
-			if Geometry2D.is_point_in_polygon(hl[0], outs[i]["o"]) and (best < 0 or outs[i]["a"] < outs[best]["a"]):
-				best = i
-		if best >= 0:
-			outs[best]["h"].append(hl)
-	for o in outs:
-		o.erase("a")
-	return outs
-
-
-## A hair-thin piece left between two edges drawn almost alike (its area tiny for its length).
-static func _sliver(p: PackedVector2Array) -> bool:
-	var per := 0.0
-	for i in p.size():
-		per += p[i].distance_to(p[(i + 1) % p.size()])
-	return per <= 0.0 or 2.0 * absf(_area2(p)) / per < 1e-3   # (under a millimetre thick, on average)
-
-
-static func _rs_union(a: Array, b: Array) -> Array:
-	var all := a.duplicate()
-	for t: Dictionary in b:
-		var cur := t
-		var rest := []
-		for s: Dictionary in all:
-			var g := _rs_group(Geometry2D.merge_polygons(_rs_key(s), _rs_key(cur)))
-			if g.size() == 1:
-				cur = g[0]
-			else:
-				rest.append(s)
-		rest.append(cur)
-		all = rest
-	return all
-
-
-static func _rs_sub(a: Array, b: Array) -> Array:
-	var cur := a
-	for t: Dictionary in b:
-		var nx := []
-		for s: Dictionary in cur:
-			nx.append_array(_rs_group(Geometry2D.clip_polygons(_rs_key(s), _rs_key(t))))
-		cur = nx
-	return cur

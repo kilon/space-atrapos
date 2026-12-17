@@ -79,7 +79,7 @@ func _build(a: Dictionary, params: Dictionary, shape := false) -> int:
 	var p: Dictionary = MA.call("defaults", a)
 	p.merge(params, true)
 	var emps: Array = a.get("empires", [])
-	var ctx := {"seed": 1, "emp": str(emps[0]) if not emps.is_empty() else "", "params": p, "anim": {}, "guides": {}, "pre": []}
+	var ctx := {"seed": 1, "emp": str(emps[0]) if not emps.is_empty() else "", "params": p, "anim": {}}
 	var s: Script = load(str(a["source"]))
 	var r: Variant = (a["build"] as Callable).call(s, ctx)
 	if not r is Dictionary:

@@ -1,6 +1,6 @@
 @abstract
 extends "res://scripts/editor/mesh_editor/me_model.gd"
-## MeshEditor 3/7 - files: open, save (over the model's own file or its variant), variants, undo / redo, the status line,
+## MeshEditor 3/7 - files: open, save (over the model's own file), undo / redo, the status line,
 ## several parts selected, the shapes and models dropped into the view.
 ## MeshEditor is one class in a chain of files, each extending the one before (scripts/editor/mesh_editor/):
 ## me_base < me_model < me_files < me_edit < me_input < me_screen < mesh_editor.gd - the class the scene uses.
@@ -112,175 +112,37 @@ func _write_material_table(res_path: String) -> void:
 	_say("Saved - and %d material%s into %s (the game's look of it)." % [n, "" if n == 1 else "s", json_path.get_file()])
 
 
-# --- saving: over the file the model was opened from (its variant, or its own) --------------
-
-const ModelOverride := preload("res://scripts/world/models/model_override.gd")
-
+# --- saving: over the file the model was opened from ---------------------------------------
 
 ## Where saving `model_path`'s file `name` (the model's own if none) writes: in a mod, the mod's copy
-## (it overrides the game's); in the game, the open variant of its override (art/overrides/; a new
-## variant if the original is open) - the original kept as it was. A model new to the game is
-## written where it's saved (there's nothing to override).
-## Saving writes over the file the model was opened from (as a 3D suite does): the open variant's, else
-## the model's own file; a file outside the game's folder as it is. (In a mod: the mod's copy.)
+## (it overrides the game's); otherwise the file the model was opened from (a file outside the game's
+## folder as it is).
 func _write_target(model_path: String, name := "") -> String:
 	var file := model_path.get_base_dir().path_join(name) if name != "" else model_path
 	if EditTarget.is_mod() and model_path.begins_with("res://"):
 		return EditTarget.write_path(file)
-	if not model_path.begins_with("res://"):
-		return file
-	if variant > 0 and variant in ModelOverride.variants(model_path):
-		return ModelOverride.file_of(model_path, variant, name)
-	variant = 0
 	return file
 
 
-## What `model_path`'s file `name` reads as: the mod's copy, else the open variant's, else the original.
+## What `model_path`'s file `name` reads as: the mod's copy, else the original.
 func _read_source(model_path: String, name := "") -> String:
 	var file := model_path.get_base_dir().path_join(name) if name != "" else model_path
-	if EditTarget.is_mod():
-		return EditTarget.read_path(file) if EditTarget.overridden(file) else file
-	return ModelOverride.read(model_path, name, variant)
+	if EditTarget.is_mod() and EditTarget.overridden(file):
+		return EditTarget.read_path(file)
+	return file
 
 
-## The model file to open for variant `v`.
-func _model_source(res_path: String, v: int) -> String:
-	if EditTarget.is_mod():
-		return EditTarget.read_path(res_path) if EditTarget.overridden(res_path) else res_path
-	return ModelOverride.read(res_path, "", v)
+## The model file to open for `res_path`.
+func _model_source(res_path: String) -> String:
+	return _read_source(res_path)
 
 
-## The variant opening `res_path` means: `v`, or (-1) the active one - none in a mod.
-func _variant_to_open(res_path: String, v: int) -> int:
-	if EditTarget.is_mod() or res_path == "":
-		return 0
-	return ModelOverride.active(res_path) if v < 0 else v
-
-
-func _refresh_variants(res_path := path) -> void:
-	_variants = [] if EditTarget.is_mod() or res_path == "" else ModelOverride.variants(res_path)
-	_fill_variants()
-	fill_variant_browser(res_path)
-
-
-## The variants' list: Original, then each variant (the latest marked active), the open one picked.
-func _fill_variants() -> void:
-	if _variant_opt == null:
-		return
-	_variant_opt.clear()
-	_variant_opt.add_item("Original", 0)
-	for n in _variants:
-		var t := ModelOverride.saved_at(path, n)
-		_variant_opt.add_item("Variant %d%s" % [n, "  · active" if n == _variants[-1] else ""], n)
-		_variant_opt.set_item_tooltip(_variant_opt.item_count - 1, ("Saved %s" % Time.get_datetime_string_from_unix_time(t, true)) if t > 0 else "Not saved yet: the original's mesh")
-	_variant_opt.select(maxi(0, _variant_opt.get_item_index(variant)))
-	_variant_state()
-
-
-func _variant_state() -> void:
-	if _variant_opt == null:
-		return
-	var game := not EditTarget.is_mod() and path != "" and EditTarget.writable()
-	_variant_opt.disabled = not game
-	(_variant_btns[0] as Button).disabled = not game
-	(_variant_btns[1] as Button).disabled = not game or model == null
-	(_variant_btns[2] as Button).disabled = not game or variant <= 0
-
-
-## The running game's copies of `res_path` forgotten: it draws the active variant (or the original).
+## The running game's copies of `res_path` forgotten: it draws the saved file.
 func _forget_game(res_path: String) -> void:
-	ModelOverride.forget(res_path)
 	if MeshIO.is_character(res_path):
 		var id := res_path.get_file().get_basename()
 		Stage3D._scenes.erase(id)
 		CosmosModels.forget(id)
-
-
-## Opens variant `n` of the open model (0 - the original).
-func open_variant(n: int) -> void:
-	if n == variant or path == "":
-		_fill_variants()
-		return
-	_ask_unsaved(func(): _open(path, n))
-	_fill_variants.call_deferred()   # (kept on the open one till the other is in)
-
-
-## A new variant starting from the original: the latest, so the game uses it.
-func add_variant() -> void:
-	if path == "" or EditTarget.is_mod():
-		return
-	_ask_unsaved(func():
-		var n := ModelOverride.add(path)
-		_forget_game(path)
-		dirty = false
-		open_now(path, n)
-		_fill_files()
-		_update_ui()
-		_say("Variant %d of %s: from the original - the active one now. Save to keep your edits in it." % [n, path.get_file()]))
-
-
-## The open variant - unsaved edits and all - copied as a new variant (the latest: the game uses it).
-func duplicate_variant() -> void:
-	if path == "" or model == null or EditTarget.is_mod():
-		return
-	var from := variant
-	variant = ModelOverride.add(path, from)
-	if write_to(path) == OK:
-		_say("Variant %d: a copy of %s - the active one now." % [variant, "the original" if from <= 0 else "variant %d" % from])
-
-
-## The open variant deleted (asks first); the active one (or the original) opened.
-func erase_variant(ask := true) -> void:
-	if path == "" or variant <= 0 or EditTarget.is_mod():
-		return
-	var go := func():
-		var gone := variant
-		ModelOverride.erase(path, gone)
-		_forget_game(path)
-		dirty = false
-		open_now(path)
-		_fill_files()
-		_update_ui()
-		_say("Variant %d erased - %s." % [gone, ("variant %d is active" % variant) if variant > 0 else "the game uses the original"])
-	if ask:
-		UI.confirm(self, "ERASE THE VARIANT", "Delete variant %d of %s?%s" % [variant, path.get_file(), "\nIt's the active one: the game goes back to %s." % (("variant %d" % _variants[-2]) if _variants.size() > 1 else "the original") if variant == _variants.back() else ""], go, "Erase", "Keep")
-	else:
-		go.call()
-
-
-## The open model has an override (or, in a mod, the mod's copy).
-func has_override() -> bool:
-	if path == "":
-		return false
-	return EditTarget.overridden(path) if EditTarget.is_mod() else ModelOverride.has(path)
-
-
-## Revert to the original: every variant of the override (in a mod, the mod's copies) deleted, the
-## original opened again, the running game's copies of it forgotten - it draws the original again.
-func revert_to_original(ask := true) -> void:
-	if not has_override():
-		_say("This model has no override - it's the original.")
-		return
-	var many := ModelOverride.variants(path).size() if not EditTarget.is_mod() else 1
-	var go := func():
-		if EditTarget.is_mod():
-			for p in [path, path.get_base_dir() + "/model.json"]:
-				if FileAccess.file_exists(EditTarget.write_path(p)) and (p == path or MeshIO.is_character(path)):
-					DirAccess.remove_absolute(EditTarget.write_path(p))
-		else:
-			for n in ModelOverride.variants(path):
-				ModelOverride.erase(path, n)
-		_forget_game(path)
-		dirty = false
-		var was := path
-		open_now(was, 0)
-		_fill_files()
-		_update_ui()
-		_say("Back to the original %s (the override deleted)." % was.get_file())
-	if ask:
-		UI.confirm(self, "REVERT TO THE ORIGINAL", "Delete your saved changes to %s%s and go back to the original?" % [path.get_file(), "" if many <= 1 else " - all %d variants -" % many], go, "Revert", "Keep")
-	else:
-		go.call()
 
 
 func _start_scan() -> void:
@@ -365,9 +227,9 @@ func _fill_files() -> void:
 		_files.set_item_metadata(i, p)
 		if MeshIO.is_character(p):
 			_files.set_item_custom_fg_color(i, Color(1.0, 0.85, 0.55))
-		if EditTarget.overridden(p) or (not EditTarget.is_mod() and ModelOverride.has(p)):
-			_files.set_item_custom_fg_color(i, Color(0.55, 1.0, 0.6))   # (edited: an override of it is used)
-		_files.set_item_tooltip(i, EditorIcons.tip(p.get_file().get_basename().capitalize(), "double-click", p + ("\nA character's model file." if MeshIO.is_character(p) else "") + ("\nYour mod has its own copy." if EditTarget.overridden(p) else "") + ("\nEdited: your version is the one the game uses." if not EditTarget.is_mod() and ModelOverride.has(p) else "")))
+		if EditTarget.overridden(p):
+			_files.set_item_custom_fg_color(i, Color(0.55, 1.0, 0.6))   # (your mod's copy of it is used)
+		_files.set_item_tooltip(i, EditorIcons.tip(p.get_file().get_basename().capitalize(), "double-click", p + ("\nA character's model file." if MeshIO.is_character(p) else "") + ("\nYour mod has its own copy." if EditTarget.overridden(p) else "")))
 
 
 ## Saves the model as glb at its path (Save as, if it has none), then `then`.
@@ -409,8 +271,6 @@ func save(then := Callable()) -> void:
 ## Writes the model to `res_path` (through EditTarget) - its mirror modifiers
 ## applied; dirty cleared. The error code.
 func write_to(res_path: String) -> int:
-	if res_path != path:
-		variant = 0   # (saved as another model: its own override)
 	var file := _write_target(res_path)
 	SelectOutline.show(_outlined, false, Color.WHITE, false)   # (not saved with it)
 	_outlined = null
@@ -515,15 +375,8 @@ func write_to(res_path: String) -> int:
 		return err
 	path = res_path
 	dirty = false
-	_refresh_variants()
 	_update_ui()
-	var note := ""
-	if not EditTarget.is_mod() and res_path.begins_with("res://"):
-		if variant > 0:
-			note = " (variant %d%s)" % [variant, ", active: the game uses it" if variant == _variants.back() else " - not the latest: the game uses variant %d" % _variants.back()]
-		elif ModelOverride.has(res_path):
-			note = " - the game uses its variant %d (the latest); Revert to original to use this" % ModelOverride.active(res_path)
-	_say("Saved %s%s." % [file if not res_path.begins_with("res://") or EditTarget.is_mod() else res_path, note])
+	_say("Saved %s." % [file if not res_path.begins_with("res://") or EditTarget.is_mod() else res_path])
 	_start_scan()
 	return OK
 
@@ -565,8 +418,6 @@ func save_to_path(f: String, then := Callable()) -> void:
 	if f.begins_with("res://.godot"):
 		_say("Not there: that folder is the engine's.")
 		return
-	if f != path:
-		variant = 0   # (another file: written as it is, no variant)
 	path = f
 	save(then)
 
@@ -739,9 +590,6 @@ func _update_ui() -> void:
 	for a in 3:
 		(_sym_btns[a] as Button).set_pressed_no_signal(sym[a])
 	_save_btn.disabled = not EditTarget.writable()
-	if _revert_btn:
-		_revert_btn.disabled = not has_override()
-	_variant_state()
 	if _tpose_btn:
 		_tpose_btn.set_pressed_no_signal(is_tposed())
 		_weapons_btn.set_pressed_no_signal(weapons_shown)
@@ -803,9 +651,6 @@ func set_left_tab(t: String) -> void:
 			(extra[k] as Control).visible = t == k   # (a host's tab: Morpheas's generators)
 	for k in _view_btns:
 		(_view_btns[k] as Button).visible = t == "models" or (extra.has(t) and (extra[t] as Node).has_meta("list_view"))
-	var vb = get_meta("variant_browser") if has_meta("variant_browser") else null
-	if vb is Control and is_instance_valid(vb):
-		(vb as Control).get_parent().visible = not extra.has(t)   # (a host's tab: no model's variants under it)
 	shape_tools.browser.visible = false   # (the old shape library: the primitives' tab shows ECurve primitives)
 	if has_meta("prims") and is_instance_valid(get_meta("prims")):
 		(get_meta("prims") as Control).visible = t == "shapes"
@@ -946,7 +791,7 @@ static func _box_lines(b: AABB) -> ArrayMesh:
 func _drop_bounds(res_path: String) -> Variant:
 	var c: Dictionary = get_meta("drop_reads", {})
 	if not c.has(res_path):
-		var file := _model_source(res_path, _variant_to_open(res_path, -1))
+		var file := _model_source(res_path)
 		var h := [null, null]
 		var id := WorkerThreadPool.add_task(func():
 			var src: Node3D = MeshIO.read(file)
@@ -1034,7 +879,7 @@ func _drop_shape(at: Vector2, data: Variant) -> void:
 func add_model_into(res_path: String, at := Vector3.INF, now := false) -> Node3D:
 	if model == null:
 		new_model(true)
-	var file := _model_source(res_path, _variant_to_open(res_path, -1))
+	var file := _model_source(res_path)
 	if not now:
 		# (read on a worker - a big model doesn't stop the editor; added once it's read)
 		if has_meta("drop_job"):
@@ -1186,8 +1031,8 @@ func _add_read_model(src: Node3D, res_path: String, at: Vector3) -> Node3D:
 	src.free()
 	# (an ECurve object stored before: its edges come with it - their ids made new, so they don't meet
 	# the open object's)
-	# (beside the file it was read from - the model's active variant, not the open object's)
-	var cf := _model_source(res_path, _variant_to_open(res_path, -1)) + ".curves.json"
+	# (beside the file it was read from, not the open object's)
+	var cf := _model_source(res_path) + ".curves.json"
 	if FileAccess.file_exists(cf):
 		var jd = JSON.parse_string(FileAccess.get_file_as_string(cf))
 		if jd is Dictionary:
@@ -1224,8 +1069,8 @@ func _add_read_model(src: Node3D, res_path: String, at: Vector3) -> Node3D:
 
 
 ## A finished conversion batch stored, so the object isn't converted again: the open object (`kind`
-## "open") saved as it is now - a new variant of a game model, which the game then uses; a dropped object
-## ("drop") written as its source model's new variant - its converted solids in place of its meshes, each
+## "open") saved as it is now; a dropped object
+## ("drop") written beside its source model - its converted solids in place of its meshes, each
 ## with its materials and, a skinned one, its skin and the weights its old mesh had.
 func store_converted(b: Dictionary) -> void:
 	var pth := str(b.get("path", ""))
@@ -1261,8 +1106,6 @@ func store_converted(b: Dictionary) -> void:
 				var ex1: Dictionary = (n0.get_meta("extras", {}) as Dictionary).duplicate() if n0.get_meta("extras", {}) is Dictionary else {}
 				ex1["atrapos_group"] = true
 				n0.set_meta("extras", ex1)
-		if variant == 0 and path.begins_with("res://") and not EditTarget.is_mod():
-			variant = ModelOverride.add(path)   # (stored as a new variant - the game's own file never written over)
 		var ofile := _write_target(path)
 		var ocs: Array = curve_tools.to_json(curve_tools.curves)
 		var oh := [null]
@@ -1296,9 +1139,8 @@ func store_converted(b: Dictionary) -> void:
 		if ids.has(int(c.get("id", -1))):
 			cs.append(c)
 	var cjs: Array = curve_tools.to_json(cs)
-	var n := ModelOverride.add(pth)
-	var file := ModelOverride.file_of(pth, n)
-	var src_file := _model_source(pth, _variant_to_open(pth, n - 1) if n > 1 else 0)
+	var file := _write_target(pth)
+	var src_file := _model_source(pth)
 	var h := [null]
 	var id2 := WorkerThreadPool.add_task(func(): h[0] = _store_ecurve_work(src_file, copy, file, JSON.stringify({"curves": cjs}, "\t")), false, "ECurves: store")
 	set_meta("store_write", [id2, h, pth, copy])
@@ -1319,7 +1161,6 @@ func _store_write_step() -> void:
 			if MeshIO.is_character(path):
 				_write_material_table(path)
 			dirty = false
-			_refresh_variants()
 			_update_ui()
 		_start_scan()
 		_say("%s stored as an ECurve object - %s again, it needn't be converted." % [str(w[2]).get_file(), "opened" if w.size() > 4 else "added"])

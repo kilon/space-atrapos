@@ -87,12 +87,6 @@ var _refill := false
 var _art_ok := ""                   # (a character you agreed to save over)
 var _model_mats: Array = []
 var _tpose_btn: Button
-var _revert_btn: Button
-var variant := 0                     # the open variant of its override (0 - the original)
-var _pending_variant := 0            # (the variant being opened)
-var _variants: Array = []            # the open model's variants (ModelOverride.variants)
-var _variant_opt: OptionButton
-var _variant_btns: Array = []        # add, duplicate, erase
 ## The parts selected (Ctrl / Shift+click adds), in the order picked; `part` is the last (the active one).
 var sel_parts: Array = []
 ## The part that was selected when another was right-clicked (a boolean's A).
@@ -281,10 +275,6 @@ var _mm := {}           # axis -> the points' mirror map (for the mesh as it is 
 var _tri_of := {}       # Vector3i(sorted points) -> triangle
 
 
-func _sym_key() -> String:
-	return "%d|%d|%d|%s" % [em.get_instance_id(), em.topo, em.points.size(), em.points[0] if em.points.size() > 0 else Vector3.ZERO]
-
-
 func _mirror_map(a: int) -> PackedInt32Array:
 	_sym_ref()   # (twins paired where the sides last matched - not where one side's been moved to)
 	if not _mm.has(a):
@@ -370,7 +360,6 @@ func selected_parts() -> Array:
 
 
 # --- defined in the files above, called from below them ----------------------------------------
-@abstract func fill_variant_browser(res_path := "") -> void
 @abstract func toggle_wire() -> void
 @abstract func update_side_panel() -> void
 @abstract func _leave_edit(keep := true) -> void
@@ -384,9 +373,7 @@ func selected_parts() -> Array:
 @abstract func _sync_sel_coords(force := false) -> void
 @abstract func _sync_gizmo() -> void
 @abstract func _outline_part() -> void
-@abstract func _model_source(res_path: String, v: int) -> String
-@abstract func _variant_to_open(res_path: String, v: int) -> int
-@abstract func _refresh_variants(res_path := path) -> void
+@abstract func _model_source(res_path: String) -> String
 @abstract func guard(next: Callable) -> void
 @abstract func _update_ui() -> void
 @abstract func _ecurve_skin(p: MeshInstance3D) -> void

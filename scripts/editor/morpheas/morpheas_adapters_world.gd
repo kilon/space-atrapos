@@ -1459,46 +1459,6 @@ static func _harbour(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": head * 0.8, "note": "%s: %d triangles, %d cranes (lit, as by night)" % [kind, int(d["tris"]), i]}
 
 
-## The cargo arm in its frame (x out of the hatch, y up from its sill, z along the ship): the hatch's face at x 0, the
-## stages run out `reach` of the way to the pick point, the spreader let down `lower`, a container on it.
-static func _cargo_arm(s: GDScript, c: Dictionary) -> Dictionary:
-	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
-	var p: Dictionary = c["params"]
-	var size: Vector3 = load("res://scripts/world/looks/container_look.gd").SIZE
-	var lh := size.z + 0.85
-	var d: Dictionary = s.call("build", int(c["seed"]), {"empire": emp, "h": ShipKit.HATCH_H, "w": ShipKit.HATCH_W, "size": size, "lh": lh, "n": 3})
-	var mat := "hull:" + emp
-	var xr1 := -0.5
-	var cx := float(d["cross"])
-	var drop := -0.6 - size.z * 0.5 - 0.1
-	var pick := ShipKit.HATCH_H + 0.12 + 0.25 + size.z * 0.5
-	var hx := lerpf(drop, pick, clampf(float(p.get("reach", 0.5)), 0.0, 1.0))
-	var e := maxf(0.0, hx + cx + 0.2 - xr1)
-	var low := maxf(0.0, float(p.get("lower", 0.0)))
-	var sf: Array = [{"mesh": d["housing"], "material": mat, "name": "Housing", "xform": Transform3D(Basis(), Vector3(xr1, 0, 0))}]
-	for k in (d["stages"] as Array).size():
-		sf.append({"mesh": d["stages"][k], "material": mat, "name": "Stage %d" % (k + 1), "xform": Transform3D(Basis(), Vector3(xr1 + e * (k + 1) / 3.0, 0, 0))})
-	for sx in [-1.0, 1.0]:
-		sf.append({"mesh": d["trolley"], "material": mat, "name": "Trolleys", "xform": Transform3D(Basis(), Vector3(hx + sx * cx, 0, 0))})
-	var sp := Vector3(hx, float(d["su"]) - low, 0)
-	var jt := float(d["jaw_travel"]) * (1.0 - clampf(float(p.get("jaws", 1.0)), 0.0, 1.0))
-	sf.append({"mesh": d["spreader"], "material": mat, "name": "Spreader", "xform": Transform3D(Basis(), sp)})
-	sf.append({"mesh": d["jaws_p"], "material": mat, "name": "Jaws", "xform": Transform3D(Basis(), sp + Vector3(0, 0, jt))})
-	sf.append({"mesh": d["jaws_n"], "material": mat, "name": "Jaws", "xform": Transform3D(Basis(), sp - Vector3(0, 0, jt))})
-	var len := float(d["trolley_bot"]) - (sp.y + float(d["spread_t"]))
-	if len > 0.02:
-		for k in 4:
-			sf.append({"mesh": d["cable"], "material": mat, "name": "Cables", "xform": Transform3D(Basis().scaled(Vector3(1, len, 1)), Vector3(hx + (cx if k % 2 else -cx), float(d["trolley_bot"]), float(d["cable_z"]) * (1.0 if k < 2 else -1.0)))})
-	if bool(p.get("container", true)):
-		sf.append({"mesh": load("res://scripts/world/looks/container_look.gd").build(int(c["seed"]), {})["mesh"], "material": mat, "name": "Container (its load)",
-			"xform": Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(hx, sp.y - 0.01 - size.y, 0))})
-	var tris := 0
-	for k in sf.size():
-		var a: Array = (sf[k]["mesh"] as ArrayMesh).surface_get_arrays(0)
-		tris += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	return {"surfaces": sf, "size": 6.0, "note": "%d triangles; the stages %.1f m out, the spreader %.1f m down%s" % [tris, e, low, "" if bool(d["fits"]) else " - the container doesn't fit the hatch under it"]}
-
-
 ## A look's output with its recorded cage model ("ecm" key, or its mesh's meta "ec_model") as the entry's result - or {}.
 static func _ecm_result(m: Variant, size: float, note: String) -> Dictionary:
 	if not MorpheasAdapters.cage_wanted() or not m is Dictionary or str((m as Dictionary).get("format", "")) != "ecm" or (m as Dictionary).get("layers", []).is_empty():
@@ -1738,7 +1698,6 @@ static func _nature_model(m: Dictionary, key: Callable, k := 1.0, pre := "", mor
 static func _flora_layer(o: Dictionary, pre := "") -> String:
 	var kd := str(o["id"]).get_file().get_slice("_loft", 0)
 	return pre + ("wood" if kd == "bark" else "leaves" if kd == "leaf" else "cards" if kd == "card" else kd)
-
 
 
 ## Surfaces `sf` (each {arrays | mesh, name, part?, xform?, layer?}) as one ECM of quad cages (TownEC.cages: flat quads at level 0, rings

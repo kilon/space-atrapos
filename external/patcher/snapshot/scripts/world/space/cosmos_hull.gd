@@ -25,7 +25,8 @@ static func size_of(kind: String, empire: String) -> float:
 ## `empire`: whose it is ("pirates": a raider's; unknown: the independents' plain hull).
 static func build(root: Node3D, rng: RandomNumberGenerator, kind: String, empire: String) -> Array:
 	var reach: float = size_of(kind, empire) * 11.0
-	return EmpireHulls.place(root, empire, DESIGN.get(kind, kind), reach, rng.randi())
+	var sd := rng.randi()
+	return EmpireHulls.place(root, empire, DESIGN.get(kind, kind), reach, sd, kind, sd)
 
 
 ## Is the hull such a ship would wear made? (Its build is started if not: launch it later.)
@@ -35,11 +36,12 @@ static func ready(kind: String, empire: String) -> bool:
 
 ## A design's hull (ShipDesigns.hull_of(id) - `h`) into `root`: the same as anyone flying that design wears, you
 ## or them - EmpireHulls' at its size and variant, or MinoanShip's own. Returns the engine nozzles' positions.
-static func place_of(root: Node3D, h: Dictionary) -> Array:
+## `copy_seed`: this ship's own (which of its design's variants it is - each ship of a design can be another).
+static func place_of(root: Node3D, h: Dictionary, copy_seed := -1) -> Array:
 	if h.get("minoan", false):
 		return MinoanShip.place_npc(root)
 	var kind := str(h["kind"])
-	return EmpireHulls.place(root, str(h["emp"]), DESIGN.get(kind, kind), float(h["reach"]), int(h["variant"]))
+	return EmpireHulls.place(root, str(h["emp"]), DESIGN.get(kind, kind), float(h["reach"]), int(h["variant"]), kind, copy_seed)
 
 
 ## Is a design's hull (hull_of's `h`) made? (Its build is started if not: launch it later.)

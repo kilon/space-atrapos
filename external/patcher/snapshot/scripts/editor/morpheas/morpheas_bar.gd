@@ -5,11 +5,10 @@ extends RefCounted
 ## the select modes (vertex, edge, face, auto), then the gizmo's toggle; Undo / Redo; the viewport's tools (ECurves' toolbar, in one row: what
 ## doesn't fit goes into More); Revert and Save (the model's Save while modelling) - every button one square,
 ## the drop-downs one width (the tools' and the mode's at their own sizes) (fit(): one rule, applied each frame); More (the least
-## used: New asset, Duplicate, the panels' switches, the docs, the tutorial, the model's file and variant actions - and
+## used: New asset, Duplicate, the panels' switches, the docs, the tutorial, the model's file actions - and
 ## the viewport's tools that didn't fit); the FPS counter docked at the right end. The status line is under the viewport
 ## (beside the build's counts); the panels' captions are gone (nothing left for them to label).
-## The code and the debugger's panels, the Modifiers tool and Cyclops's eye are gone from Morpheas (the asset's files
-## kept out of sight - the builds read them). apply() lays it all out - on a Morpheas just built and, live, on
+## The code and the debugger's panels are gone from Morpheas (the asset's files kept out of sight - the builds read them). apply() lays it all out - on a Morpheas just built and, live, on
 ## one built by older code (Morpheas calls it while its meta "layout_bar" isn't VERSION); tick() (each frame, the link)
 ## keeps the tools' row to one line. No class name: loaded by path.
 ##   load("res://scripts/editor/morpheas/morpheas_bar.gd").apply(morpheas)
@@ -30,23 +29,13 @@ const FPS_PX := 14
 const TO_MORE := ["PanelSwitches", "DocsButton", "TutorialButton"]
 
 
-## The bar laid out (idempotent): the panels retired, the rows merged, the sizes doubled.
+## The bar laid out (idempotent): the rows merged, the sizes doubled.
 static func apply(m: Control) -> void:
 	m.set_meta("layout_bar", VERSION)
 	var bar := _bar(m)
 	var kept := m.get_node_or_null("KeptOutOfSight") as Control
 	if bar == null or kept == null or m.get("model") == null or m.model.ed == null:
 		return
-	if m.has_meta("cyclops"):   # (a Cyclops left over the old code panel by older code: gone)
-		var cy: Variant = m.get_meta("cyclops")
-		if is_instance_valid(cy) and cy is Node:
-			var panel := (cy as Node).get_parent()
-			(panel if panel and panel.name == "CyclopsPanel" else cy as Node).queue_free()
-		m.remove_meta("cyclops")
-	_retire_panel(m, "code", kept, "")
-	_retire_panel(m, "dock", kept, "MorpheasDebugger")
-	_drop_search(m)
-	_drop_modifiers(m, kept)
 	_merge(m, bar)
 	_status_line(m)
 	_size(m, bar)
@@ -61,60 +50,6 @@ static func _bar(m: Control) -> HBoxContainer:
 		if b:
 			b.name = "TopToolbar"
 	return b
-
-
-## A panel taken off Morpheas's UI: its body kept out of sight (still the code's buffer the builds read / the debugger's
-## tabs, unused), its frame gone, its switch with it.
-static func _retire_panel(m: Control, id: String, kept: Control, body_name: String) -> void:
-	var P = m.get("panels")
-	if P == null or not P.panels.has(id):
-		return
-	var e: Dictionary = P.panels[id]
-	var body: Control = e["body"]
-	var wrap: Control = e["wrap"]
-	if is_instance_valid(body):
-		if body_name != "":
-			body.name = body_name
-		if body.get_parent():
-			body.get_parent().remove_child(body)
-		kept.add_child(body)
-	if is_instance_valid(wrap) and wrap.get_parent():
-		wrap.get_parent().remove_child(wrap)
-		wrap.queue_free()
-	P.panels.erase(id)
-	P.order.erase(id)
-	if P.maxed == id:
-		P.maxed = ""
-	var sw = P.get("_switches")
-	if is_instance_valid(sw) and sw is Control:
-		var b := (sw as Control).get_node_or_null("Switch_" + id)
-		if b:
-			b.get_parent().remove_child(b)
-			b.queue_free()
-
-
-## The old dock's find in files: gone.
-static func _drop_search(m: Control) -> void:
-	var d = m.get("_dock")
-	if d != null and is_instance_valid(d) and d is TabContainer:
-		var s := (d as TabContainer).get_node_or_null("Search")
-		if s:
-			s.get_parent().remove_child(s)
-			s.queue_free()
-
-
-## The Modifiers tool gone (its tab; the recipe's steps panel it held kept out of sight - the recipe runs on).
-static func _drop_modifiers(m: Control, kept: Control) -> void:
-	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
-	var mt := tabs.get_node_or_null("Modifiers") if tabs else null
-	if mt == null:
-		return
-	var st = m.get("steps_panel")
-	if is_instance_valid(st) and st is Control and mt.is_ancestor_of(st):
-		st.get_parent().remove_child(st)
-		kept.add_child(st)
-	tabs.remove_child(mt)
-	mt.queue_free()
 
 
 ## The Snap enable toggle (made when missing; "SnapToggle"): ec_actions.gd's entry "ec_snap" - its icon, words and key;
@@ -281,7 +216,7 @@ static func _merge(m: Control, bar: HBoxContainer) -> void:
 		bar.move_child(c, i)
 		i += 1
 	# The least used into More: the panels' switches, the docs, the tutorial; New asset and Duplicate; the model's
-	# file and variant actions but its Save.
+	# file actions but its Save.
 	for n in TO_MORE:
 		var c := bar.get_node_or_null(n)
 		if c:
@@ -397,7 +332,7 @@ static func _more(bar: Control, link: Node) -> MenuButton:
 		b.flat = false
 		b.focus_mode = Control.FOCUS_NONE
 		b.icon = EditorIcons.get_icon("menu")
-		b.tooltip_text = EditorIcons.tip("More", "", "The rest of the top toolbar: New asset, Duplicate as new asset, the panels (tools, viewport),\nthe docs, the tutorial, the model's files and variants - and the viewport's tools that don't fit in the bar.")
+		b.tooltip_text = EditorIcons.tip("More", "", "The rest of the top toolbar: New asset, Duplicate as new asset, the panels (tools, viewport),\nthe docs, the tutorial, the model's files - and the viewport's tools that don't fit in the bar.")
 		b.get_popup().add_theme_font_size_override("font_size", 18)
 	if link and b.about_to_popup.get_connections().is_empty() and link.has_method("more_fill"):
 		b.about_to_popup.connect(Callable(link, "more_fill").bind(b))

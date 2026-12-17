@@ -150,13 +150,6 @@ func save_beside(file: String) -> int:
 	return IO.write(to, M.to_ecm(r))
 
 
-## The scene's ECurve model (the editor's own root's, else the generated one's) - for saving or a test.
-func scene_ecm() -> Dictionary:
-	var M: GDScript = load(MECM_PATH)
-	var r: Node3D = M.root_of(ed)
-	return M.to_ecm(r) if r != null else {}
-
-
 static func sample(c: Dictionary, per := 12) -> PackedVector3Array:
 	return load("res://scripts/editor/mesh/curve/curve_meshes.gd").sample(c, per)
 
@@ -169,5 +162,3 @@ static func _fresh(_p: Variant = null) -> bool:
 	return false
 
 
-func add_curve(_c: Dictionary) -> int:
-	return -1

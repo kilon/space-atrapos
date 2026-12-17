@@ -35,9 +35,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# (the models' variants the tests make and read: their own folder in the throwaway user data - never
-	# the project's art/overrides, where the user's own edits of the game's models live)
-	(load("res://scripts/world/models/model_override.gd") as GDScript).set("dir", "user://test_overrides/")
 	var filter := ""
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():
@@ -46,6 +43,12 @@ func _run() -> void:
 	var only: PackedStringArray = args[1].split(",") if args.size() > 1 else PackedStringArray()
 	var catcher := ErrorCatcher.new()
 	OS.add_logger(catcher)
+	# (the assets' variants read from an empty store of the run's own: the game's builds as the code makes them - never
+	# the variants saved in data/variants (test_variants.gd makes its own))
+	var vs: GDScript = load("res://scripts/world/assets/variants.gd")
+	vs.dir = "user://test_variants_store/"
+	vs.forget()
+	Engine.set_meta("test_variants_dir", vs.dir)
 	# Wait for the autoloads to settle: the sprites load on background threads
 	# (tests running meanwhile would race the loader, and anything it logs
 	# would be blamed on whichever test was running).

@@ -67,7 +67,7 @@ func set_prop(node: Node3D, k: String, v: Variant, undoable := true) -> void:
 func _start(ref: Dictionary, part: String, node: Node3D, at: Vector3, undoable := true) -> void:
 	var a := MorpheasAdapters.find(m.adapters, str(ref["adapter"]))
 	var out := {}
-	var ctx := {"seed": int(ref["seed"]), "emp": str(ref["emp"]), "params": (ref["params"] as Dictionary).duplicate(true), "anim": {}, "guides": {}, "pre": []}
+	var ctx := {"seed": int(ref["seed"]), "emp": str(ref["emp"]), "params": (ref["params"] as Dictionary).duplicate(true), "anim": {}}
 	var build: Callable = a["build"]
 	var src := str(ref["source"])
 	var fresh := node == null   # (a new one: where it's found - an empire's, a type's that has it - noted in its ref)
@@ -144,7 +144,7 @@ static func make_any(a: Dictionary, part: String, emp_first := "") -> Dictionary
 			tries += 1
 			var p := base.duplicate()
 			p.merge(st[1], true)
-			var r := make(s, a["build"], {"seed": 1, "emp": str(e), "params": p, "anim": {}, "guides": {}, "pre": []}, part)
+			var r := make(s, a["build"], {"seed": 1, "emp": str(e), "params": p, "anim": {}}, part)
 			if not r.has("error"):
 				r["emp"] = str(e)
 				r["params"] = p

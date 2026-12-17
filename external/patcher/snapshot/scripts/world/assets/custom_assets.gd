@@ -220,10 +220,6 @@ static func spawn(id: String, parent: Node, xf := Transform3D.IDENTITY, seed := 
 	h.name = "Asset_" + id
 	h.transform = xf
 	h.add_to_group(GROUP)
-	if str(a.get("recipe", "")) != "":   # (a recipe asset: built from its recipe - seed 0, the recipe's own)
-		parent.add_child(h)
-		h.begin_recipe(str(a["recipe"]), seed if seed != 0 else -1)
-		return h
 	if not ResourceLoader.exists(str(a.get("script", ""))):
 		h.free()
 		return null
@@ -232,7 +228,7 @@ static func spawn(id: String, parent: Node, xf := Transform3D.IDENTITY, seed := 
 		h.free()
 		return null
 	parent.add_child(h)
-	h.begin(s, seed, params, id)
+	h.begin(s, seed, params)
 	return h
 
 
@@ -270,19 +266,9 @@ class Holder:
 	var _task := -1
 	var _out := {}
 
-	func begin(s: Script, seed: int, params: Dictionary, id := "") -> void:
+	func begin(s: Script, seed: int, params: Dictionary) -> void:
 		var out := _out
-		var work := func():
-			out.merge(CustomAssets.make(s, seed, params))
-			if id != "" and out.get("surfaces") is Array and Recipes.has_layers("asset:" + id):
-				out["surfaces"] = Recipes.apply("asset:" + id, out["surfaces"], seed)   # (generator layers on your asset)
-		_task = WorkerThreadPool.add_task(work, false, "custom asset")
-		set_process(true)
-
-	## A recipe asset: its model's recipe built (Recipes.build: the generator's code again, then the steps).
-	func begin_recipe(model: String, seed: int) -> void:
-		var out := _out
-		_task = WorkerThreadPool.add_task(func(): out.merge(Recipes.build(model, seed)), false, "recipe asset")
+		_task = WorkerThreadPool.add_task(func(): out.merge(CustomAssets.make(s, seed, params)), false, "custom asset")
 		set_process(true)
 
 	func _process(_d: float) -> void:

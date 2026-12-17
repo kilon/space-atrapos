@@ -280,13 +280,8 @@ func test_older_models_and_recipes_dropped() -> void:
 	f.close()
 	check(Recipes.read(model, model).is_empty(), "a recipe with no format: dropped")
 	var n := Recipes.normalized({"format": 1, "base": {"kind": "code"}, "steps": [{"kind": "code", "script": "x"}], "layer": {"taken": ["A"]}})
-	check(Recipes.is_empty(n) and (n["steps"] as Array).is_empty(), "format 1's records ignored in memory too")
+	check(Recipes.is_empty(n) and not n.has("steps"), "format 1's records ignored in memory too")
 	check(Recipes.write(model, n) == OK and not FileAccess.file_exists(model + Recipes.SUFFIX), "an empty recipe: the file removed")
-	# the old surface helpers: harmless
-	var parts := [{"arrays": [], "name": "Hull", "path": "Hull"}]
-	check(Recipes.apply_layer(parts, {"hidden": ["Hull"]}, {}, [])["parts"].size() == 1, "apply_layer ignores format 1's record")
-	check(Recipes.morph_part(parts, "Hull", {"order": ["", "B"], "weights": {"B": 0.5}}, []).is_empty(), "morph_part: nothing")
-	check(not Recipes.has_layers("ship") and Recipes.apply("ship", parts, 1) == parts, "no surface-level generator layers")
 
 
 # --- Recipes format 2 -----------------------------------------------------------------------------

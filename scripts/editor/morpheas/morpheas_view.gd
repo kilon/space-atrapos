@@ -550,12 +550,6 @@ func _place_ground() -> void:
 	ev.place_ground(b if not first else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2)))
 
 
-## The triangles drawn as lines: ECurves' wireframe (its Wireframe, Shift+W).
-func set_wire(on: bool) -> void:
-	if ed and ed.wire_on() != on:
-		ed.toggle_wire()
-
-
 var wire: bool:
 	get: return ed != null and ed.wire_on()
 

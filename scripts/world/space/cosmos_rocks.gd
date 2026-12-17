@@ -201,10 +201,9 @@ func _exit_tree() -> void:
 			_carved[i]["task"] = -1
 
 
-## A field's rock: _rock_mesh with the recipes registered as layers of "rock" applied (Recipes - none: the
-## same rock; one: its parts merged into the rock's one mesh, all drawn with the rock's shader).
+## A field's rock: _rock_mesh as the game makes it.
 static func rock_mesh(seed: int) -> Array:
-	return _rock_mesh(seed, Recipes.has_layers("rock"))
+	return _rock_mesh(seed)
 
 
 ## rock_mesh of each seed, one by one (a quad cage of 48 faces meshes in a few ms; never a group task here: this runs on
@@ -219,7 +218,7 @@ static func _rock_meshes(seeds: Array) -> Array:
 ## A lumpy unit rock: a sphere's vertices pushed in and out by noise -
 ## [mesh, its noise, its scale] (the surface's radius: _radius()). `p`: its properties (AssetProps.values -
 ## none: as the game makes it - Morpheas's; a field's rocks are carved by their noise and scale alone).
-static func _rock_mesh(seed: int, _layered := false, p := {}) -> Array:
+static func _rock_mesh(seed: int, p := {}) -> Array:
 	return _ec_rock(seed, p)
 
 

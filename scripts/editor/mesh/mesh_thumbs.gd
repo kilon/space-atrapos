@@ -75,11 +75,6 @@ func _nf() -> int:
 	return int(get_meta("frames", FRAMES))
 
 
-## Something made by `maker` drawn but not kept on disk (a solid as it is now - it changes) - under `key`.
-func ask_now(key: String, maker: Callable) -> void:
-	_enqueue(key, maker, "")
-
-
 var _saves: Array = []   # (previews being written to disk: waited for)
 
 

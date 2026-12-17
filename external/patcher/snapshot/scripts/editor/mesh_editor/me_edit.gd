@@ -499,50 +499,6 @@ func extrude_edges(es: PackedInt32Array, then_move := true) -> PackedInt32Array:
 	return top
 
 
-## A vertex put into edge `e` at `t` of the way along it (a double-click on the edge): one undo step, it picked.
-func split_edge_at(e: int, t: float) -> int:
-	if em == null or e < 0 or e >= em.edge_count():
-		return -1
-	knife_cancel()
-	var before := _snap()
-	var p: int = em.split_edge(e, t)
-	_resize_sel()
-	sel_p.fill(0)
-	sel_e.fill(0)
-	sel_t.fill(0)
-	sel_pa.fill(0)
-	sel_p[p] = 1
-	sel_pa[p] = 1
-	var keep := sel_kind
-	sel_kind = 0
-	_derive_sel()
-	sel_kind = keep
-	_edit_done("Insert vertex", before)
-	_say("A vertex put into the edge.")
-	return p
-
-
-## Vertex `p` taken out (a double-click on it) - dissolved, as Dissolve does a point: one undo step.
-func dissolve_vertex(p: int) -> bool:
-	if em == null or p < 0 or p >= em.points.size():
-		return false
-	knife_cancel()
-	var before := _snap()
-	var res: Dictionary = em.dissolve(PackedInt32Array([p]), PackedInt32Array(), PackedByteArray())
-	if not res["ok"]:
-		em.restore(before)
-		_say("Can't take that vertex out: %s." % res["why"])
-		return false
-	_resize_sel()
-	sel_p.fill(0)
-	sel_e.fill(0)
-	sel_t.fill(0)
-	sel_pa.fill(0)
-	_edit_done("Dissolve vertex", before)
-	_say("Vertex taken out.")
-	return true
-
-
 func delete_selected() -> void:
 	var ts := PackedByteArray()
 	ts.resize(em.tri_count())
@@ -1064,30 +1020,6 @@ var _ngons_btn: Button
 const SNAP_PX := 14.0
 
 
-## The faces / triangles view toggle's button (pressed: every triangle's edges shown).
-func _ngons_button() -> Button:
-	var b := Button.new()
-	b.name = "NgonsButton"
-	b.focus_mode = Control.FOCUS_NONE
-	b.toggle_mode = true
-	b.button_pressed = view != null and view.show_tris
-	b.toggled.connect(set_tris_view)
-	_ngons_btn = b
-	return EditorIcons.dress(b, "m_ngons", EditorIcons.tip("N-gons / triangles", "",
-		"Edit mode shows the faces - quads and n-gons - without the diagonals of their triangles;\npressed, it shows every triangle."))
-
-
-## Edit mode's wireframe: every triangle (`on`) or the faces (n-gons).
-func set_tris_view(on: bool) -> void:
-	if view == null:
-		return
-	view.show_tris = on
-	if _ngons_btn and is_instance_valid(_ngons_btn):
-		_ngons_btn.set_pressed_no_signal(on)
-	if em:
-		_overlays()
-
-
 func begin_knife(through := false) -> void:
 	if mode != "edit" or em == null or part == null:
 		_say("Knife: select an ECurve object and press Tab for edit mode first.")
@@ -1150,29 +1082,6 @@ func knife_add(at: Vector2, snap := true) -> bool:
 	var c := _knife_click(at, snap)
 	if c.is_empty():
 		return false
-	(knife["clicks"] as Array).append(c)
-	_knife_show()
-	return true
-
-
-## A point placed at `pos` (the part's space) as seen along `dir` (`snap`: onto a corner or a
-## side within a thousandth of the part's size; tests and typed cuts).
-func knife_add_local(pos: Vector3, dir: Vector3, snap := true) -> bool:
-	if knife.is_empty():
-		begin_knife()
-		if knife.is_empty():
-			return false
-	dir = dir.normalized()
-	var o := pos - dir * maxf(1.0, em.aabb().size.length() * 2.0)
-	var c := {"o": o, "d": dir, "eye": o, "persp": false, "pos": pos, "node": {}}
-	if not knife.get("through", false):
-		_tm_ready()
-		var hit := _em_tm.intersect_ray(o, dir)
-		if hit.is_empty():
-			return false
-		var tol: float = em.aabb().size.length() * 0.001 if snap else 0.0
-		c["node"] = em.knife_node(int(hit["face_index"]), hit["position"], -1, tol)
-		c["pos"] = c["node"]["pos"]
 	(knife["clicks"] as Array).append(c)
 	_knife_show()
 	return true

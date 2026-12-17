@@ -404,7 +404,6 @@ class ModelSource:
 		var full: Mesh
 		var glass: Mesh
 		var mat: Material
-		var extra: Array = []
 		if _yours(i):
 			var ms := MinoanShip.meshes()
 			full = ms["full"]
@@ -415,7 +414,6 @@ class ModelSource:
 			var e := EmpireHulls._meshes(EmpireHulls._emp(s[0]), s[1] in EmpireHulls.BIG_KINDS, s[3], s[2])
 			full = e["full"]
 			glass = e["glass"]
-			extra = e.get("extra", [])
 			mat = EmpireKit.mat("hull", EmpireHulls._emp(s[0]))
 		var body := MeshInstance3D.new()
 		body.name = "Body"
@@ -428,11 +426,6 @@ class ModelSource:
 			gl.mesh = glass
 			gl.material_override = EmpireKit.canopy()
 			root.add_child(gl)
-		for x in extra:
-			var xi := MeshInstance3D.new()
-			xi.mesh = x[0]
-			xi.material_override = x[1]
-			root.add_child(xi)
 		return root
 
 	static func _character(i: String) -> Node3D:

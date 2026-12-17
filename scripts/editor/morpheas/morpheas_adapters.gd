@@ -31,7 +31,7 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 	var out: Array = [
 		{"id": "ship", "label": "Empire ships", "category": "Ships", "source": "res://scripts/world/models/empire_hulls.gd",
 			"about": "The empires' ships (EmpireHulls.design, built with ShipKit): each empire's two designs, small (fighters, patrols, raiders) or big (traders) - or at a class's true size (Size) - as they fly or landed: legs out, wings folded, the stern's door down as the boarding ramp (Pose).",
-			"empires": EMPIRES, "params": [["size", "small", ["small", "big", "fighter", "patrol", "shuttle", "trader", "freighter", "hauler"]], ["design", "1", ["1", "2"]], ["pose", "flying", ["flying", "landed"]]], "build": _ship},
+			"empires": EMPIRES, "params": [["size", "small", ["small", "big", "fighter", "patrol", "shuttle", "trader", "freighter", "hauler"]], ["design", "1", ["1", "2"]], ["pose", "flying", ["flying", "landed"]]], "kind": ["emp", "size", "design"], "build": _ship},
 		{"id": "minoan_ship", "label": "Your ship (Minoan hauler)", "category": "Ships", "source": "res://scripts/world/models/minoan_ship.gd",
 			"about": "Your ship's hull and its windows (MinoanShip.build, with ShipKit) - as it flies, or landed: its legs out (Pose).", "empires": [], "params": [["pose", "flying", ["flying", "landed"]]], "build": _minoan},
 		{"id": "station", "label": "Space stations", "category": "Stations", "source": "res://scripts/world/space/cosmos_station.gd",
@@ -267,6 +267,8 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 			var MCg: GDScript = load("res://scripts/editor/morpheas/morpheas_cage.gd")
 			MCg.prepare(cz["ecm"], MCg.title_of(emp, c["params"]))
 			cz["ecm"]["cage_made"] = true
+			if str(c["params"].get("pose", "flying")) == "landed":
+				_pose_layers(cz["ecm"], cz["parts"], {"gear": 1.0, "ramp": 1.0})   # (landed: legs out, the door down as the ramp)
 			return {"model": cz["ecm"], "size": reach, "note": "design %d - %.0f m long, %d moving parts" % [v + 1, reach * 2.0, (cz["parts"] as Array).size()]}
 	vals["fit_try"] = true   # (the reference: the plain triangle build, exact - what Tab turns into a spline cage; the game's ships are cages)
 	var dz: Dictionary = s.call("design", emp, big, v, reach, vals, true)
@@ -295,10 +297,27 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 	return {"surfaces": sf, "size": reach, "joints": dz["joints"], "note": "design %d - %.0f m long, %d triangles, %d moving parts" % [v + 1, reach * 2.0, n, (dz["parts"] as Array).size()]}
 
 
+## A ship's spline cages (ship_ec.model: each moving part a layer, its "xf" the part's frame at rest) posed - `state` as
+## ShipKit.frames takes it ({"gear": 1, "ramp": 1}: landed). A layer is matched to its part by that rest frame and its
+## pivot's point (the cages' layers are only the parts that draw something: not one a part, in order).
+static func _pose_layers(ecm: Dictionary, parts: Array, state: Dictionary) -> void:
+	var f0: Array = ShipKit.frames(parts, {})
+	var f1: Array = ShipKit.frames(parts, state)
+	for L: Dictionary in ecm.get("layers", []):
+		if not (L.get("pivot") is Dictionary and L.get("xf") is Transform3D):
+			continue
+		for i in f0.size():
+			if (f0[i] as Transform3D).is_equal_approx(L["xf"]) and (L["pivot"] as Dictionary).get("at") == (parts[i] as Dictionary).get("at"):
+				L["xf"] = f1[i]
+				break
+
+
 static func _minoan(s: GDScript, c: Dictionary) -> Dictionary:
 	if cage_wanted():   # (its spline cages: a layer the body, each moving part, the glass)
 		var cd: Dictionary = s.call("build", AssetProps.values(s, c["params"]))
 		if cd.get("ecm") is Dictionary:
+			if str(c["params"].get("pose", "flying")) == "landed" and cd.get("parts") is Array:
+				_pose_layers(cd["ecm"], cd["parts"], {"gear": 1.0})   # (landed: its legs out)
 			return {"model": cd["ecm"], "size": 32.0, "note": "your ship"}
 	var d: Dictionary = s.call("build", AssetProps.values(s, c["params"]), true)
 	var landed := str(c["params"].get("pose", "flying")) == "landed"
@@ -1073,7 +1092,7 @@ static func add_rest_clip(ap: AnimationPlayer, sk: Skeleton3D, from: Array = [])
 
 
 static func _rock(s: GDScript, c: Dictionary) -> Dictionary:
-	var made: Array = s.call("_rock_mesh", int(c["seed"]), false, AssetProps.values(s, c["params"]))
+	var made: Array = s.call("_rock_mesh", int(c["seed"]), AssetProps.values(s, c["params"]))
 	var m: ArrayMesh = made[0]
 	var kind := str(c["params"].get("kind", "iron"))
 	var k: Dictionary = s.get_script_constant_map()

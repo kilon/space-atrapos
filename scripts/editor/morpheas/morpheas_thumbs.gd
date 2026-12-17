@@ -125,7 +125,7 @@ static func make(a: Dictionary, emp: Variant, set: Dictionary, part := "") -> Va
 	for k in set:
 		p[k] = set[k]
 	var es: Array = a.get("empires", [])
-	var ctx := {"seed": 1, "emp": str(emp) if emp != null else (str(es[0]) if not es.is_empty() else ""), "params": p, "anim": {}, "guides": {}, "pre": []}
+	var ctx := {"seed": 1, "emp": str(emp) if emp != null else (str(es[0]) if not es.is_empty() else ""), "params": p, "anim": {}}
 	if part != "":
 		var pr := MorpheasParts.make_any(a, part, str(ctx["emp"]))   # (built where it's found: an empire's, a type's)
 		if not pr.get("mesh") is Mesh:

@@ -66,10 +66,16 @@ static func _work(job: Dictionary, look: Variant, seed: int, params: Dictionary,
 	var t0 := Time.get_ticks_usec()
 	var got: Variant = null
 	var asset := str(opts.get("asset", ""))
+	if asset == "" and look is Script:
+		asset = (look as Script).resource_path.get_file().get_basename()
+	var vr: Dictionary = {}
+	if recipe == null and asset != "" and not bool(opts.get("original", false)):   # (the kind's variants: which this copy is - Variants.pick)
+		var kp: Variant = (look as Script).get_script_constant_map().get("KIND_PARAMS") if look is Script else null
+		vr = load("res://scripts/world/assets/variants.gd").pick(asset, params, seed, kp)
+		if int(vr.get("id", 0)) > 0:
+			params = load("res://scripts/world/assets/variants.gd").params_with(params, vr, kp)
 	if look is Script:
 		got = (look as Script).call("build", seed, params)
-		if asset == "":
-			asset = (look as Script).resource_path.get_file().get_basename()
 	elif look is Callable:
 		got = (look as Callable).call(seed, params)
 	elif look is Dictionary:
@@ -88,8 +94,10 @@ static func _work(job: Dictionary, look: Variant, seed: int, params: Dictionary,
 		job["state"] = "failed"
 		return
 	var r: Variant = recipe
-	if r == null and asset != "":
-		r = Recipes.for_asset(asset)
+	if r == null and int(vr.get("id", 0)) > 0:
+		r = vr["recipe"]   # (a variant: its recipe on the code's model)
+	elif r == null and asset != "":
+		r = Recipes.for_asset(asset)   # (recipes registered in data/assets.json as layers of it)
 	if r is Dictionary and not (r as Dictionary).is_empty():
 		model = Recipes.apply_ecm(model, r)   # (normalized, then ec_model.apply_recipe)
 	var flat: Array = ECM.flatten(model)

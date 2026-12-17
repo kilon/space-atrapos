@@ -85,9 +85,10 @@ func _begin(ed: Node, w: Node3D, cam: Camera3D) -> void:
 		var g: Node = get_tree().current_scene
 		var pl: Node3D = g.call("planet_below", cam.global_position, 3000.0) if g and g.has_method("planet_below") else null
 		if pl != null:
+			var origin := _safe_origin(pl, cam.global_position, _bounds(copy).size.length() * 0.5)   # (away from any enemy)
 			# (by a world: set down on its ground, upright to it - its floor a little over the ground under it all;
 			# out of its door you're on the world's ground, its gravity)
-			var wu := (cam.global_position - pl.global_position).normalized()
+			var wu := (origin - pl.global_position).normalized()
 			var wf := fwd - wu * fwd.dot(wu)
 			wf = wf.normalized() if wf.length() > 0.01 else wu.cross(Vector3.RIGHT).normalized()
 			copy.global_basis = Basis.looking_at(wf, wu) * Basis.from_scale(src.basis.get_scale())
@@ -95,13 +96,13 @@ func _begin(ed: Node, w: Node3D, cam: Camera3D) -> void:
 			# its floor just over the highest of it, so its door's not high over the ground)
 			var bb := _bounds(copy)
 			var reach := bb.size.length() * 0.6 + 12.0
-			var at_ground := cam.global_position + wf * reach
+			var at_ground := origin + wf * reach
 			var top := -INF
 			var best := INF
 			for ring in [reach, reach + 40.0]:
 				for k in 8:
 					var dir: Vector3 = wf.rotated(wu, TAU * k / 8.0)
-					var cand: Vector3 = cam.global_position + dir * float(ring)
+					var cand: Vector3 = origin + dir * float(ring)
 					var hi := -INF
 					var lo := INF
 					for q9 in 9:
@@ -116,12 +117,22 @@ func _begin(ed: Node, w: Node3D, cam: Camera3D) -> void:
 						top = hi
 			var floor_w := pl.global_position + wu * (float(pl.get("radius")) + top + 0.25)
 			copy.global_position = at_ground + wu * (floor_w - at_ground).dot(wu) + wu * 1.65 - copy.global_basis * eye_m
+			_pin(pl)
 		else:
 			copy.global_basis = Basis.from_scale(src.basis.get_scale())
 			copy.global_position = cam.global_position + up * 400.0 - copy.global_basis * eye_m   # (in space: high over where you were, floating)
 		_walk_in(copy, copy.global_transform * (inside * (eye[0] as Vector3)), copy.global_basis * (inside.basis * (eye[1] as Vector3)))
 	else:
-		_on_ground(copy, cam, src.basis.get_scale())
+		var g0: Node = get_tree().current_scene
+		var pl0: Node3D = g0.call("planet_below", cam.global_position, 3000.0) if g0 and g0.has_method("planet_below") else null
+		if pl0 != null and pl0.has_method("ground_at"):
+			var origin := _safe_origin(pl0, cam.global_position, _bounds(copy).size.length() * 0.5)   # (away from any enemy)
+			_on_ground(copy, cam, src.basis.get_scale(), origin)
+			_pin(pl0)
+			_stand_by(copy, pl0, origin)
+			_rooms(host)
+		else:
+			_on_ground(copy, cam, src.basis.get_scale())
 	# Talos hidden (and deaf), the game running
 	_overlay = SaveGame.talos_overlay()
 	if _overlay:
@@ -140,7 +151,12 @@ func _begin(ed: Node, w: Node3D, cam: Camera3D) -> void:
 	var nm := str(ed.get("path")).get_file().get_basename() if str(ed.get("path")) != "" else ("your model" if str(src.name).begins_with("@") else str(src.name))
 	if host != null and host.has_method("view_name") and str(host.call("view_name")) != "":
 		nm = str(host.call("view_name"))   # (Morpheas: the asset's name)
-	var l := UI.label("Preview: %s  ·  F8 / Esc: back to the editor" % nm, 14, UI.GOLD)
+	var extra := ""
+	if bool(get_meta("moved_safe", false)):
+		extra += "  ·  set down away from enemies"
+	if host != null and host.get("adapter") is Dictionary and str(host.adapter.get("id", "")) == "ship" and str((host.get("params") as Dictionary).get("pose", "")) != "landed":
+		extra += "  ·  Pose: landed lowers its ramp to walk in"
+	var l := UI.label("Preview: %s  ·  F8 / Esc: back to the editor%s" % [nm, extra], 14, UI.GOLD)
 	l.position = Vector2(16, 12)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_child(l)
@@ -150,12 +166,14 @@ func _begin(ed: Node, w: Node3D, cam: Camera3D) -> void:
 ## (Not an interior) By a world: the model stood upright on its ground ahead of you, clear of you, its lowest point
 ## just over the highest ground under it - never sunk into the world because the camera looked down at it
 ## (a big ship, set as far along the view as it takes to see it whole, went tens of metres under). In space: as placed.
-func _on_ground(cp: Node3D, cam: Camera3D, scale: Vector3) -> void:
+func _on_ground(cp: Node3D, cam: Camera3D, scale: Vector3, from := Vector3.INF) -> void:
+	if from == Vector3.INF:
+		from = cam.global_position
 	var g: Node = get_tree().current_scene
-	var pl: Node3D = g.call("planet_below", cam.global_position, 3000.0) if g and g.has_method("planet_below") else null
+	var pl: Node3D = g.call("planet_below", from, 3000.0) if g and g.has_method("planet_below") else null
 	if pl == null or not pl.has_method("ground_at"):
 		return
-	var wu := (cam.global_position - pl.global_position).normalized()
+	var wu := (from - pl.global_position).normalized()
 	var fwd := -cam.global_basis.z
 	var wf := fwd - wu * fwd.dot(wu)
 	wf = wf.normalized() if wf.length() > 0.01 else wu.cross(Vector3.RIGHT).normalized()
@@ -163,7 +181,7 @@ func _on_ground(cp: Node3D, cam: Camera3D, scale: Vector3) -> void:
 	var bb := _bounds(cp)
 	var c := bb.get_center()
 	var r := maxf(1.0, maxf(bb.size.x, bb.size.z) * 0.5)
-	var centre := cam.global_position + wf * (r * 1.6 + 4.0)
+	var centre := from + wf * (r * 1.6 + 4.0)
 	var top := -INF   # (the highest ground under its footprint: its corners, edges and middle)
 	for q9 in 9:
 		var q := Vector3(lerpf(bb.position.x, bb.end.x, float(q9 % 3) / 2.0) - c.x, 0.0, lerpf(bb.position.z, bb.end.z, float(q9 / 3) / 2.0) - c.z)
@@ -244,6 +262,196 @@ func _walk_out() -> void:
 	_was = {}
 
 
+# --- On a world: safe from enemies, solid, walked round and into (the user, 2026-12-17) -----------------------------
+
+const SAFE := 200.0   # m: no enemy nearer the preview than this (and its own size)
+const BODY_KEY := "model_preview"
+
+
+## Where enemies are now: the game's own foes (SpellCaster.is_foe - pirates, the dead, a predator, a warden turned on
+## you, anything you've hit) and the pirates' camps.
+func _foes() -> Array:
+	var out: Array = []
+	var c: Node = get_tree().current_scene
+	if c == null:
+		return out
+	var SC: GDScript = load("res://scripts/world/player/spell_caster.gd")
+	for list in [c.get("creatures"), c.get("npcs")]:
+		if list is Array:
+			for x in list:
+				if is_instance_valid(x) and x is Node3D and SC.is_foe(x):
+					out.append((x as Node3D).global_position)
+	for n in get_tree().get_nodes_in_group("pirate_camp"):
+		if n is Node3D and (n as Node3D).is_inside_tree():
+			out.append((n as Node3D).global_position)
+	return out
+
+
+## `from` if no enemy is within SAFE (+ the model's radius `r`) of it - else the nearest dry spot round it on world `pl`
+## that's that far from every one (the farthest from them found, if none is): eyes' height over its ground.
+func _safe_origin(pl: Node3D, from: Vector3, r: float) -> Vector3:
+	var foes := _foes()
+	var need := SAFE + r
+	var gap := func(p: Vector3) -> float:
+		var d := INF
+		for f: Vector3 in foes:
+			d = minf(d, f.distance_to(p))
+		return d
+	if foes.is_empty() or float(gap.call(from)) >= need:
+		return from
+	var up := (from - pl.global_position).normalized()
+	var t := up.cross(Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD).normalized()
+	var rad := float(pl.get("radius"))
+	var sh: Variant = pl.get("shape")
+	var best := from
+	var bd := float(gap.call(from))
+	for ring in [120.0, 220.0, 350.0, 500.0, 700.0, 1000.0, 1400.0]:
+		for k in 16:
+			var lu: Vector3 = pl.to_local(from + t.rotated(up, TAU * k / 16.0) * float(ring)).normalized()
+			if sh != null and int(sh.get("sea")) == 1 and float(sh.call("height", lu)) < float(sh.call("water_level", lu)):
+				continue   # (water: not set down in a lake)
+			var gp: Vector3 = pl.to_global(lu * (rad + float(pl.call("ground_at", lu * rad)) + 1.7))
+			var d := float(gap.call(gp))
+			if d >= need:
+				set_meta("moved_safe", true)
+				return gp
+			if d > bd:
+				best = gp
+				bd = d
+	set_meta("moved_safe", best != from)
+	return best
+
+
+## The copy pinned to world `pl` (its child: the world's turning and the floating origin never slide it off its spot)
+## and made solid - its triangles a Jolt body in the world's collisions (Collide: the walker's pushed out of its walls,
+## stands on its ramp, wings and floors - Godot's ConcavePolygonShape3D, one a part; see-through parts aren't solid).
+func _pin(pl: Node3D) -> void:
+	if not is_instance_valid(copy) or pl == null:
+		return
+	copy.reparent(pl, true)
+	set_meta("planet", pl)
+	_solid()
+
+
+func _solid() -> void:
+	var pl: Node3D = get_meta("planet", null)
+	if not is_instance_valid(pl) or not is_instance_valid(copy):
+		return
+	var col: Node = load("res://scripts/world/collide/collide.gd").of(pl)
+	var inv := pl.global_transform.affine_inverse()
+	var parts: Array = []
+	for mi: MeshInstance3D in ([copy] if copy is MeshInstance3D else []) + copy.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not mi.is_visible_in_tree() or mi.has_meta("see_through"):
+			continue
+		var faces := mi.mesh.get_faces()
+		if faces.size() < 3:
+			continue
+		var sh := ConcavePolygonShape3D.new()
+		sh.backface_collision = true   # (walls met from inside the hull as well as from outside)
+		sh.set_faces(faces)
+		parts.append([sh, inv * mi.global_transform])
+	col.call("put", BODY_KEY, parts)
+
+
+func _unpin() -> void:
+	var pl: Node3D = get_meta("planet", null)
+	if is_instance_valid(pl):
+		var col := pl.get_node_or_null("Collide")
+		if col:
+			col.call("drop", BODY_KEY)
+	var job := int(get_meta("rooms_job", -1))
+	if job >= 0:
+		Jobs.drop(job)
+		set_meta("rooms_job", -1)
+
+
+## You on foot on world `pl` at `at`, facing the copy (out of your seat if you were flying - put back after: _walk_out),
+## with its deck to walk onto: its ramp and floors (PreviewDeck - in through its door, out onto the ground again).
+func _stand_by(cp: Node3D, pl: Node3D, at: Vector3) -> void:
+	var c: Node = get_tree().current_scene
+	if c == null or not c.has_method("get_out"):
+		return
+	_deck = PreviewDeck.new()
+	cp.add_child(_deck)
+	_deck.setup(cp)
+	var w: Node3D = c.get("walker")
+	if w == null:
+		_was = {"seat": true}
+		c.call("get_out")
+		w = c.get("walker")
+	else:
+		_was = {"deck": w.get("deck"), "planet": w.get("planet"), "at": w.global_position}
+	if w == null:
+		return
+	var lu := pl.to_local(at).normalized()
+	var rad := float(pl.get("radius"))
+	w.call("set_deck", null)
+	w.set("planet", pl)
+	w.global_position = pl.to_global(lu * (rad + float(pl.call("ground_at", lu * rad)) + 0.05))
+	w.set("velocity", Vector3.ZERO)
+	var u := (w.global_position - pl.global_position).normalized()
+	var look := cp.global_transform * _bounds(cp).get_center() - w.global_position
+	look -= u * look.dot(u)
+	if look.length() > 0.01:
+		w.set("heading", look.normalized())
+		w.set("facing", look.normalized())
+
+
+## An empire ship previewed: its rooms fitted into its hull as the game fits them (TraderInteriorLook - CosmosNpcInterior's),
+## made on a worker and added when done (_rooms_done) - walked into up its ramp.
+func _rooms(host: Node) -> void:
+	if host == null or not host.get("adapter") is Dictionary or str(host.adapter.get("id", "")) != "ship":
+		return
+	var p: Dictionary = (host.get("params") as Dictionary).duplicate()
+	var emp := str(host.get("emp")) if str(host.get("emp")) != "" else Galaxy.HOME_EMPIRE
+	var out := {}
+	set_meta("rooms_out", out)
+	set_meta("rooms_emp", emp)
+	set_meta("rooms_job", Jobs.add(_rooms_job.bind(out, emp, p), true, "preview rooms"))
+
+
+## (A worker) The ship's design as Morpheas's ship entry makes it (MorpheasAdapters._ship) and its rooms in it.
+static func _rooms_job(out: Dictionary, emp: String, p: Dictionary) -> void:
+	var EH: GDScript = load("res://scripts/world/models/empire_hulls.gd")
+	var size := str(p.get("size", "small"))
+	var big := size == "big" or size in ["shuttle", "trader", "freighter", "hauler"]
+	var reach := float(EH.BIG if big else EH.SMALL)
+	if not size in ["small", "big"]:
+		reach = CosmosHull.size_of(size, emp) * 11.0
+	var v := clampi(int(str(p.get("design", "1"))) - 1, 0, int(EH.VARIANTS) - 1)
+	var dz: Dictionary = EH.design(emp, big, v, reach, AssetProps.values(EH, p), true)
+	var lay: Dictionary = dz.get("lay", {})
+	var door: Dictionary = lay.get("door", {})
+	if door.is_empty():
+		return
+	var r: Dictionary = TraderInteriorLook.make([dz["shell"], Transform3D.IDENTITY, dz["box"], float(door["sill"]), float(door["z"]), float(door["hw"]), float(door["h"]), lay.get("hatch", {}), lay.get("ports", []), lay.get("canopy", {})])
+	if r.get("mesh") is Mesh:
+		out["mesh"] = r["mesh"]
+
+
+func _rooms_done() -> void:
+	var job := int(get_meta("rooms_job", -1))
+	if job < 0 or not Jobs.done(job):
+		return
+	Jobs.wait(job)
+	set_meta("rooms_job", -1)
+	var out: Dictionary = get_meta("rooms_out", {})
+	if not out.get("mesh") is Mesh or not is_instance_valid(copy):
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Rooms"
+	mi.mesh = out["mesh"]
+	mi.material_override = EmpireKit.mat("inside", str(get_meta("rooms_emp", "minoa")))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	copy.add_child(mi)   # (the design's space is the copy's: Morpheas's ship meshes stand at its origin)
+	if is_instance_valid(_deck):
+		var tm := mi.mesh.generate_triangle_mesh()
+		if tm:
+			(_deck.get("_meshes") as Array).append([tm, _deck.global_transform.affine_inverse() * mi.global_transform])
+			_deck.set("_box", AABB())   # (its bounds again, the rooms in them)
+	_solid()
+
+
 ## The copy's meshes' bounds in its own space.
 static func _bounds(n: Node3D) -> AABB:
 	var out := AABB()
@@ -275,6 +483,7 @@ func stop() -> void:
 	if is_queued_for_deletion():
 		return
 	_walk_out()
+	_unpin()
 	if is_instance_valid(copy):
 		copy.queue_free()
 	if is_instance_valid(_overlay):
@@ -337,6 +546,7 @@ func _detach(scene: Node) -> void:
 ## (launch's runner) The game ready - the veil gone - Talos put back over it as it was, on the mesh
 ## editor, and the preview started.
 func _process(_dt: float) -> void:
+	_rooms_done()
 	if carried.is_empty():
 		return
 	var tree := get_tree()

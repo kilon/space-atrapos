@@ -48,22 +48,6 @@ func _build() -> void:
 	_save_btn = _btn("Save", "save", Keybinds.ref("talos_save"), "Saves the model as glb where it was opened from.\nMirror modifiers are applied into the saved meshes; skeleton, skin and animations are kept.", func(): save())
 	header.add_child(_save_btn)
 	header.add_child(_btn("Save as", "export", Keybinds.ref("ec_save_as"), "Saves the model as another file (glb), picked in a file browser - any folder; a name that's\nthere is overwritten. That file is the model's from then on.", save_as))
-	_revert_btn = _btn("Revert to original", "m_revert", "", "Deletes this model's variants and opens the original again - the game uses the original\nagain at once.", func(): revert_to_original())
-	header.add_child(_revert_btn)
-	_variant_opt = OptionButton.new()
-	_variant_opt.focus_mode = Control.FOCUS_NONE
-	_variant_opt.fit_to_longest_item = false
-	_variant_opt.custom_minimum_size.x = 150
-	_variant_opt.add_theme_font_size_override("font_size", 14)
-	_variant_opt.tooltip_text = "Variants: versions of your override of this model.\nThe latest is the active one - the game uses it. Pick one to open it (Original: the game's own, kept as it was)."
-	_variant_opt.item_selected.connect(func(i): open_variant(_variant_opt.get_item_id(i)))
-	header.add_child(_variant_opt)
-	_variant_btns = [
-		_btn("Add variant", "add", "", "A new variant of this model, starting from the original - the latest, so the game uses it.\nSave to keep your edits in it.", func(): add_variant()),
-		_btn("Duplicate variant", "duplicate", "", "A copy of the open variant (with your unsaved edits) as a new variant - the latest, so the game uses it.\nAn older variant duplicated becomes the active one again.", func(): duplicate_variant()),
-		_btn("Erase variant", "delete", "", "Deletes the open variant (asks first). If it was the latest, the one before it becomes active; none left - the original.", func(): erase_variant())]
-	for b in _variant_btns:
-		header.add_child(b)
 	# (Undo / Redo: the header's own, after its tools' switcher - TalosNav's, acting on undo_steps / undo / redo)
 	header.add_child(EditorIcons.docs_button(self, "mesh"))
 	if host == null:
@@ -248,7 +232,6 @@ func _build_left() -> Control:
 	_files.tooltip_text = ""   # (the list's own tooltip: on its tab - over the list, each model's own)
 	_files.set_meta("tip_on_tab", "models")
 	_files.item_activated.connect(func(i): open(str(_files.get_item_metadata(i))))
-	_files.item_selected.connect(func(i): fill_variant_browser(str(_files.get_item_metadata(i))))
 	_files.set_drag_forwarding(_drag_model, Callable(), Callable())   # (an ECurve object dragged into the view: added there)
 	_models_box.add_child(_files)
 	shape_tools.browser.visible = false
@@ -261,22 +244,6 @@ func _build_left() -> Control:
 	set_meta("prims", prims)
 	mat_tools.browser.visible = false
 	left.add_child(mat_tools.browser)
-	lower.add_child(EditorIcons.tipped(UI.section("VARIANTS"), EditorIcons.tip("Variants", "double-click", "The variants of the ECurve object picked above (or the open one): the original and each saved\nvariant (the latest is the one the game uses). Double-click one to open it.")))
-	var vb := ItemList.new()
-	vb.name = "VariantBrowser"
-	vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.custom_minimum_size.y = 80
-	vb.focus_mode = Control.FOCUS_NONE
-	vb.add_theme_font_size_override("font_size", 14)
-	vb.tooltip_text = EditorIcons.tip("Variants", "double-click", "Double-click a variant to open it.")
-	vb.item_activated.connect(func(i):
-		var d: Array = vb.get_item_metadata(i)
-		if str(d[0]) == path:
-			open_variant(int(d[1]))
-		else:
-			_ask_unsaved(func(): _open(str(d[0]), int(d[1]))))
-	lower.add_child(vb)
-	set_meta("variant_browser", vb)
 	_parts = Tree.new()
 	_parts.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_parts.custom_minimum_size.y = 80
@@ -390,30 +357,6 @@ func update_convert_bar() -> void:
 	lab.text = "Making ECurve objects: %d of %d" % [int(st["index"]) + 1, int(st["total"])]
 	lab2.text = "%s - %s" % [st["name"], st["stage"]]
 	pb.value = (float(st["index"]) + float(st["frac"])) / maxf(1.0, float(st["total"]))
-
-
-## The variant browser filled for the ECurve object at `res_path`: its original and its variants.
-func fill_variant_browser(res_path := "") -> void:
-	var vb: ItemList = get_meta("variant_browser") if has_meta("variant_browser") else null
-	if vb == null or not is_instance_valid(vb):
-		return
-	if res_path == "":
-		res_path = path
-	vb.clear()
-	if res_path == "":
-		return
-	var vs: Array = [] if EditTarget.is_mod() else ModelOverride.variants(res_path)
-	vb.add_item("%s - original" % res_path.get_file().get_basename())
-	vb.set_item_metadata(0, [res_path, 0])
-	for n in vs:
-		var t := ModelOverride.saved_at(res_path, n)
-		vb.add_item("Variant %d%s" % [n, "  · active" if n == vs[-1] else ""])
-		vb.set_item_metadata(vb.item_count - 1, [res_path, n])
-		vb.set_item_tooltip(vb.item_count - 1, ("Saved %s" % Time.get_datetime_string_from_unix_time(t, true)) if t > 0 else "Not saved yet")
-	if res_path == path:
-		for i in vb.item_count:
-			if int(vb.get_item_metadata(i)[1]) == variant:
-				vb.select(i)
 
 
 ## A model dragged from the list: {"ecurve_model": its path} (dropped in the view: added to the open one).
@@ -909,17 +852,6 @@ func _build_right() -> Control:
 	_right_tabs.tab_changed.connect(func(_t): curve_tools._refresh_panel())
 	merge_side_panel()
 	return _right_tabs
-
-
-## (the panel is one page now) The side panel shown.
-func show_right_tab(_i: int) -> void:
-	if not right_shown:
-		set_right_panel(true)
-
-
-## Curve modeling's keys and clicks work: in object mode (edit mode's keys are the mesh's).
-func curve_tab_shown() -> bool:
-	return mode == "object"
 
 
 ## The two tabs' pages made one: every section (its heading and what's under it, up to the next heading)

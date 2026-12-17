@@ -295,13 +295,6 @@ static func bind_points(orig: PackedVector3Array, cp: PackedVector3Array) -> Dic
 	return {"crv_f": f, "crv_r": r, "crv_tan": tan}
 
 
-## Where a selected point `o` goes when snapped: exactly on the curve, as far along it (by length)
-## as it was along the straight line.
-static func curve_snap(o: Vector3, a0: Vector3, dir: Vector3, ln: float, cp: PackedVector3Array, table: PackedFloat32Array) -> Vector3:
-	var f := clampf((o - a0).dot(dir) / maxf(ln, 1e-9), 0.0, 1.0)
-	return bez(cp, arc_t(table, f))
-
-
 ## Where point `o` goes: its place along the straight line (0..1, clamped), its offset from it
 ## turned as the line's direction is turned into the curve's there, added to the curve's point.
 static func curve_carry(o: Vector3, a0: Vector3, dir: Vector3, ln: float, cp: PackedVector3Array) -> Vector3:

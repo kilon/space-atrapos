@@ -244,7 +244,7 @@ func _tool(icon: String, name: String, keys: String, body: String, fn: Callable)
 ## [label, folder] of the places down the side.
 func _place_list() -> Array:
 	var out := [["Game", "res://"]]
-	for d in [["Models", "models"], ["Art", "art"], ["Overrides", "art/overrides"]]:
+	for d in [["Models", "models"], ["Art", "art"]]:
 		if DirAccess.dir_exists_absolute("res://" + d[1]):
 			out.append([d[0], "res://" + d[1]])
 	var home := OS.get_environment("HOME") if OS.get_environment("HOME") != "" else OS.get_environment("USERPROFILE")

@@ -683,22 +683,6 @@ func _view_input(e: InputEvent) -> void:
 		_press = Vector2(-1, -1)
 
 
-## A gesture on the selection (Object mode, or a mesh's Edit mode; ECurves' Edit mode has its own - CurveTools):
-## turn ("R") or scale ("S") from the mouse at `from` - letting go of the button keeps it (§11).
-func _gesture(kind: String, from: Vector2) -> void:
-	var now := _mouse
-	if not xf.is_empty():
-		_cancel_xf()
-	_mouse = from
-	begin_transform(kind)
-	_mouse = now
-	if xf.is_empty():
-		return
-	set_meta("gesture", kind)
-	_gizmo_drag = true
-	_xf_update()
-
-
 var _press_move := false
 ## How a drag on the selection moves it: "smart" - along the one of its own axes the drag goes
 ## (along its surface, across it, its normal); "perspective" - freely over the plane the view
@@ -1037,19 +1021,6 @@ func menu(at: Vector2) -> PopupPanel:
 ## (Nothing is hidden as a menu's twin: the toolbar keeps its tools - grouped in drop-downs - beside the menu.)
 func hide_menu_twins() -> void:
 	pass
-
-
-func _toggle_mirror(a: int) -> void:
-	var mm: Dictionary = part.get_meta("mesh_mirror", {}).duplicate(true)
-	var axes: Array = (mm.get("axes", [false, false, false]) as Array).duplicate()
-	axes[a] = not bool(axes[a])
-	mm["axes"] = axes
-	if not mm.has("merge"):
-		mm["merge"] = 0.001
-	if not mm.has("clip"):
-		mm["clip"] = true
-	set_mirror(part, mm if axes.has(true) else {})
-	_show_part()
 
 
 func _invert_selection() -> void:

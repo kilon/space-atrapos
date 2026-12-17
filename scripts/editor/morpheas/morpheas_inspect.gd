@@ -650,11 +650,6 @@ static func rewrite_bone(src: String, name: String, v: Vector3) -> Array:
 	return []
 
 
-## The source declares its bones (a BONES const Morpheas edits).
-static func has_bones(src: String) -> bool:
-	return RegEx.create_from_string("(?m)^\\s*(?:static\\s+)?const\\s+BONES\\b").search(src) != null
-
-
 ## An asset's PARAMS entry `"key": [default, ...]` with its default now `v`: [line, text] or [].
 static func rewrite_param(src: String, key: String, v: Variant) -> Array:
 	var re := RegEx.create_from_string("^(\\s*\"" + key + "\"\\s*:\\s*\\[\\s*)([^,\\]]+)(.*)$")

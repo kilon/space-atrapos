@@ -18,7 +18,7 @@ func _ship(params := {}) -> Dictionary:
 	p.merge(params, true)
 	var was: Variant = Engine.get_meta("morpheas_auto_cage") if Engine.has_meta("morpheas_auto_cage") else null
 	Engine.set_meta("morpheas_auto_cage", false)   # (the plain parts, as built - not the ECurve model Morpheas opens since 2026-12-11)
-	var r: Dictionary = (a["build"] as Callable).call(s, {"seed": 1, "emp": EMP, "params": p, "anim": {}, "guides": {}, "pre": []})
+	var r: Dictionary = (a["build"] as Callable).call(s, {"seed": 1, "emp": EMP, "params": p, "anim": {}})
 	if was == null:
 		Engine.remove_meta("morpheas_auto_cage")
 	else:
@@ -121,7 +121,7 @@ func test_joints_hold() -> void:
 func test_part_snaps_onto_socket() -> void:
 	var a := MorpheasAdapters.find(MorpheasAdapters.all(), "ship")
 	var s: Script = load(str(a["source"]))
-	var ctx := {"seed": 1, "emp": EMP, "params": MorpheasAdapters.defaults(a), "anim": {}, "guides": {}, "pre": []}
+	var ctx := {"seed": 1, "emp": EMP, "params": MorpheasAdapters.defaults(a), "anim": {}}
 	var was: Variant = Engine.get_meta("morpheas_auto_cage") if Engine.has_meta("morpheas_auto_cage") else null
 	Engine.set_meta("morpheas_auto_cage", false)   # (the parts as plain meshes - not the ECurve model Morpheas opens)
 	var hull := MorpheasParts.make(s, a["build"], ctx, "hull")
@@ -341,7 +341,7 @@ func test_snaps_as_it_moves() -> void:
 	await _wait(func(): return m._task < 0 and not m._want and not m.view.busy() and not m.view.parts.is_empty() and m.parts != null, 900)
 	var ed: Control = m.model.ed
 	var a := MorpheasAdapters.find(m.adapters, "ship")
-	var made := MorpheasParts.make(load(str(a["source"])), a["build"], {"seed": 1, "emp": EMP, "params": MorpheasAdapters.defaults(a), "anim": {}, "guides": {}, "pre": []}, "wings#L")
+	var made := MorpheasParts.make(load(str(a["source"])), a["build"], {"seed": 1, "emp": EMP, "params": MorpheasAdapters.defaults(a), "anim": {}}, "wings#L")
 	var w := MeshInstance3D.new()
 	w.mesh = made["mesh"]
 	w.set_meta("asset_sockets", made["sockets"])

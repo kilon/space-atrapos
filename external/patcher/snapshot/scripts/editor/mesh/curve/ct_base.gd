@@ -239,12 +239,6 @@ func _sym_on() -> bool:
 	return ed != null and (ed.sym[0] or ed.sym[1] or ed.sym[2])
 
 
-## Snap enable (§4.5): the toolbar's toggle (meta "snap_on", on unless turned off); Ctrl held inverts it.
-func snap_enabled() -> bool:
-	var on := bool(get_meta("snap_on", true))
-	return not on if Input.is_key_pressed(KEY_CTRL) else on
-
-
 func stop() -> void:
 	tool = ""
 	placed = PackedVector3Array()
@@ -324,13 +318,6 @@ static func spec_ids(spec: Dictionary) -> Array:
 	return out
 
 
-static func node_at(spec: Dictionary, path: Array) -> Dictionary:
-	var n := spec
-	for k in path:
-		n = n.get(k, {})
-	return n
-
-
 static func to_json(_cs: Array) -> Array:
 	return []
 
@@ -347,24 +334,8 @@ static func _all_ink(_p: MeshInstance3D) -> bool:
 	return false
 
 
-func part_spec() -> Dictionary:
-	return {}
-
-
-func _curve_index(_id: int) -> int:
-	return -1
-
-
 func drop_edges_of(_gone: Array) -> int:
 	return 0
-
-
-func curve_by_id(_id: int) -> Dictionary:
-	return {}
-
-
-func owner_xfs() -> Dictionary:
-	return {}
 
 
 func _converting() -> bool:
@@ -379,54 +350,8 @@ func convert_parts(_ps: Array, _batch := {}) -> void:
 	pass
 
 
-func convert_to_ecurves(_ps: Array = []) -> void:
-	if ed:
-		ed._say("Conversion to ECurve objects is gone: a mesh is a reference now (visible and snappable, not editable).")
-
-
-func convert_item(_p: MeshInstance3D) -> Array:
-	return []
-
-
-func make_ecurve(_p: MeshInstance3D = null) -> void:
-	convert_to_ecurves()
-
-
-func unlink_part() -> void:
-	pass
-
-
-func auto_join(_ps: Array = [], _quiet := false, _must: Array = []) -> bool:
-	return false
-
-
 func merge_by_distance() -> int:
 	return 0
-
-
-func bake_solid(_p = null, _quiet := false) -> bool:
-	return false
-
-
-func can_bake(_p = null) -> bool:
-	return false
-
-
-func remesh_solid(_p = null, _what := "", _only: Array = [], _merge := false) -> void:
-	pass
-
-
-func set_recipe(_new: Dictionary, _what: String) -> void:
-	pass
-
-
-func pick_group(g: Node3D) -> void:
-	if ed and g:
-		ed.select_parts(group_parts(g))
-
-
-func pick_part_curves() -> void:
-	pass
 
 
 func select(_i: int, _add := false) -> void:
@@ -438,10 +363,6 @@ func pick_point(_ci: int, _j: int, _add := false) -> void:
 
 
 func delete_selected() -> void:
-	pass
-
-
-func duplicate_selected() -> void:
 	pass
 
 
@@ -457,24 +378,8 @@ func _knife_step(_all := false) -> void:
 	pass
 
 
-func every_menu_item() -> Array:
-	return []
-
-
-func update_ghosts() -> void:
-	pass
-
-
 func refresh_solids() -> void:
 	pass
-
-
-func ghosts_on() -> bool:
-	return false
-
-
-func guides_on() -> bool:
-	return true
 
 
 # --- defined in the files above, called from below them ---------------------------------------------------------------

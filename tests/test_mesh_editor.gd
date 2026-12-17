@@ -999,9 +999,7 @@ func test_spherize() -> void:
 	await _done(ed)
 
 
-## Saving makes an override (a variant of it): the original kept, the game takes the latest variant;
-## variants added, duplicated and erased; Revert brings the original back.
-## Save writes over the file the model was opened from (no variant made); Save as to another file makes that
+## Save writes over the file the model was opened from; Save as to another file makes that
 ## the model's file - its name taken over by later saves. (A scratch file outside the game: never its own.)
 func test_save_overwrites_the_opened_file() -> void:
 	var ed := await _editor()
@@ -1014,7 +1012,6 @@ func test_save_overwrites_the_opened_file() -> void:
 	ed.save_to_path(f)
 	check(FileAccess.file_exists(f), "saved as a file outside the game")
 	check_eq(ed.path, f, "that file the model's now")
-	check_eq(ed.variant, 0, "no variant")
 	var t0 := FileAccess.get_md5(f)
 	ed.add_primitive("box")
 	ed.set("dirty", true)
@@ -1068,60 +1065,6 @@ func test_save_as_browser() -> void:
 	DirAccess.remove_absolute(dir.path_join("parts"))
 	DirAccess.remove_absolute(dir.path_join("chair.glb"))
 	DirAccess.remove_absolute(dir)
-	await _done(ed)
-
-
-func test_save_is_an_override_with_variants() -> void:
-	var ed := await _editor()
-	var orig := "res://tests/fixtures/art/pirate_3d/pirate.glb"
-	var before := FileAccess.get_md5(orig)
-	EditTarget.mod_id = ""
-	var MO: GDScript = load("res://scripts/world/models/model_override.gd")
-	MO.dir = "user://test_overrides/"   # (its own folder: other tests reading the pirate meanwhile see the original)
-	for n in MO.variants(orig):
-		MO.erase(orig, n)
-	check(ed.open_now(orig), "the pirate opens")
-	check_eq(ed.variant, 0, "the original open")
-	# (saving writes over the file it was opened from - never the game's original here: a variant first)
-	ed.add_variant()
-	check_eq(ed.variant, 1, "a variant made and open")
-	ed.add_primitive("box")
-	ed.set("dirty", true)
-	check_eq(ed.write_to(orig), OK, "saved")
-	check_eq(FileAccess.get_md5(orig), before, "the original file untouched (the variant open)")
-	check_eq(MO.variants(orig), [1], "saved into variant 1")
-	check(FileAccess.file_exists(MO.file_of(orig, 1)), "its file in art/overrides/")
-	check(ed.has_override(), "the editor knows it has one")
-	var count := func() -> int:   # (the model as a game reading it takes it: its active variant's file, else the original)
-		var inst: Node = ed.MeshIO.read(MO.read(orig))
-		var c: int = inst.find_children("*", "MeshInstance3D", true, false).size() if inst else 0
-		if inst:
-			inst.free()
-		return c
-	var orig_n: int = (func(): var r: Node = ed.MeshIO.read(orig); var c: int = r.find_children("*", "MeshInstance3D", true, false).size(); r.free(); return c).call()
-	check(count.call() > orig_n, "the variant taken (with the added part)")
-	# duplicate: a copy, the latest - active
-	ed.add_primitive("box")
-	ed.duplicate_variant()
-	check_eq(MO.variants(orig), [1, 2], "duplicated: variant 2")
-	check_eq(ed.variant, 2, "the copy open")
-	check_eq(MO.active(orig), 2, "the latest is active")
-	check(count.call() > 1, "variant 2 taken")
-	# add: a new one from the original
-	ed.add_variant()
-	check_eq(ed.variant, 3, "added: variant 3 open")
-	check_eq(count.call(), orig_n, "an unsaved new variant: the original's meshes")
-	# erase: the one before becomes active
-	ed.erase_variant(false)
-	check_eq(MO.variants(orig), [1, 2], "erased variant 3")
-	check_eq(ed.variant, 2, "the active one open again")
-	check(count.call() > orig_n, "variant 2 taken again")
-	ed.open_now(orig, 1)
-	check_eq(ed.variant, 1, "an older variant opens")
-	ed.revert_to_original(false)
-	check(MO.variants(orig).is_empty() and not ed.has_override(), "reverted: every variant gone")
-	check_eq(count.call(), orig_n, "the original again")
-	check(not DirAccess.dir_exists_absolute("user://test_overrides"), "nothing left behind")
 	await _done(ed)
 
 

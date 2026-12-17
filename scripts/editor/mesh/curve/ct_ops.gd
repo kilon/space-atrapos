@@ -533,33 +533,6 @@ func lathe_objects() -> bool:
 	return true
 
 
-## The selected objects' edits dropped: their generator's cage again (morpheas_ecm.gd generated_now) - one undo step.
-func revert_generated() -> void:
-	var M: GDScript = load(MECM_PATH)
-	var changes: Array = []
-	var empty := {"p": PackedInt32Array(), "e": [], "f": PackedInt32Array()}
-	for n: MeshInstance3D in selected_ecos():
-		var g: Dictionary = M.generated_now(n)
-		if g.is_empty():
-			continue
-		changes.append([n, eco_of(n), g, empty, empty])
-	if changes.is_empty():
-		ed._say("Nothing to revert: no generated object of the selection was edited.")
-		return
-	commit("Revert to generated", changes)
-
-
-## Into Edit mode on the selected objects, edge select, every edge picked.
-func select_edges_of() -> void:
-	var ns := selected_ecos()
-	if ns.is_empty():
-		return
-	set_edit_mode(true, ns)
-	if ec_edit:
-		set_edit_kind(1)
-		edit_select_all(true)
-
-
 # --- the Materials tab (track M: ec_material_panel.gd) ----------------------------------------------------------------
 
 ## Object `n`'s ECO changed outside (a material assigned - the Materials tab made its own undo step and mesh): the

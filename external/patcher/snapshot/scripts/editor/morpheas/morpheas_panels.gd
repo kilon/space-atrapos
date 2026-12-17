@@ -29,7 +29,6 @@ var order: Array = []
 ## The maximised panel's id ("" none).
 var maxed := ""
 ## Panels kept off the UI: always closed, no switch (Morpheas's code and its dock).
-var retired: Array = []
 var _root: Control
 var _splits := {}   # SplitContainer -> its default split_offset
 var _ancestors: Array = []   # every container between a panel and the root
@@ -117,8 +116,6 @@ func switches() -> HBoxContainer:
 	_switches.name = "PanelSwitches"
 	_switches.add_theme_constant_override("separation", 2)
 	for id in order:
-		if id in retired:
-			continue
 		var b := Button.new()
 		b.name = "Switch_" + str(id)
 		b.toggle_mode = true
@@ -362,7 +359,7 @@ func state(id: String) -> String:
 
 ## Opens (`on`) or closes `id` - its switch. Opened into a side that was all closed: that splitter at its default.
 func open(id: String, on := true) -> void:
-	if not panels.has(id) or (on and id in retired):
+	if not panels.has(id):
 		return
 	if on and maxed != "" and maxed != id:
 		maxed = ""
@@ -397,7 +394,7 @@ func close(id: String) -> void:
 
 ## `id` fills Morpheas: every other panel (and the containers left empty) hidden.
 func maximize(id: String) -> void:
-	if not panels.has(id) or id in retired:
+	if not panels.has(id):
 		return
 	maxed = id
 	panels[id]["hidden"] = false
@@ -416,7 +413,7 @@ func restore(id: String) -> void:
 func restore_all() -> void:
 	maxed = ""
 	for id in order:
-		panels[id]["hidden"] = id in retired
+		panels[id]["hidden"] = false
 	_apply()
 	for sp in _splits:
 		if is_instance_valid(sp):

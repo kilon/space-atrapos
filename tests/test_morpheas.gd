@@ -1576,8 +1576,10 @@ func test_tools_tabs_materials_and_tab_key() -> void:
 	var tabs := m.find_child("ToolTabs", true, false) as TabContainer
 	var refs := tabs.get_node_or_null("References")   # (the reference pictures: added after the panels - _add_refs_tab)
 	var gen := tabs.get_node_or_null("Generator")   # (Tools > Generator: made the same way)
-	check(tabs.get_tab_count() == 4 + (1 if refs != null else 0) + (1 if gen != null else 0) and (refs == null or refs.get_index() == 4) and tabs.get_child(2) is MorpheasMaterialTab and tabs.get_child(3) is MorpheasPropsTab and tabs.get_node_or_null("Modifiers") == null \
-		and m.steps_panel.get_parent().name == "KeptOutOfSight", "Object, Layers, Materials, Properties (no Modifiers: the recipe's steps out of sight)")
+	var vts := tabs.get_node_or_null("Variants")   # (Tools > Variants: made when missing - morpheas_variants.gd ensure)
+	check(vts == null or (tabs.get_tab_title(vts.get_index()) == "" and tabs.get_tab_icon(vts.get_index()) != null), "Variants: an icon like every tool's tab")
+	check(tabs.get_tab_count() == 4 + (1 if refs != null else 0) + (1 if gen != null else 0) + (1 if vts != null else 0) and (refs == null or refs.get_index() >= 4) and tabs.get_child(2) is MorpheasMaterialTab and tabs.get_child(3) is MorpheasPropsTab and tabs.get_node_or_null("Modifiers") == null \
+		, "Object, Layers, Materials, Properties (no Modifiers)")
 	for i in 4:
 		check(tabs.get_tab_title(i) == "" and tabs.get_tab_icon(i) != null and tabs.get_tab_tooltip(i) != "", "tab %d: an icon, its name in its tooltip" % i)
 	check(await _built(m), "a generator built")
@@ -1663,7 +1665,7 @@ func test_inspector_follows_the_model_opened() -> void:
 func test_generator_controls_only_for_code_previews() -> void:
 	var m := _open(false)
 	check(await _built(m), "the first code preview built (the asteroid)")
-	var gone: Array = ["Seed", "Reroll", "Empire", "ParamsButton", "ConvertToECurve", "Toggle2D"].filter(func(n):
+	var gone: Array = ["Seed", "Reroll", "Empire", "ParamsButton", "ConvertToECurve"].filter(func(n):
 		var c := m.find_child(n, true, false) as Control
 		return c != null and c.is_visible_in_tree())
 	check(gone.is_empty(), "none of the old generator controls on the toolbar (%s)" % str(gone))

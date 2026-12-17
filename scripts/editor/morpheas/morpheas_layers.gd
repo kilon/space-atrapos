@@ -107,11 +107,6 @@ func _build() -> void:
 	nl.focus_mode = Control.FOCUS_NONE
 	nl.pressed.connect(func(): new_layer())
 	bar.add_child(EditorIcons.small(nl, "add", EditorIcons.tip("New layer", "", "An empty layer over the selected one: new objects go into it.")))
-	var sp := Button.new()
-	sp.name = "LayersSpawn"
-	sp.focus_mode = Control.FOCUS_NONE
-	sp.pressed.connect(func(): if m.steps_panel: m.steps_panel._spawn())
-	bar.add_child(EditorIcons.small(sp, "land", EditorIcons.tip("Spawn in game", "", "The saved asset - its layers as they are saved - in front of you in the game Talos is open over.")))
 	add_child(bar)
 	var props := VBoxContainer.new()
 	props.name = "LayerProps"

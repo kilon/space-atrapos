@@ -61,10 +61,6 @@ var _gen_thumbs: MorpheasThumbs     # (the Generated and Parts tabs' turntables:
 var _props_ctx := ""                # (what the Properties tab shows: "" the asset, else a part)
 var _props_node: Node3D             # (a part on its own the Properties tab shows: its changes made on it)
 var dbg := MorpheasDebugPanel.new()
-## The panels closed when Morpheas opens (their switches in the header open them).
-const DEFAULT_CLOSED := []
-## Panels off Morpheas's UI: the code and its dock (output, debugger, find in files) - Morpheas models.
-const RETIRED: Array = []   # (none left to retire: since 2026-12-10 the code and the debugger's dock aren't made at all)
 ## The panels' frames: switches in the header open and close them, a divider dragged past a panel closes it, a title double-clicked maximises (MorpheasPanels).
 var panels := MorpheasPanels.new()
 var index := GdIndex.new()
@@ -74,14 +70,9 @@ var mats := MorpheasMaterials.new()
 var last := {}
 ## Modelling: ECurves (the MeshEditor) hosted - its viewport, browser, toolbar and side panel are Morpheas's.
 var model := MorpheasModel.new()
-## The asset's recipe: its steps (a base, your layer, code modifiers), guides, saved beside the model (MorpheasRecipe).
+## The asset's recipe, saved beside the model and read back with it (MorpheasRecipe).
 var recipe: MorpheasRecipe
-## The Tools panel's Steps tab (MorpheasSteps).
 var mat_tab: MorpheasMaterialTab
-var steps_panel: MorpheasSteps
-var mods_panel = null   # (unused since 2026-12-10: no Modifiers tool)
-## The file the debugger is on (the generator's source, or one of the recipe's modifiers).
-var _dbg_path := ""
 ## What to open on: "" a generator (the first), "model" ECurves (F6 from elsewhere, the Mod Editor, tests).
 var start_on := ""
 ## The modelling focus asked for before Morpheas is opened standalone (TalosNav.open("mesh")).
@@ -167,7 +158,7 @@ var _index_started := false
 ## (LiveLink, before a hot reload) Work on the workers: LiveLink puts the reload off till it's done (no blocking wait on
 ## the main thread - a build that needed the main thread meanwhile froze the playtest twice, 2026-12-11).
 func live_busy() -> bool:
-	for t in [_task, _index_task, _find_task, recipe._task if recipe else -1]:
+	for t in [_task, _index_task, _find_task]:
 		if int(t) >= 0 and not WorkerThreadPool.is_task_completed(int(t)):
 			return true
 	var ct = model.ed.curve_tools if model and model.ed else null
@@ -184,14 +175,12 @@ func live_busy() -> bool:
 func live_settle() -> void:
 	MorpheasDebug.cancel_build()
 	var was_building := _task >= 0
-	for t in [_task, _index_task, _find_task, recipe._task if recipe else -1]:
+	for t in [_task, _index_task, _find_task]:
 		if t >= 0:
 			WorkerThreadPool.wait_for_task_completion(t)
 	_task = -1
 	_index_task = -1
 	_find_task = -1
-	if recipe:
-		recipe._task = -1
 	var ct = model.ed.curve_tools if model and model.ed else null
 	if ct:
 		for j in ct.get_meta("convert_running", []):
@@ -205,7 +194,7 @@ func _exit_tree() -> void:
 	MorpheasDebug.cancel_build()   # (a paused build let go: every hook off)
 	mats.stop()
 	model.stop()
-	for t in [_task, _index_task, _find_task, recipe._task if recipe else -1]:
+	for t in [_task, _index_task, _find_task]:
 		MorpheasBuild.wait_later(t)   # (waited for as they finish - never blocking the frame they may need)
 	_task = -1
 	_index_task = -1
@@ -235,7 +224,7 @@ func _build() -> void:
 	header.add_theme_constant_override("separation", 4)
 	_note = hd[1]
 	# The actions of what's open: the generator's code (new, duplicate, spawn, revert, save) or the ECurve
-	# object's (ECurves' own: new, import, save, save as, variants, undo, redo) - one group shown at a time.
+	# object's (ECurves' own: new, import, save, save as, undo, redo) - one group shown at a time.
 	var acts := HBoxContainer.new()
 	acts.name = "CodeActions"
 	acts.add_theme_constant_override("separation", 4)
@@ -267,15 +256,11 @@ func _build() -> void:
 	_build_middle(split)
 	model.take_header(macts)
 	panels.order = ["tools", "preview"]   # (left to right)
-	panels.retired = RETIRED.duplicate()
 	panels.settle(split)
 	# The panels' switches (open / close each) in the header, before the docs button: the header always shown.
 	var sw := panels.switches()
 	header.add_child(sw)
 	header.move_child(sw, macts.get_index() + 1)
-	# The code and the debugger's dock closed at first: the viewport and the assets have the room (their switches open them).
-	for id in DEFAULT_CLOSED:
-		panels.close(id)
 	if not embedded:
 		UI.scale_fonts(col, "menu", 1.15)
 	_built = true
@@ -412,10 +397,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	inspect.node_picked.connect(func(_n): pass)
 	inspect.bone_selected.connect(func(sk, b): view.select_bone(sk, b))
 	inspect.bone_edited.connect(_on_bone_edited)
-	mats.attach(self, vbox, row)
-	var t2 := row.get_node_or_null("Toggle2D") as Control
-	if t2:
-		t2.visible = false   # (no 2D preview button on the toolbar since 2026-12-09: a texture's generator shows its 2D itself)
+	mats.attach(self, vbox)
 	# The tools (since 2026-12-09; no Modifiers since 2026-12-10): Object (the objects' list, the selection's place, turn
 	# and size), Layers (the scene's layers and their objects), Materials, Properties (what's about the selection), References.
 	# ECurves' own side panel and browser are kept, out of sight (their code, keys and the material editor work on);
@@ -434,7 +416,6 @@ func _build_middle(split: HSplitContainer) -> void:
 	mat_tab = MorpheasMaterialTab.new()
 	mat_tab.setup(model.ed, side.find_child("Sec_MATERIAL", true, false))   # (ECurves' material editor: a tab of its own)
 	tabs.add_child(_object_tab(side))
-	kept.add_child(_steps_panel())   # (the recipe's steps: no UI - the Layers tool replaces them; the recipe runs on underneath)
 	tabs.add_child(_layers_tab())
 	tabs.add_child(mat_tab)
 	props_tab = MorpheasPropsTab.new()
@@ -443,6 +424,7 @@ func _build_middle(split: HSplitContainer) -> void:
 	_knobs_box()
 	_props_heal()
 	_dress_tabs(tabs)
+	load("res://scripts/editor/morpheas/morpheas_variants.gd").ensure.call_deferred(self)   # (Tools > Variants: recipes and variants)
 	var assets: Control = MorpheasModel.detach(model.ed._left_panel)
 	kept.add_child(assets)   # (the browser's lists, out of sight: the asset browser - a button on the toolbar - is the way in)
 	left.add_child(panels.frame(tabs, "tools", "Tools"))
@@ -677,8 +659,6 @@ func request_build(after := DEBOUNCE) -> void:
 
 
 func _process(delta: float) -> void:
-	if recipe == null or steps_panel == null:
-		_heal()   # (hot reloaded over a Morpheas made before recipes: what it lacks made now)
 	if _built and not has_meta("tut_button"):
 		_add_tutorial_button()   # (the tutorial's button: made if missing - a Morpheas made before it too)
 	if _built and not has_meta("refs_tab"):
@@ -730,8 +710,6 @@ func _process(delta: float) -> void:
 	_props_context()
 	mats.poll()
 	model.poll()
-	if recipe:
-		recipe.poll(delta)
 	var said := MorpheasDebug.drain()
 	if not said.is_empty():
 		dbg.add_output(said)
@@ -744,8 +722,6 @@ func _process(delta: float) -> void:
 	if _t_stats <= 0.0:
 		_t_stats = 0.5
 		_show_stats()
-		if steps_panel and steps_panel.is_visible_in_tree():
-			steps_panel.refresh()   # (its guides, its marks: twice a second while it's shown)
 
 
 ## The viewport's loading bar (lower left - the user, 2026-12-11: "a progress bar in the lower left corner of the viewport
@@ -961,15 +937,7 @@ func _start_build(trace := false) -> void:
 	_fresh_adapters()
 	var path := str(adapter["source"])
 	var src := build_src(path)
-	var dpath := dbg_path()
-	var pre: Array = recipe.pre_job(dpath if debug_on or _start_mode != MorpheasDebug.RUN or _start_line > 0 else "") if view.placed() else []
-	var step_debug := pre.any(func(j): return bool(j["debug"]))
-	var debug := (debug_on or trace or _start_mode != MorpheasDebug.RUN or _start_line > 0) and (dpath == path or trace) and not step_debug
-	if step_debug:   # (the debugger on a step before your layer: it's instrumented, the generator runs plain)
-		MorpheasDebug.begin(code.text_of(dpath).count("\n") + 1, false)
-		MorpheasDebug.mode = _start_mode
-		MorpheasDebug.step_depth = 0
-		MorpheasDebug.to_line = _start_line
+	var debug := debug_on or trace or _start_mode != MorpheasDebug.RUN or _start_line > 0
 	if debug:
 		MorpheasDebug.begin(src.count("\n") + 1, trace)
 		MorpheasDebug.mode = _start_mode
@@ -977,12 +945,10 @@ func _start_build(trace := false) -> void:
 		MorpheasDebug.to_line = _start_line
 	_start_mode = MorpheasDebug.RUN
 	_start_line = -1
-	MorpheasCompile.current_path = dpath if step_debug else path
-	recipe.guides_now = recipe.guides()
-	var ctx := {"seed": seed, "emp": emp, "params": params.duplicate(true), "anim": view.anim.ctx_for(str(adapter["id"])), "guides": recipe.guides_now, "pre": pre}
+	MorpheasCompile.current_path = path
+	var ctx := {"seed": seed, "emp": emp, "params": params.duplicate(true), "anim": view.anim.ctx_for(str(adapter["id"]))}
 	var build: Callable = adapter["build"]
-	var out := {"src": src, "path": path, "trace": trace, "debug": debug or step_debug, "adapter": str(adapter["id"]), "t0": Time.get_ticks_usec(),
-		"guides_all": int(recipe._guides_sig()[1]),
+	var out := {"src": src, "path": path, "trace": trace, "debug": debug, "adapter": str(adapter["id"]), "t0": Time.get_ticks_usec(),
 		"plock": Mutex.new(), "stage": "", "stage_t": Time.get_ticks_usec(), "frac": -1.0, "log": []}   # (the loading bar's channel: MorpheasBuild.stage)
 	_out = out
 	_task = WorkerThreadPool.add_task(func(): MorpheasBuild.work(out, path, src, debug, build, ctx), false, "morpheas build")
@@ -1013,20 +979,6 @@ func _finish_build(out: Dictionary) -> void:
 		prop_schema = AssetProps.of(c["script"])
 		_props_ctx = "?"   # (shown again: the asset's, or the selected part's)
 	var r: Dictionary = out.get("result", {})
-	recipe.base_asked = out.get("asked", [])
-	if out.has("guides_all"):
-		var gs: Array = recipe._guides_sig()
-		if int(gs[1]) == int(out["guides_all"]):
-			recipe._gsig = gs   # (the guides this build followed, by what it asked for: a change from here rebuilds)
-	recipe._scripts.merge(out.get("step_scripts", {}), true)
-	for k in recipe.errors.keys():
-		if int(k) in recipe.pre_steps():
-			recipe.errors.erase(k)
-	for e in out.get("step_errors", []):
-		recipe.errors[int(e[0])] = str(e[1])
-		dbg.say("step %d: %s" % [int(e[0]) + 1, str(e[1])], "error")
-	if steps_panel:
-		steps_panel.refresh()
 	if bool(out.get("trace", false)):
 		_trace = {"src": str(out["src"]), "records": MorpheasDebug.trace.duplicate(), "surfaces": out.get("surface_tris", [])}
 	if r.has("error"):
@@ -1092,7 +1044,6 @@ func viewport_clicked(at: Vector2, ctrl: bool) -> void:
 
 func _on_shown(ms: float) -> void:
 	model.after_rebuild()
-	recipe.request_after(0.0)   # (the steps after your layer: on the new build)
 	last["mesh_ms"] = ms
 	mats.shown()
 	view.anim.bind(_shown_anim, view.root, str(adapter.get("id", "")))
@@ -1107,6 +1058,9 @@ func _on_shown(ms: float) -> void:
 func _show_stats() -> void:
 	if view == null or _stats == null:
 		return
+	var vt := find_child("ToolTabs", true, false)
+	if vt and vt.has_node("Variants"):
+		vt.get_node("Variants").call("refresh")   # (a build done: the tab shows this asset's kind and variants)
 	var s := view.stats()
 	var t := "%s tris · %s verts" % [_num(int(s["tris"])), _num(int(s["verts"]))]
 	var tip := "%s triangles, %s vertices, %d surfaces" % [_num(int(s["tris"])), _num(int(s["verts"])), int(s["surfaces"])]
@@ -1196,14 +1150,6 @@ func _code_pane_saved(path: String) -> void:
 func _on_edited(path: String) -> void:
 	_say("")
 	mats.edited(path)
-	var si := recipe.step_of(path) if recipe else -1
-	if si >= 0:   # (a modifier of the recipe edited: the steps from it on run again)
-		if MorpheasDebug.is_stopped():
-			MorpheasDebug.cancel_build()
-		if si in recipe.pre_steps():
-			request_build(DEBOUNCE)
-		else:
-			recipe.request_after(DEBOUNCE)
 	if path == str(adapter.get("source", "")):
 		if MorpheasDebug.is_stopped():
 			MorpheasDebug.cancel_build()   # (the paused build is stale: let it go)
@@ -1229,7 +1175,10 @@ func save() -> bool:
 	var ok := code.save()
 	if not ok:
 		_say("couldn't save")
-	if model.ed != null and model.ed.dirty and model.stage != "model":
+	var vt: Node = load("res://scripts/editor/morpheas/morpheas_variants.gd").ensure(self)
+	if vt != null and bool(vt.call("generated")):
+		vt.call("save_main")   # (a generated asset: the variant shown - its recipe and params; never the asset's code)
+	elif model.ed != null and model.ed.dirty and model.stage != "model":
 		model.ed.save()   # (your ECurve objects beside the build too - its own Save: the model and its recipe; a new one asks where)
 	return ok
 
@@ -1285,11 +1234,8 @@ func toggle_debug() -> void:
 	request_build(0.0)
 
 
-## The file the debugger is on: the recipe's modifier it was last set on (breakpoints there, or its step
-## picked), else the generator's source.
+## The file the debugger is on: the generator's source.
 func dbg_path() -> String:
-	if _dbg_path != "" and recipe != null and recipe.has_script(_dbg_path):
-		return _dbg_path
 	return str(adapter.get("source", ""))
 
 
@@ -1300,17 +1246,14 @@ func _on_breakpoints(path: String) -> void:
 	if not lines.is_empty() and not debug_on:
 		debug_on = true
 		_debug_btn.set_pressed_no_signal(true)
-		_rerun_debugged()
+		request_build(0.0)
 
 
-## The debugger on file `path` (shown, or its breakpoints changed) when it's the generator's source or one
-## of the recipe's modifiers: its breakpoints the debugger's. False: another file.
+## The debugger on file `path` (shown, or its breakpoints changed) when it's the generator's source: its
+## breakpoints the debugger's. False: another file.
 func _debug_follows(path: String) -> bool:
-	if path != str(adapter.get("source", "")) and not (recipe != null and recipe.has_script(path)):
-		return false
 	if path != dbg_path():
-		_dbg_path = path if path != str(adapter.get("source", "")) else ""
-		MorpheasDebug.clear_breakpoints()
+		return false
 	var lines := code.breakpoints_of(path)
 	for l in MorpheasDebug.breakpoints.keys():
 		if not int(l) in lines:
@@ -1322,16 +1265,6 @@ func _debug_follows(path: String) -> bool:
 	return true
 
 
-## The build that runs the debugged file again: the generator's (and the steps before your layer), or the
-## steps after your layer.
-func _rerun_debugged() -> void:
-	var si := recipe.step_of(dbg_path()) if recipe else -1
-	if si >= 0 and not si in recipe.pre_steps():
-		recipe.request_after(0.0)
-	else:
-		request_build(0.0)
-
-
 func debug_continue() -> void:
 	if MorpheasDebug.is_stopped():
 		MorpheasDebug.resume(MorpheasDebug.RUN)
@@ -1339,7 +1272,7 @@ func debug_continue() -> void:
 	if not debug_on:
 		debug_on = true
 		_debug_btn.set_pressed_no_signal(true)
-	_rerun_debugged()
+	request_build(0.0)
 
 
 func debug_step(how: int) -> void:
@@ -1349,7 +1282,7 @@ func debug_step(how: int) -> void:
 	debug_on = true
 	_debug_btn.set_pressed_no_signal(true)
 	_start_mode = MorpheasDebug.STEP_INTO   # (not running: a build that stops at its first line)
-	_rerun_debugged()
+	request_build(0.0)
 
 
 func debug_to_cursor() -> void:
@@ -1736,7 +1669,7 @@ func live_restore(st: Dictionary) -> void:
 		focus("model")
 
 
-# --- Recipes: the asset's steps (MorpheasRecipe), ECurves' hooks ------------------------------------
+# --- Recipes: the asset's recipe (MorpheasRecipe), ECurves' hooks ------------------------------------
 
 ## Tools > Object: the objects' list (ECurves' overview - its right-click menu too) over the selection's name, place,
 ## turn and size (ECurves' own fields, moved in). Nothing else: the rest of ECurves' side panel stays out of sight.
@@ -1891,6 +1824,7 @@ func _dress_tabs(tabs: TabContainer) -> void:
 		"Materials": ["m_materials", "Materials", "", "The picked ECurve object's materials: its own (colour, metal, roughness, glow, textures - saved with\nthe model) or the game's shader for it (its parameters, live)."],
 		"Properties": ["knobs", "Properties", "", "What's about the selection: the asset's knobs and properties, or the selected part's - nothing for\nan object of your own."],
 		"References": ["m_ref_image", "References", "", "The pictures this asset was designed from."],
+		"Variants": ["m_variants", "Variants", "", "This asset's variants for the kind shown: each its own edits, In game or Stored, and a weight -\nthe game picks among the In game ones by weight. The code is never changed."],
 	}
 	for ti in tabs.get_tab_count():
 		var n := str(tabs.get_tab_control(ti).name)
@@ -1899,31 +1833,6 @@ func _dress_tabs(tabs: TabContainer) -> void:
 		tabs.set_tab_icon(ti, ic if ic else EditorIcons.get_icon("m_object"))
 		tabs.set_tab_title(ti, "")
 		tabs.set_tab_tooltip(ti, EditorIcons.tip(str(e[1]), str(e[2]), str(e[3])))
-
-
-## The recipe's steps (MorpheasSteps): no UI since 2026-12-09 - the Layers tool replaces them; kept out of sight, the
-## recipe runs on underneath.
-func _steps_panel() -> Control:
-	steps_panel = MorpheasSteps.new()
-	steps_panel.name = "Steps"
-	steps_panel.m = self
-	steps_panel.visible = false
-	return steps_panel
-
-
-## What a Morpheas made by older code lacks (hot reload): its recipe, the recipe's steps panel (out of sight).
-func _heal() -> void:
-	if recipe == null:
-		recipe = MorpheasRecipe.new(self)
-	var kept := get_node_or_null("KeptOutOfSight")
-	if steps_panel == null and kept and model and model.ed:
-		if model.ed.get("mods") == null:
-			var mm := MeshMods.new()   # (a model's saved modifiers still worked out: it shows as saved)
-			mm.name = "MeshMods"
-			model.ed.add_child(mm)
-			mm.setup(model.ed)
-			model.ed.mods = mm
-		kept.add_child(_steps_panel())
 
 
 ## (The header's Undo / Redo - TalosNav) The open scene's history - ECurves' (Edit mode's own steps while editing).
@@ -1976,13 +1885,12 @@ func _ed_model() -> Node:
 func model_opened(res_path: String) -> void:
 	if recipe:
 		recipe.opened(res_path)
-	if steps_panel:
-		steps_panel.refresh()
 	if inspect:
 		inspect.target = null
 		inspect.refresh(params, adapter.get("params", []), _consts)   # (the inspector on the new model)
 	if model:
 		model.shown_tools.call_deferred()   # (the seed, Reroll, Parameters: only while a generator's build is the scene)
+	load("res://scripts/editor/morpheas/morpheas_variants.gd").ensure.call_deferred(self)   # (Tools > Variants: this asset's)
 
 
 ## (ECurves saved the model `res_path` to `file`) The recipe written beside it.
@@ -2012,46 +1920,6 @@ func open_recipe(b: Dictionary) -> void:
 	_frame_next = false
 	request_build(0.0)
 	model.set_stage("code")
-
-
-## The steps changed (the Steps panel, a test): its list again.
-func steps_changed() -> void:
-	if steps_panel:
-		steps_panel.refresh()
-
-
-## The steps after your layer ran: the Steps panel's marks (errors).
-func steps_ran(_out: Dictionary) -> void:
-	if steps_panel:
-		steps_panel.refresh()
-
-
-## A step picked in the Steps panel: a code step's file opened (the debugger on it); your layer or the base -
-## the scene as it is under the steps after your layer, to model.
-func pick_step(i: int) -> void:
-	var st: Array = recipe.steps()
-	if i < 0:   # (the base)
-		recipe.show_at_layer(true)
-		_dbg_path = ""
-		if recipe.is_code_base() and not adapter.is_empty():
-			code.open_file(str(adapter["source"]))
-			model.set_stage("code")
-		else:
-			focus("model")
-		return
-	if i >= st.size():
-		return
-	match str(st[i].get("kind", "")):
-		"layer":
-			recipe.show_at_layer(true)
-			focus("model")
-		"code":
-			recipe.show_at_layer(false)
-			var path := str(st[i].get("script", ""))
-			if path != "":
-				code.open_file(path)
-				_dbg_path = path
-				_on_breakpoints(path)
 
 
 ## The name of what the viewport shows (ECurves' statistics, top left): the asset as the Generated tab names
@@ -2353,19 +2221,6 @@ func drop_old_parts() -> int:
 		if not _held.is_empty():
 			show_held.call_deferred()   # (one held back already: in now)
 	return n
-
-
-## (ECurves) A part's shape curves open: its Edit mode.
-func part_editing() -> bool:
-	return curves != null and curves.on
-
-
-## (ECurves: back to Object mode) A part's shape curves open: closed - true; none - false.
-func part_edit_close() -> bool:
-	if curves == null or not curves.on:
-		return false
-	curves.close()
-	return true
 
 
 ## (ECurves: parts being moved - each step) Snapped onto a socket of their kind as they go, if right up to one.

@@ -1139,34 +1139,6 @@ func restore(snap: Dictionary) -> void:
 
 # --- selection helpers --------------------------------------------------------
 
-## The points of triangles `tsel` (a flag a triangle).
-func points_of_tris(tsel: PackedByteArray) -> PackedInt32Array:
-	var flag := PackedByteArray()
-	flag.resize(points.size())
-	var out := PackedInt32Array()
-	for t in tsel.size():
-		if tsel[t]:
-			for k in 3:
-				var p := tris[t * 3 + k]
-				if not flag[p]:
-					flag[p] = 1
-					out.append(p)
-	return out
-
-
-func points_of_edges(esel: PackedByteArray) -> PackedInt32Array:
-	var flag := PackedByteArray()
-	flag.resize(points.size())
-	var out := PackedInt32Array()
-	for e in esel.size():
-		if esel[e]:
-			for k in 2:
-				var p := edges[e * 2 + k]
-				if not flag[p]:
-					flag[p] = 1
-					out.append(p)
-	return out
-
 
 func centroid(ids: PackedInt32Array) -> Vector3:
 	var c := Vector3.ZERO
@@ -1371,8 +1343,6 @@ func symmetrize(axis: int, positive := true, tol := -1.0, seam := 0.0005) -> Pac
 			points[i] = mirrored(points[best], axis)
 			changed.append(i)
 	return changed
-
-
 
 
 # --- topology edits -----------------------------------------------------------
@@ -1704,21 +1674,6 @@ func subdivide(tsel: PackedByteArray) -> PackedInt32Array:
 		if p >= n0 or region[p]:
 			out.append(p)
 	return out
-
-
-## Edge `e` split at `t` of the way along it (from its first point): a new point there, each triangle with the
-## edge split in two - still in its face (the faces either side get a corner more). Returns the new point.
-func split_edge(e: int, t: float) -> int:
-	var n0 := points.size()
-	var a := edges[e * 2]
-	var b := edges[e * 2 + 1]
-	var p := points.size()
-	points.append(points[a].lerp(points[b], clampf(t, 0.0, 1.0)))
-	var mid := {mini(a, b) * n0 + maxi(a, b): p}
-	for s: Surf in surfs:
-		s.subdivide(mid, n0, points)
-	derive()
-	return p
 
 
 static func _mid_of(mid: Dictionary, n0: int, a: int, b: int) -> int:
@@ -2701,7 +2656,6 @@ static func make_triangle_mesh(pts: PackedVector3Array, tr: PackedInt32Array) ->
 	return tm
 
 
-
 # --- dissolve -------------------------------------------------------------------
 # Faces joined into one and points taken out, the faces round them filled again:
 # points `pts` (the faces round each made one, the point gone - one in a straight run
@@ -2924,7 +2878,6 @@ func _loop_of_set(pt: PackedInt32Array) -> PackedInt32Array:
 		if p == out[0]:
 			break
 	return out if out.size() == nxt.size() else PackedInt32Array()
-
 
 
 # --- symmetrize topology -----------------------------------------------------------

@@ -14,6 +14,9 @@ const ROUND := 0.03                     # the shell's rounded edges
 const MARK := 0.32                      # the roundel's radius, of the height
 const LID := 0.06                       # the lid's thickness
 const LAYERS := [["body", "Crate"], ["part:lid", "Lid"]]
+## What says which crate it is, for its variants (scripts/world/assets/variants.gd): nothing - a variant is every crate's
+## (the paint and the empire's colours vary per copy).
+const KIND_PARAMS := []
 
 
 ## params: red (bool: the empire's accent paint; default by seed), size (Vector3).

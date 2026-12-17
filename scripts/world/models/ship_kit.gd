@@ -1415,6 +1415,8 @@ static func finish(d: Design) -> Dictionary:
 	if d.split and d.lay.has("hatch") and d.has_meta("hatch_skin"):   # (in parts: its frame where it was cut, no surround)
 		_hatch_frame(d.core, d.lay["hatch"])
 	var ecm := d.has_meta("ec")
+	if ecm and d.props.get("recipe") is Dictionary:   # (a variant's recipe on the code's cages, before they're meshed - Variants)
+		ec().call("apply_recipe", d, d.props["recipe"])
 	if ecm and not d.split:   # (the game's meshes: coarser than the cages - Morpheas, split, keeps their level 2)
 		var lv: int = load(CAGE).get_script_constant_map()["GAME_LEVEL"]
 		for r: Object in [d.core, d.glass]:

@@ -83,12 +83,6 @@ static func type_name(type: String) -> String:
 	return type.capitalize()
 
 
-static func type_icon(m: Dictionary) -> String:
-	if str(m.get("type", "")) == "boolean":
-		return {"intersection": "m_intersect", "union": "m_union"}.get(str(m.get("op", "")), "m_difference")
-	return "m_mirror_x"
-
-
 ## Has `p` an enabled boolean (its result drawn by a stand-in - a mirror alone is drawn by its copies)?
 static func has_boolean(p: Node) -> bool:
 	for m: Dictionary in stack_of(p):
@@ -521,24 +515,6 @@ static func _content(m: Mesh) -> int:
 	return hash(h)
 
 
-## A stack recorded in a recipe (its booleans' operands placed by their "xf" - [12 numbers] or a Transform3D) worked out
-## on `base` - the game's recipes, on any thread: `operands` the operands' meshes by name. {mesh, errors}.
-static func run_recorded(base: Mesh, st: Array, operands: Dictionary, name: String) -> Dictionary:
-	var steps := []
-	for m: Dictionary in st:
-		var s := m.duplicate(true)
-		if str(m.get("type", "")) == "boolean" and m.get("on", true):
-			s["mesh"] = operands.get(str(m.get("object", "")))
-			var t: Variant = m.get("xf", Transform3D())
-			s["xf"] = t if t is Transform3D else Recipes.xf_of(t)
-		steps.append(s)
-	var inputs := {"base": base, "steps": steps, "name": name}
-	var roots: Variant = MeshBool.roots_here(_bools(inputs))
-	if roots == null:
-		return {"mesh": base, "errors": {0: "the solver couldn't start (the main thread was busy)"}}
-	return run(inputs, roots)
-
-
 ## How many booleans a stack's inputs run (the CSG roots it needs).
 static func _bools(inputs: Dictionary) -> int:
 	var n := 0
@@ -727,16 +703,6 @@ func clear() -> void:
 
 
 # --- the eyedropper ---------------------------------------------------------------------------
-
-## The eyedropper of boolean `i` of `p`: the next solid clicked in the view (or the solids list) becomes its operand.
-func pick_operand(p: MeshInstance3D, i: int) -> void:
-	if not picking.is_empty() and picking.get("part") == p and int(picking.get("index", -1)) == i:
-		picking = {}
-		ed._say("Eyedropper off.")
-	else:
-		picking = {"part": p, "index": i}
-		ed._say("Click the ECurve object to use as %s's operand (click the eyedropper again: off)." % p.name)
-	changed.emit(p)
 
 
 func _pick_operand() -> void:

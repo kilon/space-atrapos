@@ -73,6 +73,7 @@ static var _glow_mats := {}
 ## kind and empire picked (design_for; `hull_as` the build asked for: a field's shuttle, a local pilot's small trader).
 func setup(k: String, c: Node, seed: int, empire: String, hull_as := "", design := "") -> void:
 	kind = k
+	set_meta("copy_seed", seed)   # (which of its design's variants it is - EmpireHulls.place)
 	add_to_group("cam_solid")   # (the camera stops short of its parts)
 	set_meta("cam_reach", 80.0)
 	cosmos = c
@@ -87,7 +88,7 @@ func setup(k: String, c: Node, seed: int, empire: String, hull_as := "", design 
 	if design != "":
 		var h := ShipDesigns.hull_of(design)
 		hull_kind = str(h["kind"])
-		nozzles = CosmosHull.place_of(self, h)
+		nozzles = CosmosHull.place_of(self, h, int(get_meta("copy_seed", -1)))
 		reach = float(h["reach"])
 		_rate(design)
 	else:   # (no design of that build anywhere - a pirate's hauler: the kind's own hull, its old numbers)
@@ -178,7 +179,7 @@ func rehull() -> bool:
 	_rest_h = -1.0
 	_thrust_shown = -1.0
 	_bank = 0.0
-	var nozzles := CosmosHull.place_of(self, h)
+	var nozzles := CosmosHull.place_of(self, h, int(get_meta("copy_seed", -1)))
 	reach = float(h["reach"])
 	_hold = get_node_or_null("Hull")
 	_make_glows(nozzles, faction if kind != "pirate" else "pirates")

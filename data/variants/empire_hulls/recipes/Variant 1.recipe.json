@@ -1,0 +1,1317 @@
+{
+	"added": [
+		{
+			"id": "asset",
+			"locked": false,
+			"name": "Minoan ships - Fighter",
+			"objects": [
+				{
+					"bone": "",
+					"e": [
+						[
+							0,
+							1,
+							2,
+							[
+								0.33333,
+								-0.16667,
+								-0.33333
+							],
+							0
+						],
+						[
+							0,
+							3,
+							2,
+							[
+								0.33333,
+								-0.33333,
+								-0.16667
+							],
+							0
+						],
+						[
+							0,
+							21,
+							2,
+							[
+								0.16667,
+								-0.33333,
+								-0.33333
+							],
+							0
+						],
+						[
+							1,
+							2,
+							2,
+							[
+								0.44721,
+								0.0,
+								-0.22361
+							],
+							0
+						],
+						[
+							1,
+							6,
+							2,
+							[
+								0.33333,
+								0.16667,
+								-0.33333
+							],
+							0
+						],
+						[
+							1,
+							25,
+							2,
+							[
+								0.22361,
+								0.0,
+								-0.44721
+							],
+							0
+						],
+						[
+							2,
+							3,
+							2,
+							[
+								0.44721,
+								-0.22361,
+								0.0
+							],
+							0
+						],
+						[
+							2,
+							4,
+							2,
+							[
+								0.44721,
+								0.0,
+								0.22361
+							],
+							0
+						],
+						[
+							2,
+							7,
+							2,
+							[
+								0.44721,
+								0.22361,
+								0.0
+							],
+							0
+						],
+						[
+							3,
+							5,
+							2,
+							[
+								0.33333,
+								-0.33333,
+								0.16667
+							],
+							0
+						],
+						[
+							3,
+							22,
+							2,
+							[
+								0.22361,
+								-0.44721,
+								0.0
+							],
+							0
+						],
+						[
+							4,
+							5,
+							2,
+							[
+								0.33333,
+								-0.16667,
+								0.33333
+							],
+							0
+						],
+						[
+							4,
+							8,
+							2,
+							[
+								0.33333,
+								0.16667,
+								0.33333
+							],
+							0
+						],
+						[
+							4,
+							24,
+							2,
+							[
+								0.22361,
+								0.0,
+								0.44721
+							],
+							0
+						],
+						[
+							5,
+							23,
+							2,
+							[
+								0.16667,
+								-0.33333,
+								0.33333
+							],
+							0
+						],
+						[
+							6,
+							7,
+							2,
+							[
+								0.33333,
+								0.33333,
+								-0.16667
+							],
+							0
+						],
+						[
+							6,
+							19,
+							2,
+							[
+								0.16667,
+								0.33333,
+								-0.33333
+							],
+							0
+						],
+						[
+							7,
+							8,
+							2,
+							[
+								0.33333,
+								0.33333,
+								0.16667
+							],
+							0
+						],
+						[
+							7,
+							18,
+							2,
+							[
+								0.22361,
+								0.44721,
+								0.0
+							],
+							0
+						],
+						[
+							8,
+							20,
+							2,
+							[
+								0.16667,
+								0.33333,
+								0.33333
+							],
+							0
+						],
+						[
+							9,
+							10,
+							2,
+							[
+								-0.33333,
+								-0.33333,
+								-0.16667
+							],
+							0
+						],
+						[
+							9,
+							12,
+							2,
+							[
+								-0.33333,
+								-0.16667,
+								-0.33333
+							],
+							0
+						],
+						[
+							9,
+							21,
+							2,
+							[
+								-0.16667,
+								-0.33333,
+								-0.33333
+							],
+							0
+						],
+						[
+							10,
+							11,
+							2,
+							[
+								-0.44721,
+								-0.22361,
+								0.0
+							],
+							0
+						],
+						[
+							10,
+							15,
+							2,
+							[
+								-0.33333,
+								-0.33333,
+								0.16667
+							],
+							0
+						],
+						[
+							10,
+							22,
+							2,
+							[
+								-0.22361,
+								-0.44721,
+								0.0
+							],
+							0
+						],
+						[
+							11,
+							12,
+							2,
+							[
+								-0.44721,
+								0.0,
+								-0.22361
+							],
+							0
+						],
+						[
+							11,
+							13,
+							2,
+							[
+								-0.44721,
+								0.22361,
+								0.0
+							],
+							0
+						],
+						[
+							11,
+							16,
+							2,
+							[
+								-0.44721,
+								0.0,
+								0.22361
+							],
+							0
+						],
+						[
+							12,
+							14,
+							2,
+							[
+								-0.33333,
+								0.16667,
+								-0.33333
+							],
+							0
+						],
+						[
+							12,
+							25,
+							2,
+							[
+								-0.22361,
+								0.0,
+								-0.44721
+							],
+							0
+						],
+						[
+							13,
+							14,
+							2,
+							[
+								-0.33333,
+								0.33333,
+								-0.16667
+							],
+							0
+						],
+						[
+							13,
+							17,
+							2,
+							[
+								-0.33333,
+								0.33333,
+								0.16667
+							],
+							0
+						],
+						[
+							13,
+							18,
+							2,
+							[
+								-0.22361,
+								0.44721,
+								0.0
+							],
+							0
+						],
+						[
+							14,
+							19,
+							2,
+							[
+								-0.16667,
+								0.33333,
+								-0.33333
+							],
+							0
+						],
+						[
+							15,
+							16,
+							2,
+							[
+								-0.33333,
+								-0.16667,
+								0.33333
+							],
+							0
+						],
+						[
+							15,
+							23,
+							2,
+							[
+								-0.16667,
+								-0.33333,
+								0.33333
+							],
+							0
+						],
+						[
+							16,
+							17,
+							2,
+							[
+								-0.33333,
+								0.16667,
+								0.33333
+							],
+							0
+						],
+						[
+							16,
+							24,
+							2,
+							[
+								-0.22361,
+								0.0,
+								0.44721
+							],
+							0
+						],
+						[
+							17,
+							20,
+							2,
+							[
+								-0.16667,
+								0.33333,
+								0.33333
+							],
+							0
+						],
+						[
+							18,
+							19,
+							2,
+							[
+								0.0,
+								0.44721,
+								-0.22361
+							],
+							0
+						],
+						[
+							18,
+							20,
+							2,
+							[
+								0.0,
+								0.44721,
+								0.22361
+							],
+							0
+						],
+						[
+							19,
+							25,
+							2,
+							[
+								0.0,
+								0.22361,
+								-0.44721
+							],
+							0
+						],
+						[
+							20,
+							24,
+							2,
+							[
+								0.0,
+								0.22361,
+								0.44721
+							],
+							0
+						],
+						[
+							21,
+							22,
+							2,
+							[
+								0.0,
+								-0.44721,
+								-0.22361
+							],
+							0
+						],
+						[
+							21,
+							25,
+							2,
+							[
+								0.0,
+								-0.22361,
+								-0.44721
+							],
+							0
+						],
+						[
+							22,
+							23,
+							2,
+							[
+								0.0,
+								-0.44721,
+								0.22361
+							],
+							0
+						],
+						[
+							23,
+							24,
+							2,
+							[
+								0.0,
+								-0.22361,
+								0.44721
+							],
+							0
+						]
+					],
+					"f": [
+						0,
+						1,
+						2,
+						3,
+						3,
+						2,
+						4,
+						5,
+						1,
+						6,
+						7,
+						2,
+						2,
+						7,
+						8,
+						4,
+						9,
+						10,
+						11,
+						12,
+						12,
+						11,
+						13,
+						14,
+						10,
+						15,
+						16,
+						11,
+						11,
+						16,
+						17,
+						13,
+						14,
+						13,
+						18,
+						19,
+						19,
+						18,
+						7,
+						6,
+						13,
+						17,
+						20,
+						18,
+						18,
+						20,
+						8,
+						7,
+						9,
+						21,
+						22,
+						10,
+						10,
+						22,
+						23,
+						15,
+						21,
+						0,
+						3,
+						22,
+						22,
+						3,
+						5,
+						23,
+						15,
+						23,
+						24,
+						16,
+						16,
+						24,
+						20,
+						17,
+						23,
+						5,
+						4,
+						24,
+						24,
+						4,
+						8,
+						20,
+						9,
+						12,
+						25,
+						21,
+						21,
+						25,
+						1,
+						0,
+						12,
+						14,
+						19,
+						25,
+						25,
+						19,
+						6,
+						1
+					],
+					"fm": [
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0
+					],
+					"gen": "",
+					"id": "sphere1",
+					"level": 2,
+					"mats": [
+						"default"
+					],
+					"mirror": 0,
+					"name": "sphere1",
+					"p": [
+						0.28868,
+						-0.28868,
+						-0.28868,
+						0.35355,
+						0.0,
+						-0.35355,
+						0.5,
+						0.0,
+						0.0,
+						0.35355,
+						-0.35355,
+						0.0,
+						0.35355,
+						0.0,
+						0.35355,
+						0.28868,
+						-0.28868,
+						0.28868,
+						0.28868,
+						0.28868,
+						-0.28868,
+						0.35355,
+						0.35355,
+						0.0,
+						0.28868,
+						0.28868,
+						0.28868,
+						-0.28868,
+						-0.28868,
+						-0.28868,
+						-0.35355,
+						-0.35355,
+						0.0,
+						-0.5,
+						0.0,
+						0.0,
+						-0.35355,
+						0.0,
+						-0.35355,
+						-0.35355,
+						0.35355,
+						0.0,
+						-0.28868,
+						0.28868,
+						-0.28868,
+						-0.28868,
+						-0.28868,
+						0.28868,
+						-0.35355,
+						0.0,
+						0.35355,
+						-0.28868,
+						0.28868,
+						0.28868,
+						0.0,
+						0.5,
+						0.0,
+						0.0,
+						0.35355,
+						-0.35355,
+						0.0,
+						0.35355,
+						0.35355,
+						0.0,
+						-0.35355,
+						-0.35355,
+						0.0,
+						-0.5,
+						0.0,
+						0.0,
+						-0.35355,
+						0.35355,
+						0.0,
+						0.0,
+						0.5,
+						0.0,
+						0.0,
+						-0.5
+					],
+					"part": "",
+					"pf": [
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0
+					],
+					"smooth": false,
+					"state": 0,
+					"tags": [],
+					"xf": [
+						1.0,
+						0.0,
+						0.0,
+						0.0,
+						1.0,
+						0.0,
+						0.0,
+						0.0,
+						1.0,
+						-4.18099689483643,
+						0.22688889503479,
+						2.75336647033691
+					]
+				}
+			],
+			"part": "",
+			"pivot": {},
+			"visible": true,
+			"xf": [
+				1.0,
+				0.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0,
+				0.0,
+				1.0,
+				0.0,
+				0.0,
+				0.0
+			]
+		}
+	],
+	"asset": "empire_hulls",
+	"format": 2,
+	"layers": {
+		"asset": {
+			"order": 0
+		},
+		"body": {
+			"order": 1
+		},
+		"body/hulls": {
+			"order": 2
+		},
+		"glass": {
+			"order": 139
+		},
+		"glass/glass": {
+			"order": 140
+		},
+		"group:emblems": {
+			"order": 46
+		},
+		"group:engines": {
+			"order": 34
+		},
+		"group:fins": {
+			"order": 41
+		},
+		"group:fittings": {
+			"order": 56
+		},
+		"group:horns": {
+			"order": 29
+		},
+		"group:legs": {
+			"order": 150
+		},
+		"group:plating": {
+			"order": 3
+		},
+		"group:rams": {
+			"order": 145
+		},
+		"part:cockpit": {
+			"order": 26
+		},
+		"part:cockpit/cockpit_cockpits": {
+			"order": 27
+		},
+		"part:cockpit/cockpit_flats": {
+			"order": 28
+		},
+		"part:door": {
+			"order": 141
+		},
+		"part:door/door_flats": {
+			"order": 142
+		},
+		"part:emblem#0": {
+			"order": 47
+		},
+		"part:emblem#0/emblems": {
+			"order": 48
+		},
+		"part:emblem#0/emblems/roundels": {
+			"order": 49
+		},
+		"part:emblem#1": {
+			"order": 50
+		},
+		"part:emblem#1/emblems": {
+			"order": 51
+		},
+		"part:emblem#1/emblems/roundels": {
+			"order": 52
+		},
+		"part:emblem#2": {
+			"order": 53
+		},
+		"part:emblem#2/emblems": {
+			"order": 54
+		},
+		"part:emblem#2/emblems/roundels": {
+			"order": 55
+		},
+		"part:engines#0": {
+			"order": 35
+		},
+		"part:engines#0/engines": {
+			"order": 36
+		},
+		"part:engines#0/engines/flats": {
+			"order": 37
+		},
+		"part:engines#1": {
+			"order": 38
+		},
+		"part:engines#1/engines": {
+			"order": 39
+		},
+		"part:engines#1/engines/flats": {
+			"order": 40
+		},
+		"part:fins#L": {
+			"order": 42
+		},
+		"part:fins#L/fins": {
+			"order": 43
+		},
+		"part:fins#R": {
+			"order": 44
+		},
+		"part:fins#R/fins": {
+			"order": 45
+		},
+		"part:fittings#aerial": {
+			"order": 135
+		},
+		"part:fittings#aerial/fittings": {
+			"order": 136
+		},
+		"part:fittings#aerial/fittings/aerial_fittings": {
+			"order": 137
+		},
+		"part:fittings#aerial/fittings/aerial_flats": {
+			"order": 138
+		},
+		"part:fittings#conduit0": {
+			"order": 113
+		},
+		"part:fittings#conduit0/fittings": {
+			"order": 114
+		},
+		"part:fittings#conduit0/fittings/conduits": {
+			"order": 115
+		},
+		"part:fittings#conduit1": {
+			"order": 116
+		},
+		"part:fittings#conduit1/fittings": {
+			"order": 117
+		},
+		"part:fittings#conduit1/fittings/conduits": {
+			"order": 118
+		},
+		"part:fittings#door": {
+			"order": 63
+		},
+		"part:fittings#door/fittings": {
+			"order": 64
+		},
+		"part:fittings#door/fittings/doors": {
+			"order": 65
+		},
+		"part:fittings#lampsL": {
+			"order": 60
+		},
+		"part:fittings#lampsL/fittings": {
+			"order": 61
+		},
+		"part:fittings#lampsL/fittings/lamps": {
+			"order": 62
+		},
+		"part:fittings#lampsR": {
+			"order": 57
+		},
+		"part:fittings#lampsR/fittings": {
+			"order": 58
+		},
+		"part:fittings#lampsR/fittings/lamps": {
+			"order": 59
+		},
+		"part:fittings#leg0": {
+			"order": 66
+		},
+		"part:fittings#leg0/fittings": {
+			"order": 67
+		},
+		"part:fittings#leg0/fittings/legs": {
+			"order": 68
+		},
+		"part:fittings#leg1": {
+			"order": 69
+		},
+		"part:fittings#leg1/fittings": {
+			"order": 70
+		},
+		"part:fittings#leg1/fittings/legs": {
+			"order": 71
+		},
+		"part:fittings#leg2": {
+			"order": 72
+		},
+		"part:fittings#leg2/fittings": {
+			"order": 73
+		},
+		"part:fittings#leg2/fittings/legs": {
+			"order": 74
+		},
+		"part:fittings#light0": {
+			"order": 123
+		},
+		"part:fittings#light0/fittings": {
+			"order": 124
+		},
+		"part:fittings#light0/fittings/lights": {
+			"order": 125
+		},
+		"part:fittings#light1": {
+			"order": 126
+		},
+		"part:fittings#light1/fittings": {
+			"order": 127
+		},
+		"part:fittings#light1/fittings/lights": {
+			"order": 128
+		},
+		"part:fittings#light2": {
+			"order": 129
+		},
+		"part:fittings#light2/fittings": {
+			"order": 130
+		},
+		"part:fittings#light2/fittings/lights": {
+			"order": 131
+		},
+		"part:fittings#light3": {
+			"order": 132
+		},
+		"part:fittings#light3/fittings": {
+			"order": 133
+		},
+		"part:fittings#light3/fittings/lights": {
+			"order": 134
+		},
+		"part:fittings#sensor": {
+			"order": 119
+		},
+		"part:fittings#sensor/fittings": {
+			"order": 120
+		},
+		"part:fittings#sensor/fittings/sensor_fittings": {
+			"order": 121
+		},
+		"part:fittings#sensor/fittings/sensor_flats": {
+			"order": 122
+		},
+		"part:fittings#thruster0": {
+			"order": 75
+		},
+		"part:fittings#thruster0/fittings": {
+			"order": 76
+		},
+		"part:fittings#thruster0/fittings/thruster_fittings": {
+			"order": 78
+		},
+		"part:fittings#thruster0/fittings/thruster_flats": {
+			"order": 77
+		},
+		"part:fittings#thruster1": {
+			"order": 79
+		},
+		"part:fittings#thruster1/fittings": {
+			"order": 80
+		},
+		"part:fittings#thruster1/fittings/thruster_fittings": {
+			"order": 82
+		},
+		"part:fittings#thruster1/fittings/thruster_flats": {
+			"order": 81
+		},
+		"part:fittings#thruster2": {
+			"order": 83
+		},
+		"part:fittings#thruster2/fittings": {
+			"order": 84
+		},
+		"part:fittings#thruster2/fittings/thruster_fittings": {
+			"order": 86
+		},
+		"part:fittings#thruster2/fittings/thruster_flats": {
+			"order": 85
+		},
+		"part:fittings#thruster3": {
+			"order": 87
+		},
+		"part:fittings#thruster3/fittings": {
+			"order": 88
+		},
+		"part:fittings#thruster3/fittings/thruster_fittings": {
+			"order": 90
+		},
+		"part:fittings#thruster3/fittings/thruster_flats": {
+			"order": 89
+		},
+		"part:fittings#thruster4": {
+			"order": 91
+		},
+		"part:fittings#thruster4/fittings": {
+			"order": 92
+		},
+		"part:fittings#thruster4/fittings/thruster_fittings": {
+			"order": 94
+		},
+		"part:fittings#thruster4/fittings/thruster_flats": {
+			"order": 93
+		},
+		"part:fittings#thruster5": {
+			"order": 95
+		},
+		"part:fittings#thruster5/fittings": {
+			"order": 96
+		},
+		"part:fittings#thruster5/fittings/thruster_fittings": {
+			"order": 98
+		},
+		"part:fittings#thruster5/fittings/thruster_flats": {
+			"order": 97
+		},
+		"part:fittings#thruster6": {
+			"order": 99
+		},
+		"part:fittings#thruster6/fittings": {
+			"order": 100
+		},
+		"part:fittings#thruster6/fittings/thruster_fittings": {
+			"order": 102
+		},
+		"part:fittings#thruster6/fittings/thruster_flats": {
+			"order": 101
+		},
+		"part:fittings#thruster7": {
+			"order": 103
+		},
+		"part:fittings#thruster7/fittings": {
+			"order": 104
+		},
+		"part:fittings#thruster7/fittings/thruster_fittings": {
+			"order": 106
+		},
+		"part:fittings#thruster7/fittings/thruster_flats": {
+			"order": 105
+		},
+		"part:fittings#vent0": {
+			"order": 107
+		},
+		"part:fittings#vent0/fittings": {
+			"order": 108
+		},
+		"part:fittings#vent0/fittings/vents": {
+			"order": 109
+		},
+		"part:fittings#vent1": {
+			"order": 110
+		},
+		"part:fittings#vent1/fittings": {
+			"order": 111
+		},
+		"part:fittings#vent1/fittings/vents": {
+			"order": 112
+		},
+		"part:horns#L": {
+			"order": 30
+		},
+		"part:horns#L/horns": {
+			"order": 31
+		},
+		"part:horns#R": {
+			"order": 32
+		},
+		"part:horns#R/horns": {
+			"order": 33
+		},
+		"part:legs#0": {
+			"order": 151
+		},
+		"part:legs#0/legs": {
+			"order": 152
+		},
+		"part:legs#0/legs/flats": {
+			"order": 153
+		},
+		"part:legs#0/legs/hulls": {
+			"order": 154
+		},
+		"part:legs#1": {
+			"order": 155
+		},
+		"part:legs#1/legs": {
+			"order": 156
+		},
+		"part:legs#1/legs/flats": {
+			"order": 157
+		},
+		"part:legs#1/legs/hulls": {
+			"order": 158
+		},
+		"part:legs#2": {
+			"order": 159
+		},
+		"part:legs#2/legs": {
+			"order": 160
+		},
+		"part:legs#2/legs/flats": {
+			"order": 161
+		},
+		"part:legs#2/legs/hulls": {
+			"order": 162
+		},
+		"part:plating#0L": {
+			"order": 14
+		},
+		"part:plating#0L/plating": {
+			"order": 15
+		},
+		"part:plating#0L/plating/0l_flats": {
+			"order": 17
+		},
+		"part:plating#0L/plating/0l_plating": {
+			"order": 16
+		},
+		"part:plating#0R": {
+			"order": 10
+		},
+		"part:plating#0R/plating": {
+			"order": 11
+		},
+		"part:plating#0R/plating/0r_flats": {
+			"order": 13
+		},
+		"part:plating#0R/plating/0r_plating": {
+			"order": 12
+		},
+		"part:plating#1L": {
+			"order": 22
+		},
+		"part:plating#1L/plating": {
+			"order": 23
+		},
+		"part:plating#1L/plating/1l_flats": {
+			"order": 25
+		},
+		"part:plating#1L/plating/1l_plating": {
+			"order": 24
+		},
+		"part:plating#1R": {
+			"order": 18
+		},
+		"part:plating#1R/plating": {
+			"order": 19
+		},
+		"part:plating#1R/plating/1r_flats": {
+			"order": 21
+		},
+		"part:plating#1R/plating/1r_plating": {
+			"order": 20
+		},
+		"part:plating#rimL": {
+			"order": 7
+		},
+		"part:plating#rimL/plating": {
+			"order": 8
+		},
+		"part:plating#rimL/plating/rims": {
+			"order": 9
+		},
+		"part:plating#rimR": {
+			"order": 4
+		},
+		"part:plating#rimR/plating": {
+			"order": 5
+		},
+		"part:plating#rimR/plating/rims": {
+			"order": 6
+		},
+		"part:ramp": {
+			"order": 143
+		},
+		"part:ramp/ramps": {
+			"order": 144
+		},
+		"part:rams#0": {
+			"order": 146
+		},
+		"part:rams#0/rams": {
+			"order": 147
+		},
+		"part:rams#1": {
+			"order": 148
+		},
+		"part:rams#1/rams": {
+			"order": 149
+		}
+	},
+	"levels": {},
+	"mats": {},
+	"overrides": {},
+	"states": {},
+	"weights": {}
+}
