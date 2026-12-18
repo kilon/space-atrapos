@@ -1,0 +1,491 @@
+{
+ "id": "0126",
+ "title": "The mesh knife and one-click Edit mode",
+ "date": "2026-12-18",
+ "summary": "Mesh objects in Morpheas get the knife and an Edit mode that feels like the ECurve objects'. The knife (K, the toolbar, the right-click menu) cuts across faces, closes a shape on its first point to make a triangle or any n-gon, and can cut a shape drawn wholly inside one face as one undo step. Moves snap onto other vertices and line up with them, and the guides disappear the moment a move ends. In both editors one click and drag moves whatever is under the mouse - a vertex, edge or face - while dragging one of several selected things moves them all, and vertices are easier to pick (20 px). The Edit-mode right-click menu also shows which select mode is on.",
+ "steps": [
+  {
+   "title": "Snapping in a mesh object's Edit mode",
+   "text": "The mesh editor's Edit-mode move snaps as the ECurve objects' does - the moving point nearest where the drag began lands on any vertex within reach on screen (other objects' and the mesh's own points that aren't moving), else each axis lines up with a vertex's level (the dashed guides); Ctrl turns it the other way, an axis lock keeps to its axis.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "SNAPPING IN A MESH OBJECT'S EDIT MODE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ct_input.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "me_edit.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "A mesh object's Edit menu shows its select mode",
+   "text": "Auto / Vertex / Edge / Face select lit as a pressed toggle for the mode in use (as the ECurve objects' menu does). Hot-reloaded into the running game. Files: scripts/editor/mesh/ec_menu.gd",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A MESH OBJECT'S EDIT MENU SHOWS ITS SELECT MODE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.1
+    }
+   ]
+  },
+  {
+   "title": "One click and drag, easier vertex picks",
+   "text": "Mesh objects: a press on a point, edge or face not selected picks it at once and a drag moves it (as the ECurve objects' Edit mode did); a press on the model off anything still draws a box. - A vertex is picked within 20 px of the mouse (was 14 for mesh objects, 12 for ECurve objects), also just off the model's outline; checked in the running game: 19 px off a vertex picks it, 24 px the face.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "EDIT MODE: ONE CLICK AND DRAG, AND A WIDER REACH...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "me_input.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "me_edit.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ct_base.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ct_input.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "The knife in a mesh object's Edit mode",
+   "text": "Knife and Knife through in a mesh object's Edit-mode right-click menu; the K key (and Knife through's) and the toolbar's Knife button run the mesh's own knife there (the registry's \"knife\" state: an ECurve object's or a mesh's Edit mode). - As the ECurve objects' knife: clicking the first point again closes the shape (a triangle, any n-gon); Backspace opens it again; Enter or Space cuts.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE KNIFE IN A MESH OBJECT'S EDIT MODE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "me_edit.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ct_input.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "ct_ops.gd",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife in a mesh object's Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -80,9 +80,9 @@ static func entries\n \t\t_e(\"ec_inset\", \"Inset\", \"m_inset\", \"ec_inset\", \"begin_op_drag\", [\"inset\"], \"faces\", [\"toolbar\"], \"edit\", \"A ring of quads round the selected faces (drag the width).\"),\n \t\t_e(\"ec_loop_cut\", \"Loop cut\", \"m_loop_cut\", \"ec_loop_cut\", \"begin_op_drag\", [\"loop_cut\"], \"edit\", [\"toolbar\", \"edge_menu\"], \"edit\",\n \t\t\t\"The ring of quads across the picked edge cut (drag where; the wheel or + / -: how many cuts).\"),\n-\t\t_e(\"ec_knife\", \"Knife\", \"m_knife\", \"ec_knife\", \"begin_knife\", [false], \"edit\", [\"toolbar\", \"edge_menu\"], \"edit\",\n+\t\t_e(\"ec_knife\", \"Knife\", \"m_knife\", \"ec_knife\", \"begin_knife\", [false], \"knife\", [\"toolbar\", \"edge_menu\"], \"edit\",\n \t\t\t\"Cuts across the surface: click points along it (snapped onto vertices, edges, a face's middle - Ctrl: free), Enter or Space cuts,\\nBackspace takes a point back, right-click or Esc stops. Shift+K: right through (the back too). Every face it crosses made\\ninto quads - the cut carried on round a ring where it must (no 5-sided face, no loose point on an edge). Any select mode.\"),\n-\t\t_e(\"ec_knife_through\", \"Knife through\", \"m_knife\", \"ec_knife_through\", \"begin_knife\", [true], \"edit\", [], \"edit\",\n+\t\t_e(\"ec_knife_through\", \"Knife through\", \"m_knife\", \"ec_knife_through\", \"begin_knife\", [true], \"knife\", [], \"edit\",\n \t\t\t\"The knife cutting right through: the faces behind cut along the same line too.\"),\n \t\t_e(\"ec_bevel\", \"Bevel\", \"m_fillet\", \"ec_bevel\", \"begin_op_drag\", [\"bevel\"], \"edges\", [\"toolbar\", \"edge_menu\"], \"edit\",\n \t\t\t\"A chamfer strip along the picked edges (drag the width; the wheel or + / -: 1 flat, 2+ round).\"),",
+      "added": 2,
+      "removed": 2,
+      "title": "static func entries",
+      "note": "+2 -2 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_base.gd",
+    "kind": "modified",
+    "explanation": "Changed: Edit mode: one click and drag, and a wider reach for vertices (mesh objects and ECurve objects alike).",
+    "hunks": [
+     {
+      "diff": "@@ -29,7 +29,7 @@ ## at the end of this file. New state lives in metas \n const KINDS := [\"line\", \"spline\", \"circle\", \"arc\", \"bezier\", \"path\"]\n const TOOLS := {}\n const PICK_PX := 9.0\n-const POINT_PX := 12.0\n+const POINT_PX := 20.0   # (2026-12-18: generous - the mesh editor's AUTO_POINT_PX the same)\n const HANDLE_PX := 10.0\n ## A dragged anchor this near another object's vertex on screen lands on it (\u00a74.5); an axis this near a level lines up.\n const SNAP_PX := 12.0",
+      "added": 1,
+      "removed": 1,
+      "title": "## at the end of this file. New state lives in metas",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Snapping in a mesh object's Edit mode; Edit mode: one click and drag, and a wider reach for vertices (mesh objects and ECurve objects alike); The knife in a mesh object's Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -728,6 +728,64 @@ func snap_object_move\n \treturn out\n \n \n+\n+## The mesh editor's Edit-mode move (a mesh object's - MeshEditor._xf_update, \"G\"): `d` (world) snapped as snap_delta\n+## does - the moving point nearest where the drag began the anchor; the targets every other object's vertices and the\n+## edited mesh's own points that aren't moving (the user, 2026-12-18: moving points or faces with Snap on \"doesn't align\n+## with other vertices ... like it does with e-curves\").\n+func snap_mesh_move(x: Dictionary, d: Vector3) -> Vector3:\n+\tsnap_kind = \"\"\n+\tvar part: Variant = ed.get(\"part\")\n+\tvar em: Variant = ed.get(\"em\")\n+\tif not snap_on_now(Input.is_key_pressed(KEY_CTRL)) or part == null or not is_instance_valid(part) or em == null:\n+\t\tx.erase(\"guides\")\n+\t\tset_meta(\"obj_guides\", [])\n+\t\tset_meta(\"obj_snapped\", Vector3.INF)\n+\t\treturn d\n+\tvar g: Transform3D = (part as Node3D).global_transform\n+\tvar pts: PackedVector3Array = em.points\n+\tif not x.has(\"anchor\"):\n+\t\tvar m0: Vector2 = x.get(\"m0\", Vector2.ZERO)\n+\t\tvar best := INF\n+\t\tvar got := Vector3.INF\n+\t\tvar orig: PackedVector3Array = x.get(\"orig\", PackedVector3Array())\n+\t\tfor v in orig:\n+\t\t\tvar w := g * v\n+\t\t\tif ed.view.behind(w):\n+\t\t\t\tcontinue\n+\t\t\tvar dd: float = (ed.view.project(w) as Vector2).distance_to(m0)\n+\t\t\tif dd < best:\n+\t\t\t\tbest = dd\n+\t\t\t\tgot = w\n+\t\tx[\"anchor\"] = got\n+\tif not x.has(\"cands\"):\n+\t\tvar c := _snap_targets([part])   # (other objects - the edited one left out: its points come from its mesh below)\n+\t\tvar moving := {}\n+\t\tfor i in (x.get(\"all\", PackedInt32Array()) as PackedInt32Array):\n+\t\t\tmoving[int(i)] = true\n+\t\tvar seen := {}\n+\t\tfor i in pts.size():\n+\t\t\tif moving.has(i):\n+\t\t\t\tcontinue\n+\t\t\tvar k := _cell(pts[i])\n+\t\t\tif seen.has(k):\n+\t\t\t\tcontinue\n+\t\t\tseen[k] = true\n+\t\t\tc.append(g * pts[i])\n+\t\tx[\"cands\"] = c\n+\tx[\"guides\"] = []\n+\tvar lock := Vector3.ZERO\n+\tif int(x.get(\"axis\", -1)) >= 0:\n+\t\tlock[int(x[\"axis\"])] = 1.0\n+\telif x.get(\"dir\", Vector3.ZERO) != Vector3.ZERO:\n+\t\tlock = x[\"dir\"]\n+\tvar out := snap_delta(x, d, [part], lock)\n+\tset_meta(\"obj_guides\", x.get(\"guides\", []))\n+\tset_meta(\"obj_snapped\", x.get(\"snapped\", Vector3.INF))\n+\tif layer:\n+\t\tlayer.queue_redraw()\n+\treturn out\n+\n # --- the running operation: a tool's drag ---------------------------------------------------------------------------\n \n ## A tool's drag (extrude, inset, loop cut, bevel) on Edit mode's selection, from the mouse at `at` (`how` \"held\": a",
+      "added": 58,
+      "removed": 0,
+      "title": "func snap_object_move",
+      "note": "+58 -0 lines."
+     },
+     {
+      "diff": "@@ -863,6 +921,8 @@ func confirm_op\n \ted.view.hint = \"\"\n \ted.view.axis_line = {}\n \tsnap_kind = \"\"\n+\tif layer:\n+\t\tlayer.queue_redraw()   # (the move's snap guides gone at once, not when the view next moves)\n \tvar changes: Array = []\n \tfor n: MeshInstance3D in o[\"nodes\"]:\n \t\tif not is_instance_valid(n):",
+      "added": 2,
+      "removed": 0,
+      "title": "func confirm_op",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -993,6 +1053,9 @@ # [{node, spec, pos \n \n ## The knife started on the edited objects (`through`: the faces behind cut too).\n func begin_knife(through := false) -> void:\n+\tif not ec_edit and str(ed.get(\"mode\")) == \"edit\" and ed.get(\"em\") != null:\n+\t\ted.begin_knife(through)   # (a mesh object's Edit mode: the mesh editor's own knife - its K key and toolbar button too)\n+\t\treturn\n \tif not ec_edit or edit_nodes().is_empty():\n \t\ted._say(\"Knife: Edit mode only - pick an ECurve object and press Tab first.\")\n \t\treturn",
+      "added": 3,
+      "removed": 0,
+      "title": "# [{node, spec, pos",
+      "note": "+3 -0 lines."
+     }
+    ],
+    "added": 63,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife in a mesh object's Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -47,6 +47,8 @@ func action_ok\n \t\t\treturn selected_ecos().any(func(n): return bool(M.edited(n)))\n \t\t\"edit\":\n \t\t\treturn ec_edit and not edit_nodes().is_empty()\n+\t\t\"knife\":   # (an ECurve object's Edit mode, or a mesh object's - the mesh editor's knife)\n+\t\t\treturn (ec_edit and not edit_nodes().is_empty()) or (str(ed.get(\"mode\")) == \"edit\" and ed.get(\"em\") != null)\n \t\t\"faces\":\n \t\t\treturn ec_edit and edit_nodes().any(func(n): return not (U.faces_of(eco_of(n), sel_of(n)) as PackedInt32Array).is_empty())\n \t\t\"edges\":",
+      "added": 2,
+      "removed": 0,
+      "title": "func action_ok",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/mesh/curve/ct_pick.gd",
+    "kind": "modified",
+    "explanation": "Changed: Edit mode: one click and drag, and a wider reach for vertices (mesh objects and ECurve objects alike).",
+    "hunks": [
+     {
+      "diff": "@@ -453,11 +453,13 @@ func hit_selected\n \t\treturn false\n \tvar s := sel_of(h[\"node\"])\n \tmatch int(h[\"kind\"]):\n+\t\t# (itself picked - not merely a corner or side of a picked face: a press on it then moves it alone; the user,\n+\t\t# 2026-12-18: \"I click on a vertex, it moves the vertex ... it doesn't matter what I already have selected\")\n \t\t0:\n-\t\t\treturn int(h[\"i\"]) in (s[\"p\"] as PackedInt32Array) or int(h[\"i\"]) in sel_points(h[\"node\"])\n+\t\t\treturn int(h[\"i\"]) in (s[\"p\"] as PackedInt32Array)\n \t\t1:\n \t\t\tvar k: Vector2i = h[\"e\"]\n-\t\t\treturn (s[\"e\"] as Array).has(k) or (int(k.x) in sel_points(h[\"node\"]) and int(k.y) in sel_points(h[\"node\"]))\n+\t\t\treturn (s[\"e\"] as Array).has(k) or (s[\"e\"] as Array).has(Vector2i(k.y, k.x))\n \t\t2:\n \t\t\treturn int(h[\"i\"]) in (s[\"f\"] as PackedInt32Array)\n \treturn false",
+      "added": 4,
+      "removed": 2,
+      "title": "func hit_selected",
+      "note": "+4 -2 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/mesh/ec_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: A mesh object's Edit menu shows its select mode; The knife in a mesh object's Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -33,6 +33,11 @@ ## An item: [icon, name, keys, tip, Callable, enabled].\n ## An item: [icon, name, keys, tip, Callable, enabled].\n static func _it(icon: String, name: String, key: String, tip: String, cb: Callable, on: bool) -> Array:\n \treturn [icon, name, Keybinds.ref(key) if key != \"\" else \"\", tip, cb, on]\n+\n+\n+## `it` lit as a pressed toggle when `on` (what the select mode already is) - an item left out stays out.\n+static func _lit(it: Array, on: bool) -> Array:\n+\treturn it + [on] if not it.is_empty() else it\n \n \n ## `ed`'s method `m` (with `args`) as an item - left out quietly where the editor has no such method.",
+      "added": 5,
+      "removed": 0,
+      "title": "## An item: [icon, name, keys, tip, Callable, enabled].",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -130,10 +135,10 @@ static func groups\n \t\tvar any: bool = not (ed.call(\"selected_points\") as PackedInt32Array).is_empty()\n \t\tgs.append([\n \t\t\t_m(ed, \"m_object\", \"Object mode\", \"ec_edit_mode\", \"Back to whole objects.\", \"toggle_edit\"),\n-\t\t\t_m(ed, \"m_auto_select\", \"Auto select\", \"ec_auto\", \"A click picks what's under the mouse: a point, else an edge, else the face.\", \"set_kind\", [3]),\n-\t\t\t_m(ed, \"m_vertex\", \"Vertex select\", \"ec_vertex\", \"Pick vertices.\", \"set_kind\", [0]),\n-\t\t\t_m(ed, \"m_edge\", \"Edge select\", \"ec_edge\", \"Pick edges.\", \"set_kind\", [1]),\n-\t\t\t_m(ed, \"m_face\", \"Face select\", \"ec_face\", \"Pick faces.\", \"set_kind\", [2]),\n+\t\t\t_lit(_m(ed, \"m_auto_select\", \"Auto select\", \"ec_auto\", \"A click picks what's under the mouse: a point, else an edge, else the face.\", \"set_kind\", [3]), int(ed.get(\"sel_kind\")) == 3),\n+\t\t\t_lit(_m(ed, \"m_vertex\", \"Vertex select\", \"ec_vertex\", \"Pick vertices.\", \"set_kind\", [0]), int(ed.get(\"sel_kind\")) == 0),\n+\t\t\t_lit(_m(ed, \"m_edge\", \"Edge select\", \"ec_edge\", \"Pick edges.\", \"set_kind\", [1]), int(ed.get(\"sel_kind\")) == 1),\n+\t\t\t_lit(_m(ed, \"m_face\", \"Face select\", \"ec_face\", \"Pick faces.\", \"set_kind\", [2]), int(ed.get(\"sel_kind\")) == 2),\n \t\t\t_m(ed, \"m_sel_all\", \"Select all\", \"ec_select_all\", \"Selects everything.\", \"select_all\", [true]),\n \t\t\t_m(ed, \"m_sel_none\", \"Select none\", \"ec_deselect_all\", \"Clears the selection.\", \"select_all\", [false]),\n \t\t\t_m(ed, \"m_sel_invert\", \"Invert selection\", \"\", \"Selects what isn't, and the other way round.\", \"_invert_selection\"),",
+      "added": 4,
+      "removed": 4,
+      "title": "static func groups",
+      "note": "+4 -4 lines."
+     },
+     {
+      "diff": "@@ -153,6 +158,10 @@ static func groups\n \t\tvar mo: Variant = ed.get(\"mesh_ops\")\n \t\tif mo is Object and (mo as Object).has_method(\"menu_items\"):\n \t\t\tgs.append(((mo as Object).call(\"menu_items\") as Array).filter(func(it): return not str(it[1]).begins_with(\"Knife\")))\n+\t\tgs.append([   # (the mesh's own knife - MeshEditor.begin_knife: points over the surface, the first again closes a shape)\n+\t\t\t_m(ed, \"m_knife\", \"Knife\", \"ec_knife\", \"Cuts across the faces: click points over the surface (the first again closes a shape - a triangle, any n-gon); Enter or Space cuts, Backspace takes one back, Esc stops; Ctrl: no snapping.\", \"begin_knife\", [false]),\n+\t\t\t_m(ed, \"m_knife\", \"Knife through\", \"ec_knife_through\", \"Cuts straight through the whole mesh, front and back, along the line of two points.\", \"begin_knife\", [true]),\n+\t\t].filter(func(it): return not it.is_empty()))\n \telif ct != null and bool(ct.get(\"ec_edit\")):   # (an ECurve object's Edit mode: the registry's tools)\n \t\tvar sel := [\n \t\t\t_it(\"m_object\", \"Object mode\", \"ec_edit_mode\", \"Back to whole ECurve objects.\", Callable(ct, \"set_edit_mode\").bind(false), true),",
+      "added": 4,
+      "removed": 0,
+      "title": "static func groups",
+      "note": "+4 -0 lines."
+     }
+    ],
+    "added": 13,
+    "removed": 4
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_edit.gd",
+    "kind": "modified",
+    "explanation": "Changed: Snapping in a mesh object's Edit mode; Edit mode: one click and drag, and a wider reach for vertices (mesh objects and ECurve objects alike); The knife in a mesh object's Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -828,6 +828,8 @@ func _xf_update\n \t\t\t\td = view.on_view_plane(m, pivot) - view.on_view_plane(m0, pivot)\n \t\t\tif mode == \"object\" and curve_tools and curve_tools.has_method(\"snap_object_move\"):\n \t\t\t\td = curve_tools.snap_object_move(xf, d)   # (Snap enable: onto other objects' vertices, lined up with them - \u00a74.5)\n+\t\t\telif mode == \"edit\" and curve_tools and curve_tools.has_method(\"snap_mesh_move\"):\n+\t\t\t\td = curve_tools.snap_mesh_move(xf, d)   # (the same, for a mesh's points: onto vertices, lined up with them)\n \t\t\tt = Transform3D(Basis(), d)\n \t\t\tview.hint = (view.hint if xf.has(\"plane\") else \"\") + \"Move  %.3f, %.3f, %.3f\" % [d.x, d.y, d.z]\n \t\t\"R\":",
+      "added": 2,
+      "removed": 0,
+      "title": "func _xf_update",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -895,6 +897,7 @@ func confirm_transform\n \t\treturn\n \tvar x := xf\n \txf = {}\n+\t_clear_snap_marks()\n \tview.hint = \"\"\n \tview.circle_r = 0.0\n \tif mode == \"object\":",
+      "added": 1,
+      "removed": 0,
+      "title": "func confirm_transform",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -976,6 +979,18 @@ func _put_xfs\n \t_transformed()\n \n \n+## A move's snap marks (the guides it lined up with, the vertex it landed on - ct_input.gd snap_mesh_move /\n+## snap_object_move) gone the moment it ends, not left drawn till the view next moves.\n+func _clear_snap_marks() -> void:\n+\tif curve_tools == null:\n+\t\treturn\n+\tcurve_tools.set_meta(\"obj_guides\", [])\n+\tcurve_tools.set_meta(\"obj_snapped\", Vector3.INF)\n+\tvar l: Variant = curve_tools.get(\"layer\")\n+\tif l is CanvasItem:\n+\t\t(l as CanvasItem).queue_redraw()\n+\n+\n func _cancel_xf() -> void:\n \tif view:\n \t\tview.axis_line = {}",
+      "added": 12,
+      "removed": 0,
+      "title": "func _put_xfs",
+      "note": "+12 -0 lines."
+     },
+     {
+      "diff": "@@ -984,6 +999,7 @@ func _cancel_xf\n \t\treturn\n \tvar x := xf\n \txf = {}\n+\t_clear_snap_marks()\n \tview.hint = \"\"\n \tview.circle_r = 0.0\n \tif mode == \"object\":",
+      "added": 1,
+      "removed": 0,
+      "title": "func _cancel_xf",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1050,7 +1066,7 @@ ## pos, node}]), \"through\".\n \n func begin_knife(through := false) -> void:\n \tif mode != \"edit\" or em == null or part == null:\n-\t\t_say(\"Knife: select an ECurve object and press Tab for edit mode first.\")\n+\t\t_say(\"Knife: select an object and press Tab for edit mode first.\")\n \t\treturn\n \t_cancel_xf()\n \tknife = {\"clicks\": [], \"through\": through}",
+      "added": 1,
+      "removed": 1,
+      "title": "## pos, node}]), \"through\".",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1059,7 +1075,7 @@ func begin_knife\n \tview.knife_through = through\n \t_sync_gizmo()\n \t_knife_show()\n-\t_say((\"Cut through: click two points across the ECurve object\" if through else \"Knife: click points on the surface\") +\n+\t_say((\"Cut through: click two points across the object\" if through else \"Knife: click points on the surface (the first again closes a shape: a triangle, any n-gon)\") +\n \t\t\" - Enter or Space cuts, Backspace takes one back, Esc stops (Ctrl: no snapping).\")\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func begin_knife",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1098,6 +1114,7 @@ func knife_back\n \tvar cl: Array = knife[\"clicks\"]\n \tif not cl.is_empty():\n \t\tcl.pop_back()\n+\tknife.erase(\"closed\")\n \tknife.erase(\"path_n\")\n \t_knife_show()\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "func knife_back",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1107,10 +1124,23 @@ func knife_add\n func knife_add(at: Vector2, snap := true) -> bool:\n \tif knife.is_empty():\n \t\treturn false\n+\tvar cl: Array = knife[\"clicks\"]\n+\tif bool(knife.get(\"closed\", false)):\n+\t\t_say(\"Knife: the shape is closed - Enter or Space cuts, Backspace opens it again.\")\n+\t\treturn true\n+\tif cl.size() >= 3 and not bool(knife.get(\"through\", false)):\n+\t\t# (the first point again: the path closes - a triangle, any n-gon; as the ECurve objects' knife)\n+\t\tvar w: Vector3 = part.global_transform * (cl[0][\"pos\"] as Vector3)\n+\t\tif not view.behind(w) and view.project(w).distance_to(at) < 12.0:\n+\t\t\tcl.append((cl[0] as Dictionary).duplicate(true))\n+\t\t\tknife[\"closed\"] = true\n+\t\t\t_knife_show()\n+\t\t\t_say(\"Knife: the shape is closed - Enter or Space cuts, Backspace opens it again.\")\n+\t\t\treturn true\n \tvar c := _knife_click(at, snap)\n \tif c.is_empty():\n \t\treturn false\n-\t(knife[\"clicks\"] as Array).append(c)\n+\tcl.append(c)\n \t_knife_show()\n \treturn true\n ",
+      "added": 14,
+      "removed": 1,
+      "title": "func knife_add",
+      "note": "+14 -1 lines."
+     },
+     {
+      "diff": "@@ -1351,13 +1381,15 @@ func _knife_chains\n \n \n ## Makes the cut drawn (one undo step); the new edges selected. False: nothing cut (the note says why).\n-func knife_confirm() -> bool:\n+func knife_confirm(record := true) -> bool:\n \tif knife.is_empty() or em == null:\n \t\treturn false\n \tvar clicks: Array = knife[\"clicks\"]\n \tif clicks.size() < 2:\n \t\t_say(\"Knife: place two points or more (Esc: stop).\")\n \t\treturn false\n+\tif record and bool(knife.get(\"closed\", false)) and clicks.all(func(c): return int((c[\"node\"] as Dictionary).get(\"k\", -1)) == 2):\n+\t\treturn _knife_inner_shape(clicks)\n \tvar t0 := Time.get_ticks_usec()\n \tvar chains := []\n \tvar variants := _knife_variants()",
+      "added": 3,
+      "removed": 1,
+      "title": "func _knife_chains",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -1402,10 +1434,85 @@ func knife_confirm\n \tsel_kind = 1\n \t_derive_sel()\n \tsel_kind = 1 if keep == 2 else keep\n-\t_edit_done(\"Knife\", before)\n+\tif record:\n+\t\t_edit_done(\"Knife\", before)\n+\telse:\n+\t\t_sym_ref()\n+\t\t_mesh_changed()   # (one pass of a bigger cut - _knife_inner_shape: its picking mesh made again for the next)\n \t_update_ui()\n \t_say(\"Knife: %d new points, %d new edges (%.1f ms).\" % [(res[\"points\"] as PackedInt32Array).size(), cut.size() / 2, (Time.get_ticks_usec() - t0) / 1000.0])\n \treturn true\n+\n+\n+## A shape closed inside one face (every point on the face, none on its sides - a triangle, any n-gon drawn in it): a\n+## cut can't start from nowhere, so it's made in two (one undo step) - from the face's corner nearest the first point\n+## through the shape's first side to the corner nearest its second, then the rest of its outline between those two:\n+## the shape a face of its own, the face round it clean n-gons (Blender's knife joins an inner shape to its face so).\n+func _knife_inner_shape(clicks: Array) -> bool:\n+\tvar g := part.global_transform\n+\tvar scr := func(local: Vector3) -> Vector2: return view.project(g * local)\n+\tvar inner: Array = clicks.slice(0, clicks.size() - 1)   # (the shape's points; the last click is the first again)\n+\tvar t0i := int((inner[0][\"node\"] as Dictionary).get(\"tri\", -1))\n+\tif t0i < 0 or inner.size() < 3:\n+\t\treturn knife_confirm(true)\n+\tvar loop: PackedInt32Array = em.poly_loop(t0i)\n+\tif loop.is_empty():\n+\t\tloop = em.tris.slice(t0i * 3, t0i * 3 + 3)\n+\tvar p0: Vector3 = inner[0][\"pos\"]\n+\tvar p1: Vector3 = inner[1][\"pos\"]\n+\tvar a := -1\n+\tvar b := -1\n+\tfor q in loop:\n+\t\tif a < 0 or (em.points[q] as Vector3).distance_to(p0) < (em.points[a] as Vector3).distance_to(p0):\n+\t\t\ta = q\n+\tfor q in loop:\n+\t\tif q != a and (b < 0 or (em.points[q] as Vector3).distance_to(p1) < (em.points[b] as Vector3).distance_to(p1)):\n+\t\t\tb = q\n+\tvar where: Array = inner.map(func(c): return c[\"pos\"])\n+\tvar before := _snap()\n+\tvar through := bool(knife.get(\"through\", false))\n+\t# 1: corner a - the first point - the second - corner b\n+\tvar mid := Vector3.ZERO\n+\tfor q in loop:\n+\t\tmid += em.points[q]\n+\tmid /= float(loop.size())\n+\t# (a corner aimed at a few pixels inside the face - right on the outline the pick can miss; the snap takes the corner)\n+\tvar corner := func(q: int) -> Vector2:\n+\t\tvar sc: Vector2 = scr.call(em.points[q])\n+\t\treturn sc + (scr.call(mid) - sc).limit_length(4.0)\n+\tvar first := [_knife_click(corner.call(a), true), _knife_click(scr.call(p0), false), _knife_click(scr.call(p1), false), _knife_click(corner.call(b), true)]\n+\tif first.any(func(c): return c.is_empty()):\n+\t\t_say(\"Knife: the shape's face isn't all in view - turn the view to it and cut again.\")\n+\t\treturn false\n+\tknife = {\"clicks\": first, \"through\": through}\n+\tif not knife_confirm(false):\n+\t\t_knife_undo_to(before)\n+\t\treturn false\n+\t# 2: the rest of its outline - the second point round to the first (both now the mesh's points)\n+\tvar rest := [_knife_click(scr.call(where[1]), true)]\n+\tfor i in range(2, where.size()):\n+\t\trest.append(_knife_click(scr.call(where[i]), false))\n+\trest.append(_knife_click(scr.call(where[0]), true))\n+\tif rest.any(func(c): return c.is_empty()):\n+\t\t_knife_undo_to(before)\n+\t\t_say(\"Knife: the shape couldn't be cut - nothing changed.\")\n+\t\treturn false\n+\tknife = {\"clicks\": rest, \"through\": through}\n+\tif not knife_confirm(false):\n+\t\t_knife_undo_to(before)\n+\t\treturn false\n+\t_edit_done(\"Knife\", before)\n+\t_update_ui()\n+\t_say(\"Knife: the shape cut into its face - a face of %d sides.\" % where.size())\n+\treturn true\n+\n+\n+## Back to `before` (a _snap()) - a cut that couldn't be finished leaves nothing behind.\n+func _knife_undo_to(before: Dictionary) -> void:\n+\tbefore[\"sel\"] = [before.get(\"sel_p\", sel_p), before.get(\"sel_e\", sel_e), before.get(\"sel_t\", sel_t), before.get(\"sel_pa\", sel_pa)]\n+\t_restore(before)\n+\t_sym_ref()\n+\t_mesh_changed()\n \n \n # --- dissolve (Ctrl+X) -----------------------------------------------------------------",
+      "added": 76,
+      "removed": 1,
+      "title": "func knife_confirm",
+      "note": "+76 -1 lines."
+     }
+    ],
+    "added": 112,
+    "removed": 5
+   },
+   {
+    "path": "scripts/editor/mesh_editor/me_input.gd",
+    "kind": "modified",
+    "explanation": "Changed: Edit mode: one click and drag, and a wider reach for vertices (mesh objects and ECurve objects alike).",
+    "hunks": [
+     {
+      "diff": "@@ -301,16 +301,7 @@ func click_select\n \t\t\t\t\t\tbd = d\n \t\t\t\t\t\tbest = p\n \t\t\telse:\n-\t\t\t\tvar bd := GRAB_POINT_PX * GRAB_POINT_PX\n-\t\t\t\tvar g := part.global_transform\n-\t\t\t\tfor p in em.points.size():\n-\t\t\t\t\tvar w: Vector3 = g * (em.points[p] as Vector3)\n-\t\t\t\t\tif view.behind(w):\n-\t\t\t\t\t\tcontinue\n-\t\t\t\t\tvar d := view.project(w).distance_squared_to(at)\n-\t\t\t\t\tif d < bd:\n-\t\t\t\t\t\tbd = d\n-\t\t\t\t\t\tbest = p\n+\t\t\t\tbest = _point_near(at, GRAB_POINT_PX)\n \t\t\tif best >= 0:\n \t\t\t\tsel_p[best] = 0 if add and sel_p[best] else 1\n \t\t\t\t_twins(0, best, sel_p[best])",
+      "added": 1,
+      "removed": 10,
+      "title": "func click_select",
+      "note": "+1 -10 lines."
+     },
+     {
+      "diff": "@@ -338,7 +329,8 @@ func click_select\n \t\t\t\t_set_poly(t, 0 if add and sel_t[t] else 1)\n \t_derive_sel()\n \t_overlays()\n-const AUTO_POINT_PX := 14.0   # (generous: a point is small - and edge-on after the view turns)\n+const AUTO_POINT_PX := 20.0   # (generous: a point is small - and edge-on after the view turns; 2026-12-18 the user: \"the\n+# area of selection for a vertex to be a bit more generous\" - the ECurve objects' POINT_PX the same)\n const AUTO_EDGE_PX := 9.0\n const GRAB_POINT_PX := 18.0   # a press this near a selected point starts dragging the selection\n const GRAB_EDGE_PX := 10.0",
+      "added": 2,
+      "removed": 1,
+      "title": "func click_select",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -360,7 +352,8 @@ func _auto_pick\n func _auto_pick(at: Vector2) -> Array:\n \tvar t := _pick_tri(at)\n \tif t < 0:\n-\t\treturn [-1, -1]\n+\t\tvar p := _point_near(at, AUTO_POINT_PX)   # (just off the outline: a point within reach still picked)\n+\t\treturn [0, p] if p >= 0 else [-1, -1]\n \tvar loop: PackedInt32Array = em.poly_loop(t) if not view.show_tris else PackedInt32Array()\n \tif loop.is_empty():\n \t\tloop = em.tris.slice(t * 3, t * 3 + 3)",
+      "added": 2,
+      "removed": 1,
+      "title": "func _auto_pick",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -384,6 +377,63 @@ func _auto_pick\n \tif best >= 0:\n \t\treturn [1, best]\n \treturn [2, t]\n+\n+\n+## The point nearest `at` on screen within `px` (-1: none) - any of the mesh's, turned away or not.\n+func _point_near(at: Vector2, px: float) -> int:\n+\tvar best := -1\n+\tvar bd := px * px\n+\tvar g := part.global_transform\n+\tfor p in em.points.size():\n+\t\tvar w: Vector3 = g * (em.points[p] as Vector3)\n+\t\tif view.behind(w):\n+\t\t\tcontinue\n+\t\tvar d := view.project(w).distance_squared_to(at)\n+\t\tif d < bd:\n+\t\t\tbd = d\n+\t\t\tbest = p\n+\treturn best\n+\n+\n+## What a press at `at` is on: 1 - something selected (a point, edge or face - as the select mode picks, itself selected:\n+## not merely touching what is), 0 - something not selected, -1 - nothing.\n+func _press_pick(at: Vector2) -> int:\n+\tmatch sel_kind:\n+\t\t3:\n+\t\t\tvar pk := _auto_pick(at)\n+\t\t\tmatch int(pk[0]):\n+\t\t\t\t0: return 1 if sel_pa[int(pk[1])] else 0\n+\t\t\t\t1: return 1 if sel_e[int(pk[1])] else 0\n+\t\t\t\t2: return 1 if sel_t[int(pk[1])] else 0\n+\t\t\treturn -1\n+\t\t0:\n+\t\t\tvar p := _point_near(at, AUTO_POINT_PX)\n+\t\t\tif p < 0:\n+\t\t\t\treturn -1\n+\t\t\treturn 1 if sel_p[p] else 0\n+\t\t1:\n+\t\t\tvar t := _pick_tri(at)\n+\t\t\tif t < 0:\n+\t\t\t\treturn -1\n+\t\t\tvar loop: PackedInt32Array = em.poly_loop(t) if not view.show_tris else PackedInt32Array()\n+\t\t\tif loop.is_empty():\n+\t\t\t\tloop = em.tris.slice(t * 3, t * 3 + 3)\n+\t\t\tvar best := -1\n+\t\t\tvar bd := AUTO_EDGE_PX + 4.0\n+\t\t\tfor k in loop.size():\n+\t\t\t\tvar d := Geometry2D.get_closest_point_to_segment(at, _screen(loop[k]), _screen(loop[(k + 1) % loop.size()])).distance_to(at)\n+\t\t\t\tif d < bd:\n+\t\t\t\t\tbd = d\n+\t\t\t\t\tbest = em.edge(loop[k], loop[(k + 1) % loop.size()])\n+\t\t\tif best < 0:\n+\t\t\t\treturn -1\n+\t\t\treturn 1 if sel_e[best] else 0\n+\t\t2:\n+\t\t\tvar t := _pick_tri(at)\n+\t\t\tif t < 0:\n+\t\t\t\treturn -1\n+\t\t\treturn 1 if sel_t[t] else 0\n+\treturn -1\n \n \n ## Auto: what a click at `at` would pick, shown faintly (`at` x < 0: nothing).",
+      "added": 57,
+      "removed": 0,
+      "title": "func _auto_pick",
+      "note": "+57 -0 lines."
+     },
+     {
+      "diff": "@@ -666,6 +716,16 @@ func _view_input\n \t\t_press_box = mb.shift_pressed or (mode == \"edit\" and _pick_part(mb.position) != null)\n \t\t# (a drag that starts on what's selected moves it - along the axis the drag goes)\n \t\t_press_move = not mb.shift_pressed and _on_selection(mb.position)\n+\t\t# (a press on a point, edge or face not selected: picked now, and a drag moves it at once - one click and drag, as\n+\t\t# the ECurve objects' Edit mode does; the user, 2026-12-18: \"click once and drag and move them immediately\")\n+\t\t# (2026-12-18 the user: \"I click over an edge, it moves that edge. If I click on a vertex, it moves the vertex. If I click\n+\t\t# over a face, it moves that face. And it doesn't matter what I already have selected\": what's under the mouse decides -\n+\t\t# picked alone and moved when it isn't selected; the whole selection moved only when it's one of it)\n+\t\tif mode == \"edit\" and em != null and not mb.shift_pressed:\n+\t\t\tvar hit := _press_pick(mb.position)\n+\t\t\tif hit == 0:\n+\t\t\t\tclick_select(mb.position, false)\n+\t\t\t_press_move = hit >= 0\n \telse:\n \t\tif _drag == \"box\":\n \t\t\tbox_select(view.box, mb.shift_pressed)",
+      "added": 10,
+      "removed": 0,
+      "title": "func _view_input",
+      "note": "+10 -0 lines."
+     }
+    ],
+    "added": 72,
+    "removed": 12
+   },
+   {
+    "path": "tests/test_mesh_editor.gd",
+    "kind": "modified",
+    "explanation": "Changed: The knife in a mesh object's Edit mode.",
+    "hunks": [
+     {
+      "diff": "@@ -1087,3 +1087,72 @@ func test_open_keeps_meshes_convert_on_demand\n \tcheck(ed.host.find_child(\"ConvertToECurve\", true, false) == null and ed.host.find_child(\"MakeEditable\", true, false) == null,\n \t\t\"no convert button on the toolbar (the Layers tool's menu converts)\")\n \tawait _done(ed)\n+\n+\n+func _polys(em) -> int:\n+\tvar seen := {}\n+\tfor f in em.tri_face:\n+\t\tseen[f] = true\n+\treturn seen.size()\n+\n+\n+## The knife in a mesh's Edit mode (the user, 2026-12-18: \"no knife tool in edit mode for mesh editing ... the same knife\n+## tool we're using for ECurves ... allows for the creation of triangles and n-gons\"): a cut across a face splits it; a\n+## shape closed on its first point (a triangle inside a face) cut into it; the right-click menu has it.\n+func test_mesh_knife() -> void:\n+\tvar ed := await _editor()\n+\tvar p: MeshInstance3D = ed.add_primitive(\"box\")\n+\ted.select_part(p)\n+\ted.view.size = Vector2(800, 600)\n+\ted.view.frame(AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)))\n+\ted.enter_edit(true)\n+\tcheck_eq(ed.mode, \"edit\", \"edit mode\")\n+\tvar g := p.global_transform\n+\tvar em = ed.em\n+\tvar n0 := _polys(em)\n+\tcheck_eq(n0, 6, \"a box: 6 faces\")\n+\tvar names: Array = []\n+\tfor grp: Array in load(\"res://scripts/editor/mesh/ec_menu.gd\").groups(ed, Vector2.ZERO):\n+\t\tfor it: Array in grp:\n+\t\t\tif not it.is_empty():\n+\t\t\t\tnames.append(str(it[1]))\n+\tcheck(\"Knife\" in names and \"Knife through\" in names, \"the right-click menu has the knife\")\n+\t# the face turned most to the camera: its centre and its corners on screen\n+\tvar eye: Vector3 = ed.view.cam.global_position\n+\tvar best_n := Vector3.ZERO\n+\tfor d in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:\n+\t\tif best_n == Vector3.ZERO or (eye - g * (d * 0.5)).normalized().dot(d) > (eye - g * (best_n * 0.5)).normalized().dot(best_n):\n+\t\t\tbest_n = d\n+\tvar u: Vector3 = best_n.cross(Vector3.UP if absf(best_n.y) < 0.9 else Vector3.RIGHT).normalized()\n+\tvar v: Vector3 = best_n.cross(u).normalized()\n+\tvar at := func(a: float, b: float) -> Vector2: return ed.view.project(g * (best_n * 0.5 + u * a + v * b))\n+\t# an open cut: one side's middle to the opposite side's\n+\ted.begin_knife(false)\n+\tcheck(not ed.knife.is_empty(), \"the knife on\")\n+\tcheck(ed.knife_add(at.call(-0.5, 0.0)), \"a point on one side\")\n+\tcheck(ed.knife_add(at.call(0.5, 0.0)), \"a point on the other\")\n+\tcheck(ed.knife_confirm(), \"cut\")\n+\tcheck_eq(_polys(ed.em), n0 + 1, \"the face split in two\")\n+\t# a closed triangle inside a half: three points, then the first again\n+\ted.begin_knife(false)\n+\ted.knife_add(at.call(-0.1, 0.25), false)\n+\ted.knife_add(at.call(0.15, 0.25), false)\n+\ted.knife_add(at.call(0.0, 0.4), false)\n+\ted.knife_add(at.call(-0.1, 0.25), false)\n+\tcheck(bool(ed.knife.get(\"closed\", false)), \"the first point again closes the shape\")\n+\tvar before := _polys(ed.em)\n+\tvar ks: Array = ed.knife.get(\"clicks\", []).map(func(c): return int((c[\"node\"] as Dictionary).get(\"k\", -1)))\n+\tcheck(ed.knife_confirm(), \"the triangle cut (kinds %s: %s)\" % [ks, ed._note.text if ed._note else \"\"])\n+\tcheck(_polys(ed.em) > before, \"a new face: the triangle (%d -> %d faces)\" % [before, _polys(ed.em)])\n+\tvar tri_faces := 0\n+\tvar counted := {}\n+\tfor t in ed.em.tri_count():\n+\t\tvar f: int = ed.em.tri_face[t]\n+\t\tif not counted.has(f):\n+\t\t\tcounted[f] = true\n+\t\t\tif ed.em.poly_loop(t).size() == 3:\n+\t\t\t\ttri_faces += 1\n+\tcheck(tri_faces >= 1, \"the triangle a face of 3 sides\")\n+\ted.undo()\n+\tcheck_eq(_polys(ed.em), before, \"one undo: the whole shape's cut gone\")\n+\tawait _done(ed)",
+      "added": 69,
+      "removed": 0,
+      "title": "func test_open_keeps_meshes_convert_on_demand",
+      "note": "+69 -0 lines."
+     }
+    ],
+    "added": 69,
+    "removed": 0
+   }
+  ]
+ }
+}

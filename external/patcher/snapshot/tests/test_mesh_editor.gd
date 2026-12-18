@@ -1087,3 +1087,72 @@ func test_open_keeps_meshes_convert_on_demand() -> void:
 	check(ed.host.find_child("ConvertToECurve", true, false) == null and ed.host.find_child("MakeEditable", true, false) == null,
 		"no convert button on the toolbar (the Layers tool's menu converts)")
 	await _done(ed)
+
+
+func _polys(em) -> int:
+	var seen := {}
+	for f in em.tri_face:
+		seen[f] = true
+	return seen.size()
+
+
+## The knife in a mesh's Edit mode (the user, 2026-12-18: "no knife tool in edit mode for mesh editing ... the same knife
+## tool we're using for ECurves ... allows for the creation of triangles and n-gons"): a cut across a face splits it; a
+## shape closed on its first point (a triangle inside a face) cut into it; the right-click menu has it.
+func test_mesh_knife() -> void:
+	var ed := await _editor()
+	var p: MeshInstance3D = ed.add_primitive("box")
+	ed.select_part(p)
+	ed.view.size = Vector2(800, 600)
+	ed.view.frame(AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)))
+	ed.enter_edit(true)
+	check_eq(ed.mode, "edit", "edit mode")
+	var g := p.global_transform
+	var em = ed.em
+	var n0 := _polys(em)
+	check_eq(n0, 6, "a box: 6 faces")
+	var names: Array = []
+	for grp: Array in load("res://scripts/editor/mesh/ec_menu.gd").groups(ed, Vector2.ZERO):
+		for it: Array in grp:
+			if not it.is_empty():
+				names.append(str(it[1]))
+	check("Knife" in names and "Knife through" in names, "the right-click menu has the knife")
+	# the face turned most to the camera: its centre and its corners on screen
+	var eye: Vector3 = ed.view.cam.global_position
+	var best_n := Vector3.ZERO
+	for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		if best_n == Vector3.ZERO or (eye - g * (d * 0.5)).normalized().dot(d) > (eye - g * (best_n * 0.5)).normalized().dot(best_n):
+			best_n = d
+	var u: Vector3 = best_n.cross(Vector3.UP if absf(best_n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v: Vector3 = best_n.cross(u).normalized()
+	var at := func(a: float, b: float) -> Vector2: return ed.view.project(g * (best_n * 0.5 + u * a + v * b))
+	# an open cut: one side's middle to the opposite side's
+	ed.begin_knife(false)
+	check(not ed.knife.is_empty(), "the knife on")
+	check(ed.knife_add(at.call(-0.5, 0.0)), "a point on one side")
+	check(ed.knife_add(at.call(0.5, 0.0)), "a point on the other")
+	check(ed.knife_confirm(), "cut")
+	check_eq(_polys(ed.em), n0 + 1, "the face split in two")
+	# a closed triangle inside a half: three points, then the first again
+	ed.begin_knife(false)
+	ed.knife_add(at.call(-0.1, 0.25), false)
+	ed.knife_add(at.call(0.15, 0.25), false)
+	ed.knife_add(at.call(0.0, 0.4), false)
+	ed.knife_add(at.call(-0.1, 0.25), false)
+	check(bool(ed.knife.get("closed", false)), "the first point again closes the shape")
+	var before := _polys(ed.em)
+	var ks: Array = ed.knife.get("clicks", []).map(func(c): return int((c["node"] as Dictionary).get("k", -1)))
+	check(ed.knife_confirm(), "the triangle cut (kinds %s: %s)" % [ks, ed._note.text if ed._note else ""])
+	check(_polys(ed.em) > before, "a new face: the triangle (%d -> %d faces)" % [before, _polys(ed.em)])
+	var tri_faces := 0
+	var counted := {}
+	for t in ed.em.tri_count():
+		var f: int = ed.em.tri_face[t]
+		if not counted.has(f):
+			counted[f] = true
+			if ed.em.poly_loop(t).size() == 3:
+				tri_faces += 1
+	check(tri_faces >= 1, "the triangle a face of 3 sides")
+	ed.undo()
+	check_eq(_polys(ed.em), before, "one undo: the whole shape's cut gone")
+	await _done(ed)

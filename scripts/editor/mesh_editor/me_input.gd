@@ -301,16 +301,7 @@ func click_select(at: Vector2, add: bool) -> void:
 						bd = d
 						best = p
 			else:
-				var bd := GRAB_POINT_PX * GRAB_POINT_PX
-				var g := part.global_transform
-				for p in em.points.size():
-					var w: Vector3 = g * (em.points[p] as Vector3)
-					if view.behind(w):
-						continue
-					var d := view.project(w).distance_squared_to(at)
-					if d < bd:
-						bd = d
-						best = p
+				best = _point_near(at, GRAB_POINT_PX)
 			if best >= 0:
 				sel_p[best] = 0 if add and sel_p[best] else 1
 				_twins(0, best, sel_p[best])
@@ -338,7 +329,8 @@ func click_select(at: Vector2, add: bool) -> void:
 				_set_poly(t, 0 if add and sel_t[t] else 1)
 	_derive_sel()
 	_overlays()
-const AUTO_POINT_PX := 14.0   # (generous: a point is small - and edge-on after the view turns)
+const AUTO_POINT_PX := 20.0   # (generous: a point is small - and edge-on after the view turns; 2026-12-18 the user: "the
+# area of selection for a vertex to be a bit more generous" - the ECurve objects' POINT_PX the same)
 const AUTO_EDGE_PX := 9.0
 const GRAB_POINT_PX := 18.0   # a press this near a selected point starts dragging the selection
 const GRAB_EDGE_PX := 10.0
@@ -360,7 +352,8 @@ func _auto_select_button() -> Button:
 func _auto_pick(at: Vector2) -> Array:
 	var t := _pick_tri(at)
 	if t < 0:
-		return [-1, -1]
+		var p := _point_near(at, AUTO_POINT_PX)   # (just off the outline: a point within reach still picked)
+		return [0, p] if p >= 0 else [-1, -1]
 	var loop: PackedInt32Array = em.poly_loop(t) if not view.show_tris else PackedInt32Array()
 	if loop.is_empty():
 		loop = em.tris.slice(t * 3, t * 3 + 3)
@@ -384,6 +377,63 @@ func _auto_pick(at: Vector2) -> Array:
 	if best >= 0:
 		return [1, best]
 	return [2, t]
+
+
+## The point nearest `at` on screen within `px` (-1: none) - any of the mesh's, turned away or not.
+func _point_near(at: Vector2, px: float) -> int:
+	var best := -1
+	var bd := px * px
+	var g := part.global_transform
+	for p in em.points.size():
+		var w: Vector3 = g * (em.points[p] as Vector3)
+		if view.behind(w):
+			continue
+		var d := view.project(w).distance_squared_to(at)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
+
+## What a press at `at` is on: 1 - something selected (a point, edge or face - as the select mode picks, itself selected:
+## not merely touching what is), 0 - something not selected, -1 - nothing.
+func _press_pick(at: Vector2) -> int:
+	match sel_kind:
+		3:
+			var pk := _auto_pick(at)
+			match int(pk[0]):
+				0: return 1 if sel_pa[int(pk[1])] else 0
+				1: return 1 if sel_e[int(pk[1])] else 0
+				2: return 1 if sel_t[int(pk[1])] else 0
+			return -1
+		0:
+			var p := _point_near(at, AUTO_POINT_PX)
+			if p < 0:
+				return -1
+			return 1 if sel_p[p] else 0
+		1:
+			var t := _pick_tri(at)
+			if t < 0:
+				return -1
+			var loop: PackedInt32Array = em.poly_loop(t) if not view.show_tris else PackedInt32Array()
+			if loop.is_empty():
+				loop = em.tris.slice(t * 3, t * 3 + 3)
+			var best := -1
+			var bd := AUTO_EDGE_PX + 4.0
+			for k in loop.size():
+				var d := Geometry2D.get_closest_point_to_segment(at, _screen(loop[k]), _screen(loop[(k + 1) % loop.size()])).distance_to(at)
+				if d < bd:
+					bd = d
+					best = em.edge(loop[k], loop[(k + 1) % loop.size()])
+			if best < 0:
+				return -1
+			return 1 if sel_e[best] else 0
+		2:
+			var t := _pick_tri(at)
+			if t < 0:
+				return -1
+			return 1 if sel_t[t] else 0
+	return -1
 
 
 ## Auto: what a click at `at` would pick, shown faintly (`at` x < 0: nothing).
@@ -666,6 +716,16 @@ func _view_input(e: InputEvent) -> void:
 		_press_box = mb.shift_pressed or (mode == "edit" and _pick_part(mb.position) != null)
 		# (a drag that starts on what's selected moves it - along the axis the drag goes)
 		_press_move = not mb.shift_pressed and _on_selection(mb.position)
+		# (a press on a point, edge or face not selected: picked now, and a drag moves it at once - one click and drag, as
+		# the ECurve objects' Edit mode does; the user, 2026-12-18: "click once and drag and move them immediately")
+		# (2026-12-18 the user: "I click over an edge, it moves that edge. If I click on a vertex, it moves the vertex. If I click
+		# over a face, it moves that face. And it doesn't matter what I already have selected": what's under the mouse decides -
+		# picked alone and moved when it isn't selected; the whole selection moved only when it's one of it)
+		if mode == "edit" and em != null and not mb.shift_pressed:
+			var hit := _press_pick(mb.position)
+			if hit == 0:
+				click_select(mb.position, false)
+			_press_move = hit >= 0
 	else:
 		if _drag == "box":
 			box_select(view.box, mb.shift_pressed)

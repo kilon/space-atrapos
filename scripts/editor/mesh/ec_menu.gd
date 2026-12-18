@@ -35,6 +35,11 @@ static func _it(icon: String, name: String, key: String, tip: String, cb: Callab
 	return [icon, name, Keybinds.ref(key) if key != "" else "", tip, cb, on]
 
 
+## `it` lit as a pressed toggle when `on` (what the select mode already is) - an item left out stays out.
+static func _lit(it: Array, on: bool) -> Array:
+	return it + [on] if not it.is_empty() else it
+
+
 ## `ed`'s method `m` (with `args`) as an item - left out quietly where the editor has no such method.
 static func _m(ed: Object, icon: String, name: String, key: String, tip: String, m: String, args := [], on := true) -> Array:
 	if not ed.has_method(m):
@@ -130,10 +135,10 @@ static func groups(ed: Control, at: Vector2) -> Array:
 		var any: bool = not (ed.call("selected_points") as PackedInt32Array).is_empty()
 		gs.append([
 			_m(ed, "m_object", "Object mode", "ec_edit_mode", "Back to whole objects.", "toggle_edit"),
-			_m(ed, "m_auto_select", "Auto select", "ec_auto", "A click picks what's under the mouse: a point, else an edge, else the face.", "set_kind", [3]),
-			_m(ed, "m_vertex", "Vertex select", "ec_vertex", "Pick vertices.", "set_kind", [0]),
-			_m(ed, "m_edge", "Edge select", "ec_edge", "Pick edges.", "set_kind", [1]),
-			_m(ed, "m_face", "Face select", "ec_face", "Pick faces.", "set_kind", [2]),
+			_lit(_m(ed, "m_auto_select", "Auto select", "ec_auto", "A click picks what's under the mouse: a point, else an edge, else the face.", "set_kind", [3]), int(ed.get("sel_kind")) == 3),
+			_lit(_m(ed, "m_vertex", "Vertex select", "ec_vertex", "Pick vertices.", "set_kind", [0]), int(ed.get("sel_kind")) == 0),
+			_lit(_m(ed, "m_edge", "Edge select", "ec_edge", "Pick edges.", "set_kind", [1]), int(ed.get("sel_kind")) == 1),
+			_lit(_m(ed, "m_face", "Face select", "ec_face", "Pick faces.", "set_kind", [2]), int(ed.get("sel_kind")) == 2),
 			_m(ed, "m_sel_all", "Select all", "ec_select_all", "Selects everything.", "select_all", [true]),
 			_m(ed, "m_sel_none", "Select none", "ec_deselect_all", "Clears the selection.", "select_all", [false]),
 			_m(ed, "m_sel_invert", "Invert selection", "", "Selects what isn't, and the other way round.", "_invert_selection"),
@@ -153,6 +158,10 @@ static func groups(ed: Control, at: Vector2) -> Array:
 		var mo: Variant = ed.get("mesh_ops")
 		if mo is Object and (mo as Object).has_method("menu_items"):
 			gs.append(((mo as Object).call("menu_items") as Array).filter(func(it): return not str(it[1]).begins_with("Knife")))
+		gs.append([   # (the mesh's own knife - MeshEditor.begin_knife: points over the surface, the first again closes a shape)
+			_m(ed, "m_knife", "Knife", "ec_knife", "Cuts across the faces: click points over the surface (the first again closes a shape - a triangle, any n-gon); Enter or Space cuts, Backspace takes one back, Esc stops; Ctrl: no snapping.", "begin_knife", [false]),
+			_m(ed, "m_knife", "Knife through", "ec_knife_through", "Cuts straight through the whole mesh, front and back, along the line of two points.", "begin_knife", [true]),
+		].filter(func(it): return not it.is_empty()))
 	elif ct != null and bool(ct.get("ec_edit")):   # (an ECurve object's Edit mode: the registry's tools)
 		var sel := [
 			_it("m_object", "Object mode", "ec_edit_mode", "Back to whole ECurve objects.", Callable(ct, "set_edit_mode").bind(false), true),

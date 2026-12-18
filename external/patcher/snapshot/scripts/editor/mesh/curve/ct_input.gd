@@ -728,6 +728,64 @@ func snap_object_move(x: Dictionary, d: Vector3) -> Vector3:
 	return out
 
 
+
+## The mesh editor's Edit-mode move (a mesh object's - MeshEditor._xf_update, "G"): `d` (world) snapped as snap_delta
+## does - the moving point nearest where the drag began the anchor; the targets every other object's vertices and the
+## edited mesh's own points that aren't moving (the user, 2026-12-18: moving points or faces with Snap on "doesn't align
+## with other vertices ... like it does with e-curves").
+func snap_mesh_move(x: Dictionary, d: Vector3) -> Vector3:
+	snap_kind = ""
+	var part: Variant = ed.get("part")
+	var em: Variant = ed.get("em")
+	if not snap_on_now(Input.is_key_pressed(KEY_CTRL)) or part == null or not is_instance_valid(part) or em == null:
+		x.erase("guides")
+		set_meta("obj_guides", [])
+		set_meta("obj_snapped", Vector3.INF)
+		return d
+	var g: Transform3D = (part as Node3D).global_transform
+	var pts: PackedVector3Array = em.points
+	if not x.has("anchor"):
+		var m0: Vector2 = x.get("m0", Vector2.ZERO)
+		var best := INF
+		var got := Vector3.INF
+		var orig: PackedVector3Array = x.get("orig", PackedVector3Array())
+		for v in orig:
+			var w := g * v
+			if ed.view.behind(w):
+				continue
+			var dd: float = (ed.view.project(w) as Vector2).distance_to(m0)
+			if dd < best:
+				best = dd
+				got = w
+		x["anchor"] = got
+	if not x.has("cands"):
+		var c := _snap_targets([part])   # (other objects - the edited one left out: its points come from its mesh below)
+		var moving := {}
+		for i in (x.get("all", PackedInt32Array()) as PackedInt32Array):
+			moving[int(i)] = true
+		var seen := {}
+		for i in pts.size():
+			if moving.has(i):
+				continue
+			var k := _cell(pts[i])
+			if seen.has(k):
+				continue
+			seen[k] = true
+			c.append(g * pts[i])
+		x["cands"] = c
+	x["guides"] = []
+	var lock := Vector3.ZERO
+	if int(x.get("axis", -1)) >= 0:
+		lock[int(x["axis"])] = 1.0
+	elif x.get("dir", Vector3.ZERO) != Vector3.ZERO:
+		lock = x["dir"]
+	var out := snap_delta(x, d, [part], lock)
+	set_meta("obj_guides", x.get("guides", []))
+	set_meta("obj_snapped", x.get("snapped", Vector3.INF))
+	if layer:
+		layer.queue_redraw()
+	return out
+
 # --- the running operation: a tool's drag ---------------------------------------------------------------------------
 
 ## A tool's drag (extrude, inset, loop cut, bevel) on Edit mode's selection, from the mouse at `at` (`how` "held": a
@@ -863,6 +921,8 @@ func confirm_op() -> void:
 	ed.view.hint = ""
 	ed.view.axis_line = {}
 	snap_kind = ""
+	if layer:
+		layer.queue_redraw()   # (the move's snap guides gone at once, not when the view next moves)
 	var changes: Array = []
 	for n: MeshInstance3D in o["nodes"]:
 		if not is_instance_valid(n):
@@ -993,6 +1053,9 @@ func apply_eco(n: MeshInstance3D, o: Dictionary, name: String, new_sel: Variant 
 
 ## The knife started on the edited objects (`through`: the faces behind cut too).
 func begin_knife(through := false) -> void:
+	if not ec_edit and str(ed.get("mode")) == "edit" and ed.get("em") != null:
+		ed.begin_knife(through)   # (a mesh object's Edit mode: the mesh editor's own knife - its K key and toolbar button too)
+		return
 	if not ec_edit or edit_nodes().is_empty():
 		ed._say("Knife: Edit mode only - pick an ECurve object and press Tab first.")
 		return

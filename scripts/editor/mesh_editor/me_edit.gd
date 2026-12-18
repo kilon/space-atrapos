@@ -828,6 +828,8 @@ func _xf_update() -> void:
 				d = view.on_view_plane(m, pivot) - view.on_view_plane(m0, pivot)
 			if mode == "object" and curve_tools and curve_tools.has_method("snap_object_move"):
 				d = curve_tools.snap_object_move(xf, d)   # (Snap enable: onto other objects' vertices, lined up with them - §4.5)
+			elif mode == "edit" and curve_tools and curve_tools.has_method("snap_mesh_move"):
+				d = curve_tools.snap_mesh_move(xf, d)   # (the same, for a mesh's points: onto vertices, lined up with them)
 			t = Transform3D(Basis(), d)
 			view.hint = (view.hint if xf.has("plane") else "") + "Move  %.3f, %.3f, %.3f" % [d.x, d.y, d.z]
 		"R":
@@ -895,6 +897,7 @@ func confirm_transform() -> void:
 		return
 	var x := xf
 	xf = {}
+	_clear_snap_marks()
 	view.hint = ""
 	view.circle_r = 0.0
 	if mode == "object":
@@ -976,6 +979,18 @@ func _put_xfs(nodes: Array, xfs: Array) -> void:
 	_transformed()
 
 
+## A move's snap marks (the guides it lined up with, the vertex it landed on - ct_input.gd snap_mesh_move /
+## snap_object_move) gone the moment it ends, not left drawn till the view next moves.
+func _clear_snap_marks() -> void:
+	if curve_tools == null:
+		return
+	curve_tools.set_meta("obj_guides", [])
+	curve_tools.set_meta("obj_snapped", Vector3.INF)
+	var l: Variant = curve_tools.get("layer")
+	if l is CanvasItem:
+		(l as CanvasItem).queue_redraw()
+
+
 func _cancel_xf() -> void:
 	if view:
 		view.axis_line = {}
@@ -984,6 +999,7 @@ func _cancel_xf() -> void:
 		return
 	var x := xf
 	xf = {}
+	_clear_snap_marks()
 	view.hint = ""
 	view.circle_r = 0.0
 	if mode == "object":
@@ -1050,7 +1066,7 @@ const SNAP_PX := 14.0
 
 func begin_knife(through := false) -> void:
 	if mode != "edit" or em == null or part == null:
-		_say("Knife: select an ECurve object and press Tab for edit mode first.")
+		_say("Knife: select an object and press Tab for edit mode first.")
 		return
 	_cancel_xf()
 	knife = {"clicks": [], "through": through}
@@ -1059,7 +1075,7 @@ func begin_knife(through := false) -> void:
 	view.knife_through = through
 	_sync_gizmo()
 	_knife_show()
-	_say(("Cut through: click two points across the ECurve object" if through else "Knife: click points on the surface") +
+	_say(("Cut through: click two points across the object" if through else "Knife: click points on the surface (the first again closes a shape: a triangle, any n-gon)") +
 		" - Enter or Space cuts, Backspace takes one back, Esc stops (Ctrl: no snapping).")
 
 
@@ -1098,6 +1114,7 @@ func knife_back() -> void:
 	var cl: Array = knife["clicks"]
 	if not cl.is_empty():
 		cl.pop_back()
+	knife.erase("closed")
 	knife.erase("path_n")
 	_knife_show()
 
@@ -1107,10 +1124,23 @@ func knife_back() -> void:
 func knife_add(at: Vector2, snap := true) -> bool:
 	if knife.is_empty():
 		return false
+	var cl: Array = knife["clicks"]
+	if bool(knife.get("closed", false)):
+		_say("Knife: the shape is closed - Enter or Space cuts, Backspace opens it again.")
+		return true
+	if cl.size() >= 3 and not bool(knife.get("through", false)):
+		# (the first point again: the path closes - a triangle, any n-gon; as the ECurve objects' knife)
+		var w: Vector3 = part.global_transform * (cl[0]["pos"] as Vector3)
+		if not view.behind(w) and view.project(w).distance_to(at) < 12.0:
+			cl.append((cl[0] as Dictionary).duplicate(true))
+			knife["closed"] = true
+			_knife_show()
+			_say("Knife: the shape is closed - Enter or Space cuts, Backspace opens it again.")
+			return true
 	var c := _knife_click(at, snap)
 	if c.is_empty():
 		return false
-	(knife["clicks"] as Array).append(c)
+	cl.append(c)
 	_knife_show()
 	return true
 
@@ -1351,13 +1381,15 @@ func _knife_chains(clicks: Array, axes: Array) -> Array:
 
 
 ## Makes the cut drawn (one undo step); the new edges selected. False: nothing cut (the note says why).
-func knife_confirm() -> bool:
+func knife_confirm(record := true) -> bool:
 	if knife.is_empty() or em == null:
 		return false
 	var clicks: Array = knife["clicks"]
 	if clicks.size() < 2:
 		_say("Knife: place two points or more (Esc: stop).")
 		return false
+	if record and bool(knife.get("closed", false)) and clicks.all(func(c): return int((c["node"] as Dictionary).get("k", -1)) == 2):
+		return _knife_inner_shape(clicks)
 	var t0 := Time.get_ticks_usec()
 	var chains := []
 	var variants := _knife_variants()
@@ -1402,10 +1434,85 @@ func knife_confirm() -> bool:
 	sel_kind = 1
 	_derive_sel()
 	sel_kind = 1 if keep == 2 else keep
-	_edit_done("Knife", before)
+	if record:
+		_edit_done("Knife", before)
+	else:
+		_sym_ref()
+		_mesh_changed()   # (one pass of a bigger cut - _knife_inner_shape: its picking mesh made again for the next)
 	_update_ui()
 	_say("Knife: %d new points, %d new edges (%.1f ms)." % [(res["points"] as PackedInt32Array).size(), cut.size() / 2, (Time.get_ticks_usec() - t0) / 1000.0])
 	return true
+
+
+## A shape closed inside one face (every point on the face, none on its sides - a triangle, any n-gon drawn in it): a
+## cut can't start from nowhere, so it's made in two (one undo step) - from the face's corner nearest the first point
+## through the shape's first side to the corner nearest its second, then the rest of its outline between those two:
+## the shape a face of its own, the face round it clean n-gons (Blender's knife joins an inner shape to its face so).
+func _knife_inner_shape(clicks: Array) -> bool:
+	var g := part.global_transform
+	var scr := func(local: Vector3) -> Vector2: return view.project(g * local)
+	var inner: Array = clicks.slice(0, clicks.size() - 1)   # (the shape's points; the last click is the first again)
+	var t0i := int((inner[0]["node"] as Dictionary).get("tri", -1))
+	if t0i < 0 or inner.size() < 3:
+		return knife_confirm(true)
+	var loop: PackedInt32Array = em.poly_loop(t0i)
+	if loop.is_empty():
+		loop = em.tris.slice(t0i * 3, t0i * 3 + 3)
+	var p0: Vector3 = inner[0]["pos"]
+	var p1: Vector3 = inner[1]["pos"]
+	var a := -1
+	var b := -1
+	for q in loop:
+		if a < 0 or (em.points[q] as Vector3).distance_to(p0) < (em.points[a] as Vector3).distance_to(p0):
+			a = q
+	for q in loop:
+		if q != a and (b < 0 or (em.points[q] as Vector3).distance_to(p1) < (em.points[b] as Vector3).distance_to(p1)):
+			b = q
+	var where: Array = inner.map(func(c): return c["pos"])
+	var before := _snap()
+	var through := bool(knife.get("through", false))
+	# 1: corner a - the first point - the second - corner b
+	var mid := Vector3.ZERO
+	for q in loop:
+		mid += em.points[q]
+	mid /= float(loop.size())
+	# (a corner aimed at a few pixels inside the face - right on the outline the pick can miss; the snap takes the corner)
+	var corner := func(q: int) -> Vector2:
+		var sc: Vector2 = scr.call(em.points[q])
+		return sc + (scr.call(mid) - sc).limit_length(4.0)
+	var first := [_knife_click(corner.call(a), true), _knife_click(scr.call(p0), false), _knife_click(scr.call(p1), false), _knife_click(corner.call(b), true)]
+	if first.any(func(c): return c.is_empty()):
+		_say("Knife: the shape's face isn't all in view - turn the view to it and cut again.")
+		return false
+	knife = {"clicks": first, "through": through}
+	if not knife_confirm(false):
+		_knife_undo_to(before)
+		return false
+	# 2: the rest of its outline - the second point round to the first (both now the mesh's points)
+	var rest := [_knife_click(scr.call(where[1]), true)]
+	for i in range(2, where.size()):
+		rest.append(_knife_click(scr.call(where[i]), false))
+	rest.append(_knife_click(scr.call(where[0]), true))
+	if rest.any(func(c): return c.is_empty()):
+		_knife_undo_to(before)
+		_say("Knife: the shape couldn't be cut - nothing changed.")
+		return false
+	knife = {"clicks": rest, "through": through}
+	if not knife_confirm(false):
+		_knife_undo_to(before)
+		return false
+	_edit_done("Knife", before)
+	_update_ui()
+	_say("Knife: the shape cut into its face - a face of %d sides." % where.size())
+	return true
+
+
+## Back to `before` (a _snap()) - a cut that couldn't be finished leaves nothing behind.
+func _knife_undo_to(before: Dictionary) -> void:
+	before["sel"] = [before.get("sel_p", sel_p), before.get("sel_e", sel_e), before.get("sel_t", sel_t), before.get("sel_pa", sel_pa)]
+	_restore(before)
+	_sym_ref()
+	_mesh_changed()
 
 
 # --- dissolve (Ctrl+X) -----------------------------------------------------------------

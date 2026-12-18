@@ -47,6 +47,8 @@ func action_ok(when: String) -> bool:
 			return selected_ecos().any(func(n): return bool(M.edited(n)))
 		"edit":
 			return ec_edit and not edit_nodes().is_empty()
+		"knife":   # (an ECurve object's Edit mode, or a mesh object's - the mesh editor's knife)
+			return (ec_edit and not edit_nodes().is_empty()) or (str(ed.get("mode")) == "edit" and ed.get("em") != null)
 		"faces":
 			return ec_edit and edit_nodes().any(func(n): return not (U.faces_of(eco_of(n), sel_of(n)) as PackedInt32Array).is_empty())
 		"edges":

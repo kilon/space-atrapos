@@ -453,11 +453,13 @@ func hit_selected(h: Dictionary) -> bool:
 		return false
 	var s := sel_of(h["node"])
 	match int(h["kind"]):
+		# (itself picked - not merely a corner or side of a picked face: a press on it then moves it alone; the user,
+		# 2026-12-18: "I click on a vertex, it moves the vertex ... it doesn't matter what I already have selected")
 		0:
-			return int(h["i"]) in (s["p"] as PackedInt32Array) or int(h["i"]) in sel_points(h["node"])
+			return int(h["i"]) in (s["p"] as PackedInt32Array)
 		1:
 			var k: Vector2i = h["e"]
-			return (s["e"] as Array).has(k) or (int(k.x) in sel_points(h["node"]) and int(k.y) in sel_points(h["node"]))
+			return (s["e"] as Array).has(k) or (s["e"] as Array).has(Vector2i(k.y, k.x))
 		2:
 			return int(h["i"]) in (s["f"] as PackedInt32Array)
 	return false

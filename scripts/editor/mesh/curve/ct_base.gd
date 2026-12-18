@@ -29,7 +29,7 @@ const MECM_PATH := "res://scripts/editor/morpheas/morpheas_ecm.gd"
 const KINDS := ["line", "spline", "circle", "arc", "bezier", "path"]
 const TOOLS := {}
 const PICK_PX := 9.0
-const POINT_PX := 12.0
+const POINT_PX := 20.0   # (2026-12-18: generous - the mesh editor's AUTO_POINT_PX the same)
 const HANDLE_PX := 10.0
 ## A dragged anchor this near another object's vertex on screen lands on it (§4.5); an axis this near a level lines up.
 const SNAP_PX := 12.0
