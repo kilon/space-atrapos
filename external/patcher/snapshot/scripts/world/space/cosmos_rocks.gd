@@ -197,7 +197,7 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	for i in _carved:
 		if int(_carved[i]["task"]) != -1:
-			WorkerThreadPool.wait_for_task_completion(_carved[i]["task"])
+			Jobs.adopt(int(_carved[i]["task"]))   # (let go: it writes only into its captured `out`)
 			_carved[i]["task"] = -1
 
 
@@ -610,7 +610,7 @@ func _size(i: int, left: float) -> void:
 		(c["mm"] as MultiMesh).set_instance_transform(0, Transform3D(b, rocks[i][0]) if r > 0.0 else gone)
 		if r <= 0.0:
 			if int(c["task"]) != -1:
-				WorkerThreadPool.wait_for_task_completion(c["task"])
+				Jobs.adopt(int(c["task"]))   # (let go, not waited for)
 			(c["mmi"] as Node).queue_free()
 			_carved.erase(i)
 		return

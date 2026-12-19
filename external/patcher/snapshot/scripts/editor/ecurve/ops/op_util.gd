@@ -68,25 +68,10 @@ static func clean_sel(o: Dictionary, sel: Dictionary) -> Dictionary:
 	return {"p": p, "e": e, "f": f}
 
 
-## The faces an op on faces works on: those selected, else every face whose 4 corners are all selected points.
+## The faces an op on faces works on: those selected, else every face whose corners are all selected points - quads
+## and n-gons alike (since 2026-12-18 every op takes n-gons too).
 static func faces_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:
-	var s := sel_of(sel)
-	if not (s["f"] as PackedInt32Array).is_empty():
-		return quad_faces(o, s["f"])
-	var out := PackedInt32Array()
-	var pts := {}
-	for i in s["p"]:
-		pts[i] = true
-	for k: Vector2i in s["e"]:
-		pts[k.x] = true
-		pts[k.y] = true
-	if pts.is_empty():
-		return out
-	var f: PackedInt32Array = o["f"]
-	for fi in f.size() / 4:
-		if pts.has(f[fi * 4]) and pts.has(f[fi * 4 + 1]) and pts.has(f[fi * 4 + 2]) and pts.has(f[fi * 4 + 3]):
-			out.append(fi)
-	return out
+	return any_faces_of(o, sel)
 
 
 ## Of `faces`, the quads only (an n-gon - a face index from ECO.face_count on - left out: the quad ops' faces).
@@ -227,7 +212,6 @@ static func centre(o: Dictionary, fi: int) -> Vector3:
 
 ## Faces joined by edges grouped: [[face...]...].
 static func regions(o: Dictionary, faces: PackedInt32Array) -> Array:
-	var f: PackedInt32Array = o["f"]
 	var parent := {}
 	for fi in faces:
 		parent[fi] = fi
@@ -237,8 +221,7 @@ static func regions(o: Dictionary, faces: PackedInt32Array) -> Array:
 		return x
 	var by_edge := {}
 	for fi in faces:
-		for s in 4:
-			var k := ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])
+		for k in ECO.face_edges(o, fi):
 			if by_edge.has(k):
 				var ra: int = find.call(fi)
 				var rb: int = find.call(by_edge[k])
@@ -594,3 +577,303 @@ static func chains(edges: Array) -> Array:
 				break
 		out.append({"pts": pts, "closed": closed})
 	return out
+
+
+# --- faces of any corner count (2026-12-18) -------------------------------------------------------------------------
+# The user: "lift the restriction for quads ... when I'm editing an e-curve, don't force any tool to make quads
+# necessarily. N-gons is fine ... allowed for all edit modes" - quads still first (every op tries its quad way; only
+# where that can't be done does it make triangles / n-gons instead of refusing). What follows lets an op rewrite any
+# face with any number of corners.
+
+## A face's corners tidied: a corner repeated in a row (the ring wrapping round too) kept once.
+static func tidy_ring(c: PackedInt32Array) -> PackedInt32Array:
+	var r := PackedInt32Array()
+	for q in c:
+		if r.is_empty() or r[r.size() - 1] != q:
+			r.append(q)
+	while r.size() > 1 and r[0] == r[r.size() - 1]:
+		r.resize(r.size() - 1)
+	return r
+
+
+## The faces rewritten: `change` {face: PackedInt32Array - its new corners; empty: gone}, `added` [[corners, slot]...].
+## Every ring tidied (tidy_ring; fewer than 3 corners left: the face gone; two faces on the very same points: both gone
+## if wound against each other - a sliver squashed flat - else the second). Quads go in f (a quad whose corners didn't
+## change keeps its paint and UVs), the rest in ng. {map: old -> new face index (-1: gone), added: the new faces'
+## indices (-1: dropped)}.
+static func set_faces(o: Dictionary, change: Dictionary, added := []) -> Dictionary:
+	var nq := ECO.face_count(o)
+	var all := ECO.rings(o)
+	var has_fa: bool = o.get("fa") is PackedColorArray
+	var has_uv: bool = o.get("fuv") is PackedFloat32Array
+	var items: Array = []   # [corners, slot, old quad index or -1, source index (old face, or -1 - added #)]
+	for fi in all.size():
+		var c: PackedInt32Array = all[fi]
+		var same := true
+		if change.has(fi):
+			c = tidy_ring(PackedInt32Array(change[fi]))
+			same = c == all[fi]
+		else:
+			c = tidy_ring(c)
+		items.append([c, ECO.face_slot(o, fi), fi if (fi < nq and same) else -1, fi])
+	for i in added.size():
+		items.append([tidy_ring(PackedInt32Array(added[i][0])), int(added[i][1]), -1, -1 - i])
+	# (degenerate and duplicate faces out)
+	var seen := {}
+	var dead := {}
+	for i in items.size():
+		var c: PackedInt32Array = items[i][0]
+		if c.size() < 3:
+			dead[i] = true
+			continue
+		var key := c.duplicate()
+		key.sort()
+		var ks := str(key)
+		if seen.has(ks):
+			var j: int = seen[ks]
+			dead[i] = true
+			if _wound_against(items[j][0], c):
+				dead[j] = true
+			continue
+		seen[ks] = i
+	var f := PackedInt32Array()
+	var fm := PackedInt32Array()
+	var fa := PackedColorArray()
+	var fu := PackedFloat32Array()
+	var ng := PackedInt32Array()
+	var ngc := PackedInt32Array()
+	var ngm := PackedInt32Array()
+	var old_fa: PackedColorArray = o["fa"] if has_fa else PackedColorArray()
+	var old_uv: PackedFloat32Array = o["fuv"] if has_uv else PackedFloat32Array()
+	var quad_at := {}
+	var gon_at := {}
+	for i in items.size():
+		if dead.has(i):
+			continue
+		var c: PackedInt32Array = items[i][0]
+		if c.size() == 4:
+			quad_at[i] = fm.size()
+			f.append_array(c)
+			fm.append(int(items[i][1]))
+			var oq: int = items[i][2]
+			var src: int = items[i][3]
+			if has_fa:
+				fa.append(old_fa[oq] if oq >= 0 else (old_fa[src] if src >= 0 and src < nq else Color.WHITE))
+			if has_uv:
+				fu.append_array(old_uv.slice(oq * 8, oq * 8 + 8) if oq >= 0 else PackedFloat32Array([0, 0, 1, 0, 1, 1, 0, 1]))
+		else:
+			gon_at[i] = ngc.size()
+			ng.append_array(c)
+			ngc.append(c.size())
+			ngm.append(int(items[i][1]))
+	o["f"] = f
+	o["fm"] = fm
+	if has_fa:
+		o["fa"] = fa
+	if has_uv:
+		o["fuv"] = fu
+	if ngc.is_empty():
+		o.erase("ng")
+		o.erase("ngc")
+		o.erase("ngm")
+	else:
+		o["ng"] = ng
+		o["ngc"] = ngc
+		o["ngm"] = ngm
+	var nq2 := fm.size()
+	var map := PackedInt32Array()
+	var made := PackedInt32Array()
+	for i in items.size():
+		var to := -1
+		if quad_at.has(i):
+			to = quad_at[i]
+		elif gon_at.has(i):
+			to = nq2 + int(gon_at[i])
+		if i < all.size():
+			map.append(to)
+		else:
+			made.append(to)
+	drop_dead_edges(o)
+	return {"map": map, "added": made}
+
+
+static func _wound_against(a: PackedInt32Array, b: PackedInt32Array) -> bool:
+	if a.size() < 2 or b.size() < 2:
+		return false
+	var i := b.find(a[0])
+	if i < 0:
+		return false
+	return b[(i + b.size() - 1) % b.size()] == a[1]
+
+
+## Every face tidied (set_faces with no change: repeated corners, slivers and doubles out) - after points were merged.
+static func tidy_faces(o: Dictionary) -> PackedInt32Array:
+	return set_faces(o, {})["map"]
+
+
+## The faces either side of each edge in `edges` merged into one (Blender's dissolve edges): each group of faces joined
+## across those edges becomes one face round its outline (4 corners: a quad, else an n-gon); a group whose outline
+## isn't one loop (a hole in it) is left as it was. `strip`: points taken out of every face they're a corner of (a
+## dissolved vertex on an outline). Points no face uses go. `o` changed in place; how many groups merged (0: nothing).
+static func merge_across(o: Dictionary, edges: Array, strip := {}) -> int:
+	var all := ECO.rings(o)
+	var ef: Dictionary = ECO.adj(o)["edge_faces"]
+	var parent := {}
+	var find := func(x: int) -> int:
+		while parent[x] != x:
+			x = parent[x]
+		return x
+	for k: Vector2i in edges:
+		if not ef.has(k):
+			continue
+		var fs: PackedInt32Array = ef[k]
+		if fs.size() != 2:
+			continue
+		for fi in fs:
+			if not parent.has(fi):
+				parent[fi] = fi
+		var ra: int = find.call(fs[0])
+		var rb: int = find.call(fs[1])
+		if ra != rb:
+			parent[ra] = rb
+	var groups := {}
+	for fi: int in parent:
+		var r: int = find.call(fi)
+		if not groups.has(r):
+			groups[r] = []
+		(groups[r] as Array).append(fi)
+	var change := {}
+	var n := 0
+	for r in groups:
+		var gf: Array = groups[r]
+		var out := _outline(all, gf)
+		if out.is_empty():
+			continue
+		change[gf[0]] = out
+		for i in range(1, gf.size()):
+			change[gf[i]] = PackedInt32Array()
+		n += 1
+	if not strip.is_empty():
+		for fi in all.size():
+			var c: PackedInt32Array = change.get(fi, all[fi])
+			if c.is_empty():
+				continue
+			var r := PackedInt32Array()
+			for q in c:
+				if not strip.has(q):
+					r.append(q)
+			if r.size() != c.size() and r.size() >= 3:
+				change[fi] = r
+	if change.is_empty():
+		return 0
+	set_faces(o, change)
+	compact(o)
+	return maxi(n, 1)
+
+
+## The one loop round faces `gf` (their sides used once, run as the faces run them) - empty when it isn't one loop.
+static func _outline(all: Array, gf: Array) -> PackedInt32Array:
+	var dir := {}
+	for fi: int in gf:
+		var c: PackedInt32Array = all[fi]
+		for s in c.size():
+			dir[Vector2i(c[s], c[(s + 1) % c.size()])] = true
+	var nxt := {}
+	for d: Vector2i in dir:
+		if dir.has(Vector2i(d.y, d.x)):
+			continue
+		if nxt.has(d.x):
+			return PackedInt32Array()   # (a point the outline passes twice)
+		nxt[d.x] = d.y
+	if nxt.is_empty():
+		return PackedInt32Array()
+	var start: int = nxt.keys()[0]
+	var loop := PackedInt32Array([start])
+	var cur: int = nxt[start]
+	while cur != start:
+		if loop.size() > nxt.size() or not nxt.has(cur):
+			return PackedInt32Array()
+		loop.append(cur)
+		cur = nxt[cur]
+	if loop.size() != nxt.size():
+		return PackedInt32Array()   # (more than one loop: a hole)
+	return loop
+
+
+## Every face (quad or n-gon) with a side in `pts` ({edge key: PackedInt32Array - its points end to end, either way})
+## given those points as corners along that side (a quad so split becomes an n-gon).
+static func split_sides(o: Dictionary, pts: Dictionary) -> void:
+	if pts.is_empty():
+		return
+	var all := ECO.rings(o)
+	var change := {}
+	for fi in all.size():
+		var c: PackedInt32Array = all[fi]
+		var r := PackedInt32Array()
+		var grew := false
+		for i in c.size():
+			var a := c[i]
+			var b := c[(i + 1) % c.size()]
+			r.append(a)
+			var k := ECO.ekey(a, b)
+			if pts.has(k):
+				var l: PackedInt32Array = (pts[k] as PackedInt32Array).duplicate()
+				if l[0] != a:
+					l.reverse()
+				for j in range(1, l.size() - 1):
+					r.append(l[j])
+					grew = true
+		if grew:
+			change[fi] = r
+	if not change.is_empty():
+		set_faces(o, change)
+
+
+## Edge a-b split at share `t` from a (keeping its shape: ECC.split): the new point's index; the edge's record split in
+## two. The faces on it aren't changed (split_sides does that).
+static func split_edge_mid(o: Dictionary, a: int, b: int, t := 0.5) -> int:
+	var p: PackedVector3Array = o["p"]
+	var sp := ECC.split(ECO.edge(o, a, b), p[a], p[b], t)
+	var m := ECO.add_point(o, sp["point"])
+	(o["e"] as Dictionary).erase(ECO.ekey(a, b))
+	var e1: Dictionary = sp["first"]
+	var e2: Dictionary = sp["second"]
+	ECO.set_edge(o, a, m, int(e1["k"]), e1["c"], int(e1["s"]))
+	ECO.set_edge(o, m, b, int(e2["k"]), e2["c"], int(e2["s"]))
+	return m
+
+
+## Of `cands` ({point: true}), each point left between just two edges inside the surface (both on two faces) taken out
+## of its faces - a point in the middle of a side after a merge (what Blender's dissolve does). The faces left with
+## fewer than 3 corners go. How many were taken out.
+static func strip_two_valent(o: Dictionary, cands: Dictionary) -> int:
+	var ad := ECO.adj(o)
+	var pe: Array = ad["point_edges"]
+	var ef: Dictionary = ad["edge_faces"]
+	var strip := {}
+	for q: int in cands:
+		if q < 0 or q >= pe.size():
+			continue
+		var nb: PackedInt32Array = pe[q]
+		if nb.size() != 2:
+			continue
+		var inner := true
+		for x in nb:
+			inner = inner and (ef.get(ECO.ekey(q, x), PackedInt32Array()) as PackedInt32Array).size() == 2
+		if inner:
+			strip[q] = true
+	if strip.is_empty():
+		return 0
+	var all := ECO.rings(o)
+	var change := {}
+	for fi in all.size():
+		var c: PackedInt32Array = all[fi]
+		var r := PackedInt32Array()
+		for q in c:
+			if not strip.has(q):
+				r.append(q)
+		if r.size() != c.size():
+			change[fi] = r
+	set_faces(o, change)
+	compact(o)
+	return strip.size()

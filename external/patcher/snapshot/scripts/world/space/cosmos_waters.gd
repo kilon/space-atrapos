@@ -296,9 +296,10 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	_stop[0] = true
+	# (let go, not waited for - each writes only into what it captured: the holder, the world's water; stopped above)
 	if _ford_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_ford_task)
+		Jobs.adopt(_ford_task)
 		_ford_task = -1
 	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Jobs.adopt(_task)
 		_task = -1

@@ -1,7 +1,9 @@
 extends RefCounted
 ## Dissolve edge loop (Alt+X): the edge loop through the picked edge taken out - its points removed, each pair of quads
 ## either side of a loop edge made one quad (the two edges through a removed point joined into one, curved through
-## where the point was). A pole on the loop (a point with other faces round it) is refused: an n-gon would be left.
+## where the point was). Where that can't be done (a pole on the loop, a triangle or an n-gon beside it) - since
+## 2026-12-18, n-gons allowed in every edit - the faces either side of the loop's edges are merged instead (U.merge_across:
+## n-gons where they must be), the loop's points left mid-side taken out.
 ##   run(o, sel, {edge: Vector2i (else the first selected)}) -> {o, sel, error}
 
 const U := preload("res://scripts/editor/ecurve/ops/op_util.gd")
@@ -9,6 +11,39 @@ const ECO := U.ECO
 
 
 static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
+	var r := _quads(o, sel, args)
+	if str(r["error"]) == "" or str(r["error"]).begins_with("Dissolve loop: pick"):
+		return r
+	var e: Variant = args.get("edge")
+	if not e is Vector2i:
+		e = U.edges_of(o, sel)[0]
+	return ngon_way(o, sel, U.edge_loop(o, e.x, e.y), r)
+
+
+## The loop's edges merged across (n-gons allowed): the faster quad way's refusal `quad_r` given back if even this fails.
+static func ngon_way(o: Dictionary, sel: Dictionary, lp: Dictionary, quad_r: Dictionary) -> Dictionary:
+	var pts: PackedInt32Array = lp["pts"]
+	var closed: bool = lp["closed"]
+	var edges: Array = []
+	for i in (pts.size() if closed else pts.size() - 1):
+		edges.append(ECO.ekey(pts[i], pts[(i + 1) % pts.size()]))
+	var w := ECO.copy(o)
+	var pp: PackedVector3Array = o["p"]
+	var at: Array = []
+	for q in pts:
+		at.append(pp[q])
+	if U.merge_across(w, edges) == 0:
+		return quad_r
+	var cand := {}
+	var wp: PackedVector3Array = w["p"]
+	for i in wp.size():
+		if at.has(wp[i]):
+			cand[i] = true
+	U.strip_two_valent(w, cand)
+	return U.checked(w, U.sel_empty(), o, sel, "Dissolve loop")
+
+
+static func _quads(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 	var e: Variant = args.get("edge")
 	if not e is Vector2i:
 		var es := U.edges_of(o, sel)

@@ -63,7 +63,7 @@ func setup(empire: String, seed: int) -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Jobs.adopt(_task)   # (let go, not waited for: build() is static, it appends only to its captured `out`)
 		_task = -1
 
 

@@ -93,7 +93,7 @@ write new memories there** (external/claude/README.md: linking it so it loads by
   external/reports/ecurve_quads/design.md; the core in scripts/world/ecurve/ (ec_object / ec_curve / ec_model / ec_io - the
   data; ec_mesher - each quad a Coons patch at the object's one subdivision level; ec_bool - layer booleans; ec_cache;
   ec_build - the game's entry; ec_kit - the construction kit the looks use; ec_materials - per-face materials, stacks of
-  generator layers in shaders/world/ecurve/). An ECurve face is always a quad; no conversion to ECurves; layers are
+  generator layers in shaders/world/ecurve/). Quads first: what's converted / made by code is all quads, but since 2026-12-18 editing never forces quads (the user: "N-gons is fine, is allowed it for all edit modes") - every Edit-mode tool takes its quad way when it can, else makes triangles / n-gons (ng fields) rather than refusing; layers are
   collections, objects neutral / positive / negative (memory: ecurve-quad-golden-rule).
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc
   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.

@@ -58,7 +58,7 @@ MEASURE_PAT = re.compile(r"fps_tour\.gd|--live=6073|--measure")
 HOLD = os.path.join(DIR, "hold")   # present: every Godot of mine held stopped (the user's pause - `pause` / `resume`)
 
 GAME_PAT = re.compile(r"reaper SteamLaunch|gamescope|proton waitforexitandrun|\.exe\b", re.I)
-GAME_SKIP = re.compile(r"steamwebhelper|services\.exe|winedevice|explorer\.exe|rundll32|plugplay|svchost|tabtip|conhost", re.I)
+GAME_SKIP = re.compile(r"steamwebhelper|services\.exe|winedevice|explorer\.exe|rundll32|plugplay|svchost|tabtip|conhost|update\.exe|updater|edgeupdate|setup\.exe|installer|crashhandler|winemenubuilder|start\.exe|wineboot", re.I)   # (Wine's background services, updaters and installers: not a game)
 
 
 def _procs():
@@ -83,10 +83,21 @@ def mine(cmd: str) -> bool:
     return ("--bot" in cmd or "--headless" in cmd or " -s " in cmd or "--export" in cmd) and " -e " not in cmd and "--editor" not in cmd
 
 
+def _draws(pid: int) -> bool:
+    """Whether a process has a graphics library loaded (Vulkan, GL, the NVIDIA driver, D3D / DXVK) - a game's window."""
+    try:
+        with open(f"/proc/{pid}/maps", "r", errors="replace") as f:
+            return re.search(r"libnvidia-glcore|libvulkan|libGLX|libEGL|winevulkan|d3d9|d3d11|d3d12|dxvk|vkd3d|wined3d", f.read()) is not None
+    except OSError:
+        return True   # (can't tell: counted, the safe way)
+
+
 def gaming(procs) -> str:
     """Why the user's gaming now ("" if not)."""
     for pid, cmd in procs:
         if GAME_PAT.search(cmd) and not GAME_SKIP.search(cmd):
+            if ".exe" in cmd.lower() and not _draws(pid):
+                continue   # (a Wine program that draws nothing - a service, an updater: Bonjour, EdgeUpdate - not a game)
             return cmd[:120]
     try:
         mypids = {p for p, c in procs if mine(c)}

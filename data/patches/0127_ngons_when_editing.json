@@ -1,0 +1,1042 @@
+{
+ "id": "0127",
+ "title": "N-gons when you edit, and leaving never waits",
+ "date": "2026-12-19",
+ "summary": "Editing ECurve objects no longer forces quads: every Edit-mode tool still makes quads whenever it can, but where it can't it now makes a triangle or an n-gon instead of refusing - Merge turns a face that loses a corner into a triangle, Dissolve merges the faces round what you pick (a lone vertex too), Dissolve loop goes through poles, Bevel chamfers beside triangles, Bridge joins loops of different counts, Grid fill closes odd holes, and Extrude, Inset, Subdivide and Flip take triangles and n-gons; what the game converts to ECurves stays all quads. Revert in Morpheas now puts the code's own parts back where they were (moved, turned, scaled or hidden), as one undo step. Leaving a world, the sea, a station's hangar or a city no longer waits on the work still running in the background - it's let go and collected later, so a teardown can't freeze. And every unedited creature has its generated motions again (the drakaina's slither among them), lost since the plain builds of patch 0122.",
+ "steps": [
+  {
+   "title": "Revert puts the code's own parts back",
+   "text": "Each part the code builds keeps where it was built (and whether shown); Revert puts every moved, turned, scaled or hidden one back, one undo step (with the ECurve objects' revert as before). An asset opened before the change: built again from its code. Test: test_morpheas.test_revert_puts_code_parts_back. Hot-reloaded.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "REVERT PUTS THE CODE'S OWN PARTS BACK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "morpheas_ecm.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "morpheas_model.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "test_morpheas.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "ECurve editing: n-gons allowed, quads first",
+   "text": "Asked: \"lift the restriction for quads, both for e-curves and edit mesh ... when I'm editing an e-curve, don't force any tool to make quads ... N-gons is fine, is allowed it for all edit modes ... your conversion from a procedural object to e-curves object and that creates quads, that actually works really well. I don't want that to change.\"",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "ECURVE EDITING: N-GONS ALLOWED, QUADS FIRST",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "editor.md",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "ec_actions.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "test_ec_ops.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Leaving a place never waits on its background work",
+   "text": "Asked (the next-publish list, 2026-12-17): the old blocking waits at exit - a hang in test_pirates' teardown cost 1 h 22 min of the 0114 publish - converted to the let-go pattern.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "LEAVING A PLACE NEVER WAITS ON ITS BACKGROUND WORK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cosmos_hangar.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "custom_assets.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "Creatures' generated motions back",
+   "text": "Found by the publish's test suite (test_more_clips): since patch 0122 (plain builds - no ECurve cages unless edited) an unedited creature's rig came back empty, so its generated motions (the drakaina's slither, every animal's default clips in the Animation editor) were missing.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "CREATURES' GENERATED MOTIONS BACK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "creature_rig.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "creature_mesh.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -93,7 +93,7 @@ ## Code layout\n   external/reports/ecurve_quads/design.md; the core in scripts/world/ecurve/ (ec_object / ec_curve / ec_model / ec_io - the\n   data; ec_mesher - each quad a Coons patch at the object's one subdivision level; ec_bool - layer booleans; ec_cache;\n   ec_build - the game's entry; ec_kit - the construction kit the looks use; ec_materials - per-face materials, stacks of\n-  generator layers in shaders/world/ecurve/). An ECurve face is always a quad; no conversion to ECurves; layers are\n+  generator layers in shaders/world/ecurve/). Quads first: what's converted / made by code is all quads, but since 2026-12-18 editing never forces quads (the user: \"N-gons is fine, is allowed it for all edit modes\") - every Edit-mode tool takes its quad way when it can, else makes triangles / n-gons (ng fields) rather than refusing; layers are\n   collections, objects neutral / positive / negative (memory: ecurve-quad-golden-rule).\n - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc\n   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.",
+      "added": 1,
+      "removed": 1,
+      "title": "## Code layout",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "data/docs/editor.md",
+    "kind": "modified",
+    "explanation": "Changed: ECurve editing: n-gons allowed, quads first.",
+    "hunks": [
+     {
+      "diff": "@@ -195,7 +195,7 @@ ## mesh | Modelling: ECurves | keywords: ECurves, Modelling,\n ## mesh | Modelling: ECurves | keywords: ECurves, Modelling, Object, Edit, Object Mode, Edit Mode, Vertex select, Edge select, Face select, Auto select, New model, Import from disk, ECurve object, Primitives, F6\n Modelling is Morpheas's own (**F6** takes you to it), not a separate screen: its panels are the toolbar's modes and tools, the **Tools** panel's **Object**, **Layers** and **Materials** tabs and the viewport. A model is made of **ECurve objects**, never called solids or meshes in the editor. **Every asset of the game but the terrain is one**, which is why a ship's hull, a crate and a character's armour can all be picked, cut and reshaped by the same tools, and why nothing has to be converted first: a look made by code gives its ECurve objects directly (see [The look scripts](doc:morpheas-looks)).\n \n-An ECurve object is made of **faces**, **edges** and **vertices**, and **every face is a quad**. You reshape the cage - drag a vertex or an edge - and the faces beside it follow, because each face is a smooth patch stretched across its four edges. The one tool allowed to make anything but a quad is the knife (see [The knife](doc:mesh-knife)); everything else keeps every face four-sided and says so when it cannot.\n+An ECurve object is made of **faces**, **edges** and **vertices**, and its faces are **quads first**. You reshape the cage - drag a vertex or an edge - and the faces beside it follow, because each face is a smooth patch stretched across its edges. What the game converts to ECurve objects comes out all quads. When you edit, though, nothing forces quads: every tool takes its quad way when it can, and where that can't be done it makes a triangle or an **n-gon** (five corners or more) instead of refusing. Whether to turn those into quads later, or leave them, is up to you.\n \n **New model** (**Ctrl+N**) starts an empty one, **Import from disk** (**Ctrl+O**) opens a `.glb`, `.gltf` or `.obj` from anywhere on your computer, and **Save as** (**Ctrl+Shift+S**) puts it into the game or your mod. Opening a model that is not made of ECurve objects yet - an imported file, a character's body - makes it one in the background, a bar showing how far it has got: a body made of separate pieces is split into objects by material and bone (\"Forearm L Armor\"; a character's biggest piece keeps the name **Body**, the one the game looks for), and each object's edges are laid along where its faces meet at 45 degrees or more. The conversion is exact: the surface stays what it was and its materials, normals, UVs and colours are kept.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## mesh | Modelling: ECurves | keywords: ECurves, Modelling,",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -208,7 +208,7 @@ ## mesh-model | The ECurve object | keywords: ECurve object,\n \n The surface is made by the **mesher**. Each face is a **Coons patch** over its four edge curves, divided into an n by n grid with `n = 2^level`, so level 0 is one square a face and level 4 a grid of sixteen by sixteen. A border row of the grid is the edges' own samples, taken by arc length and shared by both faces of an edge, so the mesh is watertight - no cracks. On a **smooth** object the cross-boundary tangents at each smooth edge are averaged from the two faces, so the surface is tangent-continuous across smooth edges while sharp ones keep their crease. The level is one number for the whole object, kept in the file and shown in Layers as L0 to L4; it is a detail setting, not an edit, and moving a vertex never changes it.\n \n-**The knife's triangles and n-gons** are the single exception. A face of three or five or more corners is kept in `ng` fields beside the quads and the mesher splits each into quads round its middle, so nothing downstream ever sees a non-quad; every other tool works on the quads alone and refuses to break an n-gon.\n+**Triangles and n-gons.** A face of three, or five and more, corners is kept in `ng` fields beside the quads, and the mesher splits each into quads round its middle, so the subdivided surface downstream is still all quads. The face tools (extrude, inset, subdivide, flip, dissolve, delete, separate) take them like any other face; the ring tools (loop cut, select ring, collapse ring) stop at them, since a ring only runs across quads.\n \n ::source res://scripts/world/ecurve/ec_object.gd all_faces | A face's index counts the quads first, then the knife's n-gons.\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## mesh-model | The ECurve object | keywords: ECurve object,",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -248,7 +248,7 @@ ## mesh-edit | Edit mode: vertices, edges and faces | keywor\n ## mesh-edit | Edit mode: vertices, edges and faces | keywords: Edit mode, Vertex, Edge, Face, Auto select, select all, select none, box select, Material island, Invert selection, Snap enable, Proportional editing\n **Tab** puts the picked objects in **Edit mode**. The toolbar's **Vertex**, **Edge**, **Face** buttons (**1**, **2**, **3**) choose what a click picks; **Auto select** (**4**) picks a vertex under the mouse, a second click on it its edge, then a face, then the object. A **click** picks one, **Shift+click** adds (or takes one off again), **A** picks everything, **Alt+A** nothing, and **L** picks every face joined to the selected ones that wears the same material (the **Material island**). A **drag** that starts on the model in Edit mode, or a **Shift-drag** anywhere, draws a **box** and picks what it covers. Transforms in Edit mode go about the middle of the selected vertices, edges or faces.\n \n-There is no adding or removing of single vertices: every face stays a quad, so the way to make a shape finer is to cut a loop or subdivide, and the way to make it coarser is to dissolve or collapse one.\n+To make a shape finer, cut a loop, subdivide, or use the knife; to make it coarser, dissolve or collapse. A single vertex can be dissolved too: its faces become one.\n \n **Moves.** **G**, **R** and **S** move, turn and scale the selection with the mouse (**X / Y / Z** lock an axis, **Enter** or a click keeps it, **Esc** or a right-click cancels); the **Gizmo** (**Ctrl+G**) offers the same with handles. **Snap enable** (**Shift+Tab**): on, a moved object or vertex snaps to the other objects' vertices. A press on what is selected followed by a drag moves it in one of two ways, a button each (see [Smart axis and perspective moves](doc:mesh-move)).\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## mesh-edit | Edit mode: vertices, edges and faces | keywor",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -267,15 +267,15 @@ ## mesh-move | Smart axis and perspective moves | keywords: \n Either way it is a move like **G**: proportional editing, symmetry and undo all apply; let go to keep it, right-click to cancel.\n \n ## mesh-tools | The modelling tools | keywords: Extrude, Inset, Loop cut, Bevel, Subdivide, Bridge, Grid fill, Merge, Dissolve, Collapse ring, Separate, Delete, edge shape, Sharp edge, Seam, vertex state, Smooth, Freestyle, select loop, select ring\n-Each tool is one **operation** on an object (a small script in `scripts/editor/ecurve/ops/` with one `run`), one undo step, and one rule: the result is all quads or the tool refuses and says why. A tool is lit on the toolbar only when it can run, and the **drag** tools take a mouse drag with the numbers shown on screen; the keys **=** and **-** (also **Numpad +** and **-**), or the wheel, change the count while the drag runs.\n+Each tool is one **operation** on an object (a small script in `scripts/editor/ecurve/ops/` with one `run`), one undo step, and one rule: quads whenever the tool can make them. Where it can't, it makes triangles or n-gons rather than refusing, and it refuses only what can't be done at all (and says why). A tool is lit on the toolbar only when it can run, and the **drag** tools take a mouse drag with the numbers shown on screen; the keys **=** and **-** (also **Numpad +** and **-**), or the wheel, change the count while the drag runs.\n \n - **Extrude** (**E**; or a double-click on already selected faces, then drag): the selected faces pushed out by a distance, region by region (faces joined by edges move together; each rim edge gets a side quad of the material of the face it rose from). It refuses to leave a positive or negative object open.\n-- **Inset** (**I**): a ring of quads round the selected faces, the rim pulled in by the width you drag; its edge shapes are copied on to the inner ring.\n+- **Inset** (**I**): a ring of quads round the selected faces, the rim pulled in by the width you drag; its edge shapes are copied on to the inner ring. Triangles and n-gons are inset (and extruded) too, keeping their corner count.\n - **Loop cut** (**Ctrl+R**): the ring of quads across the picked edge cut evenly - hover an edge, drag where, change how many cuts with the wheel. The cut edges keep their shape.\n - **Bevel** (**Ctrl+B**) on picked edges: a chamfer strip - two loop cuts run parallel to the edge, the width either side - with **1** segment a flat chamfer, **2** or more a round one. An edge on an open rim is refused.\n-- **Subdivide** (**Ctrl+Shift+D**): each selected face cut in four by two loop cuts through its two rings. A lone face cannot be split without making its neighbours n-gons, so the cuts run on through the rings.\n-- **Bridge** (**Ctrl+E**): quads between two open edge loops with the same number of points (otherwise \"Loop cut to match\"). **Grid fill** (**Shift+F**): a hole's rim, one closed loop of an even number of points, filled with a grid of quads; an odd count is refused.\n-- **Merge** (**M**): the selected vertices made one at their middle, refused when a face would lose a corner. **Merge by distance** (**Alt+M**) merges those closer than a distance. **Dissolve** takes out what is picked and joins the quads round it; **Dissolve loop** (**Alt+X**) removes the edge loop through the picked edge (a pole on the loop is refused); **Collapse ring** (**Alt+C**) removes the ring of quads across the edge.\n+- **Subdivide** (**Ctrl+Shift+D**): each selected face cut in four by two loop cuts through its two rings. A lone face cannot be split without making its neighbours n-gons, so the cuts run on through the rings. A triangle or an n-gon is cut into quads round its middle instead, and the faces beside it gain a corner each.\n+- **Bridge** (**Ctrl+E**): quads between two open edge loops. When the loops have different numbers of points, one band of quads with a triangle wherever the longer loop has a point more, spread along their lengths. **Grid fill** (**Shift+F**): a hole's rim, one closed loop, filled with a grid of quads when it has an even number of points (4 or more), else with one face round it (a triangle or an n-gon).\n+- **Merge** (**M**): the selected vertices made one at their middle. A face that loses a corner becomes a triangle; one left with two corners, or squashed flat, goes. **Merge by distance** (**Alt+M**) merges those closer than a distance. **Dissolve** takes out what is picked and joins the faces round it: through whole edge loops when that keeps quads, otherwise the faces round it merged into one, a quad if it comes out four-sided, else an n-gon (a lone vertex too). **Dissolve loop** (**Alt+X**) removes the edge loop through the picked edge; a pole, triangle or n-gon on it makes the faces either side merge into n-gons. **Collapse ring** (**Alt+C**) removes the ring of quads across the edge. **Bevel** beside a triangle or n-gon makes a flat chamfer strip there, with a small cap at an end where more faces meet.\n - **Select loop** and **Select ring** pick the whole edge loop or ring through the picked edges.\n \n ::source res://scripts/editor/ecurve/ops/subdivide.gd run | Subdivide: two loop cuts per face, so every neighbour stays a quad.",
+      "added": 5,
+      "removed": 5,
+      "title": "## mesh-move | Smart axis and perspective moves | keywords:",
+      "note": "+5 -5 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 8
+   },
+   {
+    "path": "scripts/editor/ecurve/ec_actions.gd",
+    "kind": "modified",
+    "explanation": "Changed: ECurve editing: n-gons allowed, quads first.",
+    "hunks": [
+     {
+      "diff": "@@ -77,24 +77,24 @@ static func entries\n \t\t# --- Edit mode: extrude and cut\n \t\t_e(\"ec_extrude\", \"Extrude\", \"m_extrude\", \"ec_extrude\", \"begin_op_drag\", [\"extrude\"], \"faces\", [\"toolbar\"], \"edit\",\n \t\t\t\"The selected faces pulled out (drag the depth; a click or Enter keeps it). Also: double-click on selected faces.\"),\n-\t\t_e(\"ec_inset\", \"Inset\", \"m_inset\", \"ec_inset\", \"begin_op_drag\", [\"inset\"], \"faces\", [\"toolbar\"], \"edit\", \"A ring of quads round the selected faces (drag the width).\"),\n+\t\t_e(\"ec_inset\", \"Inset\", \"m_inset\", \"ec_inset\", \"begin_op_drag\", [\"inset\"], \"faces\", [\"toolbar\"], \"edit\", \"A ring of quads round the selected faces - triangles and n-gons too (drag the width).\"),\n \t\t_e(\"ec_loop_cut\", \"Loop cut\", \"m_loop_cut\", \"ec_loop_cut\", \"begin_op_drag\", [\"loop_cut\"], \"edit\", [\"toolbar\", \"edge_menu\"], \"edit\",\n \t\t\t\"The ring of quads across the picked edge cut (drag where; the wheel or + / -: how many cuts).\"),\n \t\t_e(\"ec_knife\", \"Knife\", \"m_knife\", \"ec_knife\", \"begin_knife\", [false], \"knife\", [\"toolbar\", \"edge_menu\"], \"edit\",\n-\t\t\t\"Cuts across the surface: click points along it (snapped onto vertices, edges, a face's middle - Ctrl: free), Enter or Space cuts,\\nBackspace takes a point back, right-click or Esc stops. Shift+K: right through (the back too). Every face it crosses made\\ninto quads - the cut carried on round a ring where it must (no 5-sided face, no loose point on an edge). Any select mode.\"),\n+\t\t\t\"Cuts across the surface: click points along it (snapped onto vertices, edges, a face's middle - Ctrl: free), Enter or Space cuts,\\nBackspace takes a point back, right-click or Esc stops. Shift+K: right through (the back too). The faces it crosses split\\nas drawn - triangles and n-gons where the cut makes them. Any select mode.\"),\n \t\t_e(\"ec_knife_through\", \"Knife through\", \"m_knife\", \"ec_knife_through\", \"begin_knife\", [true], \"knife\", [], \"edit\",\n \t\t\t\"The knife cutting right through: the faces behind cut along the same line too.\"),\n \t\t_e(\"ec_bevel\", \"Bevel\", \"m_fillet\", \"ec_bevel\", \"begin_op_drag\", [\"bevel\"], \"edges\", [\"toolbar\", \"edge_menu\"], \"edit\",\n \t\t\t\"A chamfer strip along the picked edges (drag the width; the wheel or + / -: 1 flat, 2+ round).\"),\n-\t\t_e(\"ec_subdivide\", \"Subdivide\", \"m_subdivide\", \"ec_subdivide\", \"run_op\", [\"subdivide\", {}], \"faces\", [\"toolbar\"], \"edit\", \"The selected faces cut in four (the cuts run on through their rings).\"),\n-\t\t_e(\"ec_bridge\", \"Bridge\", \"m_cv_bridge\", \"ec_bridge\", \"run_op\", [\"bridge\", {}], \"edges\", [\"toolbar\"], \"edit\", \"Quads between two open edge loops of the same count.\"),\n-\t\t_e(\"ec_grid_fill\", \"Grid fill\", \"m_cv_fill\", \"ec_grid_fill\", \"run_op\", [\"grid_fill\", {}], \"edges\", [\"toolbar\"], \"edit\", \"A hole's rim (an even count of points) filled with a grid of quads.\"),\n+\t\t_e(\"ec_subdivide\", \"Subdivide\", \"m_subdivide\", \"ec_subdivide\", \"run_op\", [\"subdivide\", {}], \"faces\", [\"toolbar\"], \"edit\", \"The selected faces cut in four (the cuts run on through their rings); a triangle or n-gon into quads round its middle.\"),\n+\t\t_e(\"ec_bridge\", \"Bridge\", \"m_cv_bridge\", \"ec_bridge\", \"run_op\", [\"bridge\", {}], \"edges\", [\"toolbar\"], \"edit\", \"Faces between two open edge loops: quads, and triangles where one loop has more points.\"),\n+\t\t_e(\"ec_grid_fill\", \"Grid fill\", \"m_cv_fill\", \"ec_grid_fill\", \"run_op\", [\"grid_fill\", {}], \"edges\", [\"toolbar\"], \"edit\", \"A hole's rim filled: a grid of quads (an even count of points), else one face round it.\"),\n \t\t# --- Edit mode: merge and delete\n-\t\t_e(\"ec_weld\", \"Merge\", \"m_merge\", \"ec_weld\", \"run_op\", [\"weld\", {}], \"points\", [\"toolbar\"], \"edit\", \"The selected vertices made one, at their middle (never two corners of one face).\"),\n-\t\t_e(\"ec_dissolve\", \"Dissolve\", \"m_dissolve\", \"\", \"run_op\", [\"dissolve\", {}], \"points_any\", [\"edge_menu\"], \"edit\", \"What's picked taken out, the quads round it joined: vertices in a row or edges - their loops; faces side by side - merged (the loops between them).\"),\n+\t\t_e(\"ec_weld\", \"Merge\", \"m_merge\", \"ec_weld\", \"run_op\", [\"weld\", {}], \"points\", [\"toolbar\"], \"edit\", \"The selected vertices made one, at their middle (a face losing a corner becomes a triangle).\"),\n+\t\t_e(\"ec_dissolve\", \"Dissolve\", \"m_dissolve\", \"\", \"run_op\", [\"dissolve\", {}], \"points_any\", [\"edge_menu\"], \"edit\", \"What's picked taken out, the faces round it joined: whole loops where that keeps quads, else the faces merged into one\\n(an n-gon). Vertices, edges, or faces side by side.\"),\n \t\t_e(\"ec_select_loop\", \"Select loop\", \"m_sel_loop\", \"\", \"select_loop_ring\", [false], \"edges\", [\"edge_menu\"], \"edit\", \"The selected edges' whole edge loops selected (along them, through the vertices).\"),\n \t\t_e(\"ec_select_ring\", \"Select ring\", \"m_sel_ring\", \"\", \"select_loop_ring\", [true], \"edges\", [\"edge_menu\"], \"edit\", \"The selected edges' edge rings selected (across the quads: each one's opposite side).\"),\n-\t\t_e(\"ec_dissolve_loop\", \"Dissolve loop\", \"m_dissolve\", \"ec_dissolve_loop\", \"run_op\", [\"dissolve_loop\", {}], \"edges\", [\"toolbar\", \"edge_menu\"], \"edit\", \"The edge loop through the picked edge taken out; the quads either side joined.\"),\n+\t\t_e(\"ec_dissolve_loop\", \"Dissolve loop\", \"m_dissolve\", \"ec_dissolve_loop\", \"run_op\", [\"dissolve_loop\", {}], \"edges\", [\"toolbar\", \"edge_menu\"], \"edit\", \"The edge loop through the picked edge taken out; the faces either side joined (quads, or n-gons where they must be).\"),\n \t\t_e(\"ec_collapse_ring\", \"Collapse ring\", \"m_sel_ring\", \"ec_collapse_ring\", \"run_op\", [\"collapse_ring\", {}], \"edges\", [\"toolbar\", \"edge_menu\"], \"edit\", \"The ring of quads across the picked edge taken out.\"),\n \t\t_e(\"ec_separate\", \"Separate\", \"separate\", \"ec_separate\", \"separate_selection\", [], \"faces\", [\"toolbar\"], \"edit\", \"The selected faces (or the faces all round the picked vertices / edges) taken out into an object of their own, in the same place.\"),\n \t\t_e(\"ec_delete\", \"Delete\", \"delete\", \"ec_delete\", \"delete_selection\", [], \"any\", [\"toolbar\"], \"\", \"Edit mode: the selected faces (or those on the selected edges / vertices) removed. Object mode: the objects.\"),",
+      "added": 8,
+      "removed": 8,
+      "title": "static func entries",
+      "note": "+8 -8 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 8
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/bevel.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -3,6 +3,9 @@ ## `width` metres either side \n ## `width` metres either side (through the rings of its two faces, so every face stays a quad and the corners get\n ## their quad patches by themselves), then the edge's points moved in: `segments` 1 a flat chamfer, 2 or more a\n ## round one (the edge's points on the quarter-round, the strip's edges arcs - the object's level makes the steps).\n+## An edge beside a triangle or an n-gon (since 2026-12-18 - n-gons allowed in every edit) is chamfered where it is\n+## instead (_bevel_any: a strip of one quad along it, its ends' faces given the new points - n-gons where they must\n+## be, a small cap at an end met by more faces); flat (segments ignored there).\n ## Refused: an open-rim edge (one face). An edge an earlier one in the same call already cut is skipped (said so).\n ##   run(o, sel, {width: float, segments: int}) -> {o, sel, error, skipped}\n ",
+      "added": 3,
+      "removed": 0,
+      "title": "## `width` metres either side",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -22,9 +25,6 @@ static func run\n \tfor k: Vector2i in edges:\n \t\tif (ef0[k] as PackedInt32Array).size() != 2:\n \t\t\treturn U.fail(o, sel, \"Bevel: refused - edge %d-%d is on an open rim (bevel needs an edge between two faces)\" % [k.x, k.y])\n-\t\tfor fi in (ef0[k] as PackedInt32Array):\n-\t\t\tif fi >= ECO.face_count(o):\n-\t\t\t\treturn U.fail(o, sel, \"Bevel: refused - edge %d-%d is on a triangle or an n-gon (bevel works between quads)\" % [k.x, k.y])\n \tvar w := ECO.copy(o)\n \tvar skipped := 0\n \tvar done_pts := PackedInt32Array()",
+      "added": 0,
+      "removed": 3,
+      "title": "static func run",
+      "note": "+0 -3 lines."
+     },
+     {
+      "diff": "@@ -33,7 +33,9 @@ static func run\n \t\tif not ef.has(k) or (ef[k] as PackedInt32Array).size() != 2:\n \t\t\tskipped += 1\n \t\t\tcontinue\n-\t\tif not _bevel_edge(w, k.x, k.y, width, segs):\n+\t\tvar fs: PackedInt32Array = ef[k]\n+\t\tvar quads := fs[0] < ECO.face_count(w) and fs[1] < ECO.face_count(w)\n+\t\tif not (quads and _bevel_edge(w, k.x, k.y, width, segs)) and not _bevel_any(w, k.x, k.y, width):\n \t\t\tskipped += 1\n \t\t\tcontinue\n \t\tdone_pts.append(k.x)",
+      "added": 3,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -127,3 +129,116 @@ static func _cut_beside\n \tif la.size() != 3 or lb.size() != 3:\n \t\treturn []\n \treturn [la[1], lb[1]]\n+\n+\n+## One edge a-b chamfered locally, whatever its faces' corner counts (2026-12-18): beside each end v a point on each\n+## of the two faces' other sides at v (`width` along), each face given its new point in place of v, a quad strip along\n+## a-b; v's faces round the far side given both new points (one face: v taken out of it; more: a triangle cap closes\n+## the gap; none: v goes). False - it couldn't be.\n+static func _bevel_any(o: Dictionary, a: int, b: int, width: float) -> bool:\n+\tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n+\tvar fs: PackedInt32Array = ef.get(ECO.ekey(a, b), PackedInt32Array())\n+\tif fs.size() != 2:\n+\t\treturn false\n+\t# (F1 runs a -> b, F2 b -> a)\n+\tvar r0 := ECO.ring(o, fs[0])\n+\tvar i0 := r0.find(a)\n+\tvar f1 := fs[0] if r0[(i0 + 1) % r0.size()] == b else fs[1]\n+\tvar f2 := fs[1] if f1 == fs[0] else fs[0]\n+\tvar made := {}   # end -> [point on F1's side, point on F2's side]\n+\tfor v: int in [a, b]:\n+\t\tvar w := b if v == a else a\n+\t\tvar pair := []\n+\t\tfor fi in [f1, f2]:\n+\t\t\tvar c := ECO.ring(o, fi)\n+\t\t\tvar iv := c.find(v)\n+\t\t\tvar nx := c[(iv + 1) % c.size()]\n+\t\t\tvar pv := c[(iv + c.size() - 1) % c.size()]\n+\t\t\tvar x := pv if nx == w else nx\n+\t\t\tvar p: PackedVector3Array = o[\"p\"]\n+\t\t\tvar ln := p[v].distance_to(p[x])\n+\t\t\tif ln < 1e-6:\n+\t\t\t\treturn false\n+\t\t\tpair.append([x, clampf(width / ln, 0.02, 0.45)])\n+\t\tmade[v] = pair\n+\t# the cuts (each side v-x split at its share; a side both ends share - a triangle's third - split once each way)\n+\tvar pts := {}\n+\tvar newp := {}\n+\tfor v: int in [a, b]:\n+\t\tvar got := []\n+\t\tfor xt: Array in made[v]:\n+\t\t\tvar x: int = xt[0]\n+\t\t\tvar m := U.split_edge_mid(o, v, x, float(xt[1]))\n+\t\t\tgot.append(m)\n+\t\t\tvar k := ECO.ekey(v, x)\n+\t\t\tif pts.has(k):\n+\t\t\t\tvar l: PackedInt32Array = pts[k]\n+\t\t\t\t# (already split from the other end: v, m2.. x -> put m next to v)\n+\t\t\t\tif l[0] == v:\n+\t\t\t\t\tl.insert(1, m)\n+\t\t\t\telse:\n+\t\t\t\t\tl.insert(l.size() - 1, m)\n+\t\t\t\tpts[k] = l\n+\t\t\telse:\n+\t\t\t\tpts[k] = PackedInt32Array([v, m, x])\n+\t\tnewp[v] = got\n+\t# faces: F1 / F2 take the new points in place of v; others on a split side gain it as a corner\n+\tvar all := ECO.rings(o)\n+\tvar change := {}\n+\tfor fi in all.size():\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tvar r := PackedInt32Array()\n+\t\tfor i in c.size():\n+\t\t\tvar q := c[i]\n+\t\t\tvar q2 := c[(i + 1) % c.size()]\n+\t\t\tif (fi == f1 or fi == f2) and newp.has(q):\n+\t\t\t\tr.append(newp[q][0 if fi == f1 else 1])\n+\t\t\telse:\n+\t\t\t\tr.append(q)\n+\t\t\tvar k := ECO.ekey(q, q2)\n+\t\t\tif pts.has(k) and fi != f1 and fi != f2:\n+\t\t\t\tvar l: PackedInt32Array = (pts[k] as PackedInt32Array).duplicate()\n+\t\t\t\tif l[0] != q:\n+\t\t\t\t\tl.reverse()\n+\t\t\t\tfor j in range(1, l.size() - 1):\n+\t\t\t\t\tr.append(l[j])\n+\t\t\telif pts.has(k) and (fi == f1 or fi == f2):\n+\t\t\t\t# (F1 / F2's own side at the other end of a split side - a triangle: the points between)\n+\t\t\t\tvar l: PackedInt32Array = (pts[k] as PackedInt32Array).duplicate()\n+\t\t\t\tif l[0] != q:\n+\t\t\t\t\tl.reverse()\n+\t\t\t\tfor j in range(1, l.size() - 1):\n+\t\t\t\t\tvar mid := l[j]\n+\t\t\t\t\tif mid != newp[a][0 if fi == f1 else 1] and mid != newp[b][0 if fi == f1 else 1] and not (newp.has(q) and (newp[q] as Array).has(mid)) and not (newp.has(q2) and (newp[q2] as Array).has(mid)):\n+\t\t\t\t\t\tr.append(mid)\n+\t\tchange[fi] = r\n+\t# the strip: F1 holds a1 -> b1, F2 b2 -> a2\n+\tvar a1: int = newp[a][0]\n+\tvar a2: int = newp[a][1]\n+\tvar b1: int = newp[b][0]\n+\tvar b2: int = newp[b][1]\n+\tvar slot := ECO.face_slot(o, f1)\n+\tvar added := [[PackedInt32Array([b1, a1, a2, b2]), slot]]\n+\t# each end: the faces round v besides F1 / F2\n+\tfor v: int in [a, b]:\n+\t\tvar others: Array = []\n+\t\tfor fi in all.size():\n+\t\t\tif fi != f1 and fi != f2 and (change[fi] as PackedInt32Array).has(v):\n+\t\t\t\tothers.append(fi)\n+\t\tvar v1: int = newp[v][0]\n+\t\tvar v2: int = newp[v][1]\n+\t\tif others.size() == 1:\n+\t\t\t# (one face: v out of it - it runs v1, v2 there instead)\n+\t\t\tvar c: PackedInt32Array = change[others[0]]\n+\t\t\tvar r := PackedInt32Array()\n+\t\t\tfor q in c:\n+\t\t\t\tif q != v:\n+\t\t\t\t\tr.append(q)\n+\t\t\tchange[others[0]] = r\n+\t\telif others.size() >= 2:\n+\t\t\t# (a cap: wound so its sides run against the strip's end and the faces' new sides)\n+\t\t\tvar cap := PackedInt32Array([v, v2, v1]) if v == a else PackedInt32Array([v, v1, v2])\n+\t\t\tadded.append([cap, slot])\n+\tU.set_faces(o, change, added)\n+\tU.compact(o)\n+\treturn true",
+      "added": 113,
+      "removed": 0,
+      "title": "static func _cut_beside",
+      "note": "+113 -0 lines."
+     }
+    ],
+    "added": 119,
+    "removed": 4
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/bridge.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,6 +1,7 @@ \n extends RefCounted\n ## Bridge two edge loops: quads between two chains of selected rim edges with the same number of points (`segs`\n-## across). Different counts are refused (\"Loop cut to match\"): no tool makes an n-gon or a triangle.\n+## across). Different counts (since 2026-12-18 - n-gons allowed in every edit; before, refused): one band, quads\n+## where both loops step on together, a triangle where only the longer one does - spread along by their lengths.\n ##   run(o, sel, {segs: int}) -> {o, sel, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 2,
+      "removed": 1,
+      "title": "Lines 1,7",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -21,9 +22,9 @@ static func run\n \tvar lb: PackedInt32Array = ch[1][\"pts\"]\n \tif bool(ch[0][\"closed\"]) != bool(ch[1][\"closed\"]):\n \t\treturn U.fail(o, sel, \"Bridge: one loop is closed, the other open\")\n+\tvar closed: bool = ch[0][\"closed\"]\n \tif la.size() != lb.size():\n-\t\treturn U.fail(o, sel, \"Bridge: loops of %d and %d points - loop cut to match\" % [la.size(), lb.size()])\n-\tvar closed: bool = ch[0][\"closed\"]\n+\t\treturn _uneven(o, sel, la, lb, closed)\n \tlb = _aligned(o, la, lb, closed)\n \tvar w := ECO.copy(o)\n \tvar nf := ECO.face_count(w)",
+      "added": 2,
+      "removed": 2,
+      "title": "static func run",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -55,3 +56,93 @@ static func _aligned\n \t\t\t\tbd = d\n \t\t\t\tbest = c\n \treturn best\n+\n+\n+## Loops of different counts bridged: one band of quads and triangles (the triangles where the longer loop has a point\n+## more), walked along both by their lengths.\n+static func _uneven(o: Dictionary, sel: Dictionary, la: PackedInt32Array, lb: PackedInt32Array, closed: bool) -> Dictionary:\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tlb = lb.duplicate()\n+\tif closed:\n+\t\t# (b turned to start nearest a's start, and run the same way round)\n+\t\tvar best := 0\n+\t\tfor i in lb.size():\n+\t\t\tif p[lb[i]].distance_to(p[la[0]]) < p[lb[best]].distance_to(p[la[0]]):\n+\t\t\t\tbest = i\n+\t\tvar r := PackedInt32Array()\n+\t\tfor i in lb.size():\n+\t\t\tr.append(lb[(best + i) % lb.size()])\n+\t\tlb = r\n+\t\tif p[lb[lb.size() - 1]].distance_to(p[la[1]]) < p[lb[1]].distance_to(p[la[1]]):\n+\t\t\tvar r2 := PackedInt32Array([lb[0]])\n+\t\t\tfor i in range(lb.size() - 1, 0, -1):\n+\t\t\t\tr2.append(lb[i])\n+\t\t\tlb = r2\n+\t\tla = la.duplicate()\n+\t\tla.append(la[0])\n+\t\tlb.append(lb[0])\n+\telif p[la[0]].distance_to(p[lb[lb.size() - 1]]) + p[la[la.size() - 1]].distance_to(p[lb[0]]) < p[la[0]].distance_to(p[lb[0]]) + p[la[la.size() - 1]].distance_to(p[lb[lb.size() - 1]]):\n+\t\tlb.reverse()\n+\tvar ta := _params(p, la)\n+\tvar tb := _params(p, lb)\n+\tvar made: Array = []\n+\tvar i := 0\n+\tvar j := 0\n+\tvar na := la.size() - 1\n+\tvar nb := lb.size() - 1\n+\twhile i < na or j < nb:\n+\t\tvar ra := na - i\n+\t\tvar rb := nb - j\n+\t\tvar step := \"both\"\n+\t\tif ra == 0:\n+\t\t\tstep = \"b\"\n+\t\telif rb == 0:\n+\t\t\tstep = \"a\"\n+\t\telif ra != rb:\n+\t\t\tvar d_both := absf(ta[i + 1] - tb[j + 1])\n+\t\t\tvar d_one := absf(ta[i + 1] - tb[j]) if ra > rb else absf(ta[i] - tb[j + 1])\n+\t\t\tif d_one < d_both * 0.999:\n+\t\t\t\tstep = \"a\" if ra > rb else \"b\"\n+\t\tmatch step:\n+\t\t\t\"both\":\n+\t\t\t\tmade.append(PackedInt32Array([la[i], la[i + 1], lb[j + 1], lb[j]]))\n+\t\t\t\ti += 1\n+\t\t\t\tj += 1\n+\t\t\t\"a\":\n+\t\t\t\tmade.append(PackedInt32Array([la[i], la[i + 1], lb[j]]))\n+\t\t\t\ti += 1\n+\t\t\t\"b\":\n+\t\t\t\tmade.append(PackedInt32Array([la[i], lb[j + 1], lb[j]]))\n+\t\t\t\tj += 1\n+\t# (wound against the faces already on the rims)\n+\tvar flip := false\n+\tfor c: PackedInt32Array in ECO.rings(o):\n+\t\tvar k := c.find(la[0])\n+\t\tif k >= 0 and c[(k + 1) % c.size()] == la[1]:\n+\t\t\tflip = true\n+\tvar added: Array = []\n+\tfor c: PackedInt32Array in made:\n+\t\tvar r := c\n+\t\tif flip:\n+\t\t\tr = c.duplicate()\n+\t\t\tr.reverse()\n+\t\tadded.append([r, 0])\n+\tvar w := ECO.copy(o)\n+\tvar got: PackedInt32Array = U.set_faces(w, {}, added)[\"added\"]\n+\tvar faces := PackedInt32Array()\n+\tfor fi in got:\n+\t\tif fi >= 0:\n+\t\t\tfaces.append(fi)\n+\treturn U.checked(w, U.faces_sel(w, faces), o, sel, \"Bridge\")\n+\n+\n+## Each point's share of the way along the chain (0 at the start, 1 at the end).\n+static func _params(p: PackedVector3Array, l: PackedInt32Array) -> PackedFloat32Array:\n+\tvar t := PackedFloat32Array([0.0])\n+\tvar tot := 0.0\n+\tfor i in range(1, l.size()):\n+\t\ttot += p[l[i - 1]].distance_to(p[l[i]])\n+\t\tt.append(tot)\n+\tfor i in t.size():\n+\t\tt[i] = t[i] / maxf(tot, 1e-9)\n+\treturn t",
+      "added": 90,
+      "removed": 0,
+      "title": "static func _aligned",
+      "note": "+90 -0 lines."
+     }
+    ],
+    "added": 94,
+    "removed": 3
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/dissolve.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,12 +1,15 @@ \n extends RefCounted\n ## Dissolve (the right-click menu, back 2026-12-10 - the user: \"bring back to right click menu dissolve for vertices,\n-## edges and faces\"): what's picked taken out and the quads round it joined, always quads (the golden rule) - so it works\n-## through whole edge loops (dissolve_loop.gd, each loop once):\n+## edges and faces\"): what's picked taken out and the faces round it joined. Quads first - through whole edge loops\n+## (dissolve_loop.gd, each loop once) whenever that can be done:\n ##   vertices - the loops along the picked vertices (two or more in a row: the edges between them);\n ##   edges    - the loops through the picked edges;\n-##   faces    - the picked faces merged: the loops between them (each edge shared by two picked faces) - only when each\n-##              such loop lying wholly inside the pick; none - refused (a face of more than four sides would be left).\n-## A pole on a loop is refused (dissolve_loop's rule).\n+##   faces    - the picked faces merged: the loops between them (each edge shared by two picked faces), each loop lying\n+##              wholly inside the pick.\n+## Where it can't (a pole, a loop running on past the pick, a triangle or n-gon in the way, one vertex alone) - since\n+## 2026-12-18, the user: \"N-gons is fine, is allowed it for all edit modes\" - the Blender way: the faces round what's\n+## picked merged into one (U.merge_across; a quad if it comes out four-sided, else an n-gon), picked vertices taken out\n+## of their faces, points left mid-side between two edges taken out too.\n ##   run(o, sel, {}) -> {o, sel, error}\n ## No class_name (loaded by path - ct_ops.op_script).\n ",
+      "added": 8,
+      "removed": 5,
+      "title": "Lines 1,15",
+      "note": "+8 -5 lines."
+     },
+     {
+      "diff": "@@ -23,11 +26,11 @@ static func run\n \t\t\"vertex\", \"edge\":\n \t\t\ttargets = U.edges_of(o, sel)\n \t\t\tif targets.is_empty():\n-\t\t\t\treturn U.fail(o, sel, \"Dissolve: pick two or more vertices in a row (along a loop), or edges\")\n+\t\t\t\treturn _ngons(o, sel, kind)\n \t\t\"face\":\n \t\t\tvar s := U.sel_of(sel)\n \t\t\tvar picked := {}\n-\t\t\tfor fi in U.quad_faces(o, s[\"f\"]):\n+\t\t\tfor fi in U.any_faces_of(o, s):\n \t\t\t\tpicked[fi] = true\n \t\t\tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n \t\t\tvar inner := {}",
+      "added": 2,
+      "removed": 2,
+      "title": "static func run",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -46,7 +49,7 @@ static func run\n \t\t\t\tif whole:\n \t\t\t\t\ttargets.append(k)\n \t\t\tif targets.is_empty():\n-\t\t\t\treturn U.fail(o, sel, \"Dissolve: refused - the loops between these faces run on past them (a face of more than four sides would be left); pick the faces either side of a whole loop\")\n+\t\t\t\treturn _ngons(o, sel, kind)\n \t\t_:\n \t\t\treturn U.fail(o, sel, \"Dissolve: pick vertices, edges or faces first (Edit mode)\")\n \t# Each loop once: the targets kept by their ends' places (a dissolve renumbers the points).",
+      "added": 1,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -54,7 +57,6 @@ static func run\n \tvar want: Array = targets.map(func(k: Vector2i): return [p0[k.x], p0[k.y]])\n \tvar w := ECO.copy(o)\n \tvar done := 0\n-\tvar why := \"Dissolve: nothing to take out\"\n \tfor ab: Array in want:\n \t\tvar at := {}\n \t\tvar p: PackedVector3Array = w[\"p\"]",
+      "added": 0,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -65,14 +67,65 @@ static func run\n \t\tvar k := ECO.ekey(int(at[ab[0]]), int(at[ab[1]]))\n \t\tif not (ECO.adj(w)[\"edge_faces\"] as Dictionary).has(k):\n \t\t\tcontinue\n-\t\tvar r: Dictionary = DL.run(w, U.sel_empty(), {\"edge\": k})\n+\t\tvar r: Dictionary = DL._quads(w, U.sel_empty(), {\"edge\": k})   # (the quad way only: the n-gon way is below, whole)\n \t\tif str(r.get(\"error\", \"\")) != \"\":\n-\t\t\tif kind != \"face\":\n-\t\t\t\treturn U.fail(o, sel, str(r[\"error\"]).replace(\"Dissolve loop\", \"Dissolve\"))\n-\t\t\twhy = str(r[\"error\"]).replace(\"Dissolve loop\", \"Dissolve\")\n-\t\t\tcontinue   # (faces: a loop between them ending on poles - kept; the others go)\n+\t\t\tif kind == \"face\":\n+\t\t\t\tcontinue   # (faces: a loop between them ending on poles - kept; the others go)\n+\t\t\treturn _ngons(o, sel, kind)\n \t\tw = r[\"o\"]\n \t\tdone += 1\n \tif done == 0:\n-\t\treturn U.fail(o, sel, why)\n+\t\treturn _ngons(o, sel, kind)\n+\tvar out := U.checked(w, U.sel_empty(), o, sel, \"Dissolve\")\n+\treturn out if str(out[\"error\"]) == \"\" else _ngons(o, sel, kind)\n+\n+\n+## The Blender way (n-gons where they come): vertices - every face round each merged into one, the vertex taken out;\n+## edges - the faces either side of each merged; faces - the picked faces merged into one round their outline. Points\n+## left mid-side between two edges go.\n+static func _ngons(o: Dictionary, sel: Dictionary, kind: String) -> Dictionary:\n+\tvar s := U.sel_of(sel)\n+\tvar ad := ECO.adj(o)\n+\tvar ef: Dictionary = ad[\"edge_faces\"]\n+\tvar edges: Array = []\n+\tvar strip := {}\n+\tvar cand := {}\n+\tmatch kind:\n+\t\t\"vertex\":\n+\t\t\tfor q in s[\"p\"]:\n+\t\t\t\tstrip[q] = true\n+\t\t\t\tfor x in (ad[\"point_edges\"][q] as PackedInt32Array):\n+\t\t\t\t\tedges.append(ECO.ekey(q, x))\n+\t\t\t\t\tcand[x] = true\n+\t\t\"edge\":\n+\t\t\tedges = U.edges_of(o, sel)\n+\t\t\tfor k: Vector2i in edges:\n+\t\t\t\tcand[k.x] = true\n+\t\t\t\tcand[k.y] = true\n+\t\t\"face\":\n+\t\t\tvar picked := {}\n+\t\t\tfor fi in U.any_faces_of(o, s):\n+\t\t\t\tpicked[fi] = true\n+\t\t\tfor k: Vector2i in ef:\n+\t\t\t\tvar fs: PackedInt32Array = ef[k]\n+\t\t\t\tif fs.size() == 2 and picked.has(fs[0]) and picked.has(fs[1]):\n+\t\t\t\t\tedges.append(k)\n+\t\t\t\t\tcand[k.x] = true\n+\t\t\t\t\tcand[k.y] = true\n+\tif edges.is_empty() and strip.is_empty():\n+\t\treturn U.fail(o, sel, \"Dissolve: pick vertices, edges or faces first (Edit mode)\" if kind == \"\" else \"Dissolve: nothing to take out\")\n+\tvar w := ECO.copy(o)\n+\tvar pp: PackedVector3Array = o[\"p\"]\n+\tvar at := {}\n+\tfor q: int in cand:\n+\t\tif not strip.has(q):\n+\t\t\tat[pp[q]] = true\n+\tif U.merge_across(w, edges, strip) == 0:\n+\t\treturn U.fail(o, sel, \"Dissolve: nothing to take out (the faces round it would have a hole in them)\")\n+\tvar c2 := {}\n+\tvar wp: PackedVector3Array = w[\"p\"]\n+\tfor i in wp.size():\n+\t\tif at.has(wp[i]):\n+\t\t\tc2[i] = true\n+\tU.strip_two_valent(w, c2)\n \treturn U.checked(w, U.sel_empty(), o, sel, \"Dissolve\")",
+      "added": 57,
+      "removed": 6,
+      "title": "static func run",
+      "note": "+57 -6 lines."
+     }
+    ],
+    "added": 68,
+    "removed": 15
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/dissolve_loop.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,7 +1,9 @@ \n extends RefCounted\n ## Dissolve edge loop (Alt+X): the edge loop through the picked edge taken out - its points removed, each pair of quads\n ## either side of a loop edge made one quad (the two edges through a removed point joined into one, curved through\n-## where the point was). A pole on the loop (a point with other faces round it) is refused: an n-gon would be left.\n+## where the point was). Where that can't be done (a pole on the loop, a triangle or an n-gon beside it) - since\n+## 2026-12-18, n-gons allowed in every edit - the faces either side of the loop's edges are merged instead (U.merge_across:\n+## n-gons where they must be), the loop's points left mid-side taken out.\n ##   run(o, sel, {edge: Vector2i (else the first selected)}) -> {o, sel, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 3,
+      "removed": 1,
+      "title": "Lines 1,9",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -9,6 +11,39 @@ ##   run\n \n \n static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:\n+\tvar r := _quads(o, sel, args)\n+\tif str(r[\"error\"]) == \"\" or str(r[\"error\"]).begins_with(\"Dissolve loop: pick\"):\n+\t\treturn r\n+\tvar e: Variant = args.get(\"edge\")\n+\tif not e is Vector2i:\n+\t\te = U.edges_of(o, sel)[0]\n+\treturn ngon_way(o, sel, U.edge_loop(o, e.x, e.y), r)\n+\n+\n+## The loop's edges merged across (n-gons allowed): the faster quad way's refusal `quad_r` given back if even this fails.\n+static func ngon_way(o: Dictionary, sel: Dictionary, lp: Dictionary, quad_r: Dictionary) -> Dictionary:\n+\tvar pts: PackedInt32Array = lp[\"pts\"]\n+\tvar closed: bool = lp[\"closed\"]\n+\tvar edges: Array = []\n+\tfor i in (pts.size() if closed else pts.size() - 1):\n+\t\tedges.append(ECO.ekey(pts[i], pts[(i + 1) % pts.size()]))\n+\tvar w := ECO.copy(o)\n+\tvar pp: PackedVector3Array = o[\"p\"]\n+\tvar at: Array = []\n+\tfor q in pts:\n+\t\tat.append(pp[q])\n+\tif U.merge_across(w, edges) == 0:\n+\t\treturn quad_r\n+\tvar cand := {}\n+\tvar wp: PackedVector3Array = w[\"p\"]\n+\tfor i in wp.size():\n+\t\tif at.has(wp[i]):\n+\t\t\tcand[i] = true\n+\tU.strip_two_valent(w, cand)\n+\treturn U.checked(w, U.sel_empty(), o, sel, \"Dissolve loop\")\n+\n+\n+static func _quads(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:\n \tvar e: Variant = args.get(\"edge\")\n \tif not e is Vector2i:\n \t\tvar es := U.edges_of(o, sel)",
+      "added": 33,
+      "removed": 0,
+      "title": "##   run",
+      "note": "+33 -0 lines."
+     }
+    ],
+    "added": 36,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/extrude.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -2,7 +2,8 @@ ## Extrude faces \n ## Extrude faces (E; a double-click on already selected faces, then drag - design \u00a74.7): the selected faces pushed out\n ## `depth` metres, region by region (faces joined by edges move together; mode \"individual\": each face on its own) -\n ## each region's rim edge gets a side quad (corner 0 at the old rim, so its v runs up the side), rim edges' shapes\n-## copied onto the new rim, sharp flags kept, the sides in the material of the face they rose from. All quads.\n+## copied onto the new rim, sharp flags kept, the sides in the material of the face they rose from. The sides are quads;\n+## triangles and n-gons are extruded too (since 2026-12-18: _extrude_any - their tops keep their corner count).\n ## Refused: nothing selected; a positive / negative object left open by it (a neutral one may be open).\n ##   run(o, sel, {depth: float, mode: \"region\" | \"individual\"}) -> {o, sel, error}\n ",
+      "added": 2,
+      "removed": 1,
+      "title": "## Extrude faces",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -17,6 +18,18 @@ static func run\n \t\treturn U.fail(o, sel, \"Extrude: select faces first\")\n \tvar d := float(args.get(\"depth\", 0.1))\n \tvar w := ECO.copy(o)\n+\tif faces.size() > 0 and Array(faces).max() >= ECO.face_count(o):\n+\t\tvar groups: Array = []\n+\t\tif str(args.get(\"mode\", \"region\")) == \"individual\":\n+\t\t\tfor fi in faces:\n+\t\t\t\tgroups.append([fi])\n+\t\telse:\n+\t\t\tgroups = U.regions(w, faces)\n+\t\tvar got := _extrude_any(w, groups, d)\n+\t\tvar out0 := U.checked(w, U.faces_sel(w, got), o, sel, \"Extrude\")\n+\t\tif out0[\"error\"] == \"\" and int(o.get(\"state\", 0)) != ECO.NEUTRAL and not ECO.is_closed(w):\n+\t\t\treturn U.fail(o, sel, \"Extrude: refused - a %s object must stay closed\" % (\"positive\" if int(o[\"state\"]) == ECO.POSITIVE else \"negative\"))\n+\t\treturn out0\n \tif str(args.get(\"mode\", \"region\")) == \"individual\":\n \t\tfor fi in faces:\n \t\t\tK._extrude_region(w, [fi], d)",
+      "added": 12,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+12 -0 lines."
+     },
+     {
+      "diff": "@@ -27,3 +40,59 @@ static func run\n \tif out[\"error\"] == \"\" and int(o.get(\"state\", 0)) != ECO.NEUTRAL and not ECO.is_closed(w):\n \t\treturn U.fail(o, sel, \"Extrude: refused - a %s object must stay closed\" % (\"positive\" if int(o[\"state\"]) == ECO.POSITIVE else \"negative\"))\n \treturn out\n+\n+\n+## Regions of faces of any corner count pushed out `d` along their normals (one pass - face indices change once):\n+## each region's points moved up (new points), its rim's sides quads from the old rim to the new, interior edge records\n+## moving with their points, rim ones copied up. The extruded faces' new indices.\n+static func _extrude_any(o: Dictionary, groups: Array, d: float) -> PackedInt32Array:\n+\tvar all := ECO.rings(o)\n+\tvar change := {}\n+\tvar added: Array = []\n+\tvar recs: Array = []\n+\tvar e: Dictionary = o[\"e\"]\n+\tfor rf: Array in groups:\n+\t\tvar p: PackedVector3Array = o[\"p\"]\n+\t\tvar nrm := {}\n+\t\tvar uses := {}\n+\t\tfor fi: int in rf:\n+\t\t\tvar n := U.normal(o, fi).normalized()\n+\t\t\tvar c: PackedInt32Array = all[fi]\n+\t\t\tfor s in c.size():\n+\t\t\t\tnrm[c[s]] = (nrm.get(c[s], Vector3.ZERO) as Vector3) + n\n+\t\t\t\tvar k := ECO.ekey(c[s], c[(s + 1) % c.size()])\n+\t\t\t\tuses[k] = int(uses.get(k, 0)) + 1\n+\t\tvar moved := {}\n+\t\tfor q: int in nrm:\n+\t\t\tmoved[q] = ECO.add_point(o, p[q] + (nrm[q] as Vector3).normalized() * d)\n+\t\tp = o[\"p\"]\n+\t\tfor k: Vector2i in e.keys():\n+\t\t\tif uses.has(k):\n+\t\t\t\tvar r: Dictionary = e[k]\n+\t\t\t\tvar off := (p[moved[k.x]] - p[k.x] + p[moved[k.y]] - p[k.y]) * 0.5\n+\t\t\t\tvar cc := PackedVector3Array()\n+\t\t\t\tfor q in (r.get(\"c\", PackedVector3Array()) as PackedVector3Array):\n+\t\t\t\t\tcc.append(q + off)\n+\t\t\t\trecs.append([moved[k.x], moved[k.y], int(r.get(\"k\", 0)), cc, int(r.get(\"s\", 0))])\n+\t\t\t\tif int(uses[k]) != 1:\n+\t\t\t\t\te.erase(k)\n+\t\tfor fi: int in rf:\n+\t\t\tvar c: PackedInt32Array = all[fi]\n+\t\t\tvar r := PackedInt32Array()\n+\t\t\tfor q in c:\n+\t\t\t\tr.append(moved[q])\n+\t\t\tchange[fi] = r\n+\t\t\tfor s in c.size():\n+\t\t\t\tvar a := c[s]\n+\t\t\t\tvar b := c[(s + 1) % c.size()]\n+\t\t\t\tif int(uses[ECO.ekey(a, b)]) == 1:\n+\t\t\t\t\tadded.append([PackedInt32Array([a, b, moved[b], moved[a]]), ECO.face_slot(o, fi)])\n+\tfor m: Array in recs:\n+\t\tECO.set_edge(o, m[0], m[1], m[2], m[3], m[4])\n+\tvar map: PackedInt32Array = U.set_faces(o, change, added)[\"map\"]\n+\tvar out := PackedInt32Array()\n+\tfor rf: Array in groups:\n+\t\tfor fi: int in rf:\n+\t\t\tout.append(map[fi])\n+\tU.compact(o)\n+\treturn out",
+      "added": 56,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+56 -0 lines."
+     }
+    ],
+    "added": 70,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/flip.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -9,7 +9,7 @@ ##   run\n \n \n static func run(o: Dictionary, sel: Dictionary, _args := {}) -> Dictionary:\n-\tvar nf := ECO.face_count(o)\n+\tvar nf := ECO.all_faces(o)\n \tif nf == 0:\n \t\treturn U.fail(o, sel, \"Flip: no faces\")\n \tvar seeds := U.faces_of(o, sel)",
+      "added": 1,
+      "removed": 1,
+      "title": "##   run",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -22,6 +22,18 @@ static func run\n \t\t\tfor fi in rg:\n \t\t\t\tflip[fi] = true\n \tvar w := ECO.copy(o)\n+\tvar nq := ECO.face_count(w)\n+\tvar gons := {}\n \tfor fi in flip:\n-\t\tK._flip(w, fi)\n+\t\tif fi < nq:\n+\t\t\tK._flip(w, fi)\n+\t\telse:\n+\t\t\t# (an n-gon: its corners the other way round, corner 0 kept)\n+\t\t\tvar c := ECO.ring(w, fi)\n+\t\t\tvar r := PackedInt32Array([c[0]])\n+\t\t\tfor i in range(c.size() - 1, 0, -1):\n+\t\t\t\tr.append(c[i])\n+\t\t\tgons[fi] = r\n+\tif not gons.is_empty():\n+\t\tU.set_faces(w, gons)\n \treturn U.checked(w, sel, o, sel, \"Flip\")",
+      "added": 13,
+      "removed": 1,
+      "title": "static func run",
+      "note": "+13 -1 lines."
+     }
+    ],
+    "added": 14,
+    "removed": 2
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/grid_fill.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,6 +1,8 @@ \n extends RefCounted\n ## Grid fill (Shift+F): a hole's rim - one closed loop of selected open-rim edges, an even number of points 2(a + b) -\n-## filled with an a x b grid of quads (ec_kit.cap: the inner points from the rim's Coons patch). An odd count is refused.\n+## filled with an a x b grid of quads (ec_kit.cap: the inner points from the rim's Coons patch). An odd count (or 3)\n+## - since 2026-12-18, n-gons allowed in every edit - is filled with one face round the hole instead (a triangle, an\n+## n-gon); so is a hole the grid can't fill.\n ##   run(o, sel, {span: a (default count / 4)}) -> {o, sel, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 3,
+      "removed": 1,
+      "title": "Lines 1,8",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -19,12 +21,32 @@ static func run\n \t\t\treturn U.fail(o, sel, \"Grid fill: refused - edge %d-%d isn't on the hole's rim\" % [k.x, k.y])\n \tvar ring: PackedInt32Array = ch[0][\"pts\"]\n \tvar n := ring.size()\n+\tvar slot0 := ECO.face_slot(o, (ef[edges[0]] as PackedInt32Array)[0])\n \tif n < 4 or n % 2 != 0:\n-\t\treturn U.fail(o, sel, \"Grid fill: refused - %d points round the hole (an even count, 4 or more: loop cut to make it even)\" % n)\n+\t\treturn _one_face(o, sel, ring, slot0)\n \tvar a := clampi(int(args.get(\"span\", n / 4)), 1, n / 2 - 1)\n \tvar w := ECO.copy(o)\n \tvar slot := ECO.face_slot(w, (ef[edges[0]] as PackedInt32Array)[0])\n \tvar made := K.cap(w, ring, a, n / 2 - a, slot)\n \tif made.is_empty():\n-\t\treturn U.fail(o, sel, \"Grid fill: nothing made\")\n-\treturn U.checked(w, U.faces_sel(w, made), o, sel, \"Grid fill\")\n+\t\treturn _one_face(o, sel, ring, slot0)\n+\tvar out := U.checked(w, U.faces_sel(w, made), o, sel, \"Grid fill\")\n+\treturn out if str(out[\"error\"]) == \"\" else _one_face(o, sel, ring, slot0)\n+\n+\n+## The hole closed by one face on its rim's points (wound against the faces beside it).\n+static func _one_face(o: Dictionary, sel: Dictionary, ring: PackedInt32Array, slot: int) -> Dictionary:\n+\tvar w := ECO.copy(o)\n+\tvar r := ring.duplicate()\n+\t# (the rim's faces run each rim edge one way: the new face runs it the other)\n+\tvar runs := false\n+\tfor c: PackedInt32Array in ECO.rings(w):\n+\t\tvar i := c.find(r[0])\n+\t\tif i >= 0 and c[(i + 1) % c.size()] == r[1]:\n+\t\t\truns = true\n+\tif runs:\n+\t\tr.reverse()\n+\tvar fi := ECO.add_poly(w, r, slot)\n+\tif r.size() == 4:\n+\t\tfi = ECO.face_count(w) - 1\n+\treturn U.checked(w, U.faces_sel(w, PackedInt32Array([fi])), o, sel, \"Fill\")",
+      "added": 23,
+      "removed": 3,
+      "title": "static func run",
+      "note": "+23 -3 lines."
+     }
+    ],
+    "added": 26,
+    "removed": 4
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/inset.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,7 +1,8 @@ \n extends RefCounted\n ## Inset faces (I): each selected region (faces joined by edges) gets a ring of quads round a smaller copy of itself -\n ## the region's rim points pulled in `width` metres along its surface (mode \"individual\": each face on its own, a\n-## ring of 4 quads round it). The rim's shapes stay on the outer ring and are copied onto the inner one. All quads.\n+## ring of 4 quads round it). The rim's shapes stay on the outer ring and are copied onto the inner one. The ring is\n+## quads; triangles and n-gons are inset too (since 2026-12-18: _inset_any - the inner face keeps the corner count).\n ##   run(o, sel, {width: float, mode: \"region\" | \"individual\"}) -> {o, sel, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 2,
+      "removed": 1,
+      "title": "Lines 1,8",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -17,6 +18,15 @@ static func run\n \tif d <= 0.0:\n \t\treturn U.fail(o, sel, \"Inset: a width above 0\")\n \tvar w := ECO.copy(o)\n+\tif Array(faces).max() >= ECO.face_count(o):\n+\t\tvar groups: Array = []\n+\t\tif str(args.get(\"mode\", \"region\")) == \"individual\":\n+\t\t\tfor fi in faces:\n+\t\t\t\tgroups.append([fi])\n+\t\telse:\n+\t\t\tgroups = U.regions(w, faces)\n+\t\tvar got := _inset_any(w, groups, d)\n+\t\treturn U.checked(w, U.faces_sel(w, got), o, sel, \"Inset\")\n \tif str(args.get(\"mode\", \"region\")) == \"individual\":\n \t\tK.inset(w, faces, d)\n \telse:",
+      "added": 9,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+9 -0 lines."
+     },
+     {
+      "diff": "@@ -86,3 +96,80 @@ static func _inset_region\n \tfor rm: Array in rims:\n \t\tvar nf := ECO.add_face(o, rm[0], rm[1], to[rm[1]], to[rm[0]], (o[\"fm\"] as PackedInt32Array)[rm[2]])\n \t\tK._copy_fa(o, rm[2], nf)\n+\n+\n+## Regions of faces of any corner count inset `d` (one pass): each region's rim points pulled in along its faces'\n+## planes (new points), the region's faces moved onto them, a ring of quads between the old rim and the new; rim edge\n+## records stay on the outer ring, copied onto the inner; interior ones follow their points. The inset faces' indices.\n+static func _inset_any(o: Dictionary, groups: Array, d: float) -> PackedInt32Array:\n+\tvar all := ECO.rings(o)\n+\tvar change := {}\n+\tvar added: Array = []\n+\tvar recs: Array = []\n+\tvar e: Dictionary = o[\"e\"]\n+\tfor rf: Array in groups:\n+\t\tvar p: PackedVector3Array = o[\"p\"]\n+\t\tvar uses := {}\n+\t\tfor fi: int in rf:\n+\t\t\tvar c: PackedInt32Array = all[fi]\n+\t\t\tfor s in c.size():\n+\t\t\t\tvar k := ECO.ekey(c[s], c[(s + 1) % c.size()])\n+\t\t\t\tuses[k] = int(uses.get(k, 0)) + 1\n+\t\tvar rims: Array = []\n+\t\tvar pull := {}\n+\t\tfor fi: int in rf:\n+\t\t\tvar n := U.normal(o, fi).normalized()\n+\t\t\tvar c: PackedInt32Array = all[fi]\n+\t\t\tfor s in c.size():\n+\t\t\t\tvar a := c[s]\n+\t\t\t\tvar b := c[(s + 1) % c.size()]\n+\t\t\t\tif int(uses[ECO.ekey(a, b)]) != 1:\n+\t\t\t\t\tcontinue\n+\t\t\t\trims.append([a, b, fi])\n+\t\t\t\tvar inward := n.cross(p[b] - p[a]).normalized()\n+\t\t\t\tfor q in [a, b]:\n+\t\t\t\t\tif not pull.has(q):\n+\t\t\t\t\t\tpull[q] = []\n+\t\t\t\t\t(pull[q] as Array).append(inward)\n+\t\tvar to := {}\n+\t\tfor q: int in pull:\n+\t\t\tvar dirs: Array = pull[q]\n+\t\t\tvar sum := Vector3.ZERO\n+\t\t\tfor v: Vector3 in dirs:\n+\t\t\t\tsum += v\n+\t\t\tif sum.length() < 1e-6:\n+\t\t\t\tcontinue\n+\t\t\tvar dir := sum.normalized()\n+\t\t\tvar cs := maxf(dir.dot(dirs[0]), 0.25)\n+\t\t\tto[q] = ECO.add_point(o, p[q] + dir * d / cs)\n+\t\tp = o[\"p\"]\n+\t\tfor k: Vector2i in e.keys():\n+\t\t\tif not uses.has(k):\n+\t\t\t\tcontinue\n+\t\t\tvar r: Dictionary = e[k]\n+\t\t\tvar nx: int = to.get(k.x, k.x)\n+\t\t\tvar ny: int = to.get(k.y, k.y)\n+\t\t\tvar off := ((p[nx] - p[k.x]) + (p[ny] - p[k.y])) * 0.5\n+\t\t\tvar cc := PackedVector3Array()\n+\t\t\tfor q in (r.get(\"c\", PackedVector3Array()) as PackedVector3Array):\n+\t\t\t\tcc.append(q + off)\n+\t\t\trecs.append([nx, ny, int(r.get(\"k\", 0)), cc, int(r.get(\"s\", 0))])\n+\t\t\tif int(uses[k]) != 1:\n+\t\t\t\te.erase(k)\n+\t\tfor fi: int in rf:\n+\t\t\tvar c: PackedInt32Array = all[fi]\n+\t\t\tvar r := PackedInt32Array()\n+\t\t\tfor q in c:\n+\t\t\t\tr.append(to.get(q, q))\n+\t\t\tchange[fi] = r\n+\t\tfor rm: Array in rims:\n+\t\t\tif to.has(rm[0]) and to.has(rm[1]):\n+\t\t\t\tadded.append([PackedInt32Array([rm[0], rm[1], to[rm[1]], to[rm[0]]]), ECO.face_slot(o, rm[2])])\n+\tfor m: Array in recs:\n+\t\tECO.set_edge(o, m[0], m[1], m[2], m[3], m[4])\n+\tvar map: PackedInt32Array = U.set_faces(o, change, added)[\"map\"]\n+\tvar out := PackedInt32Array()\n+\tfor rf: Array in groups:\n+\t\tfor fi: int in rf:\n+\t\t\tout.append(map[fi])\n+\treturn out",
+      "added": 77,
+      "removed": 0,
+      "title": "static func _inset_region",
+      "note": "+77 -0 lines."
+     }
+    ],
+    "added": 88,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/op_util.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -68,25 +68,10 @@ static func clean_sel\n \treturn {\"p\": p, \"e\": e, \"f\": f}\n \n \n-## The faces an op on faces works on: those selected, else every face whose 4 corners are all selected points.\n+## The faces an op on faces works on: those selected, else every face whose corners are all selected points - quads\n+## and n-gons alike (since 2026-12-18 every op takes n-gons too).\n static func faces_of(o: Dictionary, sel: Dictionary) -> PackedInt32Array:\n-\tvar s := sel_of(sel)\n-\tif not (s[\"f\"] as PackedInt32Array).is_empty():\n-\t\treturn quad_faces(o, s[\"f\"])\n-\tvar out := PackedInt32Array()\n-\tvar pts := {}\n-\tfor i in s[\"p\"]:\n-\t\tpts[i] = true\n-\tfor k: Vector2i in s[\"e\"]:\n-\t\tpts[k.x] = true\n-\t\tpts[k.y] = true\n-\tif pts.is_empty():\n-\t\treturn out\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\tfor fi in f.size() / 4:\n-\t\tif pts.has(f[fi * 4]) and pts.has(f[fi * 4 + 1]) and pts.has(f[fi * 4 + 2]) and pts.has(f[fi * 4 + 3]):\n-\t\t\tout.append(fi)\n-\treturn out\n+\treturn any_faces_of(o, sel)\n \n \n ## Of `faces`, the quads only (an n-gon - a face index from ECO.face_count on - left out: the quad ops' faces).",
+      "added": 3,
+      "removed": 18,
+      "title": "static func clean_sel",
+      "note": "+3 -18 lines."
+     },
+     {
+      "diff": "@@ -227,7 +212,6 @@ static func centre\n \n ## Faces joined by edges grouped: [[face...]...].\n static func regions(o: Dictionary, faces: PackedInt32Array) -> Array:\n-\tvar f: PackedInt32Array = o[\"f\"]\n \tvar parent := {}\n \tfor fi in faces:\n \t\tparent[fi] = fi",
+      "added": 0,
+      "removed": 1,
+      "title": "static func centre",
+      "note": "+0 -1 lines."
+     },
+     {
+      "diff": "@@ -237,8 +221,7 @@ static func regions\n \t\treturn x\n \tvar by_edge := {}\n \tfor fi in faces:\n-\t\tfor s in 4:\n-\t\t\tvar k := ECO.ekey(f[fi * 4 + s], f[fi * 4 + (s + 1) % 4])\n+\t\tfor k in ECO.face_edges(o, fi):\n \t\t\tif by_edge.has(k):\n \t\t\t\tvar ra: int = find.call(fi)\n \t\t\t\tvar rb: int = find.call(by_edge[k])",
+      "added": 1,
+      "removed": 2,
+      "title": "static func regions",
+      "note": "+1 -2 lines."
+     },
+     {
+      "diff": "@@ -594,3 +577,303 @@ static func chains\n \t\t\t\tbreak\n \t\tout.append({\"pts\": pts, \"closed\": closed})\n \treturn out\n+\n+\n+# --- faces of any corner count (2026-12-18) -------------------------------------------------------------------------\n+# The user: \"lift the restriction for quads ... when I'm editing an e-curve, don't force any tool to make quads\n+# necessarily. N-gons is fine ... allowed for all edit modes\" - quads still first (every op tries its quad way; only\n+# where that can't be done does it make triangles / n-gons instead of refusing). What follows lets an op rewrite any\n+# face with any number of corners.\n+\n+## A face's corners tidied: a corner repeated in a row (the ring wrapping round too) kept once.\n+static func tidy_ring(c: PackedInt32Array) -> PackedInt32Array:\n+\tvar r := PackedInt32Array()\n+\tfor q in c:\n+\t\tif r.is_empty() or r[r.size() - 1] != q:\n+\t\t\tr.append(q)\n+\twhile r.size() > 1 and r[0] == r[r.size() - 1]:\n+\t\tr.resize(r.size() - 1)\n+\treturn r\n+\n+\n+## The faces rewritten: `change` {face: PackedInt32Array - its new corners; empty: gone}, `added` [[corners, slot]...].\n+## Every ring tidied (tidy_ring; fewer than 3 corners left: the face gone; two faces on the very same points: both gone\n+## if wound against each other - a sliver squashed flat - else the second). Quads go in f (a quad whose corners didn't\n+## change keeps its paint and UVs), the rest in ng. {map: old -> new face index (-1: gone), added: the new faces'\n+## indices (-1: dropped)}.\n+static func set_faces(o: Dictionary, change: Dictionary, added := []) -> Dictionary:\n+\tvar nq := ECO.face_count(o)\n+\tvar all := ECO.rings(o)\n+\tvar has_fa: bool = o.get(\"fa\") is PackedColorArray\n+\tvar has_uv: bool = o.get(\"fuv\") is PackedFloat32Array\n+\tvar items: Array = []   # [corners, slot, old quad index or -1, source index (old face, or -1 - added #)]\n+\tfor fi in all.size():\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tvar same := true\n+\t\tif change.has(fi):\n+\t\t\tc = tidy_ring(PackedInt32Array(change[fi]))\n+\t\t\tsame = c == all[fi]\n+\t\telse:\n+\t\t\tc = tidy_ring(c)\n+\t\titems.append([c, ECO.face_slot(o, fi), fi if (fi < nq and same) else -1, fi])\n+\tfor i in added.size():\n+\t\titems.append([tidy_ring(PackedInt32Array(added[i][0])), int(added[i][1]), -1, -1 - i])\n+\t# (degenerate and duplicate faces out)\n+\tvar seen := {}\n+\tvar dead := {}\n+\tfor i in items.size():\n+\t\tvar c: PackedInt32Array = items[i][0]\n+\t\tif c.size() < 3:\n+\t\t\tdead[i] = true\n+\t\t\tcontinue\n+\t\tvar key := c.duplicate()\n+\t\tkey.sort()\n+\t\tvar ks := str(key)\n+\t\tif seen.has(ks):\n+\t\t\tvar j: int = seen[ks]\n+\t\t\tdead[i] = true\n+\t\t\tif _wound_against(items[j][0], c):\n+\t\t\t\tdead[j] = true\n+\t\t\tcontinue\n+\t\tseen[ks] = i\n+\tvar f := PackedInt32Array()\n+\tvar fm := PackedInt32Array()\n+\tvar fa := PackedColorArray()\n+\tvar fu := PackedFloat32Array()\n+\tvar ng := PackedInt32Array()\n+\tvar ngc := PackedInt32Array()\n+\tvar ngm := PackedInt32Array()\n+\tvar old_fa: PackedColorArray = o[\"fa\"] if has_fa else PackedColorArray()\n+\tvar old_uv: PackedFloat32Array = o[\"fuv\"] if has_uv else PackedFloat32Array()\n+\tvar quad_at := {}\n+\tvar gon_at := {}\n+\tfor i in items.size():\n+\t\tif dead.has(i):\n+\t\t\tcontinue\n+\t\tvar c: PackedInt32Array = items[i][0]\n+\t\tif c.size() == 4:\n+\t\t\tquad_at[i] = fm.size()\n+\t\t\tf.append_array(c)\n+\t\t\tfm.append(int(items[i][1]))\n+\t\t\tvar oq: int = items[i][2]\n+\t\t\tvar src: int = items[i][3]\n+\t\t\tif has_fa:\n+\t\t\t\tfa.append(old_fa[oq] if oq >= 0 else (old_fa[src] if src >= 0 and src < nq else Color.WHITE))\n+\t\t\tif has_uv:\n+\t\t\t\tfu.append_array(old_uv.slice(oq * 8, oq * 8 + 8) if oq >= 0 else PackedFloat32Array([0, 0, 1, 0, 1, 1, 0, 1]))\n+\t\telse:\n+\t\t\tgon_at[i] = ngc.size()\n+\t\t\tng.append_array(c)\n+\t\t\tngc.append(c.size())\n+\t\t\tngm.append(int(items[i][1]))\n+\to[\"f\"] = f\n+\to[\"fm\"] = fm\n+\tif has_fa:\n+\t\to[\"fa\"] = fa\n+\tif has_uv:\n+\t\to[\"fuv\"] = fu\n+\tif ngc.is_empty():\n+\t\to.erase(\"ng\")\n+\t\to.erase(\"ngc\")\n+\t\to.erase(\"ngm\")\n+\telse:\n+\t\to[\"ng\"] = ng\n+\t\to[\"ngc\"] = ngc\n+\t\to[\"ngm\"] = ngm\n+\tvar nq2 := fm.size()\n+\tvar map := PackedInt32Array()\n+\tvar made := PackedInt32Array()\n+\tfor i in items.size():\n+\t\tvar to := -1\n+\t\tif quad_at.has(i):\n+\t\t\tto = quad_at[i]\n+\t\telif gon_at.has(i):\n+\t\t\tto = nq2 + int(gon_at[i])\n+\t\tif i < all.size():\n+\t\t\tmap.append(to)\n+\t\telse:\n+\t\t\tmade.append(to)\n+\tdrop_dead_edges(o)\n+\treturn {\"map\": map, \"added\": made}\n+\n+\n+static func _wound_against(a: PackedInt32Array, b: PackedInt32Array) -> bool:\n+\tif a.size() < 2 or b.size() < 2:\n+\t\treturn false\n+\tvar i := b.find(a[0])\n+\tif i < 0:\n+\t\treturn false\n+\treturn b[(i + b.size() - 1) % b.size()] == a[1]\n+\n+\n+## Every face tidied (set_faces with no change: repeated corners, slivers and doubles out) - after points were merged.\n+static func tidy_faces(o: Dictionary) -> PackedInt32Array:\n+\treturn set_faces(o, {})[\"map\"]\n+\n+\n+## The faces either side of each edge in `edges` merged into one (Blender's dissolve edges): each group of faces joined\n+## across those edges becomes one face round its outline (4 corners: a quad, else an n-gon); a group whose outline\n+## isn't one loop (a hole in it) is left as it was. `strip`: points taken out of every face they're a corner of (a\n+## dissolved vertex on an outline). Points no face uses go. `o` changed in place; how many groups merged (0: nothing).\n+static func merge_across(o: Dictionary, edges: Array, strip := {}) -> int:\n+\tvar all := ECO.rings(o)\n+\tvar ef: Dictionary = ECO.adj(o)[\"edge_faces\"]\n+\tvar parent := {}\n+\tvar find := func(x: int) -> int:\n+\t\twhile parent[x] != x:\n+\t\t\tx = parent[x]\n+\t\treturn x\n+\tfor k: Vector2i in edges:\n+\t\tif not ef.has(k):\n+\t\t\tcontinue\n+\t\tvar fs: PackedInt32Array = ef[k]\n+\t\tif fs.size() != 2:\n+\t\t\tcontinue\n+\t\tfor fi in fs:\n+\t\t\tif not parent.has(fi):\n+\t\t\t\tparent[fi] = fi\n+\t\tvar ra: int = find.call(fs[0])\n+\t\tvar rb: int = find.call(fs[1])\n+\t\tif ra != rb:\n+\t\t\tparent[ra] = rb\n+\tvar groups := {}\n+\tfor fi: int in parent:\n+\t\tvar r: int = find.call(fi)\n+\t\tif not groups.has(r):\n+\t\t\tgroups[r] = []\n+\t\t(groups[r] as Array).append(fi)\n+\tvar change := {}\n+\tvar n := 0\n+\tfor r in groups:\n+\t\tvar gf: Array = groups[r]\n+\t\tvar out := _outline(all, gf)\n+\t\tif out.is_empty():\n+\t\t\tcontinue\n+\t\tchange[gf[0]] = out\n+\t\tfor i in range(1, gf.size()):\n+\t\t\tchange[gf[i]] = PackedInt32Array()\n+\t\tn += 1\n+\tif not strip.is_empty():\n+\t\tfor fi in all.size():\n+\t\t\tvar c: PackedInt32Array = change.get(fi, all[fi])\n+\t\t\tif c.is_empty():\n+\t\t\t\tcontinue\n+\t\t\tvar r := PackedInt32Array()\n+\t\t\tfor q in c:\n+\t\t\t\tif not strip.has(q):\n+\t\t\t\t\tr.append(q)\n+\t\t\tif r.size() != c.size() and r.size() >= 3:\n+\t\t\t\tchange[fi] = r\n+\tif change.is_empty():\n+\t\treturn 0\n+\tset_faces(o, change)\n+\tcompact(o)\n+\treturn maxi(n, 1)\n+\n+\n+## The one loop round faces `gf` (their sides used once, run as the faces run them) - empty when it isn't one loop.\n+static func _outline(all: Array, gf: Array) -> PackedInt32Array:\n+\tvar dir := {}\n+\tfor fi: int in gf:\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tfor s in c.size():\n+\t\t\tdir[Vector2i(c[s], c[(s + 1) % c.size()])] = true\n+\tvar nxt := {}\n+\tfor d: Vector2i in dir:\n+\t\tif dir.has(Vector2i(d.y, d.x)):\n+\t\t\tcontinue\n+\t\tif nxt.has(d.x):\n+\t\t\treturn PackedInt32Array()   # (a point the outline passes twice)\n+\t\tnxt[d.x] = d.y\n+\tif nxt.is_empty():\n+\t\treturn PackedInt32Array()\n+\tvar start: int = nxt.keys()[0]\n+\tvar loop := PackedInt32Array([start])\n+\tvar cur: int = nxt[start]\n+\twhile cur != start:\n+\t\tif loop.size() > nxt.size() or not nxt.has(cur):\n+\t\t\treturn PackedInt32Array()\n+\t\tloop.append(cur)\n+\t\tcur = nxt[cur]\n+\tif loop.size() != nxt.size():\n+\t\treturn PackedInt32Array()   # (more than one loop: a hole)\n+\treturn loop\n+\n+\n+## Every face (quad or n-gon) with a side in `pts` ({edge key: PackedInt32Array - its points end to end, either way})\n+## given those points as corners along that side (a quad so split becomes an n-gon).\n+static func split_sides(o: Dictionary, pts: Dictionary) -> void:\n+\tif pts.is_empty():\n+\t\treturn\n+\tvar all := ECO.rings(o)\n+\tvar change := {}\n+\tfor fi in all.size():\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tvar r := PackedInt32Array()\n+\t\tvar grew := false\n+\t\tfor i in c.size():\n+\t\t\tvar a := c[i]\n+\t\t\tvar b := c[(i + 1) % c.size()]\n+\t\t\tr.append(a)\n+\t\t\tvar k := ECO.ekey(a, b)\n+\t\t\tif pts.has(k):\n+\t\t\t\tvar l: PackedInt32Array = (pts[k] as PackedInt32Array).duplicate()\n+\t\t\t\tif l[0] != a:\n+\t\t\t\t\tl.reverse()\n+\t\t\t\tfor j in range(1, l.size() - 1):\n+\t\t\t\t\tr.append(l[j])\n+\t\t\t\t\tgrew = true\n+\t\tif grew:\n+\t\t\tchange[fi] = r\n+\tif not change.is_empty():\n+\t\tset_faces(o, change)\n+\n+\n+## Edge a-b split at share `t` from a (keeping its shape: ECC.split): the new point's index; the edge's record split in\n+## two. The faces on it aren't changed (split_sides does that).\n+static func split_edge_mid(o: Dictionary, a: int, b: int, t := 0.5) -> int:\n+\tvar p: PackedVector3Array = o[\"p\"]\n+\tvar sp := ECC.split(ECO.edge(o, a, b), p[a], p[b], t)\n+\tvar m := ECO.add_point(o, sp[\"point\"])\n+\t(o[\"e\"] as Dictionary).erase(ECO.ekey(a, b))\n+\tvar e1: Dictionary = sp[\"first\"]\n+\tvar e2: Dictionary = sp[\"second\"]\n+\tECO.set_edge(o, a, m, int(e1[\"k\"]), e1[\"c\"], int(e1[\"s\"]))\n+\tECO.set_edge(o, m, b, int(e2[\"k\"]), e2[\"c\"], int(e2[\"s\"]))\n+\treturn m\n+\n+\n+## Of `cands` ({point: true}), each point left between just two edges inside the surface (both on two faces) taken out\n+## of its faces - a point in the middle of a side after a merge (what Blender's dissolve does). The faces left with\n+## fewer than 3 corners go. How many were taken out.\n+static func strip_two_valent(o: Dictionary, cands: Dictionary) -> int:\n+\tvar ad := ECO.adj(o)\n+\tvar pe: Array = ad[\"point_edges\"]\n+\tvar ef: Dictionary = ad[\"edge_faces\"]\n+\tvar strip := {}\n+\tfor q: int in cands:\n+\t\tif q < 0 or q >= pe.size():\n+\t\t\tcontinue\n+\t\tvar nb: PackedInt32Array = pe[q]\n+\t\tif nb.size() != 2:\n+\t\t\tcontinue\n+\t\tvar inner := true\n+\t\tfor x in nb:\n+\t\t\tinner = inner and (ef.get(ECO.ekey(q, x), PackedInt32Array()) as PackedInt32Array).size() == 2\n+\t\tif inner:\n+\t\t\tstrip[q] = true\n+\tif strip.is_empty():\n+\t\treturn 0\n+\tvar all := ECO.rings(o)\n+\tvar change := {}\n+\tfor fi in all.size():\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tvar r := PackedInt32Array()\n+\t\tfor q in c:\n+\t\t\tif not strip.has(q):\n+\t\t\t\tr.append(q)\n+\t\tif r.size() != c.size():\n+\t\t\tchange[fi] = r\n+\tset_faces(o, change)\n+\tcompact(o)\n+\treturn strip.size()",
+      "added": 300,
+      "removed": 0,
+      "title": "static func chains",
+      "note": "+300 -0 lines."
+     }
+    ],
+    "added": 304,
+    "removed": 21
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/subdivide.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,7 +1,8 @@ \n extends RefCounted\n ## Subdivide faces: each selected face cut in four by two loop cuts through its two rings - a lone face can't be\n ## split without breaking its neighbours into n-gons, so the cuts run on through the rings (design \u00a74.1). `cuts`: how\n-## many each way. All quads.\n+## many each way. A triangle or an n-gon picked (since 2026-12-18) is cut into quads round a middle point, one a corner\n+## (Catmull-Clark's split), its sides' middles given to the faces beside it too (they gain a corner each).\n ##   run(o, sel, {cuts: int}) -> {o, sel, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 2,
+      "removed": 1,
+      "title": "Lines 1,8",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -17,6 +18,12 @@ static func run\n \tfor i in n:\n \t\tts.append(float(i + 1) / (n + 1))\n \tvar w := ECO.copy(o)\n+\tvar nq0 := ECO.face_count(o)\n+\tvar gons := PackedInt32Array()\n+\tfor fi in faces:\n+\t\tif fi >= nq0:\n+\t\t\tgons.append(fi - nq0)\n+\tfaces = U.quad_faces(o, faces)\n \t# (the rings' edges picked before any cut: side 0 and side 1 of each face - an edge already split by an earlier\n \t# ring is gone, its ring cut)\n \tvar todo: Array = []",
+      "added": 6,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -27,4 +34,52 @@ static func run\n \t\tvar ef: Dictionary = ECO.adj(w)[\"edge_faces\"]\n \t\tif ef.has(ECO.ekey(e.x, e.y)):\n \t\t\tU.cut_ring(w, e, ts)\n+\tif not gons.is_empty():\n+\t\t_split_ngons(w, gons)\n \treturn U.checked(w, U.sel_empty(), o, sel, \"Subdivide\")\n+\n+\n+## N-gons `gons` (their numbers among the n-gons) each cut into quads round its middle: a middle point on each side\n+## (kept on its curve), every face on a split side given the middle as a corner.\n+static func _split_ngons(o: Dictionary, gons: PackedInt32Array) -> void:\n+\tvar nq := ECO.face_count(o)\n+\tvar mids := {}\n+\tvar change := {}\n+\tvar added: Array = []\n+\tvar rings: Array = []\n+\tfor g in gons:\n+\t\trings.append([nq + g, ECO.ring(o, nq + g)])\n+\tfor it: Array in rings:\n+\t\tvar c: PackedInt32Array = it[1]\n+\t\tfor s in c.size():\n+\t\t\tvar k := ECO.ekey(c[s], c[(s + 1) % c.size()])\n+\t\t\tif not mids.has(k):\n+\t\t\t\tmids[k] = U.split_edge_mid(o, k.x, k.y)\n+\tfor it: Array in rings:\n+\t\tvar fi: int = it[0]\n+\t\tvar c: PackedInt32Array = it[1]\n+\t\tvar ctr := ECO.add_point(o, U.centre(o, fi))\n+\t\tvar slot := ECO.face_slot(o, fi)\n+\t\tvar n := c.size()\n+\t\tfor s in n:\n+\t\t\tvar m_here: int = mids[ECO.ekey(c[s], c[(s + 1) % n])]\n+\t\t\tvar m_prev: int = mids[ECO.ekey(c[(s + n - 1) % n], c[s])]\n+\t\t\tadded.append([PackedInt32Array([c[s], m_here, ctr, m_prev]), slot])\n+\t\tchange[fi] = PackedInt32Array()\n+\t# (the faces beside: the middles as corners)\n+\tvar all := ECO.rings(o)\n+\tfor fi in all.size():\n+\t\tif change.has(fi):\n+\t\t\tcontinue\n+\t\tvar c: PackedInt32Array = all[fi]\n+\t\tvar r := PackedInt32Array()\n+\t\tvar grew := false\n+\t\tfor s in c.size():\n+\t\t\tr.append(c[s])\n+\t\t\tvar k := ECO.ekey(c[s], c[(s + 1) % c.size()])\n+\t\t\tif mids.has(k):\n+\t\t\t\tr.append(mids[k])\n+\t\t\t\tgrew = true\n+\t\tif grew:\n+\t\t\tchange[fi] = r\n+\tU.set_faces(o, change, added)",
+      "added": 48,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+48 -0 lines."
+     }
+    ],
+    "added": 56,
+    "removed": 1
+   },
+   {
+    "path": "scripts/editor/ecurve/ops/weld.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,7 +1,7 @@ \n extends RefCounted\n ## Weld / merge vertices (M): the selected points made one - at their middle (at: \"centre\"), or at the first / last\n-## picked (\"first\" / \"last\"). Allowed only when no face loses a corner: two corners of one face merged would leave a\n-## triangle, so that's refused, with the face named.\n+## picked (\"first\" / \"last\"). Since 2026-12-18 (n-gons allowed in every edit) never refused for the faces: a face that\n+## loses a corner becomes a triangle (a 5-gon a quad), one left with two corners - or squashed flat onto another - goes.\n ##   run(o, sel, {at: \"centre\" | \"first\" | \"last\"}) -> {o, sel, error}\n \n const U := preload(\"res://scripts/editor/ecurve/ops/op_util.gd\")",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 1,7",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -15,17 +15,6 @@ static func run\n \t\tpts = s[\"p\"]   # (picked points: their order kept - first / last)\n \tif pts.size() < 2:\n \t\treturn U.fail(o, sel, \"Merge: select two or more vertices\")\n-\tvar f: PackedInt32Array = o[\"f\"]\n-\tvar inset := {}\n-\tfor q in pts:\n-\t\tinset[q] = true\n-\tfor fi in f.size() / 4:\n-\t\tvar n := 0\n-\t\tfor c in 4:\n-\t\t\tif inset.has(f[fi * 4 + c]):\n-\t\t\t\tn += 1\n-\t\tif n >= 2:\n-\t\t\treturn U.fail(o, sel, \"Merge: refused - face %d would lose a corner (two of its corners merged: a triangle)\" % fi)\n \tvar w := ECO.copy(o)\n \tvar p: PackedVector3Array = w[\"p\"]\n \tvar keep := pts[0]",
+      "added": 0,
+      "removed": 11,
+      "title": "static func run",
+      "note": "+0 -11 lines."
+     },
+     {
+      "diff": "@@ -47,5 +36,6 @@ static func run\n \t\tif q != keep:\n \t\t\tto[q] = keep\n \tU.merge_points(w, to)\n+\tU.tidy_faces(w)\n \tvar pm := U.compact(w)\n \treturn U.checked(w, {\"p\": PackedInt32Array([pm[keep]]), \"e\": [], \"f\": PackedInt32Array()}, o, sel, \"Merge\")",
+      "added": 1,
+      "removed": 0,
+      "title": "static func run",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 13
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_ecm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Revert puts the code's own parts back.",
+    "hunks": [
+     {
+      "diff": "@@ -1492,10 +1492,12 @@ static func code_scene\n \tvar i := 0\n \tfor mi in coll.find_children(\"*\", \"MeshInstance3D\", true, false):   # (each piece's place: a converted part shown there - panel_twins)\n \t\tmi.set_meta(CODE_ORDER, float(i))\n+\t\tmi.set_meta(CODE_XF, [mi.transform, mi.visible])   # (as built: Revert puts a moved, turned, scaled or hidden piece back)\n \t\ti += 1\n \n \n const CODE_ORDER := \"ec_code_order\"   # (a plain piece) its place among the code's parts\n+const CODE_XF := \"ec_code_xf\"         # (a plain piece) [transform, visible] as the code built it\n const CODE_AT := \"ec_code_at\"         # (an ECurve object Tab made of a part) {order, name}: the place and the name of the piece it stands for\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "static func code_scene",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/editor/morpheas/morpheas_model.gd",
+    "kind": "modified",
+    "explanation": "Changed: Revert puts the code's own parts back.",
+    "hunks": [
+     {
+      "diff": "@@ -828,21 +828,26 @@ func revert_asset\n func revert_asset() -> int:\n \tvar MECM: GDScript = load(MECM_PATH)\n \tvar r: Node3D = ecm_root()\n-\tif ed == null or r == null:\n+\tif ed == null:\n \t\treturn 0\n+\t# (the code's own parts moved, turned, scaled or hidden in Object mode: put back where it built them - the user,\n+\t# 2026-12-18: \"revert should actually completely revert the asset back to its initial state\")\n+\tvar n_plain := _revert_code_parts()\n+\tif r == null:\n+\t\treturn n_plain\n \tif r.has_meta(MECM.CODE_SRC):   # (an asset shown as its code makes it: every part Tab made ECurves made plain again - a build with no recipe)\n \t\tvar n_conv := 0\n \t\tfor l in MECM.tree_layers(r):\n \t\t\tn_conv += MECM.objects(l).size()\n \t\tif n_conv == 0:\n-\t\t\treturn 0\n+\t\t\treturn n_plain\n \t\tvar ct: Variant = ed.get(\"curve_tools\")\n \t\tif ct != null and ct.get(\"ec_edit\"):\n \t\t\tct.set_edit_mode(false)\n \t\ted.select_parts([])\n \t\ted.model.set_meta(\"ec_recipe_load\", {})\n \t\tm.request_build(0.0)\n-\t\treturn n_conv\n+\t\treturn n_conv + n_plain\n \tif not r.has_meta(MECM.GEN_META):\n \t\treturn 0\n \tvar rec: Dictionary = MECM.recipe_of(r)",
+      "added": 8,
+      "removed": 3,
+      "title": "func revert_asset",
+      "note": "+8 -3 lines."
+     },
+     {
+      "diff": "@@ -866,6 +871,44 @@ func revert_asset\n \treturn n\n \n \n+## The code's plain parts (\"Made by code\") that were moved, turned, scaled or hidden: back as the build made them (their\n+## CODE_XF), one undo step. A build from before they kept it: made again from the code. How many were put back.\n+func _revert_code_parts() -> int:\n+\tvar MECM: GDScript = load(MECM_PATH)\n+\tif ed == null or ed.model == null:\n+\t\treturn 0\n+\tvar items: Array = []\n+\tvar unknown := false\n+\tfor c in ed.model.find_children(\"*\", \"Node3D\", true, false):\n+\t\tif not c.has_meta(MECM.CODE_SRC) or c.is_queued_for_deletion():\n+\t\t\tcontinue\n+\t\tfor mi in (c as Node).find_children(\"*\", \"MeshInstance3D\", true, false):\n+\t\t\tif not mi.has_meta(MECM.CODE_ORDER) or mi.has_meta(MECM.OBJ_META):\n+\t\t\t\tcontinue\n+\t\t\tif not mi.has_meta(MECM.CODE_XF):\n+\t\t\t\tunknown = true\n+\t\t\t\tcontinue\n+\t\t\tvar was: Array = mi.get_meta(MECM.CODE_XF)\n+\t\t\tif not (mi as Node3D).transform.is_equal_approx(was[0]) or (mi as Node3D).visible != bool(was[1]):\n+\t\t\t\titems.append([mi, (mi as Node3D).transform, (mi as Node3D).visible, was[0], bool(was[1])])\n+\tif items.is_empty():\n+\t\tif unknown and m != null:   # (built before the parts kept their places: the code builds it again)\n+\t\t\tm.request_build(0.0)\n+\t\t\treturn 1\n+\t\treturn 0\n+\tvar put := func(back: bool):\n+\t\tfor it: Array in items:\n+\t\t\tvar mi: Node3D = it[0]\n+\t\t\tif is_instance_valid(mi):\n+\t\t\t\tmi.transform = it[3] if back else it[1]\n+\t\t\t\tmi.visible = it[4] if back else it[2]\n+\t\tif ed.has_method(\"_sync_gizmo\"):\n+\t\t\ted.call_deferred(\"_sync_gizmo\")\n+\t\ted.view.request()\n+\ted._do(\"Revert the asset\", put.bind(true), put.bind(false), items.map(func(it): return it[0]))\n+\treturn items.size()\n+\n+\n static func _tris(mesh: Mesh) -> int:\n \tvar n := 0\n \tfor s in mesh.get_surface_count():",
+      "added": 38,
+      "removed": 0,
+      "title": "func revert_asset",
+      "note": "+38 -0 lines."
+     }
+    ],
+    "added": 46,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/assets/custom_assets.gd",
+    "kind": "modified",
+    "explanation": "Changed: Leaving a place never waits on its background work.",
+    "hunks": [
+     {
+      "diff": "@@ -284,5 +284,5 @@ class Holder:\n \n \tfunc _exit_tree() -> void:\n \t\tif _task >= 0:\n-\t\t\tWorkerThreadPool.wait_for_task_completion(_task)\n+\t\t\tJobs.adopt(_task)   # (let go, not waited for: it merges only into its captured `out`)\n \t\t\t_task = -1",
+      "added": 1,
+      "removed": 1,
+      "title": "class Holder:",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/cosmos_fishing.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -718,6 +718,9 @@ func _fish_mesh_async\n \t\tif not is_inside_tree():\n \t\t\tbreak\n \t\tawait get_tree().process_frame\n+\tif not WorkerThreadPool.is_task_completed(tid):\n+\t\tJobs.adopt(tid)   # (left the tree first: let go, not waited for - it writes only into `out`)\n+\t\treturn\n \tWorkerThreadPool.wait_for_task_completion(tid)\n \tif not out.is_empty() and is_instance_valid(mi):\n \t\tmi.mesh = LOOK.mesh_from(out[0])",
+      "added": 3,
+      "removed": 0,
+      "title": "func _fish_mesh_async",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -744,7 +747,7 @@ func _end_reveal\n \n func _exit_tree() -> void:\n \tif _rod_task >= 0:\n-\t\tWorkerThreadPool.wait_for_task_completion(_rod_task)\n+\t\tJobs.adopt(_rod_task)   # (let go, not waited for: it fills the characters' own cache)\n \t\t_rod_task = -1\n \tvar w := _walker()\n \tif w and w.has_meta(\"pose_clip\"):",
+      "added": 1,
+      "removed": 1,
+      "title": "func _end_reveal",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/cosmos_underwater.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -296,8 +296,9 @@ func _begin\n \tpl.add_child(_root)\n \tvar shape := pl.shape\n \tvar seed := int(pl.rec.get(\"seed\", 1))\n-\t_design_out = {}\n-\t_design_task = WorkerThreadPool.add_task(func(): _design_out = design_of(shape, seed), false, \"undersea design\")\n+\tvar hold := {}   # (the worker writes only into this - never into self, which may be gone: _drop lets it go)\n+\t_design_out = hold\n+\t_design_task = WorkerThreadPool.add_task(func(): hold[\"v\"] = design_of(shape, seed), false, \"undersea design\")\n \n \n ## (Main) The worker's results taken in: the design, then its meshes (one a",
+      "added": 3,
+      "removed": 2,
+      "title": "func _begin",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -306,7 +307,7 @@ func _collect\n \tif _design_task != -1 and WorkerThreadPool.is_task_completed(_design_task):\n \t\tWorkerThreadPool.wait_for_task_completion(_design_task)\n \t\t_design_task = -1\n-\t\tdesign = _design_out\n+\t\tdesign = _design_out.get(\"v\", {})\n \t\t_design_out = {}\n \t\t_mesh_todo = []\n \t\tfor sp: Dictionary in design[\"plants\"]:",
+      "added": 1,
+      "removed": 1,
+      "title": "func _collect",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -327,7 +328,7 @@ func _collect\n \tif _area_task != -1 and WorkerThreadPool.is_task_completed(_area_task):\n \t\tWorkerThreadPool.wait_for_task_completion(_area_task)\n \t\t_area_task = -1\n-\t\tvar out := _area_out\n+\t\tvar out: Dictionary = _area_out.get(\"v\", {})\n \t\t_area_out = {}\n \t\tfor k in out[\"fresh\"]:\n \t\t\tcells[k] = out[\"fresh\"][k]",
+      "added": 1,
+      "removed": 1,
+      "title": "func _collect",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -486,8 +487,9 @@ func _plan\n \tvar shape := planet.shape\n \tvar dz := design\n \tvar have := cells\n-\t_area_out = {}\n-\t_area_task = WorkerThreadPool.add_task(func(): _area_out = _build_area(shape, dz, keys, todo, have, g), false, \"undersea cells\")\n+\tvar hold := {}   # (written by the worker alone - never self: _drop lets the task go)\n+\t_area_out = hold\n+\t_area_task = WorkerThreadPool.add_task(func(): hold[\"v\"] = _build_area(shape, dz, keys, todo, have, g), false, \"undersea cells\")\n \n \n ## (Worker) The missing cells built, then every kind's instances of all the cells joined.",
+      "added": 3,
+      "removed": 2,
+      "title": "func _plan",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -787,12 +789,15 @@ func _drop\n func _drop() -> void:\n \t_shells(true)\n \t_near_sight(false)\n+\t# (let go, not waited for - a wait here hung the teardown; each task writes only into its own holder)\n \tif _design_task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_design_task)\n+\t\tJobs.adopt(_design_task)\n \t\t_design_task = -1\n \tif _area_task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_area_task)\n+\t\tJobs.adopt(_area_task)\n \t\t_area_task = -1\n+\t_design_out = {}\n+\t_area_out = {}\n \tif _root and is_instance_valid(_root):\n \t\t_root.queue_free()\n \t_root = null",
+      "added": 5,
+      "removed": 2,
+      "title": "func _drop",
+      "note": "+5 -2 lines."
+     }
+    ],
+    "added": 13,
+    "removed": 8
+   },
+   {
+    "path": "scripts/world/life/creature_rig.gd",
+    "kind": "modified",
+    "explanation": "Changed: Creatures' generated motions back.",
+    "hunks": [
+     {
+      "diff": "@@ -76,7 +76,9 @@ static func build\n \t\treturn {}\n \tvar p := MorpheasAdapters.defaults(a)\n \tp.merge(e[\"params\"], true)\n-\tvar r: Dictionary = (a[\"build\"] as Callable).call(load(str(a[\"source\"])), {\"emp\": \"\", \"seed\": 1, \"params\": p})\n+\t# (built with cages whatever the asset: the rig and its clips live on the cage model - since 0122 plain builds have none)\n+\tvar r: Dictionary = load(\"res://scripts/world/ecurve/ec_edited.gd\").with_cages(func():\n+\t\treturn (a[\"build\"] as Callable).call(load(str(a[\"source\"])), {\"emp\": \"\", \"seed\": 1, \"params\": p}))\n \tif r.get(\"node\") is Node:\n \t\t(r[\"node\"] as Node).free()\n \tvar d := from_model(r.get(\"model\"), id)",
+      "added": 3,
+      "removed": 1,
+      "title": "static func build",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/looks/creature_mesh.gd",
+    "kind": "modified",
+    "explanation": "Changed: Creatures' generated motions back.",
+    "hunks": [
+     {
+      "diff": "@@ -146,7 +146,7 @@ ## \n ## (Any thread) The shape of `key`, made once. A key ending \"|j\": the shape riding a jaw (COLOR b 0 - the shader\n ## opens it about its hinge: a drakaina's lower jaw, its teeth, its tongue).\n static func shape(key: String) -> Array:\n-\tvar ck := key\n+\tvar ck := key + (\"|cages\" if CEC.EDITED.cages() else \"\")   # (made with cages or plain: cached apart - a plain one has none)\n \t_lock.lock()\n \tvar a: Variant = _cache.get(ck)\n \t_lock.unlock()",
+      "added": 1,
+      "removed": 1,
+      "title": "##",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/space/cosmos_deposits.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -124,7 +124,7 @@ func _ready\n \n func _exit_tree() -> void:\n \tif _task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_task)\n+\t\tJobs.adopt(_task)   # (let go, not waited for: it writes only into the array it captured)\n \t\t_task = -1\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _ready",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -150,7 +150,8 @@ func _process\n \t\tvar r: float = planet.radius\n \t\tvar sd := int(shape.look.get(\"seed\", 0.0) * 1000.0)\n \t\tvar mix: Dictionary = MIX.get(str(planet.rec.get(\"type\", \"\")), MIX[\"\"])\n-\t\t_task = WorkerThreadPool.add_task(func(): out.append_array(_find(shape, r, sd, mix, local, dug.duplicate())), false, \"deposits\")\n+\t\tvar dugc := dug.duplicate()   # (copied here: the save's dictionary may change while the worker reads)\n+\t\t_task = WorkerThreadPool.add_task(func(): out.append_array(_find(shape, r, sd, mix, local, dugc)), false, \"deposits\")\n \t_reground()\n \n ",
+      "added": 2,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+2 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos_planet.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -2032,11 +2032,14 @@ func _exit_tree\n \tif _flora_task != -1:\n \t\tWorkerThreadPool.wait_for_task_completion(_flora_task)\n \t\t_flora_task = -1\n+\t# (the caves and the water: let go, not waited for - each writes only into the shape / the holder it captured, and\n+\t# stops on _stop. The tasks bound to this planet - patches, flora, stands, the near plants - are still waited for:\n+\t# they read and write the planet, which is freed after this)\n \tif _cave_task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_cave_task)\n+\t\tJobs.adopt(_cave_task)\n \t\t_cave_task = -1\n \tif _water_task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_water_task)\n+\t\tJobs.adopt(_water_task)\n \t\t_water_task = -1\n \tfor p: Patch in _busy:\n \t\tif p.task != -1:",
+      "added": 5,
+      "removed": 2,
+      "title": "func _exit_tree",
+      "note": "+5 -2 lines."
+     }
+    ],
+    "added": 5,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos_ring_fields.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -29,13 +29,14 @@ func _ready\n \n \n func _exit_tree() -> void:\n+\t# (let go, not waited for - each writes only into the array it captured)\n \tfor k in _pending:\n-\t\tWorkerThreadPool.wait_for_task_completion(_pending[k][\"task\"])\n+\t\tJobs.adopt(int(_pending[k][\"task\"]))\n \t_pending.clear()\n \tif _mesh_task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_mesh_task)\n+\t\tJobs.adopt(_mesh_task)\n \t\t_mesh_task = -1\n-\t\t_take_meshes()\n+\t\t_mesh_out = []   # (a fresh one: the task let go may still fill the old)\n \n \n func _process(delta: float) -> void:",
+      "added": 4,
+      "removed": 3,
+      "title": "func _ready",
+      "note": "+4 -3 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/space/cosmos_rocks.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -197,7 +197,7 @@ func _exit_tree\n func _exit_tree() -> void:\n \tfor i in _carved:\n \t\tif int(_carved[i][\"task\"]) != -1:\n-\t\t\tWorkerThreadPool.wait_for_task_completion(_carved[i][\"task\"])\n+\t\t\tJobs.adopt(int(_carved[i][\"task\"]))   # (let go: it writes only into its captured `out`)\n \t\t\t_carved[i][\"task\"] = -1\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _exit_tree",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -610,7 +610,7 @@ func _size\n \t\t(c[\"mm\"] as MultiMesh).set_instance_transform(0, Transform3D(b, rocks[i][0]) if r > 0.0 else gone)\n \t\tif r <= 0.0:\n \t\t\tif int(c[\"task\"]) != -1:\n-\t\t\t\tWorkerThreadPool.wait_for_task_completion(c[\"task\"])\n+\t\t\t\tJobs.adopt(int(c[\"task\"]))   # (let go, not waited for)\n \t\t\t(c[\"mmi\"] as Node).queue_free()\n \t\t\t_carved.erase(i)\n \t\treturn",
+      "added": 1,
+      "removed": 1,
+      "title": "func _size",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/cosmos_waters.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -296,9 +296,10 @@ func _enter_tree\n \n func _exit_tree() -> void:\n \t_stop[0] = true\n+\t# (let go, not waited for - each writes only into what it captured: the holder, the world's water; stopped above)\n \tif _ford_task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_ford_task)\n+\t\tJobs.adopt(_ford_task)\n \t\t_ford_task = -1\n \tif _task != -1:\n-\t\tWorkerThreadPool.wait_for_task_completion(_task)\n+\t\tJobs.adopt(_task)\n \t\t_task = -1",
+      "added": 3,
+      "removed": 2,
+      "title": "func _enter_tree",
+      "note": "+3 -2 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/mega_city.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -63,7 +63,7 @@ func setup\n \n func _exit_tree() -> void:\n \tif _task >= 0:\n-\t\tWorkerThreadPool.wait_for_task_completion(_task)\n+\t\tJobs.adopt(_task)   # (let go, not waited for: build() is static, it appends only to its captured `out`)\n \t\t_task = -1\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func setup",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/space/megaship.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -89,7 +89,7 @@ func _put_hull\n \n func _exit_tree() -> void:\n \tif has_meta(\"skin_task\"):\n-\t\tWorkerThreadPool.wait_for_task_completion(int(get_meta(\"skin_task\")))\n+\t\tJobs.adopt(int(get_meta(\"skin_task\")))   # (let go, not waited for: skin() is static, it fills only `out`)\n \t\tremove_meta(\"skin_task\")\n \tsuper._exit_tree()\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _put_hull",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/station/cosmos_hangar.gd",
+    "kind": "modified",
+    "explanation": "Changed: Leaving a place never waits on its background work.",
+    "hunks": [
+     {
+      "diff": "@@ -103,7 +103,16 @@ func setup\n \t_lamps = _look._lamps\n \t_spots = _look._spots\n \tvar holes: Array = st.platforms[platform][\"holes\"] if not st.platforms.is_empty() else [[0.0, CosmosStation.PAD_SMALL]]\n-\t_task = WorkerThreadPool.add_task(_build.bind(holes, _rng.seed))\n+\t# (the worker writes only into what it captured - the look, a holder - never into self: _exit_tree lets it go)\n+\tvar look := _look\n+\tvar hold := {}\n+\tset_meta(\"build_out\", hold)\n+\tvar nav_in := [xi, xr, W, _walk, _blocks]\n+\tvar sd := _rng.seed\n+\t_task = WorkerThreadPool.add_task(func():\n+\t\tlook.make(holes, sd)\n+\t\thold[\"mesh\"] = look.mesh\n+\t\thold[\"nav\"] = nav_of(nav_in[0], nav_in[1], nav_in[2], nav_in[3], nav_in[4], holes))\n \t_staff = _plan_people()\n \tif _staff.is_empty():   # (no one in the records - a test's bare galaxy: the port's usual hands)\n \t\tfor s in STAFF:",
+      "added": 10,
+      "removed": 1,
+      "title": "func setup",
+      "note": "+10 -1 lines."
+     },
+     {
+      "diff": "@@ -121,6 +130,12 @@ func _process\n \t\t\treturn\n \t\tWorkerThreadPool.wait_for_task_completion(_task)\n \t\t_task = -1\n+\t\tvar hold: Dictionary = get_meta(\"build_out\", {})\n+\t\tremove_meta(\"build_out\")\n+\t\tif hold.has(\"mesh\"):\n+\t\t\t_mesh = hold[\"mesh\"]\n+\t\t\t_nav = hold[\"nav\"][0]\n+\t\t\t_nav_o = hold[\"nav\"][1]\n \t\t_finish()\n \t\treturn\n \tif _spawned < _staff.size():   # (its people: one a frame)",
+      "added": 6,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -187,8 +202,9 @@ func _build\n \n func _exit_tree() -> void:\n \tif _task >= 0:\n-\t\tWorkerThreadPool.wait_for_task_completion(_task)\n+\t\tJobs.adopt(_task)   # (let go, not waited for: it writes only into its holder and the look)\n \t\t_task = -1\n+\t\tremove_meta(\"build_out\")\n \n \n func _focus_local() -> Vector3:",
+      "added": 2,
+      "removed": 1,
+      "title": "func _build",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -490,9 +506,17 @@ ## through doors, never through a crate. Built on the worker\n \n \n func _make_nav(holes: Array) -> AStarGrid2D:\n+\tvar r := nav_of(xi, xr, W, _walk, _blocks, holes)\n+\t_nav_o = r[1]\n+\treturn r[0]\n+\n+\n+## (Any thread) The walking grid of a hall: [AStarGrid2D, its origin cell] - from the hall's inner wall and far end, half\n+## width, walkable rects, blocks and lift holes (no member read: a worker builds it).\n+static func nav_of(ixi: float, ixr: float, hw: float, walk: Array, blocks: Array, holes: Array) -> Array:\n \tvar g := AStarGrid2D.new()\n-\t_nav_o = Vector2i(floori(xi) - 1, floori(-W) - 1)\n-\tvar size := Vector2i(ceili(xr - xi) + 3, ceili(W * 2.0) + 3)\n+\tvar o := Vector2i(floori(ixi) - 1, floori(-hw) - 1)\n+\tvar size := Vector2i(ceili(ixr - ixi) + 3, ceili(hw * 2.0) + 3)\n \tg.region = Rect2i(Vector2i.ZERO, size)\n \tg.cell_size = Vector2.ONE\n \tg.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES",
+      "added": 10,
+      "removed": 2,
+      "title": "## through doors, never through a crate. Built on the worker",
+      "note": "+10 -2 lines."
+     },
+     {
+      "diff": "@@ -500,24 +524,24 @@ static func nav_of\n \tg.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE\n \tg.update()\n \tg.fill_solid_region(g.region, true)\n-\tfor r in _walk:   # (the floor: a cell walkable when its middle is 0.5 m inside a rect)\n+\tfor r in walk:   # (the floor: a cell walkable when its middle is 0.5 m inside a rect)\n \t\tfor x in range(ceili(float(r[0]) + 0.5 - 0.5), floori(float(r[2]) - 0.5 - 0.5) + 1):\n \t\t\tfor z in range(ceili(float(r[1]) + 0.5 - 0.5), floori(float(r[3]) - 0.5 - 0.5) + 1):\n-\t\t\t\tg.set_point_solid(Vector2i(x, z) - _nav_o, false)\n-\tfor b in _blocks:   # (round its things: 0.5 m clear)\n+\t\t\t\tg.set_point_solid(Vector2i(x, z) - o, false)\n+\tfor b in blocks:   # (round its things: 0.5 m clear)\n \t\tfor x in range(floori(float(b[0]) - 0.5 - 0.5), ceili(float(b[2]) + 0.5 - 0.5) + 1):\n \t\t\tfor z in range(floori(float(b[1]) - 0.5 - 0.5), ceili(float(b[3]) + 0.5 - 0.5) + 1):\n-\t\t\t\tvar c := Vector2i(x, z) - _nav_o\n+\t\t\t\tvar c := Vector2i(x, z) - o\n \t\t\t\tif g.is_in_boundsv(c):\n \t\t\t\t\tg.set_point_solid(c, true)\n \tfor h in holes:   # (the lifts: ships come down on them - walked round, not across)\n \t\tvar hs := float(h[1]) * 0.5 + 1.0\n \t\tfor x in range(floori(-hs), ceili(hs) + 1):\n \t\t\tfor z in range(floori(float(h[0]) - hs), ceili(float(h[0]) + hs) + 1):\n-\t\t\t\tvar c := Vector2i(x, z) - _nav_o\n+\t\t\t\tvar c := Vector2i(x, z) - o\n \t\t\t\tif g.is_in_boundsv(c):\n \t\t\t\t\tg.set_point_solid(c, true)\n-\treturn g\n+\treturn [g, o]\n \n \n func _cell(p: Vector3) -> Vector2i:",
+      "added": 6,
+      "removed": 6,
+      "title": "static func nav_of",
+      "note": "+6 -6 lines."
+     }
+    ],
+    "added": 34,
+    "removed": 10
+   },
+   {
+    "path": "tests/test_ec_ops.gd",
+    "kind": "modified",
+    "explanation": "Changed: ECurve editing: n-gons allowed, quads first.",
+    "hunks": [
+     {
+      "diff": "@@ -1,7 +1,9 @@ \n extends TestCase\n ## The ECurves editor's operations (scripts/editor/ecurve/ops/*.gd; design \u00a74.1, \u00a74.7): each op's result valid\n-## (ECO.validate) and all quads, the object given never changed, refusals with their reasons, extrude of 1 face and of\n-## a 2 x 2 region, and a fuzz of 500 random ops that never makes an n-gon.\n+## (ECO.validate) and quads wherever the quad way can be taken, the object given never changed, refusals with their\n+## reasons, extrude of 1 face and of a 2 x 2 region, the n-gon ways (since 2026-12-18 - the user: \"N-gons is fine, is\n+## allowed it for all edit modes\": where the quad way can't be done an op makes triangles / n-gons instead of refusing),\n+## and a fuzz of 500 random ops that never makes an invalid cage.\n \n const ECO := preload(\"res://scripts/world/ecurve/ec_object.gd\")\n const K := preload(\"res://scripts/world/ecurve/ec_kit.gd\")",
+      "added": 4,
+      "removed": 2,
+      "title": "Lines 1,9",
+      "note": "+4 -2 lines."
+     },
+     {
+      "diff": "@@ -141,10 +143,13 @@ func test_loops_rings_weld_delete_shape\n \tvar cr := run(\"collapse_ring\", b4, _sel([], [mid_e]))\n \t_quads_ok(cr[\"o\"], \"collapse ring\")\n \tcheck(ECO.face_count(cr[\"o\"]) < 24, \"collapse ring: a ring of quads gone (%d)\" % ECO.face_count(cr[\"o\"]))\n-\t# weld: two points of one face refused, two of different faces welded\n+\t# weld: two corners of one face merged - that face and the one across the edge become triangles (no refusal)\n \tvar f: PackedInt32Array = b4[\"f\"]\n \tvar wr := run(\"weld\", b4, _sel([f[0], f[1]]))\n-\tcheck(str(wr[\"error\"]).contains(\"lose a corner\"), \"weld: two corners of one face refused (%s)\" % wr[\"error\"])\n+\tcheck_eq(wr[\"error\"], \"\", \"weld: two corners of one face merged\")\n+\tcheck_eq(ECO.validate(wr[\"o\"]), \"\", \"weld into triangles: valid\")\n+\tcheck_eq(ECO.ngon_count(wr[\"o\"]), 2, \"weld: the two faces on that edge are triangles now\")\n+\tcheck_eq(ECO.face_count(wr[\"o\"]), 22, \"weld: the other 22 stay quads\")\n \tvar del := run(\"delete\", b4, _sel([], [], [0]))\n \t_quads_ok(del[\"o\"], \"delete a face\")\n \tcheck_eq(ECO.face_count(del[\"o\"]), 23, \"delete: one face gone\")",
+      "added": 5,
+      "removed": 2,
+      "title": "func test_loops_rings_weld_delete_shape",
+      "note": "+5 -2 lines."
+     },
+     {
+      "diff": "@@ -183,13 +188,17 @@ func test_loops_rings_weld_delete_shape\n \t\t_quads_ok(r[\"o\"], \"state \" + st)\n \tvar ev := run(\"element_state\", b4, _sel([f0[0]]), {\"state\": \"sharp\"})\n \tcheck_eq(ES.state_of(ev[\"o\"], _sel([f0[0]])), \"sharp\", \"a vertex made sharp reads sharp\")\n-\t# dissolve: edges - their loop; faces across a whole loop - merged; two faces of a longer loop - refused\n+\t# dissolve: edges - their loop; faces across a whole loop - merged; two faces of a longer loop - one n-gon\n \tvar ds := run(\"dissolve\", b4, _sel([], [mid_e]))\n \tcheck_eq(ds[\"error\"], \"\", \"dissolve an edge: done\")\n \tcheck_eq(ECO.face_count(ds[\"o\"]), 16, \"dissolve an edge: its loop gone (24 -> 16)\")\n \tvar ef4: Dictionary = ECO.adj(b4)[\"edge_faces\"]\n \tvar pair: PackedInt32Array = ef4[mid_e]\n-\tcheck(str(run(\"dissolve\", b4, _sel([], [], [pair[0], pair[1]]))[\"error\"]).contains(\"refused\"), \"dissolve two faces of a longer loop: refused\")\n+\tvar d2 := run(\"dissolve\", b4, _sel([], [], [pair[0], pair[1]]))\n+\tcheck_eq(d2[\"error\"], \"\", \"dissolve two faces of a longer loop: done (the n-gon way)\")\n+\tcheck_eq(ECO.validate(d2[\"o\"]), \"\", \"dissolve two faces: valid\")\n+\tcheck_eq(ECO.all_faces(d2[\"o\"]), 23, \"dissolve two faces: one face where there were two\")\n+\tcheck_eq(ECO.ngon_count(d2[\"o\"]), 1, \"dissolve two faces: an n-gon (6 sides: the loop runs on past them)\")\n \tvar ring: Array = []\n \tvar lp: Dictionary = load(OPS + \"op_util.gd\").edge_loop(b4, mid_e.x, mid_e.y)\n \tvar lpts: PackedInt32Array = lp[\"pts\"]",
+      "added": 6,
+      "removed": 2,
+      "title": "func test_loops_rings_weld_delete_shape",
+      "note": "+6 -2 lines."
+     },
+     {
+      "diff": "@@ -244,7 +253,10 @@ func test_refusals\n \tvar p: PackedVector3Array = oc[\"o\"][\"p\"]\n \tvar bottom: Array = ECO.rim_edges(oc[\"o\"]).filter(func(k): return p[k.x].y < 0.5 and p[k.y].y < 0.5)\n \tif bottom.size() % 2 == 1:\n-\t\tcheck(str(run(\"grid_fill\", oc[\"o\"], _sel([], bottom))[\"error\"]).contains(\"even\"), \"grid fill of an odd hole: refused\")\n+\t\tvar gfo := run(\"grid_fill\", oc[\"o\"], _sel([], bottom))\n+\t\tcheck_eq(gfo[\"error\"], \"\", \"grid fill of an odd hole: filled with one face\")\n+\t\tcheck_eq(ECO.validate(gfo[\"o\"]), \"\", \"odd grid fill: valid\")\n+\t\tcheck_eq(ECO.ngon_count(gfo[\"o\"]), 1, \"odd grid fill: one n-gon\")\n \tvar g := K.tube(\"g\", Vector3.ZERO, Vector3(0, 1, 0), 0.5, 0.5, 8, {\"caps\": \"open\"})\n \tK._unemit(g)\n \tvar g2 := K.tube(\"g2\", Vector3(0, 2, 0), Vector3(0, 3, 0), 0.5, 0.5, 12, {\"caps\": \"open\"})",
+      "added": 4,
+      "removed": 1,
+      "title": "func test_refusals",
+      "note": "+4 -1 lines."
+     },
+     {
+      "diff": "@@ -252,14 +264,73 @@ func test_refusals\n \tvar both := K.merge(g, g2)\n \tvar pp: PackedVector3Array = both[\"p\"]\n \tvar inner: Array = ECO.rim_edges(both).filter(func(k): return absf(pp[k.x].y - 1.0) < 1e-3 or absf(pp[k.x].y - 2.0) < 1e-3)\n-\tcheck(str(run(\"bridge\", both, _sel([], inner))[\"error\"]).contains(\"match\"), \"bridge of 8 to 12: refused (loop cut to match)\")\n-\t# a pole: the box's corner points are poles of valence 3 - dissolving a loop through one is refused\n-\tcheck(str(run(\"dissolve_loop\", b, _sel([], [ECO.side(b, 0, 0)]))[\"error\"]) != \"\", \"dissolve loop through poles: refused\")\n+\tvar b812 := run(\"bridge\", both, _sel([], inner))\n+\tcheck_eq(b812[\"error\"], \"\", \"bridge of 8 to 12: done\")\n+\tcheck_eq(ECO.validate(b812[\"o\"]), \"\", \"bridge 8 to 12: valid\")\n+\tcheck_eq(ECO.all_faces(b812[\"o\"]) - ECO.all_faces(both), 12, \"bridge 8 to 12: a band of 12 faces\")\n+\tcheck_eq(ECO.ngon_count(b812[\"o\"]), 4, \"bridge 8 to 12: 8 quads and 4 triangles\")\n+\t# a pole: the box's corner points are poles of valence 3 - dissolving a loop through one: the n-gon way\n+\tvar dlp := run(\"dissolve_loop\", b, _sel([], [ECO.side(b, 0, 0)]))\n+\tcheck_eq(dlp[\"error\"], \"\", \"dissolve loop through poles: done the n-gon way\")\n+\tcheck_eq(ECO.validate(dlp[\"o\"]), \"\", \"dissolve loop through poles: valid\")\n \n \n-## 500 random ops on random selections: never an invalid cage, never an n-gon but the knife's (since 2026-12-14 it makes\n-## triangles and n-gons; the quad ops leave those alone - the cage starts again when they pile up).\n-func test_fuzz_never_an_ngon() -> void:\n+## The n-gon ways (2026-12-18): a box with a triangle and a pentagon on it (two corners of a face merged, one more\n+## corner on a side), then every face op on them - valid, and the corner counts as each op promises.\n+func test_ngon_ops() -> void:\n+\tvar b4 := _box4()\n+\tvar f: PackedInt32Array = b4[\"f\"]\n+\tvar o: Dictionary = run(\"weld\", b4, _sel([f[0], f[1]]))[\"o\"]\n+\tcheck_eq(ECO.ngon_count(o), 2, \"two triangles to work on\")\n+\tvar nq := ECO.face_count(o)\n+\tvar tri := nq   # (the first n-gon)\n+\tcheck_eq(ECO.ring(o, tri).size(), 3, \"a triangle\")\n+\t# extrude a triangle: 3 side quads, the top still a triangle\n+\tvar ex := run(\"extrude\", o, _sel([], [], [tri]), {\"depth\": 0.3})\n+\tcheck_eq(ex[\"error\"], \"\", \"extrude a triangle: done\")\n+\tcheck_eq(ECO.validate(ex[\"o\"]), \"\", \"extrude a triangle: valid\")\n+\tcheck_eq(ECO.all_faces(ex[\"o\"]), ECO.all_faces(o) + 3, \"extrude a triangle: 3 sides\")\n+\tcheck_eq(ECO.ngon_count(ex[\"o\"]), 2, \"extrude a triangle: the top a triangle still\")\n+\t# inset a triangle: a ring of 3 quads, a smaller triangle\n+\tvar ins := run(\"inset\", o, _sel([], [], [tri]), {\"width\": 0.05})\n+\tcheck_eq(ins[\"error\"], \"\", \"inset a triangle: done\")\n+\tcheck_eq(ECO.validate(ins[\"o\"]), \"\", \"inset a triangle: valid\")\n+\tcheck_eq(ECO.all_faces(ins[\"o\"]), ECO.all_faces(o) + 3, \"inset a triangle: a ring of 3\")\n+\t# subdivide a triangle: 3 quads round its middle; the faces beside gain a corner each\n+\tvar sd := run(\"subdivide\", o, _sel([], [], [tri]))\n+\tcheck_eq(sd[\"error\"], \"\", \"subdivide a triangle: done\")\n+\tcheck_eq(ECO.validate(sd[\"o\"]), \"\", \"subdivide a triangle: valid\")\n+\tcheck_eq(ECO.all_faces(sd[\"o\"]), ECO.all_faces(o) + 2, \"subdivide a triangle: into 3\")\n+\t# flip the whole piece: n-gons turned too (a valid cage - wound alike)\n+\tvar fl := run(\"flip\", o, _sel([], [], [tri]))\n+\tcheck_eq(fl[\"error\"], \"\", \"flip with n-gons: done\")\n+\tcheck_eq(ECO.validate(fl[\"o\"]), \"\", \"flip with n-gons: valid\")\n+\t# bevel an edge beside a triangle: a local chamfer\n+\tvar tr := ECO.ring(o, tri)\n+\tvar be := run(\"bevel\", o, _sel([], [ECO.ekey(tr[0], tr[1])]), {\"width\": 0.05})\n+\tcheck_eq(be[\"error\"], \"\", \"bevel beside a triangle: done\")\n+\tcheck_eq(ECO.validate(be[\"o\"]), \"\", \"bevel beside a triangle: valid\")\n+\tcheck(ECO.all_faces(be[\"o\"]) > ECO.all_faces(o), \"bevel beside a triangle: a strip added\")\n+\t# dissolve one vertex alone (the quad way needs two in a row): its faces merged into one\n+\tvar ad := ECO.adj(b4)\n+\tvar mid := -1\n+\tfor q in (b4[\"p\"] as PackedVector3Array).size():\n+\t\tif (ad[\"point_edges\"][q] as PackedInt32Array).size() == 4:\n+\t\t\tmid = q\n+\t\t\tbreak\n+\tvar dv := run(\"dissolve\", b4, _sel([mid]))\n+\tcheck_eq(dv[\"error\"], \"\", \"dissolve one vertex: done\")\n+\tcheck_eq(ECO.validate(dv[\"o\"]), \"\", \"dissolve one vertex: valid\")\n+\tcheck_eq(ECO.all_faces(dv[\"o\"]), 21, \"dissolve one vertex: its 4 faces one\")\n+\t# merge three points of one quad: a face of two corners goes, no refusal\n+\tvar w3 := run(\"weld\", b4, _sel([f[0], f[1], f[2]]))\n+\tcheck_eq(w3[\"error\"], \"\", \"merge 3 corners of a face: done\")\n+\tcheck_eq(ECO.validate(w3[\"o\"]), \"\", \"merge 3 corners of a face: valid\")\n+\n+\n+## 500 random ops on random selections: never an invalid cage (since 2026-12-18 any op may make triangles and n-gons\n+## where its quad way can't be taken - the cage starts again when they pile up).\n+func test_fuzz_always_valid() -> void:\n \tvar rng := RandomNumberGenerator.new()\n \trng.seed = 1210\n \tvar names := [\"extrude\", \"inset\", \"loop_cut\", \"subdivide\", \"bevel\", \"weld\", \"collapse_ring\", \"dissolve_loop\", \"delete\",",
+      "added": 65,
+      "removed": 6,
+      "title": "func test_refusals",
+      "note": "+65 -6 lines."
+     },
+     {
+      "diff": "@@ -276,7 +347,7 @@ func test_fuzz_always_valid\n \t\tmatch rng.randi() % 3:\n \t\t\t0:\n \t\t\t\tfor k in 1 + rng.randi() % 3:\n-\t\t\t\t\t(sel[\"f\"] as PackedInt32Array).append(rng.randi() % nf)\n+\t\t\t\t\t(sel[\"f\"] as PackedInt32Array).append(rng.randi() % ECO.all_faces(o))\n \t\t\t1:\n \t\t\t\tfor k in 1 + rng.randi() % 2:\n \t\t\t\t\t(sel[\"e\"] as Array).append(edges[rng.randi() % edges.size()])",
+      "added": 1,
+      "removed": 1,
+      "title": "func test_fuzz_always_valid",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -315,11 +386,8 @@ func test_fuzz_always_valid\n \t\tif err != \"\" or (nxt[\"f\"] as PackedInt32Array).size() % 4 != 0:\n \t\t\tcheck(false, \"%d %s: an invalid cage (%s)\" % [i, name, err])\n \t\t\treturn\n-\t\tif name != \"knife\" and ECO.ngon_count(nxt) > ECO.ngon_count(o):\n-\t\t\tcheck(false, \"%d %s: an n-gon made by a quad op\" % [i, name])\n-\t\t\treturn\n \t\to = nxt\n \t\tdone += 1\n-\t\tif ECO.face_count(o) > 3000 or ECO.ngon_count(o) > 4:\n+\t\tif ECO.face_count(o) > 3000 or ECO.ngon_count(o) > 40:\n \t\t\to = _box4()   # (kept small: the fuzz is about rules, not size)\n \tcheck(done > 100, \"fuzz: %d ops done, %d refused\" % [done, refused])",
+      "added": 1,
+      "removed": 4,
+      "title": "func test_fuzz_always_valid",
+      "note": "+1 -4 lines."
+     }
+    ],
+    "added": 86,
+    "removed": 18
+   },
+   {
+    "path": "tests/test_morpheas.gd",
+    "kind": "modified",
+    "explanation": "Changed: Revert puts the code's own parts back.",
+    "hunks": [
+     {
+      "diff": "@@ -2681,3 +2681,29 @@ func test_property_rebuilds_only_its_parts\n \tcheck(m.view.root.get_child_count() == before.size(), \"every other part kept (%d)\" % m.view.root.get_child_count())\n \tcheck(changed.all(func(c): return before.values().has(str(c.name))), \"named as they were\")\n \tm.free()\n+\n+\n+## The header's Revert puts the code's own parts back (the user, 2026-12-18: a part moved in Object mode stayed moved -\n+## \"revert should actually completely revert the asset back to its initial state\"): moved, turned, scaled, hidden - all\n+## back, one undo step.\n+func test_revert_puts_code_parts_back() -> void:\n+\tvar m: Control = await _open_on(\"ec_crate\")\n+\tvar ed: Node = m.model.ed\n+\tvar MECM: GDScript = load(\"res://scripts/editor/morpheas/morpheas_ecm.gd\")\n+\tvar plain: Array = ed.model.find_children(\"*\", \"MeshInstance3D\", true, false).filter(func(q): return q.has_meta(MECM.CODE_ORDER) and not q.has_meta(MECM.OBJ_META))\n+\tcheck(plain.size() >= 2, \"the crate's parts made by code (%d)\" % plain.size())\n+\tvar a: Node3D = plain[0]\n+\tvar b: Node3D = plain[1]\n+\tvar a0 := a.transform\n+\tvar b0 := b.transform\n+\ta.position += Vector3(2, 0, 0)\n+\ta.rotate_y(0.5)\n+\tb.scale = Vector3(2, 2, 2)\n+\tb.visible = false\n+\tm.revert_all()\n+\tcheck(a.transform.is_equal_approx(a0), \"the moved and turned part back\")\n+\tcheck(b.transform.is_equal_approx(b0) and b.visible, \"the scaled and hidden part back\")\n+\ted.undo()\n+\tcheck(not a.transform.is_equal_approx(a0) and not b.visible, \"one undo: the changes again\")\n+\tm.queue_free()\n+\tawait tree.process_frame",
+      "added": 26,
+      "removed": 0,
+      "title": "func test_property_rebuilds_only_its_parts",
+      "note": "+26 -0 lines."
+     }
+    ],
+    "added": 26,
+    "removed": 0
+   },
+   {
+    "path": "tools/load_guard.py",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -58,7 +58,7 @@ # happen automatically, and it should also resume automatica\n HOLD = os.path.join(DIR, \"hold\")   # present: every Godot of mine held stopped (the user's pause - `pause` / `resume`)\n \n GAME_PAT = re.compile(r\"reaper SteamLaunch|gamescope|proton waitforexitandrun|\\.exe\\b\", re.I)\n-GAME_SKIP = re.compile(r\"steamwebhelper|services\\.exe|winedevice|explorer\\.exe|rundll32|plugplay|svchost|tabtip|conhost\", re.I)\n+GAME_SKIP = re.compile(r\"steamwebhelper|services\\.exe|winedevice|explorer\\.exe|rundll32|plugplay|svchost|tabtip|conhost|update\\.exe|updater|edgeupdate|setup\\.exe|installer|crashhandler|winemenubuilder|start\\.exe|wineboot\", re.I)   # (Wine's background services, updaters and installers: not a game)\n \n \n def _procs():",
+      "added": 1,
+      "removed": 1,
+      "title": "# happen automatically, and it should also resume automatica",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -83,10 +83,21 @@ # happen automatically, and it should also resume automatica\n     return (\"--bot\" in cmd or \"--headless\" in cmd or \" -s \" in cmd or \"--export\" in cmd) and \" -e \" not in cmd and \"--editor\" not in cmd\n \n \n+def _draws(pid: int) -> bool:\n+    \"\"\"Whether a process has a graphics library loaded (Vulkan, GL, the NVIDIA driver, D3D / DXVK) - a game's window.\"\"\"\n+    try:\n+        with open(f\"/proc/{pid}/maps\", \"r\", errors=\"replace\") as f:\n+            return re.search(r\"libnvidia-glcore|libvulkan|libGLX|libEGL|winevulkan|d3d9|d3d11|d3d12|dxvk|vkd3d|wined3d\", f.read()) is not None\n+    except OSError:\n+        return True   # (can't tell: counted, the safe way)\n+\n+\n def gaming(procs) -> str:\n     \"\"\"Why the user's gaming now (\"\" if not).\"\"\"\n     for pid, cmd in procs:\n         if GAME_PAT.search(cmd) and not GAME_SKIP.search(cmd):\n+            if \".exe\" in cmd.lower() and not _draws(pid):\n+                continue   # (a Wine program that draws nothing - a service, an updater: Bonjour, EdgeUpdate - not a game)\n             return cmd[:120]\n     try:\n         mypids = {p for p, c in procs if mine(c)}",
+      "added": 11,
+      "removed": 0,
+      "title": "# happen automatically, and it should also resume automatica",
+      "note": "+11 -0 lines."
+     }
+    ],
+    "added": 12,
+    "removed": 1
+   }
+  ]
+ }
+}

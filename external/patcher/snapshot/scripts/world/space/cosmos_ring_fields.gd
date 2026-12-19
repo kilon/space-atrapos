@@ -29,13 +29,14 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# (let go, not waited for - each writes only into the array it captured)
 	for k in _pending:
-		WorkerThreadPool.wait_for_task_completion(_pending[k]["task"])
+		Jobs.adopt(int(_pending[k]["task"]))
 	_pending.clear()
 	if _mesh_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_mesh_task)
+		Jobs.adopt(_mesh_task)
 		_mesh_task = -1
-		_take_meshes()
+		_mesh_out = []   # (a fresh one: the task let go may still fill the old)
 
 
 func _process(delta: float) -> void:

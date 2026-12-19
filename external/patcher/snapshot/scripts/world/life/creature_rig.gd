@@ -76,7 +76,9 @@ static func build(id: String) -> Dictionary:
 		return {}
 	var p := MorpheasAdapters.defaults(a)
 	p.merge(e["params"], true)
-	var r: Dictionary = (a["build"] as Callable).call(load(str(a["source"])), {"emp": "", "seed": 1, "params": p})
+	# (built with cages whatever the asset: the rig and its clips live on the cage model - since 0122 plain builds have none)
+	var r: Dictionary = load("res://scripts/world/ecurve/ec_edited.gd").with_cages(func():
+		return (a["build"] as Callable).call(load(str(a["source"])), {"emp": "", "seed": 1, "params": p}))
 	if r.get("node") is Node:
 		(r["node"] as Node).free()
 	var d := from_model(r.get("model"), id)

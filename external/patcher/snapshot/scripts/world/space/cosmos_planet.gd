@@ -2032,11 +2032,14 @@ func _exit_tree() -> void:
 	if _flora_task != -1:
 		WorkerThreadPool.wait_for_task_completion(_flora_task)
 		_flora_task = -1
+	# (the caves and the water: let go, not waited for - each writes only into the shape / the holder it captured, and
+	# stops on _stop. The tasks bound to this planet - patches, flora, stands, the near plants - are still waited for:
+	# they read and write the planet, which is freed after this)
 	if _cave_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_cave_task)
+		Jobs.adopt(_cave_task)
 		_cave_task = -1
 	if _water_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_water_task)
+		Jobs.adopt(_water_task)
 		_water_task = -1
 	for p: Patch in _busy:
 		if p.task != -1:

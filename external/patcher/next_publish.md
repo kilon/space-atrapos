@@ -2,11 +2,14 @@
 
 Do these first (each its own publish_timer phase), then strike them off here.
 
-1. [ ] Clear the machine BEFORE the first test / fps_test run - the user's playtest and any window of theirs taking the GPU
+1. [x] (done 2026-12-19: no playtest open; others' programs - a browser tab, another session's LOVE game - left, noted) Clear the machine BEFORE the first test / fps_test run - the user's playtest and any window of theirs taking the GPU
    or CPU (standing permission; the skills' step 0). At 0114 the first fps run was made with their playtest open
    (title 37 fps, on foot 64 fps - noise) and had to be redone: 21 min instead of ~7. (A standing step now - this item is
    ticked when the next publish has done it.)
-2. [ ] Convert the old blocking exit waits so the test_pirates teardown hang can't come back (0114: 1 h 22 min of the
+2. [~] (2026-12-19: done for underwater, deposits, waters, rocks, ring_fields, mega_city, megaship, hangar (its nav now
+   static: nav_of), fishing, custom_assets, and the planet's caves + water. LEFT: cosmos_planet's tasks bound to the planet
+   itself - _build (patches), _design_flora, _stand_build, _nf_build - they read/write the planet: letting them go needs
+   them rewritten to write only into holders; a restructure of the ground system, not done inside a publish) Convert the old blocking exit waits so the test_pirates teardown hang can't come back (0114: 1 h 22 min of the
    publish went on it). Pattern (as FreshLife / CosmosVeins at 0114): the work a Jobs job (`Jobs.add`), polled with
    `Jobs.done` + `Jobs.wait`, writing only into what it captured (a holder Dictionary / Array, never `self`); on
    `_exit_tree` / `_drop`: `Jobs.drop(id)`, never `WorkerThreadPool.wait_for_task_completion`. Long scans on the

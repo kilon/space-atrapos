@@ -1,7 +1,7 @@
 extends RefCounted
 ## Weld / merge vertices (M): the selected points made one - at their middle (at: "centre"), or at the first / last
-## picked ("first" / "last"). Allowed only when no face loses a corner: two corners of one face merged would leave a
-## triangle, so that's refused, with the face named.
+## picked ("first" / "last"). Since 2026-12-18 (n-gons allowed in every edit) never refused for the faces: a face that
+## loses a corner becomes a triangle (a 5-gon a quad), one left with two corners - or squashed flat onto another - goes.
 ##   run(o, sel, {at: "centre" | "first" | "last"}) -> {o, sel, error}
 
 const U := preload("res://scripts/editor/ecurve/ops/op_util.gd")
@@ -15,17 +15,6 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 		pts = s["p"]   # (picked points: their order kept - first / last)
 	if pts.size() < 2:
 		return U.fail(o, sel, "Merge: select two or more vertices")
-	var f: PackedInt32Array = o["f"]
-	var inset := {}
-	for q in pts:
-		inset[q] = true
-	for fi in f.size() / 4:
-		var n := 0
-		for c in 4:
-			if inset.has(f[fi * 4 + c]):
-				n += 1
-		if n >= 2:
-			return U.fail(o, sel, "Merge: refused - face %d would lose a corner (two of its corners merged: a triangle)" % fi)
 	var w := ECO.copy(o)
 	var p: PackedVector3Array = w["p"]
 	var keep := pts[0]
@@ -47,5 +36,6 @@ static func run(o: Dictionary, sel: Dictionary, args := {}) -> Dictionary:
 		if q != keep:
 			to[q] = keep
 	U.merge_points(w, to)
+	U.tidy_faces(w)
 	var pm := U.compact(w)
 	return U.checked(w, {"p": PackedInt32Array([pm[keep]]), "e": [], "f": PackedInt32Array()}, o, sel, "Merge")

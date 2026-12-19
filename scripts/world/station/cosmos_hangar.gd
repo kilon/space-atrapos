@@ -103,7 +103,16 @@ func setup(st: CosmosStation, i := 0) -> void:
 	_lamps = _look._lamps
 	_spots = _look._spots
 	var holes: Array = st.platforms[platform]["holes"] if not st.platforms.is_empty() else [[0.0, CosmosStation.PAD_SMALL]]
-	_task = WorkerThreadPool.add_task(_build.bind(holes, _rng.seed))
+	# (the worker writes only into what it captured - the look, a holder - never into self: _exit_tree lets it go)
+	var look := _look
+	var hold := {}
+	set_meta("build_out", hold)
+	var nav_in := [xi, xr, W, _walk, _blocks]
+	var sd := _rng.seed
+	_task = WorkerThreadPool.add_task(func():
+		look.make(holes, sd)
+		hold["mesh"] = look.mesh
+		hold["nav"] = nav_of(nav_in[0], nav_in[1], nav_in[2], nav_in[3], nav_in[4], holes))
 	_staff = _plan_people()
 	if _staff.is_empty():   # (no one in the records - a test's bare galaxy: the port's usual hands)
 		for s in STAFF:
@@ -121,6 +130,12 @@ func _process(delta: float) -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		var hold: Dictionary = get_meta("build_out", {})
+		remove_meta("build_out")
+		if hold.has("mesh"):
+			_mesh = hold["mesh"]
+			_nav = hold["nav"][0]
+			_nav_o = hold["nav"][1]
 		_finish()
 		return
 	if _spawned < _staff.size():   # (its people: one a frame)
@@ -187,8 +202,9 @@ func _build(holes: Array, seed: int) -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Jobs.adopt(_task)   # (let go, not waited for: it writes only into its holder and the look)
 		_task = -1
+		remove_meta("build_out")
 
 
 func _focus_local() -> Vector3:
@@ -490,9 +506,17 @@ var _nav_o := Vector2i.ZERO
 
 
 func _make_nav(holes: Array) -> AStarGrid2D:
+	var r := nav_of(xi, xr, W, _walk, _blocks, holes)
+	_nav_o = r[1]
+	return r[0]
+
+
+## (Any thread) The walking grid of a hall: [AStarGrid2D, its origin cell] - from the hall's inner wall and far end, half
+## width, walkable rects, blocks and lift holes (no member read: a worker builds it).
+static func nav_of(ixi: float, ixr: float, hw: float, walk: Array, blocks: Array, holes: Array) -> Array:
 	var g := AStarGrid2D.new()
-	_nav_o = Vector2i(floori(xi) - 1, floori(-W) - 1)
-	var size := Vector2i(ceili(xr - xi) + 3, ceili(W * 2.0) + 3)
+	var o := Vector2i(floori(ixi) - 1, floori(-hw) - 1)
+	var size := Vector2i(ceili(ixr - ixi) + 3, ceili(hw * 2.0) + 3)
 	g.region = Rect2i(Vector2i.ZERO, size)
 	g.cell_size = Vector2.ONE
 	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -500,24 +524,24 @@ func _make_nav(holes: Array) -> AStarGrid2D:
 	g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	g.update()
 	g.fill_solid_region(g.region, true)
-	for r in _walk:   # (the floor: a cell walkable when its middle is 0.5 m inside a rect)
+	for r in walk:   # (the floor: a cell walkable when its middle is 0.5 m inside a rect)
 		for x in range(ceili(float(r[0]) + 0.5 - 0.5), floori(float(r[2]) - 0.5 - 0.5) + 1):
 			for z in range(ceili(float(r[1]) + 0.5 - 0.5), floori(float(r[3]) - 0.5 - 0.5) + 1):
-				g.set_point_solid(Vector2i(x, z) - _nav_o, false)
-	for b in _blocks:   # (round its things: 0.5 m clear)
+				g.set_point_solid(Vector2i(x, z) - o, false)
+	for b in blocks:   # (round its things: 0.5 m clear)
 		for x in range(floori(float(b[0]) - 0.5 - 0.5), ceili(float(b[2]) + 0.5 - 0.5) + 1):
 			for z in range(floori(float(b[1]) - 0.5 - 0.5), ceili(float(b[3]) + 0.5 - 0.5) + 1):
-				var c := Vector2i(x, z) - _nav_o
+				var c := Vector2i(x, z) - o
 				if g.is_in_boundsv(c):
 					g.set_point_solid(c, true)
 	for h in holes:   # (the lifts: ships come down on them - walked round, not across)
 		var hs := float(h[1]) * 0.5 + 1.0
 		for x in range(floori(-hs), ceili(hs) + 1):
 			for z in range(floori(float(h[0]) - hs), ceili(float(h[0]) + hs) + 1):
-				var c := Vector2i(x, z) - _nav_o
+				var c := Vector2i(x, z) - o
 				if g.is_in_boundsv(c):
 					g.set_point_solid(c, true)
-	return g
+	return [g, o]
 
 
 func _cell(p: Vector3) -> Vector2i:

@@ -284,5 +284,5 @@ class Holder:
 
 	func _exit_tree() -> void:
 		if _task >= 0:
-			WorkerThreadPool.wait_for_task_completion(_task)
+			Jobs.adopt(_task)   # (let go, not waited for: it merges only into its captured `out`)
 			_task = -1

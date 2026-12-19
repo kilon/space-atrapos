@@ -89,7 +89,7 @@ func _put_hull() -> void:
 
 func _exit_tree() -> void:
 	if has_meta("skin_task"):
-		WorkerThreadPool.wait_for_task_completion(int(get_meta("skin_task")))
+		Jobs.adopt(int(get_meta("skin_task")))   # (let go, not waited for: skin() is static, it fills only `out`)
 		remove_meta("skin_task")
 	super._exit_tree()
 

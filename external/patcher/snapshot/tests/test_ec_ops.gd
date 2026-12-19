@@ -1,7 +1,9 @@
 extends TestCase
 ## The ECurves editor's operations (scripts/editor/ecurve/ops/*.gd; design §4.1, §4.7): each op's result valid
-## (ECO.validate) and all quads, the object given never changed, refusals with their reasons, extrude of 1 face and of
-## a 2 x 2 region, and a fuzz of 500 random ops that never makes an n-gon.
+## (ECO.validate) and quads wherever the quad way can be taken, the object given never changed, refusals with their
+## reasons, extrude of 1 face and of a 2 x 2 region, the n-gon ways (since 2026-12-18 - the user: "N-gons is fine, is
+## allowed it for all edit modes": where the quad way can't be done an op makes triangles / n-gons instead of refusing),
+## and a fuzz of 500 random ops that never makes an invalid cage.
 
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const K := preload("res://scripts/world/ecurve/ec_kit.gd")
@@ -141,10 +143,13 @@ func test_loops_rings_weld_delete_shape() -> void:
 	var cr := run("collapse_ring", b4, _sel([], [mid_e]))
 	_quads_ok(cr["o"], "collapse ring")
 	check(ECO.face_count(cr["o"]) < 24, "collapse ring: a ring of quads gone (%d)" % ECO.face_count(cr["o"]))
-	# weld: two points of one face refused, two of different faces welded
+	# weld: two corners of one face merged - that face and the one across the edge become triangles (no refusal)
 	var f: PackedInt32Array = b4["f"]
 	var wr := run("weld", b4, _sel([f[0], f[1]]))
-	check(str(wr["error"]).contains("lose a corner"), "weld: two corners of one face refused (%s)" % wr["error"])
+	check_eq(wr["error"], "", "weld: two corners of one face merged")
+	check_eq(ECO.validate(wr["o"]), "", "weld into triangles: valid")
+	check_eq(ECO.ngon_count(wr["o"]), 2, "weld: the two faces on that edge are triangles now")
+	check_eq(ECO.face_count(wr["o"]), 22, "weld: the other 22 stay quads")
 	var del := run("delete", b4, _sel([], [], [0]))
 	_quads_ok(del["o"], "delete a face")
 	check_eq(ECO.face_count(del["o"]), 23, "delete: one face gone")
@@ -183,13 +188,17 @@ func test_loops_rings_weld_delete_shape() -> void:
 		_quads_ok(r["o"], "state " + st)
 	var ev := run("element_state", b4, _sel([f0[0]]), {"state": "sharp"})
 	check_eq(ES.state_of(ev["o"], _sel([f0[0]])), "sharp", "a vertex made sharp reads sharp")
-	# dissolve: edges - their loop; faces across a whole loop - merged; two faces of a longer loop - refused
+	# dissolve: edges - their loop; faces across a whole loop - merged; two faces of a longer loop - one n-gon
 	var ds := run("dissolve", b4, _sel([], [mid_e]))
 	check_eq(ds["error"], "", "dissolve an edge: done")
 	check_eq(ECO.face_count(ds["o"]), 16, "dissolve an edge: its loop gone (24 -> 16)")
 	var ef4: Dictionary = ECO.adj(b4)["edge_faces"]
 	var pair: PackedInt32Array = ef4[mid_e]
-	check(str(run("dissolve", b4, _sel([], [], [pair[0], pair[1]]))["error"]).contains("refused"), "dissolve two faces of a longer loop: refused")
+	var d2 := run("dissolve", b4, _sel([], [], [pair[0], pair[1]]))
+	check_eq(d2["error"], "", "dissolve two faces of a longer loop: done (the n-gon way)")
+	check_eq(ECO.validate(d2["o"]), "", "dissolve two faces: valid")
+	check_eq(ECO.all_faces(d2["o"]), 23, "dissolve two faces: one face where there were two")
+	check_eq(ECO.ngon_count(d2["o"]), 1, "dissolve two faces: an n-gon (6 sides: the loop runs on past them)")
 	var ring: Array = []
 	var lp: Dictionary = load(OPS + "op_util.gd").edge_loop(b4, mid_e.x, mid_e.y)
 	var lpts: PackedInt32Array = lp["pts"]
@@ -244,7 +253,10 @@ func test_refusals() -> void:
 	var p: PackedVector3Array = oc["o"]["p"]
 	var bottom: Array = ECO.rim_edges(oc["o"]).filter(func(k): return p[k.x].y < 0.5 and p[k.y].y < 0.5)
 	if bottom.size() % 2 == 1:
-		check(str(run("grid_fill", oc["o"], _sel([], bottom))["error"]).contains("even"), "grid fill of an odd hole: refused")
+		var gfo := run("grid_fill", oc["o"], _sel([], bottom))
+		check_eq(gfo["error"], "", "grid fill of an odd hole: filled with one face")
+		check_eq(ECO.validate(gfo["o"]), "", "odd grid fill: valid")
+		check_eq(ECO.ngon_count(gfo["o"]), 1, "odd grid fill: one n-gon")
 	var g := K.tube("g", Vector3.ZERO, Vector3(0, 1, 0), 0.5, 0.5, 8, {"caps": "open"})
 	K._unemit(g)
 	var g2 := K.tube("g2", Vector3(0, 2, 0), Vector3(0, 3, 0), 0.5, 0.5, 12, {"caps": "open"})
@@ -252,14 +264,73 @@ func test_refusals() -> void:
 	var both := K.merge(g, g2)
 	var pp: PackedVector3Array = both["p"]
 	var inner: Array = ECO.rim_edges(both).filter(func(k): return absf(pp[k.x].y - 1.0) < 1e-3 or absf(pp[k.x].y - 2.0) < 1e-3)
-	check(str(run("bridge", both, _sel([], inner))["error"]).contains("match"), "bridge of 8 to 12: refused (loop cut to match)")
-	# a pole: the box's corner points are poles of valence 3 - dissolving a loop through one is refused
-	check(str(run("dissolve_loop", b, _sel([], [ECO.side(b, 0, 0)]))["error"]) != "", "dissolve loop through poles: refused")
+	var b812 := run("bridge", both, _sel([], inner))
+	check_eq(b812["error"], "", "bridge of 8 to 12: done")
+	check_eq(ECO.validate(b812["o"]), "", "bridge 8 to 12: valid")
+	check_eq(ECO.all_faces(b812["o"]) - ECO.all_faces(both), 12, "bridge 8 to 12: a band of 12 faces")
+	check_eq(ECO.ngon_count(b812["o"]), 4, "bridge 8 to 12: 8 quads and 4 triangles")
+	# a pole: the box's corner points are poles of valence 3 - dissolving a loop through one: the n-gon way
+	var dlp := run("dissolve_loop", b, _sel([], [ECO.side(b, 0, 0)]))
+	check_eq(dlp["error"], "", "dissolve loop through poles: done the n-gon way")
+	check_eq(ECO.validate(dlp["o"]), "", "dissolve loop through poles: valid")
 
 
-## 500 random ops on random selections: never an invalid cage, never an n-gon but the knife's (since 2026-12-14 it makes
-## triangles and n-gons; the quad ops leave those alone - the cage starts again when they pile up).
-func test_fuzz_never_an_ngon() -> void:
+## The n-gon ways (2026-12-18): a box with a triangle and a pentagon on it (two corners of a face merged, one more
+## corner on a side), then every face op on them - valid, and the corner counts as each op promises.
+func test_ngon_ops() -> void:
+	var b4 := _box4()
+	var f: PackedInt32Array = b4["f"]
+	var o: Dictionary = run("weld", b4, _sel([f[0], f[1]]))["o"]
+	check_eq(ECO.ngon_count(o), 2, "two triangles to work on")
+	var nq := ECO.face_count(o)
+	var tri := nq   # (the first n-gon)
+	check_eq(ECO.ring(o, tri).size(), 3, "a triangle")
+	# extrude a triangle: 3 side quads, the top still a triangle
+	var ex := run("extrude", o, _sel([], [], [tri]), {"depth": 0.3})
+	check_eq(ex["error"], "", "extrude a triangle: done")
+	check_eq(ECO.validate(ex["o"]), "", "extrude a triangle: valid")
+	check_eq(ECO.all_faces(ex["o"]), ECO.all_faces(o) + 3, "extrude a triangle: 3 sides")
+	check_eq(ECO.ngon_count(ex["o"]), 2, "extrude a triangle: the top a triangle still")
+	# inset a triangle: a ring of 3 quads, a smaller triangle
+	var ins := run("inset", o, _sel([], [], [tri]), {"width": 0.05})
+	check_eq(ins["error"], "", "inset a triangle: done")
+	check_eq(ECO.validate(ins["o"]), "", "inset a triangle: valid")
+	check_eq(ECO.all_faces(ins["o"]), ECO.all_faces(o) + 3, "inset a triangle: a ring of 3")
+	# subdivide a triangle: 3 quads round its middle; the faces beside gain a corner each
+	var sd := run("subdivide", o, _sel([], [], [tri]))
+	check_eq(sd["error"], "", "subdivide a triangle: done")
+	check_eq(ECO.validate(sd["o"]), "", "subdivide a triangle: valid")
+	check_eq(ECO.all_faces(sd["o"]), ECO.all_faces(o) + 2, "subdivide a triangle: into 3")
+	# flip the whole piece: n-gons turned too (a valid cage - wound alike)
+	var fl := run("flip", o, _sel([], [], [tri]))
+	check_eq(fl["error"], "", "flip with n-gons: done")
+	check_eq(ECO.validate(fl["o"]), "", "flip with n-gons: valid")
+	# bevel an edge beside a triangle: a local chamfer
+	var tr := ECO.ring(o, tri)
+	var be := run("bevel", o, _sel([], [ECO.ekey(tr[0], tr[1])]), {"width": 0.05})
+	check_eq(be["error"], "", "bevel beside a triangle: done")
+	check_eq(ECO.validate(be["o"]), "", "bevel beside a triangle: valid")
+	check(ECO.all_faces(be["o"]) > ECO.all_faces(o), "bevel beside a triangle: a strip added")
+	# dissolve one vertex alone (the quad way needs two in a row): its faces merged into one
+	var ad := ECO.adj(b4)
+	var mid := -1
+	for q in (b4["p"] as PackedVector3Array).size():
+		if (ad["point_edges"][q] as PackedInt32Array).size() == 4:
+			mid = q
+			break
+	var dv := run("dissolve", b4, _sel([mid]))
+	check_eq(dv["error"], "", "dissolve one vertex: done")
+	check_eq(ECO.validate(dv["o"]), "", "dissolve one vertex: valid")
+	check_eq(ECO.all_faces(dv["o"]), 21, "dissolve one vertex: its 4 faces one")
+	# merge three points of one quad: a face of two corners goes, no refusal
+	var w3 := run("weld", b4, _sel([f[0], f[1], f[2]]))
+	check_eq(w3["error"], "", "merge 3 corners of a face: done")
+	check_eq(ECO.validate(w3["o"]), "", "merge 3 corners of a face: valid")
+
+
+## 500 random ops on random selections: never an invalid cage (since 2026-12-18 any op may make triangles and n-gons
+## where its quad way can't be taken - the cage starts again when they pile up).
+func test_fuzz_always_valid() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1210
 	var names := ["extrude", "inset", "loop_cut", "subdivide", "bevel", "weld", "collapse_ring", "dissolve_loop", "delete",
@@ -276,7 +347,7 @@ func test_fuzz_never_an_ngon() -> void:
 		match rng.randi() % 3:
 			0:
 				for k in 1 + rng.randi() % 3:
-					(sel["f"] as PackedInt32Array).append(rng.randi() % nf)
+					(sel["f"] as PackedInt32Array).append(rng.randi() % ECO.all_faces(o))
 			1:
 				for k in 1 + rng.randi() % 2:
 					(sel["e"] as Array).append(edges[rng.randi() % edges.size()])
@@ -315,11 +386,8 @@ func test_fuzz_never_an_ngon() -> void:
 		if err != "" or (nxt["f"] as PackedInt32Array).size() % 4 != 0:
 			check(false, "%d %s: an invalid cage (%s)" % [i, name, err])
 			return
-		if name != "knife" and ECO.ngon_count(nxt) > ECO.ngon_count(o):
-			check(false, "%d %s: an n-gon made by a quad op" % [i, name])
-			return
 		o = nxt
 		done += 1
-		if ECO.face_count(o) > 3000 or ECO.ngon_count(o) > 4:
+		if ECO.face_count(o) > 3000 or ECO.ngon_count(o) > 40:
 			o = _box4()   # (kept small: the fuzz is about rules, not size)
 	check(done > 100, "fuzz: %d ops done, %d refused" % [done, refused])

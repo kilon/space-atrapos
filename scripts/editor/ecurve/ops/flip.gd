@@ -9,7 +9,7 @@ const K := U.K
 
 
 static func run(o: Dictionary, sel: Dictionary, _args := {}) -> Dictionary:
-	var nf := ECO.face_count(o)
+	var nf := ECO.all_faces(o)
 	if nf == 0:
 		return U.fail(o, sel, "Flip: no faces")
 	var seeds := U.faces_of(o, sel)
@@ -22,6 +22,18 @@ static func run(o: Dictionary, sel: Dictionary, _args := {}) -> Dictionary:
 			for fi in rg:
 				flip[fi] = true
 	var w := ECO.copy(o)
+	var nq := ECO.face_count(w)
+	var gons := {}
 	for fi in flip:
-		K._flip(w, fi)
+		if fi < nq:
+			K._flip(w, fi)
+		else:
+			# (an n-gon: its corners the other way round, corner 0 kept)
+			var c := ECO.ring(w, fi)
+			var r := PackedInt32Array([c[0]])
+			for i in range(c.size() - 1, 0, -1):
+				r.append(c[i])
+			gons[fi] = r
+	if not gons.is_empty():
+		U.set_faces(w, gons)
 	return U.checked(w, sel, o, sel, "Flip")

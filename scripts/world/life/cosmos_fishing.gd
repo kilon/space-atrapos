@@ -718,6 +718,9 @@ func _fish_mesh_async(mi: MeshInstance3D, sp: String, L: float, seed: int) -> vo
 		if not is_inside_tree():
 			break
 		await get_tree().process_frame
+	if not WorkerThreadPool.is_task_completed(tid):
+		Jobs.adopt(tid)   # (left the tree first: let go, not waited for - it writes only into `out`)
+		return
 	WorkerThreadPool.wait_for_task_completion(tid)
 	if not out.is_empty() and is_instance_valid(mi):
 		mi.mesh = LOOK.mesh_from(out[0])
@@ -744,7 +747,7 @@ func _end_reveal() -> void:
 
 func _exit_tree() -> void:
 	if _rod_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_rod_task)
+		Jobs.adopt(_rod_task)   # (let go, not waited for: it fills the characters' own cache)
 		_rod_task = -1
 	var w := _walker()
 	if w and w.has_meta("pose_clip"):

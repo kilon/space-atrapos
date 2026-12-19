@@ -1492,10 +1492,12 @@ static func code_scene(coll: Node3D, src: Dictionary) -> void:
 	var i := 0
 	for mi in coll.find_children("*", "MeshInstance3D", true, false):   # (each piece's place: a converted part shown there - panel_twins)
 		mi.set_meta(CODE_ORDER, float(i))
+		mi.set_meta(CODE_XF, [mi.transform, mi.visible])   # (as built: Revert puts a moved, turned, scaled or hidden piece back)
 		i += 1
 
 
 const CODE_ORDER := "ec_code_order"   # (a plain piece) its place among the code's parts
+const CODE_XF := "ec_code_xf"         # (a plain piece) [transform, visible] as the code built it
 const CODE_AT := "ec_code_at"         # (an ECurve object Tab made of a part) {order, name}: the place and the name of the piece it stands for
 
 

@@ -3,14 +3,15 @@
  "id": "0.36",
  "title": "Faster starts: the title at once, New game twice as fast",
  "date": "2026-12-17",
- "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126).",
+ "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126). Then n-gons when you edit, and leaving never waits (patch 0127).",
  "patches": [
   "0121",
   "0122",
   "0123",
   "0124",
   "0125",
-  "0126"
+  "0126",
+  "0127"
  ],
  "steps": [
   {
@@ -374,6 +375,69 @@
       265
      ],
      "text": "The knife in a mesh object's Edit ",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    }
+   ]
+  },
+  {
+   "patch": "0127",
+   "title": "Patch 0127 - N-gons when you edit, and leaving never waits",
+   "text": "Editing ECurve objects no longer forces quads: every Edit-mode tool still makes quads whenever it can, but where it can't it now makes a triangle or an n-gon instead of refusing - Merge turns a face that loses a corner into a triangle, Dissolve merges the faces round what you pick (a lone vertex too), Dissolve loop goes through poles, Bevel chamfers beside triangles, Bridge joins loops of different counts, Grid fill closes odd holes, and Extrude, Inset, Subdivide and Flip take triangles and n-gons; what the game converts to ECurves stays all quads. Revert in Morpheas now puts the code's own parts back where they were (moved, turned, scaled or hidden), as one undo step.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0127\nN-gons when you edit, and leaving never waits",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Revert puts the code's own parts b",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "ECurve editing: n-gons allowed, qu",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "Leaving a place never waits on its",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "Creatures' generated motions back",
      "color": "gold",
      "size": 15,
      "delay": 0.75

@@ -828,21 +828,26 @@ func after_rebuild() -> void:
 func revert_asset() -> int:
 	var MECM: GDScript = load(MECM_PATH)
 	var r: Node3D = ecm_root()
-	if ed == null or r == null:
+	if ed == null:
 		return 0
+	# (the code's own parts moved, turned, scaled or hidden in Object mode: put back where it built them - the user,
+	# 2026-12-18: "revert should actually completely revert the asset back to its initial state")
+	var n_plain := _revert_code_parts()
+	if r == null:
+		return n_plain
 	if r.has_meta(MECM.CODE_SRC):   # (an asset shown as its code makes it: every part Tab made ECurves made plain again - a build with no recipe)
 		var n_conv := 0
 		for l in MECM.tree_layers(r):
 			n_conv += MECM.objects(l).size()
 		if n_conv == 0:
-			return 0
+			return n_plain
 		var ct: Variant = ed.get("curve_tools")
 		if ct != null and ct.get("ec_edit"):
 			ct.set_edit_mode(false)
 		ed.select_parts([])
 		ed.model.set_meta("ec_recipe_load", {})
 		m.request_build(0.0)
-		return n_conv
+		return n_conv + n_plain
 	if not r.has_meta(MECM.GEN_META):
 		return 0
 	var rec: Dictionary = MECM.recipe_of(r)
@@ -864,6 +869,44 @@ func revert_asset() -> int:
 		ed.view.request()
 	ed._do("Revert the asset", put.bind(load("res://scripts/world/ecurve/ec_model.gd").copy(gen)), put.bind(before))
 	return n
+
+
+## The code's plain parts ("Made by code") that were moved, turned, scaled or hidden: back as the build made them (their
+## CODE_XF), one undo step. A build from before they kept it: made again from the code. How many were put back.
+func _revert_code_parts() -> int:
+	var MECM: GDScript = load(MECM_PATH)
+	if ed == null or ed.model == null:
+		return 0
+	var items: Array = []
+	var unknown := false
+	for c in ed.model.find_children("*", "Node3D", true, false):
+		if not c.has_meta(MECM.CODE_SRC) or c.is_queued_for_deletion():
+			continue
+		for mi in (c as Node).find_children("*", "MeshInstance3D", true, false):
+			if not mi.has_meta(MECM.CODE_ORDER) or mi.has_meta(MECM.OBJ_META):
+				continue
+			if not mi.has_meta(MECM.CODE_XF):
+				unknown = true
+				continue
+			var was: Array = mi.get_meta(MECM.CODE_XF)
+			if not (mi as Node3D).transform.is_equal_approx(was[0]) or (mi as Node3D).visible != bool(was[1]):
+				items.append([mi, (mi as Node3D).transform, (mi as Node3D).visible, was[0], bool(was[1])])
+	if items.is_empty():
+		if unknown and m != null:   # (built before the parts kept their places: the code builds it again)
+			m.request_build(0.0)
+			return 1
+		return 0
+	var put := func(back: bool):
+		for it: Array in items:
+			var mi: Node3D = it[0]
+			if is_instance_valid(mi):
+				mi.transform = it[3] if back else it[1]
+				mi.visible = it[4] if back else it[2]
+		if ed.has_method("_sync_gizmo"):
+			ed.call_deferred("_sync_gizmo")
+		ed.view.request()
+	ed._do("Revert the asset", put.bind(true), put.bind(false), items.map(func(it): return it[0]))
+	return items.size()
 
 
 static func _tris(mesh: Mesh) -> int:

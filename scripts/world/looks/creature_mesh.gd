@@ -146,7 +146,7 @@ class Bin:
 ## (Any thread) The shape of `key`, made once. A key ending "|j": the shape riding a jaw (COLOR b 0 - the shader
 ## opens it about its hinge: a drakaina's lower jaw, its teeth, its tongue).
 static func shape(key: String) -> Array:
-	var ck := key
+	var ck := key + ("|cages" if CEC.EDITED.cages() else "")   # (made with cages or plain: cached apart - a plain one has none)
 	_lock.lock()
 	var a: Variant = _cache.get(ck)
 	_lock.unlock()

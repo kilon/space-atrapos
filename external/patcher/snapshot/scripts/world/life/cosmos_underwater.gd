@@ -296,8 +296,9 @@ func _begin(pl: CosmosPlanet) -> void:
 	pl.add_child(_root)
 	var shape := pl.shape
 	var seed := int(pl.rec.get("seed", 1))
-	_design_out = {}
-	_design_task = WorkerThreadPool.add_task(func(): _design_out = design_of(shape, seed), false, "undersea design")
+	var hold := {}   # (the worker writes only into this - never into self, which may be gone: _drop lets it go)
+	_design_out = hold
+	_design_task = WorkerThreadPool.add_task(func(): hold["v"] = design_of(shape, seed), false, "undersea design")
 
 
 ## (Main) The worker's results taken in: the design, then its meshes (one a
@@ -306,7 +307,7 @@ func _collect() -> void:
 	if _design_task != -1 and WorkerThreadPool.is_task_completed(_design_task):
 		WorkerThreadPool.wait_for_task_completion(_design_task)
 		_design_task = -1
-		design = _design_out
+		design = _design_out.get("v", {})
 		_design_out = {}
 		_mesh_todo = []
 		for sp: Dictionary in design["plants"]:
@@ -327,7 +328,7 @@ func _collect() -> void:
 	if _area_task != -1 and WorkerThreadPool.is_task_completed(_area_task):
 		WorkerThreadPool.wait_for_task_completion(_area_task)
 		_area_task = -1
-		var out := _area_out
+		var out: Dictionary = _area_out.get("v", {})
 		_area_out = {}
 		for k in out["fresh"]:
 			cells[k] = out["fresh"][k]
@@ -486,8 +487,9 @@ func _plan(g: Vector3) -> void:
 	var shape := planet.shape
 	var dz := design
 	var have := cells
-	_area_out = {}
-	_area_task = WorkerThreadPool.add_task(func(): _area_out = _build_area(shape, dz, keys, todo, have, g), false, "undersea cells")
+	var hold := {}   # (written by the worker alone - never self: _drop lets the task go)
+	_area_out = hold
+	_area_task = WorkerThreadPool.add_task(func(): hold["v"] = _build_area(shape, dz, keys, todo, have, g), false, "undersea cells")
 
 
 ## (Worker) The missing cells built, then every kind's instances of all the cells joined.
@@ -787,12 +789,15 @@ func _place(sw: Swimmer, eye: Vector3) -> bool:
 func _drop() -> void:
 	_shells(true)
 	_near_sight(false)
+	# (let go, not waited for - a wait here hung the teardown; each task writes only into its own holder)
 	if _design_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_design_task)
+		Jobs.adopt(_design_task)
 		_design_task = -1
 	if _area_task != -1:
-		WorkerThreadPool.wait_for_task_completion(_area_task)
+		Jobs.adopt(_area_task)
 		_area_task = -1
+	_design_out = {}
+	_area_out = {}
 	if _root and is_instance_valid(_root):
 		_root.queue_free()
 	_root = null

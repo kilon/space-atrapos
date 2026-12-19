@@ -2681,3 +2681,29 @@ func test_property_rebuilds_only_its_parts() -> void:
 	check(m.view.root.get_child_count() == before.size(), "every other part kept (%d)" % m.view.root.get_child_count())
 	check(changed.all(func(c): return before.values().has(str(c.name))), "named as they were")
 	m.free()
+
+
+## The header's Revert puts the code's own parts back (the user, 2026-12-18: a part moved in Object mode stayed moved -
+## "revert should actually completely revert the asset back to its initial state"): moved, turned, scaled, hidden - all
+## back, one undo step.
+func test_revert_puts_code_parts_back() -> void:
+	var m: Control = await _open_on("ec_crate")
+	var ed: Node = m.model.ed
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	var plain: Array = ed.model.find_children("*", "MeshInstance3D", true, false).filter(func(q): return q.has_meta(MECM.CODE_ORDER) and not q.has_meta(MECM.OBJ_META))
+	check(plain.size() >= 2, "the crate's parts made by code (%d)" % plain.size())
+	var a: Node3D = plain[0]
+	var b: Node3D = plain[1]
+	var a0 := a.transform
+	var b0 := b.transform
+	a.position += Vector3(2, 0, 0)
+	a.rotate_y(0.5)
+	b.scale = Vector3(2, 2, 2)
+	b.visible = false
+	m.revert_all()
+	check(a.transform.is_equal_approx(a0), "the moved and turned part back")
+	check(b.transform.is_equal_approx(b0) and b.visible, "the scaled and hidden part back")
+	ed.undo()
+	check(not a.transform.is_equal_approx(a0) and not b.visible, "one undo: the changes again")
+	m.queue_free()
+	await tree.process_frame

@@ -124,7 +124,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Jobs.adopt(_task)   # (let go, not waited for: it writes only into the array it captured)
 		_task = -1
 
 
@@ -150,7 +150,8 @@ func _process(delta: float) -> void:
 		var r: float = planet.radius
 		var sd := int(shape.look.get("seed", 0.0) * 1000.0)
 		var mix: Dictionary = MIX.get(str(planet.rec.get("type", "")), MIX[""])
-		_task = WorkerThreadPool.add_task(func(): out.append_array(_find(shape, r, sd, mix, local, dug.duplicate())), false, "deposits")
+		var dugc := dug.duplicate()   # (copied here: the save's dictionary may change while the worker reads)
+		_task = WorkerThreadPool.add_task(func(): out.append_array(_find(shape, r, sd, mix, local, dugc)), false, "deposits")
 	_reground()
 
 
