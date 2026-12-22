@@ -44,6 +44,7 @@ const CHUNK := 48.0            # m: a mesh a block this size
 const FLOOR := 0.15             # m: a building's floor over the ground
 const STOREY := FLOOR + BuildKit.WALL_H   # (a storey's top: the kit's)
 const SHADER := preload("res://shaders/world/building.gdshader")
+const FACADE := "res://scripts/world/life/town_facade.gd"   # (a rich town's houses' outsides: ledges, frames, porches, roofs)
 const HouseRooms := preload("res://scripts/world/life/house_rooms.gd")   # (a house's rooms, furnished; its people's posts)
 const PALACE := preload("res://scripts/world/life/town_palace.gd")   # (a city's palace: its throne room, assembly and baths; its people's posts)
 ## Track D3 / S3 (ECurves, quads only): a town's faces are recorded as ECurve quad cages - a layer a building - round things
@@ -1693,6 +1694,13 @@ class Builder:
 			if bid != "":
 				sub(bid, "crown", Vector3((mn.x + mx.x) * 0.5, top, (mn.y + mx.y) * 0.5))
 			_crown(mn - o, mx + o, base, top, kind)
+		if rich and kind in ["house", "none", "wing", "shrine"]:   # (its outside's own geometry - ledges, frames, a porch: town_facade.gd)
+			var outer := []
+			for qi in pcs.size():
+				if absf((names[qi][2] as Vector3).y) < 0.5:
+					outer.append([str(pcs[qi]["t"]), names[qi][1], names[qi][2]])
+			(load(FACADE) as GDScript).call("walls", self, mn, mx, y0, storeys, door, dcell, outer, kind in ["house", "none"])
+			set_meta("block_rect", [mn, mx, top])
 		if rich:
 			_dress_block(mn, mx, y0, top, kind, door, dcell, roof_horns)
 		if bid != "":
@@ -1837,7 +1845,7 @@ class Builder:
 						var bt: Vector3 = dp + out * 0.52 + rt * (sd * 2.0)
 						dsub("bench", bt)
 						bench(bt, absf(rt.x) > 0.5, 1.5)
-			if kind == "house" and rng.randf() < 0.34:
+			if kind == "house" and rng.randf() < 0.34 and (load(FACADE) as GDScript).call("front_of", mn, (mx.y - mn.y) if door < 2 else (mx.x - mn.x)) == 2:   # (none under a porch)
 				var top_at := dp + Vector3(0, FLOOR + DOOR_H + 0.42, 0) + out * (BuildKit.WALL_T * 0.5 + 0.02)
 				dsub("awning", top_at, out)
 				awning(top_at, out, 2.5, 1.4)
@@ -2173,8 +2181,9 @@ class Builder:
 			for sx: float in [-1.0, 1.0]:
 				dsub("banner", Vector3(c.x + sx * 6.2, 0, gz))
 				banner(Vector3(c.x + sx * 6.2, 0, gz), Vector3(0, 0, sd), 5.0)
-			dsub("gate_horns", Vector3(c.x, STOREY + 0.6, c.z + sd * (cz + 13.0)))
-			horns(Vector3(c.x, STOREY + 0.6, c.z + sd * (cz + 13.0)), true, GILT)
+			if sd > 0.0:   # (the way in: a painted panel over its lintel - town_facade.gd)
+				(load(FACADE) as GDScript).call("gate", self, c.x, c.z + cz + 14.0, STOREY + 0.6, 1.0)
+				dress(c + Vector3(3, 0, 0))
 		# (the gateway's and the colonnade's roofs: plastered like the wings' inside their red edges)
 		dsub("porch_roofs", Vector3(c.x, STOREY + 0.6, c.z + cz + 7.0))
 		box(Vector3(c.x - 4.7, STOREY + 0.6, c.z + cz + 0.3), Vector3(c.x + 4.7, STOREY + 0.63, c.z + cz + 13.7), ROOF, false, 2)
@@ -2339,6 +2348,7 @@ class Builder:
 		if int(pk("storeys", 0)) > 0:
 			st = int(pk("storeys", 0))
 		var top := block(mn, mx, st, 0.0, door)
+		var rect: Array = get_meta("block_rect", [])
 		# A smaller storey on part of it, now and then; or a pergola on the roof.
 		var up := st < 3 and rng.randf() < 0.35
 		match int(pk("upper", 0)):
@@ -2352,6 +2362,9 @@ class Builder:
 				2: pg = true
 		if up:
 			block(mn + Vector2(0.5, 0.5), mn + Vector2(w * 0.5, d * 0.6), 1, top, -1, false, false, "none")
+			if emp == "minoa":
+				var ur: Array = get_meta("block_rect")
+				(load(FACADE) as GDScript).call("roof", self, ur[0], ur[1], ur[2], false, true)
 		elif pg:
 			sub(_bid, "pergola", Vector3(mx.x - 2.0, top, mx.y - 2.0))
 			for k in 4:
@@ -2365,6 +2378,8 @@ class Builder:
 					var vp := Vector3(mx.x - 0.6 - k * minf(3.0, w - 1.5), top, mx.y - 0.6)
 					lathe(vp, [Vector2(0.16, 0.0), Vector2(0.2, 1.2), Vector2(0.28, 2.4)], 5, LEAF, false)
 				dressed()
+		if emp == "minoa" and not rect.is_empty():
+			(load(FACADE) as GDScript).call("roof", self, rect[0], rect[1], rect[2], up)
 
 	## A garden: storage jars and a low wall.
 	func _garden(r: Rect2) -> void:

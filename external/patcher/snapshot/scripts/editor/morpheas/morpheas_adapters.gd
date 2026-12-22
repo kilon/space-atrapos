@@ -948,12 +948,12 @@ static func _character_entries() -> Array:
 	return out
 
 
-## A character made from its skin's code as edited (`s`), dressed as the game dresses it (CosmosModels.apply: its
-## parts merged into one physically based surface, as CosmosNpc and the walker do), on its skeleton, with its clips
+## A character made from its skin's code as edited (`s`) in its parts (since 2026-12-22, the user: many objects, each made
+## ECurves only when it's edited - the game merges them into one, for speed): each drawn as the game draws it, on the one skeleton, with its clips
 ## (the preview plays them: MorpheasAnim - their loops set as the game sets them, Stage3D). Its body alone: its
 ## weapons and carried pieces are entries of their own (Weapons), put on in the game.
 static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
-	var made: Dictionary = load(CHARACTER_BUILD).build(id, s)
+	var made: Dictionary = load(CHARACTER_BUILD).build(id, s, null, true)
 	if made.is_empty() or made.get("scene") == null:
 		return {"error": "%s couldn't be made from its code" % id}
 	var em := MorpheasAdaptersWorld._ecm_result(made.get("ecm"), float((made.get("info", {}) as Dictionary).get("stand_m", 1.89)) * 0.7,
@@ -966,18 +966,25 @@ static func _character(s: GDScript, c: Dictionary, id: String) -> Dictionary:
 	var facts: Dictionary = made.get("info", {})
 	facts["fps"] = float(facts.get("fps", 30))
 	facts["stand_m"] = float(facts.get("stand_m", 1.89))
-	CosmosModels.forget(id)   # (merged anew from this build - its colours and parts as the code now has them)
 	Stage3D._infos[id] = facts
-	var hide: Array = (facts.get("gear", []) as Array).map(func(g): return "gear:" + str(g))   # (its weapons: assets of their own - Weapons)
-	CosmosModels.apply(model, id, [], hide)
-	var body: MeshInstance3D = model.find_child("Body", true, false)
-	if body:
-		body.extra_cull_margin = 4.0   # (posed far from its rest box)
+	# (its cages, made with it, kept for Tab: a part made ECurves at once - no second build of the whole character)
+	var cages: Dictionary = made.get("ecm", {})
+	var MECM: GDScript = load("res://scripts/editor/morpheas/morpheas_ecm.gd")
+	for l: Dictionary in cages.get("layers", []):
+		if (l["objects"] as Array).size() == 1:
+			l["objects"][0]["name"] = str(l["name"])   # (one object: named as its part, not its bone)
+	MECM.stamp_gen(cages, id)
+	load("res://scripts/world/ecurve/ec_model.gd").group_by_kind(cages, str(facts.get("title", id)))
+	var parts := 0
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		CosmosModels.apply_part(mi, id)
+		mi.extra_cull_margin = 4.0   # (posed far from its rest box)
+		parts += 1
 	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
 	var ap: AnimationPlayer = model.find_child("AnimationPlayer", true, false)
 	var clips := Array(ap.get_animation_list()).filter(func(x): return str(x) != "RESET").size() if ap else 0
-	return {"node": model, "size": float(facts.get("stand_m", 1.89)) * 0.7,
-		"note": "%d bones, %d clips, %d triangles" % [sk.get_bone_count() if sk else 0, clips, int(facts.get("triangles", 0))],
+	return {"node": model, "size": float(facts.get("stand_m", 1.89)) * 0.7, "code_model": cages,
+		"note": "%d parts, %d bones, %d clips, %d triangles" % [parts, sk.get_bone_count() if sk else 0, clips, int(facts.get("triangles", 0))],
 		"anim": {"kind": "clips", "model_id": id}}
 
 

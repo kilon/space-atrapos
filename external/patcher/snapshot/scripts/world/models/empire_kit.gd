@@ -643,6 +643,8 @@ static func make_mat(kind := "hull", empire := "minoa", P := {}) -> ShaderMateri
 	m.set_shader_parameter("blocks", float(L["blocks"]))
 	m.set_shader_parameter("marble", float(L["marble"]))
 	m.set_shader_parameter("panel", float(L["panel"]))
+	if kind == "hull":
+		m.set_shader_parameter("plated", 1.0)
 	if kind == "inside":
 		m.set_shader_parameter("wear", float(L["wear"]) * 0.35)
 		m.set_shader_parameter("inside", 1.0)
@@ -651,6 +653,9 @@ static func make_mat(kind := "hull", empire := "minoa", P := {}) -> ShaderMateri
 		m.set_shader_parameter("panel", float(L["panel"]) * 4.0)
 		m.set_shader_parameter("flood", 0.45)
 		m.set_shader_parameter("sway", 1.4)
+		if empire == "minoa":   # (the palace: great stone courses and windows, its stone kept clean)
+			m.set_shader_parameter("courses", 21.0)
+			m.set_shader_parameter("wear", float(L["wear"]) * 0.3)
 	if _paint_moved(P):
 		for c in [["cream", "main_hue", "main_value"], ["red", "accent_hue", "accent_value"], ["accent2", "second_hue", ""],
 				["iron", "", "metal_value"], ["steel", "", "metal_value"], ["gold", "", "gold_value"], ["amber", "lamp_hue", ""],
@@ -814,6 +819,11 @@ class Mesher:
 		for i in 4:
 			var j := (i + 1) % 4
 			quad(lo[i], lo[j], lo[j] + up, lo[i] + up, zone, mid + up * 0.5)
+
+	## Many calls in one ([call, args]...): a big plan's, handed to the worker whole (a palace station's ten thousand).
+	func run(ops: Array) -> void:
+		for op: Array in ops:
+			callv(op[0], op[1])
 
 	## A box (`size` full) placed by `xf`.
 	func box(size: Vector3, xf: Transform3D, zone: int) -> void:

@@ -757,6 +757,13 @@ func merge_parts() -> Array:
 		for own in OWN_REGIONS:
 			if ob.name.begins_with(own):
 				reg = own
+		if SPLIT[0]:   # (Morpheas: whose part each vertex is, kept through what's done to the merge - split_parts)
+			var rg := reg
+			var up = ob.bone
+			while rg == "Coat" and PARENT.get(up) != null:   # (a finger's, a tail's bone: the region it hangs from)
+				up = PARENT[up]
+				rg = region_of.get(up, "Coat")
+			me.set_group(TAG + part_key("Weapon" if rg == "Rifle" else rg, str(ob.name)), 1.0)
 		var lay := ob.layer
 		if lay != "":
 			reg = (reg.substr(0, reg.length() - 2) + lay + reg.right(2)) if (reg.ends_with(".L") or reg.ends_with(".R")) else reg + lay
@@ -779,6 +786,81 @@ func merge_parts() -> Array:
 	skin_chains(made)
 	_SAMPLES.clear()
 	return made
+
+
+# ---------------------------------------------------------------- in parts (Morpheas)
+# (the user, 2026-12-22: a character opens in Morpheas as many objects, each made ECurves only when it's edited; the game
+# keeps its merged meshes. A part: the kit's pieces of one region named alike by their first word - "Head#Eye", "Leg.L#Knee".)
+
+const TAG := "@"
+var SPLIT := [false]      # (set before merge_parts: the merge remembers its parts)
+
+
+static func part_key(region: String, name: String) -> String:
+	var word := name.get_slice(".", 0)
+	for i in range(1, word.length()):
+		if word[i] != word[i].to_lower():
+			word = word.substr(0, i)
+			break
+	return region + "#" + word
+
+
+## The merged parts `made` taken apart again (merge_parts with SPLIT on): {part key: its mesh}, the tags taken off both.
+func split_parts(made: Array) -> Dictionary:
+	var out := {}
+	for part in made:
+		var me = part.mesh
+		var tags: Array = me.groups.keys().filter(func(g): return str(g).begins_with(TAG))
+		var of := PackedInt32Array()   # (each vertex's tag)
+		of.resize(me.v.size())
+		for ti in tags.size():
+			var w: PackedFloat32Array = me.groups[tags[ti]]
+			for i in w.size():
+				if w[i] > 0.5:
+					of[i] = ti
+			me.groups.erase(tags[ti])
+		for ti in tags.size():
+			var m = poly()
+			var at := {}
+			var verts := PackedInt32Array()
+			for i in of.size():
+				if of[i] == ti:
+					at[i] = verts.size()
+					verts.append(i)
+					m.v.append(me.v[i])
+			m.mats = me.mats.duplicate()
+			for i in me.f.size():
+				var q: PackedInt32Array = me.f[i]
+				if q.is_empty() or of[q[0]] != ti:
+					continue
+				var nq := PackedInt32Array()
+				for j in q:
+					nq.append(at[j])
+				m.f.append(nq)
+				m.fm.append(me.fm[i])
+				m.fs.append(me.fs[i])
+			for key in me.sharp:
+				var a := int(key >> 32)
+				var b := int(key & 0xFFFFFFFF)
+				if at.has(a) and at.has(b):
+					m.sharp[m.ek(at[a], at[b])] = true
+			for g in me.groups:
+				var w: PackedFloat32Array = me.groups[g]
+				var nw := PackedFloat32Array()
+				var any := false
+				for i in verts:
+					nw.append(w[i])
+					any = any or w[i] > 0.0
+				if any:
+					m.groups[g] = nw
+			var k := str(tags[ti]).trim_prefix(TAG)
+			if m.f.is_empty():
+				continue
+			if out.has(k):
+				out[k].append(m)
+			else:
+				out[k] = m
+	return out
 
 
 ## build.py's export split: the merged parts as the model's meshes - "Body" (the body's parts), "Detail" (the layers'

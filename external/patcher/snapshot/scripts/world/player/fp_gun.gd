@@ -9,6 +9,13 @@ extends RefCounted
 
 const LOW := Vector3(0.27, -0.28, -0.6)      # (held: low and to the right)
 const RAISED := Vector3(0.18, -0.21, -0.55) # (aiming: up towards the sightline)
+const LOW_PISTOL := Vector3(0.17, -0.235, -0.50)      # (a pistol: smaller - nearer, both hands on it)
+const RAISED_PISTOL := Vector3(0.11, -0.185, -0.48)
+const LOW_BLADE := Vector3(0.27, -0.34, -0.52)        # (a blade: its haft up across the corner of the view, in the right hand)
+const BLADE_TILT := Vector3(0.95, 0.30, 0.0)          # rad: its head up, and in towards the middle
+const BLOW_PUSH := Vector3(-0.04, 0.13, -0.26)        # m: a blow as the body strikes it, brought up and out before your eyes
+const BLOW_FAR := 0.62        # m out at most (further, the arm's cut end would show)
+const TOE_IN := Vector2(0.035, 0.055)       # rad: the barrel up and in, to where you look
 const KICK := 0.035                         # m it jumps back a shot
 const ADS_EYE := 0.30                       # m from the eye to the sight's back, aiming down it
 const DOWN := -0.55                         # rad: looking further down than this - the body's own in view, this one gone
@@ -24,7 +31,9 @@ static func step(cam: Camera3D, w: Node3D, pitch: float, delta: float) -> void:
 		holder = Node3D.new()
 		holder.name = "FPGun"
 		cam.add_child(holder)
-	if str(holder.get_meta("kind", "")) != kind:
+	var made := _made_of(kind)
+	if str(holder.get_meta("kind", "")) != kind or int(holder.get_meta("made", 0)) != made:
+		holder.set_meta("made", made)
 		_build(holder, kind, w)
 	elif kind != "" and holder.get_child_count() == 0 and Time.get_ticks_msec() - int(holder.get_meta("retry_ms", 0)) > 500:
 		holder.set_meta("retry_ms", Time.get_ticks_msec())   # (built before its look was made - a worker's: empty - made again once it's there)
@@ -41,16 +50,30 @@ static func step(cam: Camera3D, w: Node3D, pitch: float, delta: float) -> void:
 	var aim := float(arms.get("aim_k")) if arms != null else 0.0
 	var shot := float(w.get("_shot_t")) if w.get("_shot_t") != null else 9.0
 	var kick := maxf(0.0, 1.0 - shot / 0.12)
-	var at := LOW.lerp(RAISED, aim) + Vector3(0, 0, KICK * kick)
+	var blade := w.has_method("melee") and bool(w.melee())
+	var pistol := kind.ends_with("pistol")
+	var at := (LOW_PISTOL if pistol else LOW).lerp(RAISED_PISTOL if pistol else RAISED, aim) + Vector3(0, 0, KICK * kick)
 	var ads := smoothstep(0.0, 1.0, float(w.get_meta("ads_k", 0.0)))
 	if ads > 0.0:   # (down the sights - the right button held: its sight line on the view's centre, close to the eye)
 		var sight: Vector3 = holder.get_meta("sight", Vector3(0.0, 0.0, 0.08))   # (gun space: x across, y along, z up)
 		at = at.lerp(Vector3(-sight.x, -sight.z, -ADS_EYE + sight.y) + Vector3(0, 0, KICK * kick * 0.6), ads)
 	var b := _frame() * Basis(Vector3.RIGHT, -0.12 * kick * (1.0 - ads * 0.6))   # (the barrel ahead, its top up; a shot tips it)
+	b = Basis(Vector3.UP, TOE_IN.y * (1.0 - ads)) * Basis(Vector3.RIGHT, TOE_IN.x * (1.0 - ads)) * b
+	if blade:
+		at = LOW_BLADE
+		b = Basis(Vector3.UP, BLADE_TILT.y) * Basis(Vector3.RIGHT, BLADE_TILT.x) * _frame()
 	var s := smoothstep(0.0, 1.0, k)
+	at.y -= 0.3 * (1.0 - s)   # (drawn up into view, put away down out of it)
 	var was: Transform3D = holder.get_meta("at", Transform3D(b, at))
 	var t := Transform3D(b, was.origin.lerp(at, 1.0 - exp(-delta * 18.0)))
 	holder.set_meta("at", t)
+	var swing := 0.0
+	if blade:   # (a blow: the weapon as the body swings it - its pose as drawn, brought before your eyes)
+		var eq = _equip_of(w)
+		swing = smoothstep(0.0, 1.0, float(eq.get("hand_k"))) if eq != null else 0.0
+		if swing > 0.0 and holder.has_meta("body_gun"):
+			t = t.interpolate_with(holder.get_meta("body_gun"), swing)
+	holder.set_meta("swing", swing)
 	holder.transform = Transform3D(t.basis.scaled(Vector3.ONE * maxf(s, 0.001)), t.origin)
 	_arms(holder, w)
 
@@ -99,6 +122,7 @@ static func _arms(holder: Node3D, w: Node3D) -> void:
 	if vsk == null or not is_instance_valid(vsk):
 		return
 	view.visible = holder.visible
+	cp.set_meta("hide_arms", view.visible)
 	if not view.visible:
 		return
 	var u: Vector3 = w.up()
@@ -114,7 +138,25 @@ static func _arms(holder: Node3D, w: Node3D) -> void:
 	var vk := body   # (as a child of the camera: turned up and down with your look)
 	view.transform = vk * rel.affine_inverse()
 	var gun := Transform3D(holder.transform.basis.orthonormalized(), holder.transform.origin)
-	(vsk as Node).get_node("FPArms").set_meta("grip", vk.affine_inverse() * gun)
+	var m: Node = (vsk as Node).get_node("FPArms")
+	m.set_meta("src", cp)   # (each time: the body is made again as its weapon changes - its FPCopy with it)
+	m.set_meta("grip", vk.affine_inverse() * gun)
+	m.set_meta("eye", vk.basis.orthonormalized().inverse())
+	m.set_meta("what", (load("res://scripts/world/player/hand_grip.gd") as GDScript).set_of(str(holder.get_meta("kind", "")), w.has_method("melee") and bool(w.melee())))
+	m.set_meta("swing", float(holder.get_meta("swing", 0.0)))
+	var poses: Array = cp.get_meta("poses", [])
+	var gb := (sk as Skeleton3D).find_bone("gun")
+	if gb >= 0 and gb < poses.size():   # (the body's weapon as it's held, in the camera's space - its place in a blow)
+		var bg: Transform3D = vk * (poses[gb] as Transform3D)
+		var to := bg.origin + BLOW_PUSH
+		to.z = maxf(to.z, -BLOW_FAR)
+		holder.set_meta("body_gun", Transform3D(bg.basis.orthonormalized(), to))
+
+
+## The walker's EquipNode (its weapon's place - "Equip" on its skeleton), or null.
+static func _equip_of(w: Node3D):
+	var sk = w.get_meta("fp_gun_sk") if w.has_meta("fp_gun_sk") else null
+	return (sk as Node).get_node_or_null("Equip") if sk != null and is_instance_valid(sk) else null
 
 
 ## Hidden (out of your eyes, in the ship).
@@ -127,6 +169,10 @@ static func off(cam: Camera3D) -> void:
 		fv.visible = false
 	var w = cam.get("walker")
 	if w != null and is_instance_valid(w):
+		var bsk = w.get_meta("fp_gun_sk") if w.has_meta("fp_gun_sk") else null
+		var cp: Node = (bsk as Node).get_node_or_null("FPCopy") if bsk != null and is_instance_valid(bsk) else null
+		if cp:
+			cp.set_meta("hide_arms", false)
 		_body_gun(w, true)
 
 
@@ -148,6 +194,16 @@ static func _body_gun(w: Node3D, on: bool) -> void:
 		var s := Vector3.ONE if on else Vector3.ONE * 0.001
 		if sk.get_bone_pose_scale(b) != s:
 			sk.set_bone_pose_scale(b, s)
+
+
+## What weapon `kind` is made from, as it stands: another once its code has changed and it's made anew (live code) - its copy
+## then built again too.
+static func _made_of(kind: String) -> int:
+	if kind == "rifle":
+		var ps = Stage3D._scenes.get("rifle")
+		return ps.get_instance_id() if ps is Object and is_instance_valid(ps) else 0
+	var rig: GDScript = load("res://scripts/world/models/equip_rig.gd")
+	return int(rig.get("_stamp"))
 
 
 ## The weapon in hand: "rifle" (the gear merged into the body), another weapon's kind (EquipmentLook's), or "".

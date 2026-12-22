@@ -89,7 +89,9 @@ static func load_skin(name: String) -> Object:
 
 # ---------------------------------------------------------------- the whole character
 
-static func build(id: String, skin_script: GDScript = null, maker: GDScript = null) -> Dictionary:
+## `split` (Morpheas): its meshes its parts' own - a MeshInstance3D each (meta "asset_part"), skinned to the one skeleton -
+## in place of the game's merged Body and Detail.
+static func build(id: String, skin_script: GDScript = null, maker: GDScript = null, split := false) -> Dictionary:
 	if GEAR.has(id):
 		return build_gear(id, maker, skin_script)
 	var sname := skin_name(id)
@@ -114,15 +116,21 @@ static func build(id: String, skin_script: GDScript = null, maker: GDScript = nu
 	skin.build(k)
 	k.bake_decals()
 	k.rig_parts()
+	k.SPLIT[0] = split
 	var made: Array = k.merge_parts()
 	if skin.has_method("merged"):       # (weights a skin sets on the merged parts: the Minoan apron, the cape band)
 		skin.merged(k, made)
+	var apart: Dictionary = k.split_parts(made) if split else {}
 	times["parts"] = Time.get_ticks_usec() - t0
 	# The parts the pauldrons are fitted against and the cloth is tried on (kit.py read them from the merged parts).
 	for pn in ["Torso", "Arm.L", "Arm.R", r.CLOTH_PART]:
 		var p = k.obj(pn)
 		if p != null:
 			r.set_part(pn, part_data(p.mesh))
+	if skin.has_method("fit_shapes"):   # (plain closed shapes the pauldrons are fitted by, for a body of many small plates)
+		var fs: Dictionary = skin.fit_shapes()
+		for pn: String in fs:
+			r.set_part(pn, part_data(fs[pn]))
 	# The clips.
 	var t1 := Time.get_ticks_usec()
 	var mo := motion(sname, skin, r)
@@ -149,19 +157,29 @@ static func build(id: String, skin_script: GDScript = null, maker: GDScript = nu
 			"overrides": {"parts": {}, "clips": {}, "problems": []}}
 	var body = meshes["Body"]
 	var ec := {}   # (the ECurve quad cages - char_ec.gd: layer id -> [name, cage])
-	var bn := node_of("Body", id + "_Body", body, bone_index, skn, mats, k.MATS, "body", ec)
-	sk.add_child(bn)
-	for m in body.mats:
-		used[m] = true
-	var tris := int(ec["body"][1]["stats"]["tris"])
-	if meshes.get("Detail") != null:
-		var det = meshes["Detail"]
-		var dn := node_of("Detail", id + "_Detail", det, bone_index, skn, mats, k.MATS, "detail", ec)
-		sk.add_child(dn)
-		for m in det.mats:
+	var tris := 0
+	if split:
+		for pk: String in apart:
+			var pn := node_of(part_name(pk), id + "_" + pk, apart[pk], bone_index, skn, mats, k.MATS, "part:" + pk, ec)
+			pn.set_meta("asset_part", pk)
+			sk.add_child(pn)
+			tris += int(ec["part:" + pk][1]["stats"]["tris"])
+			for m in apart[pk].mats:
+				used[m] = true
+	else:
+		var bn := node_of("Body", id + "_Body", body, bone_index, skn, mats, k.MATS, "body", ec)
+		sk.add_child(bn)
+		for m in body.mats:
 			used[m] = true
-		info["detail"] = int(ec["detail"][1]["stats"]["tris"])
-		tris += info["detail"]
+		tris = int(ec["body"][1]["stats"]["tris"])
+		if meshes.get("Detail") != null:
+			var det = meshes["Detail"]
+			var dn := node_of("Detail", id + "_Detail", det, bone_index, skn, mats, k.MATS, "detail", ec)
+			sk.add_child(dn)
+			for m in det.mats:
+				used[m] = true
+			info["detail"] = int(ec["detail"][1]["stats"]["tris"])
+			tris += info["detail"]
 	if ink != "":
 		used[ink] = true
 	var un: Array = used.keys()
@@ -184,6 +202,13 @@ static func build(id: String, skin_script: GDScript = null, maker: GDScript = nu
 	info["build_us"] = times
 	info["ec"] = _ec_facts(ec)
 	return {"scene": ps, "info": info, "ecm": _ec_model(id, ec, r.ORDER)}
+
+
+## A part's name to read: "Head#Eye" -> "Head Eye", "Leg.L#Knee" -> "Leg L Knee", "Torso#Torso" -> "Torso".
+static func part_name(pk: String) -> String:
+	var reg := pk.get_slice("#", 0).replace(".", " ")
+	var word := pk.get_slice("#", 1)
+	return reg if word == "" or word == reg else reg + " " + word
 
 
 # ---------------------------------------------------------------- a gear (a weapon, a quiver): an asset of its own

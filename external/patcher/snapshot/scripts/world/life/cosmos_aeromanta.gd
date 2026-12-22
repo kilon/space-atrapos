@@ -10,7 +10,9 @@ extends RefCounted
 ##  - the cephalic fins (two scrolled lobes forward of the wide mouth), eyes at the
 ##    head's sides, a small dorsal fin, the pelvic fins either side of the tail's
 ##    root, the long thin whip tail (UV2.x: how far along it, 0 off it).
-## COLOR: g the eyes, b the cephalic and pelvic fins. The skin, its gill slits, the
+##  - since 2026-12-22, after its picture: a dragon's head out of its front, its cephalic fins horns swept back,
+##    ribbons streaming from its back, its wings' trailing edge in points.
+## COLOR: r its head, g the eyes, b the horns, ribbons and pelvic fins. The skin, its gill slits, the
 ## mouth, the back's pale shoulder marks and the belly's spots are the shader's
 ## (aeromanta.gdshader), which also moves it: waves travelling from the body out
 ## to the tips (`phase`, `wave`), the tail rippling and trailing a turn (`bend`).
@@ -235,11 +237,18 @@ static func material(c1: Color, c2: Color, vals := {}) -> ShaderMaterial:
 
 ## The disc's leading and trailing edges at `a` (0 the middle .. 1 the tip), z.
 static func edges(a: float) -> Vector2:
-	var lead := -0.56 + 0.86 * pow(a, 1.55) - 0.07 * sin(PI * pow(a, 0.7))
-	var trail := lerpf(0.5, 0.3, a) - 0.2 * sin(PI * pow(a, 0.75)) * (1.0 - 0.2 * a)
+	var lead := -0.5 + 0.8 * pow(a, 1.55) - 0.09 * sin(PI * pow(a, 0.7))
+	var trail := lerpf(0.5, 0.3, a) - 0.2 * sin(PI * pow(a, 0.75)) * (1.0 - 0.2 * a) + scallop(a)
 	if a < 0.1:   # (the wide mouth: the head's front squared off)
-		lead = lerpf(-0.53, lead, smoothstep(0.0, 0.1, a))
+		lead = lerpf(-0.47, lead, smoothstep(0.0, 0.1, a))
 	return Vector2(lead, maxf(trail, lead + 0.004))
+
+
+## Its trailing edge drawn out in points between hollows, as a bat's (after its picture -
+## external/images/forest_creatures_2.png): how far back of its line at `a`.
+static func scallop(a: float) -> float:
+	var q := fposmod(a * 4.0 - 0.2, 1.0)   # (a point at a = 0.3, 0.55, 0.8)
+	return (0.12 * pow(absf(q * 2.0 - 1.0), 1.8) - 0.045) * smoothstep(0.16, 0.3, a) * (1.0 - smoothstep(0.86, 1.0, a))
 
 
 ## The disc's half thickness at `a`: the body's dome in the middle, the wings thin.
@@ -286,11 +295,11 @@ class Builder extends CosmosDragonfly.Builder:
 		var km := pf("mouth_width")
 		if ks == 1.0 and kc == 1.0 and kt == 1.0 and kn == 1.0 and km == 1.0:
 			return CosmosAeromanta.edges(a)
-		var lead := -0.56 + 0.86 * ks * pow(a, 1.55) - 0.07 * kc * sin(PI * pow(a, 0.7))
-		var trail := lerpf(0.5 * kt, 0.3, a) - 0.2 * kn * sin(PI * pow(a, 0.75)) * (1.0 - 0.2 * a)
+		var lead := -0.5 + 0.8 * ks * pow(a, 1.55) - 0.09 * kc * sin(PI * pow(a, 0.7))
+		var trail := lerpf(0.5 * kt, 0.3, a) - 0.2 * kn * sin(PI * pow(a, 0.75)) * (1.0 - 0.2 * a) + CosmosAeromanta.scallop(a)
 		var m := 0.1 * km
 		if a < m:
-			lead = lerpf(-0.53, lead, smoothstep(0.0, m, a))
+			lead = lerpf(-0.47, lead, smoothstep(0.0, m, a))
 		return Vector2(lead, maxf(trail, lead + 0.004))
 
 	## thick() as the build's properties shape it (the game's: thick()).
@@ -342,9 +351,10 @@ class Builder extends CosmosDragonfly.Builder:
 	func _head() -> void:
 		var eye := Color(0, pf("eye_tint"), pf("eye_fin", 0.0))
 		var es := pf("eye_size")
-		var ex := 0.2 * pf("eye_spacing")
-		var ey := 0.028 + pf("eye_lift", 0.0)
-		var ez := -0.53 - pf("eye_forward", 0.0)
+		_skull()
+		var ex := 0.082 * pf("eye_spacing")
+		var ey := 0.036 + pf("eye_lift", 0.0)
+		var ez := -0.735 - pf("eye_forward", 0.0)
 		var er := Vector3(0.028 * pf("eye_width"), 0.026 * pf("eye_height"), 0.032 * pf("eye_depth")) * es
 		var tilt := pf("eye_tilt", 0.0)
 		var turn := pf("eye_turn", 0.0)
@@ -362,6 +372,44 @@ class Builder extends CosmosDragonfly.Builder:
 			eyes += 1
 		body.use("disc")
 
+	## Its head, a dragon's (COLOR r): a long skull out of the disc's front, drooping to a narrow snout, the jaw open
+	## under it, a ridged brow over each eye; ribbons streaming from its back (blue, thin, rippling as its tail does).
+	func _skull() -> void:
+		body.use("disc")
+		var hd := Color(1, 0, 0)
+		var z0 := Vector2.ZERO
+		var pts := []
+		var rad := []
+		for r: Array in [[-0.3, 0.02, 0.15, 0.085], [-0.45, 0.026, 0.125, 0.09], [-0.58, 0.026, 0.1, 0.082], [-0.68, 0.022, 0.092, 0.074], [-0.76, 0.008, 0.08, 0.06], [-0.86, -0.02, 0.054, 0.04], [-0.96, -0.048, 0.043, 0.032], [-1.02, -0.064, 0.036, 0.026], [-1.05, -0.07, 0.002, 0.002]]:
+			pts.append(Vector3(0, r[1], r[0]))
+			rad.append(Vector2(r[2], r[3]))
+		loft(pts, rad, _same(hd, 9), _same(z0, 9), 14)
+		loft([Vector3(0, -0.04, -0.6), Vector3(0, -0.082, -0.72), Vector3(0, -0.12, -0.84), Vector3(0, -0.148, -0.93), Vector3(0, -0.153, -0.95)],
+			[Vector2(0.066, 0.024), Vector2(0.056, 0.018), Vector2(0.038, 0.013), Vector2(0.026, 0.011), Vector2(0.002, 0.002)], _same(hd, 5), _same(z0, 5), 8)
+		for side: float in [-1.0, 1.0]:
+			loft([Vector3(side * 0.05, 0.055, -0.83), Vector3(side * 0.076, 0.072, -0.73), Vector3(side * 0.09, 0.08, -0.62), Vector3(side * 0.105, 0.1, -0.5)],
+				[Vector2(0.004, 0.003), Vector2(0.018, 0.011), Vector2(0.018, 0.011), Vector2(0.002, 0.002)], _same(hd, 4), _same(z0, 4), 6)
+			for k in 2:   # (the ribbons)
+				var a := Vector3(side * (0.07 + 0.08 * k), 0.09 - 0.03 * k, -0.12 + 0.2 * k)
+				var ln := 1.15 - 0.3 * k
+				var from := body.v.size()
+				var rp := []
+				var rr := []
+				for j in 9:
+					var f := j / 8.0
+					rp.append(a + Vector3(side * 0.22 * f, 0.06 * sin(PI * minf(f * 1.15, 1.0)) - 0.01, ln * f))
+					var w := (0.034 * (1.0 - f) + 0.007) * smoothstep(-0.12, 0.15, f)
+					rr.append(Vector2(w * 0.45, w) if j < 8 else Vector2(0.001, 0.001))
+				loft(rp, rr, _same(Color(0, 0, 1), 9), _same(z0, 9), 6)
+				for i in range(from, body.v.size()):
+					body.uv2[i] = Vector2(maxf(clampf((body.v[i].z - a.z) / ln, 0.0, 1.0) * 0.55, 0.002), 0.0)
+
+	static func _same(v: Variant, n: int) -> Array:
+		var out := []
+		out.resize(n)
+		out.fill(v)
+		return out
+
 	func _fins() -> void:
 		var fin := Color(0, 0, 1)
 		var z0 := Vector2(0, 0)
@@ -371,7 +419,7 @@ class Builder extends CosmosDragonfly.Builder:
 		var ct := pf("fin_thickness")
 		var cs := pf("fin_scroll")
 		var cd := pf("fin_droop")
-		var cg := 0.13 * pf("fin_spacing")
+		var cg := 0.088 * pf("fin_spacing")
 		var cz := pf("fin_set", 0.0)
 		var cy := pf("fin_lift", 0.0)
 		var cw := pf("fin_spread", 0.0)
@@ -395,9 +443,10 @@ class Builder extends CosmosDragonfly.Builder:
 		var ptint := pf("pelvic_tint")
 		for side in [-1.0, 1.0]:
 			# The cephalic fins: flat lobes forward of the mouth, scrolled inward.
-			var b := Vector3(side * cg, 0.0 + cy, -0.5 + cz)
+			# (as its picture's: horns swept up and back from behind its eyes)
+			var b := Vector3(side * cg, 0.05 + cy, -0.62 + cz)
 			_part(body, "cephalic#" + ("L" if side < 0.0 else "R"), "disc", b, Vector3.FORWARD, Vector3.UP)
-			var offs := [Vector3.ZERO, Vector3(side * 0.012, -0.004, -0.06), Vector3(side * 0.004, -0.012, -0.13), Vector3(-side * 0.012, -0.02, -0.19), Vector3(-side * 0.022, -0.022, -0.215)]
+			var offs := [Vector3.ZERO, Vector3(side * 0.035, 0.03, 0.07), Vector3(side * 0.075, 0.066, 0.18), Vector3(side * 0.1, 0.09, 0.31), Vector3(side * 0.105, 0.1, 0.42)]
 			var pts := []
 			for k in offs.size():
 				var o: Vector3 = offs[k]
@@ -405,7 +454,7 @@ class Builder extends CosmosDragonfly.Builder:
 					var f := k / 4.0
 					o = Vector3(o.x * cs + side * cw * f, o.y * cd + cc * f * f, o.z)
 				pts.append(b + o * cl if k > 0 else b)
-			var crad := [Vector2(0.014, 0.04), Vector2(0.012, 0.042), Vector2(0.01, 0.036), Vector2(0.008, 0.024), Vector2(0.002, 0.004)]
+			var crad := [Vector2(0.026, 0.03), Vector2(0.022, 0.032), Vector2(0.016, 0.025), Vector2(0.009, 0.014), Vector2(0.001, 0.001)]
 			for k in crad.size():
 				var g: float = float(ck[k])
 				if g != 1.0 or ct != 1.0 or ch != 1.0:

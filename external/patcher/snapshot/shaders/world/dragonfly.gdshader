@@ -59,6 +59,7 @@ void fragment() {
 	vec3 base = mix(c1.rgb, c2.rgb, smoothstep(0.15, 0.95, g) * 0.55);
 	base = mix(base, base * film * 1.7, 0.14 + 0.22 * g);
 	base *= 0.9 + 0.2 * grain;
+	base = mix(base, vec3(0.75, 0.55, 0.16), smoothstep(0.56, 0.66, texture(noise_tex, v_obj * vec3(5.0, 5.0, 7.0) + 0.6).r) * smoothstep(0.0, 0.5, v_on.y) * 0.75);   // (gold flecks on its back)
 	float metal = 0.4;
 	float rough = 0.24 + grain * 0.12;
 	float coat = 0.7;

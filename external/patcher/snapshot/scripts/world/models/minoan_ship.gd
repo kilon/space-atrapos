@@ -27,6 +27,9 @@ const GROUND := -4.4                     # the ground under it, landed (CosmosSh
 ## Its legs: [x, z] (one under the nose, a pair aft).
 const LEGS := [[0.0, -18.0], [-5.5, 13.0], [5.5, 13.0]]
 static var _entry := {}
+const ARMOUR := "res://scripts/world/models/ship_armour.gd"   # (the armour's pieces: shell, bay, lightbar, cowl)
+const EMBLEM_Z := 1.0             # the flanks' emblems (z) - between the cargo hatch and the engines' casings, under the shoulders
+const COWL_Z := 3.6               # the engines' casings' spikes (z)
 ## The tail's door (x half width, y from, y to) - the inside's aft room.
 const DOOR := [3.4, -1.4, 2.0]
 const CARGO := -7.0               # the cargo hatch's middle (z) in the starboard flank, into the hold (its sill the hold's floor)
@@ -103,6 +106,15 @@ const PARTS := [
 			["stern_rows", 2, 1, 4, "The rows of plates in the stern's block, one over the other."],
 		]],
 	], ["belt", "flank", "shoulder", "stern"]],
+	["armour", "Outer armour", "Ship armour", [
+		["Outer armour", [
+			["shoulder_width", 1.0, 0.0, 1.6, "How far the armoured shoulders stand out of the flanks (x their own; 0 none)."],
+			["chin_length", 1.0, 0.0, 1.3, "The armoured prongs either side of the nose (x their length; 0 none)."],
+			["cowl_size", 1.0, 0.0, 1.3, "The engines' armoured casings (x their own; 0 none: the bare engines)."],
+			["back_armour", 1.0, 0.0, 2.0, "How thick the armour down its back is (x its own; 0 none)."],
+			["bay_lights", 2, 0, 4, "The lit bars in each machinery bay."],
+		]],
+	], ["shoulder", "chin", "cowl", "back", "bay", "light"]],
 	["cockpit", "Bridge windows", "Ship cockpits", [
 		["Glass", [
 			["cockpit_type", 0, ["the design's own", "long", "wide", "bubble", "armoured"], "The bridge's glass: its shape, or none (armoured)."],
@@ -335,6 +347,7 @@ static func build(props := {}, split := false) -> Dictionary:
 	_pods(d, h, f, ids)
 	# The nacelles: on pylons from the flanks - cream cowls, a red band, a gold hoop, the nozzles.
 	_engines(d, h, lit, alias, ids)
+	_armour(d, h, hs, ids)
 	# Its legs.
 	_legs(d, h, f, ids)
 	var out := ShipKit.finish(d)
@@ -620,7 +633,7 @@ static func _plates(d: ShipKit.Design, h: ShipKit.Hull) -> void:
 	var bare := float(d.p("bare_plates"))
 	var red := float(d.p("red_plates"))
 	var lift := float(d.p("plate_lift"))
-	var ez := 7.0 + float(d.p("emblem_shift")) * S   # (the flanks' emblems: left bare round them)
+	var ez := EMBLEM_Z + float(d.p("emblem_shift")) * S   # (the flanks' emblems: left bare round them)
 	var clear := float(d.p("emblem_clear"))
 	var pick := func(i: int, r: int, z0: float, z1: float, n: int, side: bool) -> int:
 		var zc := lerpf(z0, z1, (i + 0.5) / n)
@@ -671,6 +684,8 @@ static func _spine(d: ShipKit.Design, f: Dictionary, ids: Array) -> ShipKit.Hull
 	var band := _span(-4.0, 3.0, float(d.p("spine_band")))
 	var b0 := _sz(d, band[0]) / S
 	var b1 := _sz(d, band[1]) / S
+	var g := (b1 - b0) * 0.05   # (gold lines before and after the band, red panels fore of it and aft)
+	var ba := _sz(d, 9.0) / S if b1 > b0 else 9.0
 	var keep := d.props   # (its own shape: not the hull's frame - its paint the ship's)
 	d.props = {"paint_scheme": keep["paint_scheme"]}
 	var hs := ShipKit.fuselage(d, sp, func(z: float, t: float, _y: float) -> int:
@@ -679,7 +694,11 @@ static func _spine(d: ShipKit.Design, f: Dictionary, ids: Array) -> ShipKit.Hull
 			return EmpireKit.IRON
 		if z > b0 and z < b1 and f2 > 0.16:
 			return EmpireKit.ACCENT
-		return EmpireKit.MAIN, {"step": 0.08})
+		if absf(z - b0 + g) < g or absf(z - b1 - g) < g:
+			return EmpireKit.GOLD
+		if z < b0 - 2.0 * g and z > b0 - 9.0 * g or z > ba:
+			return EmpireKit.ACCENT
+		return EmpireKit.MAIN, {"step": 0.08, "cuts": [b0 - 9.0 * g, b0 - 2.0 * g, b0, b1, b1 + 2.0 * g, ba]})
 	d.props = keep
 	var ws := float(d.p("spine_window_size"))
 	d.use("spine#windows")   # (its windows and its lamps: a row a side - _pieces)
@@ -735,14 +754,14 @@ static func _rigging(d: ShipKit.Design, hs: ShipKit.Hull, lit: bool, ls: float, 
 
 ## The triskelion's roundels on its flanks (one a side), and on its back if it has one there.
 static func _emblems(d: ShipKit.Design, h: ShipKit.Hull, alias: Dictionary, ids: Array) -> void:
-	var z := _z(d, 7.0)
+	var z := _z(d, EMBLEM_Z)
 	var sp := float(d.p("emblem_side_position"))
 	var ez := z + float(d.p("emblem_shift")) * S
 	for side in [["R", 0.25, 0.25 + sp], ["L", 1.0 - 0.25 - 2.0 * sp, 0.75 - sp]]:
 		var id := "emblem#" + str(side[0])
 		ids.append(id)
 		d.joint("hull", id, h.pt(ez, side[2]), h.nrm(ez, side[2]), Vector3.UP)
-		_into(d, id, alias, func() -> void: ShipKit.roundel(d, h, z, side[1], 2.2, EmpireKit.GOLD, false))
+		_into(d, id, alias, func() -> void: ShipKit.roundel(d, h, z, side[1], 1.65, EmpireKit.GOLD, false))
 	if int(d.p("emblem_back")) == 1:
 		ids.append("emblem#top")
 		d.joint("hull", "emblem#top", h.pt(_z(d, 18.5) + float(d.p("emblem_shift")) * S, 0.0), Vector3.UP, Vector3.FORWARD)
@@ -765,7 +784,7 @@ static func _fittings(d: ShipKit.Design, h: ShipKit.Hull, f: Dictionary, lit: bo
 	var qs := float(d.p("quarter_window_size"))
 	for side in [["R", 0], ["L", 1]]:
 		on.call("fittings#windows_" + str(side[0]), _z(d, -3.2), h.t_at(_z(d, -3.2), 3.3) if side[1] == 0 else 1.0 - h.t_at(_z(d, -3.2), 3.3))
-		_windows(d, h, 3.3, _z(d, -8.0), _z(d, 1.6), float(d.p("quarter_window_pitch")), 1.1 * qs, 0.45 * qs, side[1])
+		_windows(d, h, 3.3, _z(d, -15.0), _z(d, -1.5), float(d.p("quarter_window_pitch")), 1.1 * qs, 0.45 * qs, side[1])
 	var k := 0
 	for v in [[-9.0, 0.31, 2.4, 1.0], [12.0, 0.2, 2.6, 0.9]]:
 		for t: float in [v[1], 1.0 - v[1]]:
@@ -774,7 +793,7 @@ static func _fittings(d: ShipKit.Design, h: ShipKit.Hull, f: Dictionary, lit: bo
 			k += 1
 	var hk := float(d.p("hatch_size"))
 	k = 0
-	for v in [[2.4, 0.24, 1.3, 2.0, EmpireKit.IRON, true], [-16.0, 0.0, 1.4, 1.4, EmpireKit.STEEL, false]]:
+	for v in [[4.6, 0.24, 1.3, 2.0, EmpireKit.IRON, true], [-16.0, 0.0, 1.4, 1.4, EmpireKit.STEEL, false]]:
 		for t: float in ([v[1], 1.0 - v[1]] if v[5] else [v[1]]):
 			on.call("fittings#hatch%d" % k, _z(d, v[0]), t)
 			ShipKit.hatch(d, h, _z(d, v[0]), t, float(v[2]) * hk, float(v[3]) * hk, v[4], false)
@@ -787,10 +806,10 @@ static func _fittings(d: ShipKit.Design, h: ShipKit.Hull, f: Dictionary, lit: bo
 			k += 1
 	if lit and float(d.p("nav_light_size")) > 0.0:
 		var ns := 0.16 * float(d.p("nav_light_size")) * ls
-		on.call("fittings#navlight_L", 0.0, 0.75)
-		ShipKit.lamp(d.core, h.pt(0.0, 0.75) + Vector3(-0.15, 0, 0), ns, EmpireKit.LAMP_RED)
-		on.call("fittings#navlight_R", 0.0, 0.25)
-		ShipKit.lamp(d.core, h.pt(0.0, 0.25) + Vector3(0.15, 0, 0), ns, EmpireKit.LAMP_GREEN)
+		on.call("fittings#navlight_L", _z(d, 3.4), 0.75)
+		ShipKit.lamp(d.core, h.pt(_z(d, 3.4), 0.75) + Vector3(-0.15, 0, 0), ns, EmpireKit.LAMP_RED)
+		on.call("fittings#navlight_R", _z(d, 3.4), 0.25)
+		ShipKit.lamp(d.core, h.pt(_z(d, 3.4), 0.25) + Vector3(0.15, 0, 0), ns, EmpireKit.LAMP_GREEN)
 	if lit and float(d.p("belly_light")) > 0.0:
 		on.call("fittings#beacon", _z(d, -8.0), 0.5)
 		ShipKit.lamp(d.core, Vector3(0, h.bot(_z(d, -8.0)) - 0.12, _z(d, -8.0)), 0.14 * float(d.p("belly_light")) * ls, EmpireKit.LAMP_RED, 0.8)
@@ -901,7 +920,7 @@ static func _engines(d: ShipKit.Design, h: ShipKit.Hull, lit: bool, alias: Dicti
 		ids.append_array([pid, id])
 		d.joint("hull", pid, from, Vector3(sx, 0, 0), Vector3.UP)
 		d.joint(pid, id, tip, Vector3(sx, 0, 0), Vector3.UP)
-		_into(d, id, alias, func() -> void: ShipKit.nacelle(d, nc.x, nc.y, _z(d, 9.5), _z(d, NOZZLE_Z), r, EmpireKit.MAIN, EmpireKit.ACCENT))
+		_into(d, id, alias, func() -> void: ShipKit.nacelle(d, nc.x, nc.y, _z(d, 9.5 if float(d.p("cowl_size")) <= 0.0 else 15.0), _z(d, NOZZLE_Z), r, EmpireKit.MAIN, EmpireKit.ACCENT))
 		d.use(pid)
 		ShipKit.pylon(d.core, from, tip, 9.0 * float(d.p("pylon_chord")), 1.3 * float(d.p("pylon_thickness")), EmpireKit.MAIN, EmpireKit.ACCENT)
 		if lit and el > 0.0:
@@ -911,6 +930,112 @@ static func _engines(d: ShipKit.Design, h: ShipKit.Hull, lit: bool, alias: Dicti
 			d.joint(id, lid, at, Vector3(sx, 0, 0), Vector3.UP)
 			d.use(lid)
 			d.core.boxat(Vector3(0.1, 0.14, 5.0 * el), at, EmpireKit.LAMP)
+
+
+## The outer armour (ship_armour.gd): shoulders out over the flanks behind the bridge, slanted back to machinery bays;
+## prongs either side of the nose under the glass; armour down its back either side of the spine; a faceted casing over
+## each engine; lit bars - each a part of its own. Clear of the bridge's glass, the cargo hatch's way and the lounge's
+## windows.
+static func _armour(d: ShipKit.Design, h: ShipKit.Hull, hs: ShipKit.Hull, ids: Array) -> void:
+	var A: GDScript = load(ARMOUR)
+	var M := EmpireKit.MAIN
+	var R := EmpireKit.ACCENT
+	var G := EmpireKit.GOLD
+	var I := EmpireKit.IRON
+	var on := func(id: String, at: Vector3, dir: Vector3, parent := "hull") -> void:
+		d.use(id)
+		ids.append(id)
+		d.joint(parent, id, at, dir, Vector3.UP if absf(dir.y) < 0.9 else Vector3.FORWARD)
+	var bl := int(d.p("bay_lights"))
+	for sx: float in [1.0, -1.0]:
+		var side := "R" if sx > 0.0 else "L"
+		# The shoulder: [z at the hull, z at its outer edge, how far out] - from the glass's end, widest over the hold.
+		var sw := float(d.p("shoulder_width"))
+		if sw > 0.0:
+			var rings: Array = []
+			for k: Array in [[-15.2, -15.6, 0.35], [-11.6, -13.0, 1.5], [-7.4, -9.6, 2.6], [-5.6, -7.8, 3.1], [0.2, -4.4, 3.9], [4.6, -2.6, 3.7]]:
+				var zi := _z(d, k[0])
+				var zo := _z(d, k[1])
+				var o := float(k[2]) * sw
+				var top := h.top(zi)
+				var xi := h.hw_at(zi, top - 1.0)
+				var xf := h.hw_at(zi, 3.7)
+				rings.append([Vector3(sx * (xi - 1.4), top - 0.15, zi), Vector3(sx * (xf + o * 0.45), top - 0.35, lerpf(zi, zo, 0.45)), Vector3(sx * (xf + o), top - 1.7, zo),
+					Vector3(sx * (xf + o * 0.92), top - 2.5, zo), Vector3(sx * (xf - 0.3), 3.7, zi)])
+			var id := "armour#shoulder_" + side
+			on.call(id, Vector3(sx * h.hw_at(_z(d, -5.0), 5.0), 5.0, _z(d, -5.0)), Vector3(sx, 0, 0))
+			A.call("shell", d.core, rings, [[M, M, I, I, I], [R, R, M, I, I], [R, M, M, I, I], [G, G, G, I, I], [M, R, R, I, I]], [4], [true, true], I)
+			var last: Array = rings[5]
+			var fore: Array = rings[4]
+			# (the slanted end: a bay across it; another in its top)
+			var c := (rings[4][0] as Vector3).lerp(rings[4][3], 0.5)
+			var ef: Transform3D = A.call("on", last[0], last[4], last[3], last[2], c)
+			on.call("armour#bay_end_" + side, ef.origin, ef.basis.y, id)
+			A.call("bay", d.core, ef, 1.5, 4.0 * sw, 6, bl, I)
+			var tf: Transform3D = A.call("on", fore[0], fore[1], last[1], last[0], c)
+			on.call("armour#bay_top_" + side, tf.origin, tf.basis.y, id)
+			A.call("bay", d.core, tf, 2.1, 2.8, 5, bl, I)
+			var a: Array = rings[1]
+			var b: Array = rings[2]
+			var lf: Transform3D = A.call("on", a[1], a[2], b[2], b[1], c)
+			on.call("armour#light_shoulder_" + side, lf.origin, lf.basis.y, id)
+			A.call("lightbar", d.core, lf, 0.22, 2.2)
+		# The prong: under the glass, out past the nose's tip.
+		var cl := float(d.p("chin_length"))
+		if cl > 0.0:
+			var rings: Array = []
+			for k: Array in [[-29.6, 0.5, 0.35], [-27.4, 1.0, 0.75], [-23.4, 1.1, 1.0], [-22.0, 1.15, 1.0], [-17.4, 1.0, 1.0], [-14.4, 0.25, 0.8]]:
+				var z := _z(d, lerpf(-14.4, float(k[0]), cl))
+				var s := h.sec(z)
+				var y1 := float(s["mid"]) - 0.35
+				var y0 := maxf(float(s["bot"]) + 0.35, y1 - 2.7)
+				var ym := (y0 + y1) * 0.5
+				var hh := (y1 - y0) * 0.5 * float(k[2])
+				var x := maxf(h.hw_at(z, ym), 1.7)
+				var o := float(k[1])
+				rings.append([Vector3(sx * (x - 0.7), ym + hh, z), Vector3(sx * (x + o * 0.6), ym + hh * 0.75, z), Vector3(sx * (x + o), ym, z - 0.5), Vector3(sx * (x + o * 0.5), ym - hh, z), Vector3(sx * (x - 0.9), ym - hh, z)])
+			var id := "armour#chin_" + side
+			on.call(id, (rings[3] as Array)[0], Vector3(sx, 0, 0))
+			A.call("shell", d.core, rings, [[R, R, R, I, I], [R, R, M, I, I], [G, G, G, I, I], [M, R, M, I, I], [M, M, I, I, I]], [], [true, true], I)
+			var a: Array = rings[1]
+			var b: Array = rings[2]
+			var f: Transform3D = A.call("on", a[1], a[2], b[2], b[1], (a[4] as Vector3).lerp(b[4], 0.5))
+			on.call("armour#light_chin_" + side, f.origin, f.basis.y, id)
+			A.call("lightbar", d.core, f, 0.2, 1.8)
+			var tip: Array = rings[0]
+			d.core.boxat(Vector3(0.5, 0.42, 0.16), ((tip[0] as Vector3) + (tip[3] as Vector3)) * 0.5 + Vector3(0, 0, -0.06), EmpireKit.LAMP)
+		# Its back: plates either side of the spine, a gold stripe slanted across them, a bay aft.
+		var bk := float(d.p("back_armour"))
+		if bk > 0.0:
+			var rings: Array = []
+			for k: Array in [[5.4, 0.0], [9.6, 0.8], [11.2, 0.8], [15.0, 0.0], [20.8, 0.0]]:
+				var ring: Array = []
+				for q: Array in [[0.045, 0.1], [0.07, 0.55], [0.125, 0.6], [0.16, 0.45], [0.185, 0.05]]:
+					var z := _z(d, float(k[0]) - float(k[1]) * (float(q[0]) - 0.1) * 14.0)
+					var t := float(q[0]) if sx > 0.0 else 1.0 - float(q[0])
+					ring.append(h.pt(z, t) + h.nrm(z, t) * float(q[1]) * bk)
+				rings.append(ring)
+			var id := "armour#back_" + side
+			on.call(id, h.pt(_z(d, 12.0), 0.11 if sx > 0.0 else 0.89), Vector3.UP)
+			A.call("shell", d.core, rings, [[I, R, R, M, I], [G, G, G, G, I], [I, R, R, M, I], [I, M, M, R, I]], [4], [true, true], I)
+			var a: Array = rings[3]
+			var b: Array = rings[4]
+			var f: Transform3D = A.call("on", a[1], a[2], b[2], b[1], (a[4] as Vector3).lerp(b[0], 0.5) - Vector3(0, 3, 0))
+			on.call("armour#bay_back_" + side, f.origin, f.basis.y, id)
+			A.call("bay", d.core, f, 1.9, 3.6, 6, bl, I)
+	# The engines' casings.
+	var ck := float(d.p("cowl_size"))
+	if ck > 0.0:
+		var engs: Array = d.lay["engines"]
+		for i in engs.size():
+			var e: Array = engs[i]
+			var sx := signf(float(e[0]))
+			var id := "armour#cowl%d" % i
+			var r := float(e[3]) * 1.13 * ck
+			var z0 := _z(d, COWL_Z if i < 2 else COWL_Z + 2.4) + float(d.p("engine_shift")) * S
+			on.call(id, Vector3(float(e[0]), float(e[1]), z0 + 6.0), Vector3(sx, 0, 0), "engines#%d" % i)
+			A.call("cowl", d.core, float(e[0]), float(e[1]), z0, _z(d, 25.4) + float(d.p("engine_shift")) * S, r, sx, M, R, G)
+	d.use("hull")
 
 
 ## Its three landing legs, each a part of its own (folded into its bay in flight; ShipRig swings them out).

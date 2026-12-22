@@ -750,9 +750,14 @@ func _gait(delta: float, v: float) -> void:
 		var p := w[0] as Node3D
 		p.rotation = Vector3(1.2 * _fold, -float(w[1]) * 1.35 * _fold, float(w[1]) * (sin(_phase * (2.5 if flying else 0.6)) * lerpf(0.6, 0.04, _fold) + 0.12 * _fold))
 		p.scale.x = lerpf(1.0, 0.5, _fold)
+		if kind.has("upright"):   # (an owl: it stands tall, its wings hung down its sides - flying it leans forward, they level)
+			var pitch := float(kind["upright"]) * (1.0 - _fold)
+			p.rotation = Vector3(pitch, 0, float(w[1]) * (-1.42 * _fold + sin(_phase * (2.5 if flying else 0.6)) * lerpf(0.6, 0.015, _fold)))
+			p.scale.x = lerpf(1.0, 0.8, _fold)
+			_body.rotation.x = -pitch
 	for t in _tentacles:
 		(t[0] as Node3D).rotation = Vector3(sin(_phase * 0.8 + float(t[1])) * 0.3, 0, cos(_phase * 0.7 + float(t[1])) * 0.3)
-	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" else 0.0)
+	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" and not kind.has("upright") else 0.0) + float(kind.get("upright", 0.0)) * (1.0 - _fold) * 0.8
 	_head.position.z = lerpf(_head.position.z, float(kind["body"].z) * (float(kind.get("head_z", 0.0)) - 0.5) - float(kind["neck"]) * 0.3, delta * 4.0)
 	CLIPS.apply(self, delta, v)   # (a species with clips saved in the Animation editor: its pivots turned to them)
 
@@ -807,6 +812,8 @@ func _slither(delta: float, v: float) -> void:
 ## Whether this serpent was built with another look than its species' now (CosmosFauna's "dragon": its look's
 ## version) - a drakaina alive since before a change to it.
 func _dragon_due() -> bool:
+	if CosmosFauna.SPECIES.has(str(kind.get("id", ""))) and str(kind.get("form", "")) != str((CosmosFauna.SPECIES[kind["id"]][11] as Dictionary).get("form", "")):
+		return true   # (sculpted since: creature_forms.gd)
 	if str(kind.get("plan", "")) != "serpent" or not CosmosFauna.SPECIES.has(str(kind.get("id", ""))):
 		return false
 	return int(get_meta("dragon_v", 0)) != int((CosmosFauna.SPECIES[kind["id"]][11] as Dictionary).get("dragon", 0))
@@ -817,6 +824,9 @@ func _dragon_due() -> bool:
 func _restyle() -> void:
 	var want: Dictionary = CosmosFauna.SPECIES[kind["id"]][11]
 	kind.merge(want, true)
+	kind["c1"] = CosmosFauna.SPECIES[kind["id"]][8]
+	kind["c2"] = CosmosFauna.SPECIES[kind["id"]][9]
+	kind["pattern"] = CosmosFauna.SPECIES[kind["id"]][10]
 	set_meta("dragon_v", int(want.get("dragon", 0)))
 	for c in _body.get_children():
 		_body.remove_child(c)

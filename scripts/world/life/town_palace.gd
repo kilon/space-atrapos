@@ -289,7 +289,13 @@ static func _shell(b, c: Vector3, R: Array, kind: String, doors: Array, parts: A
 		b.ring(mn - o, mx + o, top, top + 0.5, 0.25, CosmosTown.ROOF)
 	b._beam_ends(mn - o, mx + o, top - SLAB - 0.62)
 	b._crown(mn - o, mx + o, base + LV if lv > 1 else base, top, kind)   # (Sparta's shields, Mycenae's band: on its second storey - over its doors)
-	if rich:
+	if rich:   # (its outside's trim, towers, gallery, its roof's hall: town_facade.gd)
+		var outer: Array = []
+		for q: Array in names:
+			if absf((q[2] as Vector3).y) < 0.5:
+				outer.append([q[0], q[1], q[2]])
+		var towers: Array = ([0, 1] if x0 < c.x - 20.0 else [2, 3]) if lv >= 3 else []   # (the ranges' outer corners)
+		(load(CosmosTown.FACADE) as GDScript).call("range_of", b, mn, mx, y0, lv, top, doors, outer, towers)
 		b._dress_block(mn, mx, y0, top, kind, -1, 0, true)
 	return top
 

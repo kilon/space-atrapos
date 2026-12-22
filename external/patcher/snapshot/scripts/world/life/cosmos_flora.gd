@@ -251,25 +251,25 @@ static func _species(dname: String, rng: RandomNumberGenerator, L: Dictionary, t
 	var mk := func(lod: int) -> Array: return _make(dname, seed, lod, sp, L)
 	match dname:
 		"olive":
-			sp.merge({"color": _tint(Color(0.48, 0.5, 0.37), L, rng), "bark": Color(0.36, 0.33, 0.28), "density": 1.1,
+			sp.merge({"color": _tint(Color(0.57, 0.62, 0.5), L, rng, 0.1), "bark": Color(0.52, 0.41, 0.29), "density": 1.1,
 				"size": Vector2(0.6, 1.25), "solid": 0.5, "wood": 0.6, "band": [0.03, 0.9], "group": 260.0, "tilt": 0.1, "tall": 5.0, "lone": 0.12}, true)
 		"cypress":
-			sp.merge({"color": _tint(Color(0.1, 0.17, 0.08), L, rng, 0.1), "bark": Color(0.33, 0.25, 0.2), "density": 0.7,
+			sp.merge({"color": _tint(Color(0.12, 0.27, 0.14), L, rng, 0.1), "bark": Color(0.33, 0.25, 0.2), "density": 0.7,
 				"size": Vector2(0.55, 1.2), "solid": 0.4, "wood": 0.2, "band": [0.04, 1.3], "group": 120.0, "tilt": 0.03, "tall": 15.0, "lone": 0.15}, true)
 		"stone_pine":
-			sp.merge({"color": _tint(Color(0.2, 0.28, 0.15), L, rng), "bark": Color(0.42, 0.31, 0.23), "density": 0.7,
+			sp.merge({"color": _tint(Color(0.36, 0.47, 0.14), L, rng), "bark": Color(0.42, 0.31, 0.23), "density": 0.7,
 				"size": Vector2(0.6, 1.2), "solid": 0.45, "wood": 0.8, "band": [0.02, 0.8], "group": 220.0, "tilt": 0.08, "tall": 12.0}, true)
 		"aleppo_pine":
-			sp.merge({"color": _tint(Color(0.34, 0.4, 0.22), L, rng), "bark": Color(0.42, 0.38, 0.34), "density": 1.3,
+			sp.merge({"color": _tint(Color(0.4, 0.48, 0.22), L, rng), "bark": Color(0.42, 0.38, 0.34), "density": 1.3,
 				"size": Vector2(0.55, 1.2), "solid": 0.4, "wood": 1.0, "band": [0.02, 1.1], "group": 300.0, "tilt": 0.18, "tall": 10.0}, true)
 		"plane":
-			sp.merge({"color": _tint(Color(0.32, 0.43, 0.2), L, rng), "bark": Color(0.44, 0.42, 0.36), "density": 0.6,
+			sp.merge({"color": _tint(Color(0.47, 0.53, 0.18), L, rng), "bark": Color(0.58, 0.52, 0.42), "density": 0.6,
 				"size": Vector2(0.6, 1.25), "solid": 0.7, "wood": 0.3, "band": [0.02, 0.35], "group": 160.0, "tilt": 0.04, "tall": 17.0, "lowland": true}, true)
 		"oak":
-			sp.merge({"color": _tint(Color(0.2, 0.26, 0.15), L, rng), "bark": Color(0.3, 0.27, 0.23), "density": 1.0,
+			sp.merge({"color": _tint(Color(0.34, 0.41, 0.18), L, rng), "bark": Color(0.42, 0.33, 0.24), "density": 1.0,
 				"size": Vector2(0.6, 1.25), "solid": 0.55, "wood": 0.9, "band": [0.1, 1.4], "group": 240.0, "tall": 9.0}, true)
 		"carob":
-			sp.merge({"color": _tint(Color(0.17, 0.27, 0.12), L, rng), "bark": Color(0.4, 0.33, 0.27), "density": 0.8,
+			sp.merge({"color": _tint(Color(0.24, 0.38, 0.15), L, rng), "bark": Color(0.4, 0.33, 0.27), "density": 0.8,
 				"size": Vector2(0.65, 1.2), "solid": 0.5, "wood": 0.3, "band": [0.03, 0.6], "group": 180.0, "tall": 7.0, "lone": 0.12}, true)
 		"fig":
 			sp.merge({"color": _tint(Color(0.38, 0.5, 0.24), L, rng), "bark": Color(0.52, 0.5, 0.46), "density": 0.5,
@@ -297,17 +297,17 @@ static func _species(dname: String, rng: RandomNumberGenerator, L: Dictionary, t
 			sp.merge({"color": cc, "density": 0.7, "size": Vector2(0.5, 1.4), "solid": 0.35, "wood": 0.3, "band": [-0.3, 2.0],
 				"group": 200.0, "tall": 6.0, "glow": 1.0, "max_slope": 0.6}, true)
 		"maquis":
-			sp.merge({"color": _tint(Color(0.2, 0.27, 0.15), L, rng), "density": 3.0, "size": Vector2(0.5, 1.4),
+			sp.merge({"color": _tint(Color(0.29, 0.42, 0.2), L, rng), "flower": Color(0.8, 0.82, 0.5), "density": 3.0, "size": Vector2(0.5, 1.4),
 				"wood": 0.0, "band": [0.03, 1.3], "group": 90.0, "range": 160.0, "tall": 1.6, "lone": 0.2}, true)
 		"phrygana":
-			sp.merge({"color": _tint(Color(0.42, 0.47, 0.36), L, rng, 0.1), "density": 6.0, "size": Vector2(0.6, 1.4), "wood": -1.0,
+			sp.merge({"color": _tint(Color(0.4, 0.5, 0.36), L, rng, 0.1), "density": 6.0, "size": Vector2(0.6, 1.4), "wood": -1.0,
 				"band": [0.15, 2.2] if not alien else [-0.2, 2.0], "group": 70.0, "range": 75.0, "green": -1.0 if not alien else 0.0,
 				"max_slope": 0.55, "lone": 0.15, "flecks": Color(0.62, 0.42, 0.72) if rng.randf() < 0.6 else Color(0.92, 0.9, 0.85)}, true)
 		"broom":
 			sp.merge({"color": _tint(Color(0.26, 0.38, 0.14), L, rng), "flower": Color(0.98, 0.82, 0.12), "density": 1.6,
 				"size": Vector2(0.6, 1.3), "wood": -0.5, "band": [0.1, 1.2], "group": 80.0, "range": 90.0, "lone": 0.1}, true)
 		"oleander":
-			sp.merge({"color": _tint(Color(0.2, 0.32, 0.14), L, rng), "flower": [Color(0.95, 0.45, 0.62), Color(0.98, 0.92, 0.94), Color(0.88, 0.3, 0.42)][rng.randi() % 3],
+			sp.merge({"color": _tint(Color(0.26, 0.42, 0.2), L, rng), "flower": [Color(0.95, 0.45, 0.62), Color(0.98, 0.92, 0.94), Color(0.88, 0.3, 0.42)][rng.randi() % 3],
 				"density": 3.0, "size": Vector2(0.6, 1.3), "band": [0.0, 0.14], "shore": true, "group": 60.0, "range": 140.0, "tall": 2.4}, true)
 		"rockrose":
 			sp.merge({"color": _tint(Color(0.34, 0.42, 0.28), L, rng), "flower": Color(0.92, 0.55, 0.75) if rng.randf() < 0.6 else Color(0.97, 0.96, 0.92),
@@ -360,7 +360,9 @@ static func _species(dname: String, rng: RandomNumberGenerator, L: Dictionary, t
 	sp["max_h"] = float(band[1])
 	sp["arrays"] = mk.call(1)
 	sp["far"] = mk.call(2) if float(sp["solid"]) > 0.0 else sp["arrays"]
-	if LEAVES.has(dname) or dname in ["cypress", "fir"]:   # (up close: every branch and leaf)
+	if dname in SHRUBS:
+		sp["far"] = mk.call(2)
+	if LEAVES.has(dname) or dname in ["cypress", "fir"] or dname in SHRUBS:   # (up close: every branch and leaf)
 		sp["near"] = mk.call(0)
 		sp["cards"] = true   # (leaf cards: drawn with leaf_flora.gdshader, which cuts them)
 	if FloraLods.is_stand(sp):   # (the trees, shrubs and the like: their chain of meshes down to the impostor - FloraLods)
@@ -414,11 +416,11 @@ static func _make(dname: String, seed: int, lod: int, sp: Dictionary, L: Diction
 		"crystaltree":
 			_crystal_tree(m, rng, c)
 		"maquis":
-			_mound(m, rng, c, 3, 6, 1.0, 0.8, 0.0, Color())
+			_shrub(m, rng, c, sp["flower"], {"n": Vector2i(4, 6), "size": 0.95, "flat": 0.85, "leaves": "oval", "leaf": 0.62, "flowers": 14, "flower": 0.05, "eye": Color(0.9, 0.85, 0.4)})
 		"phrygana":
-			_mound(m, rng, c, 3, 5, 0.34, 0.85, 0.3, sp["flecks"])
+			_shrub(m, rng, c, sp["flecks"], {"n": Vector2i(3, 4), "size": 0.32, "flat": 0.8, "leaves": "lance", "leaf": 0.34, "spikes": 15})
 		"rockrose":
-			_mound(m, rng, c, 3, 4, 0.4, 0.85, 0.22, sp["flower"])
+			_shrub(m, rng, c, sp["flower"], {"n": Vector2i(3, 4), "size": 0.42, "flat": 0.85, "leaves": "oval", "leaf": 0.36, "flowers": 15, "flower": 0.07, "eye": Color(0.98, 0.78, 0.15)})
 		"broom":
 			_broom(m, rng, c, sp["flower"])
 		"oleander":
@@ -489,6 +491,7 @@ class M:
 	var ix := PackedInt32Array()
 	var far := false
 	var lod := 1        # 0 near: twigs and leaves; 1 the crown as clumps; 2 far: no twigs, coarse clumps
+	var leaf_k := 1.0      # (its leaf cards' size, x a tree's - a shrub's smaller)
 	var leaf_shape := ""   # (near: the clumps' leaves - LEAVES)
 	var bark := Color(0.35, 0.3, 0.25)
 	var silver := false # (leaves pale beneath: olive)
@@ -706,6 +709,8 @@ static func _limb(m: M, rng: RandomNumberGenerator, at: Vector3, dir: Vector3, l
 		var side := _perp(tan).rotated(tan, turn0 + k * float(P.get("turn_step", 2.4)) + rng.randf_range(-0.4, 0.4) * float(P.get("turn_jit", 1.0)))
 		var sa: float = float(P.get("spread", 0.7)) * rng.randf_range(0.75, 1.2)
 		var kd := (tan * cos(sa) + side * sin(sa)).normalized()
+		if kd.y < 0.15 and pt.y < 2.6:   # (low on the tree: up and out, never down to the ground)
+			kd = Vector3(kd.x, 0.15 + 0.25 * absf(kd.y), kd.z).normalized()
 		_limb(m, rng, pt, kd, length * float(P.get("shrink", 0.7)) * rng.randf_range(0.8, 1.15), rr * float(P.get("kid_r", 0.75)),
 			depth - 1, P, tips, col, maxi(sides - 1, 3))
 	m.cur_ent = was_ent
@@ -740,8 +745,8 @@ static func _clump(m: M, seed: int, c: Vector3, r: Vector3, col: Color, cc: Vect
 		var hy := clampf((p.y - (cc.y - cr.y)) / (2.0 * cr.y), 0.0, 1.0)
 		var shade := (0.45 + 0.45 * pow(hy, 0.8)) * (0.7 + 0.32 * minf(depth, 1.0)) * (0.92 + 0.16 * clampf(u.y, -1.0, 1.0))
 		var cl := col * shade
-		if fleck > 0.0 and rr.randf() < fleck:
-			cl = fleck_col * (0.85 + 0.2 * hy)
+		if fleck > 0.0 and rr.randf() < fleck:   # (a patch of it: half way to it, shaded as the rest - as its leaf cards' mix looks from afar)
+			cl = cl.lerp(fleck_col * shade, 0.45)
 		cl.a = 1.0
 		m.add(p, n, cl)
 	for f in fs:
@@ -858,6 +863,7 @@ const CARD_OF := {"lance": CARD_LANCE, "oval": CARD_OVAL, "broad": CARD_BROAD, "
 
 ## Each tree's leaves: lance (olive: narrow, silver beneath), oval (oak, carob),
 ## broad (plane, fig: lobed, palm-veined), needles (pines: tufts).
+const SHRUBS := ["maquis", "phrygana", "rockrose", "oleander"]   # (leafy up close too: _shrub, _oleander)
 const LEAVES := {"olive": "lance", "oak": "oval", "carob": "oval", "plane": "broad", "fig": "broad",
 	"aleppo_pine": "needles", "stone_pine": "needles"}
 
@@ -870,7 +876,7 @@ static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3,
 	var shape := int(m.k("leaf_shape", 0.0))
 	if shape > 0:
 		type = [CARD_LANCE, CARD_OVAL, CARD_BROAD, CARD_NEEDLES, CARD_FAN][shape - 1]
-	var twigs := int(m.k("twig_count", 5.0))
+	var twigs := int(m.k("twig_count", 5.0 if m.leaf_k == 1.0 else 3.0))
 	var t_rise := 0.3 * m.k("twig_rise", 1.0)
 	var t_len := 0.7 * m.k("twig_length", 1.0)
 	var t_girth := 0.035 * m.k("twig_girth", 1.0)
@@ -891,8 +897,8 @@ static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3,
 			m.entity("branches", a, d, int(m.ents[clump_ent]["parent"]))
 		_tube(m, rr.randi(), PackedVector3Array([a, e]), PackedFloat32Array([t_girth * minf(r.x, 2.0), 0.012]), 3, m.bark)
 		m.cur_ent = clump_ent
-	var size: float = float({CARD_LANCE: 0.6, CARD_OVAL: 0.62, CARD_BROAD: 0.4, CARD_NEEDLES: 0.62}.get(type, 0.6)) * m.k("leaf_size", 1.0)
-	var cards := int(clampf(r.x * r.z * 26.0, 20.0, 64.0 if type != CARD_NEEDLES else 40.0))
+	var size: float = float({CARD_LANCE: 0.6, CARD_OVAL: 0.62, CARD_BROAD: 0.4, CARD_NEEDLES: 0.62}.get(type, 0.6)) * m.k("leaf_size", 1.0) * m.leaf_k * (clampf(minf(r.x, r.z) * 0.95, 1.2, 1.75) if m.leaf_k == 1.0 else 1.0)   # (a wide clump's cards bigger: its skin covered)
+	var cards := int(clampf(r.x * r.z * (26.0 if type != CARD_LANCE else 44.0), 20.0 if type != CARD_LANCE else 34.0, 64.0 if type != CARD_NEEDLES else 40.0)) if m.leaf_k == 1.0 else 34
 	var lc_k := m.k("leaf_count", 1.0)
 	if lc_k != 1.0:
 		cards = maxi(int(round(cards * lc_k)), 1)
@@ -932,6 +938,21 @@ static func _leaf_cloud(m: M, rr: RandomNumberGenerator, c: Vector3, r: Vector3,
 		m.card(p0, side, up, l * l_w, l * l_l, nrm, lc, type)
 		if type == CARD_NEEDLES and s % 2 == 0:   # (a tuft: two cards crossed - one part)
 			m.card(p0, (up.cross(side) - nrm * 0.0).normalized(), up, l, l, nrm, lc * 0.92, type)
+	# (a dark leafy heart inside the clump: the crown full, not seen through - gone as its far clump comes)
+	m.part("branch", c, {"depth": 1, "len": r.x})
+	var heart: Array = (load("res://scripts/world/life/flora_ec.gd") as GDScript).call("ball", 0)
+	var hb := m.v.size()
+	for u: Vector3 in heart[0]:
+		var q := c + u * r * (0.46 + 0.06 * sin(u.x * 5.0 + c.x * 3.0))
+		var hy := clampf((q.y - (cc.y - cr.y)) / (2.0 * cr.y), 0.0, 1.0)
+		var hc := col * ((0.3 if m.leaf_shape != "lance" else 0.5) + 0.25 * hy)   # (a silvery crown's heart lighter)
+		hc.a = 1.0
+		m.add(q, ((q - cc) / cr).normalized().lerp(u, 0.6).normalized(), hc)
+	for f: Array in heart[1]:
+		if m.has_method("quad_ccw"):
+			m.call("quad_ccw", hb + f[0], hb + f[1], hb + f[2], hb + f[3])
+		else:
+			m.quad(hb + f[0], hb + f[1], hb + f[2], hb + f[3])
 	m.leaf = 0.0
 	m.cur = clump
 
@@ -971,13 +992,13 @@ static func _merge_tips(tips: Array, budget: int, ents: Array = []) -> Array:
 
 const TREE := {
 	# trunk: height, radius, lean, stems; limbs (P); crown: clump radius, flatness, fill, sprays
-	"olive": {"h": Vector2(1.2, 2.2), "r": Vector2(0.26, 0.4), "lean": 0.35, "stems": Vector2i(1, 3), "crown": Vector2(0.85, 1.15), "flat": 0.72, "fill": 3,
+	"olive": {"h": Vector2(1.5, 2.3), "r": Vector2(0.4, 0.56), "lean": 0.35, "roots": 6, "stems": Vector2i(1, 3), "crown": Vector2(0.85, 1.15), "flat": 0.72, "fill": 3,
 		"P": {"depth": 2, "kids": Vector2i(2, 3), "spread": 0.75, "rise": 0.12, "wiggle": 0.5, "shrink": 0.72, "len": 2.2, "from": 0.4,
-			"lobe": 0.22, "twist": 5.0, "taper": 0.6, "segs": 3}, "fleck": 0.22, "fleck_col": Color(0.58, 0.63, 0.55)},
-	"plane": {"h": Vector2(2.4, 3.4), "r": Vector2(0.42, 0.58), "lean": 0.08, "stems": Vector2i(1, 1), "crown": Vector2(1.8, 2.4), "flat": 0.8, "fill": 4,
+			"lobe": 0.22, "twist": 5.0, "taper": 0.6, "segs": 3}, "fleck": 0.3, "fleck_col": Color(0.72, 0.77, 0.66)},
+	"plane": {"h": Vector2(2.4, 3.4), "r": Vector2(0.46, 0.62), "lean": 0.08, "roots": 5, "stems": Vector2i(1, 1), "crown": Vector2(1.8, 2.4), "flat": 0.8, "fill": 4,
 		"P": {"depth": 2, "kids": Vector2i(3, 4), "spread": 0.8, "rise": 0.2, "wiggle": 0.25, "shrink": 0.7, "len": 5.5, "from": 0.35,
-			"mottle": 0.35, "patch": Color(0.62, 0.6, 0.5), "taper": 0.55, "segs": 3}},
-	"oak": {"h": Vector2(1.8, 2.8), "r": Vector2(0.34, 0.48), "lean": 0.1, "stems": Vector2i(1, 1), "crown": Vector2(1.5, 2.0), "flat": 0.78, "fill": 4,
+			"mottle": 0.35, "patch": Color(0.62, 0.6, 0.5), "taper": 0.55, "segs": 3}, "fleck": 0.4, "fleck_col": Color(0.78, 0.72, 0.22)},
+	"oak": {"h": Vector2(1.8, 2.8), "r": Vector2(0.42, 0.56), "lean": 0.1, "roots": 5, "stems": Vector2i(1, 1), "crown": Vector2(1.5, 2.0), "flat": 0.78, "fill": 4,
 		"P": {"depth": 2, "kids": Vector2i(3, 4), "spread": 0.85, "rise": 0.25, "wiggle": 0.4, "shrink": 0.68, "len": 3.4, "from": 0.35,
 			"lobe": 0.08, "twist": 2.0, "taper": 0.55, "segs": 3}},
 	"carob": {"h": Vector2(0.9, 1.4), "r": Vector2(0.28, 0.38), "lean": 0.15, "stems": Vector2i(1, 2), "crown": Vector2(1.5, 1.9), "flat": 0.75, "fill": 4,
@@ -1054,6 +1075,8 @@ static func _broadleaf(m: M, rng: RandomNumberGenerator, dname: String, sp: Dict
 		var seed := rng.randi()
 		m.entity("trunk", pts[0], dir, -1)   # (each stem its own: Morpheas's parts)
 		_tube(m, seed, pts, rad, t_sides, bark, t_lobe, t_twist, t_mottle, t_patch, m.k("trunk_ridges", 3.0), m.k("bark_streaks", 1.0))
+		if D.has("roots") and not m.far:
+			_roots(m, seed + 1, pts[0], rs, maxi(int(D["roots"]) / stems, 3), bark, t_lobe)
 		# The limbs: from the top (and up the trunk), spreading.
 		var forks: int = maxi(rng.randi_range(D.get("fork", Vector2i(2, 3)).x, D.get("fork", Vector2i(2, 3)).y) + int(m.k("forks", 0.0)), 1)
 		var fa := m.k("fork_angle", 1.0)
@@ -1098,8 +1121,29 @@ static func _broadleaf(m: M, rng: RandomNumberGenerator, dname: String, sp: Dict
 			var fc := int(m.k("fleck_colour", 0.0))
 			if fc > 0:
 				fleck_col = FLECKS[fc - 1]
+			if dname == "olive":   # (its crown above the trunk's head, never hung down its side)
+				for t: Array in tips:
+					var tp: Vector3 = t[0]
+					t[0] = Vector3(tp.x, maxf(tp.y, h * 1.4), tp.z)
 			_crown(m, rng, _merge_tips(tips, int(m.k("crown_clumps", float(TIP_BUDGET))), m.tip_ents if m.track else []), D["crown"], float(D["flat"]) * m.k("crown_flatness", 1.0),
 				leaf, int(D["fill"]), float(D.get("fleck", 0.0)) * m.k("leaf_fleck", 1.0), fleck_col)
+
+
+## A trunk's roots: gnarled ribs out of its foot (`at`, its radius `r`), running down into the ground.
+static func _roots(m: M, seed: int, at: Vector3, r: float, n: int, bark: Color, lobe: float) -> void:
+	var rr := RandomNumberGenerator.new()
+	rr.seed = seed
+	var turn := rr.randf() * TAU
+	var was := m.cur
+	m.part("branch", at, {"depth": 1, "len": r})   # (gone with the bigger limbs, far off)
+	for i in n:
+		var a := turn + TAU * i / n + rr.randf_range(-0.3, 0.3)
+		var d := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-d.z, 0, d.x) * r * rr.randf_range(-0.7, 0.7)
+		var k := rr.randf_range(0.8, 1.25)
+		_tube(m, rr.randi(), PackedVector3Array([at + d * r * 0.45 + Vector3(0, r * 2.4 * k, 0), at + d * r * 0.95 + Vector3(0, r * 0.95, 0), at + d * r * 1.6 * k + side * 0.5 + Vector3(0, r * 0.12, 0), at + d * r * 2.5 * k + side + Vector3(0, -r * 0.45, 0)]),
+			PackedFloat32Array([r * 0.32, r * 0.52, r * 0.4, r * 0.2]), 5, bark, lobe * 0.5)
+	m.cur = was
 
 
 ## A broadleaf tree's limbs (P) moved by their properties (`m.p`: the branches' - none moved: as they were).
@@ -1185,8 +1229,8 @@ static func _lathe(m: M, rng: RandomNumberGenerator, col: Color, at: Vector3, h:
 			var p := at + Vector3(0, h * t, 0) + lean * h * t + dv * r * 0.95
 			var out := (dv + Vector3(0, rng.randf_range(-0.3, 0.6) + upright, 0)).normalized()
 			var side := dv.cross(Vector3.UP).normalized().rotated(out, rng.randf_range(-0.6, 0.6))
-			var len := maxf(r, 0.4) * rng.randf_range(0.5, 0.8) * (0.7 if m.lod == 0 else 1.0)
-			var cl := col * ((0.6 + 0.5 * t) * rng.randf_range(0.9, 1.15))
+			var len := maxf(r, 0.4) * rng.randf_range(0.5, 0.8) * ((1.1 if upright > 1.0 else 0.7) if m.lod == 0 else 1.0)
+			var cl := col * ((0.75 + 0.5 * t) * rng.randf_range(0.85, 1.35))
 			cl.a = 1.0
 			var n := (dv + Vector3.UP * 0.4).normalized()
 			var was := m.cur
@@ -1331,18 +1375,94 @@ static func _broom(m: M, rng: RandomNumberGenerator, col: Color, flower: Color) 
 		m.leaf = 0.0
 
 
-## Oleander: stems with clumps of lance leaves and pink (or white) flowers.
+## Oleander: stems fanned from its foot, sprays of long leaves up them, bunches of five-petalled flowers at their tips.
 static func _oleander(m: M, rng: RandomNumberGenerator, col: Color, flower: Color) -> void:
 	m.sway = 0.6
+	m.leaf_shape = "lance"
+	m.leaf_k = 0.85
+	m.bark = Color(0.4, 0.33, 0.22)
 	var tips: Array = []
-	for i in rng.randi_range(5, 7):
-		var a := rng.randf() * TAU
-		var d := (Vector3.UP + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.2, 0.6)).normalized()
-		var len := rng.randf_range(1.4, 2.2)
-		var seed := rng.randi()
-		_tube(m, seed, PackedVector3Array([Vector3.ZERO, d * len * 0.5, d * len]), PackedFloat32Array([0.04, 0.03, 0.02]), 4, Color(0.36, 0.32, 0.24))
-		tips.append([d * len, d, len])
-	_crown(m, rng, tips, Vector2(0.45, 0.6), 0.85, col, 2, 0.35, flower, 8)
+	var n := rng.randi_range(6, 8)
+	var turn := rng.randf() * TAU
+	for i in n:
+		var a := turn + i * 2.4
+		var d := (Vector3.UP + Vector3(cos(a), 0, sin(a)) * (0.12 if i == 0 else rng.randf_range(0.45, 0.85))).normalized()
+		var len := rng.randf_range(1.5, 2.1)
+		var mid := d * len * 0.5 + Vector3(0, 0.08, 0)
+		_tube(m, rng.randi(), PackedVector3Array([Vector3.ZERO, mid, d * len]), PackedFloat32Array([0.04, 0.03, 0.018]), 4, m.bark)
+		tips.append([d * len * 0.9, d, len])
+		if i % 2 == 0:
+			tips.append([d * len * 0.5, d, len])
+	_crown(m, rng, tips, Vector2(0.42, 0.52), 1.15, col if not m.far else col.lerp(flower, 0.18), 1)
+	if m.far:
+		return
+	for i in n:   # (each stem's bunch)
+		var t: Array = tips[mini(i + (i + 1) / 2, tips.size() - 1)]
+		for k in 5:
+			var o := (_rdir(rng) + (t[1] as Vector3) * 0.9).normalized()
+			_flower5(m, (t[0] as Vector3) + (t[1] as Vector3) * 0.2 + o * rng.randf_range(0.26, 0.38), (o + Vector3.UP * 0.3).normalized(), rng.randf_range(0.1, 0.14), flower, flower.lerp(Color(1.0, 0.85, 0.55), 0.6), rng.randf() * TAU)
+
+
+## A shrub: leafy clumps heaped round its stems; five-petalled flowers over its skin ("flowers", each "flower" m) or
+## flower spikes standing out of it ("spikes" - lavender, thyme). `S`: its numbers.
+static func _shrub(m: M, rng: RandomNumberGenerator, col: Color, flower: Color, S: Dictionary) -> void:
+	m.sway = 0.4
+	m.leaf_shape = str(S["leaves"])
+	m.leaf_k = float(S["leaf"])
+	m.bark = Color(0.36, 0.29, 0.21)
+	var size: float = S["size"]
+	var flat: float = S["flat"]
+	var n := rng.randi_range((S["n"] as Vector2i).x, (S["n"] as Vector2i).y)
+	var turn := rng.randf() * TAU
+	var lumps: Array = []
+	for i in n:   # (one in the middle, the tallest; the others round it)
+		var r := size * (0.85 if i == 0 else rng.randf_range(0.5, 0.72))
+		var a := turn + TAU * i / maxi(n - 1, 1)
+		lumps.append([Vector3(cos(a), 0, sin(a)) * (0.0 if i == 0 else size * rng.randf_range(0.6, 0.85)) + Vector3(0, r * flat * (0.75 if i == 0 else 0.62), 0), r])
+	var cc := Vector3(0, size * flat * 0.6, 0)
+	var cr := Vector3(size * 1.45, size * flat * 1.05, size * 1.45)
+	for l: Array in lumps:
+		var r: float = l[1]
+		_clump(m, rng.randi(), l[0], Vector3(r, r * flat, r), (col if not m.far else col.lerp(flower, 0.14)).lightened(rng.randf_range(-0.05, 0.08)), cc, cr, 10)
+	if m.far:
+		return
+	for i in int(S.get("flowers", 0)):
+		var l: Array = lumps[i % n]
+		var o := (_rdir(rng) + Vector3.UP * 0.4).normalized()
+		o.y = absf(o.y)
+		var at := (l[0] as Vector3) + o * Vector3(0.92, flat * 0.5, 0.92) * float(l[1])
+		_flower5(m, at, (o + Vector3.UP * 0.15).normalized(), float(S["flower"]) * rng.randf_range(0.8, 1.2), flower, S["eye"], rng.randf() * TAU)
+	for i in int(S.get("spikes", 0)):
+		var a := i * 2.4
+		var f := sqrt((i + 0.5) / float(S["spikes"]))
+		var d := Vector3(cos(a) * f * 0.75, 1.0, sin(a) * f * 0.75).normalized()
+		var b := Vector3(cos(a), 0, sin(a)) * f * size * 0.8 + Vector3(0, size * 0.4, 0)
+		var h := size * rng.randf_range(1.25, 1.75) * (1.0 - 0.25 * f)
+		_tube(m, rng.randi(), PackedVector3Array([b, b + d * h * 0.62]), PackedFloat32Array([0.006, 0.005]), 3, col.darkened(0.1))
+		m.leaf = 1.0
+		_tube(m, rng.randi(), PackedVector3Array([b + d * h * 0.56, b + d * h * 0.7, b + d * h * 0.86, b + d * h]), PackedFloat32Array([0.007, 0.019, 0.015, 0.004]), 4, flower)
+		m.leaf = 0.0
+
+
+## A five-petalled flower at `at` facing `n`, `r` big, its middle `eye`.
+static func _flower5(m: M, at: Vector3, n: Vector3, r: float, col: Color, eye: Color, turn: float) -> void:
+	var p := _perp(n).rotated(n, turn)
+	var q := n.cross(p)
+	m.leaf = 1.0
+	for i in 5:
+		var a := TAU * i / 5.0
+		var o := p * cos(a) + q * sin(a)
+		var w := (q * cos(a) - p * sin(a)) * r * 0.42
+		var c0 := eye
+		var c1 := col * (0.94 + 0.05 * (i % 3))
+		var c2 := col.lightened(0.18)
+		c1.a = 1.0
+		var v0 := m.add(at - n * r * 0.12, n, c0)
+		var v1 := m.add(at + o * r * 0.62 + w + n * r * 0.12, n, c1)
+		var v2 := m.add(at + o * r + n * r * 0.04, n, c2)
+		var v3 := m.add(at + o * r * 0.62 - w + n * r * 0.12, n, c1)
+		m.quad(v0, v1, v2, v3)
+	m.leaf = 0.0
 
 
 ## A tiny blossom: a little five-pointed star.

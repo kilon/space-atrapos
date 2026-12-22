@@ -1922,6 +1922,8 @@ func clips(skin := "automaton") -> Dictionary:
 				"throne_idle": {"poses": throne_idle(), "loop": true},
 				"throne_rise": {"poses": throne_rise(), "marks": {"up": 28, "roar": 34}}}, true)
 	c.merge(gun_clips(skin), true)
+	if skin == "automaton":   # (its own gaits, standing, jump and flight)
+		c.merge((load("res://scripts/world/models/android/aut_moves.gd") as GDScript).clips(self, GUNS[skin]["idle"], READY), true)
 	if STOW.has(skin):
 		stow(c, skin)
 		c.merge(draw_clips(skin), true)

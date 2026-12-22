@@ -732,16 +732,16 @@ class Builder:
 					loft([at, at + Vector3(side * 0.004, 0.002, -0.012) * g * sl], [Vector2(0.0018, 0.0018), Vector2(0.0003, 0.0003)],
 						[dark, dark], [ns, ns], maxi(sides - 2, 3))
 
-	## The wing's chord at `s` (0 root .. 1 tip): long and narrow, the hind one
+	## The wing's chord at `s` (0 root .. 1 tip): a petal, broadest past its middle (its picture's), the hind one
 	## broader at its base (its anal field).
 	static func chord(s: float, hind: float) -> Vector2:
-		var root := 0.32 + 0.68 * smoothstep(0.0, 0.16, s)
+		var root := 0.2 + 0.8 * smoothstep(0.0, 0.5, s)
 		var tip := pow(maxf(1.0 - pow(s, 5.0), 0.0), 0.5)
-		var c := (0.155 + 0.03 * hind) * root * tip * (1.0 - 0.12 * s)
+		var c := (0.235 + 0.02 * hind) * root * tip * (1.0 - 0.12 * s)
 		var lead := c * 0.22
 		var trail := c * 0.78
 		if hind > 0.5:
-			trail += 0.1 * (1.0 - smoothstep(0.04, 0.42, s)) * smoothstep(0.0, 0.05, s)
+			trail += 0.05 * (1.0 - smoothstep(0.04, 0.42, s)) * smoothstep(0.0, 0.05, s)
 		return Vector2(lead, maxf(trail, 0.002))
 
 	## chord() as the build's properties shape it (the game's: chord()).
@@ -753,13 +753,13 @@ class Builder:
 		var kb := pf("hind_breadth")
 		if kr == 1.0 and kt == 1.0 and kn == 1.0 and kl == 1.0 and kb == 1.0:
 			return chord(s, hind) * pf("wing_chord")
-		var root := 0.32 * kr + (1.0 - 0.32 * kr) * smoothstep(0.0, 0.16, s)
+		var root := 0.2 * kr + (1.0 - 0.2 * kr) * smoothstep(0.0, 0.5, s)
 		var tip := pow(maxf(1.0 - pow(s, 5.0 * kt), 0.0), 0.5)
-		var c := (0.155 + 0.03 * hind) * root * tip * (1.0 - 0.12 * kn * s)
+		var c := (0.235 + 0.02 * hind) * root * tip * (1.0 - 0.12 * kn * s)
 		var lead := c * 0.22 * kl
 		var trail := c * (1.0 - 0.22 * kl)
 		if hind > 0.5:
-			trail += 0.1 * kb * (1.0 - smoothstep(0.04, 0.42, s)) * smoothstep(0.0, 0.05, s)
+			trail += 0.05 * kb * (1.0 - smoothstep(0.04, 0.42, s)) * smoothstep(0.0, 0.05, s)
 		return Vector2(lead, maxf(trail, 0.002)) * pf("wing_chord")
 
 	func _wing(side: float, hind: float) -> void:

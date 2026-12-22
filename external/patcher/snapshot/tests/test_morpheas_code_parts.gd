@@ -145,6 +145,7 @@ func test_unchanged_tab_reverts() -> void:
 	var n_plain := _plain(root).size()
 	var hull: Array = _plain(root).filter(func(mi): return str(mi.get_meta("asset_part")) == "hull")
 	var made := MECM.adopt(ed, hull)
+	check(_objects(root).filter(func(x): return not x.is_queued_for_deletion()).size() == 1, "the hull, its glass and its wings: one ECurve object")
 	check(not made.is_empty() and _plain(root).size() == n_plain - 1, "Tab: the hull made ECurves (%d), its plain piece set aside" % made.size())
 	var back := MECM.revert_unused(ed)
 	check(back.size() == 1 and _plain(root).size() == n_plain, "back to Object mode unchanged: the plain hull back (%d of %d)" % [_plain(root).size(), n_plain])
@@ -181,3 +182,49 @@ func test_convert_back_to_code() -> void:
 			x.free()
 	ed.free()
 	root.free()
+
+
+## A character opens in its parts too (the user, 2026-12-22: not one object): many skinned pieces on the one skeleton,
+## Tab on one makes that one ECurves - over the very place the plain piece had - the rest stay plain; the game's own build merged as ever.
+func test_a_character_in_parts() -> void:
+	for id in ["char_skeleton", "char_player"]:
+		var r := _build(id)
+		check(r.get("node") is Node3D and not r.has("model"), "%s: opens plain" % id)
+		var node: Node3D = r["node"]
+		var pieces := node.find_children("*", "MeshInstance3D", true, false)
+		check(pieces.size() > 40, "%s: in parts (%d)" % [id, pieces.size()])
+		check(pieces.all(func(mi): return str(mi.get_meta("asset_part", "")).contains("#") and mi.skin != null and mi.mesh.get_surface_count() > 0), "%s: each a part, skinned" % id)
+		var root := Node3D.new()
+		root.add_child(node)
+		check(r.get("code_model") is Dictionary, "%s: its cages kept for Tab (no second build)" % id)
+		root.set_meta(MECM.CODE_MODEL, r["code_model"])
+		var c := _ctx(id)
+		c["id"] = id
+		MECM.code_scene(root, c)
+		var holder := Node3D.new()
+		holder.add_child(root)
+		var er := Node3D.new()
+		er.set_meta(MECM.ROOT_META, {"format": "ecm", "v": ECM.V, "name": "", "guides": [], "rig": {}})
+		holder.add_child(er)
+		var ed := _ed(holder)
+		var one: Array = _plain(root).filter(func(mi): return str(mi.get_meta("asset_part")) == "Head#Skull")
+		check(one.size() == 1, "%s: a skull" % id)
+		var box: AABB = (one[0] as MeshInstance3D).mesh.get_aabb()
+		var made := MECM.adopt(ed, one)
+		check(made.size() == 1, "%s: Tab on the skull: one ECurve object (%d)" % [id, made.size()])
+		check(_plain(root).size() == pieces.size() - 1, "%s: the others stay plain (%d of %d)" % [id, _plain(root).size(), pieces.size()])
+		if made.size() == 1:
+			check(str(MECM.eco(made[0]).get("name", "")) == "Head Skull", "%s: named as the part (%s)" % [id, MECM.eco(made[0]).get("name", "")])
+			var b2 := AABB((MECM.eco(made[0])["p"] as PackedVector3Array)[0], Vector3.ZERO)
+			for p in MECM.eco(made[0])["p"]:
+				b2 = b2.expand(p)
+			check(b2.get_center().distance_to(box.get_center()) < box.size.length() * 0.1 and absf(b2.size.length() - box.size.length()) < box.size.length() * 0.2, "%s: where the skull was (%s, %s)" % [id, b2, box])
+		if id == "char_player":   # (a joint: its pieces on two bones, each still on its own)
+			var joint := MECM.adopt(ed, _plain(root).filter(func(mi): return str(mi.get_meta("asset_part")) == "Arm.L#Elbow"))
+			check(joint.size() == 1 and Array(MECM.eco(joint[0]).get("bones", [])).size() >= 2, "the elbow: one object on both its bones")
+		ed.free()
+		holder.free()
+	var game: Dictionary = load("res://scripts/world/models/android/build.gd").build("skeleton")
+	var inst := (game["scene"] as PackedScene).instantiate()
+	check(inst.find_children("*", "MeshInstance3D", true, false).all(func(mi): return str(mi.name) in ["Body", "Detail"]), "the game's own: merged as before")
+	inst.free()

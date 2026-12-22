@@ -60,10 +60,15 @@ void fragment() {
 	coat = mix(coat, coat * 1.22 + 0.025, smoothstep(0.55, 0.85, strand) * 0.3 * fine);  // (the pale tips)
 	// The white: cream, shaded cool between its strands. The black: a brown-black, the hairs catching a little light.
 	vec3 cream = c2.rgb * mix(1.0, 0.86 + 0.16 * strand, fine) * (0.94 + 0.08 * clump);
-	vec3 sable = vec3(0.04, 0.032, 0.028) * (0.75 + 0.6 * strand * fine);
+	vec3 sable = mix(vec3(0.055, 0.075, 0.1), vec3(0.075, 0.07, 0.15), smoothstep(0.7, 1.0, rest.y)) * (0.75 + 0.6 * strand * fine);
 	// (where they meet the red: a ragged line - the hairs of one lying over the other)
 	float rag = (strand - 0.5) * 0.42 * mid;
 	vec3 base = mix(coat, cream, smoothstep(0.3, 0.7, white + rag));
+	// (a ringed mark on its shoulder and its haunch, a dusky crown)
+	float dm = min(length((rest.zy - vec2(-0.36, 0.66)) / vec2(0.085, 0.1)), length((rest.zy - vec2(0.42, 0.63)) / vec2(0.1, 0.12)));
+	float mark = smoothstep(0.35, 0.75, sin(dm * 9.0 - 0.6)) * (1.0 - smoothstep(0.9, 1.0, dm)) * smoothstep(0.05, 0.075, abs(rest.x));
+	base = mix(base, vec3(0.16, 0.2, 0.36), mark * 0.85 * (1.0 - black));
+	base = mix(base, vec3(0.22, 0.2, 0.34), smoothstep(1.08, 1.11, rest.y) * smoothstep(-0.95, -0.86, rest.z) * (1.0 - ear) * step(0.9, COLOR.a) * (1.0 - white) * step(rest.z, -0.6) * 0.8);
 	base = mix(base, sable, smoothstep(0.3, 0.7, black + rag * 0.8));
 	float rough = 0.78;
 	float spec = 0.3;
@@ -102,7 +107,7 @@ void fragment() {
 		float r = length(q);
 		float iris = (1.0 - smoothstep(0.74, 0.82, r)) * front;
 		float fibre = texture(noise_tex, vec3(UV.x * 9.0, 0.3, 0.6)).r;
-		vec3 amber = mix(vec3(0.92, 0.6, 0.13), vec3(0.6, 0.27, 0.035), smoothstep(0.2, 0.78, r)) * (0.78 + 0.44 * fibre);
+		vec3 amber = mix(vec3(0.35, 0.7, 0.95), vec3(0.08, 0.24, 0.55), smoothstep(0.2, 0.78, r)) * (0.78 + 0.44 * fibre);
 		amber *= mix(1.0, 0.45, smoothstep(0.6, 0.8, r));                       // (the iris's darker edge)
 		float pupil = 1.0 - smoothstep(0.85, 1.12, length(q / vec2(0.15, 0.5)));
 		vec3 ec = mix(vec3(0.02, 0.016, 0.014), amber * COLOR.b, iris);
@@ -116,6 +121,30 @@ void fragment() {
 		rim = 0.0;
 		back = vec3(0.0);
 		coatk = 0.0;
+	}
+	// Its tail's petals: gold at the root, glassy teal to violet, a pale vein down the middle and finer ones off it, the
+	// edge bright - the light coming through.
+	if (COLOR.a > 0.2 && COLOR.a < 0.4) {
+		float f = COLOR.r;
+		float cz = sin(UV.x * 6.2832);
+		vec3 teal = vec3(0.05, 0.2, 0.32);
+		vec3 viol = vec3(0.36, 0.24, 0.52);
+		vec3 glass = mix(teal, viol, smoothstep(0.3, 0.85, f + (tone - 0.5) * 0.7 + (COLOR.g - 0.5) * 0.25));
+		glass = mix(glass, vec3(0.85, 0.5, 0.3), smoothstep(0.56, 0.68, clump) * 0.6);
+		base = mix(mix(c2.rgb, c1.rgb, 0.45), glass, smoothstep(0.05, 0.34, f + abs(cz) * 0.08));
+		float vein = 1.0 - smoothstep(0.02, 0.1, abs(cz));
+		float fan = smoothstep(0.86, 0.98, sin((f * 26.0 - abs(cz) * 7.0)) * 0.5 + 0.5) * 0.45;
+		float edge = smoothstep(0.8, 0.95, abs(cz)) + smoothstep(0.88, 1.0, f);
+		base = mix(base, vec3(0.93, 0.86, 0.62), max(vein, fan * mid) * (1.0 - 0.5 * f));
+		base = mix(base, vec3(0.5, 0.85, 0.95), clamp(edge, 0.0, 1.0) * smoothstep(0.15, 0.4, f) * 0.85);
+		h = 0.0;
+		amt = 0.0;
+		rough = 0.28;
+		spec = 0.55;
+		rim = 0.3;
+		back = base * 0.55;
+		emit = vec3(0.12, 0.3, 0.38) * clamp(edge, 0.0, 1.0) * smoothstep(0.15, 0.4, f) * 0.5;
+		coatk = 1.0;
 	}
 	if (amt > 0.0) {
 		NORMAL = relief(NORMAL, VERTEX, h, amt);

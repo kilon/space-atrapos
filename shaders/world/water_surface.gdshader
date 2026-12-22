@@ -267,6 +267,25 @@ void fragment() {
 
 	// Foam: at the shores (the ground just under the surface), on the crests, white water.
 	float shore = 1.0 - smoothstep(0.0, 1.1, t_down);
+	if (shore > 0.0 && body != 3 && dist < 150.0) {
+		// (the ground, not a body in the water - a swimmer, a fish: round that it's deep a couple of metres off, but
+		// for its own head at most: the second shallowest of the four counts)
+		vec2 st = 2.4 * vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * 0.5 / max(-VERTEX.z, 0.5);
+		float least = 1e4;
+		float second = 1e4;
+		for (int i = 0; i < 4; i++) {
+			vec2 o = vec2(i < 2 ? st.x : 0.0, i < 2 ? 0.0 : st.y * max(cosv, 0.25)) * (i % 2 == 0 ? 1.0 : -1.0);
+			vec2 suv = SCREEN_UV + o;
+			if (suv.x <= 0.0 || suv.x >= 1.0 || suv.y <= 0.0 || suv.y >= 1.0) {
+				continue;
+			}
+			vec4 sv = view_at(suv, INV_PROJECTION_MATRIX);
+			float dp = sv.w > 0.5 ? dot(VERTEX - sv.xyz, upv) : 1e3;
+			second = min(second, max(least, dp));
+			least = min(least, dp);
+		}
+		shore *= second > 1e3 ? 1.0 : 1.0 - smoothstep(1.1, 2.0, second);
+	}
 	if (t_view < 1e4 && body != 3) {
 		float lace = smoothstep(0.38, 0.62, nz(v_obj / 1.4 + vec3(0.0, ww_t * 0.05, 0.0)) + 0.25 * sin(ww_t * 1.3 + t_down * 5.0));
 		foam = max(foam, shore * lace * (body == 2 ? 0.35 : 0.8));

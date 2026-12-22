@@ -199,6 +199,8 @@ static func chain(sp: Dictionary, lp := {}) -> void:
 	sp["low"] = _low(far)
 	var b := _bounds(far)
 	sp["h"] = maxf(b.y, b.x * 1.4)   # (its size on screen: the larger of its height and (most of) its spread)
+	if str(sp["design"]) in ["phrygana", "rockrose"]:   # (knee-high: their leaves kept half as far again - you stand right over them)
+		sp["h"] = float(sp["h"]) * 1.5
 	var kind := str(sp["kind"])
 	sp["reach"] = TREE_REACH if kind in ["tree", "spire"] else BUSH_REACH if kind == "bush" else OTHER_REACH
 

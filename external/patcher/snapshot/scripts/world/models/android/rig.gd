@@ -34,6 +34,8 @@ const DEFAULT := {
 	# the pelvis: its shift from rest (left, forward, up; m) and turn (degrees: yaw to its left, pitch forward, roll:
 	# its left hip up)
 	"pelvis": Vector3(0.0, 0.0, 0.0), "pyaw": 0.0, "ppitch": 0.0, "proll": 0.0,
+	# ... and round its own long axis (degrees, to its left: a swimmer's roll)
+	"pspin": 0.0,
 	# the chest against the pelvis: twist (to its left), lean (forward), bend (to the left)
 	"twist": 0.0, "lean": 0.0, "bend": 0.0,
 	# the head: yaw to its left against the ROOT (hfree 1: against the chest instead), pitch, tilt against the chest
@@ -78,6 +80,7 @@ const SEATS := {
 const CHAIN_BLEND := 0.3
 const CLOTH_CLEAR := 0.014
 const PAD_CLEAR := 0.004
+const KNUCKLE := 0.09     # m from the wrist to the knuckles of jointed fingers (a skin's "fingers2" bones)
 
 var REST := {}          # bone -> its rest matrix (armature space)
 var PARENT := {}        # bone -> its parent ("" for none)
@@ -243,7 +246,7 @@ func solve(pose: Dictionary, extra := true) -> Dictionary:
 	var mats := {}
 	var rest_r := _rest_r
 	# The pelvis.
-	var pr: Basis = _rz(P["pyaw"]) * rest_r * _rx(P["ppitch"]) * _rz(P["proll"])
+	var pr: Basis = _rz(P["pyaw"]) * rest_r * _rx(P["ppitch"]) * _rz(P["proll"]) * _ry(P["pspin"])
 	var pv: Vector3 = P["pelvis"]
 	var ppos := Vector3(0, 0, Bones.PELVIS_Z) + V(pv.x, pv.y, pv.z)
 	mats["pelvis"] = Transform3D(pr, ppos)
@@ -255,7 +258,7 @@ func solve(pose: Dictionary, extra := true) -> Dictionary:
 	var cr := sr * half
 	var cpos := spos + sr * Vector3(0, Bones.CHEST_Z - Bones.SPINE_Z, 0)
 	mats["chest"] = Transform3D(cr, cpos)
-	var hy: float = clampf(P["hyaw"] - P["pyaw"] - P["twist"], -85.0, 85.0) if P["hfree"] < 0.5 else float(P["hyaw"])
+	var hy: float = clampf(P["hyaw"] - P["pyaw"] - P["pspin"] - P["twist"], -85.0, 85.0) if P["hfree"] < 0.5 else float(P["hyaw"])
 	var hr: Basis = cr * _ry(hy) * _rx(P["hpitch"]) * _rz(P["htilt"])
 	mats["head"] = Transform3D(hr, cpos + cr * Vector3(0, Bones.NECK_Z - Bones.CHEST_Z, 0))
 	# Legs (before the rifle: holstered, it rides on the right thigh).
@@ -340,6 +343,14 @@ func solve(pose: Dictionary, extra := true) -> Dictionary:
 			grip = P["grip" + s]
 		mats["hand" + sf] = Transform3D(hr_, wrist)
 		mats["fingers" + sf] = Transform3D(hr_ * _rz(-95.0 * grip * sx), wrist + hr_ * Vector3(0, Bones.HAND * 0.55, 0))
+		if EXTRA.has("fingers2" + sf):   # (jointed fingers: closing at the knuckles, then at each joint; the thumb over them)
+			var hm: Transform3D = mats["hand" + sf]
+			var fb: Basis = hr_ * _rz(-66.0 * grip * sx)
+			mats["fingers" + sf] = Transform3D(fb, wrist + hr_ * Vector3(0, KNUCKLE, 0) - fb * Vector3(0, KNUCKLE - Bones.HAND * 0.55, 0))
+			for q in [["fingers2", "fingers", -78.0], ["fingers3", "fingers2", -52.0]]:
+				mats[q[0] + sf] = (mats[q[1] + sf] as Transform3D) * (_rest_inv[q[1] + sf] * REST[q[0] + sf]) * Transform3D(_rz(q[2] * grip * sx), Vector3.ZERO)
+			mats["thumb" + sf] = hm * (_rest_inv["hand" + sf] * REST["thumb" + sf]) * Transform3D(_ry(24.0 * grip * sx) * _rx(14.0 * grip), Vector3.ZERO)
+			mats["thumb2" + sf] = (mats["thumb" + sf] as Transform3D) * (_rest_inv["thumb" + sf] * REST["thumb2" + sf]) * Transform3D(_rz(-34.0 * grip * sx), Vector3.ZERO)
 		# The pauldron: between the chest and the upper arm.
 		var rest_p: Basis = cr * rest_r.inverse() * Bones.frame(Vector3(0, 0, -1), Vector3(0, -1, 0))
 		mats["pauldron" + sf] = Transform3D(_slerp_b(rest_p, ur, 0.4), sh)
@@ -694,8 +705,8 @@ func _pad_data(sf: String):
 
 
 func _pad_make(sf: String):
-	var torso: Dictionary = _parts.get("Torso", {})
-	var part: Dictionary = _parts.get("Arm" + sf, {})
+	var torso: Dictionary = _parts.get("ChestFit", _parts.get("Torso", {}))   # (a skin's fit_shapes(), else the parts themselves)
+	var part: Dictionary = _parts.get("PadFit" + sf, _parts.get("Arm" + sf, {}))
 	var data = null
 	if not torso.is_empty() and not part.is_empty() and (part.get("weights", {}) as Dictionary).has("pauldron" + sf):
 		var pco: PackedVector3Array = part["verts"]

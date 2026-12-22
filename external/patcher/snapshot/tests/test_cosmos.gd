@@ -2833,7 +2833,7 @@ func test_jump_and_jet_pack() -> void:
 		top = maxf(top, w.height_above_ground())
 		clips[w._clip] = true
 	check(top > 1.0 and top < 2.2, "a jump: up %.1f m" % top)
-	check(clips.has("jump") and clips.has("fall") and not clips.has("leap") and not clips.has("jet"), "the jump and fall clips, no flip (%s)" % str(clips.keys()))
+	check(clips.has("jump") and clips.has("fall") and not clips.has("leap") and not clips.has("jet") and not clips.has("jet_up"), "the jump and fall clips, no flip (%s)" % str(clips.keys()))
 	check(w.on_ground, "down again")
 	# Held: the jet pack's burn.
 	for k in 20:
@@ -2846,7 +2846,7 @@ func test_jump_and_jet_pack() -> void:
 		top = maxf(top, w.height_above_ground())
 		clips[w._clip] = true
 	w.drive = {}
-	check(clips.has("jet") and top > 4.0, "held: the jet pack climbs higher (%.1f m)" % top)
+	check((clips.has("jet") or clips.has("jet_up")) and top > 4.0, "held: the jet pack climbs higher (%.1f m)" % top)
 	check(w.jet_fuel <= 0.01, "its charge burnt")
 	for k in 150:
 		w._process(1.0 / 30.0)
@@ -2869,7 +2869,7 @@ func test_jump_and_jet_pack() -> void:
 		clips[w._clip] = true
 	w.drive = {}
 	var roof := float(inn.ceiling_y(Vector3(0, deck_y, 10.0))) - deck_y - 1.9
-	check(clips.has("jet") and hi > roof - 0.05 and hi > 0.9 and hi <= roof + 0.01, "aboard: the jets lift you, up to its ceiling (%.2f m of %.2f)" % [hi, roof])
+	check((clips.has("jet") or clips.has("jet_up")) and hi > roof - 0.05 and hi > 0.9 and hi <= roof + 0.01, "aboard: the jets lift you, up to its ceiling (%.2f m of %.2f)" % [hi, roof])
 	for k in 90:
 		w._process(1.0 / 30.0)
 	check(w.on_ground and w.deck == inn and absf(inn.to_local(w.global_position).y - deck_y) < 0.05, "down on its deck again")
@@ -3600,7 +3600,7 @@ func test_swimming_and_diving() -> void:
 	depth = pl.radius - (w.global_position - pl.global_position).length() + CosmosWaters.wave_height(pl.to_local(w.global_position)) * 0.8
 	check(not w.diving and w.swimming and depth < CosmosWalker.SWIM_DEPTH + 0.3, "back up and afloat (%.2f m)" % depth)
 	if w._anim:   # (the strokes go on as long as you swim: every clip model.json marks a loop loops - not once and frozen)
-		for k in ["swim", "swim_idle", "dive", "dive_idle", "carry", "carry_idle"]:
+		for k in ["swim", "swim_idle", "dive", "dive_idle", "swim_slow", "dive_fast", "climb", "climb_run", "climb_idle", "carry", "carry_idle"]:
 			if w._anim.has_animation(k):
 				check_eq(w._anim.get_animation(k).loop_mode, Animation.LOOP_LINEAR, "the %s clip loops" % k)
 	w.drive = {}

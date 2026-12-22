@@ -349,6 +349,8 @@ static func material(k: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("c1", k["c1"])
 	m.set_shader_parameter("c2", k["c2"])
 	m.set_shader_parameter("c3", k.get("c3", k["c2"]))
+	m.set_shader_parameter("saddle", float(k.get("saddle", 0.0)))
+	m.set_shader_parameter("c4", k.get("c4", k["c1"]))
 	m.set_shader_parameter("bare", k.get("bare", Color(0.85, 0.6, 0.2) if plan == "bird" else Color(0.12, 0.1, 0.09)))
 	m.set_shader_parameter("pattern", int(k["pattern"]))
 	m.set_shader_parameter("coat", int(COATS.get(str(k.get("coat", PLAN_COAT.get(plan, "fur"))), 0)))
@@ -654,6 +656,8 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 			stg.rotation = _aim(dirn, Vector3.UP)
 			stg.mask = 0.0
 	_species_extras(body, head, k, kit, b, hs, grounded)
+	if k.has("form"):   # (sculpted after its reference: creature_forms.gd)
+		(load("res://scripts/world/looks/creature_forms.gd") as GDScript).call("rework", kit, body, {"legs": legs, "head": head, "tail": tail, "wings": wings}, k)
 	if k.has("look"):   # (Morpheas: where its parts meet, in the space it's built in)
 		_piece_joints(body, joints, kit)
 		var xf := Transform3D.IDENTITY

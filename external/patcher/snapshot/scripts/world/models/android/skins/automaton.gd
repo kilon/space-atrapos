@@ -31,16 +31,17 @@ func materials(kit = null) -> void:
 		k = kit
 	# (the palette of the user's reference sheet, 2026-12-05: cream ceramic, dark red, gold, warm dark slate, cyan and amber lights)
 	k.M.merge({
-		"armor": k.mat_toon("AUT_Armor", "#e8cc9c", {"shade": 0.60, "hi": 0.05, "tint": [0.95, 0.9, 0.96]}),
+		"armor": k.mat_toon("AUT_Armor", "#e2c190", {"shade": 0.60, "hi": 0.05, "tint": [0.95, 0.9, 0.96]}),
 		"armor2": k.mat_toon("AUT_Armor2", "#d2bc96", {"shade": 0.62, "tint": [0.93, 0.9, 1.0]}),
-		"joint": k.mat_toon("AUT_Joint", "#292b36", {"shade": 0.62}),
-		"grey": k.mat_toon("AUT_Grey", "#454653", {"shade": 0.66}),
-		"red": k.mat_toon("AUT_Red", "#8b2a2a", {"shade": 0.68, "hi": 0.06, "tint": [0.95, 0.85, 0.9]}),
+		"joint": k.mat_toon("AUT_Joint", "#3b3c4a", {"shade": 0.62}),
+		"grey": k.mat_toon("AUT_Grey", "#565767", {"shade": 0.66}),
+		"red": k.mat_toon("AUT_Red", "#74120c", {"shade": 0.68, "hi": 0.06, "tint": [0.95, 0.85, 0.9]}),
 		"red2": k.mat_toon("AUT_Red2", "#6e1612", {"shade": 0.7}),
-		"gold": k.mat_toon("AUT_Gold", "#d79a3c", {"shade": 0.7, "hi": 0.2}),
-		"glow": k.mat_glow("AUT_Glow", "#ff6a00", 0.7),
-		"glow_y": k.mat_glow("AUT_GlowY", "#ffa010", 0.8),
-		"glow_c": k.mat_glow("AUT_GlowCyan", "#00d9e8", 1.4),
+		"gold": k.mat_toon("AUT_Gold", "#dc9a34", {"shade": 0.7, "hi": 0.2}),
+		"glow": k.mat_glow("AUT_Glow", "#f04600", 0.35),
+		"glow_y": k.mat_glow("AUT_GlowY", "#ff7a00", 0.4),
+		"glow_c": k.mat_glow("AUT_GlowCyan", "#00cfe0", 0.75),
+		"glow_d": k.mat_glow("AUT_GlowCyanDeep", "#007a8c", 0.45),     # (the core's glass round its ring)
 		"gun": k.mat_toon("AUT_Gun", "#454a5a", {"shade": 0.62, "hi": 0.12}),
 		"gun_o": k.mat_toon("AUT_GunOrange", "#f29418", {"shade": 0.72}),
 		"visor": k.mat_toon("AUT_VisorGunmetal", "#171a26", {"shade": 0.6, "hi": 0.2}),     # (the eyes' dark glass)
@@ -799,7 +800,31 @@ func build(kit = null) -> void:
 	detail()
 
 
+## What the pauldrons are fitted by over the clips (build.gd; rig.gd fit_pauldron): the caps and the trunk as plain closed
+## shapes - its hundreds of plates tried one by one cost 20 s a build.
+func fit_shapes() -> Dictionary:
+	return AutBody.new(self).fit_shapes()
+
+
 # Where the hands hold the rifle (the gun bone's axes: x side, y muzzle, z top), for the wrists.
+## The fingers' second and third joints and the thumb's two (aut_body.gd _hand_parts; rig.gd closes them, hand_grip.gd puts
+## them round what's held). Where each is at rest: (out from the hand's line, forward, down from the wrist).
+const _JOINTS := {"fingers2": ["fingers", Vector3(-0.0055, 0.0, 0.1328)], "fingers3": ["fingers2", Vector3(-0.0162, 0.0, 0.1640)],
+	"thumb": ["hand", Vector3(-0.010, 0.036, 0.022)], "thumb2": ["thumb", Vector3(-0.0179, 0.0547, 0.0515)]}
+var EXTRA_BONES := _joint_bones()
+
+
+static func _joint_bones() -> Dictionary:
+	var B: GDScript = load("res://scripts/world/models/android/bones.gd")
+	var out := {}
+	for n in _JOINTS:
+		for s in [[1.0, ".L"], [-1.0, ".R"]]:
+			var at: Vector3 = _JOINTS[n][1]
+			out[n + s[1]] = {"parent": _JOINTS[n][0] + s[1], "head": Vector3((B.SHOULDER.x + at.x) * s[0], -at.y, B.SHOULDER.z - B.UPPER - B.FORE - at.z),
+				"dir": Vector3(0, 0, -1), "hint": Vector3(0, -1, 0), "length": 0.03}
+	return out
+
+
 const GUN_HAND_R := Vector3(0.0, -0.075, -0.03)
 const GUN_HAND_L := Vector3(0.0, 0.225, -0.035)
 

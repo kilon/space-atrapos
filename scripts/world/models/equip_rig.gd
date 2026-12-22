@@ -112,6 +112,24 @@ static func kinds_of(items: Array) -> Array:
 	return out
 
 
+static var _stamp := -1
+
+
+## The weapons' and the armour's code as it stands (its files' time; 0 in an exported game): changed while playing, their
+## meshes forgotten - whoever wears them asks this twice a second and dresses again (live code).
+static func stamp() -> int:
+	if not OS.has_feature("editor_runtime") and not OS.has_feature("editor"):
+		return 0
+	var t := 0
+	for f in ["res://scripts/world/looks/weapon_look.gd", "res://scripts/world/looks/equipment_look.gd"]:
+		t = maxi(t, FileAccess.get_modified_time(f))
+	if t != _stamp:
+		if _stamp >= 0:
+			forget()
+		_stamp = t
+	return t
+
+
 ## Forgets the meshes made (EquipmentLook edited: made again).
 static func forget() -> void:
 	_looks.clear()

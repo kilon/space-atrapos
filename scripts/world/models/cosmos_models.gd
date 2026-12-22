@@ -89,6 +89,19 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 		mi.set_surface_override_material(i, mat)
 
 
+## (Morpheas) One part of a character in parts (`mi`: android/build.gd's split) drawn as the game draws the whole: its
+## surfaces merged into the physically based one, its own mesh, nothing kept.
+static func apply_part(mi: MeshInstance3D, id: String) -> void:
+	mi.mesh = _merge(id, mi.mesh, [], {})
+	if _mats.is_empty():
+		var m0 := ShaderMaterial.new()
+		m0.shader = PBR
+		_mats = [m0]
+	_give_noise()
+	for i in mi.mesh.get_surface_count():
+		mi.set_surface_override_material(i, _mats[0])
+
+
 ## `id`'s gear (its facts' "gear": the weapons and carried pieces it has - each an asset of its own on its own skeleton,
 ## made by the game's code: the automaton's rifle, the Minoan's rifle, bow, quiver and labrys, the Minotaur's labrys),
 ## put on at run time - change a gear and the character stays.

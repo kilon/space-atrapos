@@ -40,7 +40,7 @@ void vertex() {
 	h.x *= side;
 	float ph = phase + hind * 1.57;
 	float s = UV.x;
-	float stroke = (sin(ph) * 0.62 + 0.1) * flap + (1.0 - flap) * (-0.04 - hind * 0.03);
+	float stroke = (sin(ph) * 0.55 + 0.32) * flap + (1.0 - flap) * (0.36 - hind * 0.16);
 	stroke += sin(ph - 0.9) * 0.12 * flap * s * s;      // (the tip lagging: the wing bends)
 	float twist = cos(ph) * 0.42 * flap * (0.35 + 0.65 * s);
 	vec3 p = VERTEX - h;
@@ -100,14 +100,21 @@ void fragment() {
 	vec3 mem = mix(tint.rgb * 0.25 + 0.15, rainbow * 0.6, 0.45);
 	float amber = (1.0 - smoothstep(0.03, 0.14, s));
 	mem = mix(mem, vec3(0.6, 0.38, 0.12), amber * 0.6);
-	vec3 vein = vec3(0.02, 0.02, 0.025) + tint.rgb * 0.03;
+	// (its picture's colours, over the glass: gold at the root, rose through the middle, violet to blue at the tip and
+	// the edge; the long veins pale)
+	float edgek = max(smoothstep(0.62, 1.0, c), smoothstep(0.2, 0.0, c));
+	vec3 paint = mix(vec3(0.95, 0.55, 0.16), vec3(0.9, 0.3, 0.45), smoothstep(0.08, 0.42, s + (c - 0.5) * 0.3));
+	paint = mix(paint, vec3(0.42, 0.26, 0.75), smoothstep(0.4, 0.72, s + edgek * 0.25));
+	paint = mix(paint, vec3(0.12, 0.42, 0.85), smoothstep(0.72, 1.0, s + edgek * 0.2));
+	mem = mix(mem, paint * paint, 0.85);
+	vec3 vein = mix(vec3(0.95, 0.85, 0.7), vec3(0.7, 0.92, 1.0), smoothstep(0.3, 0.8, s));
 	vec3 col = mix(mem, vein, v);
 	col = mix(col, stigma.rgb, stg);
 	// (corrugated: the membrane pleated along its long veins - the light breaks on the folds)
 	float pleat = sin(c * 3.14159 * 9.0) * (1.0 - smoothstep(0.45, 0.7, c));
 	float sheen = pow(1.0 - ndv, 2.0) * (0.5 + 0.5 * pleat);
-	col += rainbow * sheen * 0.25 * (1.0 - v);
-	float a = 0.08 + fres * 0.34 + amber * 0.25 + sheen * 0.1;
+	col += rainbow * sheen * 0.08 * (1.0 - v);
+	float a = 0.72 + fres * 0.34 + amber * 0.25 + sheen * 0.1;
 	a = max(a, v * 0.85);
 	a = max(a, stg * 0.97);
 	// (the edge of the grid: the outline is the mesh's own, softened)
@@ -115,7 +122,7 @@ void fragment() {
 	ALPHA = clamp(a, 0.0, 1.0);
 	METALLIC = 0.0;
 	ROUGHNESS = mix(0.05, 0.6, max(v, stg));
-	BACKLIGHT = (tint.rgb * 0.35 + rainbow * 0.25) * (1.0 - max(v, stg));   // (the sun through the membrane)
-	SPECULAR = mix(0.75, 0.15, max(v, stg));   // (the veins dull: the glass between them shines)
+	BACKLIGHT = paint * paint * 0.3 * (1.0 - max(v, stg));   // (the sun through the membrane)
+	SPECULAR = mix(0.4, 0.15, max(v, stg));   // (the veins dull: the glass between them shines)
 	EMISSION = vec3(1.0, 0.25, 0.15) * flash * 0.5;
 }

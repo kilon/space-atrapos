@@ -3,7 +3,7 @@ extends RefCounted
 ## brought into the active one's space (its place, turn and scale applied; a mirroring scale turns its faces back the
 ## right way), its own mirror made real first; its points, faces, curved edges, materials (slots matched by material
 ## id, new ones added), paint and UVs come along. The result keeps the active object's id, name, level, smoothing,
-## mirror and state. Rigged objects join only when they share one bone list. The knife's triangles and n-gons come along
+## mirror and state. Bound to different bones, each piece keeps its own (weights). The knife's triangles and n-gons come along
 ## (no paint or UVs of their own).
 ##   run(active ECO, [[other ECO, Transform3D other -> active space]...]) -> {o, error}
 
@@ -33,17 +33,19 @@ static func run(active: Dictionary, others: Array) -> Dictionary:
 						ng.append(c[q])
 				w["ng"] = ng
 		parts.append(w)
-	# bones: all alike or none
-	var rigged := parts.filter(func(q): return q.get("wb") is PackedInt32Array and (q["wb"] as PackedInt32Array).size() > 0)
+	# bones: all bound or none. One bone between them: kept; else each keeps its own (weights over all their bones)
+	var weighted := func(q: Dictionary) -> bool: return q.get("wb") is PackedInt32Array and (q["wb"] as PackedInt32Array).size() > 0
 	var bones := PackedStringArray()
-	if not rigged.is_empty():
-		if rigged.size() != parts.size():
-			return {"o": active, "error": "some of them are bound to bones and some aren't - bind them all, or none"}
-		bones = PackedStringArray(rigged[0].get("bones", PackedStringArray()))
-		for q in rigged:
-			if PackedStringArray(q.get("bones", PackedStringArray())) != bones:
-				return {"o": active, "error": "they're bound to different skeletons"}
-	# (faces with their own UVs first: the mesher reads UVs for a run of faces from the first)
+	var bound := parts.filter(func(q): return weighted.call(q) or str(q.get("bone", "")) != "")
+	if not bound.is_empty() and bound.size() != parts.size():
+		return {"o": active, "error": "some of them are bound to bones and some aren't - bind them all, or none"}
+	var weigh: bool = bound.any(func(q): return weighted.call(q) or str(q.get("bone", "")) != str(bound[0].get("bone", "")))
+	if weigh:
+		for q in bound:
+			for b in (PackedStringArray(q.get("bones", PackedStringArray())) if weighted.call(q) else PackedStringArray([str(q["bone"])])):
+				if not bones.has(b):
+					bones.append(b)
+	# (one with its own UVs: every face gets some - the others' the mesher's own, metres along the face)
 	var with_uv := parts.filter(func(q): return q.get("fuv") is PackedFloat32Array and (q["fuv"] as PackedFloat32Array).size() >= ECO.face_count(q) * 8)
 	var any_uv := not with_uv.is_empty()
 	var order: Array = with_uv + parts.filter(func(q): return not q in with_uv)
@@ -99,9 +101,23 @@ static func run(active: Dictionary, others: Array) -> Dictionary:
 				fa.append(qa[fi] if fi < qa.size() else Color.WHITE)   # (the mesher's own default: no paint)
 		if any_uv and q in with_uv:
 			fuv.append_array((q["fuv"] as PackedFloat32Array).slice(0, nq * 8))
-		if not rigged.is_empty():
-			wb.append_array(q["wb"])
+		elif any_uv:
+			for fi in nq:
+				var a := qp[qf[fi * 4]]
+				var b := qp[qf[fi * 4 + 1]]
+				var c := qp[qf[fi * 4 + 2]]
+				var d := qp[qf[fi * 4 + 3]]
+				fuv.append_array(PackedFloat32Array([0.0, 0.0, a.distance_to(b), 0.0, d.distance_to(c), b.distance_to(c), 0.0, a.distance_to(d)]))
+		if weigh and weighted.call(q):
+			var qb := PackedStringArray(q.get("bones", PackedStringArray()))
+			for i in (q["wb"] as PackedInt32Array):
+				wb.append(maxi(bones.find(qb[i]), 0) if i >= 0 and i < qb.size() else 0)
 			ww.append_array(q["ww"])
+		elif weigh:
+			var bi := bones.find(str(q["bone"]))
+			for i in qp.size():
+				wb.append_array(PackedInt32Array([bi, 0, 0, 0]))
+				ww.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]))
 		for kk: Vector2i in (q.get("e", {}) as Dictionary):
 			e[ECO.ekey(base + kk.x, base + kk.y)] = (q["e"][kk] as Dictionary).duplicate(true)
 	out["p"] = p
@@ -122,7 +138,8 @@ static func run(active: Dictionary, others: Array) -> Dictionary:
 		out["fa"] = fa
 	if any_uv:
 		out["fuv"] = fuv
-	if not rigged.is_empty():
+	if weigh:
+		out["bone"] = ""
 		out["wb"] = wb
 		out["ww"] = ww
 		out["bones"] = bones

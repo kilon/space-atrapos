@@ -24,6 +24,8 @@ global uniform float game_time;   // (the world's clock: stops while the game is
 uniform vec4 c1 : source_color = vec4(0.5, 0.4, 0.3, 1.0);
 uniform vec4 c2 : source_color = vec4(0.8, 0.7, 0.5, 1.0);
 uniform vec4 c3 : source_color = vec4(0.8, 0.7, 0.5, 1.0);     // (its accent: plumes, quills, glowing caps, its ornaments)
+uniform vec4 c4 : source_color = vec4(0.2, 0.35, 0.6, 1.0);     // (a sculpted species' fourth colour - creature_forms.gd)
+uniform float saddle = 0.0;      // (its back and neck in its fourth colour, down its flanks to a broken edge)
 uniform vec4 bare : source_color = vec4(0.12, 0.1, 0.09, 1.0);  // (bare skin: a bird's shanks and beak)
 uniform int pattern = 0;
 uniform int coat = 0;
@@ -209,6 +211,19 @@ vec3 relief(vec3 nrm, vec3 pos, float h, float amt) {
 	return normalize(abs(det) * nrm - g);
 }
 
+// A saddle's colours over `base` (`saddle` 1: a beast's on legs - its body's and neck's only; 2: a serpent's, all along
+// it): its fourth colour on its back, slim bars across it, an edge of its third.
+vec3 saddled(vec3 base, vec3 n, float n1, float n2) {
+	float se = n.y + (n1 - 0.5) * 0.45 + sin(ru.z * 11.0 + ru.y * 5.0) * 0.12;
+	float on = saddle > 1.5 ? 1.0 : smoothstep(orn.z - orn.w * 1.15, orn.z - orn.w * 0.75, ru.y);
+	float sa = smoothstep(0.1, 0.16, se);
+	base = mix(base, c3.rgb * (0.8 + 0.4 * n1), smoothstep(0.0, 0.05, se) * (1.0 - sa) * on);
+	base = mix(base, c4.rgb * (0.7 + 0.6 * n2), sa * on);
+	float bar = smoothstep(0.86, 0.93, sin(ru.z * (saddle > 1.5 ? 16.0 : 20.0) + ru.y * 9.0 + n1 * 4.0));   // (slim bars across it)
+	base = mix(base, mix(c3.rgb, c2.rgb, 0.3), bar * sa * on * smoothstep(0.95, 0.6, n.y));
+	return base;
+}
+
 void fragment() {
 	int kind = int(floor(COLOR.g * 16.0 + 0.5));
 	vec3 n = normalize(rn);
@@ -254,6 +269,9 @@ void fragment() {
 	base = mix(base, belly, under * 0.75 * (1.0 - k));
 	base = mix(base, c2.rgb, COLOR.r * (kind == 0 ? 0.85 : 0.0) * (1.0 - molten));   // (a pale tip)
 	base *= 0.8 + 0.4 * n1;
+	if (saddle > 0.0 && kind == 0 && dragon < 0.5) {
+		base = saddled(base, n, n1, n2);
+	}
 	// The ringed marks: on its shoulder and its haunch, each side.
 	if (ornament > 0.0 && kind == 0) {
 		float d1 = length(vec2(ru.z - orn.x, ru.y - orn.z));
@@ -351,6 +369,10 @@ void fragment() {
 				base = mix(c1.rgb, c2.rgb, kq);
 				base = mix(base, mix(base, c2.rgb, 0.45), smoothstep(-0.2, -0.6, rn.y) * hw);
 				base = mix(base, mix(c2.rgb, c1.rgb, 0.25), wv);
+				if (saddle > 0.0) {   // (its back's colour down to its belly's plates, patches of its third on it)
+					base = saddled(base, rn + vec3(0.0, 0.42 * hw, 0.0), n1, n2);
+					base = mix(base, mix(c3.rgb, c2.rgb, 0.35 * tone), smoothstep(0.57, 0.6, n1 + (n2 - 0.5) * 0.12) * (1.0 - wv) * hw * 0.9);
+				}
 				base *= (0.82 + 0.3 * n1) * mix(1.0, 0.82, smoothstep(0.5, 0.95, rn.y));
 			}
 			base *= mix(1.0, (0.88 + 0.24 * tone) * (0.62 + 0.5 * hh) * shade, fs);
@@ -563,6 +585,32 @@ void fragment() {
 		spec = 0.35;
 		rim = 0.3;
 		back = c3.rgb * 0.3;
+	} else if (kind == 15) {        // a painted feather, tuft or petal: its colour to its tip's, a shaft, barbs, a darker edge
+		vec3 pal[7] = vec3[7](c1.rgb, c2.rgb, c3.rgb, c4.rgb, vec3(0.045, 0.035, 0.03), vec3(0.17, 0.24, 0.05), vec3(0.55, 0.85, 1.0));
+		int ia = clamp(int(floor(COLOR.r * 8.0 + 0.5)), 0, 6);
+		int ib = clamp(int(floor(COLOR.a * 8.0 + 0.5)), 0, 6);
+		float cz = sin(UV.x * TAU);
+		float barb = sin((UV.y * 30.0 - abs(cz) * 4.0) * 3.0) * 0.5 + 0.5;
+		base = mix(pal[ia], pal[ib], smoothstep(0.5, 0.86, UV.y + (abs(cz) - 0.5) * 0.16));
+		if (eyespot > 0.0 && ia == 3 && ib == 3) {   // (an eye-spot near its end)
+			float dd = length(vec2(cz * 0.62, (UV.y - 0.66) * 3.4));
+			base = mix(base, c3.rgb, (1.0 - smoothstep(0.56, 0.62, dd)) * eyespot);
+			base = mix(base, c2.rgb, (1.0 - smoothstep(0.4, 0.45, dd)) * eyespot);
+			base = mix(base, c4.rgb * 0.35, (1.0 - smoothstep(0.26, 0.3, dd)) * eyespot);
+		}
+		base *= (0.78 + 0.34 * n1 + 0.12 * (barb - 0.5) * fine) * mix(0.62, 1.0, smoothstep(0.0, 0.3, UV.y));   // (dark where it goes under the next)
+		if (ia == 5) {   // (moss: tufted)
+			base *= mix(1.0, 0.45 + 1.1 * texture(noise_tex, rm * 5.0).r, mid) * mix(1.0, 0.7 + 0.6 * grain, fine);
+		}
+		base *= 1.0 - 0.42 * smoothstep(0.72, 0.98, abs(cz)) * mid;
+		base *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.09, abs(cz))) * mid;
+		emit = pal[6] * (ia == 6 ? 0.25 : 0.0);
+		h = barb;
+		amt = 0.0015 * unit * fine;
+		rough = 0.62;
+		spec = 0.35;
+		rim = 0.25;
+		back = base * 0.15;
 	} else if (kind == 10) {        // flight feathers: rows along the wing, barred, pale-tipped
 		float cz = sin(UV.x * TAU);
 		float span = UV.y;

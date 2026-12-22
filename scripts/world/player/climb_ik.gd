@@ -4,7 +4,8 @@ extends SkeletonModifier3D
 ## surface under them (ClimbProbe - a ray along the surface's normal), the clip's lift off it kept (the hand that's
 ## reaching stays as far off as the clip has it from the one that's gripping), and the arm or leg bent to put them
 ## there (two bones: upper + fore, thigh + shin - the elbow and the knee kept on the side the clip bends them). A hand
-## past a wall's top is laid on its top. Eased in and out. The walker's in meta "walker". Loaded by path (live code).
+## past a wall's top is laid on its top. A gripping hand's palm lies flat on the surface, its fingers the way the head
+## leads (a little outward) - so its hold stays put while the arm turns over it; one reaching keeps some of the clip's own turn. Eased in and out. The walker's in meta "walker". Loaded by path (live code).
 
 const PROBE := "res://scripts/world/player/climb_probe.gd"
 const PALM := 0.035       # m: the knuckles off the surface (the hand's thickness)
@@ -54,7 +55,9 @@ func _pose(delta: float) -> void:
 		var tip: Vector3
 		if L[4]:
 			var f := sk.find_bone(L[3])
-			tip = gx * (sk.get_bone_global_pose(f).origin if f >= 0 else ge.origin)
+			var lf := clampf((float(get_meta("lift_" + str(L[2]).right(1), 0.0)) - 0.015) / 0.08, 0.0, 1.0)
+			ge.basis = Basis(ge.basis.get_rotation_quaternion().slerp((inv.basis.orthonormalized() * _flat_palm(n, w.get_meta("crawl_up", ups), str(L[2]).ends_with(".L"))).get_rotation_quaternion(), k * (1.0 - 0.5 * lf * lf * (3.0 - 2.0 * lf))))
+			tip = gx * (ge * sk.get_bone_pose_position(f) if f >= 0 else ge.origin)
 		else:
 			tip = gx * (ge * Vector3(0, 0.22, 0))   # (the toes: down the foot bone, its length - bones.gd FOOT)
 		var end := gx * ge.origin
@@ -67,7 +70,7 @@ func _pose(delta: float) -> void:
 			var td: float = P.call("ray", c, pl, o, -ups, 1.2)
 			if td != INF:
 				hit = o - ups * td + ups * PALM
-		info.append({"a": a, "b": b, "e": e, "tip": tip, "end": end, "hit": hit})
+		info.append({"a": a, "b": b, "e": e, "tip": tip, "end": end, "hit": hit, "name": str(L[2]), "turn": ge.basis, "hand": L[4]})
 	var dbg := []
 	for it in info:
 		dbg.append(null if it == null or it["hit"] == Vector3.INF else snappedf(((it["tip"] as Vector3) - (it["hit"] as Vector3)).dot(n), 0.01))
@@ -82,12 +85,27 @@ func _pose(delta: float) -> void:
 		var d1: float = (i1["tip"] as Vector3).dot(n)
 		var lo := minf(d0, d1)
 		for it: Dictionary in [i0, i1]:
+			var lift := maxf((it["tip"] as Vector3).dot(n) - lo, 0.0)
+			if it["hand"]:
+				set_meta("lift_" + str(it["name"]).right(1), lift)
 			if it["hit"] == Vector3.INF:
 				continue
-			var lift := maxf((it["tip"] as Vector3).dot(n) - lo, 0.0)
 			var want: Vector3 = (it["hit"] as Vector3) + n * lift
 			var sh: Vector3 = (want - (it["tip"] as Vector3)).limit_length(MAX_SHIFT) * k
 			_two_bone(sk, int(it["a"]), int(it["b"]), int(it["e"]), inv * ((it["end"] as Vector3) + sh))
+			if it["hand"]:
+				sk.set_bone_global_pose(int(it["e"]), Transform3D(it["turn"], sk.get_bone_global_pose(int(it["e"])).origin))
+
+
+## A hand (its bone's space: Y to the fingers, the palm facing X - the right's: -X) flat on a surface of normal `n`, its
+## fingers along `head`, turned a little out to its own side.
+static func _flat_palm(n: Vector3, head: Vector3, left: bool) -> Basis:
+	var y := (head - n * head.dot(n))
+	if y.length() < 0.05:
+		y = n.cross(Vector3.RIGHT if absf(n.x) < 0.9 else Vector3.UP)
+	y = y.normalized().rotated(n, deg_to_rad(14.0 if left else -14.0))
+	var x := -n if left else n
+	return Basis(x, y, x.cross(y))
 
 
 ## Bends a two-bone chain (root `a`, middle `b`, end `e`) so the end's at `target` (skeleton space), the middle joint

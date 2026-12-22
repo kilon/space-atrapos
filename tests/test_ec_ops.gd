@@ -62,6 +62,49 @@ func test_box_and_subdivide() -> void:
 	check(ECO.is_closed(b4), "subdivide: still closed")
 
 
+## Join of a cage with its own UVs and one without: valid, the first's kept, the other's faces the mesher's own (metres).
+func test_join_mixed_uvs() -> void:
+	var a := _box()
+	var b := ECO.copy(_box())
+	var nf := ECO.face_count(b)
+	var u := PackedFloat32Array()
+	for i in nf * 8:
+		u.append(0.25)
+	b["fuv"] = u
+	a.erase("fuv")
+	var r: Dictionary = op("join").run(a, [[b, Transform3D(Basis(), Vector3(5, 0, 0))]])
+	check_eq(str(r["error"]), "", "joined")
+	_quads_ok(r["o"], "joined")
+	var M: GDScript = load("res://scripts/world/ecurve/ec_mesher.gd")
+	var got: PackedVector2Array = M.mesh_object(r["o"])["surfaces"][0]["arrays"][Mesh.ARRAY_TEX_UV]
+	var was: PackedVector2Array = M.mesh_object(a)["surfaces"][0]["arrays"][Mesh.ARRAY_TEX_UV]
+	var off := 0
+	for i in was.size():
+		off += int(not got[got.size() - was.size() + i].is_equal_approx(was[i]))
+	check(got.size() == 2 * was.size() and off == 0 and got[0].is_equal_approx(Vector2(0.25, 0.25)), "both keep their UVs (%d off of %d)" % [off, was.size()])
+
+
+## Join of pieces on different bones: each stays on its own; on one bone: that bone; one bound, one not: refused.
+func test_join_keeps_bones() -> void:
+	var a := _box()
+	var b := ECO.copy(_box())
+	a["bone"] = "upper.L"
+	b["bone"] = "fore.L"
+	var r: Dictionary = op("join").run(a, [[b, Transform3D()]])
+	check_eq(str(r["error"]), "", "joined")
+	var o: Dictionary = r["o"]
+	var n := (a["p"] as PackedVector3Array).size()
+	check_eq(Array(o.get("bones", [])), ["upper.L", "fore.L"], "both bones")
+	check(str(o["bone"]) == "" and o["wb"][0] == 0 and o["wb"][n * 4] == 1 and o["ww"][n * 4] == 1.0, "each piece on its own")
+	var w: Dictionary = op("join").run(b, [[o, Transform3D()]])   # (one weighted already, its bones in another order)
+	check(str(w["error"]) == "" and w["o"]["bones"][w["o"]["wb"][n * 4]] == "upper.L" and w["o"]["bones"][w["o"]["wb"][n * 8]] == "fore.L", "a weighted one: remapped (%s)" % w["error"])
+	b["bone"] = "upper.L"
+	r = op("join").run(a, [[b, Transform3D()]])
+	check(str(r["o"]["bone"]) == "upper.L" and r["o"].get("wb") == null, "one bone: kept as it is")
+	b["bone"] = ""
+	check(str(op("join").run(a, [[b, Transform3D()]])["error"]) != "", "one bound, one not: refused")
+
+
 func test_extrude_one_face_and_a_region() -> void:
 	var b := _box()
 	b["mats"] = PackedStringArray(["default", "empire.accent"])

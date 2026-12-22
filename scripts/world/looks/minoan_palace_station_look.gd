@@ -27,7 +27,8 @@ extends RefCounted
 ## As ECurve quad cages (station_ec.gd - track S2, always): the column, the lamp, the stairs and Morpheas's whole
 ## build recorded as quads (build's "ecm": body, part:stairs, part:columns, part:lamps); the plan the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
-const VERSION := 4             # (a station built from an older one rebuilds itself - CosmosStation.palace_stale)
+const DRESS := preload("res://scripts/world/looks/palace_dress.gd")   # (the detail over its masses)
+const VERSION := 5             # (a station built from an older one rebuilds itself - CosmosStation.palace_stale)
 # The hall
 const HALL_W := 2400.0         # m inside, across
 const HALL_D := 2700.0         # front to back
@@ -170,6 +171,14 @@ static func plan(seed: int, _params: Dictionary = {}) -> Plan:
 	sec.append(["lanes", P.parts.size(), P.dress.size()])
 	_roof(P)
 	sec.append(["roof", P.parts.size(), P.dress.size()])
+	# (what's drawn, a section one op: ten thousand calls copied one by one were 26 ms of the main thread's)
+	var runs: Array = []
+	var from := 0
+	for q: Array in sec:
+		runs.append(["run", [P.dress.slice(from, int(q[2]))]])
+		from = int(q[2])
+		q[2] = runs.size()
+	P.dress = runs
 	P.set_meta("sections", sec)
 	return P
 
@@ -193,27 +202,60 @@ static func _shell(P: Plan) -> void:
 
 static func _front(P: Plan) -> void:
 	var az := -OZ - 55.0            # (the architrave's and the columns' middle)
+	var fr := Vector3(0, 0, -1)
 	P.box(Vector3(2540.0, 36.0, 110.0), Vector3(0, MTOP + 18.0, az), "dark")
 	P.dbox(Vector3(2544.0, 3.0, 112.0), Vector3(0, MTOP + 1.5, az), Z_GOLD)
 	P.dbox(Vector3(2544.0, 3.0, 112.0), Vector3(0, MTOP + 34.5, az), Z_GOLD)
-	# The band over it: cream, the wave frieze left and right of the roundel's square, red lines along it.
+	var k := -31
+	while k <= 31:   # (the beams' ends under the band, red and black)
+		P.dbox(Vector3(16.0, 22.0, 9.0), Vector3(k * 40.0, MTOP + 18.0, az - 58.0), Z_RED if k % 2 else Z_GOLD)
+		k += 1
+	# The band over it: cream, the wave frieze left and right of the gable, red lines and gold rails along it.
 	var by := MTOP + 36.0 + 70.0
 	P.box(Vector3(2580.0, 140.0, 60.0), Vector3(0, by, -OZ - 30.0), "hull")
 	var fz := -OZ - 60.5
 	for s: float in [-1.0, 1.0]:
-		P.d("panel", [Vector3(s * 690.0, by, fz), Vector3(520.0, 0, 0), Vector3(0, -34.0, 0), Z_FRIEZE, Vector3(0, 0, -1), 0.62])
-		for y: float in [by - 44.0, by + 44.0]:
-			P.dbox(Vector3(1060.0, 7.0, 2.0), Vector3(s * 690.0, y, fz - 0.6), Z_RED)
-	P.box(Vector3(320.0, 170.0, 24.0), Vector3(0, by, fz - 12.0), "hull")
-	P.dbox(Vector3(330.0, 8.0, 26.0), Vector3(0, by + 85.0, fz - 12.0), Z_GOLD)
-	P.dbox(Vector3(330.0, 8.0, 26.0), Vector3(0, by - 85.0, fz - 12.0), Z_GOLD)
-	P.d("cyl", [Vector3(0, by, fz - 24.0), Vector3(0, by, fz - 26.0), 74.0, 74.0, Z_RED, 48, true])
-	P.d("disc", [Vector3(0, by, fz - 26.2), Vector3(0, 0, -1), Vector3.UP, 66.0, Z_ROUNDEL, 64])
-	P.box(Vector3(2600.0, 12.0, 90.0), Vector3(0, by + 76.0, -OZ - 25.0), "trim")   # (the cornice)
-	# The colossal columns, in pairs either side of the mouth: on the apron, under the architrave.
+		P.d("panel", [Vector3(s * 650.0, by, fz), Vector3(370.0, 0, 0), Vector3(0, -36.0, 0), Z_FRIEZE, fr, 10.0 / 40.0])
+		for y: float in [by - 48.0, by + 48.0]:
+			P.dbox(Vector3(740.0, 8.0, 4.0), Vector3(s * 650.0, y, fz - 0.6), Z_RED)
+			P.dbox(Vector3(740.0, 3.0, 7.0), Vector3(s * 650.0, y + signf(y - by) * 8.0, fz - 0.6), Z_GOLD)
+		# (its end blocks over the columns: stone, a gold cap, horns on them)
+		P.box(Vector3(230.0, 176.0, 84.0), Vector3(s * 1110.0, by + 8.0, -OZ - 72.0), "hull")
+		P.dbox(Vector3(240.0, 8.0, 92.0), Vector3(s * 1110.0, by + 92.0, -OZ - 72.0), Z_GOLD)
+		P.dbox(Vector3(240.0, 8.0, 92.0), Vector3(s * 1110.0, by - 70.0, -OZ - 72.0), Z_GOLD)
+		P.dbox(Vector3(236.0, 12.0, 88.0), Vector3(s * 1110.0, by + 66.0, -OZ - 72.0), Z_RED)
+		P.d("panel", [Vector3(s * 1110.0, by, -OZ - 114.6), Vector3(100.0, 0, 0), Vector3(0, -36.0, 0), Z_FRIEZE, fr, 3.0 / 40.0])
+		P.horns(Vector3(s * 1110.0, by + 96.0, -OZ - 72.0), fr, 120.0)
+	DRESS.gable(P, Vector3(0, by, fz), 104.0)
+	P.box(Vector3(560.0, 236.0, 36.0), Vector3(0, by + 14.0, fz - 18.0), "ghost")
+	P.box(Vector3(2600.0, 12.0, 90.0), Vector3(0, by + 76.0, -OZ - 25.0), "hull")   # (the cornice)
+	P.dbox(Vector3(2602.0, 4.0, 92.0), Vector3(0, by + 76.0, -OZ - 25.0), Z_GOLD)
+	# The colossal columns, in pairs either side of the mouth: on the apron, under the architrave - each on a stepped
+	# plinth, gold hoops round its foot and its neck, light at its foot.
 	for s: float in [-1.0, 1.0]:
+		P.dbox(Vector3(214.0, 10.0, 104.0), Vector3(s * 1110.0, FLOOR + 5.0, az), Z_MAIN)
+		P.dbox(Vector3(217.0, 2.5, 107.0), Vector3(s * 1110.0, FLOOR + 9.0, az), Z_GOLD)
 		for x: float in [1060.0, 1160.0]:
-			P.column(Vector3(s * x, FLOOR, az), MTOP - FLOOR, true)
+			var f := Vector3(s * x, FLOOR, az)
+			var h := MTOP - FLOOR
+			P.column(f, h, true)
+			P.dbox(Vector3(90.0, 12.0, 90.0), f + Vector3(0, 16.0, 0), Z_IRON)
+			for y: Array in [[0.05, 1.2, 7.0], [0.072, 1.12, 4.0], [0.765, 1.05, 5.0], [0.788, 1.06, 5.0]]:
+				var r := h * COL_K * lerpf(COL_FOOT, 1.0, float(y[0])) * float(y[1])
+				P.d("cyl", [f + Vector3(0, h * float(y[0]), 0), f + Vector3(0, h * float(y[0]) + float(y[2]), 0), r, r, Z_GOLD, 16, true])
+		# (the piers' faces behind them: stone panels, tall windows, a banner; the jambs' ribs and light)
+		for q in 3:
+			DRESS.windows(P, Vector3(s * (1040.0 + q * 70.0), FLOOR + 230.0, -OZ - 1.0), Vector3(18.0, 0, 0), Vector3(0, -170.0, 0), fr, DRESS.TALL)
+			P.dbox(Vector3(14.0, MOUTH_H, 12.0), Vector3(s * (1006.0 + q * 70.0), FLOOR + MOUTH_H * 0.5, -OZ - 5.0), Z_MAIN)
+		P.dbox(Vector3(1.6, MOUTH_H - 30.0, 60.0), Vector3(s * (MW - 0.6), FLOOR + MOUTH_H * 0.5, -HD - WALL * 0.5), Z_RED)
+		P.dbox(Vector3(2.4, MOUTH_H, 8.0), Vector3(s * (MW - 1.0), FLOOR + MOUTH_H * 0.5, -OZ + 6.0), Z_GOLD)
+		P.dbox(Vector3(2.4, MOUTH_H, 8.0), Vector3(s * (MW - 1.0), FLOOR + MOUTH_H * 0.5, -HD - 6.0), Z_GOLD)
+		# (the apron's ends: a low bastion's block at each, a rail along its edge)
+		P.dbox(Vector3(180.0, 26.0, 40.0), Vector3(s * 1110.0, FLOOR - 13.0, -OZ - APRON - 16.0), Z_STEEL)
+	# The apron's edge: dark plate, windows along it, gold lips.
+	DRESS.windows(P, Vector3(0, FLOOR - 34.0, -OZ - APRON - 0.8), Vector3(OX, 0, 0), Vector3(0, -13.0, 0), fr, DRESS.WARM)
+	P.dbox(Vector3(OX * 2.0, 4.0, 5.0), Vector3(0, FLOOR - 9.0, -OZ - APRON - 1.5), Z_GOLD)
+	P.dbox(Vector3(OX * 2.0, 10.0, 8.0), Vector3(0, FLOOR - 55.0, -OZ - APRON - 2.0), Z_STEEL)
 	# Lamps round the mouth: along the architrave's foot, up the piers, along the apron's edge.
 	var x := -MW + 12.0
 	while x < MW:
@@ -239,133 +281,71 @@ static func _bastions(P: Plan) -> void:
 		_bastion(P, Vector3(s * 1340.0, 0, HD + 190.0), 180.0, 120.0, -400.0, ROOF + 30.0, s, 1)
 
 
-## A battered bastion at `c` (x, z): its body a truncated pyramid (foot `f`, top `t` half), its crown a stage with a
-## turret, spires and beacons at its corners, the triskelion on its outer faces, wave bands round it, windows.
+## A battered bastion at `c` (x, z): solid as its boxes (half `f` at its foot, `t` at its top, its crown's stage), its skin
+## DRESS.bastion's; its guns on the crown, masts and beacons at its corners, horns.
 static func _bastion(P: Plan, c: Vector3, f: float, t: float, y0: float, y1: float, side: float, guns: int) -> void:
-	P.frustum(c, f, t, y0, y1, "hull")
-	var slope := (f - t) / (y1 - y0)
-	var half := func(y: float) -> float: return f - (y - y0) * slope
-	# (its faces: out front (-z), outward (side x), back (+z) - each its roundel, its bands)
-	var faces := [Vector3(0, 0, -1), Vector3(side, 0, 0)]
-	if c.z > 0.0:
-		faces = [Vector3(side, 0, 0), Vector3(0, 0, 1)]
-	for n: Vector3 in faces:
-		var nn := (n + Vector3(0, slope, 0)).normalized()
-		var tan := Vector3.UP.cross(n).normalized()
-		var down := Vector3(0, -1, 0) + n * slope
-		var on := func(y: float, out: float) -> Vector3: return Vector3(c.x, y, c.z) + n * (half.call(y) + out)
-		var ym := lerpf(y0, y1, 0.52)
-		var r: float = half.call(ym) * 0.42
-		P.d("disc", [on.call(ym, 0.8), nn, Vector3.UP, r * 1.08, Z_MAIN, 48])
-		P.d("disc", [on.call(ym, 1.2), nn, Vector3.UP, r, Z_ROUNDEL, 56])
-		for yb: float in [lerpf(y0, y1, 0.2), lerpf(y0, y1, 0.86)]:
-			var hb: float = half.call(yb)
-			P.d("panel", [on.call(yb, 0.6), tan * hb * 0.98, down * 16.0, Z_FRIEZE, nn, clampf(hb / 22.0, 4.0, 18.0) / 40.0])
-			P.d("panel", [on.call(yb + 21.0, 0.7), tan * half.call(yb + 21.0) * 0.98, down * 2.5, Z_RED, nn])
-			P.d("panel", [on.call(yb - 21.0, 0.7), tan * half.call(yb - 21.0) * 0.98, down * 2.5, Z_RED, nn])
-		# (windows: lit slits low and high, teal strips at its foot)
-		P.tone(EmpireKit.LAMP_OWN)
-		for yw: float in [lerpf(y0, y1, 0.08), lerpf(y0, y1, 0.34), lerpf(y0, y1, 0.7)]:
-			var hw: float = half.call(yw)
-			var k := -2
-			while k <= 2:
-				P.d("panel", [on.call(yw, 0.9) + tan * hw * 0.32 * k, tan * hw * 0.09, down * 3.0, Z_LAMP, nn])
-				k += 1
-		P.tone(EmpireKit.LAMP_BLUE)
-		P.d("panel", [on.call(y0 + 10.0, 0.9), tan * half.call(y0 + 10.0) * 0.9, down * 2.0, Z_LAMP, nn])
-	# The crown: a stage, gold and red bands, its turret(s), spires at its corners.
+	P.box(Vector3(f + t, y1 - y0, f + t), Vector3(c.x, (y0 + y1) * 0.5, c.z), "ghost")
 	var st := t * 0.72
-	var cy := y1 + 45.0
-	P.box(Vector3(st * 2.0, 90.0, st * 2.0), Vector3(c.x, cy, c.z), "hull")
-	P.dbox(Vector3(st * 2.0 + 2.0, 6.0, st * 2.0 + 2.0), Vector3(c.x, y1 + 3.0, c.z), Z_GOLD)
-	P.dbox(Vector3(st * 2.0 + 2.0, 10.0, st * 2.0 + 2.0), Vector3(c.x, y1 + 76.0, c.z), Z_RED)
-	P.box(Vector3(t * 2.0 + 8.0, 8.0, t * 2.0 + 8.0), Vector3(c.x, y1 + 4.0, c.z), "trim")
-	P.tone(EmpireKit.LAMP_OWN)
-	for k in 4:
-		var a := TAU * k / 4.0
-		P.dbox(Vector3(st * 1.4, 4.0, 1.0), Vector3(c.x, cy + 10.0, c.z) + Vector3(sin(a), 0, cos(a)) * (st + 0.6), Z_LAMP, a)
+	P.box(Vector3(st * 2.0, 90.0, st * 2.0), Vector3(c.x, y1 + 45.0, c.z), "ghost")
+	var faces := [Vector3(0, 0, -1), Vector3(side, 0, 0), Vector3(0, 0, 1)]
+	if absf(c.x) == TOWER_X:
+		faces = [Vector3(0, 0, -1), Vector3(side, 0, 0)]
+	DRESS.bastion(P, c, f, t, y0, y1, faces)
 	if guns == 2:
 		P.guns.append([Vector3(c.x - st * 0.45, y1 + 90.0, c.z - st * 0.3), PI])
 		P.guns.append([Vector3(c.x + st * 0.45, y1 + 90.0, c.z - st * 0.3), PI])
 	else:
 		P.guns.append([Vector3(c.x, y1 + 90.0, c.z), PI if c.z < 0.0 else 0.0])
 	for k in 4:
-		var q := Vector3(c.x + (st - 8.0) * (1.0 if k & 1 else -1.0), y1 + 90.0, c.z + (st - 8.0) * (1.0 if k & 2 else -1.0))
+		var q := Vector3(c.x + (st - 14.0) * (1.0 if k & 1 else -1.0), y1 + 90.0, c.z + (st - 14.0) * (1.0 if k & 2 else -1.0))
 		var sh := 70.0 + 50.0 * float(posmod(k + int(c.x), 2))
 		P.cyl(0.6, 3.5, sh, q + Vector3(0, sh * 0.5, 0), "dark", 6)
 		P.lamp("white" if k % 2 == 0 else "red", q + Vector3(0, sh + 2.0, 0), 5.0)
-	P.horns(Vector3(c.x, y1 + 90.0, c.z + (-st + 10.0 if c.z < 0.0 else st - 10.0)), Vector3(0, 0, -1.0 if c.z < 0.0 else 1.0), st * 0.9)
+	P.horns(Vector3(c.x, y1 + 90.0, c.z + (st - 16.0 if c.z < 0.0 else -st + 16.0)), Vector3(0, 0, -1.0 if c.z < 0.0 else 1.0), st * 0.8)
 
 
 # --- Underneath: the stepped hull to its keel, small spires and lamps hanging from it -----------------------------
 
 static func _underside(P: Plan) -> void:
 	var y := FLOOR - SLAB
-	var tiers := [[OX - 30.0, OZ - 30.0, 70.0], [960.0, 1120.0, 80.0], [660.0, 780.0, 80.0]]
-	for i in tiers.size():
-		var t: Array = tiers[i]
-		P.box(Vector3(t[0] * 2.0, t[2], t[1] * 2.0), Vector3(0, y - float(t[2]) * 0.5, 0), "hull")
-		P.box(Vector3(t[0] * 2.0 + 4.0, 10.0, t[1] * 2.0 + 4.0), Vector3(0, y - float(t[2]) + 5.0, 0), "dark")
-		P.tone(EmpireKit.LAMP_BLUE)
-		for s: float in [-1.0, 1.0]:
-			P.dbox(Vector3(3.0, 3.0, t[1] * 1.8), Vector3(s * (float(t[0]) + 1.4), y - float(t[2]) * 0.5, 0), Z_LAMP)
-			P.dbox(Vector3(t[0] * 1.8, 3.0, 3.0), Vector3(0, y - float(t[2]) * 0.5, s * (float(t[1]) + 1.4)), Z_LAMP)
-		P.tone(EmpireKit.LAMP_OWN)
-		for s: float in [-1.0, 1.0]:   # (rows of windows)
-			P.dbox(Vector3(2.0, 5.0, t[1] * 1.7), Vector3(s * (float(t[0]) + 1.0), y - float(t[2]) * 0.3, 0), Z_LAMP)
+	for t: Array in [[OX - 30.0, OZ - 30.0, 70.0], [960.0, 1120.0, 80.0], [660.0, 780.0, 80.0]]:   # (solid: its steps; drawn: the faceted hull)
+		P.box(Vector3(t[0] * 2.0, t[2], t[1] * 2.0), Vector3(0, y - float(t[2]) * 0.5, 0), "ghost")
 		y -= float(t[2])
-		if i > 0:   # (small spires hanging from its corners, a lamp at each tip)
-			for k in 4:
-				var q := Vector3(float(t[0]) * (0.8 if k & 1 else -0.8), y, float(t[1]) * (0.8 if k & 2 else -0.8))
-				var sh := 120.0 + 60.0 * i
-				P.cyl(14.0, 1.0, sh, q - Vector3(0, sh * 0.5, 0), "dark", 8)
-				P.lamp("red" if k % 2 else "white", q - Vector3(0, sh + 3.0, 0), 5.0)
-	# The keel: an eight-sided cone, its spike, its beacon.
-	P.cyl(560.0, 140.0, 240.0, Vector3(0, y - 120.0, 0), "hull", 8, PI / 8.0, false)
-	P.box(Vector3(560.0, 240.0, 560.0), Vector3(0, y - 120.0, 0), "ghost")
-	P.cyl(140.0, 6.0, 320.0, Vector3(0, y - 400.0, 0), "dark", 8, PI / 8.0)
-	P.ball(12.0, Vector3(0, y - 575.0, 0), "glow")
+	DRESS.keel(P, FLOOR - SLAB, OX, OZ)
+	y = FLOOR - SLAB - 282.0
+	# The keel: an eight-sided cone in steps, windows round it, its spike, its beacon.
+	P.box(Vector3(560.0, 290.0, 560.0), Vector3(0, y - 95.0, 0), "ghost")
+	for k: Array in [[0.0, 560.0, 34.0, 540.0, "steel"], [34.0, 500.0, 120.0, 360.0, "hull"], [120.0, 340.0, 160.0, 330.0, "dark"], [160.0, 350.0, 176.0, 330.0, "paint"], [176.0, 320.0, 270.0, 150.0, "hull"]]:
+		var h := float(k[2]) - float(k[0])
+		P.cyl(k[1], k[3], h, Vector3(0, y - float(k[0]) - h * 0.5, 0), k[4], 8, PI / 8.0, false)
 	P.tone(EmpireKit.LAMP_BLUE)
-	P.d("cyl", [Vector3(0, y - 1.0, 0), Vector3(0, y - 6.0, 0), 566.0, 560.0, Z_LAMP, 32, false])
+	P.d("cyl", [Vector3(0, y - 136.0, 0), Vector3(0, y - 144.0, 0), 338.0, 336.0, Z_LAMP, 8, false, PI / 8.0])
+	P.cyl(110.0, 90.0, 40.0, Vector3(0, y - 290.0, 0), "dark", 8, PI / 8.0)
+	P.d("cyl", [Vector3(0, y - 284.0, 0), Vector3(0, y - 290.0, 0), 112.0, 111.0, Z_LAMP, 8, false, PI / 8.0])
+	P.cyl(80.0, 6.0, 280.0, Vector3(0, y - 450.0, 0), "steel", 8, PI / 8.0)
+	for k in 4:
+		var a := PI * 0.25 + PI * 0.5 * k
+		P.cyl(8.0, 1.0, 190.0, Vector3(cos(a) * 130.0, y - 355.0, sin(a) * 130.0), "dark", 6)
+		P.lamp("blue", Vector3(cos(a) * 130.0, y - 453.0, sin(a) * 130.0), 5.0)
+	P.ball(12.0, Vector3(0, y - 600.0, 0), "glow")
 
 
 # --- The outer walls: bands, the frieze, rows of windows between dark posts, teal strips along the foot -----------
 
 static func _outside(P: Plan) -> void:
-	for s: float in [-1.0, 1.0]:
-		_wall_face(P, Vector3(s * OX, 0, 0), Vector3(s, 0, 0), OZ * 2.0)
-	_wall_face(P, Vector3(0, 0, OZ), Vector3(0, 0, 1), OX * 2.0)
-	# (the piers' faces either side of the mouth, under the architrave: rows of windows)
-	P.tone(EmpireKit.LAMP_OWN)
-	for s: float in [-1.0, 1.0]:
-		for y: float in [FLOOR + 60.0, FLOOR + 150.0, FLOOR + 240.0, FLOOR + 330.0]:
-			P.dbox(Vector3(150.0, 4.0, 2.0), Vector3(s * 1110.0, y, -OZ - 1.0), Z_LAMP)
-	# The back wall's great roundel.
-	P.d("cyl", [Vector3(0, 60.0, OZ + 0.2), Vector3(0, 60.0, OZ + 3.0), 150.0, 150.0, Z_RED, 48, true])
-	P.d("disc", [Vector3(0, 60.0, OZ + 3.2), Vector3(0, 0, 1), Vector3.UP, 136.0, Z_ROUNDEL, 64])
-
-
-## An outer wall's face (its middle at `c`, facing `n`, `len` long).
-static func _wall_face(P: Plan, c: Vector3, n: Vector3, length: float) -> void:
-	var t := Vector3.UP.cross(n).normalized()
-	var at := func(y: float, out: float) -> Vector3: return Vector3(c.x, y, c.z) + n * out
-	var yaw := atan2(n.x, n.z)
-	P.tone(EmpireKit.LAMP_OWN)
-	for y: float in [FLOOR + 40.0, FLOOR + 120.0, FLOOR + 200.0, FLOOR + 280.0, FLOOR + 360.0]:
-		P.dbox(Vector3(length * 0.96, 5.0, 1.6), at.call(y, 0.6), Z_LAMP, yaw)
-	P.dbox(Vector3(length, 18.0, 2.4), at.call(TOP - 30.0, 1.0), Z_RED, yaw)
-	P.dbox(Vector3(length, 4.0, 2.8), at.call(TOP - 18.0, 1.2), Z_GOLD, yaw)
-	P.dbox(Vector3(length, 4.0, 2.8), at.call(TOP - 42.0, 1.2), Z_GOLD, yaw)
-	var segs := int(length / 400.0)
-	for k in segs:   # (the wave frieze, under the red band)
-		var m: Vector3 = at.call(TOP - 75.0, 1.0) + t * (-length * 0.5 + (k + 0.5) * length / segs)
-		P.d("panel", [m, t * length / segs * 0.48, Vector3(0, -22.0, 0), Z_FRIEZE, n, 0.4])
-	var x := -length * 0.5 + 60.0
-	while x < length * 0.5 - 40.0:   # (dark posts - the timber frame's - between the windows, full height)
-		P.dbox(Vector3(10.0, TOP - FLOOR - 100.0, 3.0), at.call((FLOOR + TOP - 100.0) * 0.5, 1.5) + t * x, Z_IRON, yaw)
-		x += 120.0
-	P.tone(EmpireKit.LAMP_BLUE)
-	P.dbox(Vector3(length, 3.0, 1.6), at.call(FLOOR - 20.0, 0.8), Z_LAMP, yaw)
+	for s: float in [-1.0, 1.0]:   # (the bastions' places along each wall left out: `u` runs along UP x n)
+		var skip: Array = []
+		for z: Array in [[-OZ, 240.0], [-420.0, 125.0], [480.0, 125.0], [HD + 190.0, 170.0]]:
+			var u := -s * float(z[0])
+			skip.append(Vector2(u - float(z[1]), u + float(z[1])))
+		DRESS.flank(P, Vector3(s * OX, 0, 0), Vector3(s, 0, 0), OZ * 2.0, FLOOR, TOP, skip)
+	DRESS.flank(P, Vector3(0, 0, OZ), Vector3(0, 0, 1), OX * 2.0, FLOOR, TOP, [Vector2(-OX - 9.0, -1160.0), Vector2(1160.0, OX + 9.0), Vector2(-190.0, 190.0)])
+	# The back wall's great roundel, on a stone panel of its own.
+	P.box(Vector3(400.0, 420.0, 26.0), Vector3(0, 60.0, OZ + 13.0), "hull")
+	P.dbox(Vector3(410.0, 8.0, 30.0), Vector3(0, 270.0, OZ + 14.0), Z_GOLD)
+	P.dbox(Vector3(410.0, 8.0, 30.0), Vector3(0, -150.0, OZ + 14.0), Z_GOLD)
+	P.d("cyl", [Vector3(0, 60.0, OZ + 26.0), Vector3(0, 60.0, OZ + 31.0), 152.0, 149.0, Z_GOLD, 48, true])
+	P.d("disc", [Vector3(0, 60.0, OZ + 31.6), Vector3(0, 0, 1), Vector3.UP, 138.0, Z_ROUNDEL, 64])
 
 
 # --- The hall: its ceiling's lamps and coffers, the back wall's portal and roundel, the walls over the galleries --
@@ -374,12 +354,7 @@ static func _hall(P: Plan) -> void:
 	P.tone(EmpireKit.LAMP_OWN)
 	for x: float in [-HW + 260.0, -330.0, 330.0, HW - 260.0]:   # (a line of light over each line of pads)
 		P.dbox(Vector3(16.0, 2.0, HALL_D - 200.0), Vector3(x, TOP - 3.0, 100.0), Z_LAMP)
-	var z := -HD + 150.0
-	while z < HD:   # (coffers' beams across)
-		P.dbox(Vector3(HALL_W, 14.0, 18.0), Vector3(0, TOP - 7.0, z), Z_IRON)
-		z += 180.0
-	for x: float in [-HW + 400.0, 0.0, HW - 400.0]:
-		P.dbox(Vector3(18.0, 14.0, HALL_D), Vector3(x, TOP - 8.0, 0), Z_IRON)
+	DRESS.hall(P, HW, HD, FLOOR, TOP)
 	# The back wall: a portal - the throne hall's front - its columns, the great roundel over it.
 	var bz := HD - 30.0
 	P.box(Vector3(440.0, 180.0, 60.0), Vector3(0, FLOOR + 90.0, bz), "hull")
@@ -393,20 +368,11 @@ static func _hall(P: Plan) -> void:
 	P.horns(Vector3(0, FLOOR + 194.0, bz - 40.0), Vector3(0, 0, -1), 110.0)
 	P.d("cyl", [Vector3(0, FLOOR + 380.0, HD - 0.2), Vector3(0, FLOOR + 380.0, HD - 2.0), 150.0, 150.0, Z_RED, 48, true])
 	P.d("disc", [Vector3(0, FLOOR + 380.0, HD - 2.2), Vector3(0, 0, -1), Vector3.UP, 136.0, Z_ROUNDEL, 64])
-	# The side walls over the galleries and the front wall's inside: windows in rows, a red band, the frieze.
-	for s: float in [-1.0, 1.0]:
-		var n := Vector3(-s, 0, 0)
-		var yaw := atan2(n.x, n.z)
-		for y: float in [FLOOR + 190.0, FLOOR + 270.0, FLOOR + 350.0, FLOOR + 430.0]:
-			P.dbox(Vector3(HALL_D - 40.0, 6.0, 1.0), Vector3(s * (HW - 0.5), y, 0), Z_LAMP, yaw)
-		P.dbox(Vector3(HALL_D, 16.0, 1.4), Vector3(s * (HW - 0.7), TOP - 60.0, 0), Z_RED, yaw)
-		for k in 7:
-			P.d("panel", [Vector3(s * (HW - 1.0), TOP - 100.0, -HD + (k + 0.5) * HALL_D / 7.0), Vector3(0, 0, HALL_D / 7.0 * 0.48), Vector3(0, -18.0, 0), Z_FRIEZE, n, 0.4])
 	# Its lights: warm, high over the lines.
 	for x: float in [-650.0, 650.0]:
 		for zz: float in [-700.0, 150.0, 950.0]:
-			P.lights.append([Vector3(x, FLOOR + 320.0, zz), 1300.0, 2.2])
-	P.lights.append([Vector3(0, FLOOR + 260.0, -HD + 200.0), 900.0, 1.6])
+			P.lights.append([Vector3(x, FLOOR + 320.0, zz), 1300.0, 3.4])
+	P.lights.append([Vector3(0, FLOOR + 260.0, -HD + 200.0), 900.0, 2.6])
 
 
 # --- The lines of pads: their platforms (ports), bays, galleries; the spine down the middle -----------------------
@@ -707,90 +673,91 @@ static func _roof(P: Plan) -> void:
 		P.box(Vector3(16.0, 6.0, 16.0), at + Vector3(0, 3.0, 0), "hull")
 		P.dbox(Vector3(16.4, 1.2, 16.4), at + Vector3(0, 4.6, 0), Z_RED)
 		P.guns.append([at + Vector3(0, 6.0, 0), float(e[1])])
-	# The first terrace (a podium over the roof), its front a portico of red columns; gardens along its sides.
-	var t1 := ROOF + 50.0
-	P.box(Vector3(2100.0, 50.0, 2250.0), Vector3(0, ROOF + 25.0, 75.0), "hull")
-	P.box(Vector3(2110.0, 6.0, 2260.0), Vector3(0, t1 + 3.0, 75.0), "trim")
-	P.tone(EmpireKit.LAMP_OWN)
-	P.dbox(Vector3(2080.0, 4.0, 1.0), Vector3(0, ROOF + 25.0, -1050.6), Z_LAMP)
-	for k in 43:
-		P.column(Vector3(-1050.0 + k * 50.0, ROOF, -1080.0), 50.0)
-	P.box(Vector3(2110.0, 7.0, 45.0), Vector3(0, ROOF + 54.0, -1072.0), "paint")
-	P.box(Vector3(2110.0, 50.0, 4.0), Vector3(0, ROOF + 25.0, -1080.0), "ghost")
+	# The roof's edge: gardens behind the parapets, low houses along the front.
 	for s: float in [-1.0, 1.0]:
-		P.dbox(Vector3(60.0, 2.0, 2100.0), Vector3(s * 1010.0, t1 + 7.0, 75.0), Z_LEAVES)
-		var z := -980.0
-		while z < 1200.0:
-			P.d("cyl", [Vector3(s * 1010.0, t1 + 6.0, z), Vector3(s * 1010.0, t1 + 58.0, z), 7.0, 0.5, Z_LEAVES, 7, true])
-			z += 70.0
-	# The palace on it: its great hall (B0), the throne hall over that (B1) with its dome, the great horns, the spire.
-	_building(P, Vector3(0, t1, 150.0), 450.0, 550.0, 110.0, -1, true, false, false)
-	var b1 := t1 + 110.0
-	_building(P, Vector3(0, b1, 250.0), 280.0, 350.0, 90.0, -1, true, false, false)
-	var b2 := b1 + 90.0
-	P.horns(Vector3(0, b2, -60.0), Vector3(0, 0, -1), 200.0)
-	_dome(P, Vector3(0, b2, 330.0), 150.0, "hull")
-	# (the spire: drums stacked on its column, the old station's, its beacon high over the palace)
-	var sz := 500.0
+		DRESS.garden(P, Vector3(s * (OX - 62.0), ROOF, -1000.0), Vector3(s * (OX - 62.0), ROOF, 1180.0), 44.0, 46.0, 62.0)
+		DRESS.garden(P, Vector3(s * 330.0, ROOF, -OZ + 110.0), Vector3(s * 1120.0, ROOF, -OZ + 110.0), 40.0, 44.0, 58.0)
+	# The first terrace (a podium over the roof), a portico of red columns along its front, colonnades down its sides,
+	# the grand stair up to it.
+	var t1 := ROOF + 50.0
+	var back := Vector3(0, 0, 1)
+	var front := Vector3(0, 0, -1)
+	DRESS.terrace(P, Vector3(0, ROOF, 75.0), 1050.0, 1125.0, 50.0, [Vector3(1, 0, 0), Vector3(-1, 0, 0), back], 44.0)
+	DRESS.windows(P, Vector3(0, ROOF + 24.0, -1050.8), Vector3(1040.0, 0, 0), Vector3(0, -22.0, 0), front, DRESS.WARM)
+	for k in 43:
+		if absi(k - 21) > 2:
+			P.column(Vector3(-1050.0 + k * 50.0, ROOF, -1080.0), 50.0)
+	P.box(Vector3(2110.0, 7.0, 45.0), Vector3(0, ROOF + 54.0, -1072.0), "paint")
+	P.dbox(Vector3(2116.0, 3.0, 50.0), Vector3(0, ROOF + 59.0, -1072.0), Z_GOLD)
+	P.box(Vector3(2110.0, 50.0, 4.0), Vector3(0, ROOF + 25.0, -1080.0), "ghost")
+	DRESS.stair(P, Vector3(0, ROOF, -1092.0), front, 170.0, 60.0)
+	# The palace on it, in tiers: each a terrace with its colonnades and its garden's edge; the throne hall and its dome on
+	# the last, horns before it, the great spire behind, four lesser ones at its corners.
+	var y := t1
+	var tiers := [[470.0, 620.0, 95.0, 120.0], [370.0, 480.0, 80.0, 170.0], [270.0, 340.0, 72.0, 230.0]]
+	var all := [front, back, Vector3(1, 0, 0), Vector3(-1, 0, 0)]
+	for ti in tiers.size():
+		var q: Array = tiers[ti]
+		var c := Vector3(0, y, q[3])
+		DRESS.terrace(P, c, q[0], q[1], q[2], all, float(q[2]) * 0.55)
+		DRESS.stair(P, c + front * (float(q[1]) + 20.0), front, 130.0 - ti * 20.0, float(q[2]) * 1.06)
+		var yt := y + float(q[2]) * 1.06
+		for s: float in [-1.0, 1.0]:
+			DRESS.garden(P, Vector3(s * (float(q[0]) - 18.0), yt, float(q[3]) - float(q[1]) + 30.0), Vector3(s * (float(q[0]) - 18.0), yt, float(q[3]) + float(q[1]) - 30.0), 20.0, 40.0, 44.0)
+			for e: float in [-1.0, 1.0]:   # (a pavilion at each corner)
+				var pv := Vector3(s * (float(q[0]) - 50.0), yt, float(q[3]) + e * (float(q[1]) - 40.0))
+				P.dbox(Vector3(70.0, 44.0, 56.0), pv + Vector3(0, 22.0, 0), Z_MAIN)
+				P.dbox(Vector3(76.0, 5.0, 62.0), pv + Vector3(0, 38.0, 0), Z_RED)
+				P.dbox(Vector3(80.0, 4.0, 66.0), pv + Vector3(0, 44.0, 0), Z_GOLD)
+				DRESS.windows(P, pv + Vector3(0, 18.0, e * 28.6), Vector3(28.0, 0, 0), Vector3(0, -13.0, 0), Vector3(0, 0, e), DRESS.TALL)
+				P.horns(pv + Vector3(0, 46.0, e * 20.0), Vector3(0, 0, e), 44.0)
+		y = yt
+	var b2 := y
+	P.box(Vector3(330.0, 74.0, 330.0), Vector3(0, b2 + 37.0, 230.0), "hull")
+	DRESS.colonnade(P, Vector3(-150.0, b2, 44.0), Vector3(150.0, b2, 44.0), 62.0, 37.5, front, 20.0)
+	for s: float in [-1.0, 1.0]:
+		DRESS.windows(P, Vector3(s * 165.8, b2 + 36.0, 230.0), Vector3(0, 0, 150.0), Vector3(0, -24.0, 0), Vector3(s, 0, 0), DRESS.TALL)
+	P.dbox(Vector3(344.0, 6.0, 344.0), Vector3(0, b2 + 72.0, 230.0), Z_GOLD)
+	P.dbox(Vector3(338.0, 10.0, 338.0), Vector3(0, b2 + 64.0, 230.0), Z_RED)
+	P.horns(Vector3(0, b2 + 80.0, 62.0), front, 150.0)
+	P.dbox(Vector3(190.0, 8.0, 30.0), Vector3(0, b2 + 77.0, 62.0), Z_MAIN)
+	_dome(P, Vector3(0, b2 + 74.0, 245.0), 135.0, "hull")
+	for s: float in [-1.0, 1.0]:
+		DRESS.spire(P, Vector3(s * 215.0, b2, -20.0), 260.0)
+		DRESS.spire(P, Vector3(s * 330.0, t1 + 100.0, 640.0), 330.0)
+	# (the great spire: drums stacked on its column, the old station's, its beacon high over the palace)
+	var sz := 490.0
 	for t: Array in [[b2, 90.0, 70.0, "hull"], [b2 + 70.0, 110.0, 24.0, "paint"], [b2 + 94.0, 60.0, 120.0, "hull"], [b2 + 214.0, 80.0, 20.0, "paint"],
 			[b2 + 234.0, 34.0, 140.0, "hull"]]:
-		P.cyl(float(t[1]), float(t[1]), float(t[2]), Vector3(0, float(t[0]) + float(t[2]) * 0.5, sz), str(t[3]), 24)
+		P.cyl(float(t[1]), float(t[1]), float(t[2]), Vector3(0, float(t[0]) + float(t[2]) * 0.5, sz), str(t[3]), 20)
+		P.d("cyl", [Vector3(0, float(t[0]) + float(t[2]) - 4.0, sz), Vector3(0, float(t[0]) + float(t[2]), sz), float(t[1]) + 3.0, float(t[1]) + 3.0, Z_GOLD, 20, true])
 		P.tone(EmpireKit.LAMP_OWN)
-		P.d("cyl", [Vector3(0, float(t[0]) + float(t[2]) * 0.3, sz), Vector3(0, float(t[0]) + float(t[2]) * 0.3 + 3.0, sz), float(t[1]) + 0.8, float(t[1]) + 0.8, Z_LAMP, 24, false])
+		P.d("cyl", [Vector3(0, float(t[0]) + float(t[2]) * 0.3, sz), Vector3(0, float(t[0]) + float(t[2]) * 0.3 + 3.0, sz), float(t[1]) + 0.8, float(t[1]) + 0.8, Z_LAMP, 20, false])
+	for k in 8:   # (fins up its drum)
+		var a := TAU * k / 8.0
+		P.dbox(Vector3(8.0, 118.0, 26.0), Vector3(sin(a) * 66.0, b2 + 154.0, sz + cos(a) * 66.0), Z_RED if k % 2 else Z_MAIN, a)
 	P.cyl(10.0, 34.0, 260.0, Vector3(0, b2 + 374.0 + 130.0, sz), "hull", 12)
 	P.cyl(1.0, 10.0, 200.0, Vector3(0, b2 + 634.0 + 100.0, sz), "dark", 8)
 	P.ball(9.0, Vector3(0, b2 + 845.0, sz), "glow")
-	# The buildings round it: on the terrace's two wings, in rows - each its own height, portico, horns; some a dome,
-	# some a spire, some a roof garden and its cypresses.
+	# The houses round it: on the terrace's two wings, in rows stepping up towards the palace, streets with trees between.
 	for s: float in [-1.0, 1.0]:
-		for row in 8:
-			var z := -880.0 + row * 265.0
+		for row in 9:
+			var z := -935.0 + row * 236.0
 			for col in 2:
-				var w := P.rng.randf_range(60.0, 110.0)
-				var dpt := P.rng.randf_range(70.0, 110.0)
-				var h := P.rng.randf_range(35.0, 95.0)
-				var cx := s * (600.0 + col * 240.0 + P.rng.randf_range(-15.0, 15.0))
-				var kind := P.rng.randi() % 3
-				_building(P, Vector3(cx, t1, z), w, dpt, h, -1 if row % 3 != 2 else (1 if s > 0 else 2), kind == 0, kind == 1, kind == 2)
+				var w := P.rng.randf_range(66.0, 92.0)
+				var dpt := P.rng.randf_range(62.0, 84.0)
+				var h := P.rng.randf_range(62.0, 84.0) + (46.0 if col == 0 else 0.0) + (18.0 if row % 3 == 1 else 0.0)
+				var cx := s * (612.0 + col * 226.0 + P.rng.randf_range(-8.0, 8.0))
+				var n := front if row % 3 != 2 else Vector3(s, 0, 0)
+				DRESS.house(P, Vector3(cx, t1 + 3.0, z), w, dpt, h, n, P.rng.randi() % 3)
+		for col in 5:   # (a street of low houses on the roof's front, over the mouth)
+			DRESS.house(P, Vector3(s * (395.0 + col * 165.0), ROOF, -OZ + 205.0), 62.0, 40.0, 58.0 + 12.0 * (col % 2), front, 1 if col == 4 else 2)
+		for q: Array in [[262.0, -880.0, 84.0], [262.0, -680.0, 112.0], [425.0, -960.0, 70.0]]:   # (either side of the forecourt)
+			DRESS.house(P, Vector3(s * float(q[0]), t1 + 3.0, q[1]), 74.0, 66.0, q[2], front, 0 if q[2] > 100.0 else 2)
+		DRESS.garden(P, Vector3(s * 1005.0, t1 + 3.0, -1000.0), Vector3(s * 1005.0, t1 + 3.0, 1150.0), 44.0, 48.0, 66.0)
+		DRESS.garden(P, Vector3(s * 110.0, t1 + 3.0, -1010.0), Vector3(s * 110.0, t1 + 3.0, -590.0), 34.0, 52.0, 46.0)
+		DRESS.garden(P, Vector3(s * 725.0, t1 + 3.0, -1000.0), Vector3(s * 725.0, t1 + 3.0, 1150.0), 12.0, 34.0, 118.0)
 	P.reach = Vector2(TOWER_X + TOWER_FOOT, OZ + APRON).length() + 120.0
-
-
-## A palace building: its block (half `w` across, half `dp` deep, `h` tall, standing on `foot`), a portico of red
-## columns on its front (`face`: -1 -z, 1 +x, 2 -x), a red architrave, the frieze, windows lit; horns on its
-## parapet; `dome`, `spire` or `garden` on its roof.
-static func _building(P: Plan, foot: Vector3, w: float, dp: float, h: float, face: int, dome: bool, spire: bool, garden: bool) -> void:
-	P.box(Vector3(w * 2.0, h, dp * 2.0), foot + Vector3(0, h * 0.5, 0), "hull")
-	P.box(Vector3(w * 2.0 + 6.0, 5.0, dp * 2.0 + 6.0), foot + Vector3(0, h + 2.5, 0), "trim")
-	var n := Vector3(0, 0, -1) if face == -1 else (Vector3(1, 0, 0) if face == 1 else Vector3(-1, 0, 0))
-	var t := Vector3.UP.cross(n).normalized()
-	var span := w if face == -1 else dp
-	var deep := dp if face == -1 else w
-	var front := foot + n * deep
-	var ch := minf(h * 0.7, 60.0)
-	var k := maxi(2, int(span * 2.0 / maxf(ch * 0.55, 12.0)))
-	for j in k + 1:   # (the portico)
-		P.column(front + n * (ch * 0.22) + t * (-span + span * 2.0 * j / k) * 0.94, ch)
-	var yaw := atan2(n.x, n.z)
-	P.box(Vector3(span * 2.0, 5.0, ch * 0.3), front + n * (ch * 0.15) + Vector3(0, ch + 2.5, 0), "paint", yaw)
-	P.box(Vector3(span * 2.0, ch, 3.0), front + n * (ch * 0.22) + Vector3(0, ch * 0.5, 0), "ghost", yaw)
-	P.tone(EmpireKit.LAMP_OWN)
-	for yy: float in [ch * 0.25, ch * 0.62] + ([h * 0.85] if h > ch + 12.0 else []):
-		P.dbox(Vector3(span * 1.7, 3.0, 0.8), front + n * 0.3 + Vector3(0, yy, 0), Z_LAMP, yaw)
-	if h > ch + 16.0:
-		P.d("panel", [front + n * 0.6 + Vector3(0, ch + 9.0, 0), t * span * 0.95, Vector3(0, -4.0, 0), Z_FRIEZE, n, clampf(span / 20.0, 2.0, 30.0) / 40.0])
-	var top := foot + Vector3(0, h + 5.0, 0)
-	P.horns(top + n * (deep - 4.0) + t * span * 0.7, n, minf(span * 0.3, 28.0))
-	P.horns(top + n * (deep - 4.0) - t * span * 0.7, n, minf(span * 0.3, 28.0))
-	if dome:
-		_dome(P, top + Vector3(0, 0, 0), minf(w, dp) * 0.6, "hull")
-	elif spire:
-		P.cyl(1.0, 6.0, h * 1.6, top + Vector3(0, h * 0.8, 0), "trim", 8)
-		P.lamp("own", top + Vector3(0, h * 1.6 + 2.0, 0), 3.0)
-	elif garden:
-		P.dbox(Vector3(w * 1.7, 1.2, dp * 1.7), top + Vector3(0, 0.6, 0), Z_LEAVES)
-		for q in 3:
-			var at := top + t * (q - 1) * span * 0.5
-			P.d("cyl", [at, at + Vector3(0, minf(h, 40.0), 0), 5.0, 0.4, Z_LEAVES, 7, true])
 
 
 ## A dome: drums stepping in round a quarter turn (r at its foot), a gold finial, a lamp.

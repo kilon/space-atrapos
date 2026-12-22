@@ -107,3 +107,28 @@ func test_no_model_files_and_the_signature() -> void:
 	check(sig.length() == 27 and sig.substr(0, 16).is_valid_hex_number() and sig.substr(16, 3) == "-ec" and sig.substr(19).is_valid_hex_number(), "the signature: 16 hex + the cages' -ec<8 hex> (%s)" % sig)
 	check(not Characters.stale(), "the code unchanged: nothing stale")
 	check(Stage3D.characters().size() == Characters.ids().size(), "Stage3D lists them all")
+
+
+## The automaton's gaits: the foot that bears goes back under it at the clip's own pace (aut_moves.gd PACE), so it stays
+## where it was put; never under the ground.
+func test_the_automatons_feet_dont_slide() -> void:
+	const A := "res://scripts/world/models/android/"
+	var r = load(A + "rig.gd").for_skin(load(A + "skins/automaton.gd").new())
+	var cs: Dictionary = load(A + "moves.gd").new(r).clips("automaton")
+	var k: Dictionary = (load(A + "aut_moves.gd") as GDScript).get_script_constant_map()
+	var up: float = load(A + "bones.gd").ANKLE_Z
+	for q in [["walk", "WALK"], ["jog", "JOG"], ["run", "RUN"], ["crouch_walk", "SNEAK"]]:
+		var ps: Array = cs[q[0]]["poses"]
+		var st := int(floorf(float(k[q[1]]["st"]) * ps.size()))
+		var slid := 0.0
+		var low := 9.0
+		var was := Vector3.ZERO
+		for i in ps.size():
+			var f: Transform3D = r.solve(ps[i], false)["foot.L"]
+			var ball: Vector3 = f * Vector3(0, float(k["BALL"]), -up)
+			low = minf(low, minf(ball.z, (f * Vector3(0, float(k["HEEL"]), -up)).z))
+			if i > 0 and i <= st and i > ceili(ps.size() * float(k[q[1]]["st"]) * 0.16) + 1:
+				slid = maxf(slid, absf((ball.y - was.y) * 30.0 - float(k["PACE"][q[0]])))
+			was = ball
+		check(slid < float(k["PACE"][q[0]]) * 0.12, "%s: its foot planted (%.2f m/s off at worst)" % [q[0], slid])
+		check(low > -0.02, "%s: not under the ground (%.3f m)" % [q[0], low])

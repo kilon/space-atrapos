@@ -978,11 +978,15 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 		[z0 + L * 0.54, r * 1.04 * cb, zone], [z0 + L * 0.74, r * 1.0, zone], [z0 + L * 0.74, r * 1.08, EmpireKit.STEEL], [z0 + L * 0.8, r * 1.08, EmpireKit.STEEL],
 		[z0 + L * 0.82, r * 1.0, EmpireKit.IRON], [z1 - L * 0.02, r * 0.9 * nf, EmpireKit.IRON], [z1, r * 0.86 * nf, EmpireKit.IRON], [z1, r * 0.76 * nf, EmpireKit.IRON],
 		[z1 - L * 0.14, r * 0.52, EmpireKit.IRON], [z1 - L * 0.15, r * 0.46, EmpireKit.LAMP], [z1 - L * 0.17, r * 0.4, EmpireKit.IRON], [z1 - L * 0.2, 0.0, EmpireKit.IRON]]
+	var cased := bool(opts.get("cased", false))   # (in a casing - ship_dress.gd: what it hides not made)
+	if cased:
+		prof = [[z0 + L * 0.7, 0.0, EmpireKit.IRON], [z0 + L * 0.7, r * 1.0, EmpireKit.IRON]] + prof.slice(12)
 	lathe(m, x, y, prof, int(d.p("engine_sides", 20)), EmpireKit.LAMP_BLUE)
 	# (the throat: a lit ring round the dark of it - its fire is the game's glow there, by its thrust)
 	var th := float(d.p("throat_size"))
 	var tp: Array = [[z0 - L * 0.07, 0.0, EmpireKit.STEEL], [z0 + L * 0.04, r * 0.2 * th, EmpireKit.STEEL], [z0 + L * 0.16, r * 0.36 * th, hoop], [z0 + L * 0.16, 0.0, hoop]]
-	lathe(m, x, y, tp, 12)
+	if not cased:
+		lathe(m, x, y, tp, 12)
 	# (the nozzle's petals: plates round its rim; the radiator's fins along the cowl)
 	var petals := int(d.p("nozzle_petals", 10))
 	for i in petals:
@@ -992,7 +996,7 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 		var f := Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z1 - L * 0.08) + dir * r * 0.98 * nf)
 		var pb := [Vector3(r * 0.5, r * 0.06, L * 0.2 * float(d.p("petal_length"))), f * Transform3D(Basis(Vector3.RIGHT, float(d.p("petal_angle", 0.12))), Vector3.ZERO)]
 		m.box(pb[0], pb[1], EmpireKit.STEEL if i % 2 == 0 else EmpireKit.IRON)
-	var fins := int(opts.get("fins", 6)) + int(d.p("extra_fins", 0))
+	var fins := (0 if cased else int(opts.get("fins", 6))) + int(d.p("extra_fins", 0))
 	for i in fins:
 		var a := TAU * (i + 0.5) / fins + 0.3
 		var dir := Vector3(cos(a), sin(a), 0)
@@ -2246,6 +2250,8 @@ static func rim(d: Design, h: Hull, kind: String, k: float, t: float, zone: int,
 		for sk: Array in skip:
 			if z > float(sk[0]) and z < float(sk[1]):
 				off = true
+			else:   # (drawn in to a point either side of it, not cut square)
+				out *= smoothstep(0.0, 0.14 * d.S, minf(absf(z - float(sk[0])), absf(z - float(sk[1]))))
 		if off:
 			if not (runs.back() as Array).is_empty():
 				runs.append([])

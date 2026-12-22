@@ -876,8 +876,11 @@ static func _normals(o: Dictionary, fc: PackedInt32Array, nf: int, n: int, du: P
 	for f in nf:
 		var fnrm := _face_normal(o, fc, f)
 		for g in V:
-			var c := du[f * V + g].cross(dv[f * V + g])
-			nrm[f * V + g] = c.normalized() if c.length_squared() > 1e-24 else fnrm
+			var a := du[f * V + g]
+			var b := dv[f * V + g]
+			var c := a.cross(b)
+			# (a straight corner - an edge split in its middle - has no direction of its own, only rounding noise: the face's)
+			nrm[f * V + g] = c.normalized() if c.length_squared() > maxf(1e-24, 4e-4 * a.length_squared() * b.length_squared()) else fnrm
 	var par := PackedInt32Array()
 	par.resize(nf * V)
 	for i in par.size():

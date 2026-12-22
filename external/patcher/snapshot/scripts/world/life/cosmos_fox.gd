@@ -331,7 +331,7 @@ static func mesh() -> ArrayMesh:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body, [], {}, FORMAT)
 		LodKit.later(m, [body], FORMAT)   # (its levels of detail - LodKit)
 		m.custom_aabb = AABB(Vector3(-1.2, -0.3, -1.8), Vector3(2.4, 3.2, 3.8))   # (leaping, sitting, its tail streaming)
-		made = {"legs": _built.legs, "ears": _built.ears, "eyes": _built.eyes, "whiskers": _built.whiskers, "tail_rings": _built.tail_rings, "build_ms": _built.ms}
+		made = {"legs": _built.legs, "ears": _built.ears, "eyes": _built.eyes, "whiskers": _built.whiskers, "tail_rings": _built.tail_rings, "petals": 7, "build_ms": _built.ms}
 		_built = null
 		_mesh = m
 	return _mesh
@@ -416,6 +416,7 @@ class FoxPart extends CosmosDragonfly.Part:
 
 
 class Builder:
+	const PETAL := 0.3       # (... of its tail's petals: glassy)
 	const EAR := 0.75        # (COLOR.a of an ear: thin - light through it)
 	var body := FoxPart.new()
 	var legs := 0
@@ -436,6 +437,7 @@ class Builder:
 		_neck_head()
 		_legs()
 		_tail()
+		_plumes()
 		# (as ECurve cages: one smooth object a loft, weights per point)
 		preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosFox.BONES), "melt": true, "mat": "creature.fox", "name": "fox"})
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
@@ -794,16 +796,16 @@ class Builder:
 		for side in [-1.0, 1.0]:
 			var bone := EAR_L if side < 0 else EAR_R
 			var b0 := Vector3(side * 0.07 * gap, 1.08 + set_y, -0.78) + hoff
-			var tip := Vector3(side * 0.115, 1.25, -0.765) + hoff
+			var tip := Vector3(side * 0.15, 1.37, -0.73) + hoff   # (tall, as its picture's)
 			if gap != 1.0 or set_y != 0.0 or hgt != 1.0 or spread != 1.0 or lean != 0.0:
-				var d := Vector3(side * 0.045 * spread, 0.17 * hgt, 0.015 + lean)
+				var d := Vector3(side * 0.08 * spread, 0.29 * hgt, 0.05 + lean)
 				tip = b0 + d
 			_part("ears#" + ("L" if side < 0.0 else "R"), "head", b0, tip - b0, Vector3.BACK)
 			var pts := [b0, b0.lerp(tip, 0.35), b0.lerp(tip, 0.7), tip]
 			if cup != 0.0:
 				pts[1] = (pts[1] as Vector3) + Vector3(0, 0, cup * 0.7)
 				pts[2] = (pts[2] as Vector3) + Vector3(0, 0, cup)
-			var rad := [Vector2(0.068, 0.018), Vector2(0.055, 0.015), Vector2(0.032, 0.01), Vector2(0.002, 0.002)]
+			var rad := [Vector2(0.05, 0.02), Vector2(0.064, 0.016), Vector2(0.044, 0.01), Vector2(0.002, 0.002)]
 			if kw != 1.0 or kt != 1.0:
 				rad = rad.map(func(r): return Vector2(r.x * kw, r.y * kt))
 			var ks := [pf("ear_base"), 1.0, pf("ear_point"), pf("ear_round")]
@@ -820,6 +822,46 @@ class Builder:
 			var ey0 := b0.y
 			_melt(efrom, skull_c, skull_r, func(q: Vector3) -> float: return (1.0 - smoothstep(ey0, ey0 + 0.05, q.y)) * 0.6)   # (its root in the head's fur)
 			ears += 1
+
+	## (After its picture - external/images/forest_creatures.png) A fan of long petals from the root of its brush, glassy, a
+	## pale vein down each (COLOR a PETAL, r how far along it, g its tint: the shader's), the cheeks' fur swept back in
+	## points, a pointed bib on its chest.
+	func _plumes() -> void:
+		var root: Vector3 = (BONES[TAIL0][2] as Vector3) + Vector3(0, 0.02 + pf("tail_set", 0.0), -0.02)
+		for i in 7:
+			var t := i / 6.0
+			var a := lerpf(1.5, -0.42, t)                          # (its rise: the first upright, the last drooping)
+			var out := (0.34 if i % 2 else -0.34) * (0.6 + 0.4 * sin(PI * t))   # (to either side in turn)
+			var ln := (0.62 + 0.3 * sin(PI * (0.15 + 0.75 * t))) * pf("tail_length")
+			var d := Vector3(sin(out), sin(a) * cos(out), cos(a) * cos(out)).normalized()
+			var bow := Vector3(0, -0.2, 0.16) if a > 0.4 else Vector3(0, -0.22, 0.0)   # (curling over at its tip)
+			var pts := []
+			var rad := []
+			var sk := []
+			for j in 9:
+				var f := j / 8.0
+				pts.append(root + d * (ln * f) + bow * (f * f * f) - Vector3(0, -0.06 * sin(PI * f), 0))
+				var w := (0.016 + 0.105 * pow(sin(PI * pow(f, 0.85)), 0.9)) * pf("tail_bush")
+				rad.append(Vector2(0.012 * (1.0 - f) + 0.004, w) if j < 8 else Vector2.ZERO)
+				sk.append(Vector3(TAIL0, TAIL1, smoothstep(0.1, 0.6, f)) if f < 0.6 else Vector3(TAIL1, TAIL2, smoothstep(0.6, 1.4, f)))
+			loft(pts, rad, sk, func(_i: int, _dir: Vector3, _q: Vector3, f: float) -> Color: return Color(f, t, 0.0, PETAL), 8)
+		for sd: float in [-1.0, 1.0]:
+			for i in 4:
+				var at := Vector3(sd * (0.075 + 0.008 * i), 1.05 - 0.036 * i, -0.72) + hoff
+				_tuft(at, Vector3(sd * (0.5 - 0.04 * i), 0.5 - 0.34 * i, 1.0), 0.2 - 0.018 * i, 0.034, HEAD, 0.95 if i > 0 else 0.0)
+		for i in 5:
+			var u := (i - 2) * 0.042
+			_tuft(Vector3(u, 0.7 - 0.02 * absi(i - 2), -0.535 + 0.012 * absi(i - 2)), Vector3(u * 1.5, -1.0, -0.12), 0.17 - 0.022 * absi(i - 2), 0.036, CHEST, 1.0)
+
+	## A tuft of fur: a flat point from `at` along `dir`.
+	func _tuft(at: Vector3, dir: Vector3, ln: float, w: float, bone: int, white: float) -> void:
+		var d := dir.normalized()
+		var pts := [at, at + d * ln * 0.35, at + d * ln * 0.7, at + d * ln]
+		var sk := []
+		for k in 4:
+			sk.append(Vector3(bone, bone, 0))
+		loft(pts, [Vector2(w * 0.7, w * 0.6), Vector2(w, w * 0.7), Vector2(w * 0.6, w * 0.4), Vector2.ZERO], sk,
+			func(_i: int, _dir: Vector3, _q: Vector3, f: float) -> Color: return coat(white * (1.0 - 0.8 * smoothstep(0.75, 1.0, f)), 0.0), 6)
 
 	## Slender legs: the fronts with upper arm, forearm, wrist and paw; the hinds
 	## with a muscled thigh, shin, hock and paw - black stockings below.

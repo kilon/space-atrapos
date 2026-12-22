@@ -47,7 +47,9 @@ uniform float zone_override = -1.0;
 uniform float panel = 2.2;          // m between seams
 uniform float blocks = 0.0;         // (masonry: each block its own tone, deeper joints)
 uniform float marble = 0.0;         // (veined stone)
+uniform float plated = 0.0;         // (a ship's hull: its panels each a shade of their own, some split smaller, rivets along their seams)
 uniform float glow = 1.0;
+uniform float courses = 0.0;        // (m: a palace station's great stone courses, seen from kilometres off - their height; 0 none)
 uniform float flood = 0.0;          // (a station's emblems, friezes and banners floodlit: seen on its unlit sides too)
 
 varying vec3 v_obj;
@@ -92,6 +94,93 @@ vec2 seams(vec3 p, vec3 n) {
 	float far = smoothstep(0.01, 0.05, fwidth(q.x * panel));   // (too small to see: no seam - nor its shimmer)
 	float w = mix(1.0, 2.2, blocks);
 	return vec2(mix(smoothstep(0.012 * w, 0.035 * w, d), 1.0, far), hash2(floor(q + 0.5)));
+}
+
+// A ship's panels, over seams' grid: x how light this one is (about 1), y 0 on a fine seam or a rivet .. 1. Some panels
+// split in two or in four, some with an inset hatch.
+vec2 plating(vec3 p, vec3 n) {
+	vec3 a = abs(n);
+	vec2 q = a.x > a.y && a.x > a.z ? p.zy : (a.y > a.z ? p.xz : p.xy);
+	q /= panel;
+	q.y *= 1.6;
+	float px = fwidth(q.x) * panel;
+	float far = smoothstep(0.02, 0.07, px);
+	vec2 id = floor(q + 0.5);
+	vec2 c = fract(q + 0.5);
+	float h = hash2(id + 3.7);
+	float tone = hash2(id + 11.3);
+	vec2 e = (0.5 - abs(c - 0.5)) * panel * vec2(1.0, 1.0 / 1.6);   // (m from the panel's edges)
+	float line = 9.0;
+	if (h < 0.3) {
+		line = abs(c.x - 0.5) * panel;
+		tone = hash2(id + 11.3 + vec2(step(0.5, c.x) * 0.37, 0.0));
+	} else if (h < 0.5) {
+		line = min(abs(c.x - 0.62) * panel, c.x < 0.62 ? abs(c.y - 0.5) * panel / 1.6 : 9.0);
+		tone = hash2(id + 11.3 + vec2(step(0.62, c.x) * 0.37, step(0.5, c.y) * step(c.x, 0.62) * 0.71));
+	} else if (h < 0.68) {
+		line = abs(min(e.x, e.y) - 0.22);   // (an inset hatch)
+	}
+	float fine = smoothstep(0.006, 0.02, line);
+	vec2 rv = vec2(abs(fract(c.x * 9.0) - 0.5) / 9.0 * panel, e.y - 0.09);
+	float rivet = smoothstep(0.012, 0.02, length(rv)) ;
+	return vec2(0.8 + 0.34 * tone, mix(min(fine, mix(0.55, 1.0, rivet)), 1.0, far));
+}
+
+// The great courses of a palace's walls: long blocks of uneven length, `h` m high, each its own tone, dark joints between:
+// how light this one is. Faded to its mean where a block's too small to see.
+float coursed(vec3 p, vec3 n, float h) {
+	vec3 a = abs(n);
+	vec2 q = a.y > 0.8 ? p.xz : vec2(a.x > a.z ? p.z : p.x, p.y);
+	q /= vec2(h * 2.3, h);
+	float row = floor(q.y);
+	q.x += hash2(vec2(row, 3.1)) * 7.0;
+	q.x *= 0.75 + 0.5 * hash2(vec2(row, 9.7));
+	vec2 id = floor(q);
+	vec2 c = fract(q);
+	float tone = hash2(id);
+	if (tone > 0.72) {   // (some blocks two halves)
+		tone = hash2(id + step(0.5, c.x) * 0.37);
+		c.x = fract(c.x * 2.0);
+		q.x *= 2.0;
+	}
+	vec2 px = max(fwidth(q), vec2(1e-4));
+	vec2 e = min(c, 1.0 - c);
+	vec2 w = vec2(0.006, 0.015);
+	vec2 j = smoothstep(w, w + px * 1.2, e);
+	float far = smoothstep(0.25, 0.7, max(px.x, px.y));
+	return mix((0.86 + 0.24 * tone) * mix(0.62, 1.0, min(j.x, j.y)), 0.95, far);
+}
+
+// Windows by the metre, in storeys: x how lit, y 1 on a pane, z the stone between them (a pier every third window, a sill
+// under each storey), w the red beam over it (kind: 0.25 warm, 0.5 fewer - teal, no stone, 0.75 tall slits, no stone).
+vec4 panes(vec3 p, vec3 n, float kind) {
+	vec3 a = abs(n);
+	vec2 q = a.y > 0.8 ? p.xz : vec2(a.x > a.z ? p.z : p.x, p.y);
+	bool tall = kind > 0.65;
+	bool teal = kind > 0.4 && !tall;
+	q /= tall ? vec2(7.0, 30.0) : vec2(5.5, 14.0);
+	vec2 px = max(fwidth(q), vec2(1e-4));
+	vec2 id = floor(q);
+	vec2 f = fract(q);
+	vec2 c = abs(f - vec2(0.5, 0.46));
+	vec2 s = tall ? vec2(0.2, 0.42) : vec2(0.31, 0.3);
+	vec2 in_ = smoothstep(s + px * 0.6, s - px * 0.6, c);
+	float pane = in_.x * in_.y;
+	float stone = 0.0;
+	float beam = 0.0;
+	if (!tall && !teal) {
+		float k = mod(id.x, 4.0);
+		float pier = step(2.5, k);
+		stone = max(pier, 1.0 - smoothstep(0.09, 0.09 + px.y, f.y));
+		beam = smoothstep(0.84 - px.y, 0.84, f.y);
+		pane *= 1.0 - pier;
+		stone *= 1.0 - beam;
+	}
+	float bar = smoothstep(0.0, 0.05 + px.x, abs(c.x - 0.0)) * smoothstep(0.0, 0.02 + px.y, abs(f.y - 0.56));   // (the glazing's bars)
+	float room = hash2(vec2(floor(id.x / 4.0), id.y) + 5.0);
+	float lit = step(teal ? 0.6 : 0.36, hash2(id) * 0.35 + room * 0.65) * (0.4 + 0.7 * hash2(id + 21.0)) * mix(0.35, 1.0, bar) * (0.65 + 0.6 * (1.0 - f.y));
+	float far = smoothstep(0.35, 1.0, max(px.x, px.y));
+	return mix(vec4(lit * pane, pane, stone, beam), tall ? vec4(0.1, 0.3, 0.0, 0.0) : (teal ? vec4(0.04, 0.3, 0.0, 0.0) : vec4(0.07, 0.25, 0.32, 0.15)), far);
 }
 
 float seg(vec2 p, vec2 a, vec2 b, float w) {
@@ -314,6 +403,16 @@ void fragment() {
 		col = iron * (0.75 + 0.5 * mid);
 		rough = 0.35 + 0.35 * fine;
 		met = 0.75;
+		if (courses > 0.0 && zone_override < 0.0 && v_col.g > 0.1) {
+			vec4 w = panes(p, v_nrm, v_col.g);
+			vec3 lc = v_col.g > 0.4 && v_col.g < 0.6 ? vec3(0.25, 0.8, 1.0) : mix(amber, vec3(1.0, 0.75, 0.4), 0.3);
+			col = mix(col * 0.8, vec3(0.03, 0.035, 0.05), w.y);
+			rough = mix(rough, 0.15, w.y);
+			emit = lc * w.x * 1.7 * glow;
+			col = mix(mix(col, cream * (0.8 + 0.24 * mid), w.z), red * (0.88 + 0.24 * mid), w.w);
+			met *= 1.0 - max(max(w.z, w.w), w.y * 0.8);
+			rough = mix(rough, 0.6, max(w.z, w.w));
+		}
 	} else if (zone == 3) {
 		col = steel * (0.85 + 0.25 * fine);
 		rough = 0.22 + 0.2 * mid;
@@ -321,7 +420,7 @@ void fragment() {
 	} else if (zone == 13) {
 		col = gold * (0.8 + 0.3 * fine);
 		rough = 0.24 + 0.2 * mid;
-		met = 0.95;
+		met = mix(0.95, 0.45, max(plated, step(0.001, courses)));   // (a ship's: gilded paint - bright in space, with nothing round it to mirror)
 	} else if (zone == 4) {
 		// (a lamp: the empire's colour - or by its blue channel a port light, a starboard one, white, an
 		// engine's blue; its green channel > 0: a beacon, flashing - the value its place in the beat)
@@ -385,6 +484,10 @@ void fragment() {
 		}
 	} else if (zone == 10) {
 		col = vec3(0.12, 0.3, 0.08) * (0.7 + 0.6 * fine);
+		if (courses > 0.0) {   // (a palace's gardens, seen from far: olive, light and dark in clumps)
+			col = mix(vec3(0.05, 0.1, 0.025), vec3(0.14, 0.2, 0.06), smoothstep(0.35, 0.65, mid * 0.6 + big * 0.4));
+			rough = 0.85;
+		}
 		rough = 0.6;
 	} else if (zone == 12) {
 		float reps = max(1.0, round(v_col.g * 40.0));
@@ -410,6 +513,14 @@ void fragment() {
 		float s = sm.x;
 		col *= mix(mix(0.45, 0.3, blocks), 1.0, s);
 		col *= 1.0 + (sm.y - 0.5) * 0.3 * blocks;
+		if (plated > 0.0 && zone != 6 && zone != 12) {
+			vec2 pl = plating(p, v_nrm);
+			col *= mix(1.0, pl.x * mix(0.5, 1.0, pl.y), plated);
+			rough += (pl.x - 0.98) * 0.6 * plated;
+		}
+		if (courses > 0.0 && zone != 6 && zone != 12) {
+			col *= coursed(p, v_nrm, courses) * (0.86 + 0.28 * n3(p * 0.004));
+		}
 		if (marble > 0.0) {
 			float vein = n3(p * 0.11 + vec3(n3(p * 0.3) * 0.5));
 			col *= 1.0 - marble * 0.3 * (1.0 - smoothstep(0.0, 0.035, abs(vein - 0.5)));

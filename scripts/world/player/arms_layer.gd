@@ -15,7 +15,7 @@ const BONES := ["spine", "chest", "head", "pauldron.L", "pauldron.R", "upper.L",
 	"upper.R", "fore.R", "hand.R", "fingers.R", "gun"]
 ## And every bone of the rifle's folding pieces ("gun.*": automaton.py GUN_FOLD) and of the hip's place it's put away
 ## at ("holster.*": automaton.py POD - the box once there gone since 2026-12-06, its bones kept) the skeleton has.
-const MORE := ["gun.", "holster."]
+const MORE := ["gun.", "holster.", "fingers2.", "fingers3.", "thumb"]
 ## The rifle's muzzle from its grip, in its bone's axes (its Y the barrel, Z its top): automaton.py rifle().
 const MUZZLE := Vector3(0.0, 0.785, 0.08)
 ## The rifle's least size, put away (gun_scale 0): a bone scaled to zero has no rotation to read.

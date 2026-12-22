@@ -6,7 +6,7 @@ extends RefCounted
 ## next ones launched. Loaded by path (no class name: a new script mid-session); its state in metas on `holder`.
 
 const FILES := ["res://scripts/world/models/minoan_ship.gd", "res://scripts/world/looks/ship_interior_look.gd",
-	"res://scripts/world/models/ship_kit.gd", "res://scripts/world/models/empire_hulls.gd"]
+	"res://scripts/world/models/ship_kit.gd", "res://scripts/world/models/ship_armour.gd", "res://scripts/world/models/ship_dress.gd", "res://scripts/world/models/empire_hulls.gd"]
 
 
 ## The shaping files' signature (their times; an exported game: none change).

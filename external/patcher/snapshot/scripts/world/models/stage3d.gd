@@ -484,6 +484,8 @@ static func surface_look(nm: String, kind: String) -> Dictionary:
 
 ## surface_look's rules, in order: [words in a material's name, metal, roughness].
 const LOOKS := [
+	[["aut_gold"], 0.5, 0.3],                                        # the automaton's gold: satin, so its own colour shows in the shade too
+	[["aut_grey"], 0.35, 0.42],                                      # its frame's alloy, likewise
 	[["visor", "glass", "lens"], 0.0, 0.08],                          # dark glass
 	[["cloth", "cape", "sash", "crest"], 0.0, 0.82],                 # woven cloth, a helmet's horsehair
 	[["gold", "bronze", "trim"], 1.0, 0.24],                         # polished gold and bronze

@@ -542,7 +542,7 @@ equal to within 0.06 cm on every character, the automaton's motion within 1 mm a
 
 ## cc-changing-one | Changing one
 
-Morpheas > Generated > Characters: an entry each. It opens the skin's code; the viewport makes the character as you
+Morpheas > Generated > Characters: an entry each, in its parts (Tab makes the picked one ECurves; the game merges them all). It opens the skin's code; the viewport makes the character as you
 type, on its skeleton, with its clips. Save and the game takes it. Morpheas's tutorial (the character icon) walks through
 it: recolour the armour, add a part on a bone, watch it move, save, put it back.
 

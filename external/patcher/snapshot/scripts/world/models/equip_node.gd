@@ -73,18 +73,34 @@ func _pose(delta: float) -> void:
 				g = Transform3D(g.basis.orthonormalized(), g.origin)
 				if hand_k > 0.001:
 					var h := sk.get_bone_global_pose(hb)
-					g = g.interpolate_with(Transform3D(h.basis.orthonormalized(), h.origin) * grip, smoothstep(0.0, 1.0, hand_k))
+					var held := Transform3D(h.basis.orthonormalized(), h.origin) * grip
+					if weapon.ends_with("spear"):
+						held.basis = _thrust(sk, h)
+					g = g.interpolate_with(held, smoothstep(0.0, 1.0, hand_k))
 				if back_k > 0.001:
 					var c := sk.get_bone_global_pose(cb)
 					g = g.interpolate_with(Transform3D(c.basis.orthonormalized(), c.origin) * back, smoothstep(0.0, 1.0, back_k))
 				if melee or back_k > 0.5 or sc.x > 1.0:
 					sc = Vector3.ONE   # (held or slung: full size - only a gun put away shrinks)
+				if arms != null and is_instance_valid(arms) and bool(arms.get_meta("fp_hide", false)):
+					sc = Vector3.ONE * 0.001   # (through your own eyes: the camera's copy is the one seen - FPGun)
 				sk.set_bone_global_pose(gb, Transform3D(g.basis.scaled(sc), g.origin))
 	if field != null and is_instance_valid(field):
 		_field_t -= delta
 		if _field_t <= 0.0:
 			_field_t = 0.05
 			_show_field()
+
+
+## A spear in a blow points at what's struck: ahead, leaning a little with the forearm (`h` the hand) - a fist's own turn
+## would carry it off sideways or behind.
+static func _thrust(sk: Skeleton3D, h: Transform3D) -> Basis:
+	var fb := sk.find_bone("fore.R")
+	var y := Vector3(0, 0, 1)   # (the characters face their skeleton's +Z)
+	if fb >= 0:
+		y = (y + (h.origin - sk.get_bone_global_pose(fb).origin).normalized() * 0.35).normalized()
+	var x := y.cross(Vector3.UP).normalized()
+	return Basis(x, y, x.cross(y))
 
 
 ## The field's charge and flare, from its wearer.

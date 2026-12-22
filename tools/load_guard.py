@@ -14,6 +14,9 @@ game keeps its frame rate:
   less duty; plenty spare - more.
 Two shares: the headless ones (tests, bakes, exports - no GPU) steered by the CPU alone (idle under CPU_IDLE_MIN: less);
 the windowed ones (my --bot window, fps_test, ship_sheet - the GPU) by the FPS / the GPU as above.
+Slowing gives no graphics memory back, so my one window (tools/bot_window.py) is CLOSED when they're gaming and the card's
+memory is over VRAM_HIGH (looked at every 2 s; since 2026-12-22, the user: "Yes, add that" - Morpheas left open in it had
+filled the card, 7.98 of 8 GB, and the driver crashed in their game); bot_window.py opens no new one till they've done.
 Not gaming: full speed. Always reniced to 19 / idle I/O.
 
     python3 tools/load_guard.py ensure    # started in the background if it isn't running (the SessionStart hook)
@@ -55,6 +58,9 @@ HOLDS = os.path.join(DIR, "holds.log")   # "<start> <end>" a line: every hold of
 # later); the run sees the hold (holds.log) and says its numbers are void. (The user, 2026-12-17: "this autopause should
 # happen automatically, and it should also resume automatically when I close the window of the game".)
 MEASURE_PAT = re.compile(r"fps_tour\.gd|--live=6073|--measure")
+WINDOW_PAT = re.compile(r"--live=6072\b")   # my one window (bot_window.py PORT)
+VRAM_OPEN = 0.60         # gaming: my window isn't opened with more of the card's memory used than this (a world or Morpheas takes ~3 GB)
+CLOSED = os.path.join(DIR, "window_closed")   # present: my window was closed for the game they're playing - none opened till it's gone
 HOLD = os.path.join(DIR, "hold")   # present: every Godot of mine held stopped (the user's pause - `pause` / `resume`)
 
 GAME_PAT = re.compile(r"reaper SteamLaunch|gamescope|proton waitforexitandrun|\.exe\b", re.I)
@@ -201,6 +207,32 @@ def _signal(pids, sig) -> None:
             pass
 
 
+def close_window(procs, used: float) -> list:
+    """My one window closed (the user's game needs the card's memory, `used` of it taken): the pids told to end."""
+    pids = [p for p, c in procs if mine(c) and WINDOW_PAT.search(c) and "--headless" not in c]
+    if pids:
+        again = os.path.exists(CLOSED)   # (told before and still here: ended the hard way)
+        with open(CLOSED, "w") as fh:
+            fh.write("%.1f" % time.time())
+        _signal(pids, signal.SIGKILL if again else signal.SIGTERM)
+        _signal(pids, signal.SIGCONT)   # (one stopped by a slice gets it now)
+        log("my window CLOSED: the user's game needs the graphics memory (%.0f%% used)" % (used * 100))
+    return pids
+
+
+def no_window() -> str:
+    """Why my window mustn't be opened now ("": it may)."""
+    why = gaming(_procs())
+    if not why:
+        return ""
+    if os.path.exists(CLOSED):
+        return "the guard closed it for the user's game - not opened again till the game's closed"
+    used = _gpu()[1]
+    if used > VRAM_OPEN:
+        return "the user is gaming and %.0f%% of the graphics memory is used" % (used * 100)
+    return ""
+
+
 def loop() -> None:
     os.makedirs(DIR, exist_ok=True)
     with open(PIDF, "w") as f:
@@ -249,6 +281,10 @@ def loop() -> None:
                 heads = {p for p, c in procs if p in set(new) and "--headless" in c}
                 meas = {p for p, c in procs if p in set(new) and MEASURE_PAT.search(c)}
                 last_scan = now
+                if gaming_now and any(WINDOW_PAT.search(c) for p, c in procs if p in set(new) - heads):
+                    used = _gpu()[1]
+                    if used > VRAM_HIGH:
+                        close_window(procs, used)
             if now - last_check >= CHECK_S:
                 why = gaming(procs)
                 cpu1 = _cpu_times()
@@ -281,6 +317,8 @@ def loop() -> None:
                     if now - free_since >= RESUME_S:
                         duty = 1.0
                         hduty = 1.0
+                        if os.path.exists(CLOSED):
+                            os.remove(CLOSED)
                 if (why or "") != (gaming_now or "") and bool(why) != bool(gaming_now):
                     log(("GAMING: " + why) if why else "free")
                 gaming_now = why

@@ -183,6 +183,8 @@ static func _make(p: PackedStringArray) -> Array:
 			return loft(secs, sides, maxi(4, int(round(sides * 8.0 / 14.0))), {"up": Vector3.BACK})
 		"limb":
 			return loft(_y([[-1.0, 0.0, 0.0], [-0.93, 0.26, 0.26], [-0.75, 0.46, 0.46], [-0.4, 0.5, 0.5], [0.4, 0.5, 0.5], [0.75, 0.46, 0.46], [0.93, 0.26, 0.26], [1.0, 0.0, 0.0]]), sides, 4 + 2 * maxi(1, int(_f(p, 2, 2.0))), {"up": Vector3.BACK})
+		"form":   # (a species' own: creature_forms.gd)
+			return (load("res://scripts/world/looks/creature_forms.gd") as GDScript).call("shape", p[1], maxi(3, int(_f(p, 2, 12.0))))
 		"cone":
 			return loft(_y([[-0.5, 0.5, 0.5], [-0.17, 0.335, 0.335], [0.17, 0.165, 0.165], [0.5, 0.0, 0.0]]), sides, 3, {"up": Vector3.BACK})
 		"eye":

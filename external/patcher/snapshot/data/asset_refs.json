@@ -34,7 +34,7 @@
 		"kind=minotaur": ["external/images/minotaur"]
 	},
 	"char_player": {
-		"": ["external/images/player_on_foot_idle.png", "external/images/player_on_foot_aim.png"]
+		"": ["external/images/automaton_head_sheet.png", "external/images/automaton_body_sheet.png"]
 	},
 	"char_kilon": {
 		"": ["external/images/kilon_alios_sheet.png"]

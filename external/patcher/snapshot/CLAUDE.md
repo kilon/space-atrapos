@@ -24,6 +24,10 @@ memory.total --format=csv,noheader`, `free -g`, `uptime`, `pgrep -af -i "rivals|
   it down enough for me to play my game, usually marvel rivals, with at least 60 FPS"): every Godot of mine (tests,
   bakes, exports, my --bot window, an agent's) runs only part of each half second, the share steered by the game's FPS
   (MangoHud's log in ~/.cache/mangohud-logs, when it writes one) or else by the GPU / CPU left spare. Keep it running.
+- **Graphics memory** (since 2026-12-22 - Morpheas left open in my window filled the 8 GB card and the driver crashed in
+  their game; the user: "Yes, add that"): while they game the guard CLOSES my one window once the card's memory is over 85 %
+  used, and `bot_window.py` won't open it over 60 %, nor again till the game's closed. Never work around it (no other
+  window instead): wait, or check another way. Close the window myself after each check while they game.
 - While they game, still choose the light way: tests `-j 2` at most under `nice -n 19 ionice -c3`, ONE agent at a time
   (every brief repeats this rule), no second game world loaded when a check can be made another way.
 - **Measurements pause by themselves; everything else slows** (since 2026-12-17, the user: "every time I open Marvel
@@ -160,6 +164,13 @@ reload <paths>`, then `live.py log` - "restart needed" there means the rule was 
   live (e.g. sleep the dungeon, rebuild the patches near) rather than asking for a new game.
 - Then verify it in the user's game (port 6070): a screenshot (`live.py shot`) or a state read - and say what was
   reloaded.
+
+## Task by task, each shown at once in the playtest (a rule - always)
+
+Since 2026-12-22 (the user: "when you finish the task, I want you to immediately update my playtest so I can see the results,
+and then you can move to the next task"): one task at a time - a new request that belongs to the one in hand joins it, any
+other waits its turn; big tasks broken into small pieces so results show as fast as possible; the moment a piece is finished
+it's reloaded into the user's running playtest (port 6070) and they're told what to look at - then the next piece.
 
 ## Performance: fast, snappy and light - frame rate, loading, memory (the optimise pass)
 

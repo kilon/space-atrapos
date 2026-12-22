@@ -154,6 +154,8 @@ static func build(b, e: Dictionary, _kind: String, emp: String) -> void:
 		_box(b, e, -12.6 + g, 0.6 + g, k * RISE, 12.6 - g, 33.4 - g, (k + 1) * RISE, stone, true, 2)
 	var wall_slot := CosmosTown.STONE if emp == "mycenae" else CosmosTown.WALL
 	_hall(b, e, cw, cv0, cv1, top, wall_slot)
+	if emp == "minoa":   # (its long walls' piers, frescoes and windows: town_facade.gd)
+		(load(CosmosTown.FACADE) as GDScript).call("temple", b, e, at, _box, cw, cv0, cv1, FY, top)
 	_door(b, e, cv0, top, emp)
 	if peri:
 		_peristyle(b, e, top, emp)
@@ -299,6 +301,8 @@ static func _porch(b, e: Dictionary, top: float, emp: String) -> void:
 			for i in 7:
 				b.horns(at(e, -9.0 + i * 3.0, 2.2, top + 1.55), along_x, CosmosTown.GILT, 6)
 			b.horns(at(e, 0.0, float(e["vs"]), top + 1.55), along_x, CosmosTown.GILT, 8)
+			if emp == "minoa":   # (its roof: plastered inside its red edge, a lantern of blue glass down its middle)
+				(load(CosmosTown.FACADE) as GDScript).call("temple_roof", b, e, at, _box, top + 1.55)
 			for sd: float in [-1.0, 1.0]:
 				b.banner(at(e, sd * 6.0, 0.3, 0.0), n, 5.2)
 

@@ -7,6 +7,9 @@ never a window opened and closed per check; every new window used to take the us
                                            #   windowed tool run that can't be the one window (exports, ship_sheet)
     python3 tools/bot_window.py restart    # closed and opened again (only when a change can't hot-reload)
 
+While the user games it isn't opened with the graphics card's memory over 60 % used, and the load guard closes it over 85 %
+(load_guard.py: a full card crashed the driver in their game, 2026-12-22).
+
 Then drive it with LiveLink on its port: `LIVE_PORT=6072 python3 tools/live.py state|eval|run|shot|reload ...`
 (the user's playtest stays on 6070). Its user data is a scratch folder of its own (~/.cache/space-atrapos-bot), with
 bot_override.cfg: project.godot's config/project_settings_override reads it before the window is made, so the window
@@ -45,6 +48,10 @@ def start():
     if running():
         print("my window is open (LiveLink %d)" % PORT)
         return
+    import load_guard
+    why = load_guard.no_window()
+    if why:
+        sys.exit("my window stays closed: " + why)
     log = open(os.path.join(DATA, "window.log"), "a")
     subprocess.Popen(["godot", "--path", ROOT, "--position", "0,30", "--resolution", "1600x900", "--",
                       "--bot", "--mute", "--live=%d" % PORT], env=dict(os.environ, XDG_DATA_HOME=DATA),

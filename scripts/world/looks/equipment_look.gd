@@ -470,6 +470,104 @@ class Mesher:
 			else:
 				_quad(a, b, c, d, mat)
 
+	## A solid cut to a side profile: polygon `poly` in the YZ plane (x = y, y = z), `w` wide across X about `x0`, its edges
+	## taken off by `r` in `steps` (1: a chamfer, 3: rounded) - a machined or moulded piece.
+	func slab(poly: PackedVector2Array, w: float, mat: Array, r := 0.003, steps := 1, x0 := 0.0) -> void:
+		if Geometry2D.is_polygon_clockwise(poly):
+			poly = poly.duplicate()
+			poly.reverse()
+		var n := poly.size()
+		r = minf(r, w * 0.5)
+		var rings: Array = []   # (from the middle of the edge in to the flat: [profile, x out])
+		for s in steps + 1:
+			var a := float(s) / steps * PI * 0.5
+			var ins := r * (1.0 - cos(a)) if steps > 1 else r * s
+			var x := w * 0.5 - r * (1.0 - sin(a)) if steps > 1 else w * 0.5 - r * (1 - s)
+			rings.append([_inset(poly, ins), x])
+		for k in n:
+			var k1 := (k + 1) % n
+			var e := poly[k1] - poly[k]
+			var out := Vector3(0, e.y, -e.x).normalized()
+			var h: float = rings[0][1]
+			var p0: Vector2 = poly[k]
+			var p1: Vector2 = poly[k1]
+			if h > 1e-5:
+				_quad(Vector3(x0 + h, p0.x, p0.y), Vector3(x0 + h, p1.x, p1.y), Vector3(x0 - h, p1.x, p1.y), Vector3(x0 - h, p0.x, p0.y), mat, out)
+			for s in steps:
+				var qa: PackedVector2Array = rings[s][0]
+				var qb: PackedVector2Array = rings[s + 1][0]
+				for sx: float in [1.0, -1.0]:
+					var xa: float = x0 + sx * float(rings[s][1])
+					var xb: float = x0 + sx * float(rings[s + 1][1])
+					_quad(Vector3(xa, qa[k].x, qa[k].y), Vector3(xa, qa[k1].x, qa[k1].y), Vector3(xb, qb[k1].x, qb[k1].y), Vector3(xb, qb[k].x, qb[k].y), mat, out * 0.5 + Vector3(sx, 0, 0))
+		var cap: PackedVector2Array = rings[-1][0]
+		var tri := Geometry2D.triangulate_polygon(cap)
+		for sx: float in [1.0, -1.0]:
+			var x: float = x0 + sx * float(rings[-1][1])
+			for k in range(0, tri.size(), 3):
+				_tri(Vector3(x, cap[tri[k]].x, cap[tri[k]].y), Vector3(x, cap[tri[k + 1]].x, cap[tri[k + 1]].y), Vector3(x, cap[tri[k + 2]].x, cap[tri[k + 2]].y), mat, Vector3(sx, 0, 0))
+
+	## A counter-clockwise profile brought in by `d` all round (mitred: as many points).
+	static func _inset(poly: PackedVector2Array, d: float) -> PackedVector2Array:
+		if d <= 0.0:
+			return poly
+		var out := PackedVector2Array()
+		var n := poly.size()
+		for k in n:
+			var e0 := (poly[k] - poly[(k + n - 1) % n]).normalized()
+			var e1 := (poly[(k + 1) % n] - poly[k]).normalized()
+			var n0 := Vector2(-e0.y, e0.x)
+			var n1 := Vector2(-e1.y, e1.x)
+			var m := (n0 + n1).normalized()
+			out.append(poly[k] + m * d / maxf(m.dot(n0), 0.5))
+		return out
+
+	## A flat triangle facing `face` (three quads when it's recorded as cages: those are all quads).
+	func _tri(a: Vector3, b: Vector3, c: Vector3, mat: Array, face: Vector3) -> void:
+		if has_method("ec_objects"):
+			var m := (a + b + c) / 3.0
+			_quad(a, (a + b) * 0.5, m, (a + c) * 0.5, mat, face)
+			_quad(b, (b + c) * 0.5, m, (a + b) * 0.5, mat, face)
+			_quad(c, (a + c) * 0.5, m, (b + c) * 0.5, mat, face)
+			return
+		var n := (c - a).cross(b - a).normalized()
+		if n.dot(face) < 0.0:
+			var t := b
+			b = c
+			c = t
+			n = -n
+		var i0 := _vert(a, n, mat)
+		_vert(b, n, mat)
+		_vert(c, n, mat)
+		ix.append_array([i0, i0 + 1, i0 + 2])
+
+	## A lathed part with its edges crisp: each stretch of `profile` its own strip (flat turned faces, not one smooth skin).
+	func turned(profile: Array, segs: int, xf: Transform3D, mat: Array) -> void:
+		for k in profile.size() - 1:
+			var a: Vector2 = profile[k]
+			var b: Vector2 = profile[k + 1]
+			if a.distance_to(b) < 1e-6:
+				continue
+			var sl := Vector2(b.y - a.y, a.x - b.x).normalized()   # (its outward slope: radius, height)
+			for i in segs:
+				var ps := []
+				var ns2 := []
+				for q in [[i, a], [i + 1, a], [i + 1, b], [i, b]]:
+					var t := TAU * float(q[0]) / segs
+					var p2: Vector2 = q[1]
+					ps.append(xf * Vector3(cos(t) * p2.x, p2.y, -sin(t) * p2.x))
+					ns2.append((xf.basis * Vector3(cos(t) * sl.x, sl.y, -sin(t) * sl.x)).normalized())
+				if has_method("ec_objects"):
+					_quad(ps[0], ps[1], ps[2], ps[3], mat, ns2[0] + ns2[1])
+					continue
+				var i0 := vs.size()
+				for j in 4:
+					_vert(ps[j], ns2[j], mat)
+				if ((ps[2] as Vector3) - ps[0]).cross((ps[1] as Vector3) - ps[0]).dot(ns2[0] + ns2[1]) + ((ps[3] as Vector3) - ps[0]).cross((ps[2] as Vector3) - ps[0]).dot(ns2[0] + ns2[1]) >= 0.0:
+					ix.append_array([i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3])
+				else:
+					ix.append_array([i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2])
+
 	## A strip of hair standing up from a curve: pts [[base, tip]...], `w` wide (across X).
 	func ribbon(pts: Array, w: float, mat: Array) -> void:
 		var h := Vector3(w * 0.5, 0, 0)

@@ -850,7 +850,17 @@ func _process(delta: float) -> void:
 	elif (diving or swimming) and deck == null:
 		var stroke := speed > 0.3 or (diving and absf(velocity.dot(u)) > 0.5)
 		var k := ("dive" if diving else "swim") + ("" if stroke else "_idle")
-		if _anim and _anim.has_animation(k):
+		var sp := velocity.length() if diving else speed
+		if stroke and _anim and _anim.has_animation("swim_slow"):   # (the automaton's: a breaststroke, then a crawl - under water a dolphin's kick; each kept a little past where the next begins)
+			if diving and sp > (2.5 if _clip == "dive_fast" else 2.9):
+				_play("dive_fast", sp / 3.4)
+			elif diving:
+				_play("dive", maxf(sp, 1.0) / 1.9)
+			elif sp > (1.9 if _clip == "swim" else 2.2):
+				_play("swim", sp / 2.7)
+			else:
+				_play("swim_slow", maxf(sp, 0.9) / 1.6)
+		elif _anim and _anim.has_animation(k):
 			_play(k, maxf(speed, 1.0) / 2.0)
 		else:
 			_play("walk" if stroke else "idle", speed / WALK)
@@ -858,8 +868,16 @@ func _process(delta: float) -> void:
 		_play("slide" if _anim and _anim.has_animation("slide") else "run", 1.0)
 	elif climbing or _steep != Vector3.ZERO:
 		var rate := velocity.length() / CLIMB if climbing else go.dot(_steep) / CLIMB   # (climbing: the head leads - always the clip forwards)   # (the holds keep still: up forwards, down backwards)
-		if _anim and _anim.has_animation("climb"):
-			_play("climb", rate)
+		if climbing and _anim and _anim.has_animation("climb_run"):   # (the automaton's: at the pace it goes - the hands never slide - and a hold of its own when it stops)
+			var cs := velocity.length()
+			if cs < (0.25 if _clip == "climb_idle" else 0.12):
+				_play("climb_idle")
+			elif cs > (2.7 if _clip == "climb_run" else 3.0):
+				_play("climb_run", cs / _pace("climb_run", 3.6))
+			else:
+				_play("climb", cs / _pace("climb", 2.2))
+		elif _anim and _anim.has_animation("climb"):
+			_play("climb", rate * CLIMB / _pace("climb", CLIMB) if _anim.has_animation("climb_run") else rate)
 		else:
 			_play("walk", absf(rate))
 	elif carrying and on_ground and _anim and _anim.has_animation("carry"):
@@ -868,23 +886,53 @@ func _process(delta: float) -> void:
 		else:
 			_play("carry_idle" if _anim.has_animation("carry_idle") else "idle")
 	elif not on_ground and not swimming:
-		_play("jet" if jetting else ("jump" if _air_t < 0.42 and velocity.dot(u) > 0.0 else "air"))
+		_play(_flight_clip(speed, velocity.dot(u)) if jetting else ("jump" if (_air_t < 0.66 if _clip == "jump" else _air_t < 0.42) and velocity.dot(u) > -2.0 and _anim and (_clip != "fall") else "air"))
 	elif str(get_meta("stance", "stand")) == "prone":
 		_play("prone_crawl" if speed > 0.12 else "prone", 1.0)
 	elif str(get_meta("stance", "stand")) == "crouch":
-		_play(gun + ("crouch_walk" if speed > 0.2 else "crouch_idle"), speed / CROUCH_SPEED)
-	elif speed > (WALK + RUN) * 0.5 - 0.5:
-		_still_t = 0.0
-		_play(gun + "run", speed / RUN)
+		_play(gun + ("crouch_walk" if speed > 0.2 else "crouch_idle"), speed / _pace("crouch_walk", CROUCH_SPEED))
 	elif speed > 0.3:
 		_still_t = 0.0
-		_play(gun + "walk", speed / WALK)
+		var gait := _gait(speed)
+		_play(gun + gait, speed / _pace(gait, RUN if gait == "run" else WALK))
+	elif gun == "" and _landing():
+		_play("land")   # (come down on the spot: the knees take it)
 	else:
 		_still_t += delta
-		if _still_t > 0.15 or not (_clip.ends_with("walk") or _clip.ends_with("run")):
+		if _still_t > 0.15 or not (_clip.ends_with("walk") or _clip.ends_with("jog") or _clip.ends_with("run")):
 			_play(gun + "idle")   # (stopped a moment: a reversal passing through still keeps its stride, no flick to standing and back)
 		else:
-			_play(gun + ("run" if _clip.ends_with("run") else "walk"), 0.5)
+			_play(_clip if _clip.begins_with("gun_") == (gun != "") else gun + "walk", 0.5)
+
+
+## The gait for `speed` (m/s): walk, jog, run - each kept a little past where the next begins, no flicker between two.
+func _gait(speed: float) -> String:
+	if _anim == null or not _anim.has_animation("jog"):
+		return "run" if speed > (WALK + RUN) * 0.5 - 0.5 else "walk"
+	if speed > (5.2 if _clip.ends_with("run") else 5.8):
+		return "run"
+	return "jog" if speed > (2.0 if _clip.ends_with("jog") or _clip.ends_with("run") else 2.4) else "walk"
+
+
+## The speed `clip` covers the ground at, played as it is (aut_moves.gd's PACE; `dflt`: a body without gaits of its own).
+func _pace(clip: String, dflt: float) -> float:
+	if _anim == null or not _anim.has_animation("jog"):
+		return dflt
+	return float((load("res://scripts/world/models/android/aut_moves.gd") as GDScript).get_script_constant_map()["PACE"].get(clip, dflt))
+
+
+## On the boot thrusters: flying forward, climbing, or hovering (each kept a little past where the next begins).
+func _flight_clip(speed: float, rise: float) -> String:
+	if _anim == null or not _anim.has_animation("jet_fly"):
+		return "jet"
+	if speed > (2.6 if _clip == "jet_fly" else 4.0):
+		return "jet_fly"
+	return "jet_up" if rise > (1.0 if _clip == "jet_up" else 2.2) else "jet"
+
+
+## Just come down (the meta "land_at", ms - _landed): the landing's clip still to play.
+func _landing() -> bool:
+	return _anim != null and _anim.has_animation("land") and Time.get_ticks_msec() - int(get_meta("land_at", -9999)) < 640
 
 
 # --- A package in your hands -----------------------------------------------------------
@@ -1036,7 +1084,7 @@ func muzzle() -> Vector3:
 
 
 ## Cross-fade times into a clip (s): a third of a second unless listed.
-const BLENDS := {"jump": 0.12, "jet": 0.25, "air": 0.3, "gun_idle": 0.22, "gun_walk": 0.22, "gun_run": 0.22, "pick_up": 0.25, "put_down": 0.25}
+const BLENDS := {"swim": 0.55, "swim_slow": 0.55, "swim_idle": 0.6, "dive": 0.55, "dive_fast": 0.55, "dive_idle": 0.6, "climb": 0.18, "climb_run": 0.18, "climb_idle": 0.28, "jump": 0.12, "jet": 0.55, "jet_up": 0.45, "jet_fly": 0.6, "land": 0.08, "walk": 0.22, "jog": 0.22, "run": 0.22, "gun_jog": 0.22, "air": 0.35, "gun_idle": 0.22, "gun_walk": 0.22, "gun_run": 0.22, "pick_up": 0.25, "put_down": 0.25}
 
 
 func _play(kind: String, rate := 1.0) -> void:
@@ -1046,13 +1094,27 @@ func _play(kind: String, rate := 1.0) -> void:
 	if not _anim.has_animation(clip):
 		return
 	if clip != _clip:
+		var ph := _stride_phase()
 		_anim.play(clip, BLENDS.get(kind, 0.3))   # (cross-faded: locomotion and poses a third of a second, a jump's spring quicker)
+		if ph >= 0.0 and _strides(clip):
+			_anim.seek(ph * _anim.current_animation_length)   # (from one gait into another on the same foot)
 		_clip = clip
-	if kind.begins_with("climb"):
+	if kind.begins_with("climb") and kind != "climb_idle":
 		_anim.speed_scale = clampf(rate, -1.6, 1.6)   # (stopped on the wall: still, holding on)
 		return
-	_anim.speed_scale = clampf(rate, 0.5, 1.6) if kind.ends_with("walk") or kind.ends_with("run") or kind == "carry" or kind == "swim" or kind == "dive" \
+	_anim.speed_scale = clampf(rate, 0.5, 1.6) if _strides(kind) or kind == "carry" or ((kind.begins_with("swim") or kind.begins_with("dive")) and not kind.ends_with("_idle")) \
 		else (Stage3D.IDLE_RATE if clip.ends_with("idle") or kind.ends_with("_idle") else 1.0)   # (standing: the idle's breathing at a quarter speed - the user's call)
+
+
+static func _strides(clip: String) -> bool:
+	return clip.ends_with("walk") or clip.ends_with("jog") or clip.ends_with("run")
+
+
+## Where in its stride the gait playing is (0..1), -1 when none is.
+func _stride_phase() -> float:
+	if not _strides(_clip) or _anim.current_animation != _clip or _anim.current_animation_length <= 0.0:
+		return -1.0
+	return _anim.current_animation_position / _anim.current_animation_length
 
 
 ## C / X (Cosmos's keys): crouched, or lying flat - the same again, up.
@@ -1260,6 +1322,8 @@ var _dust_t := 0.0
 
 
 func _landed(v: float, u: Vector3) -> void:
+	if v > 2.5:
+		set_meta("land_at", Time.get_ticks_msec())
 	if v < 4.0 or cosmos == null:
 		return
 	if not _headless():
@@ -1350,14 +1414,37 @@ func _thrust_step(delta: float, go: Vector3) -> void:
 				(e[1] as MeshInstance3D).set_instance_shader_parameter("level", (0.8 + k) * th.y)
 				(e[2] as MeshInstance3D).set_instance_shader_parameter("level", (0.6 + k * 0.5) * th.y)
 	if _model:
-		var lean := clampf(go.length() / 30.0, 0.0, 0.75) if jetting else 0.0
+		var lean := 0.85 * (1.0 - exp(-go.length() / 15.0)) if jetting else 0.0   # (into the way it flies: a little at a drift, laid well over at speed)
+		if diving and deck == null and velocity.length() > 0.3:
+			lean = clampf(-atan2(velocity.dot(up()), maxf(go.length(), 0.6)), -1.25, 1.25)   # (under water: along the way it swims, down or up)
 		var cur := _model.get_meta("lean", 0.0) as float
-		cur = lerpf(cur, lean, 1.0 - exp(-delta * 4.0))
+		var lv := _model.get_meta("lean_v", 0.0) as float   # (eased in and out, as a weight swings: a spring just short of overshooting)
+		var dl := minf(delta, 0.05)
+		lv += ((lean - cur) * 20.0 - lv * 8.0) * dl
+		cur += lv * dl
+		_model.set_meta("lean_v", lv)
 		_model.set_meta("lean", cur)
-		var b := Basis(Vector3.RIGHT, -cur) * Basis(Vector3.UP, PI)
+		var b := Basis(Vector3.RIGHT, -cur) * Basis(Vector3.BACK, _bank(dl, go)) * Basis(Vector3.UP, PI)
 		var crawl: Transform3D = (load(CRAWL) as GDScript).call("model_pose", self, delta)   # (climbing: laid along the surface)
 		_model.transform = crawl * Transform3D(b, Vector3(0, 1.0, 0) - b * Vector3(0, 1.0, 0) + Vector3(0, _step_ease(delta), 0))
 		_climb_ik()
+
+
+## Leaned into a turn (rad, + to its left): flying well over, running a little - from how fast the way it faces comes round.
+func _bank(delta: float, go: Vector3) -> float:
+	var was: Vector3 = _model.get_meta("bank_f", facing)
+	_model.set_meta("bank_f", facing)
+	var turn := was.signed_angle_to(facing, up()) / maxf(delta, 0.001) if was.length() > 0.5 and facing.length() > 0.5 else 0.0
+	var want := 0.0
+	if jetting:
+		want = clampf(turn * 0.16 * clampf(go.length() / 6.0, 0.0, 1.0), -0.5, 0.5)
+	elif swimming or diving:
+		want = clampf(turn * 0.22 * clampf(go.length() / 1.5, 0.0, 1.0), -0.55, 0.55)   # (a swimmer rolls into its turn)
+	elif on_ground and go.length() > 2.0 and str(get_meta("stance", "stand")) == "stand":
+		want = clampf(turn * go.length() * 0.008, -0.14, 0.14)
+	var k := lerpf(float(_model.get_meta("bank", 0.0)), want, 1.0 - exp(-delta * (3.5 if jetting else 6.0)))
+	_model.set_meta("bank", k)
+	return k
 
 
 ## A ramp's half width if deck-local `l` is on its outer part (past the hull's door - over the ground), else 0.
@@ -1530,10 +1617,17 @@ func _dress() -> void:
 			items.append(str(lo[s]))
 	var body: MeshInstance3D = _model.find_child("Body", true, false)
 	EQUIP_RIG.dress(_model, "player", items, body.get_surface_override_material(0) if body else null, self, {"sling": melee()})
+	_hand_grip()
 	set_meta("equip_sig", _equip_sig())
 	set_meta("rifle_hide", str(["gear:rifle"] if _rifle_hidden() else []))
 	if arms and melee():
 		arms.set_meta("gun_scale", 1.0)   # (a blade isn't folded away: held, or slung on the back - EquipNode)
+
+
+## Its hands closed on what they hold (hand_grip.gd, on its skeleton - made when missing).
+func _hand_grip() -> void:
+	if _model:
+		load("res://scripts/world/player/hand_grip.gd").ensure(_model.find_child("Skeleton3D", true, false))
 
 
 ## What's worn, as a signature (a change: dressed again).
@@ -1542,7 +1636,7 @@ func _equip_sig() -> String:
 	var parts := []
 	for s in Gear.LOADOUT:
 		parts.append(str(lo.get(s, "")))
-	return ",".join(parts)
+	return ",".join(parts) + "@%d" % EQUIP_RIG.stamp()
 
 
 ## (Twice a second) The loadout looked at: changed - its stats read again, its pieces put on (the body made again
@@ -1553,6 +1647,7 @@ func _equip_watch(delta: float) -> void:
 	if t > 0.0:
 		return
 	set_meta("equip_t", 0.5)
+	_hand_grip()
 	var sig := _equip_sig()
 	if has_meta("equip_fx") and sig == str(get_meta("equip_sig", "")):
 		return
