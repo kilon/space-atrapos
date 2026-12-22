@@ -1,25 +1,256 @@
 {
- "command": "publish change",
- "start": 1797960152.3801203,
+ "command": "publish",
+ "start": 1797971114.4726467,
  "phases": [
   {
-   "name": "patch entry",
-   "start": 1797960152.413816,
-   "end": 1797960180.3016574,
+   "name": "tests: whole suite",
+   "start": 1797971114.4940565,
+   "end": 1797971704.971444,
    "notes": []
   },
   {
-   "name": "tests (test_cosmos)",
-   "start": 1797960180.3016574,
-   "end": 1797961716.0925555,
+   "name": "farmland (asked for during the publish)",
+   "start": 1797971704.971444,
+   "end": 1797972458.147305,
+   "notes": []
+  },
+  {
+   "name": "tests: whole suite",
+   "start": 1797972458.147305,
+   "end": 1797973073.4635124,
+   "notes": []
+  },
+  {
+   "name": "tests: whole suite (after the megaship and bricks)",
+   "start": 1797973073.4635124,
+   "end": 1797975200.7736468,
    "notes": [
-    "Marvel Rivals running: light work only",
-    "test_cosmos found 4 failures: fixing"
+    "the snake's attack redone while the suite ran (asked for during the publish)",
+    "animals about you more than doubled while the suite ran (asked for during the publish)",
+    "asked for mid-way: living things' pieces blended (animals, monsters, plants)"
    ]
   },
   {
-   "name": "publish",
-   "start": 1797961716.0925555,
+   "name": "fixing the suite's failures",
+   "start": 1797975200.7736468,
+   "end": 1797976598.9825878,
+   "notes": [
+    "Kilon, the pirate, the Minotaur: ~25 s of coat cloth each when baked - to speed up"
+   ]
+  },
+  {
+   "name": "loading + memory",
+   "start": 1797976598.9825878,
+   "end": 1797976678.38998,
+   "notes": []
+  },
+  {
+   "name": "frame rate",
+   "start": 1797976678.38998,
+   "end": 1797976720.30147,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797976720.30147,
+   "end": 1797976760.8232367,
+   "notes": [],
+   "paused": true,
+   "was": "frame rate"
+  },
+  {
+   "name": "frame rate",
+   "start": 1797976760.8232367,
+   "end": 1797977061.2277899,
+   "notes": []
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797977061.2277899,
+   "end": 1797977267.5060833,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797977267.5060833,
+   "end": 1797977308.0400271,
+   "notes": [],
+   "paused": true,
+   "was": "fix: speed regressions"
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797977308.0400271,
+   "end": 1797977591.5711372,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797977591.5711372,
+   "end": 1797977632.1099725,
+   "notes": [],
+   "paused": true,
+   "was": "fix: speed regressions"
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797977632.1099725,
+   "end": 1797977733.3874955,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797977733.3874955,
+   "end": 1797977773.9465427,
+   "notes": [],
+   "paused": true,
+   "was": "fix: speed regressions"
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797977773.9465427,
+   "end": 1797978118.2184112,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797978118.2184112,
+   "end": 1797978158.7729743,
+   "notes": [],
+   "paused": true,
+   "was": "fix: speed regressions"
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797978158.7729743,
+   "end": 1797978341.1673172,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797978341.1673172,
+   "end": 1797978381.726228,
+   "notes": [],
+   "paused": true,
+   "was": "fix: speed regressions"
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797978381.726228,
+   "end": 1797978776.7106154,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797978776.7106154,
+   "end": 1797978817.2709904,
+   "notes": [],
+   "paused": true,
+   "was": "fix: speed regressions"
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797978817.2709904,
+   "end": 1797978888.180205,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797978888.180205,
+   "end": 1797978928.7385385,
+   "notes": [],
+   "paused": true,
+   "was": "fix: speed regressions"
+  },
+  {
+   "name": "fix: speed regressions",
+   "start": 1797978928.7385385,
+   "end": 1797979468.6747165,
+   "notes": []
+  },
+  {
+   "name": "frame rate (again)",
+   "start": 1797979468.6747165,
+   "end": 1797979794.6973064,
+   "notes": []
+  },
+  {
+   "name": "seams: normals and textures (asked meanwhile)",
+   "start": 1797979794.6973064,
+   "end": 1797980413.9060795,
+   "notes": []
+  },
+  {
+   "name": "frame rate (after the seams)",
+   "start": 1797980413.9060795,
+   "end": 1797980529.7369127,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797980529.7369127,
+   "end": 1797980570.283222,
+   "notes": [],
+   "paused": true,
+   "was": "frame rate (after the seams)"
+  },
+  {
+   "name": "frame rate (after the seams)",
+   "start": 1797980570.283222,
+   "end": 1797980651.3404462,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797980651.3404462,
+   "end": 1797980691.9159358,
+   "notes": [],
+   "paused": true,
+   "was": "frame rate (after the seams)"
+  },
+  {
+   "name": "frame rate (after the seams)",
+   "start": 1797980691.9159358,
+   "end": 1797980874.2423706,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797980874.2423706,
+   "end": 1797980914.8124774,
+   "notes": [],
+   "paused": true,
+   "was": "frame rate (after the seams)"
+  },
+  {
+   "name": "frame rate (after the seams)",
+   "start": 1797980914.8124774,
+   "end": 1797981502.3974817,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1797981502.3974817,
+   "end": 1797981542.944331,
+   "notes": [],
+   "paused": true,
+   "was": "frame rate (after the seams)"
+  },
+  {
+   "name": "frame rate (after the seams)",
+   "start": 1797981542.944331,
+   "end": 1797981664.7735786,
+   "notes": []
+  },
+  {
+   "name": "tests of what changed",
+   "start": 1797981664.7735786,
+   "end": 1797981699.7179368,
+   "notes": []
+  },
+  {
+   "name": "patch",
+   "start": 1797981699.7179368,
    "end": null,
    "notes": []
   }

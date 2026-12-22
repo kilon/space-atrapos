@@ -12,6 +12,7 @@ extends Node3D
 ## In space and the monsters' orbs: straight, as before. (Its state in metas - live bolts hot-reload.)
 
 const SPEED := 150.0              # (no longer a planet's shot's: those are ballistic - GUN, Gear's "muzzle")
+const WATER := "res://scripts/world/space/water_body.gd"
 const GUN := {"rifle": [880.0, 0.0011, 900.0], "pistol": [370.0, 0.0022, 420.0], "bow": [95.0, 0.0012, 260.0]}   # muzzle m/s, drag 1/m, range m - the people's guns (a bow: an arrow's)
 const BALLISTIC_LIFE := 6.0       # s at most
 const SLOWEST := 90.0             # m/s: slower than this it's spent - dropped (or under SPENT of its muzzle speed: an arrow)
@@ -179,7 +180,10 @@ func _impact(at: Vector3) -> void:
 	var col := tint if tint.a > 0.0 else (Color(0.4, 0.9, 1.0) if side == "player" else Color(1.0, 0.35, 0.2))
 	var back := -velocity.normalized()
 	var fx: Fx
-	if space:
+	if has_meta("water") and is_instance_valid(get_meta("water")):   # (into the water)
+		var wp: Node3D = get_meta("water")
+		(load(WATER) as GDScript).call("splash", cosmos, wp, wp.to_local(at), 0.7)
+	elif space:
 		fx = Fx.spawn("bolt_hit", cosmos.world, at, 2.5 if orb else (1.8 if big else 1.0), Fx.basis_up(back))
 	else:
 		var pl = cosmos.planet_below(at, 50.0) if cosmos.has_method("planet_below") else null
@@ -240,6 +244,15 @@ func step(a: Vector3, b: Vector3) -> bool:
 	var seg := b - a
 	var L := seg.length()
 	var dir := seg / maxf(L, 0.0001)
+	var pl: CosmosPlanet = null
+	var wet := INF
+	if not space:   # (the water in its way: a splash, and it's spent a couple of metres under - water_body.gd)
+		pl = cosmos.planet_below(b, 50.0)
+		if pl and pl.shape.sea == 1:
+			wet = (load(WATER) as GDScript).call("shot_in", pl, a, b)
+			if wet < INF:
+				L = minf(L, wet + 2.4)
+				b = a + dir * L
 	var hull_t: float = cosmos.hull_hit(a, dir, L) if not space and cosmos.has_method("hull_hit") else INF   # (a landed ship's hull in its way: CosmosHullGrid)
 	if not space:   # (a camp's palisade and tents, a town's walls, trunks and boulders: struck, and whoever's behind them safe)
 		hull_t = minf(hull_t, (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", cosmos, a, dir, minf(L, hull_t)))
@@ -276,8 +289,13 @@ func step(a: Vector3, b: Vector3) -> bool:
 		if d.cam_hit(a, dir, L) < L:
 			return true
 	# The ground.
-	var pl: CosmosPlanet = cosmos.planet_below(b, 50.0)
+	if pl == null and space:
+		pl = cosmos.planet_below(b, 50.0)
 	if pl:
+		if wet < INF:
+			_hit = a + dir * wet
+			set_meta("water", pl)
+			return true
 		var local := pl.to_local(b)   # (planet-local: its ground's frame)
 		if pl.shape.carved_near(local):   # (dug ground - a cave, a dungeon, a tunnel: its rock, not the face above)
 			if pl.shape.density(local) < 0.0:

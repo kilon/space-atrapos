@@ -19,8 +19,10 @@ const SHADER := preload("res://shaders/world/creature.gdshader")
 const EYE_GLOW := 2.5
 const SEEN := 220.0             # m: a part drawn within this
 const BLENDER := preload("res://scripts/world/looks/skin_blend.gd")
-const FLESH := ["torso", "neck", "skull", "muzzle", "limb", "leg", "tail", "ball"]   # (the shapes that are its body: grown into each other - _blend)
-const BLEND := 0.42             # (how far the blend reaches: a share of the thinner piece's thickness)
+const FLESH := ["torso", "neck", "skull", "muzzle", "limb", "leg", "tail", "ball",
+	"form:bird_head", "form:boar_head", "form:bug_head", "form:goat_head", "form:hare_head", "form:owl_body", "form:owl_head", "form:slug_neck",
+	"form:wolf_head"]   # (not the hooded snake's: made to meet as they are, their markings drawn by their own normals)   # (the shapes that are its body: grown into each other - _blend)
+const BLEND := 0.5             # (how far the blend reaches: a share of the thinner piece's thickness)
 const KEPT := 64                # species' meshes kept (the game's)
 
 ## What a piece is made of (creature.gdshader - COLOR g).
@@ -399,7 +401,7 @@ static func cobra_material(m: ShaderMaterial, k: Dictionary) -> void:
 	var hs := float(k["head"])
 	var base := b.y * 0.45 + b.y * 0.35
 	m.set_shader_parameter("cobra", Vector4(0.0, 0.0, 0.25, 0.0))
-	m.set_shader_parameter("cobra_c", Vector4(base - 0.22, 0.62, 0.42, 0.0))
+	m.set_shader_parameter("cobra_c", Vector4(base - 0.22, 0.62, 0.17, 0.0))
 	m.set_shader_parameter("cobra_jaw", Vector4(0.0, base + b.y * (0.25 + float(k.get("head_y", 0.0))) - hs * 0.09, -b.z * 0.5 + hs * 0.12, hs))
 
 
@@ -757,21 +759,89 @@ static func _join(pieces: Array, rests: Array, by_part: bool) -> Array:
 	var bins := {}
 	var flesh: Array = []
 	var order: Array = []
-	for p: Piece in pieces:
-		var id := (str(p.g) + "|" + p.part) if by_part else str(p.g)
+	var fine := _fine(pieces, rests)   # (its body's pieces, finer where they run into each other)
+	for at in pieces.size():
+		var p = pieces[at]
+		var id: String = (str(p.g) + "|" + p.part) if by_part else str(p.g)
 		if not bins.has(id):
 			bins[id] = [p.g, p.part if by_part else "", CreatureMesh.Bin.new()]
 			order.append(id)
 		var bin: CreatureMesh.Bin = bins[id][2]
 		var base := bin.v.size()
-		bin.add(CreatureMesh.shape(p.key), Transform3D(Basis.from_euler(p.rotation) * Basis.from_scale(p.scale), p.position), rests[p.g], p.kind, p.mask, p.tone)
-		if p.kind == COAT and p.key.get_slice(":", 0) in FLESH:
-			flesh.append([bin, base, bin.v.size(), rests[p.g], 0.45 if p.part.begins_with("head") else 1.0])   # (its head's forms kept: a finer blend)
+		bin.add(fine.get(at, CreatureMesh.shape(p.key)), Transform3D(Basis.from_euler(p.rotation) * Basis.from_scale(p.scale), p.position), rests[p.g], p.kind, p.mask, p.tone)
+		if _is_flesh(p):
+			flesh.append([bin, base, bin.v.size(), rests[p.g], _give(p)])
 	_blend(flesh)
 	var out: Array = []
 	for id: String in order:
 		out.append(bins[id])
 	return out
+
+
+static func _is_flesh(p) -> bool:
+	var f: String = p.key.get_slice(":", 0)
+	return p.kind == COAT and ((f + ":" + p.key.get_slice(":", 1)) if f == "form" else f) in FLESH
+
+
+## Piece `p`'s share of the blend: its head's small forms kept, the head itself grown well into its neck.
+static func _give(p) -> float:
+	return 1.0 if not p.part.begins_with("head") else (0.6 if p.key.begins_with("skull") or p.key.begins_with("form") else 0.45)
+
+
+## The body's pieces' shapes made finer about their joins (skin_blend.gd refine): {the piece's place in `pieces`: its shape}.
+static func _fine(pieces: Array, rests: Array) -> Dictionary:
+	var parts: Array = []
+	var who: Array = []
+	for at in pieces.size():
+		var p = pieces[at]
+		if not _is_flesh(p):
+			continue
+		var s: Array = CreatureMesh.shape(p.key)
+		var xf: Transform3D = (rests[p.g] as Transform3D) * Transform3D(Basis.from_euler(p.rotation) * Basis.from_scale(p.scale), p.position)
+		var nb := xf.basis.inverse().transposed()
+		var v: PackedVector3Array = xf * (s[0] as PackedVector3Array)
+		var n: PackedVector3Array = (s[1] as PackedVector3Array).duplicate()
+		for i in n.size():
+			n[i] = (nb * n[i]).normalized()
+		parts.append({"v": v, "n": n, "idx": s[4], "k": _reach(v, _give(p))})
+		who.append(at)
+	var out := {}
+	var made: Array = BLENDER.refine(parts)
+	for j in made.size():
+		var born: Array = made[j]["born"]
+		if born.is_empty():
+			continue
+		var s: Array = (CreatureMesh.shape(pieces[who[j]].key) as Array).duplicate()
+		var v := (s[0] as PackedVector3Array).duplicate()
+		var n := (s[1] as PackedVector3Array).duplicate()
+		var uv := (s[2] as PackedVector2Array).duplicate()
+		var c := (s[3] as PackedColorArray).duplicate()
+		for e: Array in born:
+			v.append((v[e[0]] + v[e[1]]) * 0.5)
+			var m := n[e[0]] + n[e[1]]
+			n.append(m.normalized() if m.length_squared() > 1e-6 else n[e[0]])
+			uv.append((uv[e[0]] + uv[e[1]]) * 0.5)
+			c.append(c[e[0]].lerp(c[e[1]], 0.5))
+		s[0] = v
+		s[1] = n
+		s[2] = uv
+		s[3] = c
+		if s.size() < 6:
+			s.append([])
+		s.append(s[4])   # (from afar: CreatureMesh.Bin's "far")
+		s[4] = made[j]["idx"]
+		out[who[j]] = s
+	return out
+
+
+## How far a skin's blend reaches: a share of how thick it is.
+static func _reach(v: PackedVector3Array, give: float) -> float:
+	var box := AABB(v[0], Vector3.ZERO) if not v.is_empty() else AABB()
+	for q in v:
+		box = box.expand(q)
+	var s := [box.size.x, box.size.y, box.size.z]
+	s.sort()
+	return float(s[1]) * BLEND * give
 
 
 ## The pieces of one body (`flesh`: [its Bin, its first vertex, past its last, its pivot's place, its
@@ -784,17 +854,27 @@ static func _blend(flesh: Array) -> void:
 		var xf: Transform3D = f[3]
 		var v := bin.v.slice(f[1], f[2])
 		var n := bin.n.slice(f[1], f[2])
-		var box := AABB(xf * v[0], Vector3.ZERO) if not v.is_empty() else AABB()
 		for i in v.size():
 			v[i] = xf * v[i]
 			n[i] = (xf.basis * n[i]).normalized()
-			box = box.expand(v[i])
-		var s := [box.size.x, box.size.y, box.size.z]
-		s.sort()
-		parts.append({"v": v, "n": n, "k": float(s[1]) * BLEND * float(f[4])})
+		var masks := PackedColorArray()   # (what paints it: its pale tips, its bare skin - run into each other's too)
+		masks.resize(v.size())
+		for i in v.size():
+			var col := bin.c[int(f[1]) + i]
+			masks[i] = Color(col.r, col.a, 0.0, 1.0)
+		parts.append({"v": v, "n": n, "k": _reach(v, float(f[4])), "c": masks})
 	BLENDER.run(parts)
+	var wide := 0.0
+	for p: Dictionary in parts:
+		wide = maxf(wide, p["k"])
+	var way: Array = BLENDER.facing(parts, maxf(wide * 0.45, 0.02))
 	for j in flesh.size():
 		var bin: CreatureMesh.Bin = flesh[j][0]
+		if not bin.has_meta("face"):
+			var none := PackedFloat32Array()
+			none.resize(bin.rest.size())
+			bin.set_meta("face", none)
+		var face: PackedFloat32Array = bin.get_meta("face")
 		var back := (flesh[j][3] as Transform3D).affine_inverse()
 		var at: int = flesh[j][1]
 		var v: PackedVector3Array = parts[j]["v"]
@@ -802,6 +882,13 @@ static func _blend(flesh: Array) -> void:
 		for i in v.size():
 			bin.v[at + i] = back * v[i]
 			bin.n[at + i] = (back.basis * n[i]).normalized()
+			var s: Vector3 = way[j][i]
+			for q in 3:   # (what paints it: where it now rests, the way its skin faces there - the same on both sides of a join)
+				bin.rest[(at + i) * 3 + q] = v[i][q]
+				face[(at + i) * 3 + q] = s[q]
+			var mk: Color = parts[j]["c"][i]
+			bin.c[at + i] = Color(mk.r, bin.c[at + i].g, bin.c[at + i].b, mk.g)
+		bin.set_meta("face", face)
 
 
 ## (The main thread: the renderer's) The joined pieces as meshes: [[pivot index, part id, mesh, casts a shadow]...].
@@ -882,12 +969,12 @@ static func _piece_joints(body: Node3D, joints: Array, kit: Kit) -> void:
 	for j: Array in joints:
 		done[str(j[1])] = true
 	var ids := {"body": true}
-	for p: Piece in kit.pieces:
+	for p in kit.pieces:
 		if p.part != "":
 			ids[p.part] = true
 	var rests := _rests(kit.groups, body)
-	for p: Piece in kit.pieces:
-		var id := p.part
+	for p in kit.pieces:
+		var id: String = p.part
 		if id == "" or id == "body" or done.has(id):   # (the body: the root, joined to nothing)
 			continue
 		var parent := "body"
@@ -1375,8 +1462,9 @@ static func _species_extras(body: Node3D, head: Node3D, k: Dictionary, kit: Kit,
 
 ## A piece: shape `key` hung on `parent` at `at`, `size` big, of `part`, made of `kind` - turned, masked or resized
 ## after by what it returns. (A piece of no size - a species without one - isn't made.)
-static func _part(kit: Kit, key: String, parent: Node3D, at: Vector3, size: Vector3, part := "", kind := COAT) -> Piece:
-	var g := kit.groups.find(parent)
+## (`kit` and the pieces untyped: Morpheas builds this script on the side, a copy whose classes are its own)
+static func _part(kit, key: String, parent: Node3D, at: Vector3, size: Vector3, part := "", kind := COAT) -> Piece:
+	var g: int = kit.groups.find(parent)
 	if g < 0:
 		g = kit.groups.size()
 		kit.groups.append(parent)

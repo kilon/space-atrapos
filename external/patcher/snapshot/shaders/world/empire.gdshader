@@ -223,7 +223,7 @@ float coursed(vec3 p, vec3 n, float h) {
 	vec2 w = vec2(0.006, 0.015);
 	vec2 j = smoothstep(w, w + px * 1.2, e);
 	float far = smoothstep(0.25, 0.7, max(px.x, px.y));
-	return mix((0.86 + 0.24 * tone) * mix(0.62, 1.0, min(j.x, j.y)), 0.95, far);
+	return mix((0.82 + 0.3 * tone) * mix(0.74, 1.0, min(j.x, j.y)), 0.95, far);
 }
 
 // Windows by the metre, in storeys: x how lit, y 1 on a pane, z the stone between them (a pier every third window, a sill

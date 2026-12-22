@@ -80,7 +80,7 @@ float dens(vec3 q, float h, float cv, float full, bool fine) {
 	} else {
 		d -= 0.035 * (1.0 - full * 0.6);
 	}
-	return clamp(d / soft * 1.9, 0.0, 1.0) * up;
+	return clamp(d / soft * 1.9 / (1.0 + 7.0 * full * (1.0 - full)), 0.0, 1.0) * up;   // (a sheet's torn border let go softly, not cut out)
 }
 
 void fragment() {
@@ -172,8 +172,12 @@ void fragment() {
 		}
 	}
 	// --- the light: white by day, gold and rose at dawn and dusk (where you stand, under them; where they are, from over)
+	// (from under, those far off share your daylight: the world's small, and the ones low over the horizon stand over its
+	// night already - black against a bright sky)
+	float sy = dot(eu, sun_dir);
 	float sd = dot(up, sun_dir);
-	float se = mix(sd, dot(eu, sun_dir), under);
+	sd = mix(sd, max(sd, sy), under * 0.8);
+	float se = mix(sd, sy, under);
 	float day = smoothstep(-0.12, 0.3, sd);
 	float glow = exp(-pow((se - 0.03) / 0.14, 2.0));
 	vec3 dusk = mix(vec3(1.0, 0.5, 0.2), vec3(0.95, 0.34, 0.42), smoothstep(0.1, -0.1, se));
@@ -237,7 +241,7 @@ void fragment() {
 				tau += dens(q + qs * 0.034, h + 0.034 * ih * max(sd, 0.12), cv, full, false) * 0.03;
 				tau *= EXT * cyc_gap;
 				float lit = max(exp(-tau), 0.42 * exp(-tau * 0.3));
-				lit *= mix(1.0, 1.0 - exp(-d * 5.0 - h * 1.5), 0.45);    // (edges facing away from the sun a little darker: powder)
+				lit *= mix(1.0, 1.0 - exp(-d * 5.0 - h * 1.5), mix(0.45, 1.0, smoothstep(0.0, 0.25, max(full, wdark))));    // (edges facing away from the sun a little darker: powder)
 				float hh = clamp(h, 0.0, 1.0);
 				vec3 c = sunc * lit * phase * (1.0 - dark * mix(1.0, 0.35, 1.0 - under)) + sky * mix(0.3, 0.8, hh) * (1.0 - dark * mix(0.55, 0.3, 1.0 - under));
 				c += vec3(0.75, 0.85, 1.0) * boom * 1.6;

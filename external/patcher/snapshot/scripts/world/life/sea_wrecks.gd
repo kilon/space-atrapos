@@ -609,7 +609,7 @@ func marks() -> Array:
 
 ## A market trader's word of an old wreck on this world you don't know of yet: [choice text, callable] or [].
 static func rumour(cosmos: Node, say: Callable) -> Array:
-	var w: Node3D = cosmos.get("walker") if cosmos else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos.get("walker")) else null
 	if w == null or w.get("planet") == null or int(w.planet.shape.sea) != 1:
 		return []
 	var pl: Node3D = w.planet

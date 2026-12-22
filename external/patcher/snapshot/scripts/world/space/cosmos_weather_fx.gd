@@ -15,7 +15,9 @@ extends Node3D
 const TICK_S := 0.25            # s between looks at the weather where you are
 const WORLDS_S := 1.5           # s between the worlds' cells sent to their clouds and ground
 const BOX := WeatherLook.BOX    # m round the camera: where it falls
-const KINDS := ["rain", "snow", "ash", "splash"]
+const KINDS := ["rain", "snow", "ash", "splash", "hail", "hop"]
+const BETWEEN := "res://scripts/world/space/weather_between.gd"   # mist, hail, gusts, the rainbow: when and how much
+const AIR := "res://scripts/world/space/weather_air.gd"           # the mist and the rainbow drawn
 
 var cosmos: Node
 var now := {}                   # the weather where you are (PlanetWeather.at), {} off a world
@@ -62,10 +64,13 @@ func _process(delta: float) -> void:
 	var precip := float(now.get("precip", 0.0)) if not sheltered else 0.0
 	var falls := str(now.get("falls", ""))
 	var storm := float(now.get("storm", 0.0))
-	var w: Node3D = cosmos.get("walker")
+	var hail := float(now.get("hail", 0.0)) if precip > 0.03 else 0.0
+	var w: Node3D = cosmos.get("walker") if is_instance_valid(cosmos.get("walker")) else null
 	var wet_eye := _eye_under(cam)   # (the camera under water - looked at every frame: no drop or flake down there, not even the last ones)
 	for k in KINDS:   # (what falls here: its particles on, round the camera; the others off; the rain's splashes round your feet)
 		var on: bool = (k == falls or (k == "splash" and falls == "rain" and w != null and w.get("deck") == null)) and precip > 0.03
+		if k == "hail" or k == "hop":   # (the hailstones, and their hopping on the ground round your feet)
+			on = hail > 0.03 and (k == "hail" or w != null and w.get("deck") == null)
 		var gp: GPUParticles3D = _parts.get(k)
 		if on and gp == null:
 			gp = make_particles(k)
@@ -76,12 +81,13 @@ func _process(delta: float) -> void:
 		gp.emitting = on and not wet_eye
 		gp.visible = not wet_eye
 		if on and not wet_eye:
-			_follow(gp, cam, k, precip, storm)
+			_follow(gp, cam, k, hail if k == "hail" or k == "hop" else precip, storm)
 			if k == "rain" or k == "snow":
 				(load("res://scripts/world/life/more_clips.gd") as GDScript).call("precip", gp, k)   # (the rain / snow clip saved in the Animation editor)
 	_lightning(delta, cam, storm if not sheltered else 0.0)
 	_sounds(delta, precip, storm, falls)
 	_sway(delta)
+	(load(AIR) as GDScript).call("tick", self, delta)
 	(load("res://scripts/world/life/ambient_clips.gd") as GDScript).call("tick", delta)   # (the town / nature motion clips: one sample a kind, to the shaders)
 	(load("res://scripts/world/life/fx_clips.gd") as GDScript).call("tick", delta)   # (effects' timelines: noticed when saved, ~1 s)
 	(load("res://scripts/world/life/more_clips.gd") as GDScript).call("tick", delta)   # (rain / snow, radar, fish, engine flicker clips: one sample a kind)
@@ -142,9 +148,9 @@ func _look(cam: Camera3D) -> void:
 	planet = pl
 	var local := pl.to_local(cam.global_position)   # (planet-local: its weather's cells turn with it)
 	var u := local.normalized()
-	now = pl.weather.at(u, Galaxy.time, pl.sun_local)
+	now = (load(BETWEEN) as GDScript).add(pl.weather, u, Galaxy.time, pl.sun_local, pl.weather.at(u, Galaxy.time, pl.sun_local))
 	now["alt"] = local.length() - pl.radius
-	var w: Node3D = cosmos.get("walker")
+	var w: Node3D = cosmos.get("walker") if is_instance_valid(cosmos.get("walker")) else null
 	sheltered = cosmos.get("docked") == true or cosmos.get("dungeon") != null
 	if w and is_instance_valid(w):
 		if w.get("deck") != null or w.get("diving") or w.get("swimming") and float(now["alt"]) < 0.0:
@@ -188,34 +194,56 @@ func _look_gas(gas: Node, cam: Camera3D) -> void:
 	covered = cosmos.get("docked") == true
 
 
-## The particles placed over the camera, square to the world's up; how much falls, the wind.
+## The particles falling round the camera; how much falls, the wind. The world turns - its ground runs tens of metres a
+## second through space - so they live in its own frame: each one's node stands still on the ground (its "anchor",
+## planet-local) and only where they start from moves with you; set down anew once you're ANCHOR_M from it.
+const ANCHOR_M := 60.0
 func _follow(gp: GPUParticles3D, cam: Camera3D, k: String, precip: float, storm: float) -> void:
 	var u := (cam.global_position - planet.global_position).normalized()
-	var f := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()
-	var at := cam.global_position + u * (16.0 if k == "rain" else 3.0)
-	if k == "splash":   # (on the ground round your feet)
+	var fast := k == "rain" or k == "hail"
+	var at := cam.global_position + u * (16.0 if fast else 3.0)
+	if k == "splash" or k == "hop":   # (on the ground round your feet)
 		var wk: Node3D = cosmos.walker
 		var lw := planet.to_local(wk.global_position)
 		at = planet.to_global(lw.normalized() * (planet.radius + wk.floor_at(lw) + 0.03))
-		gp.global_transform = Transform3D(Basis(f, u, f.cross(u)), at)
-		gp.amount_ratio = clampf(precip * (1.0 + storm), 0.05, 1.0)
-		return
-	gp.global_transform = Transform3D(Basis(f, u, f.cross(u)), at)
+	var la := planet.to_local(at)
+	var an: Transform3D = gp.get_meta("anchor", Transform3D.IDENTITY)
+	if not gp.has_meta("anchor") or gp.get_meta("anchor_of", 0) != planet.get_instance_id() or an.origin.distance_to(la) > ANCHOR_M:
+		var lu := la.normalized()
+		var f := lu.cross(Vector3.UP if absf(lu.y) < 0.9 else Vector3.RIGHT).normalized()
+		an = Transform3D(Basis(f, lu, f.cross(lu)), la)
+		gp.set_meta("anchor", an)
+		gp.set_meta("anchor_of", planet.get_instance_id())
+		gp.local_coords = true
+		gp.visibility_aabb = AABB(Vector3(-1, -1, -1) * (ANCHOR_M + BOX + 20.0), Vector3(2, 2, 2) * (ANCHOR_M + BOX + 20.0))
+	gp.global_transform = planet.global_transform * an
 	gp.amount_ratio = clampf(precip * (1.0 + storm), 0.05, 1.0)
 	var pm := gp.process_material as ParticleProcessMaterial
-	var wind := Vector3(0.6, 0.0, 0.25) * storm * (3.0 if k == "rain" else 6.0)   # (in a storm, slanting; a blizzard driven)
-	var blow := gp.global_basis * wind
-	var gale := float(now.get("wind", 0.0))
+	var from := an.affine_inverse() * la   # (where they start from, in the node's frame)
+	if k == "splash" or k == "hop":
+		pm.emission_shape_offset = from
+		return
+	# (it leans before the wind there is, gust by gust - a blizzard driven, a cyclone's flat)
+	var blow := Vector3.ZERO
+	var gale := maxf(float(now.get("wind", 0.0)), minf(float(now.get("air_wind", 0.0)) * 0.6, 0.45))
 	var slant := Vector3.ZERO
 	if gale > 0.02:   # (a cyclone's wind: the rain driven flat before it, harder towards the eyewall)
-		var wd: Vector3 = planet.global_basis * (now.get("wind_dir", Vector3.ZERO) as Vector3)
-		blow = blow * (1.0 - gale) + wd * gale * (34.0 if k == "rain" else 16.0)
-		slant = gp.global_basis.inverse() * wd * gale * (1.5 if k == "rain" else 3.0)
-		gp.global_position -= wd * gale * (14.0 if k == "rain" else 6.0)   # (from upwind: it lands round you)
+		var wd: Vector3 = an.basis.inverse() * (now.get("air_dir", now.get("wind_dir", Vector3.ZERO)) as Vector3)
+		var part := 0.45 if k == "hail" else 1.0   # (stones: heavier, straighter)
+		blow = wd * gale * (34.0 if fast else 16.0) * part
+		slant = wd * gale * (1.5 if fast else 3.0) * part
+		if fast:   # (from as far upwind as it's carried while it falls to you: it comes down round your eye)
+			var s := gale * 1.5 * part
+			var v := 16.0 / sqrt(1.0 + s * s)
+			var tm := (sqrt(v * v + 2.0 * 22.0 * 16.0) - v) / 22.0
+			from -= wd * (v * s * tm + 0.5 * blow.length() * tm * tm)
+		else:
+			from -= wd * gale * 6.0
+	pm.emission_shape_offset = from
 	var dir := (Vector3(0, -1, 0) + slant).normalized()
 	if not pm.direction.is_equal_approx(dir):
 		pm.direction = dir
-	pm.gravity = -u * (22.0 if k == "rain" else 1.2) + blow
+	pm.gravity = Vector3(0, -22.0 if fast else -1.2, 0) + blow
 
 
 ## A storm's lightning: now and then a bolt from the cloud base to the ground, its

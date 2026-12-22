@@ -9,7 +9,8 @@ extends RefCounted
 
 const ROOT := "user://cache/towns/"
 const CJ := preload("res://scripts/core/cache_janitor.gd")   # (the caches' janitor: what's read stamped, kept)
-const FORMAT := 1
+const FORMAT := 2   # (2: each mesh's extra channels' formats kept - without them a mesh that has any can't be made again)
+const EXTRA := 0xFFF << Mesh.ARRAY_FORMAT_CUSTOM_BASE   # the bits that say what CUSTOM0-3 hold
 
 static var _sig := ""
 static var _mx := Mutex.new()
@@ -35,12 +36,14 @@ static func read(path: String) -> Dictionary:
 	var out: Dictionary = _thaw(v)
 	out.erase("_format")
 	var meshes: Array = []
+	var fmts: Array = out.get("mesh_formats", [])
 	for a: Array in out.get("mesh_arrays", []):
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, int(fmts[meshes.size()]) if meshes.size() < fmts.size() else 0)
 		LodKit.later(m, [a], 0, true)   # (its levels of detail made as a fresh one's are)
 		meshes.append(m)
 	out.erase("mesh_arrays")
+	out.erase("mesh_formats")
 	out["meshes"] = meshes
 	return out
 
@@ -54,11 +57,25 @@ static func write(path: String, out: Dictionary) -> void:
 		if k != "meshes":
 			keep[k] = out[k]
 	var arrays: Array = []
+	var fmts: Array = []
 	for m in out["meshes"]:
-		if not m is ArrayMesh or (m as ArrayMesh).get_surface_count() < 1:
+		if not m is ArrayMesh:
 			return   # (not the kind it knows: not kept)
-		arrays.append((m as ArrayMesh).surface_get_arrays(0))
+		LodKit.swap_lock.lock()   # (its levels of detail swapped in on the main thread at any moment: its surfaces gone in between)
+		var arr: Array = []
+		var fmt := 0
+		if (m as ArrayMesh).get_surface_count() > 0:
+			arr = LodKit.source(m)   # (as it was made: read back from the graphics card, a city froze the game up to half a second)
+			if arr.is_empty():
+				arr = (m as ArrayMesh).surface_get_arrays(0)
+			fmt = int((m as ArrayMesh).surface_get_format(0)) & EXTRA
+		LodKit.swap_lock.unlock()
+		if arr.is_empty():
+			return   # (an empty piece must never be kept)
+		arrays.append(arr)
+		fmts.append(fmt)
 	keep["mesh_arrays"] = arrays
+	keep["mesh_formats"] = fmts
 	keep["_format"] = FORMAT
 	var ok := [true]
 	keep = _freeze(keep, ok)

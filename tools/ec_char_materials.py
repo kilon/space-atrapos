@@ -55,6 +55,11 @@ def scan():
 
 def main():
     mats, palettes = scan()
+    # (a paint no skin names any more is kept as it last was: its number is for good, and a saved model may wear it)
+    if os.path.exists(OUT):
+        for k, rec in json.load(open(OUT, encoding="utf-8"))["materials"].items():
+            if k not in mats:
+                mats[k] = dict(rec, retired=True)
     data = {"v": 1, "note": "made by tools/ec_char_materials.py from the android kit's skins - don't edit by hand",
             "materials": {k: mats[k] for k in sorted(mats)}, "palettes": {k: palettes[k] for k in sorted(palettes)}}
     text = json.dumps(data, indent=1) + "\n"

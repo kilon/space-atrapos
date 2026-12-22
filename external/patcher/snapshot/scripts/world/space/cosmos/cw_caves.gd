@@ -477,11 +477,42 @@ func _god_rays(lp: CosmosPlanet, w: Dictionary, inside: bool) -> void:
 		e = local.normalized().dot(to_sun)
 		var uv := cam.unproject_position(sp) / get_viewport().get_visible_rect().size
 		var on := 1.0 - smoothstep(0.25, 0.7, maxf(maxf(-uv.x, uv.x - 1.0), maxf(-uv.y, uv.y - 1.0)))   # (the sun on screen, or not far off it)
-		k = 0.65 * near * smoothstep(-0.04, 0.1, e) * smoothstep(0.05, 0.45, facing) * on
+		k = lerpf(0.95, 0.5, smoothstep(0.1, 0.6, e)) * near * smoothstep(-0.04, 0.1, e) * smoothstep(0.05, 0.45, facing) * on
 		k *= 1.0 - 0.55 * float(w.get("cover", 0.0)) - 0.4 * float(w.get("storm", 0.0)) - 0.3 * float(w.get("precip", 0.0))
 		_rays.sun_uv = uv
 	_rays.strength = maxf(k, 0.0)
 	_rays.tint = Color(1.0, 0.94, 0.82).lerp(Color(1.0, 0.6, 0.3), 1.0 - smoothstep(0.0, 0.35, e))
+	_rays.reach = 0.8
+	_air_light(lp, w, inside, e)
+
+
+## The light in the air near you (Godot's volumetric fog: the sun's shadows stand in it - shafts between the trees, the
+## houses, the hills, wherever you look): thick while the sun's low, a trace by day, more in damp air; none by night,
+## indoors, underground, high up or in space - and none without shadows (a plain haze then).
+func _air_light(lp: CosmosPlanet, w: Dictionary, inside: bool, e: float) -> void:
+	if _env == null or CosmosPlanet.COMPAT:
+		return
+	var dens := 0.0
+	if lp and not inside and dungeon == null and light.shadow_enabled and lp.atmo_radius > lp.radius:
+		var alt := (cam.global_position - lp.global_position).length() - lp.radius
+		var near := 1.0 - smoothstep(200.0, 700.0, alt)
+		var day := smoothstep(-0.02, 0.06, e)
+		dens = near * day * (lerpf(0.009, 0.0012, smoothstep(0.08, 0.5, e)) + 0.004 * float(w.get("precip", 0.0)))
+		dens *= 1.0 - 0.5 * float(w.get("storm", 0.0))
+	var mist := float(weather_fx.get_meta("mist", 0.0)) if weather_fx and not inside and dungeon == null else 0.0   # (mist lying: its fog is this one's - WeatherAir)
+	var warm := float(weather_fx.get_meta("air_warm", 0.0)) > 0.0 if weather_fx else false
+	var on := dens > 0.0004 or mist > 0.01 or warm
+	if _env.volumetric_fog_enabled != on:
+		_env.volumetric_fog_enabled = on
+	var an := lerpf(0.7, 0.15, minf(mist * 1.5, 1.0))   # (mist glows all round, not only towards the sun)
+	if on and absf(_env.volumetric_fog_anisotropy - an) > 0.01:
+		_env.volumetric_fog_anisotropy = an
+	if on and absf(_env.volumetric_fog_density - dens) > dens * 0.02:
+		_env.volumetric_fog_density = dens
+		_env.volumetric_fog_length = 110.0
+		_env.volumetric_fog_detail_spread = 1.6
+		_env.volumetric_fog_ambient_inject = 0.0
+		_env.volumetric_fog_sky_affect = 0.0   # (the sky's own air: atmosphere.gdshader)
 
 
 ## The weather's veil: rain, snow, ash falling round you close the distance in - a grey
@@ -493,15 +524,19 @@ func _weather_fog(w: Dictionary, indoors: bool) -> void:
 	var falls := str(w.get("falls", "rain"))
 	var storm := float(w.get("storm", 0.0))
 	var dens := p * (0.004 + 0.012 * storm) * (2.2 if falls == "snow" else (1.6 if falls == "ash" else 1.0))
+	var mist := float(weather_fx.get_meta("mist", 0.0)) if weather_fx and not indoors else 0.0
+	dens = maxf(dens, mist * 0.0035)   # (mist: the distance lost in it too)
 	var on := dens > 0.0004
 	if _env.fog_enabled != on:
 		_env.fog_enabled = on
 	if not on:
 		return
 	var col := Color(0.62, 0.65, 0.7) if falls == "rain" else (Color(0.85, 0.88, 0.93) if falls == "snow" else Color(0.38, 0.35, 0.32))
+	if mist > 0.0 and p < 0.05:
+		col = Color(0.74, 0.78, 0.84).lerp(light.light_color, 0.35)
 	_env.fog_light_color = col * (0.35 + 0.65 * light.light_energy)
 	_env.fog_density = dens
-	_env.fog_sky_affect = 0.85
+	_env.fog_sky_affect = 0.85 if p > 0.05 else 0.25
 	_env.fog_sun_scatter = 0.0
 
 

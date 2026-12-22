@@ -108,6 +108,8 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 			var m: Mesh = sf["mesh"]
 			var tm := m.generate_triangle_mesh()
 			var n: int = MorpheasView.mesh_surface_stats(m, 0)[0] if m.get_surface_count() > 0 else 0
+			if n == 0 and tm == null:
+				continue   # (an empty mesh - a station without lanes: no part)
 			var g := []   # (what it's made of - a knob turned: the same part kept, MorpheasView.update_in_place)
 			for k in m.get_surface_count():
 				g.append(hash(m.surface_get_arrays(k)))

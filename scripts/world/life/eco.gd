@@ -24,6 +24,7 @@ const SHARE := 0.6         # of what its prey breed at best, the most the hunter
 const FED_LINE := 0.55      # its share of what it wants: over it, it breeds; under, it starves
 const RETURN_S := 1200.0    # s a kind is gone before a few wander back in
 const RETURN_N := 3.0       # ...how many (hunters: 2 - a pair)
+const CAPS_V := 2.0          # (the numbers' own version, in a save: cap_of raised since)
 const BROOD := "res://scripts/world/life/brood.gd"
 ## Kinds whose numbers are set by hand (the user's, 2026-12-16: "360 triceratops for an earth planet like this and 120 t
 ## rexes"): [what its world holds, where it settles]. The giants' herds hold near 360 under 120 tyrannosaurs - so a
@@ -51,7 +52,7 @@ static func cap_of(k: Dictionary) -> float:
 		if bool(k.get("monster", false)) or bool(k.get("rampage", false)):
 			return clampf(roundf(80.0 / sqrt(hp)), 2.0, 5.0)
 		return clampf(roundf(60.0 / sqrt(hp)), 3.0, 16.0)
-	return clampf(roundf(950.0 / sqrt(hp)), 6.0, 220.0)
+	return clampf(roundf(2400.0 / sqrt(hp)), 15.0, 550.0)   # (2026-12-22: two and a half times what it was)
 
 
 ## A hunter's meat (health) a second: a wolf its own weight a MEAL, bigger ones less for their weight (weight^0.75, as
@@ -211,6 +212,9 @@ static func _state(key: String, kinds: Array, now: float) -> Dictionary:
 			else:
 				n[id] = room(k, kinds) * 0.6 if hunter(k) else cap_of(k) * 0.7
 			st["y"][id] = floorf(float(n[id]) * 0.2)
+		elif float(st.get("v", 1.0)) < CAPS_V and stock.is_empty() and not hunter(k):   # (a save from when worlds held fewer: as many more at once)
+			n[id] = minf(float(n[id]) * 2.5, cap_of(k))
+	st["v"] = CAPS_V
 	return st
 
 

@@ -87,6 +87,6 @@ func test_other_flyers_unchanged() -> void:
 	for id in ["moth", "firefly", "frostray", "emberqueen"]:
 		var c := _creature(id)
 		check(c._fly == null, "%s: not the dragonfly's model" % id)
-		check_eq(c._wings.size(), 2, "%s: the generic flyer's two wings" % id)
+		check_eq(c._wings.size(), 0 if id == "firefly" else 2, "%s: the generic flyer's two wings (the firefly's its lantern's own shape)" % id)
 		c.queue_free()
 	await tree.process_frame

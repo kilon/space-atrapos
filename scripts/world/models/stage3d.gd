@@ -491,13 +491,13 @@ const LOOKS := [
 	[["gold", "bronze", "trim"], 1.0, 0.24],                         # polished gold and bronze
 	[["blade"], 1.0, 0.2],                                           # a honed blade
 	[["marble"], 0.0, 0.42],                                         # polished stone
-	[["bone", "hide", "wing", "skin", "claw", "horn"], 0.0, 0.62],   # bone, horn, hide: matte
+	[["bone", "hide", "wing", "skin", "claw", "horn", "sucker"], 0.0, 0.62],   # bone, horn, hide, a tentacle's suckers: matte
 	[["leather", "coat", "hat", "haft", "quiver"], 0.0, 0.75],       # leather, heavy cloth, a wrapped haft
 	[["boot"], 0.0, 0.6],                                            # a boot's moulded sole and upper
 	[["orange", "body", "line"], 0.0, 0.3],                          # enamel paint (the rifles' bodies, the painted lines)
 	[["gun"], 0.9, 0.34],                                            # gunmetal, brushed
 	[["armor", "armour"], 0.0, 0.34],                                # lacquered plates
-	[["red", "navy", "blue", "dark"], 0.0, 0.3],                     # enamel paint
+	[["red", "navy", "blue", "dark", "paint", "cream", "night"], 0.0, 0.3],   # enamel paint
 	[["grey"], 0.85, 0.4],                                           # bare alloy, brushed
 	[["joint", "cable"], 0.0, 0.66],                                 # rubber, braided cable
 ]

@@ -511,10 +511,62 @@ func test_leaf_coverage_holds() -> void:
 
 func test_no_dither_in_flora_shaders() -> void:
 	# Level changes are geometry, not pixels thrown away: the flora shader's only
-	# discards cut a leaf card to its leaves and an impostor to its outline.
+	# discards cut a leaf card to its leaves, a clump to its foliage and an impostor to its outline.
 	var src := FileAccess.get_file_as_string("res://shaders/world/flora.gdshaderinc")
-	check_eq(src.count("discard"), 2, "two discards: the leaf's outline and the impostor's")
+	check_eq(src.count("discard"), 3, "three discards: the leaf's outline, the clump's and the impostor's")
 	check(not src.contains("FRAGCOORD") and not src.contains("LOD_T"), "no screen dither, no blend band")
+
+
+## The wood carries where it is on its limb (CUSTOM1: the bark run up it), each species its own bark; the crowns' pictures are there.
+func test_bark_laid_along_the_limbs() -> void:
+	for sp: Dictionary in _ocean()[1]:
+		if not sp["kind"] in ["tree", "spire"]:
+			continue
+		var a: Array = sp["lods"][0][0]
+		var limb: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+		var u2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+		check_eq(limb.size(), u2.size() * 4, "%s: a place on its limb for every vertex" % sp["design"])
+		var bad := 0
+		for i in u2.size():
+			var wood := u2[i].x < 0.5
+			var laid := limb[i * 4 + 3] > 0.5 and absf(Vector2(limb[i * 4], limb[i * 4 + 1]).length() - 1.0) < 0.01
+			if wood and not laid:
+				bad += 1
+			elif wood and roundi(u2[i].x / 0.07) != int(CosmosFlora.BARK_OF.get(sp["design"], 0)):
+				bad += 1
+		check_eq(bad, 0, "%s: its wood all laid with its own bark" % sp["design"])
+	for e: Array in [["LEAVES", 11], ["BARK", 7]]:
+		var t: TextureLayered = load((load("res://scripts/world/looks/surface_tex.gd") as GDScript).get_script_constant_map()[e[0]])
+		check(t != null and t.get_layers() == int(e[1]), "%s: %d pictures" % e)
+
+
+## A large tree stands in a gale: its trunk still, its crown only stirring (flora.gdshaderinc's sway, worked out here at full wind).
+func test_large_trees_stand_in_a_gale() -> void:
+	for sp: Dictionary in _ocean()[1]:
+		if not sp["kind"] in ["tree", "spire"]:
+			continue
+		for l in [0, (sp["lods"] as Array).size() - 1]:
+			var a: Array = sp["lods"][l][0]
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+			var h := 0.0
+			for q in v:
+				h = maxf(h, q.y)
+			var top := 0.0
+			var low := 0.0
+			for i in v.size():
+				if uv[i].x > 0.9:
+					continue
+				var hs := fmod(uv[i].y, 256.0)
+				hs = minf(hs, 2.0) + maxf(hs - 2.0, 0.0) * 0.2
+				var k := 1.5 * 0.04 * pow(maxf(hs, 0.0), 1.3) + 0.0015 * pow(clampf(v[i].y, 0.0, 3.0), 1.3)
+				top = maxf(top, k)
+				if v[i].y < h * 0.4:
+					low = maxf(low, k)
+			print("SWAY %s lod %d: %.1f m, top %.1f cm, lower part %.1f cm" % [sp["design"], l, h, top * 100.0, low * 100.0])
+			if h > 6.0:
+				check(top < 0.06, "%s (%.1f m): its top moves %.1f cm in a gale" % [sp["design"], h, top * 100.0])
+				check(low < 0.01, "%s (%.1f m): its lower part moves %.1f cm" % [sp["design"], h, low * 100.0])
 
 
 func test_organic_deterministic() -> void:

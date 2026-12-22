@@ -48,7 +48,7 @@ func test_steps_and_their_controls() -> void:
 	check(not t.is_done("colour") and not t.is_done("part"), "opened, not yet changed")
 	var c: CodeEdit = m.code.edit()
 	var was := c.text
-	c.text = was.replace("\"AUT_Armor\", \"#e8cc9c\"", "\"AUT_Armor\", \"#5a8fd0\"")
+	c.text = was.replace("\"AUT_Armor\", \"#e2c190\"", "\"AUT_Armor\", \"#5a8fd0\"")
 	check(t.is_done("colour") and not t.is_done("part"), "a colour typed in ticks the colour step")
 	c.text = c.text.replace("\tdetail()\n", "\tdetail()\n\tk.bone(\"head\")\n\tk.box(\"MyCrest\", Vector3(0.02, 0.14, 0.07), Vector3(0, 0.02, 1.93), {\"mat\": \"red\"})\n")
 	check(t.is_done("part"), "a maker's line added ticks the part step")

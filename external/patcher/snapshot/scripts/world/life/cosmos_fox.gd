@@ -343,6 +343,7 @@ static func mesh() -> ArrayMesh:
 static func build_parts(vals: Dictionary) -> Dictionary:
 	var b := Builder.new()
 	b.pv = vals
+	b.apart = true
 	b.run()
 	var out: Array = []
 	var by: Dictionary = CEC.split_of(b.body)
@@ -431,6 +432,8 @@ class Builder:
 	var skull_c := Vector3(0, 1.04, -0.8)       # (the skull's middle and radii: what grows out of it is lit with it - _melt)
 	var skull_r := Vector3(0.1, 0.088, 0.105)
 
+	var apart := false   # (to be cut into its parts: no points added at its joins)
+
 	func run() -> void:
 		var t0 := Time.get_ticks_usec()
 		_torso()
@@ -441,15 +444,28 @@ class Builder:
 		# (as ECurve cages: one smooth object a loft, weights per point)
 		preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosFox.BONES), "melt": true, "mat": "creature.fox", "name": "fox"})
 		var arr: Array = (body.get_meta("ec") as Dictionary)["arrays"]
-		var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], 0.4)   # (its legs, neck and brush grown out of its body)
-		arr[Mesh.ARRAY_VERTEX] = bl[0]
-		arr[Mesh.ARRAY_NORMAL] = bl[1]
+		if apart:
+			var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], 0.5, 60, INF, arr[Mesh.ARRAY_COLOR])
+			for k in 3:
+				arr[[Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR][k]] = bl[k]
+		else:
+			preload("res://scripts/world/looks/skin_blend.gd").grown(arr, 0.5, 60, INF, true, PackedByteArray(), 1)   # (its legs, neck and brush grown out of its body)
 		var c0: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]   # (its rest places with it)
-		var bv: PackedVector3Array = bl[0]
+		var bv: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var bn: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var bcol: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+		var way: PackedVector3Array = preload("res://scripts/world/looks/skin_blend.gd").facing([{"v": bv, "n": bn}], 0.07)[0]   # (smoothed over the whole of it: no edge in its colours at a join)
 		for i in bv.size():
 			c0[i * 4] = bv[i].x
 			c0[i * 4 + 1] = bv[i].y
 			c0[i * 4 + 2] = bv[i].z
+			if bcol[i].a > 0.99:   # (its coat's back and flanks by the way the grown skin faces: a leg's run into the body's)
+				c0[i * 4 + 3] = lerpf(c0[i * 4 + 3], way[i].y, 0.85)
+		var u2 := PackedVector2Array()
+		u2.resize(bv.size())
+		for i in bv.size():
+			u2[i] = Vector2(way[i].x, way[i].z)
+		arr[Mesh.ARRAY_TEX_UV2] = u2
 		arr[Mesh.ARRAY_CUSTOM0] = c0
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 

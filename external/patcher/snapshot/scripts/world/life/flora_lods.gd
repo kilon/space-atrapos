@@ -214,7 +214,8 @@ static func chain(sp: Dictionary, lp := {}) -> void:
 static func organic(sp: Dictionary, lp := {}) -> Array:
 	var base: Array = sp["near"] if sp.has("near") else sp["arrays"]
 	var parts: Array = sp.get("parts0" if sp.has("near") else "parts1", [PackedInt32Array(), []])
-	var t := _Tree.new(base, parts[0], parts[1], hash(str(sp["design"])), parts[2] if parts.size() > 2 else PackedInt32Array(), lp, sp.get("props", {}))
+	var t := _Tree.new(base, parts[0], parts[1], hash(str(sp["design"])), parts[2] if parts.size() > 2 else PackedInt32Array(), lp, sp.get("props", {}),
+		sp.get("bark0" if sp.has("near") else "bark1", PackedFloat32Array()))
 	return t.levels()
 
 
@@ -303,15 +304,18 @@ class _Tree:
 	var gone := PackedFloat32Array()   # per part
 	var born := PackedFloat32Array()
 	var anchor := PackedVector3Array()
+	var bark := PackedFloat32Array()   # (each vertex's place on its limb - CosmosFlora.M's bark_uv: CUSTOM1)
 	var verts := 0
 	var ent := PackedInt32Array()   # (each vertex's entity - CosmosFlora.M's: empty, not tracked)
 	var lp := {}                    # (the chain's properties: none - as the game makes it)
 	var pp := {}                    # (the plant's: its far clumps')
 	var keep := PackedInt32Array()  # (_compact's last: the vertices it kept)
 
-	func _init(a: Array, e: PackedInt32Array, parts: Array, seed: int, en := PackedInt32Array(), lprops := {}, plant := {}) -> void:
+	func _init(a: Array, e: PackedInt32Array, parts: Array, seed: int, en := PackedInt32Array(), lprops := {}, plant := {}, limb := PackedFloat32Array()) -> void:
 		arr = a.duplicate(true)   # (its own: the species' near mesh as it was)
 		verts = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		bark = limb.duplicate()
+		bark.resize(verts * 4)
 		lp = lprops
 		pp = plant
 		ent = en.duplicate() if en.size() == verts else PackedInt32Array()
@@ -459,6 +463,7 @@ class _Tree:
 			born[i] = lerpf(g0, g1 - wg, float(j) / maxf(n - 1, 1))
 			gone[i] = 999.0 if j < lobes else lerpf(m1, m0 + wm, float(j - lobes) / maxf(n - lobes - 1, 1))
 			m.cur = i
+			m.mass = float(e.get("mass", 1.0))   # (needles on a pine's)
 			m.cur_ent = int(e.get("ent", -1))
 			var r: Vector3 = e["r"]
 			var at: Vector3 = e["at"]
@@ -502,6 +507,8 @@ class _Tree:
 			cu[v * 4 + 2] = a.z
 			cu[v * 4 + 3] = FloraLods.part_code(born[p], gone[p])
 		arr[Mesh.ARRAY_CUSTOM0] = cu
+		bark.resize(verts * 4)   # (the far clumps' after it: none)
+		arr[Mesh.ARRAY_CUSTOM1] = bark
 
 	## Level k: the parts alive somewhere in [LOD_K[k], LOD_K[k + 1]) and the body at
 	## its BODY share (LodKit's simplifier) - compacted to the vertices it uses.
@@ -600,17 +607,20 @@ class _Tree:
 		var o1 := PackedVector2Array(); o1.resize(keep.size())
 		var o2 := PackedVector2Array(); o2.resize(keep.size())
 		var ou := PackedFloat32Array(); ou.resize(keep.size() * 4)
+		var ob := PackedFloat32Array(); ob.resize(keep.size() * 4)
 		for j in keep.size():
 			var v := keep[j]
 			ov[j] = vs[v]; on[j] = ns[v]; oc[j] = cs[v]; o1[j] = u1[v]; o2[j] = u2[v]
 			for q in 4:
 				ou[j * 4 + q] = cu[v * 4 + q]
+				ob[j * 4 + q] = bark[v * 4 + q]
 		o[Mesh.ARRAY_VERTEX] = ov
 		o[Mesh.ARRAY_NORMAL] = on
 		o[Mesh.ARRAY_COLOR] = oc
 		o[Mesh.ARRAY_TEX_UV] = o1
 		o[Mesh.ARRAY_TEX_UV2] = o2
 		o[Mesh.ARRAY_CUSTOM0] = ou
+		o[Mesh.ARRAY_CUSTOM1] = ob
 		o[Mesh.ARRAY_INDEX] = ni
 		return o
 
@@ -626,8 +636,8 @@ static func _band(arr: Array, lo: int, hi: int) -> Array:
 	return o
 
 
-## The CUSTOM0 format flags the level meshes need (add_surface_from_arrays).
-const FMT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+## The format flags the level meshes need (add_surface_from_arrays): CUSTOM0 the parts', CUSTOM1 where on its limb.
+const FMT := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 
 
 ## Its spread (radius) and height.

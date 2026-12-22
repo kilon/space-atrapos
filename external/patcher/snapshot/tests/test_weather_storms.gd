@@ -119,6 +119,35 @@ func test_cyclone_has_an_eye_and_wind() -> void:
 	check(found, "the worlds with air have cyclones at times")
 
 
+## Mist, hail, the gust front and the rainbow: in their bounds, only with air, each where it belongs, and seen at all.
+func test_weather_between_the_rains() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var sun := Vector3(1, 0.1, 0).normalized()
+	var most := {"mist": 0.0, "hail": 0.0, "bow": 0.0, "front": 0.0}
+	var bad := 0
+	for x in _worlds():
+		var w: PlanetWeather = x[1]
+		for i in 700:
+			var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+			var t := rng.randf() * 90000.0
+			var n: Dictionary = (load("res://scripts/world/space/weather_between.gd") as GDScript).call("add", w, d, t, sun, w.at(d, t, sun))
+			for k: String in most:
+				var v := float(n[k])
+				if not (v >= 0.0 and v <= 1.0) or (v > 0.0 and not w.air):
+					bad += 1
+				most[k] = maxf(most[k], v)
+			if float(n["bow"]) > 0.0 and (d.dot(sun) <= 0.0 or d.dot(sun) > 0.67):
+				bad += 1
+			if float(n["hail"]) > 0.0 and float(n["storm"]) < 0.6:
+				bad += 1
+			if not (float(n["air_wind"]) >= 0.0 and float(n["air_wind"]) <= 1.0):
+				bad += 1
+	check_eq(bad, 0, "mist, hail, front and rainbow within bounds, where they belong")
+	for k: String in ["mist", "bow", "front"]:
+		check(float(most[k]) > 0.3, "%s comes somewhere, some time (%.2f)" % [k, most[k]])
+
+
 func test_cells_fit_the_shaders() -> void:
 	for x in _worlds():
 		var w: PlanetWeather = x[1]

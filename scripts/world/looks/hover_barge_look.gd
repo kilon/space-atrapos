@@ -82,7 +82,7 @@ static func _hull(m: EmpireKit.Mesher) -> Dictionary:
 		var u := float(i) / n
 		var z := -LEN * 0.5 + u * LEN
 		var rake := pow(clampf(1.0 - u / 0.22, 0.0, 1.0), 2.0)   # (the bow's underside swept up)
-		secs.append([z, half(z), DECK_Y + 0.08 + rake * 0.12, HOVER + rake * 0.35, 0.16])
+		secs.append([z, half(z), DECK_Y - 0.02 + pow(clampf(1.0 - u / 0.12, 0.0, 1.0), 2.0) * 0.12, HOVER + rake * 0.35, 0.16])
 	var zone := func(seg: int, f: int) -> int:
 		if f == 4:
 			return EmpireKit.IRON                       # (its belly)
@@ -96,7 +96,9 @@ static func _hull(m: EmpireKit.Mesher) -> Dictionary:
 	for sx: float in [-1.0, 1.0]:
 		var ez := -LEN * 0.5 + 1.7
 		m.disc(Vector3(sx * (half(ez) + 0.02), DECK_Y - 0.17, ez), Vector3(sx, 0, -0.25).normalized(), Vector3.UP, 0.19, EmpireKit.ROUNDEL, 24)
-	load(DRESS).hull(m, half, LEN, DECK_Y, HULL_H, 1.0, true, 5)
+	load(DRESS).hull(m, half, LEN, DECK_Y, HULL_H, 1.0, true, 5, 1.35)
+	load(DRESS).bulwark(m, half, LEN, DECK_Y, 0.6, 1.0, 0.36, 0.76)
+	load(DRESS).floats(m, 0.95, PAD_R * 1.25, HOVER, HULL_H * 0.55, LEN)
 	# The deck's floor: steel, grip bars across, hazard bands at the gates.
 	var z0 := -LEN * 0.5 + 0.9
 	var z1 := LEN * 0.5 - 0.35
@@ -110,7 +112,7 @@ static func _hull(m: EmpireKit.Mesher) -> Dictionary:
 		var zb: float = tab[i + 1][0]
 		var wa: float = tab[i][1] + 0.05
 		var wb: float = tab[i + 1][1] + 0.05
-		m.quad(Vector3(-wa, DECK_Y + 0.005, za), Vector3(wa, DECK_Y + 0.005, za), Vector3(wb, DECK_Y + 0.005, zb), Vector3(-wb, DECK_Y + 0.005, zb), EmpireKit.STEEL, Vector3(0, DECK_Y - 1.0, (za + zb) * 0.5))
+		m.quad(Vector3(-wa, DECK_Y + 0.005, za), Vector3(wa, DECK_Y + 0.005, za), Vector3(wb, DECK_Y + 0.005, zb), Vector3(-wb, DECK_Y + 0.005, zb), EmpireKit.WOOD, Vector3(0, DECK_Y - 1.0, (za + zb) * 0.5))
 	var z := z0 + 0.6
 	while z < z1 - 0.4:
 		m.boxat(Vector3(maxf(half(z) - 0.5, 0.2) * 2.0, 0.015, 0.05), Vector3(0, DECK_Y + 0.012, z), EmpireKit.IRON)
@@ -156,6 +158,10 @@ static func _fittings(m: EmpireKit.Mesher, deck: Dictionary, rng: RandomNumberGe
 			m.boxat(Vector3(0.8, 0.05, 0.5), Vector3(cx, dy + BENCH_H - 0.095, bz + 0.05), EmpireKit.STEEL)
 			m.box(Vector3(0.78, 0.5, 0.06), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(cx, dy + BENCH_H + 0.26, bz + 0.32)), EmpireKit.LEATHER)
 			m.cyl(Vector3(cx, dy, bz + 0.05), Vector3(cx, dy + BENCH_H - 0.12, bz + 0.05), 0.06, 0.05, EmpireKit.IRON, 8)
+			for ex: float in [-0.4, 0.4]:   # (its arms, a gold cap to each; the back's head rail)
+				m.boxat(Vector3(0.05, 0.26, 0.42), Vector3(cx + ex, dy + BENCH_H + 0.08, bz + 0.08), EmpireKit.MAIN)
+				m.boxat(Vector3(0.07, 0.03, 0.46), Vector3(cx + ex, dy + BENCH_H + 0.22, bz + 0.08), EmpireKit.GOLD)
+			m.box(Vector3(0.84, 0.07, 0.09), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(cx, dy + BENCH_H + 0.52, bz + 0.355)), EmpireKit.ACCENT)
 			seats.append([Vector3(cx, dy, bz - 0.1), Vector3(0, 0, -1)])
 	# The cargo bay at the bow: crates of the city's goods, lashed down on a pallet.
 	var cargo: Array = deck["cargo"]

@@ -557,3 +557,38 @@ func test_warehouse_and_loader_looks() -> void:
 	check(dk.has("bed"), "the loader's bed")
 	check(float(dk["beam"]) >= BOXL.SIZE.x and float(dk["len"]) > BOXL.SIZE.z + 3.0, "a container fits on its bed")
 	check(float(dk["bed"]["y"]) >= float(dk["y"]), "its container on its deck")
+
+
+## How they ride (hover_ride.gd): level going straight, leaning into a turn - the way it turns - never far; dust while one
+## moves near you, none parked or far. Their cabs: the farmer's room inside, its lift fans inside its width.
+func test_vehicles_ride() -> void:
+	var HR: GDScript = load("res://scripts/world/life/hover_ride.gd")
+	for sd: float in [-1.0, 1.0]:
+		var v := Node3D.new()
+		var b := Basis()
+		var p := Vector2.ZERO
+		for i in 60:   # (straight on at 5 m/s)
+			p += Vector2(0, -5.0 / 60.0)
+			b = HR.lean(v, p, Vector2(0, -1), i / 60.0, i == 0)
+		check(absf(b.get_euler().z) < 0.005, "level going straight (%.3f)" % b.get_euler().z)
+		var f := Vector2(0, -1)
+		for i in 60:   # (then round to a side, a radian a second)
+			f = f.rotated(sd / 60.0)
+			p += f * 5.0 / 60.0
+			b = HR.lean(v, p, f, 1.0 + i / 60.0, false)
+		var r := b.get_euler().z
+		check(r * sd < -0.03 and absf(r) <= HR.MAX_ROLL + 0.001, "leaning into its turn (%.3f, turning %s)" % [r, "right" if sd > 0.0 else "left"])
+		HR.dust(v, true, 500.0)
+		check(v.get_node_or_null("Dust") == null, "no dust made far off")
+		HR.dust(v, true, 20.0)
+		check((v.get_node("Dust") as GPUParticles3D).emitting, "dust near you")
+		HR.dust(v, false, 20.0)
+		check(not (v.get_node("Dust") as GPUParticles3D).emitting, "none standing")
+		v.free()
+	for kind in FHL.KINDS:
+		var K: Dictionary = FHL.KINDS[kind]
+		var cb: Array = FHL._cab(K)
+		var hz := float(K["helm"]) * float(K["len"])
+		check(float(cb[0]) >= 0.75 and hz - 0.5 > float(cb[1]) and hz + 0.3 < float(cb[2]) and FHL.CANOPY >= 2.0, "%s: its farmer has room in the cab" % kind)
+		for q: Array in K["pads"]:
+			check(absf(float(q[0])) * float(K["beam"]) * 0.5 + float(K["pad_r"]) * 1.35 < float(K["beam"]) * 0.5 + 0.7, "%s: its fans near its sides" % kind)

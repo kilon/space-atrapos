@@ -687,6 +687,7 @@ static func _layout(seed: int, size: int, hs: Array, ramp_len: float, ramp_hw: f
 	var gate_pts: Array = []
 	for g1 in gas:
 		gate_pts.append(Vector3(centre.x + cos(float(g1)) * rad, 0, centre.y + sin(float(g1)) * rad))
+	_yard(seed, props, ramps, feet, centre, rad, gate_pts)
 	for i in n_posts:
 		var a := TAU * float(i) / n_posts
 		var p := centre + Vector2(cos(a), sin(a)) * rad
@@ -702,6 +703,54 @@ static func _layout(seed: int, size: int, hs: Array, ramp_len: float, ramp_hw: f
 	return {"ship": ships[0]["pos"], "ship_yaw": 0.0, "ships": ships, "ramp": ramps[0], "ramps": ramps, "feet": feet, "props": props,
 		"posts": posts, "centre": Vector3(centre.x, 0, centre.y), "radius": rad + centre.length(), "gate": Vector3(main_gate.x, 0, main_gate.y),
 		"gates": gate_pts, "ring": rad}
+
+
+const YARD_SPOTS := {   # where stores stand by each building, in its frame (x across, z its front)
+	"mast": [Vector2(-9.5, 10.8), Vector2(9.5, 11.0), Vector2(-19.0, 10.6), Vector2(19.5, 10.8), Vector2(-27.2, 2.0), Vector2(27.2, 1.0)],
+	"shack": [Vector2(-10.0, 10.4), Vector2(10.4, 10.2), Vector2(-16.2, 0.0), Vector2(16.2, -1.0)],
+	"lean_to": [Vector2(-9.9, 3.0), Vector2(9.9, 2.4), Vector2(4.0, 8.0)],
+	"tent": [Vector2(-5.0, 0.4), Vector2(4.9, -0.8), Vector2(0.4, -4.6)]}
+const YARD_KINDS := ["crate", "crate", "generator", "crate", "barrels", "crate", "generator", "loot"]
+
+## The camp's yard filled in, last of all (from a stream of its own: nothing laid out before it moves): stores and machines by
+## each building, barricades either side of each gate's way in and out in the open facing the wall, hoses and cables over the
+## ground - never on a gate's way in, a ramp or a hull's ground.
+static func _yard(seed: int, props: Array, ramps: Array, feet: Array, centre: Vector2, rad: float, gate_pts: Array) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed ^ 0x3a7d1
+	var put := func(kind: String, p: Vector2, size: float, yaw: float, gap := 0.5) -> bool:
+		if p.distance_to(centre) > rad - 4.5 - size or _hits(p, size + gap, ramps, feet, props):
+			return false
+		for g: Vector3 in gate_pts:   # (each gate's way in, 14 m deep and 4 m to a side, stays open)
+			var q := p - Vector2(g.x, g.z)
+			var n := (centre - Vector2(g.x, g.z)).normalized()
+			var along := q.dot(n)
+			if along > -2.0 and along < (14.0 if g != gate_pts[0] else rad) and absf(q.dot(Vector2(-n.y, n.x))) < 4.0 + size:
+				return false
+		props.append({"kind": kind, "pos": Vector3(p.x, 0, p.y), "r": size, "yaw": yaw})
+		return true
+	var k := r.randi() % YARD_KINDS.size()
+	for o: Dictionary in props.duplicate():
+		for s: Vector2 in YARD_SPOTS.get(str(o["kind"]), []):
+			var yw: float = o["yaw"]
+			var at := Vector2(o["pos"].x, o["pos"].z) + Vector2(s.x * cos(yw) + s.y * sin(yw), -s.x * sin(yw) + s.y * cos(yw)) + Vector2(r.randf_range(-0.4, 0.4), r.randf_range(-0.4, 0.4))
+			if put.call(YARD_KINDS[k % YARD_KINDS.size()], at, 1.3, yw + r.randf_range(-0.25, 0.25) + (PI * 0.5 if r.randf() < 0.3 else 0.0)):
+				k += 1
+	for g: Vector3 in gate_pts:
+		var gp := Vector2(g.x, g.z)
+		var n := (centre - gp).normalized()
+		for sd in [-1.0, 1.0]:
+			put.call("barrier", gp + n * 9.5 + Vector2(-n.y, n.x) * (float(sd) * 6.3), 1.7, atan2(-n.x, -n.y) + float(sd) * 0.25)
+	for want in [["barrier", 5, 1.7], ["cable", 5, 1.8], ["crate", 5, 1.3]]:
+		var left: int = want[1]
+		for t in 90:
+			if left <= 0:
+				break
+			var a := r.randf() * TAU
+			var d := r.randf_range(0.25, 0.85) * rad
+			var yaw := PI * 0.5 - a if want[0] == "barrier" else r.randf() * TAU
+			if put.call(want[0], centre + Vector2(cos(a), sin(a)) * d, float(want[2]), yaw, 1.2):
+				left -= 1
 
 
 static func _hits(p: Vector2, rr: float, ramps: Array, feet: Array, props: Array) -> bool:

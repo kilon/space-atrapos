@@ -994,7 +994,7 @@ func push_ball(p: Vector3, r: float) -> Vector3:
 
 ## The braziers', wall lamps' and kilns' light: the nearest LIGHTS of them lit (no shadows).
 func _lights() -> void:
-	var w: Node3D = cosmos.get("walker")
+	var w: Node3D = cosmos.get("walker") if is_instance_valid(cosmos.get("walker")) else null
 	var f: Vector3 = w.global_position if w else (cosmos.focus().global_position if cosmos.has_method("focus") else Vector3.ZERO)
 	var all := []
 	for st: CosmosStructure in structures:

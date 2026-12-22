@@ -85,7 +85,7 @@ static func build_camp(c: Node, pl: CosmosPlanet, at: Vector3) -> Node3D:
 
 const LOOK := "res://scripts/world/looks/pirate_camp_look.gd"
 const TACT := "res://scripts/world/life/npc_tactics.gd"
-const SMALL_PROPS := ["crate", "barrels", "rock", "rack", "loot", "lean_to"]   # (seen from this far only: the big ones always)
+const SMALL_PROPS := ["crate", "barrels", "rock", "rack", "loot", "lean_to", "barrier", "generator", "cable"]   # (seen from this far only: the big ones always)
 const SMALL_SEEN := 150.0
 const PROPS_PER_FRAME := 3
 
@@ -252,7 +252,7 @@ static func _dress_palisade(pl: CosmosPlanet, n: Node3D, lay: Dictionary, h0: fl
 			root.add_child(m)
 	var solids: Array = n.get_meta("solids", [])
 	for g: Vector3 in gates:
-		solids.append([Vector2(g.x, g.z), 0.0, Vector2(0.5, 0.5), -0.5, 4.7])
+		solids.append([Vector2(g.x, g.z), 0.0, Vector2(0.58, 0.58), -0.5, 5.0])
 	n.set_meta("solids", solids)
 	n.set_meta("walls", walls)
 	var main := []   # (the leaves in the gates - the main one and the side ones: the other gaps are the landed ships' ramps')
@@ -291,7 +291,7 @@ static func _dress_gates(pl: CosmosPlanet, n: Node3D, h0: float, root: Node3D, m
 		for side in [-1.0, 1.0]:
 			var at: Vector3 = mid + x * (side * d * 0.25)
 			at.y = _ground(pl, n, at, h0)
-			var open: Vector3 = at + x * (side * (d * 0.5 + 0.15)) - z * 0.6   # (slid past its post, along the inside)
+			var open: Vector3 = at + x * (side * (d * 0.5 + 0.15)) - z * 0.8   # (slid past its post, along the inside)
 			open.y = _ground(pl, n, open, h0)
 			var m := MeshInstance3D.new()
 			m.name = "GateLeaf"
@@ -346,7 +346,7 @@ static func _props_sig(pl) -> String:
 	return "%s|%s|%s" % [(load(LOOK) as GDScript).signature(), str(pl.get_meta("camp_ground", "")) if pl is Node else "", PLAN_V]
 
 
-const NOT_SOLID := ["fire", "loot", "stakes", "gatepost", "gate"]   # (walked over or round by hand: the fire, loot on the ground)
+const NOT_SOLID := ["fire", "cable", "stakes", "gatepost", "gate"]   # (walked over or round by hand: the fire, the cables on the ground)
 const SOLID_SHRINK := {"tent": 0.7, "lean_to": 0.75, "rack": 0.8, "mast": 0.45, "shack": 0.7}   # (guy ropes, overhangs: the solid part's inside the bounds)
 const WALL_HALF := 0.3   # m: the palisade's half thickness
 
@@ -985,7 +985,7 @@ static func _plan_made(key: String, rec: Dictionary, designs: Array) -> Dictiona
 
 const PADS := 2                  # landing pads inside a camp for its visitors
 const PAD_MAX_R := 95.0         # m: a camp with its pads at most this big (else fewer pads; none - the visitors land outside)
-const PLAN_V := "gates5"         # (the layouts' version: a camp laid out before is laid out again)
+const PLAN_V := "yard1"         # (the layouts' version: a camp laid out before is laid out again)
 
 
 ## A free pad inside the camp for a visitor of half length `half` (camp-local {pos, yaw, h, pad}); {} none free / too small.
@@ -1007,6 +1007,32 @@ func _pad_spot(pl: CosmosPlanet, n: Node3D, half: float) -> Dictionary:
 
 const GROUND_MARGIN := 8.0       # m: the camp's cleared, level ground reaches this far past its palisade
 const GROUND_BLEND := 25.0       # m: and the ground is blended back to the land's over this
+
+## The camps' yards told to the planet's ground (terrain.gdshader's camp_yard: trodden earth inside each palisade): each camp's
+## middle, planet-local, and its ring. Set only when they've changed.
+static func _yards(pl: CosmosPlanet, camps: Array) -> void:
+	var mat = pl.get("material")
+	if not mat is ShaderMaterial:
+		return
+	var list := PackedVector4Array()
+	for i in mini(camps.size(), 8):
+		var at: Vector3 = camps[i][0]
+		var key: String = load(PE).key_of(str(pl.rec.get("id", "")), i)
+		var rec: Dictionary = load(PE).camp(key, str(pl.rec.get("system", "")), str(pl.rec.get("name", "")))
+		if not _plan_cached(key, rec):
+			continue
+		var lay: Dictionary = _plan(key, rec)["lay"]
+		var u := at.normalized()
+		var fwd := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized()   # (as build_camp stands it)
+		var c := Transform3D(Basis.looking_at(fwd, u), at) * (lay["centre"] as Vector3)
+		list.append(Vector4(c.x, c.y, c.z, float(lay["ring"])))
+	if (mat as ShaderMaterial).get_meta("camp_yards", PackedVector4Array()) == list:
+		return
+	(mat as ShaderMaterial).set_meta("camp_yards", list)
+	(mat as ShaderMaterial).set_shader_parameter("camp_yard_n", list.size())
+	list.resize(8)
+	(mat as ShaderMaterial).set_shader_parameter("camp_yard", list)
+
 
 ## A planet's camps' ground: each camp a PlanetShape flat - level at the camp's own height, nothing growing (trees, plants,
 ## rock scatter keep off `cleared`) past its palisade plus a margin - as the towns' are. The flats are set again (the
@@ -1044,6 +1070,7 @@ static func ensure_ground(pl: CosmosPlanet, camps: Array, here: Vector3) -> bool
 			have += 1
 	mine = str(pl.get_meta("camp_ground", ""))
 	if have == want.size() and mine == sig:
+		_yards(pl, camps)
 		return false
 	var list: Array = []
 	for f in sh.flats:
@@ -1052,6 +1079,7 @@ static func ensure_ground(pl: CosmosPlanet, camps: Array, here: Vector3) -> bool
 	list.append_array(want)
 	sh.set_flats(list)
 	pl.set_meta("camp_ground", sig)
+	_yards(pl, camps)
 	for j in want.size():   # (the ground and its plants near you built again: on workers, queued)
 		var cp: Vector3 = camps[wcamp[j]][0]
 		if cp.distance_to(here) < 2500.0:

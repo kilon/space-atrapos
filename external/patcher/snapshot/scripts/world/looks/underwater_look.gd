@@ -56,7 +56,7 @@ const PARTS := [
 	]],
 	["seagrass", "Sea grass", "Sea plants", [
 		["Form", [
-			["seagrass_blades", 0, 0, 40, "The blades in a tuft (0: its own nine to fifteen)."],
+			["seagrass_blades", 0, 0, 40, "The blades in a tuft (0: its own thirteen to nineteen)."],
 			["seagrass_height", 1.0, 0.3, 3.0, "How tall its blades grow (x their own)."],
 			["seagrass_width", 1.0, 0.3, 4.0, "How broad its blades are (x their own)."],
 			["seagrass_lean", 1.0, 0.0, 4.0, "How far its blades bow out as they rise (x their own)."],
@@ -106,7 +106,7 @@ const PARTS := [
 			["coral_dome_head_spread", 1.0, 0.3, 2.5, "How far the smaller heads sit from the big one (x their own)."],
 			["coral_dome_grooves", 1.0, 0.0, 2.5, "How deep the grooves winding over it are (x their own; 0 smooth)."],
 			["coral_dome_bumps", 1.0, 0.0, 4.0, "How lumpy its heads are (x their own)."],
-			["coral_dome_segments", 7, 4, 14, "How finely its big head is made (segments round it)."],
+			["coral_dome_segments", 11, 4, 14, "How finely its big head is made (segments round it)."],
 			["coral_dome_form", 0, ["domes", "balls"], "Its heads as domes on the floor, or whole balls resting on it."],
 		]],
 		["Colour", [
@@ -274,10 +274,110 @@ const PARTS := [
 			["jelly_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
 		]],
 	]],
+	["reef", "Reef outcrop", "Corals", [
+		["Colour", [
+			["reef_hue", 0.0, -0.5, 0.5, "The outcrop's colours turned round the colour wheel (0: its own)."],
+			["reef_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["reef_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["reef_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["reef_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["reef_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["coral_table", "Table coral", "Corals", [
+		["Colour", [
+			["coral_table_hue", 0.0, -0.5, 0.5, "The coral's colours turned round the colour wheel (0: its own)."],
+			["coral_table_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["coral_table_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["coral_table_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["coral_table_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["coral_table_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["anemone", "Anemone", "Sea animals", [
+		["Colour", [
+			["anemone_hue", 0.0, -0.5, 0.5, "The anemone's colours turned round the colour wheel (0: its own)."],
+			["anemone_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["anemone_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["anemone_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["anemone_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["anemone_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["starfish", "Starfish", "Sea animals", [
+		["Colour", [
+			["starfish_hue", 0.0, -0.5, 0.5, "The starfish's colours turned round the colour wheel (0: its own)."],
+			["starfish_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["starfish_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["starfish_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["starfish_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["starfish_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["weed", "Weed", "Sea plants", [
+		["Colour", [
+			["weed_hue", 0.0, -0.5, 0.5, "The weed's colours turned round the colour wheel (0: its own)."],
+			["weed_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["weed_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["weed_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["weed_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["weed_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["tube_worms", "Tube worms", "Sea animals", [
+		["Colour", [
+			["tube_worms_hue", 0.0, -0.5, 0.5, "The worms' colours turned round the colour wheel (0: its own)."],
+			["tube_worms_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["tube_worms_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["tube_worms_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["tube_worms_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["tube_worms_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["lantern", "Lantern pen", "Sea animals", [
+		["Colour", [
+			["lantern_hue", 0.0, -0.5, 0.5, "The pen's colours turned round the colour wheel (0: its own)."],
+			["lantern_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["lantern_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["lantern_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["lantern_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["lantern_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["vent", "Vent", "Sea floor", [
+		["Colour", [
+			["vent_hue", 0.0, -0.5, 0.5, "The vent's colours turned round the colour wheel (0: its own)."],
+			["vent_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["vent_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["vent_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["vent_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["vent_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["turtle", "Turtle", "Sea animals", [
+		["Colour", [
+			["turtle_hue", 0.0, -0.5, 0.5, "The turtle's colours turned round the colour wheel (0: its own)."],
+			["turtle_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["turtle_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["turtle_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["turtle_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["turtle_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
+	["shark", "Shark", "Sea animals", [
+		["Colour", [
+			["shark_hue", 0.0, -0.5, 0.5, "The shark's colours turned round the colour wheel (0: its own)."],
+			["shark_saturation", 1.0, 0.0, 2.0, "How strong its colours are (x their own)."],
+			["shark_brightness", 1.0, 0.3, 2.0, "How light it is (x its own)."],
+			["shark_tips", 0.0, -1.0, 1.0, "Its upper parts lighter (over 0) or darker (under 0) than its foot."],
+			["shark_foot", 0.0, 0.0, 1.0, "How dark it grows towards the floor."],
+			["shark_mottle", 0.0, 0.0, 1.0, "Darker blotches all over it."],
+		]],
+	]],
 	["rock", "Boulder", "Sea floor", [
 		["Form", [
-			["rock_segments", 12, 5, 32, "How finely it's made round its middle."],
-			["rock_rings", 7, 3, 16, "How finely it's made from top to bottom."],
+			["rock_segments", 20, 5, 32, "How finely it's made round its middle."],
+			["rock_rings", 11, 3, 16, "How finely it's made from top to bottom."],
 			["rock_lumps", 1.0, 0.0, 3.0, "How lumpy it is (x its own; 0 a smooth pebble)."],
 			["rock_grain", 1.0, 0.3, 4.0, "How small its lumps are (x their own): a few big swells or many small knobs."],
 			["rock_roughness", 3, 1, 6, "Layers of lumps on lumps: smooth swells or a craggy face."],
@@ -324,13 +424,20 @@ static func design_of(shape: PlanetShape, seed: int, P: Dictionary = {}) -> Dict
 	var plants: Array = []
 	# (each kind made by _made: with its properties moved, on a copy of the rng - the others as they were)
 	# [kind, arrays, per m^2, patchy 0..1, per cluster, spread m, min depth, max depth, size, height, solid]
-	plants.append(_kind("kelp", _tint(_made(rng, P, "kelp", func(r, q): return _kelp(r, kelp_c, 9.0, q)), P, "kelp"), 0.026, 0.9, 14, 4.5, 4.0, 60.0, Vector2(0.6, 1.3), 9.0, 0.0))
-	plants.append(_kind("seagrass", _tint(_made(rng, P, "seagrass", func(r, q): return _seagrass(r, grass_c, q)), P, "seagrass"), 0.2, 0.85, 30, 3.5, 0.5, 11.0, Vector2(0.7, 1.4), 1.0, 0.0, 44.0))
-	plants.append(_kind("coral_branch", _tint(_made(rng, P, "coral_branch", func(r, q): return _coral_branch(r, _vivid(r), q)), P, "coral_branch"), 0.03, 0.95, 7, 2.5, 1.2, 18.0, Vector2(0.6, 1.5), 1.1, 0.4, 48.0))
-	plants.append(_kind("coral_dome", _tint(_made(rng, P, "coral_dome", func(r, q): return _coral_dome(r, _vivid(r), q)), P, "coral_dome"), 0.018, 0.95, 5, 3.0, 1.0, 20.0, Vector2(0.5, 1.6), 0.6, 0.7, 48.0))
-	plants.append(_kind("coral_fan", _tint(_made(rng, P, "coral_fan", func(r, q): return _coral_fan(r, _vivid(r), q)), P, "coral_fan"), 0.017, 0.9, 5, 3.0, 2.5, 26.0, Vector2(0.7, 1.4), 1.3, 0.0, 48.0))
+	plants.append(_kind("kelp", _tint(_made(rng, P, "kelp", func(r, q): return _kelp(r, kelp_c, 9.0, q)), P, "kelp"), 0.032, 0.9, 14, 4.5, 4.0, 60.0, Vector2(0.6, 1.3), 9.0, 0.0))
+	plants.append(_kind("seagrass", _tint(_made(rng, P, "seagrass", func(r, q): return _seagrass(r, grass_c, q)), P, "seagrass"), 0.42, 0.85, 44, 3.5, 0.5, 11.0, Vector2(0.7, 1.4), 1.0, 0.0, 44.0))
+	plants.append(_kind("coral_branch", _tint(_made(rng, P, "coral_branch", func(r, q): return _coral_branch(r, _vivid(r), q)), P, "coral_branch"), 0.045, 0.95, 7, 2.5, 1.2, 18.0, Vector2(0.6, 1.5), 1.1, 0.4, 48.0))
+	plants.append(_kind("coral_dome", _tint(_made(rng, P, "coral_dome", func(r, q): return _coral_dome(r, _vivid(r), q)), P, "coral_dome"), 0.026, 0.95, 5, 3.0, 1.0, 20.0, Vector2(0.5, 1.6), 0.6, 0.7, 48.0))
+	plants.append(_kind("coral_fan", _tint(_made(rng, P, "coral_fan", func(r, q): return _coral_fan(r, _vivid(r), q)), P, "coral_fan"), 0.024, 0.9, 5, 3.0, 2.5, 26.0, Vector2(0.7, 1.4), 1.3, 0.0, 48.0))
 	plants.append(_kind("sponge", _tint(_made(rng, P, "sponge", func(r, q): return _sponge(r, _vivid(r).lerp(Color(0.85, 0.6, 0.2), 0.4), q)), P, "sponge"), 0.014, 0.8, 4, 3.0, 3.0, 60.0, Vector2(0.6, 1.4), 0.9, 0.25, 56.0))
 	plants.append(_kind("urchin", _tint(_made(rng, P, "urchin", func(r, q): return _urchin(r, Color(0.12, 0.06, 0.12).lerp(_vivid(r), 0.25), q)), P, "urchin"), 0.02, 0.7, 8, 2.0, 0.8, 40.0, Vector2(0.7, 1.3), 0.25, 0.0, 40.0))
+	var more: GDScript = load("res://scripts/world/looks/sea_reef.gd")   # (the reef, the deep's own, a turtle and a shark)
+	var mr := RandomNumberGenerator.new()   # (on its own numbers: the kinds here as they were)
+	mr.seed = seed * 71 + 5
+	plants.append_array(more.plants(mr, P))
+	for sp: Dictionary in plants:
+		if str(sp["kind"]).begins_with("coral"):
+			sp["grp"] = "reef"   # (corals thick where the reef is)
 	var fish: Array = []
 	for i in 3:
 		var hue := rng.randf()
@@ -344,7 +451,7 @@ static func design_of(shape: PlanetShape, seed: int, P: Dictionary = {}) -> Dict
 		var striped := i != 0
 		fish.append({"arrays": _tint(_made(rng, P, "fish", func(r, q): return _fish(r, back, belly, stripe, deep, striped, q)), P, "fish"),
 			"size": rng.randf_range(0.16, 0.24) if i == 0 else rng.randf_range(0.25, 0.45),
-			"n": 46 if i == 0 else rng.randi_range(14, 24), "spread": 3.5 if i == 0 else 2.2})
+			"n": 90 if i == 0 else rng.randi_range(14, 24) + 8, "spread": 3.8 if i == 0 else 2.2})
 	var ray_c := Color.from_hsv(rng.randf_range(0.05, 0.6), rng.randf_range(0.2, 0.5), rng.randf_range(0.18, 0.32))
 	var eel_c := Color.from_hsv(rng.randf_range(0.1, 0.4), rng.randf_range(0.4, 0.7), rng.randf_range(0.25, 0.45))
 	var jelly_c := Color.from_hsv(rng.randf_range(0.45, 0.95), rng.randf_range(0.4, 0.8), 1.0)
@@ -354,6 +461,8 @@ static func design_of(shape: PlanetShape, seed: int, P: Dictionary = {}) -> Dict
 		"ray": {"arrays": _tint(_made(rng, P, "ray", func(r, q): return _ray(r, ray_c, q)), P, "ray"), "size": 1.0},
 		"eel": {"arrays": _tint(_made(rng, P, "eel", func(r, q): return _eel(r, eel_c, Color(0.75, 0.7, 0.45).lerp(eel_c, 0.3), q)), P, "eel"),
 			"size": rng.randf_range(3.5, 6.0) * _f(P, "eel_length", 1.0)},
+		"turtle": {"arrays": _tint(more.turtle(mr), P, "turtle"), "size": 1.1},
+		"shark": {"arrays": _tint(more.shark(mr), P, "shark"), "size": mr.randf_range(3.0, 4.4)},
 		"jelly": {"arrays": _tint(_made(rng, P, "jelly", func(r, q): return _jelly(r, jelly_c, q)), P, "jelly"), "size": rng.randf_range(0.28, 0.42), "glow": rng.randf_range(0.8, 1.6)}}
 
 
@@ -486,8 +595,8 @@ static func _rock_made(P: Dictionary) -> Mesh:
 	var s := SphereMesh.new()
 	s.radius = 1.0
 	s.height = 2.0
-	s.radial_segments = _i(P, "rock_segments", 12)
-	s.rings = _i(P, "rock_rings", 7)
+	s.radial_segments = _i(P, "rock_segments", 20)
+	s.rings = _i(P, "rock_rings", 11)
 	var arr := s.get_mesh_arrays()
 	var n := FastNoiseLite.new()
 	n.seed = 31 + _i(P, "rock_shape", 0)
@@ -745,16 +854,16 @@ static func _kelp(rng: RandomNumberGenerator, col: Color, tall: float, P: Dictio
 		var hs := tall * rng.randf_range(0.7, 1.0)
 		var a := rng.randf() * TAU
 		var lean := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.05, 0.14) * _f(P, "kelp_lean", 1.0)
-		var segs := 6
+		var segs := 10
 		var pts: Array = []
 		for i in segs + 1:
 			var y := hs * i / segs
-			pts.append(lean * y + Vector3(sin(i * 0.9 + a) * wave, y, cos(i * 0.7 + a) * wave) + Vector3(cos(a), 0, sin(a)) * 0.1)
+			pts.append(lean * y + Vector3(sin(i * 0.54 + a) * wave, y, cos(i * 0.42 + a) * wave) + Vector3(cos(a), 0, sin(a)) * 0.1)
 		var stem := col.darkened(0.4)
 		k.part("frond%d" % s, "", pts[0], (pts[1] - pts[0]).normalized(), Vector3(cos(a), 0, sin(a)))   # (a stipe and its blades: on the holdfast)
 		for i in segs:
-			k.tube(pts[i], pts[i + 1], 0.035 * girth, 0.03 * girth, 3, stem, stem)
-		var blades := int(hs / (0.55 * _f(P, "kelp_blade_spacing", 1.0)))
+			k.tube(pts[i], pts[i + 1], lerpf(0.034, 0.018, float(i) / segs) * girth, lerpf(0.034, 0.018, float(i + 1) / segs) * girth, 5, stem, stem.lightened(0.08))
+		var blades := int(hs / (0.4 * _f(P, "kelp_blade_spacing", 1.0)))
 		for i in blades:
 			var f := (i + 0.7) / blades
 			var seg := mini(int(f * segs), segs - 1)
@@ -766,12 +875,13 @@ static func _kelp(rng: RandomNumberGenerator, col: Color, tall: float, P: Dictio
 			var side := dir.cross(Vector3.UP).normalized().rotated(dir, rng.randf_range(-0.5, 0.5))
 			var bl: Array = []
 			var ws: Array = []
-			for j in 5:
-				var g := j / 4.0
-				bl.append(base + dir * len * g + Vector3(0, -0.3 * g * g * len * _f(P, "kelp_droop", 1.0), 0) + side * sin(g * 9.0 + ang) * 0.03)
-				ws.append((lerpf(0.02, 0.11, sin(minf(g * 1.4, 1.0) * PI * 0.5)) * (1.0 - g * 0.55) if j < 4 else 0.012) * _f(P, "kelp_blade_width", 1.0))
+			for j in 6:   # (a stalk, a bulb of air at its foot, then the blade: wavy, drooping)
+				var g := j / 5.0
+				bl.append(base + dir * len * g + Vector3(0, -0.45 * g * g * len * _f(P, "kelp_droop", 1.0), 0) + side * sin(g * 9.0 + ang) * 0.05)
+				ws.append(([0.012, 0.062, 0.1, 0.095, 0.065, 0.006][j] as float) * _f(P, "kelp_blade_width", 1.0))
 			var c0 := col.lerp(Color(0.62, 0.48, 0.14), rng.randf_range(0.0, 0.35))
-			k.ribbon(bl, ws, side, c0.darkened(0.25), c0.lightened(0.08))
+			k.ribbon(bl, ws, side, c0.darkened(0.3), c0.lightened(0.12))
+			k.tube(bl[0], (bl[0] as Vector3).lerp(bl[1], 0.7), 0.006, 0.026, 4, c0.darkened(0.2), c0)
 	return k.done(true)
 
 
@@ -779,7 +889,7 @@ static func _kelp(rng: RandomNumberGenerator, col: Color, tall: float, P: Dictio
 static func _seagrass(rng: RandomNumberGenerator, col: Color, P: Dictionary = {}) -> Array:
 	var k := Kit.new(1.0)
 	k.flex = 1.0
-	var n := rng.randi_range(9, 15)
+	var n := rng.randi_range(13, 19)
 	if _i(P, "seagrass_blades", 0) > 0:
 		n = _i(P, "seagrass_blades", 0)
 	var segs := _i(P, "seagrass_segments", 4)
@@ -849,7 +959,7 @@ static func _coral_dome(rng: RandomNumberGenerator, col: Color, P: Dictionary = 
 	var half := _i(P, "coral_dome_form", 0) == 0
 	var gr := _f(P, "coral_dome_grooves", 1.0)
 	var bump := _f(P, "coral_dome_bumps", 1.0)
-	k.lump(rng, Vector3(0, 0.1, 0), Vector3(0.5 * sz, 0.42 * _f(P, "coral_dome_height", 1.0), 0.46 * sz), col, _i(P, "coral_dome_segments", 7), 0.4 * gr, half, bump)
+	k.lump(rng, Vector3(0, 0.0, 0), Vector3(0.5 * sz, 0.42 * _f(P, "coral_dome_height", 1.0), 0.46 * sz), col, _i(P, "coral_dome_segments", 11), 0.4 * gr, half, bump)
 	var heads := rng.randi_range(1, 3)
 	if _i(P, "coral_dome_heads", 0) > 0:
 		heads = _i(P, "coral_dome_heads", 0)
@@ -858,7 +968,7 @@ static func _coral_dome(rng: RandomNumberGenerator, col: Color, P: Dictionary = 
 		var r := rng.randf_range(0.18, 0.3) * _f(P, "coral_dome_head_size", 1.0)
 		var hd := Vector3(cos(a), 0, sin(a)) * (rng.randf_range(0.45, 0.6) * _f(P, "coral_dome_head_spread", 1.0))
 		k.part("head%d" % i, "", hd + Vector3(0, 0.04, 0) - Vector3(cos(a), 0, sin(a)) * r, Vector3(cos(a), 0, sin(a)))   # (a smaller head: its foot towards the big one)
-		k.lump(rng, hd + Vector3(0, 0.04, 0), Vector3(r, r * 0.8, r), col.lerp(Color.from_hsv(col.h + 0.08, col.s, col.v), 0.5), 5, 0.35 * gr, half, bump)
+		k.lump(rng, hd + Vector3(0, 0.04, 0), Vector3(r, r * 0.8, r), col.lerp(Color.from_hsv(col.h + 0.08, col.s, col.v), 0.5), 8, 0.35 * gr, half, bump)
 	return k.done(true)
 
 

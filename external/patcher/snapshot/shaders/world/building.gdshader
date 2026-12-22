@@ -612,9 +612,9 @@ void fragment() {
 		hs = t.xy;
 		float joint = 1.0 - smoothstep(0.2, 0.42, t.z);
 		vec3 hue = mix(vec3(1.05, 1.0, 0.92), vec3(0.95, 0.985, 1.04), smoothstep(0.3, 0.7, texture(noise_tex, vec3(floor(uv.y / 0.42) * 0.19, uv.x * 0.23, 0.5)).r));
-		vec3 mortar = mix(slot_color[i].rgb * 0.62, vec3(0.3, 0.28, 0.25), 0.35);
-		mortar = min(mortar, slot_color[i].rgb * 0.7);   // (never brighter than a dark stone it lies between)
-		c = mix(c * hue, mortar, joint * 0.8) * t.w * 2.0 * (0.86 + 0.3 * wide);
+		vec3 mortar = mix(slot_color[i].rgb * 0.82, vec3(0.36, 0.33, 0.28), 0.4);
+		mortar = min(mortar, slot_color[i].rgb * 0.9);   // (lime and sand: pale, never brighter than a dark stone it lies between)
+		c = mix(c * hue, mortar, joint * 0.85) * t.w * 2.0 * (0.86 + 0.3 * wide);
 		rough = mix(rough, 1.0, joint);
 	} else if (i == 0 && !top && raw < 22 && raw != 20 && (raw == 0 || raw == 21) && ashlar < 1.5 && ashlar > 0.5 && cyclopean < 0.5) {
 		// Plaster: floated unevenly, hairline cracks; where it's fallen away (more near the ground) the brick behind it.
@@ -630,8 +630,8 @@ void fragment() {
 		if (ft > 0.0) {
 			vec4 q = sf_flat(uv, dux, duy, 1, 1.0);
 			float joint = 1.0 - smoothstep(0.2, 0.42, q.z);
-			vec3 clay = mix(srgb(0.5, 0.35, 0.25), srgb(0.64, 0.5, 0.37), texture(noise_tex, vec3(uv * 0.9, 0.2)).r);
-			clay = mix(clay, slot_color[i].rgb * 0.55, joint * 0.7) * q.w * 2.0;
+			vec3 clay = sf_clay(q.w) * (0.55 + 0.9 * q.w) * (0.85 + 0.3 * wide);
+			clay = mix(clay, vec3(0.42, 0.37, 0.29) * q.w * 1.6, joint);   // (lime mortar)
 			c = mix(c, clay, spall);
 			vec2 lip = (a.yz * vec2(0.9, 1.3) * 0.72 + b.yz * 2.6 * 0.2 + e.yz * 11.0 * 0.08) * 6.0 * ft * (1.0 - ft) / 0.018;
 			hs = mix(hs, q.xy, spall) - 0.014 * lip * fine;   // (the plaster's broken edge, its thickness standing over the brick)
@@ -663,7 +663,7 @@ void fragment() {
 		vec4 t = sf_flat(uv, dux, duy, 3, raw == 2 ? 1.0 : 0.8);
 		hs = t.xy * 0.8;
 		float joint = 1.0 - smoothstep(0.2, 0.42, t.z);
-		vec3 jc = rich > 0.5 && raw == 2 ? slot_color[6].rgb * 0.9 : c * 0.55;
+		vec3 jc = c * (rich > 0.5 && raw == 2 ? vec3(0.72, 0.5, 0.42) : vec3(0.72));   // (a rich town's: lime with brick dust in it)
 		c = mix(c * mix(vec3(1.03, 1.0, 0.95), vec3(0.96, 0.99, 1.03), wide), jc, joint * 0.8) * t.w * 2.0 * (0.86 + 0.3 * wide);
 		rough = mix(rough - 0.12 * t.w, 1.0, joint);
 	} else if (rich > 0.5 && pi == 0 && raw == 10 && !top) {

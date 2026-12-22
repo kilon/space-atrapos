@@ -88,9 +88,10 @@ func test_in_the_forest_worlds_at_real_size() -> void:
 			var at := ids.find("trex")
 			check(at >= 7, "world %d: the tyrannosaur beside its other animals (at %d)" % [seed, at])
 			check(ids.has("triceratops"), "world %d: and its prey, the triceratops" % seed)
-			check(ids.size() == 8 or (ids.size() == 9 and ids[8] == "triceratops"), "world %d: its seven species, the tyrannosaur (and its triceratops) (%d)" % [seed, ids.size()])
-		else:
-			check(ids.size() == 7, "world %d: its seven species (%d)" % [seed, ids.size()])
+			check(at == 7 and (ids.find("triceratops") <= 8), "world %d: its seven species first, then the tyrannosaur (and its triceratops) (%s)" % [seed, ids])
+		var plain := ids.filter(func(i): return (CosmosFauna.GRAZERS["fo"][0] as Array).has(i)).size()
+		check(plain >= 5 and ids.size() >= 7 and ids.size() <= 14, "world %d: its seven species, and its plain grazers made up to five (%s)" % [seed, ids])
+		check(ids.all(func(i): return ids.count(i) == 1), "world %d: no kind twice" % seed)
 	check(with > 35 and with < 90, "about three forest worlds in ten have a tyrannosaur (%d of 200)" % with)
 	var rng := RandomNumberGenerator.new()
 	var t := CosmosFauna.species("triceratops", rng)

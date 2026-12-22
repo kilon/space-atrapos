@@ -1,8 +1,14 @@
 // The built and grown surfaces' baked materials (tools/make_surface_textures.py; SurfaceTex sets the texture on each
 // shader that includes this): 0 ashlar, 1 brick, 2 cyclopean, 3 paving, 4 plaster, 5 wood, 6 bark (ridged), 7 bark
-// (plates), 8 stone, 9 strata. RG the normal's x and y, B the height, A the tone (0.5: the surface's own colour).
+// (plates), 8 stone, 9 strata, 10 dry stone, 11 setts (a cobbled road). RG the normal's x and y, B the height, A the tone (0.5: the surface's own colour).
 uniform sampler2DArray surface_tex : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
-const float SF_SIZE[10] = {3.36, 1.76, 6.0, 4.8, 3.0, 1.6, 1.4, 1.4, 2.4, 2.4};   // (m across each: the tool's SIZE)
+const float SF_SIZE[12] = {3.36, 1.76, 6.0, 4.8, 3.0, 1.6, 1.4, 1.4, 2.4, 2.4, 2.0, 2.56};   // (m across each: the tool's SIZE)
+
+// Brick's own colours, from its tone `t`: the hard-fired ones near purple, the common ones red, the soft ones orange and buff.
+vec3 sf_clay(float t) {
+	vec3 c = mix(vec3(0.075, 0.038, 0.034), vec3(0.30, 0.10, 0.052), smoothstep(0.22, 0.46, t));
+	return mix(c, vec3(0.50, 0.24, 0.115), smoothstep(0.48, 0.72, t));
+}
 
 // Layer `layer` at `uv` (m; `dx`, `dy` its derivatives): xy the height's slope along u and v, z the height, w the tone.
 vec4 sf_flat(vec2 uv, vec2 dx, vec2 dy, int layer, float grow) {

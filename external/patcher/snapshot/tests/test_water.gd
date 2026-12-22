@@ -333,3 +333,118 @@ func test_rapids_carry_you_off_and_lakes_are_underwater_too() -> void:
 	c.queue_free()
 	await tree.process_frame
 	await tree.process_frame
+
+
+const BODY := "res://scripts/world/space/water_body.gd"
+
+
+## Water's push on a body (WaterBody): in from any height, at any frame rate, it goes under, comes up and settles.
+func test_water_bears_a_body_up() -> void:
+	var B: GDScript = load(BODY)
+	var deepest := []
+	for v0: float in [3.0, 12.0, 40.0]:
+		for fps: float in [20.0, 60.0, 240.0]:
+			var v := -v0
+			var y := 1.0   # (over where it floats)
+			var low := 0.0
+			for k in int(fps * 9.0):
+				v = B.bob(v, -y, 1.0 / fps)
+				y += v / fps
+				low = minf(low, y)
+			check(absf(y) < 0.03 and absf(v) < 0.05, "in at %d m/s, %d fps: settled afloat (%.2f m)" % [v0, fps, y])
+			check(low < -0.2 and low > -8.0, "in at %d m/s, %d fps: under and up again (%.1f m)" % [v0, fps, low])
+			if fps == 60.0:
+				deepest.append(low)
+	check(deepest[2] < deepest[1] and deepest[1] < deepest[0], "the faster in, the deeper (%s)" % str(deepest))
+	var amp := CosmosWaters.wave_amp
+	CosmosWaters.wave_amp = 0.8
+	var p := Vector3(0.3, 0.9, -0.2).normalized() * 3000.0
+	var top: float = B.sway(p).length()
+	CosmosWaters.wave_amp = 0.2
+	check(top < 3.0 and B.sway(p).length() < top, "a storm's waves sway you more than a calm's (%.2f m/s)" % top)
+	check(B.sway(p, 20.0).length() < B.sway(p).length() * 0.2, "still, deep down")
+	CosmosWaters.wave_amp = amp
+
+
+## Jumped into from a height, shot into, loot dropped on it - and the waves with the wind (Amnissos's own waters).
+func test_what_falls_in_the_water() -> void:
+	var B: GDScript = load(BODY)
+	var c := await _cosmos()
+	var pl: CosmosPlanet = null
+	for p: CosmosPlanet in c.planets:
+		if str(p.rec.get("name", "")) == "Amnissos":
+			pl = p
+	c.warp_to(c.planets.find(pl), 40.0, 0.0, 0.0, c.land_up(c.planets.find(pl)))
+	c.land()
+	for k in 200:
+		c.ship._process(1.0 / 30.0)
+	c.disembark()
+	var w := c.walker
+	var d0 := pl.to_local(w.global_position).normalized()
+	var sea := Vector3.ZERO
+	for k in 8000:
+		var u := (d0 + Vector3(sin(k * 1.3), cos(k * 2.1), sin(k * 0.7 + 1.0)) * 0.6).normalized()
+		if pl.shape.height(u) < -30.0:
+			sea = u
+			break
+	if not check(sea != Vector3.ZERO, "deep sea"):
+		c.queue_free()
+		return
+	# From 7 m up: under, and up again, no hurt.
+	w.global_position = pl.to_global(sea * (pl.radius + 7.0))
+	w.velocity = Vector3.ZERO
+	w.swimming = false
+	w.drive = {"move": Vector2.ZERO}
+	var hp0: float = w.hp
+	var low := 0.0
+	for k in 300:
+		w._process(1.0 / 30.0)
+		low = minf(low, pl.to_local(w.global_position).length() - pl.radius)
+	var y := pl.to_local(w.global_position).length() - pl.radius
+	check(low < -CosmosWalker.SWIM_DEPTH - 0.8, "plunged under (%.1f m)" % low)
+	check(w.swimming and absf(y + CosmosWalker.SWIM_DEPTH) < 0.6, "afloat again (%.2f m)" % y)
+	check(w.hp >= hp0, "a dive from 7 m hurts no one")
+	# Out of it with a leap.
+	w.drive = {"move": Vector2.ZERO, "jump": true}
+	var high := -9.0
+	for k in 30:
+		w._process(1.0 / 30.0)
+		high = maxf(high, pl.to_local(w.global_position).length() - pl.radius)
+	w.drive = {}
+	check(high > -CosmosWalker.SWIM_DEPTH + 0.3, "Space: up out of the water (%.2f m)" % high)
+	# A shot into it: stopped a couple of metres under; one over it: not.
+	var a := pl.to_global(sea * (pl.radius + 10.0))
+	var u := (pl.global_basis * sea).normalized()
+	var got: float = B.shot_in(pl, a, a - u * 25.0)
+	check(got > 8.0 and got < 12.0, "a shot straight down meets the water (%.1f m)" % got)
+	check_eq(B.shot_in(pl, a, a + u.cross(Vector3.UP).normalized() * 30.0), INF, "one over it doesn't")
+	var bolt := CosmosBolt.fire(c, a, -u, "player", 10.0)
+	check(bolt.step(a, a - u * 25.0) and bolt.has_meta("water"), "the bolt strikes the water")
+	bolt.free()
+	# Loot in a river: afloat at its level, carried down it, and never ashore or away under.
+	var wt := pl.shape.water
+	var i := -1
+	for k in range(1, wt.pts.size() - 1):
+		if wt.rid[k - 1] == wt.rid[k] and wt.rid[k + 1] == wt.rid[k] and wt.spd[k] > 1.0 and wt.dep[k] > 1.0 and wt.lake_at(wt.pts[k] / pl.radius) < 0:
+			i = k
+			break
+	if check(i > 0, "a river to drop it in"):
+		var n := Node3D.new()
+		n.name = "LootTest"
+		pl.add_child(n)
+		var d := wt.pts[i].normalized()
+		n.position = d * (pl.radius + wt.lvl[i])
+		var st := {"d": d, "wl": pl.shape.water_level(d), "sea": false, "flow": pl.shape.water_flow(d), "v": 0.0}
+		for k in 60:
+			B.drift(pl, n, st, 1.0 / 30.0)
+		var gone := (n.position - d * n.position.length()).dot((st["flow"] as Vector3).normalized())
+		check(gone > 0.5 or bool(st.get("held", false)), "carried down it (%.1f m in 2 s)" % gone)
+		check(absf(n.position.length() - pl.radius - float(st["wl"])) < 0.2, "on its surface")
+		n.free()
+	# The waves: calm with no wind, high in a gale at sea, low by a shore.
+	var calm: float = B.swell(pl, sea * pl.radius, {})
+	var gale: float = B.swell(pl, sea * pl.radius, {"air_wind": 1.0})
+	var shore: float = B.swell(pl, d0 * pl.radius, {"air_wind": 1.0})
+	check(calm < 0.25 and gale > 0.6 and shore < gale * 0.6, "waves: calm %.2f, a gale's %.2f, by land %.2f m" % [calm, gale, shore])
+	c.queue_free()
+	await tree.process_frame

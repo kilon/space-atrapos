@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The built and grown surfaces' materials, made by code (no photographs): ten seamless layers for shaders/world/
+"""The built and grown surfaces' materials, made by code (no photographs): twelve seamless layers for shaders/world/
 surface.gdshaderinc's `surface_tex` (a 2D texture array) - ashlar, brick, cyclopean, paving, plaster, wood, bark (ridged),
-bark (plates), stone, strata. Each texel, as the ground's (make_ground_textures.py): RG the normal's x and y, B the height
+bark (plates), stone, strata, dry stone, setts. Each texel, as the ground's (make_ground_textures.py): RG the normal's x and y, B the height
 (joints and furrows low), A the tone (0.5 the surface's own colour). SIZE: metres across each - the same numbers as
 SF_SIZE in surface.gdshaderinc.
 
@@ -13,11 +13,12 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 import make_ground_textures as G
 from make_ground_textures import N, X, Y, unit, blur, fbm, cells
 
 OUT = os.path.join(G.ROOT, "assets/textures/surfaces/surface_layers.png")
-SIZE = [3.36, 1.76, 6.0, 4.8, 3.0, 1.6, 1.4, 1.4, 2.4, 2.4]
+SIZE = [3.36, 1.76, 6.0, 4.8, 3.0, 1.6, 1.4, 1.4, 2.4, 2.4, 2.0, 2.56]
 
 
 def sstep(a, b, x):
@@ -49,11 +50,12 @@ def stone_face(seed):
     return h, t
 
 
-def blocks(rows, per, seed, jit=0.3, wob=0.004, rnd=0.02):
-    """Courses of blocks (tile units): the way in from the nearest joint (rounded corners), the block's number, where in it."""
+def blocks(rows, per, seed, jit=0.3, wob=0.004, rnd=0.02, slack=0.0, skew=0.0):
+    """Courses of blocks (tile units): the way in from its own edge (rounded corners), the block's number, where in it.
+    Each laid by hand: `slack` how much smaller than its place some are (their joints wider), `skew` how far out of true."""
     r = np.random.default_rng(seed)
-    x = X + (fbm(seed + 1, 2.0, 4, 120) - 0.5) * wob
-    y = Y + (fbm(seed + 2, 2.0, 4, 120) - 0.5) * wob
+    x = X + (fbm(seed + 1, 2.6, 3, 40) - 0.5) * wob
+    y = Y + (fbm(seed + 2, 2.6, 3, 40) - 0.5) * wob
     row = np.floor(y * rows).astype(int) % rows
     fy = (y * rows) % 1.0
     d, num = np.zeros((N, N)), np.zeros((N, N), int)
@@ -69,64 +71,136 @@ def blocks(rows, per, seed, jit=0.3, wob=0.004, rnd=0.02):
         i = np.searchsorted(e, q, side="right") - 1
         lo, hi = e[i], np.append(e, 1.0)[i + 1]
         hw, hh = (hi - lo) / 2, 0.5 / rows
-        ax = np.abs(q - (lo + hi) / 2) - hw + rnd
-        ay = np.abs(fy[m] - 0.5) / rows - hh + rnd
-        d[m] = rnd - (np.hypot(np.maximum(ax, 0), np.maximum(ay, 0)) + np.minimum(np.maximum(ax, ay), 0))
+        cu, cv = q - (lo + hi) / 2, (fy[m] - 0.5) / rows
+        a = r.normal(0, skew, n)[i]
+        cu, cv = cu - a * cv, cv + a * cu
+        sx, sy = r.random(n)[i] ** 2 * slack, r.random(n)[i] ** 2 * slack
+        rr = rnd * r.uniform(0.6, 1.5, n)[i]
+        ax = np.abs(cu - r.uniform(-0.5, 0.5, n)[i] * sx) - hw + sx + rr
+        ay = np.abs(cv - r.uniform(-0.5, 0.5, n)[i] * sy) - hh + sy + rr
+        d[m] = rr - (np.hypot(np.maximum(ax, 0), np.maximum(ay, 0)) + np.minimum(np.maximum(ax, ay), 0))
         num[m] = k + i
         u[m] = (q - lo) / (hi - lo) - 0.5
         k += n
     return d, num, u, fy - 0.5
 
 
-def laid(d, num, u, v, seed, joint, arris, chip, tilt, own, face=0.34):
-    """Blocks set in their mortar: arrises worn and chipped, each face its own tone, height and tilt."""
+def laid(d, num, u, v, seed, joint, arris, chip, tilt, own, face=0.34, sand=0.60, burnt=0.0):
+    """Blocks set in their mortar: arrises worn round, here and there a corner gone, each face its own tone, height and
+    tilt; the mortar pale, sandy, struck by hand. `burnt`: the share of them fired dark (bricks)."""
     r = np.random.default_rng(seed)
     fh, ft = stone_face(seed + 20)
-    c = np.clip(fbm(seed + 11, 1.9, 6, 130) - 0.52, 0, 1) * chip + np.clip(fbm(seed + 12, 2.0, 3, 40) - 0.66, 0, 1) * chip * 1.6
-    g = d - c - joint
+    # (worn: a soft waver; gone: a few smooth bites, not a torn edge all along)
+    c = (fbm(seed + 11, 2.2, 10, 90) - 0.5) * chip * 0.35 + sstep(0.70, 0.86, fbm(seed + 12, 2.2, 5, 60)) * chip
+    g = d - np.maximum(c, -chip * 0.2) - joint
     up = sstep(0, arris, g)
     K = num.max() + 1
     lvl = (r.random(K) - 0.5)[num] * 0.18 + (r.normal(0, tilt, K)[num] * u + r.normal(0, tilt, K)[num] * v)
-    mort = 0.10 + 0.16 * fbm(seed + 13, 0.6, 40)
+    struck = fbm(seed + 13, 1.6, 6, 60)
+    grit = fbm(seed + 14, 0.2, 90)
+    mort = 0.06 + 0.14 * struck + 0.08 * grit
     h = mort * (1 - up) + up * (0.62 + lvl + face * (fh - 0.5))
-    tone = (1 - up) * (0.42 + 0.35 * (fbm(seed + 14, 0.5, 60) - 0.5)) + up * (ft + r.normal(0, own, K)[num])
-    edge = sstep(0.0, 0.25, up) * (1 - sstep(0.55, 1.0, up))
-    crisp = sstep(0, arris * 3, g) * (1 - sstep(arris * 3, arris * 7, g))
-    return h, tone - 0.16 * edge + 0.07 * crisp
+    kind = r.normal(0, own, K) - 0.17 * (r.random(K) < burnt)
+    # (within one: its fired side darker, a stain across it)
+    a = r.random(K)[num] * 6.283
+    side = (np.cos(a) * u + np.sin(a) * v) * 0.09
+    tone = (1 - up) * (sand + 0.16 * (struck - 0.5) + 0.22 * (grit - 0.5)) + up * (ft + kind[num] + side)
+    crisp = sstep(0, arris * 2, g) * (1 - sstep(arris * 2, arris * 7, g))
+    return h, tone + 0.05 * crisp
+
+
+def rubble(n, wide, seed, warp=0.012, even=3):
+    """Stones of no shape in particular, `wide` times longer than high, fitted: the way in from the edge (tile units), its
+    number, where in it."""
+    r = np.random.default_rng(seed)
+    box = np.array([1.0, wide])
+    p = r.random((n, 2)) * box
+    gx, gy = np.meshgrid((np.arange(200) + 0.5) / 200, (np.arange(200) + 0.5) / 200 * wide)
+    q = np.stack([gx.ravel(), gy.ravel()], -1)
+    for _ in range(even):                      # (evened out: no slivers)
+        i = cKDTree(p, boxsize=box).query(q)[1]
+        o = (q - p[i] + box / 2) % box - box / 2
+        cnt = np.maximum(np.bincount(i, minlength=n), 1)[:, None]
+        p = (p + np.stack([np.bincount(i, o[:, k], n) for k in (0, 1)], -1) / cnt) % box
+    x = (X + (fbm(seed + 1, 2.4, 3, 40) - 0.5) * warp * 2) % 1.0
+    y = (Y * wide + (fbm(seed + 2, 2.4, 3, 40) - 0.5) * warp * 2 * wide) % wide
+    q = np.stack([x.ravel(), y.ravel()], -1)
+    dd, ii = cKDTree(p, boxsize=box).query(q, k=5)
+    a = p[ii[:, 0]]
+    e = np.full(len(q), 9.0)
+    for k in range(1, 5):                      # (the way to each neighbour's line; corners rounded by a soft least)
+        t = (p[ii[:, k]] - a + box / 2) % box - box / 2
+        m = (dd[:, k] ** 2 - dd[:, 0] ** 2) / (2 * np.maximum(np.hypot(*t.T), 1e-6))
+        s = 0.012
+        w = np.clip(0.5 + 0.5 * (e - m) / s, 0, 1)
+        e = e * (1 - w) + m * w - s * w * (1 - w)
+    o = (q - a + box / 2) % box - box / 2
+    f = lambda z: z.reshape(N, N)
+    return f(e), f(ii[:, 0]), f(o[:, 0]), f(o[:, 1])
+
+
+def fitted(d, num, u, v, seed, gap, round_, own, face, tilt, dark=0.30):
+    """Stones laid dry: each domed off to its edges, hewn flats across it, its own tone; between them shade, earth, chips."""
+    r = np.random.default_rng(seed)
+    K = num.max() + 1
+    fh, ft = stone_face(seed + 20)
+    g = d - gap - (fbm(seed + 3, 2.0, 12, 120) - 0.5) * gap * 0.9
+    t = np.clip(g / round_, 0, 1)
+    up = sstep(0, 0.35, t)
+    dome = np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1))
+    hew = unit(G.facets(900, seed + 5, 0.03))
+    plane = r.normal(0, tilt, K)[num] * u + r.normal(0, tilt, K)[num] * v
+    h = up * (0.30 + 0.34 * dome + 0.16 * r.random(K)[num] + plane + 0.12 * (hew - 0.5) + face * (fh - 0.5)) + (1 - up) * 0.10 * fbm(seed + 7, 0.8, 40)
+    vein = np.exp(-((fbm(seed + 8, 2.2, 3, 40) - 0.5) / 0.012) ** 2) * (r.random(K) < 0.3)[num]
+    tone = ft + r.normal(0, own, K)[num] + 0.09 * (hew - 0.5) + 0.10 * vein
+    return h, tone * up + dark * (1 - up) * (0.7 + 0.6 * fbm(seed + 9, 0.6, 40))
 
 
 def ashlar():
-    h, t = laid(*blocks(8, [3, 4], 201, 0.42, 0.0028, 0.006), 202, 0.0013, 0.0062, 0.030, 0.16, 0.050)
+    h, t = laid(*blocks(8, [3, 4], 201, 0.42, 0.0022, 0.0035, 0.0016, 0.004), 202, 0.0014, 0.0050, 0.012, 0.16, 0.065, 0.36, 0.50)
     streak = stretch(203, 6.0, 1.8, 3, 90)
-    return blur(h, 0.6), t - 0.13 * sstep(0.6, 0.95, streak), 0.030
+    drag = stretch(204, 0.12, 0.8, 20, 300)    # (the chisel's strokes across its face)
+    return blur(h + 0.05 * (drag - 0.5), 0.6), t - 0.11 * sstep(0.6, 0.95, streak), 0.026
 
 
 def brick():
-    d, num, u, v = blocks(16, 5, 211, 0.12, 0.006, 0.010)
-    h, t = laid(d, num, u, v, 212, 0.0026, 0.0085, 0.022, 0.20, 0.060, 0.42)
-    straw = blur((fbm(213, 0.0, 260) > 0.955).astype(float), 0.7)
-    return blur(h, 0.6), t + 0.25 * straw, 0.016
+    d, num, u, v = blocks(16, 5, 211, 0.10, 0.0035, 0.0050, 0.0030, 0.010)
+    h, t = laid(d, num, u, v, 212, 0.0030, 0.0042, 0.010, 0.22, 0.070, 0.46, 0.66, 0.16)
+    fold = np.exp(-((fbm(214, 1.6, 6, 90) - 0.5) / 0.018) ** 2) * sstep(0.004, 0.010, d)   # (the clay's creases from the mould)
+    return blur(h - 0.10 * fold, 0.6), t - 0.05 * fold, 0.013
 
 
 def cyclopean():
-    d1, d2, i, v = cells(40, 221, 0.05, 222)
-    r = np.random.default_rng(223)
-    e = (d2 - d1) - 0.10 * np.clip(fbm(224, 1.5, 5, 200) - 0.5, 0, 1)
-    fh, ft = stone_face(225)
-    up = sstep(0.02, 0.17, e)
-    hew = G.facets(420, 226, 0.03)
-    h = up * (0.36 + 0.26 * np.sqrt(np.clip(e / 1.0, 0, 1)) + 0.12 * r.random(40)[i] + 0.16 * (unit(hew) - 0.5) + 0.12 * (fh - 0.5)) + (1 - up) * 0.10 * fbm(227, 0.8, 40)
-    t = ft + r.normal(0, 0.05, 40)[i] + 0.16 * (unit(hew) - 0.5) - 0.22 * (1 - up)
-    G.stones(h, t, 60, 0.005, 0.014, 228, 0.22, 0.35)   # (small stones chocked in the joints)
-    return blur(h, 0.7), t, 0.16
+    h, t = fitted(*rubble(38, 1.25, 221, 0.020, 2), 222, 0.0024, 0.045, 0.055, 0.20, 0.7, 0.26)
+    G.stones(h, t, 26, 0.004, 0.010, 228, 0.16, 0.0)   # (small stones chocked in the joints)
+    return blur(h, 0.7), t, 0.15
 
 
 def paving():
-    h, t = laid(*blocks(5, [2, 3], 231, 0.55, 0.004, 0.012), 232, 0.0018, 0.0075, 0.026, 0.10, 0.045, 0.20)
+    h, t = laid(*blocks(5, [2, 3], 231, 0.55, 0.0045, 0.0075, 0.0028, 0.006), 232, 0.0020, 0.0055, 0.014, 0.10, 0.055, 0.24, 0.46)
     worn = fbm(233, 2.2, 2, 14)
     g1, g2, _, _ = cells(16, 234, 0.12, 235)
-    hair = np.exp(-((g2 - g1) / 0.010) ** 2) * (fbm(236, 2, 2, 14) > 0.62)
-    return blur(h - 0.10 * worn - 0.22 * hair, 0.7), t + 0.12 * (worn - 0.5) - 0.24 * hair, 0.030
+    hair = np.exp(-((g2 - g1) / 0.007) ** 2) * (fbm(236, 2, 2, 14) > 0.70)
+    return blur(h - 0.10 * worn - 0.16 * hair, 0.7), t + 0.12 * (worn - 0.5) - 0.16 * hair, 0.028
+
+
+def drystone():
+    h, t = fitted(*rubble(130, 1.9, 301, 0.020, 1), 302, 0.0020, 0.014, 0.060, 0.26, 2.2, 0.24)
+    return blur(h, 0.6), t, 0.055
+
+
+def setts():
+    d, num, u, v = blocks(12, [8, 9], 311, 0.40, 0.007, 0.014, 0.003, 0.03)
+    r = np.random.default_rng(312)
+    K = num.max() + 1
+    fh, ft = stone_face(313)
+    g = d - 0.0018 - (fbm(314, 2.0, 10, 90) - 0.5) * 0.003
+    k = np.clip(g / 0.026, 0, 1)
+    up = sstep(0, 0.25, k)
+    dome = np.sqrt(np.clip(1 - (1 - k) ** 2, 0, 1))
+    grit = fbm(315, 0.3, 60)
+    h = up * (0.34 + 0.36 * dome + 0.12 * r.random(K)[num] + r.normal(0, 0.10, K)[num] * u + r.normal(0, 0.10, K)[num] * v + 0.16 * (fh - 0.5)) + (1 - up) * (0.10 + 0.12 * grit)
+    return blur(h, 0.6), up * (ft + r.normal(0, 0.075, K)[num] + 0.05 * dome) + (1 - up) * (0.38 + 0.2 * (grit - 0.5)), 0.034
 
 
 def plaster():
@@ -226,7 +300,7 @@ def strata():
     return blur(h, 0.7), t, 0.085
 
 
-LAYERS = [ashlar, brick, cyclopean, paving, plaster, wood, bark_ridged, bark_plates, stone, strata]
+LAYERS = [ashlar, brick, cyclopean, paving, plaster, wood, bark_ridged, bark_plates, stone, strata, drystone, setts]
 
 
 def make(k):

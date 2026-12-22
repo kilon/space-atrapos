@@ -113,7 +113,7 @@ func test_every_material_has_a_look() -> void:
 	var rubber := Stage3D.surface_look("AUT_Joint", "toon")
 	check(float(rubber["metal"]) < 0.1 and float(rubber["rough"]) > 0.6, "the joints: rubber (matte)")
 	var alloy := Stage3D.surface_look("AUT_Grey", "toon")
-	check(float(alloy["metal"]) > 0.8 and float(alloy["rough"]) > 0.3, "the frame: brushed alloy")
+	check(float(alloy["metal"]) > 0.3 and float(alloy["rough"]) > 0.3, "the frame: satin alloy (its own colour showing in the shade)")
 
 
 func test_the_lod_swap_leaves_the_vertices() -> void:

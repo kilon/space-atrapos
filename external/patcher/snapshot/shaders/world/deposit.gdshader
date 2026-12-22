@@ -5,6 +5,8 @@
 // (v_crystal from the mesh's colour: red = 1) are clear-ish and glossy.
 shader_type spatial;
 
+#include "res://shaders/world/rock_tex.gdshaderinc"
+
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 instance uniform vec4 tint : source_color = vec4(0.6, 0.4, 0.3, 1.0);
 instance uniform float metal = 0.0;
@@ -17,13 +19,6 @@ varying float v_crystal;
 void vertex() {
 	v_obj = VERTEX;
 	v_crystal = COLOR.r;
-}
-
-float fine(vec3 p) {   // (the rock's grain and its cracks: 0 .. 1, a height)
-	float a = texture(noise_tex, p * 1.3).r;
-	float b = texture(noise_tex, p * 4.7 + vec3(0.37)).r;
-	float crack = smoothstep(0.0, 0.05, abs(texture(noise_tex, p * 0.8 + vec3(1.7)).r - 0.5));
-	return (a * 0.55 + b * 0.45) * mix(0.45, 1.0, crack);
 }
 
 void fragment() {
@@ -52,6 +47,8 @@ void fragment() {
 		}
 		float facet = 0.5 + 0.5 * sin(dot(fn, vec3(7.1, 3.7, 5.3)) * 3.0);   // (each face its own depth of colour)
 		float grown = 0.5 + 0.5 * sin(v_obj.y * 160.0 + n * 9.0);             // (fine growth lines across it)
+		vec3 lines = (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * vec3(0.0, (cos(v_obj.y * 160.0 + n * 9.0) + 0.6 * cos(v_obj.y * 61.0 + n * 25.0)) * smoothstep(0.45, 0.6, n), 0.0), 0.0)).xyz * 0.03 * near;
+		NORMAL = normalize(NORMAL - (lines - NORMAL * dot(lines, NORMAL)));   // (they catch the light)
 		float foot = smoothstep(0.02, 0.6, v_obj.y);                          // (cloudy and dark at its root, clear at its tip)
 		float glass = (1.0 - metal) * smoothstep(0.02, 0.5, dot(tint.rgb, vec3(0.333)));   // (a dark or metal one: nothing seen inside)
 		col = tint.rgb * mix(0.34, 1.0, foot) * mix(0.66, 1.12, facet) * (0.86 + 0.28 * n);
@@ -63,8 +60,15 @@ void fragment() {
 	} else {
 		// (an ore boulder: split rock, layered, the metal in seams through it - raised a little, and bright where it's worn)
 		float bed = texture(noise_tex, vec3(v_obj.x * 0.3, v_obj.y * 2.4 + v_obj.x * 0.5, v_obj.z * 0.3)).r;
-		float h = fine(v_obj);
-		vec3 rock = mix(vec3(0.13, 0.12, 0.115), vec3(0.36, 0.33, 0.3), smoothstep(0.3, 0.7, bed * 0.6 + n * 0.4)) * mix(0.55, 1.15, h);
+		// (its stone's normal map, laid on from three sides: the split rock over all of it, a grain close up)
+		vec3 dx = dFdx(v_obj), dy = dFdy(v_obj);
+		vec3 w = pow(abs(fn), vec3(6.0));
+		w /= w.x + w.y + w.z + 1e-5;
+		float h;
+		float h3 = 0.5;
+		vec4 T1 = rk_solid(v_obj, dx, dy, w, SCHIST, GRANITE, 0.62, h);
+		vec4 T3 = near > 0.0 ? rk_solid(v_obj, dx, dy, w, GRAIN, GRAIN, 1.2, h3) : vec4(0.0, 0.0, 0.0, 0.5);
+		vec3 rock = mix(vec3(0.13, 0.12, 0.115), vec3(0.36, 0.33, 0.3), smoothstep(0.3, 0.7, bed * 0.6 + n * 0.4)) * mix(0.7, 1.1, h) * (T1.w * 2.0) * mix(1.0, T3.w * 2.0, near * 0.6);
 		float seam = abs(texture(noise_tex, v_obj * 0.62 + vec3(3.1)).r - 0.52);
 		float vein = smoothstep(0.034, 0.012, seam + (h - 0.5) * 0.02) ;
 		float stain = smoothstep(0.13, 0.02, seam) * (0.35 + 0.65 * n);   // (the rock coloured beside it)
@@ -75,13 +79,10 @@ void fragment() {
 		EMISSION = tint.rgb * glow * vein * 2.0;
 		AO = mix(0.55, 1.0, h) * mix(0.5, 1.0, smoothstep(-0.05, 0.25, v_obj.y));
 		AO_LIGHT_AFFECT = 0.5;
-		// (its grain as relief: the height's slope, taken in the deposit's own space)
-		if (near > 0.01) {
-			const float ST = 0.012;
-			vec3 slope = vec3(fine(v_obj + vec3(ST, 0, 0)), fine(v_obj + vec3(0, ST, 0)), fine(v_obj + vec3(0, 0, ST))) - h;
-			vec3 vs = (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * slope, 0.0)).xyz * 2.6;
-			NORMAL = normalize(NORMAL - (vs - NORMAL * dot(vs, NORMAL)) * near * mix(1.0, 0.35, vein));
-		}
+		// (its relief: the normal map's slope, from the deposit's own space)
+		vec3 slope = T1.xyz + T3.xyz * 0.5 * near;
+		vec3 vs = (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * slope, 0.0)).xyz;
+		NORMAL = normalize(NORMAL - (vs - NORMAL * dot(vs, NORMAL)) * mix(1.0, 0.5, vein));
 		SPECULAR = 0.45;
 	}
 	// (where it's being cut it glows hot: the low parts, near the ground, most)

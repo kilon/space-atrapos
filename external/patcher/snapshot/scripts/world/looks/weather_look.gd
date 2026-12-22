@@ -10,7 +10,7 @@ extends RefCounted
 
 const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages)
 const BOX := 26.0               # m round the camera: where it falls
-const KINDS := ["rain", "snow", "ash", "splash"]
+const KINDS := ["rain", "snow", "ash", "splash", "hail", "hop"]
 
 ## What the weather's like (AssetProps): every kind's own values, moved.
 const PROPS := [
@@ -122,14 +122,37 @@ static func make_particles(kind: String, m := {}) -> GPUParticles3D:
 	var q: Mesh = QuadMesh.new()
 	match kind:
 		"rain":
-			gp.amount = 11000
+			gp.amount = 13000
 			gp.lifetime = 1.0
-			pm.emission_box_extents = Vector3(BOX, 1.0, BOX)
+			pm.emission_box_extents = Vector3(BOX * 0.7, 1.0, BOX * 0.7)   # (close round you: beyond, the rain's veil has it)
 			pm.initial_velocity_min = 14.0
 			pm.initial_velocity_max = 18.0
 			pm.gravity = Vector3(0, -22, 0)
 			pm.particle_flag_align_y = true   # (its Y along its fall: a streak the way it falls)
 			q = rain_mesh()
+		"hail":   # (stones of ice, coming down hard)
+			gp.amount = 2600
+			gp.lifetime = 0.95
+			gp.preprocess = 0.95
+			pm.emission_box_extents = Vector3(BOX * 0.7, 1.0, BOX * 0.7)
+			pm.initial_velocity_min = 17.0
+			pm.initial_velocity_max = 22.0
+			pm.gravity = Vector3(0, -22, 0)
+			pm.scale_min = 0.5
+			pm.scale_max = 1.5
+			(q as QuadMesh).size = Vector2(0.026, 0.026)
+		"hop":   # (a stone hopping once off the ground where it lands)
+			gp.amount = 900
+			gp.lifetime = 0.42
+			pm.emission_box_extents = Vector3(11.0, 0.02, 11.0)
+			pm.direction = Vector3(0, 1, 0)
+			pm.spread = 32.0
+			pm.initial_velocity_min = 1.0
+			pm.initial_velocity_max = 2.4
+			pm.gravity = Vector3(0, -9.8, 0)
+			pm.scale_min = 0.5
+			pm.scale_max = 1.4
+			(q as QuadMesh).size = Vector2(0.032, 0.032)
 		"snow":
 			gp.amount = 22000
 			gp.lifetime = 9.0
@@ -149,7 +172,7 @@ static func make_particles(kind: String, m := {}) -> GPUParticles3D:
 			pm.angle_max = 180.0
 			pm.angular_velocity_min = -90.0
 			pm.angular_velocity_max = 90.0
-			(q as QuadMesh).size = Vector2(0.14, 0.14)
+			(q as QuadMesh).size = Vector2(0.045, 0.045)
 		"splash":   # (a drop's splash on the ground: a flick of spray up and out, gone in a blink)
 			gp.amount = 1600
 			gp.lifetime = 0.22
@@ -334,14 +357,24 @@ static func particle_mat(kind: String) -> StandardMaterial3D:
 	m.disable_fog = true   # (within metres of you: not lost in the veil they make - a blizzard's flakes white against its whiteout)
 	match kind:
 		"rain":
-			m.albedo_color = Color(0.82, 0.86, 0.93, 0.28)
+			m.albedo_color = Color(0.86, 0.9, 0.96, 0.3)
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED   # (two crossed strips: seen from every side)
 			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # (a drop right by your eye: gone, not a white pole across the view)
 			m.distance_fade_min_distance = 0.8
 			m.distance_fade_max_distance = 4.0
 		"snow":
-			m.albedo_color = Color(0.97, 0.98, 1.0, 0.9)
+			m.albedo_color = Color(0.86, 0.9, 0.97, 0.8)
+			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # (a flake right by your eye: gone, not a ball across the view)
+			m.distance_fade_min_distance = 0.4
+			m.distance_fade_max_distance = 1.6
 			m.albedo_texture = _dot()
+			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		"hail", "hop":
+			m.albedo_color = Color(0.93, 0.96, 1.0, 0.95)
+			m.albedo_texture = _stone()
+			m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # (none right by your eye)
+			m.distance_fade_min_distance = 0.6
+			m.distance_fade_max_distance = 2.0
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		"splash":
 			m.albedo_color = Color(0.85, 0.9, 0.97, 0.4)
@@ -357,7 +390,7 @@ static func particle_mat(kind: String) -> StandardMaterial3D:
 
 ## A raindrop's streak: two thin strips crossed along Y (0.9 m), no billboard - turned the way it falls (align_y).
 static func rain_mesh() -> ArrayMesh:
-	return FX.shared("rain_streak", func() -> ArrayMesh: return FX.strips([Vector3(0.008, 0, 0), Vector3(0, 0, 0.008)], 0.5))
+	return FX.shared("rain_streak_fine", func() -> ArrayMesh: return FX.strips([Vector3(0.0045, 0, 0), Vector3(0, 0, 0.0045)], 0.45))
 
 
 static var _dot_tex: Texture2D
@@ -378,6 +411,58 @@ static func _dot() -> Texture2D:
 		t.height = 32
 		_dot_tex = t
 	return _dot_tex
+
+
+static var _stone_tex: Texture2D
+
+
+## A hailstone: round and solid, greyer at its rim.
+static func _stone() -> Texture2D:
+	if _stone_tex == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.55, 0.85, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(0.9, 0.93, 0.97, 1), Color(0.6, 0.66, 0.74, 1), Color(0.6, 0.66, 0.74, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(0.5, 0.0)
+		t.width = 32
+		t.height = 32
+		_stone_tex = t
+	return _stone_tex
+
+
+## The mist round you (WeatherAir moves it): a flat box of Godot's fog, its banks and heights mist.gdshader's.
+static func mist_volume(noise: Texture3D) -> FogVolume:
+	var v := FogVolume.new()
+	v.name = "Mist"
+	v.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	v.size = Vector3(230, 26, 230)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/world/mist.gdshader")
+	m.set_shader_parameter("noise_tex", noise)
+	v.material = m
+	return v
+
+
+## The rainbow round you (WeatherAir): a ball 700 m off, what's nearer standing before it.
+static func rainbow() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Rainbow"
+	var s := SphereMesh.new()
+	s.radius = 700.0
+	s.height = 1400.0
+	s.radial_segments = 48
+	s.rings = 24
+	mi.mesh = s
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/world/rainbow.gdshader")
+	m.render_priority = 5   # (after the clouds: it stands in the rain before them)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 700.0
+	return mi
 
 
 static var _bolt_mat: StandardMaterial3D

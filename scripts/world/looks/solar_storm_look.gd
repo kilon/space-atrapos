@@ -127,7 +127,7 @@ static func build(_seed: int, params: Dictionary) -> Node3D:
 	gp.process_material = pm
 	gp.draw_pass_1 = _streak_mesh(float(P.get("stream_length", 1.0)), float(P.get("stream_width", 1.0)),
 		_glow_mat(Color(0.7, 0.9, 1.0, clampf(0.5 * float(P.get("stream_opacity", 1.0)), 0.0, 1.0)), float(P.get("stream_brightness", 1.0)), false))
-	gp.local_coords = false
+	gp.local_coords = true   # (the ground runs tens of metres a second through space as its world turns: left in space, the streaks fell behind you)
 	gp.visibility_aabb = AABB(Vector3(-box - 20, -90, -box - 20), Vector3(box * 2 + 40, 120, box * 2 + 40))
 	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gp.emitting = true

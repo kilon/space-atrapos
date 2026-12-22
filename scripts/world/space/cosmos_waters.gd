@@ -226,12 +226,19 @@ func _near_grid(local: Vector3) -> void:
 
 
 ## The planet-local height (m above the radius) of the sea's waves at `p` now - as the
-## shader's (water_waves.gdshaderinc: its long waves' heights, not their sideways swing).
+## shader's (water_waves.gdshaderinc: its long waves' heights, and their sideways swing - the water over `p` is what's
+## swung there from beside it: looked back for once).
 static func wave_height(p: Vector3, t := INF) -> float:
 	if t == INF:
 		t = clock
 	var up := p.normalized()
 	var h := 0.0
+	var swung := Vector3.ZERO
+	for i in WL.size():
+		var D := (WIND * cos(WANG[i]) + SIDE * sin(WANG[i])).normalized()
+		var k: float = TAU / WL[i]
+		swung += (D - up * D.dot(up)) * (0.55 / (k * WL.size()) * cos(k * p.dot(D) - sqrt(9.81 * k) * t + float(WPH[i])))
+	p -= swung
 	for i in WL.size():
 		var D := (WIND * cos(WANG[i]) + SIDE * sin(WANG[i])).normalized()
 		var mm := (D - up * D.dot(up)).length()

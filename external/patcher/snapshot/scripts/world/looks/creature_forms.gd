@@ -7,6 +7,7 @@ extends RefCounted
 ## a step of the species' palette c1, c2, c3, c4, then a dark one, a moss green, a lit pale blue.
 ## No class_name (loaded by path - live code).
 
+const BEASTS := "res://scripts/world/looks/creature_beasts.gd"   # (the rest of the animals')
 const PAINT := 15
 const STEP := 0.125   # (a palette step in COLOR r / a)
 enum {C1, C2, C3, C4, DARK, MOSS, LIT}
@@ -31,7 +32,8 @@ const SECS := {
 
 ## The shape of a "form:<name>:<sides>" key.
 static func shape(name: String, sides: int) -> Array:
-	var d: Dictionary = SECS[name]
+	var more: Dictionary = (load(BEASTS) as GDScript).get_script_constant_map()["SECS"]
+	var d: Dictionary = SECS[name] if SECS.has(name) else more[name]
 	if name == "snake_body":
 		return _pale(CreatureMesh.loft(_snake_path(), sides, int(d["rings"])), d["pale"])
 	var secs: Array = CreatureMesh._z(d["rows"]) if str(d["axis"]) == "z" else (d["rows"] as Array).map(func(r: Array) -> Array: return [Vector3(0, r[0], r[1]), r[2], r[3]])
@@ -74,6 +76,8 @@ static func _snake_path() -> Array:
 ## Species `k`'s pieces made its form's (`parts`: the pivots - "head", "tail", "wings" [[pivot, side]...], "legs"
 ## [[hip, , knee, ]...]).
 static func rework(kit, body: Node3D, parts: Dictionary, k: Dictionary) -> void:
+	if (load(BEASTS) as GDScript).call("rework", kit, body, parts, k):
+		return
 	match str(k["form"]):
 		"owl":
 			_owl(kit, body, parts, k)

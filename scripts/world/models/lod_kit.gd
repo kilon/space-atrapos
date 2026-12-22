@@ -40,6 +40,7 @@ const MORPH_TASKS := 1          # LodMorph's chains (GDScript, heavy) made one a
 const REACH_PER_M := 600.0      # a thing stops drawing this many of its sizes away
 
 static var _done := {}          # mesh instance id -> true (has its chain or is being given one)
+static var swap_lock := Mutex.new()   # (held while a mesh's surfaces are swapped - or read whole on a worker: town_cache.gd; the main thread never waits for it)
 static var _lock := Mutex.new()  # (meshes are made on workers too)
 static var _jobs: Array = []    # [task id, mesh (weak), arrays per surface, out]
 static var _quitting := false
@@ -255,6 +256,19 @@ static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false) ->
 	_lock.unlock()
 
 
+## (Any thread) The arrays `mesh`'s surface `s` was made from, while its chain's still being made ([] after): asking the
+## mesh itself on a worker reads it back from the graphics card - the whole game waits for that.
+static func source(mesh: Mesh, s := 0) -> Array:
+	_lock.lock()
+	for job: Array in _jobs:
+		if (job[1] as WeakRef).get_ref() == mesh:
+			var got: Array = job[2][s] if s < (job[2] as Array).size() else []
+			_lock.unlock()
+			return got
+	_lock.unlock()
+	return []
+
+
 static func _work(job: Array) -> void:
 	var out: Array = job[3]
 	for arr: Array in job[2]:
@@ -294,13 +308,16 @@ static func pump() -> void:
 		if Time.get_ticks_usec() > until:
 			_lock.unlock()
 			return
+		if not swap_lock.try_lock():   # (a worker's reading a mesh: the next frame - never waited for here, it may need this thread)
+			_lock.unlock()
+			return
 		_jobs.remove_at(i)
 		_lock.unlock()
 		WorkerThreadPool.wait_for_task_completion(job[0])
 		var mesh: ArrayMesh = (job[1] as WeakRef).get_ref()
-		if mesh == null:
-			continue
-		_swap(mesh, job[2], job[3], int(job[4]))
+		if mesh != null:
+			_swap(mesh, job[2], job[3], int(job[4]))
+		swap_lock.unlock()
 
 
 static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int) -> void:

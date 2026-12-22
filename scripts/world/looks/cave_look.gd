@@ -43,6 +43,8 @@ const PROPS := [
 	]],
 ]
 
+const STONES := {"karst": 1, "ice": 0, "lava": 3, "crystal": 4, "dry": 2}   # (each kind's stone: rock_tex.gdshaderinc's layers)
+
 static var _meshes := {}
 
 
@@ -52,6 +54,8 @@ static func rock_material(kind: String, radius: float, noise: Texture3D) -> Shad
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/world/cave.gdshader")
 	m.set_shader_parameter("noise_tex", noise)
+	(load("res://scripts/world/looks/surface_tex.gd") as GDScript).call("ensure")
+	m.set_shader_parameter("stone", int(STONES.get(kind, 2)))
 	m.set_shader_parameter("radius", radius)
 	m.set_shader_parameter("planet_inv", Projection.IDENTITY)
 	for k in ["rock_a", "rock_b", "floor_col", "stain"]:

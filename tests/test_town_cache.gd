@@ -21,6 +21,20 @@ func test_town_read_back_the_same() -> void:
 		if (r["meshes"][i] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX] != (back["meshes"][i] as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			same = false
 	check(same, "the meshes' vertices the same")
+	# (a mesh with its levels of detail's morphs, or a plant's sway, in the extra channels: whole when read back)
+	for i in (back["meshes"] as Array).size():
+		check((back["meshes"][i] as ArrayMesh).get_surface_count() == 1, "mesh %d has its surface" % i)
+	var x: Array = (r["meshes"][0] as ArrayMesh).surface_get_arrays(0)
+	var sway := PackedFloat32Array()
+	sway.resize((x[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
+	sway.fill(0.5)
+	x[Mesh.ARRAY_CUSTOM0] = sway
+	var xm := ArrayMesh.new()
+	xm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, x, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	var xp: String = cache.path_of("village", 98, "minoa", false, false, true)
+	cache.write(xp, {"meshes": [xm]})
+	var xb: ArrayMesh = cache.read(xp)["meshes"][0]
+	check(xb.get_surface_count() == 1 and xb.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0] == sway, "its extra channel too")
 	var prisms := 0
 	for i in (r["solids"] as Array).size():
 		var a = r["solids"][i]

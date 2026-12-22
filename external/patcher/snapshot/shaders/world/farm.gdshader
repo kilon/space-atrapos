@@ -4,7 +4,7 @@ render_mode cull_disabled, depth_draw_opaque;
 // grain, the vines' and the olive trees' leaves, the low dry-stone walls, posts and trunks - one material. Each
 // vertex carries its colour (COLOR.rgb: the planet's soil, the crop's ripeness - made on the worker) and what it is
 // (COLOR.a * 16: 0 ploughed soil, 1 standing grain from afar, 2 a plain leaf, 3 dry stone, 4 wood, 5 grass, 6 a crop's
-// rows on the soil, 7 stubble, 8 a veined leaf, 9 a lamp, 10 a grape - glossy -, 11 an ear, 12 straw, 13 metal, 14 cloth);
+// rows on the soil, 7 stubble, 8 a veined leaf, 9 a lamp, 10 a grape - glossy -, 11 an ear, 12 straw, 13 metal, 14 cloth, 15 trodden earth);
 // UV in metres (across the rows, along them; a leaf's 0..1). The ground's soil and turf are the planet's own baked
 // layers (ground_tex), the stones and wood the buildings' (surface_tex); the furrows and rows made here. Pulled towards the camera a little with distance (the
 // roads' depth bias): never lost under the coarser ground far off.
@@ -56,7 +56,7 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * vec4(vp, 1.0);
 	float d = length(vp);
 	v_d = d;
-	if (v_kind == 0.0 || v_kind == 5.0 || v_kind == 6.0 || v_kind == 7.0) {   // (the ground's: drawn over the world's)
+	if (v_kind == 0.0 || v_kind == 5.0 || v_kind == 6.0 || v_kind == 7.0 || v_kind == 15.0) {   // (the ground's: drawn over the world's)
 		// Only its depth pulled nearer: x, y and w kept, so its UVs interpolate true (pulling the whole position by a
 		// different amount at each corner bent them a little in every triangle - a moire of its own in each).
 		vec4 pp = PROJECTION_MATRIX * vec4(vp * (max(d - min(0.05 + d * 0.01, d * 0.5), 0.05) / max(d, 0.001)), 1.0);
@@ -143,9 +143,9 @@ void fragment() {
 		ao = 0.6 + 0.4 * smoothstep(0.1, 0.6, g.z);
 		rough = 0.8;
 	} else if (k == 3.0) {   // --- dry stone
-		vec4 g = sf_flat(m, dFdx(m), dFdy(m), 2, 0.3);
+		vec4 g = sf_flat(m, dFdx(m), dFdy(m), 10, 1.0);
 		float tone = rl_noise2(m * 1.7).x;
-		c *= (0.42 + 1.1 * g.w) * (0.86 + 0.26 * tone);
+		c *= (0.3 + 1.3 * g.w) * (0.86 + 0.26 * tone) * mix(vec3(0.95, 0.99, 1.05), vec3(1.08, 1.0, 0.88), smoothstep(0.3, 0.7, rl_noise2(m * 2.9 + 8.0).x));
 		c = mix(c, vec3(0.34, 0.36, 0.17), smoothstep(0.6, 0.85, rl_noise2(m * 0.9 + 4.0).x) * 0.35);   // (lichen)
 		sl = g.xy * 1.1;
 		ao = 0.35 + 0.65 * smoothstep(0.05, 0.45, g.z);
@@ -177,7 +177,9 @@ void fragment() {
 		float rib = 1.0 - smoothstep(0.0, 0.035, x);
 		float side = abs(fract((m.y - x * 0.9) * 5.0) - 0.5);
 		float vein = max(rib, (1.0 - smoothstep(0.0, 0.09, 0.5 - side)) * 0.6) * keep(7.0, px);
-		c = mix(c * (0.85 + 0.3 * smoothstep(0.0, 0.5, side)), c * 1.35 + vec3(0.05, 0.06, 0.02), vein * 0.7);
+		float mott = rl_noise2(m * 9.0).x;
+		c = mix(c * (0.93 + 0.09 * smoothstep(0.0, 0.5, side)) * (0.86 + 0.28 * mott), c * 1.25 + vec3(0.03, 0.04, 0.012), vein * 0.42);
+		c *= mix(1.0, 0.8, smoothstep(0.35, 0.5, x));   // (darker to its edge)
 		rough = 0.55;
 		spec = 0.4;
 	} else if (k == 11.0) {   // --- an ear: kernels up it, two abreast
@@ -202,6 +204,17 @@ void fragment() {
 	} else if (k == 10.0) {
 		rough = 0.22;
 		spec = 0.5;
+	} else if (k == 15.0) {   // --- trodden earth: worn hollows, stones, straw trodden in
+		vec4 g = ground2(m, 0.0);
+		vec4 h = ground2(m + 5.1, 4.0);
+		float worn = ground(m, 0.0, 11.0).w;
+		float st = smoothstep(0.62, 0.8, h.z) * smoothstep(0.5, 0.72, rl_noise2(m * 0.7).x);
+		c = mix(c * (0.45 + 0.95 * g.w) * (0.72 + 0.56 * worn), vec3(0.42, 0.36, 0.28) * (0.5 + h.w), st);
+		float chaff = keep(30.0, px) * smoothstep(0.8, 0.9, rl_noise2(vec2(m.x * 9.0 + m.y * 5.0, m.y * 30.0 - m.x * 14.0)).x) * smoothstep(0.45, 0.7, rl_noise2(m * 0.45 + 9.0).x);
+		c = mix(c, vec3(0.62, 0.47, 0.2), chaff * 0.7);
+		sl = mix(g.xy, h.xy, st) * 0.7;
+		ao = 0.65 + 0.35 * smoothstep(0.1, 0.5, g.z);
+		rough = 0.94;
 	} else if (k == 9.0) {
 		EMISSION = c * 3.0;
 	}

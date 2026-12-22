@@ -1,7 +1,7 @@
 // A planet's atmosphere (CosmosPlanet): a shell drawn from the inside (its
 // far side), each pixel working out the stretch of air its view ray crosses -
 // from the camera (or where the ray enters the shell) to the ground, the
-// first thing in the depth buffer, or out of the shell - in four samples of a
+// first thing in the depth buffer, or out of the shell - in six samples of a
 // density thinning with height, each lit by the star (golden, orange, red where
 // the light grazes - sunrise, sunset: a glow round the sun, a rosy band opposite). The light it scatters is added; the air's thickness dims what's
 // behind (stars hide in a day sky). So: a halo round the planet from space,
@@ -52,7 +52,7 @@ void fragment() {
 	t1 = min(t1, scene_d);
 	if (t1 <= t0) discard;
 	float H = r_atmo - r_planet;
-	float seg = (t1 - t0) / 4.0;
+	float span = t1 - t0;
 	float dens = 0.0;
 	vec3 light = vec3(0.0);
 	float mu = dot(rd, sun_dir);   // (the view's angle to the sun)
@@ -62,9 +62,14 @@ void fragment() {
 	float warm_eye = 1.0 - smoothstep(-0.06, 0.32, dot(normalize(oc), sun_dir));
 	float hz = mix(1.0, 1.0 - smoothstep(-0.05, 0.55, dot(rd, normalize(oc))), inside);   // (1 low round the sky, 0 overhead)
 	// (forward scattering: a glow round the sun - Henyey-Greenstein, g 0.72)
-	float mie = 0.0218 / pow(1.5184 - 1.44 * mu, 1.5);
-	for (int i = 0; i < 4; i++) {
-		vec3 p = oc + rd * (t0 + seg * (float(i) + 0.5));
+	float mie = 0.0218 / pow(1.5184 - 1.44 * mu, 1.5) * mix(1.0, 1.5, inside);
+	for (int i = 0; i < 6; i++) {   // (closer together near you, where the air's thickest)
+		float k0 = float(i) / 6.0;
+		float k1 = float(i + 1) / 6.0;
+		k0 = mix(k0, k0 * k0, inside);
+		k1 = mix(k1, k1 * k1, inside);
+		float seg = span * (k1 - k0);
+		vec3 p = oc + rd * (t0 + span * (k0 + k1) * 0.5);
 		float r = length(p);
 		float alt = clamp((r - r_planet) / H, 0.0, 1.0);
 		float d = exp(-alt * 3.4) * seg / H;
@@ -80,7 +85,7 @@ void fragment() {
 		// Overhead the blue deepens; low round the sky a band - orange, gold towards the
 		// sun, rose opposite it; the sun's glow.
 		// (by day: deep blue overhead, milky low down where you look through the most air)
-		vec3 blue = mix(tint.rgb * mix(vec3(1.0), vec3(0.5, 0.68, 0.98), inside * 0.8), mix(tint.rgb, vec3(0.82, 0.9, 1.0), 0.62), pow(hz, 2.2) * inside * 0.85 + (1.0 - inside) * 0.12);
+		vec3 blue = mix(tint.rgb * mix(vec3(1.0), vec3(0.36, 0.58, 0.98), inside * 0.85), mix(tint.rgb, vec3(0.82, 0.9, 1.0), 0.62), pow(hz, 3.2) * inside * 0.7 + (1.0 - inside) * 0.12);
 		vec3 col = mix(blue, vec3(0.14, 0.2, 0.5), warm * 0.85) * mix(1.0, 0.75, warm);
 		col = mix(col, sunc * 0.8, warm * hz * (0.25 + 0.75 * smoothstep(-0.4, 0.9, mu)));   // (low towards the sun: orange, gold)
 		col = mix(col, vec3(0.78, 0.38, 0.5), warm * hz * smoothstep(0.1, -0.8, mu) * 0.55);  // (low opposite: rose)
@@ -96,7 +101,8 @@ void fragment() {
 	float up_k = smoothstep(-0.12, 0.02, dot(normalize(oc), sun_dir)) * inside * clamp(strength * 1.6, 0.0, 1.0);
 	float glare = 0.0;
 	if (beyond) {
-		glare = (0.9 * exp(-(1.0 - mu) * 900.0) + 0.3 * exp(-(1.0 - mu) * 90.0) + 0.1 * exp(-(1.0 - mu) * 12.0)) * up_k;
+		float o = 1.0 - mu;
+		glare = (22.0 * exp(-pow(o * 1500.0, 2.0)) + 1.6 * exp(-o * 700.0) + 0.3 * exp(-o * 90.0) + mix(0.05, 0.14, warm_eye) * exp(-o * 11.0)) * up_k;
 	}
 	sc += disc_c * glare;
 	ALBEDO = sc;
@@ -107,6 +113,8 @@ void fragment() {
 		a = max(a, smoothstep(0.004, 0.06, bright) * mix(0.75, 1.0, inside));
 	} else if (beyond && mu > 0.985) {
 		a *= 0.35;
+	} else if (beyond) {   // (a moon by day: pale, behind the sky's light - its lava too)
+		a = max(a, 0.72 * inside * smoothstep(0.05, 0.3, bright));
 	}
 	ALPHA = a;
 }

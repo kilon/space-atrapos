@@ -1,10 +1,10 @@
 extends RefCounted
-## The farm vehicles' look (town_farms.gd drives them over a city's fields; farm_vehicle.gd is the node): the hover
-## barges' design language (hover_barge_look.gd) on the land - a chamfered armoured hull riding HOVER m over the
-## ground on hover pads (their faces lit an engine's blue, a cone of light down to the soil, a ring on it), pushed by
-## thruster pods at its stern quarters (blue throats, plumes of light), the accent's stripe along its flanks, the
-## empire's roundel at the bow, the same helm console (lit screens, a lip of light) the farmer stands at, running
-## lights, a short lamp mast - in EmpireKit's zones, the empire's material. Each kind its work at a glance:
+## The farm vehicles' look (town_farms.gd drives them over a city's fields; farm_vehicle.gd is the node): the working
+## machines of the land (land_dress.gd) - a wedge-nosed armoured chassis riding HOVER m over the ground on ducted lift
+## fans at its corners (their faces lit an engine's blue, a cone of light down to the soil, a ring on it), pushed by jets
+## over its stern (blue throats, plumes of light), the accent's plates along its flanks, the empire's roundel at the bow,
+## a cab of thick pillars and glass round the helm console (lit screens, a lip of light) the farmer stands at, running
+## lights, a bar of work lamps - in EmpireKit's zones, the empire's material. Each kind its work at a glance:
 ##   tiller    - a hover tiller: compact, a seed hopper on its foredeck, a canopy over its helm, a toolbar astern
 ##               with its tines hanging down to the soil (their tips lit where they cut the furrows);
 ##   harvester - a hover harvester: the longest, riding over the standing grain; its header at the bow (a trough
@@ -26,28 +26,29 @@ extends RefCounted
 ## the length), radius], where the helm stands (z share; the console before it), its title.
 const KINDS := {
 	"tiller": {"len": 6.0, "beam": 2.4, "hover": 0.55, "hull_h": 0.5, "bow": 0.3,
-		"pads": [[-0.62, -0.3], [0.62, -0.3], [-0.68, 0.24], [0.68, 0.24]], "pad_r": 0.26,
-		"pods": [1.06, 0.82, 0.2, 0.44, 0.2], "helm": 0.28, "title": "hover tiller"},
+		"pads": [[-0.96, -0.27], [0.96, -0.27], [-0.96, 0.3], [0.96, 0.3]], "pad_r": 0.4,
+		"pods": [0.98, 1.5, 0.27, 0.46, 0.2], "helm": 0.28, "title": "hover tiller"},
 	"harvester": {"len": 9.5, "beam": 3.2, "hover": 0.95, "hull_h": 0.6, "bow": 0.18,
-		"pads": [[-0.66, -0.32], [0.66, -0.32], [-0.72, 0.02], [0.72, 0.02], [-0.72, 0.34], [0.72, 0.34]], "pad_r": 0.3,
-		"pods": [1.42, 1.25, 0.32, 0.48, 0.27], "helm": -0.26, "title": "hover harvester"},
+		"pads": [[-0.95, -0.3], [0.95, -0.3], [-0.95, 0.04], [0.95, 0.04], [-0.95, 0.36], [0.95, 0.36]], "pad_r": 0.5,
+		"pods": [1.3, 2.05, 0.34, 0.49, 0.27], "helm": -0.26, "title": "hover harvester"},
 	"sprayer": {"len": 6.8, "beam": 2.2, "hover": 0.7, "hull_h": 0.5, "bow": 0.28,
-		"pads": [[-0.62, -0.3], [0.62, -0.3], [-0.68, 0.26], [0.68, 0.26]], "pad_r": 0.25,
-		"pods": [0.98, 0.95, 0.24, 0.46, 0.19], "helm": -0.2, "title": "hover sprayer"},
+		"pads": [[-1.0, -0.25], [1.0, -0.25], [-1.0, 0.3], [1.0, 0.3]], "pad_r": 0.42,
+		"pods": [1.0, 1.65, 0.28, 0.46, 0.19], "helm": -0.2, "title": "hover sprayer"},
 	"loader": {"len": 7.4, "beam": 2.7, "hover": 0.6, "hull_h": 0.5, "bow": 0.2,
-		"pads": [[-0.64, -0.32], [0.64, -0.32], [-0.68, 0.02], [0.68, 0.02], [-0.68, 0.3], [0.68, 0.3]], "pad_r": 0.27,
-		"pods": [1.2, 0.92, 0.3, 0.46, 0.22], "helm": 0.36, "title": "hover loader"},
+		"pads": [[-0.95, -0.31], [0.95, -0.31], [-0.95, 0.0], [0.95, 0.0], [-0.95, 0.31], [0.95, 0.31]], "pad_r": 0.4,
+		"pods": [1.16, 1.56, 0.33, 0.48, 0.21], "helm": 0.36, "title": "hover loader"},
 }
 const BOX := preload("res://scripts/world/looks/container_look.gd")
 const BED_Z := -0.95           # m: a loader's bed's middle (its container's - its length along the loader)
-const RAIL := 0.95             # m: the helm's rail over the deck
-const CANOPY := 2.15           # m: the canopy's roof over the deck
+const CANOPY := 2.15           # m: the cab's roof over the deck
 const BOOM := 3.4              # m: a sprayer's boom out from its side
 const BOOM_Y := 2.2            # m over the deck: the booms (high over the vines)
 const HEADER_W := 5.2          # m: a harvester's header across
 const GLOW := Color(0.4, 0.72, 1.0)
 ## (Spline cages - props_ec.gd, always) Its ECM's layers: one body (nothing on it moves).
-const DRESS := "res://scripts/world/looks/hover_dress.gd"   # (the craft's gunwale, plates, prow, pads, engines, canopy)
+const DRESS := "res://scripts/world/looks/hover_dress.gd"   # (the hover craft's tanks and engines)
+const LAND := "res://scripts/world/looks/land_dress.gd"     # (the land's own: chassis, lift fans, cab)
+const WAIST := 0.66            # the chassis' half width between its fans, a share of the beam's half
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Vehicle"], ["glow", "Glow"]]
 
@@ -84,64 +85,77 @@ static func deck_y(K: Dictionary) -> float:
 	return float(K["hover"]) + float(K["hull_h"])
 
 
-## The hull's half width at `z` (widest amidships, narrowing to a raked bow, a squared stern - the barge's).
+## The chassis' half width at `z`: a waist between its fans, its nose cut in at the corners, its stern squared.
 static func half(K: Dictionary, z: float) -> float:
 	var L := float(K["len"])
 	var u := clampf((z + L * 0.5) / L, 0.0, 1.0)
-	var bow := clampf(u / float(K["bow"]), 0.0, 1.0)
-	var stern := clampf((1.0 - u) / 0.06, 0.0, 1.0)
-	return float(K["beam"]) * 0.5 * (0.32 + 0.68 * sqrt(bow)) * (0.84 + 0.16 * stern)
+	return float(K["beam"]) * 0.5 * WAIST * (0.8 + 0.2 * clampf(u / 0.1, 0.0, 1.0)) * (0.92 + 0.08 * clampf((1.0 - u) / 0.05, 0.0, 1.0))
 
 
-## The hull (a chamfered loft bow to stern, its bow's underside swept up, its belly the pads' plate), the accent's
-## stripe and the roundel on its flanks, its deck's floor with grip bars: the deck's numbers {y, half, top, helm}.
+## The chassis (a chamfered loft, its nose a wedge under the deck), its armour between the fans, the bumper and its lights,
+## the roundel on its nose, its deck's floor with grip bars: the deck's numbers {y, half, top, helm}.
 static func _hull(m: EmpireKit.Mesher, K: Dictionary) -> Dictionary:
 	var L := float(K["len"])
 	var dy := deck_y(K)
 	var hv := float(K["hover"])
+	var hh := float(K["hull_h"])
+	var LD := load(LAND) as GDScript
 	var secs: Array = []
-	var n := 12
-	for i in n + 1:
-		var u := float(i) / n
+	for u: float in [0.0, 0.05, 0.1, 0.22, 0.5, 0.78, 0.95, 1.0]:
 		var z := -L * 0.5 + u * L
-		var rake := pow(clampf(1.0 - u / 0.24, 0.0, 1.0), 2.0)
-		secs.append([z, half(K, z), dy + 0.08 + rake * 0.14, hv + rake * float(K["hull_h"]) * 0.65, 0.15])
-	var zone := func(seg: int, f: int) -> int:
+		var rake := pow(clampf(1.0 - u / 0.22, 0.0, 1.0), 1.5)
+		secs.append([z, half(K, z), dy - 0.012 - (0.12 * hh if u == 0.0 else 0.0), hv + 0.02 + rake * hh * 0.42 + (0.2 * hh if u == 1.0 else 0.0), 0.1])
+	m.loft(secs, func(k: int, f: int) -> int:
 		if f == 4:
 			return EmpireKit.IRON
 		if f == 3 or f == 5:
 			return EmpireKit.STEEL
-		if (f == 2 or f == 6) and seg >= 1 and seg <= n - 2:
-			return EmpireKit.ACCENT if seg % 5 == 2 else EmpireKit.MAIN
-		return EmpireKit.MAIN
-	m.loft(secs, zone)
-	for sx: float in [-1.0, 1.0]:
-		var ez := -L * 0.5 + L * 0.17
-		m.disc(Vector3(sx * (half(K, ez) + 0.03), dy - float(K["hull_h"]) * 0.42, ez), Vector3(sx, 0, -0.25).normalized(), Vector3.UP, 0.17, EmpireKit.ROUNDEL, 24)
-	load(DRESS).hull(m, func(z: float) -> float: return half(K, z), L, dy, float(K["hull_h"]), 1.0, not K["title"] == "hover harvester", 4 if L > 7.0 else 3)
-	var z0 := -L * 0.5 + L * 0.1
-	var z1 := L * 0.5 - 0.3
+		return EmpireKit.ACCENT if k == 0 and f in [1, 2, 6, 7] else EmpireKit.MAIN)
+	var gaps: Array = []
+	var fz: Array = []
+	for p: Array in K["pads"]:
+		if float(p[0]) > 0.0:
+			fz.append(float(p[1]) + 0.5)
+	var e := float(K["pad_r"]) * 1.36 / L
+	for i in fz.size() - 1:
+		if float(fz[i + 1]) - float(fz[i]) - e * 2.0 > 0.04:
+			gaps.append([float(fz[i]) + e, float(fz[i + 1]) - e])
+	var hf := func(z: float) -> float: return half(K, z)
+	LD.chassis(m, hf, L, dy, hh, gaps, K["title"] != "hover harvester")
+	LD.stern(m, half(K, L * 0.5 - 0.02), dy, hh, L * 0.5)
+	for sx: float in [-1.0, 1.0]:   # (the roundel: on a shield standing on the nose's flank)
+		var ez := -L * 0.5 + L * (float(fz[0]) - e) * 0.62
+		var ex := sx * (half(K, ez) + 0.05)
+		m.boxat(Vector3(0.08, hh * 0.86, minf(0.5, L * 0.08)), Vector3(ex - sx * 0.02, dy - hh * 0.4, ez), EmpireKit.ACCENT)
+		m.disc(Vector3(ex + sx * 0.024, dy - hh * 0.4, ez), Vector3(sx, 0, 0), Vector3.UP, hh * 0.34, EmpireKit.ROUNDEL, 20)
+	var z0 := -L * 0.5 + L * 0.08
+	var z1 := L * 0.5 - 0.2
 	var tab: Array = []
-	var steps := 16
+	var steps := 8
 	for i in steps + 1:
 		var z := lerpf(z0, z1, float(i) / steps)
-		tab.append([z, maxf(half(K, z) - 0.2, 0.2)])
+		tab.append([z, maxf(half(K, z) - 0.1, 0.2)])
 	for i in steps:
 		var za: float = tab[i][0]
 		var zb: float = tab[i + 1][0]
-		var wa: float = tab[i][1] + 0.08
-		var wb: float = tab[i + 1][1] + 0.08
+		var wa: float = tab[i][1]
+		var wb: float = tab[i + 1][1]
 		m.quad(Vector3(-wa, dy + 0.005, za), Vector3(wa, dy + 0.005, za), Vector3(wb, dy + 0.005, zb), Vector3(-wb, dy + 0.005, zb), EmpireKit.STEEL, Vector3(0, dy - 1.0, (za + zb) * 0.5))
-	var z := z0 + 0.5
-	while z < z1 - 0.3:
-		m.boxat(Vector3(maxf(half(K, z) - 0.45, 0.2) * 2.0, 0.015, 0.05), Vector3(0, dy + 0.012, z), EmpireKit.IRON)
+	var z := z0 + 0.3
+	while z < z1 - 0.2:
+		m.boxat(Vector3((half(K, z) - 0.16) * 2.0, 0.015, 0.05), Vector3(0, dy + 0.012, z), EmpireKit.IRON)
 		z += 0.55
-	return {"y": dy, "half": tab, "z0": z0, "z1": z1, "top": dy + CANOPY + 0.1, "helm": {}}
+	return {"y": dy, "half": tab, "z0": z0, "z1": z1, "top": dy + CANOPY + 0.2, "helm": {}}
+
+
+## A cab's numbers: [half width, its front, its back].
+static func _cab(K: Dictionary) -> Array:
+	var hz := float(K["helm"]) * float(K["len"])
+	return [clampf(half(K, hz) + 0.05, 0.8, 0.95), hz - 0.85, hz + 0.7]
 
 
 ## The helm: the console (the barge's - a pedestal, its top lying back to the farmer, three lit screens, a lip of
-## light), a rail round the helm's platform, a canopy over it on four posts (its roof the hull's colour, the accent's
-## edge), the lamp mast on its roof, running lights fore.
+## light) in its cab (land_dress.gd), the beacon on its roof, running lights fore.
 static func _helm(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary) -> void:
 	var L := float(K["len"])
 	var dy := float(deck["y"])
@@ -158,30 +172,18 @@ static func _helm(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary) -> void:
 	m.boxat(Vector3(0.8, 0.025, 0.03), Vector3(0, dy + 0.88, cz + 0.2), EmpireKit.LAMP)
 	m.tone = 0.0
 	deck["helm"] = {"at": Vector3(0, dy, hz), "face": Vector3(0, 0, -1)}
-	# The canopy: four posts round the helm, a roof over them (shade in the fields), its edge the accent.
-	var w := minf(half(K, hz) - 0.12, 0.95)
-	var c0 := cz - 0.35
-	var c1 := hz + 0.75
-	load(DRESS).canopy(m, w, c0, c1, dy, dy + CANOPY)
-	# The rail round the platform's back and sides (its front the console): posts and a top tube; a gap to step on.
-	for sx: float in [-1.0, 1.0]:
-		var a := Vector3(sx * w, dy + RAIL, c0 + 0.1)
-		var b := Vector3(sx * w, dy + RAIL, c1 - 0.25)
-		m.cyl(a, b, 0.025, 0.025, EmpireKit.STEEL, 6, false)
-		m.cyl(Vector3(sx * w, dy, (a.z + b.z) * 0.5), Vector3(sx * w, dy + RAIL, (a.z + b.z) * 0.5), 0.025, 0.025, EmpireKit.HAZARD, 6)
-	# The lamp mast on the canopy's roof: its lamp the empire's; running lights fore (red to port, green to starboard).
-	var mz := c1
-	m.cyl(Vector3(0, dy + CANOPY + 0.08, mz), Vector3(0, dy + CANOPY + 0.55, mz), 0.035, 0.03, EmpireKit.STEEL, 8)
+	var cb := _cab(K)   # (the cab round it: its back open, to step in and out)
+	(load(LAND) as GDScript).cab(m, cb[0], cb[1], cb[2], dy, dy + CANOPY)
+	# The beacon on its roof, the empire's; running lights on the fore fans' fenders (red to port, green to starboard).
+	var top := dy + CANOPY + 0.17
+	m.cyl(Vector3(float(cb[0]) * 0.7, top - 0.05, float(cb[2]) - 0.25), Vector3(float(cb[0]) * 0.7, top + 0.05, float(cb[2]) - 0.25), 0.09, 0.08, EmpireKit.IRON, 10)
 	m.tone = EmpireKit.LAMP_OWN
-	m.boxat(Vector3(0.13, 0.13, 0.13), Vector3(0, dy + CANOPY + 0.62, mz), EmpireKit.LAMP)
-	var bz := -L * 0.5 + L * 0.12
-	m.tone = EmpireKit.LAMP_RED
-	m.boxat(Vector3(0.05, 0.06, 0.12), Vector3(-half(K, bz) + 0.04, dy + 0.12, bz), EmpireKit.LAMP)
-	m.tone = EmpireKit.LAMP_GREEN
-	m.boxat(Vector3(0.05, 0.06, 0.12), Vector3(half(K, bz) - 0.04, dy + 0.12, bz), EmpireKit.LAMP)
-	m.tone = EmpireKit.LAMP_WHITE
-	for sx: float in [-1.0, 1.0]:   # (work lights under the canopy's front edge, down on the field)
-		m.boxat(Vector3(0.18, 0.06, 0.06), Vector3(sx * (w - 0.15), dy + CANOPY - 0.05, c0 - 0.15), EmpireKit.LAMP)
+	m.cyl(Vector3(float(cb[0]) * 0.7, top + 0.05, float(cb[2]) - 0.25), Vector3(float(cb[0]) * 0.7, top + 0.17, float(cb[2]) - 0.25), 0.065, 0.05, EmpireKit.LAMP, 10)
+	var p: Array = K["pads"][1]
+	var bx := float(p[0]) * float(K["beam"]) * 0.5 + float(K["pad_r"]) * 0.7
+	for sx: float in [-1.0, 1.0]:
+		m.tone = EmpireKit.LAMP_RED if sx < 0.0 else EmpireKit.LAMP_GREEN
+		m.boxat(Vector3(0.12, 0.06, 0.12), Vector3(sx * bx, float(K["hover"]) + float(K["hull_h"]) * 0.96 + 0.02, float(p[1]) * L - float(K["pad_r"]) * 0.95), EmpireKit.LAMP)
 	m.tone = 0.0
 
 
@@ -197,7 +199,9 @@ static func _tiller(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng: R
 	var bz := L * 0.5 + 0.55
 	var bw := float(K["beam"]) * 0.5 + 0.35
 	for sx: float in [-1.0, 1.0]:
-		m.cyl(Vector3(sx * 0.7, dy - 0.15, L * 0.5 - 0.35), Vector3(sx * 0.7, dy - 0.35, bz), 0.07, 0.07, EmpireKit.STEEL, 8)
+		m.boxat(Vector3(0.12, 0.2, 0.9), Vector3(sx * 0.5, dy - 0.34, L * 0.5 + 0.12), EmpireKit.MAIN)
+		m.cyl(Vector3(sx * 0.5, dy + 0.12, L * 0.5 - 0.15), Vector3(sx * 0.5, dy - 0.06, L * 0.5 + 0.24), 0.055, 0.055, EmpireKit.IRON, 8)   # (a ram on it)
+		m.cyl(Vector3(sx * 0.5, dy - 0.06, L * 0.5 + 0.24), Vector3(sx * 0.5, dy - 0.26, bz), 0.03, 0.03, EmpireKit.STEEL, 8)
 	m.boxat(Vector3(bw * 2.0, 0.16, 0.18), Vector3(0, dy - 0.38, bz), EmpireKit.STEEL)
 	m.boxat(Vector3(bw * 2.0 + 0.04, 0.05, 0.2), Vector3(0, dy - 0.28, bz), EmpireKit.HAZARD)
 	var nt := 7
@@ -205,8 +209,10 @@ static func _tiller(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng: R
 		var x := lerpf(-bw + 0.15, bw - 0.15, float(i) / (nt - 1))
 		var top := Vector3(x, dy - 0.45, bz)
 		var foot := Vector3(x, 0.16, bz + 0.18)
-		m.cyl(top, foot, 0.035, 0.03, EmpireKit.IRON, 6)
-		m.box(Vector3(0.1, 0.03, 0.3), Transform3D(Basis(Vector3.RIGHT, -0.5), foot + Vector3(0, -0.04, -0.08)), EmpireKit.STEEL)
+		var knee := Vector3(x, lerpf(top.y, foot.y, 0.45), bz + 0.34)   # (a shank bowed back, its share a blade)
+		m.cyl(top, knee, 0.045, 0.04, EmpireKit.STEEL, 6)
+		m.cyl(knee, foot, 0.04, 0.03, EmpireKit.STEEL, 6)
+		m.box(Vector3(0.2, 0.025, 0.26), Transform3D(Basis(Vector3.RIGHT, -0.5), foot + Vector3(0, -0.03, -0.08)), EmpireKit.MAIN)
 		m.cyl(top + Vector3(0, 0.12, 0), top + Vector3(0, 0.02, 0), 0.06, 0.06, EmpireKit.ACCENT, 8)
 	deck["tines"] = {"z": bz + 0.1, "w": bw - 0.15, "n": nt}
 
@@ -220,40 +226,57 @@ static func _harvester(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng
 	var hw := HEADER_W * 0.5
 	var fz := -L * 0.5 - 0.9             # (the trough's middle)
 	var y0 := 0.3
-	# The trough: its floor, its back wall up to the hull, its ends; the feeder up into the hull's bow.
+	# The trough: its floor, its back wall leaning over it with ribs, a throat of armour up into the nose.
+	var LD := load(LAND) as GDScript
 	m.boxat(Vector3(HEADER_W, 0.08, 1.3), Vector3(0, y0, fz), EmpireKit.STEEL)
-	m.boxat(Vector3(HEADER_W, 0.75, 0.1), Vector3(0, y0 + 0.37, fz + 0.62), EmpireKit.MAIN)
-	m.boxat(Vector3(HEADER_W + 0.04, 0.08, 0.12), Vector3(0, y0 + 0.72, fz + 0.62), EmpireKit.ACCENT)
+	m.box(Vector3(HEADER_W, 0.86, 0.1), Transform3D(Basis(Vector3.RIGHT, 0.14), Vector3(0, y0 + 0.42, fz + 0.62)), EmpireKit.MAIN)
+	m.cyl(Vector3(-hw, y0 + 0.86, fz + 0.68), Vector3(hw, y0 + 0.86, fz + 0.68), 0.075, 0.075, EmpireKit.ACCENT, 8)
+	for i in 9:
+		m.box(Vector3(0.07, 0.8, 0.09), Transform3D(Basis(Vector3.RIGHT, 0.14), Vector3(lerpf(-hw + 0.3, hw - 0.3, i / 8.0), y0 + 0.42, fz + 0.71)), EmpireKit.STEEL)
+	m.cyl(Vector3(-hw + 0.1, y0 + 0.24, fz + 0.3), Vector3(hw - 0.1, y0 + 0.24, fz + 0.3), 0.09, 0.09, EmpireKit.STEEL, 8)   # (the screw that gathers the grain in, its flights)
+	for i in 16:
+		var fx := lerpf(-hw + 0.25, hw - 0.25, i / 15.0)
+		m.box(Vector3(0.02, 0.36, 0.36), Transform3D(Basis(Vector3.RIGHT, i * 0.8) * Basis(Vector3.BACK, 0.35 * signf(fx)), Vector3(fx, y0 + 0.24, fz + 0.3)), EmpireKit.HAZARD if i in [7, 8] else EmpireKit.STEEL)
+	LD.block(m, [[fz + 0.6, 0.0, 0.85, y0 + 0.78, y0 + 0.02, 0.1], [-L * 0.5 - 0.02, 0.0, 0.72, dy - 0.02, dy - 0.56, 0.1], [-L * 0.5 + 0.4, 0.0, 0.7, dy + 0.02, dy - 0.56, 0.1]],
+		func(_k: int, f: int) -> int: return EmpireKit.IRON if f in [3, 4, 5] else (EmpireKit.STEEL if f == 0 else EmpireKit.MAIN))
 	for sx: float in [-1.0, 1.0]:
-		m.boxat(Vector3(0.08, 0.75, 1.3), Vector3(sx * hw, y0 + 0.37, fz), EmpireKit.MAIN)
-		# (a divider: a point forward of each end, parting the stalks)
-		var dv := Vector3(sx * hw, 0, 0)
-		m.cyl(dv + Vector3(0, y0 + 0.08, fz - 1.3), dv + Vector3(0, y0 + 0.22, fz - 0.6), 0.015, 0.16, EmpireKit.HAZARD, 10)
-		m.boxat(Vector3(0.24, 0.5, 0.65), dv + Vector3(0, y0 + 0.2, fz - 0.6), EmpireKit.MAIN)
+		# (its end: a shield of armour swept forward into the divider's point, low where it parts the stalks)
+		LD.block(m, [[fz - 1.45, sx * hw, 0.015, y0 + 0.02, y0 - 0.02, 0.005], [fz - 1.05, sx * (hw + 0.02), 0.09, y0 + 0.26, y0 - 0.06, 0.04], [fz - 0.45, sx * (hw + 0.04), 0.13, y0 + 0.62, y0 - 0.06, 0.06],
+			[fz + 0.2, sx * (hw + 0.04), 0.13, y0 + 0.92, y0 - 0.04, 0.06], [fz + 0.78, sx * (hw + 0.02), 0.09, y0 + 0.86, y0 + 0.04, 0.05]],
+			func(k: int, f: int) -> int: return EmpireKit.HAZARD if k == 0 else (EmpireKit.ACCENT if f in [0, 1, 7] else EmpireKit.MAIN))
+		m.tone = EmpireKit.LAMP_WHITE
+		m.disc(Vector3(sx * hw * 0.8, y0 + 0.98, fz + 0.585), Vector3.FORWARD, Vector3.UP, 0.07, EmpireKit.LAMP, 12)
+		m.tone = 0.0
+		m.boxat(Vector3(0.24, 0.2, 0.14), Vector3(sx * hw * 0.8, y0 + 0.98, fz + 0.665), EmpireKit.IRON)
+		m.cyl(Vector3(sx * 0.98, dy - 0.32, -L * 0.5 + 0.3), Vector3(sx * 1.0, y0 + 0.6, fz + 0.72), 0.07, 0.07, EmpireKit.IRON, 8)   # (the rams that lift it)
 	m.boxat(Vector3(HEADER_W - 0.1, 0.04, 0.12), Vector3(0, y0 + 0.02, fz - 0.62), EmpireKit.IRON)   # (the cutter bar)
-	var k := 0
 	var x := -hw + 0.2
 	while x < hw - 0.1:   # (its knife's teeth)
-		m.boxat(Vector3(0.05, 0.03, 0.14), Vector3(x, y0 + 0.02, fz - 0.74), EmpireKit.STEEL)
-		x += 0.16
-		k += 1
-	m.boxat(Vector3(1.2, 0.5, 1.2), Vector3(0, dy - 0.3, -L * 0.5 + 0.2), EmpireKit.IRON)   # (the feeder, up into the hull)
-	# The reel: a drum across over the trough's front on two arms from the bow, its bats round it.
+		m.cyl(Vector3(x, y0 + 0.02, fz - 0.66), Vector3(x, y0 + 0.01, fz - 0.86), 0.035, 0.006, EmpireKit.STEEL, 4, false)
+		x += 0.2
+	# The reel: a drum across over the trough's front on two arms from the header's back, its six bats round it - each a
+	# blade with fingers hanging from it - a wheel of spokes at each end.
 	var rz := fz - 0.35
 	var ry := y0 + 1.05
 	for sx: float in [-1.0, 1.0]:
-		m.cyl(Vector3(sx * (hw - 0.25), ry, rz), Vector3(sx * 0.9, dy + 0.15, -L * 0.5 + 0.9), 0.06, 0.06, EmpireKit.STEEL, 8)
-	m.cyl(Vector3(-hw + 0.25, ry, rz), Vector3(hw - 0.25, ry, rz), 0.08, 0.08, EmpireKit.STEEL, 10)
+		_arm(m, Vector3(sx * (hw - 0.12), y0 + 0.86, fz + 0.66), Vector3(sx * (hw - 0.12), ry + 0.34, fz + 0.2), 0.055)
+		_arm(m, Vector3(sx * (hw - 0.12), ry + 0.34, fz + 0.2), Vector3(sx * (hw - 0.12), ry, rz), 0.05)
+	m.cyl(Vector3(-hw + 0.1, ry, rz), Vector3(hw - 0.1, ry, rz), 0.075, 0.075, EmpireKit.STEEL, 10)
 	for i in 6:
-		var a := TAU * i / 6.0
-		var off := Vector3(0, cos(a), sin(a)) * 0.45
-		m.cyl(Vector3(-hw + 0.3, ry, rz) + off, Vector3(hw - 0.3, ry, rz) + off, 0.03, 0.03, EmpireKit.ACCENT if i % 3 == 0 else EmpireKit.IRON, 6)
-		for sx: float in [-0.66, 0.0, 0.66]:
-			m.cyl(Vector3(sx * hw, ry, rz), Vector3(sx * hw, ry, rz) + off, 0.02, 0.02, EmpireKit.STEEL, 5, false)
+		var an := TAU * i / 6.0 + 0.26
+		var off := Vector3(0, cos(an), sin(an)) * 0.52
+		m.box(Vector3(HEADER_W - 0.44, 0.12, 0.03), Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, ry, rz) + off), EmpireKit.ACCENT if i % 2 == 0 else EmpireKit.STEEL)
+		var tx := -hw + 0.4
+		while tx < hw - 0.3:
+			m.cyl(Vector3(tx, ry - 0.04, rz) + off, Vector3(tx, ry - 0.22, rz + 0.05) + off, 0.012, 0.006, EmpireKit.IRON, 3, false)
+			tx += 0.4
+		var nx := off.cross(Vector3.RIGHT).normalized()
+		for wx: float in [-hw + 0.24, -hw * 0.33, hw * 0.33, hw - 0.24]:
+			m.box(Vector3(0.03, 0.05, 0.5), Transform3D(Basis(Vector3.RIGHT, nx, off.normalized()), Vector3(wx, ry, rz) + off * 0.5), EmpireKit.STEEL)
 	# The grain tank amidships: walls of the hull's colour, the accent's band, a grille on its open top.
 	var tz0 := -0.6
 	var tz1 := L * 0.5 - 1.6
-	var tw := half(K, 0.5) - 0.3
+	var tw := float(K["beam"]) * 0.5 - 0.42   # (out over its fans)
 	load(DRESS).tank(m, Vector3(0, dy, (tz0 + tz1) * 0.5), Vector3(tw * 2.0, 1.42, tz1 - tz0), 5)
 	m.boxat(Vector3(tw * 1.5, 0.06, (tz1 - tz0) * 0.74), Vector3(0, dy + 1.43, (tz0 + tz1) * 0.5), EmpireKit.IRON)
 	var gz := tz0 + (tz1 - tz0) * 0.15
@@ -269,8 +292,12 @@ static func _harvester(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng
 	m.boxat(Vector3(0.12, 0.5, 0.12), Vector3(-tw - 0.15, dy + 1.0, tz0 - 0.6), EmpireKit.STEEL)   # (its rest)
 	# Sacks of grain on the deck by the tank: the harvest, ready for the farm.
 	for i in 2:
-		EmpireKit.crate(m, Vector3(tw - 0.2 - i * 0.6, dy, tz1 + 0.5), Vector3(0.5, 0.42, 0.45), false, rng.randf_range(-0.15, 0.15))
+		EmpireKit.crate(m, Vector3(0.32 - i * 0.64, dy, tz1 + 0.5), Vector3(0.5, 0.42, 0.45), false, rng.randf_range(-0.15, 0.15))
 	deck["header"] = {"z": fz, "w": hw}
+
+
+static func _arm(m: EmpireKit.Mesher, a: Vector3, b: Vector3, t: float) -> void:
+	m.cyl(a, b, t, t * 0.85, EmpireKit.MAIN, 6)
 
 
 ## The sprayer's: its tank a drum lying along it amidships (bands of the accent, a filler cap), the boom mast astern
@@ -290,24 +317,34 @@ static func _sprayer(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, _rng:
 		var bz := lerpf(tz0, tz1, f)
 		m.cyl(Vector3(0, ty, bz - 0.06), Vector3(0, ty, bz + 0.06), tr + 0.03, tr + 0.03, EmpireKit.ACCENT, 18, false)
 	m.cyl(Vector3(0, ty + tr - 0.05, (tz0 + tz1) * 0.5), Vector3(0, ty + tr + 0.15, (tz0 + tz1) * 0.5), 0.14, 0.14, EmpireKit.IRON, 10)
+	for sx: float in [-1.0, 1.0]:   # (a sight glass low on each side, a pipe from the tank to the mast)
+		m.boxat(Vector3(0.05, 0.34, 0.1), Vector3(sx * (tr + 0.02), ty, lerpf(tz0, tz1, 0.5)), EmpireKit.IRON)
+		m.tone = EmpireKit.LAMP_BLUE
+		m.boxat(Vector3(0.03, 0.26, 0.05), Vector3(sx * (tr + 0.045), ty - 0.02, lerpf(tz0, tz1, 0.5)), EmpireKit.LAMP)
+		m.tone = 0.0
+		m.cyl(Vector3(sx * 0.3, ty + 0.2, tz1), Vector3(sx * 0.42, ty + 0.35, L * 0.5 - 0.42), 0.05, 0.05, EmpireKit.ACCENT, 8)
+	m.disc(Vector3(0, ty, tz1 + 0.006), Vector3.BACK, Vector3.UP, tr * 0.62, EmpireKit.ROUNDEL, 20)
 	# The boom mast astern, the booms out either side at BOOM_Y over the deck: a truss each, nozzles down from it.
 	var mz := L * 0.5 - 0.35
 	var by := dy + BOOM_Y
 	for sx: float in [-1.0, 1.0]:
 		m.cyl(Vector3(sx * 0.55, dy, mz), Vector3(sx * 0.55, by + 0.1, mz), 0.06, 0.05, EmpireKit.STEEL, 8)
-	m.boxat(Vector3(1.3, 0.14, 0.14), Vector3(0, by, mz), EmpireKit.MAIN)
+	m.boxat(Vector3(1.3, 0.16, 0.16), Vector3(0, by, mz), EmpireKit.MAIN)
+	m.boxat(Vector3(1.0, 0.05, 0.05), Vector3(0, dy + 1.3, mz), EmpireKit.STEEL)
 	for sx: float in [-1.0, 1.0]:
 		var a := Vector3(sx * 0.6, by, mz)
 		var b := Vector3(sx * (0.6 + BOOM), by, mz)
-		m.cyl(a, b, 0.05, 0.035, EmpireKit.STEEL, 6)
-		m.cyl(a + Vector3(0, 0.35, 0), b + Vector3(0, 0.05, 0), 0.025, 0.02, EmpireKit.STEEL, 6)
+		m.cyl(a, b, 0.07, 0.045, EmpireKit.MAIN, 6)
+		m.cyl(a + Vector3(0, 0.35, 0), b + Vector3(0, 0.05, 0), 0.04, 0.03, EmpireKit.STEEL, 6)
+		m.boxat(Vector3(0.2, 0.56, 0.22), a + Vector3(sx * 0.02, 0.14, 0), EmpireKit.ACCENT)   # (its hinge)
 		var k := 0
 		var x := 0.9
 		while x < 0.6 + BOOM - 0.05:
 			var p := Vector3(sx * x, by, mz)
 			if k % 2 == 0:   # (the truss's struts)
-				m.cyl(p, p + Vector3(sx * 0.5, 0.35 * (1.0 - (x - 0.6) / BOOM), 0), 0.015, 0.015, EmpireKit.STEEL, 4, false)
-			m.cyl(p, p + Vector3(0, -0.22, 0), 0.02, 0.018, EmpireKit.IRON, 5)
+				m.cyl(p, p + Vector3(sx * 0.5, 0.35 * (1.0 - (x - 0.6) / BOOM), 0), 0.022, 0.022, EmpireKit.STEEL, 4, false)
+			m.cyl(p, p + Vector3(0, -0.16, 0), 0.022, 0.02, EmpireKit.IRON, 5)
+			m.cyl(p + Vector3(0, -0.16, 0), p + Vector3(0, -0.22, 0), 0.02, 0.05, EmpireKit.GOLD, 6)
 			x += 0.5
 			k += 1
 		m.boxat(Vector3(0.12, 0.12, 0.12), b, EmpireKit.HAZARD)
@@ -344,26 +381,37 @@ static func _loader(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary) -> voi
 		m.boxat(Vector3(csz.x + 0.04, 0.07, 0.06), Vector3(0, yb, zh), EmpireKit.STEEL)
 		yb += 0.42
 	m.boxat(Vector3(csz.x + 0.16, 0.12, 0.14), Vector3(0, top, zh), EmpireKit.ACCENT)
+	for sx: float in [-1.0, 1.0]:   # (armour low on it, a brace back to the deck each side, a lamp on its corner)
+		m.boxat(Vector3(0.62, 0.62, 0.05), Vector3(sx * 0.72, dy + 0.36, zh - 0.01), EmpireKit.MAIN)
+		m.cyl(Vector3(sx * (hx + 0.02), top - 0.5, zh), Vector3(sx * (hx - 0.24), dy, zh + 0.5), 0.05, 0.05, EmpireKit.STEEL, 6)
+		m.tone = EmpireKit.LAMP_OWN
+		m.boxat(Vector3(0.12, 0.1, 0.12), Vector3(sx * (hx + 0.02), top + 0.1, zh), EmpireKit.LAMP)
+		m.tone = 0.0
 	m.cyl(Vector3(-0.5, top - 0.35, zh + 0.12), Vector3(-0.5, top - 0.15, zh + 0.12), 0.16, 0.16, EmpireKit.IRON, 10)
 	deck["bed"] = {"y": by, "z": BED_Z}
 
 
-## The hover pads (a housing under the hull each, its face lit down) and the thruster pods at its stern quarters (a
-## nacelle on a pylon each, the accent's ring, a grille, a blue throat).
+## The lift fans at its corners and the jets over its stern quarters (a nacelle on two pylons each, the accent's ring,
+## a blue throat).
 static func _pads_and_pods(m: EmpireKit.Mesher, K: Dictionary) -> void:
 	var L := float(K["len"])
 	var hv := float(K["hover"])
 	var pr := float(K["pad_r"])
 	for p: Array in K["pads"]:
 		var c := Vector3(float(p[0]) * float(K["beam"]) * 0.5, hv, float(p[1]) * L)
-		load(DRESS).pad(m, c, pr)
+		(load(LAND) as GDScript).fan(m, c, pr, float(K["hull_h"]) * 0.9, signf(c.x) * half(K, c.z))
 	var P: Array = K["pods"]
 	var r := float(P[4])
 	for sx: float in [-1.0, 1.0]:
 		var a := Vector3(sx * float(P[0]), float(P[1]), float(P[2]) * L)
 		var b := Vector3(sx * float(P[0]), float(P[1]), float(P[3]) * L)
 		load(DRESS).pod(m, a, b, r, sx)
-		m.boxat(Vector3(0.1, 0.09, (b.z - a.z) + 0.2), Vector3(sx * (float(P[0]) - r * 0.7), float(P[1]) + 0.07, (a.z + b.z) * 0.5 - 0.1), EmpireKit.STEEL)
+		var hx := half(K, a.z) - 0.1   # (its pylon: up and out from the deck's edge)
+		var dy := deck_y(K)
+		for k: float in [0.2, 0.7]:
+			var pz := lerpf(a.z, b.z, k)
+			m.quad(Vector3(sx * hx, dy - 0.05, pz - 0.12), Vector3(sx * hx, dy - 0.05, pz + 0.16), Vector3(sx * float(P[0]), float(P[1]), pz + 0.1), Vector3(sx * float(P[0]), float(P[1]), pz - 0.1), EmpireKit.STEEL, Vector3(sx * 9.0, 0, pz))
+			m.quad(Vector3(sx * (hx + 0.12), dy - 0.05, pz - 0.12), Vector3(sx * (hx + 0.12), dy - 0.05, pz + 0.16), Vector3(sx * (float(P[0]) + 0.05), float(P[1]), pz + 0.1), Vector3(sx * (float(P[0]) + 0.05), float(P[1]), pz - 0.1), EmpireKit.STEEL, Vector3(0, 9.0, pz))
 
 
 ## The light under it and astern (vertex colours: bright at the root, nothing at the tip - the barges' additive
@@ -413,10 +461,21 @@ static func _glow(K: Dictionary, kind: String, fx := []) -> Array:
 		cone.call(c, Vector3(x, 0.03, z), pr * 0.95, pr * 1.6, Color(GLOW.r * 0.8, GLOW.g * 0.8, GLOW.b, 0.75))
 		cone.call(c, c + Vector3(0, -hv * 0.5, 0), pr * 0.6, pr * 0.25, Color(0.75, 0.9, 1.0, 1.0))
 		ring.call(Vector3(x, 0.04, z), pr * 0.6, pr * 2.4, Color(GLOW.r * 0.45, GLOW.g * 0.5, GLOW.b * 0.55, 0.5))
+	var cb := _cab(K)
+	for g: Array in (load(LAND) as GDScript).panes(cb[0], cb[1], cb[2], deck_y(K), deck_y(K) + CANOPY):   # (the cab's glass: a sheen, brighter to its head)
+		var lo := Color(0.012, 0.018, 0.024, 1.0)
+		var hi := Color(0.055, 0.075, 0.095, 1.0)
+		if q != null:
+			q.group()
+			load(PEC)._fx_face(q, g, [lo, lo, hi, hi], q.smooth_group())
+			continue
+		for i: int in [0, 1, 2, 0, 2, 3]:
+			st.set_color(lo if i < 2 else hi)
+			st.add_vertex(g[i])
 	var P: Array = K["pods"]
 	for sx: float in [-1.0, 1.0]:
 		var a := Vector3(sx * float(P[0]), float(P[1]), float(P[3]) * L + 0.05)
-		cone.call(a, a + Vector3(0, 0, 1.3), float(P[4]) * 0.6, float(P[4]) * 0.12, Color(GLOW.r, GLOW.g, GLOW.b, 0.95))
+		cone.call(a, a + Vector3(0, 0, 1.6), float(P[4]) * 0.6, float(P[4]) * 0.12, Color(GLOW.r, GLOW.g, GLOW.b, 0.95))
 	match kind:
 		"tiller":   # (each tine's tip lit where it cuts the soil)
 			var bz := L * 0.5 + 0.55

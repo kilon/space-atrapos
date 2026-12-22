@@ -50,6 +50,7 @@ uniform float slither = 0.0;     // (a serpent's body waving)
 uniform vec4 cobra = vec4(0.0);                          // (a hooded snake: drawn back -, striking, its hood spread, its jaw open - 0-1)
 uniform vec4 cobra_c = vec4(0.0);                        // (... its neck's foot and height, how far it throws itself - units)
 uniform vec4 cobra_jaw = vec4(0.0);                      // (... its jaw's hinge, its head's size)
+uniform float cobra_weave = 0.0;                         // (... its neck leant to a side: weaving, shaking what it bit - radians)
 uniform float dragon = 0.0;      // (a drakaina: wound by `snake`, scaled as its own)
 uniform vec4 snake = vec4(0.0, 0.0, 4.0, 0.0);          // (... the wave: its phase, its heading's swing at the tail (radians), its number (radians a unit), its lean)
 uniform vec4 snake_pose = vec4(0.0);                     // (... rearing 0-1, striking 0-1, its jaw open 0-1)
@@ -86,11 +87,11 @@ void cobra_front(inout vec3 vert, inout vec3 nrm, out float maw, float fixed_up)
 	nn = vec3(nn.x, nn.y * cj + nn.z * sj, -nn.y * sj + nn.z * cj);
 	// the neck, from its foot
 	float y = cobra_c.x, z = 0.0;
-	float dh = h * cobra_c.y * (1.0 + 0.55 * cobra.y + 0.18 * max(cobra.x, 0.0)) / 8.0;
+	float dh = h * cobra_c.y * (1.0 + 0.14 * cobra.y + 0.18 * max(cobra.x, 0.0)) / 8.0;
 	float a = 0.0;
 	for (int i = 0; i <= 8; i++) {
 		float t = h * (float(i) + 0.5) / 8.0;
-		a = cobra.y * 1.42 * smoothstep(0.0, 0.4, t) - cobra.x * 0.38 * smoothstep(0.1, 0.45, t) * smoothstep(1.05, 0.6, t) * (1.0 - cobra.y);
+		a = cobra.y * 1.22 * smoothstep(0.0, 0.45, t) - cobra.x * 0.38 * smoothstep(0.1, 0.45, t) * smoothstep(1.05, 0.6, t) * (1.0 - cobra.y);
 		if (i < 8) {
 			y += cos(a) * dh;
 			z -= sin(a) * dh;
@@ -104,6 +105,8 @@ void cobra_front(inout vec3 vert, inout vec3 nrm, out float maw, float fixed_up)
 	nn = vec3(nn.x, nn.y * ca + nn.z * sa, -nn.y * sa + nn.z * ca);
 	float pull = smoothstep(0.6, -1.2, ru.z);   // (the coils behind it, drawn after)
 	vec3 to = vec3(o.x, y + o.y, -1.26 + z + o.z);
+	float side = cobra_weave * h * h * cobra_c.y;   // (its head keeps looking ahead)
+	to.x += side * 1.6;
 	to = mix(p, to, smoothstep(0.0, 0.12, h));
 	to.z -= (cobra.y * cobra_c.z - cobra.x * 0.12) * pull * pull;
 	vert += to - ru;
@@ -112,7 +115,7 @@ void cobra_front(inout vec3 vert, inout vec3 nrm, out float maw, float fixed_up)
 
 void vertex() {
 	ru = CUSTOM0.xyz;
-	rn = NORMAL;
+	rn = dot(CUSTOM1.xyz, CUSTOM1.xyz) > 0.1 ? CUSTOM1.xyz : NORMAL;   // (a body's skin: the way it faces smoothed over all its pieces - no seam in what it paints)
 	float maw = 0.0;
 	if (cobra_c.y > 0.0) {
 		cobra_front(VERTEX, NORMAL, maw, step(0.5, COLOR.b));
@@ -267,6 +270,34 @@ vec3 relief(vec3 nrm, vec3 pos, float h, float amt) {
 	return normalize(abs(det) * nrm - g);
 }
 
+// How the coat lies here (fragment): across it and along it, seen from its side, its back and its front, and each one's share.
+struct Lie {
+	vec2 x;
+	vec2 y;
+	vec2 z;
+	vec3 w;
+};
+
+// Its hairs, `k` a metre across and along.
+float hairs(Lie lie, vec2 k, float w) {
+	float o = 0.0;
+	if (lie.w.x > 0.0) {
+		o += textureLod(noise_tex, vec3(lie.x * k, w), 0.0).r * lie.w.x;
+	}
+	if (lie.w.y > 0.0) {
+		o += textureLod(noise_tex, vec3(lie.y * k, w), 0.0).r * lie.w.y;
+	}
+	if (lie.w.z > 0.0) {
+		o += textureLod(noise_tex, vec3(lie.z * k, w), 0.0).r * lie.w.z;
+	}
+	return o;
+}
+
+// Its scales or feathers, `k` a metre.
+float laid(Lie lie, vec2 k) {
+	return scales(lie.x * k) * lie.w.x + scales(lie.y * k) * lie.w.y + scales(lie.z * k) * lie.w.z;
+}
+
 // A saddle's colours over `base` (`saddle` 1: a beast's on legs - its body's and neck's only; 2: a serpent's, all along
 // it): its fourth colour on its back, slim bars across it, an edge of its third.
 vec3 saddled(vec3 base, vec3 n, float n1, float n2) {
@@ -284,18 +315,22 @@ void fragment() {
 	int kind = int(floor(COLOR.g * 16.0 + 0.5));
 	vec3 n = normalize(rn);
 	vec3 rm = ru * unit;
-	// Along the coat: back and down over the surface (st: across the hairs, along them - metres).
-	vec3 flow = normalize(vec3(0.0, -0.45, 1.0));
-	vec3 d = normalize(flow - n * dot(flow, n) + vec3(0.0, -0.001, 0.001));
-	vec3 e = cross(n, d);
-	vec2 st = vec2(dot(rm, e), dot(rm, d));
+	// Along the coat: back and down over its flanks, back over its back, down its front (across the hairs, along
+	// them - metres; lie.w: how much of each) - laid through the whole animal, so the hairs run on from piece to piece.
+	Lie lie;
+	lie.x = vec2(rm.y * 0.912 + rm.z * 0.41, rm.z * 0.912 - rm.y * 0.41);
+	lie.y = rm.xz;
+	lie.z = vec2(rm.x, -rm.y);
+	lie.w = pow(abs(n), vec3(5.0));
+	lie.w = max(lie.w / (lie.w.x + lie.w.y + lie.w.z) - 0.04, vec3(0.0));
+	lie.w /= lie.w.x + lie.w.y + lie.w.z;
 	float px = length(fwidth(rm));
 	float fine = 1.0 - smoothstep(0.004, 0.022, px);
 	float mid = 1.0 - smoothstep(0.02, 0.14, px);
 	float n1 = texture(noise_tex, ru * 0.9 + 0.17).r;
 	float n2 = texture(noise_tex, ru * 2.7 + 0.31).r;
-	float strand = texture(noise_tex, vec3(st.x * 120.0, st.y * 9.0, 0.37)).r;
-	float clump = texture(noise_tex, vec3(st.x * 22.0, st.y * 3.0, 0.71)).r;
+	float strand = hairs(lie, vec2(120.0, 9.0), 0.37);
+	float clump = hairs(lie, vec2(22.0, 3.0), 0.71);
 	float grain = texture(noise_tex, rm * 11.0).r;
 	float under = smoothstep(0.1, 0.85, -n.y);
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
@@ -437,8 +472,7 @@ void fragment() {
 			NORMAL = relief_q(NORMAL, VERTEX, gsum, dqx, dqy, cell * unit * 0.09 * fs);
 			coatk = 1.0;
 		} else if (coat == 2) {     // scales
-			vec2 sp2 = scale_size > 1.5 ? vec2(atan(ru.x, ru.y - orn.z) * 0.34, ru.z) * 30.0 / scale_size : st / unit * 30.0 / scale_size;
-			float sc = scales(sp2);
+			float sc = scale_size > 1.5 ? scales(vec2(atan(ru.x, ru.y - orn.z) * 0.34, ru.z) * 30.0 / scale_size) : laid(lie, vec2(30.0 / (unit * scale_size)));
 			base *= mix(1.0, 0.58 + 0.55 * sc, mid);
 			h = sc;
 			amt = 0.004 * unit * min(scale_size, 2.0) * mid;
@@ -460,7 +494,7 @@ void fragment() {
 			spec = 0.35;
 			rim = 0.22;
 		} else if (coat == 5) {     // feathers lapping
-			float fs = scales(vec2(st.x, st.y * 0.6) / unit * 22.0);
+			float fs = laid(lie, vec2(22.0, 13.2) / unit);
 			base *= mix(1.0, 0.62 + 0.5 * fs, mid) * mix(1.0, 0.86 + 0.28 * strand, fine);
 			h = fs;
 			amt = 0.004 * unit * mid;
@@ -501,7 +535,7 @@ void fragment() {
 		// Hard ends (a hoof, a nose) and bare skin (a bird's shanks).
 		float hard = smoothstep(0.75, 0.9, COLOR.a) * float(kind == 0);
 		float skin = smoothstep(0.3, 0.45, COLOR.a) * (1.0 - hard) * float(kind == 0);
-		base = mix(base, bare.rgb * (0.75 + 0.5 * scales(vec2(UV.x * 9.0, UV.y * 14.0))), skin);
+		base = mix(base, bare.rgb * (0.75 + 0.5 * laid(lie, vec2(32.0 / unit))), skin);
 		base = mix(base, vec3(0.05, 0.043, 0.04) * (0.7 + 0.6 * grain), hard);
 		rough = mix(mix(rough, 0.55, skin), 0.34, hard);
 		spec = mix(spec, 0.5, hard);
@@ -642,7 +676,7 @@ void fragment() {
 		rim = 0.3;
 		back = c3.rgb * 0.3;
 	} else if (kind == 15) {        // a painted feather, tuft or petal: its colour to its tip's, a shaft, barbs, a darker edge
-		vec3 pal[7] = vec3[7](c1.rgb, c2.rgb, c3.rgb, c4.rgb, vec3(0.045, 0.035, 0.03), vec3(0.17, 0.24, 0.05), vec3(0.55, 0.85, 1.0));
+		vec3 pal[7] = vec3[7](c1.rgb, c2.rgb, c3.rgb, c4.rgb, vec3(0.045, 0.035, 0.03), vec3(0.17, 0.24, 0.05), mix(vec3(0.55, 0.85, 1.0), min(c2.rgb * 1.15, vec3(1.0)), molten));   // (lit: pale blue - a fire world's, its own fire)
 		int ia = clamp(int(floor(COLOR.r * 8.0 + 0.5)), 0, 6);
 		int ib = clamp(int(floor(COLOR.a * 8.0 + 0.5)), 0, 6);
 		float cz = sin(UV.x * TAU);
@@ -660,7 +694,7 @@ void fragment() {
 		}
 		base *= 1.0 - 0.42 * smoothstep(0.72, 0.98, abs(cz)) * mid;
 		base *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.09, abs(cz))) * mid;
-		emit = pal[6] * (ia == 6 ? 0.25 : 0.0);
+		emit = pal[6] * (ia == 6 ? 0.25 + 1.5 * molten : 0.0) + pal[6] * (ib == 6 ? smoothstep(0.5, 0.95, UV.y) : 0.0) * (0.12 + 1.2 * molten);
 		h = barb;
 		amt = 0.0015 * unit * fine;
 		rough = 0.62;
@@ -694,13 +728,15 @@ void fragment() {
 		vec3 fn = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 		NORMAL = dot(fn, VIEW) < 0.0 ? -fn : fn;
 		float facet = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-		vec3 ice = mix(c2.rgb, vec3(0.95, 0.98, 1.0), 0.35 + 0.4 * UV.y);
-		vec3 obs = mix(vec3(0.02, 0.018, 0.02), c2.rgb * 0.2, pow(UV.y, 3.0));
+		vec3 ice = mix(c2.rgb * vec3(0.3, 0.55, 0.8), mix(c2.rgb, vec3(0.92, 0.97, 1.0), 0.45), smoothstep(0.05, 1.0, UV.y + 0.35 * (n2 - 0.5)));
+		float crackle = smoothstep(0.42, 0.5, abs(fract(n1 * 5.0 + UV.y * 1.7) - 0.5));
+		ice = mix(ice, vec3(0.9, 0.97, 1.0), crackle * 0.3 * mid);
+		vec3 obs = mix(vec3(0.028, 0.025, 0.032), c2.rgb * 0.2, pow(UV.y, 5.0));
 		base = mix(ice * (0.6 + 0.4 * facet), obs, molten);
 		rough = mix(0.06, 0.12, molten);
 		spec = 0.9;
-		back = mix(ice * 0.8, vec3(0.0), molten);
-		emit += mix(c2.rgb * (0.06 + 0.3 * glow) * (0.35 + 0.65 * UV.y), c2.rgb * vec3(1.0, 0.55, 0.3) * (0.3 + 0.5 * glow) * pow(UV.y, 4.0), molten);
+		back = mix(ice * 0.35, vec3(0.0), molten);
+		emit += mix(c2.rgb * (0.03 + 0.3 * glow) * (0.3 + 0.7 * pow(UV.y, 3.0)), c2.rgb * vec3(1.0, 0.55, 0.3) * (0.25 + 0.35 * min(glow, 1.0)) * pow(UV.y, 7.0), molten);
 	} else if (kind == 14) {        // a vent: rock, its mouth lit by what burns inside
 		float hot = smoothstep(0.72, 0.98, UV.y);
 		base = c1.rgb * (0.5 + 0.6 * grain) * (0.8 + 0.4 * n1) * (1.0 - hot * 0.6);

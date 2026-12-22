@@ -82,7 +82,7 @@ static func all(registry := CustomAssets.REGISTRY) -> Array:
 			"empires": EMPIRES, "params": [["red", false]], "build": _ec_look},
 		{"id": "pirate_camp", "label": "Pirate camp props", "category": "Items", "source": "res://scripts/world/looks/pirate_camp_look.gd",
 			"about": "The pirates' camp pieces as ECurve objects: tents of patched hide and sailcloth, plank-and-hull-plate shacks, crates and barrels, boulders, the signal mast, the cooking fire, a weapon rack, a lean-to, a loot pile, and the scrap-plate fence segment with its emitter pylons and the gate pylon. Pick the piece with kind.",
-			"empires": [], "params": [["kind", "tent", ["tent", "shack", "crate", "barrels", "rock", "mast", "fire", "rack", "lean_to", "loot", "stakes", "gatepost"]], ["variant", 0, 0, 4]],
+			"empires": [], "params": [["kind", "tent", ["tent", "shack", "crate", "barrels", "rock", "mast", "fire", "rack", "lean_to", "loot", "stakes", "gatepost", "gate", "lamp_post", "barrier", "generator", "cable"]], ["variant", 0, 0, 4]],
 			"build": _ec_look},
 		{"id": "rock", "label": "Asteroids", "category": "Rocks", "source": "res://scripts/world/space/cosmos_rocks.gd",
 			"about": "A lumpy asteroid (CosmosRocks._rock_mesh) in its field's mineral tone.",

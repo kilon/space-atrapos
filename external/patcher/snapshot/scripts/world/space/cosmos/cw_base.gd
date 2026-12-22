@@ -381,6 +381,8 @@ func _environment() -> void:
 	env.set_glow_level(3, 0.8)
 	env.set_glow_level(4, 0.5)
 	RenderingServer.environment_glow_set_use_bicubic_upscale(false)   # (linear: ~0.05 ms less a frame, the bloom as soft)
+	env.volumetric_fog_enabled = not CosmosPlanet.COMPAT   # (the light in the air - _air_light: on under the loading veil, its shaders made there)
+	env.volumetric_fog_density = 0.0
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.06
 	env.adjustment_saturation = 1.04
@@ -497,7 +499,7 @@ const LIFE_NEAR := 70.0         # animals appear this far away and further...
 const LIFE_FAR := 170.0
 const LIFE_GONE := 300.0        # ...and are gone beyond this
 const CAMP_NEAR := 450.0        # a pirate camp's guards turn out within this
-const LIFE_CAP := {"ocean": 20, "ice": 13, "volcanic": 13, "rocky": 9, "moon": 5}   # (2026-12-22: about doubled - worlds felt empty)
+const LIFE_CAP := {"ocean": 48, "ice": 32, "volcanic": 30, "rocky": 20, "moon": 9}   # (2026-12-22: about doubled - worlds felt empty)
 ## Traffic (stage 4): the other ships about you - traders, patrols, pirates.
 var npc_ships: Array = []       # CosmosNpcShip
 var bounty := 0

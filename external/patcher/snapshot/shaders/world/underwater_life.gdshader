@@ -20,7 +20,7 @@ global uniform float game_time;   // (the world's clock: stops while the game is
 global uniform float more_school_amp;   // (the Animation editor's fish school clip: the body wave's amplitude - fish, rays' wings, eels, jellies' bells, 1 - today's)
 global uniform float more_school_t;     // (... and its integrated pace: seconds added to the swimming's clock, 0 - today's)
 
-uniform int kind = 0;            // 0 fish school, 1 ray, 2 eel, 3 jellyfish
+uniform int kind = 0;            // 0 fish school, 1 ray, 2 eel, 3 jellyfish, 4 turtle, 5 shark
 uniform float pace = 1.0;        // the swimming's tempo (fleeing: faster)
 uniform float spread = 3.0;      // m: a school's size
 uniform float size = 0.3;        // m: a fish's length (a school's)
@@ -109,6 +109,17 @@ void vertex() {
 		// (an eel: length along z, head at -0.5)
 		float k = VERTEX.z + 0.5;
 		VERTEX.x += sin(VERTEX.z * 11.0 - t * 4.5) * 0.045 * more_school_amp * (0.25 + k);
+	} else if (kind == 4) {
+		// (a turtle: its flippers beat like wings, a slow pull down and a glide, each twisting as it goes)
+		float fl = UV.x * max(abs(VERTEX.x) - 0.2, 0.0);
+		float b = t * 1.5 - abs(VERTEX.x) * 1.1;
+		VERTEX.y += (sin(b) * 0.75 + 0.12) * fl * more_school_amp;
+		VERTEX.z += cos(b) * 0.28 * fl * more_school_amp;
+		VERTEX.y += sin(t * 1.5 + 2.6) * 0.02 * more_school_amp;
+	} else if (kind == 5) {
+		// (a shark: a wave down its length, all in its tail)
+		float k = clamp(VERTEX.z + 0.45, 0.0, 1.0);
+		VERTEX.x += sin(VERTEX.z * 5.2 - t * 3.4) * 0.085 * k * k * more_school_amp;
 	} else {
 		vec4 cd = INSTANCE_CUSTOM;
 		float ph = cd.a * 6.2831;
@@ -178,6 +189,36 @@ void fragment() {
 		rough = mix(0.4, 0.05, iris);
 		metal = 0.35 * iris * (1.0 - pupil) * float(kind == 0);    // (a fish's: a silvered ring)
 		spec = 1.0;
+	} else if (kind == 4) {
+		// A turtle: its shell's plates, a dark seam round each and rays across it; its skin scaled in the same way, finer.
+		float shell = step(v_made, 3.5);
+		vec2 q = v_pos.xz * mix(17.0, 5.2, shell) + vec2(0.0, 0.25);
+		q += (vec2(vnoise(vec3(q, 1.0)), vnoise(vec3(q, 7.0))) - 0.5) * 0.25;
+		vec2 r = vec2(1.0, 1.7320508);
+		vec2 ga = mod(q, r) - r * 0.5;
+		vec2 gb = mod(q - r * 0.5, r) - r * 0.5;
+		vec2 g = dot(ga, ga) < dot(gb, gb) ? ga : gb;
+		vec2 ag = abs(g);
+		float e = 0.5 - max(ag.x, dot(ag, vec2(0.5, 0.8660254)));   // (from its plate's edge)
+		float topside = smoothstep(-0.1, 0.2, n.y);
+		float f_pl = 1.0 - smoothstep(0.02, 0.09, px);
+		float plate = smoothstep(0.02, 0.09, e);
+		float rays = vnoise(vec3(atan(g.y, g.x) * 3.0, length(g) * 2.0, 3.0));
+		vec3 pl_c = base * mix(1.0, 0.65 + 0.95 * rays, shell);
+		base = mix(base, mix(mix(base * 0.45, vec3(0.62, 0.56, 0.36), 1.0 - shell), pl_c * mix(0.55, 1.0, shell), plate), f_pl * mix(0.35, 1.0, topside));
+		h = plate * f_pl;
+		amt = mix(0.002, 0.008, shell);
+		rough = mix(0.55, 0.36, shell);
+	} else if (kind == 5) {
+		// A shark: skin like fine sandpaper, the slate of its back dappled, five gill slits.
+		float gz = v_pos.z + 0.27;
+		float slit = smoothstep(0.0022, 0.0006, abs(mod(gz, 0.017) - 0.0085)) * step(0.0, gz) * step(gz, 0.085)
+				* smoothstep(0.034, 0.024, abs(v_pos.y + 0.004)) * step(0.045, abs(v_pos.x)) * step(2.5, v_made);
+		base *= (0.86 + 0.26 * vnoise(v_pos * vec3(26.0, 26.0, 13.0))) * (1.0 - 0.75 * slit * (1.0 - smoothstep(0.001, 0.006, px)));
+		h = vnoise(v_pos * 260.0) * (1.0 - smoothstep(0.001, 0.005, px));
+		amt = 0.0008;
+		rough = 0.42;
+		spec = 0.55;
 	} else if (v_made > 0.5 && v_made < 1.5) {
 		// A fin: rays fanned back through a thin membrane - the light comes through it.
 		float c = abs(v_pos.y) * 0.8 - v_pos.z * 0.6 + abs(v_pos.x) * 0.5;

@@ -7,8 +7,9 @@ const K := preload("res://scripts/world/ecurve/ec_kit.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const LOOK := "res://scripts/world/looks/pirate_camp_look.gd"
-const TRI_MAX := {"tent": 7000, "shack": 18000, "crate": 4500, "barrels": 8000, "rock": 4500, "mast": 43000, "fire": 8000, "rack": 5000,
-	"lean_to": 6500, "loot": 6000, "stakes": 5000, "gatepost": 5000, "gate": 5000, "lamp_post": 3000}
+const TRI_MAX := {"tent": 7000, "shack": 24000, "crate": 4500, "barrels": 8000, "rock": 4500, "mast": 65000, "fire": 8000, "rack": 5600,
+	"lean_to": 9500, "loot": 6000, "stakes": 5000, "gatepost": 5000, "gate": 5000, "lamp_post": 3000, "barrier": 6000, "generator": 5000,
+	"cable": 5000}
 
 
 func test_every_kind_builds() -> void:
@@ -29,7 +30,7 @@ func test_every_kind_builds() -> void:
 				for mid in PackedStringArray(o["mats"]):
 					check(mid.begins_with("pirate.") or mid.begins_with("empire."), "%s: material %s known" % [tag, mid])
 			var sz: Vector3 = out["size"]
-			check(sz.x > 0.5 and sz.y > 0.5 and sz.x < 60.0 and sz.y < 30.0, "%s: sane size %s" % [tag, sz])
+			check(sz.x > 0.5 and sz.y > (0.4 if kind == "cable" else 0.5) and sz.x < 60.0 and sz.y < 30.0, "%s: sane size %s" % [tag, sz])
 			var mm: Dictionary = MESHER.mesh_model(m, {"threads": false})
 			var surf: Array = mm["merged"]["surfaces"]
 			check_eq(surf.size(), 1, "%s: one opaque surface" % tag)

@@ -21,7 +21,7 @@ extends RefCounted
 ##   Python:   loft("Pec", p1, p2, [(0, 0.026, 0.03, 2.2), (0.25, 0.066, 0.058)], cap=0.3, seg=12, smooth=False)
 ##             -> k.loft("Pec", p1, p2, [[0, 0.026, 0.03, 2.2], [0.25, 0.066, 0.058]], {"cap": 0.3, "seg": 12, "smooth": false})
 ##   Python:   kit.shell("Tasset", TA, 0.0, 0.6, -8, 112, sx, proud=0.03, nu=7)  ->  k.shell("Tasset", TA, 0.0, 0.6, -8, 112, sx, {"proud": 0.03, "nu": 7})
-##   Python:   kit.M.update({"armor": kit.mat_toon("AUT_Armor", "#e8cc9c", shade=0.6)})  ->  k.M.merge({"armor": k.mat_toon("AUT_Armor", "#e8cc9c", {"shade": 0.6})}, true)
+##   Python:   kit.M.update({"armor": kit.mat_toon("AUT_Armor", "#e2c190", shade=0.6)})  ->  k.M.merge({"armor": k.mat_toon("AUT_Armor", "#e2c190", {"shade": 0.6})}, true)
 ##   Python:   mirror(legs)  ->  k.mirror(legs)   (a Callable taking (sx, sf))
 ## kit.obj(name) -> k.obj(name); kit.LOFTS / lofted / surf / way as in the Python (a loft's record: [p1, p2, secs, front, n]).
 ## A maker of its own (the minoan's _obj): build a PolyMesh (k.poly() gives an empty one; its ops in poly.gd) and pass

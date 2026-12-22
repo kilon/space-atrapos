@@ -251,7 +251,8 @@ static func _blocks(lay: Dictionary) -> Array:
 
 ## The walls' own footprints (pirate_camp_look.gd's pieces): [middle, half extents], in the piece's frame.
 const BUILT := {"mast": [[Vector2(0, -2.6), Vector2(24.0, 5.1)], [Vector2(0, 1.6), Vector2(7.2, 3.6)]], "shack": [[Vector2(0, -0.3), Vector2(11.4, 6.0)]],
-	"lean_to": [[Vector2(0, -0.6), Vector2(6.3, 3.0)]], "tent": [[Vector2(0, 0.0), Vector2(2.2, 1.6)]], "fire": [[Vector2.ZERO, Vector2(1.0, 1.0)]]}
+	"lean_to": [[Vector2(0, -0.6), Vector2(6.3, 3.0)]], "tent": [[Vector2(0, 0.0), Vector2(2.2, 1.6)]], "fire": [[Vector2.ZERO, Vector2(1.0, 1.0)]],
+	"barrier": [[Vector2.ZERO, Vector2(1.6, 0.5)]], "generator": [[Vector2.ZERO, Vector2(1.35, 0.7)]]}
 
 
 ## A camp-local flat vector turned as a node's rotation.y turns it.

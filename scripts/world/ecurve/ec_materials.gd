@@ -584,9 +584,12 @@ static func _pirate(id: String) -> Dictionary:
 		"pirate.rope":
 			return material(id, [solid(Color(0.6, 0.48, 0.3), 0.95), _mottle(14.0, 0.3, 0.7), layer("stripes", {"width": 0.018, "gap": 0.018, "angle": 55.0, "coord": 0.0},
 				{"blend": "multiply", "color": _lin(0.7), "channels": ["albedo"]})], "opaque", {"albedo": Color(0.6, 0.48, 0.3), "rough": 0.95})
-		"pirate.stone":
-			return material(id, [solid(Color(0.4, 0.38, 0.34), 0.95), _mottle(1.3, 0.3, 0.7, 2), layer("noise", {"scale": 11.0, "octaves": 1.0, "lo": 0.55, "hi": 0.7},
-				{"blend": "multiply", "color": _lin(0.6), "color2": _lin(1.0), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.4, 0.38, 0.34), "rough": 0.95})
+		"pirate.stone":   # (warm grey-tan rock, pale where it broke, dark in its pits)
+			var pale := solid(Color(0.6, 0.53, 0.43), 0.95)
+			pale["mask"] = mask("noise", 0.5, 0.72)
+			pale["opacity"] = 0.6
+			return material(id, [solid(Color(0.43, 0.375, 0.31), 0.95), pale, _mottle(1.3, 0.3, 0.7, 2), layer("noise", {"scale": 4.0, "octaves": 3.0, "lo": 0.38, "hi": 0.62},
+				{"blend": "multiply", "color": _lin(0.66), "color2": _lin(1.0), "channels": ["albedo"]}), _grime_low()], "opaque", {"albedo": Color(0.44, 0.39, 0.32), "rough": 0.95})
 		"pirate.char":
 			return material(id, [solid(Color(0.07, 0.06, 0.05), 0.95), _mottle(3.0, 0.3, 0.7, 2)], "opaque", {"albedo": Color(0.07, 0.06, 0.05), "rough": 0.95})
 		"pirate.dark":
@@ -594,7 +597,7 @@ static func _pirate(id: String) -> Dictionary:
 		"pirate.rust":
 			return material(id, [solid(Color(0.32, 0.2, 0.13), 0.6, 0.55), _mottle(1.6, 0.3, 0.7, 2), _rough_noise(3.0, 0.85)], "opaque", {"albedo": Color(0.32, 0.2, 0.13), "rough": 0.65, "metal": 0.55})
 		"pirate.bronze":
-			return material(id, [solid(Color(0.72, 0.5, 0.24), 0.34, 0.92), _mottle(2.0, 0.35, 0.62), _rough_noise(1.5, 0.5)], "opaque", {"albedo": Color(0.72, 0.5, 0.24), "rough": 0.34, "metal": 0.92})
+			return material(id, [solid(Color(0.8, 0.56, 0.24), 0.36, 0.6), _mottle(2.0, 0.35, 0.62), _rough_noise(1.5, 0.5)], "opaque", {"albedo": Color(0.8, 0.56, 0.24), "rough": 0.36, "metal": 0.6})
 		"pirate.flag":
 			return material(id, [solid(Color(0.5, 0.07, 0.05), 0.85), _mottle(5.0, 0.34, 0.64, 2), _grime_low()], "opaque", {"albedo": Color(0.5, 0.07, 0.05), "rough": 0.88})
 		"pirate.lamp":
@@ -620,13 +623,13 @@ static func _pirate(id: String) -> Dictionary:
 			return material(id, [layer("flame", {"flicker": 0.5, "speed": 0.6, "strength": 2.2}, {"color": Color(1.0, 0.6, 0.22)})], "opaque", {"albedo": Color(0.25, 0.14, 0.06), "rough": 1.0})
 		# (the rebuilt camp, 2026-12-15: red sailcloth, the skull banner, rusted steel, concrete, chain-link, glass, gunmetal)
 		"pirate.canvas_red":
-			var sun := solid(Color(0.66, 0.24, 0.15), 0.95)   # (bleached by the sun in fields)
+			var sun := solid(Color(0.52, 0.31, 0.225), 0.95)   # (bleached by the sun in fields)
 			sun["mask"] = mask("noise", 0.45, 0.75)
 			sun["opacity"] = 0.7
-			return material(id, [solid(Color(0.56, 0.11, 0.07), 0.92), sun, _mottle(4.0, 0.34, 0.68, 3), layer("grid", {"spacing": 0.03, "width": 0.004, "depth": 0.001, "coord": 0.0, "tone": 0.4},
+			return material(id, [solid(Color(0.4, 0.13, 0.09), 0.94), sun, _mottle(4.0, 0.34, 0.68, 3), layer("grid", {"spacing": 0.03, "width": 0.004, "depth": 0.001, "coord": 0.0, "tone": 0.4},
 				{"blend": "multiply", "color": _lin(0.8), "channels": ["albedo"]}),
 				layer("stripes", {"width": 0.035, "gap": 1.1, "angle": 0.0, "soft": 0.006, "coord": 0.0}, {"blend": "multiply", "color": _lin(0.4), "channels": ["albedo", "height"]}), _grime_low()],
-				"opaque", {"albedo": Color(0.58, 0.13, 0.08), "rough": 0.93})
+				"opaque", {"albedo": Color(0.42, 0.15, 0.1), "rough": 0.93})
 		"pirate.banner", "pirate.banner_uv":   # (_uv: the emblem laid by the face's own uv - the camp's banners)
 			return material(id, [layer("emblem", {"index": 8.0, "size": 0.82, "style": 0.0 if id == "pirate.banner_uv" else 1.0, "coord": 0.0 if id == "pirate.banner_uv" else 1.0, "rough": 0.9}, {"color": Color(0.86, 0.78, 0.62), "color2": Color(0.5, 0.06, 0.04)}),
 				_mottle(5.0, 0.34, 0.64, 2), _grime_low()], "opaque", {"albedo": Color(0.45, 0.07, 0.05), "rough": 0.9}, {"sway": true})
@@ -634,9 +637,10 @@ static func _pirate(id: String) -> Dictionary:
 			var rl := solid(Color(0.47, 0.24, 0.11), 0.85, 0.15)
 			rl["mask"] = mask("noise", 0.5, 0.66)
 			rl["opacity"] = 0.9
-			return material(id, [solid(Color(0.4, 0.36, 0.32), 0.55, 0.3), _mottle(7.0, 0.38, 0.64, 2), rl,
-				layer("wear", {"grime": 0.7, "chips": 0.7, "streaks": 1.6, "scale": 1.0}, {"color": _lin(0.62), "color2": Color(0.56, 0.5, 0.43)}), _rough_noise(3.0, 0.85)],
-				"opaque", {"albedo": Color(0.41, 0.36, 0.31), "rough": 0.6, "metal": 0.3})
+			return material(id, [solid(Color(0.52, 0.47, 0.41), 0.55, 0.3), _mottle(7.0, 0.38, 0.64, 2), rl,
+				_rust_spots(3.5, 0.26, 0.4),
+				layer("wear", {"grime": 0.6, "chips": 0.15, "streaks": 0.6, "scale": 1.0}, {"color": _lin(0.66), "color2": Color(0.64, 0.58, 0.5)}), _rough_noise(3.0, 0.85)],
+				"opaque", {"albedo": Color(0.52, 0.46, 0.4), "rough": 0.6, "metal": 0.3})
 		"pirate.sheet", "pirate.sheet_red":
 			var red := id == "pirate.sheet_red"
 			var pc := Color(0.5, 0.13, 0.08) if red else Color(0.45, 0.42, 0.37)
@@ -667,9 +671,10 @@ static func _pirate(id: String) -> Dictionary:
 			return material(id, [layer("screen", {"rings": 4.0, "grid": 1.0, "sweep": 1.0, "style": 1.0}, {"color": Color(1.0, 0.55, 0.15), "channels": ["albedo", "rough", "emit"]})],
 				"opaque", {"albedo": Color(0.05, 0.03, 0.02), "rough": 0.1})
 		"pirate.gunmetal":
-			return material(id, [solid(Color(0.47, 0.455, 0.42), 0.58, 0.2), _mottle(1.5, 0.34, 0.66, 2), layer("noise", {"scale": 5.0, "octaves": 2.0, "lo": 0.55, "hi": 0.8},
-				{"blend": "multiply", "color": _lin(0.55), "color2": _lin(1.0), "channels": ["albedo"]}),
-				layer("wear", {"grime": 0.8, "chips": 0.8, "streaks": 1.2, "scale": 1.0}, {"color": _lin(0.62), "color2": Color(0.6, 0.56, 0.5)}), _grime_low()], "opaque", {"albedo": Color(0.47, 0.455, 0.42), "rough": 0.6, "metal": 0.2})
+			return material(id, [solid(Color(0.6, 0.575, 0.53), 0.58, 0.2), _mottle(1.5, 0.34, 0.66, 2), layer("noise", {"scale": 5.0, "octaves": 2.0, "lo": 0.55, "hi": 0.8},
+				{"blend": "multiply", "color": _lin(0.7), "color2": _lin(1.0), "channels": ["albedo"]}),
+				_rust_spots(2.6, 0.26, 0.4),
+				layer("wear", {"grime": 0.6, "chips": 0.15, "streaks": 0.45, "scale": 1.0}, {"color": _lin(0.66), "color2": Color(0.7, 0.66, 0.58)}), _grime_low()], "opaque", {"albedo": Color(0.6, 0.575, 0.53), "rough": 0.6, "metal": 0.2})
 	return material(id, [])
 
 
@@ -682,6 +687,12 @@ static func _town_slot(i: int) -> String:
 ## from the ground (darker under 1.6 m).
 static func _town_mottle() -> Dictionary:
 	return _mottle(0.22, 0.4, 0.52, 2)   # (0.8 .. 1.04: building.gdshader's (0.86 + 0.24 n) x 0.93)
+
+
+## Rust breaking through paint in spots, `scale` a metre (more of it the higher `hi`).
+static func _rust_spots(scale: float, lo: float, hi: float) -> Dictionary:
+	return layer("noise", {"scale": scale, "octaves": 2.0, "lo": lo, "hi": hi},
+		{"blend": "multiply", "color": Color(0.8, 0.55, 0.36), "color2": _lin(1.0), "channels": ["albedo"]})
 
 
 static func _grime_low() -> Dictionary:

@@ -1,7 +1,7 @@
 extends Node
 ## The megaship's fleet in this system (the 3D game): the megaship itself (megaship.gd - one of Cosmos's stations:
 ## docked at, its ports walked, its market and the rest), sailed where its way puts it at the galaxy's time
-## (Megaships.leg: over a world - its first town's sky, low enough to fill it; a gas giant's cloud tops - then on
+## (Megaships.leg: high over a world - one of its towns, a gas giant's clouds - then over the whole system on
 ## to the next, rising out and setting down, turning to its course and back), carrying what's aboard or close by
 ## with it (your ship on its pads or in its ports, the camera, the traders on its decks: moved as it moves); its
 ## escorts - the empire's warships in formation round it, breaking off to fight the raiders and invaders that come
@@ -12,9 +12,10 @@ extends Node
 const MS := "res://scripts/sim/megaships.gd"
 const SHIP := "res://scripts/world/space/megaship.gd"
 const CITY := "res://scripts/world/space/mega_city.gd"
-const BELLY := 3200.0           # m: its belly over the highest ground under it (2026-12-22, the user: "do not allow the megaship to come so close to planets")
-const GAS_OFF := 2500.0         # m: its fins' tips over a gas giant's cloud tops
-const PASS_OFF := 6000.0        # m: clear of any world it passes on its way
+const BELLY := 8000.0           # m: its belly over the highest ground under it (2026-12-22, the user, twice: "do not allow the megaship to come so close to planets")
+const GAS_OFF := 8000.0         # m: its fins' tips over a gas giant's cloud tops
+const KEEP := 8600.0            # m: its middle never nearer any world's ground level than this, wherever it is (under BELLY + UNDER: its holds stand outside it)
+const OVER := 34000.0           # m: how far its way arches over the plane the worlds go round in
 const ASIDE := 620.0            # m: its middle off to the side of the town it visits (its landing field clear)
 const UNDER := 650.0            # m: from its middle down to the tips of its fins
 const ESCORT_NEAR := 30000.0    # m: its escorts made within this of you
@@ -145,41 +146,26 @@ func _target() -> Transform3D:
 		return m.global_transform if m else Transform3D(Basis.IDENTITY, Vector3(0, 0, 40000))
 	var n := int(L["n"])
 	var ha := _hold(A, n)
+	ha.origin = _keep_off(ha.origin)
 	var B := _planet(str(L["to"]))
 	if bool(L["hold"]) or B == null:
 		return ha
 	var hb := _hold(B, n + 1)
+	hb.origin = _keep_off(hb.origin)
 	var k := float(L["k"])
 	var u := smoothstep(0.0, 1.0, k)
 	var outa := (ha.origin - A.global_position).normalized()
 	var outb := (hb.origin - B.global_position).normalized()
 	var p0 := ha.origin
 	var p3 := hb.origin
-	var rise := clampf(p0.distance_to(p3) * 0.25, 4000.0, 30000.0)
-	var p1 := p0 + outa * rise
-	var p2 := p3 + outb * rise
-	if cosmos.star:   # (round the star, never through it)
-		var sc: Vector3 = cosmos.star.global_position
-		var clear := float(cosmos.star.radius) * 3.0 + 8000.0
-		var q := Geometry3D.get_closest_point_to_segment(sc, p1, p2)
-		var dd := q.distance_to(sc)
-		if dd < clear:
-			var away := (q - sc).normalized() if dd > 1.0 else Vector3.UP
-			p1 += away * (clear - dd) * 1.6
-			p2 += away * (clear - dd) * 1.6
-	for pl: CosmosPlanet in cosmos.planets:   # (and round any other world on its way)
-		if pl == A or pl == B:
-			continue
-		var pc := pl.global_position
-		var clear := pl.radius + float(load(SHIP).B) + PASS_OFF
-		var q := Geometry3D.get_closest_point_to_segment(pc, p1, p2)
-		var dd := q.distance_to(pc)
-		if dd < clear:
-			var away := (q - pc).normalized() if dd > 1.0 else Vector3.UP
-			p1 += away * (clear - dd) * 1.6
-			p2 += away * (clear - dd) * 1.6
+	# (over the system, not across it: the worlds go round in one plane - it climbs away from its world and out of the
+	# plane, passes high over the rest and comes down on the next)
+	var side := 1.0 if outa.y + outb.y >= 0.0 else -1.0
+	var lift := Vector3.UP * side * OVER
+	var p1 := p0 + outa * OVER * 0.9 + lift
+	var p2 := p3 + outb * OVER * 0.9 + lift
 	var v := 1.0 - u
-	var pos := p0 * v * v * v + p1 * 3.0 * v * v * u + p2 * 3.0 * v * u * u + p3 * u * u * u
+	var pos := _keep_off(p0 * v * v * v + p1 * 3.0 * v * v * u + p2 * 3.0 * v * u * u + p3 * u * u * u)
 	var chord := p3 - p0
 	var upm := outa + outb
 	if upm.length() < 0.01:
@@ -195,6 +181,27 @@ func _target() -> Transform3D:
 	elif k > 0.8:
 		q = qm.slerp(qb, smoothstep(0.8, 1.0, k))
 	return Transform3D(Basis(q), pos)
+
+
+## `p` moved out of every world's KEEP (and well off the star), the nearest way out: where nothing's near, as it is.
+func _keep_off(p: Vector3) -> Vector3:
+	for pass_ in 3:   # (two worlds near each other: out of one may be into the other's)
+		var moved := false
+		for pl: CosmosPlanet in cosmos.planets:
+			var d := p - pl.global_position
+			var keep := pl.radius + KEEP
+			if d.length_squared() < keep * keep:
+				p = pl.global_position + (d.normalized() if d.length() > 1.0 else Vector3.UP) * keep
+				moved = true
+		if cosmos.star:
+			var d: Vector3 = p - cosmos.star.global_position
+			var keep := float(cosmos.star.radius) * 2.0 + 8000.0
+			if d.length_squared() < keep * keep:
+				p = cosmos.star.global_position + (d.normalized() if d.length() > 1.0 else Vector3.UP) * keep
+				moved = true
+		if not moved:
+			break
+	return p
 
 
 func _planet(id: String) -> CosmosPlanet:

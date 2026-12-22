@@ -37,7 +37,7 @@ func test_builds_and_loads_player() -> void:
 	var d: Dictionary = ed._doc()
 	check(d["order"].has("walk") and d["order"].has("draw"), "its clips are listed")
 	ed.select_clip("walk")
-	check_eq(ed.frames(), 30, "walk: 30 frames, a loop")
+	check_eq(ed.frames(), 28, "walk: 28 frames, a loop")
 	check(ed.rows().size() == ed._sk.get_bone_count() and not (ed.rows()[ed._sk.find_bone("pelvis")] as PackedInt32Array).is_empty(), "the dope sheet has the pelvis's keys")
 	ed.set_frame(10)
 	check_eq(ed.frame, 10, "scrubbed to frame 10")
@@ -149,7 +149,7 @@ func test_save_to_mod_replaces_the_clip_in_game() -> void:
 	var a := ap.get_animation("walk")
 	var t := a.find_track(NodePath("Rig/Skeleton3D:head"), Animation.TYPE_ROTATION_3D)
 	check(t >= 0 and (a.rotation_track_interpolate(t, 5.0 / 30.0) as Quaternion).is_equal_approx(q), "the game's walk is the saved one")
-	check(a.loop_mode == Animation.LOOP_LINEAR and absf(a.length - 1.0) < 0.001, "still a whole-cycle loop")
+	check(a.loop_mode == Animation.LOOP_LINEAR and absf(a.length - 28.0 / 30.0) < 0.001, "still a whole-cycle loop")
 	check(ap.has_animation("wave"), "the new clip's in the model's library")
 	# Back to the game's own once the mod's gone.
 	EditTarget.mod_id = ""

@@ -108,7 +108,8 @@ func drop_for(body: Node3D) -> Dictionary:
 	if pl and body.get("dungeon") == null and not body.get("in_cave"):
 		var local := at - pl.global_position
 		var d := local.normalized()
-		at = pl.global_position + d * (pl.radius + maxf(pl.shape.height(pl.dir_local(d)), 0.0))   # (on the ground - a bird's fallen)
+		var dl := pl.dir_local(d)
+		at = pl.global_position + d * (pl.radius + maxf(pl.shape.height(dl), maxf(pl.shape.water_level(dl), 0.0)))   # (on the ground - a bird's fallen - or on the water: it floats, WaterTouch)
 	var side := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized()
 	at += side * 0.5
 	var g = body.get("goods")
@@ -334,7 +335,7 @@ func scatter(parent: Node3D, at: Vector3, up: Vector3, title: String, contents: 
 
 ## (Each frame) The pieces: falling till they lie; flying to you when you're near and have room - yours at a touch.
 func _pieces(delta: float) -> void:
-	var w: Node3D = cosmos.get("walker") if cosmos else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos.get("walker")) else null
 	var here: bool = w != null and is_instance_valid(w) and w.get("deck") == null and not w.get("downed")
 	var chest: Vector3 = (w.global_position + w.up() * 0.9) if here and w.has_method("up") else Vector3.INF
 	for e in drops.duplicate():
@@ -403,7 +404,7 @@ func drop_wreck(pl: CosmosPlanet, local: Vector3, title: String, contents: Dicti
 
 ## The loot within your reach (the nearest), or {}.
 func near() -> Dictionary:
-	var w: Node3D = cosmos.get("walker") if cosmos else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos.get("walker")) else null
 	if w == null or w.get("deck") != null:
 		return {}
 	var best := {}

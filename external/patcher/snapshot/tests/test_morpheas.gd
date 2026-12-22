@@ -38,8 +38,9 @@ func _build(a: Dictionary, ctx := {}) -> Dictionary:
 
 
 ## A task done, the frames going on meanwhile (a build may need the main thread: never block it).
-func _done(t: int, frames := 3000) -> void:
-	for i in frames:
+func _done(t: int, secs := 150.0) -> void:   # (by the clock: a character in cloth takes half a minute, and headless frames fly by)
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < secs * 1000.0:
 		if WorkerThreadPool.is_task_completed(t):
 			break
 		await tree.process_frame
@@ -953,8 +954,8 @@ func test_modelling_is_part_of_morpheas() -> void:
 func test_click_picks_and_traces() -> void:
 	var m := _open()
 	check(await _built(m), "built")
-	m.select("ship")
-	check(await _built(m), "the ship built")
+	m.select("bridge")
+	check(await _built(m), "the bridge built")
 	var ed: Control = m.model.ed
 	ed.view.size = Vector2(800, 600)
 	m.view.size = Vector2(800, 600)
@@ -2033,6 +2034,11 @@ func test_light_until_edited() -> void:
 	for ln in MECM.tree_layers(MECM.root_of(ed)):
 		objs.append_array(MECM.objects(ln))
 	check(objs.size() >= 2, "the crate's objects")
+	# (one of them given a finer level than the game draws, and put in again light: the crate's code has none)
+	for o: MeshInstance3D in objs:
+		if str(o.name).begins_with("shell"):
+			o.set_meta(MECM.OBJ_META, MECM.with(MECM.eco(o), {"level": 3}))
+			break
 	var tris := func(mi: MeshInstance3D) -> int:
 		var n := 0
 		for i in mi.mesh.get_surface_count():

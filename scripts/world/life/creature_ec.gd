@@ -1005,6 +1005,11 @@ static func _tri3(o: Dictionary, a: int, b: int, c: int, sa: Array, sb: Array, s
 	var Cc := p[c]
 	if (B - A).cross(Cc - A).length_squared() < 1e-24:
 		return
+	# (as good as flat, one corner in the middle of the side across: its middle would fall on that side's - a side of no length)
+	var mid := (A + B + Cc) / 3.0
+	for e: Vector3 in [(A + B) * 0.5, (B + Cc) * 0.5, (Cc + A) * 0.5]:
+		if mid.distance_to(e) < 1e-6:
+			return
 	if out != Vector3.ZERO and (B - A).cross(Cc - A).dot(out) < 0.0:
 		var t := b
 		b = c

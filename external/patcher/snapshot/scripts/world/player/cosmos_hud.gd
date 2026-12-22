@@ -840,6 +840,10 @@ func _draw_weather(vs: Vector2) -> void:
 	var txt_y := at.y + s * 0.5 + 7.0
 	var label: String = {"clear": "Clear", "cloudy": "Cloudy", "rain": "Rain", "storm": "Storm", "snow": "Snow",
 		"blizzard": "Blizzard", "ash": "Ash fall", "ash storm": "Ash storm"}.get(st, st.capitalize())
+	if st == "storm" and float(w.get("hail", 0.0)) > 0.4:
+		label = "Hail"
+	elif float(w.get("mist", 0.0)) > 0.35 and (st == "clear" or st == "cloudy"):
+		label = "Mist"
 	if StormIcons.label(w) != "":   # (a twister, a cyclone, a solar storm: their own words)
 		label = StormIcons.label(w)
 		col = WARN if st != "cyclone eye" and st != "solar shadow" else ACCENT

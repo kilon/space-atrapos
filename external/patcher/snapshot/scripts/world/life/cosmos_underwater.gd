@@ -37,9 +37,9 @@ const ABOVE := 12.0             # m: the eye this high over a sea (or lower - a 
 const LEAVE := 400.0            # m: further above it, all of it let go
 const REPLAN := 8.0             # m the eye moves before the area's cells are worked out again
 const CHECK_S := 0.25           # s between looks round (which sea, the area)
-const SNOW_N := 300
+const SNOW_N := 480
 const SNOW_BOX := 14.0
-const SCHOOLS := 7
+const SCHOOLS := 10
 const JELLIES := 14
 
 var cosmos: Node
@@ -314,7 +314,7 @@ func _collect() -> void:
 			_mesh_todo.append(sp["arrays"])
 		for f: Dictionary in design["fish"]:
 			_mesh_todo.append(f["arrays"])
-		for k in ["ray", "eel", "jelly"]:
+		for k in ["ray", "eel", "jelly", "turtle", "shark"]:
 			_mesh_todo.append(design[k]["arrays"])
 		_meshes = []
 		return
@@ -378,6 +378,7 @@ func _make_nodes() -> void:
 	rmat.shader = ROCK
 	rmat.set_shader_parameter("noise_tex", noise)
 	rmat.set_shader_parameter("tone", design["rock_tone"])
+	rmat.set_shader_parameter("crust", 1.0)
 	var rm := MultiMesh.new()
 	rm.transform_format = MultiMesh.TRANSFORM_3D
 	rm.use_custom_data = true
@@ -437,6 +438,18 @@ func _make_nodes() -> void:
 	jl.lo = 3.0
 	jl.hi = 10.0
 	_swimmers.append(jl)
+	for i in 3:   # (two turtles, a shark: it keeps its own way, and lets you be)
+		var sw := Swimmer.new()
+		sw.kind = "turtle" if i < 2 else "shark"
+		sw.mat = life_material(4 if i < 2 else 5, 1.0, 0.0)
+		sw.node = _single(_meshes[nf + (3 if i < 2 else 4)], sw.mat)
+		sw.cruise = _rng.randf_range(0.7, 1.0) if i < 2 else 1.9
+		sw.turn = 0.45 if i < 2 else 0.4
+		sw.lo = 0.8 if i < 2 else 1.6
+		sw.hi = 5.0 if i < 2 else 9.0
+		sw.flee = 2.5 if i < 2 else 0.0
+		sw.scale = _rng.randf_range(0.9, 1.3) * float(design["turtle"]["size"]) if i < 2 else float(design["shark"]["size"])
+		_swimmers.append(sw)
 	for sw: Swimmer in _swimmers:
 		sw.node.visible = false
 
@@ -555,7 +568,7 @@ static func cell(shape: PlanetShape, dz: Dictionary, key: Vector3i) -> Dictionar
 	var area := CELL * CELL
 	for i in plants.size():
 		var sp: Dictionary = plants[i]
-		var patch := smoothstep(-0.3, 0.35, noise.get_noise_3dv(mid + Vector3(i * 1777.0, i * 913.0, 0.0))) * 2.0
+		var patch := smoothstep(-0.3, 0.35, noise.get_noise_3dv(mid + (Vector3(i * 1777.0, i * 913.0, 0.0) if str(sp.get("grp", "")) == "" else Vector3(absi(hash(sp["grp"])) % 9000, 0.0, 0.0)))) * 2.0
 		var want := float(sp["dens"]) * area * lerpf(1.0 - float(sp["patchy"]), patch, float(sp["patchy"]))
 		var count := int(want + rng.randf())
 		var per: int = sp["per"]
@@ -584,7 +597,12 @@ static func cell(shape: PlanetShape, dz: Dictionary, key: Vector3i) -> Dictionar
 						continue
 				var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized().rotated(d, turn)
 				var b := Basis(t, d, t.cross(d)).scaled(Vector3.ONE * sc)
-				var at := d * (R + h - 0.06 * sc)
+				if sp.has("lay"):   # (flat on the floor's slope, not on the level)
+					var e := 0.3 / R
+					var bt := t.cross(d)
+					var nn := (d - t * (shape.height((d + t * e).normalized()) - h) / 0.3 - bt * (shape.height((d + bt * e).normalized()) - h) / 0.3).normalized()
+					b = Basis(Quaternion(d, nn)) * b
+				var at := d * (R + h - (0.06 + float(sp["solid"]) * 0.22) * sc)   # (the broad ones sunk in: no gap under them on a slope)
 				xs.append(Transform3D(b, at))
 				if float(sp["solid"]) > 0.0:
 					rocks.append([at, float(sp["solid"]) * sc, tall * sc])
@@ -603,7 +621,7 @@ static func cell(shape: PlanetShape, dz: Dictionary, key: Vector3i) -> Dictionar
 		var h := shape.height(d)
 		if h > -0.3:
 			continue   # (only under the water)
-		var at := d * (R + h - size * 0.3)
+		var at := d * (R + h - size * 0.36)
 		rx.append(Transform3D(Basis.from_euler(e).scaled(Vector3(size, size * sy, size)), at))
 		rocks.append([at, size * 0.8, size * 0.7])
 	return {"bufs": bufs, "rock_buf": CosmosPlanet._buffer(rx, true), "rocks": rocks}
@@ -656,8 +674,8 @@ func _update_look(local: Vector3) -> void:
 			elif body == 2:
 				wcol = wcol.lerp(Color(0.16, 0.3, 0.22), 0.45)
 			m.set_shader_parameter("water", wcol)
-			m.set_shader_parameter("absorb", [Vector3(0.105, 0.04, 0.03), Vector3(0.3, 0.12, 0.16), Vector3(0.24, 0.09, 0.1)][body])
-			m.set_shader_parameter("extinct", [Vector3(0.082, 0.046, 0.038), Vector3(0.3, 0.17, 0.19), Vector3(0.22, 0.12, 0.13)][body])
+			m.set_shader_parameter("absorb", [Vector3(0.075, 0.036, 0.026), Vector3(0.3, 0.12, 0.16), Vector3(0.24, 0.09, 0.1)][body])
+			m.set_shader_parameter("extinct", [Vector3(0.066, 0.041, 0.032), Vector3(0.3, 0.17, 0.19), Vector3(0.22, 0.12, 0.13)][body])
 		m.set_shader_parameter("eye_depth", eye_depth)
 		m.set_shader_parameter("light_dir", lw)
 		m.set_shader_parameter("sun_dir", sun)
@@ -680,14 +698,23 @@ func _update_look(local: Vector3) -> void:
 		# (the water's own light all round, as deep as you are: the plants' and animals' shade lit by it)
 		var fill := Color(wc.r * k.x, wc.g * k.y, wc.b * k.z) * 1.6
 		_plant_mat.set_shader_parameter("fill", fill)
+		if _rock_mmi:
+			(_rock_mmi.material_override as ShaderMaterial).set_shader_parameter("fill", fill)
+		# (what glows by itself: faint by day near the surface, bright in the deep and the night - and up by what pass 1
+		# takes from everything as deep as it is, a light down here not having come from the sun)
+		var dark := 1.0 - day * exp(-0.05 * eye_depth)
+		var up_by := Vector3(minf(exp(0.075 * eye_depth), 6.0), minf(exp(0.036 * eye_depth), 6.0), minf(exp(0.026 * eye_depth), 6.0))
+		_plant_mat.set_shader_parameter("glow_k", up_by * lerpf(0.12, 0.9, clampf(dark, 0.0, 1.0)))
 		for sw: Swimmer in _swimmers:
 			sw.mat.set_shader_parameter("fill", fill)
+			if sw.kind == "jelly":
+				sw.mat.set_shader_parameter("glow", float(design["jelly"]["glow"]) * lerpf(0.8, 1.3, clampf(dark, 0.0, 1.0)) * up_by.y)
 
 
-## The sea's own colour (what its water scatters): its shallows', a little greener.
+## The sea's own colour (what its water scatters): its shallows', bluer.
 static func water_colour(L: Dictionary) -> Color:
 	var s: Color = L.get("water_shallow", Color(0.12, 0.5, 0.6))
-	return s.lerp(Color(0.06, 0.42, 0.42), 0.35) * 0.75
+	return s.lerp(Color(0.03, 0.3, 0.5), 0.55) * 0.78
 
 
 # --- The animals ---------------------------------------------------------------------------
@@ -890,7 +917,7 @@ static func warm(vp: Node) -> void:
 	fmi.material_override = life_material(0, 0.4, 0.2)
 	fmi.position = Vector3(-0.4, 0.3, 0.5)
 	vp.add_child(fmi)
-	for kind in [1, 2]:   # (a ray, an eel: the same shader, as plain meshes)
+	for kind in [1, 2, 4, 5]:   # (a ray, an eel, a turtle, a shark: the same shader, as plain meshes)
 		var mi := MeshInstance3D.new()
 		mi.mesh = fmesh
 		mi.material_override = life_material(kind, 1.0, 0.0)

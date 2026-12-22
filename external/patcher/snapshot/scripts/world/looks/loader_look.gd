@@ -27,6 +27,7 @@ const LIFT_MIN := -0.3         # how low it sinks (just off the deck)
 
 ## (Spline cages - props_ec.gd, always) Its ECM's layers: the hull, and its clamp jaw (the moving piece).
 const DRESS := "res://scripts/world/looks/hover_dress.gd"   # (the hover craft's pads)
+const LAND := "res://scripts/world/looks/land_dress.gd"     # (its lights)
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Loader"], ["glow", "Plumes"], ["part:clamp#*", "Clamps"]]
 
@@ -111,15 +112,23 @@ static func _body() -> ArrayMesh:
 		if seg == 1 and (f == 2 or f == 6):
 			return EmpireKit.ACCENT
 		return EmpireKit.MAIN
-	m.loft(cab, cab_zone, false, true)
+	m.loft(cab, cab_zone, false, false)
+	var bk: Array = EmpireKit.Mesher.ring(cab[3])   # (its back: armour, louvres and an engine's hatch in it)
+	for q: Array in [[0, 1, 2, 7], [7, 2, 3, 6], [6, 3, 4, 5]]:
+		m.quad(bk[q[0]], bk[q[1]], bk[q[2]], bk[q[3]], EmpireKit.MAIN, Vector3(0, 1.4, CAB_Z + 0.5))
+	m.boxat(Vector3(1.02, 0.4, 0.04), Vector3(0, 1.3, TAIL_Z - 0.19), EmpireKit.IRON)
+	for k in 5:
+		m.box(Vector3(0.96, 0.02, 0.07), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 1.15 + k * 0.075, TAIL_Z - 0.165)), EmpireKit.STEEL)
+	for k in 3:   # (the windscreen: three panes in it, a light along their heads)
+		var a := Vector3((k - 1) * 0.58, 1.19, CAB_Z + 0.03)
+		var up := Vector3(0, CAB_H - 0.17 - 1.14, 0.5 * (CAB_H - 0.17 - 1.14) / (CAB_H - 1.14))
+		var n := Vector3(0, up.z, -up.y).normalized()
+		m.panel(a + up * 0.5 + n * 0.02, Vector3(0.25, 0, 0), up * 0.46, EmpireKit.SCREEN if k == 1 else EmpireKit.IRON, n)
 	m.boxat(Vector3(1.4, 0.05, 0.12), Vector3(0, CAB_H + 0.02, CAB_Z + 0.55), EmpireKit.HAZARD)
 	m.tone = EmpireKit.LAMP_BLUE   # (a light strip along the visor's foot)
 	m.boxat(Vector3((CAB_W - 0.1) * 2.0 - 0.1, 0.025, 0.03), Vector3(0, 1.16, CAB_Z + 0.06), EmpireKit.LAMP)
 	m.tone = 0.0
-	m.boxat(Vector3(0.9, 0.08, 0.16), Vector3(0, CAB_H + 0.05, CAB_Z + 0.85), EmpireKit.IRON)
-	m.tone = EmpireKit.LAMP_WHITE
-	m.boxat(Vector3(0.7, 0.03, 0.02), Vector3(0, CAB_H + 0.05, CAB_Z + 0.76), EmpireKit.LAMP)
-	m.tone = 0.0
+	(load(LAND) as GDScript).lights(m, Vector3(0, CAB_H + 0.09, CAB_Z + 0.78), 1.3, 4)
 	m.cyl(Vector3(0, CAB_H, CAB_Z + 1.15), Vector3(0, CAB_H + 0.06, CAB_Z + 1.15), 0.09, 0.09, EmpireKit.IRON, 12)
 	for k in 4:   # (the beacon: flashing amber)
 		var d := Basis(Vector3.UP, k * PI * 0.5) * Vector3(0, 0, 0.065)

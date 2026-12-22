@@ -17,6 +17,9 @@ func life_planet() -> CosmosPlanet:
 
 
 func fauna_of(pl: CosmosPlanet) -> Array:
+	if int(get_meta("fauna_v", 0)) != CosmosFauna.KINDS_V:   # (its worlds' kinds chosen anew since: live)
+		_fauna.clear()
+		set_meta("fauna_v", CosmosFauna.KINDS_V)
 	if not _fauna.has(pl):
 		_fauna[pl] = CosmosFauna.design(pl.shape, int(pl.rec.get("seed", 1)), str(pl.rec.get("type", "rocky")))
 	return _fauna[pl]
@@ -71,10 +74,15 @@ func _life() -> void:
 	# Animals.
 	var kinds := fauna_of(pl)
 	var cap: int = LIFE_CAP.get(str(pl.rec.get("type", "")), 4)
+	var herds: GDScript = load("res://scripts/world/life/herds.gd")   # (who may come, how many together, where)
 	var alive := 0
+	var near := 0
 	for x: CosmosCreature in creatures:
-		if is_instance_valid(x) and not x.dead and x.global_position.distance_to(f.global_position) < LIFE_GONE:
+		if is_instance_valid(x) and not x.dead:
+			var xd := x.global_position.distance_to(f.global_position)
 			alive += 1
+			near += int(xd < herds.ABOUT)
+	alive = herds.counted(near, alive, cap)
 	# (who you meet: drawn from the world's numbers - eco.gd: the more of a kind live on it, the likelier; none left, none)
 	var eco: GDScript = load("res://scripts/world/life/eco.gd")
 	var about := {}
@@ -82,41 +90,14 @@ func _life() -> void:
 		for x: CosmosCreature in creatures:
 			if is_instance_valid(x) and not x.dead and x.planet == pl:
 				about[eco.kid(x.kind)] = int(about.get(eco.kid(x.kind), 0)) + 1
-	var k: Dictionary = eco.pick(pl, kinds, about, _life_rng) if alive < cap and not kinds.is_empty() else {}
+	var k: Dictionary = eco.pick(pl, herds.welcome(kinds, about, cap, eco), about, _life_rng) if alive < cap and not kinds.is_empty() else {}
 	if not k.is_empty():
 		var u := here.normalized()
 		var t := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, _life_rng.randf() * TAU)
-		var at := (here + t * _life_rng.randf_range(LIFE_NEAR, LIFE_FAR)).normalized()
-		for tries in 5:   # (2026-12-22: a spot in the sea or in a town - another looked for at once, not left empty)
-			if not (pl.shape.sea > 0 and pl.shape.height(at) < 0.5) and town_keep_out(pl, at * pl.radius, 34.0) == Vector3.ZERO:
-				break
-			at = (here + t.rotated(u, _life_rng.randf() * TAU) * _life_rng.randf_range(LIFE_NEAR, LIFE_FAR)).normalized()
-		var n := mini(_life_rng.randi_range(2, 4) if k["herd"] else 1, eco.left(pl, kinds, k, about))
-		var brood: GDScript = load("res://scripts/world/life/brood.gd")
-		var mother0: CosmosCreature = null
-		var apart := maxf(4.0, float(k.get("apart", float(k["size"]) * float(k["scale"]) * 2.6)))   # (a herd of giants: room between them)
-		for i in n:
-			var d := (at * pl.radius + t.rotated(u, i * 1.7) * i * apart).normalized()
-			if pl.shape.sea > 0 and pl.shape.height(d) < 0.5:
-				continue
-			if town_keep_out(pl, d * pl.radius, 30.0 + apart) != Vector3.ZERO:
-				continue   # (animals keep out of towns)
-			var c := CosmosCreature.new()
-			c.cosmos = self
-			c.setup(k, pl, _life_rng.randi())
-			if c.has_method("_shuns") and c._shuns() and c._shunned(d * pl.radius):
-				c.free()   # (a mushroom mammoth: none on a mountain, none by a town or a harbour)
-				continue
-			world.add_child(c)
-			c.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
-			# (female or male; young as many of its kind are - a herd's first a grown female, its young with her)
-			var young: bool = i > 0 and _life_rng.randf() < eco.young_share(pl, kinds, k) * 1.5
-			brood.begin(c, "f" if i == 0 and n > 1 else "", _life_rng.randf_range(0.05, 0.9) if young else 1.0, _life_rng)
-			if young and mother0 != null:
-				c.set_meta("mother", mother0)
-			if i == 0:
-				mother0 = c
-			creatures.append(c)
+		var at: Vector3 = herds.spot(self, pl, here, k, _life_rng)
+		var n := mini(herds.together(k, _life_rng), mini(eco.left(pl, kinds, k, about), cap + 4 - alive))
+		if not has_meta("herd_in"):   # (one lot at a time, one animal a frame: a herd in at once was 15 to 40 ms)
+			_herd_in(pl, kinds, k, at, t, u, n)
 	# Pirate camps nearby: their props, and their guards turned out.
 	var camps := camps_of(pl)
 	for ci in camps.size():
@@ -129,6 +110,42 @@ func _life() -> void:
 			(camp[1] as Node3D).queue_free()
 			camp[1] = null
 		(load("res://scripts/world/life/pirate_director.gd") as GDScript).call("of", self).camp_tick(pl, ci, camp, here)   # (its people out, its bands driven - the PirateDirector)
+
+
+## `n` animals of kind `k` come in round `at` (a direction from the world's centre), one a frame.
+func _herd_in(pl: CosmosPlanet, kinds: Array, k: Dictionary, at: Vector3, t: Vector3, u: Vector3, n: int) -> void:
+	set_meta("herd_in", true)
+	var eco: GDScript = load("res://scripts/world/life/eco.gd")
+	var brood: GDScript = load("res://scripts/world/life/brood.gd")
+	var mother0: CosmosCreature = null
+	var apart := maxf(4.0, float(k.get("apart", float(k["size"]) * float(k["scale"]) * 2.6)))   # (a herd of giants: room between them)
+	for i in n:
+		if i > 0:
+			await get_tree().process_frame
+			if not is_instance_valid(pl) or not is_inside_tree():
+				break
+		var d := (at * pl.radius + t.rotated(u, i * 1.7) * i * apart).normalized()
+		if pl.shape.sea > 0 and pl.shape.height(d) < 0.5:
+			continue
+		if town_keep_out(pl, d * pl.radius, 30.0 + apart) != Vector3.ZERO:
+			continue   # (animals keep out of towns)
+		var c := CosmosCreature.new()
+		c.cosmos = self
+		c.setup(k, pl, _life_rng.randi())
+		if c.has_method("_shuns") and c._shuns() and c._shunned(d * pl.radius):
+			c.free()   # (a mushroom mammoth: none on a mountain, none by a town or a harbour)
+			continue
+		world.add_child(c)
+		c.global_position = pl.to_global(d * (pl.radius + maxf(pl.shape.height(d), 0.0)))
+		# (female or male; young as many of its kind are - a herd's first a grown female, its young with her)
+		var young: bool = i > 0 and _life_rng.randf() < eco.young_share(pl, kinds, k) * 1.5
+		brood.begin(c, "f" if i == 0 and n > 1 else "", _life_rng.randf_range(0.05, 0.9) if young else 1.0, _life_rng)
+		if young and mother0 != null:
+			c.set_meta("mother", mother0)
+		if i == 0:
+			mother0 = c
+		creatures.append(c)
+	remove_meta("herd_in")
 
 
 ## A pirate camp (PirateDirector.build_camp): small - a palisade, tents, a shack, crates, a mast with a red light, a glowing fire

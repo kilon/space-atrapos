@@ -23,6 +23,7 @@ extends RefCounted
 ##   GRENADES  a pirate whose foe has been out of sight a while behind cover (pressing, or in cover itself) lobs a shock
 ##             grenade at where it was last seen - over the cover - never where its own people stand; one thrower a
 ##             group at a time (NADE_GROUP_CD), NADES each (shock_grenade.gd: the blast, then the electric field).
+##   GUNPLAY   how it aims, fires in bursts, is pinned down, moves up and flanks: npc_gunplay.gd.
 ## Thinking is paced (THINK s, staggered); the cover search is budgeted (one a frame in the whole world).
 
 const THINK := 0.4
@@ -39,6 +40,8 @@ const HEAL_BELOW := 0.85     # (an ally under this much is worth healing)
 const REGEN := 1.5           # hp/s out of combat, slowly (no medic: still back on its feet)
 const COVER_RANGE := 30.0
 const RING_R := 18.0
+const COVER_TRIES := 16      # (the best places looked at in one search)
+const COVER_US := 2500       # us a frame of looking along the lines to them
 const NOT_FOES := ["pirate", "skeleton", "demon", "minotaur", "guardian", "kilon"]
 const FIRE_CLIPS := ["fire"]
 const NADE := "res://scripts/world/life/shock_grenade.gd"
@@ -46,6 +49,7 @@ const AWARE := "res://scripts/world/life/npc_awareness.gd"
 const PD := "res://scripts/world/life/pirate_director.gd"
 const LIFE := "res://scripts/world/life/camp_life.gd"
 const MEDIC := "res://scripts/world/life/npc_medic.gd"
+const GUNPLAY := preload("res://scripts/world/life/npc_gunplay.gd")
 const NADES := 2             # a pirate's grenades
 const NADE_MIN := 7.0        # m: not at its own feet...
 const NADE_MAX := 26.0       # ...nor past a throw
@@ -153,7 +157,7 @@ static func jitter(n: Object) -> float:
 
 
 ## The world points the state keeps (cover, peek spot, goals, where the foe was last seen).
-const POS_KEYS := ["goal", "cover", "peek", "press_goal", "lk", "aw_spot", "search_goal"]
+const POS_KEYS := ["goal", "cover", "peek", "press_goal", "lk", "aw_spot", "search_goal", "flank_goal"]
 
 
 ## A world moves under its people: in the game's frame a spot on a planet's ground goes ~50 m a second (its orbit,
@@ -303,24 +307,14 @@ static func slot_point(target: Vector3, up: Vector3, idx: int, count: int, radiu
 ## line is open from. `blocked` is Callable(a, b) -> bool for the line a-b. {} when none. Scored by the walk to it and by how
 ## near `want` m from the foe it is; `away` > 0 asks the far ones (a retreat).
 static func pick_cover(cands: Array, me: Vector3, foe: Vector3, up: Vector3, blocked: Callable, want := 18.0, away := 0.0, taken: Array = []) -> Dictionary:
-	var best := {}
-	var bs := INF
-	var eye := up * 1.3
-	var feye := foe + up * 1.4
+	return try_cover(rank_cover(cands, me, foe, up, want, away, taken), foe, up, blocked)
+
+
+## The covers of `cands` worth looking at, the best first (scored - that's cheap; the lines are what costs: try_cover).
+static func rank_cover(cands: Array, me: Vector3, foe: Vector3, up: Vector3, want := 18.0, away := 0.0, taken: Array = []) -> Array:
+	var order: Array = []
 	for c: Vector3 in cands:
-		if not blocked.call(feye, c + eye):
-			continue
-		var to := flat(foe - c, up)
-		if to.length() < 1.0:
-			continue
-		var side := to.normalized().cross(up).normalized()
-		var peek := Vector3.INF
-		for k in [1.7, 3.2]:
-			for s in [1.0, -1.0]:
-				var p: Vector3 = c + side * s * k
-				if peek == Vector3.INF and not blocked.call(feye, p + eye):
-					peek = p
-		if peek == Vector3.INF:
+		if flat(foe - c, up).length() < 1.0:
 			continue
 		var score := me.distance_to(c) + absf(c.distance_to(foe) - want) * 0.5
 		if away > 0.0:
@@ -330,10 +324,29 @@ static func pick_cover(cands: Array, me: Vector3, foe: Vector3, up: Vector3, blo
 			var b := flat(tk - foe, up)
 			if c.distance_to(tk) < 3.0 or (a.length() > 0.1 and b.length() > 0.1 and a.angle_to(b) < COVER_APART):
 				score += 12.0
-		if score < bs:
-			bs = score
-			best = {"pos": c, "peek": peek}
-	return best
+		order.append([score, order.size(), c])
+	order.sort()
+	return order.slice(0, COVER_TRIES).map(func(o): return o[2])
+
+
+## The first of `order` (taken off it as they're looked at) that hides one from the foe, with its peek point; {} for none -
+## or none yet, the time (`until`, ticks us; 0: all of them) being up: `order` still holds the rest.
+static func try_cover(order: Array, foe: Vector3, up: Vector3, blocked: Callable, until := 0) -> Dictionary:
+	var eye := up * 1.3
+	var feye := foe + up * 1.4
+	while not order.is_empty():
+		if until > 0 and Time.get_ticks_usec() > until:
+			return {}
+		var c: Vector3 = order.pop_front()
+		if not blocked.call(feye, c + eye):
+			continue
+		var side := flat(foe - c, up).normalized().cross(up).normalized()
+		for k in [1.7, 3.2]:
+			for s in [1.0, -1.0]:
+				var p: Vector3 = c + side * s * k
+				if not blocked.call(feye, p + eye):
+					return {"pos": c, "peek": p}
+	return {}
 
 
 ## May it fire? An ambush holds until the target's close or it's been given away.
@@ -385,7 +398,7 @@ static func blocked(n: Node, a: Vector3, b: Vector3, rocks: Array = []) -> bool:
 		var h := maxf(pl.shape.height(q.normalized()), 0.0)   # (q is the planet's own frame already)
 		if q.length() < pl.radius + h + 0.35:
 			return true
-	if c and (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", c, a, dir, L) < L:
+	if c and (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", c, a, dir, L, rocks.is_empty()) < L:
 		return true   # (a camp's palisade and tents, a town's or a farm's buildings, a harbour, trunks and boulders: what a shot would strike)
 	if c and c.has_method("town_at"):
 		var t: CosmosTown = c.town_at(pl, a.lerp(b, 0.5))
@@ -457,7 +470,9 @@ static func cover_candidates(n: Node3D, foe: Vector3, up: Vector3, rocks: Array)
 		var world_rocks: Array = []
 		for r in rocks:
 			world_rocks.append([pl.to_global(r[0]), r[1]])
-		out = rock_cover(world_rocks, me, foe, up)
+		if not n.get("in_cave") and n.is_inside_tree():   # (a camp's barricades, crates and stores)
+			world_rocks.append_array(GUNPLAY.camp_props((load(PD) as GDScript)._camp_nodes(n.get_tree()), pl, me, COVER_RANGE))
+		out = rock_cover(world_rocks, me, foe, up, 12)
 	for rad in [4.0, 9.0, 15.0]:
 		for i in 6:
 			out.append(me + flat(Vector3.FORWARD, up).rotated(up, TAU * i / 6.0 + rad) * rad)
@@ -514,6 +529,7 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 	var gs := group_state(c if c else n, gid_of(n))
 	if hp < float(st["hp_prev"]) - 0.01:
 		st["hurt_t"] = t
+		GUNPLAY.hurt(st)
 		if gs["ambush"]:
 			gs["alerted"] = true   # (one of them shot: the ambush is sprung)
 	st["hp_prev"] = hp
@@ -631,7 +647,7 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 		if pl and budget_ok(n) and not melee:
 			var rocks: Array = pl.rocks_near(pl.to_local(me), 40.0, "tac")
 			var cands := cover_candidates(n, foe_p, up, rocks)
-			var cv := pick_cover(cands, me, foe_p, up, func(a, b): return blocked(n, a, b, rocks), 30.0, 0.5)
+			var cv := try_cover(rank_cover(cands, me, foe_p, up, 30.0, 0.5), foe_p, up, func(a, b): return blocked(n, a, b, rocks), Time.get_ticks_usec() + COVER_US)
 			if not cv.is_empty():
 				st["mode"] = "retreat"
 				st["goal"] = cv["pos"]
@@ -677,8 +693,21 @@ static func _think(n: Node3D, st: Dictionary, up: Vector3, foes: Array) -> void:
 		st["mode"] = "melee"
 		st["goal"] = slot_point(foe_p, up, idx, group.size(), rad, base)
 		return
+	# one of a group round to its side, while the others hold it there
+	var share := hp / maxf(mx, 1.0)
+	if not given:
+		var fl := GUNPLAY.flank(n, st, gs, group, foe_p, up, share)
+		if fl != Vector3.INF:
+			st["mode"] = "flank"
+			st["goal"] = fl
+			st["cover"] = null
+			gs["cover_fire_until"] = t + 1.0
+			return
 	# ranged: cover to cover, a peek to fire - or the ring
 	var cover = st.get("cover")
+	if cover != null and GUNPLAY.moves_up(st, gs, share, d, group.size()):
+		_to_cover(n, st, foe_p, up, maxf(GUNPLAY.NEAREST, d - 9.0))   # (on to a nearer one)
+		cover = st.get("cover")
 	var flanked := cover != null and not blocked(n, foe_p + up * 1.4, (cover as Vector3) + up * 1.3, n.get("planet").rocks_near(n.get("planet").to_local(me), 40.0, "tac") if n.get("planet") else [])
 	if cover == null or flanked or me.distance_to(cover as Vector3) > COVER_RANGE * 1.5:
 		_to_cover(n, st, foe_p, up, 20.0)
@@ -756,13 +785,27 @@ static func _allies_cover(n: Node3D) -> Array:
 static func _to_cover(n: Node3D, st: Dictionary, foe_p: Vector3, up: Vector3, want: float) -> void:
 	var pl: CosmosPlanet = n.get("planet")
 	var cv := {}
+	var t_now := now()
 	var taken := _allies_cover(n)
 	if n.has_meta("tac_blocked"):
 		var cands: Array = n.get_meta("tac_cands") if n.has_meta("tac_cands") else []
 		cv = pick_cover(cands, n.global_position, foe_p, up, n.get_meta("tac_blocked"), want, 0.0, taken)
 	elif (pl or is_instance_valid(n.get("dungeon"))) and budget_ok(n):
 		var rocks: Array = pl.rocks_near(pl.to_local(n.global_position), 40.0, "tac") if pl and not is_instance_valid(n.get("dungeon")) else []
-		cv = pick_cover(cover_candidates(n, foe_p, up, rocks), n.global_position, foe_p, up, func(a, b): return blocked(n, a, b, rocks), want, 0.0, taken)
+		# (a few ms of it a frame; the rest of the places at its next thought, soon - kept in the planet's own frame: it turns)
+		var left: Array = st.get("cover_left", []) if t_now - float(st.get("cover_left_t", -9.0)) < 1.0 else []
+		if pl and not left.is_empty():
+			left = left.map(func(p): return pl.to_global(p))
+		else:
+			left = rank_cover(cover_candidates(n, foe_p, up, rocks), n.global_position, foe_p, up, want, 0.0, taken)
+		cv = try_cover(left, foe_p, up, func(a, b): return blocked(n, a, b, rocks), Time.get_ticks_usec() + COVER_US if pl else 0)
+		st.erase("cover_left")
+		if cv.is_empty() and not left.is_empty():
+			st["cover_left"] = left.map(func(p): return pl.to_local(p))
+			st["cover_left_t"] = t_now
+			st["think"] = 0.05
+			if st.get("cover") != null:
+				return   # (the one it has meanwhile)
 	elif st.get("cover") != null:
 		return   # (no budget this frame: keeps the one it has)
 	if cv.is_empty():
@@ -771,6 +814,8 @@ static func _to_cover(n: Node3D, st: Dictionary, foe_p: Vector3, up: Vector3, wa
 	if st.get("cover") != cv["pos"] and n.global_position.distance_to(cv["pos"]) > 3.0:
 		var c: Node = n.get("cosmos")
 		group_state(c if c else n, gid_of(n))["cover_fire_until"] = now() + 2.5   # (on the move to it: the others cover it)
+	if st.get("cover") != cv["pos"]:
+		st["peeks"] = 0
 	st["cover"] = cv["pos"]
 	st["peek"] = cv["peek"]
 	st["goal"] = cv["pos"]
@@ -824,7 +869,7 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 	var pl0 = n.get("planet")
 	if pl0 != null and is_instance_valid(pl0):   # (the points kept are world points: carried along as the world moves)
 		rebase(st, POS_KEYS, pl0)
-		rebase(group_state(n.get("cosmos") if n.get("cosmos") else n, gid_of(n)), ["lk"], pl0)
+		rebase(group_state(n.get("cosmos") if n.get("cosmos") else n, gid_of(n)), ["lk", "foe_at"], pl0)
 	st["think"] = float(st["think"]) - delta
 	if float(st["think"]) <= 0.0:
 		_think(n, st, up, foes)
@@ -840,15 +885,28 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 		(load(MEDIC) as GDScript).beam_off(n)
 	var to_foe := flat(tgt.global_position - me, up) if tgt else Vector3.ZERO
 	var dist := to_foe.length()
+	var pinned := 0.0
+	if tgt or mode == "press":
+		var shot := GUNPLAY.shot_near(n, n.get("cosmos"), st)
+		pinned = GUNPLAY.pin(st, shot, delta)
+		if shot and mode == "ring":
+			st["think"] = minf(float(st["think"]), 0.1)   # (shot at in the open: cover looked for at once)
 	match mode:
 		"cover":
 			var cover: Vector3 = st["cover"]
-			st["peek_t"] = float(st.get("peek_t", 1.0)) - delta
+			var pk: Vector3 = st["peek"] if st.get("peek_out", false) else cover
+			var there := flat(pk - me, up).length() < 0.7
+			st["peek_t"] = float(st.get("peek_t", 1.0)) - delta * (1.0 if there else 0.25)   # (its time out - and in - is counted there, not on the way: it was back in before it had fired)
 			if st["peek_t"] <= 0.0:
 				st["peek_out"] = not st.get("peek_out", false)
-				st["peek_t"] = randf_range(1.2, 2.0) if st["peek_out"] else randf_range(1.0, 2.4)
+				if not st["peek_out"]:
+					st["peeks"] = int(st.get("peeks", 0)) + 1
+				st["peek_t"] = randf_range(1.6, 2.8) if st["peek_out"] else randf_range(0.8, 1.8)
 			if now() < float(gs.get("cover_fire_until", 0.0)) and flat(cover - me, up).length() < 0.7:
 				st["peek_out"] = true   # (an ally on the move: out to fire, covering it)
+			if pinned > 0.0:   # (shots striking round it: down, till they stop)
+				st["peek_out"] = false
+				st["peek_t"] = maxf(float(st["peek_t"]), 0.2)
 			goal = st["peek"] if st.get("peek_out", false) else cover
 			out["face"] = to_foe
 			var at := flat(goal - me, up).length() < 0.7
@@ -875,6 +933,10 @@ static func act(n: Node3D, delta: float, foes: Array) -> Dictionary:
 			else:
 				goal = Vector3.INF
 				out["clip"] = _crouch(n)
+				out["keep_down"] = pinned <= 0.0 and GUNPLAY.keeps_down(n, st, gs)   # (planet_step: a burst at the edge it went behind)
+		"flank":   # (wide round to its side, at a run)
+			out["speed"] = 4.6
+			out["clip"] = "gun_run" if _has(n, "gun_run") else "run"
 		"search":   # (alert: walking, rifle up, to where it heard something - then about it, looking round)
 			var at3 := flat(goal - me, up).length() < 1.2
 			out["clip"] = "gun_idle" if at3 else "gun_walk"
@@ -1109,6 +1171,7 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 	st["busy_t"] = float(st.get("busy_t", 0.0)) - delta
 	var busy: bool = float(st["busy_t"]) > 0.0 or (n.get("_anim") != null and str(n.get("_clip")) in ["hit", "gun_hit"] and (n.get("_anim") as AnimationPlayer).is_playing())
 	var tgt: Node3D = st.get("target") if alive(st.get("target")) else null
+	GUNPLAY.settle(st, tgt, tgt != null and now() - float(st.get("seen_t", -99.0)) < THINK * 2.0, move.length() > 0.01, delta)
 	var rgoal: Vector3 = it.get("goal", Vector3.INF)   # (where it's going: the camps' gates route the way there)
 	if mode == "idle":
 		var bm := str(n.get_meta("band_mode", "camp"))
@@ -1178,7 +1241,7 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 			facing = move.normalized() if move.length() > 0.01 else facing
 			if move.length() <= 0.01:
 				clip = "guard"
-	if move.length() < 0.01 and mode in ["retreat", "room"]:
+	if move.length() < 0.01 and mode in ["retreat", "room", "flank"]:
 		clip = _crouch(n)
 	# the gait: the clip by the way it moves against the way it faces, its pace matched (the feet planted)
 	var aiming: bool = (tgt != null and mode in ["cover", "ring", "ambush", "room"] or mode == "press") and not (it["face"] as Vector3).is_zero_approx()
@@ -1223,10 +1286,18 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 		st["busy_t"] = 0.5
 	# shooting
 	var fire_t: float = float(st["fire_t"]) - delta
-	if it["fire"] and tgt and not busy and fire_t <= 0.0:
+	if it["fire"] and tgt and not busy and fire_t <= 0.0 and GUNPLAY.ready(st):
 		fire_t = _shoot(n, tgt, u)
-		st["busy_t"] = 0.25
-		move = Vector3.ZERO   # (planted for the shot)
+		if fire_t == HELD:   # (one of its own in the way: a step aside for a clear line)
+			move = facing.cross(u).normalized() * (1.0 if n.get_instance_id() % 2 == 0 else -1.0)
+			speed = 1.4
+			fire_t = 0.0
+		else:
+			st["busy_t"] = minf(0.25, fire_t * 0.8)
+			move = Vector3.ZERO   # (planted for the shot)
+	elif it.get("keep_down", false) and tgt == null and not busy and fire_t <= 0.0 and not st.has("nade"):
+		fire_t = _shoot(n, null, u, (st["lk"] as Vector3) + u * randf_range(0.5, 1.5)) * 1.25
+		st["busy_t"] = minf(0.25, fire_t * 0.8)
 	st["fire_t"] = fire_t
 	# moving
 	if move.length() > 0.01:
@@ -1336,26 +1407,41 @@ static func _held_nade(n: Node3D) -> Node3D:
 	return ba
 
 
-static func _shoot(n: Node3D, tgt: Node3D, u: Vector3) -> float:
-	if not load("res://scripts/sim/ammo.gd").npc_shoot(n):
-		return 0.4   # (no round: reloading, or dry - ammo.gd)
+## `spot`: no foe seen - rounds put down at a place, to keep whoever's behind it down. HELD: not fired, a friend in the way.
+const HELD := -1.0
+
+static func _shoot(n: Node3D, tgt: Node3D, u: Vector3, spot := Vector3.INF) -> float:
 	var c: Node = n.get("cosmos")
+	var st := st_of(n)
 	var facing: Vector3 = n.get("facing")
 	var muzzle := n.global_position + u * 1.35 + facing * 0.7
-	var aim: Vector3 = tgt.global_position + (tgt.up() if tgt.has_method("up") else u) * 1.1 - muzzle
-	var pd := aim.length()
-	var spread := 0.008 + pd * 0.0004
+	var at: Vector3 = spot if tgt == null else tgt.global_position + (tgt.up() if tgt.has_method("up") else u) * 1.1
+	if GUNPLAY.friend_in_line(n, group_of(n), muzzle, at):
+		return HELD if tgt else 0.6
+	if not load("res://scripts/sim/ammo.gd").npc_shoot(n):
+		st["burst"] = 0
+		return 0.4   # (no round: reloading, or dry - ammo.gd)
+	var pd := muzzle.distance_to(at)
+	var settled := float(st.get("aim", 1.0)) if tgt else 0.3
+	var vel: Vector3 = tgt.get("velocity") if tgt != null and tgt.get("velocity") is Vector3 else Vector3.ZERO
+	var line := (at - muzzle).normalized()
+	var across := (vel - line * vel.dot(line)).length()
+	var aim := GUNPLAY.lead(at, vel, pd, 880.0, settled) - muzzle
+	var spread := GUNPLAY.spread(settled, pd, across) * 0.6   # (each axis)
 	var dir := aim.normalized() + Vector3(randfn(0, spread), randfn(0, spread), randfn(0, spread))
 	var kw: Dictionary = n.call("kit_weapon")
-	var dmg := 7.0 * float(kw.get("damage", 14.0)) / 14.0
-	if tgt == c.get("walker"):
+	var slow := clampf(float(kw.get("interval", 0.22)) / 0.22, 0.6, 3.0)
+	var dmg := 7.0 * float(kw.get("damage", 14.0)) / 14.0 * (1.0 if slow > 1.6 else GUNPLAY.BURST_DMG)
+	if tgt == null:
+		CosmosBolt.fire(c, muzzle, dir, "enemy", dmg)
+	elif tgt == c.get("walker"):
 		CosmosBolt.fire(c, muzzle, dir, "enemy", dmg)
 	else:
 		CosmosBolt.fire(c, muzzle, dir, "enemy", 0.0)
-		if randf() < clampf(0.85 - pd * 0.012, 0.2, 0.8):
+		if randf() < clampf(0.85 - pd * 0.012, 0.2, 0.8) * lerpf(0.45, 1.0, settled):
 			tgt.call("hurt", dmg * 1.4, n.global_position)
 	n.call("_play", "fire", true)
-	return 1.15 * randf_range(0.8, 1.3) * clampf(float(kw.get("interval", 0.22)) / 0.22, 0.6, 3.0)
+	return GUNPLAY.pause(st, slow)
 
 
 # --- The dead of a dungeon or a cave --------------------------------------------------------------------

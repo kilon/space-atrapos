@@ -626,8 +626,8 @@ EcSurface ec_surface(int row, vec3 obj, vec3 nrm, vec2 uv, vec2 uv2, vec4 aux, f
 			vec2 q = ec_plane(obj, nrm) * sc;
 			vec3 inf;
 			vec2 ph = ec_plaster(q, max(obj.y, 0.0), pa.y > 0.0 ? pa.y : 1.0, inf);
-			vec3 clay = mix(ec_linear(vec3(0.48, 0.36, 0.26)), ec_linear(vec3(0.62, 0.52, 0.4)), inf.y) * (0.8 + 0.3 * inf.z);
-			clay = mix(clay, ca * 0.55, inf.x * 0.8);
+			vec3 clay = mix(inf.y < 0.16 ? vec3(0.085, 0.045, 0.04) : vec3(0.29, 0.1, 0.055), vec3(0.45, 0.21, 0.105), inf.y * inf.y) * (0.75 + 0.4 * inf.z);   // (fired clay: a few burnt dark)
+			clay = mix(clay, vec3(0.36, 0.32, 0.25) * (0.8 + 0.3 * inf.z), inf.x * 0.9);   // (lime mortar)
 			col = mix(s.albedo, clay, ph.y);
 			col *= 1.0 - 0.35 * smoothstep(0.3, 0.7, ph.y) * (1.0 - smoothstep(0.7, 1.0, ph.y));
 			rcov = ph.y;

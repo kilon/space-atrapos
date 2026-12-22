@@ -58,6 +58,9 @@ void fragment() {
 		vec3 p = v_obj / 90.0 + vec3(0.0, game_time * 0.02, 0.0);
 		float n = texture(noise_tex, p).r * 0.6 + texture(noise_tex, v_obj / 17.0).r * 0.4;
 		float crust = smoothstep(0.45, 0.62, n);
+		// (from another world its cracks are finer than a pixel: one even ember glow, not a speckle of white-hot points)
+		float far = smoothstep(4000.0, 16000.0, length(VERTEX));
+		crust = mix(crust, 0.62, far);
 		ALBEDO = mix(lava.rgb * 0.4, vec3(0.07, 0.05, 0.04), crust);
 		EMISSION = mix(lava_hot.rgb * 2.6, lava.rgb * 0.5, crust) * (0.7 + 0.5 * big);
 		ROUGHNESS = 0.8;

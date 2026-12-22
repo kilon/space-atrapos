@@ -4,7 +4,7 @@ extends CompositorEffect
 ## The sun's rays through the gaps in the clouds and the trees (the camera's
 ## Compositor: after the transparent things are drawn - the clouds, the air -
 ## so both shape them): the compute shader shaders/world/god_rays.glsl, its
-## three passes (the mask, the rays, added to the frame). Cosmos sets where the
+## four passes (the mask, the rays in two, added to the frame). Cosmos sets where the
 ## sun is on screen and how strong they are each frame (`sun_uv`, `strength`,
 ## `tint`): in the air of a world by day, the sun near or on screen; none in
 ## space, at night, under a storm. Not in the browser's renderer (no compute).
@@ -43,17 +43,31 @@ func _setup() -> void:
 	ss.min_filter = RenderingDevice.SAMPLER_FILTER_NEAREST
 	ss.mag_filter = RenderingDevice.SAMPLER_FILTER_NEAREST
 	_sampler = _rd.sampler_create(ss)
+	var sl := RDSamplerState.new()   # (the rays smoothed up to the frame's size)
+	sl.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	sl.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	set_meta("linear", _rd.sampler_create(sl))
+	_linears[_sampler.get_id()] = get_meta("linear")
+
+
+static var _linears := {}   # (each effect's smoothing sampler, by its other one's id: to free it with the rest)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _rd:
-		for r in [_pipeline, _shader, _sampler]:
+		var lin: RID = _linears.get(_sampler.get_id(), RID())   # (its meta can't be asked for any more: it's going)
+		_linears.erase(_sampler.get_id())
+		for r in [_pipeline, _shader, _sampler, lin]:
 			if r.is_valid():
 				_rd.free_rid(r)
 
 
 func _render_callback(_type: int, render_data: RenderData) -> void:
-	if strength <= 0.002 or not _pipeline.is_valid():
+	if strength <= 0.002:
+		return
+	if not has_meta("linear"):   # (one made before the rays were smoothed, its script reloaded under it: set up anew)
+		_setup()
+	if not _pipeline.is_valid() or not has_meta("linear"):
 		return
 	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
 	if buffers == null:
@@ -81,11 +95,16 @@ func _render_callback(_type: int, render_data: RenderData) -> void:
 		var u_color := _image(1, color)
 		var u_mask := _image(2, mask)
 		var u_rays := _image(3, rays)
-		var set := UniformSetCacheRD.get_cache(_shader, 0, [u_depth, u_color, u_mask, u_rays])
-		for mode in 3:
+		var u_soft := RDUniform.new()
+		u_soft.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		u_soft.binding = 4
+		u_soft.add_id(get_meta("linear"))
+		u_soft.add_id(mask)
+		var set := UniformSetCacheRD.get_cache(_shader, 0, [u_depth, u_color, u_mask, u_rays, u_soft])
+		for mode in 4:
 			var pc := PackedFloat32Array([size.x, size.y, half.x, half.y, sun_uv.x, sun_uv.y, strength, float(mode),
 				tint.r, tint.g, tint.b, reach])
-			var groups := Vector2i(half) if mode < 2 else size
+			var groups := Vector2i(half) if mode < 3 else size
 			var list := _rd.compute_list_begin()
 			_rd.compute_list_bind_compute_pipeline(list, _pipeline)
 			_rd.compute_list_bind_uniform_set(list, set, 0)

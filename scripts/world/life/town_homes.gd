@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 	if sig != _sig:   # (the town built anew - its houses changed: everyone let go, made again as they were)
 		_sig = sig
 		_clear()
-	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) and is_instance_valid(cosmos.get("walker")) else null
 	var me := Vector3.INF
 	if w and is_instance_valid(w) and w.is_inside_tree() and w.get("planet") == town.get("planet"):
 		me = town.to_local(w.global_position)

@@ -222,6 +222,8 @@ static func npc_dry(n: Node) -> bool:
 
 ## What's left on a body: {ammo id: rounds} ({} none) - taken off it.
 static func npc_loot(n: Node) -> Dictionary:
+	register()
+	npc_ensure(n)   # (killed before its first shot: it carried its rounds all the same)
 	if not n.has_meta("ammo_id"):
 		return {}
 	var left := int(n.get_meta("mag", 0)) + int(n.get_meta("ammo", 0))

@@ -919,6 +919,7 @@ func _flora() -> void:
 	var ocu := PackedFloat32Array()
 	ocu.resize((oa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4)
 	oa[Mesh.ARRAY_CUSTOM0] = ocu
+	oa[Mesh.ARRAY_CUSTOM1] = ocu
 	var om := ArrayMesh.new()
 	om.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, oa, [], {}, FloraLods.FMT)
 	var omm := MultiMesh.new()
@@ -986,6 +987,9 @@ func _hulls() -> void:
 	glow.set_instance_shader_parameter("flash", 1.0)
 	var acid := _put(QuadMesh.new(), ArachneLook.acid_material(null), Vector3(0.6, -0.5, -0.1))
 	acid.set_instance_shader_parameter("amount", 1.0)
+	# The dust under a farm's hover vehicles (hover_ride.gd: its particles).
+	var hd: GPUParticles3D = (load("res://scripts/world/life/hover_ride.gd") as GDScript).call("make", {})
+	_put(QuadMesh.new(), hd.draw_pass_1.surface_get_material(0), Vector3(0.6, 0.0, -1.5)).add_child(hd)
 	# A station port's hover loader (its meshes made now - shared - in the hulls' material; its plumes' additive light),
 	# the containers it carries and the port's warehouse (their meshes made now too), the crates carried by hand.
 	var ld: Dictionary = (load("res://scripts/world/station/hangar_loader.gd") as GDScript).call("look_of", "")
@@ -1078,6 +1082,10 @@ func _creature() -> void:
 	var kit := CreatureMesh.Bin.new()
 	kit.add(CreatureMesh.shape("ball:14"), Transform3D.IDENTITY)
 	_put(kit.mesh(), m, Vector3(0.3, -0.3, 0.5), true)
+	var skin := CreatureMesh.Bin.new()   # (and as its body's pieces are: the way its skin faces with them - CUSTOM1)
+	skin.add(CreatureMesh.shape("ball:14"), Transform3D.IDENTITY)
+	skin.set_meta("face", skin.rest.duplicate())
+	_put(skin.mesh(), m, Vector3(0.3, -0.5, 0.5), true)
 	# The dragonfly's own model (CosmosDragonfly): its body and glassy wings (two shaders), the shared mesh made now.
 	var dm := CosmosDragonfly.materials(Color(0.2, 0.45, 0.7), Color(0.6, 0.85, 0.9))
 	var df := _put(CosmosDragonfly.mesh(), null, Vector3(-0.3, -0.3, 0.5), true)

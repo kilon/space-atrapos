@@ -16,6 +16,7 @@ extends RefCounted
 ## solar storm (SolarStorm) reaching the ground on its sunlit side.
 
 const CELLS := 8                # (the shaders' arrays)
+const LIFE := 0.66              # of its period: how long a cell is there - then what it left on the ground fades
 const KINDS := ["clear", "cloudy", "rain", "storm", "snow", "blizzard", "ash", "ash storm",
 	"twister", "cyclone", "cyclone eye", "flare warning", "solar storm", "solar shadow"]
 
@@ -73,7 +74,7 @@ static func of(rec: Dictionary, sh: PlanetShape, has_air: bool) -> PlanetWeather
 	for i in n:
 		var home := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
 		var axis := home.cross(Vector3(rng.randfn(), rng.randfn(), rng.randfn())).normalized()
-		var r_m := rng.randf_range(0.28, 0.42) * w.radius   # (its reach, m: wide enough that under it the clouds you see are its own)
+		var r_m := rng.randf_range(0.33, 0.48) * w.radius   # (its reach, m: wide enough that under it the clouds you see are its own)
 		var speed := rng.randf_range(0.8, 2.2)   # m/s across the ground
 		w.cells.append({"home": home, "axis": axis, "w": speed / w.radius, "r": r_m / w.radius,
 			"period": rng.randf_range(700.0, 1300.0), "offset": rng.randf(), "storm": rng.randf() < 0.45})
@@ -117,10 +118,10 @@ func cell(i: int, t: float) -> Array:
 		return [cy["mid"], float(cy["r"]) * 0.8, sk, smoothstep(0.1, 0.5, sk), smoothstep(0.2, 0.7, sk)]
 	var dir: Vector3 = (c["home"] as Vector3).rotated(c["axis"], fposmod(float(c["w"]) * t, TAU))
 	var p := fposmod(t / float(c["period"]) + float(c["offset"]), 1.0)
-	# (its life: 0 - 0.55 there, strongest mid-way; after it, what it left on the ground fading)
-	var strong := pow(sin(PI * clampf(p / 0.55, 0.0, 1.0)), 2.0) if p < 0.55 else 0.0
-	var wet := smoothstep(0.05, 0.22, p) if p < 0.55 else 1.0 - smoothstep(0.55, 0.85, p)
-	var snow := smoothstep(0.1, 0.4, p) if p < 0.55 else 1.0 - smoothstep(0.6, 0.98, p)
+	# (its life: 0 - LIFE there, strongest through its middle; after it, what it left on the ground fading)
+	var strong := pow(sin(PI * clampf(p / LIFE, 0.0, 1.0)), 1.3) if p < LIFE else 0.0
+	var wet := smoothstep(0.05, 0.22, p) if p < LIFE else 1.0 - smoothstep(LIFE, 0.9, p)
+	var snow := smoothstep(0.1, 0.4, p) if p < LIFE else 1.0 - smoothstep(LIFE + 0.04, 0.99, p)
 	return [dir, float(c["r"]) * (0.6 + 0.4 * strong + 0.2 * wet), strong, wet, snow]
 
 

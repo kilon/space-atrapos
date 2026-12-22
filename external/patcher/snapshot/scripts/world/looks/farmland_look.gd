@@ -30,7 +30,7 @@ const VINE_LO := 0.55          # m: a vine's leaves from this over the ground...
 const VINE_HI := 1.6           # ...to this
 const OLIVE_GAP := 8.0         # m between the olive trees
 ## The kinds of surface (the shader's COLOR.a * KINDS).
-enum { SOIL, GRAIN, LEAF, STONE, WOOD, GRASS, ROWS, STUBBLE, VEIN, GLOW, GRAPEK, EAR, STRAWK, METAL, CLOTH }
+enum { SOIL, GRAIN, LEAF, STONE, WOOD, GRASS, ROWS, STUBBLE, VEIN, GLOW, GRAPEK, EAR, STRAWK, METAL, CLOTH, EARTHK }
 const KINDS := 16.0
 ## Colours: the soil (tinted by the world's), wheat, barley, unripe grain, stubble, vines, olives' leaves, trunks,
 ## the sward, dry stone.
@@ -42,7 +42,7 @@ const STRAW := Color(0.72, 0.62, 0.4)
 const VINE := Color(0.27, 0.4, 0.13)
 const OLIVE_LEAF := Color(0.42, 0.47, 0.32)
 const TRUNK := Color(0.36, 0.31, 0.26)
-const SWARD := Color(0.42, 0.45, 0.24)
+const SWARD := Color(0.38, 0.44, 0.22)
 const DRY_STONE := Color(0.66, 0.62, 0.55)
 const POST := Color(0.45, 0.34, 0.22)
 
@@ -61,6 +61,12 @@ static func tree_material() -> ShaderMaterial:
 	load("res://scripts/world/looks/surface_tex.gd").ensure()
 	m.shader = load("res://shaders/world/leaf_flora.gdshader")
 	return m
+
+
+## The trees of an orchard: a field of the crop "olives" is olives, figs, pomegranates or almonds, by its seed.
+const ORCHARDS := ["olive", "olive", "fig", "olive", "pomegranate", "almond"]
+static func orchard(fd: Dictionary) -> String:
+	return str(ORCHARDS[absi(int(fd.get("seed", 0)) / 7 + int(fd.get("k", 0))) % ORCHARDS.size()])
 
 
 static func _fp() -> GDScript:
@@ -369,19 +375,21 @@ static func field(fd: Dictionary, ctx: Dictionary) -> Dictionary:
 					var wb: Vector3 = line[q + 1] + up_at.call(line[q + 1]) * wy
 					FP.call("_strip", near, [wa, wb], [0.004, 0.004], up_at.call(line[q]), up_at.call(line[q]), Color(0.3, 0.3, 0.3), Color(0.3, 0.3, 0.3), METAL)
 	var trees: Array = []
+	var YARD: GDScript = load("res://scripts/world/looks/farm_yard.gd")
 	if crop == "olives":
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(fd.get("seed", 1))
 		var r := r0 + 5.0
 		while r < r1 - 4.0:
-			var n := maxi(1, floori(((a1 - a0) * r - 8.0) / OLIVE_GAP))
+			var n := maxi(1, floori(((a1 - a0) * rm - 8.0) / OLIVE_GAP))   # (straight rows out from the city, the vehicles' lanes between them: FarmVehicle.lanes_of)
 			for k in n:
-				var a := a0 + (4.0 + OLIVE_GAP * (k + 0.5) + rng.randf_range(-1.0, 1.0)) / r
-				var p: Vector3 = at.call(a, r + rng.randf_range(-1.2, 1.2))
+				var a := a0 + (4.0 + OLIVE_GAP * (k + 0.5) + rng.randf_range(-0.3, 0.3)) / rm
+				var p: Vector3 = at.call(a, r + rng.randf_range(-0.3, 0.3))
 				var u: Vector3 = up_at.call(p)
 				var x := u.cross(Vector3.FORWARD).normalized().rotated(u, rng.randf() * TAU)
 				var s := rng.randf_range(0.8, 1.2)
-				trees.append(Transform3D(Basis(x, u, x.cross(u)).scaled(Vector3(s, s * rng.randf_range(0.9, 1.1), s)), p - u * 0.15))
+				trees.append(Transform3D(Basis(x, u, x.cross(u)).scaled(Vector3(s, s * rng.randf_range(0.9, 1.1), s)), p - u * 0.05))
+				YARD.under_tree(near, Transform3D(Basis(x, u, x.cross(u)), p), orchard(fd), rng, soil)
 			r += OLIVE_GAP
 	var blocks := func(d: Dictionary) -> Array:
 		var out: Array = []
@@ -440,7 +448,7 @@ static func _plants(fd: Dictionary, crop: String, ripe: float, a0: float, a1: fl
 			put.call("stubble", _rows(rng, on, across - 0.7, along, 0.375, 0.9, 0.42, 0.03, 0.9, all, Vector2(0.8, 1.2), false), 18.0, 50.0)
 			put.call("stook", _rows(rng, on, across - 4.0, along, 8.0, 5.0, 7.0, 0.7, 5.0, func(_x, _y): return 0.92, Vector2(0.92, 1.12)), 45.0, 400.0)
 		"fallow":
-			put.call("sward", _rows(rng, on, across - 0.7, along, 0.8, 0.9, 0.7, 0.3, 0.9, func(x, y): return 0.12 + gone.call(x, y), Vector2(0.6, 1.3)), 24.0, 60.0, 2)
+			put.call("sward", _rows(rng, on, across - 0.7, along, 0.8, 0.9, 0.7, 0.3, 0.9, func(x, y): return 0.3 + gone.call(x, y), Vector2(0.6, 1.5)), 24.0, 60.0, 2)
 			put.call("poppy", _rows(rng, on, across - 0.7, along, 1.2, 1.0, 1.1, 0.5, 0.9, func(x, y): return gone.call(x + 40.0, y) * 0.6, Vector2(0.6, 1.0)), 24.0, 60.0, 2)
 		"vines", "olives":
 			if crop == "vines":
@@ -584,8 +592,8 @@ static func _prism(f: Faces, p: Vector3, q: Vector3, u: Vector3, w: Vector3, hw:
 
 ## One olive tree (its foot at the origin, y up), every branch and leaf: the wild olive's near mesh (farm_plants.gd
 ## olives - the groves draw its levels of detail), in tree_material().
-static func olive_tree() -> Array:
-	return (_fp().call("olives")[0] as Dictionary)["near"]
+static func olive_tree(kind := "olive") -> Array:
+	return (_fp().call("groves", kind)[0] as Dictionary)["near"]
 
 
 # --- The buildings (the city's building kit: CosmosTown.Builder) ------------------------------------------------------
@@ -685,6 +693,17 @@ static func _arrays_of(b: CosmosTown.Builder) -> Array:
 	return load("res://scripts/world/life/town_ec.gd").look_arrays(arr, {}, "%s" % b.emp)   # (as ECurve cages - town_ec.gd)
 
 
+## A farm building's yard on level ground, 0.6 m under its terrace's top (farm_yard.gd - Morpheas).
+static func flat_yard(b: Dictionary, seed: int, market_: bool) -> Dictionary:
+	return (load("res://scripts/world/looks/farm_yard.gd") as GDScript).call("yard", func(lx: float, lz: float) -> Transform3D: return Transform3D(Basis.IDENTITY, Vector3(lx, -0.6, lz)),
+		Transform3D.IDENTITY, Vector3(0, -1e7, 0), seed, door_z(b), market_)
+
+
+static func door_z(b: Dictionary) -> float:
+	var ds: Array = b.get("doors", [])
+	return (ds[0][0] as Vector3).z if not ds.is_empty() else 0.0
+
+
 # --- Morpheas ---------------------------------------------------------------------------------------------------------
 
 ## (Morpheas) A piece on level ground: a field of `crop` (a sector 70 m across, 64 m deep), a farmhouse, the market,
@@ -693,11 +712,13 @@ static func build(seed := 0, params := {}) -> Dictionary:
 	var emp := str(params.get("empire", "minoa"))
 	match str(params.get("part", "field")):
 		"farmhouse":
-			return {"building": farmhouse(emp, seed, 0.6)}
+			var h := farmhouse(emp, seed, 0.6)
+			return {"building": h, "yard": flat_yard(h, seed, false)}
 		"market":
-			return {"building": market(emp, seed, 0.6)}
+			var h := market(emp, seed, 0.6)
+			return {"building": h, "yard": flat_yard(h, seed, true)}
 		"olive":
-			return {"far": olive_tree(), "near": [], "trees": []}
+			return {"far": olive_tree(str(params.get("tree", "olive"))), "near": [], "trees": []}
 	var r0 := 40.0
 	var fd := {"a0": -0.55, "a1": 0.55, "r0": r0, "r1": r0 + 64.0, "crop": str(params.get("crop", "wheat")), "ripe": float(params.get("ripe", 0.9)), "seed": seed}
 	var ctx := {"ground": func(x: float, z: float) -> Vector3: return Vector3(x - r0 - 32.0, 0.0, z), "c": Vector3(0, -1e7, 0)}

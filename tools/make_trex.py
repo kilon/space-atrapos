@@ -18,7 +18,7 @@ import cv2
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, distance_transform_edt
 from skimage.measure import marching_cubes
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = '/home/kilon/MEGA/Dimitris/godot/space-atrapos/'
 REF = os.path.join(ROOT, "external/refs/trex/refs/trex_sheet_clean.png")
 OUT = os.path.join(ROOT, "assets/creatures/trex")
 BIN = os.path.expanduser("~/.cache/space-atrapos/trex.bin")
@@ -57,7 +57,10 @@ hide = (cols > 318) & (cols < 832)
 bot[hide] = curve(BELLY)(cols[hide])
 horn = (cols > 84) & (cols < 142)   # (the horns before the eyes stand at the sides: the middle under them)
 top[horn] = np.interp(cols[horn], [84, 142], [161, 134])
+raw = top.copy()
 top = gaussian_filter1d(top, 1.3)
+_b = np.clip((cols - 120) / 40.0, 0, 1)          # (past the brows its plates are forms of their own - scutes() -, the line under them smooth)
+top = top * (1 - _b) + (gaussian_filter1d(raw, 9.0) + 1.5) * _b
 bot = gaussian_filter1d(bot, 2.0)
 s_of = S(cols)
 TOP = lambda s: np.interp(s, s_of, Yp(top))
@@ -127,6 +130,8 @@ def trunk():
     h = np.where(up > 0, t - yc, yc - b)
     v = np.abs(up) / np.maximum(h, .01)
     ww = w * (1 - tap * np.clip(np.where(up > 0, v, 0), 0, 1))
+    tuck = np.where(Y < LIPY(s), .10 * np.clip((1.15 - s) / .35, 0, 1), 0)   # (the lower jaw inside the upper lip)
+    ww = ww * (1 - tuck)
     q = ((AX / np.maximum(ww, .01)) ** e + v ** e) ** (1 / e)
     d = (q - 1) * np.minimum(np.maximum(w, .015), np.maximum((t - b) * .5, .015))
     end = np.where(s < S(19), S(19) - s, np.where(s > 12.19, s - 12.19, -9.0))
@@ -166,14 +171,63 @@ body = trunk()
 # the face's forms: the brows' ridge, the cheek's muscle, the eye's socket and ball, the hollow before it
 P3 = lambda px, py, x: (x, float(Yp(py)), float(S(px)) - Z0)
 s3 = Z + Z0
-for a, b, c, r in [(90, 160, .16, .05), (101, 151, .215, .066), (119, 152, .27, .052), (138, 147, .325, .055), (158, 142, .37, .062), (180, 140, .40, .058), (202, 143, .42, .05)]:
-    body = smin(body, ell(P3(a, b, c), (r * 1.3, r * .8, r * 2.3)), .10)
+
+
+def bump(F, c, r, k):   # a small ellipsoid melted into `F`, worked only round it
+    m = [slice(np.searchsorted(ax, q - e * 2.2 - k), np.searchsorted(ax, q + e * 2.2 + k) + 1) for ax, q, e in zip((xs, ys, zs), c, r)]
+    m = tuple(m)
+    q = np.sqrt(((X[m] - c[0]) / r[0]) ** 2 + ((Y[m] - c[1]) / r[1]) ** 2 + ((Z[m] - c[2]) / r[2]) ** 2)
+    F[m] = smin(F[m], ((q - 1) * min(r)).astype(np.float32), k)
+
+
+def along(pts, step):   # points `step` apart along a line
+    p = np.array(pts, float)
+    a = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p[:, :3], axis=0), axis=1))])
+    at_ = np.arange(0, a[-1], step)
+    return np.stack([np.interp(at_, a, p[:, q]) for q in range(p.shape[1])], 1)
+
+
 body = smin(body, ell(P3(205, 235, .46), (.17, .28, .28)), .14)
-body = -smin(-body, ell(P3(153, 167, .57), (.10, .125, .155)), .05)
-body = -smin(-body, ell(P3(100, 195, .52), (.10, .17, .24)), .08)
+body = -smin(-body, ell(P3(153, 168, .53), (.155, .125, .15)), .05)      # the eye's socket, deep under its brow
+body = -smin(-body, ell(P3(100, 197, .50), (.135, .15, .24)), .07)       # the hollow before it
+body = -smin(-body, ell(P3(122, 175, .50), (.165, .085, .20)), .06)      # (open ahead: it looks forward)
 body = -smin(-body, ell(P3(195, 163, .67), (.09, .15, .13)), .06)
-body = smin(body, ell(P3(152, 165, .415), (.075, .062, .066)), .012)
+body = smin(body, ell(P3(152, 165, .33), (.085, .064, .068)), .012)
+# the brow: a low rope of knobs from the snout up over the eye, and the arch behind it
+BROW = [P3(67, 180, .15) + (.030,), P3(97, 163, .22) + (.040,), P3(120, 152, .285) + (.048,), P3(137, 143, .335) + (.056,), P3(155, 136, .375) + (.058,), P3(167, 134, .395) + (.048,)]
+ARCH = [P3(176, 139, .40) + (.040,), P3(195, 134, .41) + (.044,), P3(212, 141, .425) + (.044,), P3(225, 154, .44) + (.036,)]
+for q in np.concatenate([along(BROW, .078), along(ARCH, .07)]):
+    bump(body, q[:3], (q[3] * 1.2, q[3] * 1.05, q[3] * .8), .010)
+for px_, x_ in ((60, 0), (72, .045), (72, -.045), (84, 0), (95, .05), (95, -.05), (106, 0)):   # (the lumps down its nose)
+    bump(body, P3(px_, float(np.interp(px_, cols, top)) + 1, x_), (.042, .026, .045), .02)
 body = -smin(-body, ell(P3(37, 207, .27), (.05, .03, .055)), .015)
+
+
+def crown(s, x):   # how high its back is at `s`, `x` off the middle
+    tp_, bt, w_, e_ = float(TOP(s)), float(BOT(s)), float(W(s)), float(EXP(s))
+    yc = bt + (tp_ - bt) * float(MID(s))
+    v = 1.0
+    for _ in range(12):
+        v = max(1 - (min(abs(x) / (w_ * (1 - float(TAP(s)) * v)), .98)) ** e_, 0) ** (1 / e_)
+    return yc + (tp_ - yc) * v
+
+
+# its plates: a row down the middle and two at each side, from the crown to the tail
+s = .98
+k_ = 0
+while s < 10.6:
+    g = float(np.interp(s, [.98, 1.5, 2.6, 4.5, 7.0, 10.6], [.75, 1.0, 1.05, 1.1, .85, .35]))
+    for row, (x_, hh, wd) in enumerate(((0, .027, .070), (.155, .023, .070), (.31, .016, .066))):
+        x = x_ * g * (1 if s > 1.6 else .8)
+        sz = s + (.075 * g if row % 2 else 0)
+        if x > float(W(sz)) * .50:
+            continue
+        v_ = 1 + .16 * np.sin(k_ * 2.4 + row * 1.7)
+        c = (x, crown(sz, x) - .004 - .02 * row / 2, sz - Z0)
+        for m_ in ((1,) if row == 0 else (1, -1)):
+            bump(body, (c[0] * m_, c[1], c[2]), (wd * g * v_, hh * g ** .5 * v_ + .006, .080 * g), .030)
+    s += .150 * g
+    k_ += 1
 legd = leg()
 foot = np.minimum.reduce([chain(t, .05) for t in TOES])
 foot = np.maximum(smin(foot, chain(DEW), .05), -Y - .001)
@@ -188,30 +242,30 @@ flesh = smin(smin(body, legd, .16), armd, .10)
 # the mouth, cut into it: the gap between the lips, and the room behind them
 lip = LIPY(zs + Z0)[None, None, :]
 s1 = (zs + Z0)[None, None, :]
-gap = np.interp(zs + Z0, [0, .1, .7, .95, 1.2, MOUTH_END], [.05, .062, .058, .036, .026, .022])[None, None, :]
+gap = np.interp(zs + Z0, [0, .1, .7, .95, 1.2, MOUTH_END], [.022, .026, .026, .022, .020, .018])[None, None, :]
 slot = np.maximum(np.abs(Y - lip + gap * .5) - gap * .5, s1 - MOUTH_END)
 wi = W(zs + Z0)[None, None, :]
 hr = np.clip((1.62 - s1) / .5, 0, 1) ** .5 * np.clip((s1 - .10) / .15, 0, 1) ** .5
 room = (np.sqrt((AX / np.maximum(wi - .115, .02)) ** 2 + ((Y - lip) / np.maximum(.125 * hr, .004)) ** 2) - 1) * .1
 room = np.where((s1 < .10) | (s1 > 1.62), 1.0, room)
-tongue = np.maximum(np.sqrt((AX / (wi * .52)) ** 2 + ((Y - lip + .10) / .055) ** 2) - 1, np.maximum(.38 - s1, s1 - 1.5)) * .055
+tongue = np.maximum(np.sqrt((AX / (wi * .52)) ** 2 + ((Y - lip + .065) / .075) ** 2) - 1, np.maximum(.17 - s1, s1 - 1.5)) * .055
 mouth = np.maximum(np.minimum(slot, room), -tongue)
 whole = np.maximum(flesh, -mouth)
 # the teeth: cones of their own along both lips, uneven, rooted in the gums: [s, upper?, length, radius]
 rng = np.random.default_rng(7)
-TEETH = [(.085, True, .07, .02, .035), (.095, True, .08, .021, .10), (.12, False, .05, .016, .06)]   # (the front ones: how far aside too)
-s = .125
-while s < 1.0:
-    L = rng.uniform(.075, .125) * np.interp(s, [0, .5, 1.0], [.8, 1.1, .6])
-    TEETH.append((s, True, L, .021 + L * .06))
+TEETH = [(.062, True, .055, .014, .035), (.072, True, .065, .015, .095), (.13, False, .05, .014, .06)]   # (the front ones: how far aside too)
+s = .115
+while s < .82:
+    L = rng.uniform(.055, .105) * np.interp(s, [0, .45, .7, 1.0], [.85, 1.1, .8, .4])
+    TEETH.append((s, True, L, .0125 + L * .05))
     if s > .16:
-        TEETH.append((s + .045, False, L * .6, .017))
-    s += rng.uniform(.075, .11)
+        TEETH.append((s + .03, False, L * .7, .013))
+    s += rng.uniform(.048, .072)
 
 
 def cone(s, up, L, r, x=None):   # (points, normals, triangles: three rings and a tip, leaning back)
-    y = float(LIPY(s)) + (.02 if up else -.085)
-    x = max(float(W(s)) - (.075 if up else .09), .03) if x is None else x
+    y = float(LIPY(s)) + (.012 if up else -.075)
+    x = max(float(W(s)) * (.94 if up else .82) - (.02 if up else .03), .03) if x is None else x
     lean = np.array([-.10 * x, 0, .22])
     P, N = [], []
     for t_, k in ((-.4, 1.0), (.25, .95), (.65, .62)):
@@ -408,6 +462,10 @@ tm = mask[0:710, 1880:2080]
 tp = filled(img[0:710, 1880:2080], tm)
 tp = np.transpose(tp, (1, 0, 2))      # (u: back along it, v: across)
 atlas[1250:1650, 0:1420] = big(tp, 1420, 400)
+_nm = np.zeros(img.shape[:2], np.uint8)   # (its nostrils are the side view's: the front view's painted over)
+for nx in (1647, 1676):
+    cv2.ellipse(_nm, (nx, 190), (7, 12), 0, 0, 360, 1, -1)
+img = np.where(cv2.GaussianBlur(_nm.astype(np.float32), (0, 0), 1.5)[..., None] > .05, cv2.inpaint((img * 255).astype(np.uint8), cv2.dilate(_nm, np.ones((3, 3), np.uint8)), 5, cv2.INPAINT_TELEA).astype(np.float32) / 255, img)
 fr = filled(img[70:710, 1480:1841], mask[70:710, 1480:1841])
 # (the front view's heights set to the side's: the crown, the eye, the nostril, the lips, the chin, the belly, the ground)
 SY = [90, 98, 165, 207, 245, 277, 455, 600, 710]
@@ -426,7 +484,7 @@ for y0, y1, x0, x1, k in ((0, 1240, 0, 3000, 2.0), (1250, 1650, 0, 1420, 2.0), (
     hgt[y0:y1, x0:x1] = np.tanh(h * .7)
     # (its own shade taken off a little: the game lights it)
     sh = gaussian_filter(l, 30 * k)
-    atlas[y0:y1, x0:x1] *= (np.clip(sh.mean() / (sh + .02), .75, 1.35) ** .35)[..., None]
+    atlas[y0:y1, x0:x1] *= (np.clip(sh.mean() / (sh + .02), .75, 1.35) ** .12)[..., None]
 # RG: the slope along u and v; B the height; A how wet
 gy, gx = np.gradient(hgt)
 rel = np.stack([np.clip(.5 + gx * 1.1, 0, 1), np.clip(.5 + gy * 1.1, 0, 1), .5 + .5 * hgt], 2)

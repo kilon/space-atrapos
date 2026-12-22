@@ -7,6 +7,7 @@ extends RefCounted
 ## at their defaults (the game sets none) the sky is as it always was (the shader's own).
 
 const SKY := preload("res://shaders/world/sky.gdshader")
+const GREAT := "res://assets/textures/nebulae.png"   # the great nebulae's maps (tools/make_nebula_maps.py)
 const NEB_SHADE := 0.3          # (the nebulae's first colour: the owner's, this much darker)
 const NEB2_TURN := 0.5          # (the second: round the colour wheel from it - and up to 0.2 more by the seed)
 const NEB2_SV := Vector2(0.6, 0.6)   # (its saturation and value)
@@ -93,6 +94,7 @@ static func material(key: String, tint: Color, noise_tex: Texture3D, params := {
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = SKY
 	sky_mat.set_shader_parameter("noise_tex", noise_tex)
+	sky_mat.set_shader_parameter("great_tex", load(GREAT))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key + ":sky")
 	sky_mat.set_shader_parameter("seed", float(rng.randi() % 997 + int(val(m, "neb_seed"))))

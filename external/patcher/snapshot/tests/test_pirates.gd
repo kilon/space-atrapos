@@ -255,6 +255,33 @@ func _dump_min(w: float) -> void:
 	print("closest building-to-hull gap: %.1f m" % w)
 
 
+## The yard's stores, machines and barricades: some in every camp, none in a gate's way in (12 m deep, 3.5 m to a side), none
+## through another or past the wall; the same camp laid out twice is the same.
+func test_yard_keeps_the_gates_open() -> void:
+	var pe: GDScript = load(PE)
+	var fewest := 999
+	for seed in 12:
+		for halves in [[10.0], [14.0, 12.0], [22.0]]:
+			var lay: Dictionary = pe.layout(seed * 11 + 3, 4 + seed % 6, halves, 6.0, 2.5)
+			var cen := Vector2(lay["centre"].x, lay["centre"].z)
+			var yard: Array = (lay["props"] as Array).filter(func(o: Dictionary) -> bool: return str(o["kind"]) in ["barrier", "generator", "cable", "crate", "loot", "barrels"])
+			fewest = mini(fewest, yard.size())
+			for o: Dictionary in yard:
+				var p := Vector2(o["pos"].x, o["pos"].z)
+				check(p.distance_to(cen) < float(lay["ring"]) - 2.0, "seed %d: %s inside the wall" % [seed, o["kind"]])
+				if not str(o["kind"]) in ["barrier", "generator", "cable"]:
+					continue
+				for g: Vector3 in lay["gates"]:
+					var n := (cen - Vector2(g.x, g.z)).normalized()
+					var q := p - Vector2(g.x, g.z)
+					check(not (q.dot(n) > 0.0 and q.dot(n) < 12.0 and absf(q.dot(Vector2(-n.y, n.x))) < 3.5), "seed %d: %s out of a gate's way" % [seed, o["kind"]])
+				for o2: Dictionary in lay["props"]:
+					if o2 != o and not o2.has("rect"):
+						check(p.distance_to(Vector2(o2["pos"].x, o2["pos"].z)) > float(o["r"]) * 0.9, "seed %d: %s clear of the %s" % [seed, o["kind"], o2["kind"]])
+			check_eq(var_to_str(lay["props"]), var_to_str(pe.layout(seed * 11 + 3, 4 + seed % 6, halves, 6.0, 2.5)["props"]), "laid out the same again")
+	check(fewest >= 12, "every camp's yard has its stores (the fewest: %d)" % fewest)
+
+
 func test_old_saves_load() -> void:
 	_fresh()
 	var pe: GDScript = load(PE)

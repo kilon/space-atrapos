@@ -43,6 +43,8 @@ uniform int field_n = 0;
 uniform vec4 fields[128];
 // A great cavern's mouth in a cliff (the Labyrinth's - PlanetShape.lab_cave): its dome's shape, a little inside its
 // walls - the ground's face in it not drawn (w 1), or drawn dark from afar, past where its walls are drawn (w 2).
+uniform int camp_yard_n = 0;               // the pirate camps' yards (PirateDirector._yards): each middle, planet-local, and its palisade's ring (m)
+uniform vec4 camp_yard[8];
 uniform vec4 portal_c = vec4(0.0);       // xyz its dome's middle (planet-local), w the mode (0 none)
 uniform vec4 portal_u = vec4(0.0, 1.0, 0.0, 0.0);   // xyz its up, w its floor (m over its middle: below 0)
 uniform vec2 portal_r = vec2(1.0);       // its half-width, its half-height (m)
@@ -380,6 +382,31 @@ void fragment() {
 		gw[5] = max(gw[5], 0.7);
 		gw[4] = smoothstep(0.55, 0.7, n2);
 	}
+	float yard = 0.0;
+	for (int i = 0; i < camp_yard_n; i++) {   // (a pirate camp's yard: earth trodden bare, dust where it's walked most, oil and scorch in patches; ragged past the wall)
+		float yd = distance(v_local, camp_yard[i].xyz) - camp_yard[i].w;
+		if (yd < 7.0) {
+			float y1 = nz(v_local / 9.0);
+			float y2 = nz(v_local / 2.3 + vec3(1.7));
+			float yk = 1.0 - smoothstep(-3.0, 4.0, yd + (n2 - 0.5) * 9.0 + (y2 - 0.5) * 3.0);
+			float worn = smoothstep(0.38, 0.62, y1 * 0.6 + n2 * 0.4);
+			vec3 earth = mix(land_low.rgb, vec3(0.40, 0.29, 0.20), 0.72);
+			earth = mix(earth * 0.72, mix(earth, vec3(0.56, 0.45, 0.33), 0.55), worn);
+			float oil = smoothstep(0.66, 0.74, nz(v_local / 4.7 + vec3(5.1)) * 0.75 + y2 * 0.25);
+			earth *= mix(1.0, 0.42, oil * 0.8);
+			float tuft = smoothstep(0.62, 0.7, y2 * 0.5 + n2 * 0.5) * smoothstep(-26.0, -4.0, yd);   // (a little green left along the wall)
+			yk *= 1.0 - tuft * 0.7;
+			yk *= 1.0 - smoothstep(0.1, 0.3, slope);
+			col = mix(col, earth, yk);
+			yard = max(yard, yk);
+			for (int g = 0; g < 8; g++) {
+				gw[g] *= 1.0 - yk;
+			}
+			gw[0] += yk * 0.9;
+			gw[4] += yk * smoothstep(0.6, 0.78, y1 * 0.5 + y2 * 0.5) * 1.15;   // (gravel in drifts)
+		}
+		// (one yard at most reaches here: they stand kilometres apart)
+	}
 	col *= 0.82 + 0.36 * mix(n1, n2, near);
 	// Under the sea: its floor, darker with depth.
 	if (sea == 1 && v_h < 0.0) {
@@ -418,18 +445,19 @@ void fragment() {
 		rough = mix(rough, 0.03, pud);
 		v_gloss = max(wet * 0.15, pud);
 	}
-	if (v_wet > 0.01) {
+	float bank = v_wet * (1.0 - yard);   // (a river's old bed under a camp's yard: trodden over)
+	if (bank > 0.01) {
 		// A lake's or a river's ground: under its water a bed of pebbles and silt, dark and
 		// glossy; up its banks damp earth, drying off a few metres from the water.
-		float bed = smoothstep(0.8, 1.0, v_wet);
+		float bed = smoothstep(0.8, 1.0, bank);
 		float pb = nz(v_local / 0.42);
 		vec3 stones = mix(vec3(0.36, 0.34, 0.3), vec3(0.6, 0.56, 0.5), pb) * (0.75 + 0.4 * nz(v_local / 0.13 + 2.1));
 		vec3 silt = mix(col, vec3(0.3, 0.27, 0.22), 0.6);
 		vec3 bedc = mix(silt, stones, smoothstep(0.45, 0.6, pb + (n2 - 0.5) * 0.3) * near2);
-		col = mix(col, col * vec3(0.55, 0.5, 0.45), v_wet * (1.0 - bed));
+		col = mix(col, col * vec3(0.55, 0.5, 0.45), bank * (1.0 - bed));
 		col = mix(col, bedc * 0.7, bed);
-		rough = mix(rough, 0.45, v_wet);
-		v_gloss = max(v_gloss, v_wet * (1.0 - bed) * 0.3);
+		rough = mix(rough, 0.45, bank);
+		v_gloss = max(v_gloss, bank * (1.0 - bed) * 0.3);
 		snowl *= 1.0 - bed;
 	}
 	if (snowl > 0.01) {

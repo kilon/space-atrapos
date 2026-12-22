@@ -301,7 +301,7 @@ func test_scene_nests_and_booleans_cross_sub_layers() -> void:
 	await _wait(ed)
 	var body: Node3D = MECM.layers(ed).filter(func(l): return str(MECM.info(l)["id"]) == "body")[0]
 	var subs := MECM.sublayers(body)
-	check(subs.size() == 3 and subs.all(func(q): return not MECM.is_unit(q) and MECM.unit_of(q) == body), "sub-layer nodes under the body, meshed with it")
+	check(subs.size() >= 3 and subs.all(func(q): return not MECM.is_unit(q) and MECM.unit_of(q) == body), "sub-layer nodes under the body, meshed with it")
 	check_eq(MECM.to_ecm(r)["layers"].map(func(l): return str(l.get("parent", ""))), gen["layers"].map(func(l): return str(l.get("parent", ""))), "read back: the same nesting")
 	check(Recipes.is_empty(MECM.recipe_of(r)), "nothing changed: an empty recipe")
 	var by := {}

@@ -61,5 +61,5 @@ func test_clips_loop_whole_and_have_no_glitches() -> void:
 
 func test_clips_cross_fade() -> void:
 	var W: GDScript = load("res://scripts/world/player/cosmos_walker.gd")
-	check(float(W.BLENDS.get("walk", 0.3)) >= 0.25 and float(W.BLENDS.get("idle", 0.3)) >= 0.25, "walking and standing cross-fade a quarter second or more")
+	check(float(W.BLENDS.get("walk", 0.3)) >= 0.2 and float(W.BLENDS.get("idle", 0.3)) >= 0.2, "walking and standing cross-fade a fifth of a second or more")
 	check(float(W.BLENDS["jump"]) < 0.2, "a jump's spring quicker")

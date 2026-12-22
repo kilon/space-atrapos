@@ -96,6 +96,29 @@ func test_life_only_under_the_sea() -> void:
 	check_eq(m, 0, "on a mountain top, no sea life")
 
 
+func test_reefs_and_the_deeps_own() -> void:
+	var rec := _amnissos_rec()
+	var shape := PlanetShape.of(rec)
+	var dz := CosmosUnderwater.design_of(shape, int(rec.get("seed", 1)))
+	var at := {}
+	for i in (dz["plants"] as Array).size():
+		at[str(dz["plants"][i]["kind"])] = i
+	for k in ["reef", "coral_table", "anemone", "starfish", "weed", "tube_worms", "lantern", "vent"]:
+		check(at.has(k), "the sea has its %s" % k)
+	for k in ["turtle", "shark"]:
+		check((dz[k]["arrays"][Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 100, "a %s" % k)
+	var tris := 0   # (what a diver has round them: within reason)
+	var shallow := _area(shape, dz, _spot(shape, 4.0, 9.0))
+	var deep := _area(shape, dz, _spot(shape, 24.0, 40.0))
+	for k: String in at:
+		var a: Array = dz["plants"][at[k]]["arrays"]
+		tris += (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 * ((shallow["bufs"][at[k]] as PackedFloat32Array).size() / 12)
+	check(tris < 2500000, "the sea floor's triangles (%d)" % tris)
+	check((deep["bufs"][at["lantern"]] as PackedFloat32Array).size() > 0, "lantern pens in the deep")
+	for p: Vector3 in _positions(shallow["bufs"][at["lantern"]], 12) + _positions(shallow["bufs"][at["vent"]], 12):
+		check(-shape.height(p.normalized()) >= 12.9, "the deep's own only in the deep")
+
+
 func test_cells_are_deterministic() -> void:
 	var rec := _amnissos_rec()
 	var shape := PlanetShape.of(rec)
@@ -166,7 +189,7 @@ func test_streamed_round_the_camera_and_on_only_under_water() -> void:
 		total += int(uw.counts[k])
 	check(total > 200, "plants, corals and rocks round it (%d)" % total)
 	check(uw.counts.get("kelp", 0) + uw.counts.get("seagrass", 0) > 0, "kelp or sea grass")
-	check(uw._swimmers.size() >= 7, "fish schools, rays, an eel, jellyfish (%d groups)" % uw._swimmers.size())
+	check(uw._swimmers.size() >= 17, "fish schools, rays, an eel, jellyfish, turtles, a shark (%d groups)" % uw._swimmers.size())
 	# The animals keep to the water.
 	var local := pl.to_local(c.cam.global_position)
 	for i in 300:

@@ -312,7 +312,7 @@ func _doors_step(delta: float) -> void:
 	if doors.is_empty():
 		return
 	var near: Array = []
-	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) and is_instance_valid(cosmos.get("walker")) else null
 	if w != null and is_instance_valid(w):
 		near.append(town.to_local(w.global_position))
 	var moved := false
@@ -443,7 +443,7 @@ func _lights_fade(delta: float) -> void:
 
 ## You near: its people at their posts (one a tick - each made in a frame of its own); far: gone.
 func _people_step() -> void:
-	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) and is_instance_valid(cosmos.get("walker")) else null
 	var mine: Dictionary = st.get("people", {})
 	for k in mine.keys():
 		if not is_instance_valid(mine[k]) or (mine[k] as Node).is_queued_for_deletion():
@@ -639,7 +639,7 @@ func ship_on_field() -> bool:
 ## hold - what you buy carried out to it, what you sell carried back); else they go.
 func _loaders_step() -> void:
 	var ld := get_node_or_null("Loader") as Node3D
-	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) and is_instance_valid(cosmos.get("walker")) else null
 	var ship: Node3D = cosmos.get("ship") if cosmos and is_instance_valid(cosmos) else null
 	var near := ship != null and is_instance_valid(ship) and (w == null or not is_instance_valid(w) or town.to_local(w.global_position).distance_to(MIDDLE) < FAR)
 	var on := near and ship_on_field()

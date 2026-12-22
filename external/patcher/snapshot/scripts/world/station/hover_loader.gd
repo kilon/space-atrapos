@@ -1096,7 +1096,7 @@ func _fwd() -> Vector3:
 func _blocked(dir: Vector3) -> bool:
 	var hangar := get_parent() as Node3D
 	var reach := 3.4 + _speed * _speed / (2.0 * BRAKE)
-	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos) and is_instance_valid(cosmos.get("walker")) else null
 	if w != null and is_instance_valid(w):
 		var l := hangar.to_local(w.global_position)
 		var to := Vector3(l.x - position.x, 0, l.z - position.z)

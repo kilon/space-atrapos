@@ -74,15 +74,25 @@ static func _strip(f, pts: Array, ws: Array, side: Vector3, n: Vector3, c0: Colo
 			f.tri(p - a, q + b, q - b, Vector2(0, t0), Vector2(1, t1), Vector2(0, t1), ca, cb, cb, kind, n)
 
 
+const LOBED := [Vector2(0, 0), Vector2(-0.42, 0.08), Vector2(-0.5, 0.42), Vector2(-0.24, 0.6), Vector2(0, 1), Vector2(0.24, 0.6), Vector2(0.5, 0.42), Vector2(0.42, 0.08)]
+const OVAL := [Vector2(0, 0), Vector2(-0.4, 0.3), Vector2(-0.42, 0.65), Vector2(0, 1), Vector2(0.42, 0.65), Vector2(0.4, 0.3)]
+const LOBED_FINE := [Vector2(0, 0.08), Vector2(-0.24, -0.04), Vector2(-0.47, 0.12), Vector2(-0.36, 0.3), Vector2(-0.55, 0.5), Vector2(-0.29, 0.57), Vector2(-0.24, 0.8), Vector2(0, 1.02),
+	Vector2(0.24, 0.8), Vector2(0.29, 0.57), Vector2(0.55, 0.5), Vector2(0.36, 0.3), Vector2(0.47, 0.12), Vector2(0.24, -0.04)]
+const OVAL_FINE := [Vector2(0, 0), Vector2(-0.26, 0.12), Vector2(-0.43, 0.34), Vector2(-0.5, 0.6), Vector2(-0.42, 0.83), Vector2(-0.2, 0.97), Vector2(0, 0.99), Vector2(0.2, 0.97), Vector2(0.42, 0.83),
+	Vector2(0.5, 0.6), Vector2(0.43, 0.34), Vector2(0.26, 0.12)]
+
+
+## (`fine`: its outline in more points; `ruffle`: its edge up and down, x its width.)
 ## A leaf from its stem `p` along `d`, `l` long, `w` wide, facing `n`, cupped by `cup`: `lobes` its outline (a vine's
 ## five points, else an oval); veined in the shader (UV: across 0..1, along 0..1).
-static func _leaf(f, p: Vector3, d: Vector3, n: Vector3, l: float, w: float, cup: float, col: Color, lobed: bool, ln: Vector3) -> void:
+static func _leaf(f, p: Vector3, d: Vector3, n: Vector3, l: float, w: float, cup: float, col: Color, lobed: bool, ln: Vector3, fine := 0, ruffle := 0.0) -> void:
 	var b := d.cross(n).normalized()
-	var out: Array = [Vector2(0, 0), Vector2(-0.42, 0.08), Vector2(-0.5, 0.42), Vector2(-0.24, 0.6), Vector2(0, 1), Vector2(0.24, 0.6), Vector2(0.5, 0.42), Vector2(0.42, 0.08)] if lobed \
-		else [Vector2(0, 0), Vector2(-0.4, 0.3), Vector2(-0.42, 0.65), Vector2(0, 1), Vector2(0.42, 0.65), Vector2(0.4, 0.3)]
+	var out: Array = LOBED if lobed else OVAL
+	if fine > 0:
+		out = LOBED_FINE if lobed else OVAL_FINE
 	var P: Array = []
 	for o: Vector2 in out:
-		P.append(p + b * o.x * w + d * o.y * l + n * (cup * (absf(o.x) * w * 1.2 - o.y * o.y * l * 0.4)))
+		P.append(p + b * o.x * w + d * o.y * l + n * (cup * (absf(o.x) * w * 1.2 - o.y * o.y * l * 0.4) + (ruffle * w * (1.0 if P.size() % 2 else -1.0) if P.size() > 0 else 0.0)))
 	var m := p + d * l * 0.45 - n * cup * l * 0.05
 	var dark := col * 0.72
 	for i in out.size():
@@ -191,7 +201,7 @@ static func _cabbage(f, rng: RandomNumberGenerator, mid: bool) -> void:
 			var lift: float = [1.5, 0.8, 0.28][r]
 			var d := (o + Vector3.UP * lift).normalized()
 			var nn := (Vector3.UP - o * lift * 0.9).normalized()
-			_leaf(f, o * [0.07, 0.07, 0.05][r] + Vector3(0, 0.04, 0), d, nn, [0.2, 0.27, 0.33][r] * rng.randf_range(0.9, 1.1), [0.2, 0.26, 0.29][r], 0.35, CABBAGE.lerp(Color(0.5, 0.66, 0.4), 0.55 - r * 0.25) * rng.randf_range(0.88, 1.1), false, (Vector3.UP + o * 0.45).normalized())
+			_leaf(f, o * [0.07, 0.07, 0.05][r] + Vector3(0, 0.04, 0), d, nn, [0.2, 0.27, 0.33][r] * rng.randf_range(0.9, 1.1), [0.2, 0.26, 0.29][r], 0.35, CABBAGE.lerp(Color(0.5, 0.66, 0.4), 0.55 - r * 0.25) * rng.randf_range(0.88, 1.1), false, (Vector3.UP + o * 0.45).normalized(), 1, 0.05)
 
 
 ## Leeks: a fan of long folded leaves over white shanks, three a tuft.
@@ -261,7 +271,7 @@ static func _vine(f, rng: RandomNumberGenerator, mid: bool) -> void:
 		_stem(f, [Vector3(0, -0.05, 0), Vector3(0.05, 0.22, 0.03), Vector3(-0.03, 0.5, 0.0), Vector3(0.02, 0.78, 0.04)], [0.055, 0.042, 0.036, 0.04], 6, bark, FL.WOOD)
 		for s: float in [-1.0, 1.0]:
 			_stem(f, [Vector3(0.02, 0.76, 0.04), Vector3(0.0, 0.84, 0.2 * s), Vector3(0.0, 0.84, 0.55 * s)], [0.028, 0.018, 0.01], 4, bark, FL.WOOD)
-	for k in (26 if mid else 84):
+	for k in (26 if mid else 74):
 		var t := rng.randf()
 		var y := 0.72 + 1.0 * pow(t, 0.9)
 		var sx := (1.0 if k % 2 else -1.0)
@@ -273,7 +283,7 @@ static func _vine(f, rng: RandomNumberGenerator, mid: bool) -> void:
 		var col: Color = FL.VINE.lerp(Color(0.42, 0.52, 0.14), rng.randf() * rng.randf()) * lerpf(0.65, 1.15, t)
 		if rng.randf() < 0.05:
 			col = Color(0.55, 0.33, 0.09)   # (one turning already)
-		_leaf(f, c - d * s * 0.4, d, o, s, s * 1.05, 0.22, col, true, (o + Vector3.UP * 0.7).normalized())
+		_leaf(f, c - d * s * 0.4, d, o, s, s * 1.05, 0.22, col, true, (o + Vector3.UP * 0.7).normalized(), 0 if mid else 1)
 	if not mid:
 		for k in 6:   # (tendrils and young shoots over the top wire)
 			var z := rng.randf_range(-0.5, 0.5)
@@ -289,7 +299,7 @@ static func _vine(f, rng: RandomNumberGenerator, mid: bool) -> void:
 			for i in n:
 				var a := TAU * i / n + j * 0.7
 				var r: float = [0.03, 0.036, 0.03, 0.02, 0.0][j]
-				_ball(f, c + Vector3(cos(a) * r, 0.05 - j * 0.03, sin(a) * r), Vector3.ONE * 0.019, 5, 3, GRAPE.lerp(Color(0.36, 0.1, 0.3), rng.randf()), FL.GRAPEK)
+				_ball(f, c + Vector3(cos(a) * r, 0.05 - j * 0.03, sin(a) * r), Vector3.ONE * 0.019, 4, 3, GRAPE.lerp(Color(0.36, 0.1, 0.3), rng.randf()), FL.GRAPEK)
 
 
 static func _stubble(f, rng: RandomNumberGenerator, mid: bool) -> void:
@@ -351,10 +361,16 @@ static func _wild(f, rng: RandomNumberGenerator, col: Color, mid: bool) -> void:
 		var top := d * rng.randf_range(0.04, 0.16) + Vector3(0, h, 0)
 		_strip(f, [d * 0.02, top], [0.003, 0.002], Vector3(-d.z, 0, d.x), Vector3.UP, FL.VINE, FL.VINE * 1.3, FL.LEAF)
 		var up := (Vector3.UP + d * 0.6).normalized()
-		for i in (3 if mid else 5):
-			var b := TAU * i / (3.0 if mid else 5.0)
-			var o := (up.cross(Vector3.RIGHT).normalized().rotated(up, b) + up * 0.45).normalized()
-			_leaf(f, top, o, up, 0.05, 0.055, -0.3, col * rng.randf_range(0.85, 1.15), false, up)
+		var corn := col.b > col.r
+		var np := 3 if mid else (9 if corn else 4)
+		for i in np:   # (a poppy's four broad cupped petals; a cornflower's ragged ring of narrow ones)
+			var b := TAU * i / np + (0.0 if corn else k * 0.7)
+			var o := (up.cross(Vector3.RIGHT).normalized().rotated(up, b) + up * (0.7 if corn else 0.55)).normalized()
+			var pc := col * rng.randf_range(0.85, 1.15)
+			if mid or not corn:
+				_leaf(f, top, o, up, 0.05, 0.062, -0.35, pc, false, up)
+			else:
+				_strip(f, [top, top + o * 0.026, top + o * 0.042 + up * 0.004], [0.002, 0.0075, 0.0045], up.cross(o).normalized(), up, pc * 0.6, pc * 1.15, FL.LEAF)
 		if not mid:
 			_ball(f, top + up * 0.01, Vector3.ONE * 0.009, 5, 3, Color(0.05, 0.05, 0.04), FL.LEAF)
 
@@ -444,20 +460,23 @@ static func pump(f, x: Transform3D, rng: RandomNumberGenerator) -> void:
 
 # --- The groves' trees ------------------------------------------------------------------------------------------------
 
-static var _olives: Array = []
+static var _groves := {}
 static var _om := Mutex.new()
 
 
-## (Any thread) The olive trees: OLIVES of them, each {h: its size (m), lods: [[arrays, lo, hi]...]} - CosmosFlora's own
-## olive with FloraLods' levels; the last of them is drawn from there to as far as the grove is.
-const OLIVES := 3
-static func olives() -> Array:
+## (Any thread) An orchard's trees of `kind` (olive, fig, pomegranate, almond): TREES of them, each {h: its size (m), lods:
+## [[arrays, lo, hi]...]} - CosmosFlora's orchard designs with FloraLods' levels; the last of them is drawn from there to as
+## far as the grove is.
+const TREES := 3
+const DESIGN := {"olive": "grove_olive", "fig": "grove_fig", "pomegranate": "pomegranate", "almond": "almond"}
+static func groves(kind: String) -> Array:
 	_om.lock()
-	if _olives.is_empty():
-		for k in OLIVES:
+	if not _groves.has(kind):
+		var out: Array = []
+		for k in TREES:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 4021 + k * 97
-			var sp: Dictionary = CosmosFlora._species("olive", rng, {"land_mid": Color(0.4, 0.45, 0.3)}, "ocean")
+			var sp: Dictionary = CosmosFlora._species(str(DESIGN.get(kind, "grove_olive")), rng, {"land_mid": Color(0.4, 0.45, 0.3)}, "ocean")
 			var lods: Array = (sp["lods"] as Array).duplicate()
 			var last: Array = (lods[-1] as Array).duplicate()
 			var arr: Array = (last[0] as Array).duplicate()
@@ -469,6 +488,25 @@ static func olives() -> Array:
 			last[0] = arr
 			last[2] = 8
 			lods[-1] = last
-			_olives.append({"h": float(sp["h"]), "lods": lods, "near": sp["near"] if sp.has("near") else sp["arrays"]})
+			out.append({"h": float(sp["h"]), "lods": lods, "near": sp["near"] if sp.has("near") else sp["arrays"]})
+		_groves[kind] = out
 	_om.unlock()
-	return _olives
+	return _groves[kind]
+
+
+## Plant `key`'s own faces set into `f` at `x` (a kitchen garden's, few of them).
+static func _put(f, x: Transform3D, key: String, _rng: RandomNumberGenerator) -> void:
+	var a := plant(key)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+	var b: int = f.v.size()
+	for i in v.size():
+		f.v.append(x * v[i])
+		f.n.append((x.basis * n[i]).normalized())
+		var tt := (x.basis * Vector3(t[i * 4], t[i * 4 + 1], t[i * 4 + 2])).normalized()
+		f.t.append_array([tt.x, tt.y, tt.z, t[i * 4 + 3]])
+	f.c.append_array(a[Mesh.ARRAY_COLOR])
+	f.uv.append_array(a[Mesh.ARRAY_TEX_UV])
+	for i: int in a[Mesh.ARRAY_INDEX]:
+		f.idx.append(b + i)

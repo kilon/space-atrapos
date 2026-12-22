@@ -57,6 +57,14 @@ vec3 hash3(vec3 p) {
 // and dimmed to the same light: no star blinks out between pixels (aliasing).
 const float PX = 0.00115;
 
+// A star's colour by its heat: ember, amber, sun white, white, blue - most of them near white.
+vec3 star_heat(float x) {
+	x = 0.5 + 0.5 * sign(x - 0.5) * pow(abs(x * 2.0 - 1.0), 1.5);
+	vec3 c = mix(vec3(1.0, 0.45, 0.22), vec3(1.0, 0.78, 0.5), smoothstep(0.0, 0.25, x));
+	c = mix(c, vec3(1.0, 0.96, 0.9), smoothstep(0.2, 0.5, x));
+	return mix(c, vec3(0.55, 0.7, 1.0), smoothstep(0.55, 1.0, x));
+}
+
 float stars(vec3 d, float k, float density, out vec3 tint) {
 	vec3 p = d * k;
 	vec3 id = floor(p);
@@ -68,10 +76,10 @@ float stars(vec3 d, float k, float density, out vec3 tint) {
 	float dd = length(to - d * dot(to, d));      // across the view ray (cells)
 	float r0 = star_size;
 	float r = max(r0, 1.3 * PX * k);
-	float mag = 0.1 + 2.6 * pow(h.y, 6.0);       // (most of them faint, a few that stand out)
+	float mag = 0.07 + 0.5 * pow(h.y, 3.0) + 3.4 * pow(h.y, 14.0);       // (most of them faint, a few that stand out)
 	float s = exp(-dd * dd / (r * r) * 2.5) * (r0 * r0) / (r * r) * mag;
 	s += exp(-dd * 11.0) * smoothstep(0.42, 0.2, dd) * 0.1 * smoothstep(0.9, 2.4, mag);   // (the brightest: a soft glow round them)
-	tint = mix(vec3(1.0), mix(vec3(1.0, 0.75, 0.55), vec3(0.7, 0.82, 1.0), clamp(h.z + star_temperature, 0.0, 1.0)), star_colours);
+	tint = mix(vec3(1.0), star_heat(clamp(h.z + star_temperature, 0.0, 1.0)), star_colours);
 	return s * star_brightness;
 }
 
@@ -85,37 +93,49 @@ vec4 deep(vec3 d) {
 	float wob = (nb(d * 1.7 + seed * 0.01) - 0.5) * 0.22;
 	float wide = band_width * mix(1.15, 0.72, pow(heart, 3.0));
 	float band = exp(-pow((off + wob * 0.4) * wide, 2.0));
-	float mott = nb_fbm(q * 0.55);
-	float lane = smoothstep(0.47, 0.68, nb_fbm(q * 0.4 + 0.37)) * exp(-pow((off + wob) * wide * 2.3, 2.0));   // (its dust: dark rifts down its middle)
-	vec3 bc = mix(band_color, vec3(0.95, 0.72, 0.48), pow(heart, 4.0) * 0.75);
-	vec3 col = bc * band * (band_haze + band_mottle * mott * mott * 3.2) * band_brightness * 0.42 * (1.0 + 1.1 * pow(heart, 5.0)) * (1.0 - lane * 0.8);
-	// (veils of the system's own gas, in its owner's colours: folded, threaded)
-	vec3 w = vec3(nb(d * neb_scale + 0.1), nb(d * neb_scale + 0.4), nb(d * neb_scale + 0.7)) - 0.5;
-	vec3 p = d * neb_scale + w * 0.55 + 0.17 + seed * 0.01;
-	float n = nb_fbm(p) * 0.7 + nb(d * neb_detail + seed * 0.01) * 0.3;
-	float neb = pow(smoothstep(neb_low - 0.02, neb_high - 0.2, n), neb_power);
-	float th = nb_web(p * 3.1, 5.0);
-	float mx = smoothstep(neb_mix - 0.16, neb_mix + 0.16, nb(p * 2.3 + 0.6));
-	col += mix(neb_a.rgb, neb_b.rgb, mx) * neb * (0.65 + 1.5 * th) * neb_bright * 1.5 * neb_strength;
+	float thin = exp(-pow((off + wob) * wide * 2.6, 2.0));                          // (the disc itself, in the wide glow)
+	float mott = nb_fbm(q * 0.42 + 0.2);
+	float fine = nb_fbm(d * 9.0 + 0.37 + seed * 0.01);
+	float torn = nb_fbm(d * vec3(4.2) + 0.61) + (fine - 0.5) * 0.5;
+	float lane = smoothstep(0.44, 0.62, torn) * exp(-pow((off + wob * 1.25 + (mott - 0.5) * 0.16) * wide * 3.4, 2.0));   // (its dust: torn dark rifts down its middle)
+	float clouds = smoothstep(0.3, 0.75, mott * 0.65 + fine * 0.35);                  // (its star clouds)
+	vec3 cool = band_color * vec3(0.86, 0.98, 1.22);
+	vec3 gold = vec3(1.0, 0.74, 0.46);
+	vec3 bc = mix(cool, gold, clamp(pow(heart, 3.0) * 0.85 + thin * 0.25, 0.0, 1.0));
+	float lit = band * band_haze * 1.1 + band * clouds * band_mottle * 0.9 + thin * (0.3 + 1.5 * clouds) * band_mottle * 1.5;
+	lit *= 1.0 + 1.1 * pow(heart, 6.0);
+	vec3 col = bc * lit * band_brightness;
+	col = mix(col, col * vec3(0.30, 0.17, 0.12), lane * 0.92);                        // (light through dust: brown)
+	float bud = smoothstep(0.70, 0.86, nb(d * 7.0 + seed * 0.031 + 0.2)) * thin * (1.0 - lane);
+	col += vec3(0.9, 0.22, 0.32) * bud * 0.10 * band_brightness;                      // (stars being born along it: rose)
+	// (the system's own gas, in its owner's colours: one or two great veils, folded and threaded - not scraps all over)
+	vec3 w = vec3(nb(d * neb_scale * 0.5 + 0.1), nb(d * neb_scale * 0.5 + 0.4), nb(d * neb_scale * 0.5 + 0.7)) - 0.5;
+	vec3 p = d * neb_scale * 0.5 + w * 0.3 + 0.17 + seed * 0.01;
+	float where = smoothstep(0.02, 0.75, dot(d, normalize(vec3(sin(seed * 1.7), 0.7 * sin(seed * 0.9), cos(seed * 2.3)))) + (nb(d * 0.6 + seed * 0.017) - 0.5) * 1.1);
+	float n = nb_fbm(p) * 0.8 + nb(d * neb_detail + seed * 0.01) * 0.2;
+	float neb = pow(smoothstep(neb_low - 0.22, neb_high - 0.1, n), neb_power * 0.8) * where;
+	float th = nb_web(p * 4.2 + w * 0.4, 5.0);
+	float mx = smoothstep(neb_mix - 0.3, neb_mix + 0.3, nb(d * 0.7 + 0.6 + w * 0.3));
+	vec3 gas = mix(neb_a.rgb, neb_b.rgb * 0.8, mx);
+	gas = mix(gas, vec3(dot(gas, vec3(0.33))), 0.18);
+	col += gas * neb * (0.5 + 1.1 * th * smoothstep(0.1, 0.6, neb)) * neb_bright * 1.9 * neb_strength;
+	col += (gas + 0.35) * pow(neb, 3.0) * 0.16 * neb_strength;                        // (its thick heart, near white)
 	float hide = max(lane * 0.8, 0.0);
-	if (great_kind >= 0) {
-		float c = dot(d, great_dir);
-		if (c > 0.2) {
-			vec3 e1 = normalize(cross(great_dir, vec3(0.31, 0.9, 0.27)));
-			vec3 e2 = cross(e1, great_dir);
-			vec2 uv = vec2(dot(d, e1), dot(d, e2)) / c / great_size;
-			float ct = cos(great_turn);
-			float st = sin(great_turn);
-			uv = vec2(ct * uv.x + st * uv.y, ct * uv.y - st * uv.x);
-			float k = 1.0 - smoothstep(1.1, 1.45, length(uv));
-			if (k > 0.0) {
-				vec4 g = great_nebula(uv, great_kind, seed, neb_a.rgb, neb_b.rgb);
-				col = col * (1.0 - g.a * k) + g.rgb * k * great_bright;
-				hide = max(hide, g.a * k);
-			}
-		}
-	}
 	return vec4(col, hide);
+}
+
+// The great one, at full size (its threads are fine): rgb its light, a how much it hides.
+vec4 great(vec3 d) {
+	if (great_kind < 0) return vec4(0.0);
+	float c = dot(d, great_dir);
+	vec3 e1 = normalize(cross(great_dir, vec3(0.31, 0.9, 0.27)));
+	vec3 e2 = cross(e1, great_dir);
+	vec2 uv = vec2(dot(d, e1), dot(d, e2)) / max(c, 0.2) / (great_size * 1.7);
+	float ct = cos(great_turn);
+	float st = sin(great_turn);
+	uv = vec2(ct * uv.x + st * uv.y, ct * uv.y - st * uv.x);
+	vec4 g = great_nebula(uv, great_kind, seed, neb_a.rgb, neb_b.rgb);
+	return c > 0.2 ? vec4(g.rgb * great_bright * 1.5, g.a) : vec4(0.0);
 }
 
 void sky() {
@@ -129,11 +149,16 @@ void sky() {
 		float seen = AT_CUBEMAP_PASS ? 1.0 - g.a : g.a;
 		vec3 t1, t2, t3;
 		float band = exp(-pow(dot(d, normalize(band_axis)) * band_width, 2.0));
-		vec3 col = stars(d, fine_layer.x, fine_layer.y * (0.75 + band), t1) * t1 * fine_layer.z
-			+ stars(d, far_layer.x, far_layer.y * (0.7 + band * 1.6), t2) * t2 * far_layer.z;
+		// (not strewn evenly: loose drifts and open clusters, and dark empty reaches between)
+		float drift = nb(d * 1.3 + seed * 0.013) * 0.6 + nb(d * 4.7 + seed * 0.021) * 0.4;
+		float knot = smoothstep(0.66, 0.84, nb(d * 6.5 + seed * 0.037));
+		float crowd = mix(0.3, 1.9, smoothstep(0.32, 0.66, drift));
+		vec3 col = stars(d, fine_layer.x, fine_layer.y * (0.75 + band) * crowd + knot * 0.12, t1) * t1 * fine_layer.z
+			+ stars(d, far_layer.x, far_layer.y * (0.8 + band * 2.0) * crowd + knot * 0.22, t2) * t2 * far_layer.z;
 		col += band * band * stars(d, band_stars.x, band_stars.y * 1.6, t1) * band_stars.z;
-		col *= seen;
+		vec4 gr = great(d);
+		col *= seen * (1.0 - gr.a * 0.85);
 		col += stars(d, bright_layer.x, bright_layer.y, t3) * t3 * bright_layer.z;   // (the bright ones: nearer than the clouds)
-		COLOR = col + g.rgb;
+		COLOR = col + g.rgb * (1.0 - gr.a) + gr.rgb;
 	}
 }

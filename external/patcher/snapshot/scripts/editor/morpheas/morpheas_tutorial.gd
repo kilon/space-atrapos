@@ -24,7 +24,7 @@ const STEPS := [
 	["open", "Open the automaton",
 		"Assets (the first button of the viewport's toolbar, or {key1:morpheas_assets}) opens the asset browser: double-click the Characters folder, then Automaton - the one you walk as. Every character is made by the game's own code - its skin script (scripts/world/models/android/skins/automaton.gd); the viewport shows what it builds - its body on its skeleton, in the game's materials."],
 	["colour", "Recolour the armour",
-		"In the skin's script (scripts/world/models/android/skins/automaton.gd), find materials(): each line is a material - \"AUT_Armor\", \"#e8cc9c\" is the cream armour. Type another colour in place of #e8cc9c (#5a8fd0 is a blue). AUT_Red is the accent, AUT_Glow the lights."],
+		"In the skin's script (scripts/world/models/android/skins/automaton.gd), find materials(): each line is a material - \"AUT_Armor\", \"#e2c190\" is the cream armour. Type another colour in place of #e2c190 (#5a8fd0 is a blue). AUT_Red is the accent, AUT_Glow the lights."],
 	["part", "Add a part that moves with it",
 		"In the skin's build() (near the end of the file), add two lines after detail():  k.bone(\"head\")  and  k.box(\"MyCrest\", Vector3(0.02, 0.14, 0.07), Vector3(0, 0.02, 1.93), {\"mat\": \"red\"})  - a part is made on the bone named before it (here the head), so it moves with it. Sizes and places are in metres, the feet at 0, the face towards -Y."],
 	["clip", "Watch it move",

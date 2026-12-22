@@ -1,4 +1,4 @@
-// The red fox's coat (CosmosFox), physically based: fur in strands along each part (UV: round it, along it) and
+// The red fox's coat (CosmosFox), physically based: fur in strands laid through the whole of it and
 // in clumps where it rests (CUSTOM0 xyz - the detail rides with the bones), each strand banded - a dark root, the
 // coat's colour, a pale tip; deeper red along the back, golden down the flanks (CUSTOM0 w: how far a place faces
 // up); the white (COLOR r: chin, throat, chest, belly, the tail's tip) and the black (g: the stockings, the ears'
@@ -16,10 +16,12 @@ uniform sampler3D noise_tex : filter_linear, repeat_enable;
 
 varying vec3 rest;
 varying float upk;
+varying vec3 fn;   // (the way its skin faces, smoothed over the whole of it: UV2 its x and z)
 
 void vertex() {
 	rest = CUSTOM0.xyz;
 	upk = CUSTOM0.w;
+	fn = dot(UV2, UV2) > 0.0001 ? vec3(UV2.x, upk, UV2.y) : NORMAL;
 }
 
 // The normal `nrm` tilted by the relief `h` (`amt` high) - from how h changes across the screen.
@@ -33,6 +35,22 @@ vec3 relief(vec3 nrm, vec3 pos, float h, float amt) {
 	return normalize(abs(det) * nrm - g);
 }
 
+// The hairs at `p` (`k` a metre across and along them), lying back and down its flanks, back over its back, down its front
+// (`w` how much of each): through the whole animal, so they run on from its body into its legs, neck and brush.
+float hairs(vec3 p, vec3 w, vec2 k, float z) {
+	float o = 0.0;
+	if (w.x > 0.0) {
+		o += textureLod(noise_tex, vec3((p.y * 0.912 + p.z * 0.41) * k.x, (p.z * 0.912 - p.y * 0.41) * k.y, z), 0.0).r * w.x;
+	}
+	if (w.y > 0.0) {
+		o += textureLod(noise_tex, vec3(p.xz * k, z), 0.0).r * w.y;
+	}
+	if (w.z > 0.0) {
+		o += textureLod(noise_tex, vec3(p.xy * k, z), 0.0).r * w.z;
+	}
+	return o;
+}
+
 void fragment() {
 	float white = COLOR.r;
 	float black = COLOR.g;
@@ -42,8 +60,11 @@ void fragment() {
 	float fine = 1.0 - smoothstep(0.0015, 0.007, px);
 	float mid = 1.0 - smoothstep(0.006, 0.03, px);
 	// The fur: long strands along the part, finer ones between them, clumps and broad tone where it rests.
-	float strand = texture(noise_tex, vec3(UV.x * 19.0, UV.y * 3.1, 0.37)).r;
-	float hair = texture(noise_tex, vec3(UV.x * 53.0, UV.y * 8.5, 0.11)).r;
+	vec3 lie = pow(abs(normalize(fn)), vec3(5.0));
+	lie = max(lie / (lie.x + lie.y + lie.z) - 0.04, vec3(0.0));
+	lie /= lie.x + lie.y + lie.z;
+	float strand = hairs(rest, lie, vec2(38.0, 4.5), 0.37);
+	float hair = hairs(rest, lie, vec2(105.0, 12.0), 0.11);
 	float clump = texture(noise_tex, rest * 3.3 + vec3(0.2, 0.5, 0.1)).r;
 	float tone = texture(noise_tex, rest * 1.1 + vec3(0.7, 0.1, 0.4)).r;
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);

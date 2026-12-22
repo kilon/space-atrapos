@@ -127,6 +127,7 @@ void fragment() {
 	vec3 emit = vec3(0.0);
 	vec3 back = vec3(0.0);
 	vec2 uv = UV;
+	float seam = smoothstep(0.1, 0.9, UV2.x);   // (where a limb grows out of the body: what's laid round each part gives way to what's laid over the whole - no seam)
 
 	if (v_mat == 0) {
 		// Hide: leathery - soft mottling, creases running along it, pores.
@@ -143,10 +144,13 @@ void fragment() {
 		lights = v_c.z;
 	} else if (v_mat == 1) {
 		// Scales: rows lapping down the body, each its own shade; broad plates across its underside.
-		vec2 st = vec2(uv.y * 26.0, uv.x * 26.0);
-		float sc = scales(st);
-		float id = hash(vec3(floor(st * 0.5), 3.0));   // (each patch of scales its own shade)
-		float belly = smoothstep(0.1, 0.03, abs(uv.y - 0.5));
+		// (laid through the whole beast, not round each part: the same size everywhere, running on over its joins)
+		vec3 aw = pow(abs(n), vec3(6.0));
+		aw /= aw.x + aw.y + aw.z;
+		vec3 ps = p * 0.3;
+		float sc = scales(ps.yz) * aw.x + scales(ps.xz) * aw.y + scales(ps.xy) * aw.z;
+		float id = smoothstep(0.2, 0.8, vnoise(p * 0.24 + 5.0));   // (patches of scales, each its own shade)
+		float belly = smoothstep(0.1, 0.03, abs(uv.y - 0.5)) * (1.0 - seam);
 		float plate = fract(uv.x * 9.0);
 		float ph = smoothstep(0.0, 0.12, plate) * smoothstep(1.0, 0.8, plate);
 		float f_sc = 1.0 - smoothstep(0.25, 1.4, px);
@@ -240,10 +244,10 @@ void fragment() {
 		float row = min(abs(uv.y - 0.43), abs(uv.y - 0.57));
 		float along = fract(uv.x * 7.0) - 0.5;
 		float d = length(vec2(row / 0.045, along / 0.3));
-		float suck = (1.0 - smoothstep(0.7, 1.0, d)) * f_mid;
+		float suck = (1.0 - smoothstep(0.7, 1.0, d)) * f_mid * (1.0 - seam);
 		float cup = suck * smoothstep(0.15, 0.5, d);
 		base *= 0.88 + 0.24 * big;
-		base = mix(base, base * 1.35 + 0.03, smoothstep(0.2, 0.05, abs(uv.y - 0.5)) * 0.6);
+		base = mix(base, base * 1.35 + 0.03, smoothstep(0.2, 0.05, abs(uv.y - 0.5)) * 0.6 * (1.0 - seam));
 		base = mix(base, base * 1.5 + vec3(0.1, 0.07, 0.07), cup * 0.8);
 		h = suck * (0.4 + 0.6 * cup) + mid * 0.25 * f_mid;
 		amt = 0.3;

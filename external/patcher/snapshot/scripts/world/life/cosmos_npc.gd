@@ -539,7 +539,15 @@ func _citizen(delta: float) -> void:
 	if role == "warden" and _hostile and _scan <= 0.0 and _off == 2:
 		_scan = 0.4
 		_foe = me if me and me.get("deck") == null and not me.get("downed") and me.global_position.distance_to(global_position) < 45.0 else null
-	if role in ["guard", "warden"] and _foe and is_instance_valid(_foe) and not _foe.get("dead") and not _foe.get("downed"):
+	var scare: Dictionary = (load("res://scripts/world/life/town_scare.gd") as GDScript).step(self, town, _tl, cosmos) if _hands == "" and _off == 0 else {}
+	if not scare.is_empty():   # (shots in the town: the unarmed run indoors - town_scare.gd)
+		_sit = false
+		move = scare["move"]
+		speed = scare["speed"]
+		if (scare["face"] as Vector3).length() > 0.1:
+			facing = _turn.step(facing, scare["face"], Vector3.UP, delta)
+		_play(str(scare["clip"]) if _anim and _anim.has_animation(str(scare["clip"])) else "idle")
+	elif role in ["guard", "warden"] and _foe and is_instance_valid(_foe) and not _foe.get("dead") and not _foe.get("downed"):
 		var to: Vector3 = town.to_local(_foe.global_position) - _tl
 		to.y = 0.0
 		facing = to.normalized() if to.length() > 0.1 else facing

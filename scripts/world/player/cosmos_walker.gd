@@ -203,6 +203,7 @@ func _lamp_step(delta: float) -> void:
 	if _lamp_t <= 0.0:
 		_lamp_t = 0.3   # (looked at a few times a second)
 		lamp_on = false
+		set_meta("lamp_k", 1.0)
 		if planet and deck == null and not (cosmos and cosmos.get("dungeon") != null):   # (in a dungeon: its torches, the light that goes with you indoors)
 			var local := planet.to_local(global_position)   # (planet-local: its own frame - it turns)
 			var u := local.normalized()
@@ -210,7 +211,10 @@ func _lamp_step(delta: float) -> void:
 				lamp_on = true   # (down in what's been dug)
 			elif u.dot(planet.sun_local) < -0.05:
 				lamp_on = true   # (night)
-	var want := LAMP_ENERGY if lamp_on else 0.0
+			elif planet.shape.sea == 1 and planet.radius - local.length() > 12.0:
+				lamp_on = true   # (deep under the sea: brighter, by what the water takes of every light as deep as it is)
+				set_meta("lamp_k", minf(exp(0.036 * (planet.radius - local.length())), 5.0))
+	var want := LAMP_ENERGY * float(get_meta("lamp_k", 1.0)) if lamp_on else 0.0
 	lamp.light_energy = move_toward(lamp.light_energy, want, delta * LAMP_ENERGY * 2.5)
 	lamp.visible = lamp.light_energy > 0.01
 	if lamp.visible:
@@ -300,7 +304,10 @@ func _water_step(delta: float) -> void:
 		water_depth = maxf(wl - gh, 0.0) if wl > -INF and lp.length() < planet.radius + wl + 0.6 else 0.0
 		_flow_l = planet.shape.water_flow(lu) if water_depth > 0.05 else Vector3.ZERO
 	var k := 1.0 if swimming or diving else clampf(water_depth / SWIM_DEPTH, 0.0, 1.0) * 0.75
-	var want := planet.dir_world(_flow_l) * k
+	var push := _flow_l
+	if (swimming or diving) and planet.shape.water_level(lu) <= 0.01:   # (out at sea: swayed to and fro by its waves)
+		push += load("res://scripts/world/space/water_body.gd").sway(lp, planet.radius - lp.length() - SWIM_DEPTH)
+	var want := planet.dir_world(push) * k
 	current = current.lerp(want, clampf(delta * 3.0, 0.0, 1.0))   # (eased: no jolt at a stretch's edge)
 	var fast := _flow_l.length()
 	_stroke_k = lerpf(1.0, 0.55, smoothstep(1.8, 3.4, fast))
@@ -723,6 +730,8 @@ func _process(delta: float) -> void:
 				_wall_t = 0.0
 	elif jump and (on_ground or swimming) and vert <= 0.5 and not has_meta("hold_jump"):
 		vert = JUMP * (0.6 if swimming else 1.0)
+		if swimming:
+			set_meta("leap", true)   # (out of the water: WaterBody)
 		on_ground = false
 		_air_t = 0.0
 	if jetting:
@@ -753,6 +762,8 @@ func _process(delta: float) -> void:
 			vert = move_toward(vert, -3.0, 6.0 * delta)
 		elif not jetting:
 			vert = move_toward(vert, 0.0, 2.0 * delta)
+	elif swimming and deck == null and planet and planet.shape.sea == 1 and not jetting and not climbing:   # (borne up by the water, dragged on by it - water_body.gd)
+		vert = load("res://scripts/world/space/water_body.gd").walker_step(self, vert, GRAVITY * gk, delta)
 	elif not (jetting and free_fly and not descend) and not climbing:
 		vert -= GRAVITY * gk * delta
 	velocity = flat + u * vert
@@ -795,11 +806,33 @@ func _process(delta: float) -> void:
 		var stand := planet.radius + floor_at(local)
 		u = (global_position - planet.global_position) / r
 		var wl := planet.shape.water_level(local / r) if planet.shape.sea == 1 else -INF   # (the sea's, a lake's, a river's)
+		var was_in := swimming or diving
 		swimming = wl > -INF and planet.shape.height(local / r) < wl - SWIM_DEPTH * 0.8 and r <= planet.radius + wl + 0.6
 		if diving and (not swimming or (r >= planet.radius + wl - SWIM_DEPTH and velocity.dot(u) >= 0.0)):
 			diving = false   # (back up at swimming depth, or into the shallows: afloat again)
 			stand = planet.radius + floor_at(local)
-		if climbing:
+		var afloat := false
+		if swimming and not diving and not climbing:   # (held up by the water, not by a floor in it: in with a splash, under with the fall's speed, up again, bobbing)
+			var wb: GDScript = load("res://scripts/world/space/water_body.gd")
+			var fl: float = wb.line(local, wl, SWIM_DEPTH)
+			diving = true
+			var bed := floor_at(local)   # (the bed under it, or what stands in it - a pier, a wreck)
+			diving = false
+			afloat = bed < fl
+			if afloat:
+				stand = planet.radius + bed
+				set_meta("deep", planet.radius + fl - r)
+				set_meta("lift", clampf((fl - float(get_meta("line", fl))) / maxf(delta, 0.001), -3.0, 3.0) if was_in else 0.0)
+				set_meta("line", fl)
+				if not was_in:
+					wb.plunge(self, fall_v, wl)
+				on_ground = absf(planet.radius + fl - r) < 0.35
+				if r < stand:
+					global_position = planet.global_position + u * stand
+					velocity -= u * minf(velocity.dot(u), 0.0)
+		if afloat:
+			pass
+		elif climbing:
 			on_ground = false   # (held on to a surface - ClimbCrawl keeps the body off it; it says when you stand)
 		elif r < stand or (r <= stand + 0.02 and velocity.dot(u) <= 0.0) \
 				or (_steep != Vector3.ZERO and was_ground and r < stand + maxf(0.8, (velocity - u * velocity.dot(u)).length() * _steep.length() * delta * 1.5) and velocity.dot(u) <= 0.0) \
@@ -810,7 +843,7 @@ func _process(delta: float) -> void:
 			on_ground = true
 		elif r > stand + 0.25:
 			on_ground = false
-	if on_ground and not was_ground:
+	if on_ground and not was_ground and not swimming:
 		_landed(fall_v, u)
 	if deck == null and jetting and cosmos and _dust_t <= 0.0 and height_above_ground() < 3.5:
 		_dust_t = 0.12   # (the jet's blast raising dust off the ground under it)

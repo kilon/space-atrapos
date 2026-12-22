@@ -136,3 +136,34 @@ func test_pairs_breed_eggs_hatch_young_grow() -> void:
 	for i in 60:
 		E.step(y0, [k[3]], 60.0)
 	check(float(y0["y"]["hare"]) < 5.0, "the young grow up (%.1f of 10 still young after an hour)" % y0["y"]["hare"])
+
+
+## Who's about you (herds.gd): many grazers in herds, a few hunters, one great one at most; every green world with its
+## plain grazers; a save from when worlds held fewer filled up.
+func test_plenty_about_you_few_of_them_hunters() -> void:
+	var H: GDScript = load("res://scripts/world/life/herds.gd")
+	var E: GDScript = load(ECO)
+	var k := _kinds(["goat", "sheep", "deer", "hare", "wolf", "trex", "triceratops", "owl"])
+	var rng := RandomNumberGenerator.new()
+	var about := {}
+	var pl := Node3D.new()
+	pl.name = "HerdTestWorld"
+	pl.set_meta("rec", {})
+	var before: Dictionary = CosmosGame.extra.duplicate()
+	var alive := 0
+	for i in 200:
+		var x: Dictionary = E.pick(pl, H.welcome(k, about, 48, E), about, rng) if alive < 48 else {}
+		if x.is_empty():
+			break
+		var n: int = mini(H.together(x, rng), 52 - alive)
+		about[E.kid(x)] = int(about.get(E.kid(x), 0)) + n
+		alive += n
+	check(alive >= 48, "a green world's country full (%s)" % [about])
+	check(int(about.get("trex", 0)) <= 1 and int(about.get("trex", 0)) + int(about.get("wolf", 0)) <= 9, "few of them hunters")
+	check(int(about.get("goat", 0)) + int(about.get("sheep", 0)) + int(about.get("deer", 0)) + int(about.get("hare", 0)) >= 15, "herds of grazers")
+	var plain := ["goat", "sheep", "deer", "donkey", "hare", "tortoise", "pangolin"]
+	for seed in 20:
+		var ids := CosmosFauna.design(PlanetShape.new(), seed + 1, "ocean").map(func(q): return str(q.get("id", "")))
+		check(ids.filter(func(q): return plain.has(q)).size() >= 5, "seed %d has its grazers (%s)" % [seed + 1, ids])
+	pl.free()
+	CosmosGame.extra = before

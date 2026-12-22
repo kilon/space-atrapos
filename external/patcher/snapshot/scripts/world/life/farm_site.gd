@@ -15,8 +15,10 @@ extends Node3D
 const TF := preload("res://scripts/world/life/town_farms.gd")
 const FL := preload("res://scripts/world/looks/farmland_look.gd")
 const FP := preload("res://scripts/world/looks/farm_plants.gd")
+const FY := preload("res://scripts/world/looks/farm_yard.gd")
 const FHL := preload("res://scripts/world/looks/farm_hover_look.gd")
 const FV := preload("res://scripts/world/life/farm_vehicle.gd")
+const RIDE := "res://scripts/world/life/hover_ride.gd"   # (how they lean, their dust)
 const FOLK := preload("res://scripts/world/life/farm_folk.gd")
 const FB := preload("res://scripts/world/life/farm_building.gd")
 const FWL := preload("res://scripts/world/looks/farm_warehouse_look.gd")
@@ -221,12 +223,17 @@ static func _made(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, co
 	var path: String = TC.path_for("farmland", [sh._cont.seed, sh.radius, sh.kind, sh.sea, sh.look, s, towns, roads, cold, soil, emp])
 	var got = TC.read_var(path)
 	if got is Dictionary and (got as Dictionary).has("fields"):
-		FP.olives()   # (the groves' trees: made once, here on the worker)
+		_trees_made()   # (the groves' trees: made once, here on the worker)
 		return got
-	FP.olives()
+	_trees_made()
 	var r := make(sh, s, towns, roads, cold, soil, emp)
 	TC.write_var(path, r)
 	return r
+
+
+static func _trees_made() -> void:
+	for k: String in FP.DESIGN:
+		FP.groves(k)
 
 
 ## (A worker's) the city's farmland made: {plan, fields [{far, near, trees}], buildings [{arrays, solids, doors,
@@ -249,6 +256,21 @@ static func make(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, col
 			_: b = FL.farmhouse(emp, int(st["seed"]), float(fr["drop"]))
 		b["xf"] = fr["xf"]
 		b["kind"] = st["kind"]
+		if str(st["kind"]) in ["house", "market"]:   # (what stands about it, on its own ground: farm_yard.gd)
+			var bx: Transform3D = fr["xf"]
+			var gf: Callable = ctx["ground"]
+			var C: Vector3 = ctx["c"]
+			var stand := func(lx: float, lz: float) -> Transform3D:
+				var q := bx * Vector3(lx, 0, lz)
+				var p: Vector3 = gf.call(q.x, q.z)
+				var u := (p - C).normalized()
+				var x := (bx.basis.x - u * bx.basis.x.dot(u)).normalized()
+				return Transform3D(Basis(x, u, x.cross(u)), p + u * 0.09)   # (over the world's ground: its triangles are longer than the yard's)
+			var y: Dictionary = FY.yard(stand, bx, C, int(st["seed"]), FL.door_z(b), str(st["kind"]) == "market")
+			(b["solids"] as Array).append_array(y["solids"])
+			b["yard"] = y["arrays"]
+			b["trees"] = y["trees"]
+			b["tree"] = y["tree"]
 		bl.append(b)
 	return {"plan": P, "fields": fields, "buildings": bl}
 
@@ -325,7 +347,7 @@ func _put_one() -> void:
 				near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				near.visibility_range_end = NEAR_VIS
 				_shelve(near)
-			_grove(f.get("trees", []), int(q[1]))
+			_grove(f.get("trees", []), int(q[1]), FL.orchard(plan["fields"][int(q[1])]))
 			# What grows on it near you (farmland_look._plants: rows of grain, vegetables, vines, wild flowers), a block
 			# each - put in as you come by the field, taken out behind you (_beds); from further off the grain's canopy
 			# and the vines' leafy rows stand in (shown beyond them).
@@ -355,6 +377,14 @@ func _put_one() -> void:
 			add_child(b)
 			b.transform = d["xf"]
 			b.setup(d, str(site.get("empire", "")), str(d["kind"]))
+			if d.has("yard"):
+				var yn := MeshInstance3D.new()
+				yn.name = "Yard%d" % int(q[1])
+				yn.mesh = FL.mesh_of(d["yard"])
+				yn.material_override = material()
+				yn.visibility_range_end = NEAR_VIS
+				_shelve(yn)
+				_grove(d["trees"], 1000 + int(q[1]), str(d["tree"]))
 			if d.has("stack"):   # (the containers in its yard: the spaceport's own, their one paint)
 				BOX.draw(b, "Stack", d["stack"], d["styles"])
 			_b.append(b)
@@ -441,12 +471,12 @@ static var _tmeshes := {}      # "tree|level" -> its mesh
 
 ## A grove's olive trees (`xfs`), the wild ones' meshes (farm_plants.gd olives): by squares, each square's trees in every
 ## level of detail (the shader picks each tree's - flora.gdshaderinc), a level hidden where none of them is in it.
-func _grove(xfs: Array, fi: int) -> void:
+func _grove(xfs: Array, fi: int, what := "olive") -> void:
 	if xfs.is_empty():
 		return
 	if _tmat == null:
 		_tmat = FL.tree_material()
-	var kinds := FP.olives()
+	var kinds := FP.groves(what)
 	var sq := {}
 	for i in xfs.size():
 		var t: Transform3D = xfs[i]
@@ -477,7 +507,7 @@ func _grove(xfs: Array, fi: int) -> void:
 			var o := t.origin - mid
 			buf.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, b.x.length() * h, TREE_VIS, 0.0, 0.0])
 		for e: Array in kd["lods"]:
-			var mk := "%d|%d" % [key.y, int(e[1])]
+			var mk := "%s%d|%d" % [what, key.y, int(e[1])]
 			if not _tmeshes.has(mk):
 				var m := ArrayMesh.new()
 				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0], [], {}, FloraLods.FMT if e[0][Mesh.ARRAY_CUSTOM0] != null else 0)
@@ -559,7 +589,7 @@ func _bare() -> void:
 			r += 20.0
 	for st: Dictionary in plan["steads"]:
 		dirs.append((transform * Vector3(float(st["x"]), 0.0, float(st["z"]))).normalized())
-		coss.append(cos({"warehouse": 30.0, "depot": 36.0}.get(str(st["kind"]), 24.0) / R))
+		coss.append(cos({"warehouse": 30.0, "depot": 36.0, "house": 32.0, "market": 32.0}.get(str(st["kind"]), 24.0) / R))
 	for rt: Dictionary in plan.get("routes", []):   # (the loaders' ways: no bushes or boulders on them)
 		var line: Array = rt["line"]
 		for i in line.size() - 1:
@@ -655,6 +685,7 @@ func _animate(dt: float, focus: Vector3) -> void:
 		v.set_meta("skip", k % every)
 		if k % every == 0 or every == 1:
 			_pose_vehicle(i, false)
+			(load(RIDE) as GDScript).dust(v, str(v.get_meta("phase", "park")) != "park", cd)
 	for v: Node3D in loaders():
 		var cd: float = v.global_position.distance_to(cp)
 		var k := int(v.get_meta("skip", 0)) + 1
@@ -768,7 +799,7 @@ func _set_pose(v: Node3D, p: Vector2, f2: Vector2, snap: bool, i: int) -> void:
 	z = (z - u * z.dot(u)).normalized()
 	var x := u.cross(z).normalized()
 	var bob: float = (load("res://scripts/world/life/ambient_clips.gd") as GDScript).call("bob", Galaxy.time * 1.6 + i * 1.3)   # (0.03 m; the "Town and props motion" clip scales it)
-	var want := Transform3D(Basis(x, u, x.cross(u)), at + u * bob)
+	var want := Transform3D(Basis(x, u, x.cross(u)) * (load(RIDE) as GDScript).lean(v, p, f2, Galaxy.time, snap or not v.has_meta("posed")), at + u * bob)   # (leaning into its turns)
 	if snap or not v.has_meta("posed"):
 		v.transform = want
 	else:

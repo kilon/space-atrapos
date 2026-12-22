@@ -69,6 +69,7 @@ static var _lock := Mutex.new()
 ## What an animal's pieces are joined into: one mesh's arrays, each vertex with where it rests in the animal
 ## (CUSTOM0 - its markings run over the whole of it, whatever moves).
 class Bin:
+	const FAR := 0.02   # (how much the far form differs - units: Godot draws it once that's under a pixel, some 10 m off)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -79,7 +80,7 @@ class Bin:
 	## Shape `src` placed by `xf`; `rest_xf`: from there into the animal's space; its kind, its a (mask) and r
 	## (tone) for the whole of it (under 0: its own).
 	func add(src: Array, xf: Transform3D, rest_xf := Transform3D.IDENTITY, kind := -1, mask := -1.0, tone := -1.0) -> void:
-		if src.size() > 5:   # (its cages, placed: a meta - no new member on a live class)
+		if src.size() > 5 and not (src[5] as Array).is_empty():   # (its cages, placed: a meta - no new member on a live class)
 			var cg: Array = get_meta("ec_cages", [])
 			for e: Array in src[5]:
 				cg.append([e[0], xf * (e[1] as Transform3D)])
@@ -112,6 +113,13 @@ class Bin:
 			rest[(base + i) * 3 + 1] = r.y
 			rest[(base + i) * 3 + 2] = r.z
 		uv.append_array(src[2] as PackedVector2Array)
+		if src.size() > 6 or has_meta("far"):   # (a piece made finer at its joins: from afar as it was - the same points, fewer triangles)
+			var far: PackedInt32Array = get_meta("far", idx.duplicate())
+			var fi: PackedInt32Array = src[6] if src.size() > 6 else i0
+			var flip := xf.basis.determinant() < 0.0
+			for i in range(0, fi.size(), 3):
+				far.append_array(PackedInt32Array([base + fi[i], base + fi[i + 2], base + fi[i + 1]] if flip else [base + fi[i], base + fi[i + 1], base + fi[i + 2]]))
+			set_meta("far", far)
 		var ib := idx.size()
 		var ic := i0.size()
 		idx.resize(ib + ic)
@@ -137,9 +145,13 @@ class Bin:
 		arr[Mesh.ARRAY_TEX_UV] = uv
 		arr[Mesh.ARRAY_COLOR] = c
 		arr[Mesh.ARRAY_CUSTOM0] = rest
+		var fmt := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		if has_meta("face"):   # (the way its skin faces, smoothed over its whole body: SkinBlend.facing)
+			arr[Mesh.ARRAY_CUSTOM1] = get_meta("face")
+			fmt |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		arr[Mesh.ARRAY_INDEX] = idx
 		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {FAR: get_meta("far")} if has_meta("far") else {}, fmt)
 		return am
 
 

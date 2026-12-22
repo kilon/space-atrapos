@@ -115,6 +115,37 @@ func test_people_leave_their_kind_of_loot() -> void:
 		n.free()
 
 
+## Armed bodies, each gun there is, killed before a shot and after some: the gun itself (when it leaves it) never without
+## several magazines of its own rounds, and the rounds it carried there either way.
+func test_an_armed_body_leaves_its_guns_ammo() -> void:
+	var A: GDScript = load("res://scripts/sim/ammo.gd")
+	var rng := _rng(11)
+	for role in ["pirate", "guard"]:
+		for kind: String in A.OF:
+			var sp: Array = A.OF[kind]
+			var guns := 0
+			for i in 40:
+				var n := CosmosNpc.new()
+				n.role = role
+				n.weapon = "rifle"
+				n.set_meta("kit", {"weapon": Gear.item_id(kind, i % 3), "armour": [], "quality": i % 3})
+				if i % 2 == 1:
+					A.npc_shoot(n)
+				var g := CosmosLoot.contents_for(n, rng)
+				var rounds := int(g.get(sp[0], 0))
+				check(rounds >= int(sp[1]) * int(A.NPC_MAGS[0]), "%s, %s%s: its rounds (%s)" % [role, kind, ", after a shot" if i % 2 == 1 else ", before a shot", str(g)])
+				if g.keys().any(func(id): return Gear.is_gear(str(id)) and Gear.kind_of(str(id)) == kind):
+					guns += 1
+					check(rounds >= int(sp[1]) * int(A.DROP_MAGS[0]), "%s: the %s with its ammo (%s)" % [role, kind, str(g)])
+				n.free()
+			check(guns > 0, "%s: a %s left now and then" % [role, kind])
+	var plain := CosmosNpc.new()
+	plain.role = "vendor"
+	plain.weapon = ""
+	check(A.npc_loot(plain).is_empty(), "someone unarmed: no rounds")
+	plain.free()
+
+
 func test_a_body_drops_its_things_once_and_you_take_them() -> void:
 	var fc := FakeCosmos.new()
 	tree.root.add_child(fc)

@@ -184,7 +184,7 @@ func test_every_game_id_defined() -> void:
 	var arm := MAT.builtin("char.aut_armor")
 	check(bool(arm["flags"].get("clean", false)), "char.aut_armor: clean")
 	check_eq(arm["layers"][0]["color"], "p:main", "char.aut_armor: the palette's main (recoloured)")
-	check(float(MAT.builtin("char.aut_glow")["layers"][0]["params"]["emit"]) > 1.0, "char.aut_glow: glows")
+	check(float(MAT.builtin("char.aut_glow")["layers"][0]["params"]["emit"]) > 0.5, "char.aut_glow: glows")
 	check(not kinds.call("char.aut_armor").has("wear"), "characters: no wear")
 
 

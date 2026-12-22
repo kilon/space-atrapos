@@ -87,7 +87,7 @@ func cast(id: String) -> String:
 	var name := str(Skills.SKILLS.get(id, {}).get("name", id))
 	if not CASTABLE.has(id):
 		return "%s - not cast in this world yet" % name
-	var w: Node3D = cosmos.get("walker") if cosmos else null
+	var w: Node3D = cosmos.get("walker") if cosmos and is_instance_valid(cosmos.get("walker")) else null
 	if w == null or not is_instance_valid(w) or w.get("downed"):
 		return "Spells are cast on foot"
 	if w.get("deck") != null:

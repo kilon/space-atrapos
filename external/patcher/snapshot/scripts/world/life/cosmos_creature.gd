@@ -483,8 +483,8 @@ func _feed(prey: Node3D) -> void:
 		facing = to.normalized()
 
 
-## Far from you (LAZY_FAR m) it thinks one frame in three - the time it
-## missed added in (at hundreds of frames a second that's still smooth); near, every frame.
+## Far from you (LAZY_FAR m), or behind the camera, it steps some times a second only - the time it
+## missed added in; near, every frame.
 const LAZY_FAR := 35.0
 var _lazy := 0
 var _lazy_dt := 0.0
@@ -493,9 +493,16 @@ var _lazy_dt := 0.0
 func _lazy_step(delta: float) -> float:
 	_lazy_dt += delta
 	var f: Node3D = cosmos.focus() if cosmos and cosmos.has_method("focus") else null
-	if f and f.global_position.distance_squared_to(global_position) > LAZY_FAR * LAZY_FAR:
-		_lazy += 1
-		if _lazy % 3 != 0:
+	if f:
+		var to := global_position - f.global_position
+		var d2 := to.length_squared()
+		var rate := 0.0   # (steps a second; 0: every frame)
+		if d2 > LAZY_FAR * LAZY_FAR:
+			rate = 40.0 if d2 < 3600.0 else (24.0 if d2 < 14400.0 else 12.0)
+		var cam := get_viewport().get_camera_3d() if d2 > 225.0 else null
+		if cam and state != "hunt" and (global_position - cam.global_position).dot(-cam.global_basis.z) < -float(kind["size"]) * float(kind["scale"]) * 4.0:
+			rate = 10.0   # (behind you)
+		if rate > 0.0 and _lazy_dt < 1.0 / rate:
 			return -1.0
 	var d := minf(_lazy_dt, 0.15)
 	_lazy_dt = 0.0
@@ -505,6 +512,10 @@ var _flash_on := false
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	if planet != null and not dead:   # (first: skipping a step costs next to nothing)
+		delta = _lazy_step(delta)
+		if delta < 0.0:
+			return
 	if _fly_wait and CosmosDragonfly.is_ready():
 		_fly_attach()
 	if _ray_wait and CosmosAeromanta.is_ready():
@@ -515,7 +526,7 @@ func _process(delta: float) -> void:
 		var cur: ArrayMesh = _rigged().current()
 		if cur != null and _fox.mesh != cur:
 			_fox.mesh = cur
-	if _dragon_due():   # (a drakaina built before its look changed: built again, here and now - live)
+	if (Engine.get_process_frames() + get_instance_id()) % 32 == 0 and _dragon_due():   # (a drakaina built before its look changed: built again, here and now - live)
 		_restyle()
 	if _kit and CreatureLook.ready(_kit):
 		CreatureLook.attach(_kit_groups, _kit.meshes, _mat)
@@ -536,10 +547,6 @@ func _process(delta: float) -> void:
 		if _dead_t > 7.0:
 			queue_free()
 		return
-	var ld := _lazy_step(delta)
-	if ld < 0.0:
-		return
-	delta = ld
 	var brood: GDScript = load(BROOD)
 	brood.tick(self, delta)   # (its life: growing up; a mate, the young - brood.gd)
 	if _hurt > 0.0 or _flash_on:   # (its hit flash: set only while it shows)
@@ -622,7 +629,10 @@ func _process(delta: float) -> void:
 				want = go.normalized()
 				var bite_at := reach + 0.9
 				speed = float(kind["run"]) if pd > bite_at else 0.0
-				if pd <= bite_at + 0.3:
+				if str(kind.get("form", "")) == "hooded_snake":   # (its strike: wound up first, its bite landing as it lands)
+					if _snake_blow(player, pd, bite_at, want, float(kind["bite"]) * brood.strength_at(brood.age_of(self))):
+						speed = 0.0
+				elif pd <= bite_at + 0.3:
 					facing = want
 					if _bite_cd <= 0.0:
 						_bite_cd = 1.2
@@ -637,7 +647,10 @@ func _process(delta: float) -> void:
 						if _rig != null and _rig.has_method("attack"):   # (a dinosaur's blow: its own move)
 							_rig.attack()
 	if not _fly:   # (animals keep out of towns: in one or near its edge - out, a hunt given up there)
-		var out := _town_out(me)
+		# (clear of every town: looked at again a third of a second on - each look goes through all the world's towns)
+		var tw := float(get_meta("town_t", 0.0)) - delta
+		var out := _town_out(me) if tw <= 0.0 else Vector3.ZERO
+		set_meta("town_t", tw if tw > 0.0 else (0.0 if out != Vector3.ZERO else 0.33))
 		if out != Vector3.ZERO:
 			var wout := planet.dir_world(out)
 			wout -= u * wout.dot(u)
@@ -814,39 +827,85 @@ func _slither(delta: float, v: float) -> void:
 	_head.position = get_meta("sl_head")   # (its head rides its body in the shader: its pivot kept still)
 
 
-## A hooded snake's temper, drawn by its shader (creature.gdshader's `cobra`; its state in metas): squaring up to you it
-## draws itself tall and back, its hood spread, swaying, its jaw parted; a bite is a strike of its own - its front thrown
-## out along the ground, the jaw wide over its fangs, held a breath, then drawn back into its coils and cocked again just
-## before the next (Morpheas's preview, upset and still: one every few seconds).
+## A hooded snake's blow at `foe`, `pd` m off along `want`: begun when it's in reach; turned after it while it winds up,
+## then set - so a step aside in time is a miss; the bite lands when the fangs do. True while it strikes (it stands).
+const SNAKE_EVERY := 2.0   # s: from one strike to the next
+const SNAKE_WIND := 0.55   # s: drawn back, its hood flared, hissing
+const SNAKE_OUT := 0.10    # s: thrown out
+const SNAKE_HOLD := 0.34   # s: its jaws shut on it, shaking
+const SNAKE_BACK := 0.60   # s: drawn back into its coils
+func _snake_blow(foe: Node3D, pd: float, bite_at: float, want: Vector3, harm: float) -> bool:
+	var st := float(get_meta("cb_strike", -1.0))
+	if st < 0.0:
+		if pd > bite_at + 0.3:
+			return false
+		facing = want
+		if _bite_cd <= 0.0:
+			_bite_cd = SNAKE_EVERY
+			set_meta("cb_strike", 0.0)
+			set_meta("cb_hit", false)
+		return true
+	if st < SNAKE_WIND * 0.8:
+		facing = want
+	if st >= SNAKE_WIND + SNAKE_OUT * 0.6 and not bool(get_meta("cb_hit", true)):
+		set_meta("cb_hit", true)
+		if pd <= bite_at + 0.9 and facing.dot(want) > 0.8:
+			harm *= SNAKE_EVERY / 1.2   # (as much in a minute as the other hunters' quicker bites)
+			if foe is CosmosCreature:
+				foe.set_meta("beast_kill", true)   # (if it dies of this: not your kill)
+				foe.hurt(harm, global_position)
+				if foe.dead:
+					_feed(foe)
+			else:
+				foe.hurt(harm, self)
+	return true
+
+
+## A hooded snake's temper, drawn by its shader (creature.gdshader's `cobra`; its state in metas): hunting you, close, it
+## stands tall, its hood spread, weaving from side to side, its jaw parted; its strike (_snake_blow) - drawn far back,
+## its hood flared wide, trembling; thrown out at the height of your waist, its jaw wide over its fangs; shut on what it
+## meets and shaken; then drawn back into its coils (Morpheas's preview, upset and still: one every few seconds).
 func _cobra(delta: float, v: float) -> void:
 	var t: float = float(get_meta("cb_t", 0.0)) + delta
 	set_meta("cb_t", t)
 	if t <= delta:   # (alive since before it could: its shader told where its neck stands)
 		CreatureLook.cobra_material(_mat, kind)
-	var threat := (state == "hunt" or (planet == null and state == "flee")) and v < 0.6
 	var near := state == "hunt" or (planet == null and state == "flee")
-	var cd := float(get_meta("cb_cd", 0.0))
 	var st := float(get_meta("cb_strike", -1.0))
-	if _bite_cd > cd + 0.5 or (planet == null and threat and st < 0.0 and fmod(t, 2.4) < delta):
+	var threat := near and v < 0.6 or st >= 0.0
+	if planet == null and threat and st < 0.0 and fmod(t, 2.4) < delta:
 		st = 0.0
-	set_meta("cb_cd", _bite_cd)
 	var sk := 0.0
 	var jaw := 0.12 + 0.06 * sin(t * 6.0) if threat else 0.0
-	var cock := 0.0
+	var rear_to := 0.6 if threat else (0.3 if near else 0.0)
+	var hood_to := 0.95 if near else (0.45 if state == "idle" else 0.2)
+	var weave := sin(t * 2.3) * 0.22 * float(threat)
 	if st >= 0.0:
 		st += delta
-		sk = 1.0 - pow(1.0 - clampf(st / 0.11, 0.0, 1.0), 3.0) if st < 0.22 else 1.0 - smoothstep(0.22, 0.72, st)
-		jaw = maxf(jaw, smoothstep(0.0, 0.07, st) * (1.0 - smoothstep(0.13, 0.2, st)))   # (wide on the way out, shut on what it meets)
-		if st > 0.75:
+		var hit := SNAKE_WIND + SNAKE_OUT
+		if st < SNAKE_WIND:
+			var w := smoothstep(0.0, SNAKE_WIND * 0.75, st)
+			rear_to = 0.6 + 0.75 * w
+			hood_to = 0.95 + 0.4 * w
+			jaw = lerpf(jaw, 0.4, w)
+			weave = weave * (1.0 - w) + sin(t * 47.0) * 0.012 * w   # (it stops weaving: still, but for a tremble)
+		elif st < hit + SNAKE_HOLD:
+			var k := clampf((st - SNAKE_WIND) / SNAKE_OUT, 0.0, 1.0)
+			sk = 1.0 - pow(1.0 - k, 2.5)
+			jaw = smoothstep(0.0, 0.5, k) * (1.0 - smoothstep(hit - 0.01, hit + 0.06, st))
+			weave = sin((st - hit) * 34.0) * 0.16 * smoothstep(hit + 0.04, hit + 0.1, st) * (1.0 - smoothstep(hit + SNAKE_HOLD - 0.1, hit + SNAKE_HOLD, st))
+		else:
+			sk = 1.0 - smoothstep(0.0, SNAKE_BACK, st - hit - SNAKE_HOLD)
+			weave *= 1.0 - sk
+		if st > hit + SNAKE_HOLD + SNAKE_BACK:
 			st = -1.0
-	elif threat:
-		cock = smoothstep(0.45, 0.1, _bite_cd)   # (wound up for the next)
 	set_meta("cb_strike", st)
-	var rear := lerpf(float(get_meta("cb_rear", 0.0)), (0.62 + 0.38 * cock) if threat else (0.25 if near else 0.0), 1.0 - exp(-delta * 7.0))
+	var rear := lerpf(float(get_meta("cb_rear", 0.0)), rear_to, 1.0 - exp(-delta * 9.0))
 	set_meta("cb_rear", rear)
-	var hood := lerpf(float(get_meta("cb_hood", 0.25)), 1.0 if near else (0.45 if state == "idle" else 0.2), 1.0 - exp(-delta * 5.0))
+	var hood := lerpf(float(get_meta("cb_hood", 0.25)), hood_to, 1.0 - exp(-delta * 7.0))
 	set_meta("cb_hood", hood)
 	_mat.set_shader_parameter("cobra", Vector4(rear + 0.06 * sin(t * 1.7) * rear, sk, hood * (1.0 - 0.6 * sk), jaw))
+	_mat.set_shader_parameter("cobra_weave", weave)
 	if not has_meta("cb_head"):
 		set_meta("cb_head", _head.position)
 	_head.position = get_meta("cb_head")   # (its head rides its neck in the shader: its pivot kept still)
@@ -855,21 +914,18 @@ func _cobra(delta: float, v: float) -> void:
 ## Whether this serpent was built with another look than its species' now (CosmosFauna's "dragon": its look's
 ## version) - a drakaina alive since before a change to it.
 func _dragon_due() -> bool:
-	if CosmosFauna.SPECIES.has(str(kind.get("id", ""))) and str(kind.get("form", "")) != str((CosmosFauna.SPECIES[kind["id"]][11] as Dictionary).get("form", "")):
+	if CosmosFauna.SPECIES.has(str(kind.get("id", ""))) and str(kind.get("form", "")) != str(CosmosFauna.looks(str(kind["id"])).get("form", "")):
 		return true   # (sculpted since: creature_forms.gd)
 	if str(kind.get("plan", "")) != "serpent" or not CosmosFauna.SPECIES.has(str(kind.get("id", ""))):
 		return false
-	return int(get_meta("dragon_v", 0)) != int((CosmosFauna.SPECIES[kind["id"]][11] as Dictionary).get("dragon", 0))
+	return int(get_meta("dragon_v", 0)) != int(CosmosFauna.looks(str(kind["id"])).get("dragon", 0))
 
 
 ## Built again with its species' look as it is now: its parts and skin made anew (on a worker, as at first), its
 ## motion's state let go.
 func _restyle() -> void:
-	var want: Dictionary = CosmosFauna.SPECIES[kind["id"]][11]
+	var want: Dictionary = CosmosFauna.looks(str(kind["id"]))
 	kind.merge(want, true)
-	kind["c1"] = CosmosFauna.SPECIES[kind["id"]][8]
-	kind["c2"] = CosmosFauna.SPECIES[kind["id"]][9]
-	kind["pattern"] = CosmosFauna.SPECIES[kind["id"]][10]
 	set_meta("dragon_v", int(want.get("dragon", 0)))
 	for c in _body.get_children():
 		_body.remove_child(c)

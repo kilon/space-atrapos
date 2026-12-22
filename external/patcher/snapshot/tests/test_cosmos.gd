@@ -680,6 +680,13 @@ func test_no_rain_or_snow_under_water() -> void:
 	fx._process(1.0 / 30.0)
 	var gp: GPUParticles3D = fx._parts.get("snow")
 	check(gp != null and gp.visible and gp.emitting, "over the water: snow falling round you")
+	# (the world turns: what falls goes with its ground, not left behind in space)
+	check(gp.local_coords, "the flakes live in the ground's frame")
+	var stood := pl.to_local(gp.global_position)
+	pl.global_transform = pl.global_transform.rotated_local(Vector3.UP, 0.01)
+	c.cam.global_position = pl.to_global(d * (pl.radius + 3.0) + d.cross(Vector3.UP).normalized() * 2.0)
+	fx._process(1.0 / 30.0)
+	check_lt(pl.to_local(gp.global_position).distance_to(stood), 0.1, "the world turned, you walked 2 m: the falling snow stays with its ground")
 	c.cam.global_position = pl.to_global(d * (pl.radius - 4.0))
 	check(fx._eye_under(c.cam), "the camera under the sea's level: under water")
 	fx._process(1.0 / 30.0)
@@ -780,18 +787,20 @@ func test_animals_live_flee_hunt_and_die() -> void:
 	var w := _on_foot(c)
 	for k in 10:
 		c._life()
+		for i in 8:   # (a herd comes in an animal a frame)
+			await tree.process_frame
 	check(c.creatures.size() >= 3, "animals appear round you (%d)" % c.creatures.size())
 	var kinds := c.fauna_of(w.planet)
 	check(kinds.size() >= 2, "the planet has its species (%s)" % ", ".join(kinds.map(func(k): return str(k["name"]))))
 	var grazer: CosmosCreature = null
 	var hunter: CosmosCreature = null
 	for x: CosmosCreature in c.creatures:
-		if x.kind["temper"] == "grazer" and grazer == null:
+		if x.kind["temper"] == "grazer" and grazer == null and float(x.kind["run"]) >= 4.0 and float(x.get_meta("age", 1.0)) >= 1.0:   # (a grown one of a quick kind)
 			grazer = x
-		if x.kind["temper"] == "predator" and float(x.kind["run"]) >= 4.0 and hunter == null:
+		if x.kind["temper"] == "predator" and float(x.kind["run"]) >= 4.0 and hunter == null and not x.kind.get("rampage", false) and float(x.get_meta("age", 1.0)) >= 1.0:   # (not a tyrannosaur: it goes for its prey)
 			hunter = x
 	if hunter == null:   # (a fast one: the 2D game's snakes only strike close)
-		var fast := kinds.filter(func(k): return k["temper"] == "predator")
+		var fast := kinds.filter(func(k): return k["temper"] == "predator" and not k.get("rampage", false))
 		fast.sort_custom(func(a, b): return float(a["run"]) > float(b["run"]))
 		for k in fast.slice(0, 1):
 			if true:
@@ -803,6 +812,7 @@ func test_animals_live_flee_hunt_and_die() -> void:
 	var u := w.up()
 	var side := w.heading.cross(u)
 	if grazer:
+		grazer.remove_meta("foe")
 		grazer.global_position = w.global_position + side * 6.0
 		var d0 := grazer.global_position.distance_to(w.global_position)
 		for k in 60:
@@ -810,11 +820,13 @@ func test_animals_live_flee_hunt_and_die() -> void:
 		check(grazer.global_position.distance_to(w.global_position) > d0 + 3.0, "a grazer runs from you (%.0f m -> %.0f m)" % [d0, grazer.global_position.distance_to(w.global_position)])
 	if hunter:
 		hunter.global_position = w.global_position - side * 20.0
+		hunter.set_meta("fed_ms", Time.get_ticks_msec() + 600000)   # (not hungry: it's you it goes for, not a goat of the herds about)
+		hunter.remove_meta("foe")
 		w.shield = 0.0   # (its bites on the hull, not the shield)
 		var hp0 := w.hp
 		for k in 240:
 			hunter._process(1.0 / 30.0)
-		check(w.hp < hp0, "a predator hunts you down and bites (%.0f -> %.0f)" % [hp0, w.hp])
+		check(w.hp < hp0, "a predator hunts you down and bites (%.0f -> %.0f) - %s, %s, %.0f m off, age %.2f" % [hp0, w.hp, hunter.kind.get("id"), hunter.state, hunter.global_position.distance_to(w.global_position), float(hunter.get_meta("age", 1.0))])
 		# Shoot it.
 		var shots := 0
 		while not hunter.dead and shots < 60:
@@ -3589,7 +3601,7 @@ func test_swimming_and_diving() -> void:
 	for k in 60:
 		w._process(1.0 / 30.0)
 	var depth := pl.radius - (w.global_position - pl.global_position).length()
-	var bob := CosmosWaters.wave_height(pl.to_local(w.global_position)) * 0.8   # (riding the sea's waves)
+	var bob := CosmosWaters.wave_height(pl.to_local(w.global_position)) * 0.95   # (riding the sea's waves)
 	check(w.swimming and not w.diving, "afloat in deep water")
 	check(absf(depth + bob - CosmosWalker.SWIM_DEPTH) < 0.2, "at swimming depth (%.2f m under the wave there)" % (depth + bob))
 	w.drive = {"move": Vector2.ZERO, "dive": true}
@@ -3606,7 +3618,7 @@ func test_swimming_and_diving() -> void:
 	w.drive = {"move": Vector2.ZERO}
 	for k in 90:
 		w._process(1.0 / 30.0)
-	depth = pl.radius - (w.global_position - pl.global_position).length() + CosmosWaters.wave_height(pl.to_local(w.global_position)) * 0.8
+	depth = pl.radius - (w.global_position - pl.global_position).length() + CosmosWaters.wave_height(pl.to_local(w.global_position)) * 0.95
 	check(not w.diving and w.swimming and depth < CosmosWalker.SWIM_DEPTH + 0.3, "back up and afloat (%.2f m)" % depth)
 	if w._anim:   # (the strokes go on as long as you swim: every clip model.json marks a loop loops - not once and frozen)
 		for k in ["swim", "swim_idle", "dive", "dive_idle", "swim_slow", "dive_fast", "climb", "climb_run", "climb_idle", "carry", "carry_idle"]:

@@ -45,6 +45,7 @@ const TAILS := ["don", "ros", "ax", "ops", "ion", "yx", "eus", "as"]
 ## shell, wings, a mushroom cap, glow - its colours and pattern, and its 2D
 ## numbers (height px / 55 = metres, speeds px/s / 30 = m/s, health, bite).
 ## [plan, 2D name, height px, walk, run, temper, hp, bite, c1, c2, pattern, extras]
+const BEASTS := preload("res://scripts/world/looks/creature_beasts.gd")
 const PLANS := {
 	"hoof": {"legs": 4, "body": Vector3(0.6, 0.7, 1.4), "leg_len": 0.9, "leg_w": 0.12, "neck": 0.6, "head": 0.34, "snout": 0.35, "tail": 0.3},
 	"small": {"legs": 4, "body": Vector3(0.5, 0.5, 0.8), "leg_len": 0.35, "leg_w": 0.1, "neck": 0.1, "head": 0.34, "snout": 0.15, "tail": 0.2},
@@ -138,25 +139,44 @@ const SETS := {
 const APEX := {"fo": ["trex", 0.3]}
 ## A great beast's prey, on its world with it.
 const APEX_PREY := {"trex": "triceratops"}
+## The plant eaters a set's worlds never lack: [these, how many of them at least] - seen in the open, in herds.
+const KINDS_V := 2   # (raised when design() picks otherwise: a running game asks it again)
+const GRAZERS := {"fo": [["goat", "sheep", "deer", "donkey", "hare", "tortoise", "pangolin"], 5], "ic": [["icestag", "icehare", "scuttler", "wisp"], 3],
+	"vo": [["ventcrab", "bloater"], 2]}
 ## The 2D game's tempers -> the 3D creature's (how it behaves).
 const TEMPERS := {"calm": "calm", "grazer": "grazer", "skittish": "skittish", "predator": "predator", "slow": "grazer", "bird": "skittish", "soar": "skittish", "drift": "grazer"}
 
 
 ## One of the 2D game's species, built for CosmosCreature (`plan`: on another body plan - Morpheas's).
+## What species `id` looks like now: its row's shape and colours, with its look (creature_beasts.gd) over them.
+static func looks(id: String) -> Dictionary:
+	var sp: Array = SPECIES[id]
+	var out: Dictionary = (sp[11] as Dictionary).duplicate()
+	out["c1"] = sp[8]
+	out["c2"] = sp[9]
+	out["pattern"] = sp[10]
+	if not out.has("model"):
+		out.merge(BEASTS.look(id), true)
+	return out
+
+
 static func species(id: String, rng: RandomNumberGenerator, plan := "") -> Dictionary:
 	var sp: Array = SPECIES[id]
 	var k: Dictionary = (PLANS[plan if PLANS.has(plan) else sp[0]] as Dictionary).duplicate()
 	k["plan"] = plan if PLANS.has(plan) else sp[0]   # (CreatureLook: its torso, its coat, its feet)
 	k.merge(sp[11], true)
+	var lk: Dictionary = {} if k.has("model") else BEASTS.look(id)   # (what it looks like: creature_beasts.gd)
+	k.merge(lk, true)
 	var b: Vector3 = k["body"]
 	var height_m := float(sp[2]) / 55.0
-	var size := height_m / maxf(float(k["leg_len"]) + b.y + float(k.get("alt", 0.0)) * 0.0, 0.3)
+	var size := height_m / float(k.get("stand", maxf(float(k["leg_len"]) + b.y, 0.3)))   # ("stand": how tall it stands, its units - when that is not its legs and body)
 	if k.has("metres"):   # (a model made in metres - a dinosaur: its true size)
 		size = float(k["metres"])
 	var mon := bool(k.get("monster", false))
 	k.merge({"name": sp[1], "id": id, "temper": TEMPERS.get(sp[5], "grazer"), "temper2d": sp[5], "size": size, "monster": mon,
 		"horns": int(k.get("horns", 0)), "crest": bool(k.get("crest", false)),
-		"c1": sp[8], "c2": sp[9], "pattern": sp[10], "eyes": (sp[9] as Color) if float(k.get("glow", 0.0)) > 0.0 else Color(0.1, 0.08, 0.05),
+		"c1": lk.get("c1", sp[8]), "c2": lk.get("c2", sp[9]), "pattern": lk.get("pattern", sp[10]),
+		"eyes": (lk.get("c2", sp[9]) as Color) if float(k.get("glow", 0.0)) > 0.0 and not lk.has("iris") else Color(0.1, 0.08, 0.05),
 		"walk": maxf(float(sp[3]) / 30.0, 0.3), "run": maxf(float(sp[4]) / 30.0, 0.4), "hp": float(sp[6]), "bite": float(sp[7]),
 		"scale": 1.0, "herd": bool(k.get("herd", false)) or (sp[5] == "grazer" and rng.randf() < 0.4)}, true)
 	return k
@@ -236,6 +256,15 @@ static func design(shape: PlanetShape, seed: int, type: String) -> Array:
 				var prey: String = APEX_PREY.get(str(APEX[set][0]), "")   # (its prey with it: a tyrannosaur's world has its triceratops)
 				if prey != "" and not out.any(func(k): return str(k.get("id", "")) == prey):
 					out.append(species(prey, arng))
+		if GRAZERS.has(set):   # (on a roll of its own, after the rest: the worlds keep the animals they had)
+			var grng := RandomNumberGenerator.new()
+			grng.seed = seed * 173 + 29
+			var ids := out.map(func(k): return str(k.get("id", "")))
+			var more: Array = (GRAZERS[set][0] as Array).filter(func(i): return not ids.has(i))
+			var lack: int = int(GRAZERS[set][1]) - ((GRAZERS[set][0] as Array).size() - more.size())
+			while lack > 0 and not more.is_empty():
+				lack -= 1
+				out.append(species(more.pop_at(grng.randi() % more.size()), grng))
 		return out
 	var n: int = COUNT_BY_TYPE.get(type, 2)
 	var L := shape.look

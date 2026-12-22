@@ -178,3 +178,14 @@ func test_flora_quad_cages() -> void:
 					check(wind == (mid in ["flora.leaf", "flora.card", "flora.grass", "flora.bloom"]), "%s: %s's wind flag" % [dname, mid])
 		check(ec.has("cage1"), "%s: its cage" % dname)
 		print(line + " | %d us" % us)
+
+
+## The stones' pictures (normal maps, heights, tones): there on everything stone - the rocks, the caves, the ore boulders.
+func test_rock_pictures() -> void:
+	(load("res://scripts/world/looks/surface_tex.gd") as GDScript).call("ensure")
+	for n: String in ["rock", "cave", "deposit"]:
+		var sh: Shader = load("res://shaders/world/%s.gdshader" % n)
+		var t: TextureLayered = sh.get_default_texture_parameter("rock_tex") as TextureLayered
+		check(t != null, "%s: has the stones' pictures" % n)
+		if t != null:
+			check_eq(t.get_layers(), 8, "%s: six stones, a grain, lichen" % n)

@@ -14,7 +14,7 @@ extends RefCounted
 
 const MMC := preload("res://scripts/world/models/mm_compat.gd")   # (MultiMeshes with custom data in the web's renderer: white colours too)
 const PLANET_TYPES := ["ocean", "ice", "volcanic", "moon", "gas_giant"]
-const SEA_LIFE := ["kelp", "seagrass", "coral_branch", "coral_dome", "coral_fan", "sponge", "urchin", "fish", "ray", "eel", "jelly", "rock", "all"]
+const SEA_LIFE := ["kelp", "seagrass", "coral_branch", "coral_dome", "coral_fan", "sponge", "urchin", "fish", "ray", "eel", "jelly", "reef", "coral_table", "anemone", "starfish", "weed", "tube_worms", "lantern", "vent", "turtle", "shark", "rock", "all"]
 const DIGS := ["pit", "trench", "tunnel"]
 
 
@@ -84,7 +84,7 @@ static func _list() -> Array:
 			"empires": [], "params": [], "build": _caves},
 		# --- Underwater ---
 		{"id": "sea_life", "label": "Sea life", "category": "Underwater", "source": "res://scripts/world/looks/underwater_look.gd",
-			"about": "A sea world's life (UnderwaterLook.design_of): kelp, sea grass, corals, sponges, urchins, boulders, fish, a ray, an eel, a jellyfish - or all of them.",
+			"about": "A sea world's life (UnderwaterLook.design_of): kelp, sea grass, corals, reef outcrops, anemones, sponges, urchins, the deep's glowing pens and vents, boulders, fish, a ray, an eel, a jellyfish, a turtle, a shark - or all of them.",
 			"empires": [], "params": [["kind", "all", SEA_LIFE]], "build": _sea_life},
 		# --- Roads, towns ---
 		{"id": "road", "label": "Roads", "category": "Roads", "source": "res://scripts/world/looks/road_look.gd",
@@ -112,7 +112,7 @@ static func _list() -> Array:
 			"about": "The sea's hover vessels (hover_ship_look.gd - no class name): a hover skiff (the fishing boats), a hover freighter (its containers, the bridge tower aft) and a hover ferry (its saloon, the upper deck on its roof, the bridge) - riding over the waves on their glowing pads, thruster pods astern, rails with the gangway's gap and boarding steps, the helm console.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "merchant", ["fisher", "merchant", "ferry"]], ["glow", true]], "build": _hover_ship},
 		{"id": "farm_vehicles", "label": "Farm vehicles", "category": "Ships", "source": "res://scripts/world/looks/farm_hover_look.gd",
-			"about": "The farms' hover vehicles (farm_hover_look.gd - no class name): the hover barges' family on the land - a tiller (its tines astern), a harvester (its header and reel, the grain tank), a sprayer (its drum, the booms high over the rows) and a loader (a flatbed for the farms' freight: a container's clamps on its bed, a headboard) - riding on their glowing pads, the helm under a canopy.",
+			"about": "The farms' hover vehicles (farm_hover_look.gd - no class name): working machines of the land - a wedge-nosed armoured chassis on ducted lift fans, jets over its stern, a glass cab round the helm: a tiller (its tines astern), a harvester (its header and reel, the grain tank), a sprayer (its drum, the booms high over the rows) and a loader (a flatbed for the farms' freight: a container's clamps on its bed, a headboard) - riding on the light of their fans.",
 			"empires": CosmosTown.LOOKS.keys().filter(func(k): return str(k) != "" and EmpireKit.LOOKS.has(str(k))), "params": [["kind", "tiller", ["tiller", "harvester", "sprayer", "loader"]], ["glow", true]], "build": _farm_vehicle},
 		{"id": "farmland", "label": "Farmland", "category": "Towns", "source": "res://scripts/world/looks/farmland_look.gd",
 			"about": "A city's farmland (farmland_look.gd - no class name): a field of each crop between its dry-stone walls (wheat, barley, vines, olives, greens, fallow, stubble), a farmhouse, the farm market, an olive tree.",
@@ -189,7 +189,7 @@ static func _list() -> Array:
 			"empires": [], "params": [["effect", "mining_sparks", Fx.names()]], "build": _fx},
 		{"id": "weather", "label": "Weather", "category": "Effects", "source": "res://scripts/world/looks/weather_look.gd",
 			"about": "What falls round you (WeatherLook): rain, snow, ash, the rain's splashes - GPU particles - and a storm's lightning bolt.",
-			"empires": [], "params": [["kind", "rain", ["rain", "snow", "ash", "splash", "lightning"]]], "build": _weather},
+			"empires": [], "params": [["kind", "rain", ["rain", "snow", "ash", "splash", "hail", "hop", "lightning"]]], "build": _weather},
 		{"id": "twister", "label": "Twister", "category": "Effects", "source": "res://scripts/world/looks/twister_look.gd",
 			"about": "A twister (TwisterLook): the funnel from the cloud base to the ground - bent, boiling, streaked the way it spins - the dust at its foot and the debris it carries; a waterspout, a fire whirl, a snow devil, a dust devil.",
 			"empires": [], "params": [["kind", "twister", TwisterLook.KINDS.keys()]], "build": _twister},
@@ -1265,6 +1265,8 @@ static func _sea_life(s: GDScript, c: Dictionary) -> Dictionary:
 	items.append(["eel", dz["eel"]["arrays"], func(): return s.call("life_material", 2, 1.0, 0.0), eel_s, null, "eel"])
 	var jl := float(dz["jelly"]["size"])
 	items.append(["jelly", dz["jelly"]["arrays"], func(): return s.call("life_material", 3, jl, 0.0), jl * 2.0, Color(0.5, 0.5, 0.5, 0.3), "jelly"])
+	items.append(["turtle", dz["turtle"]["arrays"], func(): return s.call("life_material", 4, 1.0, 0.0), 1.9, null, "turtle"])
+	items.append(["shark", dz["shark"]["arrays"], func(): return s.call("life_material", 5, 1.0, 0.0), 1.0, null, "shark"])
 	var rock_m := ShaderMaterial.new()   # (made here, not later: its tone is the boulder's colour properties')
 	rock_m.shader = k.get("ROCK")
 	rock_m.set_shader_parameter("tone", dz["rock_tone"])
@@ -1833,7 +1835,13 @@ static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 			return {"model": tm, "size": 9.0}
 	if d.has("building"):
 		var b: Dictionary = d["building"]
-		return {"surfaces": [{"arrays": b["arrays"], "material": func(): return CosmosTown.material(emp), "name": part.capitalize()}], "size": 9.0,
+		var fsf: Array = [{"arrays": b["arrays"], "material": func(): return CosmosTown.material(emp), "name": part.capitalize()}]
+		var yd: Dictionary = d.get("yard", {})
+		if not yd.is_empty():   # (what stands about it - farm_yard.gd)
+			fsf.append({"arrays": yd["arrays"], "material": func(): return (s.call("material") as Material), "name": "Yard"})
+			for t: Transform3D in yd["trees"]:
+				fsf.append({"arrays": s.call("olive_tree", str(yd["tree"])), "material": func(): return (s.call("tree_material") as Material), "xform": t, "name": "Tree"})
+		return {"surfaces": fsf, "size": 9.0,
 			"note": "%s: %d solid blocks, %d doors" % [part, (b["solids"] as Array).size(), (b["doors"] as Array).size()]}
 	var mat := func(): return (s.call("material") as Material)
 	var tmat := func(): return (s.call("tree_material") as Material)

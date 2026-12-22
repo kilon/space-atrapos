@@ -25,7 +25,8 @@ const HITCH_MS := 25.0        # a frame this long counts as a hitch
 const FREEZE_MS := 50.0       # any frame this long fails a scenario (a stutter you'd see)
 
 var results: Array = []
-var _filter := ""
+var _filter := ""             # (several: "a town|a forest")
+var _weigh := false           # --weigh: what the drawing goes on, branch by branch
 var _shots := false           # --shots: a screenshot of each scenario (user://fps_shots/)
 var _attrib := false          # --attrib: for a slow scenario, what its frame time goes on
 var _timed := false           # --timed: each script's _process / _physics_process timed on the main thread
@@ -46,6 +47,7 @@ func _run() -> void:
 	var args: Array = Array(OS.get_cmdline_user_args())
 	_attrib = args.has("--attrib")
 	_timed = args.has("--timed")
+	_weigh = args.has("--weigh")
 	_shots = args.has("--shots")
 	for a in args:
 		if a.begins_with("--target="):
@@ -83,7 +85,7 @@ func _run() -> void:
 ## A section runs if the filter names it ("space", "surface", "thalassa") or
 ## one of its scenarios ("space: battle" - its scenario names begin with it).
 func _wanted(section: String) -> bool:
-	return _filter == "" or section.contains(_filter) or _filter.contains(section)
+	return _filter == "" or Array(_filter.split("|")).any(func(f): return section.contains(f) or f.contains(section))
 
 
 ## Measures `name` for SECONDS (after WARMUP), calling _drive every frame.
@@ -92,8 +94,10 @@ var _sr := 0
 
 
 func _measure(name: String, seconds := SECONDS) -> void:
-	if _filter != "" and not name.contains(_filter):
+	if _filter != "" and not Array(_filter.split("|")).any(func(f): return name.contains(f)):
 		return
+	if _timed and OS.get_environment("ATRAPOS_TIMED_FIRST") != "":   # (what freezes just as you arrive: timed before the measuring)
+		await _time_scripts()
 	var t_end := Time.get_ticks_usec() + int(WARMUP * 1e6)
 	while Time.get_ticks_usec() < t_end:
 		await process_frame
@@ -106,6 +110,7 @@ func _measure(name: String, seconds := SECONDS) -> void:
 	var last := Time.get_ticks_usec()
 	t_end = last + int(seconds * 1e6)
 	while last < t_end:
+		var work: Array = load("res://scripts/core/jobs.gd").busy_names()   # (the workers' jobs as the frame began: a stutter's suspects)
 		await process_frame
 		if _drive.is_valid():
 			_drive.call()
@@ -115,12 +120,12 @@ func _measure(name: String, seconds := SECONDS) -> void:
 		if frames[-1] > 30.0:   # (a stutter: what it was - scripts or drawing, and what appeared in it)
 			var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 			var res := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
-			print("       stutter %.1f ms at %.2f s: scripts %.1f ms, render cpu %.1f ms, gpu %.1f ms; nodes %+d, resources %+d, video mem %.0f MB" % [
+			print("       stutter %.1f ms at %.2f s: scripts %.1f ms, render cpu %.1f ms, gpu %.1f ms; nodes %+d, resources %+d, video mem %.0f MB; at work: %s" % [
 				frames[-1], frames.reduce(func(a, b): return a + b, 0.0) / 1000.0,
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 				RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
 				RenderingServer.viewport_get_measured_render_time_gpu(vp), nodes - _sn, res - _sr,
-				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, work + load("res://scripts/core/jobs.gd").busy_names()])
 		_sn = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		_sr = int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
 		cost["script"] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
@@ -140,12 +145,66 @@ func _measure(name: String, seconds := SECONDS) -> void:
 		await _time_scripts()
 	if OS.get_environment("ATRAPOS_DRAW_LOG") != "":
 		_draw_log()
+	if _weigh:
+		await _weigh_scene()
+
+
+## (--weigh) What the drawing goes on: each branch of the scene hidden in turn - the triangles, draw calls and graphics
+## time gone with it -, the heavy ones looked into further.
+func _weigh_scene() -> void:
+	var all := await _drawn()
+	print("       drawn: %.2fM triangles, %d calls, gpu %.2f ms" % [all[0] / 1e6, all[1], all[2]])
+	for c in root.get_children():
+		await _weigh_in(c, all, 1)
+
+
+func _weigh_in(n: Node, all: Array, depth: int) -> void:
+	var by := {}   # (children alike weighed together: a name without its number)
+	for c in n.get_children():
+		if (c is Node3D and c.visible) or not c is Node3D:
+			var key := String(c.name).rstrip("0123456789_@")
+			if not by.has(key):
+				by[key] = []
+			by[key].append(c)
+	for key: String in by:
+		var hid := []
+		for c: Node in by[key]:
+			var roots: Array = [c] if c is Node3D else c.find_children("*", "Node3D", false, false)
+			for r: Node3D in roots:
+				if r.visible:
+					r.visible = false
+					hid.append(r)
+		if hid.is_empty():
+			continue
+		var now := await _drawn()
+		for r in hid:
+			if is_instance_valid(r):
+				r.visible = true
+		var tris: float = all[0] - now[0]
+		if tris > maxf(1e5, all[0] * 0.05) or all[2] - now[2] > 0.4:
+			print("       %s%s x%d: %.2fM triangles, %d calls, gpu %.2f ms" % ["  ".repeat(depth), key, by[key].size(), tris / 1e6, all[1] - now[1], all[2] - now[2]])
+			if depth < 6 and by[key].size() == 1:
+				await _weigh_in(by[key][0], all, depth + 1)
+
+
+func _drawn() -> Array:
+	var out := [0.0, 0.0, 0.0]
+	var vp := root.get_viewport_rid()
+	for i in 12:
+		await process_frame
+		if _drive.is_valid():
+			_drive.call()
+		if i >= 4:
+			out[0] += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 8.0
+			out[1] += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) / 8.0
+			out[2] += RenderingServer.viewport_get_measured_render_time_gpu(vp) / 8.0
+	return out
 
 
 ## (--timed) Each script's own processing timed on the main thread: every scripted node's _process
 ## switched off and called from here instead, each call timed, over 120 frames - its
 ## ms a frame, summed by script (exact, not a frame-time difference). Then switched back on.
-func _time_scripts(frames := 120) -> void:
+func _time_scripts(frames := 400) -> void:
 	var procs: Array = []
 	for n in root.find_children("*", "", true, false):
 		var sc: Script = n.get_script()
@@ -160,8 +219,45 @@ func _time_scripts(frames := 120) -> void:
 	CW.set("time_steps", true)
 	CW.set("step_us", {})
 	var t0 := Time.get_ticks_usec()
+	var fresh: Array = []   # (what arrives meanwhile: timed too)
+	var on_new := func(n: Node) -> void: fresh.append(n)
+	node_added.connect(on_new)
+	print("       pipelines before: %s" % [_pipes()])
+	var looks := _looks()   # (every shader in use: one that's new just as the engine stalls was compiled there)
+	var marks: Array = []   # (what the engine did between two frames, when: a long wait's place found by the biggest gap)
+	var mark := func(what: String) -> void: marks.append([Time.get_ticks_usec(), what])
+	var m_add := func(n: Node) -> void: mark.call("+ %s (%s)" % [n.name, n.get_parent().name if n.get_parent() != null else ""])
+	var m_rem := func(n: Node) -> void: mark.call("- %s (%s)" % [n.name, n.get_parent().name if n.get_parent() != null else ""])
+	var m_phys := func() -> void: mark.call("physics step")
+	var m_pre := func() -> void: mark.call("draw begins")
+	var m_post := func() -> void: mark.call("drawn")
+	node_added.connect(m_add)
+	node_removed.connect(m_rem)
+	physics_frame.connect(m_phys)
+	RenderingServer.frame_pre_draw.connect(m_pre)
+	RenderingServer.frame_post_draw.connect(m_post)
 	for f in frames:
+		for n in fresh:
+			if is_instance_valid(n) and n.get_script() != null and n.is_processing() and n.has_method("_process"):
+				procs.append([n, (n.get_script() as Script).resource_path.get_file()])
+				n.set_process(false)
+		fresh.clear()
+		var w0 := Time.get_ticks_usec()
+		marks.clear()
 		await process_frame
+		var w1 := Time.get_ticks_usec()
+		if w1 - w0 > 40000:   # (outside the scripts' processing: the engine, physics, deferred calls, coroutines)
+			print("       wait: %.1f ms between frames at %d (physics %.1f ms, pipelines %s)" % [(w1 - w0) / 1000.0, f, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, _pipes()])
+			if w1 - w0 > 80000:
+				var now := _looks()
+				for k in now:
+					if not looks.has(k):
+						print("         new: %s - %s" % [now[k], str(k).left(400)])
+				looks.merge(now)
+			var seq: Array = [[w0, "the scripts done"]] + marks + [[w1, "the next frame"]]
+			for i in range(1, seq.size()):
+				if int(seq[i][0]) - int(seq[i - 1][0]) > 15000:
+					print("         %.1f ms from \"%s\" to \"%s\"" % [(int(seq[i][0]) - int(seq[i - 1][0])) / 1000.0, seq[i - 1][1], seq[i][1]])
 		if _drive.is_valid():
 			_drive.call()
 		var dt := root.get_process_delta_time()
@@ -172,9 +268,24 @@ func _time_scripts(frames := 120) -> void:
 			if not n.is_inside_tree():
 				continue
 			var a := Time.get_ticks_usec()
+			var before: Dictionary = (CW.get("step_us") as Dictionary).duplicate() if e[1] == "cosmos.gd" else {}
 			n._process(dt)
-			cost[e[1]] = cost.get(e[1], 0) + Time.get_ticks_usec() - a
+			var us := Time.get_ticks_usec() - a
+			cost[e[1]] = cost.get(e[1], 0) + us
+			if us > 12000:   # (a hitch: whose, and the frame's own step when it's the world's)
+				print("       hitch: %s (%s) %.1f ms at frame %d" % [e[1], n.name, us / 1000.0, f])
+				if e[1] == "cosmos.gd":
+					var su: Dictionary = CW.get("step_us")
+					for k in su:
+						if int(su[k]) - int(before.get(k, 0)) > 4000:
+							print("         %s: %.1f ms" % [k, (int(su[k]) - int(before.get(k, 0))) / 1000.0])
 			calls[e[1]] = calls.get(e[1], 0) + 1
+	node_added.disconnect(on_new)
+	node_added.disconnect(m_add)
+	node_removed.disconnect(m_rem)
+	physics_frame.disconnect(m_phys)
+	RenderingServer.frame_pre_draw.disconnect(m_pre)
+	RenderingServer.frame_post_draw.disconnect(m_post)
 	var wall := (Time.get_ticks_usec() - t0) / 1000.0 / frames
 	for e in procs:
 		if is_instance_valid(e[0]):
@@ -245,6 +356,45 @@ func _draw_log() -> void:
 
 
 ## The average frame (ms) over `n` frames.
+## Shader pipelines made so far: [for meshes, surfaces, draws, specialised].
+## Every kind of material drawn now ({what tells its shader apart: a node wearing it}).
+func _looks() -> Dictionary:
+	var out := {}
+	for n: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		var ms: Array = [n.material_override, n.material_overlay]
+		var mesh: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh != null else null)
+		if mesh != null:
+			for i in mesh.get_surface_count():
+				ms.append(mesh.surface_get_material(i))
+				if n is MeshInstance3D:
+					ms.append(n.get_surface_override_material(i))
+		if n is GPUParticles3D:
+			ms.append(n.process_material)
+		for m in ms:
+			if m == null:
+				continue
+			var k := ""
+			if m is ShaderMaterial:
+				k = str(m.shader.resource_path if m.shader != null and m.shader.resource_path != "" else m.shader)
+			else:
+				k = m.get_class()
+				for p: Dictionary in m.get_property_list():
+					if p["type"] in [TYPE_BOOL, TYPE_INT] and int(p["usage"]) & PROPERTY_USAGE_STORAGE and not str(p["name"]).begins_with("resource"):
+						var v: Variant = m.get(p["name"])
+						if int(v) != 0:
+							k += " %s=%d" % [p["name"], int(v)]
+					elif str(p["name"]).ends_with("_texture") and m.get(p["name"]) != null:
+						k += " " + str(p["name"])
+			if not out.has(k):
+				out[k] = str(root.get_path_to(n)).right(110)
+	return out
+
+
+func _pipes() -> Array:
+	return [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW,
+		Performance.PIPELINE_COMPILATIONS_SPECIALIZATION].map(func(m): return int(Performance.get_monitor(m)))
+
+
 func _avg_frame(n := 40) -> float:
 	for i in 5:
 		await process_frame

@@ -285,6 +285,9 @@ static func warm_mesh() -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = b.norms
 	arr[Mesh.ARRAY_COLOR] = b.cols
 	arr[Mesh.ARRAY_TEX_UV] = b.uvs
+	var u2 := PackedVector2Array()   # (as the made ones': how near a join - SkinBlend.grown)
+	u2.resize(b.verts.size())
+	arr[Mesh.ARRAY_TEX_UV2] = u2
 	arr[Mesh.ARRAY_CUSTOM0] = b.custom
 	arr[Mesh.ARRAY_INDEX] = b.idx
 	var m := ArrayMesh.new()
@@ -502,17 +505,27 @@ class Body:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		# (as ECurve cages: a smooth object a tube, the fins and plates flat)
 		arr = b.ec_cages(arr, kind)["arrays"]
-		_melt(arr, L)
+		preload("res://scripts/world/looks/skin_blend.gd").grown(arr, 0.45, 70, L * 0.03, true, _bare(arr), 1)   # (its necks, legs and heads grown out of its body, finer and tinted there)
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		LodKit.later(m, [arr], Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, true)   # (its levels of detail, morphing - LodKit, LodMorph)
 		return {"mesh": m, "spheres": b.spheres}
 
+	## Its points that aren't skin (belts, plates, hair, horns, fins, eyes): they lie on it, not grown into it.
+	static func _bare(arr: Array) -> PackedByteArray:
+		var w: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]
+		var out := PackedByteArray()
+		out.resize(w.size() / 4)
+		for i in out.size():
+			out[i] = 0 if int(w[i * 4 + 3] + 0.5) / 8 in [HIDE, SCALE, SOFT, WET] else 1
+		return out
+
 	## Its necks, legs and heads grown out of its body (SkinBlend) - no crease where they meet.
 	static func _melt(arr: Array, length: float) -> void:
-		var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], 0.35, 70, length * 0.018)
+		var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], 0.45, 70, length * 0.03, arr[Mesh.ARRAY_COLOR], _bare(arr))
 		arr[Mesh.ARRAY_VERTEX] = bl[0]
 		arr[Mesh.ARRAY_NORMAL] = bl[1]
+		arr[Mesh.ARRAY_COLOR] = bl[2]
 
 	## (Morpheas) Kind `kind` built with properties `vals` (AssetProps.values), in its parts: the body's arrays as
 	## {part id: arrays} and its joints - each entity its own part.

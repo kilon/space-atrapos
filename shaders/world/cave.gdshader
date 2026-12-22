@@ -11,7 +11,10 @@ render_mode cull_back;
 global uniform float game_time;   // (the world's clock: stops while the game is paused - TIME never does; scripts/core/game_clock.gd)
 #endif
 
+#include "res://shaders/world/rock_tex.gdshaderinc"
+
 uniform mat4 planet_inv;
+uniform int stone = 1;               // what it is: a layer of the stones' pictures (rock_tex.gdshaderinc)
 uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float radius = 3000.0;
 uniform vec4 rock_a : source_color = vec4(0.42, 0.38, 0.32, 1.0);   // the rock's two tones (its beds)
@@ -55,11 +58,17 @@ void fragment() {
 	float n_mid = nz(p / 7.3 + 0.37);
 	float n_fine = nz(p / 1.3 + 0.11);
 	float n_grit = nz(p / 0.31 + 0.53);
-	// (its relief: the noise's slope across the face, two scales)
-	float e1 = 0.12;
-	vec3 g1 = vec3(nz((p + vec3(e1, 0.0, 0.0)) / 1.3 + 0.11), nz((p + vec3(0.0, e1, 0.0)) / 1.3 + 0.11), nz((p + vec3(0.0, 0.0, e1)) / 1.3 + 0.11)) - n_fine;
-	float e2 = 0.03;
-	vec3 g2 = vec3(nz((p + vec3(e2, 0.0, 0.0)) / 0.31 + 0.53), nz((p + vec3(0.0, e2, 0.0)) / 0.31 + 0.53), nz((p + vec3(0.0, 0.0, e2)) / 0.31 + 0.53)) - n_grit;
+	// Its relief: its stone's normal map laid on from three sides, once broad, once at its own size (the derivatives from
+	// the view's place: the planet's are too far from its middle for a float's fine steps).
+	mat3 VL = mat3(planet_inv) * mat3(INV_VIEW_MATRIX);
+	vec3 dx = VL * dFdx(VERTEX), dy = VL * dFdy(VERTEX);
+	vec3 w3 = pow(abs(nl), vec3(6.0));
+	w3 /= w3.x + w3.y + w3.z + 1e-5;
+	float near = 1.0 - smoothstep(0.012, 0.05, length(dx) + length(dy));
+	float h1;
+	float h2 = 0.5;
+	vec4 T1 = rk_solid(p, dx, dy, w3, stone, stone, 2.3, h1);
+	vec4 T2 = near > 0.0 ? rk_solid(p + 5.3, dx, dy, w3, stone, stone, 0.6, h2) : vec4(0.0, 0.0, 0.0, 0.5);
 	// Beds: layers across the walls, a little tilted and wavy; ledges where they change.
 	float bed_y = alt + (n_big - 0.5) * 9.0 + dot(p, vec3(0.031, 0.0, 0.017));
 	float band = fract(bed_y / 2.3);
@@ -76,7 +85,7 @@ void fragment() {
 	col = mix(col, floor_col.rgb * (0.75 + 0.5 * n_fine), flr * smoothstep(0.25, 0.6, n_mid + 0.25));
 	float damp = wet * smoothstep(0.35, 0.7, n_big * 0.6 + n_mid * 0.5 + flr * 0.15);
 	col *= 1.0 - 0.45 * damp;
-	col *= 0.8 + 0.4 * n_grit;
+	col *= (0.85 + 0.3 * n_grit) * mix(1.0, T1.w * 2.0, 1.0 - 0.5 * flr) * mix(1.0, T2.w * 2.0, 0.7 * near * (1.0 - 0.5 * flr));
 	float r = mix(rough, 0.28, damp);
 	vec3 glow = vec3(0.0);
 	float bump = 1.0;
@@ -134,16 +143,16 @@ void fragment() {
 		r = 0.08;
 		bump = 0.0;
 	}
-	vec3 gl = (g1 / e1 * 0.5 + g2 / e2 * 0.12) * bump;
+	vec3 gl = (T1.xyz + T2.xyz * 0.7 * near) * bump * (1.0 - 0.45 * flr);   // (mud and grit lie in it on the floors)
 	gl -= nl * dot(gl, nl);
-	vec3 n2 = normalize(nl - gl * 0.5);
+	vec3 n2 = normalize(nl - gl);
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (transpose(mat3(planet_inv)) * n2));
 	ALBEDO = col;
 	ROUGHNESS = r;
 	METALLIC = 0.0;
 	SPECULAR = mix(0.3, 0.6, max(damp, ice));
 	EMISSION = glow;
-	AO = 0.75 + 0.25 * n_mid;
+	AO = 0.62 + 0.18 * n_mid + 0.2 * smoothstep(0.1, 0.5, h1);
 }
 
 void light() {

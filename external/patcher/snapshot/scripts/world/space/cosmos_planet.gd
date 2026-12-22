@@ -1299,6 +1299,7 @@ func _nf_collect() -> void:
 			tw.material_override = _leaf_mat
 			tw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(g[5]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			tw.visible = false
+			tw.visibility_range_end = 8000.0   # (you gone to another world: the last gathering was drawn from there too - millions of triangles)
 			_nf.add_child(tw)
 			back[key] = tw
 		var m := tw.multimesh

@@ -131,7 +131,7 @@ var _planet_at := Vector3(INF, INF, INF)
 var _planet_id := ""
 
 func _sweep_planet() -> void:
-	var w: Node3D = cosmos.get("walker")
+	var w: Node3D = cosmos.get("walker") if is_instance_valid(cosmos.get("walker")) else null
 	var pl: CosmosPlanet = null
 	var at := Vector3.ZERO
 	var reach := SIGHT_FOOT
