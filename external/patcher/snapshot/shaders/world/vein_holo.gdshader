@@ -45,12 +45,19 @@ void fragment() {
 			discard;
 		}
 	}
+	float far = 1.0 - smoothstep(25.0, 90.0, me);   // (the fine things only near)
 	if (wire > 0.5) {
-		ALBEDO = mix(c, vec3(1.0), pulse * 0.6);
-		ALPHA = k * left * (behind ? 0.75 : 0.95);
+		// (the cage: fine lines, a spark running along them where the pulse passes)
+		float spark = step(0.86, fract(dot(lpos, vec3(1.7, 2.3, 1.9)) * 0.6 - game_time * 1.4));
+		ALBEDO = mix(c, vec3(1.0), clamp(pulse * 0.7 + spark * 0.5 * far, 0.0, 1.0));
+		ALPHA = k * left * (behind ? 0.6 : 0.85) * (0.6 + 0.4 * max(pulse, spark));
 	} else {
-		float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
-		ALBEDO = c;
-		ALPHA = k * left * (0.025 + rim * 0.16 + pulse * 0.12) * (behind ? 0.85 : 1.0);
+		float rim = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.4);
+		// (thin scan slices through it, and its grain: motes of ore held in the glass)
+		float slice = smoothstep(0.8, 1.0, sin(length(lpos) * 26.0 - game_time * 2.0) * 0.5 + 0.5) * far;
+		vec3 cell = floor(lpos * 5.0);
+		float mote = step(0.9, fract(sin(dot(cell, vec3(12.9, 78.2, 37.7))) * 4375.5)) * smoothstep(0.32, 0.1, length(fract(lpos * 5.0) - 0.5)) * far;
+		ALBEDO = mix(c, vec3(1.0), mote * 0.6);
+		ALPHA = k * left * (0.03 + rim * 0.3 + pulse * 0.13 + slice * 0.07 + mote * 0.5) * (behind ? 0.85 : 1.0);
 	}
 }

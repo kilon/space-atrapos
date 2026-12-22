@@ -324,12 +324,12 @@ static func design_of(shape: PlanetShape, seed: int, P: Dictionary = {}) -> Dict
 	var plants: Array = []
 	# (each kind made by _made: with its properties moved, on a copy of the rng - the others as they were)
 	# [kind, arrays, per m^2, patchy 0..1, per cluster, spread m, min depth, max depth, size, height, solid]
-	plants.append(_kind("kelp", _tint(_made(rng, P, "kelp", func(r, q): return _kelp(r, kelp_c, 9.0, q)), P, "kelp"), 0.015, 0.9, 14, 4.5, 4.0, 60.0, Vector2(0.6, 1.3), 9.0, 0.0))
-	plants.append(_kind("seagrass", _tint(_made(rng, P, "seagrass", func(r, q): return _seagrass(r, grass_c, q)), P, "seagrass"), 0.09, 0.85, 30, 3.5, 0.5, 11.0, Vector2(0.7, 1.4), 1.0, 0.0, 44.0))
-	plants.append(_kind("coral_branch", _tint(_made(rng, P, "coral_branch", func(r, q): return _coral_branch(r, _vivid(r), q)), P, "coral_branch"), 0.012, 0.95, 7, 2.5, 1.2, 18.0, Vector2(0.6, 1.5), 1.1, 0.4, 48.0))
-	plants.append(_kind("coral_dome", _tint(_made(rng, P, "coral_dome", func(r, q): return _coral_dome(r, _vivid(r), q)), P, "coral_dome"), 0.008, 0.95, 5, 3.0, 1.0, 20.0, Vector2(0.5, 1.6), 0.6, 0.7, 48.0))
-	plants.append(_kind("coral_fan", _tint(_made(rng, P, "coral_fan", func(r, q): return _coral_fan(r, _vivid(r), q)), P, "coral_fan"), 0.007, 0.9, 5, 3.0, 2.5, 26.0, Vector2(0.7, 1.4), 1.3, 0.0, 48.0))
-	plants.append(_kind("sponge", _tint(_made(rng, P, "sponge", func(r, q): return _sponge(r, _vivid(r).lerp(Color(0.85, 0.6, 0.2), 0.4), q)), P, "sponge"), 0.007, 0.8, 4, 3.0, 3.0, 60.0, Vector2(0.6, 1.4), 0.9, 0.25, 56.0))
+	plants.append(_kind("kelp", _tint(_made(rng, P, "kelp", func(r, q): return _kelp(r, kelp_c, 9.0, q)), P, "kelp"), 0.026, 0.9, 14, 4.5, 4.0, 60.0, Vector2(0.6, 1.3), 9.0, 0.0))
+	plants.append(_kind("seagrass", _tint(_made(rng, P, "seagrass", func(r, q): return _seagrass(r, grass_c, q)), P, "seagrass"), 0.2, 0.85, 30, 3.5, 0.5, 11.0, Vector2(0.7, 1.4), 1.0, 0.0, 44.0))
+	plants.append(_kind("coral_branch", _tint(_made(rng, P, "coral_branch", func(r, q): return _coral_branch(r, _vivid(r), q)), P, "coral_branch"), 0.03, 0.95, 7, 2.5, 1.2, 18.0, Vector2(0.6, 1.5), 1.1, 0.4, 48.0))
+	plants.append(_kind("coral_dome", _tint(_made(rng, P, "coral_dome", func(r, q): return _coral_dome(r, _vivid(r), q)), P, "coral_dome"), 0.018, 0.95, 5, 3.0, 1.0, 20.0, Vector2(0.5, 1.6), 0.6, 0.7, 48.0))
+	plants.append(_kind("coral_fan", _tint(_made(rng, P, "coral_fan", func(r, q): return _coral_fan(r, _vivid(r), q)), P, "coral_fan"), 0.017, 0.9, 5, 3.0, 2.5, 26.0, Vector2(0.7, 1.4), 1.3, 0.0, 48.0))
+	plants.append(_kind("sponge", _tint(_made(rng, P, "sponge", func(r, q): return _sponge(r, _vivid(r).lerp(Color(0.85, 0.6, 0.2), 0.4), q)), P, "sponge"), 0.014, 0.8, 4, 3.0, 3.0, 60.0, Vector2(0.6, 1.4), 0.9, 0.25, 56.0))
 	plants.append(_kind("urchin", _tint(_made(rng, P, "urchin", func(r, q): return _urchin(r, Color(0.12, 0.06, 0.12).lerp(_vivid(r), 0.25), q)), P, "urchin"), 0.02, 0.7, 8, 2.0, 0.8, 40.0, Vector2(0.7, 1.3), 0.25, 0.0, 40.0))
 	var fish: Array = []
 	for i in 3:
@@ -350,7 +350,7 @@ static func design_of(shape: PlanetShape, seed: int, P: Dictionary = {}) -> Dict
 	var jelly_c := Color.from_hsv(rng.randf_range(0.45, 0.95), rng.randf_range(0.4, 0.8), 1.0)
 	var tone := sand.lerp(Color(0.32, 0.36, 0.3), 0.6).darkened(0.25)
 	return {"seed": seed, "noise": noise, "plants": plants, "fish": fish,
-		"rocks": 0.009, "rock_tone": _rock_tone(tone, P),
+		"rocks": 0.013, "rock_tone": _rock_tone(tone, P),
 		"ray": {"arrays": _tint(_made(rng, P, "ray", func(r, q): return _ray(r, ray_c, q)), P, "ray"), "size": 1.0},
 		"eel": {"arrays": _tint(_made(rng, P, "eel", func(r, q): return _eel(r, eel_c, Color(0.75, 0.7, 0.45).lerp(eel_c, 0.3), q)), P, "eel"),
 			"size": rng.randf_range(3.5, 6.0) * _f(P, "eel_length", 1.0)},

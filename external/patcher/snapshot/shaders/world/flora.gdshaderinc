@@ -46,6 +46,10 @@ const float IMP_LIGHT = 1.07;   // (a card lacks the crown's light through its g
 
 varying float v_leaf;
 varying vec3 v_tint;
+#ifdef LEAF_CARDS
+#include "res://shaders/world/surface.gdshaderinc"
+varying vec3 v_on;          // (its mesh's own normal: which side the bark is laid on from)
+#endif
 varying vec3 v_local;
 // (a stand's level: x the continuous level here, y..z the levels this mesh draws -
 // y < 0: not a stand's chain - w how much of its reach is left)
@@ -305,8 +309,9 @@ void vertex() {
 	vec2 chl = crow > 0.5 && crow < 39.5 ? clip_hl[int(crow)] : vec2(0.0);
 	bool clipped = chl.y > 0.0 && UV.x <= 0.9;
 	float wk = smoothstep(0.06, 0.7, wind) * 1.5 * (0.75 + 0.25 * sin(game_time * 0.37 + ph * 0.5));
+	hs = min(hs, 2.0) + max(hs - 2.0, 0.0) * 0.2;   // (a large crown stirs, it doesn't bend)
 	float k = UV.x > 0.9 || clipped ? 0.0 : wk * 0.04 * pow(max(hs, 0.0), 1.3) * min(shrink, 1.0);
-	k += UV.x > 0.9 ? 0.0 : smoothstep(0.8, 1.0, wind) * 0.004 * pow(max(rest.y, 0.0), 1.3) * min(shrink, 1.0);
+	k += UV.x > 0.9 ? 0.0 : smoothstep(0.8, 1.0, wind) * 0.0015 * pow(max(rest.y, 0.0), 1.3) * min(shrink, 1.0);
 	VERTEX.x += sin(game_time * 1.7 + ph) * k;
 	VERTEX.z += cos(game_time * 1.3 + ph * 1.7) * k * 0.7;
 	if (clipped && wk > 0.0) {
@@ -314,54 +319,24 @@ void vertex() {
 		float th = float(textureSize(clip_tex, 0).y);
 		float fr = fract((game_time + ph * 0.47) / chl.y) * CLIP_F;
 		vec2 cuv = vec2((clamp(rest.y / chl.x, 0.0, 1.0) * (CLIP_W - 1.0) + 0.5) / CLIP_W, ((crow - 1.0) * (CLIP_F + 1.0) + fr + 0.5) / th);
-		VERTEX += textureLod(clip_tex, cuv, 0.0).xyz * (wk / WK0) * min(shrink, 1.0);
+		VERTEX += textureLod(clip_tex, cuv, 0.0).xyz * (wk / WK0) * min(shrink, 1.0) * min(1.0, pow(5.0 / max(chl.x, 0.1), 1.7));   // (2026-12-22: a big tree stands - over 5 m the taller, the less it bends)
 	}
 	if (UV2.x > 0.5 && UV.x < 0.9 && wk > 0.0) {
 		float f = wk * 0.012 * min(hs, 3.0) * min(shrink, 1.0);
 		VERTEX += vec3(sin(game_time * 5.3 + rest.y * 3.1 + ph), sin(game_time * 4.1 + rest.x * 2.7), cos(game_time * 6.1 + rest.z * 3.3 + ph)) * f;
 	}
-	v_leaf = min(UV2.x, 1.0);
+	v_leaf = UV2.x < 0.5 ? 0.0 : min(UV2.x, 1.0);   // (0.25: wood with plated bark)
 	v_tint = vec3(0.88 + 0.24 * own, 0.9 + 0.2 * mix(own, o2, 0.5), 0.88 + 0.18 * o2);
 #ifdef LEAF_CARDS
 	v_m = length(mat3(MODELVIEW_MATRIX)[0]);
+#ifdef LEAF_CARDS
+	v_on = NORMAL;
+#endif
 	v_tov = transpose(inverse(mat3(MODELVIEW_MATRIX))) * v_m;   // (the trees' bark: its gradient in metres a metre)
 #endif
 	if (gone) {
 		VERTEX = vec3(0.0);   // (not this level: no triangles)
 	}
-}
-
-// Bark (in the plant's own space, m - the trunks upright): its plates between deep furrows running up it, broken
-// across here and there, its grain. x the height (m), yzw its gradient; `fine` (0..1) how much grain to keep.
-vec4 bark(vec3 p, float fine) {
-	// (the furrows: a noise's mid-line, stretched up the trunk - fine across, long up it - wavering; a second, finer
-	// set between; the plates between them flat-topped)
-	vec4 w = rl_noise3(p * vec3(3.0, 0.8, 3.0) + 21.0);
-	vec3 sc = vec3(17.0, 1.2, 17.0);
-	vec4 n = rl_noise3(p * sc + vec3(w.x * 1.6, 0.0, w.x * 1.6));
-	float r = abs(n.x - 0.5) * 2.0;                             // (0 along a furrow's floor)
-	float t = clamp((r - 0.02) / 0.26, 0.0, 1.0);
-	float plate = t * t * (3.0 - 2.0 * t);
-	vec3 gp = (r > 0.02 && r < 0.28 ? 6.0 * t * (1.0 - t) / 0.26 : 0.0) * sign(n.x - 0.5) * 2.0 * n.yzw * sc;
-	vec3 sf = vec3(41.0, 3.0, 41.0);
-	vec4 nf = rl_noise3(p * sf + 3.3);
-	float rf = abs(nf.x - 0.5) * 2.0;
-	float tf = clamp((rf - 0.02) / 0.2, 0.0, 1.0);
-	float plf = tf * tf * (3.0 - 2.0 * tf);
-	vec3 gf = (rf > 0.02 && rf < 0.22 ? 6.0 * tf * (1.0 - tf) / 0.2 : 0.0) * sign(nf.x - 0.5) * 2.0 * nf.yzw * sf;
-	// (the plates cracked across: short level splits - a noise's mid-line, long round the trunk)
-	vec3 sc2 = vec3(5.0, 16.0, 5.0);
-	vec4 b = rl_noise3(p * sc2 + 4.0);
-	float rb = abs(b.x - 0.5) * 2.0;
-	float tb = clamp(rb / 0.04, 0.0, 1.0);
-	float on = smoothstep(0.6, 0.75, w.x);                      // (only here and there)
-	float brk = (1.0 - tb * tb * (3.0 - 2.0 * tb)) * on;
-	vec3 gb = (rb < 0.04 ? -6.0 * tb * (1.0 - tb) / 0.04 : 0.0) * sign(b.x - 0.5) * 2.0 * b.yzw * sc2 * on;
-	vec4 gr = rl_noise3(p * vec3(45.0, 12.0, 45.0) + 9.0);
-	float h = 0.012 * plate * (0.75 + 0.25 * plf) * (1.0 - 0.6 * brk) + 0.0025 * gr.x * fine * plate;
-	vec3 g = 0.012 * ((gp * (0.75 + 0.25 * plf) + plate * 0.25 * gf * fine) * (1.0 - 0.6 * brk) - plate * 0.6 * gb)
-		+ 0.0025 * fine * plate * gr.yzw * vec3(45.0, 12.0, 45.0);
-	return vec4(h, g);
 }
 
 void fragment() {
@@ -462,17 +437,17 @@ void fragment() {
 		// greyer, weathered in patches.
 		float bk = smoothstep(-0.06, 0.02, sc.r - sc.g);
 		vec3 pm = v_local * v_m;                                    // (in metres)
-		float pxb = length(fwidth(pm));
-		float fine = 1.0 - smoothstep(0.002, 0.012, pxb);
-		vec4 bh = bark(pm, fine);
-		float plate = clamp(bh.x / 0.012, 0.0, 1.0);
+		// (ridges and furrows running up it, or - a pine's, a fir's - plates of scales; laid on from the
+		// side it faces, baked with its normals; a slender branch's finer)
+		int kind = UV2.x > 0.12 ? 7 : 6;
+		float bh;
+		vec4 t = sf_solid(pm, dFdx(pm), dFdy(pm), normalize(v_on), kind, 0.9, bh);
 		float weather = smoothstep(0.45, 0.7, vnoise(pm * vec3(2.0, 0.7, 2.0) + 5.0));
-		vec3 bc = c * mix(0.42, 1.1, plate);
-		bc = mix(bc, mix(bc, vec3(dot(bc, vec3(0.33))) * 1.25, 0.5), weather * plate * 0.6);
+		vec3 bc = mix(mix(c, vec3(dot(c, vec3(0.33))), 0.45) * 0.72, c * 1.02, smoothstep(0.1, 0.55, bh)) * mix(1.0, t.w * 2.0, 0.85);
+		bc = mix(bc, mix(bc, vec3(dot(bc, vec3(0.33))) * 1.25, 0.5), weather * bh * 0.7);
 		c = mix(c, bc, bk);
 		bark_rough = bk;
-		vec3 gv = v_tov * bh.yzw * (0.35 + 0.65 * (1.0 - smoothstep(0.012, 0.05, pxb))) * bk;
-		NORMAL = rl_bend(NORMAL, gv);
+		NORMAL = rl_bend(NORMAL, v_tov * t.xyz * bk);
 	}
 #endif
 	ALBEDO = c;

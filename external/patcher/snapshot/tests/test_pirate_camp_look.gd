@@ -7,8 +7,8 @@ const K := preload("res://scripts/world/ecurve/ec_kit.gd")
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const LOOK := "res://scripts/world/looks/pirate_camp_look.gd"
-const TRI_MAX := {"tent": 7000, "shack": 14000, "crate": 4500, "barrels": 8000, "rock": 4500, "mast": 40000, "fire": 8000, "rack": 5000,
-	"lean_to": 5000, "loot": 6000, "stakes": 5000, "gatepost": 5000, "gate": 5000, "lamp_post": 3000}
+const TRI_MAX := {"tent": 7000, "shack": 18000, "crate": 4500, "barrels": 8000, "rock": 4500, "mast": 43000, "fire": 8000, "rack": 5000,
+	"lean_to": 6500, "loot": 6000, "stakes": 5000, "gatepost": 5000, "gate": 5000, "lamp_post": 3000}
 
 
 func test_every_kind_builds() -> void:

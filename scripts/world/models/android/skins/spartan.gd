@@ -13,22 +13,23 @@ func _init() -> void:
 func materials(kit = null) -> void:
 	super.materials(kit)
 	k.M.merge({
-		"armor": k.mat_toon("AUT_Armor", "#a8221f", {"shade": 0.62, "hi": 0.06}),
-		"armor2": k.mat_toon("AUT_Armor2", "#e3d7b9", {"shade": 0.64}),
+		"armor": k.mat_toon("AUT_Armor", "#7e1512", {"shade": 0.62, "hi": 0.06}),
+		"armor2": k.mat_toon("AUT_Armor2", "#bda67c", {"shade": 0.64}),
 		"joint": k.mat_toon("SPA_Joint", "#232328", {"shade": 0.62}),
 		"grey": k.mat_toon("SPA_Grey", "#4b4b54", {"shade": 0.64}),
-		"red": k.mat_toon("AUT_Red", "#dccfa9", {"shade": 0.68, "hi": 0.05}),
-		"red2": k.mat_toon("AUT_Red2", "#33333a", {"shade": 0.7}),
-		"glow": k.mat_glow("AUT_Glow", "#ff9a1e", 1.7),
-		"glow_y": k.mat_glow("AUT_GlowY", "#ffd66a", 1.8),
-		"gold": k.mat_toon("SPA_Gold", "#e6b23a", {"shade": 0.66, "hi": 0.15}),
+		"red": k.mat_toon("AUT_Red", "#b59a68", {"shade": 0.68, "hi": 0.05}),
+		"red2": k.mat_toon("AUT_Red2", "#26262c", {"shade": 0.7}),
+		"glow": k.mat_glow("AUT_Glow", "#ff6a08", 0.75),
+		"glow_y": k.mat_glow("AUT_GlowY", "#ffa630", 0.85),
+		"gold": k.mat_toon("SPA_Gold", "#cd922c", {"shade": 0.66, "hi": 0.15}),
 		"claw": k.mat_toon("SPA_ClawBronze", "#9a6a2e", {"shade": 0.62, "hi": 0.1}),
-		"cloth": k.mat_toon("SPA_Cloth", "#7e1716", {"shade": 0.66}),
-		"head": k.mat_toon("SPA_HeadBronze", "#93602c", {"shade": 0.64, "hi": 0.1}),
-		"head2": k.mat_toon("SPA_JawBronze", "#6f4620", {"shade": 0.66, "hi": 0.1}),
-		"crest": k.mat_toon("SPA_Crest", "#c41f1c", {"shade": 0.64}),
+		"cloth": k.mat_toon("SPA_Cloth", "#5e100e", {"shade": 0.66}),
+		"head": k.mat_toon("SPA_HeadBronze", "#8a5626", {"shade": 0.64, "hi": 0.1}),
+		"head2": k.mat_toon("SPA_JawBronze", "#5c3817", {"shade": 0.66, "hi": 0.1}),
+		"crest": k.mat_toon("SPA_Crest", "#86120f", {"shade": 0.64}),
+		"crest2": k.mat_toon("SPA_Crest2", "#5c0c0b", {"shade": 0.64}),
 		"tooth": k.mat_toon("SPA_ToothBone", "#f3ecd8", {"shade": 0.64}),
-		"eye": k.mat_glow("SPA_EyeGlow", "#ff8a1a", 1.8),
+		"eye": k.mat_glow("SPA_EyeGlow", "#ff5a08", 0.9),
 		"rifle": k.mat_toon("MIN_RifleBody", "#8e1c1a", {"shade": 0.64, "hi": 0.08}),
 		"rifle_d": k.mat_toon("MIN_RifleDark", "#26262b", {"shade": 0.62, "hi": 0.1}),
 		"rifle_t": k.mat_toon("MIN_RifleGold", "#e6b23a", {"shade": 0.66, "hi": 0.15}),
@@ -47,12 +48,12 @@ func m_lambda(surf: Callable, r: float, mat = "gold", lift = 0.005, walls = true
 
 
 ## A hoplite's shield: crimson, rimmed with gold, the lambda on it.
-func pauldron_mark(at, axis, r: float, sx: float) -> void:
-	m_lambda(roundel("PauldronDisc", at, axis, r, [[0.82, 0], [1.0, 1]], ["armor", "gold"]), r * 0.74)
+func pauldron_mark(surf: Callable, r: float, sx: float) -> void:
+	m_lambda(roundel("PauldronDisc", surf, r, [[0.82, 0], [1.0, 1]], ["armor", "gold"]), r * 0.74)
 
 
-func thigh_mark(at, axis, r: float, sx: float) -> void:
-	roundel("ThighDisc", at, axis, r, [[0.24, 1], [0.6, 0], [0.78, 1], [1.0, 0]], ["armor2", "gold"], {"h": 0.012, "seg": 14})
+func thigh_mark(surf: Callable, r: float, sx: float) -> void:
+	roundel("ThighDisc", surf, r, [[0.24, 1], [0.6, 0], [0.78, 1], [1.0, 0]], ["armor2", "gold"])
 
 
 func pec_mark(surf: Callable, r: float, sx: float) -> void:
@@ -64,62 +65,48 @@ func pec_mark(surf: Callable, r: float, sx: float) -> void:
 func head() -> void:
 	k.bone("head")
 	neck()
-	var st := [[0.1, 0.08, 1.87, 1.70], [0.02, 0.102, 1.9, 1.69], [-0.08, 0.104, 1.9, 1.695], [-0.17, 0.094, 1.885, 1.70],
-		[-0.26, 0.085, 1.868, 1.705], [-0.33, 0.077, 1.852, 1.71], [-0.375, 0.064, 1.832, 1.716]]
-	hull("Skull", st, "head", {"n": 3.2})
-	var jaw := [[0.05, 0.088, 1.702, 1.626], [-0.08, 0.092, 1.702, 1.618], [-0.22, 0.082, 1.706, 1.63], [-0.32, 0.069, 1.71, 1.648],
-		[-0.362, 0.056, 1.712, 1.662]]
-	hull("Jaw", jaw, "head2", {"n": 3.2, "seg": 16})
-	var ys: Array = []
-	for kk in 10:
-		ys.append(-0.07 - 0.031 * kk)
-	jaw_teeth("Teeth", st, ys, [0.028, 0.036, 0.03, 0.038, 0.032, 0.038, 0.03, 0.034, 0.028, 0.03], {"inset": 0.9})
-	var ylow: Array = []
-	for y in ys.slice(1, 9):
-		ylow.append(y - 0.015)
-	jaw_teeth("TeethLow", jaw, ylow, 0.02, {"inset": 0.97, "up": true, "drop": 0.004})
-	var front: Array = []
-	for x in [-0.042, -0.014, 0.014, 0.042]:
-		front.append(Vector3(x, -0.378 + absf(x) * 0.25, 1.724))
-	teeth("TeethFront", front, 0.032, "tooth")
-	# the crest: a gold holder along the skull and down the neck, the red plume standing in it
-	var top: Array = []
-	var rs := st.duplicate()
-	rs.reverse()
-	for s in rs.slice(1, 6):
-		top.append(Vector3(0, s[0], s[2] + 0.002))
-	var holder: Array = []
-	for i in 7:
-		holder.append([0.012, 0.022])
-	sweep("CrestHolder", top + [Vector3(0, 0.125, 1.84), Vector3(0, 0.15, 1.74)], holder, {"mat": "gold", "seg": 6, "tip": false})
-	var base := [[0.255, 1.872], [0.17, 1.888], [0.08, 1.902], [-0.02, 1.902], [-0.1, 1.874], [-0.132, 1.82], [-0.15, 1.73]]
-	var arc := [[-0.205, 1.7], [-0.225, 1.82], [-0.2, 1.93], [-0.135, 2.015], [-0.03, 2.062], [0.075, 2.07], [0.17, 2.045], [0.24, 1.995],
-		[0.285, 1.93]]
-	var plume: Array = []
-	for i in arc.size() - 1:                     # (the plume's top: bristles, a little ragged)
-		for kk in 3:
-			var t := kk / 3.0
-			var u: float = arc[i][0] + (arc[i + 1][0] - arc[i][0]) * t
-			var v: float = arc[i][1] + (arc[i + 1][1] - arc[i][1]) * t
-			var out := 1.0 + (0.028 if (i * 3 + kk) % 2 else 0.0)
-			plume.append([u * out, 1.9 + (v - 1.9) * out])
-	plume.append(arc[arc.size() - 1])
-	slab("Crest", base + plume, Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, -1, 0), {"thick": 0.056, "mat": "crest", "bevel": 0.018})
-	for sx in [1.0, -1.0]:
-		# a boss over the eye, the eye under it; the nostril
-		k.ball("BrowBoss", Vector3(0.082 * sx, -0.105, 1.89), 0.034, "head", {"scale": Vector3(0.9, 1.5, 0.6), "seg": 10})
-		eye(Vector3(0.1 * sx, -0.118, 1.835), Vector3(sx, -0.35, 0.05), 0.012, {"sock": "head2", "lit": "eye", "oval": 1.3})
-		lathe("Nostril", Vector3(0.03 * sx, -0.35, 1.848), Vector3(0.5 * sx, -0.3, 1), [[0, 0.003], [0.009, 0.003], [0.012, -0.005]], ["joint"],
-			{"seg": 8})
-		# the cheek guard: a helmet's, rimmed with gold
-		var ck := Vector3(0.103 * sx, -0.03, 1.765)
-		var pts := [[-0.062, 0.05], [0.05, 0.05], [0.075, 0.0], [0.045, -0.06], [-0.03, -0.07], [-0.062, -0.02]]
-		var rim: Array = []
-		for p in pts:
-			rim.append([p[0] * 1.12, p[1] * 1.12])
-		slab("CheekRim", rim, ck, Vector3(sx, 0, 0), Vector3(0, -1, 0), {"thick": 0.014, "mat": "gold", "bevel": 0.003})
-		slab("CheekGuard", pts, ck, Vector3(sx, 0, 0), Vector3(0, -1, 0), {"thick": 0.022, "mat": "head2", "bevel": 0.005})
-	grow("head", 1.14, {"lift": 0.062, "tilt": -8, "back": 0.03})      # (high and back: clear of its fists in a guard)
+	k.bone("head")
+	var PB = load("res://scripts/world/models/android/skins/people_body.gd")
+	var B = PB.new(self)
+	var f = B.f
+	var F = PB.F
+
+	var got: Array = B.beast([[-0.10, 1.784, 0.066, 0.074, 0.072, 2.5], [-0.03, 1.790, 0.098, 0.102, 0.090, 2.8], [0.07, 1.792, 0.106, 0.104, 0.092, 3.0],
+		[0.16, 1.788, 0.096, 0.090, 0.082, 3.0], [0.25, 1.782, 0.086, 0.078, 0.072, 3.0], [0.33, 1.776, 0.076, 0.066, 0.062, 2.9], [0.385, 1.770, 0.058, 0.050, 0.050, 2.7]],
+		[[-0.06, 1.672, 0.086, 0.030, 0.042, 2.8], [0.07, 1.664, 0.090, 0.030, 0.046, 2.8], [0.20, 1.670, 0.080, 0.028, 0.038, 2.8], [0.30, 1.680, 0.068, 0.026, 0.030, 2.7], [0.365, 1.690, 0.050, 0.020, 0.022, 2.5]],
+		{"mat": "head", "mat2": "head2", "eye": "slit", "lit": "eye", "hinge": false, "lip": "gold", "teeth": [11, 0.42, 0.965, 0.034]})
+	var S = got[0]
+	f.mx = 1.0
+	B.P("Nasal", S, F.uvs([[-13, 0.12], [0, 0.095], [13, 0.12], [11, 0.20], [12, 0.315], [0, 0.345], [-12, 0.315], [-11, 0.20]]), "gold", 0.0185, {"sink": 0.012, "fil": 0.004})
+	# the crest: a gold holder along the skull, the plume standing in it - bristles in tufts, front to back and down the neck
+	var line: Array = []
+	for i in 23:
+		var t := i / 22.0
+		var a := lerpf(-28.0, 158.0, t)
+		line.append(Vector3(0, 0.012 - 0.125 * cos(deg_to_rad(a + 28.0)) * (1.0 if t < 0.5 else 1.05), 1.795 + 0.118 * sin(deg_to_rad(clampf(a + 28.0, 0.0, 200.0)))))
+	f.pipe("CrestHolder", line, 0.0155, 0.0155, {"mat": "gold", "seg": 8, "steps": 1, "flat": 1.0})
+	var mid := Vector3(0, 0.012, 1.795)
+	for i in 34:
+		var t := i / 33.0
+		var x := t * 22.0
+		var j := mini(int(x), 21)
+		var p: Vector3 = (line[j] as Vector3).lerp(line[j + 1], x - j)
+		var o := (p - mid).normalized()
+		o = (o + Vector3(0, 0.30, 0.10)).normalized()
+		var L := (0.105 + 0.055 * sin(PI * minf(1.0, t * 1.15))) * (1.0 + (0.05 if i % 2 else -0.02))
+		for sx in [1.0, -1.0]:
+			f.pipe("Crest", [p + Vector3(0.007 * sx, 0, 0), p + o * L * 0.45 + Vector3(0.017 * sx, 0, 0), p + o * L * 0.8 + Vector3(0.0165 * sx, 0.004, 0), p + (o + Vector3(0, 0.12, 0)).normalized() * L + Vector3(0.010 * sx, 0, 0)],
+				0.0125, 0.0165, {"mat": "crest" if (i + (1 if sx > 0 else 0)) % 3 else "crest2", "seg": 6, "steps": 1, "hint": Vector3(1, 0, 0)})
+	B.both(func():
+		# a boss over the eye; the helmet's cheek guard: long, pointed, rimmed with gold, the lambda on it
+		var bp: Vector3 = PB.spot(S, 0.34, 0.90, 0.016)
+		f.ball("BrowBoss", F.Ell.new(bp, [0.022, 0.044, 0.034, 0.018, 0.02], 2.0, Vector3(1, 0, 1)), {"mat": "head2", "seg": 10, "nv": 6})
+		var G = F.Cyl.new([[1.83, 0, 0.0, 0.100, 0.1, 0.12, 0.11, 2.8], [1.76, 0, 0.0, 0.119, 0.1, 0.13, 0.12, 2.8], [1.64, 0, -0.01, 0.112, 0.1, 0.13, 0.11, 2.8]])
+		B.P("CheekGuard", G, F.see(G.s, [[0.070, 1.808], [0.000, 1.800], [-0.044, 1.770], [-0.086, 1.706], [-0.100, 1.640], [-0.060, 1.632], [-0.010, 1.668], [0.045, 1.690], [0.078, 1.740]]), "armor", 0.013, {"under": true, "sink": 0.004})
+		B.trim("CheekGold", G, F.see(G.s, [[0.066, 1.803], [0.000, 1.795], [-0.040, 1.766], [-0.081, 1.703], [-0.094, 1.645], [-0.061, 1.638], [-0.011, 1.674], [0.041, 1.696], [0.072, 1.742]]), 0.010, {"mat": "gold", "h": 0.0165, "closed": true, "sink": 0.002})
+		m_lambda(B.on(G, G.s(0.006, 1.738), 0.0132), 0.036))
+	f.mx = 1.0
+	grow("head", 1.05, {"lift": 0.030, "tilt": -8, "back": 0.03})      # (high and back: clear of its fists in a guard)
 
 
 func make() -> void:
@@ -129,7 +116,5 @@ func make() -> void:
 		"back": func(surf: Callable, r: float) -> void: m_lambda(surf, r * 0.8),
 		"pec": pec_mark,
 		"buckle": func(surf: Callable, r: float) -> void: m_lambda(surf, r * 0.75, "armor")})
-	k.mirror(legs)
 	body()
 	head()
-	k.mirror(arms)

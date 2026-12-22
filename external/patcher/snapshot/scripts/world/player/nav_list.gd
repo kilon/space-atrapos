@@ -202,8 +202,9 @@ func _draw_panel() -> void:
 	var acc := NeonTheme.CYAN
 	var dim := Color(NeonTheme.TEXT_DIM, 0.95)
 	var orange := Color(1.0, 0.68, 0.3)
-	_panel.draw_rect(Rect2(Vector2.ZERO, _panel.size), Color(NeonTheme.BG, 0.85))   # (the markers under it kept out of its rows)
-	_panel.draw_rect(Rect2(Vector2.ZERO, Vector2(3, _panel.size.y)), Color(acc, 0.8))
+	var frame := NeonTheme.box(Color(acc, 0.5), Color(NeonTheme.BG, 0.85), 1, 2, 10)   # (its glass: the markers under it kept out of its rows)
+	frame.accent = Color(acc, 0.85)
+	_panel.draw_style_box(frame, Rect2(Vector2.ZERO, _panel.size))
 	var y := 6.0
 	var cur := _current_row()
 	var jt := Galaxy.jump_target()

@@ -157,8 +157,8 @@ const PARTS := [
 			["lid_width", 1.0, 0.5, 1.8, "The lids' width (x their own)."],
 			["lid_height", 1.0, 0.5, 1.8, "The lids' height (x their own)."],
 			["lid_folds", 1.0, 0.0, 1.0, "How deeply the lids are wrinkled (x their own)."],
-			["lid_rings", 4, 3, 12, "Rings round each lid."],
-			["lid_sides", 10, 4, 24, "Points round each of a lid's rings."],
+			["lid_rings", 6, 3, 12, "Rings round each lid."],
+			["lid_sides", 14, 4, 24, "Points round each of a lid's rings."],
 		]],
 	], ["L", "R"]],
 	["trunk", "Trunk", "Animal snouts", [
@@ -183,7 +183,7 @@ const PARTS := [
 			["trunk_folds", 1.0, 0.0, 1.4, "The rings and folds along the trunk (x their own)."],
 			["trunk_hair", 1.0, 0.0, 3.0, "The coarse hair on the trunk's back (x its own)."],
 			["trunk_rings", 20, 8, 40, "Rings along the trunk."],
-			["trunk_sides", 12, 6, 24, "Points round each of the trunk's rings."],
+			["trunk_sides", 20, 6, 24, "Points round each of the trunk's rings."],
 		]],
 	]],
 	["tusks", "Tusk", "Animal horns", [
@@ -254,7 +254,7 @@ const PARTS := [
 		["Skin", [
 			["leg_folds", 1.0, 0.0, 1.0, "The folds at the knees and ankles (x their own)."],
 			["leg_hair", 1.0, 0.0, 6.0, "The coarse hair on the legs (x its own)."],
-			["leg_sides", 14, 6, 28, "Points round each of the legs' rings."],
+			["leg_sides", 22, 6, 28, "Points round each of the legs' rings."],
 		]],
 	], ["FL", "FR", "HL", "HR"]],
 	["nails", "Toenail", "Animal claws", [
@@ -276,8 +276,8 @@ const PARTS := [
 			["nail_reach", 1.0, 0.7, 1.3, "How far out round the foot the toenails sit (x their own)."],
 			["nail_lift", 0.0, -0.03, 0.05, "The toenails higher or lower on the foot (units)."],
 			["nail_tilt", 0.0, -0.6, 0.6, "The toenails tipped up (over 0) or down (under 0)."],
-			["nail_rings", 3, 2, 8, "Rings round each toenail."],
-			["nail_sides", 5, 3, 12, "Points round each of a toenail's rings."],
+			["nail_rings", 6, 2, 8, "Rings round each toenail."],
+			["nail_sides", 10, 3, 12, "Points round each of a toenail's rings."],
 		]],
 	], ["FL1", "FL2", "FL3", "FL4", "FR1", "FR2", "FR3", "FR4", "HL1", "HL2", "HL3", "HR1", "HR2", "HR3"]],
 	["tail", "Tail", "Animal tails", [
@@ -569,6 +569,9 @@ class Builder:
 		arrays = body.arrays()
 		# (as ECurve cages: one smooth object a sweep, weights per point)
 		arrays = preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosMammoth.BONES), "mat": "creature.mammoth", "name": "mammoth"}, arrays)["arrays"]
+		var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], arrays[Mesh.ARRAY_INDEX], 0.6, 100, 0.11)   # (the legs, the head, the trunk and the stalk grown out of one another)
+		arrays[Mesh.ARRAY_VERTEX] = bl[0]
+		arrays[Mesh.ARRAY_NORMAL] = bl[1]
 		if lod:
 			_lod()
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
@@ -853,11 +856,11 @@ class Builder:
 		var fwd := pf("eye_forward", 0.0)
 		for s in [-1.0, 1.0]:
 			var axis := Vector3(s * ang, 0.05 + tilt, -0.55).normalized()
-			var at := Vector3(s * 0.225 * pf("eye_spacing"), 1.46 + pf("eye_height", 0.0), -1.07 - fwd)
+			var at := Vector3(s * 0.212 * pf("eye_spacing"), 1.46 + pf("eye_height", 0.0), -1.07 - fwd)
 			_part("eyes#" + ("L" if s < 0.0 else "R"), "head", at, axis, Vector3.UP)
 			var lid := func(_i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
 				return skin(lf)
-			blob(at, Vector3(0.05 * lw, 0.042 * lh, 0.05 * lw) * ls, axis, HEAD, lid, pn("lid_rings", 4), pn("lid_sides", 10))
+			blob(at, Vector3(0.056 * lw, 0.046 * lh, 0.034 * lw) * ls, axis, HEAD, lid, pn("lid_rings", 6), pn("lid_sides", 14))
 			var eye := func(i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
 				return Color(0.8, float(i) / 4.0, 0, 0)
 			blob(at + axis * deep, Vector3(0.024, 0.02, 0.024) * es, axis, HEAD, eye, pn("eye_rings", 4), pn("eye_sides", 8))
@@ -866,7 +869,7 @@ class Builder:
 	## The trunk: from the brow to the ground, tapering, ringed, a finger at its tip.
 	func _trunk() -> void:
 		_part("trunk", "head", Vector3(0, 1.36, -1.15), Vector3.DOWN, Vector3.FORWARD)
-		var chain: Array = [Vector3(0, 1.36, -1.15)]
+		var chain: Array = [Vector3(0, 1.46, -1.08)]   # (rooted inside the brow)
 		for b in range(TRUNK0, TRUNK5 + 1):
 			chain.append(BONES[b][2])
 		chain.append(Vector3(0, 0.17, -1.26))
@@ -889,7 +892,7 @@ class Builder:
 			if reach != 0.0 or sway != 0.0 or curl != 0.0:
 				p += Vector3(sway * f * f, curl * pow(f, 4.0) * 0.5, -reach * f - curl * f * f * f)
 			pts.append(p)
-			var r := (lerpf(r0, r1, pow(f, 0.8)) + 0.012 * smoothstep(0.85, 1.0, f)) * th
+			var r := (lerpf(r0, r1, pow(f, 0.8)) + 0.012 * smoothstep(0.85, 1.0, f)) * th * lerpf(0.45, 1.0, smoothstep(0.0, 0.13, f))
 			rad.append(Vector2(r, r * fl))
 			var x := f * (chain.size() - 1) - 1.0   # (along the bones: 0 at trunk0 .. 6 the tip)
 			var b0 := clampi(int(floor(x)), 0, 5)
@@ -904,7 +907,7 @@ class Builder:
 		var th2 := 0.3 * pf("trunk_hair")
 		var col := func(_i: int, dir: Vector3, _q: Vector3, f: float) -> Color:
 			return skin((0.9 - f * 0.2) * tf, smoothstep(0.9, 1.0, f) * 0.8 * tp, smoothstep(0.2, 0.8, dir.z) * th2 * (1.0 - f))
-		tube(pts, rad, sk, col, pn("trunk_sides", 12))
+		tube(pts, rad, sk, col, pn("trunk_sides", 20))
 		var tip := func(_i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
 			return skin(0.6, 0.7 * tp)
 		var fs := pf("finger_size")
@@ -956,7 +959,7 @@ class Builder:
 			tube(pts, rad, sk, ivory, pn("tusk_sides", 10))
 			var sheath := func(_i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
 				return skin(0.9)
-			blob(Vector3(s * (0.135 + root), 1.2, -1.14), Vector3(0.075, 0.07 * pf("sheath_length"), 0.075) * pf("sheath_size"), Vector3(s * 0.3, -0.6, -0.7), HEAD, sheath, 4, 10)
+			blob(Vector3(s * (0.135 + root), 1.2, -1.14), Vector3(0.088, 0.082 * pf("sheath_length"), 0.1) * pf("sheath_size"), Vector3(s * 0.3, -0.6, -0.7), HEAD, sheath, 8, 16)
 			tusks += 1
 
 	## Big fan ears lying back along the neck: thin, veined, light through them.
@@ -1025,7 +1028,7 @@ class Builder:
 		var sole := pf("sole_size")
 		var nw := pf("nail_width")
 		var nh := pf("nail_height")
-		var reach := 0.95 * pf("nail_reach")
+		var reach := 0.9 * pf("nail_reach")
 		var lift := pf("nail_lift", 0.0)
 		var turn := pf("nail_turn", 0.0)
 		var ntilt := pf("nail_tilt", 0.0)
@@ -1070,7 +1073,7 @@ class Builder:
 				var col := func(i: int, _d: Vector3, q: Vector3, _f: float) -> Color:
 					var joint := 1.0 - smoothstep(0.0, 0.14, minf(absf(q.y - j1.y), absf(q.y - j2.y) + 0.03))
 					return skin(0.4 + joint * lf if i < 8 else 0.9, 0.0, lh)
-				tube(pts, rad, sk, col, pn("leg_sides", 14), false, true)
+				tube(pts, rad, sk, col, pn("leg_sides", 22), false, true)
 				legs += 1
 				# Toenails round the front of the foot.
 				var count := pn("nails_fore", 4) if front else pn("nails_hind", 3)
@@ -1088,7 +1091,7 @@ class Builder:
 					_part("nails#%s%d" % [leg_id, nn + 1], "legs#" + leg_id, at, dir, Vector3.UP)
 					var nail := func(_i: int, _d: Vector3, _q: Vector3, _f: float) -> Color:
 						return Color(0.4, 0, 0, 0)
-					blob(at, Vector3(0.042 * nw, 0.036 * nh, 0.042 * nw) * nk, dir, foot, nail, pn("nail_rings", 3), pn("nail_sides", 5))
+					blob(at, Vector3(0.042 * nw, 0.036 * nh, 0.042 * nw) * nk, dir, foot, nail, pn("nail_rings", 6), pn("nail_sides", 10))
 					nails += 1
 
 	## A short tail on the rump with a tuft of coarse dark hair.

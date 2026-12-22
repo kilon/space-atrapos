@@ -212,42 +212,29 @@ func _draw() -> void:
 	if ship == null or data == null:
 		return
 	var font := ThemeDB.fallback_font
+	var art: GDScript = load("res://scripts/ui/slot_art.gd")
 
 	for i in Inventory.TOOLBAR_SLOTS:
 		var slot := slot_at(i)
 		var r := slot_rect(i)
 		if slot.is_empty():   # an empty slot: dim, its number
-			draw_rect(r, Color(NeonTheme.BG, 0.55))
-			draw_rect(r, Color(NeonTheme.CYAN.darkened(0.3), 0.35 if i != _hover else 0.8), false, 1.5)
-			_text(font, r, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, 17, 14, Color(NeonTheme.TEXT, 0.6))
+			art.draw(self, r, "empty" if i != _hover else "normal")
+			_text(font, r, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, 20, 14, Color(NeonTheme.TEXT, 0.6))
 			continue
 		var id: String = slot["id"]
 		var owned := _owned(slot)
 		var active := _lit(slot)   # (a weapon kind firing, gear equipped)
 
-		# Background + border.
-		# The GUI palette (NeonTheme).
-		draw_rect(r, Color(NeonTheme.BG, 0.88))
-		var border := Color(NeonTheme.CYAN.darkened(0.3), 0.7)
-		if active:
-			border = NeonTheme.CYAN
-		elif i == _hover:
-			border = Color(NeonTheme.CYAN.lightened(0.3), 0.9)
-		draw_rect(r, border, false, 3.0 if active else 1.5)
-		if active:   # (the active slot: lit inside, a glow round it, a bar along its foot)
-			draw_rect(r.grow(-3), Color(NeonTheme.CYAN, 0.18))
-			draw_rect(r.grow(3), Color(NeonTheme.CYAN, 0.45), false, 2.0)
-			draw_rect(r.grow(6), Color(NeonTheme.CYAN, 0.18), false, 2.0)
-			draw_rect(Rect2(r.position.x + 6, r.end.y - 5, r.size.x - 12, 3), NeonTheme.CYAN)
+		art.draw(self, r, "active" if active else ("hover" if i == _hover else "normal"))
 
 		# Icon (the baked texture when there is one: a draw call).
 		var usable := owned and _has_supply(slot)
 		var pic := _picture(id)
 		var tex := Items.icon_texture(pic, not usable)
 		if tex:
-			draw_texture_rect(tex, r.grow(-16), false)
+			draw_texture_rect(tex, r.grow(-13), false)
 		else:
-			Items.draw_icon(self, pic, r.grow(-16), not usable)
+			Items.draw_icon(self, pic, r.grow(-13), not usable)
 
 		# Cooldown overlay (systems): dark curtain shrinking upward + seconds.
 		if slot["type"] == "system":
@@ -267,7 +254,7 @@ func _draw() -> void:
 				_text(font, r, "%.0f" % ceilf(cd.x), HORIZONTAL_ALIGNMENT_CENTER, r.size.y / 2.0 + 8, 22, Color.WHITE)
 
 		# Hotkey number.
-		_text(font, r, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, 17, 14, NeonTheme.TEXT)
+		_text(font, r, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, 20, 14, NeonTheme.TEXT)
 
 		# How many you have (ammo, supplies, gear not on).
 		var n := Inventory.toolbar_count(data, id, foot)
@@ -367,7 +354,7 @@ func _has_supply(slot: Dictionary) -> bool:
 
 
 func _text(font: Font, r: Rect2, text: String, align: HorizontalAlignment, y: float, size: int, col: Color) -> void:
-	var pos := Vector2(r.position.x + 6, r.position.y + y)
+	var pos := Vector2(r.position.x + 7, r.position.y + y)
 	draw_string_outline(font, pos, text, align, r.size.x - 12, _hud_size(size), 4, Color(0, 0, 0, 0.9))
 	draw_string(font, pos, text, align, r.size.x - 12, _hud_size(size), col)
 

@@ -412,7 +412,8 @@ func _scroll_to_end() -> void:
 
 ## Panel style in the GUI palette (NeonTheme).
 func restyle() -> void:
-	var style := NeonTheme.box(Color(NeonTheme.CYAN, 0.45), Color(NeonTheme.BG, 0.66), 1, 6, 10)
+	var style := NeonTheme.box(Color(NeonTheme.CYAN, 0.5), Color(NeonTheme.BG, 0.74), 1, 4, 12)
+	style.accent = Color(NeonTheme.CYAN, 0.85)
 	style.content_margin_left = 10
 	style.content_margin_right = 8
 	style.content_margin_top = 6

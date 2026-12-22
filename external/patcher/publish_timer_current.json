@@ -1,22 +1,25 @@
 {
  "command": "publish change",
- "start": 1797944196.870973,
+ "start": 1797960152.3801203,
  "phases": [
   {
-   "name": "draft",
-   "start": 1797944196.894342,
-   "end": 1797944206.866969,
+   "name": "patch entry",
+   "start": 1797960152.413816,
+   "end": 1797960180.3016574,
    "notes": []
   },
   {
-   "name": "summary",
-   "start": 1797944206.866969,
-   "end": 1797944211.4833944,
-   "notes": []
+   "name": "tests (test_cosmos)",
+   "start": 1797960180.3016574,
+   "end": 1797961716.0925555,
+   "notes": [
+    "Marvel Rivals running: light work only",
+    "test_cosmos found 4 failures: fixing"
+   ]
   },
   {
-   "name": "patch, commit, push",
-   "start": 1797944211.4833944,
+   "name": "publish",
+   "start": 1797961716.0925555,
    "end": null,
    "notes": []
   }

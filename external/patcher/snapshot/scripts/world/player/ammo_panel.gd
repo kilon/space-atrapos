@@ -130,8 +130,9 @@ func _draw() -> void:
 	if st.size() < 5:
 		return
 	var r := Rect2(Vector2.ZERO, size)
-	draw_rect(r, Color(NeonTheme.BG, 0.78))
-	draw_rect(r, Color(NeonTheme.CYAN, 0.55), false, 1.5)
+	var frame := NeonTheme.box(Color(NeonTheme.CYAN, 0.6), Color(NeonTheme.BG, 0.8), 1, 3, 12)
+	frame.accent = Color(NeonTheme.CYAN, 0.9)
+	draw_style_box(frame, r)
 	var vp := get_node_or_null("Pic") as SubViewport
 	if vp:
 		draw_texture_rect(vp.get_texture(), Rect2(Vector2(8, (H - PIC.y * 0.5) * 0.5), Vector2(PIC) * 0.5), false)
@@ -142,6 +143,12 @@ func _draw() -> void:
 	var b := NeonTheme.body_font()
 	var x := 170.0
 	var low := inmag <= maxi(1, mag / 5)
+	# (the magazine as a row of rounds under the gun: the spent ones dark)
+	var n := clampi(mag, 1, 30)
+	var pitch := 144.0 / n
+	for i in n:
+		var on := i < ceili(float(inmag) * n / maxf(1.0, mag))
+		draw_rect(Rect2(12.0 + i * pitch, H - 17.0, maxf(1.5, pitch - 2.0), 8.0), (Color(1, 0.35, 0.25) if low else NeonTheme.CYAN) if on else Color(NeonTheme.CYAN, 0.16))
 	var big := str(inmag)
 	draw_string(f, Vector2(x, 44), big, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 0.35, 0.25) if low else NeonTheme.TEXT)
 	var bw := f.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
@@ -152,8 +159,9 @@ func _draw() -> void:
 	draw_string(b, Vector2(x, 90), Items.display_name(str(st[3])), HORIZONTAL_ALIGNMENT_LEFT, W - x - 8, 14, NeonTheme.TEXT_DIM)
 	var k := float(st[4])
 	if k >= 0.0:
-		draw_string(b, Vector2(8, H - 10), "Reloading", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, NeonTheme.CYAN)
-		var bar := Rect2(84, H - 18, 72, 6)
+		draw_rect(Rect2(8, H - 24, 152, 20), Color(NeonTheme.BG, 1.0))
+		draw_string(b, Vector2(12, H - 9), "Reloading", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, NeonTheme.CYAN)
+		var bar := Rect2(88, H - 16, 68, 6)
 		draw_rect(bar, Color(NeonTheme.CYAN, 0.25))
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), NeonTheme.CYAN)
 

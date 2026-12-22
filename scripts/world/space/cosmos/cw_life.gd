@@ -87,6 +87,10 @@ func _life() -> void:
 		var u := here.normalized()
 		var t := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, _life_rng.randf() * TAU)
 		var at := (here + t * _life_rng.randf_range(LIFE_NEAR, LIFE_FAR)).normalized()
+		for tries in 5:   # (2026-12-22: a spot in the sea or in a town - another looked for at once, not left empty)
+			if not (pl.shape.sea > 0 and pl.shape.height(at) < 0.5) and town_keep_out(pl, at * pl.radius, 34.0) == Vector3.ZERO:
+				break
+			at = (here + t.rotated(u, _life_rng.randf() * TAU) * _life_rng.randf_range(LIFE_NEAR, LIFE_FAR)).normalized()
 		var n := mini(_life_rng.randi_range(2, 4) if k["herd"] else 1, eco.left(pl, kinds, k, about))
 		var brood: GDScript = load("res://scripts/world/life/brood.gd")
 		var mother0: CosmosCreature = null

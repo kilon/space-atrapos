@@ -37,7 +37,7 @@ const HIDE := "pirate.hide"
 const BRONZE := "pirate.bronze"
 const GUNMETAL := "pirate.gunmetal"
 const RUST := "pirate.rust"
-const ROCK := "nature.rock"
+const STONE := "pirate.stone"   # (the ores' and crystals' mother rock)
 
 ## The trade goods' shapes (TradeGoods' "shape") that aren't a shape of their own here.
 const ALIAS := {"sack": "heap", "box": "crate"}
@@ -48,10 +48,13 @@ const BY_ID := {"credits": "coins", "game_meat": "meat", "raw_hide": "hide", "be
 	"food": "heap", "water": "jar", "medicine": "vial", "machinery": "crate", "electronics": "chip", "ice": "crystal",
 	"fuel": "canister", "luxury_goods": "amphora", "weapons": "crate", "phaistos_fragment": "tablet",
 	"upkit_1": "crate", "upkit_2": "crate", "upkit_3": "crate", "missile": "canister", "energy_drink": "vial",
-	"rifle_charges": "cell"}
+	"rifle_charges": "cell", "pulse_cells": "cell", "rail_slugs": "cell", "cryo_cartridges": "cell", "bolt_rounds": "cell", "plasma_cells": "cell"}
 ## Their colours [c1, c2] (sRGB; the trade goods carry their own).
 const COLOURS := {"credits": [Color(0.85, 0.66, 0.3), Color(0.6, 0.42, 0.16)], "scrap": [Color(0.45, 0.42, 0.4), Color(0.5, 0.3, 0.18)],
 	"energy_cell": [Color(0.3, 0.33, 0.36), Color(0.35, 0.85, 1.0)], "rifle_charges": [Color(0.32, 0.3, 0.28), Color(1.0, 0.55, 0.2)],
+	"pulse_cells": [Color(0.24, 0.32, 0.38), Color(0.3, 0.85, 1.0)], "rail_slugs": [Color(0.5, 0.52, 0.56), Color(0.75, 0.8, 1.0)],
+	"cryo_cartridges": [Color(0.7, 0.8, 0.88), Color(0.45, 0.8, 1.0)], "bolt_rounds": [Color(0.42, 0.3, 0.18), Color(1.0, 0.85, 0.35)],
+	"plasma_cells": [Color(0.2, 0.24, 0.2), Color(0.45, 1.0, 0.5)],
 	"alien_alloy": [Color(0.62, 0.78, 0.82), Color(0.3, 0.9, 0.8)], "cyber_matter": [Color(0.45, 0.85, 0.55), Color(0.25, 0.3, 0.28)],
 	"research_data": [Color(0.15, 0.3, 0.45), Color(0.4, 0.8, 1.0)], "data_core": [Color(0.12, 0.14, 0.2), Color(0.7, 0.5, 1.0)],
 	"iron_ore": [Color(0.55, 0.3, 0.18), Color(0.4, 0.36, 0.33)], "titanium_ore": [Color(0.55, 0.62, 0.68), Color(0.3, 0.9, 1.0)],
@@ -127,8 +130,8 @@ static func colours_of(id: String) -> Array:
 	if g.has("c1"):
 		return [g["c1"], g.get("c2", g["c1"])]
 	if id.begins_with("frag:"):
-		var h := float(hash(id) % 1000) / 1000.0
-		return [Color.from_hsv(h, 0.35, 0.6), Color.from_hsv(h, 0.6, 0.9)]
+		var mc := Mining.mineral_color(Mining.mineral_of(id)) if id != "frag:rubble" else Color(0.46, 0.42, 0.37)
+		return [mc, mc.lightened(0.25)]
 	if id.begins_with("fish:"):
 		return [Color(0.55, 0.62, 0.66), Color(0.85, 0.8, 0.7)]
 	if Gear.is_gear(id):
@@ -240,42 +243,77 @@ static func _bone(rng: RandomNumberGenerator) -> Vector3:
 	return Vector3(0.36, 0.1, 0.3)
 
 
-## Ore: a broken lump of rock in two pieces, crystals of the mineral (its colour, metallic) showing in it.
+## A many-faced stone: rings of `n` points, [radius, height] each, joined by flat faces - their points put a little
+## out of true by `rough` (0: a cut stone, a crystal).
+static func _facets(id: String, rings: Array, n: int, mat: String, xf: Transform3D, rough := 0.0, rng: RandomNumberGenerator = null, turn := 0.0) -> Dictionary:
+	var secs := []
+	for k in rings.size():
+		var ring := PackedVector3Array()
+		for i in n:
+			var a := TAU * (i + (0.5 if turn > 0.0 and k % 2 else 0.0) * turn) / n
+			var r: float = rings[k][0]
+			var y: float = rings[k][1]
+			if rng and rough > 0.0:
+				r *= 1.0 + rng.randf_range(-rough, rough)
+				y += rng.randf_range(-rough, rough) * float(rings[k][0]) * 0.4
+			ring.append(Vector3(cos(a) * r, y, sin(a) * r))
+		secs.append(ring)
+	var o := K.loft(id, secs, {"mats": _m(mat), "level": 0, "rail_auto": false, "caps": "quad"})
+	K._all_sharp(o)
+	return K.place(o, xf)
+
+
+## A broken stone about `r` across its half, sitting at `at`.
+static func _stone(at: Vector3, r: float, mat: String, rng: RandomNumberGenerator, flat := 0.8) -> void:
+	_facets("stone", [[r * 0.62, 0.0], [r * 1.0, r * 0.4 * flat], [r * 0.92, r * 0.95 * flat], [r * 0.5, r * 1.45 * flat]], 8, mat,
+		_xf(at, rng.randf() * TAU, rng.randf_range(-0.12, 0.12), rng.randf_range(-0.12, 0.12)), 0.2, rng)
+
+
+## Ore: a broken lump of rock and a piece off it, the mineral (its colour, metallic) breaking out of it in nuggets
+## and a seam.
 static func _ore(rng: RandomNumberGenerator) -> Vector3:
-	K.box("lump", Vector3(0.16, 0.11, 0.13), _xf(Vector3(0, 0.05, 0), rng.randf() * TAU, 0.25, 0.15), {"round": 0.03, "mats": _m(ROCK)})
-	K.box("lump", Vector3(0.1, 0.08, 0.09), _xf(Vector3(0.08, 0.035, 0.05), rng.randf() * TAU, -0.3, 0.4), {"round": 0.022, "mats": _m(ROCK)})
-	for i in 5:
-		var a := TAU * i / 5.0 + rng.randf() * 0.5
-		var at := Vector3(cos(a) * 0.055, 0.07 + rng.randf_range(-0.02, 0.03), sin(a) * 0.05)
-		K.box("vein", Vector3(0.035, 0.03, 0.03), _xf(at, rng.randf() * TAU, rng.randf() * 0.8, rng.randf() * 0.8), {"round": 0.006, "mats": _m(TM)})
+	_stone(Vector3(-0.02, 0, 0), 0.085, STONE, rng, 0.95)
+	_stone(Vector3(0.085, 0, 0.05), 0.045, STONE, rng)
+	_stone(Vector3(-0.06, 0, 0.07), 0.034, TM, rng)
+	for i in 9:
+		var a := TAU * i / 9.0 + rng.randf() * 0.4
+		var up := rng.randf_range(0.15, 1.0)
+		var d := Vector3(cos(a) * cos(up), sin(up), sin(a) * cos(up))
+		var at := Vector3(-0.02, 0.05, 0) + d * Vector3(0.078, 0.068, 0.078)
+		var side := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+		var r := rng.randf_range(0.014, 0.027)
+		_facets("nugget", [[r * 0.7, -r * 0.7], [r, 0.0], [r * 0.8, r * 0.5], [r * 0.3, r * 0.85]], 6, TM, Transform3D(Basis(side, d, side.cross(d)), at), 0.18, rng)
 	return Vector3(0.24, 0.14, 0.2)
 
 
 ## A pointed six-sided prism (a crystal) from `at` along `dir`.
 static func _spike(at: Vector3, dir: Vector3, r: float, h: float, mat: String) -> void:
-	var o := K.revolve("crystal", _prof([Vector2(0, 0), Vector2(r, 0.0), Vector2(r, h), Vector2(0, h + r * 1.6)]), Vector3.UP, 8, {"mats": _m(mat), "level": 1})
 	var up := dir.normalized()
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
-	K.place(o, Transform3D(Basis(side, up, side.cross(up)), at))
+	_facets("crystal", [[r * 0.8, 0.0], [r, h * 0.3], [r * 0.94, h], [r * 0.12, h + r * 1.7]], 6, mat, Transform3D(Basis(side, up, side.cross(up)), at))
 
 
 ## A cluster of crystals out of a bit of rock.
 static func _crystal(rng: RandomNumberGenerator) -> Vector3:
-	K.box("base", Vector3(0.12, 0.05, 0.1), _xf(Vector3(0, 0.022, 0), rng.randf() * TAU), {"round": 0.018, "mats": _m(ROCK)})
-	_spike(Vector3(0, 0.02, 0), Vector3(0.05, 1, 0.02), 0.026, 0.13, GEM)
-	for i in 4:
-		var a := TAU * i / 4.0 + rng.randf() * 0.6
+	_stone(Vector3(0, -0.012, 0), 0.066, STONE, rng, 0.5)
+	_spike(Vector3(0, 0.02, 0), Vector3(0.05, 1, 0.02), 0.025, 0.12, GEM)
+	for i in 7:
+		var a := TAU * i / 7.0 + rng.randf() * 0.5
 		var out := Vector3(cos(a), 0, sin(a))
-		_spike(out * 0.03 + Vector3(0, 0.02, 0), out * rng.randf_range(0.5, 0.9) + Vector3.UP, rng.randf_range(0.013, 0.019), rng.randf_range(0.05, 0.09), GEM)
+		_spike(out * 0.026 + Vector3(0, 0.02, 0), out * rng.randf_range(0.45, 1.05) + Vector3.UP, rng.randf_range(0.011, 0.018), rng.randf_range(0.045, 0.092), GEM)
 	return Vector3(0.18, 0.2, 0.16)
 
 
-## A cut gem, big as a fist, on a scrap of cloth.
+## A cut gem, big as a fist, its crown and pavilion in facets, held in three gold claws; two small ones by it.
 static func _gem(rng: RandomNumberGenerator) -> Vector3:
-	K.box("cloth", Vector3(0.16, 0.006, 0.16), _xf(Vector3(0, 0.003, 0), rng.randf() * TAU), {"round": 0.002, "mats": _m(T2)})
-	var o := K.revolve("gem", _prof([Vector2(0, 0), Vector2(0.045, 0.045), Vector2(0.05, 0.055), Vector2(0.032, 0.075), Vector2(0, 0.075)]), Vector3.UP, 8, {"mats": _m(GEM), "level": 1})
-	K.place(o, _xf(Vector3(0, 0.006, 0), rng.randf() * TAU))
-	return Vector3(0.16, 0.09, 0.16)
+	_facets("gem", [[0.004, 0.014], [0.034, 0.05], [0.056, 0.074], [0.056, 0.08], [0.044, 0.097], [0.03, 0.103]], 8, GEM, _xf(Vector3(0, 0, 0), 0.2), 0.0, null, 1.0)
+	K.revolve("foot", _prof([Vector2(0, 0), Vector2(0.034, 0), Vector2(0.03, 0.008), Vector2(0.012, 0.018), Vector2(0, 0.018)]), Vector3.UP, 12, {"mats": _m(GOLD)})
+	for i in 3:
+		var q := Basis(Vector3.UP, TAU * i / 3.0 + 0.4)
+		K.sweep("claw", _ring2(6, 0.004), PackedVector3Array([q * Vector3(0.012, 0.01, 0), q * Vector3(0.036, 0.04, 0), q * Vector3(0.06, 0.07, 0), q * Vector3(0.053, 0.088, 0)]), {"mats": _m(GOLD), "level": 1})
+	for i in 2:
+		_facets("small", [[0.003, 0.0], [0.018, 0.018], [0.018, 0.021], [0.01, 0.029]], 8, GEM, _xf(Vector3(0.06 - i * 0.13, 0.004, 0.05), rng.randf() * TAU, 0.5), 0.0, null, 1.0)
+	return Vector3(0.18, 0.11, 0.16)
 
 
 ## A lidded jar (honey, ointment, garum): its body in the item's colour, a lid and a cord tied round the neck.
@@ -560,10 +598,10 @@ static func _scrap(rng: RandomNumberGenerator) -> Vector3:
 	return Vector3(0.22, 0.08, 0.18)
 
 
-## Rubble: broken blocks of rock.
+## Rubble: broken stones, one on two.
 static func _rubble(rng: RandomNumberGenerator) -> Vector3:
-	for i in 3:
-		var a := TAU * i / 3.0 + rng.randf()
-		K.box("block", Vector3(rng.randf_range(0.06, 0.1), rng.randf_range(0.045, 0.07), rng.randf_range(0.06, 0.09)),
-			_xf(Vector3(cos(a) * 0.05, 0.03, sin(a) * 0.05), rng.randf() * TAU, rng.randf_range(-0.2, 0.2), rng.randf_range(-0.2, 0.2)), {"round": 0.012, "mats": _m(T)})
-	return Vector3(0.2, 0.08, 0.2)
+	_stone(Vector3(-0.055, 0, -0.01), 0.054, T, rng, 0.8)
+	_stone(Vector3(0.05, 0, 0.024), 0.05, T, rng, 0.75)
+	_stone(Vector3(0.002, 0.058, 0.0), 0.04, T, rng, 0.8)
+	_stone(Vector3(-0.015, 0, 0.07), 0.024, T, rng, 0.8)
+	return Vector3(0.2, 0.12, 0.2)

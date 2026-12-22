@@ -484,6 +484,8 @@ func _caves_in() -> void:
 		voxels = CosmosVoxels.new()
 		voxels.planet = self
 		add_child(voxels)
+	for c in shape.crag_sites():   # (round each no crags: the ground as its mouth was made for, at every level)
+		_reshape_near((c[0] as Vector3) * radius, float(c[1]))
 	for c in shape.caves:
 		_rebuild_near(c["mouth"], 12.0)
 	if not shape.lab_cave.is_empty():   # (the Labyrinth's cliff: its ground built again, every level of it - and its mouth)
@@ -1708,8 +1710,14 @@ var _cloud_mats: Array = []      # (its cloud layers' materials, low to high)
 func _add_clouds(L: Dictionary, noise: Texture3D) -> void:
 	for i in CLOUD_LAYERS.size():
 		var m := PlanetLook.cloud_material(L, i, noise)
-		_ball(radius + PlanetLook.cloud_height(i, shape.top(), atmo_radius - radius), 128, 64, m, str(CLOUD_LAYERS[i][0]))
+		var h := PlanetLook.cloud_height(i, shape.top(), atmo_radius - radius)
+		var mi := _ball(radius + h, 128, 64, m, str(CLOUD_LAYERS[i][0]))
 		_cloud_mats.append(m)
+		if i == 0:
+			mi.layers = 0   # (the low sheet: the heaped layer's own base since it has depth - its node kept, the storms hang from its height)
+		elif i == 1:
+			m.set_shader_parameter("r_ground", radius / (radius + h))
+			mi.extra_cull_margin = radius * 0.2
 
 
 ## The weather now (the galaxy's clock `t`): its cells to the clouds and the ground; the
@@ -1717,6 +1725,8 @@ func _add_clouds(L: Dictionary, noise: Texture3D) -> void:
 func weather_tick(t: float, eye_local: Vector3) -> void:
 	if weather == null or weather.cells.is_empty():
 		return
+	_heal_clouds()
+	_cloud_shadow()
 	var sc: Array = weather.shader_cells(t, sun_local)   # (its cells in its own frame)
 	storms_tick(t, eye_local)
 	for m: ShaderMaterial in _cloud_mats:
@@ -1731,6 +1741,40 @@ func weather_tick(t: float, eye_local: Vector3) -> void:
 		var hi := (get_node_or_null(str(CLOUD_LAYERS[i][0])) as Node3D)
 		var under := hi != null and r < hi.scale.x
 		(_cloud_mats[i] as ShaderMaterial).render_priority = 1 + (n - 1 - i if under else i)
+
+
+## Its heaped clouds' numbers to the ground's shader: their shadows drifting over it.
+func _cloud_shadow() -> void:
+	if material == null or _cloud_mats.size() < 2 or material.has_meta("cl"):
+		return
+	var m: ShaderMaterial = _cloud_mats[1]
+	var mi := get_node_or_null(str(CLOUD_LAYERS[1][0])) as Node3D
+	if mi == null:
+		return
+	material.set_meta("cl", true)
+	var st: Vector3 = m.get_shader_parameter("stretch")
+	material.set_shader_parameter("cl_a", Vector4(mi.scale.x * 0.99, float(m.get_shader_parameter("cover")), float(m.get_shader_parameter("scale")), float(m.get_shader_parameter("seed"))))
+	material.set_shader_parameter("cl_b", Vector4(st.x, st.y, st.z, float(m.get_shader_parameter("speed"))))
+
+
+## (a world made before its clouds had depth, in a running game: its layers made again)
+func _heal_clouds() -> void:
+	if _cloud_mats.size() < 2 or (_cloud_mats[1] as ShaderMaterial).shader == PlanetLook.CLOUDS_VOLUME:
+		return
+	var old: ShaderMaterial = _cloud_mats[1]
+	var L := {"atmosphere": Color(0.45, 0.7, 1.0)}
+	var at := get_node_or_null("Atmosphere") as MeshInstance3D
+	if at:
+		L["atmosphere"] = (at.material_override as ShaderMaterial).get_shader_parameter("tint")
+	var m := PlanetLook.cloud_material(L, 1, old.get_shader_parameter("noise_tex"))
+	for k in ["cover", "scale", "tint", "seed", "speed", "stretch", "sun_dir"]:
+		m.set_shader_parameter(k, old.get_shader_parameter(k))
+	var mi := get_node_or_null(str(CLOUD_LAYERS[1][0])) as MeshInstance3D
+	mi.material_override = m
+	mi.extra_cull_margin = radius * 0.2
+	m.set_shader_parameter("r_ground", radius / mi.scale.x)
+	_cloud_mats[1] = m
+	(get_node(str(CLOUD_LAYERS[0][0])) as MeshInstance3D).layers = 0
 
 
 ## Its great storms to its clouds (the galaxy's clock `t`): the cyclone's spiral turning, the dark cloud over each

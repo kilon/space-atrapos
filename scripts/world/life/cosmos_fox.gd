@@ -440,6 +440,17 @@ class Builder:
 		_plumes()
 		# (as ECurve cages: one smooth object a loft, weights per point)
 		preload("res://scripts/world/life/creature_ec.gd").cage_part(body, {"bones": preload("res://scripts/world/life/creature_ec.gd").bone_names(CosmosFox.BONES), "melt": true, "mat": "creature.fox", "name": "fox"})
+		var arr: Array = (body.get_meta("ec") as Dictionary)["arrays"]
+		var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], 0.4)   # (its legs, neck and brush grown out of its body)
+		arr[Mesh.ARRAY_VERTEX] = bl[0]
+		arr[Mesh.ARRAY_NORMAL] = bl[1]
+		var c0: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0]   # (its rest places with it)
+		var bv: PackedVector3Array = bl[0]
+		for i in bv.size():
+			c0[i * 4] = bv[i].x
+			c0[i * 4 + 1] = bv[i].y
+			c0[i * 4 + 2] = bv[i].z
+		arr[Mesh.ARRAY_CUSTOM0] = c0
 		ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 	## Property `k` of the build (`d` its default - the game's fox).

@@ -300,7 +300,9 @@ func _draw() -> void:
 	var rows: Array = _card["rows"]
 	var bars: Array = _card["bars"]
 	var h := 40.0 + VIEW_H + 12.0 + bars.size() * 20.0 + rows.size() * 22.0 + 6.0
-	draw_style_box(NeonTheme.box(Color(col, 0.8), Color(NeonTheme.BG, 0.72), 2, 6), Rect2(-8, -6, W + 16, h + 6))
+	var frame := NeonTheme.box(Color(col, 0.7), Color(NeonTheme.BG, 0.8), 1, 4, 12)
+	frame.accent = Color(col, 0.95)
+	draw_style_box(frame, Rect2(-8, -6, W + 16, h + 6))
 	_text(Vector2(0, 18), str(_card["title"]), 20, col)
 	_text(Vector2(0, 34), str(_card["sub"]), 15, Color(NeonTheme.TEXT_DIM, 0.95))
 	draw_rect(Rect2(-1, 39, W + 2, VIEW_H + 2), Color(col, 0.5), false, 1.0)
@@ -317,9 +319,11 @@ func _draw() -> void:
 		var bc: Color = b[3]
 		var frac := clampf(float(b[1]) / maxf(float(b[2]), 0.001), 0.0, 1.0)
 		_text(Vector2(0, y + 5), str(b[0]), 14, Color(NeonTheme.TEXT_DIM, 0.95))
-		draw_rect(Rect2(80, y - 4, W - 150, 8), Color(bc, 0.25))
-		draw_rect(Rect2(80, y - 4, (W - 150) * frac, 8), bc)
-		_text(Vector2(W - 62, y + 5), "%d/%d" % [roundi(float(b[1])), roundi(float(b[2]))], 14, bc)
+		var n := 24   # (a row of segments, as your own gauge's)
+		var pitch := (W - 160.0) / n
+		for i in n:
+			draw_rect(Rect2(80 + i * pitch, y - 4, pitch - 2.0, 8), bc if i < ceili(frac * n) else Color(bc, 0.18))
+		_text(Vector2(W - 72, y + 5), "%d/%d" % [roundi(float(b[1])), roundi(float(b[2]))], 14, bc)
 		y += 20.0
 	y += 4.0
 	for r in rows:

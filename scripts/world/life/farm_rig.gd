@@ -7,7 +7,7 @@ extends RefCounted
 ## and olive trees", Flora), key the wind in the Animation editor.
 ## The game: `tick(delta)` (MoreClips.tick, once a frame) reads a saved wind clip of each (CreatureClips polls the files) as
 ## how much it moves against the default (amp) and how fast (speed), and puts the global shader floats farm_sway_<kind> (amp)
-## and farm_t_<kind> (the integrated pace) that farm.gdshader's vertex sway reads (instances marked `farm_sway` 1 olive,
+## and farm_t_<kind> (the integrated pace) that farm.gdshader's vertex sway reads (materials marked `farm_sway` 1 olive,
 ## 2 grain, 3 vine - FarmSite.mark). No saved clip: amp 1, pace 1 - the default wind.
 ## No class_name: load by path. Static state only.
 

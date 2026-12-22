@@ -1796,7 +1796,8 @@ class TownPlan extends Control:
 		var a := 1.0 if full else alpha
 		var bg := 1.0 if full else smoothstep(0.5, 1.0, a)   # (the globe round the town goes last)
 		if bg > 0.0:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.03, bg))
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.026, 0.017, 0.01, bg))
+			_grid(bg)
 		var font := NeonTheme.heavy_font()
 		var tex := PlanetMapPage.plan_texture(key)
 		if tex == null:
@@ -1812,27 +1813,8 @@ class TownPlan extends Control:
 		draw_set_transform(to_screen(PlanetMapPage.plan_rect(str(s["kind"])).position), _rot, Vector2.ONE * _ppm / PlanetMapPage.PLAN_PPM)
 		draw_texture(tex, Vector2.ZERO, Color(1, 1, 1, a))
 		draw_set_transform(Vector2.ZERO)
-		# The places, named (they come in after the buildings).
-		var taken: Array = []
-		var la := 1.0 if full else smoothstep(0.3, 0.8, a)
-		if la > 0.01:
-			var fs := 15 if _ppm < 4.0 else 17
-			for p in CosmosTown.places(str(s["kind"])):
-				var at := to_screen(Vector2((p[2] as Vector3).x, (p[2] as Vector3).z))
-				var people: bool = p[0] in ["vendor", "courier", "pilot"]
-				var col := Color(NeonTheme.INFO if people else NeonTheme.HEAD, la)
-				if people:
-					draw_circle(at, 5.0, col)
-				else:
-					draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), col, false, 2.0)
-				_label(at + Vector2(9, 5), str(p[1]), fs, col, taken, font)
-			if farms:   # (the farm market and the farmhouses)
-				var hc := Color(NeonTheme.HEAD, la)
-				for st: Array in farms.get_meta("steads", []):
-					var at := to_screen(st[1])
-					draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), hc, false, 2.0)
-					_label(at + Vector2(9, 5), {"market": "Farm market", "warehouse": "Farm warehouse", "depot": "City warehouse"}.get(st[0], "Farmhouse"), fs, hc, taken, font)
 		# You, and your ship (the globe's marks give way to these).
+		var taken: Array = []   # (labelled first: always readable)
 		var ya := 1.0 if full else smoothstep(0.35, 0.85, a)
 		var c: Node = page.cosmos()
 		var node: Node3D = t.get("node")
@@ -1853,6 +1835,25 @@ class TownPlan extends Control:
 				draw_circle(wp, 6.0, white)
 				draw_line(wp, wp + dir * 16.0, white, 2.0)
 				_label(wp + Vector2(10, 5), "You", 15, white, taken, font)
+		# The places, named (they come in after the buildings).
+		var la := 1.0 if full else smoothstep(0.3, 0.8, a)
+		if la > 0.01:
+			var fs := 15 if _ppm < 4.0 else 17
+			for p in CosmosTown.places(str(s["kind"])):
+				var at := to_screen(Vector2((p[2] as Vector3).x, (p[2] as Vector3).z))
+				var people: bool = p[0] in ["vendor", "courier", "pilot"]
+				var col := Color(NeonTheme.INFO if people else NeonTheme.HEAD, la)
+				if people:
+					draw_circle(at, 5.0, col)
+				else:
+					draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), col, false, 2.0)
+				_label(at + Vector2(9, 5), str(p[1]), fs, col, taken, font)
+			if farms:   # (the farm market and the farmhouses)
+				var hc := Color(NeonTheme.HEAD, la)
+				for st: Array in farms.get_meta("steads", []):
+					var at := to_screen(st[1])
+					draw_rect(Rect2(at - Vector2(5, 5), Vector2(10, 10)), hc, false, 2.0)
+					_label(at + Vector2(9, 5), {"market": "Farm market", "warehouse": "Farm warehouse", "depot": "City warehouse"}.get(st[0], "Farmhouse"), fs, hc, taken, font)
 		# The town's name, north, the scale.
 		var ta := 1.0 if full else smoothstep(0.7, 1.0, a)
 		if ta <= 0.01:
@@ -1862,10 +1863,16 @@ class TownPlan extends Control:
 		var title := str(o["town"]).to_upper() + ("  -  CITY" if o["city"] else "  -  VILLAGE")
 		draw_string_outline(font, Vector2(16, 30), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 4, Color(0, 0, 0, 0.85 * ta))
 		draw_string(font, Vector2(16, 30), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, head)
-		var nc := Vector2(size.x - 34, 40)
+		var nc := Vector2(size.x - 52, 56)
 		var nd := Vector2.UP.rotated(_rot - _north)   # (north: up, unless the globe's turned it a little)
 		draw_colored_polygon(PackedVector2Array([nc + nd * 16.0, nc + nd.rotated(2.5) * 9.0, nc + nd.rotated(-2.5) * 9.0]), head)
-		draw_string(font, nc + Vector2(-6, 26), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, head)
+		draw_colored_polygon(PackedVector2Array([nc - nd * 16.0, nc - nd.rotated(2.5) * 7.0, nc - nd.rotated(-2.5) * 7.0]), Color(head, 0.3 * ta))
+		draw_arc(nc, 24.0, 0.0, TAU, 48, Color(head, 0.7 * ta), 1.5, true)
+		for i in 24:
+			var td := nd.rotated(TAU * i / 24.0)
+			draw_line(nc + td * 26.0, nc + td * (33.0 if i % 6 == 0 else 29.0), Color(head, (0.9 if i % 6 == 0 else 0.45) * ta), 1.5, true)
+		var np := nc + nd * 42.0
+		draw_string(font, np + Vector2(-6, 6), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, head)
 		var m := 50.0 if _ppm < 3.0 else (20.0 if _ppm < 8.0 else 10.0)
 		if _ppm < 1.0:
 			m = 100.0 if _ppm > 0.5 else 200.0
@@ -1875,15 +1882,46 @@ class TownPlan extends Control:
 			draw_line(b0 + Vector2(x, -5), b0 + Vector2(x, 0), text, 2.0)
 		draw_string(font, b0 + Vector2(m * _ppm + 8, 5), "%d m" % int(m), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, text)
 
+	## A place's name on a dark plate, in the first free spot round its mark - beside it, else further out on a leader line;
+	## one of a kind that's named again and again (a farmhouse) goes without when it's crowded. `at`: right of the mark.
 	func _label(at: Vector2, text: String, fs: int, col: Color, taken: Array, font: Font) -> void:
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var r := Rect2(at - Vector2(0, fs), Vector2(w, fs * 1.2))
-		for q: Rect2 in taken:
-			if q.intersects(r):
-				r.position.y += fs * 1.25   # (one under the other)
-		taken.append(r)
-		draw_string_outline(font, r.position + Vector2(0, fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.85 * col.a))
-		draw_string(font, r.position + Vector2(0, fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+		var mark := at - Vector2(9, 5)
+		var sz := Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 12.0, fs + 7.0)
+		var spots: Array = [Vector2(11, -sz.y * 0.5), Vector2(-11 - sz.x, -sz.y * 0.5), Vector2(-sz.x * 0.5, -sz.y - 10), Vector2(-sz.x * 0.5, 10)]
+		if text != "Farmhouse":
+			for d: float in [34.0, 62.0, 96.0, 134.0, 176.0]:
+				for v: Vector2 in [Vector2(1, -0.7), Vector2(-1, -0.7), Vector2(1, 0.7), Vector2(-1, 0.7), Vector2(0.25, -1), Vector2(0.25, 1)]:
+					spots.append(v * d + Vector2(0.0 if v.x > 0.0 else -sz.x, -sz.y * 0.5))
+		for i in spots.size():
+			var r := Rect2(mark + (spots[i] as Vector2), sz)
+			if taken.any(func(q: Rect2) -> bool: return q.intersects(r.grow(2.0))):
+				continue
+			taken.append(r)
+			taken.append(Rect2(mark - Vector2(7, 7), Vector2(14, 14)))
+			if i >= 4:
+				var near := Vector2(r.position.x if r.get_center().x > mark.x else r.end.x, r.get_center().y)
+				draw_line(mark + (near - mark).normalized() * 8.0, near, Color(col, 0.55 * col.a), 1.0, true)
+			draw_rect(r, Color(0.03, 0.02, 0.012, 0.82 * col.a))
+			draw_line(r.position, Vector2(r.position.x, r.end.y), col, 2.0)
+			draw_string(font, r.position + Vector2(7, fs + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			return
+
+	## Under the plan: a survey grid and rings of distance round the town's middle.
+	func _grid(a: float) -> void:
+		var step := 100.0
+		while step * _ppm < 46.0:
+			step *= 2.0
+		var reach := size.length() * 0.5 / _ppm
+		var c0 := _centre.snapped(Vector2(step, step))
+		var n := int(reach / step) + 1
+		var seg := PackedVector2Array()
+		for i in range(-n, n + 1):
+			seg.append_array([to_screen(c0 + Vector2(i * step, -n * step)), to_screen(c0 + Vector2(i * step, n * step)),
+				to_screen(c0 + Vector2(-n * step, i * step)), to_screen(c0 + Vector2(n * step, i * step))])
+		draw_multiline(seg, Color(NeonTheme.CYAN, 0.07 * a), 1.0)
+		var mid := to_screen(Vector2.ZERO)
+		for k in range(1, 6):
+			draw_arc(mid, k * step * 2.0 * _ppm, 0.0, TAU, 96, Color(NeonTheme.CYAN, 0.16 * a), 1.0, true)
 
 	## The wheel (eased, toward the cursor); out past the whole town: the globe again.
 	func zoom(f: float, at := Vector2(-1, -1)) -> void:

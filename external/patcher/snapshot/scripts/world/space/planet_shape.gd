@@ -192,6 +192,7 @@ func set_flats(list: Array) -> void:
 	_fdug = fdug
 	_fround = fround
 	_fgrid = grid
+	crags_clear()
 
 
 const FGRID := 24
@@ -526,11 +527,11 @@ func _make_dungeons() -> void:
 	while _dg_new.size() < DUNGEONS and tries < 600:
 		tries += 1
 		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-		var h := height(d)
+		var h := _plain(d)
 		if sea > 0 and h < 2.0 or cleared(d):
 			continue
 		var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
-		if absf(height((d * radius + t * 10.0).normalized()) - h) > 2.5:
+		if absf(_plain((d * radius + t * 10.0).normalized()) - h) > 2.5:
 			continue
 		var site_seed := rng.randi()
 		k += 1
@@ -564,7 +565,7 @@ func _sink(DG: GDScript, d: Vector3, h: float, way: Vector3, seed: int, maze := 
 		for i in 6:
 			for j in 6:
 				var q := xf * Vector3(-2.0 + (W + 4.0) * i / 5.0, 0.0, -2.0 + (W + 4.0) * j / 5.0)
-				low = minf(low, height(q.normalized()))
+				low = minf(low, _plain(q.normalized()))
 		if sea > 0 and low < 2.0:
 			return {}   # (the sea over it)
 		var want := minf(low - DG.H - 0.6 - DUNGEON_ROCK, h - (1.5 if maze else 8.0))
@@ -606,7 +607,7 @@ func _sink(DG: GDScript, d: Vector3, h: float, way: Vector3, seed: int, maze := 
 
 var dungeon_seed := 0
 var labyrinth_here := false   # (its record's "labyrinth": the Labyrinth in one of its mountains)
-## The Labyrinth's mountain (`bluff`, height()): its front raised into a cliff from its foot (BLUFF_X in) to `top`
+## The Labyrinth's mountain (`bluff`, _plain()): its front raised into a cliff from its foot (BLUFF_X in) to `top`
 ## (the mountain's height behind it), BLUFF_W either side of its axis, falling away past that, blended back into the
 ## mountain far behind - its face wavering. In it a great cavern (PlanetCaves.grow: a cave of its own, `lab_cave`):
 ## a dome LAB_RH m round, its middle LAB_IN in from the cliff's foot, its floor the foot's level, its crown LAB_COVER
@@ -655,7 +656,7 @@ func _make_labyrinth() -> Dictionary:
 	var found: Array = []   # [rise, d, h, way]
 	for i in 700:
 		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-		var h := height(d, false)
+		var h := _plain(d, false)
 		if h < 6.0 or cleared(d) or (sea > 0 and water_level(d) > h - 1.0):
 			continue
 		var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
@@ -665,7 +666,7 @@ func _make_labyrinth() -> Dictionary:
 			for j in 4:   # (the mountain over its footprint: the least of it)
 				for m in 3:
 					var q := (d * (radius + h) + way * (20.0 + (W + 10.0) * j / 3.0) + way.cross(d).normalized() * (W * 0.5) * (m - 1)).normalized()
-					rise = minf(rise, height(q, false) - h)
+					rise = minf(rise, _plain(q, false) - h)
 			found.append([rise, d, h, way])
 	found.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
 	for f in found.slice(0, 12):   # (the steepest slopes first: the first that takes it)
@@ -681,11 +682,11 @@ func _make_labyrinth() -> Dictionary:
 ## Down the slope from `d` (against `way`) to the mountain's foot - where it levels out (or the water's near):
 ## [its direction, its height, the way in] - or [] (in the water).
 func _foot(d: Vector3, way: Vector3) -> Array:
-	var h := height(d, false)
+	var h := _plain(d, false)
 	var w := (way - d * way.dot(d)).normalized()
 	for i in 80:
 		var q := (d * radius - w * 5.0).normalized()
-		var hq := height(q, false)
+		var hq := _plain(q, false)
 		if hq > h - 0.35 or cleared(q) or (sea > 0 and water_level(q) > hq - 2.5):
 			break
 		d = q
@@ -723,7 +724,7 @@ func _labyrinth_at(DG: GDScript, d: Vector3, hf: float, way: Vector3, seed: int)
 	var at := func(x: float, s: float, a: float) -> Vector3: return (d * radius + way * x + side * s).normalized() * (radius + a)
 	var peak := hf
 	for i in 35:   # (the mountain behind: as high as the cliff goes)
-		peak = maxf(peak, height((d * radius + way * (i * 10.0)).normalized(), false))
+		peak = maxf(peak, _plain((d * radius + way * (i * 10.0)).normalized(), false))
 	var top := hf + clampf(peak - hf - 6.0, 70.0, 140.0)
 	for i in 7:   # (no town under it)
 		for j in 5:
@@ -750,7 +751,7 @@ func _labyrinth_at(DG: GDScript, d: Vector3, hf: float, way: Vector3, seed: int)
 		for i in 6:
 			for j in 6:
 				var q := (xf * Vector3(-2.0 + (W + 4.0) * i / 5.0, 0.0, -2.0 + (W + 4.0) * j / 5.0)).normalized()
-				low = minf(low, maxf(height(q, false), _bluff_of(q, B)))
+				low = minf(low, maxf(_plain(q, false), _bluff_of(q, B)))
 		var want: float = low - float(DG.MAZE_H) - 0.6 - DUNGEON_ROCK
 		if want >= fl - 0.5:
 			break
@@ -806,6 +807,7 @@ func merge_caves() -> void:
 		_dg_c = cs
 		dungeons.append_array(_dg_new)
 		_dg_new = []
+	crags_clear()
 
 
 ## A cave's site kept ({mouth, way, under, seed, dry} - PlanetCaves grows the rest). The old caves' tunnels are
@@ -914,6 +916,12 @@ static func _empire_tint(L: Dictionary, empire: String, type: String) -> void:
 ## the ground as it was made (what's dug out of it: the carves, `density`). `cliff` false: without the Labyrinth's
 ## mountain (its site looked for - the same whether it's made yet or not).
 func height(d: Vector3, cliff := true) -> float:
+	return _ground(d, cliff, water, true)
+
+
+## The ground without its crags: what its caves', dungeons' and the Labyrinth's sites are chosen by (as raw_height is the
+## towns', the harbours' and the sea lanes') - so they're where every save knows them, whatever the crags are made like.
+func _plain(d: Vector3, cliff := true) -> float:
 	return _ground(d, cliff, water)
 
 
@@ -923,8 +931,10 @@ func height_dry(d: Vector3) -> float:
 	return _ground(d, true, null)
 
 
-func _ground(d: Vector3, cliff: bool, wt: PlanetWater) -> float:
+func _ground(d: Vector3, cliff: bool, wt: PlanetWater, crags := false) -> float:
 	var h := raw_height(d)
+	if crags:
+		h += crag(d, h)
 	if wt != null:   # (its lakes' bowls, its rivers' beds)
 		h = wt.carve(d, h)
 	var bl := bluff
@@ -1348,6 +1358,99 @@ func raw_height(d: Vector3) -> float:
 	return h
 
 
+## The crags: what the weather's made of the high ground `h` (raw_height) at `d` - m to add to it. Ribs and gullies
+## down the mountains' sides, cliffs in bands with ledges between them, tors breaking out; on the worlds without a sea
+## small craters among the big ones. Only on the high ground (the towns, the harbours, the rivers' plains and the
+## shores as they were), none over a cave, a dungeon or the Labyrinth (crags_clear) - and on a world with a sea it's
+## only ever rock added: nothing standing or flowing there is left in the air.
+func crag(d: Vector3, h: float) -> float:
+	if kind == "gas":
+		return 0.0
+	var wild := sea == 0 or sea == 3     # (nobody's towns: rugged lower down)
+	var k := smoothstep(amp * 0.04, amp * 0.35, h) if wild else smoothstep(amp * 0.34, amp * 0.85, h)
+	var pits := craters > 0.0 and sea == 0
+	if k <= 0.0 and not pits:
+		return 0.0
+	var clear := 1.0
+	var off: Variant = null
+	if has_meta(&"crag_off"):
+		var slots: Array = get_meta(&"crag_off")
+		off = slots[int(slots[0])]
+	if off != null:
+		for o: Vector4 in off:
+			var c := d.x * o.x + d.y * o.y + d.z * o.z
+			if c > o.w:   # (o.w the cos of its reach: CRAG_BARE of it bare, then growing back)
+				clear = minf(clear, smoothstep(CRAG_BARE * CRAG_BARE, 1.0, (1.0 - c) / (1.0 - o.w)))
+		if clear <= 0.0:
+			return 0.0
+	var p := d * radius
+	var out := 0.0
+	if k > 0.0:
+		var bold := clampf(mountains, 0.4, 1.3)
+		var g := clampf(_ridge.get_noise_3dv(p * CRAG_RIB) * 0.5 + 0.5, 0.0, 1.0)
+		out = g * g * amp * 0.30 * bold * k
+		var where := _mid.get_noise_3dv(p * 0.19 + Vector3(31.0, 7.0, 13.0))
+		var bands := smoothstep(-0.08, 0.14, where) * k
+		if bands > 0.0:   # (each band's foot a cliff, its top a ledge)
+			var q := (h + out) / CRAG_BAND + where * 2.0
+			var f := q - floorf(q)
+			out += maxf(smoothstep(0.0, 0.42, f) - f, 0.0) * CRAG_BAND * bands
+		var tw := smoothstep(0.02, 0.24, -where) * k
+		if tw > 0.0:
+			var t := clampf(_ridge.get_noise_3dv(p * CRAG_TOR) * 0.5 + 0.5, 0.0, 1.0)
+			out += smoothstep(0.62, 0.95, t) * 6.5 * tw
+	if pits:
+		for m: float in [2.3, 5.1]:
+			var c := _crater.get_noise_3dv(d * m + Vector3(m, 0.0, 0.0)) * 0.5 + 0.5
+			out += craters * amp * 0.55 / m * (smoothstep(0.05, 0.34, c) - 1.0 + exp(-pow((c - 0.36) * 11.0, 2.0)) * 0.5) * smoothstep(0.62, 0.3, c)
+	return out * clear
+
+
+const CRAG_RIB := 1.0 / 640.0    # (the ridges' noise again, metres in: ribs ~350 m apart, their own down to ~20 m)
+const CRAG_TOR := 1.0 / 58.0     # (tors ~30 m apart)
+const CRAG_BAND := 19.0          # m: a cliff band and its ledge
+const CRAG_BARE := 0.75          # (of a site's reach: no crags at all)
+const CRAG_FARMS := 440.0        # m out from a city: its farmland's rings (town_farms.gd RING0 + RINGS x (RING_D + RING_GAP))
+
+
+## Round its towns and their farmland (set_flats), its caves, its dungeons and the Labyrinth no crags (merge_caves: their ground as they were made for). Whole new
+## each time, put in place at the end: the workers read it meanwhile.
+func crags_clear() -> void:
+	var a := PackedVector4Array()
+	for c in crag_sites():
+		var d: Vector3 = c[0]
+		a.append(Vector4(d.x, d.y, d.z, cos(float(c[1]) / radius)))
+	# (kept by each world itself, in slots taken in turn - [which one now, slot...]: the workers may be reading the last one
+	# meanwhile, so it's never written over. One table for every world, swapped under them, crashed)
+	if not has_meta(&"crag_off"):
+		var made := []
+		made.resize(9)
+		made[1] = a
+		made[0] = 1
+		set_meta(&"crag_off", made)
+		return
+	var slots: Array = get_meta(&"crag_off")
+	var i := int(slots[0]) % 8 + 1
+	slots[i] = a
+	slots[0] = i
+
+
+## What stands clear of the crags: [direction, reach (m)] each.
+func crag_sites() -> Array:
+	var out: Array = []
+	for c in caves:
+		if not c.get("under", false):
+			out.append([(c["mouth"] as Vector3).normalized(), 620.0 if c.get("labyrinth", false) else 340.0])
+	for f in flats:   # (the towns: a city's fields and farms round it as they were laid out)
+		if f.size() > 5 and f[5] is bool:
+			continue   # (a harbour's yard)
+		var fr := acos(clampf(float(f[1]), -1.0, 1.0)) * radius
+		out.append([(f[0] as Vector3).normalized(), (fr + (CRAG_FARMS if fr > 120.0 else 90.0)) / CRAG_BARE])
+	for g in dungeons:
+		out.append([(g["centre"] as Vector3).normalized(), float(g["reach"]) + 160.0])
+	return out
+
+
 ## The ground's height at `d`, or the sea's (0) if that's above it.
 func surface(d: Vector3) -> float:
 	var h := height(d)
@@ -1356,7 +1459,7 @@ func surface(d: Vector3) -> float:
 
 ## The highest the ground gets (m above the radius) - bounds, horizons.
 func top() -> float:
-	return amp * (1.0 + ridges * 1.7 + mountains * 3.1) + 12.0
+	return amp * (1.0 + ridges * 1.7 + mountains * 3.1 + 0.4) + 36.0
 
 
 ## Unit cube face `f`'s axes: normal n, and u, v across it (u x v = n).

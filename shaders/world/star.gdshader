@@ -19,12 +19,26 @@ void vertex() {
 	v_obj = VERTEX;
 }
 
+float nz(vec3 p) { return textureLod(noise_tex, p, 0.0).r; }
+
 void fragment() {
 	vec3 d = normalize(v_obj);
-	float t = game_time * 0.02;
-	float n = texture(noise_tex, d * 2.0 + vec3(t, 0.0, -t)).r * 0.6 + texture(noise_tex, d * 7.0 - vec3(0.0, t * 2.0, 0.0)).r * 0.4;
+	float t = game_time * 0.012;
+	// (its surface: cells of hot gas in a net of threads, whole regions of them darker or alight, all slowly churning)
+	vec3 w = vec3(nz(d * 1.3 + t), nz(d * 1.3 + 0.4 - t), nz(d * 1.3 + 0.7)) - 0.5;
+	vec3 q = d + w * 0.22;
+	float big = nz(q * 1.1 + vec3(0.0, t * 0.5, 0.0));
+	float mid = nz(q * 3.7 - vec3(t, 0.0, t * 0.6));
+	float fine = nz(q * 11.0 + vec3(0.0, t * 2.2, 0.0));
+	float web = pow(clamp(1.0 - abs(mid * 2.0 - 1.0) * 1.7, 0.0, 1.0), 4.0) * 0.6 + pow(clamp(1.0 - abs(fine * 2.0 - 1.0) * 1.7, 0.0, 1.0), 3.0) * 0.4;
+	float n = big * 0.35 + mid * 0.35 + fine * 0.3;
+	float active = smoothstep(0.58, 0.8, nz(q * 1.9 + vec3(0.3, 0.0, t)));   // (the active regions: arcs burning white)
+	float spot = smoothstep(0.66, 0.8, nz(q * 2.3 + 0.6)) * (1.0 - active);  // (spots: dark hearts)
 	float mu = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 col = mix(c_dark.rgb, c_mid.rgb, smoothstep(0.25, 0.6, n));
-	col = mix(col, c_hot.rgb, smoothstep(0.55, 0.8, n) * 0.8 + pow(mu, 3.0) * 0.4);
-	ALBEDO = col * brightness * (0.55 + 0.45 * pow(mu, 0.5));
+	vec3 col = mix(c_dark.rgb, c_mid.rgb, smoothstep(0.32, 0.62, n));
+	col = mix(col, c_hot.rgb, clamp(web * 0.32 + active * (0.3 + web), 0.0, 1.0));
+	col *= 1.0 - spot * 0.7;
+	float rim = pow(1.0 - mu, 3.5);
+	col = mix(col, mix(c_mid.rgb, c_hot.rgb, 0.45), rim * 0.85);             // (its edge: the thin air of it aglow)
+	ALBEDO = col * brightness * (0.42 + 0.22 * mu + rim * 0.75 + active * web * 1.4);
 }

@@ -94,6 +94,7 @@ func poll() -> bool:
 	flames.material_override = fm
 	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(flames)
+	add_child(DungeonLook.fire(_out["torch_at"]))
 	var rocks: PackedFloat32Array = _out["rocks"]
 	if rocks.size() > 0:   # (a cave's boulders, one draw)
 		var mm := MultiMesh.new()

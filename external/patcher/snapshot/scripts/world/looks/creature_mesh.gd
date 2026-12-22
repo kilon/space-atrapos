@@ -210,7 +210,7 @@ static func _make(p: PackedStringArray) -> Array:
 			return loft(_z(MUZZLE.get(p[1], MUZZLE["canine"])), maxi(3, int(_f(p, 2, 10.0))), 7, {})
 		"neck":
 			var segs := int(_f(p, 3, 1.0))
-			return loft(_y([[-1.0, 1.15, 1.5, 0.0], [-0.72, 1.05, 1.35, 0.0], [-0.3, 0.66, 0.8, 0.04], [0.2, 0.5, 0.56, 0.03], [0.7, 0.46, 0.5, 0.0], [1.0, 0.42, 0.46, 0.0]]), sides, 4 + 2 * maxi(1, int(_f(p, 2, 2.0))) + (segs * 2 if segs > 1 else 0),
+			return loft(_y([[-1.0, 0.8, 0.95, 0.0], [-0.72, 0.84, 1.0, 0.0], [-0.3, 0.68, 0.8, 0.04], [0.2, 0.5, 0.56, 0.03], [0.7, 0.46, 0.5, 0.0], [1.0, 0.42, 0.46, 0.0]]), sides, 4 + 2 * maxi(1, int(_f(p, 2, 2.0))) + (segs * 2 if segs > 1 else 0),
 				{"up": Vector3.BACK, "ripple": Vector2(segs, 0.14) if segs > 1 else Vector2.ZERO})
 		"ear":
 			sides = maxi(3, int(_f(p, 2, 6.0)))

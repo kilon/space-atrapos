@@ -35,6 +35,7 @@ const NEW_ITEMS := {
 		"desc": "Small plasma cells for the Plasma Pistol: one a shot, 10 a magazine."},
 }
 const NPC_MAGS := [3, 6]       # magazines a fighter carries (besides the one in its gun)
+const DROP_MAGS := [4, 7]      # magazines dropped with a gun a body leaves (2026-12-22: "in a considerable quantity")
 const START_MAGS := 4          # magazines of your gun's ammo you're given the first time (a game from before ammo)
 
 
@@ -227,3 +228,17 @@ static func npc_loot(n: Node) -> Dictionary:
 	n.set_meta("mag", 0)
 	n.set_meta("ammo", 0)
 	return {str(n.get_meta("ammo_id")): left} if left > 0 else {}
+
+
+## The guns among a body's loot (item id -> how many) given their ammunition: DROP_MAGS magazines each, over what it had
+## left - never a gun without rounds for it. Changes `out`.
+static func with_guns(out: Dictionary, rng: RandomNumberGenerator) -> void:
+	register()
+	for id: String in out.keys():
+		if not Gear.is_gear(id):
+			continue
+		var kind := Gear.kind_of(id)
+		if not OF.has(kind):
+			continue   # (armour, a blade, a bow)
+		var sp: Array = OF[kind]
+		out[sp[0]] = int(out.get(sp[0], 0)) + int(sp[1]) * rng.randi_range(DROP_MAGS[0], DROP_MAGS[1]) * maxi(int(out[id]), 1)

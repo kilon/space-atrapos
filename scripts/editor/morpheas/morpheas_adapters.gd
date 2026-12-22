@@ -773,12 +773,16 @@ static func _fauna(s: GDScript, c: Dictionary) -> Dictionary:
 	rng.seed = int(c["seed"])
 	var id := str(c["params"].get("species", "goat"))
 	var k: Dictionary = s.call("shaped", id, rng, AssetProps.values(s, c["params"]))   # (its properties and its parts' - the kit's)
-	if MorpheasAdapters.cage_wanted() and CosmosCreature.RIGGED.has(str(k.get("model", ""))):   # (a dinosaur: its look's ECurve objects, each point on its bones)
+	if MorpheasAdapters.cage_wanted() and str(k.get("model", "")) == "triceratops":   # (its look's ECurve objects, each point on its bones)
 		var ds: GDScript = load(CosmosCreature.RIGGED[str(k["model"])])
 		var dm: Dictionary = (load("res://scripts/world/life/dino_kit.gd") as GDScript).bound_model(load(str(ds.LOOK)), ds.BONES, ds.bones_of)
 		var der := MorpheasAdaptersWorld._ecm_result(dm, 12.0, str(k.get("name", id)))
 		if not der.is_empty():
 			return der
+	elif MorpheasAdapters.cage_wanted() and str(k.get("model", "")) == "trex":   # (its one skin, coarser: ECurve objects of it, each point on its bones - what the Animation editor moves)
+		var tm := _trex_cages(str(k.get("name", id)))
+		if not tm.is_empty():
+			return tm
 	elif MorpheasAdapters.cage_wanted() and str(k.get("model", "")) != "":   # (a species with a model of its own: that model's cages)
 		var ms: GDScript = load("res://scripts/world/life/cosmos_%s.gd" % str(k["model"]))
 		var bc := {"seed": c["seed"], "emp": "", "params": {"c1": k.get("c1", CosmosFauna.SPECIES[id][8]), "c2": k.get("c2", CosmosFauna.SPECIES[id][9])}}
@@ -805,6 +809,55 @@ static func _fauna(s: GDScript, c: Dictionary) -> Dictionary:
 	var anim := {"kind": "creature", "node": cr, "inputs": [["speed", 0.0, 0.0, snappedf(run * 1.5, 0.1)], ["idle", true], ["alarm", false]],
 		"tips": {"speed": "Its speed (m/s): it walks %.1f, runs %.1f." % [float(k.get("walk", 1.0)), run], "idle": "Standing about (a rigged one does its acts).", "alarm": "Upset: fleeing or hunting."}}
 	return {"node": cr, "joints": joints, "size": maxf(2.0, float(k.get("size", 1.0)) * float(k.get("scale", 1.0)) * 2.5), "note": str(k.get("name", id)), "anim": anim}
+
+
+## The tyrannosaur's skin at a coarse level of detail as ECurve objects bound to its bones.
+static func _trex_cages(label: String) -> Dictionary:
+	var ts: GDScript = load("res://scripts/world/life/cosmos_trex.gd")
+	var mesh: ArrayMesh = ts.mesh()
+	var arr := mesh.surface_get_arrays(0)
+	var raw := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var wide: bool = (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 65535
+	for l: Dictionary in raw.get("lods", []):
+		var b: PackedByteArray = l["index_data"]
+		var li := PackedInt32Array()
+		for i in b.size() / (4 if wide else 2):
+			li.append(b.decode_u32(i * 4) if wide else b.decode_u16(i * 2))
+		if li.size() >= 3000 and li.size() < idx.size():
+			idx = li
+	# (only the points it uses)
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var at := {}
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var bo := PackedInt32Array()
+	var we := PackedFloat32Array()
+	var ix := PackedInt32Array()
+	var per: int = (arr[Mesh.ARRAY_BONES] as PackedInt32Array).size() / (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	for i in idx:
+		if not at.has(i):
+			at[i] = v.size()
+			v.append(arr[Mesh.ARRAY_VERTEX][i])
+			n.append(arr[Mesh.ARRAY_NORMAL][i])
+			var sum := 0.0
+			for q in 4:
+				sum += arr[Mesh.ARRAY_WEIGHTS][i * per + q]
+			for q in 4:
+				bo.append(arr[Mesh.ARRAY_BONES][i * per + q])
+				we.append(arr[Mesh.ARRAY_WEIGHTS][i * per + q] / maxf(sum, 0.001))
+		ix.append(at[i])
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_BONES] = bo
+	out[Mesh.ARRAY_WEIGHTS] = we
+	out[Mesh.ARRAY_INDEX] = ix
+	var CEC: GDScript = load("res://scripts/world/life/creature_ec.gd")
+	var r: Dictionary = CEC.to_cages(out, {"bones": CEC.bone_names(ts.BONES), "mat": "creature.trex_hide", "name": "trex"})
+	if (r["objects"] as Array).is_empty():
+		return {}
+	return MorpheasAdaptersWorld._ecm_result(CEC.model("trex", r["objects"]), 12.0, label)
 
 
 ## An animal with a model of its own (CosmosMammoth, CosmosFox, CosmosDragonfly, CosmosAeromanta):

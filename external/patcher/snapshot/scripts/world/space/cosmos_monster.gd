@@ -502,10 +502,17 @@ class Body:
 		arr[Mesh.ARRAY_INDEX] = b.idx
 		# (as ECurve cages: a smooth object a tube, the fins and plates flat)
 		arr = b.ec_cages(arr, kind)["arrays"]
+		_melt(arr, L)
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		LodKit.later(m, [arr], Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, true)   # (its levels of detail, morphing - LodKit, LodMorph)
 		return {"mesh": m, "spheres": b.spheres}
+
+	## Its necks, legs and heads grown out of its body (SkinBlend) - no crease where they meet.
+	static func _melt(arr: Array, length: float) -> void:
+		var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], 0.35, 70, length * 0.018)
+		arr[Mesh.ARRAY_VERTEX] = bl[0]
+		arr[Mesh.ARRAY_NORMAL] = bl[1]
 
 	## (Morpheas) Kind `kind` built with properties `vals` (AssetProps.values), in its parts: the body's arrays as
 	## {part id: arrays} and its joints - each entity its own part.
@@ -562,6 +569,7 @@ class Body:
 		arr[Mesh.ARRAY_CUSTOM0] = custom
 		arr[Mesh.ARRAY_INDEX] = idx
 		var r := ec_cages(arr)
+		_melt(r["arrays"], L)
 		return preload("res://scripts/world/life/creature_ec.gd").split(r["arrays"], r["marks"])
 
 	## A property's value (its default when not set: the game's monster).
@@ -692,6 +700,18 @@ class Body:
 			belly = float(tk.get("belly", 0.0))
 			ridge = float(tk.get("ridge", 0.0))
 		# (smoothed: each span of a curve of 4+ points cut in three along a Catmull-Rom spline; more sides round)
+		if hit and pts0.size() >= 4:   # (its ends rounded off: no cut barrel)
+			var a0: Vector3 = pts0[0]
+			var a1: Vector3 = pts0[-1]
+			var d0 := (a0 - (pts0[1] as Vector3)).normalized()
+			var d1 := (a1 - (pts0[-2] as Vector3)).normalized()
+			var r0 := float(radii0[0])
+			var r1 := float(radii0[-1])
+			pts0 = [a0 + d0 * r0 * 0.78, a0 + d0 * r0 * 0.5] + pts0
+			radii0 = [r0 * 0.4, r0 * 0.8] + radii0
+			if r1 > r0 * 0.25:
+				pts0 = pts0 + [a1 + d1 * r1 * 0.5, a1 + d1 * r1 * 0.78]
+				radii0 = radii0 + [r1 * 0.8, r1 * 0.4]
 		var pts := pts0
 		var radii := radii0
 		if pts0.size() >= 4:
@@ -1448,7 +1468,7 @@ class Body:
 			fin(rt2, Vector3(0, 0, L * 0.02), tp2, L * 0.004, skin.lightened(0.1))
 		_sway(0, 0.0, 0.0, 0.0, 0.0)
 		_at("body")
-		head(Vector3(0, 0, -L * 0.4), Vector3(0, 0, -1), L * 0.12, skin.lightened(0.05), accent, 0, true, 1.0)
+		head(Vector3(0, 0, -L * 0.45), Vector3(0, 0, -1), L * 0.13, skin.lightened(0.05), accent, 0, true, 1.0)
 		# (its flippers, behind its head - each its own)
 		var fi := clampi(int(round((n - 1) * 0.14)), 0, n - 1)
 		for s in [-1.0, 1.0]:
@@ -1559,8 +1579,9 @@ class Body:
 		for k in 30:
 			var t := k / 29.0
 			var a := t * TAU * 2.0
-			coil.append(Vector3(cos(a) * L * 0.12, -L * 0.05 + t * L * 0.08, sin(a) * L * 0.12 + L * 0.1))
-		var crr := _body(coil, radii(30, L * 0.06, L * 0.03, 0.3), skin)
+			var cr := L * lerpf(0.065, 0.15, t)   # (from under its necks round and down, wider: loops lying on each other)
+			coil.append(Vector3(cos(a) * cr, L * (0.04 - t * 0.13), sin(a) * cr + L * 0.1))
+		var crr := _body(coil, radii(30, L * 0.045, L * 0.03, 0.3), skin)
 		_at("body")
 		_loft("body")
 		mat = SCALE
@@ -1573,7 +1594,7 @@ class Body:
 		tube(tail, radii(10, L * 0.03, L * 0.004), 8, skin)
 		for k in 8:
 			var a := -PI * 0.5 + (k - 3.5) * 0.28
-			var base := Vector3(cos(a) * L * 0.06, L * 0.02, L * 0.06 + sin(a) * L * 0.06)
+			var base := Vector3(cos(a) * L * 0.05, L * 0.04, L * 0.08 + sin(a) * L * 0.055)
 			var dir := Vector3((k - 3.5) * 0.18, 0.9, -0.8).normalized()
 			var neck := curve(base, dir, 10, L * 0.035, -0.07, Vector3(1, 0, 0), 0.05, rng)
 			_sway(3, k * 0.9, 3.0, 0.0, L * 0.04)
@@ -1595,7 +1616,16 @@ class Body:
 	func _beast(L: float, skin: Color, belly: Color) -> Dictionary:
 		var n := _n(8)
 		var spine := curve(Vector3(0, L * 0.02, -L * 0.25), Vector3(0, 0, 1), n, L * 0.45 / (n - 1))
-		var rr := _body(spine, radii(n, L * 0.1, L * 0.065, 0.15), skin)
+		# (deep in the chest, tucked at the loins, full again over the haunches; the back dipping behind the withers)
+		var girths := [0.086, 0.112, 0.114, 0.1, 0.084, 0.08, 0.086, 0.068]
+		var dips := [0.012, 0.0, -0.004, 0.004, 0.014, 0.018, 0.012, 0.004]
+		var pr: Array = []
+		for i in n:
+			var f := 7.0 * i / maxf(n - 1, 1)
+			var k := mini(int(f), 6)
+			pr.append(L * lerpf(girths[k], girths[k + 1], f - k))
+			spine[i] = (spine[i] as Vector3) + Vector3(0, L * lerpf(dips[k], dips[k + 1], f - k), 0)
+		var rr := _body(spine, pr, skin)
 		_sway(1, 0.0, 1.0, 0.0, L * 0.008)
 		_at("body")
 		_loft("body")
@@ -1743,9 +1773,9 @@ class Body:
 		tube([Vector3(0, L * 0.13, L * 0.012), Vector3(0, L * 0.165, L * 0.014), Vector3(0, L * 0.19, L * 0.008)], [L * 0.085, L * 0.062, L * 0.045], 10, skin.darkened(0.08), 0.85, false, Vector3.FORWARD)
 		for s in [-1.0, 1.0]:
 			ball(Vector3(s * L * 0.042, L * 0.105, -L * 0.05), L * 0.046, skin.lightened(0.04), 8, Vector3(s * 0.3, 0.2, 1.0).normalized() * 0.8, 1, 0.85)
-		tube([Vector3(0, -L * 0.035, 0), Vector3(0, -L * 0.075, 0), Vector3(0, -L * 0.125, 0)], [L * 0.078, L * 0.088, L * 0.1], 12, Color(0.4, 0.08, 0.06), 0.72, false, Vector3.FORWARD)
+		tube([Vector3(0, -L * 0.035, 0), Vector3(0, -L * 0.075, 0), Vector3(0, -L * 0.125, 0)], [L * 0.082, L * 0.106, L * 0.12], 12, Color(0.4, 0.08, 0.06), 0.8, false, Vector3.FORWARD)
 		mat = PLATE
-		tube([Vector3(0, -L * 0.118, 0), Vector3(0, -L * 0.128, 0)], [L * 0.101, L * 0.102], 12, bronze, 0.72, false, Vector3.FORWARD)
+		tube([Vector3(0, -L * 0.118, 0), Vector3(0, -L * 0.128, 0)], [L * 0.121, L * 0.122], 12, bronze, 0.8, false, Vector3.FORWARD)
 		mat = HIDE
 		for s in [-1.0, 1.0]:
 			_sway(5, 0.0 if s < 0 else PI, 0.5, 0.0, L * 0.03)

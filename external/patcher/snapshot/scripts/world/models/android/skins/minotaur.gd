@@ -1,26 +1,17 @@
 extends RefCounted
-## The Minotaur, the bull of the labyrinth (the boss of a Minoan labyrinth city) - the port of
-## external/blender/automaton/minotaur.py: a huge, muscular bull-headed man - a bull's head on a great neck (a broad
-## poll, a long face, a wide muzzle with a bronze ring through it, embers for eyes, ears out to the sides) and long
-## horns sweeping out and forward, gold-capped and gold-banded at the root; a dark brown hide over heavy muscle (the
-## pecs, the abs, the deltoids, biceps, quads and calves each a form of its own); dressed as the palace's: a red Minoan
-## kilt with a blue hem and a pointed apron front and back (a gold lily on the front), a rolled leather belt bound in
-## gold with spirals on its front, a gold pectoral on a chain, bronze arm bands and bracers (spiral roundels), bronze
-## greaves with gold knee bosses, cloven hooves.
+## The Minotaur, the bull of the labyrinth (the boss of a Minoan labyrinth city), after its picture
+## (external/images/minotaur/minotaur.png): a huge muscled body of dusk-blue hide, a bull's head deep in a shaggy
+## plum-dark mane, two ringed ivory horns curling out and up; a gold mask over its brow with a great blue stone, a tall
+## red and gold crown behind it, red burning eyes; behind its head a gold ring with the night sky in it, spiked like the
+## sun; gold shoulder plates with the labyrinth in red and cream, gold bracers with blue stones, gold greaves, hooves
+## shod in gold, a red loincloth bordered with the meander, a torn red cape.
 ##
-## Its labrys - the great double axe, bronze bits with gold spirals on a wrapped haft - is a weapon of its own (gear
-## "minotaur_labrys": weapons/minotaur_labrys.gd; CosmosModels puts it on at run time): held on a bone of the
-## Minotaur's ("labrys", in the right fist), its socket.
+## Its muscles, mane and horns: flesh_body.gd. The makers it shares with the Minoan androids (strokes, the meander's
+## key, the apron's cloth and how it hangs, the cape's bone) are minoan.gd's and people_body.gd's - used through an
+## instance on the same kit (`mn`).
 ##
-## Over it all, armour of the palace's forges: Minoan in its lines, made like a machine - a polished bronze cuirass
-## over the chest (a red lacquered panel on the belly, a blue-lit keel down its middle, a red-lit line under the pecs,
-## gold rims) and a gunmetal backplate, gunmetal lames over the belly, great round bronze pauldrons (gold bands, a
-## red-lit ring, spiral roundels on their ends), gunmetal plates on the upper arms, bronze vambraces (blue-lit lines)
-## and elbow cops, gunmetal thigh plates and greaves with bronze shin guards and knee cops (red-lit lines), and a
-## helm's frame on the head that leaves the bull's face its own. Its lit lines glow (the materials' "Glow").
-##
-## The makers it shares with the Minoan androids (slab, sweep, lathe, hull, at_y, grow, flat, roundel, the marks, and
-## the loft that keeps its hard edges hard) are minoan.gd's - used through an instance of it on the same kit (`mn`).
+## Its labrys is a weapon of its own (gear "minotaur_labrys": weapons/minotaur_labrys.gd; CosmosModels puts it on at run
+## time): held on a bone of the Minotaur's ("labrys", in the right fist), its socket.
 
 const MINOAN := "res://scripts/world/models/android/skins/minoan.gd"
 
@@ -33,9 +24,12 @@ const GUN_FOLD := {}
 const POD := {}
 const KNEE_Z := 0.99 - 0.45            # kit.HIP_Z - kit.THIGH (0.54)
 const AZ := 0.99 - 0.45 - 0.43         # kit.ANKLE_Z (0.11)
-const S := Vector3(0.235, 0.0, 1.50)   # kit.SHOULDER
-const EZ := 1.50 - 0.30                # the elbow (1.20): S.z - kit.UPPER
-const WZ := 1.50 - 0.30 - 0.27         # the wrist (0.93): EZ - kit.FORE
+const FleshBody := preload("res://scripts/world/models/android/skins/flesh_body.gd")
+const PeopleBody := preload("res://scripts/world/models/android/skins/people_body.gd")
+const F := preload("res://scripts/world/models/android/skins/aut_forms.gd")
+const X := Vector3(1, 0, 0)
+const Y := Vector3(0, 1, 0)
+const Z := Vector3(0, 0, 1)
 
 # The labrys's socket: a bone in the right fist (follows the hand: no solver) - the weapon (weapons/minotaur_labrys.gd)
 # is put on it at run time. The grip (the fist's middle at rest), the haft's way (forward and up), the bits' way.
@@ -44,12 +38,8 @@ var HAFT := Vector3(0.0, -cos(deg_to_rad(20)), sin(deg_to_rad(20)))
 var BITS := Vector3(0.0, sin(deg_to_rad(20)), cos(deg_to_rad(20)))
 var EXTRA_BONES := {
 	"labrys": ["hand.R", GRIP, Vector3(0, -1, 0), Vector3(0, 0, 1), 0.3],
+	"coat.B": ["pelvis", Vector3(0.0, 0.14, 1.52), Vector3(0, 0, -1), Vector3(0, -1, 0), 1.2],      # (the cape: minoan.gd's)
 }
-
-const SKULL := [[0.07, 0.075, 1.83, 1.665, 2.4], [0.03, 0.112, 1.895, 1.645, 2.8], [-0.03, 0.118, 1.905, 1.645, 3.0],
-	[-0.09, 0.104, 1.882, 1.648, 2.8], [-0.15, 0.084, 1.842, 1.648, 2.6], [-0.2, 0.078, 1.8, 1.645, 2.4],
-	[-0.245, 0.082, 1.768, 1.64, 2.4], [-0.275, 0.078, 1.752, 1.645, 2.2]]
-
 
 func _use(kit) -> void:
 	if kit != null:
@@ -59,351 +49,360 @@ func _use(kit) -> void:
 		mn.k = k
 
 
+## The cape hangs as the Minoans' does; the labrys's socket goes with the fist.
+func tail_solver(name: String, P: Dictionary, mats: Dictionary, rig) -> Transform3D:
+	if name != "coat.B":
+		return (mats["hand.R"] as Transform3D) * ((rig.REST["hand.R"] as Transform3D).affine_inverse() * (rig.REST[name] as Transform3D))
+	if mn == null:
+		mn = load(MINOAN).new()
+	return mn.tail_solver(name, P, mats, rig)
+
+
+func merged(kit, made: Array) -> void:
+	mn.merged(kit, made)
+
+
 func materials(kit = null) -> void:
 	_use(kit)
 	k.M.merge({
-		"hide": k.mat_toon("MNT_Hide", "#3b2519"),
-		"hide2": k.mat_toon("MNT_HideDark", "#1d130e"),
-		"muzzle": k.mat_toon("MNT_MuzzleSkin", "#4a3b35"),
-		"horn": k.mat_toon("MNT_HornBone", "#e4d8bf"),
-		"hoof": k.mat_toon("MNT_HoofBone", "#1c1714"),
-		"gold": k.mat_toon("MNT_Gold", "#e6b440"),
-		"bronze": k.mat_toon("MNT_Bronze", "#b87a3e"),
-		"cloth": k.mat_toon("MNT_Cloth", "#a3231b"),
-		"cloth2": k.mat_toon("MNT_ClothHem", "#22457c"),
-		"leather": k.mat_toon("MNT_Leather", "#4a2b19"),
-		"enamel": k.mat_toon("MNT_BlueEnamel", "#2b5aa0"),
-		"eye": k.mat_glow("MNT_Eye", "#ff5a14", 1.4),
-		# the armour: polished bronze plates, gunmetal under-plates, red lacquer, lit lines (red, blue, gold)
-		"plate": k.mat_toon("MNT_BronzePlate", "#a8703a"),
-		"steel": k.mat_toon("MNT_GunSteel", "#3a4049"),
-		"lacq": k.mat_toon("MNT_ArmorRed", "#8c1c16"),
-		"glow_r": k.mat_glow("MNT_GlowRed", "#ff3a1e", 1.5),
-		"glow_b": k.mat_glow("MNT_GlowBlue", "#38aaff", 1.5),
-		"glow_g": k.mat_glow("MNT_GlowGold", "#ffc04a", 1.3),
+		"hide": k.mat_toon("MNT_Hide", "#343859"),
+		"hide2": k.mat_toon("MNT_HideDark", "#171a2c"),
+		"muzzle": k.mat_toon("MNT_MuzzleSkin", "#41466a"),
+		"mane": k.mat_toon("MNT_ManeHide", "#2c1026"),
+		"mane2": k.mat_toon("MNT_ManeHideDark", "#170816"),
+		"horn": k.mat_toon("MNT_HornBone", "#cdb48f"),
+		"hoof": k.mat_toon("MNT_HoofBone", "#1b1a26"),
+		"claw": k.mat_toon("MNT_ClawBone", "#8088a8"),
+		"gold": k.mat_toon("MNT_Gold", "#c98a26"),
+		"bronze": k.mat_toon("MNT_Bronze", "#8f5a20"),
+		"cloth": k.mat_toon("MNT_Cloth", "#7c1410"),
+		"coat": k.mat_toon("MNT_CapeCloth", "#5e0e0c"),
+		"coat2": k.mat_toon("MNT_CapeClothLining", "#3c0909"),
+		"red": k.mat_toon("MNT_ArmorRed", "#7c1712"),
+		"red2": k.mat_toon("MNT_ArmorRedDark", "#560e0c"),
+		"cream": k.mat_toon("MNT_Cream", "#d8bd84"),
+		"night": k.mat_toon("MNT_Night", "#0a0628"),
+		"stone": k.mat_glow("MNT_BlueStone", "#1236d8", 0.55),
+		"stone2": k.mat_glow("MNT_BlueStoneLight", "#a8c4ff", 0.9),
+		"star": k.mat_glow("MNT_StarBlue", "#58a0ff", 1.5),
+		"star2": k.mat_glow("MNT_StarViolet", "#c44cff", 1.4),
+		"eye": k.mat_glow("MNT_Eye", "#ff1c0c", 1.6),
+		"eye2": k.mat_glow("MNT_EyeHot", "#ffd8c8", 1.6),
 		# the labrys (gear: its own materials)
 		"axe": k.mat_toon("MNT_AxeBronze", "#c78d4c"),
 		"axe_gold": k.mat_toon("MNT_AxeGold", "#ecbc4a"),
 		"axe_haft": k.mat_toon("MNT_AxeHaft", "#5b2e1b"),
 		"ink": k.mat_outline(),
 	}, true)
-	k.M["armor"] = k.M["hide"]       # (the kit's defaults, should a part not name its own)
+	k.M["armor"] = k.M["gold"]       # (what the shared makers name)
 	k.M["joint"] = k.M["hide2"]
+
+
+var L                       # flesh_body.gd: its hide
+var B                       # people_body.gd: plates, cloth
+var f                       # the sculpting tools
+
+
+## A blue stone in a gold setting at c, facing n, its half-width r.
+func gem(c: Vector3, n: Vector3, r: float) -> void:
+	n = n.normalized()
+	f.lathe("GemSetting", c, n, [[r * 1.52, -0.012], [r * 1.52, 0.006], [r * 1.40, 0.014], [r * 1.14, 0.015], [r * 1.02, 0.008], [r * 1.02, 0.0]], {"mat": "gold", "seg": 20})
+	f.lathe("Gem", c, n, [[r * 1.02, 0.004], [r * 0.90, 0.004 + r * 0.30], [r * 0.60, 0.004 + r * 0.56], [r * 0.24, 0.004 + r * 0.68], [0.0, 0.004 + r * 0.70]], {"mat": "stone", "seg": 18, "split": 0.0})
+	var up := (Z - n * n.z).normalized()
+	var side := up.cross(n)
+	f.lathe("GemLight", c + n * (0.003 + r * 0.55) + up * r * 0.34 - side * r * 0.26, (n + up * 0.45 - side * 0.35).normalized(), [[r * 0.22, 0.0], [r * 0.15, 0.003], [0.0, 0.004]], {"mat": "stone2", "seg": 8})
 
 
 # ---------------------------------------------------------------- the legs
 
-func legs(sx: float, sf: String) -> void:
-	var hx: float = k.HIP_X * sx
-	var cx := 0.115 * sx                 # (the thigh's middle: a little out from the bone - the thighs clear of each other)
-	k.bone("thigh" + sf)
-	k.ball("Glute", Vector3(cx, 0.03, 0.99), 0.11, "hide", {"scale": Vector3(1.0, 1.05, 1.0), "seg": 16, "outline": 0})
-	mn.loft("Thigh", Vector3(cx, 0.0, 1.0), Vector3(hx, 0.0, KNEE_Z + 0.02),
-		[[0, 0.105, 0.115], [0.3, 0.11, 0.122, 2.4, 0, 0.012], [0.72, 0.09, 0.1, 2.4, 0, 0.006], [1, 0.07, 0.076]], {"mat": "hide", "seg": 18})
-	# a gunmetal plate down the front of the thigh under the kilt, a gold-lit line across its foot
-	var lt: Array = k.lofted("Thigh", sx)
-	k.shell("ThighPlate", lt, 0.3, 0.84, -72, 72, sx, {"mat": "steel", "proud": 0.006, "thick": 0.009, "nu": 8, "nv": 5, "cut": 0.12})
-	k.shell("ThighGlow", lt, 0.76, 0.775, -55, 55, sx, {"mat": "glow_g", "proud": 0.0145, "thick": 0.003, "bevel": 0.001, "nu": 6, "nv": 1})
-	k.bone("shin" + sf)
-	k.ball("Knee", Vector3(hx, -0.012, KNEE_Z), 0.074, "hide", {"seg": 14, "outline": 0})
-	mn.loft("Shin", Vector3(hx, 0.0, KNEE_Z - 0.01), Vector3(hx, 0.012, AZ + 0.03),
-		[[0, 0.07, 0.074], [0.28, 0.078, 0.094, 2.4, 0, -0.024], [0.62, 0.062, 0.07, 2.4, 0, -0.008], [1, 0.047, 0.05]], {"mat": "hide", "seg": 18})
-	var lf: Array = k.lofted("Shin", sx)
-	# the greave: gunmetal round the shin, a bronze guard down its front, a red-lit line down that
-	k.shell("Greave", lf, 0.14, 0.92, -100, 100, sx, {"mat": "steel", "proud": 0.004, "thick": 0.008, "nu": 10, "nv": 6, "cut": 0.1})
-	k.shell("ShinGuard", lf, 0.2, 0.9, -40, 40, sx, {"mat": "plate", "proud": 0.012, "thick": 0.008, "nu": 6, "nv": 6, "cut": 0.12})
-	k.shell("ShinGlow", lf, 0.3, 0.84, -2.5, 2.5, sx, {"mat": "glow_r", "proud": 0.0195, "thick": 0.003, "bevel": 0.001, "nu": 1, "nv": 6})
-	# the knee cop: a bronze dome over the knee, the spiral boss on its crown
-	var kc := Vector3(hx, -0.07, KNEE_Z + 0.005)
-	var kn := Vector3(0.12 * sx, -1.0, 0.1).normalized()
-	mn.lathe("KneeCop", kc, kn, [[0.0, 0.03], [0.042, 0.024], [0.066, 0.004], [0.068, -0.025]], ["plate"], {"seg": 16})
-	var p := kc + kn * 0.024
-	var n := kn
-	mn.m_spiral(mn.roundel("KneeBoss", p, n, 0.034, [[0.8, 0], [1.0, 1]], ["gold", "bronze"], {"h": 0.012, "seg": 16}), 0.026, "bronze",
-		{"hand": sx, "lift": 0.003})
-	k.bone("foot" + sf)
-	k.tube("Ankle", Vector3(hx, 0.01, AZ + 0.05), Vector3(hx, -0.01, 0.045), 0.05, 0.055, {"mat": "hide2", "seg": 14, "outline": 0})
-	k.tube("Anklet", Vector3(hx, 0.008, AZ + 0.035), Vector3(hx, 0.006, AZ + 0.012), 0.056, {"mat": "gold", "seg": 16, "outline": 0})
-	for kk in [-1.0, 1.0]:               # (the cloven hoof: two toes)
-		k.box("Hoof", Vector3(0.048, 0.12, 0.075), Vector3(hx + kk * 0.027, -0.075, 0.038), {"mat": "hoof", "taper": [[1.0, 1.0], [0.8, 0.75]],
-			"bevel": 0.012, "outline": 0})
+func legs() -> void:
+	L.legs()
+	# the greave: gold up the shin to a point over the knee, a band above and below, a stone at its top; its calf bare
+	B.both(func():
+		var G = L.shin_form().grown(0.006)
+		B.P("Greave", G, F.see(G.f, [[0.112, 0.500], [0.150, 0.455], [0.158, 0.330], [0.146, 0.190], [0.112, 0.170], [0.078, 0.190], [0.066, 0.330], [0.074, 0.455]]), "gold", 0.012, {"sink": 0.016, "lift": func(p: Vector3) -> float: return 0.010 * exp(-pow((p.x - 0.112) / 0.016, 2.0)), "step": 0.032})
+		B.P("GreaveRed", G, F.see(G.f, [[0.125, 0.400], [0.146, 0.385], [0.142, 0.250], [0.127, 0.215]]), "red", 0.0145, {"sink": 0.008, "fil": 0.004})
+		B.P("GreaveRed", G, F.see(G.f, [[0.099, 0.400], [0.078, 0.385], [0.082, 0.250], [0.097, 0.215]]), "red", 0.0145, {"sink": 0.008, "fil": 0.004})
+		for q in [[0.452, 0.034, 0.022], [0.200, 0.030, 0.014], [0.160, 0.022, 0.018]]:
+			var z: float = q[0]
+			L.band("GreaveBand", L.shin_form(), FleshBody.SHIN, z - q[1] * 0.5, z + q[1] * 0.5, q[2], "gold", func(a): return -0.018 * cos(deg_to_rad(a)) if z > 0.3 else 0.0)
+		gem(Vector3(0.112, -0.086, 0.448), Vector3(0.05, -1, 0.12), 0.019), "shin")
+	B.both(func():
+		# the hoof: cloven, shod in gold that runs to a point in front; a shaggy fetlock over it
+		var hx := 0.112
+		f.ball("Pastern", F.Ell.new(Vector3(hx, -0.010, 0.095), [0.050, 0.062, 0.056, 0.040, 0.060], 2.2, -Y), {"mat": "hide", "seg": 16, "nv": 8})
+		for s in [1.0, -1.0]:
+			var c: float = hx + 0.031 * s
+			f._skin("Hoof", [[0.052, 0.024, 0.030, 0.0], [0.030, 0.029, 0.046, 0.0], [-0.030, 0.0305, 0.052, 0.0], [-0.085, 0.0295, 0.046, 0.0], [-0.130, 0.026, 0.034, 0.0], [-0.158, 0.017, 0.022, -0.004]].map(func(q): return range(12).map(func(i):
+				var a: float = TAU * i / 12.0
+				var h: float = q[2]
+				return Vector3(c + signf(cos(a)) * pow(absf(cos(a)), 0.7) * float(q[1]) + float(q[3]) * s, q[0], maxf(0.001, h + sin(a) * h)))), "hoof")
+			f._skin("HoofShoe", [[-0.072, 0.0325, 0.050, 0.0], [-0.100, 0.0315, 0.045, 0.0], [-0.135, 0.0275, 0.036, 0.0], [-0.165, 0.018, 0.024, -0.004], [-0.198, 0.004, 0.008, -0.010]].map(func(q): return range(12).map(func(i):
+				var a: float = TAU * i / 12.0
+				var h: float = q[2]
+				return Vector3(c + signf(cos(a)) * pow(absf(cos(a)), 0.7) * float(q[1]) + float(q[3]) * s, q[0], maxf(0.0, h + sin(a) * h)))), "gold")
+		var ls: Array = []
+		for i in 13:
+			var a: float = TAU * i / 13.0
+			var o := Vector3(sin(a), -cos(a), 0)
+			ls.append([Vector3(hx, 0.0, 0.128) + o * Vector3(0.040, 0.044, 0), o * 0.7 - Z * 0.5, o * 0.35 - Z, 0.085 if cos(a) < 0.5 else 0.062, 0.021, o])
+		L.locks("Fetlock", ls, "mane"), "foot")
 
 
 # ---------------------------------------------------------------- the body
 
 func body() -> void:
+	L.torso()
 	k.bone("pelvis")
-	mn.loft("Hips", Vector3(0, 0.015, 0.9), Vector3(0, 0.015, 1.12), [[0, 0.16, 0.12], [0.6, 0.185, 0.13], [1, 0.168, 0.125]], {"mat": "hide", "seg": 20})
-	# the kilt: a wrap from the belt, flaring, a blue hem
-	mn.loft("Kilt", Vector3(0, 0.01, 1.09), Vector3(0, 0.01, 0.875), [[0, 0.178, 0.135, 2.6], [0.5, 0.2, 0.15, 2.4], [1, 0.222, 0.165, 2.3]],
-		{"mat": "cloth", "seg": 24})
-	mn.loft("KiltHem", Vector3(0, 0.01, 0.9), Vector3(0, 0.01, 0.865), [[0, 0.224, 0.167, 2.3], [1, 0.228, 0.17, 2.3]], {"mat": "cloth2", "seg": 24})
-	# the aprons, front and back: pointed, the front one with a lily
-	var apron := [[-0.085, 0.0], [0.085, 0.0], [0.07, -0.2], [0.0, -0.29], [-0.07, -0.2]]
-	for fy in [-1.0, 1.0]:
-		var at := Vector3(0, 0.15 * fy, 1.06)
-		mn.slab("Apron", apron, at, Vector3(0, fy, 0.2), {"thick": 0.012, "mat": "cloth", "bevel": 0.003})
-		var rim := [[-0.088, 0.003], [0.088, 0.003], [0.073, -0.203], [0.0, -0.296], [-0.073, -0.203]]
-		mn.slab("ApronHem", rim, at - Vector3(0, 0.003 * fy, 0), Vector3(0, fy, 0.2), {"thick": 0.01, "mat": "cloth2", "bevel": 0.002})
-	mn.m_lily(mn.flat(Vector3(0, -0.179, 0.945), Vector3(0, -1, 0.2)), 0.058, {"mat": "gold", "mat2": "enamel", "lift": 0.003})
-	# the belt: rolled leather, bound in gold, spirals on its front
-	mn.loft("Belt", Vector3(0, 0.012, 1.075), Vector3(0, 0.012, 1.15), [[0, 0.176, 0.136, 2.6], [1, 0.172, 0.134, 2.6]], {"mat": "leather", "seg": 24})
-	for z in [1.072, 1.145]:
-		mn.loft("BeltRoll", Vector3(0, 0.012, z - 0.008), Vector3(0, 0.012, z + 0.008),
-			[[0, 0.181, 0.14, 2.6], [0.5, 0.185, 0.144, 2.6], [1, 0.181, 0.14, 2.6]], {"mat": "gold", "seg": 24})
-	var xs := [-0.07, 0.0, 0.07]
-	for kk in xs.size():
-		var x: float = xs[kk]
-		var y := -0.136 * pow(1.0 - pow(absf(x / 0.176), 2.6), 1 / 2.6) - 0.002
-		mn.m_spiral(mn.flat(Vector3(x, y, 1.109), Vector3(x * 0.9, -1, 0)), 0.021, "gold", {"hand": 1.0 if kk != 0 else -1.0, "lift": 0.003})
-
-	k.bone("spine")
-	mn.loft("Belly", Vector3(0, 0.01, 1.06), Vector3(0, 0.01, 1.32), [[0, 0.165, 0.125], [0.5, 0.17, 0.128], [1, 0.18, 0.135]], {"mat": "hide", "seg": 20})
-	for z in [1.15, 1.205, 1.26]:          # (the abs: three rows)
-		for sx in [1.0, -1.0]:
-			k.ball("Abs", Vector3(0.036 * sx, -0.112, z), 0.032, "hide", {"scale": Vector3(1.0, 0.3, 0.78), "seg": 10, "outline": 0})
-	# the faulds: two gunmetal lames round the belly between the belt and the cuirass, a red-lit line between them
-	var lb: Array = k.lofted("Belly")
-	var lames := [[0.37, 0.54], [0.53, 0.72]]
-	for kk in lames.size():
-		var t0: float = lames[kk][0]
-		var t1: float = lames[kk][1]
-		k.shell("Fauld", lb, t0, t1, -96, 96, {"mat": "steel", "proud": 0.012 + 0.004 * kk, "thick": 0.008, "nu": 12, "nv": 2})
-		k.shell("Fauld", lb, t0, t1, 96, 264, {"mat": "steel", "proud": 0.012 + 0.004 * kk, "thick": 0.008, "nu": 12, "nv": 2})
-	k.shell("FauldGlow", lb, 0.535, 0.55, -80, 80, {"mat": "glow_r", "proud": 0.022, "thick": 0.003, "bevel": 0.001, "nu": 10, "nv": 1})
-
+	f.mx = 1.0
+	B.apron()
+	# the belt: broad gold, dipping to a point in front over the cloth, plates over the hips, a stone in its middle
+	var W = F.Cyl.new([[1.150, 0, 0.004, 0.166, 0.166, 0.128, 0.120, 2.5], [1.08, 0, 0.004, 0.176, 0.176, 0.134, 0.130, 2.5], [1.00, 0, 0.004, 0.190, 0.190, 0.146, 0.142, 2.5]])
+	f.core("BeltLeather", W, 1.128, 1.040, {"inset": 0.002, "seg": 34, "nv": 3, "mat": "red2"})
+	for q in [[1.128, 0.018], [1.040, 0.018]]:
+		B.trim("BeltRim", W, F.uvs(range(0, 360, 15).map(func(a): return [a, q[0]])), q[1], {"mat": "gold", "h": 0.012, "closed": true, "r": 0.005})
+	for i in 14:
+		var a: float = 38.0 + i * 284.0 / 13.0
+		B.P("BeltPlate", W, F.uvs([[a - 8, 1.112], [a + 8, 1.112], [a + 8, 1.056], [a - 8, 1.056]]), "gold", 0.009, {"fil": 0.004, "sink": 0.008})
+	B.P("BeltFront", W, F.see(W.f, F.sym([[0.0, 1.142], [0.070, 1.136], [0.104, 1.090], [0.060, 1.050], [0.0, 0.985]])), "gold", 0.020, {"under": true, "sink": 0.018, "r": 0.005, "lift": func(p: Vector3) -> float: return 0.008 * exp(-pow(p.x / 0.018, 2.0))})
+	gem(Vector3(0, -0.166, 1.092), -Y, 0.026)
+	B.both(func():
+		var H = F.Cyl.new([[1.06, 0.10, 0.0, 0.104, 0.05, 0.12, 0.12, 2.6], [0.97, 0.10, 0.0, 0.146, 0.05, 0.136, 0.136, 2.6], [0.88, 0.10, 0.0, 0.156, 0.05, 0.142, 0.142, 2.6]])
+		B.P("HipPlate", H, F.uvs([[52, 1.045], [128, 1.045], [136, 0.965], [90, 0.895], [44, 0.965]]), "gold", 0.007, {"under": true, "sink": 0.008})
+		B.P("HipRed", H, F.uvs([[64, 1.026], [116, 1.026], [120, 0.970], [90, 0.922], [60, 0.970]]), "red", 0.0100, {"sink": 0.004}))
+	# ---- the ring behind its head: two gold hoops, the night between them full of stars, spiked like the sun
 	k.bone("chest")
-	# a great chest, the lats narrowing it under the arms; the pecs; the traps' hump up to the neck
-	mn.loft("Chest", Vector3(0, 0.015, 1.24), Vector3(0, 0.02, 1.62), [[0, 0.178, 0.135], [0.35, 0.185, 0.15], [0.7, 0.21, 0.16], [1, 0.18, 0.135]],
-		{"mat": "hide", "seg": 22, "cap": 0.4})
-	for sx in [1.0, -1.0]:
-		k.ball("Pec", Vector3(0.088 * sx, -0.122, 1.475), 0.098, "hide", {"scale": Vector3(1.05, 0.46, 0.7), "seg": 16, "outline": 0})
-		k.ball("Lat", Vector3(0.15 * sx, 0.04, 1.38), 0.09, "hide", {"scale": Vector3(0.6, 1.0, 1.3), "seg": 12, "outline": 0})
-	mn.loft("Traps", Vector3(0, 0.03, 1.52), Vector3(0, 0.035, 1.71), [[0, 0.2, 0.11, 2.4], [0.55, 0.15, 0.1, 2.4], [1, 0.09, 0.085, 2.2]],
-		{"mat": "hide", "seg": 20})
-	# the pectoral: a gold collar over the chest, its beads of blue enamel; a rosette on a chain below it
-	var lf: Array = k.lofted("Chest")
-	k.shell("Collar", lf, 0.83, 0.97, -78, 78, {"mat": "gold", "proud": 0.004, "thick": 0.006, "nu": 10, "nv": 3, "cut": 0.0})
-	for c in range(-66, 67, 12):
-		var pn: Array = k.surf(lf, 0.82, k.way(c))
-		k.ball("Bead", pn[0] + pn[1] * 0.008, 0.011, "enamel", {"seg": 8, "outline": 0})
-	# the cuirass: a polished bronze plate over the chest (standing off it - over the pecs), a gunmetal one on the
-	# back; a red lacquered panel on the belly, a blue-lit keel down the middle, a red-lit line under the pecs, gold rims
-	var CP := 0.04
-	k.shell("Cuirass", lf, 0.0, 0.78, -90, 90, {"mat": "plate", "proud": CP, "thick": 0.012, "nu": 14, "nv": 8, "cut": 0.06})
-	k.shell("Backplate", lf, 0.0, 0.8, 92, 268, {"mat": "steel", "proud": 0.03, "thick": 0.012, "nu": 12, "nv": 6, "cut": 0.06})
-	var top := CP + 0.012
-	for sx in [1.0, -1.0]:   # (the breast: two plates standing a little further out over the pecs)
-		k.shell("CuirassPec", lf, 0.46, 0.72, 13 * sx, 70 * sx, {"mat": "plate", "proud": top - 0.004, "thick": 0.012, "nu": 6, "nv": 4, "cut": 0.2})
-	k.shell("CuirassPanel", lf, 0.07, 0.34, -36, 36, {"mat": "lacq", "proud": top - 0.003, "thick": 0.005, "bevel": 0.002, "nu": 6, "nv": 3, "cut": 0.18})
-	k.shell("CuirassRim", lf, 0.735, 0.775, -86, 86, {"mat": "gold", "proud": top - 0.003, "thick": 0.005, "bevel": 0.002, "nu": 16, "nv": 1})
-	k.shell("CuirassRim", lf, 0.005, 0.045, -86, 86, {"mat": "gold", "proud": top - 0.003, "thick": 0.005, "bevel": 0.002, "nu": 16, "nv": 1})
-	k.shell("CuirassGlow", lf, 0.385, 0.4, -72, 72, {"mat": "glow_r", "proud": top - 0.002, "thick": 0.0045, "bevel": 0.001, "nu": 14, "nv": 1})
-	k.shell("CuirassKeel", lf, 0.36, 0.72, -2.2, 2.2, {"mat": "glow_b", "proud": top - 0.002, "thick": 0.0045, "bevel": 0.001, "nu": 1, "nv": 6})
-	k.shell("BackGlow", lf, 0.1, 0.74, 178, 182, {"mat": "glow_b", "proud": 0.04, "thick": 0.004, "bevel": 0.001, "nu": 1, "nv": 6})
-	# (the rosette on the cuirass's breast now, its chain from the collar over the plate's top)
-	var rpn: Array = k.surf(lf, 0.47, k.way(0))
-	var rn: Vector3 = rpn[1]
-	var rp: Vector3 = rpn[0] + rn * (top - 0.004)
-	for sx in [1.0, -1.0]:
-		mn.sweep("Chain", [Vector3(0.1 * sx, -0.135, 1.585), Vector3(0.075 * sx, -0.19, 1.54), Vector3(0.03 * sx, rp.y - 0.008, rp.z + 0.05),
-			Vector3(0.0, rp.y - 0.008, rp.z + 0.035)], [0.005, 0.005, 0.005, 0.005], {"mat": "gold", "seg": 6, "tip": false})
-	mn.m_spiral(mn.roundel("Rosette", rp, Vector3(0, -1, 0.15), 0.045, [[0.78, 0], [0.9, 1], [1.0, 0]], ["gold", "enamel"], {"h": 0.012,
-		"seg": 18}), 0.034, "enamel", {"lift": 0.003})
+	f.mx = 1.0
+	var c := Vector3(0, 0.250, 2.00)
+	for q in [[0.335, 0.019, 0.019], [0.225, 0.015, 0.017]]:
+		f.lathe("HaloRim", c, Y, F.hoop(q[0], q[1], q[2], 0.0, 8), {"mat": "gold", "seg": 56, "loop": true, "split": 0.0})
+	f.lathe("HaloNight", c, Y, [[0.220, -0.006], [0.340, -0.006], [0.340, 0.006], [0.220, 0.006]], {"mat": "night", "seg": 48, "loop": true})
+	for i in 44:
+		var a: float = i * 2.39996
+		var r := 0.246 + 0.070 * fposmod(i * 0.618, 1.0)
+		var sz: float = [0.0030, 0.0042, 0.0026, 0.0075, 0.0034][i % 5]
+		for s in [-1.0, 1.0]:
+			f.lathe("HaloStar", c + Vector3(cos(a) * r, 0.0055 * s, sin(a) * r), Y * s, [[sz, 0.0], [0.0, 0.0015]], {"mat": "star" if i % 3 else "star2", "seg": 5 if sz < 0.005 else 6})
+	for a in [90.0, 45.0, 135.0, 0.0, 180.0]:
+		var d := Vector3(cos(deg_to_rad(a)), 0, sin(deg_to_rad(a)))
+		var s := Vector3(-d.z, 0, d.x)
+		var R := 0.500 if a == 90.0 else (0.485 if a in [45.0, 135.0] else 0.440)
+		var rings: Array = []       # (a long four-sided blade through the ring)
+		for q in [[0.165, 0.002, 0.002], [0.225, 0.022, 0.026], [0.300, 0.036, 0.036], [R, 0.001, 0.001]]:
+			rings.append([s * float(q[1]), Y * float(q[2]), -s * float(q[1]), -Y * float(q[2])].map(func(p): return c + d * float(q[0]) + p))
+		f._skin("HaloSpike", rings, "gold", false, false)
+	for sx in [1.0, -1.0]:       # (what carries it: two gold arms out of the back)
+		f.pipe("HaloArm", [Vector3(0.075 * sx, 0.120, 1.500), Vector3(0.085 * sx, 0.205, 1.560), Vector3(0.105 * sx, 0.250, 1.700)], 0.017, 0.012, {"mat": "gold", "seg": 8, "steps": 4})
+
+
+# ---------------------------------------------------------------- the cape
+
+## Torn red cloth from the shoulders to the calves, gathered under a gold roll, its hem in tatters, a few rents in it.
+func cape() -> void:
+	k.bone("chest")
+	f.mx = 1.0
+	f.pipe("CapeRoll", [Vector3(-0.265, 0.090, 1.560), Vector3(-0.175, 0.158, 1.585), Vector3(-0.08, 0.180, 1.575), Vector3(0, 0.186, 1.565), Vector3(0.08, 0.180, 1.575), Vector3(0.175, 0.158, 1.585), Vector3(0.265, 0.090, 1.560)], 0.032, 0.032, {"mat": "coat", "seg": 9, "steps": 3})
+	k.bone("coat.B")
+	var first: int = k.PARTS.size()
+	var z0 := 1.575
+	var at := func(u: float, v: float) -> Vector3:      # (u -1..1 across, v = z)
+		var t := clampf((z0 - v) / 1.10, 0.0, 1.2)
+		var fold := (0.024 * cos(u * 16.0 + 0.6) + 0.013 * cos(u * 7.0 + 0.8)) * smoothstep(0.02, 0.6, t)
+		return Vector3(u * lerpf(0.255, 0.400, pow(minf(t, 1.0), 0.9)), 0.205 - 0.055 * u * u * (1.0 - t * 0.5) + fold, v)
+	var rag := func(u: float) -> float: return 0.055 * absf(sin(u * 7.3 + 1.0)) + 0.075 * pow(absf(sin(u * 15.7 + 0.4)), 3.0) + 0.030 * sin(u * 41.0)
+	var n := 40
+	var rows: Array = []
+	for z in [1.575] + mn.CAPE_CUTS + [1.35, 1.24, 1.12, 1.00, 0.88, 0.76, 0.65, 0.56]:
+		var t: float = clampf((z0 - z) / 1.015, 0.0, 1.0)
+		rows.append(range(n + 1).map(func(i):
+			var u: float = i * 2.0 / n - 1.0
+			return at.call(u, z - (rag.call(u) + 0.02) * pow(t, 7.0) * 1.25)))
+	B.cloth("CapeBack", rows, "coat", Vector3(0, -1.0, 1.0), 0.009, false, 0, "gold", "coat2")
+	mn.CAPE = []
+	for i in range(first, k.PARTS.size()):
+		mn.CAPE.append(k.PARTS[i][0])
 
 
 # ---------------------------------------------------------------- the head
 
+# (stations along it: forward, its middle's height, half-width, up, down, squareness)
+const HEAD := [[-0.10, 1.800, 0.066, 0.056, 0.080, 2.3], [-0.04, 1.806, 0.104, 0.082, 0.104, 2.5], [0.03, 1.800, 0.110, 0.084, 0.112, 2.6],
+	[0.09, 1.782, 0.096, 0.076, 0.104, 2.5], [0.15, 1.752, 0.074, 0.062, 0.084, 2.4], [0.21, 1.720, 0.061, 0.052, 0.064, 2.4],
+	[0.265, 1.694, 0.062, 0.046, 0.052, 2.4], [0.300, 1.684, 0.056, 0.038, 0.044, 2.3]]
+const JAW := [[0.00, 1.690, 0.076, 0.030, 0.044, 2.3], [0.08, 1.680, 0.064, 0.028, 0.038, 2.3], [0.17, 1.660, 0.050, 0.024, 0.030, 2.3], [0.235, 1.645, 0.047, 0.022, 0.026, 2.3], [0.272, 1.642, 0.036, 0.018, 0.020, 2.2]]
+# (its face's forms, on the left: the brow, the cheek's bone, the long nose's bone, the nostril's and the lip's flesh, the jaw's muscle)
+const FACE := [
+	[Vector3(0.050, -0.105, 1.850), Vector3(0.100, -0.040, 1.850), 0.032, 0.034, 0.016],
+	[Vector3(0.086, -0.115, 1.768), Vector3(0.108, -0.010, 1.785), 0.026, 0.040, 0.013],
+	[Vector3(0.018, -0.120, 1.835), Vector3(0.022, -0.235, 1.755), 0.024, 0.020, 0.008],
+	[Vector3(0.040, -0.275, 1.715), Vector3(0.052, -0.250, 1.700), 0.026, 0.030, 0.010],
+	[Vector3(0.090, 0.020, 1.735), Vector3(0.080, -0.060, 1.715), 0.056, 0.040, 0.014],
+	[Vector3(0.020, -0.290, 1.660), Vector3(0.050, -0.240, 1.660), 0.022, 0.024, 0.006]]
+
+
 func head() -> void:
 	k.bone("head")
-	k.tube("Neck", Vector3(0, 0.03, 1.56), Vector3(0, -0.04, 1.74), 0.125, 0.105, {"mat": "hide", "seg": 18, "outline": 0})
-	# the skull and the long face: broad and flat on top between the horns, down to a wide muzzle
-	mn.hull("Skull", SKULL, {"mat": "hide", "seg": 22, "cap": 0.5})
-	mn.hull("Muzzle", [[-0.205, 0.081, 1.778, 1.636, 2.4], [-0.255, 0.09, 1.766, 1.63, 2.4], [-0.294, 0.083, 1.752, 1.638, 2.2]],
-		{"mat": "muzzle", "seg": 20, "cap": 0.6})
-	mn.hull("Jaw", [[0.02, 0.085, 1.69, 1.62, 2.4], [-0.12, 0.072, 1.668, 1.612, 2.4], [-0.24, 0.066, 1.648, 1.618, 2.2]],
-		{"mat": "hide", "seg": 16, "cap": 0.5})
-	# the dewlap under the jaw, down the throat
-	mn.hull("Dewlap", [[0.04, 0.05, 1.66, 1.57, 2.0], [-0.06, 0.04, 1.64, 1.6, 2.0], [-0.14, 0.02, 1.625, 1.612, 2.0]], {"mat": "hide", "seg": 12,
-		"cap": 0.5})
-	for sx in [1.0, -1.0]:
-		k.ball("Nostril", Vector3(0.038 * sx, -0.291, 1.722), 0.017, "hide2", {"scale": Vector3(1.0, 0.45, 0.8), "seg": 10, "outline": 0})
-		k.ball("Eye", Vector3(0.096 * sx, -0.105, 1.825), 0.015, "eye", {"seg": 10, "outline": 0})
-		mn.sweep("Brow", [Vector3(0.065 * sx, -0.12, 1.858), Vector3(0.1 * sx, -0.11, 1.852), Vector3(0.118 * sx, -0.085, 1.84)],
-			[[0.018, 0.01], [0.016, 0.01], 0.006], {"mat": "hide", "seg": 8})
-		# the ears: out to the sides, under the horns
-		mn.sweep("Ear", [Vector3(0.105 * sx, 0.015, 1.835), Vector3(0.16 * sx, 0.03, 1.822), Vector3(0.215 * sx, 0.04, 1.805)],
-			[[0.024, 0.01], [0.03, 0.01], 0.0], {"mat": "hide", "seg": 10, "hint": Vector3(0, 0, 1)})
-		# the horns: out from the poll, forward and up - gold-banded at the root, gold-capped
-		var pts: Array = []
-		for q in [Vector3(0.095, 0.0, 1.885), Vector3(0.165, -0.005, 1.9), Vector3(0.245, -0.028, 1.925), Vector3(0.305, -0.075, 1.96),
-				Vector3(0.328, -0.145, 2.0), Vector3(0.31, -0.215, 2.04), Vector3(0.27, -0.27, 2.075)]:
-			pts.append(Vector3(q.x * sx, q.y, q.z))
-		mn.sweep("Horn", pts.slice(0, 6), [0.044, 0.039, 0.033, 0.027, 0.021, 0.0165], {"mat": "horn", "seg": 14, "tip": false})
-		var d: Vector3 = (pts[5] - pts[4]).normalized()
-		mn.sweep("HornCap", [pts[5] - d * 0.035, pts[5], pts[5] + (pts[6] - pts[5]) * 0.5, pts[6]], [0.02, 0.019, 0.012, 0.0],
-			{"mat": "gold", "seg": 14})
-		var d0: Vector3 = (pts[1] - pts[0]).normalized()
-		k.tube("HornBand", pts[0] + d0 * 0.03, pts[0] + d0 * 0.06, 0.046, 0.044, {"mat": "gold", "seg": 16, "outline": 0})
-		k.tube("HornBand", pts[0] + d0 * 0.068, pts[0] + d0 * 0.078, 0.043, {"mat": "gold", "seg": 16, "outline": 0})
-	# a curl of dark hair on the poll, between the horns
-	for kk in 5:
-		var a := (kk - 2) * 0.03
-		mn.sweep("Forelock", [Vector3(a, -0.03, 1.9), Vector3(a * 1.1, -0.07, 1.902), Vector3(a * 1.2, -0.1, 1.885)],
-			[[0.018, 0.01], [0.014, 0.008], 0.0], {"mat": "hide2", "seg": 8, "hint": Vector3(0, 0, 1)})
-	# the nose ring: bronze, through the septum
-	var c := Vector3(0.0, -0.3, 1.668)
-	var ring: Array = []
-	var rad: Array = []
-	for i in 15:
-		ring.append(c + Vector3(sin(i / 14.0 * TAU) * 0.034, 0.0, cos(i / 14.0 * TAU) * 0.034))
-		rad.append(0.0055)
-	mn.sweep("NoseRing", ring, rad, {"mat": "bronze", "seg": 8, "tip": false})
-	helm()
-	mn.grow("head", {"s": 1.12, "pivot": Vector3(0.0, 0.0, 1.64), "skip": ["Neck"]})   # (a bull's head: big on its neck)
+	f.mx = 1.0
+	var H = PeopleBody.along(HEAD)
+	var J = PeopleBody.along(JAW)
+	f._skin("NeckHide", [[1.56, 0.050, 0.120, 0.120], [1.64, 0.030, 0.112, 0.118], [1.72, 0.012, 0.100, 0.112], [1.79, 0.000, 0.086, 0.098]].map(func(q): return range(18).map(func(i):
+		var a: float = TAU * i / 18.0
+		return Vector3(cos(a) * float(q[2]), float(q[1]) + sin(a) * float(q[3]), q[0]))), "hide")
+	f.core("SkullHide", H, -0.099, 0.298, {"seg": 32, "nv": 26, "mat": "hide", "lift": FleshBody.over(FACE)})
+	f.ball("Muzzle", F.Ell.new(Vector3(0, -0.293, 1.682), [0.058, 0.030, 0.03, 0.041, 0.045], 2.4, Z, -Y), {"mat": "muzzle", "seg": 22, "nv": 12})
+	f.core("JawHide", J, 0.001, 0.270, {"seg": 20, "nv": 9, "mat": "hide"})
+	f.ball("Chin", F.Ell.new(Vector3(0, -0.266, 1.641), [0.037, 0.024, 0.02, 0.020, 0.022], 2.3, Z, -Y), {"mat": "muzzle", "seg": 14, "nv": 8})
+	f.pipe("Mouth", [Vector3(-0.056, -0.180, 1.668), Vector3(-0.052, -0.262, 1.655), Vector3(-0.030, -0.306, 1.652), Vector3(0, -0.317, 1.654), Vector3(0.030, -0.306, 1.652), Vector3(0.052, -0.262, 1.655), Vector3(0.056, -0.180, 1.668)], 0.005, 0.005, {"mat": "hide2", "seg": 6, "steps": 3})
+	B.both(func():
+		var np := Vector3(0.031, -0.316, 1.697)
+		var nd := Vector3(0.55, -1, 0.10).normalized()
+		f.lathe("Nostril", np, nd, [[0.0165, -0.012], [0.0165, 0.002], [0.013, 0.005], [0.010, 0.001], [0.0, -0.001]], {"mat": "muzzle", "seg": 12, "split": 0.0})
+		f.lathe("NostrilDeep", np, nd, [[0.0105, 0.0015], [0.0, 0.0022]], {"mat": "hide2", "seg": 10})
+		# the eyes: burning under the mask's brow
+		f.panel("EyeSocket", H, PeopleBody.sides(H, [[0.46, 0.66], [0.57, 0.62], [0.66, 0.40], [0.60, 0.14], [0.49, 0.22]]), {"mat": "hide2", "h": 0.0105, "gap": 0.0, "step": 0.03, "sink": 0.012, "lean": true})
+		f.panel("Eye", H, PeopleBody.sides(H, [[0.49, 0.56], [0.57, 0.50], [0.635, 0.36], [0.59, 0.24], [0.515, 0.32]]), {"mat": "eye", "h": 0.0165, "gap": 0.0, "r": 0.004, "fil": 0.004, "step": 0.03, "lean": true})
+		f.panel("EyeHot", H, PeopleBody.sides(H, [[0.53, 0.46], [0.575, 0.43], [0.605, 0.36], [0.58, 0.30], [0.545, 0.35]]), {"mat": "eye2", "h": 0.0180, "gap": 0.0, "r": 0.002, "fil": 0.002, "step": 0.03, "sink": 0.004, "lean": true})
+		# the ears, under the horns
+		L.locks("EarHair", [[Vector3(0.150, 0.000, 1.800), Vector3(1, 0.1, -0.1), Vector3(1, 0.2, -0.5), 0.10, 0.018, Vector3(0, -1, 0.3)]], "mane")
+		L.spike("Ear", [Vector3(0.090, 0.010, 1.812), Vector3(0.150, 0.004, 1.812), Vector3(0.205, 0.010, 1.792), Vector3(0.246, 0.024, 1.764)], 0.030, "hide", 10)
+		# the mask: gold over the brow, down the nose to a point, swept up and back over each eye like a wing, a guard down the cheek
+		B.P("MaskBrow", H, PeopleBody.sides(H, [[0.24, 0.99], [0.50, 0.995], [0.66, 0.97], [0.68, 0.74], [0.585, 0.70], [0.48, 0.76], [0.36, 0.74], [0.24, 0.60]]), "gold", 0.027, {"under": true, "sink": 0.030, "r": 0.005, "step": 0.03, "lift": func(p: Vector3) -> float: return 0.010 * smoothstep(0.05, 0.11, p.x)})
+		B.P("MaskCheek", H, PeopleBody.sides(H, [[0.24, 0.56], [0.36, 0.68], [0.455, 0.62], [0.470, 0.10], [0.53, -0.20], [0.50, -0.52], [0.36, -0.20], [0.25, 0.06]]), "gold", 0.024, {"under": true, "sink": 0.026, "r": 0.004, "step": 0.03})
+		L.spike("MaskWing", [Vector3(0.088, -0.060, 1.872), Vector3(0.118, -0.052, 1.905), Vector3(0.140, -0.030, 1.955)], 0.024, "gold", 4, 2)
+		L.spike("CheekHorn", [Vector3(0.108, -0.020, 1.735), Vector3(0.160, -0.040, 1.712), Vector3(0.196, -0.072, 1.722), Vector3(0.212, -0.100, 1.752)], 0.021, "horn", 9, 4)
+		# the horns: out of the skull, forward and down, then up in a long curl
+		L.horn("Horn", [Vector3(0.080, 0.010, 1.862), Vector3(0.160, -0.004, 1.858), Vector3(0.236, -0.046, 1.862), Vector3(0.282, -0.090, 1.915), Vector3(0.276, -0.105, 1.990), Vector3(0.240, -0.092, 2.060), Vector3(0.226, -0.076, 2.130), Vector3(0.246, -0.070, 2.195)], 0.050, 15, "horn", {"steps": 9, "taper": 0.80})
+		f.lathe("HornCuff", Vector3(0.112, 0.004, 1.861), Vector3(1, -0.12, -0.02), [[0.054, -0.014], [0.058, -0.008], [0.058, 0.012], [0.053, 0.018], [0.045, 0.018]], {"mat": "gold", "seg": 20}))
+	f.mx = 1.0
+	B.P("MaskNose", H, F.uvs([[0, 0.030], [30, 0.040], [27, 0.098], [15, 0.140], [0, 0.205], [-15, 0.140], [-27, 0.098], [-30, 0.040]]), "gold", 0.0290, {"under": true, "sink": 0.024, "r": 0.004, "step": 0.026, "lift": func(p: Vector3) -> float: return 0.012 * exp(-pow(p.x / 0.013, 2.0))})
+	gem(Vector3(0, -0.098, 1.898), Vector3(0, -0.80, 0.66), 0.030)
+	# the crown: a tall flaring cup of red bound in gold, tipped back
+	var ca := Vector3(0, 0.10, 1).normalized()
+	var cc := Vector3(0, -0.042, 1.880)
+	f.lathe("Crown", cc, ca, [[0.050, -0.02], [0.044, 0.02], [0.043, 0.06], [0.047, 0.12], [0.058, 0.175], [0.050, 0.180], [0.0, 0.172]], {"mat": "red", "seg": 20})
+	for q in [[0.012, 0.050, 0.012], [0.076, 0.047, 0.011], [0.172, 0.061, 0.014]]:
+		f.lathe("CrownBand", cc + ca * float(q[0]), ca, [[float(q[1]) - 0.008, -float(q[2])], [q[1], -float(q[2])], [float(q[1]) + 0.004, 0.0], [float(q[1]) + (0.006 if q[0] > 0.1 else 0.0), q[2]], [float(q[1]) - 0.008, q[2]]], {"mat": "gold", "seg": 20})
+	for i in 10:
+		var a: float = TAU * i / 10.0
+		var o := Vector3(cos(a), sin(a), 0)
+		f.pipe("CrownRib", [cc + ca * 0.084 + o * 0.0455, cc + ca * 0.125 + o * 0.049, cc + ca * 0.165 + o * 0.057], 0.0035, 0.0045, {"mat": "gold", "seg": 5, "steps": 1})
+	mane()
+	mn.grow("head", {"s": 1.13, "pivot": Vector3(0, 0.02, 1.66), "back": -0.02, "skip": ["NeckHide"]})      # (a bull's: big on its neck, carried forward)
 
 
-## The skull's top at (x, y): its stations' superellipse.
-func _skull_top(x: float, y: float) -> float:
-	var wtb: Array = mn.at_y(SKULL, y)
-	var w: float = wtb[0]
-	var zt: float = wtb[1]
-	var zb: float = wtb[2]
-	var h := (zt - zb) * 0.5
-	var f := minf(0.999, absf(x) / w)
-	return (zt + zb) * 0.5 + h * pow(1.0 - pow(f, 2.8), 1 / 2.8)
-
-
-## A helm's frame that leaves the bull its face: a gold crown across the poll in front of the horns' roots (a red-lit
-## gem in its middle, blue ones either side), a bronze chamfron down the face in lames (a blue-lit line down them),
-## gunmetal cheek plates under the eyes (a red-lit line along each).
-func helm() -> void:
-	var y := -0.052
-	var pts: Array = []
-	for x in [0.112, 0.1, 0.075, 0.04, 0.0, -0.04, -0.075, -0.1, -0.112]:
-		pts.append(Vector3(x, y, _skull_top(x, y) + 0.004))
-	pts[0] = pts[0] - Vector3(0, 0, 0.008)
-	pts[pts.size() - 1] = pts[pts.size() - 1] - Vector3(0, 0, 0.008)
-	var rads: Array = []
-	for _p in pts:
-		rads.append([0.016, 0.008])
-	mn.sweep("HelmCrown", pts, rads, {"mat": "gold", "seg": 10, "hint": Vector3(0, 0, 1), "tip": false})
-	k.ball("CrownGem", Vector3(0.0, y - 0.012, _skull_top(0.0, y) + 0.016), 0.012, "glow_r", {"seg": 10, "outline": 0})
-	for sx in [1.0, -1.0]:
-		k.ball("CrownGem", Vector3(0.058 * sx, y - 0.01, _skull_top(0.058, y) + 0.013), 0.008, "glow_b", {"seg": 8, "outline": 0})
-	# the chamfron: lames down the face, each a little narrower, the last pointed
-	var lames := [[-0.074, -0.126, 0.06, 0.053, false], [-0.132, -0.19, 0.05, 0.036, true]]
-	for lm in lames:
-		var y0: float = lm[0]
-		var y1: float = lm[1]
-		var w0: float = lm[2]
-		var w1: float = lm[3]
-		var point: bool = lm[4]
-		var z0 := _skull_top(0.0, y0)
-		var z1 := _skull_top(0.0, y1)
-		var d := Vector3(0.0, y1 - y0, z1 - z0)
-		var L := d.length()
-		d = d.normalized()
-		var nrm := Vector3(0.0, -d.z, d.y)
-		if nrm.z < 0:
-			nrm = -nrm
-		var mid := Vector3(0.0, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
-		# (the top line between the stations bows up a little: lifted clear of it)
-		mid.z = maxf(mid.z, _skull_top(0.0, mid.y))
-		var out: Array = [[-w0, L * 0.5], [w0, L * 0.5], [w1, -L * 0.5 + (0.012 if point else 0.0)]]
-		if point:
-			out.append([0.0, -L * 0.5 - 0.01])
-		out.append([-w1, -L * 0.5 + (0.012 if point else 0.0)])
-		var at := mid + nrm * 0.011
-		mn.slab("Chamfron", out, at, nrm, {"uhint": Vector3(1, 0, 0), "vhint": Vector3(0, 1, 0.5), "thick": 0.012, "mat": "plate", "bevel": 0.004})
-		mn.slab("ChamfronGlow", [[-0.004, L * 0.42], [0.004, L * 0.42], [0.004, -L * 0.42], [-0.004, -L * 0.42]], at, nrm,
-			{"uhint": Vector3(1, 0, 0), "vhint": Vector3(0, 1, 0.5), "thick": 0.004, "mat": "glow_b", "bevel": 0.0, "off": Vector3(0, 0, 0.007)})
-	# the cheek plates: under the eyes, on the long face's sides
-	for sx in [1.0, -1.0]:
-		var at := Vector3(0.083 * sx, -0.165, 1.748)
-		var nrm := Vector3(sx, -0.12, 0.18).normalized()
-		var cheek := [[-0.045, 0.026], [0.042, 0.022], [0.05, -0.006], [0.03, -0.03], [-0.04, -0.026]]
-		var cp: Array = []
-		for uv in cheek:
-			cp.append([uv[0] * -sx, uv[1]])
-		mn.slab("CheekPlate", cp, at, nrm, {"uhint": Vector3(0, -1, 0), "thick": 0.012, "mat": "steel", "bevel": 0.004})
-		mn.slab("CheekGlow", [[-0.036 * -sx, 0.003], [0.036 * -sx, 0.001], [0.036 * -sx, -0.004], [-0.036 * -sx, -0.002]], at, nrm,
-			{"uhint": Vector3(0, -1, 0), "thick": 0.004, "mat": "glow_r", "bevel": 0.0, "off": Vector3(0, 0, 0.007)})
+## The mane: locks in rows from the brow over the skull and down the neck to the breast and the shoulders - each row a
+## ring round the face, leaning back and out, its lower locks hanging.
+func mane() -> void:
+	var rows := [       # (the ring's middle, its half-width, up, down; how far the locks lean back; length, width; how many; material; bone)
+		[Vector3(0, -0.012, 1.790), 0.116, 0.112, 0.150, 0.10, 0.165, 0.028, 25, "mane2", "head"],
+		[Vector3(0, 0.030, 1.785), 0.124, 0.122, 0.170, 0.35, 0.215, 0.032, 27, "mane", "head"],
+		[Vector3(0, 0.070, 1.775), 0.122, 0.118, 0.180, 0.85, 0.215, 0.033, 23, "mane", "head"],
+		[Vector3(0, 0.105, 1.760), 0.100, 0.096, 0.170, 1.40, 0.215, 0.034, 17, "mane2", "head"],
+		[Vector3(0, 0.125, 1.740), 0.056, 0.050, 0.130, 2.40, 0.190, 0.034, 10, "mane", "head"],
+		[Vector3(0, -0.040, 1.655), 0.130, 0.04, 0.050, 0.10, 0.200, 0.034, 19, "mane", "chest"],
+		[Vector3(0, 0.030, 1.640), 0.150, 0.05, 0.060, 0.55, 0.200, 0.036, 21, "mane2", "chest"]]
+	for r in rows.size():
+		var q: Array = rows[r]
+		k.bone(q[9])
+		var ls: Array = []
+		var n: int = q[7]
+		for i in n:
+			var a: float = TAU * (i + 0.5 * (r % 2)) / n          # (0 the top)
+			var o := Vector3(sin(a), 0, cos(a))
+			if r < 2 and cos(a) > 0.955:                       # (the crown stands there)
+				continue
+			if r >= 5 and cos(a) > 0.35:
+				continue
+			var j := sin(i * 5.1 + r * 1.7)
+			var p: Vector3 = q[0] + Vector3(o.x * float(q[1]), 0, o.z * float(q[2] if o.z > 0 else q[3])) * 0.90
+			var d0 := (o + Vector3(0.10 * j, float(q[4]), 0.10 * cos(i * 3.3))).normalized()
+			var d1 := (o * 0.55 + Vector3(0, float(q[4]) * 0.9 + (-0.25 if r >= 5 else 0.0), -0.55 - 0.35 * absf(o.x)) + Vector3(0.18 * j, 0, 0)).normalized()
+			if o.z > 0.55:
+				d1 = (o * 0.6 + Vector3(0.30 * j, float(q[4]) + 0.75, 0.10)).normalized()
+			ls.append([p, d0, d1, float(q[5]) * (1.0 + 0.16 * j) * (1.18 if o.z < -0.3 else 1.0), float(q[6]) * (1.0 + 0.1 * cos(i * 2.1)), (o + Vector3(0, -0.8, 0)).normalized()])
+		L.locks("Mane", ls, q[8])
+	# (the beard of it: under the jaw and down over the breast, to a point)
+	for q in [[1.560, 0.125, 0.185, 0.036, 13, "mane2"], [1.610, 0.118, 0.170, 0.034, 11, "mane"]]:
+		var ls: Array = []
+		var n: int = q[4]
+		for i in n:
+			var u: float = i * 2.0 / (n - 1) - 1.0
+			var j := sin(i * 4.3 + float(q[0]) * 50.0)
+			ls.append([Vector3(u * float(q[1]), -0.095 + 0.035 * u * u, q[0]), Vector3(u * 0.5, -1.0, -0.25), Vector3(-u * 0.30 + 0.12 * j, 0.10, -1), float(q[2]) * (1.0 - 0.34 * absf(u) + 0.10 * j), q[3], Vector3(u * 0.4, -1, 0.1)])
+		L.locks("Mane", ls, q[5])
+	k.bone("head")
+	f.ball("ManeBed", F.Ell.new(Vector3(0, 0.055, 1.775), [0.122, 0.060, 0.105, 0.112, 0.165], 2.2, Y), {"mat": "mane2", "seg": 18, "nv": 10})
 
 
 # ---------------------------------------------------------------- the arms
 
-func arms(sx: float, sf: String) -> void:
-	var x := S.x * sx
-	k.bone("pauldron" + sf)
-	k.ball("Deltoid", Vector3(0.25 * sx, 0.0, 1.475), 0.1, "hide", {"scale": Vector3(0.82, 1.0, 1.02), "seg": 16, "outline": 0})
-	# the pauldron: great and round over the shoulder, polished bronze - a gold band round its root, a red-lit
-	# ring further out, a spiral roundel on its end
-	var p1 := Vector3(x - 0.01 * sx, 0.0, 1.51)
-	var p2 := Vector3(x + 0.14 * sx, 0.0, 1.485)
-	mn.loft("Pauldron", p1, p2, [[0, 0.098, 0.088, 2.6], [0.3, 0.126, 0.116, 2.6], [0.75, 0.132, 0.122, 2.6], [1, 0.11, 0.1, 2.6]],
-		{"mat": "plate", "front": Vector3(0, 0, 1), "cap": 0.35, "seg": 22})
-	var ax := (p2 - p1).normalized()
-	for band in [[0.12, [0.114, 0.104], "gold", 0.022], [0.62, [0.136, 0.126], "glow_r", 0.01]]:
-		var t: float = band[0]
-		var a: float = band[1][0]
-		var b: float = band[1][1]
-		var m: String = band[2]
-		var L: float = band[3]
-		var c := p1 + (p2 - p1) * t
-		mn.loft("PauldronBand" if m == "gold" else "PauldronGlow", c - ax * L * 0.5, c + ax * L * 0.5, [[0, a, b, 2.6], [1, a, b, 2.6]],
-			{"mat": m, "front": Vector3(0, 0, 1), "seg": 22})
-	var end := p2 + ax * 0.026
-	mn.m_spiral(mn.roundel("PauldronBoss", end, ax, 0.054, [[0.72, 0], [0.86, 1], [1.0, 0]], ["gold", "enamel"], {"h": 0.014, "seg": 18}), 0.045,
-		"enamel", {"hand": sx, "lift": 0.003})
-	k.bone("upper" + sf)
-	mn.loft("Upper", Vector3(x, 0.0, S.z - 0.02), Vector3(x, 0.0, EZ + 0.02),
-		[[0, 0.085, 0.09], [0.45, 0.087, 0.1, 2.4, 0, 0.012], [0.8, 0.075, 0.085], [1, 0.066, 0.072]], {"mat": "hide", "seg": 18})
-	for zrh in [[1.385, 0.098, 0.036], [1.35, 0.096, 0.01]]:
-		var z: float = zrh[0]
-		var h: float = zrh[2]
-		k.tube("ArmBand", Vector3(x, 0.004, z), Vector3(x, 0.004, z - h), zrh[1], {"mat": "bronze" if h > 0.02 else "gold", "seg": 18, "outline": 0})
-	k.tube("ArmBandRim", Vector3(x, 0.004, 1.392), Vector3(x, 0.004, 1.384), 0.1, {"mat": "gold", "seg": 18, "outline": 0})
-	var lu: Array = k.lofted("Upper", sx)
-	k.shell("UpperPlate", lu, 0.52, 0.92, 25, 155, sx, {"mat": "steel", "proud": 0.006, "thick": 0.008, "nu": 8, "nv": 4, "cut": 0.14})
-	k.shell("UpperGlow", lu, 0.58, 0.86, 88, 92, sx, {"mat": "glow_b", "proud": 0.0135, "thick": 0.003, "bevel": 0.001, "nu": 1, "nv": 4})
-	k.bone("fore" + sf)
-	k.ball("Elbow", Vector3(x, 0.012, EZ), 0.068, "hide", {"seg": 14, "outline": 0})
-	mn.loft("Fore", Vector3(x, 0.0, EZ - 0.01), Vector3(x, -0.004, WZ + 0.015), [[0, 0.07, 0.075], [0.3, 0.076, 0.08], [1, 0.05, 0.054]],
-		{"mat": "hide", "seg": 18})
-	# the bracer - a vambrace now: polished bronze from the elbow to the wrist, gold rims, blue-lit lines along its
-	# outside, a spiral roundel on it; a bronze cop over the elbow
-	mn.loft("Bracer", Vector3(x, -0.004, 1.16), Vector3(x, -0.004, 0.95), [[0, 0.083, 0.088], [0.4, 0.088, 0.092], [1, 0.064, 0.068]],
-		{"mat": "plate", "seg": 18})
-	for zr in [[1.162, 0.088], [0.952, 0.068]]:
-		var z: float = zr[0]
-		var r: float = zr[1]
-		k.tube("BracerRim", Vector3(x, -0.004, z + 0.006), Vector3(x, -0.004, z - 0.006), r + 0.004, {"mat": "gold", "seg": 18, "outline": 0})
-	var lv: Array = k.lofted("Bracer", sx)
-	for c in [70.0, 110.0]:
-		k.shell("BracerGlow", lv, 0.1, 0.86, c - 2.5, c + 2.5, sx, {"mat": "glow_b", "proud": 0.0, "thick": 0.003, "bevel": 0.001, "nu": 1, "nv": 5})
-	var bpn: Array = k.surf(lv, 0.45, k.way(90, sx))
-	mn.m_spiral(mn.roundel("BracerBoss", bpn[0], bpn[1], 0.028, [[0.8, 0], [1.0, 1]], ["gold", "bronze"], {"h": 0.01, "seg": 14}), 0.021, "bronze",
-		{"hand": sx, "lift": 0.003})
-	mn.lathe("ElbowCop", Vector3(x, 0.055, EZ), Vector3(0, 1, 0), [[0.0, 0.034], [0.04, 0.027], [0.062, 0.006], [0.064, -0.02]], ["plate"], {"seg": 14})
-	k.bone("hand" + sf)
-	k.box("Palm", Vector3(0.062, 0.098, 0.085), Vector3(x, -0.004, WZ - 0.035), {"mat": "hide2", "bevel": 0.02, "taper": [0.95, 1.0], "outline": 0})
-	k.tube("Thumb", Vector3(x - 0.008 * sx, -0.045, WZ - 0.02), Vector3(x - 0.006 * sx, -0.075, WZ - 0.07), 0.017, 0.013,
-		{"mat": "hide2", "seg": 8, "outline": 0})
-	k.bone("fingers" + sf)
-	for kk in 4:
-		var y := -0.034 + kk * 0.023
-		k.tube("Finger", Vector3(x, y, WZ - 0.065), Vector3(x, y, WZ - 0.11), 0.0145, 0.013, {"mat": "hide2", "seg": 8, "outline": 0})
-		k.tube("Finger", Vector3(x, y, WZ - 0.11), Vector3(x - 0.004 * sx, y - 0.006, WZ - 0.148), 0.013, 0.011, {"mat": "hide2", "seg": 8, "outline": 0})
+func arms() -> void:
+	L.claw = 0.036
+	L.arms()
+	# the shoulder plate: a great curved shield of gold over the arm, the labyrinth on it in cream on red
+	B.both(func():
+		var sx: float = f.mx
+		var C = F.Cyl.new([[1.600, 0.215, 0.0, 0.095, 0.06, 0.110, 0.110, 2.4], [1.545, 0.225, 0.0, 0.130, 0.06, 0.132, 0.132, 2.4], [1.46, 0.232, 0.0, 0.146, 0.06, 0.142, 0.142, 2.4], [1.36, 0.236, 0.0, 0.156, 0.06, 0.148, 0.148, 2.4]])
+		var out := [[28, 1.592], [152, 1.592], [150, 1.480], [134, 1.402], [90, 1.366], [46, 1.402], [30, 1.480]]
+		B.P("Pauldron", C, F.uvs(out), "gold", 0.010, {"under": true, "sink": 0.012, "r": 0.004})
+		B.P("PauldronRed", C, F.uvs([[44, 1.572], [136, 1.572], [134, 1.482], [122, 1.424], [90, 1.396], [58, 1.424], [46, 1.482]]), "red", 0.0140, {"sink": 0.006, "step": 0.026})
+		B.trim("PauldronRim", C, F.uvs(out), 0.020, {"mat": "gold", "h": 0.019, "closed": true, "r": 0.006})
+		f.ball("PauldronTop", F.Ell.new(Vector3(0.286, 0, 1.558), [0.074, 0.112, 0.112, 0.050, 0.05], 2.3, Z), {"mat": "gold", "seg": 20, "nv": 8})
+		var face: Callable = B.on(C, Vector2(90, 1.488), 0.0145)
+		maze(face, 0.0148)
+		f.pipe("PauldronHook", [Vector3(0.300, -0.128, 1.42), Vector3(0.318, -0.160, 1.40), Vector3(0.316, -0.188, 1.425)], 0.017, 0.006, {"mat": "gold", "seg": 7, "steps": 3})
+		gem(Vector3(0.262, -0.118, 1.560), Vector3(0.55, -1, 0.45), 0.018), "pauldron")
+	B.both(func():
+		var U = L.upper_form()
+		for z in [1.330, 1.300]:
+			var hw: float = 0.012 if z > 1.31 else 0.006
+			L.band("ArmBand", U, FleshBody.UPPER, z - hw, z + hw, 0.009), "upper")
+	# the bracer: gold in three flaring rings, a great blue stone on its outside, a pointed guard over the elbow
+	B.both(func():
+		var x: float = FleshBody.SX
+		var V = F.Cyl.new([[1.170, x, 0, 0.108, 0.088, 0.100, 0.104, 2.4], [1.13, x, 0, 0.098, 0.080, 0.090, 0.094, 2.4], [1.05, x, 0, 0.082, 0.070, 0.076, 0.078, 2.4], [0.985, x, 0, 0.070, 0.062, 0.068, 0.070, 2.4], [0.955, x, 0, 0.080, 0.070, 0.078, 0.080, 2.4]])
+		f.core("Bracer", V, 1.150, 0.962, {"seg": 28, "nv": 10, "mat": "gold", "lift": func(p: Vector3) -> float: return 0.0045 * sin((p.z - 0.962) * 100.0)})
+		for z in [1.150, 0.962]:
+			B.trim("BracerRim", V, F.uvs(range(0, 360, 20).map(func(a): return [a, z])), 0.022, {"mat": "gold", "h": 0.013, "closed": true, "r": 0.006})
+		B.trim("BracerRed", V, F.uvs(range(0, 360, 20).map(func(a): return [a, 1.052])), 0.030, {"mat": "red", "h": 0.0085, "closed": true, "r": 0.004})
+		gem(Vector3(x + 0.092, 0.0, 1.060), Vector3(1, 0, 0.05), 0.030)
+		L.spike("ElbowGuard", [Vector3(x + 0.076, 0.050, 1.150), Vector3(x + 0.094, 0.056, 1.195), Vector3(x + 0.096, 0.060, 1.245)], 0.032, "gold", 4, 2), "fore")
 
 
-# ---------------------------------------------------------------- the labrys: a weapon of its own (weapons/minotaur_labrys.gd)
+## The labyrinth's winding way, a stroke of cream: two keys turned to each other, a wall round them.
+func maze(face: Callable, w: float) -> void:
+	var u := w
+	var wall := [[-4.2, -4.2], [-4.2, 4.6], [4.2, 4.6], [4.2, -4.2], [0.0, -5.8], [-4.2, -4.2]]
+	mn.stroke("MazeWall", wall.map(func(p): return Vector2(p[0], p[1]) * u), u * 0.40, face, "cream", {"lift": 0.0025})
+	for s in [1.0, -1.0]:
+		var way := [[0.0, 3.4], [3.0, 3.4], [3.0, -2.6], [0.9, -2.6], [0.9, 1.9], [1.95, 1.9], [1.95, -1.2]]
+		mn.stroke("Maze", way.map(func(p): return Vector2(p[0] * s, p[1]) * u), u * 0.50, face, "cream", {"lift": 0.0030})
 
 
 func build(kit = null) -> void:
 	_use(kit)
 	materials()
-	k.mirror(legs)
+	mn.paints("cream", "cream")
+	mn.APRON = []
+	mn.CAPE = []
+	mn._apron_w = {}
+	mn._cape_w = {}
+	var mark := func(surf: Callable, r: float) -> void:
+		for s in [1.0, -1.0]:
+			mn.m_key(func(u: float, v: float) -> Array: return surf.call(u + 0.036 * s, v - 0.050), 0.026, "cream", {"flip": -s, "lift": 0.004, "name": "ApronKey"})
+	mn.STYLE = {"apron": mark, "back": mark}
+	k.M["cloth"] = k.M["red"]
+	B = PeopleBody.new(mn)
+	f = B.f
+	L = FleshBody.new(k, {}, f)
+	legs()
 	body()
 	head()
-	k.mirror(arms)
+	arms()
+	cape()
+	mn._cape_w = mn._fold_cape()
+	mn._apron_w = mn._fold_apron()
+	mn.STYLE = {}           # (its callables hold this skin: no cycle left behind)
+	L = null
+	B = null
+	f = null

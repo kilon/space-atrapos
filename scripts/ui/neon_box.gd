@@ -108,6 +108,8 @@ func _draw(ci: RID, rect: Rect2) -> void:
 		RenderingServer.canvas_item_add_line(ci, a, b, border_color, border_width_bottom, true)
 	if accent.a > 0.0 and rect.size.x > 60.0 and rect.size.y > 40.0:
 		_brackets(ci, rect, cy)
+		if skew == Vector2.ZERO:
+			_instrument(ci, rect)
 		if rect.size.x > 160.0 and rect.size.y > 120.0:   # (short bars keep their corner free for a button)
 			_hatch(ci, rect, cy)
 
@@ -135,3 +137,30 @@ func _hatch(ci: RID, r: Rect2, cy: float) -> void:
 		var seg := PackedVector2Array([Vector2(x, y + h), Vector2(x + 4.0, y)])
 		_slant(seg, cy)
 		RenderingServer.canvas_item_add_line(ci, seg[0], seg[1], Color(accent, accent.a * (0.9 - i * 0.12)), 2.0, true)
+
+
+## A panel's instrument lines (2026-12-22): a heavier stretch of its border along the top with a lit bead at its end, a
+## hairline inside the frame down its left and along its foot, a ruler of short ticks on the foot's - faint, one colour.
+func _instrument(ci: RID, r: Rect2) -> void:
+	var c := minf(cut, minf(r.size.x, r.size.y) / 3.0)
+	var top := clampf(r.size.x * 0.16, 24.0, 150.0)
+	var y := r.position.y + 1.0
+	var x := r.position.x + c + 4.0
+	RenderingServer.canvas_item_add_line(ci, Vector2(x, y), Vector2(x + top, y), accent, 3.0)
+	RenderingServer.canvas_item_add_rect(ci, Rect2(x + top + 5.0, y - 1.5, 4.0, 3.0), accent)
+	if r.size.x < 160.0 or r.size.y < 120.0:
+		return
+	var o := 6.0
+	var dim := Color(accent, accent.a * 0.2)
+	RenderingServer.canvas_item_add_polyline(ci, PackedVector2Array([Vector2(r.position.x + o, r.position.y + r.size.y * 0.4),
+		Vector2(r.position.x + o, r.end.y - o), Vector2(r.end.x - c - o, r.end.y - o), Vector2(r.end.x - o, r.end.y - c - o),
+		Vector2(r.end.x - o, r.position.y + r.size.y * 0.6)]), PackedColorArray([dim]), 1.0)
+	var ticks := PackedVector2Array()
+	var n := mini(41, int((r.size.x - c - 40.0) / 12.0))
+	var x0 := r.end.x - c - 14.0
+	for i in n:
+		var px := x0 - i * 12.0
+		ticks.append(Vector2(px, r.end.y - o))
+		ticks.append(Vector2(px, r.end.y - o - (5.0 if i % 5 == 0 else 2.5)))
+	if ticks.size() > 1:
+		RenderingServer.canvas_item_add_multiline(ci, ticks, PackedColorArray([Color(accent, accent.a * 0.28)]), 1.0)

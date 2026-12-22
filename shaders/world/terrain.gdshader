@@ -64,6 +64,11 @@ uniform float radius = 3000.0;
 uniform float amp = 80.0;
 uniform int sea = 0;                     // 0 none, 1 water, 2 ice, 3 lava
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
+// The ground's materials (tools/make_ground_textures.py; PlanetLook.ground_layers): 0 soil, 1 turf, 2 cliff, 3 slabs,
+// 4 gravel, 5 sand, 6 snow, 7 dust - RG the normal's x and y, B the height, A the tone (0.5: the ground's own colour).
+// Laid at three sizes at once - underfoot, a field's, a hillside's - so there's detail at every distance, none of it a
+// pattern repeating; each fades out by itself (its mipmaps) as its grains get smaller than a pixel.
+uniform sampler2DArray ground_tex : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform vec4 land_low : source_color = vec4(0.35, 0.3, 0.22, 1.0);
 uniform vec4 land_mid : source_color = vec4(0.5, 0.4, 0.3, 1.0);
 uniform vec4 land_high : source_color = vec4(0.3, 0.28, 0.27, 1.0);
@@ -84,7 +89,14 @@ uniform vec4 water_deep : source_color = vec4(0.02, 0.1, 0.25, 1.0);
 varying vec3 v_local;
 varying float v_h;
 varying vec4 v_ore;                      // (to light(): the ore's sheen - its tint, how much)
+uniform vec4 cl_a = vec4(0.0);           // (its clouds' shadows: their radius - 0 none -, cover, scale, seed - CosmosPlanet._cloud_shadow)
+uniform vec4 cl_b = vec4(0.0);           // (their stretch xyz, drift)
+global uniform float amb_cloud_t;
+varying float v_shade;                   // (to light(): the sun through the clouds here)
 varying float v_gloss;                   // (to light(): how wet and glossy - a puddle a mirror)
+const float TILE_NEAR = 3.2;             // m across
+const float TILE_MID = 23.0;
+const float TILE_FAR = 190.0;
 varying vec2 v_wx;                       // (the weather on the ground here: how wet, how much snow lies - a vertex's: the cells span kilometres)
 
 void vertex() {
@@ -216,6 +228,41 @@ vec2 vein_ore(vec3 p) {
 	return vec2(float(bi), best);
 }
 
+// A layer of the ground's materials at p (planet-local, m; n its normal there, planet-local): from the sides it faces
+// (two at most, nearly always one: their weights sharp). xyz the height's slope (planet space: rl_bend takes it),
+// `ht` the height, `tone` the tone.
+void ground_layer(float layer, vec3 p, vec3 dx, vec3 dy, vec3 n, float tile, out vec3 g, out float ht, out float tone) {
+	vec3 w = abs(n);
+	w = max(w - 0.42, 0.0);
+	w *= w;
+	w /= w.x + w.y + w.z;
+	p /= tile;
+	dx /= tile;
+	dy /= tile;
+	g = vec3(0.0);
+	ht = 0.0;
+	tone = 0.0;
+	if (w.x > 0.02) {
+		vec4 t = textureGrad(ground_tex, vec3(p.yz, layer), dx.yz, dy.yz);
+		g += vec3(0.0, 1.0 - t.xy * 2.0) * w.x;
+		ht += t.z * w.x;
+		tone += t.w * w.x;
+	}
+	if (w.y > 0.02) {
+		vec4 t = textureGrad(ground_tex, vec3(p.zx + 0.37, layer), dx.zx, dy.zx);
+		vec2 q = 1.0 - t.xy * 2.0;
+		g += vec3(q.y, 0.0, q.x) * w.y;
+		ht += t.z * w.y;
+		tone += t.w * w.y;
+	}
+	if (w.z > 0.02) {
+		vec4 t = textureGrad(ground_tex, vec3(p.xy + 0.71, layer), dx.xy, dy.xy);
+		g += vec3(1.0 - t.xy * 2.0, 0.0) * w.z;
+		ht += t.z * w.z;
+		tone += t.w * w.z;
+	}
+}
+
 vec3 grad4(vec3 a, vec3 b, vec3 c, vec3 d, float t) {
 	if (t < 0.33) return mix(a, b, t / 0.33);
 	if (t < 0.7) return mix(b, c, (t - 0.33) / 0.37);
@@ -273,12 +320,14 @@ void fragment() {
 	float near = 1.0 - smoothstep(150.0, 900.0, dist);
 	float hl;
 	vec3 col;
+	float gw[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);   // (how much of each of the ground's materials is here)
 	if (sea > 0) {
 		// Sand on the shores, then the land's own colours up to the peaks.
 		hl = clamp(v_h / (amp * 1.8) + (n0 - 0.5) * 0.22 + (n1 - 0.5) * 0.1, 0.0, 1.0);
 		col = hl < 0.5 ? mix(land_mid.rgb, land_high.rgb, hl / 0.5) : mix(land_high.rgb, land_peak.rgb, smoothstep(0.5, 0.95, hl));
 		float sand = 1.0 - smoothstep(amp * 0.015, amp * 0.05, v_h + (n2 - 0.5) * amp * 0.03 * near + (n1 - 0.5) * amp * 0.03);
 		col = mix(col, land_low.rgb, sand);
+		gw[5] = sand * 1.4;
 	} else {
 		hl = clamp((v_h + amp) / (amp * 3.0) + (n0 - 0.5) * 0.25 + (n1 - 0.5) * 0.12, 0.0, 1.0);
 		col = grad4(land_low.rgb, land_mid.rgb, land_high.rgb, land_peak.rgb, hl);
@@ -294,32 +343,42 @@ void fragment() {
 	// (its strata: layers by height, wavering a little - canyon walls, cliffs)
 	float strata = sin(v_h * 0.55 + n1 * 5.0) * 0.5 + 0.5;
 	rock *= mix(vec3(0.82, 0.8, 0.78), vec3(1.12, 1.04, 0.94), strata * strata);
-	col = mix(col, rock, smoothstep(0.25, 0.55, slope + (n2 - 0.5) * 0.15 * near));
+	float steep = smoothstep(0.13, 0.30, slope + (n2 - 0.5) * 0.15 * near);
+	col = mix(col, rock, steep);
+	gw[2] = steep * 2.2;
 	// The ground close up, as Greece's: red terra rossa showing through, pale limestone
 	// breaking out (more on the slopes), stones scattered, dry golden grass on the gentle
 	// sunny ground - at 3 m and half a metre, fading in as you come near.
 	float near2 = 1.0 - smoothstep(40.0, 320.0, dist);
+	vec3 limec = stone_tone(mix(land_high.rgb, land_mid.rgb, 0.4), 0.3);   // (its loose stones' colour)
 	if (sea != 3 && (sea != 1 || v_h > 0.3)) {
 		float nf = nz(v_local / 3.1);
-		float nff = mix(0.5, nz(v_local / 0.55), near2);
 		vec3 rossa = mix(vec3(0.5, 0.24, 0.13), vec3(0.64, 0.38, 0.22), n1);
-		float soil = smoothstep(0.56, 0.74, nf * 0.6 + n2 * 0.4) * (1.0 - smoothstep(0.2, 0.55, slope));
-		col = mix(col, rossa * (0.82 + 0.3 * nff), soil * 0.55 * greek);
+		float soil = smoothstep(0.5, 0.68, nf * 0.45 + n2 * 0.55) * (1.0 - smoothstep(0.2, 0.55, slope));
+		col = mix(col, rossa * 0.95, soil * 0.55 * greek);
 		float straw = smoothstep(0.52, 0.7, n1 * 0.65 + nf * 0.35) * (1.0 - smoothstep(0.18, 0.45, slope)) * (1.0 - hl * 0.8);
-		col = mix(col, vec3(0.74, 0.62, 0.36) * (0.82 + 0.32 * nff), straw * 0.5 * greek);
-		vec3 limec = mix(stone_tone(mix(land_high.rgb, vec3(0.8), 0.4), 0.3), vec3(0.8, 0.78, 0.73), greek) * (0.78 + 0.28 * nff);
-		float lime = smoothstep(0.74, 0.86, nf * 0.7 + n2 * 0.3 + slope * 0.9);   // (outcrops: mostly where it's steep)
+		col = mix(col, vec3(0.74, 0.62, 0.36) * 0.95, straw * 0.5 * greek);
+		limec = mix(stone_tone(mix(land_high.rgb, vec3(0.8), 0.4), 0.3), vec3(0.60, 0.575, 0.52), greek) * 0.9;
+		float lime = smoothstep(0.66, 0.8, nf * 0.45 + n2 * 0.55 + slope * 0.9);   // (outcrops: mostly where it's steep)
 		col = mix(col, limec, lime * mix(0.45, 0.8, greek));
-		float stones = smoothstep(0.8, 0.84, nff) * near2 * (0.4 + 0.6 * smoothstep(0.4, 0.7, nf));
-		col = mix(col, limec * (0.72 + 0.35 * nf), stones * 0.55);
-		col *= 0.9 + 0.2 * mix(nf, nff, near2);
-		// (its grain in the light: a bump at half a metre, near)
-		if (near2 > 0.01) {
-			vec3 bw = vec3(nz(v_local / 0.7 + 0.31) - 0.5, 0.0, nz(v_local / 0.7 + 1.73) - 0.5);
-			vec3 t1 = normalize(cross(up, vec3(0.0, 0.0, 1.0) + up.yzx * 0.1));
-			vec3 t2 = cross(up, t1);
-			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((t1 * bw.x + t2 * bw.z) * 0.55 * near2 * (0.5 + lime + stones), 0.0)).xyz);
-		}
+		// (what it's made of: turf where it's green or straw, soil where it's bare, slabs where the stone breaks out,
+		// gravel in drifts and at the foot of the slopes; a dead world's dust, a dune's sand)
+		float green = smoothstep(0.0, 0.07, col.g - max(col.r * 0.86, col.b));
+		float scree = smoothstep(0.55, 0.72, nz(v_local / 41.0 + 5.3) * 0.7 + nf * 0.3 + slope * 0.5);
+		float dry = sea == 1 ? 0.0 : 1.0;
+		gw[0] = 0.5 + soil * 0.7;
+		gw[1] = sea == 1 ? max(green, straw * greek * (1.0 - hl)) * 1.05 * (1.0 - smoothstep(0.25, 0.6, lime)) * (1.0 - smoothstep(0.45, 0.6, min(col.r, col.b))) : 0.0;   // (not on bare pale stone)
+		gw[3] = lime * 1.6;
+		gw[4] = scree * 1.15;
+		gw[7] = dry * 0.85 * (1.0 - greek * 0.5);
+	} else if (sea == 3) {
+		float nf = nz(v_local / 3.1);
+		gw[3] = 0.62 + (n1 - 0.5) * 1.4;     // (cooled crust, clinker between, ash drifted over it)
+		gw[4] = 0.42 + (nf - 0.5) * 0.7 + (n2 - 0.5) * 1.2;
+		gw[7] = 0.50 - (n1 - 0.5) * 1.2 - (n2 - 0.5) * 0.8;
+	} else {
+		gw[5] = max(gw[5], 0.7);
+		gw[4] = smoothstep(0.55, 0.7, n2);
 	}
 	col *= 0.82 + 0.36 * mix(n1, n2, near);
 	// Under the sea: its floor, darker with depth.
@@ -332,7 +391,8 @@ void fragment() {
 		float snow = smoothstep(0.0, 0.1, hl - (1.0 - cover) + (n1 - 0.5) * 0.3);
 		float polar = smoothstep(0.0, 0.06, abs(up.y) - (1.0 - cover * 0.7) + (n0 - 0.5) * 0.25);
 		float ice = max(snow * (1.0 - smoothstep(0.35, 0.6, slope)), polar);
-		col = mix(col, ice_color.rgb * (0.85 + 0.2 * n2), ice);
+		col = mix(col, ice_color.rgb * (0.74 + 0.18 * n2), ice);
+		gw[6] = max(gw[6], ice * 2.4);
 	}
 	vec3 emit = vec3(0.0);
 	float rough = 0.95;
@@ -375,9 +435,76 @@ void fragment() {
 	if (snowl > 0.01) {
 		float sl = snowl * (1.0 - smoothstep(0.35, 0.62, slope + (n2 - 0.5) * 0.18 * near));
 		sl = clamp(sl * 1.5 - (0.5 - n1) * 0.35, 0.0, 1.0);
-		col = mix(col, vec3(0.93, 0.95, 0.99) * (0.9 + 0.12 * n2), sl);
+		col = mix(col, vec3(0.80, 0.84, 0.90) * (0.9 + 0.12 * n2), sl);
+		gw[6] = max(gw[6], sl * 2.6);
 		rough = mix(rough, 0.8, sl);
 		v_gloss *= 1.0 - sl;
+	}
+	// The materials themselves: the two there's most of here, the higher of them showing where they meet; near, their
+	// grain underfoot; over it the same stuff a field's and a hillside's size.
+	{
+		int ia = 0;
+		int ib = 0;
+		float wa = -1.0;
+		float wb = -1.0;
+		for (int i = 0; i < 8; i++) {
+			if (gw[i] > wa) {
+				ib = ia;
+				wb = wa;
+				ia = i;
+				wa = gw[i];
+			} else if (gw[i] > wb) {
+				ib = i;
+				wb = gw[i];
+			}
+		}
+		vec3 dx = dFdx(v_local);
+		vec3 dy = dFdy(v_local);
+		vec3 g = vec3(0.0);
+		float tone = 0.5;
+		float stony = 0.0;
+		float kn = 1.0 - smoothstep(60.0, 110.0, dist);
+		if (kn > 0.0) {
+			vec3 ga;
+			float ha;
+			float ta;
+			ground_layer(float(ia), v_local, dx, dy, wn, TILE_NEAR, ga, ha, ta);
+			float sa = ia == 0 || ia == 4 || ia == 5 || ia == 7 ? smoothstep(0.56, 0.62, ha) : 0.0   /* (a stone lying on it) */;
+			float edge = clamp(0.5 - (wa - wb) * 1.2, 0.0, 0.5);
+			if (edge > 0.01) {
+				vec3 gb;
+				float hb;
+				float tb;
+				ground_layer(float(ib), v_local, dx, dy, wn, TILE_NEAR, gb, hb, tb);
+				float sb = ib == 0 || ib == 4 || ib == 5 || ib == 7 ? smoothstep(0.56, 0.62, hb) : 0.0;
+				float m = smoothstep(-0.14, 0.14, (hb - ha) * 0.8 + (edge - 0.5) * 1.6);
+				ga = mix(ga, gb, m);
+				ta = mix(ta, tb, m);
+				sa = mix(sa, sb, m);
+			}
+			g = ga * kn;
+			tone = mix(0.5, ta, kn);
+			stony = sa * kn;
+		}
+		vec3 gm;
+		float hm;
+		float tm;
+		float im = ia == 1 || ia == 4 ? 0.0 : float(ia);   // (no blades of grass a metre long, no stones like houses)
+		ground_layer(im, v_local, dx, dy, wn, TILE_MID, gm, hm, tm);
+		float km = (1.0 - smoothstep(500.0, 1100.0, dist)) * (ia == 6 || ia == 5 ? 0.6 : 0.8);
+		g += gm * km * mix(1.0, 0.55, kn);
+		tone *= mix(1.0, tm * 2.0, km * 0.45);
+		float ig = ia == 2 || ia == 3 ? 2.0 : ia == 6 ? 6.0 : 0.0;
+		ground_layer(ig, v_local, dx, dy, wn, TILE_FAR, gm, hm, tm);
+		float kf = 1.0 - smoothstep(4000.0, 9000.0, dist);
+		g += gm * kf * 0.45;
+		tone *= mix(1.0, tm * 2.0, kf * 0.4);
+		if (portal_dark < 0.5) {
+			NORMAL = normalize((VIEW_MATRIX * vec4(mat3(MODEL_MATRIX) * rl_bend(wn, g), 0.0)).xyz);
+		}
+		col = mix(col, limec * 0.58, stony * 0.55 * (1.0 - 0.5 * wet));
+		col *= mix(vec3(0.42, 0.40, 0.38), vec3(1.5, 1.52, 1.55), clamp(tone, 0.0, 1.0)) * 1.04;
+		col = min(col, vec3(0.86));   // (nothing burnt out in the sun)
 	}
 	// Dug into a vein: its ore in the walls - the mineral's colour, banded
 	// and veined, metal glinting or crystals catching the light.
@@ -419,6 +546,19 @@ void fragment() {
 		emit = mix(lava_color.rgb, lava_hot.rgb, m * m) * m * 2.0;
 	}
 	ALBEDO = col * (1.0 - portal_dark * 0.97);
+	v_shade = 1.0;
+	if (cl_a.x > 0.0) {                  // (the clouds overhead, along the way to the sun: their shade drifting over the ground)
+		vec3 sl = normalize(transpose(mat3(MODEL_MATRIX)) * sun_dir);
+		float b = dot(v_local, sl);
+		if (b > 0.0) {
+			vec3 q = (v_local + sl * (sqrt(max(b * b - dot(v_local, v_local) + cl_a.x * cl_a.x, 0.0)) - b)) / cl_a.x;
+			float a = (game_time + amb_cloud_t) * 0.004 * cl_b.w;
+			q = vec3(cos(a) * q.x - sin(a) * q.z, q.y, sin(a) * q.x + cos(a) * q.z) * cl_a.z * cl_b.xyz + vec3(cl_a.w * 0.013);
+			float n = textureLod(noise_tex, q, 0.0).r * 0.66 + textureLod(noise_tex, q * 3.1 + 0.4, 0.0).r * 0.34;
+			float th = mix(0.70, 0.33, clamp(cl_a.y, 0.0, 1.0));
+			v_shade = 1.0 - 0.62 * smoothstep(th + 0.02, th + 0.13, n) * smoothstep(0.0, 0.25, b / length(v_local));
+		}
+	}
 	ROUGHNESS = rough;
 	EMISSION = emit * (1.0 - portal_dark);
 }
@@ -427,7 +567,7 @@ void light() {
 	// (the sun: this world's own way to it - the one light aimed for the world you're at; the
 	// rest - your lamp, a torch, a chest's glow - from where they are)
 	vec3 L = LIGHT_IS_DIRECTIONAL ? normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz) : LIGHT;
-	float d = clamp(dot(NORMAL, L), 0.0, 1.0);
+	float d = clamp(dot(NORMAL, L), 0.0, 1.0) * (LIGHT_IS_DIRECTIONAL ? v_shade : 1.0);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;
 	if (v_gloss > 0.0) {   // (wet ground, a puddle: the light's glint on it)
 		vec3 H = normalize(L + VIEW);

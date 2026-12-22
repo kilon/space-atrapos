@@ -343,15 +343,20 @@ func _rep_bar(v: float) -> Control:
 	c.draw.connect(func():
 		var w := c.size.x
 		var h := c.size.y
-		c.draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, 0.45))
 		var mid := w / 2.0
-		var x := mid + w / 2.0 * clampf(v / 100.0, -1.0, 1.0)
-		c.draw_rect(Rect2(minf(mid, x), 2, absf(x - mid), h - 4), Color(0.4, 1.0, 0.5) if v >= 0.0 else Color(1.0, 0.4, 0.3))
+		var n := 28   # (cells out from the middle: green to the right, red to the left)
+		var cw := w / n
+		for i in n:
+			var from := (i + 0.5) * cw - mid
+			var lit := absf(from) < mid * clampf(absf(v) / 100.0, 0.0, 1.0) and signf(from) == signf(v)
+			var col := Color(0.4, 1.0, 0.5) if from > 0.0 else Color(1.0, 0.4, 0.3)
+			var q := PackedVector2Array([Vector2(i * cw + 3, 2), Vector2((i + 1) * cw + 1, 2), Vector2((i + 1) * cw - 2, h - 2), Vector2(i * cw, h - 2)])
+			c.draw_colored_polygon(q, col.darkened(0.12) if lit else Color(col.darkened(0.78), 0.8))
 		for t in Galaxy.REP_TIERS:
 			var tx: float = mid + w / 2.0 * float(t[1]) / 100.0
 			c.draw_line(Vector2(tx, 0), Vector2(tx, h), Color(1, 1, 1, 0.25), 1.0)
 		c.draw_line(Vector2(mid, -2), Vector2(mid, h + 2), Color(1, 1, 1, 0.7), 1.0)
-		c.draw_rect(Rect2(0, 0, w, h), Color(NeonTheme.CYAN, 0.5), false, 1.0))
+		c.draw_line(Vector2(0, h + 1), Vector2(w, h + 1), Color(NeonTheme.CYAN, 0.45), 1.0))
 	return c
 
 
@@ -454,8 +459,13 @@ func _page_upgrades() -> void:
 		var card := PanelContainer.new()
 		UI.light_panel(card)
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
+		var side := HBoxContainer.new()   # (its sign, its levels round it - stat_glyph.gd)
+		side.add_theme_constant_override("separation", 14)
+		card.add_child(side)
+		side.add_child(load("res://scripts/ui/stat_glyph.gd").make(str(st["key"]), lvl, Upgrades.top(st["id"])))
 		var v := VBoxContainer.new()
-		card.add_child(v)
+		v.size_flags_horizontal = SIZE_EXPAND_FILL
+		side.add_child(v)
 		var h := HBoxContainer.new()
 		var nm := UI.label(st["name"], 17, Color.WHITE)
 		nm.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -913,18 +923,19 @@ func _sub_tabs(names: Array, current_i: int, on_select: Callable, rows := 1) -> 
 func _card(icon_id: String, title: String, sub: String, desc: String, buttons: Array) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	row.custom_minimum_size = Vector2(246, 40)
+	row.custom_minimum_size = Vector2(262, 56)
 	row.size_flags_horizontal = SIZE_EXPAND_FILL   # (wider with room: the name shows whole)
 	row.tooltip_text = "%s\n%s" % [title, desc]
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	var icon := ItemSlot.make(icon_id, 0, 40.0)
+	var icon := ItemSlot.make(icon_id, 0, 56.0)
 	icon.tooltip_text = row.tooltip_text
 	row.add_child(icon)
 	var text := VBoxContainer.new()
 	text.add_theme_constant_override("separation", 0)
 	text.size_flags_horizontal = SIZE_EXPAND_FILL
 	text.custom_minimum_size.x = 120
-	var t := UI.label(title, 14)
+	text.alignment = BoxContainer.ALIGNMENT_CENTER
+	var t := UI.label(title, 15)
 	t.clip_text = true
 	t.tooltip_text = row.tooltip_text
 	t.mouse_filter = Control.MOUSE_FILTER_PASS

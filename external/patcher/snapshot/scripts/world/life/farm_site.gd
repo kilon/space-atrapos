@@ -14,6 +14,7 @@ extends Node3D
 
 const TF := preload("res://scripts/world/life/town_farms.gd")
 const FL := preload("res://scripts/world/looks/farmland_look.gd")
+const FP := preload("res://scripts/world/looks/farm_plants.gd")
 const FHL := preload("res://scripts/world/looks/farm_hover_look.gd")
 const FV := preload("res://scripts/world/life/farm_vehicle.gd")
 const FOLK := preload("res://scripts/world/life/farm_folk.gd")
@@ -36,7 +37,6 @@ const HAND_STOP := 9.0          # s stooped to the plants at each
 
 static var _vmeshes := {}       # "kind|emp" -> {hull, glow, deck} - or [job, out] while it's made
 static var _mat: ShaderMaterial
-static var _olive: ArrayMesh
 
 var cosmos: Node
 var planet: Node3D
@@ -131,6 +131,9 @@ func tick(dt: float, focus: Vector3) -> void:
 		_t = 0.25
 		_life(d)
 		_holes(d)
+		_beds(focus)
+		_trees(focus)
+		_grove_wind()
 	_animate(dt, focus)
 
 
@@ -218,7 +221,9 @@ static func _made(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, co
 	var path: String = TC.path_for("farmland", [sh._cont.seed, sh.radius, sh.kind, sh.sea, sh.look, s, towns, roads, cold, soil, emp])
 	var got = TC.read_var(path)
 	if got is Dictionary and (got as Dictionary).has("fields"):
+		FP.olives()   # (the groves' trees: made once, here on the worker)
 		return got
+	FP.olives()
 	var r := make(sh, s, towns, roads, cold, soil, emp)
 	TC.write_var(path, r)
 	return r
@@ -233,7 +238,6 @@ static func make(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, col
 	var fields: Array = []
 	for fd: Dictionary in P["fields"]:
 		var f: Dictionary = FL.field(fd, ctx)
-		f["buffer"] = _tree_buffer(f["trees"])
 		fields.append(f)
 	var bl: Array = []
 	for st: Dictionary in P["steads"]:
@@ -246,7 +250,7 @@ static func make(sh: PlanetShape, s: Dictionary, towns: Array, roads: Array, col
 		b["xf"] = fr["xf"]
 		b["kind"] = st["kind"]
 		bl.append(b)
-	return {"plan": P, "fields": fields, "buildings": bl, "olive": FL.olive_tree()}
+	return {"plan": P, "fields": fields, "buildings": bl}
 
 
 ## A building's frame on stead `st` (town-local: its door - its +x - towards the city, y the world's up at its
@@ -281,27 +285,11 @@ static func stead_frame(sh: PlanetShape, xf: Transform3D, st: Dictionary) -> Dic
 	return {"xf": Transform3D(Basis(x3, up, x3.cross(up)), o), "drop": top - lo}
 
 
-## A MultiMesh's buffer (3D transforms: 12 floats each) for `xfs`.
-static func _tree_buffer(xfs: Array) -> PackedFloat32Array:
-	var buf := PackedFloat32Array()
-	buf.resize(xfs.size() * 12)
-	for i in xfs.size():
-		var t: Transform3D = xfs[i]
-		var b := t.basis
-		var o := i * 12
-		buf[o] = b.x.x; buf[o + 1] = b.y.x; buf[o + 2] = b.z.x; buf[o + 3] = t.origin.x
-		buf[o + 4] = b.x.y; buf[o + 5] = b.y.y; buf[o + 6] = b.z.y; buf[o + 7] = t.origin.y
-		buf[o + 8] = b.x.z; buf[o + 9] = b.y.z; buf[o + 10] = b.z.z; buf[o + 11] = t.origin.z
-	return buf
-
-
 func _take(out: Dictionary) -> void:
 	if not out.has("plan"):
 		plan = {"fields": [], "steads": [], "vehicles": [], "folk": [], "goods": []}
 		return
 	plan = out["plan"]
-	if _olive == null:
-		_olive = FL.mesh_of(out["olive"])
 	for i in (out["fields"] as Array).size():
 		_queue.append(["field", i, out["fields"][i]])
 	for i in (out["buildings"] as Array).size():
@@ -336,54 +324,20 @@ func _put_one() -> void:
 				near.material_override = material()
 				near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				near.visibility_range_end = NEAR_VIS
-				add_child(near)
-			var buf: PackedFloat32Array = f.get("buffer", PackedFloat32Array())
-			if not buf.is_empty():
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = _olive
-				mm.instance_count = buf.size() / 12
-				mm.buffer = buf
-				var mmi := MultiMeshInstance3D.new()
-				mmi.name = "Trees%d" % int(q[1])
-				mmi.multimesh = mm
-				mmi.material_override = material()
-				mmi.set_instance_shader_parameter("farm_sway", 1)   # (the olive trees sway: farm_rig.gd's wind)
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mmi.visibility_range_end = TREE_VIS
-				add_child(mmi)
-			# What grows on it near you (farmland_look._plants: rows of grain, grass and flowers, vines' clumps), a
-			# block each; from further off the grain's canopy and the vines' leafy rows stand in (shown beyond them).
-			if not has_meta("pmesh"):
-				set_meta("pmesh", {})
-			var pm: Dictionary = get_meta("pmesh")
+				_shelve(near)
+			_grove(f.get("trees", []), int(q[1]))
+			# What grows on it near you (farmland_look._plants: rows of grain, vegetables, vines, wild flowers), a block
+			# each - put in as you come by the field, taken out behind you (_beds); from further off the grain's canopy
+			# and the vines' leafy rows stand in (shown beyond them).
+			if not has_meta("beds"):
+				set_meta("beds", [])
+			var fd: Dictionary = plan["fields"][int(q[1])]
+			var am := (float(fd["a0"]) + float(fd["a1"])) * 0.5
+			var rm := (float(fd["r0"]) + float(fd["r1"])) * 0.5
+			var rad := Vector2((float(fd["a1"]) - float(fd["a0"])) * float(fd["r1"]), float(fd["r1"]) - float(fd["r0"])).length() * 0.5
 			for pl: Dictionary in f.get("plants", []):
-				var key := str(pl["mesh"])
-				if not pm.has(key):
-					pm[key] = FL.mesh_of(pl["arrays"])
-				var vis := float(pl["vis"])
-				var blocks: Array = pl["blocks"]
-				for bi in blocks.size():
-					var bb: PackedFloat32Array = blocks[bi]
-					if bb.is_empty():
-						continue
-					var gm := MultiMesh.new()
-					gm.transform_format = MultiMesh.TRANSFORM_3D
-					gm.mesh = pm[key]
-					gm.instance_count = bb.size() / 12
-					gm.buffer = bb
-					var gi := MultiMeshInstance3D.new()
-					gi.name = "Plants%d_%s_%d" % [int(q[1]), key.replace(".", "_"), bi]
-					gi.multimesh = gm
-					gi.material_override = material()
-					if key.begins_with("wheat") or key.begins_with("barley"):
-						gi.set_instance_shader_parameter("farm_sway", 2)   # (the standing grain's wind)
-					elif key == "vine":
-						gi.set_instance_shader_parameter("farm_sway", 3)
-					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					gi.visibility_range_end = vis
-					add_child(gi)
-			for part: Array in [["Canopy", f.get("canopy", []), 36.0, FIELD_VIS], ["Hedges", f.get("hedges", []), 95.0, NEAR_VIS]]:
+				(get_meta("beds") as Array).append({"i": int(q[1]), "at": _ground.call(cos(am) * rm, sin(am) * rm), "r": rad, "pl": pl, "nodes": []})
+			for part: Array in [["Canopy", f.get("canopy", []), 58.0, FIELD_VIS], ["Hedges", f.get("hedges", []), 108.0, NEAR_VIS]]:
 				var arrs: Array = part[1]
 				for bi in arrs.size():
 					var cm := MeshInstance3D.new()
@@ -393,7 +347,7 @@ func _put_one() -> void:
 					cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					cm.visibility_range_begin = float(part[2])   # (near you: the plants themselves instead)
 					cm.visibility_range_end = float(part[3])
-					add_child(cm)
+					_shelve(cm)
 		"building":
 			var d: Dictionary = q[2]
 			var b: Node3D = FB.new()
@@ -406,6 +360,182 @@ func _put_one() -> void:
 			_b.append(b)
 		"bare":
 			_bare()
+
+
+## The plants of the fields near `focus` in, those left behind out (a couple of beds a look: no hitch).
+func _beds(focus: Vector3) -> void:
+	var at := to_local(focus)
+	var done := 0
+	for b: Dictionary in get_meta("beds", []):
+		var d := maxf((b["at"] as Vector3).distance_to(at) - float(b["r"]), 0.0)
+		var vis := float(b["pl"]["vis"])
+		var nodes: Array = b["nodes"]
+		if nodes.is_empty() and d < vis + 25.0 and done < 5:
+			b["nodes"] = _bed(int(b["i"]), b["pl"])
+			done += 1
+		elif not nodes.is_empty() and d > vis + 60.0:
+			for n in nodes:
+				if is_instance_valid(n):
+					n.queue_free()
+			b["nodes"] = []
+
+
+func _bed(fi: int, pl: Dictionary) -> Array:
+	if not has_meta("pmesh"):
+		set_meta("pmesh", {})
+	var pm: Dictionary = get_meta("pmesh")
+	var key := str(pl["mesh"])
+	if not pm.has(key):
+		pm[key] = FL.mesh_of(FP.plant(key))
+	var out: Array = []
+	var blocks: Array = pl["blocks"]
+	for bi in blocks.size():
+		var bb: PackedFloat32Array = blocks[bi]
+		if bb.is_empty():
+			continue
+		var gm := MultiMesh.new()
+		gm.transform_format = MultiMesh.TRANSFORM_3D
+		gm.mesh = pm[key]
+		gm.instance_count = bb.size() / 12
+		gm.buffer = bb
+		var gi := MultiMeshInstance3D.new()
+		gi.name = "Plants%d_%s_%d" % [fi, key.replace(".", "_"), bi]
+		gi.multimesh = gm
+		gi.material_override = sway_material(int(pl.get("sway", 0)))
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if key in ["vine", "bean", "stook", "stook~", "cabbage", "pumpkin"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gi.visibility_range_begin = float(pl["from"])
+		gi.visibility_range_end = float(pl["vis"])
+		_shelve(gi)
+		out.append(gi)
+	return out
+
+
+## The fields' material moved by the wind: 2 the grain's, 3 the vines' (farm.gdshader farm_sway - a material each: an
+## instance uniform on every block overran the renderer's buffer).
+static var _smats := {}
+static func sway_material(kind: int) -> ShaderMaterial:
+	if kind == 0:
+		return material()
+	if not _smats.has(kind):
+		var m := FL.material()
+		m.set_shader_parameter("farm_sway", kind)
+		_smats[kind] = m
+	return _smats[kind]
+
+
+## The groves' wind: the planet's plants' (CosmosWeatherFx), by the olive's saved wind clip (farm_rig.gd).
+func _grove_wind() -> void:
+	var lm = planet.get("_leaf_mat") if is_instance_valid(planet) else null
+	if _tmat == null or not (lm is ShaderMaterial):
+		return
+	var w = lm.get_shader_parameter("wind")
+	var mo: Array = (load("res://scripts/world/life/farm_rig.gd") as GDScript).call("motion", "olive")
+	_tmat.set_shader_parameter("wind", (float(w) if w != null else 0.35) * (float(mo[0]) if not mo.is_empty() else 1.0))
+
+
+const MMC := preload("res://scripts/world/models/mm_compat.gd")
+const GROVE := 28.0            # m: a grove's trees drawn in squares this wide, each level of detail seen only where it can be
+static var _tmat: ShaderMaterial
+static var _tmeshes := {}      # "tree|level" -> its mesh
+
+
+## A grove's olive trees (`xfs`), the wild ones' meshes (farm_plants.gd olives): by squares, each square's trees in every
+## level of detail (the shader picks each tree's - flora.gdshaderinc), a level hidden where none of them is in it.
+func _grove(xfs: Array, fi: int) -> void:
+	if xfs.is_empty():
+		return
+	if _tmat == null:
+		_tmat = FL.tree_material()
+	var kinds := FP.olives()
+	var sq := {}
+	for i in xfs.size():
+		var t: Transform3D = xfs[i]
+		var k := i * 7 % 13 % kinds.size()
+		var key := Vector3i(floori(t.origin.x / GROVE), k, floori(t.origin.z / GROVE))
+		if not sq.has(key):
+			sq[key] = []
+		(sq[key] as Array).append(t)
+	var n := 0
+	for key: Vector3i in sq:
+		var kd: Dictionary = kinds[key.y]
+		var list: Array = sq[key]
+		var h: float = kd["h"]
+		var mid := Vector3.ZERO
+		for t: Transform3D in list:
+			mid += t.origin / list.size()
+		var r := 0.0
+		var s0 := INF
+		var s1 := 0.0
+		for t: Transform3D in list:
+			var s := t.basis.x.length()
+			r = maxf(r, mid.distance_to(t.origin))
+			s0 = minf(s0, s * h)
+			s1 = maxf(s1, s * h)
+		var buf := PackedFloat32Array()
+		for t: Transform3D in list:
+			var b := t.basis
+			var o := t.origin - mid
+			buf.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z, b.x.length() * h, TREE_VIS, 0.0, 0.0])
+		for e: Array in kd["lods"]:
+			var mk := "%d|%d" % [key.y, int(e[1])]
+			if not _tmeshes.has(mk):
+				var m := ArrayMesh.new()
+				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, e[0], [], {}, FloraLods.FMT if e[0][Mesh.ARRAY_CUSTOM0] != null else 0)
+				_tmeshes[mk] = m
+			var bx := FloraLods.band_x(int(e[1]), int(e[2]))
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			MMC.prep(mm)
+			mm.mesh = _tmeshes[mk]
+			mm.instance_count = list.size()
+			mm.buffer = MMC.buffer(buf)
+			var mi := MultiMeshInstance3D.new()
+			mi.name = "Trees%d_%d_%d" % [fi, n, int(e[1])]
+			mi.multimesh = mm
+			mi.material_override = _tmat
+			mi.position = mid
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if int(e[1]) < FloraLods.FAR else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_begin = maxf(bx.x * s0 - r - 2.0, 0.0)
+			mi.visibility_range_end = minf(bx.y * s1 + r + 2.0, TREE_VIS)
+			_shelve(mi)
+		n += 1
+
+
+## The groves' squares, each level of detail in the scene only while it can be seen from `focus`: a world turns with its
+## day, and everything on it is placed again at each step - 1,900 squares of trees nobody saw cost 5 ms a step.
+func _trees(focus: Vector3) -> void:
+	var at := to_local(focus)
+	var left := 80   # (put in or taken out a look)
+	var gone := false
+	for e: Array in get_meta("trees", []):
+		if not is_instance_valid(e[0]) or (e[0] as Node).is_queued_for_deletion():   # (a bed left behind: _beds)
+			gone = true
+			continue
+		var mi: Node3D = e[0]
+		var d := (e[1] as Vector3).distance_to(at)
+		var inside := mi.get_parent() != null
+		var gap := 45.0 if inside else 20.0
+		if (d > float(e[2]) - gap and d < float(e[3]) + gap) == inside:
+			continue
+		if inside:
+			remove_child(mi)
+		else:
+			add_child(mi)
+		left -= 1
+		if left <= 0:
+			break
+	if gone:
+		set_meta("trees", (get_meta("trees") as Array).filter(func(e): return is_instance_valid(e[0]) and not (e[0] as Node).is_queued_for_deletion()))
+
+
+## A piece seen only between two distances (its visibility range): put in the scene, and taken out, by _trees.
+func _shelve(mi: GeometryInstance3D) -> void:
+	if not has_meta("trees"):
+		set_meta("trees", [])
+	var box: AABB = mi.multimesh.get_aabb() if mi is MultiMeshInstance3D else mi.get_aabb()
+	var end := mi.visibility_range_end if mi.visibility_range_end > 0.0 else INF
+	(get_meta("trees") as Array).append([mi, mi.position + box.get_center(), mi.visibility_range_begin, end])
 
 
 ## No plants or boulders on its fields and round its buildings (PlanetShape.set_bare - its owner this farmland): the
@@ -537,7 +667,12 @@ func _animate(dt: float, focus: Vector3) -> void:
 		var x: Node3D = _f[fi]
 		if not is_instance_valid(x):
 			continue
-		_place_folk(x, int(x.get_meta("plan_i", fi)))
+		var fd: float = x.global_position.distance_to(cp)
+		var fk := int(x.get_meta("skip", fi)) + 1
+		var fe := 1 if fd < 120.0 else (3 if fd < 350.0 else 8)   # (far: placed now and then, as the vehicles)
+		x.set_meta("skip", fk % fe)
+		if fe == 1 or fk % fe == 0:
+			_place_folk(x, int(x.get_meta("plan_i", fi)))
 		if x.visible:
 			openers.append(x.global_position)
 	for b in _b:
@@ -846,6 +981,11 @@ static func vmesh_now(kind: String, emp: String) -> Dictionary:
 
 
 func _exit_tree() -> void:
+	for e: Array in get_meta("trees", []):   # (the squares out of the scene: nobody else's to free)
+		if is_instance_valid(e[0]) and (e[0] as Node).get_parent() == null:
+			(e[0] as Node).free()
+	if has_meta("trees"):
+		remove_meta("trees")
 	_holes_off()
 	if _job >= 0:
 		Jobs.wait(_job)   # (its worker waited for: never left running on a freed node's data)

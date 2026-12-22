@@ -468,7 +468,16 @@ func test_climbing_cliffs() -> void:
 		var right := w.heading.cross(u).normalized()
 		g = w._rise(u, right)
 		if g.length() > CosmosWalker.STEEP * 1.3 and g.length() < 4.0:
-			break
+			var at := w.global_position   # (a long face, not one of the ledges between the cliffs: as steep further down it)
+			var steep := true
+			for m: float in [2.0, 4.0, 6.0, 8.0]:
+				var ld := pl.to_local(at - g.normalized() * m).normalized()
+				w.global_position = pl.to_global(ld * (pl.radius + w.floor_at(ld * pl.radius) + 0.02))
+				var down := w._rise(w.up(), w.heading.cross(w.up()).normalized())
+				steep = steep and down.length() > CosmosWalker.STEEP * 1.15 and down.normalized().dot(g.normalized()) > 0.7
+			w.global_position = at
+			if steep:
+				break
 		g = Vector3.ZERO
 	check(g != Vector3.ZERO, "the mountains have cliffs to climb")
 	if g == Vector3.ZERO:
@@ -912,7 +921,7 @@ func test_animals_mate_and_young_grow() -> void:
 		var n0 := float(eco.numbers(w.planet, kinds)[k["id"]])
 		var eggs0 := float(st["e"].get(k["id"], 0.0))
 		var met := false
-		for i in 900:
+		for i in 3600:   # (she looks round for one now and then only, the fuller her world the seldomer: two minutes)
 			f._process(1.0 / 30.0)
 			m._process(1.0 / 30.0)
 			met = met or f.has_meta("mate")

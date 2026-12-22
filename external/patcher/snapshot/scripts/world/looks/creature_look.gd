@@ -18,6 +18,9 @@ extends RefCounted
 const SHADER := preload("res://shaders/world/creature.gdshader")
 const EYE_GLOW := 2.5
 const SEEN := 220.0             # m: a part drawn within this
+const BLENDER := preload("res://scripts/world/looks/skin_blend.gd")
+const FLESH := ["torso", "neck", "skull", "muzzle", "limb", "leg", "tail", "ball"]   # (the shapes that are its body: grown into each other - _blend)
+const BLEND := 0.42             # (how far the blend reaches: a share of the thinner piece's thickness)
 const KEPT := 64                # species' meshes kept (the game's)
 
 ## What a piece is made of (creature.gdshader - COLOR g).
@@ -94,8 +97,8 @@ const PARTS := [
 			["neck_roll", 0.0, -30.0, 30.0, "The neck leaning to one side (degrees)."],
 			["neck_lift", 0.0, -0.3, 0.3, "The neck's root higher (over 0) or lower on the body (body heights)."],
 			["neck_segments", 1, 1, 5, "The neck in this many pieces, like a bird's or a serpent's."],
-			["neck_detail", 8, 3, 24, "Sides round the neck."],
-			["neck_rings", 2, 1, 8, "Rings along the neck's round."],
+			["neck_detail", 14, 3, 24, "Sides round the neck."],
+			["neck_rings", 5, 1, 8, "Rings along the neck's round."],
 		]],
 		["Features", [
 			["neck_folds", 0, 0, 6, "Folds of skin round the neck."],
@@ -165,7 +168,7 @@ const PARTS := [
 			["leg_stance", 0, ["the species' own", "upright", "splayed"], "The legs straight down, or out to the sides like an insect's."],
 			["leg_angle", 0.0, -40.0, 40.0, "The legs leaning out (over 0) or in, on top of their stance (degrees)."],
 			["leg_rake", 0.0, -40.0, 40.0, "The legs sloping forward (over 0) or back from the hip (degrees)."],
-			["leg_detail", 8, 3, 24, "Sides round each leg."],
+			["leg_detail", 12, 3, 24, "Sides round each leg."],
 		]],
 		["Joints and feet", [
 			["knees", 0.0, 0.0, 1.0, "Knobbly knees (their size)."],
@@ -188,7 +191,7 @@ const PARTS := [
 			["tail_back", 0.0, -0.2, 0.3, "The tail's root further back (over 0) or forward (body lengths)."],
 			["tail_segments", 1, 1, 6, "The tail in this many pieces, each turned by the droop."],
 			["tail_droop", 0.0, -40.0, 40.0, "How much each piece of the tail droops (degrees)."],
-			["tail_detail", 8, 3, 24, "Sides round the tail."],
+			["tail_detail", 12, 3, 24, "Sides round the tail."],
 		]],
 		["Tip and root", [
 			["tail_tuft", 0.0, 0.0, 1.0, "A tuft at the tail's tip (its size)."],
@@ -384,7 +387,20 @@ static func material(k: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("slither", b.x * 0.16 if plan == "serpent" and not k.get("dragon", 0) else 0.0)
 	if k.get("dragon", 0):
 		_dragon_material(m, k, base)
+	if str(k.get("form", "")) == "hooded_snake":
+		cobra_material(m, k)
 	return m
+
+
+## A hooded snake's strike (creature.gdshader's `cobra`; CosmosCreature drives it): where its neck stands, how far it
+## throws itself, its jaw's hinge.
+static func cobra_material(m: ShaderMaterial, k: Dictionary) -> void:
+	var b: Vector3 = k["body"]
+	var hs := float(k["head"])
+	var base := b.y * 0.45 + b.y * 0.35
+	m.set_shader_parameter("cobra", Vector4(0.0, 0.0, 0.25, 0.0))
+	m.set_shader_parameter("cobra_c", Vector4(base - 0.22, 0.62, 0.42, 0.0))
+	m.set_shader_parameter("cobra_jaw", Vector4(0.0, base + b.y * (0.25 + float(k.get("head_y", 0.0))) - hs * 0.09, -b.z * 0.5 + hs * 0.12, hs))
 
 
 ## A drakaina's skin and motion (creature.gdshader's `dragon`): its scales laid round its body (bigger on its back,
@@ -452,7 +468,7 @@ static func dress(body: Node3D, k: Dictionary, mat: Material, game := false) -> 
 	_body_extras(body, k, kit, b)
 	# Legs: pairs along the body (each its own part) - a thigh on its hip pivot, a shin on its knee's.
 	var pairs: int = int(k["legs"]) / 2
-	var sides := int(lk.call("leg_detail", 8))
+	var sides := int(lk.call("leg_detail", 12))
 	var foot := str(k.get("foot", PLAN_FOOT.get(plan, "paw")))
 	var lw: float = k["leg_w"]
 	var sp := float(lk.call("leg_spacing", 1.0))
@@ -739,17 +755,53 @@ static func ec_model(bins: Array, rests: Array, name: String) -> Dictionary:
 ## standing).
 static func _join(pieces: Array, rests: Array, by_part: bool) -> Array:
 	var bins := {}
+	var flesh: Array = []
 	var order: Array = []
 	for p: Piece in pieces:
 		var id := (str(p.g) + "|" + p.part) if by_part else str(p.g)
 		if not bins.has(id):
 			bins[id] = [p.g, p.part if by_part else "", CreatureMesh.Bin.new()]
 			order.append(id)
-		((bins[id] as Array)[2] as CreatureMesh.Bin).add(CreatureMesh.shape(p.key), Transform3D(Basis.from_euler(p.rotation) * Basis.from_scale(p.scale), p.position), rests[p.g], p.kind, p.mask, p.tone)
+		var bin: CreatureMesh.Bin = bins[id][2]
+		var base := bin.v.size()
+		bin.add(CreatureMesh.shape(p.key), Transform3D(Basis.from_euler(p.rotation) * Basis.from_scale(p.scale), p.position), rests[p.g], p.kind, p.mask, p.tone)
+		if p.kind == COAT and p.key.get_slice(":", 0) in FLESH:
+			flesh.append([bin, base, bin.v.size(), rests[p.g], 0.45 if p.part.begins_with("head") else 1.0])   # (its head's forms kept: a finer blend)
+	_blend(flesh)
 	var out: Array = []
 	for id: String in order:
 		out.append(bins[id])
 	return out
+
+
+## The pieces of one body (`flesh`: [its Bin, its first vertex, past its last, its pivot's place, its
+## share of the blend]...) grown into each
+## other: no crease where a leg leaves the body or the head its neck (skin_blend.gd).
+static func _blend(flesh: Array) -> void:
+	var parts: Array = []
+	for f: Array in flesh:
+		var bin: CreatureMesh.Bin = f[0]
+		var xf: Transform3D = f[3]
+		var v := bin.v.slice(f[1], f[2])
+		var n := bin.n.slice(f[1], f[2])
+		var box := AABB(xf * v[0], Vector3.ZERO) if not v.is_empty() else AABB()
+		for i in v.size():
+			v[i] = xf * v[i]
+			n[i] = (xf.basis * n[i]).normalized()
+			box = box.expand(v[i])
+		var s := [box.size.x, box.size.y, box.size.z]
+		s.sort()
+		parts.append({"v": v, "n": n, "k": float(s[1]) * BLEND * float(f[4])})
+	BLENDER.run(parts)
+	for j in flesh.size():
+		var bin: CreatureMesh.Bin = flesh[j][0]
+		var back := (flesh[j][3] as Transform3D).affine_inverse()
+		var at: int = flesh[j][1]
+		var v: PackedVector3Array = parts[j]["v"]
+		var n: PackedVector3Array = parts[j]["n"]
+		for i in v.size():
+			bin.v[at + i] = back * v[i]
+			bin.n[at + i] = (back.basis * n[i]).normalized()
 
 
 ## (The main thread: the renderer's) The joined pieces as meshes: [[pivot index, part id, mesh, casts a shadow]...].
@@ -903,7 +955,7 @@ static func _neck(body: Node3D, k: Dictionary, kit: Kit, hpos: Vector3, b: Vecto
 	var thick: float = v.call("neck_thickness", 1.0) * float(k.get("neck_fat", 1.0))
 	var size := Vector3(hs * 0.62 * thick, (p1 - p0).length() * 0.5, hs * 0.62 * thick * v.call("neck_flat", 1.0))
 	var rot := _aim(axis, Vector3(0, 1, 1))
-	var n := _part(kit, "neck:%d:%d:%d" % [int(_lk(k, "neck_detail", 8)), int(_lk(k, "neck_rings", 2)), int(_lk(k, "neck_segments", 1))], body, at, size, "neck")
+	var n := _part(kit, "neck:%d:%d:%d" % [int(_lk(k, "neck_detail", 14)), int(_lk(k, "neck_rings", 5)), int(_lk(k, "neck_segments", 1))], body, at, size, "neck")
 	n.rotation = rot
 	joints.append(["body", "neck", at - axis * size.y, axis, Vector3.FORWARD])
 	var ball := "ball:14"
@@ -1127,7 +1179,7 @@ static func _head_extras(head: Node3D, k: Dictionary, kit: Kit, hs: float) -> vo
 ## "tail_kind" - or pieces drooping in turn) and its extras; its direction out.
 static func _tail(tail: Node3D, k: Dictionary, kit: Kit, b: Vector3, level := false) -> Vector3:
 	var v := func(key: String, def: float) -> float: return float(_lk(k, key, def))
-	var sides := int(_lk(k, "tail_detail", 8))
+	var sides := int(_lk(k, "tail_detail", 12))
 	var tl := float(k["tail"])
 	var tk := str(k.get("tail_kind", PLAN_TAIL.get(plan_of(k), "taper")))
 	var size := Vector3(b.x * 0.35 * v.call("tail_thickness", 1.0), tl, b.x * 0.35 * v.call("tail_thickness", 1.0) * v.call("tail_flat", 1.0))

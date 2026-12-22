@@ -200,15 +200,11 @@ static func regions(stub: Node) -> Dictionary:
 	return out
 
 
-## A VEL / ALT gauge's box (CosmosHud._gauge_geo): its bar's arcs, the value box and the label.
+## A VEL / ALT gauge's box (CosmosHud._gauge_geo): its arc, the number beside it, its label and the world's name.
 static func _gauge_rect(c: Vector2, R: float, side: float) -> Rect2:
 	var g: Array = CosmosHud._gauge_geo(c, R, side)
-	var pts: PackedVector2Array = g[2]
-	var r := Rect2(pts[0], Vector2.ZERO)
-	for p in pts:
-		r = r.expand(p)
+	var at: Vector2 = g[2]
+	var r := Rect2(at - Vector2(0, 18), Vector2.ZERO).expand(at + Vector2(side * 110.0, 40.0))
 	for a: float in [g[0], g[1]]:
-		for k: float in [1.045, 1.215]:
-			r = r.expand(c + Vector2.from_angle(a) * R * k)
-	r = r.expand(g[4] + Vector2(0, 20))
+		r = r.expand(c + Vector2.from_angle(a) * R)
 	return r

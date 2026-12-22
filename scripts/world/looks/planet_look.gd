@@ -13,6 +13,7 @@ const TERRAIN := preload("res://shaders/world/terrain.gdshader")
 const WATER := preload("res://shaders/world/water.gdshader")
 const ATMO := preload("res://shaders/world/atmosphere.gdshader")
 const CLOUDS := preload("res://shaders/world/clouds.gdshader")
+const CLOUDS_VOLUME := preload("res://shaders/world/clouds_volume.gdshader")   # (the middle layer: heaped clouds with depth - 2026-12-22)
 const GAS := preload("res://shaders/world/gas_giant.gdshader")
 const RING := preload("res://shaders/world/ring.gdshader")
 ## How Greek its ground is close up, by its type (terra rossa, limestone, dry grass).
@@ -171,6 +172,8 @@ static func build(_seed: int, params: Dictionary) -> Dictionary:
 			var h := cloud_height(i, shape.top(), ar - r)
 			if hk != 1.0 or gap != 0.0:
 				h = minf(h * hk + gap * i, span * 0.98)
+			if i == 1:
+				m.set_shader_parameter("r_ground", r / (r + h))
 			clouds.append([m, r + h])
 	out["clouds"] = clouds
 	var tr := ar
@@ -305,10 +308,19 @@ static func gas_material(L: Dictionary, noise: Texture3D) -> ShaderMaterial:
 	return m
 
 
+## The ground's materials (tools/make_ground_textures.py): every ground's - the terrain shader's own default, so one
+## load serves all worlds, the carved ground and what's warmed up at the title.
+static func ground_layers() -> void:
+	load("res://scripts/world/looks/surface_tex.gd").ensure()
+	if TERRAIN.get_default_texture_parameter("ground_tex") == null:
+		TERRAIN.set_default_texture_parameter("ground_tex", load("res://assets/textures/ground/ground_layers.png"))
+
+
 ## The ground's material (a world of `type`; `shape` its relief and sea).
 static func terrain_material(L: Dictionary, type: String, shape: PlanetShape, noise: Texture3D) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN
+	ground_layers()
 	for k in ["land_low", "land_mid", "land_high", "land_peak", "biome", "biome_color", "ice_cover", "ice_color",
 			"lava", "lava_color", "lava_hot", "water_shallow", "water_deep"]:
 		if L.has(k):
@@ -341,8 +353,10 @@ static func sea_material(L: Dictionary, kind: int, radius: float, noise: Texture
 static func cloud_material(L: Dictionary, i: int, noise: Texture3D) -> ShaderMaterial:
 	var ly: Array = CLOUD_LAYERS[i]
 	var m := ShaderMaterial.new()
-	m.shader = CLOUDS
+	m.shader = CLOUDS_VOLUME if i == 1 else CLOUDS
 	m.render_priority = 1 + i
+	if i == 1:
+		m.set_shader_parameter("air", L.get("atmosphere", Color(0.45, 0.7, 1.0)))
 	m.set_shader_parameter("cover", float(L.get("clouds", 0.4)) * float(ly[8]))
 	m.set_shader_parameter("scale", float(L.get("cloud_scale", 2.2)) * float(ly[3]))
 	m.set_shader_parameter("tint", L.get("cloud_color", Color.WHITE))

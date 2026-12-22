@@ -113,21 +113,40 @@ float ecd_device(vec2 p, int em) {
 		skull *= 1.0 - step(abs(fract(p.x * 7.0) - 0.5), 0.1) * step(p.y, -0.22) * step(-0.36, p.y);
 		ink = max(bones * (1.0 - step(dot(c * 0.9, c * 0.9), 1.0)), skull);
 	} else if (em == 8) {
-		// (a skull in a double ring with eight spikes - the raiders' banner)
+		// (a horned skull before two crossed blades, in a broken ring of eight spikes - the raiders' banner)
 		float r = length(p);
 		float a = atan(p.y, p.x);
-		float ring = max(ecd_ring(p, 0.78, 0.04), ecd_ring(p, 0.69, 0.022));
-		float spike = step(0.78, r) * step(r, 0.78 + 0.22 * pow(abs(cos(a * 4.0)), 18.0));
-		spike = max(spike, step(0.78, r) * step(r, 1.0 + 0.0) * step(abs(p.x), 0.04) * step(p.y, 0.0));
-		vec2 s = p * 1.12;
-		vec2 q = vec2(abs(s.x), s.y);
-		vec2 c = (s - vec2(0.0, 0.14)) / vec2(0.36, 0.33);
+		float ring = ecd_ring(p, 0.8, 0.05) * step(0.13, abs(fract(a / 1.5707963) - 0.5));
+		float spike = step(0.8, r) * step(r, 0.8 + 0.2 * pow(abs(cos(a * 4.0)), 14.0));
+		vec2 q = vec2(abs(p.x), p.y);
+		// the blades: from low outside to high outside, crossing behind the skull
+		vec2 bd = normalize(vec2(1.0, 1.05));
+		float al = dot(q - vec2(0.0, -0.02), bd);
+		float ac = abs(dot(q - vec2(0.0, -0.02), vec2(-bd.y, bd.x)));
+		float blade = step(ac, 0.062 * smoothstep(0.98, 0.7, al)) * step(0.0, al) * step(al, 0.98);
+		vec2 bl = normalize(vec2(1.0, -1.05));
+		float al2 = dot(q - vec2(0.0, -0.02), bl);
+		float ac2 = abs(dot(q - vec2(0.0, -0.02), vec2(-bl.y, bl.x)));
+		blade = max(blade, step(ac2, 0.04) * step(0.0, al2) * step(al2, 0.78));
+		blade = max(blade, step(abs(al2 - 0.56), 0.03) * step(ac2, 0.13));   // (their guards)
+		// the skull: a broad cranium, cheekbones, a narrow jaw of teeth
+		vec2 c = (p - vec2(0.0, 0.16)) / vec2(0.46, 0.42);
 		float skull = step(dot(c, c), 1.0);
-		skull = max(skull, step(abs(s.x), 0.2) * step(-0.36, s.y) * step(s.y, 0.0));
-		skull *= 1.0 - step(length((q - vec2(0.15, 0.12)) / vec2(0.1, 0.11)), 1.0);
-		skull *= 1.0 - ecd_seg(s, vec2(0.0, -0.02), vec2(0.0, -0.1), 0.035);
-		skull *= 1.0 - step(abs(fract(s.x * 7.0) - 0.5), 0.1) * step(s.y, -0.22) * step(-0.36, s.y);
-		ink = max(max(ring, spike), skull);
+		skull = max(skull, step(q.x, 0.4 - 0.16 * smoothstep(-0.02, -0.24, p.y)) * step(-0.24, p.y) * step(p.y, 0.1));
+		float jaw = step(q.x, 0.235 - 0.05 * smoothstep(-0.3, -0.54, p.y)) * step(-0.54, p.y) * step(p.y, -0.2);
+		float halo = step(length((p - vec2(0.0, 0.1)) / vec2(0.54, 0.56)), 1.0);
+		halo = max(halo, step(q.x, 0.3) * step(-0.62, p.y) * step(p.y, 0.0));
+		skull = max(skull, jaw);
+		vec2 e = q - vec2(0.2, 0.06);
+		e = vec2(e.x * 0.95 + e.y * 0.3, e.y * 0.95 - e.x * 0.3);
+		skull *= 1.0 - step(length(e / vec2(0.135, 0.105)), 1.0);
+		skull *= 1.0 - step(q.x * 0.9 + max(p.y + 0.1, 0.0) * 0.55, 0.062) * step(-0.17, p.y) * step(p.y, -0.02);
+		skull *= 1.0 - step(abs(p.y + 0.36), 0.013) * step(q.x, 0.2);
+		skull *= 1.0 - step(abs(fract(p.x * 9.5) - 0.5), 0.09) * step(p.y, -0.27) * step(-0.49, p.y);
+		skull *= 1.0 - ecd_seg(p, vec2(0.12, 0.56), vec2(0.2, 0.33), 0.012);   // (a crack)
+		skull *= 1.0 - ecd_seg(p, vec2(0.2, 0.33), vec2(0.13, 0.25), 0.01);
+		ink = max(max(ring, spike) , blade * (1.0 - halo));
+		ink = max(ink, skull);
 	} else {
 		// (a plain star of eight points)
 		float r = length(p);

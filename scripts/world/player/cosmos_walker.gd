@@ -318,6 +318,7 @@ func _splash(at: Vector3, u: Vector3, k: float) -> void:
 	if _headless() or cosmos == null:
 		return
 	Fx.spawn("water_spray", cosmos.world, at + facing * 0.35, k, Fx.basis_up(u))
+	load("res://scripts/world/space/water_touch.gd").at(planet, at, 1.2 + k * 1.4, 0.5)
 
 
 ## The ground's rise a metre under you (uphill; its length the gradient), from

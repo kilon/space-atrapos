@@ -497,7 +497,7 @@ const LIFE_NEAR := 70.0         # animals appear this far away and further...
 const LIFE_FAR := 170.0
 const LIFE_GONE := 300.0        # ...and are gone beyond this
 const CAMP_NEAR := 450.0        # a pirate camp's guards turn out within this
-const LIFE_CAP := {"ocean": 10, "ice": 6, "volcanic": 6, "moon": 3}
+const LIFE_CAP := {"ocean": 20, "ice": 13, "volcanic": 13, "rocky": 9, "moon": 5}   # (2026-12-22: about doubled - worlds felt empty)
 ## Traffic (stage 4): the other ships about you - traders, patrols, pirates.
 var npc_ships: Array = []       # CosmosNpcShip
 var bounty := 0
@@ -542,6 +542,7 @@ var _ride_i := 0
 var _orbit_t := -1.0
 var _sun_t := 0.0
 const RIDE_LOOKS := 24           # movers looked at again a step
+const ORBIT_FOOT_HZ := 10.0      # (...on foot on one)
 const ORBIT_HZ := 30.0           # (steps a second: everything near a body moves with it in the same step - a world's 1.5 m a step unseen)
 const SPIN_FREE := 0.35          # (past a world's air, out to this much of its height again: its turn carries less and less)
 const SPIN_VECS := ["velocity", "facing", "heading", "_aim_flat", "_wall", "_steep", "_aim"]   # (world directions a rider keeps: turned with it)

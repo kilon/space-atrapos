@@ -725,6 +725,8 @@ func _gait(delta: float, v: float) -> void:
 	if kind.get("dragon", 0):
 		_slither(delta, v)
 		return
+	if str(kind.get("form", "")) == "hooded_snake":
+		_cobra(delta, v)
 	var size := maxf(float(kind["size"]) * float(kind["scale"]), 0.05)
 	var b: Vector3 = kind["body"]
 	_swing = lerpf(_swing, clampf(v / maxf(float(kind["walk"]), 0.5), 0.0, 1.6) * 0.45, minf(1.0, delta * 8.0))
@@ -757,6 +759,9 @@ func _gait(delta: float, v: float) -> void:
 			_body.rotation.x = -pitch
 	for t in _tentacles:
 		(t[0] as Node3D).rotation = Vector3(sin(_phase * 0.8 + float(t[1])) * 0.3, 0, cos(_phase * 0.7 + float(t[1])) * 0.3)
+	if has_meta("cb_head"):   # (a hooded snake: its shader's - _cobra)
+		CLIPS.apply(self, delta, v)
+		return
 	_head.rotation.x = sin(_phase * 0.5) * 0.08 + (0.25 if state == "idle" and not kind.has("upright") else 0.0) + float(kind.get("upright", 0.0)) * (1.0 - _fold) * 0.8
 	_head.position.z = lerpf(_head.position.z, float(kind["body"].z) * (float(kind.get("head_z", 0.0)) - 0.5) - float(kind["neck"]) * 0.3, delta * 4.0)
 	CLIPS.apply(self, delta, v)   # (a species with clips saved in the Animation editor: its pivots turned to them)
@@ -807,6 +812,44 @@ func _slither(delta: float, v: float) -> void:
 	if not has_meta("sl_head"):
 		set_meta("sl_head", _head.position)
 	_head.position = get_meta("sl_head")   # (its head rides its body in the shader: its pivot kept still)
+
+
+## A hooded snake's temper, drawn by its shader (creature.gdshader's `cobra`; its state in metas): squaring up to you it
+## draws itself tall and back, its hood spread, swaying, its jaw parted; a bite is a strike of its own - its front thrown
+## out along the ground, the jaw wide over its fangs, held a breath, then drawn back into its coils and cocked again just
+## before the next (Morpheas's preview, upset and still: one every few seconds).
+func _cobra(delta: float, v: float) -> void:
+	var t: float = float(get_meta("cb_t", 0.0)) + delta
+	set_meta("cb_t", t)
+	if t <= delta:   # (alive since before it could: its shader told where its neck stands)
+		CreatureLook.cobra_material(_mat, kind)
+	var threat := (state == "hunt" or (planet == null and state == "flee")) and v < 0.6
+	var near := state == "hunt" or (planet == null and state == "flee")
+	var cd := float(get_meta("cb_cd", 0.0))
+	var st := float(get_meta("cb_strike", -1.0))
+	if _bite_cd > cd + 0.5 or (planet == null and threat and st < 0.0 and fmod(t, 2.4) < delta):
+		st = 0.0
+	set_meta("cb_cd", _bite_cd)
+	var sk := 0.0
+	var jaw := 0.12 + 0.06 * sin(t * 6.0) if threat else 0.0
+	var cock := 0.0
+	if st >= 0.0:
+		st += delta
+		sk = 1.0 - pow(1.0 - clampf(st / 0.11, 0.0, 1.0), 3.0) if st < 0.22 else 1.0 - smoothstep(0.22, 0.72, st)
+		jaw = maxf(jaw, smoothstep(0.0, 0.07, st) * (1.0 - smoothstep(0.13, 0.2, st)))   # (wide on the way out, shut on what it meets)
+		if st > 0.75:
+			st = -1.0
+	elif threat:
+		cock = smoothstep(0.45, 0.1, _bite_cd)   # (wound up for the next)
+	set_meta("cb_strike", st)
+	var rear := lerpf(float(get_meta("cb_rear", 0.0)), (0.62 + 0.38 * cock) if threat else (0.25 if near else 0.0), 1.0 - exp(-delta * 7.0))
+	set_meta("cb_rear", rear)
+	var hood := lerpf(float(get_meta("cb_hood", 0.25)), 1.0 if near else (0.45 if state == "idle" else 0.2), 1.0 - exp(-delta * 5.0))
+	set_meta("cb_hood", hood)
+	_mat.set_shader_parameter("cobra", Vector4(rear + 0.06 * sin(t * 1.7) * rear, sk, hood * (1.0 - 0.6 * sk), jaw))
+	if not has_meta("cb_head"):
+		set_meta("cb_head", _head.position)
+	_head.position = get_meta("cb_head")   # (its head rides its neck in the shader: its pivot kept still)
 
 
 ## Whether this serpent was built with another look than its species' now (CosmosFauna's "dragon": its look's

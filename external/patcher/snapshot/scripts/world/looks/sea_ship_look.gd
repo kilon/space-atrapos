@@ -31,8 +31,8 @@ const KINDS := {
 	"barge": {"len": 10.5, "beam": 2.6, "draft": 0.45, "deck": 0.3, "rail": 0.28, "rise_bow": 0.3, "rise_stern": 0.25, "full": 0.42,
 		"mast_z": 0.0, "mast_h": 0.0, "sail_w": 0.0, "sail_h": 0.0, "gang_z": 0.0, "oars": 4},
 }
-const SECTIONS := 10             # along the hull - few: the cage's edges are curves through them (2026-12-11, was 28)
-const ROUND := 3                 # round the bilge (a side), keel to the waterline - few: the cage's edges curve (2026-12-11, was 9)
+const SECTIONS := 14             # along the hull - few: the cage's edges are curves through them (2026-12-11, was 28)
+const ROUND := 4                 # round the bilge (a side), keel to the waterline - few: the cage's edges curve (2026-12-11, was 9)
 const UPPER_T := [0.68, 1.0]     # up the topsides, the waterline to the sheer: each ring's share of the way (the last row the wale)
 const RAIL_W := 0.14             # m: the bulwark's thickness
 
@@ -314,11 +314,14 @@ static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, em
 	var s := L / 26.0
 	# The stem: up from the forefoot and curving forward; a merchantman's ends in a scroll, a galley's
 	# stands over its ram, a boat's is a plain post.
-	var stem: Array = []
-	for k in 5:   # (few points: the cage's edges curve between them - 2026-12-11, was 9)
-		var t := float(k) / 4.0
-		var a := t * (1.9 if kind == "merchant" else 1.3)
-		stem.append(Vector3(0, -float(K["draft"]) * 0.8 * (1.0 - t) + (tb + 1.2 * s) * sin(a * 0.85) * (1.0 if t > 0.0 else 0.0), zb - 0.3 * s - sin(a) * 1.1 * s + (0.6 * s * t * t if kind == "merchant" else 0.0)))
+	# (since 2026-12-22 one with the hull: up its end from the keel to the sheer, sunk into the planking, then out of it)
+	var stem: Array = [Vector3(0, -draft_at(K, 0.05) * 0.92, zb + L * 0.05), Vector3(0, -draft_at(K, 0.0) * 0.45, zb + 0.1 * s), Vector3(0, tb * 0.45, zb - 0.02), Vector3(0, tb, zb - 0.06 * s)]
+	if kind == "merchant":
+		stem.append_array([Vector3(0, tb + 0.8 * s, zb - 0.4 * s), Vector3(0, tb + 1.7 * s, zb - 0.95 * s), Vector3(0, tb + 2.3 * s, zb - 0.9 * s)])
+	elif kind == "ferry":
+		stem.append_array([Vector3(0, tb + 0.7 * s, zb - 0.3 * s), Vector3(0, tb + 1.5 * s, zb - 0.95 * s)])
+	else:
+		stem.append(Vector3(0, tb + 0.35 * s, zb - 0.12 * s))
 	_curve(m, stem, 0.24 * s, 0.13 * s, EmpireKit.WOOD)
 	if kind == "merchant":
 		var c: Vector3 = stem[stem.size() - 1]
@@ -346,12 +349,13 @@ static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, em
 			m.box(Vector3(0.9 * s, 0.07, 2.2 * s), Transform3D(Basis.IDENTITY, Vector3(0, -0.2 + fy, zb - 1.4 * s)), EmpireKit.GOLD)
 	# The sternpost: up and over the deck - a merchantman's a goose's neck turned forward, a galley's
 	# the fan of the stern ornament (its blades), a boat's a short post.
-	var post: Array = []
-	var reach := 3.2 * s if kind == "merchant" else (2.6 * s if kind == "ferry" else 0.7 * s)
-	for k in 6:   # (was 11)
-		var t := float(k) / 5.0
-		var a := t * (2.6 if kind == "merchant" else 1.6)
-		post.append(Vector3(0, -float(K["draft"]) * 0.6 * (1.0 - t) + (ts + reach) * sin(a * 0.6) * minf(1.0, t * 3.0), zs + 0.2 * s + sin(a) * 0.9 * s - (t * t * 0.9 * s if kind == "merchant" else 0.0)))
+	var post: Array = [Vector3(0, -draft_at(K, 0.95) * 0.92, zs - L * 0.05), Vector3(0, -draft_at(K, 1.0) * 0.45, zs - 0.1 * s), Vector3(0, ts * 0.45, zs + 0.02), Vector3(0, ts, zs + 0.06 * s)]
+	if kind == "merchant":
+		post.append_array([Vector3(0, ts + 1.1 * s, zs + 0.5 * s), Vector3(0, ts + 2.3 * s, zs + 0.62 * s), Vector3(0, ts + 3.2 * s, zs + 0.15 * s), Vector3(0, ts + 3.45 * s, zs - 0.55 * s)])
+	elif kind == "ferry":
+		post.append_array([Vector3(0, ts + 0.9 * s, zs + 0.45 * s), Vector3(0, ts + 1.9 * s, zs + 0.4 * s), Vector3(0, ts + 2.6 * s, zs - 0.2 * s)])
+	else:
+		post.append(Vector3(0, ts + 0.3 * s, zs + 0.1 * s))
 	_curve(m, post, 0.26 * s, 0.12 * s, EmpireKit.WOOD)
 	var head: Vector3 = post[post.size() - 1]
 	if kind == "merchant":
@@ -361,6 +365,7 @@ static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, em
 		for f in 5:   # (the fan: its blades spread from the post's head)
 			var a := -0.55 + f * 0.275
 			m.cyl(base, base + Vector3(0, cos(a), sin(a) + 0.15) * 2.0 * s, 0.09 * s, 0.05 * s, EmpireKit.GOLD, 6)
+	_planking(m, K, kind)
 	# The eye at the bow: the empire's roundel each side, on the planking.
 	var ez := zb + L * 0.075
 	var ey := float(K["deck"]) * 0.62
@@ -383,6 +388,51 @@ static func _stem_and_stern(m: EmpireKit.Mesher, K: Dictionary, kind: String, em
 	var kd := float(K["draft"]) - 0.02
 	m.box(Vector3(0.12, 0.06, L * 0.5), Transform3D(Basis.IDENTITY, Vector3(0, -kd, 0)), EmpireKit.LAMP)
 	m.tone = 0.0
+
+
+## What dresses the hull: its strakes (the planks' lands, proud of the skin), a heavier wale over the waterline, the frames'
+## heads inside the bulwark, thwarts across a small boat, oar ports with their leather sleeves down a galley's side.
+static func _planking(m: EmpireKit.Mesher, K: Dictionary, kind: String) -> void:
+	var L := float(K["len"])
+	var s := L / 26.0
+	var N := SECTIONS
+	for side: float in [-1.0, 1.0]:
+		for row: Array in [[0.10, 0.10, EmpireKit.WOOD], [0.36, 0.05, EmpireKit.MAIN], [0.52, 0.05, EmpireKit.MAIN], [0.66, 0.09, EmpireKit.WOOD]]:
+			var pts: Array = []
+			for i in range(0, N + 1):
+				var u := float(i) / N
+				var y := sheer(K, u) * float(row[0])
+				var w := maxf(half(K, u), 0.04) * (1.0 + 0.07 * (0.68 * float(row[0]) / 0.68 if float(row[0]) < 0.68 else float(row[0])))
+				pts.append(Vector3((w + 0.01) * side, y, z_of(K, u)))
+			for k in pts.size() - 1:
+				var a: Vector3 = pts[k]
+				var b: Vector3 = pts[k + 1]
+				var h := float(row[1]) * maxf(s, 0.5)
+				var t := h * 0.6
+				var o := Vector3(side, 0, 0) * t
+				var u3 := Vector3(0, h, 0)
+				m.quad(a + o - u3, b + o - u3, b + o + u3, a + o + u3, int(row[2]), (a + b) * 0.5 - o * 40.0)
+				m.quad(a + o + u3, b + o + u3, b - o + u3, a - o + u3, int(row[2]), (a + b) * 0.5 - Vector3.UP * 5.0)
+				m.quad(a + o - u3, b + o - u3, b - o - u3, a - o - u3, int(row[2]), (a + b) * 0.5 + Vector3.UP * 5.0)
+		# (the frames' heads: up the bulwark's inside, over its rail as belaying posts)
+		var nf := 9 if kind != "fisher" else 5
+		for k in nf:
+			var u := lerpf(0.2, 0.8, float(k) / (nf - 1))
+			var z := z_of(K, u)
+			var w := half(K, u) * 1.04 - RAIL_W - 0.05
+			var dy := float(K["deck"])
+			var top := sheer(K, u) + 0.12
+			if absf(z - float(K["gang_z"])) < 1.2:
+				top = sheer(K, u) - 0.05   # (low by the gangway: stepped over)
+			m.boxat(Vector3(0.1, top - dy, 0.16) * Vector3(maxf(s, 0.6), 1.0, maxf(s, 0.6)), Vector3(w * side, (dy + top) * 0.5, z), EmpireKit.WOOD)
+		if int(K["oars"]) > 0:
+			for k in int(K["oars"]):
+				var tl := thole_line(K, side)
+				var p: Vector3 = (tl[0] as Vector3).lerp(tl[1], (float(k) + 0.5) / int(K["oars"]))
+				m.disc(Vector3((half(K, (p.z + L * 0.5) / L) * 1.05 + 0.03) * side, float(K["deck"]) + 0.12, p.z), Vector3(side, 0, 0), Vector3.UP, 0.17 * maxf(s, 0.7), EmpireKit.LEATHER, 10)
+	if kind == "fisher":
+		for z: float in [-1.9, 1.7]:
+			m.boxat(Vector3(half(K, (z + L * 0.5) / L) * 2.0 - 0.2, 0.07, 0.34), Vector3(0, float(K["deck"]) + 0.36, z), EmpireKit.WOOD)
 
 
 # --- The rig -------------------------------------------------------------------------------

@@ -186,6 +186,8 @@ static func make(site: Dictionary, v := {}, split := false) -> Dictionary:
 			else:
 				_strip(hm, Vector3(c.x + sd * (hx - hi), y, c.z), Vector2(1.0 * hw, sz.y - 4.2), HZ)
 				_strip(am, Vector3(c.x + sd * (hx - ai), y, c.z), Vector2(0.35 * aw, sz.y - 4.9), EmpireKit.ACCENT)
+		_deck_marks(pm, Vector3(c.x, y - 0.006, c.z), hx, hz)
+		_kerb_dress(pm, c, hx, hz, CosmosLandingField.DECK + dr)
 		# The roundel (its emblem) in its middle; a chevron at its nose end (the town's x: out).
 		rm.disc(Vector3(c.x, y + 0.006, c.z), Vector3.UP, Vector3(-1, 0, 0), minf(hx, hz) * 0.42 * float(g.call("roundel_size", 1.0)), EmpireKit.ROUNDEL, int(g.call("roundel_segments", 28)))
 		var cs := float(g.call("chevron_size", 1.0))
@@ -265,6 +267,12 @@ static func _beacon(m: EmpireKit.Mesher, L, q: Vector3, g: Callable, zone: int) 
 	var n := int(g.call("lamp_tiers", 1))
 	for t in n:
 		L.box(lq + Vector3(0, t * 0.3 * lh, 0), Vector3(0.42 * ls, 0.2 * lh, 0.42 * ls))
+	# (2026-12-22: a skirt round its foot, a gold collar under the lamp, four fins holding it)
+	m.boxat(Vector3(1.0 * hs, 0.12 * hh, 1.0 * hs), q + Vector3(0, ft + 0.06 * hh, 0), EmpireKit.STEEL, yaw)
+	m.boxat(Vector3(0.56 * ls, 0.05, 0.56 * ls), lq + Vector3(0, -0.085 * lh, 0), EmpireKit.GOLD, yaw)
+	for i in 4:
+		var fb := Basis(Vector3.UP, yaw + PI * 0.25 + i * PI * 0.5)
+		m.box(Vector3(0.07 * ls, 0.42 * lh, 0.16 * ls), Transform3D(fb, lq + Vector3(0, 0.05 * lh, 0) + fb * Vector3(0, 0, 0.35 * ls)), EmpireKit.STEEL)
 	var hood := int(g.call("hood", 0))
 	if hood > 0:
 		var cap := lq + Vector3(0, (n - 1) * 0.3 * lh + 0.1 * lh + 0.12, 0)
@@ -273,6 +281,83 @@ static func _beacon(m: EmpireKit.Mesher, L, q: Vector3, g: Callable, zone: int) 
 			for ex in [-1.0, 1.0]:
 				for ez in [-1.0, 1.0]:
 					m.boxat(Vector3(0.04, cap.y - lq.y, 0.04), Vector3(lq.x + ex * 0.27 * ls, (cap.y + lq.y) * 0.5, lq.z + ez * 0.27 * ls), EmpireKit.STEEL)
+
+
+## A deck's plates and markings (2026-12-22), under its bands and roundel: the seams between its plates, a ring round
+## the roundel broken into arcs, ticks round it each 30 degrees, brackets where a ship's legs come down.
+static func _deck_marks(m: EmpireKit.Mesher, top: Vector3, hx: float, hz: float) -> void:
+	var nx := maxi(int(hx * 2.0 / 6.5), 2)
+	var nz := maxi(int(hz * 2.0 / 6.5), 2)
+	for i in range(1, nx):
+		_strip(m, top + Vector3(-hx + hx * 2.0 * i / nx, 0, 0), Vector2(0.09, hz * 2.0 - 0.8), EmpireKit.IRON)
+	for i in range(1, nz):
+		_strip(m, top + Vector3(0, -0.001, -hz + hz * 2.0 * i / nz), Vector2(hx * 2.0 - 0.8, 0.09), EmpireKit.IRON)
+	var r := minf(hx, hz)
+	var arc := func(r0: float, r1: float, a0: float, a1: float, zone: int, n: int, up: float) -> void:
+		for k in n:
+			var p0 := Vector3(cos(lerpf(a0, a1, float(k) / n)), 0, sin(lerpf(a0, a1, float(k) / n)))
+			var p1 := Vector3(cos(lerpf(a0, a1, float(k + 1) / n)), 0, sin(lerpf(a0, a1, float(k + 1) / n)))
+			var t := top + Vector3(0, up, 0)
+			m.quad(t + p0 * r0, t + p0 * r1, t + p1 * r1, t + p1 * r0, zone, t - Vector3.UP)
+	for q in 4:
+		var a := q * PI * 0.5 + PI * 0.25
+		arc.call(r * 0.5, r * 0.545, a - 0.62, a + 0.62, EmpireKit.GOLD, 7, 0.004)
+		arc.call(r * 0.56, r * 0.64, a - 0.3, a + 0.3, EmpireKit.ACCENT, 4, 0.004)
+	for k in 12:
+		if k % 3 != 0:
+			var a := TAU * k / 12.0
+			arc.call(r * 0.66, r * 0.71, a - 0.012, a + 0.012, EmpireKit.IRON, 1, 0.004)
+	for ex: float in [-1.0, 1.0]:   # (the brackets: an L each corner of where it stands)
+		for ez: float in [-1.0, 1.0]:
+			var c := top + Vector3(ex * hx * 0.62, 0.003, ez * hz * 0.62)
+			_strip(m, c - Vector3(ex * 0.9, 0, 0), Vector2(1.8, 0.24), EmpireKit.ACCENT)
+			_strip(m, c - Vector3(0, 0, ez * 1.02), Vector2(0.24, 1.56), EmpireKit.ACCENT)
+
+
+## Round a deck's edge (2026-12-22): a steel lip each side, buttresses against its flanks, a gold foot at each corner.
+static func _kerb_dress(m: EmpireKit.Mesher, c: Vector3, hx: float, hz: float, top: float) -> void:
+	for sd: float in [-1.0, 1.0]:
+		m.boxat(Vector3(hx * 2.0 - 1.0, 0.1, 0.16), Vector3(c.x, top - 0.07, c.z + sd * (hz + 0.05)), EmpireKit.STEEL)
+		m.boxat(Vector3(0.16, 0.1, hz * 2.0 - 1.0), Vector3(c.x + sd * (hx + 0.05), top - 0.07, c.z), EmpireKit.STEEL)
+		for se: float in [-1.0, 1.0]:
+			m.boxat(Vector3(0.9, top + 0.38, 0.9), Vector3(c.x + sd * (hx - 0.33), (top - 0.4) * 0.5 - 0.01, c.z + se * (hz - 0.33)), EmpireKit.GOLD)
+		var n := maxi(int(hx * 2.0 / 5.0), 2)
+		for i in n:
+			m.boxat(Vector3(0.5, top + 0.3, 0.3), Vector3(c.x - hx + hx * 2.0 * (i + 0.5) / n, (top - 0.4) * 0.5 - 0.03, c.z + sd * (hz + 0.08)), EmpireKit.ACCENT)
+
+
+## The tower's dress (2026-12-22): a stepped foot, a column at each corner of its shaft - tapering down, a black and gold
+## head - a line of light up its faces, struts out under the cab, a brow over its windows, a dish and aerials on the roof.
+static func _tower_dress(m: EmpireKit.Mesher, L, at: Vector3, sw: float, sh: float, cs: float, d0: float, d1: float, dc: float, dr: float) -> void:
+	var h0 := 0.8 + d0
+	var h1 := 8.9 + d1
+	m.boxat(Vector3(5.2 * sw, 0.5, 5.2 * sw), at + Vector3(0, h0 + 0.2, 0), EmpireKit.STEEL)
+	for ex: float in [-1.0, 1.0]:
+		for ez: float in [-1.0, 1.0]:
+			var p := at + Vector3(ex * 2.0 * sw, 0, ez * 2.0 * sw)
+			m.cyl(p + Vector3(0, h0 + 0.4, 0), p + Vector3(0, h1 - 0.9, 0), 0.27, 0.36, EmpireKit.ACCENT, 14, false)
+			m.cyl(p + Vector3(0, h1 - 0.9, 0), p + Vector3(0, h1 - 0.55, 0), 0.4, 0.54, EmpireKit.IRON, 14)
+			m.boxat(Vector3(1.14, 0.2, 1.14), p + Vector3(0, h1 - 0.45, 0), EmpireKit.GOLD)
+			m.cyl(p + Vector3(0, h1 - 0.3, 0), at + Vector3(ex * 3.1 * cs, 9.5 + d1, ez * 3.1 * cs), 0.16, 0.12, EmpireKit.STEEL, 8)
+	for k in 4:
+		var b := Basis(Vector3.UP, k * PI * 0.5)
+		if k % 2 == 0:   # (the faces with no roundel: slats, a line of light between them)
+			for i in 6:
+				m.box(Vector3(1.9 * sw, 0.16, 0.2), Transform3D(b, at + b * Vector3(0, lerpf(h0 + 1.4, h1 - 1.6, i / 5.0), 2.0 * sw)), EmpireKit.STEEL)
+			L.box(at + b * Vector3(0, (h0 + h1) * 0.5, 2.0 * sw + 0.06), Vector3(0.16, h1 - h0 - 2.6, 0.16))
+		m.box(Vector3(7.4 * cs, 0.12, 0.7), Transform3D(b * Basis(Vector3.RIGHT, 0.3), at + b * Vector3(0, 12.42 + dc, 3.75 * cs)), EmpireKit.MAIN)
+		m.box(Vector3(0.14, 2.0 + dc - d1 - 0.8, 0.12), Transform3D(b, at + b * Vector3(0, 11.4 + (d1 + dc) * 0.5 - 0.1, 3.18 * cs)), EmpireKit.STEEL)
+	var rt := at + Vector3(0, 13.14 + dr, 0)
+	m.cyl(rt + Vector3(0, -0.1, 0), rt + Vector3(0, 0.5, 0), 1.25, 0.9, EmpireKit.IRON, 16)
+	var dq := rt + Vector3(2.1 * cs, 0, -1.9 * cs)   # (the dish, tipped up and out)
+	var dir := Vector3(0.5, 0.75, -0.45).normalized()
+	m.cyl(dq - Vector3(0, 0.1, 0), dq + Vector3(0, 0.75, 0), 0.16, 0.12, EmpireKit.STEEL, 10)
+	m.cyl(dq + Vector3(0, 0.7, 0), dq + Vector3(0, 0.7, 0) + dir * 0.42, 0.22, 1.05, EmpireKit.MAIN, 18, false)
+	m.disc(dq + Vector3(0, 0.7, 0) + dir * 0.3, dir, Vector3.UP, 0.76, EmpireKit.STEEL, 18)
+	m.cyl(dq + Vector3(0, 0.7, 0) + dir * 0.3, dq + Vector3(0, 0.7, 0) + dir * 1.05, 0.05, 0.09, EmpireKit.GOLD, 8)
+	for i in 3:
+		var a := rt + Vector3(-2.3 * cs, -0.1, (-1.6 + i * 1.6) * cs)
+		m.cyl(a, a + Vector3(0, 1.5 + 0.7 * i, 0), 0.05, 0.03, EmpireKit.STEEL, 6)
 
 
 ## A flat band on the deck (its middle, its size x by z), facing up.
@@ -344,6 +429,7 @@ static func _tower(m: EmpireKit.Mesher, L, at: Vector3, solids: Array, g := func
 	m = tl[0]
 	L = tl[1]
 	m.boxat(Vector3(0.6 * bs, 0.6 * bs, 0.6 * bs), at + Vector3(0, 17.2 + dr + 3.9 * (mh - 1.0) + 0.3 * (bs - 1.0), 0), EmpireKit.LAMP)   # (its beacon: always lit)
+	_tower_dress(m, L, at, sw, sh, cs, d0, d1, dc, dr)
 	solids.append(AABB(at - Vector3(3.2, 0, 3.2), Vector3(6.4, 0.8, 6.4)))
 	solids.append(AABB(at + Vector3(-2.0, 0.8, -2.0), Vector3(4.0, 12.4, 4.0)))
 	solids.append(AABB(at + Vector3(-3.8, 9.4, -3.8), Vector3(7.6, 3.7, 7.6)))

@@ -42,6 +42,7 @@ uniform vec3 frieze_ink : source_color = vec3(0.46, 0.08, 0.06);
 uniform int emblem = 0;
 uniform int frieze = 0;
 uniform float wear = 1.0;
+uniform float sunk = 0.0;           // (a wreck: weed, silt and crust grown over it, its paint bleached)
 uniform float inside = 0.0;         // (1: no mirror metal - nothing to mirror in a closed room)
 uniform float zone_override = -1.0;
 uniform float panel = 2.2;          // m between seams
@@ -124,6 +125,80 @@ vec2 plating(vec3 p, vec3 n) {
 	vec2 rv = vec2(abs(fract(c.x * 9.0) - 0.5) / 9.0 * panel, e.y - 0.09);
 	float rivet = smoothstep(0.012, 0.02, length(rv)) ;
 	return vec2(0.8 + 0.34 * tone, mix(min(fine, mix(0.55, 1.0, rivet)), 1.0, far));
+}
+
+// --- A room's fittings (inside): deck plates, wall panels, ceiling coffers - a height (m) over each face, `kind` 0 a wall,
+// 1 a floor, 2 a ceiling; `q` its place on the face (m). `tone` that plate's own shade (about 1), `dark` 1 in a slot or a joint.
+float room_h(vec2 q, int kind, out float tone, out float dark) {
+	vec2 cell = kind == 0 ? vec2(panel, panel / 1.6) : (kind == 1 ? vec2(1.2, 1.2) : vec2(1.5, 0.75));
+	vec2 id = floor(q / cell);
+	vec2 c = q - id * cell;            // (m from its corner)
+	vec2 m = c - cell * 0.5;           // (m from its middle)
+	vec2 e2 = min(c, cell - c);
+	float e = min(e2.x, e2.y);
+	float k = hash2(id + float(kind) * 17.3 + 2.1);
+	tone = 0.86 + 0.28 * hash2(id + 8.9);
+	dark = 0.0;
+	float h;
+	if (kind == 1) {
+		h = 0.004 * smoothstep(0.004, 0.012, e);
+		dark = 1.0 - smoothstep(0.003, 0.008, e);
+		vec2 bolt = vec2(e2 - 0.055);
+		h += 0.003 * smoothstep(0.014, 0.01, length(bolt));
+		if (k < 0.42 && e > 0.1) {     // (tread: lugs, each other one across)
+			vec2 g = q / 0.075;
+			vec2 gi = floor(g);
+			vec2 f = fract(g) - 0.5;
+			f = mod(gi.x + gi.y, 2.0) < 1.0 ? vec2(f.x + f.y, f.x - f.y) : vec2(f.x - f.y, f.x + f.y);
+			h += 0.004 * smoothstep(1.0, 0.7, length(f * vec2(1.5, 4.6)));
+		} else if (k > 0.88) {         // (a grating)
+			vec2 g = abs(fract(vec2(q.x / 0.06, q.y / 0.3)) - 0.5);
+			float slot = smoothstep(0.34, 0.28, g.x) * smoothstep(0.46, 0.43, g.y) * step(0.12, e);
+			h -= 0.012 * slot;
+			dark = max(dark, slot * 0.9);
+		}
+		return h;
+	}
+	if (kind == 2) {
+		h = 0.03 * smoothstep(0.02, 0.055, e);
+		dark = 1.0 - smoothstep(0.012, 0.03, e);
+		if (k < 0.3) {                 // (louvres)
+			float in_ = step(abs(m.x), cell.x * 0.5 - 0.14) * step(abs(m.y), cell.y * 0.5 - 0.13);
+			float s = fract(q.y / 0.055);
+			h += in_ * (0.022 * s - 0.02);
+			dark = max(dark, in_ * smoothstep(0.35, 0.1, s) * 0.85);
+		} else if (k < 0.62) {         // (a recessed field)
+			h -= 0.02 * smoothstep(0.13, 0.165, e);
+		} else {
+			h -= 0.012 * smoothstep(0.02, 0.012, abs(m.x));   // (two halves)
+		}
+		return h;
+	}
+	h = 0.012 * smoothstep(0.012, 0.034, e);
+	dark = 1.0 - smoothstep(0.006, 0.016, e);
+	if (k < 0.34) {                    // (an inset field, its frame proud)
+		h -= 0.012 * smoothstep(0.15, 0.175, e);
+	} else if (k < 0.46) {             // (a vent: slats in a frame)
+		vec2 a = abs(m) - vec2(0.36, 0.2);
+		float in_ = step(max(a.x, a.y), 0.0);
+		float fr = smoothstep(0.035, 0.025, abs(max(a.x, a.y) - 0.02));
+		float s = fract(q.y / 0.05);
+		h += fr * 0.01 + in_ * (0.016 * s - 0.014);
+		dark = max(dark, in_ * smoothstep(0.4, 0.1, s) * 0.9);
+	} else if (k < 0.7) {              // (two plates, lapped)
+		float s = m.x - cell.x * 0.12;
+		h += 0.007 * smoothstep(-0.008, 0.008, s);
+		dark = max(dark, 0.7 * smoothstep(0.008, 0.003, abs(s + 0.004)));
+	} else {                           // (an access hatch: its groove, a latch)
+		vec2 a = abs(m) - vec2(0.42, 0.3);
+		float d = length(max(a, 0.0)) + min(max(a.x, a.y), 0.0) - 0.05;
+		h -= 0.008 * smoothstep(0.012, 0.004, abs(d));
+		dark = max(dark, 0.7 * smoothstep(0.01, 0.003, abs(d)));
+		vec2 la = abs(m - vec2(0.36, 0.0)) - vec2(0.018, 0.07);
+		h += 0.012 * smoothstep(0.006, 0.0, max(la.x, la.y));
+	}
+	h += 0.004 * smoothstep(0.016, 0.011, length(e2 - 0.07));   // (a screw at each corner)
+	return h;
 }
 
 // The great courses of a palace's walls: long blocks of uneven length, `h` m high, each its own tone, dark joints between:
@@ -436,6 +511,7 @@ void fragment() {
 		} else if (tone > 0.125) {
 			lamp = vec3(1.0, 0.08, 0.05);
 		}
+		lamp = mix(lamp, vec3(1.0, 0.86, 0.68), inside * step(tone, 0.125) * 0.4);   // (a room's own: warm white)
 		float lit = 1.0;
 		if (flash > 0.004) {
 			float beat = fract(game_time * 0.65 + flash * 3.7);
@@ -507,11 +583,45 @@ void fragment() {
 		col = mix(vec3(0.05), vec3(0.9, 0.7, 0.1), s);
 		rough = 0.6;
 	}
+	bool fitted = inside > 0.5 && FRONT_FACING && blocks < 0.5 && (zone == 2 || zone == 0 || zone == 14);
+	if (fitted) {
+		vec3 an = abs(v_nrm);
+		int kind = an.y > 0.75 ? (v_nrm.y > 0.0 ? 1 : 2) : 0;
+		if (zone != 2 && kind == 0 || zone == 2 && kind != 0) {
+			vec2 q = an.x > an.y && an.x > an.z ? p.zy : (an.y > an.z ? p.xz : p.xy);
+			vec3 t1 = an.x > an.y && an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+			vec3 t2 = kind == 0 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+			float px = max(length(dFdx(q)), length(dFdy(q)));
+			float near = 1.0 - smoothstep(0.012, 0.05, px);
+			float tone, dark, t_, d_;
+			float h = room_h(q, kind, tone, dark);
+			if (near > 0.01) {
+				float st = max(0.004, px);
+				vec2 g = vec2(room_h(q + vec2(st, 0.0), kind, t_, d_), room_h(q + vec2(0.0, st), kind, t_, d_)) - h;
+				vec3 slope = (t1 * g.x + t2 * g.y) / st * near;
+				NORMAL = normalize(NORMAL - (VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * slope, 0.0)).xyz);
+			}
+			if (kind == 1) {          // (the deck: satin plates, their edges and lugs rubbed bright)
+				col = mix(iron * 1.5, steel * 0.55, 0.3) * tone * (0.86 + 0.2 * fine);
+				col = mix(col, steel * 0.9, smoothstep(0.0045, 0.0075, h) * 0.45 * near);
+				rough = 0.36 + 0.22 * hash2(floor(q / 1.2) + 3.3) + 0.1 * fine;
+				met = 0.6;
+			} else if (kind == 2) {
+				col = iron * 1.7 * tone;
+				rough = 0.55;
+				met = 0.35;
+			} else {
+				col *= mix(1.0, tone, 0.45);
+				rough = 0.42 + 0.12 * fine;
+			}
+			col *= 1.0 - 0.8 * dark * mix(0.35, 1.0, near);
+		}
+	}
 	if (painted) {
 		// (seams, grime gathering low and in them, chips to bare metal, streaks; stone: blocks, veins)
 		vec2 sm = seams(p, v_nrm);
 		float s = sm.x;
-		col *= mix(mix(0.45, 0.3, blocks), 1.0, s);
+		col *= mix(mix(0.45, 0.3, blocks), 1.0, fitted ? 1.0 : s);
 		col *= 1.0 + (sm.y - 0.5) * 0.3 * blocks;
 		if (plated > 0.0 && zone != 6 && zone != 12) {
 			vec2 pl = plating(p, v_nrm);
@@ -531,7 +641,7 @@ void fragment() {
 		float streak = smoothstep(0.55, 0.75, n3(p * vec3(1.6, 0.08, 1.6))) * 0.25 * wear;
 		col *= 1.0 - streak;
 		float chip_n = n3(p * 0.4 + vec3(4.7)) * 0.7 + n3(p * 1.1) * 0.3;
-		float chip = smoothstep(0.72, 0.75, chip_n + (1.0 - s) * 0.06) * wear * (1.0 - marble) * (1.0 - blocks);
+		float chip = smoothstep(0.72, 0.75, chip_n + (1.0 - s) * 0.06) * wear * (1.0 - marble) * (1.0 - blocks) * (1.0 - inside);   // (none in a kept room)
 		col = mix(col, steel * 0.7 * (0.75 + 0.4 * grain), chip);
 		met = mix(met, 0.35, chip);
 		rough = mix(rough, 0.4, chip);
@@ -545,6 +655,22 @@ void fragment() {
 		met = 0.3;
 		rough = 0.7;
 		emit = vec3(0.0);
+	}
+	if (sunk > 0.0) {   // (years on the sea floor: bleached, silt lying on what faces up, weed in patches, pale crust in clumps)
+		vec3 q = v_obj;
+		float a = n3(q * 0.12 + vec3(1.7)) * 0.6 + n3(q * 0.5) * 0.4;
+		float f = n3(q * 2.6 + vec3(3.1));
+		float upw = clamp((mat3(INV_VIEW_MATRIX) * NORMAL).y, 0.0, 1.0);
+		col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.45 * sunk) * mix(1.0, 0.62, sunk);
+		float weed = smoothstep(0.44, 0.6, a + (f - 0.5) * 0.3) * sunk;
+		col = mix(col, mix(vec3(0.05, 0.075, 0.03), vec3(0.13, 0.15, 0.06), f), weed * 0.85);
+		float silt = smoothstep(0.35, 0.85, upw + (f - 0.5) * 0.5) * sunk;
+		col = mix(col, vec3(0.3, 0.27, 0.2) * (0.8 + 0.4 * f), silt * 0.75);
+		float crust = smoothstep(0.62, 0.7, n3(q * 1.3 + vec3(8.3)) * 0.75 + n3(q * 3.2) * 0.25) * sunk;
+		col = mix(col, vec3(0.46, 0.42, 0.35) * (0.7 + 0.6 * n3(q * 9.0)), crust * 0.8);
+		rough = mix(rough, 0.95, sunk);
+		met *= 1.0 - sunk;
+		emit *= 1.0 - sunk;
 	}
 	ALBEDO = col;
 	ROUGHNESS = rough;

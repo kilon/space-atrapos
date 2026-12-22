@@ -109,7 +109,10 @@ func _ride_of(n: Node3D) -> int:
 func _orbit_tick(_delta: float) -> void:
 	var t: float = Galaxy.time
 	var rate_changed := CosmosPlanet.spin_rate(Settings.day_length, t)   # (the day's length set otherwise: from where the worlds are)
-	if _bodies.is_empty() or (absf(t - _orbit_t) < 1.0 / ORBIT_HZ and not rate_changed):
+	# (on foot on a world: everything near you turns with it, so a coarser step isn't seen - and each places anew all that
+	# stands on that world, thousands of things)
+	var hz := ORBIT_FOOT_HZ if walker != null and int(_rides.get(walker, -1)) >= 0 and walker.deck == null else ORBIT_HZ
+	if _bodies.is_empty() or (absf(t - _orbit_t) < 1.0 / hz and not rate_changed):
 		return
 	var step := clampf(t - _orbit_t, 0.0, 1.0) if _orbit_t >= 0.0 else 0.0
 	_orbit_t = t

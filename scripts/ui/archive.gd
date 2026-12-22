@@ -112,6 +112,7 @@ func _ready() -> void:
 	_toc.tooltip_text = "Contents\nThe chapters and pages of the book picked above: click one to read it."
 	_toc.item_selected.connect(func():
 		var it := _toc.get_selected()
+		_ink()
 		if it and str(it.get_metadata(0)) != "" and str(it.get_metadata(0)) != _current:
 			show_page.call_deferred(str(it.get_metadata(0))))
 	left.add_child(_toc)
@@ -360,6 +361,7 @@ func _go(pid: String) -> void:
 			p.collapsed = false
 			p = p.get_parent()
 		it.select(0)
+		_ink()
 		_toc.scroll_to_item(it)
 	_show(pid)
 	_back_btn.disabled = _back.is_empty()
@@ -567,6 +569,15 @@ func _versions_list() -> Array:
 
 
 # --- Showing ----------------------------------------------------------------------------------
+
+## The chapters' own colour, but dark on the picked one's lit bar.
+func _ink() -> void:
+	var root := _toc.get_root()
+	if root == null:
+		return
+	for it in root.get_children():
+		it.set_custom_color(0, NeonTheme.INK if it.is_selected(0) else NeonTheme.HEAD)
+
 
 ## The contents tree: the open book's chapters and pages - or, searching,
 ## the pages of every book that have all the words.

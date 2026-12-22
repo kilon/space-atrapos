@@ -82,9 +82,7 @@ func _drop_data(_at: Vector2, data: Variant) -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	draw_rect(r, Color(NeonTheme.BG_LIGHT, 0.95))
-	var border := Color(NeonTheme.HEAD, 0.9) if _hover and item_id != "" else Color(NeonTheme.CYAN, 0.35)
-	draw_rect(r, border, false, 1.5)
+	load("res://scripts/ui/slot_art.gd").draw(self, r, "empty" if item_id == "" else ("hover" if _hover else "normal"))
 	if item_id == "":
 		return
 	var pad := size.x * 0.16

@@ -308,7 +308,7 @@ func _build(e: Dictionary) -> void:
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d["hull"])
 		hull.mesh = am
-	hull.material_override = EmpireKit.mat("hull", str(rec.get("empire", "minoa")))
+	hull.material_override = EmpireKit.mat("wreck", str(rec.get("empire", "minoa")))
 	hull.transform = e["frame"]
 	hull.visibility_range_end = 900.0
 	n.add_child(hull)

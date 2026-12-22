@@ -37,7 +37,7 @@ void fragment() {
 	float d = acos(clamp(near, -1.0, 1.0)) / 3.14159; // 0 at the hit .. 1 opposite
 	float spot = (1.0 - smoothstep(0.0, 0.24, d)) * (1.0 - a);
 	float ring = (1.0 - smoothstep(0.0, 0.08, abs(d - a * 0.9))) * (1.0 - a);
-	float fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.5);
+	float fres = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.5);
 	float all_k = broke * (1.0 - a);
 	float k = spot * (0.25 + edge * 1.2) + ring * (0.35 + edge * 0.8) + fres * (0.25 * (1.0 - a) * (spot + 0.2) + all_k * 0.8) + all_k * edge * 0.9;
 	vec3 col = mix(tint, broke_tint, broke);

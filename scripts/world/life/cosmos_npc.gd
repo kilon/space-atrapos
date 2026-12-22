@@ -278,7 +278,7 @@ func _ready() -> void:
 			CosmosModels.apply(model, id, [], ["bone:gun"] if has_meta("kit") and id == "pirate" else [])   # (two draws: its parts merged, colours in the vertices; a kit's gun in place of its own)
 		_equip(model, id)
 		_anim = model.find_child("AnimationPlayer", true, false)
-		Stage3D.loop_clips(_anim, id, ["walk", "guard", "idle", "gun_idle", "gun_walk", "run", "sit"])   # (a whole cycle long: no jump at the seam)
+		Stage3D.loop_clips(_anim, id, ["walk", "guard", "idle", "gun_idle", "gun_walk", "run", "sit", "console"])   # (a whole cycle long: no jump at the seam)
 	else:
 		var cap := MeshInstance3D.new()
 		var cm := CapsuleMesh.new()

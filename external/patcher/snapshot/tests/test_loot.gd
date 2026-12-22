@@ -144,6 +144,15 @@ func test_a_body_drops_its_things_once_and_you_take_them() -> void:
 	check_eq(data.count("rifle_charges") - n0, 2, "the rifle charges yours")
 	await tree.process_frame
 	check(loot.drops.is_empty(), "gone once taken")
+	# A bundle (your own gear where you fell): yours as you come to it - no click.
+	w.global_position = Vector3(30, 0, 0)
+	loot.drop(holder, Vector3(10, 0, 0), Vector3.UP, "your dropped gear", {"credits": 7, "rifle_charges": 1})
+	loot._process(0.01)
+	check_eq(loot.drops.size(), 1, "it lies there while you're away")
+	w.global_position = Vector3(12, 0, 0)
+	loot._process(0.01)
+	check_eq(loot.drops.size(), 0, "yours as you come near it")
+	await tree.process_frame
 	# Bodies found by themselves (a dead creature in the list): dropped once only.
 	var c := CosmosCreature.new()
 	c.kind = CosmosFauna.species("goat", _rng())

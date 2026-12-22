@@ -571,6 +571,7 @@ func _morph_put(mesh: Mesh, mat: Material, at: Vector3, shadow := true) -> MeshI
 
 
 func _shader(path: String) -> ShaderMaterial:
+	load("res://scripts/world/looks/surface_tex.gd").ensure()
 	var m := ShaderMaterial.new()
 	m.shader = load(path)
 	m.set_shader_parameter("noise_tex", Cosmos.noise_ready())
@@ -703,6 +704,7 @@ func _atmosphere() -> void:
 
 func _clouds() -> void:
 	_put(CosmosPlanet.unit_sphere(128, 64), _shader("res://shaders/world/clouds.gdshader"), Vector3(0, 1, 0))
+	_put(CosmosPlanet.unit_sphere(128, 64), _shader("res://shaders/world/clouds_volume.gdshader"), Vector3(0, 1, 0))
 
 
 func _weather() -> void:   # (the rain, the snow, the ash, a bolt of lightning: their particles' and looks' shaders)
@@ -733,6 +735,10 @@ func _star() -> void:
 
 func _glow() -> void:
 	_put(QuadMesh.new(), _shader("res://shaders/world/glow.gdshader"), Vector3(1, -1, 0))
+	_put(QuadMesh.new(), _shader("res://shaders/world/star_corona.gdshader"), Vector3(1, -1, 1))
+	var _fire: Node3D = load("res://scripts/world/looks/pirate_camp_look.gd").fire_fx()   # (a camp fire's particles)
+	_fire.position = Vector3(0, -1, 0)
+	_dest.add_child(_fire)
 
 
 ## The spells' looks (spell_caster.gd: spell_look.gd) - a lightning arc's ribbon, the Aegis Dome - as they're drawn,
@@ -1253,10 +1259,10 @@ func _roads() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/world/road.gdshader")
 	_put(CosmosRoads.warm_mesh(), m, Vector3(0, -1, 0))
-	# The cities' farmland (farm.gdshader: its fields, walls, vines - an olive tree drawn plain and instanced).
+	# The cities' farmland (farm.gdshader: its fields, walls, vines - a plant drawn plain and instanced).
 	var FL: GDScript = load("res://scripts/world/looks/farmland_look.gd")
 	var fm: Material = FL.material()
-	var olive: Mesh = FL.mesh_of(FL.olive_tree())
+	var olive: Mesh = FL.mesh_of((load("res://scripts/world/looks/farm_plants.gd") as GDScript).call("plant", "cabbage"))   # (the groves' trees: the flora's own material)
 	_put(olive, fm, Vector3(0.2, -1, 0))
 	var omm := MultiMesh.new()
 	omm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1277,6 +1283,7 @@ func _loot() -> void:
 	lm0.material_overlay = CosmosLoot.glow_material()   # (its glow too)
 	var FL: GDScript = load("res://scripts/world/looks/fish_look.gd")   # (a catch's model and the float: the fish material; the fishing line's)
 	_put(FL.float_mesh(), FL.material(), Vector3(0.6, -0.6, 0))
+	_put(BoxMesh.new(), FL.skin_material(), Vector3(0.7, -0.6, 0))
 	var lm := ImmediateMesh.new()
 	lm.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	lm.surface_add_vertex(Vector3.ZERO)

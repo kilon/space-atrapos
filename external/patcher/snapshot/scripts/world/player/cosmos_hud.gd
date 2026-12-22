@@ -606,9 +606,9 @@ func _draw_foot(vs: Vector2, c: Vector2) -> void:
 	_draw_build(vs, c)
 	_draw_jet(vs, c, w)
 	# The sights, and what they're on.
-	draw_arc(c, 9.0, 0, TAU, 24, ACCENT, 1.5)
-	draw_line(c + Vector2(-18, 0), c + Vector2(-11, 0), ACCENT, 1.5)
-	draw_line(c + Vector2(11, 0), c + Vector2(18, 0), ACCENT, 1.5)
+	for q: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:   # (as the ship's: a dot between four short ticks)
+		draw_line(c + q * 8.0, c + q * 15.0, Color(ACCENT, SIGHTS_A), 2.0)
+	draw_circle(c, 2.0, Color(ACCENT, SIGHTS_TEXT_A), true, -1.0, true)
 	var a: Array = cosmos.aim()
 	if a[0] != null:
 		var t: Node3D = a[0]
@@ -824,6 +824,17 @@ func _draw_weather(vs: Vector2) -> void:
 	var day := true
 	if pl and cam:
 		day = (cam.global_position - pl.global_position).normalized().dot(pl.sun_dir) > -0.05
+	# (its glass, as wide as its words last came to: a strip with a lit rail, clear at its far end)
+	var gw: Vector2 = get_meta("weather_size", Vector2.ZERO)
+	if gw.x > 0.0:
+		var g0 := at - Vector2(10.0, 7.0) * k
+		var g1 := at + gw + Vector2(12.0, 7.0) * k
+		var dark := Color(NeonTheme.BG, 0.72)
+		var fade_x := lerpf(g0.x, g1.x, 0.8)
+		draw_polygon(PackedVector2Array([g0, Vector2(fade_x, g0.y), Vector2(g1.x, g0.y), g1, Vector2(fade_x, g1.y), Vector2(g0.x, g1.y)]),
+			PackedColorArray([dark, dark, Color(dark, 0.25), Color(dark, 0.25), dark, dark]))
+		draw_rect(Rect2(g0, Vector2(3.0 * k, g1.y - g0.y)), Color(ACCENT, 0.85))
+		draw_line(Vector2(g0.x, g1.y), Vector2(fade_x, g1.y), Color(ACCENT, 0.3), 1.0)
 	HudIcons.weather(self, at + Vector2(s * 0.5, s * 0.5), s, st, day)
 	var col := ACCENT
 	var txt_y := at.y + s * 0.5 + 7.0
@@ -889,6 +900,9 @@ func _draw_weather(vs: Vector2) -> void:
 			var tt := ("Sunrise " if e[0] else "Sunset ") + _span(float(e[1]))
 			_text(Vector2(sx + s + 8.0, y2 + s * 0.5 + 7.0), tt, 17, ACCENT)
 			sx += s + 8.0 + _font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0 * k
+		set_meta("weather_size", Vector2(maxf(after, sx) - at.x - 14.0 * k, y2 + s - at.y))
+	else:
+		set_meta("weather_size", Vector2(after - at.x - 14.0 * k, s))
 
 
 ## The sunrise and the sunset where you stand on `pl`: [seconds to the next rising, seconds to
@@ -1277,7 +1291,7 @@ func _paint_compass(l: Control) -> void:
 	var a0 := -PI * 0.5 - span
 	var a1 := -PI * 0.5 + span
 	var rb := rc - th
-	l.draw_arc(o, rc - th * 0.5, a0, a1, 32, Color(0.05, 0.02, 0.0, 0.55), th)   # (the glass)
+	l.draw_arc(o, rc - th * 0.5, a0, a1, 32, Color(0.05, 0.02, 0.0, 0.7), th)   # (the glass)
 	l.draw_arc(o, rc - th * 0.5, a0, a1, 32, Color(ACCENT, 0.07), th)
 	l.draw_arc(o, rc, a0, a1, 32, Color(ACCENT, 0.45), 1.5)
 	_glow_arc(l, o, rb, a0, a1, 32, ACCENT, 2.0)
@@ -1377,95 +1391,55 @@ func lined_up_mark(hd: float) -> Array:
 	return _lined
 
 
-## The sights' fixed lines: the glass band and the rings -
-## the outer one bright in places, the thin ones, the dotted one - the tick ladders inside the ring
-## left and right, the target box's corners round the diamond in its circle; VEL's housing, its
-## value box and label.
+## The sights (2026-12-22, the user: "a bit more minimal ... not that many lines and many circles ... 70% transparent"):
+## no rings - a small mark in the middle and one slim arc a side, each a readout itself: VEL left, ALT right. The lines
+## are SIGHTS_A opaque; the numbers beside them brighter, to be read over a sunlit cloud.
+const SIGHTS_A := 0.3
+const SIGHTS_TEXT_A := 0.85
+
+## The fixed lines: the middle's mark (a dot between four short ticks) and VEL's empty arc.
 func _paint_sights(l: Control) -> void:
 	var vs := l.size
 	var c := vs * 0.5
 	var R := vs.y * SIGHTS_R
-	var faint := Color(ACCENT, 0.35)
-	var line := Color(ACCENT, 0.7)
-	l.draw_arc(c, R * 1.025, 0, TAU, 72, Color(ACCENT, 0.06), R * 0.05)
-	l.draw_arc(c, R * 1.05, 0, TAU, 72, faint, 1.0)
-	l.draw_arc(c, R, 0, TAU, 72, Color(ACCENT, 0.45), 1.5)
-	for seg: Vector2 in [Vector2(-80, -18), Vector2(28, 84), Vector2(96, 152), Vector2(-162, -112)]:
-		_glow_arc(l, c, R, deg_to_rad(seg.x), deg_to_rad(seg.y), 16, ACCENT, 3.0)
-	l.draw_arc(c, R * 0.9, 0, TAU, 64, faint, 1.0)
-	l.draw_arc(c, R * 0.7, 0, TAU, 64, Color(ACCENT, 0.2), 1.0)
-	l.draw_arc(c, R * 0.4, 0, TAU, 48, Color(ACCENT, 0.55), 1.0)
-	l.draw_arc(c, R * 0.29, 0, TAU, 48, Color(ACCENT, 0.55), 1.0)
-	var ladders := PackedVector2Array()
-	for side: float in [-1.0, 1.0]:
-		var i := 0
-		for deg in range(-36, 30, 2):
-			var a := deg_to_rad(float(deg))
-			var dir := Vector2(cos(a) * side, sin(a))
-			ladders.append(c + dir * R * (0.8 if i % 5 == 0 else 0.84))
-			ladders.append(c + dir * R * 0.93)
-			i += 1
-	l.draw_multiline(ladders, line, 1.0)
-	var dots := PackedVector2Array()
-	for k in 120:
-		var a := k * TAU / 120.0
-		dots.append(c + Vector2.from_angle(a) * R * 0.78)
-		dots.append(c + Vector2.from_angle(a + 0.012) * R * 0.78)
-	l.draw_multiline(dots, Color(ACCENT, 0.5), 1.0)
-	for sgn: float in [-1.0, 1.0]:
-		var p := c + Vector2(0, R * 0.29 * sgn)
-		l.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4), p + Vector2(4, 0), p + Vector2(0, 4), p + Vector2(-4, 0)]), ACCENT)
-	l.draw_arc(c, R * 0.065, 0, TAU, 24, ACCENT, 1.5)
-	var dm := R * 0.032
-	l.draw_polyline(PackedVector2Array([c + Vector2(0, -dm), c + Vector2(dm, 0), c + Vector2(0, dm), c + Vector2(-dm, 0), c + Vector2(0, -dm)]), ACCENT, 2.0)
-	var bx := R * 0.17
-	var arm := R * 0.05
-	for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		var p := c + q * bx
-		l.draw_polyline(PackedVector2Array([p - Vector2(q.x * arm, 0), p, p - Vector2(0, q.y * arm)]), Color(ACCENT, 0.8), 1.5)
-	_paint_gauge(l, c, R, -1.0)   # (VEL; the crosshair and ALT come and go - drawn folding in and out, _draw_folding)
+	var col := Color(ACCENT, SIGHTS_A)
+	var ticks := PackedVector2Array()
+	for d: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		ticks.append(c + d * R * 0.06)
+		ticks.append(c + d * R * 0.12)
+	l.draw_multiline(ticks, col, 2.0)
+	l.draw_circle(c, 2.0, Color(ACCENT, SIGHTS_TEXT_A), true, -1.0, true)
+	_paint_gauge(l, c, R, -1.0)   # (the lock's brackets and ALT come and go - _draw_folding)
 
 
-## A gauge's fixed lines (side -1 left, VEL; 1 right, ALT): its glass housing between two rails,
-## the bar's empty track, the value's box pointed outward on the crosshair's line, the label.
+## A gauge's fixed lines (side -1 left, VEL; 1 right, ALT): its arc, empty, a tick at each end, and its label.
 func _paint_gauge(l: Control, c: Vector2, R: float, side: float) -> void:
 	var g := _gauge_geo(c, R, side)
 	var lo: float = minf(g[0], g[1])
 	var hi: float = maxf(g[0], g[1])
-	var ext := deg_to_rad(5.0)
-	l.draw_arc(c, R * 1.13, lo - ext, hi + ext, 20, Color(ACCENT, 0.07), R * 0.17)
-	l.draw_arc(c, R * 1.215, lo - ext, hi + ext, 20, Color(ACCENT, 0.55), 1.5)
-	l.draw_arc(c, R * 1.045, lo - ext, hi + ext, 20, Color(ACCENT, 0.3), 1.0)
-	for h: float in [lo - ext, hi + ext]:
-		var d := Vector2.from_angle(h)
-		l.draw_line(c + d * R * 1.045, c + d * R * 1.215, Color(ACCENT, 0.55), 1.5)
-	l.draw_arc(c, R * 1.13, lo, hi, 20, Color(ACCENT, 0.15), R * 0.055)
-	var pts: PackedVector2Array = g[2]
-	l.draw_colored_polygon(pts, Color(0.06, 0.02, 0.0, 0.45))
-	l.draw_colored_polygon(pts, Color(ACCENT, 0.1))
-	l.draw_polyline(pts, Color(ACCENT, 0.8), 1.5)
-	var lbl := "VEL" if side < 0.0 else "ALT"
-	var foot: Vector2 = g[4]
-	var fs := 14
-	l.draw_string_outline(_font, foot + Vector2(-_font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, 14), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.7))
-	l.draw_string(_font, foot + Vector2(-_font.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, 14), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ACCENT)
+	l.draw_arc(c, R, lo, hi, 32, Color(ACCENT, SIGHTS_A * 0.55), 1.5, true)
+	for a: float in [lo, hi]:
+		var d := Vector2.from_angle(a)
+		l.draw_line(c + d * R * 0.975, c + d * R * 1.025, Color(ACCENT, SIGHTS_A), 1.5)
+	_beside(l, g[2] + Vector2(0.0, 19.0), side, "VEL" if side < 0.0 else "ALT", 14, Color(ACCENT, SIGHTS_TEXT_A * 0.7))
 
 
-## A gauge's shape: [the bar's foot angle, its top angle, the value box's outline, the box's
-## middle, the label's place]. The bar runs from 26° below the level to 27° above, at 1.13 R.
+## A gauge's shape: [its arc's foot angle, its top angle, where its number stands (beside the arc, on the level)].
 static func _gauge_geo(c: Vector2, R: float, side: float) -> Array:
 	var base := PI if side < 0.0 else 0.0
-	var dirf := -1.0 if side < 0.0 else 1.0
-	var a_lo := base + deg_to_rad(26.0) * dirf
-	var a_hi := base - deg_to_rad(27.0) * dirf
-	var bh := maxf(R * 0.17, 24.0)
-	var x_in := c.x + side * R * 1.23
-	var x_out := x_in + side * maxf(R * 0.7, 100.0)
-	var y0 := c.y - 1.0
-	var pts := PackedVector2Array([Vector2(x_in, y0), Vector2(x_out - side * bh * 0.5, y0), Vector2(x_out, y0 + bh * 0.5), Vector2(x_out - side * bh * 0.5, y0 + bh), Vector2(x_in, y0 + bh), Vector2(x_in, y0)])
-	var mid := Vector2((x_in + x_out) * 0.5 - side * bh * 0.15, y0 + bh * 0.5)
-	var foot := c + Vector2.from_angle(base + deg_to_rad(36.0) * dirf) * R * 1.22
-	return [a_lo, a_hi, pts, mid, foot]
+	var a := deg_to_rad(30.0) * side
+	return [base + a, base - a, c + Vector2(side * (R * 1.04 + 8.0), 4.0)]
+
+
+## A text beside a gauge: ending at `at` left of the sights, starting there right of them.
+func _beside(l: Control, at: Vector2, side: float, s: String, fs: int, col: Color) -> void:
+	if texts != null:
+		texts.append(s)
+	var p := at
+	if side < 0.0:
+		p.x -= _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	l.draw_string_outline(_font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, col.a * 0.6))
+	l.draw_string(_font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
 ## The sights' moving parts: how far (the target, else the ground the nose points at), the stick,
@@ -1497,19 +1471,20 @@ func _draw_sights(l: Control, vs: Vector2, c: Vector2, tgt: Node3D) -> void:
 			if along > 0.0 and miss < pl.radius * pl.radius:
 				far = along - sqrt(pl.radius * pl.radius - miss)
 	if far >= 0.0:
-		_text(c + Vector2(R * 0.08, R * 0.2 + 12.0), _dist(far), 16, ACCENT)
+		_text_c(c + Vector2(0.0, R * 0.26 + 18.0), _dist(far), 16, Color(ACCENT, SIGHTS_TEXT_A))
 	var sp := c + ship.stick * R * 0.9
 	if ship.stick.length() > CosmosShip.DEADZONE:
-		l.draw_line(c, sp, Color(ACCENT, 0.4), 1.5)
-		l.draw_arc(sp, 7.0, 0, TAU, 16, ACCENT, 2.0)
+		var off := (sp - c).normalized()
+		l.draw_line(c + off * R * 0.14, sp - off * 4.0, Color(ACCENT, SIGHTS_A * 0.6), 1.5)
+		l.draw_circle(sp, 4.0, Color(ACCENT, SIGHTS_TEXT_A), true, -1.0, true)
 	var spd := ship.speed()
 	var kv := clampf(log(1.0 + spd) / log(1.0 + CosmosShip.CRUISE_MAX), 0.0, 1.0)
 	_gauge_fill(l, c, R, -1.0, kv, _speed(spd), "", WARN if ship.cruise > 0 else ACCENT)
 	_draw_folding(l, c, R)
 
 
-## The sights' parts that come and go, folding out and in (FOLD_TIME, eased): the crosshair -
-## its four lines growing out of the middle (locked on a hostile) - and ALT - its housing opening
+## The sights' parts that come and go, folding out and in (FOLD_TIME, eased): the lock - four
+## corners closing in on the middle (on a hostile) - and ALT - its housing opening
 ## up and down off the crosshair's level, a panel unfolding (near a world's ground).
 func _draw_folding(l: Control, c: Vector2, R: float) -> void:
 	var now := Time.get_ticks_msec()
@@ -1519,12 +1494,12 @@ func _draw_folding(l: Control, c: Vector2, R: float) -> void:
 	_alt_k = move_toward(_alt_k, 1.0 if _alt_on else 0.0, dt / FOLD_TIME)
 	if _cross_k > 0.0:
 		var e := ease(_cross_k, -2.4)
-		var line := Color(ACCENT, 0.7 * minf(1.0, _cross_k * 2.0))
-		var gap := R * 0.09
-		_glow_line(l, Vector2(c.x, c.y - gap), Vector2(c.x, c.y - gap - (R * 1.3 - gap) * e), line, 1.0)
-		_glow_line(l, Vector2(c.x, c.y + gap), Vector2(c.x, c.y + gap + (R * 1.3 - gap) * e), line, 1.0)
-		_glow_line(l, Vector2(c.x - gap, c.y), Vector2(c.x - gap - (R * 1.02 - gap) * e, c.y), line, 1.0)
-		_glow_line(l, Vector2(c.x + gap, c.y), Vector2(c.x + gap + (R * 1.02 - gap) * e, c.y), line, 1.0)
+		var line := Color(WARN, SIGHTS_A * 1.6 * minf(1.0, _cross_k * 2.0))
+		var b := R * lerpf(0.42, 0.24, e)   # (closing in on it)
+		var arm := R * 0.07
+		for q: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p := c + q * b
+			l.draw_polyline(PackedVector2Array([p - Vector2(q.x * arm, 0), p, p - Vector2(0, q.y * arm)]), line, 2.0)
 	if _alt_k > 0.0:
 		var e := ease(_alt_k, -2.4)
 		l.draw_set_transform(Vector2(0.0, c.y * (1.0 - e)), 0.0, Vector2(1.0, maxf(e, 0.02)))   # (squeezed onto the level, opening out)
@@ -1537,16 +1512,17 @@ func _draw_folding(l: Control, c: Vector2, R: float) -> void:
 		l.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## A gauge's moving parts: the bar filled from its foot, the value in its box, the world's name.
+## A gauge's moving parts: its arc lit from its foot, a bright bead at its end, the value beside it, the world's name.
 func _gauge_fill(l: Control, c: Vector2, R: float, side: float, k: float, value: String, sub: String, col: Color) -> void:
 	var g := _gauge_geo(c, R, side)
 	if k > 0.004:
 		var a_lo: float = g[0]
 		var a_k: float = a_lo + (float(g[1]) - a_lo) * k
-		_glow_arc(l, c, R * 1.13, minf(a_lo, a_k), maxf(a_lo, a_k), 12, col, R * 0.055)
-	_text_c(g[3] + Vector2(0, 6.0), value, 18, col, true)
+		l.draw_arc(c, R, minf(a_lo, a_k), maxf(a_lo, a_k), 24, Color(col, SIGHTS_A), 4.0, true)
+		l.draw_circle(c + Vector2.from_angle(a_k) * R, 3.0, Color(col, SIGHTS_TEXT_A), true, -1.0, true)
+	_beside(l, g[2], side, value, 18, Color(col, SIGHTS_TEXT_A))
 	if sub != "":
-		_text_c(g[4] + Vector2(0, 30), sub, 14, DIM)
+		_beside(l, g[2] + Vector2(0.0, 37.0), side, sub, 14, Color(ACCENT, SIGHTS_TEXT_A * 0.7))
 
 
 const COMPASS_MARKS := 40   # (at most, on the bar)

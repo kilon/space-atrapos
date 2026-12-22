@@ -9,6 +9,7 @@
 shader_type spatial;
 
 #include "res://shaders/world/relief.gdshaderinc"
+#include "res://shaders/world/surface.gdshaderinc"
 
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
 uniform vec4 tone : source_color = vec4(0.42, 0.38, 0.34, 1.0);
@@ -18,6 +19,7 @@ uniform float frost = 0.0;      // 0: stone .. 1: ice (its grain fainter, bluer 
 uniform float moss = -1.0;      // a planet's boulders: how much moss in their hollows (< 0: judged from the world's tone)
 
 varying vec3 v_obj;
+varying vec3 v_on;             // (its mesh's own normal)
 varying flat float v_own;       // (this rock's own: its shade, its stone)
 varying flat float v_scale;     // (m a unit of its mesh)
 varying flat float v_planet;    // (1: a planet's boulder - lichen and moss)
@@ -29,6 +31,7 @@ vec3 rot(vec3 v, vec3 k, float a) {
 
 void vertex() {
 	v_obj = VERTEX;
+	v_on = NORMAL;
 	vec3 k = normalize(INSTANCE_CUSTOM.xyz * 2.0 - 1.0 + vec3(0.001));
 	float a = clock * (INSTANCE_CUSTOM.w - 0.5) * 0.6;
 	VERTEX = rot(VERTEX, k, a);
@@ -43,59 +46,39 @@ void vertex() {
 	v_tov = transpose(inverse(mv)) * r * v_scale;
 }
 
-// A crack's depth (0..1) from a noise's value `v` about 0.5, and its slope.
-vec2 crack(float v, float w) {
-	float r = v - 0.5;
-	float t = clamp(abs(r) / w, 0.0, 1.0);
-	return vec2(1.0 - t * t * (3.0 - 2.0 * t), -6.0 * t * (1.0 - t) / w * sign(r));
-}
-
 void fragment() {
 	vec3 p = v_obj;
 	float s = v_scale;
 	float px = length(fwidth(p)) * s;                       // (m a pixel)
 	float near = 1.0 - smoothstep(0.004, 0.03, px);         // (the millimetres' grain: only close)
 	float mid = 1.0 - smoothstep(0.03, 0.25, px);
-	// The height (in its mesh's units) and its gradient: lumps, two sets of cracks, the grain.
-	vec4 L = rl_fbm3(p * 1.7 + v_own * 13.0, 3, 0.5, 1.0);
-	float h = 0.05 * L.x;
-	vec3 g = 0.05 * 1.7 * L.yzw;
-	// (cracks: a few long fractures - a noise's mid-line where a second noise lets them run - and finer ones close)
-	vec4 C1 = rl_noise3(p * 1.6 + 5.3);
-	vec2 c1 = crack(C1.x, 0.016);
+	// Its stone: broken faces, cracks, a grain (stone) or beds laid one on another (strata - a third of the rocks), baked
+	// with their normals: once the rock's own size over all of it, and once in metres - there however close you stand.
+	vec3 on = normalize(v_on);
+	vec3 dx = dFdx(p), dy = dFdy(p);
+	int kind = fract(v_own * 5.3) < 0.2 && frost < 0.5 ? 9 : 8;
+	vec4 L = rl_fbm3(p * 1.7 + v_own * 13.0, 2, 0.5, 1.0);
+	float h1;
+	float h2;
+	vec4 T1 = sf_solid(p + v_own * 7.0, dx, dy, on, kind, 0.75, h1);
+	vec4 T2 = sf_solid(p * s, dx * s, dy * s, on, 8, s > 6.0 ? 2.6 : 1.0, h2);
+	float use2 = smoothstep(0.35, 0.9, s) * mid;                // (a small stone: its one size is both)
+	vec3 g = 0.05 * 1.7 * L.yzw + T1.xyz * 0.65 + T2.xyz * 0.75 * use2;
 	vec4 CM = rl_noise3(p * 0.8 + 17.0);
-	float run = smoothstep(0.55, 0.7, CM.x);
-	vec4 C2 = rl_noise3(p * 6.1 + 11.7);
-	vec2 c2 = crack(C2.x, 0.03);
-	float run2 = smoothstep(0.55, 0.7, rl_noise3(p * 2.3 + 1.0).x) * mid;
-	float cr = max(c1.x * run, c2.x * 0.5 * run2);
-	h -= 0.02 * c1.x * run + 0.006 * c2.x * run2;
-	g -= 0.02 * run * c1.y * 1.6 * C1.yzw + 0.006 * run2 * c2.y * 6.1 * C2.yzw;
-	vec4 M = rl_fbm3(p * s * 2.6 + 40.0, 2, 0.5, 1.0);           // (its knobbly face: centimetres, in metres)
-	h += 0.012 / s * M.x * mid;
-	g += 0.012 * 2.6 * M.yzw * mid;
-	vec4 F = rl_fbm3(p * s * 11.0, 2, 0.55, near);
-	h += 0.003 / s * F.x * near;
-	g += 0.003 * 11.0 * F.yzw * near;
-	// Its stone: the world's tone held to natural stone, this rock's own shade, mottled, a second mineral in
-	// blotches, specks (close), pale veins, its cracks and hollows darker.
+	float cr = (1.0 - smoothstep(0.03, 0.16, h1)) + (1.0 - smoothstep(0.03, 0.14, h2)) * 0.6 * use2;
+	cr = min(cr, 1.0);
+	// The world's tone held to natural stone, this rock's own shade, mottled, a second mineral in blotches, pale veins.
 	float k = fract(v_own * 3.7);
 	vec3 base = stone_tone(tone.rgb, mix(0.25, 0.9, k)) * (1.0 + 0.35 * fract(v_own * 7.1));
 	float m1 = texture(noise_tex, p * 0.9).r * 0.6 + texture(noise_tex, p * 3.3).r * 0.4;
-	vec3 stone = base * (0.62 + 0.62 * m1) * (0.82 + 0.36 * mix(0.5, M.x, mid)) * (0.92 + 0.16 * mix(0.5, F.x, near));
+	vec3 stone = base * (0.95 + 0.55 * m1) * mix(1.0, T1.w * 2.0, kind == 9 ? 0.7 : 0.9) * mix(1.0, T2.w * 2.0, use2 * 0.7);
 	float blot = smoothstep(0.35, 0.85, L.x + (m1 - 0.5) * 0.5);
-	stone = mix(stone, stone_tone(tone.rgb, 1.0 - k) * (0.8 + 0.5 * m1), blot * 0.2);
-	// (specks: a grain here and there, pale or dark - one to a little cell of its own, at its own place)
-	vec3 sp = p * s * 45.0;
-	vec3 cell = floor(sp);
-	float sh = rl_hash3(cell);
-	vec3 off = vec3(rl_hash3(cell + 0.37 * 7.0), rl_hash3(cell + 13.0), rl_hash3(cell + 29.0)) * 0.5 + 0.25;
-	float spk = (1.0 - smoothstep(0.12, 0.2, length(fract(sp) - off))) * step(0.55, sh) * near;
-	stone = mix(stone, stone * (sh > 0.8 ? 1.5 : 0.55), spk * 0.55);
+	stone = mix(stone, stone * mix(vec3(1.0), stone_tone(tone.rgb, 1.0 - k) / max(base, vec3(0.02)), 0.8), blot * 0.35);
+	vec4 F = near > 0.0 ? rl_noise3(p * s * 24.0) : vec4(0.5, 0.0, 0.0, 0.0);
 	float vein = (1.0 - smoothstep(0.004, 0.012, abs(rl_noise3(p * 1.3 + 2.2).x - 0.5))) * smoothstep(0.6, 0.7, CM.x) * mid;   // (a pale vein, now and then)
 	stone = mix(stone, mix(stone, vec3(0.78, 0.76, 0.72) * dot(base, vec3(0.33)) * 2.0, 0.7), vein * 0.55);
 	float hollow = smoothstep(0.55, 0.3, L.x);              // (0..1: the low, sheltered parts)
-	stone *= (1.0 - 0.55 * cr) * (1.0 - 0.22 * hollow);
+	stone *= (1.0 - 0.2 * cr) * (1.0 - 0.22 * hollow);
 	float ro = rough - 0.08 * vein;
 	vec3 ice = tone.rgb * (0.82 + 0.3 * m1) * mix(vec3(0.78, 0.88, 1.0), vec3(1.0), smoothstep(0.3, 0.7, m1));
 	vec3 col = mix(stone, ice, frost);
@@ -114,7 +97,7 @@ void fragment() {
 		col = mix(col, mix(lcol, col, 0.4) * (0.8 + 0.4 * F.x), lich * 0.45);
 		ro = mix(ro, 1.0, lich);
 		vec4 MN = rl_noise3(pm * 1.4 + 7.0);
-		float mm = smoothstep(0.7, 0.86, hollow * 0.5 + cr * 0.5 + MN.x * 0.45) * mk;
+		float mm = smoothstep(0.7, 0.86, hollow * 0.62 + cr * 0.12 + MN.x * 0.45) * mk;
 		vec4 MF = rl_noise3(pm * 60.0);                       // (its tufts)
 		vec3 mcol = mix(vec3(0.035, 0.038, 0.018), vec3(0.085, 0.09, 0.045), MN.x) * (0.7 + 0.6 * MF.x * near);
 		col = mix(col, mcol, mm);

@@ -26,6 +26,7 @@ const LIFT_MAX := 6.6          # how high its thrusters lift its deck over the r
 const LIFT_MIN := -0.3         # how low it sinks (just off the deck)
 
 ## (Spline cages - props_ec.gd, always) Its ECM's layers: the hull, and its clamp jaw (the moving piece).
+const DRESS := "res://scripts/world/looks/hover_dress.gd"   # (the hover craft's pads)
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Loader"], ["glow", "Plumes"], ["part:clamp#*", "Clamps"]]
 
@@ -91,11 +92,7 @@ static func _body() -> ArrayMesh:
 	# The hover pads: a housing under the hull each, its lit face down (an engine's blue), a steel ring round it.
 	for p: Vector2 in PADS:
 		var c := Vector3(p.x, HOVER, p.y)
-		m.cyl(c + Vector3(0, 0.02, 0), c + Vector3(0, 0.16, 0), PAD_R + 0.07, PAD_R + 0.1, EmpireKit.IRON, 16)
-		m.cyl(c + Vector3(0, -0.01, 0), c + Vector3(0, 0.03, 0), PAD_R + 0.07, PAD_R + 0.07, EmpireKit.STEEL, 16, false)
-		m.tone = EmpireKit.LAMP_BLUE
-		m.disc(c + Vector3(0, -0.012, 0), Vector3.DOWN, Vector3.FORWARD, PAD_R, EmpireKit.LAMP, 16)
-		m.tone = 0.0
+		load(DRESS).pad(m, c, PAD_R * 0.92, 14)
 	# The thrusters: two nozzles in the stern, blue in their throats; a vent grille over them.
 	for sx in [-1.0, 1.0]:
 		var a := Vector3(sx * 0.55, 0.78, TAIL_Z - 0.1)
@@ -129,6 +126,34 @@ static func _body() -> ArrayMesh:
 		m.panel(Vector3(0, CAB_H + 0.12, CAB_Z + 1.15) + d, Basis(Vector3.UP, k * PI * 0.5) * Vector3(0.06, 0, 0), Vector3(0, 0.06, 0), EmpireKit.LAMP, d, 0.4)
 	for sx in [-1.0, 1.0]:   # (its emblem on the cab's flanks)
 		m.disc(Vector3(sx * (CAB_W - 0.08), 1.45, CAB_Z + 1.05), Vector3(sx, 0, 0), Vector3.UP, 0.2, EmpireKit.ROUNDEL, 18)
+	# (2026-12-22: its armour - inside its old width, so it slips between the racks as before: plates along the deck's
+	# flanks with a line of light over them, the windscreen's frame, intakes behind the cab, louvres on its flanks, a fin
+	# and an aerial on the roof, petals round its thrusters)
+	for sx: float in [-1.0, 1.0]:
+		var dx := sx * (DECK_W * 0.5 - 0.004)
+		for k in 3:
+			var z := NOSE_Z + 0.78 + k * 1.02
+			m.boxat(Vector3(0.03, 0.2, 0.9), Vector3(dx, 0.73, z), EmpireKit.MAIN)
+			m.boxat(Vector3(0.036, 0.2, 0.1), Vector3(dx, 0.73, z - 0.34), EmpireKit.ACCENT)
+			m.boxat(Vector3(0.036, 0.03, 0.6), Vector3(dx, 0.71, z + 0.08), EmpireKit.IRON)
+		m.tone = EmpireKit.LAMP_BLUE
+		m.boxat(Vector3(0.03, 0.018, 3.0), Vector3(dx, 0.87, NOSE_Z + 1.85), EmpireKit.LAMP)
+		m.tone = 0.0
+		var wx := sx * (CAB_W - 0.13)
+		m.cyl(Vector3(wx, 1.13, CAB_Z - 0.01), Vector3(wx - sx * 0.12, CAB_H, CAB_Z + 0.49), 0.035, 0.035, EmpireKit.STEEL, 8)
+		m.cyl(Vector3(sx * 0.3, 1.13, CAB_Z - 0.01), Vector3(sx * 0.27, CAB_H, CAB_Z + 0.49), 0.02, 0.02, EmpireKit.STEEL, 6)
+		for k in 4:
+			m.boxat(Vector3(0.04, 0.03, 0.34), Vector3(sx * (CAB_W - 0.1), 1.24 + k * 0.07, CAB_Z + 0.62), EmpireKit.STEEL)
+		m.boxat(Vector3(0.24, 0.05, 0.5), Vector3(sx * (CAB_W - 0.15), 1.1, TAIL_Z - 0.42), EmpireKit.IRON)
+		m.boxat(Vector3(0.02, 0.2, 0.62), Vector3(sx * (CAB_W - 0.003), 0.8, CAB_Z + 0.7), EmpireKit.STEEL)
+		var tc := Vector3(sx * 0.55, 0.78, TAIL_Z + 0.09)
+		for k in 6:
+			var q := Basis(Vector3.BACK, TAU * k / 6.0)
+			m.box(Vector3(0.12, 0.02, 0.14), Transform3D(q, tc + q * Vector3(0, 0.19, 0)), EmpireKit.STEEL)
+		m.boxat(Vector3(0.3, 0.1, 0.05), Vector3(sx * 0.32, 0.7, NOSE_Z + 0.01), EmpireKit.IRON)   # (the headlights' housings)
+	for x: float in [-0.42, 0.42]:   # (two low fins along its roof)
+		m.boxat(Vector3(0.05, 0.12, 0.62), Vector3(x, CAB_H + 0.04, TAIL_Z - 0.62), EmpireKit.ACCENT)
+	m.cyl(Vector3(-0.55, CAB_H - 0.02, CAB_Z + 1.0), Vector3(-0.55, CAB_H + 0.45, CAB_Z + 1.06), 0.015, 0.01, EmpireKit.STEEL, 6)
 	# The nose: a hazard band, headlights; tail lamps at the stern.
 	m.panel(Vector3(0, 0.78, NOSE_Z - 0.005), Vector3(0.42, 0, 0), Vector3(0, 0.05, 0), EmpireKit.HAZARD, Vector3.FORWARD)
 	for sx in [-1.0, 1.0]:

@@ -255,9 +255,9 @@ func test_farm_rigs() -> void:
 	FR.tick(0.5)
 	check_lt(absf(float(Engine.get_meta("fr_farm_t_olive", 0.0)) + 0.25), 0.01, "its pace reaches the shader's clock shift")
 	var sh := FileAccess.get_file_as_string("res://shaders/world/farm.gdshader")
-	check(sh.contains("farm_sway_olive") and sh.contains("instance uniform int farm_sway"), "farm.gdshader sways the marked instances")
+	check(sh.contains("farm_sway_olive") and sh.contains("uniform int farm_sway"), "farm.gdshader sways what is marked")
 	var fs := FileAccess.get_file_as_string("res://scripts/world/life/farm_site.gd")
-	check(fs.contains('"farm_sway", 1') and fs.contains('"farm_sway", 2') and fs.contains('"farm_sway", 3'), "the farm marks its olive trees, grain and vines")
+	check(fs.contains('"farm_sway", kind') and fs.contains('"motion", "olive"'), "the farm marks its olive trees, grain and vines")
 	var d2: Dictionary = MorpheasAdapters.all().filter(func(e): return e["id"] == "farm_plants")[0]
 	var made: Dictionary = d2["build"].call(null, {"params": {"kind": "grain"}})
 	check(made.has("model") and not made.has("error"), "a Morpheas entry shows the parts")

@@ -919,6 +919,18 @@ static func _shell(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 				if k < n and cl > 0.0 and z + (len - 0.4) / n * 0.5 > gz + 0.5:
 					for side in [-1.0, 1.0]:
 						m.boxat(Vector3(0.5 * cl, 0.06, len / n - 0.9), Vector3(side * hw * 0.45, ceil - 0.03, z + (len - 0.4) / n * 0.5), EmpireKit.LAMP)
+			# Conduits along each wall's head, through the ribs: a pipe, a thinner one in the accent, a cable tray, clamps.
+			for side: float in [-1.0, 1.0]:
+				if roof < 1.0 or i == rooms.size() - 1 or not (walled[side] as Array).is_empty() or (i == LOWER[0] and side > 0.0):
+					continue
+				var pa := z1 - roof + 0.05
+				var px := side * (hw - 0.3 * rs - 0.1)
+				m.cyl(Vector3(px, ceil - 0.1, pa), Vector3(px, ceil - 0.1, z1 - 0.05), 0.055, 0.055, EmpireKit.STEEL, 10, false)
+				m.cyl(Vector3(px - side * 0.14, ceil - 0.075, pa), Vector3(px - side * 0.14, ceil - 0.075, z1 - 0.05), 0.03, 0.03, EmpireKit.ACCENT, 8, false)
+				m.boxat(Vector3(0.16, 0.05, z1 - 0.1 - pa), Vector3(px - side * 0.3, ceil - 0.045, (pa + z1 - 0.05) * 0.5), EmpireKit.IRON)
+				var nc := maxi(1, int(roof / 1.6))
+				for c in nc:
+					m.boxat(Vector3(0.36, 0.16, 0.06), Vector3(px - side * 0.07, ceil - 0.08, pa + (c + 0.5) * roof / nc), EmpireKit.IRON)
 			# End walls, open where the next room on the deck joins (the tail: its door; the bridge's front: the windows;
 			# the lounge's aft end and the hold's fore end: closed).
 			for e in [[z0, j - 1], [z1, j + 1]]:
@@ -1041,22 +1053,65 @@ static func _sill(m: EmpireKit.Mesher, lay: Dictionary, side: float, hw: float, 
 
 ## A Minoan seat: a steel base on a pedestal, cream leather, red bolsters, its armrests' screens; facing -z.
 static func _chair(m: EmpireKit.Mesher, at: Vector3, k: float, crest := false) -> void:
-	var b := func(size: Vector3, p: Vector3, zone: int, tilt: float) -> void:
-		m.box(size * k, Transform3D(Basis(Vector3.RIGHT, tilt), at + p * k), zone)
-	m.cyl(at, at + Vector3(0, 0.38 * k, 0), 0.42 * k, 0.32 * k, EmpireKit.STEEL, 12)
-	b.call(Vector3(1.0, 0.22, 0.9), Vector3(0, 0.5, 0), EmpireKit.STEEL, 0.0)
-	b.call(Vector3(0.62, 0.18, 0.84), Vector3(0, 0.68, -0.02), EmpireKit.LEATHER, 0.0)
-	for sx in [-1.0, 1.0]:
-		b.call(Vector3(0.14, 0.22, 0.86), Vector3(sx * 0.36, 0.72, -0.02), EmpireKit.CLOTH, 0.0)
-		b.call(Vector3(0.26, 0.5, 0.9), Vector3(sx * 0.56, 0.75, -0.05), EmpireKit.STEEL, 0.0)
-		b.call(Vector3(0.26, 0.08, 0.86), Vector3(sx * 0.56, 1.03, -0.05), EmpireKit.LEATHER, 0.0)
+	var s := func(size: Vector3, p: Vector3, zone: int, tilt := 0.0, r := 0.05) -> void:
+		soft(m, size * k, Transform3D(Basis(Vector3.RIGHT, tilt), at + p * k), zone, r * k)
+	# (its foot: a flange, a ram, a collar)
+	m.cyl(at, at + Vector3(0, 0.05 * k, 0), 0.46 * k, 0.43 * k, EmpireKit.IRON, 16)
+	m.cyl(at + Vector3(0, 0.05 * k, 0), at + Vector3(0, 0.16 * k, 0), 0.34 * k, 0.17 * k, EmpireKit.STEEL, 16)
+	m.cyl(at + Vector3(0, 0.16 * k, 0), at + Vector3(0, 0.4 * k, 0), 0.13 * k, 0.13 * k, EmpireKit.STEEL, 12)
+	s.call(Vector3(0.96, 0.2, 0.92), Vector3(0, 0.49, 0), EmpireKit.STEEL, 0.0, 0.07)       # (the pan)
+	s.call(Vector3(0.6, 0.16, 0.46), Vector3(0, 0.67, 0.14), EmpireKit.LEATHER)              # (the seat: two pads, the front one's lip rolled down)
+	s.call(Vector3(0.6, 0.17, 0.4), Vector3(0, 0.68, -0.28), EmpireKit.LEATHER, -0.08, 0.07)
+	for sx: float in [-1.0, 1.0]:
+		s.call(Vector3(0.12, 0.24, 0.84), Vector3(sx * 0.35, 0.72, -0.02), EmpireKit.CLOTH, 0.0, 0.045)
+		s.call(Vector3(0.2, 0.42, 0.8), Vector3(sx * 0.56, 0.76, 0.0), EmpireKit.STEEL, 0.0, 0.06)
+		s.call(Vector3(0.24, 0.09, 0.9), Vector3(sx * 0.56, 1.02, -0.05), EmpireKit.LEATHER, 0.0, 0.035)
+		m.boxat(Vector3(0.012, 0.03, 0.6) * k, at + Vector3(sx * 0.665, 0.84, 0.0) * k, EmpireKit.LAMP)   # (a lit line down each arm)
 		m.panel(at + Vector3(sx * 0.56, 1.075, -0.3) * k, Vector3(0.065 * k, 0, 0), Vector3(0, -0.015, 0.085) * k, EmpireKit.SCREEN, Vector3(0, 1, 0.18))   # (small, tilted to the seat)
-		b.call(Vector3(0.16, 1.0, 0.24), Vector3(sx * 0.4, 1.3, 0.42), EmpireKit.CLOTH, 0.12)
-	b.call(Vector3(0.66, 1.0, 0.22), Vector3(0, 1.3, 0.44), EmpireKit.LEATHER, 0.12)
-	b.call(Vector3(0.9, 1.1, 0.12), Vector3(0, 1.3, 0.58), EmpireKit.STEEL, 0.12)
-	b.call(Vector3(0.7, 0.32, 0.26), Vector3(0, 1.95, 0.52), EmpireKit.CLOTH, 0.12)
+		s.call(Vector3(0.16, 0.94, 0.24), Vector3(sx * 0.39, 1.28, 0.42), EmpireKit.CLOTH, 0.12, 0.06)    # (the back's bolsters)
+	for q in 3:   # (the back: three pads)
+		var y := 0.97 + q * 0.3
+		s.call(Vector3(0.62, 0.285, 0.2), Vector3(0, y, 0.4 + (y - 1.3) * 0.12), EmpireKit.LEATHER, 0.12, 0.05)
+	s.call(Vector3(0.94, 1.14, 0.14), Vector3(0, 1.3, 0.59), EmpireKit.STEEL, 0.12, 0.06)               # (its shell, a spine down it)
+	s.call(Vector3(0.18, 0.96, 0.08), Vector3(0, 1.28, 0.68), EmpireKit.IRON, 0.12, 0.03)
+	for sx: float in [-1.0, 1.0]:
+		s.call(Vector3(0.05, 0.2, 0.05), Vector3(sx * 0.17, 1.83, 0.56), EmpireKit.STEEL, 0.12, 0.012)
+	s.call(Vector3(0.62, 0.28, 0.2), Vector3(0, 1.97, 0.53), EmpireKit.CLOTH, 0.12, 0.07)
 	if crest:
-		m.disc(at + Vector3(0, 1.95, 0.37) * k, Vector3(0, 0.12, -1).normalized(), Vector3.UP, 0.12 * k, EmpireKit.ROUNDEL, 16)
+		m.disc(at + Vector3(0, 1.97, 0.415) * k, Vector3(0, 0.12, -1).normalized(), Vector3.UP, 0.11 * k, EmpireKit.ROUNDEL, 16)
+
+
+## A soft box (a cushion, a moulded shell): `size` full, placed by `xf`, its edges and corners cut back by `r` - an
+## eight-sided outline, narrower at its two faces. All quads.
+static func soft(m: EmpireKit.Mesher, size: Vector3, xf: Transform3D, zone: int, r: float) -> void:
+	# (its two broad faces across its thinnest side)
+	var ax := size.min_axis_index()
+	var u := (ax + 1) % 3
+	var w := (ax + 2) % 3
+	var h := size * 0.5
+	r = minf(r, minf(h[u], h[w]) * 0.7)
+	var rt := minf(r, h[ax] * 0.8)
+	var rings: Array = []
+	for l: Array in [[-1.0, 1.0], [-1.0, 0.0], [1.0, 0.0], [1.0, 1.0]]:
+		var inset := r * 0.7 * float(l[1])
+		var d := float(l[0]) * (h[ax] - rt * float(1.0 - l[1]))
+		var a := h[u] - inset
+		var b := h[w] - inset
+		var ring: Array = []
+		for q: Array in [[a - r, -b], [a, -b + r], [a, b - r], [a - r, b], [-a + r, b], [-a, b - r], [-a, -b + r], [-a + r, -b]]:
+			var v := Vector3.ZERO
+			v[ax] = d
+			v[u] = q[0]
+			v[w] = q[1]
+			ring.append(xf * v)
+		rings.append(ring)
+	for i in 3:
+		for k in 8:
+			var n := (k + 1) % 8
+			m.quad(rings[i][k], rings[i][n], rings[i + 1][n], rings[i + 1][k], zone, xf.origin)
+	for e: Array in [rings[0], rings[3]]:
+		for q: Array in [[0, 1, 2, 3], [0, 3, 4, 7], [7, 4, 5, 6]]:
+			m.quad(e[q[0]], e[q[1]], e[q[2]], e[q[3]], zone, xf.origin)
 
 
 ## A potted plant (a few broad leaves).
@@ -1355,13 +1410,16 @@ static func _side_chair(m: EmpireKit.Mesher, at: Vector3, f: Vector3) -> void:
 	var b := Basis.looking_at(f, Vector3.UP)
 	var box := func(size: Vector3, p: Vector3, zone: int) -> void:
 		m.box(size, Transform3D(b, at + b * p), zone)
-	for lx in [-0.19, 0.19]:
-		for lz in [-0.19, 0.19]:
-			box.call(Vector3(0.04, 0.42, 0.04), Vector3(lx, 0.21, lz), EmpireKit.STEEL)
-	box.call(Vector3(0.46, 0.05, 0.46), Vector3(0, 0.425, 0), EmpireKit.STEEL)
-	box.call(Vector3(0.42, 0.04, 0.42), Vector3(0, 0.46, 0), EmpireKit.LEATHER)
-	box.call(Vector3(0.44, 0.5, 0.05), Vector3(0, 0.72, 0.21), EmpireKit.STEEL)
-	box.call(Vector3(0.38, 0.12, 0.03), Vector3(0, 0.86, 0.19), EmpireKit.ACCENT)
+	var pad := func(size: Vector3, p: Vector3, zone: int, tilt := 0.0, r := 0.02) -> void:
+		soft(m, size, Transform3D(b * Basis(Vector3.RIGHT, tilt), at + b * p), zone, r)
+	for lx: float in [-0.19, 0.19]:   # (splayed legs, the back ones up into the back's posts)
+		m.cyl(at + b * Vector3(lx * 1.12, 0, -0.21), at + b * Vector3(lx, 0.42, -0.17), 0.017, 0.022, EmpireKit.STEEL, 8)
+		m.cyl(at + b * Vector3(lx * 1.12, 0, 0.23), at + b * Vector3(lx, 0.42, 0.18), 0.017, 0.022, EmpireKit.STEEL, 8)
+		m.cyl(at + b * Vector3(lx, 0.42, 0.18), at + b * Vector3(lx * 0.95, 0.93, 0.25), 0.022, 0.016, EmpireKit.STEEL, 8)
+	pad.call(Vector3(0.46, 0.045, 0.46), Vector3(0, 0.42, 0), EmpireKit.STEEL, 0.0, 0.05)
+	pad.call(Vector3(0.43, 0.05, 0.43), Vector3(0, 0.455, 0), EmpireKit.LEATHER, 0.0, 0.05)
+	pad.call(Vector3(0.4, 0.27, 0.05), Vector3(0, 0.76, 0.215), EmpireKit.LEATHER, 0.13, 0.04)
+	pad.call(Vector3(0.42, 0.06, 0.06), Vector3(0, 0.92, 0.245), EmpireKit.ACCENT, 0.13, 0.018)
 
 
 ## A bar stool (its seat 0.8 m up - the "stool" clip's) at `at`.
@@ -1374,13 +1432,13 @@ static func _stool(m: EmpireKit.Mesher, at: Vector3) -> void:
 
 ## A sofa (`l` long, along z; its seat 0.46 m up) at `at`, facing `sx` (-1: -x, 1: +x).
 static func _sofa(m: EmpireKit.Mesher, at: Vector3, l: float, sx: float) -> void:
-	m.boxat(Vector3(0.9, 0.36, l), at + Vector3(0, 0.18, 0), EmpireKit.STEEL)
-	m.boxat(Vector3(0.82, 0.1, l - 0.3), at + Vector3(sx * 0.02, 0.41, 0), EmpireKit.LEATHER)
-	m.boxat(Vector3(0.22, 0.62, l), at + Vector3(-sx * 0.36, 0.67, 0), EmpireKit.CLOTH)
+	soft(m, Vector3(0.9, 0.36, l), Transform3D(Basis.IDENTITY, at + Vector3(0, 0.18, 0)), EmpireKit.STEEL, 0.05)
+	soft(m, Vector3(0.82, 0.1, l - 0.3), Transform3D(Basis.IDENTITY, at + Vector3(sx * 0.02, 0.41, 0)), EmpireKit.LEATHER, 0.05)
+	soft(m, Vector3(0.22, 0.62, l), Transform3D(Basis.IDENTITY, at + Vector3(-sx * 0.36, 0.67, 0)), EmpireKit.CLOTH, 0.05)
 	for sz in [-1.0, 1.0]:
-		m.boxat(Vector3(0.9, 0.62, 0.16), at + Vector3(0, 0.45, sz * (l * 0.5 - 0.08)), EmpireKit.CLOTH)
+		soft(m, Vector3(0.9, 0.62, 0.16), Transform3D(Basis.IDENTITY, at + Vector3(0, 0.45, sz * (l * 0.5 - 0.08))), EmpireKit.CLOTH, 0.05)
 	for k in int(l / 0.9):   # (its cushions against its back)
-		m.boxat(Vector3(0.16, 0.4, 0.7), at + Vector3(-sx * 0.2, 0.68, -l * 0.5 + 0.5 + k * 0.9), EmpireKit.ACCENT if k % 2 == 0 else EmpireKit.MAIN)
+		soft(m, Vector3(0.16, 0.4, 0.7), Transform3D(Basis.IDENTITY, at + Vector3(-sx * 0.2, 0.68, -l * 0.5 + 0.5 + k * 0.9)), EmpireKit.ACCENT if k % 2 == 0 else EmpireKit.MAIN, 0.05)
 
 
 ## The lounge (the upper deck aft, over the engine room): a bay off each side out to the windows in the hull's flanks
@@ -1422,8 +1480,12 @@ static func _lounge(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 			var at := Vector3(kx + 0.14, y + 0.02, b0.z + 0.25 + j * 0.22)
 			var tall := 0.22 + 0.08 * float((j + k) % 3)
 			var z: int = [EmpireKit.ACCENT, EmpireKit.GOLD, EmpireKit.LEAVES, EmpireKit.IRON][(j * 3 + k) % 4]
-			m.cyl(at, at + Vector3(0, tall, 0), 0.05, 0.05, z, 8)
-			m.cyl(at + Vector3(0, tall, 0), at + Vector3(0, tall + 0.08, 0), 0.05, 0.018, z, 8)
+			var fat := [0.05, 0.038, 0.058][(j * 2 + k) % 3] as float   # (a bottle: its body, shoulder, neck, stopper)
+			var body := tall * (0.72 if fat > 0.045 else 0.9)
+			m.cyl(at, at + Vector3(0, body, 0), fat, fat * 0.94, z, 8, false)
+			m.cyl(at + Vector3(0, body, 0), at + Vector3(0, body + 0.045, 0), fat * 0.94, 0.016, z, 8, false)
+			m.cyl(at + Vector3(0, body + 0.045, 0), at + Vector3(0, tall + 0.07, 0), 0.016, 0.014, z, 6, false)
+			m.cyl(at + Vector3(0, tall + 0.06, 0), at + Vector3(0, tall + 0.085, 0), 0.019, 0.019, EmpireKit.STEEL if z == EmpireKit.GOLD else EmpireKit.GOLD, 6)
 	m.boxat(Vector3(0.04, 1.4, bl + 0.2), Vector3(kx + 0.27, UP + 1.85, bz), EmpireKit.IRON)   # (their backing, on the wall)
 	_mark(m, lay, "bar_stools")
 	for z: float in BAR_STOOLS:
@@ -1438,13 +1500,13 @@ static func _lounge(m: EmpireKit.Mesher, lay: Dictionary) -> void:
 	_mark(m, lay, "sofa")
 	var sf := place(lay, Vector3(-2.2, UP, 13.35))
 	var sl := float(v["couch_length"])
-	m.boxat(Vector3(sl, 0.36, 0.9), sf + Vector3(0, 0.18, 0), EmpireKit.STEEL)
-	m.boxat(Vector3(sl - 0.3, 0.1, 0.82), sf + Vector3(0, 0.41, -0.02), EmpireKit.LEATHER)
-	m.boxat(Vector3(sl, 0.62, 0.22), sf + Vector3(0, 0.67, 0.34), EmpireKit.CLOTH)
+	soft(m, Vector3(sl, 0.36, 0.9), Transform3D(Basis.IDENTITY, sf + Vector3(0, 0.18, 0)), EmpireKit.STEEL, 0.05)
+	soft(m, Vector3(sl - 0.3, 0.1, 0.82), Transform3D(Basis.IDENTITY, sf + Vector3(0, 0.41, -0.02)), EmpireKit.LEATHER, 0.05)
+	soft(m, Vector3(sl, 0.62, 0.22), Transform3D(Basis.IDENTITY, sf + Vector3(0, 0.67, 0.34)), EmpireKit.CLOTH, 0.05)
 	for sx in [-1.0, 1.0]:
-		m.boxat(Vector3(0.16, 0.62, 0.9), sf + Vector3(sx * (sl * 0.5 - 0.08), 0.45, 0), EmpireKit.CLOTH)
+		soft(m, Vector3(0.16, 0.62, 0.9), Transform3D(Basis.IDENTITY, sf + Vector3(sx * (sl * 0.5 - 0.08), 0.45, 0)), EmpireKit.CLOTH, 0.05)
 	for k in int(sl / 0.9):   # (its cushions against its back)
-		m.boxat(Vector3(0.7, 0.4, 0.16), sf + Vector3(-sl * 0.5 + 0.5 + k * 0.9, 0.68, 0.2), EmpireKit.ACCENT if k % 2 == 0 else EmpireKit.MAIN)
+		soft(m, Vector3(0.7, 0.4, 0.16), Transform3D(Basis.IDENTITY, sf + Vector3(-sl * 0.5 + 0.5 + k * 0.9, 0.68, 0.2)), EmpireKit.ACCENT if k % 2 == 0 else EmpireKit.MAIN, 0.05)
 	_mark(m, lay, "lounge_plant_L")
 	_plant(m, place(lay, Vector3(-4.4, UP, 8.6)), ps)
 	_mark(m, lay, "lounge_plant_aft")

@@ -137,7 +137,7 @@ func test_fields_on_dry_ground_off_the_roads() -> void:
 			var worst := 0.0
 			var n := 0
 			for k in range(0, vs.size(), 7):
-				var kind := int(cs[k].a * 8.0)
+				var kind := int(cs[k].a * FL.KINDS)
 				if kind == FL.GRAIN:
 					continue
 				var g := xf * vs[k]

@@ -11,7 +11,7 @@ extends RefCounted
 const T := preload("res://scripts/world/life/cosmos_town.gd")
 const FACE := 0.15          # m: a wall's outer face from its cells' edge (BuildKit.WALL_T / 2)
 const H := 3.2              # a storey (BuildKit.WALL_H)
-const PORCH := 1.5          # m from the wall's line: a porch's columns
+const PORCH := 1.41         # m from the wall's line: a porch's columns
 const OUTS := [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]
 const INNER := [16, 32, 8, 4]   # (Builder.box's skip: each side's face against the wall)
 
@@ -84,7 +84,7 @@ static func walls(b, mn: Vector2, mx: Vector2, y0: float, storeys: int, door: in
 		for cz in 2:
 			var c := Vector2(mx.x if cx else mn.x, mx.y if cz else mn.y)
 			var i2 := Vector2(-1.0 if cx else 1.0, -1.0 if cz else 1.0)
-			var skip := 0
+			var skip := 2   # (their undersides: 3 cm over the next stone, never seen)
 			for st in storeys:
 				var y := base + st * H + (0.6 if ground and st == 0 else 0.03)
 				var y1 := base + (st + 1) * H - 0.34
@@ -92,7 +92,7 @@ static func walls(b, mn: Vector2, mx: Vector2, y0: float, storeys: int, door: in
 				for k in n:
 					var lx := 0.62 if k % 2 == 0 else 0.4
 					var lz := 1.02 - lx
-					var a := c - i2 * (FACE + 0.1)
+					var a := c - i2 * (FACE + 0.13)   # (3 cm proud of the post where the walls meet - level with it they flickered)
 					var q := c + i2 * Vector2(lx, lz)
 					var ya := lerpf(y, y1, float(k) / n)
 					b.box(Vector3(a.x, ya, a.y), Vector3(q.x, lerpf(y, y1, (k + 1.0) / n) - 0.035, q.y), T.PALE if k % 2 == 0 else T.STONE, false, skip)
@@ -123,7 +123,7 @@ static func _window(b, s: int, mn: Vector2, mx: Vector2, u: float, y: float, fra
 			_bx(b, s, mn, mx, u + d * 0.93, u + d * 1.5, y + 0.98, y + 2.02, FACE, FACE + 0.06, shut)
 			for k in 2:   # (its rails)
 				var ry := y + 1.08 + k * 0.76
-				_bx(b, s, mn, mx, u + d * 0.98, u + d * 1.45, ry, ry + 0.08, FACE + 0.06, FACE + 0.09, shut)
+				_bx(b, s, mn, mx, u + d * 0.98, u + d * 1.45, ry, ry + 0.08, FACE + 0.06, FACE + 0.09, shut, false, INNER[s] | 2 | (12 if s < 2 else 48))   # (its face and top: 3 cm thick, the rest never seen)
 	_bx(b, s, mn, mx, u - 1.0, u + 1.0, y + 0.86, y + 0.98, FACE, FACE + 0.26, T.PALE)
 	_bx(b, s, mn, mx, u - 1.0, u + 1.0, y + 2.02, y + 2.24, FACE, FACE + 0.15, frame)
 	_bx(b, s, mn, mx, u - 1.1, u + 1.1, y + 2.24, y + 2.32, FACE, FACE + 0.26, T.PALE)
@@ -140,7 +140,7 @@ static func _rail(b, s: int, mn: Vector2, mx: Vector2, u0: float, u1: float, y: 
 	_bx(b, s, mn, mx, u0, u1, y + 0.84, y + 0.95, d - 0.12, d + 0.04, T.PALE, false, 0)
 	_bx(b, s, mn, mx, u0, u1, y, y + 0.1, d - 0.1, d + 0.02, T.PALE, false, 2)
 	b.solids.append(_aabb(_at(s, mn, mx, u0, y, d - 0.12), _at(s, mn, mx, u1, y + 0.95, d + 0.04)))
-	var n := maxi(2, roundi((u1 - u0) / 0.45))
+	var n := maxi(2, roundi((u1 - u0) / 0.6))
 	for i in range(1, n):
 		var u := lerpf(u0, u1, float(i) / n)
 		_bx(b, s, mn, mx, u - 0.045, u + 0.045, y + 0.1, y + 0.84, d - 0.085, d + 0.005, T.PALE, false, 3)
@@ -148,8 +148,8 @@ static func _rail(b, s: int, mn: Vector2, mx: Vector2, u0: float, u1: float, y: 
 		_bx(b, s, mn, mx, u - 0.1, u + 0.1, y, y + 1.06, d - 0.14, d + 0.06, T.STONE, false, 2)
 		_bx(b, s, mn, mx, u - 0.06, u + 0.06, y + 0.84, y + 0.93, FACE, d - 0.12, T.PALE, false, 0)
 		b.solids.append(_aabb(_at(s, mn, mx, u - 0.06, y, FACE), _at(s, mn, mx, u + 0.06, y + 0.95, d)))
-		for k in range(1, 5):
-			var dd := lerpf(FACE, d, k / 5.0)
+		for k in range(1, 4):
+			var dd := lerpf(FACE, d, k / 4.0)
 			_bx(b, s, mn, mx, u - 0.04, u + 0.04, y, y + 0.84, dd - 0.04, dd + 0.04, T.PALE, false, 3)
 
 
@@ -476,7 +476,7 @@ static func gate(b, cx: float, z: float, y: float, sd: float) -> void:
 	var n := Vector3(0, 0, sd)
 	b.box(Vector3(cx - 4.9, y, z), Vector3(cx + 4.9, y + 0.16, z - sd * 1.0), T.GILT, false)
 	b.box(Vector3(cx - 4.7, y + 0.16, z - sd * 0.12), Vector3(cx + 4.7, y + 1.5, z - sd * 0.9), T.RED, false)
-	b.box(Vector3(cx - 4.4, y + 0.45, z - sd * 0.06), Vector3(cx + 4.4, y + 1.2, z - sd * 0.9), T.FRESCO, false, 3)
+	b.box(Vector3(cx - 4.4, y + 0.45, z - sd * 0.06), Vector3(cx + 4.4, y + 1.2, z - sd * 0.5), T.FRESCO, false, 3)   # (its back inside the red's: level, they flickered)
 	b.box(Vector3(cx - 5.0, y + 1.5, z + sd * 0.08), Vector3(cx + 5.0, y + 1.7, z - sd * 1.05), T.PALE, false)
 	b.box(Vector3(cx - 1.5, y + 1.7, z - sd * 0.02), Vector3(cx + 1.5, y + 2.3, z - sd * 0.95), T.PALE, false)
 	var f := Vector3(cx, y + 1.0, z - sd * 0.08)
@@ -496,7 +496,7 @@ static func temple(b, e: Dictionary, at: Callable, bx: Callable, cw: float, v0: 
 		var u := sd * cw
 		for i in n + 1:
 			var v := lerpf(v0 + 0.5, v1 - 0.5, float(i) / n)
-			bx.call(b, e, u, v - 0.5, fy, u + sd * 0.3, v + 0.5, top - 1.1, T.STONE, false, 0)
+			bx.call(b, e, u, v - 0.5, fy, u + sd * 0.3, v + 0.5, top - 1.2, T.STONE, false, 0)   # (its top inside the gilt band's)
 			bx.call(b, e, u, v - 0.6, fy, u + sd * 0.42, v + 0.6, fy + 0.7, T.STONE, false, 2)
 			bx.call(b, e, u, v - 0.6, top - 1.5, u + sd * 0.42, v + 0.6, top - 1.1, T.GILT, false, 0)
 		bx.call(b, e, u, v0, fy + 4.3, u + sd * 0.36, v1, fy + 4.55, T.PALE, false, 0)

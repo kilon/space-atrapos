@@ -58,6 +58,11 @@ const PROPS := [
 		["neb2_value", 0.6, 0.0, 1.0, "How bright the second colour is."],
 		["neb_seed", 0, 0, 996, "Other nebulae: the pattern moved on."],
 	]],
+	["Great nebula", [
+		["great_kind", 0, ["its own", "none", "a remnant", "a planetary nebula", "a nursery", "a galaxy"], "The one great thing in this sky: a burst star's remnant, a dying star's shells, a stars' nursery or a spiral galaxy."],
+		["great_scale", 1.0, 0.3, 2.5, "How wide it is across the sky (x its own)."],
+		["great_brightness", 1.0, 0.0, 3.0, "How bright it is (x its own)."],
+	]],
 ]
 
 
@@ -100,6 +105,17 @@ static func material(key: String, tint: Color, noise_tex: Texture3D, params := {
 	sky_mat.set_shader_parameter("neb_b", Color.from_hsv(fmod(tint.h + turn + rng.randf() * 0.2, 1.0), sv.x, sv.y))
 	var axis := Vector3(rng.randf_range(-0.4, 0.4), 1.0, rng.randf_range(-0.4, 0.4))
 	sky_mat.set_shader_parameter("band_axis", axis + Vector3(f.call("band_tilt_x"), 0, f.call("band_tilt_z")) if m.has("band_tilt_x") or m.has("band_tilt_z") else axis)
+	# (its great nebula or galaxy: one to a system, where and which by its seed - in the seed's order after the rest)
+	var up := rng.randf_range(-0.45, 0.6)
+	var az := rng.randf() * TAU
+	var kind := rng.randi() % 4
+	if m.has("great_kind"):
+		kind = int(val(m, "great_kind")) - 2
+	sky_mat.set_shader_parameter("great_kind", kind)
+	sky_mat.set_shader_parameter("great_dir", Vector3(cos(az), up, sin(az)).normalized())
+	sky_mat.set_shader_parameter("great_turn", rng.randf_range(-0.9, 0.9))
+	sky_mat.set_shader_parameter("great_size", rng.randf_range(0.36, 0.55) * (1.15 if kind == 3 else 1.0) * f.call("great_scale"))
+	sky_mat.set_shader_parameter("great_bright", 0.6 * f.call("great_brightness"))
 	if m.is_empty():
 		return sky_mat
 	# (the shader's numbers: only those moved set - the rest its own)

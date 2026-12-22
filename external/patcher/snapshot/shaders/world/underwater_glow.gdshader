@@ -39,9 +39,10 @@ void fragment() {
 		vec3 hs = eye_rel + rd * t_s;
 		vec3 n = normalize(hs);
 		vec2 sp = uw_plane(hs);
-		vec2 rip = vec2(texture(noise_tex, vec3(sp * 0.09, game_time * 0.05)).r, texture(noise_tex, vec3(sp * 0.09 + 0.5, game_time * 0.05 + 0.3)).r) - 0.5;
-		rip += (vec2(texture(noise_tex, vec3(sp * 0.37, game_time * 0.11 + 0.6)).r, texture(noise_tex, vec3(sp * 0.37 + 0.27, game_time * 0.11 + 0.9)).r) - 0.5) * 0.5;   // (and its small ripples)
-		vec3 wn = normalize(n + (axis_u * rip.x + axis_v * rip.y) * 0.16);
+		vec2 r1 = 1.0 - texture(water_tex, vec3(sp / 17.0 + game_time * vec2(0.035, 0.012), 0.0)).xy * 2.0;   // (the waves over you, and their ripples)
+		vec2 r2 = 1.0 - texture(water_tex, vec3(sp / 4.3 - game_time * vec2(0.03, 0.05), 1.0)).xy * 2.0;
+		vec2 rip = (r1 * 1.1 + r2 * 0.5) / (1.0 + t_s * 0.012);
+		vec3 wn = normalize(n + (axis_u * rip.x + axis_v * rip.y) * 0.42);
 		float cosi = dot(rd, wn);
 		float win = smoothstep(0.64, 0.70, cosi);
 		vec3 out_d = normalize(refract(rd, -wn, 1.333) + vec3(1e-5));
@@ -55,7 +56,8 @@ void fragment() {
 		}
 #endif
 		float rim = exp(-pow((cosi - 0.665) * 28.0, 2.0)) * 0.6;   // (the window's bright edge)
-		vec3 below = water.rgb * 0.35 * (0.2 + sunk);               // (outside it: the deep, mirrored)
+		vec3 mir = reflect(rd, wn);
+		vec3 below = water.rgb * (0.22 + 0.5 * smoothstep(0.1, -0.7, dot(mir, up)) + 0.9 * pow(max(dot(mir, -light_dir), 0.0), 4.0) + 0.5 * max(rip.x + rip.y, 0.0)) * (0.2 + sunk);               // (outside it: the deep, mirrored)
 		col = (mix(below, sky_c, win) + sky_c * rim * 0.5) * exp(-extinct * d_end);
 	} else {
 		d_end = min(dist, 4000.0);
@@ -67,20 +69,21 @@ void fragment() {
 	col += lit * (1.0 - trans);
 	// Light shafts from the surface: steps along the ray, each lit as the waves above it focus
 	// the sun down along the light (dithered; the pattern drifting) - fading deeper and further.
-	float reach = min(d_end, 40.0);
+	float reach = min(d_end, 44.0);
 	float jit = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	float acc = 0.0;
 	float lu = max(dot(light_dir, up), 0.3);
-	for (int i = 0; i < 6; i++) {
-		float s = (float(i) + jit) * (1.0 / 6.0) * reach;
+	for (int i = 0; i < 9; i++) {
+		float s = (float(i) + jit) * (1.0 / 9.0);
+		s = s * s * reach;
 		float zs = max(eye_depth - up_k * s, 0.0);
 		vec3 ps = eye_rel + rd * s + light_dir * (zs / lu);
 		vec2 pp = uw_plane(ps);
-		float k = smoothstep(0.52, 0.8, texture(noise_tex, vec3(pp * 0.055, game_time * 0.012)).r);
-		k *= 0.55 + 0.9 * smoothstep(0.45, 0.75, texture(noise_tex, vec3(pp * 0.16 + 0.3, game_time * 0.02)).r);   // (finer beams within)
-		acc += k * exp(-extinct.g * s - absorb.g * zs * 1.3);
+		float k = smoothstep(0.42, 0.9, textureLod(water_tex, vec3(pp / 31.0 + game_time * 0.004, 2.0), 5.0).w);   // (broad beams: the swell's)
+		k += 1.5 * smoothstep(0.10, 0.42, textureLod(water_tex, vec3(pp / 15.0 - game_time * vec2(0.006, 0.003), 3.0), 3.5).w);   // (narrow ones: the waves')
+		acc += k * exp(-extinct.g * s - absorb.g * zs * 1.1) * (s / reach + 0.12);
 	}
-	float phase = 0.25 + 2.2 * pow(max(dot(rd, light_dir), 0.0), 5.0);
-	col += water.rgb * vec3(0.9, 1.0, 1.0) * (acc * (1.0 / 6.0)) * (reach / 32.0) * phase * sunk * 0.6;
+	float phase = 0.3 + 2.6 * pow(max(dot(rd, light_dir), 0.0), 4.0);
+	col += (water.rgb * 0.8 + vec3(0.03, 0.08, 0.08)) * (acc * (1.0 / 9.0)) * (reach / 26.0) * phase * sunk;
 	ALBEDO = col;
 }

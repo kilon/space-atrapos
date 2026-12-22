@@ -27,6 +27,9 @@ void fragment() {
 #endif
 	vec4 vpos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	float scene_d = length(vpos.xyz / vpos.w);
+	bool down = false;
+	bool open_sky = depth <= 0.0;      // (nothing drawn there: the stars)
+	if (open_sky) scene_d = 1e9;
 	vec3 oc = ro - c;
 	float b = dot(oc, rd);
 	float cc = dot(oc, oc) - r_atmo * r_atmo;
@@ -39,8 +42,13 @@ void fragment() {
 	float dp = b * b - cp;
 	if (dp > 0.0) {
 		float tp = -b - sqrt(dp);
-		if (tp > 0.0) t1 = min(t1, tp);
+		if (tp > 0.0) {
+			t1 = min(t1, tp);
+			open_sky = false;          // (its sea or its ground there, drawn or not)
+			down = true;
+		}
 	}
+	bool beyond = !down && scene_d > t1 * 1.001;   // (the sky, or something past the air: a moon, the sun)
 	t1 = min(t1, scene_d);
 	if (t1 <= t0) discard;
 	float H = r_atmo - r_planet;
@@ -59,7 +67,7 @@ void fragment() {
 		vec3 p = oc + rd * (t0 + seg * (float(i) + 0.5));
 		float r = length(p);
 		float alt = clamp((r - r_planet) / H, 0.0, 1.0);
-		float d = exp(-alt * 4.0) * seg / H;
+		float d = exp(-alt * 3.4) * seg / H;
 		float sd = dot(p / r, sun_dir);
 		float lit = smoothstep(-0.18, 0.25, sd);
 		// The light where it lands: the lower the sun, the more air it came through -
@@ -71,7 +79,9 @@ void fragment() {
 		// opposite it at twilight, a rosy band.
 		// Overhead the blue deepens; low round the sky a band - orange, gold towards the
 		// sun, rose opposite it; the sun's glow.
-		vec3 col = mix(tint.rgb, vec3(0.14, 0.2, 0.5), warm * 0.85) * mix(1.0, 0.75, warm);
+		// (by day: deep blue overhead, milky low down where you look through the most air)
+		vec3 blue = mix(tint.rgb * mix(vec3(1.0), vec3(0.5, 0.68, 0.98), inside * 0.8), mix(tint.rgb, vec3(0.82, 0.9, 1.0), 0.62), pow(hz, 2.2) * inside * 0.85 + (1.0 - inside) * 0.12);
+		vec3 col = mix(blue, vec3(0.14, 0.2, 0.5), warm * 0.85) * mix(1.0, 0.75, warm);
 		col = mix(col, sunc * 0.8, warm * hz * (0.25 + 0.75 * smoothstep(-0.4, 0.9, mu)));   // (low towards the sun: orange, gold)
 		col = mix(col, vec3(0.78, 0.38, 0.5), warm * hz * smoothstep(0.1, -0.8, mu) * 0.55);  // (low opposite: rose)
 		col += sunc * mie * mix(0.3, 0.45, warm);
@@ -81,6 +91,22 @@ void fragment() {
 	float ext = 1.0 - exp(-dens * strength * 1.6);
 	vec3 sc = light * strength * 1.1;
 	sc = sc / (1.0 + sc * 0.6);
+	// The sun: through the air a white-hot disc that never dims to paper, a wide soft glare round it, red and gold low down.
+	vec3 disc_c = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.42, 0.12), warm_eye * inside);
+	float up_k = smoothstep(-0.12, 0.02, dot(normalize(oc), sun_dir)) * inside * clamp(strength * 1.6, 0.0, 1.0);
+	float glare = 0.0;
+	if (beyond) {
+		glare = (0.9 * exp(-(1.0 - mu) * 900.0) + 0.3 * exp(-(1.0 - mu) * 90.0) + 0.1 * exp(-(1.0 - mu) * 12.0)) * up_k;
+	}
+	sc += disc_c * glare;
 	ALBEDO = sc;
-	ALPHA = clamp(ext * 0.85, 0.0, 1.0) * clamp(length(light) / max(dens * length(tint.rgb), 1e-4) + 0.1, 0.0, 1.0);
+	float a = clamp(ext * 0.85, 0.0, 1.0) * clamp(length(light) / max(dens * length(tint.rgb), 1e-4) + 0.1, 0.0, 1.0);
+	// (a bright sky drowns the stars behind it: they come out as it darkens; the sun's own disc burns through)
+	float bright = dot(sc, vec3(0.3, 0.59, 0.11));
+	if (open_sky) {
+		a = max(a, smoothstep(0.004, 0.06, bright) * mix(0.75, 1.0, inside));
+	} else if (beyond && mu > 0.985) {
+		a *= 0.35;
+	}
+	ALPHA = a;
 }

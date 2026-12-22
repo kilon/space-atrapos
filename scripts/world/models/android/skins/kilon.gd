@@ -10,11 +10,15 @@ extends RefCounted
 
 const Automaton := preload("res://scripts/world/models/android/skins/automaton.gd")
 const Pirate := preload("res://scripts/world/models/android/skins/pirate.gd")
+const Minoan := preload("res://scripts/world/models/android/skins/minoan.gd")
+const PeopleBody := preload("res://scripts/world/models/android/skins/people_body.gd")
 const Bones := preload("res://scripts/world/models/android/bones.gd")
 
 var k                       # the kit (kit.gd) of the build under way
 var A = Automaton.new()
 var pirate = Pirate.new()
+var mn = Minoan.new()       # the people's makers
+var B                       # the body they share (people_body.gd): its plates, boots, coat cloth
 
 var GUN_HAND_R: Vector3 = Automaton.GUN_HAND_R
 var GUN_HAND_L: Vector3 = Automaton.GUN_HAND_L
@@ -40,203 +44,265 @@ func materials(kit = null) -> void:
 	if kit != null:
 		k = kit
 	k.M.merge({
-		"armor": k.mat_toon("AUT_Armor", "#a9b0ba", {"shade": 0.6, "hi": 0.12, "tint": [0.92, 0.92, 1.0]}),
-		"armor2": k.mat_toon("AUT_Armor2", "#7d8592", {"shade": 0.62, "hi": 0.08}),
-		"joint": k.mat_toon("KIL_Joint", "#24262e", {"shade": 0.62}),
-		"grey": k.mat_toon("KIL_Grey", "#6a7180", {"shade": 0.64}),
-		"red": k.mat_toon("AUT_Red", "#36405a", {"shade": 0.66}),
+		"armor": k.mat_toon("AUT_Armor", "#8d929b", {"shade": 0.6, "hi": 0.12}),
+		"armor2": k.mat_toon("AUT_Armor2", "#5f646e", {"shade": 0.62, "hi": 0.08}),
+		"joint": k.mat_toon("KIL_Joint", "#17181e", {"shade": 0.62}),
+		"grey": k.mat_toon("KIL_Grey", "#34373f", {"shade": 0.64}),
+		"red": k.mat_toon("AUT_Red", "#8a5a34", {"shade": 0.66}),                          # (the worn bronze let into its plates)
 		"red2": k.mat_toon("AUT_Red2", "#242a3c", {"shade": 0.66}),
-		"glow": k.mat_glow("AUT_Glow", "#ff8a24", 1.7),
-		"glow_y": k.mat_glow("AUT_GlowY", "#ffc060", 1.8),
-		"coat": k.mat_toon("KIL_Coat", "#383a62", {"shade": 0.6, "tint": [0.9, 0.92, 1.05]}),
-		"coat2": k.mat_toon("KIL_Coat2", "#1d2138", {"shade": 0.62}),
-		"gold": k.mat_toon("KIL_Trim", "#c9a070", {"shade": 0.66, "hi": 0.12}),
-		"leather": k.mat_toon("KIL_Leather", "#6e5b4a", {"shade": 0.64}),
-		"boot": k.mat_toon("KIL_Boot", "#8a909b", {"shade": 0.62, "hi": 0.1}),
+		"paint": k.mat_toon("KIL_Paint", "#24283a", {"shade": 0.66}),
+		"glow": k.mat_glow("AUT_Glow", "#ff6a0c", 0.95),
+		"glow_y": k.mat_glow("AUT_GlowY", "#ffb850", 1.0),
+		"coat": k.mat_toon("KIL_Coat", "#1f2440", {"shade": 0.6}),
+		"coat2": k.mat_toon("KIL_Coat2", "#0f1122", {"shade": 0.62}),
+		"gold": k.mat_toon("KIL_Trim", "#a57f4e", {"shade": 0.66, "hi": 0.12}),
+		"leather": k.mat_toon("KIL_Leather", "#54402f", {"shade": 0.64}),
 		"ink": k.mat_outline(),
 	}, true)
 
 
 # The coat round the chest: (z, rx, ry, cy, how far round each side its front edge is - degrees from behind)
-const COAT := [[1.085, 0.200, 0.150, 0.004, 150], [1.20, 0.188, 0.138, 0.004, 150], [1.32, 0.212, 0.146, 0.004, 148], [1.46, 0.234, 0.153, 0.004, 147],
-		[1.565, 0.228, 0.148, 0.006, 150], [1.615, 0.175, 0.125, 0.012, 152], [1.655, 0.115, 0.105, 0.025, 150]]
-const TOP := [0.0, 0.004, 0.200, 0.150, 1.085]          # the skirts: where they hang from, their hems
-const HEM_B := [0.0, 0.06, 0.40, 0.38, 0.13]
-const HEM_S := [0.0, 0.03, 0.41, 0.31, 0.13]
+const COAT := [[1.075, 0.200, 0.152, 0.004, 138], [1.20, 0.176, 0.136, 0.004, 138], [1.32, 0.208, 0.156, 0.004, 139], [1.40, 0.228, 0.175, 0.004, 140],
+		[1.46, 0.234, 0.181, 0.004, 141], [1.565, 0.218, 0.164, 0.006, 143], [1.615, 0.170, 0.134, 0.012, 144], [1.655, 0.126, 0.116, 0.022, 146]]
+const TOP := [0.0, 0.004, 0.206, 0.158, 1.085]          # the skirts: where they hang from, their hems
+const HEM_B := [0.0, 0.06, 0.40, 0.39, 0.15]
+const HEM_S := [0.0, 0.03, 0.42, 0.33, 0.15]
+const FOLD_B := {"cols": 36, "rows": 10, "fold": 0.040, "folds": 5.0, "phase": 0.6}
+const FOLD_S := {"cols": 32, "rows": 10, "fold": 0.036, "folds": 4.0, "phase": 0.2, "grow": 0.014}
 
 
-## One arch of the hood (across it, at y): down its left side, over the top (lean: its top that far forward), down its right.
-static func _arch(y: float, w: float, zc: float, h: float, zb: float, peak := 0.0, lean := 0.0, n := 14) -> Array:
-	var pts: Array = [Vector3(-w * 0.74, y + 0.035 + lean, zb), Vector3(-w * 0.95, y + 0.012 + lean * 0.5, (zb + zc) * 0.5)]
-	for i in n + 1:
-		var a := deg_to_rad(-90 + 180.0 * i / n)
-		var c := maxf(0.0, cos(a))
-		pts.append(Vector3(w * sin(a), y - lean * c, zc + h * pow(c, 0.8) + peak * pow(c, 6)))
-	return pts + [Vector3(w * 0.95, y + 0.012 + lean * 0.5, (zb + zc) * 0.5), Vector3(w * 0.74, y + 0.035 + lean, zb)]
+## The hood at t (0 its rim .. 1 behind), s (-1 .. 1 round it, from its right side's foot over the top to its left's): a
+## peaked arch, wide at its foot where it lies on the shoulders, falling back into folds.
+static func hood_at(s: float, t: float) -> Vector3:
+	var a := absf(s)
+	var foot := smoothstep(0.52, 1.0, a)                   # (0 over the head .. 1 on the shoulders)
+	var b := minf(a / 0.62, 1.0) * PI * 0.5                # (the arch: from its peak to its sides)
+	var back := pow(maxf(t, 0.0), 1.25) + minf(t, 0.0)       # (its hem runs a little forward of the rim)
+	var top := lerpf(1.893, 1.962, sin(PI * minf(t * 1.05, 1.0))) - 0.185 * pow(maxf(0.0, t - 0.62) / 0.38, 2.0) + 0.020 * exp(-pow(a / 0.13, 2.0)) * (1.0 - 0.6 * t)
+	var w := lerpf(0.112, 0.138, sin(PI * minf(t * 1.1, 1.0))) * (1.0 - 0.55 * pow(t, 5.0))
+	var zs := 1.755 - 0.03 * t
+	var x := w * pow(sin(b), 0.80)
+	var z := zs + (top - zs) * pow(cos(b), 0.92)
+	x += foot * lerpf(0.030, 0.052, t) + 0.010 * sin(foot * PI)
+	z = lerpf(z, 1.582 + 0.012 * t, foot)
+	var y := lerpf(-0.166, 0.186, back)
+	y += 0.052 * smoothstep(0.35, 1.0, a) * (1.0 - t) - 0.022 * pow(1.0 - a, 3.0) * (1.0 - t)   # (its peak forward, its sides swept back)
+	var fold := 0.0060 * sin(t * 15.0 + a * 5.0) * smoothstep(0.15, 0.5, t) * smoothstep(0.1, 0.4, a) + 0.009 * sin(t * 9.0 - a * 11.0) * foot
+	return Vector3((x + fold) * signf(s), y, z + fold * 0.5)
 
 
 func head() -> void:
 	k.bone("head")
-	k.tube("Neck", Vector3(0, 0.012, 1.57), Vector3(0, 0.006, 1.68), 0.05, 0.048, {"mat": "joint"})
-	# the face in the hood's shadow: a dark mask, a paler plate down its middle, two slanted lights
-	k.loft("Face", Vector3(0, -0.02, 1.645), Vector3(0, -0.03, 1.83), [[0, 0.04, 0.056, 3], [0.3, 0.064, 0.078, 3], [0.7, 0.078, 0.086, 2.8],
-		[1, 0.066, 0.074, 2.4]], {"mat": "joint", "cap": 0.5})
-	k.box("Mask", Vector3(0.06, 0.016, 0.105), Vector3(0, -0.104, 1.705), {"mat": "grey", "bevel": 0.007, "taper": [[0.5, 1.0], [1.0, 1.0]], "r": k.rot(-5)})
-	k.box("MaskTop", Vector3(0.05, 0.016, 0.05), Vector3(0, -0.108, 1.80), {"mat": "grey", "bevel": 0.006, "taper": [[1.0, 1.0], [0.6, 1.0]], "r": k.rot(10)})
-	k.box("MaskBrow", Vector3(0.13, 0.034, 0.026), Vector3(0, -0.094, 1.80), {"mat": "joint", "bevel": 0.008, "r": k.rot(14), "taper": [[1.0, 1.0], [0.85, 0.8]]})
-	for sx in [1.0, -1.0]:
-		k.box("Eye", Vector3(0.044, 0.012, 0.014), Vector3(0.037 * sx, -0.105, 1.764), {"mat": "glow", "bevel": 0.0, "r": k.rot(0, 12 * sx, -18 * sx)})
-		k.box("Cheek", Vector3(0.024, 0.06, 0.07), Vector3(0.066 * sx, -0.06, 1.70), {"mat": "grey", "bevel": 0.008, "r": k.rot(0, -12 * sx, 26 * sx),
-			"taper": [[0.6, 0.8], [1.0, 1.0]]})
-	# the hood: deep and pointed, its rim forward of the face, falling behind onto the shoulders
-	var arches := [_arch(-0.130, 0.108, 1.745, 0.150, 1.60, 0.0, 0.05), _arch(-0.105, 0.130, 1.750, 0.170, 1.59, 0.0, 0.03),
-			_arch(-0.040, 0.144, 1.760, 0.188, 1.58, 0.008, 0.01), _arch(0.050, 0.140, 1.765, 0.192, 1.575, 0.02),
-			_arch(0.120, 0.120, 1.75, 0.172, 1.57, 0.026, -0.02), _arch(0.168, 0.082, 1.69, 0.13, 1.56, 0.01, -0.03),
-			_arch(0.20, 0.004, 1.62, 0.05, 1.55)]
-	A.skin("Hood", arches, "coat", {"closed": false, "thick": 0.016, "lining": "coat2", "inside": Vector3(0, 0.0, 1.74)})
-	var rim: Array = []
-	for p in arches[0]:
-		rim.append(Vector3(p.x, p.y - 0.004, p.z))
-	A.cable("HoodTrim", rim, 0.0075, {"mat": "gold", "seg": 6, "steps": 1, "hint": Vector3(0, 1, 0)})
+	B.neck()
+	k.bone("head")
+	var f = B.f
+	var F = B.F
+	# ---- the face in the hood's shadow: a steel mask, two slanted lights, a long plate down its middle, a sharp jaw
+	var S = F.Cyl.new([[1.892, 0, 0.010, 0.016, 0.016, 0.020, 0.018, 2.0], [1.878, 0, 0.010, 0.056, 0.056, 0.070, 0.060, 2.2], [1.82, 0, 0.006, 0.084, 0.084, 0.100, 0.084, 2.5], [1.76, 0, 0.004, 0.084, 0.084, 0.108, 0.086, 2.6],
+		[1.71, 0, -0.002, 0.074, 0.074, 0.104, 0.086, 2.5], [1.665, 0, -0.010, 0.056, 0.056, 0.094, 0.066, 2.5], [1.63, 0, -0.016, 0.038, 0.038, 0.082, 0.046, 2.5]])
+	f.mx = 1.0
+	f.core("Skull", S, 1.8915, 1.632, {"inset": 0.004, "seg": 26, "nv": 12})
+	var ridge := func(p: Vector3) -> float: return 0.009 * exp(-pow(p.x / 0.014, 2.0))
+	B.P("MaskPlate", S, F.see(S.f, F.sym([[0.0, 1.846], [0.026, 1.842], [0.019, 1.790], [0.013, 1.760], [0.026, 1.722], [0.022, 1.662], [0.012, 1.640], [0.0, 1.638]])), "armor2", 0.013, {"lift": ridge, "step": 0.024, "fil": 0.003})
+	B.both(func():
+		B.P("MaskBrow", S, F.see(S.f, [[0.028, 1.838], [0.074, 1.842], [0.081, 1.806], [0.050, 1.792], [0.022, 1.780]]), "grey", 0.017, {"under": true, "sink": 0.012, "fil": 0.004})
+		B.P("EyeSocket", S, F.see(S.f, [[0.017, 1.776], [0.050, 1.790], [0.078, 1.802], [0.078, 1.768], [0.048, 1.750], [0.019, 1.754]]), "joint", 0.005, {"fil": 0.003})
+		f.panel("Eye", S, F.see(S.f, [[0.023, 1.768], [0.050, 1.781], [0.071, 1.791], [0.066, 1.774], [0.046, 1.762], [0.026, 1.761]]), {"mat": "glow", "h": 0.010, "gap": 0.0, "r": 0.002, "fil": 0.003, "step": 0.03, "lean": true})
+		f.panel("EyeHot", S, F.see(S.f, [[0.034, 1.769], [0.050, 1.776], [0.061, 1.781], [0.058, 1.774], [0.046, 1.767]]), {"mat": "glow_y", "h": 0.0115, "gap": 0.0, "r": 0.001, "fil": 0.001, "step": 0.03, "sink": 0.004, "lean": true})
+		B.P("MaskCheek", S, F.see(S.f, [[0.023, 1.744], [0.048, 1.740], [0.078, 1.758], [0.074, 1.712], [0.056, 1.676], [0.031, 1.664], [0.034, 1.720]]), "grey", 0.014, {"fil": 0.005, "step": 0.03})
+		B.P("MaskJaw", S, F.uvs([[58, 1.700], [92, 1.720], [104, 1.690], [70, 1.652], [40, 1.640], [44, 1.668]]), "armor2", 0.011, {"fil": 0.004})
+		f.panel("CheekLight", S, F.see(S.f, [[0.060, 1.732], [0.067, 1.738], [0.058, 1.700], [0.052, 1.696]]), {"mat": "glow", "h": 0.0155, "gap": 0.0, "r": 0.001, "fil": 0.001, "sink": 0.004, "step": 0.03, "lean": true}))
+	f.mx = 1.0
+	# ---- the hood: cloth in both its sides, a broad hem sewn round its rim, a seam over its top
+	var n := 32
+	var rows: Array = []
+	for j in 10:
+		rows.append(range(n + 1).map(func(i): return hood_at(i * 2.0 / n - 1.0, j / 9.0)))
+	# (its back closed: drawn in to the nape)
+	for q in [0.70, 0.34, 0.03]:
+		rows.append(range(n + 1).map(func(i):
+			var p := hood_at(i * 2.0 / n - 1.0, 1.0)
+			return Vector3(p.x * q, p.y + 0.030 * (1.0 - q), lerpf(1.655, p.z, lerpf(q, 1.0, 0.25)))))
+	B.cloth("Hood", rows, "coat", Vector3(0, 0.0, 1.76), 0.012, false, 0, "gold", "coat2")
+	var hem: Array = []
+	for t in [-0.012, 0.045, 0.10]:
+		hem.append(range(n + 1).map(func(i):
+			var s: float = i * 2.0 / n - 1.0
+			var p := hood_at(s, t)
+			return p + (p - Vector3(0, p.y, 1.74)).normalized() * 0.004))
+	B.cloth("HoodHem", hem, "coat", Vector3(0, 0.0, 1.76), 0.018, false, 0, "gold", "coat2")
+	f.pipe("HoodTrim", hem[0], 0.0065, 0.0065, {"mat": "gold", "seg": 6, "steps": 1, "hint": Vector3(0, 1, 0)})
+	f.pipe("HoodStitch", hem[2].map(func(p): return p + (p - Vector3(0, p.y, 1.74)).normalized() * 0.007), 0.0035, 0.0035, {"mat": "gold", "seg": 5, "steps": 1, "hint": Vector3(0, 1, 0)})
+	f.pipe("HoodSeam", range(9).map(func(i): return hood_at(0.0001, 0.10 + i * 0.1125) + Vector3(0, 0, 0.0055)), 0.0055, 0.0055, {"mat": "coat2", "seg": 6, "steps": 1})
 
 
-static func _firsts(rings: Array) -> Array:
-	var out: Array = []
-	for r in rings:
-		out.append(r[0])
+func _ring(z: float, grow: float, a0: float, a1: float, n: int, dz := Callable()) -> Array:
+	var m: Array = Pirate._mantle(z, COAT)
+	var out: Array = Automaton.arc(Vector3(0, m[2], z), m[0] + grow, m[1] + grow, a0, a1, n)
+	if dz.is_valid():
+		for i in out.size():
+			out[i] += Vector3(0, 0, dz.call(float(i) / n))
 	return out
 
 
-static func _lasts(rings: Array) -> Array:
-	var out: Array = []
-	for r in rings:
-		out.append(r[r.size() - 1])
-	return out
+## A place on the coat: a degrees round (0 behind, 180 in front), z, h proud of it -> [point, normal].
+func _on(a: float, z: float, h: float) -> Array:
+	var m: Array = Pirate._mantle(z, COAT)
+	var r := deg_to_rad(a)
+	var n := Vector3(sin(r) / m[0], cos(r) / m[1], 0).normalized()
+	return [Vector3(m[0] * sin(r), m[2] + m[1] * cos(r), z) + n * h, n]
 
 
 func coat() -> void:
-	# ---- round the chest: open in front, wide lapels, the edges piped; the cowl the hood falls into
+	var f = B.f
+	f.mx = 1.0
+	# ---- the coat's body: open in front, broad lapels turned back from its edges, everything piped in worn gold
+	for spec in [["chest", [1.30, 1.36, 1.42, 1.48, 1.53, 1.565, 1.60, 1.63, 1.655], 0.004], ["spine", [1.075, 1.14, 1.20, 1.26, 1.32], 0.0]]:
+		k.bone(spec[0])
+		var zs: Array = spec[1]
+		var g: float = spec[2]
+		var rows: Array = []
+		for z in zs:
+			var op: float = Pirate._mantle(z, COAT)[3]
+			rows.append(_ring(z, g, -op, op, 30))
+		B.cloth("Coat" if g > 0 else "CoatWaist", rows, "coat", Vector3(0, 0, 1.4), 0.014, false, 0, "gold", "coat2")
+		for sx in [1.0, -1.0]:
+			var lap: Array = []
+			for z in zs:
+				var op: float = Pirate._mantle(z, COAT)[3]
+				# (broad on the breast, narrow at the waist, a notch at the collarbone)
+				var w := lerpf(9.0, 30.0, smoothstep(1.18, 1.50, z)) * (1.0 - 0.35 * smoothstep(1.56, 1.62, z))
+				lap.append(_ring(z, g + 0.013, (op - w) * sx, (op + 2.0) * sx, 5))
+			B.cloth("Lapel", lap, "coat", Vector3(0, 0, 1.4), 0.010)
+			for e in [0, 5]:
+				f.pipe("LapelTrim", lap.map(func(r): return r[e]), 0.0060, 0.0060, {"mat": "gold", "seg": 6, "steps": 1})
 	k.bone("chest")
-	var zs := [1.30, 1.38, 1.46, 1.52, 1.565, 1.615, 1.655]
-	# (a little proud of the waist's part, which it overlaps: a seam, nothing in one plane)
-	A.skin("Coat", Pirate._mantle_rings(zs, {"table": COAT, "grow": 0.004}), "coat", {"closed": false, "thick": 0.016, "lining": "coat2", "inside": Vector3(0, 0, 1.45)})
+	# (the yoke over the shoulders, its edge dipping to a point behind, straps from it buckled)
+	var dip := func(u: float) -> float: return -0.050 * exp(-pow((u - 0.5) / 0.10, 2.0))
+	var yoke: Array = [_ring(1.475, 0.017, -108, 108, 26, dip), _ring(1.52, 0.018, -108, 108, 26), _ring(1.565, 0.018, -108, 108, 26), _ring(1.612, 0.016, -108, 108, 26)]
+	B.cloth("Yoke", yoke, "coat", Vector3(0, 0, 1.4), 0.010)
+	f.pipe("YokeTrim", yoke[0], 0.0060, 0.0060, {"mat": "gold", "seg": 6, "steps": 1})
+	f.pipe("CoatSeam", _ring(1.312, 0.013, -139, 139, 26), 0.0070, 0.0070, {"mat": "coat2", "seg": 6, "steps": 1})
 	for sx in [1.0, -1.0]:
-		var lap: Array = Pirate._mantle_rings(zs.slice(0, zs.size() - 1), {"a_from": [sx, 24], "grow": 0.014, "table": COAT})
-		A.skin("Lapel", lap, "coat", {"closed": false, "thick": 0.014})
-		A.cable("LapelTrim", _lasts(lap), 0.0065, {"mat": "gold", "seg": 6, "steps": 1, "hint": Vector3(0, 1, 0)})
-		A.cable("LapelTrim2", _firsts(lap), 0.005, {"mat": "gold", "seg": 6, "steps": 1, "hint": Vector3(0, 1, 0)})
-		for kk in 2:         # the tabs on the chest, buckled
-			var z := 1.40 + kk * 0.10
-			var m: Array = Pirate._mantle(z, COAT)
-			var op: float = m[3]
-			var a := deg_to_rad((op - 15) * sx)
-			k.box("Tab", Vector3(0.05, 0.012, 0.022), Vector3((m[0] + 0.024) * sin(a), m[2] + (m[1] + 0.024) * cos(a), z), {"mat": "leather", "bevel": 0.004,
-				"r": k.rot(0, 0, -(180 - (op - 15)) * sx)})
-			k.ball("TabStud", Vector3((m[0] + 0.03) * sin(a), m[2] + (m[1] + 0.03) * cos(a), z), 0.009, "gold", {"seg": 6})
-	var yoke: Array = []
-	for zr in [[1.475, 0.234, 0.153], [1.52, 0.232, 0.151], [1.565, 0.228, 0.148], [1.612, 0.178, 0.127]]:
-		yoke.append(Automaton.arc(Vector3(0, 0.006, zr[0]), zr[1] + 0.017, zr[2] + 0.017, -112, 112, 22))
-	A.skin("Yoke", yoke, "coat", {"closed": false, "thick": 0.012})
-	var ytrim: Array = []
-	for p in yoke[0]:
-		ytrim.append(Vector3(p.x, p.y, p.z - 0.004))
-	A.cable("YokeTrim", ytrim, 0.006, {"mat": "gold", "seg": 6, "steps": 1})
-	for sx in [1.0, -1.0]:
-		k.box("YokeStrap", Vector3(0.03, 0.014, 0.10), Vector3(0.11 * sx, 0.172, 1.50), {"mat": "leather", "bevel": 0.004, "r": k.rot(6)})
-		k.box("YokeBuckle", Vector3(0.04, 0.016, 0.03), Vector3(0.11 * sx, 0.174, 1.47), {"mat": "gold", "bevel": 0.004, "r": k.rot(6)})
+		var line: Array = []
+		for z in [1.605, 1.56, 1.50, 1.43, 1.37, 1.325]:
+			line.append(_on(33.0 * sx, z, 0.026 if z > 1.46 else 0.016)[0])
+		f.pipe("BackStrap", line, 0.014, 0.014, {"mat": "leather", "seg": 6, "steps": 1, "flat": 0.32, "hint": Vector3(0, 1, 0)})
+		var bk := _on(33.0 * sx, 1.482, 0.034)
+		B.buckle("BackBuckle", bk[0], bk[1], 0.046, 0.034)
+		# the breast: a buckled tab at the collarbone, a flap pocket, studs down the edge
+		var tab: Array = []
+		for a in [113.0, 121.0, 129.0, 137.0]:
+			tab.append(_on(a * sx, 1.545, 0.030)[0])
+		f.pipe("CollarTab", tab, 0.012, 0.012, {"mat": "leather", "seg": 6, "steps": 1, "flat": 0.32, "hint": Vector3(0, -1, 0)})
+		var cb := _on(127.0 * sx, 1.545, 0.036)
+		B.buckle("CollarBuckle", cb[0], cb[1], 0.036, 0.032)
+		var pk := _on(107.0 * sx, 1.400, 0.006)
+		B.pocket("BreastPocket", pk[0], pk[1], 0.060, 0.078, "coat", "gold", 0.014)
+		for z in [1.36, 1.28, 1.20, 1.13]:
+			var st := _on((Pirate._mantle(z, COAT)[3] - 6.0) * sx, z, 0.018)
+			f.lathe("CoatStud", st[0], st[1], [[0.008, -0.004], [0.008, 0.003], [0.005, 0.006], [0.0, 0.007]], {"mat": "gold", "seg": 8})
+	# the cowl: the hood's foot, lying in heavy folds round the shoulders
 	var cowl: Array = []
-	for zc in [[1.555, 0.236, 0.160, 0.008], [1.59, 0.215, 0.152, 0.01], [1.63, 0.16, 0.13, 0.02], [1.672, 0.112, 0.112, 0.03]]:
-		cowl.append(Automaton.arc(Vector3(0, zc[3], zc[0]), zc[1], zc[2], -152, 152, 22))
-	A.skin("Cowl", cowl, "coat", {"closed": false, "thick": 0.016})
-	# ---- the waist, the belt over it, crossed straps in front
+	for q in [[1.560, 0.226, 0.176, 0.006, 150], [1.588, 0.214, 0.170, 0.010, 152], [1.612, 0.190, 0.158, 0.016, 154], [1.634, 0.168, 0.150, 0.022, 156], [1.650, 0.150, 0.142, 0.026, 156]]:
+		cowl.append(Automaton.arc(Vector3(0, q[3], q[0]), q[1], q[2], -q[4], q[4], 30))
+	for j in cowl.size():
+		for i in 31:
+			var a := i / 30.0
+			cowl[j][i] += Vector3(0, 0, 0.012 * sin(a * 19.0 + j * 1.1)) + Vector3(cowl[j][i].x, cowl[j][i].y, 0).normalized() * 0.006 * sin(a * 13.0 + j * 2.0)
+	B.cloth("Cowl", cowl, "coat", Vector3(0, 0, 1.4), 0.014, false, 0, "gold", "coat2")
+	f.pipe("CowlTrim", cowl[0], 0.0055, 0.0055, {"mat": "gold", "seg": 6, "steps": 1})
+	# ---- the crossed straps over its belly, a ring where they meet; the belt round the coat
 	k.bone("spine")
-	var zw := [1.085, 1.14, 1.20, 1.26, 1.32]
-	A.skin("CoatWaist", Pirate._mantle_rings(zw, {"table": COAT}), "coat", {"closed": false, "thick": 0.016, "lining": "coat2", "inside": Vector3(0, 0, 1.2)})
 	for sx in [1.0, -1.0]:
-		var lap: Array = Pirate._mantle_rings(zw, {"a_from": [sx, 24], "grow": 0.01, "table": COAT})
-		A.skin("LapelWaist", lap, "coat", {"closed": false, "thick": 0.014})
-		A.cable("LapelTrim", _lasts(lap), 0.0065, {"mat": "gold", "seg": 6, "steps": 1, "hint": Vector3(0, 1, 0)})
-		A.cable("LapelTrim2", _firsts(lap), 0.005, {"mat": "gold", "seg": 6, "steps": 1, "hint": Vector3(0, 1, 0)})
-		k.box("Strap", Vector3(0.25, 0.014, 0.032), Vector3(0, -0.108, 1.165), {"mat": "leather", "bevel": 0.005, "r": k.rot(0, 30 * sx, 0)})
-	k.tube("StrapBuckle", Vector3(0, -0.112, 1.165), Vector3(0, -0.13, 1.165), 0.034, {"mat": "gold", "seg": 6})
-	k.tube("StrapBuckleIn", Vector3(0, -0.126, 1.165), Vector3(0, -0.134, 1.165), 0.018, {"mat": "joint", "seg": 6})
+		var line: Array = []
+		for q in [[-0.130, 1.232, -0.092], [-0.085, 1.206, -0.122], [0.0, 1.158, -0.134 - 0.004 * sx], [0.085, 1.108, -0.130], [0.135, 1.080, -0.112]]:
+			line.append(Vector3(q[0] * sx, q[2], q[1]))
+		f.pipe("Strap", line, 0.0175, 0.0175, {"mat": "leather", "seg": 6, "steps": 2, "flat": 0.30, "hint": Vector3(0, -1, 0)})
+		for q in [[-0.072, 1.199, -0.133]]:
+			B.buckle("StrapBuckle", Vector3(q[0] * sx, q[2], q[1]), Vector3(-0.35 * sx, -1, 0), 0.036, 0.044, "gold", Vector3(0.45 * sx, 0, 1))
+	var hub := Vector3(0, -0.146, 1.158)
+	f.lathe("StrapHub", hub, Vector3(0, -1, 0), [[0.036, -0.012], [0.036, 0.004], [0.031, 0.009], [0.024, 0.009], [0.021, 0.004], [0.0, 0.004]], {"mat": "gold", "seg": 6})
 	k.bone("pelvis")
-	k.loft("Belt", Vector3(0, 0.004, 1.068), Vector3(0, 0.004, 1.118), [[0, 0.226, 0.176, 2], [1, 0.224, 0.174, 2]], {"mat": "leather", "seg": 28})
-	k.box("Buckle", Vector3(0.07, 0.02, 0.064), Vector3(0, -0.176, 1.093), {"mat": "gold", "bevel": 0.008})
-	k.box("BuckleIn", Vector3(0.036, 0.012, 0.032), Vector3(0, -0.186, 1.093), {"mat": "leather", "bevel": 0.004})
-	for sx in [1.0, -1.0]:
-		k.box("BeltLoop", Vector3(0.02, 0.016, 0.066), Vector3(0.085 * sx, 0.176, 1.093), {"mat": "gold", "bevel": 0.004})
-		k.box("BeltPouch", Vector3(0.03, 0.075, 0.085), Vector3(0.238 * sx, -0.01, 1.07), {"mat": "leather", "bevel": 0.01})
-	# ---- the skirts, to the ankles: in folds, piped at the hem and down the front edges, pockets at the hips
+	var W = B.F.Cyl.new([[1.13, 0, 0.004, 0.214, 0.214, 0.166, 0.172, 2.2], [1.02, 0, 0.004, 0.220, 0.220, 0.170, 0.176, 2.2]])
+	B.strap_belt("Belt", W, 1.090, 0.052, 180.0)
+	for a in [42.0, -42.0, 146.0, -146.0]:
+		B.buckle("BeltLoop", W.at(Vector2(a, 1.090)) + W.out(Vector2(a, 1.090)) * 0.012, W.out(Vector2(a, 1.090)), 0.034, 0.074)
+	B.buckle("Buckle", W.at(Vector2(0, 1.090)) + Vector3(0, -0.012, 0), Vector3(0, -1, 0), 0.084, 0.074)
+	# ---- the skirts: to the ankles in deep pleats, a vent behind each hip, hems and edges piped; pockets on the hips
 	k.bone("coat.B")
-	A.drape("TailBack", -64, 64, TOP, HEM_B, {"cols": 20, "rows": 8, "thick": 0.016, "pleat": 0.022, "waves": 3.5, "phase": PI, "lining": "coat2"})
-	A.drape("TailBackHem", -64, 64, TOP, HEM_B, {"mat": "gold", "cols": 20, "rows": 1, "thick": 0.026, "pleat": 0.022, "waves": 3.5, "phase": PI,
-		"t0": 0.974, "grow": 0.002})
+	_skirt("TailBack", -62, 62, HEM_B, FOLD_B, false)
 	for sx in [1.0, -1.0]:
-		k.box("PocketB", Vector3(0.12, 0.03, 0.14), Vector3(0.125 * sx, 0.202, 0.90), {"mat": "coat", "bevel": 0.01, "r": k.rot(-10, 0, -12 * sx)})
-		k.box("PocketBFlap", Vector3(0.13, 0.036, 0.045), Vector3(0.125 * sx, 0.194, 0.962), {"mat": "coat", "bevel": 0.008, "r": k.rot(-10, 0, -12 * sx)})
-	for side in [[1.0, ".L"], [-1.0, ".R"]]:
-		var sx: float = side[0]
-		k.bone("coat" + side[1])
-		var a0 := 44 * sx
-		var a1 := [150 * sx, 161 * sx]          # (over the back skirt's edge, a little proud of it: a vent)
-		A.drape("TailSide", a0, a1, TOP, HEM_S, {"cols": 16, "rows": 8, "thick": 0.016, "pleat": 0.02, "waves": 3.0, "lining": "coat2", "grow": 0.014})
-		A.drape("TailSideHem", a0, a1, TOP, HEM_S, {"mat": "gold", "cols": 16, "rows": 1, "thick": 0.026, "pleat": 0.02, "waves": 3.0, "t0": 0.974,
-			"grow": 0.016})
-		var edge: Array = Automaton.drape_rings(a0, a1, TOP, HEM_S, 16, 8, 0.02, 3.0, 0.0, 1.3, null, 0.0, 1.0, 0.018)
-		A.cable("TailTrim", _lasts(edge), 0.0075, {"mat": "gold", "seg": 6, "steps": 1, "hint": Vector3(0, 1, 0)})
-		# a pocket on the hip, its flap; a smaller one in front
-		k.box("Pocket", Vector3(0.03, 0.13, 0.15), Vector3(0.236 * sx, 0.0, 0.90), {"mat": "coat", "bevel": 0.01, "r": k.rot(0, 7 * sx, 0)})
-		k.box("PocketFlap", Vector3(0.036, 0.14, 0.05), Vector3(0.236 * sx, 0.0, 0.965), {"mat": "coat", "bevel": 0.008, "r": k.rot(0, 7 * sx, 0)})
-		k.ball("PocketStud", Vector3(0.256 * sx, 0.0, 0.95), 0.009, "gold", {"seg": 6})
-		k.box("PocketF", Vector3(0.03, 0.10, 0.11), Vector3(0.168 * sx, -0.128, 0.92), {"mat": "coat", "bevel": 0.01, "r": k.rot(0, 5 * sx, 52 * sx)})
-		k.box("PocketFFlap", Vector3(0.036, 0.108, 0.04), Vector3(0.168 * sx, -0.128, 0.968), {"mat": "coat", "bevel": 0.008, "r": k.rot(0, 5 * sx, 52 * sx)})
+		k.bone("coat.B")
+		var u: float = 0.5 + 0.27 * sx
+		var pb: Vector3 = PeopleBody.tail_at(-62, 62, TOP, HEM_B, u, 0.23, FOLD_B)
+		B.pocket("PocketBack", pb + Vector3(0.0, 0.010, 0), Vector3(pb.x * 0.9, pb.y * 1.3, 0.05), 0.118, 0.150, "coat", "gold", 0.026)
+		k.bone("coat" + (".L" if sx > 0 else ".R"))
+		_skirt("TailSide", 44 * sx, [139 * sx, 152 * sx], HEM_S, FOLD_S, true)
+		for q in [[0.40, 0.205, 0.120, 0.150, 0.028], [0.74, 0.185, 0.088, 0.112, 0.022]]:
+			var ps: Vector3 = PeopleBody.tail_at(44 * sx, [139 * sx, 152 * sx], TOP, HEM_S, q[0], q[1], FOLD_S)
+			B.pocket("Pocket", ps + Vector3(ps.x, ps.y, 0).normalized() * 0.008, Vector3(ps.x / 0.055, ps.y / 0.036, 0.6), q[2], q[3], "coat", "gold", q[4])
 
 
-## An arm in its sleeve: a steel pauldron over the shoulder, the cuff at the forearm, a gauntlet and the hand below it.
-func arms(sx: float, sf: String) -> void:
-	var S: Vector3 = k.SHOULDER
-	var x := S.x * sx
-	var ez: float = S.z - k.UPPER
-	var wz: float = ez - k.FORE
-	k.bone("pauldron" + sf)
-	var pd = k.loft("Pauldron", Vector3(x + 0.066 * sx, 0, S.z + 0.045), Vector3(x + 0.082 * sx, 0, S.z - 0.115),
-		[[0, 0.036, 0.054, 3.6], [0.25, 0.058, 0.082, 4.0], [0.7, 0.062, 0.088, 4.0], [1, 0.05, 0.072, 3.6]], {"cap": 0.45, "seg": 20})
-	var hexa: Array = []
-	for kk in 6:
-		hexa.append([0.05 * cos(TAU * kk / 6), 0.05 * sin(TAU * kk / 6)])
-	A.dec("PauldronHex", hexa, Vector3(x + 0.15 * sx, 0.0, S.z - 0.025), Vector3(sx, 0, 0.1), pd, {"mat": "armor2", "outline": 0})
-	A.dec("PauldronGlow", [[-0.026, 0.007], [0.026, 0.007], [0.02, -0.009], [-0.02, -0.009]], Vector3(x + 0.15 * sx, 0.0, S.z - 0.037), Vector3(sx, 0, 0.1), pd,
-		{"mat": "glow", "outline": 0, "offset": 0.009, "cuts": 1})
-	k.bone("upper" + sf)
-	k.ball("SleeveCap", Vector3(x + 0.004 * sx, 0, S.z - 0.005), 0.084, "coat", {"scale": Vector3(1.0, 1.06, 0.96), "seg": 14})
-	k.loft("Sleeve", Vector3(x, 0, S.z - 0.03), Vector3(x, 0, ez + 0.005), [[0, 0.074, 0.080, 2.4], [0.5, 0.067, 0.073, 2.4], [1, 0.061, 0.067, 2.4]],
-		{"mat": "coat", "seg": 16})
-	k.tube("SleeveFold", Vector3(x, 0, S.z - 0.15), Vector3(x, 0, S.z - 0.19), 0.072, 0.069, {"mat": "coat", "seg": 14})
-	k.bone("fore" + sf)
-	k.ball("Elbow", Vector3(x, 0.0, ez), 0.064, "coat", {"seg": 12})
-	k.loft("SleeveFore", Vector3(x, 0, ez + 0.01), Vector3(x, 0, ez - 0.115), [[0, 0.058, 0.064, 2.4], [1, 0.066, 0.070, 2.4]], {"mat": "coat", "seg": 16})
-	k.loft("SleeveCuff", Vector3(x, 0, ez - 0.085), Vector3(x, 0, ez - 0.135), [[0, 0.070, 0.074, 2.4], [1, 0.072, 0.076, 2.4]], {"mat": "coat2", "seg": 16})
-	k.tube("CuffTrim", Vector3(x, 0, ez - 0.128), Vector3(x, 0, ez - 0.14), 0.076, {"mat": "gold", "seg": 14})
-	var ga = k.loft("Gauntlet", Vector3(x, -0.004, ez - 0.11), Vector3(x, -0.004, wz + 0.02),
-		[[0, 0.05, 0.054, 3], [0.45, 0.054, 0.058, 3.2, -0.004 * sx], [1, 0.044, 0.048, 3]], {"cap": 0.5})
-	k.loft("ForeCore", Vector3(x, 0, ez - 0.02), Vector3(x, 0, wz), [[0, 0.04, 0.044], [1, 0.034, 0.038]], {"mat": "joint", "seg": 12})
-	A.dec("GauntletGlow", [[-0.007, 0.02], [0.007, 0.02], [0.007, -0.02], [-0.007, -0.02]], Vector3(x + 0.07 * sx, -0.004, wz + 0.075), Vector3(sx, -0.1, 0), ga,
-		{"mat": "glow", "outline": 0, "cuts": 1})
-	A.hand(sx, sf)
+func _skirt(name: String, a0, a1, hem: Array, o: Dictionary, edge: bool) -> void:
+	var f = B.f
+	var rings: Array = PeopleBody.tail_rings(a0, a1, TOP, hem, o)
+	B.cloth(name, rings, "coat", Vector3(0, 0, 0.6), 0.012, false, 0, "gold", "coat2")
+	f.mx = 1.0
+	f.pipe(name + "Hem", rings[-1], 0.0085, 0.0085, {"mat": "gold", "seg": 6, "steps": 1})
+	f.pipe(name + "Stitch", (rings[-2] as Array).map(func(p): return p + Vector3(p.x, p.y, 0).normalized() * 0.0065 - Vector3(0, 0, 0.045)), 0.0030, 0.0030, {"mat": "gold", "seg": 5, "steps": 1})
+	for i in ([0, -1] if edge else [0]):
+		f.pipe(name + "Trim", rings.map(func(r): return r[i]), 0.0070, 0.0070, {"mat": "gold", "seg": 6, "steps": 1})
 
 
-func boots(sx: float, sf: String) -> void:
-	var hx: float = k.HIP_X * sx
-	k.bone("shin" + sf)
-	k.loft("BootShaft", Vector3(hx, 0.0, 0.34), Vector3(hx, 0.0, 0.10), [[0, 0.074, 0.088, 3], [1, 0.078, 0.092, 3]], {"mat": "boot", "cap": 0.3})
-	for z in [0.30, 0.19]:
-		k.tube("BootStrap", Vector3(hx, 0.0, z + 0.016), Vector3(hx, 0.0, z - 0.016), 0.094, {"mat": "leather", "seg": 14})
-		k.box("BootBuckle", Vector3(0.03, 0.014, 0.03), Vector3(hx + 0.03 * sx, -0.092, z), {"mat": "gold", "bevel": 0.004})
-	k.bone("foot" + sf)
-	k.box("BootFoot", Vector3(0.128, 0.31, 0.10), Vector3(hx, -0.075, 0.062), {"mat": "boot", "taper": [0.86, 0.8], "bevel": 0.022, "shear": [0, 0.02]})
-	k.box("BootToe", Vector3(0.132, 0.10, 0.07), Vector3(hx, -0.19, 0.05), {"mat": "armor2", "taper": [0.85, 0.7], "bevel": 0.02})
-	k.box("BootSole", Vector3(0.136, 0.325, 0.03), Vector3(hx, -0.078, 0.013), {"mat": "joint", "bevel": 0.006})
+## The sleeve over the upper arm: cloth gathered in folds, pushed up over the elbow in rolls (its fore part: _cuff).
+func _sleeve(_T) -> void:
+	var f = B.f
+	var x: float = k.SHOULDER.x
+	var wr := func(p: Vector3) -> float:
+		var a := atan2(p.y, p.x - x)
+		return 0.0062 * sin((p.z * 62.0) + 1.8 * sin(a + 0.6)) * smoothstep(1.46, 1.36, p.z) + 0.004 * sin(p.z * 105.0 - 2.4 * sin(a - 0.8))
+	var T = B.F.Cyl.new([[1.545, x - 0.012, 0, 0.040, 0.050, 0.046, 0.050, 2.2], [1.50, x, 0, 0.080, 0.074, 0.084, 0.088, 2.3], [1.44, x, 0, 0.086, 0.074, 0.088, 0.092, 2.3], [1.34, x, 0, 0.079, 0.068, 0.080, 0.082, 2.3], [1.25, x, 0, 0.074, 0.066, 0.076, 0.078, 2.3], [1.19, x, 0, 0.066, 0.062, 0.070, 0.070, 2.2]])
+	f.core("Sleeve", T, 1.540, 1.192, {"seg": 22, "nv": 20, "mat": "coat", "lift": wr})
+
+
+func _cuff() -> void:
+	var f = B.f
+	var x: float = k.SHOULDER.x
+	var wr := func(p: Vector3) -> float: return 0.006 * sin(p.z * 88.0 + 2.2 * sin(atan2(p.y, p.x - x)))
+	var T = B.F.Cyl.new([[1.255, x, 0, 0.068, 0.062, 0.070, 0.082, 2.2], [1.215, x, 0, 0.082, 0.074, 0.084, 0.100, 2.3], [1.14, x, 0, 0.099, 0.084, 0.096, 0.106, 2.4], [1.105, x, 0, 0.102, 0.084, 0.099, 0.104, 2.4]])
+	f.core("SleeveFore", T, 1.253, 1.108, {"seg": 22, "nv": 9, "mat": "coat", "lift": wr})
+	B.trim("SleeveCuff", T, B.F.uvs(range(0, 360, 18).map(func(a): return [a, 1.118 + 0.010 * sin(deg_to_rad(a) + 0.8)])), 0.034, {"mat": "coat", "h": 0.013, "closed": true, "r": 0.005})
+	B.trim("CuffTrim", T, B.F.uvs(range(0, 360, 18).map(func(a): return [a, 1.102 + 0.010 * sin(deg_to_rad(a) + 0.8)])), 0.007, {"mat": "gold", "h": 0.0155, "closed": true})
+
+
+## The pauldron: a faceted steel cap standing over the coat, a lit window in a dark frame on it.
+func _cap(S) -> void:
+	var f = B.f
+	var F = B.F
+	f.ball("PauldronBed", S, {"inset": 0.013, "seg": 18, "nv": 10, "dip": func(d: Vector3) -> float: return 0.05 * smoothstep(-0.1, -0.8, d.x) + 0.05 * smoothstep(-0.45, -0.9, d.z)})
+	B.P("PauldronTop", S, F.uvs([[-0.62, 1.22], [0.62, 1.22], [0.98, 0.70], [0.62, 0.36], [-0.62, 0.36], [-0.98, 0.70]]), "armor", 0.016, {"sink": 0.016, "r": 0.004})
+	for sd in [1.0, -1.0]:
+		B.P("PauldronSide", S, F.uvs([[1.06 * sd, 0.66], [1.34 * sd, 0.24], [1.24 * sd, -0.50], [0.72 * sd, -0.72], [0.56 * sd, -0.30], [0.70 * sd, 0.30]]), "armor", 0.014, {"sink": 0.016, "r": 0.004})
+	B.P("PauldronFace", S, F.uvs([[-0.58, 0.29], [0.58, 0.29], [0.46, -0.32], [0.28, -0.52], [-0.28, -0.52], [-0.46, -0.32]]), "armor2", 0.018, {"sink": 0.016, "r": 0.004})
+	B.P("PauldronWindow", S, F.uvs([[-0.36, 0.12], [0.36, 0.12], [0.30, -0.18], [0.18, -0.30], [-0.18, -0.30], [-0.30, -0.18]]), "joint", 0.0205, {"sink": 0.006, "fil": 0.003})
+	f.panel("PauldronGlow", S, F.uvs([[-0.27, 0.05], [0.27, 0.05], [0.22, -0.14], [0.13, -0.22], [-0.13, -0.22], [-0.22, -0.14]]), {"mat": "glow", "h": 0.0225, "gap": 0.0, "r": 0.002, "fil": 0.003, "sink": 0.004, "step": 0.03, "lean": true})
+	B.P("PauldronFoot", S, F.uvs([[-0.66, -0.79], [-0.26, -0.60], [0.26, -0.60], [0.66, -0.79], [0.50, -1.10], [-0.50, -1.10]]), "armor", 0.013, {"sink": 0.016, "r": 0.004})
+	for q in [[-0.46, 1.04], [0.46, 1.04], [0.98, -0.34], [-0.98, -0.34]]:
+		var uv := Vector2(q[0], q[1])
+		f.lathe("PauldronBolt", S.at(uv) + F.nrm(S, uv) * 0.014, F.nrm(S, uv), [[0.0085, -0.003], [0.0085, 0.003], [0.006, 0.005], [0.0, 0.005]], {"mat": "red", "seg": 8})
+
+
+## The jewel at its breast: an orange drop in a steel setting, a smaller light under it.
+func _jewel() -> void:
+	var f = B.f
+	var F = B.F
+	f.mx = 1.0
+	var C = B._chest()
+	B.P("JewelPlate", C, F.see(C.f, F.sym([[0.0, 1.566], [0.030, 1.556], [0.046, 1.500], [0.026, 1.430], [0.0, 1.404]])), "armor2", 0.022, {"sink": 0.020, "r": 0.004, "fil": 0.004})
+	B.P("JewelFrame", C, F.see(C.f, F.sym([[0.0, 1.540], [0.016, 1.514], [0.021, 1.484], [0.0, 1.444]])), "gold", 0.0255, {"sink": 0.006, "fil": 0.002, "step": 0.03})
+	f.panel("Jewel", C, F.see(C.f, F.sym([[0.0, 1.528], [0.010, 1.508], [0.014, 1.484], [0.0, 1.456]])), {"mat": "glow", "h": 0.030, "gap": 0.0, "r": 0.005, "fil": 0.002, "sink": 0.006, "step": 0.03})
+	f.panel("JewelHot", C, F.see(C.f, F.sym([[0.0, 1.512], [0.005, 1.500], [0.006, 1.486], [0.0, 1.474]])), {"mat": "glow_y", "h": 0.0315, "gap": 0.0, "r": 0.001, "fil": 0.001, "sink": 0.004, "step": 0.03, "lean": true})
 
 
 func build(kit = null) -> void:
@@ -244,10 +310,16 @@ func build(kit = null) -> void:
 		k = kit
 	A.k = k
 	pirate.k = k
+	mn.k = k
 	materials()
-	k.mirror(A.legs)
-	k.mirror(boots)
-	A.body()
+	var plain := func(_f, _r, _s): pass
+	mn.STYLE = {"boots": true, "bare": true, "medal": _jewel, "cap": _cap, "upper": _sleeve, "thigh": plain, "pec": plain}
+	B = PeopleBody.new(mn)
+	B.legs()
+	B.torso()
 	head()
-	k.mirror(arms)
+	B.arms()
+	B.both(_cuff, "fore")
 	coat()
+	mn.STYLE = {}           # (its callables hold this skin: no cycle left behind)
+	B = null

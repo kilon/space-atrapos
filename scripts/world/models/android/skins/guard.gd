@@ -12,18 +12,18 @@ func _init() -> void:
 func materials(kit = null) -> void:
 	super.materials(kit)
 	k.M.merge({
-		"armor": k.mat_toon("AUT_Armor", "#f4c47c", {"shade": 0.62, "hi": 0.06, "tint": [0.95, 0.88, 0.92]}),
-		"armor2": k.mat_toon("AUT_Armor2", "#da964a", {"shade": 0.64, "tint": [0.95, 0.88, 0.92]}),
-		"joint": k.mat_toon("GRD_Joint", "#3d1a17", {"shade": 0.62}),
-		"grey": k.mat_toon("GRD_Blue", "#24508c", {"shade": 0.64}),
-		"red": k.mat_toon("AUT_Red", "#c8281a", {"shade": 0.68, "hi": 0.05}),
-		"red2": k.mat_toon("AUT_Red2", "#7c1a14", {"shade": 0.66}),
-		"glow": k.mat_glow("AUT_Glow", "#ff8a1e", 1.7),
-		"glow_y": k.mat_glow("AUT_GlowY", "#ffd860", 1.8),
-		"gold": k.mat_toon("GRD_Gold", "#f0b030", {"shade": 0.66, "hi": 0.15}),
-		"horn": k.mat_toon("GRD_HornBone", "#e6c07c", {"shade": 0.64, "hi": 0.05}),
-		"claw": k.mat_toon("GRD_ClawGold", "#e8a628", {"shade": 0.62, "hi": 0.1}),
-		"cloth": k.mat_toon("GRD_Cloth", "#edd2a0", {"shade": 0.66}),
+		"armor": k.mat_toon("AUT_Armor", "#dcae72", {"shade": 0.62, "hi": 0.06, "tint": [0.95, 0.88, 0.92]}),
+		"armor2": k.mat_toon("AUT_Armor2", "#b97e44", {"shade": 0.64, "tint": [0.95, 0.88, 0.92]}),
+		"joint": k.mat_toon("GRD_Joint", "#33221f", {"shade": 0.62}),
+		"grey": k.mat_toon("GRD_Blue", "#1d4468", {"shade": 0.64}),
+		"red": k.mat_toon("AUT_Red", "#861a10", {"shade": 0.68, "hi": 0.05}),
+		"red2": k.mat_toon("AUT_Red2", "#58130e", {"shade": 0.66}),
+		"glow": k.mat_glow("AUT_Glow", "#f05a08", 0.7),
+		"glow_y": k.mat_glow("AUT_GlowY", "#ff9a20", 0.8),
+		"gold": k.mat_toon("GRD_Gold", "#d08c28", {"shade": 0.66, "hi": 0.15}),
+		"horn": k.mat_toon("GRD_HornBone", "#d8b684", {"shade": 0.64, "hi": 0.05}),
+		"claw": k.mat_toon("GRD_ClawGold", "#c98a26", {"shade": 0.62, "hi": 0.1}),
+		"cloth": k.mat_toon("GRD_Cloth", "#d9bb8c", {"shade": 0.66}),
 		"rifle": k.mat_toon("MIN_RifleBody", "#7d9a3a", {"shade": 0.64, "hi": 0.08}),
 		"rifle_d": k.mat_toon("MIN_RifleDark", "#3a3020", {"shade": 0.62, "hi": 0.1}),
 		"rifle_t": k.mat_toon("MIN_RifleGold", "#d8b23a", {"shade": 0.66, "hi": 0.15}),
@@ -33,8 +33,8 @@ func materials(kit = null) -> void:
 
 
 ## A target: rings of red and sand.
-func pauldron_mark(at, axis, r: float, sx: float) -> void:
-	roundel("PauldronDisc", at, axis, r, [[0.2, 0], [0.42, 1], [0.64, 0], [0.84, 1], [1.0, 0]], ["red", "armor"], {"seg": 20})
+func pauldron_mark(surf: Callable, r: float, sx: float) -> void:
+	roundel("PauldronDisc", surf, r, [[0.2, 0], [0.42, 1], [0.64, 0], [0.84, 1], [1.0, 0]], ["red", "armor"])
 
 
 func make() -> void:
@@ -42,7 +42,5 @@ func make() -> void:
 	style({"pauldron": pauldron_mark,
 		"frill": {"band": "red", "line": "paint", "rim": "armor2", "petal": "paint", "heart": "red", "spiral": "paint", "stud": "horn",
 			"rib": "armor2"}})
-	k.mirror(legs)
 	body()
 	head()
-	k.mirror(arms)

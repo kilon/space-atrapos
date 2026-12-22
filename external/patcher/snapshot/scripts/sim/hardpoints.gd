@@ -134,6 +134,14 @@ static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> 
 	if p.is_empty():
 		return
 	Items.draw_icon(ci, p[0], rect, dim)
+	draw_size(ci, id, rect, dim)
+
+
+## A ship weapon's size, in the icon's corner.
+static func draw_size(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> void:
+	var p := parse(id)
+	if p.is_empty():
+		return
 	var r := minf(rect.size.x, rect.size.y) * 0.5
 	var col := Color(1.0, 0.85, 0.4) if not dim else Color(0.55, 0.5, 0.35)
 	ci.draw_string(ThemeDB.fallback_font, rect.position + Vector2(rect.size.x - r * 0.95, rect.size.y - r * 0.12), SIZES[p[1]],

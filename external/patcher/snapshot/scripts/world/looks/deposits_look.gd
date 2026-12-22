@@ -8,7 +8,10 @@ extends RefCounted
 
 const SHADER := preload("res://shaders/world/deposit.gdshader")
 const SEED := 4242              # the cluster's crystals
-const CRYSTALS := 9
+const CRYSTALS := 21            # one great, five tall, the rest a fringe of small ones round their feet
+const NUGGETS := 12             # an ore boulder's cubes of metal, breaking out of its cracks
+const CUTS := 15                # the planes a boulder's rock has split along
+const LUMP_K := 4               # a lump's cage: each of a cube's faces so many squares a side (level 1: twice that)
 
 ## The whole deposit's properties (each part's own: PARTS) - at their defaults the deposit as the game makes it
 ## (the game passes none). Only the ore boulder (the metals' deposits) has the parts below in full: a crystal
@@ -133,8 +136,22 @@ static func _lump_at(c: Vector3, s: Vector3, seed: int, p := {}, pre := "base") 
 	var turn := deg_to_rad(float(q.call("turn", 0.0)))
 	var wx := float(p.get("weathering", 0.0))
 	var cc := c + Vector3(float(q.call("shift", 0.0)), float(q.call("lift", 0.0)), float(q.call("shift_back", 0.0)))
+	# (split rock: the ball cut back to a dozen planes - broad flat breaks, hard edges between, the noise only roughening them)
+	var cr := RandomNumberGenerator.new()
+	cr.seed = seed * 31 + int(q.call("variant", 0))
+	var cuts: Array = []
+	for i in CUTS:
+		var y := 1.0 - 2.0 * (i + 0.5) / CUTS
+		var a := i * 2.399963 + cr.randf_range(-0.35, 0.35)
+		var nn := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+		cuts.append([nn, cr.randf_range(0.66, 0.97)])
 	return func(d: Vector3) -> Vector3:
-		var o := d * (1.0 + n.get_noise_3dv(d * grain) * rough) * (s * k)
+		var reach := 1.12
+		for c1: Array in cuts:
+			var f := d.dot(c1[0])
+			if f > 0.05:
+				reach = minf(reach, float(c1[1]) / f)
+		var o := d * (reach + n.get_noise_3dv(d * grain * 2.2) * rough * 0.32) * (s * k)
 		if wx > 0.0:
 			o = o.lerp(d * (s * k).dot(Vector3.ONE) / 3.0, wx)
 		if flat > 0.0:
@@ -165,25 +182,43 @@ static func _ec_build(p: Dictionary, split: bool) -> Dictionary:
 	var stub := [Vector3(0, 0.1, 0), Vector3(0.75, 0.35, 0.7), 11]
 	var cobjs: Array = [_ec_lump("base/stub", stub[0], stub[1], stub[2], 0.0, p, "base")]
 	var prisms: Array = []
-	for k in CRYSTALS:
-		var lean := Vector3(rng.randf_range(-0.55, 0.55), 1.0, rng.randf_range(-0.55, 0.55)).normalized()
-		if k == 0:
-			lean = Vector3(0.05, 1, 0.08).normalized()
-		var base := Vector3(rng.randf_range(-0.4, 0.4), 0.15, rng.randf_range(-0.4, 0.4)) * (0.3 if k == 0 else 1.0)
-		var len := rng.randf_range(0.5, 0.95) * (1.6 if k == 0 else 1.0)
-		var pr := [base, lean, len, rng.randf_range(0.09, 0.16) * (1.5 if k == 0 else 1.0), rng.randf() * TAU]
+	for k in CRYSTALS:   # (the great one near upright, the tall ones fanned out round it, the small ones leaning out at their feet)
+		var great := k == 0
+		var tall := k > 0 and k < 6
+		var a := (k * TAU / 5.0 if tall else k * 2.399963) + rng.randf_range(-0.35, 0.35)
+		var out_r := 0.06 if great else (rng.randf_range(0.2, 0.34) if tall else rng.randf_range(0.42, 0.72))
+		var tilt := 0.08 if great else (rng.randf_range(0.25, 0.5) if tall else rng.randf_range(0.35, 0.95))
+		var lean := Vector3(cos(a) * tilt, 1.0, sin(a) * tilt).normalized()
+		var base := Vector3(cos(a) * out_r, 0.08 if tall or great else rng.randf_range(0.08, 0.22), sin(a) * out_r)
+		var len := rng.randf_range(1.25, 1.35) if great else (rng.randf_range(0.65, 1.05) if tall else rng.randf_range(0.18, 0.42))
+		var pr := [base, lean, len, rng.randf_range(0.2, 0.22) if great else (rng.randf_range(0.11, 0.165) if tall else rng.randf_range(0.045, 0.085)), rng.randf() * TAU]
 		prisms.append(pr)
 		cobjs.append(_ec_prism("growth/crystal%d" % (k + 1), pr[0], pr[1], pr[2], pr[3], pr[4], p))
 	var ore_lumps := [[Vector3(0, 0.38, 0), Vector3(0.75, 0.5, 0.65), 77, "base", "base/boulder"], [Vector3(0.45, 0.2, 0.25), Vector3(0.35, 0.28, 0.32), 78, "side", "growth/side"]]
 	var oobjs: Array = []
 	for l: Array in ore_lumps:
 		oobjs.append(_ec_lump(l[4], l[0], l[1], l[2], 0.0, p, l[3]))
+	var nr := RandomNumberGenerator.new()
+	nr.seed = SEED + 5
+	var bed := _lump_at(ore_lumps[0][0], ore_lumps[0][1], ore_lumps[0][2], p, "base")
+	var bed2 := _lump_at(ore_lumps[1][0], ore_lumps[1][1], ore_lumps[1][2], p, "side")
+	var spots: Array = []
+	for k in 4:   # (in clusters: along the breaks, not peppered all over)
+		spots.append(Vector3(cos(k * 1.7 + 0.4), nr.randf_range(0.15, 0.9), sin(k * 1.7 + 0.4)).normalized())
+	for k in NUGGETS:
+		var on2 := k >= NUGGETS - 4
+		var d: Vector3 = ((spots[k % 4] as Vector3) + Vector3(nr.randf_range(-1, 1), nr.randf_range(-1, 1), nr.randf_range(-1, 1)) * 0.24).normalized()
+		var at: Vector3 = (bed2 if on2 else bed).call(d)
+		var sz := nr.randf_range(0.045, 0.105)
+		oobjs.append(_ec_cube("growth/nugget%d" % (k + 1), at - _whole_dir(d, p) * sz * 0.35, Basis.from_euler(Vector3(nr.randf() * TAU, nr.randf() * TAU, nr.randf() * TAU)), Vector3(sz, sz * nr.randf_range(0.7, 1.3), sz)))
 	var cres: Array = _ec_mesh_all(cobjs)
 	var ores: Array = _ec_mesh_all(oobjs)
 	var out := {"crystal": N.call("chain", N.call("merged_mesh", cres)), "ore": N.call("chain", N.call("merged_mesh", ores)),
 		"crystal_model": N.call("model", "deposit_crystal", cobjs, "deposits"), "ore_model": N.call("model", "deposit_ore", oobjs, "deposits")}
 	if split:
-		out["ore_parts"] = ores.map(func(r: Dictionary) -> Array: return r["surfaces"][0]["arrays"])
+		out["ore_parts"] = ores.slice(0, 2).map(func(r: Dictionary) -> Array: return r["surfaces"][0]["arrays"])
+		var side: Array = N.call("merged_mesh", ores.slice(1)).surface_get_arrays(0)   # (the metal's cubes go with the side lump)
+		out["ore_parts"][1] = side
 		out["crystal_parts"] = [cres[0]["surfaces"][0]["arrays"], cres.slice(1).map(func(r: Dictionary) -> Array: return r["surfaces"][0]["arrays"])]
 		var sc: Vector3 = _placed(ore_lumps[1][0], p, "side")
 		var bc: Vector3 = _placed(ore_lumps[0][0], p, "base")
@@ -222,7 +257,32 @@ static func _ec_lump(id: String, c: Vector3, s: Vector3, seed: int, crystal: flo
 		return v
 	var fa_of := func(_f: int, _d: Vector3) -> Color:
 		return Color(1, 0, 0) if glints > 0.0 and gr.randf() < glints else Color(crystal, 0, 0)
-	return N.call("sphere_cage", id, N.LUMP_BASE, N.LUMP_K, 1, eval, {"mats": PackedStringArray([N.MAT["ore"]]), "fa_of": fa_of})
+	return N.call("sphere_cage", id, N.LUMP_BASE, LUMP_K, 1, eval, {"mats": PackedStringArray([N.MAT["ore"]]), "fa_of": fa_of})
+
+
+## A direction turned as the whole deposit is.
+static func _whole_dir(d: Vector3, p: Dictionary) -> Vector3:
+	return d if p.is_empty() else (_whole(d, p) - _whole(Vector3.ZERO, p)).normalized()
+
+
+## A cube of metal half sunk in the rock (`half` its half sizes): six quads, level 0, every face red (crystal).
+static func _ec_cube(id: String, at: Vector3, b: Basis, half: Vector3) -> Dictionary:
+	var N: GDScript = load("res://scripts/world/models/nature_ec.gd")
+	var ECO: GDScript = N.ECO
+	var o: Dictionary = ECO.call("make", id, id.get_file(), PackedStringArray([N.MAT["crystal"]]), 0)
+	for i in 8:
+		ECO.call("add_point", o, at + b * (half * Vector3(1.0 if i & 1 else -1.0, 1.0 if i & 2 else -1.0, 1.0 if i & 4 else -1.0)))
+	for q in [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]]:
+		var pts: PackedVector3Array = o["p"]
+		var ps := [pts[q[0]], pts[q[1]], pts[q[2]], pts[q[3]]]
+		if (N.call("newell", ps) as Vector3).dot((ps[0] + ps[1] + ps[2] + ps[3]) * 0.25 - at) < 0.0:
+			q = [q[0], q[3], q[2], q[1]]
+		ECO.call("add_face", o, q[0], q[1], q[2], q[3], 0)
+	var fa := PackedColorArray()
+	fa.resize(ECO.call("face_count", o))
+	fa.fill(Color(1, 0, 0))
+	o["fa"] = fa
+	return o
 
 
 ## A hexagonal crystal as a cage: six sides from `base` along `dir`, its tip three quads (two of its faces each: the

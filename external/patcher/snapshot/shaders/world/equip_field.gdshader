@@ -33,7 +33,7 @@ void fragment() {
 	float ripple = 0.5 + 0.5 * sin(r * 22.0 - game_time * 5.0);
 	float c = clamp(charge, 0.0, 1.0);
 	float f = clamp(flash, 0.0, 1.0);
-	float fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	float fres = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0);
 	float k = c * (0.05 + edge * 0.1 * (0.5 + run) + rim * 0.55 + fres * 0.12 + ripple * 0.03)
 		+ f * (0.35 + edge * 0.9 + rim * 0.6) * (1.0 - smoothstep(0.0, 1.05, r * (1.2 - f * 0.5)));
 	vec3 col = mix(spent_tint, tint, smoothstep(0.0, 0.25, c));

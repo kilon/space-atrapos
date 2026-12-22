@@ -14,12 +14,16 @@ global uniform float amb_flora_t;   // (the ambient motion clips - ambient_clips
 global uniform float amb_flora_amp;
 uniform vec3 current = vec3(1.0, 0.0, 0.0);   // world: the flow's way and strength
 uniform float swell = 1.0;
+varying vec3 v_o;
+varying flat float v_id;                      // (its own number: its colour's turn)
 uniform vec3 fill = vec3(0.0);                // the water's own light, all round (scattered: the shade's not black)
 
 void vertex() {
 	float flex = UV.x;
 	float f = clamp(UV.y, 0.0, 1.0);
 	float h = UV2.x;
+	v_o = VERTEX;
+	v_id = fract(sin(floor(length(MODEL_MATRIX[0].xyz) * 256.0 + 0.5) * 7.13) * 4373.5);
 	if (flex > 0.0) {
 		float ph = fract(sin(floor(length(MODEL_MATRIX[0].xyz) * 64.0 + 0.5) * 1.433 + h * 13.1) * 43758.5) * 37.0;   // (its own phase - not from where it is: the world turns with its planet)
 		mat3 m = mat3(MODEL_MATRIX);
@@ -36,7 +40,23 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	vec3 c = COLOR.rgb;
+	if (UV.x < 0.3) {
+		// (a coral, a sponge: each colony its own colour - the kind's turned round the wheel a way - and its polyps, a dot
+		// in a little pit each)
+		float a = (v_id - 0.5) * 2.6;
+		vec3 k = vec3(0.57735);
+		c = max(c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a)), vec3(0.02));
+		vec3 q = v_o * 42.0;
+		vec3 f = fract(q + 0.5 * vec3(floor(q.y), floor(q.z), floor(q.x))) - 0.5;
+		float d = length(f);
+		float near = 1.0 - smoothstep(0.004, 0.02, length(fwidth(v_o)));
+		c *= mix(1.0, 0.62 + 0.75 * smoothstep(0.55, 0.15, d), near);
+		c *= 0.72 + 0.4 * clamp(UV.y, 0.0, 1.0);
+	} else {
+		c *= 0.7 + 0.45 * clamp(UV.y, 0.0, 1.0);   // (a blade: paler to its tip)
+	}
+	ALBEDO = c;
 	ROUGHNESS = mix(0.55, 0.85, UV.x);
 	SPECULAR = 0.35;
 	BACKLIGHT = COLOR.rgb * 0.35 * UV.x;   // (thin blades: lit through)

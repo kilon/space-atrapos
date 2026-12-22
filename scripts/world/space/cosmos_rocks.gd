@@ -102,6 +102,7 @@ func setup(seed: int, noise: Texture3D, save_key := "") -> void:
 	rng.seed = seed
 	kind = KINDS[rng.randi() % KINDS.size()]
 	_mat = ShaderMaterial.new()
+	load("res://scripts/world/looks/surface_tex.gd").ensure()
 	_mat.shader = SHADER
 	_mat.set_shader_parameter("noise_tex", noise)
 	_mat.set_shader_parameter("tone", TONES[kind].lerp(Color(0.5, 0.42, 0.36), rng.randf() * 0.3))

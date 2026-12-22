@@ -311,6 +311,8 @@ static func _hooded_snake(kit, body: Node3D, parts: Dictionary, k: Dictionary) -
 		_feather(kit, head, Vector3(sd * 0.16, 0.24, -0.62) * hs, Vector3(sd * 0.32, 0.16, 1.0), Vector3(sd * 0.3, 1, 0), hs * 0.95, hs * 0.2, "head#brow" + s, C4, C3, 0.4)
 		_strap(kit, head, Vector3(sd * 0.12, -0.12, -0.9) * hs, Vector3(sd * 0.4, -0.12, -0.1) * hs, Vector3(sd, 0, 0), hs * 0.03, "head")
 		_strap(kit, head, Vector3(sd * 0.1, -0.02, -0.92) * hs, Vector3(sd * 0.13, 0.0, -0.84) * hs, Vector3(sd, 1, 0), hs * 0.045, "head")
+		var fang = L._part(kit, "blade:4|j", head, Vector3(sd * 0.12, -0.17, -0.9) * hs, Vector3(0.055, 0.2, 0.05) * hs, "head#fang" + s, L.HORN)   # (|j: held above - its shader drops the jaw)
+		fang.rotation = L._aim(Vector3(0, -1, 0.18).normalized(), Vector3.FORWARD)
 		for i in 3:   # (its cheeks' scales, swept back)
 			_feather(kit, head, Vector3(sd * 0.42, 0.1 - 0.12 * i, 0.1) * hs, Vector3(sd * (0.55 - 0.1 * i), 0.3 - 0.35 * i, 0.9), Vector3(sd, 0.3, 0), hs * 0.6, hs * 0.22, "head#cheek" + s, C2, C3, 0.35)
 		for i in 5:   # (the hood's ribs: its edge in points)

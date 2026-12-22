@@ -557,11 +557,22 @@ static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> 
 				m + Vector2(-r * 0.5, 0)]), g)
 			ci.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -r * 0.26), m + Vector2(r * 0.23, 0), m + Vector2(0, r * 0.26),
 				m + Vector2(-r * 0.23, 0)]), Color(qc.darkened(0.25), g.a))
-	# The quality's letter, on a tag of its colour.
+	draw_tag(ci, id, rect)
+
+
+## The quality's letter, on a tag of its colour, in the icon's upper right corner.
+static func draw_tag(ci: CanvasItem, id: String, rect: Rect2) -> void:
+	var c := rect.get_center()
+	var r := minf(rect.size.x, rect.size.y) * 0.5
+	var qc: Color = QUALITY_COLORS[quality(id)]
 	var font := ThemeDB.fallback_font
-	var fs := maxi(Settings.MIN_FONT, int(r * 0.42))
+	var fs := maxi(Settings.MIN_FONT, int(minf(r * 0.42, 24.0)))
 	var letter: String = QUALITY[quality(id)]
 	var tag := c + Vector2(r * 0.64, -r * 0.64)
-	ci.draw_circle(tag, r * 0.33, Color(qc, 1.0), true, -1.0, true)
+	var q := minf(r * 0.3, 17.0)   # (a dark cut plate, its edge and letter in the quality's colour)
+	var plate := PackedVector2Array([tag + Vector2(-q * 0.5, -q), tag + Vector2(q, -q), tag + Vector2(q, q * 0.5), tag + Vector2(q * 0.5, q), tag + Vector2(-q, q), tag + Vector2(-q, -q * 0.5)])
+	ci.draw_colored_polygon(plate, Color(0.05, 0.035, 0.025, 0.92))
+	plate.append(plate[0])
+	ci.draw_polyline(plate, qc, maxf(1.0, r * 0.035), true)
 	var tw := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	ci.draw_string(font, tag + Vector2(-tw * 0.5, fs * 0.36), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.06, 0.05, 0.04))
+	ci.draw_string(font, tag + Vector2(-tw * 0.5, fs * 0.36), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, qc)

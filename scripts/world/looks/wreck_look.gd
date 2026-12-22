@@ -94,9 +94,15 @@ static func _broken(arr: Array, deck: Dictionary, kind: String, rng: RandomNumbe
 		var tri := [ix[t], ix[t + 1], ix[t + 2]]
 		var lo := minf(vs[ix[t]].y, minf(vs[ix[t + 1]].y, vs[ix[t + 2]].y))
 		var hi := maxf(vs[ix[t]].y, maxf(vs[ix[t + 1]].y, vs[ix[t + 2]].y))
-		if hi > mast_y + 1.0 and lo < mast_y - 0.5:
-			continue   # (the stays and shrouds from the masthead down: parted)
 		var mz := float(K["mast_z"])
+		var pole := true   # (the mast itself: every corner on its axis)
+		for v: int in tri:
+			pole = pole and absf(vs[v].x) < 0.4 and absf(vs[v].z - mz) < 0.4
+		if pole and hi > mast_y + 1.0:
+			t_mast.append_array(tri)
+			continue
+		if hi > mast_y + 1.0 and hi - lo > float(K["mast_h"]) * 0.3:
+			continue   # (the stays, shrouds and braces from the masthead down: parted)
 		if c.y > mast_y and absf(c.z - mz) < 1.5 and (c.y > mast_y + 2.5 or absf(c.x) < 0.5):   # (the mast and its yard - not an awning, a cabin, a sternpost)
 			t_mast.append_array(tri)
 		elif c.z < cut:
@@ -108,7 +114,7 @@ static func _broken(arr: Array, deck: Dictionary, kind: String, rng: RandomNumbe
 	var bow := Transform3D(Basis(Vector3(0, 0, 1), rng.randf_range(0.35, 0.55)) * Basis(Vector3(1, 0, 0), rng.randf_range(-0.12, -0.05)), Vector3(0, draft - down, -1.0))
 	var stern := Transform3D(Basis(Vector3(0, 1, 0), rng.randf_range(0.25, 0.5)) * Basis(Vector3(0, 0, 1), -rng.randf_range(0.6, 0.9)), Vector3(B * 0.35, draft - down * 0.8, 3.5))
 	var base := Vector3(0, float(K["deck"]), float(K["mast_z"]))
-	var mast := Transform3D(Basis(Vector3(0, 1, 0), rng.randf_range(-0.4, 0.4)) * Basis(Vector3(0, 0, 1), -1.47) * Basis(Vector3(0, 1, 0), PI * 0.5), Vector3(B * 0.6, 0.3, float(K["mast_z"]) - 1.0)) * Transform3D(Basis(), -base)
+	var mast := Transform3D(Basis(Vector3(0, 1, 0), rng.randf_range(-0.4, 0.4)) * Basis(Vector3(0, 0, 1), -1.565) * Basis(Vector3(0, 1, 0), PI * 0.5), Vector3(B * 0.6, 0.3, float(K["mast_z"]) - 1.0)) * Transform3D(Basis(), -base)
 	var out: Array = []
 	for p in 3:
 		if (tris[p] as PackedInt32Array).is_empty():

@@ -49,7 +49,9 @@ var _jetted := false
 func _ready() -> void:
 	layer = 4
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", NeonTheme.box(NeonTheme.HEAD))
+	var frame := NeonTheme.box(Color(NeonTheme.HEAD, 0.8), Color(NeonTheme.BG, 0.86), 1, 4, 12)
+	frame.accent = NeonTheme.CYAN
+	_panel.add_theme_stylebox_override("panel", frame)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_panel.offset_left = -470
 	_panel.offset_right = -24

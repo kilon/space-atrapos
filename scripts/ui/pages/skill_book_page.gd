@@ -8,10 +8,13 @@ extends VBoxContainer
 ## under the mouse or the focus in full: what it does, what it costs, what each rank adds.
 ## No class_name (loaded by path from ship_menu.gd: hot-reloaded).
 
+const KIT := preload("res://scripts/ui/page_kit.gd")
+## (the page built anew when this changes: a running game, the code reloaded)
+const PLAN := 1
 const R := preload("res://scripts/sim/recipes.gd")
 const CASTER := preload("res://scripts/world/player/spell_caster.gd")
-const CARD_W := 440.0
-const SIDE_W := 420.0
+const CARD_W := 640.0
+const SIDE_W := 560.0
 
 var data: Node
 var ship: Node2D
@@ -28,24 +31,18 @@ var _focus_id := ""
 
 
 func _ready() -> void:
+	_build()
+
+
+func _build() -> void:
+	set_meta("plan", PLAN)
 	add_theme_constant_override("separation", 8)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	add_child(top)
 	_head = UI.label("", 18, NeonTheme.HEAD)
 	top.add_child(_head)
-	_bar = ProgressBar.new()
-	_bar.custom_minimum_size = Vector2(240, 14)
-	_bar.show_percentage = false
-	_bar.size_flags_vertical = SIZE_SHRINK_CENTER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = NeonTheme.HEAD
-	_bar.add_theme_stylebox_override("fill", fill)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(NeonTheme.BG, 0.9)
-	back.border_color = Color(NeonTheme.CYAN, 0.35)
-	back.set_border_width_all(1)
-	_bar.add_theme_stylebox_override("background", back)
+	_bar = KIT.xp_bar()
 	top.add_child(_bar)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 24)
@@ -63,6 +60,9 @@ func _ready() -> void:
 	body.add_child(side)
 	_name = UI.section("", NeonTheme.HEAD)
 	side.add_child(_name)
+	var st := KIT.stage(Vector2(SIDE_W, 230))
+	st.name = "Stage"
+	side.add_child(st)
 	_text = UI.note("", 15, SIDE_W, NeonTheme.TEXT)
 	side.add_child(_text)
 
@@ -70,6 +70,10 @@ func _ready() -> void:
 func refresh() -> void:
 	if data == null:
 		return
+	if int(get_meta("plan", 0)) != PLAN:
+		UI.clear(self)
+		_sig = 0
+		_build()
 	var st: Dictionary = R.book(data)
 	var lv := int(st["level"])
 	var need := Skills.xp_need(lv)
@@ -105,6 +109,11 @@ func _describe(id: String) -> void:
 	var s: Dictionary = Skills.SKILLS[id]
 	_name.text = "%s   %s" % [str(s["name"]).to_upper(), ("rank %d" % r) if r > 0 else "not learned"]
 	_name.add_theme_color_override("font_color", Skills.school_color(id))
+	var st := find_child("Stage", true, false) as Control
+	if st:
+		st.set_meta("id", Skills.item_of(id))
+		st.set_meta("col", Skills.school_color(id))
+		st.queue_redraw()
 	var lines := PackedStringArray()
 	lines.append(str(s["desc"]))
 	lines.append("Aether %d  ·  cooldown %s s" % [roundi(CASTER.cost_of(id)), str(snappedf(Skills.cooldown(id, maxi(1, r)), 0.1)).trim_suffix(".0")])
@@ -132,7 +141,7 @@ func _card(id: String) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
 	var item := Skills.item_of(id)
-	var slot := ItemSlot.make(item, 0, 48.0, r <= 0)
+	var slot := ItemSlot.make(item, 0, 92.0)
 	slot.show_count = false
 	slot.size_flags_vertical = SIZE_SHRINK_CENTER
 	var on_bar: int = data.toolbar_foot.find(item)
@@ -146,9 +155,10 @@ func _card(id: String) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = MOUSE_FILTER_IGNORE
 	row.add_child(v)
-	var name := UI.label(str(s["name"]), 16, accent if r > 0 else NeonTheme.DISABLED)
+	var name := UI.label(str(s["name"]), 20, accent if r > 0 else NeonTheme.DISABLED)
 	name.mouse_filter = MOUSE_FILTER_IGNORE
 	v.add_child(name)
 	var pips := ""

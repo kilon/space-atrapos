@@ -119,7 +119,7 @@ func test_the_city_walked() -> void:
 	city.free()
 
 
-func test_over_a_town_filling_its_sky() -> void:
+func test_high_over_a_town() -> void:
 	var c: Cosmos = await _cosmos()
 	var f: Node = load(FLEET).of(c)
 	f.ensure()
@@ -140,24 +140,24 @@ func test_over_a_town_filling_its_sky() -> void:
 	var up := (ground - pl.global_position).normalized()
 	var to: Vector3 = m.global_position - ground
 	var high := to.dot(up)
-	check(high > 250.0 and high < 900.0, "low over it (%.0f m)" % high)
+	check(high > 3500.0 and high < 6000.0, "well up over it, never close (%.0f m)" % high)
 	var aside: float = (to - up * high).length()
-	check(aside > 400.0 and aside < 800.0, "beside it: its landing field clear (%.0f m)" % aside)
+	check(aside > 400.0 and aside < 2200.0, "beside it: its landing field clear (%.0f m)" % aside)
 	var near_end: Vector3 = m.global_position + m.global_basis.z * 2500.0 - ground
 	var far_end: Vector3 = m.global_position - m.global_basis.z * 2500.0 - ground
 	var across := rad_to_deg(near_end.angle_to(far_end))
-	check(across > 90.0, "its sky nearly all ship from the town (%.0f degrees end to end)" % across)
+	check(across > 40.0, "a great ship in its sky from the town (%.0f degrees end to end)" % across)
 	check(m.global_basis.y.dot(up) > 0.95, "level over it")
 	for k in 25:   # (never into the ground: its belly over every hill under it)
 		var o: Vector3 = m.global_basis.x * (k % 5 - 2) * 240.0 + m.global_basis.z * (k / 5 - 2) * 1250.0
 		var p: Vector3 = m.global_position + o - m.global_basis.y * float(m.get_script().B)
 		var d: Vector3 = p - pl.global_position
-		check(d.length() - pl.radius > pl.shape.height(pl.global_basis.inverse() * d.normalized()) + 80.0, "clear of the ground under it")
+		check(d.length() - pl.radius > pl.shape.height(pl.global_basis.inverse() * d.normalized()) + 3000.0, "clear of the ground under it")
 	c.queue_free()
 	await _frames(2)
 
 
-func test_in_a_gas_giants_clouds_and_carrying_you() -> void:
+func test_over_a_gas_giant_and_carrying_you() -> void:
 	var c: Cosmos = await _cosmos()
 	var f: Node = load(FLEET).of(c)
 	f.ensure()
@@ -171,7 +171,7 @@ func test_in_a_gas_giants_clouds_and_carrying_you() -> void:
 		var g: CosmosPlanet = f._planet(str(L["from"]))
 		var r := m.global_position.distance_to(g.global_position)
 		var keel: float = r - g.radius - float(load(SHIP).B)
-		check(keel > -160.0 and keel < -60.0 and r - g.radius + float(load(SHIP).DECK_Y) > 0.0, "its keel in the clouds (%.0f m), its bays over them" % keel)
+		check(keel > 1500.0 and keel < 4000.0, "over the clouds, clear of them (%.0f m)" % keel)
 	# Docked in its port: carried with it as it sails.
 	var tt: float = t + float(load(MS).HOLD) + 40.0 if t >= 0.0 else 600.0
 	Galaxy.time = tt

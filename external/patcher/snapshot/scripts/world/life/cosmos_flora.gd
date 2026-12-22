@@ -402,6 +402,7 @@ static func _make(dname: String, seed: int, lod: int, sp: Dictionary, L: Diction
 	m.p = sp.get("props", {})
 	m.track = not m.p.is_empty()
 	var c: Color = sp["color"]
+	m.plates = 0.25 if dname in ["aleppo_pine", "stone_pine", "fir", "palm", "plane"] else 0.0
 	match dname:
 		"olive", "plane", "oak", "carob", "fig", "aleppo_pine", "stone_pine", "snag", "glowtree":
 			_broadleaf(m, rng, dname, sp)
@@ -498,6 +499,7 @@ class M:
 	var sway := 1.0     # (UV.y = height x this)
 	var stiff := 0.0    # m: no sway below this (a big tree's trunk - the wind bends its crown; flora.gdshaderinc moves the trunk only in a gale)
 	var leaf := 0.0
+	var plates := 0.0   # (0.25: its bark in plates of scales - pines, firs, palms, the plane; else ridged - UV2.x on its wood)
 	var fade := 0.0
 	var glow := 0.0
 	# The tree's parts (FloraLods.organic - its levels of detail): each vertex's part
@@ -545,7 +547,7 @@ class M:
 		nr.append(n)
 		c.append(col)
 		uv.append(Vector2(glow, maxf(q.y - stiff, 0.0) * sway))
-		uv2.append(Vector2(leaf, fade))
+		uv2.append(Vector2(leaf if leaf > 0.0 else plates, fade))
 		return v.size() - 1
 
 	## A triangle wound to face its vertices' normals (Godot's front faces wind clockwise).

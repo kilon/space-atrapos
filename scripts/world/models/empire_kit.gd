@@ -645,6 +645,9 @@ static func make_mat(kind := "hull", empire := "minoa", P := {}) -> ShaderMateri
 	m.set_shader_parameter("panel", float(L["panel"]))
 	if kind == "hull":
 		m.set_shader_parameter("plated", 1.0)
+	if kind == "wreck":   # (a hull lying on the sea floor)
+		m.set_shader_parameter("sunk", 1.0)
+		m.set_shader_parameter("wear", 1.6)
 	if kind == "inside":
 		m.set_shader_parameter("wear", float(L["wear"]) * 0.35)
 		m.set_shader_parameter("inside", 1.0)
@@ -1034,6 +1037,14 @@ static func crate(m: Mesher, at: Vector3, size: Vector3, red := false, yaw := 0.
 	for sx in ([-1.0, 1.0] if edge > 0.0 else []):
 		for sz in [-1.0, 1.0]:
 			m.box(Vector3(edge, size.y + 0.02, edge), Transform3D(b, xf * Vector3(sx * size.x * 0.5, 0, sz * size.z * 0.5)), STEEL)
+	if edge > 0.0:   # (2026-12-22: a steel foot and a lid, the accent under it, a latch on each end)
+		var h := size.y * 0.5
+		var o := edge * 0.5
+		m.box(Vector3(size.x + o, size.y * 0.1, size.z + o), Transform3D(b, xf * Vector3(0, -h * 0.9 + 0.001, 0)), IRON)
+		m.box(Vector3(size.x + o, size.y * 0.09, size.z + o), Transform3D(b, xf * Vector3(0, h * 0.91, 0)), STEEL)
+		m.box(Vector3(size.x + o * 0.4, size.y * 0.05, size.z + o * 0.4), Transform3D(b, xf * Vector3(0, h * 0.75, 0)), MAIN if red else ACCENT)
+		for sz in [-1.0, 1.0]:
+			m.box(Vector3(size.x * 0.22, size.y * 0.24, o * 1.4), Transform3D(b, xf * Vector3(0, h * 0.66, sz * size.z * 0.5)), IRON)
 	var r := minf(size.y, size.z) * mark
 	for sx in [-1.0, 1.0]:
 		var nrm := b * Vector3(sx, 0, 0)

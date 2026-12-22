@@ -35,7 +35,7 @@ const PARK_N := 10             # the loaders' parking places (half each side of 
 const PARK_X0 := 7.6           # the nearest to the doorway (x, each side)
 const PARK_STEP := 3.0
 const PARK_Z := -7.65          # a parked loader's middle (z: its tail to the front wall, its nose to the rack)
-const VERSION := 4             # (its build: a warehouse built from an older one remakes itself - warehouse.gd's plan)
+const VERSION := 5             # (its build: a warehouse built from an older one remakes itself - warehouse.gd's plan)
 const FLOOR_T := 0.09          # its floor plate's top (over the hall's floor marks: theirs reach 0.06)
 const DECAL := 0.03            # a decal's (a panel's) gap off the face under it
 const JAMB_OUT := 0.25         # the doorway's jambs out from the wall's face
@@ -247,7 +247,78 @@ static func _shell() -> ArrayMesh:
 	mark.call(Vector3(COLS * COL_W, 0, 0.14), Vector3(0, 0, RACK_FRONT - 0.5))
 	mark.call(Vector3(DOOR_W, 0, 0.14), Vector3(0, 0, -hz + w + 0.6))
 	_office(m)
+	_dress(m)
 	return m.commit()
+
+
+## Its outside, dressed (2026-12-22): its buttresses' feet and gold-banded heads, armoured plates and lit slots in the bays
+## between them, lamps on brackets over the doorway, and on its roof a raised spine of glazed louvres, fans in their
+## housings and the ducts between them. All standing off the faces under it (never in their planes), clear of the leaves.
+static func _dress(m: EmpireKit.Mesher) -> void:
+	var hx := LEN * 0.5
+	var hz := DEEP * 0.5
+	var hd := DOOR_W * 0.5
+	var H := HEIGHT
+	var head := func(x: float, z: float) -> void:   # (a buttress's: a stepped foot, a black collar, a gold band, its cap)
+		m.boxat(Vector3(0.98, 0.94, 0.98), Vector3(x, 0.47, z), EmpireKit.STEEL)
+		m.boxat(Vector3(0.84, 0.22, 0.84), Vector3(x, 1.05, z), EmpireKit.ACCENT)
+		m.boxat(Vector3(0.86, 0.2, 0.86), Vector3(x, H - 1.75, z), EmpireKit.GOLD)
+		m.boxat(Vector3(1.0, 0.42, 1.0), Vector3(x, H + 0.46, z), EmpireKit.STEEL)
+		m.boxat(Vector3(0.74, 0.16, 0.74), Vector3(x, H + 0.73, z), EmpireKit.GOLD)
+	for sx: float in [-1.0, 1.0]:
+		var zs := [-hz + 0.1, -hz + 7.0, -hz + 14.0, hz - 0.1]
+		for z: float in zs:
+			head.call(sx * (hx - 0.1), z)
+		for k in 3:   # (a side's bays: a plate low, a lit slot over it, louvres high)
+			var z := ((zs[k] as float) + (zs[k + 1] as float)) * 0.5
+			m.boxat(Vector3(0.2, 2.5, 5.2), Vector3(sx * (hx + 0.07), 2.35, z), EmpireKit.MAIN)
+			m.boxat(Vector3(0.24, 0.14, 5.3), Vector3(sx * (hx + 0.07), 3.72, z), EmpireKit.ACCENT)
+			m.boxat(Vector3(0.26, 1.5, 1.1), Vector3(sx * (hx + 0.07), 2.3, z), EmpireKit.IRON)
+			m.boxat(Vector3(0.2, 1.7, 4.4), Vector3(sx * (hx + 0.06), 6.4, z), EmpireKit.IRON)
+			for i in 5:
+				m.boxat(Vector3(0.28, 0.1, 4.2), Vector3(sx * (hx + 0.06), 5.8 + i * 0.3, z), EmpireKit.STEEL)
+			m.tone = EmpireKit.LAMP_BLUE
+			m.boxat(Vector3(0.22, 0.09, 4.6), Vector3(sx * (hx + 0.06), 4.3, z), EmpireKit.LAMP)
+			m.tone = 0.0
+		var fx := [hd + LEAF_W + 1.2, hd + LEAF_W + 7.5]
+		for x: float in fx:
+			head.call(sx * x, -hz - 0.1)
+		var mx := sx * ((fx[0] as float) + (fx[1] as float)) * 0.5
+		m.boxat(Vector3(4.6, 2.5, 0.2), Vector3(mx, 2.35, -hz - 0.07), EmpireKit.MAIN)
+		m.boxat(Vector3(4.7, 0.14, 0.24), Vector3(mx, 3.72, -hz - 0.07), EmpireKit.ACCENT)
+		m.disc(Vector3(mx, 6.2, -hz - 0.2), Vector3.FORWARD, Vector3.UP, 1.15, EmpireKit.ROUNDEL, 28)
+		m.cyl(Vector3(mx, 6.2, -hz + 0.05), Vector3(mx, 6.2, -hz - 0.17), 1.42, 1.34, EmpireKit.IRON, 28)
+		# (a lamp over each half of the doorway, on its bracket off the wall over the tracks)
+		var lx := sx * hd * 0.62
+		m.boxat(Vector3(0.14, 0.14, 1.5), Vector3(lx, DOOR_H + 1.75, -hz - 0.7), EmpireKit.STEEL)
+		m.boxat(Vector3(1.7, 0.2, 0.42), Vector3(lx, DOOR_H + 1.75, -hz - 1.45), EmpireKit.IRON)
+		m.tone = EmpireKit.LAMP_WHITE
+		m.boxat(Vector3(1.5, 0.08, 0.28), Vector3(lx, DOOR_H + 1.64, -hz - 1.45), EmpireKit.LAMP)
+		m.tone = 0.0
+	# The roof: the spine (its lit louvres down both sides, its cap), three fans either side of it, a duct each into it.
+	var ry := H + 0.3
+	m.boxat(Vector3(LEN - 9.0, 1.1, 3.0), Vector3(0, ry + 0.5, 0), EmpireKit.MAIN)
+	m.boxat(Vector3(LEN - 8.4, 0.2, 3.7), Vector3(0, ry + 1.13, 0), EmpireKit.IRON)
+	m.boxat(Vector3(LEN - 9.6, 0.12, 2.2), Vector3(0, ry + 1.28, 0), EmpireKit.ACCENT)
+	for sz: float in [-1.0, 1.0]:
+		m.tone = EmpireKit.LAMP_OWN
+		m.boxat(Vector3(LEN - 10.4, 0.42, 0.1), Vector3(0, ry + 0.62, sz * 1.5), EmpireKit.LAMP)
+		m.tone = 0.0
+		for i in 14:
+			m.boxat(Vector3(0.22, 0.86, 0.3), Vector3(lerpf(-hx + 5.0, hx - 5.0, i / 13.0), ry + 0.55, sz * 1.5), EmpireKit.STEEL)
+		for x: float in [-13.0, 0.0, 13.0]:
+			var c := Vector3(x, ry, sz * 6.2)
+			m.boxat(Vector3(3.4, 0.5, 3.4), c + Vector3(0, 0.23, 0), EmpireKit.STEEL)
+			m.cyl(c + Vector3(0, 0.45, 0), c + Vector3(0, 1.05, 0), 1.5, 1.36, EmpireKit.MAIN, 20)
+			m.cyl(c + Vector3(0, 0.98, 0), c + Vector3(0, 1.1, 0), 1.44, 1.44, EmpireKit.ACCENT, 20)
+			m.disc(c + Vector3(0, 1.12, 0), Vector3.UP, Vector3.FORWARD, 1.2, EmpireKit.IRON, 20)
+			for k in 6:
+				var q := Basis(Vector3.UP, TAU * k / 6.0)
+				m.box(Vector3(0.36, 0.04, 0.95), Transform3D(q * Basis(Vector3.BACK, 0.3), c + Vector3(0, 1.17, 0) + q * Vector3(0, 0, 0.68)), EmpireKit.STEEL)
+			m.cyl(c + Vector3(0, 1.1, 0), c + Vector3(0, 1.3, 0), 0.26, 0.2, EmpireKit.GOLD, 12)
+			m.cyl(Vector3(x, ry + 0.55, sz * 1.4), Vector3(x, ry + 0.55, sz * 4.8), 0.34, 0.34, EmpireKit.IRON, 14, false)
+			for z: float in [2.4, 3.8]:
+				m.cyl(Vector3(x, ry + 0.55, sz * z), Vector3(x, ry + 0.55, sz * (z + 0.16)), 0.42, 0.42, EmpireKit.STEEL, 14)
 
 
 ## The foreman's office in the back corner (its frame): partitions on its glazed side and front - a solid base, a

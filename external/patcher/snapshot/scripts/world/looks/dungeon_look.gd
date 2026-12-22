@@ -33,19 +33,19 @@ const PARTS := [
 			["wall_thickness", 0.6, 0.2, 1.5, "How thick the rooms' and corridors' walls are (m)."],
 			["doorway_width", 3.0, 1.5, 6.0, "The doorways' width through the rooms' walls (m)."],
 			["corridor_width", 3.0, 1.5, 6.0, "The corridors' width between their walls (m)."],
-			["lintel", 0.0, 0.0, 2.0, "A lintel over each doorway, hanging this far down from the ceiling (m; 0 none)."],
-			["plinth", 0.0, 0.0, 0.4, "A plinth along the foot of the rooms' walls, standing this far out (m; 0 none)."],
-			["cornice", 0.0, 0.0, 0.4, "A cornice along the top of the rooms' walls, standing this far out (m; 0 none)."],
-			["pilasters", 0, 0, 4, "Flat pillars set into each closed wall of a room."],
+			["lintel", 0.6, 0.0, 2.0, "A lintel over each doorway, hanging this far down from the ceiling (m; 0 none)."],
+			["plinth", 0.14, 0.0, 0.4, "A plinth along the foot of the rooms' walls, standing this far out (m; 0 none)."],
+			["cornice", 0.18, 0.0, 0.4, "A cornice along the top of the rooms' walls, standing this far out (m; 0 none)."],
+			["pilasters", 1, 0, 4, "Flat pillars set into each closed wall of a room."],
 			["room_variety", 0.0, 0.0, 0.3, "Each room's size varied by up to this much of it, its own way: a less regular warren."],
 		]],
 		["Floor and roof", [
 			["floor_thickness", 0.6, 0.2, 2.0, "How thick the floor slab is (m)."],
 			["roof_thickness", 0.6, 0.2, 2.0, "How thick the roof slab is (m)."],
 			["slab_margin", 2.0, 0.0, 6.0, "How far the floor and the roof reach past the plan's edge (m)."],
-			["roof_beams", 0, 0, 8, "Beams across each room under its roof."],
+			["roof_beams", 3, 0, 8, "Beams across each room under its roof."],
 			["entrance_steps", 0, 0, 6, "Steps down at the entrance's doorway, out towards the passage."],
-			["corridor_kerb", 0.0, 0.0, 0.3, "A kerb along the corridors' walls this high (m; 0 none)."],
+			["corridor_kerb", 0.14, 0.0, 0.3, "A kerb along the corridors' walls this high (m; 0 none)."],
 			["room_floor", 0.0, 0.0, 0.3, "The rooms' floors raised on the slab (m): a step up at each doorway."],
 		]],
 	], ["floor", "roof", "room0_west", "corridor0_left", "steps"]],
@@ -81,7 +81,7 @@ const PARTS := [
 			["bracket_drop", 0.5, 0.15, 1.2, "How far the bracket reaches down under the flame (m)."],
 			["bracket_width", 0.08, 0.03, 0.2, "The bracket's half width (m)."],
 			["bracket_arm", 0.06, 0.0, 0.5, "An arm from the wall to the bracket, this thick (m; 0 none)."],
-			["bracket_cup", 0.0, 0.0, 0.2, "A cup round the flame's foot, this far out round it (m; 0 none)."],
+			["bracket_cup", 0.05, 0.0, 0.2, "A cup round the flame's foot, this far out round it (m; 0 none)."],
 			["back_plate", 0.12, 0.0, 0.4, "A plate on the wall behind each torch, this big (half width, m; 0 none)."],
 		]],
 		["Flame", [
@@ -251,8 +251,8 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 				var half := (cgap + WALL) * 0.5
 				joints.append(["halls#floor", a_id, mid - across * half, Vector3.UP, across])
 				joints.append(["halls#floor", b_id, mid + across * half, Vector3.UP, -across])
-				_corridor(bk.call(a_id), r, r2, side == 1, H, WALL, cgap, float(P.get("corridor_kerb", 0.0)), bk.call(b_id))
-		_hall_extras(bk, rid, r, c, links, start_c, P, H, WALL, gap, joints)
+				_corridor(bk.call(a_id), r, r2, side == 1, H, WALL, cgap, float(P.get("corridor_kerb", 0.14)), bk.call(b_id))
+		_hall_extras(bk, rid, r, c, links, start_c, P, H, WALL, gap, joints, maze)
 		# Its torches (two a room - the Labyrinth's: one at each meeting place on a closed wall, two a wall in its halls),
 		# each on its wall's face (an arm out to it), never in a doorway.
 		for sp: Array in _torch_spots(r, c, links, start_c, maze, per_room, t_al, gap):
@@ -389,7 +389,7 @@ static func make(st: String, seed: int, props: Dictionary = {}, split := false) 
 		_flame(f, flames[i], walls_at[i][1], P)
 	var TE: GDScript = load("res://scripts/world/life/town_ec.gd")   # (as ECurve cages - town_ec.gd)
 	var out := {"mesh": TE.builder_mesh(b, "halls") if not split else ArrayMesh.new(), "flames": TE.builder_mesh(fb, "torches") if not split else ArrayMesh.new(), "solids": b.solids, "grid": b.grid(), "spots": b.spots, "rooms": out_rooms,
-		"start": start, "exit": exit, "chest": chest, "lights": torch_pos, "rocks": rocks, "chests": chests, "throne": throne}
+		"start": start, "exit": exit, "chest": chest, "lights": torch_pos, "rocks": rocks, "chests": chests, "throne": throne, "torch_at": flames}
 	if split:
 		# (each part's mesh, the flames' apart - they glow; the parts' solids together, as the game's)
 		var parts := {}
@@ -483,12 +483,12 @@ static func _wall_foot(r: Rect2, side: int, WALL: float) -> Vector3:
 
 ## A room's extras (the properties': plinths, cornices, pilasters and lintels on its walls, beams under the roof, its
 ## floor raised) - each in its part: a wall's on that wall, a lintel a part of its own over its doorway.
-static func _hall_extras(bk: Callable, rid: String, r: Rect2, c: Vector2i, links: Dictionary, start_c: Vector2i, P: Dictionary, H: float, WALL: float, gap: float, joints: Array) -> void:
-	var pl := float(P.get("plinth", 0.0))
-	var co := float(P.get("cornice", 0.0))
-	var pi := int(P.get("pilasters", 0))
-	var bm := int(P.get("roof_beams", 0))
-	var li := float(P.get("lintel", 0.0))
+static func _hall_extras(bk: Callable, rid: String, r: Rect2, c: Vector2i, links: Dictionary, start_c: Vector2i, P: Dictionary, H: float, WALL: float, gap: float, joints: Array, maze := false) -> void:
+	var pl := float(P.get("plinth", 0.14))
+	var co := float(P.get("cornice", 0.18))
+	var pi := int(P.get("pilasters", 1))
+	var bm := int(P.get("roof_beams", 3))
+	var li := float(P.get("lintel", 0.6))
 	var rf := float(P.get("room_floor", 0.0))
 	if pl <= 0.0 and co <= 0.0 and pi == 0 and bm == 0 and li <= 0.0 and rf <= 0.0:
 		return
@@ -513,10 +513,14 @@ static func _hall_extras(bk: Callable, rid: String, r: Rect2, c: Vector2i, links
 			var k: float = band[0]
 			if k <= 0.0:
 				continue
-			if x_side:
-				wb.box(Vector3(at, band[1], mn.z), Vector3(at + k * inward, band[2], mx.z), CosmosTown.STONE, false)
-			else:
-				wb.box(Vector3(mn.x, band[1], at_z), Vector3(mx.x, band[2], at_z + k * inward), CosmosTown.STONE, false)
+			var w0 := mn.z if x_side else mn.x
+			var w1 := mx.z if x_side else mx.x
+			var door := (w0 + w1) * 0.5
+			for run: Array in ([[w0, door - gap * 0.5], [door + gap * 0.5, w1]] if open and band[1] == 0.0 else [[w0, w1]]):   # (never across a doorway)
+				if x_side:
+					wb.box(Vector3(at, band[1], run[0]), Vector3(at + k * inward, band[2], run[1]), CosmosTown.STONE, false)
+				else:
+					wb.box(Vector3(run[0], band[1], at_z), Vector3(run[1], band[2], at_z + k * inward), CosmosTown.STONE, false)
 		if open and li > 0.0:   # (a lintel over its doorway: a part on the wall)
 			var mid := (mn.z + mx.z) * 0.5 if x_side else (mn.x + mx.x) * 0.5
 			var lb: CosmosTown.Builder = bk.call(wid + "_lintel")
@@ -526,7 +530,7 @@ static func _hall_extras(bk: Callable, rid: String, r: Rect2, c: Vector2i, links
 			else:
 				lb.box(Vector3(mid - gap * 0.5, H - li, at_z - WALL * inward), Vector3(mid + gap * 0.5, H, at_z), CosmosTown.WALL, false)
 				joints.append([wid, wid + "_lintel", Vector3(mid - gap * 0.5, H, at_z - WALL * 0.5 * inward), Vector3(1, 0, 0), Vector3.UP])
-		if not open and pi > 0:   # (pilasters: each a part on its wall)
+		if not open and pi > 0 and not maze:   # (not the Labyrinth's: its torches hang there; pilasters: each a part on its wall)
 			for k in pi:
 				var f := (k + 1.0) / (pi + 1.0)
 				var pid := "%s_pilaster%d" % [wid, k]
@@ -538,6 +542,7 @@ static func _hall_extras(bk: Callable, rid: String, r: Rect2, c: Vector2i, links
 					var x := lerpf(mn.x, mx.x, f)
 					(bk.call(pid) as CosmosTown.Builder).box(Vector3(x - 0.3, 0, at_z), Vector3(x + 0.3, H, at_z + 0.25 * inward), CosmosTown.WALL)
 					joints.append([wid, pid, Vector3(x, H * 0.5, at_z), into, Vector3.UP])
+	bm = roundi(bm * maxf(r.size.y / 9.0, 1.0)) if bm > 0 else 0   # (a long hall: more of them)
 	for k in bm:   # (beams across it, east to west, under the roof: each a part on it)
 		var z := lerpf(mn.z, mx.z, (k + 1.0) / (bm + 1.0))
 		var bid := "%s_beam%d" % [rid, k]
@@ -670,9 +675,9 @@ static func _column(bs: Array, at: Vector3, h: float, P: Dictionary) -> Array:
 static func _torch(b: CosmosTown.Builder, tp: Vector3, wall: Vector3, out: Vector3, P: Dictionary) -> void:
 	var bw := float(P.get("bracket_width", 0.08))
 	b.box(tp + Vector3(-bw, -float(P.get("bracket_drop", 0.5)), -bw), tp + Vector3(bw, 0.0, bw), CosmosTown.BLACK, false)
-	var arm := float(P.get("bracket_arm", 0.0))
-	var cup := float(P.get("bracket_cup", 0.0))
-	var plate := float(P.get("back_plate", 0.0))
+	var arm := float(P.get("bracket_arm", 0.06))
+	var cup := float(P.get("bracket_cup", 0.05))
+	var plate := float(P.get("back_plate", 0.12))
 	if arm <= 0.0 and cup <= 0.0 and plate <= 0.0:
 		return
 	var s0 := b.rng.state   # (aside: the rest's colours as they were)
@@ -700,12 +705,42 @@ static func _flame(fb: CosmosTown.Builder, p: Vector3, out: Vector3, P: Dictiona
 	var tiers := int(P.get("flame_tiers", 1))
 	var lean := float(P.get("flame_lean", 0.0))
 	if tiers == 1 and lean == 0.0:
-		fb.box(p + Vector3(-w, 0.0, -w), p + Vector3(w, h, w), 0, false)
+		# (its bright heart: a drop - the fire itself round it: `fire`)
+		fb.lathe(p, [Vector2(0.02, 0.0), Vector2(w * 0.55, h * 0.16), Vector2(w * 0.5, h * 0.36), Vector2(w * 0.22, h * 0.7), Vector2(0.004, h)], 7, 0, false)
 		return
 	for t in tiers:
 		var k := 1.0 - 0.3 * t
 		var o := out * lean * (t + 1.0) / tiers
 		fb.box(p + o + Vector3(-w * k, h * t / tiers, -w * k), p + o + Vector3(w * k, h * (t + 1.0) / tiers, w * k), 0, false)
+
+
+## The torches' fire at `at` (each a flame's foot): four tongues each, drawn soft and always moving (camp_fire.gdshader's,
+## turned to you about the upright) - one MultiMesh, one draw.
+static func fire(at: Array, P := {}) -> MultiMeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = q
+	mm.instance_count = at.size() * 4
+	var h := float(P.get("flame_height", 0.32))
+	for i in at.size():
+		for k in 4:
+			var s := h * [2.3, 1.7, 1.45, 1.1][k] as float
+			var a := i * 1.7 + k * 2.1
+			var p: Vector3 = at[i] + Vector3(cos(a) * 0.05, s * 0.44, sin(a) * 0.05) * (1.0 if k else 0.99)
+			mm.set_instance_transform(i * 4 + k, Transform3D(Basis.from_scale(Vector3(s, s, s)), p))
+			mm.set_instance_color(i * 4 + k, Color(0.8, 0.27 + 0.05 * k, 0.04 + 0.015 * k, 0.42))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/world/camp_fire.gdshader")
+	m.set_shader_parameter("mode", 0)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Fire"
+	mmi.multimesh = mm
+	mmi.material_override = m
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mmi
 
 
 ## The flames' glowing material as Morpheas shows them (flame_hue, flame_glow - the game's own: CosmosDungeon's).

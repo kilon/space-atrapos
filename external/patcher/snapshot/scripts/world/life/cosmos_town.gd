@@ -90,7 +90,7 @@ const LOOKS := {
 	"pirates": [[0.34, 0.32, 0.36], [0.3, 0.28, 0.3], [0.4, 0.38, 0.4], [0.35, 0.05, 0.08], [0.12, 0.1, 0.1], [1.0, 0.25, 0.15],
 		[0.25, 0.08, 0.08], [0.03, 0.03, 0.03], [0.6, 0.55, 0.5], [0.2, 0.15, 0.1], [0.4, 0.25, 0.18], [0.3, 0.28, 0.3], 1.0],
 	# (underground: the old labyrinths' dressed stone, a cave's rock - CosmosDungeon)
-	"dungeon": [[0.36, 0.34, 0.31], [0.26, 0.24, 0.22], [0.5, 0.47, 0.42], [0.5, 0.1, 0.07], [0.08, 0.07, 0.06], [0.2, 0.3, 0.45],
+	"dungeon": [[0.45, 0.42, 0.38], [0.34, 0.315, 0.285], [0.52, 0.49, 0.44], [0.5, 0.1, 0.07], [0.08, 0.07, 0.06], [0.2, 0.3, 0.45],
 		[0.55, 0.42, 0.2], [0.03, 0.03, 0.03], [0.7, 0.66, 0.58], [0.3, 0.2, 0.12], [0.5, 0.3, 0.18], [0.2, 0.19, 0.18], 1.35],
 	"cave": [[0.33, 0.28, 0.23], [0.25, 0.21, 0.17], [0.4, 0.35, 0.29], [0.4, 0.3, 0.22], [0.1, 0.08, 0.07], [0.3, 0.32, 0.3],
 		[0.3, 0.25, 0.2], [0.03, 0.03, 0.03], [0.5, 0.45, 0.4], [0.3, 0.2, 0.12], [0.45, 0.3, 0.2], [0.18, 0.16, 0.14], 1.0],
@@ -768,6 +768,7 @@ static func material(empire: String, kit := false) -> ShaderMaterial:
 	cols.append(Color(lm[0][0], lm[0][1], lm[0][2]).srgb_to_linear())
 	looks.append(Vector4(float(lm[1]), 0.92, 0.0, 0.0))
 	var m := ShaderMaterial.new()
+	load("res://scripts/world/looks/surface_tex.gd").ensure()
 	m.shader = SHADER
 	m.set_shader_parameter("slot_color", cols)
 	m.set_shader_parameter("slot_look", looks)
@@ -1586,6 +1587,8 @@ class Builder:
 			var a1: Vector3 = at.call(nx, nz, y) + Vector3(o3, 0, o3)
 			if bid != "" and st > 0:   # (its upper floors, its roof: parts of their own)
 				sub(bid, "roof" if st == storeys else "floor%d" % st, Vector3((a0.x + a1.x) * 0.5, y - BuildKit.SLAB, (a0.z + a1.z) * 0.5))
+			if st == 0 and y0 > 1.0:
+				a1.y += 0.01   # (a room on a roof: its floor over the roof's face - level with it, the two flickered)
 			if st == 0 or st == storeys:
 				box(Vector3(a0.x, y - BuildKit.SLAB, a0.z), a1, sl, true, 2 if st == 0 else 0)
 			elif stair_r == 0:

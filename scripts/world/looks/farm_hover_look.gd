@@ -47,6 +47,7 @@ const BOOM_Y := 2.2            # m over the deck: the booms (high over the vines
 const HEADER_W := 5.2          # m: a harvester's header across
 const GLOW := Color(0.4, 0.72, 1.0)
 ## (Spline cages - props_ec.gd, always) Its ECM's layers: one body (nothing on it moves).
+const DRESS := "res://scripts/world/looks/hover_dress.gd"   # (the craft's gunwale, plates, prow, pads, engines, canopy)
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Vehicle"], ["glow", "Glow"]]
 
@@ -115,9 +116,9 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary) -> Dictionary:
 		return EmpireKit.MAIN
 	m.loft(secs, zone)
 	for sx: float in [-1.0, 1.0]:
-		m.boxat(Vector3(0.03, 0.07, L * 0.76), Vector3(sx * (half(K, 0.0) + 0.005), dy - float(K["hull_h"]) * 0.42, L * 0.03), EmpireKit.ACCENT)
 		var ez := -L * 0.5 + L * 0.17
-		m.disc(Vector3(sx * (half(K, ez) + 0.02), dy - float(K["hull_h"]) * 0.38, ez), Vector3(sx, 0, -0.25).normalized(), Vector3.UP, 0.17, EmpireKit.ROUNDEL, 24)
+		m.disc(Vector3(sx * (half(K, ez) + 0.03), dy - float(K["hull_h"]) * 0.42, ez), Vector3(sx, 0, -0.25).normalized(), Vector3.UP, 0.17, EmpireKit.ROUNDEL, 24)
+	load(DRESS).hull(m, func(z: float) -> float: return half(K, z), L, dy, float(K["hull_h"]), 1.0, not K["title"] == "hover harvester", 4 if L > 7.0 else 3)
 	var z0 := -L * 0.5 + L * 0.1
 	var z1 := L * 0.5 - 0.3
 	var tab: Array = []
@@ -161,12 +162,7 @@ static func _helm(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary) -> void:
 	var w := minf(half(K, hz) - 0.12, 0.95)
 	var c0 := cz - 0.35
 	var c1 := hz + 0.75
-	for px: float in [-w, w]:
-		for pz: float in [c0, c1]:
-			m.cyl(Vector3(px, dy, pz), Vector3(px, dy + CANOPY, pz), 0.04, 0.035, EmpireKit.STEEL, 8)
-	m.boxat(Vector3(w * 2.0 + 0.3, 0.08, c1 - c0 + 0.4), Vector3(0, dy + CANOPY + 0.04, (c0 + c1) * 0.5), EmpireKit.MAIN)
-	m.boxat(Vector3(w * 2.0 + 0.34, 0.05, 0.06), Vector3(0, dy + CANOPY, c0 - 0.2), EmpireKit.ACCENT)
-	m.boxat(Vector3(w * 2.0 + 0.34, 0.05, 0.06), Vector3(0, dy + CANOPY, c1 + 0.2), EmpireKit.ACCENT)
+	load(DRESS).canopy(m, w, c0, c1, dy, dy + CANOPY)
 	# The rail round the platform's back and sides (its front the console): posts and a top tube; a gap to step on.
 	for sx: float in [-1.0, 1.0]:
 		var a := Vector3(sx * w, dy + RAIL, c0 + 0.1)
@@ -195,9 +191,8 @@ static func _tiller(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng: R
 	var L := float(K["len"])
 	var dy := float(deck["y"])
 	var hz := -L * 0.5 + L * 0.27
-	m.boxat(Vector3(1.3, 0.75, 1.1), Vector3(0, dy + 0.375, hz), EmpireKit.MAIN)
-	m.boxat(Vector3(1.36, 0.08, 1.16), Vector3(0, dy + 0.78, hz), EmpireKit.IRON)
-	m.boxat(Vector3(1.34, 0.08, 1.14), Vector3(0, dy + 0.55, hz), EmpireKit.ACCENT)
+	load(DRESS).tank(m, Vector3(0, dy, hz), Vector3(1.36, 0.78, 1.2), 3)
+	m.cyl(Vector3(0, dy + 0.76, hz), Vector3(0, dy + 0.86, hz), 0.34, 0.3, EmpireKit.IRON, 14)
 	EmpireKit.crate(m, Vector3(0.45, dy, hz + 0.95), Vector3(0.5, 0.4, 0.45), false, rng.randf_range(-0.1, 0.1))
 	var bz := L * 0.5 + 0.55
 	var bw := float(K["beam"]) * 0.5 + 0.35
@@ -259,12 +254,11 @@ static func _harvester(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng
 	var tz0 := -0.6
 	var tz1 := L * 0.5 - 1.6
 	var tw := half(K, 0.5) - 0.3
-	m.boxat(Vector3(tw * 2.0, 1.4, tz1 - tz0), Vector3(0, dy + 0.7, (tz0 + tz1) * 0.5), EmpireKit.MAIN)
-	m.boxat(Vector3(tw * 2.0 + 0.04, 0.14, tz1 - tz0 + 0.04), Vector3(0, dy + 1.0, (tz0 + tz1) * 0.5), EmpireKit.ACCENT)
-	m.boxat(Vector3(tw * 2.0 + 0.08, 0.06, tz1 - tz0 + 0.08), Vector3(0, dy + 1.42, (tz0 + tz1) * 0.5), EmpireKit.IRON)
-	var gz := tz0 + 0.3
-	while gz < tz1 - 0.2:
-		m.boxat(Vector3(tw * 2.0 - 0.1, 0.04, 0.05), Vector3(0, dy + 1.46, gz), EmpireKit.STEEL)
+	load(DRESS).tank(m, Vector3(0, dy, (tz0 + tz1) * 0.5), Vector3(tw * 2.0, 1.42, tz1 - tz0), 5)
+	m.boxat(Vector3(tw * 1.5, 0.06, (tz1 - tz0) * 0.74), Vector3(0, dy + 1.43, (tz0 + tz1) * 0.5), EmpireKit.IRON)
+	var gz := tz0 + (tz1 - tz0) * 0.15
+	while gz < tz1 - (tz1 - tz0) * 0.13:
+		m.boxat(Vector3(tw * 1.5, 0.04, 0.05), Vector3(0, dy + 1.46, gz), EmpireKit.STEEL)
 		gz += 0.35
 	# The auger: a tube from the tank's back corner folded forward along its port side, its spout down.
 	var ab := Vector3(-tw - 0.15, dy + 1.25, tz1 - 0.2)
@@ -362,23 +356,13 @@ static func _pads_and_pods(m: EmpireKit.Mesher, K: Dictionary) -> void:
 	var pr := float(K["pad_r"])
 	for p: Array in K["pads"]:
 		var c := Vector3(float(p[0]) * float(K["beam"]) * 0.5, hv, float(p[1]) * L)
-		m.cyl(c + Vector3(0, 0.02, 0), c + Vector3(0, 0.14, 0), pr + 0.07, pr + 0.1, EmpireKit.IRON, 16)
-		m.cyl(c + Vector3(0, -0.02, 0), c + Vector3(0, 0.03, 0), pr + 0.05, pr + 0.05, EmpireKit.STEEL, 16, false)
-		m.tone = EmpireKit.LAMP_BLUE
-		m.disc(c + Vector3(0, -0.022, 0), Vector3.DOWN, Vector3.FORWARD, pr, EmpireKit.LAMP, 16)
-		m.tone = 0.0
+		load(DRESS).pad(m, c, pr)
 	var P: Array = K["pods"]
 	var r := float(P[4])
 	for sx: float in [-1.0, 1.0]:
 		var a := Vector3(sx * float(P[0]), float(P[1]), float(P[2]) * L)
 		var b := Vector3(sx * float(P[0]), float(P[1]), float(P[3]) * L)
-		m.cyl(a - Vector3(0, 0, 0.22), a, r * 0.45, r, EmpireKit.MAIN, 14)
-		m.cyl(a, b, r, r * 0.9, EmpireKit.MAIN, 14, false)
-		m.cyl(b - Vector3(0, 0, 0.4), b - Vector3(0, 0, 0.28), r + 0.02, r + 0.02, EmpireKit.ACCENT, 14, false)
-		m.cyl(b, b + Vector3(0, 0, 0.05), r * 0.9, r * 0.75, EmpireKit.IRON, 14, false)
-		m.tone = EmpireKit.LAMP_BLUE
-		m.disc(b + Vector3(0, 0, 0.03), Vector3.BACK, Vector3.UP, r * 0.62, EmpireKit.LAMP, 16)
-		m.tone = 0.0
+		load(DRESS).pod(m, a, b, r, sx)
 		m.boxat(Vector3(0.1, 0.09, (b.z - a.z) + 0.2), Vector3(sx * (float(P[0]) - r * 0.7), float(P[1]) + 0.07, (a.z + b.z) * 0.5 - 0.1), EmpireKit.STEEL)
 
 

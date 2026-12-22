@@ -141,6 +141,7 @@ func _make_kit() -> void:
 	plant.set_shader_parameter("swell", 0.5)
 	_mats["plant"] = plant
 	var rock := ShaderMaterial.new()
+	load("res://scripts/world/looks/surface_tex.gd").ensure()
 	rock.shader = ROCK
 	rock.set_shader_parameter("noise_tex", cosmos.noise_ready())
 	rock.set_shader_parameter("tone", Color(0.36, 0.34, 0.3))

@@ -145,9 +145,9 @@ The **range**, written at its right, follows what is near you by itself (**AUTO*
 
 ::gui hud:flight MinimapRange | The range at the disc's right, with AUTO beside it.
 
-In the middle are the **sights**: the crosshair and the rings round it, the stick's mark inside the inner ring, and under it the distance to your target, or to the ground your nose points at. On the left, **VEL** is your speed on a curved bar (full at the Hyperion drive's top); on the right, **ALT** is your height over the nearest world (its name under it), or how far away it is when you are out in space. The **readout** beside your health gauge names the drive (flight, boost, Hyperion charging, the gravity well holding it back), the throttle, your latitude and longitude near a planet, the **heat**, and your **weapons and their ammo**; your target's own data is in its window under it.
+In the middle are the **sights**: a small mark, the stick's dot moving round it, and under it the distance to your target, or to the ground your nose points at; with a hostile locked, four corners close in on the mark. On the left, **VEL** is your speed, on a slim arc that lights from its foot (full at the Hyperion drive's top); on the right, near a world, **ALT** is your height over it on the same kind of arc, its name under the number. The **readout** beside your health gauge names the drive (flight, boost, Hyperion charging, the gravity well holding it back), the throttle, your latitude and longitude near a planet, the **heat**, and your **weapons and their ammo**; your target's own data is in its window under it.
 
-::gui hud:flight Sights | The sights: the crosshair, the rings round it and the stick's mark.
+::gui hud:flight Sights | The sights: the mark at the middle, the stick's dot round it and the two slim arcs.
 
 ::gui hud:flight VEL ALT | VEL on the left, ALT on the right.
 

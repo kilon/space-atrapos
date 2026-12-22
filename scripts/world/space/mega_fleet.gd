@@ -12,10 +12,11 @@ extends Node
 const MS := "res://scripts/sim/megaships.gd"
 const SHIP := "res://scripts/world/space/megaship.gd"
 const CITY := "res://scripts/world/space/mega_city.gd"
-const BELLY := 170.0            # m: its belly over the highest ground under it (under the clouds: a town's sky all ship)
+const BELLY := 3200.0           # m: its belly over the highest ground under it (2026-12-22, the user: "do not allow the megaship to come so close to planets")
+const GAS_OFF := 2500.0         # m: its fins' tips over a gas giant's cloud tops
+const PASS_OFF := 6000.0        # m: clear of any world it passes on its way
 const ASIDE := 620.0            # m: its middle off to the side of the town it visits (its landing field clear)
 const UNDER := 650.0            # m: from its middle down to the tips of its fins
-const CLOUD_DIP := 120.0        # m: its keel into a gas giant's cloud tops (the fins in them, the bays over them)
 const ESCORT_NEAR := 30000.0    # m: its escorts made within this of you
 const FIGHT := 9000.0           # m round it: raiders and invaders its escorts go for
 const SLOTS := [Vector3(-1500, 400, -1300), Vector3(1500, 400, -1300), Vector3(-1700, -350, 800), Vector3(1700, -350, 800),
@@ -166,6 +167,17 @@ func _target() -> Transform3D:
 			var away := (q - sc).normalized() if dd > 1.0 else Vector3.UP
 			p1 += away * (clear - dd) * 1.6
 			p2 += away * (clear - dd) * 1.6
+	for pl: CosmosPlanet in cosmos.planets:   # (and round any other world on its way)
+		if pl == A or pl == B:
+			continue
+		var pc := pl.global_position
+		var clear := pl.radius + float(load(SHIP).B) + PASS_OFF
+		var q := Geometry3D.get_closest_point_to_segment(pc, p1, p2)
+		var dd := q.distance_to(pc)
+		if dd < clear:
+			var away := (q - pc).normalized() if dd > 1.0 else Vector3.UP
+			p1 += away * (clear - dd) * 1.6
+			p2 += away * (clear - dd) * 1.6
 	var v := 1.0 - u
 	var pos := p0 * v * v * v + p1 * 3.0 * v * v * u + p2 * 3.0 * v * u * u + p3 * u * u * u
 	var chord := p3 - p0
@@ -214,7 +226,7 @@ static func hold_local(pl: CosmosPlanet, n: int) -> Transform3D:
 	var t1 := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
 	var fwd := t1.rotated(d, rng.randf() * TAU)
 	if sh.kind == "gas":
-		return Transform3D(Basis.looking_at(fwd, d), d * (R + float(load(SHIP).B) - CLOUD_DIP))
+		return Transform3D(Basis.looking_at(fwd, d), d * (R + UNDER + GAS_OFF))
 	if not pl.towns.is_empty():   # (beside one of its towns: over its roofs' edge, its landing field clear)
 		var t: Dictionary = pl.towns[posmod(n, pl.towns.size())]
 		var td: Vector3 = t["dir"]

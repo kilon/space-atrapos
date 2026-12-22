@@ -167,6 +167,17 @@ static func material() -> StandardMaterial3D:
 	return _mat
 
 
+static var _skin: ShaderMaterial
+
+
+## A catch's own: the colours, with its scales, its gills, its fins' rays and its eyes drawn in (shaders/world/fish.gdshader).
+static func skin_material() -> ShaderMaterial:
+	if _skin == null:
+		_skin = ShaderMaterial.new()
+		_skin.shader = load("res://shaders/world/fish.gdshader")
+	return _skin
+
+
 ## Species `params.species` (Fish's ids), `params.length` m long (its size as caught; default its range's middle):
 ## {arrays (one surface: vertices, normals, colours, indices), length, species, made {tris, build_ms}}. Any thread.
 static func build(seed: int, params: Dictionary) -> Dictionary:
@@ -177,7 +188,7 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 	var length := float(params.get("length", lerpf(float(F.get("len", [0.3, 0.3])[0]), float(F.get("len", [0.3, 0.3])[1]), 0.5)))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var m := {"v": PackedVector3Array(), "c": PackedColorArray(), "i": PackedInt32Array(), "L": L, "rng": rng, "noise": FastNoiseLite.new()}
+	var m := {"v": PackedVector3Array(), "c": PackedColorArray(), "i": PackedInt32Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "L": L, "rng": rng, "noise": FastNoiseLite.new()}
 	(m["noise"] as FastNoiseLite).seed = seed
 	(m["noise"] as FastNoiseLite).frequency = 1.0
 	match str(L.get("plan", "fish")):
@@ -212,6 +223,8 @@ static func build(seed: int, params: Dictionary) -> Dictionary:
 		ix[t + 1] = ix[t + 2]
 		ix[t + 2] = k
 	arrays[Mesh.ARRAY_COLOR] = m["c"]
+	arrays[Mesh.ARRAY_TEX_UV] = m["uv"]
+	arrays[Mesh.ARRAY_TEX_UV2] = m["uv2"]
 	arrays[Mesh.ARRAY_INDEX] = ix
 	# (as ECurve cages: a smooth object a tube or a ball, the fins flat)
 	var r := CEC.to_cages(arrays, {"grids": m.get("ec_grids", []), "mat": "creature.fish", "name": sp})
@@ -233,7 +246,7 @@ static func mesh_of(sp: String, length := -1.0, seed := 1) -> ArrayMesh:
 static func mesh_from(d: Dictionary) -> ArrayMesh:
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d["arrays"])
-	am.surface_set_material(0, material())
+	am.surface_set_material(0, skin_material())
 	return am
 
 
@@ -338,9 +351,38 @@ static func _tube(m: Dictionary, spine: Array, rad: Array, sides: int, col: Call
 					ix.append_array([ci, base + s, base + s2])
 				else:
 					ix.append_array([ci, base + e * sides + s2, base + e * sides + s])
+	if m.has("uv"):   # (what it's made of - fish.gdshader: the first tube its body, the rest plain)
+		var uv: PackedVector2Array = m["uv"]
+		var uv2: PackedVector2Array = m["uv2"]
+		var plan := str((m["L"] as Dictionary).get("plan", "fish"))
+		var kind := 3.0 if plan in ["crab", "lobster"] else (4.0 if base > 0 or plan != "fish" else 0.0)
+		for r in n:
+			for s in sides:
+				var ang := TAU * s / sides
+				uv.append(Vector2(float(r) / maxf(n - 1, 1), sin(ang)))
+				uv2.append(Vector2(cos(ang), kind))
+		while uv.size() < vs.size():
+			uv.append(Vector2(0.0 if uv.size() == base + n * sides else 1.0, 0.0))
+			uv2.append(Vector2(1.0, kind))
+		m["uv"] = uv
+		m["uv2"] = uv2
 	m["v"] = vs
 	m["c"] = cs
 	m["i"] = ix
+
+
+## The outline `pts` with its corners rounded (its first and last points - its root - kept).
+static func _round(pts: Array) -> Array:
+	var out: Array = [pts[0]]
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		if i > 0:
+			out.append(a.lerp(b, 0.22))
+		if i < pts.size() - 2:
+			out.append(a.lerp(b, 0.78))
+	out.append(pts[-1])
+	return out
 
 
 ## A thin fin: the polygon `pts` (3D, in order round it) as a fan from its middle, both faces a little apart along
@@ -353,6 +395,15 @@ static func _fin(m: Dictionary, pts: Array, thick: Vector3, c: Color, edge: Vari
 	for p in pts:
 		mid += p
 	mid /= pts.size()
+	var membrane := m.has("uv") and pts.size() > 3 and c.get_luminance() > 0.1 and str((m["L"] as Dictionary).get("plan", "")) not in ["crab", "lobster", "shark", "angel"]
+	var root: Vector3 = (pts[0] as Vector3).lerp(pts[-1], 0.5)   # (its rays spread from before its root)
+	var across := thick.normalized().cross(Vector3.BACK).normalized()
+	if m.has("uv") and pts.size() > 3 and pts.size() < 30:
+		pts = _round(_round(pts)) if pts.size() < 12 else _round(pts)
+	if membrane:
+		var out := (mid - root).dot(across)
+		root -= Vector3(0, 0, 0.05) if absf(root.x) < 0.001 and root.z > 0.2 else Vector3(0, 0, 0.16) + across * signf(out) * 0.2
+	var far := Vector2((mid - root).z, (mid - root).dot(across)).length()
 	for sd: float in [1.0, -1.0]:
 		var base := vs.size()
 		vs.append(mid + thick * sd * 1.6)
@@ -368,6 +419,15 @@ static func _fin(m: Dictionary, pts: Array, thick: Vector3, c: Color, edge: Vari
 				ix.append_array([base, a, b])
 			else:
 				ix.append_array([base, b, a])
+	if m.has("uv"):
+		var uv: PackedVector2Array = m["uv"]
+		var uv2: PackedVector2Array = m["uv2"]
+		for i in range(uv.size(), vs.size()):
+			var d := vs[i] - root
+			uv.append(Vector2(d.z, d.dot(across)))
+			uv2.append(Vector2(far / 0.011, 1.0 if membrane else 3.0))
+		m["uv"] = uv
+		m["uv2"] = uv2
 	m["v"] = vs
 	m["c"] = cs
 	m["i"] = ix
@@ -379,6 +439,10 @@ static func _ball(m: Dictionary, at: Vector3, r: Vector3, c: Color, rings := 6, 
 	var cs: PackedColorArray = m["c"]
 	var ix: PackedInt32Array = m["i"]
 	var base := vs.size()
+	var eye := m.has("uv") and front != Vector3.ZERO
+	if eye:   # (rounder: it catches the light)
+		rings = 10
+		sides = 16
 	CEC.note_grid_d(m, base, rings + 1, sides, true)
 	for i in rings + 1:
 		var th := PI * i / rings
@@ -386,7 +450,10 @@ static func _ball(m: Dictionary, at: Vector3, r: Vector3, c: Color, rings := 6, 
 			var ph := TAU * s / sides
 			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
 			vs.append(at + d * r)
-			cs.append(c2 if front != Vector3.ZERO and d.dot(front) > 0.55 else c)
+			cs.append(c2 if front != Vector3.ZERO and d.dot(front) > (0.88 if eye else 0.55) else c)
+			if m.has("uv"):
+				m["uv"].append(Vector2(d.dot(front.normalized()), ph / TAU) if eye else Vector2(float(i) / rings, sin(ph)))
+				m["uv2"].append(Vector2(cos(ph), 2.0 if eye else (3.0 if str((m["L"] as Dictionary).get("plan", "")) in ["crab", "lobster"] else 4.0)))
 	for i in rings:
 		for s in sides:
 			var s2 := (s + 1) % sides
@@ -480,15 +547,12 @@ static func _paint(m: Dictionary, u: float, h: float, p: Vector3) -> Color:
 				elif pt.has("ring") and u > 0.77 and u < 0.93 and h > -0.7:
 					c = pt["ring"]
 			"saddle_band":
-				if u > 0.45 and u < 0.62 and h > 0.2:
-					c = c.lerp(pc, 0.8)
+				c = c.lerp(pc, 0.8 * smoothstep(0.43, 0.48, u) * (1.0 - smoothstep(0.59, 0.64, u)) * smoothstep(0.05, 0.35, h))
 			"brow":
-				if u < 0.17 and u > 0.08 and h > 0.3:
-					c = c.lerp(pc, 0.85)
+				c = c.lerp(pc, 0.85 * smoothstep(0.045, 0.075, u) * (1.0 - smoothstep(0.105, 0.14, u)) * smoothstep(0.15, 0.5, h))
 			"gillspot", "blotch":
 				var at := 0.2 if str(pt["k"]) == "gillspot" else 0.42
-				if absf(u - at) < 0.035 and absf(h - 0.25) < 0.2:
-					c = c.lerp(pc, 0.85)
+				c = c.lerp(pc, 0.85 * (1.0 - smoothstep(0.6, 1.2, Vector2((u - at) / 0.035, (h - 0.25) / 0.25).length())))
 			"cheek":
 				if u < 0.25 and fposmod((u * 40.0) + h * 3.0, 1.0) < 0.25:
 					c = c.lerp(pc, 0.6)
@@ -690,7 +754,7 @@ static func _fish(m: Dictionary, L: Dictionary) -> void:
 	var ec: Color = L.get("eye_c", Color(0.82, 0.78, 0.62))
 	for sd: float in [1.0, -1.0]:
 		var ey := er.y * (0.35 if not bool(L.get("eyes_up", false)) else 0.75)
-		_ball(m, Vector3(sd * er.x * 0.82, ey, ez), Vector3(eye * 0.18, eye * 0.5, eye * 0.5), ec, 6, 10, Vector3(sd, 0, 0), Color(0.02, 0.02, 0.03))
+		_ball(m, Vector3(sd * er.x * 0.9, ey, ez), Vector3(eye * 0.3, eye * 0.5, eye * 0.5), ec, 6, 10, Vector3(sd, 0, 0), Color(0.02, 0.02, 0.03))
 	# Barbels, a sword, a beak, a wide mouth, skin flaps.
 	var bb: Array = L.get("barbels", [])
 	if not bb.is_empty():

@@ -242,7 +242,7 @@ func emit(name: String, bm, mat, smooth := true):
 ## A plate cut out of form S along the outline `uv`: `h` proud of it, its edges rounded (r), its sides going `sink` down
 ## into it; `gap` kept clear round it (two plates sharing a line leave a seam twice that), its corners filleted (fil).
 ## lift: Callable(point on the form) -> more height there (a ridge, a brow); under: it has an underside (a plate seen
-## from below); step: how far apart its points are.
+## from below); step: how far apart its points are; lean: a lighter edge (one bevel, plainer corners - for crowds).
 func panel(name: String, S, uv: PackedVector2Array, o := {}):
 	var h: float = o.get("h", 0.007)
 	var r: float = o.get("r", 0.0022)
@@ -252,6 +252,7 @@ func panel(name: String, S, uv: PackedVector2Array, o := {}):
 	var fil: float = o.get("fil", 0.004)
 	var lift = o.get("lift")
 	var under: bool = o.get("under", false)
+	var lean: bool = o.get("lean", false)
 	var m := _metric(S, _mid(uv))
 	var pts := PackedVector2Array()
 	for p in uv:
@@ -269,7 +270,7 @@ func panel(name: String, S, uv: PackedVector2Array, o := {}):
 		return null
 	for i in best.size():
 		best[i] /= 1000.0
-	var ring := _spaced(_filleted(best, fil), step)
+	var ring := _spaced(_filleted(best, fil, lean), step)
 	var n := ring.size()
 	# the points inside it: rows of them, none near its edge
 	var all := ring.duplicate()
@@ -320,10 +321,13 @@ func panel(name: String, S, uv: PackedVector2Array, o := {}):
 		rows[1].append(top + ov * r * 0.7 - nn * r * 0.3)
 		rows[2].append(top + ov * r - nn * r)
 		rows[3].append(top + ov * r - nn * (top - S.at(all[i] / m)).dot(nn) - nn * sink)
-	for j in range(1, 4):
+	if lean:
+		rows.remove_at(1)
+	var nw := rows.size()
+	for j in range(1, nw):
 		for i in n:
 			rows[j][i] = bm.add_vert(rows[j][i])
-	for j in 3:
+	for j in nw - 1:
 		for i in n:
 			var i2 := (i + 1) % n
 			var q := [rows[j][i], rows[j + 1][i], rows[j + 1][i2], rows[j][i2]]
@@ -333,11 +337,11 @@ func panel(name: String, S, uv: PackedVector2Array, o := {}):
 	if under:
 		var back := PackedInt32Array()
 		for i in all.size():
-			back.append(rows[3][i] if i < n else bm.add_vert(S.at(all[i] / m) - nr[i] * sink))
+			back.append(rows[nw - 1][i] if i < n else bm.add_vert(S.at(all[i] / m) - nr[i] * sink))
 		for i in range(0, tris.size(), 3):
 			bm.add_face(PackedInt32Array([back[tris[i]], back[tris[i + 1]], back[tris[i + 2]]] if flip else [back[tris[i]], back[tris[i + 2]], back[tris[i + 1]]]))
 		for i in n:
-			bm.sharp[bm.ek(rows[3][i], rows[3][(i + 1) % n])] = true
+			bm.sharp[bm.ek(rows[nw - 1][i], rows[nw - 1][(i + 1) % n])] = true
 	return emit(name, bm, o.get("mat", "armor"))
 
 
@@ -356,7 +360,7 @@ static func _edge_dist(p: Vector2, ring: PackedVector2Array) -> float:
 
 
 ## The polygon's corners (over 25 degrees) rounded off, `fil` each way.
-static func _filleted(p_: PackedVector2Array, fil: float) -> PackedVector2Array:
+static func _filleted(p_: PackedVector2Array, fil: float, lean := false) -> PackedVector2Array:
 	var p := PackedVector2Array()      # (points on one place made one)
 	for q in p_:
 		if p.is_empty() or (q.distance_to(p[p.size() - 1]) > 2e-4 and q.distance_to(p[0]) > 2e-4):
@@ -378,7 +382,8 @@ static func _filleted(p_: PackedVector2Array, fil: float) -> PackedVector2Array:
 		var q0 := b + (a - b) / l0 * d
 		var q1 := b + (c - b) / l1 * d
 		out.append(q0)
-		out.append(q0.lerp(b, 0.5).lerp(b.lerp(q1, 0.5), 0.5))
+		if not lean:
+			out.append(q0.lerp(b, 0.5).lerp(b.lerp(q1, 0.5), 0.5))
 		out.append(q1)
 	return out
 

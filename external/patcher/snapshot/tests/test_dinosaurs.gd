@@ -41,38 +41,37 @@ func _creature(id: String) -> CosmosCreature:
 func test_trex_look() -> void:
 	var look: Script = load("res://scripts/world/looks/trex_look.gd")
 	var out: Dictionary = look.build(1, {})
-	var m: Dictionary = out["model"]
-	check_eq(ECM.validate(m), "", "the model valid")
-	check_eq(K.check_layers(m, look.LAYERS), "", "every layer declared")
-	var boxes := []
-	for L: Dictionary in m["layers"]:
-		for o: Dictionary in L["objects"]:
-			check_eq(int(o["state"]), ECO.NEUTRAL, "%s neutral" % o["id"])
-			var xf: Transform3D = o.get("xf", Transform3D.IDENTITY)
-			var box := AABB()
-			var first := true
-			for q: Vector3 in o["p"]:
-				box = AABB(xf * q, Vector3.ZERO) if first else box.expand(xf * q)
-				first = false
-			boxes.append(box)
-	# nothing detached: every object's box touches the rest (one group)
-	var group := []
-	for i in boxes.size():
-		group.append(i)
-	var changed := true
-	while changed:
-		changed = false
-		for i in boxes.size():
-			for j in range(i + 1, boxes.size()):
-				if group[i] != group[j] and (boxes[i] as AABB).grow(0.01).intersects(boxes[j]):
-					var g: int = mini(group[i], group[j])
-					group[i] = g
-					group[j] = g
-					changed = true
-	for i in boxes.size():
-		check_eq(group[i], 0, "object %d joined to the body" % i)
-	var size: Vector3 = out["size"]
+	var m: ArrayMesh = out["mesh"]
+	var a := m.surface_get_arrays(0)
+	var tris := (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	check(tris > 20000 and tris < 70000, "its triangles near to (%d)" % tris)
+	var size := m.get_aabb().size
 	check(size.z > 11.5 and size.z < 13.0 and size.y > 4.5, "its size: 12 m long, near 5 m high (%s)" % size)
+	# one skin: every point but the teeth's reached from the next (nothing stuck on, nothing apart)
+	var vp: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var root := PackedInt32Array(range(vp.size()))
+	var find := func(i: int) -> int:
+		while root[i] != i:
+			root[i] = root[root[i]]
+			i = root[i]
+		return i
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for t in tris:
+		var r: int = find.call(ix[t * 3])
+		root[find.call(ix[t * 3 + 1])] = r
+		root[find.call(ix[t * 3 + 2])] = r
+	var pieces := {}
+	for i in vp.size():
+		if col[i].g < 0.5:
+			var r: int = find.call(i)
+			pieces[r] = int(pieces.get(r, 0)) + 1
+	var most := 0
+	for n: int in pieces.values():
+		most = maxi(most, n)
+	check(most > vp.size() * 0.85, "one seamless skin (%d of %d points in it, %d pieces)" % [most, vp.size(), pieces.size()])
+	var mat: ShaderMaterial = out["material"]
+	check(mat.get_shader_parameter("skin_tex") is Texture2D and mat.get_shader_parameter("relief_tex") is Texture2D, "its picture and relief")
 
 
 func test_in_the_forest_worlds_at_real_size() -> void:

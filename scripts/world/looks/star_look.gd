@@ -7,6 +7,7 @@ extends RefCounted
 
 const SHADER := preload("res://shaders/world/star.gdshader")
 const GLOW := preload("res://shaders/world/glow.gdshader")
+const CORONA := preload("res://shaders/world/star_corona.gdshader")   # (the near glow: streamers and loops of fire - 2026-12-22)
 const FX := preload("res://scripts/world/fx/fx_ec.gd")   # (ECurve cages)
 const SEGMENTS := 96            # round the sphere
 const HALO := [5.0, 0.9, 0.2]   # the near glow: [size (x the radius), intensity, core]
@@ -133,7 +134,11 @@ static func dress(root: Node3D, params: Dictionary) -> void:
 		g[1] = float(g[1]) * float(P.get("glow_brightness", 1.0))
 		g[2] = float(g[2]) + float(P.get("glow_cores", 0.0))
 		var gm := ShaderMaterial.new()
-		gm.shader = GLOW
+		gm.shader = CORONA if str(g[6]) == "Halo" and noise else GLOW
+		if gm.shader == CORONA:
+			gm.set_shader_parameter("noise_tex", noise)
+			gm.set_shader_parameter("hot", _tint(_tone(hot, P, "body"), P))
+			gm.set_shader_parameter("limb", 2.0 * br / maxf(float(g[0]), 1.0))
 		gm.set_shader_parameter("tint", corona)
 		gm.set_shader_parameter("intensity", g[1])
 		gm.set_shader_parameter("core", g[2])

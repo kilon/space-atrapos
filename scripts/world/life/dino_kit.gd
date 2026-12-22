@@ -46,6 +46,10 @@ static func build(look: Script, bones: Array, bind: Callable, level := 1) -> Dic
 		var vp: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		if vp.is_empty() or a[Mesh.ARRAY_BONES] == null:
 			continue
+		var bl: Array = preload("res://scripts/world/looks/skin_blend.gd").mesh(vp, a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_INDEX], 0.22, 700, 0.16)   # (its legs and head grown out of its body: no crease, no seam)
+		vp = bl[0]
+		a[Mesh.ARRAY_VERTEX] = vp
+		a[Mesh.ARRAY_NORMAL] = bl[1]
 		a[Mesh.ARRAY_CUSTOM1] = _floats(vp)
 		a[Mesh.ARRAY_CUSTOM2] = _floats(a[Mesh.ARRAY_NORMAL])
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], s.get("lods", {}), int(s.get("format", Mesher.FORMAT)) | rest)

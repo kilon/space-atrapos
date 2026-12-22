@@ -7,6 +7,7 @@
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler3D noise_tex : filter_linear, repeat_enable;
+#include "res://shaders/world/water_tex.gdshaderinc"
 uniform vec3 eye_rel = vec3(0.0, 2990.0, 0.0);   // the camera from the planet's centre (world axes, m)
 uniform vec3 up = vec3(0.0, 1.0, 0.0);           // at the camera
 uniform float radius = 3000.0;                   // the sea's surface
@@ -31,14 +32,11 @@ float uw_net(vec2 p, float t) {
 	return l * l * l * l;
 }
 
-// The caustics: two scales of the net, the second turned (no tiling seen), near.
+// The caustics on what the light falls on: the baked patterns of light gathered by waves (water_tex), two crossing; far
+// off, a broad one so the floor doesn't go flat.
 float uw_caustic(vec2 p, float t, float dist) {
-	float c = uw_net(p * 0.075, t);
-	if (dist < 28.0) {   // (the fine net only near: further it's lost in the murk)
-		vec2 r = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
-		c += uw_net(r * 0.17 + 0.4, t * 1.4) * 0.6 * (1.0 - smoothstep(18.0, 28.0, dist));
-	}
-	return c;
+	float c = wt_caustic(p, t * 1.3, smoothstep(2.0, 14.0, eye_depth), dist * 0.0012);
+	return c * 1.25 + uw_net(p * 0.045, t) * 0.35 * smoothstep(8.0, 30.0, dist);
 }
 
 vec2 uw_plane(vec3 p) {

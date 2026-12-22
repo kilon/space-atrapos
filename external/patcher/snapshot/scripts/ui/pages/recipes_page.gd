@@ -7,9 +7,12 @@ extends VBoxContainer
 ## mouse or the focus in full. Keyboard / pad: the cards' buttons take the focus (Keybinds' menu navigation).
 ## No class_name (loaded by path from ship_menu.gd: hot-reloaded).
 
+const KIT := preload("res://scripts/ui/page_kit.gd")
+## (the page built anew when this changes: a running game, the code reloaded)
+const PLAN := 1
 const R := preload("res://scripts/sim/recipes.gd")
-const CARD_W := 400.0
-const SIDE_W := 380.0
+const CARD_W := 424.0
+const SIDE_W := 440.0
 
 var data: Node
 var ship: Node2D
@@ -27,24 +30,18 @@ var _focus_id := ""
 
 
 func _ready() -> void:
+	_build()
+
+
+func _build() -> void:
+	set_meta("plan", PLAN)
 	add_theme_constant_override("separation", 8)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
 	add_child(top)
 	_head = UI.label("", 18, NeonTheme.HEAD)
 	top.add_child(_head)
-	_bar = ProgressBar.new()
-	_bar.custom_minimum_size = Vector2(240, 14)
-	_bar.show_percentage = false
-	_bar.size_flags_vertical = SIZE_SHRINK_CENTER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = NeonTheme.HEAD
-	_bar.add_theme_stylebox_override("fill", fill)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(NeonTheme.BG, 0.9)
-	back.border_color = Color(NeonTheme.CYAN, 0.35)
-	back.set_border_width_all(1)
-	_bar.add_theme_stylebox_override("background", back)
+	_bar = KIT.xp_bar()
 	top.add_child(_bar)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 20)
@@ -58,6 +55,9 @@ func _ready() -> void:
 	body.add_child(side)
 	_name = UI.section("", NeonTheme.HEAD)
 	side.add_child(_name)
+	var st := KIT.stage(Vector2(SIDE_W, 230))
+	st.name = "Stage"
+	side.add_child(st)
 	_kind = UI.label("", 15, NeonTheme.TEXT_DIM)
 	side.add_child(_kind)
 	_text = UI.note("", 15, SIDE_W, NeonTheme.TEXT)
@@ -70,6 +70,10 @@ func _ready() -> void:
 func refresh() -> void:
 	if data == null:
 		return
+	if int(get_meta("plan", 0)) != PLAN:
+		UI.clear(self)
+		_sig = 0
+		_build()
 	var st: Dictionary = R.book(data)
 	var lv := int(st["level"])
 	var need := Skills.xp_need(lv)
@@ -136,7 +140,7 @@ func _card(id: String, accent: Color) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	panel.add_child(row)
 	var icon := _icon_id(id)
-	var slot := ItemSlot.make(icon, 0, 44.0, not there or not (done or why == ""))
+	var slot := ItemSlot.make(icon, 0, 76.0, not there)
 	slot.show_count = false
 	slot.size_flags_vertical = SIZE_SHRINK_CENTER
 	slot.hovered.connect(func(_i): _describe(id))
@@ -146,22 +150,24 @@ func _card(id: String, accent: Color) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = MOUSE_FILTER_IGNORE
 	row.add_child(v)
 	var name := UI.label(R.title(id), 16, accent if there else NeonTheme.DISABLED)
 	name.mouse_filter = MOUSE_FILTER_IGNORE
 	v.add_child(name)
-	var parts := PackedStringArray()
-	if not there:
-		parts.append("not in the game yet")
-	else:
-		parts.append("Level %d" % int(r.get("level", 1)))
-		var h := R.have(data, id)
-		for k in h:
-			parts.append("%d/%d %s" % [mini(int(h[k][0]), 999), int(h[k][1]), Items.display_name(str(k))])
-	var sub := UI.note("  ·  ".join(parts), 14, CARD_W - 160.0, NeonTheme.TEXT_DIM)
+	var sub := UI.label("Level %d" % int(r.get("level", 1)) if there else "not in the game yet", 14, NeonTheme.TEXT_DIM)
 	sub.mouse_filter = MOUSE_FILTER_IGNORE
 	v.add_child(sub)
+	if there:   # (what it takes: a picture each, how many of how many)
+		var mats := HFlowContainer.new()
+		mats.add_theme_constant_override("h_separation", 8)
+		mats.add_theme_constant_override("v_separation", 2)
+		mats.mouse_filter = MOUSE_FILTER_IGNORE
+		var h := R.have(data, id)
+		for k in h:
+			mats.add_child(KIT.chip(str(k), int(h[k][0]), int(h[k][1])))
+		v.add_child(mats)
 	var label := "Learn"
 	if str(r["kind"]) == "spell":
 		label = "Learned" if done else "Learn"
@@ -173,7 +179,7 @@ func _card(id: String, accent: Color) -> Control:
 	b.disabled = why != ""
 	b.focus_mode = FOCUS_ALL
 	b.size_flags_vertical = SIZE_SHRINK_CENTER
-	b.custom_minimum_size.x = 112
+	b.custom_minimum_size.x = 100
 	b.tooltip_text = why if why != "" else ("Takes the materials: learns the spell." if str(r["kind"]) == "spell" else "Takes the materials: into your inventory.")
 	b.mouse_entered.connect(_describe.bind(id))
 	b.focus_entered.connect(func(): _focus_id = id; _describe(id))
@@ -191,6 +197,11 @@ func _describe(id: String) -> void:
 	var r: Dictionary = R.RECIPES[id]
 	var accent: Color = R.KIND_COLORS[str(r["kind"])]
 	_name.text = R.title(id).to_upper()
+	var st := find_child("Stage", true, false) as Control
+	if st:
+		st.set_meta("id", _icon_id(id))
+		st.set_meta("col", accent)
+		st.queue_redraw()
 	_name.add_theme_color_override("font_color", accent)
 	var kind: String = {"spell": "Spell", "weapon": "Weapon", "armour": "Armour set"}[str(r["kind"])]
 	var made := R.times(data, id)
@@ -202,8 +213,7 @@ func _describe(id: String) -> void:
 	UI.clear(_cost)
 	var h := R.have(data, id)
 	for k in h:
-		var ok := int(h[k][0]) >= int(h[k][1])
-		_cost.add_child(UI.label("%s   %d / %d" % [Items.display_name(str(k)), int(h[k][0]), int(h[k][1])], 15, NeonTheme.TEXT if ok else Color(1.0, 0.45, 0.38)))
+		_cost.add_child(KIT.chip(str(k), int(h[k][0]), int(h[k][1]), 46.0, true))
 	var why := R.cant_make(data, id)
 	if why != "" and why != "Learned.":
 		_cost.add_child(UI.label(why, 15, Color(1.0, 0.45, 0.38)))

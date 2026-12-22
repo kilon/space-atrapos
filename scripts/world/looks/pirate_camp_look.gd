@@ -12,7 +12,7 @@ extends RefCounted
 const K := preload("res://scripts/world/ecurve/ec_kit.gd")
 const ECB := preload("res://scripts/world/ecurve/ec_build.gd")
 
-const VERSION := 8                      # (bumped when a piece's look changes: standing camps rebuild their props)
+const VERSION := 11                      # (bumped when a piece's look changes: standing camps rebuild their props)
 const PALETTE_NAME := "pirates"
 const LAYERS := [["body", "Camp piece"]]
 const KINDS := ["tent", "shack", "crate", "barrels", "rock", "mast", "fire", "rack", "lean_to", "loot", "stakes", "gatepost", "gate", "lamp_post"]
@@ -53,13 +53,16 @@ const IRON := "empire.iron"
 const STEEL := "empire.steel"
 const RED := "empire.accent"
 const CANR := "pirate.canvas_red"       # (the camp's red sailcloth)
-const BANNER := "pirate.banner"         # (red cloth with the white skull-in-a-ring emblem)
+const BANNER := "pirate.banner_uv"         # (red cloth with the white skull-in-a-ring emblem)
 const STEELR := "pirate.steel"          # (rusted structural steel)
 const CONC := "pirate.concrete"
 const CONCR := "pirate.concrete_red"    # (concrete with red diagonal hazard stripes)
 const MESH := "pirate.mesh"             # (chain-link)
 const GLASS := "pirate.glass"
 const GUN := "pirate.gunmetal"
+const SHEET := "pirate.sheet"           # (corrugated sheet, bare and rust-streaked)
+const SHEETR := "pirate.sheet_red"      # (the same, its red paint flaking)
+const BLADE := "pirate.blade"           # (barbed wire: bright steel)
 
 
 ## params: kind (one of KINDS), r (the layout's radius for the piece), len (stakes), variant (0..VARIANTS-1, default by seed).
@@ -78,7 +81,7 @@ static func build(seed: int, params := {}) -> Dictionary:
 		"barrels": size = _barrels(rng, v)
 		"rock": size = _rock_pile(rng, float(params.get("r", 1.6)), v)
 		"mast": size = _mast(rng, sol)
-		"fire": size = _fire(rng)
+		"fire": size = _fire(rng, sol)
 		"rack": size = _rack(rng, v)
 		"lean_to": size = _lean_to(rng, sol, v)
 		"loot": size = _loot(rng, v)
@@ -547,47 +550,96 @@ static func _leg_at(i: int, y: float, H: float) -> Vector3:
 
 # --- the fire: a power core --------------------------------------------------------------------------------------------
 
-## A heater / generator in place of a campfire: a hazard-ringed pad, a drum with glowing vent slits, a caged core chamber
-## under a hood with an exhaust stack, a fuel cell and feed line, two floodlight posts with cables and two benches.
-static func _fire(rng: RandomNumberGenerator) -> Vector3:
-	K.tube("pad", Vector3(0, 0, 0), Vector3(0, 0.14, 0), 1.08, 1.02, 16, {"mats": _m([IRON, HAZARD]), "level": 1, "slots": {"side": 0, "cap_a": 0, "cap_b": 1}})
-	var dr := PackedVector3Array([Vector3(0, 0.14, 0), Vector3(0.62, 0.14, 0), Vector3(0.67, 0.2, 0), Vector3(0.67, 0.62, 0), Vector3(0.6, 0.7, 0), Vector3(0.5, 0.72, 0), Vector3(0, 0.72, 0)])
-	K.revolve("drum", dr, Vector3.UP, 16, {"mats": _m([PANEL]), "level": 1, "caps": "quad"})
-	for i in 12:
-		var a := TAU * i / 12.0 + 0.13
-		var out := Vector3(cos(a), 0, sin(a))
-		obox("heat_slit", out * 0.67 + Vector3(0, 0.42, 0), out, Vector3(0.17, 0.15, 0.03), EMBER)
-		obox("slit_frame", out * 0.665 + Vector3(0, 0.42, 0), out, Vector3(0.23, 0.21, 0.02), IRON)
-	K.tube("chamber", Vector3(0, 0.72, 0), Vector3(0, 1.6, 0), 0.26, 0.26, 12, {"mats": _m([CORE, STEEL]), "level": 1, "slots": {"side": 0, "cap_a": 1, "cap_b": 1}})
+## The camp's fire: a ring of split boulders round a bed of embers, logs leaned over it burning, a kettle hung from a tripod
+## of pipe; round it a log to sit on, two crates and a rolled mat. Lit (its light in `sol`); the flames, sparks and smoke
+## that move are fire_fx's, set on it by the director.
+static func _fire(rng: RandomNumberGenerator, sol: Array) -> Vector3:
+	K.tube("ash", Vector3(0, -0.1, 0), Vector3(0, 0.06, 0), 0.98, 0.86, 14, {"mats": _m([CHAR]), "level": 0})
+	K.tube("embers", Vector3(0, 0.0, 0), Vector3(0, 0.1, 0), 0.6, 0.42, 12, {"mats": _m([EMBER]), "level": 0})
+	for i in 11:
+		var a := TAU * i / 11.0 + rng.randf_range(-0.1, 0.1)
+		lump(Vector3(cos(a) * 1.0, -0.06, sin(a) * 1.0), Vector3(rng.randf_range(0.42, 0.6), rng.randf_range(0.3, 0.46), rng.randf_range(0.36, 0.48)), rng, STONE, 7, 1)
 	for i in 6:
-		var a := TAU * i / 6.0
-		pole("cage", Vector3(cos(a) * 0.36, 0.72, sin(a) * 0.36), Vector3(cos(a) * 0.36, 1.68, sin(a) * 0.36), 0.022, 0.022, STEEL, 4, 0)
-	for y in [0.85, 1.2, 1.6]:
-		K.tube("coil", Vector3(0, y - 0.02, 0), Vector3(0, y + 0.02, 0), 0.38, 0.38, 12, {"mats": _m([STEEL]), "level": 0, "caps": "open"})
-	var hood := PackedVector3Array([Vector3(0, 1.68, 0), Vector3(0.5, 1.68, 0), Vector3(0.47, 1.78, 0), Vector3(0.22, 1.9, 0), Vector3(0.14, 1.94, 0), Vector3(0, 1.94, 0)])
-	K.revolve("hood", hood, Vector3.UP, 12, {"mats": _m([PANEL]), "level": 1, "caps": "quad"})
-	pole("stack", Vector3(0, 1.9, 0), Vector3(0, 2.7, 0), 0.1, 0.09, STEEL, 8, 0)
-	pole("elbow", Vector3(0, 2.68, 0), Vector3(0.4, 3.0, 0.1), 0.09, 0.09, STEEL, 8, 0)
-	K.tube("exhaust", Vector3(0.4, 3.0, 0.1), Vector3(0.5, 3.07, 0.12), 0.13, 0.12, 8, {"mats": _m([DARK]), "level": 0})
-	K.tube("stack_band", Vector3(0, 2.2, 0), Vector3(0, 2.28, 0), 0.115, 0.115, 8, {"mats": _m([HAZARD]), "level": 0, "caps": "open"})
-	# a fuel cell with its feed line, two floodlight posts, two benches
-	_cell(Transform3D(Basis(), Vector3(-1.15, 0, -0.4)), 0.26, 0.95)
-	rope([Vector3(-1.15, 0.8, -0.4), Vector3(-0.9, 0.78, -0.3), Vector3(-0.66, 0.5, -0.12)], 0.025, 0.0, IRON)
-	for k in 2:
-		var a := 0.6 + k * 3.3
+		var a := TAU * i / 6.0 + rng.randf_range(-0.25, 0.25)
 		var out := Vector3(cos(a), 0, sin(a))
-		var p := out * 1.5
-		pole("post", p, p + Vector3(0, 2.4, 0), 0.045, 0.04, IRON, 8, 0)
-		obox("flood", p + Vector3(0, 2.45, 0) - out * 0.06, -out, Vector3(0.34, 0.16, 0.22), PANEL, 0.02)
-		obox("flood_lens", p + Vector3(0, 2.45, 0) - out * 0.19, -out, Vector3(0.26, 0.1, 0.03), BEAM)
-		hbox("post_foot", p + Vector3(0, 0.04, 0), Vector3(0.3, 0.08, 0.3), IRON, a)
-		rope([out * 0.67 + Vector3(0, 0.3, 0), out * 1.0 + Vector3(0, 0.03, 0.15), p + Vector3(0, 0.12, 0)], 0.02, 0.0, DARK)
-	for i in 2:
-		var a := 2.3 + i * 2.4 + rng.randf_range(-0.2, 0.2)
-		var c := Vector3(cos(a), 0, sin(a)) * 1.85
-		hbox("bench", c + Vector3(0, 0.2, 0), Vector3(1.3, 0.3, 0.4), PANEL, -a + PI * 0.5, 0.03)
-		hbox("bench_stripe", c + Vector3(0, 0.2, 0), Vector3(1.32, 0.07, 0.42), RED, -a + PI * 0.5)
-	return Vector3(4.2, 3.2, 4.2)
+		pole("log", out * rng.randf_range(0.62, 0.74) + Vector3(0, 0.08, 0), out * -0.08 + Vector3(0, rng.randf_range(0.42, 0.58), 0), rng.randf_range(0.06, 0.085), 0.05, WOOD if i % 3 == 0 else CHAR, 7, 0)
+	for i in 3:   # (the tripod, its chain and kettle)
+		var a := TAU * i / 3.0 + 0.5
+		pipe(Vector3(cos(a) * 1.25, -0.05, sin(a) * 1.25), Vector3(cos(a) * -0.05, 2.05, sin(a) * -0.05), 0.032)
+	K.tube("lash", Vector3(0, 1.93, 0), Vector3(0, 2.03, 0), 0.085, 0.085, 8, {"mats": _m([ROPE]), "level": 0})
+	pipe(Vector3(0, 1.95, 0), Vector3(0, 1.36, 0), 0.012)
+	K.revolve("kettle", PackedVector3Array([Vector3(0, 0.86, 0), Vector3(0.18, 0.87, 0), Vector3(0.29, 0.98, 0), Vector3(0.3, 1.1, 0), Vector3(0.24, 1.2, 0), Vector3(0.27, 1.22, 0), Vector3(0.22, 1.21, 0), Vector3(0.0, 1.17, 0)]), Vector3.UP, 12, {"mats": _m([CHAR]), "level": 1, "caps": "quad"})
+	for sx in [-1.0, 1.0]:
+		pipe(Vector3(float(sx) * 0.25, 1.2, 0), Vector3(0, 1.4, 0), 0.01)
+	# the seats
+	pole("seat_log", Vector3(-0.95, 0.2, 2.0), Vector3(0.95, 0.21, 1.9), 0.23, 0.21, WOOD, 10, 1)
+	_rugged(Transform3D(Basis(Vector3.UP, 1.9), Vector3(1.95, 0, -0.7)), Vector3(0.95, 0.5, 0.55))
+	_rugged(Transform3D(Basis(Vector3.UP, -1.0), Vector3(-1.6, 0, -1.3)), Vector3(0.8, 0.46, 0.6))
+	pole("mat_roll", Vector3(-2.15, 0.13, 0.1), Vector3(-1.95, 0.13, 0.75), 0.13, 0.13, CANR, 8, 1)
+	for i in 3:   # (cut wood beside it)
+		pole("spare", Vector3(1.6, 0.08 + 0.13 * int(i == 2), 0.75 + 0.17 * (i % 2) + 0.08 * int(i == 2)), Vector3(2.3, 0.08 + 0.13 * int(i == 2), 0.95 + 0.17 * (i % 2) + 0.08 * int(i == 2)), 0.075, 0.07, WOOD, 7, 0)
+	_light(sol, Vector3(0, 0.95, 0), 3.6, 13.0, Color(1.0, 0.5, 0.18))
+	sol.append([Vector2.ZERO, Vector2(0.95, 0.95), 0.0, 0.45])
+	sol.append([Vector2(0, 1.95), Vector2(0.95, 0.22), 0.0, 0.42])
+	return Vector3(4.6, 2.1, 4.2)
+
+
+## What moves over the fire: tongues of flame, sparks, a thin smoke (Godot's GPU particles; drawn from near only).
+static func fire_fx() -> Node3D:
+	var root := Node3D.new()
+	root.name = "FireFx"
+	for spec in [["flame", 26, 0.7, 60.0], ["spark", 14, 1.5, 40.0], ["smoke", 16, 4.5, 90.0]]:
+		var kind: String = spec[0]
+		var gp := GPUParticles3D.new()
+		gp.name = kind
+		gp.amount = spec[1]
+		gp.lifetime = spec[2]
+		gp.preprocess = float(spec[2])
+		gp.local_coords = true   # (the world moves under the floating origin)
+		gp.visibility_range_end = spec[3]
+		gp.visibility_aabb = AABB(Vector3(-2, 0, -2), Vector3(4, 8, 4))
+		gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gp.position = Vector3(0, 0.15 if kind != "smoke" else 1.2, 0)
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = {"flame": 0.34, "spark": 0.3, "smoke": 0.2}[kind]
+		pm.direction = Vector3.UP
+		pm.spread = {"flame": 9.0, "spark": 24.0, "smoke": 12.0}[kind]
+		pm.initial_velocity_min = {"flame": 0.7, "spark": 1.2, "smoke": 0.7}[kind]
+		pm.initial_velocity_max = {"flame": 1.7, "spark": 2.8, "smoke": 1.1}[kind]
+		pm.gravity = Vector3.ZERO
+		pm.angle_min = 0.0 if kind == "flame" else -180.0
+		pm.angle_max = 0.0 if kind == "flame" else 180.0
+		pm.scale_min = 0.7
+		pm.scale_max = 1.3
+		var cv := Curve.new()
+		for q in {"flame": [[0.0, 0.7], [0.25, 1.0], [1.0, 0.15]], "spark": [[0.0, 1.0], [1.0, 0.3]], "smoke": [[0.0, 0.3], [1.0, 1.0]]}[kind]:
+			cv.add_point(Vector2(q[0], q[1]))
+		var ct := CurveTexture.new()
+		ct.curve = cv
+		pm.scale_curve = ct
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+		g.colors = {"flame": PackedColorArray([Color(1.0, 0.75, 0.3, 0.0), Color(1.0, 0.5, 0.12, 0.85), Color(0.8, 0.12, 0.02, 0.0)]),
+			"spark": PackedColorArray([Color(1.0, 0.7, 0.3, 1.0), Color(1.0, 0.5, 0.15, 1.0), Color(0.9, 0.2, 0.05, 0.0)]),
+			"smoke": PackedColorArray([Color(0.2, 0.19, 0.18, 0.0), Color(0.24, 0.23, 0.22, 0.2), Color(0.35, 0.35, 0.36, 0.0)])}[kind]
+		var gt := GradientTexture1D.new()
+		gt.gradient = g
+		pm.color_ramp = gt
+		if kind != "flame":
+			pm.turbulence_enabled = true
+			pm.turbulence_noise_strength = 0.5
+			pm.turbulence_noise_scale = 3.0
+		gp.process_material = pm
+		var qm := QuadMesh.new()
+		qm.size = {"flame": Vector2(0.46, 0.8), "spark": Vector2(0.022, 0.022), "smoke": Vector2(1.5, 1.5)}[kind]
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://shaders/world/camp_fire.gdshader")
+		sm.set_shader_parameter("mode", {"flame": 0, "spark": 1, "smoke": 2}[kind])
+		qm.material = sm
+		gp.draw_pass_1 = qm
+		root.add_child(gp)
+	return root
 
 
 # --- weapon racks and lockers -----------------------------------------------------------------------------------------
@@ -720,19 +772,7 @@ static func _monitor(c: Vector3, out: Vector3, w: float, h: float) -> void:
 
 ## A rugged crate (frame yaw about its middle at c, on the ground at c.y): gunmetal, corner guards, a lid ridge and a glowing amber strip on its front.
 static func _crate_box(c: Vector3, size: Vector3, yaw: float, amber := true) -> void:
-	var xf := Transform3D(Basis(Vector3.UP, yaw), c)
-	var hx := size.x * 0.5
-	var hz := size.z * 0.5
-	xbox("crate", xf, Vector3(0, size.y * 0.5, 0), size, GUN)
-	xbox("lid", xf, Vector3(0, size.y - 0.02, 0), Vector3(size.x + 0.04, 0.06, size.z + 0.04), STEELR)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			xbox("guard", xf, Vector3(sx * (hx - 0.03), size.y * 0.5, sz * (hz - 0.03)), Vector3(0.09, size.y + 0.02, 0.09), STEELR)
-	xbox("strap", xf, Vector3(0, size.y * 0.5, hz + 0.01), Vector3(0.1, size.y, 0.03), STEELR)
-	xbox("latch", xf, Vector3(0, size.y - 0.14, hz + 0.03), Vector3(0.14, 0.09, 0.04), STEELR)
-	if amber:
-		xbox("amber", xf, Vector3(size.x * 0.22, size.y * 0.58, hz + 0.012), Vector3(size.x * 0.42, 0.11, 0.025), BEAM)
-		xbox("amber_f", xf, Vector3(size.x * 0.22, size.y * 0.58, hz + 0.004), Vector3(size.x * 0.42 + 0.06, 0.17, 0.02), STEELR)
+	_rugged(Transform3D(Basis(Vector3.UP, yaw), c), size, amber)
 
 
 ## A railing along a -> b at height h (posts every ~0.9 m, two rails).
@@ -775,7 +815,7 @@ static func _awning(rng: RandomNumberGenerator, a: Vector3, b: Vector3, wd: Vect
 	var th := 0.012
 	var edge := []
 	for j in cols + 1:
-		edge.append(rng.randf_range(0.0, 0.14))
+		edge.append(rng.randf_range(0.0, 0.3))
 	for i in rows + 1:
 		var t := float(i) / rows
 		var cc := a.lerp(b, t) + Vector3.DOWN * sag * 4.0 * t * (1.0 - t)
@@ -805,13 +845,39 @@ static func _awning(rng: RandomNumberGenerator, a: Vector3, b: Vector3, wd: Vect
 			var y1 := maxf(c0.y, c1.y) + th
 			var y0 := minf(minf(c0.y, c1.y) - belly, y1 - 0.15)
 			sol.append([(lo + hi) * 0.5, (hi - lo) * 0.5, y0, y1])
+	# patches sewn on, a rope along each side, a lashing from its high corners
+	var on := func(u: float, t: float) -> Vector3:
+		var j0 := clampi(int(u * cols), 0, cols - 1)
+		var i0 := clampi(int(t * rows), 0, rows - 1)
+		var at := func(i: int, j: int) -> Vector3:
+			var tt := float(i) / rows
+			var uu := float(j) / cols
+			var dp := belly * (1.0 - pow(2.0 * uu - 1.0, 2.0)) * sin(PI * minf(tt * 1.1, 1.0)) + float(edge[j]) * smoothstep(0.7, 1.0, tt)
+			return a.lerp(b, tt) + Vector3.DOWN * (sag * 4.0 * tt * (1.0 - tt) + dp) + wd * ((uu - 0.5) * w)
+		var fu := u * cols - j0
+		var ft := t * rows - i0
+		return (at.call(i0, j0) as Vector3).lerp(at.call(i0, j0 + 1), fu).lerp((at.call(i0 + 1, j0) as Vector3).lerp(at.call(i0 + 1, j0 + 1), fu), ft)
+	for k in 2 + int(w * 0.25):
+		var j := rng.randi() % cols
+		var i := rng.randi() % (rows - 1)
+		var u0 := (j + rng.randf_range(0.1, 0.3)) / cols
+		var u1 := (j + rng.randf_range(0.6, 0.9)) / cols
+		var t0 := (i + 0.12) / rows
+		var t1 := (i + rng.randf_range(0.6, 0.9)) / rows
+		var up := Vector3.UP * (th + 0.006)
+		patch((on.call(u0, t0) as Vector3) + up, (on.call(u1, t0) as Vector3) + up, (on.call(u1, t1) as Vector3) + up, (on.call(u0, t1) as Vector3) + up, Vector3.UP, 0.012, [CANVAS, FLAG, HIDE][k % 3])
+	for su in [0.0, 1.0]:
+		var ln := []
+		for i in rows + 1:
+			ln.append(on.call(float(su), float(i) / rows))
+		rope(ln, 0.022)
 	# the rags: strips hanging from the low edge
 	var low := b + Vector3.DOWN * sag * 0.0
 	var dir := (b - a)
 	dir.y = 0.0
 	dir = dir.normalized()
-	for k in 5:
-		var u := (k + 0.5) / 5.0 + rng.randf_range(-0.04, 0.04)
+	for k in maxi(5, int(w * 1.1)):
+		var u := (k + 0.5) / maxi(5, int(w * 1.1)) + rng.randf_range(-0.03, 0.03)
 		var p := low + wd * ((u - 0.5) * w) - Vector3(0, float(edge[int(u * cols)]) + 0.02, 0)
 		var h := rng.randf_range(0.12, 0.42)
 		K.panel("rag", p, p + wd * rng.randf_range(0.07, 0.16), p + wd * 0.05 + Vector3.DOWN * h, p + Vector3.DOWN * h * 0.8, 0.01, {"mats": _m([CANR]), "level": 0})
@@ -823,7 +889,20 @@ static func _banner(rng: RandomNumberGenerator, p: Vector3, wd: Vector3, w: floa
 	var b := p + wd * w
 	var c := p + wd * w + Vector3.DOWN * h
 	var d := p + Vector3.DOWN * h
-	K.panel("banner", a, b, c, d, 0.012, {"mats": _m([BANNER]), "level": 0})
+	var bo := K.panel("banner", a, b, c, d, 0.012, {"mats": _m([BANNER]), "level": 0})
+	# (the emblem upright and round whatever the cloth's shape: each corner's place on it - across from the left as `out`
+	# sees it, down from the top, both in cloth widths)
+	var op: PackedVector3Array = bo["p"]
+	var of: PackedInt32Array = bo["f"]
+	var fuv := PackedFloat32Array()
+	var lr := wd if Vector3.UP.cross(out).dot(wd) > 0.0 else -wd
+	var mid := p + wd * w * 0.5 + Vector3.DOWN * h * 0.46
+	var unit := minf(w, h * 0.9)
+	for q: int in of:
+		var r := op[q] - mid
+		fuv.append(0.5 + r.dot(lr) / unit)
+		fuv.append(0.5 - r.y / unit)
+	bo["fuv"] = fuv
 	pipe(p - wd * 0.05 + out * 0.02, p + wd * (w + 0.05) + out * 0.02, 0.022, STEELR)
 	for k in 4:
 		var u := (k + 0.5) / 4.0
@@ -978,7 +1057,30 @@ static func _stakes(rng: RandomNumberGenerator, len: float, v: int) -> Vector3:
 	K.box("toprail", Vector3(len, 0.16, 0.22), Transform3D(Basis(), Vector3(xm, top, 0)), {"mats": _m([STEELR]), "level": 0})
 	K.box("midrail", Vector3(len, 0.1, 0.16), Transform3D(Basis(), Vector3(xm, 1.25, 0)), {"mats": _m([STEELR]), "level": 0})
 	K.box("sill", Vector3(len, 0.1, 0.18), Transform3D(Basis(), Vector3(xm, fh + 0.12, 0)), {"mats": _m([STEELR]), "level": 0})
-	K.box("mesh", Vector3(len - 0.4, top - fh - 0.2, 0.025), Transform3D(Basis(), Vector3(xm + 0.2, (top + fh + 0.12) * 0.5, 0)), {"mats": _m([MESH]), "level": 0})
+	# (chain-link of real wire, seen through: two sets of slanting wires)
+	var my0 := fh + 0.15
+	var my1 := top - 0.06
+	var mh := my1 - my0
+	var nw := int((len - 0.4 + mh) / 0.2)
+	for dirw in [0, 1]:
+		for i in range(1, nw):
+			var t0 := x0 + 0.4 - mh + i * 0.2
+			var pa := Vector2(t0, my0)
+			var pb := Vector2(t0 + mh, my1)
+			if pa.x < x0 + 0.4:
+				pa = Vector2(x0 + 0.4, my0 + (x0 + 0.4 - t0))
+			if pb.x > x1:
+				pb = Vector2(x1, my0 + (x1 - t0))
+			if dirw == 1:
+				pa.x = x0 + 0.4 + x1 - pa.x
+				pb.x = x0 + 0.4 + x1 - pb.x
+			K.tube("wire", Vector3(pa.x, pa.y, 0.006 - 0.012 * dirw), Vector3(pb.x, pb.y, 0.006 - 0.012 * dirw), 0.008, 0.008, 3, {"mats": _m([BLADE]), "level": 0, "caps": "open"})
+	# (a buttress each side of the post, its foot on the footing; a sheet wired over the panel's foot)
+	for sz in [-1.0, 1.0]:
+		bar("buttress", Vector3(x0, 0.5, float(sz) * 0.62), Vector3(x0, 2.2, float(sz) * 0.2), 0.16, 0.12, STEELR)
+		K.box("buttress_foot", Vector3(0.34, 0.6 + FOOT_DEEP, 0.34), Transform3D(Basis(), Vector3(x0, (0.6 - FOOT_DEEP) * 0.5, float(sz) * 0.62)), {"mats": _m([CONC]), "level": 0})
+	if v == 1:
+		obox("fsheet", Vector3(xm + 0.55, my0 + 0.42, 0.05), Vector3.BACK, Vector3(1.0, 0.9, 0.03), SHEET)
 	for i in 3:
 		var x := x0 + 0.5 + i * (len - 0.5) / 3.0
 		K.box("stud", Vector3(0.1, top - fh - 0.1, 0.15), Transform3D(Basis(), Vector3(x, (top + fh) * 0.5, 0)), {"mats": _m([GUN]), "level": 0})
@@ -1105,13 +1207,39 @@ static func _display(c: Vector3, out: Vector3, w: float, h: float, mat := DISPLA
 
 ## An axis-aligned crate with its collision box (no yaw, so the box is the drawn one).
 static func _crate_s(sol: Array, c: Vector3, size: Vector3, amber := true) -> void:
-	_sb(sol, "crate", c + Vector3(0, size.y * 0.5, 0), size, GUN)
-	K.box("lid", Vector3(size.x + 0.04, 0.06, size.z + 0.04), Transform3D(Basis(), c + Vector3(0, size.y, 0)), {"mats": _m([STEELR]), "level": 0})
+	sol.append([Vector2(c.x, c.z), Vector2(size.x * 0.5, size.z * 0.5), c.y, c.y + size.y])
+	_rugged(Transform3D(Basis(), c), size, amber)
+
+
+## A rugged field crate on its floor point (frame xf): a chamfered shell on skids, a deep lid with a gasket line, corner armour,
+## pressed ribs on every side, over-centre latches, and in each long side a recessed handle lit amber (`amber`).
+static func _rugged(xf: Transform3D, size: Vector3, amber := true) -> void:
+	var hx := size.x * 0.5
+	var hz := size.z * 0.5
+	var H := size.y
+	var lid := H * 0.72
+	xbox("shell", xf, Vector3(0, (0.05 + lid) * 0.5, 0), Vector3(size.x - 0.05, lid - 0.05, size.z - 0.05), GUN)
+	xbox("gasket", xf, Vector3(0, lid + 0.012, 0), Vector3(size.x - 0.09, 0.03, size.z - 0.09), DARK)
+	xbox("lid", xf, Vector3(0, (lid + 0.024 + H - 0.02) * 0.5, 0), Vector3(size.x - 0.04, H - lid - 0.044, size.z - 0.04), GUN, 0.03)
+	xbox("lid_plate", xf, Vector3(0, H - 0.012, 0), Vector3(size.x * 0.62, 0.024, size.z * 0.6), STEELR)
 	for sx in [-1.0, 1.0]:
-		var sf: float = sx
-		K.box("guard", Vector3(0.1, size.y, size.z + 0.04), Transform3D(Basis(), c + Vector3(sf * (size.x * 0.5 - 0.05), size.y * 0.5, 0)), {"mats": _m([STEELR]), "level": 0})
-	if amber:
-		K.box("amber", Vector3(size.x * 0.4, 0.11, 0.025), Transform3D(Basis(), c + Vector3(size.x * 0.1, size.y * 0.58, size.z * 0.5 + 0.012)), {"mats": _m([BEAM]), "level": 0})
+		var x: float = sx
+		xbox("skid", xf, Vector3(x * hx * 0.62, 0.03, 0), Vector3(0.12, 0.06, size.z - 0.04), DARK)
+		for sz in [-1.0, 1.0]:
+			var z: float = sz
+			xbox("armour", xf, Vector3(x * (hx - 0.05), lid * 0.5 + 0.02, z * (hz - 0.05)), Vector3(0.1, lid - 0.04, 0.1), STEELR)
+			xbox("armour_lid", xf, Vector3(x * (hx - 0.06), (lid + H) * 0.5 + 0.005, z * (hz - 0.06)), Vector3(0.12, H - lid - 0.03, 0.12), STEELR)
+		for k in 3:   # (the ends' ribs)
+			xbox("rib", xf, Vector3(x * (hx - 0.018), lid * (0.25 + 0.24 * k), 0), Vector3(0.03, 0.05, size.z * 0.66), GUN)
+	for sz in [-1.0, 1.0]:
+		var z: float = sz
+		var f := z * (hz - 0.018)
+		for x in [-0.34, 0.34]:
+			xbox("latch", xf, Vector3(x * size.x, lid, z * (hz - 0.005)), Vector3(0.09, 0.15, 0.035), STEELR)
+			xbox("rib", xf, Vector3(x * size.x, lid * 0.42, f), Vector3(0.05, lid * 0.62, 0.03), GUN)
+		xbox("handle_well", xf, Vector3(0, lid * 0.55, f), Vector3(size.x * 0.44, 0.2, 0.03), STEELR)
+		xbox("handle_dark", xf, Vector3(0, lid * 0.55, z * (hz - 0.003)), Vector3(size.x * 0.38, 0.14, 0.012), DARK)
+		xbox("handle", xf, Vector3(0, lid * 0.55 + 0.02, z * (hz + 0.012)), Vector3(size.x * 0.34, 0.045, 0.03), BEAM if amber else STEELR)
 
 
 ## A deck slab (walkable: a floor for the director) with its collision box; a front lip.
@@ -1181,7 +1309,7 @@ static func _stall_block(rng: RandomNumberGenerator, sol: Array, x0: float, x1: 
 	var W := x1 - x0
 	var xm := (x0 + x1) * 0.5
 	var Hf := H - 1.5
-	_sb(sol, "wall", Vector3(xm, H * 0.5, zb), Vector3(W, H, 0.2), GUN)
+	_wb(sol, "wall", x0, x1, 0.0, H, zb - 0.1, zb + 0.1, GUN)
 	var cnt := maxi(1, int(W / 7.0))
 	for i in cnt:
 		var cx := x0 + W * (i + 0.5) / cnt
@@ -1264,6 +1392,57 @@ static func _light(sol: Array, p: Vector3, energy := 1.8, rng_m := 10.0, col := 
 ## A solid block from corner (x0, y0, z0) to (x1, y1, z1).
 static func _wb(sol: Array, id: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, mat: String) -> void:
 	_sb(sol, id, Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5), Vector3(x1 - x0, y1 - y0, z1 - z0), mat)
+	if id == "wall" and y1 - y0 > 2.0:
+		if x1 - x0 > z1 - z0:
+			_clad(Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3.BACK, y1 - y0)
+			_clad(Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3.FORWARD, y1 - y0)
+		else:
+			_clad(Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3.RIGHT, y1 - y0)
+			_clad(Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3.LEFT, y1 - y0)
+
+
+## A wall face dressed as salvage: a skirting of plate, a girder along its top, stiles every ~1.6 m, and between them sheets
+## of whatever was to hand - corrugated, red-painted, a hull plate bolted over another, a louvred vent. a -> b runs along the
+## face's foot, `out` its normal, h its height. Nothing stands out further than 7 cm (the wall's own box is what's solid).
+static func _clad(a: Vector3, b: Vector3, out: Vector3, h: float) -> void:
+	var L := a.distance_to(b)
+	if L < 0.5:
+		return
+	var al := (b - a) / L
+	var n := maxi(1, int(round(L / 1.6)))
+	var w := L / n
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i((a + b) * 10.0) + Vector3i(out * 3.0))
+	obox("skirt", (a + b) * 0.5 + Vector3(0, 0.2, 0) + out * 0.03, out, Vector3(L, 0.4, 0.07), STEELR)
+	obox("girder", (a + b) * 0.5 + Vector3(0, h - 0.14, 0) + out * 0.03, out, Vector3(L, 0.24, 0.08), STEELR)
+	for i in n + 1:
+		var q := a + al * clampf(i * w, 0.05, L - 0.05)
+		obox("stile", q + Vector3(0, h * 0.5, 0) + out * 0.025, out, Vector3(0.09, h - 0.3, 0.06), STEELR)
+	for i in n:
+		var c := a + al * ((i + 0.5) * w)
+		var y0 := 0.42
+		var y1 := h - 0.28
+		var cut := lerpf(y0, y1, rng.randf_range(0.42, 0.62))
+		var k := rng.randi() % 6
+		var low: String = [SHEET, SHEETR, GUN, SHEET, STEELR, SHEET][k]
+		var high: String = [GUN, SHEET, SHEET, SHEETR, SHEET, SHEET][k]
+		obox("sheet", c + Vector3(0, (y0 + cut) * 0.5, 0) + out * 0.012, out, Vector3(w - 0.1, cut - y0, 0.03), low)
+		obox("sheet", c + Vector3(0, (cut + y1) * 0.5, 0) + out * 0.02, out, Vector3(w - 0.1, y1 - cut + 0.08, 0.03), high)
+		if k == 2:   # (a louvred vent)
+			obox("vent", c + Vector3(0, y1 - 0.45, 0) + out * 0.04, out, Vector3(w * 0.5, 0.5, 0.03), DARK)
+			for j in 5:
+				obox("louvre", c + Vector3(0, y1 - 0.62 + j * 0.09, 0) + out * 0.055, (out + Vector3.UP * 0.7).normalized(), Vector3(w * 0.5, 0.06, 0.015), STEELR)
+		elif k == 4:   # (a plate bolted over a hole)
+			var pc := c + Vector3(rng.randf_range(-0.1, 0.1), lerpf(y0, cut, 0.55), rng.randf_range(-0.1, 0.1)) + out * 0.045
+			pc -= out * (pc - c - out * 0.045).dot(out)
+			obox("patch", pc, out, Vector3(w * 0.62, 0.62, 0.025), SHEETR)
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					bolt(pc + al * float(sx) * w * 0.26 + Vector3.UP * float(sy) * 0.25 + out * 0.012, out, 0.025)
+		elif k == 5:   # (a conduit up it, clipped, to a junction box)
+			pipe(c + Vector3(0, y0, 0) + al * w * 0.3 + out * 0.05, c + Vector3(0, y1, 0) + al * w * 0.3 + out * 0.05, 0.022, CHAR)
+			obox("jbox", c + Vector3(0, 1.5, 0) + al * w * 0.3 + out * 0.055, out, Vector3(0.2, 0.28, 0.05), GUN)
+			obox("jlamp", c + Vector3(0, 1.57, 0) + al * w * 0.3 + out * 0.083, out, Vector3(0.05, 0.03, 0.01), BEAM)
 
 
 ## A wall along x (from x0 to x1) centred on z, `th` thick, y 0..h; gaps = [[g0, g1, sill, head], ...] sorted: a doorway when sill = 0
@@ -1453,6 +1632,12 @@ static func _tower(rng: RandomNumberGenerator, sol: Array, z0: float, w: float, 
 	# the enclosed core above the hall: a shaft with one small screen
 	var cz := zk + 2.2
 	_sb(sol, "core", Vector3(-2.5, (5.1 + top - 0.3) * 0.5, cz), Vector3(5.0, top - 0.3 - 5.1, 3.0), GUN)
+	for k in range(1, lv.size() - 1):   # (clad storey by storey)
+		var ya: float = lv[k] + 0.06
+		var hs: float = float(lv[k + 1]) - ya - 0.1
+		_clad(Vector3(-5.0, ya, cz + 1.5), Vector3(0.0, ya, cz + 1.5), Vector3.BACK, hs)
+		_clad(Vector3(0.0, ya, cz + 1.5), Vector3(0.0, ya, cz - 1.5), Vector3.RIGHT, hs)
+		_clad(Vector3(-5.0, ya, cz - 1.5), Vector3(-5.0, ya, cz + 1.5), Vector3.LEFT, hs)
 	_display(Vector3(-1.0, 8.0, cz + 1.5 + 0.14), Vector3.BACK, 1.1, 0.7, DISPLAY)
 	for yy in [7.0, 12.0, 17.0]:
 		strip(Vector3(-4.7, yy, cz + 1.52), Vector3(-0.3, yy, cz + 1.52), BEAM, 0.08)
@@ -1466,8 +1651,14 @@ static func _tower(rng: RandomNumberGenerator, sol: Array, z0: float, w: float, 
 	pipe(Vector3(hw + 5.4, cy - 0.3, z0 + 2.6), Vector3(hw + 0.1, cy - 4.0, z0 + 2.6), 0.07)
 	_sb(sol, "cabin", Vector3(hw + 3.0, cy + 1.6, z0), Vector3(4.6, 3.1, 3.8), GUN)
 	K.box("cabin_roof", Vector3(4.8, 0.14, 4.0), Transform3D(Basis(), Vector3(hw + 3.0, cy + 3.22, z0)), {"mats": _m([STEELR]), "level": 0})
-	for i in 8:
-		K.box("rib", Vector3(0.06, 2.9, 0.05), Transform3D(Basis(), Vector3(hw + 0.85 + i * 0.55, cy + 1.6, z0 + 1.93)), {"mats": _m([STEELR]), "level": 0})
+	_clad(Vector3(hw + 0.7, cy + 0.06, z0 + 1.9), Vector3(hw + 5.3, cy + 0.06, z0 + 1.9), Vector3.BACK, 3.05)
+	_clad(Vector3(hw + 5.3, cy + 0.06, z0 - 1.9), Vector3(hw + 0.7, cy + 0.06, z0 - 1.9), Vector3.FORWARD, 3.05)
+	_clad(Vector3(hw + 5.3, cy + 0.06, z0 + 1.9), Vector3(hw + 5.3, cy + 0.06, z0 - 1.9), Vector3.RIGHT, 3.05)
+	for wx in [1.9, 3.9]:   # (its lit windows, barred)
+		obox("win_frame", Vector3(hw + float(wx), cy + 1.9, z0 + 1.96), Vector3.BACK, Vector3(1.2, 0.8, 0.06), GUN)
+		obox("win", Vector3(hw + float(wx), cy + 1.9, z0 + 1.985), Vector3.BACK, Vector3(1.0, 0.6, 0.03), LANTERN)
+		for bx in [-0.25, 0.0, 0.25]:
+			pipe(Vector3(hw + float(wx) + float(bx), cy + 1.55, z0 + 2.03), Vector3(hw + float(wx) + float(bx), cy + 2.25, z0 + 2.03), 0.014)
 	_railing(Vector3(hw + 0.4, cy + 0.06, z0 + 2.65), Vector3(hw + 5.6, cy + 0.06, z0 + 2.65))
 	_railing(Vector3(hw + 0.4, cy + 0.06, z0 - 2.65), Vector3(hw + 5.6, cy + 0.06, z0 - 2.65))
 	_railing(Vector3(hw + 5.6, cy + 0.06, z0 - 2.65), Vector3(hw + 5.6, cy + 0.06, z0 + 2.65))

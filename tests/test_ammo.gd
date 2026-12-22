@@ -116,3 +116,22 @@ func test_ammo_panel_shows_the_worn_gun() -> void:
 	hud.queue_free()
 	CosmosGame.data.free()
 	CosmosGame.data = old
+
+
+## A gun a body leaves comes with its ammunition - several magazines of its own kind; armour and blades none.
+func test_a_dropped_gun_comes_with_its_ammo() -> void:
+	var A: GDScript = load("res://scripts/sim/ammo.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for kind: String in A.OF:
+		var out := {"gear:%s:common" % kind: 1}
+		if Gear.kind_of(out.keys()[0]) != kind:
+			out = {Gear.PREFIX + kind: 1}
+		var id: String = out.keys()[0]
+		check(Gear.kind_of(id) == kind, "%s: a gun's id (%s)" % [kind, id])
+		A.with_guns(out, rng)
+		var sp: Array = A.OF[kind]
+		check(int(out.get(sp[0], 0)) >= int(sp[1]) * int(A.DROP_MAGS[0]), "%s: %d %s with it" % [kind, int(out.get(sp[0], 0)), sp[0]])
+	var none := {"wine": 2}
+	A.with_guns(none, rng)
+	check(none.size() == 1, "nothing for a body with no gun")

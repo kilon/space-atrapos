@@ -29,6 +29,7 @@ const KINDS := {
 		"pads": [[-0.6, -0.33], [0.6, -0.33], [-0.7, -0.1], [0.7, -0.1], [-0.7, 0.12], [0.7, 0.12], [-0.7, 0.34], [0.7, 0.34]], "pad_r": 0.56,
 		"pods": [[0.8, 1.55, 0.37, 0.52, 0.56], [0.4, 1.2, 0.41, 0.52, 0.44]], "title": "hover ferry"},
 }
+const DRESS := "res://scripts/world/looks/hover_dress.gd"
 const RAIL_IN := 0.2           # m: the rail's posts in from the hull's side
 const GAP := 0.7               # m: half the rail's gap at the gangway
 const MAST := 3.0              # m: the lamp mast over the bridge's roof (the skiff's: over its deck)
@@ -103,9 +104,9 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary) -> Dictionary:
 		return EmpireKit.MAIN
 	m.loft(secs, zone)
 	for sx: float in [-1.0, 1.0]:
-		m.boxat(Vector3(0.04, 0.09 * L / 9.0 + 0.04, L * 0.8), Vector3(sx * (half(K, 0.0) + 0.01), dy - float(K["hull_h"]) * 0.4, L * 0.03), EmpireKit.ACCENT)
 		var ez := -L * 0.5 + L * 0.16
 		m.disc(Vector3(sx * (half(K, ez) + 0.03), dy - float(K["hull_h"]) * 0.35, ez), Vector3(sx, 0, -0.25).normalized(), Vector3.UP, 0.18 * L / 9.0 + 0.1, EmpireKit.ROUNDEL, 24)
+	load(DRESS).hull(m, func(z: float) -> float: return half(K, z), L, dy, float(K["hull_h"]), 1.0 if L < 12.0 else 1.9, true, 4 if L < 12.0 else 8)
 	var z0 := -L * 0.5 + L * 0.08
 	var z1 := L * 0.5 - 0.4
 	var tab: Array = []
@@ -249,6 +250,7 @@ static func _freighter(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng
 	var c1 := Vector3(tw, dy + 2.6, z1 - 0.8)
 	m.boxat(c1 - c0, (c0 + c1) * 0.5, EmpireKit.MAIN)
 	m.boxat(Vector3(tw * 2.0 + 0.2, 0.16, c1.z - c0.z + 0.2), Vector3(0, c1.y + 0.08, (c0.z + c1.z) * 0.5), EmpireKit.STEEL)
+	load(DRESS).house(m, c0, c1, 3)
 	_windows(m, Vector3(-tw * 0.85, dy + 1.0, c0.z), Vector3(tw * 0.85, dy + 1.0, c0.z), 0.9, Vector3(0, 0, -1))
 	for sx: float in [-1.0, 1.0]:
 		_windows(m, Vector3(sx * tw, dy + 1.0, c0.z + 0.6), Vector3(sx * tw, dy + 1.0, c1.z - 0.6), 0.9, Vector3(sx, 0, 0))
@@ -257,6 +259,7 @@ static func _freighter(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, rng
 	var b0 := Vector3(-tw * 0.8, c1.y + 0.16, c0.z + 0.3)
 	var b1 := Vector3(tw * 0.8, c1.y + 2.0, c0.z + 2.6)
 	m.boxat(b1 - b0, (b0 + b1) * 0.5, EmpireKit.MAIN)
+	load(DRESS).house(m, b0, b1, 0)
 	_windows(m, Vector3(-tw * 0.75, b0.y + 0.7, b0.z), Vector3(tw * 0.75, b0.y + 0.7, b0.z), 0.9, Vector3(0, 0, -1))
 	m.boxat(Vector3(float(K["beam"]) - 0.2, 0.14, 1.2), Vector3(0, b0.y + 0.5, b0.z + 0.6), EmpireKit.STEEL)
 	m.boxat(Vector3(tw * 1.7, 0.16, b1.z - b0.z + 0.3), Vector3(0, b1.y + 0.08, (b0.z + b1.z) * 0.5), EmpireKit.ACCENT)
@@ -300,12 +303,14 @@ static func _ferry(m: EmpireKit.Mesher, K: Dictionary, deck: Dictionary, _rng: R
 	m.boxat(c1 - c0, (c0 + c1) * 0.5, EmpireKit.MAIN)
 	for sx: float in [-1.0, 1.0]:
 		_windows(m, Vector3(sx * sw, dy + 0.9, c0.z + 0.5), Vector3(sx * sw, dy + 0.9, c1.z - 0.5), 1.1, Vector3(sx, 0, 0))
+	load(DRESS).house(m, c0, c1, 8)
 	_windows(m, Vector3(-sw * 0.8, dy + 0.9, c1.z), Vector3(sw * 0.8, dy + 0.9, c1.z), 1.1, Vector3(0, 0, 1))
 	m.panel(Vector3(0, dy + 1.0, c0.z - 0.02), Vector3(0.6, 0, 0), Vector3(0, 1.0, 0), EmpireKit.IRON, Vector3(0, 0, -1))
 	# (the bridge: a glazed front on the saloon's fore end, raised)
 	var b0 := Vector3(-sw * 0.7, c1.y, c0.z)
 	var b1 := Vector3(sw * 0.7, c1.y + 1.7, c0.z + 2.6)
 	m.boxat(b1 - b0, (b0 + b1) * 0.5, EmpireKit.MAIN)
+	load(DRESS).house(m, b0, b1, 0)
 	_windows(m, Vector3(-sw * 0.6, b0.y + 0.6, b0.z), Vector3(sw * 0.6, b0.y + 0.6, b0.z), 0.85, Vector3(0, 0, -1))
 	m.boxat(Vector3(sw * 1.5, 0.14, b1.z - b0.z + 0.2), Vector3(0, b1.y + 0.07, (b0.z + b1.z) * 0.5), EmpireKit.ACCENT)
 	# (the upper deck: the saloon's roof aft of the bridge - its floor, a rail round, benches facing the bow)
@@ -371,23 +376,13 @@ static func _pads_and_pods(m: EmpireKit.Mesher, K: Dictionary) -> void:
 	var r := float(K["pad_r"])
 	for p: Array in K["pads"]:
 		var c := Vector3(float(p[0]) * hb, hv, float(p[1]) * L)
-		m.cyl(c + Vector3(0, 0.02, 0), c + Vector3(0, 0.18, 0), r + 0.1, r + 0.14, EmpireKit.IRON, 18)
-		m.cyl(c + Vector3(0, -0.03, 0), c + Vector3(0, 0.03, 0), r + 0.07, r + 0.07, EmpireKit.STEEL, 18, false)
-		m.tone = EmpireKit.LAMP_BLUE
-		m.disc(c + Vector3(0, -0.032, 0), Vector3.DOWN, Vector3.FORWARD, r, EmpireKit.LAMP, 18)
-		m.tone = 0.0
+		load(DRESS).pad(m, c, r, 18)
 	for pd: Array in K["pods"]:
 		var pr := float(pd[4])
 		for sx: float in [-1.0, 1.0]:
 			var a := Vector3(sx * float(pd[0]) * hb, float(pd[1]), float(pd[2]) * L)
 			var b := Vector3(a.x, a.y, float(pd[3]) * L)
-			m.cyl(a - Vector3(0, 0, pr), a, pr * 0.45, pr, EmpireKit.MAIN, 16)
-			m.cyl(a, b, pr, pr * 0.9, EmpireKit.MAIN, 16, false)
-			m.cyl(b - Vector3(0, 0, pr * 1.8), b - Vector3(0, 0, pr * 1.3), pr + 0.03, pr + 0.03, EmpireKit.ACCENT, 16, false)
-			m.cyl(b, b + Vector3(0, 0, 0.08), pr * 0.9, pr * 0.75, EmpireKit.IRON, 16, false)
-			m.tone = EmpireKit.LAMP_BLUE
-			m.disc(b + Vector3(0, 0, 0.04), Vector3.BACK, Vector3.UP, pr * 0.62, EmpireKit.LAMP, 18)
-			m.tone = 0.0
+			load(DRESS).pod(m, a, b, pr, sx, 18)
 			var inner := sx * (absf(a.x) - pr * 0.7)
 			m.boxat(Vector3(pr * 0.45, pr * 0.4, (b.z - a.z) * 0.8), Vector3(inner, a.y + pr * 0.3, (a.z + b.z) * 0.5), EmpireKit.STEEL)
 

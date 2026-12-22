@@ -26,6 +26,7 @@ global uniform float game_time;   // (the world's clock: stops while the game is
 #endif
 #include "res://shaders/world/lod_morph.gdshaderinc"
 #include "res://shaders/world/relief.gdshaderinc"
+#include "res://shaders/world/surface.gdshaderinc"
 
 global uniform float amb_flame_t;      // (the ambient motion clips - ambient_clips.gd: the flames' clock shift, flicker and sway multipliers; 0 / 1 / 1 = as ever)
 global uniform float amb_flame_flick;
@@ -456,101 +457,6 @@ vec3 relief(vec3 nv, vec3 pv, float h, float k) {
 	return normalize(abs(det) * nv - k * g);
 }
 
-// --- Masonry in relief: a normal map made here from each pattern's height (m), by finite differences ----------
-// (the height's slope across the face, at a step about a pixel wide - so it's as fine as the screen shows, no finer).
-
-// Courses of blocks (`size`: a block's length and a course's height, m) - each course shifted its own way, each
-// vertical joint pushed along by up to `jit` of a block: x how far to the nearest joint (m), y the block's own
-// number, zw where in the block (0..1).
-vec4 courses(vec2 uv, vec2 size, float jit, float salt) {
-	float row = floor(uv.y / size.y);
-	float x = uv.x / size.x + rl_hash3(vec3(row, salt, 1.0) + 0.5) + (rl_hash3(vec3(row, salt, 2.0) + 0.5) - 0.5) * 0.3;
-	float c = floor(x);
-	float b0 = c + (rl_hash3(vec3(c, row, salt) + 0.5) - 0.5) * jit;
-	float b1 = c + 1.0 + (rl_hash3(vec3(c + 1.0, row, salt) + 0.5) - 0.5) * jit;
-	float lo, hi;
-	if (x < b0) {
-		hi = b0;
-		lo = c - 1.0 + (rl_hash3(vec3(c - 1.0, row, salt) + 0.5) - 0.5) * jit;
-	} else if (x >= b1) {
-		lo = b1;
-		hi = c + 2.0 + (rl_hash3(vec3(c + 2.0, row, salt) + 0.5) - 0.5) * jit;
-	} else {
-		lo = b0;
-		hi = b1;
-	}
-	float fy = uv.y / size.y - row;
-	float gx = min(x - lo, hi - x) * size.x;
-	float gy = min(fy, 1.0 - fy) * size.y;
-	return vec4(min(gx, gy), rl_hash3(vec3(floor(lo * 64.0), row, salt + 9.0) + 0.5), (x - lo) / (hi - lo), fy);
-}
-
-// Cut stone's height (m, the wall's plane 0): each block proud of its joints, its arrises rounded and chipped
-// (noise eating into its edges, more at its corners), tipped a little its own way, its face dressed unevenly and
-// pitted; the joints' mortar sunk and gritty. `size`, `jit`: courses(); `fine` (0..1) how much of the
-// millimetres to keep. info: x the joint (0..1), y the block's number, z where it's chipped (0..1).
-float masonry(vec2 uv, vec2 size, float jit, float salt, float fine, out vec3 info) {
-	vec4 b = courses(uv, size, jit, salt);
-	vec3 n1 = rl_noise2(uv * 2.3 + salt);
-	vec3 n2 = rl_noise2(uv * 9.0 + salt * 1.7);
-	float corner = smoothstep(0.75, 0.98, max(abs(b.z - 0.5), abs(b.w - 0.5)) * 2.0);   // (its corners: chipped more)
-	float chip = smoothstep(0.5, 0.85, n1.x * 0.6 + n2.x * 0.4 + corner * 0.25) * 0.03;
-	float g = b.x - chip * 0.4;
-	float joint = 1.0 - smoothstep(0.003, 0.009, b.x);
-	float arris = smoothstep(0.0, 0.016 + chip, g - 0.003);   // (its edge rounded - broken back wider where chipped)
-	vec2 t = vec2(rl_hash3(vec3(b.y * 97.0, 1.0, salt)), rl_hash3(vec3(b.y * 97.0, 2.0, salt))) - 0.5;
-	float tilt = dot(t, (b.zw - 0.5) * size) * 0.014;
-	float dressed = (n1.x - 0.5) * 0.009 + (n2.x - 0.5) * 0.004 * fine + (rl_noise2(uv * 23.0 + salt).x - 0.5) * 0.002 * fine;
-	float grit = rl_noise2(uv * 41.0).x * 0.002 * fine;
-	info = vec3(joint, b.y, (1.0 - arris) * step(0.004, chip) * (1.0 - joint));
-	return mix(-0.01 + grit, 0.012 + tilt + dressed + grit * 0.5, arris);
-}
-
-// Mud brick and its mortar (the walls under their plaster - where it's fallen away): smaller, rougher, each its own
-// clay. Like masonry().
-float bricks(vec2 uv, float fine, out vec3 info) {
-	vec4 b = courses(uv, vec2(0.36, 0.11), 0.25, 41.0);
-	float n = rl_noise2(uv * 14.0).x;
-	float g = b.x - n * 0.012;
-	float joint = 1.0 - smoothstep(0.004, 0.012, g);
-	info = vec3(joint, b.y, n);
-	return mix(-0.008, 0.004 * b.y + (n - 0.5) * 0.004 * fine, smoothstep(0.0, 0.015, g));
-}
-
-// Many-sided blocks (Mycenae's): like masonry() - each block bulging, rough-hewn, its joints deep.
-float cyclops_h(vec2 uv, float fine, out vec3 info) {
-	vec2 pg = polygons(uv / 1.15);
-	float d = pg.x * 1.15;
-	vec3 n1 = rl_noise2(uv * 1.9 + pg.y * 31.0);
-	float chip = smoothstep(0.5, 0.85, n1.x) * 0.05;
-	float g = d - chip;
-	float joint = 1.0 - smoothstep(0.01, 0.05, g);
-	float bulge = sqrt(smoothstep(0.0, 0.45, g)) * 0.05;
-	float hewn = (n1.x - 0.5) * 0.02 + (rl_noise2(uv * 8.0).x - 0.5) * 0.006 * fine;
-	info = vec3(joint, pg.y, (1.0 - smoothstep(0.05, 0.12, d)) * step(0.01, chip) * (1.0 - joint));
-	return mix(-0.025, bulge + hewn, smoothstep(0.0, 0.03, g));
-}
-
-// Plaster (a wall's lime): trowelled unevenly, faint hairline cracks; where it's fallen away (spalls - more near the
-// ground) the bricks behind. x height (m), y spalled (0..1); info: bricks()'s.
-vec2 plaster(vec2 uv, float up, float fine, out vec3 info) {
-	vec3 a = rl_noise2(uv * vec2(0.9, 1.3) + 3.0);
-	vec3 b = rl_noise2(uv * 2.6 + 7.0);
-	float spall = smoothstep(0.715, 0.74, a.x * 0.75 + b.x * 0.25 + (1.0 - smoothstep(0.0, 1.8, up)) * 0.08);
-	float trowel = (b.x - 0.5) * 0.004 + (rl_noise2(uv * 11.0).x - 0.5) * 0.0012 * fine + (rl_noise2(uv * 37.0).x - 0.5) * 0.0005 * fine;
-	float hair = 0.0;
-	if (a.x > 0.6 && fine > 0.02) {   // (hairline cracks, here and there - close)
-		vec2 hw = uv * 3.1 + (vec2(rl_noise2(uv * 9.0 + 2.0).x, rl_noise2(uv * 9.0 + 5.0).x) - 0.5) * 0.35;   // (a crack's course: wandering)
-		hair = (1.0 - smoothstep(0.0, 0.02, abs(rl_noise2(hw + 19.0).x - 0.5))) * smoothstep(0.6, 0.75, a.x) * 0.0015 * fine;
-	}
-	info = vec3(0.0);
-	if (spall <= 0.0) {
-		return vec2(trowel - hair, 0.0);   // (whole: no bricks to work out)
-	}
-	float bh = bricks(uv, fine, info);
-	return vec2(mix(trowel - hair, -0.014 + bh, spall), spall);
-}
-
 void fragment() {
 	int raw = int(COLOR.r * 255.0 + 0.5);
 	int i = clamp(raw, 0, 13);
@@ -690,42 +596,48 @@ void fragment() {
 		rough = 0.82 + (n - 0.5) * 0.15;
 	}
 	vec2 hs = vec2(0.0);   // (masonry: its height's slope across and up the face - the normal bent by it, below)
-	float es = clamp(px * 0.8, 0.002, 0.04);   // (the slope's step: about a pixel)
-	vec3 inf;
-	vec3 tmp;
+	vec2 dux = dFdx(uv), duy = dFdy(uv);
+	float wide = texture(noise_tex, vec3(uv * 0.09, 0.37)).r;   // (broad patches: no tile seen repeating)
 	if (cyclopean > 0.5 && (i == 0 || i == 1) && raw < 15) {
-		// Cyclopean: great many-sided blocks fitted together, each its own tone, bulging and rough-hewn, chipped,
-		// deep joints.
-		float h0 = cyclops_h(uv, fine, inf);
-		hs = (vec2(cyclops_h(uv + vec2(es, 0.0), fine, tmp), cyclops_h(uv + vec2(0.0, es), fine, tmp)) - h0) / es;
-		float own = inf.y;
-		c *= (0.8 + 0.32 * own) * mix(vec3(1.0), vec3(1.05, 1.0, 0.92), fract(own * 7.0)) * (1.0 - 0.65 * inf.x);
-		c = mix(c, c * 1.18 + 0.015, inf.z * 0.6);   // (fresh stone where it's chipped)
-		rough = mix(rough, 1.0, inf.x);
+		// Cyclopean: great many-sided blocks fitted together, rough-hewn, chipped, small stones in the joints.
+		vec4 t = sf_flat(uv, dux, duy, 2, 1.0);
+		hs = t.xy;
+		float joint = 1.0 - smoothstep(0.12, 0.3, t.z);
+		c *= t.w * 2.0 * (0.86 + 0.3 * wide) * mix(vec3(1.04, 1.0, 0.94), vec3(0.96, 0.99, 1.03), smoothstep(0.35, 0.65, texture(noise_tex, vec3(uv * 0.31, 0.7)).r));
+		rough = mix(rough, 1.0, joint);
 	} else if (((i == 1 && ashlar > 0.5) || (i == 0 && ashlar > 1.5)) && raw < 15) {
-		// Ashlar: courses 0.42 m high, blocks about 0.95 m (each its own length), each course shifted its own way -
-		// their faces proud of the joints, tipped, chipped at the arrises, dressed unevenly; each block its own tone
-		// and a little its own hue; the mortar sunk, paler, grimed.
-		float h0 = masonry(uv, vec2(0.95, 0.42), 0.4, 3.0, fine, inf);
-		hs = (vec2(masonry(uv + vec2(es, 0.0), vec2(0.95, 0.42), 0.4, 3.0, fine, tmp), masonry(uv + vec2(0.0, es), vec2(0.95, 0.42), 0.4, 3.0, fine, tmp)) - h0) / es;
-		float own = inf.y;
-		vec3 hue = mix(vec3(1.04, 1.0, 0.93), vec3(0.95, 0.98, 1.04), fract(own * 5.3));
-		c *= (0.84 + 0.3 * own) * hue * (0.86 + 0.18 * rl_noise2(uv * 4.0 + own * 9.0).x + 0.1 * rl_noise2(uv * 17.0).x);
-		c *= 1.0 - 0.12 * smoothstep(0.55, 0.8, rl_noise2(uv * vec2(6.0, 0.7) + 2.0).x);   // (weathering: streaks down it)
-		vec3 mortar = mix(slot_color[i].rgb * 0.5, vec3(0.3, 0.28, 0.25), 0.35);
-		c = mix(c, c * 1.15 + 0.012, inf.z * 0.5);
-		c = mix(c, mortar * (0.8 + 0.3 * n), inf.x * (0.4 + 0.6 * fine));
-		rough = mix(rough + (own - 0.5) * 0.12, 1.0, inf.x);
-	} else if (i == 0 && !top && raw < 22 && raw != 20 && (raw == 0 || raw == 21) && ashlar < 1.5 && cyclopean < 0.5) {
-		// Plaster: trowelled unevenly, hairline cracks; where it's fallen away, the mud bricks behind it.
-		float y0 = max(v_obj.y, 0.0);
-		vec2 h0 = plaster(uv, y0, fine, inf);
-		hs = (vec2(plaster(uv + vec2(es, 0.0), y0, fine, tmp).x, plaster(uv + vec2(0.0, es), y0, fine, tmp).x) - h0.x) / es;
-		vec3 clay = mix(srgb(0.48, 0.36, 0.26), srgb(0.62, 0.52, 0.4), inf.y) * (0.8 + 0.3 * inf.z);
-		clay = mix(clay, slot_color[i].rgb * 0.55, inf.x * 0.8);
-		c = mix(c, clay, h0.y);
-		c *= 1.0 - 0.35 * smoothstep(0.3, 0.7, h0.y) * (1.0 - smoothstep(0.7, 1.0, h0.y));   // (the broken edge's shadow line)
-		rough = mix(rough, 0.95, h0.y);
+		// Ashlar: courses 0.42 m high, each block its own length, tone and tilt, its arrises worn and chipped; the
+		// mortar sunk; rain's streaks down it.
+		vec4 t = sf_flat(uv, dux, duy, 0, 1.0);
+		hs = t.xy;
+		float joint = 1.0 - smoothstep(0.2, 0.42, t.z);
+		vec3 hue = mix(vec3(1.05, 1.0, 0.92), vec3(0.95, 0.985, 1.04), smoothstep(0.3, 0.7, texture(noise_tex, vec3(floor(uv.y / 0.42) * 0.19, uv.x * 0.23, 0.5)).r));
+		vec3 mortar = mix(slot_color[i].rgb * 0.62, vec3(0.3, 0.28, 0.25), 0.35);
+		mortar = min(mortar, slot_color[i].rgb * 0.7);   // (never brighter than a dark stone it lies between)
+		c = mix(c * hue, mortar, joint * 0.8) * t.w * 2.0 * (0.86 + 0.3 * wide);
+		rough = mix(rough, 1.0, joint);
+	} else if (i == 0 && !top && raw < 22 && raw != 20 && (raw == 0 || raw == 21) && ashlar < 1.5 && ashlar > 0.5 && cyclopean < 0.5) {
+		// Plaster: floated unevenly, hairline cracks; where it's fallen away (more near the ground) the brick behind it.
+		vec3 a = rl_noise2(uv * vec2(0.9, 1.3) + 3.0);
+		vec3 b = rl_noise2(uv * 2.6 + 7.0);
+		vec3 e = rl_noise2(uv * 11.0 + 2.0);
+		float f = a.x * 0.72 + b.x * 0.2 + e.x * 0.08 + (1.0 - smoothstep(0.0, 1.8, max(v_obj.y, 0.0))) * 0.08;
+		float ft = clamp((f - 0.70) / 0.018, 0.0, 1.0);
+		float spall = ft * ft * (3.0 - 2.0 * ft);
+		vec4 t = sf_flat(uv, dux, duy, 4, 1.0);
+		hs = t.xy;
+		c *= t.w * 2.0 * (0.9 + 0.2 * wide);
+		if (ft > 0.0) {
+			vec4 q = sf_flat(uv, dux, duy, 1, 1.0);
+			float joint = 1.0 - smoothstep(0.2, 0.42, q.z);
+			vec3 clay = mix(srgb(0.5, 0.35, 0.25), srgb(0.64, 0.5, 0.37), texture(noise_tex, vec3(uv * 0.9, 0.2)).r);
+			clay = mix(clay, slot_color[i].rgb * 0.55, joint * 0.7) * q.w * 2.0;
+			c = mix(c, clay, spall);
+			vec2 lip = (a.yz * vec2(0.9, 1.3) * 0.72 + b.yz * 2.6 * 0.2 + e.yz * 11.0 * 0.08) * 6.0 * ft * (1.0 - ft) / 0.018;
+			hs = mix(hs, q.xy, spall) - 0.014 * lip * fine;   // (the plaster's broken edge, its thickness standing over the brick)
+			c *= 1.0 - 0.3 * 4.0 * spall * (1.0 - spall) * fine;
+			rough = mix(rough, 0.95, spall);
+		}
 	} else if (raw == 5) {
 		// The fresco band: running spirals, 0.5 m, between red borders.
 		float base = COLOR.b * 8.0;
@@ -738,24 +650,22 @@ void fragment() {
 		float border = 1.0 - smoothstep(0.06, 0.09, min(v, 1.0 - v));
 		c = mix(c, slot_color[3].rgb, border);
 	} else if (raw == 9) {
-		// Wood: its grain, streaks along the (mostly level) beams.
-		float gr = texture(noise_tex, vec3(uv.x * 0.17, uv.y * 5.5, (v_obj.x + v_obj.z) * 0.25)).r;
-		c *= 0.82 + 0.3 * gr;
+		// Wood: its grain, fibres, knots and splits - along the piece (the longer way of what's seen: its beams lie level,
+		// its posts and leaves stand).
+		vec4 t = sf_flat(uv + vec2(0.37, 0.61) * dot(v_obj, abs(round(v_n))), dux, duy, 5, 1.0);
+		hs = t.xy;
+		c *= t.w * 2.0 * (0.85 + 0.3 * wide);
+		rough = clamp(rough + (0.5 - t.w) * 0.3, 0.3, 1.0);
 	} else if (pi == 0 && v_n.y > 0.7 && (raw == 2 || (raw == 11 && rich > 0.5))) {
 		// Paving (the pale slot, seen from above): flagstones in rows, long ones, each its own tone, tipped and worn
 		// at the edges, chipped; their joints (a rich town's: red plaster) sunk; the roofs (a rich town's): square
 		// slabs.
-		float sz = raw == 2 ? 1.2 : 0.95;
-		vec2 size = vec2(sz * (raw == 2 ? 1.7 : 1.0), sz);
-		float h0 = masonry(uv, size, raw == 2 ? 0.5 : 0.15, 5.0, fine, inf);
-		hs = (vec2(masonry(uv + vec2(es, 0.0), size, raw == 2 ? 0.5 : 0.15, 5.0, fine, tmp), masonry(uv + vec2(0.0, es), size, raw == 2 ? 0.5 : 0.15, 5.0, fine, tmp)) - h0) / es;
-		hs *= 0.7;
-		float own = inf.y;
-		c *= (0.84 + 0.28 * own) * mix(vec3(1.03, 1.0, 0.95), vec3(0.96, 0.99, 1.03), fract(own * 3.1));
-		c = mix(c, c * 1.12 + 0.01, inf.z * 0.5);
-		vec3 jc = rich > 0.5 && raw == 2 ? slot_color[6].rgb * 0.9 : c * 0.5;
-		c = mix(c, jc, inf.x * 0.8 * (0.4 + 0.6 * fine));
-		rough = mix(rough - 0.12 * own, 1.0, inf.x);
+		vec4 t = sf_flat(uv, dux, duy, 3, raw == 2 ? 1.0 : 0.8);
+		hs = t.xy * 0.8;
+		float joint = 1.0 - smoothstep(0.2, 0.42, t.z);
+		vec3 jc = rich > 0.5 && raw == 2 ? slot_color[6].rgb * 0.9 : c * 0.55;
+		c = mix(c * mix(vec3(1.03, 1.0, 0.95), vec3(0.96, 0.99, 1.03), wide), jc, joint * 0.8) * t.w * 2.0 * (0.86 + 0.3 * wide);
+		rough = mix(rough - 0.12 * t.w, 1.0, joint);
 	} else if (rich > 0.5 && pi == 0 && raw == 10 && !top) {
 		// A jar's painted bands (over its foot): dark slip low and high, a pale band with lines round its belly.
 		float y = mod(v_obj.y - COLOR.b * 8.0 + 8.0, 8.0);
@@ -805,7 +715,7 @@ void fragment() {
 		// The masonry's normal map: its slope along the face's two directions (object space), to the view.
 		vec3 tu = top ? vec3(1.0, 0.0, 0.0) : (abs(v_n.x) > abs(v_n.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
 		vec3 tv = top ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-		vec3 go = (tu * hs.x + tv * hs.y) * (0.45 + 0.55 * fine);
+		vec3 go = tu * hs.x + tv * hs.y;
 		NORMAL = rl_bend(NORMAL, mat3(VIEW_MATRIX) * (MODEL_NORMAL_MATRIX * go));
 	}
 	ALBEDO = c;

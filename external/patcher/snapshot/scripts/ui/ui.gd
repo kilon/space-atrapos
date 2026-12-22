@@ -38,22 +38,38 @@ static func note(text: String, size := 12, width := 300.0, color := TEXT_DIM) ->
 	return l
 
 
-## A section heading: heavy letter-spaced capitals over a faint rule, with a
-## lit tick at its left end.
+## A section heading: heavy letter-spaced capitals over a rule, its marks drawn by _section_marks.
 static func section(text: String, color := NeonTheme.HEAD) -> Label:
 	var l := label(text, 16, color)
 	l.add_theme_constant_override("outline_size", 0)
 	l.add_theme_font_override("font", NeonTheme.heavy_font())
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0, 0, 0, 0)
-	sb.border_color = Color(color, 0.3)
-	sb.border_width_bottom = 1
-	sb.content_margin_left = 10
-	sb.content_margin_bottom = 2
+	sb.content_margin_left = 16
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 4
 	l.add_theme_stylebox_override("normal", sb)
-	l.draw.connect(func():
-		l.draw_rect(Rect2(0, 3, 3, l.size.y - 7), color))
+	l.draw.connect(_section_marks.bind(l, color))
 	return l
+
+
+## A heading's marks: a slanted double bar at its left end, a band of its colour fading out behind it, a rule under it -
+## bright under the name, a break, then faint to the end with a bead on it.
+static func _section_marks(l: Label, color: Color) -> void:
+	color = l.get_theme_color("font_color") if l.has_theme_color_override("font_color") else color
+	var s := l.size
+	var y := s.y - 1.5
+	var fade := minf(s.x, 260.0)
+	var on := Color(color, 0.17)
+	var off := Color(color, 0.0)
+	l.draw_polygon(PackedVector2Array([Vector2(6, 1), Vector2(fade, 1), Vector2(fade, y), Vector2(2, y)]), PackedColorArray([on, off, off, on]))
+	l.draw_colored_polygon(PackedVector2Array([Vector2(4, 1), Vector2(8, 1), Vector2(4, y), Vector2(0, y)]), color)
+	l.draw_line(Vector2(12, 2), Vector2(8.5, y - 1), Color(color, 0.45), 1.5, true)
+	var run := minf(s.x * 0.5, 74.0)
+	l.draw_line(Vector2(0, y), Vector2(run, y), Color(color, 0.95), 2.0)
+	if s.x > run + 24.0:
+		l.draw_line(Vector2(run + 6, y), Vector2(s.x, y), Color(color, 0.28), 1.0)
+		l.draw_rect(Rect2(s.x - 5, y - 2, 5, 3), Color(color, 0.7))
 
 
 static func button(text: String, on_pressed: Callable, size := 16) -> Button:

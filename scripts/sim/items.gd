@@ -343,6 +343,7 @@ static func _bake_icons() -> void:
 	_icon_queue = _icon_queue.slice(4)
 	var vps := []
 	for j in jobs:
+		j.append(load("res://scripts/ui/item_render.gd").call("picture", str(j[1])) != null)   # (drawn from its model's picture)
 		var vp := SubViewport.new()
 		vp.size = Vector2i(ICON_UNIT, ICON_UNIT) * ICON_SUPER
 		vp.transparent_bg = true
@@ -365,15 +366,30 @@ static func _bake_icons() -> void:
 		if img != null and not img.is_empty():
 			# (brought down and lit off the main thread; the texture made back on it)
 			var key: String = jobs[i][0]
+			var pictured: bool = jobs[i][3]
 			Icons.tasks.append(WorkerThreadPool.add_task(func():
-				var out := icon_finish(img)
-				_icon_done.call_deferred(key, out)))
+				var out := icon_finish(img, pictured)
+				_icon_done.call_deferred(key, out, pictured)))
 	_icon_baking = false
 	if not _icon_queue.is_empty():
 		_bake_icons()
 
 
-static func _icon_done(key: String, img: Image) -> void:
+## Items' pictures are in (item_render.gd): their textures baked again, the slots told.
+static func icon_redo(ids: Array) -> void:
+	for id in ids:
+		for d in [false, true]:
+			_icon_tex.erase("%s|%s" % [id, d])
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree:
+		tree.call_group("item_slots", "queue_redraw")
+
+
+static func _icon_done(key: String, img: Image, pictured := true) -> void:
+	if not pictured and load("res://scripts/ui/item_render.gd").call("picture", key.get_slice("|", 0)) != null:
+		_icon_tex.erase(key)   # (drawn flat while its model's picture was being taken - it's there now: baked again with it)
+		icon_redo([key.get_slice("|", 0)])
+		return
 	_icon_tex[key] = ImageTexture.create_from_image(img)
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree:
@@ -381,12 +397,12 @@ static func _icon_done(key: String, img: Image) -> void:
 
 
 ## A drawn icon made the slots' picture: brought down to ICON_BAKE pixels, lit, with its smaller copies.
-static func icon_finish(img: Image) -> Image:
+static func icon_finish(img: Image, pictured := false) -> Image:
 	if img.get_format() != Image.FORMAT_RGBA8:
 		img.convert(Image.FORMAT_RGBA8)
 	if img.get_width() != ICON_BAKE:
 		img.resize(ICON_BAKE, ICON_BAKE, Image.INTERPOLATE_BILINEAR)
-	var out := icon_light(img)
+	var out := img if pictured else icon_light(img)   # (a model's picture has its own light)
 	out.generate_mipmaps()
 	return out
 
@@ -489,6 +505,12 @@ static func _tool_icon(ci: CanvasItem, id: String, rect: Rect2, dim: bool) -> vo
 
 ## Draws the icon for `id` inside `rect` on any CanvasItem (call from _draw).
 static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> void:
+	if load("res://scripts/ui/item_render.gd").call("draw", ci, id, rect, dim):   # (its own model's picture; till it's taken, the drawing below)
+		if Gear.is_gear(id):
+			Gear.draw_tag(ci, id, rect)
+		elif Hardpoints.is_weapon(id):
+			Hardpoints.draw_size(ci, id, rect, dim)
+		return
 	if Gear.is_gear(id):
 		Gear.draw_icon(ci, id, rect, dim)
 		return
@@ -796,7 +818,14 @@ static func draw_icon(ci: CanvasItem, id: String, rect: Rect2, dim := false) -> 
 			ci.draw_circle(c, s * 0.52, Color(1.0, 0.82, 0.3, a))
 			ci.draw_arc(c, s * 0.3, 0.6, TAU - 0.6, 16, Color(0.7, 0.5, 0.1, a), 3.0, true)
 		_:
-			ci.draw_rect(Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), Color(1, 0, 1, a))
+			# (no drawing of its own: a plain crate)
+			var box := PackedVector2Array()
+			for k in 7:
+				box.append(c + Vector2.from_angle(PI / 6.0 + k * TAU / 6.0) * s * 0.72)
+			ci.draw_colored_polygon(box.slice(0, 6), Color(0.35, 0.2, 0.08, a))
+			ci.draw_polyline(box, Color(1.0, 0.6, 0.2, a), maxf(1.5, s * 0.07), true)
+			for k in [0, 2, 4]:
+				ci.draw_line(c, box[k], Color(1.0, 0.6, 0.2, a), maxf(1.5, s * 0.07), true)
 
 
 static func _closed(pts: PackedVector2Array) -> PackedVector2Array:

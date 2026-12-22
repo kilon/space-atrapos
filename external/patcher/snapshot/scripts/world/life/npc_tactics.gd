@@ -44,6 +44,7 @@ const FIRE_CLIPS := ["fire"]
 const NADE := "res://scripts/world/life/shock_grenade.gd"
 const AWARE := "res://scripts/world/life/npc_awareness.gd"
 const PD := "res://scripts/world/life/pirate_director.gd"
+const LIFE := "res://scripts/world/life/camp_life.gd"
 const MEDIC := "res://scripts/world/life/npc_medic.gd"
 const NADES := 2             # a pirate's grenades
 const NADE_MIN := 7.0        # m: not at its own feet...
@@ -1128,21 +1129,33 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 			if st.get("hunt_far", false) and n.has_meta("band_target") and alive(n.get_meta("band_target")):
 				goal = (n.get_meta("band_target") as Node3D).global_position
 		elif bm == "camp" or not n.has_meta("band_goal"):
-			var t: float = n.get("_t") - delta
-			if t <= 0.0:
-				t = randf_range(3.0, 7.0)
-				var tt := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, randf() * TAU)
-				n.set("_goal", n.get("camp") + pl.dir_local(tt) * randf_range(3.0, 14.0))
-			n.set("_t", t)
-			goal = pl.to_global(n.get("_goal"))
-			rgoal = goal
-			var g0 := flat(goal - n.global_position, u)
-			if g0.length() > 1.0:
-				move = g0.normalized() * 0.6
-				facing = g0.normalized()
-				clip = "walk"
+			var life: Dictionary = (load(LIFE) as GDScript).step(n, delta) if not busy else {}
+			if not life.is_empty():   # (at home, nothing wrong: a post of the camp's - camp_life.gd)
+				rgoal = life["goal"]
+				if life["there"]:
+					clip = str(life["clip"])
+					facing = n.get("_turn").step(facing, life["face"], u, delta) if n.get("_turn") else (life["face"] as Vector3).normalized()
+				else:
+					var gl := flat(rgoal - n.global_position, u)
+					move = gl.normalized() * 0.6
+					facing = n.get("_turn").step(facing, move.normalized(), u, delta) if n.get("_turn") else move.normalized()
+					clip = "walk"
 			else:
-				clip = "guard"
+				var t: float = n.get("_t") - delta
+				if t <= 0.0:
+					t = randf_range(3.0, 7.0)
+					var tt := u.cross(Vector3.UP if absf(u.y) < 0.9 else Vector3.RIGHT).normalized().rotated(u, randf() * TAU)
+					n.set("_goal", n.get("camp") + pl.dir_local(tt) * randf_range(3.0, 14.0))
+				n.set("_t", t)
+				goal = pl.to_global(n.get("_goal"))
+				rgoal = goal
+				var g0 := flat(goal - n.global_position, u)
+				if g0.length() > 1.0:
+					move = g0.normalized() * 0.6
+					facing = g0.normalized()
+					clip = "walk"
+				else:
+					clip = "guard"
 			goal = Vector3.INF
 		if goal != Vector3.INF:
 			rgoal = goal
@@ -1155,11 +1168,13 @@ static func planet_step(n: Node3D, delta: float) -> bool:
 			else:
 				clip = "guard"
 	elif not (it["face"] as Vector3).is_zero_approx():
+		if n.has_meta("life"):   # (called away: the post given back)
+			(load(LIFE) as GDScript).leave(n)
 		facing = n.get("_turn").step(facing, it["face"], u, delta) if n.get("_turn") else (it["face"] as Vector3).normalized()
 	if move.length() > 0.01:   # (through a camp's gates, never into its palisade)
 		var m0 := move
 		move = (load(PD) as GDScript).route(n, move, rgoal)
-		if mode == "idle" and move != m0:
+		if mode == "idle" and move != m0 and not n.has_meta("life"):
 			facing = move.normalized() if move.length() > 0.01 else facing
 			if move.length() <= 0.01:
 				clip = "guard"

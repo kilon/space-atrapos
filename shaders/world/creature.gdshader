@@ -47,6 +47,9 @@ uniform float spot_size = 1.0;    // (its spots' size, x the usual)
 uniform float scale_size = 1.0;   // (its scales' size, x the usual)
 uniform vec4 horn_c : source_color = vec4(0.78, 0.68, 0.5, 1.0);   // (its horns, at their tips)
 uniform float slither = 0.0;     // (a serpent's body waving)
+uniform vec4 cobra = vec4(0.0);                          // (a hooded snake: drawn back -, striking, its hood spread, its jaw open - 0-1)
+uniform vec4 cobra_c = vec4(0.0);                        // (... its neck's foot and height, how far it throws itself - units)
+uniform vec4 cobra_jaw = vec4(0.0);                      // (... its jaw's hinge, its head's size)
 uniform float dragon = 0.0;      // (a drakaina: wound by `snake`, scaled as its own)
 uniform vec4 snake = vec4(0.0, 0.0, 4.0, 0.0);          // (... the wave: its phase, its heading's swing at the tail (radians), its number (radians a unit), its lean)
 uniform vec4 snake_pose = vec4(0.0);                     // (... rearing 0-1, striking 0-1, its jaw open 0-1)
@@ -58,10 +61,63 @@ uniform sampler3D noise_tex : filter_linear, repeat_enable;
 
 varying vec3 ru;   // (where it rests in the animal, units)
 varying vec3 rn;
+varying float v_maw;
+
+// A hooded snake's front (`cobra_c.y` over 0): its neck from the coils up, `h` along it (1 the head: rigid), walked out
+// from its foot leaning by the pose - drawn back tall when it menaces, thrown out straight along the ground when it
+// strikes, a little longer, its coils pulled after it; its hood spread; its jaw dropped, the fangs left above.
+void cobra_front(inout vec3 vert, inout vec3 nrm, out float maw, float fixed_up) {
+	float fr = smoothstep(-0.92, -1.08, ru.z);
+	float h = clamp((ru.y - cobra_c.x) / cobra_c.y, 0.0, 1.0) * fr;
+	h = max(h, smoothstep(-1.56, -1.66, ru.z));
+	vec3 p = ru;
+	vec3 nn = nrm;
+	// the hood
+	float w = smoothstep(0.12, 0.4, h) * smoothstep(-1.56, -1.44, p.z) * fr;
+	float ax = max(abs(p.x) - 0.1, 0.0);
+	p.x += sign(p.x) * ax * (mix(0.45, 1.3, cobra.z) - 1.0) * w;
+	// the jaw
+	vec3 q = p - cobra_jaw.xyz;
+	float low = smoothstep(0.0, -0.07 * cobra_jaw.w, q.y) * step(q.z, 0.0) * smoothstep(0.0, -0.12 * cobra_jaw.w, q.z) * fixed_up * step(1.0, h + 0.35);
+	maw = low * smoothstep(0.1, 0.4, cobra.w);
+	float ja = cobra.w * 0.75 * low;
+	float cj = cos(ja), sj = sin(ja);
+	p = cobra_jaw.xyz + vec3(q.x, q.y * cj + q.z * sj, -q.y * sj + q.z * cj);
+	nn = vec3(nn.x, nn.y * cj + nn.z * sj, -nn.y * sj + nn.z * cj);
+	// the neck, from its foot
+	float y = cobra_c.x, z = 0.0;
+	float dh = h * cobra_c.y * (1.0 + 0.55 * cobra.y + 0.18 * max(cobra.x, 0.0)) / 8.0;
+	float a = 0.0;
+	for (int i = 0; i <= 8; i++) {
+		float t = h * (float(i) + 0.5) / 8.0;
+		a = cobra.y * 1.42 * smoothstep(0.0, 0.4, t) - cobra.x * 0.38 * smoothstep(0.1, 0.45, t) * smoothstep(1.05, 0.6, t) * (1.0 - cobra.y);
+		if (i < 8) {
+			y += cos(a) * dh;
+			z -= sin(a) * dh;
+		}
+	}
+	float head_a = cobra.y * 0.12 + max(cobra.x, 0.0) * 0.22 * (1.0 - cobra.y);
+	a = mix(a, head_a, smoothstep(0.72, 1.0, h));
+	float ca = cos(a), sa = sin(a);
+	vec3 o = vec3(p.x, p.y - cobra_c.x - h * cobra_c.y, p.z + 1.26);   // (across the neck, from its middle's rest line)
+	o = vec3(o.x, o.y * ca + o.z * sa, -o.y * sa + o.z * ca);
+	nn = vec3(nn.x, nn.y * ca + nn.z * sa, -nn.y * sa + nn.z * ca);
+	float pull = smoothstep(0.6, -1.2, ru.z);   // (the coils behind it, drawn after)
+	vec3 to = vec3(o.x, y + o.y, -1.26 + z + o.z);
+	to = mix(p, to, smoothstep(0.0, 0.12, h));
+	to.z -= (cobra.y * cobra_c.z - cobra.x * 0.12) * pull * pull;
+	vert += to - ru;
+	nrm = normalize(nn);
+}
 
 void vertex() {
 	ru = CUSTOM0.xyz;
 	rn = NORMAL;
+	float maw = 0.0;
+	if (cobra_c.y > 0.0) {
+		cobra_front(VERTEX, NORMAL, maw, step(0.5, COLOR.b));
+	}
+	v_maw = maw;
 	if (slither > 0.0) {
 		VERTEX.x += sin(ru.z * 5.0 - game_time * 2.6) * slither * smoothstep(-1.2, 0.2, ru.z);
 	}
@@ -678,6 +734,7 @@ void fragment() {
 	if (amt > 0.0) {
 		NORMAL = relief(NORMAL, VERTEX, h, amt);
 	}
+	base = mix(base, vec3(0.28, 0.025, 0.03), smoothstep(0.04, 0.12, v_maw) * (1.0 - smoothstep(0.5, 0.6, v_maw)));
 	ALBEDO = base + base * fres * rim * 0.5;
 	ROUGHNESS = rough;
 	SPECULAR = spec;

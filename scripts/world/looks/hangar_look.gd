@@ -678,13 +678,13 @@ class Port:
 		for sx in [-0.2, 0.2]:
 			for sz in [-0.2, 0.2]:
 				m.cyl(p.call(Vector3(sx, 0, sz)), p.call(Vector3(sx, 0.4, sz)), 0.022, 0.026, EmpireKit.WOOD, 6)
-		m.box(Vector3(0.48, 0.04, 0.46), Transform3D(b, p.call(Vector3(0, 0.41, 0))), EmpireKit.WOOD)
-		m.box(Vector3(0.46, 0.12, 0.44), Transform3D(b, p.call(Vector3(0, 0.34, 0))), EmpireKit.WOOD)   # (its seat rail, round under it)
-		m.box(Vector3(0.44, 0.04, 0.42), Transform3D(b, p.call(Vector3(0, 0.445, -0.01))), EmpireKit.ACCENT)
+		ShipInteriorLook.soft(m, Vector3(0.48, 0.04, 0.46), Transform3D(b, p.call(Vector3(0, 0.41, 0))), EmpireKit.WOOD, 0.03)
+		ShipInteriorLook.soft(m, Vector3(0.46, 0.12, 0.44), Transform3D(b, p.call(Vector3(0, 0.34, 0))), EmpireKit.WOOD, 0.03)   # (its seat rail, round under it)
+		ShipInteriorLook.soft(m, Vector3(0.44, 0.04, 0.42), Transform3D(b, p.call(Vector3(0, 0.445, -0.01))), EmpireKit.ACCENT, 0.03)
 		for sx in [-0.2, 0.2]:
 			m.cyl(p.call(Vector3(sx, 0.43, 0.22)), p.call(Vector3(sx, 0.98, 0.25)), 0.022, 0.02, EmpireKit.WOOD, 6)
-		m.box(Vector3(0.42, 0.34, 0.04), Transform3D(b * Basis(Vector3.RIGHT, -0.06), p.call(Vector3(0, 0.74, 0.24))), EmpireKit.ACCENT)
-		m.box(Vector3(0.46, 0.05, 0.05), Transform3D(b, p.call(Vector3(0, 0.97, 0.25))), EmpireKit.WOOD)
+		ShipInteriorLook.soft(m, Vector3(0.42, 0.34, 0.04), Transform3D(b * Basis(Vector3.RIGHT, -0.06), p.call(Vector3(0, 0.74, 0.24))), EmpireKit.ACCENT, 0.03)
+		ShipInteriorLook.soft(m, Vector3(0.46, 0.05, 0.05), Transform3D(b, p.call(Vector3(0, 0.97, 0.25))), EmpireKit.WOOD, 0.03)
 		_back()
 		_blocks.append([at.x - 0.32, at.z - 0.32, at.x + 0.32, at.z + 0.32])
 		_seat(at, f, "sit")
@@ -695,11 +695,11 @@ class Port:
 		_obj("port", "armchair", at, _floor)
 		var b := Basis(Vector3.UP, atan2(-f.x, -f.z))
 		var p := func(v: Vector3) -> Vector3: return at + b * v
-		m.box(Vector3(0.78, 0.3, 0.74), Transform3D(b, p.call(Vector3(0, 0.2, 0.02))), EmpireKit.ACCENT)
-		m.box(Vector3(0.6, 0.1, 0.6), Transform3D(b, p.call(Vector3(0, 0.41, -0.02))), EmpireKit.ACCENT)
+		ShipInteriorLook.soft(m, Vector3(0.78, 0.3, 0.74), Transform3D(b, p.call(Vector3(0, 0.2, 0.02))), EmpireKit.ACCENT, 0.045)
+		ShipInteriorLook.soft(m, Vector3(0.6, 0.1, 0.6), Transform3D(b, p.call(Vector3(0, 0.41, -0.02))), EmpireKit.ACCENT, 0.045)
 		for sx in [-0.34, 0.34]:
-			m.box(Vector3(0.12, 0.62, 0.74), Transform3D(b, p.call(Vector3(sx, 0.31, 0.02))), EmpireKit.ACCENT)
-		m.box(Vector3(0.78, 0.6, 0.14), Transform3D(b * Basis(Vector3.RIGHT, -0.12), p.call(Vector3(0, 0.72, 0.36))), EmpireKit.ACCENT)
+			ShipInteriorLook.soft(m, Vector3(0.12, 0.62, 0.74), Transform3D(b, p.call(Vector3(sx, 0.31, 0.02))), EmpireKit.ACCENT, 0.045)
+		ShipInteriorLook.soft(m, Vector3(0.78, 0.6, 0.14), Transform3D(b * Basis(Vector3.RIGHT, -0.12), p.call(Vector3(0, 0.72, 0.36))), EmpireKit.ACCENT, 0.045)
 		for sx in [-0.32, 0.32]:
 			for sz in [-0.3, 0.34]:
 				m.cyl(p.call(Vector3(sx, 0, sz)), p.call(Vector3(sx, 0.06, sz)), 0.03, 0.03, EmpireKit.GOLD, 6)

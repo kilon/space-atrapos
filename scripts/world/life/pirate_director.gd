@@ -169,6 +169,8 @@ static func _dress_camp(c: Node, pl: CosmosPlanet, n: Node3D, lay: Dictionary, h
 			ol.distance_fade_begin = 45.0
 			ol.distance_fade_length = 15.0
 			m.add_child(ol)
+		if k == "fire":
+			m.add_child(L.fire_fx())
 		var own: Array = piece.get("solids", [])
 		if not own.is_empty():   # (the big pieces' own boxes - the drawn walls, legs, counters, decks, treads: [centre xz, half xz, y0, y1] in the piece's frame)
 			for sb: Array in own:

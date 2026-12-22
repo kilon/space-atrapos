@@ -1,8 +1,7 @@
 extends RefCounted
 ## The tyrannosaur (CosmosFauna "trex", kind "model": "trex") - the forest worlds' terror: the look's model
 ## (scripts/world/looks/trex_look.gd - 12.2 m long, real size, a metre a unit) as ONE skinned mesh shared by them all (made
-## on a worker; DinoKit: every cage point bound to its bones, the stripes and scales laid out in the rest shape), on a
-## 24-bone skeleton each animal poses with its own Rig:
+## by tools/make_trex.py from its reference, its bones' hold with it; loaded in the background), on a 24-bone skeleton each animal poses with its own Rig:
 ##  - hips (the root) > spine > chest > two neck bones > head > jaw; five tail bones; each leg its thigh, shin, foot (the
 ##    long metatarsus) and toes; each little arm its upper and fore part. The lower jaw hinges under the skull, its skin
 ##    behind the hinge the cheek's.
@@ -21,9 +20,10 @@ extends RefCounted
 
 const KIT := preload("res://scripts/world/life/dino_kit.gd")
 const LOOK := "res://scripts/world/looks/trex_look.gd"
+const MESH := "res://assets/creatures/trex/trex.res"
 const Z0 := 5.3   # (the look's: s = z + Z0, metres back from the snout's tip)
 
-## The bones: [name, parent, rest place]. The legs stand as the look sculpts them - in mid-stride, the right one forward.
+## The bones: [name, parent, rest place]. The legs stand as the look has them, side by side.
 const BONES := [
 	["hips", -1, Vector3(0, 3.45, 0.15)],
 	["spine", 0, Vector3(0, 3.50, -0.80)],
@@ -42,29 +42,22 @@ const BONES := [
 	["l_foot", 13, Vector3(-0.72, 1.27, 0.74)],
 	["l_toe", 14, Vector3(-0.72, 0.25, 0.67)],
 	["r_up", 0, Vector3(0.76, 3.35, 0.15)],
-	["r_low", 16, Vector3(0.75, 2.430, -0.661)],
-	["r_foot", 17, Vector3(0.72, 1.27, -0.30)],
-	["r_toe", 18, Vector3(0.72, 0.25, -0.37)],
-	["arm_l", 2, Vector3(-0.55, 3.02, -2.37)],
-	["fore_l", 20, Vector3(-0.75, 2.70, -2.16)],
-	["arm_r", 2, Vector3(0.55, 3.02, -2.37)],
-	["fore_r", 22, Vector3(0.75, 2.70, -2.16)],
+	["r_low", 16, Vector3(0.75, 2.150, -0.101)],
+	["r_foot", 17, Vector3(0.72, 1.27, 0.74)],
+	["r_toe", 18, Vector3(0.72, 0.25, 0.67)],
+	["arm_l", 2, Vector3(-0.60, 3.05, -2.13)],
+	["fore_l", 20, Vector3(-0.67, 2.66, -2.06)],
+	["arm_r", 2, Vector3(0.60, 3.05, -2.13)],
+	["fore_r", 22, Vector3(0.67, 2.66, -2.06)],
 ]
 enum { HIPS, SPINE, CHEST, NECK1, NECK2, HEAD, JAW, TAIL1, TAIL2, TAIL3, TAIL4, TAIL5,
 	L_UP, L_LOW, L_FOOT, L_TOE, R_UP, R_LOW, R_FOOT, R_TOE, ARM_L, FORE_L, ARM_R, FORE_R }
-## The body's bones along it: [bone, from s] - each to the next one's `from` (a bone before the hips holds the skin ahead
-## of its joint, one behind them the skin after it).
-const SPANS := [[HEAD, 0.0], [NECK2, 1.90], [NECK1, 2.30], [CHEST, 2.80], [SPINE, 3.50], [HIPS, 4.50], [TAIL1, 6.50],
-	[TAIL2, 7.60], [TAIL3, 8.70], [TAIL4, 9.80], [TAIL5, 10.90]]
-const LEGS := {"part:leg_l": L_UP, "part:leg_r": R_UP}
-const ARMS := {"part:arm_l": ARM_L, "part:arm_r": ARM_R}
 ## Its bulk for the camera, the walker and shots (model metres): the body, the head, the tail - [centre, radii].
 const BULK := [[Vector3(0, 3.2, -1.0), Vector3(1.05, 1.15, 2.7)], [Vector3(0, 4.15, -4.2), Vector3(0.65, 0.65, 1.3)],
 	[Vector3(0, 3.35, 3.4), Vector3(0.55, 0.55, 3.0)]]
 const REACH := 4.2        # (m: how near a blow or a shot finds it)
 const CAM_REACH := 7.0    # (m: the camera looks for its bulk this near)
 const BITE_AT := 5.7      # (m from its middle: where its jaws close - the snout 5.3 m ahead, the lunge a little more)
-const LEVEL := 1          # (the mesh's subdivision: 8 triangles a cage quad)
 ## When each move's blow lands (s after its call) and how long it runs.
 const HIT := {"bite": 0.42, "shake": 0.25, "stomp": 0.62, "tail": 0.58, "roar": 0.8}
 const LASTS := {"bite": 1.0, "shake": 1.7, "stomp": 1.3, "tail": 1.4, "roar": 3.0}
@@ -74,60 +67,43 @@ const MOVES := [["call_out", "Roar", 3.0], ["attack", "Bite", 1.0], ["attack_low
 
 static var _mesh: ArrayMesh
 static var _skin: Skin
-static var _task := -1
-static var _res := {}
-static var _seen := 0      # (the look file's time the mesh was made from)
-static var _check := 0     # (ticks: when the look file is next looked at)
-static var _due := 0       # (ticks: a changed look built again then - after the game reloaded its script)
-## What the last build made (the tests read it).
-static var made := {}
+static var _mat: ShaderMaterial
+static var _asked := false
+static var _seen := 0      # (the mesh file's time when it was loaded)
+static var _check := 0     # (ticks: when the file is next looked at)
 
 
 static func start() -> void:
-	if _mesh != null or _task >= 0:
-		return
-	_seen = FileAccess.get_modified_time(LOOK)
-	_res = {}
-	# (the look's script loaded here, on the main thread: a worker loading one while the main thread waits for it
-	# never comes back)
-	_task = WorkerThreadPool.add_task(_work.bind(_res, load(LOOK)), false, "tyrannosaur mesh")
-
-
-static func _work(res: Dictionary, look: Script) -> void:
-	res.merge(KIT.build(look, BONES, bones_of, LEVEL))
+	if _mesh == null and not _asked:
+		_asked = true
+		ResourceLoader.load_threaded_request(MESH)
 
 
 static func is_ready() -> bool:
-	return _mesh != null or (_task >= 0 and WorkerThreadPool.is_task_completed(_task))
+	return _mesh != null or (_asked and ResourceLoader.load_threaded_get_status(MESH) != ResourceLoader.THREAD_LOAD_IN_PROGRESS)
 
 
 static func mesh() -> ArrayMesh:
 	if _mesh == null:
 		start()
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		_mesh = _res["mesh"]
-		_mesh.custom_aabb = AABB(Vector3(-5.0, -0.8, -8.5), Vector3(10.0, 9.0, 17.0))   # (the head thrown up, the tail whipped round)
-		made = {"tris": _res["tris"], "verts": _res["verts"], "objects": _res["objects"], "build_ms": _res["ms"], "surfaces": _mesh.get_surface_count()}
-		_res = {}
+		_take(ResourceLoader.load_threaded_get(MESH))
+		_asked = false
 	return _mesh
 
 
-## (Live code) The mesh as the look makes it now, for an animal already standing: null while a changed look is being
-## made again (the look file's time looked at once a second; built a moment after it changes - the game reloads the
-## script first).
+static func _take(m: ArrayMesh) -> void:
+	_mesh = m
+	_mesh.custom_aabb = AABB(Vector3(-5.0, -0.8, -8.5), Vector3(10.0, 9.0, 17.0))   # (the head thrown up, the tail whipped round)
+	_seen = FileAccess.get_modified_time(MESH)
+
+
+## (Live code) The mesh as its file has it now, for an animal already standing: the file's time looked at once a second.
 static func current() -> ArrayMesh:
 	var now := Time.get_ticks_msec()
 	if _mesh != null and now >= _check:
 		_check = now + 1000
-		if FileAccess.get_modified_time(LOOK) != _seen and _due == 0:
-			_due = now + 1500
-	if _due != 0 and now >= _due:
-		_due = 0
-		_mesh = null
-		start()
-	if _mesh == null and _task >= 0 and not WorkerThreadPool.is_task_completed(_task):
-		return null
+		if OS.has_feature("editor") and FileAccess.get_modified_time(MESH) != _seen:
+			_take(ResourceLoader.load(MESH, "", ResourceLoader.CACHE_MODE_REPLACE))
 	return mesh()
 
 
@@ -141,9 +117,11 @@ static func skeleton() -> Skeleton3D:
 	return KIT.skeleton(BONES)
 
 
-## (c1 / c2: the species' colours - unused: its skin is the look's own materials, creature.trex_*.)
+## (c1 / c2: the species' colours - unused: its skin is the look's own materials, its picture's.)
 static func material(_c1 := Color.WHITE, _c2 := Color.WHITE, _vals := {}) -> ShaderMaterial:
-	return KIT.material()
+	if _mat == null:
+		_mat = (load(LOOK) as GDScript).material()
+	return _mat
 
 
 static func rig(sk: Skeleton3D, seed: int) -> Rig:
@@ -152,67 +130,6 @@ static func rig(sk: Skeleton3D, seed: int) -> Rig:
 
 static func ray_hit(o: Vector3, dir: Vector3, limit: float, size: float) -> float:
 	return KIT.ray_hit(BULK, o, dir, limit, size)
-
-
-## A cage point's bones: [bone, weight, ...]. The body along its spine; the skull the head's and the lower jaw its own
-## (behind its hinge the cheek's - the head's; both run back into the neck: the neck's there); a leg down its thigh,
-## shin and foot, its top inside the body the hips' too, the three toes and their claws the toes' bone; an arm its two
-## bones, its top the chest's.
-static func bones_of(layer: String, obj: String, p: Vector3) -> Array:
-	var s := p.z + Z0
-	if layer == "part:head":
-		var w: Array = [HEAD, 1.0]
-		if obj.begins_with("jaw"):
-			var j := 1.0 - smoothstep(1.40, 1.80, s)
-			w = KIT.mix([HEAD, 1.0], [JAW, 1.0], j)
-		var back := smoothstep(1.95, 2.45, s) * 0.75
-		return KIT.mix(w, [NECK2, 1.0], back) if back > 0.0 else w
-	if LEGS.has(layer):
-		var up: int = LEGS[layer]
-		if obj.ends_with("_inner"):
-			return [up + 2, 1.0]
-		if obj == "toe" or obj == "claw":
-			return [up + 3, 1.0]
-		return _leg_weights(up, p)
-	if ARMS.has(layer):
-		var a: int = ARMS[layer]
-		if obj.begins_with("finger"):
-			return [a + 1, 1.0]
-		var w2 := KIT.mix([a, 1.0], [a + 1, 1.0], 1.0 - smoothstep(2.62, 2.78, p.y))
-		var inside := smoothstep(2.92, 3.10, p.y) * 0.85
-		return KIT.mix(w2, [CHEST, 1.0], inside) if inside > 0.0 else w2
-	return KIT.chain(s, SPANS)
-
-
-## A point of a leg's skin: how far down the leg it is (along the nearest of its three bones, seen from the side), its
-## bones by that - blended at the knee, the ankle and the toes' joint; above the hip joint the hips' more and more.
-static func _leg_weights(up: int, p: Vector3) -> Array:
-	var q := Vector2(p.z, p.y)
-	var best := INF
-	var along := 0.0
-	var acc := 0.0
-	var marks := []
-	for i in 3:
-		var a3: Vector3 = BONES[up + i][2]
-		var b3: Vector3 = BONES[up + i + 1][2]
-		var a := Vector2(a3.z, a3.y)
-		var b := Vector2(b3.z, b3.y)
-		var l := (b - a).length()
-		var t := (q - a).dot(b - a) / (l * l)
-		var tc := clampf(t, 0.0, 1.0)
-		if i == 0:
-			tc = minf(t, 1.0)   # (above the hip: on along the thigh's line)
-		elif i == 2:
-			tc = maxf(t, 0.0)   # (under the toes' joint)
-		var d := (a + (b - a) * tc).distance_to(q)
-		if d < best:
-			best = d
-			along = acc + tc * l
-		acc += l
-		marks.append(acc)
-	var w := KIT.chain(along, [[up, -99.0], [up + 1, marks[0]], [up + 2, marks[1]], [up + 3, float(marks[2]) - 0.10]], 0.22)
-	var inside := (1.0 - smoothstep(-0.50, 0.12, along)) * 0.8
-	return KIT.mix(w, [HIPS, 1.0], inside) if inside > 0.0 else w
 
 
 class Rig:

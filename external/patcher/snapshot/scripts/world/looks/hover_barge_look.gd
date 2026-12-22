@@ -38,6 +38,7 @@ const POD_R := 0.27
 const GLOW := Color(0.4, 0.72, 1.0)
 ## (Spline cages - props_ec.gd, always) Its ECM's layers: one body (nothing on it moves), the glow (its light's
 ## shapes - additive, design §13).
+const DRESS := "res://scripts/world/looks/hover_dress.gd"
 const PEC := "res://scripts/world/models/props_ec.gd"
 const LAYERS := [["body", "Barge"], ["glow", "Glow"]]
 
@@ -93,9 +94,9 @@ static func _hull(m: EmpireKit.Mesher) -> Dictionary:
 	m.loft(secs, zone)
 	# A stripe along each flank (the accent), the roundel at the bow.
 	for sx: float in [-1.0, 1.0]:
-		m.boxat(Vector3(0.03, 0.07, LEN * 0.78), Vector3(sx * (half(0.0) + 0.005), DECK_Y - 0.2, 0.3), EmpireKit.ACCENT)
 		var ez := -LEN * 0.5 + 1.7
 		m.disc(Vector3(sx * (half(ez) + 0.02), DECK_Y - 0.17, ez), Vector3(sx, 0, -0.25).normalized(), Vector3.UP, 0.19, EmpireKit.ROUNDEL, 24)
+	load(DRESS).hull(m, half, LEN, DECK_Y, HULL_H, 1.0, true, 5)
 	# The deck's floor: steel, grip bars across, hazard bands at the gates.
 	var z0 := -LEN * 0.5 + 0.9
 	var z1 := LEN * 0.5 - 0.35
@@ -192,22 +193,12 @@ static func _fittings(m: EmpireKit.Mesher, deck: Dictionary, rng: RandomNumberGe
 	# The hover pads: a housing under the hull each, its face lit down.
 	for p: Vector2 in PADS:
 		var c := Vector3(p.x, HOVER, p.y)
-		m.cyl(c + Vector3(0, 0.02, 0), c + Vector3(0, 0.14, 0), PAD_R + 0.08, PAD_R + 0.11, EmpireKit.IRON, 16)
-		m.cyl(c + Vector3(0, -0.02, 0), c + Vector3(0, 0.03, 0), PAD_R + 0.06, PAD_R + 0.06, EmpireKit.STEEL, 16, false)
-		m.tone = EmpireKit.LAMP_BLUE
-		m.disc(c + Vector3(0, -0.022, 0), Vector3.DOWN, Vector3.FORWARD, PAD_R, EmpireKit.LAMP, 16)
-		m.tone = 0.0
+		load(DRESS).pad(m, c, PAD_R)
 	# The thruster pods at the stern quarters: a nacelle each on a pylon, a blue throat, a grille.
 	for sx: float in [-1.0, 1.0]:
 		var a := Vector3(sx * POD_X, POD_Y, float(POD_Z[0]))
 		var b := Vector3(sx * POD_X, POD_Y, float(POD_Z[1]))
-		m.cyl(a - Vector3(0, 0, 0.25), a, POD_R * 0.45, POD_R, EmpireKit.MAIN, 14)
-		m.cyl(a, b, POD_R, POD_R * 0.9, EmpireKit.MAIN, 14, false)
-		m.cyl(b - Vector3(0, 0, 0.5), b - Vector3(0, 0, 0.35), POD_R + 0.02, POD_R + 0.02, EmpireKit.ACCENT, 14, false)
-		m.cyl(b, b + Vector3(0, 0, 0.06), POD_R * 0.9, POD_R * 0.75, EmpireKit.IRON, 14, false)
-		m.tone = EmpireKit.LAMP_BLUE
-		m.disc(b + Vector3(0, 0, 0.03), Vector3.BACK, Vector3.UP, POD_R * 0.62, EmpireKit.LAMP, 16)
-		m.tone = 0.0
+		load(DRESS).pod(m, a, b, POD_R, sx)
 		m.boxat(Vector3(0.12, 0.1, 1.2), Vector3(sx * (POD_X - POD_R * 0.7), POD_Y + 0.08, (a.z + b.z) * 0.5 - 0.3), EmpireKit.STEEL)   # (its pylon to the hull)
 
 

@@ -165,8 +165,8 @@ static func _list() -> Array:
 			"about": "A triceratops sculpted as ECurve objects: one skin from the neck to the tail's tip, the skull and its hooked beak, the lower jaw, the thick frill with its ribs and knobbed rim, three horns, sunk eyes, four legs with toes and nails - scaled hide in rust, charcoal and tan.",
 			"empires": [], "params": [], "build": MorpheasAdapters._ec_look},
 		{"id": "trex", "label": "Tyrannosaur", "category": "Fauna", "source": "res://scripts/world/looks/trex_look.gd",
-			"about": "A tyrannosaur sculpted as ECurve objects, 12 m long at its real size: one skin from the neck to the tail's fine tip, the deep boxed skull over its narrower lower jaw, the mouth a little open on its rows of teeth, brow ridges and deep-set golden eyes, rows of raised scutes down the head, neck and back, skin rolls at the neck and joints, two great legs on three clawed toes, the little two-fingered arms - a scaled hide in olive and bronze, dark stripes down the flanks and tail, a pale belly.",
-			"empires": [], "params": [], "build": MorpheasAdapters._ec_look},
+			"about": "The tyrannosaur at rest, 12 m long at its real size: one seamless skin traced from its reference sheet (tools/make_trex.py) - the deep boxed skull with its rust brow ridges and deep-set golden eyes, the mouth a little open on its teeth, scutes down the neck and back, folds at the joints, thick legs on three clawed toes - in the sheet's own olive and bronze, dark bands and a sandy belly.",
+			"empires": [], "params": [], "build": _trex},
 		{"id": "fish", "label": "Fish, sharks and shellfish", "category": "Fauna", "source": "res://scripts/world/looks/fish_look.gd",
 			"about": "What bites on a fishing line (FishLook, Fish's species): the fish, sharks, morays, octopuses, squid, crabs and lobsters of the Greek waters - each true to the real animal, at its real size - as the catch's reveal shows it.",
 			"empires": [], "params": [["species", "tsipoura", load("res://scripts/sim/fish.gd").SPECIES.keys()], ["size", 0.5, 0.0, 1.0]], "build": _fish},
@@ -200,6 +200,9 @@ static func _list() -> Array:
 		{"id": "loot", "label": "Loot", "category": "Items", "source": "res://scripts/world/looks/loot_items_look.gd",
 			"about": "What the dead drop, each thing as itself (loot_items_look.gd): coins, a haunch of meat, a rolled hide, bones, ore, crystals, jars, amphorae, vials, canisters, coils, boards, bales, a basket of grain, ingots, a blade, a figurine, a shield, scrolls, herbs, a tablet, a scale, a lyre, a fish, an orb, a crate, energy cells, a pistol, a helmet, an armour plate, scrap, rubble - each item in its own two colours in the game (here the palette's). Pick the thing with shape.",
 			"empires": [], "params": [["shape", "coins", load("res://scripts/world/looks/loot_items_look.gd").SHAPES]], "build": MorpheasAdapters._ec_look},
+		{"id": "devices", "label": "Devices", "category": "Items", "source": "res://scripts/world/looks/device_look.gd",
+			"about": "The fitted devices, tools and made goods (device_look.gd): your ship's guns and systems, its modules, the automaton's weapon mods, cores, armours and passives, the tools in the toolbar, machine parts, wares, and what each spell throws - their icons are pictures of these models, and dropped goods lie on the ground as them. Pick the thing with shape.",
+			"empires": [], "params": [["shape", "core", load("res://scripts/world/looks/device_look.gd").SHAPES]], "build": MorpheasAdapters._ec_look},
 		# --- Minerals ---
 		{"id": "deposits", "label": "Mineral deposits", "category": "Minerals", "source": "res://scripts/world/looks/deposits_look.gd",
 			"about": "The outcrops on a world's ground (DepositsLook): a crystal cluster or an ore boulder, in its mineral's tint, metal and glow.",
@@ -640,6 +643,8 @@ static func _veins(s: GDScript, c: Dictionary) -> Dictionary:
 			var q1: Vector4 = chains[i][1]
 			var a := Vector3(q0.x, q0.y, q0.z)
 			joints.append([ids[int(parents[i])], ids[i], xf * a, (Vector3(q1.x, q1.y, q1.z) - a).normalized(), a.normalized()])
+	for q: Dictionary in sf:   # (the skin in its own format: its custom channels)
+		q["format"] = m.surface_get_format(0) & (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT | Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT)
 	return {"surfaces": sf, "size": maxf(box.size.length() * 0.5, 4.0), "joints": joints, "note": "%d chains, %.0f m of ore" % [chains.size(), float(d["length"])]}
 
 
@@ -1815,7 +1820,7 @@ static func _joined_by(sf: Array, key: Callable) -> Array:
 
 ## The farm shader's face kinds (COLOR.a * 8) as the building materials: a material a kind.
 static func _farm_mat(col: Color) -> String:
-	return (load("res://scripts/world/life/town_ec.gd") as GDScript).call("slot_mat", roundi(col.a * 8.0))
+	return (load("res://scripts/world/life/town_ec.gd") as GDScript).call("slot_mat", [0, 1, 2, 3, 4, 5, 6, 7, 2, 4, 2, 1, 7, 3, 7, 0][clampi(int(col.a * 16.0), 0, 15)])
 
 
 static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
@@ -1831,13 +1836,14 @@ static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 		return {"surfaces": [{"arrays": b["arrays"], "material": func(): return CosmosTown.material(emp), "name": part.capitalize()}], "size": 9.0,
 			"note": "%s: %d solid blocks, %d doors" % [part, (b["solids"] as Array).size(), (b["doors"] as Array).size()]}
 	var mat := func(): return (s.call("material") as Material)
-	var sf: Array = [{"arrays": d["far"], "material": mat, "name": "Field" if part == "field" else "Olive tree"}]
+	var tmat := func(): return (s.call("tree_material") as Material)
+	var sf: Array = [{"arrays": d["far"], "material": mat if part == "field" else tmat, "name": "Field" if part == "field" else "Olive tree"}]
 	var nr: Array = d.get("near", [])
 	if nr.size() == Mesh.ARRAY_MAX and not (nr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		sf.append({"arrays": nr, "material": mat, "name": "Walls and rows"})
 	var tree: Array = s.call("olive_tree")
 	for t: Transform3D in d.get("trees", []):
-		sf.append({"arrays": tree, "material": mat, "xform": t, "name": "Olive tree"})
+		sf.append({"arrays": tree, "material": tmat, "xform": t, "name": "Olive tree"})
 	if MorpheasAdapters.cage_wanted():   # (cages: every face a quad of the farm's kinds; a sample of the trees and of each plant's rows)
 		var cs: Array = []
 		for e: Dictionary in sf:
@@ -1854,7 +1860,7 @@ static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 			for i in mini(bf.size() / 12, 12):
 				var o := i * 12
 				var xf := Transform3D(Basis(Vector3(bf[o], bf[o + 4], bf[o + 8]), Vector3(bf[o + 1], bf[o + 5], bf[o + 9]), Vector3(bf[o + 2], bf[o + 6], bf[o + 10])), Vector3(bf[o + 3], bf[o + 7], bf[o + 11]))
-				cs.append({"arrays": pl["arrays"], "xform": xf, "name": "Plant " + str(pl["mesh"]), "layer": "plants"})
+				cs.append({"arrays": (load("res://scripts/world/looks/farm_plants.gd") as GDScript).call("plant", str(pl["mesh"])), "xform": xf, "name": "Plant " + str(pl["mesh"]), "layer": "plants"})
 		var tm := _cages_of(cs, "farmland", Callable(MorpheasAdaptersWorld, "_farm_mat"))
 		if not tm.is_empty():
 			return {"model": tm, "size": 40.0 if part == "field" else 3.0, "note": "%s: a sample of the plants and %d olive trees" % [part, mini(12, (d.get("trees", []) as Array).size())]}
@@ -2067,6 +2073,19 @@ static func _ring_ice(s: GDScript, c: Dictionary) -> Dictionary:
 
 
 ## A sky whale as the game builds it (SkyWhaleLook.build), at its length.
+## The tyrannosaur's look: its one mesh and its skin, at rest.
+static func _trex(s: GDScript, _c: Dictionary) -> Dictionary:
+	var d: Dictionary = s.call("build")
+	var m: ArrayMesh = d["mesh"]
+	var mat: Material = d["material"]
+	var keep := (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	var a := m.surface_get_arrays(0)
+	a[Mesh.ARRAY_BONES] = null
+	a[Mesh.ARRAY_WEIGHTS] = null
+	return {"surfaces": [{"arrays": a, "material": func() -> Material: return mat, "format": m.surface_get_format(0) & keep, "name": "Skin"}],
+		"size": (d["size"] as Vector3).length() * 0.5, "note": "%d triangles" % ((a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3)}
+
+
 static func _sky_whale(s: GDScript, c: Dictionary) -> Dictionary:
 	var sp := maxi(["Cloud leviathan", "Lantern whale", "Veil drifter"].find(str(c["params"].get("species", ""))), 0)
 	var L := float(c["params"].get("length", 240.0))
@@ -2100,7 +2119,7 @@ static func _fish(s: GDScript, c: Dictionary) -> Dictionary:
 	var er := _ecm_scaled(d.get("ecm"), 1.0, maxf(L, 0.2) * 0.8, "%s (%s) - %.2f m, its cages" % [str(F[sp]["name"]), str(F[sp]["en"]), L])
 	if not er.is_empty():
 		return er
-	return {"surfaces": [{"arrays": d["arrays"], "material": s.call("material"), "name": "Body", "part": "body"}],
+	return {"surfaces": [{"arrays": d["arrays"], "material": s.call("skin_material"), "name": "Body", "part": "body"}],
 		"size": maxf(L, 0.2) * 0.8, "note": "%s (%s) - %.2f m, %d triangles, built in %.0f ms" % [str(F[sp]["name"]), str(F[sp]["en"]), L,
 			int(d["made"]["tris"]), float(d["made"]["build_ms"])]}
 
@@ -2176,7 +2195,7 @@ static func _wreck(s: GDScript, c: Dictionary) -> Dictionary:
 	var d: Dictionary = s.call("build", int(c["seed"]), {"kind": str(c["params"].get("kind", "merchant")), "empire": emp,
 		"rich": bool(c["params"].get("rich", false)), "age": float(c["params"].get("age", 0.5))})
 	var FL: GDScript = load("res://scripts/world/looks/fish_look.gd")
-	var sf: Array = [{"arrays": d["hull"], "material": "hull:" + emp, "name": "Hull", "part": "hull"}]
+	var sf: Array = [{"arrays": d["hull"], "material": EmpireKit.mat("wreck", emp), "name": "Hull", "part": "hull"}]
 	var lay: Dictionary = d["layout"]
 	for i in (lay["pieces"] as Array).size():
 		var pc: Dictionary = lay["pieces"][i]

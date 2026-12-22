@@ -127,6 +127,10 @@ func _process(delta: float) -> void:
 			_make(_todo.pop_back())
 		if _todo.is_empty():
 			built = true
+	if get_node_or_null("Touch") == null and planet.shape.sea == 1:   # (rings, wash, what floats: WaterTouch)
+		var tw: Node = load("res://scripts/world/space/water_touch.gd").new()
+		tw.name = "Touch"
+		add_child(tw)
 	var cam := get_viewport().get_camera_3d()
 	var sun := planet.sun_dir
 	for m: ShaderMaterial in [sea_mat, near_mat, lake_mat, river_mat]:

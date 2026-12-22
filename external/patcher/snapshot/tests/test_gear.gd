@@ -59,7 +59,8 @@ func test_the_minotaur_carries_its_labrys() -> void:
 	check(int(clips.get("throne_rise", {}).get("n", 0)) == mf.RISE_N and int(clips.get("throne_rise", {}).get("marks", {}).get("roar", -1)) == mf.ROAR_AT,
 		"throne_rise: its length and its roar as the game times them")
 	check(bool(clips.get("throne_idle", {}).get("loop", false)) and bool(clips.get("guard", {}).get("loop", false)), "seated, and on guard: loops")
-	check(int(Stage3D.info("minotaur").get("triangles", 0)) < 21000, "armoured, still under 21,000 triangles (%d)" % int(Stage3D.info("minotaur").get("triangles", 0)))
+	# (sculpted since 2026-12-22 - muscles, mane, horns, cape: as fine as the other people, its distant levels made by LodKit)
+	check(int(Stage3D.info("minotaur").get("triangles", 0)) < 72000, "a boss in full detail, still under 72,000 triangles (%d)" % int(Stage3D.info("minotaur").get("triangles", 0)))
 	var root: Node = Stage3D._scene("minotaur").instantiate()
 	var body: MeshInstance3D = root.find_child("Body", true, false)
 	var sk := body.get_node(body.skeleton) as Skeleton3D
@@ -67,6 +68,16 @@ func test_the_minotaur_carries_its_labrys() -> void:
 	check(lb >= 0 and sk.get_bone_name(sk.get_bone_parent(lb)) == "hand.R", "the labrys's bone in its right hand")
 	check(not _on_bone(body.mesh, body.skin, sk, lb), "its own mesh has nothing on the labrys's bone")
 	var anim := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	# (in his fist whatever he does: the socket never moves in his hand - the cape's solver isn't its)
+	var rest: Transform3D = sk.get_bone_rest(lb)
+	for c in ["idle", "guard", "axe_overhead", "throne_idle"]:
+		for q in [0.1, 0.4, 0.8]:
+			var a: Animation = anim.get_animation(c)
+			var tr := a.find_track(NodePath("Rig/Skeleton3D:labrys"), Animation.TYPE_POSITION_3D)
+			var rt := a.find_track(NodePath("Rig/Skeleton3D:labrys"), Animation.TYPE_ROTATION_3D)
+			var at: Vector3 = a.position_track_interpolate(tr, a.length * q) if tr >= 0 else rest.origin
+			var rot: Quaternion = a.rotation_track_interpolate(rt, a.length * q) if rt >= 0 else rest.basis.get_rotation_quaternion()
+			check(at.distance_to(rest.origin) < 0.01 and rot.angle_to(rest.basis.get_rotation_quaternion()) < 0.03, "%s at %.1f: the labrys held in the fist (%.3f m, %.2f rad off)" % [c, q, at.distance_to(rest.origin), rot.angle_to(rest.basis.get_rotation_quaternion())])
 	check(anim != null and anim.has_animation("yield") and anim.has_animation("yield_idle"), "the yield clips in its model")
 	CosmosModels.forget("minotaur")
 	CosmosModels.apply(root, "minotaur")

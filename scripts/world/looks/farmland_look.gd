@@ -29,13 +29,14 @@ const VINE_GAP := 3.2          # m between the vines' rows
 const VINE_LO := 0.55          # m: a vine's leaves from this over the ground...
 const VINE_HI := 1.6           # ...to this
 const OLIVE_GAP := 8.0         # m between the olive trees
-## The kinds of surface (the shader's COLOR.a * 8).
-enum { SOIL, GRAIN, LEAF, STONE, WOOD, GRASS, ROWS, STUBBLE }
+## The kinds of surface (the shader's COLOR.a * KINDS).
+enum { SOIL, GRAIN, LEAF, STONE, WOOD, GRASS, ROWS, STUBBLE, VEIN, GLOW, GRAPEK, EAR, STRAWK, METAL, CLOTH }
+const KINDS := 16.0
 ## Colours: the soil (tinted by the world's), wheat, barley, unripe grain, stubble, vines, olives' leaves, trunks,
 ## the sward, dry stone.
 const SOIL_C := Color(0.42, 0.31, 0.21)
-const WHEAT := Color(0.8, 0.64, 0.3)
-const BARLEY := Color(0.82, 0.74, 0.48)
+const WHEAT := Color(0.95, 0.72, 0.3)
+const BARLEY := Color(0.95, 0.83, 0.5)
 const GREEN := Color(0.42, 0.54, 0.2)
 const STRAW := Color(0.72, 0.62, 0.4)
 const VINE := Color(0.27, 0.4, 0.13)
@@ -49,7 +50,21 @@ const POST := Color(0.45, 0.34, 0.22)
 static func material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
+	load("res://scripts/world/looks/surface_tex.gd").ensure()   # (its walls' stones, its wood)
+	m.set_shader_parameter("ground_tex", load("res://assets/textures/ground/ground_layers.png"))   # (its soil and turf: the ground's own)
 	return m
+
+
+## The groves' trees' material: the wild trees' (leaf_flora.gdshader).
+static func tree_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	load("res://scripts/world/looks/surface_tex.gd").ensure()
+	m.shader = load("res://shaders/world/leaf_flora.gdshader")
+	return m
+
+
+static func _fp() -> GDScript:
+	return load("res://scripts/world/looks/farm_plants.gd")
 
 
 # --- The mesh ---------------------------------------------------------------------------------------------------------
@@ -84,7 +99,7 @@ class Faces:
 		var flip := nrm.dot(out) < 0.0
 		if flip:
 			nrm = -nrm
-		var k := Color(col.r, col.g, col.b, (kind + 0.25) / 8.0)
+		var k := Color(col.r, col.g, col.b, (kind + 0.25) / KINDS)
 		var i0 := _vert(a, nrm, tan, k, ua)
 		var i1 := _vert(b, nrm, tan, k, ub)
 		var i2 := _vert(cc, nrm, tan, k, uc)
@@ -94,6 +109,25 @@ class Faces:
 			idx.append_array([i0, i2, i1, i0, i3, i2])
 		else:
 			idx.append_array([i0, i1, i2, i0, i2, i3])
+
+	## A triangle lit as facing `nn` whatever its own facing (a leaf: drawn from both sides), its corners' colours.
+	func tri(a: Vector3, b: Vector3, cc: Vector3, ua: Vector2, ub: Vector2, uc: Vector2, ca: Color, cb: Color, c2: Color, kind: int, nn: Vector3) -> void:
+		var al := (kind + 0.25) / KINDS
+		var tan := b - a
+		var i0 := _vert(a, nn, tan, Color(ca.r, ca.g, ca.b, al), ua)
+		_vert(b, nn, tan, Color(cb.r, cb.g, cb.b, al), ub)
+		_vert(cc, nn, tan, Color(c2.r, c2.g, c2.b, al), uc)
+		idx.append_array([i0, i0 + 1, i0 + 2])
+
+	## A triangle of a solid thing: its corners `p`, UVs, normals `ns`, wound to face them.
+	func tris(p: Array, u: Array, col: Color, kind: int, ns: Array) -> void:
+		var k := Color(col.r, col.g, col.b, (kind + 0.25) / KINDS)
+		var i0 := v.size()
+		var tan: Vector3 = p[1] - p[0]
+		for i in 3:
+			_vert(p[i], ns[i], tan, k, u[i])
+		var out := ((p[1] - p[0]) as Vector3).cross(p[2] - p[0]).dot((ns[0] as Vector3) + ns[1] + ns[2]) > 0.0
+		idx.append_array([i0, i0 + 2, i0 + 1] if out else [i0, i0 + 1, i0 + 2])
 
 	## A box between `a` and `b` (axis-aligned in the frame `xf`), its faces `kind`.
 	func box(xf: Transform3D, a: Vector3, b: Vector3, col: Color, kind: int) -> void:
@@ -190,17 +224,34 @@ static func field(fd: Dictionary, ctx: Dictionary) -> Dictionary:
 			col = SWARD.lerp(soil, 0.3)
 	var uvp := func(i: int, j: int) -> Vector2:   # (metres: across the rows (along the arc), along them (out from the city))
 		return Vector2((lerpf(a0, a1, float(i) / na) - a0) * rm, lerpf(r0, r1, float(j) / nr) - r0)   # (from its corner: small numbers - at ~2000 m the shader's patterns lost precision, a texture each triangle)
+	# (each point's own normal, from its neighbours: no facets)
+	var nms: Array = []
+	for j in nr + 1:
+		for i in na + 1:
+			var e: Vector3 = (pts[j * (na + 1) + mini(i + 1, na)] as Vector3) - (pts[j * (na + 1) + maxi(i - 1, 0)] as Vector3)
+			var o: Vector3 = (pts[mini(j + 1, nr) * (na + 1) + i] as Vector3) - (pts[maxi(j - 1, 0) * (na + 1) + i] as Vector3)
+			var nn := e.cross(o).normalized()
+			nms.append(nn if nn.dot(ups[j * (na + 1) + i]) > 0.0 else -nn)
 	var grid := func(f: Faces, lift: float, c: Color, k: int) -> void:
+		var b0 := f.v.size()
+		var kc := Color(c.r, c.g, c.b, (k + 0.25) / KINDS)
+		for j in nr + 1:
+			for i in na + 1:
+				var q := j * (na + 1) + i
+				f._vert((pts[q] as Vector3) + (ups[q] as Vector3) * lift, nms[q], (pts[j * (na + 1) + mini(i + 1, na)] as Vector3) - (pts[j * (na + 1) + maxi(i - 1, 0)] as Vector3), kc, uvp.call(i, j))
 		for j in nr:
 			for i in na:
-				var q := [j * (na + 1) + i, j * (na + 1) + i + 1, (j + 1) * (na + 1) + i + 1, (j + 1) * (na + 1) + i]
-				var P: Array = []
-				var up := Vector3.ZERO
-				for e in q:
-					P.append((pts[e] as Vector3) + (ups[e] as Vector3) * lift)
-					up += ups[e]
-				var tan: Vector3 = (P[1] as Vector3) - (P[0] as Vector3)
-				f.quad(P[0], P[1], P[2], P[3], uvp.call(i, j), uvp.call(i + 1, j), uvp.call(i + 1, j + 1), uvp.call(i, j + 1), c, k, up, tan)
+				var q := b0 + j * (na + 1) + i
+				var up2 := ((pts[q - b0 + 1] as Vector3) - (pts[q - b0] as Vector3)).cross((pts[q - b0 + na + 2] as Vector3) - (pts[q - b0] as Vector3)).dot(ups[q - b0]) > 0.0
+				f.idx.append_array([q, q + na + 2, q + 1, q, q + na + 1, q + na + 2] if up2 else [q, q + 1, q + na + 2, q, q + na + 2, q + na + 1])
+	# (a point on that ground at m across, m along: the plants stand on the mesh itself)
+	var on := func(mx: float, my: float) -> Array:
+		var fi := clampf(mx / ((a1 - a0) * rm), 0.0, 0.9999) * na
+		var fj := clampf(my / (r1 - r0), 0.0, 0.9999) * nr
+		var q := int(fj) * (na + 1) + int(fi)
+		fi -= int(fi)
+		fj -= int(fj)
+		return [((pts[q] as Vector3).lerp(pts[q + 1], fi)).lerp((pts[q + na + 1] as Vector3).lerp(pts[q + na + 2], fi), fj), ups[q]]
 	grid.call(far, LIFT, col, kind)
 	var kof := func(mx: float, my: float) -> Vector2i:   # (the 16 m block a point's in: m across, m along)
 		return Vector2i(floori(mx / BLADE_CHUNK), floori(my / BLADE_CHUNK))
@@ -271,6 +322,26 @@ static func field(fd: Dictionary, ctx: Dictionary) -> Dictionary:
 	var ga := GATE * 0.5 / ri
 	wall_line.call(arc.call(ri, ai, am - ga))
 	wall_line.call(arc.call(ri, am + ga, aj))
+	var FP := _fp()
+	var prng := RandomNumberGenerator.new()
+	prng.seed = int(fd.get("seed", 1)) * 17 + 3
+	var stand := func(a: float, r: float) -> Transform3D:   # (a frame on the ground there: y up, z out along the rows)
+		var p: Vector3 = at.call(a, r)
+		var u: Vector3 = up_at.call(p)
+		var z := Vector3(cos(a), 0, sin(a))
+		z = (z - u * z.dot(u)).normalized()
+		return Transform3D(Basis(u.cross(z), u, z), p)
+	for g: float in [am - ga, am + ga]:
+		FP.call("pier", near, stand.call(g, ri), prng)
+	match crop:
+		"greens":
+			FP.call("pump", near, stand.call(am + 5.5 / ri, ri + 2.6), prng)
+			FP.call("scarecrow", near, stand.call(lerpf(ai, aj, 0.3), rm), prng)
+		"wheat", "barley":
+			if prng.randf() < 0.6:
+				FP.call("scarecrow", near, stand.call(lerpf(ai, aj, prng.randf_range(0.3, 0.7)), lerpf(ri, ro, 0.3)), prng)
+		"vines", "olives", "fallow":
+			FP.call("hives", near, stand.call(ai + 2.2 / ri, ri + 5.0), prng)
 	var hedges := {}   # (block -> Faces)
 	if crop == "vines":
 		var across := (a1 - a0) * rm
@@ -291,7 +362,12 @@ static func field(fd: Dictionary, ctx: Dictionary) -> Dictionary:
 				var p: Vector3 = line[q]
 				var u: Vector3 = up_at.call(p)
 				var xf := Transform3D(Basis(u.cross(Vector3.FORWARD).normalized(), u, u.cross(Vector3.FORWARD).normalized().cross(u)), p)
-				near.box(xf, Vector3(-0.05, -0.2, -0.05), Vector3(0.05, VINE_HI + 0.15, 0.05), POST, WOOD)
+				near.box(xf, Vector3(-0.045, -0.2, -0.045), Vector3(0.045, VINE_HI + 0.12, 0.045), POST * prng.randf_range(0.8, 1.15), WOOD)
+			for q in line.size() - 1:   # (its wires)
+				for wy: float in [0.84, 1.24, 1.62]:
+					var wa: Vector3 = line[q] + up_at.call(line[q]) * wy
+					var wb: Vector3 = line[q + 1] + up_at.call(line[q + 1]) * wy
+					FP.call("_strip", near, [wa, wb], [0.004, 0.004], up_at.call(line[q]), up_at.call(line[q]), Color(0.3, 0.3, 0.3), Color(0.3, 0.3, 0.3), METAL)
 	var trees: Array = []
 	if crop == "olives":
 		var rng := RandomNumberGenerator.new()
@@ -313,7 +389,7 @@ static func field(fd: Dictionary, ctx: Dictionary) -> Dictionary:
 			out.append((d[key] as Faces).arrays())
 		return out
 	return {"far": far.arrays(), "near": near.arrays(), "trees": trees, "canopy": blocks.call(canopy), "hedges": blocks.call(hedges),
-		"plants": _plants(fd, crop, ripe, a0, a1, r0, r1, rm, at, up_at)}
+		"plants": _plants(fd, crop, ripe, a0, a1, r0, r1, on)}
 
 
 # --- The green rows' blades of grass ------------------------------------------------------------------------------
@@ -322,68 +398,80 @@ const ROW_GAP := 1.5           # m between a crop's rows (farm.gdshader's row_ga
 const BLADE_STEP := 0.28       # m between the tufts along a row
 const BLADE_CHUNK := 16.0      # m: the tufts gathered in blocks this size (each shown near you only - farm_site)
 
-## What grows on a field, near you: rows of plants (parallel, along the field - out from the city) over its furrowed
-## soil, each crop its own. [{mesh: a key, arrays: its plant (made once a key), vis: m it's seen to, blocks:
-## [MultiMesh buffer (3D transforms)...] (16 m blocks)}...], in the farm's frame.
-static func _plants(fd: Dictionary, crop: String, ripe: float, a0: float, a1: float, r0: float, r1: float, rm: float, at: Callable, up_at: Callable) -> Array:
+## What grows on a field, near you: rows of plants (parallel, along the field - out from the city) over its soil, each
+## crop its own (farm_plants.gd's). [{mesh: a key (a "~" at its end: the mid one, from a few triangles), from, vis: m it's
+## seen from and to, sway: its wind, blocks: [MultiMesh buffer (3D transforms)...] (16 m blocks)}...], in the farm's frame.
+static func _plants(fd: Dictionary, crop: String, ripe: float, a0: float, a1: float, r0: float, r1: float, on: Callable) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(fd.get("seed", 1)) * 31 + 7
-	var across := (a1 - a0) * rm
+	var across := (a1 - a0) * (r0 + r1) * 0.5
 	var along := r1 - r0
 	var out: Array = []
-	var green_mask := func(mx: float, my: float) -> float:   # (farm.gdshader's rows of a crop: where it paints them green)
-		var st := 0.5 + 0.5 * cos(mx / ROW_GAP * TAU)
-		return smoothstep(0.35, 0.75, st) * smoothstep(0.25, 0.6, noise2(Vector2(mx * 1.2, my * 2.2)) + 0.15)
+	var put := func(key: String, g: Dictionary, near_to: float, vis: float, sway := 0) -> void:
+		var bl := _buffers(g)
+		if bl.is_empty():
+			return
+		out.append({"mesh": key, "from": 0.0, "vis": near_to, "blocks": bl, "sway": sway})
+		if vis > near_to:
+			out.append({"mesh": key + "~", "from": near_to, "vis": vis, "blocks": bl, "sway": sway})
+	var all := func(_x: float, _y: float) -> float: return 1.0
+	var gone := func(mx: float, my: float) -> float: return smoothstep(0.35, 0.7, noise2(Vector2(mx, my) * 0.16)) * 0.8   # (wild ones: in drifts)
 	match crop:
-		"greens":
-			var g := _rows(rng, at, up_at, a0, r0, rm, across, along, ROW_GAP, ROW_GAP, 0.28, 0.22, 0.6, green_mask, Vector2(0.55, 1.15))
-			var fl := _split(rng, g, 0.18)   # (some of them in flower)
-			out.append({"mesh": "grass", "arrays": grass_tuft(), "vis": 80.0, "blocks": _buffers(fl[0])})
-			out.append({"mesh": "flower", "arrays": flower_tuft(), "vis": 80.0, "blocks": _buffers(fl[1])})
+		"greens":   # (beds: four rows of each vegetable, turn about)
+			var beds: Array = ["cabbage", "leek", "bean", "pumpkin", "cabbage", "leek"]
+			var first := int(rng.randi() % 4)
+			var x := 1.6
+			var k := 0
+			while x < across - 1.6:
+				var key: String = beds[(first + k) % beds.size()]
+				var gap: float = {"cabbage": 0.75, "leek": 0.5, "bean": 1.5, "pumpkin": 1.5}[key]
+				var step: float = {"cabbage": 0.58, "leek": 0.42, "bean": 1.1, "pumpkin": 1.0}[key]
+				var w := minf(6.0, across - 1.6 - x)
+				var g := _rows(rng, on, x + w, along, gap, x + gap * 0.5, step, 0.05, 1.6, func(_x, _y): return 0.94, Vector2(0.8, 1.15), key != "leek")
+				put.call(key, g, 26.0, 90.0, 0 if key in ["cabbage", "pumpkin"] else 3)
+				x += 6.75
+				k += 1
 		"wheat", "barley":
-			var gc: Color = (WHEAT if crop == "wheat" else BARLEY)
-			var rp := snappedf(clampf(ripe, 0.0, 1.0), 0.25)
-			var key := "%s%.2f" % [crop, rp]
-			var g := _rows(rng, at, up_at, a0, r0, rm, across, along, FURROW, FURROW, 0.22, 0.08, 0.5, func(_x, _y): return 0.95, Vector2(0.85, 1.15))
-			out.append({"mesh": key, "arrays": grain_tuft(GREEN.lerp(gc, rp), crop == "barley"), "vis": 46.0, "blocks": _buffers(g)})
+			var g := _rows(rng, on, across - 0.7, along, 0.375, 0.9, 0.3, 0.07, 0.9, all, Vector2(0.88, 1.12))
+			put.call("%s|%.2f" % [crop, snappedf(clampf(ripe, 0.0, 1.0), 0.25)], g, 17.0, 60.0, 2)
+			put.call("poppy", _rows(rng, on, across - 0.7, along, 1.1, 1.0, 0.9, 0.5, 0.9, func(x, y): return gone.call(x, y) * 0.5, Vector2(1.0, 1.45)), 24.0, 60.0, 2)
+			put.call("cornflower", _rows(rng, on, across - 0.7, along, 1.3, 1.0, 1.2, 0.6, 0.9, func(x, y): return gone.call(x + 90.0, y) * 0.35, Vector2(0.9, 1.4)), 24.0, 60.0, 2)
 		"stubble":
-			var g := _rows(rng, at, up_at, a0, r0, rm, across, along, 0.6, 0.6, 0.2, 0.06, 0.5, func(_x, _y): return 0.9, Vector2(0.8, 1.2))
-			out.append({"mesh": "stubble", "arrays": stubble_tuft(), "vis": 40.0, "blocks": _buffers(g)})
+			put.call("stubble", _rows(rng, on, across - 0.7, along, 0.375, 0.9, 0.42, 0.03, 0.9, all, Vector2(0.8, 1.2), false), 18.0, 50.0)
+			put.call("stook", _rows(rng, on, across - 4.0, along, 8.0, 5.0, 7.0, 0.7, 5.0, func(_x, _y): return 0.92, Vector2(0.92, 1.12)), 45.0, 400.0)
 		"fallow":
-			var g := _rows(rng, at, up_at, a0, r0, rm, across, along, FURROW, FURROW, 0.9, 0.15, 1.0, func(_x, _y): return 0.3, Vector2(0.4, 0.8))
-			out.append({"mesh": "grass", "arrays": grass_tuft(), "vis": 60.0, "blocks": _buffers(g)})
-		"vines":
-			var first := 2.0 + VINE_GAP * 0.5
-			var g := _rows(rng, at, up_at, a0, r0, rm, across - 2.0, along, VINE_GAP, first, 0.5, 0.05, 3.0, func(_x, _y): return 1.0, Vector2(0.85, 1.15), 3.0)
-			out.append({"mesh": "vine", "arrays": vine_clump(), "vis": 110.0, "blocks": _buffers(g)})
-		"olives":   # (the sward between the trees: a few tufts)
-			var g := _rows(rng, at, up_at, a0, r0, rm, across, along, 1.2, 0.6, 0.8, 0.5, 1.0, func(_x, _y): return 0.35, Vector2(0.6, 1.1))
-			out.append({"mesh": "grass", "arrays": grass_tuft(), "vis": 60.0, "blocks": _buffers(g)})
+			put.call("sward", _rows(rng, on, across - 0.7, along, 0.8, 0.9, 0.7, 0.3, 0.9, func(x, y): return 0.12 + gone.call(x, y), Vector2(0.6, 1.3)), 24.0, 60.0, 2)
+			put.call("poppy", _rows(rng, on, across - 0.7, along, 1.2, 1.0, 1.1, 0.5, 0.9, func(x, y): return gone.call(x + 40.0, y) * 0.6, Vector2(0.6, 1.0)), 24.0, 60.0, 2)
+		"vines", "olives":
+			if crop == "vines":
+				put.call("vine", _rows(rng, on, across - 2.0, along, VINE_GAP, 2.0 + VINE_GAP * 0.5, 1.0, 0.03, 3.4, all, Vector2(0.9, 1.12), false), 24.0, 110.0, 3)
+			put.call("sward", _rows(rng, on, across - 0.7, along, 0.62, 0.9, 0.55, 0.3, 0.9, func(x, y): return 0.35 + gone.call(x, y), Vector2(0.6, 1.2)), 22.0, 55.0, 2)
+			put.call("poppy", _rows(rng, on, across - 0.7, along, 1.3, 1.0, 1.2, 0.6, 0.9, func(x, y): return gone.call(x + 40.0, y) * 0.7, Vector2(0.6, 0.95)), 24.0, 60.0, 2)
+			put.call("cornflower", _rows(rng, on, across - 0.7, along, 1.6, 1.0, 1.4, 0.6, 0.9, func(x, y): return gone.call(x + 90.0, y) * 0.5, Vector2(0.5, 0.9)), 24.0, 60.0, 2)
 	return out
 
 
-const FURROW := 0.75           # m between the plough's furrows (farm.gdshader's furrow): the grain's rows on their ridges
-
-## Plants along rows `gap` m apart (the first `first` m in from the field's corner, across), one every `step` m along
-## each (jittered `jx` across, `jy` along), from `inset` m in at either end; each kept where rng < mask(mx, my) (0..1),
-## scaled `sc` (x..y, by the mask too). {block (Vector2i) -> [Transform3D]}.
-static func _rows(rng: RandomNumberGenerator, at: Callable, up_at: Callable, a0: float, r0: float, rm: float, across: float, along: float,
-		gap: float, first: float, step: float, jx: float, inset: float, mask: Callable, sc: Vector2, end_in := -1.0) -> Dictionary:
+## Plants along rows `gap` m apart (the first `first` m in from the field's corner, across, to `across`), one every `step`
+## m along each (jittered `jx` across), from `inset` m in at either end; each kept where rng < mask(mx, my) (0..1), scaled
+## `sc` (x..y), turned any way (`spin`) or along its row, on the ground `on` gives. {block (Vector2i) -> [Transform3D]}.
+static func _rows(rng: RandomNumberGenerator, on: Callable, across: float, along: float, gap: float, first: float, step: float, jx: float,
+		inset: float, mask: Callable, sc: Vector2, spin := true) -> Dictionary:
 	var blocks := {}
-	var last := along - (inset if end_in < 0.0 else end_in)
 	var row := first
-	while row < across - 0.5:
+	while row < across:
 		var y := inset
-		while y < last:
+		while y < along - inset:
 			var mx := row + rng.randf_range(-jx, jx)
-			var my := y + rng.randf_range(-step * 0.35, step * 0.35)
-			var m: float = mask.call(mx, my)
-			if m > 0.05 and rng.randf() < m:
-				var p: Vector3 = at.call(a0 + mx / rm, r0 + my)
-				var u: Vector3 = up_at.call(p)
-				var x := u.cross(Vector3.FORWARD).normalized().rotated(u, rng.randf() * TAU)
-				var k := lerpf(sc.x, sc.y, rng.randf()) * lerpf(0.75, 1.0, m)
-				var xf := Transform3D(Basis(x, u, x.cross(u)).scaled(Vector3(k, k * rng.randf_range(0.85, 1.2), k)), p + u * (LIFT - 0.03))
+			var my := y + rng.randf_range(-step * 0.3, step * 0.3)
+			if rng.randf() < float(mask.call(mx, my)):
+				var pu: Array = on.call(mx, my)
+				var p: Vector3 = pu[0]
+				var u: Vector3 = pu[1]
+				var ahead: Vector3 = (on.call(mx, my + 0.5) as Array)[0] - p if not spin and my < along - 1.0 else Vector3.FORWARD
+				var x := u.cross(ahead).normalized()
+				x = x.rotated(u, rng.randf() * TAU) if spin else (x.rotated(u, PI) if rng.randf() < 0.5 else x)
+				var k := lerpf(sc.x, sc.y, rng.randf())
+				var xf := Transform3D(Basis(x, u, x.cross(u)).scaled(Vector3(k, k * rng.randf_range(0.9, 1.12), k)), p + u * (LIFT - 0.02))
 				var key := Vector2i(floori(mx / BLADE_CHUNK), floori(my / BLADE_CHUNK))
 				if not blocks.has(key):
 					blocks[key] = []
@@ -391,19 +479,6 @@ static func _rows(rng: RandomNumberGenerator, at: Callable, up_at: Callable, a0:
 			y += step
 		row += gap
 	return blocks
-
-
-## `blocks` split: a share `share` of each block's plants into the second ([rest, share]).
-static func _split(rng: RandomNumberGenerator, blocks: Dictionary, share: float) -> Array:
-	var a := {}
-	var b := {}
-	for key in blocks:
-		for xf in blocks[key]:
-			var d: Dictionary = b if rng.randf() < share else a
-			if not d.has(key):
-				d[key] = []
-			(d[key] as Array).append(xf)
-	return [a, b]
 
 
 ## {block -> [Transform3D]} as MultiMesh buffers (12 floats a plant), a buffer a block.
@@ -448,141 +523,27 @@ static func _hash2(ix: int, iy: int) -> float:   # (rl_hash3(vec3(p, 17)): rl_mi
 	return float(h) / 4294967295.0
 
 
-## A tuft of grass: a few thin curved blades round its foot, both faces (seen from either side), 0.2-0.4 m tall.
-static func grass_tuft() -> Array:
-	var f := Faces.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for k in 7:
-		var ang := TAU * k / 7.0 + rng.randf_range(-0.3, 0.3)
-		var col := Color(0.24, 0.42, 0.13).lerp(Color(0.36, 0.5, 0.17), rng.randf())
-		_blade(f, ang, rng.randf_range(0.0, 0.05), rng.randf_range(0.22, 0.4), rng.randf_range(0.06, 0.16), 0.018, col, LEAF)
-	return f.arrays()
-
-
-## Grass with flowers on it: blades, and slender stems each topped by a small flower (white, yellow, violet petals
-## round a yellow eye).
-static func flower_tuft() -> Array:
-	var f := Faces.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	for k in 5:
-		_blade(f, TAU * k / 5.0 + rng.randf_range(-0.3, 0.3), 0.03, rng.randf_range(0.15, 0.28), 0.1, 0.016, Color(0.26, 0.44, 0.14), LEAF)
-	var petals := [Color(0.95, 0.94, 0.9), Color(0.98, 0.82, 0.2), Color(0.62, 0.42, 0.85)]
-	for k in 3:
-		var ang := TAU * k / 3.0 + 0.4
-		var h := rng.randf_range(0.3, 0.45)
-		var top := Vector3(cos(ang) * 0.06, h, sin(ang) * 0.06)
-		_blade(f, ang, 0.0, h, 0.06, 0.006, Color(0.3, 0.46, 0.16), LEAF)
-		var pc: Color = petals[k]
-		for q in 5:   # (the petals: small cards round the head, tilted up)
-			var pa := TAU * q / 5.0
-			var d := Vector3(cos(pa), 0.35, sin(pa)).normalized()
-			_leaf(f, top + d * 0.025, d, Vector3(0, 1, 0), 0.03, 0.018, pc)
-		_leaf(f, top + Vector3(0, 0.01, 0), Vector3(0, 1, 0).cross(Vector3(1, 0, 0)), Vector3(0, 1, 0), 0.012, 0.012, Color(0.95, 0.78, 0.15))
-	return f.arrays()
-
-
-## A clump of grain: stalks with their ears (barley's bearded, nodding), `col` the ears' (ripeness), ~0.85 m.
-static func grain_tuft(col: Color, barley: bool) -> Array:
-	var f := Faces.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 13 if barley else 11
-	var stalk := Color(0.62, 0.6, 0.32).lerp(col, 0.5)
-	for k in 8:
-		var ang := TAU * k / 8.0 + rng.randf_range(-0.4, 0.4)
-		var dir := Vector3(cos(ang), 0.0, sin(ang))
-		var h := rng.randf_range(0.7, 0.92)
-		var lean := rng.randf_range(0.04, 0.12) + (0.08 if barley else 0.0)
-		_blade(f, ang, rng.randf_range(0.0, 0.06), h, lean, 0.006, stalk, LEAF)
-		var top := dir * (lean + 0.03) + Vector3(0, h, 0)
-		var ear_dir := (dir * (0.6 if barley else 0.2) + Vector3(0, 1, 0)).normalized()
-		var side := Vector3(-dir.z, 0, dir.x)
-		var e0 := top - ear_dir * 0.02
-		var e1 := top + ear_dir * (0.08 if barley else 0.1)
-		for sd: Vector3 in [side, side.cross(ear_dir).normalized()]:   # (the ear: two crossed cards, plump in the middle)
-			var w := 0.016
-			f.quad(e0 - sd * w * 0.5, e0 + sd * w * 0.5, e1 + sd * w * 0.3, e1 - sd * w * 0.3, Vector2(0, 0), Vector2(0.1, 0), Vector2(0.1, 0.4), Vector2(0, 0.4), col, GRAIN, sd.cross(ear_dir), ear_dir)
-			f.quad(e0 - sd * w * 0.5, e0 + sd * w * 0.5, e1 + sd * w * 0.3, e1 - sd * w * 0.3, Vector2(0, 0), Vector2(0.1, 0), Vector2(0.1, 0.4), Vector2(0, 0.4), col * 0.9, GRAIN, -sd.cross(ear_dir), ear_dir)
-		if barley:   # (its awns: long whiskers on from the ear)
-			_blade(f, ang, 0.0, 0.0, 0.0, 0.0, col, GRAIN, e1, e1 + ear_dir * 0.1 + Vector3(0, 0.02, 0), 0.003)
-	return f.arrays()
-
-
-## A clump of stubble: cut straw stalks, 0.1-0.18 m.
-static func stubble_tuft() -> Array:
-	var f := Faces.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 17
-	for k in 9:
-		_blade(f, TAU * k / 9.0 + rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, 0.07), rng.randf_range(0.1, 0.18), 0.02, 0.006, STRAW.lerp(Color(0.6, 0.52, 0.32), rng.randf()), LEAF)
-	return f.arrays()
-
-
-## A vine's clump on its wire: a woody stem up to a spread of leaves (VINE_LO..VINE_HI), a few bunches of grapes.
-static func vine_clump() -> Array:
-	var f := Faces.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 21
-	_tube(f, [Vector3(0, 0, 0), Vector3(0.05, VINE_LO * 0.7, 0.0), Vector3(0.0, VINE_LO + 0.15, 0.03)], [0.035, 0.03, 0.025], TRUNK, WOOD)
-	for k in 46:
-		var c := Vector3(rng.randf_range(-0.32, 0.32), rng.randf_range(VINE_LO, VINE_HI), rng.randf_range(-0.22, 0.22))
-		var n := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 1.0), rng.randf_range(-1, 1)).normalized()
-		var t := n.cross(Vector3(0.3, 1, 0.2)).normalized()
-		_leaf(f, c, n, t, rng.randf_range(0.07, 0.11), rng.randf_range(0.07, 0.1), VINE.lerp(Color(0.36, 0.5, 0.16), rng.randf()))
-	for k in 3:   # (grapes: dark little bunches under the leaves)
-		var c := Vector3(rng.randf_range(-0.2, 0.2), VINE_LO + rng.randf_range(0.05, 0.25), rng.randf_range(-0.15, 0.15))
-		_blob(f, c, 0.06, rng, Color(0.3, 0.12, 0.3), LEAF)
-	return f.arrays()
-
-
-## A blade (or stalk) from a foot `off` m out at angle `ang`: `h` tall, leaning `lean` m out, `w` wide at its foot to a
-## point, in two bends, both faces. (Or from `p0` to `p1`, `w1` wide - a straight whisker.)
-static func _blade(f: Faces, ang: float, off: float, h: float, lean: float, w: float, col: Color, kind: int, p0 := Vector3.ZERO, p1 := Vector3.ZERO, w1 := 0.0) -> void:
-	var dir := Vector3(cos(ang), 0.0, sin(ang))
-	var side := Vector3(-dir.z, 0.0, dir.x)
-	var pts: Array
-	var ws: Array
-	if p0 != p1:
-		pts = [p0, p1]
-		ws = [w1, 0.001]
-	else:
-		var foot := dir * off
-		pts = [foot, foot + dir * lean * 0.35 + Vector3(0, h * 0.55, 0), foot + dir * lean + Vector3(0, h, 0)]
-		ws = [w, w * 0.66, 0.0]
-	for s in pts.size() - 1:
-		var a0: Vector3 = pts[s]
-		var a1: Vector3 = pts[s + 1]
-		var w0: float = maxf(float(ws[s]), 0.001)
-		var w1b: float = maxf(float(ws[s + 1]), 0.001)
-		var a := a0 - side * w0
-		var b := a0 + side * w0
-		var cc := a1 + side * w1b
-		var d := a1 - side * w1b
-		var nrm := (b - a).cross(d - a)
-		if nrm.length_squared() < 1e-12:
-			continue
-		nrm = nrm.normalized()
-		var v0 := float(s) / (pts.size() - 1)
-		var v1 := float(s + 1) / (pts.size() - 1)
-		f.quad(a, b, cc, d, Vector2(0, v0), Vector2(0.04, v0), Vector2(0.04, v1), Vector2(0, v1), col, kind, nrm, side)
-		f.quad(a, b, cc, d, Vector2(0, v0), Vector2(0.04, v0), Vector2(0.04, v1), Vector2(0, v1), col * 0.85, kind, -nrm, side)
-
-
-## A leaf card at `c` facing `n` (both faces), `t` along it, `l` long and `w` wide - a diamond.
-static func _leaf(f: Faces, c: Vector3, n: Vector3, t: Vector3, l: float, w: float, col: Color) -> void:
-	var b := n.cross(t).normalized()
-	var p0 := c - t * l * 0.5
-	var p1 := c + b * w * 0.5
-	var p2 := c + t * l * 0.5
-	var p3 := c - b * w * 0.5
-	f.quad(p0, p1, p2, p3, Vector2(0, 0), Vector2(0.05, 0), Vector2(0.05, 0.1), Vector2(0, 0.1), col, LEAF, n, t)
-	f.quad(p0, p1, p2, p3, Vector2(0, 0), Vector2(0.05, 0), Vector2(0.05, 0.1), Vector2(0, 0.1), col * 0.85, LEAF, -n, t)
-
 ## A stretch of dry-stone wall from `p` to `q` (on the ground; `u`, `w` their ups): its top, its two faces, its ends
 ## where it starts and stops.
 static func _wall(f: Faces, p: Vector3, q: Vector3, u: Vector3, w: Vector3, first: bool, last: bool) -> void:
-	_prism(f, p, q, u, w, WALL_W * 0.5, -0.15, WALL_H, DRY_STONE, STONE, first, last)
+	_prism(f, p, q, u, w, WALL_W * 0.46, -0.15, WALL_H - 0.06, DRY_STONE, STONE, first, last)
+	# (its cope: rough slabs laid across it, each its own size and slant)
+	var L := p.distance_to(q)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0)))
+	var z := (q - p).normalized()
+	var x := u.cross(z).normalized()
+	var d := 0.0
+	while d < L - 0.08:
+		var l := minf(rng.randf_range(0.26, 0.6), L - d)
+		if L - d - l < 0.15:
+			l = L - d
+		var c := p.lerp(q, (d + l * 0.5) / L) + u * (WALL_H - 0.02)
+		var fr := Transform3D(Basis(x, u, x.cross(u)) * Basis.from_euler(Vector3(rng.randf_range(-0.05, 0.05), rng.randf_range(-0.1, 0.1), rng.randf_range(-0.09, 0.09))), c)
+		var hw := WALL_W * 0.5 * rng.randf_range(0.94, 1.18)
+		var h := rng.randf_range(0.07, 0.15)
+		f.box(fr, Vector3(-hw, -0.06, -l * 0.5 + 0.008), Vector3(hw * rng.randf_range(0.9, 1.1), h, l * 0.5 - 0.008), DRY_STONE * rng.randf_range(0.82, 1.1), STONE)
+		d += l
 
 
 ## A stretch of a vine's leafy row (its leaves from VINE_LO to VINE_HI over the ground).
@@ -621,64 +582,10 @@ static func _prism(f: Faces, p: Vector3, q: Vector3, u: Vector3, w: Vector3, hw:
 
 # --- An olive tree ----------------------------------------------------------------------------------------------------
 
-## One olive tree (its foot at the origin, y up): a gnarled trunk leaning and splitting into two limbs, its crown a few
-## lumpy masses of silvery leaves - the groves' instances.
+## One olive tree (its foot at the origin, y up), every branch and leaf: the wild olive's near mesh (farm_plants.gd
+## olives - the groves draw its levels of detail), in tree_material().
 static func olive_tree() -> Array:
-	var f := Faces.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	var trunk := [Vector3(0, 0, 0), Vector3(0.15, 0.7, 0.05), Vector3(0.05, 1.4, -0.1)]
-	var radii := [0.28, 0.2, 0.17]
-	_tube(f, trunk, radii, TRUNK, WOOD)
-	for side: float in [-1.0, 1.0]:
-		_tube(f, [Vector3(0.05, 1.35, -0.1), Vector3(side * 0.6, 2.0, 0.2 * side), Vector3(side * 0.9, 2.5, 0.1)], [0.14, 0.1, 0.07], TRUNK, WOOD)
-	for blob: Array in [[Vector3(-0.8, 2.7, 0.1), 1.2], [Vector3(0.9, 2.8, 0.0), 1.25], [Vector3(0.05, 3.2, -0.2), 1.35], [Vector3(0.1, 2.6, 0.9), 1.0], [Vector3(0.0, 2.5, -1.0), 1.0]]:
-		# (each mass: a dark heart - no seeing through - under narrow silvery leaves standing out of it)
-		var c: Vector3 = blob[0]
-		var r := float(blob[1])
-		_blob(f, c, r * 0.62, rng, OLIVE_LEAF * 0.7, LEAF)
-		for k in 90:
-			var n := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 1), rng.randf_range(-1, 1)).normalized()
-			var p := c + n * r * rng.randf_range(0.6, 0.95)
-			var t := n.cross(Vector3(rng.randf_range(-1, 1), 1, rng.randf_range(-1, 1))).normalized()
-			var lc := OLIVE_LEAF.lerp(Color(0.62, 0.66, 0.55), rng.randf() * 0.6)
-			_leaf(f, p, (n + Vector3(0, 0.5, 0)).normalized(), t, rng.randf_range(0.2, 0.3), rng.randf_range(0.06, 0.09), lc)
-	return f.arrays()
-
-
-static func _tube(f: Faces, pts: Array, radii: Array, col: Color, kind: int) -> void:
-	var seg := 7
-	for k in pts.size() - 1:
-		var a: Vector3 = pts[k]
-		var b: Vector3 = pts[k + 1]
-		var ax := (b - a).normalized()
-		var s := ax.cross(Vector3.FORWARD if absf(ax.z) < 0.9 else Vector3.RIGHT).normalized()
-		var t := ax.cross(s)
-		var ra: float = radii[k]
-		var rb: float = radii[k + 1]
-		for i in seg:
-			var d0 := s * cos(TAU * i / seg) + t * sin(TAU * i / seg)
-			var d1 := s * cos(TAU * (i + 1) / seg) + t * sin(TAU * (i + 1) / seg)
-			var L := (b - a).length()
-			f.quad(a + d0 * ra, a + d1 * ra, b + d1 * rb, b + d0 * rb, Vector2(i * 0.2, 0), Vector2((i + 1) * 0.2, 0), Vector2((i + 1) * 0.2, L), Vector2(i * 0.2, L), col, kind, d0 + d1, d1 - d0)
-
-
-## A lumpy ball of leaves: a low sphere, its points pushed in and out.
-static func _blob(f: Faces, c: Vector3, r: float, rng: RandomNumberGenerator, col: Color, kind: int) -> void:
-	var nu := 8
-	var nv := 5
-	var P: Array = []
-	for j in nv + 1:
-		var th := PI * float(j) / nv
-		for i in nu:
-			var ph := TAU * float(i) / nu
-			var d := Vector3(sin(th) * cos(ph), cos(th) * 0.75, sin(th) * sin(ph))
-			P.append(c + d * r * rng.randf_range(0.8, 1.15))
-	for j in nv:
-		for i in nu:
-			var q := [P[j * nu + i], P[j * nu + (i + 1) % nu], P[(j + 1) * nu + (i + 1) % nu], P[(j + 1) * nu + i]]
-			var m: Vector3 = ((q[0] as Vector3) + (q[2] as Vector3)) * 0.5
-			f.quad(q[0], q[1], q[2], q[3], Vector2(i * r, j * r), Vector2((i + 1) * r, j * r), Vector2((i + 1) * r, (j + 1) * r), Vector2(i * r, (j + 1) * r), col, kind, m - c, (q[1] as Vector3) - (q[0] as Vector3))
+	return (_fp().call("olives")[0] as Dictionary)["near"]
 
 
 # --- The buildings (the city's building kit: CosmosTown.Builder) ------------------------------------------------------

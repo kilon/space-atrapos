@@ -29,6 +29,7 @@ const REACH := 2.3              # m: close enough to take it
 const LAST := 240.0             # s it lies there
 const LAST_WRECK := 900.0       # (a caravan's remains, robbed out of your sight)
 const LOOT_CLASS := "res://scripts/world/life/cosmos_loot.gd"
+const DEVICE_LOOK := "res://scripts/world/looks/device_look.gd"
 const ITEMS_LOOK := "res://scripts/world/looks/loot_items_look.gd"
 const GLOW_SHADER := "res://shaders/world/loot_glow.gdshader"
 const HOVER := 0.32              # m over the ground each thing floats
@@ -213,6 +214,9 @@ func _thing(root: Node3D, id: String, off: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = "Thing"
 	var shape := str((load(ITEMS_LOOK) as GDScript).call("shape_of", id))
+	var dev := str((load(DEVICE_LOOK) as GDScript).call("shape_of", id))   # (a device, a part: the model its icon's taken of)
+	if dev != "":
+		shape = "dev:" + dev
 	mi.set_meta("loot_shape", shape)
 	mi.mesh = item_mesh(shape)
 	mi.material_override = item_material(id)
@@ -334,7 +338,15 @@ func _pieces(delta: float) -> void:
 	var here: bool = w != null and is_instance_valid(w) and w.get("deck") == null and not w.get("downed")
 	var chest: Vector3 = (w.global_position + w.up() * 0.9) if here and w.has_method("up") else Vector3.INF
 	for e in drops.duplicate():
-		if not e.get("piece", false) or not is_instance_valid(e["node"]):
+		if not is_instance_valid(e["node"]):
+			continue
+		if not e.get("piece", false):   # (a bundle - your own gear where you fell, a caravan's remains: yours as you come to it, no click - 2026-12-22, the user's call)
+			var by: bool = here and (e["node"] as Node3D).global_position.distance_to(w.global_position) < MAGNET_R
+			if not by:
+				e["tried"] = false
+			elif not e.get("tried", false) and _room(e):
+				e["tried"] = true   # (what doesn't fit stays in it: tried again once you've been away)
+				give(e, true)
 			continue
 		var node: Node3D = e["node"]
 		var parent := node.get_parent() as Node3D
@@ -630,6 +642,7 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 					add.call("credits", rng.randi_range(15, 90))
 				if rng.randf() < 0.4:
 					add.call(["wine", "olive_oil", "figs", "honey"][rng.randi() % 4], 1)
+	load("res://scripts/sim/ammo.gd").with_guns(out, rng)   # (a gun it leaves: its ammunition with it)
 	for id in out.keys():   # (only what the catalogue knows)
 		if id != "credits" and not Items.exists(id):
 			out.erase(id)
@@ -643,6 +656,8 @@ static func contents_for(body: Node, rng: RandomNumberGenerator) -> Dictionary:
 ## A shape's model (loot_items_look.gd's SHAPES; shared): built on a worker the first time it's asked for - null till
 ## it's in (_fill gives it then). Engine meta "loot_item_meshes": shape -> {job} / {mesh}.
 static func item_mesh(shape: String) -> Mesh:
+	if shape.begins_with("dev:"):
+		return load("res://scripts/ui/item_render.gd").call("device_mesh", shape.substr(4))
 	var all: Dictionary = Engine.get_meta("loot_item_meshes") if Engine.has_meta("loot_item_meshes") else {}
 	if not Engine.has_meta("loot_item_meshes"):
 		Engine.set_meta("loot_item_meshes", all)
@@ -681,7 +696,8 @@ static func item_material(id: String) -> ShaderMaterial:
 		Engine.set_meta("loot_item_mats", all)
 	if all.has(id):
 		return all[id]
-	var cs: Array = (load(ITEMS_LOOK) as GDScript).call("colours_of", id)
+	var by: GDScript = load(DEVICE_LOOK if str((load(DEVICE_LOOK) as GDScript).call("shape_of", id)) != "" else ITEMS_LOOK)
+	var cs: Array = by.call("colours_of", id)
 	var m: ShaderMaterial = load("res://scripts/world/ecurve/ec_materials.gd").call("make_palette", "minoa", "hull")
 	m.set_shader_parameter("p_main", cs[0])
 	m.set_shader_parameter("p_accent", cs[1])

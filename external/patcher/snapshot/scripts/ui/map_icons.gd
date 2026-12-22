@@ -30,8 +30,18 @@ static func badge(ci: CanvasItem, at: Vector2, r: float, col: Color, kind: Strin
 		var rr := r * (1.25 + 0.22 * k) + pulse * 3.0
 		ci.draw_texture_rect(d, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, Color(col, 0.07 + 0.03 * pulse))
 	ci.draw_texture_rect(d, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(NeonTheme.BG, 0.88))
-	ci.draw_arc(at, r, 0.0, TAU, 40, col, maxf(1.5, r * 0.11), true)
-	ci.draw_arc(at, r * 0.8, 0.0, TAU, 32, Color(col, 0.35), 1.0, true)
+	# (a six-sided plate with a fine inner line, its two side corners marked)
+	var out := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for k in 7:
+		var v := Vector2.from_angle(PI / 6.0 + k * TAU / 6.0)
+		out.append(at + v * r * 1.04)
+		inner.append(at + v * r * 0.84)
+	ci.draw_colored_polygon(out.slice(0, 6), Color(col.darkened(0.72), 0.75))
+	ci.draw_polyline(out, col, maxf(1.5, r * 0.1), true)
+	ci.draw_polyline(inner, Color(col, 0.35), 1.0, true)
+	for sx: float in [-1.0, 1.0]:
+		ci.draw_line(at + Vector2(sx * r * 0.98, -r * 0.2), at + Vector2(sx * r * 0.98, r * 0.2), col.lightened(0.35), maxf(2.0, r * 0.18), true)
 	glyph(ci, at, r * 0.58, col.lightened(0.25), kind)
 
 

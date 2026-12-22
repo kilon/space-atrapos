@@ -39,8 +39,8 @@ const REPLAN := 8.0             # m the eye moves before the area's cells are wo
 const CHECK_S := 0.25           # s between looks round (which sea, the area)
 const SNOW_N := 300
 const SNOW_BOX := 14.0
-const SCHOOLS := 4
-const JELLIES := 9
+const SCHOOLS := 7
+const JELLIES := 14
 
 var cosmos: Node
 var planet: CosmosPlanet = null    # the sea world the eye's at (null: none near)
@@ -374,6 +374,7 @@ func _make_nodes() -> void:
 		_root.add_child(mmi)
 		_mmis.append(mmi)
 	var rmat := ShaderMaterial.new()
+	load("res://scripts/world/looks/surface_tex.gd").ensure()
 	rmat.shader = ROCK
 	rmat.set_shader_parameter("noise_tex", noise)
 	rmat.set_shader_parameter("tone", design["rock_tone"])
@@ -655,8 +656,8 @@ func _update_look(local: Vector3) -> void:
 			elif body == 2:
 				wcol = wcol.lerp(Color(0.16, 0.3, 0.22), 0.45)
 			m.set_shader_parameter("water", wcol)
-			m.set_shader_parameter("absorb", [Vector3(0.16, 0.045, 0.032), Vector3(0.3, 0.12, 0.16), Vector3(0.24, 0.09, 0.1)][body])
-			m.set_shader_parameter("extinct", [Vector3(0.13, 0.052, 0.042), Vector3(0.3, 0.17, 0.19), Vector3(0.22, 0.12, 0.13)][body])
+			m.set_shader_parameter("absorb", [Vector3(0.105, 0.04, 0.03), Vector3(0.3, 0.12, 0.16), Vector3(0.24, 0.09, 0.1)][body])
+			m.set_shader_parameter("extinct", [Vector3(0.082, 0.046, 0.038), Vector3(0.3, 0.17, 0.19), Vector3(0.22, 0.12, 0.13)][body])
 		m.set_shader_parameter("eye_depth", eye_depth)
 		m.set_shader_parameter("light_dir", lw)
 		m.set_shader_parameter("sun_dir", sun)
