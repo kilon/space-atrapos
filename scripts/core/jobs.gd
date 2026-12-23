@@ -30,11 +30,28 @@ static var _dropped: Array = []   # ids let go (drop): collected once done
 static var loading := false
 
 
+## ...but never on all of them at once: the renderer sorts what it draws on the pool too and waits for it - every thread
+## at a station (half a second each), the world's first picture stood still that long under the loading screen. Past
+## this many the next ones take the background threads (three of the project's twelve): some always left for drawing.
+const FAST := 4
+
+
+## How many of the loading's own jobs are at work or waiting.
+static func _fast() -> int:
+	var n := 0
+	for id in _jobs.keys():
+		var j = _jobs.get(id)
+		if j != null and j.get("fast", false) and not WorkerThreadPool.is_task_completed(int(j["task"])):
+			n += 1
+	return n
+
+
 ## A job (as WorkerThreadPool.add_task): its id.
 static func add(f: Callable, high_priority := false, description := "") -> int:
 	_n += 1
 	if high_priority or not OS.has_feature("web"):
-		_jobs[_n] = {"task": WorkerThreadPool.add_task(f, high_priority or loading, description), "name": description}
+		var fast := not high_priority and loading and _fast() < FAST
+		_jobs[_n] = {"task": WorkerThreadPool.add_task(f, high_priority or fast, description), "name": description, "fast": fast}
 		return _n
 	_jobs[_n] = {"task": -1, "f": f, "name": description}
 	_queue.append(_n)
@@ -168,14 +185,16 @@ static func wait_all() -> void:
 ## Quitting, last of all: every pool task still held - running, or done and never collected, made anywhere (a
 ## mesh's LOD chain, a cage, a threaded step no one tracks) - waited for. One left in the pool when the engine shuts
 ## down is freed after the scripts it calls: the exit hung (one still running) or crashed (one done). Task ids count
-## up from 1: the newest `span` looked at (an id already collected is no task - the engine's complaint muted).
-static func sweep_pool(span := 20000) -> int:
+## up from 1: every one looked at (an id already collected is no task - the engine's complaint muted; under a millisecond
+## for 20000. Only the newest 20000 were, till 2026-12-23: a long game makes more, and the older ones still held - their
+## meshes freed after the renderer - crashed the exit).
+static func sweep_pool() -> int:
 	var top := WorkerThreadPool.add_task(func(): pass, true, "exit sweep")
 	WorkerThreadPool.wait_for_task_completion(top)
 	var said := Engine.print_error_messages
 	Engine.print_error_messages = false
 	var n := 0
-	for id in range(maxi(1, top - span), top):
+	for id in range(1, top):
 		if WorkerThreadPool.wait_for_task_completion(id) == OK:
 			n += 1
 	Engine.print_error_messages = said
@@ -202,7 +221,7 @@ static func quit_when_quiet(tree: SceneTree, code := 0, cap_s := 15.0) -> void:
 		WorkerThreadPool.wait_for_task_completion(top)
 		if top == from:
 			break   # (nothing made since the last sweep: quiet)
-		var lo := maxi(from, top - 20000)
+		var lo := from   # (every one: a task older than the newest 20000, still held, crashed the exit)
 		var th := Thread.new()
 		th.start(func():
 			var said := Engine.print_error_messages
@@ -271,7 +290,7 @@ static func wait(id: int) -> void:
 
 ## (Each frame) The jobs let go collected once done; (a browser) the next job started once the last is done.
 static func _pump() -> void:
-	if not _dropped.is_empty():
+	if not _dropped.is_empty() and not Engine.get_main_loop().has_meta("quitting"):   # (quitting: the sweep collects them all)
 		var gone: Array = _dropped.filter(func(id): return not _jobs.has(id) or WorkerThreadPool.is_task_completed(int(_jobs[id]["task"])))
 		for id in gone:
 			_dropped.erase(id)

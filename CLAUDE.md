@@ -102,7 +102,9 @@ write new memories there** (external/claude/README.md: linking it so it loads by
 - `native/` - the game's C++ (since 2026-12-23, the user: "start porting things to C and C++"): a GDExtension on Godot's plain
   C interface, built by `python3 native/build.py` (clang + lld; Linux and Windows from Linux; the built files in native/bin
   go into git), loaded by scripts/core/native.gd. Ported: the ground (AtrGround, AtrWater: planet_shape.gd, planet_water.gd,
-  cosmos_planet.gd's patches) and the mesh simplifier (AtrSimplify: lod_morph.gd). The scripts stay as the fallback and the
+  cosmos_planet.gd's patches), the mesh simplifier (AtrSimplify: lod_morph.gd), the
+  markets' warm-up (AtrEconomy: galaxy.gd), where plants stand (AtrPlants: flora_lods.gd, cosmos_planet.gd's near field), the ECurve
+  mesher (AtrMesher: ec_mesher.gd); AtrMemory gives freed memory back (memory_back.gd). The scripts stay as the fallback and the
   reference: **a formula changed in one is changed in both** (tests/test_native_*.gd compare them to the last bit);
   `ATRAPOS_NATIVE=0` runs without it. A rebuilt library needs the game restarted.
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc

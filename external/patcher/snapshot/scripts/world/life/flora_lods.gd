@@ -1064,6 +1064,7 @@ static func own(flora: Array, shape: PlanetShape, radius: float, seed: int, n: V
 	var area := pow(span * radius * 0.9, 2.0) / 100.0
 	var step := 1.2 / radius
 	var rng := RandomNumberGenerator.new()
+	var nat := native(shape)
 	for k in flora.size():
 		var sp: Dictionary = flora[k]
 		if not is_stand(sp):
@@ -1076,8 +1077,14 @@ static func own(flora: Array, shape: PlanetShape, radius: float, seed: int, n: V
 		var f_hi := share(top)
 		if f_lo - f_hi <= 1e-6:
 			continue
+		var many := float(sp["density"]) * area * (f_lo - f_hi)
+		if nat != null:
+			var got := _own_native(nat, sp, shape, radius, hash([seed, k, 77]), n, u, v, a0, b0, span, lo, top, f_lo, f_hi, many, hs, patch, exact, gstep, cell_m, step)
+			if not got.is_empty():
+				out[k] = got
+			continue
 		rng.seed = hash([seed, k, 77])
-		var cnt := int(float(sp["density"]) * area * (f_lo - f_hi) + rng.randf())
+		var cnt := int(many + rng.randf())
 		var rec := PackedFloat32Array()
 		var tilt: float = sp["tilt"]
 		var small: float = float(sp["size"].x) * 0.65
@@ -1155,10 +1162,40 @@ static func own(flora: Array, shape: PlanetShape, radius: float, seed: int, n: V
 	return out
 
 
+## The native library's side of these (native/src/plants.cpp: own, inherit, build and the planet's near field, the same to
+## the last bit: a formula changed here is changed there - tests/test_native_plants.gd), or null: `shape`'s ground isn't native.
+static func native(shape: PlanetShape) -> RefCounted:
+	if shape == null or shape._nat == null:
+		return null
+	return (load("res://scripts/core/native.gd") as GDScript).call("make", &"AtrPlants")
+
+
+static func _own_native(nat: RefCounted, sp: Dictionary, shape: PlanetShape, radius: float, seed: int, n: Vector3, u: Vector3, v: Vector3,
+		a0: float, b0: float, span: float, lo: float, top: float, f_lo: float, f_hi: float, many: float, hs: PackedFloat32Array,
+		patch: int, exact: bool, gstep: float, cell_m: float, step: float) -> PackedFloat32Array:
+	var off: Vector3 = sp["off"]
+	var size: Vector2 = sp["size"]
+	var c: Color = shape.look.get("land_mid", Color(0.4, 0.4, 0.3))
+	return nat.own([shape._nat.handle(), sp["noise"], n, u, v,
+		PackedFloat64Array([a0, b0, span, radius, lo, top, f_lo, f_hi, many, float(sp["tilt"]), size.x * 0.65, float(sp["group"]),
+			float(sp["wood"]), float(sp["lone"]), off.x, off.y, off.z, maxf(shape.amp, 1.0), float(sp["min_h"]), float(sp["max_h"]),
+			float(sp["max_slope"]), float(sp.get("green", 0.0)), clampf((c.g - maxf(c.r, c.b)) * 5.0, 0.0, 1.0), size.x, size.y,
+			gstep, cell_m, step, 0.35 if sp["kind"] == "grass" else 0.08]),
+		PackedInt32Array([ceili(span * radius / (minf(340.0, float(sp["group"])) * 0.25)), patch, 1 if exact else 0, shape.sea,
+			1 if sp["kind"] == "crystal" else 0, 1 if bool(sp.get("shore", false)) else 0, 1 if bool(sp.get("lowland", false)) else 0]),
+		hs, seed])
+
+
 ## The records of `all` on the square (a0, b0, span) - and `own` added.
-static func inherit(all: Dictionary, a0: float, b0: float, span: float, mine: Dictionary) -> Dictionary:
+static func inherit(all: Dictionary, a0: float, b0: float, span: float, mine: Dictionary, plain := false) -> Dictionary:
 	var out := {}
+	var nat: RefCounted = null if plain else (load("res://scripts/core/native.gd") as GDScript).call("make", &"AtrPlants")   # (plain: the tests')
 	for k in all:
+		if nat != null:
+			var got: PackedFloat32Array = nat.inherit([all[k], a0, b0, span, PackedFloat32Array()])
+			if not got.is_empty():
+				out[k] = got
+			continue
 		var src: PackedFloat32Array = all[k]
 		var rec := PackedFloat32Array()
 		for i in range(0, src.size(), REC):
@@ -1189,6 +1226,29 @@ static func build(flora: Array, shape: PlanetShape, radius: float, all: Dictiona
 	var imp_r := 0.0
 	var G := patch + 3
 	var step := span / patch
+	var nat := native(shape)
+	if nat != null and is_same(shape.radius, radius):
+		var recs: Array = []
+		var P := PackedFloat64Array()
+		for k in all:
+			var sp: Dictionary = flora[k]
+			var iv: Vector4 = sp.get("imp", Vector4(-1, 1, 1, 0.6))
+			recs.append(all[k])
+			P.append_array(PackedFloat64Array([float(sp["h"]), iv.x, iv.y, iv.z, iv.w, float(sp["solid"]), float(sp["tall"]), float(sp["glow"])]))
+		var o: Array = nat.build([shape._nat.handle(), recs, P, PackedFloat64Array([a0, b0, step, x_of(IMP - LOD_T * 0.5)]), centre, hs,
+			PackedInt32Array([patch, 1 if exact else 0]), digs, bare])
+		var at := 5
+		for k in all:
+			if not (o[at] as PackedFloat32Array).is_empty():
+				out[k] = _bunch(o, at)
+			at += 3
+		if not (o[2] as PackedFloat32Array).is_empty():
+			out["imp"] = _bunch(o, 2)
+		if solids != null:
+			var sz: PackedFloat64Array = o[1]
+			for i in (o[0] as PackedVector3Array).size():
+				solids.append([o[0][i], sz[i * 2], sz[i * 2 + 1]])
+		return out
 	for k in all:
 		var sp: Dictionary = flora[k]
 		var src: PackedFloat32Array = all[k]
@@ -1254,6 +1314,13 @@ static func build(flora: Array, shape: PlanetShape, radius: float, all: Dictiona
 	if imp_n > 0:
 		out["imp"] = [imp, imp_n, imp_lo, imp_hi, imp_r, imp_box]   # (sizes in m, not scales)
 	return out
+
+
+## A native build's bunch at `i` as build() gives it.
+static func _bunch(o: Array, i: int) -> Array:
+	var s: PackedFloat64Array = o[i + 1]
+	var b: PackedVector3Array = o[i + 2]
+	return [o[i], int(s[0]), s[1], s[2], s[3], AABB(b[0], b[1])]
 
 
 ## Ground built over (PlanetShape.bare, from its list as the main thread had it -

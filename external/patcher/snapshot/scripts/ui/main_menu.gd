@@ -41,6 +41,8 @@ func _ready() -> void:
 	load("res://scripts/core/cache_janitor.gd").start()   # (the game's caches cleaned of what's no longer used - a worker, once a day)
 	if get_tree().current_scene == self:
 		NeonTheme.set_empire("")   # title screen: the neutral neon look
+		load("res://scripts/core/memory_back.gd").soon(2.0)   # (a game left: its memory back to the system - and once more when the title has let go of the rest)
+		load("res://scripts/core/memory_back.gd").soon(8.0)
 	%StartButton.pressed.connect(_on_start)
 	%SaveButton.pressed.connect(_on_save)
 	%LoadButton.pressed.connect(_on_load)

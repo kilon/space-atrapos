@@ -715,14 +715,13 @@ func new_game_async(progress := Callable(), warm_later := false) -> void:
 		_warm_up_economy()   # (not waited for)
 		return
 	var ids := stations.keys()
-	for i in 60:
-		for sid in ids:
-			_economy_tick_station(sid, false)
-			if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
-				if progress.is_valid():
-					progress.call(i / 60.0)
-				await get_tree().process_frame
-				t0 = Time.get_ticks_usec()
+	for i in ids.size():
+		_economy_ticks_station(ids[i], 60)
+		if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
+			if progress.is_valid():
+				progress.call(float(i) / ids.size())
+			await get_tree().process_frame
+			t0 = Time.get_ticks_usec()
 	for sid in ids:
 		_note_prices(sid)
 		if Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:
@@ -741,15 +740,14 @@ func _warm_up_economy() -> void:
 	set_meta("warming", true)   # (the loading screen waits for it - LoadVeil)
 	var ids := stations.keys()
 	var t0 := Time.get_ticks_usec()
-	for i in 60:
-		for sid in ids:
-			if not stations.has(sid):
-				set_meta("warming", false)
-				return   # (another game started meanwhile)
-			_economy_tick_station(sid, false)
-			if Time.get_ticks_usec() - t0 > _warm_budget():
-				await get_tree().process_frame
-				t0 = Time.get_ticks_usec()
+	for sid in ids:   # (a station at a time: none asks another's)
+		if not stations.has(sid):
+			set_meta("warming", false)
+			return   # (another game started meanwhile)
+		_economy_ticks_station(sid, 60)
+		if Time.get_ticks_usec() - t0 > _warm_budget():
+			await get_tree().process_frame
+			t0 = Time.get_ticks_usec()
 	for sid in ids:
 		if stations.has(sid):
 			_note_prices(sid)
@@ -773,8 +771,8 @@ func new_game(announce := true, map_only := false) -> void:
 		# Warm the economy up so prices and stocks start out lived-in (without
 		# noting each tick's prices - every good priced afresh, uncached, was
 		# 3.5 s of the new game's start; the trend starts from today's).
-		for i in 60:
-			_economy_tick(false)
+		for sid in stations:
+			_economy_ticks_station(sid, 60)
 	_new_game_end(announce, map_only)
 
 
@@ -2014,6 +2012,68 @@ var _eco_acc := 0.0        # stations due (fractional: by time)
 func _economy_tick(note := true) -> void:
 	for sid in stations:
 		_economy_tick_station(sid, note)
+
+
+## `n` ticks of station `sid`'s market in one go, no prices noted (a new game's warm-up): by the native library
+## (native/src/economy.cpp - _economy_tick_station's steps, one for one: change both), else tick by tick. The same to
+## the last bit (tests/test_native_economy.gd).
+func _economy_ticks_station(sid, n: int) -> void:
+	var st: Dictionary = stations[sid]
+	var nat: RefCounted = load("res://scripts/core/native.gd").make(&"AtrEconomy") if (st.get("impact", {}) as Dictionary).is_empty() else null
+	if nat == null or n <= 0:
+		for i in n:
+			_economy_tick_station(sid, false)
+		return
+	var e: Dictionary = ECONOMIES[st["economy"]]
+	var war_mult := WAR_DEMAND if _empire_at_war(owner_of(st["system"])) else 1.0
+	var state: Dictionary = STATES[state_of(st["system"])]
+	var demand: Dictionary = state.get("demand", {})
+	var g: Dictionary = _econ_goods.get(st["economy"], {})
+	var gp: Dictionary = g.get("produce", {})
+	var gc: Dictionary = g.get("consume", {})
+	var stock: Dictionary = st["stock"]
+	for list: Dictionary in [gp, gc]:   # (in the order the first tick adds them)
+		for c in list:
+			if not stock.has(c):
+				stock[c] = 0.0
+	var at := {}
+	var have := PackedFloat64Array()
+	for c in stock:
+		at[c] = have.size()
+		have.append(float(stock[c]))
+	var steps: Array = []   # [0 made / 1 used / 2 the state's demand / 3 drifting, the good, how much, its other number, a last factor]
+	for c in e["produce"]:
+		steps.append([0, c, e["produce"][c] * TICK * RATE, 320.0 if c != "alien_alloy" else 30.0, 1.0])
+	for c in e["consume"]:
+		steps.append([1, c, e["consume"][c] * TICK * RATE, war_mult if c in WAR_GOODS else 1.0, float(demand.get(c, 1.0))])
+	for c in gp:
+		steps.append([0, c, gp[c] * TICK * RATE, 320.0, 1.0])
+	for c in gc:
+		steps.append([1, c, gc[c] * TICK * RATE, 1.0, 1.0])
+	for c in demand:
+		if not e["consume"].has(c):
+			steps.append([2, c, 1.2 * RATE * TICK * float(demand[c]), 0.0, 1.0])
+	for c in stock:
+		if not e["produce"].has(c) and not e["consume"].has(c) and not gp.has(c) and not gc.has(c):
+			steps.append([3, c, 0.075 * TICK, 100.0 if c != "alien_alloy" else 10.0, 1.0])
+	var what := PackedInt32Array()
+	var slot := PackedInt32Array()
+	var amount := PackedFloat64Array()
+	var other := PackedFloat64Array()
+	var more := PackedFloat64Array()
+	for s: Array in steps:
+		what.append(s[0])
+		slot.append(at[s[1]])
+		amount.append(s[2])
+		other.append(s[3])
+		more.append(s[4])
+	var inputs := PackedInt32Array()
+	for c in INPUTS.get(st["economy"], []):
+		inputs.append(at.get(c, -1))
+	var out: PackedFloat64Array = nat.run([have, what, slot, amount, other, more, inputs, n, float(state.get("produce", 1.0))])
+	for c in stock:
+		stock[c] = out[at[c]]
+	st["efficiency"] = out[-1]
 
 
 func _economy_tick_station(sid, note := true) -> void:

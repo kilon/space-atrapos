@@ -1,0 +1,1076 @@
+{
+ "id": "0133",
+ "title": "Smoother Loading and More Native Code",
+ "date": "2026-12-24",
+ "summary": "The game loads more smoothly and does more of its heavy work in fast native code. New games and gate jumps no longer freeze for half a second behind the loading screen, and stations arrive without a stutter. Where plants stand, how camps, ships and creatures are built from their pieces, and the markets of a new galaxy are now worked out in C++, several times faster and exactly as before. Roads are laid once instead of twice, finished models are kept on disk for next time, memory the game no longer needs goes back to your computer, and closing the game after a long session no longer crashes.",
+ "steps": [
+  {
+   "title": "No more crash when the game closes",
+   "text": "Closing after a long session could crash: background tasks past the newest 20 000 were never collected (508 of 20 894 in one run), and some meshes were freed after the renderer had gone. Every task is collected now, and what the scripts keep is let go first.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "NO MORE CRASH WHEN THE GAME CLOSES",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "jobs.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "settings.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "statics.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Stations arrive without a hitch",
+   "text": "A station's body (480 000 corners) got its levels of detail on the main thread: 28-33 ms frames, four in a row near the pirate camp. Its mesh and its levels are made whole on workers now and handed over; corners the same in every way joined. The levels' queue: 0.42 -> 0.08 ms a frame. Leaving a sea wreck, a dungeon or a station no longer waits for its half-made build (up to 1.6 s, 0.5 s before).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "STATIONS ARRIVE WITHOUT A HITCH",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "lod_kit.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cosmos_station.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "sea_wrecks.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_dungeon.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "33 ms",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "0.08 ms",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "A new galaxy's markets in C++",
+   "text": "The sixty warm-up ticks of a new game's 537 station markets: 2128 ms of script, now 72 ms in C++, the same to the last bit.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "A NEW GALAXY'S MARKETS IN C++",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "galaxy.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_native_economy.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "2128 ms",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "72 ms",
+     "size": 18,
+     "delay": 0.7
+    }
+   ]
+  },
+  {
+   "title": "Memory given back",
+   "text": "What the game has freed goes back to the system as a loading screen closes and at the title (Linux): about 0.27 GB less in a game, 0.65 GB less back at the title.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "MEMORY GIVEN BACK",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "memory_back.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "load_veil.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "main_menu.gd",
+     "size": 18,
+     "delay": 0.5
+    }
+   ]
+  },
+  {
+   "title": "Plants and built pieces in C++",
+   "text": "Where each tree, shrub and flower stands: 89 ms by the scripts, 14 ms native. The mesher of everything built of pieces: a pirate camp's 7861 pieces in 1.5 s, not 4.0 s. Both the same to the last bit. Roads are laid once, not twice, and models' levels of detail are kept on disk.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "PLANTS, BUILT PIECES AND ROADS WORKED OUT FASTER...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "test_native_plants.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "test_native_mesher.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "ec_kit.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "lod_kit.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "89 ms",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "14 ms",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Loading screens don't freeze any more",
+   "text": "A gate jump and a new game stood still for 0.3-0.9 s under the loading screen: the world's jobs took all ten worker threads, and the renderer, which sorts its first picture on the same threads, waited for one (a station takes half a second).",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "LOADING SCREENS DON'T FREEZE ANY MORE",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "jobs.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "fps_tour.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "0.9 s",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "86 ms",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "46 ms",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "2.1 s",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -102,7 +102,9 @@ ## Code layout\n - `native/` - the game's C++ (since 2026-12-23, the user: \"start porting things to C and C++\"): a GDExtension on Godot's plain\n   C interface, built by `python3 native/build.py` (clang + lld; Linux and Windows from Linux; the built files in native/bin\n   go into git), loaded by scripts/core/native.gd. Ported: the ground (AtrGround, AtrWater: planet_shape.gd, planet_water.gd,\n-  cosmos_planet.gd's patches) and the mesh simplifier (AtrSimplify: lod_morph.gd). The scripts stay as the fallback and the\n+  cosmos_planet.gd's patches), the mesh simplifier (AtrSimplify: lod_morph.gd), the\n+  markets' warm-up (AtrEconomy: galaxy.gd), where plants stand (AtrPlants: flora_lods.gd, cosmos_planet.gd's near field), the ECurve\n+  mesher (AtrMesher: ec_mesher.gd); AtrMemory gives freed memory back (memory_back.gd). The scripts stay as the fallback and the\n   reference: **a formula changed in one is changed in both** (tests/test_native_*.gd compare them to the last bit);\n   `ATRAPOS_NATIVE=0` runs without it. A rebuilt library needs the game restarted.\n - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc",
+      "added": 3,
+      "removed": 1,
+      "title": "## Code layout",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 3,
+    "removed": 1
+   },
+   {
+    "path": "native/build.py",
+    "kind": "modified",
+    "explanation": "Changed: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -16,7 +16,7 @@ # \n FLAGS = [\"-std=c++20\", \"-O3\", \"-ffp-contract=off\", \"-fno-math-errno\", \"-fno-builtin-pow\", \"-fno-exceptions\", \"-fno-rtti\", \"-fno-threadsafe-statics\", \"-fvisibility=hidden\",\n          \"-fno-stack-protector\", \"-Wall\", \"-Wextra\", \"-Wno-missing-field-initializers\"]\n # (what it takes from Windows' own C library: every Windows since 7 has it)\n-MSVCRT = [\"floor\", \"exp\", \"pow\", \"sin\", \"cos\", \"tan\", \"memcpy\", \"memset\", \"memmove\"]\n+MSVCRT = [\"floor\", \"exp\", \"pow\", \"sin\", \"cos\", \"tan\", \"atan2\", \"memcpy\", \"memset\", \"memmove\"]\n \n \n def run(*cmd):",
+      "added": 1,
+      "removed": 1,
+      "title": "#",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "project.godot",
+    "kind": "modified",
+    "explanation": "Changed: Loading screens don't freeze any more.",
+    "hunks": [
+     {
+      "diff": "@@ -169,6 +169,6 @@ \n \n [threading]\n \n-worker_pool/max_threads=10\n+worker_pool/max_threads=12\n worker_pool/low_priority_thread_ratio=0.3\n worker_pool/low_priority_thread_ratio.web=0.6",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 169,6",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/core/jobs.gd",
+    "kind": "modified",
+    "explanation": "Changed: No more crash when the game closes; Loading screens don't freeze any more.",
+    "hunks": [
+     {
+      "diff": "@@ -30,11 +30,28 @@ ## ground's - go on every worker thread, not only the few ba\n static var loading := false\n \n \n+## ...but never on all of them at once: the renderer sorts what it draws on the pool too and waits for it - every thread\n+## at a station (half a second each), the world's first picture stood still that long under the loading screen. Past\n+## this many the next ones take the background threads (three of the project's twelve): some always left for drawing.\n+const FAST := 4\n+\n+\n+## How many of the loading's own jobs are at work or waiting.\n+static func _fast() -> int:\n+\tvar n := 0\n+\tfor id in _jobs.keys():\n+\t\tvar j = _jobs.get(id)\n+\t\tif j != null and j.get(\"fast\", false) and not WorkerThreadPool.is_task_completed(int(j[\"task\"])):\n+\t\t\tn += 1\n+\treturn n\n+\n+\n ## A job (as WorkerThreadPool.add_task): its id.\n static func add(f: Callable, high_priority := false, description := \"\") -> int:\n \t_n += 1\n \tif high_priority or not OS.has_feature(\"web\"):\n-\t\t_jobs[_n] = {\"task\": WorkerThreadPool.add_task(f, high_priority or loading, description), \"name\": description}\n+\t\tvar fast := not high_priority and loading and _fast() < FAST\n+\t\t_jobs[_n] = {\"task\": WorkerThreadPool.add_task(f, high_priority or fast, description), \"name\": description, \"fast\": fast}\n \t\treturn _n\n \t_jobs[_n] = {\"task\": -1, \"f\": f, \"name\": description}\n \t_queue.append(_n)",
+      "added": 18,
+      "removed": 1,
+      "title": "## ground's - go on every worker thread, not only the few ba",
+      "note": "+18 -1 lines."
+     },
+     {
+      "diff": "@@ -168,14 +185,16 @@ ## Quitting, last of all: every pool task still held - runni\n ## Quitting, last of all: every pool task still held - running, or done and never collected, made anywhere (a\n ## mesh's LOD chain, a cage, a threaded step no one tracks) - waited for. One left in the pool when the engine shuts\n ## down is freed after the scripts it calls: the exit hung (one still running) or crashed (one done). Task ids count\n-## up from 1: the newest `span` looked at (an id already collected is no task - the engine's complaint muted).\n-static func sweep_pool(span := 20000) -> int:\n+## up from 1: every one looked at (an id already collected is no task - the engine's complaint muted; under a millisecond\n+## for 20000. Only the newest 20000 were, till 2026-12-23: a long game makes more, and the older ones still held - their\n+## meshes freed after the renderer - crashed the exit).\n+static func sweep_pool() -> int:\n \tvar top := WorkerThreadPool.add_task(func(): pass, true, \"exit sweep\")\n \tWorkerThreadPool.wait_for_task_completion(top)\n \tvar said := Engine.print_error_messages\n \tEngine.print_error_messages = false\n \tvar n := 0\n-\tfor id in range(maxi(1, top - span), top):\n+\tfor id in range(1, top):\n \t\tif WorkerThreadPool.wait_for_task_completion(id) == OK:\n \t\t\tn += 1\n \tEngine.print_error_messages = said",
+      "added": 5,
+      "removed": 3,
+      "title": "## Quitting, last of all: every pool task still held - runni",
+      "note": "+5 -3 lines."
+     },
+     {
+      "diff": "@@ -202,7 +221,7 @@ static func quit_when_quiet\n \t\tWorkerThreadPool.wait_for_task_completion(top)\n \t\tif top == from:\n \t\t\tbreak   # (nothing made since the last sweep: quiet)\n-\t\tvar lo := maxi(from, top - 20000)\n+\t\tvar lo := from   # (every one: a task older than the newest 20000, still held, crashed the exit)\n \t\tvar th := Thread.new()\n \t\tth.start(func():\n \t\t\tvar said := Engine.print_error_messages",
+      "added": 1,
+      "removed": 1,
+      "title": "static func quit_when_quiet",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -271,7 +290,7 @@ static func wait\n \n ## (Each frame) The jobs let go collected once done; (a browser) the next job started once the last is done.\n static func _pump() -> void:\n-\tif not _dropped.is_empty():\n+\tif not _dropped.is_empty() and not Engine.get_main_loop().has_meta(\"quitting\"):   # (quitting: the sweep collects them all)\n \t\tvar gone: Array = _dropped.filter(func(id): return not _jobs.has(id) or WorkerThreadPool.is_task_completed(int(_jobs[id][\"task\"])))\n \t\tfor id in gone:\n \t\t\t_dropped.erase(id)",
+      "added": 1,
+      "removed": 1,
+      "title": "static func wait",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 25,
+    "removed": 6
+   },
+   {
+    "path": "scripts/core/load_veil.gd",
+    "kind": "modified",
+    "explanation": "Changed: Memory given back.",
+    "hunks": [
+     {
+      "diff": "@@ -258,6 +258,7 @@ func _more_to_load\n \n func _close() -> void:\n \t_closing = true\n+\tload(\"res://scripts/core/memory_back.gd\").soon()   # (what the loading freed, back to the system)\n \tvar tw := create_tween()\n \ttw.tween_property(_root, \"modulate:a\", 0.0, FADE)\n \ttw.tween_callback(queue_free)",
+      "added": 1,
+      "removed": 0,
+      "title": "func _more_to_load",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/memory_back.gd",
+    "kind": "new",
+    "explanation": "New: Memory given back.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,17 @@ \n+extends RefCounted\n+## Memory the game has freed but the C library still keeps for itself, given back to the system (Linux: 0.3 GB in a game,\n+## 0.5 GB back at the title; Windows does it by itself) - on a worker, 30-45 ms, asked for where nothing's played: a\n+## loading screen closing, the title. The native library does it (AtrMemory); without it, nothing. No class name: preload it.\n+\n+const NATIVE := preload(\"res://scripts/core/native.gd\")\n+\n+\n+static func soon(after_s := 0.0) -> void:\n+\tvar tree := Engine.get_main_loop() as SceneTree\n+\tif after_s > 0.0:\n+\t\tawait tree.create_timer(after_s, true, false, true).timeout\n+\tif tree.has_meta(\"quitting\"):\n+\t\treturn\n+\tvar nat: RefCounted = NATIVE.make(&\"AtrMemory\")\n+\tif nat != null:\n+\t\tJobs.drop(Jobs.add(func(): nat.trim(), false, \"memory given back\"))",
+      "added": 17,
+      "removed": 0,
+      "title": "Lines 1,17",
+      "note": "+17 -0 lines."
+     }
+    ],
+    "added": 17,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/settings.gd",
+    "kind": "modified",
+    "explanation": "Changed: No more crash when the game closes.",
+    "hunks": [
+     {
+      "diff": "@@ -438,6 +438,7 @@ func _exit_tree\n \tJobs.sweep_pool()   # (last: any task still in the pool, made anywhere, collected - else the exit hung or crashed)\n \tfor k in Engine.get_meta_list():   # (what's kept on the Engine - the stations' meshes, the palaces' plans... - let go\n \t\tEngine.remove_meta(k)          # now: freed after the renderer had gone, they crashed the exit)\n+\tload(\"res://scripts/core/statics.gd\").let_go()   # (what scripts keep in statics: freed after the renderer had gone, it crashed the exit)\n \tEngine.print_error_messages = false   # (the engine's own shutdown then waits on tasks collected above: \"Invalid Task ID\")\n \n ",
+      "added": 1,
+      "removed": 0,
+      "title": "func _exit_tree",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/statics.gd",
+    "kind": "new",
+    "explanation": "New: No more crash when the game closes.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,53 @@ \n+extends RefCounted\n+## The exit: what the scripts keep in static variables - meshes, materials, textures, skins - let go while the renderer is\n+## still there (Settings._exit_tree, last). Left to the engine, they were freed after it: \"RenderingServer::get_singleton()\n+## is null\", then a crash as the game closed (2026-12-23). Every script loaded is looked at, so a new static needs no entry.\n+## No class name: preload it.\n+\n+const VARIABLE := 4096   # (PROPERTY_USAGE_SCRIPT_VARIABLE: a script's own statics, in its property list)\n+\n+\n+static func let_go() -> int:\n+\tvar n := 0\n+\tvar seen := {}\n+\tvar dirs := [\"res://scripts\"]\n+\twhile not dirs.is_empty():\n+\t\tvar d: String = dirs.pop_back()\n+\t\tfor f in ResourceLoader.list_directory(d):   # (an export's too: the scripts by their own names)\n+\t\t\tif f.ends_with(\"/\"):\n+\t\t\t\tdirs.append(d + \"/\" + f.trim_suffix(\"/\"))\n+\t\t\telif f.ends_with(\".gd\") and ResourceLoader.has_cached(d + \"/\" + f):\n+\t\t\t\tvar s: Variant = load(d + \"/\" + f)\n+\t\t\t\tif s is GDScript:\n+\t\t\t\t\tn += _of(s, seen)\n+\treturn n\n+\n+\n+## `s`'s statics, and its inner classes'.\n+static func _of(s: GDScript, seen: Dictionary) -> int:\n+\tif seen.has(s):\n+\t\treturn 0\n+\tseen[s] = true\n+\tvar n := 0\n+\tfor p in s.get_property_list():\n+\t\tif int(p.usage) & VARIABLE == 0:\n+\t\t\tcontinue\n+\t\tvar v: Variant = s.get(p.name)\n+\t\tmatch typeof(v):\n+\t\t\tTYPE_OBJECT:\n+\t\t\t\tif v is RefCounted:\n+\t\t\t\t\ts.set(p.name, null)\n+\t\t\t\t\tn += 1\n+\t\t\tTYPE_ARRAY, TYPE_DICTIONARY:\n+\t\t\t\tif not v.is_empty():\n+\t\t\t\t\tvar e: Variant = v.duplicate()   # (empty, of its own type; the old one's left as it is: another may hold it)\n+\t\t\t\t\te.clear()\n+\t\t\t\t\ts.set(p.name, e)\n+\t\t\t\t\tn += 1\n+\t\t\tTYPE_CALLABLE:\n+\t\t\t\ts.set(p.name, Callable())\n+\tvar inner := s.get_script_constant_map()\n+\tfor k in inner:\n+\t\tif inner[k] is GDScript and (inner[k] as GDScript).resource_path == \"\":\n+\t\t\tn += _of(inner[k], seen)\n+\treturn n",
+      "added": 53,
+      "removed": 0,
+      "title": "Lines 1,53",
+      "note": "+53 -0 lines."
+     }
+    ],
+    "added": 53,
+    "removed": 0
+   },
+   {
+    "path": "scripts/sim/galaxy.gd",
+    "kind": "modified",
+    "explanation": "Changed: A new galaxy's markets in C++.",
+    "hunks": [
+     {
+      "diff": "@@ -715,14 +715,13 @@ func new_game_async\n \t\t_warm_up_economy()   # (not waited for)\n \t\treturn\n \tvar ids := stations.keys()\n-\tfor i in 60:\n-\t\tfor sid in ids:\n-\t\t\t_economy_tick_station(sid, false)\n-\t\t\tif Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:\n-\t\t\t\tif progress.is_valid():\n-\t\t\t\t\tprogress.call(i / 60.0)\n-\t\t\t\tawait get_tree().process_frame\n-\t\t\t\tt0 = Time.get_ticks_usec()\n+\tfor i in ids.size():\n+\t\t_economy_ticks_station(ids[i], 60)\n+\t\tif Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:\n+\t\t\tif progress.is_valid():\n+\t\t\t\tprogress.call(float(i) / ids.size())\n+\t\t\tawait get_tree().process_frame\n+\t\t\tt0 = Time.get_ticks_usec()\n \tfor sid in ids:\n \t\t_note_prices(sid)\n \t\tif Time.get_ticks_usec() - t0 > ASYNC_BUDGET_US:",
+      "added": 7,
+      "removed": 8,
+      "title": "func new_game_async",
+      "note": "+7 -8 lines."
+     },
+     {
+      "diff": "@@ -741,15 +740,14 @@ func _warm_up_economy\n \tset_meta(\"warming\", true)   # (the loading screen waits for it - LoadVeil)\n \tvar ids := stations.keys()\n \tvar t0 := Time.get_ticks_usec()\n-\tfor i in 60:\n-\t\tfor sid in ids:\n-\t\t\tif not stations.has(sid):\n-\t\t\t\tset_meta(\"warming\", false)\n-\t\t\t\treturn   # (another game started meanwhile)\n-\t\t\t_economy_tick_station(sid, false)\n-\t\t\tif Time.get_ticks_usec() - t0 > _warm_budget():\n-\t\t\t\tawait get_tree().process_frame\n-\t\t\t\tt0 = Time.get_ticks_usec()\n+\tfor sid in ids:   # (a station at a time: none asks another's)\n+\t\tif not stations.has(sid):\n+\t\t\tset_meta(\"warming\", false)\n+\t\t\treturn   # (another game started meanwhile)\n+\t\t_economy_ticks_station(sid, 60)\n+\t\tif Time.get_ticks_usec() - t0 > _warm_budget():\n+\t\t\tawait get_tree().process_frame\n+\t\t\tt0 = Time.get_ticks_usec()\n \tfor sid in ids:\n \t\tif stations.has(sid):\n \t\t\t_note_prices(sid)",
+      "added": 8,
+      "removed": 9,
+      "title": "func _warm_up_economy",
+      "note": "+8 -9 lines."
+     },
+     {
+      "diff": "@@ -773,8 +771,8 @@ func new_game\n \t\t# Warm the economy up so prices and stocks start out lived-in (without\n \t\t# noting each tick's prices - every good priced afresh, uncached, was\n \t\t# 3.5 s of the new game's start; the trend starts from today's).\n-\t\tfor i in 60:\n-\t\t\t_economy_tick(false)\n+\t\tfor sid in stations:\n+\t\t\t_economy_ticks_station(sid, 60)\n \t_new_game_end(announce, map_only)\n \n ",
+      "added": 2,
+      "removed": 2,
+      "title": "func new_game",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -2016,6 +2014,68 @@ func _economy_tick\n \t\t_economy_tick_station(sid, note)\n \n \n+## `n` ticks of station `sid`'s market in one go, no prices noted (a new game's warm-up): by the native library\n+## (native/src/economy.cpp - _economy_tick_station's steps, one for one: change both), else tick by tick. The same to\n+## the last bit (tests/test_native_economy.gd).\n+func _economy_ticks_station(sid, n: int) -> void:\n+\tvar st: Dictionary = stations[sid]\n+\tvar nat: RefCounted = load(\"res://scripts/core/native.gd\").make(&\"AtrEconomy\") if (st.get(\"impact\", {}) as Dictionary).is_empty() else null\n+\tif nat == null or n <= 0:\n+\t\tfor i in n:\n+\t\t\t_economy_tick_station(sid, false)\n+\t\treturn\n+\tvar e: Dictionary = ECONOMIES[st[\"economy\"]]\n+\tvar war_mult := WAR_DEMAND if _empire_at_war(owner_of(st[\"system\"])) else 1.0\n+\tvar state: Dictionary = STATES[state_of(st[\"system\"])]\n+\tvar demand: Dictionary = state.get(\"demand\", {})\n+\tvar g: Dictionary = _econ_goods.get(st[\"economy\"], {})\n+\tvar gp: Dictionary = g.get(\"produce\", {})\n+\tvar gc: Dictionary = g.get(\"consume\", {})\n+\tvar stock: Dictionary = st[\"stock\"]\n+\tfor list: Dictionary in [gp, gc]:   # (in the order the first tick adds them)\n+\t\tfor c in list:\n+\t\t\tif not stock.has(c):\n+\t\t\t\tstock[c] = 0.0\n+\tvar at := {}\n+\tvar have := PackedFloat64Array()\n+\tfor c in stock:\n+\t\tat[c] = have.size()\n+\t\thave.append(float(stock[c]))\n+\tvar steps: Array = []   # [0 made / 1 used / 2 the state's demand / 3 drifting, the good, how much, its other number, a last factor]\n+\tfor c in e[\"produce\"]:\n+\t\tsteps.append([0, c, e[\"produce\"][c] * TICK * RATE, 320.0 if c != \"alien_alloy\" else 30.0, 1.0])\n+\tfor c in e[\"consume\"]:\n+\t\tsteps.append([1, c, e[\"consume\"][c] * TICK * RATE, war_mult if c in WAR_GOODS else 1.0, float(demand.get(c, 1.0))])\n+\tfor c in gp:\n+\t\tsteps.append([0, c, gp[c] * TICK * RATE, 320.0, 1.0])\n+\tfor c in gc:\n+\t\tsteps.append([1, c, gc[c] * TICK * RATE, 1.0, 1.0])\n+\tfor c in demand:\n+\t\tif not e[\"consume\"].has(c):\n+\t\t\tsteps.append([2, c, 1.2 * RATE * TICK * float(demand[c]), 0.0, 1.0])\n+\tfor c in stock:\n+\t\tif not e[\"produce\"].has(c) and not e[\"consume\"].has(c) and not gp.has(c) and not gc.has(c):\n+\t\t\tsteps.append([3, c, 0.075 * TICK, 100.0 if c != \"alien_alloy\" else 10.0, 1.0])\n+\tvar what := PackedInt32Array()\n+\tvar slot := PackedInt32Array()\n+\tvar amount := PackedFloat64Array()\n+\tvar other := PackedFloat64Array()\n+\tvar more := PackedFloat64Array()\n+\tfor s: Array in steps:\n+\t\twhat.append(s[0])\n+\t\tslot.append(at[s[1]])\n+\t\tamount.append(s[2])\n+\t\tother.append(s[3])\n+\t\tmore.append(s[4])\n+\tvar inputs := PackedInt32Array()\n+\tfor c in INPUTS.get(st[\"economy\"], []):\n+\t\tinputs.append(at.get(c, -1))\n+\tvar out: PackedFloat64Array = nat.run([have, what, slot, amount, other, more, inputs, n, float(state.get(\"produce\", 1.0))])\n+\tfor c in stock:\n+\t\tstock[c] = out[at[c]]\n+\tst[\"efficiency\"] = out[-1]\n+\n+\n func _economy_tick_station(sid, note := true) -> void:\n \tvar st: Dictionary = stations[sid]\n \tvar e: Dictionary = ECONOMIES[st[\"economy\"]]",
+      "added": 62,
+      "removed": 0,
+      "title": "func _economy_tick",
+      "note": "+62 -0 lines."
+     }
+    ],
+    "added": 79,
+    "removed": 19
+   },
+   {
+    "path": "scripts/ui/main_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: Memory given back.",
+    "hunks": [
+     {
+      "diff": "@@ -41,6 +41,8 @@ func _ready\n \tload(\"res://scripts/core/cache_janitor.gd\").start()   # (the game's caches cleaned of what's no longer used - a worker, once a day)\n \tif get_tree().current_scene == self:\n \t\tNeonTheme.set_empire(\"\")   # title screen: the neutral neon look\n+\t\tload(\"res://scripts/core/memory_back.gd\").soon(2.0)   # (a game left: its memory back to the system - and once more when the title has let go of the rest)\n+\t\tload(\"res://scripts/core/memory_back.gd\").soon(8.0)\n \t%StartButton.pressed.connect(_on_start)\n \t%SaveButton.pressed.connect(_on_save)\n \t%LoadButton.pressed.connect(_on_load)",
+      "added": 2,
+      "removed": 0,
+      "title": "func _ready",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/ecurve/ec_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -940,7 +940,7 @@ ## An object put into the model's current layer \n ## An object put into the model's current layer (or `layer_id`) by hand - what makers do by themselves.\n static func add(m: Dictionary, o: Dictionary, layer_id := \"\") -> Dictionary:\n \tvar rec := _rec(m)\n-\t_put_in(m, o, layer_id if layer_id != \"\" else str(rec.get(\"layer\", \"body\")))\n+\t_put_in(m, o, layer_id if layer_id != \"\" else str(rec.get(\"layer\", \"body\")), rec)\n \treturn o\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "## An object put into the model's current layer",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -1001,24 +1001,41 @@ static func _layer_in\n \treturn L\n \n \n-static func _put_in(m: Dictionary, o: Dictionary, layer_id: String) -> void:\n+## (`rec`: the thread's own record - the ids taken are kept there from one part to the next, looked over again only when\n+## the model isn't as this left it. Listed afresh for every part, a camp's mast of 4467 parts took 4.6 s.)\n+static func _put_in(m: Dictionary, o: Dictionary, layer_id: String, rec: Dictionary) -> void:\n \tvar L := _layer_in(m, layer_id, \"\", {})\n \tvar id := str(o[\"id\"])\n \tif not id.contains(\"/\"):\n \t\tvar pre := \"body\" if layer_id == \"body\" else (str(L[\"part\"]) if str(L[\"part\"]) != \"\" else layer_id.trim_prefix(\"part:\"))\n \t\tid = pre + \"/\" + id\n-\tvar taken := {}\n+\tvar n := 0\n \tfor l2: Dictionary in m[\"layers\"]:\n-\t\tfor x: Dictionary in l2[\"objects\"]:\n-\t\t\ttaken[x[\"id\"]] = true\n+\t\tn += (l2[\"objects\"] as Array).size()\n+\tvar taken: Dictionary = rec.get(\"taken\", {})\n+\tvar next: Dictionary = rec.get(\"next\", {})   # (an id -> the first number not tried for it yet)\n+\tvar last: Variant = rec.get(\"last\")\n+\tif int(rec.get(\"n\", -1)) != n or not last is Dictionary or last[\"id\"] != rec[\"last_id\"]:\n+\t\ttaken = {}\n+\t\tnext = {}\n+\t\tfor l2: Dictionary in m[\"layers\"]:\n+\t\t\tfor x: Dictionary in l2[\"objects\"]:\n+\t\t\t\ttaken[x[\"id\"]] = true\n \tif taken.has(id):\n-\t\tvar k := 2\n+\t\tvar k := int(next.get(id, 2))\n \t\twhile taken.has(\"%s.%d\" % [id, k]):\n \t\t\tk += 1\n+\t\tnext[id] = k + 1\n \t\tid = \"%s.%d\" % [id, k]\n \to[\"id\"] = id\n \to[\"name\"] = id.get_file()\n \t(L[\"objects\"] as Array).append(o)\n+\ttaken[id] = true\n+\trec[\"taken\"] = taken\n+\trec[\"next\"] = next\n+\trec[\"last\"] = o\n+\trec[\"last_id\"] = id\n+\trec[\"n\"] = n + 1\n \n \n ## A made object into this thread's current model, if there is one.",
+      "added": 22,
+      "removed": 5,
+      "title": "static func _layer_in",
+      "note": "+22 -5 lines."
+     },
+     {
+      "diff": "@@ -1027,7 +1044,7 @@ static func _emit\n \tvar rec: Variant = _active.get(OS.get_thread_caller_id())\n \t_alock.unlock()\n \tif rec is Dictionary:\n-\t\t_put_in(rec[\"model\"], o, str(rec[\"layer\"]))\n+\t\t_put_in(rec[\"model\"], o, str(rec[\"layer\"]), rec)\n \treturn o\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "static func _emit",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 24,
+    "removed": 7
+   },
+   {
+    "path": "scripts/world/ecurve/ec_mesher.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -75,6 +75,9 @@ static func mesh_object\n \t\tout[\"error\"] = \"no faces\" if nf == 0 else \"faces aren't quads\"\n \t\treturn out\n \tvar smooth: bool = bool(oo.get(\"smooth\", false))\n+\tif not bool(opts.get(\"plain\", false)) and _native(out, o, oo, src, opts, level, n, pre, fmap, links, smooth):   # (plain: the tests')\n+\t\tout[\"stats\"][\"us\"] = Time.get_ticks_usec() - t0\n+\t\treturn out\n \tvar adj := adjacency(oo)\n \tout[\"open_edges\"] = int(adj[\"open\"])\n \tif ngs > 0:",
+      "added": 3,
+      "removed": 0,
+      "title": "static func mesh_object",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -287,6 +290,112 @@ static func mesh_object\n \n \n ## Writes the 4 strongest of the corners' bone weights blended by `bw` into bo/wo at `k`, renormalised.\n+## The same by the native library (native/src/mesher.cpp: everything below but the curved edges' samples, an n-gon's links and\n+## the key, step for step - change both; tests/test_native_mesher.gd), into `out`. False: the scripts must (no library, an object\n+## weighted to several bones, a face whose point isn't there).\n+static func _native(out: Dictionary, o: Dictionary, oo: Dictionary, src: Dictionary, opts: Dictionary, level: int, n: int, pre: Dictionary,\n+\t\tfmap: PackedInt32Array, links: Array, smooth: bool) -> bool:\n+\tvar pts: PackedVector3Array = oo.get(\"p\", PackedVector3Array())\n+\tvar bones: PackedStringArray = (opts.get(\"bones\", oo.get(\"bones\", PackedStringArray())) as PackedStringArray).duplicate()\n+\tvar rigid := str(oo.get(\"bone\", \"\"))\n+\tif rigid == \"\" and (oo.get(\"wb\", PackedInt32Array()) as PackedInt32Array).size() == pts.size() * 4 \\\n+\t\t\tand (oo.get(\"ww\", PackedFloat32Array()) as PackedFloat32Array).size() == pts.size() * 4:\n+\t\treturn false\n+\tvar nat: RefCounted = (load(\"res://scripts/core/native.gd\") as GDScript).call(\"make\", &\"AtrMesher\")\n+\tif nat == null:\n+\t\treturn false\n+\tvar fc: PackedInt32Array = oo[\"f\"]\n+\tvar fe := oo.get(\"e\", {}) as Dictionary\n+\tvar curved: PackedInt32Array = nat.prepare([fc, pts.size(), fe.keys(), fe.values()])\n+\tif curved.is_empty():\n+\t\treturn false\n+\tvar nf := fc.size() / 4\n+\tvar sk := PackedInt32Array()\n+\tvar sp := PackedVector3Array()\n+\tvar st := PackedVector3Array()\n+\tvar sl := PackedFloat64Array()\n+\tfor k: Vector2i in pre:\n+\t\tsk.append(k.x)\n+\t\tsk.append(k.y)\n+\t\tsp.append_array(pre[k][0])\n+\t\tst.append_array(pre[k][1])\n+\t\tsl.append(pre[k][2])\n+\tfor i in range(1, curved.size(), 2):\n+\t\tif pre.has(Vector2i(curved[i], curved[i + 1])):\n+\t\t\tcontinue\n+\t\tvar s := edge_samples(src, curved[i], curved[i + 1], n)\n+\t\tsk.append(curved[i])\n+\t\tsk.append(curved[i + 1])\n+\t\tsp.append_array(s[0])\n+\t\tst.append_array(s[1])\n+\t\tsl.append(s[2])\n+\tvar fm: PackedInt32Array = oo.get(\"fm\", PackedInt32Array())\n+\tvar glass_tag := \"glass\" in (oo.get(\"tags\", PackedStringArray()) as PackedStringArray)\n+\tvar slot_num := PackedInt32Array()\n+\tvar slot_glass := PackedByteArray()\n+\tfor mid in oo.get(\"mats\", PackedStringArray()) as PackedStringArray:\n+\t\tslot_num.append(number_of(mid))\n+\t\tslot_glass.append(1 if glass_tag or family_of(mid) == GLASS else 0)\n+\tvar extra := PackedInt32Array()\n+\tif not links.is_empty():\n+\t\tvar adj := adjacency(oo)\n+\t\tvar ex: Array = []\n+\t\tfor lk: Array in links:\n+\t\t\t_link_pairs(oo, fc, n, adj, lk, ex)\n+\t\tfor pr: Array in ex:\n+\t\t\textra.append_array(PackedInt32Array(pr))\n+\t\tout[\"open_edges\"] = ECO.rim_edges(src).size()\n+\t\tout[\"stats\"][\"faces\"] = ECO.all_faces(src)\n+\telse:\n+\t\tout[\"open_edges\"] = curved[0]\n+\tvar rigid_i := -1\n+\tif rigid != \"\":\n+\t\trigid_i = bones.find(rigid)\n+\t\tif rigid_i < 0:\n+\t\t\tbones.append(rigid)\n+\t\t\trigid_i = bones.size() - 1\n+\tout[\"bones\"] = bones\n+\tvar xf: Transform3D = opts.get(\"xf\", Transform3D())\n+\tvar b := xf.basis\n+\tvar nb := b.inverse().transposed()\n+\tvar r: Array = nat.mesh([pts, int(smooth), n, level, sk, sp, st, sl, fm, slot_num, slot_glass, number_of(\"default\"), int(glass_tag),\n+\t\tint(bool(opts.get(\"split_material\", true))), oo.get(\"pf\", PackedByteArray()), extra,\n+\t\tPackedFloat32Array([b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, xf.origin.x, xf.origin.y, xf.origin.z,\n+\t\t\tnb.x.x, nb.x.y, nb.x.z, nb.y.x, nb.y.y, nb.y.z, nb.z.x, nb.z.y, nb.z.z]),\n+\t\too.get(\"fa\", PackedColorArray()), oo.get(\"fuv\", PackedFloat32Array()), fmap, rigid_i, int(bool(opts.get(\"lods\", true))),\n+\t\tint(b.determinant() < 0.0)])\n+\tvar tris := 0\n+\tvar verts := 0\n+\tfor fam in 2:\n+\t\tvar at := 1 + fam * 12\n+\t\tif (r[at] as PackedInt32Array).is_empty():\n+\t\t\tcontinue\n+\t\tvar arrays := []\n+\t\tarrays.resize(Mesh.ARRAY_MAX)\n+\t\tarrays[Mesh.ARRAY_VERTEX] = r[at + 1]\n+\t\tarrays[Mesh.ARRAY_NORMAL] = r[at + 2]\n+\t\tarrays[Mesh.ARRAY_TEX_UV] = r[at + 3]\n+\t\tarrays[Mesh.ARRAY_TEX_UV2] = r[at + 4]\n+\t\tarrays[Mesh.ARRAY_COLOR] = r[at + 5]\n+\t\tarrays[Mesh.ARRAY_CUSTOM0] = r[at + 6]\n+\t\tif rigid_i >= 0:\n+\t\t\tarrays[Mesh.ARRAY_BONES] = r[at + 9]\n+\t\t\tarrays[Mesh.ARRAY_WEIGHTS] = r[at + 10]\n+\t\tarrays[Mesh.ARRAY_INDEX] = r[at + 7]\n+\t\tvar lods := {}\n+\t\tvar errs: PackedFloat64Array = r[at + 8]\n+\t\tfor i in errs.size():\n+\t\t\tlods[errs[i]] = r[at + 11][i]\n+\t\tout[\"surfaces\"].append({\"family\": GLASS if fam == 1 else OPAQUE, \"arrays\": arrays, \"lods\": lods, \"format\": FORMAT, \"faces\": r[at]})\n+\t\ttris += (r[at + 7] as PackedInt32Array).size() / 3\n+\t\tverts += (r[at + 1] as PackedVector3Array).size()\n+\tout[\"aabb\"] = AABB(r[0][0], r[0][1])\n+\tout[\"key\"] = key(o, opts)\n+\tout[\"stats\"][\"verts\"] = verts\n+\tout[\"stats\"][\"tris\"] = tris\n+\treturn true\n+\n+\n static func _blend_weights(wb: PackedInt32Array, ww: PackedFloat32Array, bmap: PackedInt32Array, corners: Array, bw: Array,\n \t\tbo: PackedInt32Array, wo: PackedFloat32Array, k: int) -> void:\n \tvar acc := {}",
+      "added": 106,
+      "removed": 0,
+      "title": "static func mesh_object",
+      "note": "+106 -0 lines."
+     }
+    ],
+    "added": 109,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/cosmos_dungeon.gd",
+    "kind": "modified",
+    "explanation": "Changed: Stations arrive without a hitch.",
+    "hunks": [
+     {
+      "diff": "@@ -71,7 +71,9 @@ func setup\n \tvar st := style\n \t_boxes = boxes_of(seed, maze)\n \tset_meta(\"cam_reach\", reach_of(_boxes))\n-\t_task = Jobs.add(func(): _out = _make(st, seed), false, \"dungeon\")\n+\tvar out := {}   # (its own holder: the dungeon may be gone before it's done - _exit_tree lets it go)\n+\t_out = out\n+\t_task = Jobs.add(func(): out.merge(_make(st, seed)), false, \"dungeon\")\n \n \n func poll() -> bool:",
+      "added": 3,
+      "removed": 1,
+      "title": "func setup",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -156,7 +158,7 @@ func _process\n \n func _exit_tree() -> void:\n \tif _task >= 0:\n-\t\tJobs.wait(_task)\n+\t\tJobs.drop(_task)   # (not waited for: up to half a second)\n \t\t_task = -1\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/life/cosmos_roads.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -127,6 +127,8 @@ func _process\n \t\t\tcontinue\n \t\tvar d := pl.global_position.distance_to(f.global_position) - pl.radius\n \t\tvar pid := _pid(pl)\n+\t\tif not pl.water_ready:\n+\t\t\tcontinue   # (its rivers still being made: its roads after them - laid before, all of it was worked out twice, 6 s of a worker each)\n \t\tif d < 9000.0 and not _cache.has(pid) and not _jobs.has(pl):\n \t\t\tvar sh := pl.shape\n \t\t\tvar towns: Array = pl.towns.duplicate(true)",
+      "added": 2,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/flora_lods.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -1064,6 +1064,7 @@ static func own\n \tvar area := pow(span * radius * 0.9, 2.0) / 100.0\n \tvar step := 1.2 / radius\n \tvar rng := RandomNumberGenerator.new()\n+\tvar nat := native(shape)\n \tfor k in flora.size():\n \t\tvar sp: Dictionary = flora[k]\n \t\tif not is_stand(sp):",
+      "added": 1,
+      "removed": 0,
+      "title": "static func own",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1076,8 +1077,14 @@ static func own\n \t\tvar f_hi := share(top)\n \t\tif f_lo - f_hi <= 1e-6:\n \t\t\tcontinue\n+\t\tvar many := float(sp[\"density\"]) * area * (f_lo - f_hi)\n+\t\tif nat != null:\n+\t\t\tvar got := _own_native(nat, sp, shape, radius, hash([seed, k, 77]), n, u, v, a0, b0, span, lo, top, f_lo, f_hi, many, hs, patch, exact, gstep, cell_m, step)\n+\t\t\tif not got.is_empty():\n+\t\t\t\tout[k] = got\n+\t\t\tcontinue\n \t\trng.seed = hash([seed, k, 77])\n-\t\tvar cnt := int(float(sp[\"density\"]) * area * (f_lo - f_hi) + rng.randf())\n+\t\tvar cnt := int(many + rng.randf())\n \t\tvar rec := PackedFloat32Array()\n \t\tvar tilt: float = sp[\"tilt\"]\n \t\tvar small: float = float(sp[\"size\"].x) * 0.65",
+      "added": 7,
+      "removed": 1,
+      "title": "static func own",
+      "note": "+7 -1 lines."
+     },
+     {
+      "diff": "@@ -1155,10 +1162,40 @@ static func own\n \treturn out\n \n \n+## The native library's side of these (native/src/plants.cpp: own, inherit, build and the planet's near field, the same to\n+## the last bit: a formula changed here is changed there - tests/test_native_plants.gd), or null: `shape`'s ground isn't native.\n+static func native(shape: PlanetShape) -> RefCounted:\n+\tif shape == null or shape._nat == null:\n+\t\treturn null\n+\treturn (load(\"res://scripts/core/native.gd\") as GDScript).call(\"make\", &\"AtrPlants\")\n+\n+\n+static func _own_native(nat: RefCounted, sp: Dictionary, shape: PlanetShape, radius: float, seed: int, n: Vector3, u: Vector3, v: Vector3,\n+\t\ta0: float, b0: float, span: float, lo: float, top: float, f_lo: float, f_hi: float, many: float, hs: PackedFloat32Array,\n+\t\tpatch: int, exact: bool, gstep: float, cell_m: float, step: float) -> PackedFloat32Array:\n+\tvar off: Vector3 = sp[\"off\"]\n+\tvar size: Vector2 = sp[\"size\"]\n+\tvar c: Color = shape.look.get(\"land_mid\", Color(0.4, 0.4, 0.3))\n+\treturn nat.own([shape._nat.handle(), sp[\"noise\"], n, u, v,\n+\t\tPackedFloat64Array([a0, b0, span, radius, lo, top, f_lo, f_hi, many, float(sp[\"tilt\"]), size.x * 0.65, float(sp[\"group\"]),\n+\t\t\tfloat(sp[\"wood\"]), float(sp[\"lone\"]), off.x, off.y, off.z, maxf(shape.amp, 1.0), float(sp[\"min_h\"]), float(sp[\"max_h\"]),\n+\t\t\tfloat(sp[\"max_slope\"]), float(sp.get(\"green\", 0.0)), clampf((c.g - maxf(c.r, c.b)) * 5.0, 0.0, 1.0), size.x, size.y,\n+\t\t\tgstep, cell_m, step, 0.35 if sp[\"kind\"] == \"grass\" else 0.08]),\n+\t\tPackedInt32Array([ceili(span * radius / (minf(340.0, float(sp[\"group\"])) * 0.25)), patch, 1 if exact else 0, shape.sea,\n+\t\t\t1 if sp[\"kind\"] == \"crystal\" else 0, 1 if bool(sp.get(\"shore\", false)) else 0, 1 if bool(sp.get(\"lowland\", false)) else 0]),\n+\t\ths, seed])\n+\n+\n ## The records of `all` on the square (a0, b0, span) - and `own` added.\n-static func inherit(all: Dictionary, a0: float, b0: float, span: float, mine: Dictionary) -> Dictionary:\n+static func inherit(all: Dictionary, a0: float, b0: float, span: float, mine: Dictionary, plain := false) -> Dictionary:\n \tvar out := {}\n+\tvar nat: RefCounted = null if plain else (load(\"res://scripts/core/native.gd\") as GDScript).call(\"make\", &\"AtrPlants\")   # (plain: the tests')\n \tfor k in all:\n+\t\tif nat != null:\n+\t\t\tvar got: PackedFloat32Array = nat.inherit([all[k], a0, b0, span, PackedFloat32Array()])\n+\t\t\tif not got.is_empty():\n+\t\t\t\tout[k] = got\n+\t\t\tcontinue\n \t\tvar src: PackedFloat32Array = all[k]\n \t\tvar rec := PackedFloat32Array()\n \t\tfor i in range(0, src.size(), REC):",
+      "added": 31,
+      "removed": 1,
+      "title": "static func own",
+      "note": "+31 -1 lines."
+     },
+     {
+      "diff": "@@ -1189,6 +1226,29 @@ static func build\n \tvar imp_r := 0.0\n \tvar G := patch + 3\n \tvar step := span / patch\n+\tvar nat := native(shape)\n+\tif nat != null and is_same(shape.radius, radius):\n+\t\tvar recs: Array = []\n+\t\tvar P := PackedFloat64Array()\n+\t\tfor k in all:\n+\t\t\tvar sp: Dictionary = flora[k]\n+\t\t\tvar iv: Vector4 = sp.get(\"imp\", Vector4(-1, 1, 1, 0.6))\n+\t\t\trecs.append(all[k])\n+\t\t\tP.append_array(PackedFloat64Array([float(sp[\"h\"]), iv.x, iv.y, iv.z, iv.w, float(sp[\"solid\"]), float(sp[\"tall\"]), float(sp[\"glow\"])]))\n+\t\tvar o: Array = nat.build([shape._nat.handle(), recs, P, PackedFloat64Array([a0, b0, step, x_of(IMP - LOD_T * 0.5)]), centre, hs,\n+\t\t\tPackedInt32Array([patch, 1 if exact else 0]), digs, bare])\n+\t\tvar at := 5\n+\t\tfor k in all:\n+\t\t\tif not (o[at] as PackedFloat32Array).is_empty():\n+\t\t\t\tout[k] = _bunch(o, at)\n+\t\t\tat += 3\n+\t\tif not (o[2] as PackedFloat32Array).is_empty():\n+\t\t\tout[\"imp\"] = _bunch(o, 2)\n+\t\tif solids != null:\n+\t\t\tvar sz: PackedFloat64Array = o[1]\n+\t\t\tfor i in (o[0] as PackedVector3Array).size():\n+\t\t\t\tsolids.append([o[0][i], sz[i * 2], sz[i * 2 + 1]])\n+\t\treturn out\n \tfor k in all:\n \t\tvar sp: Dictionary = flora[k]\n \t\tvar src: PackedFloat32Array = all[k]",
+      "added": 23,
+      "removed": 0,
+      "title": "static func build",
+      "note": "+23 -0 lines."
+     },
+     {
+      "diff": "@@ -1256,6 +1316,13 @@ static func build\n \treturn out\n \n \n+## A native build's bunch at `i` as build() gives it.\n+static func _bunch(o: Array, i: int) -> Array:\n+\tvar s: PackedFloat64Array = o[i + 1]\n+\tvar b: PackedVector3Array = o[i + 2]\n+\treturn [o[i], int(s[0]), s[1], s[2], s[3], AABB(b[0], b[1])]\n+\n+\n ## Ground built over (PlanetShape.bare, from its list as the main thread had it -\n ## not read while it's being replaced).\n static func _bare(d: Vector3, list: Array) -> bool:",
+      "added": 7,
+      "removed": 0,
+      "title": "static func build",
+      "note": "+7 -0 lines."
+     }
+    ],
+    "added": 69,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/life/sea_wrecks.gd",
+    "kind": "modified",
+    "explanation": "Changed: Stations arrive without a hitch.",
+    "hunks": [
+     {
+      "diff": "@@ -282,7 +282,7 @@ func _drop\n func _drop(id: String) -> void:\n \tvar e: Dictionary = live[id]\n \tif int(e[\"job\"]) >= 0:\n-\t\tJobs.wait(int(e[\"job\"]))\n+\t\tJobs.drop(int(e[\"job\"]))   # (let go, not waited for: it writes only into its holder - a wait here froze the game up to 1.6 s)\n \tif e[\"node\"] != null and is_instance_valid(e[\"node\"]):\n \t\t(e[\"node\"] as Node).queue_free()\n \tfor s in e[\"sharks\"]:",
+      "added": 1,
+      "removed": 1,
+      "title": "func _drop",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/models/lod_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed: Stations arrive without a hitch; Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -38,7 +38,8 @@ ## LodKit.pump\n const PUMP_LOOKS := 16          # jobs looked at a frame (each asks the worker pool: hundreds waiting cost 1.5 ms)\n static var _pump_at := 0\n const PUMP_US := 600            # main-thread time a frame swapping chains in\n-const MORPH_TASKS := 1          # LodMorph's chains (GDScript, heavy) made one at a time - the rest wait their turn\n+const MORPH_TASKS := 3          # LodMorph's chains made so many at a time - the rest wait their turn (one, when they were GDScript: in C++ since\n+                                # 2026-12-23; a waiting one keeps its mesh's arrays - 260 MB of them as a game began)\n const REACH_PER_M := 600.0      # a thing stops drawing this many of its sizes away\n \n static var _done := {}          # mesh instance id -> true (has its chain or is being given one)",
+      "added": 2,
+      "removed": 1,
+      "title": "## LodKit.pump",
+      "note": "+2 -1 lines."
+     },
+     {
+      "diff": "@@ -129,6 +130,37 @@ static func lods\n \tfor c: Array in keep:\n \t\tout[c[1]] = tg.indices(c[2]) if c.size() > 3 else c[2]\n \treturn out\n+\n+\n+## lods(), once per distinct mesh: kept on disk beside the morphing chains (LodMorph: its files, checked and tidied the\n+## same way) - 25 s of the workers' time in a new game's first half minute, the same meshes in every game.\n+static func _kept(arrays: Array, fmt: int) -> Dictionary:\n+\tvar ix = arrays[Mesh.ARRAY_INDEX]\n+\tif ix == null or (ix as PackedInt32Array).size() < MIN_TRIS * 3:\n+\t\treturn {}\n+\tvar path := LodMorph.CACHE_DIR.path_join(\"k\" + _key(arrays, fmt) + \".bin\")\n+\tif FileAccess.file_exists(path):\n+\t\tLodMorph.CJ.touch(path)\n+\t\tvar v: Variant = LodMorph._read(path)\n+\t\tif v is Dictionary and (v as Dictionary).has(\"k\"):\n+\t\t\treturn v[\"k\"]\n+\t\tDirAccess.remove_absolute(path)   # (not whole: made again)\n+\tvar r := lods(arrays, fmt)\n+\tDirAccess.make_dir_recursive_absolute(LodMorph.CACHE_DIR)\n+\tLodMorph._write(path, {\"k\": r})\n+\treturn r\n+\n+\n+## All of `arrays` a chain is made from (every array: the engine's own levels look at each) and this kit's settings.\n+static func _key(arrays: Array, fmt: int) -> String:\n+\tvar h := HashingContext.new()\n+\th.start(HashingContext.HASH_MD5)\n+\th.update(str([1, fmt, MERGE_ANGLE, SPLIT_ANGLE, MIN_TRIS, FINE, STEP, FINE_MIN, MIN_FLOOR, MAX_LEVELS, HUGE_TRIS, MAX_LEVELS_HUGE, STEP_HUGE,\n+\t\tBIG_TRIS, BUDGET, BUDGET_HUGE, Engine.get_version_info()[\"hex\"]]).to_utf8_buffer())   # (the first number: this code's own version)\n+\tfor a in arrays:\n+\t\tvar b := var_to_bytes(a)\n+\t\th.update(b)\n+\treturn h.finish().hex_encode()\n \n \n ## The backbone's error at `n` triangles: its curve, log error over log triangles",
+      "added": 31,
+      "removed": 0,
+      "title": "static func lods",
+      "note": "+31 -0 lines."
+     },
+     {
+      "diff": "@@ -242,7 +274,9 @@ ## \n ## (Main thread) Give `mesh` its chain: `surfaces` - the arrays each of its surfaces\n ## was made from (in order) - simplified on a worker, then the surfaces swapped for\n ## ones with the chain (materials kept) by pump(), a few a frame. Once per mesh.\n-static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false) -> void:\n+## `on`: the one node showing it, when it's the only one - then a mesh of its own is made whole on the worker, levels and\n+## all, and put on the node in its place (a station's 480 000 corners swapped on the main thread were a 30 ms frame).\n+static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false, on: MeshInstance3D = null) -> void:\n \tif mesh == null or surfaces.is_empty():\n \t\treturn\n \tvar id := mesh.get_instance_id()",
+      "added": 3,
+      "removed": 1,
+      "title": "##",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -252,6 +286,9 @@ static func later\n \t\treturn\n \t_done[id] = true\n \tvar job := [-1, weakref(mesh), surfaces, [], fmt, morph]\n+\tif on != null:\n+\t\tjob.append(weakref(on))   # (6: its node; 7: the mesh made for it)\n+\t\tjob.append(null)\n \tif not morph:\n \t\tjob[0] = WorkerThreadPool.add_task(_work.bind(job), false, \"lod chain\")\n \t_jobs.append(job)   # (a morphing one started by pump(), MORPH_TASKS at a time: a town's arrival not every core busy)",
+      "added": 3,
+      "removed": 0,
+      "title": "static func later",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -276,7 +313,20 @@ static func _work\n \tfor arr: Array in job[2]:\n \t\tif _quitting:\n \t\t\treturn   # (leaving: a task waited for before it began runs on the waiting thread - nothing to do)\n-\t\tout.append(LodMorph.cached(arr, _stop) if job[5] else lods(arr, int(job[4])))\n+\t\tout.append(LodMorph.cached(arr, _stop) if job[5] else _kept(arr, int(job[4])))\n+\tif job.size() > 7 and not _quitting and not _stop[0]:\n+\t\tvar m := ArrayMesh.new()\n+\t\tfor s: int in out.size():\n+\t\t\t_surface(m, job[2][s], out[s], int(job[4]), out.any(func(c: Dictionary) -> bool: return c.has(\"custom2\")))\n+\t\tjob[7] = m\n+\n+\n+## One surface with its chain added to `m` (any thread). `morph`: with LodMorph's slides, zero where it has none.\n+static func _surface(m: ArrayMesh, arr: Array, c: Dictionary, fmt: int, morph: bool) -> void:\n+\tif morph:   # (LodMorph's: its slides in CUSTOM2 / CUSTOM3)\n+\t\tarr = LodMorph.with_slides(arr, c)\n+\t\tc = c.get(\"lods\", {})\n+\tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], c, fmt | (LodMorph.FMT if morph else 0))\n \n \n ## Jobs let go whose mesh is gone (the world it stood in left): not begun - nothing to make; made - nothing to give it to.",
+      "added": 14,
+      "removed": 1,
+      "title": "static func _work",
+      "note": "+14 -1 lines."
+     },
+     {
+      "diff": "@@ -316,7 +366,7 @@ static func pump\n \t\t\tif job[5] and int(job[0]) >= 0:\n \t\t\t\trunning += 1\n \t\tfor job: Array in _jobs:   # (the morphing chains waiting: started one at a time, never while the ground builds)\n-\t\t\tif hold or running >= MORPH_TASKS:\n+\t\t\tif hold or running >= (1 if Jobs.loading else MORPH_TASKS):   # (under a loading screen the world itself comes first)\n \t\t\t\tbreak\n \t\t\tif job[5] and int(job[0]) < 0:\n \t\t\t\tjob[0] = WorkerThreadPool.add_task(_work.bind(job), false, \"lod morph\")",
+      "added": 1,
+      "removed": 1,
+      "title": "static func pump",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -347,9 +397,30 @@ static func pump\n \t\t_lock.unlock()\n \t\tWorkerThreadPool.wait_for_task_completion(job[0])\n \t\tvar mesh: ArrayMesh = (job[1] as WeakRef).get_ref()\n-\t\tif mesh != null:\n+\t\tif mesh != null and job.size() > 7:\n+\t\t\t_hand_over(mesh, job)\n+\t\telif mesh != null:\n \t\t\t_swap(mesh, job[2], job[3], int(job[4]))\n \t\tswap_lock.unlock()\n+\n+\n+## The mesh made whole on the worker put on its node (its materials taken along).\n+static func _hand_over(mesh: ArrayMesh, job: Array) -> void:\n+\tvar on := (job[6] as WeakRef).get_ref() as MeshInstance3D\n+\tvar m: ArrayMesh = job[7]\n+\tif on == null or m == null or on.mesh != mesh or m.get_surface_count() != mesh.get_surface_count():\n+\t\treturn\n+\tfor s in m.get_surface_count():\n+\t\tm.surface_set_material(s, mesh.surface_get_material(s))\n+\t\tm.surface_set_name(s, mesh.surface_get_name(s))\n+\t\tvar full: int = indices(m, s) / 3\n+\t\tmade += 1\n+\t\ttris_in += full\n+\t\ttris_low += coarsest((job[3][s] as Dictionary).get(\"lods\", job[3][s]), full)\n+\t_lock.lock()\n+\t_done[m.get_instance_id()] = true\n+\t_lock.unlock()\n+\ton.mesh = m\n \n \n static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int) -> void:",
+      "added": 22,
+      "removed": 1,
+      "title": "static func pump",
+      "note": "+22 -1 lines."
+     },
+     {
+      "diff": "@@ -375,16 +446,14 @@ static func _swap\n \tfor s in surfaces.size():\n \t\tvar arr: Array = surfaces[s]\n \t\tvar c: Dictionary = chains[s]\n-\t\tif morph:   # (LodMorph's: its slides in CUSTOM2 / CUSTOM3, zero where a surface has none)\n-\t\t\tarr = LodMorph.with_slides(arr, c)\n-\t\t\tc = c.get(\"lods\", {})\n+\t\tvar levels: Dictionary = c.get(\"lods\", {}) if morph else c\n \t\tvar full := (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else 0\n-\t\tmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], c, fmt | (LodMorph.FMT if morph else 0))\n+\t\t_surface(mesh, arr, c, fmt, morph)\n \t\tmesh.surface_set_material(s, mats[s])\n \t\tmesh.surface_set_name(s, names[s])\n \t\tmade += 1\n \t\ttris_in += full\n-\t\ttris_low += coarsest(c, full)\n+\t\ttris_low += coarsest(levels, full)\n \n \n ## A SurfaceTool's mesh (indexed), given its chain as later() does.",
+      "added": 3,
+      "removed": 5,
+      "title": "static func _swap",
+      "note": "+3 -5 lines."
+     }
+    ],
+    "added": 79,
+    "removed": 10
+   },
+   {
+    "path": "scripts/world/space/cosmos_planet.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -1228,6 +1228,10 @@ func _nf_build\n \t\tvar l: Array = by_k.get(g[1], [])\n \t\tl.append(g)\n \t\tby_k[g[1]] = l\n+\tvar nat := FloraLods.native(shape)\n+\tif nat != null:\n+\t\t_nf_native(nat, snap, cam, margins, by_k, det)\n+\t\treturn\n \tvar out := {}\n \tvar co := cam\n \tvar up := cam.normalized()",
+      "added": 4,
+      "removed": 0,
+      "title": "func _nf_build",
+      "note": "+4 -0 lines."
+     },
+     {
+      "diff": "@@ -1292,6 +1296,36 @@ func _nf_build\n \t\t\thi = hi.max(o)\n \t\t\tbig = maxf(big, src[i + 12])\n \t\tres[key] = [ob, AABB(lo - Vector3.ONE * big * 1.3, hi - lo + Vector3.ONE * big * 2.6), hash(ob)]\n+\t_nf_res = res\n+\n+\n+## The same by the native library (native/src/plants.cpp's near, step for step: change both).\n+func _nf_native(nat: RefCounted, snap: Array, cam: Vector3, margins: Array, by_k: Dictionary, det: float) -> void:\n+\tvar bufs: Array = []\n+\tvar offs := PackedVector3Array()\n+\tvar from := PackedInt32Array([0])\n+\tvar gs := PackedFloat64Array()\n+\tfor e: Array in snap:\n+\t\tfor k in e[1]:\n+\t\t\tif not k is int or not by_k.has(k):\n+\t\t\t\tcontinue\n+\t\t\tbufs.append(e[1][k][0])\n+\t\t\toffs.append(e[0])\n+\t\t\tfor g: Array in by_k[k]:\n+\t\t\t\tgs.append_array(PackedFloat64Array([float(g[0]), float(g[3]), float(g[4]), float(g[6]), float(g[7]), float(g[8]), float(margins[g[8]])]))\n+\t\t\tfrom.append(gs.size() / 7)\n+\tvar caster := PackedInt32Array()\n+\tfor g: Array in _nf_groups:\n+\t\tcaster.append(1 if bool(g[5]) else 0)\n+\tvar res := {}\n+\tif not bufs.is_empty():\n+\t\tvar o: Array = nat.near([bufs, offs, from, gs, caster, cam, det, NF_SECTORS])\n+\t\tvar keys: PackedInt32Array = o[0]\n+\t\tfor i in keys.size():\n+\t\t\tvar ob: PackedFloat32Array = o[1 + i * 3]\n+\t\t\tvar b: PackedVector3Array = o[2 + i * 3]\n+\t\t\tvar big: float = o[3 + i * 3]\n+\t\t\tres[keys[i]] = [ob, AABB(b[0] - Vector3.ONE * big * 1.3, b[1] - b[0] + Vector3.ONE * big * 2.6), hash(ob)]\n \t_nf_res = res\n \n ",
+      "added": 30,
+      "removed": 0,
+      "title": "func _nf_build",
+      "note": "+30 -0 lines."
+     }
+    ],
+    "added": 34,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/space/cosmos_station.gd",
+    "kind": "modified",
+    "explanation": "Changed: Stations arrive without a hitch.",
+    "hunks": [
+     {
+      "diff": "@@ -2097,7 +2097,12 @@ func _bake\n \t\tFORM.draw(func(id: String) -> EmpireKit.Mesher:\n \t\t\tSEC.part(m, id)\n \t\t\treturn m, _bake_piece, data, ops)\n-\t\t_bake_out = m.arrays()\n+\t\tm.st.index()   # (corners the same in every way joined: a third of them left, the triangles as they were)\n+\t\tvar arr := m.arrays()\n+\t\thold[\"arrays\"] = arr\n+\t\tvar bm := ArrayMesh.new()   # (made here too: its corners packed for the graphics card on the worker)\n+\t\tbm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)\n+\t\thold[\"mesh\"] = bm\n \t\thold[\"us\"] = Time.get_ticks_usec() - t0\n \t\tif SEC.is_rec(m):\n \t\t\thold[\"ecm\"] = SEC.model(sname, [m])",
+      "added": 6,
+      "removed": 1,
+      "title": "func _bake",
+      "note": "+6 -1 lines."
+     },
+     {
+      "diff": "@@ -2148,13 +2153,10 @@ func _bake_poll\n \t\tgi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n \t\tgi.set_meta(\"keep\", true)\n \t\tadd_child(gi)\n-\tvar mesh := ArrayMesh.new()\n-\tmesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _bake_out)\n-\tLodKit.later(mesh, [_bake_out], 0, true)   # (its levels of detail, morphing: a far station a fraction of its triangles - LodKit, LodMorph)\n-\t_bake_out = []\n \tvar mi := MeshInstance3D.new()\n \tmi.name = \"Body\"\n-\tmi.mesh = mesh\n+\tmi.mesh = hold[\"mesh\"]\n+\tLodKit.later(mi.mesh, [hold[\"arrays\"]], 0, true, mi)   # (its levels of detail, morphing: a far station a fraction of its triangles - LodKit, LodMorph)\n \tmi.material_override = EmpireKit.mat(\"station\", _emp)\n \tadd_child(mi)\n \tLodDriver.bind(mi)   # (its levels' slide measured from its box)",
+      "added": 2,
+      "removed": 5,
+      "title": "func _bake_poll",
+      "note": "+2 -5 lines."
+     },
+     {
+      "diff": "@@ -2162,7 +2164,7 @@ func _bake_poll\n \n func _exit_tree() -> void:\n \tif _bake_task >= 0:\n-\t\tJobs.wait(_bake_task)\n+\t\tJobs.drop(_bake_task)   # (it writes only into its holder: not waited for)\n \t\t_bake_task = -1\n \n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _bake_poll",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 7
+   },
+   {
+    "path": "scripts/world/space/planet_shape.gd",
+    "kind": "modified",
+    "explanation": "Changed: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -1547,7 +1547,7 @@ func _native_flats\n \t\t\tpart.append(rects.size())\n \t\t\tpart.append((g[q] as PackedFloat32Array).size())\n \t\t\trects.append_array(g[q])\n-\t_nat.set_flats([_fdir, _fin, _fout, _fh, _fround, from, list, dug, part, rects])\n+\t_nat.set_flats([_fdir, _fin, _fout, _fh, _fround, from, list, dug, part, rects, _fclear])\n \n \n ## The ground's height at `d`, or the sea's (0) if that's above it.",
+      "added": 1,
+      "removed": 1,
+      "title": "func _native_flats",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "tests/fps_tour.gd",
+    "kind": "modified",
+    "explanation": "Changed: Loading screens don't freeze any more.",
+    "hunks": [
+     {
+      "diff": "@@ -1668,6 +1668,8 @@ func _watch\n \tvar post := func(): marks[1] = Time.get_ticks_usec()\n \tRenderingServer.frame_pre_draw.connect(pre)\n \tRenderingServer.frame_post_draw.connect(post)\n+\tvar was := _pipes()   # (a long frame's reasons: shaders compiled, video memory taken, the jobs at work)\n+\tvar vm := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)\n \twhile Time.get_ticks_msec() - t0 < timeout * 1000.0:\n \t\tawait process_frame\n \t\tvar now := Time.get_ticks_usec()",
+      "added": 2,
+      "removed": 0,
+      "title": "func _watch",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -1677,6 +1679,14 @@ func _watch\n \t\tvar nr := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))\n \t\tif frames[-1] > LOAD_MS:\n \t\t\tprint(\"       (frame %d: %.0f ms - nodes %+d, resources %+d, %s)\" % [frames.size() - 1, frames[-1], nn - _sn, nr - _sr, current_scene.name if current_scene else \"-\"])\n+\t\tvar ps := _pipes()\n+\t\tvar v2 := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)\n+\t\tif frames[-1] > LOAD_MS:\n+\t\t\tprint(\"       (  shaders %s, video memory %+.1f MB, draw calls %d, objects %d, setup %.1f ms, veil %s, at work: %s)\" % [range(4).map(func(i): return ps[i] - was[i]), (v2 - vm) / 1048576.0,\n+\t\t\t\tPerformance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_frame_setup_time_cpu(),\n+\t\t\t\troot.get_children().any(func(c): return str(c.name).contains(\"Veil\")), str(load(\"res://scripts/core/jobs.gd\").busy_names()).left(200)])\n+\t\twas = ps\n+\t\tvm = v2\n \t\t_sn = nn\n \t\t_sr = nr\n \t\tlast = now",
+      "added": 8,
+      "removed": 0,
+      "title": "func _watch",
+      "note": "+8 -0 lines."
+     }
+    ],
+    "added": 10,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_lod_kit.gd",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -299,3 +299,21 @@ func test_morph_chains_cached\n \tcheck_eq(c[\"custom2\"], a[\"custom2\"], \"its slides as they were\")\n \tcheck(LodMorph.cache_key(_boxes()) != key, \"another mesh: another key\")\n \tDirAccess.remove_absolute(path)\n+\n+\n+## A chain kept on disk is the one made, to the last index.\n+func test_kept_on_disk_the_same() -> void:\n+\tvar sm := SphereMesh.new()\n+\tsm.radial_segments = 40\n+\tsm.rings = 20\n+\tvar arr := sm.get_mesh_arrays()\n+\tarr[Mesh.ARRAY_TANGENT] = null\n+\tvar path := LodMorph.CACHE_DIR.path_join(\"k\" + LodKit._key(arr, 0) + \".bin\")\n+\tif FileAccess.file_exists(path):\n+\t\tDirAccess.remove_absolute(path)\n+\tvar plain := LodKit.lods(arr)\n+\tvar first := LodKit._kept(arr, 0)\n+\tcheck(FileAccess.file_exists(path), \"kept\")\n+\tvar again := LodKit._kept(arr, 0)\n+\tcheck(not plain.is_empty() and plain == first and plain == again and plain.keys() == again.keys(), \"the same made, kept and read back\")\n+\tcheck(LodKit._key(arr, 1) != LodKit._key(arr, 0), \"another format, another file\")",
+      "added": 18,
+      "removed": 0,
+      "title": "func test_morph_chains_cached",
+      "note": "+18 -0 lines."
+     }
+    ],
+    "added": 18,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_native_economy.gd",
+    "kind": "new",
+    "explanation": "New: A new galaxy's markets in C++.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,36 @@ \n+extends TestCase\n+## A new game's markets warmed up by the native library (native/src/economy.cpp) are the scripts' to the last bit.\n+\n+\n+func test_warm_up_the_same() -> void:\n+\tif not ClassDB.class_exists(&\"AtrEconomy\"):\n+\t\tcheck(not FileAccess.file_exists(\"res://native/bin/atrapos.linux.x86_64.so\"), \"the library's here: its class too\")\n+\t\treturn\n+\tGalaxy.new_game(false, false)\n+\tvar states: Array = Galaxy.STATES.keys()\n+\tvar i := 0\n+\tfor sid in Galaxy.stations:   # (every state of an empire's, and a war)\n+\t\tGalaxy.systems[Galaxy.stations[sid][\"system\"]][\"state\"] = states[i % states.size()]\n+\t\ti += 1\n+\tGalaxy.war = Galaxy.war.duplicate()\n+\tvar start: Dictionary = Galaxy.stations.duplicate(true)\n+\tvar t0 := Time.get_ticks_usec()\n+\tfor sid in Galaxy.stations:\n+\t\tfor k in 60:\n+\t\t\tGalaxy._economy_tick_station(sid, false)\n+\tvar t1 := Time.get_ticks_usec()\n+\tvar plain: Dictionary = Galaxy.stations\n+\tGalaxy.stations = start\n+\tfor sid in start:\n+\t\tGalaxy._economy_ticks_station(sid, 60)\n+\tvar t2 := Time.get_ticks_usec()\n+\tprint(\"economy warm-up, %d stations: scripts %.1f ms, native %.1f ms\" % [start.size(), (t1 - t0) / 1000.0, (t2 - t1) / 1000.0])\n+\tvar off := 0\n+\tfor sid in plain:\n+\t\tif (plain[sid][\"stock\"] as Dictionary).keys() != (start[sid][\"stock\"] as Dictionary).keys() or plain[sid][\"efficiency\"] != start[sid][\"efficiency\"]:\n+\t\t\toff += 1\n+\t\tfor c in plain[sid][\"stock\"]:\n+\t\t\tif float(plain[sid][\"stock\"][c]) != float(start[sid][\"stock\"][c]):\n+\t\t\t\toff += 1\n+\tcheck(off == 0, \"the same stocks and output everywhere (%d differ)\" % off)\n+\tGalaxy.new_game(false, false)",
+      "added": 36,
+      "removed": 0,
+      "title": "Lines 1,36",
+      "note": "+36 -0 lines."
+     }
+    ],
+    "added": 36,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_native_mesher.gd",
+    "kind": "new",
+    "explanation": "New: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,111 @@ \n+extends TestCase\n+## The ECurve mesher in C++ (native/src/mesher.cpp) makes the scripts' meshes to the last bit: straight, curved and smooth\n+## cages at every level, n-gons, mirrored and placed ones, bones, paint and glass - and whole looks of the game.\n+\n+const NATIVE := preload(\"res://scripts/core/native.gd\")\n+const M := preload(\"res://scripts/world/ecurve/ec_mesher.gd\")\n+const CAGES := preload(\"res://tests/test_ec_mesher.gd\")\n+const ECM := preload(\"res://scripts/world/ecurve/ec_model.gd\")\n+\n+var _us := [0, 0]\n+var _n := 0\n+var _tris := 0\n+\n+\n+func _same(o: Dictionary, opts: Dictionary, label: String) -> void:\n+\tvar got: Array = []\n+\tfor q in 2:\n+\t\tvar op := opts.duplicate()\n+\t\tif q == 1:\n+\t\t\top[\"plain\"] = true\n+\t\tvar t0 := Time.get_ticks_usec()\n+\t\tvar r: Dictionary = M.mesh_object(o, op)\n+\t\t_us[q] += Time.get_ticks_usec() - t0\n+\t\tcheck((r[\"stats\"] as Dictionary).has(\"parts\") == (q == 1), \"%s: %s\" % [label, [\"native\", \"the scripts'\"][q]])\n+\t\t(r[\"stats\"] as Dictionary).erase(\"us\")\n+\t\t(r[\"stats\"] as Dictionary).erase(\"parts\")\n+\t\tgot.append(r)\n+\t_n += 1\n+\t_tris += int(got[1][\"stats\"][\"tris\"])\n+\tif var_to_bytes(got[0]) == var_to_bytes(got[1]):\n+\t\treturn\n+\tvar bad: Array = []\n+\tfor k in got[1]:\n+\t\tif var_to_bytes(got[0][k]) != var_to_bytes(got[1][k]):\n+\t\t\tbad.append(k)\n+\tfor s in mini((got[0][\"surfaces\"] as Array).size(), (got[1][\"surfaces\"] as Array).size()):\n+\t\tfor i in Mesh.ARRAY_MAX:\n+\t\t\tif var_to_bytes(got[0][\"surfaces\"][s][\"arrays\"][i]) != var_to_bytes(got[1][\"surfaces\"][s][\"arrays\"][i]):\n+\t\t\t\tbad.append(\"surface %d array %d\" % [s, i])\n+\tcheck(false, \"%s: the same mesh (not: %s)\" % [label, bad])\n+\n+\n+func test_cages_the_same() -> void:\n+\tif not NATIVE.up():\n+\t\tcheck(not OS.has_feature(\"linux\"), \"the library loads\")\n+\t\treturn\n+\tvar turned := Transform3D(Basis.from_euler(Vector3(0.4, 1.1, -0.3)).scaled(Vector3(1.3, 0.7, 2.1)), Vector3(12.5, -3.25, 88.1))\n+\tfor level in 5:\n+\t\tfor smooth in [false, true]:\n+\t\t\tfor kind in 5:\n+\t\t\t\tvar o: Dictionary = [CAGES.box(Vector3(2, 3, 1.3), level, kind == 1), CAGES.box(Vector3(2, 3, 1.3), level, true), CAGES.cylinder(1.3, 2.2, level),\n+\t\t\t\t\tCAGES.ball(level, smooth), CAGES.box(Vector3(1, 1, 4), level, false)][kind]\n+\t\t\t\to[\"smooth\"] = smooth\n+\t\t\t\tvar label := \"cage %d, level %d%s\" % [kind, level, \", smooth\" if smooth else \"\"]\n+\t\t\t\t_same(o, {}, label)\n+\t\t\t\t_same(o, {\"xf\": turned, \"lods\": false}, label + \", placed\")\n+\t\t\t\t_same(o, {\"xf\": Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3(4, 0, 0)), \"split_material\": false}, label + \", mirrored\")\n+\t\t\t\t# Painted, of two materials (one glass), its corners marked, an edge smooth, its own uvs, a bone.\n+\t\t\t\tvar c := o.duplicate(true)\n+\t\t\t\tvar nf := (c[\"f\"] as PackedInt32Array).size() / 4\n+\t\t\t\tvar fa := PackedColorArray()\n+\t\t\t\tvar fuv := PackedFloat32Array()\n+\t\t\t\tvar fm := PackedInt32Array()\n+\t\t\t\tfor f in nf:\n+\t\t\t\t\tfa.append(Color(f * 0.13, 0.4, 1.0 - f * 0.1, 0.5))\n+\t\t\t\t\tfm.append(f % 3)\n+\t\t\t\t\tfor q in 8:\n+\t\t\t\t\t\tfuv.append(sin(f * 8.0 + q) * 3.0)\n+\t\t\t\tc[\"fa\"] = fa\n+\t\t\t\tc[\"fuv\"] = fuv\n+\t\t\t\tc[\"fm\"] = fm\n+\t\t\t\tc[\"mats\"] = PackedStringArray([\"test.a\", \"glass.canopy\"])   # (the third slot: none)\n+\t\t\t\tc[\"pf\"] = PackedByteArray([1, 0, 0, 1, 0, 1, 0, 0])\n+\t\t\t\tc[\"bone\"] = \"hand.R\"\n+\t\t\t\t_same(c, {\"bones\": PackedStringArray([\"hips\", \"hand.R\"])}, label + \", painted\")\n+\t\t\t\t# A side of six corners (an n-gon beside quads).\n+\t\t\t\tvar g := o.duplicate(true)\n+\t\t\t\tvar fc: PackedInt32Array = g[\"f\"]\n+\t\t\t\tvar last := fc.slice(fc.size() - 4)\n+\t\t\t\tg[\"f\"] = fc.slice(0, fc.size() - 4)\n+\t\t\t\tg[\"fm\"] = PackedInt32Array(fm.slice(0, nf - 1))\n+\t\t\t\tg[\"mats\"] = PackedStringArray([\"test.a\", \"test.b\", \"glass.canopy\"])\n+\t\t\t\tg[\"ng\"] = last\n+\t\t\t\tg[\"ngc\"] = PackedInt32Array([4])\n+\t\t\t\tg[\"ngm\"] = PackedInt32Array([1])\n+\t\t\t\t_same(g, {}, label + \", an n-gon\")\n+\tprint(\"cages: %d, %d triangles, native %.0f ms, scripts %.0f ms\" % [_n, _tris, _us[0] / 1000.0, _us[1] / 1000.0])\n+\n+\n+func test_looks_the_same() -> void:\n+\tif not NATIVE.up():\n+\t\treturn\n+\tvar models: Array = []\n+\tvar pl = load(\"res://scripts/world/looks/pirate_camp_look.gd\")\n+\tfor kind in pl.KINDS.slice(0, 5) if pl.KINDS is Array else pl.KINDS.keys().slice(0, 5):\n+\t\tmodels.append(pl.build(7, {\"kind\": kind, \"variant\": 1, \"r\": pl._r_of(kind)})[\"model\"])\n+\tfor f in [\"triceratops_look\", \"weapon_look\", \"deposits_look\"]:\n+\t\tvar got: Variant = load(\"res://scripts/world/looks/%s.gd\" % f).build(3, {})\n+\t\tif got is Dictionary and got.get(\"model\") is Dictionary:\n+\t\t\tmodels.append(got[\"model\"])\n+\tvar seen := {}\n+\tfor m: Dictionary in models:\n+\t\tvar q := 0\n+\t\tfor l: Dictionary in ECM.flatten(m):\n+\t\t\tfor o: Dictionary in l[\"objects\"]:\n+\t\t\t\tq += 1\n+\t\t\t\tif q % 5 == 0 or bool(o.get(\"smooth\", false)) and q % 2 == 0:\n+\t\t\t\t\tseen[\"smooth\" if o.get(\"smooth\", false) else \"plain\"] = true\n+\t\t\t\t\t_same(o, M.object_opts(o), \"%s / %s\" % [m.get(\"name\", \"\"), o.get(\"name\", \"\")])\n+\tcheck(_n > 200, \"plenty compared (%d, %s)\" % [_n, seen.keys()])\n+\tprint(\"looks: %d, %d triangles, native %.0f ms, scripts %.0f ms\" % [_n, _tris, _us[0] / 1000.0, _us[1] / 1000.0])",
+      "added": 111,
+      "removed": 0,
+      "title": "Lines 1,111",
+      "note": "+111 -0 lines."
+     }
+    ],
+    "added": 111,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_native_plants.gd",
+    "kind": "new",
+    "explanation": "New: Plants, built pieces and roads worked out faster (C++ and less done twice).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,132 @@ \n+extends TestCase\n+## The plants set out in C++ (native/src/plants.cpp) are the scripts' to the last bit: each plant's place, size and turn,\n+## the ones handed down a patch, their drawing buffers, trunks to bump into, and the near field gathered from them.\n+\n+const NATIVE := preload(\"res://scripts/core/native.gd\")\n+const GROUND := preload(\"res://tests/test_native_ground.gd\")\n+\n+\n+## [the world, the same by its scripts, its plants, its record] - its towns, lakes and rivers on it.\n+func _world(rec: Dictionary) -> Array:\n+\tvar sh := PlanetShape.of(rec, false)\n+\tvar towns := CosmosTown.sites(sh, rec, Galaxy.owner_of(str(rec.get(\"system\", Galaxy.HOME))))\n+\tvar fl := CosmosTown.flats_of(towns, sh.radius) if not towns.is_empty() else []\n+\tsh.set_flats(fl)\n+\tif sh.sea == 1:\n+\t\tsh.water = PlanetWater.make(sh)\n+\tvar g := GROUND.new()\n+\treturn [sh, g._plain_twin(rec, fl, sh.water, PackedFloat64Array()), CosmosFlora.design(sh, int(rec.get(\"seed\", 1)), str(rec[\"type\"]))]\n+\n+\n+func _spots(sh: PlanetShape) -> Array:   # ([face, a, b]: in and by its towns, its water, and anywhere)\n+\tvar dirs: Array = []\n+\tfor f in sh.flats.slice(0, 3):\n+\t\tdirs.append(f[0])\n+\tif sh.water != null:\n+\t\tfor i in range(0, sh.water.pts.size(), maxi(sh.water.pts.size() / 4, 1)):\n+\t\t\tdirs.append(sh.water.pts[i].normalized())\n+\t\tfor i in range(0, sh.water._lc_p.size(), maxi(sh.water._lc_p.size() / 3, 1)):\n+\t\t\tdirs.append(sh.water._lc_p[i].normalized())\n+\tvar r := RandomNumberGenerator.new()\n+\tr.seed = 5\n+\tfor i in 5:\n+\t\tdirs.append(Vector3(r.randfn(), r.randfn(), r.randfn()).normalized())\n+\tvar out: Array = []\n+\tfor d: Vector3 in dirs:\n+\t\tfor f in 6:\n+\t\t\tvar ax := PlanetShape.face_axes(f)\n+\t\t\tvar w := d.dot(ax[0])\n+\t\t\tif w >= absf(d.dot(ax[1])) and w >= absf(d.dot(ax[2])):\n+\t\t\t\tout.append([f, atan(d.dot(ax[1]) / w) / (PI * 0.25), atan(d.dot(ax[2]) / w) / (PI * 0.25), d])\n+\t\t\t\tbreak\n+\treturn out\n+\n+\n+func test_the_same_plants_to_the_last_bit() -> void:\n+\tif not NATIVE.up():\n+\t\tcheck(not OS.has_feature(\"linux\"), \"the library loads\")\n+\t\treturn\n+\tvar planet: Node = load(\"res://scripts/world/space/cosmos_planet.gd\").new()\n+\tvar recs: Array = []\n+\tfor r in Cosmos.planet_records(Galaxy.HOME):\n+\t\tif str(r.get(\"type\", \"\")) == \"ocean\" and recs.is_empty():\n+\t\t\trecs.append(r)\n+\tfor ty in [\"ice\", \"volcanic\", \"moon\", \"desert\"]:\n+\t\trecs.append({\"type\": ty, \"template\": \"barren\", \"variant\": 2, \"size\": 90.0, \"seed\": 4242})\n+\tvar plants := 0\n+\tvar drawn := 0\n+\tvar near := 0\n+\tvar cleared := 0\n+\tvar us := [0, 0]\n+\tfor rec: Dictionary in recs:\n+\t\tvar w := _world(rec)\n+\t\tvar sh: PlanetShape = w[0]\n+\t\tvar tw: PlanetShape = w[1]\n+\t\tvar fl: Array = w[2]\n+\t\tcheck(FloraLods.native(sh) != null and FloraLods.native(tw) == null, \"%s: one native, one not\" % rec[\"type\"])\n+\t\tvar R := sh.radius\n+\t\tfor sp in _spots(sh):\n+\t\t\tvar ax := PlanetShape.face_axes(sp[0])\n+\t\t\tvar snaps := [[], []]\n+\t\t\tfor lv: int in [5, 8, 10]:\n+\t\t\t\tvar span := 2.0 / (1 << lv)\n+\t\t\t\tvar a0 := floorf((float(sp[1]) + 1.0) / span) * span - 1.0\n+\t\t\t\tvar b0 := floorf((float(sp[2]) + 1.0) / span) * span - 1.0\n+\t\t\t\tvar size: float = R * span * 0.9\n+\t\t\t\tvar hi := INF if lv == 5 else FloraLods.LEVEL_REACH * size\n+\t\t\t\tvar lo := 0.0 if lv == 10 else FloraLods.LEVEL_REACH * size * 0.5\n+\t\t\t\tvar P := 24\n+\t\t\t\tvar hs := PackedFloat32Array()\n+\t\t\t\tfor j in P + 3:\n+\t\t\t\t\tfor i in P + 3:\n+\t\t\t\t\t\ths.append(sh.height(PlanetShape.face_dir(ax[0], ax[1], ax[2], a0 + (i - 1) * span / P, b0 + (j - 1) * span / P)))\n+\t\t\t\tvar exact: bool = lv == 10\n+\t\t\t\tvar digs := PackedFloat64Array()\n+\t\t\t\tif exact:   # (a carve in the middle of it)\n+\t\t\t\t\tvar c: Vector3 = sp[3]\n+\t\t\t\t\tdigs = PackedFloat64Array([c.x, c.y, c.z, 14.0, sh.height(c), 0.0])\n+\t\t\t\tvar bare := [[sp[3], cos(200.0 / R), PackedVector3Array([sp[3]]), PackedFloat32Array([cos(5.0 / R)])]]\n+\t\t\t\tvar got: Array = []\n+\t\t\t\tfor q in 2:\n+\t\t\t\t\tvar s: PlanetShape = [sh, tw][q]\n+\t\t\t\t\tvar t0 := Time.get_ticks_usec()\n+\t\t\t\t\tvar mine := FloraLods.own(fl, s, R, 11 + lv, ax[0], ax[1], ax[2], a0, b0, span, lo, hi, hs, P, exact)\n+\t\t\t\t\tvar half := FloraLods.inherit(mine, a0, b0, span * 0.5, mine, q == 1)\n+\t\t\t\t\tvar solids: Array = []\n+\t\t\t\t\tvar cen: Vector3 = (sp[3] as Vector3) * R\n+\t\t\t\t\tvar res := FloraLods.build(fl, s, R, mine, a0, b0, span, cen, hs, P, exact, digs, solids, bare)\n+\t\t\t\t\tus[q] += Time.get_ticks_usec() - t0\n+\t\t\t\t\tgot.append([mine, half, res, solids])\n+\t\t\t\t\tsnaps[q].append([cen, res])\n+\t\t\t\tfor q in 4:\n+\t\t\t\t\tcheck(var_to_bytes(got[0][q]) == var_to_bytes(got[1][q]), \"%s level %d: the same %s\" % [rec[\"type\"], lv, [\"plants\", \"handed down\", \"buffers\", \"trunks\"][q]])\n+\t\t\t\tvar here := 0\n+\t\t\t\tfor k in got[0][0]:\n+\t\t\t\t\there += (got[0][0][k] as PackedFloat32Array).size() / FloraLods.REC\n+\t\t\t\tvar shown := 0\n+\t\t\t\tfor k in got[0][2]:\n+\t\t\t\t\tif k is int:\n+\t\t\t\t\t\tshown += int(got[0][2][k][1])\n+\t\t\t\tplants += here\n+\t\t\t\tdrawn += shown\n+\t\t\t\tcleared += here - shown\n+\t\t\t# The near field gathered round there.\n+\t\t\tplanet._nf_groups = []\n+\t\t\tfor k in fl.size():\n+\t\t\t\tvar tier := k % 2\n+\t\t\t\tplanet._nf_groups.append([planet._nf_groups.size(), k, null, 0.0, 9.0 + k, false, 0.0, INF, tier])\n+\t\t\t\tplanet._nf_groups.append([planet._nf_groups.size(), k, null, 4.0, INF, true, 5.0, 90.0, 0])\n+\t\t\tvar cam: Vector3 = (sp[3] as Vector3) * (R + sh.height(sp[3]) + 1.7)\n+\t\t\tvar f: Array = []\n+\t\t\tfor q in 2:\n+\t\t\t\tplanet.shape = [sh, tw][q]\n+\t\t\t\tvar t0 := Time.get_ticks_usec()\n+\t\t\t\tplanet._nf_build(snaps[q], cam, [6.0, 30.0], [true, true], 1.3)\n+\t\t\t\tus[q] += Time.get_ticks_usec() - t0\n+\t\t\t\tf.append(planet._nf_res)\n+\t\t\tcheck(var_to_bytes(f[0]) == var_to_bytes(f[1]), \"%s: the same near field (%d, %d groups)\" % [rec[\"type\"], f[0].size(), f[1].size()])\n+\t\t\tnear += f[0].size()\n+\tplanet.shape = null\n+\tplanet.free()\n+\tcheck(plants > 2000 and drawn > 1000 and near > 50 and cleared > 0, \"plenty compared: %d plants, %d drawn, %d on cleared ground, %d near groups\" % [plants, drawn, cleared, near])\n+\tprint(\"plants: %d, native %.1f ms, scripts %.1f ms\" % [plants, us[0] / 1000.0, us[1] / 1000.0])",
+      "added": 132,
+      "removed": 0,
+      "title": "Lines 1,132",
+      "note": "+132 -0 lines."
+     }
+    ],
+    "added": 132,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_station_bake.gd",
+    "kind": "new",
+    "explanation": "New: Stations arrive without a hitch.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,49 @@ \n+extends TestCase\n+## A station's body: baked and given its levels of detail whole on workers, then handed to its node.\n+\n+\n+func test_corners_joined_the_same_triangles() -> void:\n+\tvar m := EmpireKit.Mesher.new()\n+\tfor i in 6:\n+\t\tm.box(Vector3(2, 1, 3), Transform3D(Basis(Vector3.UP, i * 0.3), Vector3(i * 4.0, 0, 0)), EmpireKit.MAIN)\n+\tvar plain := m.arrays()\n+\tm.st.index()\n+\tvar a := m.arrays()\n+\tvar ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]\n+\tvar full: PackedVector3Array = plain[Mesh.ARRAY_VERTEX]\n+\tcheck(a[Mesh.ARRAY_VERTEX].size() < full.size(), \"fewer corners (%d of %d)\" % [a[Mesh.ARRAY_VERTEX].size(), full.size()])\n+\tvar px = plain[Mesh.ARRAY_INDEX]\n+\tvar n: int = px.size() if px != null else full.size()\n+\tcheck(ix.size() == n, \"as many triangles\")\n+\tvar same := ix.size() == n\n+\tfor i in mini(ix.size(), n):\n+\t\tvar k: int = px[i] if px != null else i\n+\t\tsame = same and a[Mesh.ARRAY_VERTEX][ix[i]] == full[k] and a[Mesh.ARRAY_NORMAL][ix[i]] == plain[Mesh.ARRAY_NORMAL][k]\n+\tcheck(same, \"each corner where it was, facing as it did\")\n+\n+\n+func test_levels_handed_to_the_node() -> void:\n+\tvar sm := SphereMesh.new()\n+\tsm.radial_segments = 48\n+\tsm.rings = 24\n+\tvar arr := sm.get_mesh_arrays()\n+\tarr[Mesh.ARRAY_TANGENT] = null\n+\tarr[Mesh.ARRAY_TEX_UV] = null\n+\tvar am := ArrayMesh.new()\n+\tam.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)\n+\tvar mat := StandardMaterial3D.new()\n+\tam.surface_set_material(0, mat)\n+\tvar mi := MeshInstance3D.new()\n+\tmi.mesh = am\n+\tEngine.get_main_loop().root.add_child(mi)\n+\tLodKit.hold = false\n+\tLodKit.later(am, [arr], 0, true, mi)\n+\tvar t0 := Time.get_ticks_msec()\n+\twhile mi.mesh == am and Time.get_ticks_msec() - t0 < 20000:\n+\t\tLodKit.pump()\n+\t\tawait Engine.get_main_loop().process_frame\n+\tvar got := mi.mesh as ArrayMesh\n+\tcheck(got != am, \"a mesh of its own put on the node\")\n+\tcheck(got.get_surface_count() == 1 and got.surface_get_material(0) == mat, \"its material taken along\")\n+\tcheck(LodKit.verts(got, 0) == LodKit.verts(am, 0) and got.get_aabb().is_equal_approx(am.get_aabb()), \"the same shape\")\n+\tmi.queue_free()",
+      "added": 49,
+      "removed": 0,
+      "title": "Lines 1,49",
+      "note": "+49 -0 lines."
+     }
+    ],
+    "added": 49,
+    "removed": 0
+   }
+  ]
+ }
+}

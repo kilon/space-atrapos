@@ -258,6 +258,7 @@ func _more_to_load() -> String:
 
 func _close() -> void:
 	_closing = true
+	load("res://scripts/core/memory_back.gd").soon()   # (what the loading freed, back to the system)
 	var tw := create_tween()
 	tw.tween_property(_root, "modulate:a", 0.0, FADE)
 	tw.tween_callback(queue_free)

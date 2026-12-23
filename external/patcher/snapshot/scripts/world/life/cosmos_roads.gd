@@ -127,6 +127,8 @@ func _process(delta: float) -> void:
 			continue
 		var d := pl.global_position.distance_to(f.global_position) - pl.radius
 		var pid := _pid(pl)
+		if not pl.water_ready:
+			continue   # (its rivers still being made: its roads after them - laid before, all of it was worked out twice, 6 s of a worker each)
 		if d < 9000.0 and not _cache.has(pid) and not _jobs.has(pl):
 			var sh := pl.shape
 			var towns: Array = pl.towns.duplicate(true)

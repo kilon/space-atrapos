@@ -2097,7 +2097,12 @@ func _bake() -> void:
 		FORM.draw(func(id: String) -> EmpireKit.Mesher:
 			SEC.part(m, id)
 			return m, _bake_piece, data, ops)
-		_bake_out = m.arrays()
+		m.st.index()   # (corners the same in every way joined: a third of them left, the triangles as they were)
+		var arr := m.arrays()
+		hold["arrays"] = arr
+		var bm := ArrayMesh.new()   # (made here too: its corners packed for the graphics card on the worker)
+		bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		hold["mesh"] = bm
 		hold["us"] = Time.get_ticks_usec() - t0
 		if SEC.is_rec(m):
 			hold["ecm"] = SEC.model(sname, [m])
@@ -2148,13 +2153,10 @@ func _bake_poll() -> void:
 		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gi.set_meta("keep", true)
 		add_child(gi)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _bake_out)
-	LodKit.later(mesh, [_bake_out], 0, true)   # (its levels of detail, morphing: a far station a fraction of its triangles - LodKit, LodMorph)
-	_bake_out = []
 	var mi := MeshInstance3D.new()
 	mi.name = "Body"
-	mi.mesh = mesh
+	mi.mesh = hold["mesh"]
+	LodKit.later(mi.mesh, [hold["arrays"]], 0, true, mi)   # (its levels of detail, morphing: a far station a fraction of its triangles - LodKit, LodMorph)
 	mi.material_override = EmpireKit.mat("station", _emp)
 	add_child(mi)
 	LodDriver.bind(mi)   # (its levels' slide measured from its box)
@@ -2162,7 +2164,7 @@ func _bake_poll() -> void:
 
 func _exit_tree() -> void:
 	if _bake_task >= 0:
-		Jobs.wait(_bake_task)
+		Jobs.drop(_bake_task)   # (it writes only into its holder: not waited for)
 		_bake_task = -1
 
 

@@ -1668,6 +1668,8 @@ func _watch(name: String, action: Callable, done: Callable, timeout := 30.0) -> 
 	var post := func(): marks[1] = Time.get_ticks_usec()
 	RenderingServer.frame_pre_draw.connect(pre)
 	RenderingServer.frame_post_draw.connect(post)
+	var was := _pipes()   # (a long frame's reasons: shaders compiled, video memory taken, the jobs at work)
+	var vm := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
 	while Time.get_ticks_msec() - t0 < timeout * 1000.0:
 		await process_frame
 		var now := Time.get_ticks_usec()
@@ -1677,6 +1679,14 @@ func _watch(name: String, action: Callable, done: Callable, timeout := 30.0) -> 
 		var nr := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
 		if frames[-1] > LOAD_MS:
 			print("       (frame %d: %.0f ms - nodes %+d, resources %+d, %s)" % [frames.size() - 1, frames[-1], nn - _sn, nr - _sr, current_scene.name if current_scene else "-"])
+		var ps := _pipes()
+		var v2 := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)
+		if frames[-1] > LOAD_MS:
+			print("       (  shaders %s, video memory %+.1f MB, draw calls %d, objects %d, setup %.1f ms, veil %s, at work: %s)" % [range(4).map(func(i): return ps[i] - was[i]), (v2 - vm) / 1048576.0,
+				Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), RenderingServer.get_frame_setup_time_cpu(),
+				root.get_children().any(func(c): return str(c.name).contains("Veil")), str(load("res://scripts/core/jobs.gd").busy_names()).left(200)])
+		was = ps
+		vm = v2
 		_sn = nn
 		_sr = nr
 		last = now

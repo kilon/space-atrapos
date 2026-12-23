@@ -282,7 +282,7 @@ func _start(rec: Dictionary, pl: Node3D) -> void:
 func _drop(id: String) -> void:
 	var e: Dictionary = live[id]
 	if int(e["job"]) >= 0:
-		Jobs.wait(int(e["job"]))
+		Jobs.drop(int(e["job"]))   # (let go, not waited for: it writes only into its holder - a wait here froze the game up to 1.6 s)
 	if e["node"] != null and is_instance_valid(e["node"]):
 		(e["node"] as Node).queue_free()
 	for s in e["sharks"]:

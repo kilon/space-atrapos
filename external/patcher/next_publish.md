@@ -6,7 +6,8 @@ Do these first (each its own publish_timer phase), then strike them off here.
    or CPU (standing permission; the skills' step 0). At 0114 the first fps run was made with their playtest open
    (title 37 fps, on foot 64 fps - noise) and had to be redone: 21 min instead of ~7. (A standing step now - this item is
    ticked when the next publish has done it.)
-2. [~] (2026-12-19: done for underwater, deposits, waters, rocks, ring_fields, mega_city, megaship, hangar (its nav now
+2. [x] (2026-12-23: what was left - the planet's own tasks - looked at: a planet is only freed with the whole scene, behind the
+   loading screen, and its tasks end on `_leaving`; no restructure needed) (2026-12-19: done for underwater, deposits, waters, rocks, ring_fields, mega_city, megaship, hangar (its nav now
    static: nav_of), fishing, custom_assets, and the planet's caves + water. LEFT: cosmos_planet's tasks bound to the planet
    itself - _build (patches), _design_flora, _stand_build, _nf_build - they read/write the planet: letting them go needs
    them rewritten to write only into holders; a restructure of the ground system, not done inside a publish) Convert the old blocking exit waits so the test_pirates teardown hang can't come back (0114: 1 h 22 min of the

@@ -1547,7 +1547,7 @@ func _native_flats() -> void:
 			part.append(rects.size())
 			part.append((g[q] as PackedFloat32Array).size())
 			rects.append_array(g[q])
-	_nat.set_flats([_fdir, _fin, _fout, _fh, _fround, from, list, dug, part, rects])
+	_nat.set_flats([_fdir, _fin, _fout, _fh, _fround, from, list, dug, part, rects, _fclear])
 
 
 ## The ground's height at `d`, or the sea's (0) if that's above it.

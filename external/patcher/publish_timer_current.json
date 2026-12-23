@@ -1,5 +1,84 @@
 {
- "command": "publish change",
- "start": 1798057572.800151,
- "phases": []
+ "command": "publish",
+ "start": 1798060665.1504724,
+ "phases": [
+  {
+   "name": "tests: whole suite",
+   "start": 1798060665.1712277,
+   "end": 1798062548.7117271,
+   "notes": []
+  },
+  {
+   "name": "loading + memory",
+   "start": 1798062548.7117271,
+   "end": 1798062604.5393326,
+   "notes": []
+  },
+  {
+   "name": "frame rate",
+   "start": 1798062604.5393326,
+   "end": 1798062687.1118133,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1798062687.1118133,
+   "end": 1798062727.6208167,
+   "notes": [],
+   "paused": true,
+   "was": "frame rate"
+  },
+  {
+   "name": "frame rate",
+   "start": 1798062727.6208167,
+   "end": 1798062990.6043801,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1798062990.6043801,
+   "end": 1798063031.1041982,
+   "notes": [],
+   "paused": true,
+   "was": "frame rate"
+  },
+  {
+   "name": "frame rate",
+   "start": 1798063031.1041982,
+   "end": 1798063076.0587022,
+   "notes": []
+  },
+  {
+   "name": "fix: a half-second freeze under the loading screen",
+   "start": 1798063076.0587022,
+   "end": 1798063243.5152402,
+   "notes": []
+  },
+  {
+   "name": "paused (the user's time)",
+   "start": 1798063243.5152402,
+   "end": 1798063284.038521,
+   "notes": [],
+   "paused": true,
+   "was": "fix: a half-second freeze under the loading screen"
+  },
+  {
+   "name": "fix: a half-second freeze under the loading screen",
+   "start": 1798063284.038521,
+   "end": 1798063725.4285233,
+   "notes": []
+  },
+  {
+   "name": "loading + memory + frame rate again, touched tests",
+   "start": 1798063725.4285233,
+   "end": 1798064404.5627735,
+   "notes": []
+  },
+  {
+   "name": "publish change",
+   "start": 1798064404.5627735,
+   "end": null,
+   "notes": []
+  }
+ ]
 }

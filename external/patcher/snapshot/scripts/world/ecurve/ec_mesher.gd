@@ -75,6 +75,9 @@ static func mesh_object(o: Dictionary, opts := {}) -> Dictionary:
 		out["error"] = "no faces" if nf == 0 else "faces aren't quads"
 		return out
 	var smooth: bool = bool(oo.get("smooth", false))
+	if not bool(opts.get("plain", false)) and _native(out, o, oo, src, opts, level, n, pre, fmap, links, smooth):   # (plain: the tests')
+		out["stats"]["us"] = Time.get_ticks_usec() - t0
+		return out
 	var adj := adjacency(oo)
 	out["open_edges"] = int(adj["open"])
 	if ngs > 0:
@@ -287,6 +290,112 @@ static func mesh_object(o: Dictionary, opts := {}) -> Dictionary:
 
 
 ## Writes the 4 strongest of the corners' bone weights blended by `bw` into bo/wo at `k`, renormalised.
+## The same by the native library (native/src/mesher.cpp: everything below but the curved edges' samples, an n-gon's links and
+## the key, step for step - change both; tests/test_native_mesher.gd), into `out`. False: the scripts must (no library, an object
+## weighted to several bones, a face whose point isn't there).
+static func _native(out: Dictionary, o: Dictionary, oo: Dictionary, src: Dictionary, opts: Dictionary, level: int, n: int, pre: Dictionary,
+		fmap: PackedInt32Array, links: Array, smooth: bool) -> bool:
+	var pts: PackedVector3Array = oo.get("p", PackedVector3Array())
+	var bones: PackedStringArray = (opts.get("bones", oo.get("bones", PackedStringArray())) as PackedStringArray).duplicate()
+	var rigid := str(oo.get("bone", ""))
+	if rigid == "" and (oo.get("wb", PackedInt32Array()) as PackedInt32Array).size() == pts.size() * 4 \
+			and (oo.get("ww", PackedFloat32Array()) as PackedFloat32Array).size() == pts.size() * 4:
+		return false
+	var nat: RefCounted = (load("res://scripts/core/native.gd") as GDScript).call("make", &"AtrMesher")
+	if nat == null:
+		return false
+	var fc: PackedInt32Array = oo["f"]
+	var fe := oo.get("e", {}) as Dictionary
+	var curved: PackedInt32Array = nat.prepare([fc, pts.size(), fe.keys(), fe.values()])
+	if curved.is_empty():
+		return false
+	var nf := fc.size() / 4
+	var sk := PackedInt32Array()
+	var sp := PackedVector3Array()
+	var st := PackedVector3Array()
+	var sl := PackedFloat64Array()
+	for k: Vector2i in pre:
+		sk.append(k.x)
+		sk.append(k.y)
+		sp.append_array(pre[k][0])
+		st.append_array(pre[k][1])
+		sl.append(pre[k][2])
+	for i in range(1, curved.size(), 2):
+		if pre.has(Vector2i(curved[i], curved[i + 1])):
+			continue
+		var s := edge_samples(src, curved[i], curved[i + 1], n)
+		sk.append(curved[i])
+		sk.append(curved[i + 1])
+		sp.append_array(s[0])
+		st.append_array(s[1])
+		sl.append(s[2])
+	var fm: PackedInt32Array = oo.get("fm", PackedInt32Array())
+	var glass_tag := "glass" in (oo.get("tags", PackedStringArray()) as PackedStringArray)
+	var slot_num := PackedInt32Array()
+	var slot_glass := PackedByteArray()
+	for mid in oo.get("mats", PackedStringArray()) as PackedStringArray:
+		slot_num.append(number_of(mid))
+		slot_glass.append(1 if glass_tag or family_of(mid) == GLASS else 0)
+	var extra := PackedInt32Array()
+	if not links.is_empty():
+		var adj := adjacency(oo)
+		var ex: Array = []
+		for lk: Array in links:
+			_link_pairs(oo, fc, n, adj, lk, ex)
+		for pr: Array in ex:
+			extra.append_array(PackedInt32Array(pr))
+		out["open_edges"] = ECO.rim_edges(src).size()
+		out["stats"]["faces"] = ECO.all_faces(src)
+	else:
+		out["open_edges"] = curved[0]
+	var rigid_i := -1
+	if rigid != "":
+		rigid_i = bones.find(rigid)
+		if rigid_i < 0:
+			bones.append(rigid)
+			rigid_i = bones.size() - 1
+	out["bones"] = bones
+	var xf: Transform3D = opts.get("xf", Transform3D())
+	var b := xf.basis
+	var nb := b.inverse().transposed()
+	var r: Array = nat.mesh([pts, int(smooth), n, level, sk, sp, st, sl, fm, slot_num, slot_glass, number_of("default"), int(glass_tag),
+		int(bool(opts.get("split_material", true))), oo.get("pf", PackedByteArray()), extra,
+		PackedFloat32Array([b.x.x, b.x.y, b.x.z, b.y.x, b.y.y, b.y.z, b.z.x, b.z.y, b.z.z, xf.origin.x, xf.origin.y, xf.origin.z,
+			nb.x.x, nb.x.y, nb.x.z, nb.y.x, nb.y.y, nb.y.z, nb.z.x, nb.z.y, nb.z.z]),
+		oo.get("fa", PackedColorArray()), oo.get("fuv", PackedFloat32Array()), fmap, rigid_i, int(bool(opts.get("lods", true))),
+		int(b.determinant() < 0.0)])
+	var tris := 0
+	var verts := 0
+	for fam in 2:
+		var at := 1 + fam * 12
+		if (r[at] as PackedInt32Array).is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = r[at + 1]
+		arrays[Mesh.ARRAY_NORMAL] = r[at + 2]
+		arrays[Mesh.ARRAY_TEX_UV] = r[at + 3]
+		arrays[Mesh.ARRAY_TEX_UV2] = r[at + 4]
+		arrays[Mesh.ARRAY_COLOR] = r[at + 5]
+		arrays[Mesh.ARRAY_CUSTOM0] = r[at + 6]
+		if rigid_i >= 0:
+			arrays[Mesh.ARRAY_BONES] = r[at + 9]
+			arrays[Mesh.ARRAY_WEIGHTS] = r[at + 10]
+		arrays[Mesh.ARRAY_INDEX] = r[at + 7]
+		var lods := {}
+		var errs: PackedFloat64Array = r[at + 8]
+		for i in errs.size():
+			lods[errs[i]] = r[at + 11][i]
+		out["surfaces"].append({"family": GLASS if fam == 1 else OPAQUE, "arrays": arrays, "lods": lods, "format": FORMAT, "faces": r[at]})
+		tris += (r[at + 7] as PackedInt32Array).size() / 3
+		verts += (r[at + 1] as PackedVector3Array).size()
+	out["aabb"] = AABB(r[0][0], r[0][1])
+	out["key"] = key(o, opts)
+	out["stats"]["verts"] = verts
+	out["stats"]["tris"] = tris
+	return true
+
+
 static func _blend_weights(wb: PackedInt32Array, ww: PackedFloat32Array, bmap: PackedInt32Array, corners: Array, bw: Array,
 		bo: PackedInt32Array, wo: PackedFloat32Array, k: int) -> void:
 	var acc := {}

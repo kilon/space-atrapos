@@ -38,7 +38,8 @@ const BUDGET_HUGE := 3
 const PUMP_LOOKS := 16          # jobs looked at a frame (each asks the worker pool: hundreds waiting cost 1.5 ms)
 static var _pump_at := 0
 const PUMP_US := 600            # main-thread time a frame swapping chains in
-const MORPH_TASKS := 1          # LodMorph's chains (GDScript, heavy) made one at a time - the rest wait their turn
+const MORPH_TASKS := 3          # LodMorph's chains made so many at a time - the rest wait their turn (one, when they were GDScript: in C++ since
+                                # 2026-12-23; a waiting one keeps its mesh's arrays - 260 MB of them as a game began)
 const REACH_PER_M := 600.0      # a thing stops drawing this many of its sizes away
 
 static var _done := {}          # mesh instance id -> true (has its chain or is being given one)
@@ -129,6 +130,37 @@ static func lods(arrays: Array, fmt := 0, fine := FINE) -> Dictionary:
 	for c: Array in keep:
 		out[c[1]] = tg.indices(c[2]) if c.size() > 3 else c[2]
 	return out
+
+
+## lods(), once per distinct mesh: kept on disk beside the morphing chains (LodMorph: its files, checked and tidied the
+## same way) - 25 s of the workers' time in a new game's first half minute, the same meshes in every game.
+static func _kept(arrays: Array, fmt: int) -> Dictionary:
+	var ix = arrays[Mesh.ARRAY_INDEX]
+	if ix == null or (ix as PackedInt32Array).size() < MIN_TRIS * 3:
+		return {}
+	var path := LodMorph.CACHE_DIR.path_join("k" + _key(arrays, fmt) + ".bin")
+	if FileAccess.file_exists(path):
+		LodMorph.CJ.touch(path)
+		var v: Variant = LodMorph._read(path)
+		if v is Dictionary and (v as Dictionary).has("k"):
+			return v["k"]
+		DirAccess.remove_absolute(path)   # (not whole: made again)
+	var r := lods(arrays, fmt)
+	DirAccess.make_dir_recursive_absolute(LodMorph.CACHE_DIR)
+	LodMorph._write(path, {"k": r})
+	return r
+
+
+## All of `arrays` a chain is made from (every array: the engine's own levels look at each) and this kit's settings.
+static func _key(arrays: Array, fmt: int) -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(str([1, fmt, MERGE_ANGLE, SPLIT_ANGLE, MIN_TRIS, FINE, STEP, FINE_MIN, MIN_FLOOR, MAX_LEVELS, HUGE_TRIS, MAX_LEVELS_HUGE, STEP_HUGE,
+		BIG_TRIS, BUDGET, BUDGET_HUGE, Engine.get_version_info()["hex"]]).to_utf8_buffer())   # (the first number: this code's own version)
+	for a in arrays:
+		var b := var_to_bytes(a)
+		h.update(b)
+	return h.finish().hex_encode()
 
 
 ## The backbone's error at `n` triangles: its curve, log error over log triangles
@@ -242,7 +274,9 @@ static func coarsest(chain: Dictionary, full: int) -> int:
 ## (Main thread) Give `mesh` its chain: `surfaces` - the arrays each of its surfaces
 ## was made from (in order) - simplified on a worker, then the surfaces swapped for
 ## ones with the chain (materials kept) by pump(), a few a frame. Once per mesh.
-static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false) -> void:
+## `on`: the one node showing it, when it's the only one - then a mesh of its own is made whole on the worker, levels and
+## all, and put on the node in its place (a station's 480 000 corners swapped on the main thread were a 30 ms frame).
+static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false, on: MeshInstance3D = null) -> void:
 	if mesh == null or surfaces.is_empty():
 		return
 	var id := mesh.get_instance_id()
@@ -252,6 +286,9 @@ static func later(mesh: ArrayMesh, surfaces: Array, fmt := 0, morph := false) ->
 		return
 	_done[id] = true
 	var job := [-1, weakref(mesh), surfaces, [], fmt, morph]
+	if on != null:
+		job.append(weakref(on))   # (6: its node; 7: the mesh made for it)
+		job.append(null)
 	if not morph:
 		job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod chain")
 	_jobs.append(job)   # (a morphing one started by pump(), MORPH_TASKS at a time: a town's arrival not every core busy)
@@ -276,7 +313,20 @@ static func _work(job: Array) -> void:
 	for arr: Array in job[2]:
 		if _quitting:
 			return   # (leaving: a task waited for before it began runs on the waiting thread - nothing to do)
-		out.append(LodMorph.cached(arr, _stop) if job[5] else lods(arr, int(job[4])))
+		out.append(LodMorph.cached(arr, _stop) if job[5] else _kept(arr, int(job[4])))
+	if job.size() > 7 and not _quitting and not _stop[0]:
+		var m := ArrayMesh.new()
+		for s: int in out.size():
+			_surface(m, job[2][s], out[s], int(job[4]), out.any(func(c: Dictionary) -> bool: return c.has("custom2")))
+		job[7] = m
+
+
+## One surface with its chain added to `m` (any thread). `morph`: with LodMorph's slides, zero where it has none.
+static func _surface(m: ArrayMesh, arr: Array, c: Dictionary, fmt: int, morph: bool) -> void:
+	if morph:   # (LodMorph's: its slides in CUSTOM2 / CUSTOM3)
+		arr = LodMorph.with_slides(arr, c)
+		c = c.get("lods", {})
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], c, fmt | (LodMorph.FMT if morph else 0))
 
 
 ## Jobs let go whose mesh is gone (the world it stood in left): not begun - nothing to make; made - nothing to give it to.
@@ -316,7 +366,7 @@ static func pump() -> void:
 			if job[5] and int(job[0]) >= 0:
 				running += 1
 		for job: Array in _jobs:   # (the morphing chains waiting: started one at a time, never while the ground builds)
-			if hold or running >= MORPH_TASKS:
+			if hold or running >= (1 if Jobs.loading else MORPH_TASKS):   # (under a loading screen the world itself comes first)
 				break
 			if job[5] and int(job[0]) < 0:
 				job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod morph")
@@ -347,9 +397,30 @@ static func pump() -> void:
 		_lock.unlock()
 		WorkerThreadPool.wait_for_task_completion(job[0])
 		var mesh: ArrayMesh = (job[1] as WeakRef).get_ref()
-		if mesh != null:
+		if mesh != null and job.size() > 7:
+			_hand_over(mesh, job)
+		elif mesh != null:
 			_swap(mesh, job[2], job[3], int(job[4]))
 		swap_lock.unlock()
+
+
+## The mesh made whole on the worker put on its node (its materials taken along).
+static func _hand_over(mesh: ArrayMesh, job: Array) -> void:
+	var on := (job[6] as WeakRef).get_ref() as MeshInstance3D
+	var m: ArrayMesh = job[7]
+	if on == null or m == null or on.mesh != mesh or m.get_surface_count() != mesh.get_surface_count():
+		return
+	for s in m.get_surface_count():
+		m.surface_set_material(s, mesh.surface_get_material(s))
+		m.surface_set_name(s, mesh.surface_get_name(s))
+		var full: int = indices(m, s) / 3
+		made += 1
+		tris_in += full
+		tris_low += coarsest((job[3][s] as Dictionary).get("lods", job[3][s]), full)
+	_lock.lock()
+	_done[m.get_instance_id()] = true
+	_lock.unlock()
+	on.mesh = m
 
 
 static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int) -> void:
@@ -375,16 +446,14 @@ static func _swap(mesh: ArrayMesh, surfaces: Array, chains: Array, fmt: int) -> 
 	for s in surfaces.size():
 		var arr: Array = surfaces[s]
 		var c: Dictionary = chains[s]
-		if morph:   # (LodMorph's: its slides in CUSTOM2 / CUSTOM3, zero where a surface has none)
-			arr = LodMorph.with_slides(arr, c)
-			c = c.get("lods", {})
+		var levels: Dictionary = c.get("lods", {}) if morph else c
 		var full := (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if arr[Mesh.ARRAY_INDEX] != null else 0
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], c, fmt | (LodMorph.FMT if morph else 0))
+		_surface(mesh, arr, c, fmt, morph)
 		mesh.surface_set_material(s, mats[s])
 		mesh.surface_set_name(s, names[s])
 		made += 1
 		tris_in += full
-		tris_low += coarsest(c, full)
+		tris_low += coarsest(levels, full)
 
 
 ## A SurfaceTool's mesh (indexed), given its chain as later() does.

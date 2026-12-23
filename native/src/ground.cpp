@@ -256,6 +256,28 @@ double Water::wet(V3 d) const {
 	return best;
 }
 
+// (planet_water.gd's covered: under a lake or a river, their very edges too)
+bool Water::covered(V3 d) const {
+	if (lake_cells) {
+		V3 lf = lake_field(d, qkey(d, lhm));
+		if (lf.z >= 0.0f && lf.x > 0.38) return true;
+	}
+	if (!pts.n) return false;
+	V3 p = d * radius;
+	int idx[NEAR];
+	float dd[NEAR];
+	int n = near(p, qkey(d, hm), idx, dd);
+	for (int q = 0; q < n; q++) {
+		int i = idx[q];
+		double r = hw[i] + STEP + 2.0;
+		if (dd[q] > r * r) continue;
+		V3 sg = seg(i, p);
+		int a = (int)sg.y, b = a + 1 < pts.n - 1 ? a + 1 : pts.n - 1;
+		if (sg.z < lerpd(hw[a], hw[b], sg.x) + 1.5) return true;
+	}
+	return false;
+}
+
 // --- The ground ------------------------------------------------------------------------------
 
 static constexpr double CANYON_W = 0.045, VALLEY_W = 0.11, SHELF = 0.21;   // (planet_shape.gd's)
@@ -295,6 +317,7 @@ void Ground::set_flats(const GDExtensionConstVariantPtr *a) {
 	f->dug.take(a[7], T_F64);
 	f->part.take(a[8], T_I32);
 	f->rects.take(a[9], T_F32);
+	f->clear.take(a[10], T_F32);
 	put(flats, f);
 }
 
@@ -315,7 +338,7 @@ void Ground::drop() {
 	while (flats) {
 		Flats *f = flats;
 		flats = f->old;
-		f->dir.drop(); f->in.drop(); f->out.drop(); f->h.drop(); f->round.drop(); f->cell.drop(); f->list.drop(); f->dug.drop(); f->part.drop(); f->rects.drop();
+		f->dir.drop(); f->in.drop(); f->out.drop(); f->h.drop(); f->round.drop(); f->cell.drop(); f->list.drop(); f->dug.drop(); f->part.drop(); f->rects.drop(); f->clear.drop();
 		gd::mem_free(f);
 	}
 	while (off) {
@@ -508,6 +531,23 @@ double Ground::height(V3 d, int how) const {
 		}
 	}
 	return h;
+}
+
+// (planet_shape.gd's cleared: a town's ground, a lake's, a river's - nothing grows there)
+bool Ground::cleared(V3 d) const {
+	const Flats *F = LOAD(flats);
+	if (F && F->cell.n) {
+		int x = clampi((int64_t)((d.x + 1.0) * 0.5 * FGRID), 0, FGRID - 1);
+		int y = clampi((int64_t)((d.y + 1.0) * 0.5 * FGRID), 0, FGRID - 1);
+		int z = clampi((int64_t)((d.z + 1.0) * 0.5 * FGRID), 0, FGRID - 1);
+		int cell = (x * FGRID + y) * FGRID + z;
+		for (int q = F->cell[cell]; q < F->cell[cell + 1]; q++) {
+			int i = F->list[q];
+			if (i < F->clear.n && d.dot(F->dir[i]) > F->clear[i]) return true;
+		}
+	}
+	const Water *wt = LOAD(water);
+	return wt && wt->covered(d);
 }
 
 // --- A patch of it ------------------------------------------------------------------------

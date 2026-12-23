@@ -940,7 +940,7 @@ static func end_layer(m: Dictionary) -> Dictionary:
 ## An object put into the model's current layer (or `layer_id`) by hand - what makers do by themselves.
 static func add(m: Dictionary, o: Dictionary, layer_id := "") -> Dictionary:
 	var rec := _rec(m)
-	_put_in(m, o, layer_id if layer_id != "" else str(rec.get("layer", "body")))
+	_put_in(m, o, layer_id if layer_id != "" else str(rec.get("layer", "body")), rec)
 	return o
 
 
@@ -1001,24 +1001,41 @@ static func _layer_in(m: Dictionary, id: String, name: String, opts: Dictionary)
 	return L
 
 
-static func _put_in(m: Dictionary, o: Dictionary, layer_id: String) -> void:
+## (`rec`: the thread's own record - the ids taken are kept there from one part to the next, looked over again only when
+## the model isn't as this left it. Listed afresh for every part, a camp's mast of 4467 parts took 4.6 s.)
+static func _put_in(m: Dictionary, o: Dictionary, layer_id: String, rec: Dictionary) -> void:
 	var L := _layer_in(m, layer_id, "", {})
 	var id := str(o["id"])
 	if not id.contains("/"):
 		var pre := "body" if layer_id == "body" else (str(L["part"]) if str(L["part"]) != "" else layer_id.trim_prefix("part:"))
 		id = pre + "/" + id
-	var taken := {}
+	var n := 0
 	for l2: Dictionary in m["layers"]:
-		for x: Dictionary in l2["objects"]:
-			taken[x["id"]] = true
+		n += (l2["objects"] as Array).size()
+	var taken: Dictionary = rec.get("taken", {})
+	var next: Dictionary = rec.get("next", {})   # (an id -> the first number not tried for it yet)
+	var last: Variant = rec.get("last")
+	if int(rec.get("n", -1)) != n or not last is Dictionary or last["id"] != rec["last_id"]:
+		taken = {}
+		next = {}
+		for l2: Dictionary in m["layers"]:
+			for x: Dictionary in l2["objects"]:
+				taken[x["id"]] = true
 	if taken.has(id):
-		var k := 2
+		var k := int(next.get(id, 2))
 		while taken.has("%s.%d" % [id, k]):
 			k += 1
+		next[id] = k + 1
 		id = "%s.%d" % [id, k]
 	o["id"] = id
 	o["name"] = id.get_file()
 	(L["objects"] as Array).append(o)
+	taken[id] = true
+	rec["taken"] = taken
+	rec["next"] = next
+	rec["last"] = o
+	rec["last_id"] = id
+	rec["n"] = n + 1
 
 
 ## A made object into this thread's current model, if there is one.
@@ -1027,7 +1044,7 @@ static func _emit(o: Dictionary) -> Dictionary:
 	var rec: Variant = _active.get(OS.get_thread_caller_id())
 	_alock.unlock()
 	if rec is Dictionary:
-		_put_in(rec["model"], o, str(rec["layer"]))
+		_put_in(rec["model"], o, str(rec["layer"]), rec)
 	return o
 
 

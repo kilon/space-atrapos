@@ -16,7 +16,7 @@ ALL = SRC + glob.glob(HERE + "/src/*.h") + [os.path.abspath(__file__)]
 FLAGS = ["-std=c++20", "-O3", "-ffp-contract=off", "-fno-math-errno", "-fno-builtin-pow", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics", "-fvisibility=hidden",
          "-fno-stack-protector", "-Wall", "-Wextra", "-Wno-missing-field-initializers"]
 # (what it takes from Windows' own C library: every Windows since 7 has it)
-MSVCRT = ["floor", "exp", "pow", "sin", "cos", "tan", "memcpy", "memset", "memmove"]
+MSVCRT = ["floor", "exp", "pow", "sin", "cos", "tan", "atan2", "memcpy", "memset", "memmove"]
 
 
 def run(*cmd):

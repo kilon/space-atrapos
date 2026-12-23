@@ -1228,6 +1228,10 @@ func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array, det: float
 		var l: Array = by_k.get(g[1], [])
 		l.append(g)
 		by_k[g[1]] = l
+	var nat := FloraLods.native(shape)
+	if nat != null:
+		_nf_native(nat, snap, cam, margins, by_k, det)
+		return
 	var out := {}
 	var co := cam
 	var up := cam.normalized()
@@ -1292,6 +1296,36 @@ func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array, det: float
 			hi = hi.max(o)
 			big = maxf(big, src[i + 12])
 		res[key] = [ob, AABB(lo - Vector3.ONE * big * 1.3, hi - lo + Vector3.ONE * big * 2.6), hash(ob)]
+	_nf_res = res
+
+
+## The same by the native library (native/src/plants.cpp's near, step for step: change both).
+func _nf_native(nat: RefCounted, snap: Array, cam: Vector3, margins: Array, by_k: Dictionary, det: float) -> void:
+	var bufs: Array = []
+	var offs := PackedVector3Array()
+	var from := PackedInt32Array([0])
+	var gs := PackedFloat64Array()
+	for e: Array in snap:
+		for k in e[1]:
+			if not k is int or not by_k.has(k):
+				continue
+			bufs.append(e[1][k][0])
+			offs.append(e[0])
+			for g: Array in by_k[k]:
+				gs.append_array(PackedFloat64Array([float(g[0]), float(g[3]), float(g[4]), float(g[6]), float(g[7]), float(g[8]), float(margins[g[8]])]))
+			from.append(gs.size() / 7)
+	var caster := PackedInt32Array()
+	for g: Array in _nf_groups:
+		caster.append(1 if bool(g[5]) else 0)
+	var res := {}
+	if not bufs.is_empty():
+		var o: Array = nat.near([bufs, offs, from, gs, caster, cam, det, NF_SECTORS])
+		var keys: PackedInt32Array = o[0]
+		for i in keys.size():
+			var ob: PackedFloat32Array = o[1 + i * 3]
+			var b: PackedVector3Array = o[2 + i * 3]
+			var big: float = o[3 + i * 3]
+			res[keys[i]] = [ob, AABB(b[0] - Vector3.ONE * big * 1.3, b[1] - b[0] + Vector3.ONE * big * 2.6), hash(ob)]
 	_nf_res = res
 
 

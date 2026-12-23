@@ -3,7 +3,7 @@
  "id": "0.36",
  "title": "Faster starts: the title at once, New game twice as fast",
  "date": "2026-12-17",
- "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126). Then n-gons when you edit, and leaving never waits (patch 0127). Then the Automaton, Ships and Palace Rebuilt (patch 0128). Then the Worlds Redesigned (patch 0129). Then a Living World (patch 0130). Then curves Everywhere, and Quick Starts (patch 0131). Then native Code, Lighter Skies and a Flying Title (patch 0132).",
+ "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126). Then n-gons when you edit, and leaving never waits (patch 0127). Then the Automaton, Ships and Palace Rebuilt (patch 0128). Then the Worlds Redesigned (patch 0129). Then a Living World (patch 0130). Then curves Everywhere, and Quick Starts (patch 0131). Then native Code, Lighter Skies and a Flying Title (patch 0132). Then smoother Loading and More Native Code (patch 0133).",
  "patches": [
   "0121",
   "0122",
@@ -16,7 +16,8 @@
   "0129",
   "0130",
   "0131",
-  "0132"
+  "0132",
+  "0133"
  ],
  "steps": [
   {
@@ -893,6 +894,91 @@
      "color": "gold",
      "size": 15,
      "delay": 0.75
+    }
+   ]
+  },
+  {
+   "patch": "0133",
+   "title": "Patch 0133 - Smoother Loading and More Native Code",
+   "text": "The game loads more smoothly and does more of its heavy work in fast native code. New games and gate jumps no longer freeze for half a second behind the loading screen, and stations arrive without a stutter.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0133\nSmoother Loading and More Native Code",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "No more crash when the game closes",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "Stations arrive without a hitch",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "A new galaxy's markets in C++",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "Memory given back",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      340
+     ],
+     "text": "Plants and built pieces in C++",
+     "color": "red",
+     "size": 15,
+     "delay": 0.8999999999999999
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      340
+     ],
+     "text": "Loading screens don't freeze any m",
+     "color": "blue",
+     "size": 15,
+     "delay": 1.05
     }
    ]
   }

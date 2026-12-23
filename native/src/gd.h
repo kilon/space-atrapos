@@ -71,6 +71,8 @@ const void *first(const void *packed, GDExtensionVariantType t);   // (its first
 GDExtensionVariantPtr item(const void *array, int64_t i);
 GDExtensionObjectPtr object(GDExtensionConstVariantPtr v);
 bool yes(GDExtensionConstVariantPtr v);   // (a true bool)
+enum Key { KEY_K, KEY_S, KEYS };   // ("k", "s": an ECurve edge record's)
+int64_t field(GDExtensionConstVariantPtr dict, Key k);   // (a Dictionary's whole number, or 0)
 
 // Results.
 void ret_num(GDExtensionVariantPtr r, double v);

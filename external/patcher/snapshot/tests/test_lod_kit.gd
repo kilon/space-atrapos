@@ -299,3 +299,21 @@ func test_morph_chains_cached() -> void:
 	check_eq(c["custom2"], a["custom2"], "its slides as they were")
 	check(LodMorph.cache_key(_boxes()) != key, "another mesh: another key")
 	DirAccess.remove_absolute(path)
+
+
+## A chain kept on disk is the one made, to the last index.
+func test_kept_on_disk_the_same() -> void:
+	var sm := SphereMesh.new()
+	sm.radial_segments = 40
+	sm.rings = 20
+	var arr := sm.get_mesh_arrays()
+	arr[Mesh.ARRAY_TANGENT] = null
+	var path := LodMorph.CACHE_DIR.path_join("k" + LodKit._key(arr, 0) + ".bin")
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	var plain := LodKit.lods(arr)
+	var first := LodKit._kept(arr, 0)
+	check(FileAccess.file_exists(path), "kept")
+	var again := LodKit._kept(arr, 0)
+	check(not plain.is_empty() and plain == first and plain == again and plain.keys() == again.keys(), "the same made, kept and read back")
+	check(LodKit._key(arr, 1) != LodKit._key(arr, 0), "another format, another file")

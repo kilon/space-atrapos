@@ -32,6 +32,7 @@ struct Water {
 	void drop();
 	double carve(V3 d, double h) const;
 	double wet(V3 d) const;
+	bool covered(V3 d) const;
 
 private:
 	static int qkey(V3 d, int m);
@@ -46,7 +47,7 @@ struct Ground {
 	enum { CLIFF = 1, WATER = 2, CRAGS = 4 };
 	struct Flats {
 		List<V3> dir;
-		List<float> in, out, h, rects;
+		List<float> in, out, h, rects, clear;
 		List<uint8_t> round;
 		List<int32_t> cell, list, part;
 		List<double> dug;
@@ -72,6 +73,7 @@ struct Ground {
 	double raw(V3 d) const;
 	double crag(V3 d, double h) const;
 	double height(V3 d, int how) const;
+	bool cleared(V3 d) const;
 	void patch(const GDExtensionConstVariantPtr *in, GDExtensionVariantPtr ret) const;
 
 private:

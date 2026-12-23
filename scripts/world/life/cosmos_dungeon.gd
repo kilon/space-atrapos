@@ -71,7 +71,9 @@ func setup(pl: CosmosPlanet, s: Dictionary) -> void:
 	var st := style
 	_boxes = boxes_of(seed, maze)
 	set_meta("cam_reach", reach_of(_boxes))
-	_task = Jobs.add(func(): _out = _make(st, seed), false, "dungeon")
+	var out := {}   # (its own holder: the dungeon may be gone before it's done - _exit_tree lets it go)
+	_out = out
+	_task = Jobs.add(func(): out.merge(_make(st, seed)), false, "dungeon")
 
 
 func poll() -> bool:
@@ -156,7 +158,7 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		Jobs.wait(_task)
+		Jobs.drop(_task)   # (not waited for: up to half a second)
 		_task = -1
 
 

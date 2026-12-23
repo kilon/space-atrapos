@@ -438,6 +438,7 @@ func _exit_tree() -> void:
 	Jobs.sweep_pool()   # (last: any task still in the pool, made anywhere, collected - else the exit hung or crashed)
 	for k in Engine.get_meta_list():   # (what's kept on the Engine - the stations' meshes, the palaces' plans... - let go
 		Engine.remove_meta(k)          # now: freed after the renderer had gone, they crashed the exit)
+	load("res://scripts/core/statics.gd").let_go()   # (what scripts keep in statics: freed after the renderer had gone, it crashed the exit)
 	Engine.print_error_messages = false   # (the engine's own shutdown then waits on tasks collected above: "Invalid Task ID")
 
 

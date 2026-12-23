@@ -1,6 +1,9 @@
-// The library's door: what Godot calls to load it, and its classes - AtrGround, AtrWater, AtrSimplify - as scripts see them.
+// The library's door: what Godot calls to load it, and its classes - AtrGround, AtrWater, AtrSimplify, AtrEconomy, AtrMemory, AtrPlants, AtrMesher - as scripts see them.
 #include "ground.h"
 #include "simplify.h"
+#include "economy.h"
+#include "plants.h"
+#include "mesher.h"
 
 namespace gd {
 GDExtensionInterfaceMemAlloc mem_alloc;
@@ -30,9 +33,14 @@ static GDExtensionInterfacePackedByteArrayOperatorIndex u8;
 static GDExtensionInterfaceVariantGetType kind_of;
 static GDExtensionInterfacePackedFloat32ArrayOperatorIndex f32;
 static GDExtensionInterfacePackedInt32ArrayOperatorIndex i32;
+static GDExtensionInterfacePackedFloat64ArrayOperatorIndex f64;
 static GDExtensionInterfacePackedVector2ArrayOperatorIndex v2;
 static GDExtensionInterfacePackedVector3ArrayOperatorIndex v3;
 static GDExtensionInterfaceArrayOperatorIndex at;
+static GDExtensionInterfacePackedColorArrayOperatorIndex col;
+static GDExtensionInterfaceVariantGetKeyed keyed;
+static GDExtensionInterfaceVariantDestroy destroy_variant;
+alignas(16) static uint8_t keys[KEYS][64];   // (Variants)
 
 const void *inside(GDExtensionConstVariantPtr v, GDExtensionVariantType t) { return getter[t]((GDExtensionVariantPtr)v); }
 int64_t count(const void *a, GDExtensionVariantType t) {
@@ -60,6 +68,15 @@ GDExtensionObjectPtr object(GDExtensionConstVariantPtr v) {
 	return o;
 }
 bool yes(GDExtensionConstVariantPtr v) { return kind_of(v) == GDEXTENSION_VARIANT_TYPE_BOOL && *(const GDExtensionBool *)inside(v, GDEXTENSION_VARIANT_TYPE_BOOL); }
+int64_t field(GDExtensionConstVariantPtr d, Key k) {
+	alignas(16) uint8_t v[64];
+	GDExtensionBool ok = 0;
+	keyed(d, keys[k], v, &ok);
+	int64_t n = 0;
+	if (ok && kind_of(v) == GDEXTENSION_VARIANT_TYPE_INT) n = whole(v);
+	destroy_variant(v);
+	return n;
+}
 void ret_num(GDExtensionVariantPtr r, double v) { maker[GDEXTENSION_VARIANT_TYPE_FLOAT](r, &v); }
 void ret_int(GDExtensionVariantPtr r, int64_t v) { maker[GDEXTENSION_VARIANT_TYPE_INT](r, &v); }
 static void make(GDExtensionVariantPtr r, GDExtensionVariantType t, int64_t n) {
@@ -77,10 +94,12 @@ void *make_packed(GDExtensionVariantPtr r, GDExtensionVariantType t, int64_t n) 
 	GDExtensionTypePtr a = (GDExtensionTypePtr)inside(r, t);
 	switch (t) {
 		case T_F32: return f32(a, 0);
+		case T_F64: return f64(a, 0);
 		case T_I32: return i32(a, 0);
 		case T_U8: return u8(a, 0);
 		case T_V2: return v2(a, 0);
 		case T_V3: return v3(a, 0);
+		case T_COL: return col(a, 0);
 		default: return nullptr;
 	}
 }
@@ -91,6 +110,20 @@ struct Name {   // (a StringName, for as long as the library's loaded)
 	Name(const char *s) { sname(b, s, 0); }
 };
 }
+
+#ifndef _WIN32
+extern "C" __attribute__((weak)) int malloc_trim(size_t);   // (glibc's: not everywhere)
+#endif
+// Memory freed but still kept by the C library's allocator, given back to the system (Windows does it by itself).
+struct Memory {
+	void drop() {}
+	int64_t trim() {
+#ifndef _WIN32
+		if (malloc_trim) return malloc_trim(0);
+#endif
+		return 0;
+	}
+};
 
 typedef void (*Do)(void *me, const GDExtensionConstVariantPtr *a, GDExtensionVariantPtr r);
 struct Method { const char *name; Do run; int args; GDExtensionVariantType arg[4]; GDExtensionVariantType ret; };
@@ -122,6 +155,8 @@ static const Method GROUND[] = {
 	{ "raw", DO { gd::ret_num(r, G_->raw(gd::vec3(a[0]))); }, 1, { T_VEC }, T_NUM },
 	{ "crag", DO { gd::ret_num(r, G_->crag(gd::vec3(a[0]), gd::num(a[1]))); }, 2, { T_VEC, T_NUM }, T_NUM },
 	{ "height", DO { gd::ret_num(r, G_->height(gd::vec3(a[0]), (int)gd::whole(a[1]))); }, 2, { T_VEC, T_INT }, T_NUM },
+	{ "handle", DO { (void)a; gd::ret_int(r, (int64_t)me); }, 0, {}, T_INT },
+	{ "cleared", DO { gd::ret_int(r, G_->cleared(gd::vec3(a[0]))); }, 1, { T_VEC }, T_INT },
 	{ "patch", DO { G_->patch(Args(a[0]).p, r); }, 1, { T_ARR }, T_ARR },
 };
 static const Method WATER[] = {
@@ -133,6 +168,24 @@ static const Method WATER[] = {
 };
 static const Method SIMPLIFY[] = {
 	{ "chain", DO { ((Simplify *)me)->chain(Args(a[0]).p, r); }, 1, { T_ARR }, T_ARR },
+};
+
+static const Method ECONOMY[] = {
+	{ "run", DO { ((Economy *)me)->run(Args(a[0]).p, r); }, 1, { T_ARR }, T_F64 },
+};
+
+static const Method PLANTS[] = {
+	{ "own", DO { ((Plants *)me)->own(Args(a[0]).p, r); }, 1, { T_ARR }, T_F32 },
+	{ "inherit", DO { ((Plants *)me)->inherit(Args(a[0]).p, r); }, 1, { T_ARR }, T_F32 },
+	{ "build", DO { ((Plants *)me)->build(Args(a[0]).p, r); }, 1, { T_ARR }, T_ARR },
+	{ "near", DO { ((Plants *)me)->near(Args(a[0]).p, r); }, 1, { T_ARR }, T_ARR },
+};
+static const Method MESHER[] = {
+	{ "prepare", DO { ((Mesher *)me)->prepare(Args(a[0]).p, r); }, 1, { T_ARR }, T_I32 },
+	{ "mesh", DO { ((Mesher *)me)->mesh(Args(a[0]).p, r); }, 1, { T_ARR }, T_ARR },
+};
+static const Method MEMORY[] = {
+	{ "trim", DO { (void)a; gd::ret_int(r, ((Memory *)me)->trim()); }, 0, {}, T_INT },
 };
 
 static GDExtensionInterfaceVariantGetType type_of;
@@ -224,7 +277,7 @@ static void start(void *, GDExtensionInitializationLevel level) {
 	auto get_del = (GDExtensionInterfaceVariantGetPtrDestructor)proc("variant_get_ptr_destructor");
 	to_object = ((GDExtensionInterfaceGetVariantToTypeConstructor)proc("get_variant_to_type_constructor"))(GDEXTENSION_VARIANT_TYPE_OBJECT);
 	Name size("size"), resize("resize");
-	const GDExtensionVariantType plain[] = { T_NUM, T_INT, T_VEC, GDEXTENSION_VARIANT_TYPE_BOOL }, lists[] = { T_ARR, T_COL, T_F32, T_F64, T_I32, T_U8, T_V2, T_V3, T_V4 };
+	const GDExtensionVariantType plain[] = { T_NUM, T_INT, T_VEC, GDEXTENSION_VARIANT_TYPE_BOOL, GDEXTENSION_VARIANT_TYPE_VECTOR2I }, lists[] = { T_ARR, T_COL, T_F32, T_F64, T_I32, T_U8, T_V2, T_V3, T_V4 };
 	for (GDExtensionVariantType t : plain) {
 		getter[t] = get_inside(t);
 		maker[t] = get_maker(t);
@@ -238,11 +291,25 @@ static void start(void *, GDExtensionInitializationLevel level) {
 		gone[t] = get_del(t);
 	}
 	empty[GDEXTENSION_VARIANT_TYPE_STRING] = get_new(GDEXTENSION_VARIANT_TYPE_STRING, 0);
+	auto make_text = (GDExtensionInterfaceStringNewWithLatin1Chars)proc("string_new_with_latin1_chars");
+	auto drop_text = get_del(GDEXTENSION_VARIANT_TYPE_STRING);
+	auto text_variant = get_maker(GDEXTENSION_VARIANT_TYPE_STRING);
+	const char *key_names[KEYS] = { "k", "s" };
+	for (int i = 0; i < KEYS; i++) {
+		alignas(8) uint8_t text[8];
+		make_text(text, key_names[i]);
+		text_variant(keys[i], text);
+		drop_text(text);
+	}
 	Name nc("Noise"), nm("get_noise_3dv");
 	noise3 = ((GDExtensionInterfaceClassdbGetMethodBind)proc("classdb_get_method_bind"))(nc.b, nm.b, 1109078154);
 	add_class<Ground>("AtrGround", GROUND);
 	add_class<Water>("AtrWater", WATER);
 	add_class<Simplify>("AtrSimplify", SIMPLIFY);
+	add_class<Economy>("AtrEconomy", ECONOMY);
+	add_class<Memory>("AtrMemory", MEMORY);
+	add_class<Plants>("AtrPlants", PLANTS);
+	add_class<Mesher>("AtrMesher", MESHER);
 }
 
 static void stop(void *, GDExtensionInitializationLevel level) {
@@ -251,6 +318,11 @@ static void stop(void *, GDExtensionInitializationLevel level) {
 	unreg(library, Kind<Ground>::name.b);
 	unreg(library, Kind<Water>::name.b);
 	unreg(library, Kind<Simplify>::name.b);
+	unreg(library, Kind<Economy>::name.b);
+	unreg(library, Kind<Memory>::name.b);
+	unreg(library, Kind<Plants>::name.b);
+	unreg(library, Kind<Mesher>::name.b);
+	for (auto &k : gd::keys) gd::destroy_variant(k);
 }
 
 extern "C" __attribute__((visibility("default")))
@@ -278,9 +350,13 @@ GDExtensionBool atrapos_native(GDExtensionInterfaceGetProcAddress p, GDExtension
 	v3c = (GDExtensionInterfacePackedVector3ArrayOperatorIndexConst)p("packed_vector3_array_operator_index_const");
 	v4c = (GDExtensionInterfacePackedVector4ArrayOperatorIndexConst)p("packed_vector4_array_operator_index_const");
 	f32 = (GDExtensionInterfacePackedFloat32ArrayOperatorIndex)p("packed_float32_array_operator_index");
+	f64 = (GDExtensionInterfacePackedFloat64ArrayOperatorIndex)p("packed_float64_array_operator_index");
 	i32 = (GDExtensionInterfacePackedInt32ArrayOperatorIndex)p("packed_int32_array_operator_index");
 	v2 = (GDExtensionInterfacePackedVector2ArrayOperatorIndex)p("packed_vector2_array_operator_index");
 	v3 = (GDExtensionInterfacePackedVector3ArrayOperatorIndex)p("packed_vector3_array_operator_index");
+	col = (GDExtensionInterfacePackedColorArrayOperatorIndex)p("packed_color_array_operator_index");
+	keyed = (GDExtensionInterfaceVariantGetKeyed)p("variant_get_keyed");
+	destroy_variant = (GDExtensionInterfaceVariantDestroy)p("variant_destroy");
 	at = (GDExtensionInterfaceArrayOperatorIndex)p("array_operator_index");
 	r->minimum_initialization_level = GDEXTENSION_INITIALIZATION_SCENE;
 	r->initialize = start;
