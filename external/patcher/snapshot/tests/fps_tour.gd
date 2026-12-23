@@ -182,6 +182,9 @@ func _measure(name: String, seconds := SECONDS) -> void:
 		_plant_levels()
 	if "--gpu" in OS.get_cmdline_user_args() or "--gpu-short" in OS.get_cmdline_user_args():
 		await _gpu_parts()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--try="):   # (an experiment of its own: a script's go(tour), everything standing still - _without's before / after)
+			await (load(a.trim_prefix("--try=")) as GDScript).new().go(self)
 	if "--draws" in OS.get_cmdline_user_args():
 		await _draw_calls_by_group()
 	if "--weigh" in OS.get_cmdline_user_args():
@@ -1561,7 +1564,9 @@ func _title_warmed() -> void:
 	if title == null or not is_instance_valid(title):
 		return
 	var w0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - w0 < 10000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):   # (on the root: MainMenu._start_warmup)
+	while Time.get_ticks_msec() - w0 < 60000 and not load("res://scripts/world/models/cosmos_warm.gd").done:   # (begun only once the world's code is in, since 0131: not there yet, it was taken for done - a game never warmed up was measured)
+		await process_frame
+	while Time.get_ticks_msec() - w0 < 60000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):   # (on the root: MainMenu._start_warmup)
 		await process_frame
 
 
@@ -1714,7 +1719,9 @@ func _loading() -> void:
 		await process_frame
 	# (the title's warm-up done first - CosmosWarm, a second or so: New game is never pressed sooner)
 	var w0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - w0 < 10000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):   # (on the root: MainMenu._start_warmup)
+	while Time.get_ticks_msec() - w0 < 60000 and not load("res://scripts/world/models/cosmos_warm.gd").done:   # (begun only once the world's code is in, since 0131: not there yet, it was taken for done - a game never warmed up was measured)
+		await process_frame
+	while Time.get_ticks_msec() - w0 < 60000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with("cosmos_warm.gd")):   # (on the root: MainMenu._start_warmup)
 		await process_frame
 	print("  (the title's warm-up: %.1f s)" % ((Time.get_ticks_msec() - w0) / 1000.0))
 	old_id = title.get_instance_id()

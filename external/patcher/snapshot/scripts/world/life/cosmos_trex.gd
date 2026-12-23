@@ -100,6 +100,10 @@ static func _take(m: ArrayMesh) -> void:
 ## (Live code) The mesh as its file has it now, for an animal already standing: the file's time looked at once a second.
 static func current() -> ArrayMesh:
 	var now := Time.get_ticks_msec()
+	if _mesh == null:
+		start()
+		if not is_ready():
+			return null   # (still coming in: never waited for - with the workers busy it stopped the game 2 to 3.6 s)
 	if _mesh != null and now >= _check:
 		_check = now + 1000
 		if OS.has_feature("editor") and FileAccess.get_modified_time(MESH) != _seen:

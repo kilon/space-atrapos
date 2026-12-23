@@ -21,3 +21,8 @@ Do these first (each its own publish_timer phase), then strike them off here.
      megaship.gd (skin_task), cosmos_hangar.gd, cosmos_fishing.gd (rod task), world/assets/custom_assets.gd
    Check: `python3 tools/test.py test_pirates` twice with no hang, and two parallel copies of the group
    (camp_ship_landed, ship_visits_land, abandoned_ships, fighting_pirates_clips) - `timeout -s SEGV` prints where a hang sits.
+
+- (2026-12-23) The game has a native library now (native/, C++). Before an export: `python3 native/build.py` (current?). An
+  export puts it BESIDE the executable (atrapos.linux.x86_64.so / atrapos.windows.x86_64.dll): zip the whole output folder, not
+  just the executable, and check it's in both zips. (2026-12-23: tried with a small project - the Windows export run
+  under wine loads it and works; the game's own Windows build still to be started once.)

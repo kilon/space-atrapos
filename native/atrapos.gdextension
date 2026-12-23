@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "atrapos_native"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+linux.x86_64 = "res://native/bin/atrapos.linux.x86_64.so"
+windows.x86_64 = "res://native/bin/atrapos.windows.x86_64.dll"

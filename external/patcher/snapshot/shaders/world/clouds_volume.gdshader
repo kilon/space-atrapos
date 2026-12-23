@@ -43,8 +43,13 @@ const float CYC_TWIST = 2.6;
 const float EXT = 95.0;             // how fast light dies in it (a unit of the layer's radius)
 
 varying vec3 v_obj;
+varying flat vec4 v_ck[8];          // (each cell's edges, their cosines - the same all over: worked out here, not at every pixel. 2: no cell)
 
 void vertex() {
+	for (int i = 0; i < 8; i++) {
+		float w = cell_a[i].w;
+		v_ck[i] = w > 0.0 && cell_b[i].x > 0.0 ? vec4(cos(w * 1.35), cos(w * 0.5), cos(w), cos(w * 0.45)) : vec4(2.0);
+	}
 	VERTEX *= r_hi * 1.004;         // (its facets outside the round slab)
 	v_obj = VERTEX;
 }
@@ -107,13 +112,28 @@ void fragment() {
 		tb = low.x;                              // (from over or inside: down to its base)
 	}
 	bool blocked = gnd.y > 0.0 && gnd.x > 0.0 && gnd.x < ta;
-	if (blocked || scene_d <= ta || ta >= 6.0) {   // (the ground, a tree or a hull stands before the slab: only rain or snow could show)
-		bool falls = false;
-		for (int i = 0; i < 8; i++) {
-			falls = falls || (cell_a[i].w > 0.0 && cell_b[i].x > 0.0 && cell_b[i].y + cell_b[i].z > 0.05);
+	// (the rain and snow this ray could meet: each cell's cone against the stretch of it under the clouds - a cell the
+	// other side of the world is no more looked at. Exact: along the stretch the way to a cell is most at an end of it,
+	// the height least at its nearest)
+	int falls = 0;                               // (a bit a cell)
+	float fr0 = 0.0;
+	float fr1 = 0.0;
+	if (re < r_hi) {
+		fr0 = re < r_lo ? 0.0 : (low.x > 0.0 ? low.x : 1e6);
+		fr1 = min(min(scene_d, gnd.y > 0.0 && gnd.x > 0.0 ? gnd.x : low.y), fr0 + 1.4);
+		if (fr1 > fr0) {
+			vec3 pa = ro + rd * fr0;
+			vec3 pb = ro + rd * fr1;
+			float rmin = length(ro + rd * clamp(-dot(ro, rd), fr0, fr1));
+			for (int i = 0; i < 8; i++) {
+				if (cell_b[i].y + cell_b[i].z > 0.0 && cell_b[i].w <= 1.5 && v_ck[i].z < 1.5
+						&& max(dot(pa, cell_a[i].xyz), dot(pb, cell_a[i].xyz)) > min(v_ck[i].z, 0.0) * r_hi * 1.01 + max(v_ck[i].z, 0.0) * rmin * 0.9999 - 1e-5) {
+					falls |= 1 << i;
+				}
+			}
 		}
-		if (!falls) discard;
 	}
+	if (falls == 0 && (blocked || scene_d <= ta || ta >= 6.0)) discard;   // (the ground, a tree or a hull stands before the slab: only rain or snow could show)
 	float under = 1.0 - smoothstep(r_lo, r_hi, re);
 	vec3 eu = ro / re;
 	// --- the weather where this ray goes through
@@ -125,12 +145,13 @@ void fragment() {
 	bool wet = false;
 	for (int i = 0; i < 8; i++) {
 		vec4 ca = cell_a[i];
+		if (v_ck[i].x > 1.5) continue;
 		vec4 cb = cell_b[i];
-		if (ca.w <= 0.0 || cb.x <= 0.0) continue;
 		wet = wet || cb.y + cb.z > 0.05;
 		if (cb.w > 1.5) continue;
 		float c = dot(up, ca.xyz);
-		float k = smoothstep(cos(ca.w * 1.35), cos(ca.w * 0.5), c);
+		if (c <= v_ck[i].x) continue;            // (out of its reach)
+		float k = smoothstep(v_ck[i].x, v_ck[i].y, c);
 		wcov = max(wcov, k * (0.35 + 0.65 * cb.x));
 		wdark = max(wdark, k * cb.x * (0.55 + 0.45 * cb.w));
 		if (cb.w > 0.3 && k > 0.0) {             // (sheet lightning: here and there in it, two quick flickers)
@@ -201,21 +222,19 @@ void fragment() {
 	float rag = 0.2 + 0.6 * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));   // (each pixel's first step its own: no bands)
 	// --- its rain and snow under it: curtains hanging from its base
 	float shaft = 0.0;
-	if (wet && re < r_hi) {
-		float r0 = re < r_lo ? 0.0 : (low.x > 0.0 ? low.x : 1e6);
-		float r1 = min(scene_d, gnd.y > 0.0 && gnd.x > 0.0 ? gnd.x : low.y);
-		r1 = min(r1, r0 + 1.4);
-		if (r1 > r0) {
+	if (wet && falls != 0) {
+		float r0 = fr0;
+		float r1 = fr1;
+		{
 			float ds = (r1 - r0) / 7.0;
 			for (int i = 0; i < 7; i++) {
 				vec3 p = ro + rd * (r0 + ds * (float(i) + rag));
 				vec3 u = normalize(p);
 				float w = 0.0;
 				for (int k = 0; k < 8; k++) {
-					vec4 ca = cell_a[k];
+					if ((falls & (1 << k)) == 0) continue;
 					vec4 cb = cell_b[k];
-					if (ca.w <= 0.0 || cb.w > 1.5) continue;
-					w = max(w, smoothstep(cos(ca.w), cos(ca.w * 0.45), dot(u, ca.xyz)) * cb.x * max(cb.y, cb.z * 0.8));
+					w = max(w, smoothstep(v_ck[k].z, v_ck[k].w, dot(u, cell_a[k].xyz)) * cb.x * max(cb.y, cb.z * 0.8));
 				}
 				if (w > 0.0) {
 					float c = textureLod(noise_tex, u * scale * 6.5 + vec3(seed * 0.03 + game_time * 0.0015), 0.0).r;

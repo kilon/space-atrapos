@@ -622,6 +622,26 @@ func _build(p: Patch, face: int, a0: float, b0: float, span: float, centre: Vect
 	var n: Vector3 = ax[0]
 	var u: Vector3 = ax[1]
 	var v: Vector3 = ax[2]
+	var nat := shape._nat
+	if nat != null:   # (its mesh made in C++, the same: native/src/ground.cpp, Ground::patch - changed here, changed there)
+		var root := par.is_empty()
+		var o: Array = nat.patch([n, u, v, a0, b0, span, centre, PATCH, p.level, 1 if shape.water != null and p.level >= max_level - 4 else 0,
+			PackedFloat32Array() if root else par[0], 0.0 if root else float(par[1]), 0.0 if root else float(par[2]), -1.0 if root else float(par[3]), p.digs])
+		p.hs = o[0]
+		p.steep = float(o[1]) * 1.42 / maxf(p.size / PATCH, 0.01)
+		var r: PackedFloat32Array = o[2]
+		p.rad_new = Vector4(r[0], r[1], r[2], r[3])
+		_scatter(p, n, u, v, a0, b0, span, centre)
+		var made := []
+		made.resize(Mesh.ARRAY_MAX)
+		made[Mesh.ARRAY_VERTEX] = o[3]
+		made[Mesh.ARRAY_NORMAL] = o[4]
+		made[Mesh.ARRAY_TEX_UV] = o[5]
+		made[Mesh.ARRAY_CUSTOM0] = o[6]
+		made[Mesh.ARRAY_CUSTOM1] = o[7]
+		made[Mesh.ARRAY_INDEX] = o[8]
+		p.arrays = made
+		return
 	var G := PATCH + 3          # samples a side: the patch's vertices and a border (normals)
 	var step := span / PATCH
 	var pts := PackedVector3Array()

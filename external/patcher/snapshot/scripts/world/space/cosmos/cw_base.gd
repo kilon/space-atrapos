@@ -78,6 +78,7 @@ func _stage() -> void:
 
 
 func _build() -> void:
+	CosmosWarm.carry_on(get_tree())   # (the title's warm-up, begun or not: on with it behind the loading screen)
 	while not CosmosWarm.loads_done():
 		await _stage()   # (the title's background loads - the HUD, you, the start city's people: in, not load()ed in a frame; nothing else on the threads meanwhile)
 	if OS.has_feature("web"):

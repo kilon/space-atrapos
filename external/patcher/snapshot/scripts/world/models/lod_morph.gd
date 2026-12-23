@@ -33,6 +33,7 @@ const FLOOR_SHARE := 0.006    # (nor under this share of the full mesh)
 const MAX_LEVELS := 26
 const BORDER_W := 1.0         # an open edge's plane weight (a face's is 1)
 const SEAM_COST := 4.0        # (a seam between colours - a building's slots - joined onto plain wall: this much dearer)
+const NATIVE := preload("res://scripts/core/native.gd")
 const FLIP := 0.2             # (a face's normal may turn at most to this cosine)
 const SLACK := 1.25           # (a join dearer than when it was queued still taken if within this of the cheapest: fewer looks again)
 const NEVER := 65000.0        # (a vertex that never goes: no slide)
@@ -59,13 +60,38 @@ static func chain(arrays: Array, stop: Array = []) -> Dictionary:
 		made = true
 	elif (ix as PackedInt32Array).size() < MIN_TRIS * 3:
 		return {}
-	var s := _Simplifier.new(arrays)
-	if not s.run(stop):
+	var r := _native(arrays, stop)
+	if r.is_empty():
+		var s := _Simplifier.new(arrays)
+		if not s.run(stop):
+			return {}
+		r = s.result()
+	elif r.has("none"):
 		return {}
-	var r := s.result()
 	if made:
 		r["index"] = arrays[Mesh.ARRAY_INDEX]
 	return r
+
+
+## _Simplifier's work done by the native library (native/src/simplify.cpp: the same steps, the same result) - {}: no
+## library here; {"none"}: nothing to join, or stopped.
+static func _native(arrays: Array, stop: Array) -> Dictionary:
+	var nat: RefCounted = NATIVE.make(&"AtrSimplify")
+	if nat == null:
+		return {}
+	var ns = arrays[Mesh.ARRAY_NORMAL]
+	var cs = arrays[Mesh.ARRAY_COLOR]
+	var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var full := ix.size() / 3
+	var o: Array = nat.chain([arrays[Mesh.ARRAY_VERTEX], ns if ns != null else PackedVector3Array(), cs if cs != null else PackedColorArray(), ix,
+		PackedFloat64Array([STEP_HUGE if full >= HUGE else STEP, maxi(FLOOR, int(full * FLOOR_SHARE)), MAX_LEVELS, SEAM_COST, BORDER_W, FLIP, SLACK, NEVER]), stop])
+	if o.is_empty():
+		return {"none": true}
+	var keys: PackedFloat32Array = o[0]
+	var lods := {}
+	for k in keys.size():
+		lods[keys[k]] = o[7 + k]
+	return {"lods": lods, "custom2": o[2], "custom3": o[3], "keys": keys, "tris": o[1], "slide": o[4], "dies": o[5], "weld": o[6]}
 
 
 const CACHE_FORMAT := 1       # (the cache's files: a new number when the chain's make-up changes)

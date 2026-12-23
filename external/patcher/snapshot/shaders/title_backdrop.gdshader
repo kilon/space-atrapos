@@ -6,6 +6,8 @@ render_mode unshaded;
 
 uniform float aspect = 1.7778;
 uniform float px = 0.00093;      // (a pixel, in the screen's heights)
+uniform float flight = 0.0;      // (1: the land, its mountains and cities are real ones - title_flight.gd; only the sky drawn here)
+uniform float pan = 0.0;         // (the sky's shift as the flight turns, in heights)
 
 const float HZ = 0.66;
 const vec3 PINK = vec3(1.0, 0.2, 0.7);
@@ -209,12 +211,12 @@ vec3 sky(vec2 p, float t) {
 }
 
 void fragment() {
-	vec2 p = vec2((UV.x - 0.5) * aspect, UV.y);
+	vec2 p = vec2((UV.x - 0.5) * aspect - pan, UV.y);
 	float t = TIME;
 	float breathe = 0.93 + 0.07 * sin(t * 0.7);
 	vec3 c;
 	float ds = length(p - SUN);
-	if (p.y < HZ) {
+	if (p.y < HZ || flight > 0.5) {
 		c = sky(p, t);
 		// the sun's light through the air
 		c += vec3(1.0, 0.3, 0.55) * 0.42 * breathe * exp(-max(ds - SUN_R, 0.0) / 0.075);
@@ -234,11 +236,13 @@ void fragment() {
 		c += mix(CYAN, vec3(1.0), 0.6) * (smoothstep(0.0055, 0.0055 - px * 1.5, dw) + 0.35 * exp(-dw / 0.009));
 		vec4 s = sun(p, t, 0.0);
 		c = mix(c, s.rgb, s.a);
-		vec4 m = mountains(p);
-		c = mix(c, m.rgb, m.a);
-		vec4 b = city(p);
-		c = mix(c, b.rgb, b.a);
-		c += mix(PINK, AMBER, 0.25) * 0.36 * exp(-(HZ - p.y) / 0.022);         // (mist along the horizon)
+		if (flight < 0.5) {
+			vec4 m = mountains(p);
+			c = mix(c, m.rgb, m.a);
+			vec4 b = city(p);
+			c = mix(c, b.rgb, b.a);
+		}
+		c += mix(PINK, AMBER, 0.25) * 0.36 * exp(-abs(HZ - p.y) / 0.022);         // (mist along the horizon)
 	} else {
 		// The ground: black glass under a grid of light.
 		float dy = p.y - HZ;

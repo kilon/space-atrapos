@@ -23,6 +23,7 @@ const SPACE_SHARE := 0.3
 ## (Shown) the most it waits, once the world's built, for what would otherwise load in play.
 const BEHIND := ["farmland", "town", "roads", "road piece", "camp plan", "pirate camps", "veins", "harbour", "spaceport", "landing pads", "sea routes",
 	"river boats", "old wrecks", "farm vehicle"]   # (far off when you're not by a town: they come in behind as you play, never waited for - 4 s of a Continue in space, 2026-12-23)
+const WARM_WAIT := 3.0   # s at the most for the warm-up's draws (the rest of them in play, a step now and then)
 const EXTRA_WAIT := 20.0
 
 var _bar: ProgressBar
@@ -248,8 +249,9 @@ func _more_to_load() -> String:
 			set_meta("logged_s", int(_t))
 			print("LoadVeil waits on jobs at %.1f s: %s" % [_t, str(Jobs.busy_names())])
 		return "Raising the city"
-	var w := get_tree().root.get_node_or_null("CosmosWarm")
-	if w != null and w.has_method("progress") and int(w.progress().get("total", 0)) > 0:
+	var cw := LATE.loaded("CosmosWarm")   # (found by its script: its node has no name of its own)
+	var w: Variant = cw.get("current") if cw != null else null
+	if is_instance_valid(w) and int(w.progress().get("total", 0)) > 0 and _t - float(get_meta("built_at", _t)) < WARM_WAIT:
 		return "Readying the sights"
 	return ""
 

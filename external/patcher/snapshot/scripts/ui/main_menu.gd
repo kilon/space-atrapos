@@ -189,6 +189,12 @@ func _apply_look() -> void:
 		title.small_size = 30
 	old.get_parent().add_child(title)
 	old.get_parent().move_child(title, old.get_index())
+	if not overlay and not has_meta("doc_view") and DisplayServer.get_name() != "headless":   # (the word in solid letters, the land flown over)
+		var flight: Node3D = load("res://scripts/ui/title_flight.gd").new()
+		flight.name = "TitleFlight"
+		flight.set_meta("title", title)
+		flight.set_meta("sky", $Background.get_child($Background.get_child_count() - 1))
+		add_child(flight)
 	old.queue_free()
 	$Center/Layout.add_theme_constant_override("separation", 26 if not overlay else 22)
 	var styles := NeonTheme.menu_button_styles()
@@ -244,7 +250,7 @@ func _start_warmup() -> void:
 		return   # (a game already begun: it warms up what it needs)
 	if not LATE.of("CosmosWarm").done:
 		# (the 3D game's: its shaders, noise, spheres) - on the root, not the title: started into a game before
-		# it's through, it winds down on its own (wind_down), never freed under a worker that's drawing for it
+		# it's through, it carries on there (CosmosWarm.carry_on), never freed under a worker that's drawing for it
 		_warm = LATE.of("CosmosWarm").new()
 		get_tree().root.add_child.call_deferred(_warm)
 
@@ -254,8 +260,6 @@ var _warm: Node = null   # (a CosmosWarm)
 
 func _exit_tree() -> void:
 	Settings.crt_preview = false
-	if is_instance_valid(_warm):
-		_warm.wind_down()
 
 
 ## Attract mode: the title screen left alone for AttractMode.IDLE seconds

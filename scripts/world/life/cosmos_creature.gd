@@ -531,7 +531,7 @@ func _process(delta: float) -> void:
 		_ray_attach()
 	if _fox_wait and _rigged().is_ready():
 		_fox_attach()
-	elif _fox != null and RIGGED.has(str(kind.get("model", ""))):   # (a dinosaur whose look was edited: its mesh made again - live)
+	elif _fox != null and not _fox_wait and RIGGED.has(str(kind.get("model", ""))):   # (a dinosaur whose look was edited: its mesh made again - live)
 		var cur: ArrayMesh = _rigged().current()
 		if cur != null and _fox.mesh != cur:
 			_fox.mesh = cur

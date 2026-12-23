@@ -502,6 +502,8 @@ func _air_light(lp: CosmosPlanet, w: Dictionary, inside: bool, e: float) -> void
 	var mist := float(weather_fx.get_meta("mist", 0.0)) if weather_fx and not inside and dungeon == null else 0.0   # (mist lying: its fog is this one's - WeatherAir)
 	var warm := float(weather_fx.get_meta("air_warm", 0.0)) > 0.0 if weather_fx else false
 	var on := dens > 0.0004 or mist > 0.01 or warm
+	if _env.volumetric_fog_temporal_reprojection_enabled:   # (never blended with the frames before: the world steps with its planet's turn
+		_env.volumetric_fog_temporal_reprojection_enabled = false   # (ORBIT_FOOT_HZ), each step throwing the blend away - far walls pulsed 10 times a second)
 	if _env.volumetric_fog_enabled != on:
 		_env.volumetric_fog_enabled = on
 	var an := lerpf(0.7, 0.15, minf(mist * 1.5, 1.0))   # (mist glows all round, not only towards the sun)

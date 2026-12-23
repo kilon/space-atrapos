@@ -99,6 +99,12 @@ write new memories there** (external/claude/README.md: linking it so it loads by
   ec_build - the game's entry; ec_kit - the construction kit the looks use; ec_materials - per-face materials, stacks of
   generator layers in shaders/world/ecurve/). Quads first: what's converted / made by code is all quads, but since 2026-12-18 editing never forces quads (the user: "N-gons is fine, is allowed it for all edit modes") - every Edit-mode tool takes its quad way when it can, else makes triangles / n-gons (ng fields) rather than refusing; layers are
   collections, objects neutral / positive / negative (memory: ecurve-quad-golden-rule).
+- `native/` - the game's C++ (since 2026-12-23, the user: "start porting things to C and C++"): a GDExtension on Godot's plain
+  C interface, built by `python3 native/build.py` (clang + lld; Linux and Windows from Linux; the built files in native/bin
+  go into git), loaded by scripts/core/native.gd. Ported: the ground (AtrGround, AtrWater: planet_shape.gd, planet_water.gd,
+  cosmos_planet.gd's patches) and the mesh simplifier (AtrSimplify: lod_morph.gd). The scripts stay as the fallback and the
+  reference: **a formula changed in one is changed in both** (tests/test_native_*.gd compare them to the last bit);
+  `ATRAPOS_NATIVE=0` runs without it. A rebuilt library needs the game restarted.
 - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc
   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.
   The title's corners: TitleWork (lower left - a bar for each background load; new background work at the title

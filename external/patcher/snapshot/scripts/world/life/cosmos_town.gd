@@ -2301,6 +2301,12 @@ class Builder:
 			if sw != 1.0:   # (wider or narrower across)
 				var g := r.size[1 - ax] * (sw - 1.0) * 0.5
 				rs = r.grow_individual(g if ax == 1 else 0.0, g if ax == 0 else 0.0, g if ax == 1 else 0.0, g if ax == 0 else 0.0)
+			var H: float = CosmosTown.layout(kind)["half"]
+			for i in 2:   # (at the town's edge a little inside the square's own: the two sides in one plane flickered)
+				rs.end[i] = minf(rs.end[i], H - 0.04)
+				var lo := maxf(rs.position[i], 0.04 - H)
+				rs.size[i] -= lo - rs.position[i]
+				rs.position[i] = lo
 			for q: Rect2 in TownPlaces.cut(rs, holes):   # (round a canal down its middle)
 				box(Vector3(q.position.x, -0.3 * float(pv("street_depth", 1.0)), q.position.y), Vector3(q.end.x, 0.075 + float(pv("street_raise", 0.0)), q.end.y), paint("street_paint", STONE), false, 2)
 			if kerb > 0.0:   # (its kerbs: the dice kept for what comes after)

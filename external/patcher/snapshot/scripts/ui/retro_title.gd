@@ -63,14 +63,16 @@ func _draw() -> void:
 	var p := _main_pos()
 	var pulse := 0.85 + 0.15 * sin(_t * 2.2)
 	# Layered neon glow behind the letters.
-	for g in [[54, Color(0.55, 0.2, 1.0, 0.06)], [38, Color(1.0, 0.2, 0.7, 0.09)], [24, Color(1.0, 0.25, 0.75, 0.16)], [14, Color(0.35, 0.8, 1.0, 0.25)]]:
+	var solid := has_meta("solid")   # (the word's letters are solid ones: title_flight.gd - only the rest drawn here)
+	for g in [] if solid else [[54, Color(0.55, 0.2, 1.0, 0.06)], [38, Color(1.0, 0.2, 0.7, 0.09)], [24, Color(1.0, 0.25, 0.75, 0.16)], [14, Color(0.35, 0.8, 1.0, 0.25)]]:
 		var c: Color = g[1]
 		c.a *= pulse
 		draw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, g[0], c)
 	# Dark chrome edge with a thin light rim, plus a drop shadow.
-	draw_string(f, p + Vector2(6, 8), main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, Color(0.05, 0.0, 0.12, 0.8))
-	draw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 9, Color(0.04, 0.02, 0.14))
-	draw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 4, Color(0.85, 0.9, 1.0, 0.9))
+	if not solid:
+		draw_string(f, p + Vector2(6, 8), main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, Color(0.05, 0.0, 0.12, 0.8))
+		draw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 9, Color(0.04, 0.02, 0.14))
+		draw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 4, Color(0.85, 0.9, 1.0, 0.9))
 	# "SPACE": neon tube letters with lines either side.
 	var sw := _small_font.get_string_size(top_text, HORIZONTAL_ALIGNMENT_LEFT, -1, small_size).x
 	var sp := Vector2((size.x - sw) / 2.0 + _small_font.spacing_glyph * 0.5, small_size * 1.05)
@@ -91,4 +93,6 @@ func _draw() -> void:
 
 
 func _draw_fill() -> void:
+	if has_meta("solid"):
+		return
 	_fill.draw_string(NeonTheme.title_font(), _main_pos(), main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, Color.WHITE)

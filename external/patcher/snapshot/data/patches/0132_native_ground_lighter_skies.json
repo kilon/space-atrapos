@@ -1,0 +1,1058 @@
+{
+ "id": "0132",
+ "title": "Native Code, Lighter Skies and a Flying Title",
+ "date": "2026-12-23",
+ "summary": "The game's heaviest work now runs as native C++ code: building the ground is 12 times faster and simplifying far-away models 63 times faster, with the same worlds to the last bit. The clouds and the air cost the graphics card less without looking any different, and every one of the 30 3D test scenes averages 144 frames a second or more. A tyrannosaur walking in no longer stops the game for seconds, and a game started straight from the title finishes its preparing behind the loading screen. Town buildings no longer flicker, and the title screen flies through an endless wireframe land under solid, turning ATRAPOS letters.",
+ "steps": [
+  {
+   "title": "Town buildings no longer flicker",
+   "text": "Far walls pulsed because the haze in the air was blended with earlier frames, which every small step of the planet's turn threw away; it's no longer blended. Streets also ended in the very plane of the square's edge, the two fighting in a line in front of the buildings: they now stop 4 cm inside it.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "TOWN BUILDINGS NO LONGER FLICKER",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "cw_caves.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "cosmos_town.gd",
+     "size": 18,
+     "delay": 0.3
+    }
+   ]
+  },
+  {
+   "title": "The title screen flies",
+   "text": "The camera flies a winding valley between wireframe mountains, with a new and different city every 330 m, for ever. ATRAPOS is solid 3D letters in chrome, turning one after the other and slowest while they face you.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE TITLE SCREEN FLIES: A REAL 3D LAND, AND ATRAP...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "title_flight.gd",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "main_menu.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "retro_title.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "title_backdrop.gdshader",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "24 m/s",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "14 m",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "The first native code: the ground in C++",
+   "text": "The ground's heights and meshes, and the simpler models shown far away, are worked out in C++ on Linux and Windows. A patch of ground takes 0.63 ms instead of 7.3; six test models take 16 ms instead of 1040. Where the library is missing, the scripts do the same work, slower.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "THE GAME'S FIRST NATIVE CODE: THE GROUND IN C++ (...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "build.py",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "native.gd",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "lod_morph.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "test_native_simplify.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "0.63 ms",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "16 ms",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  },
+  {
+   "title": "Lighter skies, and no more freezes",
+   "text": "Clouds no longer look for rain on the far side of the world, and the air's colour is worked out once a pixel instead of six times. The game no longer waits for a tyrannosaur's model (2 to 3.6 s when busy), and a game started early keeps preparing behind the loading screen.",
+   "diagram": [
+    {
+     "t": "text",
+     "at": [
+      500,
+      40
+     ],
+     "text": "LIGHTER SKIES, AND NO MORE FREEZES WHEN A BEAST W...",
+     "size": 22,
+     "color": "gold",
+     "align": "center",
+     "delay": 0.0
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      110,
+      440,
+      90
+     ],
+     "stroke": "cyan",
+     "label": "clouds_volume.gdshader",
+     "size": 18,
+     "delay": 0.1
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      110,
+      440,
+      90
+     ],
+     "stroke": "green",
+     "label": "atmosphere.gdshader",
+     "size": 18,
+     "delay": 0.3
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      250,
+      440,
+      90
+     ],
+     "stroke": "purple",
+     "label": "cosmos_trex.gd",
+     "size": 18,
+     "delay": 0.5
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      250,
+      440,
+      90
+     ],
+     "stroke": "gold",
+     "label": "cosmos_creature.gd",
+     "size": 18,
+     "delay": 0.7
+    },
+    {
+     "t": "box",
+     "rect": [
+      40,
+      390,
+      440,
+      90
+     ],
+     "stroke": "blue",
+     "label": "0.4 ms",
+     "size": 18,
+     "delay": 0.9
+    },
+    {
+     "t": "box",
+     "rect": [
+      520,
+      390,
+      440,
+      90
+     ],
+     "stroke": "red",
+     "label": "0.18 ms",
+     "size": 18,
+     "delay": 1.1
+    }
+   ]
+  }
+ ],
+ "review": {
+  "intro": "",
+  "files": [
+   {
+    "path": "CLAUDE.md",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -99,6 +99,12 @@ ## Code layout\n   ec_build - the game's entry; ec_kit - the construction kit the looks use; ec_materials - per-face materials, stacks of\n   generator layers in shaders/world/ecurve/). Quads first: what's converted / made by code is all quads, but since 2026-12-18 editing never forces quads (the user: \"N-gons is fine, is allowed it for all edit modes\") - every Edit-mode tool takes its quad way when it can, else makes triangles / n-gons (ng fields) rather than refusing; layers are\n   collections, objects neutral / positive / negative (memory: ecurve-quad-golden-rule).\n+- `native/` - the game's C++ (since 2026-12-23, the user: \"start porting things to C and C++\"): a GDExtension on Godot's plain\n+  C interface, built by `python3 native/build.py` (clang + lld; Linux and Windows from Linux; the built files in native/bin\n+  go into git), loaded by scripts/core/native.gd. Ported: the ground (AtrGround, AtrWater: planet_shape.gd, planet_water.gd,\n+  cosmos_planet.gd's patches) and the mesh simplifier (AtrSimplify: lod_morph.gd). The scripts stay as the fallback and the\n+  reference: **a formula changed in one is changed in both** (tests/test_native_*.gd compare them to the last bit);\n+  `ATRAPOS_NATIVE=0` runs without it. A rebuilt library needs the game restarted.\n - `scripts/ui/` - HUD (hud.gd, the gauge, radar, toolbar, event log), the menus (main_menu = title + Esc\n   menu, ship_menu = the Automaton (Tab), station_menu), pages, theme (NeonTheme), Archive/Encyclopedia.\n   The title's corners: TitleWork (lower left - a bar for each background load; new background work at the title",
+      "added": 6,
+      "removed": 0,
+      "title": "## Code layout",
+      "note": "+6 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 0
+   },
+   {
+    "path": "data/patches/0131_curves_and_quick_starts.json",
+    "kind": "modified",
+    "explanation": "Changed with this patch.",
+    "hunks": [
+     {
+      "diff": "@@ -434,7 +434,7 @@ \n   },\n   {\n    \"title\": \"Every town's buildings curved\",\n-   \"text\": \"Round corner towers, rolled parapets, coved cornices and domes, different for each empire. Cities already in a saved game keep their old look; a new game has the new one.\",\n+   \"text\": \"Round corner towers, rolled parapets, coved cornices and domes, different for each empire. Saved games have them too: each city is built anew the next time it is loaded.\",\n    \"diagram\": [\n     {\n      \"t\": \"text\",",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 434,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "native/build.py",
+    "kind": "new",
+    "explanation": "New: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,61 @@ \n+#!/usr/bin/env python3\n+\"\"\"Builds the game's native code (native/src/*.cpp) -> native/bin/: atrapos.linux.x86_64.so and atrapos.windows.x86_64.dll, both\n+from here (Linux), with clang and lld alone - no Windows SDK, no godot-cpp. A second or two; nothing to do when current.\n+\n+    python3 native/build.py            # what's out of date\n+    python3 native/build.py --force\n+\n+The game runs without them too (the scripts do the work, slower): scripts/core/native.gd. The library is written beside its\n+old file and moved over it: a running game keeps the one it has.\"\"\"\n+import glob, os, subprocess, sys, tempfile\n+\n+HERE = os.path.dirname(os.path.abspath(__file__))\n+SRC = sorted(glob.glob(HERE + \"/src/*.cpp\"))\n+ALL = SRC + glob.glob(HERE + \"/src/*.h\") + [os.path.abspath(__file__)]\n+# (contract off: a multiply and an add never fused - the same bits as the scripts' own arithmetic, on every processor)\n+FLAGS = [\"-std=c++20\", \"-O3\", \"-ffp-contract=off\", \"-fno-math-errno\", \"-fno-builtin-pow\", \"-fno-exceptions\", \"-fno-rtti\", \"-fno-threadsafe-statics\", \"-fvisibility=hidden\",\n+         \"-fno-stack-protector\", \"-Wall\", \"-Wextra\", \"-Wno-missing-field-initializers\"]\n+# (what it takes from Windows' own C library: every Windows since 7 has it)\n+MSVCRT = [\"floor\", \"exp\", \"pow\", \"sin\", \"cos\", \"tan\", \"memcpy\", \"memset\", \"memmove\"]\n+\n+\n+def run(*cmd):\n+    r = subprocess.run(cmd, capture_output=True, text=True)\n+    if r.stdout or r.stderr:\n+        print((r.stdout + r.stderr).strip())\n+    if r.returncode:\n+        sys.exit(\"native: %s failed\" % cmd[0])\n+\n+\n+def main():\n+    os.makedirs(HERE + \"/bin\", exist_ok=True)\n+    newest = max(os.path.getmtime(f) for f in ALL)\n+    linux, windows = HERE + \"/bin/atrapos.linux.x86_64.so\", HERE + \"/bin/atrapos.windows.x86_64.dll\"\n+    todo = [f for f in (linux, windows) if \"--force\" in sys.argv or not os.path.exists(f) or os.path.getmtime(f) < newest]\n+    with tempfile.TemporaryDirectory() as t:\n+        if linux in todo:\n+            run(\"clang++\", *FLAGS, \"-fPIC\", \"-shared\", \"-nostdlib++\", \"-fuse-ld=lld\", \"-Wl,-z,defs\", \"-s\", *SRC, \"-lm\", \"-lc\", \"-o\", t + \"/l\")\n+            os.replace(shutil_copy(t + \"/l\", linux), linux)\n+        if windows in todo:\n+            with open(t + \"/m.def\", \"w\") as f:\n+                f.write(\"LIBRARY msvcrt.dll\\nEXPORTS\\n\" + \"\\n\".join(MSVCRT) + \"\\n\")\n+            run(\"llvm-dlltool\", \"-m\", \"i386:x86-64\", \"-d\", t + \"/m.def\", \"-l\", t + \"/libm_.a\")\n+            objs = []\n+            for s in SRC:\n+                o = t + \"/\" + os.path.basename(s) + \".o\"\n+                run(\"clang++\", \"--target=x86_64-w64-mingw32\", *FLAGS, \"-ffreestanding\", \"-fbuiltin\", \"-mno-stack-arg-probe\", \"-I\", HERE + \"/src/windows\", \"-c\", s, \"-o\", o)\n+                objs.append(o)\n+            run(\"ld.lld\", \"-m\", \"i386pep\", \"--shared\", \"-e\", \"DllMainCRTStartup\", \"-s\", *objs, t + \"/libm_.a\", \"-o\", t + \"/w\")\n+            os.replace(shutil_copy(t + \"/w\", windows), windows)\n+    print(\"native: \" + (\", \".join(os.path.basename(f) + \" %d KB\" % (os.path.getsize(f) // 1024) for f in todo) or \"current\"))\n+\n+\n+def shutil_copy(a, b):\n+    import shutil\n+    shutil.copyfile(a, b + \".new\")\n+    os.chmod(b + \".new\", 0o755)\n+    return b + \".new\"\n+\n+\n+if __name__ == \"__main__\":\n+    main()",
+      "added": 61,
+      "removed": 0,
+      "title": "Lines 1,61",
+      "note": "+61 -0 lines."
+     }
+    ],
+    "added": 61,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/load_veil.gd",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -23,6 +23,7 @@ ## \n ## (Shown) the most it waits, once the world's built, for what would otherwise load in play.\n const BEHIND := [\"farmland\", \"town\", \"roads\", \"road piece\", \"camp plan\", \"pirate camps\", \"veins\", \"harbour\", \"spaceport\", \"landing pads\", \"sea routes\",\n \t\"river boats\", \"old wrecks\", \"farm vehicle\"]   # (far off when you're not by a town: they come in behind as you play, never waited for - 4 s of a Continue in space, 2026-12-23)\n+const WARM_WAIT := 3.0   # s at the most for the warm-up's draws (the rest of them in play, a step now and then)\n const EXTRA_WAIT := 20.0\n \n var _bar: ProgressBar",
+      "added": 1,
+      "removed": 0,
+      "title": "##",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -248,8 +249,9 @@ func _more_to_load\n \t\t\tset_meta(\"logged_s\", int(_t))\n \t\t\tprint(\"LoadVeil waits on jobs at %.1f s: %s\" % [_t, str(Jobs.busy_names())])\n \t\treturn \"Raising the city\"\n-\tvar w := get_tree().root.get_node_or_null(\"CosmosWarm\")\n-\tif w != null and w.has_method(\"progress\") and int(w.progress().get(\"total\", 0)) > 0:\n+\tvar cw := LATE.loaded(\"CosmosWarm\")   # (found by its script: its node has no name of its own)\n+\tvar w: Variant = cw.get(\"current\") if cw != null else null\n+\tif is_instance_valid(w) and int(w.progress().get(\"total\", 0)) > 0 and _t - float(get_meta(\"built_at\", _t)) < WARM_WAIT:\n \t\treturn \"Readying the sights\"\n \treturn \"\"\n ",
+      "added": 3,
+      "removed": 2,
+      "title": "func _more_to_load",
+      "note": "+3 -2 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 2
+   },
+   {
+    "path": "scripts/core/native.gd",
+    "kind": "new",
+    "explanation": "New: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,22 @@ \n+extends RefCounted\n+## The game's native code (C++: native/src, built by native/build.py - Linux and Windows): what's worked out the most often.\n+## `make(&\"AtrGround\")` - one of its classes, or null where the library isn't there (then the scripts do it themselves:\n+## the same results to the last bit, slower). Loaded by up() at the start, on the main thread. No class name: preload it.\n+\n+const LIB := \"res://native/atrapos.gdextension\"\n+\n+\n+static func up() -> bool:\n+\tif ClassDB.class_exists(&\"AtrGround\"):\n+\t\treturn true\n+\tif OS.get_environment(\"ATRAPOS_NATIVE\") == \"0\" or not (OS.has_feature(\"linux\") or OS.has_feature(\"windows\")) or not OS.has_feature(\"x86_64\"):\n+\t\treturn false\n+\tif not FileAccess.file_exists(LIB) and not ResourceLoader.exists(LIB):\n+\t\treturn false\n+\treturn GDExtensionManager.load_extension(LIB) == GDExtensionManager.LOAD_STATUS_OK\n+\n+\n+static func make(kind: StringName) -> RefCounted:\n+\tif not ClassDB.class_exists(kind) or OS.get_environment(\"ATRAPOS_NATIVE\") == \"0\":\n+\t\treturn null\n+\treturn ClassDB.instantiate(kind)",
+      "added": 22,
+      "removed": 0,
+      "title": "Lines 1,22",
+      "note": "+22 -0 lines."
+     }
+    ],
+    "added": 22,
+    "removed": 0
+   },
+   {
+    "path": "scripts/core/settings.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -273,6 +273,7 @@ func reset_crt\n \n \n func _ready() -> void:\n+\tload(\"res://scripts/core/native.gd\").up()   # (the C++ library: before anything makes a world's ground)\n \tget_tree().auto_accept_quit = false   # (closing the window quits once the workers are quiet: _notification)\n \tload(\"res://scripts/core/game_clock.gd\").ensure(self)   # (the shaders' game_time: stops with a pause)\n \tload(\"res://scripts/ui/wheel_scrolls.gd\").ensure(self)   # (the mouse wheel scrolls panels - never changes a number field or a slider)",
+      "added": 1,
+      "removed": 0,
+      "title": "func reset_crt",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/ui/main_menu.gd",
+    "kind": "modified",
+    "explanation": "Changed: The title screen flies: a real 3D land, and ATRAPOS in solid turning letters (2026-12-23); Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -189,6 +189,12 @@ func _apply_look\n \t\ttitle.small_size = 30\n \told.get_parent().add_child(title)\n \told.get_parent().move_child(title, old.get_index())\n+\tif not overlay and not has_meta(\"doc_view\") and DisplayServer.get_name() != \"headless\":   # (the word in solid letters, the land flown over)\n+\t\tvar flight: Node3D = load(\"res://scripts/ui/title_flight.gd\").new()\n+\t\tflight.name = \"TitleFlight\"\n+\t\tflight.set_meta(\"title\", title)\n+\t\tflight.set_meta(\"sky\", $Background.get_child($Background.get_child_count() - 1))\n+\t\tadd_child(flight)\n \told.queue_free()\n \t$Center/Layout.add_theme_constant_override(\"separation\", 26 if not overlay else 22)\n \tvar styles := NeonTheme.menu_button_styles()",
+      "added": 6,
+      "removed": 0,
+      "title": "func _apply_look",
+      "note": "+6 -0 lines."
+     },
+     {
+      "diff": "@@ -244,7 +250,7 @@ func _start_warmup\n \t\treturn   # (a game already begun: it warms up what it needs)\n \tif not LATE.of(\"CosmosWarm\").done:\n \t\t# (the 3D game's: its shaders, noise, spheres) - on the root, not the title: started into a game before\n-\t\t# it's through, it winds down on its own (wind_down), never freed under a worker that's drawing for it\n+\t\t# it's through, it carries on there (CosmosWarm.carry_on), never freed under a worker that's drawing for it\n \t\t_warm = LATE.of(\"CosmosWarm\").new()\n \t\tget_tree().root.add_child.call_deferred(_warm)\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "func _start_warmup",
+      "note": "+1 -1 lines."
+     },
+     {
+      "diff": "@@ -254,8 +260,6 @@ func _start_warmup\n \n func _exit_tree() -> void:\n \tSettings.crt_preview = false\n-\tif is_instance_valid(_warm):\n-\t\t_warm.wind_down()\n \n \n ## Attract mode: the title screen left alone for AttractMode.IDLE seconds",
+      "added": 0,
+      "removed": 2,
+      "title": "func _start_warmup",
+      "note": "+0 -2 lines."
+     }
+    ],
+    "added": 7,
+    "removed": 3
+   },
+   {
+    "path": "scripts/ui/retro_title.gd",
+    "kind": "modified",
+    "explanation": "Changed: The title screen flies: a real 3D land, and ATRAPOS in solid turning letters (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -63,14 +63,16 @@ func _draw\n \tvar p := _main_pos()\n \tvar pulse := 0.85 + 0.15 * sin(_t * 2.2)\n \t# Layered neon glow behind the letters.\n-\tfor g in [[54, Color(0.55, 0.2, 1.0, 0.06)], [38, Color(1.0, 0.2, 0.7, 0.09)], [24, Color(1.0, 0.25, 0.75, 0.16)], [14, Color(0.35, 0.8, 1.0, 0.25)]]:\n+\tvar solid := has_meta(\"solid\")   # (the word's letters are solid ones: title_flight.gd - only the rest drawn here)\n+\tfor g in [] if solid else [[54, Color(0.55, 0.2, 1.0, 0.06)], [38, Color(1.0, 0.2, 0.7, 0.09)], [24, Color(1.0, 0.25, 0.75, 0.16)], [14, Color(0.35, 0.8, 1.0, 0.25)]]:\n \t\tvar c: Color = g[1]\n \t\tc.a *= pulse\n \t\tdraw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, g[0], c)\n \t# Dark chrome edge with a thin light rim, plus a drop shadow.\n-\tdraw_string(f, p + Vector2(6, 8), main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, Color(0.05, 0.0, 0.12, 0.8))\n-\tdraw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 9, Color(0.04, 0.02, 0.14))\n-\tdraw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 4, Color(0.85, 0.9, 1.0, 0.9))\n+\tif not solid:\n+\t\tdraw_string(f, p + Vector2(6, 8), main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, Color(0.05, 0.0, 0.12, 0.8))\n+\t\tdraw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 9, Color(0.04, 0.02, 0.14))\n+\t\tdraw_string_outline(f, p, main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, 4, Color(0.85, 0.9, 1.0, 0.9))\n \t# \"SPACE\": neon tube letters with lines either side.\n \tvar sw := _small_font.get_string_size(top_text, HORIZONTAL_ALIGNMENT_LEFT, -1, small_size).x\n \tvar sp := Vector2((size.x - sw) / 2.0 + _small_font.spacing_glyph * 0.5, small_size * 1.05)",
+      "added": 6,
+      "removed": 4,
+      "title": "func _draw",
+      "note": "+6 -4 lines."
+     },
+     {
+      "diff": "@@ -91,4 +93,6 @@ func _draw\n \n \n func _draw_fill() -> void:\n+\tif has_meta(\"solid\"):\n+\t\treturn\n \t_fill.draw_string(NeonTheme.title_font(), _main_pos(), main_text, HORIZONTAL_ALIGNMENT_LEFT, -1, big_size, Color.WHITE)",
+      "added": 2,
+      "removed": 0,
+      "title": "func _draw",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 8,
+    "removed": 4
+   },
+   {
+    "path": "scripts/ui/title_flight.gd",
+    "kind": "new",
+    "explanation": "New: The title screen flies: a real 3D land, and ATRAPOS in solid turning letters (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,600 @@ \n+extends Node3D\n+## The title screen's flight: a real 3D land under its sky (synthwave.gd's, drawn as the 3D's background) - a neon grid that\n+## rises into mountains either side of a winding valley, cities along it - flown over for ever: new mountains and cities\n+## rise over the horizon, come near and pass. And the word ATRAPOS in solid letters, each turning slowly.\n+## The camera stays at the middle; the land slides under it (title_land.gdshader makes its heights: nothing built as you\n+## fly), the cities (made on a worker, one at a time) come towards it. No class name: loaded by path.\n+\n+const LAND := preload(\"res://shaders/title_land.gdshader\")\n+const CITY := preload(\"res://shaders/title_city.gdshader\")\n+const LETTERS := preload(\"res://shaders/title_letters.gdshader\")\n+\n+const CELL := 14.0            # (m: the land's cells - title_land.gdshader's)\n+const PERIOD := 4096.0        # (cells till it comes round again: 57 km, 40 minutes' flight)\n+const ACROSS := 150           # cells either way in all\n+const AHEAD := 84             # cells\n+const SPEED := 24.0           # m/s\n+const HIGH := 11.0            # the camera over the valley, m\n+const BEND := 0.00012         # the land's curve down with the distance\n+const FOV := 60.0\n+const HORIZON := 0.66         # (down the screen: the sky's)\n+const CITY_EVERY := 330.0     # m from one city to the next\n+const CITY_LONG := 170.0\n+const CITIES := 5\n+const LETTER_AT := 14.0       # the letters' distance, m\n+const TURN := 18.0            # s a letter's turn\n+const LINGER := 0.93          # (how much it slows facing you)\n+const THICK := 0.26           # a letter's depth, of its height\n+const BEVEL := 0.030          # its bevel, of its height\n+\n+var _cam: Camera3D\n+var _land: ShaderMaterial\n+var _city_mat: ShaderMaterial\n+var _run := 300.0             # m flown\n+var _t := 0.0\n+var _cities := {}             # number -> MeshInstance3D\n+var _task := -1\n+var _made := {}               # (the worker's: {\"i\", \"arrays\"})\n+var _letters: Array = []      # [MeshInstance3D, its middle in the word (px, of its size), its height]\n+var _placed := Rect2()\n+\n+\n+func _ready() -> void:\n+\t_run += randf() * 20000.0   # (another stretch of it every time)\n+\t_cam = Camera3D.new()\n+\t_cam.fov = FOV\n+\t_cam.near = 0.5\n+\t_cam.far = 1500.0\n+\tadd_child(_cam)\n+\t_cam.position.y = HIGH\n+\t_cam.current = true\n+\tvar env := Environment.new()\n+\tenv.background_mode = Environment.BG_CANVAS   # (the sky: the canvas under the menu)\n+\tenv.background_canvas_max_layer = -1\n+\tenv.tonemap_mode = Environment.TONE_MAPPER_LINEAR\n+\tenv.glow_enabled = true\n+\tenv.glow_intensity = 0.5\n+\tenv.glow_bloom = 0.03\n+\tenv.glow_hdr_threshold = 0.85\n+\tenv.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN\n+\tvar we := WorldEnvironment.new()\n+\twe.environment = env\n+\tadd_child(we)\n+\t_land = ShaderMaterial.new()\n+\t_land.shader = LAND\n+\t_land.set_shader_parameter(\"bend\", BEND)\n+\tvar ground := MeshInstance3D.new()\n+\tground.mesh = _grid()\n+\tground.material_override = _land\n+\tground.custom_aabb = AABB(Vector3(-3000, -400, -3000), Vector3(6000, 800, 6000))\n+\tadd_child(ground)\n+\t_city_mat = ShaderMaterial.new()\n+\t_city_mat.shader = CITY\n+\t_city_mat.set_shader_parameter(\"bend\", BEND)\n+\tvar sky: CanvasItem = get_meta(\"sky\")\n+\t(sky.material as ShaderMaterial).set_shader_parameter(\"flight\", 1.0)\n+\t_word()\n+\t_process(0.0)\n+\n+\n+## The valley's middle (m) at `z` m flown - the shader's way().\n+static func way(z: float) -> float:\n+\tvar a := z / CELL / PERIOD * TAU\n+\treturn 60.0 * sin(a * 32.0) + 34.0 * sin(a * 75.0 + 1.0)\n+\n+\n+func _process(delta: float) -> void:\n+\t_t += delta\n+\t_run += SPEED * minf(delta, 0.1)\n+\t# Along the valley, looking a little into its bends; a slow drift of its own.\n+\tvar x := way(_run) + 9.0 * sin(_t * 0.13)\n+\tvar bend := (way(_run + 140.0) - way(_run)) / 140.0\n+\tvar yaw := clampf(-bend * 0.22, -0.13, 0.13)\n+\t_cam.position = Vector3(x, HIGH + 1.6 * sin(_t * 0.21), 0.0)\n+\tvar level := atan((HORIZON - 0.5) * 2.0 * tan(deg_to_rad(FOV) * 0.5)) - atan(2.0 * sqrt(_cam.position.y * BEND))\n+\t_cam.rotation = Vector3(level, yaw, 0.0)\n+\tvar pan := tan(yaw) / (2.0 * tan(deg_to_rad(FOV) * 0.5))\n+\tvar sky: CanvasItem = get_meta(\"sky\")\n+\tif is_instance_valid(sky):\n+\t\t(sky.material as ShaderMaterial).set_shader_parameter(\"pan\", pan)\n+\tvar cells := floorf(_run / CELL)\n+\t_land.set_shader_parameter(\"run_cells\", fposmod(cells, PERIOD))\n+\t_land.set_shader_parameter(\"run_part\", _run - cells * CELL)\n+\t_land.set_shader_parameter(\"side_cells\", roundf(x / CELL))\n+\t_fly_cities()\n+\t_turn_letters()\n+\n+\n+# --- The land ------------------------------------------------------------------------\n+\n+## A flat grid of cells, three behind the camera (its heights: the shader's).\n+static func _grid() -> ArrayMesh:\n+\tvar v := PackedVector3Array()\n+\tvar ix := PackedInt32Array()\n+\tvar w := ACROSS + 1\n+\tfor r in AHEAD + 4:\n+\t\tfor c in w:\n+\t\t\tv.append(Vector3((c - ACROSS / 2) * CELL, 0.0, (3 - r) * CELL))\n+\tfor r in AHEAD + 3:\n+\t\tfor c in ACROSS:\n+\t\t\tvar a := r * w + c\n+\t\t\tix.append_array([a, a + w, a + 1, a + 1, a + w, a + w + 1])   # (cut across the way the shader draws it)\n+\tvar arr := []\n+\tarr.resize(Mesh.ARRAY_MAX)\n+\tarr[Mesh.ARRAY_VERTEX] = v\n+\tarr[Mesh.ARRAY_INDEX] = ix\n+\tvar m := ArrayMesh.new()\n+\tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)\n+\treturn m\n+\n+\n+# --- The cities ----------------------------------------------------------------------\n+\n+func _fly_cities() -> void:\n+\tvar first := int(ceilf((_run - CITY_LONG) / CITY_EVERY))\n+\tfor i: int in _cities.keys():\n+\t\tvar n: MeshInstance3D = _cities[i]\n+\t\tif i < first:   # (passed)\n+\t\t\tn.queue_free()\n+\t\t\t_cities.erase(i)\n+\t\telse:\n+\t\t\tn.position.z = _run - i * CITY_EVERY\n+\tif _task >= 0:\n+\t\tif not WorkerThreadPool.is_task_completed(_task):\n+\t\t\treturn\n+\t\tWorkerThreadPool.wait_for_task_completion(_task)\n+\t\t_task = -1\n+\t\tvar m := ArrayMesh.new()\n+\t\tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _made[\"arrays\"])\n+\t\tvar n := MeshInstance3D.new()\n+\t\tn.mesh = m\n+\t\tn.material_override = _city_mat\n+\t\tn.extra_cull_margin = 400.0   # (the shader's bend)\n+\t\tn.position.z = _run - int(_made[\"i\"]) * CITY_EVERY\n+\t\tadd_child(n)\n+\t\t_cities[int(_made[\"i\"])] = n\n+\t\treturn\n+\tfor i in range(first, first + CITIES):\n+\t\tif not _cities.has(i):\n+\t\t\t_task = WorkerThreadPool.add_task(func(): _made = {\"i\": i, \"arrays\": city(i)}, false, \"title city\")\n+\t\t\treturn\n+\n+\n+func _exit_tree() -> void:\n+\tif _task >= 0:\n+\t\tWorkerThreadPool.wait_for_task_completion(_task)\n+\t\t_task = -1\n+\n+\n+## City number `i`: its blocks on one side of the valley (a smaller quarter over the way), stepped houses with columns and\n+## horns on their roofs, round towers under domes - lower to its edges. Its own z 0 at its near end, x the world's.\n+static func city(i: int) -> Array:\n+\tvar rng := RandomNumberGenerator.new()\n+\trng.seed = hash(\"title city %d\" % i)\n+\tvar o := Out.new()\n+\tvar side := 1.0 if i % 2 == 0 else -1.0\n+\tfor half in 2:\n+\t\tvar sd := side if half == 0 else -side\n+\t\tvar rows := 6 if half == 0 else 3\n+\t\tvar from := 0.0 if half == 0 else rng.randf_range(10.0, 60.0)\n+\t\tfor r in rows:\n+\t\t\tvar z := from + 14.0 + r * 25.0\n+\t\t\tvar mid := way(i * CITY_EVERY + z)\n+\t\t\tfor k in 3 if half == 0 else 2:\n+\t\t\t\tif rng.randf() < 0.12:\n+\t\t\t\t\tcontinue\n+\t\t\t\tvar s := 47.0 + k * 25.0 + rng.randf_range(-3.0, 3.0)\n+\t\t\t\tvar heart := 1.0 - absf(r - (rows - 1) * 0.5) / rows   # (tallest in its middle)\n+\t\t\t\tvar tall := (9.0 + rng.randf() * 13.0 + (rng.randf_range(8.0, 24.0) if rng.randf() < 0.4 else 0.0)) * lerpf(0.55, 1.2, heart) * (1.0 if half == 0 else 0.7) * lerpf(0.6, 1.15, k * 0.5)   # (low by the way, tall behind)\n+\t\t\t\tvar at := Vector3(mid + sd * s, -1.0, -z + rng.randf_range(-3.0, 3.0))\n+\t\t\t\tif rng.randf() < 0.26:\n+\t\t\t\t\t_tower(o, rng, at, tall * 1.25)\n+\t\t\t\telse:\n+\t\t\t\t\t_house(o, rng, at, tall)\n+\treturn o.arrays()\n+\n+\n+static func _house(o: Out, rng: RandomNumberGenerator, at: Vector3, tall: float) -> void:\n+\tvar w := rng.randf_range(14.0, 21.0)\n+\tvar d := rng.randf_range(14.0, 20.0)\n+\tvar y := at.y\n+\tvar steps := 1 + int(tall > 11.0) + int(tall > 22.0)\n+\tvar id := rng.randf()\n+\tfor s in steps:\n+\t\tvar h := tall / steps * (1.15 if s == 0 else 0.92)\n+\t\to.box(Vector3(at.x, y, at.z), Vector3(w, h, d), id, 1.0)\n+\t\to.box(Vector3(at.x, y + h, at.z), Vector3(w + 1.2, 0.7, d + 1.2), id, 0.0)   # (its cornice)\n+\t\ty += h + 0.7\n+\t\tif s < steps - 1:\n+\t\t\tw *= rng.randf_range(0.62, 0.8)\n+\t\t\td *= rng.randf_range(0.62, 0.8)\n+\tif rng.randf() < 0.45:   # (a loggia: columns under a roof)\n+\t\tfor cx in [-1.0, -0.33, 0.33, 1.0]:\n+\t\t\tfor cz in [-1.0, 1.0]:\n+\t\t\t\to.round_(Vector3(at.x + cx * (w * 0.5 - 1.0), y, at.z + cz * (d * 0.5 - 1.0)), [[0.42, 0.0], [0.62, 3.4]], 6, id, 0.0, 0.25)\n+\t\to.box(Vector3(at.x, y + 3.4, at.z), Vector3(w, 0.8, d), id, 0.0)\n+\t\ty += 4.2\n+\tif rng.randf() < 0.6:\n+\t\t_horns(o, Vector3(at.x, y, at.z), minf(w, 11.0) * 0.5, id)\n+\telif rng.randf() < 0.5:\n+\t\to.dome(Vector3(at.x, y, at.z), minf(w, d) * 0.36, id)\n+\n+\n+static func _tower(o: Out, rng: RandomNumberGenerator, at: Vector3, tall: float) -> void:\n+\tvar r := rng.randf_range(4.2, 7.0)\n+\tvar id := rng.randf()\n+\to.round_(at, [[r * 1.18, 0.0], [r, tall * 0.12], [r * 0.9, tall]], 14, id, 1.0, 0.0)\n+\to.round_(at + Vector3.UP * tall, [[r * 0.9, 0.0], [r * 1.22, 1.2], [r * 1.22, 2.0], [r * 0.95, 2.1]], 14, id, 0.0, 0.12)\n+\to.dome(at + Vector3.UP * (tall + 2.0), r * 0.95, id)\n+\n+\n+## The horns of consecration on a roof: two curved points.\n+static func _horns(o: Out, at: Vector3, w: float, id: float) -> void:\n+\to.box(at, Vector3(w * 1.5, 0.7, 1.5), id, 0.0)\n+\tfor s in [-1.0, 1.0]:\n+\t\tvar a := at + Vector3(s * w * 0.45, 0.7, 0.0)\n+\t\tfor k in 3:   # (three lengths of it, leaning out and in again)\n+\t\t\tvar t0 := k / 3.0\n+\t\t\tvar t1 := (k + 1) / 3.0\n+\t\t\tvar p0 := a + Vector3(s * w * 0.28 * sin(t0 * 2.2), w * 0.75 * t0, 0)\n+\t\t\tvar p1 := a + Vector3(s * w * 0.28 * sin(t1 * 2.2), w * 0.75 * t1, 0)\n+\t\t\to.prism(p0, p1, lerpf(0.75, 0.12, t0), lerpf(0.75, 0.12, t1), id)\n+\n+\n+## A mesh being gathered (title_city.gdshader's UV, UV2, colour).\n+class Out:\n+\tvar v := PackedVector3Array()\n+\tvar uv := PackedVector2Array()\n+\tvar uv2 := PackedVector2Array()\n+\tvar col := PackedColorArray()\n+\n+\tfunc quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, size: Vector2, tint: Color, edges := true, u0 := 0.0) -> void:\n+\t\t# (a its lower left seen from outside, then up the way round: b lower right, c upper right, d upper left)\n+\t\tvar p := [a, c, b, a, d, c]\n+\t\tvar u := [Vector2(u0, 0), Vector2(u0 + size.x, size.y), Vector2(u0 + size.x, 0), Vector2(u0, 0), Vector2(u0, size.y), Vector2(u0 + size.x, size.y)]\n+\t\tfor i in 6:\n+\t\t\tv.append(p[i])\n+\t\t\tuv.append(u[i])\n+\t\t\tuv2.append(size if edges else Vector2.ZERO)\n+\t\t\tcol.append(tint)\n+\n+\t## A box standing at `at` (its foot's middle).\n+\tfunc box(at: Vector3, s: Vector3, id: float, windows: float) -> void:\n+\t\tvar x := s.x * 0.5\n+\t\tvar z := s.z * 0.5\n+\t\tvar t := Color(id, windows, 0.0)\n+\t\tvar p := func(a: float, h: float, b: float) -> Vector3: return at + Vector3(a, h, b)\n+\t\tquad(p.call(-x, 0, z), p.call(x, 0, z), p.call(x, s.y, z), p.call(-x, s.y, z), Vector2(s.x, s.y), t)\n+\t\tquad(p.call(x, 0, -z), p.call(-x, 0, -z), p.call(-x, s.y, -z), p.call(x, s.y, -z), Vector2(s.x, s.y), t)\n+\t\tquad(p.call(x, 0, z), p.call(x, 0, -z), p.call(x, s.y, -z), p.call(x, s.y, z), Vector2(s.z, s.y), t)\n+\t\tquad(p.call(-x, 0, -z), p.call(-x, 0, z), p.call(-x, s.y, z), p.call(-x, s.y, -z), Vector2(s.z, s.y), t)\n+\t\tquad(p.call(-x, s.y, z), p.call(x, s.y, z), p.call(x, s.y, -z), p.call(-x, s.y, -z), Vector2(s.x, s.z), Color(id, 0.0, 0.0))\n+\n+\t## Something round standing at `at`: rings of [radius, height], `n` sides.\n+\tfunc round_(at: Vector3, rings: Array, n: int, id: float, windows: float, glow: float) -> void:\n+\t\tfor r in rings.size() - 1:\n+\t\t\tvar r0: float = rings[r][0]\n+\t\t\tvar r1: float = rings[r + 1][0]\n+\t\t\tvar y0: float = rings[r][1]\n+\t\t\tvar y1: float = rings[r + 1][1]\n+\t\t\tfor k in n:\n+\t\t\t\tvar a := TAU * k / n\n+\t\t\t\tvar b := TAU * (k + 1) / n\n+\t\t\t\tvar d0 := Vector3(sin(a), 0, cos(a))\n+\t\t\t\tvar d1 := Vector3(sin(b), 0, cos(b))\n+\t\t\t\tvar w := TAU * maxf(r0, r1) / n\n+\t\t\t\tquad(at + d0 * r0 + Vector3.UP * y0, at + d1 * r0 + Vector3.UP * y0, at + d1 * r1 + Vector3.UP * y1, at + d0 * r1 + Vector3.UP * y1,\n+\t\t\t\t\tVector2(w, y1 - y0), Color(id, windows, glow), false, w * k)\n+\n+\tfunc dome(at: Vector3, r: float, id: float) -> void:\n+\t\tvar rings: Array = []\n+\t\tfor k in 6:\n+\t\t\tvar a := PI * 0.5 * k / 5.0\n+\t\t\trings.append([maxf(r * cos(a), 0.05), r * sin(a) * 0.9])\n+\t\tround_(at, rings, 14, fposmod(id + 0.4, 1.0), 0.0, 0.16)\n+\t\tprism(at + Vector3.UP * r * 0.85, at + Vector3.UP * r * 1.7, 0.22, 0.04, id, 1.0)   # (its spire, lit)\n+\n+\tfunc prism(p0: Vector3, p1: Vector3, w0: float, w1: float, id: float, glow := 0.3) -> void:\n+\t\tvar c := [Vector3(-1, 0, 1), Vector3(1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]\n+\t\tfor k in 4:\n+\t\t\tvar a: Vector3 = c[k]\n+\t\t\tvar b: Vector3 = c[(k + 1) % 4]\n+\t\t\tquad(p0 + a * w0, p0 + b * w0, p1 + b * w1, p1 + a * w1, Vector2(w0 * 2.0, p0.distance_to(p1)), Color(id, 0.0, glow), false)\n+\n+\tfunc arrays() -> Array:\n+\t\tvar a := []\n+\t\ta.resize(Mesh.ARRAY_MAX)\n+\t\ta[Mesh.ARRAY_VERTEX] = v\n+\t\ta[Mesh.ARRAY_TEX_UV] = uv\n+\t\ta[Mesh.ARRAY_TEX_UV2] = uv2\n+\t\ta[Mesh.ARRAY_COLOR] = col\n+\t\treturn a\n+\n+\n+# --- The word ------------------------------------------------------------------------\n+\n+## ATRAPOS in solid letters, where the flat word stood (retro_title.gd leaves its place).\n+func _word() -> void:\n+\tvar title: Control = get_meta(\"title\")\n+\tvar f := NeonTheme.title_font()\n+\tvar word: String = title.main_text\n+\tvar big: float = title.big_size\n+\tvar mat := ShaderMaterial.new()\n+\tmat.shader = LETTERS\n+\tvar made := {}\n+\tvar x := 0.0\n+\tfor i in word.length():\n+\t\tvar adv := f.get_string_size(word.substr(0, i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, int(big)).x\n+\t\tif not made.has(word[i]):\n+\t\t\tmade[word[i]] = letter(f, word.unicode_at(i))\n+\t\tvar L: Dictionary = made[word[i]]\n+\t\tif L.is_empty():\n+\t\t\treturn   # (no outlines: the flat word stays)\n+\t\tvar n := MeshInstance3D.new()\n+\t\tn.mesh = L[\"mesh\"]\n+\t\tn.material_override = mat\n+\t\tn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF\n+\t\t_cam.add_child(n)\n+\t\tvar mid: Vector2 = L[\"mid\"]\n+\t\t_letters.append([n, Vector2(x + mid.x * big, -mid.y * big)])\n+\t\tx = adv\n+\ttitle.set_meta(\"solid\", true)\n+\n+\n+func _turn_letters() -> void:\n+\tvar title: Control = get_meta(\"title\")\n+\tif not is_instance_valid(title):\n+\t\treturn\n+\tvar on := title.is_visible_in_tree()\n+\tvar hgt := maxf(get_viewport().get_visible_rect().size.y, 1.0)\n+\tvar m := 2.0 * LETTER_AT * tan(deg_to_rad(FOV) * 0.5) / hgt   # (m a pixel there)\n+\tvar base: Vector2 = title.get_global_transform_with_canvas() * title._main_pos()\n+\tvar k := title.get_global_transform_with_canvas().get_scale().y\n+\tvar mid := get_viewport().get_visible_rect().size * 0.5\n+\tfor i in _letters.size():\n+\t\tvar n: MeshInstance3D = _letters[i][0]\n+\t\tn.visible = on\n+\t\tif not on:\n+\t\t\tcontinue\n+\t\tvar p: Vector2 = base + (_letters[i][1] as Vector2) * k - mid\n+\t\tvar a := _t * TAU / TURN - i * 0.3   # (each a little after the one before it)\n+\t\ta -= LINGER * sin(a)                 # (slow while it faces you, quicker round its back)\n+\t\tn.transform = Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * float(title.big_size) * k * m),\n+\t\t\tVector3(p.x * m, -p.y * m + 0.05 * sin(_t * 0.8 + i * 0.9), -LETTER_AT))\n+\n+\n+## The glyph of `ch` as a solid: {\"mesh\", \"mid\"} in units of the font's size, its middle at 0 - a front and a back, bevels, sides.\n+static func letter(f: Font, ch: int) -> Dictionary:\n+\tvar ts := TextServerManager.get_primary_interface()\n+\tvar rid: RID = f.get_rids()[0]\n+\tconst S := 256\n+\tvar g := ts.font_get_glyph_index(rid, S, ch, 0)\n+\tvar con: Dictionary = ts.font_get_glyph_contours(rid, S, g)\n+\tvar loops := _loops(con)\n+\tif loops.is_empty():\n+\t\treturn {}\n+\tvar lo := Vector2.INF\n+\tvar hi := -Vector2.INF\n+\tfor L: PackedVector2Array in loops:\n+\t\tfor p in L:\n+\t\t\tlo = lo.min(p)\n+\t\t\thi = hi.max(p)\n+\tvar mid := (lo + hi) * 0.5\n+\tvar tall := hi.y - lo.y\n+\tvar big := 0\n+\tfor i in loops.size():\n+\t\tif absf(_area(loops[i])) > absf(_area(loops[big])):\n+\t\t\tbig = i\n+\tvar o := Solid.new()\n+\to.tall = tall\n+\tvar z := tall * THICK * 0.5\n+\tvar b := tall * BEVEL\n+\tvar inner: Array = []\n+\tfor i in loops.size():\n+\t\tvar L: PackedVector2Array = loops[i]\n+\t\tif _area(L) < 0.0:\n+\t\t\tL.reverse()\n+\t\t# (its bevel's inner line - the outline drawn in, a hole's drawn out: Clipper's, so no short edge of it crosses another)\n+\t\tvar off := Geometry2D.offset_polygon(L, -b if i == big else b, Geometry2D.JOIN_MITER)\n+\t\tif off.is_empty():\n+\t\t\treturn {}\n+\t\tvar I: PackedVector2Array = off[0]\n+\t\tfor q: PackedVector2Array in off:\n+\t\t\tif absf(_area(q)) > absf(_area(I)):\n+\t\t\t\tI = q\n+\t\tif _area(I) < 0.0:\n+\t\t\tI.reverse()\n+\t\tfor k in L.size():\n+\t\t\tL[k] -= mid\n+\t\tfor k in I.size():\n+\t\t\tI[k] -= mid\n+\t\tinner.append(I)\n+\t\tvar out := 1.0 if i == big else -1.0   # (a hole's walls look into it)\n+\t\tvar N := L.size()\n+\t\tfor k in N:\n+\t\t\tvar a := L[k]\n+\t\t\tvar c := L[(k + 1) % N]\n+\t\t\tvar n := _way_out(a, c) * out\n+\t\t\tvar n0 := _soft(_way_out(L[(k + N - 1) % N], a) * out, n)\n+\t\t\tvar n1 := _soft(_way_out(c, L[(k + 2) % N]) * out, n)\n+\t\t\to.tri(Vector3(a.x, a.y, b - z), Vector3(a.x, a.y, z - b), Vector3(c.x, c.y, z - b), n0, n0, n1, 0.0)\n+\t\t\to.tri(Vector3(a.x, a.y, b - z), Vector3(c.x, c.y, z - b), Vector3(c.x, c.y, b - z), n0, n1, n1, 0.0)\n+\t\to.stitch(L, I, z - b, z, out)\n+\tvar face := PackedVector2Array()\n+\tvar tri := PackedInt32Array()\n+\tfor gap: float in [0.02, -0.02, 0.1, -0.1]:   # (the cut's two lips: which way they part depends on the corners it joins)\n+\t\tface = _bridged(inner, big, gap)\n+\t\ttri = Geometry2D.triangulate_polygon(face)\n+\t\tif not tri.is_empty():\n+\t\t\tbreak\n+\tif tri.is_empty():\n+\t\treturn {}\n+\tfor t in range(0, tri.size(), 3):\n+\t\tfor s in [-1.0, 1.0]:\n+\t\t\tvar p := []\n+\t\t\tfor k in 3:\n+\t\t\t\tp.append(Vector3(face[tri[t + k]].x, face[tri[t + k]].y, z * s))\n+\t\t\tvar up := Vector3(0, 0, s)\n+\t\t\to.tri(p[0], p[1], p[2], up, up, up, 1.0)\n+\tfor k in o.v.size():\n+\t\to.v[k] /= float(S)\n+\tvar arr := []\n+\tarr.resize(Mesh.ARRAY_MAX)\n+\tarr[Mesh.ARRAY_VERTEX] = o.v\n+\tarr[Mesh.ARRAY_NORMAL] = o.n\n+\tarr[Mesh.ARRAY_TEX_UV] = o.uv\n+\tarr[Mesh.ARRAY_COLOR] = o.c\n+\tvar m := ArrayMesh.new()\n+\tm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)\n+\treturn {\"mesh\": m, \"mid\": mid / float(S)}\n+\n+\n+## A letter being gathered (title_letters.gdshader's UV and colour).\n+class Solid:\n+\tvar v := PackedVector3Array()\n+\tvar n := PackedVector3Array()\n+\tvar uv := PackedVector2Array()\n+\tvar c := PackedColorArray()\n+\tvar tall := 1.0\n+\n+\t## A triangle, wound to look the way its normals do.\n+\tfunc tri(p0: Vector3, p1: Vector3, p2: Vector3, n0: Vector3, n1: Vector3, n2: Vector3, tone: float) -> void:\n+\t\tvar P := [p0, p1, p2]\n+\t\tvar M := [n0, n1, n2]\n+\t\tif (p1 - p0).cross(p2 - p0).dot(n0 + n1 + n2) > 0.0:   # (Godot's fronts: clockwise)\n+\t\t\tP = [p0, p2, p1]\n+\t\t\tM = [n0, n2, n1]\n+\t\tfor k in 3:\n+\t\t\tv.append(P[k])\n+\t\t\tn.append((M[k] as Vector3).normalized())\n+\t\t\tuv.append(Vector2(0.0, (P[k].y + tall * 0.5) / tall))\n+\t\t\tc.append(Color(tone, 0, 0))\n+\n+\t## The bevels, front and back: the outline `L` at `z0` joined to its inner line `I` at `z1`, going round both together.\n+\tfunc stitch(L: PackedVector2Array, I: PackedVector2Array, z0: float, z1: float, out: float) -> void:\n+\t\tvar j0 := 0\n+\t\tfor k in I.size():\n+\t\t\tif I[k].distance_squared_to(L[0]) < I[j0].distance_squared_to(L[0]):\n+\t\t\t\tj0 = k\n+\t\tvar a := 0\n+\t\tvar b := 0\n+\t\twhile a < L.size() or b < I.size():\n+\t\t\tvar p := L[a % L.size()]\n+\t\t\tvar q := I[(j0 + b) % I.size()]\n+\t\t\tvar p2 := L[(a + 1) % L.size()]\n+\t\t\tvar q2 := I[(j0 + b + 1) % I.size()]\n+\t\t\tvar on_l := b >= I.size() or (a < L.size() and p2.distance_squared_to(q) <= q2.distance_squared_to(p))\n+\t\t\tvar r := p2 if on_l else q2\n+\t\t\tvar way := (p2 - p) if on_l else (q2 - q)\n+\t\t\tvar flat := Vector2(way.y, -way.x).normalized() * out\n+\t\t\tfor s: float in [-1.0, 1.0]:\n+\t\t\t\tvar nm := Vector3(flat.x, flat.y, s)\n+\t\t\t\ttri(Vector3(p.x, p.y, z0 * s), Vector3(q.x, q.y, z1 * s), Vector3(r.x, r.y, (z0 if on_l else z1) * s), nm, nm, nm, 0.5)\n+\t\t\tif on_l:\n+\t\t\t\ta += 1\n+\t\t\telse:\n+\t\t\t\tb += 1\n+\n+\n+static func _way_out(a: Vector2, b: Vector2) -> Vector3:\n+\tvar e := (b - a).normalized()\n+\treturn Vector3(e.y, -e.x, 0.0)\n+\n+\n+## An edge's way out at a corner: rounded with its neighbour's when they nearly line up, else its own.\n+static func _soft(other: Vector3, own: Vector3) -> Vector3:\n+\treturn (other + own).normalized() if other.dot(own) > 0.8 else own\n+\n+\n+static func _area(p: PackedVector2Array) -> float:\n+\tvar a := 0.0\n+\tfor i in p.size():\n+\t\ta += p[i].cross(p[(i + 1) % p.size()])\n+\treturn a * 0.5\n+\n+\n+## The font's outlines as loops of points, its curves cut fine.\n+static func _loops(con: Dictionary) -> Array:\n+\tvar pts: PackedVector3Array = con.get(\"points\", PackedVector3Array())\n+\tvar ends: PackedInt32Array = con.get(\"contours\", PackedInt32Array())\n+\tvar out: Array = []\n+\tvar from := 0\n+\tfor e in ends:\n+\t\tvar P: Array = []   # ([place, on the line?, cubic?])\n+\t\tfor i in range(from, e + 1):\n+\t\t\tP.append([Vector2(pts[i].x, -pts[i].y), int(pts[i].z) == TextServer.CONTOUR_CURVE_TAG_ON, int(pts[i].z) == TextServer.CONTOUR_CURVE_TAG_OFF_CUBIC])\n+\t\tfrom = e + 1\n+\t\tif P.size() < 3:\n+\t\t\tcontinue\n+\t\tvar s := 0\n+\t\twhile s < P.size() and not P[s][1]:\n+\t\t\ts += 1\n+\t\tif s == P.size():   # (curves only: begun halfway between two of its points)\n+\t\t\tP.push_front([((P[0][0] as Vector2) + (P[-1][0] as Vector2)) * 0.5, true, false])\n+\t\t\ts = 0\n+\t\tvar N := P.size()\n+\t\tvar L := PackedVector2Array([P[s][0]])\n+\t\tvar at: Vector2 = P[s][0]\n+\t\tvar k := 1\n+\t\twhile k <= N:\n+\t\t\tvar c: Array = P[(s + k) % N]\n+\t\t\tif c[1]:\n+\t\t\t\tat = c[0]\n+\t\t\t\tL.append(at)\n+\t\t\t\tk += 1\n+\t\t\telif c[2]:\n+\t\t\t\tvar c2: Array = P[(s + k + 1) % N]\n+\t\t\t\tvar to: Vector2 = P[(s + k + 2) % N][0]\n+\t\t\t\tfor q in range(1, 9):\n+\t\t\t\t\tL.append(at.bezier_interpolate(c[0], c2[0], to, q / 8.0))\n+\t\t\t\tat = to\n+\t\t\t\tk += 3\n+\t\t\telse:\n+\t\t\t\tvar nx: Array = P[(s + k + 1) % N]\n+\t\t\t\tvar to: Vector2 = nx[0] if nx[1] else ((c[0] as Vector2) + (nx[0] as Vector2)) * 0.5\n+\t\t\t\tfor q in range(1, 7):\n+\t\t\t\t\tvar t := q / 6.0\n+\t\t\t\t\tL.append(at.lerp(c[0], t).lerp((c[0] as Vector2).lerp(to, t), t))\n+\t\t\t\tat = to\n+\t\t\t\tk += 2 if nx[1] else 1\n+\t\tvar clean := PackedVector2Array()   # (no point twice)\n+\t\tfor p in L:\n+\t\t\tif clean.is_empty() or clean[-1].distance_to(p) > 0.05:\n+\t\t\t\tclean.append(p)\n+\t\tif clean.size() > 1 and clean[0].distance_to(clean[-1]) < 0.05:\n+\t\t\tclean.remove_at(clean.size() - 1)\n+\t\tif clean.size() > 2:\n+\t\t\tout.append(clean)\n+\treturn out\n+\n+\n+## One loop of an outline and its holes: each hole joined to it by a cut, there and back.\n+static func _bridged(loops: Array, big: int, gap: float) -> PackedVector2Array:\n+\tvar o: PackedVector2Array = loops[big]\n+\tfor i in loops.size():\n+\t\tif i == big:\n+\t\t\tcontinue\n+\t\tvar h: PackedVector2Array = loops[i].duplicate()\n+\t\th.reverse()\n+\t\tvar best := INF\n+\t\tvar bo := 0\n+\t\tvar bh := 0\n+\t\tfor a in o.size():\n+\t\t\tfor b in h.size():\n+\t\t\t\tvar d := o[a].distance_squared_to(h[b])\n+\t\t\t\tif d < best:   # (the nearest two: nothing can lie between them)\n+\t\t\t\t\tbest = d\n+\t\t\t\t\tbo = a\n+\t\t\t\t\tbh = b\n+\t\t# (the way back a hair beside the way there: the triangulation takes no point twice)\n+\t\tvar off := (h[bh] - o[bo]).orthogonal().normalized() * gap\n+\t\tvar r := o.slice(0, bo)\n+\t\tr.append(o[bo] + off)\n+\t\tr.append(h[bh] + off)\n+\t\tfor k in range(1, h.size()):\n+\t\t\tr.append(h[(bh + k) % h.size()])\n+\t\tr.append(h[bh] - off)\n+\t\tr.append(o[bo] - off)\n+\t\tr.append_array(o.slice(bo + 1))\n+\t\to = r\n+\treturn o",
+      "added": 600,
+      "removed": 0,
+      "title": "Lines 1,600",
+      "note": "+600 -0 lines."
+     }
+    ],
+    "added": 600,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/cosmos_creature.gd",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -531,7 +531,7 @@ func _process\n \t\t_ray_attach()\n \tif _fox_wait and _rigged().is_ready():\n \t\t_fox_attach()\n-\telif _fox != null and RIGGED.has(str(kind.get(\"model\", \"\"))):   # (a dinosaur whose look was edited: its mesh made again - live)\n+\telif _fox != null and not _fox_wait and RIGGED.has(str(kind.get(\"model\", \"\"))):   # (a dinosaur whose look was edited: its mesh made again - live)\n \t\tvar cur: ArrayMesh = _rigged().current()\n \t\tif cur != null and _fox.mesh != cur:\n \t\t\t_fox.mesh = cur",
+      "added": 1,
+      "removed": 1,
+      "title": "func _process",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/life/cosmos_town.gd",
+    "kind": "modified",
+    "explanation": "Changed: Town buildings no longer flicker.",
+    "hunks": [
+     {
+      "diff": "@@ -2301,6 +2301,12 @@ class Builder:\n \t\t\tif sw != 1.0:   # (wider or narrower across)\n \t\t\t\tvar g := r.size[1 - ax] * (sw - 1.0) * 0.5\n \t\t\t\trs = r.grow_individual(g if ax == 1 else 0.0, g if ax == 0 else 0.0, g if ax == 1 else 0.0, g if ax == 0 else 0.0)\n+\t\t\tvar H: float = CosmosTown.layout(kind)[\"half\"]\n+\t\t\tfor i in 2:   # (at the town's edge a little inside the square's own: the two sides in one plane flickered)\n+\t\t\t\trs.end[i] = minf(rs.end[i], H - 0.04)\n+\t\t\t\tvar lo := maxf(rs.position[i], 0.04 - H)\n+\t\t\t\trs.size[i] -= lo - rs.position[i]\n+\t\t\t\trs.position[i] = lo\n \t\t\tfor q: Rect2 in TownPlaces.cut(rs, holes):   # (round a canal down its middle)\n \t\t\t\tbox(Vector3(q.position.x, -0.3 * float(pv(\"street_depth\", 1.0)), q.position.y), Vector3(q.end.x, 0.075 + float(pv(\"street_raise\", 0.0)), q.end.y), paint(\"street_paint\", STONE), false, 2)\n \t\t\tif kerb > 0.0:   # (its kerbs: the dice kept for what comes after)",
+      "added": 6,
+      "removed": 0,
+      "title": "class Builder:",
+      "note": "+6 -0 lines."
+     }
+    ],
+    "added": 6,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/life/cosmos_trex.gd",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -100,6 +100,10 @@ ## \n ## (Live code) The mesh as its file has it now, for an animal already standing: the file's time looked at once a second.\n static func current() -> ArrayMesh:\n \tvar now := Time.get_ticks_msec()\n+\tif _mesh == null:\n+\t\tstart()\n+\t\tif not is_ready():\n+\t\t\treturn null   # (still coming in: never waited for - with the workers busy it stopped the game 2 to 3.6 s)\n \tif _mesh != null and now >= _check:\n \t\t_check = now + 1000\n \t\tif OS.has_feature(\"editor\") and FileAccess.get_modified_time(MESH) != _seen:",
+      "added": 4,
+      "removed": 0,
+      "title": "##",
+      "note": "+4 -0 lines."
+     }
+    ],
+    "added": 4,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/models/cosmos_warm.gd",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -98,7 +98,19 @@ ## builds are in \n \t\"res://scripts/world/station/hover_loader.gd\",\n \t\"res://scripts/world/station/warehouse.gd\",\n \t\"res://scripts/world/life/town_homes.gd\", \"res://scripts/world/life/town_spaceport.gd\", \"res://scripts/world/life/town_palace.gd\", \"res://scripts/world/life/house_rooms.gd\",\n-\t\"res://scripts/world/life/port_traffic.gd\", \"res://scripts/world/fx/fx_ec.gd\"]\n+\t\"res://scripts/world/life/port_traffic.gd\", \"res://scripts/world/fx/fx_ec.gd\",\n+\t# (2026-12-23: a pirate camp near, a herd come, a dinosaur, the first loot - each stopped the game 50-280 ms, compiling these)\n+\t\"res://scripts/sim/pirate_empire.gd\", \"res://scripts/sim/ammo.gd\", \"res://scripts/ui/item_render.gd\",\n+\t\"res://scripts/world/assets/variants.gd\", \"res://scripts/world/ecurve/ec_materials.gd\", \"res://scripts/world/ecurve/ec_build.gd\",\n+\t\"res://scripts/world/looks/pirate_camp_look.gd\", \"res://scripts/world/life/pirate_director.gd\", \"res://scripts/world/life/npc_tactics.gd\",\n+\t\"res://scripts/world/life/camp_life.gd\", \"res://scripts/world/life/npc_medic.gd\", \"res://scripts/world/life/shock_grenade.gd\",\n+\t\"res://scripts/world/looks/shock_grenade_look.gd\", \"res://scripts/world/life/pirate_camp_cam.gd\", \"res://scripts/world/life/eco.gd\",\n+\t\"res://scripts/world/life/herds.gd\", \"res://scripts/world/life/brood.gd\", \"res://scripts/world/life/rampage.gd\",\n+\t\"res://scripts/world/life/bounty.gd\", \"res://scripts/world/life/ragdoll.gd\", \"res://scripts/world/life/fresh_life.gd\",\n+\t\"res://scripts/world/life/plant_clips.gd\", \"res://scripts/world/looks/triceratops_look.gd\", \"res://scripts/world/looks/trex_look.gd\",\n+\t\"res://scripts/world/looks/device_look.gd\", \"res://scripts/world/looks/loot_items_look.gd\", \"res://scripts/world/models/props_ec.gd\",\n+\t\"res://scripts/world/space/water_body.gd\", \"res://scripts/world/space/water_touch.gd\", \"res://scripts/world/player/death_marker.gd\",\n+\t\"res://scripts/world/collide/collide.gd\"]\n const LATER := [\"res://scenes/ui/ship_menu.tscn\", \"res://scenes/ui/station_menu.tscn\"] + MEGA\n static var _later_asked := false\n static var done := false",
+      "added": 13,
+      "removed": 1,
+      "title": "## builds are in",
+      "note": "+13 -1 lines."
+     },
+     {
+      "diff": "@@ -267,6 +279,8 @@ func _ready\n \tfor f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _jump, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _ecurve, _flora, _veins, _underwater, _hulls, _beasts_made, _creature, _dinos, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:\n \t\t_queue.append(f)\n \t_total = _queue.size()\n+\tif has_meta(\"soon\"):   # (made by a game already begun: carry_on)\n+\t\t_soon_first()\n \n \n ## The title left before it's through (MainMenu): nothing more drawn; the one on a worker finished (never waited",
+      "added": 2,
+      "removed": 0,
+      "title": "func _ready",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -274,6 +288,42 @@ func wind_down\n func wind_down() -> void:\n \t_queue.clear()\n \t_winding = true\n+\n+\n+## A game begun before the title's warm-up was through (or had begun): it carries on, never dropped (2026-12-23 - dropped,\n+## a tyrannosaur's first look stopped the game 3.6 s, a pirate camp's 0.2). What you may meet in the first minutes first;\n+## under the loading screen as fast as at the title (LoadVeil waits WARM_WAIT s for it at the most), in play a step\n+## every PLAY_EVERY ms.\n+const PLAY_EVERY := 700\n+const SOON := [\"_ec_shader\", \"_dinos\", \"_beasts\", \"_creature\", \"_beasts_made\", \"_flora\", \"_town\", \"_fx\", \"_weather\"]\n+\n+static func carry_on(tree: SceneTree) -> void:\n+\tif OS.has_feature(\"web\") or DisplayServer.get_name() == \"headless\":\n+\t\treturn\n+\tif not done:\n+\t\tvar w := CosmosWarm.new()\n+\t\tw.set_meta(\"soon\", true)\n+\t\ttree.root.add_child.call_deferred(w)\n+\telif is_instance_valid(current):\n+\t\tcurrent._soon_first()\n+\n+\n+func _soon_first() -> void:\n+\tvar soon := _queue.filter(func(f: Callable): return str(f.get_method()) in SOON)\n+\tsoon.sort_custom(func(a: Callable, b: Callable): return SOON.find(str(a.get_method())) < SOON.find(str(b.get_method())))\n+\t_queue = soon + _queue.filter(func(f: Callable): return not str(f.get_method()) in SOON)\n+\n+\n+## (In play - no title, no loading screen) Not this frame: its next step waits its turn.\n+func _paced() -> bool:\n+\tvar sc := get_tree().current_scene\n+\tif not sc is Cosmos or get_tree().root.has_node(\"LoadVeil\"):\n+\t\treturn false\n+\tvar now := Time.get_ticks_msec()\n+\tif now - int(get_meta(\"step_ms\", 0)) < PLAY_EVERY:\n+\t\treturn true\n+\tset_meta(\"step_ms\", now)\n+\treturn false\n \n \n var _winding := false",
+      "added": 36,
+      "removed": 0,
+      "title": "func wind_down",
+      "note": "+36 -0 lines."
+     },
+     {
+      "diff": "@@ -366,6 +416,8 @@ func _process\n \t\t\tvar g: Node = _reveal.pop_front()\n \t\t\tif is_instance_valid(g):\n \t\t\t\tg.visible = true\n+\t\treturn\n+\tif _paced():\n \t\treturn\n \tfor i in PER_FRAME:\n \t\tif _queue.is_empty():",
+      "added": 2,
+      "removed": 0,
+      "title": "func _process",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 53,
+    "removed": 1
+   },
+   {
+    "path": "scripts/world/models/lod_morph.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -33,6 +33,7 @@ ## level it switches to is already on screen when it does.\n const MAX_LEVELS := 26\n const BORDER_W := 1.0         # an open edge's plane weight (a face's is 1)\n const SEAM_COST := 4.0        # (a seam between colours - a building's slots - joined onto plain wall: this much dearer)\n+const NATIVE := preload(\"res://scripts/core/native.gd\")\n const FLIP := 0.2             # (a face's normal may turn at most to this cosine)\n const SLACK := 1.25           # (a join dearer than when it was queued still taken if within this of the cheapest: fewer looks again)\n const NEVER := 65000.0        # (a vertex that never goes: no slide)",
+      "added": 1,
+      "removed": 0,
+      "title": "## level it switches to is already on screen when it does.",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -59,13 +60,38 @@ static func chain\n \t\tmade = true\n \telif (ix as PackedInt32Array).size() < MIN_TRIS * 3:\n \t\treturn {}\n-\tvar s := _Simplifier.new(arrays)\n-\tif not s.run(stop):\n+\tvar r := _native(arrays, stop)\n+\tif r.is_empty():\n+\t\tvar s := _Simplifier.new(arrays)\n+\t\tif not s.run(stop):\n+\t\t\treturn {}\n+\t\tr = s.result()\n+\telif r.has(\"none\"):\n \t\treturn {}\n-\tvar r := s.result()\n \tif made:\n \t\tr[\"index\"] = arrays[Mesh.ARRAY_INDEX]\n \treturn r\n+\n+\n+## _Simplifier's work done by the native library (native/src/simplify.cpp: the same steps, the same result) - {}: no\n+## library here; {\"none\"}: nothing to join, or stopped.\n+static func _native(arrays: Array, stop: Array) -> Dictionary:\n+\tvar nat: RefCounted = NATIVE.make(&\"AtrSimplify\")\n+\tif nat == null:\n+\t\treturn {}\n+\tvar ns = arrays[Mesh.ARRAY_NORMAL]\n+\tvar cs = arrays[Mesh.ARRAY_COLOR]\n+\tvar ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]\n+\tvar full := ix.size() / 3\n+\tvar o: Array = nat.chain([arrays[Mesh.ARRAY_VERTEX], ns if ns != null else PackedVector3Array(), cs if cs != null else PackedColorArray(), ix,\n+\t\tPackedFloat64Array([STEP_HUGE if full >= HUGE else STEP, maxi(FLOOR, int(full * FLOOR_SHARE)), MAX_LEVELS, SEAM_COST, BORDER_W, FLIP, SLACK, NEVER]), stop])\n+\tif o.is_empty():\n+\t\treturn {\"none\": true}\n+\tvar keys: PackedFloat32Array = o[0]\n+\tvar lods := {}\n+\tfor k in keys.size():\n+\t\tlods[keys[k]] = o[7 + k]\n+\treturn {\"lods\": lods, \"custom2\": o[2], \"custom3\": o[3], \"keys\": keys, \"tris\": o[1], \"slide\": o[4], \"dies\": o[5], \"weld\": o[6]}\n \n \n const CACHE_FORMAT := 1       # (the cache's files: a new number when the chain's make-up changes)",
+      "added": 28,
+      "removed": 3,
+      "title": "static func chain",
+      "note": "+28 -3 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 3
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_base.gd",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -78,6 +78,7 @@ func _stage\n \n \n func _build() -> void:\n+\tCosmosWarm.carry_on(get_tree())   # (the title's warm-up, begun or not: on with it behind the loading screen)\n \twhile not CosmosWarm.loads_done():\n \t\tawait _stage()   # (the title's background loads - the HUD, you, the start city's people: in, not load()ed in a frame; nothing else on the threads meanwhile)\n \tif OS.has_feature(\"web\"):",
+      "added": 1,
+      "removed": 0,
+      "title": "func _stage",
+      "note": "+1 -0 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/space/cosmos/cw_caves.gd",
+    "kind": "modified",
+    "explanation": "Changed: Town buildings no longer flicker.",
+    "hunks": [
+     {
+      "diff": "@@ -502,6 +502,8 @@ func _air_light\n \tvar mist := float(weather_fx.get_meta(\"mist\", 0.0)) if weather_fx and not inside and dungeon == null else 0.0   # (mist lying: its fog is this one's - WeatherAir)\n \tvar warm := float(weather_fx.get_meta(\"air_warm\", 0.0)) > 0.0 if weather_fx else false\n \tvar on := dens > 0.0004 or mist > 0.01 or warm\n+\tif _env.volumetric_fog_temporal_reprojection_enabled:   # (never blended with the frames before: the world steps with its planet's turn\n+\t\t_env.volumetric_fog_temporal_reprojection_enabled = false   # (ORBIT_FOOT_HZ), each step throwing the blend away - far walls pulsed 10 times a second)\n \tif _env.volumetric_fog_enabled != on:\n \t\t_env.volumetric_fog_enabled = on\n \tvar an := lerpf(0.7, 0.15, minf(mist * 1.5, 1.0))   # (mist glows all round, not only towards the sun)",
+      "added": 2,
+      "removed": 0,
+      "title": "func _air_light",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 2,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/space/cosmos_planet.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -622,6 +622,26 @@ func _build\n \tvar n: Vector3 = ax[0]\n \tvar u: Vector3 = ax[1]\n \tvar v: Vector3 = ax[2]\n+\tvar nat := shape._nat\n+\tif nat != null:   # (its mesh made in C++, the same: native/src/ground.cpp, Ground::patch - changed here, changed there)\n+\t\tvar root := par.is_empty()\n+\t\tvar o: Array = nat.patch([n, u, v, a0, b0, span, centre, PATCH, p.level, 1 if shape.water != null and p.level >= max_level - 4 else 0,\n+\t\t\tPackedFloat32Array() if root else par[0], 0.0 if root else float(par[1]), 0.0 if root else float(par[2]), -1.0 if root else float(par[3]), p.digs])\n+\t\tp.hs = o[0]\n+\t\tp.steep = float(o[1]) * 1.42 / maxf(p.size / PATCH, 0.01)\n+\t\tvar r: PackedFloat32Array = o[2]\n+\t\tp.rad_new = Vector4(r[0], r[1], r[2], r[3])\n+\t\t_scatter(p, n, u, v, a0, b0, span, centre)\n+\t\tvar made := []\n+\t\tmade.resize(Mesh.ARRAY_MAX)\n+\t\tmade[Mesh.ARRAY_VERTEX] = o[3]\n+\t\tmade[Mesh.ARRAY_NORMAL] = o[4]\n+\t\tmade[Mesh.ARRAY_TEX_UV] = o[5]\n+\t\tmade[Mesh.ARRAY_CUSTOM0] = o[6]\n+\t\tmade[Mesh.ARRAY_CUSTOM1] = o[7]\n+\t\tmade[Mesh.ARRAY_INDEX] = o[8]\n+\t\tp.arrays = made\n+\t\treturn\n \tvar G := PATCH + 3          # samples a side: the patch's vertices and a border (normals)\n \tvar step := span / PATCH\n \tvar pts := PackedVector3Array()",
+      "added": 20,
+      "removed": 0,
+      "title": "func _build",
+      "note": "+20 -0 lines."
+     }
+    ],
+    "added": 20,
+    "removed": 0
+   },
+   {
+    "path": "scripts/world/space/planet_shape.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -9,6 +9,7 @@ ## look \n ## look (the 2D game's: the same colours, water level, ice, lava, clouds).\n ## Thread-safe: the noises are only read (patches are built on workers).\n \n+const NATIVE := preload(\"res://scripts/core/native.gd\")\n const PX_TO_M := 10.0       # the 2D map's units -> metres (orbits, stations)\n const SIZE_TO_R := GasGiants.SIZE_TO_R      # a 2D planet's size (px across) -> its radius (m)\n ",
+      "added": 1,
+      "removed": 0,
+      "title": "## look",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -192,6 +193,8 @@ func set_flats\n \t_fdug = fdug\n \t_fround = fround\n \t_fgrid = grid\n+\tif _nat != null:\n+\t\t_native_flats()\n \tcrags_clear()\n \n ",
+      "added": 2,
+      "removed": 0,
+      "title": "func set_flats",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -326,8 +329,10 @@ func setup\n \t_canyon.domain_warp_fractal_octaves = 1\n \t_crumble.frequency = 0.55\n \t_crumble.fractal_octaves = 2\n+\t_native_up()\n \tif kind == \"rocky\":\n \t\t_make_abysses(int(rec.get(\"seed\", 1)) * 13 + 5)\n+\t\t_native_up()   # (with its abysses)\n \t\tcave_seed = int(rec.get(\"seed\", 1)) * 29 + 11\n \t\tdungeon_seed = int(rec.get(\"seed\", 1)) * 17 + 3   # (the old sites' seed: Cosmos.dungeons_of's)\n \t\tlabyrinth_here = bool(rec.get(\"labyrinth\", false))",
+      "added": 2,
+      "removed": 0,
+      "title": "func setup",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -342,6 +347,7 @@ ## its own) after setup\n ## its own) after setup(rec, false): the noises and the relief's numbers, its sea, its abysses made again on that\n ## ground. All at their defaults: the very ground setup made.\n func shaped(rec: Dictionary, P: Dictionary) -> void:\n+\t_nat = null   # (its numbers change: the scripts' till they're set)\n \tvar ws := float(P.get(\"world_size\", 1.0))\n \tradius *= ws\n \tamp *= ws * float(P.get(\"relief\", 1.0))",
+      "added": 1,
+      "removed": 0,
+      "title": "## its own) after setup",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -397,6 +403,7 @@ func shaped\n \t\t\t_ab_r[i] *= ak\n \t\t\t_ab_cos[i] = cos(_ab_r[i] * 1.3 / radius)\n \t\t_ab_floor[i] *= dk\n+\t_native_up()\n \n \n ## (Morpheas) Look `L` with the sea's colour properties `P` done (a copy; `L` itself at their defaults).",
+      "added": 1,
+      "removed": 0,
+      "title": "func shaped",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -637,7 +644,12 @@ static func lab_clip\n const LAB_LOW := 0.7          # its dome's height, of what the mountain would hold\n const LAB_GEN := 4            # the Labyrinth's making: a world made by an older one grows it again, live (LabyrinthRegrow)\n const LABYRINTH_MOUTH := 9.0  # m: (the old site's - _sink's maze way: a cave mouth's radius)\n-var bluff := PackedFloat64Array()       # [foot dir (3), way (3), side (3), foot's height, top, cos reach, phase] - or empty\n+## [foot dir (3), way (3), side (3), foot's height, top, cos reach, phase] - or empty.\n+var bluff := PackedFloat64Array():\n+\tset(v):\n+\t\tbluff = v\n+\t\tif _nat != null:\n+\t\t\t_nat.set_bluff(v)\n var _bluff_new := PackedFloat64Array()  # (made on the caves' worker; in with merge_caves)\n var lab_cave := {}                      # its cavern: {c (its middle), up, rh, rv, floor (m over its middle), way (in)} - CosmosPlanet's portal\n var _lab_cave_new := {}",
+      "added": 6,
+      "removed": 1,
+      "title": "static func lab_clip",
+      "note": "+6 -1 lines."
+     },
+     {
+      "diff": "@@ -916,18 +928,27 @@ ## the ground as it was made \n ## the ground as it was made (what's dug out of it: the carves, `density`). `cliff` false: without the Labyrinth's\n ## mountain (its site looked for - the same whether it's made yet or not).\n func height(d: Vector3, cliff := true) -> float:\n+\tvar n := _nat\n+\tif n != null:\n+\t\treturn n.height(d, 7 if cliff else 6)\n \treturn _ground(d, cliff, water, true)\n \n \n ## The ground without its crags: what its caves', dungeons' and the Labyrinth's sites are chosen by (as raw_height is the\n ## towns', the harbours' and the sea lanes') - so they're where every save knows them, whatever the crags are made like.\n func _plain(d: Vector3, cliff := true) -> float:\n+\tvar n := _nat\n+\tif n != null:\n+\t\treturn n.height(d, 3 if cliff else 2)\n \treturn _ground(d, cliff, water)\n \n \n ## The ground at `d` without its lakes' bowls and its rivers' beds (PlanetWater's own look at the land - its\n ## water made again live: river_traffic.gd).\n func height_dry(d: Vector3) -> float:\n+\tvar n := _nat\n+\tif n != null:\n+\t\treturn n.height(d, 1)\n \treturn _ground(d, true, null)\n \n ",
+      "added": 9,
+      "removed": 0,
+      "title": "## the ground as it was made",
+      "note": "+9 -0 lines."
+     },
+     {
+      "diff": "@@ -1270,7 +1291,13 @@ func cleared\n \n ## Its lakes and rivers (sea worlds: PlanetWater.make - a worker's, at the planet's\n ## setup; null till then, and on the other worlds). Set once, whole: then only read.\n-var water: PlanetWater = null\n+var water: PlanetWater = null:\n+\tset(w):\n+\t\tif water != null and w != water:   # (kept: a worker may be reading it)\n+\t\t\tset_meta(\"water_kept\", get_meta(\"water_kept\", []) + [water])\n+\t\twater = w\n+\t\tif _nat != null:\n+\t\t\t_native_water()\n \n \n ## The water's surface at `d` (m above the radius): the sea's (0), a lake's or a",
+      "added": 7,
+      "removed": 1,
+      "title": "func cleared",
+      "note": "+7 -1 lines."
+     },
+     {
+      "diff": "@@ -1292,6 +1319,9 @@ func water_flow\n \n ## The land as the noises make it (before the towns' levelling).\n func raw_height(d: Vector3) -> float:\n+\tvar nat := _nat\n+\tif nat != null:\n+\t\treturn nat.raw(d)\n \tif kind == \"gas\":\n \t\treturn 0.0\n \tvar e := _cont.get_noise_3dv(d) - shift",
+      "added": 3,
+      "removed": 0,
+      "title": "func water_flow",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -1364,6 +1394,9 @@ ## shores as they were), none over a cave, a dungeon or the \n ## shores as they were), none over a cave, a dungeon or the Labyrinth (crags_clear) - and on a world with a sea it's\n ## only ever rock added: nothing standing or flowing there is left in the air.\n func crag(d: Vector3, h: float) -> float:\n+\tvar nat := _nat\n+\tif nat != null:\n+\t\treturn nat.crag(d, h)\n \tif kind == \"gas\":\n \t\treturn 0.0\n \tvar wild := sea == 0 or sea == 3     # (nobody's towns: rugged lower down)",
+      "added": 3,
+      "removed": 0,
+      "title": "## shores as they were), none over a cave, a dungeon or the",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -1422,6 +1455,8 @@ func crags_clear\n \t\ta.append(Vector4(d.x, d.y, d.z, cos(float(c[1]) / radius)))\n \t# (kept by each world itself, in slots taken in turn - [which one now, slot...]: the workers may be reading the last one\n \t# meanwhile, so it's never written over. One table for every world, swapped under them, crashed)\n+\tif _nat != null:\n+\t\t_nat.set_crags_off(a)\n \tif not has_meta(&\"crag_off\"):\n \t\tvar made := []\n \t\tmade.resize(9)",
+      "added": 2,
+      "removed": 0,
+      "title": "func crags_clear",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -1451,6 +1486,70 @@ func crag_sites\n \treturn out\n \n \n+# --- The same, native ----------------------------------------------------------------------\n+\n+## The ground worked out in C++ (native/src/ground.cpp: raw_height, crag, _ground - the functions above, step by step), or\n+## null: the library's not there, a gas giant, a shape of its own (Morpheas's stand-ins). What it reads is given to it\n+## whole whenever it changes: _native_up (the numbers), set_flats, crags_clear, the setters of `water` and `bluff`.\n+## A formula changed here is changed there too (tests/test_native_ground.gd).\n+var _nat: RefCounted = null\n+\n+\n+func _native_up() -> void:\n+\tif kind == \"gas\" or (get_script() as Script).resource_path != \"res://scripts/world/space/planet_shape.gd\":\n+\t\treturn\n+\tvar n := NATIVE.make(&\"AtrGround\")\n+\tif n == null:\n+\t\treturn\n+\tn.setup([PackedFloat64Array([radius, amp, ridges, craters, shift, mountains, valleys, canyons, float(sea)]),\n+\t\t[_cont, _ridge, _mid, _fine, _crater, _belt, _valley, _canyon], _ab_dir, _ab_cos, _ab_r, _ab_floor])\n+\t_nat = n\n+\tn.set_bluff(bluff)\n+\tif water != null:\n+\t\t_native_water()\n+\tif not _fgrid.is_empty():\n+\t\t_native_flats()\n+\tif has_meta(&\"crag_off\"):\n+\t\tvar slots: Array = get_meta(&\"crag_off\")\n+\t\tn.set_crags_off(slots[int(slots[0])])\n+\n+\n+func _native_water() -> void:\n+\tvar w: RefCounted = water.native() if water != null else null\n+\tif water != null and w == null:\n+\t\t_nat = null   # (a water it can't be given: the scripts' ground)\n+\t\treturn\n+\t_nat.set_water(w.handle() if w != null else 0)\n+\n+\n+func _native_flats() -> void:\n+\tvar from := PackedInt32Array()   # (per cell where its flats begin in the list; one more: its end)\n+\tvar list := PackedInt32Array()\n+\tfrom.resize(_fgrid.size() + 1 if not _fgrid.is_empty() else 0)\n+\tfor k in _fgrid.size():\n+\t\tfrom[k] = list.size()\n+\t\tif _fgrid[k] != null:\n+\t\t\tlist.append_array(_fgrid[k])\n+\tif not _fgrid.is_empty():\n+\t\tfrom[_fgrid.size()] = list.size()\n+\tvar dug := PackedFloat64Array()\n+\tvar part := PackedInt32Array()\n+\tvar rects := PackedFloat32Array()\n+\tfor g in _fdug:\n+\t\tif g == null:\n+\t\t\tdug.append_array([0, 0, 0, 0, 0, 0, 0, 0])\n+\t\t\tpart.append_array([0, 0, 0, 0, 0, 0])\n+\t\t\tcontinue\n+\t\tvar x: Vector3 = g[0]\n+\t\tvar z: Vector3 = g[1]\n+\t\tdug.append_array([1.0, x.x, x.y, x.z, z.x, z.y, z.z, float(g[3])])\n+\t\tfor q: int in [2, 4, 5]:\n+\t\t\tpart.append(rects.size())\n+\t\t\tpart.append((g[q] as PackedFloat32Array).size())\n+\t\t\trects.append_array(g[q])\n+\t_nat.set_flats([_fdir, _fin, _fout, _fh, _fround, from, list, dug, part, rects])\n+\n+\n ## The ground's height at `d`, or the sea's (0) if that's above it.\n func surface(d: Vector3) -> float:\n \tvar h := height(d)",
+      "added": 64,
+      "removed": 0,
+      "title": "func crag_sites",
+      "note": "+64 -0 lines."
+     }
+    ],
+    "added": 101,
+    "removed": 2
+   },
+   {
+    "path": "scripts/world/space/planet_water.gd",
+    "kind": "modified",
+    "explanation": "Changed: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -435,6 +435,7 @@ static func make\n \t\tw.stats[\"rapids_m\"] += float(r[\"rapids\"])\n \tfor s in w.spd:\n \t\tw.stats[\"fastest\"] = maxf(w.stats[\"fastest\"], s)\n+\tw.native()   # (here, on its worker)\n \treturn w\n \n ",
+      "added": 1,
+      "removed": 0,
+      "title": "static func make",
+      "note": "+1 -0 lines."
+     },
+     {
+      "diff": "@@ -1194,6 +1195,9 @@ ## The ground's height at `d` \n ## The ground's height at `d` (m above the radius; `h` as it was) with the lakes' bowls\n ## and the rivers' beds cut into it.\n func carve(d: Vector3, h: float) -> float:\n+\tvar nat := _nat\n+\tif nat != null:\n+\t\treturn nat.carve(d, h)\n \tif pts.is_empty() and _lc_hash.is_empty():\n \t\treturn h\n \tvar key := _qkey(d, _hm)   # (both hashes: the same cells)",
+      "added": 3,
+      "removed": 0,
+      "title": "## The ground's height at `d`",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -1239,6 +1243,37 @@ func carve\n \t\t\tv = tb if h > tb else lerpf(tb, h, smoothstep(s - 0.2, s - 1.5, h))\n \t\tout = minf(out, v)\n \treturn lerpf(out, h, inside) if touched else h\n+\n+\n+## The same, native (native/src/ground.cpp: carve, wet - these functions, step by step): made once its lakes and rivers\n+## are (PlanetShape gives it to its ground), null without the library.\n+var _nat: RefCounted = null\n+\n+\n+func native() -> RefCounted:\n+\tif _nat != null:\n+\t\treturn _nat\n+\tvar n := PlanetShape.NATIVE.make(&\"AtrWater\")\n+\tif n == null:\n+\t\treturn null\n+\tn.setup([radius, _hm, _lhm, _lc_size, _shore_n, pts, rid, hw, lvl, _reach, _lc_p, _lc_l, _lc_b, _lk_level, _lk_depth, _lk_bmax]\n+\t\t+ _listed(_hash) + _listed(_lc_hash))\n+\tn.set_dep(dep)\n+\t_nat = n\n+\treturn n\n+\n+\n+## A hash as three lists: its keys, how many each has, all of theirs one after another.\n+static func _listed(h: Dictionary) -> Array:\n+\tvar k := PackedInt32Array()\n+\tvar c := PackedInt32Array()\n+\tvar all := PackedInt32Array()\n+\tfor key: int in h:\n+\t\tvar l: PackedInt32Array = h[key]\n+\t\tk.append(key)\n+\t\tc.append(l.size())\n+\t\tall.append_array(l)\n+\treturn [k, c, all]\n \n \n ## The water's surface at `d` (m above the radius) where a lake or a river is",
+      "added": 31,
+      "removed": 0,
+      "title": "func carve",
+      "note": "+31 -0 lines."
+     },
+     {
+      "diff": "@@ -1321,6 +1356,9 @@ func river_at\n \n ## How wet the ground at `d` is (1 under the water and at its edge, fading up the banks over ~4 m).\n func wet(d: Vector3) -> float:\n+\tvar nat := _nat\n+\tif nat != null:\n+\t\treturn nat.wet(d)\n \tvar best := 0.0\n \tvar lf := _lake_field(d)\n \tif lf.z >= 0.0:",
+      "added": 3,
+      "removed": 0,
+      "title": "func river_at",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -1404,6 +1442,8 @@ func ford\n \t\t\t\tnd[q] = minf(nd[q], lerpf(nd[q], FORD - 0.35, k))\n \t\t\t\tns[q] = minf(ns[q], lerpf(ns[q], RAPID_SPEED * 0.8, k))\n \tdep = nd\n+\tif _nat != null:\n+\t\t_nat.set_dep(nd)\n \tspd = ns\n \tfords = out\n \treturn out",
+      "added": 2,
+      "removed": 0,
+      "title": "func ford",
+      "note": "+2 -0 lines."
+     }
+    ],
+    "added": 40,
+    "removed": 0
+   },
+   {
+    "path": "shaders/title_backdrop.gdshader",
+    "kind": "modified",
+    "explanation": "Changed: The title screen flies: a real 3D land, and ATRAPOS in solid turning letters (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -6,6 +6,8 @@ \n \n uniform float aspect = 1.7778;\n uniform float px = 0.00093;      // (a pixel, in the screen's heights)\n+uniform float flight = 0.0;      // (1: the land, its mountains and cities are real ones - title_flight.gd; only the sky drawn here)\n+uniform float pan = 0.0;         // (the sky's shift as the flight turns, in heights)\n \n const float HZ = 0.66;\n const vec3 PINK = vec3(1.0, 0.2, 0.7);",
+      "added": 2,
+      "removed": 0,
+      "title": "Lines 6,8",
+      "note": "+2 -0 lines."
+     },
+     {
+      "diff": "@@ -209,12 +211,12 @@ \n }\n \n void fragment() {\n-\tvec2 p = vec2((UV.x - 0.5) * aspect, UV.y);\n+\tvec2 p = vec2((UV.x - 0.5) * aspect - pan, UV.y);\n \tfloat t = TIME;\n \tfloat breathe = 0.93 + 0.07 * sin(t * 0.7);\n \tvec3 c;\n \tfloat ds = length(p - SUN);\n-\tif (p.y < HZ) {\n+\tif (p.y < HZ || flight > 0.5) {\n \t\tc = sky(p, t);\n \t\t// the sun's light through the air\n \t\tc += vec3(1.0, 0.3, 0.55) * 0.42 * breathe * exp(-max(ds - SUN_R, 0.0) / 0.075);",
+      "added": 2,
+      "removed": 2,
+      "title": "Lines 211,12",
+      "note": "+2 -2 lines."
+     },
+     {
+      "diff": "@@ -234,11 +236,13 @@ \n \t\tc += mix(CYAN, vec3(1.0), 0.6) * (smoothstep(0.0055, 0.0055 - px * 1.5, dw) + 0.35 * exp(-dw / 0.009));\n \t\tvec4 s = sun(p, t, 0.0);\n \t\tc = mix(c, s.rgb, s.a);\n-\t\tvec4 m = mountains(p);\n-\t\tc = mix(c, m.rgb, m.a);\n-\t\tvec4 b = city(p);\n-\t\tc = mix(c, b.rgb, b.a);\n-\t\tc += mix(PINK, AMBER, 0.25) * 0.36 * exp(-(HZ - p.y) / 0.022);         // (mist along the horizon)\n+\t\tif (flight < 0.5) {\n+\t\t\tvec4 m = mountains(p);\n+\t\t\tc = mix(c, m.rgb, m.a);\n+\t\t\tvec4 b = city(p);\n+\t\t\tc = mix(c, b.rgb, b.a);\n+\t\t}\n+\t\tc += mix(PINK, AMBER, 0.25) * 0.36 * exp(-abs(HZ - p.y) / 0.022);         // (mist along the horizon)\n \t} else {\n \t\t// The ground: black glass under a grid of light.\n \t\tfloat dy = p.y - HZ;",
+      "added": 7,
+      "removed": 5,
+      "title": "Lines 236,13",
+      "note": "+7 -5 lines."
+     }
+    ],
+    "added": 11,
+    "removed": 7
+   },
+   {
+    "path": "shaders/title_city.gdshader",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,65 @@ \n+// The title's cities (title_flight.gd): dark walls with lit windows, their edges drawn in light. UV: the place on a face in\n+// metres; UV2: the face's size (0: none of its edges drawn that way); COLOR: r a number of its own, g how much window, b glow.\n+shader_type spatial;\n+render_mode unshaded, cull_back, fog_disabled;\n+\n+uniform float bend = 0.00012;\n+uniform float sun_x = 0.0;\n+\n+const vec3 PINK = vec3(1.0, 0.2, 0.7);\n+const vec3 CYAN = vec3(0.3, 0.9, 1.0);\n+const vec3 AMBER = vec3(1.0, 0.62, 0.22);\n+\n+varying vec3 wpos;\n+\n+float h2(vec2 p) {\n+\tp = fract(p * vec2(0.1031, 0.1130));\n+\tp += dot(p, p.yx + 33.33);\n+\treturn fract((p.x + p.y) * p.x);\n+}\n+\n+void vertex() {\n+\twpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n+\tvec2 d = wpos.xz - CAMERA_POSITION_WORLD.xz;\n+\twpos.y -= dot(d, d) * bend;\n+\tVERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz;\n+}\n+\n+float line(float d, float fw, float w) {\n+\tfloat hw = max(w, fw * 0.6);\n+\treturn smoothstep(hw + fw * 0.7, hw - fw * 0.7, d) * min(w / hw * 1.7, 1.0);\n+}\n+\n+void fragment() {\n+\tvec3 n = normalize(cross(dFdy(wpos), dFdx(wpos)) + vec3(0.0, 1e-9, 0.0));   // (a face seen edge on: no direction of its own - never 0 / 0)\n+\tfloat dist = length(wpos - CAMERA_POSITION_WORLD);\n+\tvec3 v = normalize(wpos - CAMERA_POSITION_WORLD);\n+\tn *= -sign(dot(n, v));\n+\tvec2 fw = fwidth(UV) + 0.0001;\n+\tvec3 tint = mix(PINK, mix(vec3(0.55, 0.35, 1.0), CYAN, step(0.72, COLOR.r)), step(0.45, COLOR.r));\n+\tvec3 c = mix(vec3(0.022, 0.008, 0.055), vec3(0.075, 0.018, 0.115), COLOR.r);\n+\tc += vec3(0.42, 0.07, 0.30) * clamp(dot(n, normalize(vec3(sun_x, 0.15, -1.0))), 0.0, 1.0) * 0.6;\n+\tc += vec3(0.10, 0.03, 0.17) * clamp(n.y, 0.0, 1.0);\n+\t// windows: tall ones in rows, some lit, a few of them cyan\n+\tvec2 pane = UV2.x > 0.0 ? UV2 / max(round(UV2 / vec2(2.6, 3.6)), vec2(1.0)) : vec2(2.6, 3.6);   // (whole ones across a wall)\n+\tvec2 w = UV / pane;\n+\tvec2 wf = fract(w);\n+\tvec2 wfw = fw / pane;\n+\tfloat far = smoothstep(0.25, 0.7, max(wfw.x, wfw.y));\n+\tvec2 id = floor(w) + round(COLOR.r * 255.0);\n+\tfloat pick = h2(id + 11.0);\n+\tvec2 in_w = smoothstep(vec2(0.28, 0.24) - wfw, vec2(0.28, 0.24) + wfw, wf) * smoothstep(vec2(0.72, 0.78) + wfw, vec2(0.72, 0.78) - wfw, wf);\n+\tfloat lit = step(0.52, pick) * in_w.x * in_w.y * (0.55 + 0.45 * h2(id + 3.0));\n+\tlit = mix(lit, 0.10, far) * COLOR.g * step(abs(n.y), 0.5);\n+\tc += mix(AMBER, CYAN, step(0.92, h2(id + 5.0))) * lit * 1.25;\n+\t// its edges\n+\tif (UV2.x > 0.0) {\n+\t\tvec2 e = min(UV, UV2 - UV);\n+\t\tc += tint * max(line(e.x, fw.x, 0.10), line(e.y, fw.y, 0.10)) * 0.95;\n+\t\tc += tint * (exp(-e.x / 0.5) + exp(-e.y / 0.5)) * 0.10 * exp(-dist / 200.0);\n+\t}\n+\tc += tint * COLOR.b * 1.1;\n+\tfloat air = 1.0 - exp(-pow(dist / 760.0, 2.0));\n+\tvec3 haze = mix(vec3(0.30, 0.05, 0.32), vec3(0.95, 0.25, 0.55), exp(-abs(v.x / max(-v.z, 0.05) - sun_x) * 2.2) * 0.55);\n+\tALBEDO = pow(clamp(mix(c, haze, air * 0.72), vec3(0.0), vec3(1.6)), vec3(2.2));   // (the colours as they are on the screen)\n+}",
+      "added": 65,
+      "removed": 0,
+      "title": "Lines 1,65",
+      "note": "+65 -0 lines."
+     }
+    ],
+    "added": 65,
+    "removed": 0
+   },
+   {
+    "path": "shaders/title_land.gdshader",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,105 @@ \n+// The title's land (title_flight.gd): a flat grid of cells raised here into a winding valley between ridges of sharp\n+// mountains, a wireframe of light on dark glass. The camera stands still; `run` is how far it has flown: the grid slides a\n+// cell and starts over, the heights read from the cells' own numbers - so new land comes for ever. It bends down with\n+// the distance (`bend`): what's new rises over the horizon.\n+shader_type spatial;\n+render_mode unshaded, cull_disabled, fog_disabled;\n+\n+uniform float run_cells = 0.0;   // (whole cells flown, 0 .. PERIOD)\n+uniform float run_part = 0.0;    // (m into the next one)\n+uniform float side_cells = 0.0;  // (the camera's cell across)\n+uniform float bend = 0.00012;\n+uniform float sun_x = 0.0;       // (where the sun stands across the view, in view slopes)\n+\n+const float CELL = 14.0;\n+const float PERIOD = 4096.0;\n+const vec3 PINK = vec3(1.0, 0.2, 0.7);\n+const vec3 CYAN = vec3(0.3, 0.9, 1.0);\n+\n+varying vec2 cell;\n+varying float high;\n+varying vec3 wpos;\n+\n+float h2(vec2 p) {\n+\tp = fract(p * vec2(0.1031, 0.1130));\n+\tp += dot(p, p.yx + 33.33);\n+\treturn fract((p.x + p.y) * p.x);\n+}\n+\n+float vn(vec2 p, float per) {   // (wraps with the run)\n+\tvec2 i = floor(p);\n+\tvec2 f = p - i;\n+\tf = f * f * (3.0 - 2.0 * f);\n+\tvec2 a = vec2(i.x + 700.0, mod(i.y, per));\n+\tvec2 b = vec2(i.x + 700.0, mod(i.y + 1.0, per));\n+\treturn mix(mix(h2(a), h2(a + vec2(1, 0)), f.x), mix(h2(b), h2(b + vec2(1, 0)), f.x), f.y);\n+}\n+\n+// The valley's middle at cell row `r` (m) - the same as title_flight.gd's way().\n+float way(float r) {\n+\tfloat a = r / PERIOD * TAU;\n+\treturn 60.0 * sin(a * 32.0) + 34.0 * sin(a * 75.0 + 1.0);\n+}\n+\n+float height(vec2 c) {\n+\tfloat s = abs(c.x * CELL - way(c.y));\n+\tfloat up = smoothstep(120.0, 430.0, s);\n+\tfloat a = 1.0 - abs(vn(c / 16.0, PERIOD / 16.0) * 2.0 - 1.0);\n+\tfloat b = 1.0 - abs(vn(c / 8.0 + vec2(9.0, 0.0), PERIOD / 8.0) * 2.0 - 1.0);\n+\tfloat j = h2(vec2(c.x + 900.0, mod(c.y, PERIOD)));\n+\treturn up * (12.0 + a * a * 95.0 + b * 42.0 + (j - 0.5) * 30.0) + smoothstep(100.0, 160.0, s) * j * 7.0;\n+}\n+\n+void vertex() {\n+\tcell = vec2(round(VERTEX.x / CELL) + side_cells, round(-VERTEX.z / CELL) + run_cells);\n+\tVERTEX.x = cell.x * CELL;\n+\tVERTEX.z += run_part;\n+\thigh = height(cell);\n+\tVERTEX.y = high;\n+\twpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n+\tvec2 d = wpos.xz - CAMERA_POSITION_WORLD.xz;\n+\twpos.y -= dot(d, d) * bend;\n+\tVERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz;\n+}\n+\n+float line(float d, float fw, float w) {   // (thinner than a pixel: dimmer, never broken)\n+\tfloat hw = max(w, fw * 0.6);\n+\treturn smoothstep(hw + fw * 0.7, hw - fw * 0.7, d) * min(w / hw * 1.7, 1.0);\n+}\n+\n+void fragment() {\n+\tvec2 f = fract(cell);\n+\tvec2 fw = fwidth(cell);\n+\tvec2 e = min(f, 1.0 - f);\n+\tfloat dist = length(wpos - CAMERA_POSITION_WORLD);\n+\tvec3 n = normalize(cross(dFdy(wpos), dFdx(wpos)) + vec3(0.0, 1e-9, 0.0));   // (a face seen edge on: no direction of its own - never 0 / 0)\n+\tn *= sign(n.y + 0.0001);\n+\tfloat up = clamp(high / 110.0, 0.0, 1.0);\n+\tfloat hill = smoothstep(1.0, 8.0, high);\n+\t// the faces: black glass, warm where they look to the sun low ahead\n+\tfloat lit = clamp(dot(n, normalize(vec3(sun_x, 0.25, -1.0))), 0.0, 1.0);\n+\tvec3 face = mix(vec3(0.010, 0.004, 0.030), vec3(0.030, 0.008, 0.075), hill);\n+\tface += vec3(0.34, 0.05, 0.28) * lit * hill * 0.55;\n+\t// the floor's mirror: the sun long and rippling on it\n+\tvec3 v = normalize(wpos - CAMERA_POSITION_WORLD);\n+\tfloat rip = (vn(vec2(cell.x * 3.0, cell.y * 5.0), PERIOD * 5.0) - 0.5) * 0.08;\n+\tfloat col = abs(v.x / max(-v.z, 0.05) - sun_x + rip);\n+\tfloat low = 1.0 - hill;\n+\tface += mix(vec3(1.0, 0.18, 0.5), vec3(1.0, 0.55, 0.25), exp(-dist / 160.0)) * smoothstep(0.26, 0.05, col) * 0.30 * low * (0.35 + 0.65 * exp(-pow(dist / 190.0, 2.0)));\n+\t// the lines: the grid's, and on the slopes the faces' diagonals\n+\tfloat g = max(line(e.x, fw.x, 0.014), line(e.y, fw.y, 0.014));\n+\tfloat dg = abs(f.x + f.y - 1.0);\n+\tfloat diag = line(dg * 0.7, (fw.x + fw.y) * 0.7, 0.008) * hill;\n+\tfloat halo = exp(-e.x / (0.035 + fw.x)) + exp(-e.y / (0.035 + fw.y));\n+\tvec3 tint = mix(PINK, mix(vec3(0.5, 0.32, 1.0), CYAN, smoothstep(0.35, 0.95, up)), smoothstep(0.05, 0.5, up));\n+\tvec3 c = face + tint * (g * mix(1.15, 0.95, hill) + diag * 0.45 + halo * 0.055 * exp(-dist / 260.0));\n+\t// sparks of light running down some of the floor's lines, towards you\n+\tfloat li = floor(cell.x + 0.5);\n+\tfloat r = h2(vec2(li + 300.0, 7.0));\n+\tfloat run = fract(cell.y / 24.0 + TIME * (0.10 + 0.10 * r) + r * 9.0);\n+\tc += CYAN * step(0.6, r) * smoothstep(0.88, 1.0, run) * line(e.x, fw.x, 0.022) * low * 1.6;\n+\t// the air: magenta over the distance, brighter towards the sun\n+\tfloat air = 1.0 - exp(-pow(dist / 760.0, 2.0));\n+\tvec3 haze = mix(vec3(0.30, 0.05, 0.32), vec3(0.95, 0.25, 0.55), exp(-abs(v.x / max(-v.z, 0.05) - sun_x) * 2.2) * 0.55);\n+\tALBEDO = pow(clamp(mix(c, haze, air * 0.72), vec3(0.0), vec3(1.6)), vec3(2.2));   // (the colours as they are on the screen)\n+}",
+      "added": 105,
+      "removed": 0,
+      "title": "Lines 1,105",
+      "note": "+105 -0 lines."
+     }
+    ],
+    "added": 105,
+    "removed": 0
+   },
+   {
+    "path": "shaders/title_letters.gdshader",
+    "kind": "new",
+    "explanation": "A new file.",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,40 @@ \n+// The title's solid letters (title_flight.gd): polished metal - blue over a white horizon over pink to red, as the word has\n+// always been - with bevels that catch the light as they turn. COLOR.r: 1 a face, 0.5 a bevel, 0 a side; UV.y 0 its foot .. 1 its head.\n+shader_type spatial;\n+render_mode unshaded, cull_back, fog_disabled;\n+\n+varying vec3 vn_;\n+varying vec3 vp;\n+\n+vec3 chrome(float y) {\n+\tvec3 c = mix(vec3(0.85, 0.04, 0.10), vec3(1.0, 0.22, 0.52), smoothstep(0.0, 0.34, y));\n+\tc = mix(c, vec3(1.0, 0.72, 0.92), smoothstep(0.34, 0.56, y));\n+\tc = mix(c, vec3(0.05, 0.13, 0.58), smoothstep(0.575, 0.60, y));\n+\treturn mix(c, vec3(0.27, 0.62, 1.0), smoothstep(0.62, 1.0, y));\n+}\n+\n+void vertex() {\n+\tvn_ = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;\n+\tvp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;\n+}\n+\n+void fragment() {\n+\tvec3 n = normalize(vn_);\n+\tvec3 r = reflect(normalize(vp), n);\n+\tfloat y = UV.y;\n+\tvec3 c = chrome(y);\n+\tfloat side = 1.0 - smoothstep(0.0, 0.4, COLOR.r);\n+\tfloat bevel = 1.0 - abs(COLOR.r - 0.5) * 2.0;\n+\t// what it mirrors: the violet sky, a bright horizon, the pink ground\n+\tvec3 env = mix(vec3(0.55, 0.06, 0.36), vec3(0.10, 0.10, 0.42), smoothstep(-0.25, 0.35, r.y));\n+\tenv += vec3(1.0, 0.75, 0.95) * exp(-pow((r.y - 0.05) / 0.10, 2.0)) * 0.8;\n+\tfloat lamp = pow(max(dot(r, normalize(vec3(0.35, 0.45, 0.82))), 0.0), 26.0) + 0.6 * pow(max(dot(r, normalize(vec3(-0.75, 0.2, 0.6))), 0.0), 18.0);\n+\tc = mix(c * (0.72 + 0.28 * abs(n.z)), c * 0.30 + env * 0.55, side);\n+\tc = mix(c, c * 0.45 + env * 0.75 + vec3(0.22, 0.24, 0.32), bevel);\n+\t// a band of light crossing the faces as they turn\n+\tfloat sweep = r.x * 1.1 + r.y * 0.5 + vp.x * 0.05;\n+\tc += vec3(1.0) * exp(-pow((sweep - 0.42) / 0.10, 2.0)) * 0.30 * (1.0 - side);\n+\tc += vec3(1.0, 0.95, 1.0) * lamp * 0.9;\n+\tc += vec3(0.9, 0.25, 0.8) * pow(1.0 - abs(n.z), 3.0) * 0.16;\n+\tALBEDO = pow(max(c, vec3(0.0)), vec3(2.2));   // (the colours as they are on the screen)\n+}",
+      "added": 40,
+      "removed": 0,
+      "title": "Lines 1,40",
+      "note": "+40 -0 lines."
+     }
+    ],
+    "added": 40,
+    "removed": 0
+   },
+   {
+    "path": "shaders/world/atmosphere.gdshader",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -15,6 +15,18 @@ \n uniform float strength = 0.6;\n uniform float r_planet = 3000.0;\n uniform float r_atmo = 3300.0;\n+\n+// The air's colour along a ray, the sun `warm` low (0 high, 1 set): the sky's own blue, dimmer and deeper as it falls;\n+// overhead the blue deepens; low round the sky a band - orange, gold towards the sun, rose opposite it; the sun's glow.\n+// (by day: deep blue overhead, milky low down where you look through the most air)\n+vec3 air_col(vec3 blue, float warm, float hz, float mu, float mie) {\n+\tvec3 sunc = mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.36, 0.08), warm);\n+\tsunc = mix(sunc, vec3(0.8, 0.18, 0.14), smoothstep(0.75, 1.0, warm));\n+\tvec3 col = mix(blue, vec3(0.14, 0.2, 0.5), warm * 0.85) * mix(1.0, 0.75, warm);\n+\tcol = mix(col, sunc * 0.8, warm * hz * (0.25 + 0.75 * smoothstep(-0.4, 0.9, mu)));   // (low towards the sun: orange, gold)\n+\tcol = mix(col, vec3(0.78, 0.38, 0.5), warm * hz * smoothstep(0.1, -0.8, mu) * 0.55);  // (low opposite: rose)\n+\treturn col + sunc * mie * mix(0.3, 0.45, warm);\n+}\n \n void fragment() {\n \tvec3 ro = CAMERA_POSITION_WORLD;",
+      "added": 12,
+      "removed": 0,
+      "title": "Lines 15,18",
+      "note": "+12 -0 lines."
+     },
+     {
+      "diff": "@@ -63,35 +75,40 @@ \n \tfloat hz = mix(1.0, 1.0 - smoothstep(-0.05, 0.55, dot(rd, normalize(oc))), inside);   // (1 low round the sky, 0 overhead)\n \t// (forward scattering: a glow round the sun - Henyey-Greenstein, g 0.72)\n \tfloat mie = 0.0218 / pow(1.5184 - 1.44 * mu, 1.5) * mix(1.0, 1.5, inside);\n-\tfor (int i = 0; i < 6; i++) {   // (closer together near you, where the air's thickest)\n-\t\tfloat k0 = float(i) / 6.0;\n-\t\tfloat k1 = float(i + 1) / 6.0;\n-\t\tk0 = mix(k0, k0 * k0, inside);\n-\t\tk1 = mix(k1, k1 * k1, inside);\n-\t\tfloat seg = span * (k1 - k0);\n-\t\tvec3 p = oc + rd * (t0 + span * (k0 + k1) * 0.5);\n-\t\tfloat r = length(p);\n-\t\tfloat alt = clamp((r - r_planet) / H, 0.0, 1.0);\n-\t\tfloat d = exp(-alt * 3.4) * seg / H;\n-\t\tfloat sd = dot(p / r, sun_dir);\n-\t\tfloat lit = smoothstep(-0.18, 0.25, sd);\n-\t\t// The light where it lands: the lower the sun, the more air it came through -\n-\t\t// white at noon, golden, orange, the last of it deep red.\n-\t\tfloat warm = mix(1.0 - smoothstep(-0.02, 0.4, sd), warm_eye, inside);\n-\t\tvec3 sunc = mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.36, 0.08), warm);\n-\t\tsunc = mix(sunc, vec3(0.8, 0.18, 0.14), smoothstep(0.75, 1.0, warm));\n-\t\t// The sky's own blue, dimmer and deeper as it falls; the sun's glow, golden low;\n-\t\t// opposite it at twilight, a rosy band.\n-\t\t// Overhead the blue deepens; low round the sky a band - orange, gold towards the\n-\t\t// sun, rose opposite it; the sun's glow.\n-\t\t// (by day: deep blue overhead, milky low down where you look through the most air)\n-\t\tvec3 blue = mix(tint.rgb * mix(vec3(1.0), vec3(0.36, 0.58, 0.98), inside * 0.85), mix(tint.rgb, vec3(0.82, 0.9, 1.0), 0.62), pow(hz, 3.2) * inside * 0.7 + (1.0 - inside) * 0.12);\n-\t\tvec3 col = mix(blue, vec3(0.14, 0.2, 0.5), warm * 0.85) * mix(1.0, 0.75, warm);\n-\t\tcol = mix(col, sunc * 0.8, warm * hz * (0.25 + 0.75 * smoothstep(-0.4, 0.9, mu)));   // (low towards the sun: orange, gold)\n-\t\tcol = mix(col, vec3(0.78, 0.38, 0.5), warm * hz * smoothstep(0.1, -0.8, mu) * 0.55);  // (low opposite: rose)\n-\t\tcol += sunc * mie * mix(0.3, 0.45, warm);\n-\t\tdens += d;\n-\t\tlight += col * lit * d;\n+\t// (standing in it, its colour's the same all along the ray - warm_eye's: worked out once, the samples only its density\n+\t// and light; from space each place its own)\n+\tvec3 blue = mix(tint.rgb * mix(vec3(1.0), vec3(0.36, 0.58, 0.98), inside * 0.85), mix(tint.rgb, vec3(0.82, 0.9, 1.0), 0.62), pow(hz, 3.2) * inside * 0.7 + (1.0 - inside) * 0.12);\n+\tif (inside >= 1.0) {\n+\t\tvec3 col = air_col(blue, warm_eye, hz, mu, mie);\n+\t\tfor (int i = 0; i < 6; i++) {\n+\t\t\tfloat k0 = float(i * i) / 36.0;\n+\t\t\tfloat k1 = float((i + 1) * (i + 1)) / 36.0;\n+\t\t\tvec3 p = oc + rd * (t0 + span * (k0 + k1) * 0.5);\n+\t\t\tfloat r = length(p);\n+\t\t\tfloat d = exp(-clamp((r - r_planet) / H, 0.0, 1.0) * 3.4) * span * (k1 - k0) / H;\n+\t\t\tdens += d;\n+\t\t\tlight += col * (smoothstep(-0.18, 0.25, dot(p / r, sun_dir)) * d);\n+\t\t}\n+\t} else {\n+\t\tfor (int i = 0; i < 6; i++) {   // (closer together near you, where the air's thickest)\n+\t\t\tfloat k0 = float(i) / 6.0;\n+\t\t\tfloat k1 = float(i + 1) / 6.0;\n+\t\t\tk0 = mix(k0, k0 * k0, inside);\n+\t\t\tk1 = mix(k1, k1 * k1, inside);\n+\t\t\tfloat seg = span * (k1 - k0);\n+\t\t\tvec3 p = oc + rd * (t0 + span * (k0 + k1) * 0.5);\n+\t\t\tfloat r = length(p);\n+\t\t\tfloat alt = clamp((r - r_planet) / H, 0.0, 1.0);\n+\t\t\tfloat d = exp(-alt * 3.4) * seg / H;\n+\t\t\tfloat sd = dot(p / r, sun_dir);\n+\t\t\tfloat lit = smoothstep(-0.18, 0.25, sd);\n+\t\t\t// The light where it lands: the lower the sun, the more air it came through -\n+\t\t\t// white at noon, golden, orange, the last of it deep red.\n+\t\t\tfloat warm = mix(1.0 - smoothstep(-0.02, 0.4, sd), warm_eye, inside);\n+\t\t\tvec3 col = air_col(blue, warm, hz, mu, mie);\n+\t\t\tdens += d;\n+\t\t\tlight += col * lit * d;\n+\t\t}\n \t}\n \tfloat ext = 1.0 - exp(-dens * strength * 1.6);\n \tvec3 sc = light * strength * 1.1;",
+      "added": 34,
+      "removed": 29,
+      "title": "Lines 75,40",
+      "note": "+34 -29 lines."
+     }
+    ],
+    "added": 46,
+    "removed": 29
+   },
+   {
+    "path": "shaders/world/clouds_volume.gdshader",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -43,8 +43,13 @@ \n const float EXT = 95.0;             // how fast light dies in it (a unit of the layer's radius)\n \n varying vec3 v_obj;\n+varying flat vec4 v_ck[8];          // (each cell's edges, their cosines - the same all over: worked out here, not at every pixel. 2: no cell)\n \n void vertex() {\n+\tfor (int i = 0; i < 8; i++) {\n+\t\tfloat w = cell_a[i].w;\n+\t\tv_ck[i] = w > 0.0 && cell_b[i].x > 0.0 ? vec4(cos(w * 1.35), cos(w * 0.5), cos(w), cos(w * 0.45)) : vec4(2.0);\n+\t}\n \tVERTEX *= r_hi * 1.004;         // (its facets outside the round slab)\n \tv_obj = VERTEX;\n }",
+      "added": 5,
+      "removed": 0,
+      "title": "Lines 43,13",
+      "note": "+5 -0 lines."
+     },
+     {
+      "diff": "@@ -107,13 +112,28 @@ \n \t\ttb = low.x;                              // (from over or inside: down to its base)\n \t}\n \tbool blocked = gnd.y > 0.0 && gnd.x > 0.0 && gnd.x < ta;\n-\tif (blocked || scene_d <= ta || ta >= 6.0) {   // (the ground, a tree or a hull stands before the slab: only rain or snow could show)\n-\t\tbool falls = false;\n-\t\tfor (int i = 0; i < 8; i++) {\n-\t\t\tfalls = falls || (cell_a[i].w > 0.0 && cell_b[i].x > 0.0 && cell_b[i].y + cell_b[i].z > 0.05);\n+\t// (the rain and snow this ray could meet: each cell's cone against the stretch of it under the clouds - a cell the\n+\t// other side of the world is no more looked at. Exact: along the stretch the way to a cell is most at an end of it,\n+\t// the height least at its nearest)\n+\tint falls = 0;                               // (a bit a cell)\n+\tfloat fr0 = 0.0;\n+\tfloat fr1 = 0.0;\n+\tif (re < r_hi) {\n+\t\tfr0 = re < r_lo ? 0.0 : (low.x > 0.0 ? low.x : 1e6);\n+\t\tfr1 = min(min(scene_d, gnd.y > 0.0 && gnd.x > 0.0 ? gnd.x : low.y), fr0 + 1.4);\n+\t\tif (fr1 > fr0) {\n+\t\t\tvec3 pa = ro + rd * fr0;\n+\t\t\tvec3 pb = ro + rd * fr1;\n+\t\t\tfloat rmin = length(ro + rd * clamp(-dot(ro, rd), fr0, fr1));\n+\t\t\tfor (int i = 0; i < 8; i++) {\n+\t\t\t\tif (cell_b[i].y + cell_b[i].z > 0.0 && cell_b[i].w <= 1.5 && v_ck[i].z < 1.5\n+\t\t\t\t\t\t&& max(dot(pa, cell_a[i].xyz), dot(pb, cell_a[i].xyz)) > min(v_ck[i].z, 0.0) * r_hi * 1.01 + max(v_ck[i].z, 0.0) * rmin * 0.9999 - 1e-5) {\n+\t\t\t\t\tfalls |= 1 << i;\n+\t\t\t\t}\n+\t\t\t}\n \t\t}\n-\t\tif (!falls) discard;\n \t}\n+\tif (falls == 0 && (blocked || scene_d <= ta || ta >= 6.0)) discard;   // (the ground, a tree or a hull stands before the slab: only rain or snow could show)\n \tfloat under = 1.0 - smoothstep(r_lo, r_hi, re);\n \tvec3 eu = ro / re;\n \t// --- the weather where this ray goes through",
+      "added": 20,
+      "removed": 5,
+      "title": "Lines 112,28",
+      "note": "+20 -5 lines."
+     },
+     {
+      "diff": "@@ -125,12 +145,13 @@ \n \tbool wet = false;\n \tfor (int i = 0; i < 8; i++) {\n \t\tvec4 ca = cell_a[i];\n+\t\tif (v_ck[i].x > 1.5) continue;\n \t\tvec4 cb = cell_b[i];\n-\t\tif (ca.w <= 0.0 || cb.x <= 0.0) continue;\n \t\twet = wet || cb.y + cb.z > 0.05;\n \t\tif (cb.w > 1.5) continue;\n \t\tfloat c = dot(up, ca.xyz);\n-\t\tfloat k = smoothstep(cos(ca.w * 1.35), cos(ca.w * 0.5), c);\n+\t\tif (c <= v_ck[i].x) continue;            // (out of its reach)\n+\t\tfloat k = smoothstep(v_ck[i].x, v_ck[i].y, c);\n \t\twcov = max(wcov, k * (0.35 + 0.65 * cb.x));\n \t\twdark = max(wdark, k * cb.x * (0.55 + 0.45 * cb.w));\n \t\tif (cb.w > 0.3 && k > 0.0) {             // (sheet lightning: here and there in it, two quick flickers)",
+      "added": 3,
+      "removed": 2,
+      "title": "Lines 145,13",
+      "note": "+3 -2 lines."
+     },
+     {
+      "diff": "@@ -201,21 +222,19 @@ \n \tfloat rag = 0.2 + 0.6 * fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));   // (each pixel's first step its own: no bands)\n \t// --- its rain and snow under it: curtains hanging from its base\n \tfloat shaft = 0.0;\n-\tif (wet && re < r_hi) {\n-\t\tfloat r0 = re < r_lo ? 0.0 : (low.x > 0.0 ? low.x : 1e6);\n-\t\tfloat r1 = min(scene_d, gnd.y > 0.0 && gnd.x > 0.0 ? gnd.x : low.y);\n-\t\tr1 = min(r1, r0 + 1.4);\n-\t\tif (r1 > r0) {\n+\tif (wet && falls != 0) {\n+\t\tfloat r0 = fr0;\n+\t\tfloat r1 = fr1;\n+\t\t{\n \t\t\tfloat ds = (r1 - r0) / 7.0;\n \t\t\tfor (int i = 0; i < 7; i++) {\n \t\t\t\tvec3 p = ro + rd * (r0 + ds * (float(i) + rag));\n \t\t\t\tvec3 u = normalize(p);\n \t\t\t\tfloat w = 0.0;\n \t\t\t\tfor (int k = 0; k < 8; k++) {\n-\t\t\t\t\tvec4 ca = cell_a[k];\n+\t\t\t\t\tif ((falls & (1 << k)) == 0) continue;\n \t\t\t\t\tvec4 cb = cell_b[k];\n-\t\t\t\t\tif (ca.w <= 0.0 || cb.w > 1.5) continue;\n-\t\t\t\t\tw = max(w, smoothstep(cos(ca.w), cos(ca.w * 0.45), dot(u, ca.xyz)) * cb.x * max(cb.y, cb.z * 0.8));\n+\t\t\t\t\tw = max(w, smoothstep(v_ck[k].z, v_ck[k].w, dot(u, cell_a[k].xyz)) * cb.x * max(cb.y, cb.z * 0.8));\n \t\t\t\t}\n \t\t\t\tif (w > 0.0) {\n \t\t\t\t\tfloat c = textureLod(noise_tex, u * scale * 6.5 + vec3(seed * 0.03 + game_time * 0.0015), 0.0).r;",
+      "added": 6,
+      "removed": 8,
+      "title": "Lines 222,19",
+      "note": "+6 -8 lines."
+     }
+    ],
+    "added": 34,
+    "removed": 15
+   },
+   {
+    "path": "tests/fps_tour.gd",
+    "kind": "modified",
+    "explanation": "Changed: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -182,6 +182,9 @@ func _measure\n \t\t_plant_levels()\n \tif \"--gpu\" in OS.get_cmdline_user_args() or \"--gpu-short\" in OS.get_cmdline_user_args():\n \t\tawait _gpu_parts()\n+\tfor a in OS.get_cmdline_user_args():\n+\t\tif a.begins_with(\"--try=\"):   # (an experiment of its own: a script's go(tour), everything standing still - _without's before / after)\n+\t\t\tawait (load(a.trim_prefix(\"--try=\")) as GDScript).new().go(self)\n \tif \"--draws\" in OS.get_cmdline_user_args():\n \t\tawait _draw_calls_by_group()\n \tif \"--weigh\" in OS.get_cmdline_user_args():",
+      "added": 3,
+      "removed": 0,
+      "title": "func _measure",
+      "note": "+3 -0 lines."
+     },
+     {
+      "diff": "@@ -1561,7 +1564,9 @@ func _title_warmed\n \tif title == null or not is_instance_valid(title):\n \t\treturn\n \tvar w0 := Time.get_ticks_msec()\n-\twhile Time.get_ticks_msec() - w0 < 10000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with(\"cosmos_warm.gd\")):   # (on the root: MainMenu._start_warmup)\n+\twhile Time.get_ticks_msec() - w0 < 60000 and not load(\"res://scripts/world/models/cosmos_warm.gd\").done:   # (begun only once the world's code is in, since 0131: not there yet, it was taken for done - a game never warmed up was measured)\n+\t\tawait process_frame\n+\twhile Time.get_ticks_msec() - w0 < 60000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with(\"cosmos_warm.gd\")):   # (on the root: MainMenu._start_warmup)\n \t\tawait process_frame\n \n ",
+      "added": 3,
+      "removed": 1,
+      "title": "func _title_warmed",
+      "note": "+3 -1 lines."
+     },
+     {
+      "diff": "@@ -1714,7 +1719,9 @@ func _loading\n \t\tawait process_frame\n \t# (the title's warm-up done first - CosmosWarm, a second or so: New game is never pressed sooner)\n \tvar w0 := Time.get_ticks_msec()\n-\twhile Time.get_ticks_msec() - w0 < 10000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with(\"cosmos_warm.gd\")):   # (on the root: MainMenu._start_warmup)\n+\twhile Time.get_ticks_msec() - w0 < 60000 and not load(\"res://scripts/world/models/cosmos_warm.gd\").done:   # (begun only once the world's code is in, since 0131: not there yet, it was taken for done - a game never warmed up was measured)\n+\t\tawait process_frame\n+\twhile Time.get_ticks_msec() - w0 < 60000 and root.get_children().any(func(n): return n.get_script() != null and str(n.get_script().resource_path).ends_with(\"cosmos_warm.gd\")):   # (on the root: MainMenu._start_warmup)\n \t\tawait process_frame\n \tprint(\"  (the title's warm-up: %.1f s)\" % ((Time.get_ticks_msec() - w0) / 1000.0))\n \told_id = title.get_instance_id()",
+      "added": 3,
+      "removed": 1,
+      "title": "func _loading",
+      "note": "+3 -1 lines."
+     }
+    ],
+    "added": 9,
+    "removed": 2
+   },
+   {
+    "path": "tests/test_creature_waits.gd",
+    "kind": "new",
+    "explanation": "New: Lighter skies, and no more freezes when a beast walks in (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,29 @@ \n+extends \"res://tests/test_case.gd\"\n+## An animal whose model is still coming in never stops the frame for it (2026-12-23: a tyrannosaur's current() waited\n+## for its mesh's file - 2 to 3.6 s of a frozen game when the workers were busy).\n+\n+const TREX := \"res://scripts/world/life/cosmos_trex.gd\"\n+\n+\n+func test_trex_never_waits_for_its_file() -> void:\n+\tvar T: GDScript = load(TREX)\n+\tT.set(\"_mesh\", null)\n+\tT.set(\"_asked\", false)\n+\tvar go := [false]\n+\tvar ids: Array = []\n+\tfor i in OS.get_processor_count() * 2:   # (every worker busy: the file can't come in)\n+\t\tids.append(WorkerThreadPool.add_task(func() -> void:\n+\t\t\tvar t := Time.get_ticks_msec()\n+\t\t\twhile not go[0] and Time.get_ticks_msec() - t < 1500:\n+\t\t\t\tOS.delay_msec(5), true))\n+\tT.start()\n+\tvar t0 := Time.get_ticks_msec()\n+\tvar m: ArrayMesh = T.current()\n+\tvar took := Time.get_ticks_msec() - t0\n+\tgo[0] = true\n+\tfor id in ids:\n+\t\tWorkerThreadPool.wait_for_task_completion(id)\n+\tcheck(took < 200, \"asked for while it loads: answers at once (%d ms)\" % took)\n+\tcheck(m == null, \"not in yet: null\")\n+\tcheck(T.mesh() != null, \"then it's in\")\n+\tcheck(T.current() == T.mesh(), \"and current\")",
+      "added": 29,
+      "removed": 0,
+      "title": "Lines 1,29",
+      "note": "+29 -0 lines."
+     }
+    ],
+    "added": 29,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_native_ground.gd",
+    "kind": "new",
+    "explanation": "New: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,133 @@ \n+extends TestCase\n+## The ground in C++ (native/src/ground.cpp) is the scripts' to the last bit: towns, caves and saves stand on it. Each kind\n+## of world - its big shapes, crags, towns, canals, lakes and rivers, the Labyrinth's cliff - and its patches' meshes.\n+\n+const NATIVE := preload(\"res://scripts/core/native.gd\")\n+\n+\n+## `sh` as the scripts work it out: the same world without its native side.\n+func _plain_twin(rec: Dictionary, flats: Array, water: PlanetWater, bluff: PackedFloat64Array) -> PlanetShape:\n+\tvar s := PlanetShape.of(rec, false)\n+\ts._nat = null\n+\ts.set_flats(flats)\n+\tif water != null:   # (its own: the same lists, no native side)\n+\t\tvar w := PlanetWater.new()\n+\t\tfor p in water.get_property_list():\n+\t\t\tif p[\"usage\"] & PROPERTY_USAGE_SCRIPT_VARIABLE and p[\"name\"] != \"_nat\":\n+\t\t\t\tw.set(p[\"name\"], water.get(p[\"name\"]))\n+\t\ts.water = w\n+\ts.bluff = bluff\n+\ts.crags_clear()\n+\treturn s\n+\n+\n+func _dirs(sh: PlanetShape, n: int) -> PackedVector3Array:\n+\tvar r := RandomNumberGenerator.new()\n+\tr.seed = 77\n+\tvar out := PackedVector3Array()\n+\tfor i in n:\n+\t\tout.append(Vector3(r.randfn(), r.randfn(), r.randfn()).normalized())\n+\tfor f in sh.flats:   # (in and round its towns)\n+\t\tfor i in 400:\n+\t\t\tout.append(((f[0] as Vector3) + Vector3(r.randfn(), r.randfn(), r.randfn()) * 0.03).normalized())\n+\tif sh.water != null:   # (in and by its rivers and lakes)\n+\t\tfor i in range(0, sh.water.pts.size(), 7):\n+\t\t\tout.append((sh.water.pts[i] + Vector3(r.randfn(), r.randfn(), r.randfn()) * 12.0).normalized())\n+\t\tfor i in range(0, sh.water._lc_p.size(), 5):\n+\t\t\tout.append((sh.water._lc_p[i] + Vector3(r.randfn(), r.randfn(), r.randfn()) * 9.0).normalized())\n+\treturn out\n+\n+\n+func _same(sh: PlanetShape, tw: PlanetShape, label: String, n := 6000) -> void:\n+\tcheck(sh._nat != null and tw._nat == null, \"%s: one native, one not\" % label)\n+\tif sh._nat == null:\n+\t\treturn\n+\tvar D := _dirs(sh, n)\n+\tif sh.bluff.size() > 0:\n+\t\tvar r := RandomNumberGenerator.new()\n+\t\tfor i in 3000:\n+\t\t\tD.append((Vector3(sh.bluff[0], sh.bluff[1], sh.bluff[2]) + Vector3(r.randfn(), r.randfn(), r.randfn()) * 0.06).normalized())\n+\tvar bad := {}\n+\tvar worst := 0.0\n+\tfor d in D:\n+\t\tfor pair in [[\"raw\", sh.raw_height(d), tw.raw_height(d)], [\"height\", sh.height(d), tw.height(d)], [\"no cliff\", sh.height(d, false), tw.height(d, false)],\n+\t\t\t\t[\"plain\", sh._plain(d), tw._plain(d)], [\"dry\", sh.height_dry(d), tw.height_dry(d)], [\"crag\", sh.crag(d, 40.0), tw.crag(d, 40.0)],\n+\t\t\t\t[\"wet\", sh.water.wet(d) if sh.water != null else 0.0, tw.water.wet(d) if tw.water != null else 0.0]]:\n+\t\t\tif pair[1] != pair[2]:\n+\t\t\t\tbad[pair[0]] = int(bad.get(pair[0], 0)) + 1\n+\t\t\t\tworst = maxf(worst, absf(pair[1] - pair[2]))\n+\tcheck(bad.is_empty(), \"%s: the same to the last bit at %d places (not: %s, by up to %s m)\" % [label, D.size(), bad, worst])\n+\n+\n+func test_the_same_ground_on_every_kind_of_world() -> void:\n+\tif not NATIVE.up():\n+\t\tcheck(not OS.has_feature(\"linux\"), \"the library loads\")\n+\t\treturn\n+\tfor ty in [\"ocean\", \"ice\", \"volcanic\", \"moon\", \"desert\"]:\n+\t\tfor seed in [11, 4242]:\n+\t\t\tvar rec := {\"type\": ty, \"template\": \"barren\", \"variant\": seed % 5, \"size\": 80.0 + seed % 40, \"seed\": seed}\n+\t\t\t_same(PlanetShape.of(rec, false), _plain_twin(rec, [], null, PackedFloat64Array()), \"%s %d\" % [ty, seed], 2500)\n+\n+\n+func test_the_same_with_towns_rivers_lakes_and_a_cliff() -> void:\n+\tif not NATIVE.up():\n+\t\treturn\n+\tvar done := 0\n+\tfor r in Cosmos.planet_records(Galaxy.HOME):\n+\t\tif not str(r.get(\"type\", \"\")) in [\"ocean\", \"moon\"] or done > 2:\n+\t\t\tcontinue\n+\t\tvar sh := PlanetShape.of(r, false)\n+\t\tvar towns := CosmosTown.sites(sh, r, Galaxy.owner_of(str(r.get(\"system\", Galaxy.HOME))))\n+\t\tif towns.is_empty():\n+\t\t\tcontinue\n+\t\tdone += 1\n+\t\tvar fl := CosmosTown.flats_of(towns, sh.radius)\n+\t\tsh.set_flats(fl)\n+\t\tif sh.sea == 1:\n+\t\t\tsh.water = PlanetWater.make(sh)\n+\t\t\tfl = fl + SeaPorts.flats_of(SeaPorts.dry(sh, SeaPorts.of(sh, r, towns)), sh.radius)\n+\t\t\tsh.set_flats(fl)\n+\t\tvar n: Vector3 = Vector3(0.3, 0.8, -0.4).normalized()   # (a cliff like the Labyrinth's)\n+\t\tvar way := n.cross(Vector3.RIGHT).normalized()\n+\t\tvar side := n.cross(way)\n+\t\tvar B := PackedFloat64Array([n.x, n.y, n.z, way.x, way.y, way.z, side.x, side.y, side.z, 20.0, 90.0, cos(600.0 / sh.radius), 1.3])\n+\t\tsh.bluff = B\n+\t\t_same(sh, _plain_twin(r, fl, sh.water, B), str(r.get(\"name\", \"?\")))\n+\t\tif sh.water != null:   # (its rivers forded after: told of it)\n+\t\t\tsh.water.ford([{\"pts\": sh.water.pts.slice(40, 60)}])\n+\t\t\t_same(sh, _plain_twin(r, fl, sh.water, B), \"%s, forded\" % r.get(\"name\", \"?\"), 500)\n+\tcheck(done > 0, \"a world with towns tried\")\n+\n+\n+func test_the_same_patches() -> void:\n+\tif not NATIVE.up():\n+\t\treturn\n+\tfor r in Cosmos.planet_records(Galaxy.HOME):\n+\t\tif str(r.get(\"type\", \"\")) != \"ocean\":\n+\t\t\tcontinue\n+\t\tvar sh := PlanetShape.of(r, false)\n+\t\tsh.water = PlanetWater.make(sh)\n+\t\tvar tw := _plain_twin(r, [], sh.water, PackedFloat64Array())\n+\t\tvar pl := CosmosPlanet.new()\n+\t\tpl.radius = sh.radius\n+\t\tpl.max_level = 9\n+\t\tfor q in [[2, -1.0, -1.0, 2.0, 0, []], [0, 0.25, -0.5, 0.25, 3, [0.0, -0.5, 0.5]], [5, 0.125, 0.0625, 0.0625, 7, [0.125, 0.0, 0.125]]]:\n+\t\t\tvar got: Array = []\n+\t\t\tfor s: PlanetShape in [sh, tw]:\n+\t\t\t\tpl.shape = s\n+\t\t\t\tvar par: Array = []\n+\t\t\t\tif not (q[5] as Array).is_empty():\n+\t\t\t\t\tvar pp := CosmosPlanet.Patch.new()\n+\t\t\t\t\tpp.level = q[4] - 1\n+\t\t\t\t\tpl._build(pp, q[0], q[5][0], q[5][1], q[5][2], Vector3.ZERO)\n+\t\t\t\t\tpar = [pp.hs, q[5][0], q[5][1], q[5][2]]\n+\t\t\t\tvar p := CosmosPlanet.Patch.new()\n+\t\t\t\tp.level = q[4]\n+\t\t\t\tvar c := PlanetShape.face_dir(PlanetShape.face_axes(q[0])[0], PlanetShape.face_axes(q[0])[1], PlanetShape.face_axes(q[0])[2], q[1] + q[3] * 0.5, q[2] + q[3] * 0.5)\n+\t\t\t\tp.digs = PackedFloat64Array([c.x, c.y, c.z, 6.0, s.height(c), 0.0])\n+\t\t\t\tpl._build(p, q[0], q[1], q[2], q[3], c * sh.radius, par)\n+\t\t\t\tgot.append([p.hs, p.steep, p.rad_new] + p.arrays)\n+\t\t\tfor i in got[0].size():\n+\t\t\t\tcheck(got[0][i] == got[1][i], \"a patch at level %d: its part %d the same\" % [q[4], i])\n+\t\tpl.free()\n+\t\treturn",
+      "added": 133,
+      "removed": 0,
+      "title": "Lines 1,133",
+      "note": "+133 -0 lines."
+     }
+    ],
+    "added": 133,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_native_simplify.gd",
+    "kind": "new",
+    "explanation": "New: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,89 @@ \n+extends TestCase\n+## The morphing levels of detail made in C++ (native/src/simplify.cpp) are the scripts' to the last bit: a model's shape\n+## far away - and the chains kept on disk - the same whichever made them.\n+\n+const NATIVE := preload(\"res://scripts/core/native.gd\")\n+\n+\n+func _arrays(vs: PackedVector3Array, ns: PackedVector3Array, cs: PackedColorArray, ix: PackedInt32Array) -> Array:\n+\tvar a := []\n+\ta.resize(Mesh.ARRAY_MAX)\n+\ta[Mesh.ARRAY_VERTEX] = vs\n+\tif not ns.is_empty():\n+\t\ta[Mesh.ARRAY_NORMAL] = ns\n+\tif not cs.is_empty():\n+\t\ta[Mesh.ARRAY_COLOR] = cs\n+\ta[Mesh.ARRAY_INDEX] = ix\n+\treturn a\n+\n+\n+## A crumpled ball (its seam's vertices doubled), painted in bands; `open`: a hole left in it.\n+func _ball(rings: int, rough: float, bands: bool, open: bool, sd: int) -> Array:\n+\tvar m := SphereMesh.new()\n+\tm.radial_segments = rings * 2\n+\tm.rings = rings\n+\tvar a := m.get_mesh_arrays()\n+\tvar vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]\n+\tvar n := FastNoiseLite.new()\n+\tn.seed = sd\n+\tn.frequency = 1.3\n+\tvar cs := PackedColorArray()\n+\tfor i in vs.size():\n+\t\tif bands:\n+\t\t\tcs.append(Color(0.8, 0.2, 0.1) if vs[i].y > 0.1 else Color(0.1, 0.4, 0.7))\n+\t\tvs[i] *= 3.0 + rough * n.get_noise_3dv(vs[i])\n+\tvar ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]\n+\treturn _arrays(vs, a[Mesh.ARRAY_NORMAL], cs, ix.slice(0, ix.size() * 3 / 4 / 3 * 3) if open else ix)\n+\n+\n+## Boxes apart and touching, each face's corners its own (hard edges, many vertices in one place).\n+func _boxes(count: int, sd: int, normals: bool) -> Array:\n+\tvar r := RandomNumberGenerator.new()\n+\tr.seed = sd\n+\tvar st := SurfaceTool.new()\n+\tfor i in count:\n+\t\tvar b := BoxMesh.new()\n+\t\tb.size = Vector3(r.randi_range(1, 4), r.randi_range(1, 6), r.randi_range(1, 4))\n+\t\tb.subdivide_width = r.randi_range(0, 3)\n+\t\tst.append_from(b, 0, Transform3D(Basis(), Vector3(r.randi_range(-8, 8), 0, r.randi_range(-8, 8))))\n+\tvar a := st.commit_to_arrays()\n+\treturn _arrays(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL] if normals else PackedVector3Array(), PackedColorArray(), a[Mesh.ARRAY_INDEX])\n+\n+\n+func _script(a: Array) -> Dictionary:\n+\tvar s := LodMorph._Simplifier.new(a)\n+\treturn s.result() if s.run([]) else {}\n+\n+\n+func test_the_same_chain_to_the_last_bit() -> void:\n+\tif not check(NATIVE.up(), \"the library loads\"):\n+\t\treturn\n+\tvar kinds := {\"a smooth ball\": _ball(24, 0.0, false, false, 1), \"a painted, crumpled one\": _ball(32, 0.8, true, false, 2),\n+\t\t\"an open one\": _ball(28, 0.5, true, true, 3), \"a big one\": _ball(64, 0.6, false, false, 4),\n+\t\t\"boxes\": _boxes(40, 5, true), \"boxes with no normals\": _boxes(60, 6, false)}\n+\tvar t_s := 0\n+\tvar t_n := 0\n+\tfor k: String in kinds:\n+\t\tvar a: Array = kinds[k]\n+\t\tvar t0 := Time.get_ticks_usec()\n+\t\tvar s := _script(a)\n+\t\tvar t1 := Time.get_ticks_usec()\n+\t\tvar n := LodMorph._native(a, [])\n+\t\tt_s += t1 - t0\n+\t\tt_n += Time.get_ticks_usec() - t1\n+\t\tcheck(s.size() > 0 and n.size() > 0 and not n.has(\"none\"), k + \": both make a chain\")\n+\t\tfor part in s:\n+\t\t\tcheck(n.has(part) and var_to_bytes(n[part]) == var_to_bytes(s[part]), \"%s: its %s the same\" % [k, part])\n+\tprint(\"  simplifying: scripts %.1f ms, C++ %.1f ms (%.0f x)\" % [t_s / 1000.0, t_n / 1000.0, float(t_s) / maxf(t_n, 1.0)])\n+\n+\n+func test_too_little_or_stopped() -> void:\n+\tif not check(NATIVE.up(), \"the library loads\"):\n+\t\treturn\n+\tvar a := _ball(24, 0.3, false, false, 7)\n+\tcheck(LodMorph._native(a, [true]).has(\"none\"), \"stopped: given up\")\n+\tcheck(LodMorph.chain(a, [true]).is_empty(), \"and nothing comes of it\")\n+\tcheck(not LodMorph.chain(a, [false]).is_empty(), \"not stopped: made\")\n+\tvar ix: PackedInt32Array = a[Mesh.ARRAY_INDEX].duplicate()\n+\tix[5] = 999999\n+\tcheck(LodMorph._native(_arrays(a[Mesh.ARRAY_VERTEX], PackedVector3Array(), PackedColorArray(), ix), []).has(\"none\"), \"a corner that isn't there: refused, no crash\")",
+      "added": 89,
+      "removed": 0,
+      "title": "Lines 1,89",
+      "note": "+89 -0 lines."
+     }
+    ],
+    "added": 89,
+    "removed": 0
+   },
+   {
+    "path": "tests/test_title_flight.gd",
+    "kind": "new",
+    "explanation": "New: The title screen flies: a real 3D land, and ATRAPOS in solid turning letters (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -1,0 +1,35 @@ \n+extends \"res://tests/test_case.gd\"\n+## The title's flight (scripts/ui/title_flight.gd): its solid letters whole, its cities different and off the way.\n+\n+func test_letters_are_solid() -> void:\n+\tvar T: GDScript = load(\"res://scripts/ui/title_flight.gd\")\n+\tvar f := NeonTheme.title_font()\n+\tfor ch in \"ATRPOS\":\n+\t\tvar L: Dictionary = T.letter(f, ch.unicode_at(0))\n+\t\tcheck(not L.is_empty(), \"%s: made\" % ch)\n+\t\tif L.is_empty():\n+\t\t\tcontinue\n+\t\tvar a: Array = (L[\"mesh\"] as ArrayMesh).surface_get_arrays(0)\n+\t\tvar v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]\n+\t\t# (closed: its faces' turned volumes add up to a letter's - none missing, none inside out)\n+\t\tvar vol := 0.0\n+\t\tfor i in range(0, v.size(), 3):\n+\t\t\tvol -= v[i].dot(v[i + 1].cross(v[i + 2])) / 6.0\n+\t\tvar bb := (L[\"mesh\"] as ArrayMesh).get_aabb()\n+\t\tcheck(vol > bb.get_volume() * 0.25 and vol < bb.get_volume() * 0.9, \"%s: a closed solid (%.3f of its box)\" % [ch, vol / bb.get_volume()])\n+\n+\n+func test_cities_stand_off_the_way() -> void:\n+\tvar T: GDScript = load(\"res://scripts/ui/title_flight.gd\")\n+\tvar sizes := {}\n+\tfor i in [3, 4, 9, 40]:\n+\t\tvar a: Array = T.city(i)\n+\t\tvar v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]\n+\t\tsizes[v.size()] = true\n+\t\tvar near := INF\n+\t\tfor p in v:\n+\t\t\tnear = minf(near, absf(p.x - T.way(i * float(T.CITY_EVERY) - p.z)))\n+\t\tcheck(near > 14.0, \"city %d: clear of the way (%.1f m)\" % [i, near])\n+\t\tcheck(v.size() == (a[Mesh.ARRAY_COLOR] as PackedColorArray).size() and v.size() < 60000, \"city %d: light (%d corners)\" % [i, v.size()])\n+\tcheck(sizes.size() > 1, \"no two alike\")\n+\tcheck(absf(T.way(0.0) - T.way(float(T.PERIOD) * float(T.CELL))) < 0.01, \"the way comes round on itself\")",
+      "added": 35,
+      "removed": 0,
+      "title": "Lines 1,35",
+      "note": "+35 -0 lines."
+     }
+    ],
+    "added": 35,
+    "removed": 0
+   },
+   {
+    "path": "tools/perf_sig.py",
+    "kind": "modified",
+    "explanation": "Changed: The game's first native code: the ground in C++ (2026-12-23).",
+    "hunks": [
+     {
+      "diff": "@@ -13,7 +13,7 @@ \n import subprocess\n \n ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))\n-PATHS = [\"scripts\", \"shaders\", \"scenes\", \"data\", \"assets\", \"art\", \"project.godot\", \"export_presets.cfg\"]\n+PATHS = [\"scripts\", \"native\", \"shaders\", \"scenes\", \"data\", \"assets\", \"art\", \"project.godot\", \"export_presets.cfg\"]\n SKIP = (\"data/patches/\", \"data/docs/\")\n GREEN = os.path.expanduser(\"~/.cache/space-atrapos-tests/perf_green.json\")\n ",
+      "added": 1,
+      "removed": 1,
+      "title": "Lines 13,7",
+      "note": "+1 -1 lines."
+     }
+    ],
+    "added": 1,
+    "removed": 1
+   }
+  ]
+ }
+}

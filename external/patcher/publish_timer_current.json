@@ -1,18 +1,5 @@
 {
  "command": "publish change",
- "start": 1798045979.5567634,
- "phases": [
-  {
-   "name": "draft",
-   "start": 1798045979.5789096,
-   "end": 1798045990.7274196,
-   "notes": []
-  },
-  {
-   "name": "polish",
-   "start": 1798045990.7274196,
-   "end": null,
-   "notes": []
-  }
- ]
+ "start": 1798057572.800151,
+ "phases": []
 }

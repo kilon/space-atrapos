@@ -13,7 +13,7 @@ import os
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PATHS = ["scripts", "shaders", "scenes", "data", "assets", "art", "project.godot", "export_presets.cfg"]
+PATHS = ["scripts", "native", "shaders", "scenes", "data", "assets", "art", "project.godot", "export_presets.cfg"]
 SKIP = ("data/patches/", "data/docs/")
 GREEN = os.path.expanduser("~/.cache/space-atrapos-tests/perf_green.json")
 

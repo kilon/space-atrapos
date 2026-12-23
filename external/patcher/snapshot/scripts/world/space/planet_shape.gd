@@ -9,6 +9,7 @@ extends RefCounted
 ## look (the 2D game's: the same colours, water level, ice, lava, clouds).
 ## Thread-safe: the noises are only read (patches are built on workers).
 
+const NATIVE := preload("res://scripts/core/native.gd")
 const PX_TO_M := 10.0       # the 2D map's units -> metres (orbits, stations)
 const SIZE_TO_R := GasGiants.SIZE_TO_R      # a 2D planet's size (px across) -> its radius (m)
 
@@ -192,6 +193,8 @@ func set_flats(list: Array) -> void:
 	_fdug = fdug
 	_fround = fround
 	_fgrid = grid
+	if _nat != null:
+		_native_flats()
 	crags_clear()
 
 
@@ -326,8 +329,10 @@ func setup(rec: Dictionary, with_caves := true) -> void:
 	_canyon.domain_warp_fractal_octaves = 1
 	_crumble.frequency = 0.55
 	_crumble.fractal_octaves = 2
+	_native_up()
 	if kind == "rocky":
 		_make_abysses(int(rec.get("seed", 1)) * 13 + 5)
+		_native_up()   # (with its abysses)
 		cave_seed = int(rec.get("seed", 1)) * 29 + 11
 		dungeon_seed = int(rec.get("seed", 1)) * 17 + 3   # (the old sites' seed: Cosmos.dungeons_of's)
 		labyrinth_here = bool(rec.get("labyrinth", false))
@@ -342,6 +347,7 @@ func setup(rec: Dictionary, with_caves := true) -> void:
 ## its own) after setup(rec, false): the noises and the relief's numbers, its sea, its abysses made again on that
 ## ground. All at their defaults: the very ground setup made.
 func shaped(rec: Dictionary, P: Dictionary) -> void:
+	_nat = null   # (its numbers change: the scripts' till they're set)
 	var ws := float(P.get("world_size", 1.0))
 	radius *= ws
 	amp *= ws * float(P.get("relief", 1.0))
@@ -397,6 +403,7 @@ func shaped(rec: Dictionary, P: Dictionary) -> void:
 			_ab_r[i] *= ak
 			_ab_cos[i] = cos(_ab_r[i] * 1.3 / radius)
 		_ab_floor[i] *= dk
+	_native_up()
 
 
 ## (Morpheas) Look `L` with the sea's colour properties `P` done (a copy; `L` itself at their defaults).
@@ -637,7 +644,12 @@ const LAB_COVER := 14.0       # m of rock over its crown
 const LAB_LOW := 0.7          # its dome's height, of what the mountain would hold
 const LAB_GEN := 4            # the Labyrinth's making: a world made by an older one grows it again, live (LabyrinthRegrow)
 const LABYRINTH_MOUTH := 9.0  # m: (the old site's - _sink's maze way: a cave mouth's radius)
-var bluff := PackedFloat64Array()       # [foot dir (3), way (3), side (3), foot's height, top, cos reach, phase] - or empty
+## [foot dir (3), way (3), side (3), foot's height, top, cos reach, phase] - or empty.
+var bluff := PackedFloat64Array():
+	set(v):
+		bluff = v
+		if _nat != null:
+			_nat.set_bluff(v)
 var _bluff_new := PackedFloat64Array()  # (made on the caves' worker; in with merge_caves)
 var lab_cave := {}                      # its cavern: {c (its middle), up, rh, rv, floor (m over its middle), way (in)} - CosmosPlanet's portal
 var _lab_cave_new := {}
@@ -916,18 +928,27 @@ static func _empire_tint(L: Dictionary, empire: String, type: String) -> void:
 ## the ground as it was made (what's dug out of it: the carves, `density`). `cliff` false: without the Labyrinth's
 ## mountain (its site looked for - the same whether it's made yet or not).
 func height(d: Vector3, cliff := true) -> float:
+	var n := _nat
+	if n != null:
+		return n.height(d, 7 if cliff else 6)
 	return _ground(d, cliff, water, true)
 
 
 ## The ground without its crags: what its caves', dungeons' and the Labyrinth's sites are chosen by (as raw_height is the
 ## towns', the harbours' and the sea lanes') - so they're where every save knows them, whatever the crags are made like.
 func _plain(d: Vector3, cliff := true) -> float:
+	var n := _nat
+	if n != null:
+		return n.height(d, 3 if cliff else 2)
 	return _ground(d, cliff, water)
 
 
 ## The ground at `d` without its lakes' bowls and its rivers' beds (PlanetWater's own look at the land - its
 ## water made again live: river_traffic.gd).
 func height_dry(d: Vector3) -> float:
+	var n := _nat
+	if n != null:
+		return n.height(d, 1)
 	return _ground(d, true, null)
 
 
@@ -1270,7 +1291,13 @@ func cleared(d: Vector3) -> bool:
 
 ## Its lakes and rivers (sea worlds: PlanetWater.make - a worker's, at the planet's
 ## setup; null till then, and on the other worlds). Set once, whole: then only read.
-var water: PlanetWater = null
+var water: PlanetWater = null:
+	set(w):
+		if water != null and w != water:   # (kept: a worker may be reading it)
+			set_meta("water_kept", get_meta("water_kept", []) + [water])
+		water = w
+		if _nat != null:
+			_native_water()
 
 
 ## The water's surface at `d` (m above the radius): the sea's (0), a lake's or a
@@ -1292,6 +1319,9 @@ func water_flow(d: Vector3) -> Vector3:
 
 ## The land as the noises make it (before the towns' levelling).
 func raw_height(d: Vector3) -> float:
+	var nat := _nat
+	if nat != null:
+		return nat.raw(d)
 	if kind == "gas":
 		return 0.0
 	var e := _cont.get_noise_3dv(d) - shift
@@ -1364,6 +1394,9 @@ func raw_height(d: Vector3) -> float:
 ## shores as they were), none over a cave, a dungeon or the Labyrinth (crags_clear) - and on a world with a sea it's
 ## only ever rock added: nothing standing or flowing there is left in the air.
 func crag(d: Vector3, h: float) -> float:
+	var nat := _nat
+	if nat != null:
+		return nat.crag(d, h)
 	if kind == "gas":
 		return 0.0
 	var wild := sea == 0 or sea == 3     # (nobody's towns: rugged lower down)
@@ -1422,6 +1455,8 @@ func crags_clear() -> void:
 		a.append(Vector4(d.x, d.y, d.z, cos(float(c[1]) / radius)))
 	# (kept by each world itself, in slots taken in turn - [which one now, slot...]: the workers may be reading the last one
 	# meanwhile, so it's never written over. One table for every world, swapped under them, crashed)
+	if _nat != null:
+		_nat.set_crags_off(a)
 	if not has_meta(&"crag_off"):
 		var made := []
 		made.resize(9)
@@ -1449,6 +1484,70 @@ func crag_sites() -> Array:
 	for g in dungeons:
 		out.append([(g["centre"] as Vector3).normalized(), float(g["reach"]) + 160.0])
 	return out
+
+
+# --- The same, native ----------------------------------------------------------------------
+
+## The ground worked out in C++ (native/src/ground.cpp: raw_height, crag, _ground - the functions above, step by step), or
+## null: the library's not there, a gas giant, a shape of its own (Morpheas's stand-ins). What it reads is given to it
+## whole whenever it changes: _native_up (the numbers), set_flats, crags_clear, the setters of `water` and `bluff`.
+## A formula changed here is changed there too (tests/test_native_ground.gd).
+var _nat: RefCounted = null
+
+
+func _native_up() -> void:
+	if kind == "gas" or (get_script() as Script).resource_path != "res://scripts/world/space/planet_shape.gd":
+		return
+	var n := NATIVE.make(&"AtrGround")
+	if n == null:
+		return
+	n.setup([PackedFloat64Array([radius, amp, ridges, craters, shift, mountains, valleys, canyons, float(sea)]),
+		[_cont, _ridge, _mid, _fine, _crater, _belt, _valley, _canyon], _ab_dir, _ab_cos, _ab_r, _ab_floor])
+	_nat = n
+	n.set_bluff(bluff)
+	if water != null:
+		_native_water()
+	if not _fgrid.is_empty():
+		_native_flats()
+	if has_meta(&"crag_off"):
+		var slots: Array = get_meta(&"crag_off")
+		n.set_crags_off(slots[int(slots[0])])
+
+
+func _native_water() -> void:
+	var w: RefCounted = water.native() if water != null else null
+	if water != null and w == null:
+		_nat = null   # (a water it can't be given: the scripts' ground)
+		return
+	_nat.set_water(w.handle() if w != null else 0)
+
+
+func _native_flats() -> void:
+	var from := PackedInt32Array()   # (per cell where its flats begin in the list; one more: its end)
+	var list := PackedInt32Array()
+	from.resize(_fgrid.size() + 1 if not _fgrid.is_empty() else 0)
+	for k in _fgrid.size():
+		from[k] = list.size()
+		if _fgrid[k] != null:
+			list.append_array(_fgrid[k])
+	if not _fgrid.is_empty():
+		from[_fgrid.size()] = list.size()
+	var dug := PackedFloat64Array()
+	var part := PackedInt32Array()
+	var rects := PackedFloat32Array()
+	for g in _fdug:
+		if g == null:
+			dug.append_array([0, 0, 0, 0, 0, 0, 0, 0])
+			part.append_array([0, 0, 0, 0, 0, 0])
+			continue
+		var x: Vector3 = g[0]
+		var z: Vector3 = g[1]
+		dug.append_array([1.0, x.x, x.y, x.z, z.x, z.y, z.z, float(g[3])])
+		for q: int in [2, 4, 5]:
+			part.append(rects.size())
+			part.append((g[q] as PackedFloat32Array).size())
+			rects.append_array(g[q])
+	_nat.set_flats([_fdir, _fin, _fout, _fh, _fround, from, list, dug, part, rects])
 
 
 ## The ground's height at `d`, or the sea's (0) if that's above it.

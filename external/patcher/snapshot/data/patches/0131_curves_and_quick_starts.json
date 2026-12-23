@@ -434,7 +434,7 @@
   },
   {
    "title": "Every town's buildings curved",
-   "text": "Round corner towers, rolled parapets, coved cornices and domes, different for each empire. Cities already in a saved game keep their old look; a new game has the new one.",
+   "text": "Round corner towers, rolled parapets, coved cornices and domes, different for each empire. Saved games have them too: each city is built anew the next time it is loaded.",
    "diagram": [
     {
      "t": "text",

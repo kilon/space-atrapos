@@ -98,7 +98,19 @@ const GAME_SCRIPTS := [
 	"res://scripts/world/station/hover_loader.gd",
 	"res://scripts/world/station/warehouse.gd",
 	"res://scripts/world/life/town_homes.gd", "res://scripts/world/life/town_spaceport.gd", "res://scripts/world/life/town_palace.gd", "res://scripts/world/life/house_rooms.gd",
-	"res://scripts/world/life/port_traffic.gd", "res://scripts/world/fx/fx_ec.gd"]
+	"res://scripts/world/life/port_traffic.gd", "res://scripts/world/fx/fx_ec.gd",
+	# (2026-12-23: a pirate camp near, a herd come, a dinosaur, the first loot - each stopped the game 50-280 ms, compiling these)
+	"res://scripts/sim/pirate_empire.gd", "res://scripts/sim/ammo.gd", "res://scripts/ui/item_render.gd",
+	"res://scripts/world/assets/variants.gd", "res://scripts/world/ecurve/ec_materials.gd", "res://scripts/world/ecurve/ec_build.gd",
+	"res://scripts/world/looks/pirate_camp_look.gd", "res://scripts/world/life/pirate_director.gd", "res://scripts/world/life/npc_tactics.gd",
+	"res://scripts/world/life/camp_life.gd", "res://scripts/world/life/npc_medic.gd", "res://scripts/world/life/shock_grenade.gd",
+	"res://scripts/world/looks/shock_grenade_look.gd", "res://scripts/world/life/pirate_camp_cam.gd", "res://scripts/world/life/eco.gd",
+	"res://scripts/world/life/herds.gd", "res://scripts/world/life/brood.gd", "res://scripts/world/life/rampage.gd",
+	"res://scripts/world/life/bounty.gd", "res://scripts/world/life/ragdoll.gd", "res://scripts/world/life/fresh_life.gd",
+	"res://scripts/world/life/plant_clips.gd", "res://scripts/world/looks/triceratops_look.gd", "res://scripts/world/looks/trex_look.gd",
+	"res://scripts/world/looks/device_look.gd", "res://scripts/world/looks/loot_items_look.gd", "res://scripts/world/models/props_ec.gd",
+	"res://scripts/world/space/water_body.gd", "res://scripts/world/space/water_touch.gd", "res://scripts/world/player/death_marker.gd",
+	"res://scripts/world/collide/collide.gd"]
 const LATER := ["res://scenes/ui/ship_menu.tscn", "res://scenes/ui/station_menu.tscn"] + MEGA
 static var _later_asked := false
 static var done := false
@@ -267,6 +279,8 @@ func _ready() -> void:
 	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _jump, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _ecurve, _flora, _veins, _underwater, _hulls, _beasts_made, _creature, _dinos, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 	_total = _queue.size()
+	if has_meta("soon"):   # (made by a game already begun: carry_on)
+		_soon_first()
 
 
 ## The title left before it's through (MainMenu): nothing more drawn; the one on a worker finished (never waited
@@ -274,6 +288,42 @@ func _ready() -> void:
 func wind_down() -> void:
 	_queue.clear()
 	_winding = true
+
+
+## A game begun before the title's warm-up was through (or had begun): it carries on, never dropped (2026-12-23 - dropped,
+## a tyrannosaur's first look stopped the game 3.6 s, a pirate camp's 0.2). What you may meet in the first minutes first;
+## under the loading screen as fast as at the title (LoadVeil waits WARM_WAIT s for it at the most), in play a step
+## every PLAY_EVERY ms.
+const PLAY_EVERY := 700
+const SOON := ["_ec_shader", "_dinos", "_beasts", "_creature", "_beasts_made", "_flora", "_town", "_fx", "_weather"]
+
+static func carry_on(tree: SceneTree) -> void:
+	if OS.has_feature("web") or DisplayServer.get_name() == "headless":
+		return
+	if not done:
+		var w := CosmosWarm.new()
+		w.set_meta("soon", true)
+		tree.root.add_child.call_deferred(w)
+	elif is_instance_valid(current):
+		current._soon_first()
+
+
+func _soon_first() -> void:
+	var soon := _queue.filter(func(f: Callable): return str(f.get_method()) in SOON)
+	soon.sort_custom(func(a: Callable, b: Callable): return SOON.find(str(a.get_method())) < SOON.find(str(b.get_method())))
+	_queue = soon + _queue.filter(func(f: Callable): return not str(f.get_method()) in SOON)
+
+
+## (In play - no title, no loading screen) Not this frame: its next step waits its turn.
+func _paced() -> bool:
+	var sc := get_tree().current_scene
+	if not sc is Cosmos or get_tree().root.has_node("LoadVeil"):
+		return false
+	var now := Time.get_ticks_msec()
+	if now - int(get_meta("step_ms", 0)) < PLAY_EVERY:
+		return true
+	set_meta("step_ms", now)
+	return false
 
 
 var _winding := false
@@ -366,6 +416,8 @@ func _process(_delta: float) -> void:
 			var g: Node = _reveal.pop_front()
 			if is_instance_valid(g):
 				g.visible = true
+		return
+	if _paced():
 		return
 	for i in PER_FRAME:
 		if _queue.is_empty():

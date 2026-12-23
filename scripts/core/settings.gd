@@ -273,6 +273,7 @@ func reset_crt() -> void:
 
 
 func _ready() -> void:
+	load("res://scripts/core/native.gd").up()   # (the C++ library: before anything makes a world's ground)
 	get_tree().auto_accept_quit = false   # (closing the window quits once the workers are quiet: _notification)
 	load("res://scripts/core/game_clock.gd").ensure(self)   # (the shaders' game_time: stops with a pause)
 	load("res://scripts/ui/wheel_scrolls.gd").ensure(self)   # (the mouse wheel scrolls panels - never changes a number field or a slider)

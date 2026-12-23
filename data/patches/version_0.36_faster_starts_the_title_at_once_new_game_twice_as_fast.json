@@ -3,7 +3,7 @@
  "id": "0.36",
  "title": "Faster starts: the title at once, New game twice as fast",
  "date": "2026-12-17",
- "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126). Then n-gons when you edit, and leaving never waits (patch 0127). Then the Automaton, Ships and Palace Rebuilt (patch 0128). Then the Worlds Redesigned (patch 0129). Then a Living World (patch 0130). Then curves Everywhere, and Quick Starts (patch 0131).",
+ "summary": "Version 0.36 follows version 0.35. It starts with faster starts: the title at once, New game twice as fast (patch 0121). Then the game builds from code: no ECurves unless edited (patch 0122). Then eCurves only where you edit (patch 0123). Then eCurves only when you change them (patch 0124). Then mesh objects, still plants and the rifle's slot (patch 0125). Then the mesh knife and one-click Edit mode (patch 0126). Then n-gons when you edit, and leaving never waits (patch 0127). Then the Automaton, Ships and Palace Rebuilt (patch 0128). Then the Worlds Redesigned (patch 0129). Then a Living World (patch 0130). Then curves Everywhere, and Quick Starts (patch 0131). Then native Code, Lighter Skies and a Flying Title (patch 0132).",
  "patches": [
   "0121",
   "0122",
@@ -15,7 +15,8 @@
   "0128",
   "0129",
   "0130",
-  "0131"
+  "0131",
+  "0132"
  ],
  "steps": [
   {
@@ -829,6 +830,69 @@
      "size": 15,
      "color": "dim",
      "align": "center"
+    }
+   ]
+  },
+  {
+   "patch": "0132",
+   "title": "Patch 0132 - Native Code, Lighter Skies and a Flying Title",
+   "text": "The game's heaviest work now runs as native C++ code: building the ground is 12 times faster and simplifying far-away models 63 times faster, with the same worlds to the last bit. The clouds and the air cost the graphics card less without looking any different, and every one of the 30 3D test scenes averages 144 frames a second or more.",
+   "diagram": [
+    {
+     "t": "box",
+     "rect": [
+      200,
+      40,
+      600,
+      80
+     ],
+     "label": "PATCH 0132\nNative Code, Lighter Skies and a Flying Title",
+     "size": 18,
+     "stroke": "gold"
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      190
+     ],
+     "text": "Town buildings no longer flicker",
+     "color": "cyan",
+     "size": 15,
+     "delay": 0.3
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      190
+     ],
+     "text": "The title screen flies",
+     "color": "green",
+     "size": 15,
+     "delay": 0.44999999999999996
+    },
+    {
+     "t": "badge",
+     "at": [
+      270,
+      265
+     ],
+     "text": "The first native code: the ground ",
+     "color": "purple",
+     "size": 15,
+     "delay": 0.6
+    },
+    {
+     "t": "badge",
+     "at": [
+      730,
+      265
+     ],
+     "text": "Lighter skies, and no more freezes",
+     "color": "gold",
+     "size": 15,
+     "delay": 0.75
     }
    ]
   }

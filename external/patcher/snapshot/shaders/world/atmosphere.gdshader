@@ -16,6 +16,18 @@ uniform float strength = 0.6;
 uniform float r_planet = 3000.0;
 uniform float r_atmo = 3300.0;
 
+// The air's colour along a ray, the sun `warm` low (0 high, 1 set): the sky's own blue, dimmer and deeper as it falls;
+// overhead the blue deepens; low round the sky a band - orange, gold towards the sun, rose opposite it; the sun's glow.
+// (by day: deep blue overhead, milky low down where you look through the most air)
+vec3 air_col(vec3 blue, float warm, float hz, float mu, float mie) {
+	vec3 sunc = mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.36, 0.08), warm);
+	sunc = mix(sunc, vec3(0.8, 0.18, 0.14), smoothstep(0.75, 1.0, warm));
+	vec3 col = mix(blue, vec3(0.14, 0.2, 0.5), warm * 0.85) * mix(1.0, 0.75, warm);
+	col = mix(col, sunc * 0.8, warm * hz * (0.25 + 0.75 * smoothstep(-0.4, 0.9, mu)));   // (low towards the sun: orange, gold)
+	col = mix(col, vec3(0.78, 0.38, 0.5), warm * hz * smoothstep(0.1, -0.8, mu) * 0.55);  // (low opposite: rose)
+	return col + sunc * mie * mix(0.3, 0.45, warm);
+}
+
 void fragment() {
 	vec3 ro = CAMERA_POSITION_WORLD;
 	vec3 c = NODE_POSITION_WORLD;
@@ -63,35 +75,40 @@ void fragment() {
 	float hz = mix(1.0, 1.0 - smoothstep(-0.05, 0.55, dot(rd, normalize(oc))), inside);   // (1 low round the sky, 0 overhead)
 	// (forward scattering: a glow round the sun - Henyey-Greenstein, g 0.72)
 	float mie = 0.0218 / pow(1.5184 - 1.44 * mu, 1.5) * mix(1.0, 1.5, inside);
-	for (int i = 0; i < 6; i++) {   // (closer together near you, where the air's thickest)
-		float k0 = float(i) / 6.0;
-		float k1 = float(i + 1) / 6.0;
-		k0 = mix(k0, k0 * k0, inside);
-		k1 = mix(k1, k1 * k1, inside);
-		float seg = span * (k1 - k0);
-		vec3 p = oc + rd * (t0 + span * (k0 + k1) * 0.5);
-		float r = length(p);
-		float alt = clamp((r - r_planet) / H, 0.0, 1.0);
-		float d = exp(-alt * 3.4) * seg / H;
-		float sd = dot(p / r, sun_dir);
-		float lit = smoothstep(-0.18, 0.25, sd);
-		// The light where it lands: the lower the sun, the more air it came through -
-		// white at noon, golden, orange, the last of it deep red.
-		float warm = mix(1.0 - smoothstep(-0.02, 0.4, sd), warm_eye, inside);
-		vec3 sunc = mix(vec3(1.0, 0.97, 0.92), vec3(1.0, 0.36, 0.08), warm);
-		sunc = mix(sunc, vec3(0.8, 0.18, 0.14), smoothstep(0.75, 1.0, warm));
-		// The sky's own blue, dimmer and deeper as it falls; the sun's glow, golden low;
-		// opposite it at twilight, a rosy band.
-		// Overhead the blue deepens; low round the sky a band - orange, gold towards the
-		// sun, rose opposite it; the sun's glow.
-		// (by day: deep blue overhead, milky low down where you look through the most air)
-		vec3 blue = mix(tint.rgb * mix(vec3(1.0), vec3(0.36, 0.58, 0.98), inside * 0.85), mix(tint.rgb, vec3(0.82, 0.9, 1.0), 0.62), pow(hz, 3.2) * inside * 0.7 + (1.0 - inside) * 0.12);
-		vec3 col = mix(blue, vec3(0.14, 0.2, 0.5), warm * 0.85) * mix(1.0, 0.75, warm);
-		col = mix(col, sunc * 0.8, warm * hz * (0.25 + 0.75 * smoothstep(-0.4, 0.9, mu)));   // (low towards the sun: orange, gold)
-		col = mix(col, vec3(0.78, 0.38, 0.5), warm * hz * smoothstep(0.1, -0.8, mu) * 0.55);  // (low opposite: rose)
-		col += sunc * mie * mix(0.3, 0.45, warm);
-		dens += d;
-		light += col * lit * d;
+	// (standing in it, its colour's the same all along the ray - warm_eye's: worked out once, the samples only its density
+	// and light; from space each place its own)
+	vec3 blue = mix(tint.rgb * mix(vec3(1.0), vec3(0.36, 0.58, 0.98), inside * 0.85), mix(tint.rgb, vec3(0.82, 0.9, 1.0), 0.62), pow(hz, 3.2) * inside * 0.7 + (1.0 - inside) * 0.12);
+	if (inside >= 1.0) {
+		vec3 col = air_col(blue, warm_eye, hz, mu, mie);
+		for (int i = 0; i < 6; i++) {
+			float k0 = float(i * i) / 36.0;
+			float k1 = float((i + 1) * (i + 1)) / 36.0;
+			vec3 p = oc + rd * (t0 + span * (k0 + k1) * 0.5);
+			float r = length(p);
+			float d = exp(-clamp((r - r_planet) / H, 0.0, 1.0) * 3.4) * span * (k1 - k0) / H;
+			dens += d;
+			light += col * (smoothstep(-0.18, 0.25, dot(p / r, sun_dir)) * d);
+		}
+	} else {
+		for (int i = 0; i < 6; i++) {   // (closer together near you, where the air's thickest)
+			float k0 = float(i) / 6.0;
+			float k1 = float(i + 1) / 6.0;
+			k0 = mix(k0, k0 * k0, inside);
+			k1 = mix(k1, k1 * k1, inside);
+			float seg = span * (k1 - k0);
+			vec3 p = oc + rd * (t0 + span * (k0 + k1) * 0.5);
+			float r = length(p);
+			float alt = clamp((r - r_planet) / H, 0.0, 1.0);
+			float d = exp(-alt * 3.4) * seg / H;
+			float sd = dot(p / r, sun_dir);
+			float lit = smoothstep(-0.18, 0.25, sd);
+			// The light where it lands: the lower the sun, the more air it came through -
+			// white at noon, golden, orange, the last of it deep red.
+			float warm = mix(1.0 - smoothstep(-0.02, 0.4, sd), warm_eye, inside);
+			vec3 col = air_col(blue, warm, hz, mu, mie);
+			dens += d;
+			light += col * lit * d;
+		}
 	}
 	float ext = 1.0 - exp(-dens * strength * 1.6);
 	vec3 sc = light * strength * 1.1;

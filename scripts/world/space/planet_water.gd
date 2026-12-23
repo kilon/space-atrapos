@@ -435,6 +435,7 @@ static func make(shape: PlanetShape, stop: Array = [false]) -> PlanetWater:
 		w.stats["rapids_m"] += float(r["rapids"])
 	for s in w.spd:
 		w.stats["fastest"] = maxf(w.stats["fastest"], s)
+	w.native()   # (here, on its worker)
 	return w
 
 
@@ -1194,6 +1195,9 @@ func _seg(i: int, p: Vector3) -> Vector3:
 ## The ground's height at `d` (m above the radius; `h` as it was) with the lakes' bowls
 ## and the rivers' beds cut into it.
 func carve(d: Vector3, h: float) -> float:
+	var nat := _nat
+	if nat != null:
+		return nat.carve(d, h)
 	if pts.is_empty() and _lc_hash.is_empty():
 		return h
 	var key := _qkey(d, _hm)   # (both hashes: the same cells)
@@ -1239,6 +1243,37 @@ func carve(d: Vector3, h: float) -> float:
 			v = tb if h > tb else lerpf(tb, h, smoothstep(s - 0.2, s - 1.5, h))
 		out = minf(out, v)
 	return lerpf(out, h, inside) if touched else h
+
+
+## The same, native (native/src/ground.cpp: carve, wet - these functions, step by step): made once its lakes and rivers
+## are (PlanetShape gives it to its ground), null without the library.
+var _nat: RefCounted = null
+
+
+func native() -> RefCounted:
+	if _nat != null:
+		return _nat
+	var n := PlanetShape.NATIVE.make(&"AtrWater")
+	if n == null:
+		return null
+	n.setup([radius, _hm, _lhm, _lc_size, _shore_n, pts, rid, hw, lvl, _reach, _lc_p, _lc_l, _lc_b, _lk_level, _lk_depth, _lk_bmax]
+		+ _listed(_hash) + _listed(_lc_hash))
+	n.set_dep(dep)
+	_nat = n
+	return n
+
+
+## A hash as three lists: its keys, how many each has, all of theirs one after another.
+static func _listed(h: Dictionary) -> Array:
+	var k := PackedInt32Array()
+	var c := PackedInt32Array()
+	var all := PackedInt32Array()
+	for key: int in h:
+		var l: PackedInt32Array = h[key]
+		k.append(key)
+		c.append(l.size())
+		all.append_array(l)
+	return [k, c, all]
 
 
 ## The water's surface at `d` (m above the radius) where a lake or a river is
@@ -1321,6 +1356,9 @@ func river_at(d: Vector3) -> Dictionary:
 
 ## How wet the ground at `d` is (1 under the water and at its edge, fading up the banks over ~4 m).
 func wet(d: Vector3) -> float:
+	var nat := _nat
+	if nat != null:
+		return nat.wet(d)
 	var best := 0.0
 	var lf := _lake_field(d)
 	if lf.z >= 0.0:
@@ -1404,6 +1442,8 @@ func ford(roads: Array, stop: Array = [false]) -> PackedVector3Array:
 				nd[q] = minf(nd[q], lerpf(nd[q], FORD - 0.35, k))
 				ns[q] = minf(ns[q], lerpf(ns[q], RAPID_SPEED * 0.8, k))
 	dep = nd
+	if _nat != null:
+		_nat.set_dep(nd)
 	spd = ns
 	fords = out
 	return out
