@@ -1202,8 +1202,7 @@ static func mesh_layer(L: Dictionary, opts := {}) -> Dictionary:
 		var o: Dictionary = objs[i]
 		res[i] = mesh_object(o, object_opts(o, opts))
 	if bool(opts.get("threads", true)) and objs.size() > 1:
-		var gid := WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "ECurve mesher")
-		WorkerThreadPool.wait_for_group_task_completion(gid)
+		Jobs.side_by_side(objs.size(), one, "ECurve mesher")
 	else:
 		for i in objs.size():
 			one.call(i)

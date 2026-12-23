@@ -9,9 +9,9 @@ extends RefCounted
 ##   dome         - (ec_dome) two rings of RING and a 2 x 2 crown, arcs round and over;
 ##   blade        - (ec_blade: wings, fins, rims, horns) the sections its path needs (within BLADE_TOL), the old
 ##                  six-sided section and its bevels kept;
-##   fuselage     - (ec_fuselage) a grid of the stations and ring points it needs - RING_COLS round, more where its paint
-##                  or glass changes, the stations within ROW_TOL - its edges Catmull-Rom curves through them, smooth;
-##                  a hatch or windows cut in it: ship_ec.gd's (every station kept).
+##   fuselage     - (ec_fuselage) a grid of the stations and ring points it needs - where its paint, its glass or an
+##                  opening (the hatch, windows) changes, and where the curves between would leave the skin -, its edges
+##                  curves on the hull's own slopes, smooth.
 ## Boxes, plates, panels, discs, slabs: ship_ec.gd's (already the fewest). Used by ShipKit.Design when Engine meta
 ## "ship_ec_rec" names this script (MorpheasCage: Morpheas's conversion). No class_name (loaded by path).
 
@@ -24,8 +24,6 @@ const GAME_LEVEL := 1       # the game's meshes (ShipKit.finish: meta "mesh_leve
 const RING := 8             # points round a round thing
 const LATHE_TOL := 0.01     # a lathe's profile point dropped within this share of its radius of its neighbours' line
 const BLADE_TOL := 0.012    # m: a blade's section dropped within this of its neighbours' blend
-const RING_COLS := 8        # a fuselage's ring points at the least
-const ROW_TOL := 0.012      # m: a fuselage's station dropped within this of its neighbours' line
 
 
 class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
@@ -223,64 +221,160 @@ class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
 
 	## ShipKit.blade's: the sections of `path` ([[centre, half chord, thickness]...]) it needs, drawn as before.
 	func ec_blade(path: Array, zone: int, edge: int, inlay := [], flat := 0.55) -> void:
-		var keep := MCage.blade_sections(path, BLADE_TOL)
-		var sub: Array = []
-		for i: int in keep:
-			sub.append(path[i])
-		var il: Array = inlay
-		if inlay.size() >= 3 and keep.size() > 1:   # (its inlay's span as a share of the sections kept)
-			il = inlay.duplicate()
-			var n := float(path.size() - 1)
-			for s in [1, 2]:
-				var f := float(inlay[s]) * n
-				var at := 0.0
-				for k in keep.size() - 1:
-					if f >= float(keep[k]) and f <= float(keep[k + 1]):
-						at = (k + (f - float(keep[k])) / maxf(float(keep[k + 1] - keep[k]), 1.0)) / float(keep.size() - 1)
-						break
-					at = 1.0 if f > float(keep[k + 1]) else at
-				il[s] = at
-		set_meta("ec_raw", true)
-		ShipKit.blade(self, sub, zone, edge, il, flat)
-		set_meta("ec_raw", false)
+		# (its six lines along it curves on the drawn path's own slopes, a section only where they'd leave it by over
+		# BLADE_TOL or it turns a corner - since 2026-12-23: before, straight lines through a section a bend)
+		var n := path.size()
+		ec_group()
+		var rings: Array = []
+		var ups: Array = []
+		for i in n:   # (the sections ShipKit.blade draws)
+			var c: Vector3 = path[i][0]
+			var hc: Vector3 = path[i][1]
+			var along: Vector3 = (path[mini(i + 1, n - 1)][0] as Vector3) - (path[maxi(i - 1, 0)][0] as Vector3)
+			var up := hc.cross(along).normalized()
+			if up.y < 0.0:
+				up = -up
+			ups.append(up)
+			var t: float = float(path[i][2]) * 0.5
+			rings.append([c - hc, c - hc * flat + up * t, c + hc * flat + up * t, c + hc, c + hc * flat - up * t, c - hc * flat - up * t])
+		var keep := MCage.fit_path(rings, clampf(MCage.path_len(path) * 0.002, BLADE_TOL, 0.06))
+		var zones := [edge, zone, edge, edge, zone, edge]
+		for k in keep.size() - 1:
+			var i: int = keep[k]
+			var i1: int = keep[k + 1]
+			for f in 6:
+				var g := (f + 1) % 6
+				var n0 := ShipKit._face_n(rings[i][f], rings[i][g], rings[mini(i + 1, n - 1)][f], rings[maxi(i - 1, 0)][f], path[i][0])
+				var n1 := ShipKit._face_n(rings[i1][f], rings[i1][g], rings[mini(i1 + 1, n - 1)][f], rings[maxi(i1 - 1, 0)][f], path[i1][0])
+				quad_n(rings[i][f], rings[i][g], rings[i1][g], rings[i1][f], n0, n0, n1, n1, zones[f])
+		for e in [0, n - 1]:
+			ec_cap(rings[e], edge, ((path[e][0] as Vector3) - (path[1 if e == 0 else n - 2][0] as Vector3)).normalized())
+		for k in keep.size() - 1:
+			for f in 6:
+				_bez(rings[keep[k]][f], rings[keep[k + 1]][f], MCage.path_handles(rings, keep[k], keep[k + 1], f))
+		if inlay.size() < 3:
+			return
+		# The panel set on its top and bottom: its own span of the path, curved the same.
+		var w: float = inlay[3] if inlay.size() > 3 else 0.4
+		var lift: float = inlay[4] if inlay.size() > 4 else 0.02
+		var a := -1
+		var b := -1
+		for i in n - 1:   # (the sections ShipKit.blade lays it on)
+			if not (float(i + 1) / (n - 1) <= float(inlay[1]) or float(i) / (n - 1) >= float(inlay[2])):
+				a = i if a < 0 else a
+				b = i + 1
+		if a < 0:
+			return
+		var ks := {a: true, b: true}
+		for k: int in keep:
+			if k > a and k < b:
+				ks[k] = true
+		var ka: Array = ks.keys()
+		ka.sort()
+		for sgn: float in [1.0, -1.0]:
+			ec_group()
+			var rs: Array = []
+			for i in n:
+				var c: Vector3 = path[i][0]
+				var hc: Vector3 = path[i][1]
+				var off: Vector3 = (ups[i] as Vector3) * (float(path[i][2]) * 0.5 + lift) * sgn
+				rs.append([c - hc * w + off, c + hc * w + off])
+			for k in ka.size() - 1:
+				var u0: Vector3 = (ups[ka[k]] as Vector3) * sgn
+				var u1: Vector3 = (ups[ka[k + 1]] as Vector3) * sgn
+				quad_n(rs[ka[k]][0], rs[ka[k]][1], rs[ka[k + 1]][1], rs[ka[k + 1]][0], u0, u0, u1, u1, int(inlay[0]))
+			for k in ka.size() - 1:
+				for f in 2:
+					_bez(rs[ka[k]][f], rs[ka[k + 1]][f], MCage.path_handles(rs, ka[k], ka[k + 1], f))
 
 	## ShipKit.fuselage's skin: the stations and ring points it needs (every one where a hatch or windows are cut).
 	func ec_fuselage(d: Object, h: Object, rings: Array, norms: Array, hatch: Array, ports: Array, zone_of: Callable, flat: bool, opts: Dictionary) -> void:
-		if not hatch.is_empty() or not ports.is_empty() or flat:
-			EC.fuselage(d, h, rings, norms, hatch, ports, zone_of, flat, opts)
-			return
+		# (a light cage, its openings with it, since 2026-12-23 - a hull with a hatch or windows kept every station and ring
+		# point before: a point a mesh vertex. A ring or a line stays only where its paint or an opening changes, or where
+		# the curves through the ones kept - on the hull's own slopes - would leave the skin by more than `tol`)
 		var n: int = h.n
 		var S: float = d.S
+		var tol := clampf(S * 0.0016, 0.015, 0.12)
 		var gl: Rec = d.glass
 		var nr := rings.size()
+		var R: Array = []
+		var NR: Array = []
+		var T: Array = []    # (each ring point's way round, 0 .. 1: moved where an opening's edges take it)
+		var snapped := {}    # (Vector2i(ring, point): on an opening's level edge)
+		for i in nr:
+			R.append((rings[i] as PackedVector3Array).duplicate())
+			NR.append((norms[i] as PackedVector3Array).duplicate())
+			var tr := PackedFloat32Array()
+			for j in n:
+				tr.append(float(j) / n)
+			T.append(tr)
+		var zs := PackedFloat32Array()
+		for st: Dictionary in h.st:
+			zs.append(float(st["z"]))
+		var fz := {}         # (faces of an opening: -1 the hatch's hole; a window's glass and frame)
+		var bars: Array = []   # (the posts between a window's panes [z, top, bottom]: strips on the glass - cut into the skin, each took two rings right round the ship)
+		var holes := 0
+		var ported := 0
+		if not hatch.is_empty():
+			var js: Array = EC._snap(h, R, NR, float(hatch[0]), float(hatch[1]), [float(hatch[3]), float(hatch[2])], false)
+			if js.size() == 2:
+				_note_snap(h, T, snapped, zs, hatch, js, [float(hatch[3]), float(hatch[2])], false)
+				for i in nr - 1:
+					var zm := (zs[i] + zs[i + 1]) * 0.5
+					if zm > float(hatch[0]) and zm < float(hatch[1]):
+						for j in range(js[0], js[1]):
+							fz[Vector2i(i, j)] = -1
+							holes += 1
+		for pt: Array in ports:
+			var y0 := float(pt[2])
+			var y1 := float(pt[3])
+			var pf: float = ShipKit.PORT_FRAME
+			var js: Array = EC._snap(h, R, NR, float(pt[0]), float(pt[1]), [y1 + pf, y1, y0, y0 - pf], true)
+			if js.size() != 4:
+				continue
+			_note_snap(h, T, snapped, zs, pt, js, [y1 + pf, y1, y0, y0 - pf], true)
+			bars.append_array(ShipKit._mullions(pt).map(func(zk: float) -> Array: return [zk, y1, y0]))
+			for i in nr - 1:
+				var zm := (zs[i] + zs[i + 1]) * 0.5
+				if zm <= float(pt[0]) or zm >= float(pt[1]):
+					continue
+				for j in range(js[0], js[3]):
+					var zone: int = EmpireKit.STEEL if j < js[1] or j >= js[2] else -2
+					fz[Vector2i(i, j)] = zone
+					fz[Vector2i(i, n - 1 - j)] = zone
+					ported += 2
 		var Z: Array = []   # (each fine face's zone, as the old skin had it)
 		for i in nr - 1:
-			var zm := (float(h.st[i]["z"]) + float(h.st[i + 1]["z"])) * 0.5
+			var zm := (zs[i] + zs[i + 1]) * 0.5
 			var row := PackedInt32Array()
 			for j in n:
 				var j1 := (j + 1) % n
-				row.append(int(zone_of.call(zm / S, (j + 0.5) / n, (rings[i][j].y + rings[i][j1].y + rings[i + 1][j1].y + rings[i + 1][j].y) * 0.25)))
+				var key := Vector2i(i, j)
+				row.append(int(fz[key]) if fz.has(key) else int(zone_of.call(zm / S, (j + 0.5) / n, (R[i][j].y + R[i][j1].y + R[i + 1][j1].y + R[i + 1][j].y) * 0.25)))
 			Z.append(row)
-		var cols := {}
-		for k in RING_COLS:
-			cols[roundi(float(k) * n / RING_COLS) % n] = true
-		for i in nr - 1:   # (where the paint or the glass changes round it)
+		var rows := {0: true, nr - 1: true}
+		var cols := {0: true, n / 2: true}
+		for i in nr - 1:
+			if i > 0 and Z[i] != Z[i - 1]:
+				rows[i] = true
 			for j in n:
 				if Z[i][j] != Z[i][(j + n - 1) % n]:
 					cols[j] = true
+		# (round it: each stretch halved till its curve holds the skin at the rings; along it the same; round again at the new rings)
+		var I: Array = rows.keys()
+		for turn in 2:
+			var J0: Array = cols.keys()
+			J0.sort()
+			for k in J0.size():
+				MCage.fit_cols(rings, norms, I if turn > 0 else range(0, nr, maxi(nr / 12, 1)), int(J0[k]), int(J0[k + 1]) if k + 1 < J0.size() else n, n, tol, cols, flat)
+			var I0: Array = rows.keys()
+			I0.sort()
+			for k in I0.size() - 1:
+				MCage.fit_rows(rings, norms, zs, cols.keys(), int(I0[k]), int(I0[k + 1]), tol, rows, flat)
+			I = rows.keys()
+			I.sort()
 		var J: Array = cols.keys()
 		J.sort()
-		var rows := {0: true, nr - 1: true}
-		for i in range(1, nr - 1):
-			if Z[i] != Z[i - 1]:
-				rows[i] = true
-		MCage.rows_dp(rings, J, 0, nr - 1, ROW_TOL, rows)
-		var I: Array = rows.keys()
-		I.sort()
-		J = MCage.cols_fit(rings, I, J, n, ROW_TOL)   # (round it: the ring points its curves need - a chine, a flat)
-		MCage.rows_dp(rings, J, 0, nr - 1, ROW_TOL, rows)
-		I = rows.keys()
-		I.sort()
 		if J.size() % 2 == 1:   # (an even count: its ends grid-filled)
 			var best := 0
 			var gap := 0
@@ -291,14 +385,30 @@ class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
 					best = b
 			J.append((int(J[best]) + gap / 2) % n)
 			J.sort()
+		for i: int in I:   # (a line of points an opening's edge was slid past: put back between its neighbours - never a fold)
+			var tr: PackedFloat32Array = T[i]
+			var lo := 0.0
+			for b in range(1, J.size()):
+				var j: int = J[b]
+				if not snapped.has(Vector2i(i, j)):
+					var c := b + 1
+					while c < J.size() and not snapped.has(Vector2i(i, int(J[c]))):
+						c += 1
+					var hi: float = tr[J[c]] if c < J.size() else 1.0
+					if tr[j] <= lo + 0.002 or tr[j] >= hi - 0.002:
+						tr[j] = lerpf(lo, hi, 1.0 / (c - b + 1))
+						R[i][j] = ShipKit.Hull.at(h.st[i], tr[j])
+						NR[i][j] = h.nrm(zs[i], tr[j])
+				lo = tr[j]
+			T[i] = tr
 		var G: Array = []
 		var GN: Array = []
 		for i: int in I:
 			var gr: Array = []
 			var gn: Array = []
 			for j: int in J:
-				gr.append(rings[i][j])
-				gn.append(norms[i][j])
+				gr.append(R[i][j])
+				gn.append(NR[i][j])
 			G.append(gr)
 			GN.append(gn)
 		var m := J.size()
@@ -317,7 +427,10 @@ class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
 				if rec._newell(ps).dot(nn[0] + nn[1] + nn[2] + nn[3]) < 0.0:
 					ps = [ps[0], ps[3], ps[2], ps[1]]
 					nn = [nn[0], nn[3], nn[2], nn[1]]
-				rec.ec_face(ps, nn, maxi(zone, 0), 0.0, grp)
+				if flat and zone != -2:   # (a faceted design: flat faces, straight edges)
+					rec._flat(ps, zone, Vector3(0, float(h.st[I[a]]["mid"]), zs[I[a]]))
+				else:
+					rec.ec_face(ps, nn, maxi(zone, 0), 0.0, grp)
 		var s0: Dictionary = h.st[0]
 		for q: Array in EC.cap_quads(G[0], Vector3(0, 0, -1)):   # (the nose's tip)
 			var mid: Vector3 = (q[0][0] + q[0][1] + q[0][2] + q[0][3]) * 0.25
@@ -337,21 +450,81 @@ class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
 		else:
 			for q: Array in EC.door_ring(last, float(door[0]), float(door[2]), float(door[2]) + float(door[1]), float(sl["z"])):
 				_flat(q, tz, Vector3(0, sl["mid"], sl["z"]) - Vector3(0, 0, 1))
-		for rec: Rec in [self, gl]:   # (its grid's edges curves through its points: Catmull-Rom round and along)
+		for rec: Rec in [self, gl]:   # (its grid's edges curves on the hull's own slopes, round and along)
 			var o: Dictionary = rec._obj()
-			o["smooth"] = true
-			for a in G.size():
+			o["smooth"] = not flat or rec == gl
+			for a in (0 if flat else G.size()):
+				var i: int = I[a]
+				var st: Dictionary = h.st[i]
 				for b in m:
-					var p0: Vector3 = G[a][b]
-					var pr: Vector3 = G[a][(b + m - 1) % m]
-					var p1: Vector3 = G[a][(b + 1) % m]
-					var p2: Vector3 = G[a][(b + 2) % m]
-					rec._curve(o, p0, p1, pr, p2, a == 0 or a == G.size() - 1)   # (its nose's and transom's rims creases: the caps flat)
+					var j: int = J[b]
+					var jn: int = J[(b + 1) % m]
+					var t0: float = T[i][j]
+					var dt := fposmod(float(T[i][jn]) - t0, 1.0)
+					if dt > 0.5:   # (two of an opening's levels at one place, where the skin doesn't reach them)
+						dt = 0.0
+					var e := 1.0 / n   # (as fit_cols: a squarish section turns too sharply for a finer look)
+					var v0: Vector3 = (ShipKit.Hull.at(st, fposmod(t0 + e, 1.0)) - ShipKit.Hull.at(st, fposmod(t0 - e, 1.0))) / (2.0 * e)
+					var t1 := t0 + dt
+					var v1: Vector3 = (ShipKit.Hull.at(st, fposmod(t1 + e, 1.0)) - ShipKit.Hull.at(st, fposmod(t1 - e, 1.0))) / (2.0 * e)
+					var q0: Vector3 = G[a][b]
+					var q1: Vector3 = G[a][(b + 1) % m]
+					var fit := 1.0   # (its slopes shortened where the whole of them would swing past the section)
+					var off := INF
+					for f: float in [1.0, 0.75, 0.5, 0.25, 0.0]:
+						var w := 0.0
+						for u: float in [0.25, 0.5, 0.75]:
+							var tu := fposmod(t0 + dt * u, 1.0)
+							w = maxf(w, absf((MCage.hermite(q0, v0 * dt * f, q1, v1 * dt * f, u) - ShipKit.Hull.at(st, tu)).dot(h.nrm(zs[i], tu))))
+						if w < off - 0.001:
+							off = w
+							fit = f
+						if off <= tol:
+							break
+					rec._bez(q0, q1, PackedVector3Array([q0 + v0 * dt * fit / 3.0, q1 - v1 * dt * fit / 3.0]), a == 0 or a == G.size() - 1)   # (its nose's and transom's rims creases: the caps flat)
 					if a + 1 < G.size():
-						rec._curve(o, p0, G[a + 1][b], G[a - 1][b] if a > 0 else Vector3.INF, G[a + 2][b] if a + 2 < G.size() else Vector3.INF)
+						var i1: int = I[a + 1]
+						var dz := zs[i1] - zs[i]
+						var w0 := MCage.slope_along(rings, zs, i, j)
+						var w1 := MCage.slope_along(rings, zs, i1, j)
+						if range(i, i1 + 1).all(func(q: int) -> bool: return snapped.has(Vector2i(q, j))):   # (an opening's edge: level, on the skin)
+							w0 = ((R[i + 1][j] as Vector3) - R[i][j]) / maxf(zs[i + 1] - zs[i], 1e-5)
+							w1 = ((R[i1][j] as Vector3) - R[i1 - 1][j]) / maxf(zs[i1] - zs[i1 - 1], 1e-5)
+						rec._bez(G[a][b], G[a + 1][b], PackedVector3Array([(G[a][b] as Vector3) + w0 * dz / 3.0, (G[a + 1][b] as Vector3) - w1 * dz / 3.0]))
+			if not flat:   # (Smooth where that's as good: its handles then follow a point you move)
+				MCage.smooth_auto(o, tol * 0.6, true)
 		ec_end_object()
 		gl.ec_end_object()
-		d.set_meta("ec_skin", {"hole": 0, "ported": 0, "cage": [I.size(), m], "object": skin})
+		for bar: Array in bars:
+			var zk: float = bar[0]
+			var w: float = ShipKit.PORT_MULLION
+			var t0 := float(h.t_at(zk, bar[1]))
+			var t1 := float(h.t_at(zk, bar[2]))
+			for side: float in [1.0, -1.0]:
+				var up: Vector3 = ShipKit.Hull.at(h.sec(zk), t0 if side > 0.0 else 1.0 - t0)
+				var dn: Vector3 = ShipKit.Hull.at(h.sec(zk), t1 if side > 0.0 else 1.0 - t1)
+				var mid: Vector3 = ShipKit.Hull.at(h.sec(zk), (t0 + t1) * 0.5 if side > 0.0 else 1.0 - (t0 + t1) * 0.5)
+				var o := Vector3(side * (0.02 + maxf(0.0, absf(mid.x) - absf(up.x + dn.x) * 0.5)), 0, 0)   # (over the glass's bulge)
+				var dz := Vector3(0, 0, w)
+				_flat([up + o - dz, up + o + dz, dn + o + dz, dn + o - dz], EmpireKit.STEEL, Vector3(0, mid.y, zk))
+		if not hatch.is_empty():
+			d.set_meta("hatch_skin", [get_instance_id(), "ec", skin])
+		d.set_meta("ec_skin", {"hole": holes, "ported": ported, "cage": [I.size(), m], "object": skin})
+
+	## The ring points EC._snap slid onto an opening's levels `ys` (`js`: which), their ways round kept in `T`.
+	func _note_snap(h: Object, T: Array, snapped: Dictionary, zs: PackedFloat32Array, span: Array, js: Array, ys: Array, both: bool) -> void:
+		for i in zs.size():
+			if zs[i] < float(span[0]) - 0.001 or zs[i] > float(span[1]) + 0.001:
+				continue
+			for k in js.size():
+				var t := float(h.t_at(zs[i], ys[k]))
+				var tr: PackedFloat32Array = T[i]
+				tr[int(js[k])] = t
+				snapped[Vector2i(i, int(js[k]))] = true
+				if both:
+					tr[h.n - int(js[k])] = 1.0 - t
+					snapped[Vector2i(i, h.n - int(js[k]))] = true
+				T[i] = tr
 
 	## A loft (a hull of sections, 8 round): a section dropped where its ring lies within BLADE_TOL of its kept
 	## neighbours' blend and the paint (zone_of) is the same either side of it - a long straight run one band.
@@ -489,6 +662,176 @@ class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
 		super._finalize(o)
 		MCage.smooth_auto(o)
 
+	## An armoured body (ship_armour.gd's shell: its hook ec_shell): a ring at each plate's either end, a point a corner of
+	## it, every edge round it and along it one curve - the subdivision makes the roundness, not points (the user,
+	## 2026-12-23: "the whole point of e-curves is to be a definition of a much more complex geometry"). A groove is one row
+	## of faces, its edges along dipping `depth` in; sharp only at its lips.
+	func ec_shell(rings: Array, zones: Array, skip: Array, caps: Array, cap_zone: int, groove: float, depth: float) -> void:
+		ec_group()
+		var A: GDScript = load("res://scripts/world/models/ship_armour.gd")
+		var n := (rings[0] as Array).size()
+		var last := rings.size() - 2
+		sg += 1
+		var grp := sg
+		var prev := {}
+		for i in last + 1:
+			var g := minf(groove / maxf((A.call("_mid", rings[i]) as Vector3).distance_to(A.call("_mid", rings[i + 1])), 0.01), 0.3)
+			var f0 := 0.0 if i == 0 else g
+			var f1 := 1.0 if i == last else 1.0 - g
+			var at := func(f: float) -> Dictionary: return A.call("cage_ring", A.call("_at", rings, i, f), skip)
+			var a: Dictionary = at.call(f0)
+			var b: Dictionary = at.call(f1)
+			if not prev.is_empty():   # (the groove before it)
+				var c0: Vector3 = A.call("_mid", prev["p"])
+				var c1: Vector3 = A.call("_mid", a["p"])
+				var dip: Array = []
+				for j in n:
+					var p0: Vector3 = prev["p"][j]
+					var p1: Vector3 = a["p"][j]
+					dip.append(PackedVector3Array([p0.lerp(p1, 0.25) + (c0 - p0).normalized() * depth * 1.33, p0.lerp(p1, 0.75) + (c1 - p1).normalized() * depth * 1.33]))
+				_band(prev, a, dip, EmpireKit.IRON, skip, grp)
+			var e := 0.02
+			var a2: Dictionary = at.call(f0 + e)
+			var b2: Dictionary = at.call(f1 - e)
+			var along: Array = []
+			for j in n:
+				var k := (f1 - f0) / 3.0 / e
+				along.append(PackedVector3Array([(a["p"][j] as Vector3) + ((a2["p"][j] as Vector3) - (a["p"][j] as Vector3)) * k, (b["p"][j] as Vector3) + ((b2["p"][j] as Vector3) - (b["p"][j] as Vector3)) * k]))
+			_band(a, b, along, zones[i], skip, grp)
+			_ring_edges(a, skip, i > 0)
+			_ring_edges(b, skip, i < last)
+			if i == 0 and caps[0]:
+				_shell_end(a, cap_zone, ((A.call("_mid", rings[0]) as Vector3) - (A.call("_mid", rings[1]) as Vector3)).normalized())
+			if i == last and caps[1]:
+				_shell_end(b, cap_zone, ((A.call("_mid", rings[last + 1]) as Vector3) - (A.call("_mid", rings[last]) as Vector3)).normalized())
+			prev = b
+		ec_group()
+
+	## One row of a shell's faces between its rings `a` and `b`, `along`: each corner's curve from one to the other.
+	func _band(a: Dictionary, b: Dictionary, along: Array, zone: Variant, skip: Array, grp: int) -> void:
+		var n := (a["p"] as Array).size()
+		var mid := Vector3.ZERO
+		for j in n:
+			mid += ((a["p"][j] as Vector3) + (b["p"][j] as Vector3)) / (2.0 * n)
+		for j in n:
+			if j in skip:
+				continue
+			var k := (j + 1) % n
+			var ps := [a["p"][j], a["p"][k], b["p"][k], b["p"][j]]
+			var nr := _newell(ps).normalized()
+			if nr.dot(((ps[0] as Vector3) + ps[1] + ps[2] + ps[3]) * 0.25 - mid) < 0.0:
+				ps = [ps[0], ps[3], ps[2], ps[1]]
+				nr = -nr
+			ec_face(ps, [nr, nr, nr, nr], int(zone[j]) if zone is Array else int(zone), 0.0, grp)
+		for j in n:
+			_bez(a["p"][j], b["p"][j], along[j])
+
+	func _ring_edges(r: Dictionary, skip: Array, sharp: bool) -> void:
+		var n := (r["p"] as Array).size()
+		for j in n:
+			if not j in skip:
+				_bez(r["p"][j], r["p"][(j + 1) % n], r["c"][j], sharp)
+
+	## A shell's end closed: its ring filled with quads (five corners: a point in the middle of its hidden side).
+	func _shell_end(r: Dictionary, zone: int, out: Vector3) -> void:
+		var p: Array = r["p"]
+		if p.size() != 5:
+			ec_cap(p, zone, out)
+			return
+		var h: PackedVector3Array = r["c"][4]
+		var m := ((p[4] as Vector3) + (p[0] as Vector3)) * 0.5
+		if h.size() == 2:
+			m = ((p[4] as Vector3) + (h[0] + h[1]) * 3.0 + (p[0] as Vector3)) / 8.0
+		sg += 1
+		for q: Array in [[p[0], p[1], p[2], m], [m, p[2], p[3], p[4]]]:
+			if _newell(q).dot(out) < 0.0:
+				q = [q[0], q[3], q[2], q[1]]
+			ec_face(q, [out, out, out, out], zone, 0.0, sg)
+
+	## ShipKit.loft's: the rings its shape needs (within a hair of the drawn ones), RING points round each, curved round
+	## and along - a few points for a smooth body.
+	func ec_loft(keys: Array, zone: Variant, caps: Array, glow := 0.0) -> void:
+		ec_group()
+		var rings: Array = []
+		var big := 0.0
+		for k: Array in keys:
+			var ring: Array = []
+			for j in RING:
+				var q: Vector2 = ShipKit.round_at(TAU * j / RING, k[3])
+				ring.append((k[0] as Vector3) + (k[1] as Vector3) * q.x + (k[2] as Vector3) * q.y)
+			rings.append(ring)
+			big = maxf(big, maxf((k[1] as Vector3).length(), (k[2] as Vector3).length()))
+		var last := keys.size() - 1
+		var keep: Array = []
+		var from := 0
+		for i in last:   # (each run of one colour its own rings)
+			if i == last - 1 or (zone is Array and int(zone[i + 1]) != int(zone[i])):
+				for k: int in MCage.fit_path(rings.slice(from, i + 2), maxf(big * 0.03, 0.004)):
+					if keep.is_empty() or int(keep[-1]) != from + k:
+						keep.append(from + k)
+				from = i + 1
+		for w in keep.size() - 1:
+			var a: int = keep[w]
+			var b: int = keep[w + 1]
+			var ca: Vector3 = keys[a][0]
+			var cb: Vector3 = keys[b][0]
+			for j in RING:
+				var g := (j + 1) % RING
+				var n0 := ((rings[a][j] as Vector3) - ca).normalized()
+				var n1 := ((rings[a][g] as Vector3) - ca).normalized()
+				quad_n(rings[a][j], rings[a][g], rings[b][g], rings[b][j], n0, n1, ((rings[b][g] as Vector3) - cb).normalized(), ((rings[b][j] as Vector3) - cb).normalized(), int(zone[a]) if zone is Array else int(zone), glow)
+		if caps[0]:
+			ec_cap(rings[0], int(zone[0]) if zone is Array else int(zone), ((keys[0][0] as Vector3) - keys[1][0]).normalized())
+		if caps[1]:
+			ec_cap(rings[last], int(zone[last - 1]) if zone is Array else int(zone), ((keys[last][0] as Vector3) - keys[last - 1][0]).normalized())
+		for w in keep.size():
+			var a: int = keep[w]
+			var h := MCage.round_handles(keys[a][3])
+			for j in RING:   # (round it: each eighth of the section's own curve)
+				var g := (j + 1) % RING
+				var hs := PackedVector3Array()
+				for e in 2:
+					var q: Vector2 = h[e] if j % 2 == 0 else h[1 - e]
+					if j % 2 == 1:
+						q = Vector2(q.y, q.x)
+					q = q.rotated(PI * 0.5 * (j / 2))
+					hs.append((keys[a][0] as Vector3) + (keys[a][1] as Vector3) * q.x + (keys[a][2] as Vector3) * q.y)
+				_bez(rings[a][j], rings[a][g], hs, (w == 0 and caps[0]) or (w == keep.size() - 1 and caps[1]))
+			if w < keep.size() - 1:
+				for j in RING:
+					_bez(rings[a][j], rings[keep[w + 1]][j], MCage.path_handles(rings, a, keep[w + 1], j))
+		ec_group()
+
+	## The edge p0 -> p1 (if this object has it) a curve with handles `h`.
+	func _bez(p0: Vector3, p1: Vector3, h: PackedVector3Array, sharp := false) -> void:
+		var o := _obj()
+		var ia := _have(o, p0)
+		var ib := _have(o, p1)
+		if ia < 0 or ib < 0 or ia == ib or h.size() != 2 or not _edge_in(o, ia, ib):
+			return
+		ECO.set_edge(o, ia, ib, ECO.BEZIER, h, int(ECO.edge(o, ia, ib)["s"]) | (ECO.SHARP if sharp else 0))
+
+	## A bent plate (ShipKit._petal's: `pt`.call(u, v, up), each -1 .. 1): six faces, its long edges curves.
+	func ec_bent(pt: Callable, zone: int, _inner: Vector3) -> void:
+		ec_group()
+		var P := func(u: float, v: float, w: float) -> Vector3: return pt.call(u, v, w)
+		var c: Vector3 = P.call(0.0, 0.0, 0.0)
+		for q: Array in [[[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [[-1, -1, -1], [-1, 1, -1], [1, 1, -1], [1, -1, -1]],
+				[[-1, -1, 1], [-1, -1, -1], [1, -1, -1], [1, -1, 1]], [[-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]],
+				[[-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [-1, -1, -1]], [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]]]:
+			var ps: Array = q.map(func(k: Array) -> Vector3: return P.call(k[0], k[1], k[2]))
+			var nr := _newell(ps).normalized()
+			if nr.dot(((ps[0] as Vector3) + ps[1] + ps[2] + ps[3]) * 0.25 - c) < 0.0:
+				ps = [ps[0], ps[3], ps[2], ps[1]]
+				nr = -nr
+			ec_face(ps, [nr, nr, nr, nr], zone)
+		for w: float in [-1.0, 1.0]:
+			for e: float in [-1.0, 1.0]:
+				for k: Array in [[P.call(-1.0, e, w), P.call(0.0, e, w), P.call(1.0, e, w)], [P.call(e, -1.0, w), P.call(e, 0.0, w), P.call(e, 1.0, w)]]:
+					var m: Vector3 = (k[1] as Vector3) * 2.0 - ((k[0] as Vector3) + (k[2] as Vector3)) * 0.5
+					_bez(k[0], k[2], PackedVector3Array([(k[0] as Vector3).lerp(m, 2.0 / 3.0), (k[2] as Vector3).lerp(m, 2.0 / 3.0)]))
+		ec_group()
+
 	## The edge p0 -> p1 (if this object has it) a Catmull-Rom curve with its neighbours prev / next (INF: none); `sharp`: a crease.
 	func _curve(o: Dictionary, p0: Vector3, p1: Vector3, prev: Vector3, next: Vector3, sharp := false) -> void:
 		var ia := _have(o, p0)
@@ -500,25 +843,99 @@ class Rec extends "res://scripts/world/models/ship_ec.gd".Rec:
 
 ## The helpers (static: the recorder calls them by MCage - this script).
 class MCage:
+	## The handles of a section's first eighth (from its side to its corner), `sq` square: on the curve at its ends and middle.
+	static func round_handles(sq: float) -> Array:
+		var p1: Vector2 = ShipKit.round_at(PI * 0.25, sq)
+		var d: Vector2 = (ShipKit.round_at(PI * 0.125, sq) - (Vector2(1, 0) + p1) * 0.5) * 8.0 / 3.0
+		var h1 := maxf(d.x, 0.02)
+		return [Vector2(1, maxf(d.y + d.x, 0.02)), p1 + Vector2(h1, -h1)]
+
+	## The skin's slope along the ship (a metre of z) at ring `i`, point `j`.
+	static func slope_along(rings: Array, zs: PackedFloat32Array, i: int, j: int) -> Vector3:
+		var i0 := maxi(i - 1, 0)
+		var i1 := mini(i + 1, rings.size() - 1)
+		return ((rings[i1][j] as Vector3) - rings[i0][j]) / maxf(zs[i1] - zs[i0], 1e-5)
+
+	static func hermite(p0: Vector3, m0: Vector3, p1: Vector3, m1: Vector3, u: float) -> Vector3:
+		var u2 := u * u
+		var u3 := u2 * u
+		return p0 * (2.0 * u3 - 3.0 * u2 + 1.0) + m0 * (u3 - 2.0 * u2 + u) + p1 * (3.0 * u2 - 2.0 * u3) + m1 * (u3 - u2)
+
+	## The lines along needed between ring points a and b (b may be n: the first): halved while the curves between them leave
+	## the skin by over `tol` at any of the rings `at` (or turn over a quarter round). The left side's mirror the right's.
+	static func fit_cols(rings: Array, norms: Array, at: Array, a: int, b: int, n: int, tol: float, cols: Dictionary, flat := false) -> void:
+		if b - a < 2:
+			return
+		var worst := INF if b - a > n / 4 else 0.0
+		if worst == 0.0:
+			for i: int in at:
+				var r: PackedVector3Array = rings[i]
+				var m0 := (r[(a + 1) % n] - r[(a + n - 1) % n]) * 0.5 * (b - a)
+				var m1 := (r[(b + 1) % n] - r[(b + n - 1) % n]) * 0.5 * (b - a)
+				if flat:
+					m0 = r[b % n] - r[a]
+					m1 = m0
+				for k in range(a + 1, b):
+					worst = maxf(worst, absf((hermite(r[a], m0, r[b % n], m1, float(k - a) / (b - a)) - r[k]).dot(norms[i][k])))
+		if worst <= tol:
+			return
+		var c := (a + b) / 2 if a < n / 2 else (a + b + 1) / 2
+		cols[c] = true
+		fit_cols(rings, norms, at, a, c, n, tol, cols, flat)
+		fit_cols(rings, norms, at, c, b, n, tol, cols, flat)
+
+	## The rings needed between rings a and b: split where the curves along leave the skin most, while by over `tol`.
+	static func fit_rows(rings: Array, norms: Array, zs: PackedFloat32Array, cols: Array, a: int, b: int, tol: float, rows: Dictionary, flat := false) -> void:
+		if b - a < 2:
+			return
+		var dz := zs[b] - zs[a]
+		var worst := 0.0
+		var at := -1
+		for k in range(a + 1, b):
+			for j: int in cols:
+				var u := (zs[k] - zs[a]) / dz
+				var q: Vector3 = (rings[a][j] as Vector3).lerp(rings[b][j], u) if flat else hermite(rings[a][j], slope_along(rings, zs, a, j) * dz, rings[b][j], slope_along(rings, zs, b, j) * dz, u)
+				var e := absf((q - rings[k][j]).dot(norms[k][j]))
+				if e > worst:
+					worst = e
+					at = k
+		if worst <= tol:
+			return
+		rows[at] = true
+		fit_rows(rings, norms, zs, cols, a, at, tol, rows, flat)
+		fit_rows(rings, norms, zs, cols, at, b, tol, rows, flat)
+
 	## Object `o`'s curved edges whose handles are the ones the loop gives (Catmull-Rom through its neighbours - what the
 	## recorder computed) made Smooth (AUTO: the handles follow the points as they move, none drawn to drag) rather than
 	## Freestyle (handles of their own - only the user makes those; the user, 2026-12-10: "why is that?"). The shape is
 	## unchanged. In place; how many edges changed.
-	static func smooth_auto(o: Dictionary) -> int:
+	## `within`: also those whose Catmull-Rom handles are that near their own (m); `inner`: not on an open rim (two objects
+	## meeting along it keep the very same curve).
+	static func smooth_auto(o: Dictionary, within := 0.0, inner := false) -> int:
 		var p: PackedVector3Array = o.get("p", PackedVector3Array())
 		if p.is_empty() or not (o.get("e") is Dictionary):
 			return 0
 		var box := AABB(p[0], Vector3.ZERO)
 		for q in p:
 			box = box.expand(q)
-		var tol := maxf(box.get_longest_axis_size() * 1e-5, 1e-6)
+		var tol := maxf(maxf(box.get_longest_axis_size() * 1e-5, 1e-6), within)
 		var n := 0
+		var uses := {}
+		if inner:
+			var fs: PackedInt32Array = o["f"]
+			for q in fs.size():   # (4 a face)
+				var a := fs[q]
+				var b := fs[q - 3 if q % 4 == 3 else q + 1]
+				var key := Vector2i(mini(a, b), maxi(a, b))
+				uses[key] = int(uses.get(key, 0)) + 1
 		var es: Dictionary = o["e"]
 		for k: Vector2i in es.keys():
 			var e: Dictionary = es[k]
 			var c: PackedVector3Array = e.get("c", PackedVector3Array())
 			var fl := int(e.get("s", 0))
 			if int(e.get("k", 0)) != 1 or c.size() != 2 or fl & 4:   # (BEZIER, one span, not AUTO yet)
+				continue
+			if inner and int(uses.get(Vector2i(mini(k.x, k.y), maxi(k.x, k.y)), 0)) < 2:
 				continue
 			var auto: Dictionary = ECC.of({"p": p, "f": o["f"], "e": {k: {"k": 1, "c": PackedVector3Array(), "s": fl | 4}}}, k.x, k.y)
 			var ac: PackedVector3Array = auto["c"]
@@ -562,98 +979,72 @@ class MCage:
 		_dp(pts, a, worst, tol, keep)
 		_dp(pts, worst, b, tol, keep)
 
-	## A blade path's section indices it needs: a section dropped when its centre, half chord and thickness are within
-	## tol of the blend of its kept neighbours (by its place between them along the path).
-	static func blade_sections(path: Array, tol: float) -> Array:
-		var n := path.size()
-		if n <= 2:
-			return range(n)
+	static func path_len(path: Array) -> float:
+		var l := 0.0
+		for i in range(1, path.size()):
+			l += (path[i][0] as Vector3).distance_to(path[i - 1][0])
+		return l
+
+	## Does line `f` of the sections `rings` turn a corner at section `i` (over 35 degrees)?
+	static func path_corner(rings: Array, i: int, f: int) -> bool:
+		if i <= 0 or i >= rings.size() - 1:
+			return true
+		var u: Vector3 = (rings[i][f] as Vector3) - rings[i - 1][f]
+		var v: Vector3 = (rings[i + 1][f] as Vector3) - rings[i][f]
+		return u.length_squared() > 1e-8 and v.length_squared() > 1e-8 and u.angle_to(v) > 0.61
+
+	## Line f's slope (a section on) at section i as seen from the span towards `to`: its own side only at a corner.
+	static func path_slope(rings: Array, i: int, to: int, f: int) -> Vector3:
+		var n := rings.size()
+		if not path_corner(rings, i, f):
+			return ((rings[i + 1][f] as Vector3) - rings[i - 1][f]) * 0.5
+		var d := 1 if to > i else -1
+		var p0: Vector3 = rings[i][f]
+		var p1: Vector3 = rings[i + d][f]
+		if absi(to - i) < 2:
+			return (p1 - p0) * float(d)
+		var p2: Vector3 = rings[clampi(i + 2 * d, 0, n - 1)][f]
+		return (p1 * 4.0 - p2 - p0 * 3.0) * 0.5 * float(d)
+
+	## The handles of line f's curve from section a to b.
+	static func path_handles(rings: Array, a: int, b: int, f: int) -> PackedVector3Array:
+		return PackedVector3Array([(rings[a][f] as Vector3) + path_slope(rings, a, b, f) * (b - a) / 3.0,
+			(rings[b][f] as Vector3) - path_slope(rings, b, a, f) * (b - a) / 3.0])
+
+	## The sections (rings of points, one after another) a run needs for its lines' curves to hold within `tol`.
+	static func fit_path(rings: Array, tol: float) -> Array:
+		var n := rings.size()
 		var keep := {0: true, n - 1: true}
-		_bdp(path, 0, n - 1, tol, keep)
+		for i in range(1, n - 1):
+			for f in (rings[i] as Array).size():
+				if path_corner(rings, i, f) and (rings[i][f] as Vector3).distance_to(rings[i - 1][f]) > tol * 2.0 and (rings[i][f] as Vector3).distance_to(rings[i + 1][f]) > tol * 2.0:
+					keep[i] = true
+		var k0: Array = keep.keys()
+		k0.sort()
+		for k in k0.size() - 1:
+			_fit_span(rings, k0[k], k0[k + 1], tol, keep)
 		var out: Array = keep.keys()
 		out.sort()
 		return out
 
-	static func _bdp(path: Array, a: int, b: int, tol: float, keep: Dictionary) -> void:
-		var worst := -1
-		var far := tol
-		var la := 0.0
-		var lens := PackedFloat32Array([0.0])
-		for i in range(a + 1, b + 1):
-			la += (path[i][0] as Vector3).distance_to(path[i - 1][0])
-			lens.append(la)
-		for i in range(a + 1, b):
-			var t := lens[i - a] / maxf(la, 1e-9)
-			var c: Vector3 = (path[a][0] as Vector3).lerp(path[b][0], t)
-			var h: Vector3 = (path[a][1] as Vector3).lerp(path[b][1], t)
-			var th := lerpf(float(path[a][2]), float(path[b][2]), t)
-			var dd := maxf(maxf((path[i][0] as Vector3).distance_to(c) + ((path[i][1] as Vector3) - h).length(), 0.0), absf(float(path[i][2]) - th) * 0.5)
-			if dd > far:
-				far = dd
-				worst = i
-		if worst < 0:
-			return
-		keep[worst] = true
-		_bdp(path, a, worst, tol, keep)
-		_bdp(path, worst, b, tol, keep)
-
-	## The ring points (columns of `rings`, n round) a fuselage's curves need: J and, one at a time, the point farthest off
-	## the Catmull-Rom curve through the kept ones (in rows I) while one's farther than tol. Sorted.
-	static func cols_fit(rings: Array, I: Array, J: Array, n: int, tol: float) -> Array:
-		var out: Array = J.duplicate()
-		out.sort()
-		for guard in n:
-			var worst := -1
-			var far := tol
-			var m := out.size()
-			for i: int in I:
-				for b in m:
-					var ja: int = out[b]
-					var jb: int = out[(b + 1) % m]
-					var span := (jb - ja + n) % n
-					if span < 2:
-						continue
-					var h := ECC.auto_handles(rings[i][out[(b + m - 1) % m]], rings[i][ja], rings[i][jb], rings[i][out[(b + 2) % m]])
-					var p0: Vector3 = rings[i][ja]
-					var p3: Vector3 = rings[i][jb]
-					for k in range(1, span):
-						var q: Vector3 = rings[i][(ja + k) % n]
-						var dd := INF
-						for st in 25:
-							var t := st / 24.0
-							var u := 1.0 - t
-							var c := p0 * (u * u * u) + h[0] * (3.0 * u * u * t) + h[1] * (3.0 * u * t * t) + p3 * (t * t * t)
-							dd = minf(dd, q.distance_to(c))
-						if dd > far:
-							far = dd
-							worst = (ja + k) % n
-			if worst < 0:
-				break
-			out.append(worst)
-			out.sort()
-		return out
-
-	## A fuselage's stations (rows of `rings`) between a and b kept where a ring's points in columns J are off the
-	## line between its kept neighbours' by more than tol (Douglas-Peucker on the rings).
-	static func rows_dp(rings: Array, J: Array, a: int, b: int, tol: float, keep: Dictionary) -> void:
+	static func _fit_span(rings: Array, a: int, b: int, tol: float, keep: Dictionary) -> void:
 		if b - a < 2:
 			return
 		var worst := -1
 		var far := tol
-		for i in range(a + 1, b):
-			var dd := 0.0
-			for j: int in J:
-				var pa: Vector3 = rings[a][j]
-				var pb: Vector3 = rings[b][j]
-				var pi: Vector3 = rings[i][j]
-				var seg := pb - pa
-				var t := clampf((pi - pa).dot(seg) / maxf(seg.length_squared(), 1e-12), 0.0, 1.0)
-				dd = maxf(dd, pi.distance_to(pa + seg * t))
-			if dd > far:
-				far = dd
-				worst = i
+		for f in (rings[a] as Array).size():
+			var m0 := path_slope(rings, a, b, f) * (b - a)
+			var m1 := path_slope(rings, b, a, f) * (b - a)
+			for i in range(a + 1, b):
+				var q := hermite(rings[a][f], m0, rings[b][f], m1, float(i - a) / (b - a))
+				var along: Vector3 = ((rings[i + 1][f] as Vector3) - rings[i - 1][f]).normalized()
+				var dv: Vector3 = q - rings[i][f]
+				var dd := (dv - along * dv.dot(along)).length() + dv.length() * 0.1
+				if dd > far:
+					far = dd
+					worst = i
 		if worst < 0:
 			return
 		keep[worst] = true
-		rows_dp(rings, J, a, worst, tol, keep)
-		rows_dp(rings, J, worst, b, tol, keep)
+		_fit_span(rings, a, worst, tol, keep)
+		_fit_span(rings, worst, b, tol, keep)

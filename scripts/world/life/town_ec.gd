@@ -26,6 +26,7 @@ extends RefCounted
 const ECO := preload("res://scripts/world/ecurve/ec_object.gd")
 const ECM := preload("res://scripts/world/ecurve/ec_model.gd")
 const MESH := preload("res://scripts/world/ecurve/ec_mesher.gd")
+const FLAT_LOOPS := preload("res://scripts/world/life/flat_loops.gd")
 const SELF := "res://scripts/world/life/town_ec.gd"
 const EC := preload("res://scripts/world/models/ship_ec.gd")
 const GAME_LEVEL := 1       # a level-2 (round) object's game mesh level (ship_cage.GAME_LEVEL's way; LodKit chains the rest)
@@ -166,9 +167,11 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 	var has_w := W.size() == V.size()   # (no fan made a grid over its rim: every point and side kept - Morpheas)
 	var game := bool(opts.get("game", false))   # (the game's: round things as their own level-2 object, rings kept to the fewest points)
 	var plain := Acc.new(oid, level, has_uv)
+	plain.hold = game
 	var painted: Acc = null   # (corner colours: made when one comes)
 	var rnd: Acc = Acc.new(oid + "~r", 2, false) if game else null   # (game: the smooth faces - lathes, tubes, discs - level 2, rings reduced, arcs round)
 	var sm: Array = []        # (game: the smooth quads in order, [p0..p3, n0..n3, colour, material] each)
+	var fl: Array = []        # (game: the flat quads - a wall's needless lines taken out before they're laid: flat_loops.gd)
 	var mats := {}            # (colour's red -> material id, looked up once)
 	if not mat_of.is_valid() and not Engine.has_meta("ec_building_slots"):
 		slot_mat(0)
@@ -292,7 +295,7 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 					y = sw
 				if not fan.is_empty() and (acc != fan_acc or col != fan[0][4] \
 						or not (fan[fan.size() - 1][2].is_equal_approx(x) or fan[fan.size() - 1][1].is_equal_approx(y)) \
-						or not fan[0][0].is_equal_approx(V[q4[apex]]) or fan[0][3].dot(nf) < CREASE):
+						or not fan[0][0].is_equal_approx(V[q4[apex]]) or (fan[fan.size() - 1][3].dot(nf) < 0.4 if game and smooth else fan[0][3].dot(nf) < CREASE)):   # (a tip's sides turn round it)
 					acc.fan(fan)
 					fan = []
 				fan.append([V[q4[apex]], x, y, nf, col, mid])
@@ -301,6 +304,9 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 		if not fan.is_empty() and not (smooth and nq == 4):   # (a smooth quad between a disc's caps leaves the fan open)
 			(_fan_target(fan, fan_acc, rnd) if game else fan_acc).fan(fan, game)
 			fan = []
+		if game and nq == 4 and acc == plain and hn and FLAT_LOOPS.whole(V[i0], V[i1], V[i2], V[i3]):
+			fl.append([V[i0], V[i1], V[i2], V[i3], n0, n1, n2, n3, col, mid])
+			continue
 		if nq == 3:
 			acc.tri3(V[i0], V[i1], V[i2], n0, n1, n2, u0, u1, u2, col, mid)
 		elif smooth and acc == rnd:
@@ -311,6 +317,14 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 		(_fan_target(fan, fan_acc, rnd) if game else fan_acc).fan(fan, game)
 	if not sm.is_empty():
 		_strips(sm, rnd)
+	if game:   # (flat triangles side by side: one quad, not three each; a lone one its three)
+		plain.hold = false
+		var pr: Array = FLAT_LOOPS.pair(plain.tris)
+		fl.append_array(pr[0])
+		for q: Array in pr[1]:
+			plain.tri3(q[0], q[1], q[2], q[3], q[3], q[3], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, q[4], q[5])
+	for q: Array in FLAT_LOOPS.run(fl, plain.weld):
+		plain.face(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, q[8], q[9])
 	var out: Array = []
 	var split := 0
 	var unwelded := 0
@@ -332,7 +346,7 @@ static func record(arr: Array, tris: PackedInt32Array, oid: String, opts := {}) 
 ## The object a fan goes in (the game's): the round one when its rim is a circle (its edges arcs - one level with the walls
 ## it closes), else `acc`.
 static func _fan_target(fan: Array, acc: Acc, rnd: Acc) -> Acc:
-	return rnd if rnd.round_rim(fan) else acc
+	return rnd if rnd.round_rim(fan) or acc == rnd else acc
 
 
 ## Whether a face's four corner normals differ (a lathe's, a tube's - drawn smooth) rather than being one (flat).
@@ -345,7 +359,7 @@ static func _smooth(n0: Vector3, n1: Vector3, n2: Vector3, n3: Vector3) -> bool:
 
 ## The smooth quads `sm` ([p0..p3, n0..n3, colour, material] each, in the order drawn) into `acc`: a run that goes round -
 ## one row of a lathe, a tube or a disc's wall (each quad sharing a side with the next, the last with the first) - as a
-## ring of the fewest points (every second or fourth side kept - Acc.stride; a ring of 6 to 11 as drawn), its edges arcs
+## ring of the fewest points (every second or fourth side kept - Acc.stride; a ring of 6, 7 or an odd count as drawn), its edges arcs
 ## through the points left out (or, kept whole, through the ring's circle); any other quad as it is.
 static func _strips(sm: Array, acc: Acc) -> void:
 	var i := 0
@@ -359,10 +373,17 @@ static func _strips(sm: Array, acc: Acc) -> void:
 		if cnt >= 5 and _joins(sm[j], sm[i]) and (sm[i][8] as Color) == (sm[j][8] as Color) and sm[i][9] == sm[j][9]:
 			done = _ring(sm, i, cnt, acc)
 		if not done:
-			acc.lone += j - i + 1
-			for k in range(i, j + 1):
-				var q: Array = sm[k]
-				acc.face(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, q[8], q[9])
+			var a := i   # (an open strip - a moulding's profile, part of a turn, an arch: cut where it's creased or its colour ends)
+			while a <= j:
+				var e := a
+				while e < j and _flows(sm[e], sm[e + 1]):
+					e += 1
+				if e == a or not _open(sm, a, e - a + 1, acc):
+					acc.lone += e - a + 1
+					for k in range(a, e + 1):
+						var q: Array = sm[k]
+						acc.face(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, q[8], q[9])
+				a = e + 1
 		i = j + 1
 
 
@@ -375,25 +396,91 @@ static func _joins(a: Array, b: Array) -> bool:
 	return shared == 2
 
 
-## The ring of `cnt` quads from `at` in `sm` laid down (true), or false (not a plain ring: left to the caller). Two lanes,
-## A and B: the ring's corners along its two edges (A[k], B[k] the side between quad k - 1 and k).
-static func _ring(sm: Array, at: int, cnt: int, acc: Acc) -> bool:
+## Whether quad b goes on smoothly from quad a: one colour, one material, the same normals on the side they share.
+static func _flows(a: Array, b: Array) -> bool:
+	if (a[8] as Color) != (b[8] as Color) or a[9] != b[9]:
+		return false
+	for x in 4:
+		for y in 4:
+			if (a[x] as Vector3).distance_squared_to(b[y]) < 1e-9 and (a[4 + x] as Vector3).dot(b[4 + y]) < CREASE:
+				return false
+	return true
+
+
+## An open strip of `cnt` smooth quads from `at` in `sm` kept to the fewest faces: every fourth side when four of its
+## quads lie on one arc (a quarter turn at the most), else every second; its long edges arcs through the points left out.
+## False: an odd count, or not a plain strip - left to the caller.
+static func _open(sm: Array, at: int, cnt: int, acc: Acc) -> bool:
+	if cnt % 2 != 0:
+		return false
+	var L := _lanes(sm, at, cnt)
+	if L.is_empty():
+		return false
+	var A: Array = L[0]
+	var B: Array = L[1]
+	var s := 4 if cnt % 4 == 0 and _on_arcs(A) and _on_arcs(B) else 2
+	var z := Vector2.ZERO
+	acc.rings += 1
+	for c0 in range(0, cnt, s):
+		var c1 := c0 + s
+		acc.face(A[c0], A[c1], B[c1], B[c0], L[2][c0], L[2][c1], L[3][c1], L[3][c0], z, z, z, z, sm[at][8], sm[at][9])
+		for S: Array in [A, B]:
+			var p: Vector3 = S[c0]
+			var q: Vector3 = S[c1]
+			var m: Vector3 = S[c0 + s / 2]
+			if (m - p).cross(q - p).length() > 0.004 * (q - p).length_squared():   # (straight: a line)
+				acc.arc(p, q, m)
+	return true
+
+
+## Whether each four sides of lane `P` lie on one arc of a quarter turn or less (or are straight).
+static func _on_arcs(P: Array) -> bool:
+	for k in range(0, P.size() - 1, 4):
+		var a: Vector3 = P[k]
+		var m: Vector3 = P[k + 2]
+		var c: Vector3 = P[k + 4]
+		var u := m - a
+		var v := c - a
+		var w := u.cross(v)
+		var chord := v.length()
+		if chord < 1e-4:
+			if u.length() < 1e-4:   # (all one point)
+				continue
+			return false
+		if w.length() < 0.004 * chord * chord:
+			for i in [1, 3]:
+				if (P[k + i] as Vector3).distance_to(Geometry3D.get_closest_point_to_segment(P[k + i], a, c)) > 0.01 * chord:
+					return false
+			continue
+		var o := a + (v.cross(w) * u.length_squared() + w.cross(u) * v.length_squared()) / (2.0 * w.length_squared())   # (the circle through the three)
+		var rad := o.distance_to(a)
+		if absf(o.distance_to(c) - rad) > 0.01 * rad or chord > rad * 1.45:
+			return false
+		for i in [1, 3]:
+			if absf((P[k + i] as Vector3).distance_to(o) - rad) > 0.03 * chord:
+				return false
+	return true
+
+
+## The two long edges of a strip of `cnt` quads from `at` in `sm`: [A, B, A's normals, B's] (cnt + 1 points each; [] when
+## it isn't a plain strip).
+static func _lanes(sm: Array, at: int, cnt: int) -> Array:
 	var A: Array = []
 	var B: Array = []
 	var NA: Array = []
 	var NB: Array = []
 	var q0: Array = sm[at]
-	var sh: Array = []   # (the corners of quad 0 it shares with quad 1: its right side)
+	var sh: Array = []
 	for x in 4:
 		if _near(q0[x], sm[at + 1]):
 			sh.append(x)
 	if sh.size() != 2:
-		return false
+		return []
 	var ca: int = sh[0]
 	var cb: int = sh[1]
 	if (ca + 1) % 4 != cb and (cb + 1) % 4 != ca:
-		return false
-	var la := (ca + 3) % 4 if (ca + 1) % 4 == cb else (ca + 1) % 4   # (the corner beside it on the left side)
+		return []
+	var la := (ca + 3) % 4 if (ca + 1) % 4 == cb else (ca + 1) % 4
 	var lb := (cb + 3) % 4 if (cb + 1) % 4 == ca else (cb + 1) % 4
 	A.append(q0[la]); B.append(q0[lb]); NA.append(q0[4 + la]); NB.append(q0[4 + lb])
 	var qk := q0
@@ -410,10 +497,23 @@ static func _ring(sm: Array, at: int, cnt: int, acc: Acc) -> bool:
 			if (nx[x] as Vector3).distance_squared_to(qk[cb]) < 1e-9:
 				ib = x
 		if ia < 0 or ib < 0 or ia == ib or ((ia + 1) % 4 != ib and (ib + 1) % 4 != ia):
-			return false
-		ca = (ia + 3) % 4 if (ia + 1) % 4 == ib else (ia + 1) % 4   # (each lane runs on to the corner beside it on the far side)
+			return []
+		ca = (ia + 3) % 4 if (ia + 1) % 4 == ib else (ia + 1) % 4
 		cb = (ib + 3) % 4 if (ib + 1) % 4 == ia else (ib + 1) % 4
 		qk = nx
+	return [A, B, NA, NB]
+
+
+## The ring of `cnt` quads from `at` in `sm` laid down (true), or false (not a plain ring: left to the caller). Two lanes,
+## A and B: the ring's corners along its two edges (A[k], B[k] the side between quad k - 1 and k).
+static func _ring(sm: Array, at: int, cnt: int, acc: Acc) -> bool:
+	var L := _lanes(sm, at, cnt)
+	if L.is_empty():
+		return false
+	var A: Array = L[0]
+	var B: Array = L[1]
+	var NA: Array = L[2]
+	var NB: Array = L[3]
 	if not (A[cnt] as Vector3).is_equal_approx(A[0]) or not (B[cnt] as Vector3).is_equal_approx(B[0]):
 		return false
 	A.pop_back(); B.pop_back(); NA.pop_back(); NB.pop_back()   # (the closing point is the first)
@@ -508,6 +608,8 @@ class Acc:
 	var fans := 0
 	var lone := 0            # (game: smooth quads not in a ring)
 	var rings := 0           # (game: ring rows laid down)
+	var hold := false        # (game: flat triangles kept in `tris`, paired at the end - record)
+	var tris: Array = []     # [a, b, c, normal, colour, material] each
 
 	func _init(oid: String, lv: int, with_uv: bool) -> void:
 		var lid := oid.get_slice("/", 0)
@@ -596,6 +698,9 @@ class Acc:
 			col: Color, mid: String) -> void:
 		if (b - a).cross(c - a).length_squared() < 1e-14:
 			return
+		if hold and na.dot(nb) > 0.99999 and na.dot(nc) > 0.99999:
+			tris.append([a, b, c, na, col, mid])
+			return
 		split_tris += 1
 		var ab := (a + b) * 0.5
 		var bc := (b + c) * 0.5
@@ -627,6 +732,8 @@ class Acc:
 	## three quads. `reduce` (the game's): a closed round rim of many sides kept to every second (fourth) point, its
 	## edges arcs - the same points the walls beside it keep (_strips).
 	func fan(tris: Array, reduce := false) -> void:
+		if reduce and tris.size() >= 4 and tris.size() % 2 == 0 and _tip(tris):
+			return
 		if reduce and tris.size() >= 6:
 			var r := _rim(tris)
 			if not r.is_empty():
@@ -642,7 +749,7 @@ class Acc:
 					var t: Array = red[k]
 					arc(t[1], t[2], r["mids"][k])
 				return
-			if r.is_empty() and _circle(tris):   # (a ring of 6 to 11 as drawn: its edges arcs through the circle)
+			if r.is_empty() and _circle(tris):   # (a ring of 6, 7 or an odd count as drawn: its edges arcs through the circle)
 				_fan_faces(tris)
 				var c: Vector3 = tris[0][0]
 				for t: Array in tris:
@@ -651,6 +758,52 @@ class Acc:
 					arc(a, b, c + (((a + b) * 0.5) - c).normalized() * (((a - c).length() + (b - c).length()) * 0.5))
 				return
 		_fan_faces(tris)
+
+	## A tip (the game's): a fan round an apex off its rim's plane - a dome's, a bud's, a bay roof's - as a face for each
+	## side the row under it keeps: the apex, the side's two ends and the point between them, its rim edges arcs of the
+	## rim's circle. False: flat, or not round - drawn the other ways.
+	func _tip(tris: Array) -> bool:
+		var n := tris.size()
+		var apex: Vector3 = tris[0][0]
+		var P: Array = []
+		var back: bool = not (tris[0][2] as Vector3).is_equal_approx(tris[1][1])   # (the rim run the other way round)
+		for t: Array in tris:
+			P.append(t[2] if back else t[1])
+		P.append(tris[n - 1][1] if back else tris[n - 1][2])
+		var a: Vector3 = P[0]
+		var u: Vector3 = P[n / 4 if n >= 4 else 1] - a
+		var v: Vector3 = P[n / 2] - a
+		var w := u.cross(v)
+		if w.length_squared() < 1e-12:
+			return false
+		var o := a + (v.cross(w) * u.length_squared() + w.cross(u) * v.length_squared()) / (2.0 * w.length_squared())
+		var r := o.distance_to(a)
+		if absf((apex - o).dot(w.normalized())) < 0.02 * r:   # (flat: a disc)
+			return false
+		for k in n + 1:
+			var p: Vector3 = P[k]
+			if absf(p.distance_to(o) - r) > 0.03 * r or (k < n and not (tris[k][0] as Vector3).is_equal_approx(apex)) \
+					or (k > 0 and k < n and not p.is_equal_approx(tris[k - 1][1] if back else tris[k - 1][2])):
+				return false
+		var closed: bool = (P[n] as Vector3).is_equal_approx(P[0])
+		var s := stride(n) if closed else (4 if n % 4 == 0 and u.length() < r * 0.8 and n >= 8 else 2)
+		if s == 1:
+			return false
+		var N: Array = []   # (smooth round the rim)
+		for k in n + 1:
+			var n0: Vector3 = tris[k - 1][3] if k > 0 else (tris[n - 1][3] if closed else tris[0][3])
+			var n1: Vector3 = tris[k][3] if k < n else (tris[0][3] if closed else tris[n - 1][3])
+			N.append((n0 + n1).normalized())
+		var z := Vector2.ZERO
+		for c0 in range(0, n, s):
+			var cm := c0 + s / 2
+			var c1 := c0 + s
+			face(apex, P[c0], P[cm], P[c1], ((N[c0] as Vector3) + N[cm] + N[c1]).normalized(), N[c0], N[cm], N[c1], z, z, z, z, tris[0][4], tris[0][5])
+			for e: Array in [[c0, cm], [cm, c1]]:
+				var m: Vector3 = (P[e[0]] + P[e[1]]) * 0.5
+				arc(P[e[0]], P[e[1]], o + (m - o).normalized() * r)
+		rings += 1
+		return true
 
 	## Whether the fan's rim is one the game draws round: closed, continuous, kept to fewer points or a circle round its apex.
 	func round_rim(tris: Array) -> bool:
@@ -673,11 +826,11 @@ class Acc:
 				return false
 		return true
 
-	## The static: how many sides of a ring of n the game keeps to one (a ring of 12 to 23 every second, of 24 up every fourth).
+	## The static: how many sides of a ring of n the game keeps to one (8 to 14 every second, 16 up every fourth: a circle four to seven arcs).
 	static func stride(n: int) -> int:
-		if n >= 24 and n % 4 == 0:
+		if n >= 16 and n % 4 == 0:
 			return 4
-		if n >= 12 and n % 2 == 0:
+		if n >= 8 and n % 2 == 0:
 			return 2
 		return 1
 

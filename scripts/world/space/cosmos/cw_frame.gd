@@ -138,14 +138,17 @@ func _process(delta: float) -> void:
 	# (the ground's refining: LOD_HZ moving fast, LOD_SLOW_HZ walking or slow -
 	# a visit of the planet underfoot is ~1 ms of script: rarer, fewer long frames)
 	var hz := LOD_HZ if ship.speed() > 60.0 and walker == null else LOD_SLOW_HZ
-	_update_lod(_lod_t >= 1.0 / hz)
+	# (on foot 60 times a second: what comes in or is handed over a frame later isn't seen)
+	var lod_now: bool = walker == null or (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 60.0, &"_lod_pace") > 0.0
+	if lod_now:
+		_update_lod(_lod_t >= 1.0 / hz)
 	_tt("ground LOD (visit, meshes)")
 	LodKit.hold = CosmosPlanet.tasks > CosmosPlanet.MAX_TASKS / 2   # (the ground busy building: its work first - the big models' morphing chains wait; a patch or two building lets one go)
 	LodKit.pump()   # (meshes' levels of detail made on workers: swapped in)
 	_tt("LodKit.pump")
 	LodDriver.frame(get_viewport())   # (the morphing levels' number: the main camera's - LodMorph)
 	_tt("LodDriver.frame")
-	if _lod_t >= 1.0 / hz:
+	if lod_now and _lod_t >= 1.0 / hz:
 		_lod_t = 0.0
 	if target != null and not is_instance_valid(target):
 		target = null
@@ -192,15 +195,28 @@ func _update_lod(visit: bool) -> void:
 	CosmosPlanet.deadline_us = Time.get_ticks_usec() + (CosmosPlanet.MESH_BUDGET_US if fast else CosmosPlanet.MESH_BUDGET_SLOW_US)
 	CosmosPlanet.visit_budget_us = CosmosPlanet.VISIT_BUDGET_US if fast else CosmosPlanet.VISIT_BUDGET_SLOW_US
 	var eye := cam.global_position if cam else ship.global_position
+	var turn := int(get_meta("visit_turn", 0)) + int(visit)   # (on foot, the worlds you're not at: every fourth visit - nothing of theirs refines)
+	set_meta("visit_turn", turn)
+	var late: Array = []   # (far worlds with builds under way: one of them looked at a frame, below)
 	for p: CosmosPlanet in planets:
 		var local := p.to_local(eye)   # (in its own frame: its quadtree turns with it)
+		if local.length() > p.radius * 3.0 and p.working():
+			late.append(p)
+		if walker != null and turn % 4 != 0 and local.length() > p.radius * 3.0 and p.settled() and not p.visiting():
+			continue
 		# (a far planet stays as it is - a few coarse patches: only those near are visited)
 		if dungeon != null and p.settled():
 			p.collect_only()   # (in a dungeon: the ground overhead unseen - not refined meanwhile)
 		elif p.visiting() or (visit and (local.length() < p.radius * 25.0 or not p.settled() or p.deepest_hint > 1)):
 			p.update_lod(local)   # (a visit begun goes on, a slice a frame, till it's done)
-		else:
+		elif visit or local.length() < p.radius * 25.0 or not p.settled():   # (the one you're at every frame - its plants near you handed over;
+		                                                                     # a far, settled one: looked in on with the visits)
 			p.collect_only()
+	# (whatever the world you're at left of the frame's budget: else a far one's finished ground was never taken - and each
+	# still counted against MAX_TASKS: after a jump the new world's ground came in a patch at a time)
+	if not late.is_empty():
+		CosmosPlanet.deadline_us = maxi(CosmosPlanet.deadline_us, Time.get_ticks_usec() + 300)
+		(late[Engine.get_process_frames() % late.size()] as CosmosPlanet).collect_only()
 
 
 ## The camera in the open port's hall (its floor to its ceiling, within its rooms
@@ -483,6 +499,23 @@ func _push(s: CosmosShip, at: Vector3, r: float) -> void:
 
 # --- The camera's clearance ----------------------------------------------------
 
+## The "cam_solid" nodes that can reach a camera `L` m from `pivot`: picked out of them all 4 times a second, with a
+## margin (SOLID_NEAR m) for how you and they move meanwhile - moved further, at once.
+const SOLID_NEAR := 60.0
+func _cam_solids(pivot: Vector3, L: float) -> Array:
+	var c: Array = get_meta("cam_solids", [])
+	var now := Time.get_ticks_msec()
+	if not c.is_empty() and now - int(c[0]) < 250 and (c[1] as Vector3).distance_to(pivot) + maxf(L - float(c[2]), 0.0) < SOLID_NEAR * 0.5:
+		return c[3]
+	var near: Array = []
+	for n in get_tree().get_nodes_in_group("cam_solid"):
+		var n3 := n as Node3D
+		if n3 != null and n3.global_position.distance_to(pivot) <= float(n3.get_meta("cam_reach", 600.0)) + L + SOLID_NEAR:
+			near.append(n3)
+	set_meta("cam_solids", [now, pivot, L, near])
+	return near
+
+
 ## The camera's place on the line from `pivot` (what it looks at) to `want`,
 ## stopped short of anything solid in between - hulls, stations, a camp's
 ## crates, the hangar's walls (every lit part of the nodes in the "cam_solid"
@@ -514,7 +547,9 @@ func camera_clear(pivot: Vector3, want: Vector3, skip: Node = null) -> Vector3:
 				t = maxf(b - 0.3, 0.2)
 				break
 			s += 0.5
-	for n in get_tree().get_nodes_in_group("cam_solid"):
+	for n in _cam_solids(pivot, L):
+		if not is_instance_valid(n):
+			continue
 		var n3 := n as Node3D
 		if n3 == null or n3 == skip or not n3.is_visible_in_tree():
 			continue

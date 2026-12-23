@@ -630,11 +630,18 @@ static func cell(shape: PlanetShape, dz: Dictionary, key: Vector3i) -> Dictionar
 ## Boulders and corals within `reach` of planet-local `local` (the walker's
 ## bumps): [planet-local position, radius, height] each.
 func rocks_near(local: Vector3, reach: float) -> Array:
-	var out: Array = []
-	for r in _rocks:
-		if (r[0] as Vector3).distance_to(local) < reach + float(r[1]):
-			out.append(r)
-	return out
+	# (asked every frame by a swimmer, there are thousands: found with a margin, kept till it's moved past it - or a
+	# quarter of a second, as new ones come)
+	var c: Array = get_meta("rocks_near", [])
+	if c.is_empty() or Time.get_ticks_msec() - int(c[0]) > 250 or (c[1] as Vector3).distance_to(local) + reach > float(c[2]):
+		var wide := reach + 5.0
+		var found: Array = []
+		for r in _rocks:
+			if (r[0] as Vector3).distance_to(local) < wide + float(r[1]):
+				found.append(r)
+		c = [Time.get_ticks_msec(), local, wide, found]
+		set_meta("rocks_near", c)
+	return c[3]
 
 
 ## Metres under the sea's surface of world point `p` on planet `pl` (< 0: above it; no sea: -INF).

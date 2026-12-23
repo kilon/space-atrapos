@@ -104,7 +104,7 @@ func _life() -> void:
 		var camp: Array = camps[ci]
 		var cp: Vector3 = camp[0]
 		var dist := cp.distance_to(here)
-		if dist < CAMP_NEAR * 3.0 and camp[1] == null:
+		if dist < CAMP_NEAR * 3.0 and camp[1] == null and bool((load("res://scripts/world/life/pirate_director.gd") as GDScript).call("plan_ready", pl, ci)):
 			camp[1] = _build_camp(pl, cp)
 		elif dist > CAMP_NEAR * 4.0 and camp[1] != null:
 			(camp[1] as Node3D).queue_free()
@@ -152,6 +152,20 @@ func _herd_in(pl: CosmosPlanet, kinds: Array, k: Dictionary, at: Vector3, t: Vec
 ## (no light of its own: a point light is another set of shaders for everything near it) - and its lord's ship landed.
 func _build_camp(pl: CosmosPlanet, at: Vector3) -> Node3D:
 	return (load("res://scripts/world/life/pirate_director.gd") as GDScript).call("build_camp", self, pl, at)
+
+
+## aim(), as it's asked every frame for what's only shown (the sights, the rifle's pose): looked for AIM_HZ times a
+## second, the point kept on the camera's line in between. (A shot fired looks afresh: aim().)
+const AIM_HZ := 30.0
+func aim_soft() -> Array:
+	var c: Array = get_meta("aim_soft", [])
+	var now := Time.get_ticks_msec()
+	if c.is_empty() or now - int(c[0]) >= int(1000.0 / AIM_HZ):
+		c = [now, aim()]
+		set_meta("aim_soft", c)
+	var a: Array = c[1]
+	var b: Variant = a[0]
+	return [b if is_instance_valid(b) else null, cam.global_position - cam.global_basis.z * float(a[2]), a[2]]
 
 
 ## The thing under the sights (on foot), the point aimed at, and how far.

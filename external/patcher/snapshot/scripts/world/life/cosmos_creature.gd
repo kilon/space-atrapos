@@ -70,7 +70,10 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 	max_hp = float(k["hp"])
 	hp = max_hp
 	name = str(k["name"])
-	_mat = CreatureLook.material(k)
+	_mat = CreatureLook.shared_material(k) if pl != null else null
+	var shared := _mat != null
+	if not shared:
+		_mat = CreatureLook.material(k)
 	var s: float = float(k["size"]) * float(k["scale"])
 	var root := Node3D.new()
 	root.scale = Vector3.ONE * s
@@ -102,6 +105,7 @@ func setup(k: Dictionary, pl: CosmosPlanet, seed: int) -> void:
 		reach = maxf(b.z, b.x) * 0.55 * s + 0.2
 		_new_goal()
 		return
+	set_meta("skin_shared", shared)   # (_own_skin; not the rigged ones' above: each has its own)
 	var parts := CreatureLook.dress(_body, k, _mat, pl != null)   # (its body, legs, head, tail... - CreatureLook's kit, edited in Morpheas)
 	_kit = parts.get("kit")   # (the game's: its species' meshes being made on a worker - hung on its pivots when they're done)
 	_kit_groups = parts.get("groups", [])
@@ -492,19 +496,24 @@ var _lazy_dt := 0.0
 
 func _lazy_step(delta: float) -> float:
 	_lazy_dt += delta
+	if _lazy > 0 and _lazy_dt * _lazy < 1.0:   # (not due by its rate at its last step: how far, seen or not is asked again when it is)
+		return -1.0
 	var f: Node3D = cosmos.focus() if cosmos and cosmos.has_method("focus") else null
 	if f:
 		var to := global_position - f.global_position
 		var d2 := to.length_squared()
-		var rate := 0.0   # (steps a second; 0: every frame)
+		var rate := 60.0 if d2 > 100.0 else 0.0   # (steps a second; 0: every frame - only within 10 m of you)
 		if d2 > LAZY_FAR * LAZY_FAR:
-			rate = 40.0 if d2 < 3600.0 else (24.0 if d2 < 14400.0 else 12.0)
+			rate = 30.0 if d2 < 3600.0 else (20.0 if d2 < 14400.0 else 10.0)
+			if state == "idle" or state == "wander":   # (grazing, strolling: a step's a few cm - half as often does)
+				rate = 15.0 if d2 < 3600.0 else (10.0 if d2 < 14400.0 else 6.0)
 		var cam := get_viewport().get_camera_3d() if d2 > 225.0 else null
 		if cam and state != "hunt" and (global_position - cam.global_position).dot(-cam.global_basis.z) < -float(kind["size"]) * float(kind["scale"]) * 4.0:
 			rate = 10.0   # (behind you)
+		_lazy = int(rate)
 		if rate > 0.0 and _lazy_dt < 1.0 / rate:
 			return -1.0
-	var d := minf(_lazy_dt, 0.15)
+	var d := minf(_lazy_dt, 0.2)
 	_lazy_dt = 0.0
 	return d
 var _flash_on := false
@@ -551,6 +560,7 @@ func _process(delta: float) -> void:
 	brood.tick(self, delta)   # (its life: growing up; a mate, the young - brood.gd)
 	if _hurt > 0.0 or _flash_on:   # (its hit flash: set only while it shows)
 		_hurt = maxf(0.0, _hurt - delta)
+		_own_skin()
 		_mat.set_shader_parameter("flash", _hurt * 4.0)
 		_flash_on = _hurt > 0.0
 	_bite_cd = maxf(0.0, _bite_cd - delta)
@@ -680,13 +690,19 @@ func _process(delta: float) -> void:
 	var flat := velocity - u * velocity.dot(u)
 	flat = flat.move_toward(want * speed, (30.0 if _fly else 10.0) * delta)
 	velocity = flat
+	# (standing where it stood: its ground's height known - the noise summed, the bridges looked through, for every
+	# grazing animal each step; asked again now and then: the ground can be dug)
+	var stood := float(get_meta("stood_h", INF))
+	var resting := stood < INF and flat.length_squared() < 0.0001 and not _fly and not _ray and randf() > 0.05
 	global_position += velocity * delta
 	# Stand on the ground (out of the sea: grazers don't swim - turn back).
 	var local := global_position - planet.global_position
 	var d := local.normalized()
-	var h := planet.shape.height(planet.dir_local(d))   # (the ground in its own frame: it turns)
-	var dk := CosmosRoads.deck_top(planet, planet.dir_local(d) * planet.radius)   # (a bridge: over the water on its deck)
-	if dk > -INF:
+	var h := stood if resting else planet.shape.height(planet.dir_local(d))   # (the ground in its own frame: it turns)
+	var dk := -INF if resting else CosmosRoads.deck_top(planet, planet.dir_local(d) * planet.radius)   # (a bridge: over the water on its deck)
+	if resting:
+		pass
+	elif dk > -INF:
 		h = maxf(h, dk)
 	elif planet.shape.sea > 0 and h < 0.3:
 		global_position -= velocity * delta * 2.0
@@ -695,6 +711,7 @@ func _process(delta: float) -> void:
 		local = global_position - planet.global_position
 		d = local.normalized()
 		h = maxf(planet.shape.height(planet.dir_local(d)), 0.3)
+	set_meta("stood_h", h)
 	# Flying or floating: its height over the ground (birds take off when they flee).
 	var fly_to := float(kind.get("alt", 0.0))
 	if state == "hunt":
@@ -911,6 +928,18 @@ func _cobra(delta: float, v: float) -> void:
 	_head.position = get_meta("cb_head")   # (its head rides its neck in the shader: its pivot kept still)
 
 
+## Its skin its own from now on (CreatureLook.shared_material: its kind's till then) - to flash alone.
+func _own_skin() -> void:
+	if not get_meta("skin_shared", false):
+		return
+	set_meta("skin_shared", false)
+	var was := _mat
+	_mat = was.duplicate()
+	for mi: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override == was:
+			mi.material_override = _mat
+
+
 ## Whether this serpent was built with another look than its species' now (CosmosFauna's "dragon": its look's
 ## version) - a drakaina alive since before a change to it.
 func _dragon_due() -> bool:
@@ -931,6 +960,7 @@ func _restyle() -> void:
 		_body.remove_child(c)
 		c.queue_free()
 	_mat = CreatureLook.material(kind)
+	set_meta("skin_shared", false)
 	var parts := CreatureLook.dress(_body, kind, _mat, planet != null)
 	_kit = parts.get("kit")
 	_kit_groups = parts.get("groups", [])

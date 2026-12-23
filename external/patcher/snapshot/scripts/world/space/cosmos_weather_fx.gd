@@ -47,8 +47,15 @@ func _ready() -> void:
 	add_child(storms)
 
 
+const Pace := preload("res://scripts/core/pace.gd")
+
+
 func _process(delta: float) -> void:
 	if cosmos == null or cosmos.get("cam") == null:
+		return
+	# (nothing falling: 30 times a second does; rain, snow or hail about the camera: 60)
+	delta = Pace.due(self, delta, 30.0 if float(now.get("precip", 0.0)) <= 0.03 else 60.0)
+	if delta <= 0.0:
 		return
 	var cam: Camera3D = cosmos.cam
 	_worlds_t -= delta

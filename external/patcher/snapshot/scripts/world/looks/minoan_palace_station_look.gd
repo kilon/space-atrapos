@@ -28,7 +28,7 @@ extends RefCounted
 ## build recorded as quads (build's "ecm": body, part:stairs, part:columns, part:lamps); the plan the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const DRESS := preload("res://scripts/world/looks/palace_dress.gd")   # (the detail over its masses)
-const VERSION := 5             # (a station built from an older one rebuilds itself - CosmosStation.palace_stale)
+const VERSION := 6             # (a station built from an older one rebuilds itself - CosmosStation.palace_stale)
 # The hall
 const HALL_W := 2400.0         # m inside, across
 const HALL_D := 2700.0         # front to back
@@ -315,14 +315,16 @@ static func _underside(P: Plan) -> void:
 	y = FLOOR - SLAB - 282.0
 	# The keel: an eight-sided cone in steps, windows round it, its spike, its beacon.
 	P.box(Vector3(560.0, 290.0, 560.0), Vector3(0, y - 95.0, 0), "ghost")
-	for k: Array in [[0.0, 560.0, 34.0, 540.0, "steel"], [34.0, 500.0, 120.0, 360.0, "hull"], [120.0, 340.0, 160.0, 330.0, "dark"], [160.0, 350.0, 176.0, 330.0, "paint"], [176.0, 320.0, 270.0, 150.0, "hull"]]:
-		var h := float(k[2]) - float(k[0])
-		P.cyl(k[1], k[3], h, Vector3(0, y - float(k[0]) - h * 0.5, 0), k[4], 8, PI / 8.0, false)
+	for k: Array in [[Z_STEEL, [[-4.0, 548.0], [14.0, 566.0], [34.0, 540.0]]], [Z_MAIN, [[34.0, 506.0], [58.0, 497.0], [84.0, 462.0], [106.0, 406.0], [120.0, 340.0]]],
+			[Z_IRON, [[120.0, 340.0], [160.0, 330.0]]], [Z_RED, [[158.0, 340.0], [168.0, 351.0], [178.0, 336.0]]],
+			[Z_MAIN, [[176.0, 322.0], [200.0, 312.0], [226.0, 276.0], [250.0, 218.0], [270.0, 140.0]]]]:   # (a turned bowl in stages)
+		DRESS.body(P, Vector3.ZERO, (k[1] as Array).map(func(q: Array) -> Array: return [y - float(q[0]), q[1]]), k[0], 0.0, [true, true], 2.0, 36)
 	P.tone(EmpireKit.LAMP_BLUE)
-	P.d("cyl", [Vector3(0, y - 136.0, 0), Vector3(0, y - 144.0, 0), 338.0, 336.0, Z_LAMP, 8, false, PI / 8.0])
-	P.cyl(110.0, 90.0, 40.0, Vector3(0, y - 290.0, 0), "dark", 8, PI / 8.0)
-	P.d("cyl", [Vector3(0, y - 284.0, 0), Vector3(0, y - 290.0, 0), 112.0, 111.0, Z_LAMP, 8, false, PI / 8.0])
-	P.cyl(80.0, 6.0, 280.0, Vector3(0, y - 450.0, 0), "steel", 8, PI / 8.0)
+	P.d("cyl", [Vector3(0, y - 136.0, 0), Vector3(0, y - 144.0, 0), 338.0, 336.0, Z_LAMP, 36, false])
+	P.cyl(110.0, 90.0, 40.0, Vector3(0, y - 290.0, 0), "dark", 24)
+	P.d("cyl", [Vector3(0, y - 284.0, 0), Vector3(0, y - 290.0, 0), 112.0, 111.0, Z_LAMP, 24, false])
+	DRESS.body(P, Vector3.ZERO, [[y - 308.0, 84.0], [y - 330.0, 82.0], [y - 370.0, 56.0], [y - 430.0, 30.0], [y - 510.0, 14.0], [y - 590.0, 5.0]], Z_STEEL, 0.0, [true, true], 2.0, 20)
+	P.box(Vector3(90.0, 280.0, 90.0), Vector3(0, y - 450.0, 0), "ghost")
 	for k in 4:
 		var a := PI * 0.25 + PI * 0.5 * k
 		P.cyl(8.0, 1.0, 190.0, Vector3(cos(a) * 130.0, y - 355.0, sin(a) * 130.0), "dark", 6)
@@ -762,14 +764,19 @@ static func _roof(P: Plan) -> void:
 
 ## A dome: drums stepping in round a quarter turn (r at its foot), a gold finial, a lamp.
 static func _dome(P: Plan, foot: Vector3, r: float, look: String) -> void:
-	var y := foot.y
-	var steps := 5
-	for k in steps:
-		var a0 := PI * 0.5 * 0.92 * k / steps
-		var a1 := PI * 0.5 * 0.92 * (k + 1) / steps
-		var hh := r * (sin(a1) - sin(a0))
-		P.cyl(r * cos(a1), r * cos(a0), hh, Vector3(foot.x, y + hh * 0.5, foot.z), look if k % 2 == 0 else "paint2", 24, 0.0, k == 0)
-		y += hh
+	var zone: int = {"paint": Z_RED, "paint2": Z_TEAL, "trim": Z_GOLD, "dark": Z_IRON, "steel": Z_STEEL}.get(look, Z_TEAL)
+	var line: Array = []
+	var fine := r > 60.0
+	var n := 7 if fine else 5
+	var seg := 28 if fine else 16
+	for k in n + 1:
+		var a := PI * 0.5 * 0.92 * k / n
+		line.append([foot.y + r * sin(a), r * cos(a)])
+	DRESS.body(P, foot, line, zone, 0.0, [false, true], 2.0, seg)
+	for a: float in [0.42, 0.8]:   # (gold hoops round it)
+		DRESS.body(P, foot, [[foot.y + r * sin(a) - r * 0.02, r * cos(a - 0.02) * 1.012], [foot.y + r * sin(a) + r * 0.02, r * cos(a + 0.02) * 1.012]], Z_GOLD, 0.0, [false, false], 2.0, seg)
+	P.cyl(r * 0.62, r, r * 0.8, foot + Vector3(0, r * 0.4, 0), "ghost", 24)
+	var y := foot.y + r * sin(PI * 0.5 * 0.92)
 	P.cyl(2.0, r * 0.2, r * 0.3, Vector3(foot.x, y + r * 0.15, foot.z), "trim", 12, 0.0, false)
 	P.lamp("own", Vector3(foot.x, y + r * 0.3 + 3.0, foot.z), 4.0)
 

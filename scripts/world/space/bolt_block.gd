@@ -12,11 +12,11 @@ const SOLID_DIRS := ["/sea/", "farm_vehicle"]
 
 
 ## The distance along a + dir * s (s up to `limit`) to the first thing in the way, or INF.
-static func block_t(c: Node, a: Vector3, dir: Vector3, limit: float, rocks := true) -> float:
+static func block_t(c: Node, a: Vector3, dir: Vector3, limit: float, rocks := true, over: CosmosPlanet = null) -> float:
 	if c == null or limit <= 0.0:
 		return INF
 	var best := INF
-	var pl: CosmosPlanet = c.planet_below(a, 60.0) if c.has_method("planet_below") else null
+	var pl: CosmosPlanet = over if over != null else (c.planet_below(a, 60.0) if c.has_method("planet_below") else null)   # (`over`: its world, when the caller has it)
 	if pl == null:
 		return INF
 	var mid := a + dir * (limit * 0.5)

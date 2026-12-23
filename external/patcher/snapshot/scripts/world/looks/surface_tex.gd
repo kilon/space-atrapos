@@ -22,6 +22,7 @@ static func ensure() -> void:
 	var lf: Shader = load("res://shaders/world/leaf_flora.gdshader")
 	lf.set_default_texture_parameter("leaf_tex", load(LEAVES))
 	lf.set_default_texture_parameter("bark_tex", load(BARK))
+	(load("res://shaders/world/leaf_cast.gdshader") as Shader).set_default_texture_parameter("leaf_tex", load(LEAVES))
 	var rk: Texture = load(ROCK)
 	for s: String in STONES:
 		(load("res://shaders/world/%s.gdshader" % s) as Shader).set_default_texture_parameter("rock_tex", rk)

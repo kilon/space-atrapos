@@ -170,8 +170,8 @@ const SHADOWS := [["off", "Off"], ["low", "Low"], ["medium", "Medium"], ["high",
 const SHADOWS_DEFAULT := "medium"
 const SHADOW_SPECS := {
 	"off": {"on": false, "atlas": 1024, "filter": RenderingServer.SHADOW_QUALITY_HARD, "splits": 1, "foot": 100.0, "fly": 600.0, "blend": false, "lamps": 1024},
-	"low": {"on": true, "atlas": 2048, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "splits": 2, "foot": 100.0, "fly": 600.0, "blend": false, "lamps": 2048},
-	"medium": {"on": true, "atlas": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "splits": 4, "foot": 150.0, "fly": 900.0, "blend": false, "lamps": 4096},
+	"low": {"on": true, "atlas": 2048, "filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "splits": 2, "foot": 100.0, "fly": 600.0, "blend": false, "lamps": 2048},
+	"medium": {"on": true, "atlas": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "splits": 4, "foot": 150.0, "fly": 900.0, "blend": false, "lamps": 4096},
 	"high": {"on": true, "atlas": 4096, "filter": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "splits": 4, "foot": 200.0, "fly": 1200.0, "blend": true, "lamps": 4096},
 	"ultra": {"on": true, "atlas": 8192, "filter": RenderingServer.SHADOW_QUALITY_SOFT_ULTRA, "splits": 4, "foot": 300.0, "fly": 1500.0, "blend": true, "lamps": 8192},
 }

@@ -1533,6 +1533,47 @@ static func _code_at(mi: Node) -> Dictionary:
 ## The asset's model as its code makes it with ECurve cages (`coll`'s CODE_MODEL, built now when missing - the look run
 ## once with cages on, this thread only): {} when its code makes none.
 static func code_model(coll: Node3D) -> Dictionary:
+	var gen := _code_model(coll)
+	if not gen.is_empty() and not gen.has("levels_met"):
+		gen["levels_met"] = true
+		_meet_levels(coll, gen)
+	return gen
+
+
+## Each part's cages of `gen` at the level that draws it nearest the resolution of the plain mesh shown (`coll`'s): Tab
+## changes nothing you see - the user, 2026-12-23: "Why when I'm going to edit mode, it goes high resolution?". Level 0
+## objects (flat faces) as they are.
+static func _meet_levels(coll: Node3D, gen: Dictionary) -> void:
+	var tris := {}
+	for mi in coll.find_children("*", "MeshInstance3D", true, false):
+		var pk := str(mi.get_meta("asset_part", ""))
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		if pk == "" or mesh == null:
+			continue
+		for s in mesh.get_surface_count():
+			if not mesh is ArrayMesh or (mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var ni := (mesh as ArrayMesh).surface_get_array_index_len(s)
+			tris[pk] = int(tris.get(pk, 0)) + (ni if ni > 0 else (mesh as ArrayMesh).surface_get_array_len(s)) / 3
+	var by := {}
+	for o: Dictionary in ECM.objects(gen):
+		var p := str(o.get("part", ""))
+		var k := p if tris.has(p) else "ec:" + str(o.get("id", ""))
+		if tris.has(k):
+			(by.get_or_add(k, []) as Array).append(o)
+	for k in by:
+		var faces := 0
+		for o: Dictionary in by[k]:
+			faces += ECO.face_count(o)
+		if faces == 0:
+			continue
+		var lv := clampi(roundi(log(float(tris[k]) / (2.0 * faces)) / log(4.0)), 1, 3)
+		for o: Dictionary in by[k]:
+			if int(o.get("level", 2)) > 0:
+				o["level"] = lv
+
+
+static func _code_model(coll: Node3D) -> Dictionary:
 	if coll.has_meta(CODE_MODEL):
 		return coll.get_meta(CODE_MODEL)
 	var src: Dictionary = coll.get_meta(CODE_SRC, {})

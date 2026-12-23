@@ -16,6 +16,7 @@ extends RefCounted
 ## No class name (the live-code rule: a new script loaded by path) - load("res://scripts/world/looks/warehouse_look.gd").
 ## Edited live in Morpheas (Talos): this file is the "Cargo warehouse" entry's source.
 
+const F := preload("res://scripts/world/looks/soft_form.gd")   # (its curved bodies)
 const LEN := 44.0              # m along its wall
 const DEEP := 22.0             # m out from it
 const HEIGHT := 10.5           # its walls' height
@@ -35,7 +36,7 @@ const PARK_N := 10             # the loaders' parking places (half each side of 
 const PARK_X0 := 7.6           # the nearest to the doorway (x, each side)
 const PARK_STEP := 3.0
 const PARK_Z := -7.65          # a parked loader's middle (z: its tail to the front wall, its nose to the rack)
-const VERSION := 5             # (its build: a warehouse built from an older one remakes itself - warehouse.gd's plan)
+const VERSION := 6             # (its build: a warehouse built from an older one remakes itself - warehouse.gd's plan)
 const FLOOR_T := 0.09          # its floor plate's top (over the hall's floor marks: theirs reach 0.06)
 const DECAL := 0.03            # a decal's (a panel's) gap off the face under it
 const JAMB_OUT := 0.25         # the doorway's jambs out from the wall's face
@@ -164,6 +165,11 @@ static func walls() -> Array:
 		[-hx, -hz, -hd, -hz + WALL], [hd, -hz, hx, -hz + WALL], [-rx, RACK_FRONT - 0.15, rx, RACK_BACK + 0.15]]
 
 
+## A round buttress from its foot `c`, `h` tall, thickest at its foot.
+static func _post(m: EmpireKit.Mesher, c: Vector3, h: float) -> void:
+	F.turned(m, c, [[0.0, 0.5], [h * 0.3, 0.42], [h * 0.75, 0.38], [h, 0.42]], EmpireKit.IRON, 14)
+
+
 static func _shell() -> ArrayMesh:
 	var m: EmpireKit.Mesher = _mesher()
 	var hx := LEN * 0.5
@@ -191,9 +197,9 @@ static func _shell() -> ArrayMesh:
 		m.boxat(Vector3(0.08, 0.7, DEEP - 0.6), Vector3(sx * (hx + 0.09), H - 0.85, 0), EmpireKit.ACCENT)
 		m.boxat(Vector3(hx - hd - 0.6, 0.7, 0.08), Vector3(sx * (hd + (hx - hd) * 0.5), H - 0.85, -hz - 0.09), EmpireKit.ACCENT)
 		for z: float in [-hz, -hz + 7.0, -hz + 14.0, hz]:
-			m.boxat(Vector3(0.7, H + 0.3, 0.7), Vector3(sx * (hx - 0.1), (H + 0.3) * 0.5, clampf(z, -hz + 0.1, hz - 0.1)), EmpireKit.IRON)
+			_post(m, Vector3(sx * (hx - 0.1), 0, clampf(z, -hz + 0.1, hz - 0.1)), H + 0.3)
 		for x: float in [hd + LEAF_W + 1.2, hd + LEAF_W + 7.5]:   # (clear of the leaves' way)
-			m.boxat(Vector3(0.7, H + 0.3, 0.7), Vector3(sx * x, (H + 0.3) * 0.5, -hz - 0.1), EmpireKit.IRON)
+			_post(m, Vector3(sx * x, 0, -hz - 0.1), H + 0.3)
 		m.boxat(Vector3(0.14, 0.5, DEEP), Vector3(sx * (hx + 0.05), 0.25, 0), EmpireKit.IRON)
 		m.boxat(Vector3(hx - hd - 0.7, 0.5, 0.14), Vector3(sx * (hd + 0.7 + (hx - hd - 0.7) * 0.5), 0.25, -hz - 0.05), EmpireKit.IRON)   # (from the jamb out)
 	# The roof: a deck on deep beams across, a light strip down its middle (seen from in and out), a parapet.
@@ -205,7 +211,7 @@ static func _shell() -> ArrayMesh:
 		m.boxat(Vector3(6.0, 0.06, 0.5), Vector3(x, H - 0.73, 1.0), EmpireKit.LAMP)
 	m.tone = 0.0
 	for sz in [-1.0, 1.0]:
-		m.boxat(Vector3(LEN + 0.2, 0.5, 0.2), Vector3(0, H + 0.45, sz * (hz + 0.05)), EmpireKit.MAIN)
+		F.tube(m, [Vector3(-hx - 0.1, H + 0.42, sz * (hz + 0.05)), Vector3(hx + 0.1, H + 0.42, sz * (hz + 0.05))], 0.36, EmpireKit.MAIN, 12, 1)   # (a rolled parapet)
 	# The doorway: its frame (deep jambs, a lintel), hazard chevrons up the jambs, the leaves' two tracks over it (one
 	# box round both, on brackets back to the wall) and their rail along the deck, a warning lamp (amber, flashing) on
 	# the track and the empire's emblem over it.
@@ -260,20 +266,19 @@ static func _dress(m: EmpireKit.Mesher) -> void:
 	var hd := DOOR_W * 0.5
 	var H := HEIGHT
 	var head := func(x: float, z: float) -> void:   # (a buttress's: a stepped foot, a black collar, a gold band, its cap)
-		m.boxat(Vector3(0.98, 0.94, 0.98), Vector3(x, 0.47, z), EmpireKit.STEEL)
-		m.boxat(Vector3(0.84, 0.22, 0.84), Vector3(x, 1.05, z), EmpireKit.ACCENT)
-		m.boxat(Vector3(0.86, 0.2, 0.86), Vector3(x, H - 1.75, z), EmpireKit.GOLD)
-		m.boxat(Vector3(1.0, 0.42, 1.0), Vector3(x, H + 0.46, z), EmpireKit.STEEL)
-		m.boxat(Vector3(0.74, 0.16, 0.74), Vector3(x, H + 0.73, z), EmpireKit.GOLD)
+		var c := Vector3(x, 0, z)
+		F.turned(m, c, [[0.0, 0.6], [0.3, 0.58], [0.62, 0.5], [0.9, 0.45], [1.02, 0.47], [1.2, 0.47], [1.26, 0.4]], [EmpireKit.STEEL, EmpireKit.STEEL, EmpireKit.STEEL, EmpireKit.ACCENT, EmpireKit.ACCENT, EmpireKit.ACCENT], 14)
+		F.turned(m, c, [[H - 1.9, 0.38], [H - 1.75, 0.46], [H - 1.6, 0.38]], EmpireKit.GOLD, 14)
+		F.turned(m, c, [[H + 0.1, 0.4], [H + 0.35, 0.55], [H + 0.6, 0.6], [H + 0.72, 0.5], [H + 0.95, 0.4], [H + 1.2, 0.2], [H + 1.32, 0.05]], [EmpireKit.STEEL, EmpireKit.STEEL, EmpireKit.STEEL, EmpireKit.GOLD, EmpireKit.GOLD, EmpireKit.GOLD], 14)
 	for sx: float in [-1.0, 1.0]:
 		var zs := [-hz + 0.1, -hz + 7.0, -hz + 14.0, hz - 0.1]
 		for z: float in zs:
 			head.call(sx * (hx - 0.1), z)
 		for k in 3:   # (a side's bays: a plate low, a lit slot over it, louvres high)
 			var z := ((zs[k] as float) + (zs[k + 1] as float)) * 0.5
-			m.boxat(Vector3(0.2, 2.5, 5.2), Vector3(sx * (hx + 0.07), 2.35, z), EmpireKit.MAIN)
+			ShipKit.pillow(m, Vector3(0.44, 2.6, 5.4), Vector3(sx * (hx + 0.03), 2.35, z), EmpireKit.MAIN, 3.6, 0.04, 0.05, 14)
 			m.boxat(Vector3(0.24, 0.14, 5.3), Vector3(sx * (hx + 0.07), 3.72, z), EmpireKit.ACCENT)
-			m.boxat(Vector3(0.26, 1.5, 1.1), Vector3(sx * (hx + 0.07), 2.3, z), EmpireKit.IRON)
+			m.boxat(Vector3(0.5, 1.5, 1.1), Vector3(sx * (hx + 0.03), 2.3, z), EmpireKit.IRON)
 			m.boxat(Vector3(0.2, 1.7, 4.4), Vector3(sx * (hx + 0.06), 6.4, z), EmpireKit.IRON)
 			for i in 5:
 				m.boxat(Vector3(0.28, 0.1, 4.2), Vector3(sx * (hx + 0.06), 5.8 + i * 0.3, z), EmpireKit.STEEL)
@@ -284,7 +289,7 @@ static func _dress(m: EmpireKit.Mesher) -> void:
 		for x: float in fx:
 			head.call(sx * x, -hz - 0.1)
 		var mx := sx * ((fx[0] as float) + (fx[1] as float)) * 0.5
-		m.boxat(Vector3(4.6, 2.5, 0.2), Vector3(mx, 2.35, -hz - 0.07), EmpireKit.MAIN)
+		ShipKit.pillow(m, Vector3(0.44, 2.6, 4.8), Vector3(mx, 2.35, -hz - 0.03), EmpireKit.MAIN, 3.6, 0.04, 0.05, 14, Basis(Vector3.UP, PI * 0.5))
 		m.boxat(Vector3(4.7, 0.14, 0.24), Vector3(mx, 3.72, -hz - 0.07), EmpireKit.ACCENT)
 		m.disc(Vector3(mx, 6.2, -hz - 0.2), Vector3.FORWARD, Vector3.UP, 1.15, EmpireKit.ROUNDEL, 28)
 		m.cyl(Vector3(mx, 6.2, -hz + 0.05), Vector3(mx, 6.2, -hz - 0.17), 1.42, 1.34, EmpireKit.IRON, 28)
@@ -298,8 +303,10 @@ static func _dress(m: EmpireKit.Mesher) -> void:
 	# The roof: the spine (its lit louvres down both sides, its cap), three fans either side of it, a duct each into it.
 	var ry := H + 0.3
 	m.boxat(Vector3(LEN - 9.0, 1.1, 3.0), Vector3(0, ry + 0.5, 0), EmpireKit.MAIN)
-	m.boxat(Vector3(LEN - 8.4, 0.2, 3.7), Vector3(0, ry + 1.13, 0), EmpireKit.IRON)
-	m.boxat(Vector3(LEN - 9.6, 0.12, 2.2), Vector3(0, ry + 1.28, 0), EmpireKit.ACCENT)
+	ShipKit.pillow(m, Vector3(4.0, 1.5, LEN - 7.6), Vector3(0, ry + 1.1, 0), EmpireKit.MAIN, 2.3, 0.0, 0.03, 16, Basis(Vector3.UP, PI * 0.5))   # (a long vault over it, ribs of the accent round it)
+	for i in 7:
+		var x := lerpf(-hx + 5.6, hx - 5.6, i / 6.0)
+		ShipKit.pillow(m, Vector3(4.12, 1.62, 0.5), Vector3(x, ry + 1.1, 0), EmpireKit.ACCENT if i % 2 == 0 else EmpireKit.IRON, 2.3, 0.0, 0.03, 16, Basis(Vector3.UP, PI * 0.5))
 	for sz: float in [-1.0, 1.0]:
 		m.tone = EmpireKit.LAMP_OWN
 		m.boxat(Vector3(LEN - 10.4, 0.42, 0.1), Vector3(0, ry + 0.62, sz * 1.5), EmpireKit.LAMP)
@@ -308,8 +315,7 @@ static func _dress(m: EmpireKit.Mesher) -> void:
 			m.boxat(Vector3(0.22, 0.86, 0.3), Vector3(lerpf(-hx + 5.0, hx - 5.0, i / 13.0), ry + 0.55, sz * 1.5), EmpireKit.STEEL)
 		for x: float in [-13.0, 0.0, 13.0]:
 			var c := Vector3(x, ry, sz * 6.2)
-			m.boxat(Vector3(3.4, 0.5, 3.4), c + Vector3(0, 0.23, 0), EmpireKit.STEEL)
-			m.cyl(c + Vector3(0, 0.45, 0), c + Vector3(0, 1.05, 0), 1.5, 1.36, EmpireKit.MAIN, 20)
+			F.turned(m, c, [[0.0, 2.0], [0.2, 1.9], [0.42, 1.62], [0.7, 1.46], [1.0, 1.4], [1.05, 1.36]], [EmpireKit.STEEL, EmpireKit.STEEL, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN], 20)
 			m.cyl(c + Vector3(0, 0.98, 0), c + Vector3(0, 1.1, 0), 1.44, 1.44, EmpireKit.ACCENT, 20)
 			m.disc(c + Vector3(0, 1.12, 0), Vector3.UP, Vector3.FORWARD, 1.2, EmpireKit.IRON, 20)
 			for k in 6:

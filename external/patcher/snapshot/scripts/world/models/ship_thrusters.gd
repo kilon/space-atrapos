@@ -41,6 +41,13 @@ static func drive(root: Node3D, delta: float, push := Vector3.INF) -> void:
 	var vp := root.get_viewport()
 	var cam := vp.get_camera_3d() if vp else null
 	var far := cam == null or cam.global_position.distance_to(root.global_position) > NEAR
+	if far:   # (nothing read of how it moved either)
+		if root.has_meta("rcs_p"):
+			root.remove_meta("rcs_p")
+			var n0 := holder.get_node_or_null("Rcs") as Node3D
+			if n0:
+				n0.visible = false
+		return
 	var xf := root.global_transform
 	var spin := Vector3.ZERO
 	var vel := Vector3.ZERO
@@ -55,10 +62,6 @@ static func drive(root: Node3D, delta: float, push := Vector3.INF) -> void:
 	root.set_meta("rcs_p", xf)
 	root.set_meta("rcs_v", vel)
 	var node := holder.get_node_or_null("Rcs") as Node3D
-	if far:
-		if node and node.visible:
-			node.visible = false
-		return
 	if node == null:
 		node = _make(holder, nz)
 	node.visible = true

@@ -9,6 +9,7 @@ extends RefCounted
 ## detail drop them. Loaded by path (live code).
 
 const T := preload("res://scripts/world/life/cosmos_town.gd")
+const F := preload("res://scripts/world/looks/town_form.gd")   # (the curved forms: turned corners, hoods, mouldings)
 const FACE := 0.15          # m: a wall's outer face from its cells' edge (BuildKit.WALL_T / 2)
 const H := 3.2              # a storey (BuildKit.WALL_H)
 const PORCH := 1.41         # m from the wall's line: a porch's columns
@@ -75,27 +76,20 @@ static func walls(b, mn: Vector2, mx: Vector2, y0: float, storeys: int, door: in
 		for st in range(1, storeys + 1):   # (a ledge over each storey, the floor beams' ends under it)
 			var y := base + st * H
 			var o := 0.3 if st < storeys else 0.42
-			_bx(b, s, mn, mx, -FACE - o * e, L + FACE + o * e, y - 0.13, y - 0.01, FACE, FACE + o, T.PALE)
+			F.sweep(b, _at(s, mn, mx, 0.0, y - 0.15, FACE), _at(s, mn, mx, L, y - 0.15, FACE), OUTS[s], F.roll(0.15, o), T.PALE)   # (rolled: the corners' towers take its ends)
 			var n := maxi(2, roundi((L - 0.6) / 1.3))
 			for i in n:
 				var u := 0.3 + (L - 0.6) * (i + 0.5) / n
 				_bx(b, s, mn, mx, u - 0.09, u + 0.09, y - 0.31, y - 0.13, FACE, FACE + o - 0.07, T.WOOD, false, INNER[s] | 1)
-	for cx in 2:   # (the corner stones: long and short by turns)
-		for cz in 2:
-			var c := Vector2(mx.x if cx else mn.x, mx.y if cz else mn.y)
-			var i2 := Vector2(-1.0 if cx else 1.0, -1.0 if cz else 1.0)
-			var skip := 2   # (their undersides: 3 cm over the next stone, never seen)
-			for st in storeys:
-				var y := base + st * H + (0.6 if ground and st == 0 else 0.03)
-				var y1 := base + (st + 1) * H - 0.34
-				var n := roundi((y1 - y) / 0.58)
-				for k in n:
-					var lx := 0.62 if k % 2 == 0 else 0.4
-					var lz := 1.02 - lx
-					var a := c - i2 * (FACE + 0.13)   # (3 cm proud of the post where the walls meet - level with it they flickered)
-					var q := c + i2 * Vector2(lx, lz)
-					var ya := lerpf(y, y1, float(k) / n)
-					b.box(Vector3(a.x, ya, a.y), Vector3(q.x, lerpf(y, y1, (k + 1.0) / n) - 0.035, q.y), T.PALE if k % 2 == 0 else T.STONE, false, skip)
+	var ck := 1.0 if ground else 0.66
+	for c: Array in F._corners(mn, mx):   # (the corners: round towers of dressed courses, pale and grey by turns, swelling to the foot)
+		var n := storeys * 3 + (1 if ground else 0)
+		var y1 := top - 0.2
+		for k in n:
+			var ra := lerpf(0.78, 0.6, sqrt(float(k) / n)) * ck
+			var rb := lerpf(0.78, 0.6, sqrt((k + 1.0) / n)) * ck
+			var g := 0.0 if k % 2 == 0 else 0.05
+			F.turn(b, (c[0] as Vector3) + Vector3(0, lerpf(y0, y1, float(k) / n), 0), [Vector2(ra - g, 0.0), Vector2(rb - g, (y1 - y0) / n)], float(c[1]) - PI * 0.5, float(c[1]) + PI, 8, T.PALE if k % 2 == 0 else T.STONE)
 	var style := front_of(mn, W[door]) if door >= 0 and house else -1
 	var made := 0
 	for q: Array in pieces:
@@ -126,7 +120,7 @@ static func _window(b, s: int, mn: Vector2, mx: Vector2, u: float, y: float, fra
 				_bx(b, s, mn, mx, u + d * 0.98, u + d * 1.45, ry, ry + 0.08, FACE + 0.06, FACE + 0.09, shut, false, INNER[s] | 2 | (12 if s < 2 else 48))   # (its face and top: 3 cm thick, the rest never seen)
 	_bx(b, s, mn, mx, u - 1.0, u + 1.0, y + 0.86, y + 0.98, FACE, FACE + 0.26, T.PALE)
 	_bx(b, s, mn, mx, u - 1.0, u + 1.0, y + 2.02, y + 2.24, FACE, FACE + 0.15, frame)
-	_bx(b, s, mn, mx, u - 1.1, u + 1.1, y + 2.24, y + 2.32, FACE, FACE + 0.26, T.PALE)
+	F.hood(b, _at(s, mn, mx, u, y + 2.22, FACE), OUTS[s], 0.92, 0.32, 0.26, 0.12, T.PALE if frame != T.PALE else T.RED, 6)
 	if flowers:
 		_bx(b, s, mn, mx, u - 0.72, u + 0.72, y + 0.98, y + 1.12, FACE + 0.02, FACE + 0.24, T.JAR)
 		for k in 3:
@@ -183,7 +177,10 @@ static func _front(b, mn: Vector2, mx: Vector2, y0: float, base: float, storeys:
 	for d: float in [-1.0, 1.0]:
 		_bx(b, s, mn, mx, du + d * 0.79, du + d * 1.02, y0, base + 2.5, FACE, FACE + 0.12, frame, false, INNER[s] | 3)
 	_bx(b, s, mn, mx, du - 1.1, du + 1.1, base + 2.5, base + 2.74, FACE, FACE + 0.17, frame)
-	_bx(b, s, mn, mx, du - 1.2, du + 1.2, base + 2.74, base + 2.82, FACE, FACE + 0.27, T.PALE)
+	F.hood(b, _at(s, mn, mx, du, base + 2.72, FACE), out, 1.06, 0.42, 0.34, 0.14, T.GILT, 8)
+	if style != 0:   # (its front's parapet rising in a curve over the street)
+		var top := base + storeys * H + 0.45
+		F.crest(b, _at(s, mn, mx, L * 0.5, top, FACE + 0.12), out, minf(L * 0.46, 6.4), 1.2, T.RED if style == 1 else T.WALL, T.PALE, style == 2)
 	if style == 2:
 		b.dsub("oriels", _at(s, mn, mx, du, y1 + 1.0, FACE), out)
 		if storeys < 2:
@@ -240,27 +237,26 @@ static func _glass_door(b, s: int, mn: Vector2, mx: Vector2, u: float, y: float,
 	for d: float in [-1.0, 1.0]:
 		_bx(b, s, mn, mx, u + d * 0.76, u + d * 0.96, y + 0.03, y + 2.24, FACE, FACE + 0.12, frame, false, INNER[s] | 3)
 	_bx(b, s, mn, mx, u - 1.06, u + 1.06, y + 2.24, y + 2.46, FACE, FACE + 0.17, frame)
-	_bx(b, s, mn, mx, u - 1.16, u + 1.16, y + 2.46, y + 2.54, FACE, FACE + 0.28, T.PALE)
+	F.hood(b, _at(s, mn, mx, u, y + 2.44, FACE), OUTS[s], 0.98, 0.3, 0.28, 0.12, T.PALE, 6)
 
 
 ## An oriel: a glazed bay hung out of the upper storey on brackets, its own little roof on it.
 static func _oriel(b, s: int, mn: Vector2, mx: Vector2, u: float, y: float) -> void:
+	# (a round bay: a bowl out of the wall, a red band, glass between slim posts, a red cornice, a little gilt-tipped dome)
 	var d := 0.95
-	for k: float in [-0.85, 0.0, 0.85]:   # (brackets, stepped)
-		_bx(b, s, mn, mx, u + k - 0.1, u + k + 0.1, y - 0.12, y + 0.1, FACE, d - 0.1, T.WOOD)
-		_bx(b, s, mn, mx, u + k - 0.1, u + k + 0.1, y - 0.36, y - 0.12, FACE, 0.62, T.WOOD)
-	_bx(b, s, mn, mx, u - 1.15, u + 1.15, y + 0.1, y + 0.22, FACE, d + 0.08, T.PALE)
-	_bx(b, s, mn, mx, u - 1.05, u + 1.05, y + 0.22, y + 0.86, FACE, d, T.RED)
-	_bx(b, s, mn, mx, u - 1.1, u + 1.1, y + 0.86, y + 0.95, FACE, d + 0.06, T.PALE)
-	_bx(b, s, mn, mx, u - 0.98, u + 0.98, y + 0.95, y + 2.15, FACE, d - 0.07, T.GLASS, false, INNER[s] | 3)
-	for k in 5:   # (its mullions)
-		var uu := u - 1.0 + k * 0.5
-		_bx(b, s, mn, mx, uu - 0.05, uu + 0.05, y + 0.95, y + 2.15, d - 0.1, d, T.WOOD, false, 3)
-	for q: float in [-1.0, 1.0]:
-		_bx(b, s, mn, mx, u + q - 0.05, u + q + 0.05, y + 0.95, y + 2.15, FACE, FACE + 0.1, T.WOOD, false, INNER[s] | 3)
-	_bx(b, s, mn, mx, u - 1.0, u + 1.0, y + 1.52, y + 1.58, FACE, d - 0.04, T.WOOD)
-	_bx(b, s, mn, mx, u - 1.1, u + 1.1, y + 2.15, y + 2.36, FACE, d + 0.05, T.RED)
-	_bx(b, s, mn, mx, u - 1.24, u + 1.24, y + 2.36, y + 2.48, FACE, d + 0.2, T.PALE)
+	var out: Vector3 = OUTS[s]
+	var a := atan2(out.z, out.x)
+	var at := _at(s, mn, mx, u, y, FACE - 0.05)
+	var R := 1.12
+	for q: Array in [[[Vector2(0.12, -1.0), Vector2(0.5, -0.62), Vector2(0.98, -0.1), Vector2(R + 0.06, 0.2), Vector2(R + 0.06, 0.2)], T.PALE],
+			[[Vector2(R - 0.02, 0.2), Vector2(R - 0.06, 0.86)], T.RED], [[Vector2(R - 0.06, 0.86), Vector2(R + 0.06, 0.9), Vector2(R - 0.08, 0.98)], T.PALE],
+			[[Vector2(R - 0.14, 0.95), Vector2(R - 0.14, 2.15)], T.GLASS], [[Vector2(R - 0.12, 2.13), Vector2(R, 2.2), Vector2(R + 0.16, 2.42)], T.RED],
+			[[Vector2(R + 0.16, 2.42), Vector2(R * 0.92, 2.62), Vector2(R * 0.6, 2.95), Vector2(R * 0.24, 3.14), Vector2(0.0, 3.2)], T.GLASS]]:
+		F.turn(b, at, q[0], a - PI * 0.5, a + PI * 0.5, 8, q[1])
+	for k in 5:   # (its posts)
+		var v := a + PI * (k / 4.0 - 0.5) * 0.92
+		var p := at + Vector3(cos(v), 0, sin(v)) * (R - 0.12)
+		b.lathe(p, [Vector2(0.05, 0.95), Vector2(0.05, 2.16)], 5, T.GILT, false)
 	b.solids.append(_aabb(_at(s, mn, mx, u - 1.1, y - 0.1, FACE), _at(s, mn, mx, u + 1.1, y + 2.48, d + 0.05)))
 
 
@@ -273,9 +269,10 @@ static func roof(b, mn: Vector2, mx: Vector2, top: float, upper: bool, small := 
 	for cx in 2:
 		for cz in 2:
 			var c := Vector3((mx.x + 0.22) if cx else (mn.x - 0.22), top + 0.5, (mx.y + 0.22) if cz else (mn.y - 0.22))
-			b.box(c - Vector3(0.3, 0.02, 0.3), c + Vector3(0.3, 0.3, 0.3), T.STONE, false, 2)
-			b.box(c - Vector3(0.36, -0.3, 0.36), c + Vector3(0.36, 0.38, 0.36), T.PALE, false)
-			_batter(b, Vector2(c.x, c.z), c.y + 0.38, c.y + 0.68, 0.15, 0.015, T.GILT)
+			var ck := 0.7 if small else 1.0
+			var f := Vector3(mx.x if cx else mn.x, top, mx.y if cz else mn.y)   # (the corner towers' heads: a red neck, a pale cushion, a gilt bud)
+			b.lathe(f, [Vector2(0.6 * ck, -0.24), Vector2(0.72 * ck, 0.02), Vector2(0.7 * ck, 0.5), Vector2(0.88 * ck, 0.66), Vector2(0.84 * ck, 0.84), Vector2(0.3 * ck, 0.96)], 12, [T.PALE, T.RED, T.PALE, T.PALE, T.PALE], false)
+			b.lathe(f, [Vector2(0.3 * ck, 0.92), Vector2(0.17 * ck, 1.02), Vector2(0.27 * ck, 1.22), Vector2(0.0, 1.62)], 8, T.GILT, false)
 	if small or mx.x - mn.x < 9.0 or mx.y - mn.y < (10.0 if upper else 8.0):
 		b.dressed()
 		return
@@ -371,10 +368,11 @@ static func _tower(b, c: Vector2, d: Vector2, top: float) -> void:
 	b.dsub("tower", Vector3(mid.x, 0, mid.y))
 	var y2 := top + 1.7
 	var stages := [[0.0, 1.1, 2.1, 2.05], [1.1, y2 * 0.62, 1.95, 1.72], [y2 * 0.62, y2, 1.66, 1.5]]
-	for q: Array in stages:
-		_batter(b, mid, q[0], q[1], q[2], q[3], T.STONE if q[0] == 0.0 else T.WALL)
-	for q: Array in [[1.1, 2.12, 0.14], [y2 * 0.62, 1.86, 0.16], [y2, 1.75, 0.3], [y2 + 0.3, 1.95, 0.16]]:
-		b.box(Vector3(mid.x - q[1], float(q[0]) - 0.02, mid.y - q[1]), Vector3(mid.x + q[1], float(q[0]) + float(q[2]), mid.y + q[1]), T.PALE if q[2] < 0.29 else T.RED, false)
+	for q: Array in stages:   # (round, narrowing upward)
+		var m0 := Vector3(mid.x, q[0], mid.y)
+		b.lathe(m0, [Vector2(float(q[2]) * 1.06, 0.0), Vector2(lerpf(q[2], q[3], 0.62) * 1.05, (float(q[1]) - float(q[0])) * 0.5), Vector2(float(q[3]) * 1.04, float(q[1]) - float(q[0]))], 16, T.STONE if q[0] == 0.0 else T.WALL, false)
+	for q: Array in [[1.1, 2.12, 0.22], [y2 * 0.62, 1.86, 0.24], [y2, 1.75, 0.3], [y2 + 0.3, 1.95, 0.16]]:   # (its ledges rolled)
+		b.lathe(Vector3(mid.x, float(q[0]) - 0.02, mid.y), [Vector2(float(q[1]) * 0.94, 0.0), Vector2(float(q[1]) * 1.1, float(q[2]) * 0.55), Vector2(float(q[1]) * 0.96, float(q[2]) + 0.02)], 16, T.PALE if q[2] != 0.3 else T.RED)
 	b.solids.append(AABB(Vector3(mid.x - 2.0, 0, mid.y - 2.0), Vector3(4.0, y2 + 0.46, 4.0)))
 	for v: Vector3 in [Vector3(d.x, 0, 0), Vector3(0, 0, d.y)]:
 		var m := Vector3(mid.x, 0, mid.y)
@@ -435,6 +433,7 @@ static func _terrace(b, mn: Vector2, mx: Vector2, top: float) -> void:
 	b.box(Vector3(pn.x - 0.6, top + hh, pn.y - 0.6), Vector3(px.x + 0.6, top + hh + 0.22, px.y + 0.6), T.PALE, false)
 	b.box(Vector3(pn.x - 0.4, top + hh + 0.22, pn.y - 0.4), Vector3(px.x + 0.4, top + hh + 0.55, px.y + 0.4), T.RED, false, 2)
 	b.box(Vector3(pn.x - 0.5, top + hh + 0.55, pn.y - 0.5), Vector3(px.x + 0.5, top + hh + 0.68, px.y + 0.5), T.PALE, false)
+	F.belt(b, pn - Vector2(0.55, 0.55), px + Vector2(0.55, 0.55), top + hh - 0.06, F.roll(0.32, 0.3), T.PALE)
 	for s: int in ([0, 1] if along_z else [2, 3]):
 		for i in 3:
 			_glass_door(b, s, pn, px, 3.5 + i * 4.0, top + 0.1, T.PALE)
@@ -496,9 +495,12 @@ static func temple(b, e: Dictionary, at: Callable, bx: Callable, cw: float, v0: 
 		var u := sd * cw
 		for i in n + 1:
 			var v := lerpf(v0 + 0.5, v1 - 0.5, float(i) / n)
-			bx.call(b, e, u, v - 0.5, fy, u + sd * 0.3, v + 0.5, top - 1.2, T.STONE, false, 0)   # (its top inside the gilt band's)
-			bx.call(b, e, u, v - 0.6, fy, u + sd * 0.42, v + 0.6, fy + 0.7, T.STONE, false, 2)
-			bx.call(b, e, u, v - 0.6, top - 1.5, u + sd * 0.42, v + 0.6, top - 1.1, T.GILT, false, 0)
+			var pf: Vector3 = at.call(e, u, v, fy)   # (piers half round: a flared foot, a gilt cushion for a head)
+			var po: Vector3 = (at.call(e, u + sd, v, fy) as Vector3) - pf
+			var pa := atan2(po.z, po.x)
+			var ph := top - 1.1 - fy
+			F.turn(b, pf, [Vector2(0.92, 0.0), Vector2(0.6, 0.7), Vector2(0.5, ph * 0.5), Vector2(0.52, ph * 0.75), Vector2(0.56, ph - 0.4)], pa - PI * 0.5, pa + PI * 0.5, 8, T.STONE)
+			F.turn(b, pf, [Vector2(0.56, ph - 0.45), Vector2(0.8, ph - 0.2), Vector2(0.6, ph)], pa - PI * 0.5, pa + PI * 0.5, 8, T.GILT)
 		bx.call(b, e, u, v0, fy + 4.3, u + sd * 0.36, v1, fy + 4.55, T.PALE, false, 0)
 		bx.call(b, e, u, v0, top - 0.5, u + sd * 0.5, v1, top - 0.3, T.PALE, false, 0)
 		for i in n:
@@ -530,6 +532,12 @@ static func temple_roof(b, e: Dictionary, at: Callable, bx: Callable, y: float) 
 	bx.call(b, e, -4.0, 8.2, y + 2.35, 4.0, 24.8, y + 2.7, T.FRIEZE, false, 2)
 	bx.call(b, e, -4.2, 8.0, y + 2.7, 4.2, 25.0, y + 2.85, T.ROOF, false, 0)
 	var along_x := absf((e["rt"] as Vector3).x) > 0.5
+	var q0: Vector3 = at.call(e, -3.9, 11.0, 0.0)   # (a long vault of blue glass on it between the horns, gilt-edged)
+	var q1: Vector3 = at.call(e, 3.9, 22.0, 0.0)
+	F.gable(b, Vector2(minf(q0.x, q1.x), minf(q0.z, q1.z)), Vector2(maxf(q0.x, q1.x), maxf(q0.z, q1.z)), y + 2.95, 2.3, "barrel", T.GLASS, T.RED, T.GILT, 0.15, -1, true)
+	q0 = at.call(e, -11.7, 1.5, 0.0)   # (the great roof's edge: a round roll)
+	q1 = at.call(e, 11.7, 32.5, 0.0)
+	F.belt(b, Vector2(minf(q0.x, q1.x), minf(q0.z, q1.z)), Vector2(maxf(q0.x, q1.x), maxf(q0.z, q1.z)), y - 0.3, F.roll(0.42, 0.5), T.PALE)
 	for v: float in [9.6, 23.4]:
 		_great_horns(b, at.call(e, 0.0, v, y + 2.85), along_x, 1.4)
 

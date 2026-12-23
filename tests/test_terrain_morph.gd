@@ -280,7 +280,8 @@ func test_no_cracks_where_levels_meet_and_true_ground_underfoot() -> void:
 					most = maxf(most, mm[k])
 			check_eq(most, 0.0, "...unmorphed within 60 m of you: you walk on the true ground")
 			var start := pl._morph_ab.x * pl._level_size(pl.max_level)
-			check(start > 80.0, "the finest level begins to morph %.0f m away" % start)
+			# (over the 60 m the true ground's needed to, with room; 80 till 2026-12-23: SPLIT 2.2 -> 1.9 for 120 FPS in a wood)
+			check(start > 70.0, "the finest level begins to morph %.0f m away" % start)
 		# Every two leaves meeting: the same ground along their shared rim.
 		for i in leaves.size():
 			var p: CosmosPlanet.Patch = leaves[i]

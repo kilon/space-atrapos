@@ -1825,6 +1825,22 @@ static func _farm_mat(col: Color) -> String:
 	return (load("res://scripts/world/life/town_ec.gd") as GDScript).call("slot_mat", [0, 1, 2, 3, 4, 5, 6, 7, 2, 4, 2, 1, 7, 3, 7, 0][clampi(int(col.a * 16.0), 0, 15)])
 
 
+## A tree's arrays for a place `t` that only its vertices are moved to: where its leaves grow from (CUSTOM0) moved too -
+## else the shader draws every leaf from the asset's middle, in streaks.
+static func _tree_at(arr: Array, t: Transform3D) -> Array:
+	if not arr[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array:
+		return arr
+	var out := arr.duplicate()
+	var cu := PackedFloat32Array(arr[Mesh.ARRAY_CUSTOM0])
+	for i in range(0, cu.size() - 3, 4):
+		var p := t * Vector3(cu[i], cu[i + 1], cu[i + 2])
+		cu[i] = p.x
+		cu[i + 1] = p.y
+		cu[i + 2] = p.z
+	out[Mesh.ARRAY_CUSTOM0] = cu
+	return out
+
+
 static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 	var emp := str(c["emp"]) if str(c["emp"]) != "" else "minoa"
 	var part := str(c["params"].get("part", "field"))
@@ -1840,18 +1856,20 @@ static func _farmland(s: GDScript, c: Dictionary) -> Dictionary:
 		if not yd.is_empty():   # (what stands about it - farm_yard.gd)
 			fsf.append({"arrays": yd["arrays"], "material": func(): return (s.call("material") as Material), "name": "Yard"})
 			for t: Transform3D in yd["trees"]:
-				fsf.append({"arrays": s.call("olive_tree", str(yd["tree"])), "material": func(): return (s.call("tree_material") as Material), "xform": t, "name": "Tree"})
+				fsf.append({"arrays": _tree_at(s.call("olive_tree", str(yd["tree"])), t), "format": FloraLods.FMT, "custom": Color(60.0, 100000.0, 0.0, 0.0), "material": func(): return (s.call("tree_material") as Material), "xform": t, "name": "Tree"})
 		return {"surfaces": fsf, "size": 9.0,
 			"note": "%s: %d solid blocks, %d doors" % [part, (b["solids"] as Array).size(), (b["doors"] as Array).size()]}
 	var mat := func(): return (s.call("material") as Material)
 	var tmat := func(): return (s.call("tree_material") as Material)
-	var sf: Array = [{"arrays": d["far"], "material": mat if part == "field" else tmat, "name": "Field" if part == "field" else "Olive tree"}]
+	var sf: Array = [{"arrays": d["far"], "material": mat if part == "field" else tmat, "format": 0 if part == "field" else FloraLods.FMT, "name": "Field" if part == "field" else "Olive tree"}]
+	if part != "field":
+		sf[0]["custom"] = Color(60.0, 100000.0, 0.0, 0.0)   # (its size: its closest level from anywhere in the view)
 	var nr: Array = d.get("near", [])
 	if nr.size() == Mesh.ARRAY_MAX and not (nr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 		sf.append({"arrays": nr, "material": mat, "name": "Walls and rows"})
 	var tree: Array = s.call("olive_tree")
 	for t: Transform3D in d.get("trees", []):
-		sf.append({"arrays": tree, "material": tmat, "xform": t, "name": "Olive tree"})
+		sf.append({"arrays": _tree_at(tree, t), "format": FloraLods.FMT, "custom": Color(60.0, 100000.0, 0.0, 0.0), "material": tmat, "xform": t, "name": "Olive tree"})
 	if MorpheasAdapters.cage_wanted():   # (cages: every face a quad of the farm's kinds; a sample of the trees and of each plant's rows)
 		var cs: Array = []
 		for e: Dictionary in sf:

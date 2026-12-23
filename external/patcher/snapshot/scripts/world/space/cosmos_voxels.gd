@@ -334,6 +334,10 @@ func carve_chunks(local: Vector3, r: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _busy <= 0 and _queue.is_empty():   # (nothing being dug: looked over 30 times a second)
+		_delta = (load("res://scripts/core/pace.gd") as GDScript).due(self, _delta, 30.0)
+		if _delta <= 0.0:
+			return
 	# Done ones in; new ones started (the nearest the camera first).
 	for k in chunks.keys():
 		var ch: Dictionary = chunks[k]

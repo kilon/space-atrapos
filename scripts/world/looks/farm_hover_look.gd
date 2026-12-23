@@ -105,12 +105,13 @@ static func _hull(m: EmpireKit.Mesher, K: Dictionary) -> Dictionary:
 		var z := -L * 0.5 + u * L
 		var rake := pow(clampf(1.0 - u / 0.22, 0.0, 1.0), 1.5)
 		secs.append([z, half(K, z), dy - 0.012 - (0.12 * hh if u == 0.0 else 0.0), hv + 0.02 + rake * hh * 0.42 + (0.2 * hh if u == 1.0 else 0.0), 0.1])
-	m.loft(secs, func(k: int, f: int) -> int:
-		if f == 4:
-			return EmpireKit.IRON
-		if f == 3 or f == 5:
-			return EmpireKit.STEEL
-		return EmpireKit.ACCENT if k == 0 and f in [1, 2, 6, 7] else EmpireKit.MAIN)
+	var F := load("res://scripts/world/looks/soft_form.gd") as GDScript
+	F.body(m, secs, [EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN], 4.6, 18)   # (one smooth hull, its nose the accent's)
+	for sx: float in [-1.0, 1.0]:   # (the deck's edge: a roll following the hull)
+		var pts: Array = []
+		for u: float in [0.015, 0.05, 0.1, 0.4, 0.7, 0.95, 0.99]:
+			pts.append(Vector3(sx * (half(K, -L * 0.5 + u * L) - 0.05), dy - 0.02, -L * 0.5 + u * L))
+		F.tube(m, pts, 0.055, EmpireKit.STEEL, 8, 2)
 	var gaps: Array = []
 	var fz: Array = []
 	for p: Array in K["pads"]:

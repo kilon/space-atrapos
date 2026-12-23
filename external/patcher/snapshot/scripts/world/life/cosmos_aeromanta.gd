@@ -195,7 +195,7 @@ static func is_ready() -> bool:
 static func mesh() -> ArrayMesh:
 	if _mesh == null:
 		start()
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Jobs.wait_pool(_task)
 		_task = -1
 		var m := ArrayMesh.new()
 		var body: Array = CEC.arrays_of(_built.body)

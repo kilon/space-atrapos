@@ -4,6 +4,7 @@ class_name ShipDesigns
 ## "empire") are flown by that empire first. Civil roles come from the class:
 ## freighters trade, explorers / couriers explore, Hornets mine.
 
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const CIVIL := {"freighter": "trader", "explorer": "explorer", "courier": "explorer"}
 const MINERS := ["traced_hornet"]
 ## Empires without a reference sheet of their own fly the independent designs
@@ -145,9 +146,9 @@ static func hull_of(id: String) -> Dictionary:
 	_ensure()
 	var t: Dictionary = _types.get(id, {})
 	var owner := owner_of(id) if not t.is_empty() else ""
-	var emp := owner if EmpireKit.LOOKS.has(owner) or owner == "pirates" else ""
+	var emp := owner if LATE.of("EmpireKit").LOOKS.has(owner) or owner == "pirates" else ""
 	if str(t.get("model", "")) == "minoan":   # (not "hull": a type's "hull" is its hull points)
-		return {"emp": "minoa", "kind": "trader", "reach": MinoanShip.LENGTH * 0.5, "variant": 0, "minoan": true}
+		return {"emp": "minoa", "kind": "trader", "reach": float(LATE.of("MinoanShip").LENGTH) * 0.5, "variant": 0, "minoan": true}
 	var cls := str(t.get("class", "fighter"))
 	var hk: Array = HULL_BY_CLASS.get(cls, ["patrol", 1.5])
 	var kind := str(hk[0])
@@ -155,7 +156,7 @@ static func hull_of(id: String) -> Dictionary:
 	if cls == "freighter":   # (a freighter's grade: a trader's hull, a freighter's, a hauler's)
 		var g := Shipyard.grade(id)
 		kind = "trader" if g < 0.34 else ("freighter" if g < 0.75 else "hauler")
-		size = float(CosmosHull.SIZE[kind])
+		size = float(LATE.of("CosmosHull").SIZE[kind])
 	if kind == "fighter" and emp == "pirates":
 		kind = "pirate"
-	return {"emp": emp, "kind": kind, "reach": size * 11.0, "variant": absi(hash(id)) % EmpireHulls.VARIANTS, "minoan": false}
+	return {"emp": emp, "kind": kind, "reach": size * 11.0, "variant": absi(hash(id)) % int(LATE.of("EmpireHulls").VARIANTS), "minoan": false}

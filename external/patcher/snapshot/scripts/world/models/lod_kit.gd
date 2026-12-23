@@ -35,6 +35,8 @@ const STEP_HUGE := 0.2
 const BIG_TRIS := 20000         # (meshes this big: their chain's indices at most BUDGET_HUGE x theirs, else BUDGET x)
 const BUDGET := 6
 const BUDGET_HUGE := 3
+const PUMP_LOOKS := 16          # jobs looked at a frame (each asks the worker pool: hundreds waiting cost 1.5 ms)
+static var _pump_at := 0
 const PUMP_US := 600            # main-thread time a frame swapping chains in
 const MORPH_TASKS := 1          # LodMorph's chains (GDScript, heavy) made one at a time - the rest wait their turn
 const REACH_PER_M := 600.0      # a thing stops drawing this many of its sizes away
@@ -277,29 +279,59 @@ static func _work(job: Array) -> void:
 		out.append(LodMorph.cached(arr, _stop) if job[5] else lods(arr, int(job[4])))
 
 
+## Jobs let go whose mesh is gone (the world it stood in left): not begun - nothing to make; made - nothing to give it to.
+## Their meshes' arrays stayed for good otherwise: 280 MB back at the title after one game. One at work is left for the
+## next look. (ProcArt, twice a second at the title, where nothing pumps; pump, now and then in a game.)
+static func sweep() -> void:
+	if _jobs.is_empty():
+		return
+	var over: Array = []
+	_lock.lock()
+	for i in range(_jobs.size() - 1, -1, -1):
+		var job: Array = _jobs[i]
+		if (job[1] as WeakRef).get_ref() == null and (int(job[0]) < 0 or WorkerThreadPool.is_task_completed(job[0])):
+			_jobs.remove_at(i)
+			if int(job[0]) >= 0:
+				over.append(job[0])
+	_lock.unlock()
+	for t: int in over:
+		WorkerThreadPool.wait_for_task_completion(t)   # (done: collected)
+
+
+static var _pumps := 0
+
+
 ## (Each frame) Chains made swapped in, within PUMP_US.
 static func pump() -> void:
 	if _jobs.is_empty():
 		return
 	var until := Time.get_ticks_usec() + PUMP_US
-	_lock.lock()
-	var running := 0
-	for job: Array in _jobs:
-		if job[5] and int(job[0]) >= 0:
-			running += 1
-	for job: Array in _jobs:   # (the morphing chains waiting: started one at a time, never while the ground builds)
-		if hold or running >= MORPH_TASKS:
-			break
-		if job[5] and int(job[0]) < 0:
-			job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod morph")
-			running += 1
-	_lock.unlock()
-	var i := 0
+	_pumps += 1
+	if _pumps % 300 == 0:
+		sweep()
+	if _pumps % 6 == 1:   # (the queue looked over whole - hundreds of jobs in a town: every sixth time)
+		_lock.lock()
+		var running := 0
+		for job: Array in _jobs:
+			if job[5] and int(job[0]) >= 0:
+				running += 1
+		for job: Array in _jobs:   # (the morphing chains waiting: started one at a time, never while the ground builds)
+			if hold or running >= MORPH_TASKS:
+				break
+			if job[5] and int(job[0]) < 0:
+				job[0] = WorkerThreadPool.add_task(_work.bind(job), false, "lod morph")
+				running += 1
+		_lock.unlock()
+	# (a long queue - a town, a harbour come in: PUMP_LOOKS of its jobs asked after a frame, the next ones the next)
+	var i := _pump_at if _pump_at < _jobs.size() else 0
+	var looks := PUMP_LOOKS
 	while true:
 		_lock.lock()
-		if i >= _jobs.size():
+		if i >= _jobs.size() or looks <= 0:
+			_pump_at = i if i < _jobs.size() else 0
 			_lock.unlock()
 			return
+		looks -= 1
 		var job: Array = _jobs[i]
 		if int(job[0]) < 0 or not WorkerThreadPool.is_task_completed(job[0]):
 			_lock.unlock()

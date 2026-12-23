@@ -115,7 +115,7 @@ var _reveal: Array = []         # drawn by the last one, hidden: shown REVEAL_PE
 var _log := OS.has_environment("ATRAPOS_WARM_LOG")   # (each one's own time printed)
 ## The heavy ones built on a worker - into `_dest`, a Node3D not yet in the tree (nodes, meshes and materials may be
 ## made off the main thread there), put into the viewport when done: their tens of milliseconds off the title's frames.
-const ON_WORKER := ["_terrain", "_caves", "_water", "_weather", "_storms", "_rocks", "_deposit", "_minoan", "_flora", "_creature",
+const ON_WORKER := ["_terrain", "_caves", "_water", "_weather", "_storms", "_rocks", "_deposit", "_minoan", "_flora", "_creature", "_dinos",
 	"_underwater", "_ecurve", "_hulls", "_walker", "_pirate", "_citizen", "_town", "_roads", "_loot", "_builds", "_maps", "_morpheas"]
 var _dest: Node                 # where the one being drawn puts its things: the viewport, or (on a worker) a holder
 var _job := -1
@@ -130,7 +130,7 @@ var _post: Array = []           # (a worker's) what must be done on the main thr
 static var current: CosmosWarm = null
 var _total := 0
 var _now := ""
-const NAMES := {"_premerge": "people's meshes", "_sky": "the sky", "_terrain": "ground", "_caves": "caves", "_water": "seas",
+const NAMES := {"_premerge": "people's meshes", "_beasts": "animals", "_beasts_made": "animals", "_beast_in": "animals", "_dinos": "animals", "_ec_shader": "materials", "_ec_glass": "materials", "_sky": "the sky", "_terrain": "ground", "_caves": "caves", "_water": "seas",
 	"_atmosphere": "air", "_clouds": "clouds", "_weather": "weather", "_storms": "storms", "_gas": "gas giants", "_ring": "rings",
 	"_star": "stars", "_glow": "glows", "_jump": "the hyperdrive", "_engine": "engines", "_fx": "effects", "_fx_smoke": "smoke",
 	"_fx_debris": "debris", "_rocks": "rocks", "_deposit": "deposits", "_minoan": "Minoan ships", "_ecurve": "ECurve models", "_flora": "plants",
@@ -199,8 +199,7 @@ func _ready() -> void:
 	CosmosAeromanta.start()
 	CosmosFox.start()
 	CosmosMammoth.start()
-	for dino: String in CosmosCreature.RIGGED.values():   # (the dinosaurs' skinned meshes: on workers now)
-		(load(dino) as GDScript).start()
+	_ask(CosmosCreature.RIGGED.values())   # (the dinosaurs' code: compiled on a thread - 0.6 s of a frozen title here; begun by _beasts)
 	if not OS.has_feature("web"):   # (in a browser: started by the game, when it needs them - not sharing the threads with the first loads)
 		CosmosShip.start_hull()                 # (your ship's hull and rooms: made on workers now)
 		CosmosShipInterior.start_dress()
@@ -261,8 +260,11 @@ func _ready() -> void:
 		_total = 1
 		return
 	_queue.append(_premerge)   # (the people's merged meshes made on a worker meanwhile - _walker's merge was 0.8 s of the title)
+	_queue.append(_ec_shader)   # (the longest first, under the starting screen)
+	_queue.append(_ec_glass)
 	_queue.append(_sky)
-	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _jump, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _ecurve, _flora, _creature, _veins, _underwater, _hulls, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
+	_queue.append(_beasts)
+	for f in [_terrain, _caves, _water, _atmosphere, _clouds, _weather, _storms, _gas, _ring, _star, _glow, _spells, _jump, _engine, _fx, _fx_smoke, _fx_debris, _rocks, _deposit, _minoan, _ecurve, _flora, _veins, _underwater, _hulls, _beasts_made, _creature, _dinos, _premerged, _walker, _pirate, _citizen, _town, _roads, _loot, _builds, _maps, _morpheas, _text]:
 		_queue.append(f)
 	_total = _queue.size()
 
@@ -734,6 +736,8 @@ func _star() -> void:
 
 
 func _glow() -> void:
+	if not _script_in("res://scripts/world/looks/pirate_camp_look.gd", _glow):
+		return
 	_put(QuadMesh.new(), _shader("res://shaders/world/glow.gdshader"), Vector3(1, -1, 0))
 	_put(QuadMesh.new(), _shader("res://shaders/world/star_corona.gdshader"), Vector3(1, -1, 1))
 	var _fire: Node3D = load("res://scripts/world/looks/pirate_camp_look.gd").fire_fx()   # (a camp fire's particles)
@@ -741,16 +745,45 @@ func _glow() -> void:
 	_dest.add_child(_fire)
 
 
+## A step's script compiled on a thread first (a load() in the step froze the title 100+ ms for it): false while it's
+## coming - the step put back at the queue's end (`next`: its front), to be asked again.
+func _script_in(path: String, step: Callable, next := false) -> bool:
+	var ls := ResourceLoader.load_threaded_get_status(path)
+	var key := "tries_" + path.md5_text()
+	if (ls == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (ls == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(path))) \
+			and int(get_meta(key, 0)) < 900:
+		set_meta(key, int(get_meta(key, 0)) + 1)
+		_ask([path])
+		if next:
+			_queue.push_front(step)
+		else:
+			_queue.append(step)
+		return false
+	return true
+
+
+## The ECurve materials' two shaders (the biggest of all: ~80 ms each on the main thread, wherever they're made from) -
+## first, one a frame, while the starting screen's still up.
+func _ec_shader() -> void:
+	_ec_one("res://shaders/world/ecurve/ec_material.gdshader")
+
+
+func _ec_glass() -> void:
+	_ec_one("res://shaders/world/ecurve/ec_glass.gdshader")
+
+
+func _ec_one(path: String) -> void:
+	var m := ShaderMaterial.new()   # (put on a material: only then is it made)
+	m.shader = load(path)
+	m.set_shader_parameter("noise_tex", Cosmos.noise_ready())
+	_kept.append(m)
+
+
 ## The spells' looks (spell_caster.gd: spell_look.gd) - a lightning arc's ribbon, the Aegis Dome - as they're drawn,
 ## their per-instance fade set.
 func _spells() -> void:
 	var lp := "res://scripts/world/looks/spell_look.gd"
-	var ls := ResourceLoader.load_threaded_get_status(lp)
-	if (ls == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (ls == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not ResourceLoader.has_cached(lp))) \
-			and int(get_meta("spells_tries", 0)) < 900:   # (its script compiled on a thread first - a load() here waited 100+ ms for it)
-		set_meta("spells_tries", int(get_meta("spells_tries", 0)) + 1)
-		_ask([lp])
-		_queue.append(_spells)
+	if not _script_in(lp, _spells):
 		return
 	var look: GDScript = load(lp)
 	var rng := RandomNumberGenerator.new()
@@ -768,6 +801,8 @@ func _jump() -> void:
 
 
 func _engine() -> void:
+	if not _script_in("res://scripts/world/life/shock_grenade.gd", _engine):
+		return
 	var m := _shader("res://shaders/world/engine.gdshader")
 	_put(QuadMesh.new(), m, Vector3(0.5, 0.5, 0)).set_instance_shader_parameter("level", 1.0)
 	var m2 := _shader("res://shaders/world/engine.gdshader")
@@ -914,6 +949,13 @@ func _flora() -> void:
 	imi.multimesh = im
 	imi.material_override = lmat
 	_dest.add_child(imi)
+	for caster: String in ["leaf_cast", "crown_cast"]:   # (their shadows' casters)
+		var cmi := lmi.duplicate() as MeshInstance3D
+		var cmat := ShaderMaterial.new()
+		cmat.shader = load("res://shaders/world/%s.gdshader" % caster)
+		cmi.material_override = cmat
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_dest.add_child(cmi)
 	# (the trees' level meshes: their parts' anchors and timings in CUSTOM0 - another vertex layout)
 	var oa := CosmosFlora.warm_arrays()
 	var ocu := PackedFloat32Array()
@@ -1003,25 +1045,62 @@ func _hulls() -> void:
 ## The people the warm-up draws (_walker, _pirate, _citizen): their merged meshes made on a worker
 ## (CosmosModels.premerge) while the rest is drawn - kept by _premerged, so apply() finds them made.
 const PEOPLE := [["player", []], ["pirate", []], ["pirate", ["bone:gun"]], ["minoan", ["MIN_Bow", "MIN_Axe"]], ["minoan", ["MIN_Rifle", "MIN_Axe"]],
-	["minoan", ["MIN_Rifle", "MIN_Bow"]], ["guard", []], ["kilon", []], ["skeleton", []], ["demon", []], ["minotaur", []]]
+	["minoan", ["MIN_Rifle", "MIN_Bow"]], ["minoan", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["guard", []], ["guard", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]],
+	["athenian", []], ["athenian", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["spartan", []], ["spartan", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["mycenaean", []], ["mycenaean", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["ionian", []], ["ionian", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["cycladic", []], ["cycladic", ["MIN_Rifle", "MIN_Bow", "MIN_Axe"]], ["kilon", []], ["skeleton", []], ["demon", []], ["minotaur", []]]
 var _merge_task := -1
 var _merge_jobs: Array = []     # [id, PackedScene, hide]
 var _merged: Array = []         # their meshes (the worker's)
 
 
 func _premerge() -> void:
-	for v in PEOPLE:
+	# (a person a frame: all at once were 200 ms of the title)
+	var at := int(get_meta("pm_at", 0))
+	if at < PEOPLE.size():
+		set_meta("pm_at", at + 1)
+		_queue.push_front(_premerge)
+	for v in PEOPLE.slice(at, at + 1):
 		if not Stage3D.has_model(v[0]):
 			continue
-		var names: Array = (Stage3D.info(v[0]).get("materials", {}) as Dictionary).keys()   # (read here, on the main thread)
+		var names: Array = (Stage3D.info(v[0]).get("materials", {}) as Dictionary).keys() + CosmosModels.gear_materials(v[0])   # (read here, on the main thread; its weapons' too - assets
+		# of their own, left out of this, no variant was ever the one asked for: the first of each people in a town was a 60 ms stutter)
 		var hh: Array = (v[1] as Array).filter(func(x): return str(x).begins_with("bone:") or names.any(func(nm): return str(nm).begins_with(str(x))))   # (a bone's parts: a kit's pirate)
 		_merge_jobs.append([v[0], Stage3D._scene(v[0]), hh])
+	if at < PEOPLE.size():
+		return
 	_merged.resize(_merge_jobs.size())
 	var jobs := _merge_jobs
 	var got := _merged
 	_merge_task = WorkerThreadPool.add_task(func():
 		for i in jobs.size():
 			got[i] = CosmosModels.premerge(jobs[i][1], jobs[i][0], jobs[i][2]), false, "CosmosWarm: the people's meshes")
+
+
+## The animals with models of their own: their meshes started on the workers...
+static func _beast_looks() -> Array:
+	return [CosmosDragonfly, CosmosAeromanta, CosmosFox, CosmosMammoth] + CosmosCreature.RIGGED.values().map(func(p): return load(p))
+
+
+func _beasts() -> void:
+	for dino: String in CosmosCreature.RIGGED.values():
+		if not _take(dino):
+			_queue.push_front(_beasts)
+			return   # (looked at again next frame)
+	for b in _beast_looks():
+		b.start()
+
+
+## ...and (before _creature) made - looked at a frame at a time: _creature runs on a worker, where waiting for them could
+## stand in their own way (a pool with one thread for slow work never got to them).
+func _beasts_made() -> void:
+	if _beast_looks().any(func(b): return not b.is_ready()):
+		_queue.push_front(_beasts_made)
+		return
+	for b in _beast_looks():   # (each one's mesh put on the graphics card in a frame of its own: all at once, 80 MB in 90 ms)
+		_queue.push_front(_beast_in.bind(b))
+
+
+func _beast_in(b: GDScript) -> void:
+	b.mesh()
 
 
 ## (Before _walker) The worker's meshes kept - waited for a frame at a time.
@@ -1053,6 +1132,7 @@ func _exit_tree() -> void:
 
 
 func _walker() -> void:
+	load("res://scripts/world/looks/pirate_camp_look.gd").warm()   # (the pirate camps' pieces, on one worker)
 	load("res://scripts/world/models/props_ec.gd").warm()   # (props_ec on: the props' cages the game would make in a frame, on workers now)
 	# The automaton on foot (its cel shaders, skinned, in this lighting).
 	if not Stage3D.has_model("player"):
@@ -1115,6 +1195,9 @@ func _creature() -> void:
 	mam.material_override = CosmosMammoth.material(Color(0.45, 0.4, 0.38), Color(0.75, 0.2, 0.15))
 	mam_sk.add_child(mam)
 	mam.skeleton = NodePath("..")
+
+
+func _dinos() -> void:
 	# The dinosaurs' own models (cosmos_triceratops.gd, cosmos_trex.gd): the ECurve materials' rest shader on skinned
 	# meshes, the shared meshes made now.
 	var dn := 0

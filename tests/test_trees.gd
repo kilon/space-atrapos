@@ -438,6 +438,28 @@ func test_organic_parts_ranked_and_anchored() -> void:
 			"%s: cards, twigs, clumps (%s)" % [sp["design"], str(kinds)])
 
 
+## The area of the triangles on the vertices `ix`.
+func _girth(arr: Array, ix) -> float:
+	var on := {}
+	for i in ix:
+		on[i] = true
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var li: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var sum := 0.0
+	for t in range(0, li.size(), 3):
+		if on.has(li[t]):
+			sum += (vs[li[t + 1]] - vs[li[t]]).cross(vs[li[t + 2]] - vs[li[t]]).length() * 0.5
+	return sum
+
+
+func _box_of(arr: Array, ix) -> AABB:
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var o := AABB(vs[ix[0]], Vector3.ZERO)
+	for i in ix:
+		o = o.expand(vs[i])
+	return o
+
+
 func test_organic_levels_nested_and_seamless() -> void:
 	# Level k+1 lacks only parts already gone at its start, and has only parts not
 	# yet come; at the switch the parts both hold sit in the same places.
@@ -456,6 +478,8 @@ func test_organic_levels_nested_and_seamless() -> void:
 			var pb := _parts_of(b)
 			var leaks := 0
 			var shift := 0.0
+			var limb := 0.0
+			var thin := 1.0
 			for key: Vector4 in pa:
 				var v0: int = pa[key][0]
 				var s := FloraLods.shrink_of(key.w, _card(a, v0), x)
@@ -467,12 +491,19 @@ func test_organic_levels_nested_and_seamless() -> void:
 					var v0: int = pb[key][0]
 					if FloraLods.shrink_of(key.w, _card(b, v0), x) > 1e-4:
 						leaks += 1   # (new in the next level: must still be nothing)
+				elif pa[key].size() != pb[key].size():   # (a limb simplified between the two: its ends and girth where they were)
+					var ba := _box_of(a, pa[key])
+					var bb := _box_of(b, pb[key])
+					thin = minf(thin, _girth(b, pb[key]) / maxf(_girth(a, pa[key]), 1e-6))
+					limb = maxf(limb, maxf(ba.position.distance_to(bb.position), ba.end.distance_to(bb.end)) / float(sp["h"]))
 				else:
 					var va: Vector3 = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)[pa[key][0]]
 					var vb: Vector3 = (b[Mesh.ARRAY_VERTEX] as PackedVector3Array)[pb[key][0]]
 					shift = maxf(shift, va.distance_to(vb))
 			check_eq(leaks, 0, "%s: level %d -> %d at x %.1f: nothing appears or vanishes" % [sp["design"], k, k + 1, x])
 			check(shift < 1e-4, "%s: level %d -> %d: the parts both hold in the same places" % [sp["design"], k, k + 1])
+			check(thin > 0.65, "%s: level %d -> %d: a simplified limb keeps its girth (%.2f of its bark's area)" % [sp["design"], k, k + 1, thin])
+			check(limb < 0.02, "%s: level %d -> %d: a simplified limb reaches where it did (%.4f of the tree's height off)" % [sp["design"], k, k + 1, limb])
 			checked += 1
 		# Triangles fall level by level - a ramp.
 		var last := 1 << 30
@@ -513,7 +544,7 @@ func test_no_dither_in_flora_shaders() -> void:
 	# Level changes are geometry, not pixels thrown away: the flora shader's only
 	# discards cut a leaf card to its leaves, a clump to its foliage and an impostor to its outline.
 	var src := FileAccess.get_file_as_string("res://shaders/world/flora.gdshaderinc")
-	check_eq(src.count("discard"), 3, "three discards: the leaf's outline, the clump's and the impostor's")
+	check_eq(src.count("discard"), 4, "four discards: the leaf's outline (seen, and in its shadow), the clump's and the impostor's")
 	check(not src.contains("FRAGCOORD") and not src.contains("LOD_T"), "no screen dither, no blend band")
 
 

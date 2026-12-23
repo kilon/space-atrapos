@@ -394,6 +394,23 @@ static func material(k: Dictionary) -> ShaderMaterial:
 	return m
 
 
+## The skin animals of kind `k` share (Engine meta "creature_mats"): one material a look, so the renderer draws a herd's
+## same parts together, as instances. For the kinds whose motion is their pivots' alone; one that needs its own (hit: its
+## flash) takes a copy (CosmosCreature._own_skin). null: this kind's each have their own.
+static func shared_material(k: Dictionary) -> ShaderMaterial:
+	if plan_of(k) == "serpent" or k.get("dragon", 0) or str(k.get("form", "")) == "hooded_snake" or Cosmos.noise_ready() == null:
+		return null
+	if not Engine.has_meta("creature_mats"):
+		Engine.set_meta("creature_mats", {})
+	var all: Dictionary = Engine.get_meta("creature_mats")
+	var key := hash(k)
+	if not all.has(key):
+		if all.size() > 200:   # (looks turned in Morpheas, one after another)
+			all.clear()
+		all[key] = material(k)
+	return all[key]
+
+
 ## A hooded snake's strike (creature.gdshader's `cobra`; CosmosCreature drives it): where its neck stands, how far it
 ## throws itself, its jaw's hinge.
 static func cobra_material(m: ShaderMaterial, k: Dictionary) -> void:

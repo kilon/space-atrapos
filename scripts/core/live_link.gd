@@ -529,7 +529,7 @@ var _resume := {}                # (after a live restart: where to go back to)
 var DATA_RELOAD := {
 	"res://data/main_quest.json": func(): QuestData.reload(),
 	"res://data/themes.json": func(): Themes.reload(),
-	"res://data/effects.json": func(): Fx.reload_all(),   # (every effect playing rebuilt)
+	"res://data/effects.json": func(): load("res://scripts/world/fx/fx.gd").reload_all(),   # (every effect playing rebuilt)
 }
 
 

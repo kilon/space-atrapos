@@ -18,6 +18,10 @@ var _raw_dumped := 0
 var _spike_s := float(OS.get_environment("PROFILE_SPIKE_MS")) / 1000.0 if OS.get_environment("PROFILE_SPIKE_MS") != "" else 0.024
 
 
+# PROFILE_VISUAL=1: the renderer's own passes instead of the scripts (each one's processor and graphics time)
+var _visual := OS.get_environment("PROFILE_VISUAL") != ""
+
+
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var port := int(args[0]) if args.size() > 0 else 6017
@@ -41,8 +45,7 @@ func _poll() -> void:
 	if _game == null and _srv.is_connection_available():
 		_game = _srv.take_connection()
 		_game.set_no_delay(true)
-		_send("profiler:servers", [true, [512, false]])
-		print("profiler: game connected")
+		print("profiler: game connected")   # (profiling only while a scenario is measured: _on)
 	if _game == null:
 		return
 	_game.poll()
@@ -53,14 +56,23 @@ func _poll() -> void:
 	var n := _game.get_available_bytes()
 	if n > 0:
 		_buf.append_array(_game.get_data(n)[1])
-	while _buf.size() >= 4:
-		var size := _buf.decode_u32(0)
-		if _buf.size() < 4 + size:
+	var at := 0   # (read along the backlog, cut once at the end: cutting a message at a time never caught up)
+	while _buf.size() - at >= 4:
+		var size := _buf.decode_u32(at)
+		if _buf.size() - at < 4 + size:
 			break
-		var msg: Variant = bytes_to_var(_buf.slice(4, 4 + size))
-		_buf = _buf.slice(4 + size)
+		var msg: Variant = bytes_to_var(_buf.slice(at + 4, at + 4 + size))
+		at += 4 + size
 		if msg is Array and msg.size() == 3:
+			if str(msg[0]) == "debug_enter":   # (a script error stops a debugged game: said, and let go on - it hung there)
+				print("profiler: stopped at ", msg[2])
+				var c := var_to_bytes(["continue", msg[1], []])
+				_game.put_u32(c.size())
+				_game.put_data(c)
+				continue
 			_on(str(msg[0]), msg[2] if msg[2] is Array else [])
+	if at > 0:
+		_buf = _buf.slice(at)
 
 
 func _on(name: String, data: Array) -> void:
@@ -70,6 +82,10 @@ func _on(name: String, data: Array) -> void:
 				for line in str(s).split("\n"):
 					if line.begins_with("@@profile "):
 						_bucket = line.substr(10).strip_edges()
+						if _visual:
+							_send("profiler:visual", [_bucket != "-", []])
+						else:
+							_send("profiler:servers", [_bucket != "-", [512, false]])
 						if _bucket == "-":
 							_bucket = ""
 						elif not _data.has(_bucket):
@@ -81,6 +97,9 @@ func _on(name: String, data: Array) -> void:
 			while i + 1 < flat.size():
 				_names[int(flat[i + 1])] = str(flat[i])
 				i += 2
+		"visual:profile_frame", "visual:frame":
+			if _bucket != "" and _data.has(_bucket):
+				_visual_frame(data)
 		"servers:profile_frame":
 			if _raw_dumped < 2 and OS.get_environment("PROFILER_RAW") != "":
 				_raw_dumped += 1
@@ -147,6 +166,30 @@ func _frame(d: Array) -> void:
 		if not b.has("spikes"):
 			b["spikes"] = []
 		b["spikes"].append({"ms": snappedf(float(d[1]) * 1000.0, 0.1), "process_ms": snappedf(float(d[2]) * 1000.0, 0.1), "script_ms": snappedf(float(d[5]) * 1000.0, 0.1), "funcs": keys.slice(0, 14).map(func(k): return [k] + mine[k])})
+
+
+## [frame, values, then per area: name, processor ms, graphics ms] - times since the frame's start: each area lasts until
+## the next begins ("> x" / "< x": a group opened / closed).
+func _visual_frame(d: Array) -> void:
+	var b: Dictionary = _data[_bucket]
+	b["frames"] += 1
+	var f: Dictionary = b["funcs"]
+	var path: Array = []
+	var i := 2
+	while i + 2 < d.size():
+		var nm := str(d[i])
+		if nm.begins_with(">"):
+			path.append(nm.substr(1).strip_edges())
+		if i + 5 < d.size():
+			var key := " / ".join(path + ([] if nm.begins_with(">") else [nm]))
+			if not f.has(key):
+				f[key] = [0, 0.0, 0.0]
+			f[key][0] += 1
+			f[key][1] += float(d[i + 4]) - float(d[i + 1])
+			f[key][2] += float(d[i + 5]) - float(d[i + 2])
+		if nm.begins_with("<") and not path.is_empty():
+			path.pop_back()
+		i += 3
 
 
 func _save() -> void:

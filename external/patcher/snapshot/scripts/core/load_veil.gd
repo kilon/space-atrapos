@@ -13,6 +13,7 @@ extends CanvasLayer
 ## seconds, whatever happened.
 ##   LoadVeil.change_to("res://main.tscn", "Loading slot 2")
 
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const TIMEOUT := 30.0
 ## (In a browser the world can take a minute or more to build: the screen stays till it's ready.)
 const WEB_TIMEOUT := 240.0
@@ -20,6 +21,8 @@ const FADE := 0.3
 ## Of the bar: the space scene; the rest, a planet's surface if there's one.
 const SPACE_SHARE := 0.3
 ## (Shown) the most it waits, once the world's built, for what would otherwise load in play.
+const BEHIND := ["farmland", "town", "roads", "road piece", "camp plan", "pirate camps", "veins", "harbour", "spaceport", "landing pads", "sea routes",
+	"river boats", "old wrecks", "farm vehicle"]   # (far off when you're not by a town: they come in behind as you play, never waited for - 4 s of a Continue in space, 2026-12-23)
 const EXTRA_WAIT := 20.0
 
 var _bar: ProgressBar
@@ -48,6 +51,8 @@ static func change_to(path: String, title := "Loading", prepare := Callable(), s
 	var v := LoadVeil.new()
 	v.name = "LoadVeil"
 	tree.root.add_child(v)
+	Jobs.loading = true   # (the world's jobs on every worker till it's in - a jump's too, under its tunnel)
+	v.tree_exiting.connect(func(): Jobs.loading = false)
 	v._build(title)
 	if shown:
 		v.set_meta("shown", true)
@@ -197,7 +202,8 @@ func _process(delta: float) -> void:
 func _place(new_game: bool) -> Array:
 	if new_game:
 		return [Galaxy.HOME, "thalassa"]
-	var on: Dictionary = CosmosGame.extra.get("on_planet", {})
+	var cg := LATE.loaded("CosmosGame")
+	var on: Dictionary = cg.extra.get("on_planet", {}) if cg != null else {}
 	var nm := str(on.get("planet", "")) if on is Dictionary else ""
 	for id in Planets.PLANETS:
 		if nm != "" and str(Planets.PLANETS[id].get("name", "")) == nm:
@@ -237,7 +243,7 @@ func _more_to_load() -> String:
 	if yours != null:           # the user's call, 2026-12-17 - before, every job: a first new game waited the 20 s cap)
 		if not yours.call("is_built"):
 			return "Raising the city"
-	elif Jobs.busy():
+	elif Jobs.busy() and Jobs.busy_names().any(func(n: String) -> bool: return not n in BEHIND):
 		if OS.has_environment("ATRAPOS_WARM_LOG") and int(_t) != int(get_meta("logged_s", -1)):   # (what it waits on, once a second)
 			set_meta("logged_s", int(_t))
 			print("LoadVeil waits on jobs at %.1f s: %s" % [_t, str(Jobs.busy_names())])

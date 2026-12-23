@@ -182,7 +182,7 @@ static func shape(S: float, y: float, rows: Array, t0: float, t1: float, n := 10
 			var p2 := float(rows[a + 1][c])
 			v.append(cubic_interpolate(p1, p2, float(rows[maxi(a - 1, 0)][c]), float(rows[mini(a + 2, last)][c]), f - a) if smooth else lerpf(p1, p2, f - a))
 		var u := float(i) / n
-		var yy := y + rise * u
+		var yy := y + rise * u * u   # (bent up - or down - more and more toward its tip)
 		var le := Vector3(v[0], yy, v[1]) * S
 		var te := Vector3(v[2], yy, v[3]) * S
 		out.append([(le + te) * 0.5, (te - le) * 0.5, lerpf(t0, t1, u) * S])

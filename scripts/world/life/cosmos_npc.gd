@@ -13,6 +13,7 @@ extends Node3D
 
 const SIGHT := 48.0
 const TACT := preload("res://scripts/world/life/npc_tactics.gd")   # (how the enemies fight: cover, retreat, healing, surround, ambush)
+const PACE := preload("res://scripts/core/pace.gd")
 const SPEED := 3.0
 const FIRE_EVERY := 1.15
 const DAMAGE := 7.0
@@ -147,8 +148,17 @@ func _equip(model: Node3D, id: String) -> void:
 	var items: Array = (kit["armour"] as Array).duplicate()
 	if str(kit["weapon"]) != "":
 		items.append(str(kit["weapon"]))
+	if is_inside_tree() and not EQUIP_RIG.ready(model, id, items):   # (made on a worker: on it a moment later)
+		get_tree().create_timer(0.1, false).timeout.connect(_equip_later.bind(model.get_instance_id(), id))
+		return
 	var body: MeshInstance3D = model.find_child("Body", true, false)
 	EQUIP_RIG.dress(model, id, items, body.get_surface_override_material(0) if body else null, self)
+
+
+func _equip_later(model_iid: int, id: String) -> void:
+	var m := instance_from_id(model_iid) as Node3D
+	if m != null and not m.is_queued_for_deletion() and not is_queued_for_deletion():
+		_equip(m, id)
 
 
 var dungeon: CosmosDungeon = null   # (the dead's: a skeleton's, a demon's)
@@ -339,8 +349,9 @@ func hurt(dmg: float, _from: Vector3) -> void:
 			cosmos.npc_died(self)
 
 
-## Far from you (LAZY_FAR m) it thinks one frame in three - the time it
-## missed added in (at hundreds of frames a second that's still smooth); near, every frame.
+## Past LAZY_NEAR m of you it thinks 60 times a second, past LAZY_FAR 30, past 90 m 15 - the time it missed added in;
+## nearer, every frame.
+const LAZY_NEAR := 10.0
 const LAZY_FAR := 35.0
 var _lazy := 0
 var _lazy_dt := 0.0
@@ -350,14 +361,13 @@ var _anim_manual := false
 func _lazy_step(delta: float) -> float:
 	_lazy_dt += delta
 	var f: Node3D = cosmos.focus() if cosmos and cosmos.has_method("focus") else null
-	var far: bool = f != null and f.global_position.distance_squared_to(global_position) > LAZY_FAR * LAZY_FAR
+	var d2: float = f.global_position.distance_squared_to(global_position) if f != null else 0.0
+	var far := d2 > LAZY_NEAR * LAZY_NEAR
 	if _anim and (far != _anim_manual or (_anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL) != far):   # (its animation too: far, posed a frame in three - the player's own mode checked, not only the flag: a model comes from Stage3D posed by hand)
 		_anim_manual = far
 		_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if far else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
-	if far:
-		_lazy += 1
-		if _lazy % 3 != 0:
-			return -1.0
+	if far and _lazy_dt < 1.0 / (60.0 if d2 < LAZY_FAR * LAZY_FAR else (30.0 if d2 < 8100.0 else 15.0)):
+		return -1.0
 	var d := minf(_lazy_dt, 0.15)
 	_lazy_dt = 0.0
 	if _anim_manual and _anim:
@@ -427,6 +437,13 @@ func _process(delta: float) -> void:
 	if in_cave:
 		_cave_fight(delta)
 		return
+	if role in ["pirate", "posse"]:   # (over 12 m from you: 60 steps a second at most, 30 past 60 m - its clip's every frame)
+		var eye: Node3D = cosmos.focus() if cosmos and cosmos.has_method("focus") else null
+		var away := eye.global_position.distance_squared_to(global_position) if eye != null else 0.0
+		if away > 144.0:
+			delta = minf(PACE.due(self, delta, 60.0 if away < 3600.0 else 30.0), 0.05)
+			if delta <= 0.0:
+				return
 	if role in ["pirate", "posse"] and TACT.planet_step(self, delta):   # (the pirates: bands, cover, retreat, healing, ambush - npc_tactics.gd)
 		return
 	var u := up()

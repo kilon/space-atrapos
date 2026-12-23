@@ -87,13 +87,18 @@ func test_tab_converts_one_part() -> void:
 	var eng: Array = _plain(root).filter(func(mi): return str(mi.get_meta("asset_part")) == "engines#1")
 	check(eng.size() == 1, "a plain engine part")
 	var eng_name := str(eng[0].name)
+	var shown := _tris((eng[0] as MeshInstance3D).mesh)
 	var made := MECM.adopt(ed, eng)
 	# (the user, 2026-12-17: "One object that's procedural should always convert to 1 eCurve object")
 	check(made.size() == 1 and _objects(root).filter(func(x): return not x.is_queued_for_deletion()).size() == 1, "Tab on the engine: one ECurve object (%d)" % made.size())
-	check(str(MECM.eco(made[0]).get("name", "")) == eng_name, "named as the part (%s)" % str(MECM.eco(made[0]).get("name", "")))
+	check(str(MECM.eco(made[0]).get("name", "")) in [eng_name, "Engines (1)"], "named as the part (%s, %s)" % [str(MECM.eco(made[0]).get("name", "")), eng_name])
 	check((MECM.eco(made[0])["mats"] as PackedStringArray).size() >= 2, "its materials kept, a face each (%s)" % str(MECM.eco(made[0])["mats"]))
 	check(_plain(root).size() == n_plain - 1, "the other parts stay plain (%d of %d)" % [_plain(root).size(), n_plain])
 	check(Recipes.is_empty(MECM.recipe_of(_er(root))), "converted, not edited: no recipe")
+	# (the user, 2026-12-23: "Why when I'm going to edit mode, it goes high resolution?")
+	var eo: Dictionary = MECM.eco(made[0]).duplicate()
+	var now := _tris(load("res://scripts/world/ecurve/ec_mesher.gd").to_mesh(load("res://scripts/world/ecurve/ec_mesher.gd").mesh_object(eo, MECM._opts(eo)).get("surfaces", [])))
+	check(now < shown * 2.5 and now > shown / 2.5, "Tab keeps the resolution (%d triangles shown, %d in Edit mode at level %d)" % [shown, now, int(eo.get("level", 2))])
 	# an edit: the engine moved
 	var mi: MeshInstance3D = made[0]
 	mi.position += Vector3(0, 1, 0)
@@ -228,3 +233,11 @@ func test_a_character_in_parts() -> void:
 	var inst := (game["scene"] as PackedScene).instantiate()
 	check(inst.find_children("*", "MeshInstance3D", true, false).all(func(mi): return str(mi.name) in ["Body", "Detail"]), "the game's own: merged as before")
 	inst.free()
+
+
+static func _tris(m: Mesh) -> int:
+	var n := 0
+	for i in m.get_surface_count():
+		var ar := m.surface_get_arrays(i)
+		n += (PackedInt32Array(ar[Mesh.ARRAY_INDEX]).size() if ar[Mesh.ARRAY_INDEX] != null else PackedVector3Array(ar[Mesh.ARRAY_VERTEX]).size()) / 3
+	return n

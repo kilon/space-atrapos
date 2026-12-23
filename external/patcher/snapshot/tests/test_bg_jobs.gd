@@ -16,7 +16,7 @@ func test_world_jobs_are_low_priority() -> void:
 	for f in _scripts("res://scripts/world"):
 		var src := FileAccess.get_file_as_string(f)
 		# (each add_task's priority and name: the first `, <priority>, "<name>")` after it)
-		var rx := RegEx.create_from_string(",\\s*(\\w+)\\s*,\\s*\"([^\"]+)\"\\s*\\)")
+		var rx := RegEx.create_from_string(",\\s*([\\w.]+)\\s*,\\s*\"([^\"]+)\"\\s*\\)")
 		var at := src.find("add_task(")
 		while at >= 0:
 			var m := rx.search(src, at)
@@ -58,3 +58,33 @@ func _scripts(dir: String) -> Array:
 	for d in DirAccess.get_directories_at(dir):
 		out.append_array(_scripts(dir.path_join(d)))
 	return out
+
+
+## Parts done side by side from inside background jobs, more of them at once than there are threads - each in turn with parts
+## of its own: all come back (waited for as pool groups they locked the pool up for good - characters, ECurve meshes).
+func test_side_by_side_inside_jobs_never_locks_up() -> void:
+	var sums := []
+	sums.resize(40)
+	var ids := []
+	for k in 40:
+		ids.append(WorkerThreadPool.add_task(func():
+			var got := []
+			got.resize(8)
+			Jobs.side_by_side(8, func(i: int) -> void:
+				var inner := []
+				inner.resize(5)
+				Jobs.side_by_side(5, func(j: int) -> void:
+					OS.delay_usec(200)
+					inner[j] = i * j)
+				got[i] = inner.reduce(func(a, b): return a + b, 0))
+			sums[k] = got.reduce(func(a, b): return a + b, 0), false, "nested"))
+	var t0 := Time.get_ticks_msec()
+	while not ids.all(func(t): return WorkerThreadPool.is_task_completed(t)) and Time.get_ticks_msec() - t0 < 20000:
+		await tree.process_frame
+	var all_in: bool = ids.all(func(t): return WorkerThreadPool.is_task_completed(t))
+	check(all_in, "every job came back")
+	if all_in:
+		for t in ids:
+			WorkerThreadPool.wait_for_task_completion(t)
+		check(sums.all(func(s): return s == 280), "every part done once")
+	Jobs.side_by_side(0, func(_i): check(false, "nothing to do"))

@@ -74,12 +74,15 @@ func _exit_tree() -> void:
 # --- Bodies -------------------------------------------------------------------------------------------------------------
 
 ## Body `key` set to `parts` ([[Shape3D, Transform3D planet-local], ...]) - made again if it was there.
-func put(key: String, parts: Array) -> void:
+## `layer`: 1, the world's (every push, floor and ceiling asks those); more bits for what's also asked for alone (ray()).
+func put(key: String, parts: Array, layer := 1) -> void:
 	drop(key)
 	if parts.is_empty():
 		return
 	var b := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(b, PhysicsServer3D.BODY_MODE_STATIC)
+	if layer != 1:
+		PhysicsServer3D.body_set_collision_layer(b, layer)
 	var c := Vector3.ZERO
 	for p: Array in parts:
 		PhysicsServer3D.body_add_shape(b, (p[0] as Shape3D).get_rid(), p[1])
@@ -220,6 +223,15 @@ func ceiling(feet: Vector3, head: float) -> float:
 	if hit.is_empty() or (hit["normal"] as Vector3).dot(up) > -0.5:
 		return INF   # (nothing - or a side, not an underside: a wall, push()'s)
 	return ((hit["position"] as Vector3) - feet).dot(up)
+
+
+## How far along from + dir * s (planet-local, dir's length 1) a ray first enters a body with a bit of `mask`, within
+## `limit` - INF if none. One it starts inside of doesn't count.
+func ray(from: Vector3, dir: Vector3, limit: float, mask: int) -> float:
+	if bodies.is_empty() or limit <= 0.0:
+		return INF
+	var hit := PhysicsServer3D.space_get_direct_state(_space()).intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * limit, mask))
+	return INF if hit.is_empty() else (hit["position"] as Vector3).distance_to(from)
 
 
 func _probe_shape(r: float, height: float) -> Shape3D:

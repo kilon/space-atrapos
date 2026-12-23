@@ -269,6 +269,8 @@ static func _ship(s: GDScript, c: Dictionary) -> Dictionary:
 			cz["ecm"]["cage_made"] = true
 			if str(c["params"].get("pose", "flying")) == "landed":
 				_pose_layers(cz["ecm"], cz["parts"], {"gear": 1.0, "ramp": 1.0})   # (landed: legs out, the door down as the ramp)
+			else:
+				_stow(cz["ecm"])
 			return {"model": cz["ecm"], "size": reach, "note": "design %d - %.0f m long, %d moving parts" % [v + 1, reach * 2.0, (cz["parts"] as Array).size()]}
 	vals["fit_try"] = true   # (the reference: the plain triangle build, exact - what Tab turns into a spline cage; the game's ships are cages)
 	var dz: Dictionary = s.call("design", emp, big, v, reach, vals, true)
@@ -312,12 +314,22 @@ static func _pose_layers(ecm: Dictionary, parts: Array, state: Dictionary) -> vo
 				break
 
 
+## (in flight) The objects folded away - legs, ramp - no part's: Tab on the hull takes only what's drawn as the hull.
+static func _stow(ecm: Dictionary) -> void:
+	for L: Dictionary in ecm.get("layers", []):
+		for o: Dictionary in L.get("objects", []):
+			if str(o.get("id", "")) in ecm.get("stowed", []):
+				o["part"] = "stowed"
+
+
 static func _minoan(s: GDScript, c: Dictionary) -> Dictionary:
 	if cage_wanted():   # (its spline cages: a layer the body, each moving part, the glass)
 		var cd: Dictionary = s.call("build", AssetProps.values(s, c["params"]))
 		if cd.get("ecm") is Dictionary:
 			if str(c["params"].get("pose", "flying")) == "landed" and cd.get("parts") is Array:
 				_pose_layers(cd["ecm"], cd["parts"], {"gear": 1.0})   # (landed: its legs out)
+			else:
+				_stow(cd["ecm"])
 			return {"model": cd["ecm"], "size": 32.0, "note": "your ship"}
 	var d: Dictionary = s.call("build", AssetProps.values(s, c["params"]), true)
 	var landed := str(c["params"].get("pose", "flying")) == "landed"

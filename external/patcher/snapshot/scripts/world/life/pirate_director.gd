@@ -373,6 +373,9 @@ const COLLIDE := "res://scripts/world/collide/collide.gd"
 ## A camp's collisions as Jolt bodies in its world's Collide (the hybrid - collide.gd): its props' boxes (the walls, legs,
 ## decks, treads of the big ones, a box round each small one) as one body, the palisade's walls as another, each gate leaf
 ## a body of its own (moved as it slides - _gates_sync). Dropped with the camp. Made again when its props are.
+const SHOT_LAYER := 8   # (the camps' bodies' own layer: a shot's or a sight's line asks for them alone - bolt_t)
+
+
 static func camp_bodies(n: Node3D) -> void:
 	var pl := n.get_parent()
 	var col = load(COLLIDE).of(pl)
@@ -391,7 +394,7 @@ static func camp_bodies(n: Node3D) -> void:
 		var y1 := float(bx[4])
 		var local := Transform3D(Basis(Vector3.UP, float(bx[1])), Vector3(c2.x, (y0 + y1) * 0.5, c2.y))
 		props.append([col.box(Vector3(hf.x * 2.0, maxf(0.1, y1 - y0), hf.y * 2.0)), xf * local])
-	col.put(pre + "props", props)
+	col.put(pre + "props", props, 1 | SHOT_LAYER)
 	var walls := []
 	var ws: Array = n.get_meta("walls", [])
 	var wy: Array = of_any(n)._walls_y(n) if of_any(n) else []
@@ -406,16 +409,17 @@ static func camp_bodies(n: Node3D) -> void:
 		x /= ln
 		var local := Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), Vector3((a.x + b.x) * 0.5, y + WALL_TOP * 0.5, (a.y + b.y) * 0.5))
 		walls.append([col.box(Vector3(ln + WALL_HALF, WALL_TOP, WALL_HALF * 2.0)), xf * local])
-	col.put(pre + "walls", walls)
+	col.put(pre + "walls", walls, 1 | SHOT_LAYER)
 	var gates := n.get_node_or_null("Props/Gates")
 	if gates:
 		var j := 0
 		for g: Dictionary in gates.get_meta("gates", []):
 			for lf: Array in g["leaves"]:
 				if is_instance_valid(lf[0]):
-					col.put(pre + "gate%d" % j, [[col.box(_leaf_size(lf[0])), xf * _leaf_xf(lf[0])]])
+					col.put(pre + "gate%d" % j, [[col.box(_leaf_size(lf[0])), xf * _leaf_xf(lf[0])]], 1 | SHOT_LAYER)
 				j += 1
 	n.set_meta("bodies_made", true)
+	n.set_meta("bodies_shot", true)   # (on the shots' layer too: bolt_t asks Jolt)
 	if not n.tree_exiting.is_connected(_camp_gone.bind(n, pre)):
 		n.tree_exiting.connect(_camp_gone.bind(n, pre))
 
@@ -469,6 +473,24 @@ func _push_people(delta: float) -> void:
 	var camps := get_tree().get_nodes_in_group("pirate_camp")
 	if camps.is_empty():
 		return
+	for n in camps:
+		if is_instance_valid(n) and n.is_inside_tree():
+			_gates_sync(n)   # (a gate's solid with its leaf every frame: nothing sent while it's still)
+	# (who's by which camp looked up a few times a second, those held out of its solids every other frame each, half
+	# of them a frame: every person and animal of the world against every camp each frame was the director's whole cost)
+	var turn := int(get_meta("push_turn", 0)) + 1
+	set_meta("push_turn", turn)
+	var near: Array = get_meta("push_near", [])
+	for i in range(turn & 1, near.size(), 2):
+		var e: Array = near[i]
+		if is_instance_valid(e[0]) and is_instance_valid(e[1]) and e[0].is_inside_tree() and e[1].is_inside_tree():
+			_push_body(e[0], e[1], e[2], delta * 2.0)
+	var left := float(get_meta("push_t", 0.0)) - delta
+	set_meta("push_t", left)
+	if left > 0.0:
+		return
+	set_meta("push_t", 0.2)
+	near = []
 	var c := _cosmos()
 	var lists := []
 	for nm in ["npcs", "creatures"]:
@@ -481,7 +503,6 @@ func _push_people(delta: float) -> void:
 		var pl = n.get_parent()
 		if not n.get_meta("bodies_made", false) and int(n.get_meta("props_busy", 1)) == 0:
 			camp_bodies(n)   # (a camp dressed before the bodies were: given them)
-		_gates_sync(n)
 		var reach := float((n.get_meta("layout", {}) as Dictionary).get("radius", 30.0)) + 6.0
 		var cg: Vector3 = (n as Node3D).global_position
 		for l: Array in lists:
@@ -491,7 +512,8 @@ func _push_people(delta: float) -> void:
 				if (b as Node3D).global_position.distance_squared_to(cg) > (reach + 10.0) * (reach + 10.0):
 					continue
 				var r := 0.45 * float(b.get("scale_k")) if b.get("scale_k") != null else 0.45
-				_push_body(n, b, r, delta)
+				near.append([n, b, r])
+	set_meta("push_near", near)
 
 
 ## One body held out of camp `n`'s solids (camp-local, flat); `slide` > 0: pressed on a wall, it's moved along the ring
@@ -794,11 +816,20 @@ const GATE_TOP := 2.8
 
 
 ## A shot's line (world a + dir * s, s up to `limit`) through the camps on `pl`: where it first strikes the palisade, a gate
-## leaf, a gate post or a bigger prop - or INF (BoltBlock). Boxes in each camp's own frame.
+## leaf, a gate post or a bigger prop - or INF (BoltBlock). One ray through their Jolt bodies; a camp whose bodies aren't made
+## yet: its boxes one by one, in its own frame (a camp has hundreds: 0.4 ms a line, in a fight three a frame).
 func bolt_t(pl: Node, a: Vector3, dir: Vector3, limit: float) -> float:
 	var best := INF
+	var asked := false
 	for n in get_tree().get_nodes_in_group("pirate_camp"):
 		if not is_instance_valid(n) or not n.is_inside_tree() or n.get_parent() != pl:
+			continue
+		if n.has_meta("bodies_shot"):
+			if not asked:
+				asked = true
+				var col := pl.get_node_or_null("Collide")
+				if col:
+					best = minf(best, col.ray((pl as Node3D).to_local(a), (pl as Node3D).global_basis.inverse() * dir, minf(limit, best), SHOT_LAYER))
 			continue
 		var lay: Dictionary = n.get_meta("layout", {})
 		var rad := float(lay.get("radius", 30.0)) + 4.0
@@ -808,20 +839,7 @@ func bolt_t(pl: Node, a: Vector3, dir: Vector3, limit: float) -> float:
 		if Vector2(m.x, m.z).length() > rad + limit * 0.5 or absf(m.y) > limit * 0.5 + 12.0:
 			continue
 		var lim := minf(limit, best)
-		var m2 := Vector2(m.x, m.z)
-		var reach := limit * 0.5 + 2.0
-		var wys := _walls_y(n)
-		var wl: Array = n.get_meta("walls", [])
-		for wi in wl.size():
-			var w: Array = wl[wi]
-			var wa: Vector2 = w[0]
-			var wb: Vector2 = w[1]
-			var wm := (wa + wb) * 0.5
-			if wm.distance_to(m2) > reach + 2.0:
-				continue
-			var ab := wb - wa
-			var gy: float = wys[wi] if wi < wys.size() else 0.0
-			lim = minf(lim, _box_t(o, d, wm, atan2(-ab.y, ab.x), Vector2(ab.length() * 0.5, WALL_HALF), gy - 0.6, gy + WALL_TOP, lim))
+		lim = _boxes_t(_bolt_boxes(n), o, d, lim)
 		var gates := n.get_node_or_null("Props/Gates")
 		if gates:
 			var glen := float((load(LOOK) as GDScript).GATE_LEN) * 0.5
@@ -833,15 +851,57 @@ func bolt_t(pl: Node, a: Vector3, dir: Vector3, limit: float) -> float:
 					var t: Transform3D = (leaf as Node3D).transform
 					var bx := t.basis.x
 					lim = minf(lim, _box_t(o, d, Vector2(t.origin.x, t.origin.z), atan2(-bx.z, bx.x), Vector2(glen * Vector2(bx.x, bx.z).length(), 0.15), t.origin.y - 0.2, t.origin.y + GATE_TOP, lim))
-		for b: Array in n.get_meta("solids", []):
-			if (b[0] as Vector2).distance_to(m2) > reach + (b[2] as Vector2).length():
-				continue
-			var y0 := float(b[3]) if b.size() > 4 else -0.5
-			var y1 := float(b[4]) if b.size() > 4 else 2.5
-			lim = minf(lim, _box_t(o, d, b[0], float(b[1]), b[2], y0, y1, lim))
 		if lim < minf(limit, best):   # (struck something - lim left at the limit is a miss)
 			best = lim
 	return best
+
+
+## A camp's walls and bigger props as one flat list, BOX_N numbers each - centre x, z, reach (its half diagonal), its
+## turn, half extents x, z, bottom, top: gathered once (meta "bolt_boxes", again when their count changes).
+const BOX_N := 8
+
+
+func _bolt_boxes(n: Node3D) -> PackedFloat32Array:
+	var wl: Array = n.get_meta("walls", [])
+	var sl: Array = n.get_meta("solids", [])
+	var had: Array = n.get_meta("bolt_boxes", [])
+	if had.size() == 3 and int(had[0]) == wl.size() and int(had[1]) == sl.size():
+		return had[2]
+	var out := PackedFloat32Array()
+	var wys := _walls_y(n)
+	for i in wl.size():
+		var ab: Vector2 = (wl[i][1] as Vector2) - (wl[i][0] as Vector2)
+		var c: Vector2 = ((wl[i][0] as Vector2) + (wl[i][1] as Vector2)) * 0.5
+		var gy: float = wys[i] if i < wys.size() else 0.0
+		var yaw := atan2(-ab.y, ab.x)
+		var h := Vector2(ab.length() * 0.5, WALL_HALF)
+		out.append_array(PackedFloat32Array([c.x, c.y, h.length(), yaw, h.x, h.y, gy - 0.6, gy + WALL_TOP]))
+	for b: Array in sl:
+		var c: Vector2 = b[0]
+		var h: Vector2 = b[2]
+		var tall := b.size() > 4
+		out.append_array(PackedFloat32Array([c.x, c.y, h.length(), float(b[1]), h.x, h.y, float(b[3]) if tall else -0.5, float(b[4]) if tall else 2.5]))
+	n.set_meta("bolt_boxes", [wl.size(), sl.size(), out])
+	return out
+
+
+## The first of `bx` (_bolt_boxes) the ray o + d * s enters, s up to `lim` - `lim` if none (as _box_t, box by box). Those the
+## line doesn't pass near are dropped by two products: a camp has a hundred, and a sight line across it nears a few.
+static func _boxes_t(bx: PackedFloat32Array, o: Vector3, d: Vector3, lim: float) -> float:
+	var fl := sqrt(d.x * d.x + d.z * d.z)
+	var ux := d.x / fl if fl > 1e-6 else 1.0
+	var uz := d.z / fl if fl > 1e-6 else 0.0
+	for i in range(0, bx.size(), BOX_N):
+		var x := bx[i] - o.x
+		var z := bx[i + 1] - o.z
+		var r := bx[i + 2]
+		if absf(x * uz - z * ux) > r:
+			continue
+		var along := x * ux + z * uz
+		if along < -r or along > lim * fl + r:
+			continue
+		lim = minf(lim, _box_t(o, d, Vector2(bx[i], bx[i + 1]), bx[i + 3], Vector2(bx[i + 4], bx[i + 5]), bx[i + 6], bx[i + 7], lim))
+	return lim
 
 
 ## Where a ray (camp-local o + d * s) enters a box (centre c in xz, turned `yaw` about up, half extents `half` in x/z,
@@ -954,7 +1014,49 @@ static func _plan_of(key: String, rec: Dictionary, designs: Array) -> Dictionary
 	return plan.duplicate(true)
 
 
-static func _plan_made(key: String, rec: Dictionary, designs: Array) -> Dictionary:
+## The plan of a camp not planned yet, worked out on a worker (20 to 60 ms: never a frame's) - true once it's there.
+static func _plan_soon(key: String, rec: Dictionary) -> bool:
+	if not People.populated or _plan_cached(key, rec):
+		return true   # (no people: planned as it's asked - `_plan`)
+	var jobs: Dictionary = Engine.get_meta("pirate_plan_jobs", {})
+	Engine.set_meta("pirate_plan_jobs", jobs)
+	if not jobs.has(key):
+		var designs: Array = (rec["plan_ships"] as Array).duplicate() if rec.has("plan_ships") else load(PE).ships_of(key)
+		var ho := _halves(designs)
+		var P: GDScript = load(PE)   # (loaded here: no load() on a worker)
+		var size := int(rec["size"])
+		var box := {}
+		jobs[key] = {"box": box, "ok": ho[1], "designs": designs, "size": size,
+			"job": Jobs.add(func(): box["lay"] = _lay_out(P, key, size, ho[0]), false, "camp plan")}
+		return false
+	var j: Dictionary = jobs[key]
+	if not Jobs.done(int(j["job"])):
+		return false
+	Jobs.wait(int(j["job"]))
+	jobs.erase(key)
+	var lay: Dictionary = (j["box"] as Dictionary).get("lay", {})
+	if lay.is_empty() or int(rec["size"]) != int(j["size"]):
+		return false   # (the camp's grown meanwhile: again)
+	var plan := {"lay": lay, "ok": (j["ok"] as Array).slice(0, (lay["ships"] as Array).size())}
+	if not rec.has("plan_ships"):
+		rec["plan_ships"] = (plan["ok"] as Array).duplicate() if not (plan["ok"] as Array).is_empty() else (j["designs"] as Array).duplicate()
+		if (rec["plan_ships"] as Array).size() < (j["designs"] as Array).size():
+			return false   # (some left out: laid out again for those it's fixed to, as it always will be)
+	var cache: Dictionary = Engine.get_meta("pirate_plans", {})
+	Engine.set_meta("pirate_plans", cache)
+	# (kept under the ships it's fixed to, as `_plan` asks for it from now on)
+	cache[key] = {"sig": str([int(rec["size"]), rec["plan_ships"], PLAN_V]), "plan": plan}
+	return true
+
+
+## Whether camp `i` of `pl` can be built without its plan made in the same frame.
+static func plan_ready(pl: CosmosPlanet, i: int) -> bool:
+	var key: String = load(PE).key_of(str(pl.rec.get("id", "")), i)
+	return _plan_soon(key, load(PE).camp(key, str(pl.rec.get("system", "")), str(pl.rec.get("name", ""))))
+
+
+## Of ships `designs`: [their half lengths, those there are].
+static func _halves(designs: Array) -> Array:
 	var halves: Array = []
 	var ok: Array = []
 	for dsg in designs:
@@ -963,6 +1065,17 @@ static func _plan_made(key: String, rec: Dictionary, designs: Array) -> Dictiona
 			ok.append(dsg)
 	if halves.is_empty():
 		halves = [12.0]
+	return [halves, ok]
+
+
+static func _plan_made(key: String, rec: Dictionary, designs: Array) -> Dictionary:
+	var ho := _halves(designs)
+	var lay := _lay_out(load(PE), key, int(rec["size"]), ho[0])
+	return {"lay": lay, "ok": (ho[1] as Array).slice(0, (lay["ships"] as Array).size())}
+
+
+## (any thread; `P`: pirate_empire.gd) The layout of a camp of `size` for ships of half lengths `halves`.
+static func _lay_out(P: GDScript, key: String, size: int, halves: Array) -> Dictionary:
 	# (PADS more slots in the row, each for the camp's biggest hull: where its visitors - recruits' ships, a counterattack's -
 	# land inside the palisade; the layout drops them first if the camp would grow too big - then they land outside)
 	var big: float = halves.max()
@@ -971,16 +1084,16 @@ static func _plan_made(key: String, rec: Dictionary, designs: Array) -> Dictiona
 		var all := halves.duplicate()
 		for i in k:
 			all.append(big)
-		var l: Dictionary = load(PE)._layout(hash(key), int(rec["size"]), all, maxf(6.0, float(halves[0]) * 0.4), 2.5)
+		var l: Dictionary = P._layout(hash(key), size, all, maxf(6.0, float(halves[0]) * 0.4), 2.5)
 		if float(l["radius"]) <= PAD_MAX_R:
 			lay = l
 			break
 	if lay.is_empty():
-		lay = load(PE).layout(hash(key), int(rec["size"]), halves, maxf(6.0, float(halves[0]) * 0.4), 2.5)
+		lay = P.layout(hash(key), size, halves, maxf(6.0, float(halves[0]) * 0.4), 2.5)
 	var slots: Array = lay["ships"]
 	lay["pads"] = slots.slice(halves.size())
 	lay["ships"] = slots.slice(0, halves.size())
-	return {"lay": lay, "ok": ok.slice(0, (lay["ships"] as Array).size())}
+	return lay
 
 
 const PADS := 2                  # landing pads inside a camp for its visitors
@@ -1048,17 +1161,14 @@ static func ensure_ground(pl: CosmosPlanet, camps: Array, here: Vector3) -> bool
 	pl.set_meta("camp_ground_n", camps.size())
 	var want: Array = []
 	var sig := ""
-	var fresh := 0
 	var wcamp: Array = []   # (the camps in `want`: those planned so far)
 	for i in camps.size():
 		var cp: Vector3 = camps[i][0]
 		var key: String = load(PE).key_of(str(pl.rec.get("id", "")), i)
 		var rec: Dictionary = load(PE).camp(key, str(pl.rec.get("system", "")), str(pl.rec.get("name", "")))
-		if not _plan_cached(key, rec):
-			fresh += 1
-			if fresh > 1:   # (one layout a look: the rest on the next ticks - a world's camps never planned in one frame)
-				pl.set_meta("camp_ground_t", now - 9000)
-				continue
+		if not _plan_soon(key, rec):   # (being worked out on a worker: looked at again soon)
+			pl.set_meta("camp_ground_t", now - 9600)
+			continue
 		var rr: float = float((_plan(key, rec)["lay"] as Dictionary)["radius"]) + GROUND_MARGIN
 		want.append([cp.normalized(), cos(rr / pl.radius), cos((rr + GROUND_BLEND) / pl.radius), cp.length() - pl.radius, cos((rr + 4.0) / pl.radius), null, "camp"])
 		wcamp.append(i)

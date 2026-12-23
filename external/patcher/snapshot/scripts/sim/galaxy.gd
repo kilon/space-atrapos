@@ -762,7 +762,9 @@ func _warm_up_economy() -> void:
 ## The warm-up's share of a frame: more under a loading screen (nothing to play yet - it's done before you are).
 func _warm_budget() -> int:
 	var v := get_tree().root.get_node_or_null("LoadVeil")
-	return WARM_BUDGET_US * 6 if v != null and v.has_meta("shown") else WARM_BUDGET_US
+	if v == null or not v.has_meta("shown"):
+		return WARM_BUDGET_US
+	return WARM_BUDGET_US * (27 if v.has_meta("built_at") else 6)   # (the world there already, only this waited for: 40 ms a frame - it was 5 s of a new game's start, 2026-12-23)
 
 
 func new_game(announce := true, map_only := false) -> void:

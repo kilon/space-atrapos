@@ -10,7 +10,7 @@ extends RefCounted
 ## Thread-safe: the noises are only read (patches are built on workers).
 
 const PX_TO_M := 10.0       # the 2D map's units -> metres (orbits, stations)
-const SIZE_TO_R := 4.0      # a 2D planet's size (px across) -> its radius (m)
+const SIZE_TO_R := GasGiants.SIZE_TO_R      # a 2D planet's size (px across) -> its radius (m)
 
 ## Morpheas's properties for the "Planet ground" entry (AssetProps; done by shaped() after setup - the game never
 ## calls it: its worlds are their records' own). The whole world's here; the ground's and the sea's in PARTS.

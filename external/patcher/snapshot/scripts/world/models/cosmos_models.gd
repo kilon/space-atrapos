@@ -52,6 +52,9 @@ static func apply(root: Node, id: String, recolor: Array = [], hide: Array = [])
 	var src: Mesh = mi.mesh
 	var extra := _bound_parts(root, mi)
 	var gear: Array = []
+	if extra.is_empty():
+		hide = hides_in(src, hide, id)   # (only what it has, as merged() keeps it: looked for by any other name it was never
+		                                 # found, and each person made had its whole body and gear merged again - 13-70 ms)
 	if not _meshes.has(id + ("|" + ",".join(hide) if not hide.is_empty() else "")):
 		gear = gear_parts(id, hide, mi.get_node_or_null(mi.skeleton) as Skeleton3D)   # (its gear - assets of their own: merged with it, one draw)
 		extra.append_array(gear)

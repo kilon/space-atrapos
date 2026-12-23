@@ -11,6 +11,7 @@ extends Node
 ## planet carries `landed` ({planet, pos}): the space scene, loading it, goes
 ## straight back down there (main.gd), the pilot where you stood (`resume`).
 
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const DIR := "user://saves/"
 const SLOTS := 6
 const LEGACY := "user://savegame.json"
@@ -361,10 +362,13 @@ func load_slot(slot := -1) -> bool:
 	if not queue_load(slot):
 		return false
 	travelling = false
-	Cosmos.arrive_from = ""
+	var cw := LATE.loaded("Cosmos")   # (not in yet: nothing to clear)
+	if cw != null:
+		cw.arrive_from = ""
 	LoadVeil.change_to(GAME_SCENE, {QUICK: "Loading quicksave", AUTO: "Loading autosave", TALOS: "Back to the game", LIVE: "Back to the game - updated"}.get(slot, "Loading slot %d" % slot),
 		func(_progress):
-			CosmosGame.begin_state(pending)
+			await LATE.wait(true)
+			LATE.of("CosmosGame").begin_state(pending)
 			pending = {}, "Loading your save", true)
 	return true
 
@@ -523,11 +527,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif _game(true) != null:
 			get_viewport().set_input_as_handled()
 			open_talos()
-	elif Keybinds.pressed(ev, "live_edit") and talos_overlay() == null and LiveEditor.current == null:
+	elif Keybinds.pressed(ev, "live_edit") and talos_overlay() == null and LATE.of("LiveEditor").current == null:
 		var g := _game(true)
 		if g != null and g.get("world") is Node3D:
 			get_viewport().set_input_as_handled()
-			LiveEditor.toggle(g)   # (closed by its own F10)
+			LATE.of("LiveEditor").toggle(g)   # (closed by its own F10)
 	elif Keybinds.pressed(ev, "quickload") and talos_overlay() == null:   # (not from under Talos)
 		if has_save(QUICK) and get_tree().current_scene and get_tree().current_scene.has_method("get_save_data"):
 			get_viewport().set_input_as_handled()

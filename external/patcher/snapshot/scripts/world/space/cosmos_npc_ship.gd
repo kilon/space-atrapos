@@ -12,6 +12,13 @@ extends Node3D
 
 const TURN := 1.1               # rad/s
 const TURN_ACC := 0.9           # rad/s a second: how fast its turn builds and dies away
+const EASY_TURN := 0.42         # rad/s, rad/s a second: ...going about its business, not fighting - slow and wide
+const EASY_ACC := 0.22
+const ROLL := 0.32              # rad/s: how fast it rolls level again (ship_nav.gd up_of)
+const CRUISE := 9000.0          # m/s: its own Hyperion drive's most (with you aboard: RIDE_CRUISE)
+const RIDE_CRUISE := 30000.0
+const SQUARE_AT := 700.0        # m (and four of its reach): from here in it comes square with its pad, before it's over it
+const Nav := preload("res://scripts/world/space/ship_nav.gd")
 const LASER_EVERY := 0.55
 const LASER_DAMAGE := 9.0
 
@@ -191,6 +198,10 @@ func rehull() -> bool:
 func _thrusters(delta: float) -> void:
 	if has_meta("rehull") and rehull():
 		remove_meta("rehull")
+	if _gear_k >= 1.0:   # (standing on its legs: they went dark as it settled - looked at 10 times a second, for a lift-off)
+		delta = (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 10.0, &"_rcs_pace")
+		if delta <= 0.0:
+			return
 	load("res://scripts/world/models/ship_thrusters.gd").drive(self, delta)
 
 
@@ -418,7 +429,7 @@ func _process(delta: float) -> void:
 	elif kind == "trader" and dest is Node3D and is_instance_valid(dest) and dest.has_meta("jump_to") and not hostile:
 		var to := dest.global_position - global_position
 		want = to.normalized()
-		spd = clampf(to.length() * 0.4, speed_max, 30000.0)
+		spd = clampf(to.length() * 0.25, speed_max, _cruise_most())
 		if to.length() < 260.0:
 			cosmos.trader_jumped(self)   # (at its exit: its hyperdrive's flash - on its way in the next system)
 			return
@@ -443,7 +454,7 @@ func _process(delta: float) -> void:
 				and (load("res://scripts/world/life/port_traffic.gd") as GDScript).call("steer", self, delta):
 			return   # (bound for a city's field on it: over the city, then the field's to fly down - port_traffic.gd)
 		elif d > 6000.0:
-			spd = clampf(d * 0.4, speed_max, 30000.0)   # (its own Hyperion drive)
+			spd = clampf(d * 0.25, speed_max, _cruise_most())   # (its own Hyperion drive)
 		elif d < 200.0 and rec_id == "":
 			cosmos.trader_arrived(self)
 			return
@@ -481,7 +492,12 @@ func _pad_fly(delta: float) -> bool:
 			_gear_step(0.0, 0.0, delta)
 			if at_gate and to.length() < 25.0:
 				_pad_phase = 5 if pad.has("gate") else 2
-			_turn_and_fly(to.normalized(), clampf(to.length() * 0.4, 20.0, speed_max * 1.5), delta)
+			var near := SQUARE_AT + reach * 4.0
+			if not pad.has("gate") and to.length() < near:
+				# (the last stretch: turning square with the pad as it glides in over it - level long before it sets down)
+				_glide(Cosmos._level(Cosmos.pad_nose(xf), u), to.normalized() * clampf(to.length() * 0.22, 6.0, speed_max), delta)
+			else:
+				_turn_and_fly(to.normalized(), clampf(to.length() * 0.3, 20.0, speed_max * 1.5), delta, to.length())
 			return true
 		5:   # (a megaship's bay: in through its opening, to over the pad)
 			var over: Vector3 = st.to_global(pad["inside"])
@@ -494,13 +510,13 @@ func _pad_fly(delta: float) -> bool:
 		2:   # (level with the pad, down onto it)
 			_lean(0.0, delta)
 			var level: Basis = Cosmos._level(Cosmos.pad_nose(xf), u)   # (square on the pad: nose to its top)
-			global_basis = global_basis.slerp(level, minf(1.0, delta * 1.5)).orthonormalized()
+			_square(level, delta)
 			var h := (global_position - rest).dot(u)
 			_gear_step(1.0 if h < 150.0 else 0.0, 0.0, delta)   # (the legs out for the touchdown)
 			var side := (rest - global_position) - u * (rest - global_position).dot(u)
-			velocity = side * 0.8 - u * clampf(h * 0.35, 2.0, 40.0)
+			velocity = side * 0.8 - u * (clampf(h * 0.35, 2.0, 40.0) if h > 0.5 else 0.0)
 			global_position += velocity * delta
-			if h < 0.5:
+			if h < 0.5 and global_basis.get_rotation_quaternion().angle_to(level.get_rotation_quaternion()) < 0.12:
 				global_position = rest
 				global_basis = level
 				velocity = Vector3.ZERO
@@ -660,7 +676,49 @@ func _exit_tree() -> void:
 	_leave_pad()
 
 
-func _turn_and_fly(want: Vector3, spd: float, delta: float) -> void:
+func _cruise_most() -> float:
+	return RIDE_CRUISE if cosmos.riding() == self else CRUISE
+
+
+## Turned towards standing as `b`, slowly - its rate building up and dying away.
+func _square(b: Basis, delta: float) -> void:
+	var q := global_basis.get_rotation_quaternion()
+	var to := b.get_rotation_quaternion()
+	var ang := q.angle_to(to)
+	var w := move_toward(float(get_meta("turn_w", 0.0)), minf(EASY_TURN, ang * 0.9 + 0.02), EASY_ACC * delta)
+	set_meta("turn_w", w)
+	if ang > 0.0005:
+		global_basis = Basis(q.slerp(to, minf(1.0, w * delta / ang))).orthonormalized()
+
+
+## Gliding at `vel` on its thrusters while it turns to stand as `b`.
+func _glide(b: Basis, vel: Vector3, delta: float) -> void:
+	_lean(0.0, delta)
+	_square(b, delta)
+	velocity = velocity.lerp(vel, 1.0 - exp(-delta * 1.2))
+	_engines_glow(0.5)
+	global_position += velocity * delta
+
+
+## Rolled slowly level with where it is (its turns alone left it at any roll: ships came to a station upside down).
+func _roll_level(delta: float) -> void:
+	var up_w := Nav.up_of(self, cosmos)
+	var f := -global_basis.z
+	var flat := up_w - f * up_w.dot(f)
+	var want := 0.0
+	if flat.length() > 0.2:   # (flying straight up or down: no level to roll to)
+		want = global_basis.y.signed_angle_to(flat.normalized(), f)
+	var w := move_toward(float(get_meta("roll_w", 0.0)), clampf(want * 0.8, -ROLL, ROLL), 0.25 * delta)
+	set_meta("roll_w", w)
+	if absf(w) > 0.0001:
+		global_basis = (Basis(f, w * delta) * global_basis).orthonormalized()
+
+
+func _turn_and_fly(want: Vector3, spd: float, delta: float, goal_d := INF) -> void:
+	var easy := not hostile and kind != "invader"
+	var by := Nav.way(self, cosmos, want, spd, goal_d)   # (round what's in the way)
+	want = by[0]
+	spd = by[1]
 	# Turn toward `want`, fly along the nose - leaning into the turn, its engines brighter the harder it pushes.
 	var f := -global_basis.z
 	var ang := f.angle_to(want)
@@ -672,16 +730,19 @@ func _turn_and_fly(want: Vector3, spd: float, delta: float) -> void:
 		axis = axis.normalized()
 		# (its turn eased: the rate grows into a turn and dies away as the nose comes round - TURN_ACC, and slower the
 		# nearer it's lined up - never a snap from still to full turn; meta, not a variable: live code)
-		var w := move_toward(float(get_meta("turn_w", 0.0)), minf(TURN * 0.75, ang * 1.4), TURN_ACC * delta)
+		var w := move_toward(float(get_meta("turn_w", 0.0)), minf(EASY_TURN if easy else TURN * 0.75, ang * (0.9 if easy else 1.4)), (EASY_ACC if easy else TURN_ACC) * delta)
 		set_meta("turn_w", w)
 		var step := minf(ang, w * delta)
 		lean = clampf(axis.dot(global_basis.y) * step / maxf(delta, 0.001) / TURN, -1.0, 1.0) * 0.6   # (its yaw rate: up to ~35 degrees of bank)
 		global_basis = (Basis(axis, step) * global_basis).orthonormalized()
 	else:
 		set_meta("turn_w", 0.0)
+	if easy:
+		_roll_level(delta)
+		spd *= lerpf(1.0, 0.2, smoothstep(0.15, 1.2, ang))   # (easing off into a turn: a curve flown, not a pivot at full speed)
 	_lean(lean, delta)
 	var before := velocity.length()
-	velocity = velocity.move_toward(-global_basis.z * spd, maxf(spd, 80.0) * 1.2 * delta)
+	velocity = velocity.move_toward(-global_basis.z * spd, maxf(maxf(spd, 80.0), before) * (0.55 if easy else 1.2) * delta)
 	_engines_glow(clampf(0.45 + (velocity.length() - before) / maxf(delta, 0.001) / 120.0 + spd / maxf(speed_max, 1.0) * 0.3, 0.3, 1.3))
 	global_position += velocity * delta
 
@@ -921,7 +982,7 @@ func _hire_fly(delta: float) -> void:
 			var dur: float = hire["dur"]
 			var k := smoothstep(0.0, 1.0, minf(t / dur, 1.0))
 			var a: Vector3 = pl.global_position + (hire["from"] as Vector3)
-			var p := a.lerp(_hire_aim(), k)
+			var p: Vector3 = Nav.clear_of(cosmos, a.lerp(_hire_aim(), k), [pl, to.get("pl")])   # (round what's between, never through it)
 			_face(p - global_position, global_basis.y, delta)
 			global_position = p
 			_engines_glow(0.8)

@@ -35,6 +35,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	load("res://scripts/core/jobs.gd").loading = true   # (no screen to keep smooth: the world's jobs on every worker, as under a loading screen)
 	var filter := ""
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():

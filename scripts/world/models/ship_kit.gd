@@ -991,11 +991,7 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 	var petals := int(d.p("nozzle_petals", 10))
 	for i in petals:
 		var a := TAU * (i + 0.5) / petals
-		var dir := Vector3(cos(a), sin(a), 0)
-		var side := Vector3(-sin(a), cos(a), 0)
-		var f := Transform3D(Basis(side, dir, Vector3(0, 0, 1)), Vector3(x, y, z1 - L * 0.08) + dir * r * 0.98 * nf)
-		var pb := [Vector3(r * 0.5, r * 0.06, L * 0.2 * float(d.p("petal_length"))), f * Transform3D(Basis(Vector3.RIGHT, float(d.p("petal_angle", 0.12))), Vector3.ZERO)]
-		m.box(pb[0], pb[1], EmpireKit.STEEL if i % 2 == 0 else EmpireKit.IRON)
+		_petal(m, Vector3(x, y, z1 - L * 0.08), a, TAU / petals * 0.42, r * 0.98 * nf, L * 0.1 * float(d.p("petal_length")), r * 0.06, float(d.p("petal_angle", 0.12)), EmpireKit.STEEL if i % 2 == 0 else EmpireKit.IRON)
 	var fins := (0 if cased else int(opts.get("fins", 6))) + int(d.p("extra_fins", 0))
 	for i in fins:
 		var a := TAU * (i + 0.5) / fins + 0.3
@@ -1011,12 +1007,147 @@ static func nacelle(d: Design, x: float, y: float, z0: float, z1: float, r: floa
 	d.use(was)
 
 
+## One of a nozzle's plates: bent round its rim (`half`: rad either side of `a`) and bowed along its length (`hl` either
+## way of `c`), `t` thick, splayed out aft by `splay` (rad).
+static func _petal(m: EmpireKit.Mesher, c: Vector3, a: float, half: float, r: float, hl: float, t: float, splay: float, zone: int) -> void:
+	_grp(m)
+	var pt := func(u: float, v: float, up: float) -> Vector3:   # (u -1..1 across, v -1..1 fore to aft)
+		var rr := r + v * hl * sin(splay) + (1.0 - v * v) * t * 0.9 + up * t * 0.5
+		var w := a + u * half * (1.0 if v < 0.0 else 1.0 - 0.22 * v * v)
+		return c + Vector3(cos(w) * rr, sin(w) * rr, v * hl)
+	if m.has_method("ec_bent"):   # (a spline cage's recorder: six faces, curved edges - ship_cage.gd)
+		m.call("ec_bent", pt, zone, c + Vector3(cos(a), sin(a), 0) * r)
+		return
+	var nr := func(u: float, v: float, up: float) -> Vector3:
+		var w := a + u * half
+		return (Vector3(cos(w), sin(w), clampf(v * 2.0 * t * 0.9 / hl - sin(splay), -0.8, 0.8)) * up).normalized()
+	var inner := c + Vector3(cos(a), sin(a), 0) * r
+	for up: float in [1.0, -1.0]:
+		for i in 2:
+			for j in 2:
+				var u0 := i - 1.0
+				var v0 := j - 1.0
+				m.quad_n(pt.call(u0, v0, up), pt.call(u0 + 1.0, v0, up), pt.call(u0 + 1.0, v0 + 1.0, up), pt.call(u0, v0 + 1.0, up),
+					nr.call(u0, v0, up), nr.call(u0 + 1.0, v0, up), nr.call(u0 + 1.0, v0 + 1.0, up), nr.call(u0, v0 + 1.0, up), zone)
+	for e: float in [-1.0, 1.0]:
+		for k in 2:
+			var q := k - 1.0
+			m.quad(pt.call(e, q, 1.0), pt.call(e, q + 1.0, 1.0), pt.call(e, q + 1.0, -1.0), pt.call(e, q, -1.0), zone, inner)
+			m.quad(pt.call(q, e, 1.0), pt.call(q + 1.0, e, 1.0), pt.call(q + 1.0, e, -1.0), pt.call(q, e, -1.0), zone, inner)
+
+
 ## A pylon: a short blade from `a` (on the hull) to `b` (an engine, a pod), `chord` long, `t` thick.
 static func pylon(m: EmpireKit.Mesher, a: Vector3, b: Vector3, chord: float, t: float, zone: int, edge: int) -> void:
 	blade(m, [[a, Vector3(0, 0, chord * 0.5), t], [(a + b) * 0.5, Vector3(0, 0, chord * 0.46), t * 0.9], [b, Vector3(0, 0, chord * 0.42), t * 0.8]], zone, edge)
 
 
 # --- Fittings ---------------------------------------------------------------------------------------
+
+## A smooth body lofted through `keys` ([[its middle, its half width, its half height (Vector3s), how square its section
+## is (2 round, 3 - 4 a rounded box)]...], as close together as the drawing needs: `spline`): curved round and along, its
+## ends closed flat (`caps`). `zone`: one, or one a span. (The user, 2026-12-23: never all straight lines and flat faces.)
+static func loft(m: EmpireKit.Mesher, keys: Array, zone: Variant, caps := [true, true], seg := 16, g := 0.0) -> void:
+	if keys.size() < 2:
+		return
+	_grp(m)
+	if m.has_method("ec_loft") and not m.get_meta("ec_raw", false):   # (a spline cage's recorder: the rings it needs - ship_cage.gd)
+		m.call("ec_loft", keys, zone, caps, g)
+		return
+	var last := keys.size() - 1
+	var ps: Array = []
+	var ns: Array = []
+	for k: Array in keys:
+		var r: Vector3 = k[1]
+		var u: Vector3 = k[2]
+		var p := PackedVector3Array()
+		var n := PackedVector3Array()
+		for j in seg:
+			var q := round_at(TAU * j / seg, k[3])
+			p.append((k[0] as Vector3) + r * q.x + u * q.y)
+			var e := float(k[3]) - 1.0
+			n.append(r.normalized() * signf(q.x) * pow(absf(q.x), e) / maxf(r.length(), 1e-4) + u.normalized() * signf(q.y) * pow(absf(q.y), e) / maxf(u.length(), 1e-4))
+		ps.append(p)
+		ns.append(n)
+	var ring := last > 3 and (keys[0][0] as Vector3).is_equal_approx(keys[last][0])   # (closed on itself - a station's ring: smooth over its join)
+	for i in last + 1:
+		for j in seg:
+			var al: Vector3 = ((ps[1 if ring and i == last else mini(i + 1, last)][j] as Vector3) - ps[last - 1 if ring and i == 0 else maxi(i - 1, 0)][j]).normalized()
+			var n: Vector3 = ns[i][j]
+			ns[i][j] = (n - al * n.dot(al)).normalized()
+	for i in last:
+		var zn: int = zone[i] if zone is Array else zone
+		for j in seg:
+			var o := (j + 1) % seg
+			m.quad_n(ps[i][j], ps[i][o], ps[i + 1][o], ps[i + 1][j], ns[i][j], ns[i][o], ns[i + 1][o], ns[i + 1][j], zn, g)
+	for e in 2:
+		if not caps[e]:
+			continue
+		var i := 0 if e == 0 else last
+		var c: Vector3 = keys[i][0]
+		var zn: int = zone[mini(i, last - 1)] if zone is Array else zone
+		for j in range(1, seg - 1):
+			m.tri(ps[i][0], ps[i][j], ps[i][j + 1], zn, keys[1 if e == 0 else last - 1][0] + (keys[1 if e == 0 else last - 1][0] - c) * 0.01)
+
+
+## Where a section `sq` square (2 an ellipse) is at angle `t` round it (unit).
+static func round_at(t: float, sq: float) -> Vector2:
+	var c := cos(t)
+	var s := sin(t)
+	return Vector2(signf(c) * pow(absf(c), 2.0 / sq) if absf(c) > 1e-6 else 0.0, signf(s) * pow(absf(s), 2.0 / sq) if absf(s) > 1e-6 else 0.0)
+
+
+## A loft's keys smoothed: `sub` spans between each two of `keys`, on the curve through them.
+static func spline(keys: Array, sub := 3) -> Array:
+	var out: Array = []
+	var last := keys.size() - 1
+	for i in last:
+		var a: Array = keys[maxi(i - 1, 0)]
+		var b: Array = keys[i]
+		var c: Array = keys[i + 1]
+		var e: Array = keys[mini(i + 2, last)]
+		for s in sub:
+			var f := float(s) / sub
+			out.append([(b[0] as Vector3).cubic_interpolate(c[0], a[0], e[0], f), (b[1] as Vector3).cubic_interpolate(c[1], a[1], e[1], f),
+				(b[2] as Vector3).cubic_interpolate(c[2], a[2], e[2], f), lerpf(b[3], c[3], f)])
+	out.append(keys[last])
+	return out
+
+
+## A pillow of a body (`size` full, its long way z) at `at`: its section `sq` square, its sides swelling by `belly`, its
+## ends rounded off over `ends` of its length - a cargo pod, a hall, a bumper where a box would stand.
+static func pillow(m: EmpireKit.Mesher, size: Vector3, at: Vector3, zone: Variant, sq := 3.4, belly := 0.06, ends := 0.12, seg := 12, bas := Basis.IDENTITY) -> void:
+	var h := size * 0.5
+	var keys: Array = []
+	for q: Array in [[-1.0, 1.0 - ends * 1.7], [-1.0 + ends * 0.7, 1.0 - ends * 0.35], [-1.0 + ends * 2.0, 1.0], [0.0, 1.0 + belly], [1.0 - ends * 2.0, 1.0], [1.0 - ends * 0.7, 1.0 - ends * 0.35], [1.0, 1.0 - ends * 1.7]]:
+		var g := float(q[1]) / (1.0 + belly)
+		keys.append([at + bas * Vector3(0, 0, float(q[0]) * h.z), bas * Vector3(h.x * g, 0, 0), bas * Vector3(0, h.y * g, 0), sq])
+	loft(m, keys, zone, [true, true], seg)
+
+
+## A blade's path (`wing`, `arc`) curved: bowed out along its leading edge and hollowed behind (`sweep`: a share of its
+## chord), its tip rounded in, rising (`rise`: of its reach, more toward its tip) - a fin, not a plank.
+static func bowed(path: Array, sweep := 0.2, rise := 0.0, tip := 0.45, n := 8) -> Array:
+	var last := path.size() - 1
+	var out: Array = []
+	var a: Vector3 = path[0][0]
+	var b: Vector3 = path[last][0]
+	var hc: Vector3 = path[0][1]
+	var up := (b - a).cross(hc).normalized()
+	if up.y < 0.0 or absf(up.y) < 0.05 and up.x * a.x < 0.0:
+		up = -up
+	for i in n + 1:
+		var f := float(i) / n
+		var x := f * last
+		var j := mini(int(x), last - 1)
+		var c := (path[j][0] as Vector3).lerp(path[j + 1][0], x - j)
+		var h := (path[j][1] as Vector3).lerp(path[j + 1][1], x - j)
+		var bow := sin(PI * minf(f * 1.1, 1.0)) * sweep
+		c -= hc * bow
+		c += h * (1.0 - tip) * pow(f, 5.0) * 0.6
+		h *= 1.0 - tip * pow(f, 5.0)
+		out.append([c + up * rise * (b - a).length() * f * f, h, lerpf(path[j][2], path[j + 1][2], x - j)])
+	return out
+
 
 ## A dome (a sensor's blister, a turret's cap): half a ball of radius r on `at`, standing along `up`.
 static func dome(m: EmpireKit.Mesher, at: Vector3, r: float, zone: int, up := Vector3.UP, squash := 1.0, seg := 14) -> void:
@@ -1081,10 +1212,11 @@ static func containers(m: EmpireKit.Mesher, at: Vector3, sx: float, n: int, rows
 	for i in n:
 		for r in rows:
 			var c := at + Vector3(sx * size.x * 0.5, size.y * (r + 0.5), size.z * (i + 0.5) * 1.06)
-			m.boxat(size * Vector3(1, 0.94, 1), c, zones[(i + r * 2) % zones.size()])
-			for e in [-1.0, 1.0]:
-				m.boxat(Vector3(size.x + 0.06, size.y * 0.96, 0.14), c + Vector3(0, 0, e * size.z * 0.42), EmpireKit.STEEL)
-			m.boxat(Vector3(0.05, size.y * 0.3, size.z * 0.5), c + Vector3(sx * (size.x * 0.5 + 0.02), 0, 0), EmpireKit.IRON)
+			var zn: int = zones[(i + r * 2) % zones.size()]
+			var keys: Array = []   # (one body, its straps painted round it: cleared off a hatch's way whole)
+			for q: Array in [[-1.0, 0.76], [-0.92, 0.88], [-0.68, 0.96], [-0.52, 0.98], [0.0, 1.0], [0.52, 0.98], [0.68, 0.96], [0.92, 0.88], [1.0, 0.76]]:
+				keys.append([c + Vector3(0, 0, float(q[0]) * size.z * 0.5), Vector3(size.x * 0.5 * float(q[1]), 0, 0), Vector3(0, size.y * 0.48 * float(q[1]), 0), 3.6])
+			loft(m, keys, [zn, zn, EmpireKit.STEEL, zn, zn, EmpireKit.STEEL, zn, zn], [true, true], 12)
 		# (the rack's post between them)
 		m.boxat(Vector3(size.x * 0.2, size.y * rows + 0.2, 0.12), at + Vector3(sx * size.x * 0.5, size.y * rows * 0.5, size.z * (i + 1) * 1.06 - size.z * 0.03), EmpireKit.IRON)
 
@@ -1952,10 +2084,10 @@ static func _hatch_surround(m: EmpireKit.Mesher, hc: Dictionary, fill: AABB) -> 
 	var zs := [fill.position.z, fill.end.z]
 	var ys := [fill.position.y, fill.end.y]
 	var boxes: Array = []
-	if zs[0] < fz0:
-		boxes.append([zs[0], fz0, ys[0], ys[1]])
-	if zs[1] > fz1:
-		boxes.append([fz1, zs[1], ys[0], ys[1]])
+	if zs[0] < fz0 - 0.01:   # (fore and aft of it swept in to the skin, not a square block's ends)
+		_fairing(m, xi, maxf(xi, fill.position.x), xo, ys[0], ys[1], zs[0], fz0)
+	if zs[1] > fz1 + 0.01:
+		_fairing(m, xi, maxf(xi, fill.position.x), xo, ys[0], ys[1], zs[1], fz1)
 	var za := maxf(zs[0], fz0)
 	var zb := minf(zs[1], fz1)
 	if zb > za:
@@ -1975,6 +2107,34 @@ static func _hatch_surround(m: EmpireKit.Mesher, hc: Dictionary, fill: AABB) -> 
 		var yt := float(hc["y0"]) - 0.025
 		if yt - yb > 0.01:
 			m.boxat(Vector3(xf - xi, yt - yb, zb - za), Vector3((xi + xf) * 0.5, (yb + yt) * 0.5, (za + zb) * 0.5), EmpireKit.STEEL)
+
+
+## (_hatch_surround) A solid swelling out of the skin from z `far` (a third of the way out, from `xb`) to the full
+## rectangle xi..xo, y0..y1 at `near`: over all the place the modules left, no hole beside it, its flank one curve.
+static func _fairing(m: EmpireKit.Mesher, xi: float, xb: float, xo: float, y0: float, y1: float, far: float, near: float) -> void:
+	_grp(m)
+	var n := 6
+	var ym := (y0 + y1) * 0.5
+	var r: Array = []
+	for i in n + 1:
+		var p := lerpf(0.35, 1.0, sin(PI * 0.5 * i / n))
+		var z := lerpf(far, near, float(i) / n)
+		var x := lerpf(xb, xo, p)
+		r.append([Vector3(xi, y0, z), Vector3(x, y0, z), Vector3(x, y1, z), Vector3(xi, y1, z)])
+	var mid := Vector3(lerpf(xi, xo, 0.3), ym, lerpf(far, near, 0.7))
+	var out := func(i: int) -> Vector3:
+		var al: Vector3 = (r[mini(i + 1, n)][1] as Vector3) - (r[maxi(i - 1, 0)][1] as Vector3)
+		var q := Vector3(absf(al.z), 0, -al.x * signf(al.z))
+		return q.normalized()
+	for i in n:
+		var a: Array = r[i]
+		var b: Array = r[i + 1]
+		m.quad_n(a[1], a[2], b[2], b[1], out.call(i), out.call(i), out.call(i + 1), out.call(i + 1), EmpireKit.MAIN)
+		for k: Array in [[0, 1], [2, 3], [3, 0]]:
+			m.quad(a[k[0]], a[k[1]], b[k[1]], b[k[0]], EmpireKit.MAIN, mid)
+	m.quad(r[0][0], r[0][1], r[0][2], r[0][3], EmpireKit.MAIN, mid)
+	m.quad(r[n][0], r[n][1], r[n][2], r[n][3], EmpireKit.MAIN, mid)
+	_grp(m)
 
 
 ## A cargo hatch's hole (its lay "hatch" {z0, z1, y0, y1, x}) stopped up for the hull's solid (CosmosHullGrid): a box's
@@ -2087,7 +2247,7 @@ static func _painted(d: Design, zone_of: Callable) -> Callable:
 # --- Hull shapes, engine clusters, outrigger pods ------------------------------------------------------
 
 ## The kinds of hull a fuselage is lofted in (`body`): "round" an oval tube; "lens" flat and wide (a manta's, a disc's:
-## a low rounded body, a thin rim drawn out round its flanks to a sharp edge - RIMS); "box" squared (a hauler's spine of
+## a low rounded body, a thin rim drawn out round its flanks to a sharp edge - RIMS); "box" a broad barrel (since 2026-12-23: squared before; a hauler's spine of
 ## containers, a block of stone); "facet" angular (a ridge along its back, flat sloping sides, a flat keel - its faces
 ## cut flat); "bulb" near spherical (a pod, an amphora, a beehive tomb: round every way, a short nose); "wedge" a flat
 ## delta (a ridged body widening aft, its rim drawn out to a delta's sharp edges). Each a design's main body - its rooms
@@ -2102,9 +2262,9 @@ const BODIES := {
 	"lens": [[-1.0, 0.02, 0.006, -0.02, -0.01, 2.0, 2.0], [-0.88, 0.075, 0.045, -0.055, -0.005, 2.2, 2.4], [-0.66, 0.15, 0.1, -0.094, 0.0, 2.5, 2.8],
 		[-0.36, 0.2, 0.135, -0.114, 0.01, 2.6, 3.0], [0.1, 0.22, 0.142, -0.12, 0.01, 2.6, 3.0], [0.5, 0.2, 0.136, -0.116, 0.01, 2.6, 3.0],
 		[0.8, 0.15, 0.124, -0.11, 0.01, 2.6, 3.0]],
-	"box": [[-1.0, 0.03, 0.0, -0.06, -0.03, 2.2, 2.6], [-0.9, 0.085, 0.045, -0.1, -0.02, 3.0, 5.0], [-0.74, 0.125, 0.085, -0.116, 0.0, 4.5, 8.0],
-		[-0.45, 0.152, 0.142, -0.12, 0.01, 9.0, 10.0], [0.2, 0.158, 0.146, -0.122, 0.01, 9.0, 10.0], [0.6, 0.154, 0.14, -0.12, 0.01, 9.0, 10.0],
-		[0.8, 0.142, 0.136, -0.116, 0.01, 8.0, 9.0]],
+	"box": [[-1.0, 0.02, 0.0, -0.05, -0.025, 2.0, 2.2], [-0.9, 0.088, 0.056, -0.1, -0.02, 2.4, 3.2], [-0.74, 0.14, 0.114, -0.12, 0.0, 2.9, 4.0],
+		[-0.42, 0.164, 0.152, -0.126, 0.01, 3.0, 4.4], [0.1, 0.177, 0.162, -0.13, 0.01, 3.0, 4.4], [0.52, 0.167, 0.152, -0.126, 0.01, 3.2, 4.6],
+		[0.8, 0.144, 0.138, -0.117, 0.01, 3.6, 4.8]],
 	"facet": [[-1.0, 0.02, 0.012, -0.035, -0.02, 1.4, 2.0], [-0.88, 0.07, 0.095, -0.085, -0.015, 1.75, 3.5], [-0.66, 0.145, 0.185, -0.115, 0.0, 1.75, 4.5],
 		[-0.36, 0.185, 0.24, -0.12, 0.01, 1.75, 4.5], [0.1, 0.195, 0.247, -0.122, 0.01, 1.75, 4.5], [0.55, 0.175, 0.237, -0.118, 0.01, 1.75, 4.5],
 		[0.8, 0.14, 0.21, -0.11, 0.01, 1.8, 4.0]],
@@ -2148,8 +2308,7 @@ static func body(kind: String, big: bool, w := 1.0, hh := 1.0, nose := 1.0) -> A
 static func body_opts(kind: String, opts := {}) -> Dictionary:
 	var o := opts.duplicate()
 	if FACETED.has(kind):
-		o["ring"] = int(o.get("ring", FACETED[kind]))
-		o["flat"] = true
+		o["ring"] = int(o.get("ring", FACETED[kind]))   # (smooth since 2026-12-23 - the user: curved, never all flat faces)
 	return o
 
 

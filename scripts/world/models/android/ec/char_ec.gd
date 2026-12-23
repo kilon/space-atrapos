@@ -699,8 +699,7 @@ static func surfaces(cg: Dictionary, bones: PackedStringArray) -> Dictionary:
 	var one := func(i: int) -> void:
 		res[i] = MESH.mesh_object(objs[i], {"lods": false, "bones": bones, "split_material": false})
 	if objs.size() > 1:
-		var gid := WorkerThreadPool.add_group_task(one, objs.size(), -1, false, "Character cages")
-		WorkerThreadPool.wait_for_group_task_completion(gid)
+		Jobs.side_by_side(objs.size(), one, "Character cages")
 	else:
 		for i in objs.size():
 			one.call(i)

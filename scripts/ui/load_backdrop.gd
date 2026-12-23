@@ -79,7 +79,7 @@ func _ready() -> void:
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_tip)
-	for st in CosmosTutor.STEPS:
+	for st in preload("res://scripts/sim/tutor_steps.gd").STEPS:
 		_tips.append("%s: %s" % [st[1], st[2]])
 	_tips.append_array(EXTRA_TIPS)
 	_tips.shuffle()

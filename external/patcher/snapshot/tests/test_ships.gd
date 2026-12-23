@@ -830,12 +830,13 @@ func test_cargo_hatches_no_voids() -> void:
 				if not (z > float(hc["z0"]) - g and z < float(hc["z1"]) + g and y > float(hc["y0"]) - g and y < float(hc["y1"]) + g):
 					spots += 1
 					var hit := _first_hit(near, Vector3(fill.end.x + 1.0, y, z), Vector3.LEFT)
-					if hit == INF or hit - 1.0 > 0.3:
+					# (since 2026-12-23 its surround swells out of the skin in a curve, a quarter of its depth at its ends)
+					if hit == INF or hit - 1.0 > fill.size.x * 0.75 + 0.05:
 						holes += 1
 				z += 0.25
 			y += 0.25
 		var x := fill.position.x + 0.1
-		while x < fill.end.x - 0.05:
+		while x < fill.position.x + fill.size.x * 0.25 - 0.05:   # (its foot: where it's solid all along)
 			var z := fill.position.z + 0.1
 			while z < fill.end.z - 0.05:
 				if z > float(hc["z0"]) - g and z < float(hc["z1"]) + g:

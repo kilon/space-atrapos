@@ -169,6 +169,10 @@ func _unsolid(hangar: Node) -> void:
 ## (Each frame) Its doors along: opening while they're called (want_open), shut again LINGER s after; its lights on
 ## while the camera's near.
 func _process(delta: float) -> void:
+	if door_k == (1.0 if _want > 0.0 else 0.0):   # (its doors still: looked over 20 times a second)
+		delta = (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 20.0)
+		if delta <= 0.0:
+			return
 	if str(get_meta("plan", "")) != _plan():
 		_remake()
 	_doors_for_you()

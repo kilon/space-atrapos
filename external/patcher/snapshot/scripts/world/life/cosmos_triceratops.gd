@@ -92,7 +92,7 @@ static func is_ready() -> bool:
 static func mesh() -> ArrayMesh:
 	if _mesh == null:
 		start()
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Jobs.wait_pool(_task)
 		_task = -1
 		_mesh = _res["mesh"]
 		_mesh.custom_aabb = AABB(Vector3(-2.3, -0.6, -5.2), Vector3(4.6, 6.2, 10.6))   # (the head raised, the tail swung)

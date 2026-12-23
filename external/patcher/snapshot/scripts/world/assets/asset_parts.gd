@@ -79,6 +79,8 @@ static func kind_of(id: String) -> String:
 
 ## A part's name as shown: its kind's label, and which one ("Wings (L)").
 static func label_of(parts: Array, id: String) -> String:
+	if id.begins_with("armour#cowl"):   # (the shell round an engine: by what it is, not by the group it's filed in)
+		return "Engine casing (%s)" % id.trim_prefix("armour#cowl")
 	var p := part(parts, id)
 	var lab := str(p[1]) if not p.is_empty() else kind_of(id).capitalize()
 	return lab if not "#" in id else "%s (%s)" % [lab, id.get_slice("#", 1)]

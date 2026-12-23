@@ -121,6 +121,11 @@ func _process(delta: float) -> void:
 	if built and str(get_meta("plan", "")) != TraderInteriorLook.PLAN and not _aboard_now() and not _crewed():
 		_remake()   # (made by older code: made again, while no one's aboard - live code)
 		return
+	var eye := get_viewport().get_camera_3d()
+	if eye != null and eye.global_position.distance_squared_to(global_position) > 14400.0:   # (120 m off and more: its crew and doors 15 times a second)
+		delta = (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 15.0)
+		if delta <= 0.0:
+			return
 	_lift_process(delta)
 	_hold_redraw()
 	CREW.tick(self, emp, delta)   # (its crew: made as you come near, let go as you leave)

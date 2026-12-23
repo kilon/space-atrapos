@@ -75,13 +75,8 @@ static func _body() -> ArrayMesh:
 	# The hull: a chamfered loft from the nose to the stern - narrow under the deck (it slips into a rack), wide at the cab.
 	var hull := [[NOSE_Z, 0.5, 0.84, HOVER + 0.14, 0.1], [NOSE_Z + 0.22, DECK_W * 0.5, 0.97, HOVER, 0.14], [CAB_Z - 0.12, DECK_W * 0.5, 0.97, HOVER, 0.14],
 		[CAB_Z, CAB_W, 1.08, HOVER, 0.18], [TAIL_Z - 0.18, CAB_W, 1.08, HOVER, 0.18], [TAIL_Z, CAB_W - 0.12, 0.98, HOVER + 0.1, 0.14]]
-	var hull_zone := func(seg: int, f: int) -> int:
-		if f == 4:
-			return EmpireKit.IRON
-		if f == 2 or f == 6:
-			return EmpireKit.ACCENT if seg == 1 or seg == 3 else EmpireKit.MAIN
-		return EmpireKit.MAIN
-	m.loft(hull, hull_zone)
+	var F := load("res://scripts/world/looks/soft_form.gd") as GDScript
+	F.body(m, hull, [EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.MAIN], 4.6, 18, 1)
 	# The deck: a steel plate, grip bars across, hazard edges; the clamps' slots at its ends.
 	m.boxat(Vector3(DECK_W - 0.08, 0.04, CAB_Z - NOSE_Z - 0.5), Vector3(0, DECK_H - 0.02, (NOSE_Z + 0.22 + CAB_Z - 0.12) * 0.5), EmpireKit.STEEL)
 	for k in 9:
@@ -104,18 +99,10 @@ static func _body() -> ArrayMesh:
 	for k in 4:
 		m.boxat(Vector3(1.3, 0.03, 0.03), Vector3(0, 1.0 + k * 0.05, TAIL_Z - 0.02), EmpireKit.STEEL)
 	# The cab: low, its visor sloped forward (dark glass), its roof, a sensor bar, the beacon.
-	var cab := [[CAB_Z, CAB_W - 0.1, 1.14, 1.06, 0.03], [CAB_Z + 0.5, CAB_W - 0.1, CAB_H, 1.06, 0.16], [TAIL_Z - 0.35, CAB_W - 0.14, CAB_H, 1.06, 0.16],
-		[TAIL_Z - 0.2, CAB_W - 0.24, CAB_H - 0.25, 1.06, 0.12]]
-	var cab_zone := func(seg: int, f: int) -> int:
-		if seg == 0 and (f == 0 or f == 1 or f == 7):
-			return EmpireKit.IRON   # (its visor: dark)
-		if seg == 1 and (f == 2 or f == 6):
-			return EmpireKit.ACCENT
-		return EmpireKit.MAIN
-	m.loft(cab, cab_zone, false, false)
-	var bk: Array = EmpireKit.Mesher.ring(cab[3])   # (its back: armour, louvres and an engine's hatch in it)
-	for q: Array in [[0, 1, 2, 7], [7, 2, 3, 6], [6, 3, 4, 5]]:
-		m.quad(bk[q[0]], bk[q[1]], bk[q[2]], bk[q[3]], EmpireKit.MAIN, Vector3(0, 1.4, CAB_Z + 0.5))
+	var cab := [[CAB_Z - 0.02, CAB_W - 0.16, 1.16, 1.0, 0.03], [CAB_Z + 0.2, CAB_W - 0.1, 1.16 + (CAB_H - 1.16) * 0.52, 0.98, 0.1], [CAB_Z + 0.5, CAB_W - 0.08, CAB_H - 0.03, 0.98, 0.16], [CAB_Z + 0.85, CAB_W - 0.06, CAB_H + 0.02, 0.98, 0.16],
+		[TAIL_Z - 0.42, CAB_W - 0.1, CAB_H, 0.98, 0.16], [TAIL_Z - 0.24, CAB_W - 0.2, CAB_H - 0.12, 1.0, 0.12], [TAIL_Z - 0.17, CAB_W - 0.38, CAB_H - 0.28, 1.05, 0.12]]
+	F.body(m, cab, [EmpireKit.IRON, EmpireKit.IRON, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN], 3.4, 18)   # (one shell: its brow dark glass, wrapped round)
+	F.belt(m, cab, CAB_Z + 0.5, CAB_Z + 0.6, 0.015, EmpireKit.ACCENT, 3.4, 18)
 	m.boxat(Vector3(1.02, 0.4, 0.04), Vector3(0, 1.3, TAIL_Z - 0.19), EmpireKit.IRON)
 	for k in 5:
 		m.box(Vector3(0.96, 0.02, 0.07), Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 1.15 + k * 0.075, TAIL_Z - 0.165)), EmpireKit.STEEL)

@@ -392,14 +392,14 @@ static func blocked(n: Node, a: Vector3, b: Vector3, rocks: Array = []) -> bool:
 			if pl.shape.density(al.lerp(bl, f)) < 0.0:
 				return true
 		return false
+	if c and (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", c, a, dir, L, rocks.is_empty(), pl) < L:
+		return true   # (a camp's palisade and tents, a town's or a farm's buildings, a harbour, trunks and boulders: what a shot would strike)
 	var ns := clampi(ceili(L / 2.0), 3, 16)   # (the ground's rise between: a sample every ~2 m - a knoll, a ridge's crest)
 	for i in range(1, ns):
 		var q := al.lerp(bl, float(i) / ns)
 		var h := maxf(pl.shape.height(q.normalized()), 0.0)   # (q is the planet's own frame already)
 		if q.length() < pl.radius + h + 0.35:
 			return true
-	if c and (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", c, a, dir, L, rocks.is_empty()) < L:
-		return true   # (a camp's palisade and tents, a town's or a farm's buildings, a harbour, trunks and boulders: what a shot would strike)
 	if c and c.has_method("town_at"):
 		var t: CosmosTown = c.town_at(pl, a.lerp(b, 0.5))
 		if t:

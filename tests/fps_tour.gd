@@ -28,6 +28,7 @@ var results: Array = []
 var _filter := ""             # (several: "a town|a forest")
 var _weigh := false           # --weigh: what the drawing goes on, branch by branch
 var _shots := false           # --shots: a screenshot of each scenario (user://fps_shots/)
+var _ablate_on := false       # --ablate: the frame without each part of the engine's work in turn (animations, the HUD, shadows...)
 var _attrib := false          # --attrib: for a slow scenario, what its frame time goes on
 var _timed := false           # --timed: each script's _process / _physics_process timed on the main thread
 var _scene: Node
@@ -46,6 +47,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var args: Array = Array(OS.get_cmdline_user_args())
 	_attrib = args.has("--attrib")
+	_ablate_on = args.has("--ablate")
 	_timed = args.has("--timed")
 	_weigh = args.has("--weigh")
 	_shots = args.has("--shots")
@@ -84,6 +86,14 @@ func _run() -> void:
 
 ## A section runs if the filter names it ("space", "surface", "thalassa") or
 ## one of its scenarios ("space: battle" - its scenario names begin with it).
+## (A filter naming scenarios whole - "3d space: a harbour" - leaves out the parts of the tour with none of them: making
+## caves and gas giants to measure a town took a minute.)
+func _any_named(names: Array) -> bool:
+	if _filter == "" or not _filter.contains(": "):
+		return true
+	return Array(_filter.split("|")).any(func(f): return names.any(func(n): return f.contains(n)))
+
+
 func _wanted(section: String) -> bool:
 	return _filter == "" or Array(_filter.split("|")).any(func(f): return section.contains(f) or f.contains(section))
 
@@ -103,20 +113,40 @@ func _measure(name: String, seconds := SECONDS) -> void:
 		await process_frame
 		if _drive.is_valid():
 			_drive.call()
+	if OS.get_environment("ATRAPOS_NO_ORBIT") != "" and current_scene != null and current_scene.get("_bodies") != null:   # (what the worlds' turning costs)
+		current_scene.set("_bodies", [])
 	print("@@profile " + name)   # (for tools/fps_test.py --profile)
 	var frames: Array = []
 	var cost := {"script": 0.0, "physics": 0.0, "render_cpu": 0.0, "gpu": 0.0}
 	var vp := root.get_viewport_rid()
+	var work: Array = []
+	var st := _stages()
+	var trace: Array = []
+	var tr := [0, 0.0, 0.0]
+	var tally := {}   # (what the workers were at, by the samples it was seen in)
+	var looks := 0
 	var last := Time.get_ticks_usec()
 	t_end = last + int(seconds * 1e6)
 	while last < t_end:
-		var work: Array = load("res://scripts/core/jobs.gd").busy_names()   # (the workers' jobs as the frame began: a stutter's suspects)
+		if frames.size() % 12 == 0:   # (the workers' jobs: a stutter's suspects - not every frame: asking costs 0.3 ms)
+			work = load("res://scripts/core/jobs.gd").busy_names()
+			looks += 1
+			for w: String in work:
+				tally[w] = float(tally.get(w, 0.0)) + 1.0
+			tally["(ground patches)"] = float(tally.get("(ground patches)", 0.0)) + int(load("res://scripts/world/space/cosmos_planet.gd").tasks)
+			tally["(levels of detail)"] = float(tally.get("(levels of detail)", 0.0)) + (load("res://scripts/world/models/lod_kit.gd")._jobs as Array).size()
 		await process_frame
 		if _drive.is_valid():
 			_drive.call()
 		var now := Time.get_ticks_usec()
 		frames.append((now - last) / 1000.0)
 		last = now
+		if frames[-1] > 60.0 and "--stutter-look" in OS.get_cmdline_user_args() and not has_meta("stut_" + name.md5_text()) and frames.size() > 1:   # (what was on the screen then)
+			set_meta("stut_" + name.md5_text(), true)
+			print("       (%d draw calls, %.2fM triangles)" % [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6])
+			_casters()
+			root.get_texture().get_image().save_png("user://fps_shots/stutter_%s.png" % name.validate_filename().replace(" ", "_").replace(":", "_"))
+			last = Time.get_ticks_usec()
 		if frames[-1] > 30.0:   # (a stutter: what it was - scripts or drawing, and what appeared in it)
 			var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 			var res := int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
@@ -126,13 +156,36 @@ func _measure(name: String, seconds := SECONDS) -> void:
 				RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(),
 				RenderingServer.viewport_get_measured_render_time_gpu(vp), nodes - _sn, res - _sr,
 				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, work + load("res://scripts/core/jobs.gd").busy_names()])
+		if frames[-1] > 120.0 and RenderingServer.viewport_get_measured_render_time_gpu(vp) > 100.0 and OS.get_environment("ATRAPOS_GPU_TRAP") != "":
+			await _gpu_trap(vp)
+			last = Time.get_ticks_usec()
 		_sn = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 		_sr = int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
 		cost["script"] += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		cost["physics"] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 		cost["render_cpu"] += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
 		cost["gpu"] += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		tr[0] += 1
+		tr[1] += frames[-1]
+		tr[2] += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		if tr[1] >= 500.0:
+			trace.append("%.1f/%.1f" % [tr[1] / tr[0], tr[2] / tr[0]])
+			tr = [0, 0.0, 0.0]
 	print("@@profile -")
+	_stages_end(st)
+	print("       along the way (each half second: ms a frame / the GPU's): " + " ".join(trace))
+	var names := tally.keys().filter(func(k): return tally[k] / maxi(looks, 1) >= 0.05)
+	names.sort_custom(func(a, b): return tally[a] > tally[b])
+	print("       at work meanwhile (jobs at once, on average): " + ", ".join(names.map(func(k): return "%s %.1f" % [k, tally[k] / maxi(looks, 1)])))
+	if "--casters" in OS.get_cmdline_user_args():
+		_casters()
+		_plant_levels()
+	if "--gpu" in OS.get_cmdline_user_args() or "--gpu-short" in OS.get_cmdline_user_args():
+		await _gpu_parts()
+	if "--draws" in OS.get_cmdline_user_args():
+		await _draw_calls_by_group()
+	if "--weigh" in OS.get_cmdline_user_args():
+		await _weigh_process(name)
 	if _shots:
 		DirAccess.make_dir_recursive_absolute("user://fps_shots")
 		root.get_texture().get_image().save_png("user://fps_shots/%s.png" % name.validate_filename().replace(" ", "_"))
@@ -141,6 +194,8 @@ func _measure(name: String, seconds := SECONDS) -> void:
 	_record(name, frames, cost)
 	if _attrib:   # (asked for: every scenario measured attributed)
 		await _attribute()
+	if _ablate_on:
+		await _ablate()
 	if _timed:
 		await _time_scripts()
 	if OS.get_environment("ATRAPOS_DRAW_LOG") != "":
@@ -151,11 +206,218 @@ func _measure(name: String, seconds := SECONDS) -> void:
 
 ## (--weigh) What the drawing goes on: each branch of the scene hidden in turn - the triangles, draw calls and graphics
 ## time gone with it -, the heavy ones looked into further.
+
+## Each frame's stages timed (usec): the nodes' processing (process_frame -> the last node's), what's put off till after it
+## (deferred calls, transforms, skeletons) up to the drawing, the drawing, and the rest (physics, input) to the next.
+class _Last extends Node:
+	var st: Dictionary
+	func _process(_d: float) -> void:
+		st["b"] = Time.get_ticks_usec()
+
+
+func _stages() -> Dictionary:
+	var st := {"a": 0, "b": 0, "c": 0, "d": 0, "list": []}
+	var n := _Last.new()
+	n.st = st
+	n.process_priority = 1 << 30
+	n.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child(n)
+	st["node"] = n
+	st["fa"] = func():
+		var now := Time.get_ticks_usec()
+		if st["a"] > 0 and st["d"] > st["c"] and st["c"] >= st["b"] and st["b"] >= st["a"]:
+			st["list"].append([st["b"] - st["a"], st["c"] - st["b"], st["d"] - st["c"], now - st["d"]])
+		st["a"] = now
+	st["fc"] = func(): st["c"] = Time.get_ticks_usec()
+	st["fd"] = func(): st["d"] = Time.get_ticks_usec()
+	process_frame.connect(st["fa"])
+	RenderingServer.frame_pre_draw.connect(st["fc"])
+	RenderingServer.frame_post_draw.connect(st["fd"])
+	return st
+
+
+func _stages_end(st: Dictionary) -> void:
+	process_frame.disconnect(st["fa"])
+	RenderingServer.frame_pre_draw.disconnect(st["fc"])
+	RenderingServer.frame_post_draw.disconnect(st["fd"])
+	st["node"].queue_free()
+	var out := ""
+	for k in 4:
+		var v: Array = st["list"].map(func(r): return r[k] / 1000.0)
+		if v.is_empty():
+			return
+		var sum: float = v.reduce(func(a, b): return a + b, 0.0)
+		v.sort()
+		out += "%s %.2f (half under %.2f, a tenth over %.2f); " % [["nodes", "put off", "drawing", "rest"][k], sum / v.size(), v[v.size() / 2], v[v.size() * 9 / 10]]
+	print("       stages, ms: " + out)
+
 func _weigh_scene() -> void:
 	var all := await _drawn()
 	print("       drawn: %.2fM triangles, %d calls, gpu %.2f ms" % [all[0] / 1e6, all[1], all[2]])
+	_plant_levels()
 	for c in root.get_children():
 		await _weigh_in(c, all, 1)
+
+
+## (ATRAPOS_GPU_TRAP=1) The graphics card stuck on something (a frame over 100 ms of it): each thing drawn hidden for two
+## frames in turn while it lasts - the one it's quick without named, then its own parts.
+func _gpu_trap(vp: RID) -> void:
+	var cam := root.get_camera_3d()
+	print("       TRAP: gpu %.0f ms; camera %s" % [RenderingServer.viewport_get_measured_render_time_gpu(vp), cam.global_transform if cam else null])
+	root.get_texture().get_image().save_png("user://fps_shots_trap.png")
+	var at: Node = root
+	for depth in 7:
+		var found: Node = null
+		for c in at.get_children():
+			var vis: Array = ([c] if c is Node3D or c is CanvasLayer else c.find_children("*", "Node3D", false, false)).filter(func(n): return n.visible)
+			if vis.is_empty():
+				if c.get_child_count() > 0 and not c is Node3D and depth < 2:
+					vis = [c]
+				else:
+					continue
+			for n in vis:
+				if "visible" in n:
+					n.visible = false
+			for i in 3:
+				await process_frame
+			var g := RenderingServer.viewport_get_measured_render_time_gpu(vp)
+			for n in vis:
+				if is_instance_valid(n) and "visible" in n:
+					n.visible = true
+			if g < 60.0:
+				for i in 3:
+					await process_frame
+				var again := RenderingServer.viewport_get_measured_render_time_gpu(vp)
+				print("       TRAP: without %s (%s): %.1f ms; back with it %.1f ms" % [c.get_path(), c.get_class(), g, again])
+				if again < 60.0:
+					return   # (over by itself)
+				found = c
+				break
+		if found == null:
+			print("       TRAP: no single child of %s" % at.get_path())
+			return
+		at = found
+
+
+## (--weigh) What each kind of node costs a frame, engine work too (animation, skeletons, particles): its processing off for
+## a few frames, on for a few, in turns - the main thread's time with it less without it.
+func _weigh_process(name: String) -> void:
+	var by := {}
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is _Last or n == root:
+			continue
+		var scr: Script = n.get_script()
+		var kind := scr.resource_path.get_file() if scr != null and scr.resource_path != "" else n.get_class()
+		if n is SkeletonModifier3D:
+			if n.active:
+				by.get_or_add(kind + " (skeleton)", []).append([n, 2])
+			continue
+		if n.is_processing():
+			by.get_or_add(kind, []).append([n, 0])
+		if n.is_processing_internal():
+			by.get_or_add(kind + " (engine)", []).append([n, 1])
+	var out: Array = []
+	for k: String in by:
+		var t := [0.0, 0.0]
+		for turn in 6:
+			for e: Array in by[k]:
+				if is_instance_valid(e[0]):
+					_switch(e, turn % 2 == 1)
+			await process_frame
+			var a := Time.get_ticks_usec()
+			for f in 8:
+				await process_frame
+			t[turn % 2] += (Time.get_ticks_usec() - a) / 24000.0
+		out.append([t[1] - t[0], k, by[k].size()])
+	out.sort_custom(func(a, b): return a[0] > b[0])
+	print("  weighed: " + name)
+	for r in out.slice(0, 22):
+		print("       weigh %6.2f ms  %4d  %s" % [r[0], r[2], r[1]])
+
+
+func _switch(e: Array, on: bool) -> void:
+	match e[1]:
+		0: e[0].set_process(on)
+		1: e[0].set_process_internal(on)
+		2: e[0].active = on
+
+
+## (--casters) What casts the sun's shadows within their reach, and what's drawn in view: triangles (each one's own full mesh)
+## and draws by kind of thing.
+func _casters() -> void:
+	var cam := root.get_camera_3d()
+	if cam == null:
+		return
+	var shade := {}
+	var seen := {}
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Node3D and not (n as Node3D).visible:
+			continue
+		stack.append_array(n.get_children())
+		if not n is GeometryInstance3D or not (n is MeshInstance3D or n is MultiMeshInstance3D):
+			continue
+		var g: GeometryInstance3D = n
+		var m: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g.multimesh else null)
+		if m == null:
+			continue
+		var box: AABB = g.global_transform * g.get_aabb()
+		var d := box.get_center().distance_to(cam.global_position)
+		var r := box.size.length() * 0.5
+		if g.visibility_range_end > 0.0 and d > g.visibility_range_end or d < g.visibility_range_begin:
+			continue
+		if not m.has_meta("tris_n"):
+			var t := 0
+			for si in m.get_surface_count():
+				t += int(m.surface_get_array_index_len(si) / 3) if m is ArrayMesh else 100
+			m.set_meta("tris_n", t)
+		var count: int = 1 if g is MeshInstance3D else (g.multimesh.instance_count if g.multimesh.visible_instance_count < 0 else g.multimesh.visible_instance_count)
+		var pa := g.get_parent()
+		var k := "%s < %s < %s" % [String(g.name).rstrip("0123456789_@"), String(pa.name).rstrip("0123456789_@"), String(pa.get_parent().name).rstrip("0123456789_@") if pa.get_parent() else ""]
+		var tris: float = count * float(m.get_meta("tris_n"))
+		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d - r < 150.0:
+			var e: Array = shade.get_or_add(k, [0, 0.0])
+			e[0] += 1
+			e[1] += tris
+		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and (d < r or cam.is_position_in_frustum(box.get_center())):
+			var e: Array = seen.get_or_add(k, [0, 0.0])
+			e[0] += 1
+			e[1] += tris
+	for w: Array in [["casting", shade], ["drawn", seen]]:
+		var ks: Array = w[1].keys()
+		ks.sort_custom(func(a, b): return w[1][a][1] > w[1][b][1])
+		for k in ks.slice(0, 14):
+			print("         %s %-70s x%-4d %7.2fM" % [w[0], k.left(70), w[1][k][0], w[1][k][1] / 1e6])
+
+
+## The plants near you by level of detail: how many of each stand, their triangles (what's behind you too).
+func _plant_levels() -> void:
+	for p in current_scene.get("planets") if current_scene != null and current_scene.get("planets") != null else []:
+		var by := {}
+		for key: int in p._nf_mmi:
+			var mmi: MultiMeshInstance3D = p._nf_mmi[key]
+			if not is_instance_valid(mmi) or not mmi.visible or mmi.multimesh == null or mmi.multimesh.mesh == null:
+				continue
+			var g: Array = p._nf_groups[key / p.NF_SECTORS]
+			var m: Mesh = mmi.multimesh.mesh
+			if not m.has_meta("tris_n"):
+				var n := 0
+				for si in m.get_surface_count():
+					n += (m as ArrayMesh).surface_get_array_index_len(si) / 3
+				m.set_meta("tris_n", n)
+			var k := "%s %s x%.0f-%.0f%s" % [p.flora[g[1]].get("kind", "?"), "far" if int(g[8]) == 1 else "near", float(g[3]), float(g[4]), " casting" if g[5] else ""]
+			var e: Array = by.get(k, [0, 0.0])
+			e[0] += mmi.multimesh.instance_count
+			e[1] += mmi.multimesh.instance_count * float(m.get_meta("tris_n"))
+			by[k] = e
+		var ks := by.keys()
+		ks.sort_custom(func(a, b): return by[a][1] > by[b][1])
+		for k in ks.slice(0, 16):
+			print("         plants %-40s %6d  %.2fM triangles" % [k, by[k][0], by[k][1] / 1e6])
 
 
 func _weigh_in(n: Node, all: Array, depth: int) -> void:
@@ -296,7 +558,7 @@ func _time_scripts(frames := 400) -> void:
 	for k in keys:
 		total += cost[k]
 	print("       scripts timed on the main thread: %.2f ms a frame of %.2f (%d nodes):" % [total / 1000.0 / frames, wall, procs.size()])
-	for k in keys.slice(0, 14):
+	for k in keys.slice(0, 45):
 		print("         %-32s %6.3f ms  (x%d)" % [k, cost[k] / 1000.0 / frames, calls[k] / frames])
 	CW.set("time_steps", false)
 	var steps: Dictionary = CW.get("step_us")
@@ -411,6 +673,214 @@ func _avg_frame(n := 40) -> float:
 ## What each script costs: its nodes' own processing switched off for a
 ## moment (not their children's) - the frame time saved, against the frames
 ## just before and after (a battle changes as it goes).
+## (--ablate) Where a frame goes beyond the scripts: with everything standing still (no script processing), each part of the
+## engine's work left out in turn - the frame's ms without it, beside the ones just before and after.
+func _ablate() -> void:
+	var full := await _avg_frame(90)
+	var off: Array = []
+	for n in root.find_children("*", "", true, false):
+		if n.get_script() != null and n.is_processing():
+			off.append(n)
+	for n: Node in off:
+		n.set_process(false)
+	var still := await _avg_frame(60)
+	print("       ablate: whole %.2f ms; no scripts %.2f ms (%d nodes)" % [full, still, off.size()])
+	var mixers: Array = root.find_children("*", "AnimationMixer", true, false).filter(func(m): return m.active and m.is_inside_tree())
+	await _without("animations x%d" % mixers.size(), func(on: bool) -> void:
+		for m in mixers:
+			if is_instance_valid(m):
+				m.active = on)
+	var layers: Array = root.find_children("*", "CanvasLayer", true, false).filter(func(l): return l.visible)
+	for l: CanvasLayer in layers:
+		await _without("canvas layer %s" % l.name, func(on: bool) -> void: if is_instance_valid(l): l.visible = on)
+	var suns: Array = root.find_children("*", "Light3D", true, false).filter(func(l): return l.shadow_enabled and l.is_visible_in_tree())
+	await _without("shadows x%d" % suns.size(), func(on: bool) -> void:
+		for l in suns:
+			if is_instance_valid(l):
+				l.shadow_enabled = on)
+	var parts: Array = root.find_children("*", "GPUParticles3D", true, false).filter(func(l): return l.emitting)
+	await _without("particles x%d" % parts.size(), func(on: bool) -> void:
+		for l in parts:
+			if is_instance_valid(l):
+				l.visible = on)
+	var views: Array = root.find_children("*", "SubViewport", true, false).filter(func(v): return v.render_target_update_mode != SubViewport.UPDATE_DISABLED)
+	var modes: Array = views.map(func(v): return v.render_target_update_mode)
+	await _without("sub-viewports x%d" % views.size(), func(on: bool) -> void:
+		for i in views.size():
+			if is_instance_valid(views[i]):
+				views[i].render_target_update_mode = modes[i] if on else SubViewport.UPDATE_DISABLED)
+	var groups := {}   # (each kind of thing drawn, by whose it is)
+	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if g.is_visible_in_tree() and g.layers != 0:
+			var gp: Node = g.get_parent()
+			var gs: Script = gp.get_script()
+			groups.get_or_add(g.get_class() + " < " + (gs.resource_path.get_file() if gs else String(gp.name).rstrip("0123456789_@")), []).append([g, g.layers])
+	for k: String in groups:
+		if groups[k].size() >= 60:
+			await _without("%s x%d" % [k, groups[k].size()], func(on: bool) -> void:
+				for e: Array in groups[k]:
+					if is_instance_valid(e[0]):
+						e[0].layers = e[1] if on else 0)
+	await _without("physics", func(on: bool) -> void: PhysicsServer3D.set_active(on))
+	await _without("drawing at all", func(on: bool) -> void: RenderingServer.render_loop_enabled = on)
+	var own: Array = root.find_children("*", "", true, false).filter(func(n): return n.is_processing_internal() and not n is AnimationMixer)
+	var kinds := {}
+	for n in own:
+		kinds[n.get_class()] = int(kinds.get(n.get_class(), 0)) + 1
+	await _without("other nodes' own processing %s" % [kinds], func(on: bool) -> void:
+		for n in own:
+			if is_instance_valid(n):
+				n.set_process_internal(on))
+	for n: Node in off:
+		if is_instance_valid(n):
+			n.set_process(true)
+	for i in 20:
+		await process_frame
+
+
+func _without(what: String, set_on: Callable) -> void:
+	var a := await _avg_both(40)
+	set_on.call(false)
+	var b := await _avg_both(40)
+	set_on.call(true)
+	var c := await _avg_both(40)
+	print("         without %-60s %6.2f ms  (saves %5.2f; of the GPU's %.2f ms %5.2f)" % [what, b.x, (a.x + c.x) * 0.5 - b.x, (a.y + c.y) * 0.5, (a.y + c.y) * 0.5 - b.y])
+
+
+## The frame's and the GPU's average ms over `n` frames (a few let go first: the GPU's are read some frames late).
+func _avg_both(n: int) -> Vector2:
+	for i in 6:
+		await process_frame
+	var vp := root.get_viewport_rid()
+	var g := 0.0
+	var t := Time.get_ticks_usec()
+	for i in n:
+		await process_frame
+		g += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+	return Vector2((Time.get_ticks_usec() - t) / 1000.0 / n, g / n)
+
+
+## (--gpu) Each kind of drawing's share of the frame, everything standing still.
+func _gpu_parts() -> void:
+	var off: Array = root.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and n.is_processing())
+	for n: Node in off:
+		n.set_process(false)
+	var all: Array = root.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return g.is_visible_in_tree())
+	var shade := {}
+	var seen := {}
+	for g: GeometryInstance3D in all:
+		var k := g.get_class()
+		var pa: Node = g.get_parent()
+		if pa != null:
+			k += " < " + String(pa.name).rstrip("0123456789_@") + (" < " + String(pa.get_parent().name).rstrip("0123456789_@") if pa.get_parent() else "")
+		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			shade.get_or_add(k, []).append([g, g.cast_shadow])
+		seen.get_or_add(k, []).append(g)
+	for k: float in [0.9, 0.8, 0.5]:
+		await _without("the picture whole (%.1f of it each way)" % k, func(on: bool) -> void: root.scaling_3d_scale = 1.0 if on else k)
+	await _without("the picture whole (0.8, FSR)", func(on: bool) -> void:
+		root.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if on else Viewport.SCALING_3D_MODE_FSR
+		root.scaling_3d_scale = 1.0 if on else 0.8)
+	for pt: Array in [["clouds", "clouds_volume"], ["the air", "atmosphere"]]:
+		var gs: Array = all.filter(func(g):
+			var m: Material = g.material_override if g.material_override else (g.mesh.surface_get_material(0) if g is MeshInstance3D and g.mesh and g.mesh.get_surface_count() > 0 else null)
+			return m is ShaderMaterial and m.shader != null and pt[1] in m.shader.resource_path)
+		await _without("%s x%d" % [pt[0], gs.size()], func(on: bool) -> void:
+			for g in gs:
+				if is_instance_valid(g):
+					g.layers = 1 if on else 0)
+	var env: Environment = root.get_camera_3d().get_world_3d().environment if root.get_camera_3d() else null
+	if env and env.glow_enabled:
+		await _without("glow", func(on: bool) -> void: env.glow_enabled = on)
+	if "--gpu-short" in OS.get_cmdline_user_args():
+		for n in off:
+			if is_instance_valid(n):
+				n.set_process(true)
+		for i in 20:
+			await process_frame
+		return
+	var suns: Array = root.find_children("*", "Light3D", true, false).filter(func(l): return l.shadow_enabled and l.is_visible_in_tree())
+	for l: Light3D in suns:
+		await _without("shadow of %s %s" % [l.name, l.get_class()], func(on: bool) -> void: l.shadow_enabled = on)
+		if l is DirectionalLight3D:
+			var mode: int = l.directional_shadow_mode
+			await _without("shadows of 4 splits (2)", func(on: bool) -> void: l.directional_shadow_mode = mode if on else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
+			var far: float = l.directional_shadow_max_distance
+			await _without("shadows to %d m (100)" % far, func(on: bool) -> void: l.directional_shadow_max_distance = far if on else 100.0)
+	await _without("the soft filter medium (low)", func(on: bool) -> void:
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if on else RenderingServer.SHADOW_QUALITY_SOFT_LOW))
+	await _without("the shadow map 4096 (3072)", func(on: bool) -> void: RenderingServer.directional_shadow_atlas_set_size(4096 if on else 3072, true))
+	for w: Array in [["shadows", shade], ["drawing", seen]]:
+		var ks: Array = w[1].keys()
+		ks.sort_custom(func(a, b): return w[1][a].size() > w[1][b].size())
+		for k in ks.filter(func(x): return not "Pad <" in x and not "_Station" in x and not "_Dock" in x and not "Relay" in x and not "Outpost" in x).slice(0, 9):
+			var l: Array = w[1][k]
+			if w[0] == "shadows":
+				await _without("shadows: %s x%d" % [k, l.size()], func(on: bool) -> void:
+					for e in l:
+						if is_instance_valid(e[0]):
+							e[0].cast_shadow = e[1] if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			else:
+				await _without("drawing: %s x%d" % [k, l.size()], func(on: bool) -> void:
+					for e in l:
+						if is_instance_valid(e):
+							e.layers = 1 if on else 0)
+	for n in off:
+		if is_instance_valid(n):
+			n.set_process(true)
+	for i in 20:
+		await process_frame
+
+
+## (--draws) Which groups of things the frame's draw calls go to (each hidden in turn, everything standing still), and
+## what they cost the main thread's submitting.
+func _draw_calls_by_group() -> void:
+	var off: Array = root.find_children("*", "", true, false).filter(func(n): return n.get_script() != null and n.is_processing())
+	for n: Node in off:
+		n.set_process(false)
+	var groups := {}
+	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if not g.is_visible_in_tree() or g.layers == 0:
+			continue
+		var k := g.get_class()
+		var pa: Node = g.get_parent()
+		for i in 2:
+			if pa == null:
+				break
+			var sc: Script = pa.get_script()
+			k += " < " + (sc.resource_path.get_file() if sc else String(pa.name).rstrip("0123456789_@"))
+			pa = pa.get_parent()
+		groups.get_or_add(k, []).append([g, g.layers])
+	var rows: Array = []
+	var vp := root.get_viewport_rid()
+	var count := func() -> Array:
+		for i in 4:
+			await process_frame
+		var cpu := 0.0
+		for i in 12:
+			await process_frame
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		return [int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), cpu / 12.0, float(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1e6]
+	var all: Array = await count.call()
+	for k: String in groups:
+		for e in groups[k]:
+			e[0].layers = 0
+		var c: Array = await count.call()
+		for e in groups[k]:
+			if is_instance_valid(e[0]):
+				e[0].layers = e[1]
+		rows.append([all[0] - c[0], k, groups[k].size(), all[1] - c[1], all[2] - c[2]])
+	rows.sort_custom(func(a, b): return a[0] > b[0])
+	print("       draws: %d calls, %.2f ms to submit, %.2fM triangles; by group (calls, things, ms, M triangles):" % all)
+	for r: Array in rows.slice(0, 22):
+		print("         %5d %5d %6.2f %6.2f  %s" % [r[0], r[2], r[3], r[4], r[1]])
+	for n in off:
+		if is_instance_valid(n):
+			n.set_process(true)
+	for i in 20:
+		await process_frame
+
+
 func _attribute() -> void:
 	# First: everything's processing off (what's left: drawing and the engine).
 	var procs := []
@@ -646,6 +1116,12 @@ func _space3d() -> void:
 		for i in 30:
 			await process_frame
 		print("forest: tree cover %.2f, %d species" % [best_s, tpl.flora.size()])
+		if "--gpu-start" in OS.get_cmdline_user_args():
+			for i in 500:   # (its plants and patches in first)
+				await process_frame
+			_casters()
+			_plant_levels()
+			await _gpu_parts()
 		await _measure("3d space: running into a forest", 12.0)
 		# The Automaton's planet map (the globe, the town walked into marked), then its plan.
 		c.walker.drive = {}
@@ -803,7 +1279,7 @@ func _on_foot(c: Node, i: int, dir: Vector3) -> void:
 ## The great storms (a twister near you, a cyclone's rain, a solar storm on an airless world), the caves' great
 ## caverns and passages, and a gas giant's inside (its depths, a floating base, a pod of sky whales).
 func _storms_caves_gas() -> void:
-	if not _wanted("3d"):
+	if not _wanted("3d") or not _any_named(["twister", "cyclone", "solar storm", "cavern", "cave system", "gas giant", "floating base", "sky whales", "ring ice"]):
 		return
 	await _title_warmed()
 	galaxy.current_system = galaxy.HOME
@@ -960,7 +1436,7 @@ func _storms_caves_gas() -> void:
 
 ## A sea world's harbour with its ships (the game's own harbours: worked out as you come near), then aboard one.
 func _sea() -> void:
-	if not _wanted("3d"):
+	if not _wanted("3d") or not _any_named(["harbour", "aboard", "under the sea"]):
 		return
 	await _title_warmed()
 	galaxy.current_system = galaxy.HOME
@@ -1272,4 +1748,4 @@ func _report() -> void:
 	if f:
 		f.store_string(JSON.stringify(results, "\t"))
 		f.close()
-	quit(0 if slow.is_empty() else 1)
+	load("res://scripts/core/jobs.gd").quit_when_quiet(self, 0 if slow.is_empty() else 1)   # (as the game: its workers done first - quitting at once hung now and then)

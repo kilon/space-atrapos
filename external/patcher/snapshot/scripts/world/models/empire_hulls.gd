@@ -985,8 +985,7 @@ static func _horn(d: ShipKit.Design, id: String, pts: Array, rs: Array, zs: Arra
 	_part(d, id, root, (tip - root).normalized(), Vector3.UP)
 	var n := pts.size() - 1
 	if _plain_kind(d, "horns"):
-		for i in n:
-			d.core.cyl(pts[i], pts[i + 1], rs[i], rs[i + 1], zs[i], seg, caps)
+		_tube(d.core, pts, rs, zs, seg, caps)
 		if not collar.is_empty():
 			d.core.cyl(root + collar[0], root + collar[1], collar[2], collar[2], collar[3], seg)
 		if not knob.is_empty():
@@ -1037,8 +1036,7 @@ static func _horn(d: ShipKit.Design, id: String, pts: Array, rs: Array, zs: Arra
 		var k := pow(0.7, c)
 		var lift := Vector3(0, float(nr[0]) * 2.6 * c, 0)
 		var pp: Array = np.map(func(q: Vector3) -> Vector3: return (np[0] as Vector3) + (q - (np[0] as Vector3)) * k + lift)
-		for i in n:
-			d.core.cyl(pp[i], pp[i + 1], float(nr[i]) * k, float(nr[i + 1]) * k, tip_zone if i >= n - nt else body, sides, caps)
+		_tube(d.core, pp, nr.map(func(q: float) -> float: return q * k), range(n).map(func(i: int) -> int: return tip_zone if i >= n - nt else body), sides, caps)
 		if not collar.is_empty() and ck > 0.0:
 			d.core.cyl(pp[0] + (collar[0] as Vector3) * cl, pp[0] + (collar[1] as Vector3) * cl, float(collar[2]) * ck * k, float(collar[2]) * ck * k, collar[3], sides)
 		if not knob.is_empty():
@@ -1058,6 +1056,29 @@ static func _horn(d: ShipKit.Design, id: String, pts: Array, rs: Array, zs: Arra
 	d.use(was)
 
 
+## A tube through `pts`, `rs` its radius at each, `zs` each length's zone: one smooth body (ShipKit.loft), bent as they go.
+static func _tube(m: EmpireKit.Mesher, pts: Array, rs: Array, zs: Array, seg: int, root := true) -> void:
+	var keys: Array = []
+	var last := pts.size() - 1
+	var u := Vector3.ZERO
+	for i in last + 1:
+		var al: Vector3 = ((pts[mini(i + 1, last)] as Vector3) - (pts[maxi(i - 1, 0)] as Vector3)).normalized()
+		if i == 0:
+			u = al.cross(Vector3.UP if absf(al.y) < 0.9 else Vector3.RIGHT)
+		u = (u - al * u.dot(al)).normalized()
+		keys.append([pts[i], u * float(rs[i]), al.cross(u) * float(rs[i]), 2.0])
+	ShipKit.loft(m, keys, zs[0] if zs.all(func(z: int) -> bool: return z == zs[0]) else zs, [root, true], seg)
+
+
+## A thorn's line from `a` to its tip `b`, bent `by` to one side on its way (bone, claw: never a straight cone).
+static func _thorn(a: Vector3, b: Vector3, by: Vector3) -> Array:
+	return range(5).map(func(i: int) -> Vector3: return a.lerp(b, i / 4.0) + by * sin(PI * i / 4.0))
+
+
+static func _thorn_r(r: float) -> Array:
+	return [r, r * 0.86, r * 0.64, r * 0.36, r * 0.06]
+
+
 ## A fin (the fins' kind: the small wings over the engines, the tail fins) - part `id` of its own, joined to `parent`
 ## at its root: a blade (ShipKit.blade) from its root's leading and trailing ends to its tip's (ShipKit.wing), `t0`..`t1`
 ## thick, `n` stations, `zone` its faces, `edge` its bevels. The fins' properties reshape it (at their defaults: as given).
@@ -1068,7 +1089,7 @@ static func _fin(d: ShipKit.Design, id: String, parent: String, rle: Vector3, rt
 	var sx := signf(rm.x) if absf(rm.x) > 1e-4 else 1.0
 	_part(d, id, rm, (tm - rm).normalized(), Vector3(sx, 0, 0), parent)
 	if _plain_kind(d, "fins"):
-		ShipKit.blade(d.core, ShipKit.wing(rle, rte, tle, tte, t0, t1, n), zone, edge)
+		ShipKit.blade(d.core, ShipKit.bowed(ShipKit.wing(rle, rte, tle, tte, t0, t1, n), 0.3, 0.09), zone, edge)
 		d.use(was)
 		return
 	var chord := float(d.p("fin_chord"))
@@ -1081,7 +1102,7 @@ static func _fin(d: ShipKit.Design, id: String, parent: String, rle: Vector3, rt
 	var r0 := rm + Vector3(sx * float(d.p("fin_inset", 0.0)), float(d.p("fin_lift", 0.0)), float(d.p("fin_shift", 0.0))) * d.S
 	var t2 := r0 + reach
 	var thick := float(d.p("fin_thickness"))
-	var path := ShipKit.wing(r0 - rh, r0 + rh, t2 - th, t2 + th, t0 * thick, t1 * thick * float(d.p("fin_tip_thickness")), n)
+	var path := ShipKit.bowed(ShipKit.wing(r0 - rh, r0 + rh, t2 - th, t2 + th, t0 * thick, t1 * thick * float(d.p("fin_tip_thickness")), n), 0.3, 0.09)
 	var curve := float(d.p("fin_curve", 0.0))
 	for k in path.size():
 		var f := float(k) / maxf(path.size() - 1, 1)
@@ -1429,37 +1450,44 @@ static func _athens(d: ShipKit.Design) -> void:
 		var th := clampf(S * 0.11, 2.6, 9.0)
 		var cols := clampi(int(tl / maxf(th * 0.5, 1.6)), 6, 14)
 		_part(d, "fittings#temple", Vector3(0, top, 0.0), Vector3.UP, Vector3.FORWARD)
-		d.core.boxat(Vector3(hw * 2.0 + 0.6, 0.5, tl + 0.6), Vector3(0, top + 0.1, 0.0), EmpireKit.MAIN)
-		d.core.boxat(Vector3(hw * 2.0 + 0.3, 0.3, tl + 0.3), Vector3(0, top + 0.45, 0.0), EmpireKit.MAIN)
-		d.core.boxat(Vector3(hw * 1.3, th, tl * 0.84), Vector3(0, top + 0.6 + th * 0.5, 0.0), EmpireKit.MAIN)
+		# (its plan rounded at the ends, as an apsidal temple's; its foot follows the back's curve down)
+		_storey(d.core, 0.0, hw + 0.45, tl * 0.5 + 0.45, [[top - 0.055 * S, 1.0], [top + 0.3, 1.0]], EmpireKit.MAIN)
+		_storey(d.core, 0.0, hw + 0.15, tl * 0.5 + 0.15, [[top + 0.25, 1.0], [top + 0.6, 1.0]], EmpireKit.MAIN)
+		_storey(d.core, 0.0, hw * 0.65, tl * 0.42, [[top + 0.6, 1.0], [top + 0.6 + th, 1.0]], EmpireKit.MAIN)
 		var wids := _sided(d, h, "fittings#templewindows", 0.0, h.t_at(0.0, top - 1.4))
 		for sx in [-1.0, 1.0]:
-			for k in cols:
-				var z := (-0.5 + (k + 0.5) / cols) * tl
-				var cr := th * 0.075
-				var at := Vector3(sx * (hw - cr * 1.4), top + 0.6, z)
-				_part(d, "fittings#column%s%d" % ["R" if sx > 0.0 else "L", k], at, Vector3.UP, Vector3.FORWARD, "fittings#temple")
-				_column(d.core, at, th, cr)
-			d.use("fittings#temple")
-			d.core.panel(Vector3(sx * (hw + 0.02), top + 0.6 + th + th * 0.13, 0.0), Vector3(0, 0, tl * 0.5), Vector3(0, -th * 0.09, 0), EmpireKit.FRIEZE, Vector3(sx, 0, 0), float(cols * 2) / 40.0)
+			for i in 10:   # (the frieze round its flank)
+				var q := range(4).map(func(k: int) -> Vector3:
+					var a := lerpf(-0.36, 0.36, (i + (1 if k in [1, 2] else 0)) / 10.0) * PI
+					var p := ShipKit.round_at(a, 4.0)
+					return Vector3(sx * (hw + 0.09) * p.x, top + 0.6 + th * (1.04 if k < 2 else 1.22), (tl * 0.5 + 0.09) * p.y))
+				d.core.quad(q[0], q[1], q[2], q[3], EmpireKit.FRIEZE, Vector3(0, (q[0] as Vector3).y, ((q[0] as Vector3).z + (q[1] as Vector3).z) * 0.5), maxf(roundf((q[0] as Vector3).distance_to(q[1]) / (th * 0.3)), 1.0) / 40.0)
 			ShipKit.windows(d, h, top - 1.4, -0.3 * S, 0.3 * S, 3.2, 1.4, 0.6, EmpireKit.LAMP, wids)
-		d.core.boxat(Vector3(hw * 2.0, th * 0.26, tl + 0.2), Vector3(0, top + 0.6 + th + th * 0.13, 0.0), EmpireKit.MAIN)
-		d.core.boxat(Vector3(hw * 2.0 + 0.4, th * 0.05, tl + 0.5), Vector3(0, top + 0.6 + th * 1.285, 0.0), EmpireKit.GOLD)
-		var ry := top + 0.6 + th * 1.31
-		var rise := hw * 0.32
+		_storey(d.core, 0.0, hw, tl * 0.5, [[top + 0.6 + th, 1.0], [top + 0.6 + th * 1.26, 1.0]], EmpireKit.MAIN)
+		_storey(d.core, 0.0, hw + 0.25, tl * 0.5 + 0.25, [[top + 0.6 + th * 1.25, 0.99], [top + 0.6 + th * 1.28, 1.0], [top + 0.6 + th * 1.32, 1.0], [top + 0.6 + th * 1.34, 0.99]], EmpireKit.GOLD)
+		var cr := th * 0.075   # (its colonnade all the way round: evenly along the plan's curve)
+		var spots := _round(hw - cr * 1.4, tl * 0.5 - cr * 1.4, cols * 2 + 4)
+		var nc := {"R": 0, "L": 0}
+		for p: Vector2 in spots:
+			var sd := "R" if p.x > 0.0 else "L"
+			var at := Vector3(p.x, top + 0.6, p.y)
+			_part(d, "fittings#column%s%d" % [sd, nc[sd]], at, Vector3.UP, Vector3.FORWARD, "fittings#temple")
+			nc[sd] += 1
+			_column(d.core, at, th, cr)
+		d.use("fittings#temple")
+		var ry := top + 0.6 + th * 1.33
+		var rise := hw * 0.5
 		_part(d, "fittings#roof", Vector3(0, ry, 0.0), Vector3.UP, Vector3.FORWARD, "fittings#temple")
 		m = d.core
-		for sx in [-1.0, 1.0]:
-			m.box(Vector3(sqrt(hw * hw + rise * rise) + 0.2, 0.16, tl + 0.5), Transform3D(Basis(Vector3(0, 0, 1), -sx * atan2(rise, hw)), Vector3(sx * hw * 0.5, ry + rise * 0.5, 0.0)), EmpireKit.ACCENT)
-		m.boxat(Vector3(0.3, 0.24, tl + 0.7), Vector3(0, ry + rise + 0.05, 0.0), EmpireKit.GOLD)
-		for sz in [-1.0, 1.0]:
-			m.slab(PackedVector2Array([Vector2(-hw, 0), Vector2(hw, 0), Vector2(0, rise)]),
-				Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, sz), Vector3(0, 1, 0)), Vector3(0, ry, sz * (tl * 0.5 + 0.1))), 0.2, EmpireKit.MAIN, EmpireKit.GOLD)
-			m.disc(Vector3(0, ry + rise * 0.38, sz * (tl * 0.5 + 0.22)), Vector3(0, 0, sz), Vector3.UP, rise * 0.3, EmpireKit.ROUNDEL, 20)
+		_storey(m, 0.0, hw, tl * 0.5, [[ry, 1.0], [ry + rise * 0.3, 0.95], [ry + rise * 0.6, 0.81], [ry + rise * 0.85, 0.58], [ry + rise * 0.97, 0.32], [ry + rise, 0.12]], EmpireKit.ACCENT, 3.4)
+		for sz in [-1.0, 1.0]:   # (the owl's shield over each end)
+			var c := Vector3(0, ry + rise * 0.42, sz * (tl * 0.5 - 0.1))
+			m.cyl(c - Vector3(0, 0, sz * rise * 0.5), c, rise * 0.46, rise * 0.46, EmpireKit.GOLD, 20)
+			m.disc(c + Vector3(0, 0, sz * 0.02), Vector3(0, 0, sz), Vector3.UP, rise * 0.4, EmpireKit.ROUNDEL, 20)
 		d.use("hull")
 		# Scythes aft, curving forward; five engines - a pair low on each quarter on pylons, one high over the doorway.
 		var y := -0.02 * S
-		_wings(d, [[DRESS.shape(S, -0.04, [[0.16, 0.0, 0.16, 0.66], [0.34, 0.14, 0.32, 0.62], [0.5, 0.38, 0.48, 0.7], [0.58, 0.7, 0.575, 0.84]], 0.04, 0.012), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.5, Vector3(0.2 * S, y, 0.5 * S))
+		_wings(d, [[DRESS.shape(S, -0.04, [[0.16, 0.0, 0.16, 0.66], [0.34, 0.14, 0.32, 0.62], [0.5, 0.38, 0.48, 0.7], [0.58, 0.7, 0.575, 0.84]], 0.04, 0.012, 10, true, 0.06), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.5, Vector3(0.2 * S, y, 0.5 * S))
 		_mains(d, h, [Vector2(0.31, 0.02), Vector2(-0.31, 0.02), Vector2(0.31, 0.15), Vector2(-0.31, 0.15)], 0.42, 1.0, 0.062, EmpireKit.MAIN, EmpireKit.ACCENT, {}, [EmpireKit.MAIN, EmpireKit.GOLD])
 		_mains(d, h, [Vector2(0.0, 0.21)], 0.44, 1.0, 0.07, EmpireKit.MAIN, EmpireKit.ACCENT, {}, [EmpireKit.MAIN, EmpireKit.GOLD])
 		ShipKit.roundel(d, h, -0.56 * S, 0.0, 0.07 * S, EmpireKit.GOLD, false)
@@ -1478,7 +1506,7 @@ static func _athens(d: ShipKit.Design) -> void:
 			[[-0.5, -0.46, EmpireKit.GOLD], [0.6, 0.64, EmpireKit.GOLD]], can), {"door": door, "rim": 0.5, "cuts": [can[0], can[1], -0.5, -0.46, 0.6, 0.64]})
 		_canopy(d, h, can[0], can[1], can[2], 2)
 		DRESS.armour(d, h, {"emblem": [-0.2, 0.11]})
-		_wings(d, [[DRESS.shape(S, 0.05, [[0.14, -0.1, 0.14, 0.64], [0.32, 0.12, 0.3, 0.62], [0.48, 0.38, 0.46, 0.66], [0.6, 0.68, 0.59, 0.78]], 0.04, 0.012), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]])
+		_wings(d, [[DRESS.shape(S, 0.05, [[0.14, -0.1, 0.14, 0.64], [0.32, 0.12, 0.3, 0.62], [0.48, 0.38, 0.46, 0.66], [0.6, 0.68, 0.59, 0.78]], 0.04, 0.012, 10, true, 0.06), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]])
 		_plating(d, h, "1", -0.3 * S, 0.6 * S, 0.3, 0.42, clampi(int(S / 4.0), 4, 14), 1, func(i: int, _r: int) -> int: return EmpireKit.ACCENT if i % 3 == 0 else EmpireKit.MAIN, 0.06)
 		# (gold-edged fins rising off its quarters, canted out)
 		for sx in [-1.0, 1.0]:
@@ -1502,7 +1530,7 @@ static func _athens(d: ShipKit.Design) -> void:
 			[[-0.32, -0.28, EmpireKit.GOLD], [0.56, 0.6, EmpireKit.GOLD]], can), {"door": door, "cuts": [can[0], can[1], -0.32, -0.28, 0.56, 0.6], "rim": 0.8, "rim_edge": EmpireKit.GOLD})
 		_canopy(d, h, can[0], can[1], can[2])
 		DRESS.armour(d, h, {"emblem": [0.14, 0.085], "chin": false})
-		_wings(d, [[DRESS.shape(S, 0.07, [[0.1, -0.12, 0.1, 0.66], [0.3, 0.02, 0.29, 0.62], [0.46, 0.24, 0.43, 0.66], [0.55, 0.5, 0.53, 0.75], [0.58, 0.84, 0.575, 0.88]], 0.035, 0.01), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.3 * S, 0.07 * S, 0.6 * S))
+		_wings(d, [[DRESS.shape(S, 0.07, [[0.1, -0.12, 0.1, 0.66], [0.3, 0.02, 0.29, 0.62], [0.46, 0.24, 0.43, 0.66], [0.55, 0.5, 0.53, 0.75], [0.58, 0.84, 0.575, 0.88]], 0.035, 0.01, 10, true, 0.06), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.3 * S, 0.07 * S, 0.6 * S))
 		for sx in [-1.0, 1.0]:
 			_fin(d, "fins#" + ("R" if sx > 0.0 else "L"), "hull", Vector3(sx * 0.12 * S, 0.1 * S, 0.38 * S), Vector3(sx * 0.12 * S, 0.1 * S, 0.74 * S), Vector3(sx * 0.2 * S, 0.27 * S, 0.66 * S), Vector3(sx * 0.2 * S, 0.27 * S, 0.8 * S), 0.022 * S, 0.008 * S, 3, EmpireKit.ACCENT, EmpireKit.GOLD)
 		_mains(d, h, [Vector2(0.13, -0.005), Vector2(-0.13, -0.005), Vector2(0.255, 0.0), Vector2(-0.255, 0.0)], 0.8, 1.04, 0.052, EmpireKit.MAIN, EmpireKit.ACCENT)
@@ -1530,6 +1558,31 @@ static func _athens(d: ShipKit.Design) -> void:
 		ShipKit.roundel(d, h, 0.14 * S, 0.27, 0.05 * S)
 		_lamps(d, h, -0.5, 0.45)
 		_fit(d, h, door, {"hatch": false})
+
+
+## A storey of a building on a ship's back, its plan `hx` x `hz` (half, m) round (0, `z`), `sq` square: `lv` - [[height, how
+## much of the plan]...] from its foot to its top.
+static func _storey(m: EmpireKit.Mesher, z: float, hx: float, hz: float, lv: Array, zone: int, sq := 4.0) -> void:
+	ShipKit.loft(m, lv.map(func(q: Array) -> Array: return [Vector3(0, q[0], z), Vector3(hx * float(q[1]), 0, 0), Vector3(0, 0, hz * float(q[1])), sq]), zone, [true, true], 24)
+
+
+## `n` places evenly along that plan's edge, the same on either side of its long middle: [Vector2 (x, z)...].
+static func _round(hx: float, hz: float, n: int, sq := 4.0) -> Array:
+	var ps: Array = []
+	var s: Array = [0.0]
+	for i in 129:
+		var q := ShipKit.round_at(TAU * i / 128.0 + PI * 0.5, sq)
+		ps.append(Vector2(q.x * hx, q.y * hz))
+		if i > 0:
+			s.append(float(s[-1]) + (ps[i] as Vector2).distance_to(ps[i - 1]))
+	var out: Array = []
+	var j := 0
+	for k in n:
+		var w := float(s[-1]) * (k + 0.5) / n
+		while float(s[j + 1]) < w:
+			j += 1
+		out.append((ps[j] as Vector2).lerp(ps[j + 1], (w - float(s[j])) / maxf(float(s[j + 1]) - float(s[j]), 1e-5)))
+	return out
 
 
 ## A column: a base, a fluted shaft tapering up, its capital.
@@ -1569,7 +1622,7 @@ static func _sparta(d: ShipKit.Design) -> void:
 			return EmpireKit.IRON
 		var cream := z > -0.2 and z < -0.12 or z > 0.46 and z < 0.6 or z < -0.88
 		return EmpireKit.MAIN if cream else EmpireKit.ACCENT
-	var h := _hull(d, kind, secs, paint, {"door": door, "ring": ring, "flat": true, "cuts": [can[0], can[1]], "rim": 0.75, "rim_zone": EmpireKit.ACCENT, "rim_edge": EmpireKit.IRON})
+	var h := _hull(d, kind, secs, paint, {"door": door, "ring": ring, "cuts": [can[0], can[1]], "rim": 0.75, "rim_zone": EmpireKit.ACCENT, "rim_edge": EmpireKit.IRON})
 	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)
 	_plating(d, h, "0", -0.62 * S, 0.56 * S, 0.2, 0.3, clampi(int(S / 2.4), 5, 18), 1, func(i: int, _r: int) -> int: return [EmpireKit.ACCENT, EmpireKit.ACCENT, EmpireKit.MAIN][i % 3] if i % 5 != 3 else -1, clampf(S * 0.006, 0.07, 0.2))
 	_plating(d, h, "1", -0.5 * S, 0.5 * S, 0.33, 0.42, clampi(int(S / 3.0), 4, 14), 1, func(i: int, _r: int) -> int: return EmpireKit.ACCENT if i % 4 != 0 else EmpireKit.MAIN, clampf(S * 0.005, 0.06, 0.16))
@@ -1588,14 +1641,17 @@ static func _sparta(d: ShipKit.Design) -> void:
 		# The carrier: a flight deck over its back, overhanging both flanks - hazard lines, its strip lit; magazines under.
 		var dt := h.top(-0.3 * S)
 		_part(d, "fittings#deck", Vector3(0, dt, -0.3 * S), Vector3.UP, Vector3.FORWARD)
-		d.core.boxat(Vector3(0.62 * S, 0.012 * S + 0.3, 0.84 * S), Vector3(0, dt + 0.12, -0.24 * S), EmpireKit.IRON)
-		d.core.boxat(Vector3(0.6 * S, 0.06, 0.03 * S), Vector3(0, dt + 0.3 + 0.006 * S, -0.62 * S), EmpireKit.HAZARD)
-		d.core.boxat(Vector3(0.02 * S, 0.06, 0.7 * S), Vector3(0, dt + 0.3 + 0.006 * S, -0.26 * S), EmpireKit.GOLD)
-		for sx in [-1.0, 1.0]:
-			d.core.boxat(Vector3(0.012 * S, 0.08, 0.8 * S), Vector3(sx * 0.29 * S, dt + 0.3 + 0.006 * S, -0.24 * S), EmpireKit.LAMP)
-			d.core.boxat(Vector3(0.04 * S, 0.035 * S, 0.8 * S), Vector3(sx * 0.29 * S, dt - 0.01 * S, -0.24 * S), EmpireKit.ACCENT)
+		var t := 0.006 * S + 0.15
+		var edge := [[-0.69, 0.09], [-0.675, 0.16], [-0.64, 0.215], [-0.56, 0.265], [-0.42, 0.3], [-0.22, 0.318], [-0.02, 0.312], [0.08, 0.28], [0.13, 0.22], [0.145, 0.15]]
+		ShipKit.loft(d.core, edge.map(func(q: Array) -> Array: return [Vector3(0, dt + 0.12, float(q[0]) * S), Vector3(float(q[1]) * S, 0, 0), Vector3(0, t, 0), 6.0]), EmpireKit.IRON, [true, true], 24)
+		ShipKit.loft(d.core, ShipKit.spline([[-0.64, 0.1, 0.01], [-0.5, 0.19, 0.026], [-0.22, 0.235, 0.03], [0.02, 0.21, 0.026], [0.12, 0.12, 0.012]].map(func(q: Array) -> Array:   # (its cradle, swelling under it)
+			return [Vector3(0, dt + 0.1 - float(q[2]) * S, float(q[0]) * S), Vector3(float(q[1]) * S * 1.12, 0, 0), Vector3(0, float(q[2]) * S, 0), 2.6]), 2), EmpireKit.ACCENT)
+		d.core.boxat(Vector3(0.34 * S, 0.06, 0.03 * S), Vector3(0, dt + 0.3 + 0.006 * S, -0.62 * S), EmpireKit.HAZARD)
+		d.core.boxat(Vector3(0.02 * S, 0.06, 0.62 * S), Vector3(0, dt + 0.3 + 0.006 * S, -0.27 * S), EmpireKit.GOLD)
+		for sx in [-1.0, 1.0]:   # (lit along its edge)
+			ShipKit.loft(d.core, edge.slice(2, 9).map(func(q: Array) -> Array: return [Vector3(sx * float(q[1]) * 0.93 * S, dt + 0.12 + t * 0.86, float(q[0]) * S), Vector3(0.006 * S, 0, 0), Vector3(0, 0.05 + 0.001 * S, 0), 2.0]), EmpireKit.LAMP, [true, true], 6)
 		d.use("hull")
-		_wings(d, [[DRESS.shape(S, 0.0, [[0.18, 0.28, 0.18, 0.76], [0.42, 0.46, 0.41, 0.8], [0.58, 0.64, 0.57, 0.92]], 0.045, 0.02, 4, false),
+		_wings(d, [[DRESS.shape(S, 0.0, [[0.18, 0.28, 0.18, 0.76], [0.42, 0.46, 0.41, 0.8], [0.58, 0.64, 0.57, 0.92]], 0.045, 0.02, 10, true, -0.05),
 			EmpireKit.ACCENT, EmpireKit.MAIN, [EmpireKit.MAIN, 0.1, 0.8, 0.4, 0.03]]])
 		_mains(d, h, ShipKit.cluster("stack", 3, Vector2(0.33, 0.06), 0.055) + ShipKit.cluster("stack", 3, Vector2(-0.33, 0.06), 0.055), 0.46, 1.0, 0.055,
 			EmpireKit.IRON, EmpireKit.ACCENT, {"pipes": true, "hoop": EmpireKit.STEEL}, [EmpireKit.IRON, EmpireKit.STEEL])
@@ -1610,20 +1666,20 @@ static func _sparta(d: ShipKit.Design) -> void:
 			_part(d, "plating#hoop%d" % k, h.pt(z, 0.0), Vector3.UP, Vector3.FORWARD)
 			ShipKit.band(d, h, z - 0.012 * S, z + 0.012 * S, EmpireKit.IRON, clampf(S * 0.008, 0.1, 0.5))
 			d.use("hull")
-		_wings(d, [[DRESS.shape(S, 0.0, [[0.18, 0.34, 0.18, 0.78], [0.4, 0.5, 0.39, 0.82], [0.54, 0.66, 0.53, 0.94]], 0.045, 0.02, 4, false),
+		_wings(d, [[DRESS.shape(S, 0.0, [[0.18, 0.34, 0.18, 0.78], [0.4, 0.5, 0.39, 0.82], [0.54, 0.66, 0.53, 0.94]], 0.045, 0.02, 10, true, -0.05),
 			EmpireKit.ACCENT, EmpireKit.MAIN, [EmpireKit.MAIN, 0.1, 0.8, 0.4, 0.03]]])
 		_mains(d, h, ShipKit.cluster("stack", 2, Vector2(0.3, 0.06), 0.05) + ShipKit.cluster("stack", 2, Vector2(-0.3, 0.06), 0.05),
 			0.5, 1.0, 0.05, EmpireKit.IRON, EmpireKit.ACCENT, {"pipes": true, "hoop": EmpireKit.STEEL}, [EmpireKit.IRON, EmpireKit.STEEL])
 		_outriggers(d, h, 0.2, 0.25, -0.1, 0.92, 0.045, EmpireKit.IRON, EmpireKit.ACCENT, [EmpireKit.IRON, EmpireKit.STEEL], [0.4, 0.8], EmpireKit.LAMP_OWN)
 	elif d.v == 0:
-		_wings(d, [[DRESS.shape(S, 0.0, [[0.1, -0.16, 0.1, 0.62], [0.36, 0.22, 0.34, 0.7], [0.54, 0.56, 0.53, 0.88]], 0.05, 0.02, 4, false),
+		_wings(d, [[DRESS.shape(S, 0.0, [[0.1, -0.16, 0.1, 0.62], [0.36, 0.22, 0.34, 0.7], [0.54, 0.56, 0.53, 0.88]], 0.05, 0.02, 10, true, -0.05),
 			EmpireKit.ACCENT, EmpireKit.MAIN, [EmpireKit.MAIN, 0.12, 0.85, 0.42, 0.02]]], 0.7, Vector3(0.16 * S, 0, 0.3 * S))
 		_mains(d, h, [Vector2(0.2, 0.0), Vector2(-0.2, 0.0), Vector2(0.0, 0.19)], 0.36, 1.0, 0.062, EmpireKit.IRON, EmpireKit.ACCENT, {"pipes": true, "hoop": EmpireKit.STEEL}, [EmpireKit.IRON, EmpireKit.STEEL])
 	else:
 		# The shield: a wide, flat, eight-sided hull; canards forward, short wings aft; four engines in a block.
-		_wings(d, [[ShipKit.wing(Vector3(0.07 * S, 0.07 * S, -0.62 * S), Vector3(0.07 * S, 0.07 * S, -0.4 * S), Vector3(0.3 * S, 0.07 * S, -0.44 * S), Vector3(0.3 * S, 0.07 * S, -0.34 * S), 0.022 * S, 0.01 * S, 3),
+		_wings(d, [[ShipKit.bowed(ShipKit.wing(Vector3(0.07 * S, 0.07 * S, -0.62 * S), Vector3(0.07 * S, 0.07 * S, -0.4 * S), Vector3(0.3 * S, 0.07 * S, -0.44 * S), Vector3(0.3 * S, 0.07 * S, -0.34 * S), 0.022 * S, 0.01 * S, 3), 0.3, 0.1),
 			EmpireKit.MAIN, EmpireKit.ACCENT]], 0.0, Vector3.ZERO, "canard")
-		_wings(d, [[DRESS.shape(S, 0.02, [[0.2, 0.2, 0.2, 0.68], [0.38, 0.4, 0.37, 0.74], [0.5, 0.6, 0.49, 0.86]], 0.045, 0.02, 4, false), EmpireKit.ACCENT, EmpireKit.MAIN, [EmpireKit.MAIN, 0.1, 0.8, 0.4, 0.03]]])
+		_wings(d, [[DRESS.shape(S, 0.02, [[0.2, 0.2, 0.2, 0.68], [0.38, 0.4, 0.37, 0.74], [0.5, 0.6, 0.49, 0.86]], 0.045, 0.02, 10, true, -0.05), EmpireKit.ACCENT, EmpireKit.MAIN, [EmpireKit.MAIN, 0.1, 0.8, 0.4, 0.03]]])
 		for sx in [-1.0, 1.0]:
 			_fin(d, "fins#" + ("R" if sx > 0.0 else "L"), "hull", Vector3(sx * 0.12 * S, 0.1 * S, 0.44 * S), Vector3(sx * 0.12 * S, 0.1 * S, 0.76 * S), Vector3(sx * 0.16 * S, 0.3 * S, 0.68 * S), Vector3(sx * 0.16 * S, 0.3 * S, 0.8 * S), 0.02 * S, 0.01 * S, 3, EmpireKit.ACCENT, EmpireKit.IRON)
 		_mains(d, h, ShipKit.cluster("grid", 4, Vector2(0.0, 0.035), 0.05).map(func(p: Vector2) -> Vector2: return p + Vector2(signf(p.x) * 0.13, 0.0)), 0.8, 1.04, 0.05,
@@ -1682,7 +1738,7 @@ static func _minoa(d: ShipKit.Design) -> void:
 		ShipKit.roundel(d, h, -0.1 * S, 0.0, 0.1 * S, EmpireKit.GOLD, false)
 	elif d.big:
 		# The dolphin liner: a round-bellied hull, flippers and two pods on long pylons beside it, three engines in a triangle astern.
-		_wings(d, [[DRESS.shape(S, 0.05, [[0.14, 0.12, 0.14, 0.62], [0.34, 0.24, 0.33, 0.66], [0.5, 0.5, 0.49, 0.8], [0.57, 0.8, 0.565, 0.92]], 0.035, 0.012), EmpireKit.ACCENT2, EmpireKit.ACCENT, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]])
+		_wings(d, [[DRESS.shape(S, 0.05, [[0.14, 0.12, 0.14, 0.62], [0.34, 0.24, 0.33, 0.66], [0.5, 0.5, 0.49, 0.8], [0.57, 0.8, 0.565, 0.92]], 0.035, 0.012, 10, true, 0.06), EmpireKit.ACCENT2, EmpireKit.ACCENT, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]])
 		_outriggers(d, h, 0.42, 0.04, 0.0, 0.92, 0.055, EmpireKit.MAIN, EmpireKit.ACCENT, [EmpireKit.MAIN, EmpireKit.ACCENT], [0.3, 0.78], EmpireKit.LAMP_OWN)
 		_mains(d, h, [Vector2(0.0, 0.2), Vector2(0.15, 0.1), Vector2(-0.15, 0.1)], 0.5, 1.0, 0.06, EmpireKit.MAIN, EmpireKit.ACCENT2, {}, [EmpireKit.MAIN, EmpireKit.ACCENT])
 		for sx in [-1.0, 1.0]:
@@ -1691,14 +1747,14 @@ static func _minoa(d: ShipKit.Design) -> void:
 		ShipKit.roundel(d, h, -0.2 * S, 0.0, 0.1 * S, EmpireKit.GOLD, false)
 	elif d.v == 0:
 		# The manta: the ray's wings over its rim, curling forward, red-edged; two engines low at its stern, a fin over each.
-		_wings(d, [[DRESS.shape(S, 0.05, [[0.1, -0.1, 0.1, 0.62], [0.28, -0.08, 0.3, 0.6], [0.45, -0.04, 0.5, 0.42], [0.53, -0.12, 0.6, 0.14], [0.53, -0.34, 0.545, -0.28]], 0.035, 0.01, 12), EmpireKit.ACCENT2, EmpireKit.ACCENT, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.2 * S, 0.05 * S, 0.3 * S))
+		_wings(d, [[DRESS.shape(S, 0.05, [[0.1, -0.1, 0.1, 0.62], [0.28, -0.08, 0.3, 0.6], [0.45, -0.04, 0.5, 0.42], [0.53, -0.12, 0.6, 0.14], [0.53, -0.34, 0.545, -0.28]], 0.035, 0.01, 12, true, 0.05), EmpireKit.ACCENT2, EmpireKit.ACCENT, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.2 * S, 0.05 * S, 0.3 * S))
 		_mains(d, h, [Vector2(0.17, -0.01), Vector2(-0.17, -0.01)], 0.5, 1.0, 0.064, EmpireKit.MAIN, EmpireKit.ACCENT)
 		for sx in [-1.0, 1.0]:
 			_fin(d, "fins#" + ("R" if sx > 0.0 else "L"), "hull", Vector3(sx * 0.17 * S, 0.06 * S, 0.62 * S), Vector3(sx * 0.17 * S, 0.06 * S, 0.88 * S), Vector3(sx * 0.22 * S, 0.24 * S, 0.86 * S), Vector3(sx * 0.22 * S, 0.24 * S, 0.94 * S), 0.022 * S, 0.008 * S, 4, EmpireKit.ACCENT, EmpireKit.GOLD)
 		ShipKit.roundel(d, h, 0.1 * S, 0.0, 0.11 * S, EmpireKit.GOLD, false)
 	else:
 		# The nautilus: a shell coiled round itself - bands spiralling back over its crown; sails either side; three engines.
-		_wings(d, [[DRESS.shape(S, 0.0, [[0.1, 0.02, 0.1, 0.6], [0.28, 0.1, 0.27, 0.62], [0.42, 0.3, 0.4, 0.7], [0.5, 0.62, 0.49, 0.82]], 0.035, 0.01), EmpireKit.ACCENT2, EmpireKit.MAIN, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.14 * S, 0.0, 0.3 * S))
+		_wings(d, [[DRESS.shape(S, 0.0, [[0.1, 0.02, 0.1, 0.6], [0.28, 0.1, 0.27, 0.62], [0.42, 0.3, 0.4, 0.7], [0.5, 0.62, 0.49, 0.82]], 0.035, 0.01, 10, true, 0.06), EmpireKit.ACCENT2, EmpireKit.MAIN, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.14 * S, 0.0, 0.3 * S))
 		for k in 4:
 			var z := (-0.42 + k * 0.22) * S
 			_part(d, "plating#coil%d" % k, h.pt(z, 0.0), Vector3.UP, Vector3.FORWARD)
@@ -1732,7 +1788,7 @@ static func _mycenae(d: ShipKit.Design) -> void:
 	for z in ([-0.56, -0.12, 0.4] if not d.big else [-0.64, -0.3, 0.06, 0.42]):
 		bands.append([z - 0.02, z + 0.02, EmpireKit.GOLD, 0.5])
 	var h := _hull(d, kind, secs, _paint(ring, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.IRON, bands, can),
-		{"door": door, "ring": ring, "flat": kind == "box" and d.big, "cuts": [can[0], can[1]] + bands.map(func(b): return b[0]) + bands.map(func(b): return b[1])})
+		{"door": door, "ring": ring, "cuts": [can[0], can[1]] + bands.map(func(b): return b[0]) + bands.map(func(b): return b[1])})
 	_canopy(d, h, can[0], can[1], can[2], 2 if d.big else 1)
 	for bi in bands.size():   # (the gold bands stand proud of the stone - each a part of its own)
 		var b: Array = bands[bi]
@@ -1752,19 +1808,21 @@ static func _mycenae(d: ShipKit.Design) -> void:
 		_horn(d, "horns#" + ("R" if sx > 0.0 else "L"), pts, range(9).map(func(i: int) -> float: return lerpf(0.04, 0.006, i / 8.0) * S),
 			range(8).map(func(_i: int) -> int: return EmpireKit.LEATHER), 10, false, [-Vector3(0, 0, 0.01 * S), Vector3(0, 0, 0.03 * S), 0.047 * S, EmpireKit.GOLD])
 	if d.v == 0:
-		# Stepped blocks of stone for wings, each capped in gold or red (each flank's its wing).
+		# Stepped terraces of stone for wings, rounded and swelling, each capped in gold or red (each flank's its wing).
 		for sx in [-1.0, 1.0]:
 			_part(d, "wings#" + ("R" if sx > 0.0 else "L"), Vector3(sx * w, 0.0, 0.3 * S), Vector3.RIGHT * sx, Vector3.UP)
 			for k in 3:
 				var x: float = sx * (w + (0.05 + k * 0.105) * S)
-				d.core.boxat(Vector3(0.11 * S, (0.11 - k * 0.024) * S, (0.38 - k * 0.075) * S), Vector3(x, 0.0, (0.3 + k * 0.04) * S), EmpireKit.MAIN)
-				var zl := (0.38 - k * 0.075) * S
-				d.core.boxat(Vector3(0.115 * S, 0.012 * S, zl + 0.012 * S), Vector3(x, (0.058 - k * 0.012) * S, (0.3 + k * 0.04) * S), EmpireKit.GOLD)
-				d.core.boxat(Vector3(0.095 * S, 0.012 * S, zl * 0.94), Vector3(x, (0.064 - k * 0.012) * S, (0.3 + k * 0.04) * S), EmpireKit.MAIN if k % 2 == 0 else EmpireKit.ACCENT)
-				# (carved along its top, courses of stone at its foot, a bay in its fore end)
-				d.core.panel(Vector3(x, (0.0708 - k * 0.012) * S, (0.3 + k * 0.04) * S), Vector3(0, 0, zl * 0.44), Vector3(sx * 0.026 * S, 0, 0), EmpireKit.FRIEZE, Vector3.UP, float(6 - k) / 40.0)
-				d.core.boxat(Vector3(0.118 * S, 0.02 * S, zl * 0.9), Vector3(x, (-0.04 + k * 0.01) * S, (0.3 + k * 0.04) * S), EmpireKit.IRON)
-				d.core.boxat(Vector3(0.1 * S, 0.01 * S, 0.02 * S), Vector3(x, 0.0, (0.3 + k * 0.04 - (0.19 - k * 0.037)) * S - 0.02), EmpireKit.LAMP)
+				var zl := (0.4 - k * 0.07) * S
+				var zz := (0.3 + k * 0.05) * S
+				var up := k * 0.006 * S
+				ShipKit.pillow(d.core, Vector3(0.135 * S, (0.115 - k * 0.024) * S, zl), Vector3(x, up, zz), EmpireKit.MAIN, 3.0, 0.1, 0.24, 14)
+				ShipKit.pillow(d.core, Vector3(0.142 * S, 0.018 * S, zl + 0.02 * S), Vector3(x, up + (0.045 - k * 0.01) * S, zz), EmpireKit.GOLD, 3.0, 0.1, 0.24, 14)
+				ShipKit.pillow(d.core, Vector3(0.112 * S, 0.026 * S, zl * 0.9), Vector3(x, up + (0.05 - k * 0.01) * S, zz), EmpireKit.MAIN if k % 2 == 0 else EmpireKit.ACCENT, 3.4, 0.08, 0.24, 14)
+				# (carved along its top, a course of iron at its foot, a bay in its fore end)
+				d.core.panel(Vector3(x, up + (0.0635 - k * 0.01) * S, zz), Vector3(0, 0, zl * 0.24), Vector3(sx * 0.024 * S, 0, 0), EmpireKit.FRIEZE, Vector3.UP, float(4 - k) / 40.0)
+				ShipKit.pillow(d.core, Vector3(0.14 * S, 0.02 * S, zl * 0.96), Vector3(x, up + (-0.03 + k * 0.007) * S, zz), EmpireKit.IRON, 3.0, 0.1, 0.24, 12)
+				d.core.boxat(Vector3(0.06 * S, 0.01 * S, 0.02 * S), Vector3(x, up + 0.008 * S, zz - zl * 0.5 + 0.004 * S), EmpireKit.LAMP)
 		d.use("hull")
 	# The gold dome amidships, the rosette on its crown (a part of its own); the rosette on its flanks.
 	var dr := (0.15 if d.big else 0.105) * S * (1.0 if d.v == 0 else 0.8)
@@ -1777,19 +1835,19 @@ static func _mycenae(d: ShipKit.Design) -> void:
 	d.use("hull")
 	ShipKit.roundel(d, h, -0.3 * S, 0.27, (0.05 if not d.big else 0.07) * S)
 	if d.big and d.v == 0:
-		# A citadel's hall on its back, aft of the dome: a megaron's block, its roof stepped; six engines in two stacks.
+		# A citadel's hall on its back, aft of the dome: a tholos - rounded, its roof stepped; six engines in two stacks.
 		var hl := 0.26 * S
 		var hz := 0.44 * S
 		var ht := clampf(S * 0.09, 2.6, 8.0)
 		var ty := h.top(hz)
 		_part(d, "fittings#hall", Vector3(0, ty, hz), Vector3.UP, Vector3.FORWARD)
 		m = d.core
-		m.boxat(Vector3(0.26 * S, ht, hl), Vector3(0, ty + ht * 0.5 - 0.2, hz), EmpireKit.MAIN)
-		m.boxat(Vector3(0.28 * S, ht * 0.1, hl + 0.4), Vector3(0, ty + ht - 0.2, hz), EmpireKit.GOLD)
-		m.boxat(Vector3(0.2 * S, ht * 0.24, hl * 0.8), Vector3(0, ty + ht * 1.12 - 0.2, hz), EmpireKit.MAIN)
-		m.boxat(Vector3(0.21 * S, ht * 0.05, hl * 0.82), Vector3(0, ty + ht * 1.26 - 0.2, hz), EmpireKit.ACCENT)
+		ShipKit.pillow(m, Vector3(0.28 * S, ht * 1.5, hl * 1.1), Vector3(0, ty + ht * 0.2, hz), EmpireKit.MAIN, 3.2, 0.06, 0.22, 20)
+		ShipKit.pillow(m, Vector3(0.262 * S, ht * 0.1, hl * 1.04), Vector3(0, ty + ht * 0.78, hz), EmpireKit.GOLD, 3.2, 0.06, 0.22, 20)
+		ShipKit.pillow(m, Vector3(0.21 * S, ht * 0.5, hl * 0.84), Vector3(0, ty + ht * 0.96, hz), EmpireKit.MAIN, 3.0, 0.06, 0.24, 20)
+		ShipKit.pillow(m, Vector3(0.14 * S, ht * 0.3, hl * 0.6), Vector3(0, ty + ht * 1.18, hz), EmpireKit.ACCENT, 2.6, 0.06, 0.26, 16)
 		for sx in [-1.0, 1.0]:
-			m.panel(Vector3(sx * (0.13 * S + 0.02), ty + ht * 0.72, hz), Vector3(0, 0, hl * 0.46), Vector3(0, -ht * 0.1, 0), EmpireKit.FRIEZE, Vector3(sx, 0, 0), 8.0 / 40.0)
+			m.panel(Vector3(sx * (0.1385 * S + 0.03), ty + ht * 0.5, hz), Vector3(0, 0, hl * 0.24), Vector3(0, -ht * 0.1, 0), EmpireKit.FRIEZE, Vector3(sx, 0, 0), 5.0 / 40.0)
 		d.use("hull")
 		_mains(d, h, ShipKit.cluster("stack", 3, Vector2(0.34, 0.05), 0.058) + ShipKit.cluster("stack", 3, Vector2(-0.34, 0.05), 0.058), 0.46, 1.0, 0.058,
 			EmpireKit.MAIN, EmpireKit.GOLD, {"hoop": EmpireKit.ACCENT, "fins": 4}, [EmpireKit.MAIN, EmpireKit.GOLD])
@@ -1861,7 +1919,7 @@ static func _ionia(d: ShipKit.Design) -> void:
 	if not column:   # (the column's: its scythes sweep aft from under it, clear of its pods)
 		_wings(d, ws)
 	else:
-		_wings(d, [[DRESS.shape(S, -0.02, [[0.12, -0.24, 0.12, 0.3], [0.3, -0.1, 0.3, 0.28], [0.41, 0.12, 0.4, 0.42], [0.44, 0.42, 0.435, 0.6], [0.4, 0.74, 0.4, 0.76]], 0.035, 0.01, 12), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.55, 0.42, 0.02]]])
+		_wings(d, [[DRESS.shape(S, -0.02, [[0.12, -0.24, 0.12, 0.3], [0.3, -0.1, 0.3, 0.28], [0.41, 0.12, 0.4, 0.42], [0.44, 0.42, 0.435, 0.6], [0.4, 0.74, 0.4, 0.76]], 0.035, 0.01, 12, true, 0.05), EmpireKit.ACCENT, EmpireKit.GOLD, [EmpireKit.MAIN, 0.05, 0.55, 0.42, 0.02]]])
 	DRESS.armour(d, h, {"emblem": [-0.04, 0.12 if d.big else 0.085], "chin": kind == "box"})
 	DRESS.frieze(d, h, -0.34, 0.5, 0.205, 0.235)
 	if d.big and d.v == 0:
@@ -1922,7 +1980,7 @@ static func _cyclades(d: ShipKit.Design) -> void:
 		ShipKit.roundel(d, h, -0.1 * S, 0.27, 0.07 * S, EmpireKit.MAIN)
 	elif not d.big:
 		# The obsidian arrow: black blades swept to a delta's points aft; three engines across its transom.
-		_wings(d, [[DRESS.shape(S, 0.03, [[0.06, -0.5, 0.06, 0.6], [0.24, -0.04, 0.24, 0.62], [0.42, 0.42, 0.41, 0.74], [0.54, 0.84, 0.535, 0.92]], 0.03, 0.01, 6, false), EmpireKit.IRON, EmpireKit.MAIN, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.12 * S, 0.03 * S, 0.2 * S))
+		_wings(d, [[DRESS.shape(S, 0.03, [[0.06, -0.5, 0.06, 0.6], [0.24, -0.04, 0.24, 0.62], [0.42, 0.42, 0.41, 0.74], [0.54, 0.84, 0.535, 0.92]], 0.03, 0.01, 10, true, 0.05), EmpireKit.IRON, EmpireKit.MAIN, [EmpireKit.MAIN, 0.05, 0.6, 0.45, 0.03]]], 0.55, Vector3(0.12 * S, 0.03 * S, 0.2 * S))
 		_mains(d, h, [Vector2(0.0, 0.135), Vector2(0.15, 0.0), Vector2(-0.15, 0.0)], 0.8, 1.03, 0.048, EmpireKit.MAIN, EmpireKit.ACCENT, {"hoop": EmpireKit.ACCENT2, "fins": 0})
 	elif d.v == 0:
 		# The spiral disc: the spiral across its whole back; four engines on pylons astern.
@@ -1975,7 +2033,7 @@ static func _pirates(d: ShipKit.Design) -> void:
 		if f < 0.2:
 			return EmpireKit.ACCENT if seg in [2, 5] else EmpireKit.MAIN
 		return EmpireKit.MAIN if (seg + int(f * 14.0)) % 3 else EmpireKit.IRON
-	var h := _hull(d, kind, secs, paint, {"door": door, "ring": ring, "flat": kind != "bulb", "cuts": [can[0], can[1]]})
+	var h := _hull(d, kind, secs, paint, {"door": door, "ring": ring, "cuts": [can[0], can[1]]})
 	_canopy(d, h, can[0], can[1], can[2], 1)
 	# Patched armour: plates bolted on anyhow, some missing.
 	var rng := RandomNumberGenerator.new()
@@ -1999,13 +2057,15 @@ static func _pirates(d: ShipKit.Design) -> void:
 				var s := h.sec(z)
 				var x: float = sx * float(s["hw"]) * 0.92
 				var yj := float(s["mid"]) - 0.01 * S
-				_horn(d, "horns#tooth%s%d" % ["R" if sx > 0.0 else "L", i], [Vector3(x, yj, z), Vector3(x + sx * 0.01 * S, yj - 0.04 * S, z + 0.01 * S)], [0.01 * S, 0.001 * S], [EmpireKit.ACCENT2], 5, true)
+				_horn(d, "horns#tooth%s%d" % ["R" if sx > 0.0 else "L", i], _thorn(Vector3(x, yj, z), Vector3(x + sx * 0.01 * S, yj - 0.042 * S, z + 0.016 * S), Vector3(sx * 0.005, 0, -0.005) * S), _thorn_r(0.01 * S), [0, 0, 0, 0].map(func(_i: int) -> int: return EmpireKit.ACCENT2), 5, true)
 	for i in 5:
 		var z := (-0.5 + i * 0.24) * S
 		var s := h.sec(z)
-		_horn(d, "horns#spine%d" % i, [Vector3(0, float(s["top"]) - 0.01 * S, z), Vector3(0, float(s["top"]) + (0.09 + 0.02 * (i % 2)) * S, z + 0.06 * S)], [0.022 * S, 0.002 * S], [EmpireKit.ACCENT2], 6, true)
+		_horn(d, "horns#spine%d" % i, _thorn(Vector3(0, float(s["top"]) - 0.01 * S, z), Vector3(0, float(s["top"]) + (0.09 + 0.02 * (i % 2)) * S, z + 0.08 * S), Vector3(0, 0.008, -0.018) * S), _thorn_r(0.022 * S), [0, 0, 0, 0].map(func(_i: int) -> int: return EmpireKit.ACCENT2), 6, true)
 		for sx in [-1.0, 1.0]:
-			_horn(d, "horns#spike%s%d" % ["R" if sx > 0.0 else "L", i], [Vector3(sx * (float(s["hw"]) - 0.01 * S), -0.02 * S, z), Vector3(sx * (float(s["hw"]) + 0.1 * S), -0.05 * S, z + 0.08 * S)], [0.018 * S, 0.002 * S], [EmpireKit.ACCENT2], 6, true)
+			if sx > 0.0 and d.lay.has("hatch") and z + 0.11 * S > float(d.lay["hatch"]["z0"]) - 1.0 and z - 0.02 * S < float(d.lay["hatch"]["z1"]) + 1.0:
+				continue   # (none in the cargo hatch's way)
+			_horn(d, "horns#spike%s%d" % ["R" if sx > 0.0 else "L", i], _thorn(Vector3(sx * (float(s["hw"]) - 0.01 * S), -0.02 * S, z), Vector3(sx * (float(s["hw"]) + 0.1 * S), -0.05 * S, z + 0.09 * S), Vector3(sx * 0.012, 0.0, -0.016) * S), _thorn_r(0.018 * S), [0, 0, 0, 0].map(func(_i: int) -> int: return EmpireKit.ACCENT2), 6, true)
 	if not d.big and d.v == 1:   # (the ribcage: bone ribs arched over its back, flank to flank)
 		for i in 6:
 			var z := (-0.4 + i * 0.16) * S
@@ -2021,16 +2081,17 @@ static func _pirates(d: ShipKit.Design) -> void:
 		_part(d, "fittings#mast", Vector3(0, top, mast_z), Vector3.UP, Vector3.FORWARD)
 		m = d.core
 		m.cyl(Vector3(0, top - 0.01 * S, mast_z), Vector3(0, top + 0.42 * S, mast_z + 0.05 * S), 0.012 * S, 0.008 * S, EmpireKit.IRON, 8)
-		m.cyl(Vector3(0, top + 0.4 * S, mast_z + 0.04 * S), Vector3(0, top + 0.39 * S, mast_z + 0.42 * S), 0.007 * S, 0.005 * S, EmpireKit.IRON, 6)
-		var sail := PackedVector2Array([Vector2(0.0, 0.4), Vector2(0.36, 0.38), Vector2(0.4, 0.16), Vector2(0.33, 0.2), Vector2(0.3, 0.08), Vector2(0.24, 0.17),
-			Vector2(0.19, 0.05), Vector2(0.13, 0.15), Vector2(0.07, 0.07), Vector2(0.0, 0.14)])
-		for i in sail.size():
-			sail[i] *= S
+		# (the sail filled by the wind of its own thrust: bellied out to starboard, its foot torn; its yard bent with it)
+		var foot := [[0.0, 0.14], [0.07, 0.07], [0.13, 0.15], [0.19, 0.05], [0.24, 0.17], [0.3, 0.08], [0.34, 0.2], [0.4, 0.17]]
+		var belly := func(z: float) -> float: return 0.036 * S * sin(PI * z / 0.44)
+		_tube(m, foot.map(func(q: Array) -> Vector3: return Vector3(belly.call(q[0]), top + (0.402 - 0.05 * float(q[0])) * S, mast_z + (0.03 + float(q[0])) * S)), range(8).map(func(i: int) -> float: return lerpf(0.007, 0.004, i / 7.0) * S), range(7).map(func(_i: int) -> int: return EmpireKit.IRON), 6)
 		_part(d, "fittings#sail", Vector3(0, top + 0.4 * S, mast_z + 0.04 * S), Vector3.BACK, Vector3.UP, "fittings#mast")
 		m = d.core
-		m.slab(sail, Transform3D(Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)), Vector3(0, top, mast_z + 0.03 * S)), 0.008 * S, EmpireKit.ACCENT, EmpireKit.ACCENT)
+		ShipKit.blade(m, foot.map(func(q: Array) -> Array:
+			var y1 := 0.4 - 0.05 * float(q[0])
+			return [Vector3(belly.call(q[0]), top + (y1 + float(q[1])) * 0.5 * S, mast_z + (0.03 + float(q[0])) * S), Vector3(0, (y1 - float(q[1])) * 0.5 * S, 0), 0.008 * S]), EmpireKit.ACCENT, EmpireKit.ACCENT)
 		for sx in [-1.0, 1.0]:
-			m.disc(Vector3(sx * 0.0055 * S, top + 0.28 * S, mast_z + 0.2 * S), Vector3(sx, 0, 0), Vector3.UP, 0.085 * S, EmpireKit.ROUNDEL, 24)
+			m.disc(Vector3((0.0355 + (0.0055 if sx > 0.0 else -0.0125)) * S, top + 0.28 * S, mast_z + 0.25 * S), Vector3(sx, 0, 0), Vector3.UP, 0.085 * S, EmpireKit.ROUNDEL, 24)
 		d.use("hull")
 	ShipKit.roundel(d, h, -0.05 * S, 0.0, (0.085 if not d.big else 0.12) * S, EmpireKit.IRON, false)
 	DRESS.armour(d, h, {"emblem": [-0.05, 0.12 if d.big else 0.085], "back": d.big or d.v == 0})
@@ -2048,7 +2109,7 @@ static func _pirates(d: ShipKit.Design) -> void:
 			var a := lerpf(-1.1, 1.1, i / 7.0)
 			for sx in [-1.0, 1.0]:
 				var p := Vector3(sx * cos(a) * 0.5 * S, 0.0, sin(a) * 0.5 * S)
-				_horn(d, "horns#wheel%s%d" % ["R" if sx > 0.0 else "L", i], [p, p + Vector3(sx * cos(a), 0.0, sin(a)) * 0.09 * S], [0.018 * S, 0.002 * S], [EmpireKit.ACCENT2], 6, true)
+				_horn(d, "horns#wheel%s%d" % ["R" if sx > 0.0 else "L", i], _thorn(p, p + Vector3(sx * cos(a), 0.0, sin(a) + 0.35) * 0.09 * S, Vector3(sx * 0.006, 0, -0.012) * S), _thorn_r(0.018 * S), [0, 0, 0, 0].map(func(_i: int) -> int: return EmpireKit.ACCENT2), 6, true)
 		_outriggers(d, h, 0.5, 0.0, -0.32, 0.4, 0.045, EmpireKit.IRON, EmpireKit.ACCENT, [], [], EmpireKit.LAMP_RED)
 		_mains(d, h, [Vector2(0.15, 0.04), Vector2(-0.15, 0.04)], 0.5, 1.0, 0.065, EmpireKit.IRON, EmpireKit.ACCENT, {"pipes": true, "hoop": EmpireKit.ACCENT2}, [EmpireKit.IRON, EmpireKit.ACCENT2])
 	elif d.v == 0:
@@ -2085,7 +2146,7 @@ static func _plain(d: ShipKit.Design) -> void:
 		var n := maxi(int(0.86 * S / (cs.z * 1.06)), 2)
 		for sx in [-1.0, 1.0]:
 			_cargo(d, "fittings#cargo" + ("R" if sx > 0.0 else "L"), Vector3(sx * (h.hw(-0.3 * S) + 0.1), -cs.y * 1.0, -0.46 * S), sx, n, 2, cs, [EmpireKit.MAIN, EmpireKit.IRON, EmpireKit.ACCENT, EmpireKit.ACCENT2])
-		_wings(d, [[ShipKit.wing(Vector3(0.2 * S, 0, 0.5 * S), Vector3(0.2 * S, 0, 0.78 * S), Vector3(0.46 * S, 0, 0.66 * S), Vector3(0.46 * S, 0, 0.82 * S), 0.04 * S, 0.02 * S, 4), EmpireKit.MAIN, EmpireKit.ACCENT]])
+		_wings(d, [[ShipKit.bowed(ShipKit.wing(Vector3(0.2 * S, 0, 0.5 * S), Vector3(0.2 * S, 0, 0.78 * S), Vector3(0.46 * S, 0, 0.66 * S), Vector3(0.46 * S, 0, 0.82 * S), 0.04 * S, 0.02 * S, 4), 0.3, 0.1), EmpireKit.MAIN, EmpireKit.ACCENT]])
 		_mains(d, h, ShipKit.cluster("stack", 3, Vector2(0.32, 0.06), 0.052) + ShipKit.cluster("stack", 3, Vector2(-0.32, 0.06), 0.052), 0.46, 1.0, 0.052,
 			EmpireKit.MAIN, EmpireKit.ACCENT, {"hoop": EmpireKit.STEEL}, [EmpireKit.MAIN, EmpireKit.ACCENT])
 	elif d.big:
@@ -2100,8 +2161,8 @@ static func _plain(d: ShipKit.Design) -> void:
 	elif d.v == 0:
 		# The tug: squared and stubby, push-plates at its bow, four engines in a block.
 		_part(d, "fittings#bumper", Vector3(0, 0, -0.86 * S), Vector3.FORWARD, Vector3.UP)
-		d.core.boxat(Vector3(0.18 * S, 0.12 * S, 0.03 * S), Vector3(0, -0.02 * S, -0.84 * S), EmpireKit.IRON)
-		d.core.boxat(Vector3(0.19 * S, 0.02 * S, 0.035 * S), Vector3(0, 0.02 * S, -0.84 * S), EmpireKit.HAZARD)
+		ShipKit.pillow(d.core, Vector3(0.05 * S, 0.12 * S, 0.2 * S), Vector3(0, -0.02 * S, -0.84 * S), EmpireKit.IRON, 3.0, 0.1, 0.2, 12, Basis(Vector3.UP, PI * 0.5))
+		ShipKit.pillow(d.core, Vector3(0.056 * S, 0.02 * S, 0.21 * S), Vector3(0, 0.0 * S, -0.84 * S), EmpireKit.HAZARD, 3.0, 0.1, 0.2, 12, Basis(Vector3.UP, PI * 0.5))
 		d.use("hull")
 		_mains(d, h, ShipKit.cluster("grid", 4, Vector2(0.0, 0.04), 0.058).map(func(p: Vector2) -> Vector2: return p + Vector2(signf(p.x) * 0.15, 0.0)), 0.4, 1.0, 0.058,
 			EmpireKit.MAIN, EmpireKit.ACCENT, {"hoop": EmpireKit.STEEL}, [EmpireKit.MAIN, EmpireKit.ACCENT])

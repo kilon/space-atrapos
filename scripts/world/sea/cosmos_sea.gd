@@ -24,7 +24,8 @@ const NEAR_SHIP := 1900.0       # m: a ship there within this
 const GONE_SHIP := 2300.0
 const NEAR_WORLD := 9000.0      # m over its ground: a world's sea traffic worked out
 const FAR_POSE_M := 300.0       # m: a ship further than this posed POSE_FAR_HZ times a second (nearer: every frame)
-const POSE_FAR_HZ := 30.0
+const POSE_FAR_HZ := 20.0
+const POSE_NEAR_HZ := 60.0     # (nearer, yet not the one you stand on - that one every frame)
 const FIG_NEAR := 180.0         # m: its people out within this
 const MAX_FIGS := 26
 const REST_SCALE := 12.0        # resting aboard: time this much quicker
@@ -192,17 +193,19 @@ func _process(delta: float) -> void:
 				else:
 					h.tick(delta)
 		var fp := f.global_position
+		var deck := _aboard()
 		for id in W["ships"]:
 			var s: SeaShip = W["ships"][id]
 			if is_instance_valid(s) and not s.has_meta("kraken"):   # (one the giant squid holds: posed by it - sea_kraken.gd)
 				# (past FAR_POSE_M: posed POSE_FAR_HZ times a second - each pose five wave heights; near, every frame)
 				s.pose_acc += delta
-				if s.pose_acc < 1.0 / POSE_FAR_HZ and s.global_position.distance_squared_to(fp) > FAR_POSE_M * FAR_POSE_M:
+				if s != deck and s.pose_acc < 1.0 / (POSE_FAR_HZ if s.global_position.distance_squared_to(fp) > FAR_POSE_M * FAR_POSE_M else POSE_NEAR_HZ):
 					continue
 				s.pose(t, s.pose_acc)
 				s.pose_acc = 0.0
 		_cranes_swing(W, t)
-	_figures(t)
+	if (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 60.0, &"_fig_pace") > 0.0:
+		_figures(t)
 	if check:
 		_pilots()
 	_walker(delta)
@@ -291,21 +294,25 @@ static func meshes_for(empire: String, kind: String, _seed := 0) -> Dictionary:
 	var j: Array = _mesh_jobs[key]
 	if not Jobs.done(int(j[0])):
 		return {}
-	Jobs.wait(int(j[0]))
-	_mesh_jobs.erase(key)
+	if not j[1].has("made"):
+		Jobs.wait(int(j[0]))
+		j[1]["made"] = {}
 	var d: Dictionary = j[1]["d"]
+	var made: Dictionary = j[1]["made"]
 	var mk := func(arr: Array) -> ArrayMesh:
 		var am := ArrayMesh.new()
 		if arr[Mesh.ARRAY_VERTEX] != null and not (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		return am
-	var oars: Array = []
-	for o in d["oars"]:
-		oars.append(mk.call(o))
-	_meshes[key] = {"hull": mk.call(d["hull"]), "sail": mk.call(d["sail"]), "furled": mk.call(d["furled"]), "lamps": mk.call(d["lamps"]), "oars": oars, "deck": d["deck"]}
-	if d.has("glow"):
-		_meshes[key]["glow"] = mk.call(d["glow"])
-	return _meshes[key]
+	for part in ["hull", "sail", "furled", "lamps", "glow"]:   # (sent a piece a look: two ships' at once were a frame of 25 ms)
+		if d.has(part) and not made.has(part):
+			made[part] = mk.call(d[part])
+			return {}
+	_mesh_jobs.erase(key)
+	made["oars"] = (d["oars"] as Array).map(mk)
+	made["deck"] = d["deck"]
+	_meshes[key] = made
+	return made
 
 
 ## Every kind's meshes made now (tests, shots, the warm-up).

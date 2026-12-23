@@ -234,24 +234,79 @@ static func dress(model: Node, model_id: String, items: Array, mat: Material = n
 	return node
 
 
+static var _soon := {}         # "<model id>|<kinds>" -> [job, what it made]
+
+
+## Whether `items` can be put on `model` now without making them in this frame - else they're started on a worker (a
+## labrys and a helmet built and merged as their bearer walked in: a stutter of 40-90 ms): asked again till they are.
+static func ready(model: Node, model_id: String, items: Array) -> bool:
+	var kinds := kinds_of(items)
+	var key := model_id + "|" + ",".join(kinds)
+	if kinds.is_empty() or _meshes.has(key) or load(PEC).call("use_ec"):
+		return true
+	var sk: Skeleton3D = model.find_child("Skeleton3D", true, false)
+	if sk == null:
+		return true
+	if not _soon.has(key):
+		var wearer := wearer_of(model_id)
+		var rests := {}
+		for i in sk.get_bone_count():
+			rests[sk.get_bone_name(i)] = sk.get_bone_global_rest(i)
+		var have := {}
+		for k in kinds:
+			if _looks.has(wearer + "|" + str(k)):
+				have[k] = _looks[wearer + "|" + str(k)]
+		var got := {}
+		_soon[key] = [Jobs.add(func():
+			for k in kinds:
+				if not have.has(k):
+					have[k] = LOOK.build(0, {"item": k, "fit": LOOK.FIT.get(wearer, LOOK.FIT[""])})
+			got["looks"] = have
+			got["arrays"] = _gather(have, kinds, rests), false, "equipment"), got]
+		return false
+	var j: Array = _soon[key]
+	if not Jobs.done(int(j[0])):
+		return false
+	Jobs.wait(int(j[0]))
+	_soon.erase(key)
+	for k in j[1]["looks"]:
+		if not _looks.has(wearer_of(model_id) + "|" + str(k)):
+			_looks[wearer_of(model_id) + "|" + str(k)] = j[1]["looks"][k]
+	var a: Array = j[1]["arrays"]
+	_meshes[key] = [_mesh_of(a[0]), _mesh_of(a[1]) if a[1] != null else null, a[2]]
+	return true
+
+
 ## The solid pieces' mesh and the fields' for kinds `kinds` on skeleton `sk`: each part's vertices in its bone's
 ## space, wholly on that bone; CUSTOM1 the vertex at rest in the model (pbr_vc's fine relief stays put).
 static func _build(sk: Skeleton3D, wearer: String, kinds: Array) -> Array:
+	var looks := {}
+	var rests := {}
+	for k in kinds:
+		looks[k] = look_of(wearer, k)
+	for i in sk.get_bone_count():
+		rests[sk.get_bone_name(i)] = sk.get_bone_global_rest(i)
+	var a := _gather(looks, kinds, rests)
+	return [_mesh_of(a[0]), _mesh_of(a[1]) if a[1] != null else null, a[2]]
+
+
+## (Any thread) The pieces' arrays: [solid, field or null, the bones they're on] - `rests` each bone's rest in the model.
+static func _gather(looks: Dictionary, kinds: Array, rests: Dictionary) -> Array:
 	var bones: Array = []
 	var solid := []
 	var field := []
 	for k in kinds:
-		for part: Dictionary in look_of(wearer, k)["parts"]:
+		for part: Dictionary in looks[k]["parts"]:
 			var b := str(part["bone"])
-			if sk.find_bone(b) < 0:
+			if not rests.has(b):
 				continue
 			if not bones.has(b):
 				bones.append(b)
-			(field if part["field"] else solid).append([bones.find(b), part["arrays"], sk.get_bone_global_rest(sk.find_bone(b))])
+			(field if part["field"] else solid).append([bones.find(b), part["arrays"], rests[b]])
 	return [_merge(solid), _merge(field) if not field.is_empty() else null, bones]
 
 
-static func _merge(parts: Array) -> ArrayMesh:
+static func _merge(parts: Array) -> Array:
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
 	var cs := PackedColorArray()
@@ -291,6 +346,10 @@ static func _merge(parts: Array) -> ArrayMesh:
 	arr[Mesh.ARRAY_BONES] = bs
 	arr[Mesh.ARRAY_WEIGHTS] = ws
 	arr[Mesh.ARRAY_INDEX] = ix
+	return arr
+
+
+static func _mesh_of(arr: Array) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	var fmt := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)

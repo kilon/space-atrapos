@@ -75,22 +75,24 @@ static func warehouse(emp: String, seed: int, drop := 1.0, kind := "warehouse") 
 	var cz := (mn.y + mx.y) * 0.5
 	var hx := (mx.x - mn.x) * 0.5 - 1.4
 	var lz := 2.4
-	b.box(Vector3(cx - hx, top, cz - lz), Vector3(cx + hx, top + LANTERN, cz + lz), CosmosTown.WALL)
+	# (2026-12-23: a long vault with round eyes of windows down both its sides, a roll at its foot; a crest over the bay)
+	var F := load("res://scripts/world/looks/town_form.gd") as GDScript
+	b.box(Vector3(cx - hx, top, cz - lz), Vector3(cx + hx, top + LANTERN * 0.62, cz + lz), CosmosTown.WALL)
 	for sd: float in [-1.0, 1.0]:
 		var x := cx - hx + 0.9
 		while x < cx + hx - 1.0:
-			b.box(Vector3(x, top + 0.45, cz + sd * lz - 0.03), Vector3(x + 1.2, top + 1.2, cz + sd * lz + 0.03), CosmosTown.DARK, false)
+			b.box(Vector3(x, top + 0.3, cz + sd * lz - 0.03), Vector3(x + 1.2, top + 0.85, cz + sd * lz + 0.03), CosmosTown.DARK, false)
 			x += 1.8
-	b.box(Vector3(cx - hx - 0.3, top + LANTERN, cz - lz - 0.3), Vector3(cx + hx + 0.3, top + LANTERN + 0.25, cz + lz + 0.3), CosmosTown.ROOF)
+	F.gable(b, Vector2(cx - hx, cz - lz), Vector2(cx + hx, cz + lz), top + LANTERN * 0.62, 1.9, "barrel", {"cyclades": CosmosTown.WALL, "mycenae": CosmosTown.STONE}.get(emp, CosmosTown.JAR), CosmosTown.WALL, CosmosTown.TRIM, 0.4, 0, true)
+	F.crest(b, Vector3(cx, top + 0.45, mn.y - 0.2), Vector3.FORWARD, minf((mx.x - mn.x) * 0.45, 8.0), 1.5, CosmosTown.WALL, CosmosTown.TRIM, emp in ["sparta", "mycenae"])
 	# The awning over its loading bay (the door and the arches), on brackets out from the wall, its red edge.
 	var ay := y + BuildKit.WALL_H - 0.15
 	var wz := mn.y
-	b.box(Vector3(mn.x + 0.4, ay - 0.05, wz - AWNING_D), Vector3(mx.x - 0.4, ay + 0.12, wz - 0.15), CosmosTown.WOOD, false)
-	b.box(Vector3(mn.x + 0.4, ay - 0.35, wz - AWNING_D - 0.2), Vector3(mx.x - 0.4, ay + 0.12, wz - AWNING_D), CosmosTown.RED, false)
+	F.sweep(b, Vector3(mn.x + 0.4, ay, wz - 0.1), Vector3(mx.x - 0.4, ay, wz - 0.1), Vector3.FORWARD, [Vector2(0.0, 0.62), Vector2(0.7, 0.55), Vector2(1.4, 0.4), Vector2(2.0, 0.17), Vector2(AWNING_D - 0.1, -0.1), Vector2(AWNING_D - 0.1, -0.1), Vector2(AWNING_D - 0.16, -0.17), Vector2(1.9, 0.07), Vector2(1.3, 0.3), Vector2(0.6, 0.45), Vector2(0.0, 0.52)], CosmosTown.RED)   # (a curved shell out over it)
+	F.sweep(b, Vector3(mn.x + 0.4, ay, wz - 0.1), Vector3(mx.x - 0.4, ay, wz - 0.1), Vector3.FORWARD, [Vector2(AWNING_D - 0.16, -0.22), Vector2(AWNING_D - 0.02, -0.2), Vector2(AWNING_D + 0.04, -0.1), Vector2(AWNING_D - 0.06, -0.02)], CosmosTown.TRIM)
 	var bx := mn.x + 0.8
 	while bx < mx.x - 0.6:
-		b.box(Vector3(bx - 0.08, ay - 0.9, wz - 0.35), Vector3(bx + 0.08, ay - 0.05, wz - 0.15), CosmosTown.WOOD, false)
-		b.box(Vector3(bx - 0.06, ay - 0.25, wz - AWNING_D), Vector3(bx + 0.06, ay - 0.05, wz - 0.35), CosmosTown.WOOD, false)
+		b.tube([Vector3(bx, ay - 0.9, wz - 0.2), Vector3(bx, ay - 0.5, wz - 0.75), Vector3(bx, ay - 0.05, wz - 1.6)], [0.09, 0.07, 0.05], 6, CosmosTown.WOOD)   # (curved brackets)
 		bx += 2.6
 	# The yard: a kerb along its edge (a gap in its middle where the loaders come up), a bollard each side of the gap.
 	var ze := fr.position.y

@@ -604,12 +604,14 @@ func test_plants_never_blink_while_moving() -> void:
 					var p: Vector3 = Vector3(b[i + 3], b[i + 7], b[i + 11]) + q.centre
 					if p.distance_to(cam) > b[i + 13] * 0.75:
 						continue
-					var x: float = p.distance_to(eye) * Settings.detail / maxf(b[i + 12], 0.05)
+					var x: float = p.distance_to(eye) * Settings.detail * CosmosPlanet.PLANT_DETAIL / maxf(b[i + 12], 0.05)
 					if x >= FloraLods.LOD_K[FloraLods.IMP] - 0.5:
 						continue   # (an impostor: its patch's)
 					var pn := p.normalized() * 20000.0
 					var id := Vector4i(k, roundi(pn.x), roundi(pn.y), roundi(pn.z))
-					for g: Array in pl._nf_groups:   # (a solid species' band twice: the near ones casting shadows, the rest not)
+					for g: Array in pl._nf_groups:
+						if bool(g[5]):
+							continue   # (its shadow's caster: seen by none)
 						if int(g[1]) == k and x >= float(g[3]) and x < float(g[4]) and have.has(Vector4i(g[0], id.y, id.z, id.w)):
 							now[id] = true
 							break
@@ -2210,9 +2212,12 @@ func test_walk_builds_to_a_run() -> void:
 	# (a way over dry land for the run's 60 m - not into the sea)
 	var pl := w.planet
 	var lu := pl.to_local(w.global_position).normalized()
-	var e0 := lu.cross(Vector3.UP if absf(lu.y) < 0.9 else Vector3.RIGHT).normalized()
+	var away := lu * pl.radius - pl.to_local(c.ship.global_position)   # (away from your own ship first, never into its hull)
+	var e0 := (away - lu * away.dot(lu)).normalized()
 	for k in 16:
 		var dirl := e0.rotated(lu, k * TAU / 16.0)
+		if dirl.dot(e0) < 0.2:
+			continue
 		var dry := true
 		for m in range(5, 90, 5):
 			if pl.shape.height((lu * pl.radius + dirl * float(m)).normalized()) < 1.0:

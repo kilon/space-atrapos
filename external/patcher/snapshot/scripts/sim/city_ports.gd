@@ -54,6 +54,7 @@ extends RefCounted
 ## Galaxy's own (they take a station id or a city port id alike): Galaxy.market(id), has_market(id), price(id, good),
 ## buy_price / sell_price, player_buy / player_sell, station_owner, pads_at, trend.
 
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const SELF := "res://scripts/sim/city_ports.gd"
 const FARMS := "res://scripts/world/life/town_farms.gd"
 const KIND := "city_port"
@@ -174,7 +175,7 @@ static func open_ids() -> Array:
 
 ## Where a port is now on its system's map (map units): its world's place on its orbit, its city's side of it.
 static func pos_of(p: Dictionary) -> Vector2:
-	var a := float(p.get("phase", 0.0)) + Galaxy.time * TAU / Cosmos.orbit_period(p)
+	var a := float(p.get("phase", 0.0)) + Galaxy.time * TAU / float(LATE.of("Cosmos").orbit_period(p))
 	return Vector2.from_angle(a) * float(p.get("orbit", 3000.0)) + Vector2(p.get("off", Vector2.ZERO))
 
 
@@ -381,7 +382,7 @@ static func _candidates() -> Array:
 	for sid in order:
 		if not Galaxy.systems.has(sid):
 			continue
-		for rec in Cosmos.planet_records(str(sid)):
+		for rec in LATE.of("Cosmos").planet_records(str(sid)):
 			if str(rec.get("type", "")) in NO_TOWNS:
 				continue
 			out.append([rec, str(sid)])
@@ -389,6 +390,8 @@ static func _candidates() -> Array:
 
 
 static func _catalogue_step(S: Dictionary) -> void:
+	if LATE.busy():
+		return   # (the world's code still coming in behind the title)
 	var job: Array = S["job"]
 	if not job.is_empty():
 		if not Jobs.done(int(job[0])):
@@ -416,7 +419,7 @@ static func _catalogue_step(S: Dictionary) -> void:
 			for id in ports_on(str(rec.get("id", ""))):
 				S["ports"][id]["closed"] = true
 			continue
-		var sh := PlanetShape.of(rec, false)
+		var sh: Object = LATE.of("PlanetShape").of(rec, false)
 		made += 1
 		pending.append([sh, rec, emp, sid, sh.sea == 2])
 	if not pending.is_empty() and (pending.size() >= BATCH or todo.is_empty()):
@@ -430,7 +433,7 @@ static func _catalogue_step(S: Dictionary) -> void:
 static func _sites_job(batch: Array, out: Dictionary) -> void:
 	for t: Array in batch:
 		var rec: Dictionary = t[1]
-		var sites: Array = CosmosTown.sites(t[0], rec, str(t[2]))
+		var sites: Array = LATE.of("CosmosTown").sites(t[0], rec, str(t[2]))
 		out[str(rec.get("id", ""))] = {"emp": t[2], "sid": t[3], "rec": rec, "cold": t[4], "cities": _cities(sites)}
 
 
@@ -441,7 +444,7 @@ static func _cities(sites: Array) -> Array:
 		if str(s.get("kind", "")) != "city":
 			continue
 		out.append({"index": i, "name": str(s.get("name", "")), "seed": int(s.get("seed", 0)), "dir": s.get("dir", Vector3.FORWARD),
-			"pads": maxi(1, CosmosLandingField.pads_of(s).filter(func(q): return bool(q["big"])).size())})
+			"pads": maxi(1, (LATE.of("CosmosLandingField").pads_of(s) as Array).filter(func(q): return bool(q["big"])).size())})
 	return out
 
 
@@ -515,13 +518,15 @@ static func _ingest(S: Dictionary, out: Dictionary) -> void:
 ## Worlds whose systems changed hands catalogued again (their cities' names are the new owner's; a pirates' world's
 ## ports shut).
 static func _owner_check(S: Dictionary) -> void:
+	if LATE.busy():
+		return
 	var cat: Dictionary = S["cat"]
 	for pid in cat.keys():
 		var sid := str(cat[pid][1])
 		if Galaxy.owner_of(sid) == str(cat[pid][0]):
 			continue
 		cat.erase(pid)
-		for rec in Cosmos.planet_records(sid):
+		for rec in LATE.of("Cosmos").planet_records(sid):
 			if str(rec.get("id", "")) == str(pid):
 				(S["todo"] as Array).push_front([rec, sid])
 				break

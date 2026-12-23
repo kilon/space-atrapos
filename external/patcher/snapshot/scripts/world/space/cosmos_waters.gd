@@ -60,7 +60,7 @@ func _ready() -> void:
 		var out := {}
 		_out = out
 		var stop := _stop
-		_task = WorkerThreadPool.add_task(func(): out["r"] = build(shape, stop), false, "planet waters")
+		_task = WorkerThreadPool.add_task(func(): out["r"] = build(shape, stop), Jobs.loading, "planet waters")
 	else:
 		built = true
 
@@ -78,7 +78,7 @@ func rebuild() -> void:
 	_out = out
 	_replace = true
 	var stop := _stop
-	_task = WorkerThreadPool.add_task(func(): out["r"] = build(shape, stop), false, "planet waters")
+	_task = WorkerThreadPool.add_task(func(): out["r"] = build(shape, stop), Jobs.loading, "planet waters")
 
 
 var _replace := false

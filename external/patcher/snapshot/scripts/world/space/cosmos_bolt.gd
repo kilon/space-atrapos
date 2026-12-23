@@ -255,7 +255,7 @@ func step(a: Vector3, b: Vector3) -> bool:
 				b = a + dir * L
 	var hull_t: float = cosmos.hull_hit(a, dir, L) if not space and cosmos.has_method("hull_hit") else INF   # (a landed ship's hull in its way: CosmosHullGrid)
 	if not space:   # (a camp's palisade and tents, a town's walls, trunks and boulders: struck, and whoever's behind them safe)
-		hull_t = minf(hull_t, (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", cosmos, a, dir, minf(L, hull_t)))
+		hull_t = minf(hull_t, (load("res://scripts/world/space/bolt_block.gd") as GDScript).call("block_t", cosmos, a, dir, minf(L, hull_t), true, pl))
 	for t in targets:
 		if not is_instance_valid(t) or t.get("dead"):
 			continue

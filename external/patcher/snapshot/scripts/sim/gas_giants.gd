@@ -13,6 +13,7 @@ extends RefCounted
 ## galaxy's data alone: Galaxy makes each a station of the system, economy "refinery") and its whales' pods
 ## (pods_of, whale_at: where each whale is at a galaxy time - a pure function, nothing saved).
 
+const SIZE_TO_R := 4.0        # a world's size (the 2D map's px) -> its radius (m): PlanetShape's
 const DECK := 0.03            # x radius: the cloud tops' deck is this thick
 const SAFE := 0.16            # x radius: the safe layer's floor (the cloud sea) - below it the pressure crushes
 const SEA := 0.24             # x radius: the cloud sea's underside - below it the deep
@@ -41,7 +42,7 @@ static func is_gas(rec: Dictionary) -> bool:
 
 ## A gas giant's radius - its cloud tops (m).
 static func radius_of(rec: Dictionary) -> float:
-	return float(rec.get("size", 500.0)) * PlanetShape.SIZE_TO_R
+	return float(rec.get("size", 500.0)) * SIZE_TO_R
 
 
 ## How much deeper than the first ship a ship of this hull and these shields is rated (1 .. RATING_MAX).

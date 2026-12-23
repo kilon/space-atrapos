@@ -503,7 +503,7 @@ static func switch_scene(path: String) -> Node:
 	var old := tree.current_scene
 	if old != null:
 		tree.current_scene = null   # (none for a few frames: what asks for it copes with none)
-		await dismantle(old)
+		await dismantle(old, 12000)   # (under a loading screen or a jump's tunnel: more of each frame)
 	await tree.process_frame
 	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await tree.process_frame   # (being loaded in the background - the title's: waited for a frame at a time, not load()ed in one)
@@ -536,6 +536,11 @@ static func dismantle(n: Node, budget_us := 5000) -> void:
 		return
 	var tree := n.get_tree()
 	n.process_mode = Node.PROCESS_MODE_DISABLED
+	for c in n.find_children("*", "", true, false):
+		if c.process_mode != Node.PROCESS_MODE_INHERIT:   # (a mode of its own - a game's 3D world: it went on running, whole, all the seconds it was taken apart)
+			c.process_mode = Node.PROCESS_MODE_INHERIT
+		if c.has_method("still_working"):   # (all told to stop now, not each as its turn comes)
+			c.still_working()
 	if n is CanvasItem:
 		(n as CanvasItem).visible = false
 	for l in n.find_children("*", "CanvasLayer", true, false):

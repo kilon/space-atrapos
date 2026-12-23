@@ -265,12 +265,13 @@ func test_second_build_cached() -> void:
 func test_curves_are_auto() -> void:
 	var dz := EmpireHulls.design("minoa", false, 0, EmpireHulls.SMALL)
 	var MC: GDScript = load("res://scripts/world/models/ship_cage.gd").get_script_constant_map()["MCage"]
-	var auto := 0
+	var auto := 0     # (a curve: Smooth, or - the hull's skin since 2026-12-23 - its own handles on the hull's true slopes)
 	var left := 0
 	for L: Dictionary in dz["ecm"]["layers"]:
 		for o: Dictionary in L["objects"]:
 			for k in o["e"]:
-				if int(o["e"][k]["s"]) & ECO.AUTO:
+				var e: Dictionary = o["e"][k]
+				if int(e["s"]) & ECO.AUTO or (int(e["k"]) == ECO.BEZIER and not (int(e["s"]) & ECO.SHARP)):
 					auto += 1
 			left += MC.smooth_auto(o)
 	check(auto > 100, "%d smooth edges" % auto)

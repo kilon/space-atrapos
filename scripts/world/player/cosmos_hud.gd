@@ -101,7 +101,9 @@ func _draw() -> void:
 		texts.clear()   # (the last drawing's)
 	_want_sights = false
 	_want_compass = false
+	set_meta("want_weather", false)
 	_draw_all()
+	_show_layer(get_node_or_null("WeatherLayer") as Control, bool(get_meta("want_weather")))
 	_show_layer(_sights_layer, _want_sights)
 	_show_layer(_sights_dyn, _want_sights)
 	_show_layer(_compass_layer, _want_compass)
@@ -609,7 +611,7 @@ func _draw_foot(vs: Vector2, c: Vector2) -> void:
 	for q: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:   # (as the ship's: a dot between four short ticks)
 		draw_line(c + q * 8.0, c + q * 15.0, Color(ACCENT, SIGHTS_A), 2.0)
 	draw_circle(c, 2.0, Color(ACCENT, SIGHTS_TEXT_A), true, -1.0, true)
-	var a: Array = cosmos.aim()
+	var a: Array = cosmos.aim_soft() if cosmos.has_method("aim_soft") else cosmos.aim()
 	if a[0] != null:
 		var t: Node3D = a[0]
 		var name: String = CosmosFauna.label(t.kind) if t is CosmosCreature else str(t.get("label"))
@@ -811,7 +813,30 @@ func _draw_scan(vs: Vector2, c: Vector2) -> void:
 ## The weather where you are (CosmosWeatherFx.now), top left under your gauge:
 ## its icon (sun or moon, cloud, rain, a storm's bolt, snow, ash), the
 ## temperature (a thermometer), the radioactivity (the trefoil) - on a world, in its air.
-func _draw_weather(vs: Vector2) -> void:
+func _paint_weather(l: Control) -> void:
+	_ci = l
+	_weather_lines(size)
+	_ci = self
+
+
+## On a layer of its own, painted WEATHER_HZ times a second, not with the markers' 60: its words and icons hardly change
+## (0.6 ms a painting). Made when missing (live code).
+const WEATHER_HZ := 15.0
+func _draw_weather(_vs: Vector2) -> void:
+	set_meta("want_weather", true)
+	var l := get_node_or_null("WeatherLayer") as Control
+	if l == null:
+		l = Layer.new(_paint_weather)
+		l.name = "WeatherLayer"
+		add_child.call_deferred(l)
+		l.set_anchors_and_offsets_preset.call_deferred(Control.PRESET_FULL_RECT)
+		l.set_deferred("show_behind_parent", true)
+		return
+	if UI.redraw_due(l, WEATHER_HZ):
+		l.queue_redraw()
+
+
+func _weather_lines(vs: Vector2) -> void:
 	var fx = cosmos.get("weather_fx")
 	if fx == null or (fx.now as Dictionary).is_empty() or cosmos.docked:
 		return
@@ -831,11 +856,11 @@ func _draw_weather(vs: Vector2) -> void:
 		var g1 := at + gw + Vector2(12.0, 7.0) * k
 		var dark := Color(NeonTheme.BG, 0.72)
 		var fade_x := lerpf(g0.x, g1.x, 0.8)
-		draw_polygon(PackedVector2Array([g0, Vector2(fade_x, g0.y), Vector2(g1.x, g0.y), g1, Vector2(fade_x, g1.y), Vector2(g0.x, g1.y)]),
+		_ci.draw_polygon(PackedVector2Array([g0, Vector2(fade_x, g0.y), Vector2(g1.x, g0.y), g1, Vector2(fade_x, g1.y), Vector2(g0.x, g1.y)]),
 			PackedColorArray([dark, dark, Color(dark, 0.25), Color(dark, 0.25), dark, dark]))
-		draw_rect(Rect2(g0, Vector2(3.0 * k, g1.y - g0.y)), Color(ACCENT, 0.85))
-		draw_line(Vector2(g0.x, g1.y), Vector2(fade_x, g1.y), Color(ACCENT, 0.3), 1.0)
-	HudIcons.weather(self, at + Vector2(s * 0.5, s * 0.5), s, st, day)
+		_ci.draw_rect(Rect2(g0, Vector2(3.0 * k, g1.y - g0.y)), Color(ACCENT, 0.85))
+		_ci.draw_line(Vector2(g0.x, g1.y), Vector2(fade_x, g1.y), Color(ACCENT, 0.3), 1.0)
+	HudIcons.weather(_ci, at + Vector2(s * 0.5, s * 0.5), s, st, day)
 	var col := ACCENT
 	var txt_y := at.y + s * 0.5 + 7.0
 	var label: String = {"clear": "Clear", "cloudy": "Cloudy", "rain": "Rain", "storm": "Storm", "snow": "Snow",
@@ -852,14 +877,14 @@ func _draw_weather(vs: Vector2) -> void:
 	var tx := at.x + s + 8.0 + _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
 	var temp := float(w.get("temp", 15.0))
 	var tc := Color(0.55, 0.8, 1.0) if temp < 0.0 else (WARN if temp > 38.0 else ACCENT)
-	HudIcons.thermo(self, Vector2(tx + s * 0.25, at.y + s * 0.5), s, tc, clampf((temp + 40.0) / 100.0, 0.05, 1.0))
+	HudIcons.thermo(_ci, Vector2(tx + s * 0.25, at.y + s * 0.5), s, tc, clampf((temp + 40.0) / 100.0, 0.05, 1.0))
 	var ts := "%d°C" % roundi(temp)
 	_text(Vector2(tx + s * 0.55, txt_y), ts, 17, tc)
 	# The radioactivity.
 	var rx := tx + s * 0.55 + _font.get_string_size(ts, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
 	var rad := float(w.get("rad", 0.1))
 	var rc := Color(1.0, 0.35, 0.25) if rad > 50.0 else (WARN if rad > 5.0 else ACCENT)
-	HudIcons.trefoil(self, Vector2(rx + s * 0.5, at.y + s * 0.5), s * 0.5, rc)
+	HudIcons.trefoil(_ci, Vector2(rx + s * 0.5, at.y + s * 0.5), s * 0.5, rc)
 	var rs := StormIcons.rad_text(rad)
 	_text(Vector2(rx + s + 8.0, txt_y), rs, 17, rc)
 	var after := rx + s + 8.0 + _font.get_string_size(rs, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
@@ -880,14 +905,14 @@ func _draw_weather(vs: Vector2) -> void:
 				var f := Vector2(sin(a), -cos(a))   # (on the screen: up where it blows ahead of you)
 				var sd := Vector2(-f.y, f.x)
 				var L := s * 0.42
-				draw_line(c - f * L, c + f * L * 0.35, wc, 2.5 * k, true)
-				draw_colored_polygon(PackedVector2Array([c + f * L, c + f * L * 0.2 + sd * L * 0.5, c + f * L * 0.2 - sd * L * 0.5]), wc)
+				_ci.draw_line(c - f * L, c + f * L * 0.35, wc, 2.5 * k, true)
+				_ci.draw_colored_polygon(PackedVector2Array([c + f * L, c + f * L * 0.2 + sd * L * 0.5, c + f * L * 0.2 - sd * L * 0.5]), wc)
 				var pts := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 				wt = "%d km/h %s" % [kmh, pts[int(round(fposmod(brg + 180.0, 360.0) / 45.0)) % 8]]
 			else:
 				wt = "%d km/h" % kmh
 		else:
-			draw_arc(c, s * 0.3, 0.0, TAU, 20, wc, 2.0 * k, true)
+			_ci.draw_arc(c, s * 0.3, 0.0, TAU, 20, wc, 2.0 * k, true)
 		_text(Vector2(after + s + 8.0, txt_y), wt, 17, wc)
 		after += s + 8.0 + _font.get_string_size(wt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 14.0 * k
 	# The sun: how long to its rising and to its setting here (the line under it).
@@ -900,7 +925,7 @@ func _draw_weather(vs: Vector2) -> void:
 			sx = after + 4.0 * k
 		for e in [[true, sun[0]], [false, sun[1]]]:
 			var ic := Color(1.0, 0.72, 0.3) if e[0] else Color(1.0, 0.5, 0.32)
-			HudIcons.horizon(self, Vector2(sx + s * 0.5, y2 + s * 0.5), s, e[0], ic)
+			HudIcons.horizon(_ci, Vector2(sx + s * 0.5, y2 + s * 0.5), s, e[0], ic)
 			var tt := ("Sunrise " if e[0] else "Sunset ") + _span(float(e[1]))
 			_text(Vector2(sx + s + 8.0, y2 + s * 0.5 + 7.0), tt, 17, ACCENT)
 			sx += s + 8.0 + _font.get_string_size(tt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0 * k

@@ -1096,9 +1096,9 @@ func _gun_step(delta: float, aim_req: bool) -> void:
 	arms.weight = move_toward(arms.weight, w_to, delta * rate)
 	# The aim: up or down to where the shots go, and round to it along the ground.
 	var aiming := gun_state == "aiming"
-	if aiming and cosmos and cosmos.has_method("aim"):
+	if aiming and cosmos and cosmos.has_method("aim_soft"):
 		var u := up()
-		var to: Vector3 = (cosmos.aim()[1] as Vector3) - (global_position + u * 1.3)
+		var to: Vector3 = (cosmos.aim_soft()[1] as Vector3) - (global_position + u * 1.3)
 		var flat := to - u * to.dot(u)
 		_aim_flat = flat.normalized() if flat.length() > 0.5 else Vector3.ZERO
 		var p := clampf(atan2(to.dot(u), maxf(flat.length(), 0.01)), -1.1, 1.1)
@@ -1740,9 +1740,9 @@ func _strike_start() -> void:
 		arms.aim_k = 0.0
 	if not _headless():
 		Sfx.play("skill/whoosh", -6.0, 0.1)
-	if cosmos and cosmos.has_method("aim"):
+	if cosmos and cosmos.has_method("aim_soft"):
 		var u := up()
-		var to: Vector3 = (cosmos.aim()[1] as Vector3) - global_position
+		var to: Vector3 = (cosmos.aim_soft()[1] as Vector3) - global_position
 		var flat := to - u * to.dot(u)
 		if flat.length() > 0.5:
 			_aim_flat = flat.normalized()

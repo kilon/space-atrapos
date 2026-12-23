@@ -19,6 +19,8 @@ const PAD_SMALL := 90.0        # m across: ships up to ~70 m
 ## The station as spline cages (station_ec.gd - track S2): its meshers recorders of quads; every contract (parts, pads, solids) the same data.
 const SEC := preload("res://scripts/world/models/station_ec.gd")
 const PAD_LARGE := 230.0       # the big freighters
+## How its pieces are drawn: smooth curved bodies (a piece's meta "soft": station_form.gd says the forms).
+const FORM := preload("res://scripts/world/looks/station_form.gd")
 
 ## Its properties (AssetProps - Morpheas's Properties tab), each at a default that is the station as the game makes
 ## it (the game passes none: x 1, 0, "the empire's own"): the whole station's - what its ports need of it (the
@@ -976,34 +978,65 @@ func _radial(a: float, r0: float, r1: float, y: float, w: float, h: float, look:
 	return mi
 
 
-## Drums stacked on the axis: [middle's y, top radius, height, bottom radius, look, lit band?].
-func _tiers(list: Array, seg := 32) -> void:
+## Piece `p` drawn as a curved form (station_form.gd's header: what `s` can say).
+static func _soft(p: Part, s: Dictionary) -> Part:
+	p.set_meta("soft", s)
+	return p
+
+
+## The last thing drawn (a frieze) laid on the run `id`'s flank, bent with it, in `steps`.
+func _lay_on(id: String, steps := 2) -> void:
+	(_dress.ops[-1] as Array).append({"on": id, "steps": steps})
+
+
+## A curved body through `pts`, its half width and height `r` there (Vector2s: across, up): a run of boxes along it - what's
+## solid follows its curve. `up`: its section's way up (made square to it).
+func _sweep(id: String, look: Variant, pts: Array, r: Array, up := Vector3.UP, sq := 2.2, more := {}) -> void:
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var al := (b - a).normalized()
+		var side := up.cross(al).normalized()
+		var hr: Vector2 = ((r[i] as Vector2) + r[i + 1]) * 0.5
+		var p := _piece(_pb(Vector3(a.distance_to(b), hr.y * 2.0, hr.x * 2.0)), str(look[i]) if look is Array else str(look), (a + b) * 0.5)
+		p.basis = Basis(al, al.cross(side) * -1.0 if al.cross(side).dot(up) < 0.0 else al.cross(side), side)
+		var s := {"run": id, "sq": sq, "round": 0.6, "seg": 10}
+		s.merge(more, true)
+		_soft(p, s)
+
+
+## Drums stacked on the axis: [middle's y, top radius, height, bottom radius, look, lit band?] - drawn as one turned body.
+func _tiers(list: Array, seg := 32, belly := 0.05) -> void:
+	var id := "%s%d" % [_tag, _parts.size()]
 	for t in list:
-		_piece(_pc(t[1], t[3], t[2], seg), t[4], Vector3(0, t[0], 0))
+		_soft(_piece(_pc(t[1], t[3], t[2], seg), t[4], Vector3(0, t[0], 0)), {"vase": id, "belly": belly})
 		if t.size() < 6 or t[5]:
 			var r := maxf(t[1], t[3]) * 1.01
-			_piece(_pc(r, r, 4.0, seg), "lights", Vector3(0, float(t[0]) + float(t[2]) * 0.15, 0))
+			_soft(_piece(_pc(r, r, 4.0, seg), "lights", Vector3(0, float(t[0]) + float(t[2]) * 0.15, 0)), {"band": id})
 
 
 ## A dome of stepped drums from y0 up (`down`: hanging under it): `r` at its foot, `steps` of it, `frac` of the quarter turn.
-func _dome(y0: float, r: float, steps: int, look: String, frac := 0.9, down := false, seg := 32) -> float:
+func _dome(y0: float, r: float, steps: int, look: String, frac := 0.9, down := false, seg := 32, squash := 1.0) -> float:
 	var y := y0
+	var id := "%s%d" % [_tag, _parts.size()]
+	set_meta("dome_id", id)   # (what's laid on it next: _soft's "band")
 	for k in steps:
 		var a0 := PI * 0.5 * frac * k / steps
 		var a1 := PI * 0.5 * frac * (k + 1) / steps
-		var h := r * (sin(a1) - sin(a0))
+		var h := r * (sin(a1) - sin(a0)) * squash
 		var top := r * cos(a1)
 		var bot := r * cos(a0)
-		_piece(_pc(bot if down else top, top if down else bot, h, seg), look, Vector3(0, y + (-h if down else h) * 0.5, 0))
+		_soft(_piece(_pc(bot if down else top, top if down else bot, h, seg), look, Vector3(0, y + (-h if down else h) * 0.5, 0)), {"dome": id})
 		y += -h if down else h
 	return y
 
 
 ## A spike (a cone) from `at` along `dir`.
-func _spike(at: Vector3, dir: Vector3, length: float, r: float, look: String) -> void:
+func _spike(at: Vector3, dir: Vector3, length: float, r: float, look: String, bend := 0.0, to := Vector3.UP) -> void:
 	var mi := _piece(_pc(0.4, r, length, 8), look, at + dir * length * 0.5)
 	var x := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
 	mi.basis = Basis(x, dir, x.cross(dir))
+	_soft(mi, {"horn": bend, "to": to})
 
 
 ## The frieze on a face out from the axis (or `inward`), its middle at angle `a`, radius `r`, height `y`.
@@ -1022,16 +1055,18 @@ func _banner(top: Vector3, o: Vector3, half_w: float, h: float) -> void:
 
 
 ## The emblem on a disc, flat, facing up (or down).
-func _roundel(at: Vector3, r: float, down := false) -> void:
-	_emblem_on(at, Vector3.DOWN if down else Vector3.UP, Vector3.FORWARD, r, 40)
+func _roundel(at: Vector3, r: float, down := false, dish := 0.0) -> void:
+	_emblem_on(at, Vector3.DOWN if down else Vector3.UP, Vector3.FORWARD, r, 40, dish)
 
 
 ## The emblem on a disc facing `normal` (a part of its own: "emblems#<n>", on what it's set in).
-func _emblem_on(at: Vector3, normal: Vector3, up: Vector3, r: float, seg: int) -> void:
+func _emblem_on(at: Vector3, normal: Vector3, up: Vector3, r: float, seg: int, dish := 0.0) -> void:
 	var was := _tag
 	_part("emblems#%d" % _n_emb, was, at, normal, up)
 	_n_emb += 1
 	_dress.disc(at, normal, up, r, EmpireKit.ROUNDEL, seg)
+	if dish != 0.0:   # (domed: a shield's face)
+		(_dress.ops[-1] as Array).append({"dish": dish})
 	_at(was)
 
 
@@ -1094,6 +1129,7 @@ func _ring_platforms(r_out: float, y: float) -> void:
 				if rail > 0.0:
 					_dress.cyl(pp, pp + Vector3(0, rail, 0), 0.3 * _k("rails_post_width"), 0.3 * _k("rails_post_width"), EmpireKit.STEEL, 4, false)
 		_at(pid)
+		_cradle(pid, centre, dir, side, pd, pw, r_out + out)
 		_banner(centre + dir * (pd * 0.5 + PORT_ROOMS * _k("dock_rooms") + 1.0) - Vector3(0, 14.0, 0), dir, 12.0, 26.0)   # (on the port's outer wall)
 		var flood := OmniLight3D.new()
 		flood.light_color = (EmpireKit.look(_emp)["lamp"] as Color).lerp(Color(1.0, 0.9, 0.75), 0.6)
@@ -1103,6 +1139,40 @@ func _ring_platforms(r_out: float, y: float) -> void:
 		flood.shadow_enabled = false
 		flood.position = centre + Vector3(0, 110.0, 0) - dir * pd * 0.3
 		add_child(flood)
+
+
+## What a platform rests in, curved: a rounded fender round its deck's outer edges, a hull swelling under its port, two
+## arms sweeping out to it from under the ring.
+func _cradle(pid: String, centre: Vector3, dir: Vector3, side: Vector3, pd: float, pw: float, r_in: float) -> void:
+	var w := 8.0
+	var hd := pd * 0.5
+	var hw := pw * 0.5
+	var pts: Array = [-dir * hd * 0.96 - side * hw, -side * hw]   # (its line: out along one side, round the corners, back)
+	for c: Array in [[-1.0, 0.0], [1.0, 1.0]]:
+		for k in 4:
+			var t := PI * 0.5 * k / 3.0
+			var u := Vector2(cos(t), sin(t)) if c[1] == 0.0 else Vector2(sin(t), cos(t))
+			pts.append(dir * (hd - 7.0 + 7.0 * u.y) + side * float(c[0]) * (hw - 7.0 + 7.0 * u.x))
+		if c[1] == 0.0:
+			pts.append(dir * hd)
+	pts.append_array([side * hw, -dir * hd * 0.96 + side * hw])
+	var from := _parts.size()
+	_sweep(pid + "fender", "trim", pts.map(func(p: Vector3) -> Vector3: return centre + p - Vector3(0, 1.0, 0)), pts.map(func(_p) -> Vector2: return Vector2(w, 9.0)), Vector3.UP, 2.4, {"seg": 8, "round": 0.3})
+	for i in range(from, _parts.size()):
+		_parts[i].name = "drawn"   # (its deck's edge is what's solid)
+	var rooms := PORT_ROOMS * _k("dock_rooms")
+	var foot := port_floor() - 3.0
+	var belly := _piece(_pb(Vector3(pd + rooms - PORT_INSET, 40.0, pw * 0.98)), "hull", centre + dir * (rooms + PORT_INSET) * 0.5 + Vector3(0, foot - 20.0, 0))
+	belly.basis = Basis(dir, Vector3.UP, dir.cross(Vector3.UP))
+	_soft(belly, {"keel": true})
+	for sd: float in [-1.0, 1.0]:
+		var a := dir * (r_in - 40.0) + side * sd * hw * 0.45 + Vector3(0, minf(centre.y - 20.0, centre.y + foot - 20.0), 0)   # (under the halls' floors from the start: never through a hall)
+		var b := centre + dir * hd * 0.55 + side * sd * hw * 0.62 + Vector3(0, foot - 26.0, 0)
+		var arm: Array = []
+		for k in 6:
+			var t := k / 5.0
+			arm.append(a.lerp(b, t) + Vector3(0, -46.0 * sin(PI * t) * (1.0 - t * 0.6), 0) + side * sd * 14.0 * sin(PI * t))
+		_sweep("%sarm%d" % [pid, int(sd)], "dark", arm, [Vector2(16, 14), Vector2(13, 12), Vector2(11, 10), Vector2(9, 9), Vector2(7, 7), Vector2(4, 4)])
 
 
 const PALACE_LOOK := "res://scripts/world/looks/minoan_palace_station_look.gd"
@@ -1357,7 +1427,6 @@ func _minoan(rng: RandomNumberGenerator) -> Array:
 	var ring_r := rng.randf_range(820.0, 920.0) * _k("ring_radius")
 	var W := 120.0 * _k("ring_width")    # (the ring's section: wide, tall)
 	var H := 110.0 * _k("ring_height")
-	var C := 22.0                  # (its chamfers)
 	var segs := _segs(32)
 	var seg_len := ring_r * TAU / segs
 	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
@@ -1366,21 +1435,14 @@ func _minoan(rng: RandomNumberGenerator) -> Array:
 		var a := TAU * (i + 0.5) / segs
 		var out := _out(a)
 		var at := out * ring_r
-		var yaw := -a + PI * 0.5
 		var red := i % 4 == 1
-		_arc(a, ring_r, 0.0, Vector3(seg_len * 1.01, H - C * 2.0, W), "paint" if red else "hull")
-		_arc(a, ring_r, 0.0, Vector3(seg_len * 1.005, H, W - C * 2.0), "hull")
-		for sy in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:   # (the four chamfers, plates at 45 degrees)
-				var ch := _piece(_pb(Vector3(seg_len * 1.003, C * 1.414, 6.0)), "paint" if (red or (sy > 0 and i % 2 == 0)) else "hull",
-					at + Vector3(0, sy * (H * 0.5 - C * 0.5), 0) + out * sz * (W * 0.5 - C * 0.5))
-				ch.rotation = Vector3(0, yaw, 0)
-				ch.rotate_object_local(Vector3.RIGHT, -sy * sz * PI * 0.25)
+		_soft(_arc(a, ring_r, 0.0, Vector3(seg_len, H, W), "paint" if red else "hull"), {"run": "ring", "sq": 2.8})
 		for side in [-1.0, 1.0]:   # (windows lit in rows, inside and out)
 			for row in [-24.0, -8.0]:
-				_arc(a, ring_r + side * (W * 0.5 + 0.4), row, Vector3(seg_len * 0.86, 5.0, 1.5), "lights")
+				_soft(_arc(a, ring_r + side * (W * 0.5 + 0.4), row, Vector3(seg_len * 0.86, 5.0, 1.5), "lights"), {"on": "ring"})
 		if i % 2 == 0:
 			_frieze(a, ring_r + W * 0.5 + 0.8, 18.0, seg_len * 0.48, 10.0, 6)
+			_lay_on("ring")
 		if i % 8 == 3:   # (towers on the ring, now and then)
 			_part("towers#%d" % nt, "ring", at + Vector3(0, H * 0.5, 0), Vector3.UP, out)
 			nt += 1
@@ -1417,7 +1479,7 @@ func _minoan(rng: RandomNumberGenerator) -> Array:
 		var a := TAU * k / float(ns)
 		var r1 := ring_r - W * 0.5
 		_part("spokes#%d" % k, "hub", _out(a) * 140.0 + Vector3(0, -10.0 if k % 2 else 18.0, 0), _out(a), Vector3.UP)
-		var sp := _radial(a, 140.0, r1, -10.0 if k % 2 else 18.0, 36.0, 30.0, "hull")
+		var sp := _soft(_radial(a, 140.0, r1, -10.0 if k % 2 else 18.0, 36.0, 30.0, "hull"), {"beam": 0.8})
 		_radial(a, 140.0 + (r1 - 140.0) * 0.05, r1 - (r1 - 140.0) * 0.05, sp.position.y + 4.0, 37.0, 4.0, "lights")
 		_radial(a + 0.08, 150.0, r1, 40.0, 14.0, 8.0, "dark")
 	return [ring_r + W * 0.5, -H * 0.5 + 12.0]
@@ -1430,7 +1492,7 @@ func _temple(a: float, r: float, y0: float, w: float, d: float, h: float) -> voi
 	var o := _out(a)
 	var tan := o.cross(Vector3.UP)
 	var at := o * r
-	_arc(a, r, y0 + 4.0, Vector3(w, 8.0, d), "hull")
+	_soft(_arc(a, r, y0 + 4.0, Vector3(w * 1.1, 8.0, d * 1.12), "hull"), {"oval": 5.0})
 	_arc(a, r, y0 + 8.0 + h * 0.5, Vector3(w * 0.6, h, d * 0.62), "hull")
 	for sd in [-1.0, 1.0]:
 		_columns(at + o * sd * (d * 0.5 - 9.0) - tan * (w * 0.5 - 10.0) + Vector3(0, y0 + 8.0, 0), tan * ((w - 20.0) / 5.0), 6, 6.0, h)
@@ -1453,6 +1515,23 @@ func _temple(a: float, r: float, y0: float, w: float, d: float, h: float) -> voi
 		_emblem_on(org + Vector3(0, rise * 0.36, 0) + o * sd * 2.0, o * sd, Vector3.UP, rise * 0.3, 24)
 
 
+## A round temple on the ring (Athens' other two): an oval podium, a cella, columns all round it, its frieze, a navy vault.
+func _round_temple(a: float, r: float, y0: float, w: float, d: float, h: float) -> void:
+	var o := _out(a)
+	var tan := o.cross(Vector3.UP)
+	var at := o * r
+	_soft(_arc(a, r, y0 + 4.0, Vector3(w * 1.08, 8.0, d * 1.08), "hull"), {"oval": 2.4})
+	_soft(_arc(a, r, y0 + 8.0 + h * 0.5, Vector3(w * 0.62, h, d * 0.62), "hull"), {"oval": 2.4})
+	for j in 18:
+		var t := TAU * j / 18.0
+		_columns(at + tan * cos(t) * (w * 0.5 - 9.0) + o * sin(t) * (d * 0.5 - 9.0) + Vector3(0, y0 + 8.0, 0), Vector3.ZERO, 1, 6.0, h)
+	var ey := y0 + 8.0 + h
+	_soft(_arc(a, r, ey + 6.0, Vector3(w, 12.0, d), "hull"), {"oval": 2.4})
+	_soft(_arc(a, r, ey + 13.0, Vector3(w * 1.04, 4.0, d * 1.04), "trim"), {"oval": 2.4})
+	_soft(_arc(a, r, ey + 15.0 + 23.0, Vector3(w * 0.98, 46.0, d * 0.98), "paint"), {"oval": 2.4, "vault": true})
+	_soft(_piece(_ps(7.0), "trim", at + Vector3(0, ey + 64.0, 0)), {"ball": true})
+
+
 ## Athens': a marble ring under navy roofs with gold cornices and the meander
 ## along it, four temples on it; in the middle a tholos - a round colonnade
 ## under a cone of a roof, the owl on its crown - on stoas (colonnaded arms)
@@ -1466,27 +1545,49 @@ func _athens(rng: RandomNumberGenerator) -> Array:
 	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
-		_arc(a, R, 0.0, Vector3(sl * 1.01, H, W), "hull")
-		_arc(a, R, H * 0.5 + 5.0, Vector3(sl * 1.012, 10.0, W * 0.8), "paint")
+		_soft(_arc(a, R, 0.0, Vector3(sl, H, W), "hull"), {"run": "ring", "sq": 3.6})
+		_soft(_arc(a, R, H * 0.5 + 1.0, Vector3(sl, 22.0, W * 0.76), "paint"), {"run": "roof", "sq": 2.3, "seg": 12})
 		for side in [-1.0, 1.0]:
-			_arc(a, R + side * (W * 0.5 - 2.0), H * 0.5 + 2.0, Vector3(sl * 1.014, 5.0, 6.0), "trim")
-			_arc(a, R + side * (W * 0.5 + 0.4), -16.0, Vector3(sl * 0.8, 6.0, 1.5), "lights")
-		_frieze(a, R + W * 0.5 + 0.8, 14.0, sl * 0.5, 9.0, 8)
+			_soft(_arc(a, R + side * W * 0.41, H * 0.42, Vector3(sl, 8.0, 8.0), "trim"), {"run": "cornice%d" % int(side), "sq": 2.0, "seg": 6})
+			_soft(_arc(a, R + side * (W * 0.5 + 0.4), -16.0, Vector3(sl * 0.8, 6.0, 1.5), "lights"), {"on": "ring"})
+		_frieze(a, R + W * 0.5 + 0.8, 12.0, sl * 0.5, 9.0, 8)
+		_lay_on("ring")
 	for k in 4:
 		_part("towers#%d" % k, "ring", _out(TAU * k / 4.0) * R + Vector3(0, H * 0.5 + 10.0, 0), Vector3.UP, _out(TAU * k / 4.0))
-		_temple(TAU * k / 4.0, R, H * 0.5 + 10.0, 170.0, 130.0, 80.0)
+		if k % 2 == 0:
+			_temple(TAU * k / 4.0, R, H * 0.5 + 10.0, 170.0, 130.0, 80.0)
+		else:
+			_round_temple(TAU * k / 4.0, R, H * 0.5 + 10.0, 180.0, 150.0, 74.0)
 	# The tholos.
 	_at("hub")
 	_tiers([[-470.0, 30.0, 24.0, 120.0, "dark"], [-380.0, 150.0, 70.0, 110.0, "hull"], [-270.0, 220.0, 50.0, 160.0, "paint"],
 		[-170.0, 180.0, 90.0, 180.0, "hull"], [-70.0, 240.0, 110.0, 240.0, "hull"], [-9.0, 248.0, 12.0, 248.0, "trim", false]])
-	_piece(_pc(150.0, 150.0, 120.0, 32), "hull", Vector3(0, 57.0, 0))
-	_piece(_pc(151.5, 151.5, 5.0, 32), "lights", Vector3(0, 60.0, 0))
+	_tiers([[57.0, 150.0, 120.0, 150.0, "hull"]])
 	for j in 20:
 		var o := _out(TAU * j / 20.0)
 		_columns(o * 208.0 + Vector3(0, -3.0, 0), Vector3.ZERO, 1, 9.0, 120.0)
-	_tiers([[125.0, 238.0, 16.0, 238.0, "hull", false], [136.0, 244.0, 6.0, 244.0, "trim", false], [170.0, 116.0, 62.0, 240.0, "paint", false],
-		[204.0, 118.0, 6.0, 118.0, "trim", false]])
-	_roundel(Vector3(0, 207.4, 0), 108.0)
+	_tiers([[125.0, 238.0, 16.0, 238.0, "hull", false], [136.0, 244.0, 6.0, 244.0, "trim", false]])
+	var crown := _dome(139.0, 236.0, 8, "paint", 0.72, false, 40, 0.6)   # (a vault of a dome, ribbed in gold, the owl's shield its crown)
+	for k in 12:
+		var ro := _out(TAU * (k + 0.5) / 12.0)
+		var rib: Array = []
+		for q in 5:
+			var t := PI * 0.5 * 0.72 * q / 4.0
+			rib.append(ro * 237.0 * cos(t) + Vector3(0, 139.0 + 237.0 * 0.6 * sin(t), 0))
+		_sweep("rib%d" % k, "trim", rib, range(5).map(func(q: int) -> Vector2: return Vector2(3.4 - 0.3 * q, 3.4)), Vector3.UP, 2.0, {"seg": 6})
+	_tiers([[crown + 3.0, 108.0, 8.0, 108.0, "trim", false]])
+	_roundel(Vector3(0, crown + 7.2, 0), 96.0, false, 9.0)
+	for sd: float in [-1.0, 1.0]:   # (the owl's wings: gold feathers fanned out over the arms, from its reference sheet)
+		for w in 2:
+			for q in 6:
+				var th := PI * 0.5 + sd * (0.32 + 0.13 * q) + PI * w
+				var fo := _out(th)
+				var ln := 250.0 - 22.0 * absf(q - 1.5)
+				var bk := _out(th + sd * 0.5)
+				var fe: Array = []
+				for t: float in [0.0, 0.3, 0.6, 0.85, 1.0]:
+					fe.append(fo * (232.0 + ln * t) + bk * ln * 0.22 * t * t + Vector3(0, 134.0 - 9.0 * q + 70.0 * t * t, 0))
+				_sweep("feather%d_%d_%d" % [int(sd), w, q], "trim", fe, [Vector2(7, 3), Vector2(15, 3), Vector2(17, 2.6), Vector2(13, 2.2), Vector2(4, 1.6)], Vector3.UP, 2.4, {"seg": 8})
 	_roundel(Vector3(0, -482.5, 0), 26.0, true)
 	_part("spire", "hub", Vector3(-150.0, 130.0, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(6.0, 10.0, 240.0, 8), "trim", Vector3(-150.0, 250.0, 0))   # (a mast beside the crown, its lamp)
@@ -1500,47 +1601,43 @@ func _athens(rng: RandomNumberGenerator) -> Array:
 		var tan := o.cross(Vector3.UP)
 		var r1 := R - W * 0.5
 		_part("spokes#%d" % k, "hub", o * 235.0 + Vector3(0, -30.0, 0), o, Vector3.UP)
-		_radial(a, 235.0, r1, -30.0, 52.0, 34.0, "hull")
-		_radial(a, 235.0, r1, -10.0, 60.0, 6.0, "paint")
+		_soft(_radial(a, 235.0, r1, -30.0, 52.0, 34.0, "hull"), {"beam": 0.35, "sq": 4.0})
+		_soft(_radial(a, 235.0, r1, -12.0, 60.0, 22.0, "paint"), {"beam": 0.0, "sq": 2.3})
 		_radial(a, 250.0, r1 - 10.0, -32.0, 53.0, 4.0, "lights")
 		var n := int((r1 - 265.0) / 30.0)
 		for sd in [-1.0, 1.0]:
 			_columns(o * 262.0 + tan * sd * 29.0 + Vector3(0, -47.0, 0), o * 30.0, n, 3.2, 34.0)
-		_radial(a + PI * 0.25, 230.0, r1, -40.0, 16.0, 14.0, "dark")
+		_soft(_radial(a + PI * 0.25, 170.0, r1, -40.0, 16.0, 14.0, "dark"), {"beam": 1.2, "sq": 2.0, "sag": 26.0})
 	return [R + W * 0.5, -H * 0.5 + 12.0]
 
 
-## Sparta's: a fortress - an eight-sided wall of iron under cream and crimson
-## armour, a bastion at each corner (the lambda on its roof, a gun turret), gold
-## spear tips out from four of them; in the middle an eight-sided keep, the
-## lambda great on its roof.
+## Sparta's: a fortress - a round wall of cream and crimson armour plates, swelling, iron in their joints, a round shield
+## of a bastion at each eighth (the lambda on it, a gun turret), gold spear tips out from four of them; in the middle
+## the keep, the great domed shield its roof (since 2026-12-23 curved: its shields round, as on its reference sheet).
 func _sparta(rng: RandomNumberGenerator) -> Array:
 	var R := rng.randf_range(820.0, 880.0) * _k("ring_radius")      # (the wall's sides this far out)
 	var W := 130.0 * _k("ring_width")
 	var H := 100.0 * _k("ring_height")
 	var nw := _segs(8)
-	var side := 2.0 * R * tan(PI / nw)
 	var Rv := R / cos(PI / nw)
 	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
+	for i in nw * 5:   # (its armour: plates end to end, cream and crimson in turn)
+		var a := TAU * (i + 0.5) / (nw * 5)
+		var pl := Rv * TAU / (nw * 5)
+		_soft(_arc(a, Rv, 0.0, Vector3(pl, H, W), "paint" if i % 2 == 0 else "hull"), {"run": "ring", "sq": 3.0, "swell": 0.03, "seam": EmpireKit.IRON})
+		for sd: float in [-1.0, 1.0]:
+			_soft(_arc(a, Rv + sd * (W * 0.5 + 0.4), -8.0, Vector3(pl * 0.62, 5.0, 1.5), "lights"), {"on": "ring"})
+		_frieze(a, Rv + W * 0.5 + 0.8, 22.0, pl * 0.42, 7.0, 6)
+		_lay_on("ring")
 	for i in nw:
-		_at("ring")
-		var a := TAU * (i + 0.5) / nw
-		_arc(a, R, 0.0, Vector3(side + W * 0.3, H, W), "dark")
-		for j in 5:   # (its armour: plates out and on top, cream and crimson in turn)
-			var off := (j - 2) * side / 5.0
-			var look := "paint" if (i + j) % 2 == 0 else "hull"
-			_arc(a, R + W * 0.5 + 2.0, 4.0, Vector3(side / 5.0 - 8.0, H - 26.0, 6.0), look, off)
-			_arc(a, R, H * 0.5 + 2.5, Vector3(side / 5.0 - 8.0, 5.0, W - 24.0), "hull" if (i + j) % 2 == 0 else "paint", off)
-			_arc(a, R + W * 0.5 + 5.4, -6.0, Vector3(side / 5.0 - 40.0, 4.0, 1.5), "lights", off)
-			_arc(a, R - W * 0.5 - 0.4, -6.0, Vector3(side / 5.0 - 40.0, 4.0, 1.5), "lights", off)
-		_frieze(a, R + W * 0.5 + 5.6, 36.0, side * 0.46, 6.0, 30)
 		# (a bastion at the corner, the lambda on its roof, a turret; a spear tip from every other)
 		var av := TAU * i / nw
 		var o := _out(av)
 		_part("towers#%d" % i, "ring", o * Rv + Vector3(0, -H * 0.5, 0), Vector3.UP, o)
-		_piece(_pc(108.0, 118.0, H + 70.0, 8), "paint", o * Rv + Vector3(0, 10.0, 0))
-		_piece(_pc(122.0, 122.0, 16.0, 8), "hull", o * Rv + Vector3(0, H * 0.5 + 40.0, 0))
-		_roundel(o * Rv + Vector3(0, H * 0.5 + 48.6, 0), 92.0)
+		_soft(_piece(_pc(100.0, 86.0, H + 70.0, 28), "paint", o * Rv + Vector3(0, 10.0, 0)), {"vase": "bastion%d" % i, "belly": 0.14})
+		_soft(_piece(_pc(122.0, 122.0, 16.0, 28), "hull", o * Rv + Vector3(0, H * 0.5 + 53.0, 0)), {"vase": "bastion%d" % i, "belly": 0.02})
+		_soft(_piece(_pc(108.0, 108.0, 5.0, 28), "trim", o * Rv + Vector3(0, H * 0.5 + 62.0, 0)), {"drum": 0.0})
+		_roundel(o * Rv + Vector3(0, H * 0.5 + 64.6, 0), 100.0, false, 20.0)
 		_dress.boxat(Vector3(30.0, 14.0, 30.0), o * (Rv + 96.0) + Vector3(0, H * 0.5 + 30.0, 0), EmpireKit.IRON, -av)
 		for q in [-8.0, 0.0, 8.0]:
 			var mz: Vector3 = o * (Rv + 108.0) + o.cross(Vector3.UP) * q + Vector3(0, H * 0.5 + 30.0, 0)
@@ -1550,23 +1647,24 @@ func _sparta(rng: RandomNumberGenerator) -> Array:
 	# The keep.
 	_at("hub")
 	_tiers([[-420.0, 40.0, 30.0, 150.0, "dark"], [-320.0, 180.0, 80.0, 150.0, "paint"], [-200.0, 230.0, 70.0, 200.0, "dark"],
-		[0.0, 250.0, 150.0, 250.0, "paint"], [-40.0, 257.0, 26.0, 257.0, "hull", false], [81.0, 236.0, 12.0, 236.0, "dark", false]], 8)
-	_roundel(Vector3(0, 87.6, 0), 196.0)
+		[0.0, 236.0, 150.0, 250.0, "paint"], [81.0, 268.0, 12.0, 268.0, "hull", false], [89.5, 250.0, 5.0, 250.0, "trim", false]], 36, 0.09)
+	_soft(_piece(_pc(276.0, 276.0, 20.0, 36), "hull", Vector3(0, -40.0, 0)), {"drum": 0.01})
+	_roundel(Vector3(0, 92.4, 0), 232.0, false, 46.0)
 	_roundel(Vector3(0, -435.5, 0), 34.0, true)
 	for k in 4:
 		var o := _out(TAU * (k + 0.5) / 4.0)
-		_part("masts#%d" % k, "hub", o * 214.0 + Vector3(0, 45.0, 0), Vector3.UP, o)
-		_piece(_pc(26.0, 30.0, 130.0, 8), "dark", o * 214.0 + Vector3(0, 110.0, 0))
-		_piece(_ps(7.0), "glow", o * 214.0 + Vector3(0, 180.0, 0))
+		_part("masts#%d" % k, "hub", o * 262.0 + Vector3(0, 45.0, 0), Vector3.UP, o)
+		_soft(_piece(_pc(15.0, 24.0, 150.0, 16), "dark", o * 268.0 + Vector3(0, 110.0, 0)), {"drum": 0.1})
+		_piece(_ps(9.0), "glow", o * 268.0 + Vector3(0, 192.0, 0))
 	_part("keel", "hub", Vector3(0, -435.0, 0), Vector3.DOWN, Vector3.BACK)
 	_piece(_pc(4.0, 34.0, 220.0, 8), "dark", Vector3(0, -545.0, 0))
 	for k in _spokes(4):
 		var a := TAU * k / float(_spokes(4))
 		_part("spokes#%d" % k, "hub", _out(a) * 240.0, _out(a), Vector3.UP)
-		_radial(a, 240.0, Rv - 100.0, 0.0, 72.0, 52.0, "dark")
-		_radial(a, 260.0, Rv - 110.0, 28.5, 60.0, 5.0, "paint")
+		_soft(_radial(a, 240.0, Rv - 90.0, 0.0, 72.0, 52.0, "dark"), {"beam": 0.5, "sq": 3.0})
+		_soft(_radial(a, 250.0, Rv - 100.0, 22.0, 54.0, 20.0, "paint"), {"beam": 0.3, "sq": 2.6})
 		_radial(a, 260.0, Rv - 110.0, 4.0, 73.0, 4.0, "lights")
-		_radial(a + PI * 0.25, 240.0, R - W * 0.5, -20.0, 24.0, 20.0, "dark")
+		_soft(_radial(a + PI * 0.25, 240.0, Rv - 90.0, -20.0, 24.0, 20.0, "dark"), {"beam": 1.0, "sq": 2.0, "sag": 24.0})
 	return [Rv + 124.0, -H * 0.5 + 12.0]   # (the platforms out from the bastions' faces - they stand where the platforms do)
 
 
@@ -1585,25 +1683,28 @@ func _mycenae(rng: RandomNumberGenerator) -> Array:
 		var a := TAU * (i + 0.5) / segs
 		var h := rng.randf_range(84.0, 132.0) * hk
 		var w := W + rng.randf_range(-8.0, 26.0)
-		_arc(a, R, -5.0, Vector3(sl * 1.02, 76.0 * hk, W * 0.8), "dark")
-		_arc(a, R + (w - W) * 0.25, h * 0.5 - 50.0, Vector3(sl * 0.955, h, w), "hull")
+		_soft(_arc(a, R, -5.0, Vector3(sl, 70.0 * hk, W * 0.78), "dark"), {"run": "ring", "sq": 2.6, "seg": 10})
+		var stone := "stone%d" % i   # (each block its own boulder, dressed round by the sea and the years)
+		_soft(_arc(a, R + (w - W) * 0.25, h * 0.5 - 50.0, Vector3(sl * 0.97, h, w), "hull"), {"run": stone, "sq": 3.4, "round": 0.34})
 		var ro := R + (w - W) * 0.25 + w * 0.5
 		if i % 3 == 1:
-			_arc(a, ro + 0.6, 10.0, Vector3(sl * 0.9, 12.0, 2.0), "paint")
+			_soft(_arc(a, ro + 0.6, 10.0, Vector3(sl * 0.7, 12.0, 2.0), "paint"), {"on": stone})
 			for q in [-1.0, 0.0, 1.0]:
-				_arc(a, ro + 2.0, 10.0, Vector3(7.0, 7.0, 3.0), "trim", q * sl * 0.3)
+				_soft(_arc(a, ro + 1.0, 10.0, Vector3(9.0, 9.0, 9.0), "trim", q * sl * 0.24), {"pill": 2.0, "ends": 0.4, "seg": 8})
 		elif i % 3 == 0:
-			_frieze(a, ro + 0.8, 8.0, sl * 0.44, 9.0, 8)
+			_frieze(a, ro + 0.8, 8.0, sl * 0.36, 9.0, 8)
+			_lay_on(stone)
 		for q in [-1.0, 1.0]:
-			_arc(a, ro + 0.4, -22.0, Vector3(9.0, 12.0, 1.5), "lights", q * sl * 0.22)
-			_arc(a, R - W * 0.4 - 0.4, -18.0, Vector3(sl * 0.3, 5.0, 1.5), "lights", q * sl * 0.22)
+			_soft(_arc(a, ro + 0.4, -20.0, Vector3(9.0, 12.0, 1.5), "lights", q * sl * 0.22), {"on": stone})
+			_soft(_arc(a, R - W * 0.5, -18.0, Vector3(sl * 0.26, 5.0, 1.5), "lights", q * sl * 0.18), {"on": stone})
 	# The tholos.
 	_at("hub")
 	_tiers([[-460.0, 40.0, 30.0, 140.0, "dark"], [-360.0, 170.0, 80.0, 140.0, "hull"], [-240.0, 250.0, 60.0, 180.0, "dark"],
 		[-130.0, 200.0, 100.0, 200.0, "hull"], [-40.0, 300.0, 80.0, 300.0, "hull"]])
 	var top := _dome(0.0, 292.0, 10, "hull", 0.93)
-	_piece(_pc(262.0, 262.0, 9.0, 32), "paint", Vector3(0, 62.0, 0))
-	_piece(_pc(180.0, 180.0, 7.0, 32), "trim", Vector3(0, 196.0, 0))
+	var on_dome := str(get_meta("dome_id"))
+	for q: Array in [[62.0, 9.0, "paint"], [120.0, 5.0, "trim"], [168.0, 9.0, "paint"], [212.0, 7.0, "trim"], [246.0, 6.0, "trim"]]:   # (its courses, banded red and gold)
+		_soft(_piece(_pc(292.0, 292.0, q[1], 40), q[2], Vector3(0, q[0], 0)), {"band": on_dome}).name = "drawn"
 	_part("spire", "hub", Vector3(0, top, 0), Vector3.UP, Vector3.BACK)
 	_piece(_pc(8.0, 30.0, 70.0, 12), "trim", Vector3(0, top + 35.0, 0))
 	_piece(_ps(9.0), "glow", Vector3(0, top + 80.0, 0)).name = "Beacon"
@@ -1616,15 +1717,27 @@ func _mycenae(rng: RandomNumberGenerator) -> Array:
 		var o := _out(a)
 		var r1 := R - W * 0.5
 		_part("spokes#%d" % k, "hub", o * 290.0 + Vector3(0, -12.0, 0), o, Vector3.UP)
-		_radial(a, 290.0, r1, -12.0, 92.0, 62.0, "hull")
+		_soft(_radial(a, 280.0, r1, -12.0, 92.0, 62.0, "hull"), {"beam": 0.45, "sq": 3.4})
 		_radial(a, 300.0, r1 - 10.0, -14.0, 93.0, 4.0, "lights")
 		for q in 3:   # (gold bands across it, a gold shield on it: the rosette)
 			var rr := lerpf(330.0, r1 - 40.0, q / 2.0)
-			_radial(a, rr - 5.0, rr + 5.0, -12.0, 96.0, 66.0, "trim")
+			_soft(_radial(a, rr - 5.0, rr + 5.0, -12.0, 98.0, 68.0, "trim"), {"beam": 0.0, "sq": 3.4})
 		var mid := o * ((290.0 + r1) * 0.5)
-		_piece(_pc(72.0, 72.0, 8.0, 24), "trim", mid + Vector3(0, 23.0, 0))
-		_roundel(mid + Vector3(0, 27.6, 0), 66.0)
-		_radial(a + PI * 0.25, 290.0, r1, -30.0, 30.0, 26.0, "dark")
+		_soft(_piece(_pc(76.0, 72.0, 12.0, 28), "trim", mid + Vector3(0, 24.0, 0)), {"drum": 0.02})
+		_roundel(mid + Vector3(0, 30.2, 0), 68.0, false, 14.0)
+		_soft(_radial(a + PI * 0.25, 280.0, r1, -30.0, 30.0, 26.0, "dark"), {"beam": 0.9, "sq": 2.0, "sag": 30.0})
+	for k in 8:   # (great boar's tusks round the wall, in pairs at the arms, gold at their roots - from its reference sheet)
+		var sg := -1.0 if k % 2 == 0 else 1.0
+		var ta := TAU * (k / 2) / 4.0 + sg * 0.13
+		var to := _out(ta)
+		var tt := to.cross(Vector3.UP) * -sg
+		var foot := to * (R + W * 0.36) + Vector3(0, 4.0, 0)
+		_part("towers#%d" % k, "ring", foot, to, Vector3.UP)
+		var pts: Array = []
+		for q in 9:
+			var th := lerpf(0.0, 2.1, q / 8.0)
+			pts.append(foot + to * 190.0 * sin(th) + tt * 150.0 * (1.0 - cos(th)) * -1.0 + Vector3(0, 60.0 * sin(th * 0.5), 0))
+		_sweep("tusk%d" % k, range(8).map(func(q: int) -> String: return "trim" if q == 0 else "ivory"), pts, range(9).map(func(q: int) -> Vector2: return Vector2.ONE * lerpf(27.0, 3.0, pow(q / 8.0, 1.3))), Vector3.UP, 2.0, {"seg": 12, "round": 0.2})
 	return [R + W * 0.5, -38.0]
 
 
@@ -1640,22 +1753,23 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 	_part("ring#outer", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
-		_arc(a, R, 0.0, Vector3(sl * 1.01, H, W), "hull")
-		_arc(a, R, H * 0.5 + 2.0, Vector3(sl * 1.012, 4.0, W * 0.56), "paint")
+		_soft(_arc(a, R, 0.0, Vector3(sl, H, W), "hull"), {"run": "ring", "sq": 2.6})
+		_soft(_arc(a, R, H * 0.5 - 4.0, Vector3(sl, 14.0, W * 0.5), "paint"), {"run": "inlay", "sq": 2.4, "seg": 10})
 		for side in [-1.0, 1.0]:
-			_arc(a, R + side * (W * 0.5 - 2.0), H * 0.5 + 1.5, Vector3(sl * 1.014, 4.0, 5.0), "trim")
-			_arc(a, R + side * (W * 0.5 + 0.4), -8.0, Vector3(sl * 0.84, 4.0, 1.5), "lights")
+			_soft(_arc(a, R + side * W * 0.27, H * 0.5 - 2.5, Vector3(sl, 5.0, 5.0), "trim"), {"run": "edge%d" % int(side), "sq": 2.0, "seg": 6})
+			_soft(_arc(a, R + side * (W * 0.5 + 0.4), -8.0, Vector3(sl * 0.84, 4.0, 1.5), "lights"), {"on": "ring"})
 		if i % 2 == 0:
-			_frieze(a, R + W * 0.5 + 0.8, 10.0, sl * 0.5, 7.0, 8)
+			_frieze(a, R + W * 0.5 + 0.8, 7.0, sl * 0.5, 7.0, 8)
+			_lay_on("ring")
 	var r2 := R * 0.6
 	var segs2 := _segs(32)
 	var sl2 := r2 * TAU / segs2
 	_part("ring#inner", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs2:
 		var a := TAU * (i + 0.5) / segs2
-		_arc(a, r2, 0.0, Vector3(sl2 * 1.01, 24.0, 30.0), "hull")
-		_arc(a, r2, 13.5, Vector3(sl2 * 1.012, 3.0, 18.0), "paint")
-		_arc(a, r2 + 15.4, 0.0, Vector3(sl2 * 0.8, 3.0, 1.2), "lights")
+		_soft(_arc(a, r2, 0.0, Vector3(sl2, 24.0, 30.0), "hull"), {"run": "inner", "sq": 2.4, "seg": 12})
+		_soft(_arc(a, r2, 9.0, Vector3(sl2, 9.0, 16.0), "paint"), {"run": "inner_inlay", "sq": 2.2, "seg": 8})
+		_soft(_arc(a, r2 + 15.4, 0.0, Vector3(sl2 * 0.8, 3.0, 1.2), "lights"), {"on": "inner"})
 	# The dome.
 	_at("hub")
 	_tiers([[-330.0, 30.0, 30.0, 110.0, "dark"], [-250.0, 130.0, 70.0, 110.0, "hull"], [0.0, 172.0, 92.0, 172.0, "hull"],
@@ -1672,10 +1786,11 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 	_at("hub")
 	for k in 3:   # (the armillary's rings, gold, each turned its own way)
 		var bs := Basis(Vector3(1, 0, 0.3 * k).normalized(), 0.5 + 0.55 * k) * Basis(Vector3.UP, k * 1.1)
-		for j in 56:
-			var p0 := bs * (_out(TAU * j / 56.0) * (300.0 + 26.0 * k))
-			var p1 := bs * (_out(TAU * (j + 1) / 56.0) * (300.0 + 26.0 * k))
-			_dress.cyl(p0, p1, 4.5, 4.5, EmpireKit.GOLD, 6, false)
+		var hoop := _parts.size()
+		_sweep("hoop%d" % k, "trim", range(33).map(func(j: int) -> Vector3: return bs * (_out(TAU * j / 32.0) * (300.0 + 26.0 * k))),
+			range(33).map(func(_j: int) -> Vector2: return Vector2(6.5, 5.0)), bs.y, 2.6, {"seg": 8})
+		for q in range(hoop, _parts.size()):
+			_parts[q].name = "drawn"
 	# The arms, their volutes over the ring; lapis panels between them.
 	var na := _spokes(4)
 	for k in na:
@@ -1683,15 +1798,15 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 		var o := _out(a)
 		var tan := o.cross(Vector3.UP)
 		_part("spokes#%d" % k, "hub", o * 172.0, o, Vector3.UP)
-		_radial(a, 172.0, R + W * 0.5 + 30.0, 0.0, 54.0, 38.0, "hull")
-		_radial(a, 180.0, R + W * 0.5 + 20.0, 20.5, 34.0, 3.0, "paint")
+		_soft(_radial(a, 160.0, R + W * 0.5 + 30.0, 0.0, 54.0, 38.0, "hull"), {"beam": 0.6, "sq": 3.0})
+		_soft(_radial(a, 180.0, R + W * 0.5 + 20.0, 16.0, 30.0, 11.0, "paint"), {"beam": 0.0, "sq": 2.4})
 		_radial(a, 190.0, R - W * 0.5, 4.0, 55.0, 3.0, "lights")
 		var cap := R + W * 0.5 + 66.0
-		_arc(a, cap, 26.0, Vector3(300.0, 22.0, 76.0), "hull")
-		_arc(a, cap, 38.5, Vector3(304.0, 3.0, 80.0), "trim")
+		_soft(_arc(a, cap, 26.0, Vector3(300.0, 22.0, 76.0), "hull"), {"beam": 0.35, "sq": 3.0, "sag": 13.0})   # (the capital sags between its volutes)
+		_soft(_arc(a, cap, 38.5, Vector3(304.0, 6.0, 82.0), "trim"), {"beam": 0.0, "sq": 2.6, "sag": 11.0})
 		for sd in [-1.0, 1.0]:
 			var vc: Vector3 = o * cap + tan * sd * 138.0 + Vector3(0, -14.0, 0)
-			var v := _piece(_pc(50.0, 50.0, 78.0, 24), "hull", vc)
+			var v := _soft(_piece(_pc(50.0, 50.0, 78.0, 28), "hull", vc), {"drum": -0.12})
 			v.basis = Basis(tan, o, tan.cross(o))
 			for fs in [-1.0, 1.0]:
 				_dress.disc(vc + o * fs * 39.6, o * fs, Vector3.UP, 46.0, EmpireKit.GOLD, 24)
@@ -1701,10 +1816,22 @@ func _ionia(rng: RandomNumberGenerator) -> Array:
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		_part("spokes#%d" % (na + k), "hub", _out(a) * 172.0, _out(a), Vector3.UP)
-		_radial(a, 172.0, R - W * 0.5, 0.0, 12.0, 12.0, "dark")
-		if k % 2 == 1:
-			_radial(a, r2 + 40.0, R - W * 0.5 - 30.0, 10.0, 120.0, 5.0, "paint")
-			_radial(a, r2 + 36.0, R - W * 0.5 - 26.0, 9.0, 128.0, 3.0, "trim")
+		_soft(_radial(a, 160.0, R - W * 0.5, 0.0, 12.0, 12.0, "dark"), {"beam": 1.6, "sq": 2.0, "sag": 18.0})
+	for k in 4:   # (four crescent blades of lapis swept from the inner ring to the great one, edged in gold - its reference sheet's)
+		_part("spokes#%d" % (na + 8 + k), "hub", _out(TAU * (k + 0.16) / 4.0) * r2, _out(TAU * (k + 0.16) / 4.0), Vector3.UP)
+		var pts: Array = []
+		var rs: Array = []
+		for q in 10:
+			var t := q / 9.0
+			pts.append(_out(TAU * (k + 0.12 + 0.17 * t) / 4.0 + 0.42 * t * t) * lerpf(r2 + 8.0, R - W * 0.5 + 8.0, pow(t, 0.8)) + Vector3(0, 8.0 + 34.0 * sin(PI * t), 0))
+			rs.append(Vector2(6.0 + 52.0 * pow(sin(PI * clampf(t * 0.92 + 0.08, 0.0, 1.0)), 0.8), 5.0))
+		_sweep("blade%d" % k, "paint", pts, rs, Vector3.UP, 2.2, {"seg": 12})
+		for sd: float in [-1.0, 1.0]:
+			var rim: Array = []
+			for q in 10:
+				var al: Vector3 = ((pts[mini(q + 1, 9)] as Vector3) - pts[maxi(q - 1, 0)]).normalized()
+				rim.append((pts[q] as Vector3) + Vector3.UP.cross(al).normalized() * sd * (rs[q] as Vector2).x)
+			_sweep("bladerim%d_%d" % [k, int(sd)], "trim", rim, range(10).map(func(_q: int) -> Vector2: return Vector2(3.4, 4.2)), Vector3.UP, 2.0, {"seg": 6})
 	_ring_id = "ring#outer"
 	return [R + W * 0.5, -H * 0.5 + 12.0]
 
@@ -1721,19 +1848,20 @@ func _cyclades(rng: RandomNumberGenerator) -> Array:
 	_part("ring", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
-		_arc(a, R, 0.0, Vector3(sl * 1.01, H, W), "hull")
-		_arc(a, R + W * 0.5 + 0.5, 12.0, Vector3(sl * 1.0, 4.0, 1.5), "paint2")
+		_soft(_arc(a, R, 0.0, Vector3(sl, H, W), "hull"), {"run": "ring", "sq": 2.3})
+		_soft(_arc(a, R + W * 0.5 + 0.5, 12.0, Vector3(sl * 1.0, 4.0, 1.5), "paint2"), {"on": "ring"})
 		for side in [-1.0, 1.0]:
-			_arc(a, R + side * (W * 0.5 + 0.4), -8.0, Vector3(sl * 0.6, 4.0, 1.5), "lights")
+			_soft(_arc(a, R + side * (W * 0.5 + 0.4), -9.0, Vector3(sl * 0.6, 4.0, 1.5), "lights"), {"on": "ring"})
 		if i % 6 == 0:
-			_arc(a, R, H * 0.5 + 2.0, Vector3(sl * 0.9, 4.0, W * 0.7), "paint")
+			_soft(_arc(a, R, H * 0.5 - 4.0, Vector3(sl * 0.9, 12.0, W * 0.5), "paint"), {"pill": 2.4, "seg": 10})
 		if i % 3 == 1:
-			_frieze(a, R + W * 0.5 + 0.8, -2.0, sl * 0.48, 8.0, 6)
+			_frieze(a, R + W * 0.5 + 0.8, 1.0, sl * 0.48, 8.0, 6)
+			_lay_on("ring")
 	for k in 4:
 		var o := _out(TAU * k / 4.0)
 		_part("towers#%d" % k, "ring", o * R + Vector3(0, H * 0.5, 0), Vector3.UP, o)
-		_piece(_pc(74.0, 74.0, 16.0, 28), "hull", o * R + Vector3(0, H * 0.5 + 8.0, 0))
-		_roundel(o * R + Vector3(0, H * 0.5 + 16.6, 0), 68.0)
+		_soft(_piece(_pc(76.0, 58.0, 30.0, 28), "hull", o * R + Vector3(0, H * 0.5 + 2.0, 0)), {"drum": 0.12})
+		_roundel(o * R + Vector3(0, H * 0.5 + 17.2, 0), 68.0, false, 12.0)
 	for arm in 2:   # (the spiral's two arms)
 		_part("spokes#arm%d" % arm, "hub", _out(arm * PI) * 215.0, _out(arm * PI + 0.2), Vector3.UP)
 		var n := 40
@@ -1743,28 +1871,36 @@ func _cyclades(rng: RandomNumberGenerator) -> Array:
 			var r := lerpf(215.0, R - W * 0.5 - 6.0, t)
 			var ds := Vector2(r * TAU * 1.15 / n, (R - W * 0.5 - 221.0) / n)
 			var bx := _arc(ang, r, 0.0, Vector3(ds.length() * 1.2, lerpf(60.0, 36.0, t), lerpf(84.0, 46.0, t)), "hull")
+			_soft(bx, {"run": "arm%d" % arm, "sq": 2.2, "round": 0.7, "seg": 12})
 			bx.rotation.y += atan2(ds.y, ds.x)
-			var lp := _arc(ang, r, lerpf(60.0, 36.0, t) * 0.5 + 1.2, Vector3(ds.length() * 1.2, 2.4, 8.0), "lights")
+			var lp := _arc(ang, r, lerpf(60.0, 36.0, t) * 0.5 - 0.6, Vector3(ds.length() * 1.2, 4.0, 8.0), "lights")
+			_soft(lp, {"run": "lamp%d" % arm, "sq": 2.0, "seg": 6})
 			lp.rotation.y += atan2(ds.y, ds.x)
 	# The dome, the idol on it; a bowl under it.
 	_at("hub")
 	_tiers([[-14.0, 222.0, 60.0, 222.0, "hull"]])
 	var top := _dome(16.0, 214.0, 10, "hull", 0.8)
+	var on_dome := str(get_meta("dome_id"))
 	_part("keel", "hub", Vector3(0, -44.0, 0), Vector3.DOWN, Vector3.BACK)
 	_dome(-44.0, 214.0, 8, "hull", 0.9, true)
 	_part("spire", "hub", Vector3(0, top, 0), Vector3.UP, Vector3.BACK)
-	_piece(_pc(20.0, 30.0, 150.0, 16), "hull", Vector3(0, top + 75.0, 0))                       # (its legs and body)
-	_piece(_pb(Vector3(86.0, 60.0, 30.0)), "hull", Vector3(0, top + 170.0, 0))                   # (shoulders, the arms folded)
-	_piece(_pb(Vector3(88.0, 8.0, 32.0)), "paint2", Vector3(0, top + 158.0, 0))
-	_piece(_pc(12.0, 14.0, 26.0, 12), "hull", Vector3(0, top + 212.0, 0))
-	var head := _piece(_pc(30.0, 26.0, 62.0, 16), "hull", Vector3(0, top + 252.0, 6.0))            # (the head: a long oval, tipped back)
-	head.rotation.x = -0.22
+	for q: float in [-1.0, 1.0]:   # (the idol: its legs, its body broad at the shoulders, its arms folded, its long face tipped back)
+		_sweep("leg%d" % int(q), "hull", [Vector3(q * 12.0, top - 16.0, 0), Vector3(q * 13.0, top + 30.0, 3.0), Vector3(q * 13.0, top + 76.0, 0)], [Vector2(10, 9), Vector2(12, 11), Vector2(15, 13)], Vector3.BACK, 2.0)
+	_sweep("body", "hull", [Vector3(0, top + 58.0, 0), Vector3(0, top + 84.0, 0), Vector3(0, top + 116.0, 1.0), Vector3(0, top + 150.0, 1.0), Vector3(0, top + 180.0, 0), Vector3(0, top + 198.0, 0), Vector3(0, top + 212.0, 1.0), Vector3(0, top + 226.0, 2.0)],
+		[Vector2(22, 13), Vector2(29, 16), Vector2(25, 14), Vector2(38, 16), Vector2(46, 15), Vector2(24, 13), Vector2(12, 11), Vector2(11, 10)], Vector3.BACK, 2.4, {"seg": 14, "round": 0.2})
+	for q: float in [-1.0, 1.0]:
+		_sweep("fold%d" % int(q), "hull", [Vector3(q * 45.0, top + 182.0, 0), Vector3(q * 49.0, top + 160.0, 4.0), Vector3(q * 40.0, top + 143.0 + q * 5.0, 12.0), Vector3(q * 12.0, top + 142.0 + q * 6.0, 17.0), Vector3(-q * 20.0, top + 144.0 + q * 6.0, 16.0)],
+			[Vector2(9, 8), Vector2(9, 8), Vector2(8, 7), Vector2(7, 6), Vector2(5, 5)], Vector3.BACK, 2.0)
+	_sweep("face", "hull", [Vector3(0, top + 216.0, 8.0), Vector3(0, top + 230.0, 5.0), Vector3(0, top + 254.0, 0.0), Vector3(0, top + 278.0, -6.0), Vector3(0, top + 290.0, -10.0)],
+		[Vector2(12, 8), Vector2(22, 12), Vector2(28, 14), Vector2(27, 12), Vector2(16, 6)], Vector3.BACK, 2.3, {"seg": 14, "round": 0.4})
+	_soft(_piece(_pc(1.5, 6.0, 34.0, 8), "hull", Vector3(0, top + 256.0, 14.0)), {"horn": 0.0})
+	_soft(_piece(_pc(214.0, 214.0, 5.0, 32), "paint2", Vector3(0, 52.0, 0)), {"band": on_dome}).name = "drawn"
 	_piece(_ps(8.0), "glow", Vector3(0, top + 296.0, 12.0)).name = "Beacon"
 	var ns := _spokes(4)
 	for k in ns:
 		var a := TAU * (k + 0.5) / float(ns)
 		_part("spokes#%d" % k, "hub", _out(a) * 214.0 + Vector3(0, -14.0, 0), _out(a), Vector3.UP)
-		_radial(a, 214.0, R - W * 0.5, -14.0, 18.0, 14.0, "dark")
+		_soft(_radial(a, 200.0, R - W * 0.5, -14.0, 18.0, 14.0, "dark"), {"beam": 1.4, "sq": 2.0, "sag": 40.0})
 	return [R + W * 0.5, -H * 0.5 + 12.0]
 
 
@@ -1788,36 +1924,43 @@ func _pirates(rng: RandomNumberGenerator) -> Array:
 		var h := rng.randf_range(66.0, 112.0) * hk
 		var off := 0.0 if near_pad else rng.randf_range(-14.0, 14.0)
 		var o := _out(a)
-		_arc(a, R + off, 0.0, Vector3(sl * rng.randf_range(0.96, 1.04), h, W + (0.0 if near_pad else rng.randf_range(-12.0, 16.0))), "hull")
-		_arc(a, R + off, -4.0, Vector3(sl * 1.02, 44.0 * hk, W * 0.7), "dark")
+		_arc(a, R + off, 0.0, Vector3(sl * rng.randf_range(0.96, 1.04), h, W + (0.0 if near_pad else rng.randf_range(-12.0, 16.0))), "hull").set_meta("soft", {"run": "ring", "sq": 2.7, "swell": 0.05, "seam": EmpireKit.IRON, "round": 0.55})   # (its plates, uneven, warped into one another)
 		var ro := R + off + W * 0.5
 		if i % 3 == 0:
-			_arc(a, ro + 2.0, 6.0, Vector3(sl * 0.7, h * 0.6, 5.0), "paint")
+			_soft(_arc(a, ro + 2.0, 4.0, Vector3(sl * 0.7, h * 0.6, 5.0), "paint"), {"on": "ring", "lift": 2.5})
 		if i % 2 == 0 and not near_pad:
 			_part("towers#%d" % nt, "ring", o * (ro + 4.0), o, Vector3.UP)
 			nt += 1
-			_spike(o * (ro + 4.0), (o + Vector3(0, rng.randf_range(-0.2, 0.3), 0)).normalized(), rng.randf_range(90.0, 190.0), 13.0, "paint2")
+			_spike(o * (ro + 4.0), (o + Vector3(0, rng.randf_range(-0.2, 0.3), 0)).normalized(), rng.randf_range(110.0, 230.0), 17.0, "paint2", 0.42 if i % 4 == 0 else 0.3, Vector3.UP if i % 4 == 0 else o.cross(Vector3.UP))
 			_at("ring")
 		if i % 3 == 1:
 			_part("towers#%d" % nt, "ring", o * (R + off) + Vector3(0, h * 0.5, 0), Vector3.UP, o)
 			nt += 1
-			_spike(o * (R + off) + Vector3(0, h * 0.5, 0), (Vector3.UP + o * rng.randf_range(-0.3, 0.3)).normalized(), rng.randf_range(50.0, 110.0), 9.0, "paint2")
+			_spike(o * (R + off) + Vector3(0, h * 0.5, 0), (Vector3.UP + o * rng.randf_range(-0.3, 0.3)).normalized(), rng.randf_range(60.0, 130.0), 12.0, "paint2", 0.4, o)
 			_at("ring")
 		if i % 2 == 1:
-			_frieze(a, ro + 0.9, -h * 0.5 + 14.0, sl * 0.46, 9.0, 12)
+			_frieze(a, ro + 0.9, -h * 0.5 + 24.0, sl * 0.4, 9.0, 12)
+			_lay_on("ring")
 		if i % 4 == 2 and not near_pad:
 			_banner(o * (ro + 3.0) - Vector3(0, h * 0.5, 0), o, 15.0, 80.0)
-		_arc(a, ro + 0.4, 18.0, Vector3(sl * 0.3, 4.0, 1.5), "lights", sl * 0.2)
-		_arc(a, R + off - W * 0.5 - 0.4, 0.0, Vector3(sl * 0.4, 4.0, 1.5), "lights")
+		_soft(_arc(a, ro + 0.4, 18.0, Vector3(sl * 0.3, 5.0, 1.5), "lights", sl * 0.15), {"on": "ring", "lift": 3.0})
+		_soft(_arc(a, R + off - W * 0.5 - 0.4, 0.0, Vector3(sl * 0.4, 5.0, 1.5), "lights"), {"on": "ring"})
 	# The stack in the middle.
 	_at("hub")
 	_tiers([[-420.0, 30.0, 40.0, 130.0, "dark"], [-320.0, 190.0, 90.0, 120.0, "hull"], [-210.0, 150.0, 70.0, 230.0, "dark"],
-		[-70.0, 250.0, 160.0, 210.0, "hull"], [30.0, 215.0, 40.0, 262.0, "paint"], [70.0, 200.0, 36.0, 200.0, "dark", false]], 10)
-	_roundel(Vector3(0, 88.6, 0), 180.0)
+		[-70.0, 250.0, 160.0, 210.0, "hull"], [30.0, 215.0, 40.0, 262.0, "paint"], [70.0, 200.0, 36.0, 200.0, "dark", false]], 28, 0.12)
+	_roundel(Vector3(0, 88.6, 0), 184.0, false, 30.0)
+	for k in 9:   # (ribs of bone round the stack, closing over it like a jaw)
+		var o := _out(TAU * k / 9.0 + 0.2)
+		var pts: Array = []
+		for q in 8:
+			var th := lerpf(-1.15, 1.0, q / 7.0)
+			pts.append(o * (92.0 + 200.0 * cos(th)) + Vector3(0, -80.0 + 235.0 * sin(th), 0))
+		_sweep("rib%d" % k, "paint2", pts, range(8).map(func(q: int) -> Vector2: return Vector2(1.0, 1.15) * lerpf(13.0, 4.0, absf(q - 3.0) / 4.0)), o, 2.0)
 	for k in 7:   # (spikes hanging under it)
 		var o := _out(TAU * k / 7.0 + 0.4)
 		_part("keel#%d" % k, "hub", o * 120.0 + Vector3(0, -440.0, 0), (Vector3.DOWN + o * 0.35).normalized(), o)
-		_spike(o * 120.0 + Vector3(0, -440.0, 0), (Vector3.DOWN + o * 0.35).normalized(), rng.randf_range(120.0, 240.0), 16.0, "paint2")
+		_spike(o * 120.0 + Vector3(0, -440.0, 0), (Vector3.DOWN + o * 0.35).normalized(), rng.randf_range(140.0, 260.0), 22.0, "paint2", -0.3, o)
 	for k in 3:   # (masts, crooked, a red flag on each)
 		var o := _out(TAU * k / 3.0 + 0.9)
 		var foot := o * 215.0 + Vector3(0, 80.0, 0)
@@ -1831,12 +1974,12 @@ func _pirates(rng: RandomNumberGenerator) -> Array:
 		var a := TAU * (k + 0.5) / float(n4) + rng.randf_range(-0.03, 0.03)
 		var y := rng.randf_range(-24.0, 6.0)
 		_part("spokes#%d" % k, "hub", _out(a) * 205.0 + Vector3(0, y, 0), _out(a), Vector3.UP)
-		_radial(a, 205.0, R - W * 0.5, y, 30.0, 26.0, "dark")
+		_soft(_radial(a, 190.0, R - W * 0.45, y, 30.0, 26.0, "dark"), {"beam": 1.0, "sq": 2.2, "sag": 34.0})
 	for k in 3:
 		var a := TAU * k / 3.0 + rng.randf_range(0.0, 0.5)
 		var y := rng.randf_range(-10.0, 20.0)
 		_part("spokes#%d" % (n4 + k), "hub", _out(a) * 205.0 + Vector3(0, y, 0), _out(a), Vector3.UP)
-		_radial(a, 205.0, R - W * 0.5 - 10.0, y, 14.0, 12.0, "dark")
+		_soft(_radial(a, 190.0, R - W * 0.45, y, 14.0, 12.0, "dark"), {"beam": 1.2, "sq": 2.0, "sag": -30.0})
 	return [R + W * 0.5, -30.0]
 
 
@@ -1849,12 +1992,12 @@ func _plain(rng: RandomNumberGenerator) -> Array:
 	while y < 600.0:
 		var h := rng.randf_range(90.0, 220.0)
 		var r := core_r * (1.0 if k % 2 == 0 else rng.randf_range(0.7, 1.25))
-		_piece(_pc(r, r, h, 24), "hull" if k % 3 else "paint", Vector3(0, y + h * 0.5, 0))
-		_piece(_pc(r * 1.04, r * 1.04, 6.0, 24), "lights", Vector3(0, y + h * 0.5, 0))   # (a band of windows)
+		_soft(_piece(_pc(r, r, h - 14.0, 28), "hull" if k % 3 else "paint", Vector3(0, y + h * 0.5, 0)), {"vase": "core", "belly": 0.12})
+		_soft(_piece(_pc(r * 1.04, r * 1.04, 6.0, 28), "lights", Vector3(0, y + h * 0.5, 0)), {"band": "core"})   # (a band of windows)
 		y += h
 		k += 1
 	_part("spire", "hub", Vector3(0, y, 0), Vector3.UP, Vector3.BACK)
-	_piece(_pc(core_r * 0.3, core_r * 0.6, 140.0, 12), "dark", Vector3(0, y + 70.0, 0))
+	_soft(_piece(_pc(core_r * 0.3, core_r * 0.6, 140.0, 16), "dark", Vector3(0, y + 63.0, 0)), {"drum": -0.15})
 	_piece(_pc(4.0, 4.0, 260.0, 6), "dark", Vector3(0, y + 270.0, 0))
 	_piece(_ps(12.0), "glow", Vector3(0, y + 405.0, 0)).name = "Beacon"
 	_at("hub")
@@ -1868,20 +2011,23 @@ func _plain(rng: RandomNumberGenerator) -> Array:
 	for i in segs:
 		var a := TAU * (i + 0.5) / segs
 		var painted := i % 4 == 0   # (a touch bigger than its plain neighbours: their faces never meet in one plane)
-		_arc(a, ring_r, 0.0, Vector3(sl * 1.02, (70.6 if painted else 70.0) * hk, (90.6 if painted else 90.0) * wk), "paint" if painted else "hull")
-		_arc(a, ring_r + 46.0 * wk, 0.4, Vector3(sl * 0.8, 8.0, 2.0), "lights")
+		var fat := 1.18 if painted else 1.0   # (modules, round and swelling, the painted ones fuller; iron collars between)
+		_soft(_arc(a, ring_r, 0.0, Vector3(sl, 74.0 * hk * fat, 90.0 * wk * fat), "paint" if painted else "hull"), {"run": "ring", "sq": 2.4, "swell": 0.07, "seam": EmpireKit.IRON})
+		_soft(_arc(a, ring_r + 46.0 * wk, 0.4, Vector3(sl * 0.66, 8.0, 2.0), "lights"), {"on": "ring"})
 		if i % 6 == 3:
-			_frieze(a, ring_r + 46.2 * wk, 22.0, sl * 0.48, 7.0, 6)
+			_frieze(a, ring_r + 46.2 * wk, 18.0, sl * 0.4, 6.0, 6)
+			_lay_on("ring")
 	var ns := _spokes(4)
 	for i in ns:
 		_part("spokes#%d" % i, "hub", _out(TAU * i / float(ns)) * core_r * 0.7, _out(TAU * i / float(ns)), Vector3.UP)
-		_radial(TAU * i / float(ns), core_r * 0.7, ring_r - 45.0 * wk, 0.0, 30.0, 26.0, "dark")
+		_soft(_radial(TAU * i / float(ns), core_r * 0.7, ring_r - 40.0 * wk, 0.0, 30.0, 26.0, "dark"), {"beam": 1.1, "sq": 2.2})
 	for sd in [-1.0, 1.0]:   # (solar wings)
 		_part("towers#%d" % (0 if sd < 0.0 else 1), "hub", Vector3(0, 420.0, sd * core_r), Vector3(0, 0, sd), Vector3.UP)
-		var wing := _piece(_pb(Vector3(30, 30, 520)), "dark", Vector3(0, 420.0, sd * (core_r + 240.0)))
+		var wing := _soft(_piece(_pb(Vector3(30, 30, 520)), "dark", Vector3(0, 420.0, sd * (core_r + 240.0))), {"pill": 2.0, "belly": 0.1})
 		for q in 3:
 			var p := _piece(_pb(Vector3(220, 4, 150)), "paint2", wing.position + Vector3(0, 0, sd * (-150.0 + q * 160.0)))
 			p.rotation = Vector3(0, 0, 0.4)
+			_soft(p, {"beam": 0.0, "sq": 5.0, "sag": 16.0})   # (a sail of cells, bowed)
 	return [ring_r + 45.0 * wk, -35.0 + 12.0]
 
 
@@ -1895,7 +2041,7 @@ var _bake_out: Array = []
 
 func _bake() -> void:
 	var zone := {"hull": EmpireKit.MAIN, "paint": EmpireKit.ACCENT, "dark": EmpireKit.IRON, "lights": EmpireKit.LAMP, "glow": EmpireKit.LAMP,
-		"trim": EmpireKit.GOLD, "paint2": EmpireKit.ACCENT2, "steel": EmpireKit.STEEL}
+		"trim": EmpireKit.GOLD, "paint2": EmpireKit.ACCENT2, "steel": EmpireKit.STEEL, "ivory": EmpireKit.LEATHER}
 	var data: Array = []
 	var es: Array = get_meta("ec_sections", [])   # (a palace's cages: a layer a section of its look)
 	var sec_of := func(i: int, k: int, tag: String) -> String:
@@ -1909,7 +2055,7 @@ func _bake() -> void:
 		var p: Part = _parts[pi]
 		if p.look == "ghost":
 			continue   # (solid, not drawn: a colonnade's, a pyramid's box - the palace's)
-		data.append([p.kind, p.size, Transform3D(p.basis, p.position), int(zone.get(p.look, EmpireKit.MAIN)), p.seg, sec_of.call(pi, 0, p.tag), p.phase])
+		data.append([p.kind, p.size, Transform3D(p.basis, p.position), int(zone.get(p.look, EmpireKit.MAIN)), p.seg, sec_of.call(pi, 0, p.tag), p.phase, p.get_meta("soft", {})])
 	var ops: Array = (_dress.ops if _dress else []).duplicate()
 	if not es.is_empty():
 		for oi in ops.size():
@@ -1917,10 +2063,7 @@ func _bake() -> void:
 	_dress = null
 	if _split:   # (Morpheas: each part its own mesh, now - tagged, to pick, shape and snap)
 		var by := {}
-		for d in data:
-			_bake_piece(_mesher(by, str(d[5])), d)
-		for op in ops:
-			_mesher(by, str(op[2]) if op.size() > 2 else "hub").callv(op[0], op[1])
+		FORM.draw(func(id: String) -> EmpireKit.Mesher: return _mesher(by, id), _bake_piece, data, ops)
 		for id: String in by:
 			var mi := MeshInstance3D.new()
 			mi.name = "Body " + id
@@ -1951,12 +2094,9 @@ func _bake() -> void:
 			hold["glass_ecm"] = SEC.model("Windows", [[ec, {"glass": true}]])
 		var m := SEC.mesher("hub")
 		var t0 := Time.get_ticks_usec()
-		for d in data:
-			SEC.part(m, str(d[5]))
-			_bake_piece(m, d)
-		for op in ops:
-			SEC.part(m, str(op[2]) if op.size() > 2 else "hub")
-			m.callv(op[0], op[1])
+		FORM.draw(func(id: String) -> EmpireKit.Mesher:
+			SEC.part(m, id)
+			return m, _bake_piece, data, ops)
 		_bake_out = m.arrays()
 		hold["us"] = Time.get_ticks_usec() - t0
 		if SEC.is_rec(m):
@@ -1971,7 +2111,7 @@ static func _bake_piece(m: EmpireKit.Mesher, d: Array) -> void:
 	match int(d[0]):
 		0: m.box(sz, xf, d[3])
 		1: m.cyl(xf * Vector3(0, -sz.y * 0.5, 0), xf * Vector3(0, sz.y * 0.5, 0), sz.z, sz.x, d[3], d[4], true, d[6] if d.size() > 6 else 0.0)
-		_: m.box(Vector3.ONE * sz.x * 1.6, xf, d[3])
+		_: FORM.ball(m, d)
 
 
 ## Part `id`'s Mesher in `by` (made the first time it's asked for; no part: the hub's).
@@ -2112,7 +2252,13 @@ func _collect_solids() -> void:
 		var r := maxf(p.size.x, p.size.z)
 		var half := p.size * 0.5 if p.kind == 0 else Vector3(r, p.size.y * 0.5, r)
 		var xf := Transform3D(p.basis, p.position)
-		_solids.append([false, xf.origin, half.length(), xf.affine_inverse(), half, p.kind == 1, xf.basis])
+		var inv := xf.affine_inverse()
+		if p.kind == 0 and str((p.get_meta("soft", {}) as Dictionary).get("run", "")) == "ring" and minf(half.y, half.z) > 30.0:
+			var ch := minf(half.y, half.z) * 0.46   # (a big ring's section is drawn rounded: two crossed boxes, its corners as open as they look)
+			for h2: Vector3 in [half - Vector3(0, ch, 0), half - Vector3(0, 0, ch)]:
+				_solids.append([false, xf.origin, h2.length(), inv, h2, false, xf.basis])
+		else:
+			_solids.append([false, xf.origin, half.length(), inv, half, p.kind == 1, xf.basis])
 		_bound = maxf(_bound, xf.origin.length() + half.length())
 	for pd in pads:   # (the pads' decks)
 		var deck := pd["deck"] as MeshInstance3D

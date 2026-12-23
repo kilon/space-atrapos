@@ -316,8 +316,11 @@ func test_camp_ship_landed_and_bands_driven() -> void:
 	var t := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
 	var at := (cp + t * 40.0).normalized()
 	w.global_position = pl.to_global(at * (pl.radius + w.floor_at(at * pl.radius) + 0.05))
-	for k in 12:
+	var asked := Time.get_ticks_msec()
+	while camps[0][1] == null and Time.get_ticks_msec() - asked < patience(5000):   # (its plan is a worker's: PirateDirector.plan_ready)
 		c._life()
+		if camps[0][1] == null:   # (looked at the moment it's built: its first ship may come the very next frame)
+			await tree.process_frame
 	var fresh: Node3D = camps[0][1]
 	check(fresh != null and not fresh.has_meta("ship") and int(fresh.get_meta("ships_made")) < (fresh.get_meta("designs") as Array).size() + 1, "built without a ship made on the main thread")
 	var node: Node3D = camps[0][1]
@@ -359,6 +362,34 @@ func test_camp_ship_landed_and_bands_driven() -> void:
 	var shape: PlanetShape = pl.shape
 	var cdir := cp.normalized()
 	var lay2: Dictionary = camps[0][1].get_meta("layout")
+	# (a shot's line: Jolt's ray through the camp's bodies strikes where its boxes tried one by one do)
+	var pd: Node = c.get_node("PirateDirector")
+	var campn: Node3D = camps[0][1]
+	var since := Time.get_ticks_msec()
+	while not campn.has_meta("bodies_shot") and Time.get_ticks_msec() - since < patience(30000):   # (its props set out some a frame)
+		c._life()
+		await tree.process_frame
+	check(campn.has_meta("bodies_shot"), "the camp's bodies are made")
+	pd._gates_sync(campn)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var struck := 0
+	var apart := 0
+	for k in 300:
+		var o := campn.to_global(Vector3(rng.randf_range(-60, 60), rng.randf_range(0.4, 2.4), rng.randf_range(-60, 60)))
+		var e := campn.to_global(Vector3(rng.randf_range(-60, 60), rng.randf_range(0.4, 2.4), rng.randf_range(-60, 60)))
+		var L := o.distance_to(e)
+		var dr := (e - o) / L
+		var jolt: float = pd.bolt_t(pl, o, dr, L)
+		campn.remove_meta("bodies_shot")
+		var plain: float = pd.bolt_t(pl, o, dr, L)
+		campn.set_meta("bodies_shot", true)
+		if plain < INF:
+			struck += 1
+		if (plain < INF) != (jolt < INF) or (plain < INF and absf(plain - jolt) > 0.4):
+			apart += 1
+	print("PIRATE camp rays: %d of 300 struck, %d apart; %d boxes" % [struck, apart, (campn.get_meta("solids", []) as Array).size() + (campn.get_meta("walls", []) as Array).size()])
+	check(struck > 30 and apart <= 6, "the same strikes both ways (%d apart of %d)" % [apart, struck])
 	var rad := float(lay2["radius"])
 	var hmin := 1e9
 	var hmax := -1e9
@@ -695,3 +726,29 @@ func test_fighting_pirates_clips_never_freeze() -> void:
 			if is_instance_valid(n) and not n.dead and n._anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
 				posed += 1
 		check_eq(posed, 0, "near you, every pirate's clips played by its AnimationPlayer (%s)" % ("left posed from far" if k == 0 else "fresh from Stage3D"))
+
+
+## A shot against a camp's boxes: the quick list (_boxes_t) gives what every box tried one by one does.
+func test_camp_boxes_ray() -> void:
+	var pd: GDScript = load("res://scripts/world/life/pirate_director.gd")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var bx := PackedFloat32Array()
+	for i in 90:
+		var h := Vector2(rng.randf_range(0.2, 4.0), rng.randf_range(0.2, 2.0))
+		bx.append_array(PackedFloat32Array([rng.randf_range(-30, 30), rng.randf_range(-30, 30), h.length(), rng.randf_range(-3.0, 3.0), h.x, h.y, -0.5, rng.randf_range(0.8, 5.0)]))
+	var struck := 0
+	var off := 0
+	for k in 400:
+		var o := Vector3(rng.randf_range(-40, 40), rng.randf_range(0.2, 4.0), rng.randf_range(-40, 40))
+		var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.2), rng.randf_range(-1, 1)).normalized() if k > 20 else Vector3.DOWN
+		var L := rng.randf_range(0.5, 60.0)
+		var want := L
+		for i in range(0, bx.size(), pd.BOX_N):
+			want = minf(want, pd._box_t(o, d, Vector2(bx[i], bx[i + 1]), bx[i + 3], Vector2(bx[i + 4], bx[i + 5]), bx[i + 6], bx[i + 7], L))
+		if absf(want - pd._boxes_t(bx, o, d, L)) > 0.001:
+			off += 1
+		if want < L:
+			struck += 1
+	check(struck > 40, "%d of 400 rays strike something" % struck)
+	check_eq(off, 0, "the quick list agrees on every ray")

@@ -13,7 +13,7 @@ extends CosmosStation
 ## Its fleet (scripts/world/space/mega_fleet.gd) sails it from world to world and carries what's aboard.
 ## A script of its own, no class name: loaded by path.
 
-const DESIGN := 2               # (its look's version: a megaship of an older one is built again - mega_fleet.gd)
+const DESIGN := 3               # (its look's version: a megaship of an older one is built again - mega_fleet.gd)
 const HALF_L := 2500.0          # m: half its length (the prow's tip at -z, the engines at +z)
 const A := 480.0                # m: half its beam at its widest
 const B := 330.0                # m: half its height
@@ -306,6 +306,7 @@ static func skin(emp: String) -> Array:
 					continue   # (its bays' openings)
 			var zone := _zone(zm, ym / prof(zm).y, star, i)
 			m.quad_n(pts[i][j], pts[i][j + 1], pts[i + 1][j + 1], pts[i + 1][j], nrm[i][j], nrm[i][j + 1], nrm[i + 1][j + 1], nrm[i + 1][j], zone)
+	_sweeps(m)
 	# Its ends: the prow's tip closed to a point, the stern's face (its engines on it) a dark disc.
 	var tip := Vector3(0, 0, -HALF_L - 40.0)
 	var back := Vector3(0, 0, HALF_L)
@@ -313,6 +314,48 @@ static func skin(emp: String) -> Array:
 		m.tri(tip, pts[0][j], pts[0][j + 1], EmpireKit.ACCENT, Vector3(0, 0, -HALF_L + 10.0))
 		m.tri(back, pts[nz - 1][j], pts[nz - 1][j + 1], EmpireKit.IRON, Vector3(0, 0, HALF_L - 10.0))
 	return [m.arrays()]
+
+
+## The red bands along its flanks: low along the prow and curving up to the emblem by its bays; aft, down and away - each a
+## ribbon laid on the skin, tapering to its far end, gold along its edges. [[z, height (a share of the section's), half its width]...]
+const SWEEPS := [[[-2330.0, -0.24, 0.02], [-2100.0, -0.27, 0.10], [-1700.0, -0.29, 0.14], [-1350.0, -0.24, 0.16], [-1130.0, -0.04, 0.17], [-980.0, 0.24, 0.15], [-900.0, 0.44, 0.10]],
+	[[660.0, 0.48, 0.09], [820.0, 0.28, 0.12], [1050.0, 0.0, 0.13], [1350.0, -0.24, 0.12], [1750.0, -0.36, 0.09], [2120.0, -0.38, 0.015]]]
+
+static func _sweeps(m: EmpireKit.Mesher) -> void:
+	var on := func(z: float, yn: float, sx: float, lift: float) -> Array:
+		var ab := prof(z)
+		var a := angle_at(yn * ab.y, ab.y)
+		var q := sect(a, ab)
+		var n := normal_at(q, ab)
+		var p := Vector3(q.x * sx, q.y, z)
+		var nn := Vector3(n.x * sx, n.y, 0.0).normalized()
+		return [p + nn * lift, nn]
+	for sw: Array in SWEEPS:
+		var path: Array = []
+		for i in sw.size() - 1:
+			var a: Array = sw[maxi(i - 1, 0)]
+			var b: Array = sw[i]
+			var c: Array = sw[i + 1]
+			var d: Array = sw[mini(i + 2, sw.size() - 1)]
+			for k in 5:
+				var t := k / 5.0
+				path.append([lerpf(b[0], c[0], t), cubic_interpolate(b[1], c[1], a[1], d[1], t), maxf(cubic_interpolate(b[2], c[2], a[2], d[2], t), 0.012)])
+		path.append(sw[-1])
+		for sx: float in [-1.0, 1.0]:
+			for band: Array in [[-1.0, 1.0, 3, 2.0, EmpireKit.ACCENT], [1.0, 1.12, 1, 2.6, EmpireKit.GOLD], [-1.12, -1.0, 1, 2.6, EmpireKit.GOLD]]:
+				var rows: Array = []
+				for q: Array in path:
+					var row: Array = []
+					for j in int(band[2]) + 1:
+						row.append(on.call(q[0], float(q[1]) + float(q[2]) * lerpf(band[0], band[1], float(j) / int(band[2])), sx, band[3]))
+					rows.append(row)
+				for i in rows.size() - 1:
+					for j in int(band[2]):
+						var a: Array = rows[i][j]
+						var b: Array = rows[i][j + 1]
+						var c: Array = rows[i + 1][j + 1]
+						var d: Array = rows[i + 1][j]
+						m.quad_n(a[0], b[0], c[0], d[0], a[1], b[1], c[1], d[1], band[4])
 
 
 ## Its prow's lit rings (each 5 m of light, 29 m of paint aft of it) and the stern's.
@@ -338,19 +381,6 @@ static func _zone(z: float, yn: float, _star: bool, i: int) -> int:
 			var w := y / B
 			if yn * prof(z).y / B > w and yn * prof(z).y / B < w + 4.0 / B and absf(yn) < 0.97:
 				return EmpireKit.LAMP if i % 3 != 2 else EmpireKit.MAIN
-	# (a red band low along the prow, sweeping up its flank to the emblem; aft, one sweeping down)
-	if z < -1250.0 and z > -2300.0 and yn > -0.42 and yn < -0.12:
-		return EmpireKit.ACCENT
-	if z >= -1250.0 and z < -850.0:
-		var c := lerpf(-0.27, 0.42, (z + 1250.0) / 400.0)
-		if absf(yn - c) < 0.15:
-			return EmpireKit.ACCENT
-	if z > 650.0 and z < 1500.0:
-		var c := lerpf(0.42, -0.35, (z - 650.0) / 850.0)
-		if absf(yn - c) < 0.1:
-			return EmpireKit.ACCENT
-	if z > 1500.0 and z < 2100.0 and yn > -0.45 and yn < -0.25:
-		return EmpireKit.ACCENT
 	return EmpireKit.MAIN
 
 
@@ -504,12 +534,13 @@ func _emblems() -> void:
 func _bridge(_seg: int) -> void:
 	var y := prof(-1000.0).y - 10.0
 	var z := -1000.0
-	_piece(_pb(Vector3(150.0, 90.0, 130.0)), "hull", Vector3(0, y + 45.0, z))
-	_piece(_pb(Vector3(153.0, 5.0, 133.0)), "lights", Vector3(0, y + 66.0, z))
-	_piece(_pb(Vector3(153.0, 5.0, 133.0)), "lights", Vector3(0, y + 40.0, z))
-	_piece(_pb(Vector3(100.0, 30.0, 86.0)), "paint", Vector3(0, y + 105.0, z + 8.0))
-	_piece(_pb(Vector3(103.0, 4.0, 89.0)), "lights", Vector3(0, y + 108.0, z + 8.0))
-	_piece(_pb(Vector3(114.0, 5.0, 100.0)), "trim", Vector3(0, y + 122.0, z + 8.0))
+	_soft(_piece(_pb(Vector3(150.0, 62.0, 210.0)), "hull", Vector3(0, y + 31.0, z)), {"oval": 2.3, "belly": 0.03})   # (an island: long and round, stepping in to its glazed top)
+	_soft(_piece(_pb(Vector3(153.0, 5.0, 213.0)), "lights", Vector3(0, y + 44.0, z)), {"oval": 2.3})
+	_soft(_piece(_pb(Vector3(153.0, 5.0, 213.0)), "lights", Vector3(0, y + 24.0, z)), {"oval": 2.3})
+	_soft(_piece(_pb(Vector3(118.0, 34.0, 160.0)), "paint", Vector3(0, y + 78.0, z + 8.0)), {"oval": 2.2, "belly": 0.05})
+	_soft(_piece(_pb(Vector3(128.0, 6.0, 170.0)), "trim", Vector3(0, y + 96.0, z + 8.0)), {"oval": 2.2})
+	_soft(_piece(_pb(Vector3(92.0, 13.0, 120.0)), "lights", Vector3(0, y + 104.0, z + 4.0)), {"oval": 2.2})
+	_soft(_piece(_pb(Vector3(108.0, 26.0, 142.0)), "hull", Vector3(0, y + 122.0, z + 6.0)), {"oval": 2.2, "vault": true})
 	_piece(_pc(2.4, 5.0, 120.0, 6), "steel", Vector3(0, y + 184.0, z + 8.0))
 	_piece(_ps(4.5), "glow", Vector3(0, y + 248.0, z + 8.0)).name = "Beacon"
 
@@ -524,7 +555,7 @@ func _rod(a: Vector3, b: Vector3, ra: float, rb: float, look: String, sides := 1
 	return p
 
 
-## Along its back: its city's towers - two clusters of tall square spires (paint and lit bands up them) and an arch
+## Along its back: its city's towers - two clusters of tall round spires (paint and lit bands up them) and an arch
 ## over them, the length of the ship.
 func _towers(rng: RandomNumberGenerator, _seg: int) -> void:
 	var y := B - 8.0
@@ -535,17 +566,14 @@ func _towers(rng: RandomNumberGenerator, _seg: int) -> void:
 			var at := Vector3(float(s[0]), y, zc + float(s[1]))
 			var h := float(s[2]) * rng.randf_range(0.94, 1.06)
 			var r := h * 0.085
-			var sp := _rod(at, at + Vector3(0, h, 0), r, r * 0.12, "hull", 4)
-			sp.basis = sp.basis * Basis(Vector3.UP, PI * 0.25)
+			_soft(_rod(at, at + Vector3(0, h, 0), r, r * 0.12, "hull", 16), {"drum": 0.0})
 			for f: Array in [[0.18, 0.3, "paint"], [0.5, 0.56, "paint"]]:
 				var ra := lerpf(r, r * 0.12, float(f[0])) * 1.05
 				var rb := lerpf(r, r * 0.12, float(f[1])) * 1.05
-				var band := _rod(at + Vector3(0, h * float(f[0]), 0), at + Vector3(0, h * float(f[1]), 0), ra, rb, f[2], 4)
-				band.basis = band.basis * Basis(Vector3.UP, PI * 0.25)
+				_soft(_rod(at + Vector3(0, h * float(f[0]), 0), at + Vector3(0, h * float(f[1]), 0), ra, rb, f[2], 16), {"drum": 0.03})
 			for f: float in [0.36, 0.42, 0.66]:
 				var rl := lerpf(r, r * 0.12, f) * 1.07
-				var lit := _rod(at + Vector3(0, h * f, 0), at + Vector3(0, h * f + 3.0, 0), rl, rl, "lights", 4)
-				lit.basis = lit.basis * Basis(Vector3.UP, PI * 0.25)
+				_soft(_rod(at + Vector3(0, h * f, 0), at + Vector3(0, h * f + 3.0, 0), rl, rl, "lights", 16), {"drum": 0.0})
 	# (the arch: a half ring along it over the towers)
 	var c := Vector3(0, y, -150.0)
 	var R := 360.0
@@ -558,10 +586,10 @@ func _towers(rng: RandomNumberGenerator, _seg: int) -> void:
 		var mid := (p0 + p1) * 0.5
 		var along := (p1 - p0).normalized()
 		var outv := (mid - c).normalized()
-		for e: Array in [[Vector3(46.0, 34.0, p0.distance_to(p1) + 2.0), 0.0, "hull"], [Vector3(50.0, 5.0, p0.distance_to(p1) + 2.0), 19.0, "trim"],
-				[Vector3(2.0, 2.0, p0.distance_to(p1)), -17.5, "lights"]]:
-			var piece := _piece(_pb(e[0]), e[2], mid + outv * float(e[1]))
-			piece.basis = Basis(along.cross(outv).normalized(), outv, along)
+		var l := p0.distance_to(p1) + 2.0
+		for e: Array in [[Vector3(l, 34.0, 46.0), 0.0, "hull", "arch", 2.6], [Vector3(l, 7.0, 30.0), 17.0, "trim", "arch_crest", 2.0], [Vector3(l, 4.0, 4.0), -17.0, "lights", "arch_lit", 2.0]]:
+			var piece := _soft(_piece(_pb(e[0]), e[2], mid + outv * float(e[1])), {"run": e[3], "sq": e[4], "round": 0.0, "seg": 12})
+			piece.basis = Basis(along, outv, along.cross(outv).normalized())
 
 
 ## The city's block on its back, aft: its floor, its roof, its walls above and at its ends - its sides open from its
@@ -570,9 +598,13 @@ func _city_block() -> void:
 	var c := CITY_AT
 	var W := CITY_W + 4.0
 	var L := CITY_L + 4.0
-	_piece(_pb(Vector3(W * 2.0 + 30.0, 14.0, L * 2.0 + 30.0)), "paint", c - Vector3(0, 7.2, 0))
+	_soft(_piece(_pb(Vector3(W * 2.0 + 52.0, 14.0, L * 2.0 + 52.0)), "paint", c - Vector3(0, 7.2, 0)), {"oval": 6.0})
 	_piece(_pb(Vector3(W * 2.0 + 4.0, 6.0, L * 2.0 + 4.0)), "hull", c + Vector3(0, CITY_H + 3.0, 0))
-	_piece(_pb(Vector3(W * 2.0 + 6.0, 1.6, L * 2.0 + 6.0)), "trim", c + Vector3(0, CITY_H + 6.6, 0))
+	_soft(_piece(_pb(Vector3(W * 2.0 + 14.0, 4.0, L * 2.0 + 14.0)), "trim", c + Vector3(0, CITY_H + 6.0, 0)), {"oval": 7.0})
+	_soft(_piece(_pb(Vector3(W * 2.0 + 4.0, 34.0, L * 2.0 + 4.0)), "hull", c + Vector3(0, CITY_H + 24.0, 0)), {"oval": 3.6, "vault": true})   # (its roof: a shell over the block)
+	for k in 5:   # (ribs over it, lit between)
+		var rz := (k - 2) * L * 0.36
+		_soft(_piece(_pb(Vector3(W * 2.0 - 4.0 - absf(k - 2) * 6.0, 36.0 - absf(k - 2) * 4.0, 5.0)), "paint", c + Vector3(0, CITY_H + 24.6 - absf(k - 2) * 1.6, rz)), {"oval": 2.6, "vault": true})
 	for sx: float in [-1.0, 1.0]:
 		var hh := CITY_H - WINDOW_H
 		_piece(_pb(Vector3(4.0, hh, L * 2.0)), "hull", c + Vector3(sx * (CITY_W + 2.0), WINDOW_H + hh * 0.5, 0))
@@ -581,7 +613,7 @@ func _city_block() -> void:
 		for k in 14:   # (the windows' frames: a mullion every 20 m)
 			var z := -CITY_L + CITY_L * 2.0 * k / 13.0
 			_piece(_pb(Vector3(3.0, WINDOW_H, 1.2)), "steel", c + Vector3(sx * (CITY_W + 1.4), WINDOW_H * 0.5, z))
-	_roundel(c + Vector3(0, CITY_H + 7.5, 0), 34.0)
+	_roundel(c + Vector3(0, CITY_H + 43.5, 0), 22.0)
 
 
 ## Under it: blade fins hanging from its keel, swept back, their edges lit.
@@ -591,14 +623,11 @@ func _fins() -> void:
 		var h: float = f[1]
 		var roll: float = f[2]
 		var top := Vector3(0, -B + 20.0, z)
-		var down := Basis(Vector3.BACK, roll) * Vector3.DOWN
-		var bl := Basis(Vector3.BACK, roll) * Basis(Vector3.RIGHT, -0.32)
-		var fin := _piece(_pb(Vector3(18.0, h, 230.0)), "dark", top + down * h * 0.5)
+		var bl := Basis(Vector3.BACK, roll)
+		var down := bl * Vector3.DOWN
+		var fin := _soft(_piece(_pb(Vector3(24.0, h, 260.0)), "dark", top + down * h * 0.5), {"fin": 0.85, "taper": 0.34, "edge": EmpireKit.LAMP})
 		fin.basis = bl
-		var edge := _piece(_pb(Vector3(20.0, h * 0.96, 2.4)), "lights", top + down * h * 0.5 + bl * Vector3(0, 0, -115.5))
-		edge.basis = bl
-		var tipp := _piece(_pb(Vector3(22.0, 14.0, 240.0)), "paint", top + down * (h - 6.0))
-		tipp.basis = bl
+		_soft(_piece(_pb(Vector3(20.0, 20.0, 120.0)), "paint", top + down * (h - 2.0) + Vector3(0, 0, h * 0.82)), {"pill": 2.2, "ends": 0.4}).basis = bl
 
 
 ## Astern: its engines on its stern's face - two rows of three, blue in their throats - and fins round them.
@@ -607,12 +636,16 @@ func _stern(seg: int) -> void:
 	for row in 2:
 		for col in 3:
 			var at := Vector3((col - 1) * ab.x * 0.58, (row - 0.5) * ab.y * 0.8, HALF_L - 6.0)
-			_rod(at, at + Vector3(0, 0, 70.0), 62.0, 70.0, "steel", maxi(seg, 16))
-			var glow := _rod(at + Vector3(0, 0, 66.0), at + Vector3(0, 0, 68.0), 60.0, 60.0, "engine", maxi(seg, 16))
+			_soft(_rod(at, at + Vector3(0, 0, 74.0), 58.0, 72.0, "steel", maxi(seg, 24)), {"drum": 0.12})
+			_soft(_rod(at + Vector3(0, 0, 22.0), at + Vector3(0, 0, 34.0), 74.0, 76.0, "trim", 24), {"drum": 0.02})
+			var glow := _rod(at + Vector3(0, 0, 73.0), at + Vector3(0, 0, 75.5), 58.0, 60.0, "engine", maxi(seg, 16))
 			glow.name = "Engine"
 	for sx: float in [-1.0, 1.0]:
-		var f := _piece(_pb(Vector3(16.0, 300.0, 260.0)), "paint", Vector3(sx * ab.x * 1.02, 0, HALF_L - 120.0))
-		f.rotation.z = sx * 0.2
+		for up: float in [-1.0, 1.0]:   # (four, spread out from its quarters, swept back)
+			var out := Vector3(sx * 0.86, up * 0.5, 0).normalized()
+			var foot := Vector3(sx * ab.x * 0.72, up * ab.y * 0.5, HALF_L - 210.0)
+			var f := _soft(_piece(_pb(Vector3(22.0, 250.0, 300.0)), "paint", foot + out * 125.0), {"fin": -0.6, "taper": 0.36, "edge": EmpireKit.GOLD})
+			f.basis = Basis(out.cross(Vector3.BACK).normalized(), out, Vector3.BACK).orthonormalized()
 
 
 ## Its empire's marks: horns and spikes along its back, columns, studs, domes.
@@ -653,7 +686,7 @@ func _marks(S: Dictionary, _seg: int) -> void:
 				var r1 := maxf(120.0 * cos(PI * 0.5 * (k + 1) / 5.0), 8.0)
 				var h0 := top.y - 10.0 + 120.0 * sin(PI * 0.5 * k / 5.0)
 				var h1 := top.y - 10.0 + 120.0 * sin(PI * 0.5 * (k + 1) / 5.0)
-				_rod(Vector3(0, h0, z), Vector3(0, h1, z), r0, r1, "paint" if k % 2 == 0 else "hull", 32)
+				_soft(_rod(Vector3(0, h0, z), Vector3(0, h1, z), r0, r1, "paint" if k % 2 == 0 else "hull", 32), {"dome": "back%d" % int(z)})
 
 
 ## Where its city's floor is in the world (its middle, the ship's turn).

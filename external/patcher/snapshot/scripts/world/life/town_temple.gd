@@ -156,6 +156,7 @@ static func build(b, e: Dictionary, _kind: String, emp: String) -> void:
 	_hall(b, e, cw, cv0, cv1, top, wall_slot)
 	if emp == "minoa":   # (its long walls' piers, frescoes and windows: town_facade.gd)
 		(load(CosmosTown.FACADE) as GDScript).call("temple", b, e, at, _box, cw, cv0, cv1, FY, top)
+	(load(CosmosTown.FORM) as GDScript).call("temple", b, e, at, cw, cv0, cv1, FY, top)   # (Mycenae's, the Cyclades': curved)
 	_door(b, e, cv0, top, emp)
 	if peri:
 		_peristyle(b, e, top, emp)

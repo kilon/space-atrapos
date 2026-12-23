@@ -99,6 +99,9 @@ def main():
         i = args.index("--cores")
         cores = int(args[i + 1])
         del args[i:i + 2]
+    warm = "--warm" in args   # (the game's own caches - detail chains, towns - kept from the last run: a game played before)
+    if warm:
+        args.remove("--warm")
     cold = "--cold" in args
     if cold:
         args.remove("--cold")
@@ -122,9 +125,14 @@ def main():
     for c in CACHES:   # (the last run's compiled shaders, unless measuring a first launch)
         if not cold and os.path.isdir(os.path.join(SHADERS, c)):
             shutil.copytree(os.path.join(SHADERS, c), os.path.join(DATA, APP, c), symlinks=True)
+    made = os.path.join(WORK, "fps_made")
+    if warm and os.path.isdir(made):
+        shutil.copytree(made, os.path.join(DATA, APP, "cache"), symlinks=True, dirs_exist_ok=True)
+    print("The game's caches: " + ("kept from the last run" if warm else "empty (a new player's; --warm for a game played before)"))
     print("Shaders: " + ("cold (a first launch)" if cold else "kept from the last run (--cold for a first launch)"))
     with open(os.path.join(DATA, APP, "bot_override.cfg"), "w") as fh:   # (its window never takes the focus - from its first frame)
         fh.write(BOT_OVERRIDE)
+        fh.write(os.environ.get("FPS_OVERRIDE", "").replace("\\n", "\n"))   # (a project setting tried: "\n[rendering]\nx/y=false\n")
     env = dict(os.environ, XDG_DATA_HOME=DATA)
     cmd = ["godot"] + extra + ["--path", ROOT, "--resolution", res, "--position", "0,30", "-s", "tests/fps_tour.gd", "--", "--mute", "--bot", "--window-at=0,30"] + args   # (bot runs: upper-left, muted)
     prof = None
@@ -151,6 +159,9 @@ def main():
         if os.path.isdir(os.path.join(DATA, APP, c)):
             shutil.rmtree(os.path.join(SHADERS, c), ignore_errors=True)
             shutil.copytree(os.path.join(DATA, APP, c), os.path.join(SHADERS, c), symlinks=True)
+    if os.path.isdir(os.path.join(DATA, APP, "cache")):
+        shutil.rmtree(made, ignore_errors=True)
+        shutil.copytree(os.path.join(DATA, APP, "cache"), made, symlinks=True)
     show = False
     for line in p.stdout.splitlines():
         if line.startswith("FPS tour"):

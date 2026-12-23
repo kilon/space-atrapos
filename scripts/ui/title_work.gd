@@ -6,6 +6,7 @@ extends VBoxContainer
 
 const HZ := 10.0
 const CHARACTERS := preload("res://scripts/world/models/android/characters.gd")   # (the characters being made: Stage3D.warm)
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const WIDTH := 380.0
 const TALOS := ["res://scenes/editor/editor.tscn"]   # (+ TalosNav.SCENES["morpheas"], read when asked)
 
@@ -49,15 +50,22 @@ func jobs() -> Array:
 	var cp: Vector2i = CHARACTERS.progress
 	if cp.y > 0 and cp.x < cp.y:
 		out.append(["characters", "Making the characters", cp.x, cp.y])
-	if CosmosWarm.done:
-		var lc := CosmosWarm.loads_count()
+	var cw := LATE.loaded("CosmosWarm")
+	if LATE.busy():
+		out.append(["code", "Loading the world's code", 0, 0])
+	if cw != null and cw.done:
+		var lc: Vector2i = cw.loads_count()
 		if lc.x < lc.y:
 			out.append(["loads", "Loading models and scripts", lc.x, lc.y])
-	var w := CosmosWarm.current
+	var w: Variant = cw.current if cw != null else null
 	if is_instance_valid(w):
 		var p: Dictionary = w.progress()
 		if int(p.total) > 0:
 			out.append(["warm", "Preparing 3D: %s" % p.now if str(p.now) != "" else "Preparing 3D", int(p.done), int(p.total)])
+	if Engine.has_meta("pirate_camp_warm_job"):
+		var pc: Vector2i = load("res://scripts/world/looks/pirate_camp_look.gd").call("warm_progress")
+		if pc.y > 0:
+			out.append(["camps", "Building the pirate camps", pc.x, pc.y])
 	var dw := get_node_or_null("/root/DocWarm")   # (the Archive's 3D examples, built once and kept - DocWarm)
 	if dw != null and dw.has_method("busy") and dw.call("busy"):
 		var dp: Vector2i = dw.call("progress")

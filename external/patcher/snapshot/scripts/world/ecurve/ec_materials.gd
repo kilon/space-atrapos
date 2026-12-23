@@ -141,6 +141,8 @@ static var _defs := {}         # id -> a definition set by `define` (over the bu
 static var _table: ImageTexture
 static var _image: Image
 static var _version := 0
+static var _written := {}      # number -> true: its row is in the table
+static var _grow_due := false
 static var _mats := {}
 
 
@@ -160,6 +162,8 @@ static func _load() -> void:
 				if not _ids.has(k) and not _names.has(n):
 					_ids[k] = n
 					_names[n] = k
+				elif _ids.has(k) and not _names.has(n):
+					_names[n] = k   # (the user's number for what's the game's own since: its row kept - meshes are cached with it)
 	_load_mine()
 
 
@@ -169,11 +173,9 @@ static func number_of(id: String) -> int:
 	_lock.lock()
 	_load()
 	var n := int(_ids.get(id, -1))
-	var grown := false
 	if n < 0:
 		_merge_game_ids()   # (the game's file grown since it was read - a running game's live reload: its ids first)
 		n = int(_ids.get(id, -1))
-		grown = n >= 0
 	if n < 0:
 		n = USER_FROM
 		while _names.has(n):
@@ -182,8 +184,10 @@ static func number_of(id: String) -> int:
 		_names[n] = id
 		_save_user()
 	_lock.unlock()
-	if _image != null and (n >= _image.get_height() or grown):
-		(func(): _rebuild()).call_deferred()   # (a row past the table's end - or a game id new since the table was made, its row never written: the table made again, on the main thread)
+	if _image != null and not _written.has(n):
+		if not _grow_due:   # (once a frame, however many: a camp's four new ones made the whole table four times - 300 ms)
+			_grow_due = true
+			(func(): _grow()).call_deferred()   # (on the main thread: the rows past the table's end, or never written, put in)
 	return n
 
 
@@ -219,16 +223,17 @@ static func all_ids() -> PackedStringArray:
 	ns.sort()
 	var out := PackedStringArray()
 	for n in ns:
-		out.append(_names[n])
+		if int(_ids.get(_names[n], -1)) == int(n):   # (not a second number of one: _load)
+			out.append(_names[n])
 	_lock.unlock()
 	return out
 
 
 static func _save_user() -> void:
 	var mine := {}
-	for k: String in _ids:
-		if int(_ids[k]) >= USER_FROM:
-			mine[k] = int(_ids[k])
+	for n: int in _names:
+		if n >= USER_FROM:
+			mine[_names[n]] = n
 	DirAccess.make_dir_recursive_absolute(USER_IDS.get_base_dir())
 	var f := FileAccess.open(USER_IDS, FileAccess.WRITE)
 	if f:
@@ -1015,23 +1020,43 @@ static func table() -> ImageTexture:
 	return _table
 
 
+## The table made whole.
 static func _rebuild() -> void:
-	var ids := all_ids()
+	_image = null
+	_written = {}
+	_grow()
+
+
+## The rows not in the table yet put in it (all of them, there being none), the image made taller when it must be.
+static func _grow() -> void:
+	_grow_due = false
+	_lock.lock()
+	_load()
+	var names := _names.duplicate()
+	_lock.unlock()
 	var rows := 1
-	for id in ids:
-		rows = maxi(rows, number_of(id) + 1)
-	var img := Image.create_empty(ROW, rows, false, Image.FORMAT_RGBAF)
-	_image = img
-	for id in ids:
-		_write_row(number_of(id), row_of(def_of(id)))
+	for n: int in names:
+		rows = maxi(rows, n + 1)
+	var taller := _image == null or _image.get_height() < rows
+	if taller:
+		var img := Image.create_empty(ROW, rows + 32, false, Image.FORMAT_RGBAF)   # (some to spare: the next ones only written)
+		if _image != null:
+			img.blit_rect(_image, Rect2i(Vector2i.ZERO, _image.get_size()), Vector2i.ZERO)
+		_image = img
+	for n: int in names:
+		if not _written.has(n):
+			_write_row(n, row_of(def_of(names[n])))
 	if _table == null:
-		_table = ImageTexture.create_from_image(img)
+		_table = ImageTexture.create_from_image(_image)
+	elif taller:
+		_table.set_image(_image)   # (the same resource: every material holding it sees the new rows)
 	else:
-		_table.set_image(img)   # (the same resource: every material holding it sees the new rows)
+		_table.update(_image)
 	_version += 1
 
 
 static func _write_row(n: int, r: PackedFloat32Array) -> void:
+	_written[n] = true
 	for t in ROW:
 		_image.set_pixel(t, n, _tx(r, t))
 

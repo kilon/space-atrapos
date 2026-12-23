@@ -828,6 +828,10 @@ class Mesher:
 		for op: Array in ops:
 			callv(op[0], op[1])
 
+	## A smooth curved body through `keys` (ShipKit.loft's), as an op.
+	func turned(keys: Array, zone: Variant, caps := [true, true], seg := 24, g := 0.0) -> void:
+		(ShipKit as GDScript).call("loft", self, keys, zone, caps, seg, g)   # (by name: Morpheas compiles this file on the side, its Mesher another class to ShipKit's typed one)
+
 	## A box (`size` full) placed by `xf`.
 	func box(size: Vector3, xf: Transform3D, zone: int) -> void:
 		var h := size * 0.5

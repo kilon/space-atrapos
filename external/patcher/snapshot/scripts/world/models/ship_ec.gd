@@ -592,7 +592,42 @@ class Rec extends EmpireKit.Mesher:
 				for s in 4:
 					dir[Vector2i(nf[fi * 4 + s], nf[fi * 4 + (s + 1) % 4])] = true
 			o["_dir"] = dir
+			_loose_off(o)
 		_out = []
+
+	## Object o's points no face has any more taken out (after ec_drop: none left floating in Edit mode).
+	func _loose_off(o: Dictionary) -> void:
+		var p: PackedVector3Array = o["p"]
+		var f: PackedInt32Array = o["f"]
+		var map := PackedInt32Array()
+		map.resize(p.size())
+		map.fill(-1)
+		for i in f:
+			map[i] = 0
+		var np := PackedVector3Array()
+		var npf := PackedByteArray()
+		var pf: PackedByteArray = o.get("pf", PackedByteArray())
+		for i in p.size():
+			if map[i] == 0:
+				map[i] = np.size()
+				np.append(p[i])
+				if i < pf.size():
+					npf.append(pf[i])
+		if np.size() == p.size():
+			return
+		for i in f.size():
+			f[i] = map[f[i]]
+		o["p"] = np
+		o["pf"] = npf
+		o["f"] = f
+		var e := {}   # (their order kept: an edge's controls run the same way)
+		for k: Vector2i in o["e"]:
+			e[Vector2i(map[k.x], map[k.y])] = o["e"][k]
+		o["e"] = e
+		var dir := {}
+		for k: Vector2i in o["_dir"]:
+			dir[Vector2i(map[k.x], map[k.y])] = true
+		o["_dir"] = dir
 
 	## The whole as the old Mesher's arrays (triangles, no index: vertex, normal, colour - the face's `fa` - and uv: the
 	## face's 0..1, a roundel's its disc's), meshed by the shared mesher. `ranges` tells which object's (and face's)
@@ -1024,11 +1059,20 @@ static func door_ring(ring: Array, dw: float, y0: float, y1: float, z: float) ->
 static func model(d: Object, name := "ship") -> Dictionary:
 	var layers := {}
 	var order: Array = []
+	var stowed: Array = []
+	var of := {}      # (a moving part's recorders: the part it's shown with - [its id, folded away in flight])
+	for p: Dictionary in d.parts:
+		of[p["skin"]] = [str(p.get("of", "hull")), false]
+		of[p["m"]] = [str(p.get("of", "hull")), true]
 	for w: Array in walk(d):
 		var r: Rec = w[0]
 		var o0: Dictionary = r.objs[int(w[1])]
 		r._finalize(o0)
 		var o := Rec.clean(o0)
+		if of.has(r):
+			o["part"] = of[r][0]
+			if of[r][1]:
+				stowed.append(str(w[5]))
 		var lid: String = w[2]
 		if not layers.has(lid):
 			var o2: Dictionary = (w[4] as Dictionary).duplicate()
@@ -1042,7 +1086,9 @@ static func model(d: Object, name := "ship") -> Dictionary:
 	var ls: Array = []
 	for lid in order:
 		ls.append(layers[lid])
-	return ECM.make(name, ls)
+	var out := ECM.make(name, ls)
+	out["stowed"] = stowed   # (objects a ship in flight doesn't show: its legs, ramp, door folded away)
+	return out
 
 
 ## Every drawn object of design `d` as the model names it: [[recorder, index in its objs, layer id, layer name, layer

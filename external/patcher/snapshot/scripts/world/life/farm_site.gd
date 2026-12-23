@@ -31,6 +31,7 @@ const PEOPLE_NEAR := 320.0      # m from the camera: a person's model made
 const PEOPLE_FAR := 420.0
 const FIELD_VIS := 3200.0       # m: a field's ground seen this far
 const NEAR_VIS := 650.0         # ...its walls and vines
+const WHOLE := 110.0            # m past a field's edge: its grain and hedges one mesh each (nearer: their 16 m blocks)
 const TREE_VIS := 1100.0        # ...its olive trees
 const WAIT_ROADS := 25.0        # s: the most it waits for its world's roads (and waters) to be made
 const WALK := 1.3               # m/s: a farmer on foot
@@ -134,8 +135,8 @@ func tick(dt: float, focus: Vector3) -> void:
 		_life(d)
 		_holes(d)
 		_beds(focus)
-		_trees(focus)
 		_grove_wind()
+	_trees(focus)
 	_animate(dt, focus)
 
 
@@ -214,7 +215,46 @@ func _start(dt: float) -> void:
 	var emp := str(site.get("empire", ""))
 	var out := {}
 	_out = out
-	_job = Jobs.add(func(): out.merge(_made(sh, s, towns, pts, cold, soil, emp)), false, "farmland")
+	var F: GDScript = get_script()   # (called on the script, never on this node: the job goes on by itself when you leave - _exit_tree)
+	_job = Jobs.add(func(): F.call("_work_out", out, sh, s, towns, pts, cold, soil, emp), false, "farmland")
+
+
+## (A worker's) The farmland worked out into `out`.
+static func _work_out(out: Dictionary, sh: PlanetShape, s: Dictionary, towns: Array, pts: Array, cold: bool, soil: Color, emp: String) -> void:
+	var r := _made(sh, s, towns, pts, cold, soil, emp)
+	for f: Dictionary in r.get("fields", []):   # (each field's 16 m blocks as one mesh too, for further off: _put_one)
+		f["whole"] = {"Canopy": _joined(f.get("canopy", [])), "Hedges": _joined(f.get("hedges", []))}
+	out.merge(r)
+
+
+## (Any thread) Meshes' arrays joined into one.
+static func _joined(arrs: Array) -> Array:
+	var out: Array = []
+	if arrs.size() < 2:
+		return out
+	for a: Array in arrs:
+		if a.size() != Mesh.ARRAY_MAX or a[Mesh.ARRAY_VERTEX] == null or (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
+			continue
+		if out.is_empty():
+			out = a.duplicate()
+			if out[Mesh.ARRAY_INDEX] == null:   # (not indexed: as it is, its corners in order)
+				out[Mesh.ARRAY_INDEX] = PackedInt32Array(range((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
+			continue
+		var n: int = (out[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var ix: PackedInt32Array = out[Mesh.ARRAY_INDEX]
+		if a[Mesh.ARRAY_INDEX] == null:
+			for i in (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+				ix.append(n + i)
+		else:
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				ix.append(n + i)
+		out[Mesh.ARRAY_INDEX] = ix
+		for k in Mesh.ARRAY_MAX:
+			if k != Mesh.ARRAY_INDEX and out[k] != null and a[k] != null:
+				var v: Variant = out[k]
+				v.append_array(a[k])
+				out[k] = v
+	return out
 
 
 ## (A worker's) make()'s result - read back if made before for this world, city and roads with this code (town_cache.gd).
@@ -361,6 +401,20 @@ func _put_one() -> void:
 				(get_meta("beds") as Array).append({"i": int(q[1]), "at": _ground.call(cos(am) * rm, sin(am) * rm), "r": rad, "pl": pl, "nodes": []})
 			for part: Array in [["Canopy", f.get("canopy", []), 58.0, FIELD_VIS], ["Hedges", f.get("hedges", []), 108.0, NEAR_VIS]]:
 				var arrs: Array = part[1]
+				# (from WHOLE m past its edge the field's blocks are one mesh - Godot's visibility parent: the blocks show only
+				# while it's hidden, by its range's beginning - four hundred blocks were a quarter of a farmland's draw calls)
+				var whole: Array = (f.get("whole", {}) as Dictionary).get(str(part[0]), [])
+				var one := ""
+				if not whole.is_empty():
+					var wm := MeshInstance3D.new()
+					wm.name = "%sAll%d" % [str(part[0]), int(q[1])]
+					wm.mesh = FL.mesh_of(whole)
+					wm.material_override = material()
+					wm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					wm.visibility_range_begin = rad + WHOLE
+					wm.visibility_range_end = float(part[3])
+					add_child(wm)
+					one = "../" + String(wm.name)
 				for bi in arrs.size():
 					var cm := MeshInstance3D.new()
 					cm.name = "%s%d_%d" % [str(part[0]), int(q[1]), bi]
@@ -369,6 +423,9 @@ func _put_one() -> void:
 					cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					cm.visibility_range_begin = float(part[2])   # (near you: the plants themselves instead)
 					cm.visibility_range_end = float(part[3])
+					if one != "":
+						cm.visibility_parent = NodePath(one)
+						cm.visibility_range_end = rad * 2.0 + WHOLE + 20.0
 					_shelve(cm)
 		"building":
 			var d: Dictionary = q[2]
@@ -534,11 +591,29 @@ func _grove(xfs: Array, fi: int, what := "olive") -> void:
 
 ## The groves' squares, each level of detail in the scene only while it can be seen from `focus`: a world turns with its
 ## day, and everything on it is placed again at each step - 1,900 squares of trees nobody saw cost 5 ms a step.
+## Looked over again only once you've moved a few metres (the margins below are wider) or pieces were added, a slice a
+## frame: all of them four times a second was a 3 ms jolt each.
+const TREES_STEP := 5.0
+const TREES_SLICE := 120
 func _trees(focus: Vector3) -> void:
-	var at := to_local(focus)
-	var left := 80   # (put in or taken out a look)
+	var list: Array = get_meta("trees", [])
+	if list.is_empty():
+		return
+	var i := int(get_meta("trees_i", -1))
+	if i < 0 or i >= list.size():   # (the last look done: another one due?)
+		var now := to_local(focus)
+		if int(get_meta("trees_n", -1)) == list.size() and now.distance_squared_to(get_meta("trees_at", Vector3.INF)) < TREES_STEP * TREES_STEP:
+			return
+		set_meta("trees_at", now)
+		set_meta("trees_n", list.size())
+		i = 0
+	var at: Vector3 = get_meta("trees_at")
+	var end := mini(i + TREES_SLICE, list.size())
+	var left := 12   # (put in or taken out a frame)
 	var gone := false
-	for e: Array in get_meta("trees", []):
+	while i < end and left > 0:
+		var e: Array = list[i]
+		i += 1
 		if not is_instance_valid(e[0]) or (e[0] as Node).is_queued_for_deletion():   # (a bed left behind: _beds)
 			gone = true
 			continue
@@ -553,10 +628,10 @@ func _trees(focus: Vector3) -> void:
 		else:
 			add_child(mi)
 		left -= 1
-		if left <= 0:
-			break
+	set_meta("trees_i", i)
 	if gone:
-		set_meta("trees", (get_meta("trees") as Array).filter(func(e): return is_instance_valid(e[0]) and not (e[0] as Node).is_queued_for_deletion()))
+		set_meta("trees", list.filter(func(e): return is_instance_valid(e[0]) and not (e[0] as Node).is_queued_for_deletion()))
+		set_meta("trees_i", -1)
 
 
 ## A piece seen only between two distances (its visibility range): put in the scene, and taken out, by _trees.
@@ -671,8 +746,17 @@ func _life(d: float) -> void:
 			made = x.ensure_model()   # (one a tick)
 
 
+const Pace := preload("res://scripts/core/pace.gd")
+
+
 func _animate(dt: float, focus: Vector3) -> void:
-	var vs: Array = plan["vehicles"]
+	# (none of them within 15 m of you - nor you on one: 60 times a second for the near ones, 30 with all past 60 m)
+	var nearest := float(get_meta("anim_near", 0.0))
+	if nearest > 15.0:
+		dt = Pace.due(self, dt, 60.0 if nearest < 60.0 else 30.0)
+		if dt <= 0.0:
+			return
+	nearest = INF
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var cp := cam.global_position if cam else focus
 	for i in _v.size():
@@ -680,16 +764,18 @@ func _animate(dt: float, focus: Vector3) -> void:
 		if v == null or not is_instance_valid(v):
 			continue
 		var cd: float = (v as Node3D).global_position.distance_to(cp)
+		nearest = minf(nearest, cd)
 		var k := int(v.get_meta("skip", 0)) + 1
-		var every := 1 if cd < 120.0 else (2 if cd < 350.0 else (4 if cd < 900.0 else 12))   # (far: posed now and then - past 120 m every other frame)
+		var every := 1 if cd < 60.0 else (2 if cd < 200.0 else (4 if cd < 500.0 else 12))   # (far: posed now and then - past 60 m every other time)
 		v.set_meta("skip", k % every)
 		if k % every == 0 or every == 1:
 			_pose_vehicle(i, false)
 			(load(RIDE) as GDScript).dust(v, str(v.get_meta("phase", "park")) != "park", cd)
 	for v: Node3D in loaders():
 		var cd: float = v.global_position.distance_to(cp)
+		nearest = minf(nearest, cd)
 		var k := int(v.get_meta("skip", 0)) + 1
-		var every := 1 if cd < 120.0 else (2 if cd < 350.0 else (4 if cd < 900.0 else 12))
+		var every := 1 if cd < 60.0 else (2 if cd < 200.0 else (4 if cd < 500.0 else 12))
 		v.set_meta("skip", k % every)
 		if k % every == 0 or every == 1:
 			_pose_loader(v, false)
@@ -699,13 +785,15 @@ func _animate(dt: float, focus: Vector3) -> void:
 		if not is_instance_valid(x):
 			continue
 		var fd: float = x.global_position.distance_to(cp)
+		nearest = minf(nearest, fd)
 		var fk := int(x.get_meta("skip", fi)) + 1
-		var fe := 1 if fd < 120.0 else (3 if fd < 350.0 else 8)   # (far: placed now and then, as the vehicles)
+		var fe := 1 if fd < 50.0 else (2 if fd < 120.0 else (4 if fd < 350.0 else 10))   # (far: placed now and then, as the vehicles)
 		x.set_meta("skip", fk % fe)
 		if fe == 1 or fk % fe == 0:
 			_place_folk(x, int(x.get_meta("plan_i", fi)))
 		if x.visible:
 			openers.append(x.global_position)
+	set_meta("anim_near", nearest)
 	for b in _b:
 		if is_instance_valid(b):
 			b.doors_tick(b.global_position.distance_to(focus) < 70.0, openers, dt)
@@ -983,12 +1071,21 @@ static func vmesh(kind: String, emp: String) -> Dictionary:
 		_vmeshes[key] = [Jobs.add(func(): out["d"] = FHL.build(sd, {"kind": kind, "empire": emp}), false, "farm vehicle"), out]
 		return {}
 	var j: Array = have
-	if not Jobs.done(int(j[0])):
-		return {}
-	Jobs.wait(int(j[0]))
+	if int(j[0]) >= 0:
+		if not Jobs.done(int(j[0])):
+			return {}
+		Jobs.wait(int(j[0]))
+		j[0] = -1
 	var d: Dictionary = j[1].get("d", {})
-	var made := {}
-	for k in d:
+	if j.size() < 3:
+		j.append({})
+	var made: Dictionary = j[2]
+	var t0 := Time.get_ticks_usec()
+	for k in d:   # (its meshes a few a frame: one whole at once was a stutter as its field came near)
+		if made.has(k):
+			continue
+		if Time.get_ticks_usec() - t0 > 1000:
+			return {}
 		if d[k] is Array and (d[k] as Array).size() == Mesh.ARRAY_MAX:
 			var am := ArrayMesh.new()
 			if d[k][Mesh.ARRAY_VERTEX] != null and not (d[k][Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
@@ -1005,8 +1102,9 @@ static func vmesh_now(kind: String, emp: String) -> Dictionary:
 	var m := vmesh(kind, emp)
 	while m.is_empty():
 		var j = _vmeshes.get(kind + "|" + emp)
-		if j is Array:
+		if j is Array and int(j[0]) >= 0:
 			Jobs.wait(int(j[0]))
+			j[0] = -1
 		m = vmesh(kind, emp)
 	return m
 
@@ -1019,5 +1117,5 @@ func _exit_tree() -> void:
 		remove_meta("trees")
 	_holes_off()
 	if _job >= 0:
-		Jobs.wait(_job)   # (its worker waited for: never left running on a freed node's data)
+		Jobs.drop(_job)   # (let go, not waited for - it touches nothing of this node: a jump from a city just come to stood still 6 s)
 		_job = -1

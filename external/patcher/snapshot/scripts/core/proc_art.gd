@@ -11,6 +11,7 @@ signal baked
 signal art_changed
 signal progress_changed(value: float, label: String)
 
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const SPRITES := "res://data/sprites/"
 
 var progress := 0.0
@@ -35,15 +36,23 @@ func load_scenes(paths: Array) -> void:
 	_scene_queue = paths.filter(func(p): return not scenes.has(p))
 	scenes_total = _scene_queue.size()
 	scenes_done = _scene_queue.is_empty()
+	await LATE.wait()   # (their scripts first, all at once)
 	while not _scene_queue.is_empty():
 		var p: String = _scene_queue[0]
 		ResourceLoader.load_threaded_request(p, "", false)
+		var tries := 0
 		while true:
 			var st := ResourceLoader.load_threaded_get_status(p)
 			if st == ResourceLoader.THREAD_LOAD_LOADED:
 				scenes[p] = ResourceLoader.load_threaded_get(p)
 				break
-			if st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			if st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and tries < 5:   # (the warm-up asked for it too and took it first
+				if ResourceLoader.has_cached(p):                                   # - loading it here froze the title 0.5 s: in the cache, or asked for again)
+					scenes[p] = load(p)
+					break
+				tries += 1
+				ResourceLoader.load_threaded_request(p, "", false)
+			elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				push_warning("Background load failed, loading normally: " + p)
 				scenes[p] = load(p)
 				break
@@ -86,8 +95,8 @@ func _ready() -> void:
 ## first material was its whole compile - 15 to 110 ms (the towns' buildings) - and on a worker it held the main
 ## thread as long. Kept for the run (a shader's compiled form lives while it's used).
 const BOOT_SHADERS := ["building", "creature", "aeromanta", "leaf_flora", "road", "rock", "empire", "monster", "mammoth",
-	"terrain", "underwater_life", "fox", "flora", "water_surface", "dragonfly", "cave", "dragonfly_wing", "cave_water",
-	"sky_whale", "kraken", "canopy", "deposit", "water"]
+	"terrain", "underwater_life", "fox", "flora", "water_surface", "dragonfly", "cave",
+	"sky_whale", "deposit", "farm", "creature_skin", "underwater_flora", "fish"]   # (18 ms and more each; the lighter ones a frame each, behind the title)
 
 
 func _boot_shaders() -> void:
@@ -97,19 +106,30 @@ func _boot_shaders() -> void:
 	var paths: Array = []
 	for n: String in BOOT_SHADERS:
 		paths.append("res://shaders/world/%s.gdshader" % n)
+	paths += ["res://shaders/pbr_vc.gdshader", "res://shaders/world/ecurve/ec_material.gdshader", "res://shaders/world/ecurve/ec_glass.gdshader"]   # (the ECurves' two:
+	# 110-130 ms each - they froze the title just after it showed)
+	var first := paths.size()
 	for f: String in DirAccess.get_files_at("res://shaders/world"):   # (then every other world shader: the air under water, the
 		f = f.trim_suffix(".remap")                                     # giants' insides, the shield... - each a hitch at the title)
 		if f.ends_with(".gdshader") and not "res://shaders/world/" + f in paths:
 			paths.append("res://shaders/world/" + f)
-	paths += ["res://shaders/pbr_vc.gdshader", "res://shaders/outline.gdshader", "res://shaders/outline_mark.gdshader"]
-	for path: String in paths:
+	paths += ["res://shaders/outline.gdshader", "res://shaders/outline_mark.gdshader"]
+	Engine.set_meta("boot_shaders", keep)
+	for i in paths.size():
+		var path: String = paths[i]
+		if i >= first:
+			await get_tree().process_frame
 		if ResourceLoader.exists(path):
 			var m := ShaderMaterial.new()
 			m.shader = load(path)
 			keep.append(m)
-	keep.append(EmpireKit.cut_mat(EmpireKit.make_mat("hull", "minoa")))   # (the hulls' cutaway shader compiled: a material of its own -
-	# never mat()'s shared one, cached here before the noise exists: every Minoan hull drawn grey, without its paint)
 	Engine.set_meta("boot_shaders", keep)
+	await LATE.wait()   # (behind the title)
+	for i in 4:   # (not all in the frame it's in: the title's warm-up begins there)
+		await get_tree().process_frame
+	var ek := LATE.of("EmpireKit")
+	keep.append(ek.cut_mat(ek.make_mat("hull", "minoa")))   # (the hulls' cutaway shader compiled: a material of its own -
+	# never mat()'s shared one, cached here before the noise exists: every Minoan hull drawn grey, without its paint)
 
 
 ## Quitting: the memory pool emptied while what it points at still exists
@@ -124,13 +144,13 @@ func _exit_tree() -> void:
 	# (the builds kept for the whole run - the empires' ship designs, your hull and its rooms, the noise,
 	# the planets' maps - collected: a task left in the pool at exit was freed after its script went,
 	# and the game crashed as it closed)
-	EmpireHulls.finish()
-	CosmosShip.finish_tasks()
-	CosmosShipInterior.finish_tasks()
-	Cosmos.finish_tasks()
-	PlanetMapPage.finish_tasks()
+	LATE.finish()   # (quit while the world's code was still coming in: the one at work let finish - never left on its thread)
+	for c: Array in [["EmpireHulls", "finish"], ["CosmosShip", "finish_tasks"], ["CosmosShipInterior", "finish_tasks"], ["Cosmos", "finish_tasks"],
+			["PlanetMapPage", "finish_tasks"], ["CosmosHullGrid", "finish_tasks"]]:
+		var s := LATE.loaded(c[0])
+		if s != null:
+			s.call(c[1])
 	LodKit.finish_tasks()
-	CosmosHullGrid.finish_tasks()
 	Jobs.finish_dropped()   # (the jobs let go - a town's build, its owner gone - still running)
 
 
@@ -196,6 +216,8 @@ func _refresh_built() -> void:
 
 
 func _process(_delta: float) -> void:
+	if Engine.get_process_frames() % 60 == 0 and not (get_tree().current_scene != null and get_tree().current_scene.has_method("build_settled")):
+		LodKit.sweep()   # (at the title nothing else lets go of a left world's levels of detail)
 	if real_serial != _refreshed_serial and Time.get_ticks_msec() / 1000.0 >= _refresh_at:
 		_refresh_at = Time.get_ticks_msec() / 1000.0 + REFRESH_EVERY
 		_refresh_built()
@@ -271,7 +293,10 @@ func _load_all() -> void:
 		await get_tree().process_frame
 	stage = "Characters: 3D models"
 	progress_changed.emit(progress, stage)
-	await Stage3D.warm(get_tree())           # (loaded, made, their shaders compiled - unseen)
+	await LATE.wait()
+	for i in 8:
+		await get_tree().process_frame
+	await LATE.of("Stage3D").warm(get_tree())           # (loaded, made, their shaders compiled - unseen)
 	progress = 1.0
 	stage = "Ready"
 	_loading = false

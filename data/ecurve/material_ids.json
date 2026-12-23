@@ -329,6 +329,10 @@
   "char.skl_leather": 324,
   "char.skl_sockethide": 325,
   "char.skl_toothbone": 326,
-  "char.spa_crest2": 327
+  "char.spa_crest2": 327,
+  "pirate.banner_uv": 328,
+  "pirate.sheet_red": 329,
+  "pirate.sheet": 330,
+  "pirate.blade": 331
  }
 }

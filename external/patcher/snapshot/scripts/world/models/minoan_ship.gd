@@ -14,9 +14,15 @@ extends RefCounted
 ## inside are laid out within it (CosmosShipInterior; the skin rounds its corners a little outside it).
 ## Two decks inside (ShipInteriorLook): the engine room and the hold on the lower, level with the tail's doorway's sill;
 ## the bridge, the quarters and the lounge a storey (ShipInteriorLook.DECK) over it - the hull a storey taller for them.
-const HULL := [[-28.0, 1.8, 1.2, -1.2, 0.6], [-25.5, 4.8, 4.0, -2.4, 1.4], [-21.0, 6.8, 6.4, -3.0, 1.9],
-	[-12.0, 7.4, 7.1, -3.1, 1.6], [4.0, 7.6, 7.2, -3.2, 1.6], [16.0, 7.2, 7.0, -3.0, 1.6], [22.4, 6.2, 6.4, -2.8, 1.6]]
-const SPINE := [[-15.0, 1.0, 7.5, 6.4, 0.4], [-11.0, 3.2, 9.0, 6.4, 1.0], [9.0, 3.4, 9.2, 6.4, 1.0], [14.5, 2.4, 8.4, 6.4, 0.8]]
+## Its flanks, back and belly bowed since 2026-12-23 (a rounder section, SQUARE, drawn out 7 % so the squarer old one -
+## what the rooms are laid out in - still fits inside it).
+const HULL := [[-28.0, 1.94, 1.29, -1.29, 0.6], [-25.5, 5.16, 4.24, -2.64, 1.4], [-21.0, 7.31, 6.75, -3.35, 1.9],
+	[-12.0, 7.96, 7.48, -3.48, 1.6], [4.0, 8.17, 7.59, -3.59, 1.6], [16.0, 7.74, 7.38, -3.38, 1.6], [22.4, 6.39, 6.54, -2.94, 1.6]]
+const SQUARE := 3.2               # (its section's squareness: 2 an ellipse, 4.8 as it was; the stern's a little squarer)
+const SQUARE_STERN := 3.8
+## The spine: a long drop on its back, fullest over the hold, drawn out to nothing fore and aft.
+const SPINE := [[-15.0, 0.5, 7.7, 6.6, 0.4], [-12.0, 2.1, 8.6, 6.4, 1.0], [-6.0, 3.3, 9.4, 6.4, 1.0], [1.0, 3.5, 9.6, 6.4, 1.0], [8.0, 3.0, 9.1, 6.4, 1.0],
+	[14.0, 1.9, 8.2, 6.4, 0.8], [19.0, 0.4, 7.2, 6.4, 0.4]]
 ## The nacelles' middles (x, y): two a side.
 const NACELLES := [Vector2(-10.1, -0.4), Vector2(10.1, -0.4), Vector2(-9.7, 5.6), Vector2(9.7, 5.6)]
 const NACELLE_R := 2.5
@@ -147,7 +153,7 @@ const PARTS := [
 			["spine_shift", 0.0, -8.0, 6.0, "The spine moved forward (under 0) or back (m)."],
 			["spine_fore_width", 1.0, 0.3, 3.0, "The spine's front narrower or blunter (x its own)."],
 			["spine_aft_width", 1.0, 0.3, 2.0, "The spine's back narrower or fuller (x its own)."],
-			["spine_squareness", 3.6, 1.5, 8.0, "Its upper half rounder (low) or squarer (high)."],
+			["spine_squareness", 2.5, 1.5, 8.0, "Its upper half rounder (low) or squarer (high)."],
 			["spine_rounding", 8.0, 2.0, 12.0, "Its lower half rounder (low) or squarer (high), where it meets the hull."],
 		]],
 		["Paint and lights", [
@@ -276,7 +282,7 @@ const PARTS := [
 			["pod_plate_inset", 1.0, 0.0, 2.5, "How far in from the pods' edges their bottom plates are (m)."],
 			["pod_plate_depth", 0.1, 0.02, 0.4, "How thick the pods' bottom plates are (m)."],
 			["rail_size", 1.0, 0.0, 3.0, "The steel rails along the pods' sides (x their own; 0 none)."],
-			["rail_length", 0.8, 0.2, 1.0, "How much of each pod's length its rails run."],
+			["rail_length", 0.6, 0.2, 1.0, "How much of each pod's length its rails run."],
 			["rail_height", 1.0, 0.3, 1.6, "How tall the pods' rails are (x their own)."],
 		]],
 	], ["0", "1", "2"]],
@@ -493,7 +499,7 @@ static func fit(props := {}) -> Dictionary:
 static func _fit(d: ShipKit.Design) -> Dictionary:
 	var base: Array = []
 	for s: Array in HULL:
-		base.append([float(s[0]) / S, float(s[1]) / S, float(s[2]) / S, float(s[3]) / S, (float(s[2]) + float(s[3])) * 0.5 / S, 4.8, 4.8])
+		base.append([float(s[0]) / S, float(s[1]) / S, float(s[2]) / S, float(s[3]) / S, (float(s[2]) + float(s[3])) * 0.5 / S, _square(s), _square(s)])
 	var sh: Array = ShipKit._shaped(d, base)
 	var same := sh == base
 	var door: Array = DOOR.duplicate()
@@ -507,6 +513,10 @@ static func _fit(d: ShipKit.Design) -> Dictionary:
 		door = [minf(float(DOOR[0]) * dw, float(last[1]) * S - 0.45), y0, maxf(y1, y0 + 1.9)]
 	return {"secs": sh, "base": base, "door": door, "floor": door[1], "tail": _z(d, float(HULL[HULL.size() - 1][0])), "same": same,
 		"z": [float(d.p("nose_length")), float(d.p("tail_length"))]}
+
+
+static func _square(s: Array) -> float:
+	return SQUARE_STERN if s == HULL[HULL.size() - 1] else SQUARE
 
 
 ## How much the hull has grown at `z` (m, along the ship as shaped) from its sections as drawn: (half width, top,
@@ -878,6 +888,7 @@ static func _pods(d: ShipKit.Design, h: ShipKit.Hull, f: Dictionary, ids: Array)
 	var inset := float(d.p("pod_plate_inset"))
 	var pd := float(d.p("pod_plate_depth"))
 	var lamp := int(d.p("pod_lamp"))
+	var A: GDScript = load(ARMOUR)
 	for i in pods.size():
 		var pod: Array = pods[i]
 		var z := _z(d, _scl(float(pod[0]), -2.0, float(d.p("pod_spacing"))) + float(d.p("pod_shift")))
@@ -890,9 +901,13 @@ static func _pods(d: ShipKit.Design, h: ShipKit.Hull, f: Dictionary, ids: Array)
 		d.use(id)
 		ids.append(id)
 		d.joint("hull", id, Vector3(0, h.bot(z), z), Vector3.DOWN, Vector3.FORWARD)
-		d.core.boxat(Vector3(w, 0.8 * ph, l), Vector3(0, yc, z), zone)
+		var rings: Array = []   # (a long blister: narrow at its ends, its corners round)
+		for k: Array in [[-0.5, 0.5, 0.5], [-0.42, 0.82, 0.86], [-0.3, 1.0, 1.0], [0.3, 1.0, 1.0], [0.42, 0.82, 0.86], [0.5, 0.5, 0.5]]:
+			var hh := (0.4 * ph + 0.1) * float(k[2])
+			rings.append(A.call("octagon", 0.0, yc + 0.4 * ph + 0.1 - hh, z + l * float(k[0]), w * 0.5 * float(k[1]), hh, 0.4))
+		A.call("shell", d.core, rings, [EmpireKit.STEEL, zone, zone, zone, EmpireKit.STEEL], [], [true, true], EmpireKit.IRON)
 		var lit := lamp == 1 or (lamp == 0 and i == int(pods.size() * 0.5))
-		d.core.boxat(Vector3(w - inset, pd, l - inset), Vector3(0, yb, z), EmpireKit.LAMP if lit else zone)
+		d.core.boxat(Vector3((w - inset) * 0.55, pd, (l - inset) * 0.5), Vector3(0, yb - 0.04, z), EmpireKit.LAMP if lit else zone)
 		if rs > 0.0:
 			for sx in [-1.0, 1.0]:
 				d.core.boxat(Vector3(0.12 * rs, 0.5 * float(d.p("rail_height")), l * float(d.p("rail_length"))), Vector3(sx * (w * 0.5 + 0.04 * rs), yc, z), EmpireKit.STEEL)
@@ -1022,7 +1037,7 @@ static func _armour(d: ShipKit.Design, h: ShipKit.Hull, hs: ShipKit.Hull, ids: A
 			var b: Array = rings[4]
 			var f: Transform3D = A.call("on", a[1], a[2], b[2], b[1], (a[4] as Vector3).lerp(b[0], 0.5) - Vector3(0, 3, 0))
 			on.call("armour#bay_back_" + side, f.origin, f.basis.y, id)
-			A.call("bay", d.core, f, 1.9, 3.6, 6, bl, I)
+			A.call("bay", d.core, f.translated_local(Vector3(0, 0.2, 0)), 1.7, 3.6, 6, bl, I)   # (proud of the back's curve)
 	# The engines' casings.
 	var ck := float(d.p("cowl_size"))
 	if ck > 0.0:

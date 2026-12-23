@@ -1,6 +1,7 @@
 class_name Encyclopedia
 extends RefCounted
 ## The asteroid kinds (the old game's, for the entries).
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const ASTEROID_KINDS := {
 	"iron": {"name": "Iron Asteroid", "ore": "iron_ore", "rock": Color(0.46, 0.4, 0.35),
 		"vein": Color(0.85, 0.48, 0.3), "glow": false, "weight": 60},
@@ -68,7 +69,8 @@ const SKY_WHALES := [
 ## The categories: [{title, hint, entries: [entry...]}].
 static func categories(tree: SceneTree) -> Array:
 	var cats := []
-	var mine := Shipyard.design_id(str(CosmosGame.data.ship_class) if is_instance_valid(CosmosGame.data) else "")   # (the ship you fly; none yet: the Atrapos)
+	var cg := LATE.loaded("CosmosGame")
+	var mine := Shipyard.design_id(str(cg.data.ship_class) if cg != null and is_instance_valid(cg.data) else "")   # (the ship you fly; none yet: the Atrapos)
 	var ms := Shipyard.stats(mine)
 	cats.append({"title": "Your Ship", "hint": "", "entries": [{"id": "own", "title": str(ms["name"]), "kind": "ship",
 		"ship": mine,
@@ -235,7 +237,7 @@ class Preview extends Control:
 				draw_arc(c, rad * 0.22, 0, TAU, 32, col, 3.0, true)
 				draw_circle(c, rad * 0.08, col)
 			"weather":
-				StormIcons.draw(self, c, size.x * 0.6, str(entry.get("state", "")))
+				LATE.of("StormIcons").draw(self, c, size.x * 0.6, str(entry.get("state", "")))
 			"lore":
 				var gold := Color(1.0, 0.82, 0.38)
 				draw_arc(c, size.x * 0.4, 0, TAU, 64, Color(gold, 0.35), 2.0, true)

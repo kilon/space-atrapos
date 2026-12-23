@@ -8,6 +8,7 @@ extends RefCounted
 ##   `half`: Callable(z) -> the hull's half width; `dy`: its deck; `hh`: its depth; `s`: how stout (1: a small vehicle)
 
 const SEG := 14
+const F := preload("res://scripts/world/looks/soft_form.gd")   # (its curved bodies)
 
 
 static func hull(m: EmpireKit.Mesher, half: Callable, L: float, dy: float, hh: float, s: float, prow := true, plates := 4, stem := 1.0) -> void:
@@ -63,9 +64,7 @@ static func _strip(m: EmpireKit.Mesher, a: Vector3, b: Vector3, sx: float, down:
 ## A hover pad at `c` (the hull's underside), its lit face `r` across: a stepped skirt, a hub, struts out over the hull's belly.
 static func pad(m: EmpireKit.Mesher, c: Vector3, r: float, seg := 16) -> void:
 	var up := Vector3.UP
-	m.cyl(c + up * 0.12, c - up * 0.045, r * 1.5, r * 1.42, EmpireKit.STEEL, seg)
-	m.cyl(c - up * 0.045, c - up * 0.07, r * 1.36, r * 1.36, EmpireKit.ACCENT, seg, false)
-	m.cyl(c - up * 0.07, c - up * 0.1, r * 1.34, r * 1.12, EmpireKit.IRON, seg)
+	F.turned(m, c, [[-0.1, r * 1.1], [-0.07, r * 1.36], [-0.045, r * 1.43], [0.0, r * 1.5], [0.06, r * 1.48], [0.12, r * 1.36]], [EmpireKit.IRON, EmpireKit.ACCENT, EmpireKit.STEEL, EmpireKit.STEEL, EmpireKit.STEEL], seg)
 	m.tone = EmpireKit.LAMP_BLUE
 	m.disc(c - up * 0.103, Vector3.DOWN, Vector3.FORWARD, r, EmpireKit.LAMP, seg)
 	m.tone = 0.0
@@ -79,19 +78,19 @@ static func pad(m: EmpireKit.Mesher, c: Vector3, r: float, seg := 16) -> void:
 ## ribs round its barrel, the accent's band, a fin up and one out, petals round its lit throat.
 static func pod(m: EmpireKit.Mesher, a: Vector3, b: Vector3, r: float, sx: float, seg := 16) -> void:
 	var z := Vector3.BACK
-	m.cyl(a - z * r * 0.95, a - z * r * 0.78, r * 0.8, r * 0.97, EmpireKit.STEEL, seg)
 	m.disc(a - z * (r * 0.95 + 0.004), Vector3.FORWARD, Vector3.UP, r * 0.7, EmpireKit.IRON, seg)
 	m.cyl(a - z * r * 1.35, a - z * r * 0.93, r * 0.03, r * 0.34, EmpireKit.GOLD, 12)
 	for k in 5:
 		var q := Basis(z, TAU * k / 5.0)
 		m.box(Vector3(r * 0.12, r * 0.5, r * 0.05), Transform3D(q, a - z * r * 0.97 + q * Vector3(0, r * 0.45, 0)), EmpireKit.STEEL)
-	m.cyl(a - z * r * 0.78, a, r * 0.97, r * 1.06, EmpireKit.MAIN, seg, false)
-	m.cyl(a, b, r * 1.06, r * 0.86, EmpireKit.MAIN, seg, false)
 	var len := (b - a).length()
+	var barrel := [[a - z * r * 0.95, 0.78], [a - z * r * 0.86, 0.95], [a - z * r * 0.6, 1.05], [a + z * len * 0.08, 1.12], [a + z * len * 0.4, 1.09], [a + z * len * 0.72, 0.98], [b, 0.84]]
+	ShipKit.loft(m, barrel.map(func(q: Array) -> Array: return [q[0], Vector3(r * float(q[1]), 0, 0), Vector3(0, r * float(q[1]), 0), 2.0]),
+		[EmpireKit.STEEL, EmpireKit.STEEL, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN], [false, false], seg)   # (one swelling body, its lip steel)
 	for f: float in [0.12, 0.5, 0.62]:   # (its ribs, the band between two of them)
-		var rr := lerpf(1.06, 0.86, f) * r + 0.02
+		var rr := (lerpf(1.12, 1.03, f / 0.62) if f < 0.62 else 1.03) * r + 0.02
 		m.cyl(a.lerp(b, f), a.lerp(b, f) + z * len * 0.04, rr, rr, EmpireKit.IRON, seg)
-	m.cyl(a.lerp(b, 0.24), a.lerp(b, 0.38), r * 1.02 + 0.012, r * 0.985 + 0.012, EmpireKit.ACCENT, seg)
+	m.cyl(a.lerp(b, 0.24), a.lerp(b, 0.38), r * 1.105 + 0.012, r * 1.095 + 0.012, EmpireKit.ACCENT, seg)
 	m.cyl(b, b + z * 0.06, r * 0.88, r * 0.78, EmpireKit.IRON, seg, false)
 	for k in 8:
 		var q := Basis(z, TAU * k / 8.0)
@@ -125,10 +124,9 @@ static func canopy(m: EmpireKit.Mesher, w: float, c0: float, c1: float, dy: floa
 		m.boxat(Vector3(0.05, 0.42, (c1 - c0) * 0.62), Vector3(sx * w, dy + 0.3, c0 + (c1 - c0) * 0.33), EmpireKit.MAIN)
 		m.boxat(Vector3(0.065, 0.05, (c1 - c0) * 0.62), Vector3(sx * w, dy + 0.52, c0 + (c1 - c0) * 0.33), EmpireKit.ACCENT)
 	var W := w + 0.2
-	m.loft([[c0 - 0.42, W * 0.55, y + 0.0, y - 0.05, 0.02], [c0 - 0.2, W * 0.9, y + 0.09, y - 0.03, 0.05], [lerpf(c0, c1, 0.35), W, y + 0.19, y, 0.09],
-		[lerpf(c0, c1, 0.75), W, y + 0.17, y + 0.01, 0.08], [c1 + 0.2, W * 0.88, y + 0.11, y + 0.02, 0.05], [c1 + 0.42, W * 0.6, y + 0.12, y + 0.07, 0.02]],
-		func(k: int, f: int) -> int: return EmpireKit.IRON if f == 4 else (EmpireKit.ACCENT if f in [2, 3, 5, 6] or k == 4 else EmpireKit.MAIN))
-	m.boxat(Vector3(W * 1.0, 0.03, 0.5), Vector3(0, y + 0.19, lerpf(c0, c1, 0.5)), EmpireKit.IRON)   # (its vent)
+	F.body(m, [[c0 - 0.46, W * 0.42, y + 0.0, y - 0.05, 0.02], [c0 - 0.22, W * 0.88, y + 0.1, y - 0.05, 0.05], [lerpf(c0, c1, 0.35), W * 1.04, y + 0.24, y - 0.05, 0.09],
+		[lerpf(c0, c1, 0.75), W * 1.02, y + 0.22, y - 0.03, 0.08], [c1 + 0.22, W * 0.84, y + 0.14, y + 0.0, 0.05], [c1 + 0.46, W * 0.45, y + 0.14, y + 0.08, 0.02]],
+		[EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.ACCENT], 2.5, 16)
 
 
 ## A deckhouse from corner `a` to `b` (a plain box there already): a plinth, a column at each corner - tapering down, a
@@ -159,18 +157,18 @@ static func house(m: EmpireKit.Mesher, a: Vector3, b: Vector3, ribs := 5) -> voi
 static func tank(m: EmpireKit.Mesher, c: Vector3, sz: Vector3, ribs := 3) -> void:
 	var w := sz.x * 0.5
 	var z0 := c.z - sz.z * 0.5
-	var ch := minf(sz.y * 0.28, 0.26)
-	var secs := [[z0, w * 0.86, c.y + sz.y * 0.86, c.y, ch], [z0 + sz.z * 0.1, w, c.y + sz.y, c.y, ch], [z0 + sz.z * 0.9, w, c.y + sz.y, c.y, ch], [z0 + sz.z, w * 0.86, c.y + sz.y * 0.86, c.y, ch]]
-	m.loft(secs, func(_k: int, _f: int) -> int: return EmpireKit.MAIN, true, false)
-	var bk: Array = EmpireKit.Mesher.ring(secs[3])   # (its back, the hull's paint: a loft's own is black)
-	for q: Array in [[0, 1, 2, 7], [7, 2, 3, 6], [6, 3, 4, 5]]:
-		m.quad(bk[q[0]], bk[q[1]], bk[q[2]], bk[q[3]], EmpireKit.MAIN, Vector3(0, c.y + sz.y * 0.5, c.z))
-	m.boxat(Vector3(w * 0.9, sz.y * 0.42, 0.06), Vector3(0, c.y + sz.y * 0.4, z0 + sz.z), EmpireKit.STEEL)   # (a hatch in it)
-	m.boxat(Vector3(w * 0.74, sz.y * 0.05, 0.05), Vector3(0, c.y + sz.y * 0.54, z0 + sz.z + 0.03), EmpireKit.ACCENT)
+	var y0 := c.y
+	var y1 := c.y + sz.y
+	var secs: Array = []   # (a barrel of a tank: its ends domed)
+	for q: Array in [[0.0, 0.5], [0.03, 0.78], [0.12, 0.97], [0.5, 1.03], [0.88, 0.97], [0.97, 0.78], [1.0, 0.5]]:
+		var k := float(q[1])
+		secs.append([z0 + sz.z * float(q[0]), w * k, lerpf(y0 + sz.y * 0.5, y1, k), lerpf(y0 + sz.y * 0.5, y0 - 0.02, k), 0.1])
+	F.body(m, secs, EmpireKit.MAIN, 2.8, 16, 2, c.x)
+	m.boxat(Vector3(w * 0.8, sz.y * 0.34, 0.06), Vector3(c.x, y0 + sz.y * 0.45, z0 + sz.z), EmpireKit.STEEL)   # (a hatch in its end)
+	m.boxat(Vector3(w * 0.64, sz.y * 0.05, 0.05), Vector3(c.x, y0 + sz.y * 0.54, z0 + sz.z + 0.03), EmpireKit.ACCENT)
 	for i in ribs:
 		var z := z0 + sz.z * lerpf(0.14, 0.86, i / float(maxi(ribs - 1, 1)))
-		m.loft([[z - 0.045, w + 0.03, c.y + sz.y + 0.03, c.y, ch], [z + 0.045, w + 0.03, c.y + sz.y + 0.03, c.y, ch]],
-			func(_k: int, _f: int) -> int: return EmpireKit.ACCENT if i % 2 == 0 else EmpireKit.STEEL)
+		F.belt(m, secs, z - 0.06, z + 0.06, 0.035, EmpireKit.ACCENT if i % 2 == 0 else EmpireKit.STEEL, 2.8, 16, c.x)
 	for sx: float in [-1.0, 1.0]:
 		var z := z0 + sz.z * 0.32
 		m.boxat(Vector3(0.05, sz.y * 0.56, 0.12), Vector3(c.x + sx * w, c.y + sz.y * 0.4, z), EmpireKit.IRON)
@@ -274,8 +272,14 @@ static func cabin(m: EmpireKit.Mesher, a: Vector3, b: Vector3, rake: float, tail
 		m.quad(bk[q[0]], bk[q[1]], bk[q[2]], bk[q[3]], EmpireKit.MAIN, Vector3(0, a.y + h * 0.5, b.z - 1.0))
 	m.boxat(Vector3(w * 2.0 + 0.12, 0.16, b.z - a.z - 0.1), Vector3(0, a.y + 0.08, (a.z + b.z) * 0.5), EmpireKit.IRON)   # (its foot)
 	var y := b.y
-	m.loft([[a.z + rake * 0.55, w * 0.8, y + 0.0, y - 0.07, 0.02], [a.z + rake * 0.9, w * 1.04, y + 0.08, y - 0.06, 0.04], [lerpf(a.z, b.z, 0.55), w * 1.07, y + 0.14, y - 0.05, 0.06], [b.z - 0.1, w * 1.04, y + 0.08, y - 0.06, 0.04], [b.z + 0.18, w * 0.86, y + 0.02, y - 0.05, 0.02]],
-		func(k: int, f: int) -> int: return EmpireKit.IRON if f == 4 else (EmpireKit.GOLD if f in [2, 6] else roof))
+	if roof == EmpireKit.STEEL:   # (one with a deck or a bridge on it: flat, its edge a roll)
+		m.loft([[a.z + rake * 0.9, w * 1.04, y + 0.08, y - 0.06, 0.04], [b.z - 0.1, w * 1.04, y + 0.08, y - 0.06, 0.04]], func(_k: int, _f: int) -> int: return roof)
+		for sx: float in [-1.0, 1.0]:
+			F.tube(m, [Vector3(0, y + 0.02, a.z + rake * 0.72), Vector3(sx * w * 0.8, y + 0.02, a.z + rake * 0.78), Vector3(sx * w * 1.05, y + 0.02, a.z + rake + 0.3), Vector3(sx * w * 1.05, y + 0.02, lerpf(a.z, b.z, 0.6)), Vector3(sx * w * 1.05, y + 0.02, b.z - 0.35), Vector3(sx * w * 0.8, y + 0.02, b.z + 0.08), Vector3(0, y + 0.02, b.z + 0.12)], 0.08, EmpireKit.GOLD, 8)
+		return
+	var dome := [[a.z + rake * 0.35, w * 0.55, y - 0.02, y - 0.1, 0.02], [a.z + rake * 0.75, w * 0.98, y + 0.12, y - 0.12, 0.04], [lerpf(a.z, b.z, 0.45), w * 1.09, y + 0.34, y - 0.12, 0.06], [lerpf(a.z, b.z, 0.75), w * 1.08, y + 0.32, y - 0.12, 0.06], [b.z - 0.05, w * 0.98, y + 0.16, y - 0.1, 0.04], [b.z + 0.22, w * 0.6, y + 0.02, y - 0.06, 0.02]]
+	F.body(m, dome, roof, 2.5, 16)   # (a shell of a roof, swept out over the glass; a rib of gold over it)
+	F.belt(m, dome, lerpf(a.z, b.z, 0.56), lerpf(a.z, b.z, 0.61), 0.025, EmpireKit.GOLD, 2.5, 16)
 
 
 ## Glass along a wall from `a` to `b` (its foot), `h` tall, facing `out`, leaning by `lean` (top towards the wall's inside):

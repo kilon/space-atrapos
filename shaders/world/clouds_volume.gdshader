@@ -36,7 +36,7 @@ uniform float twist_r = 0.08;
 uniform float r_lo = 0.975;         // the slab: its bottom and top (x the layer's radius)
 uniform float r_hi = 1.065;
 uniform float r_ground = 0.83;      // the ground's
-uniform int steps = 22;
+uniform int steps = 16;
 
 const float CYC_ARMS = 2.0;
 const float CYC_TWIST = 2.6;
@@ -63,18 +63,21 @@ vec2 ball(vec3 o, vec3 d, float r) {
 vec3 turn(vec3 p, float c, float s) { return vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z); }
 
 // How thick the cloud is at q (turned with the drift), h up the slab (0..1), cv the cover there, full: a sheet's share.
-float dens(vec3 q, float h, float cv, float full, bool fine) {
+// fine: 0 its rough shape alone, 1 its billows, 2 their small curls too (near ones)
+float dens(vec3 q, float h, float cv, float full, float fine) {
 	vec3 p = q * scale * stretch + vec3(seed * 0.013);
-	float n = textureLod(noise_tex, p, 0.0).r * 0.66 + textureLod(noise_tex, p * 3.1 + 0.4, 0.0).r * 0.34;
 	float thr = mix(0.70, 0.33, cv);
+	float n = textureLod(noise_tex, p, 0.0).r * 0.66;
+	if (full <= 0.0 && n + 0.34 * 0.86 < thr + h * h * 0.2 + h * 0.03) return 0.0;   // (clear air whatever its grain: no more looked up)
+	n += textureLod(noise_tex, p * 3.1 + 0.4, 0.0).r * 0.34;
 	// (heaps: wide at the flat base, drawn in towards the top - the thicker the cloud, the taller)
 	float up = smoothstep(0.0, 0.07, h) ;
 	float d = n - thr - h * h * mix(0.2, 0.08, full) - h * 0.03;
 	d = mix(d, 0.22 * (1.0 - smoothstep(0.55, 1.0, h + (n - 0.5) * 0.8)), full);
 	if (d <= 0.0) return 0.0;
-	if (fine) {   // (its edges eaten into billows, more so higher up)
+	if (fine > 0.0) {   // (its edges eaten into billows, more so higher up)
 		float e = textureLod(noise_tex, p * 8.3 + 0.7, 0.0).r;
-		float e2 = textureLod(noise_tex, p * 23.0 + 0.2, 0.0).r;
+		float e2 = fine > 1.0 ? mix(0.5, textureLod(noise_tex, p * 23.0 + 0.2, 0.0).r, fine - 1.0) : 0.5;
 		float bill = 1.0 - abs(e * 2.0 - 1.0);
 		d -= ((1.0 - bill) * 0.05 + (1.0 - e2) * 0.045) * (0.6 + 0.6 * h) * (1.0 - full * 0.6);
 	} else {
@@ -104,6 +107,13 @@ void fragment() {
 		tb = low.x;                              // (from over or inside: down to its base)
 	}
 	bool blocked = gnd.y > 0.0 && gnd.x > 0.0 && gnd.x < ta;
+	if (blocked || scene_d <= ta || ta >= 6.0) {   // (the ground, a tree or a hull stands before the slab: only rain or snow could show)
+		bool falls = false;
+		for (int i = 0; i < 8; i++) {
+			falls = falls || (cell_a[i].w > 0.0 && cell_b[i].x > 0.0 && cell_b[i].y + cell_b[i].z > 0.05);
+		}
+		if (!falls) discard;
+	}
 	float under = 1.0 - smoothstep(r_lo, r_hi, re);
 	vec3 eu = ro / re;
 	// --- the weather where this ray goes through
@@ -223,23 +233,26 @@ void fragment() {
 		float sa = sin(a);
 		vec3 qs = turn(sun_dir, ca, sa);
 		tb = min(tb, ta + 0.75);
-		float ds = (tb - ta) / float(steps);
+		int nst = int(mix(float(steps), float(steps) * 0.65, smoothstep(0.2, 0.5, ta)));   // (those low over the horizon small and in the haze: fewer looks through them)
+		float ds = (tb - ta) / float(nst);
 		float t = ta + ds * rag;
 		float sum = 0.0;
 		float far = 0.0;
 		float dark = clamp(wdark * storm_dark, 0.0, 0.66);
 		float ih = 1.0 / (r_hi - r_lo);
-		bool fine = ta < 2.5;
-		for (int i = 0; i < steps; i++) {
+		float fine = ta < 2.5 ? 1.0 + smoothstep(0.55, 0.4, ta) : 0.0;
+		float tau_s = -1.0;                      // (the shade above it, looked up every other step in it: half its cost)
+		for (int i = 0; i < nst; i++) {
 			vec3 p = ro + rd * t;
 			float h = (length(p) - r_lo) * ih;
 			vec3 q = turn(p, ca, sa);
 			float d = dens(q, h, cv, full, fine) * cyc_gap;
 			if (d > 0.003) {
-				float tau = d * 0.012;
-				tau += dens(q + qs * 0.012, h + 0.012 * ih * max(sd, 0.12), cv, full, false) * 0.018;
-				tau += dens(q + qs * 0.034, h + 0.034 * ih * max(sd, 0.12), cv, full, false) * 0.03;
-				tau *= EXT * cyc_gap;
+				if (tau_s < 0.0 || (i & 1) == 0) {
+					tau_s = dens(q + qs * 0.012, h + 0.012 * ih * max(sd, 0.12), cv, full, 0.0) * 0.018;
+					tau_s += dens(q + qs * 0.034, h + 0.034 * ih * max(sd, 0.12), cv, full, 0.0) * 0.03;
+				}
+				float tau = (d * 0.012 + tau_s) * EXT * cyc_gap;
 				float lit = max(exp(-tau), 0.42 * exp(-tau * 0.3));
 				lit *= mix(1.0, 1.0 - exp(-d * 5.0 - h * 1.5), mix(0.45, 1.0, smoothstep(0.0, 0.25, max(full, wdark))));    // (edges facing away from the sun a little darker: powder)
 				float hh = clamp(h, 0.0, 1.0);

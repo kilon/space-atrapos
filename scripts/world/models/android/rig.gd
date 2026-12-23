@@ -1109,8 +1109,7 @@ func drape_chain(root: String, P: Dictionary, mats: Dictionary, head: Vector3, p
 					tlock.lock()
 					passes[i] = pr
 					tlock.unlock()
-				var gid := WorkerThreadPool.add_group_task(job, gs.size(), -1, false, "android drape")
-				WorkerThreadPool.wait_for_group_task_completion(gid)
+				Jobs.side_by_side(gs.size(), job, "android drape")
 			for gi in gs.size():
 				var g: float = gs[gi][0]
 				var sy: float = gs[gi][1]
@@ -1406,8 +1405,7 @@ func bake_frames_all(lists: Array) -> Array:
 			_lock.lock()
 			res[at] = fr
 			_lock.unlock()
-		var gid := WorkerThreadPool.add_group_task(job, wave.size(), -1, false, "android poses")
-		WorkerThreadPool.wait_for_group_task_completion(gid)
+		Jobs.side_by_side(wave.size(), job, "android poses")
 	var out := []
 	var at := 0
 	for poses in lists:

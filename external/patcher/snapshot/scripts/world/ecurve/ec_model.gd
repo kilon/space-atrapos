@@ -557,10 +557,10 @@ static func group_path(name: String) -> PackedStringArray:
 	return out
 
 
-## A side glued on after a lowercase letter or a digit taken off ("rimR", "lamps2L" -> "rim", "lamps2").
+## A side glued on after a lowercase letter or a digit taken off ("rimR", "lamps2L", "backR0" -> "rim", "lamps2", "back").
 static func _unside(s: String) -> String:
 	var r := RegEx.new()
-	r.compile("(?<=[a-z0-9])[LR]$")
+	r.compile("(?<=[a-z0-9])[LR][0-9]*$")
 	return r.sub(s.strip_edges().trim_suffix("_"), "")
 
 

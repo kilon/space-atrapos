@@ -68,6 +68,10 @@ func _process(delta: float) -> void:
 	var f: Node3D = sea.cosmos.focus()
 	if f == null:
 		return
+	if _aboard() == null:   # (none of them under your feet: 60 times a second)
+		delta = (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 60.0)
+		if delta <= 0.0:
+			return
 	var t: float = Galaxy.time
 	_check_t -= delta
 	var check := _check_t <= 0.0

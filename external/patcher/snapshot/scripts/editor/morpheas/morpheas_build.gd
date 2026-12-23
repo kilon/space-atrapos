@@ -106,13 +106,15 @@ static func _work(out: Dictionary, path: String, src: String, debug: bool, build
 		var total := 0
 		if sf.get("mesh") is Mesh:
 			var m: Mesh = sf["mesh"]
+			LodKit.swap_lock.lock()   # (read whole here: its levels of detail swapped in on the main thread left it empty in between)
 			var tm := m.generate_triangle_mesh()
 			var n: int = MorpheasView.mesh_surface_stats(m, 0)[0] if m.get_surface_count() > 0 else 0
-			if n == 0 and tm == null:
-				continue   # (an empty mesh - a station without lanes: no part)
 			var g := []   # (what it's made of - a knob turned: the same part kept, MorpheasView.update_in_place)
 			for k in m.get_surface_count():
 				g.append(hash(m.surface_get_arrays(k)))
+			LodKit.swap_lock.unlock()
+			if n == 0 and tm == null:
+				continue   # (an empty mesh - a station without lanes: no part)
 			pieces.append({"mesh": m, "tm": tm, "tris": n, "sig": hash(g)})
 			total = n
 		elif sf.get("arrays") is Array and (sf["arrays"] as Array).size() == Mesh.ARRAY_MAX and sf["arrays"][Mesh.ARRAY_VERTEX] is PackedVector3Array \

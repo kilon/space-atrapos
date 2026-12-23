@@ -166,10 +166,15 @@ void vertex() {
 		float hi = q - lo * 16.0;
 		float x = dist * lod_detail / max(ic.x, 0.05);
 		float lv = level_of(nf_eye_on ? distance(at, nf_eye) * lod_detail / max(ic.x, 0.05) : x);
+		if (ic.w < -0.5) {   // (a shadow's caster: this mesh whatever the level seen - CosmosPlanet._nf_setup)
+			x = clamp(x, LK[int(lo)], (hi < 7.5 ? LK[int(hi) + 1] : 1000.0) - 0.01);
+			lv = lo;
+		}
 		float fade = 1.0 - smoothstep(ic.y * 0.8, ic.y, dist);
 		gone = lv < lo || lv > hi || fade <= 0.0;
 		shrink = fade;
 		vec4 cu = CUSTOM0;
+		vec3 cu_at = cu.xyz;
 		if (cu.w > 0.5) {
 			float w = cu.w - 1.0;
 			float bq = floor(w / 1024.0);
@@ -187,6 +192,17 @@ void vertex() {
 			anchor = cu.xyz;
 			shrink *= s;
 		}
+#ifdef CAST_ONLY
+		// (a crown's shadow: three of its leaf cards in five are plenty - they lie many deep, each drawn into every cascade; the
+		// further trees' by their clumps alone, CAST_SOLID: nothing cut out, so the shadow map's own depth test drops what's behind)
+		if (UV2.x > 2.5 && UV2.x < 6.5) {
+#ifdef CAST_SOLID
+			shrink = 0.0;
+#else
+			if (fract(dot(floor(cu_at * 256.0 + 0.5), vec3(0.6180, 0.7549, 0.5698))) > CAST_CARDS) shrink = 0.0;
+#endif
+		}
+#endif
 		if (UV2.x > 6.5) {
 			// The impostor: its atlas cell, its glow. Its upright card turned to the main
 			// camera (in a shadow's pass to the light: the shadow its silhouette from there),
@@ -220,6 +236,7 @@ void vertex() {
 		float far = UV2.y * (0.55 + 0.45 * own);
 		VERTEX *= 1.0 - smoothstep(far * 0.72, far, dist);
 	}
+	if (!gone) {   // (folded away: nothing more worked out)
 	// The wind (0 calm .. 1 a gale - the weather's, CosmosWeatherFx): calm or a breath of it, nothing moves; the crowns
 	// sway with it, gusting; a large tree stands: its trunk still, its crown stirring (UV.y - CosmosFlora._stand), its leaves rustling.
 	float crow = floor(UV.y / ROW_K + 0.0001);
@@ -243,6 +260,7 @@ void vertex() {
 		float f = wk * 0.012 * min(hs + (UV2.x > 2.5 ? 0.8 : 0.0), 3.0) * min(shrink, 1.0);
 		VERTEX += vec3(sin(game_time * 5.3 + rest.y * 3.1 + ph), sin(game_time * 4.1 + rest.x * 2.7), cos(game_time * 6.1 + rest.z * 3.3 + ph)) * f;
 	}
+	}
 	v_leaf = UV2.x < 0.5 ? 0.0 : min(UV2.x, 1.0);   // (0.25: wood with plated bark)
 	v_tint = vec3(0.88 + 0.24 * own, 0.9 + 0.2 * mix(own, o2, 0.5), 0.88 + 0.18 * o2);
 #ifdef LEAF_CARDS
@@ -258,6 +276,20 @@ void vertex() {
 	}
 }
 
+#ifdef CAST_ONLY
+#ifndef CAST_SOLID
+void fragment() {
+	if (UV2.x > 2.5 && UV2.x < 6.5) {
+		float q = -UV2.y - 1.0;
+		float type = floor(q * 0.5 + 0.001);
+		vec2 luv = clamp(vec2(UV2.x - (UV2.x > 4.5 ? 5.0 : 3.0), q - type * 2.0), vec2(0.004), vec2(0.996));
+		if (textureLod(leaf_tex, vec3(luv, type), 3.0).a < 0.42) {
+			discard;
+		}
+	}
+}
+#endif
+#else
 void fragment() {
 	// (vertex colours are sRGB - as the terrain's colours are: to linear)
 	vec3 sc = COLOR.rgb * v_tint;
@@ -424,3 +456,4 @@ void fragment() {
 	EMISSION = to_srgb(EMISSION);
 #endif
 }
+#endif

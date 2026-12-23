@@ -26,7 +26,7 @@ const PATCH := 24               # quads a patch side
 ## parent was, a parent comes back exactly as its children were), not at all nearer
 ## than its children can reach (where a finer patch meets a coarser one, the finer
 ## one's rim lies on the coarser one's own edge: no cracks). ground_morph.gdshaderinc.
-const SPLIT := 2.2              # (Detail 1: split_k)
+const SPLIT := 1.9              # (Detail 1: split_k)
 const KEEP := 1.05              # (hysteresis: merge only beyond this x the split distance - the morph makes either invisible)
 const AHEAD := 1.3              # (its children built from this x the split distance: ready in time)
 const MORPH_RHO := 0.75         # a patch's reach from its centre, of its size (its rim's corners 0.71; a little relief)
@@ -149,6 +149,7 @@ class Patch:
 	var rad := -1.0             # its bounding sphere's radius (m; < 0 not built yet: MORPH_RHO x size round `centre`)...
 	var mid := Vector3.ZERO     # ...and middle (planet-local)
 	var rad_new := Vector4.ZERO # (the worker's: middle, radius)
+	var steep := INF            # its steepest slope (rise over run - the worker's: whether it casts a shadow, _casts)
 	var born := -1.0            # (lod_clock when first shown in its parent's place: the shader's late-split fade)
 
 
@@ -230,7 +231,7 @@ func setup(record: Dictionary, noise: Texture3D) -> void:
 	_leaf_mat.shader = preload("res://shaders/world/leaf_flora.gdshader")
 	var fseed := int(rec.get("seed", 1))
 	var ftype := str(rec.get("type", "rocky"))
-	_flora_task = WorkerThreadPool.add_task(_design_flora.bind(fseed, ftype), false, "planet flora")
+	_flora_task = WorkerThreadPool.add_task(_design_flora.bind(fseed, ftype), Jobs.loading, "planet flora")
 	# (the coarsest level carrying trees: its plants reach as far as the furthest trees)
 	_stand_top = 0
 	for lv in range(max_level, -1, -1):
@@ -324,7 +325,7 @@ func _level_size(lv: int) -> float:
 ## The split distance (of a patch's size, from its nearest point) for the Detail
 ## setting (px: finer under 1 - patches split further out).
 static func split_k(detail: float) -> float:
-	return 1.6 + 0.6 / clampf(detail, 0.25, 8.0)
+	return maxf(1.6, 1.3 + 0.6 / clampf(detail, 0.25, 8.0))   # (under 1.6 no room is left for the morph; 0.3 less than it was: a wood's frame was a third ground triangles)
 
 
 ## The morph window for split distance `k` (of a level's size, from the camera):
@@ -403,7 +404,7 @@ func _start(p: Patch) -> void:
 	tasks += 1
 	_busy.append(p)
 	p.digs = shape.digs_near(p.centre, p.size * 0.8, true) if p.level >= max_level - DIG_LEVELS and shape.dig_n > 0 else PackedFloat64Array()   # (those that open its face)
-	p.task = WorkerThreadPool.add_task(_build.bind(p, p.face, p.a0, p.b0, p.span, p.centre, _parent_of(p)), false, "planet patch")
+	p.task = WorkerThreadPool.add_task(_build.bind(p, p.face, p.a0, p.b0, p.span, p.centre, _parent_of(p)), Jobs.loading, "planet patch")
 
 
 ## Its lakes and rivers (PlanetWater): made once a run a world (the same ground, the same water).
@@ -454,7 +455,7 @@ func _water_in() -> void:
 func _caves_start() -> void:
 	if _cave_task == -1 and not caves_ready and shape.kind == "rocky":
 		var sh := shape
-		_cave_task = WorkerThreadPool.add_task(func(): sh.make_caves(), false, "planet caves")
+		_cave_task = WorkerThreadPool.add_task(func(): sh.make_caves(), Jobs.loading, "planet caves")
 
 
 ## Its lakes' and rivers' surfaces (CosmosWaters: built on a worker, near you).
@@ -634,6 +635,12 @@ func _build(p: Patch, face: int, a0: float, b0: float, span: float, centre: Vect
 			hs[j * G + i] = h
 			pts[j * G + i] = d * (radius + h)
 	p.hs = hs
+	var top := 0.0
+	for i in range(0, G * (G - 1)):   # (each point against the next along and the next across)
+		top = maxf(top, absf(hs[i + G] - hs[i]))
+		if i % G < G - 1:
+			top = maxf(top, absf(hs[i + 1] - hs[i]))
+	p.steep = top * 1.42 / maxf(p.size / PATCH, 0.01)
 	var V := PATCH + 1
 	var wt: PlanetWater = shape.water if p.level >= max_level - 4 else null
 	var verts := PackedVector3Array()
@@ -926,7 +933,7 @@ func _stands_collect() -> void:
 		var lv := p.level
 		var hi := INF if lv == _stand_top else FloraLods.LEVEL_REACH * _level_size(lv)
 		var lo := 0.0 if lv == max_level else FloraLods.LEVEL_REACH * _level_size(lv + 1)
-		p.stand_task = WorkerThreadPool.add_task(_stand_build.bind(p, inh, p.stands, lo, hi, p.hs, p.digs, shape._bare_list), false, "planet plants")
+		p.stand_task = WorkerThreadPool.add_task(_stand_build.bind(p, inh, p.stands, lo, hi, p.hs, p.digs, shape._bare_list), Jobs.loading, "planet plants")
 		_stand_busy.append(p)
 	i = 0
 	while i < _stand_busy.size():
@@ -1031,12 +1038,14 @@ func _stands_draw(p: Patch, res: Dictionary) -> void:
 ## sight culled), whatever the patches. Each plant's level is the shader's
 ## pick, the same as the gathering's: nothing pops when the field's gathered again.
 const NF_STEP := [4.0, 24.0]    # m: gathered again after the camera's moved this far - the near and mid levels, the far and low ones
-const NF_CAST_M := 50.0         # m: the plants casting shadows (near and mid levels: solid ones)
+const NF_CAST_M := 42.0         # m: the plants casting shadows (the solid ones)
+const NF_CAST_FINE_M := 20.0    # m: ...with their leaves; further, by their crown's clumps (a far level's mesh, a sixth the triangles)
+const PLANT_DETAIL := 1.45       # the plants' levels of detail against the Detail setting (over 1: each a little nearer - 120 fps in a wood)
 const NF_SECTORS := 8           # (each group split by its bearing from the camera: the ones behind it culled)
 const NF_BUDGET_US := 700       # (a frame's main-thread time for a gathering's buffers at least: in within a few frames)
 var _nf: Node3D
 var _nf_mmi := {}               # group key -> MultiMeshInstance3D
-var _nf_groups: Array = []      # [key, species, mesh, lo x, hi x, cast, near only, far only, tier]
+var _nf_groups: Array = []      # [key, species, mesh, lo x, hi x, cast, from m, to m, tier]
 var _nf_task := -1
 var _nf_res := {}
 var _nf_apply := {}             # (gathered, being handed to the MultiMeshes: key -> [buffer, AABB, hash])
@@ -1051,8 +1060,9 @@ var _nf_tiers: Array = [false, false]   # (the tiers the gathering under way is 
 var _nf_hash := {}              # key -> its buffer's hash (unchanged: not sent again)
 
 
-## The groups (made once the meshes are): per species, per level of its chain - the
-## mid level split at NF_CAST_M (the nearer half casts shadows).
+## The groups (made once the meshes are): per species, per level of its chain - and for the solid ones their shadows'
+## casters: the last mid level's mesh, seen by none, for those within NF_CAST_FINE_M, a far one's to NF_CAST_M (the finest ones' thousands of leaf
+## cards drawn into each of the sun's cascades were a forest's dearest pass; the shader keeps it at its own level there).
 func _nf_setup() -> void:
 	_nf_groups.clear()
 	for k in _flora_lods.size():
@@ -1064,11 +1074,11 @@ func _nf_setup() -> void:
 			var lx: float = bx.x
 			var hx: float = bx.y
 			var tier := 0 if lo < FloraLods.FAR else 1   # (near and mid levels / far, simplified and low)
-			if solid and hi < FloraLods.FAR:
-				_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, true, true, false, tier])
-				_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, false, false, true, tier])
-			else:
-				_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, false, false, false, tier])
+			_nf_groups.append([_nf_groups.size(), k, lm[0], lx, hx, false, 0.0, INF, tier])
+			if solid and lo > 0 and hi == FloraLods.FAR - 1:
+				_nf_groups.append([_nf_groups.size(), k, lm[0], 0.0, INF, true, 0.0, NF_CAST_FINE_M, 0])
+			elif solid and lo <= FloraLods.FAR + 1 and hi >= FloraLods.FAR + 1:
+				_nf_groups.append([_nf_groups.size(), k, lm[0], 0.0, INF, true, NF_CAST_FINE_M, NF_CAST_M, 0])
 
 
 ## The near field's eye (a meta: live state on a live planet) - the planet-local point the
@@ -1095,6 +1105,22 @@ func _nf_eye_send() -> void:
 		_leaf_mat.set_shader_parameter("nf_eye", to_global(eye))
 
 
+## The trees' shadows' casters' material (leaf_cast.gdshader: their outline alone; the further ones', `far`:
+## crown_cast.gdshader, their clumps whole), its wind, clips and Detail the trees'.
+func _cast_mat(far := false) -> ShaderMaterial:
+	var key := "cast_mat_far" if far else "cast_mat"
+	if not has_meta(key):
+		var cm := ShaderMaterial.new()
+		cm.shader = load("res://shaders/world/%s.gdshader" % ("crown_cast" if far else "leaf_cast"))
+		set_meta(key, cm)
+	var m: ShaderMaterial = get_meta(key)
+	for k in ["wind", "lod_detail", "clip_tex", "clip_hl"]:
+		var v: Variant = _leaf_mat.get_shader_parameter(k)
+		if v != null and m.get_shader_parameter(k) != v:
+			m.set_shader_parameter(k, v)
+	return m
+
+
 ## (Each LOD visit) Gather the near field again if the camera's moved or the patches changed.
 func _nf_check(cam: Vector3) -> void:
 	var es := _nf_eye_state()
@@ -1107,7 +1133,9 @@ func _nf_check(cam: Vector3) -> void:
 	es["t"] = now_s
 	if not flora_ready or _flora_lods.is_empty() or _nf_task != -1 or _nf_busy:
 		return
-	var dt: float = Settings.detail
+	var dt: float = Settings.detail * PLANT_DETAIL
+	_cast_mat()
+	_cast_mat(true)
 	if dt != _nf_detail:   # (the Detail setting changed: the plants' bands with it)
 		_nf_detail = dt
 		FloraLods.detail = dt
@@ -1121,6 +1149,12 @@ func _nf_check(cam: Vector3) -> void:
 	var margin: Array = [0.0, 0.0]
 	var eye: Vector3 = es["eye"]
 	var lag := cam.distance_to(eye) if eye.x < INF else 0.0
+	if lag > maxf(150.0, float(es["speed"]) * float(es["lat"]) * 3.0):   # (set down somewhere else: nothing here was gathered - the eye with you at
+		# once; its distance as the margin put every plant into every level's mesh: 390 million triangles, 0.2 s a frame)
+		es["eye"] = cam
+		lag = 0.0
+		_nf_dirt = [true, true]
+		_nf_eye_send()
 	for t in 2:
 		var moved: float = cam.distance_to(_nf_at[t])
 		# (the far tier's gathering is the bulk: for the patches changing, at most every 0.4 s)
@@ -1142,7 +1176,7 @@ func _nf_check(cam: Vector3) -> void:
 	var reach := 0.0
 	for g: Array in _nf_groups:
 		if due[g[8]]:
-			reach = maxf(reach, float(g[4]) * float(flora[g[1]]["h"]) * 1.7 / _nf_detail + float(margin[g[8]]))
+			reach = maxf(reach, minf(float(g[4]) * float(flora[g[1]]["h"]) * 1.7 / _nf_detail, float(g[7])) + float(margin[g[8]]))
 	# (the patches drawn round it: their plants' buffers)
 	var snap: Array = []
 	var stack := _roots.duplicate()
@@ -1205,8 +1239,8 @@ func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array, det: float
 					var gm: float = margins[g[8]]
 					if (d + gm) * det / size < float(g[3]) or (d - gm) * det / size > float(g[4]):
 						continue
-					if bool(g[6]) and d > NF_CAST_M or bool(g[7]) and d <= NF_CAST_M:
-						continue   # (the near ones cast shadows, the rest not: each in one of the two)
+					if d < float(g[6]) or d >= float(g[7]):
+						continue   # (a shadow's caster: each plant in one of the two)
 					var key: int = int(g[0]) * NF_SECTORS + (sec if int(g[8]) == 0 else sec / 2 * 2)   # (the far tier: half as many sectors)
 					var acc: Array = out.get(key, [])   # [buffer, offset, instance] triples (an Array: appended in place)
 					if acc.is_empty():
@@ -1215,6 +1249,7 @@ func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array, det: float
 	var res := {}
 	for key in out:   # (each one's buffer, and bounds: its plants' places, their sizes round them)
 		var acc: Array = out[key]
+		var caster := bool(_nf_groups[key / NF_SECTORS][5])
 		var ob := PackedFloat32Array()
 		ob.resize(acc.size() / 3 * 16)
 		var lo := Vector3(INF, INF, INF)
@@ -1227,6 +1262,8 @@ func _nf_build(snap: Array, cam: Vector3, margins: Array, due: Array, det: float
 			var i: int = acc[j + 2]
 			for q in 16:
 				ob[w + q] = src[i + q]
+			if caster:
+				ob[w + 15] = -1.0   # (the shader's mark: this mesh whatever its level)
 			ob[w + 3] = o.x
 			ob[w + 7] = o.y
 			ob[w + 11] = o.z
@@ -1296,8 +1333,8 @@ func _nf_collect() -> void:
 			mm.mesh = g[2]
 			tw = MultiMeshInstance3D.new()
 			tw.multimesh = mm
-			tw.material_override = _leaf_mat
-			tw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(g[5]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tw.material_override = _cast_mat(float(g[6]) > 0.0) if bool(g[5]) else _leaf_mat
+			tw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if bool(g[5]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			tw.visible = false
 			tw.visibility_range_end = 8000.0   # (you gone to another world: the last gathering was drawn from there too - millions of triangles)
 			_nf.add_child(tw)
@@ -1411,6 +1448,11 @@ func _begin_visit(cam_local: Vector3) -> void:
 			_sea_mi.mesh = want
 
 
+## Any of its ground or its plants still building - or built, and not taken in yet?
+func working() -> bool:
+	return not _busy.is_empty() or not _stand_busy.is_empty()
+
+
 ## Only turns finished patches into meshes (the frames between LOD visits).
 func collect_only() -> void:
 	if shape.kind != "gas":
@@ -1490,7 +1532,7 @@ func _collect() -> void:
 			mi.set_instance_shader_parameter("patch_info", Vector4(p.centre.x, p.centre.y, p.centre.z, 0.0 if p.digs.is_empty() else 1.0))   # (its centre; 1: carves near - not drawn inside them)
 			if p.born >= 0.0:   # (built again: its fade as it was)
 				mi.set_instance_shader_parameter("patch_born", p.born)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if p.level >= max_level - 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _casts(p) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		p.mi = mi
 		p.ready = true
@@ -1848,6 +1890,25 @@ func set_sun(dir: Vector3) -> void:
 	if material:
 		material.set_shader_parameter("sun_dir", dir)
 	spin_sun()
+	var st := _roots.duplicate()   # (the ground's patches: those that can throw a shadow now)
+	while not st.is_empty():
+		var p: Patch = st.pop_back()
+		st.append_array(p.kids)
+		if p.mi and p.level >= max_level - 1:
+			var c := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _casts(p) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if p.mi.cast_shadow != c:
+				p.mi.cast_shadow = c
+
+
+## Whether a patch of ground can throw a shadow: one of the finest, and steeper somewhere than the sun is high (else its
+## shadow's under itself - the ground drawn into all the sun's cascades for nothing, 0.6-0.9 ms) - or carved: a cave's roof.
+func _casts(p: Patch) -> bool:
+	if p.level < max_level - 1:
+		return false
+	if not p.digs.is_empty():
+		return true
+	var s := p.dir.dot(sun_local)
+	return s < 0.15 or p.steep > (s - 0.08) / sqrt(maxf(1.0 - s * s, 0.0001))
 
 
 ## The sun in its own frame (it's turned since): sun_local, and its clouds lit from it -

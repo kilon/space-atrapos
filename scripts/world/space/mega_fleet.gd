@@ -100,6 +100,11 @@ func ensure() -> void:
 	city.position = m.CITY_AT
 
 
+const Pace := preload("res://scripts/core/pace.gd")
+const FLEET_NEAR := 12000.0
+const FLEET_HZ := 20.0
+
+
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	if cosmos == null or not cosmos.built or get_tree().paused:
@@ -111,6 +116,11 @@ func _process(delta: float) -> void:
 	var m := mega()
 	if m == null:
 		return
+	# (far off - past FLEET_NEAR m of its hull - its fleet flown FLEET_HZ times a second: a pixel or less a step)
+	if cosmos.focus() != null and m.global_position.distance_to(cosmos.focus().global_position) > FLEET_NEAR:
+		delta = Pace.due(m, delta, FLEET_HZ)
+		if delta <= 0.0:
+			return
 	_move(m, delta)
 	_foes(m, delta)
 	_escorts(m, delta)

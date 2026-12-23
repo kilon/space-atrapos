@@ -593,7 +593,7 @@ static func _prism(f: Faces, p: Vector3, q: Vector3, u: Vector3, w: Vector3, hw:
 ## One olive tree (its foot at the origin, y up), every branch and leaf: the wild olive's near mesh (farm_plants.gd
 ## olives - the groves draw its levels of detail), in tree_material().
 static func olive_tree(kind := "olive") -> Array:
-	return (_fp().call("groves", kind)[0] as Dictionary)["near"]
+	return ((_fp().call("groves", kind)[0] as Dictionary)["lods"][0] as Array)[0]   # (the level the groves draw close by, its leaves' twigs with it)
 
 
 # --- The buildings (the city's building kit: CosmosTown.Builder) ------------------------------------------------------
@@ -607,7 +607,8 @@ static func farmhouse(emp: String, seed: int, drop := 1.0) -> Dictionary:
 	var mn := Vector2(-6, -4)
 	var mx := Vector2(6, 4)
 	_terrace(b, mn, mx, drop)
-	b.block(mn, mx, 2, 0.0, 1, emp in ["minoa", "mycenae"], false, "farmhouse", 0.5)
+	var top := b.block(mn, mx, 2, 0.0, 1, emp in ["minoa", "mycenae"], false, "farmhouse", 0.5)
+	_roof(b, emp, mn, mx, top)
 	var y := CosmosTown.FLOOR
 	var T := BuildKit.WALL_T + 0.05
 	b.box(Vector3(-2.2, y, mx.y - T - 1.0), Vector3(-0.8, y + 0.55, mx.y - T), CosmosTown.STONE)   # (the hearth)
@@ -638,7 +639,8 @@ static func market(emp: String, seed: int, drop := 1.0) -> Dictionary:
 	var mn := Vector2(-6, -4)
 	var mx := Vector2(6, 4)
 	_terrace(b, mn, mx, drop)
-	b.block(mn, mx, 1, 0.0, 1, false, false, "farm_market", 0.5)
+	var top := b.block(mn, mx, 1, 0.0, 1, false, false, "farm_market", 0.5)
+	_roof(b, emp, mn, mx, top)
 	var y := CosmosTown.FLOOR
 	var T := BuildKit.WALL_T + 0.05
 	# The counter: across the hall 2.6 m in from its back wall, a gap at its end to come round it.
@@ -659,6 +661,22 @@ static func market(emp: String, seed: int, drop := 1.0) -> Dictionary:
 	b.awning(Vector3(mx.x + BuildKit.WALL_T * 0.5, y + BuildKit.DOOR_H + 0.55, door.z), Vector3.RIGHT, 3.4, 1.8)
 	return {"arrays": _arrays_of(b), "solids": b.solids, "doors": b.doors, "posts": {"keeper": Vector3(cx - 1.0, y, (mn.y + mx.y) * 0.5 + 0.6),
 		"buyer": Vector3(cx + 1.1, y, (mn.y + mx.y) * 0.5 + 0.6), "door": door + Vector3(2.0, 0, 0)}, "foot": Rect2(mn - Vector2(1.5, 1.5), mx - mn + Vector2(5.5, 3.0))}
+
+
+## A farm building's roof over its flat one (2026-12-23): tiles in the empire's own curve; the Minoans' and the Cyclades' a
+## vault to one side of the terrace, Mycenae's a beehive of stone (town_form.gd).
+static func _roof(b: CosmosTown.Builder, emp: String, mn: Vector2, mx: Vector2, top: float) -> void:
+	var F := load("res://scripts/world/looks/town_form.gd") as GDScript
+	var o := Vector2(BuildKit.WALL_T, BuildKit.WALL_T) * 0.5
+	match emp:
+		"athens": F.gable(b, mn - o, mx + o, top + 0.55, 1.9, "sweep")
+		"ionia": F.gable(b, mn - o, mx + o, top + 0.55, 2.1, "bell", CosmosTown.JAR, CosmosTown.PALE, CosmosTown.BLACK)
+		"sparta": F.gable(b, mn - o, mx + o, top + 0.55, 1.6, "barrel", CosmosTown.JAR, CosmosTown.STONE, CosmosTown.TRIM, 0.35)
+		"mycenae": F.beehive(b, Vector3(1.6, top, 0.0), 2.9, 3.1, CosmosTown.STONE, CosmosTown.TRIM)
+		_:
+			var w := CosmosTown.WALL if emp == "cyclades" else CosmosTown.JAR
+			F.gable(b, mn + Vector2(4.6, 0.9), mx - Vector2(0.9, 0.9), top, 1.7, "barrel", w, CosmosTown.WALL, w if emp == "cyclades" else CosmosTown.RED, 0.15, 0, emp != "cyclades")
+			b.solids.append(AABB(Vector3(mn.x + 4.6, top, mn.y + 0.9), Vector3(6.5, 1.3, 6.2)))
 
 
 static func _builder(emp: String, seed: int) -> CosmosTown.Builder:

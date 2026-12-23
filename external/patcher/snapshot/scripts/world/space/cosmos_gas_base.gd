@@ -50,10 +50,11 @@ func _layout(rng: RandomNumberGenerator, emp: String) -> Array:
 	_ring_id = "deck"
 	# The city deck: a great drum (its top level with the platforms' decks), a band of windows, a cornice.
 	_part("deck", "hub", Vector3.ZERO, Vector3.UP, Vector3.BACK)
-	_piece(_pc(R, R, 30.0, seg), "hull", Vector3(0, -3.0, 0))
+	seg = maxi(seg, 28)   # (round, whoever's it is: since 2026-12-23 - its shapes the rest of the style's)
+	_soft(_piece(_pc(R, R, 30.0, seg), "hull", Vector3(0, -3.0, 0)), {"drum": 0.0})
 	_piece(_pc(R * 1.012, R * 1.012, 5.0, seg), "lights", Vector3(0, -4.0, 0))
 	_piece(_pc(R * 1.02, R * 1.02, 3.0, seg), "trim", Vector3(0, 10.4, 0))
-	_piece(_pc(R * 0.985, R * 0.9, 14.0, seg), "paint", Vector3(0, -25.0, 0))
+	_soft(_piece(_pc(R * 0.985, R * 0.9, 14.0, seg), "paint", Vector3(0, -25.0, 0)), {"drum": 0.0})
 	for k in 4:   # (between the platforms: the frieze along the rim, a banner under it)
 		var a := TAU * k / 4.0 + PI * 0.5
 		_frieze(a, R * 1.022, 2.0, 40.0, 6.0, 6)
@@ -89,18 +90,20 @@ func _beam(a: Vector3, b: Vector3, w: float, h: float, look: String) -> Part:
 
 ## A ball of `bands` stacked frustums round `c` (a gas tank, a gasbag): `tall` x as high as wide.
 func _ball_at(c: Vector3, r: float, look: String, sides: int, bands := 6, tall := 1.0, band_look := "") -> void:
+	var id := "%s%d" % [_tag, _parts.size()]
 	for k in bands:
 		var a0 := PI * k / bands
 		var a1 := PI * (k + 1) / bands
 		var y0 := -cos(a0) * r * tall
 		var y1 := -cos(a1) * r * tall
 		var mid := k == bands / 2 or k == bands / 2 - 1
-		_piece(_pc(maxf(sin(a1) * r, r * 0.04), maxf(sin(a0) * r, r * 0.04), y1 - y0, sides), band_look if mid and band_look != "" else look, c + Vector3(0, (y0 + y1) * 0.5, 0))
+		_piece(_pc(maxf(sin(a1) * r, r * 0.04), maxf(sin(a0) * r, r * 0.04), y1 - y0, sides), band_look if mid and band_look != "" else look, c + Vector3(0, (y0 + y1) * 0.5, 0)).set_meta("soft", {"dome": id})
 
 
 ## A tower standing at `at` (its foot): a drum `r` round, `h` high, lit bands round it, a cap.
 func _tower(at: Vector3, r: float, h: float, look: String, sides: int, S: Dictionary) -> void:
-	_piece(_pc(r, r * 1.08, h, sides), look, at + Vector3(0, h * 0.5, 0))
+	sides = maxi(sides, 16)
+	_soft(_piece(_pc(r, r * 1.08, h, sides), look, at + Vector3(0, h * 0.5, 0)), {"drum": -0.12})   # (drawn in a little at its waist)
 	for f in [0.3, 0.62]:
 		_piece(_pc(r * 1.07, r * 1.07, 1.6, sides), "lights", at + Vector3(0, h * f, 0))
 	_piece(_pc(r * 1.12, r * 1.12, 2.4, sides), "trim", at + Vector3(0, h - 3.0, 0))
@@ -108,9 +111,9 @@ func _tower(at: Vector3, r: float, h: float, look: String, sides: int, S: Dictio
 		"dome":
 			_ball_at(at + Vector3(0, h, 0), r * 0.96, "paint", sides, 4, 0.8)
 		"cone":
-			_piece(_pc(0.6, r * 1.15, r * 1.1, sides), "paint", at + Vector3(0, h + r * 0.55, 0))
+			_soft(_piece(_pc(0.6, r * 1.15, r * 1.1, sides), "paint", at + Vector3(0, h + r * 0.55, 0)), {"dome": "cone%d" % _parts.size()})
 		"disc":
-			_piece(_pc(r * 1.5, r * 1.3, 3.0, sides), "paint", at + Vector3(0, h + 1.5, 0))
+			_soft(_piece(_pc(r * 1.5, r * 1.3, 3.0, sides), "paint", at + Vector3(0, h + 1.5, 0)), {"drum": 0.0})
 		_:
 			_piece(_pc(r * 0.5, r * 0.8, 6.0, sides), "dark", at + Vector3(0, h + 3.0, 0))
 
@@ -151,14 +154,14 @@ func _refinery(rng: RandomNumberGenerator, R: float, seg: int, S: Dictionary) ->
 	match str(S["roof"]):
 		"cone":
 			_piece(_pc(r0 * 0.82, r0 * 0.82, 5.0, seg), "trim", Vector3(0, y + 2.5, 0))
-			_piece(_pc(2.0, r0 * 0.8, 46.0, seg), "paint", Vector3(0, y + 28.0, 0))
+			_soft(_piece(_pc(2.0, r0 * 0.8, 46.0, seg), "paint", Vector3(0, y + 28.0, 0)), {"dome": "cone"})
 			y += 50.0
 		"dome":
 			_ball_at(Vector3(0, y, 0), r0 * 0.52, "paint", seg, 6, 0.9, "trim")
 			y += r0 * 0.46
 		"disc":
 			for q in 3:
-				_piece(_pc(r0 * (0.95 - q * 0.2), r0 * (0.85 - q * 0.2), 5.0, seg), "paint" if q % 2 == 0 else "hull", Vector3(0, y + 4.0 + q * 16.0, 0))
+				_piece(_pc(r0 * (0.95 - q * 0.2), r0 * (0.85 - q * 0.2), 5.0, seg), "paint" if q % 2 == 0 else "hull", Vector3(0, y + 4.0 + q * 16.0, 0)).set_meta("soft", {"drum": 0.0})
 				_piece(_pc(r0 * (0.4 - q * 0.08), r0 * (0.4 - q * 0.08), 11.0, seg), "hull", Vector3(0, y + 12.0 + q * 16.0, 0))
 			y += 50.0
 		_:
@@ -214,9 +217,9 @@ func _refinery(rng: RandomNumberGenerator, R: float, seg: int, S: Dictionary) ->
 			continue   # (clear where the bridges to the pods leave the deck)
 		var h := rng.randf_range(12.0, 34.0)
 		var bl := R * 0.93 * TAU / blocks * rng.randf_range(0.7, 0.96)
-		_arc(a, R * 0.93, top + h * 0.5, Vector3(bl, h, 16.0), "hull" if i % 3 else "paint")
-		_arc(a, R * 0.93 - 8.3, top + h * 0.55, Vector3(bl * 0.84, 2.2, 0.6), "lights")
-		_arc(a, R * 0.93 + 8.3, top + h * 0.55, Vector3(bl * 0.84, 2.2, 0.6), "lights")
+		_soft(_arc(a, R * 0.93, top + h * 0.5, Vector3(bl, h, 16.0), "hull" if i % 3 else "paint"), {"pill": 5.0, "seg": 12})
+		_arc(a, R * 0.93 - 8.3, top + h * 0.55, Vector3(bl * 0.6, 2.2, 0.6), "lights")
+		_arc(a, R * 0.93 + 8.3, top + h * 0.55, Vector3(bl * 0.6, 2.2, 0.6), "lights")
 
 
 ## The lifter pods: four, between the landing platforms - a round pod out on a bridge from the deck, its lifter
@@ -238,10 +241,10 @@ func _pods(rng: RandomNumberGenerator, R: float, seg: int, S: Dictionary) -> voi
 		for sd in [-1.0, 1.0]:
 			_dress.cyl(o * R + tan * sd * 6.2 + Vector3(0, 14.5, 0), o * (rp - 44.0) + tan * sd * 6.2 + Vector3(0, 14.5, 0), 0.3, 0.3, EmpireKit.STEEL, 6, false)
 		# (the pod: a drum, a lit band, its emblem on its deck)
-		_piece(_pc(46.0, 46.0, 20.0, mini(seg, 24)), "hull", at + Vector3(0, 2.0, 0))
+		_soft(_piece(_pc(46.0, 46.0, 20.0, 24), "hull", at + Vector3(0, 2.0, 0)), {"vase": id, "belly": 0.0})
 		_piece(_pc(46.6, 46.6, 3.0, mini(seg, 24)), "lights", at + Vector3(0, 0.0, 0))
-		_piece(_pc(47.0, 47.0, 2.0, mini(seg, 24)), "trim", at + Vector3(0, 11.0, 0))
-		_piece(_pc(40.0, 22.0, 18.0, mini(seg, 24)), "dark", at + Vector3(0, -17.0, 0))
+		_piece(_pc(47.0, 47.0, 2.0, mini(seg, 24)), "trim", at + Vector3(0, 10.4, 0))
+		_soft(_piece(_pc(40.0, 22.0, 18.0, 24), "dark", at + Vector3(0, -17.0, 0)), {"vase": id, "belly": 0.18})
 		if str(S["lift"]) == "bag":
 			# (a gasbag over it, on its cables; a collar under it, the emblem on its side)
 			var c := at + Vector3(0, 152.0 + rng.randf_range(-10.0, 14.0), 0)
@@ -258,11 +261,11 @@ func _pods(rng: RandomNumberGenerator, R: float, seg: int, S: Dictionary) -> voi
 		else:
 			# (a ducted lifter: a wide duct on a mast, its hub and blades in it, lit under it)
 			var c := at + Vector3(0, 70.0, 0)
-			var ds := mini(seg, 16)
-			_piece(_pc(9.0, 13.0, 58.0, 8), "dark", at + Vector3(0, 41.0, 0))
-			_piece(_pc(64.0, 58.0, 34.0, ds), "hull", c + Vector3(0, 17.0, 0))
-			_piece(_pc(65.0, 65.0, 4.0, ds), "paint", c + Vector3(0, 32.0, 0))
-			_piece(_pc(58.6, 58.6, 2.0, ds), "lights", c + Vector3(0, 1.0, 0))
+			var ds := 24
+			_soft(_piece(_pc(9.0, 13.0, 58.0, 14), "dark", at + Vector3(0, 41.0, 0)), {"drum": -0.3})
+			_soft(_piece(_pc(64.0, 58.0, 34.0, ds), "hull", c + Vector3(0, 17.0, 0)), {"drum": 0.16})
+			_piece(_pc(65.0, 65.0, 4.0, ds), "paint", c + Vector3(0, 32.8, 0))
+			_piece(_pc(58.6, 58.6, 2.0, ds), "lights", c + Vector3(0, 0.2, 0))
 			_piece(_pc(12.0, 9.0, 16.0, 10), "steel", c + Vector3(0, 40.0, 0))
 			for q in 4:
 				_radial(TAU * q / 4.0 + j * 0.4, 0.0, 60.0, 0.0, 9.0, 2.0, "steel").position += c + Vector3(0, 36.0, 0)

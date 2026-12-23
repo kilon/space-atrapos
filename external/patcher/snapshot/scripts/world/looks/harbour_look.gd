@@ -87,37 +87,65 @@ class _B:
 			if p1.x < 0.001:
 				break
 
-	## A gable roof over the box mn..mx (its ridge along `along_x`), overhanging `o`.
+	## A roof over the box mn..mx (its ridge along `along_x`), overhanging `o`: its slopes the empire's own curve (the meta
+	## "slope": town_form.gd's), its eaves a rolled gutter, its ends closed under a curved edge.
 	func gable(mn: Vector3, mx: Vector3, rise: float, along_x: bool, o := 0.4) -> void:
+		var F := load("res://scripts/world/looks/town_form.gd") as GDScript
+		var kind := str(get_meta("slope", "barrel"))
 		var y := mx.y
+		var U := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+		var V := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+		var c0 := Vector3((mn.x + mx.x) * 0.5, y, (mn.z + mx.z) * 0.5)
+		var L := (mx - mn).dot(U) * 0.5
+		var W := (mx - mn).dot(V) * 0.5 + o
 		var cr := col(ROOF, y)
 		var cw := col(WALL, y)
-		if along_x:
-			var zm := (mn.z + mx.z) * 0.5
-			var a := Vector3(mn.x - o, y, mn.z - o)
-			var b := Vector3(mx.x + o, y, mn.z - o)
-			var r0 := Vector3(mn.x - o, y + rise, zm)
-			var r1 := Vector3(mx.x + o, y + rise, zm)
-			var c2 := Vector3(mx.x + o, y, mx.z + o)
-			var d := Vector3(mn.x - o, y, mx.z + o)
-			quad(a, b, r1, r0, Vector3(0, mx.z - mn.z, -2.0 * rise).normalized(), cr)
-			quad(d, c2, r1, r0, Vector3(0, mx.z - mn.z, 2.0 * rise).normalized(), cr)
-			for e: Array in [[mn.x, -1.0], [mx.x, 1.0]]:
-				var x := float(e[0])
-				_tri(Vector3(x, y, mn.z), Vector3(x, y, mx.z), Vector3(x, y + rise, zm), Vector3(float(e[1]), 0, 0), cw)
+		var ct := col(TRIM, y)
+		var ns := 5
+		var ts: Array = []
+		for i in ns + 1:
+			ts.append(1.0 - cos(PI * 0.5 * i / ns) if kind == "barrel" else float(i) / ns)
+		var at := func(sd: float, i: int, u: float) -> Vector3: return c0 + U * u + V * sd * W * (1.0 - float(ts[i])) + Vector3(0, rise * float(F.call("_h", kind, ts[i])), 0)
+		var nr := func(sd: float, i: int) -> Vector3:
+			if kind == "barrel" and (i == 0 or i == ns):
+				return V * sd if i == 0 else Vector3.UP
+			var d: Vector3 = (at.call(sd, mini(i + 1, ns), 0.0) as Vector3) - at.call(sd, maxi(i - 1, 0), 0.0)
+			return (V * sd * d.y + Vector3.UP * absf(d.dot(V))).normalized()
+		for sd: float in [-1.0, 1.0]:
+			for i in ns:
+				quad_n([at.call(sd, i, -L - o), at.call(sd, i, L + o), at.call(sd, i + 1, L + o), at.call(sd, i + 1, -L - o)], [nr.call(sd, i), nr.call(sd, i), nr.call(sd, i + 1), nr.call(sd, i + 1)], cr)
+			var g := [Vector2(-o, -0.12), Vector2(-0.02, -0.12), Vector2(0.14, -0.02), Vector2(0.1, 0.1), Vector2(-0.02, 0.12)]   # (the gutter)
+			var foot := c0 + V * sd * W
+			for k in 4:
+				var a: Vector2 = g[k]
+				var b: Vector2 = g[k + 1]
+				var pa := foot + V * sd * a.x + Vector3(0, a.y, 0)
+				var pb := foot + V * sd * b.x + Vector3(0, b.y, 0)
+				quad(pa - U * (L + o), pa + U * (L + o), pb + U * (L + o), pb - U * (L + o), (V * sd * (b.y - a.y) + Vector3.UP * (a.x - b.x)).normalized(), ct)
+		for e: float in [-1.0, 1.0]:
+			for sd: float in [-1.0, 1.0]:
+				for i in ns:
+					var a: Vector3 = at.call(sd, i, e * (L + o))
+					var b: Vector3 = at.call(sd, i + 1, e * (L + o))
+					var dn := Vector3(0, -0.2, 0)
+					quad(a, b, b + dn, a + dn, U * e, ct)
+					quad(a + dn, b + dn, b + dn - U * e * o, a + dn - U * e * o, Vector3.DOWN, ct)
+					var wa := a - U * e * o
+					var wb := b - U * e * o
+					quad(Vector3(wa.x, y - 0.05, wa.z), Vector3(wb.x, y - 0.05, wb.z), wb + dn * 0.5, wa + dn * 0.2, U * e, cw)
+
+	## A quad with a normal a corner (a curved face).
+	func quad_n(p: Array, nn: Array, cl: Color) -> void:
+		var i := v.size()
+		var face: Vector3 = ((p[1] as Vector3) - p[0]).cross((p[2] as Vector3) - p[0])
+		for k in 4:
+			v.append(p[k])
+			n.append(nn[k])
+			c.append(cl)
+		if face.dot((nn[0] as Vector3) + nn[2]) > 0.0:
+			ix.append_array([i, i + 2, i + 1, i, i + 3, i + 2])
 		else:
-			var xm := (mn.x + mx.x) * 0.5
-			var a := Vector3(mn.x - o, y, mn.z - o)
-			var b := Vector3(mn.x - o, y, mx.z + o)
-			var r0 := Vector3(xm, y + rise, mn.z - o)
-			var r1 := Vector3(xm, y + rise, mx.z + o)
-			var c2 := Vector3(mx.x + o, y, mx.z + o)
-			var d := Vector3(mx.x + o, y, mn.z - o)
-			quad(a, b, r1, r0, Vector3(-2.0 * rise, mx.x - mn.x, 0).normalized(), cr)
-			quad(d, c2, r1, r0, Vector3(2.0 * rise, mx.x - mn.x, 0).normalized(), cr)
-			for e: Array in [[mn.z, -1.0], [mx.z, 1.0]]:
-				var z := float(e[0])
-				_tri(Vector3(mn.x, y, z), Vector3(mx.x, y, z), Vector3(xm, y + rise, z), Vector3(0, 0, float(e[1])), cw)
+			ix.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
 
 	func _tri(a: Vector3, b: Vector3, cc: Vector3, nrm: Vector3, col: Color) -> void:
 		var i := v.size()
@@ -156,6 +184,7 @@ static func make(p: Dictionary, radius: float, empire: String, seed: int, way: A
 	var P := SeaPorts.plan(p)
 	var b := _B.new()
 	b.rng.seed = seed
+	b.set_meta("slope", {"athens": "sweep", "ionia": "bell"}.get(empire, "barrel"))
 	var hw := float(P["hw"])
 	var head := float(P["head"])
 	var front := SeaPorts.FRONT_Z
@@ -244,7 +273,7 @@ static func make(p: Dictionary, radius: float, empire: String, seed: int, way: A
 	# The lighthouse: a stone tower on its platform, tapering, a gallery, the lantern, a cap.
 	var lt: Vector3 = P["light"]
 	b.box(lt + Vector3(-4.0, deep, -4.0), lt + Vector3(4.0, 0.3, 4.0), STONE, PALE)
-	b.lathe(lt + Vector3(0, 0.3, 0), [Vector2(2.6, 0.0), Vector2(2.4, 1.2), Vector2(1.9, TOWER_H * 0.6), Vector2(1.7, TOWER_H - 0.4)], 16, STONE)
+	b.lathe(lt + Vector3(0, 0.3, 0), [Vector2(3.1, 0.0), Vector2(2.7, 0.5), Vector2(2.42, 1.4), Vector2(2.12, TOWER_H * 0.35), Vector2(1.86, TOWER_H * 0.65), Vector2(1.7, TOWER_H - 0.4)], 16, STONE)
 	b.lathe(lt + Vector3(0, TOWER_H - 0.1, 0), [Vector2(2.4, 0.0), Vector2(2.4, 0.35)], 16, TRIM)
 	b.lathe(lt + Vector3(0, TOWER_H + 0.25, 0), [Vector2(0.0, 0.0), Vector2(2.35, 0.0)], 16, TRIM)
 	# (2026-12-22: ribs up its sides and bands round them, windows up its face, the gallery's rail, horns over its door)
@@ -273,7 +302,7 @@ static func make(p: Dictionary, radius: float, empire: String, seed: int, way: A
 		b.box(at - Vector3(0.12, 0, 0.12), at + Vector3(0.12, 2.4, 0.12), TRIM, -1, false)
 	b.lathe(lt + Vector3(0, TOWER_H + 0.25, 0), [Vector2(0.9, 0.0), Vector2(1.0, 0.55), Vector2(0.0, 0.6)], 12, BLACK)   # (the brazier)
 	b.flame(lt + Vector3(0, TOWER_H + 0.8, 0), 1.6, 0.75)
-	b.lathe(lt + Vector3(0, TOWER_H + 2.65, 0), [Vector2(1.9, 0.0), Vector2(0.0, 1.8)], 12, ROOF)
+	b.lathe(lt + Vector3(0, TOWER_H + 2.65, 0), [Vector2(1.95, -0.05), Vector2(2.0, 0.1), Vector2(1.75, 0.6), Vector2(1.25, 1.1), Vector2(0.6, 1.5), Vector2(0.22, 1.75), Vector2(0.16, 2.0), Vector2(0.3, 2.2), Vector2(0.0, 2.6)], 16, ROOF)
 	b.solids.append(AABB(lt + Vector3(-2.6, 0.0, -2.6), Vector3(5.2, TOWER_H + 4.0, 5.2)))
 	# Lamp posts along the quay's front and the piers.
 	var lx := -hw + 4.0

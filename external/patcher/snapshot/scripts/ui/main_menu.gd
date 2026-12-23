@@ -2,6 +2,7 @@ extends Control
 ## Main menu. Also used in-game as the pause menu (overlay = true): the game
 ## stays loaded and paused underneath, and "Start Game" becomes "Resume".
 
+const LATE := preload("res://scripts/core/late.gd")   # (the world's classes, by name when needed: late.gd)
 const GAME_SCENE := "res://scenes/world/cosmos.tscn"
 const EDITOR_SCENE := "res://scenes/editor/editor.tscn"
 const LATER_SCENES := ["res://scenes/world/cosmos.tscn", "res://scenes/ui/station_menu.tscn", "res://scenes/ui/ship_menu.tscn"]
@@ -232,14 +233,23 @@ func resume() -> void:
 func _start_warmup() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if not CosmosWarm.done:
+	LATE.hold(true)   # (the world's code: compiled behind the menu, once it's up)
+	for i in 3:
+		await get_tree().process_frame
+	while is_inside_tree() and has_node("BootVeil"):
+		await get_tree().process_frame
+	LATE.hold(false)
+	await LATE.wait()
+	if not is_inside_tree() or get_tree().current_scene != self:
+		return   # (a game already begun: it warms up what it needs)
+	if not LATE.of("CosmosWarm").done:
 		# (the 3D game's: its shaders, noise, spheres) - on the root, not the title: started into a game before
 		# it's through, it winds down on its own (wind_down), never freed under a worker that's drawing for it
-		_warm = CosmosWarm.new()
+		_warm = LATE.of("CosmosWarm").new()
 		get_tree().root.add_child.call_deferred(_warm)
 
 
-var _warm: CosmosWarm = null
+var _warm: Node = null   # (a CosmosWarm)
 
 
 func _exit_tree() -> void:
@@ -327,14 +337,19 @@ func _on_start() -> void:
 ## The 3D game: the latest save continued (its galaxy loaded under the veil),
 ## or a new game (a new galaxy charted under the veil).
 func _on_space3d(continue_save := false) -> void:
-	Cosmos.arrive_from = ""
+	var cw := LATE.loaded("Cosmos")   # (not in yet: nothing to clear)
+	if cw != null:
+		cw.arrive_from = ""
 	if continue_save:
-		LoadVeil.change_to(Cosmos.SCENE, "Continue", func(_progress): await CosmosGame.begin_later(), "Loading your save", true)
+		LoadVeil.change_to("res://scenes/world/cosmos.tscn", "Continue", func(_progress):
+			await LATE.wait(true)
+			await LATE.of("CosmosGame").begin_later(), "Loading your save", true)
 	else:
-		LoadVeil.change_to(Cosmos.SCENE, "New game", func(progress):
+		LoadVeil.change_to("res://scenes/world/cosmos.tscn", "New game", func(progress):
 			await Galaxy.new_game_async(progress, true)
-			CosmosGame.begin(false)
-			CosmosGame.start_on_foot(), "Charting the galaxy", true)   # (a new game: on foot on Amnissos, no ship yet)
+			await LATE.wait(true)
+			LATE.of("CosmosGame").begin(false)
+			LATE.of("CosmosGame").start_on_foot(), "Charting the galaxy", true)   # (a new game: on foot on Amnissos, no ship yet)
 
 
 func _on_save() -> void:

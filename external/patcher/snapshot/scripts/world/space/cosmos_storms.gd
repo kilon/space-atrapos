@@ -53,8 +53,14 @@ func _ready() -> void:
 	process_priority = 5   # (after the weather's look where you are)
 
 
+const Pace := preload("res://scripts/core/pace.gd")
+
+
 func _process(delta: float) -> void:
 	if fx == null or fx.cosmos == null or fx.cosmos.get("cam") == null:
+		return
+	delta = Pace.due(self, delta, 30.0 if _tw.is_empty() else 60.0)   # (a twister drawn: posed smoothly)
+	if delta <= 0.0:
 		return
 	var cosmos: Node = fx.cosmos
 	var cam: Camera3D = cosmos.cam

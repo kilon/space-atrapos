@@ -6,6 +6,7 @@ extends RefCounted
 ## No class name (the live-code rule): loaded by path. Vehicle-local: x to starboard, y up, -z the bow.
 
 const SEG := 18
+const F := preload("res://scripts/world/looks/soft_form.gd")   # (its curved bodies)
 
 
 ## A chamfered block bent along z: `secs` [[z, x middle, half width, top, bottom, chamfer]...] - a fender, a pillar, a pod.
@@ -78,11 +79,8 @@ static func fan(m: EmpireKit.Mesher, c: Vector3, r: float, h: float, x0: float) 
 	var sx := signf(c.x)
 	var R := r * 1.24
 	var y1 := c.y + h
-	m.cyl(c - up * 0.02, c + up * h * 0.2, R * 0.98, R * 1.08, EmpireKit.IRON, SEG, false)
-	m.cyl(c + up * h * 0.2, c + up * h * 0.34, R * 1.08, R * 1.08, EmpireKit.STEEL, SEG, false)
-	m.cyl(c + up * h * 0.34, c + up * h * 0.86, R, R, EmpireKit.MAIN, SEG)
-	m.cyl(c + up * h * 0.5, c + up * h * 0.62, R + 0.012, R + 0.012, EmpireKit.ACCENT, SEG, false)
-	m.cyl(c + up * h * 0.86, Vector3(c.x, y1, c.z), R * 1.05, R * 0.98, EmpireKit.STEEL, SEG)
+	F.turned(m, c, [[-0.02, R * 0.92], [h * 0.1, R * 1.05], [h * 0.24, R * 1.09], [h * 0.36, R * 1.02], [h * 0.5, R * 1.04], [h * 0.62, R * 1.035], [h * 0.78, R * 0.99], [h * 0.86, R * 1.0], [h * 0.95, R * 1.01], [h, R * 0.94]],
+		[EmpireKit.IRON, EmpireKit.IRON, EmpireKit.STEEL, EmpireKit.MAIN, EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.STEEL, EmpireKit.STEEL], SEG, [false, true])   # (a bell of a duct, one curve from its skirt to its lip)
 	m.disc(Vector3(c.x, y1 + 0.004, c.z), up, Vector3.FORWARD, r * 1.04, EmpireKit.IRON, SEG)   # (its dark mouth)
 	for k in 6:   # (its blades, pitched)
 		var q := Basis(up, TAU * k / 6.0)
@@ -121,10 +119,11 @@ static func fan(m: EmpireKit.Mesher, c: Vector3, r: float, h: float, x0: float) 
 static func cab(m: EmpireKit.Mesher, w: float, c0: float, c1: float, dy: float, y: float) -> void:
 	var sill := dy + 0.86
 	var f0 := c0 - 0.3   # (the front wall's foot, forward of the screen's head)
-	var fz := func(_k: int, f: int) -> int: return EmpireKit.ACCENT if f in [1, 7] else EmpireKit.MAIN
-	m.loft([[f0 - 0.06, w * 0.86, sill - 0.2, dy, 0.08], [f0 + 0.04, w, sill, dy, 0.1], [f0 + 0.16, w, sill, dy, 0.1]], fz)
+	var fr := [[f0 - 0.17, w * 0.5, sill - 0.3, dy + 0.06, 0.1], [f0 - 0.1, w * 0.84, sill - 0.12, dy + 0.01, 0.1], [f0 + 0.02, w * 1.0, sill - 0.01, dy - 0.02, 0.1], [f0 + 0.18, w * 1.03, sill + 0.01, dy - 0.02, 0.1]]
+	F.body(m, fr, EmpireKit.MAIN, 3.2, 14)   # (a bowed bonnet; a band of the accent round its brow)
+	F.belt(m, fr, f0 + 0.04, f0 + 0.13, 0.02, EmpireKit.ACCENT, 3.2, 14)
 	for k in 3:   # (its grille)
-		m.boxat(Vector3(w * 0.9, 0.05, 0.05), Vector3(0, dy + 0.22 + 0.13 * k, f0 - 0.06), EmpireKit.IRON)
+		F.tube(m, [Vector3(-w * 0.52, dy + 0.22 + 0.12 * k, f0 - 0.1), Vector3(0, dy + 0.22 + 0.12 * k, f0 - 0.185), Vector3(w * 0.52, dy + 0.22 + 0.12 * k, f0 - 0.1)], 0.026, EmpireKit.IRON, 6)
 	for sx: float in [-1.0, 1.0]:
 		var x := sx * w
 		_pillar(m, Vector3(x - sx * 0.05, sill - 0.04, f0 + 0.08), Vector3(x - sx * 0.12, y, c0 + 0.22), 0.13, EmpireKit.MAIN)
@@ -132,24 +131,24 @@ static func cab(m: EmpireKit.Mesher, w: float, c0: float, c1: float, dy: float, 
 		_pillar(m, Vector3(x - sx * 0.05, dy + 0.02, lerpf(c0, c1, 0.42)), Vector3(x - sx * 0.12, y, lerpf(c0, c1, 0.46)), 0.07, EmpireKit.STEEL)
 		var d0 := f0 + 0.12   # (the door's low armour, its rail, its handle)
 		var d1 := c1 - 0.05
-		block(m, [[d0, x, 0.05, sill, dy, 0.02], [d0 + 0.1, x + sx * 0.03, 0.05, sill, dy, 0.02], [d1 - 0.12, x + sx * 0.03, 0.05, sill - 0.12, dy, 0.02], [d1, x, 0.05, sill - 0.16, dy, 0.02]],
-			func(_k: int, f: int) -> int: return EmpireKit.STEEL if f == 0 else EmpireKit.MAIN)
-		m.boxat(Vector3(0.02, 0.09, (d1 - d0) * 0.8), Vector3(x + sx * 0.083, dy + 0.34, (d0 + d1) * 0.5), EmpireKit.ACCENT)
+		F.body(m, [[d0, 0.05, sill, dy, 0.02], [lerpf(d0, d1, 0.3), 0.085, sill - 0.01, dy - 0.02, 0.02], [lerpf(d0, d1, 0.7), 0.085, sill - 0.13, dy - 0.02, 0.02], [d1, 0.05, sill - 0.24, dy, 0.02]], EmpireKit.MAIN, 3.0, 10, 2, x + sx * 0.01)
+		F.tube(m, [Vector3(x + sx * 0.01, sill + 0.01, d0), Vector3(x + sx * 0.02, sill - 0.01, lerpf(d0, d1, 0.35)), Vector3(x + sx * 0.02, sill - 0.12, lerpf(d0, d1, 0.7)), Vector3(x + sx * 0.01, sill - 0.24, d1)], 0.035, EmpireKit.STEEL, 6)
+		m.boxat(Vector3(0.02, 0.09, (d1 - d0) * 0.8), Vector3(x + sx * 0.09, dy + 0.34, (d0 + d1) * 0.5), EmpireKit.ACCENT)
 		m.boxat(Vector3(0.04, 0.05, 0.2), Vector3(x + sx * 0.09, dy + 0.58, lerpf(d0, d1, 0.62)), EmpireKit.IRON)
 		m.boxat(Vector3(0.18, 0.05, 0.42), Vector3(x + sx * 0.12, dy + 0.02, lerpf(d0, d1, 0.62)), EmpireKit.IRON)   # (a step)
 	var W := w + 0.06
-	m.loft([[c0 - 0.24, W * 0.8, y + 0.03, y - 0.05, 0.03], [c0 + 0.02, W, y + 0.14, y - 0.06, 0.07], [lerpf(c0, c1, 0.4), W, y + 0.2, y - 0.02, 0.09],
-		[c1 - 0.1, W, y + 0.17, y - 0.02, 0.09], [c1 + 0.16, W * 0.88, y + 0.08, y - 0.01, 0.04]],
-		func(k: int, f: int) -> int: return EmpireKit.IRON if f == 4 else (EmpireKit.ACCENT if f in [2, 6] or k == 0 else EmpireKit.MAIN))
+	F.body(m, [[c0 - 0.34, W * 0.5, y + 0.0, y - 0.06, 0.03], [c0 - 0.2, W * 0.86, y + 0.09, y - 0.08, 0.07], [c0 + 0.06, W * 1.02, y + 0.18, y - 0.08, 0.07], [lerpf(c0, c1, 0.45), W * 1.06, y + 0.24, y - 0.06, 0.09],
+		[c1 - 0.08, W * 1.0, y + 0.2, y - 0.05, 0.09], [c1 + 0.14, W * 0.8, y + 0.1, y - 0.04, 0.04], [c1 + 0.22, W * 0.5, y + 0.04, y - 0.02, 0.04]],
+		[EmpireKit.ACCENT, EmpireKit.ACCENT, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.MAIN, EmpireKit.ACCENT], 2.5, 16)   # (a shell of a roof, its brow and its tail the accent's)
 	lights(m, Vector3(0, y + 0.2, c0 + 0.12), W * 1.5, 4)
-	m.loft([[c0 + 0.5, 0.18, y + 0.23, y + 0.12, 0.02], [c0 + 0.62, 0.27, y + 0.31, y + 0.12, 0.05], [c1 - 0.22, 0.25, y + 0.29, y + 0.12, 0.05]],
-		func(k: int, _f: int) -> int: return EmpireKit.STEEL if k == 0 else EmpireKit.MAIN)   # (its cooler)
+	F.body(m, [[c0 + 0.46, 0.13, y + 0.24, y + 0.14, 0.02], [c0 + 0.6, 0.25, y + 0.33, y + 0.13, 0.05], [lerpf(c0, c1, 0.7), 0.27, y + 0.34, y + 0.12, 0.05], [c1 - 0.14, 0.14, y + 0.24, y + 0.12, 0.05]], [EmpireKit.STEEL, EmpireKit.MAIN, EmpireKit.MAIN], 2.6, 12)   # (its cooler)
 	m.cyl(Vector3(-w * 0.8, y + 0.1, c1 - 0.2), Vector3(-w * 0.8, y + 0.85, c1 - 0.02), 0.014, 0.007, EmpireKit.STEEL, 5)
 
 
 ## A square pillar from `a` to `b`, `t` thick, tapering a little.
 static func _pillar(m: EmpireKit.Mesher, a: Vector3, b: Vector3, t: float, zone: int) -> void:
-	m.cyl(a, b, t * 0.72, t * 0.6, zone, 4, false, PI * 0.25)
+	var d := (b - a) * Vector3(1, 0, 1)   # (bowed out a little on its way up, thicker at its foot)
+	F.tube(m, [a, a.lerp(b, 0.5) - d * 0.28 + Vector3(signf(a.x) * 0.03, 0, 0), b], [t * 0.62, t * 0.46, t * 0.52], zone, 8, 3, 2.6)
 
 
 ## The cab's glass as [[a, b, c, d]...] (for the additive glow: a pale sheen, the farmer seen through it).

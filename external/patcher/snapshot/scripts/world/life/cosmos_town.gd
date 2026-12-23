@@ -45,6 +45,7 @@ const FLOOR := 0.15             # m: a building's floor over the ground
 const STOREY := FLOOR + BuildKit.WALL_H   # (a storey's top: the kit's)
 const SHADER := preload("res://shaders/world/building.gdshader")
 const FACADE := "res://scripts/world/life/town_facade.gd"   # (a rich town's houses' outsides: ledges, frames, porches, roofs)
+const FORM := "res://scripts/world/looks/town_form.gd"   # (the other empires' curved forms)
 const HouseRooms := preload("res://scripts/world/life/house_rooms.gd")   # (a house's rooms, furnished; its people's posts)
 const PALACE := preload("res://scripts/world/life/town_palace.gd")   # (a city's palace: its throne room, assembly and baths; its people's posts)
 ## Track D3 / S3 (ECurves, quads only): a town's faces are recorded as ECurve quad cages - a layer a building - round things
@@ -1392,10 +1393,15 @@ class Builder:
 				solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, h, r * 2.0)))
 				return
 			"cyclades":
-				# A plain square pillar of marble, a blue band low on it.
-				box(at + Vector3(-r, 0, -r), at + Vector3(r, h, r), PALE)
-				box(at + Vector3(-r * 1.06, 0.5, -r * 1.06), at + Vector3(r * 1.06, 0.72, r * 1.06), RED, false)
-				box(at + Vector3(-r * 1.3, h - 0.22, -r * 1.3), at + Vector3(r * 1.3, h, r * 1.3), PALE, false)
+				# A round pillar of marble swelling to its foot and head, a blue band low on it.
+				var was := rng.state
+				lathe(at, [Vector2(r * 1.25, 0.0), Vector2(r * 1.02, 0.3), Vector2(r * 0.92, h * 0.4), Vector2(r * 0.86, h - 0.7), Vector2(r * 1.0, h - 0.4), Vector2(r * 1.4, h - 0.16)], 12, PALE, false)
+				lathe(at, [Vector2(r * 1.02, 0.5), Vector2(r * 1.08, 0.61), Vector2(r * 1.02, 0.72)], 12, RED, false)
+				box(at + Vector3(-r * 1.45, h - 0.16, -r * 1.45), at + Vector3(r * 1.45, h, r * 1.45), PALE, false)
+				solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, h, r * 2.0)))
+				rng.state = was
+				for k in 3:
+					rng.randf()
 				return
 		var r1 := r * taper
 		var shaft := h - 0.75
@@ -1415,6 +1421,13 @@ class Builder:
 	## A tiled gable roof over mn..mx from `y`: two slopes (their eaves a
 	## little out), the pediments at its ends - the ridge along its longer side.
 	func gable(mn: Vector2, mx: Vector2, y: float, rise: float) -> void:
+		var FM: GDScript = load(FORM)
+		if FM.call("on", emp):   # (its slopes curved, the empire's way: town_form.gd)
+			FM.call("gable", self, mn, mx, y, rise, (FM.get_script_constant_map()["SLOPE"] as Dictionary)[emp], JAR, PALE, BLACK if emp == "ionia" else TRIM)
+			for k in 7:   # (the dice as a straight one threw them)
+				rng.randf()
+			solids.append(AABB(Vector3(mn.x, y, mn.y), Vector3(mx.x - mn.x, rise * 0.6, mx.y - mn.y)))
+			return
 		var along_x := (mx.x - mn.x) >= (mx.y - mn.y)
 		var o := 0.5
 		var col := Color(JAR / 255.0, rng.randf(), 0.0)   # (terracotta tiles: the jars' clay)
@@ -1456,7 +1469,10 @@ class Builder:
 		for k in 8:
 			slots.append(slot)
 		lathe(at, prof, 16, slots, false)
-		box(at + Vector3(-0.1, r * 0.18 + r * tall, -0.1), at + Vector3(0.1, r * 0.18 + r * tall + 0.5, 0.1), TRIM, false)
+		var fin := rng.state   # (a finial: a bud on a stem)
+		lathe(at + Vector3(0, r * 0.18 + r * tall - 0.05, 0), [Vector2(r * 0.12, 0.0), Vector2(r * 0.03, r * 0.07), Vector2(r * 0.07, r * 0.16), Vector2(0.0, r * 0.32)], 8, TRIM, false)
+		rng.state = fin
+		rng.randf()
 		solids.append(AABB(at - Vector3(r, 0, r), Vector3(r * 2.0, r * (0.18 + tall), r * 2.0)))
 
 	## A shield hung on a wall at `at`, facing `n`: bronze, a boss on it.
@@ -1481,7 +1497,8 @@ class Builder:
 					gable(mn, mx, top + 0.5, minf(mx.x - mn.x, mx.y - mn.y) * 0.2)
 				else:   # (acroteria at the corners)
 					for p in [Vector3(mn.x, top + 0.5, mn.y), Vector3(mx.x, top + 0.5, mn.y), Vector3(mx.x, top + 0.5, mx.y), Vector3(mn.x, top + 0.5, mx.y)]:
-						box(p - Vector3(0.22, 0, 0.22), p + Vector3(0.22, 0.6, 0.22), TRIM)
+						solids.append(AABB(p - Vector3(0.22, 0, 0.22), Vector3(0.44, 0.6, 0.44)))   # (the corner towers' urns: town_form.gd)
+					rng.randf()
 			"sparta":
 				# (shields along its longer walls)
 				var n := 2 + int(maxf(mx.x - mn.x, mx.y - mn.y) / 7.0)
@@ -1509,6 +1526,7 @@ class Builder:
 			"cyclades":
 				if kind in ["house", "none"] and rng.randf() < 0.45:
 					dome(c, minf(mx.x - mn.x, mx.y - mn.y) * 0.3, RED)
+					set_meta("domed", true)
 
 	## Horns of consecration at `at` (facing along x or z): a base, two horns
 	## curving up and out from it (tubes).
@@ -1697,6 +1715,13 @@ class Builder:
 			if bid != "":
 				sub(bid, "crown", Vector3((mn.x + mx.x) * 0.5, top, (mn.y + mx.y) * 0.5))
 			_crown(mn - o, mx + o, base, top, kind)
+		if not rich:
+			var faces := []
+			for qi in pcs.size():
+				if absf((names[qi][2] as Vector3).y) < 0.5:
+					faces.append([str(pcs[qi]["t"]), names[qi][1], names[qi][2]])
+			(load(FORM) as GDScript).call("walls", self, mn, mx, y0, base, top, faces)
+			set_meta("block_rect", [mn, mx, top])
 		if rich and kind in ["house", "none", "wing", "shrine"]:   # (its outside's own geometry - ledges, frames, a porch: town_facade.gd)
 			var outer := []
 			for qi in pcs.size():
@@ -2005,6 +2030,9 @@ class Builder:
 			[Vector3(mx.x, y0, mn.y), Vector3(mx.x + o, y1, mx.y), Vector3.RIGHT]]
 		var gap: Rect2 = get_meta("parapet_gap", Rect2()) if solid and has_meta("parapet_gap") else Rect2()
 		var dice := rng.state   # (the town's dice as with four boxes: its layout the same, gap or bridge or not)
+		var rolled: bool = o >= 0.2 and y1 - y0 > 0.15 and slot != FRIEZE and not emp in ["", "dungeon", "cave", "pirates"]   # (a parapet: a rounded roll, its corners turned - town_form.gd)
+		if rolled:
+			(load(FORM) as GDScript).call("parapet", self, mn, mx, y0, y1, o, slot, gap)
 		for sd in sides:
 			var a: Vector3 = sd[0]
 			var b: Vector3 = sd[1]
@@ -2020,7 +2048,11 @@ class Builder:
 				if g1 < b.dot(ax) - 0.05:
 					pieces.append([a + ax * (g1 - a.dot(ax)), b])
 			for pc in pieces:
-				box(pc[0], pc[1], slot, solid)
+				if rolled:
+					if solid:
+						solids.append(AABB(pc[0], pc[1] - pc[0]))
+				else:
+					box(pc[0], pc[1], slot, solid)
 				if solid:
 					_slit_bridge(pc[0], pc[1], n, slot)
 		rng.state = dice
@@ -2145,6 +2177,8 @@ class Builder:
 				column(Vector3(x, 0, z), STOREY, 0.32, emp == "minoa")
 		sub(pb, "gate_lintel", Vector3(c.x, STOREY, c.z + cz + 7.0))
 		box(Vector3(c.x - 5, STOREY, c.z + cz), Vector3(c.x + 5, STOREY + 0.6, c.z + cz + 14), TRIM, false)
+		if (load(FORM) as GDScript).call("on", emp):   # (vaulted over)
+			(load(FORM) as GDScript).call("gable", self, Vector2(c.x - 4.8, c.z + cz + 0.5), Vector2(c.x + 4.8, c.z + cz + 13.5), STOREY + 0.65, 2.0, "barrel", RED if emp in ["cyclades", "ionia"] else ROOF, PALE, TRIM, 0.2, 1, true)
 		# The grand staircase: from the court up onto the south wing's roof.
 		sub(pb, "staircase", Vector3(c.x - 6.5, 0.08, c.z + cz - 5.6), Vector3.BACK)
 		stairs(Vector3(c.x - 6.5, 0.08, c.z + cz - 5.6), Vector3(0, 0, 1), 10, 3.0, (s_top - 0.08) / 10.0, 0.56)
@@ -2350,6 +2384,7 @@ class Builder:
 		var st := 1 if (rng.randf() < 0.3 and floori((w + 1.0) / BuildKit.CELL) * floori((d + 1.0) / BuildKit.CELL) >= 16) else 2   # (two storeys - the bedrooms upstairs; one only for a big house: room for them all on one floor)
 		if int(pk("storeys", 0)) > 0:
 			st = int(pk("storeys", 0))
+		set_meta("domed", false)
 		var top := block(mn, mx, st, 0.0, door)
 		var rect: Array = get_meta("block_rect", [])
 		# A smaller storey on part of it, now and then; or a pergola on the roof.
@@ -2383,6 +2418,8 @@ class Builder:
 				dressed()
 		if emp == "minoa" and not rect.is_empty():
 			(load(FACADE) as GDScript).call("roof", self, rect[0], rect[1], rect[2], up)
+		elif not rect.is_empty():
+			(load(FORM) as GDScript).call("house_roof", self, rect[0], rect[1], rect[2], door, up or pg or bool(get_meta("domed", false)))
 
 	## A garden: storage jars and a low wall.
 	func _garden(r: Rect2) -> void:
@@ -2702,7 +2739,12 @@ class Builder:
 				box(Vector3(c.x + sd * lx - 0.03, top + 0.45, z), Vector3(c.x + sd * lx + 0.03, top + 1.15, z + 1.3), DARK, false)
 				z += 1.9
 		sub(lb, "lantern_roof", Vector3(c.x, top + 1.5, c.z))
-		box(Vector3(c.x - lx - 0.3, top + 1.5, mn.y + 1.2), Vector3(c.x + lx + 0.3, top + 1.75, mx.y - 1.2), ROOF)
+		if (load(FORM) as GDScript).call("on", emp):   # (a barrel vault)
+			(load(FORM) as GDScript).call("gable", self, Vector2(c.x - lx, mn.y + 1.5), Vector2(c.x + lx, mx.y - 1.5), top + 1.6, 1.5, "barrel", RED if emp in ["cyclades", "ionia"] else (JAR if emp == "athens" else ROOF), WALL, TRIM, 0.3, 1, false)
+			solids.append(AABB(Vector3(c.x - lx - 0.3, top + 1.5, mn.y + 1.2), Vector3(lx * 2.0 + 0.6, 1.2, mx.y - mn.y - 2.4)))
+			rng.randf()
+		else:
+			box(Vector3(c.x - lx - 0.3, top + 1.5, mn.y + 1.2), Vector3(c.x + lx + 0.3, top + 1.75, mx.y - 1.2), ROOF)
 		sub(lb, "lantern", Vector3(c.x, top, c.z))
 		ring(Vector2(c.x - lx, mn.y + 1.5), Vector2(c.x + lx, mx.y - 1.5), top + 1.3, top + 1.5, 0.04, FRESCO)
 		# The awning over its loading arches, on brackets out from the wall.

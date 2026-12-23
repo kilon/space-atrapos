@@ -685,6 +685,8 @@ static func item_mesh(shape: String) -> Mesh:
 ## (The title - CosmosWarm; tests) Every shape's model started on the workers, so none is made when the first body
 ## falls.
 static func warm_items() -> void:
+	Engine.set_meta("loot_looks", [load(DEVICE_LOOK), load(ITEMS_LOOK)])   # (their scripts kept: let go between two bodies, each
+	# load() read and compiled them again - 30 ms as a dungeon's dead dropped its things)
 	for sh: String in (load(ITEMS_LOOK) as GDScript).get("SHAPES"):
 		item_mesh(sh)
 

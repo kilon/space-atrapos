@@ -34,6 +34,21 @@ static func ring(c: Vector3, hx: float, hz: float, ch: float, y: float) -> Packe
 	return out
 
 
+## A rounded square's line (half `h`; SQ: how square) at height `y` round `c`: `n` points.
+const SQ := 6.0
+static func soft_ring(c: Vector3, h: float, y: float, n := 24, turn := 0.0) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for j in n:
+		var q := ShipKit.round_at(TAU * (j + turn) / n, SQ)
+		out.append(Vector3(c.x + q.x * h, y, c.z + q.y * h))
+	return out
+
+
+## A smooth body standing round `c`: its line up it, [[y, half width], ...] (a rounded square; `sq` 2: round).
+static func body(P, c: Vector3, prof: Array, zone: int, g := 0.0, caps := [false, false], sq := SQ, seg := 24) -> void:
+	P.d("turned", [prof.map(func(q: Array) -> Array: return [Vector3(c.x, q[0], c.z), Vector3(q[1], 0, 0), Vector3(0, 0, q[1]), sq]), zone, caps, seg, g])
+
+
 ## The skin between two rings (`g`: the windows' kind on Z_IRON).
 static func skin(P, a: PackedVector3Array, b: PackedVector3Array, zone: int, g := 0.0) -> void:
 	var c := Vector3.ZERO
@@ -150,104 +165,107 @@ static func spire(P, foot: Vector3, h: float) -> void:
 ## red columns under the crown; the crown a gun platform with merlons; under it a faceted foot down to a spike.
 ## `faces`: the ones seen (outward normals).
 static func bastion(P, c: Vector3, f: float, t: float, y0: float, y1: float, faces: Array) -> void:
-	var slope := (f - t) / (y1 - y0)
-	var half := func(y: float) -> float: return f - (y - y0) * slope
-	var rg := func(y: float, out: float) -> PackedVector3Array:
-		var h: float = half.call(y) + out
-		return ring(c, h, h, h * 0.24, y)
 	var H := y1 - y0
+	# (its line: swept - broad at the foot, drawn in, all but upright at the crown)
+	var half := func(y: float) -> float:
+		var q := clampf((y - y0) / H, 0.0, 1.0)
+		return f - (f - t) * (q + 0.13 * sin(PI * q))
+	var lean := func(y: float) -> float: return (f - t) / H * (1.0 + 0.13 * PI * cos(PI * clampf((y - y0) / H, 0.0, 1.0)))
+	var up := func(ya: float, yb: float, out: float, steps := 1) -> Array:
+		return range(steps + 1).map(func(k: int) -> Array:
+			var y := lerpf(ya, yb, float(k) / steps)
+			return [y, float(half.call(y)) + out])
 	var yg := y1 - minf(56.0, H * 0.09)   # (the gallery's floor)
-	skin(P, rg.call(y0, 0.0), rg.call(yg, 0.0), Z_MAIN)
-	# The plinth, its ledge; a dark foot under it with windows, tapering to a spike.
+	body(P, c, up.call(y0, yg, 0.0, 6), Z_MAIN)
+	# The plinth, its rounded ledge; a dark foot under it with windows, a bowl drawn in to a spike.
 	var yp := lerpf(y0, y1, 0.07)
-	skin(P, rg.call(y0, 9.0), rg.call(yp, 9.0), Z_MAIN)
-	skin(P, rg.call(yp, 9.0), rg.call(yp + 5.0, 0.0), Z_GOLD)
-	var lo := ring(c, f + 9.0, f + 9.0, f * 0.26, y0)
-	var l1 := ring(c, f * 0.94, f * 0.94, f * 0.3, y0 - f * 0.12)
-	var l2 := ring(c, f * 0.86, f * 0.86, f * 0.3, y0 - f * 0.32)
-	var l3 := ring(c, f * 0.42, f * 0.42, f * 0.18, y0 - f * 0.68)
-	var l4 := ring(c, f * 0.3, f * 0.3, f * 0.12, y0 - f * 0.86)
-	skin(P, lo, l1, Z_STEEL)
-	skin(P, l1, l2, Z_IRON, COOL)
-	skin(P, l2, l3, Z_MAIN)
-	skin(P, l3, l4, Z_IRON, WARM)
-	cap(P, l4, -1.0, Z_STEEL)
-	var tip := Vector3(c.x, y0 - f * 0.86, c.z)
-	P.d("cyl", [tip, tip - Vector3(0, f * 0.7, 0), f * 0.09, f * 0.01, Z_IRON, 6, false])
-	P.lamp("blue", tip - Vector3(0, f * 0.7 + 3.0, 0), 5.0)
+	body(P, c, [[y0 - 2.0, f + 6.0], [y0 + 6.0, f + 11.0], [lerpf(y0, yp, 0.5), float(half.call(lerpf(y0, yp, 0.5))) + 11.0], [yp, float(half.call(yp)) + 9.0]], Z_MAIN)
+	body(P, c, [[yp, float(half.call(yp)) + 9.0], [yp + 5.0, half.call(yp + 5.0)]], Z_GOLD)
+	body(P, c, [[y0 - 2.0, f + 6.0], [y0 - f * 0.05, f * 1.01], [y0 - f * 0.12, f * 0.94]], Z_STEEL)
+	body(P, c, [[y0 - f * 0.12, f * 0.94], [y0 - f * 0.32, f * 0.86]], Z_IRON, COOL)
+	body(P, c, [[y0 - f * 0.32, f * 0.86], [y0 - f * 0.42, f * 0.8], [y0 - f * 0.54, f * 0.68], [y0 - f * 0.63, f * 0.54], [y0 - f * 0.68, f * 0.42]], Z_MAIN, 0.0, [false, false], 4.0)
+	body(P, c, [[y0 - f * 0.68, f * 0.42], [y0 - f * 0.86, f * 0.3]], Z_IRON, WARM, [false, false], 4.0)
+	body(P, c, [[y0 - f * 0.86, f * 0.3], [y0 - f * 0.93, f * 0.24], [y0 - f * 0.98, f * 0.1]], Z_STEEL, 0.0, [false, true], 3.0)
+	var tip := Vector3(c.x, y0 - f * 0.9, c.z)
+	P.d("cyl", [tip, tip - Vector3(0, f * 0.66, 0), f * 0.09, f * 0.01, Z_IRON, 8, false])
+	P.lamp("blue", tip - Vector3(0, f * 0.66 + 3.0, 0), 5.0)
 	# The belts: the wave frieze low, a red one high - proud of the stone, gold rails.
 	for b: Array in [[0.17, 17.0, true], [0.8, 11.0, false]]:
 		var yb := lerpf(y0, y1, b[0])
 		var hh := float(b[1]) * H / 870.0 + 5.0
-		skin(P, rg.call(yb - hh, 2.4), rg.call(yb + hh, 2.4), Z_MAIN if b[2] else Z_RED)
+		body(P, c, up.call(yb - hh, yb + hh, 2.4), Z_MAIN if b[2] else Z_RED)
 		for s: float in [-1.0, 1.0]:
-			skin(P, rg.call(yb + s * hh - 2.0, 4.0), rg.call(yb + s * hh + 2.0, 4.0), Z_GOLD if b[2] else Z_IRON)
+			body(P, c, up.call(yb + s * hh - 2.0, yb + s * hh + 2.0, 6.0), Z_GOLD if b[2] else Z_IRON)
 		if b[2]:
-			var r := rg.call(yb - hh + 2.0, 3.0) as PackedVector3Array
-			var q := rg.call(yb + hh - 2.0, 3.0) as PackedVector3Array
+			var r := soft_ring(c, float(half.call(yb - hh + 2.0)) + 5.0, yb - hh + 2.0)
+			var q := soft_ring(c, float(half.call(yb + hh - 2.0)) + 5.0, yb + hh - 2.0)
 			var mid := Vector3(c.x, yb, c.z)
-			for k in 8:   # (all the way round, the cut corners too)
-				var j := (k + 1) % 8
-				P.d("quad", [q[k], q[j], r[j], r[k], Z_FRIEZE, mid, maxf(1.0, roundf(r[k].distance_to(r[j]) / (hh * 2.4))) / 40.0])
+			for k in 4:   # (all the way round, the rounded corners too)
+				for e: Array in [[-1, 1], [1, 3], [3, 5]]:
+					var i: int = posmod(k * 6 + int(e[0]), 24)
+					var j: int = (k * 6 + int(e[1])) % 24
+					P.d("quad", [q[i], q[j], r[j], r[i], Z_FRIEZE, mid, maxf(1.0, roundf(r[i].distance_to(r[j]) / (hh * 2.4))) / 40.0])
 	for n: Vector3 in faces:
 		var tan := Vector3.UP.cross(n).normalized()
 		var on := func(u: float, y: float, out: float) -> Vector3: return Vector3(c.x, y, c.z) + n * (half.call(y) + out) + tan * u
-		var nn := (n + Vector3(0, slope, 0)).normalized()
+		var nn := func(y: float) -> Vector3: return (n + Vector3(0, lean.call(y), 0)).normalized()
+		var dn := func(y: float) -> Vector3: return Vector3(0, -1, 0) + n * float(lean.call(y))
 		var yb0 := lerpf(y0, y1, 0.215)
 		var yb1 := lerpf(y0, y1, 0.765)
 		# (the buttresses: slabs up the face either side, thinning as they rise)
 		for s: float in [-1.0, 1.0]:
-			var u0: float = half.call(yb0) * 0.6 * s
-			var u1: float = half.call(yb1) * 0.6 * s
-			var w0 := f * 0.085
-			var w1 := f * 0.06
-			hexa(P, [on.call(u0 - w0, yb0, -2.0), on.call(u0 + w0, yb0, -2.0), on.call(u0 + w0, yb0, f * 0.075), on.call(u0 - w0, yb0, f * 0.075)],
-				[on.call(u1 - w1, yb1, -2.0), on.call(u1 + w1, yb1, -2.0), on.call(u1 + w1, yb1, f * 0.03), on.call(u1 - w1, yb1, f * 0.03)], Z_MAIN)
+			var edge: Array = []
+			for k in 5:   # (up the face with its sweep)
+				var y := lerpf(yb0, yb1, k / 4.0)
+				var w := f * lerpf(0.085, 0.06, k / 4.0)
+				edge.append([on.call(float(half.call(y)) * 0.6 * s, y, -f * 0.02), tan * w, nn.call(y) * f * lerpf(0.095, 0.05, k / 4.0), 3.6])
+			P.d("turned", [edge, Z_MAIN, [true, true], 12])
 			P.tone(EmpireKit.LAMP_OWN)   # (a line of light beside each)
-			var g0: float = u0 - s * w0 * 1.5
-			var g1: float = u1 - s * w1 * 1.6
-			P.d("quad", [on.call(g0 - 1.6, yb0 + 14.0, 1.0), on.call(g0 + 1.6, yb0 + 14.0, 1.0), on.call(g1 + 1.4, yb1 - 14.0, 1.0), on.call(g1 - 1.4, yb1 - 14.0, 1.0), Z_LAMP, c])
+			for k in 4:
+				var ya := lerpf(yb0 + 14.0, yb1 - 14.0, k / 4.0)
+				var yc := lerpf(yb0 + 14.0, yb1 - 14.0, (k + 1) / 4.0)
+				var ga: float = float(half.call(ya)) * 0.6 * s - s * f * lerpf(0.128, 0.096, k / 4.0)
+				var gc: float = float(half.call(yc)) * 0.6 * s - s * f * lerpf(0.128, 0.096, (k + 1) / 4.0)
+				P.d("quad", [on.call(ga - 1.6, ya, 1.0), on.call(ga + 1.6, ya, 1.0), on.call(gc + 1.6, yc, 1.0), on.call(gc - 1.6, yc, 1.0), Z_LAMP, c])
 			# (tall slits in the outer strips; small windows)
 			var ys := lerpf(y0, y1, 0.55)
-			windows(P, on.call(half.call(ys) * 0.29 * s, lerpf(y0, y1, 0.69), 1.0), tan * f * 0.045, (Vector3(0, -1, 0) + n * slope) * H * 0.045, nn, TALL)
+			windows(P, on.call(half.call(ys) * 0.29 * s, lerpf(y0, y1, 0.69), 1.0), tan * f * 0.045, dn.call(lerpf(y0, y1, 0.69)) * H * 0.045, nn.call(lerpf(y0, y1, 0.69)), TALL)
 		# (the roundel, gold round it, on a stone panel)
 		var ym := lerpf(y0, y1, 0.46)
 		var r: float = half.call(ym) * 0.4
-		P.d("cyl", [on.call(0.0, ym, 0.0) - nn * 3.0, on.call(0.0, ym, 0.0) + nn * 3.0, r * 1.12, r * 1.1, Z_GOLD, 32, true])
-		P.d("disc", [on.call(0.0, ym, 0.0) + nn * 3.4, nn, Vector3.UP, r, Z_ROUNDEL, 40])
-		windows(P, on.call(0.0, lerpf(y0, y1, 0.255), 1.0), tan * half.call(yb0) * 0.42, (Vector3(0, -1, 0) + n * slope) * H * 0.014, nn, WARM)
-		windows(P, on.call(0.0, lerpf(y0, y1, 0.115), 1.0), tan * half.call(yb0) * 0.6, (Vector3(0, -1, 0) + n * slope) * H * 0.012, nn, COOL)
+		var rn: Vector3 = nn.call(ym)
+		P.d("cyl", [on.call(0.0, ym, 0.0) - rn * 4.0, on.call(0.0, ym, 0.0) + rn * 5.0, r * 1.14, r * 1.09, Z_GOLD, 32, true])
+		P.d("disc", [on.call(0.0, ym, 0.0) + rn * 5.4, rn, Vector3.UP, r, Z_ROUNDEL, 40])
+		windows(P, on.call(0.0, lerpf(y0, y1, 0.255), 1.0), tan * half.call(yb0) * 0.42, dn.call(lerpf(y0, y1, 0.255)) * H * 0.014, nn.call(lerpf(y0, y1, 0.255)), WARM)
+		windows(P, on.call(0.0, lerpf(y0, y1, 0.115), 1.6), tan * half.call(yb0) * 0.5, dn.call(lerpf(y0, y1, 0.115)) * H * 0.012, nn.call(lerpf(y0, y1, 0.115)), COOL)
 	# The gallery: set back, red columns round it, the platform over them on its corbels.
 	var gt: float = half.call(yg)
 	var gh := y1 - yg - 7.0
-	cap(P, rg.call(yg, 0.0), 1.0, Z_MAIN)
-	skin(P, rg.call(yg - 5.0, 3.0), rg.call(yg, 3.0), Z_GOLD)
+	body(P, c, [[yg - 5.0, gt + 3.0], [yg, gt + 3.0]], Z_GOLD, 0.0, [false, true])
 	var core := gt * 0.78
-	skin(P, ring(c, core, core, core * 0.24, yg), ring(c, core, core, core * 0.24, y1), Z_IRON, WARM)
-	var pr := ring(c, gt - gh * 0.2, gt - gh * 0.2, gt * 0.24, yg)
-	for k in 8:
-		var a := pr[k]
-		var b := pr[(k + 1) % 8]
-		var m := maxi(1, roundi(a.distance_to(b) / (gh * 0.75)))
-		for j in m:
-			post(P, a.lerp(b, float(j) / m), gh, 0.1)
-	block(P, c, gt + 6.0, gt + 6.0, gt * 0.25, y1 - 7.0, y1 + 12.0, Z_MAIN, true)
-	skin(P, ring(c, gt + 7.5, gt + 7.5, gt * 0.25, y1 - 3.0), ring(c, gt + 7.5, gt + 7.5, gt * 0.25, y1 + 1.0), Z_GOLD)
+	body(P, c, [[yg, core], [y1, core]], Z_IRON, WARM)
+	var pr := soft_ring(c, gt - gh * 0.2, yg, 24, 0.5)
+	for k in 24:
+		post(P, pr[k], gh, 0.1)
+		if k % 6 == 5 or k % 6 == 0:   # (the long middles of its sides: two more)
+			post(P, pr[k].lerp(pr[(k + 1) % 24] if k % 6 == 5 else pr[k - 1 if k > 0 else 23], 0.36), gh, 0.1)
+	body(P, c, [[y1 - 7.0, gt + 2.0], [y1 - 2.0, gt + 7.0], [y1 + 6.0, gt + 8.0], [y1 + 12.0, gt + 4.0]], Z_MAIN, 0.0, [true, true])
+	body(P, c, [[y1 - 1.0, gt + 9.0], [y1 + 3.0, gt + 9.0]], Z_GOLD)
 	# The crown's stage: windows, a red band, its lip, merlons between which the guns look out.
 	var st := t * 0.72
-	skin(P, ring(c, st + 12.0, st + 12.0, st * 0.3, y1 + 12.0), ring(c, st, st, st * 0.28, y1 + 34.0), Z_MAIN)
-	skin(P, ring(c, st, st, st * 0.28, y1 + 34.0), ring(c, st, st, st * 0.28, y1 + 52.0), Z_IRON, TALL)
-	skin(P, ring(c, st, st, st * 0.28, y1 + 52.0), ring(c, st + 9.0, st + 9.0, st * 0.3, y1 + 68.0), Z_RED)
-	block(P, c, st + 9.0, st + 9.0, st * 0.3, y1 + 68.0, y1 + 90.0, Z_MAIN)
-	skin(P, ring(c, st + 10.0, st + 10.0, st * 0.3, y1 + 68.0), ring(c, st + 10.0, st + 10.0, st * 0.3, y1 + 71.0), Z_GOLD)
-	var mr := ring(c, st + 5.5, st + 5.5, st * 0.3, y1 + 90.0)
-	for k in 8:
+	body(P, c, [[y1 + 12.0, st + 14.0], [y1 + 20.0, st + 5.0], [y1 + 34.0, st]], Z_MAIN)
+	body(P, c, [[y1 + 34.0, st], [y1 + 52.0, st]], Z_IRON, TALL)
+	body(P, c, [[y1 + 52.0, st], [y1 + 61.0, st + 2.5], [y1 + 68.0, st + 9.0]], Z_RED)
+	body(P, c, [[y1 + 68.0, st + 9.0], [y1 + 74.0, st + 12.0], [y1 + 84.0, st + 12.0], [y1 + 90.0, st + 9.0]], Z_MAIN, 0.0, [false, true])
+	body(P, c, [[y1 + 67.0, st + 11.0], [y1 + 71.0, st + 12.5]], Z_GOLD)
+	var mr := soft_ring(c, st + 5.0, y1 + 90.0)
+	for k in 24:
 		var a := mr[k]
-		var b := mr[(k + 1) % 8]
+		var b := mr[(k + 1) % 24]
 		var dir := (b - a).normalized()
-		var m := maxi(1, roundi(a.distance_to(b) / 24.0))
-		for j in m:
-			P.dbox(Vector3(7.0, 7.0, 12.0), a.lerp(b, (j + 0.5) / m) + Vector3(0, 3.5, 0), Z_MAIN, atan2(dir.x, dir.z))
+		var m := roundi(a.distance_to(b) / 24.0) if a.distance_to(b) > 15.0 or k % 2 == 0 else 0
+		for j in maxi(m, 1 if k % 2 == 0 else 0):
+			P.dbox(Vector3(7.0, 7.0, minf(12.0, a.distance_to(b) * 0.6)), a.lerp(b, (j + 0.5) / maxi(m, 1)) + Vector3(0, 3.5, 0), Z_MAIN, atan2(dir.x, dir.z))
 
 
 # --- The flanks and the back ---------------------------------------------------------------------------------------
@@ -275,24 +293,28 @@ static func flank(P, c: Vector3, n: Vector3, length: float, fl: float, top: floa
 		if k % 2 == 0:   # (an apron: battered, 62 m out at its foot; solid as a box half as deep)
 			var w0 := bw * 0.47
 			var w1 := bw * 0.41
-			hexa(P, [at.call(u - w0, fl - 40.0, -2.0), at.call(u + w0, fl - 40.0, -2.0), at.call(u + w0, fl - 40.0, 62.0), at.call(u - w0, fl - 40.0, 62.0)],
-				[at.call(u - w1, y_ap, -2.0), at.call(u + w1, y_ap, -2.0), at.call(u + w1, y_ap, 14.0), at.call(u - w1, y_ap, 14.0)], Z_MAIN)
+			var out := func(y: float) -> float: return 14.0 + 48.0 * pow(clampf((y_ap - y) / (y_ap - fl + 40.0), 0.0, 1.0), 1.6)   # (a buttress swept out to its foot)
+			P.d("turned", [range(4).map(func(q: int) -> Array:
+				var y := lerpf(fl - 40.0, y_ap, q / 3.0)
+				return [at.call(u, y, 0.0), t * lerpf(w0, w1, q / 3.0), n * float(out.call(y)), 8.0]), Z_MAIN, [true, true], 16])
 			P.box(Vector3(w0 * 2.0, y_ap - fl + 40.0, 42.0), at.call(u, (y_ap + fl - 40.0) * 0.5, 19.0), "ghost", yaw)
 			P.dbox(Vector3(w1 * 2.0 + 6.0, 6.0, 20.0), at.call(u, y_ap + 3.0, 7.0), Z_GOLD, yaw)
-			var sl := 48.0 / (y_ap - fl + 40.0)
-			var on := func(uu: float, y: float, o: float) -> Vector3: return at.call(uu, y, 62.0 - (y - fl + 40.0) * sl + o)
-			var nn := (n + Vector3(0, sl, 0)).normalized()
-			var dn := Vector3(0, -1, 0) + n * sl
+			var on := func(uu: float, y: float, o: float) -> Vector3: return at.call(uu, y, float(out.call(y)) + o)
+			var tilt := func(y: float) -> Array:   # ([down its face, out of it] there)
+				var sl: float = (float(out.call(y - 4.0)) - float(out.call(y + 4.0))) / 8.0
+				return [Vector3(0, -1, 0) + n * sl, (n + Vector3(0, sl, 0)).normalized()]
+			var hi: Array = tilt.call(lerpf(fl, y_ap, 0.6))
+			var lo: Array = tilt.call(lerpf(fl, y_ap, 0.15))
 			if k % 4 == 0:
 				for q in 3:
-					windows(P, on.call(u + (q - 1) * bw * 0.2, lerpf(fl, y_ap, 0.62), 0.8), t * 8.0, dn * 46.0, nn, TALL)
-				P.d("panel", [on.call(u, lerpf(fl, y_ap, 0.16), 0.9), t * bw * 0.41, dn * 17.0, Z_FRIEZE, nn, 4.0 / 40.0])
-				P.d("panel", [on.call(u, lerpf(fl, y_ap, 0.16) + 21.0, 1.0), t * bw * 0.41, dn * 2.2, Z_RED, nn])
-				P.d("panel", [on.call(u, lerpf(fl, y_ap, 0.16) - 21.0, 1.0), t * bw * 0.41, dn * 2.2, Z_RED, nn])
+					windows(P, on.call(u + (q - 1) * bw * 0.2, lerpf(fl, y_ap, 0.62), 0.8), t * 8.0, hi[0] * 46.0, hi[1], TALL)
+				P.d("panel", [on.call(u, lerpf(fl, y_ap, 0.16), 1.2), t * bw * 0.37, lo[0] * 17.0, Z_FRIEZE, lo[1], 4.0 / 40.0])
+				P.d("panel", [on.call(u, lerpf(fl, y_ap, 0.16) + 21.0, 1.4), t * bw * 0.37, lo[0] * 2.2, Z_RED, lo[1]])
+				P.d("panel", [on.call(u, lerpf(fl, y_ap, 0.16) - 21.0, 1.4), t * bw * 0.37, lo[0] * 2.2, Z_RED, lo[1]])
 			else:
-				P.d("disc", [on.call(u, lerpf(fl, y_ap, 0.58), 1.0), nn, Vector3.UP, 42.0, Z_GOLD, 32])
-				P.d("disc", [on.call(u, lerpf(fl, y_ap, 0.58), 1.6), nn, Vector3.UP, 38.5, Z_ROUNDEL, 32])
-				windows(P, on.call(u, lerpf(fl, y_ap, 0.14), 0.8), t * bw * 0.3, dn * 7.0, nn, WARM)
+				P.d("disc", [on.call(u, lerpf(fl, y_ap, 0.58), 1.4), hi[1], Vector3.UP, 42.0, Z_GOLD, 32])
+				P.d("disc", [on.call(u, lerpf(fl, y_ap, 0.58), 2.2), hi[1], Vector3.UP, 38.5, Z_ROUNDEL, 32])
+				windows(P, on.call(u, lerpf(fl, y_ap, 0.14), 0.8), t * bw * 0.3, lo[0] * 7.0, lo[1], WARM)
 		else:            # (the windows' bay: two storeys of them, a balcony between, pilasters)
 			for y: Array in [[0.24, 0.17], [0.66, 0.2]]:
 				windows(P, at.call(u, lerpf(fl, y_ap, y[0]), 0.8), t * bw * 0.44, Vector3(0, -(y_ap - fl) * float(y[1]), 0), n, WARM)
@@ -334,8 +356,15 @@ static func gable(P, at: Vector3, r: float) -> void:
 		var w: float = s[0]
 		var h: float = s[1]
 		var z := at.z - float(s[2]) - float(s[3]) * 0.5
-		P.dbox(Vector3(w * 2.0, h * 2.0 - 12.0, float(s[3])), Vector3(at.x, y + 14.0, z), Z_MAIN)
-		P.dbox(Vector3(w * 2.0 + 6.0, 7.0, float(s[3]) + 5.0), Vector3(at.x, y + 14.0 + h - 6.0, z - 1.0), Z_GOLD)
+		var face := PackedVector2Array([Vector2(-w, 6.0 - h), Vector2(w, 6.0 - h)])   # (its head a low arch, gold over it)
+		var arch: Array = []
+		for k in 13:
+			var u := 1.0 - k / 6.0
+			var top := h - 6.0 + w * 0.16 * (1.0 - u * u)
+			face.append(Vector2(u * w, top))
+			arch.append([Vector3(at.x + u * w, y + 14.0 + top, z - 1.0), Vector3(0, 0, float(s[3]) * 0.5 + 3.0), Vector3(0, 4.5, 0), 3.0])
+		P.d("slab", [face, Transform3D(Basis(Vector3.RIGHT, Vector3(0, 0, 1), Vector3.UP), Vector3(at.x, y + 14.0, z)), float(s[3]), Z_MAIN, Z_MAIN])
+		P.d("turned", [arch, Z_GOLD, [true, true], 8])
 		for q: float in [-1.0, 1.0]:
 			P.dbox(Vector3(6.0, h * 2.0 - 12.0, float(s[3]) + 3.0), Vector3(at.x + q * w, y + 14.0, z - 1.0), Z_GOLD)
 	var f := Vector3(at.x, y + 14.0, at.z - 36.0)
@@ -357,13 +386,18 @@ static func keel(P, y: float, ox: float, oz: float) -> void:
 		[ox - 12.0, oz - 12.0, 66.0, Z_IRON, WARM], [ox - 150.0, oz - 150.0, 108.0, Z_MAIN, 0.0], [ox - 158.0, oz - 158.0, 132.0, Z_IRON, COOL],
 		[ox - 420.0, oz - 420.0, 188.0, Z_STEEL, 0.0], [ox - 428.0, oz - 428.0, 214.0, Z_IRON, WARM], [ox - 640.0, oz - 700.0, 262.0, Z_MAIN, 0.0],
 		[ox - 646.0, oz - 706.0, 282.0, Z_IRON, COOL]]
-	var last := PackedVector3Array()
-	for s: Array in st:
-		var r := ring(o, s[0], s[1], 120.0, y - float(s[2]))
-		if not last.is_empty():
-			skin(P, last, r, s[3], s[4])
-		last = r
-	cap(P, last, -1.0, Z_STEEL)
+	var sqs := [14.0, 14.0, 13.0, 12.0, 10.0, 10.0, 7.0, 7.0, 5.0, 5.0]   # (squarer at the floor, rounder as it goes down: a ship's bottom)
+	for k in range(1, st.size()):
+		var a: Array = st[k - 1]
+		var b: Array = st[k]
+		var keys: Array = []
+		var bulge: bool = float(b[4]) == 0.0 and float(b[2]) - float(a[2]) > 30.0
+		for q in (5 if bulge else 2):   # (the broad plates swell between their steps)
+			var u := q / (4.0 if bulge else 1.0)
+			var dy := lerpf(float(a[2]), float(b[2]), pow(u, 1.9) if bulge else u)
+			keys.append([Vector3(0, y - dy, 0), Vector3(lerpf(a[0], b[0], u), 0, 0), Vector3(0, 0, lerpf(a[1], b[1], u)), lerpf(sqs[k - 1], sqs[k], u)])
+		P.d("turned", [keys, b[3], [false, k == st.size() - 1], 32, b[4]])
+	var inset := func(u: float, ht: float, hn: float, sq: float) -> float: return hn * (1.0 - pow(1.0 - pow(minf(absf(u) / ht, 0.99), sq), 1.0 / sq))
 	# (ribs over the sloped plates, on every side)
 	for side in 4:
 		var a := PI * 0.5 * side
@@ -374,13 +408,18 @@ static func keel(P, y: float, ox: float, oz: float) -> void:
 		var k := -5
 		while k <= 5:
 			var u := k * ht * 0.165
-			var b0 := t * u + n * (hn - 8.0) + Vector3(0, y - 64.0, 0)
-			var b1 := t * u * 0.92 + n * (hn - 156.0) + Vector3(0, y - 112.0, 0)
-			hexa(P, [b0 - t * 9.0, b0 + t * 9.0, b1 + t * 9.0, b1 - t * 9.0], [b0 - t * 9.0 - Vector3(0, 18, 0), b0 + t * 9.0 - Vector3(0, 18, 0), b1 + t * 7.0 - Vector3(0, 16, 0), b1 - t * 7.0 - Vector3(0, 16, 0)], Z_STEEL if k % 2 else Z_RED)
+			var ribs := [[1.0, 8.0, 0.92, 156.0, 66.0, 108.0, 12.0, 10.0, Z_STEEL if k % 2 else Z_RED, 10.0]]
 			if absf(u) < ht - 460.0:
-				b0 = t * u * 0.9 + n * (hn - 160.0) + Vector3(0, y - 131.0, 0)
-				b1 = t * u * 0.75 + n * (hn - 424.0) + Vector3(0, y - 188.0, 0)
-				hexa(P, [b0 - t * 8.0, b0 + t * 8.0, b1 + t * 8.0, b1 - t * 8.0], [b0 - t * 8.0 - Vector3(0, 16, 0), b0 + t * 8.0 - Vector3(0, 16, 0), b1 + t * 6.0 - Vector3(0, 14, 0), b1 - t * 6.0 - Vector3(0, 14, 0)], Z_IRON)
+				ribs.append([0.9, 160.0, 0.75, 424.0, 132.0, 188.0, 10.0, 7.0, Z_IRON, 9.0])
+			for q: Array in ribs:   # (bowed with the plate they lie on)
+				var keys: Array = []
+				for e in 4:
+					var v := e / 3.0
+					var uu := u * lerpf(q[0], q[2], v)
+					var hh := hn - lerpf(q[1], q[3], v)
+					var p := t * uu + n * (hh - float(inset.call(uu, ht - lerpf(q[1], q[3], v), hh, lerpf(q[6], q[7], v)))) + Vector3(0, y - lerpf(q[4], q[5], pow(v, 1.9)), 0)
+					keys.append([p, t * float(q[9]), Vector3(0, 13.0, 0), 3.0])
+				P.d("turned", [keys, q[8], [true, true], 6])
 			k += 1
 	# (the machinery: blocks and tanks along the steps)
 	for q in 130:
@@ -397,11 +436,12 @@ static func keel(P, y: float, ox: float, oz: float) -> void:
 	# (pods hanging at the second step's corners and sides: a drum, its lit collar, a spike)
 	for e: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, 0), Vector2(1, 0)]:
 		var p := Vector3(e.x * (ox - 330.0), y - 150.0, e.y * (oz - 330.0))
-		P.d("cyl", [p, p - Vector3(0, 70.0, 0), 60.0, 48.0, Z_MAIN, 8, true])
-		P.d("cyl", [p - Vector3(0, 70.0, 0), p - Vector3(0, 86.0, 0), 42.0, 42.0, Z_IRON, 8, false])
+		var fall := func(prof: Array) -> Array: return prof.map(func(q: Array) -> Array: return [p.y - float(q[0]), q[1]])
+		body(P, p, fall.call([[-20.0, 54.0], [10.0, 63.0], [40.0, 60.0], [62.0, 50.0], [70.0, 42.0]]), Z_MAIN, 0.0, [true, false], 2.0, 16)
+		body(P, p, fall.call([[70.0, 42.0], [86.0, 42.0]]), Z_IRON, 0.0, [false, false], 2.0, 16)
 		P.tone(EmpireKit.LAMP_BLUE)
-		P.d("cyl", [p - Vector3(0, 74.0, 0), p - Vector3(0, 78.0, 0), 43.0, 43.0, Z_LAMP, 8, false])
-		P.d("cyl", [p - Vector3(0, 86.0, 0), p - Vector3(0, 130.0, 0), 46.0, 14.0, Z_STEEL, 8, true])
+		P.d("cyl", [p - Vector3(0, 74.0, 0), p - Vector3(0, 78.0, 0), 43.0, 43.0, Z_LAMP, 16, false])
+		body(P, p, fall.call([[86.0, 44.0], [96.0, 45.0], [112.0, 36.0], [124.0, 20.0], [130.0, 7.0]]), Z_STEEL, 0.0, [true, true], 2.0, 16)
 		P.d("cyl", [p - Vector3(0, 130.0, 0), p - Vector3(0, 250.0, 0), 5.0, 0.8, Z_IRON, 5, false])
 		P.lamp("red", p - Vector3(0, 253.0, 0), 5.0)
 

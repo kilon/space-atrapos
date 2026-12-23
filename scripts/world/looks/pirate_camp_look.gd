@@ -165,6 +165,40 @@ static func pump(wanted: Array) -> int:
 	return left
 
 
+## (The title - CosmosWarm) Every piece made ahead, one after another on one worker, so no camp makes them as you come within
+## sight of it - a first game's were built while you walked and fought near one, a fifth of its frame rate gone. A camp met
+## before they're all made waits for the ones it needs (pump).
+static func warm() -> void:
+	if Engine.has_meta("pirate_camp_warm"):
+		return
+	Engine.set_meta("pirate_camp_warm", true)
+	var pending := Engine.get_meta("pirate_camp_jobs", {}) as Dictionary
+	var todo: Array = []
+	for kind: String in KINDS:
+		for v in int(VARIANTS[kind]):
+			var key := key_of(kind, v)
+			if pending.has(key) or _store().has(key):
+				continue
+			var job := {"state": "running", "error": "", "result": {}, "task": -1, "us": 0, "waited": true}   # (as ECB.build's)
+			pending[key] = job
+			todo.append([job, v * 31 + 5 + kind.hash() % 1000, {"kind": kind, "variant": v, "r": _r_of(kind)}])
+	Engine.set_meta("pirate_camp_jobs", pending)
+	var look: GDScript = load(SELF)
+	Engine.set_meta("pirate_camp_warm_job", Jobs.add(func():
+		for e: Array in todo:
+			ECB._work(e[0], look, e[1], e[2], {}, {"asset": "pirate_camp", "threads": false}), false, "pirate camps"))
+
+
+## [made, of] of warm()'s pieces (TitleWork's bar).
+static func warm_progress() -> Vector2i:
+	if not Engine.has_meta("pirate_camp_warm_job") or Jobs.done(int(Engine.get_meta("pirate_camp_warm_job"))):
+		return Vector2i.ZERO
+	var c := Vector2i.ZERO
+	for j: Dictionary in (Engine.get_meta("pirate_camp_jobs", {}) as Dictionary).values():
+		c += Vector2i(0 if str(j["state"]) == "running" else 1, 1)
+	return c
+
+
 ## Takes a finished job's mesh into the store (main thread). Returns true when stored.
 static func collect(j: Dictionary) -> bool:
 	var job: Dictionary = j["job"]

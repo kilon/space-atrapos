@@ -235,6 +235,11 @@ static func _console(m: EmpireKit.Mesher, at: Vector3, side: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye != null and eye.global_position.distance_squared_to(global_position) > 14400.0:   # (120 m off and more: 15 times a second)
+		delta = (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 15.0)
+		if delta <= 0.0:
+			return
 	_heal()
 	_lift_process(delta)
 	CREW.tick(self, "minoa", delta)   # (your crew: aboard while you're near or in it)

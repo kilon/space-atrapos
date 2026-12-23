@@ -99,6 +99,7 @@ varying float v_gloss;                   // (to light(): how wet and glossy - a 
 const float TILE_NEAR = 3.2;             // m across
 const float TILE_MID = 23.0;
 const float TILE_FAR = 190.0;
+varying vec2 v_nz;                       // (the planet-wide noise: its grain hundreds of metres - a vertex's will do)
 varying vec2 v_wx;                       // (the weather on the ground here: how wet, how much snow lies - a vertex's: the cells span kilometres)
 
 void vertex() {
@@ -133,6 +134,7 @@ void vertex() {
 	v_cut = patch_info.w;
 #endif
 	vec3 wup = normalize(v_local);
+	v_nz = vec2(textureLod(noise_tex, wup * 2.3, 0.0).r, biome > 0.0 ? textureLod(noise_tex, wup * 1.4 + 3.7, 0.0).r : 0.0);
 	v_wx = vec2(0.0);
 	for (int i = 0; i < 8; i++) {
 		vec4 ca = cell_a[i];
@@ -238,26 +240,28 @@ void ground_layer(float layer, vec3 p, vec3 dx, vec3 dy, vec3 n, float tile, out
 	w = max(w - 0.42, 0.0);
 	w *= w;
 	w /= w.x + w.y + w.z;
+	w = max(w - 0.08, 0.0);   // (a side with a trace of a say: none, the rest taking it up - three reads saved over much of the ground)
+	w /= w.x + w.y + w.z;
 	p /= tile;
 	dx /= tile;
 	dy /= tile;
 	g = vec3(0.0);
 	ht = 0.0;
 	tone = 0.0;
-	if (w.x > 0.02) {
+	if (w.x > 0.0) {
 		vec4 t = textureGrad(ground_tex, vec3(p.yz, layer), dx.yz, dy.yz);
 		g += vec3(0.0, 1.0 - t.xy * 2.0) * w.x;
 		ht += t.z * w.x;
 		tone += t.w * w.x;
 	}
-	if (w.y > 0.02) {
+	if (w.y > 0.0) {
 		vec4 t = textureGrad(ground_tex, vec3(p.zx + 0.37, layer), dx.zx, dy.zx);
 		vec2 q = 1.0 - t.xy * 2.0;
 		g += vec3(q.y, 0.0, q.x) * w.y;
 		ht += t.z * w.y;
 		tone += t.w * w.y;
 	}
-	if (w.z > 0.02) {
+	if (w.z > 0.0) {
 		vec4 t = textureGrad(ground_tex, vec3(p.xy + 0.71, layer), dx.xy, dy.xy);
 		g += vec3(1.0 - t.xy * 2.0, 0.0) * w.z;
 		ht += t.z * w.z;
@@ -316,7 +320,7 @@ void fragment() {
 	float dist = length(VERTEX);
 	// Noise at three scales: the planet's (biomes), a field's, underfoot
 	// (faded out with distance: no shimmer).
-	float n0 = nz(up * 2.3);
+	float n0 = v_nz.x;
 	float n1 = nz(v_local / 420.0);
 	float n2 = nz(v_local / 23.0);
 	float near = 1.0 - smoothstep(150.0, 900.0, dist);
@@ -335,7 +339,7 @@ void fragment() {
 		col = grad4(land_low.rgb, land_mid.rgb, land_high.rgb, land_peak.rgb, hl);
 	}
 	if (biome > 0.0) {
-		float bp = smoothstep(0.48, 0.6, nz(up * 1.4 + 3.7));
+		float bp = smoothstep(0.48, 0.6, v_nz.y);
 		col = mix(col, biome_color.rgb * (0.8 + 0.4 * n1), bp * biome * (1.0 - hl * 0.6));
 	}
 	// Bare rock on the steep slopes, the ground's grain close up.
@@ -499,7 +503,7 @@ void fragment() {
 			ground_layer(float(ia), v_local, dx, dy, wn, TILE_NEAR, ga, ha, ta);
 			float sa = ia == 0 || ia == 4 || ia == 5 || ia == 7 ? smoothstep(0.56, 0.62, ha) : 0.0   /* (a stone lying on it) */;
 			float edge = clamp(0.5 - (wa - wb) * 1.2, 0.0, 0.5);
-			if (edge > 0.01) {
+			if (edge > 0.1) {   /* (under it the other could show only where it stands 0.57 higher: nowhere) */
 				vec3 gb;
 				float hb;
 				float tb;

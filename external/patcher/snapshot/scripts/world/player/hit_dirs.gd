@@ -41,9 +41,9 @@ static func add(hud: Node, from: Vector3, who: Node3D) -> void:
 	n.queue_redraw()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var hits: Array = get_meta("hits", [])
-	if hits.is_empty():
+	if hits.is_empty() or (load("res://scripts/core/pace.gd") as GDScript).due(self, delta, 60.0) <= 0.0:   # (redrawn 60 times a second at most)
 		return
 	var now := Time.get_ticks_msec()
 	hits = hits.filter(func(h): return (now - int(h[1])) * 0.001 < HOLD + FADE)

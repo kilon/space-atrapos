@@ -141,12 +141,42 @@ func _build_step() -> bool:
 		_put_in(out)
 		set_meta("plan", want)
 		return true
+	if not _warmed():
+		return false
 	var LK := load(LOOK) as GDScript   # (loaded here: no load() on a worker)
 	var site: Dictionary = town.site.duplicate()
 	var box := {"v": {}}
 	st["box"] = box
-	st["job"] = Jobs.add(func(): box["v"] = LK.call("build", 0, {"site": site}), false, "spaceport")
+	var SP := load(SELF) as GDScript
+	st["job"] = Jobs.add(func():
+		var v: Dictionary = LK.call("build", 0, {"site": site})
+		if not v.is_empty():
+			for k in ["body", "lamps", "glass", "pools", "leaf", "leaf_glass"]:   # (its meshes made here too)
+				v[k] = SP.call("_mesh_of", v[k])
+		box["v"] = v, false, "spaceport")
 	return false
+
+
+## The warehouse's look and its containers' (kept by theirs once made) made on a worker before the first port puts them
+## in - in its frame they were 40 ms. True when they are.
+static func _warmed() -> bool:
+	if Engine.has_meta("port_warmed"):
+		return true
+	if not Engine.has_meta("port_warming"):
+		var WL := load(WH_LOOK) as GDScript
+		var CL := load("res://scripts/world/looks/container_look.gd") as GDScript
+		Engine.set_meta("port_warming", Jobs.add(func():
+			WL.call("build", 0, {})
+			for i in 3:
+				CL.call("mesh_of", i), false, "warehouse"))
+		return false
+	var id := int(Engine.get_meta("port_warming"))
+	if not Jobs.done(id):
+		return false
+	Jobs.wait(id)
+	Engine.remove_meta("port_warming")
+	Engine.set_meta("port_warmed", true)
+	return true
 
 
 ## Its meshes, doors, lights and warehouse in (what an older build put in taken out first).
@@ -243,6 +273,8 @@ func _put_in(out: Dictionary) -> void:
 
 
 static func _mesh_of(a) -> Mesh:
+	if a is Mesh:
+		return a   # (made on the worker)
 	var m := ArrayMesh.new()
 	if a is Array and not (a as Array).is_empty() and a[Mesh.ARRAY_VERTEX] != null and (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() > 0:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)

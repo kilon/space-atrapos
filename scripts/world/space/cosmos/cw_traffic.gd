@@ -38,6 +38,7 @@ func _traffic() -> void:
 		p.setup("patrol", self, rng.randi(), owner, "", pd[0])
 		world.add_child(p)
 		p.global_position = near_st.global_position + Vector3(rng.randfn(), rng.randfn() * 0.2, rng.randfn()).normalized() * (near_st.reach + 1500.0)
+		p.global_position = CosmosNpcShip.Nav.clear_of(self, p.global_position)
 		p.home = near_st
 		npc_ships.append(p)
 	# Pirates: now and then, more in lawless systems.
@@ -51,6 +52,7 @@ func _traffic() -> void:
 			pz.setup("pirate", self, rng.randi(), "pirates", "", raid[i])
 			world.add_child(pz)
 			pz.global_position = ship.global_position + dir * 7000.0 + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 300.0
+			pz.global_position = CosmosNpcShip.Nav.clear_of(self, pz.global_position)
 			pz.look_at(ship.global_position, Vector3.UP)
 			npc_ships.append(pz)
 		hud.flash("Pirates! %d raider%s closing in" % [n, "s" if n > 1 else ""], 4.0)
@@ -77,7 +79,7 @@ func _next_designs(k: String, emp: String, n: int) -> Array:
 ## Where the ship's lasers aim: a targeted ship ahead (led), else the sights' line.
 func ship_aim() -> Vector3:
 	var fwd := -cam.global_basis.z
-	if (target is CosmosNpcShip or target is CosmosMonster) and is_instance_valid(target):
+	if is_instance_valid(target) and (target is CosmosNpcShip or target is CosmosMonster):
 		var t = target
 		var to: Vector3 = t.global_position - ship.global_position
 		if to.normalized().dot(fwd) > 0.93 and to.length() < 3000.0:
@@ -251,6 +253,7 @@ func _sync_traders() -> void:
 			var a: Vector3 = (ends[0] as Node3D).global_position
 			var b: Vector3 = (ends[1] as Node3D).global_position
 			s.global_position = a.lerp(b, clampf(float(r.get("t", 0.0)), 0.02, 0.98)) + Vector3(0, 120.0, 0)
+			s.global_position = CosmosNpcShip.Nav.clear_of(self, s.global_position)   # (its line can cross a world)
 			s.dest = ends[1]
 			s.look_at(b, Vector3.UP)
 			if is_exit(ends[0]) and float(r.get("t", 0.0)) < 0.03 and built:

@@ -49,6 +49,7 @@ const LOW := 7
 const FAR := 4                 # (the far tier - CosmosPlanet's gathering: levels from here)
 const X_C0 := 1.5              # leaf cards (and their twigs) go from here...
 const X_C1 := 12.0             # ...to here, a twig's at a time (its rank)
+                               # its leaves still on, its trees were a third of a forest's triangles (120 fps, 2026-12-23)
 const W_C := 1.0               # (a card shrinks over this much x)
 const P_C := 2.0               # (the cards' ranks spread: most go early - share left 1 - u^(1/P_C))
 const CARD_GROW := 1.9         # (the leaves left grow this much at most)
@@ -63,6 +64,10 @@ const X_B0 := 4.0              # the smallest limbs (depth 0) gone by here, the 
 const X_B1 := 12.0             # levels' starts (LOD_K): no level carries limbs gone all through it
 const W_B := 2.0
 const BODY := [1.0, 0.85, 0.7, 0.55, 0.42, 0.3, 0.22, 0.15]   # (the body - trunk, big limbs, a spire's column - simplified level by level: LodKit)
+
+const LIMB_GIRTH := 0.7   # (a simplified limb keeps this much of its bark's area at least: a thinner one is seen to lose its wood)
+const LIMBS := [0.8, 0.45, 0.4, 0.33, 0.3, 0.25, 0.2, 0.2]   # (the limbs, likewise: whole at every level they were two
+                               # thirds of a tree 100 m off, inside its crown - a forest's dearest triangles)
 
 ## The Detail setting (Settings.detail: the error allowed on screen, px - CosmosPlanet
 ## keeps this as it): every band's distances divided by it (finer under 1, coarser over).
@@ -515,16 +520,24 @@ class _Tree:
 	func levels() -> Array:
 		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		var body := PackedInt32Array()
+		var limbs := PackedInt32Array()
 		var tris_of := {}   # part -> its triangles' indices
 		for t in range(0, ix.size(), 3):
 			var p: int = el[ix[t]]
 			if p < 0:
 				body.append_array([ix[t], ix[t + 1], ix[t + 2]])
+			elif str(els[p]["kind"]) == "branch":
+				limbs.append_array([ix[t], ix[t + 1], ix[t + 2]])
 			else:
 				var l: PackedInt32Array = tris_of.get(p, PackedInt32Array())
 				l.append_array([ix[t], ix[t + 1], ix[t + 2]])
 				tris_of[p] = l
-		var bodies := _bodies(body)
+		var bodies := _bodies(body, FloraLods.BODY)
+		var limbs_at := _bodies(limbs, FloraLods.LIMBS)   # (each its own surface: simplified all at once, every triangle still one limb's)
+		var kept := _by_limb(limbs)   # limb -> its triangles' indices at the level before
+		var whole := {}               # limb -> its bark's area
+		for p in kept:
+			whole[p] = _area(kept[p])
 		var out: Array = []
 		var last_key := ""
 		var lk: Array = FloraLods.LOD_K
@@ -539,6 +552,13 @@ class _Tree:
 			for p in tris_of:
 				if gone[p] > a and born[p] < b:
 					li.append_array(tris_of[p])
+			var by := _by_limb(limbs_at[j])
+			for p in kept:   # (a slender limb simplified to a sliver, or to nothing: as the level before has it - never a crown on no wood)
+				var l: PackedInt32Array = by.get(p, PackedInt32Array())
+				if l.size() < (kept[p] as PackedInt32Array).size() and _area(l) > whole[p] * FloraLods.LIMB_GIRTH:
+					kept[p] = l
+				if gone[p] > a and born[p] < b:
+					li.append_array(kept[p])
 			var key := str(li.size()) + ":" + str(hash(li))
 			if key == last_key:   # (the same as the level before: that one covers this band too)
 				out[out.size() - 1][2] = j
@@ -555,8 +575,25 @@ class _Tree:
 				o.append(oe)
 		return out
 
-	## The body at each level's BODY share: [indices per level].
-	func _bodies(body: PackedInt32Array) -> Array:
+	## The limbs' triangles: limb -> its indices.
+	func _by_limb(ix: PackedInt32Array) -> Dictionary:
+		var out := {}
+		for t in range(0, ix.size(), 3):
+			var l: PackedInt32Array = out.get(el[ix[t]], PackedInt32Array())
+			l.append_array([ix[t], ix[t + 1], ix[t + 2]])
+			out[el[ix[t]]] = l
+		return out
+
+	## The area of the triangles `ix`.
+	func _area(ix: PackedInt32Array) -> float:
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var sum := 0.0
+		for t in range(0, ix.size(), 3):
+			sum += (vs[ix[t + 1]] - vs[ix[t]]).cross(vs[ix[t + 2]] - vs[ix[t]]).length() * 0.5
+		return sum
+
+	## `body` (the trunk, the limbs) at each level's share: [indices per level].
+	func _bodies(body: PackedInt32Array, share: Array) -> Array:
 		var out: Array = []
 		var n := body.size() / 3
 		if n < int(k("body_least", 200.0)):
@@ -568,7 +605,7 @@ class _Tree:
 		var tg := LodKit._Targeted.new(ba, false)
 		var lv := tg.levels(n, 24)
 		for j in FloraLods.LOW + 1:
-			var want := n * float(FloraLods.BODY[j])
+			var want := n * float(share[j])
 			if want >= n * 0.98 or lv.is_empty():
 				out.append(body)
 				continue

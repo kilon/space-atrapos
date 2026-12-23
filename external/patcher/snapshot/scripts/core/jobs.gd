@@ -25,11 +25,16 @@ static var _hooked := false
 static var _dropped: Array = []   # ids let go (drop): collected once done
 
 
+## Under a loading screen (LoadVeil, shown): nothing on the screen to keep smooth, so the world's jobs - these and the
+## ground's - go on every worker thread, not only the few background ones that keep out of the game's way in play.
+static var loading := false
+
+
 ## A job (as WorkerThreadPool.add_task): its id.
 static func add(f: Callable, high_priority := false, description := "") -> int:
 	_n += 1
 	if high_priority or not OS.has_feature("web"):
-		_jobs[_n] = {"task": WorkerThreadPool.add_task(f, high_priority, description), "name": description}
+		_jobs[_n] = {"task": WorkerThreadPool.add_task(f, high_priority or loading, description), "name": description}
 		return _n
 	_jobs[_n] = {"task": -1, "f": f, "name": description}
 	_queue.append(_n)
@@ -79,11 +84,76 @@ static func finish_dropped() -> void:
 		wait(id)
 
 
+## A pool's task waited for from anywhere: asked by a worker for a task older than its own, the engine refuses (it
+## could never come back) and returns at once, nothing done - the title's warm-up stopped half way on that, and the
+## first dinosaur's shader was a 0.1 s freeze in play. There it's looked at till it's done, `cap_s` at most. True: done.
+static func wait_pool(task: int, cap_s := 20.0) -> bool:
+	if WorkerThreadPool.wait_for_task_completion(task) != ERR_BUSY:
+		return true
+	var t0 := Time.get_ticks_msec()
+	while not WorkerThreadPool.is_task_completed(task):
+		if Time.get_ticks_msec() - t0 > cap_s * 1000.0:
+			return false
+		OS.delay_msec(2)
+	return true
+
+
+## `one`(i) for each i under `n`, side by side on the pool, done when it returns - from anywhere, a worker too: the caller
+## does its share, and waits only for parts already under way on another thread, never for the pool to begin one. (A group
+## waited for from inside a pool's task, a few such tasks at once: every low-priority thread waiting, none left to do the
+## parts - the characters, the first ECurve meshes stood still for good.) `helpers`: other threads asked, at the most.
+static func side_by_side(n: int, one: Callable, name := "side by side", helpers := 9) -> void:
+	_side_collect()
+	if n <= 1 or OS.has_feature("web"):
+		for i in n:
+			one.call(i)
+		return
+	var st := {"next": 0, "done": 0}
+	var lock := Mutex.new()
+	var all := Semaphore.new()
+	var work := func(_k := 0) -> void:
+		while true:
+			lock.lock()
+			var i: int = st["next"]
+			st["next"] = i + 1
+			lock.unlock()
+			if i >= n:
+				return
+			one.call(i)
+			lock.lock()
+			st["done"] = int(st["done"]) + 1
+			var last: bool = int(st["done"]) == n
+			lock.unlock()
+			if last:
+				all.post()
+	var gid := WorkerThreadPool.add_group_task(work, mini(n - 1, helpers), -1, false, name)
+	work.call()
+	all.wait()
+	_side_lock.lock()
+	_side.append(gid)   # (its helpers may not even have begun: they'll find nothing left - collected later)
+	_side_lock.unlock()
+
+
+static var _side: Array = []        # side_by_side's groups, still to be collected
+static var _side_lock := Mutex.new()
+
+
+## The finished groups of side_by_side let go (`wait`: all of them, waited for - quitting).
+static func _side_collect(wait := false) -> void:
+	_side_lock.lock()
+	var ids := _side.filter(func(g): return wait or WorkerThreadPool.is_group_task_completed(g))
+	_side = _side.filter(func(g): return not g in ids)
+	_side_lock.unlock()
+	for g: int in ids:
+		WorkerThreadPool.wait_for_group_task_completion(g)
+
+
 ## Every job started, waited for and let go (quitting: a task the pool still holds at exit - done or not -
 ## is freed after the scripts are, its captured state with it: the exit crashed or hung).
 static func wait_all() -> void:
 	_queue.clear()
 	_dropped.clear()
+	_side_collect(true)
 	var said := Engine.print_error_messages
 	Engine.print_error_messages = false   # (a task already collected another way: no task, its complaint muted)
 	for id in _jobs.keys():

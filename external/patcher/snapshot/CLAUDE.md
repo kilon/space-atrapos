@@ -202,6 +202,12 @@ run's (`load_test.py` writes ~/space-atrapos-builds/perf/p<patch>.log); store a 
 \"optimise\""): no frame-rate tests (fps_test.py), profiling or optimisation passes unless the user says "optimise" -
 then measure and fix against the bar below. Otherwise write code with the habits below, but don't measure or tune.
 
+**THE ABSOLUTE MINIMUM: 120 FPS, everywhere** (since 2026-12-23, the user: "bring back the rule that had 120 frames per second
+being the absolute minimum ... if it doesn't run, you have to make it run. No matter what"): no scenario outside a loading
+screen may average under 120 - a miss is FIXED in that optimise, never reported and left, also when an earlier release had
+it. This outranks the "a miss already in the last release is reported, not fixed" and "~20 minutes" lines of the publish rules:
+nothing is published with a scenario under 120. Fix the cost first (cheaper code, shaders, draw distances, fewer draws),
+then the amount; keep the looks as they are as far as can be, and say what was traded.
 Since 2026-11-30 the bar is "fast enough", not 600 FPS (the user: "i dont care about the FPS limit, instead
 make sure that the game runs fast enough"). On this machine (RTX 2070 Super, 1920x1080) every scenario of
 `python3 tools/fps_test.py` (a real window; `3d`, `loading`, `talos`, `title` to filter) must average 120 FPS or
@@ -302,7 +308,7 @@ in about 20 minutes (suite ~12, frame rate ~5, patch < 1, builds + itch + GitHub
   killed after 5 minutes and named (never a 15-minute wait);
 - load_test once (loading + memory, ~/space-atrapos-builds/perf/p<patch>.log) and fps_test once, its full log kept in ~/space-atrapos-builds/fps/p<patch>.log (never piped through head/tail); a miss is
   re-run once alone (`fps_test.py <filter>`); whether it was there before is read from the last publish's log - no
-  worktree of the old release; a miss already in the last release is reported, not fixed inside the publish;
+  worktree of the old release; a scenario under 120 FPS is fixed before the publish goes on, whoever's it is (the absolute minimum, 2026-12-23); other misses already in the last release are reported;
 - a real bug found: fix it, but tell the user at once that it holds the publish up;
 - no agents for patch writing (patch.py draft / publish); the itch driver checked first (its browser often gone: restart it).
 - **"publish change"** - only the patch, **a few minutes at most** (the user, 2026-12-08: "publish change should not take

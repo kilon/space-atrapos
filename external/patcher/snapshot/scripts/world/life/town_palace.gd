@@ -168,6 +168,7 @@ static func build(b, c: Vector3) -> void:
 				b.gable(mn, mx, y + 0.5, (mx.x - mn.x) * 0.2)
 			"cyclades":
 				b.dome(Vector3((mn.x + mx.x) * 0.5, y, (mn.y + mx.y) * 0.5), 5.2, CosmosTown.RED)
+		(load(CosmosTown.FORM) as GDScript).call("range_roof", b, mn, mx, y)
 
 
 ## A hall of the palace (`R`: one of WEST / EAST / BATHS): the building kit's walls in the town's style, `R[4]` storeys
@@ -289,6 +290,8 @@ static func _shell(b, c: Vector3, R: Array, kind: String, doors: Array, parts: A
 		b.ring(mn - o, mx + o, top, top + 0.5, 0.25, CosmosTown.ROOF)
 	b._beam_ends(mn - o, mx + o, top - SLAB - 0.62)
 	b._crown(mn - o, mx + o, base + LV if lv > 1 else base, top, kind)   # (Sparta's shields, Mycenae's band: on its second storey - over its doors)
+	if not rich:
+		(load(CosmosTown.FORM) as GDScript).call("walls", b, mn, mx, y0, base, top, names.filter(func(q: Array): return absf((q[2] as Vector3).y) < 0.5))
 	if rich:   # (its outside's trim, towers, gallery, its roof's hall: town_facade.gd)
 		var outer: Array = []
 		for q: Array in names:
